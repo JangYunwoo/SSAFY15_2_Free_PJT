@@ -2,7 +2,6 @@ package com.ssafy.seoulisland.story;
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,7 +25,14 @@ public class StoryProgressionService {
     private static final long SEOUL_ARRIVAL_BONUS = 1_000;
     /** 없어진 1장 왕복 단계 → 이어 갈 단계 (RETURN_WITH_DISCOVERY 는 finishChapterOne 이 끝낸다). */
     private static final Map<String, String> LEGACY_RETURN_STEPS = Map.of(
-            "RETURN_AFTER_TOUR", "OPEN_MAP", "RETURN_AFTER_MAP", "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE");
+            "RETURN_AFTER_TOUR", "OPEN_MAP", "RETURN_AFTER_MAP", "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE",
+            "FIRST_DOODLE", "SUBWAY_RIDE");
+    /** 필수에서 뺀 4장 단계(집 초대 · 김싸피 AI 대화) → 주민 부탁. AI 장애가 스토리를 막지 않는다. */
+    static final List<String> REMOVED_PHASE_FOUR_STEPS = List.of("INVITE_NPC_HOME", "TALK_WITH_AI_NPC");
+    /** 필수에서 뺀 5장 창작 단계(2D 그림 · AI 3D 변환 · 작품 사용) → 주민 의뢰. 창작은 선택 콘텐츠로만 안내한다. */
+    static final List<String> REMOVED_PHASE_FIVE_STEPS = List.of("CREATE_2D_DESIGN", "AI_3D_TRANSFORM", "USE_CREATION");
+    /** 필수에서 뺀 3장 첫 차 그리기 · 장착 → 면허 시험. 그림 자동차는 선택 콘텐츠로만 안내한다. */
+    static final List<String> REMOVED_PHASE_THREE_STEPS = List.of("CREATE_FIRST_VEHICLE", "EQUIP_FIRST_VEHICLE");
     /** 차수 완료 스토리 체험 보상 (메인스토리.MD "냥 보상"). C < B < A 상대 크기를 유지한다. */
     static final String ACT1_C_EXPERIENCE = "ACT1_C_EXPERIENCE";
     static final String ACT2_B_EXPERIENCE = "ACT2_B_EXPERIENCE";
@@ -137,17 +143,7 @@ public class StoryProgressionService {
         requireKimssafyTutorial();
         if (chapter(playerId) != 1 || !"TALK_TO_LOCAL".equals(step(playerId))) return;
         completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "NPC_DIALOG"));
-        setStepIf(playerId, "TALK_TO_LOCAL", "FIRST_DOODLE");
-    }
-
-    @Transactional
-    public void completedFirstDoodle(UUID playerId, String thumbnail) {
-        requireActive(playerId);
-        requireKimssafyTutorial();
-        if (chapter(playerId) != 1 || !"FIRST_DOODLE".equals(step(playerId))) return;
-        completeStep(playerId, 1, "FIRST_DOODLE", Map.of(
-                "source", "CLIENT_UI_EVENT", "thumbnail", verifiedDoodleThumbnail(thumbnail)));
-        setStepIf(playerId, "FIRST_DOODLE", "SUBWAY_RIDE");
+        setStepIf(playerId, "TALK_TO_LOCAL", "SUBWAY_RIDE");
     }
 
     /** 실제 순환 열차의 도착 이벤트. 중복·늦은 전송은 아무 효과가 없다. */
@@ -296,7 +292,7 @@ public class StoryProgressionService {
             requireNear(playerId, checkpoint.x(), checkpoint.z(), checkpoint.radius(), checkpoint.message());
             if ("COMPLETE_WALKING_CHALLENGE".equals(checkpoint.code())) {
                 completeStep(playerId, 3, checkpoint.code(), Map.of("finish", checkpoint.place()));
-                setStepIf(playerId, 3, "WALKING_CHALLENGE", "CREATE_FIRST_VEHICLE");
+                setStepIf(playerId, 3, "WALKING_CHALLENGE", "GET_DRIVING_LICENSE");
             } else {
                 completeStep(playerId, 3, checkpoint.code(), Map.of(
                         "place", checkpoint.place(), "movementRevision", positions.walkingRevisionOf(playerId)));
@@ -360,9 +356,14 @@ public class StoryProgressionService {
             throw new IllegalStateException("첫 자동차 선물을 받을 단계가 아닙니다.");
         }
         UUID vehicle = features.firstVehicleReward() ? grantStarterVehicle(playerId) : null;
+        finishChapterThree(playerId, vehicle == null
+                ? Map.of("rewardDisabled", true) : Map.of("verifiedBy", "starter_vehicle", "ownedAssetId", vehicle.toString()));
+    }
+
+    /** 첫 차 확보(서버 인정 초급 차량 또는 직접 구매)로 3장을 끝낸다. */
+    private void finishChapterThree(UUID playerId, Map<String, ?> evidence) {
         rewardTreasure(playerId, 3, "SEOUL_TREASURE_3");
-        completeStep(playerId, 3, "RECEIVE_FIRST_VEHICLE", vehicle == null
-                ? Map.of("rewardDisabled", true) : Map.of("ownedAssetId", vehicle.toString()));
+        completeStep(playerId, 3, "RECEIVE_FIRST_VEHICLE", evidence);
         db.sql("""
                 UPDATE main_story_progress SET current_chapter=4,max_reached_chapter=GREATEST(max_reached_chapter,4),current_step='CONSULT_REALTOR',
                   consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter=3
@@ -466,25 +467,22 @@ public class StoryProgressionService {
                 setStepIf(playerId, 3, "SELL_AT_BOOTH", "WALKING_CHALLENGE");
                 p = progress(playerId);
             }
-            UUID createdVehicle = "CREATE_FIRST_VEHICLE".equals(p.step()) ? createdVehicle(playerId, since) : null;
-            if (createdVehicle != null) {
-                completeStep(playerId, 3, "CREATE_FIRST_VEHICLE", Map.of(
-                        "verifiedBy", "created_vehicle", "assetId", createdVehicle));
-                setStepIf(playerId, 3, "CREATE_FIRST_VEHICLE", "EQUIP_FIRST_VEHICLE");
-                p = progress(playerId);
-            }
-            UUID requiredVehicle = evidenceUuid(playerId, "CREATE_FIRST_VEHICLE", "assetId");
-            if ("EQUIP_FIRST_VEHICLE".equals(p.step()) && requiredVehicle != null
-                    && hasEquippedCreatedVehicle(playerId, requiredVehicle)) {
-                completeStep(playerId, 3, "EQUIP_FIRST_VEHICLE", Map.of(
-                        "verifiedBy", "vehicle_selection", "assetId", requiredVehicle));
-                setStepIf(playerId, 3, "EQUIP_FIRST_VEHICLE", "GET_DRIVING_LICENSE");
+            // 첫 차 그리기 · 장착은 필수에서 뺐음: 머물던 계정은 면허 시험부터 (완료 기록 · 보상은 그대로).
+            if (REMOVED_PHASE_THREE_STEPS.contains(p.step())) {
+                setStepIf(playerId, 3, p.step(), "GET_DRIVING_LICENSE");
                 p = progress(playerId);
             }
             // 장내기능시험 미니게임에 합격해야 면허 단계 완료 (단계 전에 미리 합격한 판도 인정 · 시험 없이 받은 예전 면허는 불인정)
             if ("GET_DRIVING_LICENSE".equals(p.step()) && passedLicenseTest(playerId)) {
                 completeStep(playerId, 3, "GET_DRIVING_LICENSE", Map.of("licenseType", "SEOUL_BASIC", "verifiedBy", "driving_license_test"));
                 setStepIf(playerId, 3, "GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE");
+                p = progress(playerId);
+            }
+            // 첫 차: 첫 레이스 뒤 차종을 직접 사면 그 구매를 인정한다 (공짜 초급 차는 받지 않음 · 매장 확인 경로는 그대로).
+            UUID purchase = "RECEIVE_FIRST_VEHICLE".equals(p.step())
+                    ? vehiclePurchase(playerId, stepCompletedAt(playerId, "COMPLETE_FIRST_RACE", since)) : null;
+            if (purchase != null) {
+                finishChapterThree(playerId, Map.of("verifiedBy", "VEHICLE_MODEL_PURCHASE", "coinTransactionId", purchase));
                 p = progress(playerId);
             }
         }
@@ -495,6 +493,12 @@ public class StoryProgressionService {
             if (legacyPhaseFourWithoutStoryLoan(playerId, since)
                     && List.of("PLACE_FIRST_FURNITURE", "INVITE_NPC_HOME", "TALK_WITH_AI_NPC", "BUILD_NPC_AFFECTION").contains(p.step())) {
                 setStep(playerId, 4, "BUY_FIRST_HOME");
+                p = progress(playerId);
+            }
+            // 집 초대 · 김싸피 AI 대화는 필수에서 뺐음: 그 단계에 머물던 계정은 주민 부탁으로 넘긴다 (보상은 그대로).
+            // 상환 전에 그 단계로 온 예전 계정은 대출 상환부터 한다.
+            if (REMOVED_PHASE_FOUR_STEPS.contains(p.step())) {
+                setStepIf(playerId, 4, p.step(), hasStep(playerId, "REPAY_STORY_LOAN") ? "BUILD_NPC_AFFECTION" : "REPAY_STORY_LOAN");
                 p = progress(playerId);
             }
             StoryLoan storyLoan = storyLoan(playerId, since);
@@ -512,17 +516,10 @@ public class StoryProgressionService {
             if ("REPAY_STORY_LOAN".equals(p.step()) && storyLoan != null && repaidStoryLoan(playerId, storyLoan.loanId())) {
                 completeStep(playerId, 4, "REPAY_STORY_LOAN", Map.of(
                         "verifiedBy", "LOAN_REPAY", "loanId", storyLoan.loanId()));
-                setStepIf(playerId, 4, "REPAY_STORY_LOAN", "TALK_WITH_AI_NPC");
+                setStepIf(playerId, 4, "REPAY_STORY_LOAN", "BUILD_NPC_AFFECTION");
                 p = progress(playerId);
             }
-            // 집 초대 단계는 뺐음: 그 단계에 머물던 계정은 AI 대화 단계로 넘김
-            if (hasStep(playerId, "REPAY_STORY_LOAN")) setStepIf(playerId, 4, "INVITE_NPC_HOME", "TALK_WITH_AI_NPC");
-            if ("TALK_WITH_AI_NPC".equals(p.step()) && completedAiConversation(playerId, stepCompletedAt(playerId, "REPAY_STORY_LOAN", since))) {
-                completeStep(playerId, 4, "TALK_WITH_AI_NPC", Map.of("verifiedBy", "npc_ai_turn"));
-                setStepIf(playerId, 4, "TALK_WITH_AI_NPC", "BUILD_NPC_AFFECTION");
-                p = progress(playerId);
-            }
-            if (hasStep(playerId, "TALK_WITH_AI_NPC") && completedNpcRequest(playerId, stepCompletedAt(playerId, "TALK_WITH_AI_NPC", since))) {
+            if ("BUILD_NPC_AFFECTION".equals(p.step()) && completedNpcRequest(playerId, stepCompletedAt(playerId, "REPAY_STORY_LOAN", since))) {
                 completeStep(playerId, 4, "BUILD_NPC_AFFECTION", Map.of("verifiedBy", "npc_requests"));
                 setStepIf(playerId, 4, "BUILD_NPC_AFFECTION", "TRY_TEAM_SPORT");
                 p = progress(playerId);
@@ -538,7 +535,7 @@ public class StoryProgressionService {
             }
             if (hasStep(playerId, "TRY_TEAM_SPORT")) {
                 rewardTreasure(playerId, 4, "SEOUL_TREASURE_4");
-                db.sql("UPDATE main_story_progress SET current_chapter=5,max_reached_chapter=GREATEST(max_reached_chapter,5),current_step='AI_3D_TRANSFORM',updated_at=now() WHERE player_id=? AND current_chapter=4")
+                db.sql("UPDATE main_story_progress SET current_chapter=5,max_reached_chapter=GREATEST(max_reached_chapter,5),current_step='FULFILL_NPC_COMMISSION',updated_at=now() WHERE player_id=? AND current_chapter=4")
                         .param(playerId).update();
                 // 2차 메인 완료: B급 전체 해금 + 스토리 체험 보상
                 rewardCoins(playerId, ACT2_B_EXPERIENCE, ACT2_B_EXPERIENCE_BELLS);
@@ -547,32 +544,12 @@ public class StoryProgressionService {
         }
         if (p != null && p.chapter() == 5) {
             Instant since = phaseStartedAt(playerId, 4, p.startedAt());
-            // 첫 2D 그림은 별도 메인 목표가 아니다. 예전 진행자도 AI 변환 단계부터 이어 간다.
-            if ("CREATE_2D_DESIGN".equals(p.step())) {
-                setStepIf(playerId, 5, "CREATE_2D_DESIGN", "AI_3D_TRANSFORM");
+            // 2D 그림 · AI 3D 변환 · 작품 사용은 필수에서 뺐음: 머물던 계정은 주민 의뢰부터 이어 간다 (보상은 그대로).
+            if (REMOVED_PHASE_FIVE_STEPS.contains(p.step())) {
+                setStepIf(playerId, 5, p.step(), "FULFILL_NPC_COMMISSION");
                 p = progress(playerId);
             }
-            UUID requiredJob = evidenceUuid(playerId, "CREATE_2D_DESIGN", "jobId");
-            if (requiredJob == null && "AI_3D_TRANSFORM".equals(p.step())) {
-                requiredJob = submittedDesignJob(playerId, since);
-            }
-            UUID createdAsset = "AI_3D_TRANSFORM".equals(p.step()) && requiredJob != null
-                    ? createdAssetForJob(playerId, requiredJob) : null;
-            if (createdAsset != null) {
-                completeStep(playerId, 5, "AI_3D_TRANSFORM", Map.of(
-                        "verifiedBy", "generated_asset", "jobId", requiredJob, "assetId", createdAsset));
-                setStep(playerId, 5, "USE_CREATION");
-                p = progress(playerId);
-            }
-            UUID requiredAsset = evidenceUuid(playerId, "AI_3D_TRANSFORM", "assetId");
-            if ("USE_CREATION".equals(p.step()) && requiredAsset != null
-                    && hasUsedCreatedAsset(playerId, requiredAsset, stepCompletedAt(playerId, "AI_3D_TRANSFORM", since))) {
-                completeStep(playerId, 5, "USE_CREATION", Map.of(
-                        "verifiedBy", "selection_or_placement", "assetId", requiredAsset));
-                setStep(playerId, 5, "FULFILL_NPC_COMMISSION");
-                p = progress(playerId);
-            }
-            if (hasStep(playerId, "USE_CREATION") && completedNpcDelivery(playerId, since)) {
+            if ("FULFILL_NPC_COMMISSION".equals(p.step()) && completedNpcDelivery(playerId, since)) {
                 completeStep(playerId, 5, "FULFILL_NPC_COMMISSION", Map.of("verifiedBy", "npc_requests"));
             }
             if (hasStep(playerId, "FULFILL_NPC_COMMISSION")) {
@@ -857,8 +834,6 @@ public class StoryProgressionService {
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedNpcDelivery(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND kind='deliver' AND state='done' AND done_at>=?)")
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    private boolean completedAiConversation(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_ai_turns WHERE player_id=? AND created_at>=?)") // 지금 AI 주민은 김싸피뿐이라 김싸피 대화도 인정
-            .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedDuckboat(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(
                 SELECT 1 FROM minigame_runs
@@ -869,77 +844,17 @@ public class StoryProgressionService {
                  WHERE player_id=? AND created_at>=?
             )
             """).params(id, Timestamp.from(since), id, Timestamp.from(since)).query(Boolean.class).single(); }
-    private UUID submittedDesignJob(UUID id, Instant since) { return db.sql("""
-            SELECT j.id FROM generation_jobs j
-             WHERE j.requester_player_id=? AND j.created_at>=?
-               AND j.job_type IN ('IMAGE_TO_VEHICLE','IMAGE_TO_FURNITURE')
-               AND j.status NOT IN ('FAILED','TIMEOUT','CANCELLED')
-               AND EXISTS (SELECT 1 FROM generation_job_inputs i WHERE i.generation_job_id=j.id)
-             ORDER BY j.created_at,j.id LIMIT 1
+    private UUID vehiclePurchase(UUID id, Instant since) { return db.sql("""
+            SELECT id FROM coin_transactions
+             WHERE player_id=? AND reason_type='VEHICLE_MODEL_PURCHASE' AND amount<0 AND created_at>=?
+             ORDER BY created_at LIMIT 1
             """).params(id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
-    private UUID createdAssetForJob(UUID id, UUID jobId) { return db.sql("""
-            SELECT oa.id FROM generation_jobs j
-              JOIN generated_assets ga ON ga.generation_job_id=j.id
-              JOIN owned_assets oa ON oa.id=ga.owned_asset_id
-             WHERE j.id=? AND j.requester_player_id=? AND j.status='SUCCEEDED'
-               AND j.job_type IN ('IMAGE_TO_VEHICLE','IMAGE_TO_FURNITURE')
-               AND oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE'
-             ORDER BY oa.created_at,oa.id LIMIT 1
-            """).params(jobId, id, id).query(UUID.class).optional().orElse(null); }
-    private UUID createdVehicle(UUID id, Instant since) { return db.sql("""
-            SELECT oa.id FROM generation_jobs j
-              JOIN generated_assets ga ON ga.generation_job_id=j.id
-              JOIN owned_assets oa ON oa.id=ga.owned_asset_id
-             WHERE j.requester_player_id=? AND j.created_at>=? AND j.status='SUCCEEDED'
-               AND j.job_type='IMAGE_TO_VEHICLE' AND oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE'
-              UNION ALL SELECT d.id FROM drawn_vehicles d
-               WHERE d.owner_player_id=? AND d.created_at>=? AND d.deleted_at IS NULL
-             LIMIT 1
-            """).params(id, Timestamp.from(since), id, id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
-    private boolean hasEquippedCreatedVehicle(UUID id, UUID assetId) { return db.sql("""
-            SELECT EXISTS(SELECT 1 FROM player_vehicle_selections s
-             WHERE s.player_id=? AND s.vehicle_asset_id=?
-              UNION ALL SELECT 1 FROM player_drawn_vehicle_selections s
-              WHERE s.player_id=? AND s.drawn_vehicle_id=?)
-            """).params(id, assetId, id, assetId).query(Boolean.class).single(); }
-    private boolean hasUsedCreatedAsset(UUID id, UUID assetId, Instant since) { return db.sql("""
-            SELECT EXISTS(
-              SELECT 1 FROM player_vehicle_selections s
-               WHERE s.player_id=? AND s.vehicle_asset_id=? AND s.updated_at>=?
-              UNION ALL
-              SELECT 1 FROM placed_assets pa
-                JOIN space_instances si ON si.id=pa.space_id
-                JOIN owned_assets home ON home.id=si.property_asset_id
-               WHERE home.owner_player_id=? AND pa.owned_asset_id=? AND pa.created_at>=?)
-            """).params(id, assetId, Timestamp.from(since), id, assetId, Timestamp.from(since)).query(Boolean.class).single(); }
-    private UUID evidenceUuid(UUID id, String step, String field) { return db.sql("""
-            SELECT NULLIF(evidence_json->>?, '')::uuid
-              FROM main_story_step_completions
-             WHERE player_id=? AND story_version=1 AND step_code=?
-            """).params(field, id, step).query(UUID.class).optional().orElse(null); }
     private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
     private boolean discovered(UUID id, String placeCode) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code=?)").params(id, placeCode).query(Boolean.class).single(); }
     private static String safeEvidence(String value) {
         if (value == null) return "";
         String shortened = value.substring(0, Math.min(value.length(), 80));
         return shortened.replace("\\", "\\\\").replace("\"", "\\\"");
-    }
-    private static String verifiedDoodleThumbnail(String thumbnail) {
-        String prefix = "data:image/png;base64,";
-        if (thumbnail == null || !thumbnail.startsWith(prefix) || thumbnail.length() > 350_000) {
-            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "낙서 썸네일은 256KB 이하 PNG여야 합니다.");
-        }
-        try {
-            byte[] png = Base64.getDecoder().decode(thumbnail.substring(prefix.length()));
-            if (png.length < 8 || png.length > 256 * 1024
-                    || png[0] != (byte) 0x89 || png[1] != 0x50 || png[2] != 0x4e || png[3] != 0x47
-                    || png[4] != 0x0d || png[5] != 0x0a || png[6] != 0x1a || png[7] != 0x0a) {
-                throw new IllegalArgumentException("not png");
-            }
-            return thumbnail;
-        } catch (IllegalArgumentException e) {
-            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "낙서 썸네일은 256KB 이하 PNG여야 합니다.");
-        }
     }
     private int chapter(UUID id) { return db.sql("SELECT current_chapter FROM main_story_progress WHERE player_id=?").param(id).query(Integer.class).single(); }
     private Progress progress(UUID id) { return db.sql("SELECT current_chapter,current_step,status,started_at FROM main_story_progress WHERE player_id=? FOR UPDATE").param(id).query((rs,n)->new Progress(rs.getInt(1),rs.getString(2),rs.getString(3),rs.getTimestamp(4).toInstant())).optional().orElse(null); }

@@ -81,10 +81,18 @@ public class GameXpService {
     /**
      * {@code GET /api/v1/me/games/progress} 한 줄.
      *
-     * @param best 가장 높은 인정 점수 (점수가 없는 게임 · 기록 전이면 null)
+     * @param best      가장 높은 인정 점수 (점수가 없는 게임 · 기록 전이면 null)
+     * @param lastGrant 이 게임 마지막 경험치 지급 근거 (한 게임 조회에서만, 전체 목록 · 기록 전이면 null) — 결과 화면 "왜 이만큼"
      */
     public record GameProgress(String gameId, String title, int xp, int level, String tier, String tierLabel, int levelXp, Integer nextLevelXp,
-            int plays, int wins, Integer best, Milestone nextMilestone) {
+            int plays, int wins, Integer best, Milestone nextMilestone, LastGrant lastGrant) {
+        GameProgress with(LastGrant last) {
+            return new GameProgress(gameId, title, xp, level, tier, tierLabel, levelXp, nextLevelXp, plays, wins, best, nextMilestone, last);
+        }
+    }
+
+    /** 마지막 지급 한 줄: 받은 경험치 · 결과(WIN/COMPLETE/LOSS) · 줄어든 이유(time_cap · left 등, 없으면 null) · 시각 */
+    public record LastGrant(String id, int xp, String outcome, String reason, String at) {
     }
 
     private final JdbcClient db;
@@ -99,6 +107,36 @@ public class GameXpService {
     public GameXpService(JdbcClient db, ApplicationEventPublisher events) {
         this.db = db;
         this.events = events;
+    }
+
+    /** 기능 플래그 (배포 · 롤백): 전체 끄기 · 게임별 끄기. 끄면 새 지급만 멈추고 쌓인 경험치 · 칭호 · 기록은 그대로다. */
+    private volatile boolean enabled = true;
+    private volatile java.util.Set<String> disabledGames = java.util.Set.of();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void flags(@org.springframework.beans.factory.annotation.Value("${app.game.xp.enabled:true}") boolean enabled,
+            @org.springframework.beans.factory.annotation.Value("${app.game.xp.disabled-games:}") String disabledGames) {
+        flags(enabled, java.util.Arrays.stream(disabledGames.split(",")).map(String::trim).filter(s -> !s.isEmpty())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet()));
+    }
+
+    /** 운영 중 바꾸기 (관리자 · 테스트) */
+    public void flags(boolean enabled, java.util.Set<String> disabledGames) {
+        this.enabled = enabled;
+        this.disabledGames = java.util.Set.copyOf(disabledGames);
+    }
+
+    /** 이 게임에 지금 새 경험치를 주는가 */
+    public boolean granting(String gameId) {
+        return enabled && !disabledGames.contains(gameId);
+    }
+
+    public boolean enabled() {
+        return enabled;
+    }
+
+    public java.util.Set<String> disabledGames() {
+        return disabledGames;
     }
 
     // ------------------------------------------------------------------ 게임별 기본 경험치
@@ -144,6 +182,10 @@ public class GameXpService {
         if (seen) {
             duplicateBlocks.incrementAndGet();
             return unchanged(a.playerId(), gameId);
+        }
+        if (!granting(gameId)) {
+            XpChange now0 = unchanged(a.playerId(), gameId);
+            return new XpChange(gameId, 0, now0.xp(), now0.level(), now0.level(), now0.tier(), "disabled", false);
         }
 
         int xp = Math.max(0, a.xp());
@@ -241,7 +283,11 @@ public class GameXpService {
         if (game == null) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "없는 게임이에요: " + gameId);
         Row row = db.sql("SELECT xp, plays, wins, best_score FROM player_game_xp WHERE player_id=? AND game_id=?").params(playerId, gameId)
                 .query((rs, i) -> new Row(rs.getInt(1), rs.getInt(2), rs.getInt(3), (Integer) rs.getObject(4))).optional().orElse(new Row(0, 0, 0, null));
-        return view(game, row, historicBests(playerId).get(gameId));
+        LastGrant last = db.sql("""
+                SELECT id, xp, outcome, reason, created_at FROM game_xp_grants WHERE player_id=? AND game_id=? ORDER BY created_at DESC, id LIMIT 1
+                """).params(playerId, gameId).query((rs, i) -> new LastGrant(rs.getString(1), rs.getInt(2), rs.getString(3), rs.getString(4),
+                        rs.getObject(5, OffsetDateTime.class).toInstant().toString())).optional().orElse(null);
+        return view(game, row, historicBests(playerId).get(gameId)).with(last);
     }
 
     /** 경험치가 생기기 전 기록도 "내 기록"에 보이게: 미니게임 인정 점수 · 서바이벌 점수 최고. */
@@ -270,6 +316,6 @@ public class GameXpService {
         Milestone milestone = next == null ? null : new Milestone(next, GameMastery.xpForLevel(next), Math.max(0, GameMastery.xpForLevel(next) - row.xp()),
                 GameTitles.label(game.id(), next));
         return new GameProgress(game.id(), game.title(), row.xp(), level, tier.name(), tier.label(), GameMastery.xpForLevel(level),
-                level >= GameMastery.MAX_LEVEL ? null : GameMastery.xpForLevel(level + 1), row.plays(), row.wins(), best, milestone);
+                level >= GameMastery.MAX_LEVEL ? null : GameMastery.xpForLevel(level + 1), row.plays(), row.wins(), best, milestone, null);
     }
 }

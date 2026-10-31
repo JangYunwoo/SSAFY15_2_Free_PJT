@@ -1,0 +1,314 @@
+{
+  "label": "mixed-small10-large4",
+  "scenario": "A",
+  "local": true,
+  "cpuCores": 22,
+  "users": 0,
+  "loggedIn": 0,
+  "moving": 1,
+  "spread": "grid",
+  "proto": "v1",
+  "battleNetwork": {
+    "visibility": "private",
+    "rooms": 14,
+    "clientsPerRoom": 0,
+    "gameMode": "mixed",
+    "teamOnePlayers": 0,
+    "accounts": 52,
+    "created": 14,
+    "started": 14,
+    "finished": 0,
+    "recycled": 0,
+    "failed": 0,
+    "failures": {},
+    "apiFailures": 0,
+    "connectionsOpened": 52,
+    "connectionsFailed": 0,
+    "sendFailures": 0,
+    "unexpectedCloses": 0,
+    "closeCodes": {
+      "1000": 52
+    },
+    "messages": 36036,
+    "stateMessages": 35984,
+    "bytes": 155617713,
+    "maxStateGapMs": 176,
+    "ackedInputs": 60153,
+    "maxAckLag": 2,
+    "invalidReason": null,
+    "shapes": [
+      {
+        "label": "1v1",
+        "players": 2,
+        "teamOnePlayers": 1,
+        "teamTwoPlayers": 1,
+        "rooms": 10
+      },
+      {
+        "label": "1v7",
+        "players": 8,
+        "teamOnePlayers": 1,
+        "teamTwoPlayers": 7,
+        "rooms": 4
+      }
+    ],
+    "connections": 52,
+    "stateHzPerConnection": 9.74,
+    "receivedKBPerConnectionPerSec": 41.14
+  },
+  "rooms": [],
+  "slow": 0,
+  "silentS": 0,
+  "durationS": 70,
+  "elapsedS": 71,
+  "steadyWindowS": 55.8,
+  "tick": {
+    "island": {
+      "lagP99EndMs": null,
+      "lagP99MaxMs": null,
+      "timeP99EndMs": null,
+      "timeP99MaxMs": null
+    }
+  },
+  "allTicks": {},
+  "server": {
+    "islandSentKBps": null,
+    "islandSentMsgsPerSec": null,
+    "cpuAvgPct": 0,
+    "cpuMaxPct": 0,
+    "systemCpuAvgPct": 0,
+    "heapMaxMB": 0,
+    "liveDataAfterGcMB": null,
+    "gcPauseCount": 0,
+    "gcPauseMaxMs": null,
+    "wsOpenIslandMax": null,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 0,
+    "resumed": 0
+  },
+  "clients": {
+    "wsOpened": 0,
+    "wsFailed": 0,
+    "signupFail": 0,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 0,
+    "byProto": {},
+    "statePerBotPerSecAvg": 0,
+    "statePerBotPerSecMin": 0,
+    "rosterPerBotPerMin": 0,
+    "leaveSeen": 0,
+    "leaveUniqueIds": 0,
+    "joinSeenAfterStart": 0,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 0,
+      "failed": 0,
+      "failures": {},
+      "started": 0,
+      "finished": 0,
+      "bytes": 0,
+      "msgs": 0,
+      "denied": 0
+    }
+  },
+  "api": {
+    "POST /auth/login": {
+      "n": 56,
+      "fail": 0,
+      "p50": 390.7,
+      "p95": 824.8,
+      "p99": 826.2,
+      "max": 826.2
+    },
+    "POST /auth/signup": {
+      "n": 4,
+      "fail": 0,
+      "p50": 258.9,
+      "p95": 259.5,
+      "p99": 259.5,
+      "max": 259.5
+    },
+    "GET /auth/csrf": {
+      "n": 52,
+      "fail": 0,
+      "p50": 42.3,
+      "p95": 74.5,
+      "p99": 85.4,
+      "max": 85.4
+    },
+    "POST /survival/battle/rooms": {
+      "n": 14,
+      "fail": 0,
+      "p50": 286.2,
+      "p95": 327.9,
+      "p99": 327.9,
+      "max": 327.9
+    },
+    "POST /survival/battle/join": {
+      "n": 38,
+      "fail": 0,
+      "p50": 48.9,
+      "p95": 76,
+      "p99": 83.5,
+      "max": 83.5
+    },
+    "POST /survival/battle/rooms/{id}/leave": {
+      "n": 52,
+      "fail": 0,
+      "p50": 210.1,
+      "p95": 240.6,
+      "p99": 253.2,
+      "max": 253.2
+    },
+    "(전체)": {
+      "n": 216,
+      "fail": 0,
+      "p50": 160.5,
+      "p95": 544.6,
+      "p99": 824.8,
+      "max": 826.2
+    }
+  },
+  "windows": [
+    {
+      "at": 1793413916709,
+      "statePerBotPerSec": null
+    },
+    {
+      "at": 1793413921801,
+      "statePerBotPerSec": null
+    },
+    {
+      "at": 1793413926892,
+      "statePerBotPerSec": null
+    },
+    {
+      "at": 1793413931972,
+      "statePerBotPerSec": null
+    },
+    {
+      "at": 1793413937005,
+      "statePerBotPerSec": null
+    },
+    {
+      "at": 1793413942098,
+      "statePerBotPerSec": null
+    },
+    {
+      "at": 1793413947173,
+      "statePerBotPerSec": null
+    },
+    {
+      "at": 1793413952251,
+      "statePerBotPerSec": null
+    },
+    {
+      "at": 1793413957330,
+      "statePerBotPerSec": null
+    },
+    {
+      "at": 1793413962408,
+      "statePerBotPerSec": null
+    },
+    {
+      "at": 1793413967509,
+      "statePerBotPerSec": null
+    },
+    {
+      "at": 1793413972591,
+      "statePerBotPerSec": null
+    },
+    {
+      "at": 1793413977622,
+      "statePerBotPerSec": null
+    }
+  ],
+  "samples": [
+    {
+      "at": 1793413916711,
+      "srv": 1,
+      "lagP99": {},
+      "timeP99": {}
+    },
+    {
+      "at": 1793413921801,
+      "srv": 1,
+      "lagP99": {},
+      "timeP99": {}
+    },
+    {
+      "at": 1793413926892,
+      "srv": 1,
+      "lagP99": {},
+      "timeP99": {}
+    },
+    {
+      "at": 1793413931972,
+      "srv": 1,
+      "lagP99": {},
+      "timeP99": {}
+    },
+    {
+      "at": 1793413937005,
+      "srv": 1,
+      "lagP99": {},
+      "timeP99": {}
+    },
+    {
+      "at": 1793413942098,
+      "srv": 1,
+      "lagP99": {},
+      "timeP99": {}
+    },
+    {
+      "at": 1793413947173,
+      "srv": 1,
+      "lagP99": {},
+      "timeP99": {}
+    },
+    {
+      "at": 1793413952251,
+      "srv": 1,
+      "lagP99": {},
+      "timeP99": {}
+    },
+    {
+      "at": 1793413957330,
+      "srv": 1,
+      "lagP99": {},
+      "timeP99": {}
+    },
+    {
+      "at": 1793413962408,
+      "srv": 1,
+      "lagP99": {},
+      "timeP99": {}
+    },
+    {
+      "at": 1793413967509,
+      "srv": 1,
+      "lagP99": {},
+      "timeP99": {}
+    },
+    {
+      "at": 1793413972591,
+      "srv": 1,
+      "lagP99": {},
+      "timeP99": {}
+    },
+    {
+      "at": 1793413977622,
+      "srv": 1,
+      "lagP99": {},
+      "timeP99": {}
+    }
+  ]
+}

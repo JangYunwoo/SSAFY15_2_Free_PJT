@@ -39,7 +39,6 @@ import { mainStory } from '../game/mainStory.js';
 import MainStoryCard from './MainStoryCard.jsx';
 import StoryReunion from './StoryReunion.jsx';
 import StoryRealtorConsultation from './StoryRealtorConsultation.jsx';
-import StoryDoodle from './StoryDoodle.jsx';
 import LicenseTestHud from './LicenseTestHud.jsx';
 import '../styles/world-battle-entry.css';
 
@@ -314,7 +313,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <ShopPanel engine={engine} onMarketTutorial={openMarketTutorial} />
       <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />
-      <StoryDoodle />
       <Phone engine={engine} inside={inside} />
       {/* 📱 오른쪽 아래 휴대폰 버튼 (P) — 열려 있으면 닫기 */}
       <button type="button" id="phoneBtn" className={phone ? 'on' : ''} title={phone ? '폰 닫기 (P)' : '휴대폰 열기 (P)'} aria-label={phone ? '폰 닫기' : `휴대폰 열기${news ? ` · 새 소식 ${news}개` : ''}`}

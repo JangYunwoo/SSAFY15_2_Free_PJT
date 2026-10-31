@@ -35,6 +35,7 @@ export default function Dialog({ engine, dialog }) {
           <b>{dialog.progress.head}</b>
           <span>{dialog.progress.xp}</span>
           <span className="game-progress-next">{dialog.progress.next}</span>
+          {dialog.progress.season && <span className="game-progress-season">{dialog.progress.season}</span>}
         </div>
       )}
       {dialog.ask && (

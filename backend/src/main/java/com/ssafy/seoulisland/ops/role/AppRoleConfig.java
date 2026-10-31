@@ -36,6 +36,16 @@ public class AppRoleConfig {
         return reg;
     }
 
+    @Bean
+    public FilterRegistrationBean<NodeAffinityFilter> nodeAffinityFilter(AppRoles roles,
+            @Value("${app.instance-color:}") String color) {
+        FilterRegistrationBean<NodeAffinityFilter> reg = new FilterRegistrationBean<>(new NodeAffinityFilter(roles, color));
+        reg.setOrder(Ordered.HIGHEST_PRECEDENCE + 6);
+        reg.addUrlPatterns("/api/*");
+        reg.setName("nodeAffinityFilter");
+        return reg;
+    }
+
     /** {@code /actuator/health/role} — 이 컨테이너의 역할 · 색. 운영에서 어느 노드인지 바로 본다 */
     @Bean
     public HealthIndicator appRoleHealthIndicator(AppRoles roles, @Value("${app.instance-color:}") String color) {

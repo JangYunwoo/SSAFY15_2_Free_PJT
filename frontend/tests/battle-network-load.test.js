@@ -13,11 +13,11 @@ function users(visibility = 'private', count = 8) {
   return Array.from({ length: count }, (_, i) => ({ cookie: `cookie-${i}`, visibility }));
 }
 
-function apiWith({ failJoin = -1 } = {}) {
+function apiWith({ failJoin = -1, returnedWs } = {}) {
   const calls = [];
   const api = async (method, path, cookie, body) => {
     calls.push({ method, path, cookie, body });
-    if (path.endsWith('/rooms')) return { status: 200, json: { id: 'room-1', you: 'player-0', joinCode: 'ABC234' } };
+    if (path.endsWith('/rooms')) return { status: 200, json: { id: 'room-1', you: 'player-0', joinCode: 'ABC234', ws: returnedWs } };
     if (path.endsWith('/join')) {
       const index = Number(cookie.split('-')[1]);
       if (index === failJoin) return { status: 409, json: { code: 'ROOM_FULL' } };
@@ -37,14 +37,14 @@ function immediateIntervals() {
   };
 }
 
-function socketServer({ failConnect = -1, failSendCookie = '', denyAfterStart = false, deadAfterStart = false } = {}) {
+function socketServer({ failConnect = -1, failSendCookie = '', denyAfterStart = false, deadAfterStart = false, silentClose = false } = {}) {
   const sockets = [];
-  const factory = (_url, options) => {
+  const factory = (url, options) => {
     const cookie = options.headers.Cookie;
     const index = Number(cookie.split('-')[1]);
     if (index === failConnect) throw new Error('connect failed');
     const socket = {
-      cookie, sent: [], __closed: false,
+      cookie, url, sent: [], __closed: false,
       send(text) {
         const message = JSON.parse(text);
         if (cookie === failSendCookie && message.t === 'input') throw new Error('send failed');
@@ -70,6 +70,7 @@ function socketServer({ failConnect = -1, failSendCookie = '', denyAfterStart = 
       },
       close(code = 1000) {
         if (this.__closed) return;
+        if (silentClose) return;
         this.__closed = true;
         this.onclose?.({ code });
       },
@@ -95,6 +96,7 @@ async function run(options = {}) {
     invalidate: (reason) => invalid.push(reason), stats, socketFactory: server.factory,
     gameMode, teamOnePlayers,
     setEvery: intervals.setEvery, clearEvery: intervals.clearEvery,
+    ...(options.setAfter ? { setAfter: options.setAfter, clearAfter: () => {} } : {}),
   });
   return { stats, invalid, apiState, server };
 }
@@ -122,6 +124,21 @@ test('public battle network room joins by room id', async () => {
   const joins = apiState.calls.filter((call) => call.path.endsWith('/join'));
   assert.equal(joins.length, 7);
   assert.ok(joins.every((call) => call.path === '/api/v1/survival/battle/rooms/room-1/join' && call.body.code === undefined));
+});
+
+test('battle network uses server-provided color-pinned websocket path', async () => {
+  const { invalid, server } = await run({ returnedWs: '/ws/green/battle/room-1' });
+  assert.deepEqual(invalid, []);
+  assert.ok(server.sockets.every((socket) => socket.url === 'ws://example.test/ws/green/battle/room-1'));
+});
+
+test('battle network settles when a websocket omits its close event', async () => {
+  const { invalid, stats } = await run({
+    silentClose: true,
+    setAfter: (fn) => { queueMicrotask(fn); return 1; },
+  });
+  assert.deepEqual(invalid, []);
+  assert.equal(stats.finished, 1);
 });
 
 test('team room supports 1v1, 2v2, and asymmetric 1v3 assignments', async () => {

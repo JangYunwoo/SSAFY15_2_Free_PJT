@@ -4,7 +4,7 @@ import { isCameraGame } from './cameraGames.js';
 import { walkingChallengeChecklist } from './walkingChallenge.js';
 
 export const AUTO_MOVE_LOCK_MESSAGE = '서울 상경(1단계)을 마치면 자동 이동이 열려요. 지금은 길 안내를 따라 걸어 보세요.';
-export const GARAGE_LOCK_MESSAGE = "3단계 '첫 자동차'에서 직접 그린 차를 만들면 차고가 열려요.";
+export const GARAGE_LOCK_MESSAGE = "3단계 '첫 자동차'에서 두 발 레이스를 마치면 차고가 열려요.";
 
 /** 미니게임 미션 안내: 추천 게임(아직 안 해 본 가장 가까운 카메라 게임) 이름을 넣는다 */
 export function minigameCopy(name) {
@@ -17,8 +17,7 @@ const COPY = {
   REUNION_TALK: '야, 우리 진짜 오랜만이잖아! 옛날 이야기 좀 하고 가자 ㅋㅋ',
   TOUR_GWANGHWAMUN: '우선 나랑 경복궁을 시계방향으로 한 바퀴 걸어 보자. 바닥의 파란 화살표를 따라 출발점으로 돌아오면 다음 할 일을 알려 줄게.',
   OPEN_MAP: '이제 큰 지도를 열어 봐. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼. 가 보지 않은 곳은 회색이고 직접 방문하면 선명하게 열려. 레미 위치를 찍어 줄 테니 강조된 「여기로 길 안내」를 눌러 봐.',
-  TALK_TO_LOCAL: '지도에서 선택된 홍대 코인노래방 레미에게 「여기로 길 안내」를 눌러 찾아가자. 레미에게 직접 인사하면 바로 벽 낙서를 시작해.',
-  FIRST_DOODLE: '레미가 가게 앞 낙서판에 그림 하나를 남겨 달래. 잘 그릴 필요 없어. 동그라미 얼굴·별·하트 밑그림을 눌러 시작해도 돼.',
+  TALK_TO_LOCAL: '지도에서 선택된 홍대 코인노래방 레미에게 「여기로 길 안내」를 눌러 찾아가자. 레미에게 직접 인사하면 다음엔 2호선을 타러 가자.',
   SUBWAY_RIDE: '레미가 있는 홍대로 가자. 시청역에서 2호선을 타고 홍대입구역에서 내려! 시청역 입구는 광장 남쪽 계단이야. 지도에서 🚇 아이콘을 눌러도 돼.',
   LEARN_CONTROLS: '먼저 걸어 보고, 나와 대화하고, 지도를 열어 보자. 준비되면 알려 줘.',
   DISCOVER_FIRST_PLACE: '레미가 추천한 홍대 골목을 둘러봐. 코인노래방·인형뽑기·홍대공원·미용실 중 한 곳을 찾아보자. 다른 장소를 먼저 발견해도 인정돼!',
@@ -34,21 +33,16 @@ const COPY = {
   FARM_HARVEST: '보리와 약속한 수확 날이야. 농장섬 텃밭으로 가서 다 자란 작물을 하나 수확해 보자.',
   SELL_AT_BOOTH: '첫 수확 축하해! 수확한 작물을 농부의마켓 채소 부스에 팔면 김싸피의 두 발 레이스로 이어져.',
   WALKING_CHALLENGE: '김싸피와 두 발 레이스! 광화문광장에서 서울월드컵경기장·경복궁을 지나 부릉부릉 자동차 매장까지 달려 보자.',
-  CREATE_FIRST_VEHICLE: '자동차 매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려. 첫 자동차를 그려 보자. 낙서도 괜찮고, 어렵다면 밑그림을 따라 그려도 돼.',
-  EQUIP_FIRST_VEHICLE: '완성한 자동차를 내 차 목록에서 동글스울에서 탈 차로 장착해 보자.',
   GET_DRIVING_LICENSE: '부릉이 기다리는 도봉 운전면허시험장에서 장내기능시험을 보자. 경사로·신호 정지·직각주차·속도 제한을 지키면 합격!',
   COMPLETE_FIRST_RACE: '면허를 땄으니 도봉 레이싱 센터에서 카트 한 판! 혼자 달려도 완주만 하면 돼.',
-  RECEIVE_FIRST_VEHICLE: '첫 레이스를 축하하며 부릉이 자동차 매장에 차 한 대를 빼 놨어. 매장으로 가서 확인해 보자.',
+  RECEIVE_FIRST_VEHICLE: '첫 레이스를 축하하며 부릉이 자동차 매장에 초급 차 한 대를 빼 놨어. 매장에서 받아도 되고, 모은 냥으로 마음에 드는 차종을 직접 사도 인정돼. 그림 자동차는 하고 싶을 때 차고에서 만들어 봐.',
   CONSULT_REALTOR: '광화문 골목 복덕방 몽실 사장과 먼저 상담해 봐. 서울에 온 이유를 말하면 맞는 동네와 첫 대출을 설명해 줄 거야.',
   BUY_FIRST_HOME: '몽실 사장이 말한 대로 성북 동글스울 부동산 너구리에게 대출을 100냥 이상 끼고 첫 집을 사 보자.',
   PLACE_FIRST_FURNITURE: '김싸피가 빈집이면 썰렁하다네 ㅋㅋ 논현 가구점에서 가구를 하나 사서 [우리 집 가기]로 들어가 배치해 보자.',
   REPAY_STORY_LOAN: '동글스울 은행 창구에서 방금 받은 집 대출을 원하는 만큼 한 번 갚아 보자. 전부 갚지 않아도 돼.',
-  TALK_WITH_AI_NPC: '김싸피에게 말을 걸고(E), 대화창 아래 입력칸에 아무 질문이나 써서 [말하기]를 눌러 봐. 김싸피가 직접 대답해 주면 완료야!',
-  BUILD_NPC_AFFECTION: '주민 부탁을 하나 완료해 친밀도를 쌓아 봐.',
+  BUILD_NPC_AFFECTION: '대출까지 갚았구나, 이제 진짜 동네 사람이네! 주민 수첩에서 부탁 하나를 골라 완료해 이웃과 친해져 보자.',
   TRY_TEAM_SPORT: '집들이 전에 한강 오리배 선착장에서 오리배 한 판 어때? 혼자 타거나 방에 참가해 완주하면 돼. 사람이 없어도 봇과 달린 결과를 인정해 줄게.',
-  AI_3D_TRANSFORM: '창작 캔버스에 자동차나 가구를 그리고 제출해 AI 3D 작품으로 완성해 보자. 이미 제출했다면 생성 진행 상태를 확인하면 돼.',
-  USE_CREATION: '부릉도 완성작이 궁금하대. AI가 3D로 만든 작품을 저장한 뒤 직접 장착하거나 집에 배치해 보자.',
-  FULFILL_NPC_COMMISSION: '레미가 노래방 간판 옆에 둘 작품을 부탁했어. 새 주민 부탁을 하나 완료해 창작 경험을 증명해 보자.',
+  FULFILL_NPC_COMMISSION: '레미가 가게에 쓸 물건을 구한대. 주민 수첩에서 전달 부탁 하나를 완료해 보자. 그림 자동차나 AI 창작은 하고 싶을 때 차고에서 자유롭게 해 봐도 돼.',
   COMBINE_CLUES: '다섯 보물의 단서를 조합하면 마지막 명소가 드러나.',
   CLUE_JAMSIL: '마지막은 거창한 수수께끼가 아니야. 잠실 석촌호수로 가서 물 위의 커다란 러버덕을 한 번 보고 오자.',
   EXPLORE_FINAL_LANDMARK: '석촌호수의 러버덕을 바라보자.',
@@ -85,7 +79,6 @@ const STEP_META = {
   TOUR_GWANGHWAMUN: ['경복궁 시계방향 한 바퀴 걷기', COPY.TOUR_GWANGHWAMUN, '좋아, 같이 걸어보자'],
   OPEN_MAP: ['큰 지도 직접 열어 보기', COPY.OPEN_MAP, '지도를 열어볼게'],
   TALK_TO_LOCAL: ['홍대 레미와 대화하기', COPY.TALK_TO_LOCAL, '레미에게 인사하고 올게'],
-  FIRST_DOODLE: ['레미와 첫 낙서 남기기', COPY.FIRST_DOODLE],
   SUBWAY_RIDE: ['2호선 타고 홍대로 가기', COPY.SUBWAY_RIDE, '시청역으로 갈게'],
   LEARN_CONTROLS: ['걷기·대화·지도 연습 끝내기', COPY.LEARN_CONTROLS],
   DISCOVER_FIRST_PLACE: ['광화문 밖 첫 장소 직접 발견하기', COPY.DISCOVER_FIRST_PLACE, '직접 찾아보고 올게'],
@@ -98,21 +91,16 @@ const STEP_META = {
   FARM_HARVEST: ['보리와 첫 작물 수확하기', COPY.FARM_HARVEST],
   SELL_AT_BOOTH: ['첫 작물을 농부의마켓에 팔기', COPY.SELL_AT_BOOTH],
   WALKING_CHALLENGE: ['자동차보다 먼저, 두 발 레이스', COPY.WALKING_CHALLENGE],
-  CREATE_FIRST_VEHICLE: ['직접 그린 첫 자동차 만들기', COPY.CREATE_FIRST_VEHICLE],
-  EQUIP_FIRST_VEHICLE: ['완성한 자동차 장착하기', COPY.EQUIP_FIRST_VEHICLE],
   GET_DRIVING_LICENSE: ['운전면허 발급받기', COPY.GET_DRIVING_LICENSE],
   COMPLETE_FIRST_RACE: ['첫 레이스 완주하기', COPY.COMPLETE_FIRST_RACE],
-  RECEIVE_FIRST_VEHICLE: ['첫 자동차 보상 확인하기', COPY.RECEIVE_FIRST_VEHICLE],
+  RECEIVE_FIRST_VEHICLE: ['첫 차 마련하기', COPY.RECEIVE_FIRST_VEHICLE],
   CONSULT_REALTOR: ['몽실 사장과 집 상담하기', COPY.CONSULT_REALTOR],
   BUY_FIRST_HOME: ['동글스울에 첫 집 구매하기', COPY.BUY_FIRST_HOME],
   PLACE_FIRST_FURNITURE: ['내 집에 가구 배치하기', COPY.PLACE_FIRST_FURNITURE],
   REPAY_STORY_LOAN: ['집 대출 한 번 상환하기', COPY.REPAY_STORY_LOAN],
-  TALK_WITH_AI_NPC: ['김싸피에게 직접 질문하기', COPY.TALK_WITH_AI_NPC],
   BUILD_NPC_AFFECTION: ['주민 부탁을 완료해 친밀도 쌓기', COPY.BUILD_NPC_AFFECTION],
   TRY_TEAM_SPORT: ['한강에서 오리배 한 판 완주하기', COPY.TRY_TEAM_SPORT],
-  AI_3D_TRANSFORM: ['내 그림을 AI 3D 작품으로 완성하기', COPY.AI_3D_TRANSFORM],
-  USE_CREATION: ['AI가 만든 3D 작품 직접 사용하기', COPY.USE_CREATION],
-  FULFILL_NPC_COMMISSION: ['창작자 주민 의뢰 완료하기', COPY.FULFILL_NPC_COMMISSION],
+  FULFILL_NPC_COMMISSION: ['레미의 전달 부탁 완료하기', COPY.FULFILL_NPC_COMMISSION],
   COMBINE_CLUES: ['다섯 보물 단서 조합하기', COPY.COMBINE_CLUES],
   CLUE_JAMSIL: ['석촌호수 러버덕 한 번 보기', COPY.CLUE_JAMSIL],
   EXPLORE_FINAL_LANDMARK: ['석촌호수 러버덕 바라보기', COPY.EXPLORE_FINAL_LANDMARK],
@@ -127,11 +115,11 @@ const LIVELIHOODS = [
 ];
 
 const CHAPTER_TASKS = {
-  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['FIRST_DOODLE', '레미 벽 낙서'], ['SUBWAY_RIDE', '2호선 타기'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
+  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['SUBWAY_RIDE', '2호선 타기'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
   2: [['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사'], ['FARM_HARVEST', '보리와 첫 수확'], ['SELL_AT_BOOTH', '농부의마켓 판매']],
-  3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '카트 첫 레이스 완주'], ['RECEIVE_FIRST_VEHICLE', '자동차 매장에서 선물 받기']],
-  4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['TALK_WITH_AI_NPC', '김싸피와 대화'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료'], ['TRY_TEAM_SPORT', '오리배 한 판']],
-  5: [['AI_3D_TRANSFORM', 'AI 3D 변환'], ['USE_CREATION', '작품 직접 사용'], ['FULFILL_NPC_COMMISSION', '창작 의뢰 완료']],
+  3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '카트 첫 레이스 완주'], ['RECEIVE_FIRST_VEHICLE', '첫 차 마련 (매장 · 구매)']],
+  4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료'], ['TRY_TEAM_SPORT', '오리배 한 판']],
+  5: [['FULFILL_NPC_COMMISSION', '레미 전달 부탁 완료']],
   6: [['COMBINE_CLUES', '다섯 단서 조합'], ['CLUE_JAMSIL', '석촌호수 러버덕 보기'], ['UNLOCK_SECRET_STUDIO', '비밀 작업실 해금']],
 };
 
@@ -144,10 +132,10 @@ const PHASE_COMPLETION = {
     nextDescription: '배달 → 미니게임 → 낚시 → 농사를 하나씩 체험하고 실제로 냥을 벌어 보자.',
     unlocks: ['자동이동 · 지도 목적지로 바로 이동', '생활·채집', '주거·꾸미기', '창작·AI 제작'],
   },
-  2: { title: '2단계 · 먹고살기 완료!', phone: ['배달하고 물고기 잡고, 직접 키운 작물까지 팔았다고?? 너 서울 체질이다 ㅋㅋ', '이제 내가 준비한 두 발 레이스부터 시작해 보자!'], next: '3단계 · 첫 자동차', nextDescription: '두 발 레이스를 완주하고 직접 그린 자동차를 만들어 운전하자.', unlocks: [] },
-  3: { title: '3단계 · 첫 자동차 완료!', phone: ['면허 따고 첫 레이스까지 완주했다며? 네가 그린 차 진짜 멋지더라 ㅋㅋ', '이제 차도 있겠다… 서울섬에 네 집 하나 있어야 하지 않겠어?'], next: '4단계 · 서울 정착', nextDescription: '집을 마련하고 가구를 놓아 주민과 관계를 쌓자.', unlocks: [] },
-  4: { title: '4단계 · 서울 정착 완료!', phone: ['너 진짜 서울섬 사람 다 됐다. 네 집이 생겼다니 ㅋㅋ', '다음은 네 작품 차례야. 직접 그린 그림을 진짜 작품으로 만들어 보자!'], next: '5단계 · 창작자 성장', nextDescription: '직접 그린 작품을 AI 3D로 만들고 사용해 보자.', unlocks: [] },
-  5: { title: '5단계 · 창작자 성장 완료!', phone: ['네 작품 봤어 ㅋㅋ 이제 진짜 작가네!', '보물 다섯 개 모았지? 보물마다 뭔가 적혀 있는 거… 한번 맞춰 봐.'], next: '6단계 · 마지막 구경', nextDescription: '모은 단서를 조합하고 석촌호수의 러버덕을 한 번 보자.', unlocks: [] },
+  2: { title: '2단계 · 먹고살기 완료!', phone: ['배달하고 물고기 잡고, 직접 키운 작물까지 팔았다고?? 너 서울 체질이다 ㅋㅋ', '이제 내가 준비한 두 발 레이스부터 시작해 보자!'], next: '3단계 · 첫 자동차', nextDescription: '두 발 레이스를 완주하고 면허와 첫 레이스를 거쳐 첫 차를 마련하자.', unlocks: [] },
+  3: { title: '3단계 · 첫 자동차 완료!', phone: ['면허 따고 첫 레이스까지 완주했다며? 첫 차 진짜 잘 어울린다 ㅋㅋ', '이제 차도 있겠다… 서울섬에 네 집 하나 있어야 하지 않겠어?'], next: '4단계 · 서울 정착', nextDescription: '집을 마련하고 가구를 놓아 주민과 관계를 쌓자.', unlocks: [] },
+  4: { title: '4단계 · 서울 정착 완료!', phone: ['너 진짜 서울섬 사람 다 됐다. 네 집이 생겼다니 ㅋㅋ', '레미가 부탁할 게 있대. 동네 일 하나만 더 도와주자!'], next: '5단계 · 이웃의 부탁', nextDescription: '레미의 전달 부탁을 완료하자. 창작 기능은 원할 때 자유롭게 써 봐도 돼.', unlocks: [] },
+  5: { title: '5단계 · 이웃의 부탁 완료!', phone: ['레미가 고맙대 ㅋㅋ 이제 홍대에서 너 모르는 사람 없겠다!', '보물 다섯 개 모았지? 보물마다 뭔가 적혀 있는 거… 한번 맞춰 봐.'], next: '6단계 · 마지막 구경', nextDescription: '모은 단서를 조합하고 석촌호수의 러버덕을 한 번 보자.', unlocks: [] },
   6: { title: '메인 스토리 완료!', phone: ['러버덕 봤지? 서울 구경은 이 정도면 충분해 ㅋㅋ', '서울섬에 온 거 환영해, 진짜로. 비밀 작업실도 열렸어!'], next: '새로운 서울 생활', nextDescription: '비밀 창작 작업실과 데모데이를 자유롭게 즐겨 보자.', unlocks: ['창작·AI 제작', '커뮤니티·데모데이'],
   },
 };
@@ -255,7 +243,6 @@ export class MainStory {
   gyeongbokLap(checkpoint) { return this.mutate('gyeongbokLap', checkpoint); }
   mapOpened() { return this.mutate('mapOpened'); }
   localNpcTalked() { return this.mutate('localNpcTalked'); }
-  firstDoodle(thumbnail) { return this.mutate('firstDoodle', thumbnail); }
   subwayRide(from, to) { return this.mutate('subwayRide', from, to); }
   optIn() { return this.mutate('optIn'); }
   tutorial() { return this.mutate('tutorialComplete'); }
@@ -298,7 +285,7 @@ export class MainStory {
   missionAllows(code) { return !!this.snapshot?.missionContent?.includes(code); }
   /** 자동 이동(지도 · 수첩 · 퀘스트 · 자동 운전): 1단계 '서울 상경'을 마치면 열림 (서버 unlockedContent AUTO_MOVE) */
   autoMoveUnlocked() { return this.unlocked('AUTO_MOVE'); }
-  /** 내 차고 · 기본 차: 3단계 '첫 자동차' CREATE_FIRST_VEHICLE 부터 열림 (서버 unlockedContent GARAGE) */
+  /** 내 차고 · 기본 차: 3단계 '첫 자동차' 두 발 레이스 뒤 열림 (서버 unlockedContent GARAGE) */
   garageUnlocked() { return this.unlocked('GARAGE'); }
   /** 콘텐츠 등급(C/B/A)이 열렸는가 */
   unlockedTier(tier) { return tierUnlocked(this.snapshot, tier); }
@@ -351,15 +338,13 @@ export class MainStory {
       TRY_FISHING: this.fishCaught ? ['fishing', '노량진으로 길 안내'] : ['fishing_spot', '가까운 낚시터로 길 안내'], TRY_FARMING: ['farming', '농장섬 가는 길 보기'],
       FARM_HARVEST: ['farm_harvest', '농장 빌딩으로 길 안내'], SELL_AT_BOOTH: ['market_booth', '농부의마켓으로 길 안내'], RECEIVE_FIRST_VEHICLE: ['car_dealer', '자동차 매장으로 길 안내'],
       CONSULT_REALTOR: ['realtor', '몽실 사장에게 길 안내'], BUY_FIRST_HOME: legacyHome ? ['bank', '은행에서 100냥 빌리기'] : ['realty', '부동산으로 길 안내'],
-      PLACE_FIRST_FURNITURE: ['furniture_shop', '가구점으로 길 안내'], REPAY_STORY_LOAN: ['bank', '은행으로 길 안내'], TALK_WITH_AI_NPC: ['kimssafy', '김싸피에게 길 안내'],
+      PLACE_FIRST_FURNITURE: ['furniture_shop', '가구점으로 길 안내'], REPAY_STORY_LOAN: ['bank', '은행으로 길 안내'],
       TRY_TEAM_SPORT: ['duckboat', '오리배 선착장으로 길 안내'] };
     const farm = farmingGuide(s);
     if (farm) jobs.TRY_FARMING = [farm.kind, farm.label];
     if (jobs[s.currentStep]) buttons.push({ action: `main_story_job_${jobs[s.currentStep][0]}`, label: jobs[s.currentStep][1] });
     if (s.currentStep === 'REUNION_TALK') buttons.push({ action: 'main_story_reunion', label: '옛날 이야기 하자' });
     if (s.currentStep === 'WALKING_CHALLENGE') buttons.push({ action: 'main_story_walking', label: '두 발 레이스 길 안내' });
-    if (s.currentStep === 'CREATE_FIRST_VEHICLE') buttons.push({ action: 'main_story_create_vehicle', label: '자동차 그리기 시작' });
-    if (s.currentStep === 'EQUIP_FIRST_VEHICLE') buttons.push({ action: 'main_story_equip_vehicle', label: '완성한 자동차 장착' });
     if (s.currentStep === 'GET_DRIVING_LICENSE') buttons.push({ action: 'main_story_license', label: '면허 시험 보러 가기' });
     if (s.currentStep === 'COMBINE_CLUES') buttons.push({ action: 'main_story_combine_clues', label: '보물 단서 조합하기' });
     const hint = s.assistLevel >= 2 ? '\n보조 옵션이 열렸어. 표시된 넓은 범위부터 천천히 확인해 봐.'
