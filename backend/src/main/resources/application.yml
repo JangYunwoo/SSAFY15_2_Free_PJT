@@ -112,6 +112,12 @@ management:
           DEGRADED: 200
 
 app:
+  game:
+    xp:
+      # 공통 숙련 경험치 기능 플래그 (3번 작업 배포 · 롤백). 끄면 새 지급만 멈추고 쌓인 경험치 · 칭호는 그대로
+      enabled: ${GAME_XP_ENABLED:true}
+      # 쉼표로 게임 id (예: battleroyale,soccer) — 그 콘텐츠만 새 지급 중단
+      disabled-games: ${GAME_XP_DISABLED_GAMES:}
   auth:
     gitlab:
       base-url: ${GITLAB_OAUTH_BASE_URL:https://lab.ssafy.com}

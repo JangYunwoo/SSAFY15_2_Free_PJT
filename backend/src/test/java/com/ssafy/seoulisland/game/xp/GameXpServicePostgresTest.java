@@ -141,4 +141,23 @@ class GameXpServicePostgresTest {
         assertThat(p.nextLevelXp()).isNull();
         assertThat(p.nextMilestone()).isNull();
     }
+
+    @Test
+    void 기능_플래그를_끄면_새_지급만_멈추고_쌓인_경험치는_그대로() {
+        assertThat(grant(award("garden", Outcome.COMPLETE, 10, 50, 120.0)).gained()).isEqualTo(10);
+        try {
+            service.flags(true, java.util.Set.of("garden"));
+            XpChange off = grant(award("garden", Outcome.COMPLETE, 10, 50, 120.0));
+            assertThat(off.gained()).isZero();
+            assertThat(off.reason()).isEqualTo("disabled");
+            assertThat(off.xp()).isEqualTo(10);
+            assertThat(grant(award("feed", Outcome.COMPLETE, 7, 50, 120.0)).gained()).isEqualTo(7); // 다른 게임은 그대로
+            service.flags(false, java.util.Set.of());
+            assertThat(grant(award("feed", Outcome.COMPLETE, 7, 50, 120.0)).reason()).isEqualTo("disabled");
+        } finally {
+            service.flags(true, java.util.Set.of());
+        }
+        assertThat(service.progress(me, "garden").xp()).isEqualTo(10);
+        assertThat(service.progress(me, "garden").plays()).isEqualTo(1);
+    }
 }
