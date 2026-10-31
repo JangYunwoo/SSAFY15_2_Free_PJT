@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  failureText, generationAdminApi, jobActions, jobQuery, kstDayStart, seconds, statusLabel,
+  failureText, generationAdminApi, jobActions, jobQuery, kstDayStart, metricRows, seconds, statusLabel,
 } from '../admin/generationAdmin.js';
 
 // 관리자 AI 생성 화면 (8번 3단계): 검색 쿼리 · 버튼 · 부르는 API
@@ -55,4 +55,23 @@ test('API: 사유를 본문으로 보내고 경로가 맞다', async () => {
     'POST /admin/generation/content-assets/c1/disable',
   ]);
   assert.deepEqual(calls[1].body, { reason: '다시' });
+});
+
+test('지표 표: 프로필별 실패율 · 재시도율 · 평균/p95 · 대기열, 쓰지 않는 꺼진 프로필은 뺀다', async () => {
+  const rows = metricRows({
+    profiles: [
+      { profile: 'VEHICLE', total: 10, succeeded: 8, failureRate: 0.2, retryRate: 0.1, avgTotalSeconds: 65, p95TotalSeconds: 130, avgRunSeconds: 40, p95RunSeconds: 90, queued: 2, running: 1, oldestQueuedSeconds: 30 },
+      { profile: 'COSMETIC', name: '치장', total: 0 },
+      { profile: 'PHOTO_STYLE_ANALYSIS', total: 0 },
+    ],
+  });
+  assert.deepEqual(rows.map((r) => r.profile), ['VEHICLE', 'PHOTO_STYLE_ANALYSIS']);
+  assert.equal(rows[0].failureRate, '20%');
+  assert.equal(rows[0].total_, '1분 05초 · 2분 10초');
+  assert.equal(rows[0].queue, '2 · 1 (최장 30초)');
+  assert.equal(rows[1].run, '-');
+
+  const { calls, api } = recorder({});
+  await api.metrics(24);
+  assert.equal(calls[0].path, '/admin/generation/metrics?hours=24');
 });

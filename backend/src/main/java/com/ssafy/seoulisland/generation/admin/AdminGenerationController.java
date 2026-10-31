@@ -28,6 +28,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * POST /api/v1/admin/generation/jobs/{id}/cancel    {reason}               대기 중이면 즉시, 실행 중이면 취소 요청
  * POST /api/v1/admin/generation/assets/{assetId}/disable {reason}          게임에서 바로 기본 모양으로
  * POST /api/v1/admin/generation/assets/{assetId}/enable  {reason}
+ * GET  /api/v1/admin/generation/metrics?hours=24                           프로필별 지표 (8번 5단계)
  * </pre>
  */
 @RestController
@@ -35,10 +36,20 @@ public class AdminGenerationController {
 
     private final AdminGuard admins;
     private final AdminGenerationService service;
+    private final GenerationMetricsService metrics;
 
-    public AdminGenerationController(AdminGuard admins, AdminGenerationService service) {
+    public AdminGenerationController(AdminGuard admins, AdminGenerationService service,
+            GenerationMetricsService metrics) {
         this.admins = admins;
         this.service = service;
+        this.metrics = metrics;
+    }
+
+    /** 프로필별 생성 시간 평균 · p95, 실패율 · 재시도율, 지금 대기열, GPU 대기열 상한 제안 (8번 5단계) */
+    @GetMapping("/api/v1/admin/generation/metrics")
+    public Map<String, Object> metrics(@CurrentPlayer PlayerPrincipal me, @RequestParam(required = false) Integer hours) {
+        admins.require(me.accountId());
+        return metrics.metrics(hours, Instant.now());
     }
 
     @GetMapping("/api/v1/admin/generation/jobs")

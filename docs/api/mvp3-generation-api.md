@@ -652,3 +652,19 @@ worker 쪽:
 | `POST /api/v1/admin/generation/content-assets/{id}/disable` · `/enable` | 운영자 미리 만들기 승인본 끄기 · 다시 켜기 (도감은 기본 모양) |
 
 섬에서 이미 보이고 있는 차는 다음 차 정보 갱신(입장 · 차 바꾸기) 때 기본 모양으로 바뀐다.
+
+## 9. 지표 · 복구 (8번 공통 플랫폼 5단계)
+
+`GET /api/v1/admin/generation/metrics?hours=24` (AdminGuard) — 관리자 콘솔 **운영 상태** · **AI 생성** 탭에 표로 보인다.
+
+- 프로필마다: 최근 N시간 만든 수 · 성공 · 실패 · 시간 초과 · 취소, 실패율 = (실패 + 시간 초과) / (성공 + 실패 + 시간 초과),
+  재시도율 = 시스템 재시도나 사용자 재생성이 한 번이라도 있었던 작업 비율, 걸린 시간(성공만) 접수→끝 평균 · p95 · 실행(시작→끝) 평균 · p95,
+  지금 대기 · 실행 중 · 가장 오래 기다린 시간.
+- `queueCapacity`: 설정된 GPU 대기열 상한(`app.generation.max-queue-depth`)과 제안값 = 10분 ÷ (GPU 프로필 실행 p95). 실측이 없으면 제안 없음.
+- `gpuMemory` 는 `null` (worker 가 보고하지 않음).
+- 모든 숫자는 `generation_jobs` 행에서 계산한다 → 서버 재시작에도 남는다.
+
+복구 훈련 (`GenerationRecoveryDrillTest`): worker 강제 종료(heartbeat 멈춤 → lease 만료) → `GenerationJobRecovery` 가 다시 대기열로 →
+새 worker 가 끝냄, 옛 worker 의 늦은 완료는 409 `LEASE_INVALID` → 결과 1개 · 비용 1번 (차량 · 물고기 모두). 서버 재시작은 메모리 상태 없이
+살아 있던 worker 가 같은 token 으로 이어서 끝내고, 꺼진 사이 lease 가 끝난 작업만 회수되는 것으로 확인한다. 사진 분석은 같은 표에서
+`VehicleImageJobRecovery` 가 TIMEOUT · 재시도로 처리한다 (`VehicleImageJobApiTest`).
