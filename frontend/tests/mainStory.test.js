@@ -401,7 +401,7 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
     1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '주민과 대화', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
-    2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사', '보리와 첫 수확', '농부의마켓 판매'],
+    2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사', '보리와 첫 수확', '농부의마켓 판매', '첫 생활비 모으기'],
     3: ['두 발 레이스', '면허 취득', '카트 첫 레이스 완주', '첫 차 마련 (매장 · 구매)'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '가구 배치', '대출 한 번 상환', '주민 부탁 완료', '오리배 한 판'],
     5: ['레미 전달 부탁 완료'],
@@ -543,10 +543,14 @@ test('fishing step teaches casting first, then routes to Noryangjin once a fish 
 
 test('harvest and crop sale finish livelihood before the first-car chapter begins', () => {
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'FARM_HARVEST', completedSteps: [] };
-  assert.deepEqual(mainStory.mission().checklist.slice(-2).map(({ code, label }) => ({ code, label })), [
+  assert.deepEqual(mainStory.mission().checklist.slice(-3).map(({ code, label }) => ({ code, label })), [
     { code: 'FARM_HARVEST', label: '보리와 첫 수확' },
     { code: 'SELL_AT_BOOTH', label: '농부의마켓 판매' },
+    { code: 'EARN_ACT1_INCOME', label: '첫 생활비 모으기' },
   ]);
+  // 1막 마무리 (4단계): 서로 다른 수입 3종 + 순수입 1,500냥, 반복하면 보상이 줄어든다는 안내
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'EARN_ACT1_INCOME', completedSteps: [] };
+  assert.match(mainStory.presentation().speech, /세 가지 이상으로 순수입 1,500냥/);
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'WALKING_CHALLENGE', completedSteps: [] };
   assert.equal(mainStory.mission().checklist[0].code, 'COMPLETE_WALKING_CHALLENGE');
 });

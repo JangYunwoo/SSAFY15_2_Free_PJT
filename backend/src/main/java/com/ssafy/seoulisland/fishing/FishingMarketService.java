@@ -35,6 +35,20 @@ public class FishingMarketService {
         this.gameXp = gameXp;
     }
 
+    /** 콘텐츠별 수입 원장 (없으면 건너뜀). 낚시 판매는 피로도 대상이 아니고 하루 판매 한도로 묶인다 — 기록만 남겨 다른 콘텐츠 연속을 끊는다. */
+    private com.ssafy.seoulisland.economy.IncomeFatigue income;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void incomeFatigue(com.ssafy.seoulisland.economy.IncomeFatigue income) {
+        this.income = income;
+    }
+
+    private void recordIncome(UUID player, long amount, Instant now) {
+        if (income != null)
+            income.record(player, com.ssafy.seoulisland.economy.IncomeSource.FISHING, amount, amount,
+                    com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS, now);
+    }
+
     public FishingMarketService(JdbcClient db, BusinessOperations operations, Island island, DailyFishSaleCap saleCap) {
         this.db = db;
         this.operations = operations;
@@ -144,6 +158,7 @@ public class FishingMarketService {
                     INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
                     VALUES(?,?,?,?,'FISH_SALE',?,?)
                     """).params(UUID.randomUUID(), player, price, balance, fishId, operation).update();
+            recordIncome(player, price, now);
             return Map.of("fishId", fishId, "name", fish.name(), "lengthCm", fish.lengthCm(),
                     "salePrice", price, "coinBalance", balance, "dailySale", saleCap.view(sold + price, now));
         });
@@ -183,6 +198,7 @@ public class FishingMarketService {
                     INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
                     VALUES(?,?,?,?,'FISH_SALE',?,?)
                     """).params(UUID.randomUUID(), player, total, balance, operation, operation).update();
+            recordIncome(player, total, now);
             // 한도가 차서 못 판 생선은 가방에 남는다 (keptCount). 화면은 soldIds 만 목록에서 뺀다.
             return Map.of("soldCount", fish.size(), "soldIds", fish.stream().map(Catch::id).toList(),
                     "keptCount", owned.size() - fish.size(), "totalPrice", total, "coinBalance", balance,

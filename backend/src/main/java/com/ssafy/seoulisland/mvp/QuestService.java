@@ -36,6 +36,12 @@ public class QuestService {
     /** 과일을 주울 수 있는 거리 (frontend quest.js 과일 interactable r 과 같다). */
     static final double FRUIT_PICK_RADIUS=1.2;
 
+    /** 콘텐츠별 수입 원장 (없으면 건너뜀). 배달 · 의뢰 급여는 피로도 대상이 아니고 기록만 남긴다. */
+    private com.ssafy.seoulisland.economy.IncomeFatigue income;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void incomeFatigue(com.ssafy.seoulisland.economy.IncomeFatigue income) { this.income = income; }
+
     public QuestService(JdbcClient db, JsonMapper json, BusinessOperations operations, @Value("${app.collection.min-interval-ms:300}") long minInterval,
             ObjectProvider<Clock> clocks, IslandPositions positions) {
         this.db=db; this.json=json; this.operations=operations; this.minInterval=minInterval;
@@ -367,6 +373,7 @@ public class QuestService {
                 .params(reward,p).query(Long.class).single();
             db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'QUEST_REWARD',?,?)")
                 .params(UUID.randomUUID(),p,reward,balance,runId,op).update();
+            if (income!=null&&reward>0) income.record(p,com.ssafy.seoulisland.economy.IncomeSource.DELIVERY,reward,reward,com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS,clock.instant());
             db.sql("UPDATE quest_runs SET status='CLAIMED',claimed_at=? WHERE id=?").params(java.sql.Timestamp.from(clock.instant()),runId).update();
             return Map.of("operationId",op,"questRunStatus","CLAIMED","consumedItems",consumed,"grantedCoins",reward,"coinBalance",balance);
         });

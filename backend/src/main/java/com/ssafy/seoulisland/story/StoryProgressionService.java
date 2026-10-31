@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,7 @@ import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.island.IslandPositions;
 import com.ssafy.seoulisland.customization.CustomizationStore;
+import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.mail.MailService;
 
 @Service
@@ -23,6 +25,9 @@ public class StoryProgressionService {
     /** 생활 정착 지원금 메일의 dedupe_key (메일함에서 받기 전까지 지갑에 안 들어간다). */
     static final String FARM_STARTER_FUND_MAIL = "story:FARM_STARTER_FUND";
     private static final long SEOUL_ARRIVAL_BONUS = 1_000;
+    /** 1막 마무리 단계: 서로 다른 수입 원장 3종 + 순수입 목표 (2번작업 4단계). */
+    static final String ACT1_INCOME_STEP = "EARN_ACT1_INCOME";
+    static final int ACT1_INCOME_SOURCES = 3;
     /** 없어진 1장 왕복 단계 → 이어 갈 단계 (RETURN_WITH_DISCOVERY 는 finishChapterOne 이 끝낸다). */
     private static final Map<String, String> LEGACY_RETURN_STEPS = Map.of(
             "RETURN_AFTER_TOUR", "OPEN_MAP", "RETURN_AFTER_MAP", "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE",
@@ -56,10 +61,13 @@ public class StoryProgressionService {
     private final StoryFeatureProperties features;
     private final CustomizationStore customization;
     private final MailService mail;
+    private final long act1NetIncomeTarget;
 
     public StoryProgressionService(JdbcClient db, IslandPositions positions, StoryFeatureProperties features,
-            CustomizationStore customization, MailService mail) {
+            CustomizationStore customization, MailService mail,
+            @Value("${app.story.act1-net-income:1500}") long act1NetIncomeTarget) {
         this.db = db; this.positions = positions; this.features = features; this.customization = customization; this.mail = mail;
+        this.act1NetIncomeTarget = act1NetIncomeTarget;
     }
 
     @Transactional
@@ -444,11 +452,22 @@ public class StoryProgressionService {
             if ("SELL_AT_BOOTH".equals(p.step()) && completedFarmLoop(playerId, farmSince)) {
                 completeStep(playerId, 2, "SELL_AT_BOOTH", Map.of("verifiedBy", "harvest_then_same_crop_sale"));
                 completeStep(playerId, 2, "EARN_FIRST_BELL", Map.of("verifiedBy", "four_livelihoods"));
-                rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
-                db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='WALKING_CHALLENGE',updated_at=now() WHERE player_id=? AND current_chapter=2")
-                        .param(playerId).update();
-                rewardCoins(playerId, ACT1_C_EXPERIENCE, ACT1_C_EXPERIENCE_BELLS);
+                if (act1NetIncomeTarget <= 0) {
+                    finishChapterTwo(playerId);
+                } else {
+                    setStepIf(playerId, 2, "SELL_AT_BOOTH", ACT1_INCOME_STEP);
+                }
                 p = progress(playerId);
+            }
+            // 1막 마무리 (2번작업 4단계): 1막 시작 뒤 서로 다른 수입 원장 3종 + 누적 순수입 목표. 지원금 · 관리자 지급 · 카지노는 세지 않는다.
+            if (ACT1_INCOME_STEP.equals(p.step())) {
+                Act1Income income = act1Income(playerId, since);
+                if (act1NetIncomeTarget <= 0 || income.met(act1NetIncomeTarget)) {
+                    completeStep(playerId, 2, ACT1_INCOME_STEP, Map.of("verifiedBy", "income_ledgers",
+                            "netIncome", income.net(), "sources", income.sources()));
+                    finishChapterTwo(playerId);
+                    p = progress(playerId);
+                }
             }
         }
         if (p != null && p.chapter() == 3) {
@@ -726,6 +745,37 @@ public class StoryProgressionService {
     }
     private boolean reunionDone(UUID id) { return db.sql("SELECT COALESCE((story->>'reunionDone')::boolean,false) FROM player_profiles WHERE player_id=?").param(id).query(Boolean.class).optional().orElse(false); }
     private boolean hasStep(UUID id, String step) { return db.sql("SELECT EXISTS(SELECT 1 FROM main_story_step_completions WHERE player_id=? AND step_code=?)").params(id, step).query(Boolean.class).single(); }
+    /** 1막 수입 현황: 서로 다른 수입 원장 수 · 순수입 (수입 − 농사 비용). */
+    public record Act1Income(int sources, long net) {
+        boolean met(long target) { return sources >= ACT1_INCOME_SOURCES && net >= target; }
+    }
+
+    /** 1막 완료: 보물 · 3장 이동 · 1차 체험 보상을 한 번에. */
+    private void finishChapterTwo(UUID playerId) {
+        rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
+        db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='WALKING_CHALLENGE',updated_at=now() WHERE player_id=? AND current_chapter=2")
+                .param(playerId).update();
+        rewardCoins(playerId, ACT1_C_EXPERIENCE, ACT1_C_EXPERIENCE_BELLS);
+    }
+
+    /** 1막 시작(since) 뒤의 실제 수입 원장만 센다. 수입원 목록은 IncomeSource 표 (카지노 제외). */
+    public Act1Income act1Income(UUID playerId, Instant since) {
+        List<String> reasons = IncomeSource.incomeReasons();
+        var row = db.sql("""
+                SELECT COUNT(DISTINCT reason_type) FILTER (WHERE amount>0 AND reason_type IN (:reasons)) AS sources,
+                       COALESCE(SUM(amount) FILTER (WHERE amount>0 AND reason_type IN (:reasons)),0)
+                     + COALESCE(SUM(amount) FILTER (WHERE reason_type IN ('FARM_SEED_BUY','FARM_FERTILIZER_BUY')),0) AS net
+                FROM coin_transactions WHERE player_id=:p AND created_at>=:since
+                """).param("reasons", reasons).param("p", playerId).param("since", Timestamp.from(since))
+                .query().singleRow();
+        return new Act1Income(((Number) row.get("sources")).intValue(), ((Number) row.get("net")).longValue());
+    }
+
+    /** 1막 순수입 목표 (0 이면 이 관문을 끈다). */
+    public long act1NetIncomeTarget() {
+        return act1NetIncomeTarget;
+    }
+
     private boolean earnedDeliveryBell(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions ct
               JOIN quest_runs qr ON qr.id=ct.reason_id

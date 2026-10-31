@@ -154,6 +154,7 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     restartMainStory: (id, chapter, reason) => call('POST', `/admin/players/${id}/main-story/restart`, { chapter, reason }),
     setMainStoryActive: (id, active, reason) => call('PUT', `/admin/players/${id}/main-story/status`, { active, reason }),
     mainStoryFunnel: (days, segment) => call('GET', `/admin/main-story/funnel${q({ days, segment })}`),
+    economyIncome: (days) => call('GET', `/admin/economy/income${q({ days })}`),
 
     seasons: () => call('GET', '/admin/race-seasons'),
     createSeason: (body) => call('POST', '/admin/race-seasons', body),

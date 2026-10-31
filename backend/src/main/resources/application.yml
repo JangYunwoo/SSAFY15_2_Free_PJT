@@ -125,6 +125,8 @@ app:
       client-secret: ${GITLAB_OAUTH_CLIENT_SECRET:}
       redirect-uri: ${GITLAB_OAUTH_REDIRECT_URI:}
   story:
+    # 1막 마무리: 1막 시작 뒤 서로 다른 수입 원장 3종 + 순수입(냥) 목표. 0 이면 관문을 끄고 작물 판매 직후 3장으로 (롤백용)
+    act1-net-income: ${STORY_ACT1_NET_INCOME:1500}
     features:
       # 신규 계정에는 기본 ON. 각 환경 변수로 즉시 독립 롤백할 수 있고 기존 계정은 자동 등록하지 않는다.
       main-story: ${MAIN_STORY_ENABLED:true}
@@ -217,6 +219,15 @@ app:
   # 자동으로 판을 돌리는 봇이 하루에 찍어 낼 수 있는 코인만 묶는다. 경제가 커지면 GAME_REWARD_DAILY_CAP 으로 올린다
   game-reward:
     daily-cap: ${GAME_REWARD_DAILY_CAP:3000}
+  # 💸 같은 콘텐츠 연속 반복 피로도 (2번작업 4단계 · economy/IncomeSource 표). 오늘 같은 콘텐츠로 free-runs 번까지는 제값,
+  # 그 뒤 한 번마다 step-bps(800 = 8%)씩 줄고 floor-bps(5000 = 50%) 아래로는 안 내려간다. 다른 콘텐츠로 한 번 벌면 다시 제값.
+  # 코인만 줄이고 경험치 · 기록은 그대로. INCOME_FATIGUE_ENABLED=false 로 즉시 끌 수 있다
+  income:
+    fatigue:
+      enabled: ${INCOME_FATIGUE_ENABLED:true}
+      free-runs: ${INCOME_FATIGUE_FREE_RUNS:5}
+      step-bps: ${INCOME_FATIGUE_STEP_BPS:800}
+      floor-bps: ${INCOME_FATIGUE_FLOOR_BPS:5000}
   # 🎣 바다 생선 판매(FISH_SALE) 하루 한도. 노량진 매입상 · 농부의마켓 건어물 부스가 같이 쓴다 (한국시간 오전 5시에 초기화)
   # 한 마리 평균 약 58냥 → 1500 = 하루 25마리쯤. 한도가 없으면 시간당 1만 냥 넘게 나와 게임 보상 한도가 의미 없어졌다.
   # 남은 한도가 있으면 그 생선은 제값에 사므로 마지막 한 마리만큼(최대 약 300) 넘을 수 있다. 못 판 생선은 가방에 남는다

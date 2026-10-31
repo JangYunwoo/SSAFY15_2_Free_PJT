@@ -222,6 +222,7 @@ final class NpcStory {
         put(m, 2, "EARN_FIRST_BELL", "먹고살기 보고", "MBTI", "김싸피에게 폰으로 보고하기");
         put(m, 2, "FARM_HARVEST", "보리와 첫 수확", null, "농장섬 텃밭에서 다 자란 작물 수확하기");
         put(m, 2, "SELL_AT_BOOTH", "농부의마켓 판매", null, "수확한 작물을 농부의마켓 부스에 팔기");
+        put(m, 2, "EARN_ACT1_INCOME", "첫 생활비 모으기", null, "배달 · 미니게임 · 낚시 · 농사 중 세 가지 이상으로 순수입 1,500냥 모으기");
         put(m, 3, "WALKING_CHALLENGE", "두 발 레이스", null, "부릉부릉 자동차 매장까지 두 발로 달리기");
         put(m, 3, "GET_DRIVING_LICENSE", "장내기능시험", null, "도봉 운전면허시험장에서 합격하기");
         put(m, 3, "COMPLETE_FIRST_RACE", "첫 레이스", null, "도봉 레이싱 센터에서 카트 한 판 완주하기");
