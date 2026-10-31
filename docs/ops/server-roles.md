@@ -3,7 +3,7 @@
 1번 작업(게임 서버 분리·확장·무중단 운영)의 코드 경계 · 라우팅 · 자원 · 배포 · 롤백 절차.
 **목적은 처리량 증가가 아니라 장애 · GC · 배포 영향 격리**다. EC2 한 대(4 vCPU · 16GB)의 물리 자원은 그대로다.
 
-상태: `작업할일(진행중)` — 코드 · EC2 적용(2026-10-31) · 장애 주입 · 배포/롤백 리허설 끝. 배포 스크립트 연결 · 분리 전후 비교가 남음 (아래 "남은 일").
+상태: `작업완료` (2026-10-31) — 코드 · EC2 적용 · 장애 주입 · 배포/롤백 리허설 · 배포 스크립트 연결 · 분리/통합 비교.
 결과: [`docs/perf/results/ec2/EC2-역할분리-2026-10-31.md`](../perf/results/ec2/EC2-역할분리-2026-10-31.md) · 운영에 들어간 파일 사본: [`deploy/roles/ec2/`](../../deploy/roles/ec2/)
 
 ## 1. 역할과 소유권 (2단계)
@@ -129,11 +129,10 @@ EC2 4 vCPU · 16GB. PostgreSQL · nginx · LiveKit · 배포 작업(이미지 �
 
 운영 EC2 지금 모습: main 은 **통합 모드**(`APP_ROLES` 없음, 기존 `seoulisland-activate.sh`), arena · racing 은 `seoulisland-activate-role.sh`.
 
-- [ ] 1단계 기준선 재측정 — 조용한 시간에 분리 전후 같은 조건 비교 (10-31 측정은 main 자동 배포 4번 · CI 빌드와 겹침)
+- [x] 분리 vs 통합 같은 조건 비교 (섬 40 + 방 6, 30분) — 둘 다 기준 안, 처리량 차이 없음
 - [x] EC2 nginx · 업스트림 · 역할별 컨테이너 실제 적용 (racing → arena 순, 2026-10-31)
 - [x] arena · racing 장애 주입 (racing CPU 100% · kill, arena 10초 멈춤 ×3) — 다른 노드 tick p99 변화 ≤ 1ms
 - [x] 노드별 배포 · drain · 통합 모드 롤백 · 복구 리허설
-- [ ] **`seoulisland-deploy.sh` 에 역할 노드 배포 연결** — 지금은 머지마다 main 만 바뀌고 arena · racing 은 수동:
-      `sudo seoulisland-activate-role.sh racing "$(cat /srv/releases/CURRENT)"` → `… arena …`
-- [ ] main `.env.runtime` 에 `APP_ROLES_PEERS` (운영 화면 노드 표)
+- [x] `seoulisland-deploy.sh` 역할 노드 배포 연결 — 바뀐 파일로 섬 · 미니게임 · 레이싱 중 필요한 서버만 (결과 문서 표)
+- [x] main `.env.runtime` 에 `APP_ROLES_PEERS` (docker 네트워크 컨테이너 이름)
 - [x] 운영 대시보드에 노드별 역할 · 방 소유 상태 패널

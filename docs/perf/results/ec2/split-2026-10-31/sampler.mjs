@@ -4,7 +4,7 @@ const BASE = 'https://k15b206.p.ssafy.io';
 const OUT = process.argv[2] ?? 'samples.csv';
 const MARK = process.argv[3] ?? 'mark.txt';
 const NODES = { main1: 18081, main2: 18082, arenaB: 18083, arenaG: 18084, racingB: 18085, racingG: 18086 };
-const GAMES = { main: ['island'], arena: ['soccer', 'survival'], racing: ['kart'] };
+const GAMES = { main: ['island', 'soccer', 'survival', 'kart'], arena: ['soccer', 'survival'], racing: ['kart'] };
 const r = await fetch(BASE + '/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginId: 'ec2kr0', password: 'perf-password-1' }) });
 const cookie = (r.headers.getSetCookie?.() ?? []).map((x) => x.split(';')[0]).join('; ');
 if (!r.ok) throw new Error('login ' + r.status);
