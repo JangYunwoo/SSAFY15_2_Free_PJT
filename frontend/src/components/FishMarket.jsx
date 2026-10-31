@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fishingApi, fishSaleLimitText } from '../api/fishingApi.js';
 import { newKey } from '../api/v1.js';
 import { sfx } from '../game/sfx.js';
+import FishBoatCharter from './FishBoatCharter.jsx';
 
 export default function FishMarket({ engine, player, onTutorial }) {
   const [state, setState] = useState({ loading: true, items: [], error: '', sale: null });
@@ -96,5 +97,6 @@ export default function FishMarket({ engine, player, onTutorial }) {
             </li>)}</ul>
           </>}
     {notice && <p role="status" className="fish-market-notice">{notice}</p>}
+    <FishBoatCharter engine={engine} player={player} />
   </section>;
 }

@@ -45,6 +45,11 @@ final class Resident {
     double x;
     double y;
     double z;
+    /** 배낚시 정박 판정 (Island.trackSpeed): 마지막으로 속도를 잰 시각 · 그때 위치 · 속도 (월드 단위/초) */
+    long poseAt;
+    double speedX;
+    double speedZ;
+    double speed;
     double yaw;
     /** idle · walk · run · air · sit */
     String anim = "idle";
