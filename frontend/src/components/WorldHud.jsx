@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
+import { coffeeClock } from '../game/coffeeBuff.js';
 import { casinoTutorialKey, hasSeenCasinoTutorial, markCasinoTutorialSeen } from '../game/casinoTutorial.js';
 import { MARKET_TUTORIAL, marketTutorialKey, hasSeenMarketTutorial, markMarketTutorialSeen } from '../game/marketTutorial.js';
 import CasinoTutorial from './CasinoTutorial.jsx';
@@ -74,6 +75,13 @@ function Speedo() {
   const speed = useUi((s) => s.speed);
   if (!driving) return null;
   return <div id="speedo" className="pill" aria-live="off">🚗 <b>{speed || 0}</b> km/h <small>E 내리기 · Shift/⚡ 터보</small></div>;
+}
+
+// 남산 카페 커피 각성 남은 시간 (1초마다 바뀜 → 따로 구독)
+function CoffeeBadge() {
+  const secs = useUi((s) => s.coffee);
+  if (!secs) return null;
+  return <div id="coffeeBuff" className="pill" aria-live="off">☕ 각성 <b>{coffeeClock(secs)}</b> <small>걷기 2배</small></div>;
 }
 
 function NavigationHud({ engine }) {
@@ -296,6 +304,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         </div>}
       </div>
       {!inside && <Speedo />}
+      {!inside && <CoffeeBadge />}
       {!inside && <LicenseTestHud engine={engine} />}
       {!inside && <CarRidePanel engine={engine} />}
       {ride && <div id="ride" className="pill">🚃 초록 순환열차 <span>{ride.wait !== undefined ? `${ride.to}역 가는 열차 기다리는 중 · ${ride.wait ? `약 ${ride.wait}초 뒤 도착` : '곧 탑승'} · Esc 그만두기` : `${ride.to}역 가는 중`}</span></div>}

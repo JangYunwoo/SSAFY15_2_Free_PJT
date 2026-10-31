@@ -291,6 +291,11 @@ function backCorner({ M, add, col, colC }) {
   colC(-1.35, 2.3, 0.28);
 }
 
+// 주문 창구 (가운데 칸 창턱 선반 앞): 가까이 가서 E → 아메리카노 한 잔 사서 바로 마심 (engine.openCafe · coffeeBuff.js)
+function orderWindow({ world, l }) {
+  world.interactables.push({ x: l.x, z: l.z + CAFE.front + 0.55, r: 1.1, kind: 'cafe', name: '남산 카페', label: '커피 주문하기' });
+}
+
 // 손님 한 명: 오른쪽 앞 둥근 테이블 동쪽 의자에 앉아 있음 (Villager · dance 갈고리로 앉은 자세 = 플레이어 벤치 앉기와 같은 Avatar.seatPose)
 const GUEST = { table: 3, side: 1, look: npcLook({ shirt: '#9fc9a8', pants: '#5b4a3a', hair: '#4a3020', skin: '#f6cba6' }) };
 function seatedGuest({ world, l }) {
@@ -320,5 +325,6 @@ export function buildNamsanCafe(ctx) {
   border(ctx);
   tablesAndChairs(ctx, [seatedGuest(ctx)]);
   backCorner(ctx);
+  orderWindow(ctx);
   sign('남산 카페', '남산 카페 (용산구)', ['남산 아래 소나무 숲속의 작은 카페예요.\n테라스에 앉아 쉬어 가요.'], 0, 3.4);
 }

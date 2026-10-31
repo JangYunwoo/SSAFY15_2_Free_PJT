@@ -141,6 +141,7 @@ import { JUA_TEXT, FALLBACK_TEXT } from '../data/gameGlyphs.js';
 import { VoiceChat } from './voice.js';
 import { PTT_KEY } from './voiceRules.js';
 import { WALK_SPEED, TRAVEL_WALK_SPEED, automaticWalkSpeed, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
+import { COFFEE_PRICE, drinkCoffee, coffeeSpeed, coffeeSecondsLeft } from './coffeeBuff.js';
 import { walkSlopeFactor } from './terrainHeight.js';
 import { upscaleMinimap } from './minimapUpscale.js';
 import { layoutMinimapLabels, nudgeOffRoads } from './minimapLabels.js';
@@ -499,6 +500,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const marketAppearance = new MarketAppearance(() => ({ car, avatar, interior, owner: save.member && save.authenticated ? save.playerId : null }));
   let motion = { moving: false, run: false, air: false }; // 다른 주민에게 보낼 내 동작
   let waveUntil = 0, clockLocked = false;
+  let coffeeUntil = 0, coffeeShown = 0; // 남산 카페 커피 각성 (coffeeBuff.js): 끝나는 때 · 배지에 보인 남은 초
   let devDoze = false; // 개발 서버 전용: F8 로 내 캐릭터를 자리 비움 졸기로 (내 화면에서만 · 서버에 안 보냄)
   // 시작 화면: 섬 위를 천천히 도는 카메라 (소개 장면마다 다른 곳으로 날아감)
   //  a: 카메라가 서는 방향 (0 = 남쪽에서 북쪽을 봄, π = 북쪽에서 남쪽을 봄) · 그 둘레로 살짝 흔들림
@@ -1423,6 +1425,28 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return { row: npcRow(status, now), suggest: d.talk.mode === 'talk' ? d.buttons || [] : [], list, open: d.expand?.place ? 'places' : d.expand || null, hint: npcHint(status, now),
       request: member ? (d.accept ? ACCEPT_CHIP : npcRequestChip(status?.request)) : null, ask: member ? requestHint(status?.request) : '' };
   }
+  // 남산 카페 주문 창구 (namsanCafe.js · coffeeBuff.js): 아메리카노 한 잔을 사서 바로 마심 → 1분 동안 바깥 걷기 · 달리기 2배
+  function openCafe(it) {
+    openDialog({ name: it.name, tag: '#b98d5e', lines: [`오늘의 커피는 아메리카노예요.
+한 잔 ${COFFEE_PRICE}냥 · 마시면 1분 동안 발걸음이 가벼워져요.`],
+      choices: [`한 잔 주세요 (${COFFEE_PRICE}냥)`, '다음에'], onChoose: (c) => { if (c === 'yes') void buyCoffee(); } });
+  }
+  async function buyCoffee() {
+    const r = await save.buyCoffee();
+    if (!r.ok) { sfx.miss(); toast(r.message || '커피를 사지 못했어요'); return; }
+    const more = performance.now() < coffeeUntil;
+    coffeeUntil = drinkCoffee(coffeeUntil, performance.now());
+    sfx.coin();
+    toast(more ? '☕ 한 잔 더! 각성 시간이 1분 늘었어요' : '☕ 커피를 마셨어요! 1분 동안 발걸음이 가벼워져요');
+  }
+  // 각성 남은 초가 바뀔 때만 화면에 (매 프레임 ui.set 하지 않음) · 끝나면 한 번 알림
+  function tickCoffee() {
+    if (!coffeeUntil) return;
+    const secs = coffeeSecondsLeft(coffeeUntil, performance.now());
+    if (secs === coffeeShown) return;
+    coffeeShown = secs; ui.set({ coffee: secs });
+    if (!secs) { coffeeUntil = 0; toast('☕ 커피 각성이 끝났어요'); }
+  }
   function openDialog(it) {
     if (it.llm === 'mongsil' && save.member && save.authenticated
         && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentChapter === 4
@@ -1616,6 +1640,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'coop') { if (!storyLocked('MINIGAMES', '건설 게임') && !tierLocked('COOP_BUILD')) chooseConstruction(); return; }
     if (nearest.kind?.startsWith('coop')) { if (!storyLocked('MINIGAMES', '협동 미니게임') && !tierLocked('COOP_BUILD')) coop.interact(nearest); return; }
     if (nearest.kind === 'licenseTest') { void licenseRun.begin(); return; }
+    if (nearest.kind === 'cafe') { sfx.click(); openCafe(nearest); return; }
     if (nearest.kind === 'dialog') {
       sfx.click();
       const completesStory = nearest.storyEvent === 'RUBBER_DUCK_VIEWED'
@@ -2794,7 +2819,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
       mv.set(-sy * f + cy * r, 0, -cy * f - sy * r);
       if (!mv.lengthSq() && navigation?.automatic) {
-        const step = walkingStep(navigation.path, player.position, navigation.index, automaticWalkSpeed(save.playerId) * ACTOR * dt);
+        const step = walkingStep(navigation.path, player.position, navigation.index, automaticWalkSpeed(save.playerId) * coffeeSpeed(coffeeUntil, performance.now()) * ACTOR * dt);
         navigation.index = step.index;
         mv.set(step.x, 0, step.z); autoStep = true;
       }
@@ -2818,7 +2843,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const accountRole = ui.get().account?.role;
     const running = moving && !autoStep && isShiftHeld(keys);
     if (moving) {
-      if (!autoStep) mv.normalize().multiplyScalar(walkSpeed(keys, accountRole, save.playerId) * ACTOR * dt * (stick && !goal ? Math.max(0.35, Math.min(1, Math.hypot(stick.x, stick.y))) : 1)); // 조이스틱은 조금 밀면 천천히
+      if (!autoStep) mv.normalize().multiplyScalar(walkSpeed(keys, accountRole, save.playerId) * coffeeSpeed(coffeeUntil, performance.now()) * ACTOR * dt * (stick && !goal ? Math.max(0.35, Math.min(1, Math.hypot(stick.x, stick.y))) : 1)); // 조이스틱은 조금 밀면 천천히
       const p = player.position, ox = p.x, oz = p.z;
       { const l = mv.length(), ax = p.x + (mv.x / l) * 0.4, az = p.z + (mv.z / l) * 0.4; const ly = (x, z) => (world.levelY ? world.levelY(x, z, p.y) : world.groundY(x, z)); mv.multiplyScalar(walkSlopeFactor((ly(ax, az) - ly(p.x, p.z)) / 0.4)); } // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
       const steps = movementSteps(mv.length()), dx = mv.x / steps, dz = mv.z / steps;
@@ -2834,7 +2859,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (goal) { if (Math.hypot(p.x - ox, p.z - oz) < mv.length() * 0.25) { goal.t += dt; if (goal.t > 0.5) goal = null; } else goal.t = 0; }
       yaw = Math.atan2(mv.x, mv.z);
       stepT -= dt;
-      if (stepT <= 0 && !airborne) { sfx.step(); stepT = running ? 0.14 : 0.32; }
+      if (stepT <= 0 && !airborne) { sfx.step(); stepT = (running ? 0.14 : 0.32) / coffeeSpeed(coffeeUntil, performance.now()); } // 커피 각성: 발소리도 빠르게
     }
     if (!goal && !taxi.goal) marker.visible = false; else { const s = 1 + Math.sin(t * 8) * 0.15; marker.scale.set(s, 1, s); }
     if (!taxi.riding && !car.driving) {
@@ -2866,7 +2891,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (seated) yaw = seated.yaw;
     const work = !moving && !car.driving && coop.session?.status === 'PLAYING' && coop.session.slots?.some(s => s.by === save.playerId);
     if (moving || airborne) devDoze = false;
-    avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: !work && !moving && !devDoze && performance.now() < waveUntil, fidget: !devDoze });
+    avatar.animate(dt, t, { moving, run: running, fast: coffeeSpeed(coffeeUntil, performance.now()), air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: !work && !moving && !devDoze && performance.now() < waveUntil, fidget: !devDoze });
     seaFishing.update(dt, t);
     const inCar = mode === 'world' && (car.driving || ride.riding);
     const sw = avatar.seatPose(dt, !!seated || inCar);
@@ -3778,6 +3803,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if(mode==='world' && coop.session && !workshop)syncWorkshop(coop.session);
     // 친구 차 동승자는 숨기고 운전자만 보인다. 내리기·모드 변경 시 바로 복원한다.
     avatar?.setRiderHidden(mode === 'world' && ride.riding);
+    tickCoffee();
     if (mode === 'title') {
       // 소개 장면이 바뀌면 그쪽으로 천천히 날아가며, 늘 조금씩 돌아봄
       const k = 1 - Math.exp(-dt * 1.1);
