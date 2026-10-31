@@ -69,7 +69,7 @@ class NpcApiTest {
     void 목소리_프로필() {
         Res res = new ApiClient(port).send("GET", "/api/v1/npcs/voices", null, null);
         assertThat(res.status()).isEqualTo(200);
-        assertThat((Map<?, ?>) res.body().get("voices")).containsOnlyKeys("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk");
+        assertThat(res.body().get("voices")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP).containsOnlyKeys("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk");
     }
 
     @Test
