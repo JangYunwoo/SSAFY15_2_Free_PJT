@@ -108,17 +108,23 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** 끄면 hello 의 v:2 를 무시하고 모두 JSON (v1) */
     private boolean protoV2 = true;
     /**
-     * 움직임 줄 (S17, 1025 다음 작업 C): 소켓 스레드는 섬 잠금을 기다리지 않고 접속마다 마지막 move 만 여기에 넣고,
+     * 움직임 줄 (S17, 1025 다음 작업 C): 일반 장소의 move 는 섬 잠금을 기다리지 않고 접속마다 마지막 것만 여기에 넣고,
      * tick 이 잠금 안에서 한꺼번에 반영한다. 100명이 초당 10번씩 보내는 move 가 섬 잠금을 두고 tick 과 다투던 것
      * (JFR: 잠금 대기 최대 0.4초 · tick 스레드도 76ms 기다림)을 없앤다. move 는 자세 전체라 마지막 것만 남겨도 된다.
-     * 값: JSON move 는 JsonNode, 바이너리 v2 는 {@link IslandWire.Move}. 끄면({@code app.island.single-writer=false}) 예전처럼 바로.
+     * 값: JSON move 는 CheckedMove, 바이너리 v2 는 {@link IslandWire.Move}. 끄면({@code app.island.single-writer=false}) 예전처럼 바로.
      * 단 바이너리에는 장소 칸이 없다: 장소가 바뀐 JSON move 뒤에 같은 tick 안 바이너리가 오면 둘을 {@link PlaceThenMove} 로 묶어
      * 장소를 잃지 않는다 (덮어쓰면 수상택시에서 내린 사람이 남들 화면에 배를 탄 채 걸어 다님).
      */
     private final Map<String, Object> pendingMoves = new ConcurrentHashMap<>();
     /** 아직 반영 안 된 JSON move(장소를 실음) + 그 뒤에 온 마지막 바이너리 move: 차례대로 반영 */
-    private record PlaceThenMove(JsonNode place, IslandWire.Move move) {}
+    private record PlaceThenMove(CheckedMove place, IslandWire.Move move) {}
+    // Socket admission supplies immutable evidence so draining a move never queries the database.
+    private record CheckedMove(JsonNode message, SpaceAuthorization authorization) {}
+    record SpaceAuthorization(Resident resident, String place, boolean allowed, long checkedAt) {
+        boolean fresh(long now) { return now >= checkedAt && now - checkedAt < 1000; }
+    }
     private boolean singleWriter;
+    private java.time.Clock spaceClock = java.time.Clock.systemUTC();
     /**
      * 동승자가 있는 운전자 (실시간 동기화 S2 빠른 길): 지금 접속 id → 운전자. 섬 잠금 안에서 동승자가 바뀔 때 고치고,
      * 소켓 스레드는 잠금 없이 읽어 운전자 move 를 받은 그 자리에서 동승자에게 차 자세(rc)를 보낸다.
@@ -433,14 +439,27 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if ("move".equals(text(m, "t"))) {
             rideCarJson(sessionId, m);
         }
-        if (singleWriter && "move".equals(text(m, "t"))) {
-            pendingMoves.put(sessionId, m); // 잠금 없이 마지막 자세만 → 다음 tick 이 반영
+        if ("move".equals(text(m, "t"))) {
+            SpaceAuthorization authorization = null;
+            if (text(m, "pl").matches("space:[0-9a-fA-F-]{36}")) {
+                Resident resident;
+                synchronized (this) {
+                    resident = residents.get(sessionId);
+                    if (resident == null || !resident.joined) return;
+                }
+                authorization = authorizeSpace(resident, m);
+            }
+            if (singleWriter) {
+                pendingMoves.put(sessionId, new CheckedMove(m, authorization));
+                return;
+            }
+            receiveNow(sessionId, m, authorization);
             return;
         }
-        receiveNow(sessionId, m);
+        receiveNow(sessionId, m, null);
     }
 
-    private synchronized void receiveNow(String sessionId, JsonNode m) {
+    private synchronized void receiveNow(String sessionId, JsonNode m, SpaceAuthorization authorization) {
         Resident r = residents.get(sessionId);
         if (r == null) {
             return;
@@ -460,7 +479,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 leave(r, false);
             }
             case "away" -> away(r, m.path("on").asBoolean(false));
-            case "move" -> move(r, m);
+            case "move" -> move(r, m, authorization);
             case "chat" -> chat(r, m);
             case "emote" -> emote(r, m);
             case "fishing" -> fishing(r, m);
@@ -687,7 +706,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** hello 의 마지막 자세: 바깥 장소면 섬 지도 안일 때만 믿는다 (배포 전환 뒤 새 프로세스엔 이전 위치가 없음, A-5) */
     private void helloPose(Resident r, JsonNode m) {
         double px = r.x, py = r.y, pz = r.z;
-        readPose(r, m);
+        readPose(r, m, authorizeSpace(r, m));
         boolean outdoor = "world".equals(r.place) || "boat".equals(r.place) || "tour".equals(r.place);
         if (outdoor && (r.x < MAP_MIN_X || r.x > MAP_MAX_X || r.z < MAP_MIN_Z || r.z > MAP_MAX_Z)) {
             r.x = px;
@@ -736,8 +755,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * 브라우저는 서 있어도 2초마다 같은 위치를 보내는데(연결 유지용), 이것까지 모두에게 다시 뿌리면
      * 가만히 있는 사람 수만큼 전송량이 는다. 연결 유지는 {@code lastSeen} 갱신으로 이미 됐다.
      */
-    private void move(Resident r, JsonNode m) {
-        pose(r, () -> readPose(r, m));
+    private void move(Resident r, JsonNode m, SpaceAuthorization authorization) {
+        pose(r, () -> readPose(r, m, authorization));
     }
 
     /**
@@ -753,7 +772,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             rideCar(sessionId, mv.ts(), mv.carX(), mv.carZ(), mv.carHeading());
         }
         if (singleWriter) {
-            pendingMoves.merge(sessionId, mv, (old, neu) -> old instanceof JsonNode m ? new PlaceThenMove(m, mv)
+            pendingMoves.merge(sessionId, mv, (old, neu) -> old instanceof CheckedMove m ? new PlaceThenMove(m, mv)
                     : old instanceof PlaceThenMove pm ? new PlaceThenMove(pm.place(), mv) : neu);
             return;
         }
@@ -883,7 +902,26 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
     }
 
-    private void readPose(Resident r, JsonNode m) {
+    private SpaceAuthorization authorizeSpace(Resident r, JsonNode m) {
+        String place = text(m, "pl");
+        if (!place.matches("space:[0-9a-fA-F-]{36}")) return null;
+        long now = spaceClock.millis();
+        UUID player;
+        synchronized (this) {
+            SpaceAuthorization cached = r.spaceAuthorization;
+            if (cached != null && cached.place().equals(place) && cached.fresh(now)) return cached;
+            player = r.member == null ? null : r.member.playerId();
+        }
+        UUID space;
+        try { space = UUID.fromString(place.substring(6)); }
+        catch (IllegalArgumentException invalid) { return new SpaceAuthorization(r, place, false, now); }
+        boolean allowed = player != null && propertyVisits.present(player, space);
+        SpaceAuthorization checked = new SpaceAuthorization(r, place, allowed, now);
+        synchronized (this) { r.spaceAuthorization = checked; }
+        return checked;
+    }
+
+    private void readPose(Resident r, JsonNode m, SpaceAuthorization authorization) {
         // 보낸 시각 (S1): 0~65535 정수만, 없거나 틀리면 모름 (받는 쪽은 도착 시각으로)
         JsonNode ts = m.path("ts");
         r.ts = ts.isIntegralNumber() && ts.asInt() >= 0 && ts.asInt() <= 0xFFFF ? ts.asInt() : IslandWire.NO_TS;
@@ -897,16 +935,13 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         String pl = text(m, "pl");
         if (pl.matches("space:[0-9a-fA-F-]{36}")) {
-            long now=System.currentTimeMillis();
-            if (!pl.equals(r.checkedSpace) || now-r.spaceCheckedAt>=1000) {
-                r.checkedSpace=pl; r.spaceCheckedAt=now; r.spaceAllowed=false;
-                try { r.spaceAllowed=r.member!=null && propertyVisits.present(r.member.playerId(),java.util.UUID.fromString(pl.substring(6))); }
-                catch (IllegalArgumentException ignored) { /* 잘못된 공간은 숨김 */ }
-            }
-            r.place=r.spaceAllowed ? pl : "shop:home";
+            boolean allowed = authorization != null && authorization.resident() == r
+                    && authorization.place().equals(pl) && authorization.allowed()
+                    && authorization.fresh(spaceClock.millis());
+            r.place = allowed ? pl : "shop:home";
         } else if (PLACE.matcher(pl).matches()) {
             r.place = pl;
-            r.checkedSpace="";
+            r.spaceAuthorization = null;
         }
         if (m.has("car")) {
             JsonNode c = m.path("car");
@@ -1496,12 +1531,12 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         for (String sessionId : pendingMoves.keySet()) {
             Object mv = pendingMoves.remove(sessionId); // 반영하는 사이 새로 온 것은 다음 tick 에
-            if (mv instanceof JsonNode m) {
-                receiveNow(sessionId, m);
+            if (mv instanceof CheckedMove m) {
+                receiveNow(sessionId, m.message(), m.authorization());
             } else if (mv instanceof IslandWire.Move b) {
                 receiveBinaryNow(sessionId, b);
             } else if (mv instanceof PlaceThenMove pm) {
-                receiveNow(sessionId, pm.place());
+                receiveNow(sessionId, pm.place().message(), pm.place().authorization());
                 receiveBinaryNow(sessionId, pm.move());
             }
         }

@@ -50,9 +50,7 @@ final class Resident {
     String anim = "idle";
     /** world · boat · train · tour · shop:가게 · mini:게임 */
     String place = "world";
-    String checkedSpace = "";
-    long spaceCheckedAt;
-    boolean spaceAllowed;
+    Island.SpaceAuthorization spaceAuthorization;
 
     /** 서버가 확인한 내 AI 차. null 이면 기본 차 */
     IslandVehicles.Card vehicle;
