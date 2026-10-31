@@ -55,7 +55,7 @@ public class FishingRuleStore {
                     FishingRules.night(m), FishingRules.seasons(m), FishingRules.baits(m));
         }).list();
         Map<FishingRules.Access, Map<String, Double>> mix = new LinkedHashMap<>();
-        db.sql("SELECT access,grade,percent FROM fishing_grade_mix").query((rs, i) -> {
+        db.sql("SELECT access,grade,percent FROM fishing_grade_mix ORDER BY access,grade").query((rs, i) -> {
             mix.computeIfAbsent(FishingRules.Access.valueOf(rs.getString("access")), a -> new LinkedHashMap<>())
                     .put(rs.getString("grade"), rs.getBigDecimal("percent").doubleValue());
             return null;

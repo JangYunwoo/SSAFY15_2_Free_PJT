@@ -107,7 +107,7 @@ public final class FishingRules {
 
     public FishingRules(List<Species> species, Map<Access, Map<String, Double>> mix) {
         this.species = List.copyOf(species);
-        Map<Access, Map<String, Double>> copy = new LinkedHashMap<>();
+        Map<Access, Map<String, Double>> copy = new java.util.EnumMap<>(Access.class);
         mix.forEach((a, m) -> copy.put(a, Collections.unmodifiableMap(new TreeMap<>(m))));
         this.mix = Collections.unmodifiableMap(copy);
         this.tableVersion = hash();
@@ -276,7 +276,7 @@ public final class FishingRules {
             sb.append(s.code()).append('|').append(s.grade()).append('|').append(s.zones()).append('|').append(s.minAccess()).append('|')
                     .append(s.minCm()).append('-').append(s.maxCm()).append('|').append(s.weight()).append('|').append(s.price()).append('|')
                     .append(s.visible()).append('|').append(s.night()).append(new TreeMap<>(s.seasons())).append(s.baits()).append('\n');
-        mix.forEach((a, m) -> sb.append(a).append(m).append('\n'));
+        for (Access a : Access.values()) sb.append(a).append(mix.get(a)).append('\n'); // DB 행 순서와 상관없이 같은 해시
         try {
             byte[] d = MessageDigest.getInstance("SHA-256").digest(sb.toString().getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(d).substring(0, 12);

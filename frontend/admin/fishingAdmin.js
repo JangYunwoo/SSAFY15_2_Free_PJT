@@ -1,0 +1,33 @@
+// 관리자 낚시 · 도감 (FishingAdmin.jsx) — 화면 없는 도움 함수 (node --test 로 확인)
+//  call 은 src/api/v1.js 의 call(method, path, body, key)
+
+export const GRADES = ['S+', 'S', 'A', 'B', 'C'];
+export const ACCESSES = [['SHORE', '물가'], ['COASTAL_BOAT', '연안 배'], ['OFFSHORE_BOAT', '먼바다 배']];
+export const FLAG_LABEL = { FISHING_V2: '낚시 v2 (35종 확률표)', FISH_COLLECTION: '물고기 도감', BOAT_FISHING: '배낚시' };
+
+/** 등급 확률 합 (소수 셋째 자리까지) */
+export function mixSum(percents) {
+  return Math.round(GRADES.reduce((s, g) => s + (Number(percents?.[g]) || 0), 0) * 1000) / 1000;
+}
+
+/** 저장 가능한 확률표인지: 5등급 모두 0~100 숫자, 합 100 (±0.001) */
+export function mixValid(percents) {
+  if (!percents) return false;
+  for (const g of GRADES) {
+    const v = Number(percents[g]);
+    if (percents[g] === '' || percents[g] == null || !Number.isFinite(v) || v < 0 || v > 100) return false;
+  }
+  return Math.abs(mixSum(percents) - 100) <= 0.001;
+}
+
+export function fishingAdminApi(call, newKey) {
+  return {
+    overview: () => call('GET', '/admin/fishing'),
+    updateSpecies: (code, body) => call('PUT', `/admin/fishing/species/${encodeURIComponent(code)}`, body, newKey()),
+    updateMix: (access, percents, reason) => call('PUT', '/admin/fishing/grade-mix',
+      { access, percents: Object.fromEntries(GRADES.map((g) => [g, Number(percents[g])])), reason }, newKey()),
+    setFlag: (code, enabled, reason) => call('PUT', `/admin/fishing/flags/${encodeURIComponent(code)}`, { enabled, reason }, newKey()),
+    forceRegister: (playerId, code, reason) => call('POST', `/admin/fishing/players/${encodeURIComponent(playerId)}/collection/${encodeURIComponent(code)}`, { reason }, newKey()),
+    resetCollection: (playerId, reason) => call('DELETE', `/admin/fishing/players/${encodeURIComponent(playerId)}/collection?reason=${encodeURIComponent(reason)}`, null, newKey()),
+  };
+}
