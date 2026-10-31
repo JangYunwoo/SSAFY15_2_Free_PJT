@@ -74,11 +74,11 @@ class StoryCampaignEndToEndPostgresTest {
         tx.executeWithoutResult(s -> upkeep.settle(p, "upkeep-" + p, Instant.now()));
         jdbc.update("INSERT INTO player_game_xp(player_id,game_id,xp,plays) VALUES (?,'kart',?,600)",
                 p, GameMastery.xpForLevel(GameMastery.MAX_LEVEL));
-        // 모든 게임 최고 숙련: 한 게임만 Lv 49 면 막힌다
+        // 모든 게임 목표 숙련 (기본 Lv 15): 한 게임만 Lv 14 면 막힌다
         for (String game : GameCatalog.all().keySet())
             if (!game.equals("kart"))
                 jdbc.update("INSERT INTO player_game_xp(player_id,game_id,xp,plays) VALUES (?,?,?,450)", p, game,
-                        GameMastery.xpForLevel(game.equals("stairs") ? GameMastery.MAX_LEVEL - 1 : GameMastery.MAX_LEVEL));
+                        GameMastery.xpForLevel(game.equals("stairs") ? 14 : GameMastery.MAX_LEVEL));
         assertThat(tx.execute(s -> finale.evaluate(p)).conditions().stream().filter(c -> c.code().equals("GAME_MASTERY")).findFirst()
                 .orElseThrow().blocker()).contains("63빌딩");
         jdbc.update("UPDATE player_game_xp SET xp=? WHERE player_id=? AND game_id='stairs'", GameMastery.xpForLevel(GameMastery.MAX_LEVEL), p);

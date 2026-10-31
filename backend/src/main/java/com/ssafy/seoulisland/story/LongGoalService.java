@@ -78,7 +78,7 @@ public class LongGoalService {
     }
 
     public GameMasteries gameMasteries(UUID playerId) {
-        int target = Math.max(1, Math.min(finale.masteryLevel(), GameMastery.MAX_LEVEL));
+        int target = targetLevel();
         int targetXp = GameMastery.xpForLevel(target);
         List<String> wanted = masteryGames();
         List<GameLevel> games = gameXp.progress(playerId).stream().filter(g -> wanted.contains(g.gameId()))
@@ -112,7 +112,13 @@ public class LongGoalService {
 
     public RacingMastery racingMastery(UUID playerId) {
         GameXpService.GameProgress kart = gameXp.progress(playerId, GameXpService.RACING_GAME);
-        return new RacingMastery(kart.level(), GameMastery.MAX_LEVEL, kart.xp(), kart.nextLevelXp(),
-                GameMastery.xpForLevel(GameMastery.MAX_LEVEL), kart.level() >= GameMastery.MAX_LEVEL);
+        int target = targetLevel();
+        return new RacingMastery(kart.level(), target, kart.xp(), kart.nextLevelXp(),
+                GameMastery.xpForLevel(target), kart.level() >= target);
+    }
+
+    /** 최종 조건의 숙련 목표 레벨 (레이싱 · 다른 게임 공통) */
+    int targetLevel() {
+        return Math.max(1, Math.min(finale.masteryLevel(), GameMastery.MAX_LEVEL));
     }
 }

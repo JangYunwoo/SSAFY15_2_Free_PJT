@@ -146,7 +146,7 @@ app:
       # 최고 숙련을 요구하는 게임 id (쉼표). 비우면 레이싱(kart)을 뺀 모든 게임. 순자산 · 사업 순이익은 금액 조건 없이 기록만 남긴다
       mastery-games: ${STORY_FINALE_MASTERY_GAMES:}
       # 게임마다 요구하는 숙련 레벨 (최고 50)
-      mastery-level: ${STORY_FINALE_MASTERY_LEVEL:50}
+      mastery-level: ${STORY_FINALE_MASTERY_LEVEL:15}
       active-days: ${STORY_FINALE_ACTIVE_DAYS:14}
       reward-coins: ${STORY_FINALE_REWARD:5000}
     # 막별 신규 진입 스위치 (StoryActFlags · 2번작업 9단계). false 면 그 막으로 새로 넘어가는 것만 막고 기존 진행 · 기록은 그대로 (롤백용)

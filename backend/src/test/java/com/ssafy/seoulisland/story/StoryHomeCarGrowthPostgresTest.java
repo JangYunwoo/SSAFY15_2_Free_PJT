@@ -140,7 +140,7 @@ class StoryHomeCarGrowthPostgresTest {
         assertThat(overdue.met()).isFalse();
 
         var goals = longGoals.of(p);
-        assertThat(goals.racingMastery().maxLevel()).isEqualTo(50);
+        assertThat(goals.racingMastery().maxLevel()).isEqualTo(15);
         assertThat(goals.racingMastery().met()).isFalse();
         assertThat(goals.netWorth().loans()).isEqualTo(1_000);
     }
