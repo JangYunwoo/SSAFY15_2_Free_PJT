@@ -24,6 +24,7 @@
 //  - 같은 차 빠른 길 (S2, A2): 내가 탄 차 운전자의 차 자세 rc 를 서버가 tick 없이 바로 보냄 (v3 바이너리 10B · 아니면 JSON) → on.rc
 //    운전 중 탭이 숨으면 같은 자세를 한 번 더 보내 동승자 화면이 마지막 속도로 미끄러지지 않게 (속도 0)
 // ============================================================
+import { chatKey, mergeChat } from './chatLines.js';
 import { ui, toast } from './ui.js';
 import { gaEvent } from '../lib/ga.js';
 import { titlesChanged } from './titleSync.js';
@@ -243,7 +244,7 @@ export class IslandNet {
         this.v2 = m.v === PROTO_V2 || m.v === PROTO_V3; this.v3 = m.v === PROTO_V3; this.sentPl = null;
         this.table.reset();
         for (const p of m.players || []) this.table.learn(p);
-        this.chat = (m.chat || []).slice(-CHAT_KEEP).map((c) => this.chatLine(c, true));
+        this.chat = mergeChat([], (m.chat || []).map((c) => this.chatLine(c, true)), CHAT_KEEP); // 서버 기록으로 바꿈 (중복 · 순서 정리)
         ui.set({ chat: this.chat });
         titlesChanged(); // 끊긴 동안 바뀐 칭호도 다시 받기 (재접속 · 배포 전환)
         this.status('online', { max: m.max });
@@ -289,7 +290,7 @@ export class IslandNet {
       case 'mail': this.on.mail?.(m); break;     // 📱 메일 (나에게만)
       case 'ride': case 'ride.req': case 'ride.req.gone': case 'ride.denied': this.on.ride?.(m); break; // 🚗 같이 타기
       case 'chat': {
-        this.chat = [...this.chat, this.chatLine(m, false)].slice(-CHAT_KEEP);
+        this.chat = mergeChat(this.chat, [this.chatLine(m, false)], CHAT_KEEP); // 같은 messageId 는 한 번만 · 서버 시각 순
         ui.set({ chat: this.chat });
         this.on.chat?.(m.id, m.text);
         break;
@@ -325,7 +326,7 @@ export class IslandNet {
     this.clkSendT = []; clearTimeout(this.clkWaitT); this.clkWaitT = 0;
   }
 
-  chatLine(c, old) { return { key: `${c.id}-${c.at}`, id: c.id, name: c.name, text: c.text, at: c.at, got: Date.now(), mine: c.id === this.me, old }; }
+  chatLine(c, old) { return { key: chatKey(c), messageId: c.messageId, id: c.id, name: c.name, text: c.text, at: c.at, got: Date.now(), mine: c.id === this.me, old }; }
 
   say(text) { const t = text.trim(); if (t) this.send({ t: 'chat', text: t.slice(0, 80) }); }
   emote(e) { this.send({ t: 'emote', e }); }

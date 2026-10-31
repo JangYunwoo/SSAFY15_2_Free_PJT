@@ -1,3 +1,4 @@
+import { chatKey, mergeChat } from '../chatLines.js';
 const element=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;};
 
 export function battleChatMode(room,me){
@@ -29,7 +30,7 @@ export class BattleChat {
     if(event?.t==='chat')this.add(event.message||event);
     this.renderMessages();
   }
-  add(message){if(message?.id==null&&message?.seq==null)return;const key=String(message.seq??`${message.id}:${message.at}:${message.text}`);this.messages.set(key,message);while(this.messages.size>30)this.messages.delete(this.messages.keys().next().value);}
+  add(message){if(message?.id==null&&message?.seq==null)return;this.messages=new Map(mergeChat([...this.messages.values()],[message],30).map(line=>[chatKey(line),line]));}
   focus(){if(this.input.disabled||!this.root.isConnected)return false;this.onFocus?.();this.input.focus();return true;}
   mount(host,room=this.room,me=this.me){if(!host)return;this.setContext(room,me);if(this.root.parentElement!==host)host.append(this.root);this.renderMessages();}
   renderMessages(){

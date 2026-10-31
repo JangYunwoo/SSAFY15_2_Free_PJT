@@ -50,7 +50,7 @@ test('welcome 기록이 30줄보다 많아도 최신 30줄만 복원하고 다�
   assert.equal(ui.get().chat[0].text, '기록 15');
   assert.equal(ui.get().chat.at(-1).text, '기록 44');
   assert.ok(ui.get().chat.every((line) => line.old));
-  n.receive(msg(46));
+  n.receive({ ...msg(46), at: 9046 }); // 서버 시각 순으로 정렬하므로 기록보다 늦은 시각
   assert.equal(ui.get().chat.length, 30);
   assert.equal(ui.get().chat[0].text, '기록 16');
   assert.equal(ui.get().chat.at(-1).text, '줄 46');
