@@ -8,6 +8,7 @@ workflow:
   auto_cancel:
     on_new_commit: interruptible
   rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)casino-cutover-preflight(,|$)/'
     # Draft MR 은 러너를 잡지 않는다. Ready 로 바꾼 뒤 scripts/Enable-MrAutoMerge.ps1 이 파이프라인을 만든다.
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_DRAFT == "true"
       when: never
@@ -86,6 +87,8 @@ backend-test:
       paths:
         - .ci-passed
   rules:
+    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)full-tests(,|$)/'
       variables:
         TEST_MODE: full
@@ -125,6 +128,8 @@ backend-test:
 frontend-test:
   extends: .frontend-test
   rules:
+    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)full-tests(,|$)/'
       variables:
         TEST_MODE: all
@@ -171,7 +176,29 @@ deploy-ec2:
     - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
   resource_group: production
   variables:
-    GIT_STRATEGY: none
+    GIT_STRATEGY: fetch
   cache: []
   script:
-    - /usr/local/bin/seoulisland-deploy.sh
+    - sudo bash "$CI_PROJECT_DIR/deploy/roles/ec2/casino-cutover.sh" "$CI_COMMIT_SHA"
+
+# The label permits this read-only manual check on a Draft MR before any merge.
+casino-deploy-preflight:
+  stage: test
+  tags:
+    - ec2-deploy
+  resource_group: production
+  interruptible: false
+  variables:
+    GIT_STRATEGY: fetch
+  cache: []
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)casino-cutover-preflight(,|$)/'
+      when: manual
+      allow_failure: false
+  script:
+    - sudo python3 "$CI_PROJECT_DIR/scripts/casino-deploy-preflight.py" "$CI_PROJECT_DIR/casino-preflight"
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - casino-preflight/
