@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -49,7 +50,7 @@ class NpcVoicePreviewTest {
         when(voice.speak(anyString(), anyDouble(), anyDouble())).thenThrow(new NpcVoice.NpcVoiceException("연결 실패", null));
         assertThatThrownBy(() -> controller.voicePreview(me, new NpcAdminController.VoicePreviewRequest("seoa", "확인했습니다.")))
                 .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("NPC_VOICE_UNAVAILABLE"));
-        when(voice.speak(anyString(), anyDouble(), anyDouble())).thenReturn(null);
+        doReturn(null).when(voice).speak(anyString(), anyDouble(), anyDouble());
         assertThatThrownBy(() -> controller.voicePreview(me, new NpcAdminController.VoicePreviewRequest("seoa", null)))
                 .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("NPC_VOICE_UNAVAILABLE"));
     }
