@@ -157,6 +157,9 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     inspectMainStory: (id) => call('GET', `/admin/players/${id}/main-story/inspect`),
     moveMainStory: (id, target, reason) => call('POST', `/admin/players/${id}/main-story/move`, { ...target, reason }),
     mainStoryFlags: () => call('GET', '/admin/main-story/flags'),
+    // 스토리 검토 모드 (관리자 · 베타 테스터 계정만 켬 · 사유 1~500자 · 감사 로그)
+    storyReviewMode: (id) => call('GET', `/admin/players/${id}/main-story/review-mode`),
+    setStoryReviewMode: (id, enabled, reason) => call('PUT', `/admin/players/${id}/main-story/review-mode`, { enabled, reason }),
     economyIncome: (days) => call('GET', `/admin/economy/income${q({ days })}`),
 
     seasons: () => call('GET', '/admin/race-seasons'),

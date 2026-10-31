@@ -38,6 +38,9 @@ export const storyApi = {
   finale: () => call('GET', '/me/main-story/finale'),
   completeFinale: (key = newKey()) => call('POST', '/me/main-story/finale/complete', null, key),
   finaleEnding: (status) => call('POST', '/me/main-story/finale/ending', { status }),
+  // 스토리 검토 모드 (관리자가 켠 관리자 · QA 계정만, 서버가 확인 · 보상 없음)
+  reviewMode: () => call('GET', '/me/main-story/review-mode'),
+  reviewStep: (direction, from) => call('POST', '/me/main-story/review-step', { direction, from }),
   // 고향 친구 개인화 프로필 (player_profiles.story) · 재회 대화 (REUNION_TALK)
   storyProfile: () => call('GET', '/me/story-profile'),
   updateStoryProfile: (fields) => call('PUT', '/me/story-profile', fields),

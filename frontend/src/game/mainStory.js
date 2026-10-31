@@ -113,6 +113,9 @@ const STEP_META = {
   COMPLETED: ['서울쥐 메인 스토리 완료', COPY.COMPLETED],
 };
 
+/** 단계 코드 → 화면 제목 (스토리 검토 모드 라벨 등). 모르는 코드는 코드 그대로. */
+export function stepTitle(step) { return STEP_META[step]?.[0] || step || ''; }
+
 /**
  * 숫자로 보여 줄 단계 진행률 (서버 snapshot.stepProgress) → { label, current, target, ratio, note } 또는 null.
  * 1막 순수입 · 첫 차 저축: 순수입 / 목표 (1막은 수입 원장 종류도), 유지비: 지금 잔액 / (이번 주 유지비 + 남길 잔액).

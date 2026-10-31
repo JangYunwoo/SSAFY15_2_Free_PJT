@@ -158,10 +158,10 @@ test('first story guide action starts the local Kimssafy introduction', async ()
   assert.doesNotMatch(source, /guideMainStoryToGangnamStation|ARRIVE_GANGNAM/);
 });
 
-// Value: protects=admins do not see the player progression card because their content is unrestricted; fails_when=WorldHud renders the card for ADMIN again; why_new=admin completion is synthetic and should not cover QA controls; seam=WorldHud.jsx; no_claim=server role authorization
+// Value: protects=admins do not see the player progression card because their content is unrestricted, unless story review mode is on; fails_when=WorldHud renders the card for ADMIN again outside review mode; why_new=admin completion is synthetic and should not cover QA controls; seam=WorldHud.jsx; no_claim=server role authorization
 test('admin HUD omits the main story progression card', async () => {
   const source = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
-  assert.match(source, /account\?\.role !== 'ADMIN' && <MainStoryCard/);
+  assert.match(source, /\(account\?\.role !== 'ADMIN' \|\| reviewOn\) && <MainStoryCard/);
 });
 
 // Value: protects=hidden missions keep clues secret until explicitly opened; fails_when=the objective and route CTA render immediately; why_new=hidden mission details previously occupied the story card by default; seam=MainStoryCard.jsx; no_claim=browser animation

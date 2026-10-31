@@ -425,6 +425,26 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .quest-tracker-item.ready strong { color: var(--green); }
 .quest-tracker p { margin: 0; padding: 6px 2px; color: var(--sub); font-size: 12px; line-height: 1.5; }
 .quest-tracker-more { padding: 7px 2px 0; background: none; text-align: right; font-size: 11px !important; color: var(--sub) !important; }
+/* 스토리 검토 모드 ◀ 이전 · 다음 ▶ : 지도 열 안에서 퀘스트 카드 바로 아래 (흐름 배치라 미니맵 · 카드와 겹치지 않음) */
+.story-review-bar { width: 100%; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 6px; border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow-md); pointer-events: auto; }
+.story-review-bar button { min-height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--chip); color: inherit; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.story-review-bar button:disabled { opacity: .45; cursor: default; }
+.story-review-bar button:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+.story-review-bar small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; color: var(--sub); font-size: 11px; }
+/* 검토 버튼 줄이 있으면 버그 신고 버튼도 지도 열 안(검토 줄 아래)으로 들어와 흐름 배치된다 → 지도 · 퀘스트 카드 · 검토 줄과 겹치지 않음.
+   퀘스트 카드 높이를 줄여 열 전체가 오른쪽 아래(휴대폰 버튼 · 터치 조이스틱)에 닿지 않게 한다. 휴대폰(≤760px)은 버그 버튼을 원래 아래쪽 자리에 둔다. */
+.hud-map-column > .beta-feedback-button { position: static; align-self: flex-end; }
+#hud:has(.story-review-bar) .quest-tracker { max-height: max(64px, min(200px, calc(100vh - 470px))); }
+@media (min-width: 761px) and (pointer: coarse) { #hud:has(.story-review-bar) .quest-tracker { max-height: max(64px, min(200px, calc(100vh - 650px))); } }
+@media (max-width: 760px) {
+  /* 휴대폰: 버그 버튼은 원래 높이(아래쪽)에 두되 지도 열 왼쪽으로 비켜서 검토 줄 · 퀘스트 카드 · 조이스틱과 겹치지 않게 */
+  .hud-map-column > .beta-feedback-button { position: fixed; right: calc(min(220px, calc((var(--hud-width, 100vw) - 40px) * .45)) + 18px); }
+  /* 퀘스트 카드는 머리줄 위주로 줄여 열 끝이 조이스틱 위에 머물게 */
+  #hud:has(.story-review-bar) .quest-tracker { max-height: max(64px, min(140px, calc(100vh - 790px))); }
+  .story-review-bar { grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; }
+  .story-review-bar small { grid-column: 1 / -1; grid-row: 1; }
+  .story-review-bar button { min-height: 32px; padding: 0 6px; }
+}
 @media (max-width: 480px) { .quest-tracker { padding: 8px; } .quest-tracker-head { flex-wrap: wrap; } .quest-tracker-title { align-items: flex-start; flex-wrap: wrap; } .quest-tracker-title b { flex-basis: 100%; } }
 .map-search { position: relative; z-index: 1; margin-bottom: 8px; font-family: 'Gowun Dodum', sans-serif; }
 .map-search-bar { display: flex; align-items: center; gap: 8px; }
