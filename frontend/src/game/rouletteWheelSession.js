@@ -53,13 +53,22 @@ export function createRouletteWheelSession({ client, onState, onError, now = Dat
     get busy() { return pending; },
     async command(kind, value) {
       if (!active || pending) return null;
-      const owner = generation, request = ++requestNo;
+      const owner = generation;
+      let request;
       pending = true;
-      const flight = kind === 'seat' ? (async () => {
-        await client.presence();
+      const previousStop = stopFlight;
+      const flight = (async () => {
+        await previousStop;
         if (!active || generation !== owner) return null;
-        return client.seat(value);
-      })() : client.bet(received?.roundId, value, wheelBetKey(received?.roundId));
+        if (kind === 'seat') {
+          await client.presence();
+          if (!active || generation !== owner) return null;
+          request = ++requestNo;
+          return client.seat(value);
+        }
+        request = ++requestNo;
+        return client.bet(received?.roundId, value, wheelBetKey(received?.roundId));
+      })();
       commandFlight = flight;
       try {
         const snapshot = await flight;

@@ -123,9 +123,35 @@ test('exit during a seat presence renewal prevents late seating and waits before
   const renewal = deferred(); let renew = false;
   const f = fixture({ presence: async () => renew ? renewal.promise : snapshot() });
   f.session.start(); await flush(); renew = true;
-  const command = f.session.command('seat', 3), stopped = f.session.stop();
+  const command = f.session.command('seat', 3); await flush(); const stopped = f.session.stop();
   await flush(); assert.equal(f.calls.includes('leave'), false);
   renewal.resolve(snapshot()); assert.equal(await command, null); await stopped;
   assert.equal(f.calls.some(call => Array.isArray(call) && call[0] === 'seat'), false);
   assert.equal(f.calls.at(-1), 'leave');
+});
+
+
+test('reentry commands wait for the previous casino leave before renewing or seating', async () => {
+  const leave = deferred(); let leaving = false;
+  const f = fixture({ leave: () => { leaving = true; f.calls.push('leave-start'); return leave.promise; } });
+  f.session.start(); await flush();
+  const stopped = f.session.stop(); await flush(); assert.ok(leaving);
+  f.session.start(); const seated = f.session.command('seat', 3); await flush();
+  assert.deepEqual(f.calls, ['presence', 'leave-start']);
+  leave.resolve(); await stopped; assert.equal((await seated).mySeatNo, 3);
+  assert.deepEqual(f.calls.slice(-3), ['presence', 'presence', ['seat', 3]]);
+  await f.session.stop();
+});
+
+
+test('polling during seat renewal cannot suppress the subsequent successful seat response', async () => {
+  const renewal = deferred(); let renew = false;
+  const f = fixture({ presence: async () => renew ? renewal.promise : snapshot(),
+    seat: async seatNo => snapshot({ mySeatNo: seatNo, serverNow: stamp(1000) }) });
+  f.session.start(); await flush(); renew = true;
+  const seated = f.session.command('seat', 3); await flush();
+  f.setTime(750); await f.poll(); assert.equal(f.seen.at(-1).mySeatNo, null);
+  renewal.resolve(snapshot()); assert.equal((await seated).mySeatNo, 3);
+  assert.equal(f.seen.at(-1).mySeatNo, 3);
+  await f.session.stop();
 });
