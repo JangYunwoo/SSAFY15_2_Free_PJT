@@ -65,13 +65,26 @@ public class TickDbGuard implements BeanPostProcessor {
 
     @Override
     public Object postProcessAfterInitialization(Object bean, String beanName) {
-        if (mode == Mode.OFF || !(bean instanceof HikariDataSource ds) || bean instanceof Guarded || ds.isRunning()) {
+        // 테스트의 @MockitoSpyBean DataSource 는 그대로 둔다 (바꾸면 스파이가 사라짐)
+        if (mode == Mode.OFF || !(bean instanceof HikariDataSource ds) || bean instanceof Guarded || ds.isRunning()
+                || isMockitoMock(bean)) {
             return bean;
         }
         Guarded guarded = new Guarded(this);
         ds.copyStateTo(guarded); // 풀은 첫 getConnection 때 시작하므로 원본은 아직 연결이 없다
         log.info("event=tick_db_guard mode={} dataSource={}", mode, beanName);
         return guarded;
+    }
+
+    /** Mockito 가 클래스 경로에 있을 때만 (테스트) 스파이 · 목인지 본다 */
+    static boolean isMockitoMock(Object bean) {
+        try {
+            Class<?> mockito = Class.forName("org.mockito.Mockito", false, TickDbGuard.class.getClassLoader());
+            Object details = mockito.getMethod("mockingDetails", Object.class).invoke(null, bean);
+            return (Boolean) details.getClass().getMethod("isMock").invoke(details);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return false;
+        }
     }
 
     void check() {

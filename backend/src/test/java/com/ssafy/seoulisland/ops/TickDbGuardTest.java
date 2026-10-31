@@ -80,6 +80,9 @@ class TickDbGuardTest {
         HikariDataSource raw = unstarted();
         assertThat(guard("off").postProcessAfterInitialization(raw, "dataSource")).isSameAs(raw);
         raw.close();
+        HikariDataSource spied = org.mockito.Mockito.spy(unstarted());
+        assertThat(g.postProcessAfterInitialization(spied, "dataSource")).isSameAs(spied); // @MockitoSpyBean 보존
+        spied.close();
         Object other = new Object();
         assertThat(g.postProcessAfterInitialization(other, "x")).isSameAs(other);
     }
