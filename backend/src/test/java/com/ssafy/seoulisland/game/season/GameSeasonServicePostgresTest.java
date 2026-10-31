@@ -235,6 +235,49 @@ class GameSeasonServicePostgresTest {
         assertThat(garden.plays()).isEqualTo(2);
     }
 
+    void match(UUID player, UUID matchId, String result, int seasonScore, Instant at) {
+        db.sql("""
+                INSERT INTO soccer_match_results(match_id, player_id, team, result, goals, tackles, team_score, other_score, humans, season_score, created_at)
+                VALUES (?, ?, 'B', ?, 0, 0, 1, 0, 6, ?, ?)
+                """).params(matchId, player, result, seasonScore, utc(at)).update();
+    }
+
+    @Test
+    void 축구_방_경기는_미니게임과_다른_시즌_id_로_정상_참가_점수만_누적되고_칭호를_받는다() {
+        Instant t = start.plus(2, ChronoUnit.DAYS);
+        List<UUID> team = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            UUID p = player();
+            team.add(p);
+            for (int k = 0; k < GameSeasonService.MIN_PLAYS; k++) match(p, UUID.randomUUID(), "WIN", 100 - i, t.plusSeconds(k));
+        }
+        UUID leaver = player(); // 이탈 · 잠수는 season_score 0 → 시즌에 안 들어감 (판 수에도)
+        match(leaver, UUID.randomUUID(), "LEFT", 0, t);
+        match(leaver, UUID.randomUUID(), "INACTIVE", 0, t);
+        match(leaver, UUID.randomUUID(), "LOSS", 5, start.minusSeconds(1)); // 지난 시즌
+        run(team.getFirst(), "soccer", 777, "ACCEPTED", t); // 축구 미니게임 기록형은 따로
+
+        var me = standings.mine(standings.current(), team.getFirst());
+        assertThat(me.get(GameSeasonStandings.SOCCER_MATCH).score()).isEqualTo(300);
+        assertThat(me.get(GameSeasonStandings.SOCCER_MATCH).plays()).isEqualTo(3);
+        assertThat(me.get("soccer").score()).isEqualTo(777);
+        assertThat(standings.top(standings.current(), GameSeasonStandings.SOCCER_MATCH, 20)).hasSize(10);
+        assertThat(standings.mine(standings.current(), leaver)).isEmpty();
+
+        assertThat(seasons.rollover(Instant.now())).isEqualTo(1);
+        assertThat(results(GameSeasonStandings.SOCCER_MATCH)).isEqualTo(10);
+        // 10명 → 상위 10% = 1명 (챔피언), 참가 보상은 모두
+        assertThat(titles.mine(team.getFirst()).items()).filteredOn(x -> x.code().startsWith("season:soccer_match:")).singleElement()
+                .satisfies(x -> {
+                    assertThat(x.code()).isEqualTo("season:soccer_match:" + season + ":champion");
+                    assertThat(x.label()).isEqualTo("S" + season + " 시즌 3:3 축구 챔피언");
+                });
+        assertThat(codes(team.get(1))).isEmpty();
+        for (UUID p : team) assertThat(coins(p)).isGreaterThanOrEqualTo(GameSeasonService.PARTICIPATION_COINS);
+        assertThat(codes(leaver)).isEmpty();
+        assertThat(coins(leaver)).isZero();
+    }
+
     static OffsetDateTime utc(Instant t) {
         return t.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
     }

@@ -19,7 +19,7 @@ import com.ssafy.seoulisland.game.xp.GameXpService.Outcome;
  *   <li>서버가 끝낸 경기만 ({@code SoccerMatch.tick} 종료 시각). 모두 나가서 끝난 판은 기록하지 않는다.</li>
  *   <li>경기 중 나감 = 0 ({@code left}), 경기 내내 조작 {@value SoccerMatch#MIN_INPUTS}번 미만 = 0 ({@code inactive})</li>
  *   <li>승리 14 · 무승부 9 · 패배 5 + 골 2 씩 (최대 6) + 태클 1 씩 (최대 3). 사람이 2명뿐인 판은 승리 보너스 없이 무승부 값</li>
- *   <li>시즌 점수 = 승 30 · 무 10 · 패 5 (정상 참가) + 골 10 + 태클 2</li>
+ *   <li>시즌 점수 = 승 30 · 무 10 · 패 5 (정상 참가) + 골 10 + 태클 2 — 시즌 id {@code soccer_match} 로 합산 ({@code GameSeasonStandings})</li>
  * </ul>
  * 한 경기 한 사람 한 줄 (PK) — 재정산은 0.
  */
