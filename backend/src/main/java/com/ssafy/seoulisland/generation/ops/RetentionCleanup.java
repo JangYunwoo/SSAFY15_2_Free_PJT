@@ -149,8 +149,8 @@ public class RetentionCleanup {
         jdbc.update("""
                 UPDATE uploaded_files u SET expires_at = ?
                  WHERE u.purged_at IS NULL AND u.expires_at > ?
-                   AND EXISTS (SELECT 1 FROM vehicle_image_jobs j WHERE j.source_file_id = u.id)
-                   AND NOT EXISTS (SELECT 1 FROM vehicle_image_jobs j WHERE j.source_file_id = u.id
+                   AND EXISTS (SELECT 1 FROM photo_analysis_jobs_view j WHERE j.source_file_id = u.id)
+                   AND NOT EXISTS (SELECT 1 FROM photo_analysis_jobs_view j WHERE j.source_file_id = u.id
                         AND (j.status IN ('QUEUED', 'ANALYZING', 'REMOVING_BACKGROUND', 'EXTRACTING_STYLE', 'GENERATING')
                              OR (j.status = 'TIMEOUT' AND j.attempt < 3)
                              OR (j.status = 'FAILED' AND j.retryable AND j.attempt < 3)))

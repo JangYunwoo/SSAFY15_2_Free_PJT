@@ -53,7 +53,7 @@ public class VehicleImageJobService {
             SELECT id, requester_player_id, vehicle_asset_id, source_file_id, template_code, template_version, status,
                    progress_percent, attempt, retryable, error_code, error_message, error_reason, leased_by,
                    lease_token_hash, lease_expires_at, cancel_requested_at, created_at, updated_at
-              FROM vehicle_image_jobs
+              FROM photo_analysis_jobs_view
             """;
 
     private final JdbcClient db;
@@ -63,11 +63,13 @@ public class VehicleImageJobService {
     private final IdempotentOperations operations;
     private final JsonMapper json;
     private final com.ssafy.seoulisland.storage.ObjectStorage storage;
+    private final PhotoAnalysisQueue queue;
 
     public VehicleImageJobService(JdbcClient db, CustomizationStore store, CustomizationFileService files,
             CustomizationContract contract, IdempotentOperations operations, JsonMapper json,
-            com.ssafy.seoulisland.storage.ObjectStorage storage) {
+            com.ssafy.seoulisland.storage.ObjectStorage storage, PhotoAnalysisQueue queue) {
         this.db = db;
+        this.queue = queue;
         this.storage = storage;
         this.store = store;
         this.files = files;
@@ -136,13 +138,9 @@ public class VehicleImageJobService {
 
             UUID jobId = UUID.randomUUID();
             Instant now = Instant.now();
-            db.sql("""
-                    INSERT INTO vehicle_image_jobs (id, requester_player_id, vehicle_asset_id, source_file_id,
-                        template_code, template_version, status, progress_percent, attempt, request_operation_id,
-                        created_at, queued_at, updated_at, rights_confirmed_at, source_metadata_stripped)
-                    VALUES (?, ?, ?, ?, ?, ?, 'QUEUED', 0, 1, ?, ?, ?, ?, ?, TRUE)
-                    """).params(jobId, playerId, vehicle.id(), source.id(), vehicle.templateCode(),
-                            vehicle.templateVersion(), operationId, utc(now), utc(now), utc(now), utc(now)).update();
+            // 공통 대기열(generation_jobs · 프로필 PHOTO_STYLE_ANALYSIS)에 넣는다 (8번 4단계)
+            queue.insert(jobId, playerId, vehicle.id(), source.id(), vehicle.templateCode(),
+                    vehicle.templateVersion(), operationId, now);
             outbox(operationId, jobId, 1);
             return new Reply(202, new JobAccepted(jobId, "QUEUED", 1));
         });
@@ -151,7 +149,7 @@ public class VehicleImageJobService {
     @Transactional(readOnly = true)
     public JobResponse get(UUID playerId, UUID jobId) {
         Job job = findOwned(playerId, jobId, false);
-        var candidates = db.sql("SELECT candidates_json::text FROM vehicle_image_job_results WHERE job_id = ?")
+        var candidates = db.sql("SELECT candidates_json::text FROM photo_analysis_results WHERE job_id = ?")
                 .param(jobId).query(String.class).optional()
                 .map(json::readTree)
                 .orElseGet(json::createArrayNode);
@@ -184,15 +182,7 @@ public class VehicleImageJobService {
         requireNoActiveJob(playerId);
         Instant now = Instant.now();
         int attempt = job.attempt() + 1;
-        db.sql("""
-                UPDATE vehicle_image_jobs
-                   SET status = 'QUEUED', attempt = ?, progress_percent = 0, retryable = FALSE,
-                       error_code = NULL, error_message = NULL, error_reason = NULL,
-                       leased_by = NULL, lease_token_hash = NULL, lease_expires_at = NULL, heartbeat_at = NULL,
-                       cancel_requested_at = NULL, started_at = NULL, finished_at = NULL,
-                       queued_at = ?, updated_at = ?
-                 WHERE id = ?
-                """).params(attempt, utc(now), utc(now), jobId).update();
+        queue.requeue(jobId, attempt, now);
         outbox(null, jobId, attempt);
         return new JobAccepted(jobId, "QUEUED", attempt);
     }
@@ -210,13 +200,7 @@ public class VehicleImageJobService {
         }
         Instant now = Instant.now();
         boolean running = !"QUEUED".equals(job.status());
-        db.sql("""
-                UPDATE vehicle_image_jobs
-                   SET status = 'CANCELLED', cancel_requested_at = ?, retryable = FALSE,
-                       leased_by = NULL, lease_token_hash = NULL, lease_expires_at = NULL,
-                       finished_at = ?, updated_at = ?
-                 WHERE id = ?
-                """).params(running ? utc(now) : null, utc(now), utc(now), jobId).update();
+        queue.cancel(jobId, running, now);
         return new JobCancelled(jobId, "CANCELLED");
     }
 
@@ -244,7 +228,7 @@ public class VehicleImageJobService {
             throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION, "분석 중에는 사진을 지울 수 없습니다. 먼저 취소해 주세요.",
                     "jobId", jobId, "status", job.status());
         }
-        db.sql("UPDATE vehicle_image_jobs SET retryable = FALSE, updated_at = now() WHERE id = ?").param(jobId).update();
+        queue.markNotRetryable(jobId);
         if (sharedElsewhere(job.sourceFileId())) {
             return;
         }
@@ -280,7 +264,7 @@ public class VehicleImageJobService {
 
     private void requireNoActiveJob(UUID playerId) {
         Optional<UUID> active = db.sql("""
-                SELECT id FROM vehicle_image_jobs
+                SELECT id FROM photo_analysis_jobs_view
                  WHERE requester_player_id = ?
                    AND status IN ('QUEUED', 'ANALYZING', 'REMOVING_BACKGROUND', 'EXTRACTING_STYLE', 'GENERATING')
                 """).param(playerId).query(UUID.class).optional();

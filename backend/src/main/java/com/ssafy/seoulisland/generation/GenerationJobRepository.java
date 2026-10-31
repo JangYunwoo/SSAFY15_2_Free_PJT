@@ -72,6 +72,13 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, UU
     long countByStatus(JobStatus status);
 
     /**
+     * GPU 대기열 길이 (backpressure). 사진 분석(PHOTO_STYLE_ANALYSIS)은 GPU 를 쓰지 않는 다른 worker 경로라 빼고 센다.
+     */
+    @Query(value = "SELECT count(*) FROM generation_jobs WHERE status = 'QUEUED' AND job_type <> 'PHOTO_STYLE_ANALYSIS'",
+            nativeQuery = true)
+    long countQueuedForGpu();
+
+    /**
      * worker claim 용. 가장 오래된 QUEUED 한 건을 행 잠금으로 집고, 이미 잠긴 행은 건너뛴다.
      *
      * <p>반드시 쓰기 트랜잭션 안에서 호출해야 잠금이 유지된다.
@@ -85,6 +92,7 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, UU
             SELECT * FROM generation_jobs
              WHERE status = 'QUEUED'
                AND (next_attempt_at IS NULL OR next_attempt_at <= :now)
+               AND job_type <> 'PHOTO_STYLE_ANALYSIS'
              ORDER BY (job_type = 'IMAGE_TO_FISH'), created_at, id
              LIMIT 1
              FOR UPDATE SKIP LOCKED
@@ -103,6 +111,7 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, UU
             SELECT * FROM generation_jobs
              WHERE status IN ('PREPROCESSING', 'GENERATING', 'STYLING', 'OPTIMIZING', 'VALIDATING')
                AND lease_expires_at < :cutoff
+               AND job_type <> 'PHOTO_STYLE_ANALYSIS'
              ORDER BY lease_expires_at
              LIMIT :limit
              FOR UPDATE SKIP LOCKED

@@ -195,10 +195,11 @@ public final class CustomizationFixtures {
     /** claim 은 전체에서 가장 오래된 QUEUED 를 집으므로 앞선 테스트가 남긴 분석 작업을 치운다. */
     public void drainImageJobs() {
         jdbc.update("""
-                UPDATE vehicle_image_jobs
+                UPDATE generation_jobs
                    SET status = 'CANCELLED', finished_at = COALESCE(finished_at, now()),
                        leased_by = NULL, lease_token_hash = NULL, lease_expires_at = NULL
-                 WHERE status IN ('QUEUED', 'ANALYZING', 'REMOVING_BACKGROUND', 'EXTRACTING_STYLE', 'GENERATING')
+                 WHERE job_type = 'PHOTO_STYLE_ANALYSIS'
+                   AND status IN ('QUEUED', 'PREPROCESSING', 'GENERATING', 'STYLING', 'OPTIMIZING', 'VALIDATING')
                 """);
     }
 }

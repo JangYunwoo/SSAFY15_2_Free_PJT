@@ -510,7 +510,7 @@ public class GenerationJobService {
      * 목적이 "무한정 쌓이지 않게"라서 그 정도 오차는 받아들인다.
      */
     private void enforceQueueCapacity() {
-        long queued = jobs.countByStatus(JobStatus.QUEUED);
+        long queued = jobs.countQueuedForGpu();
         if (queued >= generation.maxQueueDepth()) {
             throw ApiV1Exception.detailed(ErrorCode.GENERATION_QUEUE_FULL,
                     ErrorCode.GENERATION_QUEUE_FULL.defaultMessage(),
