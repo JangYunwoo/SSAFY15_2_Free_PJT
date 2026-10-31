@@ -81,6 +81,7 @@ class GameSeasonServicePostgresTest {
             fish.add(p);
             run(p, "fish", 1000 - i * 10, "ACCEPTED", mid);
             run(p, "fish", 5, "ACCEPTED", mid.plusSeconds(10)); // 주민마다 최고 기록 하나
+            run(p, "fish", 6, "ACCEPTED", mid.plusSeconds(20)); // 최소 참가 3판
         }
         UUID cheater = player();
         run(cheater, "fish", 99_999, "REJECTED", mid); // 거절된 판 · 옛 기록 · 시즌 밖 기록은 세지 않는다
@@ -130,6 +131,8 @@ class GameSeasonServicePostgresTest {
             UUID p = player();
             players.add(p);
             run(p, "bug", 300 - i, "ACCEPTED", mid);
+            run(p, "bug", 1, "ACCEPTED", mid.plusSeconds(5));
+            run(p, "bug", 1, "ACCEPTED", mid.plusSeconds(9));
         }
         Instant now = Instant.now();
         assertThat(seasons.rollover(now)).isEqualTo(1);
@@ -164,6 +167,43 @@ class GameSeasonServicePostgresTest {
         assertThat(ranking.me().score()).isEqualTo(77);
         assertThat(minigames.ranking("garden", 10, me).me().score()).isEqualTo(9999);
         assertThat(standings.mine(standings.current(), me).get("garden").rank()).isEqualTo(ranking.me().rank());
+    }
+
+    long coins(UUID player) {
+        return db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();
+    }
+
+    @Test
+    void 최소_참가를_못_채우면_상위여도_보상이_없고_참가_보상은_한_번() {
+        Instant mid = start.plus(4, ChronoUnit.DAYS);
+        UUID lucky = player(); // 한 판 최고 점수지만 1판뿐
+        run(lucky, "catchball", 9999, "ACCEPTED", mid);
+        List<UUID> regulars = new ArrayList<>();
+        for (int i = 0; i < GameSeasonService.MIN_PARTICIPANTS; i++) {
+            UUID p = player();
+            regulars.add(p);
+            for (int k = 0; k < GameSeasonService.MIN_PLAYS; k++) run(p, "catchball", 100 - i, "ACCEPTED", mid.plusSeconds(k));
+        }
+        assertThat(seasons.rollover(Instant.now())).isEqualTo(1);
+        // 참가 조건 채운 사람 중 1위가 챔피언, 1판짜리는 순위표에는 있어도 보상 없음
+        assertThat(codes(lucky)).isEmpty();
+        assertThat(coins(lucky)).isZero();
+        assertThat(codes(regulars.getFirst())).containsExactly("season:catchball:" + season + ":champion");
+        for (UUID p : regulars) assertThat(coins(p)).isEqualTo(GameSeasonService.PARTICIPATION_COINS);
+        assertThat(db.sql("SELECT plays FROM game_season_results WHERE season=? AND player_id=?").params(season, lucky).query(Integer.class).single())
+                .isEqualTo(1);
+
+        // 서버가 지급 도중 꺼진 것처럼: 한 줄만 PENDING 으로 되돌리면 그 줄만 다시 지급 (나머지는 그대로)
+        UUID second = regulars.get(1);
+        db.sql("UPDATE players SET coin_balance=0 WHERE id=?").param(second).update();
+        db.sql("UPDATE game_season_rewards SET status='PENDING' WHERE season=? AND player_id=? AND kind='PARTICIPATION'").params(season, second).update();
+        assertThat(seasons.payPending()).isEqualTo(1);
+        assertThat(coins(second)).isEqualTo(GameSeasonService.PARTICIPATION_COINS);
+        assertThat(coins(regulars.getFirst())).isEqualTo(GameSeasonService.PARTICIPATION_COINS);
+        assertThat(seasons.payPending()).isZero();
+        assertThat(db.sql("SELECT rewards_done_at IS NOT NULL FROM game_seasons WHERE id=?").param(season).query(Boolean.class).single()).isTrue();
+        // 영구 숙련은 시즌 정산이 건드리지 않는다
+        assertThat(db.sql("SELECT count(*) FROM player_game_xp WHERE player_id=?").param(regulars.getFirst()).query(Integer.class).single()).isZero();
     }
 
     void grant(UUID player, String game, int xp, String source, Instant at) {
