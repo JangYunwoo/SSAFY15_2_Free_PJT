@@ -15,6 +15,9 @@ public final class GameMastery {
     public static final int MAX_LEVEL = 50;
     /** 숙련 칭호를 주는 레벨 */
     public static final List<Integer> MILESTONES = List.of(10, 25, 50);
+    /** 순위 경험치 배율 기본값 ({@code app.mastery.placement-xp-multiplier}). */
+    public static final int DEFAULT_PLACEMENT_MULTIPLIER = 4;
+    private static volatile int placementMultiplier = DEFAULT_PLACEMENT_MULTIPLIER;
 
     /** 표시 등급: 브론즈(1~9) → 실버(10~19) → 골드(20~29) → 플래티넘(30~39) → 다이아(40~50) */
     public enum Tier {
@@ -38,6 +41,25 @@ public final class GameMastery {
     }
 
     private GameMastery() {
+    }
+
+    /** 순위 점수: 1위 10, 한 순위 내려갈 때마다 1 씩 (최소 1). 순위가 없으면 0. 8명 경기면 1위 10 … 8위 3. */
+    public static int placementPoints(int rank) {
+        return rank < 1 ? 0 : Math.max(1, 11 - rank);
+    }
+
+    /** 순위 경기(레이싱 · 카트 방 · 오리배 · 배틀로얄) 정상 완주 한 판의 숙련 경험치 = 순위 점수 × 배율. */
+    public static int placementXp(int rank) {
+        return placementPoints(rank) * placementMultiplier;
+    }
+
+    public static int placementMultiplier() {
+        return placementMultiplier;
+    }
+
+    /** 설정({@link PlacementXpConfig}) · 테스트에서 바꾼다. 1 미만은 1. */
+    public static void placementMultiplier(int multiplier) {
+        placementMultiplier = Math.max(1, multiplier);
     }
 
     /** 레벨 L 에 닿는 누적 경험치 (L=1 → 0). */

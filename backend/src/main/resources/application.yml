@@ -118,6 +118,9 @@ app:
       enabled: ${GAME_XP_ENABLED:true}
       # 쉼표로 게임 id (예: battleroyale,soccer) — 그 콘텐츠만 새 지급 중단
       disabled-games: ${GAME_XP_DISABLED_GAMES:}
+  mastery:
+    # 순위 경기 숙련 경험치 = 순위 점수(1위 10, 한 순위마다 -1, 최소 1) × 배율. 판당 시간 상한(분당 9)은 그대로 적용
+    placement-xp-multiplier: ${MASTERY_PLACEMENT_XP_MULTIPLIER:4}
   auth:
     gitlab:
       base-url: ${GITLAB_OAUTH_BASE_URL:https://lab.ssafy.com}
