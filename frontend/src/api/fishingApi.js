@@ -8,6 +8,10 @@ export const fishingApi = {
   collection: () => call('GET', '/fishing/collection'),
   collectionDetail: (code) => call('GET', `/fishing/collection/${encodeURIComponent(code)}`),
   flags: () => call('GET', '/fishing/flags'),
+  // 배낚시 출항권 (20분 · 배 종류 · 목적지 구역)
+  boat: () => call('GET', '/fishing/boat'),
+  startBoatTrip: (boatType, zone, key = newKey()) => call('POST', '/fishing/boat/trips', { boatType, zone }, key),
+  endBoatTrip: () => call('POST', '/fishing/boat/trips/current/end', null, newKey()),
   sell: (fishId, key = newKey()) => call('POST', `/fishing/catches/${encodeURIComponent(fishId)}/sell`, null, key),
   sellAll: (key = newKey()) => call('POST', '/fishing/catches/sell-all', null, key),
 };

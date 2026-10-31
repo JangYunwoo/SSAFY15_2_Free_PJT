@@ -921,13 +921,31 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         return checked;
     }
 
+    /** 배낚시 정박 판정용 속도 (월드 단위/초): 위치 두 개 사이 거리 / 시간. 0.2초보다 촘촘한 위치는 다음에 합쳐 잰다. */
+    static void trackSpeed(Resident r, double px, double pz, long now) {
+        if (r.poseAt == 0) {
+            r.poseAt = now;
+            r.speedX = r.x;
+            r.speedZ = r.z;
+            return;
+        }
+        long dt = now - r.poseAt;
+        if (dt < 200) return;
+        r.speed = Math.hypot(r.x - r.speedX, r.z - r.speedZ) / (dt / 1000.0);
+        r.speedX = r.x;
+        r.speedZ = r.z;
+        r.poseAt = now;
+    }
+
     private void readPose(Resident r, JsonNode m, SpaceAuthorization authorization) {
         // 보낸 시각 (S1): 0~65535 정수만, 없거나 틀리면 모름 (받는 쪽은 도착 시각으로)
         JsonNode ts = m.path("ts");
         r.ts = ts.isIntegralNumber() && ts.asInt() >= 0 && ts.asInt() <= 0xFFFF ? ts.asInt() : IslandWire.NO_TS;
+        double px = r.x, pz = r.z;
         r.x = num(m, "x", r.x, 1000);
         r.y = num(m, "y", r.y, 200);
         r.z = num(m, "z", r.z, 1000);
+        trackSpeed(r, px, pz, System.currentTimeMillis());
         r.yaw = num(m, "yaw", r.yaw, 100);
         String a = text(m, "a");
         if (ANIMS.contains(a)) {
@@ -2209,19 +2227,34 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 && account.equals(r.member.accountId()) && "shop:casino".equals(r.place));
     }
 
-    /** 바다낚시 어획은 섬에 접속해 월드에 있는 회원만 기록한다. */
+    /** 바다낚시 어획은 섬에 접속해 월드(땅 · 수상택시 위 — 배낚시)에 있는 회원만 기록한다. 미니게임(레이싱 등) · 가게 안은 안 됨. */
     public synchronized boolean atFishingWorld(UUID account) {
         return residents.values().stream().anyMatch(r -> r.joined && r.member != null
-                && account.equals(r.member.accountId()) && "world".equals(r.place));
+                && account.equals(r.member.accountId()) && ("world".equals(r.place) || "boat".equals(r.place)));
     }
 
-    /** 낚시 서버 검증용 위치 (7번 작업): 섬 지도 좌표를 쓰는 바깥(world · boat)에 있는 회원만. */
-    public record FishingPose(String place, double x, double z) {
+    /**
+     * 낚시 서버 검증용 위치 (7번 작업): 섬 지도 좌표를 쓰는 바깥(world · boat)에 있는 회원만.
+     *
+     * @param speed        서버가 받은 위치로 잰 속도 (월드 단위/초). 동승자는 운전자 속도. 1.5초 넘게 위치가 안 오면 0
+     * @param driverPlayer 같이 타기 동승 중이면 운전자의 플레이어 id (아니면 null)
+     */
+    public record FishingPose(String place, double x, double z, double speed, UUID driverPlayer) {
+        public FishingPose(String place, double x, double z) {
+            this(place, x, z, 0, null);
+        }
     }
 
     public synchronized java.util.Optional<FishingPose> fishingPose(UUID account) {
+        long now = System.currentTimeMillis();
         return residents.values().stream().filter(r -> r.joined && r.member != null && account.equals(r.member.accountId())
-                && ("world".equals(r.place) || "boat".equals(r.place))).findFirst().map(r -> new FishingPose(r.place, r.x, r.z));
+                && ("world".equals(r.place) || "boat".equals(r.place))).findFirst().map(r -> {
+                    Resident moving = r.seatOf != null ? r.seatOf : r;
+                    double speed = now - moving.poseAt > 1500 ? 0 : moving.speed;
+                    UUID driver = r.seatOf != null && r.seatOf.member != null ? r.seatOf.member.playerId() : null;
+                    String place = r.seatOf != null ? r.seatOf.place : r.place;
+                    return new FishingPose(place, r.x, r.z, speed, driver);
+                });
     }
 
     /** 수산시장 판매는 매입상과 같은 실내에 있을 때만 허용한다. */

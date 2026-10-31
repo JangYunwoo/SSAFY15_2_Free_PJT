@@ -40,6 +40,14 @@ public class FishingMarketService {
         this.collection = collection;
     }
 
+    /** 배낚시 (없으면 배 위 낚시를 막음) */
+    private FishingBoatService boats;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void fishingBoats(FishingBoatService boats) {
+        this.boats = boats;
+    }
+
     /** 공통 숙련 경험치 (없으면 건너뜀) */
     private com.ssafy.seoulisland.game.xp.GameXpService gameXp;
 
@@ -138,6 +146,9 @@ public class FishingMarketService {
             // 일회성·최소 소요 시간 검사. 현재는 클라이언트의 릴 조작 실력까지 서버가 재현하지는 않는다.
             // 4초: 화면에서 가장 빨리 낚아도 던진 뒤 입질(1.3초~) · 릴 감기(3.5초~)가 걸린다.
             // 가장 최근에 던진 것만 낚을 수 있다 — 여러 번 던져 두고 한꺼번에 끌어올리지 못하게.
+            UUID trip = db.sql("SELECT trip_id FROM sea_fish_catches WHERE id=? AND player_id=?").params(castId, player)
+                    .query((rs, i) -> rs.getObject(1, UUID.class)).optional().orElse(null);
+            if (trip != null && boats != null) boats.checkStillAboard(player, castId, island.fishingPose(me.accountId()));
             // v2: 서버가 정한 입질 시각(bite_at) + 가장 빠른 릴 감기(MIN_REEL_SECONDS)보다 빨리 오면 거절 (너무 빠른 성공)
             int changed = db.sql("""
                     UPDATE sea_fish_catches c SET status='OWNED',caught_at=now()
@@ -303,16 +314,17 @@ public class FishingMarketService {
             var conditions = FishingRules.Conditions.at(spot.zone().code(), spot.access(), ZonedDateTime.now(), bait);
             FishingRules.Draw draw = table.draw(conditions, RANDOM::nextDouble);
             if (draw == null) throw new ApiProblem(409, "FISH_ZONE_EMPTY", "이 물에는 아직 물고기가 없어요.");
+            // 동승자도 각자 결과 · 각자 3초 재사용 대기 (위 tooSoon 은 플레이어마다)
             double[] delay = FishingRules.biteDelaySeconds(spot.access());
             double bite = delay[0] + (delay[1] - delay[0]) * RANDOM.nextDouble();
             UUID id = UUID.randomUUID();
             db.sql("""
                     INSERT INTO sea_fish_catches(id,player_id,species_code,length_cm,grade,size_class,sale_price,zone_code,access,bait,
-                                                 rule_version,table_version,bite_at)
-                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,now() + make_interval(secs => ?))
+                                                 rule_version,table_version,bite_at,trip_id)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,now() + make_interval(secs => ?),?)
                     """).params(id, player, draw.species().code(), draw.lengthCm(), draw.species().grade(), draw.size().code(),
-                    draw.salePrice(), spot.zone().code(), spot.access().name(), bait, FishingRules.RULE_VERSION, table.tableVersion(), bite)
-                    .update();
+                    draw.salePrice(), spot.zone().code(), spot.access().name(), bait, FishingRules.RULE_VERSION, table.tableVersion(), bite,
+                    spot.tripId()).update();
             afterCast(id, spot);
             // 낚아 올리기 전에는 어종 · 길이 · 등급을 공개하지 않는다. 입질까지 남은 시간만 알려 준다.
             Map<String, Object> out = new LinkedHashMap<>();
@@ -327,7 +339,7 @@ public class FishingMarketService {
     }
 
     /** 서버가 정한 낚시 자리: 구역 · 접근 방식 · (배낚시면) 출항 기록 */
-    record Spot(FishingZones.Zone zone, FishingRules.Access access, UUID tripId) {}
+    public record Spot(FishingZones.Zone zone, FishingRules.Access access, UUID tripId) {}
 
     /** 찌 위치 검증 + 구역 판정 (설계 3장 판정 순서). 서버가 아는 플레이어 위치에서 던질 수 있는 거리 안이어야 한다. */
     Spot spot(PlayerPrincipal me, UUID player, CastRequest req, String water) {
@@ -340,6 +352,11 @@ public class FishingMarketService {
         if (req.x() != null) {
             FishingZones.Blocked blocked = zones.blocked(req.x(), req.z());
             if (blocked != null) throw new ApiProblem(403, "FISH_ZONE_BLOCKED", "여기서는 낚시할 수 없어요.");
+        }
+        // 배 위(수상택시 · 동승) = 배낚시: 출항권 · 정박 · 구역을 서버가 다시 검증
+        if (pose.isPresent() && "boat".equals(pose.get().place())) {
+            if (boats == null) throw new ApiProblem(403, "FISH_BOAT_OFF", "배낚시가 잠시 꺼져 있어요.");
+            return boats.boatSpot(player, pose.get(), water);
         }
         return new Spot(zones.shoreZone(water, req.x(), req.z()), FishingRules.Access.SHORE, null);
     }

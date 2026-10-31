@@ -14,12 +14,14 @@ import org.springframework.stereotype.Component;
  *   <li>{@link #FISHING_V2} — 35종 · 등급 · 구역 확률표 · 서버 입질 시각 · 잡을 때 판매가 저장. 끄면 예전 6종 · v1 공식 낚시.</li>
  *   <li>{@link #FISH_COLLECTION} — 물고기 도감 등록 · 보상 · 도감 화면. 끄면 등록을 멈춘다 (쌓인 기록은 그대로).</li>
  * </ul>
+ * {@code BOAT_FISHING} — 배낚시 출항권 · 배 위 낚시. 끄면 출항 · 배 위 던지기를 막는다.
  * 표에 없는 플래그는 꺼진 것으로 본다.
  */
 @Component
 public class FishingFlags {
     public static final String FISHING_V2 = "FISHING_V2";
     public static final String FISH_COLLECTION = "FISH_COLLECTION";
+    public static final String BOAT_FISHING = "BOAT_FISHING";
     private static final long TTL_MS = 5_000;
 
     private final JdbcClient db;

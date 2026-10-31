@@ -69,5 +69,7 @@ public enum CoinReasonType {
     /** 남산 숲속 카페 커피 (CafeService · V20261031052502). 사서 바로 마셔 가방에 남지 않음. */
     CAFE_PURCHASE,
     /** 물고기 도감 최초 등록 · 수집 단계 보상 (FishCollectionService · V20261031151537). 하루 생선 판매 한도 밖. */
-    FISH_COLLECTION_REWARD
+    FISH_COLLECTION_REWARD,
+    /** 낚싯배 출항권 (FishingBoatService · V20261031152854__boat_fishing). 20분 · 배 + 미끼 값. */
+    FISHING_BOAT_FEE
 }

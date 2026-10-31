@@ -69,7 +69,8 @@ import { casinoApi } from '../api/casinoApi.js';
 import { gaEvent } from '../lib/ga.js';
 import { rouletteApi } from '../api/rouletteApi.js';
 import { interactionProximity } from './interactionZone.js';
-import { nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
+import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
+import { BOAT_LABEL, boatFishingSpot } from './boatFishing.js';
 import { WorldSeaFishing, fishingTurnInput } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
@@ -445,6 +446,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return save.member ? fishingApi.cast(spot ? { x: spot.x, z: spot.z, water: spot.water || 'sea' } : null) : pickGuestSeaFish();
   }, world.map, () => world.piers);
   let seaFishingView = null;
+  let boatTrip = null; // 배낚시 출항권 (서버 GET /fishing/boat), 수상택시를 탈 때 · 출항권을 산 뒤 새로
+  function refreshBoatTrip() {
+    if (!save.member || !save.authenticated) { boatTrip = null; return; }
+    fishingApi.boat().then((r) => { boatTrip = r?.enabled ? r.trip : null; }).catch(() => {});
+  }
   let sentFishingPhase = 'off', sentFishingAt = 0;
   let roulettePoll = null, rouletteToken = 0, rouletteRequest = 0, roulettePollBusy = false, rouletteUnrevealedSpin = null;
   function stopRoulette() {
@@ -1677,6 +1683,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'watertaxi') {
       const pier = world.piers.find((p) => p.id === nearest.pier);
       sfx.open(); taxi.board(pier); airborne = false; vy = 0;
+      refreshBoatTrip(); // 배낚시 출항권이 있으면 멈춘 배 위에서 낚시 안내
       // 물 건너 목적지로 가던 길이면 배 위에서도 도착 선착장까지 이어서 안내
       const pending = boatPending && performance.now() - boatPending.at < 15 * 60 * 1000 ? { hint: boatPending.pier, final: boatPending.final } : {};
       const leg = boatLegFor({ piers: world.piers, from: pier, place: walkGuide.current?.place || null, ...pending });
@@ -2794,7 +2801,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const access = movementAccess();
     let autoStep = false;
     if (taxi.riding) {
-      const b = taxi.update(dt, t, dialog || ui.get().tutorialDialogOpen ? new Set() : keys, cam.yaw, dialog || ui.get().tutorialDialogOpen ? null : stick);
+      const still = dialog || ui.get().tutorialDialogOpen || seaFishing.active; // 배낚시 중에는 배를 조종하지 않음 (A/D 는 낚싯대 방향)
+      const b = taxi.update(dt, t, still ? new Set() : keys, cam.yaw, still ? null : stick);
       yaw = b.heading;
       player.position.set(b.x - Math.sin(b.heading) * 0.55, b.y, b.z - Math.cos(b.heading) * 0.55);
       player.visible = b.sink < 0.6;
@@ -2947,6 +2955,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (taxi.riding) {
       const p = taxi.nearPier();
       if (p) nearest = { x: p.boatAt[0], z: p.boatAt[1], label: `내리기 (${p.name} 선착장)`, kind: 'leaveTaxi', pier: p };
+      else {
+        const boatSpot = boatFishingSpot({ trip: boatTrip, riding: true, v: taxi.v, heading: taxi.heading, nearPier: false,
+          water: fishingWaterAt(world.map, taxi.pos.x, taxi.pos.z) });
+        if (boatSpot?.blocked) nearest = { x: player.position.x, z: player.position.z, label: '배를 멈추면 낚시할 수 있어요', kind: 'fishingBlocked' };
+        else if (boatSpot) nearest = { x: player.position.x, z: player.position.z, r: 1, spot: boatSpot, label: `🎣 배낚시 하기 (${BOAT_LABEL[boatTrip.boatType] || '배'})`, kind: 'seaFishing' };
+      }
     } else if (car.driving) {
       nearest = { x: player.position.x, z: player.position.z, label: '차에서 내리기', kind: 'leaveCar' };
     } else for (const it of world.interactables) {
@@ -4716,6 +4730,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       await equipMyCar(announce);
     },
     coinsChanged(balance) { if (typeof balance === 'number') save.setCoins(balance); },
+    setBoatTrip(trip) { boatTrip = trip || null; },
     marketWallet(balance, owner) { if (save.member && save.authenticated && save.playerId === owner) save.setCoins(balance); },
     // 🧺 부스 화면에서: 꽃다발 수 다시 · 채소 부스 → 씨앗 · 텃밭(농장 상점 화면)
     bouquetsChanged(n) { if (typeof n === 'number') ui.set({ bouquets: n }); else void refreshBouquets(); },
