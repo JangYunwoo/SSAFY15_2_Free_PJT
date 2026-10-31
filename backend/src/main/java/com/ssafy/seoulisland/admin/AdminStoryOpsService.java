@@ -125,25 +125,43 @@ public class AdminStoryOpsService {
         String reason = input.reason() == null ? "" : input.reason().strip();
         if (reason.isEmpty() || reason.length() > 500)
             throw new ApiProblem(400, "INVALID_REASON", "작업 사유를 1~500자로 입력해 주세요.");
-        boolean toAct = input.act() != null && !input.act().isBlank();
-        if (toAct == (input.chapter() != null))
+        Relocation r = relocate(playerId, input.chapter(), input.step(), input.act());
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("operation", "MAIN_STORY_MOVE");
+        payload.putAll(r.payload());
+        payload.put("rewardsGranted", 0);
+        if (r.changed()) {
+            audit.record(new AdminAuditLog.Entry(adminPlayerId, "MAIN_STORY_MOVE", "PLAYER", playerId.toString(),
+                    reason, payload, null, ip));
+        }
+        return position(playerId, r.changed());
+    }
+
+    /** {@link #relocate} 결과: 바뀌었는가 · 감사 로그에 넣을 이전 상태 · 목표 · 지운 기록 수. */
+    record Relocation(boolean changed, Map<String, Object> payload) {}
+
+    /**
+     * 단계 이동의 본체 (감사 로그 없이). 관리자 {@link #move} 와 스토리 검토 모드({@link StoryReviewService})가 같이 쓴다.
+     * 고른 단계와 그 뒤 단계의 완료 기록만 지운다. 받은 보상 기록 · 원장은 건드리지 않는다.
+     */
+    @Transactional
+    Relocation relocate(UUID playerId, Integer chapterInput, String stepInput, String actInput) {
+        boolean toAct = actInput != null && !actInput.isBlank();
+        if (toAct == (chapterInput != null))
             throw new ApiProblem(400, "INVALID_STORY_MOVE", "장+단계 또는 막 중 하나만 골라 주세요.");
         Progress before = progress(playerId, true);
         if (before == null) throw new ApiProblem(404, "MAIN_STORY_NOT_FOUND", "메인 스토리 진행 기록이 없습니다.");
-        Boolean finished = db.sql("SELECT EXISTS(SELECT 1 FROM main_story_finale WHERE player_id=?)").param(playerId)
-                .query(Boolean.class).single();
-        if (finished)
+        if (finished(playerId))
             throw new ApiProblem(409, "MAIN_STORY_FINALE_DONE", "본편을 끝낸 계정이라 단계를 옮길 수 없어요. 완료 기록은 그대로 둡니다.");
         String campaignBefore = campaignAct(playerId);
 
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("operation", "MAIN_STORY_MOVE");
         payload.put("playerId", playerId.toString());
         payload.put("previous", Map.of("status", before.status(), "chapter", before.chapter(), "step", before.step(),
                 "campaignAct", campaignBefore == null ? "" : campaignBefore));
         boolean changed;
         if (toAct) {
-            String act = input.act().strip();
+            String act = actInput.strip();
             if (!CAMPAIGN_ACTS.contains(act))
                 throw new ApiProblem(400, "INVALID_STORY_ACT", "막은 ACT3 · ACT4 · ACT5 · FINALE 중에서 골라 주세요.");
             if (!"COMPLETED".equals(before.status()))
@@ -157,9 +175,9 @@ public class AdminStoryOpsService {
             }
             payload.put("act", act);
         } else {
-            int chapter = input.chapter();
+            int chapter = chapterInput;
             List<String> steps = CHAPTER_STEPS.get(chapter);
-            String step = input.step() == null ? null : input.step().strip();
+            String step = stepInput == null ? null : stepInput.strip();
             if (steps == null || step == null || !steps.contains(step))
                 throw new ApiProblem(400, "INVALID_STORY_STEP", "그 장에 없는 단계예요.");
             changed = !("ACTIVE".equals(before.status()) && before.chapter() == chapter && step.equals(before.step()));
@@ -183,11 +201,11 @@ public class AdminStoryOpsService {
             payload.put("chapter", chapter);
             payload.put("step", step);
         }
-        payload.put("rewardsGranted", 0);
-        if (changed) {
-            audit.record(new AdminAuditLog.Entry(adminPlayerId, "MAIN_STORY_MOVE", "PLAYER", playerId.toString(),
-                    reason, payload, null, ip));
-        }
+        return new Relocation(changed, payload);
+    }
+
+    /** 지금 자리 (move 응답 · 검토 모드 응답 공통). */
+    Map<String, Object> position(UUID playerId, boolean changed) {
         Progress after = progress(playerId, false);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("playerId", playerId);
@@ -197,6 +215,11 @@ public class AdminStoryOpsService {
         result.put("step", after.step());
         result.put("campaignAct", campaignAct(playerId));
         return result;
+    }
+
+    boolean finished(UUID playerId) {
+        return db.sql("SELECT EXISTS(SELECT 1 FROM main_story_finale WHERE player_id=?)").param(playerId)
+                .query(Boolean.class).single();
     }
 
     private Map<String, Object> evidence(UUID playerId) {
@@ -259,17 +282,17 @@ public class AdminStoryOpsService {
         return t == null ? null : t.toInstant().toString();
     }
 
-    private String campaignAct(UUID playerId) {
+    String campaignAct(UUID playerId) {
         return db.sql("SELECT act FROM main_story_campaign WHERE player_id=?").param(playerId).query(String.class)
                 .optional().orElse(null);
     }
 
-    private Progress progress(UUID playerId, boolean lock) {
+    Progress progress(UUID playerId, boolean lock) {
         return db.sql("SELECT status,current_chapter,current_step FROM main_story_progress WHERE player_id=?"
                         + (lock ? " FOR UPDATE" : ""))
                 .param(playerId).query((rs, n) -> new Progress(rs.getString(1), rs.getInt(2), rs.getString(3)))
                 .optional().orElse(null);
     }
 
-    private record Progress(String status, int chapter, String step) {}
+    record Progress(String status, int chapter, String step) {}
 }
