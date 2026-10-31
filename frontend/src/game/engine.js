@@ -1079,7 +1079,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     toast(`${label}은(는) 메인 스토리를 진행하면 열려요.`);
     return true;
   }
-  // 메인 스토리 진행 잠금: 자동 이동(1단계 '서울 상경' 뒤) · 차고(3단계 '첫 자동차' CREATE_FIRST_VEHICLE 부터)
+  // 메인 스토리 진행 잠금: 자동 이동(1단계 '서울 상경' 뒤) · 차고(3단계 '첫 자동차' 두 발 레이스 뒤)
   //  참가 전 · 게스트 · 스토리 꺼짐은 mainStory.unlocked 가 열림으로 본다. 길 안내(점선)는 언제나 쓸 수 있다.
   function autoMoveLocked() {
     if (mainStory.autoMoveUnlocked()) return false;
@@ -4198,8 +4198,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const next = walkingChallengeTarget(afterSteps);
       if (next) { walkingZoneCode = next.code; walkingZone.group.visible = false; startNavigationTo(next); walkingZoneCode = null; }
       else stopNavigation();
-      toast(result?.currentStep === 'CREATE_FIRST_VEHICLE'
-        ? '두 발 레이스 완주! 자동차 매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려요.'
+      toast(result?.currentStep === 'GET_DRIVING_LICENSE'
+        ? '두 발 레이스 완주! 이제 도봉 운전면허시험장에서 장내기능시험을 봐요.'
         : `체크 완료! 다음은 ${next?.name || '자동차 매장'}이에요. 길 안내를 이어갈게요.`);
     } catch (error) {
       walkingCheckRetry = 4;
@@ -4454,8 +4454,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           else if (b.action === 'main_story_reunion') { closeDialog(); openReunion('story'); return; }
           else if (b.action?.startsWith('main_story_job_')) { closeDialog(); await guideMainStoryJob(b.action.slice('main_story_job_'.length)); return; }
           else if (b.action === 'main_story_walking') { closeDialog(); await mainStoryWalkingChallenge(); return; }
-          else if (b.action === 'main_story_create_vehicle') { closeDialog(); await guideMainStoryJob('car_dealer'); return; }
-          else if (b.action === 'main_story_equip_vehicle') { closeDialog(); openGarage('mine'); return; }
           else if (b.action === 'main_story_license') { closeDialog(); void licenseRun.begin(); return; }
           else if (b.action === 'main_story_combine_clues') await mainStory.combineClues();
           else if (b.action === 'onboarding_open_racing') { closeDialog(); enterRacing(world.interactables.find((i) => i.game === 'racing') || { game: 'racing', ret: [player.position.x, player.position.z] }); return; }

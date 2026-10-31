@@ -31,6 +31,8 @@ public class StoryProgressionService {
     static final List<String> REMOVED_PHASE_FOUR_STEPS = List.of("INVITE_NPC_HOME", "TALK_WITH_AI_NPC");
     /** 필수에서 뺀 5장 창작 단계(2D 그림 · AI 3D 변환 · 작품 사용) → 주민 의뢰. 창작은 선택 콘텐츠로만 안내한다. */
     static final List<String> REMOVED_PHASE_FIVE_STEPS = List.of("CREATE_2D_DESIGN", "AI_3D_TRANSFORM", "USE_CREATION");
+    /** 필수에서 뺀 3장 첫 차 그리기 · 장착 → 면허 시험. 그림 자동차는 선택 콘텐츠로만 안내한다. */
+    static final List<String> REMOVED_PHASE_THREE_STEPS = List.of("CREATE_FIRST_VEHICLE", "EQUIP_FIRST_VEHICLE");
     /** 차수 완료 스토리 체험 보상 (메인스토리.MD "냥 보상"). C < B < A 상대 크기를 유지한다. */
     static final String ACT1_C_EXPERIENCE = "ACT1_C_EXPERIENCE";
     static final String ACT2_B_EXPERIENCE = "ACT2_B_EXPERIENCE";
@@ -290,7 +292,7 @@ public class StoryProgressionService {
             requireNear(playerId, checkpoint.x(), checkpoint.z(), checkpoint.radius(), checkpoint.message());
             if ("COMPLETE_WALKING_CHALLENGE".equals(checkpoint.code())) {
                 completeStep(playerId, 3, checkpoint.code(), Map.of("finish", checkpoint.place()));
-                setStepIf(playerId, 3, "WALKING_CHALLENGE", "CREATE_FIRST_VEHICLE");
+                setStepIf(playerId, 3, "WALKING_CHALLENGE", "GET_DRIVING_LICENSE");
             } else {
                 completeStep(playerId, 3, checkpoint.code(), Map.of(
                         "place", checkpoint.place(), "movementRevision", positions.walkingRevisionOf(playerId)));
@@ -354,9 +356,14 @@ public class StoryProgressionService {
             throw new IllegalStateException("첫 자동차 선물을 받을 단계가 아닙니다.");
         }
         UUID vehicle = features.firstVehicleReward() ? grantStarterVehicle(playerId) : null;
+        finishChapterThree(playerId, vehicle == null
+                ? Map.of("rewardDisabled", true) : Map.of("verifiedBy", "starter_vehicle", "ownedAssetId", vehicle.toString()));
+    }
+
+    /** 첫 차 확보(서버 인정 초급 차량 또는 직접 구매)로 3장을 끝낸다. */
+    private void finishChapterThree(UUID playerId, Map<String, ?> evidence) {
         rewardTreasure(playerId, 3, "SEOUL_TREASURE_3");
-        completeStep(playerId, 3, "RECEIVE_FIRST_VEHICLE", vehicle == null
-                ? Map.of("rewardDisabled", true) : Map.of("ownedAssetId", vehicle.toString()));
+        completeStep(playerId, 3, "RECEIVE_FIRST_VEHICLE", evidence);
         db.sql("""
                 UPDATE main_story_progress SET current_chapter=4,max_reached_chapter=GREATEST(max_reached_chapter,4),current_step='CONSULT_REALTOR',
                   consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter=3
@@ -460,25 +467,22 @@ public class StoryProgressionService {
                 setStepIf(playerId, 3, "SELL_AT_BOOTH", "WALKING_CHALLENGE");
                 p = progress(playerId);
             }
-            UUID createdVehicle = "CREATE_FIRST_VEHICLE".equals(p.step()) ? createdVehicle(playerId, since) : null;
-            if (createdVehicle != null) {
-                completeStep(playerId, 3, "CREATE_FIRST_VEHICLE", Map.of(
-                        "verifiedBy", "created_vehicle", "assetId", createdVehicle));
-                setStepIf(playerId, 3, "CREATE_FIRST_VEHICLE", "EQUIP_FIRST_VEHICLE");
-                p = progress(playerId);
-            }
-            UUID requiredVehicle = evidenceUuid(playerId, "CREATE_FIRST_VEHICLE", "assetId");
-            if ("EQUIP_FIRST_VEHICLE".equals(p.step()) && requiredVehicle != null
-                    && hasEquippedCreatedVehicle(playerId, requiredVehicle)) {
-                completeStep(playerId, 3, "EQUIP_FIRST_VEHICLE", Map.of(
-                        "verifiedBy", "vehicle_selection", "assetId", requiredVehicle));
-                setStepIf(playerId, 3, "EQUIP_FIRST_VEHICLE", "GET_DRIVING_LICENSE");
+            // 첫 차 그리기 · 장착은 필수에서 뺐음: 머물던 계정은 면허 시험부터 (완료 기록 · 보상은 그대로).
+            if (REMOVED_PHASE_THREE_STEPS.contains(p.step())) {
+                setStepIf(playerId, 3, p.step(), "GET_DRIVING_LICENSE");
                 p = progress(playerId);
             }
             // 장내기능시험 미니게임에 합격해야 면허 단계 완료 (단계 전에 미리 합격한 판도 인정 · 시험 없이 받은 예전 면허는 불인정)
             if ("GET_DRIVING_LICENSE".equals(p.step()) && passedLicenseTest(playerId)) {
                 completeStep(playerId, 3, "GET_DRIVING_LICENSE", Map.of("licenseType", "SEOUL_BASIC", "verifiedBy", "driving_license_test"));
                 setStepIf(playerId, 3, "GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE");
+                p = progress(playerId);
+            }
+            // 첫 차: 첫 레이스 뒤 차종을 직접 사면 그 구매를 인정한다 (공짜 초급 차는 받지 않음 · 매장 확인 경로는 그대로).
+            UUID purchase = "RECEIVE_FIRST_VEHICLE".equals(p.step())
+                    ? vehiclePurchase(playerId, stepCompletedAt(playerId, "COMPLETE_FIRST_RACE", since)) : null;
+            if (purchase != null) {
+                finishChapterThree(playerId, Map.of("verifiedBy", "VEHICLE_MODEL_PURCHASE", "coinTransactionId", purchase));
                 p = progress(playerId);
             }
         }
@@ -840,27 +844,11 @@ public class StoryProgressionService {
                  WHERE player_id=? AND created_at>=?
             )
             """).params(id, Timestamp.from(since), id, Timestamp.from(since)).query(Boolean.class).single(); }
-    private UUID createdVehicle(UUID id, Instant since) { return db.sql("""
-            SELECT oa.id FROM generation_jobs j
-              JOIN generated_assets ga ON ga.generation_job_id=j.id
-              JOIN owned_assets oa ON oa.id=ga.owned_asset_id
-             WHERE j.requester_player_id=? AND j.created_at>=? AND j.status='SUCCEEDED'
-               AND j.job_type='IMAGE_TO_VEHICLE' AND oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE'
-              UNION ALL SELECT d.id FROM drawn_vehicles d
-               WHERE d.owner_player_id=? AND d.created_at>=? AND d.deleted_at IS NULL
-             LIMIT 1
-            """).params(id, Timestamp.from(since), id, id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
-    private boolean hasEquippedCreatedVehicle(UUID id, UUID assetId) { return db.sql("""
-            SELECT EXISTS(SELECT 1 FROM player_vehicle_selections s
-             WHERE s.player_id=? AND s.vehicle_asset_id=?
-              UNION ALL SELECT 1 FROM player_drawn_vehicle_selections s
-              WHERE s.player_id=? AND s.drawn_vehicle_id=?)
-            """).params(id, assetId, id, assetId).query(Boolean.class).single(); }
-    private UUID evidenceUuid(UUID id, String step, String field) { return db.sql("""
-            SELECT NULLIF(evidence_json->>?, '')::uuid
-              FROM main_story_step_completions
-             WHERE player_id=? AND story_version=1 AND step_code=?
-            """).params(field, id, step).query(UUID.class).optional().orElse(null); }
+    private UUID vehiclePurchase(UUID id, Instant since) { return db.sql("""
+            SELECT id FROM coin_transactions
+             WHERE player_id=? AND reason_type='VEHICLE_MODEL_PURCHASE' AND amount<0 AND created_at>=?
+             ORDER BY created_at LIMIT 1
+            """).params(id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
     private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
     private boolean discovered(UUID id, String placeCode) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code=?)").params(id, placeCode).query(Boolean.class).single(); }
     private static String safeEvidence(String value) {

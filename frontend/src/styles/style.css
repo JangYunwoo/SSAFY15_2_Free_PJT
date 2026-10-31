@@ -2531,3 +2531,22 @@ body:has(#garage) #phoneBtn { display: none; }
 .construction-entry>button:nth-of-type(2){background:#e3f0d9;border-color:#94ae79}
 .construction-entry>button:focus-visible{outline:3px solid #527b4c;outline-offset:3px}
 .construction-entry span{font-size:14px}
+
+/* 콘텐츠 여권 (메인 스토리 3막) */
+.content-passport-wrap { margin-top: 10px; display: grid; gap: 8px; }
+.content-passport-toggle { justify-self: start; }
+.content-passport { display: grid; gap: 8px; padding: 12px; border: 2px solid #3f6fd8; border-radius: 14px; background: #eef3ff; color: #1f2c4d; }
+.content-passport header { display: grid; gap: 4px; }
+.content-passport header > span { color: #3f6fd8; font-size: 11px; font-weight: 900; }
+.content-passport-bar { height: 8px; border-radius: 999px; background: #d3defa; overflow: hidden; }
+.content-passport-bar > i { display: block; height: 100%; background: #3f6fd8; transition: width .3s; }
+.content-passport-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.content-passport-filters button { padding: 3px 8px; border: 1px solid #9db3e8; border-radius: 999px; background: #fff; color: #1f2c4d; font-size: 11px; cursor: pointer; }
+.content-passport-filters button.active { background: #3f6fd8; border-color: #3f6fd8; color: #fff; }
+.content-passport-items { display: grid; gap: 4px; max-height: 220px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.content-passport-items li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 10px; background: #fff; }
+.content-passport-items li.done { background: #e3f6e8; }
+.content-passport-items li > span { font-weight: 900; color: #3f6fd8; }
+.content-passport-items li.done > span { color: #2c9a4b; }
+.content-passport-items li div { display: grid; gap: 2px; }
+.content-passport-items li small { color: #56607a; font-size: 11px; }

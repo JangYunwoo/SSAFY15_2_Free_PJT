@@ -23,6 +23,8 @@ export const storyApi = {
   acknowledgeCompletion: (chapter) => call('POST', `/me/main-story/completions/${chapter}/ack`),
   walkingChallenge: () => call('POST', '/me/main-story/events/walking-challenge'),
   receiveFirstVehicle: () => call('POST', '/me/main-story/events/first-vehicle-received'),
+  // 막 구조 + 콘텐츠 여권 (서버 원장으로 소급 채움)
+  passport: () => call('GET', '/me/main-story/passport'),
   // 고향 친구 개인화 프로필 (player_profiles.story) · 재회 대화 (REUNION_TALK)
   storyProfile: () => call('GET', '/me/story-profile'),
   updateStoryProfile: (fields) => call('PUT', '/me/story-profile', fields),
