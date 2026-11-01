@@ -81,10 +81,7 @@ public class DrawnVehicleService {
         UUID player = lockPlayer(account);
         String request = json.writeValueAsString(body);
         return operations.execute(player, "DRAWN_VEHICLE_CREATE", key, request, 201, operation -> {
-            long count = db.sql("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ? AND deleted_at IS NULL")
-                    .param(player).query(Long.class).single();
-            if (count >= DrawnVehicleRules.MAX_PER_PLAYER)
-                throw new ApiProblem(409, "DRAWN_VEHICLE_LIMIT", "그린 탈것은 " + DrawnVehicleRules.MAX_PER_PLAYER + "대까지 저장할 수 있어요. 안 타는 탈것을 지워 주세요.");
+            // 저장 한도는 등급별 5대(차 + 그린 탈것 합산, 아래 requireGradeRoom) 하나뿐이다. 예전 그린 탈것 20대 한도는 없앴다 (1101 #18)
             String name = name(body.name());
             var mesh = DrawnVehicleRules.checkMesh(body.mesh(), bytes(body.mesh()));
             if (!mesh.ok()) throw invalid(mesh.errors());
@@ -144,7 +141,7 @@ public class DrawnVehicleService {
             items.add(v);
         }
         // 등급별 보유 대수(차 + 그린 탈것)와 한도 — 화면이 "일반 3/5" 처럼 보여 준다
-        return Map.of("items", items, "limit", DrawnVehicleRules.MAX_PER_PLAYER, "saveCost", DrawnVehicleRules.SAVE_COST,
+        return Map.of("items", items, "saveCost", DrawnVehicleRules.SAVE_COST,
                 "gradeCounts", limits.counts(player), "perGrade", VehicleGradeLimits.PER_GRADE);
     }
 

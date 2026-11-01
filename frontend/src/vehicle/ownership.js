@@ -26,22 +26,52 @@ export function hasRoom(counts, grade = 'COMMON', limit = PER_GRADE) {
 export const canDeleteVehicle = (v) => !!v && v.appearanceKind !== 'PROCEDURAL';
 
 /**
- * 차고 창에서 보일 탭. dealer: 내부 제작 도구 진입 · flow: 새 진입 화면 · busy: 만들던 AI 작업이 있음(결과를 보러 그리기 탭)
- *  실제 자동차 매장에서는 제작 탭을 열고, G 키·폰에서는 이미 맡긴 AI 작업 결과만 볼 수 있다
+ * 차고 창에서 보일 탭 (1101 #18): 그리기 / 내 차 두 개뿐. 꾸미기 · 성능 상점 탭은 없앴다
+ *  (서버 API · 저장된 꾸미기는 그대로 둔다 — 화면에서만 더 이상 고르지 않음)
+ *  그리기는 매장뿐 아니라 G 키 · 폰 차고에서도 바로 할 수 있다
  */
-export function garageTabs({ dealer = false, flow = false, busy = false } = {}) {
-  const tabs = [];
-  if (dealer && flow) tabs.push('home');
-  if (dealer || busy) tabs.push('draw');
-  tabs.push('mine', 'custom', 'shop');
-  return tabs;
+export function garageTabs() {
+  return ['draw', 'mine'];
 }
 
-/** 열 때 고를 첫 탭: 매장 밖에서 그리기 · 만드는 방식을 달라고 하면 내 차로 */
-export function firstGarageTab(requested, { dealer = false } = {}) {
-  const t = requested || 'mine';
-  if (!dealer && (t === 'draw' || t === 'home')) return 'mine';
-  return t;
+/** 열 때 고를 첫 탭: 그리기 · 만들기 요청은 그리기, 그 밖(내 차 · 예전 꾸미기 · 성능 상점 링크)은 내 차 */
+export function firstGarageTab(requested) {
+  return requested === 'draw' || requested === 'home' || requested === 'create' ? 'draw' : 'mine';
+}
+
+/**
+ * 등급 속도 (화면 막대 기준: 기본 카트 = 100). 성능은 등급에서만 나온다 —
+ * 예전 성능 상점 모델 보너스는 보여 주지 않는다. GRADES 에 speed 가 정해지면 그 값을 쓴다
+ */
+export function tierSpeed(grade) {
+  const g = GRADES[grade] ?? GRADES.COMMON;
+  if (Number.isFinite(g.speed)) return Math.round(g.speed);
+  return Math.round(100 * (1 + (Number(g.budget?.[0]) || 0) / 100));
+}
+
+/** AI 로 만든 차(GLB)만 거래소에 팔 수 있다 (F1 보상 · 처음 받은 기본 차 · 그린 탈것은 못 팜) */
+export const canSellVehicle = (v) => !!v && v.appearanceKind === 'GLB' && v.grade !== 'ELITE';
+
+/**
+ * 내 차 목록 하나로 합치기: 차(AI · 기본 차) + 그린 탈것. 높은 등급 먼저, 같은 등급은 최근 것 먼저
+ *  cars: GET /me/assets?type=VEHICLE items · drawn: GET /drawn-vehicles items · activeCar: 지금 고른 차 assetId
+ */
+export function garageItems(cars = [], drawn = [], activeCar = null) {
+  const rank = (g) => { const i = GRADE_ORDER.indexOf(g); return i < 0 ? 0 : i; };
+  const out = [
+    ...(cars ?? []).map((v) => ({ key: `car:${v.assetId}`, kind: 'car', id: v.assetId, grade: GRADES[v.grade] ? v.grade : 'COMMON',
+      createdAt: v.createdAt, active: v.assetId === activeCar, sellable: canSellVehicle(v), deletable: canDeleteVehicle(v), raw: v })),
+    ...(drawn ?? []).map((v) => ({ key: `drawn:${v.id}`, kind: 'drawn', id: v.id, grade: GRADES[v.grade] ? v.grade : 'COMMON',
+      createdAt: v.createdAt, active: !!v.active, sellable: false, deletable: true, raw: v })),
+  ];
+  return out.sort((a, b) => rank(b.grade) - rank(a.grade) || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
+}
+
+/** 서버 gradeCounts 가 없을 때 목록으로 센 등급별 대수 */
+export function countByGrade(items = []) {
+  const c = {};
+  for (const it of items) c[it.grade] = (c[it.grade] || 0) + 1;
+  return c;
 }
 
 /** 지우기 확인 문구 (환불 없음) */
