@@ -1,3 +1,5 @@
+import { remainingCorners } from './navigation.js';
+
 // 경복궁 시계방향 한 바퀴 (1장 TOUR_GWANGHWAMUN · docs/1101todo리스트.md #3)
 //  궁궐 담장 바로 바깥 잔디 고리만 돈다: 정문 왼쪽 → 서쪽 담 → 북서 모서리 → 북동 모서리 → 동쪽 담 → 정문 오른쪽
 //  (남 → 서 → 북 → 동, 위에서 보면 시계방향). 광화문광장 · 광장 다리 쪽으로는 나가지 않는다.
@@ -32,6 +34,20 @@ export const GYEONGBOK_LAP_GUIDE_WAIT = Object.freeze({ x: 1, z: -22.4 });
 
 export function gyeongbokLapGuideCorners(checkpoint) {
   return GYEONGBOK_LAP_GUIDE_CORNERS[checkpoint?.code] || [checkpoint];
+}
+
+export function gyeongbokLapPath(start, checkpoint, snap, route) {
+  let from = start;
+  const path = [from];
+  for (const corner of remainingCorners(start, gyeongbokLapGuideCorners(checkpoint), checkpoint)) {
+    const target = snap(corner);
+    if (!target) return null;
+    const segment = route(from, target);
+    if (!segment?.length) return null;
+    path.push(...segment.slice(1));
+    from = segment.at(-1);
+  }
+  return path.length > 1 && insideGyeongbokLapCheckpoint(checkpoint, from.x, from.z) ? path : null;
 }
 
 export function insideGyeongbokLapCheckpoint(checkpoint, x, z) {

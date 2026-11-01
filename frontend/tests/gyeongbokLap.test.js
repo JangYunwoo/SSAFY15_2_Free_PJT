@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapGuideCorners, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from '../src/game/gyeongbokLap.js';
+import { readFileSync } from 'node:fs';
+import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapGuideCorners, gyeongbokLapIndex, insideGyeongbokLapCheckpoint, gyeongbokLapPath } from '../src/game/gyeongbokLap.js';
 
 // 궁궐 담장(섬 좌표 x −10 ~ 12, z −46 ~ −24) · 남쪽 큰길(z ≈ −21) · 광화문광장(z > −20)
 const WALL = { x0: -10.3, x1: 12.3, z0: -46.3, z1: -23.7 };
@@ -50,4 +51,32 @@ test('each visible guide draws only the current clockwise outside leg, turning a
   assert.deepEqual(gyeongbokLapGuideCorners(GYEONGBOK_LAP_CHECKPOINTS[5]), [
     { x: 14.3, z: -22.6 }, { x: 6.5, z: -22.6 },
   ]);
+});
+
+test('guide joins each leg at the actual route endpoint and rejects incomplete paths', () => {
+  const checkpoint = GYEONGBOK_LAP_CHECKPOINTS[1], start = { x: -4.5, z: -22.6 };
+  const calls = [];
+  const route = (from, target) => {
+    calls.push({ from, target });
+    return [from, calls.length === 1 ? { x: -11.5, z: -22.6 } : target];
+  };
+  const path = gyeongbokLapPath(start, checkpoint, (p) => p, route);
+  assert.deepEqual(calls[1].from, path[1]);
+  assert.deepEqual(path.at(-1), { x: checkpoint.x, z: checkpoint.z });
+  assert.equal(gyeongbokLapPath(start, checkpoint, () => null, route), null);
+  assert.equal(gyeongbokLapPath(start, checkpoint, (p) => p, () => null), null);
+  assert.equal(gyeongbokLapPath(start, checkpoint, (p) => p, (a) => [a, { x: -10, z: -24 }]), null);
+});
+
+test('다른 안내가 끝나면 같은 경복궁 체크포인트의 안내를 복구한다', () => {
+  const source = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const condition = source.match(/if \((!mainStoryTour\.sending && \(mainStoryTour\.checkpoint !== checkpointIndex[^\n]+)\) \{/)[1];
+  const shouldDraw = new Function('mainStoryTour', 'checkpointIndex', 'navigationDotsOwner', 'walkGuide', 'carNav', 'boatGuide', 'now', `return ${condition}`);
+  const tour = { checkpoint: 2, sending: false };
+  const guide = (owner, walk = null, car = null, boat = null) => shouldDraw(tour, 2, owner, { current: walk }, { current: car }, boat, 10000);
+  assert.equal(guide(null), true);
+  assert.equal(guide('navigation', {}), false);
+  assert.equal(guide('main-story-gyeongbok-lap'), false);
+  assert.equal(guide(null, null, {}, null), false);
+  assert.equal(guide(null, null, null, {}), false);
 });
