@@ -23,7 +23,10 @@ public enum BusinessSector {
     static final long RENT_CAP = 3_000;
     /** 계약을 못 채우면 내는 위약금. */
     static final long PENALTY = 500;
-    /** 세율: 세전 이익(매출 + 보너스 − 운영비 − 위약금)의 10%, 이익이 없으면 0. */
+    /**
+     * 세율 10%, 이익이 없으면 0. 세금 기준은 {@code BUSINESS_TAX_V2} (13번 4-1):
+     * 켜짐(기본) = 사업이 새로 만든 돈(보너스 − 운영비 − 위약금)에만, 꺼짐 = 예전 식(이미 받은 매출까지 포함한 세전 이익).
+     */
     static final int TAX_BPS = 1_000;
 
     public final String label;
@@ -47,18 +50,20 @@ public enum BusinessSector {
     public record Statement(long revenue, long bonus, long operatingCost, long penalty, long tax, long netProfit, long coinDelta) {}
 
     /**
-     * @param revenue     구간 매출 (이미 받은 판매 대금)
+     * @param revenue     구간 매출 (이미 받은 판매 대금 — 지갑에 이미 들어와 있어 다시 주지 않는다)
      * @param contractMet 계약 수량을 채웠는가
      * @param assetValue  부동산 운영의 보유 부동산 매입가 합 (다른 업종은 무시)
+     * @param taxV2       {@code true} = 세금 · 순이익을 사업이 만든 돈 기준으로 (13번 4-1). {@code false} = 예전 식
      */
-    public Statement settle(long revenue, boolean contractMet, long assetValue) {
+    public Statement settle(long revenue, boolean contractMet, long assetValue, boolean taxV2) {
         long bonus = !contractMet ? 0 : this == REAL_ESTATE
                 ? Math.min(RENT_CAP, Math.max(0, assetValue) * RENT_BPS / 10_000)
                 : Math.min(BONUS_CAP, revenue * BONUS_BPS / 10_000);
         long penalty = contractMet ? 0 : PENALTY;
-        long beforeTax = revenue + bonus - weeklyOperatingCost - penalty;
+        long made = bonus - weeklyOperatingCost - penalty;
+        // 4-1: 장부 순이익도 같은 식이라 흑자 판정이 실제 지갑(coinDelta)과 같다. 예전 식은 매출이 이익에 들어가 지갑이 줄어도 흑자였다
+        long beforeTax = taxV2 ? made : revenue + made;
         long tax = beforeTax > 0 ? beforeTax * TAX_BPS / 10_000 : 0;
-        return new Statement(revenue, bonus, weeklyOperatingCost, penalty, tax, beforeTax - tax,
-                bonus - weeklyOperatingCost - penalty - tax);
+        return new Statement(revenue, bonus, weeklyOperatingCost, penalty, tax, beforeTax - tax, made - tax);
     }
 }

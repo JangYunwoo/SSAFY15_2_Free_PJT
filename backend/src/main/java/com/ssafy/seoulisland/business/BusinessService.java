@@ -11,10 +11,14 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.economy.CoinLedger;
+import com.ssafy.seoulisland.economy.CoinLegType;
+import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.NetWorthContributor;
 import com.ssafy.seoulisland.economy.UpkeepService;
 import com.ssafy.seoulisland.farm.CropCatalog;
@@ -28,7 +32,9 @@ import com.ssafy.seoulisland.story.StoryActGates;
  * <ul>
  *   <li>등록: 4막 이후에만, 서버가 정한 등록비를 낸다. 업종을 바꾸면 이전 사업은 CLOSED 로 남고 정산 이력은 합치지 않는다.</li>
  *   <li>정산: 사업당 한국시간 주마다 한 번. 구간 = 직전 정산(없으면 등록) 시각 → 지금. 매출 · 계약 건수는 {@code income_events},
- *       계약 보너스 · 운영비 · 위약금 · 세금은 {@link BusinessSector#settle} 규칙으로 정하고 그 차액만 지갑에 반영한다.</li>
+ *       계약 보너스 · 운영비 · 위약금 · 세금은 {@link BusinessSector#settle} 규칙으로 정하고 그 차액만 지갑에 반영한다.
+ *       세금 기준은 {@code BUSINESS_TAX_V2} (기본 켜짐 = 사업이 만든 돈에만, 13번 4-1). 이미 저장된 정산 행은 바꾸지 않는다.
+ *       요청 본문은 받지 않는다 — 매출 · 세금 · 지갑 증감을 화면이 보내도 쓰지 않는다.</li>
  *   <li>적자여도 사업은 남는다. 4막은 한 사업에서 정산 {@value #STORY_SETTLEMENTS}회 · 흑자 {@value #STORY_PROFITABLE}회 이상이면 5막으로 넘어간다.</li>
  * </ul>
  * 잠금: players 행 → business_profiles / business_settlements (uq 가 같은 주 두 번 정산을 막는다). 같은 Idempotency-Key 재전송은 저장된 응답.
@@ -55,13 +61,17 @@ public class BusinessService implements NetWorthContributor {
     private final JdbcClient db;
     private final BusinessOperations operations;
     private final StoryActGates gates;
+    private final CoinLedger ledger;
+    private final boolean taxV2;
     private CropCatalog crops;
 
-    public BusinessService(JdbcClient db, BusinessOperations operations,
-            StoryActGates gates) {
+    public BusinessService(JdbcClient db, BusinessOperations operations, StoryActGates gates, CoinLedger ledger,
+            @Value("${app.story.business.tax-v2:true}") boolean taxV2) {
         this.db = db;
         this.operations = operations;
         this.gates = gates;
+        this.ledger = ledger;
+        this.taxV2 = taxV2;
     }
 
     @Autowired(required = false)
@@ -127,15 +137,12 @@ public class BusinessService implements NetWorthContributor {
             // 업종 변경: 이전 사업은 지우지 않고 닫는다 (정산 이력은 그 사업에 남고 새 사업과 합치지 않는다)
             current.ifPresent(old -> db.sql("UPDATE business_profiles SET status='CLOSED',closed_at=? WHERE id=?")
                     .params(Timestamp.from(now), old.id()).update());
-            long after = db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
-                    .params(sector.registrationFee, playerId).query(Long.class).single();
             UUID id = UUID.randomUUID();
+            long after = ledger.debit(playerId, sector.registrationFee, CoinReasonType.BUSINESS_REGISTRATION, id, operation, CoinLegType.PRIMARY);
             db.sql("""
                     INSERT INTO business_profiles(id,player_id,sector,status,registration_fee,registered_at,business_operation_id)
                     VALUES(?,?,?,'ACTIVE',?,?,?)
                     """).params(id, playerId, sector.name(), sector.registrationFee, Timestamp.from(now), operation).update();
-            db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'BUSINESS_REGISTRATION',?,?)")
-                    .params(UUID.randomUUID(), playerId, -sector.registrationFee, after, id, operation).update();
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("businessId", id);
             body.put("sector", sector.name());
@@ -161,21 +168,21 @@ public class BusinessService implements NetWorthContributor {
             if (balance + statement.coinDelta() < 0)
                 throw new ApiProblem(422, "INSUFFICIENT_COIN", "운영비 · 세금을 낼 냥이 모자랍니다.",
                         Map.of("price", -statement.coinDelta(), "coinBalance", balance));
-            long after = db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
-                    .params(statement.coinDelta(), playerId).query(Long.class).single();
             UUID id = UUID.randomUUID();
+            long delta = statement.coinDelta();
+            // 조건부 증감 (CoinLedger): 위 확인을 지나쳐도 잔액이 음수로 가거나 DB CHECK 500 으로 새지 않고 422
+            long after = delta > 0 ? ledger.credit(playerId, delta, CoinReasonType.BUSINESS_SETTLEMENT, id, operation, CoinLegType.PRIMARY)
+                    : delta < 0 ? ledger.debit(playerId, -delta, CoinReasonType.BUSINESS_SETTLEMENT, id, operation, CoinLegType.PRIMARY)
+                    : balance;
             db.sql("""
                     INSERT INTO business_settlements(id,business_id,player_id,sector,week_start,period_start,period_end,sales_count,
                       contract_target,contract_met,inventory,revenue,bonus,operating_cost,penalty,tax,net_profit,coin_delta,balance_after,
-                      business_operation_id,created_at)
-                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                      business_operation_id,created_at,tax_basis)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                     """).params(id, profile.id(), playerId, profile.sector().name(), Date.valueOf(week), Timestamp.from(preview.periodStart()),
                     Timestamp.from(now), preview.salesCount(), preview.contractTarget(), preview.contractMet(), preview.inventory(),
                     statement.revenue(), statement.bonus(), statement.operatingCost(), statement.penalty(), statement.tax(),
-                    statement.netProfit(), statement.coinDelta(), after, operation, Timestamp.from(now)).update();
-            if (statement.coinDelta() != 0)
-                db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'BUSINESS_SETTLEMENT',?,?)")
-                        .params(UUID.randomUUID(), playerId, statement.coinDelta(), after, id, operation).update();
+                    statement.netProfit(), statement.coinDelta(), after, operation, Timestamp.from(now), taxV2 ? "MADE" : "GROSS").update();
             boolean advanced = advanceStory(playerId);
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("settlementId", id);
@@ -240,7 +247,7 @@ public class BusinessService implements NetWorthContributor {
         }
         boolean met = sales >= sector.contractTarget;
         return new Preview(week, from, sales, sector.contractTarget, met, inventory(playerId, sector),
-                sector.settle(revenue, met, assetValue), settled);
+                sector.settle(revenue, met, assetValue, taxV2), settled);
     }
 
     /** 업종별 재고 (참고용): 보관 중인 물고기 · 작물, 보유 차 · 부동산 수. */
