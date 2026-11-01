@@ -5,6 +5,9 @@ import { NpcLife, LIFE_SPOTS, HOST_SPOT, lifeSpot, entryAt, pointAlong, islandTo
 import { residentDef, HOST_CHOICES, HOST_KEYS, choiceKey, UI_DEFAULT, hostCode } from '../src/game/npcResidents.js';
 import { NpcWalker, CATCHUP_SPEED } from '../src/game/npcWalker.js';
 import { NpcMutter, pickLine, timeTag, passbyChance, PASSBY_PER_DAY } from '../src/game/npcMutter.js';
+import { SeoulMap, nearLandmark } from '../src/game/seoulMap.js';
+import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
+import { clearSegment, routeTo } from '../src/game/navigation.js';
 
 // 서버 계획표 모양 (NpcPlan.wire): 그 날의 섬 분
 const PLAN = [
@@ -86,6 +89,20 @@ test('paths are found between plan spots once (not from where the NPC happens to
   assert.deepEqual(p1, [SPOTS.wall, { x: 5, z: -5 }, SPOTS.cat]);
   assert.equal(asked.length, 1);
   assert.deepEqual(asked[0], [SPOTS.wall, SPOTS.cat], 'from spot to spot (data), not from the current position');
+});
+
+test('노들섬에서 육지로 길이 없으면 강을 가로질러 걷지 않는다', () => {
+  const map = new SeoulMap(), { land, stream } = groundMasks(map);
+  const canWalk = (x, z) => surfacePassable(map, land, stream, x, z, 0.3, false);
+  const [x, z] = nearLandmark('nodeul', -11.3, 33.3);
+  const [bx, bz] = nearLandmark('noryangjin', -19, 41.2);
+  const a = { x, z }, b = { x: bx, z: bz };
+  assert.ok(canWalk(a.x, a.z) && canWalk(b.x, b.z));
+  assert.equal(clearSegment(canWalk, a, b), false);
+  assert.equal(routeTo(canWalk, a, b), null);
+  const l = new NpcLife({ spot: (id) => id === 'island' ? a : b, canWalk, route: routeTo });
+  assert.deepEqual(l.path('island', 'mainland'), [b]);
+  assert.deepEqual(pointAlong(l.path('island', 'mainland'), 1), { ...b, heading: null, done: true });
 });
 
 const backend = (path) => JSON.parse(readFileSync(new URL(`../../backend/src/main/resources/npc/${path}`, import.meta.url), 'utf8'));
