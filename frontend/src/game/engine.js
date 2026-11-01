@@ -2598,6 +2598,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const paid = await save.rideTaxi(d.name, d.fare, d.parcelId, { x: d.x, z: d.z }, d.placeCode);
     if (!paid.ok) { sfx.miss(); if (paid.message) toast(paid.message); return; }
     sfx.coin();
+    const fare = paid.fare ?? d.fare; // 회원은 서버가 정한 요금
     let spot = [d.x, d.z];
     for (let r = 0; r <= 4; r += 0.5) {
       const n = Math.max(1, Math.round(r * 6)); let ok = false;
@@ -2605,11 +2606,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (ok) break;
     }
     transition(() => {
-      ui.set({ travel: { kind: 'cab', title: `🚕 ${d.name}(으)로 가는 중…`, sub: d.free?'내 부동산으로 무료 이동해요':`요금 ${d.fare}냥을 냈어요` } });
+      ui.set({ travel: { kind: 'cab', title: `🚕 ${d.name}(으)로 가는 중…`, sub: d.free?'내 부동산으로 무료 이동해요':`요금 ${fare}냥을 냈어요` } });
       player.position.set(spot[0], world.groundY(spot[0], spot[1]), spot[1]); airborne = false; vy = 0; goal = null;
       gameMinutes = (gameMinutes + Math.max(10, Math.round(d.dist / TRAVEL_WALK_SPEED / 30) * 10)) % (24 * 60);
       snapCamera();
-      setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`🚕 ${d.name}에 도착했어요! (${d.free?'무료':`-${d.fare}냥`})`); }), 1500);
+      setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`🚕 ${d.name}에 도착했어요! (${d.free?'무료':`-${fare}냥`})`); }), 1500);
     });
   }
 

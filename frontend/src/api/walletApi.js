@@ -14,13 +14,13 @@ export const walletApi = {
   wallet: () => call('GET', '/me/wallet'),
   // GET /api/v1/me/coin-transactions?cursor=&size=20 → { items: [{ id, amount, reasonType, reasonId, balanceAfter, createdAt }], nextCursor }
   coinTransactions: (cursor, size = 20) => call('GET', `/me/coin-transactions?size=${size}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`),
-  // POST /api/v1/taxi-rides { destination, fare, x, z } + Idempotency-Key → 201 { operationId, destination, fare, coinBalance }
-  //  x, z: 내릴 자리 — 서버가 섬 위치(WebSocket)에서 거리로 요금을 다시 계산해 적게 내면 FARE_TOO_LOW. 내 부동산(parcelId)은 무료라 안 보냄
+  // POST /api/v1/taxi-rides { destination, x, z } + Idempotency-Key → 201 { operationId, destination, fare, coinBalance }
+  //  요금은 서버가 정한다 (섬 위치(WebSocket) → 내릴 자리 x, z 거리). 화면은 요금을 보내지 않는다. 내 부동산(parcelId)은 무료
   //  냥이 모자라면 422 INSUFFICIENT_COIN { details: { fare, coinBalance } }
   // POST /api/v1/cafe-orders { menu } + Idempotency-Key → 201 { operationId, menu, price, coinBalance } · 값은 서버가 정함 (남산 카페 커피 45냥)
   //  냥이 모자라면 422 INSUFFICIENT_COIN { details: { price, coinBalance } }
   orderCafe: (menu, key) => call('POST', '/cafe-orders', { menu }, key),
-  rideTaxi: (destination, fare, key, parcelId, at, placeCode) => call('POST', '/taxi-rides', { destination, fare, ...(placeCode ? { placeCode } : {}), ...(parcelId ? {parcelId} : at ? { x: at.x, z: at.z } : {}) }, key),
+  rideTaxi: (destination, key, parcelId, at, placeCode) => call('POST', '/taxi-rides', { destination, ...(placeCode ? { placeCode } : {}), ...(parcelId ? {parcelId} : at ? { x: at.x, z: at.z } : {}) }, key),
 };
 
 // 아이템 코드 → 보여 줄 이름·그림. 서버 가방(/me/inventory)은 코드 · 수량만 주므로 화면 카탈로그에서 찾음 (서버가 name 을 주면 그걸 씀)
