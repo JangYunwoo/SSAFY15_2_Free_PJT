@@ -193,6 +193,7 @@ const TREE_COLS = {
   poplar: { core: '#2c6b35', leaf: ['#3a8a44', '#45984d', '#52a657'], top: '#6dbb63' },
   autumn: { core: '#b8451f', leaf: ['#ec7a2c', '#f58f36', '#de6424'], top: '#ffb35c' },
 };
+const PALM = { leaf: ['#4f9d3c', '#5cae46', '#438c35'], rib: '#6f8f3a', bark: '#c8a06c', ring: '#a37b4c', nut: '#7a5232' };
 const PINE = { core: '#2c5634', leaf: ['#4e8a4b', '#5a9853', '#457f44'], edge: '#78ab63', top: '#6aa25c' };
 const TRUNK = '#b0835a';
 // 잎 모양 (꼭지 (0, 0) → 끝 (0, -1), 폭 ±0.5) · lod: 멀리서 보는 나무용으로 꼭짓점을 줄인 모양
@@ -268,6 +269,43 @@ function leafKit(seed, shapeKey, lod = false) {
   return { parts, r, V, tint, flat, leaf, crown, done: () => mergeGeometries(parts) };
 }
 
+// 야자수 (강원 아일랜드 모래섬): 한쪽으로 살짝 휜 마디 줄기 + 꼭대기에서 사방으로 활처럼 늘어진 잎 8장 + 코코넛
+//  잎 한 장 = 가운데 잎줄기를 따라 양쪽으로 가는 잎 조각이 줄지어 붙음 (끝으로 갈수록 짧고 처짐)
+function palmTree(K, lod) {
+  const { r, V, flat, leaf } = K, H = 4.3, LEAN = 0.55;
+  const at = (u) => new V(LEAN * u * u, H * u, 0); // 줄기 가운데 (위로 갈수록 x 쪽으로 휨)
+  const seg = new THREE.CylinderGeometry(1, 1, 1, lod ? 6 : 9, 1);
+  const N = lod ? 7 : 12;
+  for (let i = 0; i < N; i++) {
+    const u0 = i / N, u1 = (i + 1) / N, a = at(u0), b = at(u1), mid = a.clone().add(b).multiplyScalar(0.5), d = b.clone().sub(a);
+    const rad = 0.2 - 0.07 * u0;
+    flat(seg, i % 2 ? PALM.ring : PALM.bark, new THREE.Matrix4().compose(mid, new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.clone().normalize()), new V(rad, d.length() * 1.02, rad)));
+    if (!lod) flat(seg, PALM.ring, new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.clone().normalize()), new V(rad * 1.12, 0.05, rad * 1.12))); // 마디 테
+  }
+  const top = at(1);
+  flat(new THREE.SphereGeometry(1, 8, 6), PALM.rib, new THREE.Matrix4().compose(top, new THREE.Quaternion(), new V(0.28, 0.2, 0.28)));
+  for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.4; flat(new THREE.SphereGeometry(1, 7, 5), PALM.nut, new THREE.Matrix4().compose(top.clone().add(new V(Math.cos(a) * 0.2, -0.18, Math.sin(a) * 0.2)), new THREE.Quaternion(), new V(0.13, 0.15, 0.13))); }
+  const FRONDS = 8, STEPS = lod ? 5 : 9;
+  for (let f = 0; f < FRONDS; f++) {
+    const az = (f / FRONDS) * Math.PI * 2 + (r() - 0.5) * 0.3, rise = 0.35 + (f % 2) * 0.25 + (r() - 0.5) * 0.15, L = 2.1 + r() * 0.4;
+    const out = new V(Math.cos(az), 0, Math.sin(az));
+    // 잎줄기: 꼭대기에서 비스듬히 위로 나가 끝은 아래로 처지는 활 모양
+    const rib = (s) => top.clone().addScaledVector(out, L * s).add(new V(0, L * (rise * s - 0.75 * s * s), 0));
+    for (let k = 0; k < STEPS; k++) {
+      const s0 = (k + 0.5) / STEPS, p = rib(s0), tan = rib(s0 + 0.02).sub(rib(s0 - 0.02)).normalize();
+      const side = new V().crossVectors(tan, new V(0, 1, 0)).normalize();
+      const len = (0.62 - 0.38 * s0) * (lod ? 1.3 : 1), wid = (lod ? 0.2 : 0.13);
+      for (const sg of [-1, 1]) {
+        const down = side.clone().multiplyScalar(sg).add(new V(0, -0.55 - 0.4 * s0, 0)).addScaledVector(tan, 0.35).normalize();
+        const nrm = new V().crossVectors(new V().crossVectors(down, new V(0, 1, 0)), down).normalize();
+        if (nrm.y < 0) nrm.negate();
+        leaf(p, nrm, down, len, wid, PALM.leaf[(r() * 3) | 0], 0.92 + r() * 0.12, 0.85, 1.12);
+      }
+    }
+  }
+  return K.done();
+}
+
 // lod: 멀리 있는 나무 구역용 (world.update 가 거리로 바꿔 끼움) · 잎을 크고 적게, 줄기 · 고깔은 성기게, 뿌리 혹은 뺌
 const TREE_LOD_LEAF = 1.45; // 먼 나무 잎 크기 배율 (잎 수는 이 제곱만큼 줄어듦)
 const treeCache = {};
@@ -276,6 +314,7 @@ export function treeGeometry(kind, lod = false) {
   if (treeCache[key]) return treeCache[key];
   const K = leafKit(kind.length * 97 + 13, kind === 'maple' ? 'blossom' : kind === 'pine' ? 'needle' : 'leaf', lod);
   const { r, V, tint, flat, leaf } = K, ls = lod ? TREE_LOD_LEAF : 1;
+  if (kind === 'palm') return (treeCache[key] = palmTree(K, lod));
   // 줄기: 아래가 넓게 퍼진 원기둥 + 바닥에 뿌리 혹 4개 (침엽수는 굵고 길게 · 잎 층 아래로 줄기가 드러남)
   const pine = kind === 'pine', tw = pine ? 1.35 : 1, trunkH = pine ? 2.6 : 1.75;
   const trunk = new THREE.LatheGeometry([[0, 0], [0.38, 0], [0.3, 0.08], [0.24, 0.26], [0.2, 0.6], [0.19, trunkH * 0.7], [0.21, trunkH * 0.92], [0, trunkH]].map(([x, y]) => new THREE.Vector2(x * tw, y)), lod ? 6 : 10);
@@ -342,7 +381,7 @@ export function leafBushGeometry(seed, lod = false) {
 }
 
 export function buildTrees(world, map, list) {
-  const kinds = ['round', 'maple', 'ginkgo', 'autumn', 'pine', 'poplar'];
+  const kinds = ['round', 'maple', 'ginkgo', 'autumn', 'pine', 'poplar', 'palm'];
   const dummy = new THREE.Object3D(), tint = new THREE.Color();
   const shadowGeo = new THREE.CircleGeometry(1, 16); shadowGeo.rotateX(-Math.PI / 2);
   const shadow = new THREE.InstancedMesh(shadowGeo, blobShadow(new THREE.Group()).material, list.length);

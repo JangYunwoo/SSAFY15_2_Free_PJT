@@ -40,7 +40,7 @@ test('eastern ocean extends the map without shifting Seoul, and the larger islan
   assert.ok(GANGWON_ISLAND.rx >= 26 && GANGWON_ISLAND.rz >= 23);
   assert.ok(onGangwonIsland(x, z));
   assert.equal(m.tile[at(x, z)], T.PLAZA);
-  assert.equal(m.tile[at(x, z + 16)], T.PATH);
+  assert.equal(m.tile[at(x, z + 16)], T.PLAZA); // 카지노 앞 산책로 · 분수쇼 호수 · 도착 광장이 한 장의 광장 (gangwonFountainShow.js)
   assert.equal(m.tile[at(x, z + GANGWON_ISLAND.rz + 2)], T.WATER);
   assert.equal(m.wk[at(x, z + GANGWON_ISLAND.rz + 2)], WK.OUT);
   assert.equal(m.tile[at(W(200), 0)], T.WATER);

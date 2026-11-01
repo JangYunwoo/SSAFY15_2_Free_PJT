@@ -1808,7 +1808,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (nearest.kind === 'leaveTaxi') {
       const [x, z] = taxi.leave(nearest.pier);
-      player.position.set(x, world.groundY(x, z), z); player.rotation.set(0, 0, 0);
+      // 섬(땅) 쪽을 보고 내림 · 카메라는 뒤에서 · 강원 아일랜드는 내리자마자 분수쇼 시작
+      const face = Math.atan2(-nearest.pier.dir[0], -nearest.pier.dir[1]);
+      player.position.set(x, world.groundY(x, z), z); player.rotation.set(0, face, 0); cam.yaw = face + Math.PI;
+      if (nearest.pier.id === 'gangwon') world.gangwonShow?.restart();
       sfx.open(); toast(`${nearest.pier.name} 선착장에 내렸어요`);
     }
     if (nearest.kind === 'tour') startTour();
