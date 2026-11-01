@@ -1,0 +1,22 @@
+# Backend hub packages: a main Java change in one of these selects the full backend suite
+# (scripts/backend-test-plan.sh). Many other packages import them, and their own tests do not cover those callers.
+# One top-level package under com.ssafy.seoulisland per line; '#' starts a comment.
+#
+# 10번 설계 기본안 #4: fixed list. Chosen on 2026-11-01 as packages imported by >= 15 files of other packages.
+# Re-measure (files of other packages importing each package):
+#   for d in backend/src/main/java/com/ssafy/seoulisland/*/; do p=$(basename "$d"); \
+#     n=$(grep -rlE "import (static )?com\.ssafy\.seoulisland\.$p\." backend/src/main/java --include=*.java \
+#       | grep -v "/seoulisland/$p/" | wc -l); echo "$n $p"; done | sort -rn | head -15
+# 2026-11-01 (after !1253): identity 137, mvp 119, global 69, economy 43, island 38, game 35, admin 26,
+#   storage 20, config 15, ops 13, mail 13 — ops and mail stay because mail had no tests and ops carries roles.
+identity
+mvp
+global
+ops
+game
+island
+economy
+storage
+admin
+mail
+config

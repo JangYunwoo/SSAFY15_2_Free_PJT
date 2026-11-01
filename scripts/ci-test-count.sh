@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Counts what a test run really executed, so "tests were selected but none ran" cannot pass as green.
 #   ci-test-count.sh junit <dir>          print "tests skipped failed" summed over <dir>/TEST-*.xml (JUnit/Gradle)
-#   ci-test-count.sh verify <plan> <dir>  exit 1 when <plan> is tests|full and nothing ran; prints the counts
+#   ci-test-count.sh verify <plan> <dir>  exit 1 when <plan> is tests|full|compile and nothing ran; prints the counts
 # A missing directory counts as 0 tests. An unreadable result file (no <testsuite tests=...>) exits 3.
 set -euo pipefail
 
@@ -43,7 +43,7 @@ case "${1:-}" in
     counts="$(junit_counts "$3")"
     echo "$counts"
     read -r executed _ _ <<< "$counts"
-    if [[ "$plan" == tests || "$plan" == full ]] && (( executed == 0 )); then
+    if [[ "$plan" == tests || "$plan" == full || "$plan" == compile ]] && (( executed == 0 )); then
       echo "ci-test-count: plan '$plan' selected tests but 0 were executed" >&2
       exit 1
     fi

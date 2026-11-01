@@ -36,7 +36,8 @@ stages:
     # 테스트 명령이나 판정 기준을 바꾸면 올려서 이전 통과 기록을 무효로 만든다.
     # 2: 선택했는데 0개 실행이면 실패 (scripts/ci-test-count.sh, run-tests.mjs JUnit 개수 확인).
     # 3: 키에 이미지 · 런타임 · 실행 명령 · main 의 pipeline.yml 을 넣고, 기록된 커밋을 확인한다 (ci-pass-cache.sh).
-    PASS_CACHE_VERSION: "3"
+    # 4: 선택 규칙 확장 — 공통 패키지 · 설정 · 선택기 → 전체, 테스트 없는 백엔드 변경 → compile (10번 A).
+    PASS_CACHE_VERSION: "4"
     # main 의 pipeline 정의가 바뀌면 통과 기록을 다시 쓰지 않는다. 읽지 못하면 캐시를 쓰지 않는다.
     PASS_CACHE_PIPELINE_REF: main
     # 기록된 커밋에서 같은 잡이 실제로 성공했는지 GitLab API(CI_JOB_TOKEN)로 확인한다. 확인 못 하면 테스트를 돌린다.
@@ -54,7 +55,8 @@ stages:
     PASS_INPUTS: "frontend shared assets backend scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/test-parallel.mjs"
     npm_config_cache: "$CI_PROJECT_DIR/.npm"
     TEST_CONCURRENCY: "2"
-    TEST_TIMEOUT_MS: "120000"
+    # 테스트(파일) 하나의 상한. casinoCutover.test.js 는 로컬 42초지만 백엔드 전체 2분할과 같은 3코어에서 120초를 넘었다(!1253 · !1255).
+    TEST_TIMEOUT_MS: "300000"
   cache:
     - key:
         files:
@@ -130,6 +132,8 @@ backend-test:
         - scripts/ci-pass-cache.sh
         - scripts/test-ci-pass-cache.sh
         - scripts/backend-test-shard.sh
+        - scripts/backend-test-hubs.txt
+        - scripts/run-backend-postgres-tests.sh
         - .gitlab-ci.yml
         - .gitlab/ci/**/*
   script:
@@ -142,6 +146,7 @@ backend-test:
     - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-ci-diff-base.sh ]; then bash scripts/test-ci-diff-base.sh; fi
     - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-ci-pass-cache.sh ]; then bash scripts/test-ci-pass-cache.sh; fi
     - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-ci-test-count.sh ]; then bash scripts/test-ci-test-count.sh; fi
+    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-selection-audit.sh ]; then bash scripts/test-selection-audit.sh; fi
     # Older branches have no --shard: shard 1 runs their whole plan and shard 2 has nothing to do.
     - |
       if grep -q -- '--shard' scripts/run-backend-tests.sh; then
@@ -160,6 +165,140 @@ backend-test:
     paths:
       - backend/build/reports/tests/test
       - ci-report/
+
+# 10번 A · 기본안 #5: @Tag("postgres") 테스트(Testcontainers PostgreSQL, `postgresTest`)를 CI 에서 돌린다.
+# Flyway SQL 이 바뀌면 마이그레이션 테스트(*Migration*), 백엔드 전체(full) 면 전부. 나머지 plan 은 몇 초 만에 끝난다.
+# 처음 머지는 경고 단계(allow_failure) — 1~2일 오탐이 없으면 막는 잡으로 바꾸는 MR 을 따로 낸다 (안전 규칙 2).
+# 러너는 이미 Testcontainers 를 쓴다 (S3MockInitializer, MigrationAndConstraintTest 가 `test` 에서 돈다).
+backend-postgres-test:
+  extends: .test
+  image: gradle:9.1.0-jdk21-noble@sha256:db12d4789367d4676ef3d8aa672685e0e451705776b53f7d81c953fba3b1d55b
+  allow_failure: true
+  timeout: 30m
+  variables:
+    PASS_INPUTS: "backend shared scripts/backend-test-plan.sh scripts/backend-test-hubs.txt scripts/run-backend-postgres-tests.sh scripts/ci-test-count.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh"
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  cache:
+    - key:
+        files:
+          - backend/gradle/wrapper/gradle-wrapper.properties
+          - backend/build.gradle
+        prefix: gradle-v1-db12d4789367
+      when: always
+      policy: pull
+      paths:
+        - .gradle/wrapper
+        - .gradle/caches
+    - key: passed-$CI_JOB_NAME-mr$CI_MERGE_REQUEST_IID
+      when: on_success
+      paths:
+        - .ci-passed
+  rules:
+    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)full-tests(,|$)/'
+      variables:
+        TEST_MODE: full
+    # The plans that can need PostgreSQL tests: Flyway SQL, and the `full` triggers that `changes:` can see
+    # (build files, application config, hub packages from scripts/backend-test-hubs.txt, the selector).
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      variables:
+        TEST_MODE: related
+      changes:
+        - backend/src/main/resources/db/migration/**/*
+        - backend/build.gradle
+        - backend/settings.gradle
+        - backend/gradle.properties
+        - backend/gradle/wrapper/**/*
+        - backend/src/main/resources/application*
+        - backend/src/main/resources/*.properties
+        - backend/src/test/resources/application*
+        - backend/src/main/java/com/ssafy/seoulisland/SeoulIslandApplication.java
+        - backend/src/main/java/com/ssafy/seoulisland/identity/**/*
+        - backend/src/main/java/com/ssafy/seoulisland/mvp/**/*
+        - backend/src/main/java/com/ssafy/seoulisland/global/**/*
+        - backend/src/main/java/com/ssafy/seoulisland/ops/**/*
+        - backend/src/main/java/com/ssafy/seoulisland/game/**/*
+        - backend/src/main/java/com/ssafy/seoulisland/island/**/*
+        - backend/src/main/java/com/ssafy/seoulisland/economy/**/*
+        - backend/src/main/java/com/ssafy/seoulisland/storage/**/*
+        - backend/src/main/java/com/ssafy/seoulisland/admin/**/*
+        - backend/src/main/java/com/ssafy/seoulisland/mail/**/*
+        - backend/src/main/java/com/ssafy/seoulisland/config/**/*
+        - scripts/backend-test-plan.sh
+        - scripts/run-backend-tests.sh
+        - scripts/backend-test-hubs.txt
+        - scripts/run-backend-postgres-tests.sh
+        - .gitlab-ci.yml
+        - .gitlab/ci/**/*
+  script:
+    - if [ ! -f scripts/run-backend-postgres-tests.sh ]; then echo "This branch has no scripts/run-backend-postgres-tests.sh; merge main first."; exit 0; fi
+    - export PASS_CACHE_EXTRA="bash scripts/run-backend-postgres-tests.sh $TEST_MODE"
+    - if [ -f scripts/ci-pass-cache.sh ] && bash scripts/ci-pass-cache.sh check "$CI_JOB_NAME" $PASS_INPUTS; then exit 0; fi
+    - chmod +x backend/gradlew
+    - bash scripts/run-backend-postgres-tests.sh "$TEST_MODE"
+    - if [ -f scripts/ci-pass-cache.sh ]; then bash scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
+  artifacts:
+    when: always
+    expire_in: 1 week
+    reports:
+      junit: backend/build/test-results/postgresTest/TEST-*.xml
+    paths:
+      - backend/build/reports/tests/postgresTest
+      - ci-report/
+
+# 10번 A: 새 백엔드 · shared 파일이 테스트를 하나도 고르지 않으면(plan none/compile) 실패한다.
+# 알려진 목록은 scripts/selection-none-baseline.txt. 경고 단계(allow_failure)로 시작한다.
+selection-audit:
+  extends: .test
+  image: gradle:9.1.0-jdk21-noble@sha256:db12d4789367d4676ef3d8aa672685e0e451705776b53f7d81c953fba3b1d55b
+  allow_failure: true
+  timeout: 10m
+  cache: []
+  rules:
+    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - backend/src/main/java/**/*
+        - shared/**/*
+        - scripts/selection-audit.sh
+        - scripts/selection-none-baseline.txt
+        - scripts/backend-test-plan.sh
+        - scripts/backend-test-hubs.txt
+  script:
+    - if [ -f scripts/selection-audit.sh ]; then bash scripts/selection-audit.sh --changed; else echo "This branch has no scripts/selection-audit.sh."; fi
+
+# 10번 A-5: npc-relay · ai-worker 파이썬 테스트. GPU 없이 도는 테스트만 (requirements.txt, GPU 의존은 마커 gpu 로 제외).
+# 경고 단계(allow_failure)로 1주 관찰 후 막는 잡으로.
+python-test:
+  extends: .test
+  image: python:3.11-slim@sha256:673719e071ecf27434fd2635bbd8d00f49f4fdd81f243143438a42ced8bedf60
+  allow_failure: true
+  timeout: 15m
+  variables:
+    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip"
+    PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  before_script: []
+  cache:
+    - key:
+        files:
+          - ai-worker/requirements.txt
+        prefix: pip-v1-673719e071ec
+      when: always
+      paths:
+        - .pip
+  rules:
+    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - npc-relay/**/*
+        - ai-worker/**/*
+  script:
+    - python -m unittest discover -s npc-relay -p 'test_*.py'
+    - pip install -q -r ai-worker/requirements.txt pytest
+    - cd ai-worker && python -m pytest -q -m "not gpu" tests
 
 frontend-test:
   extends: .frontend-test
