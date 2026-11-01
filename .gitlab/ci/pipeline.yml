@@ -331,6 +331,51 @@ frontend-test:
     paths:
       - ci-report/
 
+# 10번 E: 프론트 `npm run build`(배틀 자산 검사 + vite build)를 MR 에서 확인한다. 빌드 깨짐을 배포 때가 아니라 MR 에서 본다.
+# frontend · shared · assets 변경 MR 에서 돈다 — 셀렉터가 buildOnly(테스트가 import 하지 않는 frontend/src 변경)라고
+# 하는 경우도 frontend/** 에 들어 있다. 통과 캐시는 frontend-test 와 같은 방식(잡 이름 · 실행 명령이 키에 들어감).
+# 산출물(dist)은 MR 에서는 버린다. 처음 머지는 경고 단계(allow_failure) — 1~2일 오탐이 없으면 막는 잡으로 (안전 규칙 2).
+frontend-build:
+  extends: .frontend-test
+  allow_failure: true
+  timeout: 15m
+  variables:
+    PASS_INPUTS: "frontend shared assets scripts/ci-pass-cache.sh scripts/ci-diff-base.sh"
+    NODE_OPTIONS: "--max-old-space-size=3072"
+  rules:
+    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - frontend/**/*
+        - shared/**/*
+        - assets/**/*
+        - .gitlab-ci.yml
+        - .gitlab/ci/**/*
+  before_script:
+    - !reference [.test, before_script]
+    - export PASS_CACHE_EXTRA="npm run build"
+    - if [ -f scripts/ci-pass-cache.sh ] && bash scripts/ci-pass-cache.sh check "$CI_JOB_NAME" $PASS_INPUTS; then exit 0; fi
+    - cd frontend
+    - npm ci --prefer-offline --no-audit --no-fund
+  script:
+    # 결과는 ci-report/frontend-build.json 에 남는다 (MR 보고 잡이 읽음). 환경 변수는 쓰지 않는다.
+    - |
+      started=$SECONDS
+      mkdir -p ../ci-report
+      if npm run build; then
+        printf '{"job":"frontend-build","result":"passed","seconds":%s}\n' "$((SECONDS - started))" > ../ci-report/frontend-build.json
+      else
+        printf '{"job":"frontend-build","result":"failed","seconds":%s}\n' "$((SECONDS - started))" > ../ci-report/frontend-build.json
+        exit 1
+      fi
+    - if [ -f ../scripts/ci-pass-cache.sh ]; then bash ../scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - ci-report/
+
 # 7번 작업: 물고기 도감 데이터 · 밸런스 검사 (DB · npm ci 없이 몇 초). 카탈로그 스키마 · 중복 code/이름 · 등급/구역 확률 합 ·
 # 공개 어종 2D · 물고기 GLB 파싱/크기 예산 · 시간당 기대 수익 시뮬레이션. 관련 파일이 바뀐 MR 에서만.
 fish-catalog-check:
