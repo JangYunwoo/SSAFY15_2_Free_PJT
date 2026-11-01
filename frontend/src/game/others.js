@@ -34,11 +34,11 @@ import { HOME_SEAT_H } from './furnitureMount.js';
 import { friendNicknameSet, isMapFriend } from './friendMap.js';
 import { CAR_SCALE } from './car.js';
 import { BETTING_STATIONS } from './casinoRouletteInstallation.js';
+import { SEEN_ON_ISLAND } from './islandPresence.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
 export const EMOTES = { wave: '👋', heart: '❤️', laugh: '😆', wow: '❗' };
-const SEEN_ON_ISLAND = new Set(['world', 'tour', 'boat']);
 const BENCH_SEAT_R = 0.3; // 받은 자리(0.02칸 단위)에서 이만큼 안의 벤치 자리에 앉은 것으로 봄
 
 const v3 = new THREE.Vector3();
