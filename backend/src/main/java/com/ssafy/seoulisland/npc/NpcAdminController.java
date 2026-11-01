@@ -147,18 +147,7 @@ public class NpcAdminController {
 
     /** 지금 상태: 운영 모드 · 차단기 · 자리 · 릴레이 · 줄 · 모델 */
     private Map<String, Object> status() {
-        Map<String, Object> s = new LinkedHashMap<>(chat.seatStatus());
-        s.put("breakerDetail", chat.breakerStatus());
-        s.put("model", chat.model());
-        NpcRelay r = relay.getIfAvailable();
-        s.put("relayMode", r != null);
-        if (r != null) {
-            List<Map<String, Object>> list = r.relayList();
-            s.put("relayCount", list.size());
-            s.put("queue", r.pendingCount());
-            s.put("queueMax", NpcRelay.QUEUE_MAX);
-        }
-        return s;
+        return new NpcOpsStatus(chat, relay).status();
     }
 
     @SuppressWarnings("unchecked")
