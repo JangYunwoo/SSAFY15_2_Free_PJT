@@ -37,6 +37,7 @@
 | 공통 패키지(`scripts/backend-test-hubs.txt`) · `application*.yml` · 선택기 자체 변경 → 백엔드 전체, 테스트 없는 백엔드 변경 → `compile`(컴파일 + 컨텍스트 스모크) | 공통 코드 변경이 테스트 1~2개 · 0개로 통과하지 않는다 (10번 A) |
 | PostgreSQL 태그 테스트는 `backend-postgres-test`(경고 단계): SQL 변경 → 마이그레이션 3개, 전체 → 전부 | CI 에서 한 번도 안 돌던 postgres 테스트가 돈다 (10번 A) |
 | `selection-audit`(경고 단계): 새 백엔드 · shared 파일이 테스트를 하나도 안 고르면 실패 | 테스트 없는 새 패키지가 조용히 늘지 않는다 (10번 A) |
+| `frontend-build`(경고 단계): frontend · shared · assets 변경 MR 에서 `npm run build` | 프론트 빌드 깨짐을 배포 때가 아니라 MR 에서 본다 (10번 E) |
 
 ## 팀 규칙
 
