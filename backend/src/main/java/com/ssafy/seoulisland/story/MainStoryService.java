@@ -129,6 +129,11 @@ public class MainStoryService {
                     .params(playerId, java.sql.Date.valueOf(bill.weekStart())).query(Boolean.class).single();
             return new StepProgress(step, coinBalance, bill.total() + progression.upkeepKeepBalance(), null, null, bill.total(), settled);
         }
+        // 첫 집 대출 상환 (11번 4-c): current = 갚은 원금, target = 갚아야 할 원금. 예전 규칙(비율 0)이면 숫자 없음
+        if ("REPAY_STORY_LOAN".equals(step)) {
+            var repaid = progression.storyLoanRepayment(playerId, row.chapter(), row.startedAt());
+            if (repaid != null) return new StepProgress(step, repaid.principalRepaid(), repaid.target(), null, null, null, repaid.met());
+        }
         return null;
     }
 

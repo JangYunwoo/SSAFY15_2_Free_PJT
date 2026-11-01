@@ -19,6 +19,7 @@ import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.mail.MailService;
 
 @Service
+@org.springframework.boot.context.properties.EnableConfigurationProperties(StoryPacingProperties.class)
 public class StoryProgressionService {
     private static final String HASH = "0000000000000000000000000000000000000000000000000000000000000000";
     private static final long FARM_STARTER_FUND = 520;
@@ -102,13 +103,16 @@ public class StoryProgressionService {
     private final long firstCarSavingsTarget;
     private final long upkeepKeepBalance;
     private final StoryActGates gates;
+    /** 첫 집 상환 비율 · 최소 대출 (app.story.*, 11번 4-c. 기본값 = 예전 동작) */
+    private final StoryPacingProperties pacing;
 
     public StoryProgressionService(JdbcClient db, IslandPositions positions, StoryFeatureProperties features,
             CustomizationStore customization, MailService mail,
             @Value("${app.story.act1-net-income:2000}") long act1NetIncomeTarget,
             @Value("${app.story.first-car-savings:2000}") long firstCarSavingsTarget,
-            @Value("${app.story.upkeep-keep-balance:300}") long upkeepKeepBalance, StoryActGates gates) {
+            @Value("${app.story.upkeep-keep-balance:300}") long upkeepKeepBalance, StoryActGates gates, StoryPacingProperties pacing) {
         this.gates = gates;
+        this.pacing = pacing;
         this.db = db; this.positions = positions; this.features = features; this.customization = customization; this.mail = mail;
         this.act1NetIncomeTarget = act1NetIncomeTarget;
         this.firstCarSavingsTarget = firstCarSavingsTarget;
@@ -683,9 +687,12 @@ public class StoryProgressionService {
                 setStepIf(playerId, 4, "BUY_FIRST_HOME", "REPAY_STORY_LOAN");
                 p = progress(playerId);
             }
-            if ("REPAY_STORY_LOAN".equals(p.step()) && storyLoan != null && repaidStoryLoan(playerId, storyLoan.loanId())) {
+            // 상환 판정은 설정을 켠 시점부터 이 단계에 머문 계정에만 적용된다 (이미 지난 계정은 되돌리지 않는다, 11번 4-c).
+            StoryLoanRepayment repaid = "REPAY_STORY_LOAN".equals(p.step()) && storyLoan != null ? repayment(playerId, storyLoan.loanId()) : null;
+            if (repaid != null && repaid.met()) {
                 completeStep(playerId, 4, "REPAY_STORY_LOAN", Map.of(
-                        "verifiedBy", "LOAN_REPAY", "loanId", storyLoan.loanId()));
+                        "verifiedBy", "LOAN_REPAY", "loanId", storyLoan.loanId(),
+                        "principalRepaid", repaid.principalRepaid(), "repayBps", pacing.firstHomeRepayBps()));
                 setStepIf(playerId, 4, "REPAY_STORY_LOAN", afterRepay());
                 p = progress(playerId);
             }
@@ -1023,9 +1030,9 @@ public class StoryProgressionService {
                            AND disburse.reason_id=l.id AND disburse.business_operation_id=l.business_operation_id
                       JOIN coin_transactions bought ON bought.player_id=l.player_id AND bought.reason_type='PROPERTY_BUY'
                            AND bought.business_operation_id=l.business_operation_id AND bought.reason_id=l.collateral_asset_id
-                     WHERE l.player_id=? AND l.kind='MORTGAGE' AND l.principal>=100 AND l.created_at>=?
+                     WHERE l.player_id=? AND l.kind='MORTGAGE' AND l.principal>=? AND l.created_at>=?
                      ORDER BY l.created_at LIMIT 1
-                    """).params(id, Timestamp.from(since)).query((rs, n) ->
+                    """).params(id, pacing.firstHomeMinLoan(), Timestamp.from(since)).query((rs, n) ->
                     new StoryLoan(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3))).optional().orElse(null);
             if (purchased != null) return purchased;
         }
@@ -1034,9 +1041,9 @@ public class StoryProgressionService {
                 SELECT l.id,l.collateral_asset_id,'EXISTING_HOME_MORTGAGE'
                   FROM loans l
                   JOIN owned_assets oa ON oa.id=l.collateral_asset_id AND oa.owner_player_id=l.player_id
-                 WHERE l.player_id=? AND l.kind='CASH' AND l.principal>=100 AND l.created_at>=?
+                 WHERE l.player_id=? AND l.kind='CASH' AND l.principal>=? AND l.created_at>=?
                  ORDER BY l.created_at LIMIT 1
-                """).params(id, Timestamp.from(since)).query((rs, n) ->
+                """).params(id, pacing.firstHomeMinLoan(), Timestamp.from(since)).query((rs, n) ->
                 new StoryLoan(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3))).optional().orElse(null);
     }
 
@@ -1044,10 +1051,38 @@ public class StoryProgressionService {
         return hasStep(id, "BUY_FIRST_HOME") && !hasStep(id, "CONSULT_REALTOR") && storyLoan(id, since) == null;
     }
 
-    private boolean repaidStoryLoan(UUID id, UUID loanId) { return db.sql("""
-            SELECT EXISTS(SELECT 1 FROM coin_transactions
-             WHERE player_id=? AND reason_type='LOAN_REPAY' AND reason_id=? AND amount<0)
-            """).params(id, loanId).query(Boolean.class).single(); }
+    /**
+     * 스토리 대출 상환 현황 (11번 4-c). 원금 상환 = principal − principal_left (상환 API 만 줄인다 · 이자로 낸 돈은 빠짐).
+     * <ul>
+     *   <li>bps 0 (기본 · 예전 동작): 그 대출에 내 LOAN_REPAY 원장이 1건이라도 있으면 (이자만 갚아도)</li>
+     *   <li>bps 1~9999: 원금 상환 ≥ 원금 × bps / 10000 (올림), 또는 PAID</li>
+     *   <li>bps 10000: PAID (원금 · 이자 모두 갚음)만</li>
+     * </ul>
+     */
+    public record StoryLoanRepayment(long principal, long principalRepaid, long target, boolean met) {}
+
+    private StoryLoanRepayment repayment(UUID id, UUID loanId) {
+        int bps = pacing.firstHomeRepayBps();
+        return db.sql("""
+                SELECT l.principal, l.principal_left, l.status,
+                       EXISTS(SELECT 1 FROM coin_transactions ct WHERE ct.player_id=l.player_id AND ct.reason_type='LOAN_REPAY'
+                                 AND ct.reason_id=l.id AND ct.amount<0) AS any_repay
+                  FROM loans l WHERE l.id=? AND l.player_id=?
+                """).params(loanId, id).query((rs, n) -> {
+                    long principal = rs.getLong(1), repaid = Math.max(0, principal - rs.getLong(2));
+                    boolean paid = "PAID".equals(rs.getString(3));
+                    long target = pacing.requiredPrincipal(principal);
+                    boolean met = bps == 0 ? rs.getBoolean(4) : bps >= 10_000 ? paid : paid || repaid >= target;
+                    return new StoryLoanRepayment(principal, repaid, target, met);
+                }).optional().orElse(null);
+    }
+
+    /** 임무 카드 숫자 (REPAY_STORY_LOAN): 지금 4장 스토리 대출의 원금 상환 / 목표. 상환 비율이 0(예전 규칙)이거나 대출이 없으면 null. */
+    public StoryLoanRepayment storyLoanRepayment(UUID playerId, int chapter, Instant startedAt) {
+        if (pacing.firstHomeRepayBps() == 0 || chapter != 4) return null;
+        StoryLoan loan = storyLoan(playerId, phaseStartedAt(playerId, 3, startedAt));
+        return loan == null ? null : repayment(playerId, loan.loanId());
+    }
     private boolean completedNpcRequest(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND state='done' AND done_at>=?)")
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedNpcDelivery(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND kind='deliver' AND state='done' AND done_at>=?)")

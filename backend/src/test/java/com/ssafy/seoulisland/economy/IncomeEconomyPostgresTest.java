@@ -141,6 +141,41 @@ class IncomeEconomyPostgresTest {
                 hourly, car, carHours, homeDown, homeHours, home, homeFullHours, premium, premiumHours);
         assertThat(carHours).isGreaterThan(0.5);
         assertThat(premium).isNotNull();
+        pacingPaths(hourly, car, premium);
+    }
+
+    /**
+     * 11번 4-c 속도 장치를 켰을 때 (문서 2-2 표). 첫 집 = 가장 싼 오피스텔을 대출 70% 로 사고 4장 상환 · 유지비 1주 · 잔액 남기기 (차 뒤 추가 냥).
+     * 프리미엄(누적) = 차 + 첫 집 + 펜트하우스(대출이면 계약금만, premium-requires-no-loan 이면 현금 전액) + 다음 주 유지비(첫 집 · 차 · 펜트하우스).
+     * 이자는 1일치로 본다. 숫자를 고정하지 않고 출력한다 — 문서 2-2 에 옮겨 적는다.
+     */
+    private void pacingPaths(double hourly, long car, long penthouse) {
+        var loan = com.ssafy.seoulisland.loan.LoanProperties.defaults();
+        var upkeep = UpkeepProperties.defaults();
+        long keep = 300; // app.story.upkeep-keep-balance 기본
+        long officetel = jdbc.queryForObject("SELECT MIN(base_price) FROM property_parcels WHERE property_class='OFFICETEL'", Long.class);
+        String officetelType = jdbc.queryForObject(
+                "SELECT property_type FROM property_parcels WHERE property_class='OFFICETEL' ORDER BY base_price, parcel_code LIMIT 1", String.class);
+        long principal = officetel * loan.ltvPct() / 100;
+        long down = officetel - principal;
+        long interest = principal * loan.dailyRateBps() / 10_000;
+        long firstWeek = upkeep.home(officetelType) + upkeep.vehicleWeekly();
+        long penthouseDown = penthouse - penthouse * loan.ltvPct() / 100;
+        StringBuilder out = new StringBuilder(String.format("[economy-sim 4-c] hourly=%.0f officetel=%d down=%d principal=%d penthouse=%d", hourly, officetel, down, principal, penthouse));
+        for (int bps : new int[] {0, 5000, 10_000}) {
+            long principalRepaid = bps == 0 ? 0 : new com.ssafy.seoulisland.story.StoryPacingProperties(bps, 100, false).requiredPrincipal(principal);
+            long repay = bps == 0 ? 1 : principalRepaid + interest;
+            long firstHome = down + repay + firstWeek + keep;
+            long nextWeek = firstWeek + upkeep.home("PENTHOUSE");
+            long premiumLoan = car + firstHome + penthouseDown + nextWeek;
+            long premiumNoLoanKeepHome = car + firstHome + penthouse + nextWeek;
+            long premiumNoLoanRepaidHome = premiumNoLoanKeepHome + (principal - principalRepaid) + (bps == 10_000 ? 0 : interest);
+            out.append(String.format("%n  bps=%d firstHome=+%d (+%.1fh after car) | premium loan=%d (%.1fh) | no-loan keep home loan=%d (%.1fh) | no-loan home repaid=%d (%.1fh)",
+                    bps, firstHome, firstHome / hourly, premiumLoan, premiumLoan / hourly,
+                    premiumNoLoanKeepHome, premiumNoLoanKeepHome / hourly, premiumNoLoanRepaidHome, premiumNoLoanRepaidHome / hourly));
+            assertThat(premiumNoLoanKeepHome).as("담보 대출 금지가 프리미엄을 늦춘다").isGreaterThan(premiumLoan);
+        }
+        System.out.println(out);
     }
 
     private static Map<String, Object> row(List<Map<String, Object>> rows, String key) {

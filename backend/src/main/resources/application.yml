@@ -134,6 +134,13 @@ app:
     first-car-savings: ${STORY_FIRST_CAR_SAVINGS:2000}
     # 2막 유지비: 주간 집 · 차 유지비를 낸 뒤 남길 잔액(냥). 음수면 관문을 끄고 상환 뒤 바로 주민 부탁으로 (롤백용)
     upkeep-keep-balance: ${STORY_UPKEEP_KEEP_BALANCE:300}
+    # 첫 집 · 장기 목표 속도 장치 (StoryPacingProperties, 11번 4-c). 기본값 = 예전 동작. 운영 권장: 5000 · true (11번 문서 2-2 · 7장)
+    #  4장 대출 상환: 스토리 대출 원금의 몇 bps 를 갚아야 통과하는지 (0 = 1냥이라도, 10000 = 다 갚아 PAID). 0~10000
+    first-home-repay-bps: ${STORY_FIRST_HOME_REPAY_BPS:0}
+    #  4장 첫 집 구매로 인정하는 대출 원금 최솟값 (1 이상)
+    first-home-min-loan: ${STORY_FIRST_HOME_MIN_LOAN:100}
+    #  프리미엄 아파트 장기 목표에 "그 펜트하우스가 담보인 ACTIVE 대출 없음"을 요구
+    premium-requires-no-loan: ${STORY_PREMIUM_REQUIRES_NO_LOAN:false}
     # 4막 사업 신규 등록. false 면 새 등록만 막는다 (기존 사업 · 정산은 그대로 · 롤백용)
     business:
       enabled: ${STORY_BUSINESS_ENABLED:true}
