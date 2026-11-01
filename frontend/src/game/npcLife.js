@@ -112,7 +112,6 @@ export class NpcLife {
     }, () => this.failedAt.set(day, this.now())).finally(() => this.pending.delete(day));
   }
 
-  // 지점 사이 길 (한 번 찾으면 그대로 씀). 못 찾으면 곧은 길
   path(from, at) {
     const key = `${from}>${at}`;
     if (this.paths.has(key)) return this.paths.get(key);
@@ -123,7 +122,7 @@ export class NpcLife {
       else if (clearSegment(this.canWalk, a, b)) path = [a, b];
       else {
         const r = this.route(this.canWalk, a, b);
-        path = r?.length ? [a, ...r] : [a, b];
+        path = r?.length ? [a, ...r] : [b];
       }
     }
     this.paths.set(key, path);
