@@ -60,3 +60,45 @@ export function avatarFace(lookIn) {
   if (cache.size > MAX) cache.delete(cache.keys().next().value);
   return hit;
 }
+
+// 🎬 피날레 주인공 (1101 #22): 온몸을 정면에서 만세 자세로 찍은 그림 (data URL) · 같은 생김새는 한 번만
+const BODY_W = 192, BODY_H = 288;
+const bodyCache = new Map();
+
+function shootBody(look) {
+  const s = setup();
+  if (!s) return null;
+  const { renderer, scene, camera } = s;
+  const av = new Avatar(look, { height: 1.7 });
+  for (let i = 0; i < 8; i += 1) av.animate(0.2, 0, { armsUp: true }); // 만세 자세까지 (animate 는 조금씩 다가감)
+  av.root.traverse((o) => { if (o.isMesh && !av.meshes.includes(o)) o.visible = false; }); // 발밑 그림자
+  scene.add(av.root); av.root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  for (const m of av.meshes) if (m.visible) box.expandByObject(m);
+  const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+  const aspect = BODY_W / BODY_H;
+  const half = Math.max(size.y / 2, size.x / 2 / aspect) * 1.08;
+  const dist = half / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  renderer.setSize(BODY_W, BODY_H, false);
+  camera.aspect = aspect; camera.position.set(c.x, c.y, c.z + dist); camera.lookAt(c);
+  camera.near = dist / 20; camera.far = dist * 4; camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  const url = renderer.domElement.toDataURL('image/png');
+  scene.remove(av.root);
+  // 얼굴 찍기가 쓰는 정사각 무대로 되돌림
+  renderer.setSize(SIZE, SIZE, false); camera.aspect = 1; camera.updateProjectionMatrix();
+  return url;
+}
+
+/** 생김새 → { url: 지금 찍은 온몸 그림 (WebGL 없으면 null), ready: 늦게 오는 그림까지 입혀 다시 찍은 그림 } */
+export function avatarBodyShot(lookIn) {
+  const look = normalizeLook(lookIn);
+  const key = JSON.stringify(look);
+  let hit = bodyCache.get(key);
+  if (hit) return hit;
+  const url = shootBody(look);
+  hit = { url, ready: url ? charTexturesSettled().then(() => (hit.url = shootBody(look) || url)) : Promise.resolve(null) };
+  bodyCache.set(key, hit);
+  if (bodyCache.size > 4) bodyCache.delete(bodyCache.keys().next().value);
+  return hit;
+}

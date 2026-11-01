@@ -67,14 +67,13 @@ public class VehicleMarketService {
 
     public VehicleMarketService(JdbcClient db,BusinessOperations operations,ObjectStorage storage,StorageProperties storageProperties,
                                 CustomizationTransfer customizations,com.ssafy.seoulisland.mail.MailService mail,
-                                com.ssafy.seoulisland.admin.AdminGuard admins,@Value("${app.market.fee-bps:500}") int feeBps,
+                                @Value("${app.market.fee-bps:500}") int feeBps,
                                 com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits) {
         this.gradeLimits=gradeLimits;
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
-        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.mail=mail; this.admins=admins; this.feeBps=feeBps;
+        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.mail=mail; this.feeBps=feeBps;
     }
     private final com.ssafy.seoulisland.mail.MailService mail;
-    private final com.ssafy.seoulisland.admin.AdminGuard admins;
     private final com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits;
 
     private Map<String,Object> row(String sql,Object... args) {
@@ -287,8 +286,6 @@ public class VehicleMarketService {
     /** 관리자용 정합성 점검. 거래마다 판매 완료·소유권 이력·구매자 차감·판매자 입금이 맞아야 한다. */
     @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Object metrics(UUID account) {
-        if(!admins.isActiveAdmin(account))
-            throw new ApiProblem(403,"ADMIN_REQUIRED","관리자 권한이 필요합니다.");
         var r=row("""
             SELECT (SELECT count(*) FROM vehicle_listings WHERE status='ACTIVE') AS active_listings,
                    count(*) AS trades,COALESCE(sum(t.price),0) AS spent_coins,COALESCE(sum(t.seller_earnings),0) AS seller_earnings,

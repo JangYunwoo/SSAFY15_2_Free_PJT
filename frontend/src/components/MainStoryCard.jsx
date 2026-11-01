@@ -6,6 +6,8 @@ import { ContentPassportButton, ContentPassportPanel, usePassport } from './Cont
 import BusinessPanel from './BusinessPanel.jsx';
 import { useFinale } from './FinalePanel.jsx';
 import { PostStoryMission, conditionDetail, postStoryView } from './PostStoryMission.jsx';
+import { finaleEnding } from '../game/finaleEnding.js';
+import { playsFinaleAfter } from '../game/finaleReel.js';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '경복궁 한 바퀴 안내 보기',
@@ -112,7 +114,7 @@ export default function MainStoryCard({ engine }) {
     </section>;
   const togglePassport = () => { setPassportOpen((open) => !open); setCollapsed(false); };
   return <>
-    {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => mainStory.acknowledgeCompletion()} />}
+    {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => acknowledgeAndMaybeFinale(snapshot.celebration.chapter)} />}
     {!covered && <aside className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
     <div className="main-story-card-head">
       <div className="main-story-card-summary">
@@ -142,6 +144,7 @@ export default function MainStoryCard({ engine }) {
         <div className="main-story-unlocks">
           <span>🔓 비밀 창작 작업실</span><span>🎤 데모데이 참가 가능</span>
           <button type="button" className="btn green" onClick={() => engine?.openGarage?.('create')}>작업실 열기</button>
+          <button type="button" className="btn" onClick={() => { setCollapsed(true); void finaleEnding.replay(); }}>🎬 피날레 다시 보기</button>
         </div>
       </details>
     </> : <>
@@ -176,6 +179,13 @@ export default function MainStoryCard({ engine }) {
     </div>}
     </aside>}
   </>;
+}
+
+/** 장 끝 폰 보고 확인. 마지막 장(6장)을 확인하면 피날레 5초 애니메이션을 튼다 (1101 #22) */
+export async function acknowledgeAndMaybeFinale(chapter, story = mainStory, finale = finaleEnding) {
+  const result = await story.acknowledgeCompletion();
+  if (playsFinaleAfter(chapter)) void finale.playStory();
+  return result;
 }
 
 /** 6단계를 한 줄 진행 바로 (칸마다 단계 이름은 툴팁 · 스크린리더) */

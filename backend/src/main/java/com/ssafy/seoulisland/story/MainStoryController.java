@@ -43,6 +43,10 @@ public class MainStoryController {
     @GetMapping("/finale")
     FinaleService.View finale(@CurrentPlayer PlayerPrincipal me) { return finale.view(me.playerId()); }
 
+    /** 피날레 애니메이션용 지금 기록 (6장 완료 · 다시 보기 · 1101 #22). 읽기만 한다. */
+    @GetMapping("/finale/recap")
+    java.util.Map<String, Object> finaleRecap(@CurrentPlayer PlayerPrincipal me) { return finale.recap(me.playerId()); }
+
     /** 본편 완료 확정 (Idempotency-Key 필수). 서버가 자격을 다시 판정하고 보상 · 기록 스냅샷을 한 번만 만든다. */
     @PostMapping("/finale/complete")
     ResponseEntity<?> completeFinale(@CurrentPlayer PlayerPrincipal me, @RequestHeader("Idempotency-Key") String key) {
