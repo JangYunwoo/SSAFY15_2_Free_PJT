@@ -1047,14 +1047,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 일어나기: 앉기 전 자리 → 바깥 → 왼쪽 → 오른쪽 중 처음으로 빈 곳으로 짧게 미끄러져 섬 (seatStand.js)
   function standUp() {
     if (!seated) return;
-    const free = (x, z) => world.canWalk(x, z) && !personNear(x, z);
+    // 일어설 자리: 몸이 겨우 들어가는 틈(가구 · 기둥 사이)이 아니라 둘레가 조금 트인 곳 — 먼저 넉넉하게(0.55) 찾고, 없으면 몸 크기(0.3)로
+    const roomy = (x, z) => world.canWalk(x, z, 0.55) && !personNear(x, z), fits = (x, z) => world.canWalk(x, z) && !personNear(x, z);
+    let free = roomy;
     let [x1, z1] = pickStandSpot({ seat: [seated.x, seated.z], away: seated.away, saved: seated.saved, front: seated.front }, free);
     // 후보가 다 막혔으면 (가구 · 테이블에 둘러싸인 자리) 둘레를 넓혀 가며 가장 가까운 빈 곳 — 막힌 자리에 서서 갇히지 않게
     if (!free(x1, z1)) {
-      search: for (let r = 0.5; r <= 3; r += 0.25) for (let k = 0; k < 16; k++) {
+      search: for (const test of [roomy, fits]) for (let r = 0.5; r <= 3; r += 0.25) for (let k = 0; k < 16; k++) {
         const a = Math.atan2(seated.away[0], seated.away[1]) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
         const x = seated.x + Math.sin(a) * r, z = seated.z + Math.cos(a) * r;
-        if (free(x, z)) { x1 = x; z1 = z; break search; }
+        if (test(x, z)) { x1 = x; z1 = z; free = test; break search; }
       }
     }
     // 미끄러짐은 지금 몸이 있는 곳에서 출발 (선베드에 누우면 몸이 자리에서 비켜나 있어 자리에서 출발하면 '옮겨졌다'고 보고 그만둠)

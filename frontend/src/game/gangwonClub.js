@@ -88,15 +88,16 @@ export function buildGangwonClub(world) {
   const wallMat = basic({ color: '#7a5cff' }); wallMat.defines = { NO_GRADE: '' };
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.8, 3.2), wallMat); wall.position.set(0, 2.6, SZ - 1.74); g.add(wall);
   // 회전 조명 (트러스에 매달린 빛 원뿔 6개) · 밤엔 레이저 4줄이 하늘로 흔들림
-  const beamMat = basic({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); beamMat.defines = { NO_GRADE: '' };
+  // 조명 재질은 하나씩 새로 만듦: material.clone() 은 지평선 휨(toon.js onBeforeCompile)을 안 따라와서, 멀리서 보면 땅만 휘어 내려가고 조명은 하늘에 떠 있었음
+  const beamMat = () => { const m = basic({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); m.defines = { NO_GRADE: '' }; return m; };
   const beams = [];
   for (let k = 0; k < 6; k++) {
-    const m = new THREE.Mesh(new THREE.ConeGeometry(0.9, 5.5, 14, 1, true).translate(0, -2.75, 0), beamMat.clone());
+    const m = new THREE.Mesh(new THREE.ConeGeometry(0.9, 5.5, 14, 1, true).translate(0, -2.75, 0), beamMat());
     m.position.set(-w / 2 + 0.8 + k * ((w - 1.6) / 5), TH + 0.55, SZ + 1.8); g.add(m); beams.push(m);
   }
   const lasers = [];
   for (let k = 0; k < 4; k++) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 40, 6, 1, true).translate(0, 20, 0), beamMat.clone());
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 40, 6, 1, true).translate(0, 20, 0), beamMat());
     m.position.set((k - 1.5) * 1.8, TH + 0.8, SZ - 1.0); g.add(m); lasers.push(m);
   }
   for (const [px, pz, col2] of [[0, 0, '#c86bff'], [-3, 2, '#29d3ff'], [3, 2, '#ff4fd8']]) { const [x, z] = clubAt(px, pz); world.glowSpots?.push([x, 0.3, z, 3.2, col2, [x, z]]); }
