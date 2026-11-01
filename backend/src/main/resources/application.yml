@@ -445,6 +445,8 @@ app:
     # 서버가 뜨면 모델을 미리 GPU 에 올려 둠 (안 하면 첫 대답이 1분쯤 걸림). keep-alive 동안 VRAM 을 계속 씀
     warmup: ${NPC_WARMUP:true}
     keep-alive: ${NPC_KEEP_ALIVE:24h}
+    # 생성 옵션 (OllamaNpcLlm.OPTIONS, 릴레이도 같은 값): NPC_TEMPERATURE · NPC_TOP_P · NPC_TOP_K · NPC_MIN_P · NPC_REPEAT_PENALTY ·
+    #  NPC_REPEAT_LAST_N · NPC_NUM_PREDICT · NPC_NUM_CTX 로 바꾼다. "off" 는 그 옵션을 빼고 Ollama 기본값. 비우면 코드 기본값
   npc-voice:
     # NPC 와 말로 대화 (npc-voice/server.py: faster-whisper · MeloTTS). 꺼져 있으면 말로 걸기만 503, 목소리는 브라우저 기본 목소리
     url: ${NPC_VOICE_URL:http://127.0.0.1:8790}

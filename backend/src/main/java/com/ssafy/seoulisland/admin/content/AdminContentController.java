@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.content;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
@@ -42,6 +43,7 @@ public class AdminContentController {
         return Map.of("vehicles", content.drawnVehicles(playerId, q, hidden));
     }
 
+    @AdminWrite("DRAWN_VEHICLE_HIDE")
     @PostMapping("/api/v1/admin/drawn-vehicles/{id}/hide")
     public Map<String, Object> hide(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                     @RequestBody(required = false) AdminContentService.Hide body, HttpServletRequest request) {
@@ -49,6 +51,7 @@ public class AdminContentController {
         return content.setHidden(me.playerId(), id, true, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("DRAWN_VEHICLE_UNHIDE")
     @PostMapping("/api/v1/admin/drawn-vehicles/{id}/unhide")
     public Map<String, Object> unhide(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                       @RequestBody(required = false) AdminContentService.Hide body, HttpServletRequest request) {

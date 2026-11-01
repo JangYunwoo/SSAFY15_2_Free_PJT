@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.admin.feedback;
 
 import com.ssafy.seoulisland.admin.AdminAuditLog;
+import com.ssafy.seoulisland.admin.AdminReason;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import java.util.List;
 import java.util.Map;
@@ -41,10 +42,17 @@ public class QaAutoFixService {
         this.tickets = tickets;
     }
 
-    public record Request(String instruction) {}
+    /** reason: 감사 사유 (2~500자, 9번 2-b) */
+    public record Request(String instruction, String reason) {
+
+        public Request(String instruction) {
+            this(instruction, null);
+        }
+    }
 
     @Transactional
     public Map<String, Object> assign(UUID admin, UUID id, Request in, String ip) {
+        String reason = AdminReason.require(in == null ? null : in.reason());
         String instruction = in == null || in.instruction() == null ? "" : in.instruction().strip();
         if (instruction.length() < INSTRUCTION_MIN || instruction.length() > INSTRUCTION_MAX) {
             throw new ApiProblem(400, "INVALID_REQUEST", "작업 지시는 " + INSTRUCTION_MIN + "~" + INSTRUCTION_MAX + "자로 써 주세요.");
@@ -73,8 +81,9 @@ public class QaAutoFixService {
         db.sql("INSERT INTO ticket_notes (id, ticket_id, author_player_id, public, body) VALUES (?, ?, ?, false, ?)")
                 .params(UUID.randomUUID(), id, admin, cut("🤖 자동 작업 맡김 (#" + iid + ")\n" + instruction)).update();
         db.sql("UPDATE feedback_tickets SET status = 'IN_PROGRESS', updated_at = now() WHERE id = ?").param(id).update();
-        audit.record(new AdminAuditLog.Entry(admin, "TICKET_AUTOFIX", "TICKET", id.toString(), "자동 작업 맡김",
-                Map.of("issue", iid, "length", instruction.length()), null, ip));
+        audit.record(new AdminAuditLog.Entry(admin, "TICKET_AUTOFIX", "TICKET", id.toString(), reason,
+                Map.of("issue", iid, "length", instruction.length(),
+                        "before", Map.of("status", status), "after", Map.of("status", "IN_PROGRESS")), null, ip));
         return tickets.detail(id);
     }
 

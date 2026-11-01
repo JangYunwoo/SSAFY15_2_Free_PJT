@@ -4,6 +4,12 @@
 //  call 은 src/api/v1.js 의 call(method, path, body, key) — 테스트에서는 가짜를 넣는다
 // ============================================================
 
+/** 관리자 쓰기 사유 (서버 AdminReason 과 같은 규칙: 앞뒤 공백 빼고 2~500자). 아니면 null → 버튼을 막는다 */
+export function adminReason(raw) {
+  const reason = typeof raw === 'string' ? raw.trim() : '';
+  return reason.length >= 2 && reason.length <= 500 ? reason : null;
+}
+
 /** 관리자 확인(GET /admin/audit) 실패 → 로그인 화면 · 권한 없음 화면 */
 export function gateFromError(e) {
   return e?.status === 403 ? 'denied' : 'login';
@@ -177,7 +183,9 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
 
     seasons: () => call('GET', '/admin/race-seasons'),
     createSeason: (body) => call('POST', '/admin/race-seasons', body),
-    activateSeason: (id) => call('POST', `/admin/race-seasons/${id}/activate`),
-    endSeason: (id) => call('POST', `/admin/race-seasons/${id}/end`),
+    activateSeason: (id, reason) => call('POST', `/admin/race-seasons/${id}/activate`, { reason }),
+    endSeason: (id, reason) => call('POST', `/admin/race-seasons/${id}/end`, { reason }),
+    cancelAnnouncement: (id, reason) => call('POST', `/admin/announcements/${id}/cancel`, { reason }),
+    endMaintenance: (id, reason) => call('POST', `/admin/maintenance/${id}/end`, { reason }),
   };
 }

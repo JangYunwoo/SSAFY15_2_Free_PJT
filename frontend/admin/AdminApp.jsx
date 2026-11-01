@@ -16,7 +16,7 @@ import Generation from './Generation.jsx';
 import GenerationMetrics from './GenerationMetrics.jsx';
 import FishingAdmin from './FishingAdmin.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
-import { adminApi, capacityLines, coinAdjustment, gateFromError } from './adminApi.js';
+import { adminApi, adminReason, capacityLines, coinAdjustment, gateFromError } from './adminApi.js';
 import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
 import { NpcSpeaker } from '../src/game/npcVoice.js';
 import { minuteOf, profileAt } from '../src/game/npcVoiceProfile.js';
@@ -291,16 +291,26 @@ const END_LABEL = { CLOSE: '직접 나감', TIMEOUT: '연결 끊김', KICK: '내
 const minutesSince = (iso) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 const GAME_LABEL = { kart: '카트', duckboat: '오리배', f1: 'F1 랩' };
 
+/** 사유 묻기 (2~500자). 취소하거나 짧으면 null → 보내지 않는다 */
+function askReason(label) {
+  const raw = window.prompt(`${label} — 사유 (기록용, 2자 이상)`, '');
+  if (raw === null) return null;
+  const reason = adminReason(raw);
+  if (!reason) window.alert('사유를 2~500자로 써 주세요.');
+  return reason;
+}
+
 // 버튼 하나 = 사유 묻기 → 확인 → API. 결과 글은 위에 한 줄로
 function useAction(onDone) {
   const [msg, setMsg] = useState('');
   const run = (label, ask, fn) => {
-    const reason = window.prompt(`${label} — 사유 (기록용, 꼭 써 주세요)`, '');
-    if (reason === null) return;
-    if (!reason.trim()) { setMsg('사유를 써야 해요.'); return; }
+    const raw = window.prompt(`${label} — 사유 (기록용, 2자 이상)`, '');
+    if (raw === null) return;
+    const reason = adminReason(raw);
+    if (!reason) { setMsg('사유를 2~500자로 써야 해요.'); return; }
     if (ask && !window.confirm(ask)) return;
     setMsg('');
-    fn(reason.trim()).then((m) => { setMsg(m); onDone?.(); }).catch((e) => setMsg(why(e)));
+    fn(reason).then((m) => { setMsg(m); onDone?.(); }).catch((e) => setMsg(why(e)));
   };
   return [msg, run];
 }
@@ -798,7 +808,7 @@ function Notices() {
             <tr key={a.id}>
               <td>{a.kind}</td><td>{a.title}<br /><small>{a.body}</small></td><td>{when(a.startsAt)} ~ {when(a.endsAt)}</td>
               <td>{a.cancelledAt ? '내림' : '게시'}</td>
-              <td>{!a.cancelledAt && a.kind === 'BANNER' && <button type="button" className="ghost" onClick={() => act(call('POST', `/admin/announcements/${a.id}/cancel`))}>내리기</button>}</td>
+              <td>{!a.cancelledAt && a.kind === 'BANNER' && <button type="button" className="ghost" onClick={() => { const reason = askReason(`'${a.title}' 배너 내리기`); if (reason) act(call('POST', `/admin/announcements/${a.id}/cancel`, { reason })); }}>내리기</button>}</td>
             </tr>
           ))}
         </tbody>
@@ -850,7 +860,7 @@ function MaintenanceForm({ open, onDone, act }) {
         <h3>🛠️ {open.active ? '점검 진행 중' : '점검 예약됨'}</h3>
         <p>{when(open.startsAt)} ~ {when(open.endsAt)} (예상)</p>
         <p>{open.message}</p>
-        <button type="button" onClick={() => window.confirm('점검을 끝내고 유저를 다시 들여보낼까요?') && act(call('POST', `/admin/maintenance/${open.id}/end`))}>
+        <button type="button" onClick={() => { const reason = askReason(open.active ? '점검 끝 (유저를 다시 들여보내요)' : '점검 예약 취소'); if (reason) act(call('POST', `/admin/maintenance/${open.id}/end`, { reason })); }}>
           {open.active ? '점검 끝' : '예약 취소'}
         </button>
       </div>
@@ -930,13 +940,14 @@ function Audit() {
       {error && <p className="error">{error}</p>}
       {!rows ? <p className="muted">불러오는 중…</p> : rows.length === 0 ? <p className="muted">기록이 없어요.</p> : (
         <table>
-          <thead><tr><th>시각</th><th>관리자</th><th>한 일</th><th>대상</th><th>사유</th><th>내용</th></tr></thead>
+          <thead><tr><th>시각</th><th>관리자</th><th>한 일</th><th>대상</th><th>사유</th><th>내용</th><th>요청 ID</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>{when(r.createdAt)}</td><td>{r.adminNickname}</td><td>{actionLabel(r.action)}</td>
                 <td>{r.targetNickname || <small>{r.targetType} {r.targetId}</small>}</td>
                 <td>{r.reason}</td><td><small>{JSON.stringify(r.payload)}</small></td>
+                <td>{r.requestId ? <code title={r.requestId}>{String(r.requestId).slice(0, 8)}</code> : <small className="muted">-</small>}</td>
               </tr>
             ))}
           </tbody>

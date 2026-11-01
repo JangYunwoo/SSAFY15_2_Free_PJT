@@ -35,7 +35,20 @@ public class StoryProgressionService {
     /** 없어진 1장 왕복 단계 → 이어 갈 단계 (RETURN_WITH_DISCOVERY 는 finishChapterOne 이 끝낸다). */
     private static final Map<String, String> LEGACY_RETURN_STEPS = Map.of(
             "RETURN_AFTER_TOUR", "OPEN_MAP", "RETURN_AFTER_MAP", "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE",
-            "FIRST_DOODLE", "SUBWAY_RIDE");
+            "FIRST_DOODLE", "DISCOVER_FIRST_PLACE",
+            // 1101 #5: 레미를 만난 뒤 시청 → 홍대 2호선 단계는 없어졌다 (지하철은 2장 보리에게 갈 때)
+            "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE");
+    /**
+     * 1장 걸어서 홍대 · 홍대 둘러보기 (docs/1101todo리스트.md #5). 프런트 hongdaeTour.js 와 코드 · 자리가 같다.
+     * 홍대 거리 = 놀이터 · 코인노래방 · 인형뽑기가 한 줄 (z 12~15), 앞 잔디 z 16~17 · 홍대입구역 출구 (-39.5, 4.3).
+     */
+    static final double HONGDAE_X = -38, HONGDAE_Z = 12, HONGDAE_RADIUS = 14;
+    static final List<WalkingCheckpoint> HONGDAE_SPOTS = List.of(
+            new WalkingCheckpoint("HONGDAE_SPOT_PARK", -44.5, 17.3, 3.4, "홍대 놀이터 앞 노란 원에 들어가 주세요.", "hongdaePark"),
+            new WalkingCheckpoint("HONGDAE_SPOT_CLAW", -31.5, 17.3, 3.4, "홍대 인형뽑기 가게 앞 노란 원에 들어가 주세요.", "clawshop"),
+            new WalkingCheckpoint("HONGDAE_SPOT_STATION", -39.5, 4.5, 3.4, "홍대입구역 출구 앞 노란 원에 들어가 주세요.", "hongdae"));
+    /** 2장 첫 이동 (1101 #6): 보리(경동시장 농부의마켓)와 가장 가까운 2호선 역 */
+    static final String BORI_STATION = "wangsimni";
     /** 필수에서 뺀 4장 단계(집 초대 · 김싸피 AI 대화) → 주민 부탁. AI 장애가 스토리를 막지 않는다. */
     static final List<String> REMOVED_PHASE_FOUR_STEPS = List.of("INVITE_NPC_HOME", "TALK_WITH_AI_NPC");
     /** 필수에서 뺀 5장 창작 단계(2D 그림 · AI 3D 변환 · 작품 사용) → 주민 의뢰. 창작은 선택 콘텐츠로만 안내한다. */
@@ -174,16 +187,89 @@ public class StoryProgressionService {
         requireKimssafyTutorial();
         if (chapter(playerId) != 1 || !"OPEN_MAP".equals(step(playerId))) return;
         completeStep(playerId, 1, "OPEN_MAP", Map.of("source", "CLIENT_UI_EVENT"));
-        setStepIf(playerId, "OPEN_MAP", "TALK_TO_LOCAL");
+        setStepIf(playerId, "OPEN_MAP", "WALK_TO_HONGDAE");
+        // 이미 홍대에 와 있으면 이동 단계는 건너뛴다 (1101 #5)
+        if (inHongdae(playerId)) arriveHongdae(playerId, "already_there");
+    }
+
+    /** 1장 걸어서 홍대: 서버가 아는 자리가 홍대 거리 안이면 도착 (어떻게 왔는지는 묻지 않는다). */
+    @Transactional
+    public void arrivedHongdae(UUID playerId) {
+        requireActive(playerId);
+        requireKimssafyTutorial();
+        if (chapter(playerId) != 1 || !"WALK_TO_HONGDAE".equals(step(playerId))) return;
+        requireNear(playerId, HONGDAE_X, HONGDAE_Z, HONGDAE_RADIUS, "홍대 거리에 도착하면 다시 알려 주세요.");
+        arriveHongdae(playerId, "server_position");
+    }
+
+    private boolean inHongdae(UUID playerId) {
+        double[] at = positions.outdoorPositionOf(playerId);
+        return at != null && Math.hypot(at[0] - HONGDAE_X, at[1] - HONGDAE_Z) <= HONGDAE_RADIUS;
+    }
+
+    private void arriveHongdae(UUID playerId, String verifiedBy) {
+        completeStep(playerId, 1, "WALK_TO_HONGDAE", Map.of("verifiedBy", verifiedBy));
+        setStepIf(playerId, "WALK_TO_HONGDAE", "EXPLORE_HONGDAE");
+    }
+
+    /** 1장 홍대 둘러보기: 세 자리를 아무 순서로 밟으면 레미에게 (서버 위치로 확인). */
+    @Transactional
+    public void visitHongdaeSpot(UUID playerId, String spotCode) {
+        requireActive(playerId);
+        requireKimssafyTutorial();
+        if (chapter(playerId) != 1 || !"EXPLORE_HONGDAE".equals(step(playerId))) return;
+        WalkingCheckpoint spot = HONGDAE_SPOTS.stream().filter(s -> s.code().equals(spotCode)).findFirst()
+                .orElseThrow(() -> ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "홍대 둘러보기 자리가 아니에요."));
+        if (!hasStep(playerId, spot.code())) {
+            requireNear(playerId, spot.x(), spot.z(), spot.radius(), spot.message());
+            completeStep(playerId, 1, spot.code(), Map.of("verifiedBy", "server_position", "place", spot.place()));
+        }
+        if (HONGDAE_SPOTS.stream().allMatch(s -> hasStep(playerId, s.code()))) {
+            completeStep(playerId, 1, "EXPLORE_HONGDAE", Map.of("verifiedBy", "server_checkpoints"));
+            setStepIf(playerId, "EXPLORE_HONGDAE", "TALK_TO_LOCAL");
+        }
     }
 
     @Transactional
     public void talkedToLocalNpc(UUID playerId) {
         requireActive(playerId);
         requireKimssafyTutorial();
-        if (chapter(playerId) != 1 || !"TALK_TO_LOCAL".equals(step(playerId))) return;
+        if (chapter(playerId) != 1) return;
+        // 이동 단계는 방법을 따지지 않는다: 걸어오는 중에 레미와 이야기하면 도착으로 친다 (1101 #7 원칙)
+        if ("WALK_TO_HONGDAE".equals(step(playerId))) { arriveHongdae(playerId, "npc_dialog"); return; }
+        if (!"TALK_TO_LOCAL".equals(step(playerId))) return;
         completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "NPC_DIALOG"));
-        setStepIf(playerId, "TALK_TO_LOCAL", "SUBWAY_RIDE");
+        setStepIf(playerId, "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE");
+        // 홍대를 둘러보며 이미 새 장소를 찾았으면 바로 1장 마무리 (폰 보고)
+        if (discoveredBeyondStart(playerId)) {
+            completeStep(playerId, 1, "DISCOVER_FIRST_PLACE", Map.of("source", "VISIT"));
+            finishChapterOne(playerId, "DISCOVER_FIRST_PLACE");
+        }
+    }
+
+    /** 2장 보리에게 가는 길: 지하철이 아니어도 보리와 이야기하면 도착으로 친다 (1101 #6). */
+    @Transactional
+    public void metBori(UUID playerId) {
+        requireActive(playerId);
+        if (chapter(playerId) != 2 || !"RIDE_TO_BORI".equals(step(playerId))) return;
+        arriveBori(playerId, Map.of("verifiedBy", "npc_dialog"));
+    }
+
+    private void arriveBori(UUID playerId, Map<String, ?> evidence) {
+        completeStep(playerId, 2, "RIDE_TO_BORI", evidence);
+        setStepIf(playerId, 2, "RIDE_TO_BORI", "TRY_DELIVERY");
+    }
+
+    /**
+     * 2장 강남 유나 (1101 #7): 어떻게 왔든 유나와 이야기하면 통과. 예전에는 강남역 장소 발견만 봐서
+     * 유나 앞에서 대화해도 발견 반경 밖이면 넘어가지 않았다.
+     */
+    @Transactional
+    public void metYuna(UUID playerId) {
+        requireActive(playerId);
+        if (chapter(playerId) != 2 || !"MEET_YUNA".equals(step(playerId))) return;
+        completeStep(playerId, 2, "MEET_YUNA", Map.of("verifiedBy", "npc_dialog"));
+        setStepIf(playerId, 2, "MEET_YUNA", "TRY_MINIGAME");
     }
 
     /** 실제 순환 열차의 도착 이벤트. 중복·늦은 전송은 아무 효과가 없다. */
@@ -191,6 +277,11 @@ public class StoryProgressionService {
     public void completedSubwayRide(UUID playerId, String from, String to) {
         requireActive(playerId);
         requireKimssafyTutorial();
+        // 2장 보리에게: 어느 역에서 타든 왕십리역에서 내리면 도착 (1101 #6)
+        if (chapter(playerId) == 2 && "RIDE_TO_BORI".equals(step(playerId))) {
+            if (BORI_STATION.equals(to)) arriveBori(playerId, Map.of("source", "subway", "from", safeEvidence(from), "to", safeEvidence(to)));
+            return;
+        }
         if (chapter(playerId) != 1 || !"SUBWAY_RIDE".equals(step(playerId))) return;
         if (!"cityhall".equals(from) || !"hongdae".equals(to)) return;
         completeStep(playerId, 1, "SUBWAY_RIDE", Map.of(
@@ -444,6 +535,10 @@ public class StoryProgressionService {
             setStepIf(playerId, p.step(), LEGACY_RETURN_STEPS.get(p.step()));
             p = progress(playerId);
         }
+        if (p != null && p.chapter() == 1 && "WALK_TO_HONGDAE".equals(p.step()) && inHongdae(playerId)) {
+            arriveHongdae(playerId, "server_position");
+            p = progress(playerId);
+        }
         if (p != null && p.chapter() == 1 && "RETURN_WITH_DISCOVERY".equals(p.step())) {
             finishChapterOne(playerId, "RETURN_WITH_DISCOVERY");
             p = progress(playerId);
@@ -460,6 +555,12 @@ public class StoryProgressionService {
                 p = progress(playerId);
             }
             Instant since = phaseStartedAt(playerId, 1, p.startedAt());
+            // 보리에게 가는 길: 이번 장에서 이미 배달까지 했으면 도착으로 친다 (보리와 대화 · 왕십리 하차는 이벤트로).
+            // 장소 발견은 시각을 보지 않아 다시 시작한 장에서 예전 발견이 통과시키므로 쓰지 않는다.
+            if ("RIDE_TO_BORI".equals(p.step()) && earnedDeliveryBell(playerId, since)) {
+                arriveBori(playerId, Map.of("verifiedBy", "fruit_delivery_reward"));
+                p = progress(playerId);
+            }
             if ("TRY_DELIVERY".equals(p.step()) && earnedDeliveryBell(playerId, since)) {
                 completeStep(playerId, 2, "TRY_DELIVERY", Map.of("verifiedBy", "fruit_delivery_reward"));
                 setStepIf(playerId, 2, "TRY_DELIVERY", "MEET_YUNA");
@@ -657,7 +758,7 @@ public class StoryProgressionService {
         rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
         rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
         db.sql("""
-                UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='TRY_DELIVERY',
+                UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='RIDE_TO_BORI',
                   consecutive_failures=0,assist_level=0,updated_at=now()
                  WHERE player_id=? AND current_chapter=1 AND current_step=?
                 """).params(playerId, fromStep).update();

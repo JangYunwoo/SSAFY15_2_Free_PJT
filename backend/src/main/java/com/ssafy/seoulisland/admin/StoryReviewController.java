@@ -38,6 +38,7 @@ public class StoryReviewController {
         return review.state(id);
     }
 
+    @AdminWrite("MAIN_STORY_REVIEW_MODE")
     @PutMapping("/api/v1/admin/players/{id}/main-story/review-mode")
     public Map<String, Object> set(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                    @RequestBody(required = false) StoryReviewService.Toggle body, HttpServletRequest request) {

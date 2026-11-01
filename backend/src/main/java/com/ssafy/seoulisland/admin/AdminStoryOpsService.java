@@ -31,9 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminStoryOpsService {
     /** 1~6장의 지금 유효한 단계 순서 (StoryProgressionService 전이와 같다). */
     static final Map<Integer, List<String>> CHAPTER_STEPS = Map.of(
-            1, List.of("ARRIVE_GWANGHWAMUN", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "TALK_TO_LOCAL",
-                    "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE"),
-            2, List.of("TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "FARM_HARVEST",
+            1, List.of("ARRIVE_GWANGHWAMUN", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "WALK_TO_HONGDAE",
+                    "EXPLORE_HONGDAE", "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE"),
+            2, List.of("RIDE_TO_BORI", "TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "FARM_HARVEST",
                     "SELL_AT_BOOTH", "EARN_ACT1_INCOME"),
             3, List.of("WALKING_CHALLENGE", "GET_DRIVING_LICENSE", "RECEIVE_FIRST_VEHICLE", "COMPLETE_FIRST_RACE",
                     "COMPLETE_ITEM_RACE"),
@@ -122,9 +122,7 @@ public class AdminStoryOpsService {
     @Transactional
     public Map<String, Object> move(UUID adminPlayerId, UUID playerId, MoveRequest input, String ip) {
         if (input == null) throw new ApiProblem(400, "INVALID_STORY_MOVE", "옮길 단계를 골라 주세요.");
-        String reason = input.reason() == null ? "" : input.reason().strip();
-        if (reason.isEmpty() || reason.length() > 500)
-            throw new ApiProblem(400, "INVALID_REASON", "작업 사유를 1~500자로 입력해 주세요.");
+        String reason = AdminReason.require(input.reason());
         Relocation r = relocate(playerId, input.chapter(), input.step(), input.act());
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("operation", "MAIN_STORY_MOVE");
@@ -133,6 +131,9 @@ public class AdminStoryOpsService {
         if (r.changed()) {
             audit.record(new AdminAuditLog.Entry(adminPlayerId, "MAIN_STORY_MOVE", "PLAYER", playerId.toString(),
                     reason, payload, null, ip));
+        }
+        if (!r.changed()) {
+            AdminAuditLog.noChange();
         }
         return position(playerId, r.changed());
     }

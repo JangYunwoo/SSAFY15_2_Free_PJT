@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.npc;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -79,6 +80,7 @@ public class NpcAdminController {
      * 6인방 서버 목소리 시험 (4번 작업 2단계): 프로필 speed · pitch 로 MeloTTS wav. 관리자만 · CSRF.
      * 모르는 주민 404 · 80자 넘음 400 · 목소리 서비스가 없거나 실패하면 503 (화면은 브라우저로 듣기만 됨)
      */
+    @AdminWrite(value = "NPC_VOICE_PREVIEW", audited = false)
     @PostMapping("/api/v1/admin/npc/voice-preview")
     public ResponseEntity<byte[]> voicePreview(@CurrentPlayer PlayerPrincipal me, @RequestBody VoicePreviewRequest req) {
         admins.require(me.accountId());
@@ -210,6 +212,7 @@ public class NpcAdminController {
     }
 
     /** 운영 모드 바꾸기 (6단계 kill switch). 관리자만 · CSRF (SecurityConfig /api/v1/admin/**) · 사유 필수 · admin_actions 감사 기록 */
+    @AdminWrite("NPC_CONTROL")
     @PostMapping("/api/v1/admin/npc/control")
     @Transactional
     public Map<String, Object> control(@CurrentPlayer PlayerPrincipal me, @RequestBody ControlRequest req) {
@@ -247,6 +250,7 @@ public class NpcAdminController {
     public record ResolveRequest(String resolution, String reason) {
     }
 
+    @AdminWrite("NPC_REPORT_RESOLVE")
     @PostMapping("/api/v1/admin/npc/reports/{id}/resolve")
     @Transactional
     public Map<String, Object> resolve(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id, @RequestBody ResolveRequest req) {
@@ -264,10 +268,6 @@ public class NpcAdminController {
     }
 
     private static String reason(String reason) {
-        String r = reason == null ? "" : reason.strip();
-        if (r.length() < 2 || r.length() > 200) {
-            throw new ApiProblem(400, "REASON_REQUIRED", "사유를 2~200자로 적어 주세요 (감사 기록).");
-        }
-        return r;
+        return com.ssafy.seoulisland.admin.AdminReason.require(reason);
     }
 }

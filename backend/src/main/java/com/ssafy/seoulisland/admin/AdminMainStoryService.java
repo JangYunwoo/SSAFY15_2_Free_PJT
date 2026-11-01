@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminMainStoryService {
     private static final Map<Integer, String> START_STEPS = Map.of(
             1, "ARRIVE_GWANGHWAMUN",
-            2, "TRY_DELIVERY",
+            2, "RIDE_TO_BORI", // 1101 #6: 2장 첫 단계는 지하철로 보리에게
             3, "FARM_HARVEST",
             4, "CONSULT_REALTOR",
             5, "FULFILL_NPC_COMMISSION",
@@ -253,10 +253,7 @@ public class AdminMainStoryService {
         if (input == null || input.chapter() == null || (!START_STEPS.containsKey(input.chapter()) && input.chapter() != ALL_CLEARED)) {
             throw new ApiProblem(400, "INVALID_STORY_CHAPTER", "재시작 차수는 1~6 중에서 선택해 주세요.");
         }
-        String reason = input.reason() == null ? "" : input.reason().strip();
-        if (reason.isEmpty() || reason.length() > 500) {
-            throw new ApiProblem(400, "INVALID_REASON", "작업 사유를 1~500자로 입력해 주세요.");
-        }
+        String reason = AdminReason.require(input.reason());
 
         Progress before = db.sql("""
                 SELECT story_version,status,current_chapter,current_step,max_reached_chapter,
@@ -319,6 +316,14 @@ public class AdminMainStoryService {
         payload.put("deletedAcknowledgements", deletedAcknowledgements);
         payload.put("deletedCompletionRecords", deletedSteps + deletedAcknowledgements);
         payload.put("restartedAt", restartedAt.toString());
+        Map<String, Object> beforeView = new LinkedHashMap<>();
+        if (before != null) {
+            beforeView.put("status", before.status());
+            beforeView.put("chapter", before.currentChapter());
+            beforeView.put("step", before.currentStep());
+        }
+        payload.put("before", beforeView);
+        payload.put("after", Map.of("chapter", chapter));
         audit.record(new AdminAuditLog.Entry(adminPlayerId, "MAIN_STORY_RESTART", "PLAYER", playerId.toString(),
                 reason, payload, null, ip));
 
@@ -339,10 +344,7 @@ public class AdminMainStoryService {
         if (input == null || input.active() == null) {
             throw new ApiProblem(400, "INVALID_STORY_STATUS", "켜기 · 끄기를 선택해 주세요.");
         }
-        String reason = input.reason() == null ? "" : input.reason().strip();
-        if (reason.isEmpty() || reason.length() > 500) {
-            throw new ApiProblem(400, "INVALID_REASON", "작업 사유를 1~500자로 입력해 주세요.");
-        }
+        String reason = AdminReason.require(input.reason());
         String before = db.sql("SELECT status FROM main_story_progress WHERE player_id=? FOR UPDATE").param(playerId)
                 .query(String.class).optional()
                 .orElseThrow(() -> new ApiProblem(404, "MAIN_STORY_NOT_FOUND", "메인 스토리 진행 기록이 없습니다."));

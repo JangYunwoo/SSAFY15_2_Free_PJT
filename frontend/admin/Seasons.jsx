@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { adminReason } from './adminApi.js';
 
 // ============================================================
 //  레이스 시즌 (F-7): 목록 · 만들기 · 켜기 · 끝내기 (기존 /admin/race-seasons API, 감사 로그는 서버가)
@@ -13,9 +14,13 @@ export default function Seasons({ api }) {
   const [msg, setMsg] = useState('');
   const load = useCallback(() => { api.seasons().then(setData).catch((e) => setMsg(why(e))); }, [api]);
   useEffect(load, [load]);
+  // 켜기 · 끝내기는 사유(2자 이상, 감사 기록)를 받아야 보낸다
   const act = (label, p) => {
-    if (!window.confirm(`${label} 할까요?`)) return;
-    p().then(() => { setMsg(`${label} 했어요.`); load(); }).catch((e) => setMsg(why(e)));
+    const raw = window.prompt(`${label} — 사유 (기록용, 2자 이상)`, '');
+    if (raw === null) return;
+    const reason = adminReason(raw);
+    if (!reason) { setMsg('사유를 2~500자로 써 주세요.'); return; }
+    p(reason).then(() => { setMsg(`${label} 했어요.`); load(); }).catch((e) => setMsg(why(e)));
   };
   if (!data) return <p className="muted">{msg || '불러오는 중…'}</p>;
   return (
@@ -30,8 +35,8 @@ export default function Seasons({ api }) {
               <td>{s.name}</td><td><code>{s.code}</code></td><td><small>{s.tracks}</small></td><td>{s.badge} · 상위 {s.rewardTop}</td>
               <td>{STATUS[s.status] || s.status}</td><td>{when(s.startedAt)} ~ {when(s.endedAt)}</td>
               <td>
-                {s.status === 'SCHEDULED' && <button type="button" onClick={() => act(`'${s.name}' 켜기`, () => api.activateSeason(s.id))}>켜기</button>}
-                {s.status === 'ACTIVE' && <button type="button" onClick={() => act(`'${s.name}' 끝내고 순위 확정`, () => api.endSeason(s.id))}>끝내기</button>}
+                {s.status === 'SCHEDULED' && <button type="button" onClick={() => act(`'${s.name}' 켜기`, (reason) => api.activateSeason(s.id, reason))}>켜기</button>}
+                {s.status === 'ACTIVE' && <button type="button" onClick={() => act(`'${s.name}' 끝내고 순위 확정`, (reason) => api.endSeason(s.id, reason))}>끝내기</button>}
               </td>
             </tr>
           ))}
@@ -43,13 +48,15 @@ export default function Seasons({ api }) {
 }
 
 function SeasonForm({ api, tracks, onDone }) {
-  const [f, setF] = useState({ code: '', name: '', tracks: [], badgeCode: '', badgeLabel: '', badgeEmoji: '🏁', rewardTop: '10' });
+  const [f, setF] = useState({ code: '', name: '', tracks: [], badgeCode: '', badgeLabel: '', badgeEmoji: '🏁', rewardTop: '10', reason: '' });
+  const reason = adminReason(f.reason);
   const [msg, setMsg] = useState('');
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const toggle = (id) => setF((x) => ({ ...x, tracks: x.tracks.includes(id) ? x.tracks.filter((t) => t !== id) : [...x.tracks, id] }));
   const submit = (e) => {
     e.preventDefault();
-    api.createSeason({ ...f, rewardTop: Number(f.rewardTop) || 10 })
+    if (!reason) return;
+    api.createSeason({ ...f, reason, rewardTop: Number(f.rewardTop) || 10 })
       .then(() => { setMsg('만들었어요 (켜기 전)'); onDone(); }).catch((err) => setMsg(why(err)));
   };
   return (
@@ -66,7 +73,8 @@ function SeasonForm({ api, tracks, onDone }) {
         <input type="number" min="1" placeholder="보상 상위" value={f.rewardTop} onChange={set('rewardTop')} />
       </div>
       <div className="row">{tracks.map((t) => <label key={t.id} className="check"><input type="checkbox" checked={f.tracks.includes(t.id)} onChange={() => toggle(t.id)} /> {t.name}</label>)}</div>
-      <button type="submit">만들기</button>
+      <input placeholder="사유 (기록용, 2자 이상)" value={f.reason} onChange={set('reason')} maxLength={500} />
+      <button type="submit" disabled={!reason}>만들기</button>
       {msg && <p className="muted">{msg}</p>}
     </form>
   );

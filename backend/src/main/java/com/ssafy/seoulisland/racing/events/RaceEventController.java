@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 
@@ -21,8 +22,8 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
  * GET  /api/v1/race-seasons/current          켜진 시즌 · 상위 10 · 내 순위
  * GET  /api/v1/race-seasons/{id}/results     끝난 시즌 최종 순위 (보존)
  * GET  /api/v1/me/race-badges                내 시즌 배지
- * POST /api/v1/admin/race-seasons            시즌 만들기 (운영자)
- * POST /api/v1/admin/race-seasons/{id}/activate · /end
+ * POST /api/v1/admin/race-seasons            시즌 만들기 (운영자, reason 2~500자)
+ * POST /api/v1/admin/race-seasons/{id}/activate · /end  {reason}
  * </pre>
  */
 @RestController
@@ -52,22 +53,27 @@ public class RaceEventController {
     @GetMapping("/api/v1/me/race-badges")
     Map<String, Object> badges(@CurrentPlayer PlayerPrincipal me) { return Map.of("badges", seasons.badges(me.playerId())); }
 
+    @AdminWrite("RACE_SEASON_CREATE")
     @PostMapping("/api/v1/admin/race-seasons")
     Map<String, Object> create(@CurrentPlayer PlayerPrincipal me, @RequestBody RaceSeasonService.CreateSeason body) {
         admins.require(me.accountId());
         return seasons.create(me.accountId(), body);
     }
 
+    @AdminWrite("RACE_SEASON_ACTIVATE")
     @PostMapping("/api/v1/admin/race-seasons/{id}/activate")
-    Map<String, Object> activate(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+    Map<String, Object> activate(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                 @RequestBody(required = false) RaceSeasonService.Reason body) {
         admins.require(me.accountId());
-        return seasons.activate(me.accountId(), id);
+        return seasons.activate(me.accountId(), id, body);
     }
 
+    @AdminWrite("RACE_SEASON_END")
     @PostMapping("/api/v1/admin/race-seasons/{id}/end")
-    Map<String, Object> end(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+    Map<String, Object> end(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                            @RequestBody(required = false) RaceSeasonService.Reason body) {
         admins.require(me.accountId());
-        return seasons.end(me.accountId(), id);
+        return seasons.end(me.accountId(), id, body);
     }
 
 }

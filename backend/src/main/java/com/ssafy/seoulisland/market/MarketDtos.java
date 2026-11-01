@@ -16,5 +16,5 @@ public final class MarketDtos {
             @Pattern(regexp="#[0-9a-fA-F]{6}") String shirt) { @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key,Object value) { throw new IllegalArgumentException("알 수 없는 필드: "+key); } }
     public record Report(@NotNull UUID designVersionId, @NotBlank @Size(max=1000) String reason) { @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key,Object value) { throw new IllegalArgumentException("알 수 없는 필드: "+key); } }
     public record Moderate(@NotNull ModerationStatus status, @NotBlank @Size(max=1000) String reason, UUID reportId) { @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key,Object value) { throw new IllegalArgumentException("알 수 없는 필드: "+key); } }
-    public record ProvisionTarget(@NotBlank @Size(max=60) String templateId) { @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key,Object value) { throw new IllegalArgumentException("알 수 없는 필드: "+key); } }
+    public record ProvisionTarget(@NotBlank @Size(max=60) String templateId, String reason) { @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key,Object value) { throw new IllegalArgumentException("알 수 없는 필드: "+key); } }
 }

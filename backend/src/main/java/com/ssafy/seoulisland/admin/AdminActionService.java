@@ -143,7 +143,7 @@ public class AdminActionService {
         }
         String message = "운영팀이 섬에서 잠깐 내보냈어요" + (shown == null ? "" : " · " + shown) + ". 다시 들어올 수 있어요.";
         audit.record(new AdminAuditLog.Entry(admin, "PLAYER_KICK", "PLAYER", target.toString(), reason,
-                Map.of("message", message), null, ip));
+                Map.of("message", message, "before", Map.of("online", true), "after", Map.of("online", false)), null, ip));
         int n = live.kick(target, message);
         return Map.of("playerId", target, "kicked", n);
     }
@@ -169,6 +169,7 @@ public class AdminActionService {
         String before = db.sql("SELECT nickname FROM players WHERE id = ? FOR UPDATE").param(target).query(String.class)
                 .optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
         if (after.equals(before)) {
+            AdminAuditLog.noChange();
             return Map.of("playerId", target, "nickname", before, "changed", false);
         }
         boolean taken = db.sql("SELECT EXISTS(SELECT 1 FROM players WHERE nickname = ? AND id <> ?)")
@@ -202,6 +203,7 @@ public class AdminActionService {
         for (int len = 6; len <= 16 && after == null; len += 2) {
             String candidate = "주민" + hex.substring(0, len);
             if (candidate.equals(before)) {
+                AdminAuditLog.noChange();
                 return Map.of("playerId", target, "nickname", before, "changed", false);
             }
             boolean taken = db.sql("SELECT EXISTS(SELECT 1 FROM players WHERE nickname = ?)").param(candidate)
@@ -318,9 +320,6 @@ public class AdminActionService {
     }
 
     private static String reason(String reason) {
-        if (reason == null || reason.isBlank() || reason.length() > 500) {
-            throw new ApiProblem(400, "INVALID_REQUEST", "사유(500자 이내)를 넣어 주세요.");
-        }
-        return reason.strip();
+        return AdminReason.require(reason);
     }
 }

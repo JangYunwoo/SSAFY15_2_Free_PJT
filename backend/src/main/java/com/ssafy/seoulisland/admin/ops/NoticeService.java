@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.admin.ops;
 
 import com.ssafy.seoulisland.admin.AdminAuditLog;
+import com.ssafy.seoulisland.admin.AdminReason;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.island.IslandBroadcast;
 import com.ssafy.seoulisland.mvp.ApiProblem;
@@ -82,7 +83,9 @@ public class NoticeService {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """).params(id, kind, in.title().strip(), in.body() == null ? "" : in.body().strip(), Timestamp.from(starts),
                 ends == null ? null : Timestamp.from(ends), now_ ? Timestamp.from(now) : null, admin).update();
-        audit.record(admin, "ANNOUNCE", "ANNOUNCEMENT", id, kind + ": " + in.title().strip(), Map.of("kind", kind));
+        String bodyText = in.body() == null ? "" : in.body().strip();
+        audit.record(admin, "ANNOUNCE", "ANNOUNCEMENT", id, kind + ": " + in.title().strip(), Map.of("kind", kind,
+                "after", Map.of("title", in.title().strip(), "body", bodyText.length() > 100 ? bodyText.substring(0, 100) : bodyText)));
         Map<String, Object> view = announcement(id);
         if (now_) {
             events.publishEvent(new IslandBroadcast(kind.equals("TOAST")
@@ -92,13 +95,18 @@ public class NoticeService {
         return view;
     }
 
+    /** 공지 내리기 · 점검 끝 사유 (2~500자, 9번 2-b) */
+    public record Reason(String reason) {}
+
     @Transactional
-    public Map<String, Object> cancel(UUID admin, UUID id) {
+    public Map<String, Object> cancel(UUID admin, UUID id, Reason in) {
+        String reason = AdminReason.require(in == null ? null : in.reason());
         int n = db.sql("UPDATE announcements SET cancelled_at = now() WHERE id = ? AND cancelled_at IS NULL").param(id).update();
         if (n == 0) {
             throw new ApiProblem(404, "NOT_FOUND", "내릴 공지가 없어요.");
         }
-        audit.record(admin, "ANNOUNCE_CANCEL", "ANNOUNCEMENT", id, "공지 내리기", Map.of());
+        audit.record(admin, "ANNOUNCE_CANCEL", "ANNOUNCEMENT", id, reason,
+                Map.of("before", Map.of("cancelled", false), "after", Map.of("cancelled", true)));
         Map<String, Object> view = announcement(id);
         if ("BANNER".equals(view.get("kind"))) {
             events.publishEvent(new IslandBroadcast(Map.of("t", "banner", "banner", Map.of("id", id, "cancelled", true))));
@@ -163,13 +171,15 @@ public class NoticeService {
     }
 
     @Transactional
-    public Map<String, Object> endMaintenance(UUID admin, UUID id) {
+    public Map<String, Object> endMaintenance(UUID admin, UUID id, Reason in) {
+        String reason = AdminReason.require(in == null ? null : in.reason());
         int n = db.sql("UPDATE maintenance_windows SET ended_at = now(), ended_by = ? WHERE id = ? AND ended_at IS NULL")
                 .params(admin, id).update();
         if (n == 0) {
             throw new ApiProblem(404, "NOT_FOUND", "끝낼 점검이 없어요.");
         }
-        audit.record(admin, "MAINTENANCE_END", "MAINTENANCE", id, "점검 끝", Map.of());
+        audit.record(admin, "MAINTENANCE_END", "MAINTENANCE", id, reason,
+                Map.of("before", Map.of("ended", false), "after", Map.of("ended", true)));
         events.publishEvent(new IslandBroadcast(Map.of("t", "maintenance", "maintenance", Map.of("active", false))));
         return maintenance(id);
     }

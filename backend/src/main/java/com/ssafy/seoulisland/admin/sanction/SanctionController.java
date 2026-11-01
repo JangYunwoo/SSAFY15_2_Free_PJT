@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.sanction;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
@@ -37,6 +38,7 @@ public class SanctionController {
         return Map.of("sanctions", sanctions.history(id));
     }
 
+    @AdminWrite("SANCTION_ISSUE")
     @PostMapping("/api/v1/admin/players/{id}/sanctions")
     public Map<String, Object> issue(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                      @RequestBody SanctionService.Issue body) {
@@ -46,6 +48,7 @@ public class SanctionController {
 
     public record Revoke(String reason) {}
 
+    @AdminWrite("SANCTION_REVOKE")
     @PostMapping("/api/v1/admin/sanctions/{id}/revoke")
     public Map<String, Object> revoke(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id, @RequestBody Revoke body) {
         admins.require(me.accountId());

@@ -77,8 +77,8 @@ class AdminProgressionServicePostgresTest {
         assertThat(down.get("after")).isEqualTo(Map.of("xp", 0, "level", 1));
         assertThat(db.sql("SELECT count(*) FROM admin_actions WHERE admin_player_id=? AND action='GAME_XP_ADJUST' AND target_id=?")
                 .params(operator, me.toString()).query(Integer.class).single()).isEqualTo(2);
-        assertThatThrownBy(() -> admin.adjust(operator, me, "garden", 10, " ")).isInstanceOf(ApiProblem.class);
-        assertThatThrownBy(() -> admin.adjust(operator, me, "nope", 10, "x")).isInstanceOf(ApiProblem.class);
+        assertThatThrownBy(() -> admin.adjust(operator, me, "garden", 10, " ")).isInstanceOf(com.ssafy.seoulisland.global.error.ApiV1Exception.class);
+        assertThatThrownBy(() -> admin.adjust(operator, me, "nope", 10, "없는 게임")).isInstanceOf(ApiProblem.class);
         @SuppressWarnings("unchecked")
         var ledger = (List<Map<String, Object>>) admin.ledger(me, 10).get("ledger");
         assertThat(ledger).singleElement().satisfies(r -> assertThat(r.get("sourceType")).isEqualTo("ADMIN"));

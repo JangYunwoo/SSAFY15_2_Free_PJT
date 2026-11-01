@@ -3,6 +3,7 @@ import { call } from '../src/api/v1.js';
 import CHECKLIST from '../../docs/qa/checklist.json' with { type: 'json' };
 import { CATEGORY_LABEL, gitlabIssueText } from './gitlabIssue.js';
 import { ticketDetailNeedsCloseConfirmation } from './qaBoardUx.js';
+import { adminReason } from './adminApi.js';
 
 // ============================================================
 //  🐞 QA 보드 · ✅ QA 체크리스트 (docs/designs/server-scale-and-admin.md F-1, admin-console.md §2)
@@ -138,6 +139,8 @@ function AutoFix({ id, t, onDone, onDraftChange }) {
   const sent = t.notes.some((n) => n.body.startsWith('🤖 자동 작업 맡김'));
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(AUTOFIX_TEMPLATE);
+  const [reasonText, setReasonText] = useState('');
+  const reason = adminReason(reasonText);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const dirty = open && text !== AUTOFIX_TEMPLATE;
@@ -147,9 +150,10 @@ function AutoFix({ id, t, onDone, onDraftChange }) {
   }, [dirty, onDraftChange]);
   const submit = (e) => {
     e.preventDefault();
+    if (!reason) return;
     if (!window.confirm('이 지시대로 자동 작업에 맡길까요? 켜 둔 팀원 PC 가 고쳐서 MR 을 만들고, 사람이 보고 머지해요.')) return;
     setBusy(true); setError('');
-    call('POST', `/admin/tickets/${id}/auto-fix`, { instruction: text.trim() })
+    call('POST', `/admin/tickets/${id}/auto-fix`, { instruction: text.trim(), reason })
       .then((r) => { setOpen(false); onDone(r); }).catch((err) => setError(why(err))).finally(() => setBusy(false));
   };
   if (!open) {
@@ -165,9 +169,10 @@ function AutoFix({ id, t, onDone, onDraftChange }) {
       <h3>🤖 자동 작업 지시</h3>
       <p className="muted">어떻게 고칠지 써 주세요. 일꾼은 이 지시만 따르고, 신고 내용은 참고 설명으로만 봐요.</p>
       <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} />
+      <input placeholder="맡기는 사유 (감사 기록, 2자 이상)" value={reasonText} onChange={(e) => setReasonText(e.target.value)} maxLength={500} />
       {error && <p className="error">{error}</p>}
       <div className="row">
-        <button type="submit" disabled={busy || text.trim().length < 10}>확인 · 맡기기</button>
+        <button type="submit" disabled={busy || text.trim().length < 10 || !reason}>확인 · 맡기기</button>
         <button type="button" className="ghost" onClick={() => setOpen(false)}>취소</button>
       </div>
     </form>

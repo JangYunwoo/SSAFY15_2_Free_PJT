@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.generation.admin;
 
+import com.ssafy.seoulisland.admin.AdminReason;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -245,6 +246,9 @@ public class AdminGenerationService {
                     Map.of("jobId", String.valueOf(asset.get("generation_job_id")),
                             "ownerPlayerId", String.valueOf(asset.get("owner_player_id"))), null, requestIp));
         }
+        if (!changed) {
+            AdminAuditLog.noChange();
+        }
         return Map.of("assetId", ownedAssetId, "disabled", disable, "changed", changed);
     }
 
@@ -283,10 +287,7 @@ public class AdminGenerationService {
     }
 
     private static String reason(Reason reason) {
-        if (reason == null || reason.reason() == null || reason.reason().isBlank()) {
-            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "사유를 적어 주세요.");
-        }
-        return reason.reason().trim();
+        return AdminReason.require(reason == null ? null : reason.reason());
     }
 
     private static UUID uuidOrNull(String value) {
