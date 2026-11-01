@@ -48,8 +48,7 @@ test('저장소를 못 쓰면 자동 반복 노출 없이 실패한다', () => {
 test('안내는 그리기 · 내 차 두 탭과 등급별 5대 · 다시 보기를 설명한다', () => {
   const steps = tutorialSteps();
   assert.deepEqual(steps.map((step) => step.id), ['garage', 'choose']);
-  const content = steps.flatMap((step) => [step.title, ...step.lines]).join('
-');
+  const content = steps.flatMap((step) => [step.title, ...step.lines]).join(' ');
   for (const phrase of ['그리기', '내 차', '자동차', '탈것', '5대', 'G 키', 'V 키', 'E 키', '매장 안내']) assert.match(content, new RegExp(phrase));
   for (const removed of ['꾸미기', '성능 상점', 'AI로 새 자동차']) assert.doesNotMatch(content, new RegExp(removed));
 });
