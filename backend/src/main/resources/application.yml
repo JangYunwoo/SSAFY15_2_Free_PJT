@@ -268,6 +268,10 @@ app:
     zone: ${LOTTERY_ZONE:Asia/Seoul}
     round-minutes: ${LOTTERY_ROUND_MINUTES:1440}
     draw-check-ms: ${LOTTERY_DRAW_CHECK_MS:10000}
+  # 부동산 판매 견적 기준 (11번 D1). CURRENT = 지금 매물 값(기본 · 예전 동작) · MIN_PURCHASE = min(지금 값, 산 값)
+  # 가격을 올리는 Flyway 전에 MIN_PURCHASE 로 켜야 기존 보유자가 팔아서 차익을 못 낸다 (영향 계정 수는 11번 문서 4-a 쿼리)
+  property:
+    sell-basis: ${PROPERTY_SELL_BASIS:CURRENT}
   # 동글스울 은행 대출. 하루 길이(분)로 이자·기한·압류 시각을 센다. 개발 중 빨리 보려면 LOAN_DAY_MINUTES=1 처럼 줄인다
   loan:
     day-minutes: ${LOAN_DAY_MINUTES:1440}
