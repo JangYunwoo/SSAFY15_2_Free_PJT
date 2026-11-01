@@ -86,10 +86,14 @@ public class FishingMarketService {
         static final CastRequest NONE = new CastRequest(null, null, null, null);
     }
 
+    /** 끌어올리기 요청 (1101 #9): "!" 뒤 누른 횟수 · "!" 부터 마지막 연타까지 걸린 시간(ms). 서버가 등급 표로 다시 검증한다. */
+    public record HookResult(Integer presses, Integer hookMs) {}
+
     private record Species(String code, String name, int minCm, int maxCm, long basePrice,
                            BigDecimal divisor, int weight, double difficulty, String color) {}
     private record Catch(UUID id, String code, String name, int lengthCm, long basePrice,
-                         BigDecimal divisor, String color, Instant caughtAt, Long storedPrice, String grade, String sizeClass) {
+                         BigDecimal divisor, String color, Instant caughtAt, Long storedPrice, String grade, String sizeClass,
+                         String shape) {
         /** v2 는 잡을 때 정해 둔 판매가, v1(예전 행)은 기준가 + 길이/n */
         long price() {
             return storedPrice != null ? storedPrice : FishPricing.price(basePrice, lengthCm, divisor);
@@ -135,29 +139,54 @@ public class FishingMarketService {
             db.sql("INSERT INTO sea_fish_catches(id,player_id,species_code,length_cm) VALUES(?,?,?,?)")
                     .params(id, player, selected.code(), length).update();
             // 낚아 올리기 전에는 어종·길이를 공개하지 않는다.
-            return Map.of("castId", id, "difficulty", selected.difficulty());
+            FishingRules.Hook hook = FishingRules.hook(null, selected.difficulty());
+            return Map.of("castId", id, "difficulty", selected.difficulty(),
+                    "hook", Map.of("presses", hook.presses(), "windowMs", hook.windowMs()));
         });
     }
 
     @Transactional
     public BusinessOperations.Result claim(PlayerPrincipal me, UUID castId, String key) {
+        return claim(me, castId, key, null);
+    }
+
+    /**
+     * hook = 필드 낚시 "!" 연타 결과 (없으면 예전 릴 감기 기준: 입질 + MIN_REEL_SECONDS).
+     * 연타 결과가 있으면 등급 표(FishingRules.hook)로 불가능한 값을 거절하고, 입질 시각 + 연타 시간보다 빨리 · 너무 늦게 오면 거절한다.
+     */
+    @Transactional
+    public BusinessOperations.Result claim(PlayerPrincipal me, UUID castId, String key, HookResult hook) {
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_CLAIM", key, "claim:v1:" + castId, 201, operation -> {
-            // 일회성·최소 소요 시간 검사. 현재는 클라이언트의 릴 조작 실력까지 서버가 재현하지는 않는다.
-            // 4초: 화면에서 가장 빨리 낚아도 던진 뒤 입질(1.3초~) · 릴 감기(3.5초~)가 걸린다.
+            // 일회성·최소 소요 시간 검사.
             // 가장 최근에 던진 것만 낚을 수 있다 — 여러 번 던져 두고 한꺼번에 끌어올리지 못하게.
             UUID trip = db.sql("SELECT trip_id FROM sea_fish_catches WHERE id=? AND player_id=?").params(castId, player)
                     .query((rs, i) -> rs.getObject(1, UUID.class)).optional().orElse(null);
             if (trip != null && boats != null) boats.checkStillAboard(player, castId, island.fishingPose(me.accountId()));
-            // v2: 서버가 정한 입질 시각(bite_at) + 가장 빠른 릴 감기(MIN_REEL_SECONDS)보다 빨리 오면 거절 (너무 빠른 성공)
+            // 예전 릴 감기: v1 은 던진 뒤 4초, v2 는 서버가 정한 입질 시각(bite_at) + MIN_REEL_SECONDS
+            double v1Min = 4, minAfterBite = MIN_REEL_SECONDS, maxAfterBite = 300;
+            if (hook != null) {
+                FishingRules.Hook need = db.sql("""
+                        SELECT c.grade,s.difficulty FROM sea_fish_catches c JOIN fish_species s ON s.code=c.species_code
+                        WHERE c.id=? AND c.player_id=?
+                        """).params(castId, player)
+                        .query((rs, i) -> FishingRules.hook(rs.getString("grade"), rs.getDouble("difficulty"))).optional()
+                        .orElseThrow(() -> new ApiProblem(409, "FISH_CAST_INVALID", "이번 낚시 기록을 확인할 수 없어요. 다시 던져 주세요."));
+                if (!need.accepts(hook.presses(), hook.hookMs()))
+                    throw new ApiProblem(400, "FISH_HOOK_INVALID", "연타 기록을 확인할 수 없어요. 다시 던져 주세요.");
+                minAfterBite = Math.max(0, hook.hookMs() / 1000.0 - HOOK_LATENCY_SLACK_SECONDS);
+                maxAfterBite = need.windowMs() / 1000.0 + HOOK_LATE_SECONDS;
+                v1Min = V1_MIN_WAIT_SECONDS + minAfterBite;
+            }
             int changed = db.sql("""
                     UPDATE sea_fish_catches c SET status='OWNED',caught_at=now()
                     WHERE c.id=? AND c.player_id=? AND c.status='CASTING'
-                      AND ((c.bite_at IS NULL AND c.cast_at <= now() - interval '4 seconds')
-                        OR (c.bite_at IS NOT NULL AND c.bite_at <= now() - make_interval(secs => ?)))
+                      AND ((c.bite_at IS NULL AND c.cast_at <= now() - make_interval(secs => ?))
+                        OR (c.bite_at IS NOT NULL AND c.bite_at <= now() - make_interval(secs => ?)
+                            AND c.bite_at >= now() - make_interval(secs => ?)))
                       AND c.cast_at >= now() - interval '5 minutes'
                       AND NOT EXISTS (SELECT 1 FROM sea_fish_catches n WHERE n.player_id=c.player_id AND n.cast_at > c.cast_at)
-                    """).params(castId, player, MIN_REEL_SECONDS).update();
+                    """).params(castId, player, v1Min, minAfterBite, maxAfterBite).update();
             if (changed != 1) throw new ApiProblem(409, "FISH_CAST_INVALID", "이번 낚시 기록을 확인할 수 없어요. 다시 던져 주세요.");
             Catch fish = owned(player, castId);
             boolean rare = fish.grade() != null ? (fish.grade().equals("S") || fish.grade().equals("S+"))
@@ -169,6 +198,7 @@ public class FishingMarketService {
             out.put("name", fish.name());
             out.put("lengthCm", fish.lengthCm());
             out.put("color", fish.color());
+            out.put("shape", fish.shape());
             out.put("salePrice", fish.price());
             if (fish.grade() != null) {
                 out.put("grade", fish.grade());
@@ -193,6 +223,7 @@ public class FishingMarketService {
                     m.put("name", fish.name());
                     m.put("lengthCm", fish.lengthCm());
                     m.put("color", fish.color());
+                    m.put("shape", fish.shape());
                     m.put("caughtAt", fish.caughtAt());
                     m.put("salePrice", fish.price());
                     if (fish.grade() != null) {
@@ -288,13 +319,20 @@ public class FishingMarketService {
         return new Catch(rs.getObject("id", UUID.class), rs.getString("species_code"), rs.getString("name"),
                 rs.getInt("length_cm"), rs.getLong("base_price"), rs.getBigDecimal("cm_divisor"),
                 rs.getString("color"), rs.getObject("caught_at", OffsetDateTime.class).toInstant(),
-                rs.getObject("sale_price") == null ? null : rs.getLong("sale_price"), rs.getString("grade"), rs.getString("size_class"));
+                rs.getObject("sale_price") == null ? null : rs.getLong("sale_price"), rs.getString("grade"), rs.getString("size_class"),
+                rs.getString("shape"));
     }
 
     private static final String CATCH_COLUMNS =
-            "f.id,f.species_code,s.name,f.length_cm,s.base_price,s.cm_divisor,s.color,f.caught_at,f.sale_price,f.grade,f.size_class";
+            "f.id,f.species_code,s.name,f.length_cm,s.base_price,s.cm_divisor,s.color,f.caught_at,f.sale_price,f.grade,f.size_class,s.shape";
     /** 입질 뒤 가장 빨리 낚아도 걸리는 릴 감기 시간 (진행도 0.3 → 1, 초당 0.2 = 3.5초, 지연 여유 0.5초) */
     static final double MIN_REEL_SECONDS = 3.0;
+    /** 연타 판정: 화면의 입질은 서버 bite_at 보다 응답 지연만큼 먼저 올 수 있다 — 그만큼 여유 */
+    static final double HOOK_LATENCY_SLACK_SECONDS = 0.4;
+    /** 연타 판정: 제한 시간이 끝난 뒤에도 이만큼까지는 (네트워크 지연) 받아 준다 */
+    static final double HOOK_LATE_SECONDS = 12;
+    /** v1(서버 입질 시각 없음) 화면 대기의 최소값 (1.3초) */
+    static final double V1_MIN_WAIT_SECONDS = 1.3;
 
     // ------------------------------------------------------------------ v2 (FISHING_V2)
 
@@ -331,6 +369,8 @@ public class FishingMarketService {
             out.put("castId", id);
             out.put("difficulty", draw.species().difficulty());
             out.put("biteInMs", Math.round(bite * 1000));
+            FishingRules.Hook hook = FishingRules.hook(draw.species().grade(), draw.species().difficulty());
+            out.put("hook", Map.of("presses", hook.presses(), "windowMs", hook.windowMs()));
             out.put("zone", spot.zone().code());
             out.put("access", spot.access().name());
             out.put("ruleVersion", FishingRules.RULE_VERSION);

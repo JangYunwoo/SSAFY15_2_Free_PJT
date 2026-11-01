@@ -77,6 +77,37 @@ public final class FishingRules {
         return access == Access.SHORE ? new double[] {4, 10} : new double[] {3.5, 9};
     }
 
+    /** 사람이 낼 수 있는 가장 빠른 연타 (초당). 이보다 빠른 연타 결과는 거절한다. */
+    public static final double MAX_MASH_PER_SECOND = 16;
+
+    /**
+     * 필드 낚시 "!" 연타 (1101 #9): 진짜 입질 뒤 windowMs 안에 presses 번 눌러야 낚인다. 등급이 높을수록 많이 · 조금 길게.
+     * 화면(frontend/src/game/fishingBite.js HOOK_BY_GRADE)과 같은 표여야 한다.
+     */
+    public record Hook(int presses, int windowMs) {
+        /** 가장 빨리 눌러도 걸리는 시간 (ms) — 첫 번째는 "!" 직후, 나머지는 MAX_MASH_PER_SECOND 간격 */
+        public long fastestMs() { return Math.round((presses - 1) * 1000 / MAX_MASH_PER_SECOND); }
+
+        /** 화면이 보낸 연타 결과가 가능한 값인지: 필요 횟수 이상 · 사람 속도 이하 · 시간 안 */
+        public boolean accepts(Integer pressed, Integer hookMs) {
+            if (pressed == null || hookMs == null) return false;
+            if (pressed < presses || hookMs < fastestMs() || hookMs > windowMs + 150) return false;
+            return pressed <= 1 + Math.floor(hookMs * MAX_MASH_PER_SECOND / 1000.0);
+        }
+    }
+
+    /** 등급별 연타 표. 등급이 없는 예전(v1) 물고기는 난이도로 4~9번. */
+    public static Hook hook(String grade, double difficulty) {
+        if (grade == null) return new Hook(4 + (int) Math.round(Math.max(0, Math.min(1, difficulty)) * 5), 2400);
+        return switch (grade) {
+            case "S+" -> new Hook(16, 3000);
+            case "S" -> new Hook(12, 2800);
+            case "A" -> new Hook(9, 2600);
+            case "B" -> new Hook(6, 2400);
+            default -> new Hook(4, 2200);
+        };
+    }
+
     public record Species(String code, String name, String grade, int rank, String water, Set<String> zones, Access minAccess,
             int minCm, int maxCm, int weight, double difficulty, long price, boolean visible, String color,
             double night, Map<String, Double> seasons, Set<String> baits) {
