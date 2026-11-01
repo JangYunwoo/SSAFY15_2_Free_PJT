@@ -16,7 +16,10 @@ import { ACTOR } from './seoulMap.js';
 import { projectLine, resample, smooth } from './pathLine.js';
 
 export const STRIDE = ACTOR * TRAVEL_SCALE;
-export const CAR_NAV = { snap: 6, arrive: 3, offRoute: 6, rerouteEvery: 1.5, stuckStop: 6 };
+// roadFallback: 목적지 근처(snap)에 차가 설 칸이 없으면 이 반경 안 가장 가까운 도로까지 차로 → 내려서 걷기 (1101 #14)
+export const CAR_NAV = { snap: 6, arrive: 3, offRoute: 6, rerouteEvery: 1.5, stuckStop: 6, roadFallback: 30 };
+/** 차 길 안내 화살표: 걷기보다 크고 간격이 넓다 (차 속도에서도 읽히게) */
+export const CAR_GUIDE_ARROWS = Object.freeze({ scale: 1.8, spacing: 2.2 });
 
 const K = (x, z) => Math.floor(z + HZ) * NX + Math.floor(x + HX);
 const C = (k) => ({ x: (k % NX) + 0.5 - HX, z: Math.floor(k / NX) + 0.5 - HZ });
@@ -50,12 +53,12 @@ export function driveCost(map, plan) {
  *  칸 중심에서 반경 0.8(차 반 길이 + 여유)이 canDrive 로 비어 있어야 그 칸을 지난다
  *  start/goal: 근처(CAR_NAV.snap 칸) 에 차가 설 수 있는 칸이 없음
  */
-export function buildDriveRoute(map, from, to, { snap = CAR_NAV.snap, canDrive = null } = {}) {
+export function buildDriveRoute(map, from, to, { snap = CAR_NAV.snap, goalSnap = snap, canDrive = null } = {}) {
   const plan = map.transport, { land, stream } = masksOf(map);
   // canDrive: 섬의 실제 차 이동 판정(world.canDrive — 건물 · 명소 · 소품 충돌까지). 없으면 지도 땅 판정만
   const ok = canDrive ?? ((x, z, r) => surfacePassable(map, land, stream, x, z, r, true));
   const valid = (k) => k >= 0 && k < map.tile.length && isDrivableTile(map, plan, k) && ok(C(k).x, C(k).z, 0.8);
-  const near = ({ x, z }) => {
+  const near = ({ x, z }, snap) => {
     let best = null, bd = Infinity;
     for (let dz = -snap; dz <= snap; dz++) for (let dx = -snap; dx <= snap; dx++) {
       const d = dx * dx + dz * dz;
@@ -66,7 +69,7 @@ export function buildDriveRoute(map, from, to, { snap = CAR_NAV.snap, canDrive =
     return best;
   };
   if (!Number.isFinite(from?.x) || !Number.isFinite(to?.x)) return { ok: false, reason: 'goal' };
-  const a = near(from), b = near(to);
+  const a = near(from, snap), b = near(to, goalSnap);
   if (a == null) return { ok: false, reason: 'start' };
   if (b == null) return { ok: false, reason: 'goal' };
   const tiles = a === b ? [a] : gridPath(valid, driveCost(map, plan), a, b);
@@ -147,15 +150,20 @@ export function createCarNavigator({ route, draw, clear }) {
   return {
     get current() { return current; },
     start(pos, place, { straight = false } = {}) {
-      const r = find(pos, place, straight);
+      let r = find(pos, place, straight), partial = false;
+      // 차로 못 가는 목적지(근처에 차가 설 칸이 없음): 가장 가까운 도로까지 차로, 거기서 내려서 걷기 (1101 #14)
+      if (!r.ok && r.reason === 'goal' && !straight) {
+        const road = route(pos, place, { goalSnap: CAR_NAV.roadFallback });
+        if (road.ok) { r = road; partial = true; }
+      }
       if (!r.ok) return r;
-      current = { mode: 'car', place, straight, points: r.points, path: r.points, length: r.length, automatic: false, rerouteT: 0, driver: createAutoDriver(r) };
+      current = { mode: 'car', place, straight, partial, points: r.points, path: r.points, length: r.length, automatic: false, rerouteT: 0, driver: createAutoDriver(r) };
       draw(r.points);
       return { ok: true, navigation: current };
     },
     reroute(pos) {
       if (!current) return null;
-      const r = find(pos, current.place, current.straight);
+      const r = current.partial ? route(pos, current.place, { goalSnap: CAR_NAV.roadFallback }) : find(pos, current.place, current.straight);
       if (!r.ok) return null;
       Object.assign(current, { points: r.points, path: r.points, length: r.length, rerouteT: 0, driver: createAutoDriver(r) });
       draw(r.points);
