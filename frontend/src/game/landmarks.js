@@ -13,6 +13,7 @@ import { buildHongdaePlayground } from './hongdaePlayground.js';
 import { buildInfoBooth } from './plazaInfoBooth.js';
 import { buildGwanghwamunPlaza, flowerBed as plazaFlowerBed, bedFence as plazaBedFence } from './gwanghwamunPlaza.js';
 import { buildCityHall } from './cityHall.js';
+import { buildDdp } from './ddpBuilding.js';
 import { buildKaraoke, buildClawShop } from './hongdaeShops.js';
 import { LANDMARK_SITES } from '../data/landmarkSites.js';
 import { giraffeGeometry } from './animalModels.js';
@@ -347,59 +348,15 @@ const B = {
     void colC;
     sign('청계광장', '청계광장 (종로구)', ['청계천이 시작되는 청계광장이에요.\n광화문광장 앞 물길이 이 앞을 지나 동쪽으로 흘러요.', '광장 안내소에서 길을 묻는 여행자들을 도와줄 수 있어요.', '청계천은 동쪽으로 흘러\n중랑천까지 이어져요.'], -4.3, 0, -Math.PI / 2);
   },
-  ddp({ M, col, sign, add, world, l, s }) {
-    ddpGarden({ M, add, world, l, s }); // 양옆 LED 장미 정원 (밤에 빛남) + DDP 글씨 조형 (landmarkDetails.js)
+  ddp({ M, colC, sign, add, world, l, s }) {
+    ddpGarden({ M, add, world, l, s }); // 남동쪽 품 LED 장미 정원 (밤에 빛남) · 바닥 LED 점 + DDP 글씨 조형 (landmarkDetails.js)
     // 부지 앞뒤 한 칸 잔디 띠 (율곡로 쪽 · 청계천 쪽)는 비움: 나무(viewClear) · 길가 벤치 · 덤불(propClear) 없이
     for (let x = -l.hw; x <= l.hw + 1e-6; x += 1.3) for (const z of [-(l.hd + 0.5), l.hd + 0.5]) {
       const c = { x: l.x + x, z: l.z + z, r: 1.2 };
       (world.viewClear ||= []).push(c); (world.propClear ||= []).push(c);
     }
-    // 하나로 이어지는 비대칭 은빛 지붕. 외피와 패널 선이 같은 곡면을 사용한다.
-    const surface = (nx, ny, nz, lift = 0) => new THREE.Vector3(
-      2.95 * nx * (1 + 0.1 * nz) + 0.22 * ny,
-      Math.max(0.16, 0.65 + 1.15 * ny * (1 - 0.2 * nx)) + lift,
-      1.65 * nz * (1 - 0.12 * nx) + 0.12 * nx,
-    );
-    const shell = new THREE.SphereGeometry(1, 48, 24);
-    const positions = shell.attributes.position;
-    for (let i = 0; i < positions.count; i++) {
-      const p = surface(positions.getX(i), positions.getY(i), positions.getZ(i));
-      positions.setXYZ(i, p.x, p.y, p.z);
-    }
-    shell.computeVertexNormals();
-    M.geom(shell, '#cbd0d6');
-    shell.dispose();
-    const panelLine = (points) => {
-      const curve = new THREE.CatmullRomCurve3(points);
-      const line = new THREE.TubeGeometry(curve, points.length * 2, 0.004, 3, false);
-      M.geom(line, '#aeb7c0');
-      line.dispose();
-    };
-    const panelPoint = (phi, theta) => surface(
-      Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta), 0.012,
-    );
-    for (let row = 1; row <= 12; row++) {
-      const phi = 0.18 + row * 0.135;
-      panelLine(Array.from({ length: 65 }, (_, i) => panelPoint(phi, i * Math.PI / 32)));
-    }
-    for (let column = 0; column < 40; column++) {
-      const theta = column * Math.PI / 20;
-      panelLine(Array.from({ length: 25 }, (_, i) => panelPoint(0.2 + i * 1.58 / 24, theta)));
-    }
-    // 곡면 앞쪽의 낮은 유리 입구와 출입문.
-    M.box(1.6, 0.52, 0.16, '#354b5e', -0.35, 0.3, 1.58);
-    for (let i = 0; i < 5; i++) {
-      M.box(0.035, 0.52, 0.18, '#b7c0c9', -1.1 + i * 0.375, 0.3, 1.6);
-    }
-    M.box(0.5, 0.44, 0.03, '#20323f', -0.35, 0.25, 1.68);
-    M.box(0.035, 0.44, 0.04, '#cbd0d6', -0.35, 0.25, 1.7);
-    M.box(1.9, 0.05, 0.5, '#d9dde2', -0.35, 0.6, 1.78); // 입구 차양
-    // 밑단을 두르는 LED 점등 띠 · 동쪽 지붕으로 오르는 경사로
-    for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2, p = surface(Math.cos(a), 0, Math.sin(a), 0.02); M.sphere(0.035, i % 3 ? '#bfe6ff' : '#ffe9a8', p.x * 1.02, 0.12, p.z * 1.02); }
-    M.box(0.45, 0.06, 1.6, '#c4c9cf', 2.75, 0.32, 0.55, 0, 0.38); for (const sx of [2.55, 2.95]) M.box(0.03, 0.25, 1.6, '#aeb7c0', sx, 0.5, 0.55, 0, 0.38);
-    col(-1.8, 1.8, -1.75, 1.75);
-    col(-2.6, -1.8, -1.3, 1.3); col(1.8, 2.6, -1.3, 1.3);
-    col(-3.0, -2.6, -0.8, 0.8); col(2.6, 3.0, -0.8, 0.8);
+    // 서쪽 큰 몸통 → 북쪽 가장자리를 따라 동쪽으로 가늘어지는 펄빛 곡면 (밤엔 LED 타일 · 밑단 하늘빛) · 남동쪽 품은 LED 장미밭 (ddpBuilding.js)
+    buildDdp({ add, world, colC, l, s });
     sign('DDP', '동대문디자인플라자 (중구)', ['은빛 곡선의 동대문디자인플라자(DDP)예요.\n밤새 불 켜진 동대문 패션타운이 바로 옆!'], -2.6, -2.1);
   },
   // ── 중구: 남산서울타워 ──
