@@ -159,7 +159,7 @@ function Sell({ data, busy, run, setItem, coins }) {
   const items = SELLABLE.map((it) => ({ ...it, have: data.inventory?.[it.code] || 0 })).filter((it) => it.have > 0);
   if (!items.length) return <p className="shop-empty">팔 작물이 없어요. 농장 빌딩 텃밭에서 거둔 작물을 여기서 팔 수 있어요.</p>;
   const sell = (it, n) => run(() => farmApi.sell(it.code, n), (r) => {
-    sfx.coin(); setItem(r.itemCode, r.quantity); coins(r.coinBalance); toast(`${it.icon} ${it.name} ${n}개를 ${(r.paidCoins ?? r.amount).toLocaleString()}냥에 팔았어요${r.paidCoins != null && r.paidCoins < r.amount ? ' (오늘 수입이 많아 기준을 넘은 부분은 절반)' : ''}`);
+    sfx.coin(); setItem(r.itemCode, r.quantity); coins(r.coinBalance); toast(`${it.icon} ${it.name} ${n}개를 ${(r.paidCoins ?? r.amount).toLocaleString()}냥에 팔았어요${r.paidCoins != null && r.paidCoins < r.amount ? ' (오늘 수입이 많아 기준을 넘은 부분은 줄여서 받았어요)' : ''}`);
   });
   return (
     <div className="phone-list">

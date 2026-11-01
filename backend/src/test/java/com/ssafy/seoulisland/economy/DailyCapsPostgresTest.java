@@ -38,8 +38,8 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
  * 13번 10장 #4 (정할 것 #2 · #3, 9-4 동시 보상 · 한도 우회): 작물 하루 판매 한도(2,000 넘으면 50%, 부스 포함, 이 테스트는 켜서 돌림)와
- * 하루 전체 활동 수입 소프트캡(6,000 넘으면 50%, 일회성 · 시즌 · 사업 정산 제외).
- * 다른 판 · 다른 판매가 동시에 와도 합계가 한도 + 50% 규칙을 정확히 지키고, 피로도 연속을 두 번 같은 값으로 읽지 않는다.
+ * 하루 전체 활동 수입 소프트캡(6,000 넘으면 30% — 10장 #10, 일회성 · 시즌 · 사업 정산 제외).
+ * 다른 판 · 다른 판매가 동시에 와도 합계가 한도 + 비율 규칙을 정확히 지키고, 피로도 연속을 두 번 같은 값으로 읽지 않는다.
  * 하루 경계(KST 05:00) 앞뒤. 금액은 서버가 정한다 (요청에 금액 필드가 없음 · HTTP 위조는 FarmApiTest).
  */
 @Tag("postgres")
@@ -118,13 +118,19 @@ class DailyCapsPostgresTest {
 
     @Test
     void softCapRuleIsExactAndRoundsDown() {
-        assertThat(DailyActiveIncomeSoftCap.soft(500, 0, 6_000)).isEqualTo(500);
-        assertThat(DailyActiveIncomeSoftCap.soft(200, 5_900, 6_000)).as("100 제값 + 100 의 50%").isEqualTo(150);
-        assertThat(DailyActiveIncomeSoftCap.soft(101, 6_000, 6_000)).as("넘은 뒤 50% 내림").isEqualTo(50);
-        assertThat(DailyActiveIncomeSoftCap.soft(1, 9_000, 6_000)).isZero();
-        assertThat(DailyActiveIncomeSoftCap.soft(-5, 0, 6_000)).as("음수는 0").isZero();
+        assertThat(DailyActiveIncomeSoftCap.soft(500, 0, 6_000, 3_000)).isEqualTo(500);
+        assertThat(DailyActiveIncomeSoftCap.soft(200, 5_900, 6_000, 3_000)).as("100 제값 + 100 의 30%").isEqualTo(130);
+        assertThat(DailyActiveIncomeSoftCap.soft(101, 6_000, 6_000, 3_000)).as("넘은 뒤 30% 내림").isEqualTo(30);
+        assertThat(DailyActiveIncomeSoftCap.soft(200, 5_900, 6_000, DailyCropSaleCap.OVER_BPS)).as("작물 한도는 50% (고나현 값)").isEqualTo(150);
+        assertThat(DailyActiveIncomeSoftCap.soft(1, 9_000, 6_000, 3_000)).isZero();
+        assertThat(DailyActiveIncomeSoftCap.soft(-5, 0, 6_000, 3_000)).as("음수는 0").isZero();
         assertThat(softCap.enabled()).as("DAILY_ACTIVE_SOFT_CAP 기본 켜짐").isTrue();
         assertThat(softCap.threshold()).isEqualTo(6_000);
+        assertThat(softCap.overBps()).as("DAILY_ACTIVE_SOFT_CAP_OVER_BPS 기본 30%").isEqualTo(DailyActiveIncomeSoftCap.DEFAULT_OVER_BPS).isEqualTo(3_000);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new DailyActiveIncomeSoftCap(db, true, 6_000, 10_001))
+                .isInstanceOf(IllegalArgumentException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new DailyActiveIncomeSoftCap(db, true, 6_000, -1))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThat(cropCap.cap()).isEqualTo(2_000);
     }
 
@@ -138,13 +144,13 @@ class DailyCapsPostgresTest {
         List<Long> paid = concurrently(List.of(
                 () -> lockedGameReward(p, IncomeSource.KART, 800, now),
                 () -> lockedGameReward(p, IncomeSource.SURVIVAL, 800, now)));
-        // 한 줄로 서서: 첫 판 500 제값 + 300×50% = 650, 둘째 판 800×50% = 400 → 합 1,050 (둘 다 650 이면 한도 우회)
-        assertThat(paid).containsExactlyInAnyOrder(650L, 400L);
-        assertThat(sum(p, "GAME_REWARD")).isEqualTo(1_050);
-        assertThat(softCap.earnedToday(p, now)).isEqualTo(5_500 + 1_050);
+        // 한 줄로 서서: 첫 판 500 제값 + 300×30% = 590, 둘째 판 800×30% = 240 → 합 830 (둘 다 590 이면 한도 우회)
+        assertThat(paid).containsExactlyInAnyOrder(590L, 240L);
+        assertThat(sum(p, "GAME_REWARD")).isEqualTo(830);
+        assertThat(softCap.earnedToday(p, now)).isEqualTo(5_500 + 830);
         // 수입 원장: 기준 금액 그대로 · 지급은 깎인 값
         assertThat(db.sql("SELECT COALESCE(SUM(base_amount),0) - COALESCE(SUM(paid_amount),0) FROM income_events WHERE player_id=?")
-                .param(p).query(Long.class).single()).isEqualTo(1_600 - 1_050);
+                .param(p).query(Long.class).single()).isEqualTo(1_600 - 830);
     }
 
     @Test
@@ -204,10 +210,10 @@ class DailyCapsPostgresTest {
         db.sql("INSERT INTO sea_fish_catches(id,player_id,species_code,length_cm,status,caught_at) VALUES (?,?,'MINNOW',6,'OWNED',now())").params(fish, p).update();
         var res = fishMarket.sell(me, fish, UUID.randomUUID().toString()).body();
         assertThat(res.path("salePrice").asLong()).isEqualTo(17L);
-        assertThat(res.path("paidCoins").asLong()).isEqualTo(8L);
-        assertThat(sum(p, "FISH_SALE")).isEqualTo(8);
+        assertThat(res.path("paidCoins").asLong()).as("17 × 30% 내림").isEqualTo(5L);
+        assertThat(sum(p, "FISH_SALE")).isEqualTo(5);
         assertThat(db.sql("SELECT sold_price FROM sea_fish_catches WHERE id=?").param(fish).query(Long.class).single()).isEqualTo(17);
-        assertThat(balance(p)).isEqualTo(6_008);
+        assertThat(balance(p)).isEqualTo(6_005);
     }
 
     @Test
@@ -231,7 +237,7 @@ class DailyCapsPostgresTest {
         Instant before = boundary.minusSeconds(30), after = boundary.plusSeconds(30);
         ledgerRow(p, 6_000, "GAME_REWARD", boundary.minusSeconds(60)); // 전날 게임 하루에 기준 도달
         ledgerRow(p, 2_000, "FARM_CROP_SELL", boundary.minusSeconds(50));
-        assertThat(softCap.apply(p, 1_000, before)).as("경계 앞: 50%").isEqualTo(500);
+        assertThat(softCap.apply(p, 1_000, before)).as("경계 앞: 30%").isEqualTo(300);
         assertThat(cropCap.apply(p, 1_000, before)).isEqualTo(500);
         assertThat(softCap.apply(p, 1_000, after)).as("경계 뒤: 새 하루, 제값").isEqualTo(1_000);
         assertThat(cropCap.apply(p, 1_000, after)).isEqualTo(1_000);
@@ -243,9 +249,9 @@ class DailyCapsPostgresTest {
         Instant now = Instant.now();
         ledgerRow(p, 10_000, "GAME_REWARD", now.minusSeconds(60));
         ledgerRow(p, 5_000, "FARM_CROP_SELL", now.minusSeconds(50));
-        assertThat(new DailyActiveIncomeSoftCap(db, false, 6_000).apply(p, 1_000, now)).isEqualTo(1_000);
+        assertThat(new DailyActiveIncomeSoftCap(db, false, 6_000, 3_000).apply(p, 1_000, now)).isEqualTo(1_000);
         assertThat(new DailyCropSaleCap(db, false, 2_000).apply(p, 1_000, now)).as("FARM_SALE_DAILY_CAP 꺼짐 = 예전 그대로").isEqualTo(1_000);
-        assertThat(softCap.apply(p, 1_000, now)).isEqualTo(500);
+        assertThat(softCap.apply(p, 1_000, now)).isEqualTo(300);
         assertThat(cropCap.apply(p, 1_000, now)).isEqualTo(500);
     }
 }

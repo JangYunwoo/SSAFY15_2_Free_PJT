@@ -345,11 +345,13 @@ app:
       cap: ${SEASON_REWARD_CAP:8000}
       window-days: ${SEASON_REWARD_WINDOW_DAYS:28}
     # 📉 하루 전체 활동 수입 소프트캡 (13번 10장 #4 · 정할 것 #3, economy/DailyActiveIncomeSoftCap). 오늘(한국시간 오전 5시 기준)
-    # 게임 보상 · 생선 판매 · 작물 판매 · 의뢰/부탁 보상 합계가 threshold 를 넘으면 그 위로는 50%.
+    # 게임 보상 · 생선 판매 · 작물 판매 · 의뢰/부탁 보상 합계가 threshold 를 넘으면 그 위로는 over-bps (3000 = 30%).
+    # 10장 #10 시뮬 게이트: 50% → 30% (집중 ÷ 일반 순자산 격차 5.2 → 2.8, 일반 · 신규 사용자는 기준에 닿지 않아 그대로)
     # 일회성(스토리 · 도감) · SEASON_REWARD · 사업 정산 · 마켓 · 카지노는 세지도 깎지도 않는다. DAILY_ACTIVE_SOFT_CAP=false 면 끔 (롤백)
     daily-active-soft-cap:
       enabled: ${DAILY_ACTIVE_SOFT_CAP:true}
       threshold: ${DAILY_ACTIVE_SOFT_CAP_AMOUNT:6000}
+      over-bps: ${DAILY_ACTIVE_SOFT_CAP_OVER_BPS:3000}
   # 🔧 차 내구도 · 정비소 · 2대째 등록세 (13번 5장 · 10장 #9, vehicle/VehicleWear). 차 값(수리비가 차 가격 비례 · 등록세 5%)은
   # 고나현 담당이라 둘 다 기본 꺼짐 — 고나현 합의 후 켠다. 켜면: 레이싱 · 카트 10판마다 타는 차 내구도 −10% (최소 50%),
   # 70% 아래 최고 속도 −3%, 수리비 = 차 가격 × 1% × 깎인 %/10 (주 300냥 상한) · 2대째 차부터 가격의 5% 등록세

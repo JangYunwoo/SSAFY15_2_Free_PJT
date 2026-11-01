@@ -15,11 +15,10 @@
   },
   "softCaps": {
     "codeBound": true,
-    "note": "10장 #4: 기준(caps.FARM_SALE · caps.DAILY_ACTIVE_SOFT)을 넘은 부분은 overBps 만 준다 (내림). 합계는 실제 지급액(원장) 기준. 작물 한도가 먼저, 그 뒤 전체 소프트캡",
-    "overBps": 5000,
-    "FARM_SALE": { "enabled": false, "flag": "FARM_SALE_DAILY_CAP", "reasons": ["FARM_CROP_SELL"],
+    "note": "10장 #4: 기준(caps.FARM_SALE · caps.DAILY_ACTIVE_SOFT)을 넘은 부분은 각자의 overBps 만 준다 (내림). 합계는 실제 지급액(원장) 기준. 작물 한도가 먼저, 그 뒤 전체 소프트캡. 10장 #10: 전체 소프트캡 비율 50% → 30% (13번 값, DAILY_ACTIVE_SOFT_CAP_OVER_BPS) · 작물 한도 비율은 50% 그대로 (고나현 값)",
+    "FARM_SALE": { "enabled": false, "overBps": 5000, "flag": "FARM_SALE_DAILY_CAP", "reasons": ["FARM_CROP_SELL"],
       "why": "농사 값은 고나현 담당 — 장치만 넣고 기본 꺼짐. 시뮬은 --farm-cap on|off 로 둘 다 본다" },
-    "DAILY_ACTIVE_SOFT": { "enabled": true, "flag": "DAILY_ACTIVE_SOFT_CAP", "reasons": ["GAME_REWARD", "FISH_SALE", "FARM_CROP_SELL", "QUEST_REWARD"],
+    "DAILY_ACTIVE_SOFT": { "enabled": true, "overBps": 3000, "flag": "DAILY_ACTIVE_SOFT_CAP", "reasons": ["GAME_REWARD", "FISH_SALE", "FARM_CROP_SELL", "QUEST_REWARD"],
       "why": "일회성(MAIN_STORY_REWARD · FISH_COLLECTION_REWARD) · SEASON_REWARD · BUSINESS_SETTLEMENT · 마켓 · 카지노는 세지도 깎지도 않는다" }
   },
   "fatigue": { "codeBound": true, "freeRuns": 5, "stepBps": 800, "floorBps": 5000 },
@@ -93,6 +92,12 @@
     "contents": ["KART", "RACING"],
     "assumption": { "repairAtOrBelow": 80, "note": "주 끝(7일마다)에 내구도가 80% 이하면 정비소에서 고친다. 시뮬은 차 1대라 등록세(2대째부터)는 0" },
     "note": "13번 5장 · 10장 #9 (vehicle/VehicleWear). 기본 꺼짐 = VEHICLE_WEAR_ENABLED · VEHICLE_REGISTRATION_TAX_ENABLED (고나현 합의 후 켜기). node scripts/economy-sim.mjs --vehicle-wear 로 켠 결과를 본다"
+  },
+
+  "lateSinks": {
+    "note": "10장 #10: 프리미엄 아파트 뒤 자발적 회수처 (고나현 협의 — 집 확장 · 가구 가격대). 코드에 아직 없어 기본 꺼짐. --home-expansion N 으로 켠 결과를 본다",
+    "homeExpansion": { "enabled": false, "price": 25000,
+      "assumption": { "scenarios": ["CASUAL", "SKILLED"], "reserve": 2000, "note": "프리미엄 뒤 한 번, 잔액 2,000 을 남길 수 있을 때 산다 (집중은 회수처를 안 씀)" } }
   },
 
   "loan": { "codeBound": true, "ltvPct": 70, "dailyRateBps": 100, "termDays": 14, "graceDays": 7, "minCash": 10, "maxCash": 500, "maxActive": 3 },
