@@ -83,8 +83,10 @@ test('부표 배치: 같은 시드면 똑같고, 다른 시드면 달라짐 · �
   assert.notDeepEqual(a, c);
   for (const it of a) {
     assert.ok(Math.abs(it.x) <= HW - RULES.items.xMargin + 1e-9 && it.z < 0 && it.z > -L);
-    assert.ok(['buoy', 'boost'].includes(it.kind) && (it.kind === 'boost') === (it.look === 'boost'));
+    assert.ok(['buoy', 'boost', 'whirl', 'cannon'].includes(it.kind) && (it.kind === 'buoy') === (['buoy', 'log'].includes(it.look)));
   }
+  assert.equal(a.filter((it) => it.kind === 'whirl').length, RULES.whirl.count);
+  assert.equal(a.filter((it) => it.kind === 'cannon').length, RULES.cannon.count);
   const share = a.filter((it) => it.kind === 'buoy').length / a.length;
   assert.ok(a.length > 20 && share > 0.4 && share < 0.85, `장애물 ${a.length}개 중 ${share}`);
 });

@@ -1,64 +1,115 @@
 import { useCallback, useEffect, useState } from 'react';
 import { storyApi } from '../api/storyApi.js';
 
-// 4막 사업 운영 (2번작업 7단계): 업종 선택 · 이번 주 진행 · 정산 · 이력. 금액과 정산은 서버가 정하고 화면은 보여 주기만 한다.
+// 나만의 사업 (서버 막 코드 ACT4 · 화면은 7막 2단계): 업종 선택 · 이번 주 진행 · 정산 · 이력. 금액과 정산은 서버가 정하고 화면은 보여 주기만 한다.
 export const STORY_SETTLEMENTS = 3;
 export const STORY_PROFITABLE = 2;
 
 const won = (value) => `${Number(value || 0).toLocaleString()}냥`;
 const signed = (value) => `${value > 0 ? '+' : ''}${Number(value || 0).toLocaleString()}냥`;
 
-/** 4막 목표 문구: 정산 n/3 · 흑자 n/2 */
+/** 사업 목표 진행 문구: 정산 n/3 · 흑자 n/2 */
 export function businessGoalText(summary) {
   if (!summary?.sector) return `한 업종에서 주간 정산 ${STORY_SETTLEMENTS}회 (흑자 ${STORY_PROFITABLE}회 이상)`;
-  if (summary.storyGoalMet) return '사업 목표 달성! 5막으로 넘어갔어요.';
+  if (summary.storyGoalMet) return '사업 목표 달성! 최종 조건으로 넘어갔어요.';
   return `정산 ${summary.settlements}/${STORY_SETTLEMENTS} · 흑자 ${summary.profitable}/${STORY_PROFITABLE}`;
 }
 
-export function BusinessPanelView({ data, busy = false, onRegister = () => {}, onSettle = () => {} }) {
+/** 업종별로 매출이 쌓이는 일 (서버 BusinessSector 의 수입 원장) · 지금 할 일 버튼 */
+export const SECTOR_WORK = {
+  FISHERY: { earn: '잡은 물고기를 팔 때마다', guide: 'fishing', label: '물고기 팔러 가기' },
+  AGRI: { earn: '수확한 작물을 팔 때마다', guide: 'market_booth', label: '작물 팔러 가기' },
+  MOTORSPORT: { earn: '카트 · 레이스를 완주할 때마다', guide: 'game:racing', label: '레이싱 센터로 가기' },
+  REAL_ESTATE: { earn: null, upkeep: true, label: '이번 주 유지비 내기' },
+};
+
+/** 사업 한 줄 설명: 서버 정산 규칙(매출 · 계약 보너스 · 위약금 · 운영비) 그대로 */
+export function businessLoopText(sector) {
+  if (!sector) return '업종을 고르면 그 일로 번 돈이 매출이 되고, 주마다 한 번 정산해 운영비를 내요.';
+  const work = SECTOR_WORK[sector.code] || {};
+  if (work.upkeep) return `그 주 집 · 차 유지비를 내면 계약 1건, 정산 때 임대료를 받아요. 주 운영비 ${won(sector.weeklyOperatingCost)}보다 더 받아야 흑자.`;
+  return `${work.earn || '일할 때마다'} 매출이 쌓여요. 정산 전 계약 ${sector.contractTarget}건을 채우면 보너스, 못 채우면 위약금 · 주 운영비 ${won(sector.weeklyOperatingCost)}보다 더 벌어야 흑자.`;
+}
+
+/** 이번 주 상태 → 지금 할 일 하나: 업종 고르기 · 일하기 · 정산하기 (적자 예상이면 정산은 경고와 함께 뒤로) */
+export function businessNextAction(data) {
+  const { business, preview } = data || {};
+  if (!business) return { kind: 'register' };
+  if (!preview) return { kind: 'work' };
+  if (preview.settledThisWeek) return { kind: 'work', settled: true };
+  return { kind: preview.statement.netProfit > 0 ? 'settle' : 'work', loss: preview.statement.netProfit <= 0 };
+}
+
+export function BusinessPanelView({ data, busy = false, onRegister = () => {}, onSettle = () => {}, onWork = () => {} }) {
   if (!data) return null;
   if (!data.available) return <section className="business-panel locked" aria-label="사업 운영">
-    <strong>🏢 나만의 사업 (4막)</strong>
+    <strong>🏢 나만의 사업</strong>
     <p>콘텐츠 여권을 완성하면 업종을 골라 사업을 시작할 수 있어요.</p>
   </section>;
   const { business, preview, history = [], summary, sectors = [] } = data;
   const current = sectors.find((s) => s.code === business?.sector);
+  const next = businessNextAction(data);
+  const work = SECTOR_WORK[business?.sector] || {};
+  const st = preview?.statement;
+  const workButton = (primary) => <button type="button" className={`btn${primary ? ' green business-primary' : ''}`} disabled={busy} onClick={() => onWork(business.sector)}>{work.label || '일거리 찾기'}</button>;
+  const sectorList = <ul className="business-sector-list" role="group" aria-label="업종 선택">
+    {sectors.filter((s) => s.code !== business?.sector).map((s) => <li key={s.code}>
+      <span><strong>{s.label}</strong><small>등록 {won(s.registrationFee)} · 운영비 주 {won(s.weeklyOperatingCost)} · 계약 {s.contractTarget}건</small></span>
+      <button type="button" className="btn" disabled={busy || !data.enabled} onClick={() => onRegister(s.code)} title={s.description}>
+        {business ? `업종 변경 · ${s.label}` : `${s.label} 시작`}
+      </button>
+    </li>)}
+  </ul>;
   return <section className="business-panel" aria-label="사업 운영">
     <header>
       <strong>🏢 {current ? current.label : '나만의 사업'}</strong>
+      <span className="business-goal">목표 · 한 업종으로 주간 정산 {STORY_SETTLEMENTS}번 중 {STORY_PROFITABLE}번 흑자</span>
       <small>{businessGoalText(summary)}</small>
     </header>
+    <p className="business-loop">{businessLoopText(current)}</p>
+    {next.kind === 'register' && <>
+      <p className="business-next">지금 할 일 · 업종을 골라 사업자 등록하기</p>
+      {data.enabled ? sectorList : <small>지금은 새 사업 등록을 잠시 멈췄어요.</small>}
+    </>}
     {business && preview && <div className="business-week" aria-label="이번 주 진행">
-      <p>계약 {preview.salesCount}/{preview.contractTarget}{preview.contractMet ? ' ✓' : ''} · 재고 {preview.inventory}</p>
-      <dl>
-        <dt>매출</dt><dd>{won(preview.statement.revenue)}</dd>
-        <dt>계약 보너스</dt><dd>{won(preview.statement.bonus)}</dd>
-        <dt>운영비</dt><dd>-{won(preview.statement.operatingCost)}</dd>
-        {preview.statement.penalty > 0 && <><dt>위약금</dt><dd>-{won(preview.statement.penalty)}</dd></>}
-        <dt>세금</dt><dd>-{won(preview.statement.tax)}</dd>
-        <dt>예상 순이익</dt><dd className={preview.statement.netProfit > 0 ? 'profit' : 'loss'}>{signed(preview.statement.netProfit)}</dd>
-      </dl>
-      {preview.settledThisWeek
-        ? <small>이번 주 정산 완료 · 다음 주 월요일에 다시 정산할 수 있어요.</small>
-        : <button type="button" className="btn green" disabled={busy} onClick={onSettle}>이번 주 정산하기 ({signed(preview.statement.coinDelta)})</button>}
+      <p>이번 주 계약 {preview.salesCount}/{preview.contractTarget}{preview.contractMet ? ' ✓' : ''} · 예상 순이익 <b className={st.netProfit > 0 ? 'profit' : 'loss'}>{signed(st.netProfit)}</b></p>
+      {next.kind === 'settle'
+        ? <button type="button" className="btn green business-primary" disabled={busy} onClick={onSettle}>이번 주 정산하기 · 흑자 {signed(st.netProfit)} (지갑 {signed(st.coinDelta)})</button>
+        : workButton(true)}
+      {next.settled && <small>이번 주 정산 완료 · 다음 주 월요일에 다시 정산할 수 있어요.</small>}
+      {next.kind === 'settle' && workButton(false)}
+      {next.loss && !next.settled && <div className="business-loss" role="note">
+        <small>⚠ 지금 정산하면 적자로 기록돼요{preview.contractMet ? '' : ` (계약 ${preview.salesCount}/${preview.contractTarget} · 위약금 ${won(st.penalty)})`}. 계약을 더 채운 뒤 정산하세요.</small>
+        <button type="button" className="btn business-settle-loss" disabled={busy} onClick={onSettle}>그래도 정산하기 (순이익 {signed(st.netProfit)} · 지갑 {signed(st.coinDelta)})</button>
+      </div>}
+      <details className="business-details">
+        <summary>상세 보기</summary>
+        <dl>
+          <dt>매출</dt><dd>{won(st.revenue)}</dd>
+          <dt>계약 보너스</dt><dd>{won(st.bonus)}</dd>
+          <dt>운영비</dt><dd>-{won(st.operatingCost)}</dd>
+          {st.penalty > 0 && <><dt>위약금</dt><dd>-{won(st.penalty)}</dd></>}
+          <dt>세금</dt><dd>-{won(st.tax)}</dd>
+          <dt>예상 순이익</dt><dd className={st.netProfit > 0 ? 'profit' : 'loss'}>{signed(st.netProfit)}</dd>
+          <dt>재고 (참고)</dt><dd>{preview.inventory}</dd>
+        </dl>
+        {history.length > 0 && <ul className="business-history" aria-label="정산 이력">
+          {history.map((h) => <li key={h.id} className={h.netProfit > 0 ? 'profit' : 'loss'}>
+            <span>{h.weekStart}</span><span>계약 {h.salesCount}/{h.contractTarget}</span><strong>{signed(h.netProfit)}</strong>
+          </li>)}
+        </ul>}
+      </details>
     </div>}
-    {data.enabled && <div className="business-sectors" role="group" aria-label="업종 선택">
-      {sectors.filter((s) => s.code !== business?.sector).map((s) => <button key={s.code} type="button" className="btn" disabled={busy}
-        onClick={() => onRegister(s.code)} title={s.description}>
-        {business ? '업종 변경' : '등록'} · {s.label} ({won(s.registrationFee)}, 주 운영비 {won(s.weeklyOperatingCost)})
-      </button>)}
-      {business && <small>업종을 바꾸면 정산 횟수는 0회부터 다시 셉니다.</small>}
-    </div>}
-    {history.length > 0 && <ul className="business-history" aria-label="정산 이력">
-      {history.map((h) => <li key={h.id} className={h.netProfit > 0 ? 'profit' : 'loss'}>
-        <span>{h.weekStart}</span><span>계약 {h.salesCount}/{h.contractTarget}</span><strong>{signed(h.netProfit)}</strong>
-      </li>)}
-    </ul>}
+    {business && data.enabled && <details className="business-sectors">
+      <summary>업종 바꾸기</summary>
+      {sectorList}
+      <small>업종을 바꾸면 등록비를 다시 내고, 정산 횟수는 0회부터 다시 셉니다.</small>
+    </details>}
   </section>;
 }
 
 /** 사업 패널. refreshKey 가 바뀌면(스토리 진행 · 지갑 변화) 다시 불러온다. */
-export default function BusinessPanel({ refreshKey, api = storyApi }) {
+export default function BusinessPanel({ refreshKey, api = storyApi, onGuide }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -80,7 +131,10 @@ export default function BusinessPanel({ refreshKey, api = storyApi }) {
   return <div className="business-panel-wrap">
     <BusinessPanelView data={data} busy={busy}
       onRegister={(sector) => run(() => api.registerBusiness(sector), (r) => `사업자 등록 완료 (-${won(r.registrationFee)})`)}
-      onSettle={() => run(() => api.settleBusiness(), (r) => `${r.profitable ? '흑자' : '적자'} 정산 · 순이익 ${signed(r.statement?.netProfit)}${r.actAdvanced ? ' · 5막 시작!' : ''}`)} />
+      onSettle={() => run(() => api.settleBusiness(), (r) => `${r.profitable ? '흑자' : '적자'} 정산 · 순이익 ${signed(r.statement?.netProfit)}${r.actAdvanced ? ' · 최종 조건 시작!' : ''}`)}
+      onWork={(sector) => SECTOR_WORK[sector]?.upkeep
+        ? run(() => api.settleUpkeep(), (r) => `이번 주 유지비 ${won(r?.total)}을 냈어요.`)
+        : onGuide?.(SECTOR_WORK[sector]?.guide || 'minigame')} />
     {message && <p role="status">{message}</p>}
   </div>;
 }

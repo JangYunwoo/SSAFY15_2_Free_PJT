@@ -26,7 +26,11 @@ test('콘텐츠 여권은 서버 진행률과 상태 · 영역 필터를 보여 
     assert.deepEqual(mod.passportAreas(passport.items).map((a) => `${a.code}:${a.done}/${a.total}`), ['MOVE:1/2', 'CASINO:1/1', 'COMBAT:0/1']);
 
     const html = renderToStaticMarkup(React.createElement(mod.ContentPassportView, { passport, filter: 'TODO' }));
-    assert.match(html, /에필로그 도전 · 3막/);
+    // 6장 진행 중에는 막 번호를 떼고(N단계와 겹침), 6장 이후 장기 본편은 7막으로 잇는다 (표시만)
+    assert.match(html, /에필로그 도전 · 서울섬의 모든 삶을 경험하다/);
+    assert.equal(mod.passportActLabel(passport, true), '7막 · 서울의 부자가 되다');
+    assert.equal(mod.passportActLabel({ act: 'ACT4', actTitle: '4막 · 나만의 사업을 운영하다' }, true), '7막 · 서울의 부자가 되다');
+    assert.equal(mod.passportActLabel({ act: 'ACT1', actTitle: '1막 · 내 힘으로 첫 돈을 벌다' }), '내 힘으로 첫 돈을 벌다');
     assert.match(html, /콘텐츠 여권 2\/4/);
     assert.match(html, /aria-valuenow="50"/);
     assert.match(html, /택시 타기/);
@@ -42,7 +46,10 @@ test('메인 미션 카드는 진행이 바뀌면 여권을 다시 불러오도�
   const { readFile } = await import('node:fs/promises');
   const card = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
   const source = await readFile(new URL('../src/components/ContentPassport.jsx', import.meta.url), 'utf8');
-  assert.match(card, /<ContentPassport refreshKey=\{`\$\{snapshot\.status\}:\$\{snapshot\.currentStep\}/);
+  assert.match(card, /progressKey = `\$\{snapshot\?\.status\}:\$\{snapshot\?\.currentStep\}/);
+  assert.match(card, /usePassport\(passportOpen, progressKey\)/);
+  // 여권 버튼은 카드 머리에 (#8: 패널을 스크롤 없이)
+  assert.match(card, /main-story-card-tools">\s*<ContentPassportButton/);
   assert.match(source, /\[open, refreshKey, api\]/);
   assert.match(source, /api\.passport\(\)/);
 });

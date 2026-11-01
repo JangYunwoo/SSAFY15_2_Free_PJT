@@ -15,7 +15,7 @@ export function minigameCopy(name) {
 const COPY = {
   ARRIVE_GWANGHWAMUN: '오랜만이야! 고향에서 같이 놀던 김싸피야. 내가 먼저 동글스울에 자리 잡았어. 이제부터 네 서울 생활을 도와줄게.',
   REUNION_TALK: '야, 우리 진짜 오랜만이잖아! 옛날 이야기 좀 하고 가자 ㅋㅋ',
-  TOUR_GWANGHWAMUN: '우선 나랑 경복궁을 시계방향으로 한 바퀴 걸어 보자. 바닥의 파란 화살표를 따라 출발점으로 돌아오면 다음 할 일을 알려 줄게.',
+  TOUR_GWANGHWAMUN: '우선 나랑 경복궁을 시계방향으로 한 바퀴 걸어 보자. 광화문 왼쪽에서 출발해 담장 바로 바깥 잔디를 따라 서쪽 → 북쪽 → 동쪽 담을 돌고 광화문 오른쪽으로 오면 돼. 바닥의 반짝이는 화살표를 따라가!',
   OPEN_MAP: '이제 큰 지도를 열어 봐. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼. 가 보지 않은 곳은 회색이고 직접 방문하면 선명하게 열려. 레미 위치를 찍어 줄 테니 강조된 「여기로 길 안내」를 눌러 봐.',
   TALK_TO_LOCAL: '지도에서 선택된 홍대 코인노래방 레미에게 「여기로 길 안내」를 눌러 찾아가자. 레미에게 직접 인사하면 다음엔 2호선을 타러 가자.',
   SUBWAY_RIDE: '레미가 있는 홍대로 가자. 시청역에서 2호선을 타고 홍대입구역에서 내려! 시청역 입구는 광장 남쪽 계단이야. 지도에서 🚇 아이콘을 눌러도 돼.',
@@ -42,13 +42,13 @@ const COPY = {
   BUY_FIRST_HOME: '몽실 사장이 말한 대로 성북 동글스울 부동산 너구리에게 대출을 100냥 이상 끼고 첫 집을 사 보자.',
   PLACE_FIRST_FURNITURE: '김싸피가 빈집이면 썰렁하다네 ㅋㅋ 논현 가구점에서 가구를 하나 사서 [우리 집 가기]로 들어가 배치해 보자.',
   REPAY_STORY_LOAN: '동글스울 은행 창구에서 방금 받은 집 대출을 원하는 만큼 한 번 갚아 보자. 전부 갚지 않아도 돼.',
-  SETTLE_UPKEEP: '집이랑 차가 생기면 유지비도 들어. 이번 주 집 · 차 유지비를 내고도 지갑에 300냥 이상 남겨 보자. 유지비는 일주일(월요일 기준)에 한 번이고, 모자라면 일거리로 조금 더 벌고 오면 돼.',
+  SETTLE_UPKEEP: '집이랑 차엔 유지비가 들어. 이번 주(월요일 기준) 유지비를 내고도 지갑에 300냥 이상 남겨 보자. 모자라면 일거리로 조금 더 벌고 오면 돼.',
   BUILD_NPC_AFFECTION: '대출까지 갚았구나, 이제 진짜 동네 사람이네! 주민 수첩에서 부탁 하나를 골라 완료해 이웃과 친해져 보자.',
-  TRY_TEAM_SPORT: '집들이 전에 한강 오리배 선착장에서 오리배 한 판 어때? 혼자 타거나 방에 참가해 완주하면 돼. 사람이 없어도 봇과 달린 결과를 인정해 줄게.',
-  FULFILL_NPC_COMMISSION: '레미가 가게에 쓸 물건을 구한대. 주민 수첩에서 전달 부탁 하나를 완료해 보자. 그림 자동차나 AI 창작은 하고 싶을 때 차고에서 자유롭게 해 봐도 돼.',
+  TRY_TEAM_SPORT: '집들이 전에 한강 오리배 한 판 어때? 혼자 타거나 방에 참가해 완주하면 돼. 사람이 없으면 봇과 달려도 인정!',
+  FULFILL_NPC_COMMISSION: '레미가 가게에 쓸 물건을 구한대. 주민 수첩에서 전달 부탁 하나를 완료해 보자. AI 창작은 하고 싶을 때 차고에서 자유롭게!',
   COMBINE_CLUES: '다섯 보물의 단서를 조합하면 마지막 명소가 드러나.',
-  CLUE_JAMSIL: '마지막은 거창한 수수께끼가 아니야. 잠실 석촌호수로 가서 물 위의 커다란 러버덕을 한 번 보고 오자.',
-  EXPLORE_FINAL_LANDMARK: '석촌호수의 러버덕을 바라보자.',
+  CLUE_JAMSIL: '마지막은 거창한 수수께끼가 아니야. 잠실 석촌호수로 가서 러버덕 정면 호숫가 가로등 옆 노란 원 안에 들어가 러버덕을 한 번 보고 오자.',
+  EXPLORE_FINAL_LANDMARK: '석촌호수 러버덕 정면 호숫가의 노란 원 안에 들어가 러버덕을 바라보자.',
   COMPLETED: '러버덕까지 봤어! 비밀 창작 작업실과 데모데이가 열렸어.',
 };
 
@@ -165,7 +165,7 @@ const PHASE_COMPLETION = {
   3: { title: '3단계 · 첫 자동차 완료!', phone: ['면허 따고 첫 레이스까지 완주했다며? 첫 차 진짜 잘 어울린다 ㅋㅋ', '이제 차도 있겠다… 서울섬에 네 집 하나 있어야 하지 않겠어?'], next: '4단계 · 서울 정착', nextDescription: '집을 마련하고 가구를 놓아 주민과 관계를 쌓자.', unlocks: [] },
   4: { title: '4단계 · 서울 정착 완료!', phone: ['너 진짜 서울섬 사람 다 됐다. 네 집이 생겼다니 ㅋㅋ', '레미가 부탁할 게 있대. 동네 일 하나만 더 도와주자!'], next: '5단계 · 이웃의 부탁', nextDescription: '레미의 전달 부탁을 완료하자. 창작 기능은 원할 때 자유롭게 써 봐도 돼.', unlocks: [] },
   5: { title: '5단계 · 이웃의 부탁 완료!', phone: ['레미가 고맙대 ㅋㅋ 이제 홍대에서 너 모르는 사람 없겠다!', '보물 다섯 개 모았지? 보물마다 뭔가 적혀 있는 거… 한번 맞춰 봐.'], next: '6단계 · 마지막 구경', nextDescription: '모은 단서를 조합하고 석촌호수의 러버덕을 한 번 보자.', unlocks: [] },
-  6: { title: '메인 스토리 완료!', phone: ['러버덕 봤지? 서울 구경은 이 정도면 충분해 ㅋㅋ', '서울섬에 온 거 환영해, 진짜로. 비밀 작업실도 열렸어!'], next: '새로운 서울 생활', nextDescription: '비밀 창작 작업실과 데모데이를 자유롭게 즐겨 보자.', unlocks: ['창작·AI 제작', '커뮤니티·데모데이'],
+  6: { title: '메인 스토리 완료!', emptyReward: '🪙 메인 스토리 완료 보상 1,000냥은 러버덕을 직접 보고 끝냈을 때 한 번 지급돼요. (검토 모드 · 운영 도구로 넘긴 완료는 지급하지 않아요)', phone: ['러버덕 봤지? 서울 구경은 이 정도면 충분해 ㅋㅋ', '서울섬에 온 거 환영해, 진짜로. 비밀 작업실도 열렸어!'], next: '새로운 서울 생활', nextDescription: '비밀 창작 작업실과 데모데이를 자유롭게 즐겨 보자.', unlocks: ['창작·AI 제작', '커뮤니티·데모데이'],
   },
 };
 
@@ -190,6 +190,7 @@ function rewardsForPhase(chapter, rewards = []) {
   return rewards.filter((reward) => codes.has(reward.code)).map((reward) => {
     if (reward.code.startsWith('SEOUL_TREASURE_')) return `🗝️ ${TREASURE_NAMES[chapter - 1]} 번째 서울 보물 · ${SEOUL_TREASURES[chapter - 1].name}`;
     if (reward.code === 'FIRST_USED_CAR') return '🚗 거래 불가 중고차';
+    if (reward.code === actCode && chapter === 6) return `🪙 메인 스토리 완료 보상${Number.isFinite(reward.amount) ? ` +${reward.amount.toLocaleString()}냥` : ''} · 🔓 ${actTier}급 전체 해금`;
     if (reward.code === actCode) return `🔓 ${actTier}급 전체 해금${Number.isFinite(reward.amount) ? ` · +${reward.amount.toLocaleString()}냥` : ''}`;
     if (reward.type === 'COIN' && Number.isFinite(reward.amount)) return `🪙 정착 지원금 ${reward.amount.toLocaleString()}냥`;
     return null;
@@ -331,7 +332,9 @@ export class MainStory {
     const objective = step === 'TRY_MINIGAME' ? this.line(step) : farmingGuide(s)?.line || metaObjective;
     const phase = s?.phases?.find((item) => item.status === 'ACTIVE') || s?.phases?.find((item) => item.chapter === s?.currentChapter);
     const completed = new Set(s?.completedSteps?.map((item) => item.stepCode) || []);
-    const done = (code) => completed.has(code) || (code === 'REUNION_TALK' && completed.has('MEET_KIMSSAFY') && !BEFORE_REUNION.has(step));
+    // 메인 스토리를 끝냈으면 6장 체크는 모두 완료 (운영 도구 · 검토 모드로 끝낸 계정은 '비밀 작업실 해금' 기록이 없다 · #19)
+    const finished = s?.status === 'COMPLETED';
+    const done = (code) => finished || completed.has(code) || (code === 'REUNION_TALK' && completed.has('MEET_KIMSSAFY') && !BEFORE_REUNION.has(step));
     // 나중에 끼운 단계(첫 차 저축 · 유지비)는 지금 단계가 그 뒤면 끝난 것으로 본다: 이미 지나 온 예전 계정이 되돌아간 것처럼 보이지 않게
     const tasks = CHAPTER_TASKS[s?.currentChapter] || [];
     const at = tasks.findIndex(([code]) => code === step);

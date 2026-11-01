@@ -108,6 +108,8 @@ class DrawnVehicleApiTest {
         assertThat(item.get("grade")).isEqualTo("COMMON");
         assertThat(list.child("gradeCounts").get("COMMON")).isEqualTo(1);
         assertThat(list.body().get("perGrade")).isEqualTo(5);
+        // 그린 탈것만 따로 세던 20대 한도는 없다 (1101 #18) — 한도는 등급별 5대 하나
+        assertThat(list.body()).doesNotContainKey("limit");
         assertThat(list.body().get("saveCost")).isEqualTo(200);
     }
 

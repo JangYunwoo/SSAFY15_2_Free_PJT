@@ -319,6 +319,28 @@ test('completed story mission switches from repetition to unlocked-content guida
   assert.deepEqual(mission.jobs, []);
 });
 
+// Value: protects=#19 the finished story never shows '비밀 작업실 해금' as an open step; fails_when=checklist only trusts step records; why_new=review-mode completion left UNLOCK_SECRET_STUDIO unrecorded so "작업실 열기" looked like it did nothing; seam=MainStory.mission; no_claim=server step records
+test('a completed story marks every final-chapter task done even without the unlock step record', () => {
+  mainStory.snapshot = { ...snapshot, status: 'COMPLETED', currentChapter: 6, currentStep: 'COMPLETED',
+    completedSteps: [{ stepCode: 'COMBINE_CLUES' }, { stepCode: 'CLUE_JAMSIL' }] };
+  const mission = mainStory.mission();
+  assert.deepEqual(mission.checklist.map((item) => [item.code, item.done, item.active]),
+    [['COMBINE_CLUES', true, false], ['CLUE_JAMSIL', true, false], ['UNLOCK_SECRET_STUDIO', true, false]]);
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentStep: 'CLUE_JAMSIL', completedSteps: [{ stepCode: 'COMBINE_CLUES' }] };
+  assert.equal(mainStory.mission().checklist.find((item) => item.code === 'UNLOCK_SECRET_STUDIO').done, false);
+});
+
+// Value: protects=#17 the story-completion card names the one-time bell reward instead of "no item reward"; fails_when=the chapter-six card falls back to the generic no-reward line; why_new=1101 #17; seam=pendingCompletion + PhaseCelebration; no_claim=server grant (MainStorySixPhasePostgresTest)
+test('the final completion card shows the bell reward, or explains when it was not granted', async () => {
+  const story = new MainStory({ progress: async () => ({ ...snapshot, status: 'COMPLETED', currentStep: 'COMPLETED',
+    pendingCompletionChapters: [6], claimedRewards: [] }) });
+  story.setOwner('review-mode-player');
+  const celebration = (await story.refresh()).celebration;
+  assert.deepEqual(celebration.rewards, []);
+  assert.match(celebration.emptyReward, /메인 스토리 완료 보상 1,000냥/);
+  assert.match(storyCardSource, /celebration\.emptyReward \|\| '별도로 지급되는 아이템 보상은 없어요\.'/);
+});
+
 test('a phase transition produces one explicit reward celebration and syncable wallet balance', async () => {
   const phaseOne = { ...snapshot, status: 'ACTIVE', currentChapter: 1, currentStep: 'DISCOVER_FIRST_PLACE', coinBalance: 0, pendingCompletionChapters: [] };
   const phaseTwo = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_DELIVERY', coinBalance: 1_000,
@@ -367,7 +389,7 @@ test('act completion screens announce the newly unlocked tier with its one-time 
   };
   assert.deepEqual(await celebration(2), ['🗝️ 두 번째 서울 보물 · 농부의마켓 놋쇠 저울추', '🔓 C급 전체 해금 · +100냥']);
   assert.deepEqual(await celebration(4), ['🔓 B급 전체 해금 · +300냥']);
-  assert.deepEqual(await celebration(6), ['🔓 A급 전체 해금 · +1,000냥']);
+  assert.deepEqual(await celebration(6), ['🪙 메인 스토리 완료 보상 +1,000냥 · 🔓 A급 전체 해금']);
   assert.deepEqual(await celebration(3), []);
   // 지도 미니게임 별은 등급 잠금 동안 회색, 해금되면 노랗게 켜진다
   assert.match(engineSource, /mainStory\.tierLock\(it\.game\) \? '#9aa0a6' : '#ffd166'/);
