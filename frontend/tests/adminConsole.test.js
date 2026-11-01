@@ -43,19 +43,22 @@ test('관리자 쓰기 버튼은 CSRF 토큰을 붙여 보낸다 (캠페인 실�
     requests.push({ url, ...options });
     return response(url.endsWith('/auth/csrf') ? { headerName: 'X-CSRF-TOKEN', token: 'admin-csrf' } : { status: 'DONE' });
   };
-  const r = await adminApi(call).runCampaign('c1', 12);
+  const r = await adminApi(call).runCampaign('c1', { count: 12, confirmToken: 'tok', total: 1200 });
   assert.equal(r.status, 'DONE');
   const sent = requests.at(-1);
   assert.equal(sent.url, '/api/v1/admin/reward-campaigns/c1/run');
   assert.equal(sent.method, 'POST');
   assert.equal(sent.headers['X-CSRF-TOKEN'], 'admin-csrf');
-  assert.deepEqual(JSON.parse(sent.body), { expectedCount: 12 });
+  assert.deepEqual(JSON.parse(sent.body), { expectedCount: 12, confirmToken: 'tok' });
+  // RUNNING 이어서 지급: 토큰 없이 빈 본문
+  await adminApi(call).runCampaign('c1');
+  assert.deepEqual(JSON.parse(requests.at(-1).body), {});
 });
 
 test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 · 디자인 숨기기 · 시즌 · 칭호', async () => {
   const { calls, api } = recorder();
   await api.previewCampaign('c1');
-  await api.runCampaign('c1', null);
+  await api.runCampaign('c1');
   await api.cancelCampaign('c1', '잘못 만듦');
   await api.runQuery('coin-spikes', { days: 2, min: '', limit: 50 });
   await api.sql('SELECT 1');
@@ -99,7 +102,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
     'GET /admin/main-story/flags',
   ]);
   assert.deepEqual(calls.at(-2).body, { chapter: 2, step: 'MEET_YUNA', reason: '유나 QA' });
-  assert.deepEqual(calls[1].body, { expectedCount: null });
+  assert.deepEqual(calls[1].body, {}, 'RUNNING 이어서 지급은 빈 본문');
   assert.ok(calls[1].timeout >= 60000, '지급은 오래 걸릴 수 있어 긴 시간 제한');
   assert.deepEqual(calls[2].body, { reason: '잘못 만듦' });
   assert.deepEqual(calls[4].body, { sql: 'SELECT 1' });

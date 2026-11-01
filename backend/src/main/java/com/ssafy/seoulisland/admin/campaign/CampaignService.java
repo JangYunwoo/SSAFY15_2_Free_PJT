@@ -5,17 +5,23 @@ import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.admin.AdminBudget;
 import com.ssafy.seoulisland.admin.AdminProperties;
 import com.ssafy.seoulisland.economy.CoinReasonType;
+import com.ssafy.seoulisland.global.error.ApiV1Exception;
+import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.mail.MailService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -33,6 +39,8 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>"실행" 을 누르는 순간 명단을 {@code campaign_recipients} 에 고정한다. 화면이 미리 본 인원과 다르면 0명 지급하고 409 로 새 숫자를 돌려준다</li>
  *   <li>고정 직후 {@code 인원 × 금액} 이 오늘 남은 서버 발행 예산({@code app.admin.daily-issue-budget})을 넘으면 0명 지급 · DRAFT 그대로</li>
  *   <li>지급은 한 사람씩 따로 트랜잭션 · 멱등 키 {@code campaign:{id}:{playerId}}. 중간에 죽어도 다시 "실행" 하면 PENDING 만 이어서 준다</li>
+ *   <li>처음 실행은 미리보기가 준 확인 토큰({@link CampaignConfirmToken})이 있어야 한다. 이어 하기(RUNNING)는 명단이 고정돼 있어 토큰 없이 된다</li>
+ *   <li>지급할 사람은 {@code FOR UPDATE SKIP LOCKED} 로 한 명씩 잡는다. 두 관리자가 동시에 이어 하면 서로 다른 사람을 준다</li>
  *   <li>지급 순간 다시 확인해 그 사이 정지(GAME_BAN) · 계정 비활성이면 SKIPPED</li>
  *   <li>받은 사람에게 폰 메일 · 감사 로그는 실행 한 줄(인원 · 총액) + 끝 한 줄</li>
  * </ul>
@@ -52,9 +60,14 @@ public class CampaignService {
     private final MailService mail;
     private final JsonMapper json;
     private final TransactionTemplate tx;
+    private final CampaignConfirmToken tokens;
+    /** 테스트용: 한 사람 지급 직전에 불린다 (예외를 던지면 그 사람은 이번 실행에서 실패 · PENDING 그대로) */
+    volatile Consumer<UUID> beforePay = player -> { };
 
     public CampaignService(JdbcClient db, BusinessOperations operations, AdminAuditLog audit, AdminBudget budget,
-                           AdminProperties limits, MailService mail, JsonMapper json, PlatformTransactionManager txManager) {
+                           AdminProperties limits, MailService mail, JsonMapper json, PlatformTransactionManager txManager,
+                           CampaignConfirmToken tokens) {
+        this.tokens = tokens;
         this.db = db;
         this.operations = operations;
         this.audit = audit;
@@ -166,15 +179,19 @@ public class CampaignService {
         return Timestamp.from(Instant.now().minus(Duration.ofDays(days)));
     }
 
-    /** 미리보기 "N명 · 총 X냥" (명단은 아직 고정하지 않음) + 오늘 남은 예산 */
-    public Map<String, Object> preview(UUID id) {
+    /** 미리보기 "N명 · 총 X냥" (명단은 아직 고정하지 않음) + 오늘 남은 예산 + (DRAFT 면) 이 관리자용 확인 토큰 10분 */
+    public Map<String, Object> preview(UUID admin, UUID id) {
         Map<String, Object> c = view(id);
         Map<String, Object> out = new LinkedHashMap<>();
         if ("DRAFT".equals(c.get("status"))) {
             Timestamp since = since(c);
             long n = db.sql("SELECT count(*) FROM (" + ELIGIBLE + ") e").params(since, since).query(Long.class).single();
+            long amount = (long) c.get("amount");
             out.put("count", n);
-            out.put("total", n * (long) c.get("amount"));
+            out.put("total", n * amount);
+            CampaignConfirmToken.Issued t = tokens.issue(id, amount, n, admin);
+            out.put("confirmToken", t.token());
+            out.put("expiresAt", t.expiresAt().toString());
         } else {
             out.put("count", c.get("recipients"));
             out.put("total", (int) c.get("recipients") * (long) c.get("amount"));
@@ -187,36 +204,75 @@ public class CampaignService {
         return out;
     }
 
-    /** expectedCount: 화면이 미리 본 인원 (다르면 0명 지급하고 409) */
-    public record Run(Long expectedCount) {}
+    /**
+     * expectedCount: 화면이 미리 본 인원 (다르면 0명 지급하고 409). confirmToken: 미리보기가 준 토큰.
+     * 처음 실행(DRAFT)은 둘 다 필요하고, 이어 하기(RUNNING)는 둘 다 안 본다. 실행자는 본문이 아니라 세션에서만.
+     */
+    public record Run(Long expectedCount, String confirmToken) {}
 
-    /** 실행 (처음이면 명단 고정 → 예산 확인 → 한 사람씩 지급) 또는 RUNNING 이면 남은 사람 이어서 */
+    /** 실행 (처음이면 토큰 확인 → 명단 고정 → 예산 확인 → 한 사람씩 지급) 또는 RUNNING 이면 남은 사람 이어서 */
     public Map<String, Object> run(UUID admin, UUID id, Run in, String ip) {
-        boolean fresh = Boolean.TRUE.equals(tx.execute(s -> freeze(admin, id, in == null ? null : in.expectedCount(), ip)));
+        Run body = in == null ? new Run(null, null) : in;
+        boolean fresh = Boolean.TRUE.equals(tx.execute(s -> freeze(admin, id, body, ip)));
         Map<String, Object> c = view(id);
         long amount = (long) c.get("amount");
         String title = (String) c.get("title");
-        String body = (String) c.get("mailBody");
-        List<UUID> pending = db.sql("SELECT player_id FROM campaign_recipients WHERE campaign_id = ? AND status = 'PENDING' ORDER BY player_id")
-                .param(id).query(UUID.class).list();
-        int failed = 0;
-        for (UUID player : pending) {
+        String mailBody = (String) c.get("mailBody");
+        // 실패한 사람은 이번 실행에서 다시 잡지 않는다 (PENDING 으로 남아 다음 이어 하기 때 다시)
+        List<UUID> failedPlayers = new ArrayList<>();
+        while (true) {
+            AtomicReference<UUID> picked = new AtomicReference<>();
             try {
-                tx.executeWithoutResult(s -> payOne(id, player, amount, title, body));
+                tx.executeWithoutResult(s -> {
+                    UUID player = nextPending(id, failedPlayers);
+                    if (player == null) {
+                        return;
+                    }
+                    picked.set(player);
+                    beforePay.accept(player);
+                    payOne(id, player, amount, title, mailBody);
+                });
             } catch (RuntimeException e) {
-                failed++;
+                UUID player = picked.get();
+                if (player == null) {
+                    throw e;
+                }
+                failedPlayers.add(player);
                 log.warn("event=campaign_pay_failed campaign={} player={} error={}", id, player, e.getClass().getSimpleName());
+                continue;
+            }
+            if (picked.get() == null) {
+                break;
             }
         }
         tx.executeWithoutResult(s -> finish(admin, id, ip));
         Map<String, Object> out = new LinkedHashMap<>(view(id));
         out.put("resumed", !fresh);
-        out.put("failed", failed);
+        out.put("failed", failedPlayers.size());
+        Map<String, Object> progress = new LinkedHashMap<>();
+        progress.put("paid", out.get("paid"));
+        progress.put("skipped", out.get("skipped"));
+        progress.put("pending", out.get("pending"));
+        progress.put("failed", failedPlayers.size());
+        out.put("progress", progress);
         return out;
     }
 
-    /** 처음 실행이면 명단을 고정하고 true. 이미 RUNNING 이면 false (이어하기) */
-    private boolean freeze(UUID admin, UUID id, Long expected, String ip) {
+    /** 아직 아무도 잡지 않은 PENDING 한 명을 잠근다 (다른 관리자가 잡은 줄은 건너뜀). 없으면 null */
+    private UUID nextPending(UUID id, List<UUID> exclude) {
+        StringJoiner skip = new StringJoiner(",", "{", "}");
+        exclude.forEach(p -> skip.add(p.toString()));
+        return db.sql("""
+                SELECT player_id FROM campaign_recipients
+                 WHERE campaign_id = ? AND status = 'PENDING' AND NOT (player_id = ANY (CAST(? AS uuid[])))
+                 ORDER BY player_id
+                 LIMIT 1
+                 FOR UPDATE SKIP LOCKED
+                """).params(id, skip.toString()).query(UUID.class).optional().orElse(null);
+    }
+
+    /** 처음 실행이면 토큰 확인 · 명단 고정하고 true. 이미 RUNNING 이면 false (이어하기, 토큰 안 봄) */
+    private boolean freeze(UUID admin, UUID id, Run in, String ip) {
         String status = db.sql("SELECT status FROM reward_campaigns WHERE id = ? FOR UPDATE").param(id).query(String.class)
                 .optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "캠페인을 찾을 수 없어요."));
         if (status.equals("RUNNING")) {
@@ -227,12 +283,18 @@ public class CampaignService {
         }
         Map<String, Object> c = view(id);
         long amount = (long) c.get("amount");
+        Long expected = in.expectedCount();
+        // 토큰은 지금 금액 · 세션 관리자 · 화면이 보낸 인원으로 다시 계산한다. 하나라도 다르면 0명 지급 (명단 고정 전)
+        if (expected == null || in.confirmToken() == null || in.confirmToken().isBlank()
+                || !tokens.verify(in.confirmToken(), id, amount, expected, admin)) {
+            throw ApiV1Exception.of(ErrorCode.CONFIRM_TOKEN_INVALID);
+        }
         checkAmount(amount);
         Timestamp since = since(c);
         int n = db.sql("INSERT INTO campaign_recipients (campaign_id, player_id) SELECT ?, e.id FROM (" + ELIGIBLE + ") e")
                 .params(id, since, since).update();
         long total = n * amount;
-        if (expected != null && expected != n) {
+        if (expected != n) {
             // 예외로 트랜잭션이 되돌아가 명단도 사라진다 (DRAFT 그대로)
             throw new ApiProblem(409, "PREVIEW_CHANGED", "미리 본 뒤로 대상이 바뀌었어요: " + n + "명 · 총 " + total + "냥. 다시 확인해 주세요.",
                     Map.of("count", n, "total", total));
