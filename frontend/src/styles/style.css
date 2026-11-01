@@ -2651,26 +2651,50 @@ body:has(#garage) #phoneBtn { display: none; }
 .content-passport-items li div { display: grid; gap: 2px; }
 .content-passport-items li small { color: #56607a; font-size: 11px; }
 
-/* 🎬 피날레 엔딩 (2번작업 8단계): 첫 튜토리얼 컷신(.first-tut · .ft-*) 위에 장면 그림을 깐다 */
-.first-tut.finale-ending { z-index: 60; background: #0d0b14; }
-.finale-scene { position: absolute; inset: 0; overflow: hidden; }
-.finale-scene.sky-dawn { background: linear-gradient(#f7c6a3, #fbe7c6 55%, #cfe6c9); }
-.finale-scene.sky-day { background: linear-gradient(#8fd0ff, #d9f1ff 60%, #bfe3a8); }
-.finale-scene.sky-sunset { background: linear-gradient(#5a3d8a, #f08a5d 55%, #f9c784); }
-.finale-scene.sky-night { background: linear-gradient(#0b1033, #26245a 60%, #3b2f63); }
-.finale-stars { position: absolute; inset: 0 0 45% 0; opacity: 0; background-image: radial-gradient(#fff 1px, transparent 1.5px); background-size: 46px 46px; }
-.sky-night .finale-stars { opacity: .7; animation: finaleTwinkle 4s ease-in-out infinite alternate; }
-.finale-skyline { position: absolute; left: 0; right: 0; bottom: 24%; height: 26%; opacity: .55;
-  background: linear-gradient(90deg, #2c2650 0 6%, transparent 6% 8%, #2c2650 8% 13%, transparent 13% 15%, #2c2650 15% 24%, transparent 24% 27%, #2c2650 27% 31%, transparent 31% 34%, #2c2650 34% 45%, transparent 45% 47%, #2c2650 47% 52%, transparent 52% 56%, #2c2650 56% 66%, transparent 66% 69%, #2c2650 69% 74%, transparent 74% 77%, #2c2650 77% 88%, transparent 88% 90%, #2c2650 90% 100%);
-  clip-path: polygon(0 40%, 6% 40%, 6% 10%, 13% 10%, 13% 55%, 24% 55%, 24% 0, 31% 0, 31% 35%, 45% 35%, 45% 20%, 52% 20%, 52% 50%, 66% 50%, 66% 5%, 74% 5%, 74% 30%, 88% 30%, 88% 15%, 100% 15%, 100% 100%, 0 100%); }
-.sky-night .finale-skyline { opacity: .9; }
-.finale-props { position: absolute; left: 50%; bottom: 30%; transform: translateX(-50%); display: flex; gap: clamp(10px, 4vw, 36px); font-size: clamp(34px, 8vw, 72px); }
-.finale-props span { opacity: 0; animation: finaleRise .9s ease-out forwards; }
-.finale-ground { position: absolute; left: 0; right: 0; bottom: var(--ft-bar); height: 24%; display: flex; align-items: flex-start; justify-content: center; padding-top: 10px;
-  background: rgba(255, 255, 255, .18); color: #fff; font-weight: 700; font-size: 14px; letter-spacing: .08em; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
-@keyframes finaleRise { from { opacity: 0; transform: translateY(24px) scale(.8); } to { opacity: 1; transform: none; } }
-@keyframes finaleTwinkle { from { opacity: .35; } to { opacity: .85; } }
-@media (prefers-reduced-motion: reduce) { .finale-props span { animation: none; opacity: 1; } .sky-night .finale-stars { animation: none; } }
+/* 🎬 피날레 5초 애니메이션 (1101 #22): 첫 튜토리얼 컷신(.first-tut · .ft-*) 띠 안에서 몽타주 → 주인공 */
+.first-tut.finale-ending { z-index: 60; background: #0d0b14; cursor: default; }
+.finale-reel { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; color: #fff; }
+.finale-reel-sky { position: absolute; inset: 0; background: linear-gradient(#3b2f63, #f08a5d 62%, #f9c784); animation: finaleSky var(--reel-ms, 5s) linear forwards; }
+@keyframes finaleSky { 0%, 45% { filter: saturate(.8) brightness(.8); } 60%, 100% { filter: none; } }
+.finale-reel-montage, .finale-reel-hero { grid-area: 1 / 1; position: relative; display: grid; justify-items: center; gap: 12px; padding: 0 16px; width: min(560px, 100%); }
+.finale-reel-montage { animation: finaleOut .35s ease-in 2.4s forwards; }
+.finale-reel-montage > b { font-size: 14px; letter-spacing: .12em; background: rgba(13, 11, 20, .45); border-radius: 999px; padding: 3px 14px; }
+.finale-reel-montage ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
+.finale-reel-montage li { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); color: var(--ink); border-radius: 999px; padding: 7px 14px;
+  font-size: clamp(14px, 2.4vw, 18px); font-weight: 800; box-shadow: var(--shadow-lg); opacity: 0; animation: finaleChip .45s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+.finale-reel-montage li span { font-size: 1.3em; }
+@keyframes finaleChip { from { opacity: 0; transform: translateY(18px) scale(.7); } to { opacity: 1; transform: none; } }
+@keyframes finaleOut { to { opacity: 0; transform: scale(.92); visibility: hidden; } }
+.finale-reel-hero { opacity: 0; animation: finaleIn .5s ease-out 2.6s forwards; text-align: center; }
+@keyframes finaleIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.finale-reel-stage { display: flex; align-items: flex-end; justify-content: center; gap: clamp(4px, 2vw, 18px); }
+.finale-reel-me { display: block; height: min(34vh, 260px); width: auto; filter: drop-shadow(0 8px 14px rgba(13, 11, 20, .35)); animation: finaleHop .6s ease-in-out 3.1s 2; }
+.finale-reel-me.face { height: auto; border-radius: 50%; background: var(--panel); padding: 6px; box-shadow: var(--shadow-lg); }
+.finale-reel-me.face .portrait { display: block; border-radius: 50%; }
+.finale-reel-me.emoji { font-size: 96px; line-height: 1; padding: 12px; }
+@keyframes finaleHop { 50% { transform: translateY(-14px); } }
+.finale-reel-prop { font-size: clamp(56px, 11vw, 110px); line-height: 1; filter: drop-shadow(0 6px 10px rgba(13, 11, 20, .3)); }
+.finale-reel-prop.car { font-size: clamp(44px, 8vw, 84px); }
+.finale-reel-hero h2 { margin: 0; font-size: clamp(20px, 4vw, 30px); font-weight: var(--weight); background: var(--panel); color: var(--ft-ink); border-radius: var(--r-lg); padding: 8px 20px; box-shadow: var(--shadow-lg); }
+.finale-reel-hero p { margin: 0; font-size: clamp(15px, 2.6vw, 19px); font-weight: 800; text-shadow: 0 2px 6px rgba(13, 11, 20, .55); word-break: keep-all; }
+.finale-reel-confetti { position: absolute; inset: -40vh 0 auto 0; height: 100vh; pointer-events: none; }
+.finale-reel-confetti i { position: absolute; top: 0; width: 9px; height: 14px; border-radius: 2px; opacity: 0; animation: finaleConfetti 2.2s ease-in forwards; }
+.finale-reel-confetti i:nth-child(3n) { width: 12px; height: 8px; }
+@keyframes finaleConfetti { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: .9; transform: translateY(110vh) rotate(540deg); } }
+.finale-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .12); }
+.finale-progress i { display: block; height: 100%; width: 100%; background: #ffd166; transform-origin: left; animation: finaleProgress var(--reel-ms, 5s) linear forwards; }
+@keyframes finaleProgress { from { transform: scaleX(0); } }
+.finale-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+/* 줄인 움직임: 몽타주와 주인공을 처음부터 함께 · 움직임 없음 */
+.finale-reel.reduced { grid-template-rows: auto auto; align-content: center; gap: 18px; }
+.finale-reel.reduced .finale-reel-montage { grid-area: 1 / 1; }
+.finale-reel.reduced .finale-reel-hero { grid-area: 2 / 1; }
+.finale-reel.reduced *, .finale-reel.reduced, .finale-ending.reduced .finale-progress i { animation: none !important; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .finale-reel *, .finale-progress i { animation-duration: .01ms !important; animation-delay: 0s !important; }
+  .finale-reel-confetti { display: none; }
+}
+@media (max-width: 560px) { .finale-reel-me { height: min(28vh, 200px); } }
 .finale-ending-back { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(13, 11, 20, .82); }
 .finale-summary { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: grid; gap: 10px; padding: 18px; }
 .finale-summary ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -2678,6 +2702,7 @@ body:has(#garage) #phoneBtn { display: none; }
 .finale-summary li strong { font-size: 14px; }
 .finale-summary li small { grid-column: 2; color: #56607a; font-size: 12px; line-height: 1.45; }
 .finale-summary-note { margin: 0; font-size: 12px; color: #56607a; }
+.finale-summary-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .finale-panel { display: grid; gap: 6px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #d9dfeb; }
 .finale-panel header { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .finale-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
