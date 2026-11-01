@@ -77,4 +77,17 @@ class DuckboatMatchTest {
         assertThat(v.get("seed")).isEqualTo(r.seed);assertThat((List<?>)v.get("boats")).hasSize(6);assertThat(v.get("phase")).isEqualTo("playing");
         assertThatThrownBy(()->r.view(UUID.randomUUID(),now,false)).isInstanceOf(IllegalArgumentException.class);
     }
+    @Test void waterCannonNeedsAPickupAndAlternatingFeetBuildRhythm(){
+        DuckboatMatch r=room(2);UUID me=r.host;r.start(me,now);
+        assertThat(r.use(me)).isFalse(); // 카운트다운 중
+        now=r.startsAt;r.tick(now);
+        assertThat(r.use(me)).isFalse(); // 물대포 상자를 아직 안 주움
+        DuckboatRace.Boat b=r.race.boats.get(0);b.item=1;
+        assertThat(r.use(me)).isTrue();assertThat(b.item).isZero();assertThat(r.use(me)).isFalse();
+        int combo=DuckboatRace.RULES.path("rhythm").path("combo").asInt();
+        for(int k=1;k<combo;k++){now+=250;r.tick(now);assertThat(r.tap(me,k,1+(k%2),now)).isTrue();}
+        assertThat(b.combo).isEqualTo(combo-1);
+        var row=(Map<?,?>)((List<?>)r.view(me,now,false).get("boats")).get(0);
+        assertThat(row.get("combo")).isEqualTo(combo-1);assertThat(row.get("item")).isEqualTo(0);
+    }
 }

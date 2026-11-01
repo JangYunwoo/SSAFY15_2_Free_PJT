@@ -11,7 +11,8 @@ import { duckBoatGeometry } from '../animalModels.js';
 import { CamControl } from './camctl.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
 import { RULES, L, HW, SPEED, MAX_V } from './duckboatPedal.js';
-import { createRace, advance, tap, steer, liveRanks } from './duckboatRace.js';
+import { createRace, advance, tap, steer, liveRanks, useItem } from './duckboatRace.js';
+import { recordBest, rankCall } from './duckboatRecords.js';
 import { laneBuoys, riverBank, bankTrees, cullChunks, skyline, placeSkyline, sparkleLayer, makeItem, balloonArch, finishBanner, checkerStrip, bunting, crowd, animateCrowd, makeWake } from './duckboatScenery.js';
 
 const $ = (id) => document.getElementById(id);
@@ -47,7 +48,7 @@ export function seatRider(boat, av) {
 export class DuckBoatGame extends MiniGame {
   static meta = {
     id: 'duckboat', title: '오리배 레이스', duration: RULES.duration, resultTitle: '레이스 끝!', fov: 50, sky: '#9fd8f5',
-    hint: 'Space · W · ↑ 연타 = 페달 · A/D · ←/→ = 방향 — 부표에 부딪히면 느려지고, 초록 물살을 타면 빨라져요!',
+    hint: 'Q · E 번갈아 = 왼발 · 오른발 페달 (고른 박자면 리듬 부스트!) · Space 연타도 OK · A/D = 방향 · F = 물대포 — 부표 · 소용돌이 조심, 초록 물살 · 노랑 상자를 노려요!',
   };
 
   build() {
@@ -129,19 +130,29 @@ export class DuckBoatGame extends MiniGame {
   keyDown(code) {
     if (this.state === 'setup') { const m = /^Digit([2-6])$/.exec(code); if (m) this.begin(+m[1]); if (code === 'Enter' || code === 'Space') this.begin(this.n || 6); return; }
     if (this.state !== 'play' || this.me.done) return;
-    if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') {
-      // 페달 한 번: 최근 1초 연타 빠르기로 목표 속도 + 누른 순간 툭 (duckboatRace.tap · 꾹 누르기는 engine 이 repeat 로 걸러 줌)
-      if (tap(this.race, this.myBoat)) this.tapped();
-      this.me.pedal = 0.25;
-      if (Math.random() < 0.3) sfx.step();
-    }
+    if (code === 'KeyF' || code === 'ShiftLeft' || code === 'ShiftRight') { this.fire(); return; }
+    const foot = code === 'KeyQ' ? 1 : code === 'KeyE' ? 2 : 0;
+    if (foot || code === 'Space' || code === 'KeyW' || code === 'ArrowUp') this.pedal(foot);
+  }
+  // 페달 한 번: 최근 1초 연타 빠르기로 목표 속도 + 누른 순간 툭 (duckboatRace.tap · 꾹 누르기는 engine 이 repeat 로 걸러 줌)
+  //  foot 1 · 2 = 왼발 · 오른발 (번갈아 고른 박자면 리듬 콤보), 0 = 한 키
+  pedal(foot = 0) {
+    if (this.state !== 'play' || this.me.done) return;
+    if (tap(this.race, this.myBoat, foot)) this.tapped(foot);
+    this.me.pedal = 0.25;
+    if (Math.random() < 0.3) sfx.step();
+  }
+  // 물대포 (주운 것만): 앞 배를 맞히면 그 배가 느려짐
+  fire() {
+    if (this.state !== 'play' || this.me.done) return;
+    if (useItem(this.race, this.myBoat)) this.used();
   }
   // 손으로 첨벙: 손 하나 내릴 때마다 키 한 번만큼 + 그쪽 뱃전에 물보라
   paddle(h) {
     if (this.state !== 'play' || this.me.done) return;
-    this.keyDown('Space');
-    sfx.drum('kick');
     const side = h.x < 0.5 ? -1 : 1; // 화면 왼쪽 손 → 배 왼쪽
+    this.pedal(side < 0 ? 1 : 2); // 두 손을 번갈아 첨벙이면 리듬 콤보
+    sfx.drum('kick');
     this.me.slap = { side, t: 0.3 };
     const p = this.me.g.position;
     for (let i = 0; i < 10; i++) {
@@ -150,10 +161,16 @@ export class DuckBoatGame extends MiniGame {
       this.splashes.push({ m, vx: side * (0.5 + Math.random()), vy: 2.5 + Math.random() * 1.5, vz: (Math.random() - 0.5), t: 0 });
     }
   }
-  pointerDown() { this.keyDown('Space'); }
-  // 페달이 먹힌 뒤 · 방향을 정한 뒤 (멀티는 서버에도 보냄)
+  // 터치 · 클릭: 화면 왼쪽 = 왼발, 오른쪽 = 오른발 (번갈아 누르면 리듬) · 물대포 버튼은 따로
+  pointerDown(e, w) {
+    if (e?.target?.closest?.('.duck-cannon')) return;
+    if (this.state !== 'play') { this.keyDown('Space'); return; }
+    this.pedal(e && w ? (e.clientX < w / 2 ? 1 : 2) : 0);
+  }
+  // 페달이 먹힌 뒤 · 방향을 정한 뒤 · 물대포를 쏜 뒤 (멀티는 서버에도 보냄)
   tapped() {}
   steered() {}
+  used() {}
   // 내 배 번호 (혼자 하기는 늘 0번 · 멀티는 서버가 정해 줌)
   get myBoat() { return this.me?.i ?? 0; }
 
@@ -207,7 +224,18 @@ export class DuckBoatGame extends MiniGame {
       m.rotation.y = it.rot; m.position.set(it.x, 0, it.z); this.scene.add(m);
       this.items.push({ ...it, m });
     }
-    this.endT = 0; this.myRank = 0;
+    this.endT = 0; this.myRank = 0; this.lastRank = 0; this.rankCallAt = 0; this.finale = false; this.fovKick = 0;
+    this.cannonButton(false);
+  }
+  // 물대포 버튼 (터치용 · 주웠을 때만 보임)
+  cannonButton(on) {
+    const host = $('miniOverlay');
+    if (!on) { this.cannonBtn?.remove(); this.cannonBtn = null; return; }
+    if (this.cannonBtn?.isConnected || !host) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn duck-cannon'; b.textContent = '💦 물대포 (F)';
+    b.style.cssText = 'position:absolute;right:16px;bottom:96px;z-index:5;font-size:16px;padding:10px 16px;pointer-events:auto';
+    b.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); this.fire(); };
+    host.appendChild(b); this.cannonBtn = b;
   }
 
   cam(snap = 0) {
@@ -215,6 +243,9 @@ export class DuckBoatGame extends MiniGame {
     const z = Math.max(p.z, -L + 1.5); // 결승선을 지나면 카메라는 결승 아치 앞에 멈춤 (아치 풍선 속으로 안 들어가게)
     const want = new THREE.Vector3(p.x * 0.6, 5.5, z + 8.5);
     this.camera.position.lerp(want, snap || 0.12);
+    // 물살 · 리듬 부스트 · 마지막 스퍼트: 화각을 살짝 넓혀 속도감
+    const fov = this.constructor.meta.fov + (this.me.boost > 0 ? 5 : 0) + (this.finale ? 3 : 0) + (this.fovKick || 0);
+    if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * (snap || 0.1); this.camera.updateProjectionMatrix(); }
     this.camera.lookAt(p.x * 0.8, 0.5, z - 7);
     this.sun.position.set(p.x - 8, 20, p.z + 6); this.sunTarget.position.set(p.x, 0, p.z);
     cullChunks(this.trees, this.camera.position.z);
@@ -227,6 +258,8 @@ export class DuckBoatGame extends MiniGame {
     for (const it of this.items) {
       it.m.position.y = Math.sin(t * 2 + it.z) * 0.06;
       if (it.kind === 'boost') it.m.scale.setScalar(1 + Math.sin(t * 6 + it.z) * 0.08);
+      else if (it.kind === 'whirl') { it.m.rotation.y = -t * 2.2; it.m.position.y = -0.02; }
+      else if (it.kind === 'cannon') it.m.rotation.y = t * 1.5;
       else it.m.rotation.z = Math.sin(t * 1.6 + it.z) * 0.06;
     }
     animateCrowd(this.crowd, t, this.state === 'done' || (this.me && this.me.z < -L + 40));
@@ -260,10 +293,14 @@ export class DuckBoatGame extends MiniGame {
     this.steered(dir);
     advance(this.race, dt);
     for (const e of this.race.events) {
+      if (e.type === 'splash') { this.splashEvent(e); continue; }
       const b = this.racers[e.i]; if (!b?.user) continue;
       const head = () => b.g.position.clone().add(new THREE.Vector3(0, e.type === 'finish' ? 2.4 : 2, 0));
       if (e.type === 'bump') { sfx.hurt(); this.float(head(), '쿵!', 'bad'); const v = $('view'); v.classList.remove('shake'); void v.offsetWidth; v.classList.add('shake'); }
       else if (e.type === 'boost') { sfx.catch(8); this.float(head(), '물살 부스트!', 'gold'); }
+      else if (e.type === 'rhythm') { sfx.catch(10); this.float(head(), '🎵 리듬 부스트!', 'gold'); this.fovKick = 4; }
+      else if (e.type === 'whirl') { sfx.hurt(); this.float(head(), '소용돌이! 방향키로 빠져나와요', 'bad'); }
+      else if (e.type === 'pickup') { sfx.click(); this.float(head(), '💦 물대포 획득! F', 'gold'); }
       else if (e.type === 'finish') { this.myRank = e.rank; sfx.gold(); this.float(head(), `${e.rank}위 골인!`, 'gold'); this.endT = 1.6; }
     }
     this.race.events.length = 0;
@@ -284,13 +321,54 @@ export class DuckBoatGame extends MiniGame {
         arm(J.armR, -1); arm(J.armL, 1);
       }
     }
+    this.fovKick = Math.max(0, (this.fovKick || 0) - dt * 6);
+    this.cannonButton(!!this.race.boats[this.myBoat]?.item && !this.me.done);
+    this.drama(t);
     this.cam();
     if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) this.finish(); }
+  }
+  // 추월 · 역전 · 마지막 스퍼트 알림
+  drama(t) {
+    if (this.me.done) return;
+    const head = () => this.me.g.position.clone().add(new THREE.Vector3(0, 2.4, 0));
+    const final = this.me.z < -L * 0.85;
+    if (final && !this.finale) { this.finale = true; sfx.gold(); this.float(head(), '🏁 마지막 스퍼트!', 'gold'); }
+    const rank = this.liveRank();
+    if (this.lastRank && t - this.rankCallAt > 0.8) {
+      const call = rankCall(this.lastRank, rank, final);
+      if (call) { this.rankCallAt = t; sfx.catch(6); this.float(head(), call, 'gold'); this.fovKick = Math.max(this.fovKick, 2); }
+    }
+    if (!this.lastRank || t - this.rankCallAt > 0.8) this.lastRank = rank;
+  }
+  // 물대포: 내가 쏨 → 맞은 배 위에 '명중!' / 헛방 · 내가 맞음 → 물벼락 + 화면 흔들
+  splashEvent(e) {
+    const me = this.myBoat, shooter = this.racers[e.i], target = e.target >= 0 ? this.racers[e.target] : null;
+    const above = (b) => b.g.position.clone().add(new THREE.Vector3(0, 2.2, 0));
+    if (shooter) this.spray(shooter, target);
+    if (e.i === me && shooter) { sfx.drum('kick'); if (target) this.float(above(target), '💦 명중!', 'gold'); else this.float(above(shooter), '헛방…', 'bad'); }
+    else if (e.target === me && target) {
+      sfx.hurt(); this.float(above(target), '💦 물벼락!', 'bad');
+      const v = $('view'); if (v) { v.classList.remove('shake'); void v.offsetWidth; v.classList.add('shake'); }
+    }
+  }
+  // 물줄기 (물보라 조각을 쏜 배 → 맞은 배 / 앞쪽으로)
+  spray(from, to) {
+    const a = from.g.position, b = to ? to.g.position : a.clone().add(new THREE.Vector3(0, 0, -8));
+    for (let i = 0; i < 12; i++) {
+      const m = box(0.16, 0.16, 0.16, '#bfeaff', a.x, 1, a.z - 0.6, this.scene); m.castShadow = false;
+      this.splashes.push({ m, vx: (b.x - a.x) * 1.6, vy: 2.5 + Math.random() * 1.5, vz: (b.z - a.z) * 1.6, t: 0 });
+    }
   }
   update(dt, t, keys) { this.keysRef = keys; super.update(dt, t, keys); }
 
   liveRank() { return liveRanks(this.race)[this.myBoat]; }
-  extraText() { return this.state === 'setup' ? '' : `${this.liveRank()}위 / ${this.racers.length}척 · 남은 ${Math.max(0, Math.ceil((L + this.me.z) * 4))}m`; }
+  extraText() { return this.state === 'setup' ? '' : `${this.liveRank()}위 / ${this.racers.length}척 · 남은 ${Math.max(0, Math.ceil((L + this.me.z) * 4))}m${this.boatExtras()}`; }
+  // 리듬 콤보 · 물대포 표시
+  boatExtras() {
+    const b = this.race?.boats[this.myBoat]; if (!b || b.done) return '';
+    const combo = b.rhythm?.combo || 0;
+    return `${combo > 1 ? ` · 🎵 ${combo}/${RULES.rhythm.combo}` : ''}${b.item ? ' · 💦 물대포(F)' : ''}`;
+  }
 
   finish() {
     if (this.state === 'done') return;
@@ -300,6 +378,8 @@ export class DuckBoatGame extends MiniGame {
     const scale = 0.5 + 0.5 * ((n - 1) / 5);       // 상대가 많을수록 보상 큼
     this.placePts = Math.round(PTS[this.place - 1] * scale * (this.me.done ? 1 : 0.4));
     this.timeBonus = this.me.done ? Math.ceil(this.time) : 0;
+    this.record = this.me.done ? recordBest(n, this.me.finishT) : null;
+    this.cannonButton(false);
     this.score = this.placePts + this.timeBonus;
     this.meta = { ...this.meta, resultTitle: !this.me.done ? '시간 초과!' : this.place === 1 ? '1등!' : `${this.place}등으로 골인!` };
     super.finish();
@@ -307,7 +387,8 @@ export class DuckBoatGame extends MiniGame {
   resultRows() {
     const rows = [['순위', `${this.place}위 / ${this.racers.length}척${this.me.done ? '' : ' (미완주)'}`], ['순위 점수', `+${this.placePts}`]];
     if (this.timeBonus) rows.push(['남은 시간 보너스', `+${this.timeBonus}`]);
-    if (this.me.done) rows.push(['기록', `${this.me.finishT.toFixed(1)}초`]);
+    if (this.me.done) rows.push(['기록', `${this.me.finishT.toFixed(1)}초${this.record?.isNew && this.record.prev != null ? ' 🎉 신기록!' : ''}`]);
+    if (this.record?.best != null) rows.push([`최고 기록 (${this.racers.length}척)`, `${this.record.best.toFixed(1)}초`]);
     return rows;
   }
 }
