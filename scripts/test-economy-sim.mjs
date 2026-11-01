@@ -61,9 +61,9 @@ test('사업 정산은 BusinessSector.settle 와 같은 식 — 예전 식 (BUSI
   assert.equal(settleBusiness(b, 'REAL_ESTATE', 0, true, 500_000).bonus, 3000);
 });
 
-test('사업 세금 기준 v2 (기본, 13번 4-1): 사업이 만든 돈에만 10% · 순이익 = 지갑 증감', () => {
-  const b = model.business;
-  assert.equal(b.taxV2, true, 'JSON 기본 = application.yml BUSINESS_TAX_V2 기본(true)');
+test('사업 세금 기준 v2 (13번 4-1, 기본 꺼짐 — #8 사업 v2 전): 사업이 만든 돈에만 10% · 순이익 = 지갑 증감', () => {
+  assert.equal(model.business.taxV2, false, 'JSON 기본 = application.yml BUSINESS_TAX_V2 기본(false)');
+  const b = { ...model.business, taxV2: true };
   // 매출 1,500: 보너스 300 − 운영비 800 = −500 → 세금 0, 순이익 = 지갑 −500 (흑자 아님)
   assert.deepEqual(settleBusiness(b, 'FISHERY', 1500, true), { revenue: 1500, bonus: 300, operatingCost: 800, penalty: 0, tax: 0, netProfit: -500, coinDelta: -500 });
   // 매출 10,000 · 20,000: 보너스 2,000(상한) − 800 = 1,200 → 세금 120 → +1,080 (매출이 늘어도 세금이 지갑을 깎지 않는다)

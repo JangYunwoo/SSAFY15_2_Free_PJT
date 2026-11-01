@@ -146,7 +146,7 @@ app:
       enabled: ${STORY_BUSINESS_ENABLED:true}
       # 사업 정산 세금 기준 (13번 4-1). true = 사업이 새로 만든 돈(보너스 − 운영비 − 위약금)에만 10%, 장부 순이익도 같은 식.
       # false = 예전 식 (이미 받은 매출까지 포함한 세전 이익에 10%). 이미 정산된 행은 어느 쪽이든 바꾸지 않는다 (롤백용)
-      tax-v2: ${BUSINESS_TAX_V2:true}
+      tax-v2: ${BUSINESS_TAX_V2:false}
     # 5막 최종 자격 · 피날레 (FinaleProperties). 목표 값은 운영 데이터를 보고 여기서만 조정한다.
     finale:
       # 4막 → 5막 신규 진입. false 면 4막 목표를 채워도 4막에 머문다 (이미 5막인 계정은 그대로 · 롤백용)

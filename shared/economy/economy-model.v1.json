@@ -87,7 +87,7 @@
 
   "business": {
     "codeBound": true,
-    "bonusBps": 2000, "bonusCap": 2000, "rentBps": 200, "rentCap": 3000, "penalty": 500, "taxBps": 1000, "taxV2": true,
+    "bonusBps": 2000, "bonusCap": 2000, "rentBps": 200, "rentCap": 3000, "penalty": 500, "taxBps": 1000, "taxV2": false,
     "sectors": {
       "FISHERY": { "registrationFee": 3000, "weeklyOperatingCost": 800, "contractTarget": 12, "contents": ["FISHING"] },
       "AGRI": { "registrationFee": 3000, "weeklyOperatingCost": 800, "contractTarget": 12, "contents": ["FARMING"] },

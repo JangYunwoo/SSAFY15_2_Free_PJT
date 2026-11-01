@@ -30,6 +30,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
+@org.springframework.test.context.TestPropertySource(properties = "app.story.business.tax-v2=true")
 class BusinessForgeApiTest {
     @Value("${local.server.port}")
     int port;
