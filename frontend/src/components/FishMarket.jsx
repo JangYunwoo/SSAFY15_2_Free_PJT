@@ -4,6 +4,9 @@ import { newKey } from '../api/v1.js';
 import { sfx } from '../game/sfx.js';
 import FishBoatCharter from './FishBoatCharter.jsx';
 
+/** 13번 10장 #4: 하루 활동 수입 소프트캡으로 깎였을 때 안내 */
+const halved = (paid, face) => (paid != null && paid < face ? ' (오늘 수입이 많아 기준을 넘은 부분은 절반)' : '');
+
 export default function FishMarket({ engine, player, onTutorial }) {
   const [state, setState] = useState({ loading: true, items: [], error: '', sale: null });
   const [selling, setSelling] = useState(null);
@@ -34,7 +37,7 @@ export default function FishMarket({ engine, player, onTutorial }) {
       keys.current.delete(fish.id);
       allKey.current = null;
       setConfirmAll(false);
-      setNotice(`${fish.name} ${fish.lengthCm}cm 판매 · +${result.salePrice}냥`);
+      setNotice(`${fish.name} ${fish.lengthCm}cm 판매 · +${result.paidCoins ?? result.salePrice}냥${halved(result.paidCoins, result.salePrice)}`);
       sfx.coin();
     } catch (e) {
       if (e.code === 'FISH_SALE_DAILY_LIMIT') setState((before) => ({ ...before, sale: e.details || before.sale }));
@@ -58,8 +61,8 @@ export default function FishMarket({ engine, player, onTutorial }) {
       allKey.current = null;
       setConfirmAll(false);
       setNotice(result.keptCount > 0
-        ? `${result.soldCount}마리 판매 · +${result.totalPrice.toLocaleString()}냥 · 오늘 한도가 차서 ${result.keptCount}마리는 가방에 남겼어요`
-        : `${result.soldCount}마리 모두 판매 · +${result.totalPrice.toLocaleString()}냥`);
+        ? `${result.soldCount}마리 판매 · +${(result.paidCoins ?? result.totalPrice).toLocaleString()}냥 · 오늘 한도가 차서 ${result.keptCount}마리는 가방에 남겼어요`
+        : `${result.soldCount}마리 모두 판매 · +${(result.paidCoins ?? result.totalPrice).toLocaleString()}냥${halved(result.paidCoins, result.totalPrice)}`);
       sfx.coin();
     } catch (e) {
       if (e.code === 'FISH_SALE_DAILY_LIMIT') setState((before) => ({ ...before, sale: e.details || before.sale }));

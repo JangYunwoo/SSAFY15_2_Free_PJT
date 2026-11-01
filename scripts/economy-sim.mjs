@@ -6,6 +6,7 @@
 //   node scripts/economy-sim.mjs --json       # 시나리오 × 일별 집계 (p10/p50/p90) JSON
 //   옵션: --seeds N (기본 model.simulation.seeds) · --days N · --seed BASE
 //         --business-v2 on|off · --tax-v2 on|off (JSON 기본값 대신 — 플래그 비교용)
+//         --farm-cap on|off (FARM_SALE_DAILY_CAP, 기본 = JSON softCaps) · --soft-cap on|off (DAILY_ACTIVE_SOFT_CAP)
 //
 // 입력: shared/economy/economy-model.v1.json (+ shared/crops.json). 숫자를 여기 다시 적지 않는다.
 // JSON 값과 코드 상수는 backend EconomyModelConsistencyTest 가 묶는다.
@@ -54,6 +55,17 @@ export function applyBps(amount, bps) {
 export function clampToCap(amount, usedToday, cap) {
   if (cap == null) return Math.max(0, amount);
   return Math.max(0, Math.min(amount, cap - usedToday));
+}
+
+/**
+ * 소프트캡 (10장 #4, DailyActiveIncomeSoftCap.soft 와 같은 식): 기준까지 남은 만큼은 제값, 넘는 부분은 overBps (내림).
+ * threshold 가 null 이면 그대로.
+ */
+export function softCap(amount, usedToday, threshold, overBps) {
+  if (amount <= 0) return 0;
+  if (threshold == null) return amount;
+  const under = Math.min(amount, Math.max(0, threshold - usedToday));
+  return under + Math.floor(((amount - under) * overBps) / FULL_BPS);
 }
 
 /** 숙련 분위 q(0~1) 의 시간당 수입: (0.1,p10) · (0.5,p50) · (0.9,p90) 를 잇는 선, 밖은 끝값. */
@@ -167,6 +179,10 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
   const farmCfg = model.farm.assumption;
   const fat = model.fatigue;
   const biz = model.business;
+  const soft = model.softCaps;
+  const farmCapOn = !!soft?.FARM_SALE?.enabled;
+  const activeCapOn = !!soft?.DAILY_ACTIVE_SOFT?.enabled;
+  const activeReasons = new Set(soft?.DAILY_ACTIVE_SOFT?.reasons ?? []);
   const favorites = [];
   if (scenario.policy === 'favorites') {
     const pool = runSources.map((s) => s.key);
@@ -267,8 +283,26 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
   }
 
   for (let d = 1; d <= days; d++) {
-    rec = { day: d, created: {}, burned: {}, income: {}, minutesBy: {}, minutes: 0 };
-    const day = { GAME_REWARD: 0, FISH_SALE: 0, NPC_REQUEST: 0, DELIVERY: false, NPC: false, streakSrc: null, streak: 0 };
+    rec = { day: d, created: {}, burned: {}, income: {}, face: {}, minutesBy: {}, minutes: 0 };
+    const day = { GAME_REWARD: 0, FISH_SALE: 0, NPC_REQUEST: 0, FARM_SALE: 0, ACTIVE: 0, DELIVERY: false, NPC: false, streakSrc: null, streak: 0 };
+    // 활동 수입 지급: 작물 하루 한도(FARM_SALE_DAILY_CAP) → 하루 전체 소프트캡(DAILY_ACTIVE_SOFT_CAP). 한도 합계는 실제 지급액 (원장과 같음)
+    const earn = (reason, amount, source) => {
+      let paid = Math.max(0, amount);
+      add(rec.face, reason, paid);
+      if (reason === 'FARM_CROP_SELL' && farmCapOn) paid = softCap(paid, day.FARM_SALE, model.caps.FARM_SALE, soft.overBps);
+      if (activeCapOn && activeReasons.has(reason)) paid = softCap(paid, day.ACTIVE, model.caps.DAILY_ACTIVE_SOFT, soft.overBps);
+      if (reason === 'FARM_CROP_SELL') day.FARM_SALE += paid;
+      if (activeReasons.has(reason)) day.ACTIVE += paid;
+      credit(reason, paid, source);
+      return paid;
+    };
+    // 다음 지급에 곱해질 소프트캡 비율 (탐욕 행동 고르기용)
+    const softFactor = (reason) => {
+      let f = 1;
+      if (reason === 'FARM_CROP_SELL' && farmCapOn && day.FARM_SALE >= model.caps.FARM_SALE) f *= soft.overBps / FULL_BPS;
+      if (activeCapOn && activeReasons.has(reason) && day.ACTIVE >= model.caps.DAILY_ACTIVE_SOFT) f *= soft.overBps / FULL_BPS;
+      return f;
+    };
     if (d === 1) {
       credit('MAIN_STORY_REWARD', model.oneTime.SEOUL_ARRIVAL);
       credit('MAIN_STORY_REWARD', model.oneTime.FARM_STARTER);
@@ -289,35 +323,35 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
         let amount = Math.round(base);
         if (s.fatigue) amount = applyBps(amount, fatigueBps(streak, fat));
         amount = clampToCap(amount, day[s.cap], model.caps[s.cap]);
-        day[s.cap] += amount;
         if (key === 'FISHING') st.fishMinutes += s.runMinutes;
         // 0 냥 판도 기록은 남아 연속이 이어진다 (IncomeFatigue)
         if (day.streakSrc === key) day.streak++; else { day.streakSrc = key; day.streak = 1; }
-        credit(s.cap === 'FISH_SALE' ? 'FISH_SALE' : 'GAME_REWARD', amount, key);
+        day[s.cap] += earn(s.cap === 'FISH_SALE' ? 'FISH_SALE' : 'GAME_REWARD', amount, key);
         return s.runMinutes;
       };
       const expectedRate = (key) => { // 다음 1분의 기대 순수입 (탐욕 · 집중)
         const s = sources[key];
         if (s.model === 'fixedDaily') {
           if (key === 'DELIVERY' ? day.DELIVERY : (day.NPC || !scenario.npcRequests)) return -1;
-          return s.amount / s.minutes;
+          return (s.amount / s.minutes) * softFactor('QUEST_REWARD');
         }
         const streak = day.streakSrc === key ? day.streak : 0;
         let per = hourlyAt(s.hourly, q) / 60;
         if (s.fatigue) per = (per * fatigueBps(streak, fat)) / FULL_BPS;
+        per *= softFactor(s.cap === 'FISH_SALE' ? 'FISH_SALE' : 'GAME_REWARD');
         const left = model.caps[s.cap] - day[s.cap];
         if (left <= 0) return 0;
         return per * Math.min(1, left / (per * s.runMinutes));
       };
       const doFixed = (key) => {
         const s = sources[key];
-        if (key === 'DELIVERY') { day.DELIVERY = true; credit('QUEST_REWARD', s.amount, key); day.streakSrc = key; day.streak = 1; }
-        else { day.NPC = true; const amt = clampToCap(s.amount, day.NPC_REQUEST, model.caps.NPC_REQUEST); day.NPC_REQUEST += amt; credit('QUEST_REWARD', amt, key); }
+        if (key === 'DELIVERY') { day.DELIVERY = true; earn('QUEST_REWARD', s.amount, key); day.streakSrc = key; day.streak = 1; }
+        else { day.NPC = true; const amt = clampToCap(s.amount, day.NPC_REQUEST, model.caps.NPC_REQUEST); day.NPC_REQUEST += earn('QUEST_REWARD', amt, key); }
         return s.minutes;
       };
       const doFarm = (t) => {
         const v = farmVisit(t);
-        if (v.sold > 0) { credit('FARM_CROP_SELL', v.sold, 'FARMING'); day.streakSrc = 'FARMING'; day.streak = 1; }
+        if (v.sold > 0) { earn('FARM_CROP_SELL', v.sold, 'FARMING'); day.streakSrc = 'FARMING'; day.streak = 1; }
         return v.minutes;
       };
 
@@ -338,7 +372,7 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
               let rate;
               if (s.model === 'farm') {
                 const n = farmActions(t);
-                rate = n > 0 ? (n * crop.perAction) / (farmCfg.visitOverheadMinutes + (n * farmCfg.actionSeconds) / 60) : -1;
+                rate = n > 0 ? ((n * crop.perAction) / (farmCfg.visitOverheadMinutes + (n * farmCfg.actionSeconds) / 60)) * softFactor('FARM_CROP_SELL') : -1;
               } else rate = expectedRate(s.key);
               if (rate > best) { best = rate; key = s.key; }
             }
@@ -563,6 +597,8 @@ export function markdown(model, summary, checks, opts) {
   const sc = summary.scenarios;
   L.push(`# 경제 시뮬레이션 결과 (${summary.days}일 · 시드 ${opts.seeds}개 · 기준 시드 ${opts.baseSeed})`, '');
   L.push('입력: `shared/economy/economy-model.v1.json` (+ `shared/crops.json`). 실행: `node scripts/economy-sim.mjs`.', '');
+  if (model.softCaps) L.push(`플래그: 작물 하루 한도 FARM_SALE_DAILY_CAP **${model.softCaps.FARM_SALE.enabled ? '켜짐' : '꺼짐'}** (${model.caps.FARM_SALE} 넘으면 50%) · `
+    + `하루 전체 소프트캡 DAILY_ACTIVE_SOFT_CAP **${model.softCaps.DAILY_ACTIVE_SOFT.enabled ? '켜짐' : '꺼짐'}** (${model.caps.DAILY_ACTIVE_SOFT} 넘으면 50%)`, '');
   L.push('## 판정 (3-5)', '', '| 판정 | 결과 | 근거 |', '|---|---|---|');
   for (const c of checks) L.push(`| ${c.label} | ${c.ok ? '✅ 통과' : '❌ 실패'} | ${c.detail} |`);
   L.push('', '## 목표 도달 (일차 p10 / p50 / p90 · 누적 시간 p50 · 도달 비율)', '');
@@ -617,24 +653,39 @@ function parseArgs(argv) {
     else if (a === '--seed') o.baseSeed = Number(argv[++i]);
     else if (a === '--business-v2') o.businessV2 = argv[++i] === 'on';
     else if (a === '--tax-v2') o.taxV2 = argv[++i] === 'on';
+    else if (a === '--farm-cap' || a === '--soft-cap') {
+      const v = argv[++i];
+      if (v !== 'on' && v !== 'off') throw new Error(`${a} 는 on 또는 off`);
+      o[a === '--farm-cap' ? 'farmCap' : 'softCap'] = v === 'on';
+    }
     else throw new Error(`모르는 옵션: ${a}`);
   }
   return o;
 }
 
-export function run(argv, model = loadModel()) {
+/** 플래그를 바꾼 모델 사본 (FARM_SALE_DAILY_CAP · DAILY_ACTIVE_SOFT_CAP 켜고 끈 결과를 나란히 보려고). */
+export function withFlags(model, { farmCap, softCap: active } = {}) {
+  if (farmCap == null && active == null) return model;
+  const m = { ...model, softCaps: structuredClone(model.softCaps) };
+  if (farmCap != null) m.softCaps.FARM_SALE.enabled = farmCap;
+  if (active != null) m.softCaps.DAILY_ACTIVE_SOFT.enabled = active;
+  return m;
+}
+
+export function run(argv, base = loadModel()) {
   const args = parseArgs(argv);
+  let model = withFlags(base, args);
+  if (args.businessV2 != null || args.taxV2 != null) model = { ...model, business: structuredClone(model.business) };
   if (args.businessV2 != null && model.business.v2) model.business.v2.enabled = args.businessV2;
   if (args.taxV2 != null) model.business.taxV2 = args.taxV2;
   const opts = { seeds: args.seeds ?? model.simulation.seeds, days: args.days ?? model.simulation.days, baseSeed: args.baseSeed ?? model.simulation.baseSeed };
   const summary = summarize(model, simulate(model, opts));
   const checks = evaluate(model, summary);
-  return { args, opts, summary, checks };
+  return { args, opts, summary, checks, model };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const model = loadModel();
-  const { args, opts, summary, checks } = run(process.argv.slice(2), model);
+  const { args, opts, summary, checks, model } = run(process.argv.slice(2));
   if (args.json) {
     const daily = Object.fromEntries(Object.entries(summary.scenarios).map(([k, s]) => [k, s.daily]));
     console.log(JSON.stringify({ opts, checks, daily, goals: Object.fromEntries(Object.entries(summary.scenarios).map(([k, s]) => [k, s.goals])) }, null, 2));

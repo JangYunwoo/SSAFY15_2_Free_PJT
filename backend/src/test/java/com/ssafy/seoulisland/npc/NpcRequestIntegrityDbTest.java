@@ -170,7 +170,7 @@ class NpcRequestIntegrityDbTest {
 
         grant(me.playerId(), "CROP_LETTUCE", 1);
         assertThat(api.send("POST", "/api/v1/npcs/mongsil/request", null, me.cookie()).body()).containsEntry("state", "done");
-        NpcRequestRows restarted = new NpcRequestRows(jdbcClient, inventory, catalog, income);
+        NpcRequestRows restarted = new NpcRequestRows(jdbcClient, inventory, catalog, income, softCap);
         Instant since = NpcChatService.since(Instant.now());
         NpcRequestStore.Row row = restarted.current(me.playerId(), "mongsil", NpcState.day(Instant.now()), since);
         assertThat(row.done()).isTrue();
@@ -187,6 +187,8 @@ class NpcRequestIntegrityDbTest {
     com.ssafy.seoulisland.mvp.CustomizationCatalog catalog;
     @Autowired
     com.ssafy.seoulisland.economy.IncomeFatigue income;
+    @Autowired
+    com.ssafy.seoulisland.economy.DailyActiveIncomeSoftCap softCap;
 
     @Test
     @DisplayName("LLM 이 꺼져 있어도 대화(노트) · 부탁 받기 · 상태 확인이 된다")

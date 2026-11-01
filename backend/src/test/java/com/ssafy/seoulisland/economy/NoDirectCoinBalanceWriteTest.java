@@ -45,7 +45,6 @@ class NoDirectCoinBalanceWriteTest {
             "farm/FarmInventory.java",
             "fishing/FishCollectionService.java",
             "fishing/FishingBoatService.java",
-            "fishing/FishingMarketService.java",
             "kart/KartRaceService.java",
             "loan/LoanService.java",
             "lottery/LotteryService.java",
@@ -76,7 +75,9 @@ class NoDirectCoinBalanceWriteTest {
             "racing/events/RaceCupService.java",
             "racing/league/RacingRewardService.java",
             "game/season/GameSeasonService.java",
-            "game/room/RoomDrainRewards.java");
+            "game/room/RoomDrainRewards.java",
+            // 10장 #4 (하루 전체 활동 수입 소프트캡)
+            "fishing/FishingMarketService.java");
 
     @Test
     void coinBalanceIsWrittenOnlyByTheLedgerOrListedLegacyPaths() throws IOException {

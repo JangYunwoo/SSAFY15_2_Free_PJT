@@ -25,6 +25,7 @@ import org.springframework.test.context.ContextConfiguration;
 
 import com.ssafy.seoulisland.business.BusinessSector;
 import com.ssafy.seoulisland.business.BusinessService;
+import com.ssafy.seoulisland.farm.DailyCropSaleCap;
 import com.ssafy.seoulisland.fishing.DailyFishSaleCap;
 import com.ssafy.seoulisland.loan.LoanProperties;
 import com.ssafy.seoulisland.mvp.CafeService;
@@ -69,6 +70,24 @@ class EconomyModelConsistencyTest {
                     return Long.parseLong(v.value().substring(key.length() + 3, v.value().length() - 1));
             }
         throw new AssertionError(type.getSimpleName() + " 에 @Value(${" + key + ":…}) 가 없습니다");
+    }
+
+    /** 생성자 파라미터 {@code @Value("${key:true|false}")} 의 기본값. */
+    static boolean boolDefault(Class<?> type, String key) {
+        for (Constructor<?> c : type.getDeclaredConstructors())
+            for (Parameter p : c.getParameters()) {
+                Value v = p.getAnnotation(Value.class);
+                if (v != null && v.value().startsWith("${" + key + ":"))
+                    return Boolean.parseBoolean(v.value().substring(key.length() + 3, v.value().length() - 1));
+            }
+        throw new AssertionError(type.getSimpleName() + " 에 @Value(${" + key + ":…}) 가 없습니다");
+    }
+
+    /** application.yml 의 {@code ${ENV:true|false}} 기본값. */
+    static boolean ymlBool(String env) {
+        Matcher m = Pattern.compile("\\$\\{" + env + ":(true|false)}").matcher(applicationYml);
+        assertThat(m.find()).as("application.yml 에 ${" + env + ":…}").isTrue();
+        return Boolean.parseBoolean(m.group(1));
     }
 
     /** application.yml 의 {@code ${ENV:기본}} 기본값. */
@@ -125,7 +144,22 @@ class EconomyModelConsistencyTest {
         assertThat(num("/caps/SEASON_REWARD")).as("시즌 보상 28일 합계 상한 (10장 #3)")
                 .isEqualTo(valueDefault(SeasonRewards.class, "app.economy.season-reward.cap"))
                 .isEqualTo(ymlDefault("SEASON_REWARD_CAP"));
-        assertThat(model.at("/caps/FARM_SALE").isNull()).as("농사 판매 한도는 아직 없음 (13번 단계 4)").isTrue();
+        // 10장 #4: 작물 하루 판매 한도 (기본 꺼짐) · 하루 전체 활동 수입 소프트캡 (기본 켜짐)
+        assertThat(num("/caps/FARM_SALE")).isEqualTo(valueDefault(DailyCropSaleCap.class, "app.farm.sale-cap.daily"))
+                .isEqualTo(ymlDefault("FARM_SALE_DAILY_CAP_AMOUNT"));
+        assertThat(num("/caps/DAILY_ACTIVE_SOFT")).isEqualTo(valueDefault(DailyActiveIncomeSoftCap.class, "app.economy.daily-active-soft-cap.threshold"))
+                .isEqualTo(ymlDefault("DAILY_ACTIVE_SOFT_CAP_AMOUNT"));
+        assertThat(num("/softCaps/overBps")).isEqualTo(DailyActiveIncomeSoftCap.OVER_BPS);
+        assertThat(model.at("/softCaps/FARM_SALE/enabled").asBoolean()).as("FARM_SALE_DAILY_CAP 기본 꺼짐 (고나현 합의 전)")
+                .isFalse()
+                .isEqualTo(boolDefault(DailyCropSaleCap.class, "app.farm.sale-cap.enabled"))
+                .isEqualTo(ymlBool("FARM_SALE_DAILY_CAP"));
+        assertThat(model.at("/softCaps/DAILY_ACTIVE_SOFT/enabled").asBoolean()).as("DAILY_ACTIVE_SOFT_CAP 기본 켜짐 (정할 것 #3)")
+                .isTrue()
+                .isEqualTo(boolDefault(DailyActiveIncomeSoftCap.class, "app.economy.daily-active-soft-cap.enabled"))
+                .isEqualTo(ymlBool("DAILY_ACTIVE_SOFT_CAP"));
+        assertThat(JSON.convertValue(model.at("/softCaps/DAILY_ACTIVE_SOFT/reasons"), String[].class))
+                .containsExactlyElementsOf(DailyActiveIncomeSoftCap.REASONS.stream().map(Enum::name).toList());
         assertThat(num("/fatigue/freeRuns")).isEqualTo(valueDefault(IncomeFatigue.class, "app.income.fatigue.free-runs"));
         assertThat(num("/fatigue/stepBps")).isEqualTo(valueDefault(IncomeFatigue.class, "app.income.fatigue.step-bps"));
         assertThat(num("/fatigue/floorBps")).isEqualTo(valueDefault(IncomeFatigue.class, "app.income.fatigue.floor-bps"));
