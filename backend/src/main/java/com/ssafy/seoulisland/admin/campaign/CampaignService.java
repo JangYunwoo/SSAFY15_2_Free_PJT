@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.campaign;
 
+import com.ssafy.seoulisland.admin.AdminReason;
 import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.admin.AdminBudget;
 import com.ssafy.seoulisland.admin.AdminProperties;
@@ -73,8 +74,8 @@ public class CampaignService {
         }
         String title = in.title() == null ? "" : in.title().strip();
         String body = in.mailBody() == null ? "" : in.mailBody().strip();
-        String reason = in.reason() == null ? "" : in.reason().strip();
-        if (title.isEmpty() || title.length() > 40 || body.length() > 200 || reason.isEmpty() || reason.length() > 500) {
+        String reason = AdminReason.require(in.reason());
+        if (title.isEmpty() || title.length() > 40 || body.length() > 200) {
             throw new ApiProblem(400, "INVALID_REQUEST", "제목 1~40자 · 메일 내용 200자 · 사유 1~500자로 써 주세요.");
         }
         if (in.target() == null || !TARGETS.contains(in.target())) {
@@ -332,9 +333,7 @@ public class CampaignService {
 
     /** DRAFT 는 취소, RUNNING 이면 아직 못 받은 사람을 SKIPPED(CANCELLED) 로 두고 멈춘다 (이미 준 냥은 그대로) */
     public Map<String, Object> cancel(UUID admin, UUID id, Cancel in, String ip) {
-        if (in == null || in.reason() == null || in.reason().isBlank() || in.reason().length() > 500) {
-            throw new ApiProblem(400, "INVALID_REQUEST", "사유(500자 이내)를 넣어 주세요.");
-        }
+        AdminReason.require(in == null ? null : in.reason());
         tx.executeWithoutResult(s -> {
             String status = db.sql("SELECT status FROM reward_campaigns WHERE id = ? FOR UPDATE").param(id).query(String.class)
                     .optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "캠페인을 찾을 수 없어요."));

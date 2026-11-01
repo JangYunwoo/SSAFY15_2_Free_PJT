@@ -145,7 +145,7 @@ class RaceEventApiTest {
     void 시즌은_운영자가_켜고_끝내며_결과와_배지가_남는다() throws Exception {
         Who admin = join(), a = join(), b = join();
         Map<String, Object> body = Map.of("code", "s-" + admin.nickname().substring(1), "name", "가을 시즌", "tracks", List.of("technical"),
-                "badgeCode", "autumn-" + admin.nickname().substring(1), "badgeLabel", "가을 레이서", "badgeEmoji", "🍁", "rewardTop", 1);
+                "badgeCode", "autumn-" + admin.nickname().substring(1), "badgeLabel", "가을 레이서", "badgeEmoji", "🍁", "rewardTop", 1, "reason", "가을 시즌 준비");
         // 운영자가 아니면 403
         assertThat(admin("POST", "/api/v1/admin/race-seasons", body, a).status()).isIn(403, 401);
         db.sql("UPDATE accounts SET role='ADMIN' WHERE id=?").param(admin.account()).update();
@@ -155,11 +155,11 @@ class RaceEventApiTest {
         assertThat(created.status()).as(created.body().toString()).isEqualTo(200);
         UUID id = UUID.fromString(created.body().path("id").asString());
         assertThat(created.body().path("status").asString()).isEqualTo("SCHEDULED");
-        assertThat(admin("POST", "/api/v1/admin/race-seasons/" + id + "/activate", null, admin).body().path("status").asString()).isEqualTo("ACTIVE");
+        assertThat(admin("POST", "/api/v1/admin/race-seasons/" + id + "/activate", Map.of("reason", "시즌 시작"), admin).body().path("status").asString()).isEqualTo("ACTIVE");
         // 두 번째 시즌은 켤 수 없음 (하나만)
         Map<String, Object> other = new LinkedHashMap<>(body); other.put("code", "x-" + admin.nickname().substring(1));
         UUID id2 = UUID.fromString(admin("POST", "/api/v1/admin/race-seasons", other, admin).body().path("id").asString());
-        assertThat(admin("POST", "/api/v1/admin/race-seasons/" + id2 + "/activate", null, admin).status()).isEqualTo(422);
+        assertThat(admin("POST", "/api/v1/admin/race-seasons/" + id2 + "/activate", Map.of("reason", "시즌 시작"), admin).status()).isEqualTo(422);
         timeAttack(a, "technical", "70");
         timeAttack(b, "technical", "65");
         timeAttack(a, "rookie", "20"); // 시즌 트랙이 아님 → 시즌 순위에 안 들어감
@@ -167,9 +167,9 @@ class RaceEventApiTest {
         assertThat(current.path("season").path("id").asString()).isEqualTo(id.toString());
         assertThat(current.path("mine").path("time").asDouble()).isEqualTo(70.0);
         long racesBefore = db.sql("SELECT count(*) FROM kart_races").query(Long.class).single();
-        JsonNode ended = admin("POST", "/api/v1/admin/race-seasons/" + id + "/end", null, admin).body();
+        JsonNode ended = admin("POST", "/api/v1/admin/race-seasons/" + id + "/end", Map.of("reason", "시즌 마감"), admin).body();
         assertThat(ended.path("status").asString()).isEqualTo("ENDED");
-        assertThat(admin("POST", "/api/v1/admin/race-seasons/" + id + "/end", null, admin).status()).isEqualTo(422);
+        assertThat(admin("POST", "/api/v1/admin/race-seasons/" + id + "/end", Map.of("reason", "시즌 마감"), admin).status()).isEqualTo(422);
         // 결과 보존 · 기록 그대로 · 1위(b)만 배지
         JsonNode results = send("GET", "/api/v1/race-seasons/" + id + "/results", null, a.cookie(), null).body();
         assertThat(results.path("results").get(0).path("nickname").asString()).isEqualTo(b.nickname());

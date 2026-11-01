@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.progression;
 
+import com.ssafy.seoulisland.admin.AdminReason;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -276,7 +277,6 @@ public class AdminProgressionService {
     }
 
     private static String requireReason(String reason) {
-        if (reason == null || reason.isBlank()) throw new ApiProblem(400, "REASON_REQUIRED", "사유를 적어 주세요.");
-        return reason.strip();
+        return AdminReason.require(reason);
     }
 }

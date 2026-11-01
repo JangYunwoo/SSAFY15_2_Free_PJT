@@ -62,7 +62,7 @@ export class MarketSession {
   unapply = (target) => this.write('DELETE', `/me/design-applications/${target.category}/${id(target.id)}`, null, target.designVersionId);
   report = (version, reason) => this.write('POST', '/reports', { designVersionId: version, reason }, JSON.stringify([version, reason]));
   moderate = (version, status, reason, reportId) => this.write('POST', `/admin/design-versions/${id(version)}/moderation`, { status, reason, ...(reportId ? { reportId } : {}) }, JSON.stringify([status, reason, reportId]));
-  provision = (player, template) => this.write('POST', `/admin/players/${id(player)}/design-targets`, { templateId: template }, template);
+  provision = (player, template, reason) => this.write('POST', `/admin/players/${id(player)}/design-targets`, { templateId: template, reason }, template);
   // submit=false 면 초안 · 버전까지만 (내가 갖기: 검수에 내지 않음) → 버전 + designId
   // hairStyle: 헤어(hair-v1) 그림이 맞춰진 머리 모양
   async register({ title, description = '', templateId, file, preview, hairStyle }, { submit = true } = {}) {

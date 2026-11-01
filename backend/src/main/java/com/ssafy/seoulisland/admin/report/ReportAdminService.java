@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.report;
 
+import com.ssafy.seoulisland.admin.AdminReason;
 import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.admin.sanction.SanctionService;
 import com.ssafy.seoulisland.mail.MailService;
@@ -171,10 +172,10 @@ public class ReportAdminService {
     @Transactional
     public Map<String, Object> resolve(UUID admin, UUID id, Resolve in, String ip) {
         String action = in == null || in.action() == null ? "" : in.action().strip().toUpperCase();
-        String reason = in == null || in.reason() == null ? "" : in.reason().strip();
-        if (!ACTIONS.contains(action) || reason.isEmpty() || reason.length() > 500) {
+        if (!ACTIONS.contains(action)) {
             throw new ApiProblem(400, "INVALID_REQUEST", "처리(WARNING · CHAT_MUTE · GAME_BAN · DISMISS)와 사유(500자)를 넣어 주세요.");
         }
+        String reason = AdminReason.require(in.reason());
         record Cur(UUID target, String status) {}
         Cur cur = db.sql("SELECT target_player_id, status FROM player_reports WHERE id = ? FOR UPDATE").param(id)
                 .query((x, i) -> new Cur(x.getObject(1, UUID.class), x.getString(2))).optional()

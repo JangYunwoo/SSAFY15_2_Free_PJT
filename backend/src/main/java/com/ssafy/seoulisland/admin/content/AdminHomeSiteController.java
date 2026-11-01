@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.content;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
@@ -42,6 +43,7 @@ public class AdminHomeSiteController {
         return Map.of("homes", homes.list(playerId, q));
     }
 
+    @AdminWrite("HOME_SITE_REMOVE")
     @PostMapping("/api/v1/admin/home-sites/{propertyId}/remove")
     public Map<String, Object> remove(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID propertyId,
                                       @RequestBody(required = false) AdminHomeSiteService.Remove body, HttpServletRequest request) {
@@ -49,6 +51,7 @@ public class AdminHomeSiteController {
         return homes.remove(me.playerId(), propertyId, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("HOME_SITE_BAN_LIFT")
     @PostMapping("/api/v1/admin/home-sites/bans/{playerId}/lift")
     public Map<String, Object> lift(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId,
                                     @RequestBody(required = false) Reason body, HttpServletRequest request) {

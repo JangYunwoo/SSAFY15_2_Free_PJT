@@ -44,8 +44,8 @@ class StoryReviewApiTest {
 
         assertThat(fx().call(member, "PUT", path, Map.of("enabled", true, "reason", "권한")).status()).isEqualTo(403);
         assertThat(api().send("GET", path, null, member.cookie()).status()).isEqualTo(403);
-        assertThat(fx().call(admin, "PUT", path, Map.of("enabled", true)).code()).isEqualTo("INVALID_REASON");
-        assertThat(fx().call(admin, "PUT", path, Map.of("enabled", true, "reason", "x".repeat(501))).code()).isEqualTo("INVALID_REASON");
+        assertThat(fx().call(admin, "PUT", path, Map.of("enabled", true)).code()).isEqualTo("INVALID_REQUEST");
+        assertThat(fx().call(admin, "PUT", path, Map.of("enabled", true, "reason", "x".repeat(501))).code()).isEqualTo("INVALID_REQUEST");
         assertThat(fx().call(admin, "PUT", path, Map.of("enabled", true, "reason", "일반 계정")).code()).isEqualTo("REVIEW_MODE_NOT_ALLOWED");
         assertThat(api().send("GET", path, null, admin.cookie()).body()).containsEntry("enabled", false).containsEntry("allowed", false);
 

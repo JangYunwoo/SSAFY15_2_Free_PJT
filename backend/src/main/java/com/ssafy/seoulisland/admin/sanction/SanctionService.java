@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.sanction;
 
+import com.ssafy.seoulisland.admin.AdminReason;
 import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.mail.MailService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
@@ -49,10 +50,11 @@ public class SanctionService {
 
     @Transactional
     public Map<String, Object> issue(UUID admin, UUID playerId, Issue in) {
-        if (in == null || in.type() == null || !TYPES.contains(in.type()) || in.reason() == null || in.reason().isBlank()
-                || in.reason().length() > 500 || (in.publicReason() != null && in.publicReason().length() > 200)) {
+        if (in == null || in.type() == null || !TYPES.contains(in.type())
+                || (in.publicReason() != null && in.publicReason().length() > 200)) {
             throw new ApiProblem(400, "INVALID_REQUEST", "종류(WARNING · CHAT_MUTE · GAME_BAN)와 사유(500자)를 확인해 주세요.");
         }
+        AdminReason.require(in.reason());
         Long minutes = in.type().equals("WARNING") ? null : in.durationMinutes();
         if (minutes != null && (minutes < 1 || minutes > MAX_MINUTES)) {
             throw new ApiProblem(400, "INVALID_REQUEST", "기간은 1분 ~ 1년이에요. 영구는 비워 두세요.");
@@ -94,9 +96,7 @@ public class SanctionService {
 
     @Transactional
     public Map<String, Object> revoke(UUID admin, UUID sanctionId, String reason) {
-        if (reason == null || reason.isBlank() || reason.length() > 500) {
-            throw new ApiProblem(400, "INVALID_REQUEST", "해제 사유(500자)를 넣어 주세요.");
-        }
+        reason = AdminReason.require(reason);
         Map<String, Object> row = db.sql("""
                 UPDATE sanctions SET revoked_at = now(), revoked_by = ?, revoke_reason = ?
                  WHERE id = ? AND revoked_at IS NULL

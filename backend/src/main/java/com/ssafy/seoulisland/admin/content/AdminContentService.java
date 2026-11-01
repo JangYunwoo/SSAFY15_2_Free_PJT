@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.content;
 
+import com.ssafy.seoulisland.admin.AdminReason;
 import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService;
 import com.ssafy.seoulisland.mail.MailService;
@@ -84,10 +85,7 @@ public class AdminContentService {
     /** 숨기기(hide=true) · 되돌리기(false). 이미 그 상태면 바뀐 것 없음 (기록도 없음) */
     @Transactional
     public Map<String, Object> setHidden(UUID admin, UUID id, boolean hide, Hide in, String ip) {
-        String reason = in == null || in.reason() == null ? "" : in.reason().strip();
-        if (reason.isEmpty() || reason.length() > 500) {
-            throw new ApiProblem(400, "INVALID_REQUEST", "사유(500자 이내)를 넣어 주세요.");
-        }
+        String reason = AdminReason.require(in == null ? null : in.reason());
         var row = db.sql("SELECT owner_player_id, name, hidden_at FROM drawn_vehicles WHERE id = ? AND deleted_at IS NULL FOR UPDATE")
                 .param(id).query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getTimestamp(3)})
                 .optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "그린 차를 찾을 수 없어요 (지워졌을 수 있어요)."));

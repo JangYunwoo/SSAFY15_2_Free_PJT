@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.report;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
@@ -44,6 +45,7 @@ public class ReportAdminController {
         return reports.list(status, reason);
     }
 
+    @AdminWrite(value = "REPORT_VIEW", read = true)
     @GetMapping("/api/v1/admin/player-reports/{id}")
     public Map<String, Object> detail(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
         admins.require(me.accountId());
@@ -53,6 +55,7 @@ public class ReportAdminController {
         return detail;
     }
 
+    @AdminWrite("REPORT_RESOLVE")
     @PostMapping("/api/v1/admin/player-reports/{id}/resolve")
     public Map<String, Object> resolve(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                        @RequestBody(required = false) ReportAdminService.Resolve body, HttpServletRequest request) {

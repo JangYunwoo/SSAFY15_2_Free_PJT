@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { call, invalidateSession } from '../src/api/v1.js';
-import { adminApi, campaignBody, coinAdjustment, dashboardInsights, gateFromError, linePath, toCsv } from '../admin/adminApi.js';
+import { adminApi, adminReason, campaignBody, coinAdjustment, dashboardInsights, gateFromError, linePath, toCsv } from '../admin/adminApi.js';
 
 // 관리자 콘솔 (server-scale-and-admin.md S11): 로그인 가드 · 버튼이 부르는 API · CSV · 캠페인 입력
 
@@ -63,7 +63,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   await api.unhideDrawn('d1', '다시 봄');
   await api.moderate('v1', 'SUSPENDED', '신고 확인', 'r1');
   await api.drawnVehicles({ playerId: 'p1', q: '', hidden: 'true' });
-  await api.activateSeason('s1');
+  await api.activateSeason('s1', '시즌 시작');
   await api.dashboard();
   await api.setPlayerTitle('p1', { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
   await api.removePlayerTitle('p1', '기간 종료');
@@ -195,4 +195,44 @@ test('차수 ON/OFF: N을 켜면 1~N 모두 ON, N을 끄면 N~6 모두 OFF', asy
   assert.equal(chapterToggleTarget(6, 2), 2, '2를 끄면 2차 처음으로 (3~6도 OFF)');
   assert.equal(chapterToggleTarget(2, 4), 5, '4를 켜면 1~4 ON · 5차 처음');
   assert.equal(chapterToggleTarget(2, 2), 2);
+});
+
+test('관리자 사유: 앞뒤 공백 빼고 2~500자만 통과 (서버 AdminReason 과 같은 규칙)', () => {
+  assert.equal(adminReason(null), null);
+  assert.equal(adminReason(''), null);
+  assert.equal(adminReason('  '), null);
+  assert.equal(adminReason(' a '), null);
+  assert.equal(adminReason('가'.repeat(501)), null);
+  assert.equal(adminReason(' 점검 '), '점검');
+  assert.equal(adminReason('가'.repeat(500)), '가'.repeat(500));
+});
+
+test('사유를 받게 바뀐 버튼: 시즌 켜기 · 끝내기 · 공지 내리기 · 점검 끝은 본문에 reason', async () => {
+  const { calls, api } = recorder();
+  await api.activateSeason('s1', '시즌 시작');
+  await api.endSeason('s1', '시즌 마감');
+  await api.cancelAnnouncement('a1', '오타');
+  await api.endMaintenance('m1', '점검 완료');
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
+    'POST /admin/race-seasons/s1/activate',
+    'POST /admin/race-seasons/s1/end',
+    'POST /admin/announcements/a1/cancel',
+    'POST /admin/maintenance/m1/end',
+  ]);
+  assert.deepEqual(calls.map((c) => c.body), [{ reason: '시즌 시작' }, { reason: '시즌 마감' }, { reason: '오타' }, { reason: '점검 완료' }]);
+});
+
+test('사유 입력칸 · 감사 탭 요청 ID 열이 화면에 있다', () => {
+  const app = readFileSync(new URL('../admin/AdminApp.jsx', import.meta.url), 'utf8');
+  assert.match(app, /<th>요청 ID<\/th>/);
+  assert.match(app, /r\.requestId/);
+  assert.match(app, /announcements\/\$\{a\.id\}\/cancel`, \{ reason \}/);
+  assert.match(app, /maintenance\/\$\{open\.id\}\/end`, \{ reason \}/);
+  const seasons = readFileSync(new URL('../admin/Seasons.jsx', import.meta.url), 'utf8');
+  assert.match(seasons, /disabled=\{!reason\}/);
+  const qa = readFileSync(new URL('../admin/QaBoard.jsx', import.meta.url), 'utf8');
+  assert.match(qa, /instruction: text\.trim\(\), reason/);
+  assert.match(qa, /\|\| !reason\}/);
+  const market = readFileSync(new URL('../src/api/marketApi.js', import.meta.url), 'utf8');
+  assert.match(market, /\{ templateId: template, reason \}/);
 });

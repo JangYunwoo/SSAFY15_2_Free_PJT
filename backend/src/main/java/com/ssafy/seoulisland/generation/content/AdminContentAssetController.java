@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.generation.content;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import java.util.Map;
 import java.util.UUID;
 
@@ -41,6 +42,7 @@ public class AdminContentAssetController {
         this.assets = assets;
     }
 
+    @AdminWrite("GENERATION_CONTENT_CREATE")
     @PostMapping("/api/v1/admin/generation/fish-jobs")
     public ResponseEntity<Map<String, Object>> createFish(@CurrentPlayer PlayerPrincipal me,
             @RequestBody ContentAssetService.CreateFishJob body, HttpServletRequest request) {
@@ -62,6 +64,7 @@ public class AdminContentAssetController {
         return assets.detail(id);
     }
 
+    @AdminWrite("GENERATION_CONTENT_APPROVE")
     @PostMapping("/api/v1/admin/generation/content-assets/{id}/approve")
     public Map<String, Object> approve(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
             @RequestBody(required = false) ContentAssetService.Review body, HttpServletRequest request) {
@@ -69,6 +72,7 @@ public class AdminContentAssetController {
         return assets.approve(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("GENERATION_CONTENT_DISABLE")
     @PostMapping("/api/v1/admin/generation/content-assets/{id}/disable")
     public Map<String, Object> disable(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
             @RequestBody(required = false) ContentAssetService.Review body, HttpServletRequest request) {
@@ -76,6 +80,7 @@ public class AdminContentAssetController {
         return assets.setDisabled(me.playerId(), id, true, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("GENERATION_CONTENT_ENABLE")
     @PostMapping("/api/v1/admin/generation/content-assets/{id}/enable")
     public Map<String, Object> enable(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
             @RequestBody(required = false) ContentAssetService.Review body, HttpServletRequest request) {
@@ -83,6 +88,7 @@ public class AdminContentAssetController {
         return assets.setDisabled(me.playerId(), id, false, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("GENERATION_CONTENT_REJECT")
     @PostMapping("/api/v1/admin/generation/content-assets/{id}/reject")
     public Map<String, Object> reject(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
             @RequestBody(required = false) ContentAssetService.Review body, HttpServletRequest request) {

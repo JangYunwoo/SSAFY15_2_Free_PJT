@@ -103,6 +103,7 @@ public class AdminPlayerController {
         return income.income(days);
     }
 
+    @AdminWrite("MAIN_STORY_RESTART")
     @PostMapping("/api/v1/admin/players/{id}/main-story/restart")
     public Map<String, Object> restartMainStory(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                                 @RequestBody(required = false) AdminMainStoryService.RestartRequest body,
@@ -117,6 +118,7 @@ public class AdminPlayerController {
         return storyOps.inspect(id);
     }
 
+    @AdminWrite("MAIN_STORY_MOVE")
     @PostMapping("/api/v1/admin/players/{id}/main-story/move")
     public Map<String, Object> moveMainStory(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                              @RequestBody(required = false) AdminStoryOpsService.MoveRequest body,
@@ -131,6 +133,7 @@ public class AdminPlayerController {
         return storyOps.flags();
     }
 
+    @AdminWrite("MAIN_STORY_STATUS")
     @PutMapping("/api/v1/admin/players/{id}/main-story/status")
     public Map<String, Object> setMainStoryStatus(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                                   @RequestBody(required = false) AdminMainStoryService.StatusRequest body,
@@ -141,6 +144,7 @@ public class AdminPlayerController {
 
     public record Reveal(String reason) {}
 
+    @AdminWrite(value = "PII_REVEAL", read = true)
     @PostMapping("/api/v1/admin/players/{id}/identity")
     public Map<String, Object> identity(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                         @RequestBody(required = false) Reveal body, HttpServletRequest request) {
@@ -148,6 +152,7 @@ public class AdminPlayerController {
         return players.revealIdentity(me.playerId(), id, body == null ? null : body.reason(), request.getRemoteAddr());
     }
 
+    @AdminWrite("COIN_ADJUST")
     @PostMapping("/api/v1/admin/players/{id}/coin-adjustments")
     public ResponseEntity<?> adjust(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                     @RequestBody AdminPlayerService.Adjust body,
@@ -158,6 +163,7 @@ public class AdminPlayerController {
         return ResponseEntity.status(r.status()).body(r.body());
     }
 
+    @AdminWrite("MAIL_SEND")
     @PostMapping("/api/v1/admin/players/{id}/mail")
     public ResponseEntity<?> mail(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                   @RequestBody(required = false) AdminActionService.Mail body,
@@ -168,6 +174,7 @@ public class AdminPlayerController {
         return ResponseEntity.status(r.status()).body(r.body());
     }
 
+    @AdminWrite("PLAYER_KICK")
     @PostMapping("/api/v1/admin/players/{id}/kick")
     public Map<String, Object> kick(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                     @RequestBody(required = false) AdminActionService.Reason body, HttpServletRequest request) {
@@ -175,6 +182,7 @@ public class AdminPlayerController {
         return actions.kick(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("NICKNAME_RESET")
     @PostMapping("/api/v1/admin/players/{id}/nickname-reset")
     public Map<String, Object> resetNickname(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                              @RequestBody(required = false) AdminActionService.Reason body,
@@ -183,6 +191,7 @@ public class AdminPlayerController {
         return actions.resetNickname(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("PASSWORD_RESET")
     @PostMapping("/api/v1/admin/players/{id}/password-reset")
     public Map<String, Object> resetPassword(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                              @RequestBody(required = false) AdminActionService.Reason body,
@@ -191,6 +200,7 @@ public class AdminPlayerController {
         return actions.resetPassword(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("ADMIN_NICKNAME_CHANGE")
     @PatchMapping("/api/v1/admin/players/{id}/nickname")
     public Map<String, Object> renameNickname(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                               @RequestBody(required = false) AdminActionService.RenameNickname body,
@@ -199,6 +209,7 @@ public class AdminPlayerController {
         return actions.renameNickname(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("NPC_NICKNAMES_RESET")
     @PostMapping("/api/v1/admin/players/{id}/npc-nicknames-reset")
     public Map<String, Object> resetNpcNicknames(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                                  @RequestBody(required = false) AdminActionService.Reason body,
@@ -207,6 +218,7 @@ public class AdminPlayerController {
         return actions.resetNpcNicknames(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("BETA_TESTER_SET")
     @PutMapping("/api/v1/admin/players/{id}/beta-tester")
     public Map<String, Object> betaTester(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                           @RequestBody(required = false) AdminActionService.BetaTester body,
@@ -215,6 +227,7 @@ public class AdminPlayerController {
         return actions.setBetaTester(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("F1_VEHICLE_SET")
     @PutMapping("/api/v1/admin/players/{id}/f1")
     public Map<String, Object> f1(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                   @RequestBody(required = false) AdminActionService.F1Vehicle body,
@@ -223,6 +236,7 @@ public class AdminPlayerController {
         return actions.setF1(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("PLAYER_TITLE_SET")
     @PutMapping("/api/v1/admin/players/{id}/title")
     public Map<String, Object> setTitle(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                         @RequestBody(required = false) AdminPlayerService.SetTitle body,
@@ -231,6 +245,7 @@ public class AdminPlayerController {
         return players.setTitle(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("PLAYER_TITLE_REMOVE")
     @DeleteMapping("/api/v1/admin/players/{id}/title")
     public Map<String, Object> removeTitle(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                            @RequestBody(required = false) AdminPlayerService.RemoveTitle body,

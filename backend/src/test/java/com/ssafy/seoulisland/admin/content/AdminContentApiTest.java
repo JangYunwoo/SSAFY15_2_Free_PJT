@@ -71,7 +71,7 @@ class AdminContentApiTest {
         assertThat(hide.body().get("changed")).isEqualTo(true);
         assertThat(drawn.shared(owner.playerId())).isEmpty();
         assertThat(new ApiClient(port).send("GET", "/api/v1/drawn-vehicles/" + id + "/shared", null, owner.cookie()).status()).isEqualTo(404);
-        assertThat(fx().call(admin, "POST", "/api/v1/admin/drawn-vehicles/" + id + "/hide", Map.of("reason", "또")).body().get("changed"))
+        assertThat(fx().call(admin, "POST", "/api/v1/admin/drawn-vehicles/" + id + "/hide", Map.of("reason", "또 숨김")).body().get("changed"))
                 .isEqualTo(false);
         Res hiddenOnly = fx().call(admin, "GET", "/api/v1/admin/drawn-vehicles?hidden=true&playerId=" + owner.playerId(), null);
         assertThat((List<?>) hiddenOnly.list("vehicles")).hasSize(1);

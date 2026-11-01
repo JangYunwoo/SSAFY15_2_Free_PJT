@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.generation.content;
 
+import com.ssafy.seoulisland.admin.AdminReason;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
@@ -112,6 +113,7 @@ public class ContentAssetService {
 
     @Transactional
     public Map<String, Object> createFishJob(UUID adminPlayerId, CreateFishJob request, String requestIp) {
+        String reason = AdminReason.optional(request == null ? null : request.reason(), "물고기 3D 미리 만들기");
         if (request == null || blank(request.speciesCode()) || request.sourceFileId() == null) {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "어종 코드와 2D 기준 그림이 필요합니다.");
         }
@@ -184,7 +186,7 @@ public class ContentAssetService {
                 {"jobId":"%s","jobType":"%s","profile":"%s","modelName":"%s","modelVersion":"%s"}"""
                         .formatted(job.getId(), job.getJobType(), profile.getCode(), job.getModelName(), job.getModelVersion())));
         audit.record(adminPlayerId, "GENERATION_CONTENT_CREATE", "GENERATED_CONTENT_ASSET", assetId,
-                blank(request.reason()) ? "물고기 3D 미리 만들기" : request.reason(),
+                reason,
                 Map.of("profile", profile.getCode(), "contentKey", species, "jobId", job.getId().toString(),
                         "sourceKind", sourceKind));
         return Map.of("assetId", assetId, "jobId", job.getId(), "status", "GENERATING", "contentKey", species,
@@ -465,10 +467,7 @@ public class ContentAssetService {
     }
 
     private static String reason(Review review) {
-        if (review == null || blank(review.reason())) {
-            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "사유를 적어 주세요.");
-        }
-        return review.reason().trim();
+        return AdminReason.require(review == null ? null : review.reason());
     }
 
     private static boolean blank(String value) {

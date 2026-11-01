@@ -96,7 +96,7 @@ class MarketPostgresTest {
         return new Sale(design,version,listing);
     }
     UUID target(User owner,String template) throws Exception {
-        return uuid(admin.post("/admin/players/"+owner.player+"/design-targets",Map.of("templateId",template),201),"id");
+        return uuid(admin.post("/admin/players/"+owner.player+"/design-targets",Map.of("templateId",template,"reason","테스트 대상 지급"),201),"id");
     }
     UUID targetFixture(User owner,String template) {
         UUID id=UUID.randomUUID();

@@ -23,6 +23,7 @@ public class AdminChatHistoryController {
         this.audit = audit;
     }
 
+    @AdminWrite(value = "CHAT_HISTORY_VIEW", read = true)
     @GetMapping("/api/v1/admin/chat-history")
     public IslandChatHistory.Page search(@CurrentPlayer PlayerPrincipal me, @RequestParam Map<String, String> params) {
         admins.require(me.accountId());
