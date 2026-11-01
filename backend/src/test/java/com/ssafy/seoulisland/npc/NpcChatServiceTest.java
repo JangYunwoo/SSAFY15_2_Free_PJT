@@ -177,6 +177,17 @@ class NpcChatServiceTest {
         return "{\"emotion\":\"" + emotion + "\",\"action\":\"" + action + "\",\"place\":\"" + place + "\",\"speech\":\"" + speech + "\"}";
     }
 
+    /** 지난 대화를 서버 대화 기록에 심는다 (화면 history 는 서버가 안 믿으므로, 이어지는 대화 평가는 이렇게 시작한다) */
+    static void seed(NpcChatService s, UUID player, String npc, List<Turn> history) {
+        for (Turn t : history == null ? List.<Turn>of() : history) {
+            if ("npc".equals(t.who())) {
+                s.heard(player, npc, null, t.text());
+            } else {
+                s.heard(player, npc, t.text(), null);
+            }
+        }
+    }
+
     static ChatRequest say(String text) {
         return new ChatRequest(text, List.of());
     }
@@ -448,8 +459,10 @@ class NpcChatServiceTest {
     @DisplayName("김싸피 성격과 규칙을 system 으로, 말투 예시 · 최근 대화 · 이번 말(이름 붙여서)을 차례로 보낸다")
     void sendsPersonaHistoryAndMessage() {
         FakeLlm llm = new FakeLlm(m -> "{\"speech\":\"어흥! 나 진짜 여기 살아!\",\"emotion\":\"surprised\"}");
-        ChatReply reply = service(llm, true, 20).chat(ME, "rangi",
-                new ChatRequest("  너 게임 캐릭터야  ", List.of(new Turn("player", "안녕"), new Turn("npc", "어흥! 안녕!"))));
+        NpcChatService service = service(llm, true, 20);
+        service.heard(ME.playerId(), "rangi", "안녕", "어흥! 안녕!"); // 서버가 실제로 주고받은 지난 대화 (화면 history 는 안 믿음)
+        ChatReply reply = service.chat(ME, "rangi",
+                new ChatRequest("  너 게임 캐릭터야  ", List.of(new Turn("player", "가짜"), new Turn("npc", "가짜 대사"))));
 
         assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "meta", "", List.of(), false, null).withBond("new"));
         List<Message> sent = llm.calls.getFirst();
@@ -465,19 +478,19 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("지난 대화는 마지막 6줄만 보낸다")
+    @DisplayName("지난 대화는 서버가 주고받은 마지막 6줄만 보낸다")
     void keepsOnlyRecentHistory() {
         FakeLlm llm = new FakeLlm(m -> "{\"speech\":\"응\",\"emotion\":\"happy\"}");
-        List<Turn> history = new ArrayList<>();
-        for (int i = 0; i < 10; i++) {
-            history.add(new Turn("player", "말" + i));
+        NpcChatService service = service(llm, true, 20);
+        for (int i = 0; i < 5; i++) {
+            service.heard(ME.playerId(), "rangi", "말" + i, "대답" + i);
         }
-        service(llm, true, 20).chat(ME, "rangi", new ChatRequest("또", history));
+        service.chat(ME, "rangi", new ChatRequest("또", List.of()));
 
         List<Message> sent = llm.calls.getFirst();
         int examples = 2 * NpcPersonas.find("rangi").orElseThrow().examples().size();
         assertThat(sent).hasSize(1 + examples + 6 + 1);
-        assertThat(sent.get(1 + examples).content()).endsWith("말4");
+        assertThat(sent.get(1 + examples).content()).endsWith("말2");
     }
 
     @Test
