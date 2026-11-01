@@ -97,6 +97,13 @@ FAKE_PLAN="tests com.x.APostgresTest" expect_exit 0 run related
 [[ ! -f "$repo/gradle-args" ]] || fail "postgres-only plan must not call gradle"
 grep -q '"deferredPostgres":\["com.x.APostgresTest"\].*"reason":"only @Tag(postgres) tests selected' <<< "$(report)" || fail "postgres report: $(report)"
 
+# MigrationUpgradeTest (@Tag("migration-upgrade")) is not a `test` task class either (10번 D-3).
+rm -f "$repo/gradle-args"
+FAKE_PLAN="tests com.x.MigrationUpgradeTest" expect_exit 0 run related
+[[ ! -f "$repo/gradle-args" ]] || fail "migration-upgrade-only plan must not call gradle"
+FAKE_PLAN="tests com.x.MigrationUpgradeTest com.x.BTest" FAKE_TESTS=1 expect_exit 0 run related
+! grep -q 'MigrationUpgradeTest' "$repo/gradle-args" || fail "MigrationUpgradeTest must not be passed to test"
+
 # Mixed: the regular class runs, the tagged one is reported as deferred.
 FAKE_PLAN="tests com.x.APostgresTest com.x.BTest" FAKE_TESTS=1 expect_exit 0 run related
 grep -q -- '--tests com.x.BTest' "$repo/gradle-args" || fail "mixed plan must pass BTest"
@@ -106,7 +113,7 @@ grep -q -- '--tests com.x.BTest' "$repo/gradle-args" || fail "mixed plan must pa
 shard="$here/backend-test-shard.sh"
 fake_tests="$work/fake-tests"
 mkdir -p "$fake_tests/com/x" "$fake_tests/com/y"
-for name in com/x/ATest com/x/BTest com/x/CTest com/y/DTest com/y/ETest com/y/FPostgresTest; do
+for name in com/x/ATest com/x/BTest com/x/CTest com/y/DTest com/y/ETest com/y/FPostgresTest com/y/MigrationUpgradeTest; do
   printf 'class T {\n  @Test void t() {}\n}\n' > "$fake_tests/$name.java"
 done
 printf 'class Helper {}\n' > "$fake_tests/com/x/Helper.java"

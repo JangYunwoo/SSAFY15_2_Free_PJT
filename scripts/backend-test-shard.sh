@@ -2,6 +2,7 @@
 # Prints the backend test classes of shard <i> out of <n> (1-based), one per line, for `gradlew test --tests`.
 # Classes are sorted by name and dealt round-robin, so shards never overlap and together cover every class.
 # @Tag("postgres") classes (*PostgresTest) are left out: the `test` task excludes them and they run in `postgresTest`.
+# So is MigrationUpgradeTest (@Tag("migration-upgrade"), task `migrationUpgradeTest`).
 # Gradle's class filter also selects @Nested inner classes of a listed class.
 #   backend-test-shard.sh 1/2
 set -euo pipefail
@@ -22,7 +23,7 @@ while IFS= read -r file; do
   class="${file#"$test_root"/}"
   class="${class%.java}"
   class="${class//\//.}"
-  [[ "$class" == *PostgresTest ]] && continue
+  [[ "$class" == *PostgresTest || "$class" == *MigrationUpgradeTest ]] && continue
   if (( n % total == index - 1 )); then printf '%s\n' "$class"; fi
   n=$((n + 1))
 done < <(grep -rlE --include='*.java' "$test_annotations" "$test_root" | LC_ALL=C sort)
