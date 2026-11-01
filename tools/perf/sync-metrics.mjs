@@ -85,8 +85,11 @@ export function circleLags(frames, { cx, cz, w, t0, th0 = 0 }) {
   });
 }
 
+/** 화면이 끊긴 뒤 "연결을 다시 잇는 중"(확인 대기)으로 동승 여부를 주장하지 않는 구간 — 불일치로 세지 않음 (14번 T3) */
+export const WAITING = '?waiting';
+
 /**
- * 두 계단 함수(server · client: [{t, v}] 시각순, v = 탄 차 운전자 id 또는 null)가 graceMs 넘게 다르면 1번.
+ * 두 계단 함수(server · client: [{t, v}] 시각순, v = 탄 차 운전자 id 또는 null · WAITING)가 graceMs 넘게 다르면 1번.
  * from ~ to 구간만 (to 에서 열려 있는 불일치도 길면 셈) → { count, longestMs, totalMs }
  */
 export function seatMismatches(server, client, { graceMs = MISMATCH_GRACE_MS, from = -Infinity, to = Infinity } = {}) {
@@ -102,7 +105,8 @@ export function seatMismatches(server, client, { graceMs = MISMATCH_GRACE_MS, fr
   };
   for (const t of times) {
     if (t > to) break;
-    const differ = at(server, t) !== at(client, t);
+    const sv = at(server, t), cv = at(client, t);
+    const differ = sv !== cv && sv !== WAITING && cv !== WAITING;
     const tt = Math.max(t, from);
     if (differ && since == null) since = tt;
     else if (!differ) close(tt);
@@ -187,18 +191,22 @@ export class RideView {
     else if (this.driver && m.driver === this.driver) this.set(t, null);
   }
 
-  lost(t) { if (this.driver) this.waiting = t; }
+  lost(t) { if (this.driver) { this.waiting = t; this.line.push({ t, v: WAITING }); } }
+
+  /** 확인 대기 끝: 결과가 같은 차여도 계단에 다시 적음 (WAITING 다음 값) */
+  settle(t, v) { this.driver = v; this.line.push({ t, v }); }
 
   /** 다시 붙은 welcome (m.ride: 서버가 가진 내 동승 상태 · undefined = 옛 서버) */
   welcome(m, t) {
     const since = this.waiting;
     this.waiting = null;
-    if (since != null && t > since + RESUME_WAIT_MS) { this.set(since + RESUME_WAIT_MS, null); return; } // 확인 대기가 먼저 끝남
+    if (since != null && t > since + RESUME_WAIT_MS) { this.settle(since + RESUME_WAIT_MS, null); return; } // 확인 대기가 먼저 끝남
     const r = m?.ride;
-    if (r === undefined) { if (since != null) this.set(t, null); return; }
+    const put = (v) => (since != null ? this.settle(t, v) : this.set(t, v));
+    if (r === undefined) { if (since != null) put(null); return; }
     const riders = Array.isArray(r?.riders) ? r.riders : [];
-    if (r && r.driver !== this.me && riders.includes(this.me)) this.set(t, r.driver);
-    else if (this.driver) this.set(t, null);
+    if (r && r.driver !== this.me && riders.includes(this.me)) put(r.driver);
+    else if (this.driver || since != null) put(null);
   }
 
   /** 지금 차들 (중복 탑승 스냅숏용) */
