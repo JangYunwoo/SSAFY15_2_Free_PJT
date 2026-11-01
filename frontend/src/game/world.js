@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { spotRng } from './rng.js';
 import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
@@ -869,7 +870,8 @@ export class World {
 
   // ---------- 나무 흩뿌리기 (숲은 빽빽하게, 공원·길가는 적당히, 빈 풀밭은 드문드문) ----------
   scatter() {
-    const r = this.r, m = this.map;
+    const m = this.map;
+    let r; // 칸마다 새로 (spotRng): 다른 칸이 바뀌어도 이 칸의 나무는 그대로
     const blocked = (x, z, rad) => {
       const cell = this.cgrid.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) || [];
       return cell.some((c) => (c.type === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + rad : x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad));
@@ -896,6 +898,7 @@ export class World {
       if (m.tile[k] !== T.GRASS || m.viaduct[k] || bareHanPark(m, k)) continue; // 한강공원 고가 밑엔 나무 없음 (상판을 뚫음) · 빈 한강공원(뚝섬)도
       const zone = m.zone[k];
       if (zone === ZN.LANDMARK) continue;
+      r = spotRng(2026, tx, tz);
       const x = tx + 0.5 - HX + (r() - 0.5) * 0.6, z = tz + 0.5 - HZ + (r() - 0.5) * 0.6;
       const gname = m.gu[k] >= 0 ? GU[m.gu[k]].name : '';
       const pick = () => { const v = r(); if (BLOSSOM.has(gname) && v < 0.4) return 'maple'; if (GINKGO.has(gname) && v < 0.3) return 'ginkgo'; return v < 0.86 ? 'round' : v < 0.94 ? 'maple' : 'ginkgo'; };
@@ -912,9 +915,10 @@ export class World {
 
   // 꽃 (세 송이씩 모여 핌): 튤립과 코스모스 (nature.js)
   buildFlowers() {
-    const r = this.r, m = this.map;
-    const fpos = [];
+    const m = this.map;
+    const fpos = [], fpick = [];
     for (let i = 0; i < 40000 * WORLD_SCALE ** 2 && fpos.length < 6000 * WORLD_SCALE ** 2; i++) { // 넓힌 만큼 꽃도 같은 밀도로
+      const r = spotRng(4242, i); // 시도마다 따로: 앞 시도가 막혀도 뒤 꽃 자리가 안 밀림
       const x = (r() - 0.5) * (HX * 2), z = (r() - 0.5) * NZ;
       const [tx, tz] = m.t(x, z);
       if (!m.inb(tx, tz)) continue;
@@ -923,14 +927,14 @@ export class World {
       if (this.flowerClear?.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) continue; // 랜드마크가 비워 두는 자리 (농부의마켓 문 앞 포장 띠)
       if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k) || !clearOfResidences(x, z, 0.4) || !clearOfLots(x, z, 0.4)) continue; // 세 송이가 ±0.35 퍼짐
       // 송이마다 그린 차도 경계(연석 포함)에서 PROP_ROAD_EDGE 넘게 떨어진 자리만 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 들어옴)
-      for (let j = 0; j < 3; j++) { const fx = x + (r() - 0.5) * 0.7, fz = z + (r() - 0.5) * 0.7; if (this.roadEdge(fx, fz) >= PROP_ROAD_EDGE) fpos.push([fx, fz]); }
+      for (let j = 0; j < 3; j++) { const fx = x + (r() - 0.5) * 0.7, fz = z + (r() - 0.5) * 0.7; if (this.roadEdge(fx, fz) >= PROP_ROAD_EDGE) { fpos.push([fx, fz]); fpick.push(r()); } }
     }
-    // 꽃마다 난수 하나로 종류·색을 고름 (난수 개수는 예전과 같게 → 뒤에 오는 배치가 안 바뀜)
+    // 꽃마다 난수 하나로 종류·색을 고름 (fpick: 그 꽃의 시도 난수에서 뽑음)
     //  30%: 하얀·연분홍 코스모스 · 70%: 빨강·노랑·분홍·크림 튤립
     const TULIP = ['#ff5b4c', '#ffcf3a', '#ff9db6', '#fff1cf'].map((c) => soft(c));
     const COSMOS = ['#ffffff', '#ffe0ea'].map((c) => soft(c));
     this.flowerSpots = fpos.filter(([x,z])=>!insideArenaFlowerClearance(x,z));
-    const geo = flowerGeometries(), lo = flowerGeometries(true), pick = fpos.map(() => r());
+    const geo = flowerGeometries(), lo = flowerGeometries(true), pick = fpick;
     // 섬 전체 꽃(수만 송이 · 수백만 삼각형)을 매 프레임 다 그리지 않게 FLOWER_CELL 구역으로 나눠 가까운 구역만 그림
     //  (나무처럼 휘는 지평선 때문에 자동 컬링 대신 거리로 · update 의 treeMeshes 에서 켜고 끔)
     const cells = new Map();
