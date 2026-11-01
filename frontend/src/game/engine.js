@@ -61,7 +61,8 @@ import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { ownedPropertyMapPlaces, mapPlacesWithOwnedHomes, drawOwnedPropertyMapMarkers } from './ownedPropertyMap.js';
 import {navigationControls,stopAutoOnEscape,setTutorialInputBlock} from './navigationControls.js';
-import { createNavigator, nearestWalkable, routeProgress, reachedDestination, walkingStep, pickMapPlace, routeTo } from './navigation.js';
+import { createNavigator, nearestWalkable, routeProgress, walkingStep, pickMapPlace, routeTo, clearSegment } from './navigation.js';
+import { guideArrowLook, guideArriveRadius, insideGuideCircle, trimPathToCircle } from './guideStyle.js';
 import { buildDriveRoute, createCarNavigator, driveSeconds, routeOn, CAR_NAV } from './carNavigation.js';
 import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
 import { call, onSessionExpired, invalidateSession, sessionVersion, newKey } from '../api/v1.js';
@@ -3140,7 +3141,59 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // ---------- 미니맵 (동그란 작은 지도 / M: 큰 지도) ----------
   const navigationCanWalk = (x, z) => world.canWalkUnder(x, z, 0.3); // 2호선 낮은 비탈 밑으로 길을 내지 않음
   let navigationDotsOwner = null;
+  // 길 안내 화살표 · 도착 원 재질: 빛 · 노을 보정 · 안개 영향 없이 (밤 · 노을에도 보이게)
+  const guideGlowMaterial = ({ color, opacity, side }) => {
+    const m = basic({ color, transparent: true, opacity, depthWrite: false, fog: false, ...(side ? { side } : {}) });
+    m.toneMapped = false; m.defines = { NO_GRADE: '' };
+    return m;
+  };
+  // 도착 원 (goal: { x, z, r }) · 도착 반짝 (원이 퍼지며 사라짐)
+  const guideMarks = (() => {
+    const group = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 72).rotateX(-Math.PI / 2), guideGlowMaterial({ color: '#ffd21f', opacity: 0.95 }));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 72).rotateX(-Math.PI / 2), guideGlowMaterial({ color: '#ffd21f', opacity: 0.16 }));
+    ring.renderOrder = fill.renderOrder = 2;
+    group.add(ring, fill); group.visible = false; world.scene.add(group);
+    const burst = new THREE.Mesh(new THREE.RingGeometry(0.75, 1, 48).rotateX(-Math.PI / 2), guideGlowMaterial({ color: '#ffffff', opacity: 0 }));
+    burst.renderOrder = 3; burst.visible = false; world.scene.add(burst);
+    return { ring: { group, ring, fill }, burst, burstT: 0, goal: null };
+  })();
+  // 두 발 레이스 체크포인트처럼 이야기 쪽이 같은 자리에 이미 원을 그리면 겹쳐 그리지 않음
+  function storyRingCovers(goal) {
+    try { return !!goal && walkingZone.group.visible && Math.hypot(walkingZone.group.position.x - goal.x, walkingZone.group.position.z - goal.z) < 0.5; }
+    catch { return false; } // 섬을 만드는 중(walkingZone 준비 전)
+  }
+  function guideArrivedFx(x, z, r) {
+    guideMarks.burst.position.set(x, world.groundY(x, z) + 0.2, z);
+    guideMarks.burst.userData.r = Math.max(1.5, r); guideMarks.burstT = 0.8; guideMarks.burst.visible = true;
+    sfx.gold();
+  }
+  function animateGuideMarks(dt) {
+    const t = performance.now() / 1000, look = guideArrowLook(t);
+    if (navigationDots) {
+      navigationDots.material.color.setHSL(look.hue, 1, look.lightness);
+      navigationDots.material.opacity = look.opacity;
+    }
+    const goal = guideMarks.goal, ring = guideMarks.ring;
+    ring.group.visible = !!goal && !storyRingCovers(goal);
+    if (ring.group.visible) {
+      if (ring.group.userData.key !== `${goal.x},${goal.z},${goal.r}`) {
+        ring.group.userData.key = `${goal.x},${goal.z},${goal.r}`;
+        ring.ring.scale.setScalar(goal.r); ring.fill.scale.setScalar(goal.r);
+        ring.group.position.set(goal.x, world.groundY(goal.x, goal.z) + 0.15, goal.z);
+      }
+      ring.ring.material.opacity = 0.7 + 0.25 * Math.sin(t * 4);
+    }
+    if (guideMarks.burstT > 0) {
+      guideMarks.burstT -= dt;
+      const k = 1 - Math.max(0, guideMarks.burstT) / 0.8, b = guideMarks.burst;
+      b.scale.setScalar(b.userData.r * (0.6 + 0.9 * k));
+      b.material.color.setHSL((t * 2) % 1, 1, 0.65); b.material.opacity = 0.9 * (1 - k);
+      if (guideMarks.burstT <= 0) b.visible = false;
+    }
+  }
   function clearNavigationDots() {
+    guideMarks.goal = null; guideMarks.ring.group.visible = false;
     if (!navigationDots) return;
     world.scene.remove(navigationDots);
     navigationDots.material.dispose(); navigationDots = null; // 꺾쇠 모양(NAVIGATION_CHEVRON)은 같이 쓰므로 남김
@@ -3153,8 +3206,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const shape = new THREE.Shape([[-0.28, -0.12], [0, 0.16], [0.28, -0.12], [0.28, 0.04], [0, 0.32], [-0.28, 0.04]].map(([x, y]) => new THREE.Vector2(x, y)));
     return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
   })();
-  function drawNavigationDots(path, y = null, owner = 'navigation') { // y: 정해진 높이 (배 물길은 물 위)
+  // goal: { x, z, r } 도착 원 (그 원 테두리까지만 화살표 · 원은 guideMarks 가 그림) · 없으면 원 없이 끝까지
+  function drawNavigationDots(path, y = null, owner = 'navigation', goal = null) { // y: 정해진 높이 (배 물길은 물 위)
     clearNavigationDots();
+    if (goal) path = trimPathToCircle(path, goal, goal.r);
+    guideMarks.goal = goal;
+    if (path.length < 2) return;
     let length = 0;
     for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
     const spacing = Math.max(0.85, length / 1600), points = [];
@@ -3163,9 +3220,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       for (let j = 0; j < n; j++) points.push({ x: a.x + (b.x - a.x) * j / n, z: a.z + (b.z - a.z) * j / n });
     }
     points.push(path[path.length - 1]);
-    // 광화문 벽돌과 주황색이 겹치는 메인 산책은 보색 파랑, 나머지 길은 기존 주황색.
-    const arrowColor = owner === 'main-story-gyeongbok-lap' ? '#1769e0' : '#ff7a1a';
-    navigationDots = new THREE.InstancedMesh(NAVIGATION_CHEVRON, basic({ color: arrowColor, transparent: true, opacity: 0.98, depthWrite: false }), points.length);
+    // 모든 길 안내 공통: 무지개색이 돌며 깜빡이는 빛나는 화살표 (색 · 밝기는 animateGuideMarks 가 매 프레임)
+    navigationDots = new THREE.InstancedMesh(NAVIGATION_CHEVRON, guideGlowMaterial({ color: '#ff7a1a', opacity: 0.98 }), points.length);
     navigationDots.renderOrder = 2;
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3();
     points.forEach((p, i) => {
@@ -3183,9 +3239,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     noRoute: '차로 갈 수 있는 경로를 찾지 못했어요. 다른 곳을 선택해 주세요',
   };
   // 차를 타고 있을 때 길 안내 · 자동 이동 (차도를 따라가는 차 길) · 실패하면 이전 안내는 그대로 둠
-  function startCarNavigation({ x, z, name, id }, automatic = false) {
+  function startCarNavigation({ x, z, name, id, r }, automatic = false) {
     automatic = automatic && mainStory.autoMoveUnlocked(); // 자동 운전도 자동 이동 잠금을 따른다 (잠겨 있으면 길 안내만)
-    const place = { x, z, name: name || '선택한 위치', id };
+    const place = { x, z, name: name || '선택한 위치', id, ...(Number.isFinite(r) ? { r } : {}) };
     const result = carNav.start(car.pos, place, { straight: automatic && car.tpl.realModel === 'f1' }); // F1 자동 운전은 차도 대신 일직선
     if (!result.ok) { toast(CAR_NAVIGATION_FAIL[result.reason] ?? CAR_NAVIGATION_FAIL.noRoute); return result; }
     walkGuide.stop();
@@ -3203,7 +3259,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function autoDriveKeys(dt) {
     const step = carNav.current.driver.step(car, dt);
     if (step.done) {
-      if (Math.abs(car.v) < 0.3) { const name = carNav.current.place.name; stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); }
+      if (Math.abs(car.v) < 0.3) { const name = carNav.current.place.name, goal = carGoal(carNav.current); stopNavigation(); guideArrivedFx(goal.x, goal.z, goal.r); toast(`${name}에 도착했어요!`); }
       return step.keys;
     }
     if (step.stuck) { carNav.current.automatic = false; toast('길이 막혀 자동 이동을 멈췄어요. 직접 운전하거나 목적지를 다시 골라 주세요'); return new Set(); }
@@ -3223,7 +3279,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (navigationTick < 0.2) return;
     navigationTick = 0;
     let on = routeOn(nav, car.pos, nav.driver.index);
-    if (!nav.automatic && on.remain <= CAR_NAV.arrive) { const name = nav.place.name; stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); return; }
+    const goal = carGoal(nav);
+    if (!nav.automatic && insideGuideCircle(goal, goal.r, car.pos)) { const name = nav.place.name; stopNavigation(); guideArrivedFx(goal.x, goal.z, goal.r); toast(`${name}에 도착했어요!`); return; }
     if (on.dist > CAR_NAV.offRoute && nav.rerouteT >= CAR_NAV.rerouteEvery) {
       if (!carNav.reroute(car.pos)) { stopNavigation(); toast('지금 자리에서 이어지는 차 길을 찾지 못해 안내를 마쳤어요'); return; }
       on = routeOn(nav, car.pos);
@@ -3240,16 +3297,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     storyLocked: AUTO_MOVE_LOCK_MESSAGE,
   };
   // 검색 장소와 지도에서 고른 자리가 함께 쓰는 길 안내 시작 · 실패하면 이전 안내는 그대로 둠
-  function startNavigationTo({ x, z, name, id }, automatic = false) {
+  function startNavigationTo({ x, z, name, id, r }, automatic = false) {
     if (mode !== 'world' || !player) return { ok: false, reason: 'mode' };
     if (automatic && autoMoveLocked()) return { ok: false, reason: 'storyLocked' };
     if (taxi.riding) return startBoatGuideTo({ x, z, name: name || '선택한 위치', id }); // 배 위: 목적지에 가까운 선착장까지 물길 안내
     if (trainRide || ride.riding) { toast('내린 다음 길 안내를 시작해 주세요'); return { ok: false, reason: 'riding' }; }
     boatPending = null;
     if (car.driving) {
-      return startCarNavigation({ x, z, name, id }, automatic);
+      return startCarNavigation({ x, z, name, id, r }, automatic);
     }
-    const result = walkGuide.start(player.position, { x, z, name: name || '선택한 위치', id });
+    const result = walkGuide.start(player.position, { x, z, name: name || '선택한 위치', id, r });
     if (!result.ok) { toast(NAVIGATION_FAIL[result.reason]); return result; }
     navigation = result.navigation;
     Object.assign(navigation, { automatic, index: 1, stuckT: 0 });
@@ -3426,6 +3483,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ navigation: hud });
   }
   function updateNavigation(dt) {
+    animateGuideMarks(dt);
     if (boatGuide) { updateBoatGuide(dt); return; }
     if (carNav.current) { updateCarNavigation(dt); return; }
     const navigation = walkGuide.current;
@@ -3443,11 +3501,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (navigationTick < 0.2) return;
     navigationTick = 0;
     const pos = player.position;
-    if (reachedDestination(navigation.path, pos, navigationCanWalk)) {
-      const name = navigation.place.name;
-      stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); return;
-    }
     let progress = routeProgress(navigation.path, pos);
+    // 도착 = 바닥의 큰 원 안 (원 그림과 같은 반경) · 벽 너머로 원에 걸친 것은 도착이 아님
+    const goal = walkGoal(navigation);
+    if (insideGuideCircle(goal, goal.r, pos) && (clearSegment(navigationCanWalk, pos, goal) || progress.remaining <= goal.r * 1.3)) {
+      if (storyRingCovers(goal)) return; // 이야기 체크포인트 원: 체크인 · 다음 안내는 그쪽에서
+      const name = navigation.place.name;
+      stopNavigation(); guideArrivedFx(goal.x, goal.z, goal.r); toast(`${name}에 도착했어요!`); return;
+    }
     if (progress.offRoute > 3 && navigation.rerouteT >= 1) {
       navigation.rerouteT = 0;
       const path = walkGuide.reroute(pos);
@@ -3458,8 +3519,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ navigation: { name: navigation.place.name, automatic: navigation.automatic, steps: Math.ceil(progress.remaining), secs: Math.max(1, Math.ceil(progress.remaining / (WALK_SPEED * ACTOR))),
       angle: Math.round((Math.atan2(dx, -dz) + cam.yaw) * 180 / Math.PI) } });
   }
-  const walkGuide = createNavigator({ canWalk: navigationCanWalk, draw: drawNavigationDots, clear: clearNavigationDots });
-  // 배 위 물길 (boatRoute.js): 배 → 도착 선착장까지 물 위 주황 꺾쇠
+  // 걷기 안내 도착 원: 걸어갈 수 있게 맞춘 목적지 둘레 (체크포인트는 그 반경)
+  const walkGoal = (nav) => ({ x: nav.target.x, z: nav.target.z, r: guideArriveRadius('walk', nav.place.r) });
+  const walkGuide = createNavigator({ canWalk: navigationCanWalk, draw: (path) => drawNavigationDots(path, null, 'navigation', walkGuide.current ? walkGoal(walkGuide.current) : null), clear: clearNavigationDots });
+  // 배 위 물길 (boatRoute.js): 배 → 도착 선착장까지 물 위 반짝이는 꺾쇠
   const boatRoute = createBoatRouteGuide({ route: (from, to) => world.boatNav ? buildBoatRoute(world.boatNav, from, to) : null, draw: (path) => drawNavigationDots(path, BOAT_ROUTE_Y), clear: clearNavigationDots });
   function startBoatGuide(leg) {
     boatGuide = leg; navigationTick = 1;
@@ -3476,7 +3539,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     toast(boardMessage({ x: taxi.pos.x, z: taxi.pos.z }, leg.pier));
     return { ok: true, navigation: leg };
   }
-  const carNav = createCarNavigator({ route: (from, to) => buildDriveRoute(world.map, from, to, { canDrive: world.canDrive ? (x, z, r) => world.canDrive(x, z, r) : null }), draw: drawNavigationDots, clear: clearNavigationDots }); // 차 길 안내 (차도를 따라감)
+  // 차 안내 도착 원: 차 길이 끝나는 도로 위 자리 둘레 (걷기보다 넓게)
+  const carGoal = (nav) => { const end = nav.points.at(-1); return { x: end.x, z: end.z, r: guideArriveRadius('car', nav.place.r) }; };
+  const carNav = createCarNavigator({ route: (from, to) => buildDriveRoute(world.map, from, to, { canDrive: world.canDrive ? (x, z, r) => world.canDrive(x, z, r) : null }), draw: (points) => drawNavigationDots(points, null, 'navigation', carNav.current ? carGoal(carNav.current) : null), clear: clearNavigationDots }); // 차 길 안내 (차도를 따라감)
   const mctx = mm.getContext('2d');
   const mmv = { small: 2.2 * WORLD_SCALE, big: 1, // 작은 지도는 넓히기 전과 같은 넓이를 보여 줌
     cx: 0, cz: 0, freeCenter: false, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
@@ -4031,8 +4096,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       from = target;
     }
     if (fullPath.length < 2) return false;
-    drawNavigationDots(fullPath, null, 'main-story-gyeongbok-lap');
-    toast('파란 화살표를 따라 경복궁 바깥을 시계방향으로 걸어가세요.');
+    drawNavigationDots(fullPath, null, 'main-story-gyeongbok-lap', { x: checkpoint.x, z: checkpoint.z, r: checkpoint.radius }); // 원 = 서버 체크 반경
+    toast('반짝이는 화살표를 따라 경복궁 바깥을 시계방향으로 걸어가세요.');
     return true;
   }
   function updateMainStoryJourney(dt) {
