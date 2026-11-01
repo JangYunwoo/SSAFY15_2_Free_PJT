@@ -145,6 +145,8 @@ test('personal Kimssafy gives distinct actionable guidance for each first-day on
   const expected = {
     TOUR_GWANGHWAMUN: /경복궁을 시계방향으로 한 바퀴/,
     OPEN_MAP: /가 보지 않은 곳은 회색.*직접 방문하면 선명/,
+    WALK_TO_HONGDAE: /홍대로 걸어가자.*지하철은 다음 장/,
+    EXPLORE_HONGDAE: /홍대 놀이터 · 인형뽑기 가게 · 홍대입구역 출구/,
     TALK_TO_LOCAL: /홍대 코인노래방 레미|다른 주민.*인정/,
     SUBWAY_RIDE: /시청역에서 2호선.*홍대입구역/,
     DISCOVER_FIRST_PLACE: /레미가 추천한 홍대 골목/,
@@ -262,7 +264,10 @@ test('phase four ends with a guided duckboat run that allows solo or bot play', 
 });
 
 test('actual train arrival reports the idempotent subway story event', () => {
-  assert.match(engineSource, /r\.event === 'arrived'[\s\S]*mainStory\.snapshot\?\.currentStep === 'SUBWAY_RIDE'[\s\S]*mainStory\.subwayRide\(from\.id, to\.id\)/);
+  assert.match(engineSource, /r\.event === 'arrived'[\s\S]*\['SUBWAY_RIDE', 'RIDE_TO_BORI'\]\.includes\(mainStory\.snapshot\?\.currentStep\)[\s\S]*mainStory\.subwayRide\(from\.id, to\.id\)/);
+  // 1101 #6 #7: 보리 · 유나와 이야기해도 이동 단계 통과
+  assert.match(engineSource, /currentStep === 'RIDE_TO_BORI'\) void mainStory\.boriMet\(\)/);
+  assert.match(engineSource, /lookCode === 'kpop'[\s\S]{0,160}currentStep === 'MEET_YUNA'[\s\S]{0,300}mainStory\.yunaMet\(\)/);
   assert.match(engineSource, /kind === 'subway'[\s\S]*s\.id === 'cityhall'/);
   assert.match(engineSource, /kind === 'gangnam'[\s\S]*p\.id === 'gangnamstn'/);
 });
@@ -422,8 +427,8 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '주민과 대화', '2호선 타기', '첫 장소 발견', '김싸피에게 폰으로 보고'],
-    2: ['배달', '강남 유나 만나기', '미니게임', '낚시', '농사', '보리와 첫 수확', '농부의마켓 판매', '첫 생활비 모으기'],
+    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '홍대 둘러보기', '레미와 대화', '첫 장소 발견', '김싸피에게 폰으로 보고'],
+    2: ['지하철로 보리에게', '배달', '강남 유나 만나기', '미니게임', '낚시', '농사', '보리와 첫 수확', '농부의마켓 판매', '첫 생활비 모으기'],
     3: ['두 발 레이스', '면허 취득', '카트 첫 레이스 완주', '첫 차값 직접 벌기', '첫 차 마련 (매장 · 구매)'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '주민 부탁 완료', '오리배 한 판'],
     5: ['레미 전달 부탁 완료'],
