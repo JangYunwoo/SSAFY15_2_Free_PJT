@@ -18,6 +18,7 @@ import GenerationMetrics from './GenerationMetrics.jsx';
 import FishingAdmin from './FishingAdmin.jsx';
 import FeatureSwitches from './FeatureSwitches.jsx';
 import OpsOverview from './OpsOverview.jsx';
+import BattleOps from './BattleOps.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, adminReason, capacityLines, coinAdjustment, doneText, gateFromError, maintenanceEndText } from './adminApi.js';
 import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
@@ -51,6 +52,7 @@ const TABS = [
   ['seasons', '레이스 시즌'],
   ['audit', '감사 로그'],
   ['ops', '운영 상태'],
+  ['battle', '배틀 경기'],
   ['npc', '주민 (NPC)'],
 ];
 
@@ -136,6 +138,7 @@ export default function AdminApp() {
         {tab === 'notices' && <Notices />}
         {tab === 'audit' && <Audit />}
         {tab === 'ops' && <Ops onOpenTab={setTab} />}
+        {tab === 'battle' && <BattleOps />}
         {tab === 'npc' && <Npc />}
       </main>
     </div>

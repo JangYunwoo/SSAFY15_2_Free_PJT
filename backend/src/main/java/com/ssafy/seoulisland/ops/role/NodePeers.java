@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -51,6 +53,42 @@ public class NodePeers {
     /** 설정된 피어마다 {@link #ask(String)} */
     public List<Map<String, Object>> askAll() {
         return peers.stream().map(this::ask).toList();
+    }
+
+    /**
+     * 내부 API 한 번 부르기 (5번 배틀 관리자 등). status 0 = 닿지 않음 (연결 실패 · 시간 초과 · 자격 증명 없음) → error 에 이유.
+     * 4xx · 5xx 도 예외 없이 status · body 로 돌려준다 (body 가 JSON 이 아니면 null).
+     */
+    public record Reply(String url, int status, Map<String, Object> body, String error) {
+        public boolean reached() {
+            return status > 0;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public Reply call(String peer, HttpMethod method, String path, Object body) {
+        if (credential == null) {
+            return new Reply(peer, 0, null, "WORKER_CREDENTIALS 없음");
+        }
+        try {
+            RestClient.RequestBodySpec spec = http.method(method).uri(peer + path)
+                    .header(WorkerAuthFilter.WORKER_ID_HEADER, credential.getKey())
+                    .header(WorkerAuthFilter.WORKER_SECRET_HEADER, credential.getValue());
+            if (body != null) {
+                spec.contentType(MediaType.APPLICATION_JSON).body(body);
+            }
+            return spec.exchange((req, res) -> {
+                Map<String, Object> parsed = null;
+                try {
+                    parsed = res.bodyTo(Map.class);
+                } catch (RuntimeException ignored) {
+                    // 빈 본문 · JSON 아님
+                }
+                return new Reply(peer, res.getStatusCode().value(), parsed, null);
+            });
+        } catch (RuntimeException e) {
+            return new Reply(peer, 0, null, e.getClass().getSimpleName());
+        }
     }
 
     @SuppressWarnings("unchecked")
