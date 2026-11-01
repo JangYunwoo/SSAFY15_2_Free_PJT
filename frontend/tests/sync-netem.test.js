@@ -250,14 +250,28 @@ test('중복 탑승: 두 차 · 같은 차 두 번 · 자기 차 · 좌석 번�
   const ok = { t: 1, cars: [{ driver: 'A', riders: ['B', 'C'], seats: { B: 1, C: 2 } }, { driver: 'D', riders: ['E'] }] };
   assert.equal(duplicateBoarding([ok]).count, 0);
   const bad = [
-    { t: 2, cars: [{ driver: 'A', riders: ['B'] }, { driver: 'D', riders: ['B'] }] },
-    { t: 3, cars: [{ driver: 'A', riders: ['B', 'B'] }] },
-    { t: 4, cars: [{ driver: 'A', riders: ['A'] }] },
-    { t: 5, cars: [{ driver: 'A', riders: ['B', 'C'], seats: { B: 1, C: 1 } }] },
+    { t: 2000, cars: [{ driver: 'A', riders: ['B'] }, { driver: 'D', riders: ['B'] }] },
+    { t: 3000, cars: [{ driver: 'A', riders: ['B', 'B'] }] },
+    { t: 4000, cars: [{ driver: 'A', riders: ['A'] }] },
+    { t: 5000, cars: [{ driver: 'A', riders: ['B', 'C'], seats: { B: 1, C: 1 } }] },
   ];
   const r = duplicateBoarding([ok, ...bad]);
   assert.equal(r.count, 4);
   assert.deepEqual(r.examples.map((e) => e.issues[0]), ['two-cars:B', 'same-car:B', 'self:A', 'seat:A#1']);
+});
+
+test('중복 탑승: 운전 바꾸기 묶음(announce 새 운전자 → 옛 운전자) 사이 스냅숏은 안 셈, 묶음 뒤까지 남으면 셈 (14번 T7 재측정)', () => {
+  const v = new RideView(null);
+  const snaps = [];
+  const recv = (m, t) => { v.receive(m, t); snaps.push({ t, cars: v.cars() }); };
+  recv({ t: 'ride', driver: 'O', riders: ['F', 'X'] }, 0);       // 주인 O 운전, F · X 동승
+  recv({ t: 'ride', driver: 'F', riders: ['O', 'X'] }, 10_000);  // swap: 새 운전자 F 먼저
+  recv({ t: 'ride', driver: 'O', riders: [] }, 10_002);          // 같은 잠금의 옛 운전자 (2ms 뒤)
+  assert.equal(duplicateBoarding(snaps).count, 0);
+  assert.equal(duplicateBoarding(snaps, { batchMs: 0 }).count, 1, '묶음을 안 보면 예전처럼 two-cars:X');
+  const stuck = snaps.slice(0, 2); // 옛 운전자 알림이 끝내 안 옴 → 남은 문제는 셈
+  assert.equal(duplicateBoarding(stuck).count, 1);
+  assert.deepEqual(duplicateBoarding(stuck).examples[0].issues, ['two-cars:X']);
 });
 
 test('차 두 대: 한 차(주인 기준)를 2명 이상 운전 중인 프레임', () => {

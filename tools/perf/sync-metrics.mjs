@@ -115,14 +115,23 @@ export function seatMismatches(server, client, { graceMs = MISMATCH_GRACE_MS, fr
   return { count, longestMs: Math.round(longest), totalMs: Math.round(total) };
 }
 
+/** 이 시간 안에 다음 ride 알림이 오면 같은 서버 묶음 (한 잠금 안에서 연달아 보낸 announce) → 앞 스냅숏은 판정 안 함 */
+export const RIDE_BATCH_MS = 50;
+
 /**
  * 동승 상태 스냅숏 [{t, cars: [{driver, riders: [id], seats?: {id: 좌석번호}}]}] → 문제가 있는 스냅숏 수와 내용.
- * 문제: 한 주민이 두 차에 · 같은 차 riders 에 두 번 · 운전자가 자기 차 동승자 · 좌석 번호 중복
+ * 문제: 한 주민이 두 차에 · 같은 차 riders 에 두 번 · 운전자가 자기 차 동승자 · 좌석 번호 중복.
+ * 다음 스냅숏이 batchMs 안에 오면 그 스냅숏은 건너뜀: 서버는 운전 바꾸기(IslandRides.swap · returnCar)에서 한 잠금 안에
+ * announce(새 운전자) → announce(옛 운전자) 를 연달아 보내는데, 심판(운전자별 목록)이 둘 사이에 찍으면 옛 운전자의 낡은 목록이 남아
+ * "두 차" 로 보인다 (14번 T7 재측정 조사). 실제 화면은 동승자별 상태라(최신 알림이 이김) 이 순간이 보이지 않는다.
+ * 묶음이 끝난 뒤까지 남는 문제는 그대로 센다.
  */
-export function duplicateBoarding(snapshots) {
+export function duplicateBoarding(snapshots, { batchMs = RIDE_BATCH_MS } = {}) {
   let count = 0;
   const examples = [];
-  for (const s of snapshots) {
+  for (let i = 0; i < snapshots.length; i++) {
+    const s = snapshots[i], next = snapshots[i + 1];
+    if (next && Number.isFinite(next.t) && Number.isFinite(s.t) && next.t - s.t <= batchMs) continue;
     const where = new Map(), issues = [];
     for (const car of s.cars ?? []) {
       const seen = new Set(), seatNos = new Set();
