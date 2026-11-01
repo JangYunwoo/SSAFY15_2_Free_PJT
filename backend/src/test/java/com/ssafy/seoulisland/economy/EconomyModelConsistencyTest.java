@@ -143,8 +143,20 @@ class EconomyModelConsistencyTest {
         for (String[] f : new String[][] { { "bonusBps", "BONUS_BPS" }, { "bonusCap", "BONUS_CAP" }, { "rentBps", "RENT_BPS" },
                 { "rentCap", "RENT_CAP" }, { "penalty", "PENALTY" }, { "taxBps", "TAX_BPS" } })
             assertThat(b.path(f[0]).asLong()).as("BusinessSector." + f[1]).isEqualTo(((Number) staticField(BusinessSector.class, f[1])).longValue());
-        // 정산 식도 같은지: JSON 숫자로 시뮬과 같은 사례 (13번 1-4: 주 매출 1,500 → 지갑 −600)
-        assertThat(BusinessSector.FISHERY.settle(1_500, true, 0).coinDelta()).isEqualTo(-600);
+        // 정산 식도 같은지: JSON 숫자로 시뮬과 같은 사례. 예전 식 (13번 1-4: 주 매출 1,500 → 지갑 −600) · v2 (4-1: −500, 순이익 = 지갑)
+        assertThat(BusinessSector.FISHERY.settle(1_500, true, 0, false).coinDelta()).isEqualTo(-600);
+        assertThat(BusinessSector.FISHERY.settle(1_500, true, 0, true).coinDelta()).isEqualTo(-500);
+        assertThat(BusinessSector.FISHERY.settle(10_000, true, 0, true).netProfit()).isEqualTo(1_080);
+        // 세금 기준 플래그: JSON taxV2 = application.yml BUSINESS_TAX_V2 기본 = BusinessService @Value 기본
+        Matcher taxV2 = Pattern.compile("\\$\\{BUSINESS_TAX_V2:(true|false)}").matcher(applicationYml);
+        assertThat(taxV2.find()).as("application.yml 에 ${BUSINESS_TAX_V2:…}").isTrue();
+        assertThat(b.path("taxV2").isBoolean()).as("business.taxV2").isTrue();
+        assertThat(b.path("taxV2").asBoolean()).isEqualTo(Boolean.parseBoolean(taxV2.group(1)));
+        boolean valueDefault = java.util.Arrays.stream(BusinessService.class.getDeclaredConstructors())
+                .flatMap(c -> java.util.Arrays.stream(c.getParameters())).map(p -> p.getAnnotation(Value.class))
+                .filter(v -> v != null && v.value().startsWith("${app.story.business.tax-v2:")).map(v -> v.value().endsWith(":true}"))
+                .findFirst().orElseThrow(() -> new AssertionError("BusinessService 에 @Value(${app.story.business.tax-v2:…}) 가 없습니다"));
+        assertThat(valueDefault).isEqualTo(b.path("taxV2").asBoolean());
         assertThat(num("/finale/settlements")).isEqualTo(((Number) staticField(BusinessService.class, "STORY_SETTLEMENTS")).longValue());
         assertThat(num("/finale/profitableSettlements")).isEqualTo(((Number) staticField(BusinessService.class, "STORY_PROFITABLE")).longValue());
     }

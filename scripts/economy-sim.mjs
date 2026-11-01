@@ -72,17 +72,21 @@ export function percentile(values, p) {
   return s[lo] + (s[hi] - s[lo]) * (idx - lo);
 }
 
-/** BusinessSector.settle 와 같은 식 (지금 코드: 세금을 매출까지 포함한 세전 이익에 매김). */
-export function settleBusiness(biz, sectorKey, revenue, contractMet, assetValue = 0) {
+/**
+ * BusinessSector.settle 와 같은 식. biz.taxV2 (= BUSINESS_TAX_V2, 13번 4-1):
+ * true = 세금 · 순이익을 사업이 만든 돈(보너스 − 운영비 − 위약금)에만, false = 예전 식(이미 받은 매출까지 포함한 세전 이익).
+ */
+export function settleBusiness(biz, sectorKey, revenue, contractMet, assetValue = 0, taxV2 = biz.taxV2 !== false) {
   const sector = biz.sectors[sectorKey];
   const bonus = !contractMet ? 0 : sectorKey === 'REAL_ESTATE'
     ? Math.min(biz.rentCap, Math.floor((Math.max(0, assetValue) * biz.rentBps) / FULL_BPS))
     : Math.min(biz.bonusCap, Math.floor((revenue * biz.bonusBps) / FULL_BPS));
   const penalty = contractMet ? 0 : biz.penalty;
-  const beforeTax = revenue + bonus - sector.weeklyOperatingCost - penalty;
+  const made = bonus - sector.weeklyOperatingCost - penalty;
+  const beforeTax = taxV2 ? made : revenue + made;
   const tax = beforeTax > 0 ? Math.floor((beforeTax * biz.taxBps) / FULL_BPS) : 0;
   return { revenue, bonus, operatingCost: sector.weeklyOperatingCost, penalty, tax, netProfit: beforeTax - tax,
-    coinDelta: bonus - sector.weeklyOperatingCost - penalty - tax };
+    coinDelta: made - tax };
 }
 
 /** 농사: 행동 하나당 순수입이 가장 큰 작물 (씨앗 · 희귀 기대값 포함). 칸 하나는 한 번 들를 때 한 단계만 자란다. */

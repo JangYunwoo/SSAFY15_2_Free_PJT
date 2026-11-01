@@ -34,7 +34,6 @@ class NoDirectCoinBalanceWriteTest {
             "admin/AdminPlayerService.java",
             "admin/campaign/CampaignService.java",
             "admin/feedback/QaRewards.java",
-            "business/BusinessService.java",
             "casino/BlackjackService.java",
             "casino/CasinoEscrow.java",
             "casino/CasinoService.java",

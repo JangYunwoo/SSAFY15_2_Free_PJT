@@ -49,8 +49,8 @@ test('숙련 분위 보간과 백분위', () => {
   assert.equal(percentile([], 0.5), null);
 });
 
-test('사업 정산은 BusinessSector.settle 와 같은 식 (세금이 매출까지 포함한 이익에 붙음)', () => {
-  const b = model.business;
+test('사업 정산은 BusinessSector.settle 와 같은 식 — 예전 식 (BUSINESS_TAX_V2=false, 세금이 매출까지 포함한 이익에 붙음)', () => {
+  const b = { ...model.business, taxV2: false };
   // 수산 주 매출 1,500 · 계약 달성: 보너스 300, 세전 1,000, 세금 100 → 지갑 −600 (13번 1-4 의 숫자)
   assert.deepEqual(settleBusiness(b, 'FISHERY', 1500, true), { revenue: 1500, bonus: 300, operatingCost: 800, penalty: 0, tax: 100, netProfit: 900, coinDelta: -600 });
   assert.equal(settleBusiness(b, 'FISHERY', 10_000, true).coinDelta, 80);
@@ -59,6 +59,24 @@ test('사업 정산은 BusinessSector.settle 와 같은 식 (세금이 매출까
   assert.equal(settleBusiness(b, 'FISHERY', 0, false).coinDelta, -1300);
   // 부동산 운영은 매입가 2% 임대료 (최대 3,000)
   assert.equal(settleBusiness(b, 'REAL_ESTATE', 0, true, 500_000).bonus, 3000);
+});
+
+test('사업 세금 기준 v2 (기본, 13번 4-1): 사업이 만든 돈에만 10% · 순이익 = 지갑 증감', () => {
+  const b = model.business;
+  assert.equal(b.taxV2, true, 'JSON 기본 = application.yml BUSINESS_TAX_V2 기본(true)');
+  // 매출 1,500: 보너스 300 − 운영비 800 = −500 → 세금 0, 순이익 = 지갑 −500 (흑자 아님)
+  assert.deepEqual(settleBusiness(b, 'FISHERY', 1500, true), { revenue: 1500, bonus: 300, operatingCost: 800, penalty: 0, tax: 0, netProfit: -500, coinDelta: -500 });
+  // 매출 10,000 · 20,000: 보너스 2,000(상한) − 800 = 1,200 → 세금 120 → +1,080 (매출이 늘어도 세금이 지갑을 깎지 않는다)
+  assert.equal(settleBusiness(b, 'FISHERY', 10_000, true).coinDelta, 1080);
+  assert.equal(settleBusiness(b, 'FISHERY', 20_000, true).coinDelta, 1080);
+  assert.equal(settleBusiness(b, 'FISHERY', 20_000, true).netProfit, 1080);
+  assert.equal(settleBusiness(b, 'FISHERY', 0, false).coinDelta, -1300);
+  for (const rev of [0, 1500, 4000, 5000, 10_000, 50_000])
+    for (const met of [true, false]) {
+      const s = settleBusiness(b, 'MOTORSPORT', rev, met);
+      assert.equal(s.netProfit, s.coinDelta, `순이익 = 지갑 (${rev}, ${met})`);
+      assert.ok(s.tax >= 0);
+    }
 });
 
 test('농사: 행동당 순수입이 가장 큰 작물 · 확장 가격표 (CropCatalog 주석 400 · 800 · … · 2400)', () => {
