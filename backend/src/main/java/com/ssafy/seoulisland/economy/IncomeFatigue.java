@@ -74,12 +74,21 @@ public class IncomeFatigue {
 
     /** 수입 한 건 기록. base = 피로도 · 한도 전 금액, paid = 실제 지급액. */
     public void record(UUID playerId, IncomeSource source, long base, long paid, int bps, Instant now) {
+        record(playerId, source, base, paid, bps, now, true);
+    }
+
+    /**
+     * 수입 한 건 기록. {@code activityDay=false} 면 5막 활동일은 남기지 않는다 — 플레이 없이 예약 작업이 주는 돈
+     * (게임 시즌 정산 등)이 "그날 플레이함"으로 세지지 않게.
+     */
+    public void record(UUID playerId, IncomeSource source, long base, long paid, int bps, Instant now, boolean activityDay) {
         if (source == null || base <= 0) return;
         db.sql("""
                 INSERT INTO income_events(id,player_id,content_key,base_amount,paid_amount,fatigue_bps,created_at)
                 VALUES(?,?,?,?,?,?,?)
                 """).params(UUID.randomUUID(), playerId, source.name(), base, Math.max(0, Math.min(base, paid)), bps, Timestamp.from(now))
                 .update();
+        if (!activityDay) return;
         // 5막 활동일: 서버가 검증한 수입 한 건 = 그날 플레이한 것 (한국시간 날짜)
         db.sql("""
                 INSERT INTO player_activity_days(player_id,activity_day,first_source)

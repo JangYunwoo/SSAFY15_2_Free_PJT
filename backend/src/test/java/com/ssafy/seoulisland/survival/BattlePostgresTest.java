@@ -63,6 +63,23 @@ class BattlePostgresTest {
         assertThat(sql.queryForObject("SELECT difficulty||':'||participants||':'||placement||':'||engaged FROM battle_practice_results WHERE player_id=?",String.class,me)).isEqualTo("hard:8:3:true");
         assertThat(sql.queryForObject("SELECT count(*) FROM battle_results WHERE player_id=?",Integer.class,me)).isZero();
     }
+    long coins(UUID id){return sql.queryForObject("SELECT COALESCE(SUM(amount),0) FROM coin_transactions WHERE player_id=? AND reason_type='GAME_REWARD'",Long.class,id);}
+    /** 13번 7장: 확정된(finished) 경기만 서버 순위 · 처치로 순위 코인 — 두 번 확정 · 중단된 판 · 나간 사람은 더 주지 않는다 */
+    @Test void finishedMatchPaysServerRankCoinsOnceAndAbortedMatchPaysNothing(){
+        BattleMatch r=match();store.startedSnapshot(BattleStore.startOf(r));var f=new ArrayList<>(r.players.values());
+        for(int i=0;i<4;i++){f.get(i).placement=i+1;f.get(i).damage=10;f.get(i).survived=60;}
+        f.get(0).kills=2;f.get(3).left=true;
+        r.phase="finished";BattleStore.Result result=BattleStore.resultOf(r);
+        store.finishedSnapshot(result);store.finishedSnapshot(result);
+        assertThat(coins(f.get(0).id)).as("1위: 참가 20 + 순위 100 + 처치 20").isEqualTo(140);
+        assertThat(coins(f.get(1).id)).as("2위: 참가 20 + 순위 50").isEqualTo(70);
+        assertThat(coins(f.get(2).id)).as("하위 절반: 참가분만").isEqualTo(20);
+        assertThat(coins(f.get(3).id)).as("경기 중 나감").isZero();
+        assertThat(sql.queryForObject("SELECT count(*) FROM business_operations WHERE operation_type='BATTLE_REWARD' AND idempotency_key=?",Integer.class,"battle:"+r.id)).isEqualTo(3);
+        assertThat(sql.queryForObject("SELECT count(*) FROM income_events WHERE player_id=? AND content_key='SURVIVAL'",Integer.class,f.get(0).id)).isOne();
+        BattleMatch gone=match();store.startedSnapshot(BattleStore.startOf(gone));store.aborted(gone.id,BattleStore.ALL_LEFT);
+        for(var p:gone.players.values())assertThat(coins(p.id)).isZero();
+    }
     @Test void failedResultTransactionRollsBackEveryParticipant(){
         BattleMatch r=match();store.startedSnapshot(BattleStore.startOf(r));var last=new ArrayList<>(r.players.values()).getLast();sql.update("DELETE FROM players WHERE id=?",last.id);
         for(var p:r.players.values())p.placement=1;

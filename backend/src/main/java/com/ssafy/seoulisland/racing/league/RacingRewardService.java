@@ -18,10 +18,8 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
-import com.ssafy.seoulisland.economy.CoinLegType;
-import com.ssafy.seoulisland.economy.CoinReasonType;
-import com.ssafy.seoulisland.economy.DailyGameRewardCap;
 import com.ssafy.seoulisland.economy.IncomeSource;
+import com.ssafy.seoulisland.economy.SeasonRewards;
 import com.ssafy.seoulisland.mvp.CustomizationCatalog;
 import com.ssafy.seoulisland.vehiclemodel.VehicleModelService;
 
@@ -35,7 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <li>보상 한 개 = racing_rewards 한 줄 (player, code). 이미 있으면 아무것도 하지 않는다 → 같은 보상 두 번 없음.
  *     강등 · 시즌 전환에도 지우지 않는다.
  * <li>item 은 회원 옷장 · 가구 재고(customization_stock)에 1개, vehicle 은 섬 차고 성능 모델(player_vehicle_models),
- *     coins 는 게임 보상 원장(GAME_REWARD)에 하루 한도(DailyGameRewardCap)를 지켜서. livery · title · badge 는 줄 자체가 보상.
+ *     coins 는 시즌 보상(SEASON_REWARD, {@link SeasonRewards} — 하루 한도 밖 · 시즌 상한). livery · title · badge 는 줄 자체가 보상.
  * <li>호출자는 같은 트랜잭션 안에서 부른다 (승급 = 랭크 반영, 시즌 · 오늘의 서킷 = 정산).
  * </ul>
  */
@@ -45,12 +43,12 @@ public class RacingRewardService {
     private static final String OPERATION_TYPE = "RACING_REWARD";
 
     private final JdbcClient db;
-    private final DailyGameRewardCap cap;
+    private final SeasonRewards seasons;
     private final CustomizationCatalog items;
 
-    public RacingRewardService(JdbcClient db, DailyGameRewardCap cap, CustomizationCatalog items) {
+    public RacingRewardService(JdbcClient db, SeasonRewards seasons, CustomizationCatalog items) {
         this.db = db;
-        this.cap = cap;
+        this.seasons = seasons;
         this.items = items;
         for (String id : rewardItems())
             if (!items.item(id).path("reward").asBoolean(false)) throw new IllegalStateException("racing-rewards.json: " + id + " is not a reward item");
@@ -78,20 +76,21 @@ public class RacingRewardService {
     public record HallOfFame(int season, UUID playerId, String nickname, int rp) {
     }
 
-    /** 처음 받는 보상이면 주고 true, 이미 받았으면 false. */
+    /**
+     * 처음 받는 보상이면 주고 true, 이미 받았으면 false.
+     * 냥은 시즌 보상({@link SeasonRewards}: SEASON_REWARD · 하루 한도 밖 · 시즌 상한)으로 — racing_rewards 줄의 coins 는 실제로 준 금액.
+     */
     boolean grant(UUID player, Grant g) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        long coins = 0;
-        if ("coins".equals(g.kind()) || g.coins() > 0) {
+        boolean pays = g.coins() > 0;
+        if ("coins".equals(g.kind()) || pays)
             db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
-            coins = cap.clamp(player, IncomeSource.RACING, g.coins(), now);
-        }
         int inserted = db.sql("""
                 INSERT INTO racing_rewards(player_id, code, kind, ref, label, season, coins, expires_at, granted_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
-                """).params(player, g.code(), g.kind(), g.ref(), g.label(), g.season(), coins, utc(g.expiresAt()), utc(now)).update();
+                VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?) ON CONFLICT DO NOTHING
+                """).params(player, g.code(), g.kind(), g.ref(), g.label(), g.season(), utc(g.expiresAt()), utc(now)).update();
         if (inserted == 0) return false;
-        UUID operationId = ("vehicle".equals(g.kind()) || coins > 0) ? operation(player, g.code(), now) : null;
+        UUID operationId = ("vehicle".equals(g.kind()) || pays) ? operation(player, g.code(), now) : null;
         switch (g.kind()) {
             // 가구(트로피)는 시즌마다 하나씩 늘고, 옷 · 헬멧은 한 개만 (회원 옷장 규칙과 같음)
             case "item" -> db.sql("furniture".equals(items.item(g.ref()).path("kind").asString())
@@ -112,13 +111,10 @@ public class RacingRewardService {
             default -> {
             }
         }
-        if (coins > 0) {
-            long total = db.sql("UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now() WHERE id = ? RETURNING coin_balance")
-                    .params(coins, player).query(Long.class).single();
-            db.sql("""
-                    INSERT INTO coin_transactions(id, player_id, amount, balance_after, reason_type, reason_id, business_operation_id, leg_type, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """).params(UUID.randomUUID(), player, coins, total, CoinReasonType.GAME_REWARD.name(), operationId, operationId, CoinLegType.PRIMARY.name(), utc(now)).update();
+        if (pays) {
+            long coins = seasons.pay(player, IncomeSource.RACING, g.coins(), operationId, operationId, now, true, true).coins();
+            if (coins > 0)
+                db.sql("UPDATE racing_rewards SET coins = ? WHERE player_id = ? AND code = ?").params(coins, player, g.code()).update();
         }
         return true;
     }

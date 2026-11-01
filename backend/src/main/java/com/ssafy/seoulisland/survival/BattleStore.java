@@ -64,6 +64,9 @@ public class BattleStore {
     /** 공통 숙련 경험치 (없으면 건너뜀) */
     private com.ssafy.seoulisland.game.xp.GameXpService gameXp;
     @org.springframework.beans.factory.annotation.Autowired(required=false) void gameXpService(com.ssafy.seoulisland.game.xp.GameXpService gameXp){this.gameXp=gameXp;}
+    /** 배틀로얄 순위 코인 (13번 7장, 없으면 건너뜀) */
+    private BattleRewards rewards;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void battleRewards(BattleRewards rewards){this.rewards=rewards;}
     @Transactional
     public void abortPreviousRun(){
         db.sql("UPDATE battle_matches SET status='aborted',finished_at=now(),end_reason=:reason WHERE status='playing' AND server_run_id<>:run").param("run",runId).param("reason",SERVER_STOP).update();
@@ -160,6 +163,8 @@ public class BattleStore {
         }
         db.sql("UPDATE battle_matches SET status='finished',finished_at=now(),elapsed_seconds=:elapsed,end_reason=:reason WHERE id=:id")
           .param("id",match.id()).param("elapsed",match.elapsedSeconds()).param("reason",match.endReason()).update();
+        // 13번 7장: 확정된(finished) 경기만 순위 코인 — 같은 트랜잭션 · 경기 행 잠금 뒤 (두 번 확정돼도 위에서 돌아감)
+        if(rewards!=null)rewards.pay(match.id(),match.rows());
     }
     /** 봇 연습 경기 결과: 사람 줄만, 같은 경기는 한 번만. 경험치 · 시즌 점수 · 냥은 없다 */
     @Transactional

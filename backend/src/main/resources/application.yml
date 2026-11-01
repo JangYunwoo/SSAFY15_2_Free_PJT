@@ -316,6 +316,21 @@ app:
   # 자동으로 판을 돌리는 봇이 하루에 찍어 낼 수 있는 코인만 묶는다. 경제가 커지면 GAME_REWARD_DAILY_CAP 으로 올린다
   game-reward:
     daily-cap: ${GAME_REWARD_DAILY_CAP:3000}
+  # 🏆 시즌 · 이벤트 보상 (13번 7장 · 10장 #3, economy/SeasonRewards). 레이싱 리그 단계 · 시즌, 레이스 컵, 게임 시즌 참가, 점검 종료 보상을
+  # 원장 사유 SEASON_REWARD 로 떼어 GAME_REWARD 하루 한도 밖에서 준다 (다이아 5,000 이 하루 한도에 잘리던 버그 해결).
+  # 대신 계정마다 최근 window-days 일 합계 상한 cap 냥. SEASON_REWARD_SPLIT=false 면 예전 그대로 GAME_REWARD (롤백용)
+  economy:
+    season-reward:
+      split: ${SEASON_REWARD_SPLIT:true}
+      cap: ${SEASON_REWARD_CAP:8000}
+      window-days: ${SEASON_REWARD_WINDOW_DAYS:28}
+  # 🏎 카트 혼자 그랑프리 순위 코인 (13번 정할 것 #10). AI 상대 순위는 서버가 확인할 수 없어 기본 꺼짐 = 시간 보너스만.
+  # 순위 코인은 멀티 방(서버 판정)에서만. KART_SOLO_RANK_COINS=true 면 예전 [120,80,50,30] (롤백용)
+  kart:
+    solo-rank-coins: ${KART_SOLO_RANK_COINS:false}
+  # ⚔ 배틀로얄 순위 코인 (13번 7장): 끝난(finished) 경기만, 서버가 정한 순위 · 처치로. BATTLE_RANK_COINS=false 면 지급 안 함 (예전 그대로)
+  battle:
+    rank-coins: ${BATTLE_RANK_COINS:true}
   # 💸 같은 콘텐츠 연속 반복 피로도 (2번작업 4단계 · economy/IncomeSource 표). 오늘 같은 콘텐츠로 free-runs 번까지는 제값,
   # 그 뒤 한 번마다 step-bps(800 = 8%)씩 줄고 floor-bps(5000 = 50%) 아래로는 안 내려간다. 다른 콘텐츠로 한 번 벌면 다시 제값.
   # 코인만 줄이고 경험치 · 기록은 그대로. INCOME_FATIGUE_ENABLED=false 로 즉시 끌 수 있다

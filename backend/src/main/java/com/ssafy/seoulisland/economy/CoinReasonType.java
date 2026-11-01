@@ -71,5 +71,10 @@ public enum CoinReasonType {
     /** 물고기 도감 최초 등록 · 수집 단계 보상 (FishCollectionService · V20261031151537). 하루 생선 판매 한도 밖. */
     FISH_COLLECTION_REWARD,
     /** 낚싯배 출항권 (FishingBoatService · V20261031152854__boat_fishing). 20분 · 배 + 미끼 값. */
-    FISHING_BOAT_FEE
+    FISHING_BOAT_FEE,
+    /**
+     * 시즌 · 이벤트 보상 — 레이싱 리그 단계 · 시즌, 레이스 컵, 게임 시즌 참가, 점검 종료 (13번 7장 · V20261101082535).
+     * GAME_REWARD 하루 한도 밖, 시즌(28일) 합계 상한 ({@link SeasonRewards}).
+     */
+    SEASON_REWARD
 }

@@ -193,12 +193,19 @@ class GameSeasonServicePostgresTest {
         assertThat(db.sql("SELECT plays FROM game_season_results WHERE season=? AND player_id=?").params(season, lucky).query(Integer.class).single())
                 .isEqualTo(1);
 
-        // 서버가 지급 도중 꺼진 것처럼: 한 줄만 PENDING 으로 되돌리면 그 줄만 다시 지급 (나머지는 그대로)
+        // 이미 준 줄이 (상태만) PENDING 으로 되돌아가도 냥은 두 번 나가지 않는다 (13번 10장 #3: 멱등 행 game-season:{줄 id})
         UUID second = regulars.get(1);
-        db.sql("UPDATE players SET coin_balance=0 WHERE id=?").param(second).update();
         db.sql("UPDATE game_season_rewards SET status='PENDING' WHERE season=? AND player_id=? AND kind='PARTICIPATION'").params(season, second).update();
         assertThat(seasons.payPending()).isEqualTo(1);
         assertThat(coins(second)).isEqualTo(GameSeasonService.PARTICIPATION_COINS);
+        assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='SEASON_REWARD'").param(second).query(Integer.class).single())
+                .as("시즌 참가 냥은 SEASON_REWARD 한 줄").isEqualTo(1);
+        assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='GAME_REWARD'").param(second).query(Integer.class).single())
+                .as("게임 보상 하루 한도를 잡아먹지 않음").isZero();
+        assertThat(db.sql("SELECT count(*) FROM income_events WHERE player_id=? AND content_key='MINIGAME' AND fatigue_bps=10000").param(second).query(Integer.class).single())
+                .as("수입 원장 한 건 (반복 감소 없음)").isEqualTo(1);
+        assertThat(db.sql("SELECT count(*) FROM player_activity_days WHERE player_id=?").param(second).query(Integer.class).single())
+                .as("예약 작업 지급은 활동일이 아니다").isZero();
         assertThat(coins(regulars.getFirst())).isEqualTo(GameSeasonService.PARTICIPATION_COINS);
         assertThat(seasons.payPending()).isZero();
         assertThat(db.sql("SELECT rewards_done_at IS NOT NULL FROM game_seasons WHERE id=?").param(season).query(Boolean.class).single()).isTrue();

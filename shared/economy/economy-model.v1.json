@@ -9,6 +9,7 @@
     "GAME_REWARD": 3000,
     "FISH_SALE": 1500,
     "NPC_REQUEST": 800,
+    "SEASON_REWARD": 8000,
     "FARM_SALE": null,
     "DAILY_ACTIVE_SOFT": null
   },
@@ -17,12 +18,14 @@
   "sources": [
     { "key": "DELIVERY", "incomeSource": "DELIVERY", "designHourly": 600, "designHourlyCost": 0, "fatigue": false, "countsAsIncome": true,
       "model": "fixedDaily", "amount": 580, "minutes": 30, "note": "일일 의뢰 + 모두 끝내기 보너스 (1-1 표: 약 580)" },
-    { "key": "NPC_REQUEST", "incomeSource": null, "fatigue": false, "model": "fixedDaily", "amount": 800, "minutes": 35, "cap": "NPC_REQUEST",
-      "note": "주민 부탁. IncomeSource 매핑 없음 (income_events 기록 없음) — 시뮬은 따로 센다" },
+    { "key": "NPC_REQUEST", "incomeSource": "NPC_REQUEST", "designHourly": 800, "designHourlyCost": 0, "fatigue": false, "countsAsIncome": true,
+      "model": "fixedDaily", "amount": 800, "minutes": 35, "cap": "NPC_REQUEST",
+      "note": "주민 부탁. 10장 #3 부터 IncomeSource.NPC_REQUEST 로 income_events 기록 (반복 감소 없음)" },
     { "key": "MINIGAME", "incomeSource": "MINIGAME", "designHourly": 700, "designHourlyCost": 0, "fatigue": true, "countsAsIncome": true,
       "cap": "GAME_REWARD", "runMinutes": 3, "hourly": { "p10": 350, "p50": 700, "p90": 1400 }, "note": "p90 = 카메라 ×4" },
     { "key": "KART", "incomeSource": "KART", "designHourly": 900, "designHourlyCost": 0, "fatigue": true, "countsAsIncome": true,
-      "cap": "GAME_REWARD", "runMinutes": 4, "hourly": { "p10": 450, "p50": 900, "p90": 1200 }, "note": "카트 혼자 GP 기준" },
+      "cap": "GAME_REWARD", "runMinutes": 4, "hourly": { "p10": 450, "p50": 900, "p90": 1200 },
+      "note": "카트 멀티 방 RANK_COINS 기준 (서버 판정). 10장 #3 부터 혼자 GP 는 순위 코인 없이 시간 보너스만 (KART_SOLO_RANK_COINS=false) — 혼자 GP 만 하면 이보다 낮다" },
     { "key": "RACING", "incomeSource": "RACING", "designHourly": 900, "designHourlyCost": 0, "fatigue": true, "countsAsIncome": true,
       "cap": "GAME_REWARD", "runMinutes": 5, "hourly": { "p10": 450, "p50": 900, "p90": 1200 },
       "note": "assumption: 1장에 시간당 실측이 없어 IncomeSource 설계값 + 카트 분포. 리그 단계 보상(일회성)은 넣지 않음" },
@@ -42,7 +45,7 @@
     { "key": "PROPERTY", "incomeSource": "PROPERTY", "designHourly": 0, "designHourlyCost": 0, "why": "부동산 보유 수입 0 (V20261026012038, 11번)" },
     { "key": "CASINO", "incomeSource": "CASINO", "designHourly": 0, "designHourlyCost": 0, "why": "countsAsIncome=false · 기대값 < 0 (6장)" },
     { "key": "LOTTERY", "incomeSource": null, "why": "오락 (기대값 약 0.41)" },
-    { "key": "RACE_CUP_SEASON_DRAIN", "incomeSource": null, "why": "이벤트성 수십~300 (1-3 표). 단계 3 SEASON_REWARD 분리 뒤 넣는다" }
+    { "key": "RACE_CUP_SEASON_DRAIN", "incomeSource": null, "why": "10장 #3: 리그 단계 · 시즌 · 레이스 컵 · 게임 시즌 · 점검 보상은 SEASON_REWARD (GAME_REWARD 하루 한도 밖, 28일 합계 caps.SEASON_REWARD 상한). 이벤트성 · 일회성이라 30일 시뮬 수입에는 아직 넣지 않는다 (상한 8,000 = 일반 사용자 3~4일치)" }
   ],
 
   "farm": {
