@@ -42,7 +42,7 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
     }
     public synchronized Map<String,Object> join(PlayerPrincipal me,UUID id,JsonNode look){
         UUID current=membership.get(me.playerId());if(id.equals(current)){Map<String,Object> old=me(me.playerId());if(old!=null)return old;}
-        SoccerMatch.require(me(me.playerId())==null,"참여 중인 축구 게임방에서 먼저 나와 주세요");SoccerMatch r=room(id);long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),now,true));
+        hub.requireOpen();SoccerMatch.require(me(me.playerId())==null,"참여 중인 축구 게임방에서 먼저 나와 주세요");SoccerMatch r=room(id);long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),now,true));
     }
     public synchronized void leave(UUID player,UUID id){hub.leave(player,id,"게임방에서 나갔어요");}
     @Override public void attach(UUID id,PlayerPrincipal me,WebSocketSession raw){

@@ -9,6 +9,7 @@ import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
+import com.ssafy.seoulisland.admin.ops.FeatureSwitches;
 import com.ssafy.seoulisland.ops.RealtimeMeters;
 
 /**
@@ -48,6 +49,18 @@ public class RoomRuntime {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void capacity(ObjectProvider<ServerCapacity> capacity) {
         this.capacity = capacity;
+    }
+
+    /** 운영 기능 스위치 (9번 2-d). 없으면(작은 테스트 컨텍스트) 늘 켜짐 */
+    private ObjectProvider<FeatureSwitches> switches;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void switches(ObjectProvider<FeatureSwitches> switches) {
+        this.switches = switches;
+    }
+
+    FeatureSwitches switches() {
+        return switches == null ? null : switches.getIfAvailable();
     }
 
     ServerCapacity capacity() {

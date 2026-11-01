@@ -144,6 +144,7 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
     public synchronized Map<String, Object> join(PlayerPrincipal me, UUID id, String modelCode) {
         UUID existing = membership.get(me.playerId());
         if (id.equals(existing)) { Map<String, Object> v = me(me.playerId()); if (v != null) return v; }
+        hub.requireOpen();
         requireFree(me.playerId());
         KartRoomMatch r = room(id);
         long now = System.currentTimeMillis();

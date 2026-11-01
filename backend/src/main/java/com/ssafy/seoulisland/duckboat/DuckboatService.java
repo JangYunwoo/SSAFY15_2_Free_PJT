@@ -43,7 +43,7 @@ public class DuckboatService implements RoomSocketHandler.Endpoint {
     }
     public synchronized Map<String,Object> join(PlayerPrincipal me,UUID id,JsonNode look){
         UUID current=membership.get(me.playerId());if(id.equals(current)){Map<String,Object> old=me(me.playerId());if(old!=null)return old;}
-        DuckboatMatch.require(me(me.playerId())==null,"참여 중인 오리배 방에서 먼저 나와 주세요");DuckboatMatch r=room(id);long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),now,true));
+        hub.requireOpen();DuckboatMatch.require(me(me.playerId())==null,"참여 중인 오리배 방에서 먼저 나와 주세요");DuckboatMatch r=room(id);long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),now,true));
     }
     /** 같이 하기 빠른 참가: 자리가 남은 대기 방 중 사람이 가장 많은 곳 → 없으면 새 방. 이미 방에 있으면 그 방. */
     public synchronized Map<String,Object> quick(PlayerPrincipal me,JsonNode look){

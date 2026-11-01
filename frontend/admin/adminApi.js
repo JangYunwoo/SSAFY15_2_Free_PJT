@@ -206,5 +206,41 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     endSeason: (id, reason) => call('POST', `/admin/race-seasons/${id}/end`, { reason }),
     cancelAnnouncement: (id, reason) => call('POST', `/admin/announcements/${id}/cancel`, { reason }),
     endMaintenance: (id, reason) => call('POST', `/admin/maintenance/${id}/end`, { reason }),
+    extendMaintenance: (id, endsAt, reason) => call('POST', `/admin/maintenance/${id}/extend`, { endsAt, reason }),
+
+    // 기능 스위치 (9번 2-d): 바꾸기는 확인 창 키 하나 + 화면이 본 version (다른 관리자가 먼저 바꿨으면 409 VERSION_CONFLICT)
+    featureSwitches: () => call('GET', '/admin/feature-switches'),
+    setFeatureSwitch: (code, body, key) => callOnce('PUT', `/admin/feature-switches/${encodeURIComponent(code)}`, body, key),
+    resetFeatureSwitch: (code, reason) => call('DELETE', `/admin/feature-switches/${encodeURIComponent(code)}`, { reason }),
   };
+}
+
+/** 기능 스위치 만료 최대 (기본안 D8) */
+export const SWITCH_MAX_DAYS = 7;
+
+/**
+ * 스위치 바꾸기 본문. 서버와 같은 규칙을 먼저 본다 (서버가 다시 검사한다).
+ * @returns {{ body } | { error }}
+ */
+export function featureSwitchBody(sw, { enabled, expiresAt, message, reason }, now = Date.now()) {
+  const why = adminReason(reason);
+  if (!why) return { error: '사유를 2~500자로 써 주세요.' };
+  let expires = null;
+  if (expiresAt) {
+    const at = Date.parse(expiresAt);
+    if (!Number.isFinite(at) || at <= now || at > now + SWITCH_MAX_DAYS * 86_400_000) {
+      return { error: `만료 시각은 지금 뒤 ${SWITCH_MAX_DAYS}일 이내로 골라 주세요 (비우면 무기한).` };
+    }
+    expires = new Date(at).toISOString();
+  }
+  const text = (message || '').trim();
+  if (text.length > 200) return { error: '안내 문구는 200자까지예요.' };
+  return { body: { enabled: enabled === true, expiresAt: expires, message: text || null, reason: why, expectedVersion: sw?.version ?? 0 } };
+}
+
+/** 점검 기록 상태 칸: 끝난 이유 · 끝낸 사람 */
+export function maintenanceEndText(m) {
+  if (!m?.endedAt) return m?.active ? '진행 중' : '예약';
+  if (m.endReason === 'EXPIRED') return '예상 종료에 자동으로 끝남';
+  return `끝냄${m.endedByName ? ` (${m.endedByName})` : ''}`;
 }

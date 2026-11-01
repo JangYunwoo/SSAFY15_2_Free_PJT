@@ -65,6 +65,14 @@ public class VehicleMarketService {
         WHERE a.id=?
         """;
 
+    /** 운영 기능 스위치 MARKET_TRADE (9번 2-d): 꺼지면 새 등록 · 구매만 503 FEATURE_DISABLED. 같은 키 재전송은 처음 응답 그대로 */
+    private com.ssafy.seoulisland.admin.ops.FeatureSwitches switches;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    void switches(com.ssafy.seoulisland.admin.ops.FeatureSwitches switches) { this.switches=switches; }
+    private void requireTrade() {
+        if (switches!=null) switches.require(com.ssafy.seoulisland.admin.ops.FeatureSwitch.MARKET_TRADE);
+    }
+
     public VehicleMarketService(JdbcClient db,BusinessOperations operations,ObjectStorage storage,StorageProperties storageProperties,
                                 CustomizationTransfer customizations,com.ssafy.seoulisland.mail.MailService mail,
                                 @Value("${app.market.fee-bps:500}") int feeBps,
@@ -194,6 +202,7 @@ public class VehicleMarketService {
         UUID actor=player(account,true);
         try {
             return operations.execute(actor,"MARKET_VEHICLE_LIST",key,asset+":"+price,201,op->{
+                requireTrade();
                 db.sql("SELECT id FROM owned_assets WHERE id=? FOR UPDATE").param(asset).query(UUID.class).optional()
                     .orElseThrow(()->new ApiProblem(404,"NOT_FOUND","차량을 찾을 수 없습니다."));
                 sellable(row(ELIGIBILITY_SELECT,asset),actor);
@@ -234,6 +243,7 @@ public class VehicleMarketService {
         rows("SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE",actor,seller);
         try {
             return operations.execute(actor,"MARKET_VEHICLE_BUY",key,id+":"+expected,201,op->{
+                requireTrade();
                 var vehicle=row("SELECT owner_player_id FROM owned_assets WHERE id=? FOR UPDATE",asset);
                 active(row("SELECT * FROM vehicle_listings WHERE id=? FOR UPDATE",id),expected);
                 if(actor.equals(seller)) throw new ApiProblem(409,"OWN_VEHICLE","자신의 차량은 구매할 수 없습니다.");

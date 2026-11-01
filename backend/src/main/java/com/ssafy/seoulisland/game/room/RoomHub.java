@@ -16,6 +16,8 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
+import com.ssafy.seoulisland.admin.ops.FeatureSwitch;
+import com.ssafy.seoulisland.admin.ops.FeatureSwitches;
 import com.ssafy.seoulisland.ops.RealtimeMeters;
 
 import io.micrometer.core.instrument.Counter;
@@ -110,6 +112,9 @@ public final class RoomHub<R> implements RoomDrain.Part {
     private RoomDrain drain;
     /** 서버(arena · racing) 합계 한도. 없으면(직접 만든 테스트) 게임별 방 수 한도만 */
     private ServerCapacity capacity;
+    /** 운영 기능 스위치 (9번 2-d). 없으면(직접 만든 테스트) 늘 켜짐 */
+    private FeatureSwitches switches;
+    private FeatureSwitch featureSwitch;
 
     public RoomHub(Spec spec, RoomGame<R> game, JsonMapper mapper) {
         this.spec = spec;
@@ -136,6 +141,26 @@ public final class RoomHub<R> implements RoomDrain.Part {
         ServerCapacity c = runtime.capacity();
         if (c != null) {
             capacity(c);
+        }
+        FeatureSwitches f = runtime.switches();
+        if (f != null) {
+            switches(f);
+        }
+    }
+
+    /** 기능 스위치에 참여: 이 게임 스위치(ROOM_*)가 꺼지면 새 방 · 새 참가를 503 FEATURE_DISABLED 로 막는다 */
+    public void switches(FeatureSwitches switches) {
+        this.switches = switches;
+        this.featureSwitch = FeatureSwitch.forGame(spec.game()).orElse(null);
+    }
+
+    /**
+     * 새 참가 입구 (방 만들기는 {@link #requireSlot} 가 같이 본다). 기능 스위치가 꺼졌으면 503 FEATURE_DISABLED.
+     * 메모리 값만 본다 (DB 안 읽음). 이미 들어가 있는 판 · 다시 붙기는 막지 않는다.
+     */
+    public void requireOpen() {
+        if (switches != null && featureSwitch != null) {
+            switches.require(featureSwitch);
         }
     }
 
@@ -178,9 +203,11 @@ public final class RoomHub<R> implements RoomDrain.Part {
 
     /**
      * 방 수 상한. 넘으면 게임이 준 예외 (503 BUSY …). drain 중이면 503 ROOMS_DRAINING (S8).
+     * 기능 스위치(ROOM_*)가 꺼졌으면 503 FEATURE_DISABLED (9번 2-d).
      * 서버 합계 한도를 넘으면 503 SERVER_ROOMS_FULL "지금 방이 꽉 찼어요" ({@link ServerCapacity}). 돌던 방은 그대로
      */
     public void requireSlot(Supplier<? extends RuntimeException> busy) {
+        requireOpen();
         if (drain != null) {
             drain.refuseIfDraining();
         }
