@@ -121,3 +121,27 @@ test('engine · 강의실 의자가 같은 일어서기 규칙을 씀', () => {
   assert.match(study, /pickStandSpot\(\{ seat, away: seatAway\(seat, s\.yaw, \[s\.x, MULTICAMPUS_DESK\.z\]\), saved: this\.studyFrom \}/);
   assert.match(study, /slideStep\(slide, dt\)/);
 });
+
+test('벤치에 앉아도 길 안내는 남고 자동 이동만 멈춘다', () => {
+  const source = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('  function sitOnBench(it) {'), source.indexOf('  // 다른 주민이 (x, z)'));
+  const run = new Function('navigation', 'seatAway', `
+    let goal = {}, standSlide = null, seated = null, hipH = 0;
+    const car = {}, taxi = {}, ride = {}, player = { position: { x: 0, z: 0 } };
+    const avatar = { hipHeight: () => 1 }, sfx = { click() {} };
+    let state = { navigation: navigation ? { automatic: navigation.automatic } : null };
+    const ui = { get: () => state, set: (patch) => { state = { ...state, ...patch }; } };
+    ${body}
+    sitOnBench({ seats: [[0, 0]], ry: 0, seatH: 1 });
+    return { navigation, seated, hud: state.navigation };
+  `);
+  for (const automatic of [true, false]) {
+    const route = { automatic, path: [{ x: 4, z: 0 }] };
+    const result = run(route, seatAway);
+    assert.equal(result.navigation, route);
+    assert.equal(route.automatic, false);
+    assert.equal(result.hud.automatic, false);
+    assert.ok(result.seated);
+  }
+  assert.ok(run(null, seatAway).seated);
+});

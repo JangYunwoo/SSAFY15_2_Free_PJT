@@ -66,7 +66,7 @@ import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { ownedPropertyMapPlaces, mapPlacesWithOwnedHomes, drawOwnedPropertyMapMarkers } from './ownedPropertyMap.js';
 import {navigationControls,stopAutoOnEscape,setTutorialInputBlock} from './navigationControls.js';
-import { createNavigator, nearestWalkable, routeProgress, walkingStep, pickMapPlace, routeTo, clearSegment, remainingCorners } from './navigation.js';
+import { createNavigator, nearestWalkable, routeProgress, walkingStep, pickMapPlace, routeTo, clearSegment } from './navigation.js';
 import { createGuideCost } from './guideCost.js';
 import { BORI_STATION, HONGDAE_WALK_TARGET, inHongdae, insideHongdaeSpot, nearestStation, nextHongdaeSpot } from './hongdaeTour.js';
 import { nearDecorProp } from './collision.js';
@@ -95,7 +95,7 @@ import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
 import { storyApi } from '../api/storyApi.js';
 import { passportMapMarks, passportGuideLocked } from './passportMarks.js';
-import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapGuideCorners, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from './gyeongbokLap.js';
+import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapPath, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from './gyeongbokLap.js';
 import { storyProfile } from './storyReunion.js';
 import { createLicenseTestRun } from './licenseTestRun.js';
 import { walkingChallengeTarget, insideWalkingCheckpoint, WALKING_CHALLENGE_ROUTE } from './walkingChallenge.js';
@@ -1031,7 +1031,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const i = it.seats.reduce((a, q, n) => (d(q) < d(it.seats[a]) ? n : a), 0), [sx, sz] = it.seats[i];
     if (!seated) hipH = avatar.hipHeight();
     const saved = seated?.saved ?? (standSlide ? [standSlide.x1, standSlide.z1] : [p.x, p.z]);
-    goal = null; standSlide = null; if (navigation) stopNavigation();
+    goal = null; standSlide = null;
+    if (navigation?.automatic) { navigation.automatic = false; if (ui.get().navigation) ui.set({ navigation: { ...ui.get().navigation, automatic: false } }); }
     const front = it.fronts?.[i] ?? null; // fronts: 자리마다 일어서는 곳 (앞이 막힌 벤치) → 바깥 방향도 그쪽
     seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front, away: seatAway([sx, sz], it.ry, it.table, front), saved, lie: !!it.lie }; // lie: 선베드 (하늘 보고 눕기)
     sfx.click();
@@ -3670,6 +3671,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (carNav.current) { updateCarNavigation(dt); return; }
     const navigation = walkGuide.current;
     if (!navigation) return;
+    if (seated || standSlide) return;
     // 걷다가 내 차를 타면 같은 목적지로 차 길 안내를 이어 감 (자동 이동이었으면 자동 운전으로)
     if (car.driving) {
       const { place, automatic } = navigation;
@@ -4276,18 +4278,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const index = gyeongbokLapIndex(mainStory.snapshot.completedSteps);
     if (index < 0) return false;
     const checkpoint = GYEONGBOK_LAP_CHECKPOINTS[index];
-    let from = { x: player.position.x, z: player.position.z };
-    const fullPath = [from];
-    // 지난 모서리로 되돌아가지 않고(remainingCorners) 선로 · 벽 옆을 피해 매끄럽게(guideRouteTo · 1101 #2)
-    for (const corner of remainingCorners(from, gyeongbokLapGuideCorners(checkpoint), checkpoint)) {
-      const target = nearestWalkable(navigationCanWalk, corner.x, corner.z, { maxRadius: checkpoint.radius });
-      if (!target) continue;
-      const segment = guideRouteTo(navigationCanWalk, from, target);
-      if (!segment) continue;
-      fullPath.push(...segment.slice(1));
-      from = target;
-    }
-    if (fullPath.length < 2) return false;
+    const fullPath = gyeongbokLapPath({ x: player.position.x, z: player.position.z }, checkpoint,
+      (corner) => nearestWalkable(navigationCanWalk, corner.x, corner.z, { maxRadius: checkpoint.radius }),
+      (from, target) => guideRouteTo(navigationCanWalk, from, target));
+    if (!fullPath) return false;
     drawNavigationDots(fullPath, null, 'main-story-gyeongbok-lap', { x: checkpoint.x, z: checkpoint.z, r: checkpoint.radius }); // 원 = 서버 체크 반경
     toast('반짝이는 화살표를 따라 경복궁 담장 바깥 잔디를 시계방향으로 걸어가세요.');
     return true;
@@ -4366,10 +4360,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     const checkpointIndex = gyeongbokLapIndex(snapshot.completedSteps);
     if (checkpointIndex < 0) return;
-    if (mainStoryTour.checkpoint !== checkpointIndex) {
-      mainStoryTour.checkpoint = checkpointIndex;
-      mainStoryTour.sending = false;
-      showGyeongbokLapGuide();
+    if (!mainStoryTour.sending && (mainStoryTour.checkpoint !== checkpointIndex || (!navigationDotsOwner && !walkGuide.current && !carNav.current && !boatGuide)) && now >= (mainStoryTour.guideRetryAt || 0)) {
+      if (navigationDotsOwner === 'main-story-gyeongbok-lap') clearNavigationDots();
+      if (showGyeongbokLapGuide()) mainStoryTour.checkpoint = checkpointIndex;
+      else mainStoryTour.guideRetryAt = now + 4000;
     }
     const checkpoint = GYEONGBOK_LAP_CHECKPOINTS[checkpointIndex];
     if (!mainStoryTour.sending && insideGyeongbokLapCheckpoint(checkpoint, player.position.x, player.position.z)) {
@@ -4378,7 +4372,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         .then(() => toast(checkpointIndex === GYEONGBOK_LAP_CHECKPOINTS.length - 1
           ? '경복궁 한 바퀴 완료! 다음 미션이 열렸어요.'
           : `${checkpoint.label} 체크 완료 · 화살표를 계속 따라가세요.`))
-        .catch(() => { mainStoryTour.sending = false; });
+        .catch(() => {})
+        .finally(() => { mainStoryTour.sending = false; });
     }
   }
 
