@@ -238,13 +238,16 @@ class SocialPostgresTest {
             UPDATE friendships SET bond_day = bond_day - 1
             WHERE LEAST(requester_id, addressee_id) = LEAST(:a, :b) AND GREATEST(requester_id, addressee_id) = GREATEST(:a, :b)
             """).param("a", a.player).param("b", b.player).update();
+        // 꽃 기록도 하루 전으로 (친구 한 명에게 하루 한 번 규칙)
+        db.sql("UPDATE flower_gifts SET created_at = created_at - INTERVAL '1 day' WHERE sender_id IN (:a, :b) AND recipient_id IN (:a, :b)")
+                .param("a", a.player).param("b", b.player).update();
     }
     JsonNode friendOf(User u, User other) throws Exception {
         for (JsonNode f : u.friends().path("friends")) if (f.path("playerId").asText().equals(other.player.toString())) return f;
         return null;
     }
 
-    @Test void flowers_go_only_to_friends_score_once_a_day_and_make_best_friends_at_ten() throws Exception {
+    @Test void flowers_go_only_to_friends_score_once_a_day_and_make_best_friends_at_seven() throws Exception {
         User a = new User(), b = new User(), stranger = new User();
         bouquets(a, 20); bouquets(b, 5); bouquets(stranger, 1);
         // 친구가 아니면 못 줌 (꽃다발도 그대로)
@@ -262,7 +265,13 @@ class SocialPostgresTest {
         // 같은 키로 다시 와도 한 번만
         flower(a, b, "a-1", 200);
         assertThat(bouquetsOf(a)).isEqualTo(19);
-        // 같은 날 다시 주면 꽃은 가지만 점수는 그대로 · 상대가 줘도 같은 점수 (한 쌍에 하나)
+        // 같은 친구에게는 하루 한 번: 새 키로 다시 주면 409 · 꽃다발은 그대로 · 친구 목록에서 💐 버튼을 끄는 값
+        assertThat(flower(a, b, "a-2", 409).path("code").asText()).isEqualTo("ALREADY_GIVEN_TODAY");
+        assertThat(bouquetsOf(a)).isEqualTo(19);
+        assertThat(bouquetsOf(b)).isEqualTo(6);
+        assertThat(friendOf(a, b).path("giftedToday").asBoolean()).isTrue();
+        assertThat(friendOf(b, a).path("giftedToday").asBoolean()).isFalse();
+        // 상대는 같은 날에도 나에게 줄 수 있음 · 점수는 한 쌍에 하루 하나라 그대로
         JsonNode again = flower(b, a, "b-1", 200);
         assertThat(again.path("bond").path("points").asInt()).isEqualTo(1);
         assertThat(again.path("bond").path("gained").asBoolean()).isFalse();
@@ -272,17 +281,18 @@ class SocialPostgresTest {
         assertThat(friendOf(a, b).path("bond").asInt()).isEqualTo(1);
         assertThat(friendOf(b, a).path("bond").asInt()).isEqualTo(1);
 
-        // 하루씩 넘기며 10점까지 (테스트용 날짜 넘기기)
-        for (int day = 2; day <= 9; day++) {
+        // 하루씩 넘기며 7점까지 (테스트용 날짜 넘기기) · 다음 날이면 같은 친구에게 다시 줄 수 있음
+        for (int day = 2; day <= 6; day++) {
             yesterday(a, b);
             JsonNode r = flower(day % 2 == 0 ? a : b, day % 2 == 0 ? b : a, "d-" + day, 200);
             assertThat(r.path("bond").path("points").asInt()).isEqualTo(day);
             assertThat(r.path("bond").path("bestFriend").asBoolean()).isFalse();
         }
         yesterday(a, b);
-        JsonNode ten = flower(a, b, "d-10", 200);
-        assertThat(ten.path("bond").path("points").asInt()).isEqualTo(10);
-        assertThat(ten.path("bond").path("becameBest").asBoolean()).isTrue();
+        assertThat(friendOf(a, b).path("giftedToday").asBoolean()).isFalse();
+        JsonNode seven = flower(a, b, "d-7", 200);
+        assertThat(seven.path("bond").path("points").asInt()).isEqualTo(7);
+        assertThat(seven.path("bond").path("becameBest").asBoolean()).isTrue();
         // 둘 다 베스트프렌드 · 축하 메일 · 친구 목록 맨 위
         User c = new User();
         a.ask(c, 201); c.call("POST", "/me/friends/" + a.player + "/accept", null, 200);
@@ -290,7 +300,7 @@ class SocialPostgresTest {
         assertThat(friendOf(a, b).path("bestFriend").asBoolean()).isTrue();
         assertThat(friendOf(b, a).path("bestFriend").asBoolean()).isTrue();
         assertThat(friendOf(a, c).path("bestFriend").asBoolean()).isFalse();
-        assertThat(a.friends().path("bestFriendPoints").asInt()).isEqualTo(10);
+        assertThat(a.friends().path("bestFriendPoints").asInt()).isEqualTo(7);
         for (User u : new User[] {a, b})
             assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id = ? AND kind = 'BEST_FRIEND'").param(u.player).query(Integer.class).single()).isEqualTo(1);
 
