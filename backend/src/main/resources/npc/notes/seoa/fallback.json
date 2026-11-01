@@ -1,3 +1,9 @@
 [
-  {"id": "seoa.fallback.1", "topic": "fallback", "replies": [{"text": "음, 잘 못 들었습니다. 한 번만 더 말씀해 주십시오.", "emotion": "neutral"}, {"text": "죄송합니다, 다시 정리해서 말씀해 주시겠습니까?", "emotion": "neutral"}, {"text": "회의 생각하다 놓쳤습니다. 다시 말씀해 주십시오.", "emotion": "neutral", "when": {"doing": ["work"]}}, {"text": "으음, 자다 깨서 못 들었어요. 뭐라고요?", "emotion": "neutral", "when": {"doing": ["sleep"]}}, {"text": "미안해요, 멍때리다 놓쳤어요. 다시 말해 줄래요?", "emotion": "neutral", "when": {"slot": ["after", "home"]}}]}
+  {"id": "seoa.fallback.1", "topic": "fallback", "replies": [
+    {"text": "확인했습니다. 다만 그건 제가 잘 모르는 분야입니다. 여의도나 회사 얘기라면 자신 있습니다.", "emotion": "neutral"},
+    {"text": "죄송합니다, 요점을 조금 쉽게 정리해서 말씀해 주시겠습니까?", "emotion": "neutral"},
+    {"text": "업무 중이라 그 얘기는 잘 모르겠습니다. 대신 오늘 시장 분위기는 말씀드릴 수 있습니다.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "으음… 졸려서 머리가 안 돌아가요. 내일 출근길에 다시 얘기해요.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "음, 그건 잘 모르겠어요. 퇴근했으니 커피 얘기라면 얼마든지요.", "emotion": "neutral", "when": {"slot": ["after", "home"]}}
+  ]}
 ]

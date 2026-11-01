@@ -21,7 +21,7 @@ export const SIX_NPCS = [
       { gender: 'f', top: 'hoodie_ivory_pocket', bottom: 'shorts_cargo_brown', faceAcc: 'earring_silver_ring', neckAcc: 'necklace_crystal_pendant', eyes: 'sleepy', mouth: 'smile' }),
     ...ui({
       lines: ['헐 왔어? 무슨 얘기든 해, 다 들어 줄게!'],
-      fallback: ['응? 딴생각했어, 한 번만 더 말해 줘!', '음악 소리 때문에 못 들었어. 다시 말해 줘!'],
+      fallback: ['헐, 지금은 말이 잘 안 나온다. 조금 있다 그림 얘기 하자!', '음, 그건 내가 잘 모르는 얘기다. 그림이나 홍대 얘기면 자신 있는데!'],
       guest: '주민 등록부터 하고 와! 그다음에 같이 놀자.', busy: '잠깐잠깐, 숨 좀 쉬고!',
       queue: '지금 다른 친구랑 얘기 중이야. 조금만 기다려 줘! (대기 {n}번째)',
       resting: '나 잠깐 영감 충전 좀 할게. 이따 다시 와!', missed: '음악 소리 때문에 못 들었어. 다시 말해 줘!', stuck: '어, 스프레이가 막혔다… 조금 있다 다시 하자.',
@@ -35,7 +35,7 @@ export const SIX_NPCS = [
       { gender: 'f', top: 'blouse_pintuck', bottom: 'skirt_long_navy', hat: 'hairpin_flower_pearl', outer: 'cardigan_sage', eyes: 'calm', mouth: 'small' }),
     ...ui({
       lines: ['어서 와요. 천천히 얘기해요, 들을게요.'],
-      fallback: ['음, 제가 잘 못 들었어요. 다시 말해 줄래요?', '바람 소리에 놓쳤어요. 한 번만 더 말해 줄래요?'],
+      fallback: ['음, 지금은 생각이 잘 정리가 안 돼요. 조금 있다 다시 이야기해요.', '그건 제가 잘 모르는 이야기예요. 경복궁이나 옛날 기록 얘기라면 자신 있어요.'],
       guest: '주민 등록부터 하고 오세요. 그다음에 차 한잔해요.', busy: '조금만 천천히요. 다 듣고 있어요.',
       queue: '지금 다른 분과 얘기 중이에요. 잠시만 기다려 줄래요? (대기 {n}번째)',
       resting: '잠깐 숨을 고를게요. 이따 다시 와요.', missed: '바람 소리에 놓쳤어요. 한 번만 더 말해 줄래요?', stuck: '어머, 발이 안 떨어지네요. 조금 있다 다시 해요.',
@@ -49,7 +49,7 @@ export const SIX_NPCS = [
       { gender: 'm', top: 'tee_charcoal', outer: 'bomber_khaki', bottom: 'jeans_ripped_charcoal', hat: 'cap_red', shoes: 'shoes_hightop_khaki', eyes: 'smug', mouth: 'smile', brows: 'thick' }),
     ...ui({
       lines: ['오, 왔어? 편하게 말해, 다 들어 줄게.'],
-      fallback: ['응? 잠깐 딴생각했어, 다시 말해 줘.', '엔진 소리에 묻혔다. 다시 말해 줄래?'],
+      fallback: ['잠깐, 지금 머리가 안 돌아간다. 조금 있다 다시 얘기하자.', '그건 내가 잘 모르는 얘기네. 옷이나 카트 얘기면 각 나오는데.'],
       guest: '주민 등록부터 하고 와. 그다음에 가게 구경시켜 줄게.', busy: '워워, 천천히. 기어 너무 빨리 올렸다.',
       queue: '지금 다른 손님이랑 얘기 중이야. 조금만 기다려 줘! (대기 {n}번째)',
       resting: '잠깐 피트인 좀 할게. 이따 다시 와!', missed: '엔진 소리에 묻혔다. 다시 말해 줄래?', stuck: '어, 체인이 빠졌네. 조금 있다 다시 하자.',
@@ -63,7 +63,7 @@ export const SIX_NPCS = [
       { gender: 'm', top: 'sweat_henley_ivory', bottom: 'wide_pants_brown', bag: 'backpack_charcoal', shoes: 'shoes_sneaker_white', eyes: 'dreamy', mouth: 'small' }),
     ...ui({
       lines: ['음… 왔구나. 천천히 얘기해, 시간 많아.'],
-      fallback: ['음… 잠깐 구름 봤어. 다시 말해 줄래?', '바람 소리에 놓쳤어. 다시 말해 줄래?'],
+      fallback: ['음… 지금은 생각이 천천히 와. 조금 있다 다시 얘기하자.', '음… 그건 잘 모르겠어. 식물이나 한강 얘기면 천천히 해 줄 수 있어.'],
       guest: '주민 등록부터 하고 와. 그다음에 같이 강 보러 가자.', busy: '음, 천천히… 나 따라가기 벅차.',
       queue: '지금 다른 친구랑 얘기 중이야. 조금만 기다려 줄래? (대기 {n}번째)',
       resting: '잠깐 멍 좀 때릴게. 이따 다시 와.', missed: '바람 소리에 놓쳤어. 다시 말해 줄래?', stuck: '어, 자전거 체인이… 조금 있다 다시 하자.',
@@ -77,7 +77,7 @@ export const SIX_NPCS = [
       { gender: 'f', top: 'shirt_white', bottom: 'slacks_black', neckAcc: 'necklace_gold_chain', shoes: 'shoes_brown_loafer', eyes: 'drowsy', mouth: 'small' }),
     ...ui({
       lines: ['말씀하십시오. 듣고 있습니다.'],
-      fallback: ['음, 잘 못 들었습니다. 한 번만 더 말씀해 주십시오.', '죄송합니다, 못 들었습니다. 다시 말씀해 주십시오.'],
+      fallback: ['확인했습니다. 지금은 정리가 안 돼서, 잠시 뒤에 다시 말씀 나누겠습니다.', '그건 제가 잘 모르는 분야입니다. 여의도나 회사 얘기라면 자신 있습니다.'],
       guest: '주민 등록부터 하고 오십시오. 그다음에 얘기하겠습니다.', busy: '잠시만요, 하나씩 처리하겠습니다.',
       queue: '지금 다른 분 응대 중입니다. 잠시만 기다려 주십시오. (대기 {n}번째)',
       resting: '카페인 충전 좀 하고 오겠습니다. 이따 뵙겠습니다.', missed: '죄송합니다, 못 들었습니다. 다시 말씀해 주십시오.', stuck: '어, 사원증이 걸렸네요. 조금 있다 다시 하겠습니다.',
@@ -91,7 +91,7 @@ export const SIX_NPCS = [
       { gender: 'm', top: 'tee_charcoal', outer: 'zipup_black_over', bottom: 'wide_jeans_black', shoes: 'shoes_sneaker_white', eyes: 'cool', mouth: 'small', brows: 'thick' }),
     ...ui({
       lines: ['좋습니다, 말씀하세요. 다 듣고 있어요.'],
-      fallback: ['음, 제가 놓쳤어요. 한 번만 더 말해 줘요.', '방금 못 들었어요. 다시 말해 줄래요?'],
+      fallback: ['잠깐 숨 고를게요. 조금 있다 다시 얘기해요.', '음, 그건 제가 잘 모르는 얘기네요. 운동이나 루틴 얘기라면 자신 있어요.'],
       guest: '주민 등록부터 하고 와요. 그다음에 제대로 얘기합시다.', busy: '잠깐만요, 하나씩 처리할게요.',
       queue: '지금 다른 분이랑 얘기 중이에요. 조금만 기다려 줘요. (대기 {n}번째)',
       resting: '잠깐 휴식 루틴이에요. 이따 다시 와요.', missed: '방금 못 들었어요. 다시 말해 줄래요?', stuck: '어, 다리에 쥐가 났네요. 조금 있다 다시 해요.',
