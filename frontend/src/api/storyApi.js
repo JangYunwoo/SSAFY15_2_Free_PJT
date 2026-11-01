@@ -36,6 +36,7 @@ export const storyApi = {
   settleBusiness: (key = newKey()) => call('POST', '/me/business/settle', null, key),
   // 5막 최종 자격 · 본편 완료(보상 한 번) · 엔딩 확인 상태 (2번작업 8단계)
   finale: () => call('GET', '/me/main-story/finale'),
+  finaleRecap: () => call('GET', '/me/main-story/finale/recap'),
   completeFinale: (key = newKey()) => call('POST', '/me/main-story/finale/complete', null, key),
   finaleEnding: (status) => call('POST', '/me/main-story/finale/ending', { status }),
   // 스토리 검토 모드 (관리자가 켠 관리자 · QA 계정만, 서버가 확인 · 보상 없음)

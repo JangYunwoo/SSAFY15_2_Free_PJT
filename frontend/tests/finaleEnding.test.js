@@ -16,39 +16,97 @@ async function withVite(fn) {
   try { await fn(vite); } finally { await vite.close(); }
 }
 
-// Value: protects=ending scenes come only from the frozen server snapshot, skip empty records, and fit 60~90s; fails_when=fake/empty values shown or length drifts; why_new=8단계 finale; seam=pure builder; no_claim=animation visuals
-test('엔딩 장면은 실제 기록만으로 만들고 기록이 없는 장면은 생략하며 60~90초에 맞춘다', async () => {
+// Value: protects=summary rows come only from server records and skip empty ones; fails_when=fake/empty values shown; why_new=8단계 finale (#22 drops the 60~90s timing); seam=pure builder; no_claim=animation visuals
+test('엔딩 요약 줄은 실제 기록만으로 만들고 기록이 없는 줄은 생략한다', async () => {
   await withVite(async (vite) => {
     const mod = await vite.ssrLoadModule('/src/game/finaleEnding.js');
     const scenes = mod.buildEndingScenes(full);
     assert.deepEqual(scenes.map((s) => s.id), ['arrival', 'firstMoney', 'homeCar', 'montage', 'business', 'penthouse', 'records', 'closing']);
-    const total = mod.endingDuration(scenes);
-    assert.ok(total >= mod.ENDING_MIN_MS - 10 && total <= mod.ENDING_MAX_MS + 10, `total ${total}`);
     const text = scenes.map((s) => s.caption).join('\n');
     for (const want of ['쭈니', '모닝', '수산 유통', '48,000냥', 'Lv 50', '41.237초', '배틀로얄 7판', 'F1', '카지노']) assert.match(text, new RegExp(want));
     assert.equal(scenes.at(-1).caption, mod.ENDING_CLOSING);
 
-    // 기록이 거의 없는 스냅샷: 선택 장면 생략, 0 · 빈 값 · undefined 를 보여 주지 않음, 그래도 60초 이상
     const sparse = mod.buildEndingScenes({ nickname: '새내기', businessName: '농산 유통', totalEarned: 0 });
     assert.deepEqual(sparse.map((s) => s.id), ['arrival', 'business', 'closing']);
-    const sparseText = sparse.map((s) => s.caption).join('\n');
-    assert.doesNotMatch(sparseText, /undefined|null|NaN| 0냥|0번/);
-    assert.ok(mod.endingDuration(sparse) >= mod.ENDING_MIN_MS - 10);
+    assert.doesNotMatch(sparse.map((s) => s.caption).join('\n'), /undefined|null|NaN| 0냥|0번/);
   });
 });
 
-// Value: protects=ending window state (play after server completion, rewatch from phone fetches snapshot, report failures never throw); fails_when=rewatch needs local state or report error breaks UI; why_new=8단계 finale; seam=store with fake api; no_claim=network
-test('엔딩 창은 서버 스냅샷으로 열리고 다시 보기 · 확인 상태 알림 실패를 견딘다', async () => {
+// Value: protects=5s finale montage uses real server stats in priority order, caps chips, never shows empty/zero values, picks home/car props and title; fails_when=fake values, >6 chips, or blank screen on no records; why_new=1101 #22; seam=pure builder; no_claim=visuals
+test('피날레 몽타주는 서버 기록으로 최대 6칸을 만들고 빈 값은 빼며 성공한 모습 소품을 고른다', async () => {
+  await withVite(async (vite) => {
+    const reel = await vite.ssrLoadModule('/src/game/finaleReel.js');
+    const recap = reel.buildFinaleRecap({ ...full, chaptersCleared: 6, placesVisited: 23, fishCaught: 41, drawnRides: 1 });
+    assert.equal(recap.chips.length, reel.REEL_MAX_CHIPS);
+    assert.deepEqual(recap.chips.map((c) => c.id), ['chapters', 'places', 'money', 'cars', 'races', 'fish']);
+    const text = recap.chips.map((c) => c.text).join('\n');
+    for (const want of ['6장 완주', '23곳', '48,000냥', '차 2대 · 그린 탈것 1대', '레이스 140번 완주 · 1위!', '물고기 41마리']) assert.ok(text.includes(want), want);
+    assert.equal(recap.home, '🏙️');
+    assert.equal(recap.car, '🚗');
+    assert.match(recap.subtitle, /쭈니, 서울의 부자가 되다/);
+
+    // 6장만 끝낸 새내기: 있는 기록만 · 0 은 빼고 · 이름은 캐릭터 이름으로
+    const fresh = reel.buildFinaleRecap({ chaptersCleared: 6, totalEarned: 0, fishSold: 3, homes: 1, vehicles: 0 }, { nickname: '새싹' });
+    assert.deepEqual(fresh.chips.map((c) => c.id), ['chapters', 'fish', 'homes']);
+    assert.doesNotMatch(fresh.chips.map((c) => c.text).join(' '), /undefined|null|NaN|0냥|0대/);
+    assert.equal(fresh.home, '🏠');
+    assert.equal(fresh.car, null);
+    assert.match(fresh.subtitle, /새싹, 서울섬에 내 자리를 만들다/);
+
+    // 기록이 하나도 없어도 빈 화면이 아니다
+    const none = reel.buildFinaleRecap(null);
+    assert.equal(none.chips.length, 1);
+    assert.match(none.subtitle, /나, 서울섬의 주민이 되다/);
+
+    // 시간표: 칩은 몽타주 구간 안에 차례로, 주인공은 그 뒤, 전체 약 5초 · 줄인 움직임이면 모두 처음부터
+    const delays = reel.reelChipDelays(6);
+    assert.ok(delays.every((d, i) => i === 0 || d > delays[i - 1]));
+    assert.ok(delays.at(-1) < reel.REEL_MONTAGE_MS && reel.REEL_MONTAGE_MS < reel.REEL_HERO_AT_MS && reel.REEL_HERO_AT_MS < reel.REEL_MS);
+    assert.ok(reel.REEL_MS >= 4_000 && reel.REEL_MS <= 6_000);
+    assert.deepEqual(reel.reelChipDelays(3, true), [0, 0, 0]);
+  });
+});
+
+// Value: protects=finale auto-plays only after acknowledging the final chapter (not chapters 1~5) and only after the server ack succeeds; fails_when=finale shows mid-story or before/after a failed ack; why_new=1101 #22 "피날레가 안 나옴"; seam=exported helper with fake stores; no_claim=React wiring
+test('피날레는 마지막 6장 확인이 저장된 뒤에만 자동으로 튼다', async () => {
+  await withVite(async (vite) => {
+    const card = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
+    const plays = [];
+    const finale = { playStory: async () => { plays.push('story'); } };
+    const story = { acknowledgeCompletion: async () => 'ok' };
+    for (const chapter of [1, 2, 3, 4, 5]) await card.acknowledgeAndMaybeFinale(chapter, story, finale);
+    assert.deepEqual(plays, []);
+    assert.equal(await card.acknowledgeAndMaybeFinale(6, story, finale), 'ok');
+    assert.deepEqual(plays, ['story']);
+    await assert.rejects(card.acknowledgeAndMaybeFinale(6, { acknowledgeCompletion: async () => { throw new Error('offline'); } }, finale));
+    assert.deepEqual(plays, ['story']);
+  });
+});
+
+// Value: protects=finale window opens from server snapshot/recap, replay works for story-only players, report failures never throw; fails_when=replay needs 5막 completion or report error breaks UI; why_new=8단계 finale + 1101 #22; seam=store with fake api; no_claim=network
+test('피날레 창은 서버 기록으로 열리고 6장만 끝낸 주민도 다시 볼 수 있으며 확인 상태 알림 실패를 견딘다', async () => {
   await withVite(async (vite) => {
     const mod = await vite.ssrLoadModule('/src/game/finaleEnding.js');
     const store = mod.finaleEnding;
-    store.set({ open: false, ending: null, completed: false, loaded: false });
-    assert.equal(await store.replay({ finale: async () => ({ completed: false, ending: null }) }), false);
-    assert.equal(store.get().open, false);
+    store.set({ open: false, ending: null, completed: false, loaded: false, mode: null, stats: null, playId: 0 });
+    // 5막 엔딩이 없는 6장 완료 주민: 지금 기록으로 6장 피날레
+    assert.equal(await store.replay({ finale: async () => ({ completed: false, ending: null }), finaleRecap: async () => ({ chaptersCleared: 6, fishCaught: 2 }) }), true);
+    assert.equal(store.get().open, true);
+    assert.equal(store.get().mode, 'story');
+    assert.equal(store.get().stats.fishCaught, 2);
+    const firstPlay = store.get().playId;
+    store.close();
+    // 기록을 못 받아도 6장 완주만으로 튼다
+    await store.playStory({ finaleRecap: async () => { throw new Error('offline'); } });
+    assert.deepEqual(store.get().stats, { chaptersCleared: 6 });
+    assert.ok(store.get().playId > firstPlay);
+    store.close();
 
+    store.set({ loaded: false });
     const ending = { completedAt: '2026-11-20T00:00:00Z', snapshot: full, endingStatus: 'PENDING', viewCount: 0 };
     assert.equal(await store.replay({ finale: async () => ({ completed: true, ending }) }), true);
-    assert.equal(store.get().open, true);
+    assert.equal(store.get().mode, 'ending');
+    assert.equal(store.get().stats.nickname, '쭈니');
     assert.equal(store.get().completed, true);
     store.close();
 
@@ -61,25 +119,45 @@ test('엔딩 창은 서버 스냅샷으로 열리고 다시 보기 · 확인 상
   });
 });
 
-// Value: protects=cutscene uses tutorial letterbox format with skip from the first shot, static fallback summary keeps completion message; fails_when=no skip/fallback or summary invents values; why_new=8단계 finale; seam=SSR render; no_claim=timers/animation
-test('엔딩 컷신은 첫 장면부터 건너뛸 수 있고 대체 화면은 기록 요약과 완료 안내를 보여 준다', async () => {
+// Value: protects=5s reel uses tutorial letterbox with skip from the start, shows the player's character and real montage, reduced-motion variant, summary keeps mode-specific message and replay; fails_when=no skip/fallback, missing avatar, or summary invents values; why_new=8단계 finale + 1101 #22; seam=SSR render; no_claim=timers/WebGL
+test('피날레 애니메이션은 처음부터 건너뛸 수 있고 내 캐릭터와 기록을 보여 주며 요약 카드에서 다시 본다', async () => {
   await withVite(async (vite) => {
     const ending = await vite.ssrLoadModule('/src/components/FinaleEnding.jsx');
-    const { buildEndingScenes } = await vite.ssrLoadModule('/src/game/finaleEnding.js');
-    const scenes = buildEndingScenes(full);
-    const shot = renderToStaticMarkup(React.createElement(ending.FinaleEndingView, { scenes, index: 0, onNext() {}, onSkip() {} }));
-    assert.match(shot, /first-tut cutscene finale-ending/);
-    assert.match(shot, /ft-bar top/);
-    assert.match(shot, /건너뛰기/);
-    assert.match(shot, /1\/8/);
-    assert.match(shot, /광화문/);
+    const { default: FinaleReel } = await vite.ssrLoadModule('/src/components/FinaleReel.jsx');
+    const { buildFinaleRecap } = await vite.ssrLoadModule('/src/game/finaleReel.js');
+    const { defaultLook } = await vite.ssrLoadModule('/src/game/character.js');
+    const recap = buildFinaleRecap({ chaptersCleared: 6, placesVisited: 12, homes: 1, vehicles: 1 }, { nickname: '새싹' });
+    const view = renderToStaticMarkup(React.createElement(ending.FinaleReelView, { recap, onSkip() {} }));
+    assert.match(view, /first-tut cutscene finale-ending/);
+    assert.match(view, /ft-bar top/);
+    assert.match(view, /건너뛰기/);
+    assert.match(view, /새싹, 서울섬에 내 자리를 만들다/);
+
+    const reel = renderToStaticMarkup(React.createElement(FinaleReel, { recap, look: defaultLook() }));
+    assert.match(reel, /지금까지 한 일/);
+    assert.match(reel, /6장 완주/);
+    assert.match(reel, /서울 12곳 발견/);
+    assert.match(reel, /finale-reel-me/); // 내 캐릭터 (SSR 은 얼굴 그림 자리)
+    assert.match(reel, /🏠/);
+    assert.match(reel, /finale-reel-confetti/);
+    const calm = renderToStaticMarkup(React.createElement(FinaleReel, { recap, look: defaultLook(), reducedMotion: true }));
+    assert.match(calm, /finale-reel reduced/);
+    assert.doesNotMatch(calm, /finale-reel-confetti/);
 
     const summary = renderToStaticMarkup(React.createElement(ending.FinaleSummary, {
-      snapshot: { nickname: '새내기' }, reason: '엔딩 영상을 불러오지 못해 기록 요약으로 보여 드려요.', onClose() {} }));
+      snapshot: { nickname: '새내기' }, reason: '피날레 애니메이션을 불러오지 못해 기록 요약으로 보여 드려요.', onClose() {} }));
     assert.match(summary, /불러오지 못해/);
     assert.match(summary, /본편 완료와 보상은 이미 저장됐어요/);
     assert.match(summary, /자유 플레이 시작/);
-    assert.doesNotMatch(summary, /나만의 사업|undefined/);
+    assert.doesNotMatch(summary, /나만의 사업|undefined|다시 보기/);
+
+    const story = renderToStaticMarkup(React.createElement(ending.FinaleSummary, {
+      snapshot: { chaptersCleared: 6, fishCaught: 4 }, mode: 'story', onClose() {}, onReplay() {} }));
+    assert.match(story, /메인 스토리를 모두 끝냈어요/);
+    assert.match(story, /물고기 4마리/);
+    assert.match(story, /다시 보기/);
+    assert.match(story, /계속하기/);
+    assert.doesNotMatch(story, /본편 완료와 보상/);
   });
 });
 

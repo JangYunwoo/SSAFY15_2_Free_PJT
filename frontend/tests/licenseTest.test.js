@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { COURSE, PARKING, SPEED_LIMIT_KMH } from '../src/game/licenseYard.js';
 import {
   createLicenseTest, stepLicenseTest, licenseTestHud, courseProgress, parkedIn, bayAt, bayRect,
-  STOP_LINES, LANDMARKS, START_POSE, MISSIONS, RULES,
+  STOP_LINES, LANDMARKS, START_POSE, MISSIONS, RULES, RETRY_POSES, EXAMINER_LINES, licenseStars,
 } from '../src/game/licenseTest.js';
 
 // 진행도 a → b 구간 점들 (출발 → 종료, 종료 직전까지는 courseProgress 가 계속 늘어남)
@@ -70,21 +70,53 @@ test('규칙대로 달리면 합격: 경사로 · 신호에서 멈추고 지정 
   drive(s, LANDMARKS.speedFrom - 1, LANDMARKS.finish + 0.5, (SPEED_LIMIT_KMH - 4) / 9);
   assert.equal(s.status, 'passed', s.reason);
   assert.ok(licenseTestHud(s).missions.every((m) => m.state === 'done'));
+  assert.equal(s.stars, 3, '한 번에 · 이탈 없이 · 2분 안 = 별 3개');
+  assert.equal(licenseTestHud(s).examiner, EXAMINER_LINES.passed);
+  assert.equal(licenseStars({ retries: 1, offTotal: 2, t: 130 }), 1);
+  assert.equal(licenseStars({ retries: 1, offTotal: 0, t: 60 }), 2);
 });
 
-test('경사로 정지선을 멈추지 않고 지나가면 불합격', () => {
-  const s = drive(createLicenseTest(), 0, STOP_LINES.slope.p + 2, 3);
+// Value: protects=1101 #12 a missed hill stop restarts that section (twice) before failing; fails_when=the first slip fails the whole test or retries never run out; why_new=hill stop was too hard; seam=pure state; no_claim=car teleport
+test('경사로 정지선을 놓치면 그 구간부터 다시 (두 번까지) · 세 번째는 불합격', () => {
+  const s = createLicenseTest();
+  for (let i = 1; i <= RULES.maxRetries; i++) {
+    drive(s, 0, STOP_LINES.slope.p + 2.5, 3);
+    assert.equal(s.status, 'running');
+    assert.equal(s.retries, i);
+    assert.deepEqual(s.retry.pose, RETRY_POSES.slope);
+    assert.match(licenseTestHud(s).big, /한 번 더! 경사로/);
+    assert.equal(licenseTestHud(s).examiner, EXAMINER_LINES.retry);
+    s.retry = null; // 화면이 차를 출발 자리로 옮김
+  }
+  drive(s, 0, STOP_LINES.slope.p + 2.5, 3);
   assert.equal(s.status, 'failed');
   assert.match(s.reason, /경사로/);
 });
 
+test('경사로 정지는 정지선 조금 앞 · 조금 지나서 멈춰도 인정 (넓힌 판정)', () => {
+  for (const at of [-RULES.slopeZone + 0.2, RULES.slopeOver - 0.1]) {
+    const s = createLicenseTest();
+    stopAt(s, { ...STOP_LINES.slope, p: STOP_LINES.slope.p + at }, 0);
+    assert.equal(s.mission, 1, `stop at ${at}`);
+    assert.equal(licenseTestHud(s).examiner, EXAMINER_LINES.slope);
+  }
+});
+
 test('빨간불에 정지선을 넘으면 신호 위반 · 멈췄다가 초록불 전에 출발해도 위반', () => {
   const run = createLicenseTest();
+  run.retries = RULES.maxRetries; // 다시 하기 기회를 다 쓴 판
   stopAt(run, STOP_LINES.slope);
   drive(run, STOP_LINES.slope.p, STOP_LINES.light.p + 1.5, 3);
   assert.equal(run.status, 'failed'); assert.match(run.reason, /신호 위반/);
 
+  const again = createLicenseTest(); // 기회가 남았으면 경사로 정지선 뒤부터 신호만 다시
+  stopAt(again, STOP_LINES.slope);
+  drive(again, STOP_LINES.slope.p, STOP_LINES.light.p + 1.5, 3);
+  assert.equal(again.status, 'running'); assert.equal(again.mission, 1);
+  assert.deepEqual(again.retry.pose, RETRY_POSES.light);
+
   const early = createLicenseTest();
+  early.retries = RULES.maxRetries;
   stopAt(early, STOP_LINES.slope);
   stopAt(early, STOP_LINES.light, 1);
   assert.equal(early.light, 'red');
@@ -97,7 +129,7 @@ test('정지 판정: 정지선 한참 앞에서 멈추면 인정 안 함 · 잠�
   const [x, z] = segment(0, STOP_LINES.slope.p - 3).at(-1);
   drive(far, 0, STOP_LINES.slope.p - 3);
   hold(far, x, z, Math.PI, 2);
-  assert.equal(far.mission, 0, '정지선 앞 1.6칸 밖은 정지 구역 아님');
+  assert.equal(far.mission, 0, '정지선 앞 2.6칸 밖은 정지 구역 아님');
   const brief = createLicenseTest();
   const [bx, bz] = segment(0, STOP_LINES.slope.p - 0.5).at(-1);
   drive(brief, 0, STOP_LINES.slope.p - 0.5);

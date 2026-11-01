@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 
@@ -28,10 +29,12 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 public class RaceEventController {
     private final RaceCupService cups;
     private final RaceSeasonService seasons;
+    private final AdminGuard admins;
 
-    public RaceEventController(RaceCupService cups, RaceSeasonService seasons) {
+    public RaceEventController(RaceCupService cups, RaceSeasonService seasons, AdminGuard admins) {
         this.cups = cups;
         this.seasons = seasons;
+        this.admins = admins;
     }
 
     @GetMapping("/api/v1/race-cups")
@@ -50,12 +53,21 @@ public class RaceEventController {
     Map<String, Object> badges(@CurrentPlayer PlayerPrincipal me) { return Map.of("badges", seasons.badges(me.playerId())); }
 
     @PostMapping("/api/v1/admin/race-seasons")
-    Map<String, Object> create(@CurrentPlayer PlayerPrincipal me, @RequestBody RaceSeasonService.CreateSeason body) { return seasons.create(me.accountId(), body); }
+    Map<String, Object> create(@CurrentPlayer PlayerPrincipal me, @RequestBody RaceSeasonService.CreateSeason body) {
+        admins.require(me.accountId());
+        return seasons.create(me.accountId(), body);
+    }
 
     @PostMapping("/api/v1/admin/race-seasons/{id}/activate")
-    Map<String, Object> activate(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) { return seasons.activate(me.accountId(), id); }
+    Map<String, Object> activate(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        admins.require(me.accountId());
+        return seasons.activate(me.accountId(), id);
+    }
 
     @PostMapping("/api/v1/admin/race-seasons/{id}/end")
-    Map<String, Object> end(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) { return seasons.end(me.accountId(), id); }
+    Map<String, Object> end(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        admins.require(me.accountId());
+        return seasons.end(me.accountId(), id);
+    }
 
 }

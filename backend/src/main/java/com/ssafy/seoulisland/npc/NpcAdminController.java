@@ -81,7 +81,7 @@ public class NpcAdminController {
      */
     @PostMapping("/api/v1/admin/npc/voice-preview")
     public ResponseEntity<byte[]> voicePreview(@CurrentPlayer PlayerPrincipal me, @RequestBody VoicePreviewRequest req) {
-        requireAdmin(me);
+        admins.require(me.accountId());
         NpcVoices.Profile p = NpcVoices.find(req == null ? null : req.code())
                 .orElseThrow(() -> new ApiProblem(404, "NPC_NOT_FOUND", "목소리 프로필이 없는 주민이에요."));
         String text = req.text() == null || req.text().isBlank() ? p.sample() : req.text().strip();
@@ -100,19 +100,9 @@ public class NpcAdminController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("audio/wav")).body(wav);
     }
 
-    /**
-     * 관리자 확인. 이 패키지의 오류는 {@code MvpExceptionHandler} 가 받아서 {@code AdminGuard.require} 의 ApiV1Exception 이 500 이 됐다 →
-     * 같은 403 NOT_OWNER 를 ApiProblem 으로 낸다
-     */
-    private void requireAdmin(PlayerPrincipal me) {
-        if (me == null || !admins.isActiveAdmin(me.accountId())) {
-            throw new ApiProblem(403, "NOT_OWNER", "관리자 권한이 필요합니다.");
-        }
-    }
-
     @GetMapping("/api/v1/admin/npc/relays")
     public Map<String, Object> relays(@CurrentPlayer PlayerPrincipal me) {
-        requireAdmin(me);
+        admins.require(me.accountId());
         Map<String, Object> m = new LinkedHashMap<>(chat.seatStatus());
         NpcRelay r = relay.getIfAvailable();
         m.put("relays", r == null ? List.of() : r.relayList());
@@ -121,7 +111,7 @@ public class NpcAdminController {
 
     @GetMapping("/api/v1/admin/npc/stats")
     public Map<String, Object> stats(@CurrentPlayer PlayerPrincipal me) {
-        requireAdmin(me);
+        admins.require(me.accountId());
         return chat.stats().snapshot();
     }
 
@@ -129,7 +119,7 @@ public class NpcAdminController {
     @GetMapping("/api/v1/admin/npc/ops")
     public Map<String, Object> ops(@CurrentPlayer PlayerPrincipal me, @RequestParam(required = false) String npc,
             @RequestParam(required = false) String mode, @RequestParam(defaultValue = "24") int hours) {
-        requireAdmin(me);
+        admins.require(me.accountId());
         if (npc != null && (npc.isBlank() || NpcPersonas.find(npc).isEmpty())) {
             npc = null;
         }
@@ -223,7 +213,7 @@ public class NpcAdminController {
     @PostMapping("/api/v1/admin/npc/control")
     @Transactional
     public Map<String, Object> control(@CurrentPlayer PlayerPrincipal me, @RequestBody ControlRequest req) {
-        requireAdmin(me);
+        admins.require(me.accountId());
         String reason = reason(req == null ? null : req.reason());
         String before = chat.control(req.mode());
         audit.record(me.playerId(), "NPC_CONTROL", "npc", "control", reason, Map.of("from", before, "to", req.mode()));
@@ -233,7 +223,7 @@ public class NpcAdminController {
     @GetMapping("/api/v1/admin/npc/reports")
     public Map<String, Object> reports(@CurrentPlayer PlayerPrincipal me, @RequestParam(defaultValue = "100") int limit,
             @RequestParam(required = false) String npc, @RequestParam(required = false) Boolean handled) {
-        requireAdmin(me);
+        admins.require(me.accountId());
         List<Map<String, Object>> out = new ArrayList<>();
         for (NpcReportStore.Report r : chat.reports().recent(Math.max(1, Math.min(500, limit)), npc == null || npc.isBlank() ? null : npc, handled)) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -260,7 +250,7 @@ public class NpcAdminController {
     @PostMapping("/api/v1/admin/npc/reports/{id}/resolve")
     @Transactional
     public Map<String, Object> resolve(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id, @RequestBody ResolveRequest req) {
-        requireAdmin(me);
+        admins.require(me.accountId());
         String resolution = req == null ? null : req.resolution();
         if (resolution == null || !NpcReportStore.RESOLUTIONS.contains(resolution)) {
             throw new ApiProblem(400, "INVALID_RESOLUTION", "처리 결과는 fixed · ignored · watch 중 하나예요.");

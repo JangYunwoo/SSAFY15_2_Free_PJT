@@ -45,9 +45,9 @@ const APPS = [
   { id: 'settings', label: '설정', icon: '⚙️', tone: 'gray', screen: true },
   { id: 'feedback', label: '버그 · 의견', icon: '🐞', tone: 'coral', screen: true },
   { id: 'credits', label: '크레딧', icon: '🎵', tone: 'sky', screen: true },
-  // 본편을 끝낸 주민만: 피날레 엔딩 다시 보기 (2번작업 8단계)
+  // 6장을 끝낸 주민만: 피날레 다시 보기 (5막 본편 엔딩이 있으면 그것 · 1101 #22)
   { id: 'ending', label: '엔딩', icon: '🎬', tone: 'purple', finale: true,
-    run: (e) => e.fromPhone(() => { void finaleEnding.replay().then((ok) => { if (!ok) toast('본편을 완료하면 엔딩을 볼 수 있어요.'); }).catch(() => toast('엔딩을 불러오지 못했어요.')); }) },
+    run: (e) => e.fromPhone(() => { void finaleEnding.replay().catch(() => toast('엔딩을 불러오지 못했어요.')); }) },
 ];
 const APP = Object.fromEntries(APPS.map((a) => [a.id, a]));
 
@@ -91,7 +91,7 @@ function Home({ engine, inside }) {
   useEffect(() => {
     if (storyDone && !finale.loaded) void storyApi.finale().then((v) => finaleEnding.sync(v)).catch(() => {});
   }, [storyDone, finale.loaded]);
-  const apps = APPS.filter((app) => !app.finale || finale.completed);
+  const apps = APPS.filter((app) => !app.finale || storyDone || finale.completed); // 6장을 끝내면 피날레 다시 보기
   const open = (app) => {
     if (inside && app.outside) { sfx.miss(); toast('밖으로 나가면 쓸 수 있어요'); return; }
     if (app.screen) engine.phoneApp(app.id);

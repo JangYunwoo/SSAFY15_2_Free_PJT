@@ -174,6 +174,16 @@ public class FinaleService {
                         rs.getString(4), rs.getInt(5))).optional().orElse(null);
     }
 
+    /**
+     * 피날레 애니메이션용 지금 기록 (1101 #22). 6장을 끝낸 순간 · 다시 보기마다 서버 원장에서 새로 센다 — 얼린 엔딩 스냅샷과 같은 모양.
+     * 읽기 전용 화면용이라 완료 · 보상과 무관하다.
+     */
+    @Transactional
+    public Map<String, Object> recap(UUID playerId) {
+        syncActivityDays(playerId);
+        return snapshot(playerId);
+    }
+
     /** 활동일 원장을 기존 서버 원장으로 채운다 (빠진 날만 · 멱등). */
     void syncActivityDays(UUID playerId) {
         db.sql("""
@@ -211,6 +221,18 @@ public class FinaleService {
         put(s, "arrivedAt", db.sql("SELECT started_at FROM main_story_progress WHERE player_id=?").param(playerId)
                 .query(Timestamp.class).optional().map(t -> t.toInstant().toString()).orElse(null));
         put(s, "activeDays", activeDays(playerId));
+        // 메인 스토리 6장 중 끝낸 장 (COMPLETED = 6장 모두)
+        put(s, "chaptersCleared", db.sql("""
+                SELECT CASE WHEN status='COMPLETED' THEN 6 ELSE GREATEST(current_chapter - 1, 0) END FROM main_story_progress WHERE player_id=?
+                """).param(playerId).query(Integer.class).optional().orElse(null));
+        put(s, "placesVisited", db.sql("SELECT count(*) FROM player_place_discoveries WHERE player_id=?").param(playerId).query(Long.class).single());
+        db.sql("SELECT COALESCE(SUM(catch_count),0), count(*) FROM fish_collection WHERE player_id=?").param(playerId)
+                .query((java.sql.ResultSet rs) -> {
+                    put(s, "fishCaught", rs.getLong(1));
+                    put(s, "fishSpecies", rs.getLong(2));
+                });
+        put(s, "drawnRides", db.sql("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id=? AND deleted_at IS NULL")
+                .param(playerId).query(Long.class).single());
         Map<String, Long> income = new LinkedHashMap<>();
         db.sql("SELECT content_key, count(*), COALESCE(SUM(paid_amount),0) FROM income_events WHERE player_id=? GROUP BY content_key")
                 .param(playerId).query((java.sql.ResultSet rs) -> {
