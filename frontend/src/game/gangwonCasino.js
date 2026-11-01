@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GANGWON_ISLAND, onGangwonIsland } from './seoulMap.js';
 import { stylize } from './toon.js';
 import { buildGangwonFountainShow } from './gangwonFountainShow.js';
+import { buildGangwonBeach, inBeachZone } from './gangwonBeach.js';
 
 const { x, z } = GANGWON_ISLAND;
 
@@ -48,6 +49,8 @@ export function buildGangwonCasino(world) {
 
   // 선착장 도착 광장 바로 앞 음악 분수쇼 호수 (길은 호수 양옆으로 돌아 카지노 앞 산책로로 이어짐)
   buildGangwonFountainShow(world);
+  // 바닷가 꾸미기: 비치 바(남동) · 카바나 라운지(남서) · 모닥불 라운지(북쪽) · 물가 소품 (gangwonBeach.js)
+  buildGangwonBeach(world);
   // 모래섬 둘레 야자수 (광장 · 카지노 · 앞으로 들어설 수영장(서) · 클럽(동) 자리는 비움)
   for (const [px, pz, sc, ry] of gangwonPalms()) {
     world.treeList.push({ x: px, z: pz, kind: 'palm', s: sc, ry });
@@ -70,6 +73,7 @@ export function gangwonPalms() {
     if (Math.abs(dx) < 19.5 && dz > -13.5) return false;                      // 가운데 광장
     if (Math.abs(dx) < 12.5 && dz > -16 && dz < 6) return false;              // 카지노 몸체 둘레
     if (Math.abs(dx) > 11 && Math.abs(dx) < 41 && dz > -19 && dz < 9) return false; // 수영장 · 클럽 자리
+    if (inBeachZone(px, pz, 1.5)) return false;                                // 바닷가 꾸민 자리 (gangwonBeach.js)
     return out.every(([qx, qz]) => Math.hypot(qx - px, qz - pz) > 3.2);
   };
   let i = 0;
@@ -78,10 +82,12 @@ export function gangwonPalms() {
     const px = x + Math.cos(a) * rx * f, pz = z + Math.sin(a) * rz * f;
     if (free(px, pz)) out.push([px, pz, 0.85 + hash(i, 3) * 0.35, hash(i, 4) * 6.28]);
   }
-  // 광장 양옆 줄 (호수 양옆 길을 따라 늘어선 야자수 가로수)
-  for (let pz = z + 4; pz <= z + 31; pz += 4.5, i++) for (const sx of [-1, 1]) {
-    const px = x + sx * 20.5;
-    if (onGangwonIsland(px, pz) && Math.hypot((px - x) / rx, (pz - z) / rz) < 0.9) out.push([px, pz, 1.0 + hash(i, 5) * 0.15, hash(i, 6) * 6.28]);
+  // 바닷가 자리 둘레를 감싸는 야자수 (구역 바깥 테두리 · 물가 쪽은 비움)
+  for (const [zx, zz, r, a0, a1] of [[x + 24, z + 17, 13, Math.PI * 1.0, Math.PI * 2.0], [x - 24, z + 17, 13, Math.PI * 1.0, Math.PI * 2.0], [x, z - 25, 12, Math.PI * 0.05, Math.PI * 0.95]]) {
+    for (let k = 0; k <= 6; k++, i++) {
+      const a = a0 + (a1 - a0) * (k / 6), px = zx + Math.cos(a) * r, pz = zz + Math.sin(a) * r;
+      if (free(px, pz) || (onGangwonIsland(px, pz) && Math.hypot((px - x) / rx, (pz - z) / rz) < 0.9 && !inBeachZone(px, pz, 1) && Math.abs(px - x) > 19.5)) out.push([px, pz, 0.9 + hash(i, 5) * 0.3, hash(i, 6) * 6.28]);
+    }
   }
   return out;
 }

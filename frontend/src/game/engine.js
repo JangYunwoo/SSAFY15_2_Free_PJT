@@ -46,6 +46,7 @@ import { wrapTs } from './netWire.js';
 import { RideAlong, friendCarNear, dropSpot, rideCamYaw, passengerSeat, SEAT_Y } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { PERSON_CLEAR, pickStandSpot, seatAway, slideStep } from './seatStand.js';
+import { applyLie, lieTransform } from './lieSeat.js';
 import { CoopSites } from './coop.js';
 import { CoopWorkshop } from './coopWorkshop.js';
 import { FarmField } from './farm.js';
@@ -975,7 +976,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const saved = seated?.saved ?? (standSlide ? [standSlide.x1, standSlide.z1] : [p.x, p.z]);
     goal = null; standSlide = null; if (navigation) stopNavigation();
     const front = it.fronts?.[i] ?? null; // fronts: 자리마다 일어서는 곳 (앞이 막힌 벤치) → 바깥 방향도 그쪽
-    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front, away: seatAway([sx, sz], it.ry, it.table, front), saved };
+    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front, away: seatAway([sx, sz], it.ry, it.table, front), saved, lie: !!it.lie }; // lie: 선베드 (하늘 보고 눕기)
     sfx.click();
   }
   // 다른 주민이 (x, z) 가까이 서 있나 (일어설 자리 고르기)
@@ -989,9 +990,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 일어나기: 앉기 전 자리 → 바깥 → 왼쪽 → 오른쪽 중 처음으로 빈 곳으로 짧게 미끄러져 섬 (seatStand.js)
   function standUp() {
     if (!seated) return;
-    const [x1, z1] = pickStandSpot({ seat: [seated.x, seated.z], away: seated.away, saved: seated.saved, front: seated.front },
-      (x, z) => world.canWalk(x, z) && !personNear(x, z));
-    standSlide = { x0: seated.x, z0: seated.z, x1, z1, t: 0, px: seated.x, pz: seated.z };
+    const free = (x, z) => world.canWalk(x, z) && !personNear(x, z);
+    let [x1, z1] = pickStandSpot({ seat: [seated.x, seated.z], away: seated.away, saved: seated.saved, front: seated.front }, free);
+    // 후보가 다 막혔으면 (가구 · 테이블에 둘러싸인 자리) 둘레를 넓혀 가며 가장 가까운 빈 곳 — 막힌 자리에 서서 갇히지 않게
+    if (!free(x1, z1)) {
+      search: for (let r = 0.5; r <= 3; r += 0.25) for (let k = 0; k < 16; k++) {
+        const a = Math.atan2(seated.away[0], seated.away[1]) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
+        const x = seated.x + Math.sin(a) * r, z = seated.z + Math.cos(a) * r;
+        if (free(x, z)) { x1 = x; z1 = z; break search; }
+      }
+    }
+    // 미끄러짐은 지금 몸이 있는 곳에서 출발 (선베드에 누우면 몸이 자리에서 비켜나 있어 자리에서 출발하면 '옮겨졌다'고 보고 그만둠)
+    const p = player.position;
+    applyLie(player, null);
+    standSlide = { x0: p.x, z0: p.z, x1, z1, t: 0, px: p.x, pz: p.z };
     if (Math.hypot(x1 - seated.x, z1 - seated.z) > 0.05) yaw = Math.atan2(x1 - seated.x, z1 - seated.z);
     seated = null;
   }
@@ -1005,6 +1017,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const p = player.position;
     const a = taxi.riding || car.driving || ride.riding ? 'sit' : seated ? 'bench' : seaFishing.active ? 'fish' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
     const c = car.root.visible && (car.parked || car.driving) ? { x: car.pos.x, z: car.pos.z, h: car.heading, d: car.driving } : null;
+    if (seated?.lie) return { x: seated.x, y: world.groundY(seated.x, seated.z), z: seated.z, yaw, a, pl: myPlace(), car: c }; // 선베드: 몸은 발끝 기준으로 눕혔으니 자리 가운데를 보냄 (다른 화면이 선베드를 찾음)
     return { x: p.x, y: p.y, z: p.z, yaw, a, pl: myPlace(), car: c };
   }
   // 주민 목록에 보여 줄 "어디 있는지"
@@ -3049,8 +3062,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     avatar.animate(dt, t, { moving, run: running, fast: coffeeSpeed(coffeeUntil, performance.now()), air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: !work && !moving && !devDoze && performance.now() < waveUntil, fidget: !devDoze });
     seaFishing.update(dt, t);
     const inCar = mode === 'world' && (car.driving || ride.riding);
-    const sw = avatar.seatPose(dt, !!seated || inCar);
-    if (seated) player.position.set(seated.x, world.groundY(seated.x, seated.z) + (seated.seatH + 0.03 - hipH) * sw, seated.z); // 엉덩이가 앉는 판 위
+    const sw = avatar.seatPose(dt, (!!seated && !seated.lie) || inCar); // 누울 땐 다리를 굽히지 않음
+    if (!seated?.lie) applyLie(player, null);
+    if (seated?.lie) applyLie(player, lieTransform({ ...seated, groundY: world.groundY(seated.x, seated.z) }, sizeOf(avatar).top, player.scale.x)); // 선베드: 하늘 보고 반듯이
+    else if (seated) player.position.set(seated.x, world.groundY(seated.x, seated.z) + (seated.seatH + 0.03 - hipH) * sw, seated.z); // 엉덩이가 앉는 판 위
     else if (inCar) {
       // 차 지붕에 맞춰 캐릭터를 줄여 앉힘 (얼굴이 창 · 지붕 위로). 좌석 높이에서 줄인 엉덩이 높이만큼 내림
       const body = car.driving ? car.body : others.list.get(ride.driver)?.car?.body;
