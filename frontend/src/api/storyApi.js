@@ -39,6 +39,10 @@ export const storyApi = {
   business: () => call('GET', '/me/business'),
   registerBusiness: (sector, key = newKey()) => call('POST', '/me/business/register', { sector }, key),
   settleBusiness: (key = newKey()) => call('POST', '/me/business/settle', null, key),
+  // 사업 v2 (13번 #8): 설비 투자 · 납품 · 손님 응대. 값 · 금액 · 평판은 서버가 정하고 화면은 고른 것만 보낸다
+  upgradeBusinessEquipment: (level, key = newKey()) => call('POST', '/me/business/equipment', { level }, key),
+  deliverBusinessStock: ({ fishIds = [], crops = [] } = {}, key = newKey()) => call('POST', '/me/business/stock', { fishIds, crops }, key),
+  serveBusinessCustomer: (choice, key = newKey()) => call('POST', '/me/business/missions/customer', { choice }, key),
   // 5막 최종 자격 · 본편 완료(보상 한 번) · 엔딩 확인 상태 (2번작업 8단계)
   finale: () => call('GET', '/me/main-story/finale'),
   finaleRecap: () => call('GET', '/me/main-story/finale/recap'),

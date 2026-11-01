@@ -160,6 +160,26 @@ class EconomyModelConsistencyTest {
                 .filter(v -> v != null && v.value().startsWith("${app.story.business.tax-v2:")).map(v -> v.value().endsWith(":true}"))
                 .findFirst().orElseThrow(() -> new AssertionError("BusinessService 에 @Value(${app.story.business.tax-v2:…}) 가 없습니다"));
         assertThat(valueDefault).isEqualTo(b.path("taxV2").asBoolean());
+        // 사업 v2 (13번 #8): JSON business.v2 = BusinessV2Rules 상수, enabled = application.yml BUSINESS_V2_ENABLED 기본 = @Value 기본
+        JsonNode v2 = b.path("v2");
+        for (String[] f : new String[][] { { "baseSales", "BASE_SALES" }, { "markupBps", "MARKUP_BPS" }, { "packagingPerUnit", "PACKAGING_PER_UNIT" },
+                { "sponsorSlotFee", "SPONSOR_SLOT_FEE" }, { "stallBps", "STALL_BPS" }, { "missionsMissedBps", "MISSIONS_MISSED_BPS" },
+                { "startReputation", "START_REPUTATION" }, { "repMissionsDone", "REP_MISSIONS_DONE" }, { "repContractMet", "REP_CONTRACT_MET" },
+                { "repPenalty", "REP_PENALTY" }, { "repOverflowUnit", "REP_OVERFLOW_UNIT" }, { "repOverflowMax", "REP_OVERFLOW_MAX" } })
+            assertThat(v2.path(f[0]).asLong()).as("BusinessV2Rules." + f[1])
+                    .isEqualTo(((Number) staticField(com.ssafy.seoulisland.business.BusinessV2Rules.class, f[1])).longValue());
+        assertThat(JSON.convertValue(v2.path("equipmentPrice"), long[].class))
+                .isEqualTo((long[]) staticField(com.ssafy.seoulisland.business.BusinessV2Rules.class, "EQUIPMENT_PRICE"));
+        assertThat(JSON.convertValue(v2.path("profitCap"), long[].class))
+                .isEqualTo((long[]) staticField(com.ssafy.seoulisland.business.BusinessV2Rules.class, "PROFIT_CAP"));
+        Matcher v2Flag = Pattern.compile("\\$\\{BUSINESS_V2_ENABLED:(true|false)}").matcher(applicationYml);
+        assertThat(v2Flag.find()).as("application.yml 에 ${BUSINESS_V2_ENABLED:…}").isTrue();
+        assertThat(v2.path("enabled").asBoolean()).isEqualTo(Boolean.parseBoolean(v2Flag.group(1)));
+        boolean v2Default = java.util.Arrays.stream(BusinessService.class.getDeclaredConstructors())
+                .flatMap(c -> java.util.Arrays.stream(c.getParameters())).map(p -> p.getAnnotation(Value.class))
+                .filter(v -> v != null && v.value().startsWith("${app.story.business.v2:")).map(v -> v.value().endsWith(":true}"))
+                .findFirst().orElseThrow(() -> new AssertionError("BusinessService 에 @Value(${app.story.business.v2:…}) 가 없습니다"));
+        assertThat(v2Default).isEqualTo(v2.path("enabled").asBoolean());
         assertThat(num("/finale/settlements")).isEqualTo(((Number) staticField(BusinessService.class, "STORY_SETTLEMENTS")).longValue());
         assertThat(num("/finale/profitableSettlements")).isEqualTo(((Number) staticField(BusinessService.class, "STORY_PROFITABLE")).longValue());
     }

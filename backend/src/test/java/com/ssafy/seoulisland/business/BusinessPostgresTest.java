@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -22,11 +23,12 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
  * 2번작업 7단계 4막 사업: 등록 · 주간 정산(흑자 · 적자) · 멱등 · 업종 변경 시 이력 분리 · 3회 정산 후 5막 전환 · 순자산 반영.
+ * 사업 v2 를 끈 서버(BUSINESS_V2_ENABLED=false, 롤백 경로)의 예전 규칙을 지킨다. v2 는 {@link BusinessV2PostgresTest}.
  */
 @SpringBootTest
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
-@org.springframework.test.context.TestPropertySource(properties = "app.story.business.tax-v2=true")
+@org.springframework.test.context.TestPropertySource(properties = { "app.story.business.tax-v2=true", "app.story.business.v2=false" })
 class BusinessPostgresTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired BusinessService business;
@@ -240,6 +242,25 @@ class BusinessPostgresTest {
         assertThat(business.summary(p).settlements()).isOne();
         assertThat(act(p)).isEqualTo("ACT4");
         assertThat(netWorth.of(p).extra().get("business")).isEqualTo(5_000);
+    }
+
+    @Test
+    void v2DisabledKeepsOldRulesAndRefusesV2Actions() {
+        UUID p = player(10_000);
+        campaign(p, "ACT4");
+        register(p, "FISHERY", "reg", WEEK1);
+        assertThat(business.v2Enabled()).isFalse();
+        assertThatThrownBy(() -> business.upgradeEquipment(p, null, "eq-" + p, WEEK1)).isInstanceOf(ApiProblem.class)
+                .extracting(e -> ((ApiProblem) e).code()).isEqualTo("BUSINESS_V2_DISABLED");
+        assertThatThrownBy(() -> business.deliver(p, List.of(UUID.randomUUID()), null, "st-" + p, WEEK1)).isInstanceOf(ApiProblem.class)
+                .extracting(e -> ((ApiProblem) e).code()).isEqualTo("BUSINESS_V2_DISABLED");
+        assertThatThrownBy(() -> business.serveCustomer(p, "참돔", "cu-" + p, WEEK1)).isInstanceOf(ApiProblem.class)
+                .extracting(e -> ((ApiProblem) e).code()).isEqualTo("BUSINESS_V2_DISABLED");
+        assertThat(tx.execute(s -> business.view(p, WEEK1)).containsKey("operations")).isFalse();
+        sales(p, "FISHING", 12, 250, WEEK1.plus(Duration.ofHours(1)));
+        settle(p, "s1", WEEK1.plus(Duration.ofHours(2)));
+        assertThat(jdbc.queryForObject("SELECT v2 FROM business_settlements WHERE player_id=?", Boolean.class, p)).isFalse();
+        assertThat(jdbc.queryForObject("SELECT reputation FROM business_profiles WHERE player_id=?", Integer.class, p)).isEqualTo(30);
     }
 
     @Test

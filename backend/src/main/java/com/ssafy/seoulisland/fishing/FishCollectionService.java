@@ -262,7 +262,7 @@ public class FishCollectionService {
         if (row == null || !Boolean.TRUE.equals(row.get("obtained"))) return row;
         Map<String, Object> sales = db.sql("""
                 SELECT count(*) FILTER (WHERE status='SOLD') AS sold, COALESCE(sum(sold_price) FILTER (WHERE status='SOLD'),0) AS earned,
-                       count(*) FILTER (WHERE status IN ('OWNED','SOLD')) AS caught
+                       count(*) FILTER (WHERE status IN ('OWNED','SOLD','BUSINESS')) AS caught
                 FROM sea_fish_catches WHERE player_id=? AND species_code=?
                 """).params(player, code).query((rs, i) -> {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -273,11 +273,11 @@ public class FishCollectionService {
         row.put("sales", sales);
         row.put("bestByBait", db.sql("""
                 SELECT COALESCE(bait,'BASIC') AS bait, max(length_cm) AS best FROM sea_fish_catches
-                WHERE player_id=? AND species_code=? AND status IN ('OWNED','SOLD') GROUP BY 1 ORDER BY 1
+                WHERE player_id=? AND species_code=? AND status IN ('OWNED','SOLD','BUSINESS') GROUP BY 1 ORDER BY 1
                 """).params(player, code).query((rs, i) -> Map.<String, Object>of("bait", rs.getString("bait"), "bestCm", rs.getInt("best"))).list());
         row.put("bestByAccess", db.sql("""
                 SELECT COALESCE(access,'SHORE') AS access, max(length_cm) AS best FROM sea_fish_catches
-                WHERE player_id=? AND species_code=? AND status IN ('OWNED','SOLD') GROUP BY 1 ORDER BY 1
+                WHERE player_id=? AND species_code=? AND status IN ('OWNED','SOLD','BUSINESS') GROUP BY 1 ORDER BY 1
                 """).params(player, code).query((rs, i) -> Map.<String, Object>of("access", rs.getString("access"), "bestCm", rs.getInt("best"))).list());
         row.put("serverBestCm", db.sql("SELECT max(best_cm) FROM fish_collection WHERE species_code=?").param(code).query(Integer.class).single());
         return row;

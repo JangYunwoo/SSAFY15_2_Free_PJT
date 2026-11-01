@@ -76,5 +76,7 @@ public enum CoinReasonType {
      * 시즌 · 이벤트 보상 — 레이싱 리그 단계 · 시즌, 레이스 컵, 게임 시즌 참가, 점검 종료 (13번 7장 · V20261101082535).
      * GAME_REWARD 하루 한도 밖, 시즌(28일) 합계 상한 ({@link SeasonRewards}).
      */
-    SEASON_REWARD
+    SEASON_REWARD,
+    /** 사업 v2 설비 투자 (BusinessService · V20261101094651__business_v2). Lv2 4,000 · Lv3 10,000. 순자산에 낸 값 그대로. */
+    BUSINESS_INVESTMENT
 }

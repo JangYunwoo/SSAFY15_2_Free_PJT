@@ -67,3 +67,53 @@ test('사업 패널은 서버 정산 미리보기 · 목표 · 지금 할 일 ·
     await vite.close();
   }
 });
+
+// Value: protects=business v2 panel shows server ops numbers (site · equipment · reputation · cap · missions · customer order · stock) and sends only choices; fails_when=panel computes amounts or exposes answer/sends values; why_new=13번 #8 사업 v2 UI; seam=pure component; no_claim=visual layout
+test('사업 v2: 운영 영역은 서버 값만 보여 주고, 납품 · 손님 응대는 고른 것만 보낸다', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const mod = await vite.ssrLoadModule('/src/components/BusinessPanel.jsx');
+    const operations = {
+      site: { stall: true, label: '노점', salesBps: 5000 },
+      equipment: { level: 1, maxLevel: 3, nextPrice: 4000, profitCap: 1500 },
+      reputation: 30,
+      missions: [
+        { code: 'DELIVER', label: '직접 잡은 생선 6마리 납품', progress: 2, target: 6, done: false },
+        { code: 'CUSTOMER', label: '가게 손님 주문 맞추기 1회', progress: 0, target: 1, done: false, attemptsLeft: 3 },
+      ],
+      customerOrder: { hint: '잔칫상에 올릴 붉은 생선을 찾아요.', options: ['참돔', '멸치', '고등어'] },
+      stock: [{ itemCode: 'FISH:MACKEREL', quantity: 3, unitValue: 40 }],
+      deliverable: { fish: [{ id: 'f1', name: '고등어', unitValue: 40 }, { id: 'f2', name: '우럭', unitValue: 70 }] },
+    };
+    const data = {
+      available: true, enabled: true, v2: true, coinBalance: 3000, sectors,
+      business: { id: 'b1', sector: 'FISHERY' },
+      preview: { salesCount: 12, contractTarget: 12, contractMet: true, inventory: 3, settledThisWeek: false,
+        statement: { revenue: 3000, bonus: 760, operatingCost: 800, penalty: 0, tax: 18, netProfit: 166, coinDelta: 966,
+          stockSold: 8, stockValue: 800, markup: 240, packagingCost: 16, profitCapCut: 0, salesCap: 8 } },
+      history: [], summary: { sector: 'FISHERY', settlements: 0, profitable: 0, storyGoalMet: false }, operations,
+    };
+    const html = renderToStaticMarkup(React.createElement(mod.BusinessPanelView, { data }));
+    assert.match(html, /노점 \(판매 50%\) · 설비 Lv1\/3 · 평판 30\/100 · 이번 주 판매 상한 8개 · 주 순이익 상한 1,500냥/);
+    assert.match(html, /· 직접 잡은 생선 6마리 납품 \(2\/6\)/);
+    assert.match(html, /손님: 잔칫상에 올릴 붉은 생선을 찾아요\. \(기회 3번\)/);
+    assert.match(html, /창고 3개/);
+    assert.match(html, /잡은 생선 2마리 납품/);
+    assert.match(html, /재고 판매 \(8개\)/);
+    // 잔액이 모자라면 설비 투자 버튼은 꺼짐
+    assert.match(html, /<button type="button" class="btn business-equipment" disabled="">설비 Lv2 투자 · 4,000냥/);
+    assert.match(html, /업종은 4주에 한 번만/);
+    // 납품 요청은 생선 id 만 (값 · 수량 · 가격 없음)
+    assert.deepEqual(mod.deliverChoices(operations)[0].request, { fishIds: ['f1', 'f2'] });
+    assert.deepEqual(mod.deliverChoices({ deliverable: { crops: [{ itemCode: 'CROP_TOMATO', name: '토마토', quantity: 5, deliverable: 3 }] } })[0].request,
+      { crops: [{ itemCode: 'CROP_TOMATO', quantity: 3 }] });
+    assert.deepEqual(mod.deliverChoices({ deliverable: { crops: [{ itemCode: 'CROP_TOMATO', name: '토마토', quantity: 5, deliverable: 0 }] } }), []);
+
+    // v2 꺼진 서버: 운영 영역 없음
+    const off = renderToStaticMarkup(React.createElement(mod.BusinessPanelView, { data: { ...data, v2: false, operations: undefined } }));
+    assert.doesNotMatch(off, /설비 Lv/);
+    assert.doesNotMatch(off, /업종은 4주에 한 번만/);
+  } finally {
+    await vite.close();
+  }
+});

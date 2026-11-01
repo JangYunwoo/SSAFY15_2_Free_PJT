@@ -5,6 +5,7 @@
 //   node scripts/economy-sim.mjs --check      # 3-5 판정 기준을 하나라도 넘으면 exit 1
 //   node scripts/economy-sim.mjs --json       # 시나리오 × 일별 집계 (p10/p50/p90) JSON
 //   옵션: --seeds N (기본 model.simulation.seeds) · --days N · --seed BASE
+//         --business-v2 on|off · --tax-v2 on|off (JSON 기본값 대신 — 플래그 비교용)
 //
 // 입력: shared/economy/economy-model.v1.json (+ shared/crops.json). 숫자를 여기 다시 적지 않는다.
 // JSON 값과 코드 상수는 backend EconomyModelConsistencyTest 가 묶는다.
@@ -89,6 +90,34 @@ export function settleBusiness(biz, sectorKey, revenue, contractMet, assetValue 
     coinDelta: made - tax };
 }
 
+/** BusinessV2Rules.salesCap 와 같은 식: 20 × (1 + (설비−1)×0.5) × (0.5 + 평판/100) × 사업장 × 미션. */
+export function salesCapV2(v2, level, reputation, siteBps, missionsDone) {
+  const lv = Math.max(1, Math.min(3, level)), rep = Math.max(0, Math.min(100, reputation));
+  return Math.floor((v2.baseSales * (lv + 1) * (50 + rep) * Math.max(0, siteBps) * (missionsDone ? FULL_BPS : v2.missionsMissedBps))
+    / (2 * 100 * FULL_BPS * FULL_BPS));
+}
+
+/**
+ * BusinessV2Rules.settle 와 같은 식. 지갑 = 재고 원가 + 보너스 + 차익 − 운영비 − 포장비 − 위약금 − 세금 − 상한 삭감,
+ * 순이익 = 지갑 − 재고 원가 (+ 예전 세금 식이면 매출). 수익 상한 = 설비 단계별 v2.profitCap.
+ */
+export function settleBusinessV2(biz, sectorKey, revenue, contractMet, { taxV2 = biz.taxV2 !== false, unitsSold = 0, stockValue = 0,
+  markup = 0, level = 1, assetValue = 0 } = {}) {
+  const sector = biz.sectors[sectorKey];
+  const v2 = biz.v2;
+  const bonus = !contractMet ? 0 : sectorKey === 'REAL_ESTATE'
+    ? Math.min(biz.rentCap, Math.floor((Math.max(0, assetValue) * biz.rentBps) / FULL_BPS))
+    : Math.min(biz.bonusCap, Math.floor(((revenue + stockValue) * biz.bonusBps) / FULL_BPS));
+  const penalty = contractMet ? 0 : biz.penalty;
+  const packagingCost = unitsSold * v2.packagingPerUnit;
+  const made = bonus + markup - sector.weeklyOperatingCost - packagingCost - penalty;
+  const beforeTax = taxV2 ? made : revenue + made;
+  const tax = beforeTax > 0 ? Math.floor((beforeTax * biz.taxBps) / FULL_BPS) : 0;
+  const profitCapCut = Math.max(0, made - tax - v2.profitCap[Math.max(1, Math.min(3, level))]);
+  return { revenue, bonus, operatingCost: sector.weeklyOperatingCost, penalty, tax, stockValue, markup, packagingCost, profitCapCut,
+    netProfit: (taxV2 ? 0 : revenue) + made - tax - profitCapCut, coinDelta: stockValue + made - tax - profitCapCut };
+}
+
 /** 농사: 행동 하나당 순수입이 가장 큰 작물 (씨앗 · 희귀 기대값 포함). 칸 하나는 한 번 들를 때 한 단계만 자란다. */
 export function bestCrop(catalog) {
   let best = null;
@@ -147,14 +176,20 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
   const st = {
     cash: 0, car: 0, homes: [], principal: 0, interest: 0, loanDay: null, business: null, bizFee: 0,
     goalDay: {}, goalHours: {}, plots: [], cumMinutes: 0, activeDays: 0, fishMinutes: 0, dexPaid: 0,
-    settlements: 0, profitable: 0, finale: false, weekIncome: {}, weekSales: {}, totalIncome: {},
+    settlements: 0, profitable: 0, finale: false, weekIncome: {}, weekSales: {}, weekUnits: {}, totalIncome: {},
+    bizLevel: 1, bizRep: biz.v2?.startReputation ?? 30, bizInvest: 0,
   };
+  const bizV2 = biz.v2?.enabled === true;
+  const v2a = biz.v2?.assumption;
   const out = [];
   let rec;
   const credit = (reason, amount, source) => {
     if (amount <= 0) return;
     st.cash += amount; add(rec.created, reason, amount);
     if (source) { add(rec.income, source, amount); add(st.weekIncome, source, amount); add(st.weekSales, source, 1); add(st.totalIncome, source, amount); }
+    // v2 납품 개수: 생선 = 금액 ÷ 평균 한 마리 값 (가정), 작물 = 금액 ÷ 판매가
+    if (source === 'FISHING' && v2a) add(st.weekUnits, source, amount / v2a.fishUnitValue);
+    if (source === 'FARMING') add(st.weekUnits, source, amount / crop.crop.sellPrice);
   };
   const debit = (reason, amount) => {
     if (amount <= 0) return true;
@@ -194,6 +229,13 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
         st.homes.push({ type: 'PENTHOUSE', price });
       }
       reach(goal, d);
+    }
+    // v2 설비 투자 (자발적 회수처): 시나리오 가정 단계까지, 목표 이후 · 여윳돈이 있을 때
+    const eq = bizV2 && st.business ? v2a.equipment?.[scenario.key] : null;
+    while (eq && st.bizLevel < (eq.maxLevel ?? 1) && done(eq.after)) {
+      const price = biz.v2.equipmentPrice[st.bizLevel + 1];
+      if (st.cash - price < (eq.reserve ?? 0) || !debit('BUSINESS_INVESTMENT', price)) break;
+      st.bizLevel++; st.bizInvest += price;
     }
     const fc = scenario.farm;
     while (st.plots.length && st.plots.length < fc.maxPlots && done(fc.expandAfter) && st.plots.length + rules.expandStep <= rules.maxPlots) {
@@ -348,11 +390,33 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
         const sec = biz.sectors[st.business.sector];
         const revenue = sec.contents.reduce((a, k) => a + (st.weekIncome[k] ?? 0), 0);
         const sales = sec.contents.reduce((a, k) => a + (st.weekSales[k] ?? 0), 0);
-        const s = settleBusiness(biz, st.business.sector, revenue, sales >= sec.contractTarget);
-        const ok = s.coinDelta >= 0 ? (credit('BUSINESS_SETTLEMENT', s.coinDelta, s.coinDelta > 0 ? 'BUSINESS' : null), true) : debit('BUSINESS_SETTLEMENT', -s.coinDelta);
+        let s, wallet;
+        if (!bizV2) {
+          s = settleBusiness(biz, st.business.sector, revenue, sales >= sec.contractTarget);
+          wallet = s.coinDelta;
+        } else {
+          // v2: 생산한 만큼 판매 상한까지 납품 → 시장가 × 1.3 로 판다. 원가는 생산 때 이미 지급한 것으로 셈 (지갑 = coinDelta − 원가)
+          const v2 = biz.v2;
+          const missionsDone = rng() < (v2a.missionsDoneRate?.[scenario.key] ?? 0);
+          const cap = salesCapV2(v2, st.bizLevel, st.bizRep, v2a.siteBps, missionsDone);
+          const units = Math.floor(sec.contents.reduce((a, k) => a + (st.weekUnits[k] ?? 0), 0));
+          // 납품은 계약 수량(직접 생산 기록)으로도 센다: 상한 · 계약을 채울 만큼만 넣는다 (넘는 재고는 값이 떨어지니)
+          const delivered = Math.min(units, Math.max(cap, sec.contractTarget));
+          const sold = Math.min(delivered, cap);
+          const unitValue = units > 0 ? revenue / Math.max(1, sec.contents.reduce((a, k) => a + (st.weekUnits[k] ?? 0), 0)) : 0;
+          const stockValue = Math.floor(sold * unitValue);
+          const met = sales + delivered >= sec.contractTarget;
+          s = settleBusinessV2(biz, st.business.sector, Math.max(0, revenue - stockValue), met, {
+            unitsSold: sold, stockValue, markup: Math.floor((stockValue * v2.markupBps) / FULL_BPS), level: st.bizLevel });
+          wallet = s.coinDelta - stockValue;
+          const repDelta = (missionsDone ? v2.repMissionsDone : 0) + (met ? v2.repContractMet : v2.repPenalty)
+            + Math.min(v2.repOverflowMax, Math.floor(s.profitCapCut / v2.repOverflowUnit));
+          st.bizRep = Math.max(0, Math.min(100, st.bizRep + repDelta));
+        }
+        const ok = wallet >= 0 ? (credit('BUSINESS_SETTLEMENT', wallet, wallet > 0 ? 'BUSINESS' : null), true) : debit('BUSINESS_SETTLEMENT', -wallet);
         if (ok) { st.settlements++; if (s.netProfit > 0) st.profitable++; }
       }
-      st.weekIncome = {}; st.weekSales = {};
+      st.weekIncome = {}; st.weekSales = {}; st.weekUnits = {};
     }
     tryPurchases(d);
     const f = model.finale;
@@ -362,7 +426,7 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
     }
     const property = st.homes.reduce((a, h) => a + h.price, 0);
     rec.balance = st.cash;
-    rec.netWorth = st.cash + property + st.car + st.bizFee - st.principal - st.interest;
+    rec.netWorth = st.cash + property + st.car + st.bizFee + st.bizInvest - st.principal - st.interest;
     rec.allGoals = model.goals.every((g) => done(g));
     rec.nothingToBuy = rec.allGoals && st.cash >= model.check.inflation.nothingToBuyMultiple * model.prices.premiumApt.max;
     rec.createdTotal = Object.values(rec.created).reduce((a, b) => a + b, 0);
@@ -371,7 +435,8 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
     rec.bestOverSecond = bestOverSecond(rec.income, rec.minutesBy);
     out.push(rec);
   }
-  return { seed, skill: q, favorites, days: out, goalDay: st.goalDay, goalHours: st.goalHours, plots: st.plots.length, business: st.business?.sector ?? null };
+  return { seed, skill: q, favorites, days: out, goalDay: st.goalDay, goalHours: st.goalHours, plots: st.plots.length, business: st.business?.sector ?? null,
+    bizLevel: st.bizLevel, bizRep: st.bizRep, settlements: st.settlements, profitable: st.profitable };
 }
 
 // ---------- 시나리오 × 시드 집계 · 판정 ----------
@@ -550,6 +615,8 @@ function parseArgs(argv) {
     else if (a === '--seeds') o.seeds = Number(argv[++i]);
     else if (a === '--days') o.days = Number(argv[++i]);
     else if (a === '--seed') o.baseSeed = Number(argv[++i]);
+    else if (a === '--business-v2') o.businessV2 = argv[++i] === 'on';
+    else if (a === '--tax-v2') o.taxV2 = argv[++i] === 'on';
     else throw new Error(`모르는 옵션: ${a}`);
   }
   return o;
@@ -557,6 +624,8 @@ function parseArgs(argv) {
 
 export function run(argv, model = loadModel()) {
   const args = parseArgs(argv);
+  if (args.businessV2 != null && model.business.v2) model.business.v2.enabled = args.businessV2;
+  if (args.taxV2 != null) model.business.taxV2 = args.taxV2;
   const opts = { seeds: args.seeds ?? model.simulation.seeds, days: args.days ?? model.simulation.days, baseSeed: args.baseSeed ?? model.simulation.baseSeed };
   const summary = summarize(model, simulate(model, opts));
   const checks = evaluate(model, summary);
