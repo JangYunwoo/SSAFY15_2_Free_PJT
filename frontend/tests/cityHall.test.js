@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { SeoulMap, LANDMARKS, T } from '../src/game/seoulMap.js';
 import { CITY_HALL, hallToSite, GARDEN_SPOTS } from '../src/game/cityHall.js';
-import { plazaLayout } from '../src/game/gwanghwamunPlaza.js';
+import { plazaLayout, yulgokEdgeZ } from '../src/game/gwanghwamunPlaza.js';
 
 const site = (id) => LANDMARKS.find((l) => l.id === id);
 const hexHsl = (h) => {
@@ -65,4 +65,20 @@ test('바닥 벽돌은 광화문광장과 같은 텍스처 · 예전보다 채�
   const [h, s] = hexHsl(base), [h0, s0] = hexHsl('#c97a58');
   assert.ok(s < s0 && s > s0 * 0.7, `채도 조금만 낮춤 (${s0.toFixed(2)} → ${s.toFixed(2)})`);
   assert.ok(h >= h0 && h < 30, `붉은 갈색 (색상 ${h.toFixed(1)}°)`);
+});
+
+test('시청 · 광화문광장 · 청계광장 북쪽 끝과 율곡로 연석 사이 잔디 띠를 바닥으로 채움 · 광장과 청계광장 사이 틈도 청계광장 돌로', () => {
+  const sites = ['cityhall', 'gwanghwamun', 'cheonggye'].map(site);
+  // 율곡로 연석(yulgokEdgeZ)은 세 부지 북쪽 끝(z −19) 바로 위 1칸 안 → 띠가 차도를 덮지 않고 잔디만 덮음
+  for (const l of sites) for (let x = l.x - l.hw; x <= l.x + l.hw; x += 0.5) {
+    const e = yulgokEdgeZ(x);
+    assert.ok(e < l.z - l.hd && e > l.z - l.hd - 1, `x ${x}: 연석 z ${e}`);
+  }
+  const g = site('gwanghwamun'), c = site('cheonggye');
+  assert.equal(c.x - c.hw - (g.x + g.hw), 1, '광화문광장과 청계광장 사이 틈은 한 칸 (청계광장 바닥 X0 = −5 가 메움)');
+  const src = readFileSync(new URL('../src/game/landmarks.js', import.meta.url), 'utf8');
+  assert.match(src, /X0 = -5, X1 = 4/);
+  assert.match(src, /northStripGeo\(X0, X1, roadZ, -hd\)/, '청계광장 북쪽 띠');
+  const hall = readFileSync(new URL('../src/game/cityHall.js', import.meta.url), 'utf8');
+  assert.match(hall, /brickNorthStrip\(add, -hw, hw, roadZ, -hd\)/, '시청 북쪽 벽돌 띠');
 });

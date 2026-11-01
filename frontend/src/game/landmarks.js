@@ -11,7 +11,7 @@ import { buildLicenseSite } from './licenseSiteScene.js';
 import { HOUSE } from './licenseHill.js';
 import { buildHongdaePlayground } from './hongdaePlayground.js';
 import { buildInfoBooth } from './plazaInfoBooth.js';
-import { buildGwanghwamunPlaza, flowerBed as plazaFlowerBed, bedFence as plazaBedFence } from './gwanghwamunPlaza.js';
+import { buildGwanghwamunPlaza, flowerBed as plazaFlowerBed, bedFence as plazaBedFence, northStripGeo, yulgokEdgeZ } from './gwanghwamunPlaza.js';
 import { buildCityHall } from './cityHall.js';
 import { buildDdp } from './ddpBuilding.js';
 import { buildKaraoke, buildClawShop } from './hongdaeShops.js';
@@ -308,9 +308,20 @@ const B = {
   //  남동쪽 꽃밭 (광화문광장과 같은 꽃 · 돌기둥 철 울타리) · 화강석 바닥 · 꽃 화분 · 가로등 (모델은 칸 단위 그대로)
   cheonggye({ M, col, colC, sign, add, world, l }) {
     const hd = l.hd; // 큰길 바로 밑부터 청계천 물길까지 (자리는 남쪽 끝 기준)
-    M.box(8, 0.03, hd * 2, '#e2dbcc', 0, 0.015, 0);
-    for (let x = -3; x <= 3; x++) M.box(0.025, 0.032, hd * 2, '#d1c8b6', x, 0.016, 0);
-    for (let z = -hd + 1; z <= hd - 1; z++) M.box(8, 0.032, 0.025, '#d1c8b6', 0, 0.016, z);
+    // 화강석 바닥: 부지(x −4 ~ 4) + 서쪽 광화문광장과 사이 한 칸 틈(x −5 ~ −4 · 출입구)까지 같은 돌로 (2026-11-01 · 틈 잔디가 보이지 않게)
+    const PAVE = '#e2dbcc', JOINT = '#d1c8b6', X0 = -5, X1 = 4;
+    M.box(X1 - X0, 0.03, hd * 2, PAVE, (X0 + X1) / 2, 0.015, 0);
+    for (let x = X0 + 1; x <= X1 - 1; x++) M.box(0.025, 0.032, hd * 2, JOINT, x, 0.016, 0);
+    for (let z = -hd + 1; z <= hd - 1; z++) M.box(X1 - X0, 0.032, 0.025, JOINT, (X0 + X1) / 2, 0.016, z);
+    // 북쪽 율곡로와 사이에 남던 잔디 띠: 같은 돌로 연석까지 (사다리꼴 판 · 줄눈 이어서)
+    const roadZ = (x) => yulgokEdgeZ(l.x + x) - l.z;
+    M.geom(northStripGeo(X0, X1, roadZ, -hd).toNonIndexed(), PAVE);
+    M.box(X1 - X0, 0.032, 0.025, JOINT, (X0 + X1) / 2, 0.016, -hd);
+    for (let x = X0 + 1; x <= X1 - 1; x++) { const z0 = roadZ(x); M.box(0.025, 0.032, -hd - z0, JOINT, x, 0.016, (z0 - hd) / 2); }
+    // 틈 · 북쪽 띠 위에 섬 나무 · 덤불 · 꽃이 흩뿌려지지 않게
+    const clear = (x, z, r) => { const c = { x: l.x + x, z: l.z + z, r }; (world.propClear ||= []).push(c); (world.flowerClear ||= []).push(c); (world.viewClear ||= []).push(c); };
+    for (let z = -hd + 0.5; z <= hd; z += 1) clear(-4.5, z, 0.7);
+    for (let x = X0 + 0.5; x <= X1; x += 1) clear(x, -hd - 0.3, 0.7);
     // 광장 안내소: 광화문광장과 같은 붉은 벽돌 바닥 + 부스 (부스 모양은 배율 전 단위라 그룹째 1.5배)
     const bx = -1.4, bz = hd - 4, K = 1.5;
     const tex = brickPaveTexture(); tex.repeat.set(3.6, 3.9);
