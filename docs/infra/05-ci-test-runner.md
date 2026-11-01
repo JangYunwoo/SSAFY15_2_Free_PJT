@@ -40,6 +40,7 @@
 | `migration-guard`(경고 단계, 모든 MR, main 의 사본 실행): 적용된 마이그레이션 수정 · 삭제 · 이름 변경, 순번식 · 중복 버전 → 실패, contract 문장 → 경고 | 이미 운영에 적용된 SQL 을 고치는 MR 을 사람 눈 대신 CI 가 막는다 (10번 D) |
 | `migration-upgrade`(경고 단계, SQL 변경 MR): main 스키마 + 대표 행 → 브랜치 마이그레이션 → 빈 DB 와 스키마 비교 → 앱 기동 | 빈 DB 에서만 되는 마이그레이션이 운영 업그레이드에서 깨지는 것을 MR 에서 본다 (10번 D) |
 | `ci-report`(`.post`, 항상, 토큰 없음): 잡별 선택 · 이유 · 실행 수 · 시간 · 캐시 건너뜀을 `ci-report/summary.md` 로, MR 위젯 "CI selection report" 링크 | 왜 이 테스트만 돌았는지 MR 에서 바로 본다 (10번 I-1) |
+| `deploy-script-test`(경고 단계, deploy/ 변경 MR, 읽기만): 배포 스크립트의 `set -x` · `bash -x` · `env >` · `printenv` → 실패. `ci-report` 잡은 보고에 토큰 · 키 · env 덤프 모양이 있으면 보고를 지우고 실패 | 비밀값이 잡 로그 · 아티팩트에 남지 않게 (10번 K-6) |
 | `frontend-build`(경고 단계): frontend · shared · assets 변경 MR 에서 `npm run build` | 프론트 빌드 깨짐을 배포 때가 아니라 MR 에서 본다 (10번 E) |
 
 ## 팀 규칙
