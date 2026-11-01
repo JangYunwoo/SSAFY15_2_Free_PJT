@@ -759,6 +759,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 🚗 친구 차 같이 타기: 탔으면 친구 차를 따라가고, 내렸으면 차 옆 걸을 수 있는 자리에 섬
       ride: (m) => {
         const got = ride.receive(m, net.me, (id) => others.list.get(id)?.name || '친구');
+        if (m.t === 'ride') others.seats(m); // 다른 동승자 좌석 자리
         if (got === 'on') { goal = null; airborne = false; vy = 0; stopNavigation(); setFirstPerson(false); }
         if (got === 'off') getOffRide();
       },
@@ -2942,7 +2943,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         cam.yaw = rideCamYaw(cam.yaw, c, rideCar && { x: rideCar.x, z: rideCar.z }, dt, drag.on); // 차 뒤로 천천히 따라 돎 (마우스로 돌리는 동안은 그대로)
         rideCar = { x: c.x, z: c.z, h: c.h }; yaw = c.h;
         // 조수석: 친구 차 가운데에서 오른쪽 · 좌석 높이. 차와 같은 높이 기준 (others.js carFor · 고가도로 위에서 다리 밑으로 튀지 않게)
-        const [px, pz] = passengerSeat(c), floorY = world.levelY ? world.levelY(c.x, c.z, player.position.y - SEAT_Y) : world.groundY(c.x, c.z);
+        const [px, pz] = passengerSeat(c, ride.seat || 1, others.list.get(ride.driver)?.car?.drawn ? 1 : 3), floorY = world.levelY ? world.levelY(c.x, c.z, player.position.y - SEAT_Y) : world.groundY(c.x, c.z);
         player.position.set(px, floorY + SEAT_Y, pz);
       }
       player.visible = true;

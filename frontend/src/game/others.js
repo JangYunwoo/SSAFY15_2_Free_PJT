@@ -27,7 +27,7 @@ import { ModelCache, RemoteCar } from './remoteCars.js';
 import { pushPose, samplePose, markFar, pushFastCar, sampleFastCar } from './remoteMotion.js';
 import { nameTagTitle } from './titleSync.js';
 import { bindReport } from './reportTarget.js';
-import { passengerSeat } from './rideAlong.js';
+import { passengerSeat, seatOf } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { MULTICAMPUS_CHAIR, STUDY_KNEE } from './multicampusLayout.js';
 import { HOME_SEAT_H } from './furnitureMount.js';
@@ -241,7 +241,7 @@ export class Others {
       const ownDriverCar = r.on === this.me.id ? localCar : null;
       const driverCar = ownDriverCar || driver?.frameCar;
       if (driverCar) {
-        const [px, pz] = passengerSeat(driverCar);
+        const [px, pz] = passengerSeat(driverCar, r.st || 1, driver?.car?.drawn ? 1 : 3); // 서버가 정한 좌석 (그린 탈것은 1자리)
         root.position.set(px, ownDriverCar?.y ?? driver?.framePose?.y ?? driver.av.root.position.y, pz);
       }
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
@@ -392,6 +392,11 @@ export class Others {
     const c = sampleFastCar(r, now);
     r.fastNow = { at: now, c };
     return c;
+  }
+  // ride 알림 { driver, riders, seats } → 탄 주민마다 좌석 번호 (바이너리 state 에는 좌석 칸이 없어 이것으로)
+  seats(m) {
+    if (!Array.isArray(m?.riders)) return;
+    for (const id of m.riders) { const r = this.list.get(id); if (r) r.st = seatOf(m, id); }
   }
   rideCandidates() {
     return [...this.list.values()].map((r) => ({ id: r.id, name: r.name, member: r.member, place: r.place, car: r.carNow, riding: !!r.on }));

@@ -175,6 +175,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private com.ssafy.seoulisland.mvp.CustomizationService customizations;
     /** 친구 차 같이 타기 (동승) */
     private final IslandRides rides;
+    private final FriendCheck friendCheck;
     /** 2호선 트램: 서버가 열차를 움직이고 타고 내릴 사람을 태움 (모든 화면이 같은 열차) */
     private final IslandTram tram;
     /** 지표 (S0): tick 지연 · 서버가 닫은 이유 · 보낸 양. 테스트에서 직접 만들면 기록 안 함 */
@@ -199,6 +200,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             DrawnVehicleService drawnVehicles,
             ObjectProvider<IslandActivity> activity, ObjectProvider<IslandEntryGate> entryGate,
             ObjectProvider<IslandChatGate> chatGates, FriendCheck friendCheck) {
+        this.friendCheck = friendCheck;
         this.rides = new IslandRides(friendCheck, new IslandRides.Out() {
             @Override public void send(Resident to, Map<String, Object> msg) { Island.this.send(to, msg); }
             @Override public void broadcast(Map<String, Object> msg) { Island.this.broadcast(msg, null); }
@@ -206,6 +208,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             @Override public List<Resident> all() { return List.copyOf(residents.values()); }
             @Override public void moved(Resident r) { memberMoved(r); }
             @Override public void riders(Resident driver) { ridersChanged(driver); }
+            @Override public void drain(Resident r) { drainOne(r.session.getId()); }
         });
         this.tram = new IslandTram(IslandTram.Line.load(mapper), new IslandTram.Out() {
             @Override public void send(Resident to, Map<String, Object> msg) { Island.this.send(to, msg); }
@@ -456,7 +459,60 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             receiveNow(sessionId, m, authorization);
             return;
         }
+        String type = text(m, "t");
+        if ("ride.ask".equals(type) || "ride.answer".equals(type)) {
+            receiveRide(sessionId, m, type, rideFriends(sessionId, m, type));
+            return;
+        }
         receiveNow(sessionId, m, null);
+    }
+
+    /**
+     * 같이 타기 요청 · 수락의 친구 확인을 섬 잠금 밖에서 먼저 (14번 T1). 친구 캐시가 비어 DB 를 가도 tick · 다른 접속은 기다리지 않는다.
+     * 상대를 못 찾거나 회원이 아니면 null (잠금 안 판정이 gone · guest 등으로 거절).
+     */
+    private IslandRides.Friends rideFriends(String sessionId, JsonNode m, String type) {
+        UUID a, b;
+        synchronized (this) {
+            Resident r = residents.get(sessionId);
+            if (r == null || !r.joined || r.member == null) {
+                return null;
+            }
+            Resident other;
+            if ("ride.ask".equals(type)) {
+                String to = m.path("to").isString() ? m.path("to").stringValue() : "";
+                other = residents.values().stream().filter(o -> o.joined && o.id.equals(to)).findFirst().orElse(null);
+            } else {
+                other = rides.requester(r, m.path("req").isString() ? m.path("req").stringValue() : "");
+            }
+            if (other == null || other.member == null || other == r) {
+                return null;
+            }
+            a = r.member.playerId();
+            b = other.member.playerId();
+        }
+        try {
+            return new IslandRides.Friends(a, b, friendCheck.friends(a, b));
+        } catch (RuntimeException e) {
+            log.warn("같이 타기 친구 확인 실패: {}", e.toString());
+            return null; // 잠금 안에서는 캐시만 → 없으면 busy (다시 요청)
+        }
+    }
+
+    private synchronized void receiveRide(String sessionId, JsonNode m, String type, IslandRides.Friends known) {
+        Resident r = residents.get(sessionId);
+        if (r == null) {
+            return;
+        }
+        r.lastSeen = System.currentTimeMillis();
+        if (!r.joined) {
+            return;
+        }
+        if ("ride.ask".equals(type)) {
+            rides.ask(r, m, known);
+        } else {
+            rides.answer(r, m, known);
+        }
     }
 
     private synchronized void receiveNow(String sessionId, JsonNode m, SpaceAuthorization authorization) {
@@ -487,9 +543,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             case "look" -> look(r, m);
             case "name" -> refreshName(r);
             case "vehicle" -> vehicle(r, m.path("id"), true);
-            case "ride.ask" -> rides.ask(r, m);
-            case "ride.cancel" -> rides.cancel(r);
-            case "ride.answer" -> rides.answer(r, m);
+            case "ride.cancel" -> rides.cancel(r); // ride.ask · ride.answer 는 receive → receiveRide (친구 확인을 잠금 밖에서)
             case "ride.leave" -> rides.leave(r);
             case "tram.wait" -> tram.wait(r, m);
             case "tram.cancel" -> tram.cancel(r);
@@ -713,6 +767,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             r.y = py;
             r.z = pz;
         }
+        seated(r); // 유예 중 다시 붙은 동승자 (hello 의 자리 · 차도 안 믿음)
     }
 
     private void welcome(Resident r) {
@@ -878,10 +933,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         double beforeX = r.x;
         double beforeZ = r.z;
         read.run();
-        if (r.seatOf != null) { // 동승 중: 자리는 운전자 차 자리 (보낸 x, z 는 안 믿음)
-            r.x = r.seatOf.carX;
-            r.z = r.seatOf.carZ;
-        }
+        seated(r);
         if (r.carDriving || r.seatOf != null || Math.hypot(r.x - beforeX, r.z - beforeZ) > 8) {
             r.walkingRevision++;
         }
@@ -893,6 +945,18 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             memberMoved(r);
         }
         rides.moved(r); // 운전자면 동승자도 따라옴 · 내렸거나 섬을 떠났으면 같이 타기 끝
+    }
+
+    /** 동승 중: 자리 · 높이는 운전자 차 자리, 내 차는 없음 (보낸 x, y, z, car 는 안 믿음 — yaw · anim · 장소 · ts 만 받음) */
+    private static void seated(Resident r) {
+        if (r.seatOf == null) {
+            return;
+        }
+        r.x = r.seatOf.carX;
+        r.y = r.seatOf.y;
+        r.z = r.seatOf.carZ;
+        r.carOn = false;
+        r.carDriving = false;
     }
 
     private void memberMoved(Resident r) {
@@ -1548,15 +1612,20 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             return;
         }
         for (String sessionId : pendingMoves.keySet()) {
-            Object mv = pendingMoves.remove(sessionId); // 반영하는 사이 새로 온 것은 다음 tick 에
-            if (mv instanceof CheckedMove m) {
-                receiveNow(sessionId, m.message(), m.authorization());
-            } else if (mv instanceof IslandWire.Move b) {
-                receiveBinaryNow(sessionId, b);
-            } else if (mv instanceof PlaceThenMove pm) {
-                receiveNow(sessionId, pm.place().message(), pm.place().authorization());
-                receiveBinaryNow(sessionId, pm.move());
-            }
+            drainOne(sessionId); // 반영하는 사이 새로 온 것은 다음 tick 에
+        }
+    }
+
+    /** 한 접속의 움직임 줄을 지금 반영 (섬 잠금 안: drainMoves · 같이 타기 수락 직전) */
+    private void drainOne(String sessionId) {
+        Object mv = pendingMoves.remove(sessionId);
+        if (mv instanceof CheckedMove m) {
+            receiveNow(sessionId, m.message(), m.authorization());
+        } else if (mv instanceof IslandWire.Move b) {
+            receiveBinaryNow(sessionId, b);
+        } else if (mv instanceof PlaceThenMove pm) {
+            receiveNow(sessionId, pm.place().message(), pm.place().authorization());
+            receiveBinaryNow(sessionId, pm.move());
         }
     }
 

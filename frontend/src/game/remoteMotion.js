@@ -79,7 +79,12 @@ export function pushPose(r, p, now) {
   if (r.buf.length > 24) r.buf.splice(0, r.buf.length - 24);
   if (p.a) r.anim = p.a;
   if (p.pl) r.place = p.pl;
-  if ('on' in p) r.on = p.on ?? null;
+  if ('on' in p) {
+    const was = r.on;
+    r.on = p.on ?? null;
+    if (was && !r.on) r.st = 0; // 내림 → 좌석 비움 (ride 알림 seats 가 state 보다 먼저 와도 지우지 않게 바뀔 때만)
+  }
+  if (r.on && Number.isInteger(p.st)) r.st = p.st; // 좌석 번호 (14번 T1): v1 state 의 st · 바이너리는 ride 알림 seats (others.seats)
 }
 
 /** roster 의 먼 주민 p = { id, x, z, pl, c?: [x, z, h] } → 멂 표시 · 대강 자리에 세움. 받아들였으면 true */

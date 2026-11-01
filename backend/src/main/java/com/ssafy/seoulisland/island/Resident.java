@@ -72,7 +72,9 @@ final class Resident {
 
     /** 같이 타기: 내가 동승 중이면 그 운전자 (위치는 서버가 운전자 차 자리로 정함) */
     Resident seatOf;
-    /** 같이 타기: 내 차에 탄 주민들 (인원 제한 없음, 탄 순서) */
+    /** 같이 타기: 내 좌석 번호. 0 = 운전석 또는 안 탐, 1~3 = 동승 (서버가 {@link IslandRides#answer} 때 정함, 브라우저 값은 안 받음) */
+    int seat;
+    /** 같이 타기: 내 차에 탄 주민들 (좌석 수 {@link IslandRides#seatsOf} 까지, 탄 순서) */
     final java.util.Set<Resident> riders = new java.util.LinkedHashSet<>();
     /** riders 의 읽기 전용 복사 (실시간 동기화 S2): 섬 잠금 안에서 riders 가 바뀔 때마다 새 배열로 바꿈 → 소켓 스레드가 잠금 없이 읽음 */
     volatile Resident[] ridersSnapshot = NO_RIDERS;
@@ -160,6 +162,9 @@ final class Resident {
         p.put("pl", place);
         p.put("car", carOn ? car() : null);
         p.put("on", seatOf == null ? null : seatOf.id); // 동승 중이면 운전자 id (보는 쪽은 그 차에 붙여 그림)
+        if (seatOf != null) {
+            p.put("st", seat); // 좌석 번호 1~3 (동승 중일 때만 — 예전 화면은 모르는 칸이라 무시)
+        }
         return p;
     }
 

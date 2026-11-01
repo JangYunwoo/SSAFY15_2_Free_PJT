@@ -1,8 +1,9 @@
 import { useUi } from '../game/ui.js';
+import { SEAT_NAMES } from '../game/rideAlong.js';
 
 // 🚗 친구 차 같이 타기 (game/rideAlong.js)
-//  운전자: 타고 싶다는 요청 카드(Y 수락 · N 거절, 15초) · 탄 친구들(인원 제한 없음) + 모두 내려 주기
-//  동승자: 누구 차에 타고 있는지 + 내리기 · 요청 보낸 사람: 기다리는 중 + 취소
+//  운전자: 타고 싶다는 요청 카드(Y 수락 · N 거절, 15초) · 탄 친구들(차 3 · 그린 탈것 1자리, 서버가 정함) + 모두 내려 주기
+//  동승자: 누구 차 어느 자리(서버가 정한 좌석)에 타고 있는지 + 내리기 · 요청 보낸 사람: 기다리는 중 + 취소
 export default function CarRidePanel({ engine }) {
   const v = useUi((s) => s.carRide);
   const ride = engine?.ride;
@@ -20,7 +21,7 @@ export default function CarRidePanel({ engine }) {
         </div>
       )}
       {v.driver && (
-        <div className="pill car-ride-pill">🚗 {v.driverName}님 차에 타는 중
+        <div className="pill car-ride-pill">🚗 {v.driverName}님 차{v.seat ? ` ${SEAT_NAMES[v.seat] ?? ''}` : ''}에 타는 중
           <button type="button" className="btn small" onClick={() => ride.leave()}>내리기 (E)</button>
         </div>
       )}
