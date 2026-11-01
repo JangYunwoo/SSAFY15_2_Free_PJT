@@ -132,7 +132,7 @@ class IncomeEconomyPostgresTest {
         Long premium = jdbc.queryForObject("""
                 SELECT MAX(base_price) FROM property_parcels WHERE property_class='APARTMENT' AND property_type='PENTHOUSE'
                 """, Long.class);
-        double homeDown = home * (100 - com.ssafy.seoulisland.loan.LoanRules.LTV_PCT) / 100.0;
+        double homeDown = home * (100 - com.ssafy.seoulisland.loan.LoanProperties.defaults().ltvPct()) / 100.0;
         double carHours = car / hourly;
         double homeHours = (car + homeDown) / hourly;
         double homeFullHours = (car + home) / hourly;

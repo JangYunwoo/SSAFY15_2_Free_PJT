@@ -270,12 +270,36 @@ app:
     draw-check-ms: ${LOTTERY_DRAW_CHECK_MS:10000}
   # 부동산 판매 견적 기준 (11번 D1). CURRENT = 지금 매물 값(기본 · 예전 동작) · MIN_PURCHASE = min(지금 값, 산 값)
   # 가격을 올리는 Flyway 전에 MIN_PURCHASE 로 켜야 기존 보유자가 팔아서 차익을 못 낸다 (영향 계정 수는 11번 문서 4-a 쿼리)
+  # 부동산 매매 조건 (11번 4-b · PropertyEconomyProperties). 기본값 = 예전 동작. 범위 밖이면 서버가 뜨지 않는다
+  #  sell-rate-bp · sell-fee-bp 를 비우면 DB 등급값(property_class_configs), 넣으면 모든 등급에 그 값
+  #  resale-cooldown-minutes: 산 지 N분 안에 팔면 409 PROPERTY_RESALE_COOLDOWN (0 = 끔)
   property:
     sell-basis: ${PROPERTY_SELL_BASIS:CURRENT}
-  # 동글스울 은행 대출. 하루 길이(분)로 이자·기한·압류 시각을 센다. 개발 중 빨리 보려면 LOAN_DAY_MINUTES=1 처럼 줄인다
+    max-held: ${PROPERTY_MAX_HELD:5}
+    sell-rate-bp: ${PROPERTY_SELL_RATE_BP:}
+    sell-fee-bp: ${PROPERTY_SELL_FEE_BP:}
+    resale-cooldown-minutes: ${PROPERTY_RESALE_COOLDOWN_MINUTES:0}
+    release-floors: ${PROPERTY_RELEASE_FLOORS:3}
+  # 동글스울 은행 대출 (LoanProperties). 하루 길이(분)로 이자·기한·압류 시각을 센다. 개발 중 빨리 보려면 LOAN_DAY_MINUTES=1 처럼 줄인다
+  #  이자율 · 기한 · 유예는 새 대출에만 (대출 행에 저장). ltv-pct 1~99 · daily-rate-bps 0~10000 · max-cash ≥ min-cash
   loan:
     day-minutes: ${LOAN_DAY_MINUTES:1440}
     check-ms: ${LOAN_CHECK_MS:30000}
+    ltv-pct: ${LOAN_LTV_PCT:70}
+    daily-rate-bps: ${LOAN_DAILY_RATE_BPS:100}
+    term-days: ${LOAN_TERM_DAYS:14}
+    grace-days: ${LOAN_GRACE_DAYS:7}
+    min-cash: ${LOAN_MIN_CASH:10}
+    max-cash: ${LOAN_MAX_CASH:500}
+    max-active: ${LOAN_MAX_ACTIVE:3}
+  # 집 · 차 주간 유지비 (UpkeepProperties). 금액은 13번 · 고나현이 정한다 — 여기서는 바꿀 수 있게만
+  upkeep:
+    home-weekly:
+      STUDIO: ${UPKEEP_HOME_STUDIO:80}
+      DELUXE: ${UPKEEP_HOME_DELUXE:150}
+      PENTHOUSE: ${UPKEEP_HOME_PENTHOUSE:400}
+    vehicle-weekly: ${UPKEEP_VEHICLE_WEEKLY:60}
+    max-billed-vehicles: ${UPKEEP_MAX_BILLED_VEHICLES:3}
   # 🌱 텃밭 (docs/designs/farming-mvp.md). 단계 시간은 shared/crops.json. 시연 때만 FARM_TIME_SCALE=6 처럼 올려 나눈다
   # (그 서버의 모든 플레이어에게 적용된다. 이미 돌고 있는 타이머는 그대로)
   farm:

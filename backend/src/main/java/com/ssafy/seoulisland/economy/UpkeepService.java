@@ -21,18 +21,17 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
 /**
  * 집 · 차 주간 유지비 (2번작업 5단계). 한국시간 주(월요일 시작)마다 한 번, 서버가 지금 가진 집 · 차로 금액을 정해 낸다.
  *
- * <p>금액은 클라이언트가 보내지 않는다. 집은 공간 등급(property_type)별, 차는 대수별(최대 {@link #MAX_BILLED_VEHICLES}대)로 센다.
+ * <p>금액은 클라이언트가 보내지 않는다. 집은 공간 등급(property_type)별, 차는 대수별(최대 {@link UpkeepProperties#maxBilledVehicles()}대)로 센다.
+ * 금액은 {@link UpkeepProperties} (`app.upkeep.*`, 기본 집 80/150/400 · 차 60 · 최대 3대).
  * 텃밭 · 가게 · 빈 토지(FARM · FARMLAND · SHOP · LAND)는 집이 아니라 빼고, 부동산 거래 · 소유권은 PropertyEconomyService 를 그대로 쓴다.
  * 내지 않아도 벌칙은 없다 — 2막 "유지비 내고 잔액 남기기" 와 5막 프리미엄 아파트 "정상 유지비 정산" 판정에만 쓴다.
  *
  * <p>잠금: players 행 → upkeep_settlements (uq 가 같은 주 두 번 정산을 막는다). 같은 Idempotency-Key 재전송은 저장된 응답.
  */
 @Service
+@org.springframework.boot.context.properties.EnableConfigurationProperties(UpkeepProperties.class)
 public class UpkeepService {
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
-    static final Map<String, Long> HOME_WEEKLY = Map.of("STUDIO", 80L, "DELUXE", 150L, "PENTHOUSE", 400L);
-    static final long VEHICLE_WEEKLY = 60;
-    static final int MAX_BILLED_VEHICLES = 3;
 
     public record Bill(LocalDate weekStart, int homes, long homeAmount, int vehicles, long vehicleAmount, long total,
             boolean premiumApartment) {}
@@ -41,10 +40,12 @@ public class UpkeepService {
 
     private final JdbcClient db;
     private final BusinessOperations operations;
+    private final UpkeepProperties config;
 
-    public UpkeepService(JdbcClient db, BusinessOperations operations) {
+    public UpkeepService(JdbcClient db, BusinessOperations operations, UpkeepProperties config) {
         this.db = db;
         this.operations = operations;
+        this.config = config;
     }
 
     /** 이번 주 시작일 (한국시간 월요일). */
@@ -52,13 +53,13 @@ public class UpkeepService {
         return LocalDate.ofInstant(now, KST).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
-    /** 집 · 차 대수로 주간 금액을 정한다 (DB 없이 계산되는 규칙). */
-    public static long homeAmount(List<String> homeTypes) {
-        return homeTypes.stream().mapToLong(t -> HOME_WEEKLY.getOrDefault(t, HOME_WEEKLY.get("STUDIO"))).sum();
+    /** 집 · 차 대수로 주간 금액을 정한다 (DB 없이 계산되는 규칙, 금액은 설정값). */
+    public long homeAmount(List<String> homeTypes) {
+        return homeTypes.stream().mapToLong(config::home).sum();
     }
 
-    public static long vehicleAmount(int vehicles) {
-        return VEHICLE_WEEKLY * Math.min(Math.max(0, vehicles), MAX_BILLED_VEHICLES);
+    public long vehicleAmount(int vehicles) {
+        return config.vehicleWeekly() * Math.min(Math.max(0, vehicles), config.maxBilledVehicles());
     }
 
     @Transactional(readOnly = true)
@@ -77,6 +78,8 @@ public class UpkeepService {
         out.put("bill", bill);
         out.put("settledThisWeek", settledWeek(playerId, bill.weekStart()));
         out.put("recent", recent(playerId, 5));
+        out.put("rates", Map.of("homeWeekly", config.homeWeekly(), "vehicleWeekly", config.vehicleWeekly(),
+                "maxBilledVehicles", config.maxBilledVehicles())); // 지금 설정된 금액표 (app.upkeep.*)
         out.put("coinBalance", db.sql("SELECT coin_balance FROM players WHERE id=?").param(playerId).query(Long.class).single());
         return out;
     }

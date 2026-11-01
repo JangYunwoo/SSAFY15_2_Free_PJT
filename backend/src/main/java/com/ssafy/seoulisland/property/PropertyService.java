@@ -36,6 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>남의 공간은 존재 여부도 알려 주지 않는다 (404).
  */
 @Service
+@org.springframework.boot.context.properties.EnableConfigurationProperties(PropertyEconomyProperties.class)
 public class PropertyService {
     private static final String FURNITURE_CODE_PREFIX = "MVP5_FURNITURE_";
     // 방 크기 · 놓을 수 없는 칸 · 가구 수는 집 단계(space_instances.home_level)마다 HomeSiteRules.room · level (shared/home-sites.json levels).
@@ -53,16 +54,20 @@ public class PropertyService {
     private final PropertyVisits visits;
     private final ApplicationEventPublisher events;
     private final HomeSiteRules homes;
+    /** 보유 한도 · 층 추가 수 등 매매 조건 (app.property.*) */
+    private final PropertyEconomyProperties config;
 
-    /** 한 플레이어가 동시에 보유할 수 있는 부동산 수 (ACTIVE · SUSPENDED, 아직 풀리지 않은 것). */
-    public static final int MAX_HELD = 5;
     /** 농장 빌딩 텃밭(FARM)은 5개 한도와 따로 한 사람당 하나 — 더 키우려면 칸 넓히기 (4 → 16칸). 이미 더 가진 주민은 그대로 */
     public static final int MAX_FARMS = 1;
 
     public PropertyService(JdbcClient db, BusinessOperations operations, ItemCatalog catalog, JsonMapper json, PropertyClock clock, PropertyVisits visits,
-            ApplicationEventPublisher events, HomeSiteRules homes) {
+            ApplicationEventPublisher events, HomeSiteRules homes, PropertyEconomyProperties config) {
         this.db = db; this.operations = operations; this.catalog = catalog; this.json = json; this.clock = clock; this.visits = visits; this.events = events; this.homes = homes;
+        this.config = config;
     }
+
+    /** 한 플레이어가 동시에 보유할 수 있는 부동산 수 (ACTIVE · SUSPENDED, 아직 풀리지 않은 것 · 텃밭 · 상점 제외). `app.property.max-held` */
+    public int maxHeld() { return config.maxHeld(); }
 
     /** floor: 0 = 1층, 1 = 2층 (2층집만) */
     public record Placement(String itemId, double x, double z, int rot, int floor) {
@@ -81,7 +86,7 @@ public class PropertyService {
     /**
      * 분양 한 건 (결제·자산·소유권·공간). 호출자는 같은 트랜잭션에서 p 의 players 행을 잠그고
      * {@link BusinessOperations} 작업(op) 안에서 부른다. 주택담보대출은 대출금을 먼저 넣고 이걸 부른다.
-     * 보유 한도({@link #MAX_HELD})는 현금·담보 구매가 함께 쓰는 여기서만 검사한다.
+     * 보유 한도({@link #maxHeld()})는 현금·담보 구매가 함께 쓰는 여기서만 검사한다.
      * 매 구매는 새 property_instances 행이고, 수익 커서는 지금(DB 시각)에서 시작한다.
      * 새 공간은 빈 집으로 시작한다.
      */
@@ -101,9 +106,10 @@ public class PropertyService {
         if (!"AVAILABLE".equals(parcel[1]))
             throw new ApiProblem(409, "PARCEL_NOT_FOR_SALE", "지금은 팔지 않는 집입니다.");
         long held = heldCount(p);
-        if (!"FARM".equals(parcel[3]) && held >= MAX_HELD)
-            throw new ApiProblem(409, "PROPERTY_LIMIT_REACHED", "텃밭을 뺀 부동산은 " + MAX_HELD + "개까지 가질 수 있어요. 하나를 팔고 다시 사 주세요.",
-                    Map.of("maxProperties", MAX_HELD, "heldProperties", held));
+        int maxHeld = maxHeld();
+        if (!"FARM".equals(parcel[3]) && held >= maxHeld)
+            throw new ApiProblem(409, "PROPERTY_LIMIT_REACHED", "텃밭을 뺀 부동산은 " + maxHeld + "개까지 가질 수 있어요. 하나를 팔고 다시 사 주세요.",
+                    Map.of("maxProperties", maxHeld, "heldProperties", held));
         if ("FARM".equals(parcel[3])) {
             long farms = heldFarms(p);
             if (farms >= MAX_FARMS) throw farmLimit(farms);
@@ -136,14 +142,14 @@ public class PropertyService {
         return body;
     }
 
-    /** 다 팔리면 한 번에 더 푸는 층 수 */
-    public static final int RELEASE_FLOORS = 3;
+    /** 다 팔리면 한 번에 더 푸는 층 수 (`app.property.release-floors`, 기본 3) */
+    public int releaseFloors() { return config.releaseFloors(); }
     /** 세대 필지 코드 = 건물 코드 + '-' + 호수 (SONGPA-APT1-501) · 호수 = 층 × 100 + 순번 */
     private static final String UNIT_CODE = "pp.parcel_code LIKE pp.building_code || '-%' AND substr(pp.parcel_code, length(pp.building_code) + 2) ~ '^[0-9]{3,4}$'";
     private static final String UNIT_NO = "substr(pp.parcel_code, length(pp.building_code) + 2)::int";
 
     /**
-     * 송파 아파트 · 오피스텔: 방금 산 세대의 건물에 남은 분양 세대가 없으면 꼭대기 바로 윗층부터 {@link #RELEASE_FLOORS}개 층을 더 분양한다.
+     * 송파 아파트 · 오피스텔: 방금 산 세대의 건물에 남은 분양 세대가 없으면 꼭대기 바로 윗층부터 {@link #releaseFloors()}개 층을 더 분양한다.
      * 새 세대는 꼭대기 층 세대를 본뜬다 (같은 값 · 같은 기본 가구 · 층당 세대 수). 호수 = 층 × 100 + 순번 (SONGPA-APT1-601 · 601호).
      * 건물마다 advisory lock 으로 한 줄로 세워서, 마지막 두 세대가 동시에 팔려도 한 번만 푼다 (구매 행을 넣은 뒤에 잠그므로 늦게 잠근 쪽이 둘 다 팔린 걸 본다).
      * 층 수는 서버 매물이 정본 — 프론트는 매물 목록의 가장 높은 층만큼 건물 · 엘리베이터를 그린다 (residences.js setResidenceFloors).
@@ -186,6 +192,7 @@ public class PropertyService {
         Integer top = db.sql("SELECT max(" + UNIT_NO + " / 100) FROM property_parcels pp WHERE building_code=? AND " + UNIT_CODE)
                 .param(building).query(Integer.class).single();
         if (top == null) return List.of();
+        int floors = releaseFloors();
         db.sql("""
             INSERT INTO property_parcels(id, parcel_code, name, district, property_type, property_class, base_price, sale_status, furniture_allowance, sort_order,
                 development_stage, exterior_style, income_per_minute, maintenance_per_minute, building_code, unit_label, description)
@@ -198,8 +205,8 @@ public class PropertyService {
             CROSS JOIN generate_series(?::int + 1, ?::int + ?::int) f
             WHERE pp.building_code=? AND {code} AND {no} / 100 = ?
             ON CONFLICT DO NOTHING
-            """.replace("{no}", UNIT_NO).replace("{code}", UNIT_CODE)).params(top, top, RELEASE_FLOORS, building, top).update();
-        return java.util.stream.IntStream.rangeClosed(top + 1, top + RELEASE_FLOORS).boxed().toList();
+            """.replace("{no}", UNIT_NO).replace("{code}", UNIT_CODE)).params(top, top, floors, building, top).update();
+        return java.util.stream.IntStream.rangeClosed(top + 1, top + floors).boxed().toList();
     }
 
     /** 지금 보유 중인 부동산 수 (보유 한도용). SUSPENDED 도 센다. */
