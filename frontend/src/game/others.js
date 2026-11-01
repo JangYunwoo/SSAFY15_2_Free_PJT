@@ -35,10 +35,11 @@ import { friendNicknameSet, isMapFriend } from './friendMap.js';
 import { CAR_SCALE } from './car.js';
 import { BETTING_STATIONS } from './casinoRouletteInstallation.js';
 import { SEEN_ON_ISLAND } from './islandPresence.js';
+import { EMOTES, emoteSecs, emoteNow } from './emotes.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
-const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
-export const EMOTES = { wave: '👋', heart: '❤️', laugh: '😆', wow: '❗' };
+const BUBBLE_SECS = 6, NPC_BUBBLE_SECS = 8; // 감정 표현 말풍선 시간은 emotes.js secs
+export { EMOTES } from './emotes.js'; // 감정 표현 목록 (ChatBox 버튼 · 서버 Island.EMOTES 와 같은 id)
 const BENCH_SEAT_R = 0.3; // 받은 자리(0.02칸 단위)에서 이만큼 안의 벤치 자리에 앉은 것으로 봄
 
 const v3 = new THREE.Vector3();
@@ -68,7 +69,7 @@ export class Others {
   }
   add(p) {
     if (this.list.has(p.id)) this.remove(p.id);
-    const r = { id: p.id, name: p.name, member: p.m || null, vk: p.vk || null, look: p.look, buf: [], anim: 'idle', place: 'world', waveUntil: 0, boat: null, away: !!p.aw };
+    const r = { id: p.id, name: p.name, member: p.m || null, vk: p.vk || null, look: p.look, buf: [], anim: 'idle', place: 'world', emote: null, boat: null, away: !!p.aw };
     r.av = this.makeAvatar(p.look);
     r.tag = this.makeTag(p.name);
     if (r.member) { // 🚨 회원의 말풍선: 오른쪽 클릭 · 길게 누르기 → 신고
@@ -131,9 +132,9 @@ export class Others {
   appearance(m) { return this.list.get(m?.residentId)?.car.setAppearance(m.vehicleAssetId, m.app) ?? false; }
   chat(id, text) { this.bubble(id, text, BUBBLE_SECS, false); }
   emote(id, e) {
-    this.bubble(id, EMOTES[e] || '❗', EMOTE_SECS, true);
+    this.bubble(id, EMOTES[e] || '❗', emoteSecs(e), true);
     const r = this.list.get(id);
-    if (r && e === 'wave') r.waveUntil = performance.now() + EMOTE_SECS * 1000;
+    if (r && EMOTES[e]) r.emote = { id: e, at: performance.now() }; // 몸 동작 (character.js emotePose · 서 있을 때만)
   }
   fishing(id, phase) {
     const r = this.list.get(id);
@@ -257,7 +258,11 @@ export class Others {
         // 자리 비움: 탭이 숨기 직전 동작이 걷기 · 점프여도 제자리 걷기 대신 그 자리에 앉아 졺
         const moving = !r.away && (r.anim === 'walk' || r.anim === 'run');
         const study = r.anim === 'study';
-        r.av.animate(dt, t, { moving, run: moving && r.anim === 'run', air: !r.away && r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: now < r.waveUntil && !moving && !r.away, fidget: !study && !r.away });
+        // 감정 표현 몸 동작: 서 있을 때만 (걷기 · 점프 · 앉기 · 낚시 · 배 · 자리 비움이면 말풍선만)
+        const standing = !moving && !r.away && (r.anim === 'idle' || !r.anim) && r.place !== 'boat';
+        const em = standing ? emoteNow(r.emote, now) : null;
+        if (!em) r.emote = null;
+        r.av.animate(dt, t, { moving, run: moving && r.anim === 'run', air: !r.away && r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: em?.id === 'wave', fidget: !study && !r.away && !em });
         const casinoSeat = r.anim === 'bench' && room === 'shop:casino'
           && BETTING_STATIONS.find((seat) => Math.hypot(seat.x - s.x, seat.z + 1.45 - s.z) < .5);
         const sw = r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit' || study, study ? STUDY_KNEE : casinoSeat ? 1.4 : undefined); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
@@ -272,6 +277,7 @@ export class Others {
         // 자리 비움 졸기: 서 있었으면 털썩 주저앉고, 이미 앉아 있으면(벤치 · 소파 · 의자 · 차 · 배 · 낚시) 고개와 눈만
         const seated = r.anim === 'bench' || r.anim === 'sit' || study || r.anim === 'fish' || r.place === 'boat';
         root.position.y -= r.av.dozePose(dt, t, r.away, seated ? 'seat' : 'ground') * root.scale.x;
+        root.position.y += r.av.emotePose(dt, t, em) * root.scale.x;
       }
       r.tag.zzz.hidden = !r.away;
       this.fishFor(r, root.visible && r.anim === 'fish', s, t, now);

@@ -56,6 +56,7 @@ import { towerElevatorFloors } from './farmTowerLayout.js';
 import { farmApi } from '../api/farmApi.js';
 import { onFarmIsland, FARM_SHOP_DOOR, FARM_TOWER_DOOR } from './farmIsland.js';
 import { Others } from './others.js';
+import { EMOTES, emoteNow } from './emotes.js';
 import { modePlace, RACING_PLACE } from './islandPresence.js';
 import { npcTalkLabel } from './npcTalkLabel.js';
 import { PlaceLabels } from './placeLabels.js';
@@ -597,7 +598,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let farmTower = null; // 들어와 있는 농장 빌딩 { floor, floors } (나오면 null)
   const marketAppearance = new MarketAppearance(() => ({ car, avatar, interior, owner: save.member && save.authenticated ? save.playerId : null }));
   let motion = { moving: false, run: false, air: false }; // 다른 주민에게 보낼 내 동작
-  let waveUntil = 0, clockLocked = false;
+  let myEmote = null, clockLocked = false; // myEmote: 내 감정 표현 { id, at } (emotes.js · 몸 동작은 서 있을 때만)
   let coffeeUntil = 0, coffeeShown = 0; // 남산 카페 커피 각성 (coffeeBuff.js): 끝나는 때 · 배지에 보인 남은 초
   let devDoze = false; // 개발 서버 전용: F8 로 내 캐릭터를 자리 비움 졸기로 (내 화면에서만 · 서버에 안 보냄)
   // 시작 화면: 섬 위를 천천히 도는 카메라 (소개 장면마다 다른 곳으로 날아감)
@@ -3057,7 +3058,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (seated) yaw = seated.yaw;
     const work = !moving && !car.driving && coop.session?.status === 'PLAYING' && coop.session.slots?.some(s => s.by === save.playerId);
     if (moving || airborne) devDoze = false;
-    avatar.animate(dt, t, { moving, run: running, fast: coffeeSpeed(coffeeUntil, performance.now()), air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: !work && !moving && !devDoze && performance.now() < waveUntil, fidget: !devDoze });
+    // 감정 표현 몸 동작: 서 있을 때만 · 걷기 · 점프 · 앉기 · 차 · 낚시 · 공사 일을 하면 바로 그침 (말풍선은 그대로)
+    const em = !work && !moving && !airborne && !devDoze && !seated && !car.driving && !ride.riding && !taxi.riding && !seaFishing.active ? emoteNow(myEmote, performance.now()) : null;
+    if (!em) myEmote = null;
+    avatar.animate(dt, t, { moving, run: running, fast: coffeeSpeed(coffeeUntil, performance.now()), air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: em?.id === 'wave', fidget: !devDoze && !em });
     seaFishing.update(dt, t);
     const inCar = mode === 'world' && (car.driving || ride.riding);
     const sw = avatar.seatPose(dt, !!seated || inCar);
@@ -3076,6 +3080,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       player.position.y -= avatar.dozePose(dt, t, devDoze, seated || inCar || seaFishing.active ? 'seat' : 'ground') * player.scale.x;
       others.me.away = devDoze;
     }
+    player.position.y += avatar.emotePose(dt, t, em) * player.scale.x; // 감정 표현 (폴짝 뛰는 만큼 · 다음 프레임에 땅 높이로 돌아옴)
     world.update(dt, t, player.position, camera);
     pollDuckDock();
     coop.update(dt, player.position);
@@ -5936,7 +5941,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     voiceStartAudio() { void voice.startAudio(); },
     emote(e) {
       if (!net.online) { toast('서버와 연결되어 있을 때만 쓸 수 있어요'); return; }
-      net.emote(e); if (e === 'wave') waveUntil = performance.now() + 2600;
+      if (!EMOTES[e]) return;
+      net.emote(e); myEmote = { id: e, at: performance.now() };
     },
     padStick(x, y) {
       if (ui.get().casino) return;

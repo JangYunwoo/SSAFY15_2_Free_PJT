@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ui, useUi } from '../game/ui.js';
 import { nearBottom } from '../game/chatScroll.js';
-import { EMOTES } from '../game/others.js';
+import { EMOTE_LIST } from '../game/emotes.js';
 import { canReport, chatLineReport } from '../api/playerReportApi.js';
 import { openReport, reportHandlers } from '../game/reportTarget.js';
 
 const FADE_MS = 60000; // 닫힌 채팅: 최근 말을 1분 동안 보여 줌
 const SHOWN_LINES = 8; // 닫힌 채팅에 보이는 줄 수
-const EMOTE_LABEL = { wave: '인사', heart: '하트', laugh: '웃음', wow: '놀람' };
+const MAIN_EMOTES = EMOTE_LIST.filter((e) => e.main), MORE_EMOTES = EMOTE_LIST.filter((e) => !e.main); // 늘 보이는 4개 · 더보기
 
 // 섬 채팅: Enter로 열고 보내기 · 최근 말은 잠깐 보였다가 사라짐 · 감정 표현 버튼
 export default function ChatBox({ engine }) {
@@ -17,6 +17,7 @@ export default function ChatBox({ engine }) {
   const busy = useUi((s) => !!(s.dialog || s.shop || s.placing || s.cab || s.subway || s.touring));
   const member = useUi((s) => !!s.account);
   const [text, setText] = useState('');
+  const [more, setMore] = useState(false); // 감정 표현 더보기 펼침
   const [now, setNow] = useState(() => Date.now());
   const inputRef = useRef(null), logRef = useRef(null), stick = useRef(true);
 
@@ -90,9 +91,19 @@ export default function ChatBox({ engine }) {
       ) : (
         <div className="chat-bar">
           <button type="button" className="pill btn-pill" onClick={() => engine.openChat()}>💬 채팅 <small>Enter</small></button>
-          {Object.entries(EMOTES).map(([id, icon]) => (
-            <button key={id} type="button" className="pill btn-pill emote" title={EMOTE_LABEL[id]} aria-label={EMOTE_LABEL[id]} onClick={() => engine.emote(id)}>{icon}</button>
+          {MAIN_EMOTES.map(({ id, icon, label }) => (
+            <button key={id} type="button" className="pill btn-pill emote" title={label} aria-label={label} onClick={() => engine.emote(id)}>{icon}</button>
           ))}
+          <button type="button" className={`pill btn-pill emote emote-toggle${more ? ' on' : ''}`} title="감정 표현 더보기" aria-label="감정 표현 더보기" aria-expanded={more} onClick={() => setMore((v) => !v)}>{more ? '✕' : '⋯'}</button>
+          {more && (
+            <div className="emote-more pill" role="group" aria-label="감정 표현 더보기">
+              {MORE_EMOTES.map(({ id, icon, label }) => (
+                <button key={id} type="button" className="emote-pick" title={label} aria-label={label} onClick={() => { engine.emote(id); setMore(false); }}>
+                  <span>{icon}</span><small>{label}</small>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
