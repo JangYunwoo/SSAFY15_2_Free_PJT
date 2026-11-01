@@ -4,6 +4,7 @@ import { GANGWON_ISLAND, onGangwonIsland } from './seoulMap.js';
 import { stylize } from './toon.js';
 import { buildGangwonFountainShow } from './gangwonFountainShow.js';
 import { buildGangwonBeach, inBeachZone } from './gangwonBeach.js';
+import { buildGangwonClub, CLUB } from './gangwonClub.js';
 
 const { x, z } = GANGWON_ISLAND;
 
@@ -51,6 +52,8 @@ export function buildGangwonCasino(world) {
   buildGangwonFountainShow(world);
   // 바닷가 꾸미기: 비치 바(남동) · 카바나 라운지(남서) · 모닥불 라운지(북쪽) · 물가 소품 (gangwonBeach.js)
   buildGangwonBeach(world);
+  // 카지노 동쪽 야외 클럽 (무대 · 댄스 플로어 · 조명 · 들어가면 클럽 곡 — gangwonClub.js)
+  buildGangwonClub(world);
   // 모래섬 둘레 야자수 (광장 · 카지노 · 앞으로 들어설 수영장(서) · 클럽(동) 자리는 비움)
   for (const [px, pz, sc, ry] of gangwonPalms()) {
     world.treeList.push({ x: px, z: pz, kind: 'palm', s: sc, ry });
@@ -89,5 +92,7 @@ export function gangwonPalms() {
       if (free(px, pz) || (onGangwonIsland(px, pz) && Math.hypot((px - x) / rx, (pz - z) / rz) < 0.9 && !inBeachZone(px, pz, 1) && Math.abs(px - x) > 19.5)) out.push([px, pz, 0.9 + hash(i, 5) * 0.3, hash(i, 6) * 6.28]);
     }
   }
-  return out;
+  // 야외 클럽 자리 (무대 · 플로어 · 입구 아치 둘레) 는 비움
+  const clubFree = ([px, pz]) => !(Math.abs(px - CLUB.x) < CLUB.w / 2 + 4 && pz > CLUB.z - CLUB.d / 2 - 6 && pz < CLUB.z + CLUB.d / 2 + 3.5);
+  return out.filter(clubFree);
 }

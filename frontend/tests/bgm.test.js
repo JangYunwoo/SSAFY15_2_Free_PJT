@@ -338,3 +338,13 @@ test('튜토리얼 곡도 음악 끄기 설정을 따름', () => {
   p.play('tutorial', 'tutorial'); run(p, BGM_FADE * 2);
   assert.equal(playing(env).filter((a) => a.volume > 0).length, 0);
 });
+
+test('강원 아일랜드 클럽 안: club 곡이 목록에 있으면 클럽 곡 · 없으면 섬 곡 그대로 · 운전 중엔 운전 곡', async () => {
+  const { BGM_TRACK } = await import('../src/game/bgmTracks.js');
+  const at = { mode: 'world', area: '강원 아일랜드', inClub: true };
+  assert.equal(bgmTrackFor(at), BGM_TRACK.club ? 'club' : 'island');
+  assert.equal(bgmTrackFor({ ...at, inClub: false }), 'island');
+  assert.equal(bgmTrackFor({ ...at, driving: true }), 'driving');
+  const { inClubZone, CLUB_ZONE } = await import('../src/game/gangwonClub.js');
+  assert.ok(inClubZone(CLUB_ZONE.x, CLUB_ZONE.z) && !inClubZone(CLUB_ZONE.x + CLUB_ZONE.r + 1, CLUB_ZONE.z));
+});
