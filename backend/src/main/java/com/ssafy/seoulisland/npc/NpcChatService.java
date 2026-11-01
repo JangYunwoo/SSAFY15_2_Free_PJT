@@ -259,6 +259,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     /** "{npc}:{playerId}" → 최근 LLM 대사 문장 (공백 뺀 꼴, {@value #RECENT_SAID}개까지). 같은 말 되풀이 막기 (반복 감소). 서버 메모리에만 */
     private final Map<String, Deque<String>> said = new ConcurrentHashMap<>();
     static final int RECENT_SAID = 12;
+    /** "{npc}:{playerId}" → 서버가 실제로 주고받은 최근 대화 ({@link #dialog}). 화면이 보내는 history 는 믿지 않는다. 서버 메모리에만 */
+    private final Map<String, Deque<Turn>> dialogs = new ConcurrentHashMap<>();
     /** 쉬는 모드에서 노트를 못 찾은 말 (설계 6-4 의 후보 기록: 플레이어 id 없이 말 · 주민만) */
     private static final Logger restLog = LoggerFactory.getLogger("npc.rest");
     /**
@@ -562,7 +564,18 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         return m;
     }
 
+    /**
+     * 말 한 마디에 대답한다. 지난 대화는 화면이 보내는 {@code history} 가 아니라 서버가 이 플레이어 · 이 주민과 실제로 주고받은 줄을 쓴다
+     * (화면 조작 방지: 지어낸 주민 대사 · 남의 대화 · 너무 긴 줄을 끼워 넣어 주민 말투나 기억을 바꾸지 못하게). {@code history} 칸은 예전 화면과
+     * 맞추려고 받기만 한다
+     */
     public ChatReply chat(PlayerPrincipal me, String npcCode, ChatRequest req) {
+        ChatReply reply = answer(me, npcCode, req);
+        heard(me.playerId(), npcCode, clean(req.message()), reply.speech());
+        return reply;
+    }
+
+    private ChatReply answer(PlayerPrincipal me, String npcCode, ChatRequest req) {
         if (!props.enabled() || OFF.equals(control)) {
             throw new ApiProblem(503, "NPC_DISABLED", "NPC 대화가 꺼져 있어요.");
         }
@@ -645,7 +658,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             messages.add(new Message("user", NpcPersonas.userLine(ex.player(), ex.context(), ex.says())));
             messages.add(new Message("assistant", replyJson(ex.emotion(), ex.speech(), ex.memory())));
         }
-        List<Turn> history = req.history() == null ? List.of() : req.history();
+        List<Turn> history = dialog(me.playerId(), npcCode);
         for (Turn t : history.subList(Math.max(0, history.size() - MAX_HISTORY), history.size())) {
             String text = t == null ? "" : clean(t.text());
             if (text.isEmpty()) {
@@ -1003,6 +1016,36 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                 while (d.size() > RECENT_SAID) {
                     d.removeFirst();
                 }
+            }
+        }
+    }
+
+    /** 이 플레이어가 이 주민과 실제로 주고받은 최근 대화 (오래된 것부터, 최대 {@value #MAX_HISTORY}줄) */
+    List<Turn> dialog(UUID player, String npcCode) {
+        Deque<Turn> d = dialogs.get(npcCode + ":" + player);
+        if (d == null) {
+            return List.of();
+        }
+        synchronized (d) {
+            return List.copyOf(d);
+        }
+    }
+
+    /** 대답을 돌려준 말 한 쌍을 서버 대화 기록에 (플레이어 말 · 주민 대사) */
+    void heard(UUID player, String npcCode, String message, String speech) {
+        if (dialogs.size() > 10_000) {
+            dialogs.clear(); // 오래 켜 둔 서버에서 끝없이 늘지 않게 (지난 대화 맥락만 잠깐 잊는다)
+        }
+        Deque<Turn> d = dialogs.computeIfAbsent(npcCode + ":" + player, k -> new ArrayDeque<>());
+        synchronized (d) {
+            if (message != null && !message.isBlank()) {
+                d.addLast(new Turn("player", message));
+            }
+            if (speech != null && !speech.isBlank()) {
+                d.addLast(new Turn("npc", speech));
+            }
+            while (d.size() > MAX_HISTORY) {
+                d.removeFirst();
             }
         }
     }
