@@ -76,16 +76,7 @@ class MainStorySixPhasePostgresTest {
         profiles.reunion(playerId, new StoryProfileService.ReunionRequest(null, "SECRET_BASE", null, false));
         assertThat(story.get(playerId).currentStep()).isEqualTo("TOUR_GWANGHWAMUN");
 
-        positions.put(playerId, 0.5, -7.2);
-        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_START");
-        positions.put(playerId, -7.2, -15);
-        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_WEST");
-        positions.put(playerId, 0.5, -23.2);
-        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_NORTH");
-        positions.put(playerId, 7.8, -15);
-        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_EAST");
-        positions.put(playerId, 0.5, -7.2);
-        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_FINISH");
+        walkGyeongbokLap();
         assertThat(story.get(playerId).currentStep()).isEqualTo("OPEN_MAP");
         progression.openedMap(playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_LOCAL");
@@ -143,19 +134,28 @@ class MainStorySixPhasePostgresTest {
         progression.talkedToKimssafy(playerId);
         profiles.reunion(playerId, new StoryProfileService.ReunionRequest(null, "SECRET_BASE", null, false));
 
-        positions.put(playerId, 0.5, -7.2);
-        assertThatThrownBy(() -> progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_FINISH"))
+        positions.put(playerId, 6.5, -22.6);
+        assertThatThrownBy(() -> progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_GATE_EAST"))
                 .hasMessageContaining("출발점");
-        positions.put(playerId, 20, 20);
-        assertThatThrownBy(() -> progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_START"))
+        // 예전 출발점(광화문광장 안)은 이제 한 바퀴 코스가 아니다
+        positions.put(playerId, 0.5, -7.2);
+        assertThatThrownBy(() -> progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_GATE_WEST"))
                 .hasMessageContaining("출발점");
 
-        positions.put(playerId, 0.5, -7.2);
-        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_START");
-        positions.put(playerId, 0.5, -23.2);
-        assertThatThrownBy(() -> progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_NORTH"))
+        positions.put(playerId, -4.5, -22.6);
+        progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_GATE_WEST");
+        positions.put(playerId, -12.3, -48.2);
+        assertThatThrownBy(() -> progression.advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_NORTHWEST"))
                 .hasMessageContaining("서쪽");
         assertThat(story.get(playerId).currentStep()).isEqualTo("TOUR_GWANGHWAMUN");
+    }
+
+    /** 경복궁 담장 바깥 여섯 지점을 시계방향으로 차례로 밟는다 (서버 GYEONGBOK_LAP 자리 그대로). */
+    private void walkGyeongbokLap() {
+        for (var checkpoint : StoryProgressionService.GYEONGBOK_LAP) {
+            positions.put(playerId, checkpoint.x(), checkpoint.z());
+            progression.advanceGyeongbokLap(playerId, checkpoint.code());
+        }
     }
 
     // Value: protects=players parked on the removed chapter-1 round-trip steps keep progressing; fails_when=a RETURN_* step is left stranded or the arrival reward is paid twice; why_new=S1 removed RETURN_* transitions; seam=none; no_claim=client copy

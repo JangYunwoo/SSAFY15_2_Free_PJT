@@ -939,7 +939,7 @@ const B = {
     const [duckViewX, duckViewZ] = seokchonLakePoint(SEOKCHON_LAKES[1], 0, 1.08);
     world.interactables.push({
       x: l.x + duckViewX, z: l.z + duckViewZ, r: 1.5,
-      label: '러버덕 바라보기', kind: 'dialog', storyEvent: 'RUBBER_DUCK_VIEWED',
+      label: '러버덕 바라보기', kind: 'dialog',
       name: '석촌호수 러버덕', tag: '#F3B51B',
       lines: ['물 위에 커다란 노란 러버덕이 둥둥 떠 있어요.', '복잡한 수수께끼는 잠깐 내려놓고, 오늘 서울 구경은 이 장면으로 마무리해요.'],
     });
