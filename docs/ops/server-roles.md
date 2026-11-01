@@ -44,6 +44,55 @@
 
 지갑 · 원장은 결과 저장 트랜잭션 안의 멱등 키로 한 번만 바뀐다 (기존 구조, 노드 분리로 바뀌지 않음).
 
+### 섬 소유권 · 정상 교체 vs 강제 종료 (14번 T5 · T6)
+
+섬은 방이 하나뿐이고 소켓 경로(`/ws/island`)에 색이 없다 → 경로로 소유자를 못 정한다. 대신 **PostgreSQL advisory lock `island:world`**
+(키 `hashtextextended('island:world', 0)`, `MainJobGate` 와 같은 방식 · 별도 테이블 없음)를 쥔 main 하나만 hello 를 받는다 (`IslandOwnership`).
+
+- 설정 `app.island.owner-lock` (env `ISLAND_OWNER_LOCK`) — **기본 `false`**: 잠금 없이 늘 owner (지금 운영 · 통합 모드 · 로컬 · 테스트 그대로).
+- 켜면: main 기동 때 전용 커넥션(풀에서 하나 고정)으로 1초마다 `pg_try_advisory_lock` 을 시도 (`island-owner` 스레드, 섬 tick 아님).
+  섬은 메모리 값 `owner` 만 읽는다 (섬 잠금 · tick 안 DB 없음).
+- owner 가 아닌 프로세스에 온 hello → `{t:reconnect, in:1000~2000}` + 닫기 `4002 not-owner`. 화면은 백오프로 다시 붙는다 (옛 화면도 같음).
+- drain 시작(`POST /api/internal/v1/drain` 또는 종료 신호): hello 그만 받기 → 섬 사용자 모두에게 `{t:reconnect, in:0~3000}` →
+  보내기 줄 비우기(최대 1초) → **잠금 해제** → 새 색이 1초 안에 잡음. 해제는 reconnect 를 줄에 넣은 뒤다 (`IslandOwnerHandoverTest`).
+- 잠금 커넥션이 끊기면(DB 재시작 · 망) `owner=false` + 모두에게 `reconnect`(1~3초), 다음 시도에 이 프로세스나 다른 색이 다시 잡는다.
+- 메시지로는 소유권 · drain 을 못 바꾼다 (화면이 보낸 `reconnect` · `drain` · `owner` 는 무시, `IslandOwnerHandoverTest` 위조 케이스).
+- 보기: `/actuator/health` 의 role `island.owner`, 내부 `drain/status` · 운영 화면 노드 표의 `islandOwner` · `islandOwnerLock`,
+  지표 `island.owner{color}` (0/1, **main 노드 합 = 1**, 2 면 경보 — 잠금이 켜져 있으면 있을 수 없음. 잠금이 꺼진 채 blue/green 이 겹치면 2 가 정상).
+  DB 에서: `SELECT pid, granted FROM pg_locks WHERE locktype='advisory'`.
+
+**운영에서 켜기 (사람 · 승인, 이 MR 범위 밖)**: main `.env.runtime` 에 `ISLAND_OWNER_LOCK=true` → main 재배포 리허설(운영 사용자 없는 시간)에서
+섬 이동 · 동승 안내 · `island.owner` 가 한 노드만 1 인지 확인. 배포 스크립트(`deploy/`)는 지금 그대로 써도 된다 — 새 색으로 nginx 를 돌린 뒤
+옛 색에 `POST /api/internal/v1/drain` 을 부르는 순서면 된다 (그 전에는 새 색이 owner 가 아니라 섬 hello 를 1~2초 간격으로 돌려보냄 →
+**nginx 전환과 drain 호출 사이가 길면 그만큼 섬 접속이 막힌다**. 전환 직후 바로 drain 을 부르는지 EC2 스크립트에서 확인 필요).
+`ISLAND_RESUME_SECRET` 은 blue/green 같은 값이어야 공개 번호가 이어진다 (운영 env 확인).
+
+| 상황 | 섬 사용자 | 동승 · 운전 교체 · 대기 요청 · 트램 | 보상 · 돈 |
+|---|---|---|---|
+| main 정상 배포 (drain, 잠금 켬) | drain 시작 때 0~3초 흩어 새 색으로, 알림 없음 (공개 번호 · 위치 · 차 그대로). 섬 둘이 동시에 받는 구간 없음 | 끝남 + 안내 "서버가 바뀌어서 차에서 내렸어요" (`welcome.restarted` · `boot`). 빌린 차는 각자 자기 차로 | 영향 없음 (DB) |
+| main 정상 배포 (잠금 끔 = 지금) | nginx 전환 뒤 새 접속은 새 섬, 옛 접속은 옛 컨테이너 종료(`ContextClosedEvent`) 때 `reconnect` → 최대 drain 대기 동안 섬 두 개 | 같음 | 영향 없음 |
+| 짧은 망 끊김 (같은 프로세스, ≤20초) | 같은 번호로 이어짐 | **유지** (T3) | 영향 없음 |
+| 강제 종료 (kill -9 · OOM) | DB 커넥션이 끊겨 잠금이 풀림 → 다른 색이 떠 있으면 그쪽, 없으면 재기동한 프로세스가 잡음. 화면은 백오프(최대 15초) + 기동 시간 뒤 resume | 끝남 + 안내 | 확정 전 판은 DB 에 없음 → 중복 없음. 배낚시 진행 판은 7번 규칙(VOID + 미끼 1개 되돌림, 멱등) |
+
+**강제 종료 뒤 이어지는 것 / 사라지는 것** (숨기지 않는다 — 화면 안내 · 이 표):
+
+| 상태 | 강제 종료 뒤 | 근거 |
+|---|---|---|
+| 공개 번호 (회원) | ✅ 이어짐 | HMAC(`ISLAND_RESUME_SECRET`, blue/green 같은 값 필수) |
+| 공개 번호 (손님) | ✅ `rt` 가 유효하면 | 같음 |
+| 마지막 위치 | ✅ 브라우저가 hello 로 보냄, 섬 지도 안일 때만 | `Island.helloPose` |
+| 내 차 (카드 · 자리) | ✅ hello `vehicle` 다시 verify, 차 자리는 hello `car` | 빌린 차(T2)는 verify 가 `not-owner` → 화면이 자기 차로 |
+| 돈 · 보상 · 경험치 · 출항권 | ✅ DB, 멱등 키 | 기존 |
+| 배낚시 진행 판 · 미끼 | ✅ 정리 (VOID + 미끼 되돌림 한 번) | 7번 작업 규칙 |
+| 채팅 기록 | ✅ DB (`IslandChatHistory`) | 기존 |
+| 동승 · 좌석 · 운전 교체 · `ride.hold` | ❌ 중단 → 안내 | 동승은 DB 에 저장하지 않음 (14번 결정 3) |
+| 대기 중 동승 요청 · 거절 쿨다운 | ❌ 사라짐 | 영향 작음 |
+| 트램 탑승 · NPC 동행 · 대화 hold | ❌ 중단 | NPC 는 다음 접속에서 계획표 자리로 |
+| 자리 비움 💤 · 도배 막기 상태 | ❌ 초기화 | 재기동 직후 몇 초 도배 막기 없음 (감수) |
+
+다른 프로세스로 넘어온 접속: 새 섬은 `welcome.restarted:true` (resume 인데 이 섬에 없던 사람, hello `boot` 가 이 섬과 다름) + 지표
+`island.resume.cross_process`. 같은 섬에서 20초 유예가 지난 경우(boot 같음)는 아님 → 화면 문구 "연결이 오래 끊겨서" 로 구분.
+
 ## 2. 예약 작업 (3단계)
 
 `MainJobGate` — main 이 아니면 안 돌리고, main 이 둘(blue/green 겹침)이어도 PostgreSQL advisory lock(`pg_try_advisory_lock`,
@@ -139,3 +188,4 @@ EC2 4 vCPU · 16GB. PostgreSQL · nginx · LiveKit · 배포 작업(이미지 �
 - [x] `seoulisland-deploy.sh` 역할 노드 배포 연결 — 바뀐 파일로 섬 · 미니게임 · 레이싱 중 필요한 서버만 (결과 문서 표)
 - [x] main `.env.runtime` 에 `APP_ROLES_PEERS` (docker 네트워크 컨테이너 이름)
 - [x] 운영 대시보드에 노드별 역할 · 방 소유 상태 패널
+- [ ] 섬 소유권 잠금 운영 켜기 (`ISLAND_OWNER_LOCK=true`, 14번 T5): main 배포 리허설 · `island.owner` 노드 합 1 확인 · `docker kill` 강제 종료 리허설 (사람 · 승인)
