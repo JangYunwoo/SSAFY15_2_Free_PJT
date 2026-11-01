@@ -186,7 +186,7 @@ export function itemGeometries() {
 export function makeItem(kind) {
   const G = itemGeometries();
   const m = new THREE.Mesh(G[kind], kind === 'boost' ? G.boostMat : vcMat());
-  m.castShadow = kind !== 'boost';
+  m.castShadow = kind !== 'boost' && kind !== 'whirl'; // 소용돌이는 물에 붙은 납작한 무늬
   return m;
 }
 
