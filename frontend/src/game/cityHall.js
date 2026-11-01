@@ -58,6 +58,13 @@ function hipGeo(top) {
   if (!hipCache.has(top)) hipCache.set(top, new THREE.CylinderGeometry(top * Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).toNonIndexed());
   return hipCache.get(top);
 }
+// 모임지붕 한 단의 가로 기와 줄: 높이 비율 f 에서 띠 두께 ROW_H 만큼 · 지붕 면보다 ROW_OUT 만큼 바깥으로
+const ROOF_ROWS = [0.2, 0.42, 0.64], ROW_H = 0.035, ROW_OUT = 0.05, ROW = '#4f4ba6';
+function roofRow(H, f, sx, sz, h, top, y, bz) { // y = 그 단 밑면 높이 · bz = 가운데 z
+  const k = (t) => 1 - (1 - top) * t, f1 = f + ROW_H / h; // 높이 비율 → 밑면 대비 폭
+  const r = Math.round((k(f1) / k(f)) * 1000) / 1000;       // 띠 윗면 / 아랫면 (hipGeo 캐시가 늘지 않게 반올림)
+  H.geom(hipGeo(r), ROW, 0, y + h * f + ROW_H / 2, bz, 0, sx * k(f) + ROW_OUT * 2, ROW_H, sz * k(f) + ROW_OUT * 2);
+}
 // 박공 삼각 벽 (밑변 1 · 높이 1 · 두께 1 · 밑변 가운데가 원점)
 let gableG = null;
 function gableGeo() {
@@ -127,9 +134,11 @@ export function buildCityHall({ M, col, colC, sign, add, tree, world, map, l }) 
   H.box(bw + 0.34, 0.16, bd + 0.34, WHITE, 0, P.wallH + 0.06, bz);
 
   // 보라 기와 모임지붕: 세 단을 겹쳐 쌓아 기와 줄처럼 (아래 단일수록 처마가 넓게)
+  //  단마다 가로 기와 줄: 지붕 면을 따라 조금 튀어나온 얇은 띠 (짙은 보라) · 줄 사이가 기와 한 장 높이
   const roofY = P.wallH + 0.14;
   for (const [sx, sz, h, top, c, y] of [[bw + 1.0, bd + 1.0, 0.55, 0.8, ROOF, roofY], [bw - 0.2, bd - 0.1, 0.5, 0.74, ROOF_DK, roofY + 0.45], [bw - 1.9, bd - 1.2, 0.45, 0.6, ROOF_LT, roofY + 0.88]]) {
     H.geom(hipGeo(top), c, 0, y + h / 2, bz, 0, sx, h, sz);
+    for (const f of ROOF_ROWS) roofRow(H, f, sx, sz, h, top, y, bz);
   }
 
   // 시계탑: 지붕 위 크림 탑 · 돌림띠 · 작은 모임지붕 · 꼭대기 장식 · 앞면 시계 (판은 텍스처 · 바늘은 10시 10분)
@@ -139,9 +148,9 @@ export function buildCityHall({ M, col, colC, sign, add, tree, world, map, l }) 
   H.box(TW.w + 0.2, 0.12, TW.w + 0.2, WHITE, 0, TW.y0 + TW.h, TW.z);
   for (const x of [-1, 1]) for (const z of [-1, 1]) H.box(0.16, TW.h, 0.16, CREAM_LT, x * TW.w / 2, ty, TW.z + z * TW.w / 2);
   H.geom(hipGeo(0.16), ROOF, 0, TW.y0 + TW.h + 0.06 + 0.38, TW.z, 0, TW.w + 0.45, 0.76, TW.w + 0.45);
+  for (const f of [0.22, 0.48]) roofRow(H, f, TW.w + 0.45, TW.w + 0.45, 0.76, 0.16, TW.y0 + TW.h + 0.06, TW.z);
   H.sphere(0.09, GOLD, 0, TW.y0 + TW.h + 0.9, TW.z);
   const front = TW.z + TW.w / 2, cy = ty + 0.02;
-  H.cyl(0.56, 0.56, 0.06, '#5b4a3a', 0, cy, front + 0.02, 24, 1, 1);
   const face = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), toonMat({ map: clockFaceTexture() }));
   face.position.set(0, cy, front + 0.04); hall.add(face);
   for (const [a, len, w] of [[-Math.PI / 3 * 1, 0.24, 0.06], [Math.PI / 3, 0.36, 0.045]]) {
