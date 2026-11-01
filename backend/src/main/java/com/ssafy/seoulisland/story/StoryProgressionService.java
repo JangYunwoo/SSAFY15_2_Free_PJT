@@ -528,13 +528,11 @@ public class StoryProgressionService {
                 p = progress(playerId);
             }
             Instant since = phaseStartedAt(playerId, 1, p.startedAt());
-            // 보리에게 가는 길: 경동시장(농부의마켓)을 발견했거나 이미 배달을 했으면 도착으로 친다
-            if ("RIDE_TO_BORI".equals(p.step())) {
-                boolean found = discovered(playerId, "gyeongdong");
-                if (found || earnedDeliveryBell(playerId, since)) {
-                    arriveBori(playerId, Map.of("verifiedBy", found ? "player_place_discoveries" : "fruit_delivery_reward"));
-                    p = progress(playerId);
-                }
+            // 보리에게 가는 길: 이번 장에서 이미 배달까지 했으면 도착으로 친다 (보리와 대화 · 왕십리 하차는 이벤트로).
+            // 장소 발견은 시각을 보지 않아 다시 시작한 장에서 예전 발견이 통과시키므로 쓰지 않는다.
+            if ("RIDE_TO_BORI".equals(p.step()) && earnedDeliveryBell(playerId, since)) {
+                arriveBori(playerId, Map.of("verifiedBy", "fruit_delivery_reward"));
+                p = progress(playerId);
             }
             if ("TRY_DELIVERY".equals(p.step()) && earnedDeliveryBell(playerId, since)) {
                 completeStep(playerId, 2, "TRY_DELIVERY", Map.of("verifiedBy", "fruit_delivery_reward"));
