@@ -35,17 +35,23 @@ stages:
   variables:
     # 테스트 명령이나 판정 기준을 바꾸면 올려서 이전 통과 기록을 무효로 만든다.
     # 2: 선택했는데 0개 실행이면 실패 (scripts/ci-test-count.sh, run-tests.mjs JUnit 개수 확인).
-    PASS_CACHE_VERSION: "2"
+    # 3: 키에 이미지 · 런타임 · 실행 명령 · main 의 pipeline.yml 을 넣고, 기록된 커밋을 확인한다 (ci-pass-cache.sh).
+    PASS_CACHE_VERSION: "3"
+    # main 의 pipeline 정의가 바뀌면 통과 기록을 다시 쓰지 않는다. 읽지 못하면 캐시를 쓰지 않는다.
+    PASS_CACHE_PIPELINE_REF: main
+    # 기록된 커밋에서 같은 잡이 실제로 성공했는지 GitLab API(CI_JOB_TOKEN)로 확인한다. 확인 못 하면 테스트를 돌린다.
+    PASS_CACHE_API_CHECK: "1"
   before_script:
     - if [ -f scripts/ci-diff-base.sh ]; then TEST_BASE_SHA="$(bash scripts/ci-diff-base.sh)"; export TEST_BASE_SHA; fi
 
 .frontend-test:
   extends: .test
   # Full bookworm image already ships git, so jobs skip apt-get (mirror stalls held the runner for minutes).
-  image: node:22-bookworm
+  # Pinned by digest (docker buildx imagetools inspect node:22-bookworm); a new digest changes the pass-cache key.
+  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
   variables:
     # Some frontend tests read backend SQL, YAML and Java files directly.
-    PASS_INPUTS: "frontend shared assets backend"
+    PASS_INPUTS: "frontend shared assets backend scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/test-parallel.mjs"
     npm_config_cache: "$CI_PROJECT_DIR/.npm"
     TEST_CONCURRENCY: "2"
     TEST_TIMEOUT_MS: "120000"
@@ -53,7 +59,8 @@ stages:
     - key:
         files:
           - frontend/package-lock.json
-        prefix: npm-v1
+        # Image digest prefix: a new Node image does not reuse modules cached by another.
+        prefix: npm-v1-18a6d90fd605
       when: always
       policy: pull-push
       paths:
@@ -64,7 +71,8 @@ stages:
         - .ci-passed
   before_script:
     - !reference [.test, before_script]
-    # 이미 통과한 입력이면 npm ci 전에 끝낸다.
+    # 이미 통과한 입력이면 npm ci 전에 끝낸다. 실행 명령도 키에 들어간다.
+    - export PASS_CACHE_EXTRA="node scripts/run-tests.mjs $TEST_MODE all"
     - if [ -f scripts/ci-pass-cache.sh ] && bash scripts/ci-pass-cache.sh check "$CI_JOB_NAME" $PASS_INPUTS; then exit 0; fi
     # clean-checkout asset tests and the affected-test selector both inspect Git.
     - cd frontend
@@ -72,25 +80,29 @@ stages:
 
 backend-test:
   extends: .test
-  # Same Temurin 21 JDK plus git, so the affected-test selector never waits on apt mirrors.
-  image: gradle:9.1.0-jdk21-noble
-  # The full suite (build dependency changes or `full-tests`) can exceed the shared 20-minute limit.
+  # Same Temurin 21 JDK plus git, so the affected-test selector never waits on apt mirrors. Pinned by digest.
+  image: gradle:9.1.0-jdk21-noble@sha256:db12d4789367d4676ef3d8aa672685e0e451705776b53f7d81c953fba3b1d55b
+  # The full suite (build dependency changes or `full-tests`) is split in two shards (scripts/backend-test-shard.sh)
+  # so each stays under 30 minutes. Other plans run whole on shard 1; shard 2 exits in seconds.
+  # Job instances are named "backend-test 1/2" and "backend-test 2/2".
+  parallel: 2
   timeout: 30m
   variables:
-    PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-test-count.sh"
+    PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-test-count.sh scripts/backend-test-shard.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/backend-test-hubs.txt"
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   cache:
     - key:
         files:
           - backend/gradle/wrapper/gradle-wrapper.properties
           - backend/build.gradle
-        prefix: gradle-v1
+        prefix: gradle-v1-db12d4789367
       when: always
       policy: pull-push
       paths:
         - .gradle/wrapper
         - .gradle/caches
-    - key: passed-$CI_JOB_NAME-mr$CI_MERGE_REQUEST_IID
+    # Cache keys cannot hold "/", so the shard index replaces the job instance name.
+    - key: passed-backend-test-$CI_NODE_INDEX-mr$CI_MERGE_REQUEST_IID
       when: on_success
       paths:
         - .ci-passed
@@ -117,17 +129,29 @@ backend-test:
         - scripts/test-ci-diff-base.sh
         - scripts/ci-pass-cache.sh
         - scripts/test-ci-pass-cache.sh
+        - scripts/backend-test-shard.sh
         - .gitlab-ci.yml
         - .gitlab/ci/**/*
   script:
-    - if [ -f scripts/ci-pass-cache.sh ] && bash scripts/ci-pass-cache.sh check "$CI_JOB_NAME" $PASS_INPUTS; then exit 0; fi
+    - PASS_JOB="backend-test-$CI_NODE_INDEX"
+    - export PASS_CACHE_EXTRA="bash scripts/run-backend-tests.sh $TEST_MODE --shard $CI_NODE_INDEX/$CI_NODE_TOTAL"
+    - if [ -f scripts/ci-pass-cache.sh ] && bash scripts/ci-pass-cache.sh check "$PASS_JOB" $PASS_INPUTS; then exit 0; fi
     - chmod +x backend/gradlew scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/test-backend-test-plan.sh
-    - bash scripts/test-backend-test-plan.sh
-    - if [ -f scripts/test-ci-diff-base.sh ]; then bash scripts/test-ci-diff-base.sh; fi
-    - if [ -f scripts/test-ci-pass-cache.sh ]; then bash scripts/test-ci-pass-cache.sh; fi
-    - if [ -f scripts/test-ci-test-count.sh ]; then bash scripts/test-ci-test-count.sh; fi
-    - bash scripts/run-backend-tests.sh "$TEST_MODE"
-    - if [ -f scripts/ci-pass-cache.sh ]; then bash scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
+    # Selector and CI-script self-tests run once, on shard 1.
+    - if [ "$CI_NODE_INDEX" = 1 ]; then bash scripts/test-backend-test-plan.sh; fi
+    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-ci-diff-base.sh ]; then bash scripts/test-ci-diff-base.sh; fi
+    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-ci-pass-cache.sh ]; then bash scripts/test-ci-pass-cache.sh; fi
+    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-ci-test-count.sh ]; then bash scripts/test-ci-test-count.sh; fi
+    # Older branches have no --shard: shard 1 runs their whole plan and shard 2 has nothing to do.
+    - |
+      if grep -q -- '--shard' scripts/run-backend-tests.sh; then
+        bash scripts/run-backend-tests.sh "$TEST_MODE" --shard "$CI_NODE_INDEX/$CI_NODE_TOTAL"
+      elif [ "$CI_NODE_INDEX" = 1 ]; then
+        bash scripts/run-backend-tests.sh "$TEST_MODE"
+      else
+        echo "This branch's run-backend-tests.sh has no --shard; shard 1 runs its plan."
+      fi
+    - if [ -f scripts/ci-pass-cache.sh ]; then bash scripts/ci-pass-cache.sh mark "$PASS_JOB" $PASS_INPUTS; fi
   artifacts:
     when: always
     expire_in: 1 week
@@ -172,7 +196,7 @@ frontend-test:
 # 공개 어종 2D · 물고기 GLB 파싱/크기 예산 · 시간당 기대 수익 시뮬레이션. 관련 파일이 바뀐 MR 에서만.
 fish-catalog-check:
   extends: .test
-  image: node:22-bookworm
+  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
   timeout: 5m
   cache: []
   rules:
@@ -195,7 +219,7 @@ fish-catalog-check:
 # 판정 실패 줄(FAIL ...)은 잡 로그에, 전체 결과 표는 economy-sim.md 아티팩트에 남는다.
 economy-sim-check:
   extends: .test
-  image: node:22-bookworm
+  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
   timeout: 5m
   allow_failure: true
   variables:

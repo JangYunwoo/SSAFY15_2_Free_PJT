@@ -3,6 +3,13 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mode="${1:-related}"
+# --shard i/n: a `full` plan runs only shard i of the test classes (scripts/backend-test-shard.sh).
+# Any other plan runs whole on shard 1, and the other shards have nothing to do.
+shard=""
+if [[ "${2:-}" == --shard ]]; then
+  shard="${3:-}"
+  [[ "$shard" =~ ^[0-9]+/[0-9]+$ ]] || { echo "Usage: $0 [related|full] [--shard i/n]" >&2; exit 2; }
+fi
 results="$root/backend/build/test-results/test"
 report_dir="${CI_REPORT_DIR:-$root/ci-report}"
 started=$SECONDS
@@ -14,7 +21,7 @@ test_task=(test)
 case "$mode" in
   full) plan=(full) ;;
   related) mapfile -t plan < <("$root/scripts/backend-test-plan.sh") ;;
-  *) echo "Usage: $0 [related|full]" >&2; exit 2 ;;
+  *) echo "Usage: $0 [related|full] [--shard i/n]" >&2; exit 2 ;;
 esac
 
 json_list() {
@@ -27,8 +34,8 @@ json_list() {
 write_report() {
   local reason="$1" executed="$2" skipped="$3" failed="$4"
   mkdir -p "$report_dir"
-  printf '{"plan":"%s","patterns":%s,"deferredPostgres":%s,"reason":"%s","executed":%s,"skipped":%s,"failed":%s,"seconds":%s}\n' \
-    "${plan[0]}" "$(json_list "${selected_patterns[@]}")" "$(json_list "${deferred[@]}")" \
+  printf '{"plan":"%s","shard":"%s","patterns":%s,"deferredPostgres":%s,"reason":"%s","executed":%s,"skipped":%s,"failed":%s,"seconds":%s}\n' \
+    "${plan[0]}" "$shard" "$(json_list "${selected_patterns[@]}")" "$(json_list "${deferred[@]}")" \
     "${reason//\"/\\\"}" "$executed" "$skipped" "$failed" "$((SECONDS - started))" > "$report_dir/backend.json"
 }
 
@@ -54,6 +61,12 @@ run_gradle() {
 
 selected_patterns=()
 deferred=()
+
+if [[ -n "$shard" && "${plan[0]}" != full && "${shard%%/*}" != 1 ]]; then
+  echo "Backend plan is '${plan[0]}', which runs whole on shard 1; nothing to do on shard $shard."
+  write_report "plan '${plan[0]}' runs on shard 1 only" 0 0 0
+  exit 0
+fi
 
 case "${plan[0]}" in
   none)
@@ -82,8 +95,21 @@ case "${plan[0]}" in
     run_gradle "changed files map to selected tests" "${args[@]}"
     ;;
   full)
-    echo "Running full backend suite."
-    run_gradle "full suite" --build-cache --no-daemon --max-workers=2 "${test_task[@]}"
+    if [[ -z "$shard" ]]; then
+      echo "Running full backend suite."
+      run_gradle "full suite" --build-cache --no-daemon --max-workers=2 "${test_task[@]}"
+    else
+      mapfile -t selected_patterns < <(bash "$root/scripts/backend-test-shard.sh" "$shard")
+      if (( ${#selected_patterns[@]} == 0 )); then
+        echo "Backend shard $shard has no test classes." >&2
+        write_report "shard $shard has no test classes" 0 0 0
+        exit 1
+      fi
+      args=(--build-cache --no-daemon --max-workers=1 "${test_task[@]}")
+      for pattern in "${selected_patterns[@]}"; do args+=(--tests "$pattern"); done
+      echo "Running full backend suite, shard $shard: ${#selected_patterns[@]} test classes."
+      run_gradle "full suite shard $shard" "${args[@]}"
+    fi
     ;;
   *)
     echo "Unknown backend test plan: ${plan[*]}" >&2

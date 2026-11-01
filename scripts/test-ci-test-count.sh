@@ -90,4 +90,36 @@ FAKE_PLAN="tests com.x.APostgresTest com.x.BTest" FAKE_TESTS=1 expect_exit 0 run
 grep -q -- '--tests com.x.BTest' "$repo/gradle-args" || fail "mixed plan must pass BTest"
 ! grep -q 'APostgresTest' "$repo/gradle-args" || fail "mixed plan must not pass the postgres class to test"
 
+# Shards: 5 classes (+1 postgres, +1 helper without tests) split in 2 never overlap and together cover every class.
+shard="$here/backend-test-shard.sh"
+fake_tests="$work/fake-tests"
+mkdir -p "$fake_tests/com/x" "$fake_tests/com/y"
+for name in com/x/ATest com/x/BTest com/x/CTest com/y/DTest com/y/ETest com/y/FPostgresTest; do
+  printf 'class T {\n  @Test void t() {}\n}\n' > "$fake_tests/$name.java"
+done
+printf 'class Helper {}\n' > "$fake_tests/com/x/Helper.java"
+one="$(BACKEND_TEST_ROOT="$fake_tests" bash "$shard" 1/2)"
+two="$(BACKEND_TEST_ROOT="$fake_tests" bash "$shard" 2/2)"
+[[ -z "$(comm -12 <(sort <<< "$one") <(sort <<< "$two"))" ]] || fail "shards overlap: $one / $two"
+[[ "$(sort <<< "$one"$'\n'"$two")" == $'com.x.ATest\ncom.x.BTest\ncom.x.CTest\ncom.y.DTest\ncom.y.ETest' ]] || fail "shards do not cover all classes: $one / $two"
+[[ "$(BACKEND_TEST_ROOT="$fake_tests" bash "$shard" 1/1 | wc -l)" -eq 5 ]] || fail "1/1 must hold every class"
+expect_exit 2 bash "$shard" 3/2
+expect_exit 2 bash "$shard" 0/2
+expect_exit 2 bash "$shard" two
+
+# run-backend-tests.sh --shard: `full` runs only its shard; other plans run whole on shard 1, nothing on shard 2.
+cp "$shard" "$repo/scripts/"
+mkdir -p "$repo/backend/src/test/java" && cp -r "$fake_tests/com" "$repo/backend/src/test/java/"
+FAKE_PLAN="full" FAKE_TESTS=1 expect_exit 0 run full --shard 2/2
+grep -q -- '--max-workers=1' "$repo/gradle-args" || fail "a full shard runs with one worker"
+for class in $two; do grep -q -- "--tests $class" "$repo/gradle-args" || fail "shard 2 must pass $class"; done
+for class in $one; do ! grep -q -- "--tests $class" "$repo/gradle-args" || fail "shard 2 must not pass $class"; done
+rm -f "$repo/gradle-args"
+FAKE_PLAN="tests com.x.ATest" expect_exit 0 run related --shard 2/2
+[[ ! -f "$repo/gradle-args" ]] || fail "a related plan must not run on shard 2"
+grep -q '"shard":"2/2".*"reason":"plan .tests. runs on shard 1 only"' <<< "$(report)" || fail "shard 2 report: $(report)"
+FAKE_PLAN="tests com.x.ATest" FAKE_TESTS=1 expect_exit 0 run related --shard 1/2
+grep -q -- '--tests com.x.ATest' "$repo/gradle-args" || fail "a related plan runs whole on shard 1"
+expect_exit 2 run related --shard bogus
+
 echo "ci test count checks passed"
