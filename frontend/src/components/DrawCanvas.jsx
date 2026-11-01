@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BACK_LABEL, FRONT_GUIDE_TEXT, FRONT_LABEL, GUIDE_TEXT, guideRect, inkBounds, isTooSmall } from './drawGuide.js';
+import { BACK_LABEL, FRONT_GUIDE_TEXT, FRONT_LABEL, GUIDE_TEXT, guideRect, guideText, inkBounds, isTooSmall, RIDE_GUIDE_TEXT } from './drawGuide.js';
 
 // ============================================================
 //  내 차 그리기 판
@@ -25,6 +25,9 @@ const HEADLIGHT = { cx: 124, cy: 286, r: 9 };   // 실루엣 앞(왼쪽) 끝의 
 const CAR_WINDOWS = 'M272 250 L326 202 Q336 194 352 194 L430 194 L430 250 Z M446 194 L516 194 Q534 194 546 208 L586 250 L446 250 Z';
 // 앞모습 밑그림: 동그란 몸 + 귀 두 개 + 눈 (가운데 정사각 192~576 × 64~448 안)
 const FRONT_BODY = 'M384 168 C470 168 530 236 530 318 C530 396 466 440 384 440 C302 440 238 396 238 318 C238 236 298 168 384 168 Z';
+// 탈것(동물) 옆모습 밑그림: 머리가 왼쪽 · 네 다리 (박스 77~691 × 115~397 안)
+const RIDE_BODY = 'M150 214 Q132 166 168 140 L196 124 Q214 118 226 134 L262 196 Q300 214 360 214 L560 214 Q626 214 640 262 L668 230 Q684 222 680 246 L652 292 Q640 316 616 322 L616 392 L590 392 L584 324 L404 324 L398 392 L372 392 L366 322 Q300 310 268 280 L224 236 Q190 252 164 240 Z';
+const RIDE_SADDLE = 'M396 214 Q440 186 490 214 Z';
 const FRONT_EARS = 'M300 196 L272 84 L338 176 Z M468 196 L496 84 L430 176 Z';
 
 const curve = (count, point) => Array.from({ length: count + 1 }, (_, i) => point((i / count) * Math.PI * 2));
@@ -58,7 +61,8 @@ function doodleStrokes(kind, w, h, color, px) {
   return [];
 }
 
-export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, label = '자동차', view = 'side', toolsTo, active = true, square = false }) {
+export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, label = '자동차', view = 'side', toolsTo, active = true, square = false, subject = 'car' }) {
+  const ride = subject === 'ride';
   const w = square ? H : W, h = H;
   const G = square ? SQUARE_GUIDE : GUIDES[view] ?? GUIDES.side;
   const front = vehicleGuide && view === 'front';
@@ -196,6 +200,7 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
   const tip = (
     <p className="draw-tip" id={tipId}>
       {front ? <>{FRONT_GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이에요. 그림을 둥글게 부풀려 3D 로 만들고, 뒤쪽은 그림 색으로 칠해요. 바탕은 흰색으로 두세요.</>
+        : vehicleGuide && ride ? <>{RIDE_GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이고, <b>왼쪽이 머리</b>예요. 바탕은 흰색으로 두세요.</>
         : vehicleGuide ? <>{GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이고, <b>왼쪽이 차 앞</b>이에요. 바탕은 흰색으로 두세요.</> : <>판 가운데 <b>점선 상자</b> 안에 {label}을 자유롭게 그려 주세요. 바탕은 흰색으로 두세요.</>}
     </p>
   );
@@ -240,10 +245,12 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
           className={`draw-guide${down || count ? ' faded' : ''}`} viewBox={`0 0 ${w} ${h}`}
           aria-hidden="true" data-testid="draw-guide"
         >
-          <text x={w / 2} y={Math.max(24, G.y - 22)} textAnchor="middle" className="draw-guide-text">{front ? FRONT_GUIDE_TEXT : vehicleGuide ? GUIDE_TEXT : '점선 상자 안에 자유롭게 그려 주세요.'}</text>
+          <text x={w / 2} y={Math.max(24, G.y - 22)} textAnchor="middle" className="draw-guide-text">{vehicleGuide ? guideText(subject, front ? 'front' : 'side') : '점선 상자 안에 자유롭게 그려 주세요.'}</text>
           {front && <><path d={FRONT_BODY} className="draw-guide-car" /><path d={FRONT_EARS} className="draw-guide-car" />
           <circle cx="342" cy="300" r="12" className="draw-guide-glass" /><circle cx="426" cy="300" r="12" className="draw-guide-glass" /></>}
-          {vehicleGuide && !front && <><path d={CAR_BODY} className="draw-guide-car" />
+          {vehicleGuide && !front && ride && <><path d={RIDE_BODY} className="draw-guide-car" data-subject="ride" /><path d={RIDE_SADDLE} className="draw-guide-glass" />
+          <circle cx="186" cy="160" r="8" className="draw-guide-light" /></>}
+          {vehicleGuide && !front && !ride && <><path d={CAR_BODY} className="draw-guide-car" data-subject="car" />
           <path d={CAR_WINDOWS} className="draw-guide-glass" />
           <circle cx="214" cy="338" r="40" className="draw-guide-car" />
           <circle cx="566" cy="338" r="40" className="draw-guide-car" />

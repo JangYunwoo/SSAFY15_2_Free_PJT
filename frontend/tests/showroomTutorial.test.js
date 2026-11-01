@@ -44,10 +44,12 @@ test('저장소를 못 쓰면 자동 반복 노출 없이 실패한다', () => {
   assert.equal(markTutorialSeen(broken), false);
 });
 
-test('안내는 G 키 차고의 세 기능과 다시 보기를 설명한다', () => {
+// Value: protects=1101 #18 — the tutorial only names the two remaining garage tabs; fails_when=it still points players at removed 꾸미기/성능 상점 tabs; why_new=tabs removed; seam=none; no_claim=modal focus
+test('안내는 그리기 · 내 차 두 탭과 등급별 5대 · 다시 보기를 설명한다', () => {
   const steps = tutorialSteps();
-  assert.deepEqual(steps.map((step) => step.id), ['garage', 'choose', 'customize', 'performance']);
-  const content = steps.flatMap((step) => [step.title, ...step.lines]).join('\n');
-  for (const phrase of ['내 차', '꾸미기', '성능 상점', 'G 키', 'V 키', 'E 키', '매장 안내']) assert.match(content, new RegExp(phrase));
-  for (const removed of ['새 차 만들기', 'AI로 새 자동차', '그린 탈것']) assert.doesNotMatch(content, new RegExp(removed));
+  assert.deepEqual(steps.map((step) => step.id), ['garage', 'choose']);
+  const content = steps.flatMap((step) => [step.title, ...step.lines]).join('
+');
+  for (const phrase of ['그리기', '내 차', '자동차', '탈것', '5대', 'G 키', 'V 키', 'E 키', '매장 안내']) assert.match(content, new RegExp(phrase));
+  for (const removed of ['꾸미기', '성능 상점', 'AI로 새 자동차']) assert.doesNotMatch(content, new RegExp(removed));
 });
