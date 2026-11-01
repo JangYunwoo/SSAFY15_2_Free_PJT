@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { toonMat } from './toon.js';
 import { Merger, vcMat } from './city.js';
-import { brickPaveTexture } from './textures.js';
+import { brickPaveTexture, GROUND } from './textures.js';
 import { benchGeo, benchSpot } from './props.js';
 import { gardenFountain, gardenShapes } from './roseGarden.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
@@ -34,6 +34,7 @@ export const plazaLayout = (hd) => {
     // 섬 나무 (world.treeList · 길가 나무와 같은 모델 · 크기 0.9 = 길가 나무 0.8~1.25 가운데쯤) · 큰길 차도에서 TREE_ROAD_CLEAR 넘게
     trees: [[-5.6, N + 1.3, 'pine'], [-2.75, N + 1.3, 'round'], [2.75, N + 1.3, 'round'], [5.6, N + 1.3, 'pine']],
     treeSize: 0.9,
+    pit: 1.2,                                             // 나무 구덩이 (정사각형 한 변 · 잔디 + 사방 낮은 펜스)
     // 아치 돌다리: 가운데가 rise 만큼 높은 완만한 아치 (사람 키 1.35 의 22%) · 양 끝은 땅 높이
     bridge: { hw: 1.8, z0: hd - 0.2, z1: hd + 3.2, rise: 0.3, seg: 8 },
     // 물길 앞(철길 쪽) 벽돌 보도 (덤불 담장 안쪽 전부 · 2.2칸: 가로등 뒤로 두 사람이 나란히 지나감) · 철길 쪽 덤불 담장 (광장 담장과 같은 잎 · 같은 높이 · 다리 · 청계 보행교 앞은 틈)
@@ -87,14 +88,16 @@ export function northStripGeo(x0, x1, edge, z1) {
   return g;
 }
 // 율곡로 쪽 벽돌 띠 (시청 앞마당 · 광화문광장과 같은 벽돌 · 줄눈이 부지 끝에서 이어지게 uv 1 = 1칸)
-export function brickNorthStrip(add, x0, x1, edge, z1) {
+//  ux · vz: 벽돌 무늬 기준점 (옆 바닥과 줄눈을 맞출 때 · 기본은 이 띠의 서쪽 끝 · 남쪽 끝)
+export function brickNorthStrip(add, x0, x1, edge, z1, ux = x0, vz = z1) {
   const g = northStripGeo(x0, x1, edge, z1), pos = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) - x0, z1 - pos.getZ(i));
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) - ux, vz - pos.getZ(i));
   const m = new THREE.Mesh(g, toonMat({ map: brickPaveTexture() })); m.receiveShadow = true; add(m);
 }
 
-export function brickFloor(add, x0, x1, z0, z1) {
-  const tex = brickPaveTexture(); tex.repeat.set(x1 - x0, z1 - z0);
+//  ux · vz: 벽돌 무늬 기준점 (u = x − ux · v = vz − z) — 옆 바닥과 줄눈을 맞출 때 · 기본은 이 판의 서쪽 끝 · 남쪽 끝
+export function brickFloor(add, x0, x1, z0, z1, ux = x0, vz = z1) {
+  const tex = brickPaveTexture(); tex.repeat.set(x1 - x0, z1 - z0); tex.offset.set(x0 - ux, vz - z1);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.ceil(x1 - x0), Math.ceil(z1 - z0)), toonMat({ map: tex }));
   m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.03, (z0 + z1) / 2); m.receiveShadow = true; add(m);
 }
@@ -173,17 +176,40 @@ export function bedFence(M, x, z0, z1) {
   for (const y of [0.08, 0.22]) M.box(0.02, 0.025, z1 - z0, '#3a2f2c', x, y, (z0 + z1) / 2);
 }
 
+// 가로수 구덩이: 벽돌 바닥 위 정사각형 잔디(한 변 a) · 둘레 돌 턱 · 사방 낮은 철 펜스 (모서리 기둥 + 창살 + 위아래 가로대 · 꽃밭 울타리와 같은 색)
+function treePit(M, x, z, a) {
+  const h = a / 2, IRON = '#3a2f2c';
+  M.box(a, 0.02, a, GROUND.grass, x, 0.04, z);
+  for (const s of [-1, 1]) { M.box(a + 0.08, 0.06, 0.06, '#cfc6b6', x, 0.05, z + s * h); M.box(0.06, 0.06, a, '#cfc6b6', x + s * h, 0.05, z); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) M.box(0.05, 0.36, 0.05, IRON, x + sx * h, 0.18, z + sz * h); // 모서리 기둥
+  for (const [ax, az, along] of [[0, -h, 'x'], [0, h, 'x'], [-h, 0, 'z'], [h, 0, 'z']]) {
+    for (const y of [0.12, 0.3]) M.box(along === 'x' ? a : 0.025, 0.025, along === 'x' ? 0.025 : a, IRON, x + ax, y, z + az); // 가로대
+    for (let t = -h + 0.15; t < h - 0.05; t += 0.15) M.box(0.02, 0.26, 0.02, IRON, x + (along === 'x' ? t : ax), 0.17, z + (along === 'x' ? az : t)); // 창살
+  }
+}
+
 export function buildGwanghwamunPlaza(ctx) {
   const { M, col, colC, sign, tree, add, world, l } = ctx;
   const { hw, hd } = l, P = plazaLayout(hd), { bank, yard } = P, N = -hd;
   const leaves = []; // 잎 덩어리 (덤불 담장 · 꽃 덤불) → 끝에서 인스턴싱 한 번
-  // 바닥: 부지는 잔디 칸 그대로 · 가운데 벽돌 마당 · 북쪽 입구 길 · 남쪽 둑 산책 띠
+  // 바닥: 가운데 벽돌 마당 · 북쪽 담장 밖 나무 줄 마당 (율곡로 연석까지 · 나무는 벽돌 위 가로수) · 남쪽 둑 산책 띠
+  //  북쪽은 마당과 줄눈이 이어지게 무늬 기준점을 마당에 맞춤 (2026-11-01: 예전엔 입구 길만 벽돌 · 나무 줄은 잔디)
   brickFloor(add, -yard.hx, yard.hx, yard.z0, yard.z1);
-  brickFloor(add, -P.northGate, P.northGate, N, yard.z0);
+  brickFloor(add, -hw, hw, N, yard.z0, -yard.hx, yard.z1);
+  brickNorthStrip(add, -hw, hw, (x) => yulgokEdgeZ(l.x + x) - l.z, N, -yard.hx, yard.z1);
+  for (let x = -hw + 0.5; x <= hw; x += 1) for (let z = N - 0.3; z < P.northWall.z0; z += 1) {
+    const c = { x: l.x + x, z: l.z + z, r: 0.75 }; // 벽돌 위에 덤불 · 꽃이 흩뿌려지지 않게 (나무 줄은 P.trees 그대로)
+    (world.propClear ||= []).push(c); (world.flowerClear ||= []).push(c);
+  }
   brickFloor(add, -hw, bank.east, bank.z0, bank.z1);
 
   // 북쪽 끝 나무 줄: 길가 나무와 같은 섬 나무 (world.treeList · 같은 모델 · 같은 크기 · 그림자 · 멀면 줄인 모델)
-  for (const [x, z, kind] of P.trees) tree(x, z, kind, P.treeSize);
+  //  벽돌 위 가로수처럼: 나무마다 정사각형 잔디 구덩이 + 사방 낮은 철 펜스 (펜스는 막힘)
+  for (const [x, z, kind] of P.trees) {
+    tree(x, z, kind, P.treeSize);
+    treePit(M, x, z, P.pit);
+    const h = P.pit / 2 + 0.03; col(x - h, x + h, z - h, z + h);
+  }
 
   // 덤불 담장: 북쪽 (가운데 입구) · 양옆 (북쪽 담장부터 남쪽 끝까지) · 남쪽 (카메라 쪽이라 낮게 · 가운데 길)
   const { northWall: NW, sideX: [sx0, sx1] } = P;

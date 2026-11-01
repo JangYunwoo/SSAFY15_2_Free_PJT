@@ -82,3 +82,12 @@ test('시청 · 광화문광장 · 청계광장 북쪽 끝과 율곡로 연석 �
   const hall = readFileSync(new URL('../src/game/cityHall.js', import.meta.url), 'utf8');
   assert.match(hall, /brickNorthStrip\(add, -hw, hw, roadZ, -hd\)/, '시청 북쪽 벽돌 띠');
 });
+
+test('광화문광장 북쪽 나무 줄 마당도 율곡로 연석까지 벽돌 · 나무마다 정사각형 잔디 구덩이 + 펜스', () => {
+  const src = readFileSync(new URL('../src/game/gwanghwamunPlaza.js', import.meta.url), 'utf8');
+  assert.match(src, /brickFloor\(add, -hw, hw, N, yard\.z0, -yard\.hx, yard\.z1\)/, '북쪽 담장 밖 전체 벽돌 (마당과 줄눈 맞춤)');
+  assert.match(src, /brickNorthStrip\(add, -hw, hw, \(x\) => yulgokEdgeZ/, '율곡로 연석까지');
+  assert.match(src, /treePit\(M, x, z, P\.pit\)/, '나무 구덩이');
+  const P = plazaLayout(site('gwanghwamun').hd);
+  for (const [x, z] of P.trees) assert.ok(z - P.pit / 2 > -site('gwanghwamun').hd - 0.4 && z + P.pit / 2 < P.northWall.z0, `나무 ${x} 구덩이는 연석 · 북쪽 담장 사이`);
+});
