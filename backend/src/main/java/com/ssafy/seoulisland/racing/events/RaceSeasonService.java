@@ -16,7 +16,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ssafy.seoulisland.admin.AdminAuditLog;
-import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.kart.KartTracks;
@@ -38,27 +37,19 @@ public class RaceSeasonService {
     private final JdbcClient db;
     private final JsonMapper json;
     private final TransactionTemplate tx;
-    private final AdminGuard admins;
     private final AdminAuditLog audit;
 
-    public RaceSeasonService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager, AdminGuard admins,
-            AdminAuditLog audit) {
+    public RaceSeasonService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager, AdminAuditLog audit) {
         this.db = db;
         this.json = json;
         this.tx = new TransactionTemplate(txManager);
-        this.admins = admins;
         this.audit = audit;
-    }
-
-    void requireAdmin(UUID accountId) {
-        admins.require(accountId);
     }
 
     public record CreateSeason(String code, String name, List<String> tracks, String badgeCode, String badgeLabel, String badgeEmoji, Integer rewardTop) {
     }
 
     public Map<String, Object> create(UUID accountId, CreateSeason c) {
-        requireAdmin(accountId);
         boolean ok = c != null && c.code() != null && CODE.matcher(c.code()).matches() && c.name() != null && !c.name().isBlank() && c.name().length() <= 40
                 && c.tracks() != null && !c.tracks().isEmpty() && c.tracks().stream().allMatch(t -> KartTracks.get(t) != null)
                 && c.badgeCode() != null && CODE.matcher(c.badgeCode()).matches() && c.badgeLabel() != null && !c.badgeLabel().isBlank() && c.badgeLabel().length() <= 20
@@ -78,7 +69,6 @@ public class RaceSeasonService {
     }
 
     public Map<String, Object> activate(UUID accountId, UUID id) {
-        requireAdmin(accountId);
         try {
             tx.executeWithoutResult(status -> {
                 int n = db.sql("UPDATE race_seasons SET status='ACTIVE', started_at=COALESCE(started_at, now()) WHERE id=? AND status='SCHEDULED'").param(id).update();
@@ -93,7 +83,6 @@ public class RaceSeasonService {
 
     /** 끝내기: 최종 순위 찍기 + 상위 N 배지 + ENDED. 이미 끝났으면 409. */
     public Map<String, Object> end(UUID accountId, UUID id) {
-        requireAdmin(accountId);
         tx.execute(status -> {
             var s = db.sql("SELECT status, started_at, tracks::text, badge_code, badge_label, badge_emoji, reward_top FROM race_seasons WHERE id=? FOR UPDATE").param(id)
                     .query((rs, i) -> new Object[] {rs.getString(1), rs.getObject(2, java.time.OffsetDateTime.class), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getInt(7)})

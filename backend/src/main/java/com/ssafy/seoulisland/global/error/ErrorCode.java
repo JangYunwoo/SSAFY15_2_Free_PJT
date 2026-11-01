@@ -38,6 +38,9 @@ public enum ErrorCode {
     /** 업로드 파일이 없음·남의 것·finalize(CLEAN) 전. 존재 여부를 드러내지 않으려 404 (차량 꾸미기) */
     FILE_NOT_OWNED(HttpStatus.NOT_FOUND, "파일을 찾을 수 없습니다."),
 
+    /* 405 — 주소는 있지만 그 요청 방식(GET · POST ...)은 없음. 예전에는 500 으로 나갔다 */
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
+
     /* 409 — 현재 상태 충돌 */
     ALREADY_CLAIMED(HttpStatus.CONFLICT, "이미 처리된 요청입니다."),
     ALREADY_PURCHASED(HttpStatus.CONFLICT, "이미 저장한 결과입니다."),

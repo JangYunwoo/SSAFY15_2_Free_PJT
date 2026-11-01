@@ -67,10 +67,6 @@ public class MarketService {
         return db.sql("SELECT id FROM players WHERE account_id=?"+(lock?" FOR NO KEY UPDATE":""))
             .param(account).query(UUID.class).optional().orElseThrow(()->new ApiProblem(401,"AUTH_REQUIRED","플레이어를 찾을 수 없습니다."));
     }
-    private void admin(UUID account) {
-        if (!admins.isActiveAdmin(account))
-            throw new ApiProblem(403,"ADMIN_REQUIRED","관리자 권한이 필요합니다.");
-    }
     private Map<String,Object> view(Map<String,Object> raw) {
         Map<String,Object> result=new LinkedHashMap<>();
         raw.forEach((key,value)-> {
@@ -478,7 +474,7 @@ public class MarketService {
     }
     @Transactional
     public Result provision(UUID account,UUID owner,String templateId,String key) {
-        admin(account); UUID actor=player(account,true);
+        UUID actor=player(account,true);
         return operations.execute(actor,"MARKET_PROVISION",key,owner+":"+templateId,201,op->{
             row("SELECT id FROM players WHERE id=?",owner);
             var template=row("SELECT id,category,slot FROM design_templates WHERE id=? AND enabled=true",templateId);
@@ -512,16 +508,16 @@ public class MarketService {
         });
     }
     public Object reports(UUID account,String after,int size) {
-        admin(account); var args=new ArrayList<Object>(); String filter=cursor(after,"r",args,size); args.add(size+1);
+        var args=new ArrayList<Object>(); String filter=cursor(after,"r",args,size); args.add(size+1);
         return page(rows("SELECT r.* FROM content_reports r WHERE true"+filter+" ORDER BY r.created_at DESC,r.id DESC LIMIT ?",args.toArray()),size);
     }
     public Object reviewQueue(UUID account,String after,int size) {
-        admin(account); var args=new ArrayList<Object>(); String filter=cursor(after,"v",args,size); args.add(size+1);
+        var args=new ArrayList<Object>(); String filter=cursor(after,"v",args,size); args.add(size+1);
         return page(rows(VERSION_SELECT+" WHERE v.moderation_status='PENDING_REVIEW'"+filter+" ORDER BY v.created_at DESC,v.id DESC LIMIT ?",args.toArray()),size);
     }
     @Transactional
     public Result moderate(UUID account,UUID versionId,Moderate input,String key) {
-        admin(account); UUID actor=player(account,true);
+        UUID actor=player(account,true);
         return operations.execute(actor,"MARKET_MODERATE",key,versionId+":"+json.writeValueAsString(input),200,op->{
             var v=version(versionId,true); String before=(String)v.get("moderation_status"); String next=input.status().name();
             if(actor.equals(v.get("creator_player_id"))) throw new ApiProblem(403,"SELF_REVIEW_DENIED","자신의 디자인을 검수할 수 없습니다.");
@@ -549,7 +545,6 @@ public class MarketService {
 
     @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Object metrics(UUID account) {
-        admin(account);
         return Map.of("economy",view(row("""
             SELECT count(*) AS trades,COALESCE(sum(price),0) AS spent_coins,COALESCE(sum(creator_earnings),0) AS creator_earnings,
                 COALESCE(sum(platform_fee),0) AS platform_fees FROM market_trades
