@@ -1,0 +1,106 @@
+// 13번 3장 경제 시뮬레이터 자체 테스트 (DB · 서버 없음).  node --test scripts/test-economy-sim.mjs
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  applyBps, bestCrop, bestOverSecond, clampToCap, evaluate, farmExpandPrice, fatigueBps, hourlyAt, loadModel, monopolies,
+  mulberry32, percentile, run, settleBusiness, simulatePlayer, summarize, simulate,
+} from './economy-sim.mjs';
+
+const model = loadModel();
+const FAT = model.fatigue;
+
+test('반복 감소는 IncomeFatigue.bpsForStreak 와 같은 값 (IncomeSourceTest 와 같은 표)', () => {
+  assert.equal(fatigueBps(0, FAT), 10_000);
+  assert.equal(fatigueBps(4, FAT), 10_000);
+  assert.equal(fatigueBps(5, FAT), 9_200);
+  assert.equal(fatigueBps(6, FAT), 8_400);
+  assert.equal(fatigueBps(30, FAT), 5_000);
+  assert.equal(applyBps(125, 9_200), 115);
+  assert.equal(applyBps(0, 9_200), 0);
+});
+
+test('하루 한도: 남은 만큼만 주고 넘으면 0, 한도 없음(null)은 그대로', () => {
+  assert.equal(clampToCap(500, 0, 3000), 500);
+  assert.equal(clampToCap(500, 2800, 3000), 200);
+  assert.equal(clampToCap(500, 3000, 3000), 0);
+  assert.equal(clampToCap(500, 3500, 3000), 0);
+  assert.equal(clampToCap(9999, 1e9, null), 9999);
+});
+
+test('한 사람 하루 GAME_REWARD 합계는 한도를 넘지 않는다 (집중 시나리오 모든 날)', () => {
+  const grinder = model.scenarios.find((s) => s.key === 'GRINDER');
+  const r = simulatePlayer(model, grinder, 7);
+  for (const d of r.days) {
+    assert.ok((d.created.GAME_REWARD ?? 0) <= model.caps.GAME_REWARD, `day ${d.day} GAME_REWARD ${d.created.GAME_REWARD}`);
+    assert.ok((d.created.FISH_SALE ?? 0) <= model.caps.FISH_SALE, `day ${d.day} FISH_SALE ${d.created.FISH_SALE}`);
+    assert.ok(d.balance >= 0);
+  }
+});
+
+test('숙련 분위 보간과 백분위', () => {
+  const h = { p10: 100, p50: 500, p90: 900 };
+  assert.equal(hourlyAt(h, 0), 100);
+  assert.equal(hourlyAt(h, 0.3), 300);
+  assert.equal(hourlyAt(h, 0.5), 500);
+  assert.equal(hourlyAt(h, 0.7), 700);
+  assert.equal(hourlyAt(h, 1), 900);
+  assert.equal(percentile([1, 2, 3, 4, 5], 0.5), 3);
+  assert.equal(percentile([], 0.5), null);
+});
+
+test('사업 정산은 BusinessSector.settle 와 같은 식 (세금이 매출까지 포함한 이익에 붙음)', () => {
+  const b = model.business;
+  // 수산 주 매출 1,500 · 계약 달성: 보너스 300, 세전 1,000, 세금 100 → 지갑 −600 (13번 1-4 의 숫자)
+  assert.deepEqual(settleBusiness(b, 'FISHERY', 1500, true), { revenue: 1500, bonus: 300, operatingCost: 800, penalty: 0, tax: 100, netProfit: 900, coinDelta: -600 });
+  assert.equal(settleBusiness(b, 'FISHERY', 10_000, true).coinDelta, 80);
+  assert.equal(settleBusiness(b, 'FISHERY', 20_000, true).coinDelta, -920);
+  // 계약 실패: 보너스 없음 · 위약금
+  assert.equal(settleBusiness(b, 'FISHERY', 0, false).coinDelta, -1300);
+  // 부동산 운영은 매입가 2% 임대료 (최대 3,000)
+  assert.equal(settleBusiness(b, 'REAL_ESTATE', 0, true, 500_000).bonus, 3000);
+});
+
+test('농사: 행동당 순수입이 가장 큰 작물 · 확장 가격표 (CropCatalog 주석 400 · 800 · … · 2400)', () => {
+  const best = bestCrop(model.farmCatalog);
+  assert.equal(best.crop.code, 'STRAWBERRY');
+  const rules = model.farmCatalog.farm;
+  const prices = [];
+  for (let p = rules.basePlots; p + rules.expandStep <= rules.maxPlots; p += rules.expandStep) prices.push(farmExpandPrice(rules, p));
+  assert.deepEqual(prices, [400, 800, 1200, 1600, 2000, 2400]);
+});
+
+test('독점 판정 함수: 40% 초과만 걸린다 · 1위÷2위', () => {
+  assert.deepEqual(monopolies({ A: 41, B: 59 }, 0.4).map((m) => m.source), ['A', 'B']);
+  assert.deepEqual(monopolies({ A: 40, B: 30, C: 30 }, 0.4), []);
+  assert.deepEqual(monopolies({}, 0.4), []);
+  assert.equal(bestOverSecond({ A: 300, B: 100 }, { A: 10, B: 10 }), 3);
+  assert.equal(bestOverSecond({ A: 300 }, { A: 10 }), null);
+  assert.equal(bestOverSecond({ A: 300, B: 100 }, { A: 10, B: 0 }), null);
+});
+
+test('같은 시드는 같은 결과, 다른 시드는 다른 결과 (mulberry32)', () => {
+  const a = mulberry32(42), b = mulberry32(42), c = mulberry32(43);
+  const sa = [a(), a(), a()], sb = [b(), b(), b()], sc = [c(), c(), c()];
+  assert.deepEqual(sa, sb);
+  assert.notDeepEqual(sa, sc);
+  const casual = model.scenarios.find((s) => s.key === 'CASUAL');
+  assert.deepEqual(simulatePlayer(model, casual, 99), simulatePlayer(model, casual, 99));
+  assert.notDeepEqual(simulatePlayer(model, casual, 99).days.at(-1).balance, simulatePlayer(model, casual, 100).days.at(-1).balance);
+});
+
+test('전체 실행이 결정적이고, 지금 값 기준선은 독점 · 인플레이션 · 너무 빠름이 실패한다 (3-5)', () => {
+  const opts = ['--seeds', '10'];
+  const first = run(opts, model), second = run(opts, model);
+  assert.deepEqual(first.checks, second.checks);
+  const failed = new Set(first.checks.filter((c) => !c.ok).map((c) => c.id));
+  for (const id of ['MONOPOLY', 'INFLATION', 'TOO_FAST']) assert.ok(failed.has(id), `${id} 가 실패해야 기준선 (지금: ${[...failed]})`);
+});
+
+test('판정은 기준을 바꾸면 통과로 바뀐다 (판정 함수가 기준값을 실제로 읽음)', () => {
+  const loose = structuredClone(model);
+  loose.check.monopolyShare = 1.0;
+  loose.check.bestOverSecondDays = 999;
+  const summary = summarize(loose, simulate(loose, { seeds: 5 }));
+  assert.equal(evaluate(loose, summary).find((c) => c.id === 'MONOPOLY').ok, true);
+});
