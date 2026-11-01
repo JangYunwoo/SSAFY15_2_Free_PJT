@@ -54,6 +54,10 @@ public final class BusinessV2Rules {
     /** 수익 상한을 넘은 차익 200냥마다 평판 +1 (최대 +5). */
     static final long REP_OVERFLOW_UNIT = 200;
     static final int REP_OVERFLOW_MAX = 5;
+    /** 홍보 전단 인쇄 (13번 5장 · 10장 #9, 자발 회수처): 100냥 · 평판 +2 · 한국시간 주마다 3번. 원장 BUSINESS_PROMOTION. */
+    public static final long FLYER_PRINT_PRICE = 100;
+    public static final int FLYER_PRINT_REPUTATION = 2;
+    public static final int FLYER_PRINTS_PER_WEEK = 3;
 
     // 활동 미션 목표
     static final int DELIVER_TARGET = 6;

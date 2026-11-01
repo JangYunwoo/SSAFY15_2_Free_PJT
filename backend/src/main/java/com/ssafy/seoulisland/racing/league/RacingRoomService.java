@@ -408,6 +408,14 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     /** 레이싱 경험치 (방 결과와 같은 트랜잭션). */
     private RacingXpService xp;
 
+    /** 13번 10장 #9: 판 끝 차 마모 (플래그 VEHICLE_WEAR_ENABLED 기본 꺼짐, 결과 행을 쓰는 같은 트랜잭션에서) */
+    private com.ssafy.seoulisland.vehicle.VehicleWear wear;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void vehicleWear(com.ssafy.seoulisland.vehicle.VehicleWear wear) {
+        this.wear = wear;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void xpService(RacingXpService xp) {
         this.xp = xp;
@@ -433,6 +441,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
                 r.mapId, r.laps, field - 1, !p.finished, place, p.finished ? p.finishTime : null, best, json.writeValueAsString(laps),
                 json.writeValueAsString(response), now.atOffset(ZoneOffset.UTC), r.ranked() ? "room_ranked" : "room_arcade",
                 change == null ? null : json.writeValueAsString(change), r.id, gained == null ? null : gained.points()).update();
+        if (wear != null && p.finished) wear.raceFinished(p.id, "racing-room:" + r.id);
         return response;
     }
 

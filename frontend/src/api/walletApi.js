@@ -80,4 +80,7 @@ export const REASONS = {
   CASINO_CHIP_BUY: '카지노 칩 환전',
   CASINO_CHIP_SELL: '카지노 칩 환급',
   UPKEEP_PAYMENT: '집 · 차 주간 유지비',
+  VEHICLE_REPAIR: '정비소 차 수리',
+  VEHICLE_REGISTRATION: '차 등록세 (2대째부터)',
+  BUSINESS_PROMOTION: '사업 홍보 전단 인쇄',
 };

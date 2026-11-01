@@ -72,6 +72,13 @@ public class BusinessController {
         return ResponseEntity.status(result.status()).body(result.body());
     }
 
+    /** 홍보 전단 인쇄 (13번 5장): 본문 없음 · 금액 · 평판은 서버 값 */
+    @PostMapping("/api/v1/me/business/flyer")
+    public ResponseEntity<?> flyer(@CurrentPlayer PlayerPrincipal me, @RequestHeader("Idempotency-Key") String key) {
+        var result = business.printFlyer(me.playerId(), key, Instant.now());
+        return ResponseEntity.status(result.status()).body(result.body());
+    }
+
     @PostMapping("/api/v1/me/business/missions/customer")
     public ResponseEntity<?> customer(@CurrentPlayer PlayerPrincipal me, @RequestHeader("Idempotency-Key") String key,
             @RequestBody CustomerRequest request) {

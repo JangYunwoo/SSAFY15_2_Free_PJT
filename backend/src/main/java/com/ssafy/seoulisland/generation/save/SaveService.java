@@ -110,6 +110,14 @@ public class SaveService {
     private final VehicleGradeLimits gradeLimits;
     private final JdbcClient db;
 
+    /** 13번 10장 #9: 차 내구도 감속 (없으면 감속 없음) */
+    private com.ssafy.seoulisland.vehicle.VehicleWear wear;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void vehicleWear(com.ssafy.seoulisland.vehicle.VehicleWear wear) {
+        this.wear = wear;
+    }
+
     public SaveService(GenerationJobRepository jobs, GenerationArtifactRepository artifacts,
             GeneratedAssetRepository generatedAssets, OwnedAssetRepository ownedAssets,
             AssetFileRepository assetFiles, AssetTransferRepository assetTransfers,
@@ -460,6 +468,11 @@ public class SaveService {
             if (effective.isPresent() && physics instanceof tools.jackson.databind.node.ObjectNode base) {
                 var merged = base.deepCopy();
                 merged.setAll((tools.jackson.databind.node.ObjectNode) json.valueToTree(vehicleModels.physicsOf(effective.get())));
+                // 13번 5장: 내구도 70% 아래면 최고 속도 · 터보 −3% (플래그 VEHICLE_WEAR_ENABLED 꺼짐이면 1)
+                double slow = wear == null ? 1 : wear.speedFactor(asset.getId());
+                if (slow < 1) for (String f : new String[] { "maxSpeed", "boostSpeed" })
+                    if (merged.get(f) != null && merged.get(f).isNumber())
+                        merged.put(f, Math.round(merged.get(f).asDouble() * slow * 1000) / 1000.0);
                 physics = merged;
                 model = json.valueToTree(vehicleModels.view(effective.get(), true));
             }

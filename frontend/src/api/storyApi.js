@@ -43,6 +43,8 @@ export const storyApi = {
   upgradeBusinessEquipment: (level, key = newKey()) => call('POST', '/me/business/equipment', { level }, key),
   deliverBusinessStock: ({ fishIds = [], crops = [] } = {}, key = newKey()) => call('POST', '/me/business/stock', { fishIds, crops }, key),
   serveBusinessCustomer: (choice, key = newKey()) => call('POST', '/me/business/missions/customer', { choice }, key),
+  // 홍보 전단 인쇄 (13번 5장): 본문 없음 — 가격 100 · 평판 +2 · 주 3번은 서버 값
+  printBusinessFlyer: (key = newKey()) => call('POST', '/me/business/flyer', null, key),
   // 5막 최종 자격 · 본편 완료(보상 한 번) · 엔딩 확인 상태 (2번작업 8단계)
   finale: () => call('GET', '/me/main-story/finale'),
   finaleRecap: () => call('GET', '/me/main-story/finale/recap'),

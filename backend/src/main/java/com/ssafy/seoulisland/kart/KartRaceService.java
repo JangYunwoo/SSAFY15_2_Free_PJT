@@ -81,6 +81,14 @@ public class KartRaceService {
     /** 공통 숙련 경험치 (없으면 건너뜀 — new 로 만든 테스트) */
     private com.ssafy.seoulisland.game.xp.GameXpService gameXp;
 
+    /** 13번 10장 #9: 판 끝 차 마모 (플래그 VEHICLE_WEAR_ENABLED 기본 꺼짐, 결과 행을 쓰는 같은 트랜잭션에서) */
+    private com.ssafy.seoulisland.vehicle.VehicleWear wear;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void vehicleWear(com.ssafy.seoulisland.vehicle.VehicleWear wear) {
+        this.wear = wear;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void gameXpService(com.ssafy.seoulisland.game.xp.GameXpService gameXp) {
         this.gameXp = gameXp;
@@ -245,6 +253,7 @@ public class KartRaceService {
                     """).params(UUID.randomUUID(), playerId, reward, total, CoinReasonType.GAME_REWARD.name(), rowId,
                     operationId, CoinLegType.PRIMARY.name(), at).update();
         }
+        if (wear != null && !req.dnf()) wear.raceFinished(playerId, "kart:" + req.raceId());
         if (gameXp != null)
             gameXp.grant(KartXp.timeTrial(req.raceId(), playerId, req.dnf(), newBestFinish, req.finishTime() == null ? null : req.finishTime().doubleValue()));
         db.sql("""

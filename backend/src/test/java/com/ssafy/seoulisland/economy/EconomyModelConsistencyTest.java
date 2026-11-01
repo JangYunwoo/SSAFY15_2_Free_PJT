@@ -33,6 +33,7 @@ import com.ssafy.seoulisland.property.PropertyEconomyProperties;
 import com.ssafy.seoulisland.story.StoryPacingProperties;
 import com.ssafy.seoulisland.story.StoryProgressionService;
 import com.ssafy.seoulisland.support.PostgresInitializer;
+import com.ssafy.seoulisland.vehicle.VehicleWear;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -247,6 +248,49 @@ class EconomyModelConsistencyTest {
         assertThat(num("/oneTime/FARM_STARTER")).isEqualTo(((Number) staticField(StoryProgressionService.class, "FARM_STARTER_FUND")).longValue());
         assertThat(num("/oneTime/FINALE")).isEqualTo(ymlDefault("STORY_FINALE_REWARD"));
         assertThat(num("/finale/activeDays")).isEqualTo(ymlDefault("STORY_FINALE_ACTIVE_DAYS"));
+    }
+
+    /** {@code @Value("${key:true|false}")} 기본값 (불리언). */
+    static boolean booleanValueDefault(Class<?> type, String key) {
+        for (Constructor<?> c : type.getDeclaredConstructors())
+            for (Parameter p : c.getParameters()) {
+                Value v = p.getAnnotation(Value.class);
+                if (v != null && v.value().startsWith("${" + key + ":"))
+                    return Boolean.parseBoolean(v.value().substring(key.length() + 3, v.value().length() - 1));
+            }
+        throw new AssertionError(type.getSimpleName() + " 에 @Value(${" + key + ":…}) 가 없습니다");
+    }
+
+    static boolean ymlBooleanDefault(String env) {
+        Matcher m = Pattern.compile("\\$\\{" + env + ":(true|false)}").matcher(applicationYml);
+        assertThat(m.find()).as("application.yml 에 ${" + env + ":…}").isTrue();
+        return Boolean.parseBoolean(m.group(1));
+    }
+
+    @Test
+    void vehicleWearMatchesVehicleWearConstantsAndFlagDefaults() {
+        // 13번 5장 · 10장 #9: 플래그 기본(꺼짐) = JSON = application.yml = @Value 기본
+        JsonNode w = model.at("/vehicleWear");
+        assertThat(w.path("enabled").asBoolean()).isEqualTo(ymlBooleanDefault("VEHICLE_WEAR_ENABLED"))
+                .isEqualTo(booleanValueDefault(VehicleWear.class, "app.vehicle.wear.enabled")).isFalse();
+        assertThat(w.path("registrationTaxEnabled").asBoolean()).isEqualTo(ymlBooleanDefault("VEHICLE_REGISTRATION_TAX_ENABLED"))
+                .isEqualTo(booleanValueDefault(VehicleWear.class, "app.vehicle.registration-tax.enabled")).isFalse();
+        assertThat(num("/vehicleWear/racesPerWear")).isEqualTo(VehicleWear.RACES_PER_WEAR);
+        assertThat(num("/vehicleWear/wearStep")).isEqualTo(VehicleWear.WEAR_STEP);
+        assertThat(num("/vehicleWear/floor")).isEqualTo(VehicleWear.FLOOR);
+        assertThat(num("/vehicleWear/slowBelow")).isEqualTo(VehicleWear.SLOW_BELOW);
+        assertThat(num("/vehicleWear/slowPct")).isEqualTo(VehicleWear.SLOW_PCT);
+        assertThat(num("/vehicleWear/repairBpsPerPoint")).isEqualTo(VehicleWear.REPAIR_BPS_PER_POINT);
+        assertThat(num("/vehicleWear/weeklyCap")).isEqualTo(VehicleWear.WEEKLY_CAP);
+        assertThat(num("/vehicleWear/registrationTaxBps")).isEqualTo(VehicleWear.REGISTRATION_TAX_BPS);
+        assertThat(num("/vehicleWear/freeCars")).isEqualTo(VehicleWear.FREE_CARS);
+        // 시뮬과 같은 식 (test-economy-sim.mjs 와 같은 사례)
+        assertThat(VehicleWear.repairCost(4_800, 50)).isEqualTo(240);
+        assertThat(VehicleWear.repairCost(1_001, 90)).isEqualTo(11);
+        // 홍보 전단 (사업 v2, 같은 10장 #9)
+        assertThat(num("/business/v2/flyer/price")).isEqualTo(com.ssafy.seoulisland.business.BusinessV2Rules.FLYER_PRINT_PRICE);
+        assertThat(num("/business/v2/flyer/reputation")).isEqualTo(com.ssafy.seoulisland.business.BusinessV2Rules.FLYER_PRINT_REPUTATION);
+        assertThat(num("/business/v2/flyer/perWeek")).isEqualTo(com.ssafy.seoulisland.business.BusinessV2Rules.FLYER_PRINTS_PER_WEEK);
     }
 
     @Test

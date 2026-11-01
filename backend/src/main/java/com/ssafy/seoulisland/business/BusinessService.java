@@ -175,6 +175,8 @@ public class BusinessService implements NetWorthContributor {
         out.put("missions", missions(playerId, profile, week, now));
         var order = BusinessV2Rules.customerOrder(profile.sector(), profile.id(), week);
         out.put("customerOrder", Map.of("hint", order.hint(), "options", order.options()));
+        out.put("flyer", Map.of("price", BusinessV2Rules.FLYER_PRINT_PRICE, "reputation", BusinessV2Rules.FLYER_PRINT_REPUTATION,
+                "left", Math.max(0, BusinessV2Rules.FLYER_PRINTS_PER_WEEK - flyersPrinted(profile.id(), week))));
         out.put("stock", stockRows(profile.id()).stream().map(r -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("itemCode", r.itemCode());
@@ -471,6 +473,44 @@ public class BusinessService implements NetWorthContributor {
             body.put("attemptsLeft", BusinessV2Rules.CUSTOMER_ATTEMPTS - row[1] - 1);
             return body;
         });
+    }
+
+    /**
+     * 홍보 전단 인쇄 (13번 5장 · 10장 #9): 100냥 → 평판 +2, 한국시간 주마다 3번. 금액 · 평판은 서버 값.
+     * 평판이 이미 최고면 409 (돈만 나가지 않게), 주 3번을 넘으면 409, 잔액 부족 422. 같은 키 재전송 = 같은 응답 (차감 1번).
+     */
+    @Transactional
+    public BusinessOperations.Result printFlyer(UUID playerId, String key, Instant now) {
+        lock(playerId);
+        requireV2();
+        LocalDate week = UpkeepService.weekStart(now);
+        return operations.execute(playerId, "BUSINESS_FLYER", key, "business:flyer:v1:" + week, 200, operation -> {
+            Profile profile = requireActive(playerId);
+            int used = flyersPrinted(profile.id(), week);
+            if (used >= BusinessV2Rules.FLYER_PRINTS_PER_WEEK)
+                throw new ApiProblem(409, "BUSINESS_FLYER_WEEKLY_LIMIT", "이번 주 전단은 다 인쇄했어요. 다음 주에 다시 와 주세요.",
+                        Map.of("limit", BusinessV2Rules.FLYER_PRINTS_PER_WEEK));
+            int rep = BusinessV2Rules.clampReputation(profile.reputation() + BusinessV2Rules.FLYER_PRINT_REPUTATION);
+            if (rep == profile.reputation())
+                throw new ApiProblem(409, "BUSINESS_REPUTATION_MAX", "평판이 이미 최고예요.");
+            long after = ledger.debit(playerId, BusinessV2Rules.FLYER_PRINT_PRICE, CoinReasonType.BUSINESS_PROMOTION, profile.id(), operation,
+                    CoinLegType.PRIMARY);
+            db.sql("UPDATE business_profiles SET reputation=? WHERE id=?").params(rep, profile.id()).update();
+            db.sql("INSERT INTO business_reputation_events(business_id,reason,delta,reputation_after,created_at) VALUES(?,'FLYER_PRINT',?,?,?)")
+                    .params(profile.id(), rep - profile.reputation(), rep, Timestamp.from(now)).update();
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("price", BusinessV2Rules.FLYER_PRINT_PRICE);
+            body.put("reputation", rep);
+            body.put("printsLeft", BusinessV2Rules.FLYER_PRINTS_PER_WEEK - used - 1);
+            body.put("coinBalance", after);
+            return body;
+        });
+    }
+
+    private int flyersPrinted(UUID businessId, LocalDate week) {
+        Instant from = week.atStartOfDay(ZoneId.of("Asia/Seoul")).toInstant();
+        return db.sql("SELECT count(*)::int FROM business_reputation_events WHERE business_id=? AND reason='FLYER_PRINT' AND created_at>=?")
+                .params(businessId, Timestamp.from(from)).query(Integer.class).single();
     }
 
     /** 지금 사업의 정산 요약 (5막 "사업 정산 3회 · 누적 순이익" 판정). 사업이 없으면 0. */

@@ -53,9 +53,9 @@ export function deliverChoices(operations) {
 }
 
 /** v2 운영 영역: 사업장 · 설비 · 평판 · 판매 상한 · 이번 주 미션 · 손님 주문 · 창고 · 납품. 숫자는 모두 서버 값. */
-export function BusinessOperationsView({ operations, statement, coinBalance = 0, busy = false, onUpgrade = () => {}, onDeliver = () => {}, onCustomer = () => {} }) {
+export function BusinessOperationsView({ operations, statement, coinBalance = 0, busy = false, onUpgrade = () => {}, onDeliver = () => {}, onCustomer = () => {}, onFlyer = () => {} }) {
   if (!operations?.equipment) return null;
-  const { equipment, site, reputation, missions = [], customerOrder, stock = [] } = operations;
+  const { equipment, site, reputation, missions = [], customerOrder, stock = [], flyer } = operations;
   const stockUnits = stock.reduce((a, s) => a + (s.quantity || 0), 0);
   const customer = missions.find((m) => m.code === 'CUSTOMER');
   const next = equipment.level < equipment.maxLevel ? equipment.level + 1 : null;
@@ -80,11 +80,15 @@ export function BusinessOperationsView({ operations, statement, coinBalance = 0,
     {next && <button type="button" className="btn business-equipment" disabled={busy || coinBalance < equipment.nextPrice} onClick={() => onUpgrade(next)}>
       설비 Lv{next} 투자 · {won(equipment.nextPrice)}
     </button>}
+    {flyer && <button type="button" className="btn business-flyer" disabled={busy || flyer.left <= 0 || reputation >= 100 || coinBalance < flyer.price}
+      onClick={onFlyer} title="홍보 전단을 인쇄하면 평판이 올라 판매 상한이 늘어요">
+      📰 홍보 전단 인쇄 · {won(flyer.price)} (평판 +{flyer.reputation}, 이번 주 {flyer.left}번 남음)
+    </button>}
   </div>;
 }
 
 export function BusinessPanelView({ data, busy = false, onRegister = () => {}, onSettle = () => {}, onWork = () => {},
-  onUpgrade = () => {}, onDeliver = () => {}, onCustomer = () => {} }) {
+  onUpgrade = () => {}, onDeliver = () => {}, onCustomer = () => {}, onFlyer = () => {} }) {
   if (!data) return null;
   if (!data.available) return <section className="business-panel locked" aria-label="사업 운영">
     <strong>🏢 나만의 사업</strong>
@@ -148,7 +152,7 @@ export function BusinessPanelView({ data, busy = false, onRegister = () => {}, o
       </details>
     </div>}
     {business && data.v2 && <BusinessOperationsView operations={data.operations} statement={st} coinBalance={data.coinBalance} busy={busy}
-      onUpgrade={onUpgrade} onDeliver={onDeliver} onCustomer={onCustomer} />}
+      onUpgrade={onUpgrade} onDeliver={onDeliver} onCustomer={onCustomer} onFlyer={onFlyer} />}
     {business && data.enabled && <details className="business-sectors">
       <summary>업종 바꾸기</summary>
       {sectorList}
@@ -186,7 +190,8 @@ export default function BusinessPanel({ refreshKey, api = storyApi, onGuide }) {
         : onGuide?.(SECTOR_WORK[sector]?.guide || 'minigame')}
       onUpgrade={(level) => run(() => api.upgradeBusinessEquipment(level), (r) => `설비 Lv${r.level} (-${won(r.price)}) · 주 순이익 상한 ${won(r.profitCap)}`)}
       onDeliver={(request) => run(() => api.deliverBusinessStock(request), (r) => `${r.units}개 납품 (값 ${won(r.stockValue)}) · 정산 때 팔아요`)}
-      onCustomer={(choice) => run(() => api.serveBusinessCustomer(choice), (r) => (r.correct ? '손님이 만족했어요! 미션 완료' : `다른 걸 찾으셨대요. 남은 기회 ${r.attemptsLeft}번`))} />
+      onCustomer={(choice) => run(() => api.serveBusinessCustomer(choice), (r) => (r.correct ? '손님이 만족했어요! 미션 완료' : `다른 걸 찾으셨대요. 남은 기회 ${r.attemptsLeft}번`))}
+      onFlyer={() => run(() => api.printBusinessFlyer(), (r) => `전단을 돌렸어요 (-${won(r.price)}) · 평판 ${r.reputation} · 이번 주 ${r.printsLeft}번 남음`)} />
     {message && <p role="status">{message}</p>}
   </div>;
 }

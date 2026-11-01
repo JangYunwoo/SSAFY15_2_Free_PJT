@@ -4,7 +4,8 @@ import test from 'node:test';
 
 import {
   applyBps, bestCrop, bestOverSecond, clampToCap, evaluate, farmExpandPrice, fatigueBps, hourlyAt, loadModel, monopolies,
-  mulberry32, percentile, run, salesCapV2, settleBusiness, settleBusinessV2, simulatePlayer, softCap, summarize, simulate, withFlags,
+  mulberry32, percentile, repairCost, run, salesCapV2, settleBusiness, settleBusinessV2, simulatePlayer, softCap, summarize, simulate,
+  wearAfterRace, withFlags,
 } from './economy-sim.mjs';
 
 const model = loadModel();
@@ -186,4 +187,36 @@ test('플래그 옵션: --farm-cap · --soft-cap 은 모델 사본만 바꾼다'
   assert.equal(r.model.softCaps.DAILY_ACTIVE_SOFT.enabled, false);
   assert.equal(model.softCaps.FARM_SALE.enabled, false, '원본은 그대로');
   assert.throws(() => run(['--farm-cap', 'maybe'], model));
+});
+
+test('차 내구도 (13번 5장, VehicleWearRulesTest 와 같은 표): 수리비 · 10판마다 −10% · 최소 50%', () => {
+  const w = model.vehicleWear;
+  assert.equal(w.enabled, false, 'JSON 기본 = VEHICLE_WEAR_ENABLED 기본(false)');
+  assert.equal(repairCost(w, 4800, 100), 0);
+  assert.equal(repairCost(w, 4800, 90), 48);
+  assert.equal(repairCost(w, 4800, 50), 240);
+  assert.equal(repairCost(w, 1001, 90), 11);
+  assert.equal(repairCost(w, 0, 50), 0);
+  assert.equal(wearAfterRace(w, 100, 8), 100);
+  assert.equal(wearAfterRace(w, 100, 9), 90);
+  assert.equal(wearAfterRace(w, 55, 9), 50);
+});
+
+test('--vehicle-wear 를 켜야 VEHICLE_REPAIR 소각이 생기고, 끄면 없다 (기본 꺼짐)', () => {
+  const burned = (r) => Object.values(r.summary.scenarios).reduce((a, s) => a + (s.burnedByReason.VEHICLE_REPAIR ?? 0), 0);
+  assert.equal(burned(run(['--seeds', '5'], model)), 0);
+  assert.ok(burned(run(['--seeds', '5', '--vehicle-wear', 'on'], model)) > 0);
+  assert.equal(model.vehicleWear.enabled, false, '켜는 옵션이 입력 JSON 을 바꾸지 않는다');
+  assert.throws(() => run(['--vehicle-wear', 'maybe'], model));
+});
+
+test('홍보 전단 (13번 5장): 사업 v2 와 같이 켜짐 · --flyer off 면 BUSINESS_PROMOTION 소각 없음 · 주 3번 넘지 않음', () => {
+  const burned = (r) => Object.values(r.summary.scenarios).reduce((a, s) => a + (s.burnedByReason.BUSINESS_PROMOTION ?? 0), 0);
+  assert.equal(model.business.v2.flyer.enabled, true);
+  assert.ok(burned(run(['--seeds', '5'], model)) > 0);
+  assert.equal(burned(run(['--seeds', '5', '--flyer', 'off'], model)), 0);
+  assert.equal(model.business.v2.flyer.enabled, true, '옵션이 입력 JSON 을 바꾸지 않는다');
+  const grinder = model.scenarios.find((s) => s.key === 'GRINDER');
+  const fl = model.business.v2.flyer;
+  for (const d of simulatePlayer(model, grinder, 5).days) assert.ok((d.burned.BUSINESS_PROMOTION ?? 0) <= fl.price * fl.perWeek);
 });

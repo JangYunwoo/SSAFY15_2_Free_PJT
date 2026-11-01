@@ -6,6 +6,7 @@ import { GRADES } from '../game/vehicleModels.js';
 import { countByGrade, deleteConfirmText, garageItems, gradeSummary, tierSpeed } from '../vehicle/ownership.js';
 import { market } from '../game/market.js';
 import { rewardVehicleName, rewardVehicleThumbnail } from '../game/racingF1.js';
+import RepairShop from './RepairShop.jsx';
 
 // ============================================================
 //  내 차 (1101 #18): 차(AI · 기본 차 · F1 보상)와 그린 탈것을 한 목록으로
@@ -88,6 +89,7 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
           <small>등급마다 {summary[0].limit}대까지 가질 수 있어요 (차 + 그린 탈것)</small>
         </div>
       )}
+      {member && <RepairShop nameOf={(id) => market.carName(id) || '내 차'} onRepaired={() => engine?.refreshMyCar?.()} />}
       {note && <p className={`vc-notice ${note.kind}`} role="status">{note.text}</p>}
       {!items && <p className="garage-note">불러오는 중…</p>}
       {items?.length === 0 && (
