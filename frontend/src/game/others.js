@@ -29,6 +29,7 @@ import { nameTagTitle } from './titleSync.js';
 import { bindReport } from './reportTarget.js';
 import { passengerSeat, seatOf } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
+import { applyLie, lieTransform } from './lieSeat.js';
 import { MULTICAMPUS_CHAIR, STUDY_KNEE } from './multicampusLayout.js';
 import { HOME_SEAT_H } from './furnitureMount.js';
 import { friendNicknameSet, isMapFriend } from './friendMap.js';
@@ -265,13 +266,15 @@ export class Others {
         r.av.animate(dt, t, { moving, run: moving && r.anim === 'run', air: !r.away && r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: em?.id === 'wave', fidget: !study && !r.away && !em });
         const casinoSeat = r.anim === 'bench' && room === 'shop:casino'
           && BETTING_STATIONS.find((seat) => Math.hypot(seat.x - s.x, seat.z + 1.45 - s.z) < .5);
-        const sw = r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit' || study, study ? STUDY_KNEE : casinoSeat ? 1.4 : undefined); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
+        const seat = r.anim === 'bench' && !room && this.benchSeatAt(s.x, s.z), lying = !!seat?.lie; // 선베드: 서버엔 bench 로 오고 자리로 눕기를 앎
+        const sw = r.av.seatPose(dt, (r.anim === 'bench' && !lying) || r.anim === 'sit' || study, study ? STUDY_KNEE : casinoSeat ? 1.4 : undefined); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
         if (casinoSeat) { r.av.casinoSeatDrop ??= r.av.seatDrop(); root.position.y = (.89 - r.av.casinoSeatDrop) * sw; }
         // 학습 의자: 받은 y 는 0.25칸 단위라 주인 화면과 같은 계산으로 좌석 위에 · 손은 책상 위
         if (study) { r.av.studyDrop ??= r.av.seatDrop(); root.position.y = (MULTICAMPUS_CHAIR.seatTop - r.av.studyDrop) * sw; r.av.deskPose(t, sw, true); }
         // 벤치: 받은 y 는 0.25칸 단위로 뭉개져 와서(서버 state) 판보다 낮게 · 높게 앉음 → 그 자리 판 높이로 주인 화면과 같은 계산 (engine 벤치 앉기)
-        const seat = r.anim === 'bench' && !room && this.benchSeatAt(s.x, s.z);
-        if (seat) root.position.y = this.world.groundY(seat.x, seat.z) + (seat.seatH + 0.03 - hipOf(r.av) * root.scale.x) * sw;
+        if (lying) applyLie(root, lieTransform({ ...seat, groundY: this.world.groundY(seat.x, seat.z) }, sizeOf(r.av).top, root.scale.x));
+        else applyLie(root, null);
+        if (seat && !lying) root.position.y = this.world.groundY(seat.x, seat.z) + (seat.seatH + 0.03 - hipOf(r.av) * root.scale.x) * sw;
         // 내 집 소파 · 의자 · 벤치 (방 안): 받은 y 는 0.25칸 단위라 주인 화면과 같은 계산으로 좌석 위에
         else if (r.anim === 'bench' && room) { r.av.homeDrop ??= r.av.seatDrop(); root.position.y = (HOME_SEAT_H - r.av.homeDrop) * sw; }
         // 자리 비움 졸기: 서 있었으면 털썩 주저앉고, 이미 앉아 있으면(벤치 · 소파 · 의자 · 차 · 배 · 낚시) 고개와 눈만
@@ -338,7 +341,7 @@ export class Others {
     let best = null, bd = BENCH_SEAT_R;
     for (const b of this.benches) {
       if (Math.abs(b.x - x) > 2 || Math.abs(b.z - z) > 2) continue;
-      for (const [sx, sz] of b.seats) { const d = Math.hypot(sx - x, sz - z); if (d < bd) { bd = d; best = { x: sx, z: sz, seatH: b.seatH }; } }
+      for (const [sx, sz] of b.seats) { const d = Math.hypot(sx - x, sz - z); if (d < bd) { bd = d; best = { x: sx, z: sz, seatH: b.seatH, lie: !!b.lie, yaw: b.ry }; } }
     }
     return best;
   }

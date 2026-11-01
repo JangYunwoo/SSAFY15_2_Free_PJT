@@ -13,7 +13,7 @@ import { basic, toonMat, U } from './toon.js';
 import { GANGWON_ISLAND } from './seoulMap.js';
 
 // 호수 (섬 좌표): 남쪽 곧은 변 z = LAKE.z (관람 난간) · 북쪽으로 반지름 rz 의 반타원
-export const GANGWON_LAKE = { x: GANGWON_ISLAND.x, z: GANGWON_ISLAND.z + 26, rx: 12, rz: 15 };
+export const GANGWON_LAKE = { x: GANGWON_ISLAND.x, z: GANGWON_ISLAND.z + 26, rx: 12, rz: 9 }; // 납작한 반달 (광장 · 바닷가 자리를 넓게)
 const WATER_Y = 0.05, FAR = 95;
 export const CYCLE = 150;     // 쇼 시작 간격 (초)
 
@@ -131,7 +131,7 @@ export function buildGangwonFountainShow(world) {
   arc(28, 0.86, 0, 7.5);
   arc(18, 0.58, 1, 5.5);
   for (let i = 0; i < 16; i++) { const u = (i + 0.5) / 16; jets.push({ x: -rx * 0.8 + u * rx * 1.6, z: -1.6, u, row: 2, max: 4.2, side: [1, 0] }); }
-  for (const [x, z, u] of [[-4.5, -9, 0.25], [0, -10.5, 0.5], [4.5, -9, 0.75]]) jets.push({ x, z, u, row: 3, max: 15, side: [1, 0] });
+  for (const [x, z, u] of [[-4.5, -5.2, 0.25], [0, -6.2, 0.5], [4.5, -5.2, 0.75]]) jets.push({ x, z, u, row: 3, max: 15, side: [1, 0] });
 
   // 물기둥: 위로 흐르는 물결 무늬 (map) × 꼭대기로 갈수록 옅어짐 (alphaMap) · 안쪽 옅은 심
   const flowTex = streakTexture(), fadeTex = fadeTexture();
