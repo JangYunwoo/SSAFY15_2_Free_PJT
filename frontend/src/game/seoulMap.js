@@ -278,6 +278,14 @@ export class SeoulMap {
     if (roads) this.finishHanParkPave(roads); // 도로를 깐 뒤 잔디로 돌아온 다리 끝 칸 (한강공원 pave)
     this.paintGangwonIsland();
     paintFarmIsland(this);
+    this.grassEmptySand();
+  }
+
+  // 빈 땅(공원 · 숲 · 랜드마크 · 섬 밖 · 구역 없는 땅)의 모래 칸(한강 · 지천 강둑 모래 띠)을 잔디로 (2026-11-01)
+  //  주민이 집을 지을 수 있는 땅은 잔디만 (homeSites.buildableMask) → 강가 빈 땅에 모래 띠가 남아 집을 못 짓던 것
+  //  공원(한강공원 모래사장) · 숲 · 랜드마크 · 강원 · 농장 섬(gu < 0) 모래는 그대로
+  grassEmptySand() {
+    for (let k = 0; k < NX * NZ; k++) if (this.tile[k] === T.SAND && this.zone[k] === ZN.NONE && this.gu[k] >= 0) this.tile[k] = T.GRASS;
   }
 
   // 한강공원 pave 마무리 (도로를 깐 뒤): 반포대교 · 동작대교 다리 끝 귀퉁이처럼 공원을 칠할 때는 차도 칸이었다가

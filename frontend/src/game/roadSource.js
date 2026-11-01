@@ -1183,9 +1183,9 @@ export const RIVERSIDE_MIN = 20, RIVERSIDE_ATTACH_R = 14, RIVERSIDE_NODE_R = 9; 
 // 다 만든 뒤 길 일부만 잘라 냄 (LATE_CLIPS): rect 밖 조각만 남기고 · 잘린 끝은 가까운 직접 놓는 길 꼭짓점에 붙임
 function lateClip(roads) {
   const fixedPts = roads.filter((r) => r.fixed).flatMap((r) => r.points);
-  for (const { rect: [x0, x1, z0, z1], names } of LATE_CLIPS) for (let i = roads.length - 1; i >= 0; i--) {
+  for (const { rect: [x0, x1, z0, z1], names, riverside = false } of LATE_CLIPS) for (let i = roads.length - 1; i >= 0; i--) {
     const r = roads[i];
-    if (r.fixed || r.kind === 'bridge' || r.riverside || (names && !names.includes(r.name))) continue;
+    if (r.fixed || r.kind === 'bridge' || (r.riverside && !riverside) || (names && !names.includes(r.name))) continue; // riverside: 강변도로(올림픽대로 · 강변북로) 토막도 자름
     const inR = ([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1, dense = densify(r.points);
     if (!dense.some(inR)) continue;
     const pieces = []; let cur = [];

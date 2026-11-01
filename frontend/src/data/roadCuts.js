@@ -140,6 +140,9 @@ export const LATE_CLIPS = Object.freeze([
   Object.freeze({ id: 'noksapyeong-hook', names: Object.freeze(['녹사평대로']), rect: Object.freeze([9.5, 13, 24.5, 30.3]) }),
   // 중랑장미공원 서쪽 중랑천: 동부간선도로에서 지천을 두 번 건너 고리처럼 돌던 화랑로·북부간선도로 다리와 그 사이 하위 도로 (동부간선도로 하나로)
   Object.freeze({ id: 'rosepark-stream-loop', names: Object.freeze(['화랑로', '북부간선도로', '실제 하위 도로']), rect: Object.freeze([78.5, 88.3, -66.5, -55.4]) }),
+  // 성수대교 남단: 다리 끝에서 강가를 따라 서쪽으로 돌아 도산대로와 고리를 만들던 올림픽대로 토막 (도산대로 하나로 곧게 · 2026-11-01)
+  //  riverside: 강변도로도 자름 (roadSource.lateClip)
+  Object.freeze({ id: 'seongsu-s-loop', names: Object.freeze(['올림픽대로']), riverside: true, rect: Object.freeze([43.6, 54, 62, 70.2]) }),
   //  다리가 없어져 지천 앞에서 끊기는 북부간선도로 나머지 (내부순환로 갈림목까지)
   Object.freeze({ id: 'rosepark-bukbu-stub', names: Object.freeze(['북부간선도로']), rect: Object.freeze([57, 79, -56, -44]) }),
 ]);
@@ -155,6 +158,8 @@ export const LATE_MERGES = Object.freeze([
   // 이태원 서쪽: 잘라 낸 녹사평대로 끝이 소월로 끝으로 되접히던 꼭짓점
   Object.freeze({ id: 'noksapyeong-end', drop: Object.freeze([Object.freeze([9.903, 30.819])]) }),
   Object.freeze({ id: 'yanghwa-n-cross', drop: Object.freeze([Object.freeze([-58.054, 14.857])]) }),
+  // 성수대교 남단 고리(LATE_CLIPS seongsu-s-loop)를 자른 뒤 도산대로 갈림목에 0.7칸 남는 올림픽대로 토막
+  Object.freeze({ id: 'seongsu-s-loop-stub', drop: Object.freeze([Object.freeze([43.483, 69.81])]) }),
 ]);
 
 export const inRoadCut = (x, z) => ROAD_CUTS.some(({ rect: [x0, x1, z0, z1] }) => x >= x0 && x < x1 && z >= z0 && z < z1);
