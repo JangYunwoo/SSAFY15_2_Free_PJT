@@ -55,7 +55,8 @@ stages:
     PASS_INPUTS: "frontend shared assets backend scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/test-parallel.mjs"
     npm_config_cache: "$CI_PROJECT_DIR/.npm"
     TEST_CONCURRENCY: "2"
-    TEST_TIMEOUT_MS: "120000"
+    # 테스트(파일) 하나의 상한. casinoCutover.test.js 는 로컬 42초지만 백엔드 전체 2분할과 같은 3코어에서 120초를 넘었다(!1253 · !1255).
+    TEST_TIMEOUT_MS: "300000"
   cache:
     - key:
         files:
