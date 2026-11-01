@@ -2409,6 +2409,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ subway: { here: here.name, stops } });
   }
   function closeSubway() { subway = null; ui.set({ subway: null }); }
+  function reportSubwayArrival(from, to) {
+    if (save.authenticated) void mainStory.subwayRide(from.id, to.id).catch(() => {});
+  }
   // 초록 순환열차: 실제로 선로를 따라 타고 감 (원래 동글스울 열차처럼)
   let trainRide = null;
   function rideTo(id) {
@@ -2430,7 +2433,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       gameMinutes = (gameMinutes + travelMinutes(from, to)) % (24 * 60);
       snapCamera();
       let beeps = 0; const tick = setInterval(() => { sfx.tick(); if (++beeps >= 3) clearInterval(tick); }, 420);
-      setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`${to.name}역에 도착했어요!`); }), 1700);
+      setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`${to.name}역에 도착했어요!`); reportSubwayArrival(from, to); }), 1700);
     });
   }
 
@@ -2973,9 +2976,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (r.event === 'arrived') {
       const { from, to } = trainRide;
       sfx.open(); toast(`${to.name}역 도착! 띵동~`);
-      if (save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && ['SUBWAY_RIDE', 'RIDE_TO_BORI'].includes(mainStory.snapshot?.currentStep)) {
-        void mainStory.subwayRide(from.id, to.id).catch(() => {});
-      }
+      reportSubwayArrival(from, to);
     }
     // 달리는 동안 카메라는 열차 뒤에서 따라감
     if (r.heading) {
