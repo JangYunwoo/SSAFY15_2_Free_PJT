@@ -170,8 +170,12 @@ class FinalePostgresTest {
         income(p, "2026-11-01T10:00:00Z");
 
         Map<String, Object> recap = tx.execute(s -> finale.recap(p));
-        assertThat(recap).containsEntry("chaptersCleared", 6).containsEntry("placesVisited", 2).containsEntry("fishCaught", 5)
-                .containsEntry("fishSpecies", 2).containsEntry("deliveries", 1).containsEntry("totalEarned", 100);
+        // 지금 센 값은 JSON 을 거치지 않아 Integer · Long 이 섞인다 → 숫자로 비교
+        Map<String, Long> counted = new java.util.LinkedHashMap<>();
+        for (String key : List.of("chaptersCleared", "placesVisited", "fishCaught", "fishSpecies", "deliveries", "totalEarned"))
+            counted.put(key, recap.get(key) instanceof Number n ? n.longValue() : null);
+        assertThat(counted).isEqualTo(Map.of("chaptersCleared", 6L, "placesVisited", 2L, "fishCaught", 5L,
+                "fishSpecies", 2L, "deliveries", 1L, "totalEarned", 100L));
         assertThat(recap).doesNotContainKeys("drawnRides", "racesFinished", "cropsSold");
         // 기록만 읽는다: 본편 완료 · 보상 · 막은 그대로
         assertThat(tx.execute(s -> finale.view(p)).completed()).isFalse();
