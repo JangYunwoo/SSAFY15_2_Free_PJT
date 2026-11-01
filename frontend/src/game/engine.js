@@ -48,6 +48,7 @@ import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { PERSON_CLEAR, pickStandSpot, seatAway, slideStep } from './seatStand.js';
 import { applyLie, lieTransform } from './lieSeat.js';
 import { inClubZone } from './gangwonClub.js';
+import { POOL_MESSAGE } from './gangwonPool.js';
 import { CoopSites } from './coop.js';
 import { CoopWorkshop } from './coopWorkshop.js';
 import { FarmField } from './farm.js';
@@ -1843,6 +1844,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (nearest.kind === 'tour') startTour();
     if (nearest.kind === 'fishingBlocked') { toast(PIER_NO_FISHING_MESSAGE); return; }
+    if (nearest.kind === 'pool') { sfx.click(); toast(POOL_MESSAGE); return; } // 강원 아일랜드 수영장: 수영복 · 물 안 이동은 다음 작업
     if (nearest.kind === 'seaFishing') { if (!storyLocked('FISHING', '낚시') && !tierLocked('FISHING')) startSeaFishing(nearest.spot); return; }
     if (nearest.kind === 'minigame') {
       if (nearest.host) { sfx.click(); openDialog(nearest); return; }
