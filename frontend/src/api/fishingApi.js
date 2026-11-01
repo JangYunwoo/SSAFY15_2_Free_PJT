@@ -3,7 +3,8 @@ import { call, newKey } from './v1.js';
 export const fishingApi = {
   // spot = { x, z, water: 'sea' | 'han', bait } — 찌 위치 · 물 종류 힌트 (어종 · 등급 · 가격은 서버가 정함)
   cast: (spot = null) => call('POST', '/fishing/casts', spot, newKey()),
-  claim: (castId) => call('POST', `/fishing/casts/${encodeURIComponent(castId)}/claim`, null, newKey()),
+  // hook = 필드 낚시 연타 결과 { presses, hookMs } (서버가 등급 표로 다시 검증 · 없으면 예전 규칙)
+  claim: (castId, hook = null) => call('POST', `/fishing/casts/${encodeURIComponent(castId)}/claim`, hook, newKey()),
   inventory: () => call('GET', '/fishing/catches'),
   collection: () => call('GET', '/fishing/collection'),
   collectionDetail: (code) => call('GET', `/fishing/collection/${encodeURIComponent(code)}`),

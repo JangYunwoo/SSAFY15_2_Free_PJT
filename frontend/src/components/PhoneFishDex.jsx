@@ -3,6 +3,7 @@ import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { fishingApi } from '../api/fishingApi.js';
 import { fishSilhouette } from '../fishdex/fishSilhouette.js';
+import { fishSvg } from '../fishdex/fishArt.js';
 import { fishModelFor, fishModelUrl, isMobileView, loadFishModels } from '../fishdex/fishModels.js';
 import {
   ACCESS_LABEL, GRADES, GRADE_COLOR, GRADE_LABEL, SIZE_LABEL, SORTS, WATER_LABEL,
@@ -34,19 +35,17 @@ export function FishDexApp({ engine }) {
 }
 
 export function FishPicture({ species, size = 'card' }) {
-  const shape = fishSilhouette(species.shape);
   const known = species.obtained;
-  const fill = known ? species.color || '#7a8b99' : '#2b3440';
+  // 잡은 물고기: 포획 카드와 같은 그림 (등 · 배 색 · 테두리 · 눈 하이라이트, fishArt.js)
+  if (known) return <span className={`fishdex-pic ${size}`} role="img" aria-label={`${species.name} 그림`}
+    dangerouslySetInnerHTML={{ __html: fishSvg(species, `dex-${size}-${species.code}`) }} />;
+  const shape = fishSilhouette(species.shape);
   return (
-    <svg className={`fishdex-pic ${size}${known ? '' : ' unknown'}`} viewBox="0 0 120 60" role="img"
-      aria-label={known ? `${species.name} 그림` : '아직 낚지 않은 물고기 실루엣'}>
-      <path d={shape.tail} fill={fill} opacity={known ? 0.9 : 0.75} />
-      {shape.fin && <path d={shape.fin} fill={fill} opacity={known ? 0.85 : 0.75} />}
-      <path d={shape.body} fill={fill} opacity={known ? 1 : 0.8} />
-      {known && <circle cx={shape.eye[0]} cy={shape.eye[1]} r={shape.eye[2]} fill="#fff" />}
-      {known && <circle cx={shape.eye[0] + 0.4} cy={shape.eye[1]} r={shape.eye[2] * 0.55} fill="#1c1c1c" />}
-      {known && shape.whiskers && <path d={shape.whiskers} stroke="#3a2f25" strokeWidth="1" fill="none" />}
-      {!known && <text x="60" y="36" textAnchor="middle" fontSize="16" fill="#9fb0bf">?</text>}
+    <svg className={`fishdex-pic ${size} unknown`} viewBox="0 0 120 60" role="img" aria-label="아직 낚지 않은 물고기 실루엣">
+      <path d={shape.tail} fill="#2b3440" opacity={0.75} />
+      {shape.fin && <path d={shape.fin} fill="#2b3440" opacity={0.75} />}
+      <path d={shape.body} fill="#2b3440" opacity={0.8} />
+      <text x="60" y="36" textAnchor="middle" fontSize="16" fill="#9fb0bf">?</text>
     </svg>
   );
 }

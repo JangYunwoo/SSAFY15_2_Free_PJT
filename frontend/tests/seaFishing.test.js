@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { GANGWON_ISLAND, HX, HZ, NX, NZ, SeoulMap, T, WK, onGangwonIsland } from '../src/game/seoulMap.js';
 import { isSeaFishingShore, isSeaFishingWater, nearestSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
-import { WorldSeaFishing, fishingTurnInput, waitAfterServerBite, reelBarAfterPress, reelBarAfterTick, reelFishAfterTick, reelProgressAfterTick } from '../src/game/worldSeaFishing.js';
+import { WorldSeaFishing, fishingTurnInput, fishingKeyEAction, waitAfterServerBite } from '../src/game/worldSeaFishing.js';
+import { armBite, createBite } from '../src/game/fishingBite.js';
 import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
 
 const map = new SeoulMap();
@@ -122,7 +123,7 @@ test('a cast starts only after the bobber lands in open sea, never on land', asy
   fishing.bobber = { position: new THREE.Vector3() };
   fishing.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]));
   fishing.avatar = { joints: { armR: { rotation: { x: 0, z: 0 } } } };
-  fishing.arm = fishing.armX = 0; fishing.reelEl = { hidden: true };
+  fishing.arm = fishing.armX = 0;
   fishing.message = () => {}; fishing.meter = () => {};
   let casts = 0;
   fishing.onCast = () => { casts++; return { name: '송사리', difficulty: 0 }; };
@@ -163,81 +164,77 @@ test('the server-decided bite time replaces the client wait and sends the bobber
   fishing.update(0.5, 0);
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(sent, { x: 2.5, z: 3.5, water: 'han' });
-  assert.ok(Math.abs(fishing.waitT - 5.5) < 1e-9, `wait follows the server bite (${fishing.waitT})`);
+  assert.ok(Math.abs(fishing.run.biteAt - fishing.run.t - 5.5) < 1e-9, `the bite follows the server (${fishing.run.biteAt})`);
   assert.equal(waitAfterServerBite(4000, 10), 0);
 });
 
-test('waiting for a cast response never punishes an early press', () => {
-  const fishing = Object.create(WorldSeaFishing.prototype);
-  fishing.phase = 'wait'; fishing.waitT = 0; fishing.fish = null;
-  let message = '';
-  fishing.message = (text) => { message = text; };
-  fishing.press();
-  assert.equal(fishing.phase, 'wait');
-  assert.match(message, /확인하는 중/);
-});
-
-test('reel bar rises a fixed step per press, holds while pressed, and falls when released', () => {
-  const fishing = Object.create(WorldSeaFishing.prototype);
-  fishing.phase = 'reel';
-  fishing.held = false;
-  fishing.barPos = 0.2;
-  fishing.barEl = { style: {} };
-  fishing.press();
-  assert.ok(Math.abs(fishing.barPos - 0.28) < 1e-8);
-  fishing.press();
-  assert.ok(Math.abs(fishing.barPos - 0.28) < 1e-8, 'holding does not auto-repeat');
-  fishing.release();
-  fishing.press();
-  assert.ok(Math.abs(fishing.barPos - 0.36) < 1e-8);
-
-  assert.ok(Math.abs(reelBarAfterPress(0.2) - 0.28) < 1e-8);
-  assert.ok(Math.abs(reelBarAfterPress(0.65) - 0.7) < 1e-8);
-  assert.equal(reelBarAfterTick(0.35, 0.5, true), 0.35);
-  assert.ok(Math.abs(reelBarAfterTick(0.35, 0.5, false) - 0.24) < 1e-8);
-  assert.equal(reelBarAfterTick(0.1, 1, false), 0);
-});
-
-test('fish movement is capped at a slower rate', () => {
-  assert.ok(Math.abs(reelFishAfterTick(0.2, 0.9, 0.5) - 0.31) < 1e-8);
-  assert.ok(Math.abs(reelFishAfterTick(0.8, 0.1, 0.5) - 0.69) < 1e-8);
-});
-
-test('reel progress takes 1.5 times longer to fill and drain', () => {
-  assert.ok(Math.abs(reelProgressAfterTick(0.3, true, 1) - 0.5) < 1e-8);
-  assert.ok(Math.abs(reelProgressAfterTick(0.3, false, 1) - (0.3 - 0.22 / 1.5)) < 1e-8);
-});
-
-test('species and length stay hidden until the catch is reeled in', async () => {
+// 연타 장면을 꾸미는 부분 객체 (DOM 없이)
+function hookingFishing({ fish = { castId: 'c1', name: '참돔', grade: 'B', hook: { presses: 3, windowMs: 2000 } }, onCatch } = {}) {
   const fishing = Object.create(WorldSeaFishing.prototype);
   const messages = [];
   fishing.message = (text) => messages.push(text);
   fishing.meter = () => {};
-  fishing.phase = 'wait'; fishing.waitT = 0; fishing.castToken = 1;
-  fishing.fish = { name: '참돔', difficulty: 0.78, lengthCm: 40 };
-  fishing.onCatch = async () => ({ name: '참돔', lengthCm: 40, salePrice: 280 });
-  fishing.caught = 0; fishing.held = true;
-  fishing.progress = 0.99; fishing.barPos = 0.2;
-  fishing.fishPos = fishing.fishTarget = 0.3; fishing.fishT = 1;
-  fishing.barEl = { style: {} }; fishing.fishEl = { style: {} };
-  fishing.progressEl = { style: {} }; fishing.reelEl = { hidden: false };
+  fishing.phase = 'wait'; fishing.castToken = 1; fishing.caught = 0; fishing.held = false;
+  fishing.fish = fish; fishing.onCatch = onCatch;
+  fishing.run = armBite(createBite(), 1, { ...fish.hook }, () => 0.5);
   fishing.bobber = { position: new THREE.Vector3() };
   fishing.from = new THREE.Vector3(); fishing.tmp = new THREE.Vector3();
   fishing.tip = new THREE.Object3D();
   fishing.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]));
   fishing.avatar = { joints: { armR: { rotation: { x: 0, z: 0 } } } };
   fishing.arm = fishing.armX = 0;
+  return { fishing, messages };
+}
 
-  fishing.update(0.1, 0);
+test('waiting for the server bite time never punishes an early press', () => {
+  const { fishing, messages } = hookingFishing();
+  fishing.run = createBite(); // 서버 응답 전
+  fishing.press();
+  assert.equal(fishing.phase, 'wait');
+  assert.match(messages.at(-1), /확인하는 중/);
+});
+
+test('pressing before the real bite scares the fish away', () => {
+  const { fishing, messages } = hookingFishing();
+  fishing.tap();
+  assert.equal(fishing.phase, 'retrieve');
+  assert.match(messages.at(-1), /너무 일찍/);
+  fishing.update(0.5, 0);
+  assert.equal(fishing.phase, 'caught');
+  assert.match(messages.at(-1), /달아났어요/);
+});
+
+test('E pulls while the bobber is in the water and ends fishing otherwise', () => {
+  assert.equal(fishingKeyEAction('wait'), 'tap');
+  assert.equal(fishingKeyEAction('bite'), 'tap');
+  assert.equal(fishingKeyEAction('ready'), 'end');
+  assert.equal(fishingKeyEAction('fly'), 'ignore');
+  assert.equal(fishingKeyEAction('claim'), 'ignore');
+});
+
+test('missing the mash window lets the fish escape', () => {
+  const { fishing, messages } = hookingFishing();
+  fishing.update(1.05, 0);
   assert.equal(fishing.phase, 'bite');
-  assert.equal(messages.at(-1), '입질! 지금 Space 또는 마우스를 누르세요!');
-  fishing.phase = 'reel';
-  fishing.update(0.1, 0);
+  fishing.tap();
+  fishing.update(2.1, 0);
+  assert.equal(fishing.phase, 'retrieve');
+  assert.match(messages.at(-1), /놓쳤어요/);
+});
+
+test('species and length stay hidden until the mash lands the fish, and the mash result is sent', async () => {
+  let sent = null;
+  const { fishing, messages } = hookingFishing({ onCatch: async (fish, hook) => { sent = { fish, hook }; return { name: '참돔', lengthCm: 40, salePrice: 280 }; } });
+  fishing.update(1.05, 0);
+  assert.equal(fishing.phase, 'bite');
+  assert.match(messages.at(-1), /연타! \(3번\)/);
+  for (let i = 0; i < 3; i++) { fishing.update(0.1, 0); fishing.tap(); }
   assert.equal(fishing.phase, 'claim');
   assert.ok(messages.every((text) => !/참돔|40cm/.test(text)));
   await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(sent.hook, { presses: 3, hookMs: Math.ceil(fishing.run.lastPressMs) });
+  assert.equal(sent.fish.castId, 'c1');
   assert.equal(fishing.phase, 'retrieve');
-  assert.ok(messages.every((text) => !/참돔|40cm/.test(text)));
   fishing.update(0.5, 0);
   assert.equal(fishing.phase, 'caught');
   assert.match(messages.at(-1), /참돔 40cm 낚았다/);

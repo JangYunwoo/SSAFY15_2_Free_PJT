@@ -78,7 +78,7 @@ import { createRouletteWheelSession } from './rouletteWheelSession.js';
 import { interactionProximity } from './interactionZone.js';
 import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
 import { BOAT_LABEL, boatFishingSpot } from './boatFishing.js';
-import { WorldSeaFishing, fishingTurnInput } from './worldSeaFishing.js';
+import { WorldSeaFishing, fishingTurnInput, fishingKeyEAction } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
@@ -470,8 +470,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     casinoSlot = session;
     return session;
   }
-  const seaFishing = new WorldSeaFishing(world.scene, floaters, async (fish) => {
-    const caught = save.member ? await fishingApi.claim(fish.castId) : fish;
+  const seaFishing = new WorldSeaFishing(world.scene, floaters, async (fish, hook) => {
+    const caught = save.member ? await fishingApi.claim(fish.castId, hook) : fish; // hook: "!" 연타 결과 (서버가 다시 검증)
     const dex = (S.dex ||= {});
     dex[caught.name] = Math.max(dex[caught.name] || 0, caught.lengthCm);
     save.persist();
@@ -1309,7 +1309,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.code === 'KeyA' || e.code === 'KeyD') { keys.add(e.code); e.preventDefault(); }
       if (e.code === 'Space' && !e.repeat) seaFishing.press();
-      else if (['KeyE', 'Escape'].includes(e.code) && !e.repeat) endSeaFishing();
+      else if (e.code === 'KeyE' && !e.repeat) { // 찌가 물에 있으면 당기기(연타) · 던지기 전이면 낚시 끝내기
+        const action = fishingKeyEAction(seaFishing.phase);
+        if (action === 'tap') seaFishing.tap(); else if (action === 'end') endSeaFishing();
+      } else if (e.code === 'Escape' && !e.repeat) endSeaFishing();
       return;
     }
     if(mode==='world' && MOVE_KEYS.includes(e.code) && !movementAccess().manual)return;

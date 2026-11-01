@@ -200,6 +200,8 @@ export class WorldSeaFishing {
   tap() {
     if (this.phase !== 'wait' && this.phase !== 'bite') return;
     if (!this.run) this.run = createBite();
+    // 서버가 입질 시각을 아직 안 알려 줬으면 벌주지 않는다 (응답 대기)
+    if (this.phase === 'wait' && this.run.biteAt == null) { this.message('입질 정보를 확인하는 중…'); return; }
     const r = pressBite(this.run);
     if (r === 'early') {
       this.pendingResult = { caught: false, text: '너무 일찍 당겼어요! 물고기가 놀라서 달아났어요' };
