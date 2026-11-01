@@ -31,6 +31,12 @@
 | Draft MR 은 파이프라인 없음 | Ready 로 바꾼 뒤 `scripts/Enable-MrAutoMerge.ps1 <MR>` 이 파이프라인을 시작하고 자동 머지를 건다 |
 | CI 의 백엔드 테스트는 첫 실패에서 멈춤 (`--fail-fast`) | 실패하는 MR 이 슬롯을 빨리 비운다. 전체 실패 목록은 로컬에서 본다 |
 | main push 는 테스트 없이 배포만 | MR 에서 검증한 것을 반복하지 않는다 |
+| 선택했는데 0개 실행 = 실패, 고를 게 없음 = 이유 남기고 통과 (`ci-test-count.sh`, `ci-report/*.json`) | "No tests found" · 태그로 빠진 테스트가 초록불로 숨지 않는다 (10번 B) |
+| 통과 캐시 키에 이미지 digest · 런타임 · 실행 명령 · main 의 pipeline.yml, 기록 커밋은 API 로 성공 확인 | 다른 조건에서 통과한 기록을 재사용하지 않는다 (10번 C) |
+| 백엔드 전체는 `backend-test 1/2` · `2/2` 로 나눠 돈다 (`backend-test-shard.sh`) | 전체가 잡 하나의 30분 상한을 넘지 않게 (10번 C) |
+| 공통 패키지(`scripts/backend-test-hubs.txt`) · `application*.yml` · 선택기 자체 변경 → 백엔드 전체, 테스트 없는 백엔드 변경 → `compile`(컴파일 + 컨텍스트 스모크) | 공통 코드 변경이 테스트 1~2개 · 0개로 통과하지 않는다 (10번 A) |
+| PostgreSQL 태그 테스트는 `backend-postgres-test`(경고 단계): SQL 변경 → 마이그레이션 3개, 전체 → 전부 | CI 에서 한 번도 안 돌던 postgres 테스트가 돈다 (10번 A) |
+| `selection-audit`(경고 단계): 새 백엔드 · shared 파일이 테스트를 하나도 안 고르면 실패 | 테스트 없는 새 패키지가 조용히 늘지 않는다 (10번 A) |
 
 ## 팀 규칙
 

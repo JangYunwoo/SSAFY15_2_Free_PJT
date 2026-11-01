@@ -45,7 +45,7 @@ expect_exit 3 bash "$count" verify tests "$work/broken"
 # run-backend-tests.sh with a fake planner and a fake gradlew that writes $FAKE_TESTS results.
 repo="$work/repo"
 mkdir -p "$repo/scripts" "$repo/backend"
-cp "$here/run-backend-tests.sh" "$here/ci-test-count.sh" "$repo/scripts/"
+cp "$here/run-backend-tests.sh" "$here/ci-test-count.sh" "$here/run-backend-postgres-tests.sh" "$repo/scripts/"
 cat > "$repo/scripts/backend-test-plan.sh" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' $FAKE_PLAN
@@ -53,9 +53,11 @@ EOF
 cat > "$repo/backend/gradlew" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" > ../gradle-args
-mkdir -p build/test-results/test
+task=test
+[[ " $* " == *" postgresTest "* ]] && task=postgresTest
+mkdir -p "build/test-results/$task"
 for ((i = 0; i < ${FAKE_TESTS:-0}; i++)); do
-  printf '<testsuite name="T%s" tests="1" skipped="0" failures="0" errors="0">\n</testsuite>\n' "$i" > "build/test-results/test/TEST-T$i.xml"
+  printf '<testsuite name="T%s" tests="1" skipped="0" failures="0" errors="0">\n</testsuite>\n' "$i" > "build/test-results/$task/TEST-T$i.xml"
 done
 exit "${FAKE_STATUS:-0}"
 EOF
@@ -64,7 +66,17 @@ run() { env -u CI CI_REPORT_DIR="$repo/ci-report" bash "$repo/scripts/run-backen
 report() { cat "$repo/ci-report/backend.json"; }
 
 FAKE_PLAN="none" expect_exit 0 run related
-grep -q '"plan":"none".*"reason":"no changed file maps to a backend test"' <<< "$(report)" || fail "none report: $(report)"
+grep -q '"plan":"none".*"reason":"no backend code changed"' <<< "$(report)" || fail "none report: $(report)"
+
+# compile: backend changed without covering tests → compile + one context smoke test, and it must really run.
+FAKE_PLAN="compile" FAKE_TESTS=1 expect_exit 0 run related
+grep -q -- 'compileJava compileTestJava test --tests com.ssafy.seoulisland.MigrationAndConstraintTest' "$repo/gradle-args" || fail "compile plan args: $(cat "$repo/gradle-args")"
+FAKE_PLAN="compile" FAKE_TESTS=0 expect_exit 1 run related
+
+# Signal lines (migration, python ...) are not passed to Gradle.
+FAKE_PLAN="tests com.x.ATest migration python npc-relay" FAKE_TESTS=1 expect_exit 0 run related
+[[ "$(cat "$repo/gradle-args")" == *'--tests com.x.ATest' ]] || fail "signals leaked into gradle args: $(cat "$repo/gradle-args")"
+! grep -q 'migration\|python\|npc-relay' "$repo/gradle-args" || fail "signals leaked into gradle args"
 
 FAKE_PLAN="tests com.x.ATest" FAKE_TESTS=2 expect_exit 0 run related
 grep -q '"patterns":\["com.x.ATest"\].*"executed":2' <<< "$(report)" || fail "tests report: $(report)"
@@ -121,5 +133,21 @@ grep -q '"shard":"2/2".*"reason":"plan .tests. runs on shard 1 only"' <<< "$(rep
 FAKE_PLAN="tests com.x.ATest" FAKE_TESTS=1 expect_exit 0 run related --shard 1/2
 grep -q -- '--tests com.x.ATest' "$repo/gradle-args" || fail "a related plan runs whole on shard 1"
 expect_exit 2 run related --shard bogus
+
+# PostgreSQL-tagged tests (기본안 #5): migration SQL -> *Migration*, full -> all, other plans -> nothing.
+pg() { env -u CI CI_REPORT_DIR="$repo/ci-report" bash "$repo/scripts/run-backend-postgres-tests.sh" "$@"; }
+pg_report() { cat "$repo/ci-report/backend-postgres.json"; }
+rm -f "$repo/gradle-args"
+FAKE_PLAN="tests com.x.ATest" expect_exit 0 pg related
+[[ ! -f "$repo/gradle-args" ]] || fail "a plan without migration must not run postgresTest"
+grep -q '"selection":"none"' <<< "$(pg_report)" || fail "postgres none report: $(pg_report)"
+FAKE_PLAN="tests com.x.MigrationTest migration" FAKE_TESTS=3 expect_exit 0 pg related
+grep -q -- 'postgresTest --tests \*Migration\*' "$repo/gradle-args" || fail "migration plan args: $(cat "$repo/gradle-args")"
+FAKE_PLAN="tests com.x.MigrationTest migration" FAKE_TESTS=0 expect_exit 1 pg related
+grep -q '"reason":"selected but 0 executed"' <<< "$(pg_report)" || fail "postgres zero report: $(pg_report)"
+FAKE_PLAN="full" FAKE_TESTS=2 expect_exit 0 pg related
+[[ "$(cat "$repo/gradle-args")" == *'postgresTest' ]] || fail "full plan runs every postgres test: $(cat "$repo/gradle-args")"
+FAKE_TESTS=2 FAKE_STATUS=1 expect_exit 1 pg full
+expect_exit 1 bash "$count" verify compile "$work/empty"
 
 echo "ci test count checks passed"

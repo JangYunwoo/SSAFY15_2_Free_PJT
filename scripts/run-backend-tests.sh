@@ -71,11 +71,20 @@ fi
 case "${plan[0]}" in
   none)
     echo "No backend tests are affected."
-    write_report "no changed file maps to a backend test" 0 0 0
+    write_report "no backend code changed" 0 0 0
+    ;;
+  compile)
+    # Backend code changed but no test covers it: compile everything and start the application context once.
+    selected_patterns=(com.ssafy.seoulisland.MigrationAndConstraintTest)
+    echo "No test covers the changed backend files; compiling and running the context smoke test ${selected_patterns[0]}."
+    run_gradle "backend changed without covering tests: compile + context smoke" \
+      --build-cache --no-daemon --max-workers=2 compileJava compileTestJava "${test_task[@]}" --tests "${selected_patterns[0]}"
     ;;
   tests)
     args=(--build-cache --no-daemon --max-workers=2 "${test_task[@]}")
     for pattern in "${plan[@]:1}"; do
+      # Signal lines for other jobs (`migration`, `python ...`) are not class patterns.
+      [[ "$pattern" == com.* ]] || continue
       # *PostgresTest classes carry @Tag("postgres") and are excluded from the `test` task (they run in `postgresTest`).
       if [[ "$pattern" == *PostgresTest ]]; then
         deferred+=("$pattern")
