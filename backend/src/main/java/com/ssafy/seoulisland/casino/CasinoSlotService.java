@@ -53,7 +53,10 @@ public class CasinoSlotService {
         result.put("wager",WAGER);
         result.put("jackpot",JACKPOT);
         result.put("symbolCount",10);
-        result.put("testRules",true);
+        result.put("testRules",false);
+        result.put("expectedReturn",CasinoRules.expectedReturn());
+        result.put("paytable",Map.of("jackpot",JACKPOT,"triple",CasinoRules.TRIPLE/CasinoChipService.NYANG_PER_CHIP,
+                "twoSevens",CasinoRules.TWO_SEVENS/CasinoChipService.NYANG_PER_CHIP,"oneSeven",CasinoRules.ONE_SEVEN/CasinoChipService.NYANG_PER_CHIP));
         result.put("chipBalance",held);
         result.put("lastSpin",db.sql("""
                 SELECT s.*,b.idempotency_key FROM casino_chip_spins s

@@ -49,11 +49,11 @@ class CasinoSlotServiceTest {
                     ()->slots.spin(me,"same-spin"),()->slots.spin(me,"same-spin")));
             var first=results.get(0).get().body();
             assertThat(tools.jackson.databind.json.JsonMapper.builder().build().readTree(results.get(1).get().body().toString())).isEqualTo(tools.jackson.databind.json.JsonMapper.builder().build().readTree(first.toString()));
-            assertThat(first.path("payout").asInt()).isEqualTo(100);
-            assertThat(first.path("chipBalance").asInt()).isEqualTo(100);
+            assertThat(first.path("payout").asInt()).isEqualTo(CasinoSlotService.JACKPOT);
+            assertThat(first.path("chipBalance").asInt()).isEqualTo(CasinoSlotService.JACKPOT);
             assertThat(first.path("currency").asString()).isEqualTo("CASINO_CHIP");
         }
-        assertThat(slots.status(me).get("chipBalance")).isEqualTo(100L);
+        assertThat(slots.status(me).get("chipBalance")).isEqualTo((long)CasinoSlotService.JACKPOT);
         assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?",Long.class,me.playerId())).isEqualTo(1000);
         assertThat(db.queryForObject("SELECT count(*) FROM casino_chip_spins WHERE player_id=?",Long.class,me.playerId())).isEqualTo(1);
         assertThat(db.queryForObject("SELECT count(*) FROM casino_lounge_ledger WHERE player_id=? AND reason LIKE 'CASINO_CHIP_SLOT_%'",Long.class,me.playerId())).isEqualTo(2);
@@ -136,16 +136,16 @@ class CasinoSlotServiceTest {
     }
 
     @Test void jackpot_capacity_is_checked_before_drawing_and_uses_total_stack_quantity() {
-        var me=player(Integer.MAX_VALUE-98);
+        var me=player(Integer.MAX_VALUE-CasinoSlotService.JACKPOT+2);
         assertThatThrownBy(()->slots.spin(me,"overflow")).isInstanceOf(ApiProblem.class);
         verify(draw,never()).next();
-        db.update("UPDATE casino_lounge_wallets SET balance=? WHERE player_id=?",Integer.MAX_VALUE-99,me.playerId());
+        db.update("UPDATE casino_lounge_wallets SET balance=? WHERE player_id=?",Integer.MAX_VALUE-CasinoSlotService.JACKPOT+1,me.playerId());
         when(draw.next()).thenReturn(List.of(7,7,7));
         assertThat(slots.spin(me,"exact-limit").body().path("chipBalance").asInt()).isEqualTo(Integer.MAX_VALUE);
     }
 
     @Test void pending_roulette_prize_capacity_cannot_be_spent_by_a_slot_spin() {
-        var me=player(Integer.MAX_VALUE-99);
+        var me=player(Integer.MAX_VALUE-CasinoSlotService.JACKPOT+1);
         var state=wheel.presence(me);
         wheel.seat(me,1);
         wheel.bet(me,(UUID)state.get("roundId"),1L,"capacity-roulette");
@@ -166,8 +166,8 @@ class CasinoSlotServiceTest {
                     ()->{cashier.exchange(me,new CasinoChipService.ExchangeRequest("BUY",1),"parallel-buy");return true;})))
                 assertThat(result.get()).isTrue();
         }
-        assertThat(slots.status(me).get("chipBalance")).isEqualTo(101L);
-        assertThat(db.queryForObject("SELECT sum(amount) FROM casino_lounge_ledger WHERE player_id=?",Long.class,me.playerId())).isEqualTo(99);
+        assertThat(slots.status(me).get("chipBalance")).isEqualTo(CasinoSlotService.JACKPOT+1L);
+        assertThat(db.queryForObject("SELECT sum(amount) FROM casino_lounge_ledger WHERE player_id=?",Long.class,me.playerId())).isEqualTo(CasinoSlotService.JACKPOT-1L);
         wheel.leave(me);
     }
 }

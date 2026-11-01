@@ -47,6 +47,11 @@ public class CasinoEscrow {
         this.operations = operations;
     }
 
+    private CasinoDailyLossCap lossCap;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void lossCap(CasinoDailyLossCap value) { lossCap = value; }
+
     /** 멱등 키: casino:{table}:{seat}:{session} (seat = 앉은 사람) */
     public static String key(UUID table, UUID seat, UUID session) {
         return "casino:" + table + ":" + seat + ":" + session;
@@ -68,6 +73,7 @@ public class CasinoEscrow {
             if (balance < buyIn) {
                 throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.", Map.of("buyIn", buyIn, "coinBalance", balance));
             }
+            if (lossCap != null) lossCap.requireRoom(player, buyIn, java.time.Instant.now());
             UUID id = UUID.randomUUID();
             db.sql("""
                     INSERT INTO casino_escrows(id,idempotency_key,game,table_id,player_id,session_id,instance,buy_in,buy_in_chips,confirmed_chips)

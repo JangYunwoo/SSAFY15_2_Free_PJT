@@ -5,6 +5,7 @@ import { visibleRouletteRooms } from '../game/rouletteLobby.js';
 import { requireBlackjackSoloRoom } from '../game/blackjackSoloRoom.js';
 import { blackjackRoundMessage, blackjackSeatResult } from '../game/blackjackView.js';
 import { newKey } from '../api/v1.js';
+import { BLACKJACK_MAX_WAGER, BLACKJACK_MIN_WAGER, blackjackBetError } from './casinoSafety.js';
 import '../styles/blackjack.css';
 import { CardroomHand, ChipTransfer, VacantSeat, CardroomShowcase, CardroomChip } from './cardroom/LiveCards.jsx';
 import { cardroomSeats, leaveCardroom } from './cardroom/motion.js';
@@ -100,8 +101,8 @@ export default function BlackjackPanel({ engine, onBackToGames }) {
   const unit = legacyRound ? '벨' : '칩';
   const availableBalance = Number(legacyRound ? room?.coinBalance : room?.chipBalance) || 0;
   const betAmount = Number(bet);
-  const validBet = bet.trim() !== '' && Number.isSafeInteger(betAmount)
-    && betAmount > 0 && betAmount <= availableBalance;
+  const betError = blackjackBetError(bet, availableBalance, room?.minWager ?? BLACKJACK_MIN_WAGER, room?.maxWager ?? BLACKJACK_MAX_WAGER);
+  const validBet = betError === '';
   const canDeal = room?.members.filter((member) => member.playing).every((member) => member.wager != null);
   const mine = room?.members.find((member) => member.playerId === room.turnPlayerId);
   const own = room?.members.find((member) => member.playerId === room?.me);
@@ -182,7 +183,7 @@ export default function BlackjackPanel({ engine, onBackToGames }) {
         <div className="blackjack-balance"><CardroomChip amount={availableBalance} unit={unit} label={legacyRound ? '이전 판 · 벨' : '카지노 칩'} /></div>
         {(room.phase === 'START' || room.phase === 'COMPLETE') && room.host && <button className="primary" disabled={busy} onClick={() => legacyRound ? backToGames() : act('start')}>{legacyRound ? '카지노 칩으로 계속' : room.phase === 'COMPLETE' ? '다음 판 시작' : '게임 시작'}</button>}
         {room.phase === 'BETTING' && room.playing && <div className="blackjack-bet"><label htmlFor="blackjack-bet">베팅 금액</label>
-          <input id="blackjack-bet" type="number" min="1" step="1" inputMode="numeric" value={room.myWager == null ? bet : String(room.myWager)}
+          <input id="blackjack-bet" type="number" min={room.minWager ?? BLACKJACK_MIN_WAGER} max={room.maxWager ?? BLACKJACK_MAX_WAGER} step="1" inputMode="numeric" value={room.myWager == null ? bet : String(room.myWager)}
             disabled={busy || room.myWager != null} onChange={(e) => setBet(e.target.value)} />
           <span>{unit}</span><button className="primary" disabled={busy || room.myWager != null || !validBet} onClick={() => act('bet', betAmount)}>{room.myWager == null ? '베팅' : '베팅 완료'}</button></div>}
         {room.phase === 'BETTING' && room.host && !room.solo && <button disabled={busy || !canDeal} onClick={() => act('deal')}>카드 나누기</button>}
