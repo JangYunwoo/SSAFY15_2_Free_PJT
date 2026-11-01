@@ -85,8 +85,11 @@ export function circleLags(frames, { cx, cz, w, t0, th0 = 0 }) {
   });
 }
 
+/** 화면이 끊긴 뒤 "연결을 다시 잇는 중"(확인 대기)으로 동승 여부를 주장하지 않는 구간 — 불일치로 세지 않음 (14번 T3) */
+export const WAITING = '?waiting';
+
 /**
- * 두 계단 함수(server · client: [{t, v}] 시각순, v = 탄 차 운전자 id 또는 null)가 graceMs 넘게 다르면 1번.
+ * 두 계단 함수(server · client: [{t, v}] 시각순, v = 탄 차 운전자 id 또는 null · WAITING)가 graceMs 넘게 다르면 1번.
  * from ~ to 구간만 (to 에서 열려 있는 불일치도 길면 셈) → { count, longestMs, totalMs }
  */
 export function seatMismatches(server, client, { graceMs = MISMATCH_GRACE_MS, from = -Infinity, to = Infinity } = {}) {
@@ -102,7 +105,8 @@ export function seatMismatches(server, client, { graceMs = MISMATCH_GRACE_MS, fr
   };
   for (const t of times) {
     if (t > to) break;
-    const differ = at(server, t) !== at(client, t);
+    const sv = at(server, t), cv = at(client, t);
+    const differ = sv !== cv && sv !== WAITING && cv !== WAITING;
     const tt = Math.max(t, from);
     if (differ && since == null) since = tt;
     else if (!differ) close(tt);
@@ -164,12 +168,17 @@ export function reconnectSummary(attempts, { graceMs = LEAVE_GRACE_MS } = {}) {
   return { total: rows.length, ok, rate: rows.length ? ok / rows.length : null, rows };
 }
 
+/** 끊긴 뒤 화면이 동승을 "확인 대기"로 두는 최대 시간 (frontend rideAlong.js RESUME_WAIT_MS) */
+export const RESUME_WAIT_MS = 25000;
+
 /**
- * 화면의 동승 상태 흉내 (frontend rideAlong.js receive + engine reset): ride 메시지로 탐 · 내림,
- * 끊긴 뒤 LOST_NOTICE_MS(3초) 안에 못 붙으면 reset 으로 화면만 내림. 서버 쪽 진실을 따라갈 때는 lost() 를 안 부른다
+ * 화면의 동승 상태 흉내 (frontend rideAlong.js receive · suspend · restore + engine reset): ride 메시지로 탐 · 내림.
+ * 끊긴 뒤 LOST_NOTICE_MS(3초) 안에 못 붙으면 reset → lost(): 14번 T3 부터는 내리지 않고 확인 대기,
+ * 다시 붙은 welcome 의 ride 로 결정 (없으면 그때 내림 · 옛 서버처럼 ride 칸이 없어도 내림), RESUME_WAIT_MS 넘으면 그 시각에 내림.
+ * 서버 쪽 진실을 따라갈 때는 lost() 를 안 부른다
  */
 export class RideView {
-  constructor(me) { this.me = me; this.driver = null; this.line = [{ t: -Infinity, v: null }]; this.riders = new Map(); }
+  constructor(me) { this.me = me; this.driver = null; this.line = [{ t: -Infinity, v: null }]; this.riders = new Map(); this.waiting = null; }
 
   set(t, v) { if (this.driver !== v) { this.driver = v; this.line.push({ t, v }); } }
 
@@ -182,7 +191,23 @@ export class RideView {
     else if (this.driver && m.driver === this.driver) this.set(t, null);
   }
 
-  lost(t) { this.set(t, null); }
+  lost(t) { if (this.driver) { this.waiting = t; this.line.push({ t, v: WAITING }); } }
+
+  /** 확인 대기 끝: 결과가 같은 차여도 계단에 다시 적음 (WAITING 다음 값) */
+  settle(t, v) { this.driver = v; this.line.push({ t, v }); }
+
+  /** 다시 붙은 welcome (m.ride: 서버가 가진 내 동승 상태 · undefined = 옛 서버) */
+  welcome(m, t) {
+    const since = this.waiting;
+    this.waiting = null;
+    if (since != null && t > since + RESUME_WAIT_MS) { this.settle(since + RESUME_WAIT_MS, null); return; } // 확인 대기가 먼저 끝남
+    const r = m?.ride;
+    const put = (v) => (since != null ? this.settle(t, v) : this.set(t, v));
+    if (r === undefined) { if (since != null) put(null); return; }
+    const riders = Array.isArray(r?.riders) ? r.riders : [];
+    if (r && r.driver !== this.me && riders.includes(this.me)) put(r.driver);
+    else if (this.driver || since != null) put(null);
+  }
 
   /** 지금 차들 (중복 탑승 스냅숏용) */
   cars() { return [...this.riders].map(([driver, riders]) => ({ driver, riders })); }

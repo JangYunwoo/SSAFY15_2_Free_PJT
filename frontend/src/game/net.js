@@ -157,14 +157,15 @@ export class IslandNet {
       if (this.ws !== ws) return;
       const was = !!this.me;
       this.ws = null; this.me = null;
-      if (this.kicked) { this.on.reset?.(); this.want = false; clearInterval(this.sendT); this.status('kicked'); return; }
-      if (this.sleeping) { this.on.reset?.(); this.status('away'); return; } // 탭이 다시 보이면 visibility() 가 다시 붙음
+      // reset(why): 'kicked' · 'away' = 서버가 나를 내보냄 (동승도 끝) · 'lost' = 잠깐 끊김이 길어짐 (서버는 20초 자리 유지 → 다시 붙은 welcome 로 확인)
+      if (this.kicked) { this.on.reset?.('kicked'); this.want = false; clearInterval(this.sendT); this.status('kicked'); return; }
+      if (this.sleeping) { this.on.reset?.('away'); this.status('away'); return; } // 탭이 다시 보이면 visibility() 가 다시 붙음
       // 잠깐 끊김은 조용히: 3초 안에 다시 붙으면 알림도 · 주민 목록 비우기도 없음 (서버가 그 자리에 이어 붙임)
       if (was && !this.lostT) {
         this.lostT = setTimeout(() => {
           this.lostT = 0;
           if (this.online) return;
-          this.on.reset?.();
+          this.on.reset?.('lost');
           toast('서버와 연결이 끊겼어요. 다시 연결하는 중…');
         }, LOST_NOTICE_MS);
       }
@@ -248,7 +249,11 @@ export class IslandNet {
         ui.set({ chat: this.chat });
         titlesChanged(); // 끊긴 동안 바뀐 칭호도 다시 받기 (재접속 · 배포 전환)
         this.status('online', { max: m.max });
-        this.on.welcome?.(m);
+        { // boot: 서버(섬 프로세스)마다 다른 번호 → 바뀌었으면 배포 · 재시작으로 새 서버에 붙은 것 (동승 중단 안내 문구, 14번 T3)
+          const moved = !!(this.boot && m.boot && m.boot !== this.boot);
+          if (m.boot) this.boot = m.boot;
+          this.on.welcome?.(m, moved);
+        }
         gaEvent('game_start', {}, 'game_start'); // 이 탭에서 섬에 처음 들어왔을 때 한 번
         break;
       case 'join': this.table.learn(m.p); this.on.join?.(m.p, !!m.q); break;   // q: 배포 전환 뒤 다시 붙음 → 알림 없이
@@ -288,7 +293,7 @@ export class IslandNet {
       case 'friend': this.on.friend?.(m); break; // 친구 신청 · 수락 · 끊기 (나에게만)
       case 'dm': this.on.dm?.(m); break;         // 1:1 메시지 (나에게만)
       case 'mail': this.on.mail?.(m); break;     // 📱 메일 (나에게만)
-      case 'ride': case 'ride.req': case 'ride.req.gone': case 'ride.denied': this.on.ride?.(m); break; // 🚗 같이 타기
+      case 'ride': case 'ride.req': case 'ride.req.gone': case 'ride.denied': case 'ride.hold': this.on.ride?.(m); break; // 🚗 같이 타기
       case 'chat': {
         this.chat = mergeChat(this.chat, [this.chatLine(m, false)], CHAT_KEEP); // 같은 messageId 는 한 번만 · 서버 시각 순
         ui.set({ chat: this.chat });

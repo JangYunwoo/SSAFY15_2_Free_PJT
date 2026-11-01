@@ -56,11 +56,16 @@ class IslandForgeryTest {
 
         /** 같은 회원(principal)으로 다른 창 */
         Member(double x, double z, int v, PlayerPrincipal me) {
+            this(x, z, v, me, Map.of());
+        }
+
+        /** me 가 null 이면 손님. extra = hello 에 더 실을 칸 (gk · rt · resume · vehicle …) */
+        Member(double x, double z, int v, PlayerPrincipal me, Map<String, Object> extra) {
             this.me = me;
             WebSocketSession s = mock(WebSocketSession.class);
             when(s.getId()).thenReturn(sessionId);
             when(s.isOpen()).thenReturn(true);
-            when(s.getPrincipal()).thenReturn(UsernamePasswordAuthenticationToken.authenticated(me, null, List.of()));
+            when(s.getPrincipal()).thenReturn(me == null ? null : UsernamePasswordAuthenticationToken.authenticated(me, null, List.of()));
             try {
                 doAnswer(i -> {
                     Object m = i.getArgument(0);
@@ -82,6 +87,7 @@ class IslandForgeryTest {
             if (v > 1) {
                 hello.put("v", v);
             }
+            hello.putAll(extra);
             island.receive(sessionId, mapper.valueToTree(hello));
             id = last("welcome").path("you").stringValue();
         }
@@ -315,5 +321,44 @@ class IslandForgeryTest {
         JsonNode seats = driver.last("ride").path("seats");
         assertThat(seats.path(third.id).asInt()).as("비어 있는 가장 작은 좌석").isEqualTo(1);
         assertThat(seats.path(second.id).asInt()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("F14 hello 위조: 남의 손님 표(rt) + resume:true → 새 손님 번호 (원래 주인은 그대로) · 동승 좌석도 못 가져감")
+    void F14_남의_rt로_resume() {
+        Member victim = new Member(10, 10, 1, null, Map.of("gk", UUID.randomUUID().toString()));
+        String rt = victim.last("welcome").path("rt").stringValue();
+        assertThat(rt).isNotBlank();
+        String thiefKey = UUID.randomUUID().toString();
+
+        Member thief = new Member(11, 10, 1, null, Map.of("gk", thiefKey, "rt", rt, "resume", true));
+        assertThat(thief.id).as("다른 브라우저 열쇠(gk)로는 그 번호를 못 씀").isNotEqualTo(victim.id);
+        assertThat(thief.last("welcome").path("ride").isNull()).isTrue();
+        assertThat(victim.count("bye")).as("원래 주인은 안 쫓겨남").isZero();
+
+        Member forged = new Member(12, 10, 1, null, Map.of("gk", thiefKey, "rt", "g.zzzz.1.abc", "resume", true));
+        assertThat(forged.id).isNotEqualTo(victim.id).isNotEqualTo(thief.id);
+
+        // 회원 동승자가 끊긴 사이, 다른 회원이 resume:true 로 들어와도 그 좌석은 안 받음 (번호는 로그인 회원 기준)
+        Member driver = new Member(20, 20, 1);
+        Member rider = new Member(21, 20, 1);
+        driver.drive(20, 20, 100);
+        ticks(1);
+        board(rider, driver);
+        island.disconnect(rider.sessionId);
+        Member other = new Member(21, 20, 1, new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "x"), Map.of("resume", true));
+        assertThat(other.id).isNotEqualTo(rider.id);
+        assertThat(other.last("welcome").path("ride").isNull()).as("남의 좌석 없음").isTrue();
+    }
+
+    @Test
+    @DisplayName("F14 hello 위조: vehicle=친구 차 → not-owner, 내 차는 없음 (동승 중 다시 붙어도 같음)")
+    void F14_친구_차_hello() {
+        Member owner = new Member(10, 10, 1);
+        String friendsCar = UUID.randomUUID().toString(); // 친구 차 카드 — verify 가 이 회원 차가 아니라고 함 (mock: empty)
+        Member me = new Member(12, 10, 1, new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "me"), Map.of("vehicle", friendsCar));
+        assertThat(me.last("denied").path("reason").stringValue()).isEqualTo("not-owner");
+        assertThat(me.last("welcome").path("vehicle").isNull()).isTrue();
+        assertThat(owner.id).isNotEqualTo(me.id);
     }
 }

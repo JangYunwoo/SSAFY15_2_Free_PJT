@@ -7,7 +7,7 @@ import {
 } from '../../tools/perf/netem.mjs';
 import { acceptKey, encodeFrame, frameReader, startNetemProxy } from '../../tools/perf/netem-proxy.mjs';
 import {
-  RideView, circleLags, countRubberBands, countTeleports, duplicateBoarding, judge, percentile, reconnectSummary,
+  RideView, WAITING, circleLags, countRubberBands, countTeleports, duplicateBoarding, judge, percentile, reconnectSummary,
   replayRider, replayTick, seatMismatches, speedCv, twoCars,
 } from '../../tools/perf/sync-metrics.mjs';
 
@@ -212,17 +212,34 @@ test('좌석 불일치: 1초 넘게 다를 때만 1번', () => {
   assert.equal(seatMismatches([{ t: 0, v: 'A' }], [{ t: 0, v: null }], { to: 900 }).count, 0);
 });
 
-test('RideView: 탐 · 내림 · reset(lost) 는 frontend rideAlong 과 같게', () => {
+test('RideView: 탐 · 내림 · reset(lost) → welcome.ride 는 frontend rideAlong 과 같게 (14번 T3)', () => {
   const v = new RideView('B');
   v.receive({ t: 'ride', driver: 'A', riders: ['B', 'C'] }, 10);
   assert.equal(v.driver, 'A');
   v.receive({ t: 'ride', driver: 'X', riders: [] }, 20); // 다른 차 소식은 상관없음
   assert.equal(v.driver, 'A');
-  v.lost(30);
+  v.lost(30); // 끊김이 3초 넘음: 확인 대기 (내리지 않음)
+  assert.equal(v.driver, 'A');
+  v.welcome({ ride: { driver: 'A', riders: ['B'] } }, 35); // 같은 차 → 그대로
+  assert.equal(v.driver, 'A');
+  v.lost(36);
+  v.welcome({ ride: null }, 38); // 서버에 동승 없음 → 그때 내림
   assert.equal(v.driver, null);
   v.receive({ t: 'ride', driver: 'A', riders: ['B'] }, 40);
-  v.receive({ t: 'ride', driver: 'A', riders: [] }, 50);
-  assert.deepEqual(v.line.slice(1), [{ t: 10, v: 'A' }, { t: 30, v: null }, { t: 40, v: 'A' }, { t: 50, v: null }]);
+  v.lost(41);
+  v.welcome({}, 45); // 옛 서버(ride 칸 없음)도 대기 중이었으면 내림
+  v.receive({ t: 'ride', driver: 'A', riders: ['B'] }, 46);
+  v.lost(47);
+  v.welcome({ ride: { driver: 'A', riders: ['B'] } }, 47 + 25001); // 확인 대기가 먼저 끝남 → 그 시각에 내림
+  v.receive({ t: 'ride', driver: 'A', riders: ['B'] }, 30000);
+  v.receive({ t: 'ride', driver: 'A', riders: [] }, 30010);
+  const W = WAITING;
+  assert.deepEqual(v.line.slice(1), [{ t: 10, v: 'A' }, { t: 30, v: W }, { t: 35, v: 'A' }, { t: 36, v: W }, { t: 38, v: null },
+    { t: 40, v: 'A' }, { t: 41, v: W }, { t: 45, v: null }, { t: 46, v: 'A' }, { t: 47, v: W }, { t: 25047, v: null },
+    { t: 30000, v: 'A' }, { t: 30010, v: null }]);
+  // 확인 대기 구간은 불일치로 안 셈 (화면은 "연결을 다시 잇는 중" — 동승을 주장하지 않음), 대기 뒤 다르면 셈
+  assert.equal(seatMismatches([{ t: 0, v: 'A' }, { t: 100, v: null }], [{ t: 0, v: 'A' }, { t: 50, v: W }, { t: 5000, v: null }], { to: 6000 }).count, 0);
+  assert.equal(seatMismatches([{ t: 0, v: 'A' }, { t: 100, v: null }], [{ t: 0, v: 'A' }, { t: 50, v: W }, { t: 5000, v: 'A' }], { to: 8000 }).count, 1);
   const all = new RideView(null);
   all.receive({ t: 'ride', driver: 'A', riders: ['B'] }, 1);
   all.receive({ t: 'ride', driver: 'D', riders: ['E'] }, 2);
