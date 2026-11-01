@@ -492,8 +492,9 @@ export class World {
     // 막는 픽셀: 땅이 안 보이는 곳(물·다리 상판) — 땅 그림과 같은 판정이라 경계가 맞물림
     //  예전 강변도로 띠(m.express)는 칸 데이터로만 남고 땅에는 그리지 않음 (아래 바닥 그대로)
     const block = new Uint8Array(W * H);
-    // 바닥 종류 덮어 칠하기 (곧은 테두리로 까는 앞마당 · map.groundOverride: 섬 좌표 범위 + kind(x, z, 원래 종류))
-    const ov = m.groundOverride, ovX0 = ov ? (ov.x0 + HX) * P : 0, ovX1 = ov ? (ov.x1 + HX) * P : 0, ovZ0 = ov ? (ov.z0 + HZ) * P : 0, ovZ1 = ov ? (ov.z1 + HZ) * P : 0;
+    // 바닥 종류 덮어 칠하기 (곧은 테두리로 까는 앞마당 · map.groundOverride / groundOverrides: 섬 좌표 범위 + kind(x, z, 원래 종류))
+    //  groundOverrides: 여러 곳 (한강공원 pave 강변 띠처럼 1칸 폭이라 부드럽게 섞으면 묻히는 바닥)
+    const ovs = [m.groundOverride, ...(m.groundOverrides || [])].filter(Boolean).map((o) => ({ kind: o.kind, x0: (o.x0 + HX) * P, x1: (o.x1 + HX) * P, z0: (o.z0 + HZ) * P, z1: (o.z1 + HZ) * P }));
     // 차도용 작은 다리 상판 위 (roadBridges · 차도 곡선을 따라 칸 밖 물 위까지) → 차도 겉면이 끊기지 않고 이어짐
     const roadDeck = (fx, fz) => this.roadBridges.deckAt(fx - HX, fz - HZ);
     for (let py = 0; py < H; py++) {
@@ -511,7 +512,7 @@ export class World {
           kind = name; pt = PT[kind];
           break;
         }
-        if (ov && px >= ovX0 && px < ovX1 && py >= ovZ0 && py < ovZ1) { kind = ov.kind(fx - HX, fz - HZ, kind); pt = PT[kind]; }
+        for (const ov of ovs) if (px >= ov.x0 && px < ov.x1 && py >= ov.z0 && py < ov.z1) { kind = ov.kind(fx - HX, fz - HZ, kind); pt = PT[kind]; }
         const q = ((py & 63) * 64 + (px & 63)) * 4;
         d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
         if ((kind === 'city' || kind === 'plaza') && track.d[i] < 255) {

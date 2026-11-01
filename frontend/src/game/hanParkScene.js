@@ -35,7 +35,8 @@ function buildPark(world, m, f, M) {
   const at = (u, n) => [f.cx + f.ux * u + f.nx * n, f.cz + f.uz * u + f.nz * n]; // 틀 좌표 → 섬 좌표 (n: 강 쪽 +)
   const ry = Math.atan2(f.ux, f.uz);   // 상자 길이 방향을 강둑(u)에 맞추는 회전 (box 의 z 축 → u)
   const face = Math.atan2(f.nx, f.nz); // 강을 바라봄
-  const tiles = f.tiles.filter((k) => !m.viaduct?.[k]).map((k) => ({ k, x: P(k)[0], z: P(k)[1], d: m.dHan[k], t: m.tile[k], u: U(...P(k)) })); // 고가 밑은 비움 (상판 밑 기둥만)
+  const tiles = f.tiles.filter((k) => !m.viaduct?.[k]).map((k) => ({ k, x: P(k)[0], z: P(k)[1], d: m.dHan[k], t: m.tile[k], u: U(...P(k)) }));
+ // 고가 밑은 비움 (상판 밑 기둥만)
   const deco = (x, z, rr) => world.addCollider({ type: 'c', x, z, r: rr, decor: true });
 
   // 공통: 자전거길(물가 2칸째) 따라 벤치·가로등 (6칸마다 · 모양마다 광장이 덮은 곳은 건너뜀)
@@ -92,10 +93,20 @@ const STYLES = {
     }
   },
   // 반포: 강가 가운데 둥근 무대 광장 + 안쪽으로 올라가는 반원 계단 여섯 단 (강을 바라봄)
-  amphi({ f, M, tiles, at, face }) {
+  //  반원의 평평한 쪽은 무대 근처 물가(가운데 ±6칸 물가 칸이 늘어선 방향)와 나란히 (공원 전체 틀 n 은 물가와 10° 쯤 비스듬했음)
+  amphi({ f, M, tiles, at, face: face0 }) {
     const edge = tiles.filter((t) => t.d === 1 && Math.abs(t.u) < 2);
     const [ax, az] = edge.length ? [edge.reduce((s, t) => s + t.x, 0) / edge.length, edge.reduce((s, t) => s + t.z, 0) / edge.length] : at(0, f.D / 2);
-    const [cx, cz] = [ax - f.nx * 1.8, az - f.nz * 1.8];
+    const shore = tiles.filter((t) => t.d === 1 && Math.abs(t.u) < 6);
+    let nx = f.nx, nz = f.nz;
+    if (shore.length >= 3) {
+      const mx = shore.reduce((a, t) => a + t.x, 0) / shore.length, mz = shore.reduce((a, t) => a + t.z, 0) / shore.length;
+      let sxx = 0, sxz = 0, szz = 0; for (const t of shore) { sxx += (t.x - mx) ** 2; sxz += (t.x - mx) * (t.z - mz); szz += (t.z - mz) ** 2; }
+      const th = 0.5 * Math.atan2(2 * sxz, sxx - szz); nx = -Math.sin(th); nz = Math.cos(th);
+      if (nx * f.nx + nz * f.nz < 0) { nx = -nx; nz = -nz; }
+    }
+    const face = shore.length >= 3 ? Math.atan2(nx, nz) : face0;
+    const [cx, cz] = [ax - nx * 1.8, az - nz * 1.8];
     M.cyl(1.5, 1.5, 0.03, '#b9b2a6', cx, 0.015, cz, 28); M.cyl(1.0, 1.0, 0.035, '#a59e92', cx, 0.02, cz, 28);
     for (let i = 0; i < 6; i++) {
       const R = 2.0 + i * 0.55, h = 0.04 + i * 0.035, n = Math.ceil(R * 5);
