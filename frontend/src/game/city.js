@@ -193,7 +193,7 @@ const TREE_COLS = {
   poplar: { core: '#2c6b35', leaf: ['#3a8a44', '#45984d', '#52a657'], top: '#6dbb63' },
   autumn: { core: '#b8451f', leaf: ['#ec7a2c', '#f58f36', '#de6424'], top: '#ffb35c' },
 };
-const PALM = { leaf: ['#4f9d3c', '#5cae46', '#438c35'], rib: '#6f8f3a', bark: '#c8a06c', ring: '#a37b4c', nut: '#7a5232' };
+const PALM = { leaf: ['#3f9a4a', '#48a552', '#3a9044'], leafDk: '#2a6e35', leafLt: '#7cc96a', rib: '#6f8f3a', bark: '#d9b27a', ring: '#c39258', nut: '#8fbf4a', nutLt: '#a9cf5c' };
 const PINE = { core: '#2c5634', leaf: ['#4e8a4b', '#5a9853', '#457f44'], edge: '#78ab63', top: '#6aa25c' };
 const TRUNK = '#b0835a';
 // 잎 모양 (꼭지 (0, 0) → 끝 (0, -1), 폭 ±0.5) · lod: 멀리서 보는 나무용으로 꼭짓점을 줄인 모양
@@ -269,39 +269,56 @@ function leafKit(seed, shapeKey, lod = false) {
   return { parts, r, V, tint, flat, leaf, crown, done: () => mergeGeometries(parts) };
 }
 
-// 야자수 (강원 아일랜드 모래섬): 한쪽으로 살짝 휜 마디 줄기 + 꼭대기에서 사방으로 활처럼 늘어진 잎 8장 + 코코넛
-//  잎 한 장 = 가운데 잎줄기를 따라 양쪽으로 가는 잎 조각이 줄지어 붙음 (끝으로 갈수록 짧고 처짐)
+// 야자수 (강원 아일랜드 모래섬 · 동글동글한 그림체): 컵을 쌓은 듯 위가 살짝 넓은 마디 줄기 (밝고 어두운 띠가 번갈아, 위로 갈수록 가늘고 살짝 휨)
+//  + 꼭대기에서 사방으로 활처럼 늘어진 넓은 잎 7장 (가운데 잎줄기를 따라 V 로 접힌 넓은 날 · 가장자리는 빗살처럼 톱니) + 초록 코코넛 송이
 function palmTree(K, lod) {
-  const { r, V, flat, leaf } = K, H = 4.3, LEAN = 0.55;
+  const { r, V, flat, tint } = K, H = 4.1, LEAN = 0.45;
   const at = (u) => new V(LEAN * u * u, H * u, 0); // 줄기 가운데 (위로 갈수록 x 쪽으로 휨)
-  const seg = new THREE.CylinderGeometry(1, 1, 1, lod ? 6 : 9, 1);
-  const N = lod ? 7 : 12;
+  const cup = new THREE.CylinderGeometry(1, 0.84, 1, lod ? 7 : 12, 1);
+  const N = lod ? 6 : 9;
   for (let i = 0; i < N; i++) {
     const u0 = i / N, u1 = (i + 1) / N, a = at(u0), b = at(u1), mid = a.clone().add(b).multiplyScalar(0.5), d = b.clone().sub(a);
-    const rad = 0.2 - 0.07 * u0;
-    flat(seg, i % 2 ? PALM.ring : PALM.bark, new THREE.Matrix4().compose(mid, new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.clone().normalize()), new V(rad, d.length() * 1.02, rad)));
-    if (!lod) flat(seg, PALM.ring, new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.clone().normalize()), new V(rad * 1.12, 0.05, rad * 1.12))); // 마디 테
+    const rad = 0.3 - 0.11 * u0;
+    flat(cup, i % 2 ? PALM.ring : PALM.bark, new THREE.Matrix4().compose(mid, new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.clone().normalize()), new V(rad, d.length() * 1.04, rad)));
   }
   const top = at(1);
-  flat(new THREE.SphereGeometry(1, 8, 6), PALM.rib, new THREE.Matrix4().compose(top, new THREE.Quaternion(), new V(0.28, 0.2, 0.28)));
-  for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.4; flat(new THREE.SphereGeometry(1, 7, 5), PALM.nut, new THREE.Matrix4().compose(top.clone().add(new V(Math.cos(a) * 0.2, -0.18, Math.sin(a) * 0.2)), new THREE.Quaternion(), new V(0.13, 0.15, 0.13))); }
-  const FRONDS = 8, STEPS = lod ? 5 : 9;
+  flat(new THREE.SphereGeometry(1, 8, 6), PALM.rib, new THREE.Matrix4().compose(top.clone().add(new V(0, 0.05, 0)), new THREE.Quaternion(), new V(0.32, 0.24, 0.32)));
+  // 초록 코코넛 송이 (꼭대기 바로 밑 · 대여섯 개)
+  const nut = new THREE.SphereGeometry(1, lod ? 6 : 10, lod ? 4 : 8);
+  for (let i = 0; i < (lod ? 3 : 6); i++) {
+    const a = i * 1.15 + 0.3, rr = i < 4 ? 0.27 : 0.12;
+    flat(nut, i % 3 ? PALM.nut : PALM.nutLt, new THREE.Matrix4().compose(top.clone().add(new V(Math.cos(a) * rr, -0.22 - (i >= 4 ? 0.18 : 0), Math.sin(a) * rr)), new THREE.Quaternion(), new V(0.2, 0.22, 0.2)));
+  }
+  // 잎: 잎줄기 rib(s) 를 따라 양옆으로 폭이 있는 띠 (V 로 접힘 · 가장자리 톱니) — 정점색은 잎줄기 쪽 짙게, 가장자리 밝게
+  const FRONDS = 7, STEPS = lod ? 7 : 12;
   for (let f = 0; f < FRONDS; f++) {
-    const az = (f / FRONDS) * Math.PI * 2 + (r() - 0.5) * 0.3, rise = 0.35 + (f % 2) * 0.25 + (r() - 0.5) * 0.15, L = 2.1 + r() * 0.4;
-    const out = new V(Math.cos(az), 0, Math.sin(az));
-    // 잎줄기: 꼭대기에서 비스듬히 위로 나가 끝은 아래로 처지는 활 모양
-    const rib = (s) => top.clone().addScaledVector(out, L * s).add(new V(0, L * (rise * s - 0.75 * s * s), 0));
+    const az = (f / FRONDS) * Math.PI * 2 + (r() - 0.5) * 0.25, rise = 0.5 + (f % 2) * 0.2 + (r() - 0.5) * 0.12, L = 2.4 + r() * 0.35, Wd = 0.9 + r() * 0.1;
+    const out = new V(Math.cos(az), 0, Math.sin(az)), side = new V(-Math.sin(az), 0, Math.cos(az));
+    const rib = (s) => top.clone().addScaledVector(out, L * s).add(new V(0, L * (rise * s - 0.95 * s * s), 0));
+    const pos = [], col = [], c = new THREE.Color(), dark = soft(PALM.leafDk), mid = soft(PALM.leaf[f % 3]), lite = soft(PALM.leafLt);
+    const push = (p, k) => { pos.push(p.x, p.y, p.z); c.copy(dark).lerp(mid, Math.min(1, k * 1.6)).lerp(lite, Math.max(0, k * 1.6 - 1) * 0.8); col.push(c.r, c.g, c.b); };
     for (let k = 0; k < STEPS; k++) {
-      const s0 = (k + 0.5) / STEPS, p = rib(s0), tan = rib(s0 + 0.02).sub(rib(s0 - 0.02)).normalize();
-      const side = new V().crossVectors(tan, new V(0, 1, 0)).normalize();
-      const len = (0.62 - 0.38 * s0) * (lod ? 1.3 : 1), wid = (lod ? 0.2 : 0.13);
+      const s0 = k / STEPS, s1 = (k + 1) / STEPS;
+      const w = (s) => Wd * Math.pow(Math.sin(Math.PI * Math.min(1, s * 1.05)), 0.7) * (0.85 + 0.15 * (1 - s));
       for (const sg of [-1, 1]) {
-        const down = side.clone().multiplyScalar(sg).add(new V(0, -0.55 - 0.4 * s0, 0)).addScaledVector(tan, 0.35).normalize();
-        const nrm = new V().crossVectors(new V().crossVectors(down, new V(0, 1, 0)), down).normalize();
-        if (nrm.y < 0) nrm.negate();
-        leaf(p, nrm, down, len, wid, PALM.leaf[(r() * 3) | 0], 0.92 + r() * 0.12, 0.85, 1.12);
+        // 톱니: 한 칸 안에서 가장자리가 바깥 → 안쪽으로 비스듬히 (빗살)
+        const p0 = rib(s0), p1 = rib(s1), fold = (s, ww) => new V(0, -0.28 * ww, 0); // 가장자리일수록 아래로 (V 접힘)
+        const e0 = rib(s0 + 0.35 / STEPS).addScaledVector(side, sg * w(s0) * 1.0).add(fold(s0, w(s0))).add(new V(0, -0.05, 0));
+        const e1 = rib(s1).addScaledVector(side, sg * w(s1) * 0.5).add(fold(s1, w(s1) * 0.5)); // 깊은 홈
+        const tri = sg > 0 ? [[p0, 0], [p1, 0], [e0, 1]] : [[p0, 0], [e0, 1], [p1, 0]];
+        const tri2 = sg > 0 ? [[p1, 0], [e1, 0.85], [e0, 1]] : [[p1, 0], [e0, 1], [e1, 0.85]];
+        for (const [p, kk] of [...tri, ...tri2]) push(p, kk);
       }
     }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex([...Array(pos.length / 3).keys()]); g.computeVertexNormals(); // 다른 부품(인덱스 있음)과 합치려고 인덱스를 붙임
+    const cc = col; tint(g, (cl, x, y, z) => cl.setRGB(0, 0, 0)); // 자리 먼저 만들고
+    g.attributes.color.array.set(cc); // 위에서 계산한 잎 색으로 덮어씀
+    // 양면으로 보이게 뒷면 한 장 더 (감김 뒤집기)
+    const back = g.clone(); const bp = back.attributes.position.array, bc = back.attributes.color.array;
+    for (let i = 0; i < bp.length; i += 9) { for (let j = 0; j < 3; j++) { const t1 = bp[i + 3 + j]; bp[i + 3 + j] = bp[i + 6 + j]; bp[i + 6 + j] = t1; const t2 = bc[i + 3 + j]; bc[i + 3 + j] = bc[i + 6 + j]; bc[i + 6 + j] = t2; } }
+    back.computeVertexNormals(); K.parts.push(back);
   }
   return K.done();
 }
