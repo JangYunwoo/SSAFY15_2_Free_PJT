@@ -26,6 +26,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 @SpringBootTest
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
+@org.springframework.test.context.TestPropertySource(properties = "app.story.business.tax-v2=true")
 class BusinessPostgresTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired BusinessService business;
@@ -56,7 +57,7 @@ class BusinessPostgresTest {
 
     @Test
     void statementRulesTaxOnlyWhatTheBusinessMade() {
-        // BUSINESS_TAX_V2=true (기본, 13번 4-1): 세금 = max(0, 보너스 − 운영비 − 위약금) × 10%, 순이익 = 지갑 증감
+        // BUSINESS_TAX_V2=true (13번 4-1, 이 클래스는 켠 채로 확인): 세금 = max(0, 보너스 − 운영비 − 위약금) × 10%, 순이익 = 지갑 증감
         var profit = BusinessSector.FISHERY.settle(5_000, true, 0, true);
         assertThat(profit.revenue()).isEqualTo(5_000);
         assertThat(profit.bonus()).isEqualTo(1_000);
@@ -90,7 +91,7 @@ class BusinessPostgresTest {
     }
 
     @Test
-    void defaultFlagSettlesOnBusinessMadeMoneyAndKeepsOldRows() {
+    void taxV2SettlesOnBusinessMadeMoneyAndKeepsOldRows() {
         UUID p = player(10_000);
         campaign(p, "ACT4");
         register(p, "FISHERY", "reg", WEEK1);

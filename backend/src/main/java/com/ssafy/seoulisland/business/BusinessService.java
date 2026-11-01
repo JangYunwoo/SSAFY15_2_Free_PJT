@@ -33,7 +33,7 @@ import com.ssafy.seoulisland.story.StoryActGates;
  *   <li>등록: 4막 이후에만, 서버가 정한 등록비를 낸다. 업종을 바꾸면 이전 사업은 CLOSED 로 남고 정산 이력은 합치지 않는다.</li>
  *   <li>정산: 사업당 한국시간 주마다 한 번. 구간 = 직전 정산(없으면 등록) 시각 → 지금. 매출 · 계약 건수는 {@code income_events},
  *       계약 보너스 · 운영비 · 위약금 · 세금은 {@link BusinessSector#settle} 규칙으로 정하고 그 차액만 지갑에 반영한다.
- *       세금 기준은 {@code BUSINESS_TAX_V2} (기본 켜짐 = 사업이 만든 돈에만, 13번 4-1). 이미 저장된 정산 행은 바꾸지 않는다.
+ *       세금 기준은 {@code BUSINESS_TAX_V2} (켜면 사업이 만든 돈에만, 13번 4-1. 기본 꺼짐 — 13번 #8 사업 v2 전에는 일반 사용자 흑자 2회 · 5막 진입이 막혀서). 이미 저장된 정산 행은 바꾸지 않는다.
  *       요청 본문은 받지 않는다 — 매출 · 세금 · 지갑 증감을 화면이 보내도 쓰지 않는다.</li>
  *   <li>적자여도 사업은 남는다. 4막은 한 사업에서 정산 {@value #STORY_SETTLEMENTS}회 · 흑자 {@value #STORY_PROFITABLE}회 이상이면 5막으로 넘어간다.</li>
  * </ul>
@@ -66,7 +66,7 @@ public class BusinessService implements NetWorthContributor {
     private CropCatalog crops;
 
     public BusinessService(JdbcClient db, BusinessOperations operations, StoryActGates gates, CoinLedger ledger,
-            @Value("${app.story.business.tax-v2:true}") boolean taxV2) {
+            @Value("${app.story.business.tax-v2:false}") boolean taxV2) {
         this.db = db;
         this.operations = operations;
         this.gates = gates;
