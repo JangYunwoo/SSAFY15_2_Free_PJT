@@ -98,8 +98,8 @@ class StoryReviewApiTest {
             assertThat(r.status()).isEqualTo(200);
             at = r.body();
             moves++;
-            if (moves == 7) {  // 1장 마지막 → 2장 첫 단계
-                assertThat(at).containsEntry("chapter", 2).containsEntry("step", "TRY_DELIVERY");
+            if (moves == 8) {  // 1장 마지막 → 2장 첫 단계 (1장 8단계: 걸어서 홍대 · 홍대 둘러보기 추가)
+                assertThat(at).containsEntry("chapter", 2).containsEntry("step", "RIDE_TO_BORI");
                 assertThat(jdbc.queryForObject("""
                         SELECT evidence_json->>'reviewSkip' FROM main_story_step_completions WHERE player_id=? AND step_code='DISCOVER_FIRST_PLACE'
                         """, String.class, id)).isEqualTo("true");

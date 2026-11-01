@@ -174,7 +174,8 @@ public class ContentPassportService {
     private Evidence evidence(UUID id, String code) {
         return switch (code) {
             case "MOVE_SUBWAY" -> first("SUBWAY_RIDE", """
-                    SELECT step_code FROM main_story_step_completions WHERE player_id=? AND step_code='SUBWAY_RIDE'
+                    SELECT step_code FROM main_story_step_completions WHERE player_id=?
+                       AND (step_code='SUBWAY_RIDE' OR (step_code='RIDE_TO_BORI' AND evidence_json->>'source'='subway'))
                        AND evidence_json->>'reviewSkip' IS NULL
                     """, id);
             case "MOVE_TAXI" -> first("TAXI_FARE", """

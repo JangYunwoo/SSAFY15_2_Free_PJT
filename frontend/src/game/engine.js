@@ -62,8 +62,9 @@ import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { ownedPropertyMapPlaces, mapPlacesWithOwnedHomes, drawOwnedPropertyMapMarkers } from './ownedPropertyMap.js';
 import {navigationControls,stopAutoOnEscape,setTutorialInputBlock} from './navigationControls.js';
-import { createNavigator, nearestWalkable, routeProgress, walkingStep, pickMapPlace, routeTo, clearSegment } from './navigation.js';
+import { createNavigator, nearestWalkable, routeProgress, walkingStep, pickMapPlace, routeTo, clearSegment, remainingCorners } from './navigation.js';
 import { createGuideCost } from './guideCost.js';
+import { BORI_STATION, HONGDAE_WALK_TARGET, inHongdae, insideHongdaeSpot, nearestStation, nextHongdaeSpot } from './hongdaeTour.js';
 import { nearDecorProp } from './collision.js';
 import { guideArrowLook, guideArriveRadius, insideGuideCircle, trimPathToCircle } from './guideStyle.js';
 import { buildDriveRoute, createCarNavigator, driveSeconds, routeOn, CAR_NAV } from './carNavigation.js';
@@ -1589,7 +1590,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           pushDialog();
         }
       }).catch(() => npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }));
-    } else if (lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
+    } else if (lookCode === 'kpop' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'MEET_YUNA') {
+      // 강남 유나: 어떻게 왔든 유나와 이야기하면 통과 (1101 #7 · 예전엔 강남역 장소 발견만 봐서 대화해도 안 넘어감)
+      void mainStory.yunaMet().then(() => { if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); } })
+        .catch((e) => toast(e?.message || '유나와 만난 기록을 저장하지 못했어요. 잠시 후 다시 말해 주세요.'));
+    } else if (lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && ['TALK_TO_LOCAL', 'WALK_TO_HONGDAE'].includes(mainStory.snapshot.currentStep)) {
       void mainStory.localNpcTalked()
         .then((snapshot) => {
           if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); }
@@ -1752,7 +1757,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       openShopPanel('booth', { booth: nearest.booth, merchant: nearest.name }); return;
     }
     if (nearest.kind === 'casino') { if (!tierLocked('CASINO')) api.openCasino(); return; }
-    if (nearest.kind === 'quest') { if (storyLocked('DELIVERY', '배달 퀘스트')) return; sfx.click(); openDialog(nearest.npcCode ? story.talk(nearest) : quest.talk()); return; }
+    if (nearest.kind === 'quest') {
+      if (storyLocked('DELIVERY', '배달 퀘스트')) return;
+      sfx.click();
+      // 2장 보리에게 가는 길: 지하철이 아니어도 보리와 이야기하면 통과 (1101 #6)
+      if (!nearest.npcCode && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'RIDE_TO_BORI') void mainStory.boriMet().catch(() => {});
+      openDialog(nearest.npcCode ? story.talk(nearest) : quest.talk()); return;
+    }
     if (nearest.kind === 'fruit') { if (!storyLocked('DELIVERY', '배달 퀘스트')) quest.pick(nearest); return; }
     if (nearest.kind === 'subway') { sfx.open(); openSubway(nearest.station); }
     if (nearest.kind === 'watertaxi') {
@@ -2867,7 +2878,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (r.event === 'arrived') {
       const { from, to } = trainRide;
       sfx.open(); toast(`${to.name}역 도착! 띵동~`);
-      if (save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot?.currentStep === 'SUBWAY_RIDE') {
+      if (save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && ['SUBWAY_RIDE', 'RIDE_TO_BORI'].includes(mainStory.snapshot?.currentStep)) {
         void mainStory.subwayRide(from.id, to.id).catch(() => {});
       }
     }
@@ -3420,6 +3431,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     let target = null;
     if (kind === 'delivery') {
       target = world.interactables.find((it) => it.kind === 'quest' && (it.questCode === 'FRUIT_DELIVERY_001' || it.questCodes?.includes('FRUIT_DELIVERY_001')));
+    } else if (kind === 'hongdae') {
+      target = HONGDAE_WALK_TARGET;
+    } else if (kind === 'hongdae_spot') {
+      target = nextHongdaeSpot(mainStory.snapshot?.completedSteps, player ? { x: player.position.x, z: player.position.z } : null);
+    } else if (kind === 'subway_bori') {
+      // 가장 가까운 역 → 왕십리역. 이미 왕십리역이 가장 가까우면 바로 보리에게
+      const station = player ? nearestStation(world.stations, { x: player.position.x, z: player.position.z }) : null;
+      target = station && station.id !== BORI_STATION ? { x: station.exit[0], z: station.exit[1], station: station.name }
+        : world.interactables.find((it) => it.kind === 'quest' && (it.questCode === 'FRUIT_DELIVERY_001' || it.questCodes?.includes('FRUIT_DELIVERY_001')));
     } else if (kind === 'subway') {
       const station = world.stations.find((s) => s.id === 'cityhall');
       target = station ? { x: station.exit[0], z: station.exit[1] } : null;
@@ -3478,12 +3498,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
     const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피'
       : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글스울 부동산' : kind === 'bank' ? '동글스울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'
-        : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : name;
+        : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : kind === 'hongdae' ? '홍대 거리 (코인노래방 앞)'
+          : kind === 'hongdae_spot' ? target.label : kind === 'subway_bori' ? (target.station ? `${target.station}역 2호선 입구` : '농부의마켓 청과상 보리') : name;
     if (startNavigationTo({ x: target.x, z: target.z, name: destinationName }).ok) {
       const extra = kind === 'minigame' ? `처음 해 보는 게임을 끝내면 인정돼요 · 카메라를 켜고 손(몸) 인식으로 하면 냥 ×${CAMERA_BONUS} (키보드도 인정)`
         : kind === 'fishing' ? '시장 안 매입상에게 잡은 생선을 판매하세요.'
         : kind === 'fishing_spot' ? '물가에서 E 키로 낚시를 시작하고, Space·마우스를 꾹 눌렀다 떼어 던지세요.'
         : kind === 'farming' ? '선착장에서 수상택시를 타고 지도 동쪽의 농장섬으로 가세요.'
+        : kind === 'subway_bori' && target.station ? '2호선을 타고 왕십리역에서 내리세요 · 다른 방법으로 가도 보리와 이야기하면 돼요'
+        : kind === 'hongdae_spot' ? '바닥의 노란 원 안에 들어가면 체크돼요'
           : kind === 'casino' ? '목적지에서 강원 아일랜드를 고른 뒤 네온 불빛의 카지노를 찾아보세요.' : '';
       const dealerExtra = kind === 'car_dealer' ? (mainStory.snapshot?.currentStep === 'RECEIVE_FIRST_VEHICLE'
         ? '매장 안 부릉 사장에게 말하면 첫 레이스 선물을 받을 수 있어요.'
@@ -4146,10 +4169,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const checkpoint = GYEONGBOK_LAP_CHECKPOINTS[index];
     let from = { x: player.position.x, z: player.position.z };
     const fullPath = [from];
-    for (const corner of gyeongbokLapGuideCorners(checkpoint)) {
+    // 지난 모서리로 되돌아가지 않고(remainingCorners) 선로 · 벽 옆을 피해 매끄럽게(guideRouteTo · 1101 #2)
+    for (const corner of remainingCorners(from, gyeongbokLapGuideCorners(checkpoint), checkpoint)) {
       const target = nearestWalkable(navigationCanWalk, corner.x, corner.z, { maxRadius: checkpoint.radius });
       if (!target) continue;
-      const segment = routeTo(navigationCanWalk, from, target);
+      const segment = guideRouteTo(navigationCanWalk, from, target);
       if (!segment) continue;
       fullPath.push(...segment.slice(1));
       from = target;
@@ -4159,6 +4183,41 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     toast('반짝이는 화살표를 따라 경복궁 담장 바깥 잔디를 시계방향으로 걸어가세요.');
     return true;
   }
+  // 1장 걸어서 홍대 · 홍대 둘러보기 (hongdaeTour.js · 1101 #5): 도착 · 원 안에 들어가면 서버에 알림 (서버가 위치로 다시 확인)
+  let mainStoryHongdae = { owner: null, step: null, spot: null, sending: false, retryAt: 0 };
+  function showHongdaeSpotGuide(spot) {
+    const from = { x: player.position.x, z: player.position.z };
+    const target = nearestWalkable(navigationCanWalk, spot.x, spot.z, { maxRadius: spot.radius }) || spot;
+    const path = guideRouteTo(navigationCanWalk, from, target);
+    if (path && path.length >= 2) drawNavigationDots(path, null, 'main-story-hongdae', { x: spot.x, z: spot.z, r: spot.radius });
+  }
+  function updateHongdaeJourney(snapshot) {
+    const step = snapshot.currentStep;
+    if (mainStoryHongdae.owner !== save.playerId || mainStoryHongdae.step !== step) {
+      if (navigationDotsOwner === 'main-story-hongdae') clearNavigationDots();
+      mainStoryHongdae = { owner: save.playerId, step, spot: null, sending: false, retryAt: 0 };
+    }
+    const now = performance.now();
+    if (mainStoryHongdae.sending || now < mainStoryHongdae.retryAt) return;
+    const { x, z } = player.position;
+    if (step === 'WALK_TO_HONGDAE' && inHongdae(x, z)) {
+      mainStoryHongdae.sending = true;
+      mainStory.hongdaeArrived().then(() => toast('홍대 도착! 이제 홍대 거리를 둘러보자.'))
+        .catch(() => { mainStoryHongdae.retryAt = performance.now() + 4000; })
+        .finally(() => { mainStoryHongdae.sending = false; });
+    } else if (step === 'EXPLORE_HONGDAE') {
+      const spot = nextHongdaeSpot(snapshot.completedSteps, { x, z });
+      if (!spot) return;
+      if (mainStoryHongdae.spot !== spot.code) { mainStoryHongdae.spot = spot.code; showHongdaeSpotGuide(spot); }
+      if (insideHongdaeSpot(spot, x, z)) {
+        mainStoryHongdae.sending = true;
+        guideArrivedFx(spot.x, spot.z, spot.radius);
+        mainStory.hongdaeSpot(spot.code).then((s) => toast(s?.currentStep === 'TALK_TO_LOCAL' ? '홍대 구경 끝! 코인노래방 앞 레미에게 인사하자.' : `${spot.label} 체크! 다음 노란 원으로 가 보자.`))
+          .catch(() => { mainStoryHongdae.retryAt = performance.now() + 4000; })
+          .finally(() => { mainStoryHongdae.sending = false; });
+      }
+    }
+  }
   function updateMainStoryJourney(dt) {
     if (!save.member || !save.authenticated || !save.playerId || !player || mode !== 'world') return;
     const snapshot = mainStory.snapshot;
@@ -4167,7 +4226,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const active = snapshot?.enabled && snapshot.enrolled && snapshot.status === 'ACTIVE' && snapshot.currentChapter <= 3;
     if (!active) {
       if (rangi?.npc.walker.followId === '__main_story_player__' || rangi?.npc.walker.mode === 'story') rangi.npc.walker.goHome();
-      if (navigationDotsOwner === 'main-story-gyeongbok-lap') clearNavigationDots();
+      if (navigationDotsOwner === 'main-story-gyeongbok-lap' || navigationDotsOwner === 'main-story-hongdae') clearNavigationDots();
       mainStoryTour = { owner: save.playerId, checkpoint: -1, sending: false, guideStaged: false };
       return;
     }
@@ -4190,6 +4249,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else rangi.npc.walker.keepFollowing('__main_story_player__', { snap: guideSnap });
       void mainStory.refresh().catch(() => {});
     }
+    updateHongdaeJourney(snapshot);
     if (mainStoryTour.owner !== save.playerId || snapshot.currentStep !== 'TOUR_GWANGHWAMUN') {
       if (navigationDotsOwner === 'main-story-gyeongbok-lap') clearNavigationDots();
       mainStoryTour = { owner: save.playerId, checkpoint: -1, sending: false, guideStaged: false };

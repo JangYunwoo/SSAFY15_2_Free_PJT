@@ -31,9 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminStoryOpsService {
     /** 1~6장의 지금 유효한 단계 순서 (StoryProgressionService 전이와 같다). */
     static final Map<Integer, List<String>> CHAPTER_STEPS = Map.of(
-            1, List.of("ARRIVE_GWANGHWAMUN", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "TALK_TO_LOCAL",
-                    "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE"),
-            2, List.of("TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "FARM_HARVEST",
+            1, List.of("ARRIVE_GWANGHWAMUN", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "WALK_TO_HONGDAE",
+                    "EXPLORE_HONGDAE", "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE"),
+            2, List.of("RIDE_TO_BORI", "TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "FARM_HARVEST",
                     "SELL_AT_BOOTH", "EARN_ACT1_INCOME"),
             3, List.of("WALKING_CHALLENGE", "GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE", "SAVE_FOR_FIRST_CAR",
                     "RECEIVE_FIRST_VEHICLE"),
