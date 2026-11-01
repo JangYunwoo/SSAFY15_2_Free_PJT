@@ -34,6 +34,7 @@ import io.micrometer.core.instrument.Timer;
  *   <li>{@code island.resume{game}} · {@code island.away{game}} — 유예 안에 다시 붙은 수 · 자리 비움 수 (S1)</li>
  *   <li>{@code room.count{game}} · {@code room.players{game}} · {@code room.tick.errors{game}} — 게임방 수 · 방에 속한 사람 · 방 tick 예외 (S7).
  *       방 tick 지연은 {@code tick.lag{game}} 그대로</li>
+ *   <li>{@code battle.input.dropped} — 배틀로얄 소켓 입력 수 제한(초당 60 · 묶음 120)을 넘어 버린 메시지 수</li>
  * </ul>
  *
  * <p>비용: tick 한 번에 nanoTime 두 번 + Timer 기록 두 번. 보내기 한 번에 카운터 두 번.
@@ -58,6 +59,8 @@ public class RealtimeMeters {
     public static final String ROOM_COUNT = "room.count";
     public static final String ROOM_PLAYERS = "room.players";
     public static final String ROOM_TICK_ERRORS = "room.tick.errors";
+    /** 배틀로얄 소켓 입력 수 제한(초당 60 · 묶음 120)을 넘어 버린 메시지 수 (5번 추가할 일 H1) */
+    public static final String BATTLE_INPUT_DROPPED = "battle.input.dropped";
 
     private final MeterRegistry meters;
     private final Map<String, AtomicInteger> open = new ConcurrentHashMap<>();
@@ -89,6 +92,11 @@ public class RealtimeMeters {
     /** 방 하나의 tick 이 예외로 끝난 수 (그 방만 건너뛰고 다른 방은 계속, S7) */
     public Counter roomErrors(String game) {
         return meters.counter(ROOM_TICK_ERRORS, "game", game);
+    }
+
+    /** 배틀로얄 입력 수 제한으로 버린 메시지 수 */
+    public Counter battleInputDropped() {
+        return meters.counter(BATTLE_INPUT_DROPPED);
     }
 
     /** 게임 하나의 WebSocket 보내기 · 닫기 계측 */

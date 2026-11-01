@@ -18,7 +18,27 @@ import tools.jackson.databind.json.JsonMapper;
 @com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Service
 public class BattleService {
-    record Connection(UUID player,BattleMatch room,WebSocketSession socket) {}
+    record Connection(UUID player,BattleMatch room,WebSocketSession socket,InputBudget budget) {
+        Connection(UUID player,BattleMatch room,WebSocketSession socket){this(player,room,socket,new InputBudget());}
+    }
+    /**
+     * 소켓 하나의 입력 수 제한 (5번 추가할 일 H1 · C-1). 토큰 버킷: 초당 {@value #RATE}개, 묶음 {@value #BURST}개.
+     * 정상 클라이언트는 input 50ms(초당 20개) + 클릭 · 조작 몇 개라 닿지 않는다. 넘친 메시지는 버리고,
+     * 버리는 일이 {@value #SUSTAINED_MS}ms 넘게 이어지면 (1초 넘게 끊기면 새로 셈) 연결을 닫는다. chat 은 따로 도배 규칙이 있어 세지 않는다.
+     */
+    static final class InputBudget {
+        static final double RATE=60,BURST=120;static final long SUSTAINED_MS=10_000,QUIET_MS=1_000;
+        enum Verdict{ACCEPT,DROP,CLOSE}
+        private double tokens=BURST;private long refilledAt=Long.MIN_VALUE,overSince=-1,lastDropAt;
+        synchronized Verdict take(long now){
+            if(refilledAt!=Long.MIN_VALUE&&now>refilledAt)tokens=Math.min(BURST,tokens+(now-refilledAt)*RATE/1000.0);
+            if(refilledAt==Long.MIN_VALUE||now>refilledAt)refilledAt=now;
+            if(tokens>=1){tokens-=1;return Verdict.ACCEPT;}
+            if(overSince<0||now-lastDropAt>QUIET_MS)overSince=now;
+            lastDropAt=now;
+            return now-overSince>SUSTAINED_MS?Verdict.CLOSE:Verdict.DROP;
+        }
+    }
     final Map<UUID,BattleMatch> rooms=new ConcurrentHashMap<>();
     final Map<UUID,UUID> membership=new ConcurrentHashMap<>();
     final Map<String,Connection> connections=new ConcurrentHashMap<>();
@@ -201,14 +221,29 @@ public class BattleService {
         }
     }
     public void detach(String socket){outbound.forget(socket);Connection c=connections.remove(socket);if(c!=null)c.room.detach(c.player,socket,System.currentTimeMillis());}
-    public void receive(String socket,JsonNode m){
-        Connection c=connections.get(socket);if(c==null)return;long now=System.currentTimeMillis();
+    /** 버린 입력 수 (C-1). 직접 만든 테스트에서는 지표 없이 null */
+    private io.micrometer.core.instrument.Counter inputDropped;
+    @Autowired(required=false) void realtimeMeters(com.ssafy.seoulisland.ops.RealtimeMeters meters){inputDropped=meters.battleInputDropped();}
+    public void receive(String socket,JsonNode m){receive(socket,m,System.currentTimeMillis());}
+    void receive(String socket,JsonNode m,long now){
+        Connection c=connections.get(socket);if(c==null)return;
+        if(!m.path("t").asText().equals("chat")){
+            var verdict=c.budget.take(now);
+            if(verdict!=InputBudget.Verdict.ACCEPT){
+                if(inputDropped!=null)inputDropped.increment();
+                if(verdict==InputBudget.Verdict.CLOSE&&connections.remove(socket,c)){
+                    org.slf4j.LoggerFactory.getLogger(BattleService.class).warn("Battle socket closed for input flood: room={} player={}",c.room.id,c.player);
+                    c.room.detach(c.player,socket,now);outbound.closeConnection(c.socket,1008,"입력이 너무 많아요");
+                }
+                return;
+            }
+        }
         if(m.path("t").asText().equals("leave")){leave(c.player,c.room.id);return;}
         if(m.path("t").asText().equals("chat")){chat(c,m.path("text").asText(""),now);return;}
         if(m.path("t").asText().equals("team")){changeTeam(c,m.path("team").asInt());return;}
         synchronized(c.room){try{
             switch(m.path("t").asText()){
-                case "input" -> c.room.input(c.player,m.path("seq").asLong(-1),SurvivalService.num(m,"x"),SurvivalService.num(m,"z"),SurvivalService.num(m,"yaw"),SurvivalService.num(m,"pitch"),m.path("fire").asBoolean(),m.path("sprint").asBoolean(),m.path("crouch").asBoolean(),m.path("aim").asBoolean(),m.path("autoAmmo").asBoolean(),m.path("prone").asBoolean(),m.path("cancelFire").asBoolean(),now);
+                case "input" -> {if(numericInput(m))c.room.input(c.player,m.path("seq").asLong(-1),SurvivalService.num(m,"x"),SurvivalService.num(m,"z"),SurvivalService.num(m,"yaw"),SurvivalService.num(m,"pitch"),m.path("fire").asBoolean(),m.path("sprint").asBoolean(),m.path("crouch").asBoolean(),m.path("aim").asBoolean(),m.path("autoAmmo").asBoolean(),m.path("prone").asBoolean(),m.path("cancelFire").asBoolean(),now);}
                 case "start" -> {BattleMatch.require(c.player.equals(c.room.host),"방장만 시작할 수 있어요");start(c.room,now).whenComplete((ignored,error)->{if(error!=null)startDenied(c);});}
                 case "ready" -> c.room.ready(c.player,m.path("ready").asBoolean());
                 case "action" -> c.room.action(c.player,m.path("kind").asText(),m.path("target").asInt(-1),m.path("token").asText(""),m.path("choice").asText(""),now);
@@ -216,6 +251,11 @@ public class BattleService {
                 default -> {}
             }
         }catch(IllegalArgumentException ex){send(c.socket,BattleMatch.map("t","denied","message",ex.getMessage()));}}
+    }
+    /** 숫자 칸에 문자열 · null(JS 의 NaN 은 null 로 간다) · 객체가 오면 그 입력은 통째로 버린다 (C-5). 빠진 칸은 예전처럼 0 */
+    static boolean numericInput(JsonNode m){
+        for(String key:new String[]{"x","z","yaw","pitch"}){JsonNode v=m.get(key);if(v!=null&&!v.isNumber())return false;}
+        return true;
     }
     private synchronized void changeTeam(Connection connection,int team){
         synchronized(connection.room){try{
