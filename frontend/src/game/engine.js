@@ -47,6 +47,7 @@ import { RideAlong, friendCarNear, dropSpot, rideCamYaw, passengerSeat, SEAT_Y }
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { PERSON_CLEAR, pickStandSpot, seatAway, slideStep } from './seatStand.js';
 import { applyLie, lieTransform } from './lieSeat.js';
+import { inClubZone } from './gangwonClub.js';
 import { CoopSites } from './coop.js';
 import { CoopWorkshop } from './coopWorkshop.js';
 import { FarmField } from './farm.js';
@@ -858,7 +859,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function syncBgm() {
     const p = player?.position, out = mode === 'world' && p;
-    const at = { mode, interiorKind: interior?.kind, driving: car.driving, riding: ride.riding, taxi: taxi.riding, seaFishing: seaFishing.active, area: out ? world.areaName(p.x, p.z) : null, tutorial: mode === 'world' && !!firstTut }; // 첫 튜토리얼 동안 Plain Loafer
+    const at = { mode, interiorKind: interior?.kind, driving: car.driving, riding: ride.riding, taxi: taxi.riding, seaFishing: seaFishing.active, area: out ? world.areaName(p.x, p.z) : null, inClub: !!out && inClubZone(p.x, p.z), tutorial: mode === 'world' && !!firstTut }; // 첫 튜토리얼 동안 Plain Loafer
     bgm.play(bgmTrackFor(at), bgmPlaceFor({ ...at, interiorPlace: mode === 'interior' ? interiorPlace() : null, placeName: out ? world.placeName(p.x, p.z) : null }));
   }
   // 섬 위: 운전 · 수상택시 · 구역이 바뀌는 걸 실제 시간 0.2초마다 확인 (프레임이 느려 dt 가 잘려도 늦지 않게)

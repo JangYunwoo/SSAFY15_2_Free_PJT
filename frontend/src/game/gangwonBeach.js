@@ -153,7 +153,7 @@ const plant = (M, x, z) => { M.cyl(0.2, 0.15, 0.32, '#b07a4a', x, 0.16, z, 10); 
 // ---- 구역 ----
 // A 비치 바: 데크 위 매대 둘 (뒤 = 북쪽 카지노 쪽) · 앞 카운터와 스툴 · 물가 쪽 파라솔 테이블 둘
 function beachBar(world, lights) {
-  const b = BEACH_ZONES.bar, Z = zone(world, b.x, b.z, -0.25, lights), M = Z.M;
+  const b = BEACH_ZONES.bar, Z = zone(world, b.x, b.z, 0, lights), M = Z.M;
   deck(M, 0, -0.5, 12, 8);
   for (const sx of [-2.8, 2.8]) {
     for (const [px, pz] of [[sx - 2, -4], [sx + 2, -4], [sx - 2, -1.2], [sx + 2, -1.2]]) post(M, px, pz, 2.4);
@@ -185,7 +185,7 @@ function beachBar(world, lights) {
 }
 // B 카바나 라운지: 데크 위 카바나 (커튼) · 등나무 의자 둘과 작은 테이블 · 데크 앞 모래에 선베드 셋 (바다 = 남쪽을 봄)
 function cabana(world, lights) {
-  const b = BEACH_ZONES.cabana, Z = zone(world, b.x, b.z, 0.25, lights), M = Z.M;
+  const b = BEACH_ZONES.cabana, Z = zone(world, b.x, b.z, 0, lights), M = Z.M;
   deck(M, 0, -2.0, 11, 6);
   // 카바나 (왼쪽 · 커튼 둘)
   for (const [px, pz] of [[-5.0, -4.6], [-1.6, -4.6], [-5.0, -1.4], [-1.6, -1.4]]) post(M, px, pz, 2.5);
@@ -196,9 +196,9 @@ function cabana(world, lights) {
   Z.col(-3.3, -3.0, 1.6);
   Z.seat(-3.3, -3.2, 0, 0.47, [-0.7, 0.7], { label: '카바나에 앉기' });
   // 등나무 의자 둘 + 작은 테이블 (오른쪽 · 화분 상자)
-  peacock(M, 1.6, -2.6, 0.35); peacock(M, 4.2, -2.6, -0.35);
+  peacock(M, 1.6, -2.6, 0); peacock(M, 4.2, -2.6, 0);
   M.cyl(0.36, 0.36, 0.05, WOOD_DK, 2.9, 0.62, -2.4, 12); M.cyl(0.05, 0.05, 0.6, WOOD_DK, 2.9, 0.3, -2.4, 6); coconutDrink(M, 2.9, 0.64, -2.4);
-  for (const [cx, cry] of [[1.6, 0.35], [4.2, -0.35]]) { Z.col(cx - 0.12 * Math.sin(cry), -2.6 - 0.12 * Math.cos(cry), 0.36); Z.seat(cx, -2.6, cry, 0.47, [0], { label: '의자에 앉기' }); }
+  for (const [cx, cry] of [[1.6, 0], [4.2, 0]]) { Z.col(cx - 0.12 * Math.sin(cry), -2.6 - 0.12 * Math.cos(cry), 0.36); Z.seat(cx, -2.6, cry, 0.47, [0], { label: '의자에 앉기' }); }
   M.box(0.8, 0.7, 0.8, WOOD, 0.0, 0.35, -4.3); plant(M, 0.0, -4.3); Z.col(0.0, -4.3, 0.5);
   stringLights(Z, 0.6, -4.9, 5.2, -4.9, 2.8, 8);
   // 선베드 셋 (모래 · 남쪽 바다를 봄) + 코코넛 협탁
@@ -223,16 +223,16 @@ function bonfire(world, lights) {
   plant(M, -0.35, 0.45);
   Z.col(0, 0, 0.95);
   // 소파 셋 (테이블을 봄)
-  for (const [lx, lz, lry] of [[0, -2.6, 0], [-2.7, 0.5, Math.PI / 2 + 0.25], [2.7, 0.5, -Math.PI / 2 - 0.25]]) {
+  for (const [lx, lz, lry] of [[0, -2.6, 0], [-2.7, 0.3, Math.PI / 2], [2.7, 0.3, -Math.PI / 2]]) {
     logSofa(M, lx, lz, lry);
     const c = Math.cos(lry), s = Math.sin(lry);
     for (const k of [-0.8, 0, 0.8]) Z.col(lx + k * c - 0.15 * s, lz - k * s - 0.15 * c, 0.38); // 등받이 쪽으로 (앞은 일어설 자리)
     Z.seat(lx, lz, lry, 0.44, [-0.6, 0, 0.6], { label: '소파에 앉기' });
   }
   tikiTorch(Z, -3.4, -2.6); tikiTorch(Z, 3.4, -2.6); tikiTorch(Z, 0, 3.2);
-  surfboard(M, 4.6, -1.4, 0.3, '#5aa9e6'); surfboard(M, 5.3, -1.0, 0.4, '#f4f2fb', NAVY); lifeRing(M, -4.2, 2.6); Z.col(4.9, -1.2, 0.5);
+  surfboard(M, 4.6, -1.4, 0, '#5aa9e6'); surfboard(M, 5.3, -1.4, 0, '#f4f2fb', NAVY); lifeRing(M, -4.2, 2.6); Z.col(4.9, -1.2, 0.5);
   // 디딤돌: 테이블 앞 → 남쪽 카지노 뒤 광장으로
-  for (let i = 0; i < 8; i++) { const lz = 3.6 + i * 0.9, lx = Math.sin(i * 0.9) * 0.5; M.cyl(0.32 + (i % 3) * 0.06, 0.34 + (i % 3) * 0.06, 0.05, '#c9c3dc', lx, 0.03, lz, 10); }
+  for (let i = 0; i < 8; i++) { const lz = 3.6 + i * 0.9, lx = 0; M.cyl(0.32 + (i % 3) * 0.06, 0.34 + (i % 3) * 0.06, 0.05, '#c9c3dc', lx, 0.03, lz, 10); }
   shell(M, -2.0, 4.0); shell(M, 2.6, 3.4, '#ffd9e2'); flowers(M, -5.0, -1.2); flowers(M, 5.6, 1.8);
   Z.done();
 }
@@ -241,7 +241,7 @@ function shoreProps(world, lights) {
   const Z = zone(world, IX, IZ, 0, lights), M = Z.M;
   for (const [lx, lz] of [[-18.5, 9], [18.5, 9], [-18.5, 31], [18.5, 31]]) tikiTorch(Z, lx, lz);
   stringLights(Z, -11.5, 33.4, 11.5, 33.4, 2.8, 14); // 도착 광장 위 (선착장 바로 앞)
-  surfboard(M, -29, 24, 0.2, '#ff7a59'); surfboard(M, 31, 22, -0.3, '#ffd166'); Z.col(-29, 24, 0.4); Z.col(31, 22, 0.4);
+  surfboard(M, -29, 24, 0, '#ff7a59'); surfboard(M, 31, 22, 0, '#ffd166'); Z.col(-29, 24, 0.4); Z.col(31, 22, 0.4);
   lifeRing(M, 28, 26); lifeRing(M, -14, -27);
   for (const [lx, lz, col] of [[-20, 28, '#fff6ee'], [21, 30, '#ffd9e2'], [-33, 5, '#fff6ee'], [34, 6, '#ffd9e2'], [-12, -30, '#fff6ee'], [14, -31, '#ffd9e2']]) shell(M, lx, lz, col);
   for (const [lx, lz] of [[-36, -2], [37, -1], [-22, 30], [22, 31.5], [-9, -31], [10, -30.5]]) flowers(M, lx, lz);
