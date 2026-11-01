@@ -1,9 +1,9 @@
 [
   {"id": "jinuk.fallback.1", "topic": "fallback", "replies": [
-    {"text": "음, 제가 놓쳤어요. 한 번만 더 말해 줘요.", "emotion": "neutral"},
-    {"text": "잘 못 들었어요. 조금 쉽게 말해 줄래요?", "emotion": "neutral"},
-    {"text": "숨이 차서 못 들었어요. 다시 말해 줘요.", "emotion": "neutral", "when": {"slot": ["workout", "gym"]}},
-    {"text": "코드 보다가 놓쳤어요. 다시 말해 줄래요?", "emotion": "neutral", "when": {"slot": ["dev", "dev_pm"]}},
-    {"text": "으음, 자다 깨서 못 들었어요. 뭐라고요?", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+    {"text": "음, 그건 제가 잘 모르는 얘기네요. 운동이나 루틴 얘기라면 자신 있어요.", "emotion": "neutral"},
+    {"text": "어떤 뜻인지 조금 풀어서 말해 줄래요? 일 얘기든 운동 얘기든 좋아요.", "emotion": "neutral"},
+    {"text": "숨 좀 고르고 생각해 봤는데 잘 모르겠어요. 대신 오늘 달린 기록 얘기 해 줄까요?", "emotion": "neutral", "when": {"slot": ["workout", "gym"]}},
+    {"text": "코드 생각하다 보니 헷갈리네요. 앱 만드는 얘기라면 해 줄 게 많아요.", "emotion": "neutral", "when": {"slot": ["dev", "dev_pm"]}},
+    {"text": "으음, 졸려서 머리가 안 돌아가요. 내일 새벽 달리기 끝나고 다시 얘기해요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
   ]}
 ]

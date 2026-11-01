@@ -1,10 +1,10 @@
 [
   {"id": "mongsil.fallback.1", "kind": "fallback", "topic": "fallback", "replies": [
-    {"text": "아이고, 제가 귀가 어두워서요. 다시 한번 말씀해 주시겠어요?", "emotion": "neutral"},
+    {"text": "아이고, 그건 제가 잘 모르는 얘기네요. 집 얘기라면 자신 있는데요.", "emotion": "neutral"},
     {"text": "그건 제가 잘 모르는 얘기네요. 집 얘기라면 자신 있는데요.", "emotion": "neutral"},
-    {"text": "보리차 따르느라 못 들었네요. 다시 말씀해 주세요.", "emotion": "neutral", "when": {"slot": ["open_shop", "shop"]}},
-    {"text": "장부 보느라 깜빡했어요. 뭐라고 하셨지요?", "emotion": "neutral", "when": {"slot": ["ledger"]}},
-    {"text": "아이고, 잠결이라 잘 못 들었어요. 한 번만 더요.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
-    {"text": "음, 무슨 말씀인지 잘 모르겠어요. 천천히 다시 해 볼래요?", "emotion": "neutral"}
+    {"text": "보리차 따르면서 생각해 봤는데 모르겠네요. 동네 집 얘기라면 해 드릴게요.", "emotion": "neutral", "when": {"slot": ["open_shop", "shop"]}},
+    {"text": "장부를 봐도 그런 얘기는 없네요. 요즘 집값 얘기라면 해 드릴 수 있어요.", "emotion": "neutral", "when": {"slot": ["ledger"]}},
+    {"text": "아이고, 졸려서 생각이 잘 안 나요. 내일 다시 얘기해요.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "음, 무슨 말씀인지 잘 모르겠어요. 천천히 쉽게 말해 볼래요?", "emotion": "neutral"}
   ], "polish": "never"}
 ]
