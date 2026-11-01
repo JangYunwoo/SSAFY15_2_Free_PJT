@@ -49,11 +49,25 @@ public class StoryProgressionService {
     static final long ACT1_C_EXPERIENCE_BELLS = 100;
     static final long ACT2_B_EXPERIENCE_BELLS = 300;
     static final long ACT3_A_CORE_LOOP_BELLS = 1_000;
-    private static final List<WalkingCheckpoint> WALKING_CHALLENGE = List.of(
-            new WalkingCheckpoint("WALKING_START", 1, -10.5, 9, "광화문광장 출발점에 도착한 뒤 체크인해 주세요.", "gwanghwamun"),
-            new WalkingCheckpoint("WALKING_WORLDCUP", -47, -33.5, 9, "서울월드컵경기장 체크포인트까지 직접 달려가 주세요.", "worldcup"),
-            new WalkingCheckpoint("WALKING_EUNPYEONG", 1, -24, 8, "경복궁 광화문 체크포인트까지 직접 달려가 주세요.", "gyeongbok"), // 은평한옥마을 → 북악 팔각정 → 2026-10-30 팔각정을 지우며 경복궁 광화문 앞으로 (단계 코드는 그대로)
-            new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 57.6, -86.3, 6, "부릉부릉 자동차 매장 결승점까지 직접 달려가 주세요.", "car-dealer"));
+    /**
+     * 3장 두 발 레이스 (docs/1101todo리스트.md #11): 서울 7개 스팟을 시계방향(동 → 남 → 서 → 북)으로 돌고 자동차 매장 길음점에서 끝.
+     * 프런트 walkingChallenge.js 와 코드 · 자리 · 반경이 같다. 자리는 각 명소 앞 잔디 (SeoulMap 타일로 확인).
+     */
+    static final List<WalkingCheckpoint> WALKING_CHALLENGE = List.of(
+            new WalkingCheckpoint("WALKING_ROSEPARK", 101, -50, 8, "중랑장미공원 체크포인트에서 출발해 주세요.", "rosepark"),
+            new WalkingCheckpoint("WALKING_GWANGJIN", 94.5, 25, 8, "천호대교 · 광진(어린이대공원) 체크포인트까지 직접 달려가 주세요.", "childrenpark"),
+            new WalkingCheckpoint("WALKING_SEONGSU", 74, 25, 8, "성수대교(서울숲) 체크포인트까지 직접 달려가 주세요.", "seoulforest"),
+            new WalkingCheckpoint("WALKING_YONGSAN", 22.5, 29, 8, "용산(이태원) 체크포인트까지 직접 달려가 주세요.", "itaewon"),
+            new WalkingCheckpoint("WALKING_MAPO", -44.5, 18, 8, "마포(홍대 놀이터) 체크포인트까지 직접 달려가 주세요.", "hongdaePark"),
+            new WalkingCheckpoint("WALKING_WORLDCUP", -47, -32, 8, "서울월드컵경기장 · 은평 체크포인트까지 직접 달려가 주세요.", "worldcup"),
+            new WalkingCheckpoint("WALKING_NORTH_GREEN", 1, -48, 8, "강북 남쪽 녹지(경복궁 북쪽 잔디) 체크포인트까지 직접 달려가 주세요.", "gyeongbok"),
+            new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 57.6, -86.3, 6, "부릉부릉 자동차 매장 길음점 결승점까지 직접 달려가 주세요.", "car-dealer"));
+    /** 예전 · 지금 두 발 레이스 체크포인트 코드 (다시 시작할 때 지우는 대상) */
+    static final List<String> WALKING_CODES = List.of("WALKING_START", "WALKING_WORLDCUP", "WALKING_EUNPYEONG", "WALKING_GYEONGBOK",
+            "WALKING_GYEONGDONG", "WALKING_ROSEPARK", "WALKING_GWANGJIN", "WALKING_SEONGSU", "WALKING_YONGSAN", "WALKING_MAPO",
+            "WALKING_NORTH_GREEN");
+    /** 3장 아이템전 한 판 (1101 #13): 차를 산 뒤 일반전 한 판 다음 */
+    static final String COMPLETE_ITEM_RACE = "COMPLETE_ITEM_RACE";
     /**
      * 경복궁 시계방향 한 바퀴 (docs/1101todo리스트.md #3): 궁궐 담장 바로 바깥 잔디 고리 · 광장과 다리로 나가지 않는다.
      * 프론트 gyeongbokLap.js 와 코드 · 자리가 같다. 반경은 위치 저장 지연만큼 프론트(2.4 ~ 2.6)보다 조금 넓다.
@@ -78,7 +92,7 @@ public class StoryProgressionService {
 
     public StoryProgressionService(JdbcClient db, IslandPositions positions, StoryFeatureProperties features,
             CustomizationStore customization, MailService mail,
-            @Value("${app.story.act1-net-income:1500}") long act1NetIncomeTarget,
+            @Value("${app.story.act1-net-income:2000}") long act1NetIncomeTarget,
             @Value("${app.story.first-car-savings:2000}") long firstCarSavingsTarget,
             @Value("${app.story.upkeep-keep-balance:300}") long upkeepKeepBalance, StoryActGates gates) {
         this.gates = gates;
@@ -339,10 +353,8 @@ public class StoryProgressionService {
     private void resetWalkingChallenge(UUID playerId) {
         db.sql("""
                 DELETE FROM main_story_step_completions
-                 WHERE player_id=? AND story_version=1
-                   AND step_code IN ('WALKING_START','WALKING_WORLDCUP','WALKING_EUNPYEONG',
-                                     'WALKING_GYEONGBOK','WALKING_GYEONGDONG','WALKING_ROSEPARK')
-                """).param(playerId).update();
+                 WHERE player_id=? AND story_version=1 AND step_code = ANY(?)
+                """).params(playerId, WALKING_CODES.toArray(String[]::new)).update();
     }
 
     record WalkingCheckpoint(String code, double x, double z, double radius, String message, String place) {}
@@ -355,21 +367,30 @@ public class StoryProgressionService {
                 """).param(playerId).update();
     }
 
-    /** Called only after the racing service has persisted a server-validated non-DNF result. */
+    /**
+     * Called only after the racing service has persisted a server-validated non-DNF result.
+     * 1101 #11 #13: 차를 산 뒤 일반전(기록 · 랭크) 한 판 → 아이템전(아케이드) 한 판을 완주하면 3장이 끝난다.
+     */
     @Transactional
     public void completedValidatedRace(UUID playerId, UUID raceId) {
         if (!features.mainStory()) return;
-        Boolean eligible = db.sql("""
-                SELECT EXISTS(SELECT 1
+        String step = db.sql("""
+                SELECT p.current_step
                   FROM main_story_progress p
                   JOIN player_driving_licenses l USING(player_id)
                   JOIN racing_results r ON r.player_id=p.player_id AND r.race_id=?
-                 WHERE p.player_id=? AND p.status='ACTIVE' AND p.current_chapter=3
-                   AND p.current_step='COMPLETE_FIRST_RACE' AND NOT r.dnf AND r.tier='silver')
-                """).params(raceId, playerId).query(Boolean.class).single();
-        if (!eligible) return;
-        completeStep(playerId, 3, "COMPLETE_FIRST_RACE", Map.of("raceId", raceId.toString()));
-        setStepIf(playerId, 3, "COMPLETE_FIRST_RACE", firstCarSavingsTarget > 0 ? SAVE_FOR_FIRST_CAR : "RECEIVE_FIRST_VEHICLE");
+                 WHERE p.player_id=? AND p.status='ACTIVE' AND p.current_chapter=3 AND NOT r.dnf
+                   AND ((p.current_step='COMPLETE_FIRST_RACE' AND r.mode NOT IN ('arcade','room_arcade'))
+                     OR (p.current_step=? AND r.mode IN ('arcade','room_arcade')))
+                """).params(raceId, playerId, COMPLETE_ITEM_RACE).query(String.class).optional().orElse(null);
+        if (step == null) return;
+        if ("COMPLETE_FIRST_RACE".equals(step)) {
+            completeStep(playerId, 3, "COMPLETE_FIRST_RACE", Map.of("raceId", raceId.toString(), "kind", "normal"));
+            setStepIf(playerId, 3, "COMPLETE_FIRST_RACE", COMPLETE_ITEM_RACE);
+            return;
+        }
+        completeStep(playerId, 3, COMPLETE_ITEM_RACE, Map.of("raceId", raceId.toString(), "kind", "item"));
+        finishChapterThree(playerId);
     }
 
     /** 부릉부릉 자동차 매장에서 첫 레이스 선물을 실제로 확인할 때 지급한다. */
@@ -378,18 +399,24 @@ public class StoryProgressionService {
         if (!features.mainStory()) return;
         Progress p = progress(playerId);
         if (p == null || !"ACTIVE".equals(p.status()) || p.chapter() != 3 || !"RECEIVE_FIRST_VEHICLE".equals(p.step())) {
-            if (p != null && p.chapter() > 3 && hasStep(playerId, "RECEIVE_FIRST_VEHICLE")) return;
-            throw new IllegalStateException("첫 자동차 선물을 받을 단계가 아닙니다.");
+            if (p != null && p.chapter() >= 3 && hasStep(playerId, "RECEIVE_FIRST_VEHICLE")) return;
+            throw new IllegalStateException("첫 차를 살 단계가 아닙니다.");
         }
-        UUID vehicle = features.firstVehicleReward() ? grantStarterVehicle(playerId) : null;
-        finishChapterThree(playerId, vehicle == null
-                ? Map.of("rewardDisabled", true) : Map.of("verifiedBy", "starter_vehicle", "ownedAssetId", vehicle.toString()));
+        // 1101 #11: 무료 기본 차는 없다. 면허를 딴 뒤 냥을 내고 산 차(AI 차 저장 · 차종 구매)만 인정한다
+        UUID purchase = vehiclePurchase(playerId, stepCompletedAt(playerId, "GET_DRIVING_LICENSE", p.startedAt()));
+        if (purchase == null) throw new IllegalStateException("냥을 내고 차를 사야 첫 차가 돼요. 차고 그리기에서 차를 만들어 저장해 주세요.");
+        boughtFirstVehicle(playerId, purchase);
     }
 
-    /** 첫 차 확보(서버 인정 초급 차량 또는 직접 구매)로 3장을 끝낸다. */
-    private void finishChapterThree(UUID playerId, Map<String, ?> evidence) {
+    /** 첫 차 구매 인정 → 일반전 한 판 (이미 달렸으면 아이템전) */
+    private void boughtFirstVehicle(UUID playerId, UUID coinTransactionId) {
+        completeStep(playerId, 3, "RECEIVE_FIRST_VEHICLE", Map.of("verifiedBy", "paid_vehicle", "coinTransactionId", coinTransactionId.toString()));
+        setStepIf(playerId, 3, "RECEIVE_FIRST_VEHICLE", hasStep(playerId, "COMPLETE_FIRST_RACE") ? COMPLETE_ITEM_RACE : "COMPLETE_FIRST_RACE");
+    }
+
+    /** 첫 차 + 일반전 + 아이템전까지 마치면 3장을 끝낸다. */
+    private void finishChapterThree(UUID playerId) {
         rewardTreasure(playerId, 3, "SEOUL_TREASURE_3");
-        completeStep(playerId, 3, "RECEIVE_FIRST_VEHICLE", evidence);
         db.sql("""
                 UPDATE main_story_progress SET current_chapter=4,max_reached_chapter=GREATEST(max_reached_chapter,4),current_step='CONSULT_REALTOR',
                   consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter=3
@@ -512,23 +539,19 @@ public class StoryProgressionService {
             // 장내기능시험 미니게임에 합격해야 면허 단계 완료 (단계 전에 미리 합격한 판도 인정 · 시험 없이 받은 예전 면허는 불인정)
             if ("GET_DRIVING_LICENSE".equals(p.step()) && passedLicenseTest(playerId)) {
                 completeStep(playerId, 3, "GET_DRIVING_LICENSE", Map.of("licenseType", "SEOUL_BASIC", "verifiedBy", "driving_license_test"));
-                setStepIf(playerId, 3, "GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE");
+                setStepIf(playerId, 3, "GET_DRIVING_LICENSE", "RECEIVE_FIRST_VEHICLE");
                 p = progress(playerId);
             }
-            // 첫 차 저축 (2번작업 5단계): 첫 레이스 뒤 직접 번 순수입이 목표에 닿아야 첫 차로 넘어간다. 0 이면 관문을 끈다(롤백).
+            // 1101 #11: 첫 차 저축 단계는 없어졌다 (1막 목표를 2,000냥으로 올려 그 돈으로 산다) → 차 사기로
             if (SAVE_FOR_FIRST_CAR.equals(p.step())) {
-                Act1Income saved = act1Income(playerId, stepCompletedAt(playerId, "COMPLETE_FIRST_RACE", since));
-                if (firstCarSavingsTarget <= 0 || saved.net() >= firstCarSavingsTarget) {
-                    completeStep(playerId, 3, SAVE_FOR_FIRST_CAR, Map.of("verifiedBy", "income_ledgers", "netIncome", saved.net()));
-                    setStepIf(playerId, 3, SAVE_FOR_FIRST_CAR, "RECEIVE_FIRST_VEHICLE");
-                    p = progress(playerId);
-                }
+                setStepIf(playerId, 3, SAVE_FOR_FIRST_CAR, "RECEIVE_FIRST_VEHICLE");
+                p = progress(playerId);
             }
-            // 첫 차: 첫 레이스 뒤 차종을 직접 사면 그 구매를 인정한다 (공짜 초급 차는 받지 않음 · 매장 확인 경로는 그대로).
+            // 첫 차: 면허를 딴 뒤 냥을 내고 산 차(AI 차 저장 · 차종 구매)를 인정한다 (무료 초급 차는 없음)
             UUID purchase = "RECEIVE_FIRST_VEHICLE".equals(p.step())
-                    ? vehiclePurchase(playerId, stepCompletedAt(playerId, "COMPLETE_FIRST_RACE", since)) : null;
+                    ? vehiclePurchase(playerId, stepCompletedAt(playerId, "GET_DRIVING_LICENSE", since)) : null;
             if (purchase != null) {
-                finishChapterThree(playerId, Map.of("verifiedBy", "VEHICLE_MODEL_PURCHASE", "coinTransactionId", purchase));
+                boughtFirstVehicle(playerId, purchase);
                 p = progress(playerId);
             }
         }
@@ -653,29 +676,6 @@ public class StoryProgressionService {
         if (!played) return;
         completeStep(playerId, p.chapter(), "SIDE_CASINO_FIRST_SPIN", Map.of("verifiedBy", "casino_spins_or_chip_spins"));
         rewardCoins(playerId, "SIDE_CASINO_BONUS", 250);
-    }
-
-    private UUID grantStarterVehicle(UUID playerId) {
-        UUID existing = db.sql("SELECT owned_asset_id FROM main_story_reward_claims WHERE player_id=? AND reward_code='FIRST_USED_CAR'")
-                .param(playerId).query(UUID.class).optional().orElse(null);
-        if (existing != null) return existing;
-        UUID operation = operation(playerId, "FIRST_USED_CAR");
-        UUID asset = UUID.randomUUID();
-        UUID item = db.sql("SELECT id FROM item_definitions WHERE code='VEHICLE_TEMPLATE_SEOUL_CAR'").query(UUID.class).single();
-        UUID template = db.sql("SELECT id FROM vehicle_templates WHERE code='seoul-car' AND status='ACTIVE' ORDER BY version DESC LIMIT 1")
-                .query(UUID.class).single();
-        db.sql("INSERT INTO owned_assets(id,asset_type,template_item_id,creator_player_id,owner_player_id,lifecycle_status,tradable) VALUES (?,'VEHICLE',?,?,?,'ACTIVE',false)")
-                .params(asset, item, playerId, playerId).update();
-        db.sql("INSERT INTO vehicle_instances(owned_asset_id,vehicle_template_id,appearance_config_json,appearance_kind) VALUES (?,?,CAST(? AS jsonb),'PROCEDURAL')")
-                .params(asset, template, "{\"condition\":\"USED\",\"storyReward\":true}").update();
-        UUID preset = customization.insertDefaultPreset(asset, playerId, "seoul-car", 1);
-        customization.setActive(asset, preset);
-        db.sql("INSERT INTO asset_transfers(asset_id,to_player_id,transfer_type,business_operation_id) VALUES (?,?,'CREATE',?)")
-                .params(asset, playerId, operation).update();
-        db.sql("INSERT INTO main_story_reward_claims(player_id,reward_code,reward_type,owned_asset_id,business_operation_id) VALUES (?,'FIRST_USED_CAR','VEHICLE',?,?)")
-                .params(playerId, asset, operation).update();
-        commit(operation, Map.of("ownedAssetId", asset.toString()));
-        return asset;
     }
 
     /**
@@ -963,7 +963,7 @@ public class StoryProgressionService {
             """).params(id, Timestamp.from(since), id, Timestamp.from(since)).query(Boolean.class).single(); }
     private UUID vehiclePurchase(UUID id, Instant since) { return db.sql("""
             SELECT id FROM coin_transactions
-             WHERE player_id=? AND reason_type='VEHICLE_MODEL_PURCHASE' AND amount<0 AND created_at>=?
+             WHERE player_id=? AND reason_type IN ('VEHICLE_MODEL_PURCHASE','VEHICLE_SAVE') AND amount<0 AND created_at>=?
              ORDER BY created_at LIMIT 1
             """).params(id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
     private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }

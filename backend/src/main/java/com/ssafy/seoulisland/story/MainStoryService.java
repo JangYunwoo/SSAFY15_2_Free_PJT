@@ -266,7 +266,7 @@ public class MainStoryService {
         if (StoryAccessGate.autoMoveOpen(row.chapter(), row.status())) result.add(StoryAccessGate.AUTO_MOVE);
         if (row.chapter() >= 3) result.add("AI_CREATION");
         if (StoryAccessGate.garageOpen(row.chapter(), row.step(), row.status())) result.add(StoryAccessGate.GARAGE);
-        if (row.chapter() > 3 || row.chapter() == 3 && List.of("GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE", "RECEIVE_FIRST_VEHICLE").contains(row.step()))
+        if (row.chapter() > 3 || row.chapter() == 3 && List.of("GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE", "RECEIVE_FIRST_VEHICLE", "COMPLETE_ITEM_RACE").contains(row.step()))
             result.addAll(List.of("DRIVING_LICENSE", "RACING"));
         if (row.chapter() >= 4) result.addAll(List.of("PROPERTY", "FURNITURE", "NPC_INVITES"));
         if (row.chapter() >= 5) result.add("NPC_REQUESTS");

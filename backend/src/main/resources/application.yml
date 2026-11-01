@@ -129,7 +129,7 @@ app:
       redirect-uri: ${GITLAB_OAUTH_REDIRECT_URI:}
   story:
     # 1막 마무리: 1막 시작 뒤 서로 다른 수입 원장 3종 + 순수입(냥) 목표. 0 이면 관문을 끄고 작물 판매 직후 3장으로 (롤백용)
-    act1-net-income: ${STORY_ACT1_NET_INCOME:1500}
+    act1-net-income: ${STORY_ACT1_NET_INCOME:2000}
     # 2막 첫 차 저축: 첫 레이스 뒤 직접 번 순수입(냥) 목표. 0 이면 관문을 끄고 바로 첫 차 마련으로 (롤백용)
     first-car-savings: ${STORY_FIRST_CAR_SAVINGS:2000}
     # 2막 유지비: 주간 집 · 차 유지비를 낸 뒤 남길 잔액(냥). 음수면 관문을 끄고 상환 뒤 바로 주민 부탁으로 (롤백용)

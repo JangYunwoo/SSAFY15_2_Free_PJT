@@ -35,9 +35,9 @@ public final class MainStoryCampaign {
             new Act("ACT2", "2막 · 내 집과 내 차를 마련하다", "면허 · 첫 레이스 · 첫 차 · 첫 집과 대출", List.of(3, 4), "ACT1", false, List.of(
                     new Step("COMPLETE_WALKING_CHALLENGE", "자동차 매장까지 두 발 레이스", "server_position_checkpoints"),
                     new Step("GET_DRIVING_LICENSE", "운전면허 시험 합격", "driving_license_tests:PASSED"),
-                    new Step("COMPLETE_FIRST_RACE", "첫 레이스 정상 완주", "racing_results:NOT_DNF"),
-                    new Step("SAVE_FOR_FIRST_CAR", "첫 차값 일부 직접 벌기", "coin_transactions:IncomeSource (첫 레이스 이후)"),
-                    new Step("RECEIVE_FIRST_VEHICLE", "첫 차 구매 또는 서버 인정 초급 차량", "coin_transactions:VEHICLE_MODEL_PURCHASE|main_story_reward_claims:FIRST_USED_CAR"),
+                    new Step("RECEIVE_FIRST_VEHICLE", "냥을 내고 첫 차 사기 (무료 차 없음)", "coin_transactions:VEHICLE_SAVE|VEHICLE_MODEL_PURCHASE"),
+                    new Step("COMPLETE_FIRST_RACE", "일반전 한 판 완주", "racing_results:NOT_DNF+mode<>arcade"),
+                    new Step("COMPLETE_ITEM_RACE", "아이템전 한 판 완주", "racing_results:NOT_DNF+mode=arcade"),
                     new Step("CONSULT_REALTOR", "부동산 상담", "player_profiles.story"),
                     new Step("BUY_FIRST_HOME", "대출 끼고 첫 집 구매", "loans+coin_transactions:PROPERTY_BUY"),
                     new Step("REPAY_STORY_LOAN", "대출 한 번 상환", "coin_transactions:LOAN_REPAY"),

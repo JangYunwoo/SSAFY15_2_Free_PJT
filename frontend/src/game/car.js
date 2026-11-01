@@ -176,7 +176,7 @@ export class Car {
     const f1Auto = this.tpl.realModel === 'f1' && keys.has(F1_AUTO_SPEED);
     const maxV = f1Auto
       ? (F1_AUTO_TOP_SPEED_KMH / SPEEDOMETER_KMH_PER_UNIT) * surfaceMultiplier(P, surface) * Math.min(1, slope)
-      : carSpeedLimit(P, { turbo: boost, surface }) * slope; // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
+      : carSpeedLimit(P, { turbo: boost, surface, grade: this.tpl.grade }) * slope; // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게 · 등급 속도
     const accel = P.accel * (f1Auto ? F1_AUTO_ACCEL_MULTIPLIER : 1);
     const brake = P.brake * (f1Auto ? F1_AUTO_BRAKE_MULTIPLIER : 1);
     if (thr > 0) {

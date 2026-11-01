@@ -24,10 +24,11 @@ export const BODY_CLASSES = {
 export const CLASS_ORDER = ['OPEN', 'KEI', 'SEDAN', 'SUV', 'SPORTS'];
 
 export const GRADES = {
-  COMMON: { name: '기본', price: 2400, budget: [], color: '#e6e6e6' },
-  PREMIUM: { name: '고급', price: 4800, budget: [4, 2], color: '#9fd3ff' },
-  RARE: { name: '희귀', price: 9600, budget: [6, 4, 2], color: '#c3a6ff' },
-  ELITE: { name: 'F1 보상', price: 0, budget: [10, 8], color: '#ffd36b' },
+  // speed: 섬 주행 등급 속도 (기본 = 100, movementSpeed.GRADE_SPEED 와 같음 · 1101 #11)
+  COMMON: { name: '기본', price: 2400, budget: [], color: '#e6e6e6', speed: 100 },
+  PREMIUM: { name: '고급', price: 4800, budget: [4, 2], color: '#9fd3ff', speed: 130 },
+  RARE: { name: '희귀', price: 9600, budget: [6, 4, 2], color: '#c3a6ff', speed: 160 },
+  ELITE: { name: 'F1 보상', price: 0, budget: [10, 8], color: '#ffd36b', speed: 220 },
 };
 export const GRADE_ORDER = ['COMMON', 'PREMIUM', 'ELITE'];
 export const DRAWABLE_GRADE_ORDER = ['COMMON', 'PREMIUM'];
