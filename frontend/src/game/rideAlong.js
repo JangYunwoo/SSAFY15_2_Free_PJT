@@ -2,9 +2,11 @@
 //  친구 차 같이 타기 (docs/designs/car-ride-along.md 1단계: 동승)
 //  - 운전 중인 친구 차 옆(4m)에서 E → "타도 돼?" 요청 → 운전자가 Y(수락) · N(거절)
 //  - 타면 내 주민은 숨고 친구 차를 따라감 (위치는 서버가 친구 차 자리로 정함). E 로 내림
-//  - 인원 제한 없음. 운전자는 "모두 내려 주기" 가능. 운전자가 차에서 내리거나 차를 넣거나 섬을 떠나면 전부 내림 (서버가 알림)
-//  보내는 것: ride.ask { to } · ride.cancel · ride.answer { req, ok } · ride.leave
-//  받는 것:   ride { driver, riders[] } · ride.req { req, from, name, ttl } · ride.req.gone { req } · ride.denied { reason }
+//  - 좌석: 차 3 · 그린 탈것 1 (동승자 수). 좌석 번호(1 조수석 · 2 뒤 왼쪽 · 3 뒤 오른쪽)는 서버가 정해 ride.seats 로 알림 (14번 T1)
+//    꽉 차면 ride.denied{full}. 예전 서버(seats 없음)면 모두 1번(조수석)
+//  - 운전자는 "모두 내려 주기" 가능. 운전자가 차에서 내리거나 차를 넣거나 섬을 떠나면 전부 내림 (서버가 알림)
+//  보내는 것: ride.ask { to } · ride.cancel · ride.answer { req, ok } · ride.leave  (좌석 · 위치는 보내지 않음)
+//  받는 것:   ride { driver, riders[], seats?{id:좌석} } · ride.req { req, from, name, ttl } · ride.req.gone { req } · ride.denied { reason }
 // ============================================================
 import { ui, toast } from './ui.js';
 import { CAR_SCALE } from './car.js';
@@ -23,10 +25,11 @@ const DENIED = {
   drawn: '그린 탈것에는 아직 같이 탈 수 없어요', // 예전 서버 호환 (지금 서버는 그린 탈것도 같이 태운다)
   cooldown: '거절이 이어져서 잠시 뒤에 다시 요청할 수 있어요',
   gone: '{name}님이 자리를 떠났어요',
+  full: '자리가 꽉 찼어요',
 };
 export const deniedText = (reason, name = '친구') => (DENIED[reason] ?? DENIED.busy).replace('{name}', name);
 
-// 걷는 나(me) 옆 ASK_NEAR 안에서, 친구(friends: 닉네임 Set)가 운전 중인 차 중 가장 가까운 것 (인원 제한 없음). 없으면 null
+// 걷는 나(me) 옆 ASK_NEAR 안에서, 친구(friends: 닉네임 Set)가 운전 중인 차 중 가장 가까운 것 (자리가 찼는지는 서버가 full 로). 없으면 null
 // residents: [{ id, name, member, place, car: { x, z, h, d } | null, riding }] · riding: 그 주민이 남의 차에 타는 중
 export function friendCarNear(residents, me, friends) {
   let best = null, bestD = ASK_NEAR;
@@ -39,11 +42,16 @@ export function friendCarNear(residents, me, friends) {
   return best;
 }
 
-// 조수석: 차(c = { x, z, h }) 가운데에서 오른쪽으로 (운전석은 가운데) [x, z] · 좌석 높이는 차종 평균
+// 좌석 자리 [오른쪽, 앞] (차 단위, 운전석은 가운데): 1 조수석(오른쪽) · 2 뒤 왼쪽 · 3 뒤 오른쪽
+const SEAT_AT = { 1: [0.5, 0], 2: [-0.45, -0.7], 3: [0.45, -0.7] };
+export const SEAT_NAMES = { 1: '조수석', 2: '뒷자리 왼쪽', 3: '뒷자리 오른쪽' };
+// 동승 좌석: 차(c = { x, z, h }) 의 좌석 seat 자리 [x, z] · 좌석 높이는 차종 평균
+// seats: 그 차 좌석 수 (그린 탈것 1) — 넘는 번호 · 모르는 번호(예전 서버)는 조수석
 export const SEAT_Y = 0.3 * CAR_SCALE;
-export function passengerSeat(c, side = 0.5) {
+export function passengerSeat(c, seat = 1, seats = 3) {
+  const [right, fwd] = (seat >= 1 && seat <= seats && SEAT_AT[seat]) || SEAT_AT[1];
   const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = fz, rz = -fx; // dropSpot 과 같은 방향 (-r 가 오른쪽)
-  return [c.x - rx * side * CAR_SCALE, c.z - rz * side * CAR_SCALE];
+  return [c.x + (-rx * right + fx * fwd) * CAR_SCALE, c.z + (-rz * right + fz * fwd) * CAR_SCALE];
 }
 
 // 차(c = { x, z, h })에서 내릴 자리 [x, z]: 오른쪽 → 왼쪽 → 뒤 → 앞 (car.js exitSpot 과 같은 순서). 다 막혔으면 차 자리
@@ -64,6 +72,12 @@ export function rideCamYaw(camYaw, c, prev, dt, dragging) {
   return camYaw + d * (1 - Math.exp(-dt * 2.2));
 }
 
+// ride 알림에서 id 의 좌석 번호 (예전 서버 · 모르는 값이면 1 = 조수석)
+export function seatOf(m, id) {
+  const s = m?.seats?.[id];
+  return Number.isInteger(s) && s >= 1 && s <= 3 ? s : 1;
+}
+
 export class RideAlong {
   constructor({ net }) {
     this.net = net;
@@ -74,6 +88,7 @@ export class RideAlong {
 
   clear() {
     this.driver = null; this.driverName = '';   // 내가 동승 중인 운전자
+    this.seat = 0;                              // 내 좌석 번호 (서버가 정함, 1~3 · 안 타면 0)
     this.riders = []; this.riderNames = [];     // 내 차에 탄 주민들
     this.req = null;                            // 나에게 온 요청 { req, from, name, until }
     this.asking = null; this.askingName = '';   // 내가 보낸 요청의 운전자
@@ -138,9 +153,10 @@ export class RideAlong {
           this.boardedAt = performance.now(); got = 'on';
           toast(`🚗 ${this.driverName}님 차에 탔어요! E를 누르면 내려요`);
         }
+        this.seat = seatOf(m, me);
         this.asking = null;
       } else if (this.driver && m.driver === this.driver) {
-        this.driver = null; got = 'off';
+        this.driver = null; this.seat = 0; got = 'off';
         toast('차에서 내렸어요');
       }
       if (m.driver === me) {
@@ -172,7 +188,7 @@ export class RideAlong {
 
   publish() {
     const v = this.driver || this.hasRiders || this.req || this.asking
-      ? { driver: this.driver, driverName: this.driverName, riders: this.riders, riderNames: this.riderNames,
+      ? { driver: this.driver, driverName: this.driverName, seat: this.seat, riders: this.riders, riderNames: this.riderNames,
           req: this.req && { req: this.req.req, name: this.req.name, ttl: this.req.ttl }, asking: this.asking && this.askingName }
       : null;
     ui.set({ carRide: v });

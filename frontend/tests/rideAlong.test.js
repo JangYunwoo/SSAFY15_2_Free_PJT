@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RideAlong, deniedText, dropSpot, friendCarNear, rideCamYaw } from '../src/game/rideAlong.js';
+import { RideAlong, deniedText, dropSpot, friendCarNear, passengerSeat, rideCamYaw, seatOf } from '../src/game/rideAlong.js';
+import { CAR_SCALE } from '../src/game/car.js';
+import { pushPose } from '../src/game/remoteMotion.js';
 import { ui } from '../src/game/ui.js';
 
 const driving = (id, member, x, z, extra = {}) => ({ id, name: member, member, place: 'world', car: { x, z, h: 0, d: true }, riding: false, ...extra });
@@ -126,4 +128,49 @@ test('동승 카메라: 차가 움직일 때만 차 뒤로 천천히 돎, 드래
   const y = rideCamYaw(0, c, { x: 0, z: 0 }, 0.1, false);                // 초당 10m
   assert.ok(Math.abs(y) > 0 && Math.abs(y) < Math.PI);                    // 차 뒤(π) 쪽으로 조금
   assert.ok(Math.abs(rideCamYaw(Math.PI, c, { x: 0, z: 0 }, 0.1, false) - Math.PI) < 1e-9); // 이미 차 뒤
+});
+
+test('좌석별 자리: 1 조수석(오른쪽) · 2 뒤 왼쪽 · 3 뒤 오른쪽, 그린 탈것(1자리) · 모르는 번호는 조수석', () => {
+  const c = { x: 10, z: 20, h: 0 }; // 앞 = +z, 오른쪽 = -x
+  const close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+  const s1 = passengerSeat(c, 1), s2 = passengerSeat(c, 2), s3 = passengerSeat(c, 3);
+  assert.ok(close(s1, [10 - 0.5 * CAR_SCALE, 20]));
+  assert.ok(close(passengerSeat(c), s1), '기본값은 조수석 (예전 호출 그대로)');
+  assert.ok(s2[0] > 10 && s2[1] < 20, '뒤 왼쪽');
+  assert.ok(s3[0] < 10 && s3[1] < 20, '뒤 오른쪽');
+  assert.ok(!close(s2, s3) && !close(s1, s3), '세 자리가 겹치지 않음');
+  assert.ok(close(passengerSeat(c, 2, 1), s1), '그린 탈것은 1자리');
+  assert.ok(close(passengerSeat(c, 7), s1) && close(passengerSeat(c, 0), s1));
+  const turned = passengerSeat({ x: 0, z: 0, h: Math.PI / 2 }, 3); // 앞 = +x → 뒤 오른쪽은 -x · +z
+  assert.ok(turned[0] < 0 && turned[1] > 0);
+});
+
+test('자리가 꽉 차면 full 문구 · ride 알림의 seats 로 내 좌석 (예전 서버는 1)', () => {
+  assert.equal(deniedText('full'), '자리가 꽉 찼어요');
+  assert.equal(seatOf({ seats: { me: 3 } }, 'me'), 3);
+  assert.equal(seatOf({}, 'me'), 1);
+  assert.equal(seatOf({ seats: { me: 'x' } }, 'me'), 1);
+  assert.equal(seatOf({ seats: { me: 9 } }, 'me'), 1);
+
+  const ride = new RideAlong({ net: { send: () => {} } });
+  const nameOf = () => '철수';
+  ride.receive({ t: 'ride', driver: 'd1', riders: ['a', 'me'], seats: { a: 1, me: 2 } }, 'me', nameOf);
+  assert.equal(ride.seat, 2);
+  assert.equal(ui.get().carRide.seat, 2);
+  ride.receive({ t: 'ride', driver: 'd1', riders: ['me'] }, 'me', nameOf); // 예전 서버
+  assert.equal(ride.seat, 1);
+  ride.receive({ t: 'ride', driver: 'd1', riders: [] }, 'me', nameOf);
+  assert.equal(ride.seat, 0);
+  ride.receive({ t: 'ride.denied', reason: 'full' }, 'me', nameOf);
+});
+
+test('다른 주민 좌석: v1 state 의 st, 바이너리(st 없음)는 ride 알림 값 유지, 내리면 비움', () => {
+  const r = { buf: [], sync: null };
+  pushPose(r, { id: 'b', x: 0, y: 0, z: 0, yaw: 0, on: 'd1', st: 3 }, 1000);
+  assert.equal(r.st, 3);
+  r.st = 2; // ride 알림(others.seats)
+  pushPose(r, { id: 'b', x: 0, y: 0, z: 0, yaw: 0, on: 'd1' }, 1100);
+  assert.equal(r.st, 2);
+  pushPose(r, { id: 'b', x: 0, y: 0, z: 0, yaw: 0, on: null }, 1200);
+  assert.equal(r.st, 0);
 });

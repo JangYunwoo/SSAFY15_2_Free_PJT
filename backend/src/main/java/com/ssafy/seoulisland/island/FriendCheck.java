@@ -45,6 +45,15 @@ class FriendCheck {
         return yes;
     }
 
+    /** 캐시만 봄 (DB 안 감): 친구면 true · 아니면 false · 모르면(없거나 지남) null — 섬 잠금 안에서 씀 */
+    Boolean cached(UUID a, UUID b) {
+        if (a.equals(b)) {
+            return false;
+        }
+        Cached c = cache.get(key(a, b));
+        return c != null && c.until() > System.currentTimeMillis() ? c.friends() : null;
+    }
+
     void forget(UUID a, UUID b) {
         cache.remove(key(a, b));
     }
