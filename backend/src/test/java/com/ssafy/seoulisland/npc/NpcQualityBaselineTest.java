@@ -195,7 +195,7 @@ class NpcQualityBaselineTest {
     @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
             "app.npc.enabled=true",
             "app.npc.mode=direct",
-            "app.npc.timeout=60s",
+            "app.npc.timeout=15s", // 운영 기본값과 같게: 넘으면 노트로 대답 (p95 를 운영처럼 잰다)
             "app.npc.chat-limit=1000",
             "app.npc.warmup=true",
             "app.npc-voice.url=http://127.0.0.1:9"})

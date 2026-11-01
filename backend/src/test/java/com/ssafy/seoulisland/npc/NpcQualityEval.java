@@ -216,7 +216,13 @@ final class NpcQualityEval {
         body.put("message", says);
         body.put("history", history.stream().map(t -> Map.of("who", t.who(), "text", t.text())).toList());
         long t0 = System.nanoTime();
-        Res r = api.send("POST", "/api/v1/npcs/" + npc + "/chat", body, p.cookie());
+        Res r;
+        try {
+            r = api.send("POST", "/api/v1/npcs/" + npc + "/chat", body, p.cookie());
+        } catch (RuntimeException e) {
+            // 화면도 30초 넘게 기다리지 않는다: 대답 못 받음으로 적고 평가는 이어 간다 (최종 실패로 셈)
+            r = new Res(-1, Map.of("code", "CLIENT_TIMEOUT"), null);
+        }
         long ms = (System.nanoTime() - t0) / 1_000_000;
         Map<String, Object> row = record(p, npc, round, qid, kind, says, r, ms, null);
         // 화면처럼 앞 대화를 6개까지 이어 보낸다 (실패 대사는 화면 고정 대사라 넘기지 않음)
