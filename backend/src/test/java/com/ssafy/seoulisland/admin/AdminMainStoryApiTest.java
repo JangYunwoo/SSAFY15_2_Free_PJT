@@ -202,9 +202,9 @@ class AdminMainStoryApiTest {
         assertThat(fx().call(admin, "POST", path, Map.of("chapter", 0, "reason", "잘못된 차수")).code())
                 .isEqualTo("INVALID_STORY_CHAPTER");
         assertThat(fx().call(admin, "POST", path, Map.of("chapter", 1, "reason", "   ")).code())
-                .isEqualTo("INVALID_REASON");
+                .isEqualTo("INVALID_REQUEST");
         assertThat(fx().call(admin, "POST", path, Map.of("chapter", 1, "reason", "x".repeat(501))).code())
-                .isEqualTo("INVALID_REASON");
+                .isEqualTo("INVALID_REQUEST");
 
         jdbc.update("DELETE FROM main_story_progress WHERE player_id=?", target.playerId());
         Res missing = fx().call(admin, "POST", path, Map.of("chapter", 1, "reason", "진행 기록 없음"));
@@ -389,9 +389,9 @@ class AdminMainStoryApiTest {
                 String.class, admin.playerId())).contains("\"rewardsGranted\": 0", "previous");
 
         // 잘못된 요청 · 6장 전 막 이동 · 본편 완료 계정
-        assertThat(fx().call(admin, "POST", movePath, Map.of("chapter", 2, "step", "SETTLE_UPKEEP", "reason", "x")).code()).isEqualTo("INVALID_STORY_STEP");
-        assertThat(fx().call(admin, "POST", movePath, Map.of("chapter", 2, "step", "TRY_DELIVERY")).code()).isEqualTo("INVALID_REASON");
-        assertThat(fx().call(admin, "POST", movePath, Map.of("act", "ACT4", "reason", "x")).code()).isEqualTo("MAIN_STORY_NOT_CLEARED");
+        assertThat(fx().call(admin, "POST", movePath, Map.of("chapter", 2, "step", "SETTLE_UPKEEP", "reason", "이동 QA")).code()).isEqualTo("INVALID_STORY_STEP");
+        assertThat(fx().call(admin, "POST", movePath, Map.of("chapter", 2, "step", "TRY_DELIVERY")).code()).isEqualTo("INVALID_REQUEST");
+        assertThat(fx().call(admin, "POST", movePath, Map.of("act", "ACT4", "reason", "이동 QA")).code()).isEqualTo("MAIN_STORY_NOT_CLEARED");
         jdbc.update("UPDATE main_story_progress SET status='COMPLETED',current_chapter=6,current_step='COMPLETED',completed_at=now() WHERE player_id=?", id);
         Res toAct = fx().call(admin, "POST", movePath, Map.of("act", "ACT4", "reason", "사업 QA"));
         assertThat(toAct.body()).containsEntry("campaignAct", "ACT4").containsEntry("changed", true);
@@ -400,7 +400,7 @@ class AdminMainStoryApiTest {
         jdbc.update("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES (?,?,'MAIN_STORY_FINALE',?,?,'COMMITTED')",
                 op, id, op.toString(), "0".repeat(64));
         jdbc.update("INSERT INTO main_story_finale(player_id,reward_coins,snapshot,business_operation_id) VALUES (?,0,'{}'::jsonb,?)", id, op);
-        assertThat(fx().call(admin, "POST", movePath, Map.of("act", "ACT3", "reason", "x")).code()).isEqualTo("MAIN_STORY_FINALE_DONE");
+        assertThat(fx().call(admin, "POST", movePath, Map.of("act", "ACT3", "reason", "이동 QA")).code()).isEqualTo("MAIN_STORY_FINALE_DONE");
     }
 
     private void prepareAtChapterSix(UUID playerId) {

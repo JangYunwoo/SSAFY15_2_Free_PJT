@@ -107,7 +107,7 @@ class AdminGenerationApiTest {
         assertThat(auditCount("GENERATION_JOB_RETRY", failed.toString())).isEqualTo(1L);
 
         assertThat(fx().call(admin, "POST", "/api/v1/admin/generation/jobs/" + failed + "/retry",
-                Map.of("reason", "또")).status()).isEqualTo(422);
+                Map.of("reason", "또 시도")).status()).isEqualTo(422);
 
         // 같은 사람의 다른 작업이 진행 중이면 (1인 1건) 막는다
         UUID other = insertJob(owner, "FAILED", "X", "y");
@@ -136,7 +136,7 @@ class AdminGenerationApiTest {
         assertThat(jdbc.queryForObject("SELECT cancel_requested_at IS NOT NULL FROM generation_jobs WHERE id = ?",
                 Boolean.class, running)).isTrue();
         assertThat(fx().call(admin, "POST", "/api/v1/admin/generation/jobs/" + queued + "/cancel",
-                Map.of("reason", "또")).status()).isEqualTo(422);
+                Map.of("reason", "또 시도")).status()).isEqualTo(422);
         assertThat(auditCount("GENERATION_JOB_CANCEL", queued.toString())).isEqualTo(1L);
         jdbc.update("UPDATE generation_jobs SET status = 'CANCELLED', finished_at = now() WHERE id = ?", running);
     }

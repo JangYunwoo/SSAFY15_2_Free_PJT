@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.progression;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -50,6 +51,7 @@ public class AdminProgressionController {
     }
 
     /** 기존 사용자 이전 (8단계): POST /backfill {source: BATTLE|KART_ROOM, dryRun(기본 true), reason} */
+    @AdminWrite("GAME_XP_BACKFILL")
     @PostMapping("/backfill")
     Map<String, Object> backfill(@CurrentPlayer PlayerPrincipal me, @RequestBody Backfill body) {
         admins.require(me.accountId());
@@ -85,12 +87,14 @@ public class AdminProgressionController {
         return Map.of("items", items);
     }
 
+    @AdminWrite("SEASON_REWARD_RETRY")
     @PostMapping("/seasons/failed/retry")
     Map<String, Object> retry(@CurrentPlayer PlayerPrincipal me, @RequestBody Reason body) {
         admins.require(me.accountId());
         return service.retryFailed(me.playerId(), body.reason());
     }
 
+    @AdminWrite("SEASON_FORCE_END")
     @PostMapping("/seasons/force-end")
     Map<String, Object> forceEnd(@CurrentPlayer PlayerPrincipal me, @RequestBody Reason body) {
         admins.require(me.accountId());
@@ -105,6 +109,7 @@ public class AdminProgressionController {
         return service.ledger(playerId, limit);
     }
 
+    @AdminWrite("GAME_XP_ADJUST")
     @PostMapping("/players/{playerId}/adjust")
     Map<String, Object> adjust(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId, @RequestBody Adjust body) {
         admins.require(me.accountId());

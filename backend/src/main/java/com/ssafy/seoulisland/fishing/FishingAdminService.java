@@ -233,7 +233,6 @@ public class FishingAdminService {
     }
 
     private static String reason(String reason) {
-        if (reason == null || reason.trim().length() < 2) throw new ApiProblem(400, "REASON_REQUIRED", "사유를 2자 이상 적어 주세요.");
-        return reason.trim();
+        return com.ssafy.seoulisland.admin.AdminReason.require(reason);
     }
 }

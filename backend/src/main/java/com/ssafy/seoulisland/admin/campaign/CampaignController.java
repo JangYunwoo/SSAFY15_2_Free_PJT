@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.campaign;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
@@ -41,6 +42,7 @@ public class CampaignController {
         return Map.of("campaigns", campaigns.list());
     }
 
+    @AdminWrite("CAMPAIGN_CREATE")
     @PostMapping("/api/v1/admin/reward-campaigns")
     public Map<String, Object> create(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) CampaignService.Create body,
                                       HttpServletRequest request) {
@@ -54,12 +56,14 @@ public class CampaignController {
         return campaigns.view(id);
     }
 
+    @AdminWrite(value = "CAMPAIGN_PREVIEW", audited = false)
     @PostMapping("/api/v1/admin/reward-campaigns/{id}/preview")
     public Map<String, Object> preview(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
         admins.require(me.accountId());
         return campaigns.preview(id);
     }
 
+    @AdminWrite("CAMPAIGN_RUN")
     @PostMapping("/api/v1/admin/reward-campaigns/{id}/run")
     public Map<String, Object> run(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                    @RequestBody(required = false) CampaignService.Run body, HttpServletRequest request) {
@@ -67,6 +71,7 @@ public class CampaignController {
         return campaigns.run(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("CAMPAIGN_CANCEL")
     @PostMapping("/api/v1/admin/reward-campaigns/{id}/cancel")
     public Map<String, Object> cancel(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                       @RequestBody(required = false) CampaignService.Cancel body, HttpServletRequest request) {

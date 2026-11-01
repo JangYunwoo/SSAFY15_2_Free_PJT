@@ -50,7 +50,9 @@ class FishingAdminServiceTest {
         assertThatThrownBy(() -> admin.updateMix(me, new MixUpdate("SHORE", Map.of("S", 1.0, "A", 5.5, "B", 22.0, "C", 71.5), "테스트")))
                 .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_MIX_GRADES");
         assertThatThrownBy(() -> admin.updateMix(me, new MixUpdate("SHORE", Map.of("S+", 0.0, "S", 0.5, "A", 5.5, "B", 22.0, "C", 72.0), " ")))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "REASON_REQUIRED");
+                .isInstanceOf(com.ssafy.seoulisland.global.error.ApiV1Exception.class)
+                .extracting(e -> ((com.ssafy.seoulisland.global.error.ApiV1Exception) e).code())
+                .isEqualTo(com.ssafy.seoulisland.global.error.ErrorCode.INVALID_REQUEST);
         try {
             admin.updateMix(me, new MixUpdate("SHORE", Map.of("S+", 0.0, "S", 1.0, "A", 5.0, "B", 22.0, "C", 72.0), "확률 조정 테스트"));
             assertThat(rules.current().mix().get(FishingRules.Access.SHORE).get("S")).isEqualTo(1.0);

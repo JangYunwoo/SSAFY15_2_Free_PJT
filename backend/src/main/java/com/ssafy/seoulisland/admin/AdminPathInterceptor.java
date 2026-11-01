@@ -5,6 +5,11 @@ import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.server.PathContainer;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -38,10 +43,23 @@ public class AdminPathInterceptor implements HandlerInterceptor {
     private static final PathPattern ADMIN = PathPatternParser.defaultInstance.parse(ADMIN_PATTERN);
     private static final PathPattern EXCLUDED = PathPatternParser.defaultInstance.parse(EXCLUDED_PATTERN);
 
+    private static final Logger log = LoggerFactory.getLogger(AdminPathInterceptor.class);
+
     private final AdminGuard admins;
+    private final MeterRegistry meters;
 
     public AdminPathInterceptor(AdminGuard admins) {
+        this(admins, (MeterRegistry) null);
+    }
+
+    @Autowired
+    public AdminPathInterceptor(AdminGuard admins, ObjectProvider<MeterRegistry> meters) {
+        this(admins, meters.getIfAvailable());
+    }
+
+    AdminPathInterceptor(AdminGuard admins, MeterRegistry meters) {
         this.admins = admins;
+        this.meters = meters;
     }
 
     /** 이 경로가 관리자 검사 대상인지. 등록 패턴과 같은 규칙을 한 번 더 본다 (등록이 바뀌어도 안 새게). */
@@ -66,6 +84,41 @@ public class AdminPathInterceptor implements HandlerInterceptor {
             throw ApiV1Exception.of(ErrorCode.NOT_OWNER, "관리자 권한이 필요합니다.");
         }
         return true;
+    }
+
+    /**
+     * 감사 누락 검출 (9번 2-b). {@link AdminWrite} 핸들러가 2xx 로 끝났는데 {@link AdminAuditLog} 기록이 0건이고
+     * {@link AdminAuditLog#noChange()} 표시도 없으면 오류 로그 + 카운터 {@code admin.audit.missing{action}}.
+     * 요청은 이미 끝났으므로 응답은 바꾸지 않는다 (알림용).
+     */
+    @Override
+    public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
+        if (missingAudit(request, response, handler, ex)) {
+            String action = ((HandlerMethod) handler).getMethodAnnotation(AdminWrite.class).value();
+            log.error("event=admin_audit_missing action={} method={} path={} status={}", action, request.getMethod(),
+                    path(request), response.getStatus());
+            if (meters != null) {
+                meters.counter("admin.audit.missing", "action", action).increment();
+            }
+        }
+    }
+
+    /** 감사 기록이 있어야 했는데 없는지. */
+    static boolean missingAudit(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
+        if (ex != null || !(handler instanceof HandlerMethod hm)) {
+            return false;
+        }
+        AdminWrite write = hm.getMethodAnnotation(AdminWrite.class);
+        if (write == null || !write.audited()) {
+            return false;
+        }
+        int status = response.getStatus();
+        if (status < 200 || status >= 300) {
+            return false;
+        }
+        Object count = request.getAttribute(AdminAuditLog.COUNT_ATTR);
+        boolean recorded = count instanceof Integer n && n > 0;
+        return !recorded && !Boolean.TRUE.equals(request.getAttribute(AdminAuditLog.NO_CHANGE_ATTR));
     }
 
     private static String path(HttpServletRequest request) {

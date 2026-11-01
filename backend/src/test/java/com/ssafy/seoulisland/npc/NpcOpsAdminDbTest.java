@@ -85,7 +85,7 @@ class NpcOpsAdminDbTest {
         AdminFixtures fx = new AdminFixtures(api, jdbc);
         AdminFixtures.Who admin = fx.admin(), member = fx.member();
 
-        assertThat(fx.call(admin, "POST", "/api/v1/admin/npc/control", Map.of("mode", "off", "reason", " ")).code()).isEqualTo("REASON_REQUIRED");
+        assertThat(fx.call(admin, "POST", "/api/v1/admin/npc/control", Map.of("mode", "off", "reason", " ")).code()).isEqualTo("INVALID_REQUEST");
         assertThat(fx.call(admin, "POST", "/api/v1/admin/npc/control", Map.of("mode", "fly", "reason", "점검")).code()).isEqualTo("INVALID_NPC_CONTROL");
 
         Res off = fx.call(admin, "POST", "/api/v1/admin/npc/control", Map.of("mode", "off", "reason", "부적절한 대사 점검"));

@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.market;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
 import jakarta.validation.Valid;
@@ -141,13 +142,15 @@ public class MarketController {
     @GetMapping("/admin/design-versions") Object queue(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
         return market.reviewQueue(admin(auth),cursor,size);
     }
+    @AdminWrite("DESIGN_MODERATE")
     @PostMapping("/admin/design-versions/{id}/moderation") ResponseEntity<?> moderate(Authentication auth,@PathVariable UUID id,@Valid @RequestBody Moderate body,
             @RequestHeader("Idempotency-Key") String key) {
         return result(market.moderate(admin(auth),id,body,key));
     }
+    @AdminWrite("DESIGN_TARGET_PROVISION")
     @PostMapping("/admin/players/{id}/design-targets") ResponseEntity<?> provision(Authentication auth,@PathVariable UUID id,@Valid @RequestBody ProvisionTarget body,
             @RequestHeader("Idempotency-Key") String key) {
-        return result(market.provision(admin(auth),id,body.templateId(),key));
+        return result(market.provision(admin(auth),id,body.templateId(),body.reason(),key));
     }
     @GetMapping("/admin/market/metrics") Object metrics(Authentication auth) { return market.metrics(admin(auth)); }
 }

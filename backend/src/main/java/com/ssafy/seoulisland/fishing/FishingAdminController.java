@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.fishing;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import java.util.Map;
 import java.util.UUID;
 
@@ -37,6 +38,7 @@ public class FishingAdminController {
         return admin.overview();
     }
 
+    @AdminWrite("FISH_SPECIES_UPDATE")
     @PutMapping("/species/{code}")
     public Map<String, Object> species(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
             @RequestBody FishingAdminService.SpeciesUpdate body) {
@@ -44,12 +46,14 @@ public class FishingAdminController {
         return admin.updateSpecies(me.playerId(), code, body);
     }
 
+    @AdminWrite("FISH_GRADE_MIX_UPDATE")
     @PutMapping("/grade-mix")
     public Map<String, Object> mix(@CurrentPlayer PlayerPrincipal me, @RequestBody FishingAdminService.MixUpdate body) {
         guard.require(me.accountId());
         return admin.updateMix(me.playerId(), body);
     }
 
+    @AdminWrite("FISH_FLAG_SET")
     @PutMapping("/flags/{code}")
     public Map<String, Boolean> flag(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
             @RequestBody FishingAdminService.FlagUpdate body) {
@@ -57,6 +61,7 @@ public class FishingAdminController {
         return admin.setFlag(me.playerId(), code, body);
     }
 
+    @AdminWrite("FISH_COLLECTION_FORCE_REGISTER")
     @PostMapping("/players/{playerId}/collection/{code}")
     public Map<String, Object> forceRegister(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId, @PathVariable String code,
             @RequestBody ReasonBody body) {
@@ -64,6 +69,7 @@ public class FishingAdminController {
         return admin.forceRegister(me.playerId(), playerId, code, body == null ? null : body.reason());
     }
 
+    @AdminWrite("FISH_COLLECTION_RESET")
     @DeleteMapping("/players/{playerId}/collection")
     public Map<String, Object> reset(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId, @RequestParam String reason) {
         guard.require(me.accountId());

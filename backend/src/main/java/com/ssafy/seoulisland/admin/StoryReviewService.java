@@ -79,9 +79,7 @@ public class StoryReviewService {
     public Map<String, Object> set(UUID adminPlayerId, UUID playerId, Toggle in, String ip) {
         if (in == null || in.enabled() == null)
             throw new ApiProblem(400, "INVALID_REQUEST", "enabled 를 true · false 로 넣어 주세요.");
-        String reason = in.reason() == null ? "" : in.reason().strip();
-        if (reason.isEmpty() || reason.length() > 500)
-            throw new ApiProblem(400, "INVALID_REASON", "작업 사유를 1~500자로 입력해 주세요.");
+        String reason = AdminReason.require(in.reason());
         db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(playerId).query(UUID.class).optional()
                 .orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
         if (in.enabled() && !allowedAccount(playerId))
@@ -103,6 +101,9 @@ public class StoryReviewService {
         Map<String, Object> out = state(playerId);
         out.put("playerId", playerId);
         out.put("changed", before != in.enabled());
+        if (before == in.enabled()) {
+            AdminAuditLog.noChange();
+        }
         return out;
     }
 

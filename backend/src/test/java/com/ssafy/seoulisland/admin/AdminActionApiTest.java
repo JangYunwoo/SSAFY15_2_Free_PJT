@@ -164,15 +164,15 @@ class AdminActionApiTest {
         Who admin = fx().admin();
         Who target = fx().member();
         String amountToMax = Long.toString(Long.MAX_VALUE - balance(target));
-        Res large = mail(admin, target, Map.of("title", "t", "body", "b", "coin", amountToMax, "reason", "r"), key());
+        Res large = mail(admin, target, Map.of("title", "t", "body", "b", "coin", amountToMax, "reason", "운영 확인"), key());
         assertThat(large.status()).isEqualTo(201);
         assertThat(large.body().get("balanceAfter")).isEqualTo(Long.toString(Long.MAX_VALUE));
-        assertThat(mail(admin, target, Map.of("title", "t", "body", "b", "coin", -5, "reason", "r"), key()).code())
+        assertThat(mail(admin, target, Map.of("title", "t", "body", "b", "coin", -5, "reason", "운영 확인"), key()).code())
                 .isEqualTo("INVALID_AMOUNT");
-        assertThat(mail(admin, target, Map.of("title", "t", "body", "b", "reason", "r"), null).code())
+        assertThat(mail(admin, target, Map.of("title", "t", "body", "b", "reason", "운영 확인"), null).code())
                 .isEqualTo("INVALID_IDEMPOTENCY_KEY");
         assertThat(mail(admin, target, Map.of("title", "t", "body", "b", "reason", " "), key()).status()).isEqualTo(400);
-        assertThat(mail(admin, target, Map.of("title", "", "body", "b", "reason", "r"), key()).status()).isEqualTo(400);
+        assertThat(mail(admin, target, Map.of("title", "", "body", "b", "reason", "운영 확인"), key()).status()).isEqualTo(400);
         assertThat(count("SELECT count(*) FROM player_mail WHERE player_id = ?", target.playerId())).isOne();
         assertThat(count("SELECT count(*) FROM admin_actions WHERE admin_player_id = ?", admin.playerId())).isOne();
     }

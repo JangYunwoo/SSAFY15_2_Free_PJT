@@ -2,6 +2,7 @@ package com.ssafy.seoulisland.market;
 
 import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.admin.AdminReason;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
@@ -473,15 +474,16 @@ public class MarketService {
         });
     }
     @Transactional
-    public Result provision(UUID account,UUID owner,String templateId,String key) {
+    public Result provision(UUID account,UUID owner,String templateId,String rawReason,String key) {
         UUID actor=player(account,true);
+        String reason=AdminReason.require(rawReason);
         return operations.execute(actor,"MARKET_PROVISION",key,owner+":"+templateId,201,op->{
             row("SELECT id FROM players WHERE id=?",owner);
             var template=row("SELECT id,category,slot FROM design_templates WHERE id=? AND enabled=true",templateId);
             if("CHARACTER".equals(template.get("category")))
                 throw new ApiProblem(409,"SLOT_API_REQUIRED","주민 외형 대상은 최초 착용 시 자동으로 만들어집니다.");
             UUID id=UUID.randomUUID(); update("INSERT INTO design_targets(id,player_id,template_id,slot,character_type) VALUES(?,?,?,?,'any')",id,owner,templateId,template.get("slot"));
-            audit.record(actor,"DESIGN_TARGET_PROVISION","PLAYER",owner,"디자인 대상 지급: "+templateId,Map.of("templateId",templateId,"targetId",id));
+            audit.record(actor,"DESIGN_TARGET_PROVISION","PLAYER",owner,reason,Map.of("templateId",templateId,"targetId",id));
             return Map.of("id",id,"playerId",owner,"templateId",templateId);
         });
     }
@@ -518,6 +520,7 @@ public class MarketService {
     @Transactional
     public Result moderate(UUID account,UUID versionId,Moderate input,String key) {
         UUID actor=player(account,true);
+        AdminReason.require(input.reason());
         return operations.execute(actor,"MARKET_MODERATE",key,versionId+":"+json.writeValueAsString(input),200,op->{
             var v=version(versionId,true); String before=(String)v.get("moderation_status"); String next=input.status().name();
             if(actor.equals(v.get("creator_player_id"))) throw new ApiProblem(403,"SELF_REVIEW_DENIED","자신의 디자인을 검수할 수 없습니다.");
@@ -536,7 +539,8 @@ public class MarketService {
                 reviewed((UUID)v.get("creator_player_id"),String.valueOf(v.get("title")),next,input.reason().strip(),versionId,op);
             }
             if(input.reportId()!=null) update("UPDATE content_reports SET status='RESOLVED' WHERE id=?",input.reportId());
-            audit.record(actor,"DESIGN_MODERATE","DESIGN_VERSION",versionId,input.reason().strip(),Map.of("from",before,"to",next));
+            audit.record(actor,"DESIGN_MODERATE","DESIGN_VERSION",versionId,input.reason().strip(),Map.of("from",before,"to",next,
+                "before",Map.of("status",before),"after",Map.of("status",next)));
             // ETag도 갱신해 정지/복원 중의 오래된 결제를 막는다.
             update("UPDATE market_listings SET listing_version=listing_version+1 WHERE design_version_id=? AND status='ACTIVE'",versionId);
             return view(version(versionId,false));

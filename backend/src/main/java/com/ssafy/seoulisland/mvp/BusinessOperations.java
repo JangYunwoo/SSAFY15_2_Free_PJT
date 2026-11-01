@@ -37,6 +37,8 @@ public class BusinessOperations {
         if (old.isPresent()) {
             if (!fingerprint.equals(old.get().get("request_hash")))
                 throw new ApiProblem(409, "IDEMPOTENCY_KEY_REUSED", "같은 키를 다른 요청에 사용할 수 없습니다.");
+            // 같은 키 재전송: 새로 바뀐 것이 없으니 관리자 감사 누락 검사에 "기록 없음이 정상" 으로 알린다
+            com.ssafy.seoulisland.admin.AdminAuditLog.noChange();
             return new Result(((Number) old.get().get("response_status")).intValue(), json.readTree((String) old.get().get("body")));
         }
         UUID id = UUID.randomUUID();

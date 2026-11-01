@@ -2,6 +2,8 @@ package com.ssafy.seoulisland.admin.feedback;
 
 import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.admin.AdminReason;
+import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,13 +28,13 @@ import org.springframework.web.bind.annotation.RestController;
  * GET   /api/v1/admin/tickets/assignees                           담당으로 고를 관리자
  * GET   /api/v1/admin/tickets/{id}                                상세 (스크린샷 5분 URL · 자동 첨부 · 메모 · 중복)
  * PATCH /api/v1/admin/tickets/{id}     {status?, priority?, assignee?, duplicateOf?, reason?}
- * POST  /api/v1/admin/tickets/{id}/notes {isPublic, body}          공개 답장은 폰 메일 TICKET_REPLY
- * POST  /api/v1/admin/tickets/{id}/auto-fix {instruction}         자동 작업에 맡김 (GitLab 이슈 auto-fix 라벨 + 지시 댓글)
+ * POST  /api/v1/admin/tickets/{id}/notes {isPublic, body, reason?} 공개 답장은 폰 메일 TICKET_REPLY, 내부 메모는 TICKET_NOTE
+ * POST  /api/v1/admin/tickets/{id}/auto-fix {instruction, reason}  자동 작업에 맡김 (GitLab 이슈 auto-fix 라벨 + 지시 댓글)
  * GET   /api/v1/admin/qa-checklist?release=                       배포 버전별 결과 (항목은 docs/qa/checklist.json)
- * PUT   /api/v1/admin/qa-checklist/{release}/items/{item}  {status: PASS|FAIL|SKIP, memo?}
+ * PUT   /api/v1/admin/qa-checklist/{release}/items/{item}  {status: PASS|FAIL|SKIP, memo?, reason?} (감사 QA_CHECK_SET)
  * POST  /api/v1/admin/qa-checklist/{release}/items/{item}/ticket {title?, body?, memo?, priority?}  실패 → 티켓
  * GET   /api/v1/admin/qa-todo                                     지금 기준 qatodo.md 미리 보기 (+ GitLab 켜짐 · 브랜치)
- * POST  /api/v1/admin/qa-todo/run                                 오늘 것을 다시 만들고 커밋 (감사 로그 QA_TODO_RUN)
+ * POST  /api/v1/admin/qa-todo/run {reason?}                       오늘 것을 다시 만들고 커밋 (감사 로그 QA_TODO_RUN)
  * </pre>
  */
 @RestController
@@ -66,11 +68,17 @@ public class TicketAdminController {
         return r;
     }
 
+    /** reason: 비우면 기본 문구 (기본안 D4) */
+    public record RunTodo(String reason) {}
+
+    @AdminWrite("QA_TODO_RUN")
     @PostMapping("/api/v1/admin/qa-todo/run")
-    public Map<String, Object> qaTodoRun(@CurrentPlayer PlayerPrincipal me, HttpServletRequest request) {
+    public Map<String, Object> qaTodoRun(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) RunTodo body,
+                                         HttpServletRequest request) {
         admins.require(me.accountId());
+        String reason = AdminReason.optional(body == null ? null : body.reason(), "qatodo 다시 만들기");
         Map<String, Object> r = todo.run(true);
-        audit.record(new AdminAuditLog.Entry(me.playerId(), "QA_TODO_RUN", "QA_TODO", String.valueOf(r.get("day")), "qatodo 다시 만들기",
+        audit.record(new AdminAuditLog.Entry(me.playerId(), "QA_TODO_RUN", "QA_TODO", String.valueOf(r.get("day")), reason,
                 Map.of("committed", r.get("committed")), null, request.getRemoteAddr()));
         return r;
     }
@@ -97,6 +105,7 @@ public class TicketAdminController {
         return tickets.detail(id);
     }
 
+    @AdminWrite("TICKET_UPDATE")
     @PatchMapping("/api/v1/admin/tickets/{id}")
     public Map<String, Object> update(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                       @RequestBody(required = false) TicketAdminService.Patch body, HttpServletRequest request) {
@@ -104,6 +113,7 @@ public class TicketAdminController {
         return tickets.update(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("TICKET_NOTE")
     @PostMapping("/api/v1/admin/tickets/{id}/notes")
     public Map<String, Object> note(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                     @RequestBody(required = false) TicketAdminService.Note body, HttpServletRequest request) {
@@ -111,6 +121,7 @@ public class TicketAdminController {
         return tickets.note(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("TICKET_AUTOFIX")
     @PostMapping("/api/v1/admin/tickets/{id}/auto-fix")
     public Map<String, Object> autoFix(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                        @RequestBody(required = false) QaAutoFixService.Request body, HttpServletRequest request) {
@@ -124,6 +135,7 @@ public class TicketAdminController {
         return tickets.checklist(release);
     }
 
+    @AdminWrite("QA_CHECK_SET")
     @PutMapping("/api/v1/admin/qa-checklist/{release}/items/{item}")
     public Map<String, Object> mark(@CurrentPlayer PlayerPrincipal me, @PathVariable String release, @PathVariable String item,
                                     @RequestBody(required = false) TicketAdminService.Mark body) {
@@ -131,6 +143,7 @@ public class TicketAdminController {
         return tickets.mark(me.playerId(), release, item, body);
     }
 
+    @AdminWrite("QA_FAIL_TICKET")
     @PostMapping("/api/v1/admin/qa-checklist/{release}/items/{item}/ticket")
     public Map<String, Object> failToTicket(@CurrentPlayer PlayerPrincipal me, @PathVariable String release,
                                             @PathVariable String item,

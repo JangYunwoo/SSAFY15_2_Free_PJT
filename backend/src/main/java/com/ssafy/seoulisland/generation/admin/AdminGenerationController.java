@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.generation.admin;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -69,6 +70,7 @@ public class AdminGenerationController {
         return service.detail(id);
     }
 
+    @AdminWrite("GENERATION_JOB_RETRY")
     @PostMapping("/api/v1/admin/generation/jobs/{id}/retry")
     public Map<String, Object> retry(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
             @RequestBody(required = false) AdminGenerationService.Reason body, HttpServletRequest request) {
@@ -76,6 +78,7 @@ public class AdminGenerationController {
         return service.retry(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("GENERATION_JOB_CANCEL")
     @PostMapping("/api/v1/admin/generation/jobs/{id}/cancel")
     public Map<String, Object> cancel(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
             @RequestBody(required = false) AdminGenerationService.Reason body, HttpServletRequest request) {
@@ -83,6 +86,7 @@ public class AdminGenerationController {
         return service.cancel(me.playerId(), id, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("GENERATED_ASSET_DISABLE")
     @PostMapping("/api/v1/admin/generation/assets/{assetId}/disable")
     public Map<String, Object> disable(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID assetId,
             @RequestBody(required = false) AdminGenerationService.Reason body, HttpServletRequest request) {
@@ -90,6 +94,7 @@ public class AdminGenerationController {
         return service.setAssetDisabled(me.playerId(), assetId, true, body, request.getRemoteAddr());
     }
 
+    @AdminWrite("GENERATED_ASSET_ENABLE")
     @PostMapping("/api/v1/admin/generation/assets/{assetId}/enable")
     public Map<String, Object> enable(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID assetId,
             @RequestBody(required = false) AdminGenerationService.Reason body, HttpServletRequest request) {

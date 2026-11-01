@@ -122,9 +122,7 @@ public class AdminStoryOpsService {
     @Transactional
     public Map<String, Object> move(UUID adminPlayerId, UUID playerId, MoveRequest input, String ip) {
         if (input == null) throw new ApiProblem(400, "INVALID_STORY_MOVE", "옮길 단계를 골라 주세요.");
-        String reason = input.reason() == null ? "" : input.reason().strip();
-        if (reason.isEmpty() || reason.length() > 500)
-            throw new ApiProblem(400, "INVALID_REASON", "작업 사유를 1~500자로 입력해 주세요.");
+        String reason = AdminReason.require(input.reason());
         Relocation r = relocate(playerId, input.chapter(), input.step(), input.act());
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("operation", "MAIN_STORY_MOVE");
@@ -133,6 +131,9 @@ public class AdminStoryOpsService {
         if (r.changed()) {
             audit.record(new AdminAuditLog.Entry(adminPlayerId, "MAIN_STORY_MOVE", "PLAYER", playerId.toString(),
                     reason, payload, null, ip));
+        }
+        if (!r.changed()) {
+            AdminAuditLog.noChange();
         }
         return position(playerId, r.changed());
     }

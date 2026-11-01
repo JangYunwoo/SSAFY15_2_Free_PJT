@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.progression;
 
+import com.ssafy.seoulisland.admin.AdminReason;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,7 +54,7 @@ public class ProgressionBackfill {
 
     public Map<String, Object> run(UUID admin, String source, boolean dryRun, String reason) {
         if (!SOURCES.contains(source)) throw new ApiProblem(400, "INVALID_SOURCE", "소급할 수 있는 출처: " + SOURCES);
-        if (reason == null || reason.isBlank()) throw new ApiProblem(400, "REASON_REQUIRED", "사유를 적어 주세요.");
+        String why = AdminReason.require(reason);
         List<Item> items = "BATTLE".equals(source) ? battle() : kartRoom();
         int pending = 0, granted = 0, xpTotal = 0;
         for (Item it : items) {
@@ -82,7 +83,8 @@ public class ProgressionBackfill {
         out.put("pending", pending);
         out.put("granted", granted);
         out.put("xp", xpTotal);
-        if (!dryRun) tx.executeWithoutResult(s -> audit.record(admin, "GAME_XP_BACKFILL", "GAME_XP", source, reason.strip(), out));
+        if (!dryRun) tx.executeWithoutResult(s -> audit.record(admin, "GAME_XP_BACKFILL", "GAME_XP", source, why, out));
+        else AdminAuditLog.noChange(); // 미리 보기: 바뀐 것 없음
         return out;
     }
 

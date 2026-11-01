@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.query;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
@@ -49,6 +50,7 @@ public class AdminQueryController {
 
     public record Sql(String sql) {}
 
+    @AdminWrite(value = "SQL_CONSOLE", read = true)
     @PostMapping("/api/v1/admin/sql-console")
     public Map<String, Object> sql(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) Sql body,
                                    HttpServletRequest request) {

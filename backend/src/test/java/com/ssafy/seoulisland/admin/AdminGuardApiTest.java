@@ -72,14 +72,14 @@ class AdminGuardApiTest {
         Who admin = fx().admin();
         String code = "audit-" + UUID.randomUUID().toString().substring(0, 8);
         Map<String, Object> season = Map.of("code", code, "name", "감사 테스트", "tracks", List.of(firstTrack()),
-                "badgeCode", code, "badgeLabel", "배지", "badgeEmoji", "🏁");
+                "badgeCode", code, "badgeLabel", "배지", "badgeEmoji", "🏁", "reason", "감사 테스트 시즌");
         ApiClient.Res created = fx().call(admin, "POST", "/api/v1/admin/race-seasons", season);
         assertThat(created.status()).isEqualTo(200);
         String id = String.valueOf(created.body().get("id"));
         // 다른 테스트가 켜 둔 시즌이 있으면 켜기가 409 일 수 있다. 그때는 만들기 기록만 본다.
-        boolean activated = fx().call(admin, "POST", "/api/v1/admin/race-seasons/" + id + "/activate", null).status() == 200;
+        boolean activated = fx().call(admin, "POST", "/api/v1/admin/race-seasons/" + id + "/activate", Map.of("reason", "시즌 시작")).status() == 200;
         if (activated) {
-            assertThat(fx().call(admin, "POST", "/api/v1/admin/race-seasons/" + id + "/end", null).status()).isEqualTo(200);
+            assertThat(fx().call(admin, "POST", "/api/v1/admin/race-seasons/" + id + "/end", Map.of("reason", "시즌 마감")).status()).isEqualTo(200);
         }
 
         List<String> actions = jdbc.queryForList(
@@ -95,7 +95,7 @@ class AdminGuardApiTest {
     @DisplayName("거절된 관리자 쓰기는 감사 로그도 남기지 않는다 (같은 트랜잭션)")
     void 실패한_쓰기는_기록_없음() {
         Who admin = fx().admin();
-        ApiClient.Res res = fx().call(admin, "POST", "/api/v1/admin/race-seasons/" + UUID.randomUUID() + "/activate", null);
+        ApiClient.Res res = fx().call(admin, "POST", "/api/v1/admin/race-seasons/" + UUID.randomUUID() + "/activate", Map.of("reason", "없는 시즌"));
         assertThat(res.status()).isGreaterThanOrEqualTo(400);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE admin_player_id = ?", Long.class,
                 admin.playerId())).isZero();
