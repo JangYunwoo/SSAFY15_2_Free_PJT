@@ -42,6 +42,16 @@ public class QuestService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void incomeFatigue(com.ssafy.seoulisland.economy.IncomeFatigue income) { this.income = income; }
 
+    /** 하루 전체 활동 수입 소프트캡 (13번 10장 #4, 없으면 건너뜀): 오늘 활동 수입 6,000 을 넘은 부분은 50%. */
+    private com.ssafy.seoulisland.economy.DailyActiveIncomeSoftCap softCap;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void dailyActiveIncomeSoftCap(com.ssafy.seoulisland.economy.DailyActiveIncomeSoftCap softCap) { this.softCap = softCap; }
+
+    private long softCapped(UUID p,long amount) { return softCap==null?amount:softCap.apply(p,amount,Instant.now()); }
+
+    private long balance(UUID p) { return db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single(); }
+
     public QuestService(JdbcClient db, JsonMapper json, BusinessOperations operations, @Value("${app.collection.min-interval-ms:300}") long minInterval,
             ObjectProvider<Clock> clocks, IslandPositions positions) {
         this.db=db; this.json=json; this.operations=operations; this.minInterval=minInterval;
@@ -121,11 +131,12 @@ public class QuestService {
             UUID id=UUID.randomUUID();
             db.sql("INSERT INTO daily_quest_bonus_claims(id,player_id,period_start,reward_coins,claimed_at) VALUES(?,?,?,?,?)")
                 .params(id,p,java.sql.Timestamp.from(periodStart(now)),DAILY_BONUS_COINS,java.sql.Timestamp.from(now)).update();
-            long balance=db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
-                .params(DAILY_BONUS_COINS,p).query(Long.class).single();
-            db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'QUEST_REWARD',?,?)")
-                .params(UUID.randomUUID(),p,DAILY_BONUS_COINS,balance,id,op).update();
-            return Map.of("grantedCoins",DAILY_BONUS_COINS,"coinBalance",balance,"periodStart",periodStart(now).toString());
+            long granted=softCapped(p,DAILY_BONUS_COINS);
+            long balance=granted<=0?balance(p):db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
+                .params(granted,p).query(Long.class).single();
+            if (granted>0) db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'QUEST_REWARD',?,?)")
+                .params(UUID.randomUUID(),p,granted,balance,id,op).update();
+            return Map.of("grantedCoins",granted,"coinBalance",balance,"periodStart",periodStart(now).toString());
         });
     }
 
@@ -369,13 +380,14 @@ public class QuestService {
                 consumed=List.of(Map.of("itemCode","FRUIT","quantity",target));
             }
             long reward=((Number)r.get("reward_coins_snapshot")).longValue();
-            long balance=db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
-                .params(reward,p).query(Long.class).single();
-            db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'QUEST_REWARD',?,?)")
-                .params(UUID.randomUUID(),p,reward,balance,runId,op).update();
-            if (income!=null&&reward>0) income.record(p,com.ssafy.seoulisland.economy.IncomeSource.DELIVERY,reward,reward,com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS,clock.instant());
+            long granted=softCapped(p,reward);
+            long balance=granted<=0?balance(p):db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
+                .params(granted,p).query(Long.class).single();
+            if (granted>0) db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'QUEST_REWARD',?,?)")
+                .params(UUID.randomUUID(),p,granted,balance,runId,op).update();
+            if (income!=null&&reward>0) income.record(p,com.ssafy.seoulisland.economy.IncomeSource.DELIVERY,reward,granted,com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS,clock.instant());
             db.sql("UPDATE quest_runs SET status='CLAIMED',claimed_at=? WHERE id=?").params(java.sql.Timestamp.from(clock.instant()),runId).update();
-            return Map.of("operationId",op,"questRunStatus","CLAIMED","consumedItems",consumed,"grantedCoins",reward,"coinBalance",balance);
+            return Map.of("operationId",op,"questRunStatus","CLAIMED","consumedItems",consumed,"grantedCoins",granted,"coinBalance",balance);
         });
     }
 

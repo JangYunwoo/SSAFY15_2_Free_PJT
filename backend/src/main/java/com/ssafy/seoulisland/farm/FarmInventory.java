@@ -67,13 +67,21 @@ public class FarmInventory {
 
     /** 냥을 준다. 0 이면 원장을 남기지 않는다. @return 받은 뒤 잔액 */
     public long credit(UUID p, long amount, String reason, UUID reasonId, UUID op) {
-        if (amount == 0) return db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
+        return credit(p, amount, amount, reason, reasonId, op);
+    }
+
+    /**
+     * 판매 수입: 기준 금액(base, 제값)과 실제 지급(paid, 하루 한도 · 소프트캡 뒤)을 따로 받는다. 수입 원장에는 둘 다 남고
+     * 냥 원장에는 paid 만. paid 가 0 이면 냥 원장을 남기지 않는다. @return 받은 뒤 잔액
+     */
+    public long credit(UUID p, long base, long paid, String reason, UUID reasonId, UUID op) {
         // 시장 부스 판매도 수입 원장에 남긴다: 작물 = 농사, 생선 = 낚시 (2번작업 5단계)
         com.ssafy.seoulisland.economy.IncomeSource source = "FARM_CROP_SELL".equals(reason) ? com.ssafy.seoulisland.economy.IncomeSource.FARMING
                 : "FISH_SALE".equals(reason) ? com.ssafy.seoulisland.economy.IncomeSource.FISHING : null;
-        if (income != null && amount > 0 && source != null)
-            income.record(p, source, amount, amount, com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS, java.time.Instant.now());
-        return coins(p, amount, reason, reasonId, op);
+        if (income != null && base > 0 && source != null)
+            income.record(p, source, base, paid, com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS, java.time.Instant.now());
+        if (paid == 0) return db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
+        return coins(p, paid, reason, reasonId, op);
     }
 
     /** 카탈로그에 있는 텃밭 아이템의 지금 수량 (없으면 0). */

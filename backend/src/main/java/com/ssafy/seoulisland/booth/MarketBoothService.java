@@ -13,7 +13,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.economy.DailyActiveIncomeSoftCap;
 import com.ssafy.seoulisland.farm.CropCatalog;
+import com.ssafy.seoulisland.farm.DailyCropSaleCap;
 import com.ssafy.seoulisland.farm.FarmInventory;
 import com.ssafy.seoulisland.fishing.DailyFishSaleCap;
 import com.ssafy.seoulisland.fishing.FishPricing;
@@ -45,11 +47,14 @@ public class MarketBoothService {
     private final CropCatalog crops;
     private final FarmInventory inventory;
     private final DailyFishSaleCap fishCap;
+    private final DailyCropSaleCap cropCap;
+    private final DailyActiveIncomeSoftCap softCap;
 
     public MarketBoothService(JdbcClient db, BusinessOperations operations, Island island, MarketBoothCatalog booths,
-                              CropCatalog crops, FarmInventory inventory, DailyFishSaleCap fishCap) {
+                              CropCatalog crops, FarmInventory inventory, DailyFishSaleCap fishCap, DailyCropSaleCap cropCap,
+                              DailyActiveIncomeSoftCap softCap) {
         this.db = db; this.operations = operations; this.island = island; this.booths = booths; this.crops = crops; this.inventory = inventory;
-        this.fishCap = fishCap;
+        this.fishCap = fishCap; this.cropCap = cropCap; this.softCap = softCap;
     }
 
     public record CropLine(String itemCode, int quantity) {}
@@ -125,10 +130,13 @@ public class MarketBoothService {
                 count += e.getValue();
             }
             long cropTotal = total;
-            if (cropTotal > 0) inventory.credit(p, cropTotal, "FARM_CROP_SELL", op, op);
-            long fishTotal = 0;
-            int fishKept = 0;
             Instant now = Instant.now();
+            // 13번 10장 #4: 작물은 텃밭 상점과 같은 하루 한도(기본 꺼짐) → 하루 전체 활동 수입 소프트캡 (잠금 안 원장 합계)
+            long paid = cropTotal > 0 ? softCap.apply(p, cropCap.apply(p, cropTotal, now), now) : 0;
+            if (cropTotal > 0) inventory.credit(p, cropTotal, paid, "FARM_CROP_SELL", op, op);
+            long fishTotal = 0;
+            long fishPaid = 0;
+            int fishKept = 0;
             long fishSold = fishIds.isEmpty() ? 0 : fishCap.soldToday(p, now);
             if (!fishIds.isEmpty()) {
                 List<Fish> held = ownedFish(p, fishIds, true);
@@ -142,15 +150,18 @@ public class MarketBoothService {
                     if (changed != 1) throw new ApiProblem(409, "FISH_NOT_OWNED", "팔 수 없는 생선이 있어요. 다시 확인해 주세요.");
                     fishTotal = Math.addExact(fishTotal, f.price());
                 }
-                if (fishTotal > 0) inventory.credit(p, fishTotal, "FISH_SALE", op, op);
+                fishPaid = softCap.apply(p, fishTotal, now);
+                if (fishTotal > 0) inventory.credit(p, fishTotal, fishPaid, "FISH_SALE", op, op);
+                paid = Math.addExact(paid, fishPaid);
                 count += fish.size();
                 total = Math.addExact(total, fishTotal);
             }
             long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
-            Map<String, Object> out = new LinkedHashMap<>(Map.of("soldCount", count, "total", total, "coinBalance", balance, "thanks", booth.thanks()));
+            Map<String, Object> out = new LinkedHashMap<>(Map.of("soldCount", count, "total", total, "paidCoins", paid, "coinBalance", balance,
+                    "thanks", booth.thanks()));
             if (!fishIds.isEmpty()) {
                 out.put("fishKept", fishKept);
-                out.put("fishSale", fishCap.view(fishSold + fishTotal, now));
+                out.put("fishSale", fishCap.view(fishSold + fishPaid, now));
             }
             return out;
         });

@@ -6,6 +6,9 @@ import { FARM_ITEMS } from '../game/farmView.js';
 import { sfx } from '../game/sfx.js';
 import { toast } from '../game/ui.js';
 
+/** 13번 10장 #4: 하루 한도(작물 · 활동 수입 소프트캡)로 깎였을 때 안내 */
+const halved = (paid, face) => (paid != null && paid < face ? ' (오늘 수입이 많아 기준을 넘은 부분은 절반)' : '');
+
 // 🧺 농부의마켓 부스 사기 · 팔기 (shared/marketBooths.json · 서버 booth/MarketBoothService)
 //  팔기: 내 가방 중 이 부스가 사는 품목만 · 품목별 개수 · 합계 · [팔기] · [전부 팔기] (가격은 서버가 정함)
 //  사기: 꽃 부스 꽃다발 · 개수 · [사기]
@@ -91,8 +94,9 @@ export default function MarketBooth({ engine, player, booth, merchant }) {
     const r = await send(label, (key) => boothApi.sell(booth, body, key));
     setConfirmAll(false);
     if (r) {
-      toast(r.fishKept > 0 ? `💰 ${r.soldCount}개를 팔아서 +${r.total.toLocaleString()}냥 · 오늘 생선 한도가 차서 ${r.fishKept}마리는 남겼어요`
-        : `💰 ${r.soldCount}개를 팔아서 +${r.total.toLocaleString()}냥`);
+      const got = (r.paidCoins ?? r.total).toLocaleString();
+      toast(r.fishKept > 0 ? `💰 ${r.soldCount}개를 팔아서 +${got}냥 · 오늘 생선 한도가 차서 ${r.fishKept}마리는 남겼어요`
+        : `💰 ${r.soldCount}개를 팔아서 +${got}냥${halved(r.paidCoins, r.total)}`);
       await load();
     }
   };

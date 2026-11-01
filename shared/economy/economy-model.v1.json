@@ -10,8 +10,17 @@
     "FISH_SALE": 1500,
     "NPC_REQUEST": 800,
     "SEASON_REWARD": 8000,
-    "FARM_SALE": null,
-    "DAILY_ACTIVE_SOFT": null
+    "FARM_SALE": 2000,
+    "DAILY_ACTIVE_SOFT": 6000
+  },
+  "softCaps": {
+    "codeBound": true,
+    "note": "10장 #4: 기준(caps.FARM_SALE · caps.DAILY_ACTIVE_SOFT)을 넘은 부분은 overBps 만 준다 (내림). 합계는 실제 지급액(원장) 기준. 작물 한도가 먼저, 그 뒤 전체 소프트캡",
+    "overBps": 5000,
+    "FARM_SALE": { "enabled": false, "flag": "FARM_SALE_DAILY_CAP", "reasons": ["FARM_CROP_SELL"],
+      "why": "농사 값은 고나현 담당 — 장치만 넣고 기본 꺼짐. 시뮬은 --farm-cap on|off 로 둘 다 본다" },
+    "DAILY_ACTIVE_SOFT": { "enabled": true, "flag": "DAILY_ACTIVE_SOFT_CAP", "reasons": ["GAME_REWARD", "FISH_SALE", "FARM_CROP_SELL", "QUEST_REWARD"],
+      "why": "일회성(MAIN_STORY_REWARD · FISH_COLLECTION_REWARD) · SEASON_REWARD · BUSINESS_SETTLEMENT · 마켓 · 카지노는 세지도 깎지도 않는다" }
   },
   "fatigue": { "codeBound": true, "freeRuns": 5, "stepBps": 800, "floorBps": 5000 },
 
@@ -38,7 +47,7 @@
     { "key": "FISHING", "incomeSource": "FISHING", "designHourly": 900, "designHourlyCost": 0, "fatigue": false, "countsAsIncome": true,
       "cap": "FISH_SALE", "runMinutes": 1, "hourly": { "p10": 786, "p50": 931, "p90": 1280 }, "note": "7번 시뮬 (한강 786 · 육지 931 · 먼바다 배 순 1,280)" },
     { "key": "FARMING", "incomeSource": "FARMING", "designHourly": 750, "designHourlyCost": 250, "fatigue": false, "countsAsIncome": true,
-      "model": "farm", "note": "shared/crops.json 을 그대로 읽어 칸 · 단계 · 물주기를 흉내 낸다 (한도 없음)" }
+      "model": "farm", "note": "shared/crops.json 을 그대로 읽어 칸 · 단계 · 물주기를 흉내 낸다 (작물 하루 한도 softCaps.FARM_SALE, 기본 꺼짐)" }
   ],
   "excludedSources": [
     { "key": "MARKET", "incomeSource": "MARKET", "designHourly": 400, "designHourlyCost": 0, "why": "플레이어 간 이동 (생성 아님). 수수료 5% 만 소각" },

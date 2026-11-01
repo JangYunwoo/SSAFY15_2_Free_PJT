@@ -325,6 +325,12 @@ app:
   # (그 서버의 모든 플레이어에게 적용된다. 이미 돌고 있는 타이머는 그대로)
   farm:
     time-scale: ${FARM_TIME_SCALE:1}
+    # 🌾 작물 판매 하루 한도 (13번 10장 #4 · 정할 것 #2, farm/DailyCropSaleCap). 텃밭 상점 + 농부의마켓 청과 · 채소 부스가 같이 쓴다.
+    # 오늘(한국시간 오전 5시 기준) 작물로 받은 냥이 daily 를 넘으면 그 위로는 50%. 농사 값은 고나현 담당이라 기본 꺼짐 —
+    # 합의 뒤 FARM_SALE_DAILY_CAP=true 로 켠다
+    sale-cap:
+      enabled: ${FARM_SALE_DAILY_CAP:false}
+      daily: ${FARM_SALE_DAILY_CAP_AMOUNT:2000}
   # 🏁 게임 보상(GAME_REWARD) 하루 한도. 카트 · 도로 레이스 · 랭킹전 방 · 협동 공사가 같이 쓴다 (한국시간 오전 5시에 초기화)
   # 3000 = 카트 그랑프리 1등(약 120~270) 10판 넘게 + 도로 레이스(약 50~105) 10판쯤. 열심히 노는 사람은 거의 닿지 않고,
   # 자동으로 판을 돌리는 봇이 하루에 찍어 낼 수 있는 코인만 묶는다. 경제가 커지면 GAME_REWARD_DAILY_CAP 으로 올린다
@@ -338,6 +344,12 @@ app:
       split: ${SEASON_REWARD_SPLIT:true}
       cap: ${SEASON_REWARD_CAP:8000}
       window-days: ${SEASON_REWARD_WINDOW_DAYS:28}
+    # 📉 하루 전체 활동 수입 소프트캡 (13번 10장 #4 · 정할 것 #3, economy/DailyActiveIncomeSoftCap). 오늘(한국시간 오전 5시 기준)
+    # 게임 보상 · 생선 판매 · 작물 판매 · 의뢰/부탁 보상 합계가 threshold 를 넘으면 그 위로는 50%.
+    # 일회성(스토리 · 도감) · SEASON_REWARD · 사업 정산 · 마켓 · 카지노는 세지도 깎지도 않는다. DAILY_ACTIVE_SOFT_CAP=false 면 끔 (롤백)
+    daily-active-soft-cap:
+      enabled: ${DAILY_ACTIVE_SOFT_CAP:true}
+      threshold: ${DAILY_ACTIVE_SOFT_CAP_AMOUNT:6000}
   # 🏎 카트 혼자 그랑프리 순위 코인 (13번 정할 것 #10). AI 상대 순위는 서버가 확인할 수 없어 기본 꺼짐 = 시간 보너스만.
   # 순위 코인은 멀티 방(서버 판정)에서만. KART_SOLO_RANK_COINS=true 면 예전 [120,80,50,30] (롤백용)
   kart:

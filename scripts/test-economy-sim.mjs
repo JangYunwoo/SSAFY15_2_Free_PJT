@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import {
   applyBps, bestCrop, bestOverSecond, clampToCap, evaluate, farmExpandPrice, fatigueBps, hourlyAt, loadModel, monopolies,
-  mulberry32, percentile, run, salesCapV2, settleBusiness, settleBusinessV2, simulatePlayer, summarize, simulate,
+  mulberry32, percentile, run, salesCapV2, settleBusiness, settleBusinessV2, simulatePlayer, softCap, summarize, simulate, withFlags,
 } from './economy-sim.mjs';
 
 const model = loadModel();
@@ -145,4 +145,45 @@ test('판정은 기준을 바꾸면 통과로 바뀐다 (판정 함수가 기준
   loose.check.bestOverSecondDays = 999;
   const summary = summarize(loose, simulate(loose, { seeds: 5 }));
   assert.equal(evaluate(loose, summary).find((c) => c.id === 'MONOPOLY').ok, true);
+});
+
+test('소프트캡 식은 DailyActiveIncomeSoftCap.soft 와 같다 (기준까지 제값, 넘는 부분 50% 내림)', () => {
+  const o = model.softCaps.overBps;
+  assert.equal(softCap(500, 0, 6000, o), 500);
+  assert.equal(softCap(200, 5900, 6000, o), 150);
+  assert.equal(softCap(101, 6000, 6000, o), 50);
+  assert.equal(softCap(1, 9000, 6000, o), 0);
+  assert.equal(softCap(700, 9000, null, o), 700);
+  assert.equal(model.softCaps.FARM_SALE.enabled, false, 'FARM_SALE_DAILY_CAP 기본 꺼짐 (고나현 합의 전)');
+  assert.equal(model.softCaps.DAILY_ACTIVE_SOFT.enabled, true, 'DAILY_ACTIVE_SOFT_CAP 기본 켜짐');
+});
+
+test('켜진 한도: 하루 작물 판매 · 활동 수입 = 한도까지 제값 + 넘은 부분 50% (집중 시나리오 모든 날)', () => {
+  const grinder = model.scenarios.find((s) => s.key === 'GRINDER');
+  const ACTIVE = model.softCaps.DAILY_ACTIVE_SOFT.reasons;
+  const sum = (m, keys) => keys.reduce((a, k) => a + (m[k] ?? 0), 0);
+  const within = (paid, face, cap) => {
+    const max = face <= cap ? face : cap + (face - cap) / 2; // 내림이라 넘지 않는다
+    assert.ok(paid <= max + 1e-9 && paid >= Math.min(face, cap) - 1e-9, `paid ${paid} face ${face} cap ${cap}`);
+  };
+  for (const seed of [3, 7, 11]) {
+    for (const d of simulatePlayer(withFlags(model, { farmCap: true, softCap: false }), grinder, seed).days)
+      within(d.created.FARM_CROP_SELL ?? 0, d.face.FARM_CROP_SELL ?? 0, model.caps.FARM_SALE);
+    for (const d of simulatePlayer(withFlags(model, { farmCap: false, softCap: true }), grinder, seed).days)
+      within(sum(d.created, ACTIVE), sum(d.face, ACTIVE), model.caps.DAILY_ACTIVE_SOFT);
+  }
+  const total = (r, k) => r.days.reduce((a, d) => a + (d.created[k] ?? 0), 0);
+  const off = simulatePlayer(withFlags(model, { farmCap: false, softCap: false }), grinder, 7);
+  const farmOn = simulatePlayer(withFlags(model, { farmCap: true, softCap: false }), grinder, 7);
+  assert.ok(total(farmOn, 'FARM_CROP_SELL') < total(off, 'FARM_CROP_SELL'), '작물 한도를 켜면 농사 수입이 준다');
+  const content = (r) => r.days.reduce((a, d) => a + d.contentIncome, 0);
+  assert.ok(content(simulatePlayer(withFlags(model, { softCap: true, farmCap: false }), grinder, 7)) < content(off), '소프트캡을 켜면 집중 사용자 수입이 준다');
+});
+
+test('플래그 옵션: --farm-cap · --soft-cap 은 모델 사본만 바꾼다', () => {
+  const r = run(['--seeds', '2', '--farm-cap', 'on', '--soft-cap', 'off'], model);
+  assert.equal(r.model.softCaps.FARM_SALE.enabled, true);
+  assert.equal(r.model.softCaps.DAILY_ACTIVE_SOFT.enabled, false);
+  assert.equal(model.softCaps.FARM_SALE.enabled, false, '원본은 그대로');
+  assert.throws(() => run(['--farm-cap', 'maybe'], model));
 });

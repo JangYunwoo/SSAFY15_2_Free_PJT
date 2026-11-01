@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.economy.CoinReasonType;
+import com.ssafy.seoulisland.economy.DailyActiveIncomeSoftCap;
 import com.ssafy.seoulisland.economy.IncomeFatigue;
 import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.farm.FarmInventory;
@@ -32,9 +33,12 @@ class NpcRequestRows implements NpcRequestStore {
     private final FarmInventory inventory;
     private final CustomizationCatalog catalog;
     private final IncomeFatigue income;
+    private final DailyActiveIncomeSoftCap softCap;
 
-    NpcRequestRows(JdbcClient db, FarmInventory inventory, CustomizationCatalog catalog, IncomeFatigue income) {
+    NpcRequestRows(JdbcClient db, FarmInventory inventory, CustomizationCatalog catalog, IncomeFatigue income,
+            DailyActiveIncomeSoftCap softCap) {
         this.db = db;
+        this.softCap = softCap;
         this.income = income;
         this.inventory = inventory;
         this.catalog = catalog;
@@ -92,7 +96,9 @@ class NpcRequestRows implements NpcRequestStore {
         }
         int earned = db.sql("SELECT COALESCE(SUM(bells), 0) FROM npc_requests WHERE player_id = ? AND state = 'done' AND done_at >= ?")
                 .params(player, Timestamp.from(since)).query(Integer.class).single();
-        int pay = Math.min(bells, Math.max(0, dayCap - earned));
+        int capped = Math.min(bells, Math.max(0, dayCap - earned));
+        // 하루 전체 활동 수입 소프트캡 (13번 10장 #4): 오늘 활동 수입 6,000 을 넘은 부분은 50%. bells 에는 실제 지급을 남긴다
+        int pay = (int) softCap.apply(player, capped, now);
         db.sql("UPDATE npc_requests SET state = 'done', bells = ?, done_at = ? WHERE id = ?").params(pay, Timestamp.from(now), cur.id()).update();
         long balance = inventory.credit(player, pay, CoinReasonType.QUEST_REWARD.name(), cur.id(), op);
         // 수입 원장 (13번 9-3): 관리자 수입 표 · 사업 · 1막 판정이 주민 부탁도 보게. 반복 감소 없음, 기준 = 부탁 금액 · 지급 = 하루 한도 뒤

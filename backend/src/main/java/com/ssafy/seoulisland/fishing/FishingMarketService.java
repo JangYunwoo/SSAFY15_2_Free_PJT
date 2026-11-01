@@ -16,6 +16,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.economy.CoinLedger;
+import com.ssafy.seoulisland.economy.CoinLegType;
+import com.ssafy.seoulisland.economy.CoinReasonType;
+import com.ssafy.seoulisland.economy.DailyActiveIncomeSoftCap;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
@@ -64,14 +68,31 @@ public class FishingMarketService {
         this.income = income;
     }
 
-    private void recordIncome(UUID player, long amount, Instant now) {
+    private void recordIncome(UUID player, long base, long paid, Instant now) {
         if (income != null)
-            income.record(player, com.ssafy.seoulisland.economy.IncomeSource.FISHING, amount, amount,
+            income.record(player, com.ssafy.seoulisland.economy.IncomeSource.FISHING, base, paid,
                     com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS, now);
     }
 
+    private final CoinLedger ledger;
+    private final DailyActiveIncomeSoftCap softCap;
+
+    /**
+     * 판매 대금 지급 (13번 10장 #4): 제값(price)을 하루 전체 활동 수입 소프트캡에 거쳐 원장(CoinLedger)으로 준다.
+     * 생선 하루 한도는 그 앞에서 고른다. 소프트캡 뒤 0 이면 냥 원장을 남기지 않는다. @return {paid, balance}
+     */
+    private long[] pay(UUID player, long price, UUID reasonId, UUID operation, Instant now) {
+        long paid = softCap.apply(player, price, now);
+        long balance = paid > 0 ? ledger.credit(player, paid, CoinReasonType.FISH_SALE, reasonId, operation, CoinLegType.PRIMARY)
+                : db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();
+        recordIncome(player, price, paid, now);
+        return new long[] { paid, balance };
+    }
+
     public FishingMarketService(JdbcClient db, BusinessOperations operations, Island island, DailyFishSaleCap saleCap,
-            FishingFlags flags, FishingRuleStore rules, FishingZones zones) {
+            FishingFlags flags, FishingRuleStore rules, FishingZones zones, CoinLedger ledger, DailyActiveIncomeSoftCap softCap) {
+        this.ledger = ledger;
+        this.softCap = softCap;
         this.db = db;
         this.operations = operations;
         this.island = island;
@@ -250,17 +271,9 @@ public class FishingMarketService {
             int changed = db.sql("UPDATE sea_fish_catches SET status='SOLD',sold_at=now(),sold_price=? WHERE id=? AND player_id=? AND status='OWNED'")
                     .params(price, fishId, player).update();
             if (changed != 1) throw new ApiProblem(409, "FISH_NOT_OWNED", "판매할 수 없는 생선이에요.");
-            long before = db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();
-            long balance = Math.addExact(before, price);
-            db.sql("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?")
-                    .params(balance, player).update();
-            db.sql("""
-                    INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
-                    VALUES(?,?,?,?,'FISH_SALE',?,?)
-                    """).params(UUID.randomUUID(), player, price, balance, fishId, operation).update();
-            recordIncome(player, price, now);
+            long[] paid = pay(player, price, fishId, operation, now);
             return Map.of("fishId", fishId, "name", fish.name(), "lengthCm", fish.lengthCm(),
-                    "salePrice", price, "coinBalance", balance, "dailySale", saleCap.view(sold + price, now));
+                    "salePrice", price, "paidCoins", paid[0], "coinBalance", paid[1], "dailySale", saleCap.view(sold + paid[0], now));
         });
     }
 
@@ -289,20 +302,12 @@ public class FishingMarketService {
                 if (changed != 1) throw new ApiProblem(409, "FISH_NOT_OWNED", "판매할 수 없는 생선이 있어요. 다시 확인해 주세요.");
                 total = Math.addExact(total, price);
             }
-            long before = db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();
-            long balance = Math.addExact(before, total);
-            db.sql("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?")
-                    .params(balance, player).update();
-            // 원장에는 묶음 판매 1건, 각 생선에는 개별 판매가를 남긴다.
-            db.sql("""
-                    INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
-                    VALUES(?,?,?,?,'FISH_SALE',?,?)
-                    """).params(UUID.randomUUID(), player, total, balance, operation, operation).update();
-            recordIncome(player, total, now);
+            // 원장에는 묶음 판매 1건(소프트캡 뒤 실제 지급), 각 생선에는 개별 판매가(제값)를 남긴다.
+            long[] paid = pay(player, total, operation, operation, now);
             // 한도가 차서 못 판 생선은 가방에 남는다 (keptCount). 화면은 soldIds 만 목록에서 뺀다.
             return Map.of("soldCount", fish.size(), "soldIds", fish.stream().map(Catch::id).toList(),
-                    "keptCount", owned.size() - fish.size(), "totalPrice", total, "coinBalance", balance,
-                    "dailySale", saleCap.view(sold + total, now));
+                    "keptCount", owned.size() - fish.size(), "totalPrice", total, "paidCoins", paid[0], "coinBalance", paid[1],
+                    "dailySale", saleCap.view(sold + paid[0], now));
         });
     }
 
