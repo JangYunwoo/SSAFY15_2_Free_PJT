@@ -1,15 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GYEONGBOK_LAP_CHECKPOINTS, gyeongbokLapGuideCorners, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from '../src/game/gyeongbokLap.js';
+import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapGuideCorners, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from '../src/game/gyeongbokLap.js';
 
-test('Gyeongbok lap follows the clockwise south-west-north-east-south route', () => {
+// 궁궐 담장(섬 좌표 x −10 ~ 12, z −46 ~ −24) · 남쪽 큰길(z ≈ −21) · 광화문광장(z > −20)
+const WALL = { x0: -10.3, x1: 12.3, z0: -46.3, z1: -23.7 };
+const insidePalace = ({ x, z }) => x > WALL.x0 && x < WALL.x1 && z > WALL.z0 && z < WALL.z1;
+
+test('Gyeongbok lap is six checkpoints clockwise around the palace walls: gate-left, west, NW, NE, east, gate-right', () => {
   assert.deepEqual(GYEONGBOK_LAP_CHECKPOINTS.map((checkpoint) => checkpoint.code), [
-    'GYEONGBOK_LAP_START', 'GYEONGBOK_LAP_WEST', 'GYEONGBOK_LAP_NORTH',
-    'GYEONGBOK_LAP_EAST', 'GYEONGBOK_LAP_FINISH',
+    'GYEONGBOK_LAP_GATE_WEST', 'GYEONGBOK_LAP_WEST_WALL', 'GYEONGBOK_LAP_NORTHWEST',
+    'GYEONGBOK_LAP_NORTHEAST', 'GYEONGBOK_LAP_EAST_WALL', 'GYEONGBOK_LAP_GATE_EAST',
   ]);
+  const [gateWest, west, northWest, northEast, east, gateEast] = GYEONGBOK_LAP_CHECKPOINTS;
+  // 남 → 서 → 북 → 동 → 남 (위에서 보면 시계방향)
+  assert.ok(gateWest.x < 1 && gateEast.x > 1, 'front gate left and right');
+  assert.ok(west.x < WALL.x0 && northWest.x < WALL.x0 && northWest.z < WALL.z0);
+  assert.ok(northEast.x > WALL.x1 && northEast.z < WALL.z0 && east.x > WALL.x1);
+  assert.ok(west.z < gateWest.z && northWest.z < west.z && east.z > northEast.z && gateEast.z > east.z);
   assert.equal(gyeongbokLapIndex([]), 0);
-  assert.equal(gyeongbokLapIndex([{ stepCode: 'GYEONGBOK_LAP_START' }]), 1);
+  assert.equal(gyeongbokLapIndex([{ stepCode: 'GYEONGBOK_LAP_GATE_WEST' }]), 1);
   assert.equal(gyeongbokLapIndex(GYEONGBOK_LAP_CHECKPOINTS.map(({ code }) => code)), -1);
+});
+
+test('the loop hugs the outside of the walls and never reaches the plaza or the road', () => {
+  for (const checkpoint of GYEONGBOK_LAP_CHECKPOINTS) {
+    const points = [checkpoint, ...gyeongbokLapGuideCorners(checkpoint)];
+    for (const p of points) {
+      assert.ok(!insidePalace(p), `${checkpoint.code} inside the palace`);
+      assert.ok(p.z < -22, `${checkpoint.code} on the road or plaza at z ${p.z}`);
+      const gap = Math.max(WALL.x0 - p.x, p.x - WALL.x1, WALL.z0 - p.z, p.z - WALL.z1);
+      assert.ok(gap <= 2.5, `${checkpoint.code} ${gap.toFixed(1)} away from the wall`);
+    }
+    // 담에 붙은 원이 담 안까지 들어가지 않을 만큼 작다
+    assert.ok(checkpoint.radius >= 2 && checkpoint.radius <= 3);
+  }
+  assert.ok(!insidePalace(GYEONGBOK_LAP_GUIDE_WAIT) && GYEONGBOK_LAP_GUIDE_WAIT.z < -22);
 });
 
 test('Gyeongbok checkpoint uses its configured radius', () => {
@@ -18,11 +43,11 @@ test('Gyeongbok checkpoint uses its configured radius', () => {
   assert.equal(insideGyeongbokLapCheckpoint(west, west.x + west.radius + 0.01, west.z), false);
 });
 
-test('each visible guide draws only the current clockwise outside leg', () => {
+test('each visible guide draws only the current clockwise outside leg, turning at the wall corners', () => {
   assert.deepEqual(gyeongbokLapGuideCorners(GYEONGBOK_LAP_CHECKPOINTS[1]), [
-    { x: -7.2, z: -7.2 }, { x: -7.2, z: -15 },
+    { x: -12.3, z: -22.6 }, { x: -12.3, z: -35 },
   ]);
-  assert.deepEqual(gyeongbokLapGuideCorners(GYEONGBOK_LAP_CHECKPOINTS[3]), [
-    { x: 7.8, z: -23.2 }, { x: 7.8, z: -15 },
+  assert.deepEqual(gyeongbokLapGuideCorners(GYEONGBOK_LAP_CHECKPOINTS[5]), [
+    { x: 14.3, z: -22.6 }, { x: 6.5, z: -22.6 },
   ]);
 });

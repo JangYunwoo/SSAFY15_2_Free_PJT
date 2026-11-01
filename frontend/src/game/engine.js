@@ -86,7 +86,7 @@ import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, BORI, EMOTION_ICON,
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
-import { GYEONGBOK_LAP_CHECKPOINTS, gyeongbokLapGuideCorners, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from './gyeongbokLap.js';
+import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapGuideCorners, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from './gyeongbokLap.js';
 import { storyProfile } from './storyReunion.js';
 import { createLicenseTestRun } from './licenseTestRun.js';
 import { walkingChallengeTarget, insideWalkingCheckpoint } from './walkingChallenge.js';
@@ -4103,7 +4103,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (fullPath.length < 2) return false;
     drawNavigationDots(fullPath, null, 'main-story-gyeongbok-lap', { x: checkpoint.x, z: checkpoint.z, r: checkpoint.radius }); // 원 = 서버 체크 반경
-    toast('반짝이는 화살표를 따라 경복궁 바깥을 시계방향으로 걸어가세요.');
+    toast('반짝이는 화살표를 따라 경복궁 담장 바깥 잔디를 시계방향으로 걸어가세요.');
     return true;
   }
   function updateMainStoryJourney(dt) {
@@ -4123,8 +4123,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const now = performance.now();
     if (rangi && snapshot.currentStep === 'TOUR_GWANGHWAMUN') {
       if (!mainStoryTour.guideStaged) {
-        const waiting = guideSnap({ x: 2.4, z: -7.2 });
-        rangi.npc.walker.stage(waiting || { x: 2.4, z: -7.2 });
+        const waiting = guideSnap(GYEONGBOK_LAP_GUIDE_WAIT);
+        rangi.npc.walker.stage(waiting || GYEONGBOK_LAP_GUIDE_WAIT);
         mainStoryTour.guideStaged = true;
       }
     } else if (rangi && !mainStory.following()) {
