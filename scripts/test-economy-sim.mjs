@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import {
   applyBps, bestCrop, bestOverSecond, clampToCap, evaluate, farmExpandPrice, fatigueBps, hourlyAt, loadModel, monopolies,
-  mulberry32, percentile, run, settleBusiness, simulatePlayer, summarize, simulate,
+  mulberry32, percentile, run, salesCapV2, settleBusiness, settleBusinessV2, simulatePlayer, summarize, simulate,
 } from './economy-sim.mjs';
 
 const model = loadModel();
@@ -61,8 +61,8 @@ test('사업 정산은 BusinessSector.settle 와 같은 식 — 예전 식 (BUSI
   assert.equal(settleBusiness(b, 'REAL_ESTATE', 0, true, 500_000).bonus, 3000);
 });
 
-test('사업 세금 기준 v2 (13번 4-1, 기본 꺼짐 — #8 사업 v2 전): 사업이 만든 돈에만 10% · 순이익 = 지갑 증감', () => {
-  assert.equal(model.business.taxV2, false, 'JSON 기본 = application.yml BUSINESS_TAX_V2 기본(false)');
+test('사업 세금 기준 v2 (13번 4-1, #8 사업 v2 와 함께 기본 켜짐): 사업이 만든 돈에만 10% · 순이익 = 지갑 증감', () => {
+  assert.equal(model.business.taxV2, true, 'JSON 기본 = application.yml BUSINESS_TAX_V2 기본(true)');
   const b = { ...model.business, taxV2: true };
   // 매출 1,500: 보너스 300 − 운영비 800 = −500 → 세금 0, 순이익 = 지갑 −500 (흑자 아님)
   assert.deepEqual(settleBusiness(b, 'FISHERY', 1500, true), { revenue: 1500, bonus: 300, operatingCost: 800, penalty: 0, tax: 0, netProfit: -500, coinDelta: -500 });
@@ -77,6 +77,30 @@ test('사업 세금 기준 v2 (13번 4-1, 기본 꺼짐 — #8 사업 v2 전): �
       assert.equal(s.netProfit, s.coinDelta, `순이익 = 지갑 (${rev}, ${met})`);
       assert.ok(s.tax >= 0);
     }
+});
+
+test('사업 v2 (13번 #8): 판매 상한 · 수익 상한 · 지갑 식이 BusinessV2Rules 와 같다', () => {
+  const v2 = model.business.v2;
+  assert.equal(v2.enabled, true, 'JSON 기본 = application.yml BUSINESS_V2_ENABLED 기본(true)');
+  assert.equal(salesCapV2(v2, 1, 30, 10_000, true), 16);
+  assert.equal(salesCapV2(v2, 2, 60, 10_000, true), 33);
+  assert.equal(salesCapV2(v2, 3, 100, 10_000, true), 60);
+  assert.equal(salesCapV2(v2, 1, 30, v2.stallBps, true), 8);
+  assert.equal(salesCapV2(v2, 1, 30, v2.stallBps, false), 4);
+  const b = { ...model.business, taxV2: true };
+  // BusinessV2PostgresTest.v2RulesAreServerNumbers 와 같은 사례
+  const lv1 = settleBusinessV2(b, 'FISHERY', 20_000, true, { unitsSold: 60, stockValue: 30_000, markup: 9_000, level: 1 });
+  assert.equal(lv1.netProfit, 1500);
+  assert.equal(lv1.coinDelta, 31_500);
+  assert.equal(lv1.profitCapCut, 10_080 - 1_008 - 1_500);
+  assert.equal(settleBusinessV2(b, 'FISHERY', 20_000, true, { unitsSold: 60, stockValue: 30_000, markup: 9_000, level: 3 }).netProfit, 3500);
+  // 재고 없이 v2 식 = 예전 식 (세금 기준 둘 다)
+  for (const taxV2 of [true, false]) {
+    const old = settleBusiness({ ...b, taxV2 }, 'FISHERY', 6000, true);
+    const now = settleBusinessV2({ ...b, taxV2 }, 'FISHERY', 6000, true, { level: 3 });
+    assert.equal(now.coinDelta, old.coinDelta);
+    assert.equal(now.netProfit, old.netProfit);
+  }
 });
 
 test('농사: 행동당 순수입이 가장 큰 작물 · 확장 가격표 (CropCatalog 주석 400 · 800 · … · 2400)', () => {

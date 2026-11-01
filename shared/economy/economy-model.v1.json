@@ -90,12 +90,29 @@
 
   "business": {
     "codeBound": true,
-    "bonusBps": 2000, "bonusCap": 2000, "rentBps": 200, "rentCap": 3000, "penalty": 500, "taxBps": 1000, "taxV2": false,
+    "bonusBps": 2000, "bonusCap": 2000, "rentBps": 200, "rentCap": 3000, "penalty": 500, "taxBps": 1000, "taxV2": true,
     "sectors": {
       "FISHERY": { "registrationFee": 3000, "weeklyOperatingCost": 800, "contractTarget": 12, "contents": ["FISHING"] },
       "AGRI": { "registrationFee": 3000, "weeklyOperatingCost": 800, "contractTarget": 12, "contents": ["FARMING"] },
       "MOTORSPORT": { "registrationFee": 5000, "weeklyOperatingCost": 1200, "contractTarget": 8, "contents": ["KART", "RACING"] },
       "REAL_ESTATE": { "registrationFee": 8000, "weeklyOperatingCost": 1000, "contractTarget": 1, "contents": ["PROPERTY"] }
+    },
+    "v2": {
+      "codeBound": true,
+      "note": "13번 #8 사업 v2 (BUSINESS_V2_ENABLED). BusinessV2Rules 와 같은 값. assumption 은 시뮬 가정",
+      "enabled": true,
+      "baseSales": 20, "equipmentPrice": [0, 0, 4000, 10000], "profitCap": [0, 1500, 2500, 3500],
+      "markupBps": 3000, "packagingPerUnit": 2, "sponsorSlotFee": 30, "stallBps": 5000, "missionsMissedBps": 5000,
+      "startReputation": 30, "repMissionsDone": 10, "repContractMet": 5, "repPenalty": -5, "repOverflowUnit": 200, "repOverflowMax": 5,
+      "assumption": {
+        "fishUnitValue": 40,
+        "siteBps": 5000,
+        "siteNote": "BusinessSiteProvider 기본 구현 = 노점만 (11번 사업장 규칙 전)",
+        "missionsDoneRate": { "NEW": 0.5, "CASUAL": 0.7, "SKILLED": 1.0, "GRINDER": 1.0 },
+        "equipment": { "NEW": { "maxLevel": 1 }, "CASUAL": { "maxLevel": 2, "after": "PREMIUM_APT", "reserve": 2000 },
+                       "SKILLED": { "maxLevel": 3, "after": "PREMIUM_APT", "reserve": 0 }, "GRINDER": { "maxLevel": 3, "after": "PREMIUM_APT", "reserve": 0 } },
+        "deliverNote": "생산한 만큼(판매 상한까지) 납품한다고 본다. 납품분 원가는 생산 때 이미 지급한 것으로 셈 (시점만 다름)"
+      }
     }
   },
 

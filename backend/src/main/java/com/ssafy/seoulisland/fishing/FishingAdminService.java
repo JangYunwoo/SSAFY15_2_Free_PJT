@@ -55,7 +55,7 @@ public class FishingAdminService {
                 SELECT s.code,s.name,s.grade,s.rank_order,s.sci_name,s.water,s.zones,s.min_access,s.v2_price,s.v2_weight,s.v2_min_cm,s.v2_max_cm,
                        s.difficulty,s.color,s.visible,s.legacy,s.toxic,s.traits,s.shape,s.sources,s.modifiers,s.updated_at,
                        (SELECT count(*) FROM fish_collection c WHERE c.species_code=s.code) AS collectors,
-                       (SELECT count(*) FROM sea_fish_catches f WHERE f.species_code=s.code AND f.status IN ('OWNED','SOLD')) AS caught
+                       (SELECT count(*) FROM sea_fish_catches f WHERE f.species_code=s.code AND f.status IN ('OWNED','SOLD','BUSINESS')) AS caught
                 FROM fish_species s ORDER BY s.rank_order
                 """).query((rs, i) -> {
             Map<String, Object> m = new LinkedHashMap<>();

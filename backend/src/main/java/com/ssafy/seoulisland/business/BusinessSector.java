@@ -46,8 +46,16 @@ public enum BusinessSector {
         return contents.stream().map(Enum::name).toList();
     }
 
-    /** 한 정산의 숫자. DB 없이 계산되는 규칙. */
-    public record Statement(long revenue, long bonus, long operatingCost, long penalty, long tax, long netProfit, long coinDelta) {}
+    /**
+     * 한 정산의 숫자. DB 없이 계산되는 규칙. 뒤 6칸은 사업 v2 ({@link BusinessV2Rules#settle}) 에서만 0 이 아니다:
+     * 판매 개수 · 납품 재고 원가 · 차익 · 포장비 · 수익 상한 삭감 · 주간 판매 상한.
+     */
+    public record Statement(long revenue, long bonus, long operatingCost, long penalty, long tax, long netProfit, long coinDelta,
+            int stockSold, long stockValue, long markup, long packagingCost, long profitCapCut, int salesCap) {
+        public Statement(long revenue, long bonus, long operatingCost, long penalty, long tax, long netProfit, long coinDelta) {
+            this(revenue, bonus, operatingCost, penalty, tax, netProfit, coinDelta, 0, 0, 0, 0, 0, 0);
+        }
+    }
 
     /**
      * @param revenue     구간 매출 (이미 받은 판매 대금 — 지갑에 이미 들어와 있어 다시 주지 않는다)

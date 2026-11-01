@@ -40,7 +40,51 @@ export function businessNextAction(data) {
   return { kind: preview.statement.netProfit > 0 ? 'settle' : 'work', loss: preview.statement.netProfit <= 0 };
 }
 
-export function BusinessPanelView({ data, busy = false, onRegister = () => {}, onSettle = () => {}, onWork = () => {} }) {
+/** v2 납품 버튼: 수산 = 가방 생선 전부(한 번에 50마리까지), 농산 = 작물별 수확분. 값은 서버가 매긴다. */
+export function deliverChoices(operations) {
+  const d = operations?.deliverable || {};
+  const out = [];
+  const fish = (d.fish || []).slice(0, 50);
+  if (fish.length) out.push({ key: 'fish', label: `잡은 생선 ${fish.length}마리 납품`, request: { fishIds: fish.map((f) => f.id) } });
+  for (const c of d.crops || []) {
+    if (c.deliverable > 0) out.push({ key: c.itemCode, label: `${c.name} ${c.deliverable}개 납품`, request: { crops: [{ itemCode: c.itemCode, quantity: Math.min(99, c.deliverable) }] } });
+  }
+  return out;
+}
+
+/** v2 운영 영역: 사업장 · 설비 · 평판 · 판매 상한 · 이번 주 미션 · 손님 주문 · 창고 · 납품. 숫자는 모두 서버 값. */
+export function BusinessOperationsView({ operations, statement, coinBalance = 0, busy = false, onUpgrade = () => {}, onDeliver = () => {}, onCustomer = () => {} }) {
+  if (!operations?.equipment) return null;
+  const { equipment, site, reputation, missions = [], customerOrder, stock = [] } = operations;
+  const stockUnits = stock.reduce((a, s) => a + (s.quantity || 0), 0);
+  const customer = missions.find((m) => m.code === 'CUSTOMER');
+  const next = equipment.level < equipment.maxLevel ? equipment.level + 1 : null;
+  const choices = deliverChoices(operations);
+  return <div className="business-ops" aria-label="사업 운영">
+    <p className="business-ops-line">
+      {site?.stall ? '노점 (판매 50%)' : site?.label} · 설비 Lv{equipment.level}/{equipment.maxLevel} · 평판 {reputation}/100
+      {statement ? ` · 이번 주 판매 상한 ${statement.salesCap}개` : ''} · 주 순이익 상한 {won(equipment.profitCap)}
+    </p>
+    {missions.length > 0 && <ul className="business-missions" aria-label="이번 주 미션">
+      {missions.map((m) => <li key={m.code} className={m.done ? 'done' : ''}>{m.done ? '✓' : '·'} {m.label} ({m.progress}/{m.target})</li>)}
+    </ul>}
+    {missions.length > 0 && <small>미션 2개를 채우면 평판 +10, 못 채우면 그 주 판매 상한이 절반이에요.</small>}
+    {customer && !customer.done && customer.attemptsLeft > 0 && customerOrder && <div className="business-customer" role="group" aria-label="손님 주문">
+      <small>🧑‍🍳 손님: {customerOrder.hint} (기회 {customer.attemptsLeft}번)</small>
+      {customerOrder.options.map((o) => <button key={o} type="button" className="btn" disabled={busy} onClick={() => onCustomer(o)}>{o}</button>)}
+    </div>}
+    <p className="business-stock">창고 {stockUnits}개 · 정산 때 시장가 ×1.3 으로 팔아요 (7일 지나면 반값, 14일이면 폐기)</p>
+    {choices.length > 0 && <div className="business-deliver">
+      {choices.map((c) => <button key={c.key} type="button" className="btn" disabled={busy} onClick={() => onDeliver(c.request)}>{c.label}</button>)}
+    </div>}
+    {next && <button type="button" className="btn business-equipment" disabled={busy || coinBalance < equipment.nextPrice} onClick={() => onUpgrade(next)}>
+      설비 Lv{next} 투자 · {won(equipment.nextPrice)}
+    </button>}
+  </div>;
+}
+
+export function BusinessPanelView({ data, busy = false, onRegister = () => {}, onSettle = () => {}, onWork = () => {},
+  onUpgrade = () => {}, onDeliver = () => {}, onCustomer = () => {} }) {
   if (!data) return null;
   if (!data.available) return <section className="business-panel locked" aria-label="사업 운영">
     <strong>🏢 나만의 사업</strong>
@@ -89,7 +133,10 @@ export function BusinessPanelView({ data, busy = false, onRegister = () => {}, o
           <dt>계약 보너스</dt><dd>{won(st.bonus)}</dd>
           <dt>운영비</dt><dd>-{won(st.operatingCost)}</dd>
           {st.penalty > 0 && <><dt>위약금</dt><dd>-{won(st.penalty)}</dd></>}
+          {st.stockSold > 0 && <><dt>재고 판매 ({st.stockSold}개)</dt><dd>{won(st.stockValue)}</dd><dt>차익</dt><dd>{won(st.markup)}</dd></>}
+          {st.packagingCost > 0 && <><dt>포장비</dt><dd>-{won(st.packagingCost)}</dd></>}
           <dt>세금</dt><dd>-{won(st.tax)}</dd>
+          {st.profitCapCut > 0 && <><dt>주간 순이익 상한 초과</dt><dd>-{won(st.profitCapCut)} (평판으로)</dd></>}
           <dt>예상 순이익</dt><dd className={st.netProfit > 0 ? 'profit' : 'loss'}>{signed(st.netProfit)}</dd>
           <dt>재고 (참고)</dt><dd>{preview.inventory}</dd>
         </dl>
@@ -100,10 +147,12 @@ export function BusinessPanelView({ data, busy = false, onRegister = () => {}, o
         </ul>}
       </details>
     </div>}
+    {business && data.v2 && <BusinessOperationsView operations={data.operations} statement={st} coinBalance={data.coinBalance} busy={busy}
+      onUpgrade={onUpgrade} onDeliver={onDeliver} onCustomer={onCustomer} />}
     {business && data.enabled && <details className="business-sectors">
       <summary>업종 바꾸기</summary>
       {sectorList}
-      <small>업종을 바꾸면 등록비를 다시 내고, 정산 횟수는 0회부터 다시 셉니다.</small>
+      <small>업종을 바꾸면 등록비를 다시 내고, 정산 횟수는 0회부터 다시 셉니다.{data.v2 ? ' 업종은 4주에 한 번만 바꿀 수 있고, 창고 재고 · 설비는 넘어가지 않아요.' : ''}</small>
     </details>}
   </section>;
 }
@@ -134,7 +183,10 @@ export default function BusinessPanel({ refreshKey, api = storyApi, onGuide }) {
       onSettle={() => run(() => api.settleBusiness(), (r) => `${r.profitable ? '흑자' : '적자'} 정산 · 순이익 ${signed(r.statement?.netProfit)}${r.actAdvanced ? ' · 최종 조건 시작!' : ''}`)}
       onWork={(sector) => SECTOR_WORK[sector]?.upkeep
         ? run(() => api.settleUpkeep(), (r) => `이번 주 유지비 ${won(r?.total)}을 냈어요.`)
-        : onGuide?.(SECTOR_WORK[sector]?.guide || 'minigame')} />
+        : onGuide?.(SECTOR_WORK[sector]?.guide || 'minigame')}
+      onUpgrade={(level) => run(() => api.upgradeBusinessEquipment(level), (r) => `설비 Lv${r.level} (-${won(r.price)}) · 주 순이익 상한 ${won(r.profitCap)}`)}
+      onDeliver={(request) => run(() => api.deliverBusinessStock(request), (r) => `${r.units}개 납품 (값 ${won(r.stockValue)}) · 정산 때 팔아요`)}
+      onCustomer={(choice) => run(() => api.serveBusinessCustomer(choice), (r) => (r.correct ? '손님이 만족했어요! 미션 완료' : `다른 걸 찾으셨대요. 남은 기회 ${r.attemptsLeft}번`))} />
     {message && <p role="status">{message}</p>}
   </div>;
 }
