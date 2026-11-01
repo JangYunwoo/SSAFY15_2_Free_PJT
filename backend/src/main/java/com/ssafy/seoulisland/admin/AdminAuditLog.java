@@ -91,6 +91,24 @@ public class AdminAuditLog {
         }
     }
 
+    /**
+     * 감사 행을 이 요청 스레드가 아니라 다른 곳(배틀 강제 종료: arena 의 저장 스레드)이 같은 요청 id 로 남겼고, 저장을 확인했다.
+     * 누락 검사가 거짓 경보를 내지 않게 셈만 올린다.
+     */
+    public static void recordedElsewhere() {
+        counted();
+    }
+
+    /** 이 요청의 요청 id (다른 노드에 넘겨 감사 행에 남길 때). 요청 밖이면 null */
+    public static String currentRequestId() {
+        return requestId();
+    }
+
+    /** 이 요청의 IP ({@code X-Forwarded-For} 첫 값 → remoteAddr). 요청 밖이면 null */
+    public static String currentIp() {
+        return ip(null);
+    }
+
     private static void counted() {
         RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
         if (attrs == null) {

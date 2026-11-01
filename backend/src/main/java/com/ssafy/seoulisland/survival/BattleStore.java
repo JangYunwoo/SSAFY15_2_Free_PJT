@@ -132,6 +132,22 @@ public class BattleStore {
         BattleMatch.require(COUNTDOWN_CANCEL.equals(reason)||SERVER_STOP.equals(reason),"알 수 없는 중단 이유예요");
         db.sql("UPDATE battle_matches SET status='aborted',finished_at=now(),end_reason=:reason WHERE id=:id AND status='playing'").param("id",id).param("reason",reason).update();
     }
+    /**
+     * 관리자 강제 종료 기록 (5번 추가할 일 A-3). auditId 는 arena 가 정하고 재시도해도 같다.
+     * hasRow = 대전 경기 (battle_matches 행이 있을 수 있음). 연습판 · 행 없는 대기실은 감사 로그만.
+     */
+    public record AdminEndRecord(UUID matchId,UUID adminPlayerId,String reason,String requestIp,String requestId,Map<String,Object> payload,UUID auditId,boolean hasRow) {
+        public AdminEndRecord { payload=payload==null?Map.of():Collections.unmodifiableMap(new LinkedHashMap<>(payload)); }
+    }
+    /** 한 트랜잭션: 경기 행을 aborted · admin 으로 (아직 playing 일 때만, 결과 · 경험치는 쓰지 않는다) + 감사 로그 한 줄 (같은 auditId 는 한 줄) */
+    @Transactional
+    public void adminEnded(AdminEndRecord e){
+        if(e.hasRow())db.sql("UPDATE battle_matches SET status='aborted',end_reason='admin',ended_by=:admin,finished_at=now() WHERE id=:id AND status='playing'")
+            .param("id",e.matchId()).param("admin",e.adminPlayerId()).update();
+        db.sql("INSERT INTO admin_actions(id,admin_player_id,action,target_type,target_id,reason,payload,request_ip,request_id) VALUES(:audit,:admin,'BATTLE_FORCE_END','battle_match',:target,:reason,CAST(:payload AS jsonb),:ip,:requestId) ON CONFLICT (id) DO NOTHING")
+            .param("audit",e.auditId()).param("admin",e.adminPlayerId()).param("target",e.matchId().toString()).param("reason",e.reason())
+            .param("payload",mapper.writeValueAsString(e.payload())).param("ip",e.requestIp()).param("requestId",e.requestId()).update();
+    }
     @Transactional
     public void finishedSnapshot(Result match){
         String status=db.sql("SELECT status FROM battle_matches WHERE id=:id FOR UPDATE").param("id",match.id()).query(String.class).single();

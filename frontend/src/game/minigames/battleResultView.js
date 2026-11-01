@@ -1,5 +1,5 @@
 import {battleCategory} from './battleModel.js';
-import {battleRoundPresentation,battleWinnerPresentation,resultLoadout,gunArtCanvas,nextBattleTip} from './battleResults.js';
+import {battleAdminEnded,battleRoundPresentation,battleWinnerPresentation,resultLoadout,gunArtCanvas,nextBattleTip} from './battleResults.js';
 import {damageRecapText} from './battleExperience.js';
 import {battleMetricLines} from './battlePlayLog.js';
 import {survivalClock} from './survivalView.js';
@@ -13,7 +13,8 @@ const stats=entries=>{const dl=node('dl',null,'battle-round-stats');for(const [t
 export function updateBattleResultStatus(panel,room,me){
   const status=panel.querySelector('[data-result-state]');if(!status)return;
   const round=battleRoundPresentation(room,me);status.textContent=round.status;
-  status.dataset.resultStatus=room.practice?'practice':!round.finished?'spectate':room.resultSaved?'saved':'saving';
+  // 운영자 강제 종료: "운영자가 경기를 종료했어요 · 이번 경기는 기록 · 경험치가 없어요" (battleRoundPresentation 이 문구를 정함)
+  status.dataset.resultStatus=battleAdminEnded(room)?'aborted':room.practice?'practice':!round.finished?'spectate':room.resultSaved?'saved':'saving';
 }
 
 /** R-3: only the current round's loadout can supply a picture or a category action. */

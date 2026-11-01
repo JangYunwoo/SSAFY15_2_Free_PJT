@@ -2,7 +2,7 @@ import {battleCategory} from './battleModel.js';
 const teamName=team=>Number(team)===1?'블루팀':Number(team)===2?'레드팀':`${team}팀`;
 export function battleWinnerPresentation(room){
  const winners=(room?.players||[]).filter(player=>player.placement===1);
- if(room?.phase!=='finished'||!winners.length)return null;
+ if(room?.phase!=='finished'||!winners.length||battleAdminEnded(room))return null;
  if(room.gameMode==='team'){
   const teams=[...new Set(winners.map(player=>player.team).filter(Boolean))],names=winners.map(player=>player.name).filter(Boolean);
   return {title:teams.length===1?`${teamName(teams[0])} 우승`:`공동 우승 · ${teams.map(teamName).join(', ')}`,names};
@@ -10,8 +10,12 @@ export function battleWinnerPresentation(room){
  const names=winners.map(player=>player.name).filter(Boolean);
  return {title:names.length===1?`${names[0]} 우승`:`공동 우승 · ${names.join(', ')}`,names};
 }
+/** 운영자가 강제 종료한 판 (5번 추가할 일 A-3): 서버가 aborted · endReason=admin 을 보낸다 */
+export const BATTLE_ADMIN_END_TEXT='운영자가 경기를 종료했어요 · 이번 경기는 기록 · 경험치가 없어요';
+export function battleAdminEnded(room){return !!room&&room.aborted===true&&room.endReason==='admin';}
 export function battleRoundPresentation(room,me){
  const finished=room.phase==='finished',survivors=room.players.filter(p=>p.alive).length;
+ if(battleAdminEnded(room))return {finished:true,canSpectate:false,standing:'중단',outcome:'운영자 종료 · 경기 중단',status:BATTLE_ADMIN_END_TEXT};
  return {finished,canSpectate:!finished&&room.phase==='playing'&&!me.alive&&survivors>0,
   standing:me.alive?(survivors>1?'공동 1위':'1위'):me.placement+'위',
   outcome:me.alive?(survivors>1?'제한 시간 종료 · 공동 1위':'최후 생존 · 경기 종료'):'탈락 · '+me.placement+'위',

@@ -26,6 +26,18 @@ final class BattleMatch {
     String difficulty="normal";
     /** 끝난 이유 (battle_matches.end_reason): last_standing · time_limit. 서버 규칙만 정하고 클라이언트 메시지는 건드리지 못한다 */
     String endReason;
+    /** 관리자 강제 종료 (5번 추가할 일 A-3). null 이면 강제 종료 안 됨. 한 번 정하면 바뀌지 않는다 */
+    record AdminEnd(UUID adminPlayerId,String reason,long at,String phaseBefore,UUID auditId) {
+        Map<String,Object> view(){return map("adminPlayerId",adminPlayerId,"reason",reason,"at",at,"phaseBefore",phaseBefore,"auditId",auditId);}
+    }
+    AdminEnd adminEnd;
+    /** 방 하나의 tick 처리 시간 (BattleService.tickAt 이 잰다, 관리자 화면 A-1). 10초 창 최댓값 */
+    long tickNanosLast,tickNanosMax,tickWindowStartedAt;
+    void tickMeasured(long nanos,long now){
+        tickNanosLast=nanos;
+        if(now-tickWindowStartedAt>=10_000){tickWindowStartedAt=now;tickNanosMax=nanos;}
+        else if(nanos>tickNanosMax)tickNanosMax=nanos;
+    }
     BattleBots bots;
     final ArrayDeque<Map<String,Object>> worldEvents=new ArrayDeque<>();
     long visualSequence,eliminationSequence;
@@ -451,9 +463,53 @@ final class BattleMatch {
         boolean terminal=!me.alive||phase.equals("finished");
         Map<String,Object> result=map("ruleVersion",BattleRules.DATA.path("version").asText(),"difficulty",difficulty,"id",id,"mapVersion",BattleTerrain.VERSION,"you",you,"observer",eye.id,"host",host,"practice",practice,"phase",phase,"elapsed",elapsed,"duration",480*scale,"countdown",Math.max(0,(startsAt-now)/1000.0),"queueIn",Math.max(0,45-(now-created)/1000.0),"players",rows,"rosterVersion",rosterVersion,"zone",BattleRules.zone(elapsed,scale),"zoneCenter",zoneCenter(),"nextZone",nextZone(),"supplyIn",Arrays.stream(new int[]{150,270}).mapToDouble(at->at*scale-elapsed).filter(v->v>0).min().orElse(-1),"supplyCount",supplies.size(),"loot",loot.stream().filter(i->Math.hypot(i.x-eye.x,i.z-eye.z)<45).map(Item::view).toList(),"bullets",bullets.stream().filter(b->Math.hypot(b.x-eye.x,b.z-eye.z)<90&&(Objects.equals(b.owner,you)||Objects.equals(b.owner,eye.id)||visibleProjectile(eye,b))).map(Bullet::view).toList(),"audio",audible,"recap",terminal?BattleDamageRecap.view(me):null,"effects",effects,"events",events);
         if(terminal)result.put("telemetry",me.telemetry.view(me,elapsed));
+        if(phase.equals("finished")&&endReason!=null)result.put("endReason",endReason);
+        if(adminEnd!=null)result.put("aborted",true);
         result.putAll(lobbyDetails());if(joinCode!=null)result.put("joinCode",joinCode);return result;
     }
     Map<String,Object> lobbyDetails(){return map("roomName",roomName,"lobbyMode",lobbyMode,"gameMode",gameMode,"visibility",visibility,"minPlayers",manualStart?2:4,"maxPlayers",8,"capacity",8,"connectedCount",players.values().stream().filter(Fighter::connected).count(),"readyCount",players.values().stream().filter(p->p.connected()&&p.ready&&!p.left).count(),"canStart",canStart(),"startReason",startReason(),"reconnectGraceSeconds",30);}
+    /**
+     * 관리자 목록 한 줄 (A-1). 방 정보 · 단계 · 인원 · 경과 · 안전 구역 · tick 만. 참가 코드 · 채팅 · 그림 · look · 위치는 넣지 않는다.
+     * node = 이 프로세스 색, resultSaved = 대전 결과 저장 여부 (서비스가 안다)
+     */
+    synchronized Map<String,Object> adminSummary(long now,String node,boolean resultSaved){
+        int humans=0,bots=0,connected=0,alive=0,left=0;
+        for(Fighter p:players.values()){
+            if(p.bot)bots++;else{humans++;if(p.socket!=null)connected++;}
+            if(p.alive&&!p.left)alive++;if(p.left)left++;
+        }
+        double limit=480*scale;
+        Map<String,Object> out=map("id",id,"node",node==null?"":node,"practice",practice,"lobbyMode",lobbyMode,"gameMode",gameMode,"visibility",visibility,"roomName",roomName,
+            "phase",phase,"humans",humans,"bots",bots,"connected",connected,"alive",alive,"left",left,
+            "elapsedSec",phase.equals("waiting")?Math.max(0,(now-created)/1000.0):elapsed,"limitSec",limit,"zone",adminZone(),
+            "tick",map("lastMs",tickNanosLast/1e6,"maxMs10s",tickNanosMax/1e6,"backlogMs",phase.equals("playing")?Math.max(0,now-lastStep-50):0),
+            "resultSaved",resultSaved,"adminEnd",adminEnd==null?null:adminEnd.view());
+        return out;
+    }
+    /**
+     * 안전 구역: elapsed 가 속한 줄 번호(1부터, 9단계) · 지금 반경 · 다음 수축이 끝난 뒤 반경 · 다음 수축까지 초.
+     * 지금 줄이 멈춤(from==to)이면 이 줄 끝까지 남은 초 · 다음 줄의 to, 줄어드는 중이면 0 · 이 줄의 to
+     */
+    Map<String,Object> adminZone(){
+        JsonNode rows=BattleRules.DATA.path("zone");int stages=rows.size(),stage=stages;double nextRadius=0,shrinkIn=0;
+        for(int i=0;i<stages;i++){
+            JsonNode row=rows.get(i);double end=row.path("end").asDouble()*scale;
+            if(elapsed<=end){
+                stage=i+1;boolean hold=row.path("from").asDouble()==row.path("to").asDouble();
+                JsonNode next=hold&&i+1<stages?rows.get(i+1):row;
+                nextRadius=next.path("to").asDouble()*scale;shrinkIn=hold&&i+1<stages?Math.max(0,end-elapsed):0;break;
+            }
+        }
+        return map("stage",stage,"stages",stages,"radius",BattleRules.zone(elapsed,scale)[0],"nextRadius",nextRadius,"shrinkInSec",shrinkIn);
+    }
+    /** 관리자 상세 (A-1) = 요약 + 참가자. 위치 · 탄약 · 채팅 · 그림은 넣지 않는다 */
+    synchronized Map<String,Object> adminDetail(long now,String node,boolean resultSaved){
+        Map<String,Object> out=adminSummary(now,node,resultSaved);List<Object> rows=new ArrayList<>();
+        for(Fighter p:players.values())rows.add(map("playerId",p.id,"name",p.name,"team",p.team,"bot",p.bot,"alive",p.alive,"left",p.left,"connected",p.connected(),
+            "reconnectMs",!p.connected()&&!p.left?Math.max(0,30_000-(now-p.detachedAt)):0,"hp",p.hp,"kills",p.kills,"damage",Math.round(p.damage),"placement",p.placement,
+            "lastInputAgoMs",p.bot||p.inputAt<=0?null:Math.max(0,now-p.inputAt),"ready",p.ready));
+        out.put("players",rows);return out;
+    }
     synchronized Object summary(){Map<String,Object> result=map("id",id,"name",roomName,"count",players.size(),"host",host,"created",created);result.putAll(lobbyDetails());return result;}
     static boolean visible(Fighter a,Fighter b){return BattleHitboxes.visiblePoint(a,b)!=null;}
     static boolean visibleProjectile(Fighter eye,Bullet b){return BattleRules.clearSight(new double[]{eye.x,BattleLocomotion.eye(eye),eye.z},new double[]{b.x,b.y,b.z},1-1e-9);}
