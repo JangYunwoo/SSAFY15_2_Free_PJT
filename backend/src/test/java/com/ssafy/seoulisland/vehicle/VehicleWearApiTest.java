@@ -27,7 +27,6 @@ import com.ssafy.seoulisland.support.ApiClient;
 import com.ssafy.seoulisland.support.ApiClient.Res;
 import com.ssafy.seoulisland.support.CustomizationFixtures;
 import com.ssafy.seoulisland.support.CustomizationFixtures.Player;
-import com.ssafy.seoulisland.support.KartTickets;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
@@ -115,7 +114,11 @@ class VehicleWearApiTest {
     }
 
     private Res kart(Player p, UUID raceId, String k) {
-        KartTickets.issue(db, id(p), raceId, null, null, "90");
+        // 서버가 출발을 기록한 판만 결과를 받는다 (94초 전 출발)
+        db.sql("""
+                INSERT INTO kart_race_tickets(race_id, player_id, track_id, mode, started_at)
+                VALUES (?, ?, 'rookie', 'GRAND_PRIX', now() - interval '94 seconds') ON CONFLICT (race_id) DO NOTHING
+                """).params(raceId, id(p)).update();
         return fx().call(p, "POST", "/api/v1/kart-races", race(raceId), k);
     }
 
