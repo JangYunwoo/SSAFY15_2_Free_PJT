@@ -209,7 +209,7 @@ class FinalePostgresTest {
 
     private LongGoalService.LongGoals goals() {
         return new LongGoalService.LongGoals(
-                new LongGoalService.PremiumApartment(apartment, true, apartment, apartment),
+                new LongGoalService.PremiumApartment(apartment, true, apartment, apartment, apartment),
                 new LongGoalService.RacingMastery(racing ? 50 : 30, 50, 0, null, 0, racing),
                 new NetWorthService.NetWorth(worth, 0, 0, Map.of(), 0, worth),
                 new LongGoalService.BattleRoyale(battle ? 5 : 3, 5, battle ? 2 : 6, battle, battle),

@@ -17,6 +17,7 @@ public final class MainStoryDtos {
     /**
      * 지금 단계의 숫자 진행률 (임무 카드 "현재 / 목표"). 1막 순수입 · 첫 차 저축은 current = 순수입,
      * 유지비 정산은 current = 지금 잔액, target = 이번 주 유지비 + 남길 잔액, bill = 이번 주 유지비 (이미 냈으면 settled).
+     * 첫 집 대출 상환(REPAY_STORY_LOAN, 상환 비율 설정이 0 보다 클 때만)은 current = 갚은 원금, target = 갚아야 할 원금, settled = 통과.
      * sources · sourcesTarget 은 1막의 서로 다른 수입 원장 수 (그 밖은 null).
      */
     public record StepProgress(String step, long current, long target, Integer sources, Integer sourcesTarget, Long bill, boolean settled) {}
@@ -54,7 +55,7 @@ public final class MainStoryDtos {
             List<String> tasteContent,
             /* 오늘(한국시간 오전 5시 기준) 맛보기를 이미 쓴 콘텐츠 코드 */
             List<String> tastedToday,
-            /* 지금 단계의 숫자 진행률 (1막 순수입 · 첫 차 저축 · 유지비 정산). 그 밖의 단계는 null */
+            /* 지금 단계의 숫자 진행률 (1막 순수입 · 첫 차 저축 · 유지비 정산 · 첫 집 대출 상환). 그 밖의 단계는 null */
             StepProgress stepProgress) {
         static Snapshot disabled() {
             return new Snapshot(false, false, 1, null, null, 0, null, 0, 0, null, null,

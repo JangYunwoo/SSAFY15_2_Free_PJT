@@ -83,7 +83,8 @@ public class FinaleService {
         c.add(new Condition("PREMIUM_APARTMENT", "프리미엄 아파트", apt.met(), apt.met() ? 1 : 0, 1, "채",
                 !apt.owned() ? "펜트하우스(APARTMENT · PENTHOUSE) 매물을 사 주세요."
                         : !apt.noOverdueLoan() ? "만기가 지난 대출을 먼저 갚아 주세요."
-                        : !apt.upkeepSettled() ? "아파트를 가진 채로 이번 주 유지비를 한 번 내 주세요." : null));
+                        : !apt.upkeepSettled() ? "아파트를 가진 채로 이번 주 유지비를 한 번 내 주세요."
+                        : !apt.met() ? "펜트하우스에 걸린 대출을 다 갚아 주세요." : null));
         var racing = goals.racingMastery();
         c.add(new Condition("RACING_MASTERY", "레이싱 숙련", racing.met(), racing.level(), racing.maxLevel(), "Lv",
                 racing.met() ? null : "레이스를 정상 완주해 레이싱 숙련을 Lv " + racing.maxLevel() + "까지 올려 주세요."));

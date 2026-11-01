@@ -18,7 +18,8 @@ import com.ssafy.seoulisland.game.xp.GameXpService;
  * 장기 목표 현황 (2번작업 5단계): 프리미엄 아파트 · 레이싱 영구 숙련 · 순자산. 8단계 최종 자격이 이 판정을 그대로 쓴다.
  *
  * <ul>
- *   <li>프리미엄 아파트: APARTMENT 등급 · PENTHOUSE 공간을 지금 보유 + 연체(만기 지난 ACTIVE) 대출 없음 + 그 아파트를 가진 채로 주간 유지비 정산 1회 이상</li>
+ *   <li>프리미엄 아파트: APARTMENT 등급 · PENTHOUSE 공간을 지금 보유 + 연체(만기 지난 ACTIVE) 대출 없음 + 그 아파트를 가진 채로 주간 유지비 정산 1회 이상.
+ *       `app.story.premium-requires-no-loan=true` 면 그 펜트하우스가 담보인 ACTIVE 대출도 없어야 한다 (11번 4-c, 기본 false)</li>
  *   <li>레이싱 영구 숙련: 게임 숙련 kart 가 최고 레벨({@link GameMastery#MAX_LEVEL}). 서버가 검증한 정상 완주만 쌓인다 ({@link GameXpService#racing})</li>
  *   <li>모든 게임 최고 숙련 (5막 최종 조건): {@link FinaleProperties#masteryGames()} 의 게임(비우면 kart 를 뺀 GameCatalog 전체)이
  *       모두 {@link FinaleProperties#masteryLevel()} 이상. 레이싱(kart)은 위 레이싱 숙련으로 따로 본다</li>
@@ -31,7 +32,10 @@ import com.ssafy.seoulisland.game.xp.GameXpService;
  */
 @Service
 public class LongGoalService {
-    public record PremiumApartment(boolean owned, boolean noOverdueLoan, boolean upkeepSettled, boolean met) {}
+    /**
+     * @param noCollateralLoan 담보 대출(ACTIVE)이 걸리지 않은 펜트하우스를 가짐. {@link StoryPacingProperties#premiumRequiresNoLoan()} 이 true 일 때만 met 에 들어간다
+     */
+    public record PremiumApartment(boolean owned, boolean noOverdueLoan, boolean upkeepSettled, boolean noCollateralLoan, boolean met) {}
 
     public record RacingMastery(int level, int maxLevel, int xp, Integer nextLevelXp, int maxXp, boolean met) {}
 
@@ -52,10 +56,12 @@ public class LongGoalService {
     private final NetWorthService netWorth;
     private final BusinessService business;
     private final FinaleProperties finale;
+    private final StoryPacingProperties pacing;
 
     public LongGoalService(JdbcClient db, UpkeepService upkeep, GameXpService gameXp, NetWorthService netWorth, BusinessService business,
-            FinaleProperties finale) {
+            FinaleProperties finale, StoryPacingProperties pacing) {
         this.finale = finale;
+        this.pacing = pacing;
         this.db = db;
         this.upkeep = upkeep;
         this.gameXp = gameXp;
@@ -93,7 +99,17 @@ public class LongGoalService {
                 .param(playerId).query(Boolean.class).single();
         boolean settled = db.sql("SELECT EXISTS(SELECT 1 FROM upkeep_settlements WHERE player_id=? AND premium_apartment)")
                 .param(playerId).query(Boolean.class).single();
-        return new PremiumApartment(owned, noOverdue, settled, owned && noOverdue && settled);
+        // 담보 대출 없는 펜트하우스 (보유 판정과 같은 조건 + 그 집이 담보인 ACTIVE 대출 없음)
+        boolean noCollateral = owned && db.sql("""
+                SELECT EXISTS(SELECT 1 FROM owned_assets oa
+                  JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
+                  JOIN property_parcels pp ON pp.id=pi.parcel_id
+                 WHERE oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status='ACTIVE'
+                   AND pp.property_class='APARTMENT' AND pp.property_type='PENTHOUSE'
+                   AND NOT EXISTS (SELECT 1 FROM loans l WHERE l.collateral_asset_id=oa.id AND l.status='ACTIVE'))
+                """).param(playerId).query(Boolean.class).single();
+        boolean met = owned && noOverdue && settled && (!pacing.premiumRequiresNoLoan() || noCollateral);
+        return new PremiumApartment(owned, noOverdue, settled, noCollateral, met);
     }
 
     public BattleRoyale battleRoyale(UUID playerId) {
