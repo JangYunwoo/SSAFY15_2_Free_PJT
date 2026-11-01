@@ -103,10 +103,11 @@ export function buildGangwonFountainShow(world) {
   const g = new THREE.Group(); g.position.set(cx, 0, cz); world.scene.add(g);
 
   // 물: 잘게 나눈 반타원 수면 (안쪽은 더 깊은 색) + 돌 테두리 + 남쪽 관람 난간
-  const waterMat = toonMat({ color: '#2f8fb8', emissive: '#7fd6ff', emissiveIntensity: 0 });
+  const waterMat = toonMat({ color: '#2f8fb8', emissive: '#22d3c5', emissiveIntensity: 0 }); // 밤: 물속 조명을 받은 청록빛
   const water = new THREE.Mesh(halfEllipseGrid(rx, rz), waterMat);
   water.position.y = WATER_Y; water.receiveShadow = true; g.add(water);
-  const deep = new THREE.Mesh(halfEllipseGrid(rx * 0.82, rz * 0.82).translate(0, 0, -0.4), toonMat({ color: '#21708f' }));
+  const deepMat = toonMat({ color: '#21708f', emissive: '#0fa7a8', emissiveIntensity: 0 });
+  const deep = new THREE.Mesh(halfEllipseGrid(rx * 0.82, rz * 0.82).translate(0, 0, -0.4), deepMat);
   deep.position.y = WATER_Y + 0.004; g.add(deep);
   const STONE = '#ece5d6';
   const curb = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.32, 0.42), toonMat(STONE), 96);
@@ -139,16 +140,22 @@ export function buildGangwonFountainShow(world) {
   const drip = flat(basic({ color: '#eaf7ff', transparent: true, opacity: 0.7, depthWrite: false }));
   const mist = flat(basic({ color: '#ffffff', transparent: true, opacity: 0.14, depthWrite: false }));
   const foam = flat(basic({ color: '#ffffff', transparent: true, opacity: 0.38, depthWrite: false }));
-  const cols = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.07, 1, 10, 4, true).translate(0, 0.5, 0), column, jets.length); // 위로 갈수록 퍼짐
+  const cols = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.08, 1, 10, 4, true).translate(0, 0.5, 0), column, jets.length); // 위로 갈수록 깃털처럼 퍼짐
   const cores = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.04, 1, 6, 1, true).translate(0, 0.5, 0), core, jets.length);
   // 꼭대기 물안개 (옅고 큼) · 떨어지는 물방울 (떨어질수록 위아래로 길쭉) · 수면 물보라 고리 (기둥 밑 · 떨어지는 둘레)
   const PUFF = 3, puffs = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), mist, jets.length * PUFF);
   const FALL = 12, drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 5, 4), drip, jets.length * FALL);
   const splash = new THREE.InstancedMesh(new THREE.RingGeometry(0.55, 1, 20).rotateX(-Math.PI / 2), foam, jets.length * 2);
-  for (const m of [cols, cores, puffs, drops, splash]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(m); }
+  // 밤 화려함 (벨라지오): 물기둥을 감싸는 넓은 황금빛 번짐 (더하기 섞기) · 물줄기 밑 수중 조명 (금빛 원) · 꼭대기 물안개도 빛을 받음
+  const halo = flat(basic({ color: '#ffd38a', alphaMap: fadeTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  const halos = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.55, 0.22, 1, 10, 1, true).translate(0, 0.5, 0), halo, jets.length);
+  const lampMat = flat(basic({ color: '#ffe2a6', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const lamps = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2), lampMat, jets.length);
+  jets.forEach((j, i) => { const r0 = j.row === 3 ? 0.9 : 0.45; _o.position.set(j.x, WATER_Y + 0.02, j.z); _o.quaternion.identity(); _o.scale.set(r0, 1, r0); _o.updateMatrix(); lamps.setMatrixAt(i, _o.matrix); });
+  for (const m of [cols, cores, puffs, drops, splash, halos, lamps]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(m); }
 
-  // 밤: 수면 밑 은은한 하늘빛 (물줄기가 빛줄기처럼 보이지 않게 적게)
-  for (const j of jets.filter((_, i) => i % 6 === 0)) world.glowSpots?.push([cx + j.x, 0.3, cz + j.z, 1.2, '#cfeeff', [cx + j.x, cz + j.z]]);
+  // 밤: 물줄기 밑에서 비추는 금빛이 물가 · 난간 바닥에 번짐
+  for (const j of jets.filter((_, i) => i % 3 === 0)) world.glowSpots?.push([cx + j.x, 0.3, cz + j.z, 1.8, '#ffd99a', [cx + j.x, cz + j.z]]); // 물가 · 난간에 번지는 금빛
 
   // 걸을 수 없게: 반타원을 가로 띠 상자로 덮음 (물가 돌 테두리까지)
   for (let z0 = -rz - 0.5; z0 < 0.45; z0 += 0.75) {
@@ -163,7 +170,7 @@ export function buildGangwonFountainShow(world) {
   };
   world.gangwonShow = show;
 
-  const GRAV = 9.8, day = new THREE.Color('#eaf7ff'), night = new THREE.Color('#d6ecff'), top = new THREE.Vector3();
+  const GRAV = 9.8, day = new THREE.Color('#eaf7ff'), night = new THREE.Color('#fff0cf'), top = new THREE.Vector3();
   world.landmarkTicks ||= [];
   world.landmarkTicks.push((dt, t, player) => {
     lastT = t;
@@ -181,6 +188,7 @@ export function buildGangwonFountainShow(world) {
       const wide = j.row === 3 ? 2.2 : j.row === 2 ? 0.8 : 1, flick = 1 + 0.04 * Math.sin(t * 13 + i * 1.7);
       _o.position.set(j.x, WATER_Y, j.z); _o.quaternion.copy(_q); _o.scale.set(wide, h * flick, wide); _o.updateMatrix(); cols.setMatrixAt(i, _o.matrix);
       _o.scale.set(wide, h * 0.92, wide); _o.updateMatrix(); cores.setMatrixAt(i, _o.matrix);
+      _o.scale.set(wide * (0.7 + 0.04 * h), on ? h * 1.04 : 0.001, wide * (0.7 + 0.04 * h)); _o.updateMatrix(); halos.setMatrixAt(i, _o.matrix);
       top.copy(_v).multiplyScalar(h).add(_o.position);
       _o.quaternion.identity();
       // 꼭대기 물안개: 물이 멈춰 퍼지는 자리 (부풀었다 사그라듦)
@@ -205,10 +213,13 @@ export function buildGangwonFountainShow(world) {
       _o.position.set(j.x, WATER_Y + 0.012, j.z); _o.scale.set(b, 1, b); _o.updateMatrix(); splash.setMatrixAt(i * 2, _o.matrix);
       _o.position.set(top.x, WATER_Y + 0.01, top.z); _o.scale.set(rr, 1, rr); _o.updateMatrix(); splash.setMatrixAt(i * 2 + 1, _o.matrix);
     });
-    for (const m of [cols, cores, puffs, drops, splash]) m.instanceMatrix.needsUpdate = true;
+    for (const m of [cols, cores, puffs, drops, splash, halos]) m.instanceMatrix.needsUpdate = true;
     const k = THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9);
-    column.color.copy(day).lerp(night, k); drip.color.copy(column.color);
-    waterMat.emissiveIntensity = 0.3 * k * (show.playing ? 1 : 0.5);
+    column.color.copy(day).lerp(night, k); drip.color.copy(column.color); mist.color.copy(column.color);
+    const live = show.playing ? 1 : 0.45;
+    waterMat.emissiveIntensity = 0.55 * k * live; deepMat.emissiveIntensity = 0.45 * k * live;
+    halo.opacity = 0.24 * k * live; lampMat.opacity = 0.85 * k; mist.opacity = 0.14 + 0.16 * k;
+    column.opacity = 0.85 + 0.1 * k; drip.opacity = 0.7 + 0.2 * k;
   });
   return show;
 }
