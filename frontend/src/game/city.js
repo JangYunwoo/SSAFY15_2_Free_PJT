@@ -25,6 +25,8 @@ export function lmat(color, extra) {
 // ---------- 지오메트리 합치기 (정점색) ----------
 const _c = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Matrix3();
 const geoCache = {};
+// 땅에 깐 얇고 넓은 판 (Merger.box 가 윗면을 잘게 나눔): 두께 FLAT_H 이하 · 한 변이 FLAT_SPLIT 칸 넘음 · 밑면이 땅에서 FLAT_GROUND 안
+export const FLAT_H = 0.2, FLAT_SPLIT = 1, FLAT_GROUND = 0.3;
 const niCache = new WeakMap();
 const nonIndexed = (g) => { if (!g.index) return g; let n = niCache.get(g); if (!n) { n = g.toNonIndexed(); niCache.set(g, n); } return n; };
 export class Merger {
@@ -71,6 +73,15 @@ export class Merger {
     // 얇고 창문 크기인 하늘색 판은 창문으로 봄 (랜드마크마다 따로 고치지 않아도 창살·창턱·밤 불빛이 붙게)
     if (!plain && !rx && !rz && isWindowPane(w, h, d, color)) return this.pane(w, h, d, color, x, y, z, ry);
     _e.set(rx, ry, rz); _q.setFromEuler(_e);
+    // 땅에 깐 얇고 넓은 판(광장 바닥 · 데크): 윗면을 1칸 격자로 잘게 나눔
+    //  휘는 지평선(toon.js: 꼭짓점마다 y -= 깊이² · uCurve)은 꼭짓점 사이를 곧게 이어서, 모서리 넷뿐인 큰 판은 가운데가 처져
+    //  1칸 격자로 휘는 땅 밑으로 들어감 → 시점을 낮추면 판 위로 땅이 비쳐 보였음 (처짐 ≈ uCurve · (판 깊이 / 2)²)
+    if (!rx && !rz && Math.abs(h) <= FLAT_H && Math.max(Math.abs(w), Math.abs(d)) > FLAT_SPLIT && y - Math.abs(h) / 2 < FLAT_GROUND) {
+      const sx = Math.max(1, Math.ceil(Math.abs(w) / FLAT_SPLIT)), sz = Math.max(1, Math.ceil(Math.abs(d) / FLAT_SPLIT)), key = `flat${sx}_${sz}`;
+      geoCache[key] ||= new THREE.BoxGeometry(1, 1, 1, sx, 1, sz).toNonIndexed();
+      _m.compose(_v.set(x, y, z), _q, _s.set(w, h, d));
+      return this.add(geoCache[key], color, _m);
+    }
     if (this.round) {
       _m.compose(_v.set(x, y, z), _q, _s.set(1, 1, 1));
       return this.add(rbox(Math.abs(w), Math.abs(h), Math.abs(d)), color, _m);
