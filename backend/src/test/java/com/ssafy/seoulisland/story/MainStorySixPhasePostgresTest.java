@@ -231,7 +231,7 @@ class MainStorySixPhasePostgresTest {
         progression.reconcile(playerId);
         var second = story.get(playerId);
         assertThat(second.currentChapter()).isEqualTo(2);
-        assertThat(second.currentStep()).isEqualTo("TRY_DELIVERY");
+        assertThat(second.currentStep()).isEqualTo("RIDE_TO_BORI"); // 1101 #6: 2장 첫 단계
         assertThat(second.pendingCompletionChapters()).containsExactly(1);
         assertThat(claims("SEOUL_ARRIVAL_BONUS")).isOne();
         assertThat(balance()).isEqualTo(1_000);
