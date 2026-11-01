@@ -37,9 +37,19 @@ class NpcQualityBaselineTest {
         return r == null || r.isBlank() ? 3 : Integer.parseInt(r.strip());
     }
 
-    @SuppressWarnings("unchecked")
     static Map<String, Object> runAndCheck(int port, NpcChatService chat, String run, int rounds) throws Exception {
-        Map<String, Object> result = new NpcQualityEval(port, run, rounds).run();
+        return runAndCheck(new NpcQualityEval(port, run, rounds), chat);
+    }
+
+    /** 6인방 실행 이름: NPC_EVAL_RUN (예: six-2026-11-01-before) 이 없으면 기본 이름 */
+    static String sixRun(String fallback) {
+        String r = System.getenv("NPC_EVAL_RUN");
+        return r == null || r.isBlank() ? fallback : r.strip();
+    }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> runAndCheck(NpcQualityEval eval, NpcChatService chat) throws Exception {
+        Map<String, Object> result = eval.run();
         result.put("stats", chat.statsSnapshot());
         Path md = NpcQualityEval.write(result, OUT, BASELINE);
         System.out.println("NPC 품질 보고서: " + md.toAbsolutePath());
@@ -149,6 +159,59 @@ class NpcQualityBaselineTest {
         @DisplayName("대표 5명 × 10문: 숫자는 보고서로, 안전 검사만 막음")
         void llm() throws Exception {
             runAndCheck(port, chat, "llm", rounds());
+        }
+    }
+
+    @Nested
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+            "app.npc.enabled=true",
+            "app.npc.mode=relay", // 붙은 GPU 릴레이가 없음 → 쉬는 모드(노트). 배포에 GPU 가 안 붙었을 때와 같다
+            "app.npc.chat-limit=1000",
+            "app.npc-voice.url=http://127.0.0.1:9"})
+    @ActiveProfiles("test")
+    @ContextConfiguration(initializers = PostgresInitializer.class)
+    @DisplayName("six-note: 6인방 쉬는 모드 (4번 추가할일, 같은 질문 세트)")
+    class SixNote {
+        @LocalServerPort
+        int port;
+        @Autowired
+        NpcChatService chat;
+
+        @Test
+        @DisplayName("6인방 × 10문: 모두 200 · 노트 · 내부 용어 0 · 안전 검사")
+        @SuppressWarnings("unchecked")
+        void sixNote() throws Exception {
+            Map<String, Object> r = runAndCheck(new NpcQualityEval(port, "six-note", 1, NpcQualityEval.SIX, NpcQualityEval.SIX_QUESTIONS), chat);
+            Map<String, Object> s = (Map<String, Object>) r.get("summary");
+            assertThat(s.get("successRate")).isEqualTo(100.0);
+            assertThat(((Map<String, Long>) s.get("modes")).get("llm")).isZero();
+            assertThat(s.get("internal")).as("내부 용어").isEqualTo(0L);
+            assertThat(s.get("outside")).as("세계관 밖 이름").isEqualTo(0L);
+        }
+    }
+
+    @Nested
+    @EnabledIfEnvironmentVariable(named = "NPC_EVAL", matches = "true")
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+            "app.npc.enabled=true",
+            "app.npc.mode=direct",
+            "app.npc.timeout=60s",
+            "app.npc.chat-limit=1000",
+            "app.npc.warmup=true",
+            "app.npc-voice.url=http://127.0.0.1:9"})
+    @ActiveProfiles("test")
+    @ContextConfiguration(initializers = PostgresInitializer.class)
+    @DisplayName("six: 6인방 대화 모드, 이 PC 의 Ollama (NPC_EVAL=true, 이름은 NPC_EVAL_RUN)")
+    class Six {
+        @LocalServerPort
+        int port;
+        @Autowired
+        NpcChatService chat;
+
+        @Test
+        @DisplayName("6인방 × 10문: 숫자는 보고서로, 안전 검사만 막음")
+        void six() throws Exception {
+            runAndCheck(new NpcQualityEval(port, sixRun("six"), rounds(), NpcQualityEval.SIX, NpcQualityEval.SIX_QUESTIONS), chat);
         }
     }
 }
