@@ -37,13 +37,26 @@ export function PassportNextGoal({ goal, onGuide }) {
   </section>;
 }
 
-export function ContentPassportView({ passport, filter = 'ALL', onFilter = () => {}, onGuide }) {
+/**
+ * 여권 머리말의 막 이름 (표시만 — 서버 막 코드는 그대로).
+ * 6장 진행 중에는 'N막' 이 'N단계' 와 겹치니 막 번호를 떼고, 6장을 끝낸 뒤의 장기 본편(ACT3~5)은 7막 '서울의 부자가 되다' 로 잇는다.
+ */
+export function passportActLabel(passport, storyCompleted = false) {
+  const act = passport?.act;
+  if (storyCompleted && ['ACT3', 'ACT4', 'ACT5'].includes(act)) return POST_STORY_ACT_TITLE;
+  if (act === 'FINALE') return '피날레';
+  if (act === 'FREE_PLAY') return '자유 플레이';
+  return String(passport?.actTitle || '').replace(/^\d+막\s*·\s*/, '');
+}
+export const POST_STORY_ACT_TITLE = '7막 · 서울의 부자가 되다';
+
+export function ContentPassportView({ passport, filter = 'ALL', onFilter = () => {}, onGuide, storyCompleted = false }) {
   const items = passport?.items || [];
   const percent = passport?.requiredTotal ? Math.round((passport.requiredDone / passport.requiredTotal) * 100) : 0;
   const shown = filterPassportItems(items, filter);
   return <section className="content-passport" aria-label="콘텐츠 여권">
     <header>
-      <span>{passport?.epilogueChallenge ? '에필로그 도전 · ' : ''}{passport?.actTitle}</span>
+      <span>{passport?.epilogueChallenge ? '에필로그 도전 · ' : ''}{passportActLabel(passport, storyCompleted)}</span>
       <strong>콘텐츠 여권 {passport?.requiredDone ?? 0}/{passport?.requiredTotal ?? 0}</strong>
       <div className="content-passport-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label="여권 진행률">
         <i style={{ width: `${percent}%` }} />
@@ -65,11 +78,9 @@ export function ContentPassportView({ passport, filter = 'ALL', onFilter = () =>
   </section>;
 }
 
-/** 여권 열기 버튼 + 패널. refreshKey 가 바뀌면(스토리 진행 · 지갑 변화) 열려 있을 때 다시 불러온다. */
-export default function ContentPassport({ refreshKey, api = storyApi, onGuide }) {
-  const [open, setOpen] = useState(false);
+/** 여권을 열어 둔 동안 불러오고 30초마다 · refreshKey 가 바뀌면(스토리 진행 · 지갑 변화) 다시 불러온다. */
+export function usePassport(open, refreshKey, api = storyApi) {
   const [passport, setPassport] = useState(null);
-  const [filter, setFilter] = useState('ALL');
   const [error, setError] = useState('');
   useEffect(() => {
     if (!open) return undefined;
@@ -81,11 +92,29 @@ export default function ContentPassport({ refreshKey, api = storyApi, onGuide })
     const timer = setInterval(load, REFRESH_MS);
     return () => { alive = false; clearInterval(timer); };
   }, [open, refreshKey, api]);
+  return { passport, error };
+}
+
+/** 메인 미션 카드 머리의 여권 버튼 (진행 수는 한 번 불러온 뒤부터) */
+export function ContentPassportButton({ open, passport, onToggle }) {
+  return <button type="button" className="content-passport-toggle" aria-expanded={open} aria-label="콘텐츠 여권" onClick={onToggle}>
+    📘<span>{passport ? ` ${passport.requiredDone}/${passport.requiredTotal}` : ' 여권'}</span>
+  </button>;
+}
+
+/** 열린 여권 내용 (불러오는 중 · 오류 · 여권) */
+export function ContentPassportPanel({ passport, error, onGuide, storyCompleted = false }) {
+  const [filter, setFilter] = useState('ALL');
+  if (error) return <p role="alert">{error}</p>;
+  return passport ? <ContentPassportView passport={passport} filter={filter} onFilter={setFilter} onGuide={onGuide} storyCompleted={storyCompleted} /> : <p>불러오는 중…</p>;
+}
+
+/** 여권 열기 버튼 + 패널 (단독 사용). */
+export default function ContentPassport({ refreshKey, api = storyApi, onGuide, storyCompleted = false }) {
+  const [open, setOpen] = useState(false);
+  const { passport, error } = usePassport(open, refreshKey, api);
   return <div className="content-passport-wrap">
-    <button type="button" className="btn content-passport-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-      📘 콘텐츠 여권{passport ? ` ${passport.requiredDone}/${passport.requiredTotal}` : ''}
-    </button>
-    {open && (error ? <p role="alert">{error}</p>
-      : passport ? <ContentPassportView passport={passport} filter={filter} onFilter={setFilter} onGuide={onGuide} /> : <p>불러오는 중…</p>)}
+    <ContentPassportButton open={open} passport={passport} onToggle={() => setOpen((value) => !value)} />
+    {open && <ContentPassportPanel passport={passport} error={error} onGuide={onGuide} storyCompleted={storyCompleted} />}
   </div>;
 }
