@@ -158,6 +158,28 @@ class FinalePostgresTest {
     }
 
     @Test
+    void recapCountsLiveRecordsForTheFinaleAnimationWithoutCompleting() {
+        UUID p = player(0);
+        campaign(p, "ACT3");
+        jdbc.update("INSERT INTO main_story_progress(player_id,enrollment_type,status,current_chapter,current_step,completed_at) VALUES (?,'NEW_ACCOUNT','COMPLETED',6,'COMPLETED',now())", p);
+        jdbc.update("INSERT INTO player_place_discoveries(player_id,place_code,discovery_source) VALUES (?,'GWANGHWAMUN','VISIT'),(?,'HONGDAE','VISIT')", p, p);
+        jdbc.update("""
+                INSERT INTO fish_collection(player_id,species_code,first_caught_at,first_catch_id,catch_count,best_cm,last_caught_at)
+                VALUES (?,'MINNOW',now(),gen_random_uuid(),3,7,now()),(?,'ANCHOVY',now(),gen_random_uuid(),2,9,now())
+                """, p, p);
+        income(p, "2026-11-01T10:00:00Z");
+
+        Map<String, Object> recap = tx.execute(s -> finale.recap(p));
+        assertThat(recap).containsEntry("chaptersCleared", 6).containsEntry("placesVisited", 2).containsEntry("fishCaught", 5)
+                .containsEntry("fishSpecies", 2).containsEntry("deliveries", 1).containsEntry("totalEarned", 100);
+        assertThat(recap).doesNotContainKeys("drawnRides", "racesFinished", "cropsSold");
+        // 기록만 읽는다: 본편 완료 · 보상 · 막은 그대로
+        assertThat(tx.execute(s -> finale.view(p)).completed()).isFalse();
+        assertThat(act(p)).isEqualTo("ACT3");
+        assertThat(balance(p)).isZero();
+    }
+
+    @Test
     void activityDaysBackfillFromServerLedgersByKstDate() {
         UUID p = player(0);
         // 같은 한국시간 날짜(11-01)의 두 기록 = 1일, 다음 날 레이스 = 1일, 미완주 레이스는 세지 않는다

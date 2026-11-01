@@ -5,6 +5,8 @@ import { itemsOf } from '../data/catalog.js';
 import ContentPassport from './ContentPassport.jsx';
 import BusinessPanel from './BusinessPanel.jsx';
 import FinalePanel from './FinalePanel.jsx';
+import { finaleEnding } from '../game/finaleEnding.js';
+import { playsFinaleAfter } from '../game/finaleReel.js';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '경복궁 한 바퀴 안내 보기',
@@ -76,7 +78,7 @@ export default function MainStoryCard({ engine }) {
   const label = snapshot.currentStep === 'TRY_FISHING' && mainStory.fishCaught ? '노량진으로 길 안내'
     : snapshot.currentStep === 'PLACE_FIRST_FURNITURE' ? (atHome ? '가구 배치하기' : hasFurniture ? '우리 집 가기' : GUIDE_LABEL.PLACE_FIRST_FURNITURE) : GUIDE_LABEL[snapshot.currentStep];
   return <>
-    {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => mainStory.acknowledgeCompletion()} />}
+    {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => acknowledgeAndMaybeFinale(snapshot.celebration.chapter)} />}
     {!covered && <aside className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
     <div className="main-story-card-head">
       <div className="main-story-card-summary">
@@ -125,6 +127,7 @@ export default function MainStoryCard({ engine }) {
     {snapshot.status === 'COMPLETED' && <div className="main-story-unlocks">
       <span>🔓 비밀 창작 작업실</span><span>🎤 데모데이 참가 가능</span>
       <button type="button" className="btn green" onClick={() => engine?.openGarage?.('create')}>작업실 열기</button>
+      <button type="button" className="btn" onClick={() => { setCollapsed(true); void finaleEnding.replay(); }}>🎬 피날레 다시 보기</button>
     </div>}
     <ContentPassport refreshKey={`${snapshot.status}:${snapshot.currentStep}:${snapshot.completedSteps?.length || 0}:${snapshot.coinBalance}`}
       onGuide={(kind) => { setCollapsed(true); void engine?.guideMainStoryJob?.(kind); }} />
@@ -136,6 +139,13 @@ export default function MainStoryCard({ engine }) {
     </div>}
     </aside>}
   </>;
+}
+
+/** 장 끝 폰 보고 확인. 마지막 장(6장)을 확인하면 피날레 5초 애니메이션을 튼다 (1101 #22) */
+export async function acknowledgeAndMaybeFinale(chapter, story = mainStory, finale = finaleEnding) {
+  const result = await story.acknowledgeCompletion();
+  if (playsFinaleAfter(chapter)) void finale.playStory();
+  return result;
 }
 
 export function PhaseCelebration({ celebration, onClose }) {
