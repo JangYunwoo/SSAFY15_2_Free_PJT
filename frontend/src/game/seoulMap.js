@@ -824,6 +824,28 @@ export class SeoulMap {
       const nIn = Math.min(...ks.map((k) => (P(k)[0] - cx) * nx + (P(k)[1] - cz) * nz)); // 가장 안쪽 (강변도로 쪽)
       return { id: p.id, name: p.name, style: p.style, cx, cz, ux, uz, nx, nz, D, nIn, u0: Math.min(...us), u1: Math.max(...us), tiles: ks };
     });
+    // pave (hanParks.js): 공원 둘레 강변 띠 (강변도로 ~ 물가 · 공원 밖 잔디 · 모래 · 자전거길) 도 보도블럭 — 공원 가운데에서 남북 12칸 안 · x 범위 안
+    HAN_PARKS.forEach((p) => {
+      if (!p.pave) return;
+      const [x0, x1] = p.pave;
+      this.each(x0, x1, p.z - 12, p.z + 12, (k, x, z) => {
+        if (!this.isLand(k) || this.zone[k] !== ZN.NONE || this.express[k] || this.tile[k] === T.ROAD) return; // 차도 등급(roadClass)은 이 뒤에 정해짐
+        if (this.tile[k] !== T.GRASS && this.tile[k] !== T.SAND && this.tile[k] !== T.PATH) return;
+        const d = this.dHan[k];
+        if (d >= 1 && d < hanRoadDist(x, z)) { this.tile[k] = T.PLAZA; this.paved ||= new Uint8Array(NX * NZ); this.paved[k] = 1; }
+      });
+      // 강변 띠는 1칸 폭이라 땅 그림의 부드러운 섞기에 묻힘 → 칸 그대로 보도블록으로 덮어 칠함 (world.buildGround groundOverrides)
+      //  범위 안 공원 보도블록 칸(좁은 끝이 잔디로 섞이던 곳) · 다리 고가 밑 칸(차도 칸이라 밑이 잔디로 그려지던 곳)도 같이
+      (this.groundOverrides ||= []).push({ x0, x1: x1 + 1, z0: p.z - 12, z1: p.z + 13, kind: (x, z, orig) => {
+        const [tx, tz] = this.t(x, z);
+        if (!this.inb(tx, tz)) return orig;
+        const k = this.i(tx, tz), paveAt = (q) => this.paved?.[q] || (this.zone[q] === ZN.PARK && this.tile[q] === T.PLAZA);
+        if (paveAt(k) || (this.viaduct?.[k] && this.dHan[k] >= 1 && this.dHan[k] < hanRoadDist(x, z))) return 'plaza';
+        // 보도블록에서 두 칸 안 차도 칸 (강 쪽 절반만 · 건너편 잔디 쪽은 그대로): 곡선 차도가 덮지 않는 칸 귀퉁이가 잔디 계단으로 남지 않게 밑바닥도 보도블록 (차도는 그 위에 그대로 그림)
+        if (this.tile[k] === T.ROAD && this.dHan[k] <= hanRoadDist(x, z)) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (this.inb(tx + dx, tz + dz) && paveAt(this.i(tx + dx, tz + dz))) return 'plaza';
+        return orig;
+      } });
+    });
     // 뚝섬: 공원 둘레 5칸 안 옛 강둑 모래(공원 밖 · 강변북로 옆)도 잔디로 (정리 안 된 흙 띠가 정원 옆에 남지 않게)
     for (const f of this.hanParkFrames) {
       if (f?.style !== 'ttukseom') continue;
@@ -837,7 +859,7 @@ export class SeoulMap {
         const d = this.dHan[k], x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ, u = (x - f.cx) * f.ux + (z - f.cz) * f.uz;
         if (this.tile[k] !== T.GRASS && this.tile[k] !== T.SAND && this.tile[k] !== T.PATH) continue;
         if (f.style === 'terrace') { if (d <= 3) this.tile[k] = T.PLAZA; continue; }           // 물가 곡선 계단 · 산책 광장
-        if (f.style === 'amphi') { if (d <= 2 || (Math.abs(u) <= 5 && d <= 6)) this.tile[k] = T.PLAZA; continue; } // 반원 계단 광장 + 물가 광장
+        if (f.style === 'amphi') { this.tile[k] = T.PLAZA; continue; } // 반원 계단 광장 · 강변도로 앞까지 모두 보도블럭 (잔디 없음)
         if (f.style === 'ttukseom') { if (this.tile[k] === T.SAND) this.tile[k] = T.GRASS; continue; } // 잔디 띠 정원 (뚝섬 · 옛 강둑 모래도 잔디 · 모양은 hanParkScene)
         if (f.style === 'poplar') { if (this.tile[k] === T.PATH) this.tile[k] = T.GRASS; continue; } // 탁 트인 잔디밭 (자전거길·산책로 포장 없음)
         if (f.style === 'nanji' || f.style === 'meadow') { if (this.tile[k] === T.PATH || this.tile[k] === T.SAND) this.tile[k] = T.GRASS; continue; } // 난지(물놀이장·풀밭·흙길) · 강서(긴 풀밭) 바닥은 다 잔디 (보도블록·모래 없음 · 모양은 hanParkScene)
