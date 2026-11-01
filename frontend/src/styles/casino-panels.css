@@ -340,3 +340,9 @@ dialog.casino-tutorial.casino-enamel-ui::backdrop {
   .casino-enamel-ui .casino-tutorial-bottom { flex-wrap: wrap; }
   .casino-enamel-ui .casino-tutorial-text { padding: 24px 20px 38px; }
 }
+
+/* 13번 6장: 기대값 안내 · 오늘 순손익 · 하루 손실 한도 */
+.casino-enamel-ui .casino-exchange-safety { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); font-size: 13px; line-height: 1.45; color: #e8dcc0; }
+.casino-enamel-ui .casino-exchange-safety p { margin: 0; }
+.casino-enamel-ui .casino-exchange-safety p + p { margin-top: 4px; }
+.casino-enamel-ui .casino-exchange-safety .error { color: #ffbbb6; font-weight: 600; }

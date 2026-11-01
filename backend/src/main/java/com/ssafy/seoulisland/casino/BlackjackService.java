@@ -28,6 +28,8 @@ import com.ssafy.seoulisland.casino.lounge.LoungeService;
 @Service
 public class BlackjackService {
     private static final int MAX_PLAYERS = 6;
+    /** 한 판 베팅 한도 (13번 6장 · 9-3). 판의 화폐 단위(칩, 옛 판은 냥)로 10~500. 더블은 이 판 베팅만큼 한 번 더. */
+    public static final long MIN_WAGER = 10, MAX_WAGER = 500;
     private static final SecureRandom RANDOM = new SecureRandom();
     private final JdbcClient db;
     private final BusinessOperations operations;
@@ -47,6 +49,10 @@ public class BlackjackService {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void drain(RoomDrain value) { drain = value; }
+
+    private CasinoDailyLossCap lossCap;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void lossCap(CasinoDailyLossCap value) { lossCap = value; }
 
     private List<Map<String, Object>> rows(String sql, Object... args) {
         return db.sql(sql).params(args).query(new ColumnMapRowMapper()).list();
@@ -225,6 +231,8 @@ public class BlackjackService {
         result.put("dealerCardCount", dealer.size());
         result.put("dealerTotal", complete && !dealer.isEmpty() ? BlackjackRules.value(dealer) : null);
         result.put("currency", currency(round).name());
+        result.put("minWager", MIN_WAGER);
+        result.put("maxWager", MAX_WAGER);
         result.put("coinBalance", balance(viewer, Currency.COIN));
         result.put("chipBalance", db.sql("SELECT balance FROM casino_lounge_wallets WHERE player_id=?")
                 .param(viewer).query(Long.class).optional().orElse(0L));
@@ -411,8 +419,9 @@ public class BlackjackService {
 
     private void bet(UUID player, UUID roomId, Long amount, String key, String phase) {
         if (!"BETTING".equals(phase)) throw conflict("지금은 베팅할 수 없어요.");
-        if (amount == null || amount < 1 || amount > Long.MAX_VALUE / 5)
-            throw new ApiProblem(400, "BLACKJACK_INVALID_WAGER", "베팅 금액을 확인해 주세요.");
+        if (amount == null || amount < MIN_WAGER || amount > MAX_WAGER)
+            throw new ApiProblem(400, "BLACKJACK_INVALID_WAGER", "베팅은 한 판 " + MIN_WAGER + "~" + MAX_WAGER + " 사이로 해 주세요.",
+                    Map.of("minWager", MIN_WAGER, "maxWager", MAX_WAGER));
         if (key == null || key.isBlank()) throw new ApiProblem(400, "INVALID_IDEMPOTENCY_KEY", "베팅 요청 키가 필요해요.");
         Map<String, Object> round = latest(roomId);
         UUID roundId = id(round, "id");
@@ -428,6 +437,7 @@ public class BlackjackService {
                 throw conflict("이번 판에는 이미 베팅했어요.");
             long balance = balance(player, currency);
             if (balance < amount) throw insufficient(currency, false);
+            if (currency == Currency.COIN && lossCap != null) lossCap.requireRoom(player, amount, java.time.Instant.now());
             if (balance > Long.MAX_VALUE - 3 * amount)
                 throw new ApiProblem(400, "BLACKJACK_INVALID_WAGER", "당첨금이 잔액 저장 범위를 넘지 않게 베팅해 주세요.");
             long after = changeFunds(player, roundId, operation, currency, "BLACKJACK_BET", -amount);
@@ -492,6 +502,7 @@ public class BlackjackService {
             operations.execute(player, "BLACKJACK_DOUBLE", key, id(round, "id") + ":" + wager, 200, operation -> {
                 long balance = balance(player, currency);
                 if (balance < wager) throw insufficient(currency, true);
+                if (currency == Currency.COIN && lossCap != null) lossCap.requireRoom(player, wager, java.time.Instant.now());
                 long after = changeFunds(player, id(round, "id"), operation, currency, "BLACKJACK_DOUBLE", -wager);
                 db.sql("UPDATE casino_blackjack_round_players SET wager=wager*2 WHERE round_id=? AND player_id=?")
                         .params(id(round, "id"), player).update();

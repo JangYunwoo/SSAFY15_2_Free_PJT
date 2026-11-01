@@ -85,8 +85,10 @@ class BlackjackServiceTest {
         PlayerPrincipal me = player();
         blackjack.create(me, "칩 테스트", null);
         blackjack.action(me, "start", null, null);
-        assertThatThrownBy(() -> blackjack.action(me, "bet", 1001L, "too-much"))
+        db.update("UPDATE casino_lounge_wallets SET balance=50 WHERE player_id=?", me.playerId());
+        assertThatThrownBy(() -> blackjack.action(me, "bet", 100L, "too-much"))
                 .isInstanceOf(ApiProblem.class).hasMessageContaining("칩이 모자랍니다");
+        db.update("UPDATE casino_lounge_wallets SET balance=1000 WHERE player_id=?", me.playerId());
         assertThat(db.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?", Long.class, me.playerId())).isEqualTo(1000L);
         String key = "bet-" + UUID.randomUUID();
         blackjack.action(me, "bet", 100L, key);
@@ -331,6 +333,8 @@ class BlackjackServiceTest {
         PlayerPrincipal me=player();
         blackjack.create(me, "동시 환전", null);
         blackjack.action(me, "start", null, null);
+        // 되팔 수 있는 칩은 냥으로 산 칩까지 (CASINO_CASHOUT_GUARD) — 무료 라운지 칩은 되팔지 못한다
+        cashier.exchange(me, new CasinoChipService.ExchangeRequest("BUY",10), "concurrent-exchange-buy");
         var playerLocked=new java.util.concurrent.CountDownLatch(1);
         var releaseExchange=new java.util.concurrent.CountDownLatch(1);
         var exchangePid=new java.util.concurrent.atomic.AtomicInteger();
@@ -362,8 +366,8 @@ class BlackjackServiceTest {
                 releaseExchange.countDown();
                 exchange.get(10,java.util.concurrent.TimeUnit.SECONDS);
                 bet.get(10,java.util.concurrent.TimeUnit.SECONDS);
-                assertThat(db.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?",Long.class,me.playerId())).isEqualTo(890L);
-                assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?",Long.class,me.playerId())).isGreaterThan(1000L);
+                assertThat(db.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?",Long.class,me.playerId())).isEqualTo(900L);
+                assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?",Long.class,me.playerId())).isEqualTo(1000L);
                 assertThat(blackjack.state(me).get("myWager")).isEqualTo(100L);
             } finally { releaseExchange.countDown(); }
         }

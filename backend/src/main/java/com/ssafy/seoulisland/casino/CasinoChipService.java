@@ -1,5 +1,7 @@
 package com.ssafy.seoulisland.casino;
 
+import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -25,9 +27,12 @@ public class CasinoChipService {
     private final FarmInventory inventory;
     private final Island island;
     private final CasinoWallet wallet;
+    private final CasinoDailyLossCap lossCap;
 
-    public CasinoChipService(JdbcClient db, BusinessOperations operations, FarmInventory inventory, Island island) {
+    public CasinoChipService(JdbcClient db, BusinessOperations operations, FarmInventory inventory, Island island,
+            CasinoDailyLossCap lossCap) {
         this.db = db;
+        this.lossCap = lossCap;
         this.wallet = new CasinoWallet(db);
         this.operations = operations;
         this.inventory = inventory;
@@ -40,7 +45,12 @@ public class CasinoChipService {
     public Map<String, Object> balance(PlayerPrincipal me) {
         requireCasino(me);
         UUID player = player(me, false);
-        return Map.of("coinBalance", coins(player), "chipBalance", chips(player), "nyangPerChip", NYANG_PER_CHIP);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("coinBalance", coins(player));
+        out.put("chipBalance", chips(player));
+        out.put("nyangPerChip", NYANG_PER_CHIP);
+        out.put("dailyLoss", lossCap.view(player, Instant.now()));
+        return out;
     }
 
     @Transactional
@@ -64,9 +74,12 @@ public class CasinoChipService {
                                 .param(player).query(Long.class).single();
                         if ((long) held + quantity + pendingPayout > Integer.MAX_VALUE)
                             throw new ApiProblem(422, "CHIP_LIMIT", "가방에 더 많은 칩을 보관할 수 없어요.");
+                        lossCap.requireRoom(player, amount, Instant.now());
                         balance = inventory.debit(player, amount, "CASINO_CHIP_BUY", operation, operation);
                         after = wallet.change(player, quantity, "CASINO_CHIP_BUY", operation);
                     } else {
+                        if (held < quantity) throw new ApiProblem(422, "INSUFFICIENT_CHIP", "카지노 칩이 모자라요.");
+                        lossCap.requireCashable(player, quantity);
                         after = wallet.change(player, -quantity, "CASINO_CHIP_SELL", operation);
                         balance = inventory.credit(player, amount, "CASINO_CHIP_SELL", operation, operation);
                     }
