@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { storyApi } from '../api/storyApi.js';
 import { finaleEnding } from '../game/finaleEnding.js';
 
-// 5막 '서울의 부자가 되다' 최종 자격 (2번작업 8단계): 조건 7개의 지금 값 · 목표 · 막힌 이유. 판정과 보상은 서버가 한다.
+// 7막 '서울의 부자가 되다' 최종 자격 (서버 막 코드 ACT5 · 6장 다음이라 화면은 7막) (2번작업 8단계): 조건 7개의 지금 값 · 목표 · 막힌 이유. 판정과 보상은 서버가 한다.
 // 모든 게임 최고 숙련은 게임별 레벨 목록(qualification.masteries)을 접어서 보여 준다.
 const amount = (c) => `${Number(c.current || 0).toLocaleString()}/${Number(c.target || 0).toLocaleString()}${c.unit === 'Lv' ? '' : c.unit}`;
 
@@ -32,8 +32,8 @@ export function FinalePanelView({ data, busy = false, onComplete = () => {}, onR
   </section>;
   if (!q?.eligibleAct) return null;
   const done = q.conditions.filter((c) => c.met).length;
-  return <section className="finale-panel" aria-label="5막 최종 조건">
-    <header><strong>🌃 5막 · 서울의 부자가 되다</strong><small>최종 조건 {done}/{q.conditions.length}</small></header>
+  return <section className="finale-panel" aria-label="7막 최종 조건">
+    <header><strong>🌃 7막 · 서울의 부자가 되다</strong><small>최종 조건 {done}/{q.conditions.length}</small></header>
     <ul>
       {q.conditions.map((c) => <li key={c.code} className={c.met ? 'met' : 'todo'}>
         <span aria-hidden="true">{c.met ? '✅' : '⬜'}</span>
@@ -49,14 +49,14 @@ export function FinalePanelView({ data, busy = false, onComplete = () => {}, onR
   </section>;
 }
 
-/** 5막 패널. refreshKey 가 바뀌면 다시 판정한다 (서버가 조건을 채우면 FINALE 로 즉시 갱신). */
-export default function FinalePanel({ refreshKey, api = storyApi }) {
+/** 최종 자격 불러오기 · 본편 완료. enabled 가 꺼져 있으면 부르지 않는다. refreshKey 가 바뀌면 다시 판정한다 (서버가 조건을 채우면 FINALE 로 즉시 갱신). */
+export function useFinale(enabled, refreshKey, api = storyApi) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const load = useCallback(() => api.finale().then((view) => { setData(view); finaleEnding.sync(view); })
     .catch(() => setMessage('최종 조건을 불러오지 못했어요.')), [api]);
-  useEffect(() => { void load(); }, [load, refreshKey]);
+  useEffect(() => { if (enabled) void load(); }, [enabled, load, refreshKey]);
   const complete = async () => {
     setBusy(true);
     setMessage('');
@@ -72,8 +72,14 @@ export default function FinalePanel({ refreshKey, api = storyApi }) {
       setBusy(false);
     }
   };
+  return { data, busy, message, complete, replay: () => finaleEnding.play(data?.ending) };
+}
+
+/** 7막 패널 (단독 사용). */
+export default function FinalePanel({ refreshKey, api = storyApi }) {
+  const { data, busy, message, complete, replay } = useFinale(true, refreshKey, api);
   return <div className="finale-panel-wrap">
-    <FinalePanelView data={data} busy={busy} onComplete={complete} onReplay={() => finaleEnding.play(data?.ending)} />
+    <FinalePanelView data={data} busy={busy} onComplete={complete} onReplay={replay} />
     {message && <p role="status">{message}</p>}
   </div>;
 }

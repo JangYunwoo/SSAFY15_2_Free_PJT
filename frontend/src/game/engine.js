@@ -88,6 +88,8 @@ import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, BORI, EMOTION_ICON,
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
+import { storyApi } from '../api/storyApi.js';
+import { passportMapMarks, passportGuideLocked } from './passportMarks.js';
 import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapGuideCorners, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from './gyeongbokLap.js';
 import { storyProfile } from './storyReunion.js';
 import { createLicenseTestRun } from './licenseTestRun.js';
@@ -3390,9 +3392,28 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     mini.storyMission = mainStory.minigameMission(it.game, playedGames.ids);
     transition(() => setMode('mini'));
   }
-  async function guideMainStoryJob(kind) {
-    if (kind?.startsWith('farm_')) { guideFarmStep(kind); return; }
-    if (mode !== 'world' || !player) return;
+  // 콘텐츠 여권: 해금됐지만 아직 안 한 칸을 지도에 (passportMarks.js) · 6장을 끝낸 뒤(여권이 열린 뒤)만 불러온다
+  const passportMap = { data: null, marks: [], loadedAt: -Infinity, markedAt: -Infinity, loading: false };
+  function refreshPassportMap(force = false) {
+    const now = performance.now();
+    if (!save.authenticated || mainStory.snapshot?.status !== 'COMPLETED') { passportMap.data = null; passportMap.marks = []; return; }
+    if (passportMap.loading || now - passportMap.loadedAt < (force ? 3000 : 60000)) return;
+    passportMap.loading = true; passportMap.loadedAt = now;
+    storyApi.passport().then((data) => { passportMap.data = data; passportMap.markedAt = -Infinity; })
+      .catch(() => {}).finally(() => { passportMap.loading = false; });
+  }
+  mainStory.subscribe(() => refreshPassportMap(true));
+  function currentPassportMarks() {
+    refreshPassportMap();
+    const now = performance.now();
+    if (player && now - passportMap.markedAt > 2000) { // 선착장처럼 지금 자리 기준인 목적지가 있어 가끔 다시 계산
+      passportMap.markedAt = now;
+      passportMap.marks = passportMapMarks(passportMap.data, { resolve: mainStoryJobTarget, locked: (guide) => passportGuideLocked(guide, (game) => mainStory.tierLock(game)) });
+    }
+    return passportMap.marks;
+  }
+  // 길 안내 종류 → 목적지 (지금 자리 기준 · 바로 알 수 있는 것만). 메인 미션 길 안내와 여권 지도 표시가 같이 쓴다
+  function mainStoryJobTarget(kind) {
     let target = null;
     if (kind === 'delivery') {
       target = world.interactables.find((it) => it.kind === 'quest' && (it.questCode === 'FRUIT_DELIVERY_001' || it.questCodes?.includes('FRUIT_DELIVERY_001')));
@@ -3400,9 +3421,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const station = world.stations.find((s) => s.id === 'cityhall');
       target = station ? { x: station.exit[0], z: station.exit[1] } : null;
     } else if (kind === 'minigame') {
-      if (playedGames.owner !== save.playerId) await loadPlayedGames();
       target = storyMinigamePick();
-      if (!target) { toggleMap(); toast('아직 안 해 본 카메라 미니게임을 지도의 노란 별 ⭐ 에서 찾아 주세요 (흐린 별은 이미 해 본 게임)'); return; }
     } else if (kind?.startsWith('game:')) {
       // 콘텐츠 여권 다음 목표: 그 게임 입구 (입구가 지도에만 있으면 아래에서 지도를 연다)
       target = world.interactables.find((it) => it.kind === 'minigame' && it.game === kind.slice(5));
@@ -3421,7 +3440,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       target = world.interactables.find((it) => it.kind === 'marketBooth' && it.booth === 'vegetable')
         || world.interactables.find((it) => it.kind === 'marketBooth' && ['fruit', 'vegetable'].includes(it.booth));
     } else if (kind === 'farming') {
-      await walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
       target = world.interactables.filter((it) => it.kind === 'watertaxi' && it.pier !== 'farm')
         .sort((a, b) => Math.hypot(a.x - player.position.x, a.z - player.position.z) - Math.hypot(b.x - player.position.x, b.z - player.position.z))[0];
     } else if (kind === 'casino') {
@@ -3443,6 +3461,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (kind === 'bank') {
       target = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'bank');
     }
+    return target || null;
+  }
+  async function guideMainStoryJob(kind) {
+    if (kind?.startsWith('farm_')) { guideFarmStep(kind); return; }
+    if (mode !== 'world' || !player) return;
+    if (kind === 'minigame' && playedGames.owner !== save.playerId) await loadPlayedGames();
+    if (kind === 'farming') await walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
+    const target = mainStoryJobTarget(kind);
+    if (!target && kind === 'minigame') { toggleMap(); toast('아직 안 해 본 카메라 미니게임을 지도의 노란 별 ⭐ 에서 찾아 주세요 (흐린 별은 이미 해 본 게임)'); return; }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
     const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' || kind?.startsWith('game:') ? minigameName(target)
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
@@ -3814,6 +3841,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.fillStyle = g.nightOnly ? '#a99cff' : '#3cb46e'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.moveTo(x, y - r); mctx.lineTo(x + r, y); mctx.lineTo(x, y + r); mctx.lineTo(x - r, y); mctx.closePath(); mctx.fill(); mctx.stroke();
       if (showNames) label(g.label, x, y - r - 4 * labelUnit, '#22744a', { priority: 3 });
+    }
+    // 콘텐츠 여권 남은 칸 (파란 책 표시 · 큰 지도에선 이름)
+    for (const g of currentPassportMarks()) {
+      const x = sx(g.x), y = sy(g.z), r = (big ? 7 : 5) * dpr;
+      if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      mctx.fillStyle = '#3f6fd8'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
+      mctx.beginPath(); mctx.roundRect(x - r, y - r * 0.8, r * 2, r * 1.6, r * 0.35); mctx.fill(); mctx.stroke();
+      mctx.strokeStyle = '#fff'; mctx.lineWidth = 1 * dpr; mctx.beginPath(); mctx.moveTo(x, y - r * 0.6); mctx.lineTo(x, y + r * 0.6); mctx.stroke();
+      if (big) label(`📘 ${g.label}`, x, y - r - 6 * labelUnit, '#2a4fa8', { priority: 3 });
     }
     // 다른 주민들: 친구는 민트색 이중 표식과 이름으로 작은 지도에서도 바로 구분한다.
     for (const o of others.dots()) {

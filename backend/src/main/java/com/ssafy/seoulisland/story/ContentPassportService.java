@@ -88,8 +88,9 @@ public class ContentPassportService {
         this.gates = gates;
     }
 
+    /** guide: 길 안내 종류 (GUIDES · 지도에 아직 안 한 칸 표시용, 없으면 null) */
     public record Item(String code, String area, String areaTitle, String title, String objective, boolean required,
-            boolean done, Instant completedAt, String evidenceType) {}
+            boolean done, Instant completedAt, String evidenceType, String guide) {}
 
     public record ActView(String code, String title, String goal, String status, boolean planned) {}
 
@@ -115,7 +116,8 @@ public class ContentPassportService {
                     Timestamp at = rs.getTimestamp(6);
                     return new Item(rs.getString(1), rs.getString(2), AREA_TITLES.getOrDefault(rs.getString(2), rs.getString(2)),
                             rs.getString(3), rs.getString(4), rs.getBoolean(5), at != null,
-                            at == null ? null : at.toInstant(), rs.getString(7));
+                            at == null ? null : at.toInstant(), rs.getString(7),
+                            GUIDES.getOrDefault(rs.getString(1), new Guide(null, null)).guide());
                 }).list();
         int total = (int) items.stream().filter(Item::required).count();
         int done = (int) items.stream().filter(i -> i.required() && i.done()).count();
