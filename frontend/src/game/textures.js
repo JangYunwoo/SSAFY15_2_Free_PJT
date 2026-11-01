@@ -45,6 +45,7 @@ export const GROUND = {
   sand: '#f2cf86', sandDk: '#e0b35e',
   path: '#e4b273', pathDk: '#cd9550',
   soil: '#b8733f', soilDk: '#965730',
+  brickGray: '#d5d4d0', // 밝은 회색 벽돌 바닥 (반포한강공원 · 무늬는 셰이더 groundDetail.brick)
   plaza: '#ecdabb', plazaLine: 'rgba(140,100,62,0.24)', // 보도블록: 연한 돌 바닥 + 옅은 줄눈 (예전 분홍 체크무늬는 뺌)
   plazaDark: '#d2bd98', // 같은 보도블록 진한 색 (차로 표시)
   road: '#d6c1a2', roadDk: '#bba383',
@@ -209,7 +210,7 @@ export function giwaTexture() {
 //  땅 그림은 한 칸에 8px뿐이라 돌 하나하나를 못 그려서, 256px 무늬를 세계 좌표로 반복해 셰이더에서 곱함
 //  pave: 광장 보도블록 · cobble: 길 자갈돌 → 흑백 곱하기 값 (128 = 그대로, 셰이더에서 ×2)
 //  grass: 잔디 결 · 떨어진 잎 → 색 + 덮는 정도(알파)
-export const DETAIL_SPAN = { pave: 3, cobble: 3, grass: 4 }; // 무늬 한 장이 덮는 세계 크기
+export const DETAIL_SPAN = { pave: 3, cobble: 3, grass: 4, brick: 2 }; // 무늬 한 장이 덮는 세계 크기
 let DETAIL = null;
 export function groundDetail() {
   if (DETAIL) return DETAIL;
@@ -239,6 +240,14 @@ export function groundDetail() {
       for (let row = 0; row < S / 16; row++) for (let col = 0; col < S / 32; col++) {
         const x = col * 32 + (row % 2) * 16 + 1, y = row * 16 + 1;
         stone(g, x, y, 30, 14, 3, 0.96 + r() * 0.1);
+      }
+    }),
+    // 밝은 회색 벽돌 (반포한강공원 · 도시 공원): 엇갈려 쌓은 벽돌 64×32px = 0.5×0.25칸 · 줄눈이 또렷하게
+    brick: make((g) => {
+      g.fillStyle = gray(0.72); g.fillRect(0, 0, S, S);
+      for (let row = 0; row < S / 32; row++) for (let col = -1; col < S / 64; col++) {
+        const x = col * 64 + (row % 2) * 32 + 2, y = row * 32 + 2;
+        stone(g, x, y, 60, 28, 2.5, 0.95 + r() * 0.1);
       }
     }),
     // 길: 크기가 조금씩 다른 둥근 자갈돌

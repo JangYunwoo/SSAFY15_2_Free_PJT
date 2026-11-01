@@ -15,6 +15,7 @@ import { gardenShapes } from './roseGarden.js';
 import { HAN_PARKS } from './hanParks.js';
 import { flower } from './changpowonScene.js';
 import { visibleTerrain } from './terrainSurface.js';
+import { cityCorner } from './hanParkCityCorner.js';
 
 const STONE = '#e3ddd1', STONE_DK = '#cfc7b8', CONC = '#d8d6d0', WOOD = '#b98a5a', WOOD_DK = '#8a5f38', POLE = '#4c5560';
 const BED = [['#f39a4c', '#d4572a'], ['#f6ad62', '#e06a30'], ['#a8232c', '#6e1018'], ['#b8312f', '#7a1a1c']]; // 뚝섬 꽃밭 아네모네 [꽃잎, 안쪽 고리] (주황 · 짙은 빨강)
@@ -94,7 +95,8 @@ const STYLES = {
   },
   // 반포: 강가 가운데 둥근 무대 광장 + 안쪽으로 올라가는 반원 계단 여섯 단 (강을 바라봄)
   //  반원의 평평한 쪽은 무대 근처 물가(가운데 ±6칸 물가 칸이 늘어선 방향)와 나란히 (공원 전체 틀 n 은 물가와 10° 쯤 비스듬했음)
-  amphi({ f, M, tiles, at, face: face0 }) {
+  //  바닥은 밝은 회색 벽돌 (hanParks paveKind) · 계단 · 무대도 회색 돌 · 계단 옆 강변도로 쪽에 도시 공원 쉼터 코너 (hanParkCityCorner.js)
+  amphi({ world, m, f, M, tiles, at, face: face0, deco }) {
     const edge = tiles.filter((t) => t.d === 1 && Math.abs(t.u) < 2);
     const [ax, az] = edge.length ? [edge.reduce((s, t) => s + t.x, 0) / edge.length, edge.reduce((s, t) => s + t.z, 0) / edge.length] : at(0, f.D / 2);
     const shore = tiles.filter((t) => t.d === 1 && Math.abs(t.u) < 6);
@@ -107,15 +109,16 @@ const STYLES = {
     }
     const face = shore.length >= 3 ? Math.atan2(nx, nz) : face0;
     const [cx, cz] = [ax - nx * 1.8, az - nz * 1.8];
-    M.cyl(1.5, 1.5, 0.03, '#b9b2a6', cx, 0.015, cz, 28); M.cyl(1.0, 1.0, 0.035, '#a59e92', cx, 0.02, cz, 28);
+    M.cyl(1.5, 1.5, 0.03, '#b7b6b1', cx, 0.015, cz, 28); M.cyl(1.0, 1.0, 0.035, '#a3a29d', cx, 0.02, cz, 28);
     for (let i = 0; i < 6; i++) {
       const R = 2.0 + i * 0.55, h = 0.04 + i * 0.035, n = Math.ceil(R * 5);
       for (let j = 0; j <= n; j++) {
         const a = -Math.PI / 2 + (Math.PI * j) / n, dir = face + Math.PI + a; // 강 반대쪽 반원
         const x = cx + Math.sin(dir) * R, z = cz + Math.cos(dir) * R;
-        M.box((Math.PI * R) / n + 0.04, h, 0.5, i % 2 ? STONE : STONE_DK, x, h / 2, z, dir);
+        M.box((Math.PI * R) / n + 0.04, h, 0.5, i % 2 ? '#d9d8d4' : '#c4c3bf', x, h / 2, z, dir);
       }
     }
+    cityCorner({ world, m, M, tiles, deco, cx, cz, nx, nz, R: 2.0 + 5 * 0.55 });
   },
   // 잠실: 물놀이장 (넓은 얕은 물 + 둥근 아기 풀 · 하얀 테두리 · 파란 바닥) + 파라솔 줄 · 선베드
   pool({ world, f, M, deco, r, tiles }) {

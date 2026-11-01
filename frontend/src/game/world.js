@@ -160,25 +160,28 @@ const LAMP_DIM = new THREE.Color('#ffe7a8'), LAMP_LIT = new THREE.Color('#fff4d0
 // 땅 그림의 알파에 바닥 종류를 담아 둠 (0.5 넘으면 다 보임 · 셰이더가 종류별 디테일을 고름)
 //  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255 · 선로 녹지 띠·연석 240 (셰이더 디테일 없이 매끈하게)
 //  시멘트 차도 245: 셰이더 디테일(보도블록·자갈·잔디) 없이 줄눈 무늬 그대로
-const KIND_ALPHA = { city: 200, plaza: 200, plazaDark: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255, strip: 240 };
+//  밝은 회색 벽돌 236: 길(0.84~0.92) · 무늬 없음(240) 사이 띠 → 셰이더가 벽돌 무늬 (groundDetail.brick · 반포한강공원)
+const KIND_ALPHA = { city: 200, plaza: 200, plazaDark: 200, path: 220, brickGray: 236, sand: 240, soil: 240, forest: 255, grass: 255, strip: 240 };
 const STRIP_GREEN = [0x68, 0xb9, 0x47], STRIP_CURB_RGB = [0xe3, 0xde, 0xd3]; // 녹지 띠 (잔디 바탕색) · 연석 (차도 연석과 같은 크림색)
 function groundDetailMat(m) {
   const D = groundDetail(), base = m.onBeforeCompile;
   m.onBeforeCompile = (sh) => {
     base(sh);
-    sh.uniforms.gPave = { value: D.pave }; sh.uniforms.gCobble = { value: D.cobble }; sh.uniforms.gGrass = { value: D.grass };
+    sh.uniforms.gPave = { value: D.pave }; sh.uniforms.gCobble = { value: D.cobble }; sh.uniforms.gGrass = { value: D.grass }; sh.uniforms.gBrick = { value: D.brick };
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D gPave; uniform sampler2D gCobble; uniform sampler2D gGrass;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D gPave; uniform sampler2D gCobble; uniform sampler2D gGrass; uniform sampler2D gBrick;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         {
           float gk = diffuseColor.a;
           float wPlaza = 1.0 - smoothstep(0.80, 0.84, gk);
           float wPath = smoothstep(0.80, 0.84, gk) * (1.0 - smoothstep(0.88, 0.92, gk));
           float wGrass = smoothstep(0.96, 0.99, gk);
+          float wBrick = smoothstep(0.912, 0.918, gk) * (1.0 - smoothstep(0.932, 0.938, gk));
           vec2 wp = vStW.xz;
           float pv = texture2D(gPave, wp / ${DETAIL_SPAN.pave.toFixed(1)}).r * 2.0;
           float cb = texture2D(gCobble, wp / ${DETAIL_SPAN.cobble.toFixed(1)}).r * 2.0;
-          diffuseColor.rgb *= mix(1.0, pv, wPlaza) * mix(1.0, cb, wPath);
+          float bk = texture2D(gBrick, wp / ${DETAIL_SPAN.brick.toFixed(1)}).r * 2.0;
+          diffuseColor.rgb *= mix(1.0, pv, wPlaza) * mix(1.0, cb, wPath) * mix(1.0, bk, wBrick);
           vec4 gd = texture2D(gGrass, wp / ${DETAIL_SPAN.grass.toFixed(1)});
           diffuseColor.rgb = mix(diffuseColor.rgb, gd.rgb, gd.a * wGrass);
           diffuseColor.a = gk > 0.5 ? 1.0 : 0.0;
@@ -462,6 +465,7 @@ export class World {
       // 보도블록: 돌 무늬는 셰이더의 바닥 디테일(groundDetail)이 그림
       plaza: pattern(GROUND.plaza),
       plazaDark: pattern(GROUND.plazaDark), // 같은 보도블록 · 조금 진하게 (운전면허시험장 앞마당 차로)
+      brickGray: pattern(GROUND.brickGray), // 밝은 회색 벽돌 (반포한강공원 · 벽돌 무늬는 셰이더)
       city: pattern('#a9aba7'),
       soil: pattern(GROUND.soil, (g) => { g.strokeStyle = GROUND.soilDk; g.lineWidth = 3; g.lineCap = 'round'; for (let y = 8; y < 64; y += 16) { g.beginPath(); g.moveTo(2, y); g.lineTo(62, y); g.stroke(); } }),
     };
