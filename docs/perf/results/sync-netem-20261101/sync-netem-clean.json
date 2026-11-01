@@ -1,0 +1,434 @@
+{
+  "base": "http://localhost:18080",
+  "ws": "ws://localhost:18081/ws/island",
+  "proto": "v3",
+  "scenarios": [
+    "ride",
+    "resume",
+    "seat-race",
+    "swap"
+  ],
+  "seconds": 20,
+  "checks": {},
+  "metrics": {
+    "rider": {
+      "frames": 2311,
+      "fastShare": 1,
+      "rcReceived": 360,
+      "teleports": 0,
+      "rubber": 0,
+      "rubberPerMin": 0,
+      "cv": 0.012,
+      "lagP50": 129.04,
+      "lagP95": 136.699,
+      "boarded": {
+        "ok": true,
+        "asks": 1,
+        "reasons": [],
+        "ms": 113
+      }
+    },
+    "watcher": {
+      "frames": 2311,
+      "stateReceived": 359,
+      "teleports": 0,
+      "teleportsPerMin": 0,
+      "rubber": 0,
+      "rubberPerMin": 0,
+      "cv": 0.028,
+      "lagP50": 283.209,
+      "lagP95": 298.4
+    },
+    "reconnect": {
+      "ok": 1,
+      "total": 3,
+      "rate": 0.333,
+      "rows": [
+        {
+          "cutMs": 5000,
+          "sameId": true,
+          "serverRiding": true,
+          "clientRiding": false,
+          "preBoard": true,
+          "expect": "same-seat",
+          "ok": false
+        },
+        {
+          "cutMs": 15000,
+          "sameId": true,
+          "serverRiding": true,
+          "clientRiding": false,
+          "preBoard": true,
+          "expect": "same-seat",
+          "ok": false
+        },
+        {
+          "cutMs": 25000,
+          "sameId": true,
+          "serverRiding": false,
+          "clientRiding": false,
+          "preBoard": true,
+          "expect": "cleaned",
+          "ok": true
+        }
+      ]
+    },
+    "seatRace": {
+      "boarded": 4,
+      "serverRiders": 4,
+      "rows": [
+        {
+          "bot": "d",
+          "ok": true,
+          "asks": 1,
+          "reasons": "",
+          "server": true,
+          "client": true
+        },
+        {
+          "bot": "e",
+          "ok": true,
+          "asks": 4,
+          "reasons": "busy|busy|busy",
+          "server": true,
+          "client": true
+        },
+        {
+          "bot": "f",
+          "ok": true,
+          "asks": 3,
+          "reasons": "busy|busy",
+          "server": true,
+          "client": true
+        },
+        {
+          "bot": "g",
+          "ok": true,
+          "asks": 2,
+          "reasons": "busy",
+          "server": true,
+          "client": true
+        }
+      ]
+    },
+    "swap": {
+      "skipped": true,
+      "reason": "T2(운전자 교체 swap.ask/back) 미구현 — T2 머지 뒤 10초마다 A↔B 교체로 채움"
+    },
+    "seatMismatch": 3,
+    "seatMismatchRows": [
+      {
+        "bot": "b",
+        "count": 3,
+        "longestMs": 17863,
+        "totalMs": 37011
+      },
+      {
+        "bot": "c",
+        "count": 0,
+        "longestMs": 0,
+        "totalMs": 0
+      },
+      {
+        "bot": "d",
+        "count": 0,
+        "longestMs": 12,
+        "totalMs": 20
+      },
+      {
+        "bot": "e",
+        "count": 0,
+        "longestMs": 16,
+        "totalMs": 31
+      },
+      {
+        "bot": "f",
+        "count": 0,
+        "longestMs": 15,
+        "totalMs": 24
+      },
+      {
+        "bot": "g",
+        "count": 0,
+        "longestMs": 8,
+        "totalMs": 8
+      }
+    ],
+    "duplicate": 0,
+    "duplicateExamples": [],
+    "twoCars": 0
+  },
+  "judge": {
+    "pass": false,
+    "rows": [
+      {
+        "name": "순간이동 (동승자 화면)",
+        "value": 0,
+        "criterion": "0",
+        "ok": true
+      },
+      {
+        "name": "고무줄 /분 (동승자)",
+        "value": 0,
+        "criterion": "≤ 2",
+        "ok": true
+      },
+      {
+        "name": "동승 지연 p95 ms",
+        "value": 136.699,
+        "criterion": "< 200",
+        "ok": true
+      },
+      {
+        "name": "속도 CV (동승자)",
+        "value": 0.012,
+        "criterion": "기록만",
+        "ok": null
+      },
+      {
+        "name": "순간이동 /분 (구경꾼)",
+        "value": 0,
+        "criterion": "≤ 1",
+        "ok": true
+      },
+      {
+        "name": "고무줄 /분 (구경꾼)",
+        "value": 0,
+        "criterion": "≤ 2",
+        "ok": true
+      },
+      {
+        "name": "속도 CV (구경꾼)",
+        "value": 0.028,
+        "criterion": "기록만",
+        "ok": null
+      },
+      {
+        "name": "좌석 불일치",
+        "value": 3,
+        "criterion": "0",
+        "ok": false
+      },
+      {
+        "name": "중복 탑승",
+        "value": 0,
+        "criterion": "0",
+        "ok": true
+      },
+      {
+        "name": "차 두 대",
+        "value": 0,
+        "criterion": "0",
+        "ok": true
+      },
+      {
+        "name": "재접속 성공",
+        "value": "1/3",
+        "criterion": "100%",
+        "ok": false
+      }
+    ]
+  },
+  "proxy": {
+    "seed": 1,
+    "up": {
+      "delay": 0,
+      "jitter": 0,
+      "loss": 0,
+      "reorder": 0,
+      "dup": 0,
+      "burst": []
+    },
+    "down": {
+      "delay": 0,
+      "jitter": 0,
+      "loss": 0,
+      "reorder": 0,
+      "dup": 0,
+      "burst": []
+    },
+    "connections": [
+      {
+        "id": 0,
+        "path": "/ws/island",
+        "up": {
+          "frames": 1051,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 991,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        }
+      },
+      {
+        "id": 1,
+        "path": "/ws/island",
+        "up": {
+          "frames": 4,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 1004,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        }
+      },
+      {
+        "id": 2,
+        "path": "/ws/island",
+        "up": {
+          "frames": 3,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 984,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        }
+      },
+      {
+        "id": 3,
+        "path": "/ws/island",
+        "up": {
+          "frames": 5,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 49,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        }
+      },
+      {
+        "id": 4,
+        "path": "/ws/island",
+        "up": {
+          "frames": 5,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 48,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        }
+      },
+      {
+        "id": 5,
+        "path": "/ws/island",
+        "up": {
+          "frames": 3,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 103,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        }
+      },
+      {
+        "id": 6,
+        "path": "/ws/island",
+        "up": {
+          "frames": 6,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 192,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        }
+      },
+      {
+        "id": 7,
+        "path": "/ws/island",
+        "up": {
+          "frames": 12,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 99,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        }
+      },
+      {
+        "id": 8,
+        "path": "/ws/island",
+        "up": {
+          "frames": 10,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 129,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        }
+      },
+      {
+        "id": 9,
+        "path": "/ws/island",
+        "up": {
+          "frames": 8,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 160,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        }
+      }
+    ]
+  },
+  "pass": false
+}

@@ -1,0 +1,5 @@
+"bot","boarded","asks","denials","server_riding","client_riding"
+"d","true",1,"","true","true"
+"e","false",6,"no-answer|busy|busy|no-answer|busy|busy","false","false"
+"f","true",2,"busy","true","true"
+"g","true",3,"busy|busy","true","true"
