@@ -88,6 +88,7 @@ import { GYEONGBOK_LAP_CHECKPOINTS, gyeongbokLapGuideCorners, gyeongbokLapIndex,
 import { storyProfile } from './storyReunion.js';
 import { createLicenseTestRun } from './licenseTestRun.js';
 import { walkingChallengeTarget, insideWalkingCheckpoint } from './walkingChallenge.js';
+import { RUBBER_DUCK_SPOT, insideRubberDuckSpot, rubberDuckStep } from './rubberDuckSpot.js';
 import { playedGames, pickStoryMinigame, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
 import { gameApi } from '../api/gameApi.js';
 import { retryJob as retryGenerationJob } from '../api/generationApi.js';
@@ -1724,14 +1725,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'cafe') { sfx.click(); openCafe(nearest); return; }
     if (nearest.kind === 'dialog') {
       sfx.click();
-      const completesStory = nearest.storyEvent === 'RUBBER_DUCK_VIEWED'
-        && mainStory.snapshot?.status === 'ACTIVE' && ['CLUE_JAMSIL', 'EXPLORE_FINAL_LANDMARK'].includes(mainStory.snapshot.currentStep);
-      openDialog(completesStory ? { ...nearest, after: async () => {
-        try {
-          await mainStory.rubberDuckViewed();
-          toast('러버덕을 봤어요. 메인 스토리를 마무리했어요!');
-        } catch (e) { toast(e?.message || '러버덕 구경을 기록하지 못했어요. 다시 바라봐 주세요.'); }
-      } } : nearest);
+      openDialog(nearest); // 러버덕 관람 완료는 호숫가 관람 자리(큰 원)에 들어갈 때 기록한다 (updateRubberDuckZone)
     }
     if (nearest.kind === 'marketFarmShop') { sfx.open(); openShopPanel('farmshop'); return; }
     if (nearest.kind === 'marketBooth') {
@@ -3077,6 +3071,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     updateZone(dt);
     updateNavigation(dt);
     updateWalkingZone(dt, t);
+    updateRubberDuckZone(dt, t);
     tickMinimap(dt);
     tickClock(dt);
   }
@@ -3332,7 +3327,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (kind === 'duckboat') {
       target = world.interactables.find((it) => it.kind === 'minigame' && it.game === 'duckboat');
     } else if (kind === 'rubber_duck') {
-      target = world.interactables.find((it) => it.storyEvent === 'RUBBER_DUCK_VIEWED');
+      target = RUBBER_DUCK_SPOT;
     } else if (kind === 'gangnam') {
       const place = currentMapPlaces().find((p) => p.id === 'gangnamstn');
       target = place ? { ...place, label: '강남역 무대' } : null;
@@ -4291,7 +4286,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // 두 발 레이스: 현재 체크포인트 둘레에 큰 원 · 걸어서 원에 들어가면 자동 체크인하고 다음 지점 길 안내를 이어 감
   const walkingRidingNow = () => car.driving || taxi.riding || ride.riding || trainRide;
-  const walkingZone = (() => {
+  const storyZone = () => {
     const color = '#ffd21f';
     const group = new THREE.Group();
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 72).rotateX(-Math.PI / 2), basic({ color, transparent: true, opacity: 0.95, depthWrite: false }));
@@ -4301,7 +4296,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     beam.position.y = 7;
     group.add(ring, fill, beam); group.visible = false; world.scene.add(group);
     return { group, ring, fill };
-  })();
+  };
+  const walkingZone = storyZone();
   let walkingZoneCode = null, walkingCheckBusy = false, walkingCheckRetry = 0;
   function walkingTarget() {
     const s = mainStory.snapshot;
@@ -4349,6 +4345,37 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       toast(error?.message || '체크인하지 못했어요. 잠시 뒤 다시 시도할게요.');
     } finally {
       walkingCheckBusy = false;
+    }
+  }
+  // 6장 러버덕 관람 자리 (#16): 러버덕 정면 호숫가 가로등 옆 바닥 큰 원 · 걸어 들어오면 러버덕을 본 것으로 기록
+  const duckZone = storyZone();
+  let duckZoneShown = false, duckCheckBusy = false, duckCheckRetry = 0;
+  function updateRubberDuckZone(dt, t) {
+    const target = mode === 'world' && player && rubberDuckStep(mainStory.snapshot) ? RUBBER_DUCK_SPOT : null;
+    duckZone.group.visible = !!target;
+    if (!target) { duckZoneShown = false; return; }
+    if (!duckZoneShown) {
+      duckZoneShown = true;
+      duckZone.ring.scale.setScalar(target.r); duckZone.fill.scale.setScalar(target.r);
+      duckZone.group.position.set(target.x, world.groundY(target.x, target.z) + 0.15, target.z);
+    }
+    duckZone.ring.material.opacity = 0.7 + 0.25 * Math.sin(t * 4);
+    duckCheckRetry -= dt;
+    if (duckCheckBusy || duckCheckRetry > 0 || !insideRubberDuckSpot(player.position.x, player.position.z, target)) return;
+    void rubberDuckCheckIn();
+  }
+  async function rubberDuckCheckIn() {
+    duckCheckBusy = true;
+    try {
+      await mainStory.rubberDuckViewed();
+      sfx.gold();
+      if (ui.get().navigation?.name === '석촌호수 러버덕 보는 자리') stopNavigation();
+      toast('러버덕을 봤어요. 메인 스토리를 마무리했어요!');
+    } catch (e) {
+      duckCheckRetry = 4;
+      toast(e?.message || '러버덕 구경을 기록하지 못했어요. 잠시 뒤 다시 시도할게요.');
+    } finally {
+      duckCheckBusy = false;
     }
   }
   async function mainStoryWalkingChallenge() {
