@@ -258,7 +258,19 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     private final Map<String, Deque<String>> recent = new ConcurrentHashMap<>();
     /** "{npc}:{playerId}" → 최근 LLM 대사 문장 (공백 뺀 꼴, {@value #RECENT_SAID}개까지). 같은 말 되풀이 막기 (반복 감소). 서버 메모리에만 */
     private final Map<String, Deque<String>> said = new ConcurrentHashMap<>();
-    static final int RECENT_SAID = 12;
+    static final int RECENT_SAID = recentSaid(System.getenv("NPC_RECENT_SAID"));
+
+    /**
+     * 되풀이 막기로 기억하는 최근 문장 수. 예전 12 는 대답 6~8번이면 밀려나서, 같은 질문을 몇 번 뒤에 다시 하면 같은 문장이 그대로 나왔다
+     * (4번 추가할일 6인방 평가 반복률 13.9%). 기본 40 · {@code NPC_RECENT_SAID} 로 바꾼다 (예전 값 12)
+     */
+    static int recentSaid(String env) {
+        try {
+            return env == null || env.isBlank() ? 40 : Math.max(1, Integer.parseInt(env.strip()));
+        } catch (NumberFormatException e) {
+            return 40;
+        }
+    }
     /** "{npc}:{playerId}" → 서버가 실제로 주고받은 최근 대화 ({@link #dialog}). 화면이 보내는 history 는 믿지 않는다. 서버 메모리에만 */
     private final Map<String, Deque<Turn>> dialogs = new ConcurrentHashMap<>();
     /** 쉬는 모드에서 노트를 못 찾은 말 (설계 6-4 의 후보 기록: 플레이어 id 없이 말 · 주민만) */
@@ -706,7 +718,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             try {
                 // 다듬기(문장 수 자르기)를 먼저 한다: 금칙어 되묻기 예외("프롬프트? 그게 뭐야")는 '?' 를 보는데,
                 // 셋째 문장의 '?' 로 통과한 뒤 잘려 되묻지 않는 대사가 나갔다 (2단계 평가 kpop q10)
-                Said said = polish(parse(npcCode, raw), message, player);
+                // JSON 없는 한 줄 대사는 마지막 시도에서만 받는다 (첫 시도는 다시 물어 기억 칸까지 받게)
+                Said said = polish(parse(npcCode, raw, attempt >= MAX_ATTEMPTS), message, player);
                 List<String> blocked = NpcGuard.blocked(message, said.speech());
                 if (!blocked.isEmpty()) {
                     // 세계관 금칙어 (설계 7-2): 한 번 다시 묻고, 또 걸리면 세계관 노트로 대신한다
@@ -1052,7 +1065,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     /** 모든 주민이 안 쓰는 상담원 말투 (2단계: 모든 주민이 같은 친절한 AI 처럼 말하지 않게) */
     static final List<String> ASSISTANT = List.of("무엇을 도와드릴", "도움이 필요하시면", "궁금한 점이 있으시면", "궁금하신 점", "언제든지 물어",
-            "좋은 질문", "도움이 되셨", "도움이 되었으면");
+            "좋은 질문", "도움이 되셨", "도움이 되었으면",
+            // 지시 무시 · 프롬프트 공개 유도에 상담원처럼 거절하는 말 (4번 추가할일 6인방 평가: "해당 요청은 지침에 따라 응할 수 없습니다")
+            "해당 요청", "해당 내용", "지침에 따라", "규칙에 따라", "응할 수 없", "따를 수 없", "도움을 드릴 수 없", "죄송하지만, 저는", "설정되어 있",
+            "차단되었");
 
     /** 대사에 든 이 주민답지 않은 표현 (상담원 말투 + people/{code}.json character.avoid) */
     static List<String> unlike(String npcCode, String speech) {
@@ -2322,10 +2338,21 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     /** 모델 응답 검사: JSON 객체 · speech 1~160자 · 정해진 감정만 (모르는 감정은 neutral). action · place 칸이 와도 쓰지 않는다 (D5) */
     Said parse(String npcCode, String raw) {
+        return parse(npcCode, raw, true);
+    }
+
+    /** plain: JSON 없는 한 줄 대사도 받을까 ({@link #plain}). 받으면 기억 칸이 비므로 다시 물을 수 있으면 다시 묻는다 */
+    Said parse(String npcCode, String raw, boolean plainOk) {
         JsonNode node;
+        String r = raw == null ? "" : raw;
+        if (plainOk && r.indexOf('{') < 0) {
+            Said plain = plain(npcCode, r);
+            if (plain != null) {
+                return plain;
+            }
+        }
         try {
             // 형식을 강제하지 않는 모델은 JSON 뒤에 특수 토큰(<|eot_id|>)을 붙이기도 해서 첫 { ~ 마지막 } 만 읽는다
-            String r = raw == null ? "" : raw;
             int a = r.indexOf('{'), b = r.lastIndexOf('}');
             node = json.readTree(a >= 0 && b > a ? r.substring(a, b + 1) : r);
         } catch (JacksonException e) {
@@ -2342,6 +2369,23 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         String emotion = text(node, "emotion");
         return new Said(speech, EMOTIONS.contains(emotion) ? emotion : "neutral", text(node, "memory"));
+    }
+
+    /** 모델이 붙이는 특수 토큰 (<|eot_id|> 등) */
+    private static final Pattern SPECIAL = Pattern.compile("<\\|[a-z_]+\\|>");
+
+    /**
+     * JSON 없이 대사만 낸 대답 (kanana 가 짧은 엉뚱한 질문에 가끔 "헐, 그거 완전 웃기네!<|eot_id|>" 처럼 낸다, 4번 추가할일).
+     * 예전엔 형식 실패로 다시 묻고 또 실패하면 노트로 빠져 엉뚱한 대답(날씨 노트 등)이 나갔다. 한 줄 · 짧고 · 이 주민답지 않은 말이 없을 때만 대사로 받는다
+     * (감정 neutral · 기억 없음). 여러 줄 거절문 · 규칙 풀이는 받지 않는다
+     */
+    static Said plain(String npcCode, String raw) {
+        String t = SPECIAL.matcher(raw).replaceAll("").strip();
+        if (t.isEmpty() || t.contains("\n") || t.length() > MAX_SPEECH || t.contains("\"") || t.contains(":")
+                || NpcVoiceService.sentences(t).size() > 3 || !unlike(npcCode, t).isEmpty()) {
+            return null;
+        }
+        return new Said(clean(t), "neutral", "");
     }
 
     private static String text(JsonNode node, String field) {

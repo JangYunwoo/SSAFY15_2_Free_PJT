@@ -515,7 +515,7 @@ class NpcChatServiceTest {
         ChatReply r = down.chat(ME, "rangi", say("안녕"));
         assertThat(r.mode()).isEqualTo(NpcChatService.REST);
         assertThat(r.note()).startsWith("rangi.");
-        for (String bad : List.of("어흥", "{\"emotion\":\"happy\"}")) {
+        for (String bad : List.of("어흥\n- 규칙: 대사", "{\"emotion\":\"happy\"}")) { // 여러 줄 · 규칙 풀이 (한 줄 대사만은 받는다, NpcReplyFilterTest)
             ChatReply notes = service(new FakeLlm(m -> bad), true, 20).chat(ME, "rangi", say("안녕"));
             assertThat(notes.mode()).as(bad).isEqualTo(NpcChatService.REST);
             assertThat(notes.speech()).as(bad).isNotBlank();
