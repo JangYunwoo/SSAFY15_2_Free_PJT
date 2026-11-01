@@ -1,0 +1,78 @@
+/**
+ * 레이싱 첫 입장 트레일러 (docs/1101todo리스트.md #13) — 그리지 않는 계산만 (테스트 대상).
+ * - 처음 레이싱에 들어갈 때 한 번만: 브라우저 저장소에 본 표시. 저장소가 막혀도(시크릿 창 등) 오류 없이 지나간다.
+ * - 약 3초: 카메라가 앞 → 옆 → 뒤 위로 돌며 우리 섬 주민 F1 레이서들을 따라간다.
+ */
+
+export const TRAILER_SECONDS = 3.2;
+export const TRAILER_SEEN_KEY = 'seoulisland.racing.trailerSeen.v1';
+/** 차들이 달리는 빠르기 (m/s) — 3초 남짓이면 약 190 m. */
+export const TRAILER_SPEED = 62;
+
+type StorageLike = Pick<Storage, 'getItem' | 'setItem'> | null | undefined;
+
+function defaultStorage(): StorageLike {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+}
+
+/** 이미 봤으면 true. 저장소를 못 읽으면 '봤다'로 본다 (매번 트레일러가 뜨는 것보다 안 뜨는 편이 낫다). */
+export function trailerSeen(storage: StorageLike = defaultStorage()): boolean {
+  try {
+    if (!storage) return true;
+    return storage.getItem(TRAILER_SEEN_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+export function markTrailerSeen(storage: StorageLike = defaultStorage()): void {
+  try { storage?.setItem(TRAILER_SEEN_KEY, '1'); } catch { /* 저장 못 해도 진행 */ }
+}
+
+export interface Vec3 { x: number; y: number; z: number }
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const smooth = (x: number) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const lerpV = (a: Vec3, b: Vec3, t: number): Vec3 => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t) });
+
+/** 카메라 자리 (선두 차 기준, 차 앞 = -Z). 앞에서 낮게 → 옆 → 뒤 위. */
+export const CAMERA_KEYS: readonly { t: number; pos: Vec3; look: Vec3 }[] = [
+  { t: 0, pos: { x: -3.2, y: 0.55, z: -16 }, look: { x: 0, y: 0.6, z: 0 } },
+  { t: 1.3, pos: { x: 6.5, y: 1.1, z: -1 }, look: { x: 0, y: 0.5, z: 1.5 } },
+  { t: 2.4, pos: { x: 2.5, y: 2.6, z: 9 }, look: { x: 0, y: 0.4, z: -6 } },
+  { t: TRAILER_SECONDS, pos: { x: 0, y: 4.2, z: 15 }, look: { x: 0, y: 0.3, z: -14 } },
+];
+
+/** t 초의 카메라 자리 · 보는 곳 (선두 차 기준 상대 좌표). 키 사이는 부드럽게 (smoothstep). */
+export function trailerCamera(t: number): { pos: Vec3; look: Vec3 } {
+  const keys = CAMERA_KEYS;
+  if (t <= keys[0].t) return { pos: { ...keys[0].pos }, look: { ...keys[0].look } };
+  for (let i = 1; i < keys.length; i++) {
+    const a = keys[i - 1], b = keys[i];
+    if (t <= b.t) {
+      const k = smooth((t - a.t) / (b.t - a.t));
+      return { pos: lerpV(a.pos, b.pos, k), look: lerpV(a.look, b.look, k) };
+    }
+  }
+  const last = keys[keys.length - 1];
+  return { pos: { ...last.pos }, look: { ...last.look } };
+}
+
+/**
+ * 차 n 대의 자리 (선두 기준 x · z). 0번 = 내 차 — 맨 뒤 가운데에서 두 줄 사이를 뚫고 선두로 올라선다 (추월 장면).
+ * 나머지는 양쪽 두 줄 (x ±2.2) 지그재그 간격.
+ */
+export function trailerGrid(n: number, t: number): { x: number; z: number }[] {
+  const k = smooth((t - 0.5) / 1.8);
+  return Array.from({ length: Math.max(0, n) }, (_, i) => {
+    if (i === 0) return { x: 0, z: lerp(4 + n * 2.6, -4, k) };
+    const row = i - 1;
+    return { x: row % 2 === 0 ? -2.2 : 2.2, z: row * 2.6 + Math.sin(t * 2 + i) * 0.25 };
+  });
+}
+
+/** 제목 글자 보이기 (0..1): 1.5초부터 서서히, 끝 0.25초는 사라짐. */
+export function titleOpacity(t: number): number {
+  return Math.min(smooth((t - 1.5) / 0.4), 1 - smooth((t - (TRAILER_SECONDS - 0.25)) / 0.25));
+}
