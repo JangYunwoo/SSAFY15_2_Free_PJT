@@ -41,7 +41,7 @@ import com.ssafy.seoulisland.mvp.CustomizationService;
  * 친구 신청 · 수락은 상대 메일함에도 남는다.
  *
  * <p>🌸 꽃 주기: 친구에게 꽃다발(꽃 부스에서 산 것)을 건넨다. 내 인벤토리 → 친구 인벤토리 (친구가 섬에 없어도 바로 들어가고
- * 메일로 남는다). 친한 친구 점수는 친구 한 쌍(friendships 한 줄)에 하나 — 누가 주든 한국 날짜로 하루 1점까지 오르고
+ * 메일로 남는다). 친한 친구 점수는 친구 한 쌍(friendships 한 줄)에 하나 — 누가 주든 한국 날짜로 하루 1점까지 오르고 (꽃 자체는 친구 한 명에게 하루 한 번)
  * {@link MarketBoothCatalog#bestFriendPoints()} 점이 되면 둘 다 베스트프렌드가 된다. 친구를 끊으면 줄과 함께 사라진다.
  */
 @Service
@@ -64,6 +64,8 @@ public class SocialService {
     private final Map<UUID, Long> lastSend = new ConcurrentHashMap<>();
     /** 친한 친구 점수의 하루 경계 */
     static final ZoneId BOND_ZONE = ZoneId.of("Asia/Seoul");
+    /** 오늘(한국 날짜) 0시 — 꽃은 친구 한 명에게 하루 한 번만 줄 수 있다 */
+    static java.time.OffsetDateTime todayStart() { return LocalDate.now(BOND_ZONE).atStartOfDay(BOND_ZONE).toOffsetDateTime(); }
 
     public SocialService(JdbcClient db, Island island, ApplicationEventPublisher events, MailService mail,
                          BusinessOperations operations, FarmInventory inventory, MarketBoothCatalog booths,
@@ -96,6 +98,9 @@ public class SocialService {
                 return last.put(rs.getObject("other", UUID.class), m);
             }).list();
 
+        // 오늘 내가 꽃을 준 친구 (폰 친구 목록 💐 버튼을 끔)
+        Set<UUID> giftedToday = new java.util.HashSet<>(db.sql("SELECT DISTINCT recipient_id FROM flower_gifts WHERE sender_id = ? AND created_at >= ?")
+                .params(me, todayStart()).query(UUID.class).list());
         List<Map<String, Object>> friends = new ArrayList<>(), incoming = new ArrayList<>(), outgoing = new ArrayList<>();
         db.sql("""
             SELECT f.requester_id, f.status, f.created_at, f.bond_points, f.best_friend_at, p.id AS other, p.nickname
@@ -114,6 +119,7 @@ public class SocialService {
                     m.put("last", last.get(other));
                     m.put("bond", rs.getInt("bond_points"));
                     m.put("bestFriend", rs.getTimestamp("best_friend_at") != null);
+                    m.put("giftedToday", giftedToday.contains(other));
                     friends.add(m);
                 } else {
                     m.put("at", rs.getTimestamp("created_at").toInstant());
@@ -229,7 +235,7 @@ public class SocialService {
 
     /**
      * 친구에게 꽃다발 하나 주기 → { friend, bond: { points, target, bestFriend, gained, becameBest }, bouquets(내게 남은 수) }.
-     * 친구가 아니면 403 NOT_FRIENDS, 꽃다발이 없으면 422 INSUFFICIENT_ITEM. 같은 키로 다시 오면 같은 응답 (한 번만 줌).
+     * 친구가 아니면 403 NOT_FRIENDS, 오늘 이미 그 친구에게 줬으면 409 ALREADY_GIVEN_TODAY, 꽃다발이 없으면 422 INSUFFICIENT_ITEM. 같은 키로 다시 오면 같은 응답 (한 번만 줌).
      */
     @Transactional
     public BusinessOperations.Result giveFlower(UUID me, UUID them, String key) {
@@ -246,6 +252,10 @@ public class SocialService {
                 """).param("a", me).param("b", them)
                     .query((rs, i) -> new Bond(rs.getInt(1), rs.getObject(2, LocalDate.class), rs.getBoolean(3))).optional()
                     .orElseThrow(() -> new ApiProblem(403, "NOT_FRIENDS", "친구에게만 꽃을 줄 수 있어요."));
+            // 친구 한 명에게 하루 한 번 (한국 날짜) · 꽃다발을 쓰기 전에 막음
+            boolean given = db.sql("SELECT EXISTS (SELECT 1 FROM flower_gifts WHERE sender_id = ? AND recipient_id = ? AND created_at >= ?)")
+                    .params(me, them, todayStart()).query(Boolean.class).single();
+            if (given) throw new ApiProblem(409, "ALREADY_GIVEN_TODAY", "오늘은 이미 꽃을 줬어요. 내일 다시 줄 수 있어요.");
             String code = booths.bouquet().code();
             int left = inventory.consume(me, code, 1, "FLOWER_GIFT_SENT", op, op);
             inventory.grant(them, code, 1, "FLOWER_GIFT_RECEIVED", op, op);
