@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GANGWON_ISLAND, onGangwonIsland } from './seoulMap.js';
 import { stylize } from './toon.js';
 import { buildGangwonFountainShow } from './gangwonFountainShow.js';
+import { buildGangwonFireworks } from './gangwonFireworks.js';
 import { buildGangwonBeach, inBeachZone } from './gangwonBeach.js';
 import { buildGangwonClub, CLUB } from './gangwonClub.js';
 import { buildGangwonPool } from './gangwonPool.js';
@@ -52,6 +53,8 @@ export function buildGangwonCasino(world) {
 
   // 선착장 도착 광장 바로 앞 음악 분수쇼 호수 (길은 호수 양옆으로 돌아 카지노 앞 산책로로 이어짐)
   buildGangwonFountainShow(world);
+  // 밤 내내 카지노 뒤 하늘 불꽃놀이 (gangwonFireworks.js)
+  buildGangwonFireworks(world);
   // 바닷가 꾸미기: 비치 바(남동) · 카바나 라운지(남서) · 모닥불 라운지(북쪽) · 물가 소품 (gangwonBeach.js)
   buildGangwonBeach(world, [buildGangwonPool, buildGangwonSpa]); // 카지노 서쪽 수영장도 같은 전구 · 횃불로 (gangwonPool.js)
   // 카지노 동쪽 야외 클럽 (무대 · 댄스 플로어 · 조명 · 들어가면 클럽 곡 — gangwonClub.js)

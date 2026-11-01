@@ -1,21 +1,23 @@
 // ============================================================
 //  강원 아일랜드 음악 분수쇼 (라스베가스 벨라지오 분수 느낌 · 음악은 나중에)
-//  - 선착장 도착 광장 바로 앞 반달 호수: 남쪽은 곧은 관람 난간, 북쪽은 둥근 물가 (그 뒤로 카지노)
-//  - 물줄기 줄 세 개 (둥근 바깥 줄 · 안쪽 줄 · 난간 앞 곧은 줄) + 가운데 높이 쏘는 기둥 셋
+//  - 선착장 도착 광장 바로 앞 반달 호수: 남쪽은 곧은 돌 테두리 (난간 없이 탁 트임), 북쪽은 둥근 물가 (그 뒤로 카지노)
+//  - 물줄기 줄 세 개 (둥근 바깥 줄 · 안쪽 줄 · 남쪽 곧은 줄) + 가운데 높이 쏘는 기둥 셋
 //  - 안무: 왼→오 쓸기 · 물결 · 번갈아 · 부채처럼 흔들기 · 기둥 터뜨리기 · 다 같이 솟는 피날레를 차례로
 //  - 물처럼 보이게: 위로 흐르는 물결 무늬 기둥이 꼭대기로 갈수록 옅어지고, 꼭대기 물안개에서 넘친 물방울이
 //    포물선을 그리며 둘레로 떨어져 수면에 물보라 고리를 만듦 (빛줄기처럼 또렷한 막대가 아니게)
-//  - 선착장에 내리면 쇼를 처음부터 시작 (engine.js leaveTaxi → world.gangwonShow.restart) · 그 뒤 CYCLE 초마다 반복
+//  - 선착장에 내리면 쇼를 처음부터 시작 (engine.js leaveTaxi → world.gangwonShow.restart)
+//    낮엔 CYCLE 초마다 한 번 (사이엔 잔잔하게) · 밤엔 쉬지 않고 이어서 반복 (불꽃놀이와 같이 · gangwonFireworks.js)
 //  - 쇼 사이엔 잔잔한 물방울만 · 밤엔 수면 밑 은은한 하늘빛 · 멀면 안 움직임
 // ============================================================
 import * as THREE from 'three';
 import { basic, toonMat, U } from './toon.js';
 import { GANGWON_ISLAND } from './seoulMap.js';
 
-// 호수 (섬 좌표): 남쪽 곧은 변 z = LAKE.z (관람 난간) · 북쪽으로 반지름 rz 의 반타원
+// 호수 (섬 좌표): 남쪽 곧은 변 z = LAKE.z · 북쪽으로 반지름 rz 의 반타원
 export const GANGWON_LAKE = { x: GANGWON_ISLAND.x, z: GANGWON_ISLAND.z + 26, rx: 12, rz: 9 }; // 납작한 반달 (광장 · 바닷가 자리를 넓게)
 const WATER_Y = 0.05, FAR = 95;
-export const CYCLE = 150;     // 쇼 시작 간격 (초)
+export const CYCLE = 150;     // 낮 쇼 시작 간격 (초 · 밤엔 SHOW_LEN 마다 이어서)
+export const NIGHT_SHOW = 0.5; // 노을 정도(U.uDusk)가 이보다 크면 밤 — 쇼가 쉬지 않음
 
 // 호수 안쪽인가 (m: 가장자리에서 안쪽으로 이만큼 들어간 곳만)
 export function inGangwonLake(x, z, m = 0) {
@@ -29,7 +31,7 @@ const wave = (x) => 0.5 + 0.5 * Math.sin(x);
 const pulse = (x, w) => Math.max(0, 1 - Math.abs(x) / w); // 뾰족한 봉우리
 
 // 안무 한 마디: (u 줄에서 자리 0..1, row 줄 번호, k 마디 안 진행 0..1, t 초) → { h 높이 0..1, tilt 흔들림 -1..1 }
-//  row: 0 바깥 둥근 줄 · 1 안쪽 둥근 줄 · 2 난간 앞 곧은 줄 · 3 가운데 기둥
+//  row: 0 바깥 둥근 줄 · 1 안쪽 둥근 줄 · 2 남쪽 곧은 줄 · 3 가운데 기둥
 const MOVES = [
   { dur: 5, f: (u, row, k) => ({ h: row === 3 ? 0 : smooth((k * 1.4 - u) * 5) * 0.55, tilt: 0 }) },                       // 왼쪽부터 차례로 솟음
   { dur: 8, f: (u, row, k, t) => ({ h: row === 3 ? 0 : 0.25 + 0.6 * wave(t * 3 - u * 12 - row), tilt: 0 }) },          // 물결이 줄을 따라 흐름
@@ -37,7 +39,7 @@ const MOVES = [
   { dur: 8, f: (u, row, k, t) => ({ h: row === 3 ? 0 : 0.7, tilt: Math.sin(t * 2.2 + (row === 1 ? Math.PI : 0)) }) },     // 부채처럼 좌우로 흔들기
   { dur: 6, f: (u, row, k, t) => ({ h: row === 3 ? pulse((t * 0.9) % 1 - 0.25, 0.3) * 1.2 : 0.18 + 0.2 * wave(t * 5 + u * 8), tilt: 0 }) }, // 가운데 기둥 터뜨리기
   { dur: 7, f: (u, row, k, t) => ({ h: row === 3 ? 0 : 0.2 + 0.75 * pulse(u - wave(t * 1.3), 0.22), tilt: (u - wave(t * 1.3)) * 2 }) }, // 봉우리가 좌우로 오감
-  { dur: 6, f: (u, row, k, t) => ({ h: row === 2 ? 0.9 * wave(t * 6 + u * 20) : row === 3 ? 0 : 0.35 + 0.3 * wave(t * 2 + row * 2), tilt: 0 }) }, // 난간 앞 줄 춤
+  { dur: 6, f: (u, row, k, t) => ({ h: row === 2 ? 0.9 * wave(t * 6 + u * 20) : row === 3 ? 0 : 0.35 + 0.3 * wave(t * 2 + row * 2), tilt: 0 }) }, // 남쪽 곧은 줄 춤
   { dur: 9, f: (u, row, k, t) => ({ h: (row === 3 ? 1.15 : 0.95) * smooth(k * 3) * (0.9 + 0.1 * wave(t * 8 + u * 30)), tilt: 0.25 * Math.sin(t * 3 + u * 6) }) }, // 피날레: 다 같이 최고로
   { dur: 4, f: (u, row, k) => ({ h: (row === 3 ? 1.0 : 0.8) * (1 - smooth(k * 1.3)), tilt: 0 }) },                          // 천천히 가라앉음
 ];
@@ -102,7 +104,7 @@ export function buildGangwonFountainShow(world) {
   const { x: cx, z: cz, rx, rz } = GANGWON_LAKE;
   const g = new THREE.Group(); g.position.set(cx, 0, cz); world.scene.add(g);
 
-  // 물: 잘게 나눈 반타원 수면 (안쪽은 더 깊은 색) + 돌 테두리 + 남쪽 관람 난간
+  // 물: 잘게 나눈 반타원 수면 (안쪽은 더 깊은 색) + 돌 테두리
   const waterMat = toonMat({ color: '#2f8fb8', emissive: '#22d3c5', emissiveIntensity: 0 }); // 밤: 물속 조명을 받은 청록빛
   const water = new THREE.Mesh(halfEllipseGrid(rx, rz), waterMat);
   water.position.y = WATER_Y; water.receiveShadow = true; g.add(water);
@@ -118,14 +120,7 @@ export function buildGangwonFountainShow(world) {
   }
   for (let i = 0; i < 24 && ci < 96; i++) { _o.position.set(-rx + (i + 0.5) * (2 * rx / 24), 0.16, 0.2); _o.rotation.set(0, 0, 0); _o.scale.set(1.62, 1, 1); _o.updateMatrix(); curb.setMatrixAt(ci++, _o.matrix); }
   curb.count = ci; curb.castShadow = true; curb.receiveShadow = true; g.add(curb);
-  // 난간: 남쪽 곧은 변 위 기둥 + 위 가로대 (흰 돌)
-  const rail = toonMat('#f6f1e6');
-  const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 0.7, 6), rail, 40);
-  for (let i = 0; i < 40; i++) { _o.position.set(-rx + 0.3 + i * ((2 * rx - 0.6) / 39), 0.67, 0.25); _o.rotation.set(0, 0, 0); _o.scale.set(1, 1, 1); _o.updateMatrix(); posts.setMatrixAt(i, _o.matrix); }
-  g.add(posts);
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(2 * rx, 0.1, 0.22), rail); bar.position.set(0, 1.05, 0.25); bar.castShadow = true; g.add(bar);
-
-  // 물줄기 자리: 바깥 둥근 줄 · 안쪽 둥근 줄 · 난간 앞 곧은 줄 · 가운데 기둥
+  // 물줄기 자리: 바깥 둥근 줄 · 안쪽 둥근 줄 · 남쪽 곧은 줄 · 가운데 기둥
   const jets = [];
   const arc = (n, s, row, max) => { for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, a = Math.PI + u * Math.PI; jets.push({ x: Math.cos(a) * rx * s, z: Math.sin(a) * rz * s, u, row, max, side: [-Math.sin(a), Math.cos(a)] }); } };
   arc(28, 0.86, 0, 7.5);
@@ -154,8 +149,8 @@ export function buildGangwonFountainShow(world) {
   jets.forEach((j, i) => { const r0 = j.row === 3 ? 0.9 : 0.45; _o.position.set(j.x, WATER_Y + 0.02, j.z); _o.quaternion.identity(); _o.scale.set(r0, 1, r0); _o.updateMatrix(); lamps.setMatrixAt(i, _o.matrix); });
   for (const m of [cols, cores, puffs, drops, splash, halos, lamps]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(m); }
 
-  // 밤: 물줄기 밑에서 비추는 금빛이 물가 · 난간 바닥에 번짐
-  for (const j of jets.filter((_, i) => i % 3 === 0)) world.glowSpots?.push([cx + j.x, 0.3, cz + j.z, 1.8, '#ffd99a', [cx + j.x, cz + j.z]]); // 물가 · 난간에 번지는 금빛
+  // 밤: 물줄기 밑에서 비추는 금빛이 물가 바닥에 번짐
+  for (const j of jets.filter((_, i) => i % 3 === 0)) world.glowSpots?.push([cx + j.x, 0.3, cz + j.z, 1.8, '#ffd99a', [cx + j.x, cz + j.z]]); // 물가에 번지는 금빛
 
   // 걸을 수 없게: 반타원을 가로 띠 상자로 덮음 (물가 돌 테두리까지)
   for (let z0 = -rz - 0.5; z0 < 0.45; z0 += 0.75) {
@@ -174,7 +169,8 @@ export function buildGangwonFountainShow(world) {
   world.landmarkTicks ||= [];
   world.landmarkTicks.push((dt, t, player) => {
     lastT = t;
-    if (t - startAt > CYCLE) startAt += CYCLE * Math.floor((t - startAt) / CYCLE);
+    const period = U.uDusk.value > NIGHT_SHOW ? SHOW_LEN : CYCLE; // 밤엔 끝나자마자 다음 쇼
+    if (t - startAt >= period) startAt += period * Math.floor((t - startAt) / period);
     if (player && Math.hypot(player.x - cx, player.z - (cz - rz / 2)) > FAR) return;
     const s = t - startAt;
     flowTex.offset.y = -((t * 1.6) % 1); // 물결 무늬가 위로 흘러감

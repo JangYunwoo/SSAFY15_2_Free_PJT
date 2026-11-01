@@ -27,3 +27,14 @@ test('the show choreography stays in range and calms down between shows', () => 
   const finale = Math.max(...[0.1, 0.5, 0.9].map((u) => showJet(u, 0, SHOW_LEN - 6, 0).h));
   assert.ok(finale > 0.8, 'finale goes high');
 });
+
+test('fireworks are big showy bursts only (no cute shapes) with unit directions', async () => {
+  const { burstDirs, FIREWORK_TYPES } = await import('../src/game/gangwonFireworks.js');
+  assert.deepEqual([...new Set(FIREWORK_TYPES)].sort(), ['chrys', 'palm', 'peony', 'willow']);
+  for (const type of new Set(FIREWORK_TYPES)) {
+    const d = burstDirs(type, 60, () => 0.5);
+    assert.equal(d.length, 60);
+    assert.ok(d.every((v) => Math.abs(v.length() - 1) < 1e-6), type);
+  }
+  assert.ok(burstDirs('palm', 30, () => 0.5).every((v) => v.y > 0), 'palm arms shoot upward first');
+});
