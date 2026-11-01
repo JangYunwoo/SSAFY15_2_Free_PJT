@@ -114,7 +114,9 @@ export class TutorialDirector {
   }
 
   clearProps() {
-    for (const o of [...this.props.children]) if (o !== this.bang) { o.removeFromParent(); o.traverse?.((m) => { m.geometry?.dispose?.(); }); }
+    // 컷신 열차는 섬 열차 · 건물과 같은 공유 상자 모양(world.js rbox)을 쓰므로 버리지 않고 떼어 두었다가 다시 씀
+    for (const o of [...this.props.children]) if (o !== this.bang) { o.removeFromParent(); if (!this.trainCars?.includes(o)) o.traverse?.((m) => { m.geometry?.dispose?.(); }); }
+    if (this.world.railway) this.world.railway.hidden = false; // 도착 장면이 끝나면 섬 열차를 다시 보임
     this.cars = null; this.boat = null; this.rod = null; this.sparkles = null; this.handProp?.removeFromParent(); this.handProp = null;
   }
   holdInHand(obj) { this.handProp?.removeFromParent(); this.handProp = obj; obj.position.set(0, -1.3 * this.actor.s, 0); this.actor.joints.handR.add(obj); }
@@ -154,7 +156,11 @@ export class TutorialDirector {
   // ---------- 장면들 ----------
   shot_arrive() {
     const S = this.st, rail = this.world.railway;
-    this.cars = [0, 1, 2].map((i) => { const c = makeTramCar(i === 0, rail?.win || new THREE.MeshBasicMaterial({ color: '#d4eef6' })); this.props.add(c); return c; });
+    this.trainCars ||= [0, 1, 2].map((i) => makeTramCar(i === 0, rail?.win || new THREE.MeshBasicMaterial({ color: '#d4eef6' })));
+    this.cars = this.trainCars; for (const c of this.cars) this.props.add(c);
+    // 섬 열차(서버 · 혼자 돌리는 tramSim)는 컷신과 따로 계속 돌아서, 마침 시청역에 서 있거나 지나가면 컷신 열차와 같은 자리에 겹쳐
+    //  두 겹으로 깜빡이다가(같은 면이 겹쳐 차체가 비쳐 보임) 섬 열차만 먼저 떠났음 → 이 장면 동안은 내 화면에서 숨김
+    if (rail) rail.hidden = true;
     this.actor.root.visible = false; this.guide.root.visible = false;
     const exit = this.near(0.2), gy = this.ground(exit.x, exit.z);
     this.exitAt = exit;
