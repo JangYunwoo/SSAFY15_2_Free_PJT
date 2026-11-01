@@ -61,8 +61,10 @@ public class PropertyDevelopment {
                     base_price=base_price+?,furniture_allowance=CAST(? AS jsonb),
                     name=left(regexp_replace(name,' 빈 토지$','') || ' ' || ?,60) WHERE id=?
                 """).params(t[1],t[2],cost,t[3],t[4],parcel).update();
-            // 토지 보유 기간에 대한 소급 수익은 없다.
-            db.sql("UPDATE property_instances SET income_calculated_at=? WHERE owned_asset_id=?").params(Timestamp.from(clock.now()),property).update();
+            // 토지 보유 기간에 대한 소급 수익은 없다. 건축비는 산 값(purchase_price)에도 더한다 —
+            // 판매 견적 기준(SellBasis.MIN_PURCHASE) · 담보 한도가 낸 돈 전체를 보게 (단독주택 넓히기와 같은 규칙)
+            db.sql("UPDATE property_instances SET income_calculated_at=?, purchase_price=purchase_price+? WHERE owned_asset_id=?")
+                .params(Timestamp.from(clock.now()),cost,property).update();
             db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'PROPERTY_BUILD',?,?)")
                 .params(UUID.randomUUID(),p,-cost,after,property,op).update();
             return Map.of("propertyId",property,"templateCode",template,"buildingName",t[4],"buildCost",cost,"coinBalance",after);

@@ -22,8 +22,8 @@
 | 현금 구매 | `POST /property-parcels/{parcelId}/purchase` | 본문 없음 | 201 `{propertyId, parcelId, spaceId, price, coinBalance, releasedFloors?}` |
 | 대출 끼고 구매 | `POST /loans/mortgage` | `{parcelId, loanAmount}` | 201 위 + `loan` |
 | 단독주택 사기 / 대출로 | `POST /home-sites/purchase` / `POST /loans/mortgage-home` | `{roof, wall}` / `+loanAmount` | 201 |
-| 내 부동산 | `GET /me/properties` | — | `items[]{propertyId, name, status, purchasePrice, purchasedAt, spaceId, homeLevel, sellQuote{currentPrice, gross, fee, payout, (예정) basis, purchasePrice}, canSell, sellBlockers[]{code, message, details}}` |
-| 판매 | `POST /me/properties/{id}/sell` | 본문 없음 | 200 `{payout, fee, gross, currentPrice, settledIncome, coinBalance, (예정) basis}` |
+| 내 부동산 | `GET /me/properties` | — | `items[]{propertyId, name, status, purchasePrice, purchasedAt, spaceId, homeLevel, sellQuote{currentPrice, purchasePrice, basis(견적 기준 가격), gross, fee, payout}, canSell, sellBlockers[]{code, message, details}}` |
+| 판매 | `POST /me/properties/{id}/sell` | 본문 없음 | 200 `{payout, fee, gross, currentPrice, purchasePrice, basis, settledIncome, coinBalance}` |
 | 거래 내역 | `GET /me/property-transfers` | — | `items[]{transferType: CREATE·SALE, counterparty, propertyName, createdAt}` |
 | 대출 현황 · 규칙 | `GET /loans` | — | `rules{ltvPct, dailyRatePct, termDays, graceDays, minCash, maxCash, maxActive, dayMinutes}`, `loans[]{status: ACTIVE·OVERDUE·PAID·FORECLOSED, owed, dueAt, forecloseAt}`, `collateral[]{propertyId, cashLimit}` |
 | 현금 대출 | `POST /loans/cash` | `{propertyId, amount}` | 201 `{loan, coinBalance}` |
@@ -74,7 +74,7 @@
 5. 판매 창에 산 값 · 지금 값 · 받는 돈 셋 다 보여 줄지.
 6. 고정 숫자 문구를 응답 값으로 바꾸기.
 
-가격을 바꿀 때 규칙: 새 Flyway (`./scripts/new-migration.sh property_price_<설명>`) 로 `base_price` 만 바꾼다. 이미 산 사람의 판매 대금은 (서버 a 머지 뒤) "산 값과 지금 값 중 낮은 쪽"의 85% 라서 가격을 올려도 차익이 생기지 않는다. **a 머지 전에는 가격을 17.6% 넘게 올리지 말 것** (기존 보유자가 팔아서 이득).
+가격을 바꿀 때 규칙: 새 Flyway (`./scripts/new-migration.sh property_price_<설명>`) 로 `base_price` 만 바꾼다. 이미 산 사람의 판매 대금은 서버 설정 `PROPERTY_SELL_BASIS=MIN_PURCHASE` 를 켠 뒤에는 "산 값과 지금 값 중 낮은 쪽"의 85% 라서 가격을 올려도 차익이 생기지 않는다. 기본값은 `CURRENT`(지금 값 기준 · 사용자 결정 2026-11-01) 이므로 **이 설정을 켜기 전에는 가격을 17.6% 넘게 올리지 말 것** (기존 보유자가 팔아서 이득).
 
 ## 7. 테스트 (화면)
 
