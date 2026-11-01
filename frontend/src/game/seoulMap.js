@@ -875,21 +875,22 @@ export class SeoulMap {
       });
       // 강변 띠는 1칸 폭이라 땅 그림의 부드러운 섞기에 묻힘 → 칸 그대로 보도블록으로 덮어 칠함 (world.buildGround groundOverrides)
       //  범위 안 공원 보도블록 칸(좁은 끝이 잔디로 섞이던 곳) · 다리 고가 밑 칸(차도 칸이라 밑이 잔디로 그려지던 곳)도 같이
+      const PK = p.paveKind || 'plaza'; // 반포: 밝은 회색 벽돌
       (this.groundOverrides ||= []).push({ x0, x1: x1 + 1, z0: p.z - 12, z1: p.z + 13, kind: (x, z, orig) => {
         const [tx, tz] = this.t(x, z);
         if (!this.inb(tx, tz)) return orig;
         const k = this.i(tx, tz), paveAt = (q) => this.paved?.[q] || (this.zone[q] === ZN.PARK && this.tile[q] === T.PLAZA);
-        if (paveAt(k) || (this.viaduct?.[k] && this.dHan[k] >= 1 && this.dHan[k] < hanRoadDist(x, z))) return 'plaza';
+        if (paveAt(k) || (this.viaduct?.[k] && this.dHan[k] >= 1 && this.dHan[k] < hanRoadDist(x, z))) return PK;
         // 보도블록에서 두 칸 안 차도 칸 (강 쪽 절반만 · 건너편 잔디 쪽은 그대로): 곡선 차도가 덮지 않는 칸 귀퉁이가 잔디 계단으로 남지 않게 밑바닥도 보도블록 (차도는 그 위에 그대로 그림)
-        if (this.tile[k] === T.ROAD && this.dHan[k] <= hanRoadDist(x, z)) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (this.inb(tx + dx, tz + dz) && paveAt(this.i(tx + dx, tz + dz))) return 'plaza';
+        if (this.tile[k] === T.ROAD && this.dHan[k] <= hanRoadDist(x, z)) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (this.inb(tx + dx, tz + dz) && paveAt(this.i(tx + dx, tz + dz))) return PK;
         // 옛 강변도로 띠(express · 땅에는 차도를 안 그림) 중 보도블록에서 두 칸 안 · 강 쪽 절반만 (건너편 잔디 쪽은 그대로): 반포대교 남단 곡선 차도가 덮지 않는 귀퉁이가 잔디로 남지 않게 (차도는 그 위에 그대로)
         //  같은 쪽 판정: 가장 가까운 차도 중심선 점에서 볼 때 이 점과 그 보도블록 칸이 같은 쪽 (칸 단위 거리로는 굽은 차도 건너편과 구분이 안 됨)
         if (this.express?.[k]) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
           if (!this.inb(tx + dx, tz + dz) || !paveAt(this.i(tx + dx, tz + dz))) continue;
           const c = this.nearRoadPoint(p.id, x, z), qx = tx + dx + 0.5 - HX, qz = tz + dz + 0.5 - HZ;
-          if (c && (x - c[0]) * (qx - c[0]) + (z - c[1]) * (qz - c[1]) > 0) return 'plaza';
+          if (c && (x - c[0]) * (qx - c[0]) + (z - c[1]) * (qz - c[1]) > 0) return PK;
         }
-        return orig;
+        return orig === 'plaza' ? PK : orig; // 공원 가장자리 섞인 보도블록 픽셀도 같은 바닥으로
       } });
     });
     // 뚝섬: 공원 둘레 5칸 안 옛 강둑 모래(공원 밖 · 강변북로 옆)도 잔디로 (정리 안 된 흙 띠가 정원 옆에 남지 않게)
