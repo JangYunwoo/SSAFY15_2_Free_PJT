@@ -31,9 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
  * POST /api/v1/admin/players/{id}/identity          가린 로그인 id 보기 (감사 로그에 남음)
  * POST /api/v1/admin/players/{id}/coin-adjustments  코인 지급 · 회수 (Idempotency-Key 필수)
  * POST /api/v1/admin/players/{id}/mail              우편 {title, body, coin?, reason} (Idempotency-Key 필수, 첨부는 코인 조정과 같은 한도)
- * POST /api/v1/admin/players/{id}/kick              지금 섬에서 내보내기 {reason, message?} (섬에 없으면 409 NOT_ONLINE)
- * POST /api/v1/admin/players/{id}/nickname-reset    닉네임 초기화 {reason, message?} (메일 알림 · 다시 로그인)
- * POST /api/v1/admin/players/{id}/password-reset    비밀번호 초기화 {reason, message?} (test1234 · 메일 알림 · 다시 로그인)
+ * POST /api/v1/admin/players/{id}/kick              지금 섬에서 내보내기 {reason, message?} (Idempotency-Key 필수, 섬에 없으면 200 changed:false)
+ * POST /api/v1/admin/players/{id}/nickname-reset    닉네임 초기화 {reason, message?} (Idempotency-Key 필수, 메일 알림 · 다시 로그인)
+ * POST /api/v1/admin/players/{id}/password-reset    비밀번호 초기화 {reason, message?} (Idempotency-Key 필수, test1234 · 메일 알림 · 다시 로그인)
  * PATCH /api/v1/admin/players/{id}/nickname         지정 닉네임으로 변경 {nickname, reason, message?}
  * POST /api/v1/admin/players/{id}/npc-nicknames-reset  주민 별명 모두 지우기 {reason}
  * PUT  /api/v1/admin/players/{id}/beta-tester      베타 테스터 켜기 · 끄기 {betaTester, reason} (QA 신고 보상 대상)
@@ -41,7 +41,8 @@ import org.springframework.web.bind.annotation.RestController;
  * DELETE /api/v1/admin/players/{id}/title          관리자 지정 칭호 해제 {reason}
  * GET  /api/v1/admin/main-story/funnel?days=30&segment=all  메인 스토리 이탈 퍼널 (최근 days 일 시작자, 관리자 제외 · new/existing 구분)
  * GET  /api/v1/admin/economy/income?days=14       콘텐츠별 수입원 표 + 실제 시간당 순수입 p50 · p90 (중앙값 2배 초과 표시)
- * PUT  /api/v1/admin/players/{id}/main-story/status 메인 미션 켜기 · 끄기 {active, reason} (ACTIVE ↔ PAUSED)
+ * POST /api/v1/admin/players/{id}/main-story/restart 차수 재시작 {chapter, reason} (Idempotency-Key 필수)
+ * PUT  /api/v1/admin/players/{id}/main-story/status 메인 미션 켜기 · 끄기 {active, reason} (ACTIVE ↔ PAUSED, 같은 값이면 changed:false)
  * GET  /api/v1/admin/players/{id}/main-story/inspect 지금 막 · 단계 · 막힌 이유 · 증빙 원장 · 예상 다음 행동
  * POST /api/v1/admin/players/{id}/main-story/move   단계 재시작 · 이동 {chapter+step | act, reason} (보상 없음 · 감사 로그 · 같은 자리면 그대로)
  * GET  /api/v1/admin/main-story/flags              막별 신규 진입 스위치 상태
@@ -58,10 +59,13 @@ public class AdminPlayerController {
     private final AdminMainStoryService mainStory;
     private final AdminIncomeService income;
     private final AdminStoryOpsService storyOps;
+    private final AdminIdempotency once;
 
     public AdminPlayerController(AdminGuard admins, AdminPlayerService players, AdminActionService actions,
-                                 AdminMainStoryService mainStory, AdminIncomeService income, AdminStoryOpsService storyOps) {
+                                 AdminMainStoryService mainStory, AdminIncomeService income, AdminStoryOpsService storyOps,
+                                 AdminIdempotency once) {
         this.admins = admins;
+        this.once = once;
         this.storyOps = storyOps;
         this.players = players;
         this.actions = actions;
@@ -105,11 +109,13 @@ public class AdminPlayerController {
 
     @AdminWrite("MAIN_STORY_RESTART")
     @PostMapping("/api/v1/admin/players/{id}/main-story/restart")
-    public Map<String, Object> restartMainStory(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
-                                                @RequestBody(required = false) AdminMainStoryService.RestartRequest body,
-                                                HttpServletRequest request) {
+    public ResponseEntity<?> restartMainStory(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                              @RequestBody(required = false) AdminMainStoryService.RestartRequest body,
+                                              @RequestHeader(value = "Idempotency-Key", required = false) String key,
+                                              HttpServletRequest request) {
         admins.require(me.accountId());
-        return mainStory.restart(me.playerId(), id, body, request.getRemoteAddr());
+        return once.once(me.playerId(), "ADMIN_MAIN_STORY_RESTART", key, AdminIdempotency.request(id, body), 200,
+                () -> mainStory.restart(me.playerId(), id, body, request.getRemoteAddr()));
     }
 
     @GetMapping("/api/v1/admin/players/{id}/main-story/inspect")
@@ -159,7 +165,7 @@ public class AdminPlayerController {
                                     @RequestHeader(value = "Idempotency-Key", required = false) String key,
                                     HttpServletRequest request) {
         admins.require(me.accountId());
-        Result r = players.adjust(me.playerId(), id, body, key, request.getRemoteAddr());
+        Result r = players.adjust(me.playerId(), id, body, AdminIdempotency.requireKey(key), request.getRemoteAddr());
         return ResponseEntity.status(r.status()).body(r.body());
     }
 
@@ -170,34 +176,41 @@ public class AdminPlayerController {
                                   @RequestHeader(value = "Idempotency-Key", required = false) String key,
                                   HttpServletRequest request) {
         admins.require(me.accountId());
-        Result r = actions.mail(me.playerId(), id, body, key, request.getRemoteAddr());
+        Result r = actions.mail(me.playerId(), id, body, AdminIdempotency.requireKey(key), request.getRemoteAddr());
         return ResponseEntity.status(r.status()).body(r.body());
     }
 
     @AdminWrite("PLAYER_KICK")
     @PostMapping("/api/v1/admin/players/{id}/kick")
-    public Map<String, Object> kick(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
-                                    @RequestBody(required = false) AdminActionService.Reason body, HttpServletRequest request) {
+    public ResponseEntity<?> kick(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                  @RequestBody(required = false) AdminActionService.Reason body,
+                                  @RequestHeader(value = "Idempotency-Key", required = false) String key,
+                                  HttpServletRequest request) {
         admins.require(me.accountId());
-        return actions.kick(me.playerId(), id, body, request.getRemoteAddr());
+        return once.once(me.playerId(), "ADMIN_KICK", key, AdminIdempotency.request(id, body), 200,
+                () -> actions.kick(me.playerId(), id, body, request.getRemoteAddr()));
     }
 
     @AdminWrite("NICKNAME_RESET")
     @PostMapping("/api/v1/admin/players/{id}/nickname-reset")
-    public Map<String, Object> resetNickname(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
-                                             @RequestBody(required = false) AdminActionService.Reason body,
-                                             HttpServletRequest request) {
+    public ResponseEntity<?> resetNickname(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                           @RequestBody(required = false) AdminActionService.Reason body,
+                                           @RequestHeader(value = "Idempotency-Key", required = false) String key,
+                                           HttpServletRequest request) {
         admins.require(me.accountId());
-        return actions.resetNickname(me.playerId(), id, body, request.getRemoteAddr());
+        return once.once(me.playerId(), "ADMIN_NICKNAME_RESET", key, AdminIdempotency.request(id, body), 200,
+                () -> actions.resetNickname(me.playerId(), id, body, request.getRemoteAddr()));
     }
 
     @AdminWrite("PASSWORD_RESET")
     @PostMapping("/api/v1/admin/players/{id}/password-reset")
-    public Map<String, Object> resetPassword(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
-                                             @RequestBody(required = false) AdminActionService.Reason body,
-                                             HttpServletRequest request) {
+    public ResponseEntity<?> resetPassword(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                           @RequestBody(required = false) AdminActionService.Reason body,
+                                           @RequestHeader(value = "Idempotency-Key", required = false) String key,
+                                           HttpServletRequest request) {
         admins.require(me.accountId());
-        return actions.resetPassword(me.playerId(), id, body, request.getRemoteAddr());
+        return once.once(me.playerId(), "ADMIN_PASSWORD_RESET", key, AdminIdempotency.request(id, body), 200,
+                () -> actions.resetPassword(me.playerId(), id, body, request.getRemoteAddr()));
     }
 
     @AdminWrite("ADMIN_NICKNAME_CHANGE")

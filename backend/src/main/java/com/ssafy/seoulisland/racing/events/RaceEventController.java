@@ -13,6 +13,9 @@ import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestHeader;
+import com.ssafy.seoulisland.admin.AdminIdempotency;
 
 /**
  * 19단계 대회 · 시즌 (회원).
@@ -32,7 +35,11 @@ public class RaceEventController {
     private final RaceSeasonService seasons;
     private final AdminGuard admins;
 
-    public RaceEventController(RaceCupService cups, RaceSeasonService seasons, AdminGuard admins) {
+    private final AdminIdempotency once;
+
+    public RaceEventController(RaceCupService cups, RaceSeasonService seasons, AdminGuard admins,
+            AdminIdempotency once) {
+        this.once = once;
         this.cups = cups;
         this.seasons = seasons;
         this.admins = admins;
@@ -55,9 +62,11 @@ public class RaceEventController {
 
     @AdminWrite("RACE_SEASON_CREATE")
     @PostMapping("/api/v1/admin/race-seasons")
-    Map<String, Object> create(@CurrentPlayer PlayerPrincipal me, @RequestBody RaceSeasonService.CreateSeason body) {
+    ResponseEntity<?> create(@CurrentPlayer PlayerPrincipal me, @RequestBody RaceSeasonService.CreateSeason body,
+                             @RequestHeader(value = "Idempotency-Key", required = false) String key) {
         admins.require(me.accountId());
-        return seasons.create(me.accountId(), body);
+        return once.once(me.playerId(), "ADMIN_RACE_SEASON_CREATE", key, AdminIdempotency.request(body), 200,
+                () -> seasons.create(me.accountId(), body));
     }
 
     @AdminWrite("RACE_SEASON_ACTIVATE")

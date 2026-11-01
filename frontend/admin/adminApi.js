@@ -137,8 +137,25 @@ export function capacityLines(capacity) {
   });
 }
 
+/** 서버 Idempotency-Key 규칙 (8~64자, 영문 · 숫자 · _ -) */
+export const ONCE_KEY = /^[A-Za-z0-9_-]{8,64}$/;
+
+/** changed:false = 이미 처리된 요청 (두 번째 요청 · 다른 관리자가 먼저). 화면은 이 문구를 보여 준다 */
+export function doneText(r, text) {
+  return r?.changed === false ? '이미 처리됐어요.' : text;
+}
+
 export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().toString(36).slice(2)}`) {
+  /**
+   * 위험 쓰기 한 번만 (9번 2-c): 대화상자(확인 창)를 열 때 newKey() 로 만든 키를 넘긴다.
+   * 그 창의 재시도 · 두 번 클릭은 같은 키 → 서버가 처음 응답을 그대로 돌려준다. 창을 닫았다 열면 새 키.
+   */
+  const callOnce = (method, path, body, key, timeout) => {
+    if (typeof key !== 'string' || !ONCE_KEY.test(key)) return Promise.reject(new Error('Idempotency-Key 가 없어요.'));
+    return timeout ? call(method, path, body, key, timeout) : call(method, path, body, key);
+  };
   return {
+    callOnce,
     check: () => call('GET', '/admin/audit?limit=1'),
     dashboard: () => call('GET', '/admin/dashboard'),
     online: () => call('GET', '/admin/online'),
@@ -147,7 +164,7 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     rebuildDaily: (from, to, reason) => call('POST', '/admin/metrics/daily/rebuild', { from, to: to || null, reason }, null, 60000),
 
     campaigns: () => call('GET', '/admin/reward-campaigns'),
-    createCampaign: (body) => call('POST', '/admin/reward-campaigns', body),
+    createCampaign: (body, key) => callOnce('POST', '/admin/reward-campaigns', body, key),
     previewCampaign: (id) => call('POST', `/admin/reward-campaigns/${id}/preview`),
     // 지급은 한 사람씩이라 오래 걸릴 수 있다 (2분)
     runCampaign: (id, expectedCount) => call('POST', `/admin/reward-campaigns/${id}/run`, { expectedCount: expectedCount ?? null }, null, 120000),
@@ -170,7 +187,7 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     setPlayerTitle: (id, body) => call('PUT', `/admin/players/${id}/title`, body),
     removePlayerTitle: (id, reason) => call('DELETE', `/admin/players/${id}/title`, { reason }),
     renamePlayer: (id, body) => call('PATCH', `/admin/players/${id}/nickname`, body),
-    restartMainStory: (id, chapter, reason) => call('POST', `/admin/players/${id}/main-story/restart`, { chapter, reason }),
+    restartMainStory: (id, chapter, reason, key) => callOnce('POST', `/admin/players/${id}/main-story/restart`, { chapter, reason }, key),
     setMainStoryActive: (id, active, reason) => call('PUT', `/admin/players/${id}/main-story/status`, { active, reason }),
     mainStoryFunnel: (days, segment) => call('GET', `/admin/main-story/funnel${q({ days, segment })}`),
     inspectMainStory: (id) => call('GET', `/admin/players/${id}/main-story/inspect`),
@@ -182,7 +199,7 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     economyIncome: (days) => call('GET', `/admin/economy/income${q({ days })}`),
 
     seasons: () => call('GET', '/admin/race-seasons'),
-    createSeason: (body) => call('POST', '/admin/race-seasons', body),
+    createSeason: (body, key) => callOnce('POST', '/admin/race-seasons', body, key),
     activateSeason: (id, reason) => call('POST', `/admin/race-seasons/${id}/activate`, { reason }),
     endSeason: (id, reason) => call('POST', `/admin/race-seasons/${id}/end`, { reason }),
     cancelAnnouncement: (id, reason) => call('POST', `/admin/announcements/${id}/cancel`, { reason }),

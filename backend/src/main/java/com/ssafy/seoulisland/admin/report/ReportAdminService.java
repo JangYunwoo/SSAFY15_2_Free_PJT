@@ -181,7 +181,16 @@ public class ReportAdminService {
                 .query((x, i) -> new Cur(x.getObject(1, UUID.class), x.getString(2))).optional()
                 .orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "신고를 찾을 수 없어요."));
         if (!cur.status().equals("OPEN")) {
-            throw new ApiProblem(409, "ALREADY_HANDLED", "이미 처리된 신고예요.");
+            // 두 번째 요청 · 다른 관리자가 먼저 처리: 200 changed:false + 이미 처리한 결과, 감사 · 메일 · 제재 없음 (9번 2-c)
+            AdminAuditLog.noChange();
+            Map<String, Object> same = new LinkedHashMap<>();
+            same.put("changed", false);
+            same.put("status", cur.status());
+            same.put("handled", 0);
+            same.put("sanctionId", db.sql("SELECT resolution_sanction_id FROM player_reports WHERE id = ?").param(id)
+                    .query(UUID.class).optional().orElse(null));
+            same.put("report", detail(id));
+            return same;
         }
         UUID sanctionId = null;
         if (!action.equals("DISMISS")) {
@@ -223,6 +232,7 @@ public class ReportAdminService {
                     Map.of("type", "REPORT_HANDLED", "reportId", rid.toString()), "report-handled:" + rid);
         }
         Map<String, Object> out = new LinkedHashMap<>();
+        out.put("changed", true);
         out.put("status", status);
         out.put("handled", ids.size());
         out.put("sanctionId", sanctionId);

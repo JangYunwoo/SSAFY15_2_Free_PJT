@@ -261,10 +261,18 @@ public class NpcAdminController {
         }
         String reason = reason(req.reason());
         if (!chat.reports().resolve(id, me.playerId(), resolution)) {
-            throw new ApiProblem(409, "REPORT_ALREADY_HANDLED", "이미 처리했거나 없는 신고예요.");
+            // 이미 처리된 신고: 200 changed:false + 그때 결과, 감사 없음 (9번 2-c). 없는 신고는 404
+            NpcReportStore.Report done = chat.reports().find(id)
+                    .orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "없는 신고예요."));
+            com.ssafy.seoulisland.admin.AdminAuditLog.noChange();
+            Map<String, Object> same = new java.util.LinkedHashMap<>();
+            same.put("ok", true);
+            same.put("changed", false);
+            same.put("resolution", done.resolution());
+            return same;
         }
         audit.record(me.playerId(), "NPC_REPORT_RESOLVE", "npc_report", id, reason, Map.of("resolution", resolution));
-        return Map.of("ok", true);
+        return Map.of("ok", true, "changed", true, "resolution", resolution);
     }
 
     private static String reason(String reason) {

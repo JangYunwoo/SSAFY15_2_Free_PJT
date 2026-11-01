@@ -168,12 +168,13 @@ class ReportSanctionFlowTest {
         assertThat(ev.toString()).doesNotContain("지어낸 말");
         assertThat(detail.body().get("reporterId")).isEqualTo(reporter.playerId().toString());
 
-        // 3) 두 관리자 창에서 동시에 채팅 금지 → 하나만 처리, 제재 하나
+        // 3) 두 관리자 창에서 동시에 채팅 금지 → 하나만 처리, 제재 하나 (늦은 쪽은 200 changed:false, 9번 2-c)
         Map<String, Object> mute = Map.of("action", "CHAT_MUTE", "durationMinutes", 1, "reason", "신고 확인: 비하");
         CountDownLatch go = new CountDownLatch(1);
         Callable<Integer> resolve = () -> {
             go.await();
-            return fx().call(admin, "POST", "/api/v1/admin/player-reports/" + id + "/resolve", mute).status();
+            Res r = fx().call(admin, "POST", "/api/v1/admin/player-reports/" + id + "/resolve", mute);
+            return Boolean.FALSE.equals(r.body().get("changed")) ? -r.status() : r.status();
         };
         List<Integer> statuses = new ArrayList<>();
         try (var pool = Executors.newFixedThreadPool(2)) {
@@ -183,7 +184,7 @@ class ReportSanctionFlowTest {
             statuses.add(f1.get(20, TimeUnit.SECONDS));
             statuses.add(f2.get(20, TimeUnit.SECONDS));
         }
-        assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        assertThat(statuses).containsExactlyInAnyOrder(200, -200);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM sanctions WHERE player_id = ?", Integer.class, speaker.playerId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE action = 'REPORT_RESOLVE' AND target_id = ?", Integer.class, id)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE action = 'SANCTION_ISSUE' AND target_id = ?",

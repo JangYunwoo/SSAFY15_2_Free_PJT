@@ -74,6 +74,7 @@ class AdminAuditApiTest {
     void 요청_ID_와_IP() throws Exception {
         Who admin = fx().admin();
         Map<String, String> headers = new HashMap<>(fx().headers(admin));
+        headers.put("Idempotency-Key", "k-" + UUID.randomUUID());
         HttpRequest.Builder req = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/admin/announcements"))
                 .timeout(Duration.ofSeconds(30))
                 .header("Content-Type", "application/json")

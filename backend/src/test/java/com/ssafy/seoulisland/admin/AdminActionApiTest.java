@@ -169,8 +169,9 @@ class AdminActionApiTest {
         assertThat(large.body().get("balanceAfter")).isEqualTo(Long.toString(Long.MAX_VALUE));
         assertThat(mail(admin, target, Map.of("title", "t", "body", "b", "coin", -5, "reason", "운영 확인"), key()).code())
                 .isEqualTo("INVALID_AMOUNT");
-        assertThat(mail(admin, target, Map.of("title", "t", "body", "b", "reason", "운영 확인"), null).code())
-                .isEqualTo("INVALID_IDEMPOTENCY_KEY");
+        Res noKey = mail(admin, target, Map.of("title", "t", "body", "b", "reason", "운영 확인"), null);
+        assertThat(noKey.code()).isEqualTo("INVALID_REQUEST");
+        assertThat(noKey.details().get("field")).isEqualTo("Idempotency-Key");
         assertThat(mail(admin, target, Map.of("title", "t", "body", "b", "reason", " "), key()).status()).isEqualTo(400);
         assertThat(mail(admin, target, Map.of("title", "", "body", "b", "reason", "운영 확인"), key()).status()).isEqualTo(400);
         assertThat(count("SELECT count(*) FROM player_mail WHERE player_id = ?", target.playerId())).isOne();
@@ -178,15 +179,16 @@ class AdminActionApiTest {
     }
 
     @Test
-    @DisplayName("내보내기: 섬에 있으면 이유와 함께 bye(admin_kick), 감사 로그 한 줄. 다시 들어올 수 있다. 없으면 409")
+    @DisplayName("내보내기: 섬에 있으면 이유와 함께 bye(admin_kick), 감사 로그 한 줄. 다시 들어올 수 있다. 없으면 200 changed:false (시도 기록)")
     void 내보내기() throws Exception {
         Who admin = fx().admin();
         Who target = fx().member();
         String path = "/api/v1/admin/players/" + target.playerId() + "/kick";
 
         Res offline = fx().call(admin, "POST", path, Map.of("reason", "도배"));
-        assertThat(offline.status()).isEqualTo(409);
-        assertThat(offline.code()).isEqualTo("NOT_ONLINE");
+        assertThat(offline.status()).isEqualTo(200);
+        assertThat(offline.body().get("changed")).isEqualTo(false);
+        assertThat(offline.body().get("online")).isEqualTo(false);
 
         Listener island = new Listener().open(target.cookie());
         island.await("welcome");
@@ -207,7 +209,7 @@ class AdminActionApiTest {
         assertThat(bye.path("reason").asString()).isEqualTo("admin_kick");
         assertThat(bye.path("message").asString()).contains("잠깐 쉬어 가세요");
         assertThat(count("SELECT count(*) FROM admin_actions WHERE admin_player_id = ? AND action = 'PLAYER_KICK'", admin.playerId()))
-                .isEqualTo(1);
+                .isEqualTo(2); // 섬에 없을 때의 시도 + 실제 내보내기
 
         // 정지가 아니라서 바로 다시 들어온다
         Listener back = new Listener().open(target.cookie());

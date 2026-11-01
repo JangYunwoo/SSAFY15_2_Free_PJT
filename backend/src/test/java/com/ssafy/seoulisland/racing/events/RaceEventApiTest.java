@@ -57,7 +57,8 @@ class RaceEventApiTest {
     /** 운영자 경로는 CSRF 토큰도 (세션 저장소) */
     Res admin(String method, String path, Object body, Who w) throws Exception {
         String token = send("GET", "/api/v1/auth/csrf", null, w.cookie(), null).body().path("token").asString();
-        return send(method, path, body, w.cookie(), null, token);
+        // 9번 2-c: 관리자 위험 쓰기는 Idempotency-Key 필수 (요청마다 새 키)
+        return send(method, path, body, w.cookie(), path.startsWith("/api/v1/admin/") && !"GET".equals(method) ? "t-" + UUID.randomUUID() : null, token);
     }
 
     Res send(String method, String path, Object body, String cookie, String key, String csrf) throws Exception {

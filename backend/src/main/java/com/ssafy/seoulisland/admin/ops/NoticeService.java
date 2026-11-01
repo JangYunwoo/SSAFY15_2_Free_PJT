@@ -103,7 +103,14 @@ public class NoticeService {
         String reason = AdminReason.require(in == null ? null : in.reason());
         int n = db.sql("UPDATE announcements SET cancelled_at = now() WHERE id = ? AND cancelled_at IS NULL").param(id).update();
         if (n == 0) {
-            throw new ApiProblem(404, "NOT_FOUND", "내릴 공지가 없어요.");
+            if (!db.sql("SELECT EXISTS(SELECT 1 FROM announcements WHERE id = ?)").param(id).query(Boolean.class).single()) {
+                throw new ApiProblem(404, "NOT_FOUND", "내릴 공지가 없어요.");
+            }
+            // 이미 내린 공지: 200 changed:false, 감사 · 방송 없음 (9번 2-c)
+            AdminAuditLog.noChange();
+            Map<String, Object> same = announcement(id);
+            same.put("changed", false);
+            return same;
         }
         audit.record(admin, "ANNOUNCE_CANCEL", "ANNOUNCEMENT", id, reason,
                 Map.of("before", Map.of("cancelled", false), "after", Map.of("cancelled", true)));
@@ -111,6 +118,7 @@ public class NoticeService {
         if ("BANNER".equals(view.get("kind"))) {
             events.publishEvent(new IslandBroadcast(Map.of("t", "banner", "banner", Map.of("id", id, "cancelled", true))));
         }
+        view.put("changed", true);
         return view;
     }
 
@@ -176,12 +184,21 @@ public class NoticeService {
         int n = db.sql("UPDATE maintenance_windows SET ended_at = now(), ended_by = ? WHERE id = ? AND ended_at IS NULL")
                 .params(admin, id).update();
         if (n == 0) {
-            throw new ApiProblem(404, "NOT_FOUND", "끝낼 점검이 없어요.");
+            if (!db.sql("SELECT EXISTS(SELECT 1 FROM maintenance_windows WHERE id = ?)").param(id).query(Boolean.class).single()) {
+                throw new ApiProblem(404, "NOT_FOUND", "끝낼 점검이 없어요.");
+            }
+            // 이미 끝난 점검: 200 changed:false, 감사 · 방송 없음 (9번 2-c)
+            AdminAuditLog.noChange();
+            Map<String, Object> same = maintenance(id);
+            same.put("changed", false);
+            return same;
         }
         audit.record(admin, "MAINTENANCE_END", "MAINTENANCE", id, reason,
                 Map.of("before", Map.of("ended", false), "after", Map.of("ended", true)));
         events.publishEvent(new IslandBroadcast(Map.of("t", "maintenance", "maintenance", Map.of("active", false))));
-        return maintenance(id);
+        Map<String, Object> done = maintenance(id);
+        done.put("changed", true);
+        return done;
     }
 
     @Transactional(readOnly = true)

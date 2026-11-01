@@ -134,7 +134,7 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
     setMsg('');
     call('POST', `/admin/player-reports/${id}/resolve`, {
       action, durationMinutes: minutes, reason: reason.trim(), publicReason: publicReason.trim() || null, group,
-    }).then((res) => { setMsg(`처리했어요 (신고 ${res.handled}건, 직접 신고한 주민에게는 메일).`); setR(res.report); onDone?.(); })
+    }).then((res) => { setMsg(res.changed === false ? '이미 처리된 신고예요 (다른 관리자가 먼저 처리했을 수 있어요).' : `처리했어요 (신고 ${res.handled}건, 직접 신고한 주민에게는 메일).`); setR(res.report); onDone?.(); })
       .catch((e) => setMsg(why(e)));
   };
 

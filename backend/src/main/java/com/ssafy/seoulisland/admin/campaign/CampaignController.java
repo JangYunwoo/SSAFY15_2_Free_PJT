@@ -12,6 +12,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestHeader;
+import com.ssafy.seoulisland.admin.AdminIdempotency;
 
 /**
  * 보상 캠페인 (F-5, admin-console.md §3 · §6).
@@ -31,7 +34,11 @@ public class CampaignController {
     private final AdminGuard admins;
     private final CampaignService campaigns;
 
-    public CampaignController(AdminGuard admins, CampaignService campaigns) {
+    private final AdminIdempotency once;
+
+    public CampaignController(AdminGuard admins, CampaignService campaigns,
+            AdminIdempotency once) {
+        this.once = once;
         this.admins = admins;
         this.campaigns = campaigns;
     }
@@ -44,10 +51,12 @@ public class CampaignController {
 
     @AdminWrite("CAMPAIGN_CREATE")
     @PostMapping("/api/v1/admin/reward-campaigns")
-    public Map<String, Object> create(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) CampaignService.Create body,
-                                      HttpServletRequest request) {
+    public ResponseEntity<?> create(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) CampaignService.Create body,
+                                    @RequestHeader(value = "Idempotency-Key", required = false) String key,
+                                    HttpServletRequest request) {
         admins.require(me.accountId());
-        return campaigns.create(me.playerId(), body, request.getRemoteAddr());
+        return once.once(me.playerId(), "ADMIN_CAMPAIGN_CREATE", key, AdminIdempotency.request(body), 200,
+                () -> campaigns.create(me.playerId(), body, request.getRemoteAddr()));
     }
 
     @GetMapping("/api/v1/admin/reward-campaigns/{id}")

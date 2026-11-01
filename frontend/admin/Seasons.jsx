@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminReason } from './adminApi.js';
+import { useOnceKey } from './useOnceKey.js';
 
 // ============================================================
 //  레이스 시즌 (F-7): 목록 · 만들기 · 켜기 · 끝내기 (기존 /admin/race-seasons API, 감사 로그는 서버가)
@@ -51,13 +52,15 @@ function SeasonForm({ api, tracks, onDone }) {
   const [f, setF] = useState({ code: '', name: '', tracks: [], badgeCode: '', badgeLabel: '', badgeEmoji: '🏁', rewardTop: '10', reason: '' });
   const reason = adminReason(f.reason);
   const [msg, setMsg] = useState('');
+  const [onceKey, nextKey] = useOnceKey();
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const toggle = (id) => setF((x) => ({ ...x, tracks: x.tracks.includes(id) ? x.tracks.filter((t) => t !== id) : [...x.tracks, id] }));
   const submit = (e) => {
     e.preventDefault();
     if (!reason) return;
-    api.createSeason({ ...f, reason, rewardTop: Number(f.rewardTop) || 10 })
-      .then(() => { setMsg('만들었어요 (켜기 전)'); onDone(); }).catch((err) => setMsg(why(err)));
+    api.createSeason({ ...f, reason, rewardTop: Number(f.rewardTop) || 10 }, onceKey)
+      .then(() => { setMsg('만들었어요 (켜기 전)'); nextKey(); onDone(); })
+      .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(why(err)); });
   };
   return (
     <form className="card inner" onSubmit={submit}>

@@ -29,6 +29,12 @@ class NpcReports implements NpcReportStore {
     }
 
     @Override
+    public java.util.Optional<Report> find(UUID id) {
+        return db.sql("SELECT r.*, p.nickname FROM npc_reports r JOIN players p ON p.id = r.player_id WHERE r.id = ?")
+                .param(id).query(NpcReports::row).optional();
+    }
+
+    @Override
     public List<Report> recent(int limit) {
         return recent(limit, null, null);
     }
