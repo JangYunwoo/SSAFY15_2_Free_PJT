@@ -129,8 +129,9 @@ class NpcOpsAdminDbTest {
                 .isEqualTo("INVALID_RESOLUTION");
         assertThat(fx.call(admin, "POST", "/api/v1/admin/npc/reports/" + id + "/resolve", Map.of("resolution", "fixed", "reason", "노트 고침")).body())
                 .containsEntry("ok", true);
-        assertThat(fx.call(admin, "POST", "/api/v1/admin/npc/reports/" + id + "/resolve", Map.of("resolution", "fixed", "reason", "또 처리")).code())
-                .isEqualTo("REPORT_ALREADY_HANDLED");
+        // 이미 처리한 신고 (9번 2-c): 200 changed:false + 그때 결과, 감사 다시 안 씀
+        assertThat(fx.call(admin, "POST", "/api/v1/admin/npc/reports/" + id + "/resolve", Map.of("resolution", "fixed", "reason", "또 처리")).body())
+                .containsEntry("changed", false).containsEntry("resolution", "fixed");
         Res done = fx.call(admin, "GET", "/api/v1/admin/npc/reports?npc=kart&handled=true", null);
         assertThat((List<Map<String, Object>>) (Object) done.list("reports")).anySatisfy(r -> assertThat(r).containsEntry("resolution", "fixed"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE action = 'NPC_REPORT_RESOLVE' AND target_id = ?", Long.class, id))

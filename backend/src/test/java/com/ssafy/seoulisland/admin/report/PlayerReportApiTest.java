@@ -428,8 +428,13 @@ class PlayerReportApiTest {
             assertThat(String.valueOf(mail.get("body"))).contains("조치했어요").doesNotContain("채팅");
         }
 
+        // 두 번째 요청 (9번 2-c): 200 changed:false + 이미 처리한 결과, 제재 · 감사 그대로
         Res again = fx().call(admin, "POST", "/api/v1/admin/player-reports/" + id1 + "/resolve", body);
-        assertThat(again.status()).isEqualTo(409);
+        assertThat(again.status()).isEqualTo(200);
+        assertThat(again.body().get("changed")).isEqualTo(false);
+        assertThat(again.body().get("sanctionId")).isEqualTo(sanctionId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE action = 'SANCTION_ISSUE' AND target_id = ?",
+                Integer.class, target.playerId().toString())).isEqualTo(1);
     }
 
     @Test

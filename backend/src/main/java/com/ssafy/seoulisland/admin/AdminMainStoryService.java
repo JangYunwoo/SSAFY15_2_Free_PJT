@@ -352,6 +352,16 @@ public class AdminMainStoryService {
             throw new ApiProblem(409, "MAIN_STORY_COMPLETED", "이미 끝난 메인 스토리예요. 차수를 골라 다시 시작해 주세요.");
         }
         String next = input.active() ? "ACTIVE" : "PAUSED";
+        if (next.equals(before)) {
+            // 같은 값: 바꾸지도 기록하지도 않는다 (9번 2-c)
+            AdminAuditLog.noChange();
+            Map<String, Object> same = new LinkedHashMap<>();
+            same.put("playerId", playerId);
+            same.put("previousStatus", before);
+            same.put("changed", false);
+            same.put("mainStory", state(playerId));
+            return same;
+        }
         db.sql("UPDATE main_story_progress SET status=?,updated_at=now() WHERE player_id=?").params(next, playerId).update();
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("operation", "MAIN_STORY_STATUS");
@@ -363,6 +373,7 @@ public class AdminMainStoryService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("playerId", playerId);
         result.put("previousStatus", before);
+        result.put("changed", true);
         result.put("mainStory", state(playerId));
         return result;
     }

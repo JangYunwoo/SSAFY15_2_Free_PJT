@@ -203,7 +203,8 @@ class AdminPlayerApiTest {
         Who target = fx().member();
         Res noKey = api().sendWithHeaders("POST", "/api/v1/admin/players/" + target.playerId() + "/coin-adjustments",
                 Map.of("amount", 10, "reason", "확인"), fx().headers(admin));
-        assertThat(noKey.code()).isEqualTo("INVALID_IDEMPOTENCY_KEY");
+        assertThat(noKey.code()).isEqualTo("INVALID_REQUEST");
+        assertThat(noKey.details().get("field")).isEqualTo("Idempotency-Key");
         Map<String, String> headers = new HashMap<>(fx().headers(admin));
         headers.put("Idempotency-Key", key());
         Res noReason = api().sendWithHeaders("POST", "/api/v1/admin/players/" + target.playerId() + "/coin-adjustments",

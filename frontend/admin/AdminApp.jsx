@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
+import { useOnceKey } from './useOnceKey.js';
 import { QaBoard, QaChecklist } from './QaBoard.jsx';
 import Reports from './Reports.jsx';
 import Dashboard from './Dashboard.jsx';
@@ -16,10 +17,12 @@ import Generation from './Generation.jsx';
 import GenerationMetrics from './GenerationMetrics.jsx';
 import FishingAdmin from './FishingAdmin.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
-import { adminApi, adminReason, capacityLines, coinAdjustment, gateFromError } from './adminApi.js';
+import { adminApi, adminReason, capacityLines, coinAdjustment, doneText, gateFromError } from './adminApi.js';
 import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
 import { NpcSpeaker } from '../src/game/npcVoice.js';
 import { minuteOf, profileAt } from '../src/game/npcVoiceProfile.js';
+// 위험 쓰기 한 번만 (9번 2-c): 확인 창 · 폼마다 만든 키를 넘긴다
+const { callOnce } = adminApi(call, newKey);
 
 // ============================================================
 //  동글스울 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
@@ -304,13 +307,14 @@ function askReason(label) {
 function useAction(onDone) {
   const [msg, setMsg] = useState('');
   const run = (label, ask, fn) => {
+    const key = newKey(); // 이 확인 창 한 번 = Idempotency-Key 하나 (9번 2-c)
     const raw = window.prompt(`${label} — 사유 (기록용, 2자 이상)`, '');
     if (raw === null) return;
     const reason = adminReason(raw);
     if (!reason) { setMsg('사유를 2~500자로 써야 해요.'); return; }
     if (ask && !window.confirm(ask)) return;
     setMsg('');
-    fn(reason).then((m) => { setMsg(m); onDone?.(); }).catch((e) => setMsg(why(e)));
+    fn(reason, key).then((m) => { setMsg(m); onDone?.(); }).catch((e) => setMsg(why(e)));
   };
   return [msg, run];
 }
@@ -350,12 +354,13 @@ function PlayerDetail({ id, api }) {
     const message = window.prompt('유저에게 보일 말 (선택, 예: 잠깐 쉬어 가세요)', '');
     if (message === null) return;
     act('지금 섬에서 내보내기', `${p.nickname} 님을 지금 섬에서 내보낼까요? 다시 들어오는 건 막지 않아요 (막으려면 이용 정지).`,
-      (reason) => call('POST', `/admin/players/${id}/kick`, { reason, message: message || null }).then(() => '섬에서 내보냈어요.'));
+      (reason, key) => callOnce('POST', `/admin/players/${id}/kick`, { reason, message: message || null }, key)
+        .then((r) => (r.changed === false ? '지금 섬에 없어요 (시도는 기록했어요).' : '섬에서 내보냈어요.')));
   };
   const resetNickname = () => act('닉네임 초기화', `${p.nickname} 님의 닉네임을 기본 이름(주민…)으로 바꿀까요? 유저에게 메일이 가고, 다시 로그인해야 해요.`,
-    (reason) => call('POST', `/admin/players/${id}/nickname-reset`, { reason }).then((r) => (r.changed ? `닉네임을 ${r.nickname} 으로 바꿨어요.` : '이미 기본 이름이에요.')));
+    (reason, key) => callOnce('POST', `/admin/players/${id}/nickname-reset`, { reason }, key).then((r) => (r.changed ? `닉네임을 ${r.nickname} 으로 바꿨어요.` : '이미 기본 이름이에요.')));
   const resetPassword = () => act('비밀번호 초기화', `${p.nickname} 님의 비밀번호를 test1234 로 초기화할까요? 유저에게 메일이 가고, 다시 로그인한 뒤 마이페이지에서 비밀번호를 바꿔야 해요.`,
-    (reason) => call('POST', `/admin/players/${id}/password-reset`, { reason }).then(() => '비밀번호를 test1234 로 초기화했어요.'));
+    (reason, key) => callOnce('POST', `/admin/players/${id}/password-reset`, { reason }, key).then(() => '비밀번호를 test1234 로 초기화했어요.'));
   const toggleBeta = () => act(p.betaTester ? '베타 테스터 끄기' : '베타 테스터 켜기',
     p.betaTester ? `${p.nickname} 님을 베타 테스터에서 뺄까요? 이미 받은 보상은 그대로예요.` : `${p.nickname} 님을 베타 테스터로 할까요? QA 신고가 받아들여지면 보상을 받아요.`,
     (reason) => call('PUT', `/admin/players/${id}/beta-tester`, { betaTester: !p.betaTester, reason }).then((r) => (r.betaTester ? '베타 테스터로 했어요.' : '베타 테스터에서 뺐어요.')));
@@ -559,9 +564,10 @@ function MainStoryManagement({ player, api, onDone }) {
     const target = chapterToggleTarget(cleared, chapter);
     const what = on ? `1~${chapter}차를 깬 상태(ON)로 켤까요?\n${target === 7 ? '메인 스토리 전체 완료' : `${target}차 처음`}으로 이동해요.`
       : `${chapter}~6차를 안 깬 상태(OFF)로 끌까요?\n${chapter}차 처음으로 돌아가고, ${chapter}차부터의 완료 기록은 지워져요.`;
+    const key = newKey(); // 이 확인 창 한 번 = Idempotency-Key 하나 (9번 2-c)
     if (!window.confirm(`${player.nickname} 님: ${what}\n건너뛴 차수 보상은 주지 않고, 이미 받은 보상과 자산은 유지됩니다.`)) return;
     setBusy(true); setMsg('');
-    api.restartMainStory(player.id, target, reasonText)
+    api.restartMainStory(player.id, target, reasonText, key)
       .then(() => {
         setReason('');
         setMsg(on ? `1~${chapter}차를 켰습니다.` : `${chapter}~6차를 껐습니다.`);
@@ -628,6 +634,7 @@ function CoinForm({ playerId, playerName, balance, onDone }) {
   const [mail, setMail] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [onceKey, nextKey] = useOnceKey();
   const parsed = coinAdjustment({ mode, amount, reason, mail, publicReason });
   const n = bellValue(parsed.body?.amount);
   const current = bellValue(balance);
@@ -637,9 +644,9 @@ function CoinForm({ playerId, playerName, balance, onDone }) {
     if (!valid || busy) return;
     if (!window.confirm(`${playerName} 님에게 ${bell(n < 0n ? -n : n)} ${n > 0n ? '지급' : '회수'}할까요?\n잔액 ${bell(current)} → ${bell(current + n)}`)) return;
     setBusy(true); setMsg('');
-    call('POST', `/admin/players/${playerId}/coin-adjustments`, parsed.body, newKey())
-      .then((r) => { setMsg(`완료: 잔액 ${bell(r.balanceAfter)}`); setAmount(''); setReason(''); setPublicReason(''); onDone(); })
-      .catch((err) => setMsg(why(err)))
+    callOnce('POST', `/admin/players/${playerId}/coin-adjustments`, parsed.body, onceKey)
+      .then((r) => { setMsg(`완료: 잔액 ${bell(r.balanceAfter)}`); setAmount(''); setReason(''); setPublicReason(''); nextKey(); onDone(); })
+      .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(why(err)); })
       .finally(() => setBusy(false));
   };
   return (
@@ -685,6 +692,7 @@ function MailForm({ playerId, balance, onDone }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [onceKey, nextKey] = useOnceKey();
   const coinValid = coin === '' || /^[0-9]+$/.test(coin);
   const n = coinValid && coin !== '' ? bellValue(coin) : 0n;
   const next = bellValue(balance) + n;
@@ -694,9 +702,9 @@ function MailForm({ playerId, balance, onDone }) {
     if (!valid || busy) return;
     if (!window.confirm(`우편을 보낼까요?${n > 0n ? ` 🎁 +${bell(n)} (잔액 ${bell(balance)} → ${bell(next)})` : ''}`)) return;
     setBusy(true); setMsg('');
-    call('POST', `/admin/players/${playerId}/mail`, { title, body, coin: n > 0n ? n.toString() : null, reason }, newKey())
-      .then(() => { setMsg('보냈어요'); setTitle(''); setBody(''); setCoin(''); setReason(''); onDone(); })
-      .catch((err) => setMsg(why(err)))
+    callOnce('POST', `/admin/players/${playerId}/mail`, { title, body, coin: n > 0n ? n.toString() : null, reason }, onceKey)
+      .then(() => { setMsg('보냈어요'); setTitle(''); setBody(''); setCoin(''); setReason(''); nextKey(); onDone(); })
+      .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(why(err)); })
       .finally(() => setBusy(false));
   };
   return (
@@ -727,6 +735,7 @@ function Sanctions({ playerId }) {
   const [reason, setReason] = useState('');
   const [publicReason, setPublicReason] = useState('');
   const [msg, setMsg] = useState('');
+  const [onceKey, nextKey] = useOnceKey();
   const load = useCallback(() => {
     call('GET', `/admin/players/${playerId}/sanctions`).then((r) => setList(r.sanctions)).catch((e) => setMsg(why(e)));
   }, [playerId]);
@@ -736,14 +745,14 @@ function Sanctions({ playerId }) {
     if (!reason.trim()) return;
     const span = type === 'WARNING' ? '' : ` (${DURATIONS.find(([v]) => v === minutes)?.[1]})`;
     if (!window.confirm(`${SANCTION_LABEL[type]}${span} 할까요?${type === 'GAME_BAN' ? ' 바로 접속이 끊겨요.' : ''}`)) return;
-    call('POST', `/admin/players/${playerId}/sanctions`, { type, durationMinutes: type === 'WARNING' || !minutes ? null : Number(minutes), reason, publicReason: publicReason || null })
-      .then(() => { setMsg('적용했어요'); setReason(''); setPublicReason(''); load(); })
-      .catch((err) => setMsg(why(err)));
+    callOnce('POST', `/admin/players/${playerId}/sanctions`, { type, durationMinutes: type === 'WARNING' || !minutes ? null : Number(minutes), reason, publicReason: publicReason || null }, onceKey)
+      .then(() => { setMsg('적용했어요'); setReason(''); setPublicReason(''); nextKey(); load(); })
+      .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(err?.code === 'SANCTION_ALREADY_ACTIVE' ? '같은 종류의 제재가 이미 걸려 있어요 (더 길게 걸 때만 새로 발급).' : why(err)); });
   };
   const revoke = (s) => {
     const why_ = window.prompt('해제 사유', '');
     if (!why_) return;
-    call('POST', `/admin/sanctions/${s.id}/revoke`, { reason: why_ }).then(load).catch((err) => setMsg(why(err)));
+    call('POST', `/admin/sanctions/${s.id}/revoke`, { reason: why_ }).then((r) => { setMsg(doneText(r, '해제했어요')); load(); }).catch((err) => setMsg(why(err)));
   };
   return (
     <form className="card inner" onSubmit={submit}>
@@ -827,12 +836,13 @@ function AnnounceForm({ onDone }) {
   const [body, setBody] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [msg, setMsg] = useState('');
+  const [onceKey, nextKey] = useOnceKey();
   const submit = (e) => {
     e.preventDefault();
     if (!title.trim() || !window.confirm(`${kind === 'TOAST' ? '지금 접속한 모두에게' : '배너로'} 보낼까요?`)) return;
-    call('POST', '/admin/announcements', { kind, title, body, endsAt: endsAt ? new Date(endsAt).toISOString() : null })
-      .then(() => { setMsg('보냈어요'); setTitle(''); setBody(''); onDone(); })
-      .catch((err) => setMsg(why(err)));
+    callOnce('POST', '/admin/announcements', { kind, title, body, endsAt: endsAt ? new Date(endsAt).toISOString() : null }, onceKey)
+      .then(() => { setMsg('보냈어요'); setTitle(''); setBody(''); nextKey(); onDone(); })
+      .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(why(err)); });
   };
   return (
     <form className="card" onSubmit={submit}>

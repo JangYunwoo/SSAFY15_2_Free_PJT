@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { call, invalidateSession } from '../src/api/v1.js';
-import { adminApi, adminReason, campaignBody, coinAdjustment, dashboardInsights, gateFromError, linePath, toCsv } from '../admin/adminApi.js';
+import { adminApi, adminReason, doneText, campaignBody, coinAdjustment, dashboardInsights, gateFromError, linePath, toCsv } from '../admin/adminApi.js';
 
 // 관리자 콘솔 (server-scale-and-admin.md S11): 로그인 가드 · 버튼이 부르는 API · CSV · 캠페인 입력
 
@@ -68,7 +68,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   await api.setPlayerTitle('p1', { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
   await api.removePlayerTitle('p1', '기간 종료');
   await api.renamePlayer('p1', { nickname: '한주민', reason: 'CS 요청', message: null });
-  await api.restartMainStory('p1', 3, '3차 자동차 QA');
+  await api.restartMainStory('p1', 3, '3차 자동차 QA', 'dialog-key-1');
   await api.setMainStoryActive('p1', false, '미션 끄기');
   await api.mainStoryFunnel(7, 'new');
   await api.economyIncome(14);
@@ -235,4 +235,20 @@ test('사유 입력칸 · 감사 탭 요청 ID 열이 화면에 있다', () => {
   assert.match(qa, /\|\| !reason\}/);
   const market = readFileSync(new URL('../src/api/marketApi.js', import.meta.url), 'utf8');
   assert.match(market, /\{ templateId: template, reason \}/);
+});
+
+test('위험 쓰기 한 번만 (9번 2-c): callOnce 는 대화상자 키를 그대로 보내고, 키가 없거나 틀리면 보내지 않는다', async () => {
+  const { calls, api } = recorder({ changed: false });
+  const key = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+  await api.callOnce('POST', '/admin/players/p1/kick', { reason: '도배' }, key);
+  await api.callOnce('POST', '/admin/players/p1/kick', { reason: '도배' }, key); // 같은 창에서 다시 누름 = 같은 키
+  await api.createCampaign({ title: 't' }, key);
+  await api.createSeason({ code: 's' }, key);
+  assert.deepEqual(calls.map((c) => c.key), [key, key, key, key]);
+  await assert.rejects(api.callOnce('POST', '/admin/players/p1/kick', {}, undefined));
+  await assert.rejects(api.callOnce('POST', '/admin/players/p1/kick', {}, 'short'));
+  await assert.rejects(api.createCampaign({ title: 't' }));
+  assert.equal(calls.length, 4);
+  assert.equal(doneText({ changed: false }, '내보냈어요.'), '이미 처리됐어요.');
+  assert.equal(doneText({ changed: true }, '내보냈어요.'), '내보냈어요.');
 });

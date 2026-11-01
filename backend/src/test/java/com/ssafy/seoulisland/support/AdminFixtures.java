@@ -52,8 +52,21 @@ public final class AdminFixtures {
         return headers;
     }
 
-    /** CSRF 를 붙여 보낸다 (GET 도 그대로 동작). */
+    /**
+     * CSRF 를 붙여 보낸다 (GET 도 그대로 동작). 관리자 API ({@code /api/v1/admin/}) 쓰기에는 관리자 화면처럼 요청마다
+     * 새 {@code Idempotency-Key} 도 붙인다 (9번 2-c: 위험 쓰기는 키 필수, 키를 안 보는 API 는 무시).
+     */
     public ApiClient.Res call(Who who, String method, String path, Object body) {
-        return api.sendWithHeaders(method, path, body, headers(who));
+        boolean adminWrite = path.startsWith("/api/v1/admin/") && !"GET".equals(method);
+        return call(who, method, path, body, adminWrite ? "t-" + UUID.randomUUID() : null);
+    }
+
+    /** 키를 정해서 보낸다. {@code key == null} 이면 헤더 없이. */
+    public ApiClient.Res call(Who who, String method, String path, Object body, String key) {
+        Map<String, String> headers = headers(who);
+        if (key != null) {
+            headers.put("Idempotency-Key", key);
+        }
+        return api.sendWithHeaders(method, path, body, headers);
     }
 }

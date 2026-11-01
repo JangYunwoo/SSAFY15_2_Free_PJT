@@ -19,6 +19,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestHeader;
+import com.ssafy.seoulisland.admin.AdminIdempotency;
+import com.ssafy.seoulisland.mvp.ApiProblem;
 
 /**
  * 관리자 QA 보드 · 체크리스트 (ADMIN · ACTIVE 만, 쓰기는 CSRF).
@@ -46,9 +50,15 @@ public class TicketAdminController {
     private final QaGitLabProperties gitlab;
     private final AdminAuditLog audit;
     private final QaAutoFixService autoFix;
+    /** qa-todo/run 실행 중 (이 서버 안, 테스트가 실행 중 상태를 만들 수 있게 공개) */
+    public final java.util.concurrent.atomic.AtomicBoolean qaTodoRunning = new java.util.concurrent.atomic.AtomicBoolean();
+
+    private final AdminIdempotency once;
 
     public TicketAdminController(AdminGuard admins, TicketAdminService tickets, QaTodoReport todo, QaGitLabProperties gitlab,
-                                 AdminAuditLog audit, QaAutoFixService autoFix) {
+                                 AdminAuditLog audit, QaAutoFixService autoFix,
+            AdminIdempotency once) {
+        this.once = once;
         this.admins = admins;
         this.tickets = tickets;
         this.todo = todo;
@@ -77,10 +87,18 @@ public class TicketAdminController {
                                          HttpServletRequest request) {
         admins.require(me.accountId());
         String reason = AdminReason.optional(body == null ? null : body.reason(), "qatodo 다시 만들기");
-        Map<String, Object> r = todo.run(true);
-        audit.record(new AdminAuditLog.Entry(me.playerId(), "QA_TODO_RUN", "QA_TODO", String.valueOf(r.get("day")), reason,
-                Map.of("committed", r.get("committed")), null, request.getRemoteAddr()));
-        return r;
+        // 실행 중이면 409 ASSET_BUSY: 두 번 누름 · 두 관리자가 같은 날 커밋을 두 번 만들지 않게 (9번 2-c)
+        if (!qaTodoRunning.compareAndSet(false, true)) {
+            throw new ApiProblem(409, "ASSET_BUSY", "qatodo 를 만드는 중이에요. 끝나면 다시 해 주세요.");
+        }
+        try {
+            Map<String, Object> r = todo.run(true);
+            audit.record(new AdminAuditLog.Entry(me.playerId(), "QA_TODO_RUN", "QA_TODO", String.valueOf(r.get("day")), reason,
+                    Map.of("committed", r.get("committed")), null, request.getRemoteAddr()));
+            return r;
+        } finally {
+            qaTodoRunning.set(false);
+        }
     }
 
     @GetMapping("/api/v1/admin/tickets")
@@ -115,10 +133,13 @@ public class TicketAdminController {
 
     @AdminWrite("TICKET_NOTE")
     @PostMapping("/api/v1/admin/tickets/{id}/notes")
-    public Map<String, Object> note(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
-                                    @RequestBody(required = false) TicketAdminService.Note body, HttpServletRequest request) {
+    public ResponseEntity<?> note(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                  @RequestBody(required = false) TicketAdminService.Note body,
+                                  @RequestHeader(value = "Idempotency-Key", required = false) String key,
+                                  HttpServletRequest request) {
         admins.require(me.accountId());
-        return tickets.note(me.playerId(), id, body, request.getRemoteAddr());
+        return once.once(me.playerId(), "ADMIN_TICKET_NOTE", key, AdminIdempotency.request(id, body), 200,
+                () -> tickets.note(me.playerId(), id, body, request.getRemoteAddr()));
     }
 
     @AdminWrite("TICKET_AUTOFIX")

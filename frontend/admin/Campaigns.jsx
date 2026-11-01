@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { campaignBody } from './adminApi.js';
+import { useOnceKey } from './useOnceKey.js';
 
 // ============================================================
 //  보상 캠페인 (F-5, admin-console.md §3)
@@ -87,13 +88,14 @@ export default function Campaigns({ api }) {
 function CampaignForm({ api, onDone }) {
   const [f, setF] = useState({ title: '', mailBody: '', amount: '', target: 'ALL_MEMBERS', days: '7', reason: '' });
   const [msg, setMsg] = useState('');
+  const [onceKey, nextKey] = useOnceKey();
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const submit = (e) => {
     e.preventDefault();
     const { body, error } = campaignBody(f);
     if (error) { setMsg(error); return; }
-    api.createCampaign(body).then(() => { setMsg('만들었어요 (아직 안 줌). 아래에서 미리보기 · 실행'); setF((x) => ({ ...x, title: '', mailBody: '', amount: '', reason: '' })); onDone(); })
-      .catch((err) => setMsg(why(err)));
+    api.createCampaign(body, onceKey).then(() => { setMsg('만들었어요 (아직 안 줌). 아래에서 미리보기 · 실행'); setF((x) => ({ ...x, title: '', mailBody: '', amount: '', reason: '' })); nextKey(); onDone(); })
+      .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(why(err)); });
   };
   return (
     <form className="card inner" onSubmit={submit}>

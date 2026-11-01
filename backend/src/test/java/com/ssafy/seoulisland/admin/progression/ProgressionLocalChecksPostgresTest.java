@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.admin.progression;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -117,9 +118,14 @@ class ProgressionLocalChecksPostgresTest {
         UUID operator = player();
         int season = standings.current().id();
 
-        Map<String, Object> ended = admin.forceEnd(operator, "로컬 확인: 시즌 강제 종료");
+        Map<String, Object> ended = admin.forceEnd(operator, season, "로컬 확인: 시즌 강제 종료");
         assertThat(ended.get("season")).isEqualTo(season);
         assertThat(admin.rolloverNow()).isEqualTo(1);
+        // 같은 화면에서 다시 누름 (9번 2-c): 이미 끝난 시즌 id 라 새 시즌을 끝내지 않고 409 STALE_VERSION
+        assertThatThrownBy(() -> admin.forceEnd(operator, season, "로컬 확인: 두 번 누름"))
+                .isInstanceOf(com.ssafy.seoulisland.global.error.ApiV1Exception.class).hasMessageContaining("이미 끝났");
+        assertThatThrownBy(() -> admin.forceEnd(operator, null, "로컬 확인: 시즌 번호 없음"))
+                .isInstanceOf(com.ssafy.seoulisland.global.error.ApiV1Exception.class);
 
         assertThat(db.sql("SELECT status FROM game_seasons WHERE id=?").param(season).query(String.class).single()).isEqualTo("ENDED");
         var next = standings.current();
@@ -145,7 +151,7 @@ class ProgressionLocalChecksPostgresTest {
         Instant now = Instant.now();
         List<UUID> ps = seasonWithPlayers("fashion", 6, now);
         int season = standings.current().id();
-        admin.forceEnd(player(), "로컬 확인: 정산 중 재시작");
+        admin.forceEnd(player(), season, "로컬 확인: 정산 중 재시작");
         assertThat(admin.rolloverNow()).isEqualTo(1);
         // 지급 도중 꺼진 것처럼: 뒤의 세 명 줄은 아직 PENDING (각 줄은 자기 트랜잭션이라 냥 · 칭호도 아직 없음)
         List<UUID> unpaid = ps.subList(3, 6);
@@ -183,7 +189,7 @@ class ProgressionLocalChecksPostgresTest {
         List<UUID> ps = seasonWithPlayers("claw", 5, now);
         int season = standings.current().id();
         UUID operator = player();
-        admin.forceEnd(operator, "로컬 확인: 관리자 화면");
+        admin.forceEnd(operator, season, "로컬 확인: 관리자 화면");
         admin.rolloverNow();
         UUID victim = ps.get(4);
         db.sql("UPDATE players SET coin_balance=0 WHERE id=?").param(victim).update();

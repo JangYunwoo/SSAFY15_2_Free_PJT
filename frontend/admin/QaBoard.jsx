@@ -4,6 +4,7 @@ import CHECKLIST from '../../docs/qa/checklist.json' with { type: 'json' };
 import { CATEGORY_LABEL, gitlabIssueText } from './gitlabIssue.js';
 import { ticketDetailNeedsCloseConfirmation } from './qaBoardUx.js';
 import { adminReason } from './adminApi.js';
+import { useOnceKey } from './useOnceKey.js';
 
 // ============================================================
 //  🐞 QA 보드 · ✅ QA 체크리스트 (docs/designs/server-scale-and-admin.md F-1, admin-console.md §2)
@@ -30,7 +31,7 @@ function QaTodo() {
     call('POST', '/admin/qa-todo/run').then((x) => {
       setMsg(x.committed ? `${x.branch} 브랜치에 커밋했어요.` : x.error ? `만들었지만 커밋 실패: ${x.error}` : 'GitLab 이 꺼져 있어 서버에만 저장했어요.');
       load();
-    }).catch((e) => setMsg(why(e)));
+    }).catch((e) => setMsg(e?.code === 'ASSET_BUSY' ? '이미 만드는 중이에요. 끝나면 다시 눌러 주세요.' : why(e)));
   };
   if (!r) return <p className="muted">{msg || '불러오는 중…'}</p>;
   return (
@@ -154,7 +155,8 @@ function AutoFix({ id, t, onDone, onDraftChange }) {
     if (!window.confirm('이 지시대로 자동 작업에 맡길까요? 켜 둔 팀원 PC 가 고쳐서 MR 을 만들고, 사람이 보고 머지해요.')) return;
     setBusy(true); setError('');
     call('POST', `/admin/tickets/${id}/auto-fix`, { instruction: text.trim(), reason })
-      .then((r) => { setOpen(false); onDone(r); }).catch((err) => setError(why(err))).finally(() => setBusy(false));
+      .then((r) => { setOpen(false); if (r?.changed === false) window.alert('이미 자동 작업에 맡긴 티켓이에요.'); onDone(r); })
+      .catch((err) => setError(why(err))).finally(() => setBusy(false));
   };
   if (!open) {
     return (
@@ -185,6 +187,7 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [pub, setPub] = useState(false);
+  const [onceKey, nextKey] = useOnceKey(); // 메모 한 번 = Idempotency-Key 하나 (9번 2-c)
   const [autoFixDirty, setAutoFixDirty] = useState(false);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -223,9 +226,9 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
     e.preventDefault();
     if (!note.trim()) return;
     if (pub && !window.confirm('유저에게 폰 메일로 답장이 가요. 보낼까요?')) return;
-    call('POST', `/admin/tickets/${id}/notes`, { isPublic: pub, body: note.trim() })
-      .then((r) => { setT(r); setNote(''); setPub(false); onChanged(); })
-      .catch((err) => setError(why(err)));
+    call('POST', `/admin/tickets/${id}/notes`, { isPublic: pub, body: note.trim() }, onceKey)
+      .then((r) => { setT(r); setNote(''); setPub(false); nextKey(); onChanged(); })
+      .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setError(why(err)); });
   };
   const copy = () => {
     navigator.clipboard?.writeText(gitlabIssueText(t)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })

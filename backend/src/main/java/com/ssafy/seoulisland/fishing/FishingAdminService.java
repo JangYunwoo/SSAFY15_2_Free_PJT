@@ -184,7 +184,19 @@ public class FishingAdminService {
         requireTestAccount(target);
         if (rules.current().byCode(code) == null) throw new ApiProblem(404, "FISH_SPECIES_NOT_FOUND", "없는 어종이에요.");
         FishingRules.Species s = rules.current().byCode(code);
-        Map<String, Object> result = collection.register(target, UUID.randomUUID(), code, s.minCm(), "NORMAL", null, null);
+        // 대상 행을 잠가 두 관리자 · 두 번 누름을 줄 세운다. 이미 등록돼 있으면 200 changed:false, 감사 없음 (9번 2-c)
+        db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(target).query(UUID.class).single();
+        if (db.sql("SELECT EXISTS(SELECT 1 FROM fish_collection WHERE player_id = ? AND species_code = ?)")
+                .params(target, code).query(Boolean.class).single()) {
+            com.ssafy.seoulisland.admin.AdminAuditLog.noChange();
+            Map<String, Object> same = new LinkedHashMap<>();
+            same.put("changed", false);
+            same.put("species", code);
+            return same;
+        }
+        Map<String, Object> result = new LinkedHashMap<>(
+                collection.register(target, UUID.randomUUID(), code, s.minCm(), "NORMAL", null, null));
+        result.put("changed", true);
         audit.record(admin, "FISH_COLLECTION_FORCE_REGISTER", "PLAYER", target, why, Map.of("species", code));
         return result;
     }

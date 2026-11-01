@@ -19,6 +19,8 @@ import com.ssafy.seoulisland.game.season.GameSeasonService;
 import com.ssafy.seoulisland.game.xp.GameMastery;
 import com.ssafy.seoulisland.game.xp.GameXpService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.global.error.ApiV1Exception;
+import com.ssafy.seoulisland.global.error.ErrorCode;
 
 /**
  * 공통 성장 관리자 · 운영 (3번 작업 7단계). 읽기는 원장(game_xp_grants) · 시즌 표에서 바로 계산한다.
@@ -202,11 +204,20 @@ public class AdminProgressionService {
 
     /** 시즌 강제 종료: 지금 ACTIVE 시즌의 끝을 지금으로 당기고 바로 정산 (테스트 환경 · 사고 대응). */
     @Transactional
-    public Map<String, Object> forceEnd(UUID admin, String reason) {
+    public Map<String, Object> forceEnd(UUID admin, Integer expectedSeasonId, String reason) {
+        if (expectedSeasonId == null) {
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "끝낼 시즌 번호(expectedSeasonId)를 같이 보내 주세요.",
+                    "field", "expectedSeasonId");
+        }
         String why = requireReason(reason);
         var before = db.sql("SELECT id, ends_at FROM game_seasons WHERE status='ACTIVE' FOR UPDATE")
                 .query((rs, i) -> Map.<String, Object>of("season", rs.getInt(1), "endsAt", rs.getObject(2, java.time.OffsetDateTime.class).toString()))
                 .optional().orElseThrow(() -> new ApiProblem(409, "NO_ACTIVE_SEASON", "진행 중인 시즌이 없어요."));
+        // 화면이 본 시즌이 아니면 (이미 끝나 새 시즌이 열림 · 다른 관리자가 먼저) 새 시즌을 끝내지 않는다 (9번 2-c)
+        if (!expectedSeasonId.equals(before.get("season"))) {
+            throw ApiV1Exception.detailed(ErrorCode.STALE_VERSION, "그 시즌은 이미 끝났어요. 새로고침해 주세요.",
+                    "expectedSeasonId", expectedSeasonId, "activeSeasonId", before.get("season"));
+        }
         Instant now = Instant.now();
         db.sql("UPDATE game_seasons SET ends_at=? WHERE status='ACTIVE'").param(now.atOffset(ZoneOffset.UTC)).update();
         audit.record(admin, "SEASON_FORCE_END", "GAME_SEASON", before.get("season"), why, Map.of("before", before, "after", Map.of("endsAt", now.toString())));

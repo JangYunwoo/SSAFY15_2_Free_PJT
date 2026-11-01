@@ -44,6 +44,11 @@ interface NpcReportStore {
                 .limit(limit).toList();
     }
 
+    /** 신고 한 줄 (없으면 빈 값) */
+    default java.util.Optional<Report> find(UUID id) {
+        return recent(500).stream().filter(r -> r.id().equals(id)).findFirst();
+    }
+
     /** 처리 (이미 처리된 신고면 false) */
     boolean resolve(UUID id, UUID admin, String resolution);
 

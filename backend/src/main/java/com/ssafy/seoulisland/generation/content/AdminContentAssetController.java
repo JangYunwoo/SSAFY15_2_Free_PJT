@@ -17,6 +17,8 @@ import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.RequestHeader;
+import com.ssafy.seoulisland.admin.AdminIdempotency;
 
 /**
  * 운영자 미리 만들기 · 승인 (8번 2단계 — 물고기 프로필). 모두 {@link AdminGuard} 를 거친다.
@@ -37,17 +39,23 @@ public class AdminContentAssetController {
     private final AdminGuard admins;
     private final ContentAssetService assets;
 
-    public AdminContentAssetController(AdminGuard admins, ContentAssetService assets) {
+    private final AdminIdempotency once;
+
+    public AdminContentAssetController(AdminGuard admins, ContentAssetService assets,
+            AdminIdempotency once) {
+        this.once = once;
         this.admins = admins;
         this.assets = assets;
     }
 
     @AdminWrite("GENERATION_CONTENT_CREATE")
     @PostMapping("/api/v1/admin/generation/fish-jobs")
-    public ResponseEntity<Map<String, Object>> createFish(@CurrentPlayer PlayerPrincipal me,
-            @RequestBody ContentAssetService.CreateFishJob body, HttpServletRequest request) {
+    public ResponseEntity<?> createFish(@CurrentPlayer PlayerPrincipal me,
+            @RequestBody ContentAssetService.CreateFishJob body,
+            @RequestHeader(value = "Idempotency-Key", required = false) String key, HttpServletRequest request) {
         admins.require(me.accountId());
-        return ResponseEntity.accepted().body(assets.createFishJob(me.playerId(), body, request.getRemoteAddr()));
+        return once.once(me.playerId(), "ADMIN_FISH_JOB_CREATE", key, AdminIdempotency.request(body), 202,
+                () -> assets.createFishJob(me.playerId(), body, request.getRemoteAddr()));
     }
 
     @GetMapping("/api/v1/admin/generation/content-assets")

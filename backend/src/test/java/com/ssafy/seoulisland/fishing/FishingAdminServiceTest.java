@@ -109,7 +109,11 @@ class FishingAdminServiceTest {
                 .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_TEST_ACCOUNT_ONLY");
         UUID tester = player("ADMIN");
         assertThat(admin.forceRegister(me, tester, "MINNOW", "QA 등록").get("newSpecies")).isEqualTo(true);
-        assertThat(admin.forceRegister(me, tester, "MINNOW", "QA 등록").get("newSpecies")).isEqualTo(false);
+        // 이미 등록돼 있으면 다시 잡은 기록을 만들지 않고 changed:false (9번 2-c)
+        Map<String, Object> again = admin.forceRegister(me, tester, "MINNOW", "QA 등록");
+        assertThat(again.get("changed")).isEqualTo(false);
+        assertThat(db.queryForObject("SELECT catch_count FROM fish_collection WHERE player_id=? AND species_code='MINNOW'", Integer.class, tester))
+                .isEqualTo(1);
         assertThat(db.queryForObject("SELECT count(*) FROM player_titles WHERE player_id=? AND code LIKE 'fishdex:%'", Long.class, tester)).isEqualTo(1L);
         Map<String, Object> reset = admin.resetCollection(me, tester, "QA 초기화");
         assertThat(reset.get("entries")).isEqualTo(1);
