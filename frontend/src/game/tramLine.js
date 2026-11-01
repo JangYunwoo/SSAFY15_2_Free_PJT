@@ -13,7 +13,7 @@ export const TRAM_RULES = Object.freeze({
   ramp: 1.5,               // 멈춰 있다가 다 빨라질 때까지 · 다 달리다 설 때까지 (초)
   dwell: 6,                // 역에 서 있는 시간 (초) — 타고 내릴 사람이 있을 때만 섬
   minGap: 14,              // 앞 열차(맨 앞 칸끼리)와 이보다 가까우면 뒤 열차가 섬
-  trains: 3,
+  trains: 1,               // 한 대만 돌림 (여러 대면 배차 간격 · 겹쳐 보임이 애매했음)
 });
 
 export function tramLine(map) {
