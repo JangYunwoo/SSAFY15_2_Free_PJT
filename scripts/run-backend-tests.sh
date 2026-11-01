@@ -20,9 +20,18 @@ case "${plan[0]}" in
     ;;
   tests)
     args=(--build-cache --no-daemon --max-workers=2 "${test_task[@]}")
+    selected=0
     for pattern in "${plan[@]:1}"; do
+      # *PostgresTest classes carry @Tag("postgres") and are excluded from the `test` task
+      # (they run in `postgresTest`). Passing them alone makes Gradle fail with "No tests found".
+      [[ "$pattern" == *PostgresTest ]] && continue
       args+=(--tests "$pattern")
+      selected=$((selected + 1))
     done
+    if (( selected == 0 )); then
+      echo "Only PostgreSQL-tagged tests are affected (${plan[*]:1}); run them with: cd backend && ./gradlew postgresTest --tests <class>"
+      exit 0
+    fi
     echo "Running affected backend tests: ${plan[*]:1}"
     (cd "$root/backend" && ./gradlew "${args[@]}")
     ;;
