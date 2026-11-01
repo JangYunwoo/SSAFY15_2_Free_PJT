@@ -143,4 +143,20 @@ class RoomDrainTest {
         org.assertj.core.api.Assertions.assertThat(d.status().get("capacity")).isEqualTo(Map.of("arena",
                 Map.of("used", 514, "budget", 2_190, "unit", "KB/s", "games", Map.of("soccer", 108, "battle", 406))));
     }
+
+    @Test
+    void drain_시작_알림은_처음_한_번만_가고_상태에_fact_가_실린다() {
+        java.util.concurrent.atomic.AtomicInteger begun = new java.util.concurrent.atomic.AtomicInteger();
+        drain.onBegin(begun::incrementAndGet);
+        drain.onBegin(() -> {
+            throw new IllegalStateException("한 알림이 실패해도 drain 은 시작");
+        });
+        drain.fact("islandOwner", () -> true);
+        assertThat(begun).hasValue(0);
+        drain.begin();
+        drain.begin();
+        assertThat(begun).hasValue(1);
+        assertThat(drain.draining()).isTrue();
+        assertThat(drain.status()).containsEntry("islandOwner", true);
+    }
 }
