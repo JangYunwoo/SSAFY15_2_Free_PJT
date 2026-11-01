@@ -10,8 +10,9 @@ const TOP = 63;                 // 63층에 닿으면 끝
 const SX = 1.0, SY = 0.5;       // 계단 한 칸: 옆으로 / 위로
 const ME = 0.5;                 // 캐릭터 크기 (두 칸 위 계단에 머리가 닿지 않게: 키 0.8 < 2×SY − 계단 두께)
 const GOLD = '#e2b94e', GOLD2 = '#f6dc8a', GOLD3 = '#b98f2a', WALL = '#b98f2a', STEP = '#ffd86a';
-const CLIMB_KEYS = ['ArrowRight', 'KeyD', 'KeyJ', 'Space'];
-const TURN_KEYS = ['ArrowLeft', 'KeyA', 'KeyF'];
+// 키보드는 두 개만: Space = 오르기 · F = 방향 바꾸기 (방향키 · A · D · J 는 쓰지 않음)
+const CLIMB_KEYS = ['Space'];
+const TURN_KEYS = ['KeyF'];
 const HOP_T = 0.09;             // 한 칸 올라가는 데 걸리는 시간 (초)
 
 // 멀리 보이는 서울 (한강 + 건물 불빛) — 올라갈수록 천천히 아래로 내려감
@@ -37,7 +38,7 @@ function skylineTexture() {
 export class StairsGame extends MiniGame {
   static meta = {
     id: 'stairs', title: '63빌딩 무한의 계단', duration: 0, hearts: 3, fov: 40, sky: '#9fd8f5',
-    hint: '→ · D · J · Space = 오르기 / ← · A · F = 방향 바꾸기 — 다음 계단이 반대쪽이면 방향을 바꿔요! 힘 막대가 비기 전에 63층까지',
+    hint: 'Space = 오르기 · F = 방향 바꾸기 — 다음 계단이 반대쪽이면 F 로 방향을 바꿔요! 힘 막대가 비기 전에 63층까지',
   };
 
   build() {
@@ -113,7 +114,7 @@ export class StairsGame extends MiniGame {
     const fl = document.createElement('div'); fl.className = 'st-floor'; o.appendChild(fl); this.floorEl = fl;
     const en = document.createElement('div'); en.className = 'st-energy'; en.innerHTML = '<span>힘</span><div><i></i></div>'; o.appendChild(en); this.energyEl = en.querySelector('i');
     const keys = document.createElement('div'); keys.className = 'st-keys';
-    keys.innerHTML = '<div class="turn"><b>←</b><b>A</b><b>F</b>↩️ 방향 바꾸기</div><div class="up"><b>→</b><b>D</b><b>J</b><b>Space</b>⬆️ 오르기</div>';
+    keys.innerHTML = '<div class="turn"><b>F</b>↩️ 방향 바꾸기</div><div class="up"><b>Space</b>⬆️ 오르기</div>';
     o.appendChild(keys);
     this.renderHudExtra();
   }

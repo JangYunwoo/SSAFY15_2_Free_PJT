@@ -113,7 +113,7 @@ export class MiniGame {
     const missionLine = mission ? `<p class="gi-mission">📷 메인 스토리 미션 · ${cameraSupported() ? STORY_CAMERA_RECOMMENDED : STORY_KEYBOARD_OK}</p>` : '';
     const camGreen = (mission && cameraSupported()) || ch?.on;
     const el = document.createElement('div');
-    el.className = 'panel game-intro';
+    el.className = `panel game-intro${info.big ? ' gi-big' : ''}`; // big: 설명 글자를 조금 크게 (intro.js)
     el.innerHTML = `<h2>${m.title}</h2>
       ${chips.length ? `<div class="gi-chips">${chips.map((c) => `<span>${c}</span>`).join('')}</div>` : ''}
       ${info.lines ? `<p class="gi-goal">${info.lines.map((l) => `<span>${l}</span>`).join('')}</p>` : ''}

@@ -260,9 +260,9 @@ span.fishdex-pic { display: block; }
 .st-energy i { display: block; height: 100%; width: 100%; background: #6fdc4a; }
 .st-energy.low i { background: #ff7b6b; animation: bob .3s ease-out infinite; }
 .st-keys { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); display: flex; gap: 14px; }
-.st-keys div { background: var(--panel); border: var(--edge); padding: 6px 12px; font-weight: var(--weight); font-size: 15px; white-space: nowrap; }
+.st-keys div { background: var(--panel); border: var(--edge); padding: 8px 16px; font-weight: var(--weight); font-size: 19px; white-space: nowrap; }
 .st-keys div.up { background: #c8f2a6; }
-.st-keys b { background: var(--ink); color: #fff; padding: 0 5px; margin-right: 4px; font-size: 12px; }
+.st-keys b { background: var(--ink); color: #fff; padding: 1px 8px; margin-right: 6px; font-size: 16px; }
 
 /* ---------- 예술의전당 지휘자 ---------- */
 .cd-section { position: absolute; left: 50%; top: 80px; transform: translateX(-50%); text-align: center; color: #fff; text-shadow: 2px 2px 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink); white-space: nowrap; }
@@ -311,6 +311,12 @@ span.fishdex-pic { display: block; }
 .game-intro .btn-row { flex-wrap: wrap; }
 .game-intro .btn small { display: block; font-size: 11px; font-weight: 400; margin-top: 3px; }
 .gi-foot { margin: 10px 0 0; font-size: 11px; opacity: .8; }
+/* 설명 글자를 조금 크게 (intro.js big · 무한의 계단) */
+.game-intro.gi-big h2 { font-size: 28px; }
+.game-intro.gi-big .gi-goal { font-size: 19px; }
+.game-intro.gi-big .gi-ctrl div { font-size: 15px; }
+.game-intro.gi-big .gi-ctrl b { font-size: 16px; }
+.game-intro.gi-big .gi-foot { font-size: 13px; }
 /* 손 인식 보상 ×4 · 메인 스토리 미니게임 미션 (카메라 권장 · 키보드도 인정) */
 .gi-bonus { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px; background: #d6336c; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; }
 .gi-mission { margin: 0 0 10px; padding: 6px 10px; border-radius: 8px; background: #fff3bf; color: #5c3d00; font-size: 13px; line-height: 1.5; word-break: keep-all; }
