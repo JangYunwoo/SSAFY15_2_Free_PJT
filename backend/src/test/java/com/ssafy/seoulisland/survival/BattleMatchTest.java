@@ -138,4 +138,29 @@ class BattleMatchTest {
         assertThat(rifle.shotSpread(3)).isEqualTo(first);
         var pistol=new BattleMatch.Gun("pistol");assertThat(pistol.shotSpread(1)).isEqualTo(pistol.shotSpread(1.1));
     }
+
+    // ---- 끝난 이유 (5번 추가할 일 1장 A-1 · 2장 B-2) ----
+    @Test void lastStandingEndsWithLastStandingReason(){
+        var r=room();var ps=new ArrayList<>(r.players.values());assertThat(r.endReason).isNull();
+        for(int i=1;i<4;i++)r.hurt(ps.get(i),100,ps.getFirst());r.resolveDeaths(r.lastStep);
+        assertThat(r.phase).isEqualTo("finished");assertThat(r.endReason).isEqualTo("last_standing");assertThat(ps.getFirst().placement).isEqualTo(1);
+    }
+    @Test void teamLastStandingAlsoRecordsLastStanding(){
+        var r=new BattleMatch(1_000,new Random(7));r.gameMode="team";
+        for(int i=0;i<4;i++){UUID id=UUID.randomUUID();r.join(id,"팀원"+i,new JsonMapper().readTree("{}"),null,1_000);r.attach(id,"t"+i,1_000);}r.start(1_000);r.tick(4_050);
+        var one=r.players.values().stream().filter(p->p.team==1).toList();var two=r.players.values().stream().filter(p->p.team==2).toList();
+        for(var target:two)r.hurt(target,100,one.getFirst());r.resolveDeaths(r.lastStep);
+        assertThat(r.phase).isEqualTo("finished");assertThat(r.endReason).isEqualTo("last_standing");
+    }
+    @Test void fivePlayerRoomEndsAt480SecondsWithTimeLimit(){
+        var r=new BattleMatch(1_000,new Random(1));for(int i=0;i<5;i++){UUID id=UUID.randomUUID();r.join(id,"p",new JsonMapper().readTree("{}"),null,1_000);r.attach(id,"s"+i,1_000);}
+        r.start(1_000);r.tick(4_050);for(var p:r.players.values())p.hp=1e9;
+        r.elapsed=479.9;advance(r,50);assertThat(r.phase).isEqualTo("playing");assertThat(r.endReason).isNull();
+        advance(r,100);assertThat(r.phase).isEqualTo("finished");assertThat(r.endReason).isEqualTo("time_limit");assertThat(r.elapsed).isBetween(480.0,480.2);
+    }
+    @Test void fourPlayerRoomEndsAt360SecondsWithTimeLimit(){
+        var r=room();assertThat(r.scale).isEqualTo(.75);for(var p:r.players.values())p.hp=1e9;
+        r.elapsed=359.9;advance(r,50);assertThat(r.phase).isEqualTo("playing");
+        advance(r,100);assertThat(r.phase).isEqualTo("finished");assertThat(r.endReason).isEqualTo("time_limit");assertThat(r.elapsed).isBetween(360.0,360.2);
+    }
 }

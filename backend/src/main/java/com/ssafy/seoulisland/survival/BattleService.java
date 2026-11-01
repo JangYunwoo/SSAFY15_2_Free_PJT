@@ -58,7 +58,7 @@ public class BattleService {
         boolean committed,cancelled;
         StartAttempt(BattleStore.Start snapshot,int revision){this.snapshot=snapshot;this.revision=revision;}
     }
-    private record AbortAttempt(UUID id) {}
+    private record AbortAttempt(UUID id,String reason) {}
     private final ThreadPoolExecutor persistence;
     private final long drainMillis;
     private volatile boolean closing;
@@ -308,7 +308,7 @@ public class BattleService {
             attempt.committed=true;
             if(!validStart(r,state,attempt)){
                 attempt.cancelled=true;state.abortRequired=true;
-                abort=new AbortAttempt(r.id);state.inFlight=abort;
+                abort=new AbortAttempt(r.id,abortReason());state.inFlight=abort;
             }
         }
         // Compensation stays in this worker task so shutdown cannot reject it after a start commits.
@@ -324,13 +324,15 @@ public class BattleService {
     }
     private void submitAbort(BattleMatch r,Lifecycle state){
         if(state.inFlight!=null||!state.abortRequired)return;
-        AbortAttempt attempt=new AbortAttempt(r.id);state.inFlight=attempt;
+        AbortAttempt attempt=new AbortAttempt(r.id,abortReason());state.inFlight=attempt;
         try{persistence.execute(()->persistAbort(r,state,attempt));}
         catch(RejectedExecutionException ex){state.inFlight=null;persistenceFailure(r,ex);}
     }
+    /** 시작 기록 취소 때 남길 끝난 이유: 서버 종료(close) 중이면 server_stop, 아니면 카운트다운 취소 */
+    private String abortReason(){return closing?BattleStore.SERVER_STOP:BattleStore.COUNTDOWN_CANCEL;}
     private void persistAbort(BattleMatch r,Lifecycle state,AbortAttempt attempt){
         try{
-            store.aborted(attempt.id());
+            store.aborted(attempt.id(),attempt.reason());
             synchronized(r){
                 if(state.inFlight!=attempt)return;
                 state.inFlight=null;state.abortRequired=false;

@@ -45,7 +45,7 @@ class BattleAntiCheatPostgresTest {
         assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,raced.id)).isEqualTo("finished");
     }
     @Test void c20_abortedMatchCannotBeFinishedAndGrantsNothing(){
-        BattleMatch r=finished();store.startedSnapshot(BattleStore.startOf(r));store.aborted(r.id);r.phase="finished";
+        BattleMatch r=finished();store.startedSnapshot(BattleStore.startOf(r));store.aborted(r.id,BattleStore.COUNTDOWN_CANCEL);r.phase="finished";
         assertThatThrownBy(()->store.finishedSnapshot(BattleStore.resultOf(r))).isInstanceOf(IllegalArgumentException.class);
         assertThat(results(r)).isZero();assertThat(grants(r)).isZero();
         assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,r.id)).isEqualTo("aborted");
