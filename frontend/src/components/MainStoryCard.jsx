@@ -166,7 +166,7 @@ export function PhaseCelebration({ celebration, onClose }) {
       <div className="main-story-reward-list" aria-label="받은 보상">
         {celebration.rewards.length > 0
           ? celebration.rewards.map((reward) => <strong key={reward}>{reward}</strong>)
-          : <strong>별도로 지급되는 아이템 보상은 없어요.</strong>}
+          : <strong>{celebration.emptyReward || '별도로 지급되는 아이템 보상은 없어요.'}</strong>}
       </div>
       {celebration.treasure && <p className="main-story-treasure-note">🗝️ {celebration.treasure.name} — {celebration.treasure.description}</p>}
       <section>
