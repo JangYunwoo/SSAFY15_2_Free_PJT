@@ -86,7 +86,8 @@ case "${plan[0]}" in
       # Signal lines for other jobs (`migration`, `python ...`) are not class patterns.
       [[ "$pattern" == com.* ]] || continue
       # *PostgresTest classes carry @Tag("postgres") and are excluded from the `test` task (they run in `postgresTest`).
-      if [[ "$pattern" == *PostgresTest ]]; then
+      # MigrationUpgradeTest carries @Tag("migration-upgrade") and runs in `migrationUpgradeTest` (scripts/migration-upgrade-check.sh).
+      if [[ "$pattern" == *PostgresTest || "$pattern" == *MigrationUpgradeTest ]]; then
         deferred+=("$pattern")
         continue
       fi
