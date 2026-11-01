@@ -10,7 +10,8 @@
 import * as THREE from 'three';
 import { Avatar, npcLook } from './character.js';
 import { RANGI } from './llmNpc.js';
-import { makeTramCar } from './tramLook.js';
+import { makeTramCar, setTramDoors } from './tramLook.js';
+import { carSide } from './railway.js';
 import { makeTaxiBoat } from './watertaxi.js';
 import { fishingGear } from './worldSeaFishing.js';
 import { plotModel } from './farm.js';
@@ -18,7 +19,7 @@ import { makeSeaFishModel } from './seaFishModel.js';
 import { nearestSeaFishingShore, seaFishingSpot } from './seaFishingShore.js';
 import { FARM_ISLAND, FARM_SHOW_FIELD, FARM_SHOW_CAMERA } from './farmIsland.js';
 import { CAR_GAP } from './tramLine.js';
-import { PERSON, T as TILE, LANDMARKS } from './seoulMap.js';
+import { PERSON, ACTOR, T as TILE, LANDMARKS } from './seoulMap.js';
 import { plazaLayout } from './gwanghwamunPlaza.js';
 import LINE from '../../../shared/tram-line.json' with { type: 'json' };
 import { openSide } from './firstTutorialScript.js';
@@ -117,6 +118,7 @@ export class TutorialDirector {
     // 컷신 열차는 섬 열차 · 건물과 같은 공유 상자 모양(world.js rbox)을 쓰므로 버리지 않고 떼어 두었다가 다시 씀
     for (const o of [...this.props.children]) if (o !== this.bang) { o.removeFromParent(); if (!this.trainCars?.includes(o)) o.traverse?.((m) => { m.geometry?.dispose?.(); }); }
     if (this.world.railway) this.world.railway.hidden = false; // 도착 장면이 끝나면 섬 열차를 다시 보임
+    this.actor.root.scale.setScalar(PERSON); // 도착 장면에서 열차 안 크기로 줄였던 것
     this.cars = null; this.boat = null; this.rod = null; this.sparkles = null; this.handProp?.removeFromParent(); this.handProp = null;
   }
   holdInHand(obj) { this.handProp?.removeFromParent(); this.handProp = obj; obj.position.set(0, -1.3 * this.actor.s, 0); this.actor.joints.handR.add(obj); }
@@ -175,12 +177,18 @@ export class TutorialDirector {
     const stop = S.head;
     const inT = 3.0, head = stop - 26 * Math.pow(1 - clamp01(k / inT), 2);
     if (rail && this.cars) rail.placeCars(this.cars, head);
-    if (k > inT + 0.2 && rail) {
-      const m = rail.midCar(stop), e = this.exitAt, w = clamp01((k - inT - 0.2) / 0.9);
-      const x = m.x + (e.x - m.x) * w, z = m.z + (e.z - m.z) * w;
-      this.put(this.actor, x, z, yawTo(m, e));
+    // 열차가 서면 승강장 쪽 미닫이문이 열리고, 칸 가운데에서 문으로 나와(열차 안 크기) 출구로 걸으며 평소 크기로
+    const e = this.exitAt, open = clamp01((k - inT) / 0.45);
+    if (this.cars) for (const c of this.cars) setTramDoors(c, open, carSide(c, e.x, e.z));
+    const k0 = inT + 0.3, IN = 0.5, WALK = 0.9;
+    if (k > k0 && rail) {
+      const m = rail.midCar(stop), d = rail.doorFront(m, e.x, e.z);
+      const v = clamp01((k - k0) / IN), w = clamp01((k - k0 - IN) / WALK);
+      if (w <= 0) this.put(this.actor, m.x + (d.x - m.x) * v, m.z + (d.z - m.z) * v, yawTo(m, d));
+      else this.put(this.actor, d.x + (e.x - d.x) * w, d.z + (e.z - d.z) * w, yawTo(d, e));
+      this.actor.root.scale.setScalar(ACTOR + (PERSON - ACTOR) * w);
       this.actorAnim = { moving: w < 1 };
-      if (w >= 1) this.actorAnim = { yaw: yawTo(m, e) + Math.sin((k - inT - 1.1) * 2.6) * 0.9 }; // 두리번
+      if (w >= 1) this.actorAnim = { yaw: yawTo(d, e) + Math.sin((k - k0 - IN - WALK) * 2.6) * 0.9 }; // 두리번
     } else if (!rail && k > inT) { this.put(this.actor, this.exitAt.x, this.exitAt.z); }
   }
 

@@ -2887,6 +2887,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let zoneT = 0;
   function updateTrain(dt, t) {
     const r = world.railway.updateRide(dt);
+    player.scale.setScalar(PERSON + (ACTOR - PERSON) * (r.inside || 0)); // 승강장에선 평소 크기 · 열차에 드나들며 지붕 아래 크기(ACTOR)로 바뀜
     player.position.set(r.x, r.y || 0, r.z);
     if (r.yaw !== undefined) yaw = r.yaw;
     if (r.wait !== undefined && ui.get().ride?.wait !== Math.ceil(r.wait)) ui.set({ ride: { to: trainRide.to.name, wait: Math.ceil(r.wait) } });
@@ -2923,7 +2924,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   function updateWorld(dt, t) {
     if (ui.get().exitConfirm) return;
-    player.scale.setScalar(trainRide || taxi.riding ? ACTOR : PERSON); // 트램·수상택시 안에선 지붕 아래로 들어가게 차 크기로
+    player.scale.setScalar(taxi.riding ? ACTOR : PERSON); // 수상택시 안에선 지붕 아래로 들어가게 차 크기로 (열차는 updateTrain 이 정함)
     if (trainRide) { updateTrain(dt, t); return; }
     const mv = _mv.set(0, 0, 0);
     const access = movementAccess();
