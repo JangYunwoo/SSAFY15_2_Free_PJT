@@ -125,6 +125,29 @@ final class Resident {
     boolean v2;
     /** hello 에 v:3 (실시간 동기화 S1): v2 에 더해 state 에 주민마다 보낸 시각 ts 를 받음 */
     volatile boolean v3; // 동승자 빠른 길(S2)이 잠금 없이 읽음
+    // ---------- 순번 · 이동 판정 (14번 T4) ----------
+    /** hello 에 v:4: 바이너리 move 끝에 순번 q 2B */
+    boolean v4;
+    /** 마지막으로 받아들인 move 순번 (u16). −1 = 아직 없음 (hello · resume 때 비움). 섬 잠금 안 */
+    int lastSeq = -1;
+    /** 동승자 빠른 길(rc)로 마지막에 넘긴 순번. 소켓 스레드가 잠금 없이 */
+    volatile int lastFastSeq = -1;
+    /** 이동 판정이 마지막으로 자세를 받아들인 시각 (ms). 0 = 다음 move 는 재지 않음 (hello · resume 첫 move) */
+    long guardAt;
+    /** 마지막 warp 시각 · 이 시각까지 순간이동 한 번 허용 (warp · 트램 내림) */
+    long warpAt;
+    long freeUntil;
+    /** 트램에서 막 내림 (서버가 아는 순간이동): 다음 한 번은 재지 않음 */
+    boolean tramFree;
+    /** 마지막 pose.fix 를 보낸 시각 (enforce, 1초에 한 번) */
+    long fixAt;
+    /** 이 주민의 걷기 · 차 상한 (월드 m/s). 차 카드가 바뀌면 다시. 빠른 길이 잠금 없이 읽음 */
+    volatile double walkLimit = Double.NaN;
+    volatile double carLimit = Double.NaN;
+    /** rc enforce: 서버가 받아들인 직전 차 자리 · 시각 (소켓 스레드가 잠금 없이 읽음). fastAt 0 = 모름 */
+    volatile double fastX;
+    volatile double fastZ;
+    volatile long fastAt;
     /** 마지막 move 의 보낸 시각 (보낸 쪽 performance.now() ms 를 u16 으로, 해석하지 않고 그대로 전함). 모르면 −1 */
     int ts = IslandWire.NO_TS;
     /** stateJson · wire 를 만들 때의 ts (그 자세와 짝) */

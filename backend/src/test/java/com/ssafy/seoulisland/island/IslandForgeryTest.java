@@ -35,7 +35,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 위조 메시지 (14번 "화면 조작 방지" F 표): 브라우저가 보낸 좌석 · 운전자 · 동승자 자리 · 차 값을 서버가 믿지 않는지.
- * 소켓 없이 Island 를 직접 만든다 ({@link IslandRideFastTest} 와 같은 방식). T1 은 F1 · F2 · F6 · F7 · F8 · F9 · F13.
+ * 소켓 없이 Island 를 직접 만든다 ({@link IslandRideFastTest} 와 같은 방식). T1 은 F1 · F2 · F6 · F7 · F8 · F9 · F13,
+ * T4 는 F4 · F5 (이동 판정 observe · enforce) · F10 · F11 (순번 q) · F15.
  */
 class IslandForgeryTest {
 
@@ -427,5 +428,307 @@ class IslandForgeryTest {
         assertThat(me.last("denied").path("reason").stringValue()).isEqualTo("not-owner");
         assertThat(me.last("welcome").path("vehicle").isNull()).isTrue();
         assertThat(owner.id).isNotEqualTo(me.id);
+    }
+
+    // ---------- 14번 T4: 위치 · 속도 판정 (F4 F5 F15) · 순번 (F10 F11) ----------
+
+    /** 이동 판정 시계 (테스트가 손으로 돌림) */
+    static final class Tock extends java.time.Clock {
+        long ms = 1_000_000;
+
+        @Override public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+        @Override public java.time.Clock withZone(java.time.ZoneId zone) { return this; }
+        @Override public java.time.Instant instant() { return java.time.Instant.ofEpochMilli(ms); }
+        @Override public long millis() { return ms; }
+    }
+
+    final io.micrometer.core.instrument.simple.SimpleMeterRegistry meters = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+    final Tock clock = new Tock();
+
+    void guarded(String mode) {
+        island.realtimeMeters(new com.ssafy.seoulisland.ops.RealtimeMeters(meters));
+        island.moveClock(clock);
+        island.moveGuard(mode);
+    }
+
+    double counted(String name, String tag, String value) {
+        var c = meters.find(name).tag(tag, value).counter();
+        return c == null ? 0 : c.count();
+    }
+
+    double flags(String reason) {
+        return counted("island.move.flag", "reason", reason);
+    }
+
+    double dropped(String reason) {
+        return counted("island.move.dropped", "reason", reason);
+    }
+
+    static Map<String, Object> walk(double x, double z, Object q) {
+        Map<String, Object> m = new LinkedHashMap<>(Map.of("t", "move", "x", x, "y", 0, "z", z, "yaw", 0, "a", "walk", "pl", "world", "car", "none"));
+        m.put("car", null);
+        if (q != null) {
+            m.put("q", q);
+        }
+        return m;
+    }
+
+    /** 걷는 사람이 걸어서 x 까지 (ms 뒤, 순번 q) */
+    void step(Member who, long ms, double x, double z, Object q) {
+        clock.ms += ms;
+        who.send(walk(x, z, q));
+        ticks(1);
+    }
+
+    @Test
+    @DisplayName("F4 observe(기본): 걷기 1초에 50m · 1 tick 에 300m → 받아들이고 island.move.flag{walk_speed} +1, pose.fix 없음")
+    void F4_순간이동_observe() {
+        guarded("observe");
+        Member walker = new Member(10, 10, 4);
+        Member watcher = new Member(11, 11, 1);
+        step(walker, 100, 10, 10, 1); // hello 뒤 첫 move 는 재지 않음
+        step(walker, 1000, 15, 10, 2); // 5m/s 정상
+        assertThat(flags("walk_speed")).isZero();
+
+        step(walker, 1000, 65, 10, 3);
+        assertThat(flags("walk_speed")).isEqualTo(1);
+        assertThat(watcher.stateOf(walker).path("x").asDouble()).as("observe 는 받아들임").isEqualTo(65);
+        step(walker, 100, 365, 10, 4);
+        assertThat(flags("walk_speed")).isEqualTo(2);
+        assertThat(walker.count("pose.fix")).isZero();
+        assertThat(dropped("walk_speed")).isZero();
+    }
+
+    @Test
+    @DisplayName("F4 enforce: 걷기 1초에 50m → 버리고 그 사람에게만 pose.fix(서버 자리), 남들 화면은 그대로 · 이어서 정상 걸음은 받음")
+    void F4_순간이동_enforce() {
+        guarded("enforce");
+        Member walker = new Member(10, 10, 4);
+        Member watcher = new Member(11, 11, 1);
+        step(walker, 100, 10, 10, 1);
+        step(walker, 1000, 60, 10, 2);
+        assertThat(dropped("walk_speed")).isEqualTo(1);
+        assertThat(flags("walk_speed")).isZero();
+        JsonNode fix = walker.last("pose.fix");
+        assertThat(fix).isNotNull();
+        assertThat(fix.path("x").asDouble()).isEqualTo(10);
+        assertThat(fix.path("car").isNull()).isTrue();
+        assertThat(watcher.count("pose.fix")).isZero();
+        assertThat(watcher.stateOf(walker).path("x").asDouble()).isEqualTo(10);
+
+        step(walker, 1000, 14, 10, 3); // 서버 자리에서 정상 걸음
+        assertThat(watcher.stateOf(walker).path("x").asDouble()).isEqualTo(14);
+        assertThat(dropped("walk_speed")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("F4 정상 순간이동은 통과: pl 이 바뀐 move · warp{why:taxi} 뒤 한 번 · 모르는 why 는 무시 · 3초 안 두 번째 warp 는 warp_spam")
+    void F4_정상_순간이동() {
+        guarded("enforce");
+        Member walker = new Member(10, 10, 4);
+        Member watcher = new Member(11, 11, 1);
+        step(walker, 100, 10, 10, 1);
+
+        Map<String, Object> shop = walk(10, 10, 2);
+        shop.put("pl", "shop:home");
+        clock.ms += 100;
+        walker.send(shop);
+        ticks(1);
+        step(walker, 100, 300, 300, 3); // 실내에서 나와 다른 곳 (장소가 바뀐 move)
+        assertThat(dropped("walk_speed")).isZero();
+
+        walker.send(Map.of("t", "warp", "why", "taxi"));
+        step(walker, 100, 10, 10, 4); // 택시로 290m
+        assertThat(dropped("walk_speed")).as("warp 뒤 한 번은 통과").isZero();
+        assertThat(counted("island.move.warp", "why", "taxi")).isEqualTo(1);
+        step(walker, 100, 300, 10, 5); // warp 는 한 번만
+        assertThat(dropped("walk_speed")).isEqualTo(1);
+
+        walker.send(Map.of("t", "warp", "why", "fly")); // 모르는 이유 → 무시
+        step(walker, 100, 300, 10, 6);
+        assertThat(dropped("walk_speed")).isEqualTo(2);
+
+        clock.ms += 5000;
+        walker.send(Map.of("t", "warp", "why", "subway"));
+        walker.send(Map.of("t", "warp", "why", "subway")); // 3초 안 두 번째
+        assertThat(dropped("warp_spam")).isEqualTo(1);
+        assertThat(watcher.stateOf(walker).path("x").asDouble()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("F4 warp 연타 observe: 두 번째는 island.move.flag{warp_spam}, 막지는 않음")
+    void F4_warp_연타_observe() {
+        guarded("observe");
+        Member walker = new Member(10, 10, 4);
+        walker.send(Map.of("t", "warp", "why", "respawn"));
+        clock.ms += 1000;
+        walker.send(Map.of("t", "warp", "why", "respawn"));
+        assertThat(flags("warp_spam")).isEqualTo(1);
+        clock.ms += 3000;
+        walker.send(Map.of("t", "warp", "why", "respawn"));
+        assertThat(flags("warp_spam")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("F4 move-guard=off: 아무것도 재지 않음")
+    void F4_off() {
+        guarded("off");
+        Member walker = new Member(10, 10, 4);
+        step(walker, 100, 10, 10, 1);
+        step(walker, 100, 500, 10, 2);
+        assertThat(flags("walk_speed") + dropped("walk_speed")).isZero();
+    }
+
+    void driveQ(Member who, long ms, double x, double z, double cx, double cz, int ts, Object q) {
+        clock.ms += ms;
+        Map<String, Object> m = new LinkedHashMap<>(Map.of("t", "move", "x", x, "y", 0, "z", z, "yaw", 0, "a", "sit", "pl", "world", "ts", ts,
+                "car", Map.of("x", cx, "z", cz, "h", 0, "d", true)));
+        if (q != null) {
+            m.put("q", q);
+        }
+        who.send(m);
+        ticks(1);
+    }
+
+    @Test
+    @DisplayName("F5 observe: 차 자리만 500m 밖 → car_far flag (받아들임)")
+    void F5_차_순간이동_observe() {
+        guarded("observe");
+        Member driver = new Member(10, 10, 4);
+        driveQ(driver, 100, 10, 10, 10, 10, 100, 1);
+        driveQ(driver, 100, 12, 10, 12, 10, 200, 2);
+        assertThat(flags("car_far") + flags("car_speed")).isZero();
+        driveQ(driver, 100, 12, 10, 512, 10, 300, 3);
+        assertThat(flags("car_far")).isEqualTo(1);
+        driveQ(driver, 100, 600, 10, 600, 10, 400, 4); // 차째 0.1초에 88m
+        assertThat(flags("car_speed")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("F5 enforce: 차 자리만 500m 밖 · 차째 500m → 버림 + pose.fix(차 자리), 동승자 rc 에도 안 나감")
+    void F5_차_순간이동_enforce() {
+        guarded("enforce");
+        Member driver = new Member(10, 10, 4);
+        Member rider = new Member(12, 10, 1);
+        driveQ(driver, 100, 10, 10, 10, 10, 100, 1);
+        board(rider, driver);
+        driveQ(driver, 100, 11, 10, 11, 10, 200, 2);
+        int rcBefore = rider.rcJson().size();
+        assertThat(rcBefore).as("정상 운전은 rc 로 바로").isPositive();
+
+        driveQ(driver, 100, 11, 10, 511, 10, 300, 3);
+        assertThat(dropped("car_far")).isEqualTo(1);
+        assertThat(driver.last("pose.fix").path("car").path("x").asDouble()).isEqualTo(11);
+
+        clock.ms += 300; // pose.fix 간격
+        driveQ(driver, 100, 511, 10, 511, 10, 400, 4);
+        assertThat(dropped("car_speed")).isEqualTo(1);
+        assertThat(dropped("rc")).as("빠른 길도 직전 서버 차 자리에서 멂 → 안 보냄").isEqualTo(2);
+        assertThat(rider.rcJson()).hasSize(rcBefore);
+        assertThat(rider.stateOf(driver) == null || rider.stateOf(driver).path("car").path("x").asDouble() == 11).isTrue();
+
+        driveQ(driver, 1000, 20, 10, 20, 10, 500, 5); // 서버 자리에서 정상 운전은 다시 rc
+        assertThat(rider.rcJson()).hasSize(rcBefore + 1);
+    }
+
+    @Test
+    @DisplayName("F10 재전송: 같은 q 두 번 → 두 번째 버림 (JSON · 바이너리 · 빠른 길 rc 모두), dropped{seq}")
+    void F10_같은_순번() {
+        guarded("observe");
+        Member driver = new Member(10, 10, 4);
+        Member rider = new Member(12, 10, 1);
+        Member watcher = new Member(11, 11, 1);
+        assertThat(driver.last("welcome").path("v").asInt()).isEqualTo(4);
+        driveQ(driver, 100, 10, 10, 10, 10, 100, 7);
+        board(rider, driver);
+        driveQ(driver, 100, 14, 10, 14, 10, 200, 8);
+        int rc = rider.rcJson().size();
+        driveQ(driver, 100, 18, 10, 18, 10, 300, 8); // 같은 q
+        assertThat(watcher.stateOf(driver).path("car").path("x").asDouble()).isEqualTo(14);
+        assertThat(rider.rcJson()).as("빠른 길도 같은 q 는 다시 안 보냄").hasSize(rc);
+
+        clock.ms += 100;
+        island.receiveBinary(driver.sessionId, ByteBuffer.wrap(IslandWire.move(30, 0, 10, 0, "sit", new double[] {30, 10, 0}, true, 400, 8)));
+        ticks(1);
+        assertThat(watcher.stateOf(driver).path("car").path("x").asDouble()).as("바이너리 같은 q").isEqualTo(14);
+        assertThat(dropped("seq")).isGreaterThanOrEqualTo(4);
+
+        clock.ms += 100;
+        island.receiveBinary(driver.sessionId, ByteBuffer.wrap(IslandWire.move(16, 0, 10, 0, "sit", new double[] {16, 10, 0}, true, 500, 9)));
+        ticks(1);
+        assertThat(watcher.stateOf(driver).path("car").path("x").asDouble()).isEqualTo(16);
+    }
+
+    @Test
+    @DisplayName("F11 순서 뒤집기: q=10 다음 q=9 → 9 버림 (tick 사이 · 같은 tick 의 움직임 줄), 65535 → 1 감김은 통과")
+    void F11_순서_역전() {
+        Member walker = new Member(10, 10, 4);
+        Member watcher = new Member(11, 11, 1);
+        walker.send(walk(12, 10, 10));
+        ticks(1);
+        walker.send(walk(11, 10, 9));
+        ticks(1);
+        assertThat(watcher.stateOf(walker).path("x").asDouble()).isEqualTo(12);
+
+        walker.send(walk(13, 10, 12)); // 같은 tick 안에 늦게 온 11: 줄에 있는 12 를 덮지 않음
+        walker.send(walk(5, 10, 11));
+        ticks(1);
+        assertThat(watcher.stateOf(walker).path("x").asDouble()).isEqualTo(13);
+
+        for (int q : new int[] {30000, 60000, 65535}) { // 한 번에 반 바퀴(32768) 넘게 뛰면 "앞" 으로 봄 → 차례로
+            walker.send(walk(14, 10, q));
+            ticks(1);
+        }
+        walker.send(walk(15, 10, 1));
+        ticks(1);
+        assertThat(watcher.stateOf(walker).path("x").asDouble()).as("감김").isEqualTo(15);
+    }
+
+    @Test
+    @DisplayName("F11 v3 클라이언트(순번 없음)는 예전처럼 · v4 와 한 섬에 섞여도 됨 · 다시 붙으면(resume) 순번 처음부터")
+    void F11_옛_클라이언트와_resume() {
+        Member old = new Member(10, 10, 3);
+        Member neu = new Member(20, 10, 4);
+        Member watcher = new Member(11, 11, 1);
+        assertThat(old.last("welcome").path("v").asInt()).isEqualTo(3);
+        island.receiveBinary(old.sessionId, ByteBuffer.wrap(IslandWire.move(12, 0, 10, 0, "walk", null, false, 100)));
+        ticks(1);
+        island.receiveBinary(old.sessionId, ByteBuffer.wrap(IslandWire.move(11, 0, 10, 0, "walk", null, false, 50)));
+        ticks(1);
+        assertThat(watcher.stateOf(old).path("x").asDouble()).as("순번 없음 → 늦게 온 것도 받음 (예전 동작)").isEqualTo(11);
+        neu.send(walk(21, 10, 500));
+        ticks(1);
+        assertThat(watcher.stateOf(neu).path("x").asDouble()).isEqualTo(21);
+
+        // 같은 회원이 resume 으로 다시 붙음 → 새 접속은 q=1 부터
+        Member again = new Member(21, 10, 4, neu.me, Map.of("resume", true));
+        again.send(walk(22, 10, 1));
+        ticks(1);
+        assertThat(watcher.stateOf(neu).path("x").asDouble()).isEqualTo(22);
+    }
+
+    @Test
+    @DisplayName("F15 범위 밖 숫자: q 음수 · 65536 넘음 · 문자 → 순번 없음으로(예전처럼), x NaN 무시 · 1e9 는 ±1000 으로 자름 (observe 는 flag)")
+    void F15_범위_밖() {
+        guarded("observe");
+        Member walker = new Member(10, 10, 4);
+        Member watcher = new Member(11, 11, 1);
+        step(walker, 100, 12, 10, 5);
+        step(walker, 100, 13, 10, -1);
+        step(walker, 100, 14, 10, 70000);
+        step(walker, 100, 15, 10, "6");
+        assertThat(watcher.stateOf(walker).path("x").asDouble()).isEqualTo(15);
+        step(walker, 100, 16, 10, 6); // 앞의 틀린 q 들은 순번을 안 바꿈
+        assertThat(watcher.stateOf(walker).path("x").asDouble()).isEqualTo(16);
+
+        Map<String, Object> nan = walk(0, 10, 7);
+        nan.put("x", "NaN");
+        clock.ms += 100;
+        walker.send(nan);
+        ticks(1);
+        assertThat(watcher.stateOf(walker).path("x").asDouble()).isEqualTo(16);
+        step(walker, 100, 1e9, 10, 8);
+        assertThat(watcher.stateOf(walker).path("x").asDouble()).isEqualTo(1000);
+        assertThat(flags("walk_speed")).isEqualTo(1);
     }
 }

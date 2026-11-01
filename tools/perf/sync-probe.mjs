@@ -32,7 +32,7 @@
 // ============================================================
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KIND_RIDE_CAR, PROTO_V2, PROTO_V3, StateTable, decodeRideCar, encodeMove, wrapTs } from '../../frontend/src/game/netWire.js';
+import { KIND_RIDE_CAR, PROTO_V2, PROTO_V3, PROTO_V4, StateTable, nextSeq, decodeRideCar, encodeMove, wrapTs } from '../../frontend/src/game/netWire.js';
 import {
   LOST_NOTICE_MS, RideView, TELEPORT_CAR, circleLags, countRubberBands, countTeleports, duplicateBoarding, judge, percentile,
   reconnectSummary, replayRider, replayTick, seatMismatches, speedCv, twoCars, zeroCars,
@@ -46,8 +46,9 @@ const BASE = args.base ?? 'http://localhost:18080';
 const DIRECT_WS = BASE.replace(/^http/, 'ws') + '/ws/island';
 const WS = args.ws && args.ws !== 'true' ? args.ws.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws/island' : DIRECT_WS;
 const PROTO = args.proto ?? 'v3';
-const V2 = PROTO === 'v2' || PROTO === 'v3';
-const HELLO_V = PROTO === 'v3' ? PROTO_V3 : PROTO === 'v2' ? PROTO_V2 : undefined;
+const V2 = PROTO === 'v2' || PROTO === 'v3' || PROTO === 'v4';
+// v4 (14번 T4) = v3 + move 순번 q (브라우저 net.js 와 같음)
+const HELLO_V = PROTO === 'v4' ? PROTO_V4 : PROTO === 'v3' ? PROTO_V3 : PROTO === 'v2' ? PROTO_V2 : undefined;
 const CAR_SECONDS = Number(args['car-seconds'] ?? 15);
 const SECONDS = Number(args.seconds ?? 20);
 const RIDE_SECONDS = Number(args['ride-seconds'] ?? 40);
@@ -103,7 +104,7 @@ function open(u, { x, z, resume = false, onMsg, url = WS }) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url, { headers: { Cookie: u.cookie } });
     ws.binaryType = 'arraybuffer';
-    const s = { ws, you: null, binary: false, ts: false, closed: false, table: new StateTable() };
+    const s = { ws, you: null, binary: false, ts: false, seq: false, q: 0, closed: false, table: new StateTable() };
     const timer = setTimeout(() => reject(new Error('welcome 이 5초 안에 안 옴')), 5000);
     // swap: 운전 바꾸기(ride.car · ride.own)를 아는 화면 (14번 T2 — 브라우저 net.js 와 같음)
     ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name: u.name, look: {}, x, z, v: HELLO_V, resume: resume || undefined, swap: true }));
@@ -120,7 +121,7 @@ function open(u, { x, z, resume = false, onMsg, url = WS }) {
       }
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'welcome') {
-        s.you = m.you; s.binary = m.v === PROTO_V2 || m.v === PROTO_V3; s.ts = m.v === PROTO_V3;
+        s.you = m.you; s.binary = m.v === PROTO_V2 || m.v === PROTO_V3 || m.v === PROTO_V4; s.ts = m.v === PROTO_V3 || m.v === PROTO_V4; s.seq = m.v === PROTO_V4;
         for (const p of m.players ?? []) s.table.learn(p);
         clearTimeout(timer); resolve(s);
       } else if (m.t === 'join') s.table.learn(m.p);
@@ -136,8 +137,8 @@ function open(u, { x, z, resume = false, onMsg, url = WS }) {
 function sendMove(s, p, state) {
   // 브라우저 net.js 규칙: 바이너리면 장소가 그대로일 때 9B (차 14B, v3 는 +ts 2B), 처음 한 번은 JSON (장소 실음). JSON 은 늘 ts
   if (s.closed || s.ws.readyState !== WebSocket.OPEN) return;
-  const m = { car: null, ...p, ts: wrapTs(now()) };
-  if (s.binary && state.sentPl) s.ws.send(encodeMove(m, s.ts));
+  const m = { car: null, ...p, ts: wrapTs(now()), q: (s.q = nextSeq(s.q)) };
+  if (s.binary && state.sentPl) s.ws.send(encodeMove(m, s.ts, s.seq));
   else { s.ws.send(JSON.stringify({ t: 'move', ...m, pl: 'world' })); state.sentPl = true; }
 }
 

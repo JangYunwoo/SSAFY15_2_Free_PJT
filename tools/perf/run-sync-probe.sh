@@ -5,7 +5,7 @@
 #  사용법:  tools/perf/run-sync-probe.sh <jar> <결과 디렉터리> [sync-probe 추가 옵션...]
 #
 #  PERF_SCENARIO=basic (기본, 1025 TODO 15번): v3 · v2 · v1 로 한 번씩 basic 확인
-#  PERF_SCENARIO=netem (14번 T7): netem-proxy.mjs 를 앞에 두고 v3 로 두 번
+#  PERF_SCENARIO=netem (14번 T7): netem-proxy.mjs 를 앞에 두고 v4 로 (PERF_PROTO=v3 면 순번 없이, 14번 T4 전과 비교)
 #     clean = 중계만(지연 · 손실 없음) → 속도 CV 기준값
 #     netem = --delay 80 --jitter 40 --loss 0.02 --reorder 0.05 --dup 0.02 --burst-drop 3000@20s (PERF_NETEM 으로 바꿈)
 #     loss  = netem 에서 역전 · 중복만 뺌 (WebSocket 은 TCP 라 실제 망에서는 프레임 순서가 안 바뀜 → 역전 · 중복 몫을 따로 보기)
@@ -98,7 +98,7 @@ if [ "$SCENARIO" = netem ]; then
     sleep 1
     EXTRA=()
     [ -n "$BASE_CV" ] && EXTRA=(--baseline-cv "$BASE_CV")
-    node "$ROOT/tools/perf/sync-probe.mjs" --base "http://localhost:$PORT" --ws "http://localhost:$PROXY_PORT" --proto v3 --scenario netem \
+    node "$ROOT/tools/perf/sync-probe.mjs" --base "http://localhost:$PORT" --ws "http://localhost:$PROXY_PORT" --proto "${PERF_PROTO:-v4}" --scenario netem \
       --label "$PROFILE" --raw "$OUT_DIR/raw" --proxy-stats "http://localhost:$PROXY_PORT/stats" --no-fail \
       --out "$OUT_DIR/sync-netem-$PROFILE.json" "${EXTRA[@]}" "$@" >"$OUT_DIR/sync-netem-$PROFILE.stdout" 2>&1 || RC=1
     kill $PROXY_PID 2>/dev/null || true; wait $PROXY_PID 2>/dev/null || true
