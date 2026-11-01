@@ -1,9 +1,9 @@
 [
   {"id": "fashion.fallback.1", "topic": "fallback", "replies": [
-    {"text": "…응? 빛 보느라 못 들었어, 다시 말해 줄래?", "emotion": "neutral"},
-    {"text": "잘 모르겠어. 천천히 한 번만 더.", "emotion": "neutral"},
-    {"text": "셔터 소리에 묻혔어. 다시 말해 줘냥.", "emotion": "neutral", "when": {"slot": ["snap", "light"]}},
-    {"text": "사진 고르느라 깜빡했어. 뭐라고 했어?", "emotion": "neutral", "when": {"slot": ["sorting"]}},
-    {"text": "음냐… 잠결이라 못 들었어.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+    {"text": "…응? 그건 잘 모르겠어. 빛이랑 사진 얘기라면 자신 있는데.", "emotion": "neutral"},
+    {"text": "잘 모르겠어. 조금 쉽게 풀어서 말해 줄래?", "emotion": "neutral"},
+    {"text": "그건 모르겠어. 대신 방금 찍은 사진 얘기 해 줄까냥?", "emotion": "neutral", "when": {"slot": ["snap", "light"]}},
+    {"text": "사진 고르면서 생각해 봤는데 모르겠어. 어떤 사진이 좋은지는 말해 줄 수 있어.", "emotion": "neutral", "when": {"slot": ["sorting"]}},
+    {"text": "음냐… 졸려서 생각이 안 나. 내일 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
   ]}
 ]

@@ -1,9 +1,9 @@
 [
   {"id": "kart.fallback.1", "topic": "fallback", "replies": [
-    {"text": "응? 코스 보느라 못 들었어, 다시 말해 줘!", "emotion": "neutral"},
-    {"text": "그건 잘 모르겠다멍. 짧게 말해 봐!", "emotion": "neutral"},
-    {"text": "엔진 소리에 놓쳤어. 한 번 더!", "emotion": "neutral", "when": {"slot": ["course", "race"]}},
-    {"text": "으음, 자다 깨서 못 들었어. 뭐라고?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
-    {"text": "헥헥, 달리느라 못 들었다멍. 다시!", "emotion": "neutral", "when": {"slot": ["dash"]}}
+    {"text": "응? 그건 잘 모르겠어! 코스 얘기라면 자신 있다멍.", "emotion": "neutral"},
+    {"text": "그건 잘 모르겠다멍. 짧게 쉽게 말해 봐!", "emotion": "neutral"},
+    {"text": "달리면서 생각해 봤는데 모르겠어. 오늘 기록 얘기 해 줄까!", "emotion": "neutral", "when": {"slot": ["course", "race"]}},
+    {"text": "으음… 졸려서 머리가 안 돌아가. 내일 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "헥헥, 그건 모르겠다멍. 달리기 얘기라면 얼마든지!", "emotion": "neutral", "when": {"slot": ["dash"]}}
   ]}
 ]

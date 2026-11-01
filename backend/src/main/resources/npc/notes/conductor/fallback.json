@@ -1,9 +1,9 @@
 [
   {"id": "conductor.fallback.1", "topic": "fallback", "replies": [
-    {"text": "…미안해요, 악보 생각을 하느라 놓쳤어요. 다시 말해 줄래요?", "emotion": "neutral"},
-    {"text": "그 말은 제가 잘 모르는 이야기예요. 다르게 말해 줄래요?", "emotion": "neutral"},
-    {"text": "연주 소리에 묻혔어요. 한 번만 더요.", "emotion": "neutral", "when": {"slot": ["rehearsal", "concert"]}},
-    {"text": "…음, 잠결이라 못 들었어요. 뭐라고 했나요?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
-    {"text": "새소리에 귀를 기울이다 놓쳤어요. 다시 말해 줘요.", "emotion": "neutral", "when": {"slot": ["morning"]}}
+    {"text": "…미안해요, 그건 제가 잘 모르는 이야기예요. 음악 이야기라면 기꺼이요.", "emotion": "neutral"},
+    {"text": "그 말은 제가 잘 모르는 이야기예요. 조금 쉽게 말해 줄래요?", "emotion": "neutral"},
+    {"text": "연주 중이라 그 얘기는 잘 모르겠어요. 오늘 곡 이야기라면 해 드릴게요.", "emotion": "neutral", "when": {"slot": ["rehearsal", "concert"]}},
+    {"text": "…음, 졸려서 생각이 잘 안 나요. 내일 다시 이야기해요.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "새소리를 듣다 생각해 봤는데 모르겠어요. 아침 새소리 이야기라면 할 수 있어요.", "emotion": "neutral", "when": {"slot": ["morning"]}}
   ]}
 ]

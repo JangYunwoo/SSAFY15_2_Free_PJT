@@ -1,9 +1,9 @@
 [
   {"id": "factory.fallback.1", "topic": "fallback", "replies": [
-    {"text": "음? 부품 세느라 못 들었다, 다시 말해라.", "emotion": "neutral"},
-    {"text": "그건 잘 모르겠다. 순서대로 다시 말해 봐라곰.", "emotion": "neutral"},
-    {"text": "벨트 소리에 놓쳤다. 한 번 더.", "emotion": "neutral", "when": {"slot": ["morning", "afternoon"]}},
-    {"text": "으음, 자다 깨서 못 들었다. 뭐라고?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
-    {"text": "라디오 날씨 듣느라 못 들었다. 다시.", "emotion": "neutral", "when": {"slot": ["night"]}}
+    {"text": "음? 그건 잘 모르겠다. 부품 얘기라면 자신 있다곰.", "emotion": "neutral"},
+    {"text": "그건 잘 모르겠다. 순서대로 쉽게 말해 봐라곰.", "emotion": "neutral"},
+    {"text": "일하면서 생각해 봤는데 모르겠다. 공장 얘기라면 해 주지.", "emotion": "neutral", "when": {"slot": ["morning", "afternoon"]}},
+    {"text": "으음… 졸려서 머리가 안 돈다. 내일 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "그건 라디오에서도 못 들어 본 얘기다. 날씨 얘기라면 해 주지.", "emotion": "neutral", "when": {"slot": ["night"]}}
   ]}
 ]

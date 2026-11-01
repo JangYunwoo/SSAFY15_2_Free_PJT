@@ -47,15 +47,18 @@ class NpcSixNotesTest {
     }
 
     @Test
-    @DisplayName("못 알아들었을 때(fallback) 대사는 소리 탓 얼버무림 없이 그 주민 말투로 되묻거나 아는 주제를 권한다")
+    @DisplayName("못 알아들었을 때(fallback) 대사는 소리 탓 얼버무림 없이 그 주민 말투로 되묻거나 아는 주제를 권한다 (23명 모두, 화면 고정 대사는 6인방)")
     void fallbackDoesNotDodge() {
-        for (String code : SIX) {
+        for (String code : NpcNotes.NPCS) {
             List<NpcNotes.Note> fb = NpcNotes.all(code).stream().filter(n -> "fallback".equals(n.topic())).toList();
             assertThat(fb).as(code).isNotEmpty();
             for (NpcNotes.Note n : fb) {
                 for (NpcNotes.Reply r : n.replies()) {
                     assertThat(DODGE.matcher(r.text()).find()).as(code + ": " + r.text()).isFalse();
                 }
+            }
+            if (!SIX.contains(code)) {
+                continue;
             }
             String ui = NpcPeople.of(code).ui().get("fallback");
             assertThat(DODGE.matcher(ui).find()).as(code + " ui.fallback: " + ui).isFalse();
