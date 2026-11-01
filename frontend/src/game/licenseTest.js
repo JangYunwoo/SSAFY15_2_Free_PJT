@@ -4,6 +4,8 @@
 //  - 진행도 p: 출발선부터 코스 가운데 선을 따라 잰 거리 (licenseYard.js COURSE 의 s 를 출발선 기준으로)
 //  - 실격: 정지선을 그냥 지나감 · 빨간불 신호 위반 · 지정 칸에 주차 안 하고 지나감 · 과속 · 코스 이탈 누적 · 역주행 · 차에서 내림 · 마당 밖 · 시간 초과
 //  - 합격하면 화면이 서버에 판 번호로 신고 (서버가 최소 시간 · 위치 · 운전 중인지 다시 확인)
+//  - 1101 #12: 경사로 정지 판정을 넓히고, 경사로 · 신호 정지에서 실수하면 그 구간 처음부터 다시 (최대 2번)
+//    감독관 한마디 · 별 3개 등급 (다시 하기 · 코스 이탈 · 시간) · 합격하면 면허증 카드
 //  화면 연결: licenseTestRun.js · HUD: components/LicenseTestHud.jsx
 // ============================================================
 import { COURSE, COURSE_LEN, ROAD_W, SLOPE_STOP_Z, CROSS, PARKING, LINES, YARD, SPEED_LIMIT_KMH, courseNearest, onCourse } from './licenseYard.js';
@@ -33,6 +35,25 @@ export const LANDMARKS = Object.freeze({
 });
 // 출발 자리: 출발선 바로 앞 · 북쪽(-z)을 봄 (차 heading 0 = +z)
 export const START_POSE = Object.freeze({ x: LINES.start.x, z: LINES.start.z + 0.9, heading: Math.PI });
+// 구간 다시 하기 자리: 경사로 → 출발 자리 · 신호 → 경사로 정지선 바로 뒤 (북쪽을 봄)
+export const RETRY_POSES = Object.freeze({
+  slope: START_POSE,
+  light: Object.freeze({ x: LINES.start.x, z: SLOPE_STOP_Z - 0.6, heading: Math.PI }),
+});
+
+// 감독관 박문기 한마디 (사건마다 고정 문구 · 무작위 없음)
+export const EXAMINER_LINES = Object.freeze({
+  start: '자, 천천히 출발해 봐요. 긴장하지 말고!',
+  slope: '경사로 정지 좋아요! 언덕 출발도 침착하게~',
+  light: '신호 잘 지켰어요. 교차로에서 왼쪽!',
+  park: '오, 주차 깔끔한데요? 👍',
+  curve: 'S자 부드럽게 잘 빠져나왔어요.',
+  speed: '속도 제한도 지켰고… 거의 다 왔어요!',
+  retry: '괜찮아요, 그 구간만 다시 해 봐요.',
+  off: '어어, 연석! 도로 안으로!',
+  passed: '합격입니다! 축하해요 🎉',
+  failed: '오늘은 여기까지… 다음엔 꼭 붙을 거예요.',
+});
 
 export const RULES = Object.freeze({
   stopSpeed: 0.15,      // 이보다 느리면 멈춘 것 (차 속도 단위 · 약 1km/h)
@@ -44,6 +65,11 @@ export const RULES = Object.freeze({
   speedSlack: 2,        // 제한 속도 + 이만큼까지는 봐줌 (속도계 반올림)
   speedHold: 0.3,
   timeLimit: 180,
+  slopeZone: 2.6,       // 경사로 정지 구역: 정지선 앞 이만큼부터 (예전 1.6)
+  slopeOver: 0.6,       // 정지선을 이만큼 넘어 멈춰도 인정 (예전 0.15)
+  slopeFail: 1.8,       // 이만큼 넘어가면 놓친 것 (예전 0.9)
+  maxRetries: 2,        // 경사로 · 신호 정지 실수: 그 구간부터 다시 (이 횟수까지)
+  reactionSecs: 2.6,    // 감독관 한마디가 보이는 시간
   carLength: 1.25, carWidth: 0.72, // 게임 차 (licenseCourse.test.js 와 같은 크기 · 조금 봐줌)
 });
 
@@ -77,15 +103,37 @@ export function createLicenseTest({ bay = 1 } = {}) {
   return {
     status: 'running', reason: null, mission: 0, t: 0, bay: Math.max(0, Math.min(PARKING.zs.length - 1, bay | 0)),
     p: 0, maxP: 0, off: 0, held: 0, fast: 0, stopped: false, light: 'red', green: 0, wrongBay: false,
+    retries: 0, retry: null, offTotal: 0, stars: 0, reaction: { key: 'start', at: 0 },
   };
 }
 
-const fail = (s, reason) => { s.status = 'failed'; s.reason = reason; return s; };
+const react = (s, key) => { s.reaction = { key, at: s.t }; };
+const fail = (s, reason) => { s.status = 'failed'; s.reason = reason; react(s, 'failed'); return s; };
+
+/** 별 3개 등급: 다시 하기 1번마다 -1 · 코스 이탈 누적 1초 넘으면 -1 · 2분 넘기면 -1 (최소 1) */
+export function licenseStars(s) {
+  return Math.max(1, 3 - Math.min(2, s.retries) - (s.offTotal > 1 ? 1 : 0) - (s.t > 120 ? 1 : 0));
+}
+
+/**
+ * 정지 구간 실수 → 남은 기회가 있으면 그 구간 처음부터 다시 (화면이 retry.pose 로 차를 옮긴 뒤 retry 를 비움), 없으면 불합격.
+ * 다시 하는 동안 진행도 기준도 그 자리로 되돌린다 (역주행 판정이 걸리지 않게).
+ */
+function retryOrFail(s, id, reason) {
+  if (s.retries >= RULES.maxRetries) return fail(s, reason);
+  s.retries++;
+  s.retry = { mission: id, pose: RETRY_POSES[id], reason };
+  s.maxP = id === 'slope' ? 0 : STOP_LINES.slope.p;
+  s.held = 0; s.stopped = false; s.green = 0; s.light = 'red';
+  react(s, 'retry');
+  return s;
+}
 
 // 한 프레임: car = { x, z, heading, speed, driving } · dt 초. state 를 바꿔서 돌려줌
 export function stepLicenseTest(s, car, dt) {
   if (s.status !== 'running') return s;
   s.t += dt;
+  if (s.retry) return s; // 구간 다시 하기: 화면이 차를 그 구간 처음으로 옮길 때까지 판정 멈춤
   if (!car.driving) return fail(s, '차에서 내려서 시험이 중단됐어요.');
   if (!inYard(car.x, car.z)) return fail(s, '시험장 밖으로 나갔어요.');
   if (s.t > RULES.timeLimit) return fail(s, `제한 시간 ${RULES.timeLimit / 60}분을 넘겼어요.`);
@@ -94,7 +142,8 @@ export function stepLicenseTest(s, car, dt) {
   s.p = p; s.maxP = Math.max(s.maxP, p);
   if (s.maxP - p > RULES.backwardMax) return fail(s, '코스를 거꾸로 달렸어요.');
   if (!onCourse(car.x, car.z)) {
-    s.off += dt;
+    if (s.off === 0 || s.reaction.key !== 'off') react(s, 'off');
+    s.off += dt; s.offTotal += dt;
     if (s.off > RULES.offCourseMax) return fail(s, '코스를 너무 많이 벗어났어요. (연석 밖 3초)');
   }
   s.held = v < RULES.stopSpeed ? s.held + dt : 0;
@@ -105,16 +154,16 @@ export function stepLicenseTest(s, car, dt) {
     if (id === 'light' && s.stopped) {
       s.green += dt;
       if (s.green >= RULES.greenAfter) s.light = 'green';
-      if (s.light === 'green' && p > L.p + 1) { s.mission++; s.stopped = false; s.held = 0; }
-      else if (s.light === 'red' && p > L.p + 0.5) return fail(s, '빨간불에 정지선을 넘어갔어요. (신호 위반)');
+      if (s.light === 'green' && p > L.p + 1) { s.mission++; s.stopped = false; s.held = 0; react(s, 'light'); }
+      else if (s.light === 'red' && p > L.p + 0.5) return retryOrFail(s, 'light', '빨간불에 정지선을 넘어갔어요. (신호 위반)');
       return s;
     }
-    if (p > L.p + (id === 'slope' ? 0.9 : 0.5)) {
-      return fail(s, id === 'slope' ? '경사로 정지선에서 멈추지 않았어요.' : '빨간불에 정지선을 넘어갔어요. (신호 위반)');
+    if (p > L.p + (id === 'slope' ? RULES.slopeFail : 0.5)) {
+      return retryOrFail(s, id, id === 'slope' ? '경사로 정지선에서 멈추지 않았어요.' : '빨간불에 정지선을 넘어갔어요. (신호 위반)');
     }
-    const zone = p >= L.p - (id === 'slope' ? 1.6 : 3) && p <= L.p + 0.15;
+    const zone = id === 'slope' ? p >= L.p - RULES.slopeZone && p <= L.p + RULES.slopeOver : p >= L.p - 3 && p <= L.p + 0.15;
     if (zone && s.held >= RULES.stopHold) {
-      if (id === 'slope') { s.mission++; s.held = 0; s.light = 'red'; }
+      if (id === 'slope') { s.mission++; s.held = 0; s.light = 'red'; react(s, 'slope'); }
       else { s.stopped = true; s.green = 0; }
     }
     return s;
@@ -122,12 +171,12 @@ export function stepLicenseTest(s, car, dt) {
   if (id === 'park') {
     const at = bayAt(car.x, car.z, car.heading);
     s.wrongBay = at >= 0 && at !== s.bay && s.held > 0.3;
-    if (at === s.bay && s.held >= RULES.parkHold) { s.mission++; s.held = 0; s.wrongBay = false; return s; }
+    if (at === s.bay && s.held >= RULES.parkHold) { s.mission++; s.held = 0; s.wrongBay = false; react(s, 'park'); return s; }
     if (p > LANDMARKS.parkEnd + 2 && at < 0) return fail(s, `${s.bay + 1}번 주차 칸에 주차하지 않고 지나갔어요.`);
     return s;
   }
   if (id === 'curve') {
-    if (p > LANDMARKS.curveEnd + 0.5) s.mission++;
+    if (p > LANDMARKS.curveEnd + 0.5) { s.mission++; react(s, 'curve'); }
     return s;
   }
   if (id === 'speed') {
@@ -136,10 +185,10 @@ export function stepLicenseTest(s, car, dt) {
       s.fast = kmh > SPEED_LIMIT_KMH + RULES.speedSlack ? s.fast + dt : 0;
       if (s.fast > RULES.speedHold) return fail(s, `속도 제한 구간에서 ${Math.round(kmh)}km/h 로 달렸어요. (제한 ${SPEED_LIMIT_KMH}km/h)`);
     }
-    if (p > LANDMARKS.speedTo) s.mission++;
+    if (p > LANDMARKS.speedTo) { s.mission++; react(s, 'speed'); }
     return s;
   }
-  if (id === 'finish' && p >= LANDMARKS.finish) { s.mission = MISSIONS.length; s.status = 'passed'; }
+  if (id === 'finish' && p >= LANDMARKS.finish) { s.mission = MISSIONS.length; s.status = 'passed'; s.stars = licenseStars(s); react(s, 'passed'); }
   return s;
 }
 
@@ -178,8 +227,11 @@ export function licenseTestHud(s, car = {}) {
   }
   const offNow = car.x != null && !onCourse(car.x, car.z);
   if (s.status === 'running' && offNow) { big = '코스 이탈! 도로로 돌아가세요 ⚠️'; tone = 'warn'; }
+  if (s.retry) { big = `한 번 더! ${s.retry.reason}`; tone = 'warn'; }
+  const reaction = s.reaction && s.t - s.reaction.at <= RULES.reactionSecs ? EXAMINER_LINES[s.reaction.key] : null;
   return {
     status: s.status, reason: s.reason, missions, prompt, big, tone, bay: s.bay + 1, light: s.light,
+    examiner: reaction, retries: s.retries, retriesLeft: RULES.maxRetries - s.retries, stars: s.stars,
     time: Math.max(0, Math.ceil(RULES.timeLimit - s.t)), off: Math.round(s.off * 10) / 10, offMax: RULES.offCourseMax,
   };
 }

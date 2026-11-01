@@ -66,6 +66,9 @@ function fixture() {
     yaw: 1.2, seated: null, goal: {}, airborne: true, vy: 3, avatar: {}, myVehicleAssetId: null,
     hipOf() {}, canvas: { focus() {} }, sfx: { open() {}, miss() {} }, toast() {},
     tutorial: { near() {} }, ui: { set: (patch) => Object.assign(state, patch) },
+    // 1101 #14: 걷기 안내 → 차 길 안내 전환 · 도로 끝에서 내리면 걷기로 이어 감 (여기서는 안내 없음)
+    walkGuide: { current: null, stop() {} }, navigation: null, walkAfterCar: null,
+    startCarNavigation: () => ({ ok: false }), startNavigationTo: () => ({ ok: false }),
   });
   vm.runInContext(actions, context);
   return { world, car, player, state, context, ride, sent, poses, toggle: () => context.callCar() };
