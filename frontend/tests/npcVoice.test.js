@@ -1,14 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { npcApi } from '../src/api/npcApi.js';
-import { NpcSpeaker, sentences, sentenceEnds } from '../src/game/npcVoice.js';
+import { NpcSpeaker, sentences, sentenceEnds, BROWSER_START_MS } from '../src/game/npcVoice.js';
 
 // 재생은 바로 끝나는 가짜 Audio, 브라우저 목소리는 읽은 글만 모아 둠
 const log = [];
 globalThis.Audio = class { constructor(url) { this.url = url; } play() { log.push(`play ${this.url}`); setTimeout(() => this.onended?.(), 1); return Promise.resolve(); } pause() {} };
 globalThis.URL.createObjectURL = (b) => b.name;
 globalThis.URL.revokeObjectURL = () => {};
-globalThis.speechSynthesis = { getVoices: () => [], speak: (u) => log.push(`browser ${u.text}`), cancel: () => {} };
+// 브라우저 목소리: 읽은 글을 모으고, 실제 브라우저처럼 조금 뒤에 시작(onstart)을 알린다 (hold 면 손으로 알림)
+const browser = { hold: false, last: null };
+globalThis.speechSynthesis = {
+  getVoices: () => [],
+  speak: (u) => { log.push(`browser ${u.text}`); browser.last = u; if (!browser.hold) setTimeout(() => u.onstart?.(), 1); },
+  cancel: () => {},
+};
 globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
 const notFound = () => Object.assign(new Error('없음'), { code: 'SPEECH_PART_NOT_FOUND' });
 
@@ -87,3 +93,54 @@ test('rest mode: prebaked voice missing (404) → browser voice reads the line',
   await new NpcSpeaker().sayFile('/api/v1/npcs/rangi/voice/x.ogg', '어, 안녕!', 0.7);
   assert.deepEqual(log, ['browser 어, 안녕!']);
 });
+
+test('browser voice: the text is revealed when the voice actually starts (onstart), not before', async () => {
+  log.length = 0;
+  browser.hold = true;
+  try {
+    npcApi.speech = async () => { throw Object.assign(new Error('꺼짐'), { code: 'NPC_VOICE_UNAVAILABLE' }); };
+    const shown = [];
+    const done = new NpcSpeaker().say('yujin', 's6', '안녕하세요. 반가워요.', 1, { reveal: (to) => shown.push(to) });
+    await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(log, ['browser 안녕하세요. 반가워요.']);
+    assert.deepEqual(shown, [], '목소리가 시작되기 전에는 글자를 띄우지 않는다');
+    browser.last.onstart();
+    await done;
+    assert.deepEqual(shown, ['안녕하세요. 반가워요.'.length]);
+  } finally {
+    browser.hold = false;
+  }
+});
+
+test('browser voice fails (onerror) → the text is shown right away like before', async () => {
+  log.length = 0;
+  browser.hold = true;
+  try {
+    npcApi.prebaked = async () => { throw Object.assign(new Error('없음'), { code: 'NPC_VOICE_NOT_FOUND' }); };
+    const shown = [];
+    const done = new NpcSpeaker().sayFile('/x.ogg', '어, 안녕!', 1, { reveal: (to) => shown.push(to) });
+    await new Promise((r) => setTimeout(r, 5));
+    browser.last.onerror();
+    await done;
+    assert.deepEqual(shown, ['어, 안녕!'.length]);
+  } finally {
+    browser.hold = false;
+  }
+});
+
+test('no speechSynthesis at all → the text is shown at once', async () => {
+  const saved = globalThis.speechSynthesis;
+  globalThis.speechSynthesis = undefined;
+  try {
+    const shown = [];
+    await new NpcSpeaker().browserSay('안녕.', 1, () => shown.push('now'));
+    assert.deepEqual(shown, ['now']);
+  } finally {
+    globalThis.speechSynthesis = saved;
+  }
+});
+
+test('BROWSER_START_MS is short enough that a silent browser does not hide the text for long', () => {
+  assert.ok(BROWSER_START_MS > 0 && BROWSER_START_MS <= 2000);
+});
+

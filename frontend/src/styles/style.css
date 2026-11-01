@@ -684,8 +684,9 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .npc-onboarding.answer-only #dialogChoice { position: static; }
 .npc-onboarding.answer-only .choice { width: 100%; padding: 10px 22px; text-align: center; }
 #dialogTalk { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
-#dialogTalk .heard { margin: 0 0 0 20px; font-size: 15px; opacity: .8; }
-#dialogTalk .heard b { margin-right: 8px; }
+#dialogTalk .heard { align-self: flex-start; max-width: calc(100% - 20px); margin: 0 0 0 20px; padding: 6px 14px; border-radius: 14px; background: var(--panel); color: #2d251d; font-size: 16px; font-weight: 700; line-height: 1.45; opacity: 1; box-shadow: var(--shadow-md); overflow-wrap: anywhere; } /* 내가 한 말: 게임 화면 위에서도 읽히게 (4번 추가할일) */
+#dialogTalk .heard b { margin-right: 8px; padding: 1px 9px; border-radius: 999px; background: #3b6fd8; color: #fff; font-size: 13px; }
+@media (max-width: 760px) { #dialogTalk .heard { max-width: calc(100% - 8px); margin-left: 8px; font-size: 15px; } }
 #dialogTalk .talk-note { margin: 0 0 0 20px; font-size: 12px; opacity: .6; }
 #dialogTalk .npc-row, #dialogTalk .npc-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 0 20px; }
 #dialogTalk .npc-list { max-height: 96px; overflow-y: auto; }
