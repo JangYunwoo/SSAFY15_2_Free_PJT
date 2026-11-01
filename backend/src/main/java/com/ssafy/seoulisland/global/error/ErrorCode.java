@@ -109,7 +109,9 @@ public enum ErrorCode {
      * 서버 전체가 지금 받을 수 있는 양을 넘었다. 무한정 쌓아 두면 대기 시간만 길어지고
      * 사용자는 몇십 분 뒤에야 실패를 본다. 일찍 거절하고 {@code Retry-After} 로 다시 올 때를 알린다.
      */
-    GENERATION_QUEUE_FULL(HttpStatus.SERVICE_UNAVAILABLE, "지금 만드는 사람이 많아요. 잠시 뒤에 다시 해 주세요.");
+    GENERATION_QUEUE_FULL(HttpStatus.SERVICE_UNAVAILABLE, "지금 만드는 사람이 많아요. 잠시 뒤에 다시 해 주세요."),
+    /** 운영자가 기능 스위치로 잠시 막았다 (9번 2-d). details: code(스위치) · message(유저 안내 — 화면은 그대로 토스트) */
+    FEATURE_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "지금은 잠시 쓸 수 없는 기능이에요.");
 
     private final HttpStatus status;
     private final String defaultMessage;

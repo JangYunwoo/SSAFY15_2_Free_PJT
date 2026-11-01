@@ -1,5 +1,7 @@
 package com.ssafy.seoulisland.generation.job;
 
+import com.ssafy.seoulisland.admin.ops.FeatureSwitch;
+import com.ssafy.seoulisland.admin.ops.FeatureSwitches;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -119,6 +121,13 @@ public class GenerationJobService {
     private final GenerationChargeRepository charges;
     private final BusinessOperationRepository operations;
     private final VehicleGradeLimits gradeLimits;
+    /** 운영 기능 스위치. 없으면(직접 만든 테스트) 늘 켜짐 */
+    private FeatureSwitches switches;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void switches(FeatureSwitches switches) {
+        this.switches = switches;
+    }
 
     public GenerationJobService(GenerationJobRepository jobs, GenerationJobInputRepository jobInputs,
             UploadedFileRepository files, VehicleTemplateRepository templates,
@@ -179,6 +188,10 @@ public class GenerationJobService {
             }
         }
 
+        // 운영 기능 스위치 (9번 2-d): 꺼지면 새 접수만 503 FEATURE_DISABLED. 같은 키 재전송(위)은 처음 응답 그대로
+        if (switches != null) {
+            switches.require(FeatureSwitch.GENERATION_SUBMIT);
+        }
         List<UploadedFile> sources = loadOwnedCleanFiles(playerId, inputs);
 
         enforceActiveJobLimit(playerId);

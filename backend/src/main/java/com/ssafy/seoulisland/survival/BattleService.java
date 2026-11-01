@@ -86,7 +86,10 @@ public class BattleService {
             @Override public void endAll(String reason,com.ssafy.seoulisland.game.room.RoomDrain.Rewarder rewarder){}
         };
     }
-    private void refuseIfDraining(){if(drain!=null)drain.refuseIfDraining();}
+    /** 새 방 · 새 참가 입구 (queue · create · joinRoom · practice): 기능 스위치 ROOM_BATTLE (9번 2-d) → 배포 drain */
+    private void refuseIfDraining(){if(switches!=null)switches.require(com.ssafy.seoulisland.admin.ops.FeatureSwitch.ROOM_BATTLE);if(drain!=null)drain.refuseIfDraining();}
+    private com.ssafy.seoulisland.admin.ops.FeatureSwitches switches;
+    @Autowired(required=false) void switches(com.ssafy.seoulisland.admin.ops.FeatureSwitches switches){this.switches=switches;}
     private ApiProblem busy(){return new ApiProblem(503,"BATTLE_BUSY","현재 안정 경기 슬롯을 모두 사용 중이에요. 경기가 끝난 뒤 다시 확인해 주세요");}
     /** arena 합계 한도 (1번 추가할 일 1). 직접 만든 테스트에서는 null = 배틀로얄 혼자 */
     private com.ssafy.seoulisland.game.room.ServerCapacity capacity;

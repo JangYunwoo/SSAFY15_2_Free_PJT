@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ui, useUi } from '../game/ui.js';
-import { call } from '../api/v1.js';
+import { ui, useUi, toast } from '../game/ui.js';
+import { call, FEATURE_DISABLED_EVENT } from '../api/v1.js';
 
 // 운영 상태: 화면 위 공지 띠(배너) · 점검 화면
 //  - 처음 열 때와 1분마다 GET /api/v1/status, 섬 소식(banner · maintenance)이 오면 바로 바뀜
@@ -24,8 +24,15 @@ export default function ServerStatus() {
     load();
     const t = setInterval(load, POLL);
     const onMaintenance = () => load();
+    // 기능 스위치로 막힌 요청: 서버 안내문 그대로 (9번 2-d)
+    const onFeatureDisabled = (e) => { if (e?.detail?.message) toast(e.detail.message, 3500); };
     window.addEventListener('seoulisland:maintenance', onMaintenance);
-    return () => { alive = false; clearInterval(t); window.removeEventListener('seoulisland:maintenance', onMaintenance); };
+    window.addEventListener(FEATURE_DISABLED_EVENT, onFeatureDisabled);
+    return () => {
+      alive = false; clearInterval(t);
+      window.removeEventListener('seoulisland:maintenance', onMaintenance);
+      window.removeEventListener(FEATURE_DISABLED_EVENT, onFeatureDisabled);
+    };
   }, []);
 
   // 배너 끝나는 시각이 지나면 숨김

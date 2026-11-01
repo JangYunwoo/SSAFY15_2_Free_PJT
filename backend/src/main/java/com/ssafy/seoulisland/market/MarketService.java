@@ -57,6 +57,14 @@ public class MarketService {
         this.db=db; this.json=json; this.operations=operations; this.files=files; this.mail=mail; this.customizations=customizations; this.admins=admins; this.audit=audit; this.feeBps=feeBps;
     }
 
+    /** 운영 기능 스위치 MARKET_TRADE (9번 2-d): 꺼지면 새 등록 · 구매만 503 FEATURE_DISABLED. 같은 키 재전송은 처음 응답 그대로 */
+    private com.ssafy.seoulisland.admin.ops.FeatureSwitches switches;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    void switches(com.ssafy.seoulisland.admin.ops.FeatureSwitches switches) { this.switches=switches; }
+    private void requireTrade() {
+        if (switches!=null) switches.require(com.ssafy.seoulisland.admin.ops.FeatureSwitch.MARKET_TRADE);
+    }
+
     private Map<String,Object> row(String sql,Object... args) {
         return db.sql(sql).params(args).query(new ColumnMapRowMapper()).optional()
             .orElseThrow(()->new ApiProblem(404,"NOT_FOUND","대상을 찾을 수 없습니다."));
@@ -230,6 +238,7 @@ public class MarketService {
     public Result list(UUID account,CreateListing input,String key) {
         UUID actor=player(account,true);
         return operations.execute(actor,"MARKET_LIST",key,json.writeValueAsString(input),201,op->{
+            requireTrade();
             var v=version(input.designVersionId(),true);
             if(!actor.equals(v.get("creator_player_id"))) throw new ApiProblem(403,"NOT_CREATOR","제작자만 판매할 수 있습니다.");
             approved(v);
@@ -262,6 +271,7 @@ public class MarketService {
         // 잔액 변경은 직렬화하되 검수 메일의 외래 키 확인은 막지 않는다.
         rows("SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR NO KEY UPDATE",actor,seller);
         return operations.execute(actor,"MARKET_BUY",key,id+":"+expected,201,op->{
+            requireTrade();
             var v=version((UUID)original.get("design_version_id"),true);
             var l=row("SELECT * FROM market_listings WHERE id=? FOR UPDATE",id); current(l,expected); approved(v);
             if(actor.equals(seller)) throw new ApiProblem(409,"OWN_DESIGN","자신의 디자인은 구매할 수 없습니다.");

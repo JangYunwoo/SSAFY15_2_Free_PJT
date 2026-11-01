@@ -25,7 +25,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
  * POST /api/v1/admin/announcements                 {kind: TOAST|BANNER, title, body, startsAt?, endsAt?} (Idempotency-Key 필수)
  * POST /api/v1/admin/announcements/{id}/cancel    {reason} (2~500자, 이미 내렸으면 200 changed:false)
  * GET  /api/v1/admin/maintenance                   최근 점검
- * POST /api/v1/admin/maintenance                   {startsAt?, endsAt, message} 예약 (startsAt 없으면 바로)
+ * POST /api/v1/admin/maintenance                   {startsAt?, endsAt, message, autoEnd?} 예약 (startsAt 없으면 바로, autoEnd 기본 true)
+ * POST /api/v1/admin/maintenance/{id}/extend       {endsAt, reason} 예상 종료 늦추기 (지금 · 기존 뒤, 24시간 이내)
  * POST /api/v1/admin/maintenance/{id}/end          점검 끝 {reason} (2~500자, 이미 끝났으면 200 changed:false)
  * </pre>
  */
@@ -84,6 +85,14 @@ public class NoticeController {
     public Map<String, Object> schedule(@CurrentPlayer PlayerPrincipal me, @RequestBody NoticeService.NewMaintenance body) {
         admins.require(me.accountId());
         return notices.scheduleMaintenance(me.playerId(), body);
+    }
+
+    @AdminWrite("MAINTENANCE_EXTEND")
+    @PostMapping("/api/v1/admin/maintenance/{id}/extend")
+    public Map<String, Object> extend(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                      @RequestBody(required = false) NoticeService.Extend body) {
+        admins.require(me.accountId());
+        return notices.extendMaintenance(me.playerId(), id, body);
     }
 
     @AdminWrite("MAINTENANCE_END")

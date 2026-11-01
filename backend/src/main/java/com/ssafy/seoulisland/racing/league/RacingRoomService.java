@@ -204,6 +204,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     public synchronized Map<String, Object> join(PlayerPrincipal me, UUID id, Map<String, Object> body) {
         UUID existing = membership.get(me.playerId());
         if (id.equals(existing)) { Map<String, Object> v = me(me.playerId()); if (v != null) return v; }
+        hub.requireOpen();
         requireFree(me.playerId());
         RacingRoomMatch r = room(id);
         if (r.ranked() && !r.tier.equals(rank.view(me.playerId()).tier()))

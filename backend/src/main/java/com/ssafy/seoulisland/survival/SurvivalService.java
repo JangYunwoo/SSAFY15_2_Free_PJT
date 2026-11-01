@@ -57,7 +57,7 @@ public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDis
     }
     public synchronized Map<String,Object> join(PlayerPrincipal me,UUID id,JsonNode art,JsonNode look){
         UUID existing=membership.get(me.playerId());if(existing!=null&&existing.equals(id)){Map<String,Object> old=this.me(me.playerId());if(old!=null)return old;}
-        requireFree(me.playerId());validateArt(art);SurvivalMatch r=room(id);SurvivalMatch.require(!r.solo,"싱글 방에는 참가할 수 없어요");r.join(me.playerId(),me.nickname(),art,cleanLook(look),System.currentTimeMillis());hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),System.currentTimeMillis(),true));
+        hub.requireOpen();requireFree(me.playerId());validateArt(art);SurvivalMatch r=room(id);SurvivalMatch.require(!r.solo,"싱글 방에는 참가할 수 없어요");r.join(me.playerId(),me.nickname(),art,cleanLook(look),System.currentTimeMillis());hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),System.currentTimeMillis(),true));
     }
     private void requireFree(UUID id){Map<String,Object> current=me(id);if(current!=null&&!"finished".equals(current.get("phase")))throw new ApiProblem(409,"SURVIVAL_ALREADY_JOINED","참여 중인 게임방으로 먼저 돌아가 주세요");membership.remove(id);}
     public synchronized void leave(UUID player){leave(player,membership.get(player));}
