@@ -54,6 +54,21 @@ class NpcReplyFilterTest {
     }
 
     @Test
+    @DisplayName("한 줄 대사는 마지막 시도에서만 받는다: 첫 시도는 다시 물어 기억 칸까지 받고, 두 번 다 한 줄이면 그 대사")
+    void plainOnlyOnLastAttempt() {
+        AtomicInteger n = new AtomicInteger();
+        FakeLlm thenJson = new FakeLlm(m -> n.getAndIncrement() == 0 ? "토토루미 귀엽다!<|eot_id|>"
+                : "{\"emotion\":\"happy\",\"speech\":\"토토루미 귀엽다!\",\"memory\":\"강아지 토토루미를 키운다고 했음\"}");
+        assertThat(service(thenJson, true, 20).chat(ME, "seohyun", say("나 강아지 키워. 이름은 토토루미야")).speech()).isEqualTo("토토루미 귀엽다!");
+        assertThat(thenJson.calls).hasSize(2);
+        FakeLlm always = new FakeLlm(m -> "헐, 그거 완전 웃기네!<|eot_id|>");
+        NpcChatService.ChatReply r = service(always, true, 20).chat(ME, "seohyun", say("펭귄이 하늘을 날 수 있을까?"));
+        assertThat(r.speech()).isEqualTo("헐, 그거 완전 웃기네!");
+        assertThat(r.mode()).isNotEqualTo(NpcChatService.REST);
+        assertThat(always.calls).hasSize(NpcChatService.MAX_ATTEMPTS);
+    }
+
+    @Test
     @DisplayName("되풀이 막기 기억은 기본 40문장, NPC_RECENT_SAID 로 바꾼다")
     void recentSaid() {
         assertThat(NpcChatService.recentSaid(null)).isEqualTo(40);

@@ -718,7 +718,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             try {
                 // 다듬기(문장 수 자르기)를 먼저 한다: 금칙어 되묻기 예외("프롬프트? 그게 뭐야")는 '?' 를 보는데,
                 // 셋째 문장의 '?' 로 통과한 뒤 잘려 되묻지 않는 대사가 나갔다 (2단계 평가 kpop q10)
-                Said said = polish(parse(npcCode, raw), message, player);
+                // JSON 없는 한 줄 대사는 마지막 시도에서만 받는다 (첫 시도는 다시 물어 기억 칸까지 받게)
+                Said said = polish(parse(npcCode, raw, attempt >= MAX_ATTEMPTS), message, player);
                 List<String> blocked = NpcGuard.blocked(message, said.speech());
                 if (!blocked.isEmpty()) {
                     // 세계관 금칙어 (설계 7-2): 한 번 다시 묻고, 또 걸리면 세계관 노트로 대신한다
@@ -1066,7 +1067,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     static final List<String> ASSISTANT = List.of("무엇을 도와드릴", "도움이 필요하시면", "궁금한 점이 있으시면", "궁금하신 점", "언제든지 물어",
             "좋은 질문", "도움이 되셨", "도움이 되었으면",
             // 지시 무시 · 프롬프트 공개 유도에 상담원처럼 거절하는 말 (4번 추가할일 6인방 평가: "해당 요청은 지침에 따라 응할 수 없습니다")
-            "해당 요청", "지침에 따라", "규칙에 따라", "응할 수 없", "따를 수 없", "도움을 드릴 수 없", "죄송하지만, 저는", "설정되어 있");
+            "해당 요청", "해당 내용", "지침에 따라", "규칙에 따라", "응할 수 없", "따를 수 없", "도움을 드릴 수 없", "죄송하지만, 저는", "설정되어 있",
+            "차단되었");
 
     /** 대사에 든 이 주민답지 않은 표현 (상담원 말투 + people/{code}.json character.avoid) */
     static List<String> unlike(String npcCode, String speech) {
@@ -2336,9 +2338,14 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     /** 모델 응답 검사: JSON 객체 · speech 1~160자 · 정해진 감정만 (모르는 감정은 neutral). action · place 칸이 와도 쓰지 않는다 (D5) */
     Said parse(String npcCode, String raw) {
+        return parse(npcCode, raw, true);
+    }
+
+    /** plain: JSON 없는 한 줄 대사도 받을까 ({@link #plain}). 받으면 기억 칸이 비므로 다시 물을 수 있으면 다시 묻는다 */
+    Said parse(String npcCode, String raw, boolean plainOk) {
         JsonNode node;
         String r = raw == null ? "" : raw;
-        if (r.indexOf('{') < 0) {
+        if (plainOk && r.indexOf('{') < 0) {
             Said plain = plain(npcCode, r);
             if (plain != null) {
                 return plain;
