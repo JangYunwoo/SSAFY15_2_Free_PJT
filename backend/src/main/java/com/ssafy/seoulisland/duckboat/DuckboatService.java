@@ -77,7 +77,8 @@ public class DuckboatService implements RoomSocketHandler.Endpoint {
         /** 보낸 사람은 소켓 주인으로만 정함 (메시지 속 id 는 안 믿음). */
         @Override public void onInput(RoomHub.Conn<DuckboatMatch> c,JsonNode message,long now){
             switch(message.path("t").asText()){
-                case "tap" -> c.room.tap(c.player,message.path("seq").asLong(-1),now);
+                case "tap" -> c.room.tap(c.player,message.path("seq").asLong(-1),message.path("foot").asInt(0),now);
+                case "use" -> c.room.use(c.player);
                 case "steer" -> c.room.steer(c.player,message.path("dir").asInt(0));
                 case "start" -> c.room.start(c.player,now);
                 case "leave" -> DuckboatService.this.leave(c.player,c.room.id);
