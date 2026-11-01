@@ -16,7 +16,7 @@ public class BattleStore {
         public Start(UUID id,String ruleVersion){this(id,ruleVersion,null,0);}
     }
     /** battle_matches.end_reason 값 (CHECK 제약과 같은 목록) */
-    static final String COUNTDOWN_CANCEL="countdown_cancel",SERVER_STOP="server_stop";
+    static final String COUNTDOWN_CANCEL="countdown_cancel",SERVER_STOP="server_stop",ALL_LEFT=BattleMatch.ALL_LEFT;
     /** left = 경기 중에 나간 참가자 (공통 경험치 0), engaged = 총을 줍거나 쏘거나 피해를 줌 (잠수 아님 · 스토리 여권 판정) */
     public record Row(UUID playerId,int placement,int kills,long damage,double survived,boolean left,boolean engaged) {
         public Row(UUID playerId,int placement,int kills,long damage,double survived,boolean left){this(playerId,placement,kills,damage,survived,left,true);}
@@ -129,7 +129,7 @@ public class BattleStore {
     }
     @Transactional
     public void aborted(UUID id,String reason){
-        BattleMatch.require(COUNTDOWN_CANCEL.equals(reason)||SERVER_STOP.equals(reason),"알 수 없는 중단 이유예요");
+        BattleMatch.require(COUNTDOWN_CANCEL.equals(reason)||SERVER_STOP.equals(reason)||ALL_LEFT.equals(reason),"알 수 없는 중단 이유예요");
         db.sql("UPDATE battle_matches SET status='aborted',finished_at=now(),end_reason=:reason WHERE id=:id AND status='playing'").param("id",id).param("reason",reason).update();
     }
     /**

@@ -139,6 +139,8 @@ final class BattleMatch {
     }
     synchronized void leave(UUID id,long now){
         Fighter p=players.get(id);if(p==null||p.left)return;
+        // H2 (D-3): 끝난 뒤 나가기는 소켓만 정리한다. 우승자 alive · placement · 총은 그대로 (저장 결과와 화면이 같게)
+        if(phase.equals("finished")){p.left=true;p.socket=null;return;}
         stop(p);p.left=true;p.socket=null;
         if(phase.equals("waiting")){players.remove(id);if(Objects.equals(host,id)||!players.containsKey(host))host=nextHost();rosterVersion++;}
         else {p.eliminationCause="leave";eliminate(p);resolveDeaths(now);if(Objects.equals(host,id))host=nextHost();}
@@ -299,7 +301,12 @@ final class BattleMatch {
         return null;
     }
     synchronized void tick(long now){
-        for(Fighter p:new ArrayList<>(players.values()))if(!p.left&&!p.connected()&&now-p.detachedAt>=30_000)leave(p.id,now);
+        List<Fighter> expired=new ArrayList<>();for(Fighter p:players.values())if(!p.left&&!p.connected()&&now-p.detachedAt>=30_000)expired.add(p);
+        if(phase.equals("playing")&&expired.size()>1){
+            // 같은 순간 만료된 사람은 함께 나간다 (D-4: 전원 만료 = all_left, 마지막 한 명이 "우승" 으로 남지 않게)
+            for(Fighter p:expired){stop(p);p.left=true;p.socket=null;p.eliminationCause="leave";eliminate(p);}
+            resolveDeaths(now);if(host==null||!players.containsKey(host)||players.get(host).left)host=nextHost();
+        }else for(Fighter p:expired)leave(p.id,now);
         int minimum=manualStart?2:4;
         if(phase.equals("countdown")&&(players.values().stream().filter(p->p.connected()&&!p.left).count()<minimum||manualStart&&players.values().stream().anyMatch(p->p.left||!p.connected()||!p.ready))){
             phase="waiting";startsAt=0;loot.clear();clearBullets();players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host)||!players.get(host).connected())host=nextHost();rosterVersion++;for(Fighter p:players.values()){p.alive=true;p.hp=100;p.ready=false;}return;
@@ -409,8 +416,15 @@ final class BattleMatch {
         for(Fighter p:players.values())if(!p.left){while(p.events.size()>=20)p.events.removeFirst();p.events.addLast(event);}
     }
     void eliminate(Fighter p){if(!p.alive)return;p.alive=false;p.hp=0;p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);cancelGunAction(p);drop(p,0);drop(p,1);dropReserve(p);visual("eliminate","actor",p.id,"x",p.x,"y",BattleTerrain.height(p.x,p.z),"z",p.z);}
+    /** H3 (D-4): 일반 판에서 나가지 않은 사람이 0명 → 결과 없이 끝낸다 (BattleService.tickAt 이 aborted · all_left 로 저장, 보상 0) */
+    static final String ALL_LEFT="all_left";
     void resolveDeaths(long now){
         if(!phase.equals("playing"))return;
+        if(!practice&&players.values().stream().noneMatch(p->!p.bot&&!p.left)){
+            phase="finished";finishedAt=now;endReason=ALL_LEFT;
+            for(Fighter p:players.values())if(p.alive){p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);}
+            return;
+        }
         if(gameMode.equals("team")){
             Set<Integer> aliveTeams=new HashSet<>();for(Fighter p:players.values())if(p.alive&&!p.left)aliveTeams.add(p.team);
             for(Fighter p:players.values())if(!p.alive&&p.placement==0)p.placement=2;
@@ -464,7 +478,7 @@ final class BattleMatch {
         Map<String,Object> result=map("ruleVersion",BattleRules.DATA.path("version").asText(),"difficulty",difficulty,"id",id,"mapVersion",BattleTerrain.VERSION,"you",you,"observer",eye.id,"host",host,"practice",practice,"phase",phase,"elapsed",elapsed,"duration",480*scale,"countdown",Math.max(0,(startsAt-now)/1000.0),"queueIn",Math.max(0,45-(now-created)/1000.0),"players",rows,"rosterVersion",rosterVersion,"zone",BattleRules.zone(elapsed,scale),"zoneCenter",zoneCenter(),"nextZone",nextZone(),"supplyIn",Arrays.stream(new int[]{150,270}).mapToDouble(at->at*scale-elapsed).filter(v->v>0).min().orElse(-1),"supplyCount",supplies.size(),"loot",loot.stream().filter(i->Math.hypot(i.x-eye.x,i.z-eye.z)<45).map(Item::view).toList(),"bullets",bullets.stream().filter(b->Math.hypot(b.x-eye.x,b.z-eye.z)<90&&(Objects.equals(b.owner,you)||Objects.equals(b.owner,eye.id)||visibleProjectile(eye,b))).map(Bullet::view).toList(),"audio",audible,"recap",terminal?BattleDamageRecap.view(me):null,"effects",effects,"events",events);
         if(terminal)result.put("telemetry",me.telemetry.view(me,elapsed));
         if(phase.equals("finished")&&endReason!=null)result.put("endReason",endReason);
-        if(adminEnd!=null)result.put("aborted",true);
+        if(adminEnd!=null||phase.equals("finished")&&ALL_LEFT.equals(endReason))result.put("aborted",true);
         result.putAll(lobbyDetails());if(joinCode!=null)result.put("joinCode",joinCode);return result;
     }
     Map<String,Object> lobbyDetails(){return map("roomName",roomName,"lobbyMode",lobbyMode,"gameMode",gameMode,"visibility",visibility,"minPlayers",manualStart?2:4,"maxPlayers",8,"capacity",8,"connectedCount",players.values().stream().filter(Fighter::connected).count(),"readyCount",players.values().stream().filter(p->p.connected()&&p.ready&&!p.left).count(),"canStart",canStart(),"startReason",startReason(),"reconnectGraceSeconds",30);}

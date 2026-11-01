@@ -48,6 +48,8 @@ public class BattleService {
     private static final class Lifecycle {
         StartAttempt start;
         boolean abortRequired;
+        /** D-4: 전원 이탈 중단 기록을 이미 요청함 (abortRequired 가 저장 뒤 false 로 돌아가도 다시 내지 않게) */
+        boolean allLeftRequested;
         Object inFlight;
         BattleStore.Result result;
         /** 관리자 강제 종료 기록 (A-3 5단계). 큐가 차서 거절되면 pending 으로 두고 tick 이 다시 낸다 (같은 auditId) */
@@ -212,7 +214,8 @@ public class BattleService {
     }
     public Object mine(UUID player){UUID id=membership.get(player);BattleMatch r=id==null?null:rooms.get(id);return r==null?null:addressed(r,r.view(player,System.currentTimeMillis(),true));}
     public synchronized void leave(UUID player,UUID expected){
-        if(!membership.remove(player,expected))return;BattleMatch r=rooms.get(expected);if(r!=null)r.leave(player,System.currentTimeMillis());
+        if(!membership.remove(player,expected))return;BattleMatch r=rooms.get(expected);
+        if(r!=null)synchronized(r){freezeResult(r);r.leave(player,System.currentTimeMillis());}
         for(Connection c:new ArrayList<>(connections.values()))if(c.player.equals(player)&&c.room==r){connections.remove(c.socket.getId());outbound.closeConnection(c.socket,1000,"경기에서 나갔어요");}
     }
     public void attach(UUID id,PlayerPrincipal me,WebSocketSession raw){
@@ -320,7 +323,7 @@ public class BattleService {
             attempt.committed=true;
             if(!validStart(r,state,attempt)){
                 attempt.cancelled=true;state.abortRequired=true;
-                abort=new AbortAttempt(r.id,abortReason());state.inFlight=abort;
+                abort=new AbortAttempt(r.id,abortReason(r));state.inFlight=abort;
             }
         }
         // Compensation stays in this worker task so shutdown cannot reject it after a start commits.
@@ -336,12 +339,14 @@ public class BattleService {
     }
     private void submitAbort(BattleMatch r,Lifecycle state){
         if(state.inFlight!=null||!state.abortRequired)return;
-        AbortAttempt attempt=new AbortAttempt(r.id,abortReason());state.inFlight=attempt;
+        AbortAttempt attempt=new AbortAttempt(r.id,abortReason(r));state.inFlight=attempt;
         try{persistence.execute(()->persistAbort(r,state,attempt));}
         catch(RejectedExecutionException ex){state.inFlight=null;persistenceFailure(r,ex);}
     }
-    /** 시작 기록 취소 때 남길 끝난 이유: 서버 종료(close) 중이면 server_stop, 아니면 카운트다운 취소 */
-    private String abortReason(){return closing?BattleStore.SERVER_STOP:BattleStore.COUNTDOWN_CANCEL;}
+    /** 중단 기록 때 남길 끝난 이유: 사람이 전부 나간 판은 all_left (D-4), 서버 종료(close) 중이면 server_stop, 아니면 카운트다운 취소 */
+    private String abortReason(BattleMatch r){return allLeft(r)?BattleStore.ALL_LEFT:closing?BattleStore.SERVER_STOP:BattleStore.COUNTDOWN_CANCEL;}
+    /** H3 (D-4): 사람이 전부 나가 끝난 일반 판. 결과 · 경험치 없이 aborted 로만 남긴다 */
+    private static boolean allLeft(BattleMatch r){return !r.practice&&r.phase.equals("finished")&&BattleStore.ALL_LEFT.equals(r.endReason);}
     private void persistAbort(BattleMatch r,Lifecycle state,AbortAttempt attempt){
         try{
             store.aborted(attempt.id(),attempt.reason());
@@ -359,6 +364,14 @@ public class BattleService {
         if(snapshot.rows().isEmpty()||closing)return;
         try{persistence.execute(()->{try{store.practiceFinished(snapshot);}catch(Exception ex){persistenceFailure(r,ex);}});}
         catch(java.util.concurrent.RejectedExecutionException ex){persistenceFailure(r,ex);}
+    }
+    /**
+     * D-3 · D-3b: 끝난 판의 결과는 끝난 순간 그대로 고정한다. 끝난 뒤 나가기(H2, left=true) · 30초 만료가
+     * 저장 전에 와도 저장 결과 · 경험치가 바뀌지 않게, leave 와 다음 tick 전에 먼저 스냅샷을 잡는다. 방 잠금 안에서만 부른다.
+     */
+    private void freezeResult(BattleMatch r){if(r.phase.equals("finished")&&rooms.get(r.id)==r)freezeResult(r,lifecycles.computeIfAbsent(r.id,id->new Lifecycle()));}
+    private static void freezeResult(BattleMatch r,Lifecycle state){
+        if(state.result==null&&!r.practice&&r.phase.equals("finished")&&r.adminEnd==null&&!allLeft(r))state.result=BattleStore.resultOf(r);
     }
     private void saveResult(BattleMatch r,Lifecycle state){
         if(state.result==null)state.result=BattleStore.resultOf(r);
@@ -397,12 +410,15 @@ public class BattleService {
                 if(state.abortRequired)submitAbort(r,state);
                 else activateStart(r,state,now);
                 if(state.start==null&&!state.abortRequired&&state.inFlight==null&&!expiredWaiting(r,now)&&r.practice&&r.canStart())start(r,now);
+                freezeResult(r,state);
                 String previous=r.phase;r.tick(now);
                 if(!r.practice&&previous.equals("countdown")&&r.phase.equals("waiting")){state.abortRequired=true;submitAbort(r,state);}
                 // 연습 경기는 사람 순위가 정해지면(모두 탈락 · 나감 또는 경기 끝) 바로 남긴다 — 탈락 뒤 나가도 기록이 남게
                 if(r.practice&&r.adminEnd==null&&!recorded.contains(r.id)&&(r.phase.equals("finished")||r.phase.equals("playing")&&r.players.values().stream().noneMatch(p->!p.bot&&p.alive&&!p.left))){recorded.add(r.id);savePractice(r);}
+                // D-4: 사람이 전부 나간 판은 saveResult 대신 aborted · all_left (persistence 스레드, 한 번만)
+                if(allLeft(r)&&r.adminEnd==null&&!state.allLeftRequested){state.allLeftRequested=true;state.abortRequired=true;submitAbort(r,state);}
                 // H4: 관리자가 끝낸 판은 결과 · 경험치를 저장하지 않는다 (finishedSnapshot 0번)
-                if(r.phase.equals("finished")&&r.adminEnd==null&&!recorded.contains(r.id))saveResult(r,state);
+                if(r.phase.equals("finished")&&r.adminEnd==null&&!allLeft(r)&&!recorded.contains(r.id))saveResult(r,state);
                 if(now-r.lastBroadcast>=100){
                     // Keep the 100ms phase: 50ms scheduler jitter must not turn every 99ms gap
                     // into a 150ms send. After a stall send one current state, never a burst.
@@ -412,9 +428,9 @@ public class BattleService {
                 membership.entrySet().removeIf(e->e.getValue().equals(r.id)&&(!r.players.containsKey(e.getKey())||r.players.get(e.getKey()).left));
                 // A-3 6단계: 강제 종료 기록이 저장되면 60초 기다리지 않고 바로 정리
                 boolean adminSettled=r.adminEnd!=null&&state.adminAuditSaved.isDone();
-                if(r.players.isEmpty()||(r.practice&&r.players.values().stream().noneMatch(p->!p.bot&&!p.left))||(r.phase.equals("finished")&&recorded.contains(r.id)&&now-r.finishedAt>60_000)||adminSettled||expiredWaiting(r,now)){
+                if(r.players.isEmpty()||(r.practice&&r.players.values().stream().noneMatch(p->!p.bot&&!p.left))||(r.phase.equals("finished")&&recorded.contains(r.id)&&now-r.finishedAt>60_000)||adminSettled||(allLeft(r)&&state.allLeftRequested)||expiredWaiting(r,now)){
                     if(state.start!=null){state.start.cancelled=true;if(state.start.committed){state.abortRequired=true;submitAbort(r,state);}}
-                    if(state.start!=null||state.inFlight!=null||state.abortRequired||r.phase.equals("finished")&&!recorded.contains(r.id))continue;
+                    if(state.start!=null||state.inFlight!=null||state.abortRequired||r.phase.equals("finished")&&!recorded.contains(r.id)&&!allLeft(r))continue;
                     if(r.adminEnd!=null&&!adminSettled)continue;
                     rooms.remove(r.id);recorded.remove(r.id);for(UUID p:r.players.keySet())membership.remove(p,r.id);
                     lifecycles.remove(r.id,state);

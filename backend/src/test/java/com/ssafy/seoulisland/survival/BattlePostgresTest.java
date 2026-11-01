@@ -138,6 +138,23 @@ class BattlePostgresTest {
             service.tickAt(200);assertThat(r.phase).isEqualTo("waiting");awaitReason(r.id,"countdown_cancel");
         }finally{service.close();}
     }
+    /** 5번 추가할 일 4장 D-4 (H3): 사람이 전부 나간(같은 순간 만료) 일반 판 → aborted · all_left, battle_results 0줄, 경험치 0. 저장은 persistence 스레드 */
+    @Test void d04_everyoneLeftIsAbortedAsAllLeftWithNoResultsOrXp()throws Exception{
+        BattleService service=new BattleService(store,mapper,16,5_000);
+        try{
+            BattleMatch r=match();store.startedSnapshot(BattleStore.startOf(r));service.rooms.put(r.id,r);
+            r.tick(3_050);assertThat(r.phase).isEqualTo("playing");
+            for(var p:r.players.values())service.membership.put(p.id,r.id);
+            // 모두 같은 순간 끊겨 30초 유예가 함께 지남 (한 명씩 나가면 마지막 생존자가 last_standing 으로 이긴다, D-4b)
+            long at=r.lastStep;for(var p:r.players.values()){p.survived=120;p.damage=30;r.detach(p.id,p.socket,at);}
+            service.tickAt(at+30_000);assertThat(r.endReason).isEqualTo("all_left");awaitReason(r.id,"all_left");
+            assertThat(sql.queryForObject("SELECT COUNT(*) FROM battle_results WHERE match_id=?",Integer.class,r.id)).isZero();
+            assertThat(sql.queryForObject("SELECT COUNT(*) FROM game_xp_grants WHERE source_type=? AND source_id=?",Integer.class,BattleXp.SOURCE,r.id.toString())).isZero();
+            // 중단된 판은 나중에 결과를 들이밀어도 확정되지 않는다
+            assertThatThrownBy(()->store.finishedSnapshot(BattleStore.resultOf(r))).isInstanceOf(IllegalArgumentException.class);
+            assertThat(summary(r.id)).containsEntry("status","aborted").containsEntry("end_reason","all_left");
+        }finally{service.close();}
+    }
     @Test void serviceCloseAbortsCommittedStartAsServerStop()throws Exception{
         BattleService service=new BattleService(store,mapper,16,5_000);
         BattleMatch r=lobby(service);service.start(r,0);
