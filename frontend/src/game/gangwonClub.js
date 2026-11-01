@@ -14,8 +14,11 @@ import { GANGWON_ISLAND } from './seoulMap.js';
 
 const { x: IX, z: IZ } = GANGWON_ISLAND;
 // 클럽 자리 (섬 좌표): 플로어 가운데 · 무대는 그 북쪽 · 노래 구역 반지름
-export const CLUB = { x: IX + 25, z: IZ - 4, w: 9, d: 7 };
-export const CLUB_ZONE = { x: CLUB.x, z: CLUB.z - 1.5, r: 10 };
+//  ry: 앞(+z · 입구 아치)이 동쪽 바다를 보게 90° 돌림 (해안과 나란히) — 아래 좌표는 모두 돌리기 전 그룹 안 좌표
+export const CLUB = { x: IX + 25, z: IZ - 4, w: 9, d: 7, ry: Math.PI / 2 };
+const cR = Math.cos(CLUB.ry), sR = Math.sin(CLUB.ry);
+export const clubAt = (lx, lz) => [CLUB.x + lx * cR + lz * sR, CLUB.z - lx * sR + lz * cR]; // 그룹 안 → 섬 좌표
+export const CLUB_ZONE = (() => { const [x, z] = clubAt(0, -1.5); return { x, z, r: 10 }; })();
 export const inClubZone = (x, z) => Math.hypot(x - CLUB_ZONE.x, z - CLUB_ZONE.z) < CLUB_ZONE.r;
 
 const NEON = ['#ff4fd8', '#7a5cff', '#29d3ff', '#3dffb0', '#ffd23f'];
@@ -23,7 +26,9 @@ const DARK = '#2b2440', DARK2 = '#3a3156', METAL = '#8d8aa6';
 
 export function buildGangwonClub(world) {
   const { x: cx, z: cz, w, d } = CLUB, M = new Merger(), glow = new Merger();
-  const col = (x0, x1, z0, z1) => world.addCollider({ type: 'r', x0: cx + x0, x1: cx + x1, z0: cz + z0, z1: cz + z1 });
+  const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = CLUB.ry; world.scene.add(g);
+  const col = (x0, x1, z0, z1) => { const a = clubAt(x0, z0), b = clubAt(x1, z1); world.addCollider({ type: 'r', x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), z0: Math.min(a[1], b[1]), z1: Math.max(a[1], b[1]) }); };
+  const colC = (x, z, r) => { const [wx, wz] = clubAt(x, z); world.addCollider({ type: 'c', x: wx, z: wz, r }); };
   // 플로어 테두리 (낮은 단)
   M.box(w + 0.6, 0.1, d + 0.6, DARK, 0, 0.05, 0);
   // 무대 (플로어 북쪽 · 높이 0.7)
@@ -55,47 +60,47 @@ export function buildGangwonClub(world) {
   // 플로어 둘레 네온 기둥 · 바 테이블
   for (const [px, pz] of [[-w / 2 - 0.9, -d / 2], [w / 2 + 0.9, -d / 2], [-w / 2 - 0.9, d / 2], [w / 2 + 0.9, d / 2]]) {
     M.box(0.3, 3.2, 0.3, DARK2, px, 1.6, pz); glow.box(0.32, 2.8, 0.06, NEON[(px > 0) + 1], px, 1.7, pz + 0.16);
-    world.addCollider({ type: 'c', x: cx + px, z: cz + pz, r: 0.3 });
+    colC(px, pz, 0.3);
   }
   for (const [tx, tz] of [[-w / 2 - 2.3, -0.8], [-w / 2 - 2.3, 1.8], [w / 2 + 2.3, -0.8], [w / 2 + 2.3, 1.8]]) {
     M.cyl(0.4, 0.4, 0.06, '#f4f0ff', tx, 1.05, tz, 16); M.cyl(0.05, 0.05, 1.05, METAL, tx, 0.52, tz, 8); M.cyl(0.25, 0.25, 0.03, METAL, tx, 0.02, tz, 12);
     glow.cyl(0.41, 0.41, 0.03, NEON[2], tx, 1.0, tz, 16);
-    world.addCollider({ type: 'c', x: cx + tx, z: cz + tz, r: 0.42 });
+    colC(tx, tz, 0.42);
   }
   // 입구 네온 아치 (플로어 남쪽 · 산책로를 봄)
   const AZ = d / 2 + 1.6;
-  for (const sx of [-2.6, 2.6]) { M.box(0.35, 3.2, 0.35, DARK2, sx, 1.6, AZ); world.addCollider({ type: 'c', x: cx + sx, z: cz + AZ, r: 0.3 }); }
+  for (const sx of [-2.6, 2.6]) { M.box(0.35, 3.2, 0.35, DARK2, sx, 1.6, AZ); colC(sx, AZ, 0.3); }
   M.box(5.6, 0.6, 0.35, DARK2, 0, 3.4, AZ);
   glow.box(5.0, 0.14, 0.05, NEON[0], 0, 3.55, AZ + 0.19); glow.box(5.0, 0.14, 0.05, NEON[2], 0, 3.25, AZ + 0.19);
   for (const sx of [-2.6, 2.6]) glow.box(0.06, 2.8, 0.05, NEON[1], sx, 1.6, AZ + 0.19);
 
-  const body = M.build(vcMat()); body.position.set(cx, 0, cz); body.castShadow = true; body.receiveShadow = true; world.scene.add(body);
+  const body = M.build(vcMat()); body.castShadow = true; body.receiveShadow = true; g.add(body);
   const glowMat = basic({ vertexColors: true }); glowMat.defines = { NO_GRADE: '' };
-  const neon = new THREE.Mesh(glow.geometry(), glowMat); neon.position.set(cx, 0, cz); world.scene.add(neon);
+  const neon = new THREE.Mesh(glow.geometry(), glowMat); g.add(neon);
 
   // 댄스 플로어: 칸마다 색 (인스턴스 색을 매 프레임 물결로)
   const NX = 9, NZ = 7, tw = w / NX, td = d / NZ;
   const tileMat = basic({ color: '#ffffff' }); tileMat.defines = { NO_GRADE: '' };
   const tiles = new THREE.InstancedMesh(new THREE.BoxGeometry(tw - 0.06, 0.06, td - 0.06), tileMat, NX * NZ), o = new THREE.Object3D(), c = new THREE.Color();
-  for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) { o.position.set(cx - w / 2 + (i + 0.5) * tw, 0.12, cz - d / 2 + (j + 0.5) * td); o.updateMatrix(); tiles.setMatrixAt(i * NZ + j, o.matrix); tiles.setColorAt(i * NZ + j, c.set('#ffffff')); }
-  tiles.receiveShadow = true; world.scene.add(tiles);
+  for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) { o.position.set(-w / 2 + (i + 0.5) * tw, 0.12, -d / 2 + (j + 0.5) * td); o.updateMatrix(); tiles.setMatrixAt(i * NZ + j, o.matrix); tiles.setColorAt(i * NZ + j, c.set('#ffffff')); }
+  tiles.receiveShadow = true; g.add(tiles);
   // LED 벽 화면 (색이 흐름)
   const wallMat = basic({ color: '#7a5cff' }); wallMat.defines = { NO_GRADE: '' };
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.8, 3.2), wallMat); wall.position.set(cx, 2.6, cz + SZ - 1.74); world.scene.add(wall);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.8, 3.2), wallMat); wall.position.set(0, 2.6, SZ - 1.74); g.add(wall);
   // 회전 조명 (트러스에 매달린 빛 원뿔 6개) · 밤엔 레이저 4줄이 하늘로 흔들림
   const beamMat = basic({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); beamMat.defines = { NO_GRADE: '' };
   const beams = [];
   for (let k = 0; k < 6; k++) {
     const m = new THREE.Mesh(new THREE.ConeGeometry(0.9, 5.5, 14, 1, true).translate(0, -2.75, 0), beamMat.clone());
-    m.position.set(cx - w / 2 + 0.8 + k * ((w - 1.6) / 5), TH + 0.55, cz + SZ + 1.8); world.scene.add(m); beams.push(m);
+    m.position.set(-w / 2 + 0.8 + k * ((w - 1.6) / 5), TH + 0.55, SZ + 1.8); g.add(m); beams.push(m);
   }
   const lasers = [];
   for (let k = 0; k < 4; k++) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 40, 6, 1, true).translate(0, 20, 0), beamMat.clone());
-    m.position.set(cx + (k - 1.5) * 1.8, TH + 0.8, cz + SZ - 1.0); world.scene.add(m); lasers.push(m);
+    m.position.set((k - 1.5) * 1.8, TH + 0.8, SZ - 1.0); g.add(m); lasers.push(m);
   }
-  for (const [px, pz, col2] of [[0, 0, '#c86bff'], [-3, 2, '#29d3ff'], [3, 2, '#ff4fd8']]) world.glowSpots?.push([cx + px, 0.3, cz + pz, 3.2, col2, [cx + px, cz + pz]]);
-  world.landmarkPins?.push({ name: '강원 아일랜드 클럽', x: cx, z: cz, a: { x: cx, z: cz + SZ, y: 7, hw: 6, hd: 6 } });
+  for (const [px, pz, col2] of [[0, 0, '#c86bff'], [-3, 2, '#29d3ff'], [3, 2, '#ff4fd8']]) { const [x, z] = clubAt(px, pz); world.glowSpots?.push([x, 0.3, z, 3.2, col2, [x, z]]); }
+  { const [sx, sz] = clubAt(0, SZ); world.landmarkPins?.push({ name: '강원 아일랜드 클럽', x: cx, z: cz, a: { x: sx, z: sz, y: 7, hw: 6, hd: 6 } }); }
 
   world.landmarkTicks ||= [];
   world.landmarkTicks.push((dt, t, player) => {

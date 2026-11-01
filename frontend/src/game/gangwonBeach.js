@@ -28,7 +28,7 @@ const PLANK = '#f2ebde', PLANK_DK = '#e4d9c6', WOOD = '#d9b27a', WOOD_DK = '#a87
 const WHITE = '#fbf6ec', CUSHION = '#a7d98a', CUSHION_DK = '#86c06a', LILAC = '#b9b0dc', NAVY = '#4b4f9a', CREAM = '#f3ead2';
 
 // 구역 하나: (cx, cz) 에서 ry 만큼 돌린 그룹 · M 은 그룹 안 좌표 · 앉는 자리 · 충돌 · 불빛은 섬 좌표로 바꿔 등록
-function zone(world, cx, cz, ry, lights) {
+export function zone(world, cx, cz, ry, lights) {
   const M = new Merger(), c = Math.cos(ry), s = Math.sin(ry);
   const at = (lx, lz) => [cx + lx * c + lz * s, cz - lx * s + lz * c];
   const z = {
@@ -81,13 +81,13 @@ function slush(M, x, y, z, ry = 0) {
 }
 const fruitBowl = (M, x, y, z) => { M.cyl(0.2, 0.14, 0.1, WOOD_DK, x, y + 0.05, z, 10); for (const [dx, dz, col] of [[-0.07, 0, '#ff6b6b'], [0.07, 0.02, '#ffd166'], [0, -0.07, '#9bd36a'], [0.02, 0.07, '#ff9a5c']]) M.sphere(0.075, col, x + dx, y + 0.14, z + dz); };
 const drink = (M, x, y, z, col = '#ff8a7a') => { M.cyl(0.05, 0.035, 0.16, col, x, y + 0.08, z, 8); M.cyl(0.006, 0.006, 0.12, '#ffffff', x + 0.02, y + 0.2, z, 4); M.sphere(0.03, '#ffd166', x - 0.04, y + 0.17, z); };
-const coconutDrink = (M, x, y, z) => { M.sphere(0.13, '#8fbf4a', x, y + 0.12, z, 1, 0.9, 1); M.sphere(0.06, '#ff7aa8', x + 0.06, y + 0.25, z); M.cyl(0.006, 0.006, 0.14, '#ffffff', x - 0.03, y + 0.27, z, 4); };
+export const coconutDrink = (M, x, y, z) => { M.sphere(0.13, '#8fbf4a', x, y + 0.12, z, 1, 0.9, 1); M.sphere(0.06, '#ff7aa8', x + 0.06, y + 0.25, z); M.cyl(0.006, 0.006, 0.14, '#ffffff', x - 0.03, y + 0.27, z, 4); };
 // 통나무 스툴 (앉는 높이 0.45)
 const stump = (M, x, z) => { M.cyl(0.24, 0.27, 0.42, '#c79a62', x, 0.21, z, 12); M.cyl(0.23, 0.23, 0.04, '#ead2a6', x, 0.43, z, 12); };
 // 바 의자 (높은 스툴 · 앉는 높이 0.62)
 const barStool = (M, x, z) => { M.cyl(0.04, 0.06, 0.58, '#f4efe6', x, 0.29, z, 8); M.cyl(0.19, 0.19, 0.06, WOOD, x, 0.61, z, 12); M.cyl(0.16, 0.16, 0.02, '#f4efe6', x, 0.02, z, 12); };
 // 파라솔 테이블
-function umbrellaTable(M, x, z) {
+export function umbrellaTable(M, x, z) {
   M.cyl(0.42, 0.42, 0.05, WOOD, x, 0.72, z, 16); M.cyl(0.05, 0.06, 0.72, WOOD_DK, x, 0.36, z, 8); M.cyl(0.22, 0.22, 0.03, WOOD_DK, x, 0.02, z, 10);
   M.cyl(0.025, 0.025, 2.1, '#f4efe6', x, 1.05, z, 6);
   M.geom(new THREE.ConeGeometry(1.15, 0.45, 10, 1, true).toNonIndexed(), CREAM, x, 2.0, z); M.sphere(0.05, WOOD_DK, x, 2.24, z);
@@ -100,7 +100,7 @@ function folding(M, x, z, ry) {
   const [bx, bz] = p(0, -0.2); M.box(0.48, 0.28, 0.03, '#e9e4d0', bx, 0.66, bz, ry, -0.12);
 }
 // 선베드 (길이 1.9 · 앞 = +z 발 쪽, 뒤 등받이 · 누운 높이 0.32)
-function lounger(M, x, z, ry) {
+export function lounger(M, x, z, ry) {
   const c = Math.cos(ry), s = Math.sin(ry), p = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
   for (const lx of [-0.3, 0.3]) { const [a, b] = p(lx, 0.1); M.box(0.06, 0.08, 1.5, WOOD_DK, a, 0.24, b, ry); }
   for (const [lx, lz] of [[-0.3, 0.75], [0.3, 0.75], [-0.3, -0.5], [0.3, -0.5]]) { const [a, b] = p(lx, lz); M.box(0.06, 0.24, 0.06, WOOD_DK, a, 0.12, b, ry); }
@@ -128,14 +128,14 @@ function logSofa(M, x, z, ry) {
   }
 }
 // 횃불 (대나무 막대 + 바구니 · 불꽃은 따로 그려 흔들림)
-function tikiTorch(Z, lx, lz) {
+export function tikiTorch(Z, lx, lz) {
   const M = Z.M;
   M.cyl(0.045, 0.055, 1.5, BAMBOO_DK, lx, 0.75, lz, 8);
   M.cyl(0.12, 0.07, 0.2, '#8a5a33', lx, 1.58, lz, 8);
   Z.flame(lx, 1.72, lz);
 }
 // 전구 줄: 두 기둥 사이로 처진 줄 + 전구 n 개
-function stringLights(Z, ax, az, bx, bz, h = 2.4, n = 9) {
+export function stringLights(Z, ax, az, bx, bz, h = 2.4, n = 9) {
   const M = Z.M;
   for (const [x, z] of [[ax, az], [bx, bz]]) { M.cyl(0.05, 0.06, h + 0.1, BAMBOO, x, (h + 0.1) / 2, z, 8); }
   for (let i = 0; i <= n; i++) {
@@ -147,13 +147,13 @@ function stringLights(Z, ax, az, bx, bz, h = 2.4, n = 9) {
 const surfboard = (M, x, z, ry, col = '#ff7a59', stripe = '#ffffff') => { M.sphere(1, col, x, 0.85, z, 0.24, 0.85, 0.05); M.box(0.06, 1.5, 0.055, stripe, x, 0.85, z, ry); M.box(0.5, 0.05, 0.3, WOOD_DK, x, 0.05, z + 0.1, ry); };
 const lifeRing = (M, x, z) => { for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; M.geom(new THREE.TorusGeometry(0.3, 0.09, 6, 4, Math.PI / 4).toNonIndexed(), i % 2 ? '#e94d4d' : '#ffffff', x, 0.09, z, a, 1, 1, 1, Math.PI / 2, 0); } };
 const shell = (M, x, z, col = '#fff6ee') => M.sphere(0.12, col, x, 0.04, z, 1, 0.45, 0.8);
-const flowers = (M, x, z) => { for (let i = 0; i < 3; i++) { const a = i * 2.1; M.cyl(0.012, 0.012, 0.3, '#5f9a4a', x + Math.cos(a) * 0.12, 0.15, z + Math.sin(a) * 0.12, 4); M.sphere(0.09, i % 2 ? '#ff8fb1' : '#ff6f9c', x + Math.cos(a) * 0.12, 0.33, z + Math.sin(a) * 0.12, 1, 0.8, 1); } };
-const plant = (M, x, z) => { M.cyl(0.2, 0.15, 0.32, '#b07a4a', x, 0.16, z, 10); for (let i = 0; i < 6; i++) { const a = i * 1.05; M.sphere(0.2, i % 2 ? '#4f9a4a' : '#3f8a40', x + Math.cos(a) * 0.14, 0.5, z + Math.sin(a) * 0.14, 0.6, 1.1, 0.35); } };
+export const flowers = (M, x, z) => { for (let i = 0; i < 3; i++) { const a = i * 2.1; M.cyl(0.012, 0.012, 0.3, '#5f9a4a', x + Math.cos(a) * 0.12, 0.15, z + Math.sin(a) * 0.12, 4); M.sphere(0.09, i % 2 ? '#ff8fb1' : '#ff6f9c', x + Math.cos(a) * 0.12, 0.33, z + Math.sin(a) * 0.12, 1, 0.8, 1); } };
+export const plant = (M, x, z) => { M.cyl(0.2, 0.15, 0.32, '#b07a4a', x, 0.16, z, 10); for (let i = 0; i < 6; i++) { const a = i * 1.05; M.sphere(0.2, i % 2 ? '#4f9a4a' : '#3f8a40', x + Math.cos(a) * 0.14, 0.5, z + Math.sin(a) * 0.14, 0.6, 1.1, 0.35); } };
 
 // ---- 구역 ----
 // A 비치 바: 데크 위 매대 둘 (뒤 = 북쪽 카지노 쪽) · 앞 카운터와 스툴 · 물가 쪽 파라솔 테이블 둘
 function beachBar(world, lights) {
-  const b = BEACH_ZONES.bar, Z = zone(world, b.x, b.z, 0, lights), M = Z.M;
+  const b = BEACH_ZONES.bar, Z = zone(world, b.x, b.z, Math.PI / 2, lights) /* 앞(+z)이 동쪽 바다 · 해안과 나란히 */, M = Z.M;
   deck(M, 0, -0.5, 12, 8);
   for (const sx of [-2.8, 2.8]) {
     for (const [px, pz] of [[sx - 2, -4], [sx + 2, -4], [sx - 2, -1.2], [sx + 2, -1.2]]) post(M, px, pz, 2.4);
@@ -185,7 +185,7 @@ function beachBar(world, lights) {
 }
 // B 카바나 라운지: 데크 위 카바나 (커튼) · 등나무 의자 둘과 작은 테이블 · 데크 앞 모래에 선베드 셋 (바다 = 남쪽을 봄)
 function cabana(world, lights) {
-  const b = BEACH_ZONES.cabana, Z = zone(world, b.x, b.z, 0, lights), M = Z.M;
+  const b = BEACH_ZONES.cabana, Z = zone(world, b.x, b.z, -Math.PI / 2, lights) /* 앞(+z)이 서쪽 바다 · 해안과 나란히 */, M = Z.M;
   deck(M, 0, -2.0, 11, 6);
   // 카바나 (왼쪽 · 커튼 둘)
   for (const [px, pz] of [[-5.0, -4.6], [-1.6, -4.6], [-5.0, -1.4], [-1.6, -1.4]]) post(M, px, pz, 2.5);
@@ -248,9 +248,11 @@ function shoreProps(world, lights) {
   Z.done();
 }
 
-export function buildGangwonBeach(world) {
+// more: 같은 전구 · 횃불을 쓰는 다른 구역 (수영장 gangwonPool.js) — (world, lights) 로 부름
+export function buildGangwonBeach(world, more = []) {
   const lights = { bulbs: [], flames: [] };
   beachBar(world, lights); cabana(world, lights); bonfire(world, lights); shoreProps(world, lights);
+  for (const build of more) build(world, lights);
   // 전구 (낮엔 하얀 유리알 · 밤엔 노랗게 빛남) · 횃불 불꽃 (밤에 켜지고 흔들림)
   const bulbMat = basic({ color: '#f4efe2' }); bulbMat.defines = { NO_GRADE: '' };
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), bulbMat, lights.bulbs.length), o = new THREE.Object3D();
