@@ -37,6 +37,7 @@ export class Railway {
     this.send = null;             // engine: 서버로 { t: tram.wait | tram.cancel }
     this.online = () => false;    // engine: 섬 서버에 붙어 있나
     this.ride = null;
+    this.hidden = false;          // 첫 튜토리얼 도착 컷신: 컷신 전용 열차와 겹치지 않게 섬 열차를 내 화면에서만 숨김 (자리는 계속 움직임)
   }
   wrap(d) { return ((d % this.len) + this.len) % this.len; }
   // 거리 d 의 선로 위 자리
@@ -100,6 +101,7 @@ export class Railway {
         tr.shown = this.wrap(Math.abs(err) > 15 ? t.head : pred + err * Math.min(1, dt * 8));
       }
       this.placeCars(tr.cars, tr.shown);
+      for (const c of tr.cars) c.visible = !this.hidden;
     });
   }
 
