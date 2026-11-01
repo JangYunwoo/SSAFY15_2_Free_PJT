@@ -199,6 +199,14 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     storyReviewMode: (id) => call('GET', `/admin/players/${id}/main-story/review-mode`),
     setStoryReviewMode: (id, enabled, reason) => call('PUT', `/admin/players/${id}/main-story/review-mode`, { enabled, reason }),
     economyIncome: (days) => call('GET', `/admin/economy/income${q({ days })}`),
+    // 경제 지표 (13번 8장): 일 스냅샷 표만 읽음 · 확인함 · 다시 계산은 사유 + 감사 로그
+    economyFlows: (days, source) => call('GET', `/admin/economy/flows${q({ days, source })}`),
+    economyDistribution: () => call('GET', '/admin/economy/distribution'),
+    economyPurchaseTimes: () => call('GET', '/admin/economy/purchase-times'),
+    economyAnomalies: ({ days, rule, status, limit } = {}) => call('GET', `/admin/economy/anomalies${q({ days, rule, status, limit })}`),
+    ackEconomyAnomaly: (id, reason) => call('POST', `/admin/economy/anomalies/${encodeURIComponent(id)}/ack`, { reason }),
+    economyLedgerCheck: (limit) => call('GET', `/admin/economy/ledger-check${q({ limit })}`),
+    rebuildEconomySnapshot: (day, reason) => call('POST', '/admin/economy/snapshots/rebuild', day ? { day, reason } : { reason }),
 
     seasons: () => call('GET', '/admin/race-seasons'),
     createSeason: (body, key) => callOnce('POST', '/admin/race-seasons', body, key),

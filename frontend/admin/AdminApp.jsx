@@ -10,6 +10,7 @@ import Seasons from './Seasons.jsx';
 import OnlinePlayers from './OnlinePlayers.jsx';
 import MainStoryFunnel from './MainStoryFunnel.jsx';
 import IncomeBalance from './IncomeBalance.jsx';
+import EconomyMetrics from './EconomyMetrics.jsx';
 import StoryOps from './StoryOps.jsx';
 import StoryReviewMode from './StoryReviewMode.jsx';
 import ChatHistory from './ChatHistory.jsx';
@@ -38,6 +39,7 @@ const TABS = [
   ['players', '유저'],
   ['online', '접속 중'],
   ['story', '스토리 퍼널'],
+  ['economy', '경제 지표'],
   ['reports', '신고함'],
   ['chat-history', '채팅 내역'],
   ['content', '콘텐츠 신고'],
@@ -124,6 +126,7 @@ export default function AdminApp() {
         {tab === 'players' && <Players focus={player} api={api} />}
         {tab === 'online' && <OnlinePlayers api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
         {tab === 'story' && <><MainStoryFunnel api={api} /><IncomeBalance api={api} /></>}
+        {tab === 'economy' && <EconomyMetrics api={api} />}
         {tab === 'chat-history' && <ChatHistory api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
         {tab === 'content' && <ContentReports api={api} />}
         {tab === 'design' && <DesignReview api={api} />}
