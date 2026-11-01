@@ -38,13 +38,22 @@ stages:
     # 3: 키에 이미지 · 런타임 · 실행 명령 · main 의 pipeline.yml 을 넣고, 기록된 커밋을 확인한다 (ci-pass-cache.sh).
     # 4: 선택 규칙 확장 — 공통 패키지 · 설정 · 선택기 → 전체, 테스트 없는 백엔드 변경 → compile (10번 A).
     # 5: MigrationUpgradeTest(@Tag migration-upgrade)는 test 작업 · shard 에서 빠지고 migration-upgrade 잡에서 돈다 (10번 D).
-    PASS_CACHE_VERSION: "5"
+    # 6: frontend-test 가 MR 보고 생성기 셀프 테스트(scripts/test-ci-report.mjs)도 돈다 (10번 I-1).
+    PASS_CACHE_VERSION: "6"
     # main 의 pipeline 정의가 바뀌면 통과 기록을 다시 쓰지 않는다. 읽지 못하면 캐시를 쓰지 않는다.
     PASS_CACHE_PIPELINE_REF: main
     # 기록된 커밋에서 같은 잡이 실제로 성공했는지 GitLab API(CI_JOB_TOKEN)로 확인한다. 확인 못 하면 테스트를 돌린다.
     PASS_CACHE_API_CHECK: "1"
   before_script:
     - if [ -f scripts/ci-diff-base.sh ]; then TEST_BASE_SHA="$(bash scripts/ci-diff-base.sh)"; export TEST_BASE_SHA; fi
+  # 10번 I-1: 잡마다 ci-report/*.json · *.txt 를 ci-report/jobs/<잡>/ 로 옮기고 잡 결과를 남긴다 (backend-test 두 shard 의
+  # backend.json 이 아티팩트에서 서로 덮지 않게). .post 의 ci-report 잡이 모아 summary.md 를 만든다. 환경 변수는 쓰지 않는다.
+  after_script:
+    - |
+      slug="$(printf '%s' "$CI_JOB_NAME" | tr -c 'A-Za-z0-9' '-')"
+      mkdir -p "ci-report/jobs/$slug"
+      for f in ci-report/*.json ci-report/*.txt; do [ -f "$f" ] && mv "$f" "ci-report/jobs/$slug/"; done
+      printf '{"job":"%s","status":"%s"}\n' "$CI_JOB_NAME" "$CI_JOB_STATUS" > "ci-report/jobs/$slug/job.json"
 
 .frontend-test:
   extends: .test
@@ -53,7 +62,7 @@ stages:
   image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
   variables:
     # Some frontend tests read backend SQL, YAML and Java files directly.
-    PASS_INPUTS: "frontend shared assets backend scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/test-parallel.mjs"
+    PASS_INPUTS: "frontend shared assets backend scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/test-parallel.mjs scripts/ci-report.mjs scripts/test-ci-report.mjs"
     npm_config_cache: "$CI_PROJECT_DIR/.npm"
     TEST_CONCURRENCY: "2"
     # 테스트(파일) 하나의 상한. casinoCutover.test.js 는 로컬 42초지만 백엔드 전체 2분할과 같은 3코어에서 120초를 넘었다(!1253 · !1255).
@@ -151,6 +160,8 @@ backend-test:
     - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-ci-test-count.sh ]; then bash scripts/test-ci-test-count.sh; fi
     - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-selection-audit.sh ]; then bash scripts/test-selection-audit.sh; fi
     - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-check-migration-immutable.sh ]; then bash scripts/test-check-migration-immutable.sh; fi
+    # MR 보고(ci-report 잡)에 선택 이유 줄(어느 규칙 · 어느 파일)을 남긴다. 몇 초.
+    - if [ "$CI_NODE_INDEX" = 1 ] && [ "$TEST_MODE" = related ]; then mkdir -p ci-report; timeout 120 bash scripts/backend-test-plan.sh > /dev/null 2> ci-report/backend-plan.txt || true; fi
     # Older branches have no --shard: shard 1 runs their whole plan and shard 2 has nothing to do.
     - |
       if grep -q -- '--shard' scripts/run-backend-tests.sh; then
@@ -412,6 +423,7 @@ frontend-test:
   script:
     # core and battle suites share one job: one runner slot and one npm ci per pipeline.
     - node scripts/run-tests.mjs "$TEST_MODE" all
+    - if [ -f ../scripts/test-ci-report.mjs ]; then node --test ../scripts/test-ci-report.mjs; fi
     - if [ -f ../scripts/ci-pass-cache.sh ]; then bash ../scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
   artifacts:
     when: always
@@ -521,6 +533,38 @@ economy-sim-check:
     expire_in: 1 week
     paths:
       - economy-sim.md
+
+# 10번 I-1: MR 파이프라인의 "CI 선택 보고" (토큰 · API 없음). 앞 잡들의 ci-report/jobs/<잡>/ 를 모아 ci-report/summary.md —
+# 잡별 plan · 이유(규칙 + 파일) · 고른 패턴 · 실행/실패/건너뜀 수 · 초 · 통과 캐시 건너뜀. MR 위젯에 "CI selection report" 링크.
+# 생성기는 정해 둔 필드만 옮긴다(환경 변수 덤프 없음). 오래된 브랜치도 같은 형식이 되게 main 의 생성기를 쓴다(없으면 브랜치 사본).
+# 보고가 머지를 막지 않게 allow_failure.
+ci-report:
+  stage: .post
+  tags:
+    - ec2-test
+  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
+  interruptible: true
+  allow_failure: true
+  timeout: 5m
+  cache: []
+  rules:
+    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: always
+  before_script:
+    - if [ -f scripts/ci-diff-base.sh ]; then TEST_BASE_SHA="$(bash scripts/ci-diff-base.sh)" || TEST_BASE_SHA=""; export TEST_BASE_SHA; fi
+  script:
+    - changed=""; if [ -n "${TEST_BASE_SHA:-}" ]; then changed="$(git diff --name-only "$TEST_BASE_SHA" HEAD | wc -l)"; fi
+    - git fetch -q --no-tags --depth=1 origin main || true
+    - generator=scripts/ci-report.mjs
+    - if git show FETCH_HEAD:scripts/ci-report.mjs > /tmp/ci-report.mjs 2>/dev/null; then generator=/tmp/ci-report.mjs; fi
+    - if [ -f "$generator" ]; then node "$generator" ci-report ${changed:+--changed "$changed"}; else echo "No scripts/ci-report.mjs on main or this branch; no report."; fi
+  artifacts:
+    expose_as: 'CI selection report'
+    expire_in: 1 week
+    paths:
+      - ci-report/summary.md
 
 # docs 만 바꾼 MR 은 테스트 잡이 없어 파이프라인이 비고, "파이프라인 성공 필수" 때문에 머지가 막힌다.
 # 소스 없이 몇 초 만에 끝나는 잡 하나로 모든 MR 에 파이프라인을 만든다.
