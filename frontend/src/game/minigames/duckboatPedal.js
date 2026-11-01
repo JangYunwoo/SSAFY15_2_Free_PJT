@@ -82,5 +82,35 @@ export function itemLayout(seed) {
       out.push({ kind: 'buoy', look: log ? 'log' : 'buoy', x, z, r: I.buoyRadius, rot: log ? r() - 0.5 : 0 });
     } else out.push({ kind: 'boost', look: 'boost', x, z, r: I.boostRadius, rot: 0 });
   }
+  return [...out, ...extraLayout(seed)];
+}
+
+// 소용돌이(빨려 들며 느려짐) · 물대포 상자(주우면 물대포 한 발): 위 배치와 따로 굴리는 난수 (기존 부표 자리는 그대로)
+//  코스를 from~to 비율 구간에 고르게 나눠 하나씩 + jitter 만큼 흔듦
+export function extraLayout(seed) {
+  const W = RULES.whirl, K = RULES.cannon, r = rng((seed ^ 0x2545f491) >>> 0), out = [];
+  const spread = (S, kind, radius) => {
+    for (let k = 0; k < S.count; k++) {
+      const f = S.count > 1 ? S.from + (S.to - S.from) * k / (S.count - 1) : S.from;
+      const z = -L * f + (r() * 2 - 1) * S.jitter, x = (r() * 2 - 1) * (HW - S.xMargin);
+      out.push({ kind, look: kind, x, z, r: radius, rot: 0 });
+    }
+  };
+  spread(W, 'whirl', W.radius);
+  spread(K, 'cannon', K.radius);
   return out;
+}
+
+// 리듬 페달: 왼발(1) · 오른발(2)을 번갈아, 박자(간격)를 고르게 밟으면 콤보 +1 · combo 번이면 리듬 부스트
+//  foot 0(스페이스 · 클릭 등 한 키)은 페달만 되고 콤보는 0 · 같은 발 두 번 · 박자가 흔들리면 1부터 다시
+//  state: { foot, last, gap, combo } → 새 state 와 boost(이번에 부스트가 터졌는지)
+export function rhythmStep(state, foot, now) {
+  const R = RULES.rhythm;
+  if (!foot) return { state: { foot: 0, last: now, gap: 0, combo: 0 }, boost: false };
+  const gap = now - state.last;
+  const steady = foot !== state.foot && state.foot !== 0 && gap >= R.minGap && gap <= R.maxGap
+    && (state.gap <= 0 || Math.abs(gap - state.gap) <= R.tolerance * state.gap);
+  const combo = steady ? state.combo + 1 : 1;
+  const boost = combo >= R.combo;
+  return { state: { foot, last: now, gap: gap >= R.minGap && gap <= R.maxGap ? gap : 0, combo: boost ? 0 : combo }, boost };
 }

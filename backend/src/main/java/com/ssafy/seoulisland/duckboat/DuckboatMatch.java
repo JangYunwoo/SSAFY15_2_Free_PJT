@@ -59,12 +59,16 @@ final class DuckboatMatch {
 
     // ---------- 조종 (경기 중 · 내 배 · 결승 전) ----------
     /** 페달 한 번. seq 가 늘어나야 하고 (다시 보낸 것 무시), 1초에 MAX_TAPS 번 넘게는 버림 (매크로). */
-    synchronized boolean tap(UUID id,long seq,long now){
+    synchronized boolean tap(UUID id,long seq,long now){return tap(id,seq,0,now);}
+    /** foot: 0 = 한 키, 1 = 왼발, 2 = 오른발 (리듬 콤보는 서버가 받은 시각으로 셈). */
+    synchronized boolean tap(UUID id,long seq,int foot,long now){
         Player p=member(id);if(!phase.equals("playing")||p.boat<0||p.bot||p.socket==null||seq<=p.seq)return false;p.seq=seq;
         while(!p.recent.isEmpty()&&now-p.recent.peekFirst()>=1000)p.recent.pollFirst();
         if(p.recent.size()>=MAX_TAPS)return false;
-        p.recent.addLast(now);return race.tap(p.boat);
+        p.recent.addLast(now);return race.tap(p.boat,foot);
     }
+    /** 물대포 한 발 (가진 것만 · 경기 중 · 내 배). */
+    synchronized boolean use(UUID id){Player p=member(id);return phase.equals("playing")&&p.boat>=0&&!p.bot&&p.socket!=null&&race.useItem(p.boat);}
     synchronized void steer(UUID id,int dir){Player p=member(id);if(phase.equals("playing")&&p.boat>=0&&!p.bot)race.steer(p.boat,dir);}
 
     // ---------- 진행 ----------
@@ -107,7 +111,7 @@ final class DuckboatMatch {
         r.put("remaining",phase.equals("waiting")?RULES.path("duration").asDouble():Math.max(0,(endsAt-Math.max(startsAt,now))/1000.0));
         r.put("seed",race==null?null:seed);r.put("t",race==null?0:race.t);
         r.put("players",players.values().stream().filter(p->!p.left||p.boat>=0).map(p->{Map<String,Object> row=new LinkedHashMap<>();row.put("id",p.id);row.put("name",p.name);row.put("boat",p.boat);row.put("connected",p.socket!=null);row.put("bot",p.bot);row.put("left",p.left);if(full)row.put("look",p.look);return row;}).toList());
-        if(race!=null)r.put("boats",race.boats.stream().map(b->{Map<String,Object> row=new LinkedHashMap<>();row.put("i",b.i);row.put("x",b.x);row.put("z",b.z);row.put("v",b.v);row.put("steer",b.steer);row.put("bump",b.bump);row.put("boost",b.boost);row.put("done",b.done);row.put("rank",b.rank);row.put("human",b.human);return row;}).toList());
+        if(race!=null)r.put("boats",race.boats.stream().map(b->{Map<String,Object> row=new LinkedHashMap<>();row.put("i",b.i);row.put("x",b.x);row.put("z",b.z);row.put("v",b.v);row.put("steer",b.steer);row.put("bump",b.bump);row.put("boost",b.boost);row.put("item",b.item);row.put("combo",b.combo);row.put("done",b.done);row.put("rank",b.rank);row.put("human",b.human);return row;}).toList());
         if(phase.equals("finished"))r.put("results",results);
         return r;
     }

@@ -54,12 +54,18 @@ public class StoryProgressionService {
             new WalkingCheckpoint("WALKING_WORLDCUP", -47, -33.5, 9, "서울월드컵경기장 체크포인트까지 직접 달려가 주세요.", "worldcup"),
             new WalkingCheckpoint("WALKING_EUNPYEONG", 1, -24, 8, "경복궁 광화문 체크포인트까지 직접 달려가 주세요.", "gyeongbok"), // 은평한옥마을 → 북악 팔각정 → 2026-10-30 팔각정을 지우며 경복궁 광화문 앞으로 (단계 코드는 그대로)
             new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 57.6, -86.3, 6, "부릉부릉 자동차 매장 결승점까지 직접 달려가 주세요.", "car-dealer"));
-    private static final List<WalkingCheckpoint> GYEONGBOK_LAP = List.of(
-            new WalkingCheckpoint("GYEONGBOK_LAP_START", 0.5, -7.2, 2.6, "광화문 앞 출발점부터 시작해 주세요.", "gyeongbok"),
-            new WalkingCheckpoint("GYEONGBOK_LAP_WEST", -7.2, -15, 2.8, "화살표를 따라 경복궁 서쪽으로 걸어 주세요.", "gyeongbok"),
-            new WalkingCheckpoint("GYEONGBOK_LAP_NORTH", 0.5, -23.2, 2.8, "경복궁 북쪽까지 시계방향으로 걸어 주세요.", "gyeongbok"),
-            new WalkingCheckpoint("GYEONGBOK_LAP_EAST", 7.8, -15, 2.8, "경복궁 동쪽까지 시계방향으로 걸어 주세요.", "gyeongbok"),
-            new WalkingCheckpoint("GYEONGBOK_LAP_FINISH", 0.5, -7.2, 2.6, "광화문 앞 출발점으로 돌아와 주세요.", "gyeongbok"));
+    /**
+     * 경복궁 시계방향 한 바퀴 (docs/1101todo리스트.md #3): 궁궐 담장 바로 바깥 잔디 고리 · 광장과 다리로 나가지 않는다.
+     * 프론트 gyeongbokLap.js 와 코드 · 자리가 같다. 반경은 위치 저장 지연만큼 프론트(2.4 ~ 2.6)보다 조금 넓다.
+     */
+    static final List<WalkingCheckpoint> GYEONGBOK_LAP = List.of(
+            new WalkingCheckpoint("GYEONGBOK_LAP_GATE_WEST", -4.5, -22.6, 3.2, "광화문 왼쪽 출발점부터 시작해 주세요.", "gyeongbok"),
+            new WalkingCheckpoint("GYEONGBOK_LAP_WEST_WALL", -12.3, -35, 3.4, "화살표를 따라 경복궁 서쪽 담을 걸어 주세요.", "gyeongbok"),
+            new WalkingCheckpoint("GYEONGBOK_LAP_NORTHWEST", -12.3, -48.2, 3.4, "경복궁 북서쪽 모서리까지 시계방향으로 걸어 주세요.", "gyeongbok"),
+            new WalkingCheckpoint("GYEONGBOK_LAP_NORTHEAST", 14.3, -48.2, 3.4, "경복궁 북쪽 담을 따라 북동쪽 모서리까지 걸어 주세요.", "gyeongbok"),
+            new WalkingCheckpoint("GYEONGBOK_LAP_EAST_WALL", 14.3, -35, 3.4, "경복궁 동쪽 담까지 시계방향으로 걸어 주세요.", "gyeongbok"),
+            new WalkingCheckpoint("GYEONGBOK_LAP_GATE_EAST", 6.5, -22.6, 3.2, "광화문 오른쪽 도착점으로 돌아와 주세요.", "gyeongbok"));
+    static final String GYEONGBOK_LAP_FINISH = "GYEONGBOK_LAP_GATE_EAST";
     private final JdbcClient db;
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
@@ -124,7 +130,7 @@ public class StoryProgressionService {
 
     @Transactional
     public void completedGwanghwamunTour(UUID playerId) {
-        advanceGyeongbokLap(playerId, "GYEONGBOK_LAP_FINISH");
+        advanceGyeongbokLap(playerId, GYEONGBOK_LAP_FINISH);
     }
 
     @Transactional
@@ -142,7 +148,7 @@ public class StoryProgressionService {
         }
         requireCheckpoint(playerId, expected);
         completeStep(playerId, 1, expected.code(), Map.of("verifiedBy", "server_position", "place", expected.place()));
-        if ("GYEONGBOK_LAP_FINISH".equals(expected.code())) {
+        if (GYEONGBOK_LAP_FINISH.equals(expected.code())) {
             completeStep(playerId, 1, "TOUR_GWANGHWAMUN", Map.of("verifiedBy", "server_checkpoint_lap", "direction", "clockwise"));
             setStepIf(playerId, "TOUR_GWANGHWAMUN", "OPEN_MAP");
         }
@@ -339,7 +345,7 @@ public class StoryProgressionService {
                 """).param(playerId).update();
     }
 
-    private record WalkingCheckpoint(String code, double x, double z, double radius, String message, String place) {}
+    record WalkingCheckpoint(String code, double x, double z, double radius, String message, String place) {}
 
     private void incrementFailure(UUID playerId) {
         db.sql("""

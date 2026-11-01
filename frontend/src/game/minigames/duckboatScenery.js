@@ -164,13 +164,29 @@ export function itemGeometries() {
     for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) piece(p, BOX, i === 2 ? '#c8fff0' : '#3fe0c0', M(sx * 0.3, 0.02, -i * 0.75 + 0.15, 0.85, 0.08, 0.22, 0, -sx * 0.75));
     piece(p, new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), '#bff6ff', M(0, -0.03, -0.75, 0.75, 1, 1.6));
   });
-  ITEM = { buoy, log, boost, boostMat: toonMat({ vertexColors: true, emissive: '#2fbfa0', emissiveIntensity: 0.6 }) };
+  // 소용돌이: 납작한 짙은 물 원판 + 안쪽으로 작아지는 하얀 물결 고리 (scenery 가 빙글빙글 돌림)
+  const whirl = merged((p) => {
+    piece(p, new THREE.CircleGeometry(1.7, 28).rotateX(-Math.PI / 2), '#2b6f9c', M(0, -0.05, 0));
+    for (let i = 0; i < 4; i++) {
+      const r = 1.55 - i * 0.36;
+      piece(p, new THREE.TorusGeometry(r, 0.05, 5, 22, Math.PI * 1.4).rotateX(Math.PI / 2), i % 2 ? '#bfe9ff' : '#ffffff', M(0, -0.02 - i * 0.04, 0, 1, 1, 1, 0, i * 1.3));
+    }
+  });
+  // 물대포 상자: 떠 있는 노랑 나무 상자 + 파란 물대포 총구 + 물방울 표시
+  const cannon = merged((p) => {
+    piece(p, BOX, '#ffcf4a', M(0, 0.3, 0, 0.9, 0.6, 0.9));
+    piece(p, BOX, '#c98f1e', M(0, 0.62, 0, 0.95, 0.06, 0.95));
+    piece(p, CYL, '#3f8fe0', M(0, 0.85, -0.1, 0.16, 0.5, 0.16, Math.PI / 2.6));
+    piece(p, SPH, '#9fe0ff', M(0, 1.35, 0, 0.22, 0.3, 0.22));
+    piece(p, new THREE.TorusGeometry(0.75, 0.05, 6, 20).rotateX(Math.PI / 2), '#e8f8ff', M(0, -0.08, 0));
+  });
+  ITEM = { buoy, log, boost, whirl, cannon, boostMat: toonMat({ vertexColors: true, emissive: '#2fbfa0', emissiveIntensity: 0.6 }) };
   return ITEM;
 }
 export function makeItem(kind) {
   const G = itemGeometries();
   const m = new THREE.Mesh(G[kind], kind === 'boost' ? G.boostMat : vcMat());
-  m.castShadow = kind !== 'boost';
+  m.castShadow = kind !== 'boost' && kind !== 'whirl'; // 소용돌이는 물에 붙은 납작한 무늬
   return m;
 }
 
