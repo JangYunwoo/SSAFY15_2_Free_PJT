@@ -11,3 +11,6 @@ references/
 
 # CI pass records (scripts/ci-pass-cache.sh)
 .ci-passed/
+
+# Test selection reports (scripts/run-backend-tests.sh, frontend/scripts/run-tests.mjs)
+ci-report/

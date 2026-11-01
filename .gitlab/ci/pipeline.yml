@@ -25,9 +25,17 @@ stages:
     - ec2-test
   interruptible: true
   timeout: 20m
+  # 인프라 실패만 한 번 다시 돈다. 테스트 실패는 재시도하지 않는다 (flaky 는 docs/qa/flaky-tests.md 에 기록).
+  retry:
+    max: 1
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+      - scheduler_failure
   variables:
     # 테스트 명령이나 판정 기준을 바꾸면 올려서 이전 통과 기록을 무효로 만든다.
-    PASS_CACHE_VERSION: "1"
+    # 2: 선택했는데 0개 실행이면 실패 (scripts/ci-test-count.sh, run-tests.mjs JUnit 개수 확인).
+    PASS_CACHE_VERSION: "2"
   before_script:
     - if [ -f scripts/ci-diff-base.sh ]; then TEST_BASE_SHA="$(bash scripts/ci-diff-base.sh)"; export TEST_BASE_SHA; fi
 
@@ -69,7 +77,7 @@ backend-test:
   # The full suite (build dependency changes or `full-tests`) can exceed the shared 20-minute limit.
   timeout: 30m
   variables:
-    PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh"
+    PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-test-count.sh"
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   cache:
     - key:
@@ -103,6 +111,8 @@ backend-test:
         - scripts/backend-test-plan.sh
         - scripts/run-backend-tests.sh
         - scripts/test-backend-test-plan.sh
+        - scripts/ci-test-count.sh
+        - scripts/test-ci-test-count.sh
         - scripts/ci-diff-base.sh
         - scripts/test-ci-diff-base.sh
         - scripts/ci-pass-cache.sh
@@ -115,6 +125,7 @@ backend-test:
     - bash scripts/test-backend-test-plan.sh
     - if [ -f scripts/test-ci-diff-base.sh ]; then bash scripts/test-ci-diff-base.sh; fi
     - if [ -f scripts/test-ci-pass-cache.sh ]; then bash scripts/test-ci-pass-cache.sh; fi
+    - if [ -f scripts/test-ci-test-count.sh ]; then bash scripts/test-ci-test-count.sh; fi
     - bash scripts/run-backend-tests.sh "$TEST_MODE"
     - if [ -f scripts/ci-pass-cache.sh ]; then bash scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
   artifacts:
@@ -124,6 +135,7 @@ backend-test:
       junit: backend/build/test-results/test/TEST-*.xml
     paths:
       - backend/build/reports/tests/test
+      - ci-report/
 
 frontend-test:
   extends: .frontend-test
@@ -148,6 +160,13 @@ frontend-test:
     # core and battle suites share one job: one runner slot and one npm ci per pipeline.
     - node scripts/run-tests.mjs "$TEST_MODE" all
     - if [ -f ../scripts/ci-pass-cache.sh ]; then bash ../scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
+  artifacts:
+    when: always
+    expire_in: 1 week
+    reports:
+      junit: ci-report/frontend-junit.xml
+    paths:
+      - ci-report/
 
 # 7번 작업: 물고기 도감 데이터 · 밸런스 검사 (DB · npm ci 없이 몇 초). 카탈로그 스키마 · 중복 code/이름 · 등급/구역 확률 합 ·
 # 공개 어종 2D · 물고기 GLB 파싱/크기 예산 · 시간당 기대 수익 시뮬레이션. 관련 파일이 바뀐 MR 에서만.
