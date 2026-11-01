@@ -9,6 +9,7 @@ import { DRAW_COACH, normalizeTarget, SLOT_LABEL, SMALL_TEXT, TARGET_HINT, TARGE
 import VehiclePreview from './VehiclePreview.jsx';
 import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImage, JOB_LABEL } from '../api/generationApi.js';
 import { npcOnboarding } from '../game/npcOnboarding.js';
+import { mainStory } from '../game/mainStory.js';
 import { createGarageJob } from '../game/garageJob.js';
 import { myVehicles, saveAppearance, vehicleCreationOptions } from '../api/vehicleApi.js';
 import { firstGarageTab, garageTabs } from '../vehicle/ownership.js';
@@ -274,6 +275,7 @@ export default function GaragePanel({ engine }) {
       garageJob.markSaved(saved.chargedCoins > 0 ? `${saved.chargedCoins} 냥을 내고 내 차가 됐어요!` : '내 차가 됐어요! V 로 불러서 E 로 타 보세요.');
       engine?.coinsChanged?.(saved.coinBalance);
       void npcOnboarding.refresh();
+      void mainStory.refresh().catch(() => {}); // 1101 #11: 냥을 내고 저장한 차 = 메인 미션 첫 차
       await loadMine();
       await engine?.refreshMyCar?.();
       setTab('mine');

@@ -39,23 +39,20 @@ test('main story exposes six phases, unlocks, and the clue action from server st
   assert.ok(changes >= 3);
 });
 
-test('the first used car stays at the dealer until the player receives it', async () => {
-  const calls = [];
-  const story = new MainStory({
-    receiveFirstVehicle: async () => {
-      calls.push('receive');
-      return { ...snapshot, currentChapter: 4, currentStep: 'CONSULT_REALTOR' };
-    },
-  });
+// Value: protects=1101 #11 no free first car — the step opens the garage drawing board and the dealer never hands out a car; fails_when=a free used car comes back; why_new=paid first car; seam=source; no_claim=garage save flow
+test('the first car is bought by drawing and paying in the garage, never handed out free', () => {
+  const story = new MainStory({});
   story.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'RECEIVE_FIRST_VEHICLE', completedSteps: [] };
-  assert.deepEqual(story.presentation().buttons[0], { action: 'main_story_job_car_dealer', label: '자동차 매장으로 길 안내' });
-  assert.match(story.mission().objective, /자동차 매장/);
+  assert.deepEqual(story.presentation().buttons[0], { action: 'main_story_job_garage_draw', label: '차고에서 첫 차 그리기' });
+  assert.match(story.mission().objective, /공짜 차는 없어/);
+  assert.match(engineSource, /kind === 'garage_draw'\) \{ openGarage\('draw'\)/);
+  assert.doesNotMatch(engineSource, /mainStory\.receiveFirstVehicle\(\)|첫 중고차를 받았어요/);
+});
 
-  await story.receiveFirstVehicle();
-  assert.deepEqual(calls, ['receive']);
-  assert.equal(story.get().currentStep, 'CONSULT_REALTOR');
-  assert.match(engineSource, /mainStory\.receiveFirstVehicle\(\)/);
-  assert.match(engineSource, /첫 중고차를 받았어요/);
+test('the license test lends a yellow practice car and returns it afterwards', () => {
+  assert.match(engineSource, /LICENSE_RENTAL_COLOR = '#ffd21f'/);
+  assert.match(engineSource, /useLicenseRentalCar\(\);\s*\n\s*if \(car\.driving\)/);
+  assert.match(engineSource, /returnCar\(\) \{ returnLicenseRentalCar\(\); \}/);
 });
 
 test('main story presents hints only after the configured failure thresholds', () => {
@@ -237,13 +234,13 @@ test('livelihood onboarding explains and routes every job before vehicle creatio
     TRY_FARMING: 'main_story_job_farming',
     FARM_HARVEST: 'main_story_job_farm_harvest',
     SELL_AT_BOOTH: 'main_story_job_market_booth',
-    RECEIVE_FIRST_VEHICLE: 'main_story_job_car_dealer',
+    RECEIVE_FIRST_VEHICLE: 'main_story_job_garage_draw',
   };
   for (const [currentStep, action] of Object.entries(expected)) {
     mainStory.snapshot = { ...snapshot, currentChapter: currentStep.startsWith('TRY_') ? 2 : 3, currentStep };
     const view = mainStory.presentation();
     assert.equal(view.buttons[0].action, action);
-    assert.match(view.speech, /배달|유나|미니게임|낚시|농사|수확|농부의마켓|자동차/);
+    assert.match(view.speech, /배달|유나|미니게임|낚시|농사|수확|농부의마켓|자동차|첫 차/);
   }
 });
 
@@ -429,7 +426,7 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
   const expected = {
     1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '홍대 둘러보기', '레미와 대화', '첫 장소 발견', '김싸피에게 폰으로 보고'],
     2: ['지하철로 보리에게', '배달', '강남 유나 만나기', '미니게임', '낚시', '농사', '보리와 첫 수확', '농부의마켓 판매', '첫 생활비 모으기'],
-    3: ['두 발 레이스', '면허 취득', '카트 첫 레이스 완주', '첫 차값 직접 벌기', '첫 차 마련 (매장 · 구매)'],
+    3: ['두 발 레이스', '면허 취득', '냥 내고 첫 차 사기', '일반전 완주', '아이템전 완주'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '주민 부탁 완료', '오리배 한 판'],
     5: ['레미 전달 부탁 완료'],
     6: ['다섯 단서 조합', '석촌호수 러버덕 보기', '비밀 작업실 해금'],
@@ -446,19 +443,24 @@ test('walking challenge and optional casino clue have direct actions', () => {
   assert.deepEqual(mainStory.presentation().buttons, [{ action: 'main_story_walking', label: '두 발 레이스 길 안내' }]);
   assert.equal(mainStory.mission().sideMission.code, 'CASINO_NIGHT');
   assert.deepEqual(mainStory.mission().walking.map(({ label, done, active }) => ({ label, done, active })), [
-    { label: '광화문광장', done: false, active: true },
-    { label: '월드컵경기장', done: false, active: false },
-    { label: '경복궁', done: false, active: false },
-    { label: '자동차 매장', done: false, active: false },
+    { label: '중랑장미공원', done: false, active: true },
+    { label: '천호 · 광진', done: false, active: false },
+    { label: '성수대교', done: false, active: false },
+    { label: '용산', done: false, active: false },
+    { label: '마포', done: false, active: false },
+    { label: '월드컵경기장 · 은평', done: false, active: false },
+    { label: '강북 녹지', done: false, active: false },
+    { label: '자동차 매장 길음점', done: false, active: false },
   ]);
 });
 
-test('walking challenge checklist makes the next of four car-dealer-bound checkpoints obvious', () => {
+test('walking challenge checklist makes the next of the seven spots and the dealer obvious', () => {
   mainStory.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'WALKING_CHALLENGE', completedSteps: [
-    { stepCode: 'WALKING_START' }, { stepCode: 'WALKING_WORLDCUP' },
+    { stepCode: 'WALKING_ROSEPARK' }, { stepCode: 'WALKING_GWANGJIN' },
   ] };
   assert.deepEqual(mainStory.mission().walking.map(({ done, active }) => ({ done, active })), [
-    { done: true, active: false }, { done: true, active: false }, { done: false, active: true }, { done: false, active: false },
+    { done: true, active: false }, { done: true, active: false }, { done: false, active: true },
+    ...Array.from({ length: 5 }, () => ({ done: false, active: false })),
   ]);
 });
 
@@ -467,7 +469,7 @@ test('walking checkpoints are circles: anywhere inside the radius counts, outsid
   assert.equal(insideWalkingCheckpoint(start, start.x + start.r - 0.1, start.z), true);
   assert.equal(insideWalkingCheckpoint(start, start.x, start.z - start.r - 0.1), false);
   assert.deepEqual(WALKING_CHALLENGE_ROUTE.map((c) => c.code),
-    ['WALKING_START', 'WALKING_WORLDCUP', 'WALKING_EUNPYEONG', 'COMPLETE_WALKING_CHALLENGE']);
+    ['WALKING_ROSEPARK', 'WALKING_GWANGJIN', 'WALKING_SEONGSU', 'WALKING_YONGSAN', 'WALKING_MAPO', 'WALKING_WORLDCUP', 'WALKING_NORTH_GREEN', 'COMPLETE_WALKING_CHALLENGE']);
 });
 
 test('chapter checklist marks only the first unfinished task active', () => {
@@ -575,9 +577,9 @@ test('harvest and crop sale finish livelihood before the first-car chapter begin
     { code: 'SELL_AT_BOOTH', label: '농부의마켓 판매' },
     { code: 'EARN_ACT1_INCOME', label: '첫 생활비 모으기' },
   ]);
-  // 1막 마무리 (4단계): 서로 다른 수입 3종 + 순수입 1,500냥, 반복하면 보상이 줄어든다는 안내
+  // 1막 마무리 (4단계): 서로 다른 수입 3종 + 순수입 2,000냥 (1101 #11: 첫 차값), 반복하면 보상이 줄어든다는 안내
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'EARN_ACT1_INCOME', completedSteps: [] };
-  assert.match(mainStory.presentation().speech, /세 가지 이상으로 순수입 1,500냥/);
+  assert.match(mainStory.presentation().speech, /세 가지 이상으로 순수입 2,000냥/);
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'WALKING_CHALLENGE', completedSteps: [] };
   assert.equal(mainStory.mission().checklist[0].code, 'COMPLETE_WALKING_CHALLENGE');
 });
@@ -665,9 +667,10 @@ test('2막 성장: 첫 차 저축 · 유지비 진행률을 서버 숫자 그대
 });
 
 test('새 단계를 건너 온 예전 계정도 체크리스트가 되돌아가지 않는다', () => {
+  // 예전 순서로 첫 레이스를 먼저 달린 계정: 차를 사는 칸이 지금 할 일, 이미 달린 일반전은 완료로 남는다
   mainStory.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'RECEIVE_FIRST_VEHICLE',
     completedSteps: ['COMPLETE_WALKING_CHALLENGE', 'GET_DRIVING_LICENSE', 'COMPLETE_FIRST_RACE'].map((stepCode) => ({ stepCode })) };
   assert.deepEqual(mainStory.mission().checklist.map(({ done, active }) => ({ done, active })), [
-    { done: true, active: false }, { done: true, active: false }, { done: true, active: false }, { done: true, active: false }, { done: false, active: true },
+    { done: true, active: false }, { done: true, active: false }, { done: false, active: true }, { done: true, active: false }, { done: false, active: false },
   ]);
 });

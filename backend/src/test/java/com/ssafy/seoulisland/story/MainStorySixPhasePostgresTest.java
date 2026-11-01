@@ -568,62 +568,40 @@ class MainStorySixPhasePostgresTest {
         return jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId);
     }
 
-    // Value: protects=a vehicle movement after any intermediate stop clears the whole four-stop walking attempt, and a checkpoint counts anywhere inside its circle; fails_when=new checkpoint codes are omitted from reset cleanup or the radius shrinks to a dot; why_new=route moved to Gwanghwamun → World Cup Stadium → Eunpyeong Hanok Village → car dealer; seam=none; no_claim=live client auto check-in
+    // Value: protects=1101 #11 seven-spot clockwise walking race ending at the dealer; a vehicle movement after any stop clears the attempt; fails_when=spots drift from the client table, order is not enforced, or reset misses the new codes; why_new=route moved to 7 Seoul spots; seam=none; no_claim=live client auto check-in
     @Test
-    void phaseThreeRequiresAFourPointWalkingRaceEndingAtTheCarDealerBeforeDrawingACar() {
+    void phaseThreeWalksSevenSpotsClockwiseThenTheDealer() {
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='WALKING_CHALLENGE' WHERE player_id=?", playerId);
+        var route = StoryProgressionService.WALKING_CHALLENGE;
+        assertThat(route).extracting(StoryProgressionService.WalkingCheckpoint::code).containsExactly(
+                "WALKING_ROSEPARK", "WALKING_GWANGJIN", "WALKING_SEONGSU", "WALKING_YONGSAN", "WALKING_MAPO",
+                "WALKING_WORLDCUP", "WALKING_NORTH_GREEN", "COMPLETE_WALKING_CHALLENGE");
 
-        positions.put(playerId, 80, 80);
-        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId))
-                .hasMessageContaining("광화문광장 출발점");
-        positions.put(playerId, 1 + 8, -10.5);
+        positions.put(playerId, 1, -10.5);
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("중랑장미공원");
+        positions.put(playerId, route.get(0).x() + 7, route.get(0).z()); // 원 안 어디든
         positions.putDriving(playerId, true);
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("자동차에서 내린 뒤");
         positions.putDriving(playerId, false);
         progression.advanceWalkingChallenge(playerId);
-        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("WALKING_START");
-
-        positions.put(playerId, -47, -33.5);
+        // 순서를 건너뛰면 안 된다
+        positions.put(playerId, route.get(2).x(), route.get(2).z());
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("광진");
+        // 중간에 차를 타면 처음부터
         positions.putDriving(playerId, true);
         positions.putDriving(playerId, false);
+        positions.put(playerId, route.get(1).x(), route.get(1).z());
         progression.advanceWalkingChallenge(playerId);
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .doesNotContain("WALKING_START", "WALKING_WORLDCUP");
+                .doesNotContain("WALKING_ROSEPARK", "WALKING_GWANGJIN");
 
-        positions.put(playerId, 1, -10.5);
-        progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, -47, -33.5 - 8);
-        progression.advanceWalkingChallenge(playerId);
-        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("WALKING_WORLDCUP");
-
-        positions.put(playerId, 57.6, -86.3);
-        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("경복궁 광화문");
-        positions.put(playerId, 1, -24 - 15);
-        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("경복궁 광화문");
-        positions.put(playerId, 1, -24);
-        progression.advanceWalkingChallenge(playerId);
-        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("WALKING_EUNPYEONG")
-                .doesNotContain("COMPLETE_WALKING_CHALLENGE");
-
-        positions.putDriving(playerId, true);
-        positions.putDriving(playerId, false);
-        positions.put(playerId, 57.6, -86.3);
-        progression.advanceWalkingChallenge(playerId);
-        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .doesNotContain("WALKING_START", "WALKING_WORLDCUP", "WALKING_EUNPYEONG");
-
-        positions.put(playerId, 1, -10.5);
-        progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, -47, -33.5);
-        progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, 1, -24);
-        progression.advanceWalkingChallenge(playerId);
-        positions.put(playerId, 57.6 + 5, -86.3);
-        progression.advanceWalkingChallenge(playerId);
-        var readyToDraw = story.get(playerId);
-        assertThat(readyToDraw.currentStep()).isEqualTo("GET_DRIVING_LICENSE");
-        assertThat(readyToDraw.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("COMPLETE_WALKING_CHALLENGE");
+        for (var checkpoint : route) {
+            positions.put(playerId, checkpoint.x(), checkpoint.z());
+            progression.advanceWalkingChallenge(playerId);
+        }
+        var license = story.get(playerId);
+        assertThat(license.currentStep()).isEqualTo("GET_DRIVING_LICENSE");
+        assertThat(license.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("COMPLETE_WALKING_CHALLENGE");
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("도보 레이스 단계");
     }
 
@@ -644,22 +622,53 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=?", Integer.class, playerId)).isZero();
     }
 
+    // Value: protects=1101 #11 #13 no free car — a paid car after the license, then one normal and one item race end chapter 3; fails_when=the dealer grants a free car, a pre-license purchase counts, or the race kinds are not distinguished; why_new=chapter 3 reorder; seam=none; no_claim=garage UI
     @Test
-    void buyingACarModelAfterTheFirstRaceCountsAsTheFirstCarWithoutAFreeVehicle() {
-        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='COMPLETE_FIRST_RACE' WHERE player_id=?", playerId);
+    void paidFirstCarAfterTheLicenseThenANormalAndAnItemRaceFinishChapterThree() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='RECEIVE_FIRST_VEHICLE' WHERE player_id=?", playerId);
         jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)", playerId);
-        // 첫 레이스 전에 산 차는 인정하지 않는다 (장 시작 이후 기록만)
-        carPurchase("story-early-car", "-1 hour");
-        progression.completedValidatedRace(playerId, racingResult("silver"));
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,3,'GET_DRIVING_LICENSE',now()-interval '30 minutes')", playerId);
+        carPurchase("story-early-car", "-1 hour"); // 면허 전에 산 차는 인정하지 않는다
         assertThat(story.get(playerId).currentStep()).isEqualTo("RECEIVE_FIRST_VEHICLE");
+        assertThatThrownBy(() -> progression.receiveFirstVehicle(playerId)).hasMessageContaining("냥을 내고");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FIRST_USED_CAR'", Integer.class, playerId)).isZero();
 
-        carPurchase("story-first-car", "0 seconds");
+        aiCarSave("story-ai-car"); // 차고 그리기로 만든 AI 차를 냥을 내고 저장
+        assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_FIRST_RACE");
+        progression.receiveFirstVehicle(playerId); // 늦게 온 매장 확인은 아무 일도 하지 않는다
+
+        progression.completedValidatedRace(playerId, racingResult("silver", "arcade")); // 아이템전 먼저는 일반전으로 안 침
+        assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_FIRST_RACE");
+        progression.completedValidatedRace(playerId, racingResult("gold", "record"));
+        assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_ITEM_RACE");
+        progression.completedValidatedRace(playerId, racingResult("silver", "record")); // 일반전 한 판 더는 아이템전이 아님
+        assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_ITEM_RACE");
+        progression.completedValidatedRace(playerId, racingResult("silver", "arcade"));
         var settled = story.get(playerId);
         assertThat(settled.currentChapter()).isEqualTo(4);
+        assertThat(settled.currentStep()).isEqualTo("CONSULT_REALTOR");
+        assertThat(settled.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("RECEIVE_FIRST_VEHICLE", "COMPLETE_FIRST_RACE", "COMPLETE_ITEM_RACE");
         assertThat(settled.claimedRewards()).extracting(MainStoryDtos.Reward::code)
                 .contains("SEOUL_TREASURE_3").doesNotContain("FIRST_USED_CAR");
-        progression.receiveFirstVehicle(playerId); // 늦게 온 매장 확인은 아무 일도 하지 않는다
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FIRST_USED_CAR'", Integer.class, playerId)).isZero();
+    }
+
+    @Test
+    void firstCarMigrationRestartsTheOldWalkAndSendsParkedSaversToBuyACar() throws Exception {
+        String sql = new String(new org.springframework.core.io.ClassPathResource(
+                "db/migration/V20261101035859__first_car_seven_spot_walk.sql").getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='WALKING_CHALLENGE' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,3,'WALKING_START'),(?,1,3,'SELL_AT_BOOTH')", playerId, playerId);
+        jdbc.execute(sql);
+        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("SELL_AT_BOOTH").doesNotContain("WALKING_START");
+        for (String parked : new String[] { "SAVE_FOR_FIRST_CAR", "COMPLETE_FIRST_RACE" }) {
+            jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step=? WHERE player_id=?", parked, playerId);
+            jdbc.execute(sql);
+            assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?", String.class, playerId))
+                    .as(parked).isEqualTo("RECEIVE_FIRST_VEHICLE");
+        }
     }
 
     @Test
@@ -695,38 +704,10 @@ class MainStorySixPhasePostgresTest {
         progression.passLicenseTest(playerId, second.attemptId()); // 응답을 못 받고 다시 보낸 신고
 
         var after = story.get(playerId);
-        assertThat(after.currentStep()).isEqualTo("COMPLETE_FIRST_RACE");
+        assertThat(after.currentStep()).isEqualTo("RECEIVE_FIRST_VEHICLE"); // 1101 #11: 면허 다음은 냥을 내고 첫 차
         assertThat(after.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("GET_DRIVING_LICENSE");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_driving_licenses WHERE player_id=?", Integer.class, playerId)).isEqualTo(1);
         positions.putDriving(playerId, false);
-    }
-
-    @Test
-    void firstRaceRequiresAKartAndTheUsedCarIsClaimedAtTheDealer() {
-        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='COMPLETE_FIRST_RACE' WHERE player_id=?", playerId);
-        jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)", playerId);
-
-        UUID goldRace = racingResult("gold");
-        progression.completedValidatedRace(playerId, goldRace);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_FIRST_RACE");
-
-        UUID kartRace = racingResult("silver");
-        progression.completedValidatedRace(playerId, kartRace);
-        var awaitingDealer = story.get(playerId);
-        assertThat(awaitingDealer.currentStep()).isEqualTo("RECEIVE_FIRST_VEHICLE");
-        assertThat(awaitingDealer.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("COMPLETE_FIRST_RACE").doesNotContain("RECEIVE_FIRST_VEHICLE");
-        assertThat(awaitingDealer.claimedRewards()).extracting(MainStoryDtos.Reward::code)
-                .doesNotContain("FIRST_USED_CAR", "SEOUL_TREASURE_3");
-
-        progression.receiveFirstVehicle(playerId);
-        progression.receiveFirstVehicle(playerId); // 응답을 못 받고 매장에서 다시 누른 경우
-        var settled = story.get(playerId);
-        assertThat(settled.currentChapter()).isEqualTo(4);
-        assertThat(settled.currentStep()).isEqualTo("CONSULT_REALTOR");
-        assertThat(settled.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("RECEIVE_FIRST_VEHICLE");
-        assertThat(settled.claimedRewards()).extracting(MainStoryDtos.Reward::code).contains("FIRST_USED_CAR", "SEOUL_TREASURE_3");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FIRST_USED_CAR'", Integer.class, playerId)).isOne();
     }
 
     @Test
@@ -879,14 +860,16 @@ class MainStorySixPhasePostgresTest {
         return id;
     }
 
-    private UUID racingResult(String tier) {
+    private UUID racingResult(String tier) { return racingResult(tier, "record"); }
+
+    private UUID racingResult(String tier, String mode) {
         UUID raceId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO racing_results(id,player_id,race_id,idempotency_key,request_hash,tier,car_id,car_key,stats,
                   map_id,laps,ai_count,dnf,finish_rank,finish_time,best_lap_time,lap_times,response_json,created_at,mode)
                 VALUES (?,?,?, ?,repeat('0',64),?, 'story-car','default',CAST('{}' AS jsonb),
-                  'story-map',2,5,false,1,60,30,CAST('[30,30]' AS jsonb),CAST('{}' AS jsonb),now(),'record')
-                """, UUID.randomUUID(), playerId, raceId, "story-race-" + raceId, tier);
+                  'story-map',2,5,false,1,60,30,CAST('[30,30]' AS jsonb),CAST('{}' AS jsonb),now(),?)
+                """, UUID.randomUUID(), playerId, raceId, "story-race-" + raceId, tier, mode);
         return raceId;
     }
 
@@ -926,6 +909,14 @@ class MainStorySixPhasePostgresTest {
                 VALUES (?,?,?,1,now()-interval '1 minute','ACCEPTED',now(),100,30,?)
                 """, id, playerId, gameId, inputMode);
         return id;
+    }
+
+    private void aiCarSave(String key) {
+        UUID op = operation("VEHICLE_SAVE", key);
+        jdbc.update("""
+                INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
+                VALUES (?,?,-1200,0,'VEHICLE_SAVE',?,?)
+                """, UUID.randomUUID(), playerId, op, op);
     }
 
     private void carPurchase(String key, String age) {

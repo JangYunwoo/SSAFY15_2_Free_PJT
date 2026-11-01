@@ -16,7 +16,7 @@ import { createLicenseTest, stepLicenseTest, licenseTestHud, bayRect, STOP_LINES
 export const LICENSE_KIOSK = Object.freeze({ x: LINES.start.x + ROAD_W / 2 + 1.5, z: LINES.start.z - 0.4 });
 export const inLicenseYard = (x, z) => x >= YARD.x0 - 1 && x <= CROSS.entryX + 1 && z >= YARD.z0 - 1 && z <= YARD.z1 + 1;
 
-export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, placeCar, navigateTo, playerPos, member }) {
+export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, placeCar, returnCar = () => {}, navigateTo, playerPos, member }) {
   const scene = world.scene;
   const kiosk = { kind: 'licenseTest', x: LICENSE_KIOSK.x, z: LICENSE_KIOSK.z, r: 1.4, label: '🚦 운전면허 시험 보기' };
   world.interactables.push(kiosk);
@@ -32,7 +32,7 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
     if (key === hudKey) return;
     hudKey = key; ui.set({ licenseTest: hud });
   }
-  function clear() { run = null; car.hillAssist = false; fx.set(null); show(null); }
+  function clear() { run = null; car.hillAssist = false; fx.set(null); show(null); returnCar(); } // 빌린 노란 연습차 반납
 
   // 시험 보기: 시험장 밖이면 출발선까지 길 안내, 안이면 서버 판을 열고 출발선에 차를 세움
   async function begin() {
@@ -63,7 +63,7 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
       if (run !== mine) return;
       sfx.gold();
       const stars = run.state.stars || 1;
-      run.result = { status: 'passed', title: '합격! 🎉', message: '운전면허를 발급받았어요. 이제 레이싱 센터에서 첫 레이스를 달려 봐요!',
+      run.result = { status: 'passed', title: '합격! 🎉', message: '운전면허를 발급받았어요. 연습차는 반납했어요. 이제 냥을 내고 첫 차를 사 봐요!',
         stars, card: { kind: '서울섬 1종 보통', issued: new Date().toLocaleDateString('ko-KR'), time: Math.round(run.state.t), retries: run.state.retries } };
     } catch (e) {
       if (run !== mine) return;

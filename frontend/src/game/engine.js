@@ -94,7 +94,8 @@ import { passportMapMarks, passportGuideLocked } from './passportMarks.js';
 import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapGuideCorners, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from './gyeongbokLap.js';
 import { storyProfile } from './storyReunion.js';
 import { createLicenseTestRun } from './licenseTestRun.js';
-import { walkingChallengeTarget, insideWalkingCheckpoint } from './walkingChallenge.js';
+import { walkingChallengeTarget, insideWalkingCheckpoint, WALKING_CHALLENGE_ROUTE } from './walkingChallenge.js';
+const LICENSE_RENTAL_COLOR = '#ffd21f'; // 1101 #11: 시험장 노란 연습차
 import { RUBBER_DUCK_SPOT, insideRubberDuckSpot, rubberDuckStep } from './rubberDuckSpot.js';
 import { playedGames, pickStoryMinigame, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
 import { gameApi } from '../api/gameApi.js';
@@ -346,9 +347,24 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     placeCar(x, z, h) {
       if (mode !== 'world' || dialog || tour || trainRide || seaFishing.active || taxi.riding || ride.riding || !car.fits(x, z, h)) return false;
       stopNavigation();
+      // 1101 #11: 시험은 시험장 노란 연습차를 빌려서 본다 (내 차가 아님 · 끝나면 내 차로 되돌림)
+      useLicenseRentalCar();
       if (car.driving) { car.place(x, z, h); car.enter(); } else { car.call(x, z, h, world.groundY(x, z)); enterCar(); }
       cam.yaw = h + Math.PI; return true;
-    } });
+    },
+    returnCar() { returnLicenseRentalCar(); } });
+  let licenseRental = false;
+  function useLicenseRentalCar() {
+    if (licenseRental) return;
+    licenseRental = true;
+    equipChassis(car, { bodyClass: 'KEI', grade: 'COMMON', color: LICENSE_RENTAL_COLOR, physics: { ...DEFAULT_TEMPLATE.physics } });
+    toast('🚕 시험장 노란 연습차를 빌렸어요. 시험이 끝나면 반납돼요');
+  }
+  function returnLicenseRentalCar() {
+    if (!licenseRental) return;
+    licenseRental = false;
+    void equipMyCar().catch(() => useLocalChassis());
+  }
   const housing = new Housing(); // MVP 5 회원 집 (분양·입장·가구 배치는 서버 기준)
   let propertyRefresh = 0;
   let ownedMapHomes=[];
@@ -2260,18 +2276,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       openDialog({
         ...n,
         lines: receivesStoryCar
-          ? ['첫 카트 레이스 완주 축하한다멍! 약속한 첫 중고차를 정비해 뒀다멍.', '거래할 수는 없지만 네가 서울섬에서 마음껏 탈 수 있는 차다멍. 차고에서 확인해 봐!']
+          ? ['면허 합격 축하한다멍! 이제 네 첫 차를 장만할 차례다멍.', '공짜 차는 없다멍~ 그림판에 타고 싶은 차를 그리면 3D 로 만들어 준다멍. 냥을 내고 저장하면 네 차다멍!']
           : n.lines,
         after: async () => {
-          if (receivesStoryCar) {
-            try {
-              await mainStory.receiveFirstVehicle();
-              await equipMyCar();
-              toast('첫 중고차를 받았어요! 차고에서 바로 확인할 수 있어요.');
-              openGarage('mine', 'dealer');
-            } catch (e) { toast(e?.message || '첫 자동차를 받지 못했어요. 부릉 사장에게 다시 말해 주세요.'); }
-            return;
-          }
+          if (receivesStoryCar) { openGarage('draw', 'showroom'); return; } // 1101 #11: 냥을 내고 그려서 산다
           if (interior.info.panel === 'cardealer') openGarage('draw', 'showroom');
           else openShopPanel(interior.info.panel);
         },
@@ -3503,6 +3511,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   async function guideMainStoryJob(kind) {
     if (kind?.startsWith('farm_')) { guideFarmStep(kind); return; }
+    if (kind === 'garage_draw') { openGarage('draw'); toast('타고 싶은 차를 그려 「만들기」 → 냥을 내고 저장하면 첫 차가 돼요'); return; } // 1101 #11: 공짜 차 없음
     if (mode !== 'world' || !player) return;
     if (kind === 'minigame' && playedGames.owner !== save.playerId) await loadPlayedGames();
     if (kind === 'farming') await walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
@@ -4531,10 +4540,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const result = await mainStory.walkingChallenge();
       const afterSteps = result?.completedSteps || [];
       const after = new Set(afterSteps.map((step) => step.stepCode));
-      if (done.has('WALKING_START') && !after.has('WALKING_START')) {
+      if (done.has(WALKING_CHALLENGE_ROUTE[0].code) && !after.has(WALKING_CHALLENGE_ROUTE[0].code)) {
         const restart = walkingChallengeTarget(afterSteps);
         if (restart) startNavigationTo(restart);
-        toast('차량 이동이 감지되어 광화문광장 출발점부터 다시 시작해요.');
+        toast(`차량 이동이 감지되어 ${WALKING_CHALLENGE_ROUTE[0].shortName} 출발점부터 다시 시작해요.`);
         return;
       }
       sfx.gold();

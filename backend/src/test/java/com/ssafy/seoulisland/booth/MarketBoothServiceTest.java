@@ -133,7 +133,8 @@ class MarketBoothServiceTest {
         assertThat(db.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='ACT1_C_EXPERIENCE'",
                 Integer.class, me.playerId())).isEqualTo(chapter == 2 ? 1 : 0);
 
-        for (double[] checkpoint : new double[][] {{1, -10.5}, {-47, -33.5}, {1, -24}, {57.6, -86.3}}) {
+        // 1101 #11: 서울 7개 스팟 시계방향 → 자동차 매장 길음점 (StoryProgressionService.WALKING_CHALLENGE 와 같은 자리)
+        for (double[] checkpoint : new double[][] {{101, -50}, {94.5, 25}, {74, 25}, {22.5, 29}, {-44.5, 18}, {-47, -32}, {1, -48}, {57.6, -86.3}}) {
             positions.put(me.playerId(), checkpoint[0], checkpoint[1]);
             progression.advanceWalkingChallenge(me.playerId());
         }

@@ -50,9 +50,14 @@ export function surfaceMultiplier(physics, surface) {
   return surface === 'plaza' ? (physics.plaza ?? 1) : surface === 'offroad' ? physics.offroad : 1;
 }
 
-export function carSpeedLimit(physics, { turbo = false, express = false, road = true, surface = road ? 'road' : 'offroad' } = {}) {
+// 1101 #11 등급 속도 (섬 주행 최고 속도 배율): 기본 차 = 걷기(6)보다 조금 빠르고(11 ≈ 1.8배) 커피(2배)보다 느림
+//  < 고급(2단계) < 희귀(스포츠카 · 쾌적하게 빠름) < F1 보상 (레이싱 모두 완료). F1 자동 최고속(운영자)은 따로
+export const GRADE_SPEED = Object.freeze({ COMMON: 1, PREMIUM: 1.3, RARE: 1.6, ELITE: 2.2 });
+export const gradeSpeed = (grade) => GRADE_SPEED[String(grade ?? '').toUpperCase()] ?? 1;
+
+export function carSpeedLimit(physics, { turbo = false, express = false, road = true, surface = road ? 'road' : 'offroad', grade = null } = {}) {
   const base = turbo ? physics.boostSpeed * CAR_TURBO_MULTIPLIER : physics.maxSpeed;
-  return base * (express ? EXPRESS_ROAD_MULTIPLIER : surfaceMultiplier(physics, surface));
+  return base * gradeSpeed(grade) * (express ? EXPRESS_ROAD_MULTIPLIER : surfaceMultiplier(physics, surface));
 }
 
 export function movementSteps(distance) {

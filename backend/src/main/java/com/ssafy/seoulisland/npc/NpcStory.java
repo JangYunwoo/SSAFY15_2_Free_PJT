@@ -226,11 +226,12 @@ final class NpcStory {
         put(m, 2, "FARM_HARVEST", "보리와 첫 수확", null, "농장섬 텃밭에서 다 자란 작물 수확하기");
         put(m, 2, "SELL_AT_BOOTH", "농부의마켓 판매", null, "수확한 작물을 농부의마켓 부스에 팔기");
         put(m, 2, "EARN_ACT1_INCOME", "첫 생활비 모으기", null, "배달 · 미니게임 · 낚시 · 농사 중 세 가지 이상으로 순수입 1,500냥 모으기");
-        put(m, 3, "WALKING_CHALLENGE", "두 발 레이스", null, "부릉부릉 자동차 매장까지 두 발로 달리기");
+        put(m, 3, "WALKING_CHALLENGE", "두 발 레이스", null, "서울 7개 스팟을 시계방향으로 돌아 자동차 매장 길음점까지 두 발로 달리기");
         put(m, 3, "GET_DRIVING_LICENSE", "장내기능시험", null, "도봉 운전면허시험장에서 합격하기");
         put(m, 3, "COMPLETE_FIRST_RACE", "첫 레이스", null, "도봉 레이싱 센터에서 카트 한 판 완주하기");
+        put(m, 3, "COMPLETE_ITEM_RACE", "아이템전", null, "도봉 레이싱 센터에서 아이템전 한 판 완주하기");
         put(m, 3, "SAVE_FOR_FIRST_CAR", "첫 차 저축", null, "첫 레이스 뒤 일거리로 순수입 2,000냥 모으기");
-        put(m, 3, "RECEIVE_FIRST_VEHICLE", "첫 차 마련", null, "부릉부릉 자동차 매장에서 첫 차를 받거나 차종을 직접 사기");
+        put(m, 3, "RECEIVE_FIRST_VEHICLE", "첫 차 마련", null, "차고 그리기에서 차를 만들어 냥을 내고 첫 차 사기");
         put(m, 4, "CONSULT_REALTOR", "몽실 집 상담", "서울 온 이유", "광화문 복덕방 몽실 사장과 상담하기");
         put(m, 4, "BUY_FIRST_HOME", "첫 집 마련", "서울 온 이유", "성북 동글스울 부동산에서 대출 100냥 이상 끼고 집 사기");
         put(m, 4, "REPAY_STORY_LOAN", "첫 대출 상환", "서울 온 이유", "은행에서 집 대출을 한 번 갚기");

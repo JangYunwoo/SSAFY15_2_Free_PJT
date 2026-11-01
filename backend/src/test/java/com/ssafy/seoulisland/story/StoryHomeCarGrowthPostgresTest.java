@@ -33,25 +33,14 @@ class StoryHomeCarGrowthPostgresTest {
     @Autowired LongGoalService longGoals;
     @Autowired TransactionTemplate tx;
 
+    // Value: protects=1101 #11 the first-car savings step was removed; parked savers move straight to buying a car; fails_when=a player stays stuck on SAVE_FOR_FIRST_CAR; why_new=chapter 3 reorder; seam=none; no_claim=prices
     @Test
-    void firstCarNeedsOwnIncomeAfterFirstRace() {
+    void parkedFirstCarSaverMovesToBuyingACar() {
         UUID p = player(0);
         park(p, 3, "SAVE_FOR_FIRST_CAR");
         complete(p, 2, "EARN_ACT1_INCOME", "3 hours");
         complete(p, 3, "COMPLETE_FIRST_RACE", "1 hour");
-        coins(p, "QUEST_REWARD", 5_000, "2 hours");      // 첫 레이스 전 → 안 셈
-        coins(p, "MAIN_STORY_REWARD", 5_000, "0 seconds"); // 지원금은 수입이 아니다
-        coins(p, "FISH_SALE", 1_999, "0 seconds");
-        var waiting = story.get(p);
-        assertThat(waiting.currentStep()).isEqualTo("SAVE_FOR_FIRST_CAR");
-        assertThat(waiting.stepProgress().current()).isEqualTo(1_999);
-        assertThat(waiting.stepProgress().target()).isEqualTo(2_000);
-
-        coins(p, "GAME_REWARD", 1, "0 seconds");
         assertThat(story.get(p).currentStep()).isEqualTo("RECEIVE_FIRST_VEHICLE");
-        story.get(p);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_step_completions WHERE player_id=? AND step_code='SAVE_FOR_FIRST_CAR'",
-                Integer.class, p)).isOne();
     }
 
     @Test
