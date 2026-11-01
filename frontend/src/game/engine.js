@@ -63,6 +63,8 @@ import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { ownedPropertyMapPlaces, mapPlacesWithOwnedHomes, drawOwnedPropertyMapMarkers } from './ownedPropertyMap.js';
 import {navigationControls,stopAutoOnEscape,setTutorialInputBlock} from './navigationControls.js';
 import { createNavigator, nearestWalkable, routeProgress, walkingStep, pickMapPlace, routeTo, clearSegment } from './navigation.js';
+import { createGuideCost } from './guideCost.js';
+import { nearDecorProp } from './collision.js';
 import { guideArrowLook, guideArriveRadius, insideGuideCircle, trimPathToCircle } from './guideStyle.js';
 import { buildDriveRoute, createCarNavigator, driveSeconds, routeOn, CAR_NAV } from './carNavigation.js';
 import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
@@ -88,7 +90,7 @@ import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
 import { storyApi } from '../api/storyApi.js';
 import { passportMapMarks, passportGuideLocked } from './passportMarks.js';
-import { GYEONGBOK_LAP_CHECKPOINTS, gyeongbokLapGuideCorners, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from './gyeongbokLap.js';
+import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapGuideCorners, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from './gyeongbokLap.js';
 import { storyProfile } from './storyReunion.js';
 import { createLicenseTestRun } from './licenseTestRun.js';
 import { walkingChallengeTarget, insideWalkingCheckpoint } from './walkingChallenge.js';
@@ -3148,6 +3150,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // ---------- 미니맵 (동그란 작은 지도 / M: 큰 지도) ----------
   const navigationCanWalk = (x, z) => world.canWalkUnder(x, z, 0.3); // 2호선 낮은 비탈 밑으로 길을 내지 않음
+  // 길 안내 화살표 경로: 선로 · 벽 옆 · 장식물 옆을 비싸게 + 지그재그 펴기 (guideCost.js · navigation.js smoothWalkingRoute)
+  const guideCost = createGuideCost({
+    canWalk: (x, z, rad) => world.canWalkUnder(x, z, rad),
+    isRail: (x, z) => {
+      const m = world.map, [tx, tz] = m.t(x, z);
+      if (!m.inb(tx, tz)) return false;
+      const k = m.i(tx, tz);
+      return !!(world.railStrip?.[k] || m.transport?.railReserve?.[k]);
+    },
+    nearDecor: (x, z) => nearDecorProp(world.cgrid, x, z, 0.5),
+  });
+  const guideRouteTo = (canWalk, from, to) => routeTo(canWalk, from, to, { cost: guideCost, smooth: true });
   let navigationDotsOwner = null;
   // 길 안내 화살표 · 도착 원 재질: 빛 · 노을 보정 · 안개 영향 없이 (밤 · 노을에도 보이게)
   const guideGlowMaterial = ({ color, opacity, side }) => {
@@ -3554,7 +3568,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   // 걷기 안내 도착 원: 걸어갈 수 있게 맞춘 목적지 둘레 (체크포인트는 그 반경)
   const walkGoal = (nav) => ({ x: nav.target.x, z: nav.target.z, r: guideArriveRadius('walk', nav.place.r) });
-  const walkGuide = createNavigator({ canWalk: navigationCanWalk, draw: (path) => drawNavigationDots(path, null, 'navigation', walkGuide.current ? walkGoal(walkGuide.current) : null), clear: clearNavigationDots });
+  const walkGuide = createNavigator({ canWalk: navigationCanWalk, route: guideRouteTo, draw: (path) => drawNavigationDots(path, null, 'navigation', walkGuide.current ? walkGoal(walkGuide.current) : null), clear: clearNavigationDots });
   // 배 위 물길 (boatRoute.js): 배 → 도착 선착장까지 물 위 반짝이는 꺾쇠
   const boatRoute = createBoatRouteGuide({ route: (from, to) => world.boatNav ? buildBoatRoute(world.boatNav, from, to) : null, draw: (path) => drawNavigationDots(path, BOAT_ROUTE_Y), clear: clearNavigationDots });
   function startBoatGuide(leg) {
@@ -4139,7 +4153,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (fullPath.length < 2) return false;
     drawNavigationDots(fullPath, null, 'main-story-gyeongbok-lap', { x: checkpoint.x, z: checkpoint.z, r: checkpoint.radius }); // 원 = 서버 체크 반경
-    toast('반짝이는 화살표를 따라 경복궁 바깥을 시계방향으로 걸어가세요.');
+    toast('반짝이는 화살표를 따라 경복궁 담장 바깥 잔디를 시계방향으로 걸어가세요.');
     return true;
   }
   function updateMainStoryJourney(dt) {
@@ -4159,8 +4173,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const now = performance.now();
     if (rangi && snapshot.currentStep === 'TOUR_GWANGHWAMUN') {
       if (!mainStoryTour.guideStaged) {
-        const waiting = guideSnap({ x: 2.4, z: -7.2 });
-        rangi.npc.walker.stage(waiting || { x: 2.4, z: -7.2 });
+        const waiting = guideSnap(GYEONGBOK_LAP_GUIDE_WAIT);
+        rangi.npc.walker.stage(waiting || GYEONGBOK_LAP_GUIDE_WAIT);
         mainStoryTour.guideStaged = true;
       }
     } else if (rangi && !mainStory.following()) {
