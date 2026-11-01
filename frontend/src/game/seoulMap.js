@@ -329,13 +329,14 @@ export class SeoulMap {
     this.each(x - rx - 1, x + rx + 1, z - rz - 1, z + rz + 1, (k, cx, cz) => {
       if (!onGangwonIsland(cx, cz) || this.tile[k] !== T.WATER || this.wk[k] !== WK.OUT) return;
       const edge = Math.hypot((cx - x) / rx, (cz - z) / rz);
-      this.tile[k] = edge > 0.85 ? T.SAND : T.GRASS;
+      this.tile[k] = T.SAND; // 잔디 없는 모래섬 (나무는 야자수만 · gangwonCasino.js gangwonPalms)
       this.wk[k] = WK.NONE;
       this.gu[k] = -1;
       // 중앙 카지노와 남쪽 선착장 사이에는 나무·꽃을 생성하지 않는다.
-      if (Math.abs(cx - x) < 14 && cz > z - 12 && cz < z + 19) {
+      //  카지노 앞 산책로 · 분수쇼 호수(gangwonFountainShow.js) · 호수 양옆 길 · 선착장 앞 도착 광장까지 한 장의 광장
+      if (Math.abs(cx - x) < 18 && cz > z - 12 && edge <= 0.95) {
         this.zone[k] = ZN.LANDMARK;
-        this.tile[k] = cz < z + 8 ? T.PLAZA : T.PATH;
+        this.tile[k] = T.PLAZA;
       }
     });
   }

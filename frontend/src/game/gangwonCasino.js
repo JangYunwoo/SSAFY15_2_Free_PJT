@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { GANGWON_ISLAND } from './seoulMap.js';
+import { GANGWON_ISLAND, onGangwonIsland } from './seoulMap.js';
 import { stylize } from './toon.js';
+import { buildGangwonFountainShow } from './gangwonFountainShow.js';
 
 const { x, z } = GANGWON_ISLAND;
 
@@ -45,8 +46,42 @@ export function buildGangwonCasino(world) {
   world.landmarkPins?.push({ name: '강원 아일랜드 카지노', x, z,
     a: { x, z, y: 11.5, hw: 11, hd: 8 } });
 
-  // 선착장에서 카지노 입구까지 걷는 길이 좁아지지 않도록 소품을 배치하지 않는다.
+  // 선착장 도착 광장 바로 앞 음악 분수쇼 호수 (길은 호수 양옆으로 돌아 카지노 앞 산책로로 이어짐)
+  buildGangwonFountainShow(world);
+  // 모래섬 둘레 야자수 (광장 · 카지노 · 앞으로 들어설 수영장(서) · 클럽(동) 자리는 비움)
+  for (const [px, pz, sc, ry] of gangwonPalms()) {
+    world.treeList.push({ x: px, z: pz, kind: 'palm', s: sc, ry });
+    world.addCollider({ type: 'c', x: px, z: pz, r: 0.35 * sc, decor: true });
+  }
+  // 걷는 길이 좁아지지 않도록 다른 소품은 배치하지 않는다.
   const marker = new THREE.PointLight('#e94d6b', 2.5, 8);
   marker.position.set(x, 3, z + 5.2);
   world.scene.add(marker);
+}
+
+// 야자수 자리 (순수 계산): 섬 둘레 두 겹 + 광장 양옆 줄 · 비우는 곳 — 가운데 광장(카지노 앞 · 분수 · 도착 광장),
+//  카지노 몸체 둘레, 수영장(서) · 클럽(동) 자리 (카지노와 같은 줄 x 214~244 · 266~296, z -112 ~ -84)
+export function gangwonPalms() {
+  const { rx, rz } = GANGWON_ISLAND, out = [];
+  const hash = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const free = (px, pz) => {
+    const dx = px - x, dz = pz - z;
+    if (!onGangwonIsland(px, pz) || Math.hypot(dx / rx, dz / rz) > 0.9) return false; // 물가 모래톱까지는 안 감
+    if (Math.abs(dx) < 19.5 && dz > -13.5) return false;                      // 가운데 광장
+    if (Math.abs(dx) < 12.5 && dz > -16 && dz < 6) return false;              // 카지노 몸체 둘레
+    if (Math.abs(dx) > 11 && Math.abs(dx) < 41 && dz > -19 && dz < 9) return false; // 수영장 · 클럽 자리
+    return out.every(([qx, qz]) => Math.hypot(qx - px, qz - pz) > 3.2);
+  };
+  let i = 0;
+  for (const [ring, n] of [[0.8, 46], [0.6, 34], [0.4, 22]]) for (let k = 0; k < n; k++, i++) {
+    const a = (k / n) * Math.PI * 2 + hash(i, 1) * 0.12, f = ring + (hash(i, 2) - 0.5) * 0.08;
+    const px = x + Math.cos(a) * rx * f, pz = z + Math.sin(a) * rz * f;
+    if (free(px, pz)) out.push([px, pz, 0.85 + hash(i, 3) * 0.35, hash(i, 4) * 6.28]);
+  }
+  // 광장 양옆 줄 (호수 양옆 길을 따라 늘어선 야자수 가로수)
+  for (let pz = z + 4; pz <= z + 31; pz += 4.5, i++) for (const sx of [-1, 1]) {
+    const px = x + sx * 20.5;
+    if (onGangwonIsland(px, pz) && Math.hypot((px - x) / rx, (pz - z) / rz) < 0.9) out.push([px, pz, 1.0 + hash(i, 5) * 0.15, hash(i, 6) * 6.28]);
+  }
+  return out;
 }

@@ -557,7 +557,7 @@ export class World {
     // 칸 모서리 4개(왼위 1, 오위 2, 오아래 4, 왼아래 8) → 경계가 지나는 변 쌍 (T 위 · R 오른쪽 · B 아래 · L 왼쪽)
     const CASES = [[], ['LT'], ['TR'], ['LR'], ['RB'], ['LT', 'RB'], ['TB'], ['LB'], ['BL'], ['BT'], ['TR', 'BL'], ['BR'], ['RL'], ['RT'], ['TL'], []];
     const MID = { T: [0.5, 0], R: [1, 0.5], B: [0.5, 1], L: [0, 0.5] };
-    const C = { grass: soft('#5aa83c'), grassDk: soft('#468f30'), dirt: soft('#dfa96e'), dirtDk: soft('#b27646') };
+    const C = { grass: soft('#5aa83c'), grassDk: soft('#468f30'), dirt: soft('#dfa96e'), dirtDk: soft('#b27646'), sand: soft('#f3cf7f'), sandDk: soft('#dcb366') };
     // 띠: [높이, 물 쪽으로 튀어나온 정도, 색]
     const BANDS = [[[-0.004, -0.2, C.grass], [-0.004, 0.05, C.grass]], [[0.0, 0.05, C.grass], [-0.08, 0.035, C.grassDk]], [[-0.07, 0.0, C.dirt], [-0.66, -0.01, C.dirtDk]]];
     // 1) 경계 조각 모으기: [ax, az, bx, bz] (a→b 순서는 앞면이 물 쪽을 보게 맞춤) + 끝점마다 물 쪽 방향을 더해 둠
@@ -582,6 +582,7 @@ export class World {
     const shadeAt = (x, z) => 0.93 + 0.07 * Math.sin(x * 1.7 + z * 0.9) + 0.04 * Math.sin(x * 5.3 - z * 4.1); // 흙 결 (자리마다 조금씩 다른 밝기)
     for (const [ax, az, bx, bz] of segs) {
       const [anx, anz] = dirAt(ax, az), [bnx, bnz] = dirAt(bx, bz), ka = shadeAt(ax, az), kb = shadeAt(bx, bz);
+      const beach = onGangwonIsland(ax - anx * 0.8, az - anz * 0.8); // 강원 아일랜드 모래섬: 물가 덮개도 잔디 대신 모래 (경계 점은 물 쪽에 걸치므로 땅 쪽으로 한 걸음)
       for (const [[y0, o0, c0], [y1, o1, c1]] of BANDS) {
         const up = y0 === y1;
         // 위 a, 위 b, 아래 a, 아래 b → (위 a, 위 b, 아래 a) · (위 b, 아래 b, 아래 a): 앞면이 물 쪽
@@ -591,7 +592,7 @@ export class World {
           const [x, y, z, cc, nx, nz, k] = v[i];
           pos.push(x, y, z);
           if (up) nor.push(0, 1, 0); else nor.push(nx, 0, nz); // 덮개는 위를 봄
-          c.copy(cc).multiplyScalar(k); col.push(c.r, c.g, c.b);
+          c.copy(beach ? (cc === C.grass ? C.sand : cc === C.grassDk ? C.sandDk : cc) : cc).multiplyScalar(k); col.push(c.r, c.g, c.b);
         }
       }
     }
@@ -630,6 +631,7 @@ export class World {
     const byHanDeck = (x, z) => [-1, 0, 1].some((dz) => [-1, 0, 1].some((dx) => { const [tx, tz] = m.t(x + dx, z + dz); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] === T.BRIDGE && m.bkind[m.i(tx, tz)] === 1; }));
     this.treeList = this.treeList.filter((t) => {
       if (byHanDeck(t.x, t.z)) { gone.add(`${t.x},${t.z}`); return false; }
+      if (onGangwonIsland(t.x, t.z)) { if (t.kind === 'palm') return true; gone.add(`${t.x},${t.z}`); return false; } // 강원 아일랜드 모래섬은 야자수만
       // 차도 위 나무도 치움 (랜드마크가 부지 안에 직접 심는 나무가 다리 진입로·차도에 걸릴 때: 서울숲)
       //  garden: 정원에 자리를 정해 심은 나무 (뚝섬 생울타리 안) — 판정 칸이 아니라 그린 차도 경계로만 봄 (곡선 차도 판정 칸이 울타리 뒤까지 들어옴) · 표지판 둘레 비움도 건너뜀 (뚝섬 선착장 표지판이 옆 정원 칸에 걸림)
       if ((t.garden || !clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r)) && (t.garden || !nearRoadTile(this.map, t.x, t.z, TREE_ROAD_CLEAR)) && this.roadEdge(t.x, t.z) >= TREE_EDGE_CLEAR && !onCourse(t.x, t.z, TREE_ROAD_CLEAR)) return true;
