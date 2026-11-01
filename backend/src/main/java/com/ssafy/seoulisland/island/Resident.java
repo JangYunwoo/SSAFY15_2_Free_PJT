@@ -80,6 +80,28 @@ final class Resident {
     volatile Resident[] ridersSnapshot = NO_RIDERS;
     static final Resident[] NO_RIDERS = new Resident[0];
 
+    /**
+     * 운전 바꾸기 (car-ride-along.md 2단계 · 14번 T2): 남의 차를 운전 중이면 그 주인 (이때 {@link #vehicle} = 주인 카드,
+     * 차 자리 carX · carZ = 주인 차). 주인이 그 차에 같이 타 있을 때만 생긴다 (주인 없는 대여 없음). 아니면 null
+     */
+    Resident lentBy;
+    /** 넘겨받기 전 내 카드 · 내 차 · 그린 탈것 (돌려줄 때 그대로 복원) */
+    IslandVehicles.Card ownVehicle;
+    SavedCar ownCar;
+    com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService.Shared ownDrawn;
+    /** hello 의 swap:true — 운전 바꾸기 메시지(ride.car · ride.own)를 아는 화면. 예전 화면은 운전을 넘기거나 넘겨받지 않음 */
+    boolean swaps;
+    /**
+     * 운전대가 막 넘어옴 (swap · returnCar): 화면이 ride.car · ride.own 을 받기 전에 보낸 move(동승 중 · 차 없음)가 늦게 와도
+     * 서버 차를 지우지 않게, 이 시각부터 {@link IslandRides#HANDOFF_MS} 동안은 넘어온 상태와 맞는 move 부터 받는다
+     */
+    long handoffAt;
+    /** handoffAt 동안 기다리는 화면 상태 ({@link IslandRides#HANDOFF_DRIVE} · PARK · WALK), 0 = 없음 */
+    int handoff;
+
+    /** 넘겨받기 전 내 차 자리 */
+    record SavedCar(boolean on, double x, double z, double h) {}
+
     /** 위치가 바뀌어서 다음 틱에 다른 사람들에게 보내야 함 */
     volatile boolean dirty;
 

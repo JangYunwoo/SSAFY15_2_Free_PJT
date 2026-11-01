@@ -24,7 +24,8 @@
 //   resume    (A 세워 둠) B 소켓을 5 · 15 · 25초 끊었다가 resume:true 로 → 같은 번호 · 같은 좌석(≤20초) / 정리(>20초).
 //             화면 흉내(RideView)는 frontend 와 같이 3초 넘게 못 붙으면 reset 으로 화면만 내림
 //   seat-race (A 세워 둠) D~G 4명이 같은 운전자에게 동시에 요청 → A 자동 수락. busy 면 3.2초 뒤 다시 (최대 6번)
-//   swap      T2(운전자 교체) 뒤에 채움 — 지금은 건너뜀으로 기록
+//   swap      (14번 T2) A 원 운전 · B 동승 → --swaps(3)번: B swap.ask(A 자동 수락) → --swap-seconds(10)초 → A swap.back → 10초.
+//             운전대 넘어가는 시간 · 차 두 대 · 0대(A 차를 아무도 안 모는 state 프레임)
 //   전 구간: 좌석 불일치(서버 vs 각 화면, 1초 넘게) · 중복 탑승 · 차 두 대 (심판이 본 ride · state)
 //  basic 은 합격 못 하면 종료 코드 1. 동승 시나리오도 판정 실패면 1 (--no-fail 이면 0 · 기준값 측정용).
 //  봇은 회원(가입 · 로그인 · 서로 친구). 운영에서 돌릴 때는 --bot-prefix 로 고정 아이디(정리 SQL 이 잡는 ec2 로 시작)
@@ -34,7 +35,7 @@ import { join } from 'node:path';
 import { KIND_RIDE_CAR, PROTO_V2, PROTO_V3, StateTable, decodeRideCar, encodeMove, wrapTs } from '../../frontend/src/game/netWire.js';
 import {
   LOST_NOTICE_MS, RideView, TELEPORT_CAR, circleLags, countRubberBands, countTeleports, duplicateBoarding, judge, percentile,
-  reconnectSummary, replayRider, replayTick, seatMismatches, speedCv, twoCars,
+  reconnectSummary, replayRider, replayTick, seatMismatches, speedCv, twoCars, zeroCars,
 } from './sync-metrics.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => {
@@ -50,6 +51,7 @@ const HELLO_V = PROTO === 'v3' ? PROTO_V3 : PROTO === 'v2' ? PROTO_V2 : undefine
 const CAR_SECONDS = Number(args['car-seconds'] ?? 15);
 const SECONDS = Number(args.seconds ?? 20);
 const RIDE_SECONDS = Number(args['ride-seconds'] ?? 40);
+const SWAPS = Number(args.swaps ?? 3), SWAP_SECONDS = Number(args['swap-seconds'] ?? 10);
 const CUTS = String(args.cuts ?? '5000,15000,25000').split(',').map(Number).filter((n) => n > 0);
 const BASELINE_CV = args['baseline-cv'] && args['baseline-cv'] !== 'true' ? Number(args['baseline-cv']) : null;
 const LABEL = args.label && args.label !== 'true' ? args.label : `${PROTO}`;
@@ -103,7 +105,8 @@ function open(u, { x, z, resume = false, onMsg, url = WS }) {
     ws.binaryType = 'arraybuffer';
     const s = { ws, you: null, binary: false, ts: false, closed: false, table: new StateTable() };
     const timer = setTimeout(() => reject(new Error('welcome 이 5초 안에 안 옴')), 5000);
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name: u.name, look: {}, x, z, v: HELLO_V, resume: resume || undefined }));
+    // swap: 운전 바꾸기(ride.car · ride.own)를 아는 화면 (14번 T2 — 브라우저 net.js 와 같음)
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name: u.name, look: {}, x, z, v: HELLO_V, resume: resume || undefined, swap: true }));
     ws.onmessage = (e) => {
       const at = now();
       if (typeof e.data !== 'string') {
@@ -301,15 +304,18 @@ async function rideFamily(list) {
   const rideSnaps = [], residentSnaps = [];
   const truth = (id) => { if (!refOf.has(id)) refOf.set(id, new RideView(id)); return refOf.get(id); };
   const driverOf = (id) => { for (const c of refRide.cars()) if (c.riders.includes(id)) return c.driver; return null; };
+  const ownerOf = new Map();                        // 운전자 id → 그 차 주인 (ride.owner, 14번 T2 — 운전을 넘겨받으면 주인)
   const ref = await open(users.r, {
     x: CX, z: CZ - 3, url: DIRECT_WS,
     onMsg: (m, at, s) => {
       if (m.t === 'ride') {
         refRide.receive(m, at);
+        ownerOf.set(m.driver, m.owner ?? m.driver);
         for (const v of refOf.values()) v.receive(m, at);
         rideSnaps.push({ t: at, cars: refRide.cars().map((c) => ({ ...c, seats: m.driver === c.driver ? m.seats : undefined })) });
       } else if (m.t === 'state') {
-        const residents = [...s.table.bySid.values()].map((p) => ({ id: p.id, driving: !!(p.car && p.car.d), carOwner: driverOf(p.id) ?? p.id }));
+        // 차 주인 기준 (운전을 넘겨받은 사람도 주인 차) → 한 차를 둘이 몰면 차 두 대, 아무도 안 몰면 0대
+        const residents = [...s.table.bySid.values()].map((p) => ({ id: p.id, driving: !!(p.car && p.car.d), carOwner: ownerOf.get(p.id) ?? driverOf(p.id) ?? p.id }));
         residentSnaps.push({ t: at, residents });
       }
     },
@@ -327,6 +333,8 @@ async function rideFamily(list) {
         if (m.t === 'ride') bot.view?.receive(m, at);
         else if (m.t === 'welcome') bot.view?.welcome(m, at); // 14번 T3: 다시 붙으면 welcome.ride 로 화면 동승을 맞춤
         else if (m.t === 'ride.denied') bot.denied.push({ at, reason: m.reason });
+        else if (m.t === 'ride.car') { bot.carAt = at; if (!m.park) drive.tag = tag; } // 14번 T2: 운전대가 이 봇에게 → 이 봇이 차를 몬다
+        else if (m.t === 'ride.own') bot.ownAt = at;
         bot.onMsg?.(m, at, s);
       },
     });
@@ -336,7 +344,7 @@ async function rideFamily(list) {
   }
 
   // ---- A 운전: 0.1초마다. park = P0 에 세워 둠(운전 중) · circle = 반지름 40m 원 25m/s ----
-  const drive = { mode: 'park', t0: 0 };
+  const drive = { mode: 'park', t0: 0, tag: 'a' }; // tag: 지금 차를 모는 봇 (운전 바꾸기면 B)
   const carNow = () => {
     if (drive.mode === 'park') return { ...P0 };
     const th = (now() - drive.t0) * W;
@@ -349,7 +357,8 @@ async function rideFamily(list) {
   const driveIv = setInterval(() => {
     const c = carNow();
     const x = +c.x.toFixed(2), z = +c.z.toFixed(2), h = +c.h.toFixed(3);
-    sendMove(A.s, { x, y: 0, z, yaw: h, a: 'sit', car: { x, z, h, d: true } }, A.st);
+    const d = bots[drive.tag] ?? A;
+    sendMove(d.s, { x, y: 0, z, yaw: h, a: 'sit', car: { x, z, h, d: true } }, d.st);
   }, 100);
 
   // ---- B 동승 · C 구경 ----
@@ -472,8 +481,38 @@ async function rideFamily(list) {
     for (const b of racers) await unboard(b);
   }
 
-  // ---------- swap (T2 뒤) ----------
-  if (list.includes('swap')) metrics.swap = { skipped: true, reason: 'T2(운전자 교체 swap.ask/back) 미구현 — T2 머지 뒤 10초마다 A↔B 교체로 채움' };
+  // ---------- swap (14번 T2): A 가 운전 · B 동승 → 10초마다 B 가 운전 바꿔 달라고(A 자동 수락) ↔ A 가 돌려받기 ----------
+  if (list.includes('swap')) {
+    const pre = await ensureRiding(B);
+    drive.t0 = now(); drive.mode = 'circle';
+    await sleep(1000);
+    const from = now(), rows = [];
+    const waitTag = async (tag, since) => { while (now() - since < 4000 && drive.tag !== tag) await sleep(20); return drive.tag === tag; };
+    for (let k = 0; k < SWAPS; k++) {
+      let t = now(), seen = B.denied.length;
+      B.carAt = null; A.carAt = null;
+      B.s.ws.send(JSON.stringify({ t: 'swap.ask' }));
+      let ok = await waitTag('b', t);
+      rows.push({ kind: 'swap', ok, ms: Math.round((B.carAt ?? now()) - t), denied: B.denied.slice(seen).map((d) => d.reason).join('|') });
+      await sleep(SWAP_SECONDS * 1000);
+      t = now(); seen = A.denied.length; A.carAt = null;
+      A.s.ws.send(JSON.stringify({ t: 'swap.back' }));
+      ok = await waitTag('a', t);
+      rows.push({ kind: 'back', ok, ms: Math.round((A.carAt ?? now()) - t), denied: A.denied.slice(seen).map((d) => d.reason).join('|') });
+      await sleep(SWAP_SECONDS * 1000);
+    }
+    const to = now();
+    const window = residentSnaps.filter((s) => s.t >= from && s.t <= to);
+    const okRows = rows.filter((r) => r.ok);
+    metrics.swap = {
+      handoffs: rows.length, ok: okRows.length, preBoard: pre.ok,
+      handoffMsP50: r3(percentile(okRows.map((r) => r.ms), 0.5)), handoffMsMax: okRows.length ? Math.max(...okRows.map((r) => r.ms)) : null,
+      frames: window.length, twoCars: twoCars(window).count, zeroCars: zeroCars(window, A.id).count, rows,
+    };
+    raw('swap', ['kind', 'ok', 'ms', 'denied'], rows.map((r) => [r.kind, r.ok, r.ms, r.denied]));
+    drive.mode = 'park';
+    await sleep(1500);
+  }
 
   const runTo = now();
   // ---- 전 구간: 좌석 불일치 · 중복 탑승 · 차 두 대 ----

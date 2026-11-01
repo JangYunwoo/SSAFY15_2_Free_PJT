@@ -269,3 +269,112 @@ test('운전자 끊김 ride.hold: 멈춤 표시 → in:0 이면 풀림, 내 차 
   assert.equal(ride.receive({ t: 'ride', driver: 'd1', riders: [] }, 'me', nameOf), 'off'); // 유예가 끝나 서버가 모두 내림
   assert.equal(ride.hold, null);
 });
+
+// ---------- 운전 바꾸기 (14번 T2) ----------
+const names = (id) => ({ o: '철수', f: '영희', g: '민수' }[id] ?? '친구');
+
+test('운전 바꾸기: 주인 차 동승자 R → swap.ask, 빌린 차 · 옛 서버(owner 없음)에서는 안 보냄, 거절 사유는 운전 바꾸기 말로', () => {
+  const sent = [];
+  const ride = new RideAlong({ net: { send: (m) => sent.push(m) } });
+  ride.receive({ t: 'ride', driver: 'o', riders: ['f'], seats: { f: 1 }, owner: 'o' }, 'f', names);
+  assert.ok(ride.canSwap);
+  assert.equal(ui.get().carRide.canSwap, true);
+  assert.equal(ride.swap(), 'ask');
+  assert.deepEqual(sent, [{ t: 'swap.ask' }]);
+  assert.equal(ride.swap(), null); // 기다리는 동안 또 안 보냄
+  assert.equal(sent.length, 1);
+  ride.receive({ t: 'ride.denied', reason: 'drawn' }, 'f', names);
+  assert.equal(ride.swapping, false);
+  assert.equal(deniedText('drawn', '철수', true), '그린 탈것은 운전을 넘길 수 없어요');
+  assert.equal(deniedText('not-owner'), '주인이 운전하는 차에서만 운전을 바꿀 수 있어요');
+
+  const old = new RideAlong({ net: { send: (m) => sent.push(m) } });
+  old.receive({ t: 'ride', driver: 'o', riders: ['f'], seats: { f: 1 } }, 'f', names); // 옛 서버: owner 칸 없음 → 운전자 = 주인으로 봄
+  assert.ok(old.canSwap);
+  const lentCar = new RideAlong({ net: { send: (m) => sent.push(m) } });
+  lentCar.receive({ t: 'ride', driver: 'f', riders: ['o', 'g'], seats: { o: 1, g: 2 }, owner: 'o' }, 'g', names); // 빌린 차의 동승자
+  assert.ok(!lentCar.canSwap && !lentCar.canBack);
+  const before = sent.length;
+  assert.equal(lentCar.swap(), null);
+  assert.equal(sent.length, before);
+});
+
+test('넘겨받는 사람: ride.car → 빌린 차 운전(car), 다음 내 차 알림은 조용히 · 모두 내려 주기 · ride.leave 안 보냄 → ride.own 으로 내 차', () => {
+  const sent = [];
+  const ride = new RideAlong({ net: { send: (m) => sent.push(m) } });
+  ride.receive({ t: 'ride', driver: 'o', riders: ['f', 'g'], seats: { f: 1, g: 2 }, owner: 'o' }, 'f', names);
+  ride.swap();
+  sent.length = 0;
+  assert.equal(ride.receive({ t: 'ride.car', v: { id: 'car1' }, x: 10, z: 5, h: 0, park: false }, 'f', names), 'car');
+  assert.ok(!ride.riding);
+  assert.deepEqual(ride.lent, { owner: 'o', name: '철수' });
+  ride.setDriving(true); // engine enterCar
+  ride.receive({ t: 'ride', driver: 'f', riders: ['o', 'g'], seats: { o: 1, g: 2 }, owner: 'o' }, 'f', names);
+  ride.receive({ t: 'ride', driver: 'o', riders: [], seats: {}, owner: 'o' }, 'f', names);
+  assert.deepEqual(ride.riders, ['o', 'g']);
+  assert.equal(ui.get().carRide.lent, '철수');
+  ride.leave(); // 빌린 차: 모두 내려 주기 없음
+  ride.receive({ t: 'ride.req', req: 'q9', from: 'z', name: '누구', ttl: 15 }, 'f', names); // 빌린 차엔 새로 안 태움 → 바로 거절
+  assert.deepEqual(sent, [{ t: 'ride.answer', req: 'q9', ok: false }]);
+  ride.setDriving(false); // 차에서 내림 (engine leaveCar): ride.leave 는 안 보냄 — 서버가 내린 move 로 주인 차를 세움
+  assert.equal(sent.length, 1);
+  assert.equal(ride.receive({ t: 'ride.own', v: null, car: null }, 'f', names), 'own');
+  assert.equal(ride.lent, null);
+  assert.equal(ui.get().carRide, null);
+});
+
+test('주인: 수락하면 내 차 동승자가 됨(handed) → R 은 돌려받기(swap.back) → ride.car 로 이어서 운전, 동승자 알림은 조용히', () => {
+  const sent = [];
+  const ride = new RideAlong({ net: { send: (m) => sent.push(m) } });
+  ride.setDriving(true);
+  ride.receive({ t: 'ride', driver: 'o', riders: ['f'], seats: { f: 1 }, owner: 'o' }, 'o', names);
+  ride.receive({ t: 'ride.req', req: 'q1', kind: 'swap', from: 'f', name: '영희', ttl: 15 }, 'o', names);
+  assert.equal(ui.get().carRide.req.kind, 'swap');
+  ride.answer(true);
+  sent.length = 0;
+  assert.equal(ride.receive({ t: 'ride', driver: 'f', riders: ['o'], seats: { o: 1 }, owner: 'o' }, 'o', names), 'handed');
+  assert.ok(ride.riding && !ride.driving);
+  ride.receive({ t: 'ride', driver: 'o', riders: [], seats: {}, owner: 'o' }, 'o', names);
+  assert.deepEqual(sent, [], '내 차를 넘긴 뒤 옛 운전자 알림에 ride.leave 를 보내지 않음');
+  assert.ok(ride.canBack && !ride.canSwap);
+  assert.equal(ui.get().carRide.canBack, true);
+  assert.equal(ride.swap(), 'back');
+  assert.deepEqual(sent, [{ t: 'swap.back' }]);
+  assert.equal(ride.receive({ t: 'ride.car', v: null, x: 1, z: 2, h: 0, park: false }, 'o', names), 'car');
+  assert.equal(ride.lent, null, '내 차를 돌려받음 (빌린 차 아님)');
+  ride.setDriving(true);
+  ride.receive({ t: 'ride', driver: 'o', riders: ['f'], seats: { f: 1 }, owner: 'o' }, 'o', names);
+  assert.deepEqual(ride.riders, ['f']);
+  assert.equal(ride.receive({ t: 'ride', driver: 'f', riders: [], seats: {}, owner: 'f' }, 'o', names), null);
+});
+
+test('넘겨받아 운전하다 끊김 → welcome.ride=null 이면 빌린 차를 내려놓음(own) · 확인 대기 시간 초과도 own', () => {
+  const sent = [];
+  const ride = new RideAlong({ net: { send: (m) => sent.push(m) } });
+  ride.receive({ t: 'ride', driver: 'o', riders: ['f'], seats: { f: 1 }, owner: 'o' }, 'f', names);
+  ride.receive({ t: 'ride.car', v: null, x: 0, z: 0, h: 0, park: false }, 'f', names);
+  ride.setDriving(true);
+  ride.receive({ t: 'ride', driver: 'f', riders: ['o'], seats: { o: 1 }, owner: 'o' }, 'f', names);
+  ride.suspend(0);
+  assert.ok(ride.waiting);
+  assert.equal(ride.restore(null, 'f', names), 'own');
+  assert.equal(ride.lent, null);
+  assert.deepEqual(sent, [], '서버는 이미 주인에게 돌려줌 → ride.leave 안 보냄');
+
+  const late = new RideAlong({ net: { send: () => {} } });
+  late.receive({ t: 'ride', driver: 'o', riders: ['f'], seats: { f: 1 }, owner: 'o' }, 'f', names);
+  late.receive({ t: 'ride.car', v: null, x: 0, z: 0, h: 0, park: false }, 'f', names);
+  late.setDriving(true);
+  late.receive({ t: 'ride', driver: 'f', riders: ['o'], seats: { o: 1 }, owner: 'o' }, 'f', names);
+  late.suspend(0);
+  assert.equal(late.tick(30_000), 'own');
+});
+
+test('다른 동승자: 운전대가 바뀌어도 같은 좌석으로 그대로 (on 이지만 내리지 않음)', () => {
+  const ride = new RideAlong({ net: { send: () => {} } });
+  ride.receive({ t: 'ride', driver: 'o', riders: ['f', 'g'], seats: { f: 1, g: 2 }, owner: 'o' }, 'g', names);
+  assert.equal(ride.receive({ t: 'ride', driver: 'f', riders: ['o', 'g'], seats: { o: 1, g: 2 }, owner: 'o' }, 'g', names), 'on');
+  assert.equal(ride.receive({ t: 'ride', driver: 'o', riders: [], seats: {}, owner: 'o' }, 'g', names), null);
+  assert.equal(ride.driver, 'f');
+  assert.equal(ride.seat, 2);
+});

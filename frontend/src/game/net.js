@@ -136,7 +136,8 @@ export class IslandNet {
     ws.onopen = () => {
       this.last = ''; this.v2 = false; this.v3 = false; this.sentPl = null;
       // resume: 이 탭에서 들어와 있다가 다시 붙음 → 서버가 같은 번호로 조용히 이어 붙임 (옛 서버는 모르는 필드라 무시)
-      this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), resume: this.wasIn || undefined, v: wantV2() ? PROTO_V3 : undefined, ...this.hello() });
+      // swap: 운전 바꾸기(ride.car · ride.own)를 아는 화면 (14번 T2, 옛 서버는 무시)
+      this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), resume: this.wasIn || undefined, v: wantV2() ? PROTO_V3 : undefined, swap: true, ...this.hello() });
       if (this.hidden) this.send({ t: 'away', on: true });
     };
     ws.onmessage = (e) => {
@@ -293,7 +294,7 @@ export class IslandNet {
       case 'friend': this.on.friend?.(m); break; // 친구 신청 · 수락 · 끊기 (나에게만)
       case 'dm': this.on.dm?.(m); break;         // 1:1 메시지 (나에게만)
       case 'mail': this.on.mail?.(m); break;     // 📱 메일 (나에게만)
-      case 'ride': case 'ride.req': case 'ride.req.gone': case 'ride.denied': case 'ride.hold': this.on.ride?.(m); break; // 🚗 같이 타기
+      case 'ride': case 'ride.req': case 'ride.req.gone': case 'ride.denied': case 'ride.hold': case 'ride.car': case 'ride.own': this.on.ride?.(m); break; // 🚗 같이 타기 · 운전 바꾸기
       case 'chat': {
         this.chat = mergeChat(this.chat, [this.chatLine(m, false)], CHAT_KEEP); // 같은 messageId 는 한 번만 · 서버 시각 순
         ui.set({ chat: this.chat });

@@ -299,8 +299,75 @@ class IslandForgeryTest {
         assertThat(ride.path("seats").path(rider.id).asInt()).isEqualTo(1);
     }
 
+    /** 운전 바꾸기를 아는 화면 (hello swap:true, 14번 T2) */
+    Member swapper(double x, double z) {
+        return new Member(x, z, 1, new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "s" + seq), Map.of("swap", true));
+    }
+
     @Test
-    @DisplayName("F13 동승 중 장소를 가게로 바꾸면 내림 · 좌석 반환 (다음 사람이 그 좌석 번호를 받음)")
+    @DisplayName("F3 남의 차 운전석: swap 수락 없이 swap.back · 걷는 사람 · 운전자 · 빌린 차 동승자 · 넘겨받은 사람의 swap.ask/back → not-owner, 상태 그대로")
+    void F3_운전석_위조() {
+        Member owner = swapper(10, 10);
+        Member rider = swapper(12, 10);
+        Member other = swapper(11, 11);
+        Member walker = swapper(13, 10);
+        owner.drive(10, 10, 100);
+        ticks(1);
+        board(rider, owner);
+        board(other, owner);
+
+        owner.got.clear();
+        // 바꾼 적 없는데 swap.back (동승자 · 주인 둘 다)
+        rider.send(Map.of("t", "swap.back"));
+        assertThat(rider.last("ride.denied").path("reason").stringValue()).isEqualTo("not-owner");
+        owner.send(Map.of("t", "swap.back"));
+        assertThat(owner.last("ride.denied").path("reason").stringValue()).isEqualTo("not-owner");
+        // 타지 않은 사람 · 운전자 자신의 swap.ask
+        walker.send(Map.of("t", "swap.ask"));
+        assertThat(walker.last("ride.denied").path("reason").stringValue()).isEqualTo("not-owner");
+        owner.send(Map.of("t", "swap.ask"));
+        assertThat(owner.last("ride.denied").path("reason").stringValue()).isEqualTo("not-owner");
+        assertThat(owner.last("ride.req")).as("주인에게 간 요청 없음").isNull();
+        assertThat(rider.count("ride.car") + owner.count("ride.car") + walker.count("ride.car")).isZero();
+
+        // 진짜 swap 뒤: 빌린 차의 다른 동승자 swap.ask · 넘겨받은 사람 swap.ask/back · 다른 동승자 swap.back
+        rider.send(Map.of("t", "swap.ask"));
+        owner.send(Map.of("t", "ride.answer", "req", owner.last("ride.req").path("req").stringValue(), "ok", true));
+        assertThat(rider.last("ride.car")).isNotNull();
+        other.got.clear();
+        rider.got.clear();
+        other.send(Map.of("t", "swap.ask"));
+        assertThat(other.last("ride.denied").path("reason").stringValue()).as("빌린 차는 다시 못 바꿈").isEqualTo("not-owner");
+        other.send(Map.of("t", "swap.back"));
+        assertThat(other.last("ride.denied").path("reason").stringValue()).isEqualTo("not-owner");
+        rider.send(Map.of("t", "swap.back"));
+        assertThat(rider.last("ride.denied").path("reason").stringValue()).as("넘겨받은 사람은 돌려받기를 못 씀").isEqualTo("not-owner");
+        rider.send(Map.of("t", "swap.ask"));
+        assertThat(rider.last("ride.denied").path("reason").stringValue()).isEqualTo("not-owner");
+        assertThat(rider.count("ride.own")).as("상태 그대로 (넘겨받은 사람이 운전)").isZero();
+        assertThat(other.count("ride")).isZero();
+    }
+
+    @Test
+    @DisplayName("F3 재전송: 같은 swap 수락 두 번 → 한 번만 바뀜 · 주인이 아닌 사람이 그 req 로 수락 → 무시")
+    void F3_swap_재전송() {
+        Member owner = swapper(10, 10);
+        Member rider = swapper(12, 10);
+        owner.drive(10, 10, 100);
+        ticks(1);
+        board(rider, owner);
+        owner.got.clear();
+        rider.send(Map.of("t", "swap.ask"));
+        String req = owner.last("ride.req").path("req").stringValue();
+        owner.send(Map.of("t", "ride.answer", "req", req, "ok", true));
+        owner.send(Map.of("t", "ride.answer", "req", req, "ok", true));
+        assertThat(rider.count("ride.car")).isEqualTo(1);
+        assertThat(owner.count("ride")).as("새 운전자 · 옛 운전자 알림 한 쌍만").isEqualTo(2);
+        // 남이 그 req 로 수락 (요청 받은 주인이 아님) → 무시
+        rider.send(Map.of("t", "ride.answer", "req", req, "ok", true));
+        assertThat(rider.count("ride.car")).isEqualTo(1);
+    }
+
     void F13_장소_위조() {
         Member driver = new Member(10, 10, 1);
         Member first = new Member(12, 10, 1);

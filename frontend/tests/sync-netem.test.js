@@ -8,7 +8,7 @@ import {
 import { acceptKey, encodeFrame, frameReader, startNetemProxy } from '../../tools/perf/netem-proxy.mjs';
 import {
   RideView, WAITING, circleLags, countRubberBands, countTeleports, duplicateBoarding, judge, percentile, reconnectSummary,
-  replayRider, replayTick, seatMismatches, speedCv, twoCars,
+  replayRider, replayTick, seatMismatches, speedCv, twoCars, zeroCars,
 } from '../../tools/perf/sync-metrics.mjs';
 
 const RULE = { delay: 80, jitter: 40, loss: 0.02, reorder: 0.05, dup: 0.02, burst: parseBurst('3000@20s') };
@@ -318,4 +318,21 @@ test('판정: T7 표 기준 · 기준 CV ×1.5 · 안 돌린 시나리오 줄은
   assert.equal(judge({ ...good, reconnect: { ok: 1, total: 3 } }).pass, false);
   assert.equal(judge({ ...good, rider: { ...good.rider, lagP95: 200 } }).pass, false);
   assert.deepEqual(judge({ seatMismatch: 0 }).rows.map((r) => r.name), ['좌석 불일치']);
+});
+
+test('운전 바꾸기 (14번 T2): 차 0대 = 그 주인 차를 아무도 안 모는 프레임 · 넘겨받은 사람도 주인 차로 셈 · judge 줄', () => {
+  const snaps = [
+    { t: 1, residents: [{ id: 'a', driving: true, carOwner: 'a' }, { id: 'b', driving: false, carOwner: 'a' }] },
+    { t: 2, residents: [{ id: 'a', driving: false, carOwner: 'b' }, { id: 'b', driving: true, carOwner: 'a' }] }, // b 가 a 차를 몬다
+    { t: 3, residents: [{ id: 'a', driving: false, carOwner: 'b' }, { id: 'b', driving: false, carOwner: 'b' }] }, // 아무도 안 몬다
+    { t: 4, residents: [{ id: 'a', driving: true, carOwner: 'a' }, { id: 'b', driving: true, carOwner: 'a' }] }, // 둘이 같은 차
+  ];
+  assert.equal(zeroCars(snaps, 'a').count, 1);
+  assert.equal(twoCars(snaps).count, 1);
+  const ok = judge({ swap: { handoffs: 6, ok: 6, zeroCars: 0 } });
+  assert.ok(ok.pass);
+  assert.deepEqual(ok.rows.map((r) => r.name), ['운전 바꾸기 성공', '차 0대 (운전 바꾸기 중)']);
+  assert.equal(judge({ swap: { handoffs: 6, ok: 5, zeroCars: 0 } }).pass, false);
+  assert.equal(judge({ swap: { handoffs: 6, ok: 6, zeroCars: 2 } }).pass, false);
+  assert.equal(judge({ swap: { skipped: true } }).rows.length, 0);
 });

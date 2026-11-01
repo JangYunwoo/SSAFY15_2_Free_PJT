@@ -212,6 +212,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             @Override public void moved(Resident r) { memberMoved(r); }
             @Override public void riders(Resident driver) { ridersChanged(driver); }
             @Override public void drain(Resident r) { drainOne(r.session.getId()); }
+            @Override public Map<String, Object> view(IslandVehicles.Card card) { return Island.this.view(card); }
+            @Override public Object drawnView(DrawnVehicleService.Shared d) { return Island.drawnView(d); }
         });
         this.tram = new IslandTram(IslandTram.Line.load(mapper), new IslandTram.Out() {
             @Override public void send(Resident to, Map<String, Object> msg) { Island.this.send(to, msg); }
@@ -551,6 +553,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             case "vehicle" -> vehicle(r, m.path("id"), true);
             case "ride.cancel" -> rides.cancel(r); // ride.ask · ride.answer 는 receive → receiveRide (친구 확인을 잠금 밖에서)
             case "ride.leave" -> rides.leave(r);
+            case "swap.ask" -> rides.swapAsk(r); // 운전 바꿔 달라고 하기 (주인 차의 동승자 → 주인 수락, 14번 T2)
+            case "swap.back" -> rides.swapBack(r); // 넘겨준 주인이 수락 없이 돌려받기 (E5)
             case "tram.wait" -> tram.wait(r, m);
             case "tram.cancel" -> tram.cancel(r);
             case "tram.ride" -> tram.ride(r, m);
@@ -652,6 +656,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         r.id = id;
         r.v2 = wantsV2(m);
         r.v3 = wantsV3(m);
+        r.swaps = m.path("swap").asBoolean(false); // 운전 바꾸기(ride.car · ride.own)를 아는 화면 (14번 T2)
         r.sid = newSid();
         helloPose(r, m);
         if (m.has("vehicle")) {
@@ -721,6 +726,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      */
     private void resumeInto(Resident old, Resident fresh, JsonNode m) {
         boolean wasDetached = old.detached();
+        rides.reattached(old); // 넘겨받아 운전 중이었는데 새 화면으로 붙음: 새 화면은 빌린 차를 모르므로 주인에게 돌려줌 (14번 T2)
         boolean driving = rideDrivers.remove(old.session.getId(), old);
         residents.remove(fresh.session.getId());
         residents.remove(old.session.getId());
@@ -747,6 +753,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         old.v2 = wantsV2(m);
         old.v3 = wantsV3(m);
+        old.swaps = m.path("swap").asBoolean(false);
         helloPose(old, m);
         old.dirty = true;
         if (!fresh.look.equals(old.look)) {
@@ -770,7 +777,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** hello 의 마지막 자세: 바깥 장소면 섬 지도 안일 때만 믿는다 (배포 전환 뒤 새 프로세스엔 이전 위치가 없음, A-5) */
     private void helloPose(Resident r, JsonNode m) {
         double px = r.x, py = r.y, pz = r.z;
+        CarSnap car = CarSnap.of(r);
         readPose(r, m, authorizeSpace(r, m));
+        handoff(r, car);
         boolean outdoor = "world".equals(r.place) || "boat".equals(r.place) || "tour".equals(r.place);
         if (outdoor && (r.x < MAP_MIN_X || r.x > MAP_MAX_X || r.z < MAP_MIN_Z || r.z > MAP_MAX_Z)) {
             r.x = px;
@@ -944,7 +953,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         String beforePlace = r.place;
         double beforeX = r.x;
         double beforeZ = r.z;
+        CarSnap car = CarSnap.of(r);
         read.run();
+        handoff(r, car);
         seated(r);
         if (r.carDriving || r.seatOf != null || Math.hypot(r.x - beforeX, r.z - beforeZ) > 8) {
             r.walkingRevision++;
@@ -957,6 +968,42 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             memberMoved(r);
         }
         rides.moved(r); // 운전자면 동승자도 따라옴 · 내렸거나 섬을 떠났으면 같이 타기 끝
+    }
+
+    /** move 를 읽기 전 차 상태 (운전대가 막 넘어왔을 때 늦게 온 move 의 차 값을 되돌리는 데 씀) */
+    private record CarSnap(boolean on, boolean driving, double x, double z, double h) {
+        static CarSnap of(Resident r) {
+            return new CarSnap(r.carOn, r.carDriving, r.carX, r.carZ, r.carHeading);
+        }
+
+        void restore(Resident r) {
+            r.carOn = on;
+            r.carDriving = driving;
+            r.carX = x;
+            r.carZ = z;
+            r.carHeading = h;
+        }
+    }
+
+    /**
+     * 운전대가 막 넘어옴 (14번 T2 swap · returnCar): 화면이 ride.car · ride.own 을 받기 전에 보낸 move 는 예전 역할의 차 값
+     * (동승 중이라 차 없음 · 빌린 차를 운전 중)을 싣고 있다. 넘어온 상태와 맞는 move 가 올 때까지(최대 HANDOFF_MS) 그 차 값은
+     * 버린다 — 늦게 온 move 하나로 방금 넘긴 차가 사라지거나(0대) 두 대로 보이지 않게. 위치 · 자세는 그대로 받는다.
+     */
+    private static void handoff(Resident r, CarSnap before) {
+        if (r.handoff == 0) {
+            return;
+        }
+        boolean ok = switch (r.handoff) {
+            case IslandRides.HANDOFF_DRIVE -> r.carOn && r.carDriving;
+            case IslandRides.HANDOFF_PARK -> r.carOn; // 세운 차를 받은 화면 (바로 다시 타도 됨)
+            default -> !(r.carOn && r.carDriving);
+        };
+        if (ok || System.currentTimeMillis() - r.handoffAt > IslandRides.HANDOFF_MS) {
+            r.handoff = 0;
+            return;
+        }
+        before.restore(r);
     }
 
     /** 동승 중: 자리 · 높이는 운전자 차 자리, 내 차는 없음 (보낸 x, y, z, car 는 안 믿음 — yaw · anim · 장소 · ts 만 받음) */
@@ -1066,8 +1113,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (Objects.equals(wanted, current)) {
             return;
         }
-        if (!r.riders.isEmpty() || r.seatOf != null) {
-            deny(r, "busy"); // 같이 타는 동안은 차를 못 바꿈 (동승자가 탄 차 모양이 갑자기 바뀌지 않게)
+        if (!r.riders.isEmpty() || r.seatOf != null || r.lentBy != null) {
+            deny(r, "busy"); // 같이 타는 동안 · 넘겨받은 차를 운전하는 동안은 차를 못 바꿈 (E10, 동승자가 탄 차 모양이 갑자기 바뀌지 않게)
             return;
         }
         IslandVehicles.Card card = null;
@@ -1139,6 +1186,10 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 continue;
             }
             DrawnVehicleService.Shared fresh = sharedDrawn(r);
+            if (r.lentBy != null) {
+                r.ownDrawn = fresh; // 넘겨받은 차를 운전 중: 돌려줄 때 이것으로 (지금은 주인 차로 보여야 함, 14번 T2)
+                continue;
+            }
             if (Objects.equals(fresh, r.drawn)) {
                 continue;
             }
@@ -1281,23 +1332,76 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      *
      * <p>그 차를 띄워 둔 주민의 카드를 DB 로 다시 확인해 { t:vehicle, id, v } 를 모두에게 보낸다.
      * 보는 쪽은 차종 · 등급이 바뀐 것만 다시 그린다 (같은 GLB 는 모델 캐시 그대로). 지금 그 차가 아니면 아무것도 안 한다.
+     * 운전을 넘겨받아 그 차를 모는 주민은 주인 기준으로 확인한다 (E8b). 확인(DB)은 섬 잠금 밖에서.
      */
-    public synchronized void vehicleModelChanged(UUID vehicleAssetId) {
-        for (Resident r : List.copyOf(residents.values())) {
-            IslandVehicles.Card card = r.vehicle;
-            if (!r.joined || r.member == null || card == null || !card.assetId().equals(vehicleAssetId)) {
-                continue;
+    public void vehicleModelChanged(UUID vehicleAssetId) {
+        recheckVehicle(vehicleAssetId, false);
+    }
+
+    /**
+     * 차 소유가 바뀜 · 무효가 됨 (거래소 판매 커밋 뒤, {@link IslandAppearanceRelay}, car-ride-along.md E8).
+     * 그 차를 띄워 둔 주민을 주인 기준으로 다시 확인해, 더는 주인 차가 아니면 카드를 비우고(기본 차) 모두에게 알린다.
+     * 운전을 넘겨받아 그 차를 몰던 중이면 바꾼 상태를 끝내고 넘겨받은 사람은 자기 차로 돌아간다 (주인 차는 남기지 않음).
+     */
+    public void vehicleOwnershipChanged(UUID vehicleAssetId) {
+        recheckVehicle(vehicleAssetId, true);
+    }
+
+    /** 그 차를 띄운 주민 · 확인할 주인 회원 */
+    private record VehicleHolder(Resident r, UUID owner) {}
+
+    /** 잠금 안에서 대상만 모으고 → 잠금 밖에서 verify(DB) → 잠금 안에서 그사이 안 바뀐 주민에게만 반영 */
+    private void recheckVehicle(UUID vehicleAssetId, boolean revoke) {
+        List<VehicleHolder> holders = new ArrayList<>();
+        synchronized (this) {
+            for (Resident r : residents.values()) {
+                IslandVehicles.Card card = r.vehicle;
+                Resident owner = r.lentBy != null ? r.lentBy : r;
+                if (r.joined && owner.member != null && card != null && card.assetId().equals(vehicleAssetId)) {
+                    holders.add(new VehicleHolder(r, owner.member.playerId()));
+                }
             }
-            IslandVehicles.Card fresh = vehicles.verify(r.member.playerId(), vehicleAssetId).orElse(null);
-            if (fresh == null) {
-                continue;
+        }
+        if (holders.isEmpty()) {
+            return;
+        }
+        Map<UUID, java.util.Optional<IslandVehicles.Card>> fresh = new java.util.HashMap<>();
+        for (VehicleHolder h : holders) {
+            if (!fresh.containsKey(h.owner())) {
+                try {
+                    fresh.put(h.owner(), vehicles.verify(h.owner(), vehicleAssetId));
+                } catch (RuntimeException e) {
+                    log.warn("섬 차 다시 확인 실패 ({}): {}", vehicleAssetId, e.toString());
+                    fresh.put(h.owner(), null); // 모름 → 그대로 둠
+                }
             }
-            r.vehicle = fresh;
-            Map<String, Object> msg = new LinkedHashMap<>();
-            msg.put("t", "vehicle");
-            msg.put("id", r.id);
-            msg.put("v", view(fresh));
-            broadcast(msg, null);
+        }
+        synchronized (this) {
+            for (VehicleHolder h : holders) {
+                Resident r = h.r();
+                java.util.Optional<IslandVehicles.Card> got = fresh.get(h.owner());
+                IslandVehicles.Card card = r.vehicle;
+                Resident owner = r.lentBy != null ? r.lentBy : r;
+                if (got == null || !r.joined || card == null || !card.assetId().equals(vehicleAssetId)
+                        || owner.member == null || !owner.member.playerId().equals(h.owner())) {
+                    continue; // 그사이 차 · 주인이 바뀜
+                }
+                if (got.isPresent()) {
+                    r.vehicle = got.get();
+                } else if (!revoke) {
+                    continue;
+                } else if (r.lentBy != null) {
+                    rides.revoked(r); // 넘겨받아 몰던 차가 팔림: 끝내고 자기 차로 (주인 카드도 비움)
+                    continue;
+                } else {
+                    r.vehicle = null;
+                }
+                Map<String, Object> msg = new LinkedHashMap<>();
+                msg.put("t", "vehicle");
+                msg.put("id", r.id);
+                msg.put("v", view(r.vehicle));
+                broadcast(msg, null);
+            }
         }
     }
 
