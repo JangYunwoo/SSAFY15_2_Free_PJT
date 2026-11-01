@@ -10,7 +10,7 @@ import { toonMat } from './toon.js';
 import { signTexture } from './textures.js';
 import { CROSS, ROAD_W, PARKING, LINES, YARD, slopeHeight } from './licenseYard.js';
 import { storyApi } from '../api/storyApi.js';
-import { createLicenseTest, stepLicenseTest, licenseTestHud, bayRect, STOP_LINES, START_POSE } from './licenseTest.js';
+import { createLicenseTest, stepLicenseTest, licenseTestHud, bayRect, STOP_LINES, START_POSE, RULES } from './licenseTest.js';
 
 // 출발선 옆 접수 안내판 (출발 깃발 동쪽 잔디)
 export const LICENSE_KIOSK = Object.freeze({ x: LINES.start.x + ROAD_W / 2 + 1.5, z: LINES.start.z - 0.4 });
@@ -32,7 +32,7 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
     if (key === hudKey) return;
     hudKey = key; ui.set({ licenseTest: hud });
   }
-  function clear() { run = null; fx.set(null); show(null); }
+  function clear() { run = null; car.hillAssist = false; fx.set(null); show(null); }
 
   // 시험 보기: 시험장 밖이면 출발선까지 길 안내, 안이면 서버 판을 열고 출발선에 차를 세움
   async function begin() {
@@ -62,7 +62,9 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
       await mainStory.license(id);
       if (run !== mine) return;
       sfx.gold();
-      run.result = { status: 'passed', title: '합격! 🎉', message: '운전면허를 발급받았어요. 이제 레이싱 센터에서 첫 레이스를 달려 봐요!' };
+      const stars = run.state.stars || 1;
+      run.result = { status: 'passed', title: '합격! 🎉', message: '운전면허를 발급받았어요. 이제 레이싱 센터에서 첫 레이스를 달려 봐요!',
+        stars, card: { kind: '서울섬 1종 보통', issued: new Date().toLocaleDateString('ko-KR'), time: Math.round(run.state.t), retries: run.state.retries } };
     } catch (e) {
       if (run !== mine) return;
       sfx.miss();
@@ -86,7 +88,17 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
     const s = run.state;
     if (s.status === 'running') {
       const before = s.mission;
+      // 언덕 출발 보조 (1101 #12): 경사로 · 신호 구간에서는 오르막에서도 속도가 덜 줄어 밀리는 느낌 없이 출발
+      car.hillAssist = s.mission <= 1;
       stepLicenseTest(s, { x: car.pos.x, z: car.pos.z, heading: car.heading, speed: car.v, driving: car.driving }, Math.min(dt, 0.1));
+      // 구간 다시 하기: 차를 그 구간 처음으로 옮긴다
+      if (s.retry) {
+        const pose = s.retry.pose;
+        sfx.miss();
+        if (!placeCar(pose.x, pose.z, pose.heading)) toast('차를 옮기지 못했어요. 직접 그 구간 처음으로 돌아가 주세요');
+        else toast(`${s.retry.reason} 그 구간부터 다시 해요 (남은 기회 ${RULES.maxRetries - s.retries}번)`);
+        s.retry = null;
+      }
       if (s.status === 'failed') sfx.miss();
       else if (s.mission !== before && s.status === 'running') sfx.coin?.();
       if (s.status === 'passed') void submit();

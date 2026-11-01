@@ -33,3 +33,11 @@
   .lt-missions li.now { font-size: 13px; }
   .lt-big { top: 42%; }
 }
+/* 1101 #12: 감독관 한마디 · 별 3개 · 면허증 카드 */
+.license-test .lt-examiner { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); max-width: min(420px, calc(100vw - 32px)); padding: 8px 14px; border-radius: 14px; background: #fffaea; border: 2px solid #f2a73b; color: #302414; font-weight: 800; font-size: 14px; box-shadow: 0 4px 12px #6b42152e; animation: ltExaminer .25s ease-out; }
+@keyframes ltExaminer { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.license-test .lt-stars { margin: 2px 0 6px; color: #f2a73b; font-size: 30px; letter-spacing: 4px; text-align: center; }
+.license-test .lt-stars span { color: #d9d2c3; }
+.license-test .lt-card { display: grid; gap: 2px; margin: 6px auto 8px; padding: 10px 14px; width: min(260px, 100%); border-radius: 12px; background: linear-gradient(135deg, #fff3c4, #ffe08a); border: 2px solid #d9a21b; color: #3a2a08; text-align: left; box-shadow: inset 0 0 0 3px #fff8dd; }
+.license-test .lt-card b { font-size: 15px; }
+.license-test .lt-card small { color: #6b5414; font-size: 11px; }
