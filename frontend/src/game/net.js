@@ -142,7 +142,8 @@ export class IslandNet {
       this.last = ''; this.v2 = false; this.v3 = false; this.v4 = false; this.sentPl = null; this.seq = 0;
       // resume: 이 탭에서 들어와 있다가 다시 붙음 → 서버가 같은 번호로 조용히 이어 붙임 (옛 서버는 모르는 필드라 무시)
       // swap: 운전 바꾸기(ride.car · ride.own)를 아는 화면 (14번 T2, 옛 서버는 무시)
-      this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), resume: this.wasIn || undefined, v: wantV2() ? PROTO_V4 : undefined, swap: true, ...this.hello() });
+      // boot: 마지막에 본 섬 번호 → 서버가 "다른 프로세스에서 넘어옴(welcome.restarted)" 과 "유예가 지남" 을 구분 (14번 T6, 지표 · 안내만)
+      this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), resume: this.wasIn || undefined, boot: this.boot || undefined, v: wantV2() ? PROTO_V4 : undefined, swap: true, ...this.hello() });
       if (this.hidden) this.send({ t: 'away', on: true });
     };
     ws.onmessage = (e) => {
@@ -267,7 +268,7 @@ export class IslandNet {
         titlesChanged(); // 끊긴 동안 바뀐 칭호도 다시 받기 (재접속 · 배포 전환)
         this.status('online', { max: m.max });
         { // boot: 서버(섬 프로세스)마다 다른 번호 → 바뀌었으면 배포 · 재시작으로 새 서버에 붙은 것 (동승 중단 안내 문구, 14번 T3)
-          const moved = !!(this.boot && m.boot && m.boot !== this.boot);
+          const moved = !!(m.restarted || (this.boot && m.boot && m.boot !== this.boot));
           if (m.boot) this.boot = m.boot;
           this.on.welcome?.(m, moved);
         }

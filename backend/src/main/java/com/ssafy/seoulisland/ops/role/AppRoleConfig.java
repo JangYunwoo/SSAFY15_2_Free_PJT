@@ -48,11 +48,16 @@ public class AppRoleConfig {
 
     /** {@code /actuator/health/role} — 이 컨테이너의 역할 · 색. 운영에서 어느 노드인지 바로 본다 */
     @Bean
-    public HealthIndicator appRoleHealthIndicator(AppRoles roles, @Value("${app.instance-color:}") String color) {
+    public HealthIndicator appRoleHealthIndicator(AppRoles roles, @Value("${app.instance-color:}") String color,
+            org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.island.IslandOwnership> island) {
         return () -> {
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("roles", roles.label());
             d.put("color", color.isBlank() ? "-" : color);
+            com.ssafy.seoulisland.island.IslandOwnership o = island.getIfAvailable();
+            if (o != null && roles.has(AppRole.MAIN)) {
+                d.put("island.owner", o.owner()); // 섬(hello)을 받는 프로세스인가 (14번 T5). 잠금이 꺼져 있으면 늘 true
+            }
             return Health.up().withDetails(d).build();
         };
     }

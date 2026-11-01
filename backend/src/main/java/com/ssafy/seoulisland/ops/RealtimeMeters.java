@@ -53,6 +53,8 @@ public class RealtimeMeters {
     public static final String WS_SENT_MESSAGES = "ws.sent.messages";
     /** 퇴장 유예 안에 같은 공개 번호로 이어 붙은 수 (S1, 설계 A-8) */
     public static final String RESUMED = "island.resume";
+    /** 다른 프로세스(배포 · 재시작 뒤)로 넘어와 다시 붙음 (14번 T6 welcome.restarted) */
+    public static final String RESUMED_CROSS = "island.resume.cross_process";
     /** 자리 비움(탭 숨김)으로 바뀐 수 (S1) */
     public static final String AWAY = "island.away";
     /** 이동 판정 (14번 T4): observe 로 걸린 move · enforce 로 버린 move(순번 seq 포함) · 클라이언트가 알린 순간이동 */
@@ -224,6 +226,12 @@ public class RealtimeMeters {
         public void resumed() {
             if (meters != null) {
                 meters.counter(RESUMED, "game", game).increment();
+            }
+        }
+
+        public void resumedCrossProcess() {
+            if (meters != null) {
+                meters.counter(RESUMED_CROSS, "game", game).increment();
             }
         }
 

@@ -302,6 +302,88 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         this.net = meters.channel("island");
     }
 
+    // ---------- 섬 소유권 (14번 T5) ----------
+    /** 없으면(직접 만든 테스트 섬) 늘 owner */
+    private IslandOwnership ownership;
+
+    @Autowired(required = false)
+    void ownership(IslandOwnership ownership) {
+        this.ownership = ownership;
+        ownership.onLost(this::ownerLost);
+    }
+
+    @Autowired(required = false)
+    void roomDrain(com.ssafy.seoulisland.game.room.RoomDrain drain) {
+        drain.onBegin(() -> {
+            if (ownership != null && ownership.enabled()) {
+                Thread t = new Thread(this::handover, "island-handover");
+                t.setDaemon(true);
+                t.start();
+            }
+        });
+    }
+
+    /** 이 프로세스가 hello 를 받는가 (메모리 값만, DB 없음) */
+    boolean owner() {
+        return ownership == null || ownership.owner();
+    }
+
+    /**
+     * drain 시작 (14번 T5 · 결정 4): hello 를 그만 받고 → 모두에게 reconnect(0~3초 흩음) → 줄 비우기(최대 1초) → 잠금 해제.
+     * 해제는 reconnect 를 줄에 넣은 뒤라 새 색이 잡은 순간 옛 섬엔 새로 들어오는 사람이 없다. 잠금을 끄면(기본) 아무것도 안 함.
+     */
+    void handover() {
+        if (ownership == null || !ownership.enabled()) {
+            return;
+        }
+        ownership.stepDown();
+        int told = awaitFlush(tellReconnect(0, 3000), 1_000);
+        ownership.release();
+        log.info("섬 넘기기: {}명에게 다시 붙기를 알리고 잠금을 놓았어요", told);
+    }
+
+    /** 잠금을 잃음 (DB 커넥션 끊김): 모두 다시 붙게 — 새 hello 는 잠금을 다시 잡은 프로세스(이 프로세스 또는 다른 색)만 받는다 */
+    void ownerLost() {
+        int told = tellReconnect(1000, 3000).size();
+        log.warn("섬 소유권을 잃었어요: {}명에게 다시 붙기를 알렸어요", told);
+    }
+
+    /** 들어와 있는 모두에게 {t:reconnect, in: from~to ms} (흩음). 보낸 줄 목록 */
+    private List<IslandOutbox> tellReconnect(int fromMs, int toMs) {
+        List<IslandOutbox> outs = new ArrayList<>();
+        synchronized (this) {
+            java.util.Random random = new java.util.Random();
+            for (Resident r : residents.values()) {
+                if (r.joined && r.outbox != null) {
+                    send(r, Map.of("t", "reconnect", "in", fromMs + random.nextInt(toMs - fromMs + 1)));
+                    outs.add(r.outbox);
+                }
+            }
+        }
+        return outs;
+    }
+
+    /** 줄이 빌 때까지 조금만 기다린다 (막힌 접속은 기다리지 않음). 기다린 줄 수 */
+    private static int awaitFlush(List<IslandOutbox> outs, long maxMs) {
+        long until = System.currentTimeMillis() + maxMs;
+        while (System.currentTimeMillis() < until && outs.stream().anyMatch(o -> o.open() && o.queued() > 0)) {
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return outs.size();
+    }
+
+    /** owner 가 아닌 프로세스에 온 hello: 1~2초 뒤 다시 (그 사이 새 색이 잠금을 잡음) + 4002 로 닫기 */
+    private void notOwner(Resident r) {
+        net.serverClosed("not-owner");
+        send(r, Map.of("t", "reconnect", "in", 1000 + java.util.concurrent.ThreadLocalRandom.current().nextInt(1001)));
+        leave(r, false, new CloseStatus(4002, "not-owner"));
+    }
+
     /** 접속 안정 값 (S1). 비밀이 비어 있으면 이 프로세스만의 무작위 값 — 배포 전환 뒤엔 회원 번호가 바뀐다 (경고) */
     @Autowired
     void timing(@Value("${app.island.timeout:45s}") Duration timeout, @Value("${app.island.ping-interval:15s}") Duration ping,
@@ -632,6 +714,10 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (r.joined) {
             return;
         }
+        if (!owner()) {
+            notOwner(r); // 섬 주인이 아님 (drain 중 · 다른 색이 잠금): 메시지로는 바꿀 수 없다
+            return;
+        }
         long now = System.currentTimeMillis();
         boolean resume = m.path("resume").asBoolean(false);
         if (r.member != null) {
@@ -663,6 +749,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             resumeInto(same, r, m);
             return;
         }
+        // 다른 프로세스(배포 · 재시작 뒤)에서 넘어옴: 이 프로세스엔 그 주민이 없고 resume. hello 의 boot(화면이 마지막에 본 섬 번호)가
+        // 지금 섬과 같으면 같은 프로세스에서 유예가 지난 것. boot 없는 옛 화면은 넘어온 것으로 본다 (안내 문구 · 지표에만 씀, 14번 T6)
+        boolean restarted = resume && same == null && !boot.equals(text(m, "boot"));
         if (r.member == null && (id == null || same != null)) {
             id = ids.newGuest(); // 표가 없음 · 만료 · 복제한 탭이 같은 표를 들고 옴 → 새 손님 번호
             same = null;
@@ -691,7 +780,10 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         r.joinedAt = now;
         r.dirty = false;
 
-        welcome(r);
+        if (restarted) {
+            net.resumedCrossProcess();
+        }
+        welcome(r, restarted);
         Map<String, Object> join = new LinkedHashMap<>();
         join.put("t", "join");
         join.put("p", profile(r));
@@ -824,6 +916,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     private void welcome(Resident r) {
+        welcome(r, false);
+    }
+
+    /** restarted: 다른 프로세스에서 넘어옴 → 동승 · 운전 교체 · 트램은 끝 (화면이 정리하고 안내, 14번 T6) */
+    private void welcome(Resident r, boolean restarted) {
         List<Map<String, Object>> others = new ArrayList<>();
         r.aoiSent = new java.util.IdentityHashMap<>();
         for (Resident o : residents.values()) {
@@ -848,6 +945,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         welcome.put("vehicle", view(r.vehicle));
         welcome.put("ride", rides.view(r)); // 내 동승 상태 (없으면 null). 예전 화면은 모르는 칸이라 무시
         welcome.put("boot", boot);
+        if (restarted) {
+            welcome.put("restarted", true);
+        }
         if (r.v2) {
             // 이 접속은 바이너리 v2 (state 바이너리 · move 바이너리 가능), v3 면 move · state 에 보낸 시각 ts 까지. 없으면 v1
             welcome.put("v", r.v4 ? IslandWire.VERSION_SEQ : r.v3 ? IslandWire.VERSION_TS : IslandWire.VERSION);
@@ -2364,26 +2464,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (event.getApplicationContext().getParent() != null) {
             return;
         }
-        List<IslandOutbox> outs = new ArrayList<>();
-        synchronized (this) {
-            java.util.Random random = new java.util.Random();
-            for (Resident r : residents.values()) {
-                if (r.joined && r.outbox != null) {
-                    send(r, Map.of("t", "reconnect", "in", random.nextInt(3001)));
-                    outs.add(r.outbox);
-                }
-            }
-        }
-        // 줄이 빌 때까지 조금만 기다린다 (막힌 접속은 기다리지 않음)
-        long until = System.currentTimeMillis() + 1_000;
-        while (System.currentTimeMillis() < until && outs.stream().anyMatch(o -> o.open() && o.queued() > 0)) {
-            try {
-                Thread.sleep(20);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-        }
+        List<IslandOutbox> outs = tellReconnect(0, 3000);
+        awaitFlush(outs, 1_000);
         if (!outs.isEmpty()) {
             log.info("섬 종료: {}명에게 다시 붙기를 알렸어요", outs.size());
         }

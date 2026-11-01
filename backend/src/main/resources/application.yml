@@ -267,6 +267,9 @@ app:
     # 이동 판정 (14번 T4): off | observe(기본: 받아들이고 island.move.flag{reason} 지표 · 1분 1회 로그) | enforce(버리고 pose.fix).
     # enforce 는 observe 2주 지표를 보고 사람이 승인한 뒤에만 켠다 (F1 자동 운전 · 택시 · 지하철처럼 정상 순간이동이 많음)
     move-guard: ${ISLAND_MOVE_GUARD:observe}
+    # 섬 소유권 (14번 T5): true 면 PostgreSQL advisory lock island:world 를 쥔 main 하나만 hello 를 받고, drain 때 reconnect 뒤 잠금을 놓는다.
+    # 기본 false = 잠금 없이 늘 owner (통합 모드 · 로컬 · 테스트 · 지금 운영). 운영 EC2 main 에서 켜는 일은 사람 · 승인 (docs/ops/server-roles.md)
+    owner-lock: ${ISLAND_OWNER_LOCK:false}
   # 채팅 도배 막기 (12번 작업, 메모리 전용). 같은 말 repeat 번째 연속 거절 · window 안에 burst 개 넘으면 block 동안 막기
   chat:
     # 보존 기간 (docs/chat-history.md "보존 · 개인정보"): 일반 채팅 기록 · 처리된 신고 증거. 매일 04:40(서울) main 에서 한 번

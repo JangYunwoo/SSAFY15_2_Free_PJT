@@ -67,6 +67,10 @@ public class RoomDrain {
     private final Duration drainMax;
     private final Duration shutdownWait;
     private final List<Part> parts = new CopyOnWriteArrayList<>();
+    /** drain 시작 때 한 번 부를 것 (섬 소유권 넘기기, 14번 T5) */
+    private final List<Runnable> beginListeners = new CopyOnWriteArrayList<>();
+    /** 상태에 함께 싣는 값 (예: islandOwner) */
+    private final Map<String, java.util.function.Supplier<Object>> facts = new java.util.concurrent.ConcurrentHashMap<>();
     private Rewarder rewarder = Rewarder.NONE;
     private com.ssafy.seoulisland.ops.role.AppRoles roles;
     private LongSupplier clock = System::currentTimeMillis;
@@ -121,6 +125,16 @@ public class RoomDrain {
         }
     }
 
+    /** drain 시작(처음 한 번)에 부른다. 오래 걸리는 일은 부르는 쪽이 따로 스레드로 (begin 은 배포 스크립트의 HTTP 요청) */
+    public void onBegin(Runnable listener) {
+        beginListeners.add(listener);
+    }
+
+    /** 상태(운영 화면 · 내부 drain/status)에 key 로 함께 싣는다 */
+    public void fact(String key, java.util.function.Supplier<Object> value) {
+        facts.put(key, value);
+    }
+
     /** 이 프로세스 색 ("" = 없음) */
     public String color() {
         return color;
@@ -152,6 +166,13 @@ public class RoomDrain {
         if (since == 0) {
             since = Math.max(1, clock.getAsLong());
             log.info("drain 시작: 새 방 거절, 남은 방 {}개는 최대 {} 동안 끝까지", rooms(), drainMax);
+            for (Runnable l : beginListeners) {
+                try {
+                    l.run();
+                } catch (RuntimeException e) {
+                    log.warn("drain 시작 알림 실패", e);
+                }
+            }
         }
         return status();
     }
@@ -184,6 +205,7 @@ public class RoomDrain {
         out.put("since", since == 0 ? null : since);
         out.put("deadline", since == 0 ? null : since + drainMax.toMillis());
         out.put("ended", ended);
+        new java.util.TreeMap<>(facts).forEach((k, v) -> out.put(k, v.get()));
         if (capacity != null) {
             out.put("capacity", capacity.status());
         }
