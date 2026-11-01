@@ -333,7 +333,7 @@ async function rideFamily(list) {
         if (m.t === 'ride') bot.view?.receive(m, at);
         else if (m.t === 'welcome') bot.view?.welcome(m, at); // 14번 T3: 다시 붙으면 welcome.ride 로 화면 동승을 맞춤
         else if (m.t === 'ride.denied') bot.denied.push({ at, reason: m.reason });
-        else if (m.t === 'ride.car') { bot.carAt = at; if (!m.park) drive.tag = tag; } // 14번 T2: 운전대가 이 봇에게 → 이 봇이 차를 몬다
+        else if (m.t === 'ride.car') { bot.view?.receive(m, at); bot.carAt = at; if (!m.park) drive.tag = tag; } // 14번 T2: 운전대가 이 봇에게 → 이 봇이 차를 몬다 (화면 동승 표시도 지움)
         else if (m.t === 'ride.own') bot.ownAt = at;
         bot.onMsg?.(m, at, s);
       },
@@ -523,6 +523,9 @@ async function rideFamily(list) {
   metrics.duplicate = dup.count; metrics.duplicateExamples = dup.examples;
   metrics.twoCars = twoCars(residentSnaps.filter((s) => s.t >= runFrom)).count;
   raw('seat-mismatch', ['bot', 'count', 'longest_ms', 'total_ms'], mism.map((m) => [m.bot, m.count, m.longestMs, m.totalMs]));
+  // 좌석 계단 (서버 쪽 진실 vs 화면): 불일치가 어디서 났는지 보려고
+  raw('seat-lines', ['bot', 'side', 't_ms', 'driver'], Object.values(bots).flatMap((b) => [['server', truth(b.id).line], ['client', b.view.line]]
+    .flatMap(([side, line]) => line.filter((e) => e.t >= runFrom).map((e) => [b.tag, side, Math.round(e.t - runFrom), typeof e.v === 'string' ? e.v.slice(0, 8) : String(e.v)]))));
 
   clearInterval(driveIv);
   for (const b of Object.values(bots)) { try { b.s.ws.send(JSON.stringify({ t: 'bye' })); b.s.ws.close(); } catch { } }

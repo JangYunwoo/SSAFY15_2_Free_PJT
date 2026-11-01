@@ -192,6 +192,7 @@ export class RideView {
   set(t, v) { if (this.driver !== v) { this.driver = v; this.line.push({ t, v }); } }
 
   receive(m, t) {
+    if (m?.t === 'ride.car') { if (this.me != null) this.set(t, null); return; } // 운전대가 나에게 (14번 T2, rideAlong.js 와 같이 동승 표시를 지움)
     if (m?.t !== 'ride') return;
     const riders = Array.isArray(m.riders) ? m.riders : [];
     if (riders.length) this.riders.set(m.driver, [...riders]); else this.riders.delete(m.driver);
