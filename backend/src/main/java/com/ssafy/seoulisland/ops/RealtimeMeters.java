@@ -55,6 +55,10 @@ public class RealtimeMeters {
     public static final String RESUMED = "island.resume";
     /** 자리 비움(탭 숨김)으로 바뀐 수 (S1) */
     public static final String AWAY = "island.away";
+    /** 이동 판정 (14번 T4): observe 로 걸린 move · enforce 로 버린 move(순번 seq 포함) · 클라이언트가 알린 순간이동 */
+    public static final String MOVE_FLAG = "island.move.flag";
+    public static final String MOVE_DROPPED = "island.move.dropped";
+    public static final String MOVE_WARP = "island.move.warp";
     /** 게임방 (S7): 열린 방 수 · 방에 속한 사람 수 · 방 tick 예외 수 */
     public static final String ROOM_COUNT = "room.count";
     public static final String ROOM_PLAYERS = "room.players";
@@ -226,6 +230,24 @@ public class RealtimeMeters {
         public void away() {
             if (meters != null) {
                 meters.counter(AWAY, "game", game).increment();
+            }
+        }
+
+        public void moveFlag(String reason) {
+            if (meters != null) {
+                meters.counter(MOVE_FLAG, "reason", tagValue(reason)).increment();
+            }
+        }
+
+        public void moveDropped(String reason) {
+            if (meters != null) {
+                meters.counter(MOVE_DROPPED, "reason", tagValue(reason)).increment();
+            }
+        }
+
+        public void moveWarp(String why) {
+            if (meters != null) {
+                meters.counter(MOVE_WARP, "why", tagValue(why)).increment();
             }
         }
 

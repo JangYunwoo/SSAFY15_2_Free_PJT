@@ -648,6 +648,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       tramBoard: (k) => world.railway?.serverBoard(k),
       tramAlight: (k) => world.railway?.serverAlight(k),
       rc: (m) => others.rideCar(m), // 🚗 같은 차 빠른 길: 내가 탄 차 운전자의 차 자세 (실시간 동기화 S2)
+      poseFix: (m) => { // 서버가 내 move 를 버림 (이동 판정 enforce, 14번 T4): 서버가 아는 자리로 되돌림
+        if (![m.x, m.z].every(Number.isFinite)) return;
+        if (car.driving && m.car && [m.car.x, m.car.z, m.car.h].every(Number.isFinite)) car.place(m.car.x, m.car.z, m.car.h);
+        player.position.set(m.x, world.groundY(m.x, m.z), m.z); goal = null;
+      },
       roster: (ps) => others.roster(ps),
       look: (id, look) => others.look(id, look),
       // 닉네임 변경: 이름표 · 친구 찾기 이름 · 내 이름(다른 탭 · 기기에서 바꿨어도 폰 마이페이지까지)
@@ -1329,6 +1334,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     transition(() => {
       const r = miniEntry?.ret || [world.spawn.x, world.spawn.z];
       player.position.set(r[0], world.groundY(r[0], r[1]), r[1]);
+      net.warp('interior'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
       setMode('world'); snapCamera();
     });
   }
@@ -1884,6 +1890,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 섬(땅) 쪽을 보고 내림 · 카메라는 뒤에서 · 강원 아일랜드는 내리자마자 분수쇼 시작
       const face = Math.atan2(-nearest.pier.dir[0], -nearest.pier.dir[1]);
       player.position.set(x, world.groundY(x, z), z); player.rotation.set(0, face, 0); cam.yaw = face + Math.PI;
+      net.warp('taxi'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
       if (nearest.pier.id === 'gangwon') world.gangwonShow?.restart();
       sfx.open(); toast(`${nearest.pier.name} 선착장에 내렸어요`);
     }
@@ -2430,6 +2437,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     transition(() => {
       ui.set({ travel: { kind: 'subway', title: `${from.name} → ${to.name}`, sub: `이번 역은 ${to.name}, ${to.name}역입니다` } });
       player.position.set(to.exit[0], world.groundY(to.exit[0], to.exit[1]), to.exit[1]);
+      net.warp('subway'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
       yaw = 0; player.rotation.y = 0; goal = null;
       gameMinutes = (gameMinutes + travelMinutes(from, to)) % (24 * 60);
       snapCamera();
@@ -2685,6 +2693,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     transition(() => {
       ui.set({ travel: { kind: 'cab', title: `🚕 ${d.name}(으)로 가는 중…`, sub: d.free?'내 부동산으로 무료 이동해요':`요금 ${fare}냥을 냈어요` } });
       player.position.set(spot[0], world.groundY(spot[0], spot[1]), spot[1]); airborne = false; vy = 0; goal = null;
+      net.warp('taxi'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
       gameMinutes = (gameMinutes + Math.max(10, Math.round(d.dist / TRAVEL_WALK_SPEED / 30) * 10)) % (24 * 60);
       snapCamera();
       setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`🚕 ${d.name}에 도착했어요! (${d.free?'무료':`-${fare}냥`})`); }), 1500);
@@ -4441,6 +4450,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     saveFirstTutorialStep('TALK');
     const g = ft.dir.stageTalk(), at = ft.dir.near(0.4);
     player.position.set(at.x, world.groundY(at.x, at.z), at.z);
+    net.warp('respawn'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
     yaw = Math.atan2(g.x - at.x, g.z - at.z); player.rotation.y = yaw; player.visible = true;
     resetView(); cam.yaw = yaw + Math.PI; snapCamera();
     ft.it = { x: g.x, z: g.z, r: 1.8, label: '김싸피에게 말 걸기', kind: 'firstTutorial' };
@@ -4527,6 +4537,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     keys.clear(); goal = null;
     if (ft.replay && ft.back) { player.position.set(ft.back.x, world.groundY(ft.back.x, ft.back.z), ft.back.z); yaw = ft.back.ry; }
     else { player.position.set(end.x, world.groundY(end.x, end.z), end.z); yaw = faceYaw; }
+    net.warp('respawn'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
     player.rotation.y = yaw; player.visible = true;
     resetView(); cam.yaw = yaw + Math.PI; snapCamera();
     ui.set({ touring: false, firstTutorial: null, prompt: null });
@@ -5280,6 +5291,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       transition(() => {
         ui.set({ travel: { kind: 'cab', title: `🏠 ${nickname}님 집으로 가는 중…`, sub: '친구 집 앞으로 무료 이동해요' } });
         player.position.set(x, world.groundY(x, z), z); airborne = false; vy = 0; goal = null;
+        net.warp('taxi'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
         yaw = door.retYaw || 0; player.rotation.y = yaw;
         snapCamera();
         setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`🏠 ${nickname}님 집 앞에 도착했어요!`); }), 1500);

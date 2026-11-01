@@ -264,6 +264,9 @@ app:
     # 바이너리 v2 (서버 다듬기 S6, 설계 B-2 · B-3): hello 에 v:2 를 실은 클라이언트에게 state 를 양자화한 바이너리로 (옛 클라이언트는 JSON).
     # 위치가 틀리게 보이면 false 로 끈다 → 모두 JSON (클라이언트는 welcome 에 v 가 없으면 v1 로 돌아감)
     proto-v2: ${ISLAND_PROTO_V2:true}
+    # 이동 판정 (14번 T4): off | observe(기본: 받아들이고 island.move.flag{reason} 지표 · 1분 1회 로그) | enforce(버리고 pose.fix).
+    # enforce 는 observe 2주 지표를 보고 사람이 승인한 뒤에만 켠다 (F1 자동 운전 · 택시 · 지하철처럼 정상 순간이동이 많음)
+    move-guard: ${ISLAND_MOVE_GUARD:observe}
   # 채팅 도배 막기 (12번 작업, 메모리 전용). 같은 말 repeat 번째 연속 거절 · window 안에 burst 개 넘으면 block 동안 막기
   chat:
     # 보존 기간 (docs/chat-history.md "보존 · 개인정보"): 일반 채팅 기록 · 처리된 신고 증거. 매일 04:40(서울) main 에서 한 번

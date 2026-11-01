@@ -186,4 +186,22 @@ class IslandWireTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> IslandWire.decode(java.util.Arrays.copyOf(g, g.length - 2), new HashMap<>()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("v4 move (14번 T4): ts 뒤 순번 q 2B → 13B · 차 18B, v3(11 · 16B) · v2 는 q 없음(NO_SEQ)")
+    void v4_순번() {
+        byte[] walk = IslandWire.move(1, 0, 2, 0, "walk", null, false, 70, 65535);
+        byte[] car = IslandWire.move(1, 0, 2, 0, "sit", new double[] {3, 4, 0}, true, 70, 7);
+        assertThat(walk.length).isEqualTo(13);
+        assertThat(car.length).isEqualTo(18);
+        IslandWire.Move w = IslandWire.readMove(ByteBuffer.wrap(walk));
+        assertThat(w.ts()).isEqualTo(70);
+        assertThat(w.q()).isEqualTo(65535);
+        IslandWire.Move c = IslandWire.readMove(ByteBuffer.wrap(car));
+        assertThat(c.q()).isEqualTo(7);
+        assertThat(c.carX()).isEqualTo(3);
+        assertThat(IslandWire.readMove(ByteBuffer.wrap(IslandWire.move(1, 0, 2, 0, "walk", null, false, 70))).q()).isEqualTo(IslandWire.NO_SEQ);
+        assertThat(IslandWire.readMove(ByteBuffer.wrap(IslandWire.move(1, 0, 2, 0, "walk", null, false))).q()).isEqualTo(IslandWire.NO_SEQ);
+        assertThat(IslandWire.readMove(ByteBuffer.wrap(java.util.Arrays.copyOf(walk, 12)))).as("12B 는 모양 틀림").isNull();
+    }
 }

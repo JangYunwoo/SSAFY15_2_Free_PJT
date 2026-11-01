@@ -226,6 +226,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 }
             }
         });
+        this.moveRules = IslandMoveGuard.Rules.load(mapper);
         this.activity = activity;
         this.chatGates = chatGates;
         this.entryGate = entryGate;
@@ -340,6 +341,25 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         this.protoV2 = v2;
     }
 
+    // ---------- 순번 · 이동 판정 (14번 T4) ----------
+    /** app.island.move-guard: off | observe(기본, 받아들이고 지표) | enforce(버리고 pose.fix). enforce 는 observe 2주 뒤 사람이 승인해서 켬 */
+    private IslandMoveGuard.Mode moveGuard = IslandMoveGuard.Mode.OBSERVE;
+    private IslandMoveGuard.Rules moveRules;
+    private java.time.Clock moveClock = java.time.Clock.systemUTC();
+    /** 이동 판정 로그는 1분에 한 번 (지표는 매번) */
+    private long moveLogAt;
+
+    @Autowired
+    void moveGuard(@Value("${app.island.move-guard:observe}") String mode) {
+        this.moveGuard = IslandMoveGuard.Mode.of(mode);
+        log.info("섬 이동 판정 모드: {}", moveGuard);
+    }
+
+    /** 테스트: 이동 판정 시계 */
+    void moveClock(java.time.Clock clock) {
+        this.moveClock = clock;
+    }
+
     /** 움직임 줄 (S17): 서버는 기본 켬. 직접 만든 섬(단위 테스트)은 꺼져 있어 receive 가 바로 반영된다 */
     @Autowired
     void singleWriter(@Value("${app.island.single-writer:true}") boolean on) {
@@ -448,7 +468,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     void receive(String sessionId, JsonNode m) {
         if ("move".equals(text(m, "t"))) {
-            rideCarJson(sessionId, m);
+            rideCarJson(sessionId, m, seqOf(m));
         }
         if ("move".equals(text(m, "t"))) {
             SpaceAuthorization authorization = null;
@@ -461,7 +481,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 authorization = authorizeSpace(resident, m);
             }
             if (singleWriter) {
-                pendingMoves.put(sessionId, new CheckedMove(m, authorization));
+                CheckedMove neu = new CheckedMove(m, authorization);
+                int q = seqOf(m);
+                pendingMoves.merge(sessionId, neu, (old, n) -> staleAfter(old, q) ? old : n);
                 return;
             }
             receiveNow(sessionId, m, authorization);
@@ -544,6 +566,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             }
             case "away" -> away(r, m.path("on").asBoolean(false));
             case "move" -> move(r, m, authorization);
+            case "warp" -> warp(r, m); // 정상 순간이동 알림 (택시 · 지하철 · 다시 태어남 · 실내, 14번 T4)
             case "chat" -> chat(r, m);
             case "emote" -> emote(r, m);
             case "fishing" -> fishing(r, m);
@@ -656,6 +679,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         r.id = id;
         r.v2 = wantsV2(m);
         r.v3 = wantsV3(m);
+        r.v4 = wantsV4(m);
         r.swaps = m.path("swap").asBoolean(false); // 운전 바꾸기(ride.car · ride.own)를 아는 화면 (14번 T2)
         r.sid = newSid();
         helloPose(r, m);
@@ -696,6 +720,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** hello 의 v:3 → v2 에 더해 state 에 보낸 시각 ts (실시간 동기화 S1) */
     private boolean wantsV3(JsonNode m) {
         return protoV2 && m.path("v").asInt(1) >= IslandWire.VERSION_TS;
+    }
+
+    /** hello 의 v:4 → v3 에 더해 move 순번 q (14번 T4) */
+    private boolean wantsV4(JsonNode m) {
+        return protoV2 && m.path("v").asInt(1) >= IslandWire.VERSION_SEQ;
     }
 
     /** 섬 안 짧은 번호 (1~65535). 방금 나간 번호를 바로 다시 주지 않도록 차례로 돈다 */
@@ -753,6 +782,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         old.v2 = wantsV2(m);
         old.v3 = wantsV3(m);
+        old.v4 = wantsV4(m);
         old.swaps = m.path("swap").asBoolean(false);
         helloPose(old, m);
         old.dirty = true;
@@ -776,6 +806,10 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     /** hello 의 마지막 자세: 바깥 장소면 섬 지도 안일 때만 믿는다 (배포 전환 뒤 새 프로세스엔 이전 위치가 없음, A-5) */
     private void helloPose(Resident r, JsonNode m) {
+        r.lastSeq = -1; // 새 접속: 순번 · 이동 판정을 처음부터 (첫 move 는 재지 않음)
+        r.lastFastSeq = -1;
+        r.guardAt = 0;
+        r.fastAt = 0;
         double px = r.x, py = r.y, pz = r.z;
         CarSnap car = CarSnap.of(r);
         readPose(r, m, authorizeSpace(r, m));
@@ -816,7 +850,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         welcome.put("boot", boot);
         if (r.v2) {
             // 이 접속은 바이너리 v2 (state 바이너리 · move 바이너리 가능), v3 면 move · state 에 보낸 시각 ts 까지. 없으면 v1
-            welcome.put("v", r.v3 ? IslandWire.VERSION_TS : IslandWire.VERSION);
+            welcome.put("v", r.v4 ? IslandWire.VERSION_SEQ : r.v3 ? IslandWire.VERSION_TS : IslandWire.VERSION);
         }
         if (r.member == null) {
             welcome.put("rt", ids.guestToken(r.id, r.guestKey, System.currentTimeMillis())); // 손님: 다시 붙을 때 같은 번호
@@ -832,7 +866,23 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * 가만히 있는 사람 수만큼 전송량이 는다. 연결 유지는 {@code lastSeen} 갱신으로 이미 됐다.
      */
     private void move(Resident r, JsonNode m, SpaceAuthorization authorization) {
+        if (!acceptSeq(r, seqOf(m))) {
+            return;
+        }
         pose(r, () -> readPose(r, m, authorization));
+    }
+
+    /** 순번 검사 (섬 잠금 안): q 가 없으면(v3 이하) 통과, 있으면 직전에 받은 것보다 뒤일 때만 (u16 감김 고려) */
+    private boolean acceptSeq(Resident r, int q) {
+        if (q < 0) {
+            return true;
+        }
+        if (!IslandMoveGuard.newer(q, r.lastSeq)) {
+            net.moveDropped(IslandMoveGuard.SEQ);
+            return false;
+        }
+        r.lastSeq = q;
+        return true;
     }
 
     /**
@@ -845,10 +895,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             return;
         }
         if (mv.carOn() && mv.driving()) {
-            rideCar(sessionId, mv.ts(), mv.carX(), mv.carZ(), mv.carHeading());
+            rideCar(sessionId, mv.ts(), mv.q(), mv.carX(), mv.carZ(), mv.carHeading());
         }
         if (singleWriter) {
-            pendingMoves.merge(sessionId, mv, (old, neu) -> old instanceof CheckedMove m ? new PlaceThenMove(m, mv)
+            pendingMoves.merge(sessionId, mv, (old, neu) -> staleAfter(old, mv.q()) ? old
+                    : old instanceof CheckedMove m ? new PlaceThenMove(m, mv)
                     : old instanceof PlaceThenMove pm ? new PlaceThenMove(pm.place(), mv) : neu);
             return;
         }
@@ -869,8 +920,38 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
     }
 
+    /** move 의 순번 q (u16, 14번 T4). 없거나 틀리면 {@link IslandWire#NO_SEQ} (옛 클라이언트 → 예전처럼 순서 검사 없음) */
+    static int seqOf(JsonNode m) {
+        JsonNode q = m.path("q");
+        return q.isIntegralNumber() && q.asInt() >= 0 && q.asInt() <= 0xFFFF ? q.asInt() : IslandWire.NO_SEQ;
+    }
+
+    /** 움직임 줄에 이미 있는 move 의 순번 (없으면 NO_SEQ) */
+    private static int pendingSeq(Object pending) {
+        if (pending instanceof IslandWire.Move mv) {
+            return mv.q();
+        }
+        if (pending instanceof CheckedMove cm) {
+            return seqOf(cm.message());
+        }
+        if (pending instanceof PlaceThenMove pm) {
+            return pm.move().q();
+        }
+        return IslandWire.NO_SEQ;
+    }
+
+    /** 새 move(순번 q)가 움직임 줄에 있는 것보다 낡았음 → 줄에 있는 것을 남긴다 (늦게 온 옛 move 가 새 것을 덮지 않게) */
+    private boolean staleAfter(Object pending, int q) {
+        int had = pendingSeq(pending);
+        if (q < 0 || had < 0 || IslandMoveGuard.newer(q, had)) {
+            return false;
+        }
+        net.moveDropped(IslandMoveGuard.SEQ);
+        return true;
+    }
+
     /** JSON move 의 차 {x, z, h, d:true} 와 ts 가 있으면 빠른 길로 */
-    private void rideCarJson(String sessionId, JsonNode m) {
+    private void rideCarJson(String sessionId, JsonNode m, int q) {
         if (rideDrivers.isEmpty()) {
             return;
         }
@@ -880,7 +961,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         double x = c.path("x").asDouble(Double.NaN), z = c.path("z").asDouble(Double.NaN), h = c.path("h").asDouble(Double.NaN);
         if (Double.isFinite(x + z + h) && Math.abs(x) < 1000 && Math.abs(z) < 1000 && Math.abs(h) < 100) {
-            rideCar(sessionId, ts.asInt(), x, z, h);
+            rideCar(sessionId, ts.asInt(), q, x, z, h);
         }
     }
 
@@ -890,13 +971,24 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * 바꾸지 않는다 — move 는 그대로 움직임 줄 → tick 으로 가서 다른 주민 · 서버 권한은 예전과 같다.
      * 보낸 시각을 모르는 move(옛 클라이언트)는 건너뜀 (동승자는 tick 의 state 로 그대로 봄).
      */
-    private void rideCar(String sessionId, int ts, double x, double z, double h) {
+    private void rideCar(String sessionId, int ts, int q, double x, double z, double h) {
         if (ts < 0) {
             return;
         }
         Resident d = rideDrivers.get(sessionId);
         if (d == null) {
             return;
+        }
+        if (q >= 0) { // 순번 (14번 T4): 재전송 · 늦게 온 옛 move 는 동승자에게 안 보냄. 한 접속의 메시지는 한 스레드가 차례로 → volatile 로 충분
+            if (!IslandMoveGuard.newer(q, d.lastFastSeq)) {
+                net.moveDropped(IslandMoveGuard.SEQ);
+                return;
+            }
+            d.lastFastSeq = q;
+        }
+        if (moveGuard == IslandMoveGuard.Mode.ENFORCE && !fastCarOk(d, x, z)) {
+            net.moveDropped("rc");
+            return; // 판정 전에 동승자 화면을 먼저 움직이지 않게: 직전 서버 차 자리에서 속도 상한 밖이면 tick 판정에 맡김
         }
         Resident[] riders = d.ridersSnapshot;
         byte[] bin = null;
@@ -931,6 +1023,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             return;
         }
         r.lastSeen = System.currentTimeMillis();
+        if (!acceptSeq(r, mv.q())) {
+            return;
+        }
         pose(r, () -> {
             r.ts = mv.ts();
             r.x = mv.x();
@@ -953,10 +1048,22 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         String beforePlace = r.place;
         double beforeX = r.x;
         double beforeZ = r.z;
+        double beforeY = r.y;
+        int beforeTs = r.ts;
         CarSnap car = CarSnap.of(r);
+        IslandMoveGuard.Pose was = IslandMoveGuard.Pose.of(r);
         read.run();
         handoff(r, car);
         seated(r);
+        if (!guard(r, was, beforePlace)) { // enforce: 버림 → 자리 · 차 되돌리고 그 사람에게만 pose.fix
+            r.x = beforeX;
+            r.y = beforeY;
+            r.z = beforeZ;
+            r.ts = beforeTs;
+            car.restore(r);
+            poseFix(r);
+            return;
+        }
         if (r.carDriving || r.seatOf != null || Math.hypot(r.x - beforeX, r.z - beforeZ) > 8) {
             r.walkingRevision++;
         }
@@ -1016,6 +1123,129 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         r.z = r.seatOf.carZ;
         r.carOn = false;
         r.carDriving = false;
+    }
+
+    // ---------- 이동 판정 (14번 T4) ----------
+
+    /**
+     * 방금 읽은 자세를 이전 자세(was)와 비교. 받아들이면 true. observe 는 늘 true(지표 · 로그만), enforce 는 걸리면 false.
+     * 재지 않는 경우: 끔 · 동승 중(자리는 서버가 정함) · 장소가 바뀐 move · 바깥(world)이 아닌 곳 · hello/resume 뒤 첫 move ·
+     * 운전대가 막 넘어옴(T2) · 트램 타는 중 · warp/트램 내림 뒤 한 번.
+     */
+    private boolean guard(Resident r, IslandMoveGuard.Pose was, String beforePlace) {
+        if (moveGuard == IslandMoveGuard.Mode.OFF) {
+            return true;
+        }
+        long now = moveClock.millis();
+        String reason = judge(r, was, beforePlace, now);
+        if (reason == null) {
+            r.guardAt = now;
+            if (r.carOn && r.carDriving) {
+                r.fastX = r.carX;
+                r.fastZ = r.carZ;
+                r.fastAt = now;
+            } else {
+                r.fastAt = 0;
+            }
+            return true;
+        }
+        if (moveGuard == IslandMoveGuard.Mode.ENFORCE) {
+            net.moveDropped(reason);
+            moveLog(r, reason, now, "버림");
+            return false;
+        }
+        net.moveFlag(reason);
+        moveLog(r, reason, now, "관찰");
+        r.guardAt = now; // observe: 받아들였으니 다음은 여기서부터 잰다
+        if (r.carOn && r.carDriving) {
+            r.fastX = r.carX;
+            r.fastZ = r.carZ;
+            r.fastAt = now;
+        }
+        return true;
+    }
+
+    private String judge(Resident r, IslandMoveGuard.Pose was, String beforePlace, long now) {
+        if (r.seatOf != null || !beforePlace.equals(r.place) || !"world".equals(r.place) || r.guardAt == 0) {
+            return null;
+        }
+        if (r.handoff != 0 || (r.handoffAt > 0 && System.currentTimeMillis() - r.handoffAt < IslandRides.HANDOFF_MS)) {
+            return null;
+        }
+        if (tram.riding(r)) {
+            return null;
+        }
+        limits(r);
+        String reason = IslandMoveGuard.check(moveRules, was, IslandMoveGuard.Pose.of(r), now - r.guardAt, r.walkLimit, r.carLimit);
+        if (reason != null && (r.tramFree || now <= r.freeUntil)) { // 알린 순간이동 한 번
+            r.tramFree = false;
+            r.freeUntil = 0;
+            return null;
+        }
+        return reason;
+    }
+
+    /** 이 주민의 걷기 · 차 상한 (차 카드 등급 · F1). 빠른 길이 잠금 없이 읽도록 Resident 에 둔다 */
+    private void limits(Resident r) {
+        r.walkLimit = moveRules.walkLimit(r.member == null ? null : r.member.playerId());
+        r.carLimit = moveRules.carLimit(r.vehicle == null ? null : r.vehicle.template());
+    }
+
+    /** rc 빠른 길 (enforce, 소켓 스레드 · 잠금 없이): 직전에 받아들인 서버 차 자리에서 속도 상한 안인지 */
+    private boolean fastCarOk(Resident d, double x, double z) {
+        long at = d.fastAt;
+        double limit = d.carLimit;
+        if (at == 0 || Double.isNaN(limit)) {
+            return true; // 아직 모름 (막 탐 · 첫 move): tick 판정에 맡기고 보냄
+        }
+        double dt = Math.max(0.1, (moveClock.millis() - at) / 1000.0) + moveRules.jitter();
+        return Math.hypot(x - d.fastX, z - d.fastZ) <= limit * dt;
+    }
+
+    /** { t:warp, why }: 정상 순간이동을 알림 → 다음 한 번은 재지 않음. 3초 안에 또 오면 warp_spam (enforce 면 허용 안 함) */
+    private void warp(Resident r, JsonNode m) {
+        String why = text(m, "why");
+        if (!IslandMoveGuard.WARPS.contains(why)) {
+            return;
+        }
+        long now = moveClock.millis();
+        boolean spam = r.warpAt > 0 && now - r.warpAt < moveRules.warpGapMs();
+        r.warpAt = now;
+        net.moveWarp(why);
+        if (spam) {
+            if (moveGuard == IslandMoveGuard.Mode.ENFORCE) {
+                net.moveDropped(IslandMoveGuard.WARP_SPAM);
+                return;
+            }
+            net.moveFlag(IslandMoveGuard.WARP_SPAM);
+        }
+        r.freeUntil = now + moveRules.warpWindowMs();
+    }
+
+    /** enforce 로 버린 move: 그 사람 화면을 서버 자리로 (1초 안에 또 버리면 다시 보내지 않음 — 화면이 고치는 중) */
+    private void poseFix(Resident r) {
+        long now = moveClock.millis();
+        if (now - r.fixAt < 300) {
+            return;
+        }
+        r.fixAt = now;
+        Map<String, Object> fix = new LinkedHashMap<>();
+        fix.put("t", "pose.fix");
+        fix.put("x", round2(r.x));
+        fix.put("y", round2(r.y));
+        fix.put("z", round2(r.z));
+        fix.put("car", r.carOn ? Map.of("x", round2(r.carX), "z", round2(r.carZ), "h", round2(r.carHeading), "d", r.carDriving) : null);
+        send(r, fix);
+    }
+
+    /** 1분에 한 번 (회원 id 는 해시 앞 8자만) */
+    private void moveLog(Resident r, String reason, long now, String what) {
+        if (now - moveLogAt < 60_000) {
+            return;
+        }
+        moveLogAt = now;
+        String who = r.member == null ? "guest" : Integer.toHexString(r.member.playerId().hashCode());
+        log.info("섬 이동 판정 {}: {} (회원 {}, 모드 {})", what, reason, who, moveGuard);
     }
 
     private void memberMoved(Resident r) {
