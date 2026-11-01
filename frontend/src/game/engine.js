@@ -66,7 +66,7 @@ import { createNavigator, nearestWalkable, routeProgress, walkingStep, pickMapPl
 import { createGuideCost } from './guideCost.js';
 import { nearDecorProp } from './collision.js';
 import { guideArrowLook, guideArriveRadius, insideGuideCircle, trimPathToCircle } from './guideStyle.js';
-import { buildDriveRoute, createCarNavigator, driveSeconds, routeOn, CAR_NAV } from './carNavigation.js';
+import { buildDriveRoute, createCarNavigator, driveSeconds, routeOn, CAR_NAV, CAR_GUIDE_ARROWS } from './carNavigation.js';
 import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
 import { call, onSessionExpired, invalidateSession, sessionVersion, newKey } from '../api/v1.js';
 import { casinoSlotApi } from '../api/casinoSlotApi.js';
@@ -568,6 +568,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }, 1000);
   }
   let navigation = null, navigationDots = null, navigationTick = 0;
+  let walkAfterCar = null; // 차로 못 가는 목적지: 도로 끝에서 내리면 걸어서 이어 갈 곳 (1101 #14)
   // 수상택시 위 길 안내 (boatGuide.js): { pier, final, told } · boatPending: 선착장까지 걷는 안내 뒤 배로 갈 섬 선착장 { pier, final, at }
   let boatGuide = null, boatPending = null;
   let makeLook = { ...S.look };
@@ -2361,6 +2362,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (myVehicleAssetId) trackDriveStarted(myVehicleAssetId);
     tutorial.near('car');
     toast('W 가속 · S 브레이크 · A/D 핸들 · Shift 부스터 · V / E 내리기');
+    // 걷기 안내 중에 차에 타면 같은 목적지로 차 길을 다시 찾는다 (1101 #14)
+    const walking = walkGuide.current?.place;
+    if (walking && navigation && !navigation.automatic) {
+      walkGuide.stop(); navigation = null; ui.set({ navigation: null });
+      if (startCarNavigation(walking).ok) toast(`차에 탔어요. ${walking.name}까지 차 길로 다시 안내해요`);
+    }
   }
   function leaveCar() {
     const s = car.exitSpot();
@@ -2373,6 +2380,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ driving: false, speed: 0, prompt: null });
     net.forcePose();
     canvas.focus({ preventScroll: true }); sfx.open();
+    // 차로 못 가는 목적지: 도로 끝에서 내리면 걸어서 이어 안내 (1101 #14)
+    if (walkAfterCar) { const place = walkAfterCar; walkAfterCar = null; if (startNavigationTo(place).ok) { toast(`내려서 ${place.name}까지 걸어서 안내해요`); return; } }
     toast('차에서 내렸어요. V 로 제자리에서 다시 탈 수 있어요');
   }
   // 🚗 V · 폰 내 차: 현재 위치에서 바로 승하차
@@ -3232,14 +3241,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
   })();
   // goal: { x, z, r } 도착 원 (그 원 테두리까지만 화살표 · 원은 guideMarks 가 그림) · 없으면 원 없이 끝까지
-  function drawNavigationDots(path, y = null, owner = 'navigation', goal = null) { // y: 정해진 높이 (배 물길은 물 위)
+  function drawNavigationDots(path, y = null, owner = 'navigation', goal = null, { scale = 1, spacing: gap = 0.85 } = {}) { // y: 정해진 높이 (배 물길은 물 위) · 차 안내는 크고 넓게
     clearNavigationDots();
     if (goal) path = trimPathToCircle(path, goal, goal.r);
     guideMarks.goal = goal;
     if (path.length < 2) return;
     let length = 0;
     for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
-    const spacing = Math.max(0.85, length / 1600), points = [];
+    const spacing = Math.max(gap, length / 1600), points = [];
     for (let i = 1; i < path.length; i++) {
       const a = path[i - 1], b = path[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / spacing));
       for (let j = 0; j < n; j++) points.push({ x: a.x + (b.x - a.x) * j / n, z: a.z + (b.z - a.z) * j / n });
@@ -3248,7 +3257,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 모든 길 안내 공통: 무지개색이 돌며 깜빡이는 빛나는 화살표 (색 · 밝기는 animateGuideMarks 가 매 프레임)
     navigationDots = new THREE.InstancedMesh(NAVIGATION_CHEVRON, guideGlowMaterial({ color: '#ff7a1a', opacity: 0.98 }), points.length);
     navigationDots.renderOrder = 2;
-    const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3();
+    const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(scale, 1, scale), at = new THREE.Vector3();
     points.forEach((p, i) => {
       const q = points[Math.min(points.length - 1, i + 1)], o = points[Math.max(0, i - 1)];
       const dx = q.x - o.x, dz = q.z - o.z;
@@ -3269,8 +3278,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const place = { x, z, name: name || '선택한 위치', id, ...(Number.isFinite(r) ? { r } : {}) };
     const result = carNav.start(car.pos, place, { straight: automatic && car.tpl.realModel === 'f1' }); // F1 자동 운전은 차도 대신 일직선
     if (!result.ok) { toast(CAR_NAVIGATION_FAIL[result.reason] ?? CAR_NAVIGATION_FAIL.noRoute); return result; }
-    walkGuide.stop();
+    walkGuide.stop(); walkAfterCar = null;
     navigation = result.navigation;
+    if (navigation.partial) toast(`${place.name}까지는 차로 못 가요. 가까운 도로까지 차로 안내하고, 거기서 내려서 걸어가요`);
     navigation.automatic = automatic;
     navigationTick = 0;
     cancelMapPick();
@@ -3305,7 +3315,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     navigationTick = 0;
     let on = routeOn(nav, car.pos, nav.driver.index);
     const goal = carGoal(nav);
-    if (!nav.automatic && insideGuideCircle(goal, goal.r, car.pos)) { const name = nav.place.name; stopNavigation(); guideArrivedFx(goal.x, goal.z, goal.r); toast(`${name}에 도착했어요!`); return; }
+    if (!nav.automatic && insideGuideCircle(goal, goal.r, car.pos)) {
+      const place = nav.place; stopNavigation(); guideArrivedFx(goal.x, goal.z, goal.r);
+      if (nav.partial) { walkAfterCar = place; toast(`차로는 여기까지예요. V 로 내리면 ${place.name}까지 걸어서 안내해요`); }
+      else toast(`${place.name}에 도착했어요!`);
+      return;
+    }
     if (on.dist > CAR_NAV.offRoute && nav.rerouteT >= CAR_NAV.rerouteEvery) {
       if (!carNav.reroute(car.pos)) { stopNavigation(); toast('지금 자리에서 이어지는 차 길을 찾지 못해 안내를 마쳤어요'); return; }
       on = routeOn(nav, car.pos);
@@ -3591,7 +3606,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   // 차 안내 도착 원: 차 길이 끝나는 도로 위 자리 둘레 (걷기보다 넓게)
   const carGoal = (nav) => { const end = nav.points.at(-1); return { x: end.x, z: end.z, r: guideArriveRadius('car', nav.place.r) }; };
-  const carNav = createCarNavigator({ route: (from, to) => buildDriveRoute(world.map, from, to, { canDrive: world.canDrive ? (x, z, r) => world.canDrive(x, z, r) : null }), draw: (points) => drawNavigationDots(points, null, 'navigation', carNav.current ? carGoal(carNav.current) : null), clear: clearNavigationDots }); // 차 길 안내 (차도를 따라감)
+  const carNav = createCarNavigator({ route: (from, to, opts) => buildDriveRoute(world.map, from, to, { canDrive: world.canDrive ? (x, z, r) => world.canDrive(x, z, r) : null, ...opts }), draw: (points) => drawNavigationDots(points, null, 'navigation', carNav.current ? carGoal(carNav.current) : null, CAR_GUIDE_ARROWS), clear: clearNavigationDots }); // 차 길 안내 (차도를 따라감 · 큰 화살표)
   const mctx = mm.getContext('2d');
   const mmv = { small: 2.2 * WORLD_SCALE, big: 1, // 작은 지도는 넓히기 전과 같은 넓이를 보여 줌
     cx: 0, cz: 0, freeCenter: false, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
