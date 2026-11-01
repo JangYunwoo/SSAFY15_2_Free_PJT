@@ -16,7 +16,8 @@ echo a > frontend/a.js
 git add . && git commit -qm init
 
 export PASS_CACHE_DIR="$work/.passed" CI_MERGE_REQUEST_DIFF_BASE_SHA=base1
-unset TEST_MODE PASS_CACHE_VERSION
+# CI job variables must not leak into these fixed cases.
+unset TEST_MODE PASS_CACHE_VERSION PASS_CACHE_PIPELINE_REF PASS_CACHE_EXTRA PASS_CACHE_API_CHECK CI_JOB_IMAGE CI_JOB_NAME CI_COMMIT_SHA CI_PROJECT_DIR
 
 expect() {
   local want="$1"; shift

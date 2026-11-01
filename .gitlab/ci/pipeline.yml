@@ -39,6 +39,8 @@ stages:
     PASS_CACHE_VERSION: "3"
     # main 의 pipeline 정의가 바뀌면 통과 기록을 다시 쓰지 않는다. 읽지 못하면 캐시를 쓰지 않는다.
     PASS_CACHE_PIPELINE_REF: main
+    # 기록된 커밋에서 같은 잡이 실제로 성공했는지 GitLab API(CI_JOB_TOKEN)로 확인한다. 확인 못 하면 테스트를 돌린다.
+    PASS_CACHE_API_CHECK: "1"
   before_script:
     - if [ -f scripts/ci-diff-base.sh ]; then TEST_BASE_SHA="$(bash scripts/ci-diff-base.sh)"; export TEST_BASE_SHA; fi
 
@@ -131,9 +133,6 @@ backend-test:
         - .gitlab-ci.yml
         - .gitlab/ci/**/*
   script:
-    - command -v curl || echo "no curl"
-    - 'curl -s -o /dev/null -w "DIAG pipelines api %{http_code}" -H "JOB-TOKEN: $CI_JOB_TOKEN" "$CI_API_V4_URL/projects/$CI_PROJECT_ID/pipelines?sha=$CI_COMMIT_SHA" || true'
-    - 'curl -s -o /dev/null -w "DIAG jobs api %{http_code}" -H "JOB-TOKEN: $CI_JOB_TOKEN" "$CI_API_V4_URL/projects/$CI_PROJECT_ID/pipelines/$CI_PIPELINE_ID/jobs" || true'
     - PASS_JOB="backend-test-$CI_NODE_INDEX"
     - export PASS_CACHE_EXTRA="bash scripts/run-backend-tests.sh $TEST_MODE --shard $CI_NODE_INDEX/$CI_NODE_TOTAL"
     - if [ -f scripts/ci-pass-cache.sh ] && bash scripts/ci-pass-cache.sh check "$PASS_JOB" $PASS_INPUTS; then exit 0; fi
