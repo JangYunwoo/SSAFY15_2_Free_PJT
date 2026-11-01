@@ -180,9 +180,12 @@ export class Save {
 
   async renameNickname(nickname) {
     if (!this.member || !this.authenticated) return { ok: false, message: '로그인해 주세요.' };
-    const owner = this.owner;
+    const owner = this.owner, req = `${owner}:${nickname.trim()}`;
+    // 응답을 못 받은 같은 변경은 같은 키로 다시 보내 10,000냥이 두 번 빠지지 않게
+    if (this.renamePending?.req !== req) this.renamePending = { req, key: newKey() };
     try {
-      const me = await authApi.renameNickname(nickname.trim());
+      const me = await authApi.renameNickname(nickname.trim(), this.renamePending.key);
+      this.renamePending = null;
       if (owner !== this.owner || !this.authenticated) return { ok: false, message: '로그인 상태가 바뀌었어요.' };
       this.data.name = me.player.nickname;
       this.nicknamePending = me.player.nicknamePending === true;
@@ -192,6 +195,7 @@ export class Save {
       this.publish();
       return { ok: true, nickname: me.player.nickname, coinBalance: me.player.coinBalance };
     } catch (error) {
+      if (error?.status) this.renamePending = null; // 서버가 답한 거절은 다시 보내도 같음
       if (error?.details?.coinBalance != null) this.setCoins(error.details.coinBalance);
       return { ok: false, message: error?.message || '닉네임을 바꾸지 못했어요.' };
     }
@@ -256,19 +260,19 @@ export class Save {
 
   // 택시 요금 → { ok } 또는 { ok:false, message }
   //  회원은 서버 원장에서 빠지고 남은 냥을 받아 옴. 응답을 못 받은 같은 요청은 같은 키로 다시 보내 두 번 빠지지 않게
-  // at: 내릴 자리 { x, z } (일반 목적지) — 서버가 요금을 다시 계산하는 데 씀
+  // at: 내릴 자리 { x, z } (일반 목적지) — 회원 요금은 서버가 이 자리까지 거리로 정함 (fare 는 손님 · 화면 표시용)
   async rideTaxi(destination, fare, parcelId, at, placeCode) {
     if (!this.member) return (await this.spend(fare)) ? { ok: true } : { ok: false, message: '냥이 모자라요' };
     if (!this.authenticated) return { ok: false, message: '다시 로그인해 주세요.' };
     const spot = parcelId || !at ? null : { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 };
-    const owner = this.owner, req = `${owner}:${destination}:${fare}:${parcelId || ""}:${spot ? `${spot.x},${spot.z}` : ''}`;
+    const owner = this.owner, req = `${owner}:${destination}:${parcelId || ""}:${spot ? `${spot.x},${spot.z}` : ''}`;
     if (this.taxiPending?.req !== req) this.taxiPending = { req, key: newKey() };
     try {
-      const r = await walletApi.rideTaxi(destination, fare, this.taxiPending.key, parcelId, spot, placeCode);
+      const r = await walletApi.rideTaxi(destination, this.taxiPending.key, parcelId, spot, placeCode);
       this.taxiPending = null;
       if (owner !== this.owner) return { ok: false };
       this.setCoins(r.coinBalance);
-      return { ok: true };
+      return { ok: true, fare: r.fare };
     } catch (e) {
       if (e.status) this.taxiPending = null; // 서버가 답한 거절은 다시 보내도 같음
       if (e.code === 'INSUFFICIENT_COIN') {

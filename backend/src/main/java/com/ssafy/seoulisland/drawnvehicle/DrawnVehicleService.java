@@ -49,11 +49,13 @@ public class DrawnVehicleService {
     private final Duration previewTtl;
     private final ApplicationEventPublisher events;
     private final VehicleGradeLimits limits;
+    private final com.ssafy.seoulisland.economy.CoinLedger ledger;
 
     public DrawnVehicleService(JdbcClient db, BusinessOperations operations, JsonMapper json, VehicleModelService models,
             CustomizationContract contract, ObjectStorage storage,
             @Value("${app.storage.preview-url-ttl:5m}") Duration previewTtl, ApplicationEventPublisher events,
-            VehicleGradeLimits limits) {
+            VehicleGradeLimits limits, com.ssafy.seoulisland.economy.CoinLedger ledger) {
+        this.ledger = ledger;
         this.events = events;
         this.limits = limits;
         this.db = db;
@@ -321,22 +323,17 @@ public class DrawnVehicleService {
         return out;
     }
 
-    /** 저장 비용 차감 (환불 없음). 잔액이 모자라면 422 · 차감 뒤 잔액을 돌려준다 */
+    /** 저장 비용 차감 (환불 없음). 잔액이 모자라면 422 · 차감 뒤 잔액을 돌려준다. 조건부 차감 (13번 9-3, 덮어쓰기 아님) */
     private long charge(UUID player, UUID drawnId, UUID operation) {
         long price = DrawnVehicleRules.SAVE_COST;
-        long balance = db.sql("SELECT coin_balance FROM players WHERE id = ?").param(player).query(Long.class).single();
-        if (price <= 0) return balance;
-        if (balance < price)
-            throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자라요. 그린 탈것 저장에는 " + price + "냥이 들어요.",
-                    Map.of("price", price, "coinBalance", balance));
-        long after = balance - price;
-        db.sql("UPDATE players SET coin_balance = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")
-                .params(after, player).update();
-        db.sql("""
-            INSERT INTO coin_transactions(id, player_id, amount, balance_after, reason_type, reason_id, business_operation_id)
-            VALUES (?, ?, ?, ?, 'DRAWN_VEHICLE_SAVE', ?, ?)
-            """).params(UUID.randomUUID(), player, -price, after, drawnId, operation).update();
-        return after;
+        if (price <= 0) return db.sql("SELECT coin_balance FROM players WHERE id = ?").param(player).query(Long.class).single();
+        try {
+            return ledger.debit(player, price, com.ssafy.seoulisland.economy.CoinReasonType.DRAWN_VEHICLE_SAVE, drawnId, operation,
+                    com.ssafy.seoulisland.economy.CoinLegType.PRIMARY);
+        } catch (ApiProblem e) {
+            if (!"INSUFFICIENT_COIN".equals(e.code())) throw e;
+            throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자라요. 그린 탈것 저장에는 " + price + "냥이 들어요.", e.details());
+        }
     }
 
     private void requireSource(UUID player, UUID fileId) {
