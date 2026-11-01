@@ -30,3 +30,15 @@ export function passableAt(w, x, z, rad, vehicle) {
   return surfacePassable(w.map, w.landField, w.streamField, x, z, rad, vehicle || !w.placing, w.walkRects)
     && clearOfColliders(w.cgrid, x, z, rad, !!w.placing, vehicle);
 }
+
+// 길 안내용: 나무 · 덤불 · 벤치 · 화분 같은 장식 "물체"(원 충돌체) 가까이인지 (사각 장식 구역 = 소품 안 심는 자리는 제외)
+export function nearDecorProp(cgrid, x, z, rad = 0.35) {
+  const seen = new Set();
+  for (const [qx, qz] of [[x - rad, z - rad], [x + rad, z - rad], [x - rad, z + rad], [x + rad, z + rad]]) {
+    const key = Math.floor(qx / 4) * 1000 + Math.floor(qz / 4);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const c of cgrid.get(key) ?? []) if (c.decor && c.type === 'c' && Math.hypot(x - c.x, z - c.z) < c.r + rad) return true;
+  }
+  return false;
+}
