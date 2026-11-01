@@ -772,7 +772,7 @@ export class World {
     const dummy = new THREE.Object3D();
     this.lampMeshes = [];
     this.treeMeshes ||= [];
-    for (const kind of ['basic', 'rose', 'hall', 'garden', 'hallBig']) {
+    for (const kind of ['basic', 'rose', 'hall', 'garden', 'hallBig', 'black']) {
       const list = spots.filter((p) => kindOf(p) === kind);
       if (!list.length) continue;
       // LAMP_CELL 구역별로 묶음: 먼 구역은 안 그리고 해 그림자는 주변만 (나무와 같은 update 의 treeMeshes)

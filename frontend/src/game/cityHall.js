@@ -11,6 +11,7 @@ import { clockFaceTexture } from './textures.js';
 import { benchGeo, benchSpot } from './props.js';
 import { brickFloor } from './gwanghwamunPlaza.js';
 import { T } from './seoulMap.js';
+import { sideGarden, railGarden, railSidePaving, railSideCurb, RAIL_GARDEN } from './cityHallGardens.js';
 
 const CREAM = '#f1e6cc', CREAM_LT = '#f8f1e2', TRIM = '#e3d6b8', WALL_BRICK = '#9b6247', WALL_BRICK_DK = '#87533b';
 const ROOF = '#6d69cf', ROOF_DK = '#5d59bd', ROOF_LT = '#7b77dc', WHITE = '#fbf9f4', STONE = '#cfc6b6', STONE_DK = '#b7ad9c';
@@ -18,7 +19,8 @@ const DOOR = '#6e4630', DOOR_DK = '#553421', GOLD = '#e2b64a', GLASS = '#a9d7ef'
 
 // 자리: 건물 · 현관 · 게시판 · 깃대는 '건물 기준' 좌표 (앞 = +z) → turn 만큼 돌려 부지 (ox, 0) 에 놓음
 //  turn π/2: 건물 기준 (bx, bz) → 부지 (bz + ox, −bx) · 앞(+z)이 동쪽(+x, 광화문광장)
-//  가로등 · 벤치는 부지 기준 좌표 (부지 가운데 · 반폭 hw 5.5 · 반깊이 hd 8.5)
+//  가로등 · 벤치 · 꽃밭은 부지 기준 좌표 (부지 가운데 · 반폭 hw 5.5 · 반깊이 hd 8.5)
+//  부지 남쪽 끝(+z) ~ 2호선 선로 사이 잔디는 부지 밖이지만 같은 벽돌로 이어 깔고 선로와 나란히 미니 정원 (2026-11-01)
 export const CITY_HALL = Object.freeze({
   body: { x0: -4, x1: 4, z0: -7.4, z1: -3.6 },          // 건물 몸통 (건물 기준 · z1 이 앞면)
   wallH: 2.2, brickH: 0.9,                               // 벽 높이 · 아래쪽 벽돌 띠 높이
@@ -27,12 +29,27 @@ export const CITY_HALL = Object.freeze({
   windows: [-2.7, 2.7],                                  // 앞면 아치 창 (건물 기준 x)
   board: [-4.35, -2.5], flag: [4.4, -2.6],               // 게시판 · 깃대 (건물 기준 · 현관 양옆 앞)
   turn: Math.PI / 2, ox: 2.1,                            // 건물을 돌리는 각 · 건물 기준 원점의 부지 x (건물 뒤 벽이 부지 서쪽 끝 0.2 안쪽)
-  lamps: [[0.4, -5.9], [0.4, 5.9], [4.4, -6.6], [4.4, 6.6]], // 시청 가로등 (부지 기준 · 등 셋 + 깃발 · hall) · 건물 양 끝 앞 · 광장 쪽 귀퉁이 (창을 가리지 않게)
+  lamps: [[4.4, -6.6], [4.4, 6.6]],                     // 시청 가로등 (부지 기준 · 등 셋 + 깃발 · hall) · 광장 쪽 귀퉁이
+  gardens: { x: -0.5, z: 6.5 },                          // 현관 양옆 둥근 꽃밭 가운데 (부지 기준 · z 는 ±) · 가운데 검은 가로등 (black · 다른 가로등과 같은 높이)
+  rail: { clear: 1.25, garden: 0.5 },                    // 남쪽 보도블럭: 선로 가운데에서 이만큼 떼고 (선로 바닥 반폭 1.1 + 턱) · 미니 정원은 보도 끝에서 이만큼 안쪽
   benches: { x: [1.7, 4.1], z: 3.6 },                    // 흰 벤치 (부지 기준 · 현관 앞 길 양옆 둘씩 가운데를 봄)
   treeStep: 2.2, treeGap: 1.2,                           // 가로수 간격 · 차도 끝에서 거리
 });
 // 건물 기준 → 부지 기준
 export const hallToSite = (bx, bz) => [bz + CITY_HALL.ox, -bx];
+const P_GARDENS = [[CITY_HALL.gardens.x, -CITY_HALL.gardens.z], [CITY_HALL.gardens.x, CITY_HALL.gardens.z]];
+
+// 부지 남쪽(+z) 2호선 선로 바닥 앞 끝: 부지 기준 x → 부지 기준 z (선로 가운데 − clear) · 남쪽 가까이에 선로가 없으면 null
+export function railEdge(map, l, hw, hd, clear) {
+  const S = (map.transport?.railSamples || []).filter((p) => p.x > l.x - hw - 3 && p.x < l.x + hw + 3 && p.z > l.z + hd && p.z < l.z + hd + 10).sort((a, b) => a.x - b.x);
+  if (S.length < 2 || S[0].x > l.x - hw || S[S.length - 1].x < l.x + hw) return null;
+  return (x) => {
+    const wx = l.x + x; let i = 1;
+    while (i < S.length - 1 && S[i].x < wx) i++;
+    const a = S[i - 1], b = S[i], u = (wx - a.x) / (b.x - a.x || 1);
+    return a.z + (b.z - a.z) * u - clear - l.z;
+  };
+}
 
 // 모임지붕 한 단 (밑면 1×1 · 높이 1 · 윗면은 top 배) — 사각 뿔대 (4각 원기둥을 45° 돌려 굽기)
 const hipCache = new Map();
@@ -77,8 +94,24 @@ export function buildCityHall({ M, col, colC, sign, add, tree, world, map, l }) 
 
   // 벽돌 앞마당: 부지 전체 (광화문광장과 같은 벽돌 · 같은 높이 · 동쪽 끝은 광장 서쪽 담장에 바로 닿음) · 북 · 남 · 서쪽 가장자리 돌 턱
   brickFloor(add, -hw, hw, -hd, hd);
-  for (const z of [-hd + 0.06, hd - 0.06]) M.box(hw * 2, 0.12, 0.12, STONE, 0, 0.06, z);
+  M.box(hw * 2, 0.12, 0.12, STONE, 0, 0.06, -hd + 0.06);
   M.box(0.12, 0.12, hd * 2, STONE, -hw + 0.06, 0.06, 0);
+
+  // 남쪽 보도블럭 (부지 남쪽 끝 ~ 2호선 선로 바닥 앞 · 비스듬한 선로를 따라) · 선로 쪽 · 서쪽 끝 돌 턱 · 선로와 나란한 미니 정원
+  const edgeZ = railEdge(map, l, hw, hd, P.rail.clear);
+  if (edgeZ) {
+    railSidePaving(add, hw, hd, edgeZ);
+    railSideCurb(M, hw, edgeZ);
+    M.box(0.12, 0.12, edgeZ(-hw) - hd, STONE, -hw + 0.06, 0.06, (hd + edgeZ(-hw)) / 2);
+    const gx = -0.3, th = Math.atan2(edgeZ(hw) - edgeZ(-hw), hw * 2);
+    const gz = edgeZ(gx) - P.rail.garden - RAIL_GARDEN.D / 2 / Math.cos(th);
+    for (const c of railGarden(M, tree, gx, gz, th)) colC(c.x, c.z, c.r);
+    // 보도 · 정원 위에 섬 나무 · 덤불 · 꽃이 흩뿌려지지 않게
+    for (let x = -hw + 0.5; x <= hw; x += 1) for (let z = hd + 0.5; z <= edgeZ(x) + 0.3; z += 1) {
+      (world.propClear ||= []).push({ x: l.x + x, z: l.z + z, r: 1.0 });
+      (world.flowerClear ||= []).push({ x: l.x + x, z: l.z + z, r: 0.9 });
+    }
+  }
 
   // 건물 · 현관 · 게시판 · 깃대: 건물 기준으로 따로 묶어 만든 뒤 통째로 돌려 놓음
   const hall = new THREE.Group(); hall.position.set(P.ox, 0, 0); hall.rotation.y = P.turn; add(hall);
@@ -172,6 +205,12 @@ export function buildCityHall({ M, col, colC, sign, add, tree, world, map, l }) 
   // 앞마당: 시청 가로등 (섬 가로등 · 밤에 켜짐) · 흰 벤치 (E로 앉기 · 현관 앞 길 양옆에서 가운데를 봄)
   world.gardenLamps ||= [];
   for (const [x, z] of P.lamps) world.gardenLamps.push({ x: l.x + x, z: l.z + z, ry: 0, kind: 'hall' });
+  // 현관 양옆 둥근 꽃밭 (흙 · 덤불 · 꽃) · 가운데 검은 가로등 · 꽃밭은 밟지 않게 덤불 둘레만 막음
+  P_GARDENS.forEach(([x, z], i) => {
+    sideGarden(M, x, z, i * 3 + 1);
+    world.gardenLamps.push({ x: l.x + x, z: l.z + z, ry: 0, kind: 'black' });
+    colC(x, z, 0.85);
+  });
   const bg = benchGeo({ wood: '#fbf8f1', woodDk: '#ece6da', iron: '#ffffff' });
   for (const s of [-1, 1]) for (const x of P.benches.x) {
     const z = s * P.benches.z, ry = s < 0 ? 0 : Math.PI; // 앞(+z)이 가운데 쪽
@@ -195,5 +234,5 @@ export function buildCityHall({ M, col, colC, sign, add, tree, world, map, l }) 
     (world.flowerClear ||= []).push({ x: l.x + x, z: l.z + z, r: 1.1 });
   }
 
-  sign('서울시청', '서울시청 (중구)', ['광화문광장 서쪽, 시계탑이 있는 서울시청이에요.\n섬 주민들의 일을 돌보는 곳이에요.', '앞마당은 광화문광장과 같은 벽돌로 이어 깔았어요.\n남쪽 시청 정류장에서 2호선을 탈 수 있어요.'], 0.6, 0);
+  sign('서울시청', '서울시청 (중구)', ['광화문광장 서쪽, 시계탑이 있는 서울시청이에요.\n섬 주민들의 일을 돌보는 곳이에요.', '앞마당은 광화문광장과 같은 벽돌로 이어 깔았어요.\n현관 양옆 꽃밭 · 남쪽 선로 옆 작은 정원도 둘러보세요.'], 0.6, 0);
 }
