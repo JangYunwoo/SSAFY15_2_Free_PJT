@@ -275,8 +275,47 @@ export class SeoulMap {
     if (roads) paintPlateau(this); // 창포원 · 시험장 뒤 고지대 칸 (licenseHill.js · 정원 · 마당 다음)
     if (roads) this.dropStrayStreamBridges();
     if (roads) this.clearStrayApron();
+    if (roads) this.finishHanParkPave(roads); // 도로를 깐 뒤 잔디로 돌아온 다리 끝 칸 (한강공원 pave)
     this.paintGangwonIsland();
     paintFarmIsland(this);
+  }
+
+  // 한강공원 pave 마무리 (도로를 깐 뒤): 반포대교 · 동작대교 다리 끝 귀퉁이처럼 공원을 칠할 때는 차도 칸이었다가
+  //  도로망(roads.json)이 지나지 않아 잔디로 돌아온 칸 → 보도블록 칸과 맞닿은(상하좌우) 물가 쪽 땅만 같은 보도블록으로 (차도를 건너 퍼지지 않음)
+  finishHanParkPave(roads) {
+    for (const p of HAN_PARKS) {
+      if (!p.pave || !this.paved) continue;
+      const [x0, x1] = p.pave;
+      // 공원 둘레 차도 중심선 토막 (groundOverrides 의 같은 쪽 판정 · nearRoadPoint)
+      const segs = [];
+      for (const r of roads) for (let i = 0; i < r.points.length - 1; i++) {
+        const [ax, az] = r.points[i], [bx, bz] = r.points[i + 1];
+        if (Math.max(ax, bx) >= x0 - 3 && Math.min(ax, bx) <= x1 + 3 && Math.max(az, bz) >= p.z - 15 && Math.min(az, bz) <= p.z + 15) segs.push([ax, az, bx, bz]);
+      }
+      (this.parkRoadSegs ||= {})[p.id] = segs;
+      for (let pass = 0; pass < 3; pass++) { // 귀퉁이가 두세 칸 이어진 곳까지 (범위 · 물가 3칸 · 차도에서 멈춤)
+        const grow = [];
+        this.each(x0, x1, p.z - 12, p.z + 12, (k, x, z, tx, tz) => {
+          if (!this.isLand(k) || this.zone[k] !== ZN.NONE || this.express[k] || this.paved[k] || this.roadClass?.[k]) return;
+          if (this.tile[k] !== T.GRASS && this.tile[k] !== T.SAND && this.tile[k] !== T.PATH) return;
+          if (this.dHan[k] < 1 || this.dHan[k] > 3) return;
+          if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => this.inb(tx + dx, tz + dz) && this.paved[this.i(tx + dx, tz + dz)])) grow.push(k);
+        });
+        if (!grow.length) break;
+        for (const k of grow) { this.tile[k] = T.PLAZA; this.paved[k] = 1; }
+      }
+    }
+  }
+
+  // 공원(id) 둘레 차도 중심선에서 (x, z) 에 가장 가까운 점 [x, z] (없으면 null)
+  nearRoadPoint(id, x, z) {
+    let best = null, bd = Infinity;
+    for (const [ax, az, bx, bz] of this.parkRoadSegs?.[id] || []) {
+      const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, u = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0;
+      const cx = ax + dx * u, cz = az + dz * u, d = (x - cx) ** 2 + (z - cz) ** 2;
+      if (d < bd) { bd = d; best = [cx, cz]; }
+    }
+    return best;
   }
 
   // 지천 보행 다리 (STREAM_FOOTBRIDGES): 건널 곳이 60칸 넘게 없던 구간(중랑천)·청계광장 남쪽 청계천에 사람만 건너는 나무 다리 · 도로를 다 깐 뒤 (차도가 이 다리로 오지 않게)
@@ -843,6 +882,13 @@ export class SeoulMap {
         if (paveAt(k) || (this.viaduct?.[k] && this.dHan[k] >= 1 && this.dHan[k] < hanRoadDist(x, z))) return 'plaza';
         // 보도블록에서 두 칸 안 차도 칸 (강 쪽 절반만 · 건너편 잔디 쪽은 그대로): 곡선 차도가 덮지 않는 칸 귀퉁이가 잔디 계단으로 남지 않게 밑바닥도 보도블록 (차도는 그 위에 그대로 그림)
         if (this.tile[k] === T.ROAD && this.dHan[k] <= hanRoadDist(x, z)) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (this.inb(tx + dx, tz + dz) && paveAt(this.i(tx + dx, tz + dz))) return 'plaza';
+        // 옛 강변도로 띠(express · 땅에는 차도를 안 그림) 중 보도블록에서 두 칸 안 · 강 쪽 절반만 (건너편 잔디 쪽은 그대로): 반포대교 남단 곡선 차도가 덮지 않는 귀퉁이가 잔디로 남지 않게 (차도는 그 위에 그대로)
+        //  같은 쪽 판정: 가장 가까운 차도 중심선 점에서 볼 때 이 점과 그 보도블록 칸이 같은 쪽 (칸 단위 거리로는 굽은 차도 건너편과 구분이 안 됨)
+        if (this.express?.[k]) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+          if (!this.inb(tx + dx, tz + dz) || !paveAt(this.i(tx + dx, tz + dz))) continue;
+          const c = this.nearRoadPoint(p.id, x, z), qx = tx + dx + 0.5 - HX, qz = tz + dz + 0.5 - HZ;
+          if (c && (x - c[0]) * (qx - c[0]) + (z - c[1]) * (qz - c[1]) > 0) return 'plaza';
+        }
         return orig;
       } });
     });
