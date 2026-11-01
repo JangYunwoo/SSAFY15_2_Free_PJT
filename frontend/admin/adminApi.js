@@ -167,7 +167,9 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     createCampaign: (body, key) => callOnce('POST', '/admin/reward-campaigns', body, key),
     previewCampaign: (id) => call('POST', `/admin/reward-campaigns/${id}/preview`),
     // 지급은 한 사람씩이라 오래 걸릴 수 있다 (2분)
-    runCampaign: (id, expectedCount) => call('POST', `/admin/reward-campaigns/${id}/run`, { expectedCount: expectedCount ?? null }, null, 120000),
+    // 처음 실행은 미리보기가 준 인원 · 확인 토큰을 그대로 (10분). RUNNING 이어서 지급은 토큰 없이 빈 본문
+    runCampaign: (id, preview) => call('POST', `/admin/reward-campaigns/${id}/run`,
+      preview ? { expectedCount: preview.count, confirmToken: preview.confirmToken } : {}, null, 120000),
     cancelCampaign: (id, reason) => call('POST', `/admin/reward-campaigns/${id}/cancel`, { reason }),
 
     queries: () => call('GET', '/admin/queries'),

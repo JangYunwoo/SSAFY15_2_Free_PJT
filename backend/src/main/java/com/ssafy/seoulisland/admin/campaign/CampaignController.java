@@ -23,8 +23,9 @@ import com.ssafy.seoulisland.admin.AdminIdempotency;
  * GET  /api/v1/admin/reward-campaigns              최근 50개
  * POST /api/v1/admin/reward-campaigns              {title, mailBody?, amount, target(ALL_MEMBERS|ACTIVE_SINCE), days?, reason} → DRAFT
  * GET  /api/v1/admin/reward-campaigns/{id}
- * POST /api/v1/admin/reward-campaigns/{id}/preview  "N명 · 총 X냥" + 오늘 남은 예산 (명단은 아직 안 고정)
- * POST /api/v1/admin/reward-campaigns/{id}/run      {expectedCount} 명단 고정 → 지급. RUNNING 이면 남은 사람 이어서
+ * POST /api/v1/admin/reward-campaigns/{id}/preview  "N명 · 총 X냥" + 오늘 남은 예산 + confirmToken · expiresAt(10분) (명단은 아직 안 고정)
+ * POST /api/v1/admin/reward-campaigns/{id}/run      {expectedCount, confirmToken} 명단 고정 → 지급. RUNNING 이면 토큰 없이 남은 사람 이어서
+ *                                                   응답 progress {paid, skipped, pending, failed}
  * POST /api/v1/admin/reward-campaigns/{id}/cancel   {reason}
  * </pre>
  */
@@ -69,7 +70,7 @@ public class CampaignController {
     @PostMapping("/api/v1/admin/reward-campaigns/{id}/preview")
     public Map<String, Object> preview(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
         admins.require(me.accountId());
-        return campaigns.preview(id);
+        return campaigns.preview(me.playerId(), id);
     }
 
     @AdminWrite("CAMPAIGN_RUN")

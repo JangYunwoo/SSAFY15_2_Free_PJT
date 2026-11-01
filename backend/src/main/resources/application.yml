@@ -488,6 +488,8 @@ app:
 
   admin:
     # 관리자 콘솔 (docs/designs/admin-console.md). 코인 한도는 AdminProperties 기본값
+    # 캠페인 실행 확인 토큰 HMAC 비밀 (32바이트 이상). 비우면 기동 때 무작위 (재시작 · 여러 대면 미리보기 다시)
+    confirm-secret: ${ADMIN_CONFIRM_SECRET:}
     gitlab:
       # 관리자 화면 GitLab 로그인. ID · Secret · Redirect URI 가 모두 있어야 켜진다 (없으면 예전처럼 role=ADMIN 계정)
       base-url: ${ADMIN_GITLAB_BASE_URL:https://lab.ssafy.com}
