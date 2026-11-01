@@ -618,8 +618,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose(), vehicle: sharedVehicle }),
     pose: () => (mode === 'make' ? null : myPose()),
     on: {
-      welcome: (m) => {
+      welcome: (m, moved) => {
         others.welcome(m, S.name);
+        // 🚗 동승: 서버가 가진 내 동승 상태로 맞춤 (끊긴 동안 확인 대기였으면 같은 차 · 같은 좌석으로 다시, 없으면 그때 내림 — 14번 T3)
+        if (m.ride) others.seats(m.ride);
+        rideChanged(ride.restore(m.ride, m.you, (id) => others.list.get(id)?.name || '친구', { moved }));
         void refreshHomeSites(); // 끊긴 동안 지어지거나 팔린 집
         world.railway?.resync(); // 트램을 기다리거나 타고 있었으면 (새) 서버에 다시 알림
         coop.resume(); // 새로고침 · 재접속: 참여 중인 공사가 있으면 다시 보여 줌
@@ -760,15 +763,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ride: (m) => {
         const got = ride.receive(m, net.me, (id) => others.list.get(id)?.name || '친구');
         if (m.t === 'ride') others.seats(m); // 다른 동승자 좌석 자리
-        if (got === 'on') { goal = null; airborne = false; vy = 0; stopNavigation(); setFirstPerson(false); }
-        if (got === 'off') getOffRide();
+        rideChanged(got);
       },
-      reset: () => { if (ride.riding) getOffRide(); ride.clear(); others.clear(); },
+      // lost(잠깐 끊김이 3초 넘음): 동승은 지우지 않고 확인 대기 → 다시 붙은 welcome.ride 로 결정. 그 밖(강퇴 · 자리 비움 정리)은 내림
+      reset: (why) => {
+        if (why === 'lost') ride.suspend();
+        else { if (ride.riding) getOffRide(); ride.clear(); }
+        others.clear();
+      },
     },
   });
   if (world.railway) { world.railway.send = (m) => net.send(m); world.railway.online = () => net.online; } // 트램은 서버가 움직임 (못 붙었으면 이 화면 혼자)
   const ride = new RideAlong({ net }); // 🚗 친구 차 같이 타기 (동승)
   let rideCar = null; // 동승 중 마지막으로 본 친구 차 자리 { x, z, h } (내릴 자리 계산)
+  function rideChanged(got) {
+    if (got === 'on') { goal = null; airborne = false; vy = 0; stopNavigation(); setFirstPerson(false); }
+    if (got === 'off') getOffRide();
+  }
   function getOffRide() {
     if (!rideCar) return;
     const [x, z] = dropSpot(rideCar, (px, pz) => world.canWalk(px, pz, 0.35));
@@ -2983,7 +2994,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (gl < 0.35) goal = null; else mv.set(gx, 0, gz);
       }
     }
-    ride.tick();
+    rideChanged(ride.tick()); // 끊긴 뒤 확인 대기가 끝나도록 못 붙으면 화면만 내림
     if (seated) { if (mv.lengthSq() && !autoStep) standUp(); else mv.set(0, 0, 0); } // 벤치: 걸으려 하면 일어남
     if (standSlide) { // 일어서는 중: 짧게 미끄러져 선 곳으로 (그 사이 다른 곳으로 옮겨졌거나 차 · 실내면 그만둠)
       const p = player.position;

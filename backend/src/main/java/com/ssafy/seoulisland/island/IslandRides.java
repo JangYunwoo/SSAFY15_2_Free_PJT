@@ -24,7 +24,13 @@ import tools.jackson.databind.JsonNode;
  * 브라우저 → 서버  ride.ask { to } · ride.cancel {} · ride.answer { req, ok } · ride.leave {}
  * 서버 → 브라우저  ride.req { req, from, name, ttl } (운전자) · ride.req.gone { req } (운전자)
  *                  ride.denied { reason } (요청자) · ride { driver, riders[], seats{id:좌석} } (모두)
+ *                  ride.hold { driver, until, in } (동승자: 운전자 접속이 끊겨 차가 멈춤 · until/in 0 이면 풀림, 14번 T3)
+ *                  welcome.ride { driver, seat, riders[], seats } | null (다시 붙은 화면이 동승 상태를 서버 기준으로 되살림)
  * </pre>
+ *
+ * <p>짧은 끊김 (14번 T3): 소켓이 끊겨도 유예(20초) 동안 같은 {@link Resident} 라 좌석 · 동승자 목록이 그대로 남는다.
+ * 운전자가 끊기면 다른 사람에게 넘기지 않고 동승자에게 {@code ride.hold} 만 보낸다 — 유예 안에 돌아오면 풀리고, 아니면
+ * 퇴장({@link #gone}) 때 모두 내린다. 동승은 DB 에 저장하지 않으므로 다른 프로세스로 옮겨 가면 이어지지 않는다.
  */
 final class IslandRides {
 
@@ -315,10 +321,88 @@ final class IslandRides {
         drop(p -> now - p.at() >= ASK_TTL_MS, "expired");
     }
 
+    /**
+     * 그린 탈것을 소환해 좌석 수가 줄었으면(차 3 → 그린 탈것 1) 넘치는 좌석(번호가 큰 쪽)의 동승자를 내린다 (14번 T1 남은 일).
+     * 새 요청은 이미 {@code full} 로 막힌다.
+     */
+    void fit(Resident driver) {
+        int seats = seatsOf(driver);
+        boolean changed = false;
+        for (Iterator<Resident> it = driver.riders.iterator(); it.hasNext();) {
+            Resident r = it.next();
+            if (r.seat > seats) {
+                it.remove();
+                r.seatOf = null;
+                r.seat = 0;
+                r.dirty = true;
+                changed = true;
+            }
+        }
+        if (changed) {
+            announce(driver);
+        }
+    }
+
+    // ---------- 짧은 끊김 (14번 T3) ----------
+
+    /**
+     * 접속이 끊겨 유예가 시작됨 (until = 유예가 끝나는 시각). 기다리던 요청은 지우고, 운전자면 동승자에게 차가 멈췄다고
+     * 알린다 ({@code ride.hold}). 동승자 · 좌석은 그대로 — 유예가 끝나면 {@link #gone} 이 내린다.
+     */
+    void detached(Resident r, long until) {
+        drop(p -> p.from() == r || p.to() == r, "gone");
+        hold(r, until);
+    }
+
+    /**
+     * 같은 주민으로 다시 붙음 (welcome 을 보낸 뒤). 유예 중이던 운전자면(wasDetached) 동승자의 멈춤을 풀고,
+     * 내가 탄 차의 운전자가 아직 끊겨 있으면 나에게 멈춤을 알린다 (driverUntil = 그 운전자의 유예 끝 시각, 아니면 0).
+     */
+    void resumed(Resident r, boolean wasDetached, long driverUntil) {
+        if (wasDetached) {
+            hold(r, 0);
+        }
+        Resident d = r.seatOf;
+        if (d != null && driverUntil > 0) {
+            out.send(r, holdMsg(d, driverUntil));
+        }
+    }
+
+    private void hold(Resident driver, long until) {
+        if (driver.riders.isEmpty()) {
+            return;
+        }
+        Map<String, Object> msg = holdMsg(driver, until);
+        for (Resident r : driver.riders) {
+            out.send(r, msg);
+        }
+    }
+
+    private static Map<String, Object> holdMsg(Resident driver, long until) {
+        long in = until <= 0 ? 0 : Math.max(0, until - System.currentTimeMillis());
+        return Map.of("t", "ride.hold", "driver", driver.id, "until", until <= 0 ? 0 : until, "in", in);
+    }
+
+    /** welcome 에 실을 내 동승 상태: 동승 중이면 그 차, 운전 중 동승자가 있으면 내 차, 아니면 null */
+    Map<String, Object> view(Resident r) {
+        Resident driver = r.seatOf != null ? r.seatOf : (r.riders.isEmpty() ? null : r);
+        if (driver == null) {
+            return null;
+        }
+        Map<String, Object> m = car(driver);
+        m.remove("t");
+        m.put("seat", r.seat);
+        return m;
+    }
+
     // ---------- 보내기 ----------
 
     private void announce(Resident driver) {
-        out.riders(driver); // 동승자가 바뀌는 곳(answer · off · end)은 모두 여기를 지남
+        out.riders(driver); // 동승자가 바뀌는 곳(answer · off · end · fit)은 모두 여기를 지남
+        out.broadcast(car(driver));
+    }
+
+    private static Map<String, Object> car(Resident driver) {
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("t", "ride");
         msg.put("driver", driver.id);
@@ -328,7 +412,7 @@ final class IslandRides {
             seats.put(r.id, r.seat);
         }
         msg.put("seats", seats);
-        out.broadcast(msg);
+        return msg;
     }
 
     /** 조건에 맞는 대기 요청을 지우고 운전자 팝업을 닫음. reason 이 있으면 요청자에게도 알림 */

@@ -325,6 +325,7 @@ async function rideFamily(list) {
       x, z, resume,
       onMsg: (m, at, s) => {
         if (m.t === 'ride') bot.view?.receive(m, at);
+        else if (m.t === 'welcome') bot.view?.welcome(m, at); // 14번 T3: 다시 붙으면 welcome.ride 로 화면 동승을 맞춤
         else if (m.t === 'ride.denied') bot.denied.push({ at, reason: m.reason });
         bot.onMsg?.(m, at, s);
       },
@@ -440,7 +441,7 @@ async function rideFamily(list) {
       const cutAt = now();
       B.s.ws.close(); // 탭이 잠깐 끊긴 것처럼 bye 없이
       await sleep(cut);
-      if (cut > LOST_NOTICE_MS) B.view.lost(cutAt + LOST_NOTICE_MS); // net.js: 3초 넘게 못 붙으면 reset → 화면만 내림
+      if (cut > LOST_NOTICE_MS) B.view.lost(cutAt + LOST_NOTICE_MS); // net.js: 3초 넘게 못 붙으면 reset → 확인 대기 (T3 전에는 화면만 내림)
       const before = B.id;
       const c = carNow();
       await connect('b', { x: +(c.x + 1).toFixed(2), z: +c.z.toFixed(2), resume: true });

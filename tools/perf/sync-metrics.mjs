@@ -164,12 +164,17 @@ export function reconnectSummary(attempts, { graceMs = LEAVE_GRACE_MS } = {}) {
   return { total: rows.length, ok, rate: rows.length ? ok / rows.length : null, rows };
 }
 
+/** 끊긴 뒤 화면이 동승을 "확인 대기"로 두는 최대 시간 (frontend rideAlong.js RESUME_WAIT_MS) */
+export const RESUME_WAIT_MS = 25000;
+
 /**
- * 화면의 동승 상태 흉내 (frontend rideAlong.js receive + engine reset): ride 메시지로 탐 · 내림,
- * 끊긴 뒤 LOST_NOTICE_MS(3초) 안에 못 붙으면 reset 으로 화면만 내림. 서버 쪽 진실을 따라갈 때는 lost() 를 안 부른다
+ * 화면의 동승 상태 흉내 (frontend rideAlong.js receive · suspend · restore + engine reset): ride 메시지로 탐 · 내림.
+ * 끊긴 뒤 LOST_NOTICE_MS(3초) 안에 못 붙으면 reset → lost(): 14번 T3 부터는 내리지 않고 확인 대기,
+ * 다시 붙은 welcome 의 ride 로 결정 (없으면 그때 내림 · 옛 서버처럼 ride 칸이 없어도 내림), RESUME_WAIT_MS 넘으면 그 시각에 내림.
+ * 서버 쪽 진실을 따라갈 때는 lost() 를 안 부른다
  */
 export class RideView {
-  constructor(me) { this.me = me; this.driver = null; this.line = [{ t: -Infinity, v: null }]; this.riders = new Map(); }
+  constructor(me) { this.me = me; this.driver = null; this.line = [{ t: -Infinity, v: null }]; this.riders = new Map(); this.waiting = null; }
 
   set(t, v) { if (this.driver !== v) { this.driver = v; this.line.push({ t, v }); } }
 
@@ -182,7 +187,19 @@ export class RideView {
     else if (this.driver && m.driver === this.driver) this.set(t, null);
   }
 
-  lost(t) { this.set(t, null); }
+  lost(t) { if (this.driver) this.waiting = t; }
+
+  /** 다시 붙은 welcome (m.ride: 서버가 가진 내 동승 상태 · undefined = 옛 서버) */
+  welcome(m, t) {
+    const since = this.waiting;
+    this.waiting = null;
+    if (since != null && t > since + RESUME_WAIT_MS) { this.set(since + RESUME_WAIT_MS, null); return; } // 확인 대기가 먼저 끝남
+    const r = m?.ride;
+    if (r === undefined) { if (since != null) this.set(t, null); return; }
+    const riders = Array.isArray(r?.riders) ? r.riders : [];
+    if (r && r.driver !== this.me && riders.includes(this.me)) this.set(t, r.driver);
+    else if (this.driver) this.set(t, null);
+  }
 
   /** 지금 차들 (중복 탑승 스냅숏용) */
   cars() { return [...this.riders].map(([driver, riders]) => ({ driver, riders })); }

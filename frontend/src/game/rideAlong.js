@@ -5,14 +5,20 @@
 //  - 좌석: 차 3 · 그린 탈것 1 (동승자 수). 좌석 번호(1 조수석 · 2 뒤 왼쪽 · 3 뒤 오른쪽)는 서버가 정해 ride.seats 로 알림 (14번 T1)
 //    꽉 차면 ride.denied{full}. 예전 서버(seats 없음)면 모두 1번(조수석)
 //  - 운전자는 "모두 내려 주기" 가능. 운전자가 차에서 내리거나 차를 넣거나 섬을 떠나면 전부 내림 (서버가 알림)
+//  - 짧은 끊김 (14번 T3): 3초 넘게 못 붙어도(net.js reset) 동승을 지우지 않고 "확인 대기"(suspend) → 다시 붙은 welcome.ride 로 결정
+//    (있으면 같은 차 · 같은 좌석, null 이면 그때 내림). 서버 유예 20초 + 여유 5초 안에 welcome 이 안 오면 화면만 내림.
+//    운전자가 끊기면 서버가 ride.hold 로 알림 (차 멈춤, E 로 내릴 수 있음, 돌아오면 in:0)
 //  보내는 것: ride.ask { to } · ride.cancel · ride.answer { req, ok } · ride.leave  (좌석 · 위치는 보내지 않음)
 //  받는 것:   ride { driver, riders[], seats?{id:좌석} } · ride.req { req, from, name, ttl } · ride.req.gone { req } · ride.denied { reason }
+//             ride.hold { driver, until, in } · welcome.ride { driver, seat, riders[], seats } | null (옛 서버는 칸 없음)
 // ============================================================
 import { ui, toast } from './ui.js';
 import { CAR_SCALE } from './car.js';
 
 export const ASK_NEAR = 4;       // m: 이 안에 친구 차가 있으면 "타기" 프롬프트
 const LEAVE_GUARD_MS = 500;      // 타자마자 E 연타로 바로 내리지 않게
+export const RESUME_WAIT_MS = 25000; // 끊긴 뒤 동승 "확인 대기" 최대 (서버 유예 20초 + 여유 5초)
+export const RIDE_LOST_TEXT = { long: '연결이 오래 끊겨서 차에서 내렸어요', moved: '서버가 바뀌어서 차에서 내렸어요' };
 
 const DENIED = {
   guest: '로그인한 주민끼리만 같이 탈 수 있어요',
@@ -93,7 +99,50 @@ export class RideAlong {
     this.req = null;                            // 나에게 온 요청 { req, from, name, until }
     this.asking = null; this.askingName = '';   // 내가 보낸 요청의 운전자
     this.boardedAt = 0;
+    this.waitUntil = 0;                         // 끊긴 뒤 확인 대기 마감 (0 = 대기 아님)
+    this.hold = null;                           // 운전자 접속이 끊겨 차가 멈춤 { until } (서버 ride.hold)
     this.publish();
+  }
+
+  // 3초 넘게 못 붙음 (net.js reset 'lost'): 동승 · 내 차의 동승자 목록은 그대로 두고 확인 대기로만.
+  // 대기 중 요청 · 내가 보낸 요청은 서버가 지웠으니 비움
+  suspend(now = performance.now()) {
+    if (!this.driver && !this.hasRiders) { this.clear(); return; }
+    this.waitUntil = now + RESUME_WAIT_MS;
+    this.req = null; this.asking = null;
+    this.publish();
+  }
+
+  get waiting() { return this.waitUntil > 0; }
+
+  // 다시 붙은 welcome 의 ride (서버가 가진 내 동승 상태)로 화면을 맞춤 → 'on' · 'off' · null
+  // w: welcome.ride (undefined = 옛 서버라 칸이 없음 → 대기 중이었을 때만 내림) · moved: 서버(boot)가 바뀜
+  restore(w, me, nameOf, { moved = false } = {}) {
+    const waiting = this.waiting;
+    this.waitUntil = 0;
+    if (w === undefined && !waiting) { this.publish(); return null; } // 옛 서버 · 잠깐 끊김(reset 전): 지금 상태 유지
+    this.hold = null; // 운전자가 아직 끊겨 있으면 서버가 welcome 다음에 ride.hold 를 다시 보냄
+    const ride = w && typeof w === 'object' ? w : null;
+    const riders = Array.isArray(ride?.riders) ? ride.riders : [];
+    let got = null;
+    if (ride && ride.driver !== me && riders.includes(me)) {
+      if (this.driver !== ride.driver) {
+        this.driver = ride.driver; this.driverName = nameOf(ride.driver);
+        this.boardedAt = performance.now(); got = 'on';
+      }
+      this.seat = seatOf(ride, me);
+      this.asking = null;
+    } else if (this.driver) {
+      this.driver = null; this.seat = 0; got = 'off';
+      toast(moved ? RIDE_LOST_TEXT.moved : waiting ? RIDE_LOST_TEXT.long : '차에서 내렸어요');
+    }
+    const mine = ride && ride.driver === me ? riders : [];
+    if (mine.length && !this.driving) this.net.send({ t: 'ride.leave' }); // 끊긴 동안 내 차에서 내렸음 → 서버도 끝냄
+    const had = this.hasRiders;
+    this.riders = this.driving ? mine : []; this.riderNames = this.riders.map(nameOf);
+    if (had && !this.hasRiders) toast(moved ? '서버가 바뀌어서 동승자가 모두 내렸어요' : '동승자가 모두 내렸어요');
+    this.publish();
+    return got;
   }
 
   get riding() { return !!this.driver; }
@@ -156,7 +205,7 @@ export class RideAlong {
         this.seat = seatOf(m, me);
         this.asking = null;
       } else if (this.driver && m.driver === this.driver) {
-        this.driver = null; this.seat = 0; got = 'off';
+        this.driver = null; this.seat = 0; this.hold = null; got = 'off';
         toast('차에서 내렸어요');
       }
       if (m.driver === me) {
@@ -167,6 +216,13 @@ export class RideAlong {
         const on = this.riders.filter((id) => !before.includes(id)), off = before.filter((id) => !this.riders.includes(id));
         if (on.length) toast(`👥 ${on.map(nameOf).join(', ')}님이 탔어요`);
         else if (off.length) toast(this.hasRiders ? '동승자가 내렸어요' : '동승자가 모두 내렸어요');
+      }
+    } else if (m.t === 'ride.hold') {
+      if (this.driver && m.driver === this.driver) {
+        const was = !!this.hold;
+        this.hold = m.in > 0 ? { until: performance.now() + m.in } : null;
+        if (this.hold && !was) toast(`${this.driverName}님 연결이 끊겨 차가 멈췄어요. 기다리거나 E 로 내릴 수 있어요`);
+        else if (!this.hold && was) toast(`${this.driverName}님이 다시 연결됐어요`);
       }
     } else if (m.t === 'ride.req') {
       if (this.driving) this.req = { req: m.req, from: m.from, name: m.name || nameOf(m.from), ttl: m.ttl, until: performance.now() + (m.ttl || 15) * 1000 };
@@ -181,14 +237,23 @@ export class RideAlong {
     return got;
   }
 
-  // 0.1초마다 정도: 서버 알림이 늦어도 만료된 팝업은 닫음
+  // 0.1초마다 정도: 서버 알림이 늦어도 만료된 팝업은 닫음. 확인 대기가 끝나도록 못 붙으면 화면만 내림 → 'off' (내가 내림) · null
   tick(now = performance.now()) {
     if (this.req && now > this.req.until + 1000) { this.req = null; this.publish(); }
+    if (this.hold && now > this.hold.until + 5000) { this.hold = null; this.publish(); } // 끝 알림(ride)을 놓쳤어도 표시는 거둠
+    if (!this.waitUntil || now <= this.waitUntil) return null;
+    this.waitUntil = 0; this.hold = null;
+    const got = this.driver ? 'off' : null;
+    if (got) toast(RIDE_LOST_TEXT.long);
+    this.driver = null; this.seat = 0; this.riders = []; this.riderNames = [];
+    this.publish();
+    return got;
   }
 
   publish() {
     const v = this.driver || this.hasRiders || this.req || this.asking
       ? { driver: this.driver, driverName: this.driverName, seat: this.seat, riders: this.riders, riderNames: this.riderNames,
+          hold: !!this.hold, waiting: this.waiting,
           req: this.req && { req: this.req.req, name: this.req.name, ttl: this.req.ttl }, asking: this.asking && this.askingName }
       : null;
     ui.set({ carRide: v });

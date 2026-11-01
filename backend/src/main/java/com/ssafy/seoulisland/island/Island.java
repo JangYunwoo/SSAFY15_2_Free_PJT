@@ -88,6 +88,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private long graceMs = 20_000;
     /** 탭을 숨긴 채(자리 비움) 이만큼 지나면 조용히 정리 */
     private long awayCleanupMs = 10 * 60_000;
+    /** 이 프로세스(섬)만의 무작위 번호 → welcome.boot. 화면이 다시 붙었을 때 서버가 바뀌었는지 안다 (14번 T3: 동승 중단 안내 문구) */
+    private final String boot = Long.toString(java.util.concurrent.ThreadLocalRandom.current().nextLong() & Long.MAX_VALUE, 36);
 
     // ---------- 거리로 거르기 (S5, 설계 B-1) — 값은 app.island.aoi-* ----------
     /** 중간 거리 주민은 이만큼의 tick 에 한 번 (0.1초 tick × 5 = 2Hz) */
@@ -393,6 +395,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         r.outbox = null;
         r.detachedAt = System.currentTimeMillis();
         out.closeNow(CloseStatus.SESSION_NOT_RELIABLE);
+        if (r.joined) {
+            rides.detached(r, r.detachedAt + graceMs); // 운전자면 동승자에게 ride.hold (넘기지 않음, 14번 T3)
+        }
     }
 
     /**
@@ -714,6 +719,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * 옛 접속이 아직 열려 있으면(서버가 끊김을 아직 모름) 조용히 닫는다.
      */
     private void resumeInto(Resident old, Resident fresh, JsonNode m) {
+        boolean wasDetached = old.detached();
         boolean driving = rideDrivers.remove(old.session.getId(), old);
         residents.remove(fresh.session.getId());
         residents.remove(old.session.getId());
@@ -753,7 +759,10 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             vehicle(old, m.path("vehicle"), true);
         }
         net.resumed();
-        welcome(old);
+        welcome(old); // welcome.ride = 유예 동안 그대로 남은 동승 상태 (14번 T3)
+        rides.moved(old); // hello 의 장소 · 차로 이미 내렸거나 섬을 떠났으면 같이 타기 끝 (welcome 다음 ride 알림)
+        Resident driver = old.seatOf;
+        rides.resumed(old, wasDetached, driver != null && driver.detached() ? driver.detachedAt + graceMs : 0);
         log.debug("섬에 다시 붙음: {}", old.name);
     }
 
@@ -793,6 +802,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         welcome.put("players", others);
         welcome.put("chat", List.copyOf(recentChat));
         welcome.put("vehicle", view(r.vehicle));
+        welcome.put("ride", rides.view(r)); // 내 동승 상태 (없으면 null). 예전 화면은 모르는 칸이라 무시
+        welcome.put("boot", boot);
         if (r.v2) {
             // 이 접속은 바이너리 v2 (state 바이너리 · move 바이너리 가능), v3 면 move · state 에 보낸 시각 ts 까지. 없으면 v1
             welcome.put("v", r.v3 ? IslandWire.VERSION_TS : IslandWire.VERSION);
@@ -1136,6 +1147,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             msg.put("id", r.id);
             msg.put("dv", drawnView(fresh));
             broadcast(msg, null);
+            rides.fit(r); // 그린 탈것(1자리)을 소환해 좌석이 줄면 넘치는 동승자는 내림
         }
     }
 

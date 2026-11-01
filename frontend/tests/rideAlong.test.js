@@ -174,3 +174,98 @@ test('다른 주민 좌석: v1 state 의 st, 바이너리(st 없음)는 ride 알
   pushPose(r, { id: 'b', x: 0, y: 0, z: 0, yaw: 0, on: null }, 1200);
   assert.equal(r.st, 0);
 });
+
+// ---------- 14번 T3: 짧은 끊김 뒤 같은 차 · 같은 좌석 ----------
+const riding = (sent) => {
+  const ride = new RideAlong({ net: { send: (m) => sent.push(m) } });
+  ride.receive({ t: 'ride', driver: 'd1', riders: ['x1', 'me'], seats: { x1: 1, me: 2 } }, 'me', () => '철수');
+  return ride;
+};
+const nameOf = () => '철수';
+
+test('끊김(reset lost) → welcome.ride 있음: 같은 차 · 같은 좌석으로 그대로 (내리지 않음)', () => {
+  const sent = [];
+  const ride = riding(sent);
+  ride.suspend(1000);
+  assert.ok(ride.riding && ride.waiting);
+  assert.equal(ui.get().carRide.waiting, true);
+  const got = ride.restore({ driver: 'd1', seat: 2, riders: ['x1', 'me'], seats: { x1: 1, me: 2 } }, 'me', nameOf);
+  assert.equal(got, null); // 같은 차라 다시 탈 일 없음 (화면은 계속 좌석에)
+  assert.equal(ride.driver, 'd1');
+  assert.equal(ride.seat, 2);
+  assert.equal(ride.waiting, false);
+  assert.equal(ui.get().carRide.waiting, false);
+  assert.deepEqual(sent, []);
+});
+
+test('끊김 → welcome.ride null: 그때 내림 (유예 지남 · 서버 바뀜 문구)', () => {
+  const ride = riding([]);
+  ride.suspend(1000);
+  assert.equal(ride.restore(null, 'me', nameOf), 'off');
+  assert.equal(ride.riding, false);
+  assert.equal(ride.seat, 0);
+  const moved = riding([]);
+  moved.suspend(1000);
+  assert.equal(moved.restore(null, 'me', nameOf, { moved: true }), 'off');
+  // 옛 서버(welcome 에 ride 칸 없음)도 확인 대기 중이었으면 내림
+  const old = riding([]);
+  old.suspend(1000);
+  assert.equal(old.restore(undefined, 'me', nameOf), 'off');
+});
+
+test('끊김 → 25초 안에 welcome 이 안 옴: 화면만 내림, 그 전엔 그대로', () => {
+  const ride = riding([]);
+  ride.suspend(1000);
+  assert.equal(ride.tick(1000 + 20000), null);
+  assert.ok(ride.riding);
+  assert.equal(ride.tick(1000 + 25001), 'off');
+  assert.equal(ride.riding, false);
+  assert.equal(ride.waiting, false);
+  assert.equal(ride.restore(null, 'me', nameOf), null); // 늦게 온 welcome 은 이미 내린 상태라 아무 일 없음
+});
+
+test('잠깐 끊김(reset 전)에 온 welcome: ride 칸이 서버 기준으로 맞춤 · 옛 서버(칸 없음)는 그대로', () => {
+  const ride = riding([]);
+  assert.equal(ride.restore(undefined, 'me', nameOf), null);
+  assert.ok(ride.riding);
+  assert.equal(ride.restore({ driver: 'd1', seat: 3, riders: ['me'], seats: { me: 3 } }, 'me', nameOf), null);
+  assert.equal(ride.seat, 3);
+  assert.equal(ride.restore(null, 'me', nameOf), 'off');
+  // 걷던 화면에 서버가 "타 있음"이라고 하면 (회귀: 3초 넘게 끊긴 뒤 화면만 내렸던 좌석 불일치) 다시 태움
+  const walker = new RideAlong({ net: { send() {} } });
+  walker.suspend(0); // 동승 아님 → 대기 없이 정리
+  assert.equal(walker.waiting, false);
+  assert.equal(walker.restore({ driver: 'd1', seat: 1, riders: ['me'], seats: { me: 1 } }, 'me', nameOf), 'on');
+  assert.equal(walker.driver, 'd1');
+});
+
+test('운전자 화면: 끊겼다 다시 붙으면 welcome.ride 의 동승자 목록 · 그 사이 내렸으면 서버에 ride.leave', () => {
+  const sent = [];
+  const ride = new RideAlong({ net: { send: (m) => sent.push(m) } });
+  ride.setDriving(true);
+  ride.receive({ t: 'ride', driver: 'me', riders: ['a', 'b'] }, 'me', nameOf);
+  ride.suspend(0);
+  assert.deepEqual(ride.riders, ['a', 'b']);
+  ride.restore({ driver: 'me', seat: 0, riders: ['a'], seats: { a: 1 } }, 'me', nameOf);
+  assert.deepEqual(ride.riders, ['a']);
+  assert.deepEqual(sent, []);
+  ride.driving = false; // 끊긴 동안 차에서 내림 (setDriving 은 오프라인이라 서버에 못 닿음)
+  ride.suspend(0);
+  ride.restore({ driver: 'me', seat: 0, riders: ['a'], seats: { a: 1 } }, 'me', nameOf);
+  assert.deepEqual(sent, [{ t: 'ride.leave' }]);
+  assert.deepEqual(ride.riders, []);
+});
+
+test('운전자 끊김 ride.hold: 멈춤 표시 → in:0 이면 풀림, 내 차 아닌 hold 는 무시, 내리면 사라짐', () => {
+  const ride = riding([]);
+  ride.receive({ t: 'ride.hold', driver: 'zz', until: 5, in: 10000 }, 'me', nameOf);
+  assert.equal(ride.hold, null);
+  ride.receive({ t: 'ride.hold', driver: 'd1', until: 5, in: 10000 }, 'me', nameOf);
+  assert.ok(ride.hold);
+  assert.equal(ui.get().carRide.hold, true);
+  ride.receive({ t: 'ride.hold', driver: 'd1', until: 0, in: 0 }, 'me', nameOf);
+  assert.equal(ride.hold, null);
+  ride.receive({ t: 'ride.hold', driver: 'd1', until: 5, in: 10000 }, 'me', nameOf);
+  assert.equal(ride.receive({ t: 'ride', driver: 'd1', riders: [] }, 'me', nameOf), 'off'); // 유예가 끝나 서버가 모두 내림
+  assert.equal(ride.hold, null);
+});
