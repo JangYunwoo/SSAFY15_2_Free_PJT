@@ -209,6 +209,7 @@ class NpcQualityBaselineTest {
         NpcChatService chat;
 
         @Test
+        @org.junit.jupiter.api.Timeout(value = 18, unit = java.util.concurrent.TimeUnit.MINUTES) // 기본 2분 → 180턴 (gradle test 20분 안)
         @DisplayName("6인방 × 10문: 숫자는 보고서로, 안전 검사만 막음")
         void six() throws Exception {
             runAndCheck(new NpcQualityEval(port, sixRun("six"), rounds(), NpcQualityEval.SIX, NpcQualityEval.SIX_QUESTIONS), chat);
