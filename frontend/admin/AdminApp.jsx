@@ -923,7 +923,7 @@ const ACTION_LABEL = {
   COIN_ADJUST: '냥 지급 · 회수', MAIL_SEND: '우편', PLAYER_KICK: '섬에서 내보내기', NICKNAME_RESET: '닉네임 초기화', ADMIN_NICKNAME_CHANGE: '닉네임 변경',
   NPC_NICKNAMES_RESET: '주민 별명 초기화', PII_REVEAL: '로그인 아이디 보기', SANCTION_ISSUE: '제재', SANCTION_REVOKE: '제재 해제', REPORT_RESOLVE: '신고 처리', REPORT_DISMISS: '신고 기각',
   ANNOUNCE: '공지', ANNOUNCE_CANCEL: '공지 내리기', MAINTENANCE_SCHEDULE: '점검 예약', MAINTENANCE_END: '점검 끝', MAINTENANCE_EXTEND: '점검 연장',
-  FEATURE_SWITCH_SET: '기능 스위치 바꾸기', FEATURE_SWITCH_RESET: '기능 스위치 기본값',
+  FEATURE_SWITCH_SET: '기능 스위치 바꾸기', FEATURE_SWITCH_RESET: '기능 스위치 기본값', BATTLE_FORCE_END: '배틀 강제 종료',
   DESIGN_MODERATE: '디자인 심사', DESIGN_TARGET_PROVISION: '디자인 대상 만들기',
   TICKET_UPDATE: 'QA 티켓 바꾸기', BETA_TESTER_SET: '베타 테스터 켜기 · 끄기', QA_TODO_RUN: 'qatodo 다시 만들기', TICKET_REPLY: '문의 공개 답장', TICKET_AUTOFIX: 'QA 자동 작업 맡김', QA_FAIL_TICKET: 'QA 실패 → 티켓',
   RACE_SEASON_CREATE: '레이스 시즌 만들기', RACE_SEASON_ACTIVATE: '레이스 시즌 켜기', RACE_SEASON_END: '레이스 시즌 끝',
