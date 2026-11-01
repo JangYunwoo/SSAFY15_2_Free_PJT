@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { SeoulMap, LANDMARKS, T } from '../src/game/seoulMap.js';
-import { CITY_HALL, hallToSite } from '../src/game/cityHall.js';
+import { CITY_HALL, hallToSite, GARDEN_SPOTS } from '../src/game/cityHall.js';
+import { plazaLayout } from '../src/game/gwanghwamunPlaza.js';
 
 const site = (id) => LANDMARKS.find((l) => l.id === id);
 const hexHsl = (h) => {
@@ -33,20 +34,27 @@ test('부지 칸은 모두 잔디 (도로 · 물 · 2호선 없음) · 서쪽 �
   }
 });
 
-test('건물은 부지 서쪽에 남북으로 길게 서서 동쪽 광화문광장을 보고 현관 · 게시판 · 깃대 · 가로등 · 벤치가 부지 안', () => {
-  const c = site('cityhall'), P = CITY_HALL, inSite = ([x, z], r = 0) => Math.abs(x) + r <= c.hw && Math.abs(z) + r <= c.hd;
+test('건물은 부지 서쪽에 남북으로 길게 서서 동쪽 광화문광장을 보고 · 현관 · 시계탑이 광장 분수와 남북 가운데가 같음 · 꽃밭 · 게시판 · 깃대는 부지 안', () => {
+  const c = site('cityhall'), g = site('gwanghwamun'), P = CITY_HALL, inSite = ([x, z], r = 0) => Math.abs(x) + r <= c.hw && Math.abs(z) + r <= c.hd;
   const B = P.body, corners = [[B.x0, B.z0], [B.x1, B.z1]].map(([x, z]) => hallToSite(x, z));
   const [x0, x1] = [Math.min(corners[0][0], corners[1][0]), Math.max(corners[0][0], corners[1][0])], [z0, z1] = [Math.min(corners[0][1], corners[1][1]), Math.max(corners[0][1], corners[1][1])];
-  assert.ok(x0 >= -c.hw && x1 < 0, `건물은 부지 서쪽 절반 (x ${x0} ~ ${x1})`);
+  assert.ok(x0 >= -c.hw && x1 < 0 && z0 >= -c.hd && z1 <= c.hd, `건물은 부지 서쪽 절반 (x ${x0} ~ ${x1} · z ${z0} ~ ${z1})`);
   assert.ok(z1 - z0 > x1 - x0, '남북으로 김');
   assert.equal(Math.sin(P.turn), 1, '정면(건물 기준 +z)이 동쪽(+x, 광장)');
-  const porch = hallToSite(0, P.porch.z1), door = hallToSite(0, B.z1);
-  assert.ok(porch[0] > door[0] && Math.abs(porch[1]) < 1e-9, '현관은 동쪽으로 튀어나옴 · 부지 남북 가운데');
-  assert.ok(c.door[0] > porch[0] && c.door[0] - porch[0] < 1.2 && c.door[1] === 0, '출입구(지도 핀 · 살펴보기)는 현관 계단 바로 앞');
+  const fountainZ = g.z + plazaLayout(g.hd).fountain[1];
+  const porch = hallToSite(0, P.porch.z1), door = hallToSite(0, B.z1), tower = hallToSite(0, P.tower.z);
+  assert.ok(porch[0] > door[0], '현관은 동쪽으로 튀어나옴');
+  for (const p of [porch, tower]) assert.ok(Math.abs(c.z + p[1] - fountainZ) < 1e-9, `현관 · 시계탑 z ${c.z + p[1]} = 광장 분수 z ${fountainZ}`);
+  assert.ok(c.door[0] > porch[0] && c.door[0] - porch[0] < 1.2 && Math.abs(c.door[1] - P.oz) < 1e-9, '출입구(지도 핀 · 살펴보기)는 현관 계단 바로 앞');
   for (const p of [hallToSite(...P.board), hallToSite(...P.flag)]) assert.ok(inSite(p, 0.3), `${p}`);
-  for (const p of P.lamps) assert.ok(inSite(p, 0.3) && p[0] > x1, `가로등 ${p} 은 건물 앞(동쪽) 마당`);
-  for (const x of P.benches.x) for (const s of [-1, 1]) assert.ok(inSite([x, s * P.benches.z], 0.9) && x > porch[0], '벤치는 현관 앞 길 양옆');
-  for (const [, z] of P.lamps) for (const wx of P.windows) assert.ok(Math.abs(z - hallToSite(wx, 0)[1]) > 0.5, '가로등이 창 앞을 가리지 않음');
+  assert.equal(GARDEN_SPOTS.length, 2);
+  for (const p of GARDEN_SPOTS) {
+    assert.ok(inSite(p, P.gardens.r) && p[0] - P.gardens.r > porch[0], `꽃밭 ${p} 은 현관 앞(동쪽) 마당 · 부지 안`);
+    for (const q of [hallToSite(...P.board), hallToSite(...P.flag)]) assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) > P.gardens.r + 0.4, '게시판 · 깃대와 안 겹침');
+  }
+  assert.ok(Math.abs(GARDEN_SPOTS[0][1] + GARDEN_SPOTS[1][1] - 2 * P.oz) < 1e-9, '꽃밭 둘은 건물 가운데 기준 대칭');
+  const src = readFileSync(new URL('../src/game/cityHall.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /benchSpot|kind: 'hall'/, '벤치 · 깃발 가로등 없음');
 });
 
 test('바닥 벽돌은 광화문광장과 같은 텍스처 · 예전보다 채도를 낮춘 붉은 갈색', () => {

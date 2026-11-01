@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { brickPaveTexture } from './textures.js';
 import { toonMat } from './toon.js';
+import { ROUND, BUD } from './gwanghwamunPlaza.js';
 
 const PETAL = new THREE.OctahedronGeometry(1, 0).toNonIndexed();
 const LEAF = '#4f9a3a', LEAF_DK = '#3f8530', BUSH = '#4c9440', BUSH_LT = '#62ad4f', BUSH_DK = '#3d7f35';
@@ -23,21 +24,21 @@ function leaves(M, x, z, n, len, r) {
 function tulip(M, x, z, color, r, k = 1) {
   const h = (0.34 + r() * 0.1) * k;
   leaves(M, x, z, 2, 0.15 * k, r); stem(M, x, z, h);
-  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + r(); M.geom(PETAL, color, x + Math.cos(a) * 0.035 * k, h + 0.06 * k, z - Math.sin(a) * 0.035 * k, a, 0.045 * k, 0.08 * k, 0.04 * k, 0, -0.18); }
-  M.geom(PETAL, color, x, h + 0.05 * k, z, 0, 0.04 * k, 0.065 * k, 0.04 * k);
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + r(); M.geom(BUD, color, x + Math.cos(a) * 0.035 * k, h + 0.06 * k, z - Math.sin(a) * 0.035 * k, a, 0.045 * k, 0.08 * k, 0.04 * k, 0, -0.18); }
+  M.geom(BUD, color, x, h + 0.05 * k, z, 0, 0.04 * k, 0.065 * k, 0.04 * k);
 }
 // 데이지 · 코스모스 모양: 납작한 꽃잎 여덟 장 + 가운데
 function daisy(M, x, z, color, mid, r, k = 1) {
   const h = (0.3 + r() * 0.12) * k, a0 = r();
   leaves(M, x, z, 3, 0.12 * k, r); stem(M, x, z, h);
-  for (let i = 0; i < 8; i++) { const a = a0 + (i / 8) * Math.PI * 2; M.geom(PETAL, color, x + Math.cos(a) * 0.075 * k, h, z - Math.sin(a) * 0.075 * k, a, 0.07 * k, 0.016, 0.03 * k, 0, 0.12); }
+  for (let i = 0; i < 8; i++) { const a = a0 + (i / 8) * Math.PI * 2; M.geom(ROUND, color, x + Math.cos(a) * 0.075 * k, h, z - Math.sin(a) * 0.075 * k, a, 0.07 * k, 0.016, 0.03 * k, 0, 0.12); }
   M.sphere(0.035 * k, mid, x, h + 0.012, z, 1, 0.55, 1);
 }
 // 히아신스: 줄기 위 작은 꽃 송이를 쌓음
 function hyacinth(M, x, z, color, r, k = 1) {
   const h = (0.26 + r() * 0.08) * k;
   leaves(M, x, z, 3, 0.12 * k, r); stem(M, x, z, h * 0.7);
-  for (let q = 0; q < 6; q++) { const y = h * 0.65 + q * 0.045 * k, rr = (0.055 - q * 0.006) * k; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + q * 0.6; M.geom(PETAL, i % 2 ? color : WHITE, x + Math.cos(a) * rr, y, z - Math.sin(a) * rr, a, 0.03 * k, 0.03 * k, 0.03 * k); } }
+  for (let q = 0; q < 6; q++) { const y = h * 0.65 + q * 0.045 * k, rr = (0.055 - q * 0.006) * k; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + q * 0.6; M.geom(BUD, i % 2 ? color : WHITE, x + Math.cos(a) * rr, y, z - Math.sin(a) * rr, a, 0.03 * k, 0.03 * k, 0.03 * k); } }
 }
 // 둥근 덤불: 큰 공 + 위쪽 밝은 공 몇 개 (덩어리 진 잎)
 function bush(M, x, z, rad, r) {
@@ -48,16 +49,16 @@ function bush(M, x, z, rad, r) {
 }
 
 // ---------- 현관 양옆 둥근 꽃밭 (가운데 가로등 자리는 cityHall.js 가 world.gardenLamps 로) ----------
-//  rx · rz: 흙 반지름 (부지 기준 x · z) · seed: 꽃 배치
-export const SIDE_GARDEN = Object.freeze({ rx: 1.9, rz: 1.5, bushR: 0.36, bushAt: 0.52 });
-export function sideGarden(M, cx, cz, seed) {
-  const G = SIDE_GARDEN, r = rng(seed);
+//  rad: 흙 반지름 (정원) · seed: 꽃 배치
+export const SIDE_GARDEN = Object.freeze({ bushR: 0.36, bushAt: 0.52 });
+export function sideGarden(M, cx, cz, seed, rad = 1.6) {
+  const G = { ...SIDE_GARDEN, rx: rad, rz: rad }, r = rng(seed);
   // 흙 바닥: 납작한 타원 · 가장자리는 조금 짙게 · 흙 위 작은 돌 몇 개
   M.cyl(1, 1, 0.05, DIRT_DK, cx, 0.035, cz, 28, G.rx + 0.08, G.rz + 0.08);
   M.cyl(1, 1, 0.05, DIRT, cx, 0.045, cz, 28, G.rx, G.rz);
   for (const a of [0.5, 2.3, 3.9, 5.3]) M.cyl(1, 1, 0.03, SLAB, cx + Math.cos(a + seed) * G.rx * 0.93, 0.065, cz + Math.sin(a + seed) * G.rz * 0.93, 7, 0.1, 0.075);
   // 가로등 둘레 덤불 다섯 (가로등 기둥은 비움)
-  for (let i = 0; i < 5; i++) { const a = 0.3 + (i / 5) * Math.PI * 2; bush(M, cx + Math.cos(a) * G.bushAt, cz + Math.sin(a) * G.bushAt * 0.9, G.bushR * (i % 2 ? 0.92 : 1), r); }
+  for (let i = 0; i < 5; i++) { const a = 0.3 + (i / 5) * Math.PI * 2; bush(M, cx + Math.cos(a) * G.bushAt, cz + Math.sin(a) * G.bushAt, G.bushR * (i % 2 ? 0.92 : 1), r); }
   // 바깥 띠: 종류마다 덩어리 (주황 튤립 · 빨강 · 노랑 · 흰 데이지 · 흰 히아신스)
   const kinds = [
     (x, z) => tulip(M, x, z, '#f28a2e', r, 1.2), (x, z) => daisy(M, x, z, '#e3392f', '#f2c12e', r, 1.25), (x, z) => daisy(M, x, z, '#f7cf3b', '#e9a321', r, 1.25),

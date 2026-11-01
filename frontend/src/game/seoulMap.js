@@ -74,7 +74,7 @@ export const LANDMARKS = [
   // 강북
   { id: 'gyeongbok', gu: '종로구', x: 0.5, z: -15, hw: 6.5, hd: 7.5, zone: 1, ground: 'plaza', door: [0, 8] },
   { id: 'gwanghwamun', gu: '종로구', x: 0.5, z: -4, hw: 7, hd: 8.5, zone: 1, door: [0, 8] },   // 바닥은 잔디 칸 그대로 (벽돌 마당 · 꽃밭은 gwanghwamunPlaza.js 모델) · 출입구(지도 핀·살펴보기)는 남쪽 돌다리 북쪽 끝 (부지 안 · 남쪽 밖은 청계천 물길)
-  { id: 'cityhall', gu: '중구', x: 0.5, z: -4, hw: 5.5, hd: 8.5, zone: 1, door: [0.6, 0] },   // 서울시청 (광화문광장 서쪽 · 자리는 landmarkSites anchor) · 바닥은 잔디 칸 그대로 (벽돌 앞마당 · 건물은 cityHall.js 모델) · 출입구는 현관 앞 (건물이 동쪽 광장을 봄)
+  { id: 'cityhall', gu: '중구', x: 0.5, z: -4, hw: 5.5, hd: 8.5, zone: 1, door: [0.6, 1.275] },   // 서울시청 (광화문광장 서쪽 · 자리는 landmarkSites anchor) · 바닥은 잔디 칸 그대로 (벽돌 앞마당 · 건물은 cityHall.js 모델) · 출입구는 현관 앞 (건물이 동쪽 광장을 봄 · z 는 광장 분수와 같은 cityHall.js CITY_HALL.oz)
   { id: 'cheonggye', gu: '종로구', x: 8.7, z: -1.3, hw: 4, hd: 3, zone: 1, ground: 'plaza', door: [-4.5, 0] },   // 청계광장 (청계천 시작) — 광화문광장 동쪽 · 출입구는 광장 쪽 틈
   { id: 'ddp', gu: '중구', x: 20.5, z: 4.5, hw: 3.2, hd: 2.3, zone: 1, ground: 'plaza', door: [-0.3, 1.3] }, // 설명 E · 길찾기 자리: 비스듬한 타원 건물 남쪽 광장 (청계천 쪽)
   { id: 'namsan', gu: '중구', x: 8, z: 12, hw: 6.5, hd: 6, zone: 2, door: [-6.5, 0] },
