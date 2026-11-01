@@ -4,6 +4,6 @@
     {"text": "음, 그건 제가 잘 모르는 얘기예요. 길 얘기라면 자신 있는데!", "emotion": "neutral"},
     {"text": "안내 수첩에도 없는 얘기네요. 가 볼 만한 곳이라면 알려 줄게요.", "emotion": "neutral", "when": {"slot": ["desk"]}},
     {"text": "있잖아요, 그건 잘 모르겠어요! 걷다 본 간판 얘기라면 해 줄게요.", "emotion": "neutral", "when": {"doing": ["walk"]}},
-    {"text": "으음… 졸려서 생각이 안 나요. 내일 다시 얘기해요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+    {"text": "으음, 졸려서 생각이 안 나요. 내일 다시 얘기해요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
   ]}
 ]

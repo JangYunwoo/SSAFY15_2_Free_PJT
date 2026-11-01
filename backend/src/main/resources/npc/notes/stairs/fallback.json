@@ -4,6 +4,6 @@
     {"text": "그건 처음 듣는 얘기네요. 쉽게 풀어서 한 번만 말해 줘요.", "emotion": "neutral"},
     {"text": "계단 손님 맞으면서 생각해 봤는데 모르겠어요. 계단 기록 얘기라면 해 줄게요!", "emotion": "neutral", "when": {"slot": ["work"]}},
     {"text": "헉헉, 그건 잘 모르겠어요. 달리기 얘기라면 얼마든지요.", "emotion": "neutral", "when": {"slot": ["train", "run"]}},
-    {"text": "음… 졸려서 생각이 안 나요. 내일 다시 얘기해요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+    {"text": "음, 졸려서 생각이 안 나요. 내일 다시 얘기해요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
   ]}
 ]

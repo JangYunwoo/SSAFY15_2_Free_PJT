@@ -3,7 +3,7 @@
     {"text": "어머, 그건 제가 잘 모르는 얘기예요. 동물 얘기라면 자신 있어요.", "emotion": "neutral"},
     {"text": "그건 제가 잘 모르겠어요. 조금 쉽게 말해 줘요.", "emotion": "neutral"},
     {"text": "그건 모르겠어요. 대신 원숭이들 오늘 한 일 얘기해 줄까요?", "emotion": "neutral", "when": {"slot": ["zoo"]}},
-    {"text": "음… 졸려서 생각이 잘 안 나요. 내일 다시 얘기해요.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "음, 졸려서 생각이 잘 안 나요. 내일 다시 얘기해요.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
     {"text": "일지를 봐도 그런 얘기는 없네요. 동물 일지 얘기라면 해 드릴게요.", "emotion": "neutral", "when": {"slot": ["log"]}}
   ]}
 ]

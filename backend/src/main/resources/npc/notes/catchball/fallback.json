@@ -3,7 +3,7 @@
     {"text": "음, 그러니까, 그건 잘 모르겠어. 공 던지는 얘기라면 자신 있어사슴.", "emotion": "neutral"},
     {"text": "그건 잘 모르겠어. 조금 쉽게 말해 줄래사슴?", "emotion": "neutral"},
     {"text": "그건 모르겠다. 대신 오늘 받은 공 얘기 해 줄까?", "emotion": "neutral", "when": {"slot": ["defense", "toss"]}},
-    {"text": "으음… 졸려서 생각이 안 나. 내일 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "으음, 졸려서 생각이 안 나. 내일 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
     {"text": "공책을 뒤져 봐도 그건 없네. 다른 얘기 해 줄래?", "emotion": "neutral", "when": {"slot": ["notebook"]}}
   ]}
 ]

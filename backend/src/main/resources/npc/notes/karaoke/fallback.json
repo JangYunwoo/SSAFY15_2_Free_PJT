@@ -3,7 +3,7 @@
     {"text": "흥, 그건 잘 모르겠어. 노래 얘기라면 자신 있는데냥.", "emotion": "neutral"},
     {"text": "음, 무슨 말인지 잘 모르겠다냥. 쉽게 풀어서 말해 줄래?", "emotion": "neutral"},
     {"text": "노래방에서 생각해 봤는데 모르겠어. 오늘 부른 노래 얘기 해 줄까냥?", "emotion": "neutral", "when": {"slot": ["stage"]}},
-    {"text": "으음… 졸려서 머리가 안 돌아가. 내일 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "으음, 졸려서 머리가 안 돌아가. 내일 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
     {"text": "별 보면서 생각해 봤는데 모르겠어. 별자리 얘기라면 해 줄게.", "emotion": "neutral", "when": {"slot": ["stars"]}}
   ]}
 ]

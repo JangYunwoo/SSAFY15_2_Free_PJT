@@ -3,7 +3,7 @@
     {"text": "헐, 그건 내가 잘 모르는 얘기다. 그림이나 홍대 얘기면 자신 있는데!", "emotion": "neutral"},
     {"text": "어떤 뜻인지 쉽게 풀어서 말해 줄래? 스티커 얘기면 더 좋고.", "emotion": "neutral"},
     {"text": "그건 잘 모르겠어. 대신 오늘 거리에서 본 그림 얘기 해 줄까?", "emotion": "neutral", "when": {"slot": ["street", "club"]}},
-    {"text": "으음… 졸려서 머리가 안 돌아가. 내일 홍대에서 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "으음, 졸려서 머리가 안 돌아가. 내일 홍대에서 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
     {"text": "벽 칠하는 데 정신 팔렸네. 무슨 얘기였는지 쉽게 다시 알려 줘, 그림 얘기도 좋고!", "emotion": "neutral", "when": {"slot": ["graffiti"]}}
   ]}
 ]

@@ -77,7 +77,7 @@ export const SIX_NPCS = [
       { gender: 'f', top: 'shirt_white', bottom: 'slacks_black', neckAcc: 'necklace_gold_chain', shoes: 'shoes_brown_loafer', eyes: 'drowsy', mouth: 'small' }),
     ...ui({
       lines: ['말씀하십시오. 듣고 있습니다.'],
-      fallback: ['확인했습니다. 지금은 정리가 안 돼서, 잠시 뒤에 다시 말씀 나누겠습니다.', '그건 제가 잘 모르는 분야입니다. 여의도나 회사 얘기라면 자신 있습니다.'],
+      fallback: ['확인했습니다. 지금은 정리가 안 돼서, 잠시 뒤에 이야기 나누겠습니다.', '그건 제가 잘 모르는 분야입니다. 여의도나 회사 얘기라면 자신 있습니다.'],
       guest: '주민 등록부터 하고 오십시오. 그다음에 얘기하겠습니다.', busy: '잠시만요, 하나씩 처리하겠습니다.',
       queue: '지금 다른 분 응대 중입니다. 잠시만 기다려 주십시오. (대기 {n}번째)',
       resting: '카페인 충전 좀 하고 오겠습니다. 이따 뵙겠습니다.', missed: '죄송합니다, 못 들었습니다. 다시 말씀해 주십시오.', stuck: '어, 사원증이 걸렸네요. 조금 있다 다시 하겠습니다.',

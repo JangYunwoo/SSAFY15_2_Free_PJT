@@ -1,10 +1,10 @@
 [
   {"id": "woojoo.fallback.1", "topic": "fallback", "replies": [
-    {"text": "음… 그건 잘 모르겠어. 식물이나 한강 얘기면 천천히 해 줄 수 있어.", "emotion": "neutral"},
+    {"text": "음, 그건 잘 모르겠어. 식물이나 한강 얘기면 천천히 해 줄 수 있어.", "emotion": "neutral"},
     {"text": "어떤 뜻인지 쉽게 풀어서 말해 줄래? 구름 얘기도 좋아.", "emotion": "neutral"},
     {"text": "그건 잘 모르겠어. 대신 오늘 온실에서 핀 꽃 얘기 해 줄까?", "emotion": "neutral", "when": {"slot": ["greenhouse"]}},
-    {"text": "음… 그건 모르겠다. 자전거 타고 본 한강 얘기라면 있어.", "emotion": "neutral", "when": {"slot": ["ride"]}},
-    {"text": "으음… 졸려서 생각이 안 나. 내일 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
-    {"text": "음… 강물 보면서 생각해 봤는데 잘 모르겠어. 무슨 얘기였는지 쉽게 알려 줄래?", "emotion": "neutral", "when": {"slot": ["zoneout"]}}
+    {"text": "음, 그건 모르겠다. 자전거 타고 본 한강 얘기라면 있어.", "emotion": "neutral", "when": {"slot": ["ride"]}},
+    {"text": "으음, 졸려서 생각이 안 나. 내일 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "음, 강물 보면서 생각해 봤는데 잘 모르겠어. 무슨 얘기였는지 쉽게 알려 줄래?", "emotion": "neutral", "when": {"slot": ["zoneout"]}}
   ]}
 ]

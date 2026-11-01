@@ -4,6 +4,6 @@
     {"text": "무슨 뜻인지 쉽게 풀어서 말해 줄래? 빈티지 얘기면 더 좋고.", "emotion": "neutral"},
     {"text": "그건 잘 모르겠다. 대신 오늘 들어온 빈티지 재킷 얘기 해 줄까?", "emotion": "neutral", "when": {"slot": ["shop"]}},
     {"text": "그건 잘 모르겠어. 밤에 트랙 도는 얘기라면 얼마든지 해 줄 수 있는데.", "emotion": "neutral", "when": {"slot": ["night"]}},
-    {"text": "으음… 졸려서 머리가 안 돌아가. 내일 가게 열면 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+    {"text": "으음, 졸려서 머리가 안 돌아가. 내일 가게 열면 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
   ]}
 ]

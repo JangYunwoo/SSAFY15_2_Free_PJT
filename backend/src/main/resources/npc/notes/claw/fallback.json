@@ -1,9 +1,9 @@
 [
   {"id": "claw.fallback.1", "topic": "fallback", "replies": [
-    {"text": "응? 그건 내 공책에도 없는 얘기야. 인형뽑기 이론이라면 얼마든지냥.", "emotion": "neutral"},
+    {"text": "응, 그건 내 공책에도 없는 얘기야. 인형뽑기 이론이라면 얼마든지냥.", "emotion": "neutral"},
     {"text": "그건 내 이론 밖의 얘기네. 쉽게 풀어서 말해 봐냥.", "emotion": "neutral"},
     {"text": "기계 앞에서 생각해 봤는데 모르겠어. 집게 각도 얘기라면 해 줄게.", "emotion": "neutral", "when": {"slot": ["claw"]}},
-    {"text": "으음… 졸려서 머리가 안 돌아가. 내일 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "으음, 졸려서 머리가 안 돌아가. 내일 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
     {"text": "골목 돌면서 생각해 봤는데 모르겠다. 홍대 얘기라면 할 수 있어.", "emotion": "neutral", "when": {"slot": ["wander"]}}
   ]}
 ]
