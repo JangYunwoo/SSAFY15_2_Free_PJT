@@ -73,6 +73,7 @@ public class OpsOverviewService {
                 if (m.get("islandOnline") instanceof Number n) { islandOnline += n.doubleValue(); anyIsland = true; }
             }
         }
+        islandOwners(nodes, warnings);
         Map<String, Object> npcStatus = npcStatus(warnings);
 
         Map<String, Object> out = new LinkedHashMap<>();
@@ -97,6 +98,9 @@ public class OpsOverviewService {
         th.put("tickP99WarnMs", thresholds.tickP99WarnMs());
         th.put("tickP99CriticalMs", thresholds.tickP99CriticalMs());
         th.put("queueOldestWarnSeconds", thresholds.queueOldestWarn().toSeconds());
+        th.put("islandRideLagWarnMs", thresholds.islandRideLagWarnMs());
+        th.put("islandFastLagWarnMs", thresholds.islandFastLagWarnMs());
+        th.put("islandResumeRateWarn", thresholds.islandResumeRateWarn());
         out.put("thresholds", th);
         return out;
     }
@@ -190,6 +194,7 @@ public class OpsOverviewService {
             levels.put("queue", old ? WARN : OK);
             if (old) out.add(warning(WARN, "QUEUE_OLD", node, "생성 대기열 가장 오래된 작업 " + Math.round(oldest / 60) + "분", oldest));
         }
+        island(node, m, t, levels, out);
         if (capacity instanceof Map<?, ?> cap) {
             String lv = OK;
             for (Map.Entry<?, ?> e : cap.entrySet()) {
@@ -200,6 +205,53 @@ public class OpsOverviewService {
                 }
             }
             levels.put("capacity", lv);
+        }
+    }
+
+    /** 섬 소유자는 노드 합 = 1 (14번 T5 · T8). 둘 이상이면 섬이 둘 → 위험. 지표를 내는 노드가 없으면 판단 안 함 */
+    static void islandOwners(List<Map<String, Object>> nodes, List<Map<String, Object>> warnings) {
+        double owners = 0;
+        for (Map<String, Object> node : nodes) {
+            if (node.get("metrics") instanceof Map<?, ?> m && m.get("islandOwner") instanceof Number n) {
+                owners += n.doubleValue();
+            }
+        }
+        if (owners > 1) {
+            warnings.add(warning(CRITICAL, "ISLAND_TWO_OWNERS", "all", "섬을 받는 노드가 " + Math.round(owners) + "개예요 (1 이어야 함)", owners));
+        }
+    }
+
+    /** 재접속 성공률을 판단할 최소 표본 (resume + expired). 적으면 한두 명으로 경고가 뜨지 않게 */
+    static final int RESUME_RATE_MIN_SAMPLES = 20;
+
+    /** 섬 동기화 (14번 T8): 동승 화면 지연 · 빠른 길 서버 지연 · 재접속 성공률 · 섬 유실. 지표가 없으면 판단 안 함 */
+    static void island(String node, Map<String, Object> m, OpsThresholds t, Map<String, Object> levels, List<Map<String, Object>> out) {
+        Double rideLag = num(m, "islandRideLagP95Ms");
+        if (rideLag != null) {
+            boolean slow = rideLag >= t.islandRideLagWarnMs();
+            levels.put("islandRideLag", slow ? WARN : OK);
+            if (slow) out.add(warning(WARN, "ISLAND_RIDE_LAG", node, "동승자 화면 지연 p95 " + Math.round(rideLag) + "ms", rideLag));
+        }
+        Double fast = num(m, "islandFastLagP95Ms");
+        if (fast != null) {
+            boolean slow = fast >= t.islandFastLagWarnMs();
+            levels.put("islandFastLag", slow ? WARN : OK);
+            if (slow) out.add(warning(WARN, "ISLAND_FAST_LAG", node, "동승 빠른 길 서버 지연 p95 " + Math.round(fast * 10) / 10.0 + "ms", fast));
+        }
+        Double ok = num(m, "islandResume"), expired = num(m, "islandResumeExpired");
+        if (ok != null || expired != null) {
+            double a = ok == null ? 0 : ok, b = expired == null ? 0 : expired;
+            if (a + b >= RESUME_RATE_MIN_SAMPLES) {
+                double rate = a / (a + b);
+                boolean low = rate < t.islandResumeRateWarn();
+                levels.put("islandResume", low ? WARN : OK);
+                if (low) out.add(warning(WARN, "ISLAND_RESUME_LOW", node, "섬 재접속 성공률 " + pct(rate), rate));
+            }
+        }
+        Double lost = num(m, "islandLost");
+        if (lost != null) {
+            levels.put("islandLost", lost > 0 ? WARN : OK);
+            if (lost > 0) out.add(warning(WARN, "ISLAND_LOST", node, "섬 유실 추정 " + Math.round(lost) + "번 (기동 직후 넘기기 안내 없이 넘어옴 — 직전 프로세스 강제 종료?)", lost));
         }
     }
 

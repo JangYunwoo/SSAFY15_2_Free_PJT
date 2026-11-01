@@ -93,6 +93,30 @@
 다른 프로세스로 넘어온 접속: 새 섬은 `welcome.restarted:true` (resume 인데 이 섬에 없던 사람, hello `boot` 가 이 섬과 다름) + 지표
 `island.resume.cross_process`. 같은 섬에서 20초 유예가 지난 경우(boot 같음)는 아님 → 화면 문구 "연결이 오래 끊겨서" 로 구분.
 
+### 섬 동기화 운영 지표 (14번 T8)
+
+관리자 콘솔 운영 개요(9번 2-e)의 노드 카드 아래 **"섬 동기화"** 칸 (섬 지표가 있는 노드 = main 만) · 같은 값은 `/actuator/metrics/<이름>`.
+카운터는 그 프로세스가 뜬 뒤 누적(재시작하면 0), 백분위는 Micrometer 최근 약 2분 창. 등급 · 경고는 서버(`OpsOverviewService.island`)가 정한다.
+임계치 env: `OPS_ISLAND_RIDE_LAG_WARN_MS`(200) · `OPS_ISLAND_FAST_LAG_WARN_MS`(5) · `OPS_ISLAND_RESUME_RATE_WARN`(0.95) · 섬 유실 `ISLAND_LOST_MIN`(5).
+
+| 지표 (actuator) | 운영 화면 칸 (`OpsMetrics` 필드) | 뜻 | 기준 / 경고 |
+|---|---|---|---|
+| `island.ride.fast.lag` (Timer) | 빠른 길 서버 지연 p95 (`islandFastLagP95Ms`) | 운전자 move 를 받은 순간 → 동승자 rc 보내기 줄에 넣은 순간 (서버 안, 소켓 스레드) | p95 ≥ 5ms → warn `ISLAND_FAST_LAG` |
+| `island.ride.client.lag` (분포, ms) | 동승 화면 지연 p95 (`islandRideLagP95Ms`) | 동승자 화면이 1분마다 `{t:stat, rideLagP95}` 로 알린 값 (아래 "화면 보고") | p95 ≥ 200ms → warn `ISLAND_RIDE_LAG` |
+| `tick.lag` · `tick.time{game=island}` | 섬 tick p99 (`islandTickP99Ms`) | 기존 | p99 < 20ms (전체 tick 경고는 기존 `TICK_SLOW`) |
+| `island.resume` · `island.resume.expired` · `island.resume.cross_process` | 재접속 성공률 (`islandResume` · `islandResumeExpired` · `islandResumeCross`) | 유예 안 이어짐 · 같은 섬에 유예가 지나 새로 들어옴 · 다른 프로세스에서 넘어옴 | resume / (resume + expired) < 95% (표본 20 이상) → warn `ISLAND_RESUME_LOW` |
+| `island.ride.ended{reason}` | 동승 끝 (`islandRideEnded` · `islandRideRestart` · `islandRideGrace`) | 끝난 동승자 수. `leave` 내림 · `driver_off` 운전자가 내려 줌/내림 · `grace` 끊긴 채 유예 지남 · `restart` 서버가 바뀜(강제 중단) · `swap_return` 넘겨받은 차를 세움 · `friend` 친구 끊기 · `seats` 그린 탈것으로 좌석 줄어듦 | `grace` · `restart` 비율 관찰 |
+| `island.ride.denied{reason}` | 동승 끝 칸의 "거절" (`islandRideDenied`) | `full` · `busy` · `far` · `not-friend` · `declined` · `expired` · `gone` … | `full` · `busy` 추세 |
+| `island.move.flag{reason}` · `island.move.dropped{reason}` · `island.move.warp{why}` | 이동 판정 (`islandMoveFlag` · `islandMoveDropped`) | T4 | observe 2주 값으로 enforce 결정 (사람) |
+| `island.owner{color}` | 섬 유실 칸의 "섬 소유" (`islandOwner`) | T5 | 노드 합 > 1 → critical `ISLAND_TWO_OWNERS` |
+| `island.lost` · `island.handoff` | 섬 유실 (`islandLost` · `islandHandoff`) | 기동 뒤 첫 hello 부터 1분 안에 다른 프로세스에서 넘어온 사람(공개 번호마다 한 번)을 hello `handoff`(옛 서버의 `reconnect` 를 받고 옴)로 나눔. 안내 없이 온 사람이 `ISLAND_LOST_MIN` 이상이고 안내 받고 온 사람보다 많으면 `island.lost` +1 (기동마다 한 번, 직전 프로세스 강제 종료 추정), 안내 받고 온 사람이 있으면 `island.handoff` +1 | `island.lost` > 0 → warn `ISLAND_LOST` (0 이 정상) |
+
+**화면 보고 `{t:stat, rideLagP95}` (화면 값 — 믿지 않음)**: 프론트 `rideLagStat.js` 가 받은 rc 마다 "가장 빨리 온 점보다 늦은 만큼"과
+화면 보간 지연(120ms) 중 큰 값 + 내 왕복 시간(시계 맞추기 RTT, 대칭 가정)을 모아 1분마다 p95 하나를 보낸다 (rc 가 20개 미만이면 안 보냄).
+서버(`Island.stat`)는 **지금 동승 중(서버 판정)일 때만 · 55초에 한 번만 · 0 ~ 10초 사이 유한 숫자만** 지표에 넣고 나머지(문자열 · 음수 · 무한대 · 1e9 ·
+null · 배열 · 운전자 · 걷는 사람 · 연타)는 조용히 버린다. 서버 상태는 바꾸지 않는다 (`IslandSyncMetricsTest` 위조 케이스).
+hello 의 `ride`(끊기 전 동승 중) · `handoff` 힌트도 화면 값이라 지표에만 쓰고, 다른 프로세스에서 넘어온 공개 번호마다 한 번만 센다.
+
 ## 2. 예약 작업 (3단계)
 
 `MainJobGate` — main 이 아니면 안 돌리고, main 이 둘(blue/green 겹침)이어도 PostgreSQL advisory lock(`pg_try_advisory_lock`,

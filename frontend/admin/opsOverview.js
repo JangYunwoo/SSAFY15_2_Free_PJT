@@ -82,6 +82,40 @@ export function nodeCards(node) {
   ];
 }
 
+/** 재접속 성공률 resume / (resume + expired). 둘 다 없으면 null */
+export function resumeRate(m) {
+  const ok = isNum(m?.islandResume) ? m.islandResume : null, bad = isNum(m?.islandResumeExpired) ? m.islandResumeExpired : null;
+  if (ok === null && bad === null) return null;
+  const all = (ok ?? 0) + (bad ?? 0);
+  return all > 0 ? (ok ?? 0) / all : null;
+}
+
+/** 섬 동기화 지표가 하나라도 있는 노드인지 (섬을 받는 main 만) */
+export function hasIslandSync(node) {
+  const m = node?.metrics || {};
+  return ['islandOwner', 'islandResume', 'islandFastLagP95Ms', 'islandRideLagP95Ms', 'islandRideEnded', 'islandLost', 'islandMoveFlag']
+    .some((k) => isNum(m[k]));
+}
+
+/**
+ * "섬 동기화" 칸 (14번 T8). 등급은 서버 levels 그대로 (islandRideLag · islandFastLag · islandResume · islandLost).
+ * 카운터는 이 프로세스가 뜬 뒤 누적, 지연은 최근 약 2분 p95.
+ */
+export function islandSyncCards(node) {
+  const m = node?.metrics || {};
+  const lv = node?.levels || {};
+  const owner = isNum(m.islandOwner) ? (m.islandOwner >= 1 ? '받는 중' : '아님') : '-';
+  return [
+    { key: 'islandRideLag', label: '동승 화면 지연 p95', text: millis(m.islandRideLagP95Ms), sub: '동승자 화면 보고 · 기준 < 200ms', level: lv.islandRideLag ?? null },
+    { key: 'islandFastLag', label: '빠른 길 서버 지연 p95', text: millis(m.islandFastLagP95Ms), sub: '기준 < 5ms', level: lv.islandFastLag ?? null },
+    { key: 'islandTick', label: '섬 tick p99', text: millis(m.islandTickP99Ms), sub: '기준 < 20ms', level: null },
+    { key: 'islandResume', label: '재접속 성공률', text: percent(resumeRate(m)), sub: `이어짐 ${count(m.islandResume)} · 유예 지남 ${count(m.islandResumeExpired)} · 다른 섬에서 ${count(m.islandResumeCross)}`, level: lv.islandResume ?? null },
+    { key: 'islandLost', label: '섬 유실', text: count(m.islandLost), sub: `정상 넘기기 ${count(m.islandHandoff)} · 섬 소유 ${owner}`, level: lv.islandLost ?? null },
+    { key: 'islandRideEnded', label: '동승 끝', text: count(m.islandRideEnded), sub: `강제 중단(서버 바뀜) ${count(m.islandRideRestart)} · 유예 지남 ${count(m.islandRideGrace)} · 거절 ${count(m.islandRideDenied)}`, level: null },
+    { key: 'islandMove', label: '이동 판정', text: count(m.islandMoveFlag), sub: `버림 ${count(m.islandMoveDropped)} (observe 는 표시만)`, level: null },
+  ];
+}
+
 /** 노드 이름: 자기 노드는 "이 서버" + 색 · 역할 */
 export function nodeTitle(node) {
   const base = node?.url === 'self' ? '이 서버' : node?.url || '?';

@@ -144,7 +144,7 @@ class OpsOverviewServiceTest {
     @Test
     @DisplayName("설정으로 임계치를 바꾼다 (app.ops.thresholds.*) · 0 이하 값은 기본값")
     void 설정_임계치() {
-        OpsThresholds loose = new OpsThresholds(0.99, 0.999, null, null, 200.0, 500.0, Duration.ofHours(1));
+        OpsThresholds loose = new OpsThresholds(0.99, 0.999, null, null, 200.0, 500.0, Duration.ofHours(1), null, null, null);
         Map<String, Object> m = new HashMap<>();
         m.put("cpuProcess", 0.96);
         m.put("tickTimeP99Ms", 150.0);
@@ -153,7 +153,7 @@ class OpsOverviewServiceTest {
         assertThat(evalNode(m, loose, w).get("status")).isEqualTo("ok");
         assertThat(w).isEmpty();
 
-        OpsThresholds zero = new OpsThresholds(0.0, -1.0, 0.0, 0.0, 0.0, 0.0, Duration.ZERO);
+        OpsThresholds zero = new OpsThresholds(0.0, -1.0, 0.0, 0.0, 0.0, 0.0, Duration.ZERO, null, null, null);
         assertThat(zero).isEqualTo(OpsThresholds.DEFAULTS);
     }
 

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bytes, count, duration, levelClass, levelLabel, millis, nodeCards, nodeTitle, percent, shouldRefresh, sortedWarnings,
+  bytes, count, duration, hasIslandSync, islandSyncCards, levelClass, levelLabel, millis, nodeCards, nodeTitle, percent, resumeRate,
+  shouldRefresh, sortedWarnings,
 } from '../admin/opsOverview.js';
 
 // 운영 상태 한 화면 (9번 2-e): 서버 등급 → 색, 단위 변환, 노드 × 칸 카드
@@ -70,4 +71,31 @@ test('경고 목록은 위험 → 경고 → 알림 순, 탭이 숨겨지면 다
   assert.equal(shouldRefresh({ visibilityState: 'hidden' }), false);
   assert.equal(shouldRefresh({ visibilityState: 'visible' }), true);
   assert.equal(shouldRefresh(null), true);
+});
+
+test('섬 동기화 칸 (14번 T8): 서버 levels 그대로 · 재접속 성공률 = 이어짐 / (이어짐 + 유예 지남) · 섬 지표 없는 노드는 칸 없음', () => {
+  const node = {
+    url: 'self', ok: true,
+    metrics: { islandOwner: 1, islandRideLagP95Ms: 230, islandFastLagP95Ms: 0.8, islandTickP99Ms: 4, islandResume: 19, islandResumeExpired: 1,
+      islandResumeCross: 3, islandLost: 0, islandHandoff: 1, islandRideEnded: 7, islandRideRestart: 2, islandRideGrace: 1, islandRideDenied: 4,
+      islandMoveFlag: 5, islandMoveDropped: 0 },
+    levels: { islandRideLag: 'warn', islandFastLag: 'ok', islandResume: 'ok', islandLost: 'ok' },
+  };
+  const cards = Object.fromEntries(islandSyncCards(node).map((c) => [c.key, c]));
+  assert.equal(cards.islandRideLag.text, '230ms');
+  assert.equal(cards.islandRideLag.level, 'warn');
+  assert.equal(cards.islandFastLag.text, '0.8ms');
+  assert.equal(cards.islandResume.text, '95%');
+  assert.equal(cards.islandLost.text, '0');
+  assert.match(cards.islandLost.sub, /섬 소유 받는 중/);
+  assert.match(cards.islandRideEnded.sub, /강제 중단\(서버 바뀜\) 2/);
+  assert.equal(cards.islandTick.level, null);
+  assert.equal(hasIslandSync(node), true);
+  assert.equal(hasIslandSync({ metrics: { cpuProcess: 0.1, islandOwner: null } }), false);
+  assert.equal(resumeRate({}), null);
+  assert.equal(resumeRate({ islandResume: 0, islandResumeExpired: 0 }), null);
+  assert.equal(resumeRate({ islandResumeExpired: 2 }), 0);
+  const blank = Object.fromEntries(islandSyncCards({ metrics: null }).map((c) => [c.key, c]));
+  assert.equal(blank.islandRideLag.text, '-');
+  assert.equal(blank.islandLost.sub, '정상 넘기기 - · 섬 소유 -');
 });
