@@ -11,6 +11,7 @@ import { Merger, vcMat } from './city.js';
 import { brickPaveTexture } from './textures.js';
 import { benchGeo, benchSpot } from './props.js';
 import { gardenFountain, gardenShapes } from './roseGarden.js';
+import ROADS from '../data/roads.json' with { type: 'json' };
 
 const STONE = '#cfc6b6', STONE_DK = '#a9a091', HEDGE = '#3f8a3a', HEDGE_LT = '#5fae4c', LEAF = '#4f9a3a', LEAF_DK = '#3f8530';
 const FOUNTAIN_K = 0.85; // 장미정원 분수 (수반 바깥 반지름 1.9) 를 마당 폭에 맞게 줄임 → 1.6
@@ -67,6 +68,31 @@ function flowerBush(M, colC, out, x, z) {
 }
 // 벽돌 바닥 판 (x0~x1 · z0~z1 · 한 장 = 1칸)
 //  칸마다 꼭짓점 (먼 곳이 가라앉는 휘는 지평선 셰이더를 땅과 같이 따라가게 · 큰 판 하나면 가운데가 땅 밑으로 묻힘)
+// 율곡로(광장들 북쪽 동서 큰길) 남쪽 차도 끝(연석 바깥) z — 섬 좌표 x 에서 (roads.json 중심선 + 반폭 · 차도는 roadSurface 가 이 선까지 그림)
+//  광장 · 시청 · 청계광장 부지 북쪽 끝(z −19)과 이 선 사이에 남던 잔디 띠를 각 바닥으로 채울 때 씀 (2026-11-01)
+const YULGOK = ROADS.roads.find((r) => r.name === '율곡로');
+export function yulgokEdgeZ(x) {
+  const p = YULGOK.points;
+  let i = 1;
+  while (i < p.length - 1 && p[i][0] < x) i++;
+  const [ax, az] = p[i - 1], [bx, bz] = p[i], u = (x - ax) / (bx - ax || 1);
+  return az + (bz - az) * u + YULGOK.halfWidth;
+}
+// 부지 북쪽 끝(z1) ~ 율곡로 연석(edge(x), 부지 기준) 사이 사다리꼴 바닥 판 (y 0.03 · 땅 판 위 · 차도는 안 덮음)
+export function northStripGeo(x0, x1, edge, z1) {
+  const g = new THREE.PlaneGeometry(x1 - x0, 1, Math.max(1, Math.ceil(x1 - x0)), 1).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0.03, 0);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) < 0 ? edge(pos.getX(i)) : z1); // 앞(-z) 줄은 연석 · 뒤 줄은 부지 끝
+  pos.needsUpdate = true; g.computeVertexNormals();
+  return g;
+}
+// 율곡로 쪽 벽돌 띠 (시청 앞마당 · 광화문광장과 같은 벽돌 · 줄눈이 부지 끝에서 이어지게 uv 1 = 1칸)
+export function brickNorthStrip(add, x0, x1, edge, z1) {
+  const g = northStripGeo(x0, x1, edge, z1), pos = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) - x0, z1 - pos.getZ(i));
+  const m = new THREE.Mesh(g, toonMat({ map: brickPaveTexture() })); m.receiveShadow = true; add(m);
+}
+
 export function brickFloor(add, x0, x1, z0, z1) {
   const tex = brickPaveTexture(); tex.repeat.set(x1 - x0, z1 - z0);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.ceil(x1 - x0), Math.ceil(z1 - z0)), toonMat({ map: tex }));

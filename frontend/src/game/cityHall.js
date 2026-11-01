@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { toonMat } from './toon.js';
 import { Merger, vcMat } from './city.js';
 import { clockFaceTexture } from './textures.js';
-import { brickFloor, plazaLayout } from './gwanghwamunPlaza.js';
+import { brickFloor, brickNorthStrip, plazaLayout, yulgokEdgeZ } from './gwanghwamunPlaza.js';
 import { T } from './seoulMap.js';
 import { sideGarden, railGarden, railSidePaving, railSideCurb, RAIL_GARDEN } from './cityHallGardens.js';
 
@@ -100,9 +100,15 @@ export function buildCityHall({ M, col, colC, sign, add, tree, world, map, l }) 
   const colB = (x0, x1, z0, z1) => { const [ax, az] = hallToSite(x0, z0), [cx, cz] = hallToSite(x1, z1); col(Math.min(ax, cx), Math.max(ax, cx), Math.min(az, cz), Math.max(az, cz)); };
   const colCB = (x, z, r) => colC(...hallToSite(x, z), r);
 
-  // 벽돌 앞마당: 부지 전체 (광화문광장과 같은 벽돌 · 같은 높이 · 동쪽 끝은 광장 서쪽 담장에 바로 닿음) · 북 · 남 · 서쪽 가장자리 돌 턱
+  // 벽돌 앞마당: 부지 전체 (광화문광장과 같은 벽돌 · 같은 높이 · 동쪽 끝은 광장 서쪽 담장에 바로 닿음) · 남 · 서쪽 가장자리 돌 턱 (북쪽은 율곡로 연석까지 벽돌)
   brickFloor(add, -hw, hw, -hd, hd);
-  M.box(hw * 2, 0.12, 0.12, STONE, 0, 0.06, -hd + 0.06);
+  // 북쪽 율곡로와 사이에 남던 잔디 띠: 같은 벽돌로 연석까지 (2026-11-01 · 예전 북쪽 돌 턱은 벽돌 가운데 줄이 되어 뺌)
+  const roadZ = (x) => yulgokEdgeZ(l.x + x) - l.z;
+  brickNorthStrip(add, -hw, hw, roadZ, -hd);
+  for (let x = -hw + 0.5; x <= hw; x += 1) {
+    const c = { x: l.x + x, z: l.z - hd - 0.3, r: 0.7 };
+    (world.propClear ||= []).push(c); (world.flowerClear ||= []).push(c); (world.viewClear ||= []).push(c);
+  }
   M.box(0.12, 0.12, hd * 2, STONE, -hw + 0.06, 0.06, 0);
 
   // 남쪽 보도블럭 (부지 남쪽 끝 ~ 2호선 선로 바닥 앞 · 비스듬한 선로를 따라) · 선로 쪽 · 서쪽 끝 돌 턱 · 선로와 나란한 미니 정원
