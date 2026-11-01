@@ -32,6 +32,7 @@ import { ui, toast } from './ui.js';
 import { gaEvent } from '../lib/ga.js';
 import { titlesChanged } from './titleSync.js';
 import { ClockSync, CLOCK_SAMPLES, CLOCK_GAP_MS, CLOCK_EVERY_MS } from './clockSync.js';
+import { RideLagStat, STAT_EVERY_MS } from './rideLagStat.js';
 import { PROTO_V2, PROTO_V3, PROTO_V4, KIND_RIDE_CAR, StateTable, decodeRideCar, encodeMove, nextSeq, wrapTs } from './netWire.js';
 
 // 바이너리 v2 를 청할지: 빌드 플래그 VITE_ISLAND_PROTO=1 이면 끔 · 이 브라우저에서만 끄기 localStorage seoulisland.proto=1
@@ -79,6 +80,7 @@ export class IslandNet {
     this.last = ''; this.lastAt = 0;
     this.clock = new ClockSync(); // 서버 시각 - 내 시각 (섬 시계를 모두 똑같이, S4 NTP 식) → this.offset
     this.clkT = 0; this.clkWaitT = 0; this.clkSendT = [];
+    this.rideLag = new RideLagStat(); this.statT = 0; this.handoff = false; // 동승 화면 지연 보고 · 넘겨 보내짐 표시 (14번 T8)
     this.chat = [];
     this.wasIn = false;   // 이 탭에서 섬에 한 번 들어왔음 → 다시 붙을 때 resume
     this.hidden = false;  // 탭이 뒤에 있음 (자리 비움)
@@ -110,6 +112,7 @@ export class IslandNet {
     // 렌더 루프가 pump() 를 부름. 렌더가 멈춰도(가려진 창 · 무거운 로딩) 0.2초 넘게 안 보냈으면 여기서 대신
     this.sendT = setInterval(() => { const now = performance.now(); if (now - this.sentAt >= SEND_EVERY * 2) this.pump(now); }, SEND_EVERY);
     this.clkT = setInterval(() => { if (this.online) this.syncClock(); }, CLOCK_EVERY_MS); // 30초마다 다시 재서 천천히 따라감
+    this.statT = setInterval(() => this.reportRideLag(), STAT_EVERY_MS); // 동승 중이면 1분마다 화면 지연 p95 (14번 T8)
   }
 
   /** 렌더 루프에서 매 프레임: 지난 보내기 뒤 0.1초가 지났으면 내 자세를 보냄 */
@@ -122,7 +125,7 @@ export class IslandNet {
   close() {
     this.want = false; this.wasIn = false; this.sleeping = false;
     globalThis.document?.removeEventListener('visibilitychange', this.onVisibility);
-    clearInterval(this.sendT); clearInterval(this.clkT); this.stopClock(); clearTimeout(this.retryT); clearTimeout(this.lostT); clearTimeout(this.moveT);
+    clearInterval(this.sendT); clearInterval(this.clkT); clearInterval(this.statT); this.stopClock(); clearTimeout(this.retryT); clearTimeout(this.lostT); clearTimeout(this.moveT);
     this.send({ t: 'bye' }); // 직접 나감: 서버가 유예 없이 바로 퇴장시킴
     const ws = this.ws; this.ws = null; this.me = null;
     if (ws) { ws.onclose = null; ws.close(); }
@@ -143,7 +146,8 @@ export class IslandNet {
       // resume: 이 탭에서 들어와 있다가 다시 붙음 → 서버가 같은 번호로 조용히 이어 붙임 (옛 서버는 모르는 필드라 무시)
       // swap: 운전 바꾸기(ride.car · ride.own)를 아는 화면 (14번 T2, 옛 서버는 무시)
       // boot: 마지막에 본 섬 번호 → 서버가 "다른 프로세스에서 넘어옴(welcome.restarted)" 과 "유예가 지남" 을 구분 (14번 T6, 지표 · 안내만)
-      this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), resume: this.wasIn || undefined, boot: this.boot || undefined, v: wantV2() ? PROTO_V4 : undefined, swap: true, ...this.hello() });
+      // handoff: 옛 서버가 reconnect 로 넘겨 보냄 (정상 배포) → 새 서버가 섬 유실(강제 종료)과 구분 (14번 T8, 지표만)
+      this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), resume: this.wasIn || undefined, boot: this.boot || undefined, v: wantV2() ? PROTO_V4 : undefined, swap: true, handoff: this.handoff || undefined, ...this.hello() });
       if (this.hidden) this.send({ t: 'away', on: true });
     };
     ws.onmessage = (e) => {
@@ -151,7 +155,7 @@ export class IslandNet {
         if (!this.v2) return;
         if (new Uint8Array(e.data, 0, Math.min(1, e.data.byteLength))[0] === KIND_RIDE_CAR) { // 같은 차 빠른 길
           const rc = decodeRideCar(e.data, this.table);
-          if (rc) this.on.rc?.(rc);
+          if (rc) { this.rideLag.add(rc, performance.now(), this.clock.rtt); this.on.rc?.(rc); }
           return;
         }
         let ps; try { ps = this.table.decode(e.data); } catch { return; }
@@ -230,6 +234,12 @@ export class IslandNet {
 
   forcePose() { this.last = ''; this.lastAt = 0; const h = this.hidden; this.hidden = false; this.tick(); this.hidden = h; }
 
+  /** 1분 동안 받은 rc 지연 p95 를 보냄 (rc 는 동승 중에만 옴 → 안 탔으면 표본이 없어 안 보냄) */
+  reportRideLag() {
+    const p = this.rideLag.take();
+    if (p !== null && this.online) this.send({ t: 'stat', rideLagP95: p });
+  }
+
   send(m) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
 
   tick() {
@@ -254,7 +264,7 @@ export class IslandNet {
   receive(m) {
     switch (m.t) {
       case 'welcome':
-        this.me = m.you; this.retry = 0; this.kicked = false; this.wasIn = true;
+        this.me = m.you; this.retry = 0; this.kicked = false; this.wasIn = true; this.handoff = false; this.rideLag.clear();
         clearTimeout(this.lostT); this.lostT = 0;
         keepResumeToken(m.rt);
         this.clock.rough(m.now - Date.now(), Date.now()); // 대강 (RTT 보정 없음) → 바로 아래 syncClock 이 제대로
@@ -278,7 +288,7 @@ export class IslandNet {
       case 'leave': this.table.forget(m.id); this.on.leave?.(m.id, !!m.q); break; // q: 자리 비움 정리 → 알림 없이
       case 'pl': this.table.places(m.ps); break;         // v2: 장소 · 동승 바뀜 (같은 tick 의 바이너리 state 보다 먼저 옴)
       case 'away': this.on.away?.(m.id, !!m.on); break;  // 💤 자리 비움
-      case 'reconnect': this.moveLater(m.in); break;     // 배포 전환: 조용히 새 서버로
+      case 'reconnect': this.handoff = true; this.moveLater(m.in); break; // 배포 전환: 조용히 새 서버로
       case 'state': this.on.state?.(m.ps); break;
       case 'tram': this.on.tram?.(m.tr); break;               // 2호선 트램 자리 (0.2초마다, 서버가 움직임)
       case 'tram.board': this.on.tramBoard?.(m.train); break; // 기다리던 내가 그 열차에 탐
@@ -286,7 +296,7 @@ export class IslandNet {
       case 'clk': // 시계 맞추기 대답 (S4): 다 모이면 바로 맞춤
         if (this.clock.add(m.c, m.now, Date.now()) && this.clock.samples.length >= CLOCK_SAMPLES) { this.stopClock(); this.clock.settle(Date.now()); }
         break;
-      case 'rc': this.on.rc?.(m); break;
+      case 'rc': this.rideLag.add(m, performance.now(), this.clock.rtt); this.on.rc?.(m); break;
       case 'pose.fix': this.forget(); this.on.poseFix?.(m); break; // 서버가 내 move 를 버림 (이동 판정 enforce) → 서버 자리로 // 같은 차 빠른 길 (v3 가 아닌 접속은 JSON)
       case 'roster': this.on.roster?.(m.ps); break; // 먼 주민의 대강 자리 (5초마다, 서버 다듬기 S5) → 사람은 숨기고 미니맵 · 목록만
       case 'look': this.on.look?.(m.id, m.look); break;

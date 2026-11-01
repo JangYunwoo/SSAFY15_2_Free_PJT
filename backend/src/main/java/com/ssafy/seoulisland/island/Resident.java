@@ -132,6 +132,8 @@ final class Resident {
     int lastSeq = -1;
     /** 동승자 빠른 길(rc)로 마지막에 넘긴 순번. 소켓 스레드가 잠금 없이 */
     volatile int lastFastSeq = -1;
+    /** 마지막으로 받아들인 화면 지표 {t:stat} 시각 (ms, 14번 T8). 1분에 한 번만. 섬 잠금 안 */
+    long statAt;
     /** 이동 판정이 마지막으로 자세를 받아들인 시각 (ms). 0 = 다음 move 는 재지 않음 (hello · resume 첫 move) */
     long guardAt;
     /** 마지막 warp 시각 · 이 시각까지 순간이동 한 번 허용 (warp · 트램 내림) */

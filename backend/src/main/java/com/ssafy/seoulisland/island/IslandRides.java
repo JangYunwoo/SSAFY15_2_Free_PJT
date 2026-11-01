@@ -89,7 +89,19 @@ final class IslandRides {
 
         /** 그린 탈것을 화면에 보낼 모양으로 (null = 없음) */
         Object drawnView(DrawnVehicleService.Shared drawn);
+
+        /** 지표 (14번 T8): 동승이 끝난 사람 수 (이유별) */
+        default void ended(String reason, int riders) {
+        }
+
+        /** 지표 (14번 T8): 요청자에게 보낸 거절 이유 */
+        default void denied(String reason) {
+        }
     }
+
+    /** 동승 끝 이유 (지표 {@code island.ride.ended{reason}}, 14번 T8) */
+    static final String END_LEAVE = "leave", END_DRIVER_OFF = "driver_off", END_GRACE = "grace", END_RESTART = "restart",
+            END_SWAP_RETURN = "swap_return", END_FRIEND = "friend", END_SEATS = "seats";
 
     /** kind: ride (타고 싶어요) · swap (운전 바꿔 줘요) */
     private record Pending(String id, Resident from, Resident to, long at, String kind) {
@@ -105,6 +117,8 @@ final class IslandRides {
     /** "요청자>운전자" → 마지막 요청 시각 · 거절 횟수와 막힌 시각 */
     private final Map<String, Long> lastAsk = new HashMap<>();
     private final Map<String, long[]> declines = new HashMap<>();
+    /** 지금 처리 중인 끝 이유 (섬 잠금 안에서만 바뀜). null 이면 각 길의 기본 이유 */
+    private String cause;
 
     IslandRides(FriendCheck friends, Out out) {
         this.friends = friends;
@@ -454,6 +468,7 @@ final class IslandRides {
                 r.seat = 0;
                 r.dirty = true;
             }
+            out.ended(why(END_SWAP_RETURN), others.size() + 1); // 다른 동승자 + 주인 (주인 차를 세움)
         }
         if (keepRide) {
             f.seatOf = o;
@@ -581,6 +596,7 @@ final class IslandRides {
         r.seatOf = null;
         r.seat = 0;
         r.dirty = true;
+        out.ended(why(END_LEAVE), 1);
         announce(driver);
     }
 
@@ -598,19 +614,31 @@ final class IslandRides {
             r.seat = 0;
             r.dirty = true;
         }
+        out.ended(why(END_DRIVER_OFF), driver.riders.size());
         driver.riders.clear();
         announce(driver);
     }
 
     /** 접속이 끊김 · 섬을 나감 */
     void gone(Resident r) {
+        gone(r, false);
+    }
+
+    /** grace: 끊긴 채 유예가 지나 나감 (지표 이유 {@code grace}) */
+    void gone(Resident r, boolean grace) {
         drop(p -> p.from() == r || p.to() == r, "gone");
-        if (r.lentBy != null) {
-            handBack(r); // 넘겨받은 사람이 나감 (bye · 강퇴 · 유예 끝): 주인이 이어서 운전 (E3)
-        } else if (r.seatOf != null) {
-            off(r); // 주인이 나감이면 주인 차를 세우고 모두 내림 (E4)
-        } else if (!r.riders.isEmpty()) {
-            end(r);
+        String was = cause;
+        cause = grace ? END_GRACE : was;
+        try {
+            if (r.lentBy != null) {
+                handBack(r); // 넘겨받은 사람이 나감 (bye · 강퇴 · 유예 끝): 주인이 이어서 운전 (E3)
+            } else if (r.seatOf != null) {
+                off(r); // 주인이 나감이면 주인 차를 세우고 모두 내림 (E4)
+            } else if (!r.riders.isEmpty()) {
+                end(r);
+            }
+        } finally {
+            cause = was;
         }
         lastAsk.keySet().removeIf(k -> k.contains(":" + r.id + ">") || k.endsWith(">" + r.id));
         declines.keySet().removeIf(k -> k.contains(":" + r.id + ">") || k.endsWith(">" + r.id));
@@ -621,7 +649,13 @@ final class IslandRides {
         for (Resident r : out.all()) {
             Resident d = r.seatOf;
             if (d != null && r.member != null && d.member != null && pair(r.member.playerId(), d.member.playerId(), a, b)) {
-                off(r); // 주인 · 넘겨받은 사람 사이면 주인 차를 세우고 모두 내림 (E6)
+                String was = cause;
+                cause = END_FRIEND;
+                try {
+                    off(r); // 주인 · 넘겨받은 사람 사이면 주인 차를 세우고 모두 내림 (E6)
+                } finally {
+                    cause = was;
+                }
             }
         }
         drop(p -> p.from().member != null && p.to().member != null
@@ -648,6 +682,7 @@ final class IslandRides {
                 r.seat = 0;
                 r.dirty = true;
                 changed = true;
+                out.ended(END_SEATS, 1);
             }
         }
         if (changed) {
@@ -776,7 +811,12 @@ final class IslandRides {
     }
 
     private void deny(Resident to, String reason) {
+        out.denied(reason);
         out.send(to, Map.of("t", "ride.denied", "reason", reason));
+    }
+
+    private String why(String fallback) {
+        return cause != null ? cause : fallback;
     }
 
     /** 도배 막기 기록 키: 종류(ride · swap)마다 따로 — 방금 타 놓고 바로 운전 바꿔 달라고 해도 3초 간격에 안 걸리게 */

@@ -270,6 +270,9 @@ app:
     # 섬 소유권 (14번 T5): true 면 PostgreSQL advisory lock island:world 를 쥔 main 하나만 hello 를 받고, drain 때 reconnect 뒤 잠금을 놓는다.
     # 기본 false = 잠금 없이 늘 owner (통합 모드 · 로컬 · 테스트 · 지금 운영). 운영 EC2 main 에서 켜는 일은 사람 · 승인 (docs/ops/server-roles.md)
     owner-lock: ${ISLAND_OWNER_LOCK:false}
+    # 섬 유실 추정 (14번 T8 island.lost): 기동 1분 안에 넘기기 안내(reconnect) 없이 다른 섬에서 넘어온 사람이 이만큼 이상이고
+    # 안내 받고 온 사람보다 많으면 직전 프로세스 강제 종료로 본다 (지표 · 경고만)
+    lost-min: ${ISLAND_LOST_MIN:5}
   # 채팅 도배 막기 (12번 작업, 메모리 전용). 같은 말 repeat 번째 연속 거절 · window 안에 burst 개 넘으면 block 동안 막기
   chat:
     # 보존 기간 (docs/chat-history.md "보존 · 개인정보"): 일반 채팅 기록 · 처리된 신고 증거. 매일 04:40(서울) main 에서 한 번
@@ -620,6 +623,10 @@ app:
       tick-p99-warn-ms: ${OPS_TICK_P99_WARN_MS:33}
       tick-p99-critical-ms: ${OPS_TICK_P99_CRITICAL_MS:100}
       queue-oldest-warn: ${OPS_QUEUE_OLDEST_WARN:10m}
+      # 섬 동기화 (14번 T8): 동승자 화면 지연 p95 · 빠른 길 서버 지연 p95 (ms) · 재접속 성공률 경고
+      island-ride-lag-warn-ms: ${OPS_ISLAND_RIDE_LAG_WARN_MS:200}
+      island-fast-lag-warn-ms: ${OPS_ISLAND_FAST_LAG_WARN_MS:5}
+      island-resume-rate-warn: ${OPS_ISLAND_RESUME_RATE_WARN:0.95}
 
 logging:
   level:

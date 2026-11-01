@@ -36,7 +36,12 @@ public class OpsMetrics {
             "dbActive", "dbIdle", "dbPending", "dbMax",
             "rooms", "roomPlayers", "battleRooms", "battlePlayers",
             "workerAlive", "queueDepth", "jobsRunning", "queueOldestSeconds", "jobsStale",
-            "islandOnline", "islandMax"};
+            "islandOnline", "islandMax",
+            // 섬 동기화 (14번 T8). 카운터는 이 프로세스가 뜬 뒤 누적, 백분위는 최근 약 2분
+            "islandOwner", "islandTickP99Ms", "islandFastLagP95Ms", "islandRideLagP95Ms",
+            "islandResume", "islandResumeExpired", "islandResumeCross",
+            "islandRideEnded", "islandRideRestart", "islandRideGrace", "islandRideDenied",
+            "islandLost", "islandHandoff", "islandMoveFlag", "islandMoveDropped"};
 
     private final MeterRegistry meters;
     private final ObjectProvider<Island> island;
@@ -80,6 +85,22 @@ public class OpsMetrics {
         Island live = island.getIfAvailable();
         m.put("islandOnline", live == null ? null : (double) live.liveList().size());
         m.put("islandMax", live == null ? null : (double) live.maxPlayers());
+        m.put("islandOwner", sum(com.ssafy.seoulisland.island.IslandOwnership.METRIC, Tags.empty()));
+        m.put("islandTickP99Ms", maxOf(percentile(RealtimeMeters.TICK_LAG, Tags.of("game", "island"), 0.99),
+                percentile(RealtimeMeters.TICK_TIME, Tags.of("game", "island"), 0.99)));
+        m.put("islandFastLagP95Ms", percentile(RealtimeMeters.RIDE_FAST_LAG, Tags.empty(), 0.95));
+        m.put("islandRideLagP95Ms", percentile(RealtimeMeters.RIDE_CLIENT_LAG, Tags.empty(), 0.95));
+        m.put("islandResume", sum(RealtimeMeters.RESUMED, Tags.empty()));
+        m.put("islandResumeExpired", sum(RealtimeMeters.RESUME_EXPIRED, Tags.empty()));
+        m.put("islandResumeCross", sum(RealtimeMeters.RESUMED_CROSS, Tags.empty()));
+        m.put("islandRideEnded", sum(RealtimeMeters.RIDE_ENDED, Tags.empty()));
+        m.put("islandRideRestart", sum(RealtimeMeters.RIDE_ENDED, Tags.of("reason", "restart")));
+        m.put("islandRideGrace", sum(RealtimeMeters.RIDE_ENDED, Tags.of("reason", "grace")));
+        m.put("islandRideDenied", sum(RealtimeMeters.RIDE_DENIED, Tags.empty()));
+        m.put("islandLost", sum(RealtimeMeters.ISLAND_LOST, Tags.empty()));
+        m.put("islandHandoff", sum(RealtimeMeters.ISLAND_HANDOFF, Tags.empty()));
+        m.put("islandMoveFlag", sum(RealtimeMeters.MOVE_FLAG, Tags.empty()));
+        m.put("islandMoveDropped", sum(RealtimeMeters.MOVE_DROPPED, Tags.empty()));
         return m;
     }
 
@@ -102,6 +123,41 @@ public class OpsMetrics {
             }
         }
         return any ? total : null;
+    }
+
+    /**
+     * Timer(밀리초) · DistributionSummary(기록 단위 그대로) 의 백분위 p 최댓값. 그 백분위를 내보내지 않거나 아직 기록이 없으면 null
+     * (Micrometer 는 빈 창에서 0 을 주므로 기록 수 0 이면 null — "0ms" 로 오해하지 않게).
+     */
+    Double percentile(String name, Tags tags, double p) {
+        Double worst = null;
+        for (Meter meter : meters.find(name).tags(tags).meters()) {
+            io.micrometer.core.instrument.distribution.HistogramSnapshot snap;
+            boolean timer = meter instanceof Timer;
+            if (meter instanceof Timer t) {
+                snap = t.takeSnapshot();
+            } else if (meter instanceof io.micrometer.core.instrument.DistributionSummary d) {
+                snap = d.takeSnapshot();
+            } else {
+                continue;
+            }
+            if (snap.count() == 0) {
+                continue;
+            }
+            for (ValueAtPercentile v : snap.percentileValues()) {
+                if (Math.abs(v.percentile() - p) < 1e-9) {
+                    double x = timer ? v.value(TimeUnit.MILLISECONDS) : v.value();
+                    if (!Double.isNaN(x)) worst = worst == null ? x : Math.max(worst, x);
+                }
+            }
+        }
+        return worst;
+    }
+
+    private static Double maxOf(Double a, Double b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        return Math.max(a, b);
     }
 
     /** Timer p99 의 게임별 최댓값 (밀리초). 퍼센타일을 내보내지 않는 Timer 뿐이면 null */

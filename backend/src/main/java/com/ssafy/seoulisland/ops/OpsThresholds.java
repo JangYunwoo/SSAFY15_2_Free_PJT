@@ -15,6 +15,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param tickP99WarnMs      tick 지연 · 처리 시간 p99 경고 (밀리초, 이보다 크면)
  * @param tickP99CriticalMs  tick p99 위험
  * @param queueOldestWarn    생성 대기열에서 가장 오래 기다린 작업 경고
+ * @param islandRideLagWarnMs   동승자 화면 지연 p95 경고 (밀리초, 14번 T8 완료 기준 200)
+ * @param islandFastLagWarnMs   빠른 길 서버 안 지연 p95 경고 (밀리초, 기준 5)
+ * @param islandResumeRateWarn  재접속 성공률 resume / (resume + expired) 이보다 낮으면 경고 (기준 0.95)
  */
 @ConfigurationProperties(prefix = "app.ops.thresholds")
 public record OpsThresholds(
@@ -24,9 +27,12 @@ public record OpsThresholds(
         Double heapCritical,
         Double tickP99WarnMs,
         Double tickP99CriticalMs,
-        Duration queueOldestWarn) {
+        Duration queueOldestWarn,
+        Double islandRideLagWarnMs,
+        Double islandFastLagWarnMs,
+        Double islandResumeRateWarn) {
 
-    public static final OpsThresholds DEFAULTS = new OpsThresholds(null, null, null, null, null, null, null);
+    public static final OpsThresholds DEFAULTS = new OpsThresholds(null, null, null, null, null, null, null, null, null, null);
 
     public OpsThresholds {
         cpuWarn = positiveOr(cpuWarn, 0.80);
@@ -37,6 +43,9 @@ public record OpsThresholds(
         tickP99CriticalMs = positiveOr(tickP99CriticalMs, 100.0);
         queueOldestWarn = queueOldestWarn == null || queueOldestWarn.isZero() || queueOldestWarn.isNegative()
                 ? Duration.ofMinutes(10) : queueOldestWarn;
+        islandRideLagWarnMs = positiveOr(islandRideLagWarnMs, 200.0);
+        islandFastLagWarnMs = positiveOr(islandFastLagWarnMs, 5.0);
+        islandResumeRateWarn = positiveOr(islandResumeRateWarn, 0.95);
     }
 
     private static Double positiveOr(Double v, double fallback) {

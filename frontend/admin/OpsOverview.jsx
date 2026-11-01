@@ -1,13 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import {
-  OVERVIEW_REFRESH_MS, levelClass, levelLabel, nodeCards, nodeTitle, shouldRefresh, sortedWarnings,
+  OVERVIEW_REFRESH_MS, hasIslandSync, islandSyncCards, levelClass, levelLabel, nodeCards, nodeTitle, shouldRefresh, sortedWarnings,
 } from './opsOverview.js';
 
 // 운영 상태 한 화면 (9번 2-e): 꺼진 기능 스위치 빨간 띠 → 경고 목록 → 노드 × 칸 카드 격자.
 // 10초마다 다시 부르되 브라우저 탭이 안 보이면 건너뛴다. 등급은 서버가 정한다 (화면은 색만).
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-');
+
+function OpsCell({ c }) {
+  return (
+    <div className={`ops-cell ${c.level ? levelClass(c.level) : ''}`}>
+      <small className="muted">{c.label}</small>
+      <strong>{c.text}</strong>
+      {c.sub && <small className="muted">{c.sub}</small>}
+    </div>
+  );
+}
 
 export default function OpsOverview({ onOpenTab, battleTabReady = false }) {
   const [data, setData] = useState(null);
@@ -55,14 +65,16 @@ export default function OpsOverview({ onOpenTab, battleTabReady = false }) {
           <b>{nodeTitle(node)} · {node.ok ? levelLabel(node.status) : `응답 없음${node.error ? ` (${node.error})` : ''}`}{node.draining ? ' · drain 중' : ''}</b>
           {node.ok && (
             <div className="ops-grid">
-              {nodeCards(node).map((c) => (
-                <div key={c.key} className={`ops-cell ${c.level ? levelClass(c.level) : ''}`}>
-                  <small className="muted">{c.label}</small>
-                  <strong>{c.text}</strong>
-                  {c.sub && <small className="muted">{c.sub}</small>}
-                </div>
-              ))}
+              {nodeCards(node).map((c) => <OpsCell key={c.key} c={c} />)}
             </div>
+          )}
+          {node.ok && hasIslandSync(node) && (
+            <>
+              <small className="muted">섬 동기화 (14번 T8 · 카운터는 이 서버가 켜진 뒤 누적)</small>
+              <div className="ops-grid">
+                {islandSyncCards(node).map((c) => <OpsCell key={c.key} c={c} />)}
+              </div>
+            </>
           )}
         </div>
       ))}

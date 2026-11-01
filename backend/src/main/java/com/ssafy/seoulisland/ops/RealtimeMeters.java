@@ -13,6 +13,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 
 import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 
@@ -35,6 +36,11 @@ import io.micrometer.core.instrument.Timer;
  *   <li>{@code room.count{game}} · {@code room.players{game}} · {@code room.tick.errors{game}} — 게임방 수 · 방에 속한 사람 · 방 tick 예외 (S7).
  *       방 tick 지연은 {@code tick.lag{game}} 그대로</li>
  *   <li>{@code battle.input.dropped} — 배틀로얄 소켓 입력 수 제한(초당 60 · 묶음 120)을 넘어 버린 메시지 수</li>
+ *   <li>섬 동기화 (14번 T8): {@code island.ride.fast.lag} (move 받음 → 동승자 rc 줄에 넣음, 서버 안 지연) ·
+ *       {@code island.ride.client.lag} (동승자 화면이 1분마다 알린 p95, 검사 · 1분 1회 · 동승 중만) ·
+ *       {@code island.resume.expired} (유예가 지나 같은 섬에 새로 들어옴) · {@code island.ride.ended{reason}} ·
+ *       {@code island.ride.denied{reason}} · {@code island.lost} (기동 직후 넘겨받기 안내 없이 다른 프로세스에서 넘어온 사람이 몰림 = 직전 프로세스 강제 종료 추정) ·
+ *       {@code island.handoff} (기동 직후 정상 넘기기(reconnect 안내)로 넘어온 사람이 있음)</li>
  * </ul>
  *
  * <p>비용: tick 한 번에 nanoTime 두 번 + Timer 기록 두 번. 보내기 한 번에 카운터 두 번.
@@ -61,6 +67,14 @@ public class RealtimeMeters {
     public static final String MOVE_FLAG = "island.move.flag";
     public static final String MOVE_DROPPED = "island.move.dropped";
     public static final String MOVE_WARP = "island.move.warp";
+    /** 섬 동기화 운영 지표 (14번 T8) */
+    public static final String RIDE_FAST_LAG = "island.ride.fast.lag";
+    public static final String RIDE_CLIENT_LAG = "island.ride.client.lag";
+    public static final String RESUME_EXPIRED = "island.resume.expired";
+    public static final String RIDE_ENDED = "island.ride.ended";
+    public static final String RIDE_DENIED = "island.ride.denied";
+    public static final String ISLAND_LOST = "island.lost";
+    public static final String ISLAND_HANDOFF = "island.handoff";
     /** 게임방 (S7): 열린 방 수 · 방에 속한 사람 수 · 방 tick 예외 수 */
     public static final String ROOM_COUNT = "room.count";
     public static final String ROOM_PLAYERS = "room.players";
@@ -200,6 +214,9 @@ public class RealtimeMeters {
         private final Counter messages;
         private final Counter failed;
         private final Counter limit;
+        /** 빠른 길(소켓 스레드)에서 바로 쓰므로 미리 등록 */
+        private final Timer fastLag;
+        private final DistributionSummary clientLag;
 
         Channel(MeterRegistry meters, String game) {
             this.meters = meters;
@@ -208,6 +225,55 @@ public class RealtimeMeters {
             this.messages = meters == null ? null : meters.counter(WS_SENT_MESSAGES, "game", game);
             this.failed = meters == null ? null : meters.counter(WS_SEND_FAILED, "game", game);
             this.limit = meters == null ? null : meters.counter(WS_SEND_LIMIT, "game", game);
+            this.fastLag = meters == null ? null : Timer.builder(RIDE_FAST_LAG).description("move 받음 → 동승자 rc 줄에 넣음 (서버 안)")
+                    .publishPercentiles(0.5, 0.95, 0.99).register(meters);
+            this.clientLag = meters == null ? null : DistributionSummary.builder(RIDE_CLIENT_LAG).baseUnit("milliseconds")
+                    .description("동승자 화면이 알린 1분 p95 지연 (검사한 값만)").publishPercentiles(0.5, 0.95).register(meters);
+        }
+
+        /** 빠른 길 서버 안 지연 (nanoTime 차) */
+        public void rideFastLag(long nanos) {
+            if (fastLag != null) {
+                fastLag.record(Math.max(0, nanos), TimeUnit.NANOSECONDS);
+            }
+        }
+
+        /** 검사를 통과한 동승자 화면 지연 p95 (ms) */
+        public void rideClientLag(double ms) {
+            if (clientLag != null) {
+                clientLag.record(ms);
+            }
+        }
+
+        public void resumeExpired() {
+            if (meters != null) {
+                meters.counter(RESUME_EXPIRED, "game", game).increment();
+            }
+        }
+
+        /** 동승이 끝난 사람 수 (이유별: leave · driver_off · grace · restart · swap_return · friend · seats) */
+        public void rideEnded(String reason, int riders) {
+            if (meters != null && riders > 0) {
+                meters.counter(RIDE_ENDED, "reason", tagValue(reason)).increment(riders);
+            }
+        }
+
+        public void rideDenied(String reason) {
+            if (meters != null) {
+                meters.counter(RIDE_DENIED, "reason", tagValue(reason)).increment();
+            }
+        }
+
+        public void islandLost() {
+            if (meters != null) {
+                meters.counter(ISLAND_LOST).increment();
+            }
+        }
+
+        public void islandHandoff() {
+            if (meters != null) {
+                meters.counter(ISLAND_HANDOFF).increment();
+            }
         }
 
         public void sent(int payloadBytes) {
