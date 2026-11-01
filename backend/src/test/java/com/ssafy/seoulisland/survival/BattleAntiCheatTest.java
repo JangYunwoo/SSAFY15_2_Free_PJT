@@ -458,4 +458,23 @@ class BattleAntiCheatTest {
             verify(store,never()).finishedSnapshot(any());
         }finally{SecurityContextHolder.clearContext();service.close();}
     }
+
+    // ---- C-28 경기 요약 값 (5번 추가할 일 2장 B-2) ----
+
+    @Test void c28_clientCannotSetEndReasonElapsedOrPhase()throws Exception{
+        var r=room();var ps=fighters(r);var p=ps.getFirst();
+        try(var w=new Wire(r)){
+            double before=r.elapsed;
+            w.send(p.id,"{\"t\":\"input\",\"seq\":1,\"x\":0,\"z\":0,\"yaw\":0,\"pitch\":0,\"endReason\":\"time_limit\",\"elapsed\":9999,\"elapsedSeconds\":9999,\"phase\":\"finished\"}");
+            w.send(p.id,"{\"t\":\"action\",\"kind\":\"reload\",\"endReason\":\"admin\",\"elapsed\":9999,\"humans\":1,\"gameMode\":\"team\"}");
+            w.send(p.id,"{\"t\":\"finish\",\"endReason\":\"last_standing\",\"elapsed\":1}");
+            synchronized(r){assertThat(r.endReason).isNull();assertThat(r.phase).isEqualTo("playing");assertThat(r.elapsed).isEqualTo(before);assertThat(r.gameMode).isEqualTo("solo");}
+            for(int i=1;i<4;i++)r.hurt(ps.get(i),100,p);synchronized(r){r.resolveDeaths(r.lastStep);}
+            double finishedAt=r.elapsed;
+            w.send(p.id,"{\"t\":\"input\",\"seq\":2,\"x\":0,\"z\":0,\"yaw\":0,\"pitch\":0,\"endReason\":\"time_limit\",\"elapsed\":480}");
+            var result=BattleStore.resultOf(r);
+            assertThat(result.endReason()).isEqualTo("last_standing");assertThat(result.elapsedSeconds()).isEqualTo(finishedAt);
+            assertThat(BattleStore.startOf(r).humans()).isEqualTo(4);assertThat(BattleStore.startOf(r).gameMode()).isEqualTo("solo");
+        }
+    }
 }

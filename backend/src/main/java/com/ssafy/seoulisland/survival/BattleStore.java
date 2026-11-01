@@ -11,25 +11,34 @@ import tools.jackson.databind.json.JsonMapper;
 @com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Component
 public class BattleStore {
-    public record Start(UUID id,String ruleVersion) {}
+    /** 경기 요약 (5번 추가할 일 B-2): 모드 · 사람 수는 서버 메모리의 방에서만 만든다 */
+    public record Start(UUID id,String ruleVersion,String gameMode,int humans) {
+        public Start(UUID id,String ruleVersion){this(id,ruleVersion,null,0);}
+    }
+    /** battle_matches.end_reason 값 (CHECK 제약과 같은 목록) */
+    static final String COUNTDOWN_CANCEL="countdown_cancel",SERVER_STOP="server_stop";
     /** left = 경기 중에 나간 참가자 (공통 경험치 0), engaged = 총을 줍거나 쏘거나 피해를 줌 (잠수 아님 · 스토리 여권 판정) */
     public record Row(UUID playerId,int placement,int kills,long damage,double survived,boolean left,boolean engaged) {
         public Row(UUID playerId,int placement,int kills,long damage,double survived,boolean left){this(playerId,placement,kills,damage,survived,left,true);}
         public Row(UUID playerId,int placement,int kills,long damage,double survived){this(playerId,placement,kills,damage,survived,false);}
     }
     /** 봇 연습 경기의 사람 결과 (경험치 · 냥 없음, 스토리 판정용). participants = 봇 포함 */
-    public record PracticeResult(UUID id,String difficulty,int participants,List<Row> rows) {
+    public record PracticeResult(UUID id,String difficulty,int participants,List<Row> rows,double elapsedSeconds) {
         public PracticeResult { rows=List.copyOf(rows); }
+        public PracticeResult(UUID id,String difficulty,int participants,List<Row> rows){this(id,difficulty,participants,rows,0);}
     }
     static boolean engaged(BattleMatch.Fighter p){return p.telemetry.firstWeaponAt!=null||p.telemetry.shotsFired>0||p.damage>0||p.kills>0;}
     static Row rowOf(BattleMatch.Fighter p){return new Row(p.id,Math.max(1,p.placement),p.kills,Math.round(p.damage),p.survived,p.left,engaged(p));}
-    public record Result(UUID id,List<Row> rows) {
+    /** elapsedSeconds = 서버가 센 경기 초 (match.elapsed), endReason = 서버가 정한 끝난 이유 (match.endReason) */
+    public record Result(UUID id,List<Row> rows,double elapsedSeconds,String endReason) {
         public Result { rows=List.copyOf(rows); }
+        public Result(UUID id,List<Row> rows){this(id,rows,0,null);}
     }
     static Start startOf(BattleMatch match){
         synchronized(match){
             BattleMatch.require(!match.practice,"봇 연습 경기는 대전 기록에 저장하지 않아요");
-            return new Start(match.id,BattleRules.DATA.path("version").asText());
+            int humans=0;for(BattleMatch.Fighter p:match.players.values())if(!p.bot)humans++;
+            return new Start(match.id,BattleRules.DATA.path("version").asText(),match.gameMode,humans);
         }
     }
     static Result resultOf(BattleMatch match){
@@ -37,7 +46,7 @@ public class BattleStore {
             BattleMatch.require(!match.practice,"봇 연습 경기는 대전 기록에 저장하지 않아요");
             List<Row> rows=new ArrayList<>(match.players.size());
             for(BattleMatch.Fighter p:match.players.values())rows.add(rowOf(p));
-            return new Result(match.id,rows);
+            return new Result(match.id,rows,match.elapsed,match.endReason);
         }
     }
     static PracticeResult practiceResultOf(BattleMatch match){
@@ -45,7 +54,7 @@ public class BattleStore {
             BattleMatch.require(match.practice,"봇 연습 경기만 연습 기록으로 저장해요");
             List<Row> rows=new ArrayList<>();
             for(BattleMatch.Fighter p:match.players.values())if(!p.bot)rows.add(rowOf(p));
-            return new PracticeResult(match.id,match.difficulty,match.players.size(),rows);
+            return new PracticeResult(match.id,match.difficulty,match.players.size(),rows,match.elapsed);
         }
     }
     private final JdbcClient db;
@@ -57,7 +66,7 @@ public class BattleStore {
     @org.springframework.beans.factory.annotation.Autowired(required=false) void gameXpService(com.ssafy.seoulisland.game.xp.GameXpService gameXp){this.gameXp=gameXp;}
     @Transactional
     public void abortPreviousRun(){
-        db.sql("UPDATE battle_matches SET status='aborted',finished_at=now() WHERE status='playing' AND server_run_id<>:run").param("run",runId).update();
+        db.sql("UPDATE battle_matches SET status='aborted',finished_at=now(),end_reason=:reason WHERE status='playing' AND server_run_id<>:run").param("run",runId).param("reason",SERVER_STOP).update();
     }
     public Object artworks(UUID player){
         Map<String,Object> out=new LinkedHashMap<>();
@@ -111,13 +120,18 @@ public class BattleStore {
     }
     @Transactional
     public void startedSnapshot(Start match){
-        int changed=db.sql("UPDATE battle_matches SET status='playing',server_run_id=:run,started_at=now(),finished_at=NULL WHERE id=:id AND status<>'finished'").param("id",match.id()).param("run",runId).update();
-        if(changed==0)changed=db.sql("INSERT INTO battle_matches(id,rule_version,server_run_id,status) VALUES(:id,:v,:run,'playing') ON CONFLICT DO NOTHING")
-          .param("id",match.id()).param("v",match.ruleVersion()).param("run",runId).update();
+        Integer humans=match.gameMode()==null?null:match.humans();
+        int changed=db.sql("UPDATE battle_matches SET status='playing',server_run_id=:run,started_at=now(),finished_at=NULL,end_reason=NULL,game_mode=:mode,humans=:humans WHERE id=:id AND status<>'finished'")
+          .param("id",match.id()).param("run",runId).param("mode",match.gameMode()).param("humans",humans).update();
+        if(changed==0)changed=db.sql("INSERT INTO battle_matches(id,rule_version,server_run_id,status,game_mode,humans) VALUES(:id,:v,:run,'playing',:mode,:humans) ON CONFLICT DO NOTHING")
+          .param("id",match.id()).param("v",match.ruleVersion()).param("run",runId).param("mode",match.gameMode()).param("humans",humans).update();
         BattleMatch.require(changed==1,"이미 확정된 경기는 다시 시작할 수 없어요");
     }
     @Transactional
-    public void aborted(UUID id){db.sql("UPDATE battle_matches SET status='aborted',finished_at=now() WHERE id=:id AND status='playing'").param("id",id).update();}
+    public void aborted(UUID id,String reason){
+        BattleMatch.require(COUNTDOWN_CANCEL.equals(reason)||SERVER_STOP.equals(reason),"알 수 없는 중단 이유예요");
+        db.sql("UPDATE battle_matches SET status='aborted',finished_at=now(),end_reason=:reason WHERE id=:id AND status='playing'").param("id",id).param("reason",reason).update();
+    }
     @Transactional
     public void finishedSnapshot(Result match){
         String status=db.sql("SELECT status FROM battle_matches WHERE id=:id FOR UPDATE").param("id",match.id()).query(String.class).single();
@@ -128,15 +142,16 @@ public class BattleStore {
               .param("m",match.id()).param("p",p.playerId()).param("rank",p.placement()).param("kills",p.kills()).param("damage",p.damage()).param("time",p.survived()).param("left",p.left()).param("engaged",p.engaged()).update();
             if(gameXp!=null)gameXp.grant(BattleXp.award(match.id(),p,match.rows().size()));
         }
-        db.sql("UPDATE battle_matches SET status='finished',finished_at=now() WHERE id=:id").param("id",match.id()).update();
+        db.sql("UPDATE battle_matches SET status='finished',finished_at=now(),elapsed_seconds=:elapsed,end_reason=:reason WHERE id=:id")
+          .param("id",match.id()).param("elapsed",match.elapsedSeconds()).param("reason",match.endReason()).update();
     }
     /** 봇 연습 경기 결과: 사람 줄만, 같은 경기는 한 번만. 경험치 · 시즌 점수 · 냥은 없다 */
     @Transactional
     public void practiceFinished(PracticeResult match){
         for(Row p:match.rows())
-            db.sql("INSERT INTO battle_practice_results(match_id,player_id,difficulty,placement,participants,kills,damage,survived,engaged,left_match) VALUES(:m,:p,:d,:rank,:n,:kills,:damage,:time,:engaged,:left) ON CONFLICT DO NOTHING")
+            db.sql("INSERT INTO battle_practice_results(match_id,player_id,difficulty,placement,participants,kills,damage,survived,engaged,left_match,match_elapsed_seconds) VALUES(:m,:p,:d,:rank,:n,:kills,:damage,:time,:engaged,:left,:elapsed) ON CONFLICT DO NOTHING")
               .param("m",match.id()).param("p",p.playerId()).param("d",match.difficulty()).param("rank",p.placement()).param("n",match.participants())
-              .param("kills",p.kills()).param("damage",p.damage()).param("time",p.survived()).param("engaged",p.engaged()).param("left",p.left()).update();
+              .param("kills",p.kills()).param("damage",p.damage()).param("time",p.survived()).param("engaged",p.engaged()).param("left",p.left()).param("elapsed",match.elapsedSeconds()).update();
     }
     public Object history(UUID player){
         return db.sql("SELECT r.match_id,r.placement,r.kills,r.damage,r.survived,m.finished_at FROM battle_results r JOIN battle_matches m ON m.id=r.match_id WHERE r.player_id=:p AND m.status='finished' ORDER BY m.finished_at DESC LIMIT 20").param("p",player).query().listOfRows();

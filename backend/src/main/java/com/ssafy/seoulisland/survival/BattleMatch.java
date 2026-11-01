@@ -24,6 +24,8 @@ final class BattleMatch {
     boolean practice,manualStart;
     String lobbyMode="queue",roomName="그림 총 배틀로얄",visibility="public",joinCode,gameMode="solo";
     String difficulty="normal";
+    /** 끝난 이유 (battle_matches.end_reason): last_standing · time_limit. 서버 규칙만 정하고 클라이언트 메시지는 건드리지 못한다 */
+    String endReason;
     BattleBots bots;
     final ArrayDeque<Map<String,Object>> worldEvents=new ArrayDeque<>();
     long visualSequence,eliminationSequence;
@@ -400,15 +402,15 @@ final class BattleMatch {
         if(gameMode.equals("team")){
             Set<Integer> aliveTeams=new HashSet<>();for(Fighter p:players.values())if(p.alive&&!p.left)aliveTeams.add(p.team);
             for(Fighter p:players.values())if(!p.alive&&p.placement==0)p.placement=2;
-            if(aliveTeams.size()<=1){phase="finished";finishedAt=now;Integer winner=aliveTeams.stream().findFirst().orElse(null);for(Fighter p:players.values()){p.placement=winner==null||p.team==winner?1:2;if(p.alive){p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);}}}
+            if(aliveTeams.size()<=1){phase="finished";finishedAt=now;endReason="last_standing";Integer winner=aliveTeams.stream().findFirst().orElse(null);for(Fighter p:players.values()){p.placement=winner==null||p.team==winner?1:2;if(p.alive){p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);}}}
             return;
         }
         long remaining=players.values().stream().filter(p->p.alive&&!p.left).count();
         for(Fighter p:players.values())if(!p.alive&&p.placement==0)p.placement=(int)remaining+1;
-        if(remaining<=1){phase="finished";finishedAt=now;for(Fighter p:players.values())if(p.alive){p.placement=1;p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);}}
+        if(remaining<=1){phase="finished";finishedAt=now;endReason="last_standing";for(Fighter p:players.values())if(p.alive){p.placement=1;p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);}}
     }
     void finishAtLimit(long now){
-        phase="finished";finishedAt=now;Set<Integer> winners=new HashSet<>();
+        phase="finished";finishedAt=now;endReason="time_limit";Set<Integer> winners=new HashSet<>();
         if(gameMode.equals("team")){
             Map<Integer,Double> scores=new HashMap<>();for(Fighter p:players.values())if(!p.left)scores.merge(p.team,(p.alive?1_000:0)+p.hp,Double::sum);
             double best=scores.values().stream().mapToDouble(Number::doubleValue).max().orElse(0);scores.forEach((team,score)->{if(score==best)winners.add(team);});
