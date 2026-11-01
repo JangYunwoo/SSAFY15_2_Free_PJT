@@ -4,14 +4,31 @@
 .sea-fishing-message { display: inline-block; max-width: 100%; padding: 9px 15px; background: var(--panel); border: var(--edge); border-radius: var(--r-md); box-shadow: var(--shadow-md); font-weight: var(--weight); }
 .sea-fishing-meter { width: 220px; height: 14px; margin: 8px auto 0; background: #6b3a1a; border: var(--edge); border-radius: 999px; overflow: hidden; }
 .sea-fishing-meter i { display: block; height: 100%; background: linear-gradient(90deg, #7fd14f, #ffd23f 70%, #e8413a); }
-.sea-fishing-reel { display: flex; justify-content: center; gap: 8px; height: 150px; margin: 10px auto 0; }
-.sea-fishing-reel[hidden] { display: none; }
-.sea-fishing-track, .sea-fishing-progress { position: relative; height: 100%; border: var(--edge); border-radius: var(--r-sm); background: #3d7fb8; }
-.sea-fishing-track { width: 46px; }
-.sea-fishing-bar { position: absolute; left: 2px; right: 2px; height: 30%; box-sizing: border-box; background: rgba(127, 209, 79, .75); border: 2px solid #4f9a35; border-radius: var(--r-sm); }
-.sea-fishing-fish { position: absolute; left: 7px; font-size: 23px; line-height: 1; transform: translateY(50%); }
-.sea-fishing-progress { width: 14px; background: #c84942; overflow: hidden; }
-.sea-fishing-progress i { position: absolute; inset: auto 0 0; background: #7fd14f; }
+.sea-fishing-hud .sea-fishing-mash[hidden], .sea-fishing-hud .sea-fishing-card[hidden] { display: none; }
+/* 필드 낚시 연타 (1101 #9): 크림 카드 · 주황 테두리 · E 키 · 채운 막대 · 남은 시간 */
+.sea-fishing-mash { display: flex; align-items: center; gap: 10px; width: min(320px, 80vw); margin: 10px auto 0; padding: 8px 12px; background: #fffaea; border: 3px solid #f2a73b; border-radius: 16px; box-shadow: var(--shadow-md); animation: fishMashPop .18s ease-out; }
+.sea-fishing-mash-key { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #f2a73b; color: #fff; font-size: 20px; box-shadow: 0 3px 0 #c97d1a; animation: fishMashKey .25s ease-in-out infinite alternate; }
+.sea-fishing-mash-bars { flex: 1; display: grid; gap: 5px; }
+.sea-fishing-mash-fill, .sea-fishing-mash-time { height: 12px; border-radius: 999px; background: #f1e3c4; overflow: hidden; }
+.sea-fishing-mash-time { height: 6px; }
+.sea-fishing-mash-fill i { display: block; height: 100%; background: linear-gradient(90deg, #ffd23f, #f2a73b); transition: width .08s; }
+.sea-fishing-mash-time i { display: block; height: 100%; background: #e0552b; }
+.sea-fishing-mash-count { flex: none; min-width: 48px; color: #8c4d12; font-weight: 800; }
+@keyframes fishMashPop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fishMashKey { from { transform: translateY(0); } to { transform: translateY(2px); box-shadow: 0 1px 0 #c97d1a; } }
+/* 포획 카드: 크림 둥근 카드 · 등급 띠 · 큰 물고기 그림 */
+.sea-fishing-card { margin: 0 auto 10px; }
+.fish-catch-card { position: relative; display: grid; justify-items: center; gap: 2px; width: min(240px, 72vw); margin: 0 auto; padding: 12px 14px 10px; background: #fffaea; border: 3px solid #f2a73b; border-radius: 18px; box-shadow: var(--shadow-md); color: #302414; animation: fishMashPop .25s ease-out; }
+.fish-catch-card.rare { border-color: #b04ad1; box-shadow: 0 0 0 4px #f3dcff, var(--shadow-md); }
+.fish-catch-grade { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); padding: 2px 10px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.fish-catch-pic { width: 100%; padding: 6px 4px 2px; border-radius: 12px; background: radial-gradient(circle at 50% 60%, #dff2ff, #fff3d6 70%); }
+.fish-catch-pic .fish-art, .fishdex-pic .fish-art, .fish-bag-pic .fish-art { display: block; width: 100%; height: auto; }
+.fish-catch-card strong { font-size: 18px; }
+.fish-catch-card small { color: #6b5a3c; font-size: 13px; font-weight: 700; }
+.fish-catch-card em { color: #8c4d12; font-size: 11px; font-style: normal; }
+span.fishdex-pic { display: block; }
+.fish-bag-pic { display: block; width: 46px; }
+.fish-bag-grade { display: inline-block; margin-right: 4px; padding: 0 5px; border-radius: 6px; color: #fff; font-size: 10px; font-style: normal; vertical-align: 1px; }
 .fish-msg { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); background: var(--panel); border: var(--edge); padding: 8px 16px; font-weight: var(--weight); font-size: 16px; box-shadow: var(--shadow-md); white-space: nowrap; }
 .fish-msg.bad { color: #b0302a; }
 .fish-msg.bite { font-size: 26px; color: #e05a1a; animation: shake .3s ease-out infinite; }

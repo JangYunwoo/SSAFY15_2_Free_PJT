@@ -3,6 +3,8 @@ import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { walletApi, itemInfo, REASONS } from '../api/walletApi.js';
 import { fishingApi } from '../api/fishingApi.js';
+import { fishSvg } from '../fishdex/fishArt.js';
+import { GRADE_COLOR } from '../fishdex/fishDexView.js';
 
 // 🎒 가방 · 🪙 냥 내역 (MVP 2, 서버 /api/v1/me/...): HUD 냥을 누르거나 I 키로 열고 Esc·I 로 닫음
 //  ui.bag = { tab: 'items' | 'coins' }
@@ -90,8 +92,8 @@ function FishItems({ fish }) {
   if (fish.state === 'error') return <p role="alert" className="bag-empty">{fish.error}</p>;
   if (!fish.list.length) return <p className="bag-empty">아직 잡아 보관한 생선이 없어요.</p>;
   return <ul className="bag-items fish-bag-items">{fish.list.map((item) => <li key={item.id}>
-    <span className="bag-icon" aria-hidden="true" style={{ color: item.color }}>🐟</span>
-    <b>{item.name}</b><em>{item.lengthCm}cm · {item.salePrice.toLocaleString()}냥</em>
+    <span className="bag-icon fish-bag-pic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: fishSvg(item, `bag-${item.id}`) }} />
+    <b>{item.grade && <i className="fish-bag-grade" style={{ background: GRADE_COLOR[item.grade] }}>{item.grade}</i>}{item.name}</b><em>{item.lengthCm}cm · {item.salePrice.toLocaleString()}냥</em>
   </li>)}</ul>;
 }
 

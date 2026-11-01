@@ -31,8 +31,9 @@ public class FishingMarketController {
 
     @PostMapping("/casts/{id}/claim")
     public ResponseEntity<?> claim(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
-                                   @RequestHeader("Idempotency-Key") String key) {
-        var result = fishing.claim(me, id, key);
+                                   @RequestHeader("Idempotency-Key") String key,
+                                   @RequestBody(required = false) FishingMarketService.HookResult body) {
+        var result = fishing.claim(me, id, key, body);
         return ResponseEntity.status(result.status()).body(result.body());
     }
 
