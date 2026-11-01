@@ -165,15 +165,29 @@ public final class KartRaceRules {
     /** {@code dnf ? 0 : [120,80,50,30][rank-1] + ceil(max(0, 150 - finishTime))}. 서버만 계산한다. */
     public static long reward(boolean dnf, Integer finishRank, BigDecimal finishTime) {
         if (dnf) return 0;
-        long base = RANK_COINS[finishRank - 1];
-        BigDecimal left = BONUS_UNDER.subtract(finishTime);
-        long bonus = left.signum() > 0 ? left.setScale(0, RoundingMode.CEILING).longValueExact() : 0;
-        return base + bonus;
+        return RANK_COINS[finishRank - 1] + timeBonus(finishTime);
     }
 
-    /** 모드별 보상: 그랑프리만 순위 보상. 타임어택은 혼자 달려 늘 1위라 기록만 남기고 코인은 0 (반복 파밍 방지). */
+    /** 모드별 보상 (예전 규칙, 순위 코인 포함): 그랑프리만. 타임어택은 혼자 달려 늘 1위라 기록만 남기고 코인은 0 (반복 파밍 방지). */
     public static long reward(Mode mode, boolean dnf, Integer finishRank, BigDecimal finishTime) {
         return mode == Mode.GRAND_PRIX ? reward(dnf, finishRank, finishTime) : 0;
+    }
+
+    /** 시간 보너스: {@code ceil(max(0, 150 - 시간))}. */
+    public static long timeBonus(BigDecimal time) {
+        BigDecimal left = BONUS_UNDER.subtract(time);
+        return left.signum() > 0 ? left.setScale(0, RoundingMode.CEILING).longValueExact() : 0;
+    }
+
+    /**
+     * 혼자 그랑프리 보상 (13번 7장 · 정할 것 #10). AI 상대 순위는 서버가 확인할 수 없어 {@code rankCoins=false}(기본)면
+     * 순위 코인 없이 <b>시간 보너스만</b>. 시간은 화면이 보낸 값과 서버 하한({@code serverFloor}: 서버가 잰 경과 − 카운트다운 − 여유)
+     * 중 큰 값 — 화면이 시간을 줄여 보내도 보너스는 서버 시계로 묶인다. 타임어택 · DNF 는 0.
+     */
+    public static long soloReward(Mode mode, boolean dnf, Integer finishRank, BigDecimal finishTime, BigDecimal serverFloor, boolean rankCoins) {
+        if (mode != Mode.GRAND_PRIX || dnf) return 0;
+        BigDecimal t = serverFloor != null && serverFloor.compareTo(finishTime) > 0 ? serverFloor : finishTime;
+        return (rankCoins ? RANK_COINS[finishRank - 1] : 0) + timeBonus(t);
     }
 
     // --- 정본 해시 -------------------------------------------------------------

@@ -122,6 +122,9 @@ class EconomyModelConsistencyTest {
         try (InputStream in = getClass().getResourceAsStream("/npc/requests.json")) {
             assertThat(num("/caps/NPC_REQUEST")).isEqualTo(JSON.readTree(in).path("dayCap").asLong());
         }
+        assertThat(num("/caps/SEASON_REWARD")).as("시즌 보상 28일 합계 상한 (10장 #3)")
+                .isEqualTo(valueDefault(SeasonRewards.class, "app.economy.season-reward.cap"))
+                .isEqualTo(ymlDefault("SEASON_REWARD_CAP"));
         assertThat(model.at("/caps/FARM_SALE").isNull()).as("농사 판매 한도는 아직 없음 (13번 단계 4)").isTrue();
         assertThat(num("/fatigue/freeRuns")).isEqualTo(valueDefault(IncomeFatigue.class, "app.income.fatigue.free-runs"));
         assertThat(num("/fatigue/stepBps")).isEqualTo(valueDefault(IncomeFatigue.class, "app.income.fatigue.step-bps"));

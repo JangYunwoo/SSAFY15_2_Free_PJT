@@ -170,18 +170,23 @@ class NpcRequestIntegrityDbTest {
 
         grant(me.playerId(), "CROP_LETTUCE", 1);
         assertThat(api.send("POST", "/api/v1/npcs/mongsil/request", null, me.cookie()).body()).containsEntry("state", "done");
-        NpcRequestRows restarted = new NpcRequestRows(jdbcClient, inventory, catalog);
+        NpcRequestRows restarted = new NpcRequestRows(jdbcClient, inventory, catalog, income);
         Instant since = NpcChatService.since(Instant.now());
         NpcRequestStore.Row row = restarted.current(me.playerId(), "mongsil", NpcState.day(Instant.now()), since);
         assertThat(row.done()).isTrue();
         assertThat(restarted.finish(me.playerId(), row, 100, 800, since, Instant.now())).isNull();
         assertThat(rewards(me.playerId())).isEqualTo(1L);
+        // 13번 9-3: 주민 부탁 수입도 수입 원장(income_events NPC_REQUEST, 반복 감소 없음)에 한 번만
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM income_events WHERE player_id = ? AND content_key = 'NPC_REQUEST' AND fatigue_bps = 10000",
+                Long.class, me.playerId())).isEqualTo(1L);
     }
 
     @Autowired
     org.springframework.jdbc.core.simple.JdbcClient jdbcClient;
     @Autowired
     com.ssafy.seoulisland.mvp.CustomizationCatalog catalog;
+    @Autowired
+    com.ssafy.seoulisland.economy.IncomeFatigue income;
 
     @Test
     @DisplayName("LLM 이 꺼져 있어도 대화(노트) · 부탁 받기 · 상태 확인이 된다")

@@ -229,6 +229,20 @@ class KartRaceRulesTest {
         assertThat(KartRaceRules.reward(true, null, null)).isZero();
     }
 
+    /** 13번 정할 것 #10: 혼자 그랑프리 = 순위 코인 없이 시간 보너스만, 시간은 서버 하한으로 묶는다 */
+    @Test
+    void 혼자_그랑프리는_순위_무시_시간은_서버_하한() {
+        var gp = KartRaceDtos.Mode.GRAND_PRIX;
+        BigDecimal t = new BigDecimal("100");
+        assertThat(KartRaceRules.soloReward(gp, false, 1, t, null, false)).isEqualTo(50);
+        assertThat(KartRaceRules.soloReward(gp, false, 4, t, null, false)).as("화면이 보낸 순위는 냥을 바꾸지 않는다").isEqualTo(50);
+        assertThat(KartRaceRules.soloReward(gp, false, 1, new BigDecimal("80"), t, false)).as("줄여 보낸 시간 → 서버 하한").isEqualTo(50);
+        assertThat(KartRaceRules.soloReward(gp, false, 1, new BigDecimal("120"), t, false)).as("하한보다 느린 화면 시간은 그대로").isEqualTo(30);
+        assertThat(KartRaceRules.soloReward(gp, false, 1, t, null, true)).as("롤백 플래그 = 예전 순위 코인").isEqualTo(120 + 50);
+        assertThat(KartRaceRules.soloReward(gp, true, null, null, t, false)).isZero();
+        assertThat(KartRaceRules.soloReward(KartRaceDtos.Mode.TIME_ATTACK, false, 1, t, null, false)).isZero();
+    }
+
     // --- 정본 해시 -------------------------------------------------------------
 
     @Test

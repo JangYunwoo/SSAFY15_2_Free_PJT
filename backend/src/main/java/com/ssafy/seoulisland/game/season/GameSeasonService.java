@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.ssafy.seoulisland.economy.SeasonRewards;
 import com.ssafy.seoulisland.game.season.GameSeasonStandings.Season;
 import com.ssafy.seoulisland.game.title.GameTitles;
 import com.ssafy.seoulisland.game.title.PlayerTitleService;
@@ -55,6 +56,8 @@ public class GameSeasonService {
     public static final int MIN_PLAYS = 3;
     /** 참가 조건을 채운 게임마다 주는 냥 (소량) */
     public static final int PARTICIPATION_COINS = 30;
+    /** 참가 냥 멱등 행 종류 (business_operations, 키 = game-season:{보상 줄 id}) */
+    static final String OPERATION_TYPE = "GAME_SEASON_REWARD";
     /** 보상 한 줄 지급 재시도 한도 (넘으면 FAILED) */
     static final int MAX_ATTEMPTS = 5;
     /** 시즌 1위 챔피언 칭호 색 */
@@ -65,9 +68,11 @@ public class GameSeasonService {
     private final GameSeasonStandings standings;
     private final PlayerTitleService titles;
     private final boolean jobEnabled;
+    private final SeasonRewards rewards;
 
     public GameSeasonService(JdbcClient db, PlatformTransactionManager txManager, GameSeasonStandings standings, PlayerTitleService titles,
-            @Value("${app.game.season-job.enabled:true}") boolean jobEnabled) {
+            SeasonRewards rewards, @Value("${app.game.season-job.enabled:true}") boolean jobEnabled) {
+        this.rewards = rewards;
         this.db = db;
         this.tx = new TransactionTemplate(txManager);
         this.standings = standings;
@@ -202,15 +207,16 @@ public class GameSeasonService {
             titles.grantSeason(p.playerId(), p.gameId(), p.season(), code, GameTitles.seasonLabel(p.gameId(), p.season(), champion),
                     champion ? CHAMPION_COLOR : null);
         }
-        if (p.coins() > 0) {
-            Long balance = db.sql("""
-                    UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now() WHERE id = ? RETURNING coin_balance
-                    """).params(p.coins(), p.playerId()).query(Long.class).optional().orElse(null);
-            if (balance != null)
-                db.sql("""
-                        INSERT INTO coin_transactions(id, player_id, amount, balance_after, reason_type, reason_id)
-                        VALUES (?, ?, ?, ?, 'GAME_REWARD', ?)
-                        """).params(UUID.randomUUID(), p.playerId(), p.coins(), balance, p.id()).update();
+        if (p.coins() > 0 && db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(p.playerId()).query(UUID.class).optional().isPresent()) {
+            // 시즌 보상 (13번 7장): 멱등 행 (줄마다 한 번) + SEASON_REWARD · 하루 한도 밖 · 시즌 상한 · 수입 원장 (예약 작업이라 활동일은 안 남김)
+            Instant now = Instant.now();
+            UUID op = UUID.randomUUID();
+            int opened = db.sql("""
+                    INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status, created_at)
+                    VALUES (?, ?, ?, ?, ?, 'COMMITTED', ?) ON CONFLICT DO NOTHING
+                    """).params(op, p.playerId(), OPERATION_TYPE, "game-season:" + p.id(), "0".repeat(64), GameSeasonStandings.utc(now)).update();
+            if (opened == 1)
+                rewards.pay(p.playerId(), SeasonRewards.sourceOf(p.gameId()), p.coins(), p.id(), op, now, false, false);
         }
         db.sql("UPDATE game_season_rewards SET status='GRANTED', granted_at=now(), title_code=?, attempts=attempts+1 WHERE id=?")
                 .params(code, p.id()).update();

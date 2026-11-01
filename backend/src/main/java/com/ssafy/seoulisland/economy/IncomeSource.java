@@ -15,6 +15,8 @@ import java.util.List;
  */
 public enum IncomeSource {
     DELIVERY("배달 · 일일 의뢰", "초반", CoinReasonType.QUEST_REWARD, 600, 0, "없음 (의뢰 수량 제한)", "의뢰 연속 완료 보너스", false, true),
+    /** 주민 부탁 (npc/NpcRequestRows · resources/npc/requests.json). 부탁 전용 하루 한도 800, 반복 감소 없음 (13번 9-3). */
+    NPC_REQUEST("주민 부탁", "생활", CoinReasonType.QUEST_REWARD, 800, 0, "NPC_REQUEST", "주민 친밀도 · 선물", false, true),
     MINIGAME("C급 미니게임", "초반", CoinReasonType.GAME_REWARD, 700, 0, "GAME_REWARD", "콘텐츠 XP · 최고 기록", true, true),
     FISHING("바다낚시 판매", "생활", CoinReasonType.FISH_SALE, 900, 0, "FISH_SALE", "희귀 어종 도감", false, true),
     FARMING("농사 수확 판매", "생활", CoinReasonType.FARM_CROP_SELL, 750, 250, "없음 (작물 성장 시간)", "텃밭 확장 · 비료", false, true),

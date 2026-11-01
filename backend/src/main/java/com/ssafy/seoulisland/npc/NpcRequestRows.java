@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.economy.CoinReasonType;
+import com.ssafy.seoulisland.economy.IncomeFatigue;
+import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.farm.FarmInventory;
 import com.ssafy.seoulisland.mvp.CustomizationCatalog;
 
@@ -29,9 +31,11 @@ class NpcRequestRows implements NpcRequestStore {
     private final JdbcClient db;
     private final FarmInventory inventory;
     private final CustomizationCatalog catalog;
+    private final IncomeFatigue income;
 
-    NpcRequestRows(JdbcClient db, FarmInventory inventory, CustomizationCatalog catalog) {
+    NpcRequestRows(JdbcClient db, FarmInventory inventory, CustomizationCatalog catalog, IncomeFatigue income) {
         this.db = db;
+        this.income = income;
         this.inventory = inventory;
         this.catalog = catalog;
     }
@@ -91,6 +95,8 @@ class NpcRequestRows implements NpcRequestStore {
         int pay = Math.min(bells, Math.max(0, dayCap - earned));
         db.sql("UPDATE npc_requests SET state = 'done', bells = ?, done_at = ? WHERE id = ?").params(pay, Timestamp.from(now), cur.id()).update();
         long balance = inventory.credit(player, pay, CoinReasonType.QUEST_REWARD.name(), cur.id(), op);
+        // 수입 원장 (13번 9-3): 관리자 수입 표 · 사업 · 1막 판정이 주민 부탁도 보게. 반복 감소 없음, 기준 = 부탁 금액 · 지급 = 하루 한도 뒤
+        income.record(player, IncomeSource.NPC_REQUEST, bells, pay, IncomeFatigue.FULL_BPS, now);
         return new Paid(pay, balance);
     }
 

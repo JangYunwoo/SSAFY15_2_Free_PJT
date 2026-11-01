@@ -158,6 +158,8 @@ class ProgressionLocalChecksPostgresTest {
         for (UUID p : unpaid) {
             db.sql("UPDATE players SET coin_balance=0 WHERE id=?").param(p).update();
             db.sql("DELETE FROM coin_transactions WHERE player_id=?").param(p).update();
+            db.sql("DELETE FROM business_operations WHERE actor_player_id=? AND operation_type='GAME_SEASON_REWARD'").param(p).update(); // 같은 트랜잭션이라 멱등 행도 없음
+            db.sql("DELETE FROM income_events WHERE player_id=?").param(p).update();
             db.sql("UPDATE game_season_rewards SET status='PENDING', granted_at=NULL WHERE season=? AND player_id=?").params(season, p).update();
         }
         int granted = db.sql("SELECT count(*) FROM game_season_rewards WHERE season=? AND status='GRANTED'").param(season).query(Integer.class).single();
@@ -174,7 +176,7 @@ class ProgressionLocalChecksPostgresTest {
         assertThat(seasons.payPending()).isZero();
         for (UUID p : ps) {
             assertThat(coins(p)).isEqualTo(GameSeasonService.PARTICIPATION_COINS);
-            assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='GAME_REWARD'").param(p).query(Integer.class)
+            assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='SEASON_REWARD'").param(p).query(Integer.class)
                     .single()).isEqualTo(1);
         }
         assertThat(db.sql("SELECT count(*) FROM game_season_rewards WHERE season=? AND status='GRANTED'").param(season).query(Integer.class).single())
@@ -194,6 +196,7 @@ class ProgressionLocalChecksPostgresTest {
         UUID victim = ps.get(4);
         db.sql("UPDATE players SET coin_balance=0 WHERE id=?").param(victim).update();
         db.sql("DELETE FROM coin_transactions WHERE player_id=?").param(victim).update();
+        db.sql("DELETE FROM business_operations WHERE actor_player_id=? AND operation_type='GAME_SEASON_REWARD'").param(victim).update(); // 실패한 줄은 멱등 행도 되돌아감
         db.sql("""
                 UPDATE game_season_rewards SET status='FAILED', attempts=5, last_error='테스트 실패', granted_at=NULL WHERE season=? AND player_id=?
                 """).params(season, victim).update();

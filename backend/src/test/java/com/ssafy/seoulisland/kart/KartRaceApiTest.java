@@ -155,14 +155,15 @@ class KartRaceApiTest {
         assertThat(b.path("result").path("bestLapTime").asDouble()).isEqualTo(37.81);
         assertThat(b.path("result").path("completedLaps").asInt()).isEqualTo(3);
         assertThat(b.path("result").path("checkpointCount").asInt()).isEqualTo(24);
-        assertThat(b.path("reward").path("awardedCoins").asLong()).isEqualTo(112);
-        assertThat(b.path("reward").path("totalCoins").asLong()).isEqualTo(1112);
+        // 13번 정할 것 #10: 혼자 그랑프리는 순위 코인 없이 시간 보너스만 (ceil(150 - 118.42) = 32)
+        assertThat(b.path("reward").path("awardedCoins").asLong()).isEqualTo(32);
+        assertThat(b.path("reward").path("totalCoins").asLong()).isEqualTo(1032);
         assertThat(b.path("records").path("bestFinishTime").asDouble()).isEqualTo(118.42);
         assertThat(b.path("records").path("bestLapTime").asDouble()).isEqualTo(37.81);
         assertThat(b.path("records").path("newBestFinish").asBoolean()).isTrue();
         assertThat(b.path("records").path("newBestLap").asBoolean()).isTrue();
         assertThat(Instant.parse(b.path("createdAt").asString())).isAfterOrEqualTo(before.minusSeconds(5));
-        assertThat(balance()).isEqualTo(1112);
+        assertThat(balance()).isEqualTo(1032);
         assertThat(races()).isEqualTo(1);
         assertThat(ledger()).isEqualTo(1);
 
@@ -172,7 +173,7 @@ class KartRaceApiTest {
                 JOIN kart_races r ON r.business_operation_id = o.id AND r.id = t.reason_id WHERE t.player_id=?
                 """).param(player).query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3),
                 rs.getString(4), rs.getString(5), rs.getBoolean(6)}).single();
-        assertThat(tx).containsExactly(112L, "PRIMARY", "GAME_REWARD", "KART_RACE", "COMMITTED", true);
+        assertThat(tx).containsExactly(32L, "PRIMARY", "GAME_REWARD", "KART_RACE", "COMMITTED", true);
         // 공통 숙련 경험치: 완주 6 + 개인 최고 4, 클라이언트 AI 순위는 쓰지 않음
         assertThat(xpGrants()).containsExactly("COMPLETE:10");
 
@@ -181,7 +182,7 @@ class KartRaceApiTest {
         assertThat(again.status()).isEqualTo(200);
         assertThat(again.body().path("replay").asBoolean()).isTrue();
         assertThat(withoutReplay(again.body())).isEqualTo(withoutReplay(b));
-        assertThat(balance()).isEqualTo(1112);
+        assertThat(balance()).isEqualTo(1032);
         assertThat(races()).isEqualTo(1);
         assertThat(ledger()).isEqualTo(1);
 
@@ -207,7 +208,7 @@ class KartRaceApiTest {
         assertThat(sameRace.status()).isEqualTo(409);
         assertThat(sameRace.code()).isEqualTo("IDEMPOTENCY_CONFLICT");
 
-        assertThat(balance()).isEqualTo(1112);
+        assertThat(balance()).isEqualTo(1032);
         assertThat(races()).isEqualTo(1);
         assertThat(ledger()).isEqualTo(1);
         // 처음 저장한 정본은 그대로
@@ -327,13 +328,13 @@ class KartRaceApiTest {
     void 트랙_모드별_기록과_타임어택_보상_0() throws Exception {
         // 초보 그랑프리 (예전 형식 · trackId/mode 없음)
         JsonNode rookie = ok(post("r1", race(UUID.randomUUID(), 1, "100", "33")));
-        assertThat(rookie.path("reward").path("awardedCoins").asLong()).isEqualTo(170);
+        assertThat(rookie.path("reward").path("awardedCoins").asLong()).isEqualTo(50);
         assertThat(rookie.path("result").path("trackId").asString()).isEqualTo("rookie");
         // 스피드 그랑프리: 초보 기록과 따로 → 느려도 새 기록
         JsonNode speed = ok(post("s1", on(race(UUID.randomUUID(), 2, "120", "39"), "speed", "GRAND_PRIX")));
         assertThat(speed.path("records").path("newBestFinish").asBoolean()).isTrue();
         assertThat(speed.path("records").path("bestFinishTime").asDouble()).isEqualTo(120.0);
-        assertThat(speed.path("reward").path("awardedCoins").asLong()).isEqualTo(80 + 30);
+        assertThat(speed.path("reward").path("awardedCoins").asLong()).isEqualTo(30);
         // 스피드 타임어택: 그랑프리 기록과도 따로 · 코인 0 · 원장 행 없음
         long before = balance();
         JsonNode ta = ok(post("t1", on(race(UUID.randomUUID(), 1, "130", "40"), "speed", "TIME_ATTACK")));
@@ -384,6 +385,27 @@ class KartRaceApiTest {
     Res start(UUID raceId, String track, String mode) throws Exception {
         return send("POST", "/api/v1/kart-races/start", null,
                 json.writeValueAsString(Map.of("raceId", raceId.toString(), "trackId", track, "mode", mode)), cookie);
+    }
+
+    @Test
+    void soloGrandPrixIgnoresClientRankAndCapsClientTimeWithServerClock() throws Exception {
+        // 13번 7장 · 정할 것 #10: 순위를 4위로 보내든 1위로 보내든 같은 냥 (AI 상대 순위는 서버가 모름)
+        UUID first = UUID.randomUUID(), fourth = UUID.randomUUID();
+        ok(start(first, "rookie", "GRAND_PRIX"));
+        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '94 seconds' WHERE race_id=?").param(first).update();
+        long one = ok(raw("rank1-" + first, race(first, 1, "90", "30"))).path("reward").path("awardedCoins").asLong();
+        ok(start(fourth, "rookie", "GRAND_PRIX"));
+        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '94 seconds' WHERE race_id=?").param(fourth).update();
+        long four = ok(raw("rank4-" + fourth, race(fourth, 4, "90", "30"))).path("reward").path("awardedCoins").asLong();
+        assertThat(one).isEqualTo(four).isEqualTo(60);
+
+        // 시간을 줄여 보내도 (서버가 잰 100초 판에 81초) 보너스는 서버 시계 하한 100 - 3 - 3 = 94초 기준 → 56 (화면 값이면 69)
+        UUID shaved = UUID.randomUUID();
+        ok(start(shaved, "rookie", "GRAND_PRIX"));
+        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '100 seconds' WHERE race_id=?").param(shaved).update();
+        JsonNode r = ok(raw("shaved-" + shaved, race(shaved, 1, "81", "27")));
+        assertThat(r.path("reward").path("awardedCoins").asLong()).isBetween(55L, 56L);
+        assertThat(r.path("result").path("finishTime").asDouble()).as("기록은 화면 값 그대로").isEqualTo(81.0);
     }
 
     @Test
@@ -458,7 +480,7 @@ class KartRaceApiTest {
     void dailyGameRewardCapClampsKartReward() throws Exception {
         db.sql("INSERT INTO coin_transactions(player_id, amount, balance_after, reason_type) VALUES (?, 2990, 2990, 'GAME_REWARD')").param(player).update();
         long before = balance();
-        Res r = post(UUID.randomUUID().toString(), race(UUID.randomUUID(), 1, "90", "30")); // 원래 120 + 60
+        Res r = post(UUID.randomUUID().toString(), race(UUID.randomUUID(), 1, "90", "30")); // 원래 시간 보너스 60
         ok(r);
         assertThat(r.body().path("reward").path("awardedCoins").asLong()).isEqualTo(10);
         assertThat(balance()).isEqualTo(before + 10);
