@@ -39,7 +39,8 @@ stages:
     # 4: 선택 규칙 확장 — 공통 패키지 · 설정 · 선택기 → 전체, 테스트 없는 백엔드 변경 → compile (10번 A).
     # 5: MigrationUpgradeTest(@Tag migration-upgrade)는 test 작업 · shard 에서 빠지고 migration-upgrade 잡에서 돈다 (10번 D).
     # 6: frontend-test 가 MR 보고 생성기 셀프 테스트(scripts/test-ci-report.mjs)도 돈다 (10번 I-1).
-    PASS_CACHE_VERSION: "6"
+    # 7: backend-test 가 배포 스크립트 · ci-report 비밀값 검사 셀프 테스트도 돈다 (10번 K-6).
+    PASS_CACHE_VERSION: "7"
     # main 의 pipeline 정의가 바뀌면 통과 기록을 다시 쓰지 않는다. 읽지 못하면 캐시를 쓰지 않는다.
     PASS_CACHE_PIPELINE_REF: main
     # 기록된 커밋에서 같은 잡이 실제로 성공했는지 GitLab API(CI_JOB_TOKEN)로 확인한다. 확인 못 하면 테스트를 돌린다.
@@ -100,7 +101,7 @@ backend-test:
   parallel: 2
   timeout: 30m
   variables:
-    PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-test-count.sh scripts/backend-test-shard.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/backend-test-hubs.txt scripts/check-migration-immutable.sh scripts/test-check-migration-immutable.sh"
+    PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-test-count.sh scripts/backend-test-shard.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/backend-test-hubs.txt scripts/check-migration-immutable.sh scripts/test-check-migration-immutable.sh scripts/check-deploy-scripts.sh scripts/test-check-deploy-scripts.sh scripts/check-ci-report-secrets.sh scripts/test-check-ci-report-secrets.sh"
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   cache:
     - key:
@@ -146,6 +147,10 @@ backend-test:
         - scripts/run-backend-postgres-tests.sh
         - scripts/check-migration-immutable.sh
         - scripts/test-check-migration-immutable.sh
+        - scripts/check-deploy-scripts.sh
+        - scripts/test-check-deploy-scripts.sh
+        - scripts/check-ci-report-secrets.sh
+        - scripts/test-check-ci-report-secrets.sh
         - .gitlab-ci.yml
         - .gitlab/ci/**/*
   script:
@@ -160,6 +165,8 @@ backend-test:
     - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-ci-test-count.sh ]; then bash scripts/test-ci-test-count.sh; fi
     - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-selection-audit.sh ]; then bash scripts/test-selection-audit.sh; fi
     - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-check-migration-immutable.sh ]; then bash scripts/test-check-migration-immutable.sh; fi
+    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-check-deploy-scripts.sh ]; then bash scripts/test-check-deploy-scripts.sh; fi
+    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-check-ci-report-secrets.sh ]; then bash scripts/test-check-ci-report-secrets.sh; fi
     # MR 보고(ci-report 잡)에 선택 이유 줄(어느 규칙 · 어느 파일)을 남긴다. 몇 초.
     - if [ "$CI_NODE_INDEX" = 1 ] && [ "$TEST_MODE" = related ]; then mkdir -p ci-report; timeout 120 bash scripts/backend-test-plan.sh > /dev/null 2> ci-report/backend-plan.txt || true; fi
     # Older branches have no --shard: shard 1 runs their whole plan and shard 2 has nothing to do.
@@ -560,11 +567,39 @@ ci-report:
     - generator=scripts/ci-report.mjs
     - if git show FETCH_HEAD:scripts/ci-report.mjs > /tmp/ci-report.mjs 2>/dev/null; then generator=/tmp/ci-report.mjs; fi
     - if [ -f "$generator" ]; then node "$generator" ci-report ${changed:+--changed "$changed"}; else echo "No scripts/ci-report.mjs on main or this branch; no report."; fi
+    # 10번 K-6: 보고 · 잡 보고 JSON 에 토큰 · 키 · 환경 변수 덤프가 있으면 summary.md 를 지우고 실패 (아티팩트는 성공 때만 올라감).
+    - secrets=scripts/check-ci-report-secrets.sh
+    - if git show FETCH_HEAD:scripts/check-ci-report-secrets.sh > /tmp/check-ci-report-secrets.sh 2>/dev/null; then secrets=/tmp/check-ci-report-secrets.sh; fi
+    - if [ -f "$secrets" ]; then bash "$secrets" ci-report; fi
   artifacts:
     expose_as: 'CI selection report'
     expire_in: 1 week
     paths:
       - ci-report/summary.md
+
+# 10번 K-6: 배포 스크립트(deploy/**/*.sh, *.sh.sample)에 명령 추적(set -x · bash -x)이나 환경 변수 덤프(env > · printenv)가 있으면 실패.
+# 읽기만 한다 (deploy/ 를 고치지 않음). 오래된 브랜치에도 같은 규칙이 걸리게 main 의 사본 우선 (안전 규칙 1). 경고 단계로 시작 (안전 규칙 2).
+deploy-script-test:
+  extends: .test
+  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
+  allow_failure: true
+  timeout: 5m
+  cache: []
+  before_script: []
+  rules:
+    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - deploy/**/*
+        - scripts/check-deploy-scripts.sh
+        - .gitlab-ci.yml
+        - .gitlab/ci/**/*
+  script:
+    - git fetch -q --no-tags --depth=1 origin main || true
+    - check=scripts/check-deploy-scripts.sh
+    - if git show FETCH_HEAD:scripts/check-deploy-scripts.sh > /tmp/check-deploy-scripts.sh 2>/dev/null; then check=/tmp/check-deploy-scripts.sh; fi
+    - if [ -f "$check" ]; then bash "$check" "$CI_PROJECT_DIR"; else echo "No scripts/check-deploy-scripts.sh on main or this branch; skipped."; fi
 
 # docs 만 바꾼 MR 은 테스트 잡이 없어 파이프라인이 비고, "파이프라인 성공 필수" 때문에 머지가 막힌다.
 # 소스 없이 몇 초 만에 끝나는 잡 하나로 모든 MR 에 파이프라인을 만든다.
