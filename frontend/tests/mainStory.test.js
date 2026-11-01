@@ -261,7 +261,8 @@ test('phase four ends with a guided duckboat run that allows solo or bot play', 
 });
 
 test('actual train arrival reports the idempotent subway story event', () => {
-  assert.match(engineSource, /r\.event === 'arrived'[\s\S]*\['SUBWAY_RIDE', 'RIDE_TO_BORI'\]\.includes\(mainStory\.snapshot\?\.currentStep\)[\s\S]*mainStory\.subwayRide\(from\.id, to\.id\)/);
+  assert.match(engineSource, /function reportSubwayArrival\(from, to\)[\s\S]*save\.authenticated[\s\S]*mainStory\.subwayRide\(from\.id, to\.id\)/);
+  assert.match(engineSource, /r\.event === 'arrived'[\s\S]*reportSubwayArrival\(from, to\)/);
   // 1101 #6 #7: 보리 · 유나와 이야기해도 이동 단계 통과
   assert.match(engineSource, /currentStep === 'RIDE_TO_BORI'\) void mainStory\.boriMet\(\)/);
   assert.match(engineSource, /lookCode === 'kpop'[\s\S]{0,160}currentStep === 'MEET_YUNA'[\s\S]{0,300}mainStory\.yunaMet\(\)/);

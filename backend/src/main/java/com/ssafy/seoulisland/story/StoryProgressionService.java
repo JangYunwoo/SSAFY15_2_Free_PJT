@@ -4,6 +4,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -26,6 +27,7 @@ public class StoryProgressionService {
     /** 생활 정착 지원금 메일의 dedupe_key (메일함에서 받기 전까지 지갑에 안 들어간다). */
     static final String FARM_STARTER_FUND_MAIL = "story:FARM_STARTER_FUND";
     private static final long SEOUL_ARRIVAL_BONUS = 1_000;
+    private static final Set<String> SUBWAY_STATIONS = Set.of("cityhall", "hongdae", "sindorim", "sadang", "gangnam", "jamsil", "wangsimni");
     /** 1막 마무리 단계: 서로 다른 수입 원장 3종 + 순수입 목표 (2번작업 4단계). */
     static final String ACT1_INCOME_STEP = "EARN_ACT1_INCOME";
     static final int ACT1_INCOME_SOURCES = 3;
@@ -279,8 +281,14 @@ public class StoryProgressionService {
     /** 실제 순환 열차의 도착 이벤트. 중복·늦은 전송은 아무 효과가 없다. */
     @Transactional
     public void completedSubwayRide(UUID playerId, String from, String to) {
-        requireActive(playerId);
-        requireKimssafyTutorial();
+        if (from == null || to == null || !SUBWAY_STATIONS.contains(from) || !SUBWAY_STATIONS.contains(to) || from.equals(to)) return;
+        db.sql("""
+                INSERT INTO player_passport_entries(player_id,item_code,evidence_type,evidence_id)
+                VALUES (?,'MOVE_SUBWAY','SUBWAY_RIDE',?) ON CONFLICT (player_id,item_code) DO NOTHING
+                """).params(playerId, from + ":" + to).update();
+        Progress p = features.mainStory() ? progress(playerId) : null;
+        if (p == null || !"ACTIVE".equals(p.status())) return;
+        if (!features.kimssafyTutorial()) return;
         // 2장 보리에게: 어느 역에서 타든 왕십리역에서 내리면 도착 (1101 #6)
         if (chapter(playerId) == 2 && "RIDE_TO_BORI".equals(step(playerId))) {
             if (BORI_STATION.equals(to)) arriveBori(playerId, Map.of("source", "subway", "from", safeEvidence(from), "to", safeEvidence(to)));

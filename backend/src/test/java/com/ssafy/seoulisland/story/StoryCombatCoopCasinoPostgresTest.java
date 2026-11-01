@@ -26,8 +26,33 @@ class StoryCombatCoopCasinoPostgresTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MainStoryService story;
     @Autowired ContentPassportService passport;
+    @Autowired StoryProgressionService progression;
     @Autowired LongGoalService longGoals;
     private UUID playerId;
+
+    @Test
+    void subwayPassportCountsTravelBetweenStationsAfterStoryCompletion() {
+        jdbc.update("UPDATE main_story_progress SET status='COMPLETED', completed_at=now() WHERE player_id=?", playerId);
+        progression.completedSubwayRide(playerId, "cityhall", "cityhall");
+        progression.completedSubwayRide(playerId, "cityhall", "unknown");
+        progression.completedSubwayRide(playerId, null, "jamsil");
+        progression.completedSubwayRide(playerId, "gangnam", null);
+        assertThat(done()).doesNotContainKey("MOVE_SUBWAY");
+
+        progression.completedSubwayRide(playerId, "gangnam", "jamsil");
+        progression.completedSubwayRide(playerId, "gangnam", "jamsil");
+        assertThat(done()).containsEntry("MOVE_SUBWAY", "SUBWAY_RIDE");
+    }
+
+    @Test
+    void subwayPassportPreservesTheSecondChapterArrival() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='RIDE_TO_BORI' WHERE player_id=?", playerId);
+        progression.completedSubwayRide(playerId, "gangnam", "jamsil");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RIDE_TO_BORI");
+        assertThat(done()).containsEntry("MOVE_SUBWAY", "SUBWAY_RIDE");
+        progression.completedSubwayRide(playerId, "jamsil", "wangsimni");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_DELIVERY");
+    }
 
     @BeforeEach
     void createPlayer() {
