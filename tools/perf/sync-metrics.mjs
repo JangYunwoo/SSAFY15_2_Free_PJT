@@ -154,6 +154,15 @@ export function twoCars(snapshots) {
   return { count };
 }
 
+/** 주민 스냅숏에서 주인 owner 의 차(carOwner === owner)를 운전 중인 주민이 하나도 없는 프레임 수 — 운전 바꾸기 중 "차 0대" (14번 T2) */
+export function zeroCars(snapshots, owner) {
+  let count = 0;
+  for (const s of snapshots) {
+    if (!(s.residents ?? []).some((r) => r.driving && (r.carOwner ?? r.id) === owner)) count++;
+  }
+  return { count };
+}
+
 /**
  * 재접속 시도 [{cutMs, sameId, serverRiding, clientRiding}] → ≤ grace: 같은 번호 · 서버도 화면도 같은 차면 성공,
  * > grace: 서버도 화면도 내렸으면(정리) 성공
@@ -183,6 +192,7 @@ export class RideView {
   set(t, v) { if (this.driver !== v) { this.driver = v; this.line.push({ t, v }); } }
 
   receive(m, t) {
+    if (m?.t === 'ride.car') { if (this.me != null) this.set(t, null); return; } // 운전대가 나에게 (14번 T2, rideAlong.js 와 같이 동승 표시를 지움)
     if (m?.t !== 'ride') return;
     const riders = Array.isArray(m.riders) ? m.riders : [];
     if (riders.length) this.riders.set(m.driver, [...riders]); else this.riders.delete(m.driver);
@@ -278,6 +288,10 @@ export function judge(m, { baselineCv = null } = {}) {
   if (m.seatMismatch != null) row('좌석 불일치', m.seatMismatch, '0', m.seatMismatch === 0);
   if (m.duplicate != null) row('중복 탑승', m.duplicate, '0', m.duplicate === 0);
   if (m.twoCars != null) row('차 두 대', m.twoCars, '0', m.twoCars === 0);
+  if (m.swap && !m.swap.skipped) {
+    row('운전 바꾸기 성공', `${m.swap.ok}/${m.swap.handoffs}`, '100%', m.swap.handoffs > 0 && m.swap.ok === m.swap.handoffs);
+    row('차 0대 (운전 바꾸기 중)', m.swap.zeroCars, '0', m.swap.zeroCars === 0);
+  }
   if (m.reconnect) row('재접속 성공', `${m.reconnect.ok}/${m.reconnect.total}`, '100%', m.reconnect.total > 0 && m.reconnect.ok === m.reconnect.total);
   return { pass: rows.every((r) => r.ok !== false), rows };
 }

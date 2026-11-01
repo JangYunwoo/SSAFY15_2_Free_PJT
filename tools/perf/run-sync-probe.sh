@@ -10,7 +10,7 @@
 #     netem = --delay 80 --jitter 40 --loss 0.02 --reorder 0.05 --dup 0.02 --burst-drop 3000@20s (PERF_NETEM 으로 바꿈)
 #     loss  = netem 에서 역전 · 중복만 뺌 (WebSocket 은 TCP 라 실제 망에서는 프레임 순서가 안 바뀜 → 역전 · 중복 몫을 따로 보기)
 #     PERF_PROFILES 로 고름 (기본 "clean netem loss", clean 이 먼저여야 CV 기준값이 생김)
-#     시나리오 ride · resume · seat-race · swap(T2 전엔 건너뜀). 결과 <디렉터리>/sync-netem-<프로필>.json · raw/*.csv
+#     시나리오 ride · resume · seat-race · swap(14번 T2: 운전 바꾸기 · 차 두 대 · 0대). 결과 <디렉터리>/sync-netem-<프로필>.json · raw/*.csv
 #     PERF_SEED(기본 1) 로 손실 · 역전 · 중복 위치 재현
 #
 #  DB · 저장소

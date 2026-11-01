@@ -117,7 +117,7 @@ import { createProgressWatch } from './progressWatch.js';
 import { NpcPlay, PLAYABLE } from './npcPlay.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels, DEFAULT_BODY_COLOR } from './myVehicle.js';
-import { equipChassis } from './vehicleChassis.js';
+import { chassisOf, equipChassis } from './vehicleChassis.js';
 import { preloadRealCars } from './realCars.js';
 import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
 import { disposeModel } from '../vehicle/drawing3d/generate.js';
@@ -765,12 +765,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ride: (m) => {
         const got = ride.receive(m, net.me, (id) => others.list.get(id)?.name || '친구');
         if (m.t === 'ride') others.seats(m); // 다른 동승자 좌석 자리
-        rideChanged(got);
+        rideChanged(got, m);
       },
       // lost(잠깐 끊김이 3초 넘음): 동승은 지우지 않고 확인 대기 → 다시 붙은 welcome.ride 로 결정. 그 밖(강퇴 · 자리 비움 정리)은 내림
       reset: (why) => {
         if (why === 'lost') ride.suspend();
-        else { if (ride.riding) getOffRide(); ride.clear(); }
+        else { const lent = !!ride.lent; if (ride.riding) getOffRide(); ride.clear(); if (lent) dropLentCar(); }
         others.clear();
       },
     },
@@ -778,9 +778,52 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   if (world.railway) { world.railway.send = (m) => net.send(m); world.railway.online = () => net.online; } // 트램은 서버가 움직임 (못 붙었으면 이 화면 혼자)
   const ride = new RideAlong({ net }); // 🚗 친구 차 같이 타기 (동승)
   let rideCar = null; // 동승 중 마지막으로 본 친구 차 자리 { x, z, h } (내릴 자리 계산)
-  function rideChanged(got) {
+  // got: rideAlong.receive · restore · tick 의 결과. m: 받은 메시지 (ride.car 의 자리 · 카드)
+  function rideChanged(got, m) {
+    if (got === 'handed') { // 🔑 내 차를 넘겨줌: 그 차는 이제 넘겨받은 사람 화면이 몰고, 나는 내 좌석에 탄다 (14번 T2)
+      if (car.root.visible) car.dismiss();
+      ui.set({ driving: false, speed: 0 });
+      got = 'on';
+    }
     if (got === 'on') { goal = null; airborne = false; vy = 0; stopNavigation(); setFirstPerson(false); }
     if (got === 'off') getOffRide();
+    if (got === 'car') takeRideCar(m);
+    if (got === 'own') dropLentCar();
+  }
+  // 🔑 ride.car: 넘겨받은 친구 차(ride.lent) · 돌려받은 내 차를 서버가 정한 자리에. park 면 세워 두고 옆에 내림, 아니면 이어서 운전
+  function takeRideCar(m) {
+    const x = Number(m?.x), z = Number(m?.z), h = Number(m?.h) || 0;
+    if (mode !== 'world' || !Number.isFinite(x) || !Number.isFinite(z)) return;
+    rideCar = null;
+    if (ride.lent) wearLentCar(m.v);
+    if (car.driving) car.leave();
+    car.root.position.y = world.levelY ? world.levelY(x, z, player.position.y - SEAT_Y) : world.groundY(x, z);
+    car.place(x, z, h);
+    if (m.park) {
+      const [px, pz] = dropSpot({ x, z, h }, (a, b) => world.canWalk(a, b, 0.35));
+      player.position.set(px, world.groundY(px, pz), pz);
+      ui.set({ driving: false, speed: 0 });
+      net.forcePose();
+      return;
+    }
+    enterCar();
+    cam.yaw = h + Math.PI;
+    net.forcePose();
+  }
+  // 넘겨받은 차 겉모습: 서버가 보낸 주인 카드의 차종 · 등급 · 색 (모델 GLB 는 안 받음 — 다른 주민 화면은 주인 카드 그대로)
+  function wearLentCar(v) {
+    const c = chassisOf(v?.tpl);
+    unmountDrawn();
+    equipChassis(car, { bodyClass: c.bodyClass, grade: c.grade, realModel: c.realModel ?? null,
+      color: typeof v?.app?.p === 'string' ? v.app.p : DEFAULT_BODY_COLOR, physics: v?.tpl?.physics });
+  }
+  // 🔑 ride.own · 끊긴 뒤: 빌린 차를 내려놓고 내 차(서버에 고른 차 · 그린 탈것)로 되돌림. 서 있던 자리 그대로
+  function dropLentCar() {
+    if (car.driving) { car.leave(); stopNavigation(); }
+    car.dismiss();
+    ui.set({ driving: false, speed: 0 });
+    void equipMyCar().catch(() => useLocalChassis());
+    net.forcePose();
   }
   function getOffRide() {
     if (!rideCar) return;
@@ -1450,6 +1493,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'Space' && !e.repeat) { if (dialog) interact(); else if (seated) standUp(); else if (!taxi.riding && !car.driving && !ride.riding) jump(); }
       if (e.code === 'Enter' && !e.repeat && !dialog) { e.preventDefault(); openChat(); }
       else if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) interact();
+      if (e.code === 'KeyR' && !e.repeat && !dialog && ride.riding && mode === 'world') { ride.swap(); return; } // 🔑 동승 중 R: 운전 바꿔 달라고 하기 · 넘겨준 주인은 돌려받기 (14번 T2)
       if (e.code === 'KeyR' && !e.repeat && !dialog) { resetView(); toast('시점을 처음대로 돌렸어요'); }
       if (e.code === 'KeyF' && !e.repeat && !dialog) toggleFirstPerson();
       if (e.code === 'KeyM' && !e.repeat) toggleMap();

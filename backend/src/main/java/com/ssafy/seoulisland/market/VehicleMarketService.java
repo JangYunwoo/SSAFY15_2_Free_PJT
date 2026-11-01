@@ -69,6 +69,10 @@ public class VehicleMarketService {
     private com.ssafy.seoulisland.admin.ops.FeatureSwitches switches;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     void switches(com.ssafy.seoulisland.admin.ops.FeatureSwitches switches) { this.switches=switches; }
+    /** 판매 커밋 뒤 섬이 그 차를 띄운 주민을 다시 확인 (판 차가 섬에 남지 않게 · 운전을 넘겨받아 몰던 친구는 자기 차로, car-ride-along.md E8) */
+    private org.springframework.context.ApplicationEventPublisher events;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    void events(org.springframework.context.ApplicationEventPublisher events) { this.events=events; }
     private void requireTrade() {
         if (switches!=null) switches.require(com.ssafy.seoulisland.admin.ops.FeatureSwitch.MARKET_TRADE);
     }
@@ -279,6 +283,7 @@ public class VehicleMarketService {
                 update("DELETE FROM player_vehicle_selections WHERE vehicle_asset_id=?",asset);
                 // 판매자의 꾸미기(preset·cache·decal 참조)는 같은 트랜잭션에서 지우고 구매자 기본 preset 을 장착한다.
                 customizations.ownershipTransferred(asset,actor);
+                if(events!=null) events.publishEvent(new com.ssafy.seoulisland.vehicle.VehicleOwnershipChanged(asset));
                 log.info("vehicle_sold tradeId={} listingId={} assetId={} seller={} buyer={} price={} fee={}",trade,id,asset,seller,actor,price,fee);
                 Map<String,Object> result=new LinkedHashMap<>();
                 result.put("tradeId",trade); result.put("listingId",id); result.put("vehicleAssetId",asset);
