@@ -17,6 +17,7 @@ import Generation from './Generation.jsx';
 import GenerationMetrics from './GenerationMetrics.jsx';
 import FishingAdmin from './FishingAdmin.jsx';
 import FeatureSwitches from './FeatureSwitches.jsx';
+import OpsOverview from './OpsOverview.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, adminReason, capacityLines, coinAdjustment, doneText, gateFromError, maintenanceEndText } from './adminApi.js';
 import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
@@ -134,7 +135,7 @@ export default function AdminApp() {
         {tab === 'checklist' && <QaChecklist onOpenTicket={(id) => { setTicket(id); setTab('qa'); }} />}
         {tab === 'notices' && <Notices />}
         {tab === 'audit' && <Audit />}
-        {tab === 'ops' && <Ops />}
+        {tab === 'ops' && <Ops onOpenTab={setTab} />}
         {tab === 'npc' && <Npc />}
       </main>
     </div>
@@ -985,7 +986,7 @@ function Audit() {
   );
 }
 
-function Ops() {
+function Ops({ onOpenTab }) {
   const [ops, setOps] = useState(null);
   const [funnel, setFunnel] = useState(null);
   const [nodes, setNodes] = useState(null);
@@ -997,6 +998,7 @@ function Ops() {
   }, []);
   return (
     <section>
+      <OpsOverview onOpenTab={onOpenTab} battleTabReady={TABS.some(([id]) => id === 'battle')} />
       {error && <p className="error">{error}</p>}
       <FeatureSwitches />
       <h3>서버 노드 · 방 소유</h3>

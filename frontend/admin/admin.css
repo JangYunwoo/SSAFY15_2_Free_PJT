@@ -202,3 +202,18 @@ button.link { background: none; border: none; color: inherit; text-decoration: u
 .story-switch-state { flex-shrink: 0; min-width: 64px; padding: 3px 8px; border-radius: 999px; background: #e5e7eb; color: #4b5563; font-size: 12px; font-weight: 700; text-align: center; }
 .story-switch.on { border-color: #22a06b; background: #ecfbf3; }
 .story-switch.on .story-switch-state { background: #22a06b; color: #fff; }
+/* 운영 개요 (9번 2-e): 등급 색은 서버가 정한 ok · warn · critical */
+.ops-overview h3 { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ops-badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.ops-warnings { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 4px; }
+.ops-warnings li { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); }
+.ops-warnings li.ops-critical { background: var(--bad); color: #fff; border-color: var(--bad); }
+.ops-warnings li.ops-warn { background: var(--warn); }
+.ops-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.ops-cell { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; overflow-wrap: anywhere; }
+.ops-cell.ops-warn, .ops-badge.ops-warn { background: var(--warn); border-color: #e0a100; }
+.ops-cell.ops-critical, .ops-badge.ops-critical { background: var(--bad); color: #fff; border-color: var(--bad); }
+.ops-cell.ops-critical .muted { color: #fde; }
+.ops-cell.ops-ok, .ops-badge.ops-ok { border-color: var(--good); }
+.ops-node.ops-critical { border-color: var(--bad); }
+.ops-node.ops-warn { border-color: #e0a100; }

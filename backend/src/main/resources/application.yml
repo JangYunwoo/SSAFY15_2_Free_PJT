@@ -519,6 +519,15 @@ app:
     monitor-interval-ms: ${OPS_MONITOR_INTERVAL_MS:60000}
     # true 면 필수 환경 변수가 비었거나 예시값일 때 기동을 멈춘다. prod 프로필은 항상 엄격
     strict-config: ${APP_OPS_STRICT_CONFIG:false}
+    # 운영 개요(9번 2-e, 관리자 운영 탭) 임계치. 비율은 0~1. 서버가 ok|warn|critical 을 정한다 (기본안 D9)
+    thresholds:
+      cpu-warn: ${OPS_CPU_WARN:0.80}
+      cpu-critical: ${OPS_CPU_CRITICAL:0.95}
+      heap-warn: ${OPS_HEAP_WARN:0.85}
+      heap-critical: ${OPS_HEAP_CRITICAL:0.95}
+      tick-p99-warn-ms: ${OPS_TICK_P99_WARN_MS:33}
+      tick-p99-critical-ms: ${OPS_TICK_P99_CRITICAL_MS:100}
+      queue-oldest-warn: ${OPS_QUEUE_OLDEST_WARN:10m}
 
 logging:
   level:
