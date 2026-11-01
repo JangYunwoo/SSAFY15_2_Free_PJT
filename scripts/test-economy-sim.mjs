@@ -5,7 +5,7 @@ import test from 'node:test';
 import {
   applyBps, bestCrop, bestOverSecond, clampToCap, evaluate, farmExpandPrice, fatigueBps, hourlyAt, loadModel, monopolies,
   mulberry32, percentile, repairCost, run, salesCapV2, settleBusiness, settleBusinessV2, simulatePlayer, softCap, summarize, simulate,
-  wearAfterRace, withFlags,
+  wearAfterRace, withFlags, withValues,
 } from './economy-sim.mjs';
 
 const model = loadModel();
@@ -148,30 +148,33 @@ test('판정은 기준을 바꾸면 통과로 바뀐다 (판정 함수가 기준
   assert.equal(evaluate(loose, summary).find((c) => c.id === 'MONOPOLY').ok, true);
 });
 
-test('소프트캡 식은 DailyActiveIncomeSoftCap.soft 와 같다 (기준까지 제값, 넘는 부분 50% 내림)', () => {
-  const o = model.softCaps.overBps;
+test('소프트캡 식은 DailyActiveIncomeSoftCap.soft 와 같다 (기준까지 제값, 넘는 부분 비율 내림: 전체 30% · 작물 50%)', () => {
+  const o = model.softCaps.DAILY_ACTIVE_SOFT.overBps;
+  assert.equal(o, 3000, '10장 #10: 전체 소프트캡 30% (DAILY_ACTIVE_SOFT_CAP_OVER_BPS)');
+  assert.equal(model.softCaps.FARM_SALE.overBps, 5000, '작물 한도 50% 는 고나현 값 그대로');
   assert.equal(softCap(500, 0, 6000, o), 500);
-  assert.equal(softCap(200, 5900, 6000, o), 150);
-  assert.equal(softCap(101, 6000, 6000, o), 50);
+  assert.equal(softCap(200, 5900, 6000, o), 130);
+  assert.equal(softCap(101, 6000, 6000, o), 30);
+  assert.equal(softCap(200, 5900, 6000, model.softCaps.FARM_SALE.overBps), 150);
   assert.equal(softCap(1, 9000, 6000, o), 0);
   assert.equal(softCap(700, 9000, null, o), 700);
   assert.equal(model.softCaps.FARM_SALE.enabled, false, 'FARM_SALE_DAILY_CAP 기본 꺼짐 (고나현 합의 전)');
   assert.equal(model.softCaps.DAILY_ACTIVE_SOFT.enabled, true, 'DAILY_ACTIVE_SOFT_CAP 기본 켜짐');
 });
 
-test('켜진 한도: 하루 작물 판매 · 활동 수입 = 한도까지 제값 + 넘은 부분 50% (집중 시나리오 모든 날)', () => {
+test('켜진 한도: 하루 작물 판매 · 활동 수입 = 한도까지 제값 + 넘은 부분 비율 (집중 시나리오 모든 날)', () => {
   const grinder = model.scenarios.find((s) => s.key === 'GRINDER');
   const ACTIVE = model.softCaps.DAILY_ACTIVE_SOFT.reasons;
   const sum = (m, keys) => keys.reduce((a, k) => a + (m[k] ?? 0), 0);
-  const within = (paid, face, cap) => {
-    const max = face <= cap ? face : cap + (face - cap) / 2; // 내림이라 넘지 않는다
+  const within = (paid, face, cap, bps) => {
+    const max = face <= cap ? face : cap + ((face - cap) * bps) / 10_000; // 내림이라 넘지 않는다
     assert.ok(paid <= max + 1e-9 && paid >= Math.min(face, cap) - 1e-9, `paid ${paid} face ${face} cap ${cap}`);
   };
   for (const seed of [3, 7, 11]) {
     for (const d of simulatePlayer(withFlags(model, { farmCap: true, softCap: false }), grinder, seed).days)
-      within(d.created.FARM_CROP_SELL ?? 0, d.face.FARM_CROP_SELL ?? 0, model.caps.FARM_SALE);
+      within(d.created.FARM_CROP_SELL ?? 0, d.face.FARM_CROP_SELL ?? 0, model.caps.FARM_SALE, model.softCaps.FARM_SALE.overBps);
     for (const d of simulatePlayer(withFlags(model, { farmCap: false, softCap: true }), grinder, seed).days)
-      within(sum(d.created, ACTIVE), sum(d.face, ACTIVE), model.caps.DAILY_ACTIVE_SOFT);
+      within(sum(d.created, ACTIVE), sum(d.face, ACTIVE), model.caps.DAILY_ACTIVE_SOFT, model.softCaps.DAILY_ACTIVE_SOFT.overBps);
   }
   const total = (r, k) => r.days.reduce((a, d) => a + (d.created[k] ?? 0), 0);
   const off = simulatePlayer(withFlags(model, { farmCap: false, softCap: false }), grinder, 7);
@@ -219,4 +222,60 @@ test('홍보 전단 (13번 5장): 사업 v2 와 같이 켜짐 · --flyer off 면
   const grinder = model.scenarios.find((s) => s.key === 'GRINDER');
   const fl = model.business.v2.flyer;
   for (const d of simulatePlayer(model, grinder, 5).days) assert.ok((d.burned.BUSINESS_PROMOTION ?? 0) <= fl.price * fl.perWeek);
+});
+
+test('값 시나리오 옵션 (10장 #10): 모델 사본만 바꾸고, 잘못된 값은 거절', () => {
+  const m = withValues(model, { softCapAmount: 5000, softCapOverBps: 4000, farmCapAmount: 1000, farmCapOverBps: 0, cropPricePct: 50,
+    farmExpandUnit: 400, firstCarPrice: 3500, premiumPrice: 14000, homeExpansion: 25000 });
+  assert.equal(m.caps.DAILY_ACTIVE_SOFT, 5000);
+  assert.equal(m.softCaps.DAILY_ACTIVE_SOFT.overBps, 4000);
+  assert.equal(m.caps.FARM_SALE, 1000);
+  assert.equal(m.softCaps.FARM_SALE.overBps, 0);
+  assert.equal(m.farmCatalog.crops.find((c) => c.code === 'STRAWBERRY').rare.sellPrice, 200);
+  assert.equal(m.farmCatalog.farm.expandPriceUnit, 400);
+  assert.equal(m.prices.firstCar, 3500);
+  assert.deepEqual(m.prices.premiumApt, { min: 14000, max: 14000 });
+  assert.equal(m.lateSinks.homeExpansion.enabled, true);
+  // 원본 그대로
+  assert.equal(model.caps.DAILY_ACTIVE_SOFT, 6000);
+  assert.equal(model.softCaps.DAILY_ACTIVE_SOFT.overBps, 3000);
+  assert.equal(model.softCaps.FARM_SALE.overBps, 5000);
+  assert.equal(model.prices.firstCar, 4800);
+  assert.equal(model.farmCatalog.farm.expandPriceUnit, 200);
+  assert.equal(model.lateSinks.homeExpansion.enabled, false, '집 확장은 고나현 협의 전이라 기본 꺼짐');
+  assert.equal(withValues(model, {}), model, '옵션 없으면 원본 그대로');
+  assert.throws(() => run(['--premium-price', '-1'], model));
+  assert.throws(() => run(['--crop-price-pct', 'abc'], model));
+});
+
+test('집 확장 (고나현 협의 제안): 켜야 HOME_EXPANSION 소각이 생기고 일반 · 숙련만 산다', () => {
+  const burned = (r, k) => r.summary.scenarios[k].burnedByReason.HOME_EXPANSION ?? 0;
+  const off = run(['--seeds', '5'], model);
+  const on = run(['--seeds', '5', '--home-expansion', '25000'], model);
+  for (const k of ['NEW', 'CASUAL', 'SKILLED', 'GRINDER']) assert.equal(burned(off, k), 0);
+  assert.ok(burned(on, 'CASUAL') > 0 && burned(on, 'SKILLED') > 0);
+  assert.equal(burned(on, 'GRINDER'), 0);
+  assert.equal(burned(on, 'NEW'), 0);
+  assert.ok(on.summary.scenarios.CASUAL.createBurnWindow < off.summary.scenarios.CASUAL.createBurnWindow);
+});
+
+test('시뮬 게이트 (10장 #10): 기본값은 격차 · 너무 느림 · 다양성 통과, 일반 사용자는 소프트캡에 안 닿아 그대로', () => {
+  const r = run(['--seeds', '20'], model);
+  const ok = Object.fromEntries(r.checks.map((c) => [c.id, c.ok]));
+  assert.equal(ok.GAP, true, '전체 소프트캡 30% 로 집중 ÷ 일반 ≤ 4');
+  assert.equal(ok.TOO_SLOW, true);
+  assert.equal(ok.DIVERSITY, true);
+  assert.ok(r.summary.scenarios.GRINDER.goals.PREMIUM_APT.day.p50 >= model.check.tooFast.GRINDER, '집중 프리미엄 5일차 이상');
+  const half = run(['--seeds', '20', '--soft-cap-over-bps', '5000'], model);
+  assert.equal(half.checks.find((c) => c.id === 'GAP').ok, false, '예전 50% 면 격차 실패');
+  const cas = (x) => x.summary.scenarios.CASUAL;
+  assert.equal(cas(r).goals.PREMIUM_APT.day.p50, cas(half).goals.PREMIUM_APT.day.p50, '일반 사용자 진행은 그대로');
+  assert.ok(cas(r).finaleShare >= 0.95, `일반 엔딩 도달 ${cas(r).finaleShare}`);
+});
+
+test('고나현 제안 묶음 (작물 한도 켬 · 넘으면 0% · 프리미엄 14,000 · 집 확장 25,000): 인플레이션 · 너무 빠름 · 격차 통과', () => {
+  const r = run(['--seeds', '20', '--farm-cap', 'on', '--farm-cap-over-bps', '0', '--premium-price', '14000', '--home-expansion', '25000'], model);
+  const ok = Object.fromEntries(r.checks.map((c) => [c.id, c.ok]));
+  for (const id of ['INFLATION', 'TOO_FAST', 'TOO_SLOW', 'GAP', 'DIVERSITY']) assert.equal(ok[id], true, id);
+  assert.ok(r.summary.scenarios.CASUAL.finaleShare >= 0.95);
 });

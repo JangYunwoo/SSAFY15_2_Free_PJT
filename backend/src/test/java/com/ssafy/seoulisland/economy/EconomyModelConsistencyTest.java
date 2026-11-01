@@ -150,7 +150,11 @@ class EconomyModelConsistencyTest {
                 .isEqualTo(ymlDefault("FARM_SALE_DAILY_CAP_AMOUNT"));
         assertThat(num("/caps/DAILY_ACTIVE_SOFT")).isEqualTo(valueDefault(DailyActiveIncomeSoftCap.class, "app.economy.daily-active-soft-cap.threshold"))
                 .isEqualTo(ymlDefault("DAILY_ACTIVE_SOFT_CAP_AMOUNT"));
-        assertThat(num("/softCaps/overBps")).isEqualTo(DailyActiveIncomeSoftCap.OVER_BPS);
+        assertThat(num("/softCaps/DAILY_ACTIVE_SOFT/overBps")).as("DAILY_ACTIVE_SOFT_CAP_OVER_BPS (10장 #10)")
+                .isEqualTo(valueDefault(DailyActiveIncomeSoftCap.class, "app.economy.daily-active-soft-cap.over-bps"))
+                .isEqualTo(ymlDefault("DAILY_ACTIVE_SOFT_CAP_OVER_BPS"))
+                .isEqualTo(DailyActiveIncomeSoftCap.DEFAULT_OVER_BPS);
+        assertThat(num("/softCaps/FARM_SALE/overBps")).as("작물 한도 비율 (고나현 값)").isEqualTo(com.ssafy.seoulisland.farm.DailyCropSaleCap.OVER_BPS);
         assertThat(model.at("/softCaps/FARM_SALE/enabled").asBoolean()).as("FARM_SALE_DAILY_CAP 기본 꺼짐 (고나현 합의 전)")
                 .isFalse()
                 .isEqualTo(boolDefault(DailyCropSaleCap.class, "app.farm.sale-cap.enabled"))

@@ -171,6 +171,40 @@ fish-catalog-check:
     - if [ -f scripts/check-fish-catalog.mjs ]; then node scripts/check-fish-catalog.mjs; fi
     - if [ -f scripts/fishing-balance-sim.mjs ]; then node scripts/fishing-balance-sim.mjs --check > /dev/null; fi
 
+# 13번 10장 #10 (정할 것 #11): 30일 경제 시뮬레이션 자체 테스트 + 판정(3-5). DB · npm ci 없이 몇 초.
+# 선택 job — 실패해도 머지를 막지 않고 경고만 남긴다 (allow_failure). 시뮬 · 입력 JSON 이 바뀐 MR 에서만.
+# 판정 실패 줄(FAIL ...)은 잡 로그에, 전체 결과 표는 economy-sim.md 아티팩트에 남는다.
+economy-sim-check:
+  extends: .test
+  image: node:22-bookworm
+  timeout: 5m
+  allow_failure: true
+  variables:
+    PASS_INPUTS: "scripts/economy-sim.mjs scripts/test-economy-sim.mjs shared/economy shared/crops.json"
+  cache:
+    - key: passed-$CI_JOB_NAME-mr$CI_MERGE_REQUEST_IID
+      when: on_success
+      paths:
+        - .ci-passed
+  rules:
+    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - scripts/economy-sim.mjs
+        - scripts/test-economy-sim.mjs
+        - shared/economy/**/*
+  script:
+    - if [ -f scripts/ci-pass-cache.sh ] && bash scripts/ci-pass-cache.sh check "$CI_JOB_NAME" $PASS_INPUTS; then exit 0; fi
+    - if [ -f scripts/test-economy-sim.mjs ]; then node --test scripts/test-economy-sim.mjs; fi
+    - if [ -f scripts/economy-sim.mjs ]; then node scripts/economy-sim.mjs --check > economy-sim.md; fi
+    - if [ -f scripts/ci-pass-cache.sh ]; then bash scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - economy-sim.md
+
 # docs 만 바꾼 MR 은 테스트 잡이 없어 파이프라인이 비고, "파이프라인 성공 필수" 때문에 머지가 막힌다.
 # 소스 없이 몇 초 만에 끝나는 잡 하나로 모든 MR 에 파이프라인을 만든다.
 mr-gate:

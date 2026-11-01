@@ -5,7 +5,7 @@ import { sfx } from '../game/sfx.js';
 import FishBoatCharter from './FishBoatCharter.jsx';
 
 /** 13번 10장 #4: 하루 활동 수입 소프트캡으로 깎였을 때 안내 */
-const halved = (paid, face) => (paid != null && paid < face ? ' (오늘 수입이 많아 기준을 넘은 부분은 절반)' : '');
+const halved = (paid, face) => (paid != null && paid < face ? ' (오늘 수입이 많아 기준을 넘은 부분은 줄여서 받았어요)' : '');
 
 export default function FishMarket({ engine, player, onTutorial }) {
   const [state, setState] = useState({ loading: true, items: [], error: '', sale: null });

@@ -22,6 +22,9 @@ import com.ssafy.seoulisland.mvp.QuestService;
 @Component
 public class DailyCropSaleCap {
 
+    /** 한도를 넘은 부분에 주는 비율 (5000 = 50%, 고나현 협의값 — 하루 전체 소프트캡 비율과 따로). */
+    public static final int OVER_BPS = 5_000;
+
     private final JdbcClient db;
     private final boolean enabled;
     private final long cap;
@@ -55,6 +58,6 @@ public class DailyCropSaleCap {
     public long apply(UUID player, long amount, Instant now) {
         if (amount <= 0) return 0;
         if (!enabled) return amount;
-        return DailyActiveIncomeSoftCap.soft(amount, soldToday(player, now), cap);
+        return DailyActiveIncomeSoftCap.soft(amount, soldToday(player, now), cap, OVER_BPS);
     }
 }

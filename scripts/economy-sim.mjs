@@ -9,6 +9,11 @@
 //         --farm-cap on|off (FARM_SALE_DAILY_CAP, 기본 = JSON softCaps) · --soft-cap on|off (DAILY_ACTIVE_SOFT_CAP)
 //         --flyer on|off  사업 v2 홍보 전단 인쇄 (13번 5장, 기본 = JSON business.v2.flyer.enabled)
 //         --vehicle-wear on|off  차 내구도 · 수리비 (13번 5장, VEHICLE_WEAR_ENABLED · JSON 기본 꺼짐)
+//   값 시나리오 (10장 #10, 입력 JSON 은 안 바뀜 — 다음 값을 정할 때 비교용):
+//         13번 값: --soft-cap-amount N · --soft-cap-over-bps N (DAILY_ACTIVE_SOFT_CAP_AMOUNT · _OVER_BPS)
+//         고나현 제안: --farm-cap-amount N · --farm-cap-over-bps N (작물 하루 한도 · 넘은 부분 비율) · --crop-price-pct N (작물 판매가 %)
+//                      --farm-expand-unit N (텃밭 확장 단가, crops.json expandPriceUnit) · --first-car-price N · --premium-price N
+//                      --home-expansion N (프리미엄 뒤 자발적 집 확장 한 번, lateSinks.homeExpansion)
 //
 // 입력: shared/economy/economy-model.v1.json (+ shared/crops.json). 숫자를 여기 다시 적지 않는다.
 // JSON 값과 코드 상수는 backend EconomyModelConsistencyTest 가 묶는다.
@@ -197,6 +202,9 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
   const farmCapOn = !!soft?.FARM_SALE?.enabled;
   const activeCapOn = !!soft?.DAILY_ACTIVE_SOFT?.enabled;
   const activeReasons = new Set(soft?.DAILY_ACTIVE_SOFT?.reasons ?? []);
+  // 넘은 부분 비율: 작물 한도(고나현 값) · 전체 소프트캡(13번 값)이 따로 (10장 #10)
+  const farmOverBps = soft?.FARM_SALE?.overBps ?? FULL_BPS;
+  const activeOverBps = soft?.DAILY_ACTIVE_SOFT?.overBps ?? FULL_BPS;
   const favorites = [];
   if (scenario.policy === 'favorites') {
     const pool = runSources.map((s) => s.key);
@@ -207,7 +215,7 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
     cash: 0, car: 0, homes: [], principal: 0, interest: 0, loanDay: null, business: null, bizFee: 0,
     goalDay: {}, goalHours: {}, plots: [], cumMinutes: 0, activeDays: 0, fishMinutes: 0, dexPaid: 0,
     settlements: 0, profitable: 0, finale: false, weekIncome: {}, weekSales: {}, weekUnits: {}, totalIncome: {},
-    durability: 100, wearRaces: 0,
+    durability: 100, wearRaces: 0, homeExpanded: false,
     bizLevel: 1, bizRep: biz.v2?.startReputation ?? 30, bizInvest: 0,
   };
   const bizV2 = biz.v2?.enabled === true;
@@ -269,6 +277,10 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
       if (st.cash - price < (eq.reserve ?? 0) || !debit('BUSINESS_INVESTMENT', price)) break;
       st.bizLevel++; st.bizInvest += price;
     }
+    // 후반 자발적 회수처 (고나현 협의 제안, 기본 꺼짐): 프리미엄 아파트 뒤 집 확장 한 번
+    const hx = model.lateSinks?.homeExpansion;
+    if (hx?.enabled && !st.homeExpanded && done('PREMIUM_APT') && hx.assumption.scenarios.includes(scenario.key)
+        && st.cash - hx.price >= hx.assumption.reserve && debit('HOME_EXPANSION', hx.price)) st.homeExpanded = true;
     const fc = scenario.farm;
     while (st.plots.length && st.plots.length < fc.maxPlots && done(fc.expandAfter) && st.plots.length + rules.expandStep <= rules.maxPlots) {
       const price = farmExpandPrice(rules, st.plots.length);
@@ -305,8 +317,8 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
     const earn = (reason, amount, source) => {
       let paid = Math.max(0, amount);
       add(rec.face, reason, paid);
-      if (reason === 'FARM_CROP_SELL' && farmCapOn) paid = softCap(paid, day.FARM_SALE, model.caps.FARM_SALE, soft.overBps);
-      if (activeCapOn && activeReasons.has(reason)) paid = softCap(paid, day.ACTIVE, model.caps.DAILY_ACTIVE_SOFT, soft.overBps);
+      if (reason === 'FARM_CROP_SELL' && farmCapOn) paid = softCap(paid, day.FARM_SALE, model.caps.FARM_SALE, farmOverBps);
+      if (activeCapOn && activeReasons.has(reason)) paid = softCap(paid, day.ACTIVE, model.caps.DAILY_ACTIVE_SOFT, activeOverBps);
       if (reason === 'FARM_CROP_SELL') day.FARM_SALE += paid;
       if (activeReasons.has(reason)) day.ACTIVE += paid;
       credit(reason, paid, source);
@@ -315,8 +327,8 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
     // 다음 지급에 곱해질 소프트캡 비율 (탐욕 행동 고르기용)
     const softFactor = (reason) => {
       let f = 1;
-      if (reason === 'FARM_CROP_SELL' && farmCapOn && day.FARM_SALE >= model.caps.FARM_SALE) f *= soft.overBps / FULL_BPS;
-      if (activeCapOn && activeReasons.has(reason) && day.ACTIVE >= model.caps.DAILY_ACTIVE_SOFT) f *= soft.overBps / FULL_BPS;
+      if (reason === 'FARM_CROP_SELL' && farmCapOn && day.FARM_SALE >= model.caps.FARM_SALE) f *= farmOverBps / FULL_BPS;
+      if (activeCapOn && activeReasons.has(reason) && day.ACTIVE >= model.caps.DAILY_ACTIVE_SOFT) f *= activeOverBps / FULL_BPS;
       return f;
     };
     if (d === 1) {
@@ -491,7 +503,8 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
     }
     const property = st.homes.reduce((a, h) => a + h.price, 0);
     rec.balance = st.cash;
-    rec.netWorth = st.cash + property + st.car + st.bizFee + st.bizInvest - st.principal - st.interest;
+    const expansion = st.homeExpanded ? model.lateSinks.homeExpansion.price : 0; // 집 확장은 집 자산 (매입가처럼 원가로)
+    rec.netWorth = st.cash + property + expansion + st.car + st.bizFee + st.bizInvest - st.principal - st.interest;
     rec.allGoals = model.goals.every((g) => done(g));
     rec.nothingToBuy = rec.allGoals && st.cash >= model.check.inflation.nothingToBuyMultiple * model.prices.premiumApt.max;
     rec.createdTotal = Object.values(rec.created).reduce((a, b) => a + b, 0);
@@ -673,6 +686,39 @@ export function markdown(model, summary, checks, opts) {
   return L.join('\n');
 }
 
+const NUMBER_OPTIONS = {
+  '--soft-cap-amount': 'softCapAmount', '--soft-cap-over-bps': 'softCapOverBps',
+  '--farm-cap-amount': 'farmCapAmount', '--farm-cap-over-bps': 'farmCapOverBps', '--crop-price-pct': 'cropPricePct',
+  '--farm-expand-unit': 'farmExpandUnit', '--first-car-price': 'firstCarPrice', '--premium-price': 'premiumPrice',
+  '--home-expansion': 'homeExpansion',
+};
+
+/**
+ * 값 시나리오 (10장 #10): 입력 JSON 사본에 13번 값 · 고나현 제안 값을 덮어쓴다. 원본은 그대로.
+ * 고나현 값(작물 · 차 · 집 가격 · 집 확장)은 코드 기본값을 바꾸지 않고 여기서만 "켰다면" 결과를 본다.
+ */
+export function withValues(model, o = {}) {
+  const keys = Object.values(NUMBER_OPTIONS).filter((k) => o[k] != null);
+  if (!keys.length) return model;
+  const m = { ...model, caps: { ...model.caps }, softCaps: structuredClone(model.softCaps), prices: structuredClone(model.prices),
+    farmCatalog: structuredClone(model.farmCatalog), lateSinks: structuredClone(model.lateSinks ?? {}) };
+  if (o.softCapAmount != null) m.caps.DAILY_ACTIVE_SOFT = o.softCapAmount;
+  if (o.softCapOverBps != null) m.softCaps.DAILY_ACTIVE_SOFT.overBps = Math.min(FULL_BPS, o.softCapOverBps);
+  if (o.farmCapAmount != null) m.caps.FARM_SALE = o.farmCapAmount;
+  if (o.farmCapOverBps != null) m.softCaps.FARM_SALE.overBps = Math.min(FULL_BPS, o.farmCapOverBps);
+  if (o.cropPricePct != null) for (const c of m.farmCatalog.crops) {
+    c.sellPrice = Math.round((c.sellPrice * o.cropPricePct) / 100);
+    if (c.rare) c.rare.sellPrice = Math.round((c.rare.sellPrice * o.cropPricePct) / 100);
+  }
+  if (o.farmExpandUnit != null) m.farmCatalog.farm.expandPriceUnit = o.farmExpandUnit;
+  if (o.firstCarPrice != null) m.prices.firstCar = o.firstCarPrice;
+  if (o.premiumPrice != null) m.prices.premiumApt = { min: o.premiumPrice, max: Math.max(o.premiumPrice, m.prices.premiumApt.max) };
+  if (o.homeExpansion != null) {
+    m.lateSinks.homeExpansion = { ...m.lateSinks.homeExpansion, enabled: o.homeExpansion > 0, price: o.homeExpansion };
+  }
+  return m;
+}
+
 function parseArgs(argv) {
   const o = { check: false, json: false };
   for (let i = 0; i < argv.length; i++) {
@@ -699,6 +745,11 @@ function parseArgs(argv) {
       if (v !== 'on' && v !== 'off') throw new Error(`${a} 는 on 또는 off`);
       o.vehicleWear = v === 'on';
     }
+    else if (NUMBER_OPTIONS[a]) {
+      const v = Number(argv[++i]);
+      if (!Number.isInteger(v) || v < 0) throw new Error(`${a} 는 0 이상 정수`);
+      o[NUMBER_OPTIONS[a]] = v;
+    }
     else throw new Error(`모르는 옵션: ${a}`);
   }
   return o;
@@ -715,7 +766,7 @@ export function withFlags(model, { farmCap, softCap: active } = {}) {
 
 export function run(argv, base = loadModel()) {
   const args = parseArgs(argv);
-  let model = withFlags(base, args);
+  let model = withValues(withFlags(base, args), args);
   if (args.businessV2 != null || args.taxV2 != null) model = { ...model, business: structuredClone(model.business) };
   if (args.businessV2 != null && model.business.v2) model.business.v2.enabled = args.businessV2;
   if (args.taxV2 != null) model.business.taxV2 = args.taxV2;
