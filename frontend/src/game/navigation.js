@@ -151,7 +151,7 @@ export function createNavigator({ canWalk, draw, clear, route = routeTo, snap = 
   let current = null;
   return {
     get current() { return current; },
-    start(from, { x, z, name, id }) {
+    start(from, { x, z, name, id, r }) { // r: 정해진 도착 원 반경 (체크포인트) · 없으면 기본값
       if (!Number.isFinite(x) || !Number.isFinite(z)) return { ok: false, reason: 'invalid' };
       const target = snap(canWalk, x, z);
       if (!target) return { ok: false, reason: 'unwalkable' };
@@ -161,7 +161,7 @@ export function createNavigator({ canWalk, draw, clear, route = routeTo, snap = 
       // Keep the previous guide untouched when the new destination is unreachable.
       if (!path) return { ok: false, reason: 'noRoute' };
       if (current) clear();
-      current = { place: { x, z, name, id }, target: { x: end.x, z: end.z }, path, rerouteT: 0 };
+      current = { place: { x, z, name, id, ...(Number.isFinite(r) ? { r } : {}) }, target: { x: end.x, z: end.z }, path, rerouteT: 0 };
       draw(path);
       return { ok: true, navigation: current };
     },
