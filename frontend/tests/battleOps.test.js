@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { battleEndReason, battleOpsApi, endResultText, nodeText, zoneText } from '../admin/battleOps.js';
+import {
+  battleEndReason, battleOpsApi, durationBars, durationsPath, durationText, endReasonRows, endResultText, nodeText, zoneText,
+} from '../admin/battleOps.js';
 import { BATTLE_ADMIN_END_TEXT, battleAdminEnded, battleRoundPresentation, battleWinnerPresentation } from '../src/game/minigames/battleResults.js';
 
 // 5번 추가할 일 1장: 관리자 배틀 경기 화면 (사유 규칙 · 두 번 눌러도 요청 1번) + 강제 종료된 판 결과 문구
@@ -73,4 +75,51 @@ test('관리자 콘솔: 배틀 경기 탭 id 는 battle (운영 개요 링크와
   const app = readFileSync(new URL('../admin/AdminApp.jsx', import.meta.url), 'utf8');
   assert.match(app, /\['battle', '배틀 경기'\]/);
   assert.match(app, /tab === 'battle' && <BattleOps \/>/);
+});
+
+// 5번 추가할 일 2장 B-4: 한 판 길이 분포 막대 (60초 칸 · 목표 8~12분 띠 · p50/p90 표시)
+
+const report = {
+  days: 14, target: { minSec: 480, maxSec: 720 }, zoneCloseSec: 480, matches: 6, estimated: 1, p50Sec: 275, p90Sec: 440,
+  buckets: Array.from({ length: 10 }, (_, i) => ({ fromSec: i * 60, toSec: (i + 1) * 60, count: [1, 1, 0, 0, 1, 1, 1, 1, 0, 0][i] })),
+};
+
+test('분포 막대: 칸 10개 · 라벨 "0~1분" · 0판 칸 폭 0 · 최대 칸 100%', () => {
+  const bars = durationBars({ ...report, buckets: report.buckets.map((b, i) => (i === 4 ? { ...b, count: 4 } : b)) });
+  assert.equal(bars.length, 10);
+  assert.equal(bars[0].label, '0~1분');
+  assert.equal(bars[9].label, '9~10분');
+  assert.equal(bars[2].widthPct, 0);
+  assert.equal(bars[4].widthPct, 100);
+  assert.equal(bars[0].widthPct, 25);
+});
+
+test('분포 막대: 목표 띠는 8~10분 칸만 (480초 경계 칸 7~8분은 밖), p50 · p90 은 그 초가 든 칸에', () => {
+  const bars = durationBars(report);
+  assert.deepEqual(bars.map((b) => b.inTarget), [false, false, false, false, false, false, false, false, true, true]);
+  assert.deepEqual(bars[4].marks, ['p50']);
+  assert.deepEqual(bars[7].marks, ['p90']);
+  assert.deepEqual(durationBars({ ...report, p50Sec: 60, p90Sec: 59 })[1].marks, ['p50']);
+  assert.deepEqual(durationBars({ ...report, p50Sec: 60, p90Sec: 59 })[0].marks, ['p90']);
+  assert.deepEqual(durationBars({ ...report, p90Sec: 650 })[9].marks, ['p90']);
+});
+
+test('분포 막대: 값이 없거나 이상하면 빈 줄 · 0판 (화면만 방어)', () => {
+  assert.deepEqual(durationBars(null), []);
+  assert.deepEqual(durationBars({ buckets: 'x' }), []);
+  const bars = durationBars({ buckets: [{ fromSec: 0, toSec: 60, count: -3 }, { fromSec: 60, toSec: 120, count: 'abc' }] });
+  assert.deepEqual(bars.map((b) => b.count), [0, 0]);
+  assert.deepEqual(bars.map((b) => b.inTarget), [false, false]);
+});
+
+test('끝난 이유 표: 많은 순 · 비율 · 0 빼기, 시간 문구 · days 는 1~90 정수만', () => {
+  assert.deepEqual(endReasonRows({ time_limit: 1, last_standing: 3, admin: 0 }).map((r) => [r.reason, r.count, r.pct]),
+    [['last_standing', 3, 75], ['time_limit', 1, 25]]);
+  assert.equal(endReasonRows({ countdown_cancel: 1 })[0].label, '카운트다운 취소');
+  assert.equal(durationText(402), '6분 42초');
+  assert.equal(durationText(480), '8분');
+  assert.equal(durationText(59.9), '1분');
+  assert.equal(durationText(null), '-');
+  assert.equal(durationsPath(30), '/admin/battle/durations?days=30');
+  for (const bad of [0, 91, 1.5, '14;DROP', undefined]) assert.equal(durationsPath(bad), '/admin/battle/durations?days=14');
 });

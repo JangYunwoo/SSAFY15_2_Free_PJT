@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import {
-  BATTLE_REASON_MAX, BATTLE_REFRESH_MS, battleEndReason, battleOpsApi, clock, endResultText, modeLabel, nodeText, phaseLabel, tickText, zoneText,
+  BATTLE_REASON_MAX, BATTLE_REFRESH_MS, DURATION_DAYS, battleEndReason, battleOpsApi, clock, durationBars, durationText, endReasonRows, endResultText,
+  modeLabel, nodeText, phaseLabel, tickText, zoneText,
 } from './battleOps.js';
 
 // 배틀 경기 (5번 추가할 일 1장): 진행 중 방 목록(5초마다) · 행 누르면 참가자 · 강제 종료(사유 2~200자 필수, 보상 없음).
@@ -41,7 +42,63 @@ export default function BattleOps() {
           </tbody>
         </table>
       )}
+      <DurationReport api={api} />
     </section>
+  );
+}
+
+// 한 판 길이 (2장 B-4): 60초 칸 막대 + 목표 8~12분 띠 + p50/p90 + 인원별 · 끝난 이유별 표. 수치는 전부 서버(DB)가 만든다.
+function DurationReport({ api }) {
+  const [report, setReport] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api.durations(DURATION_DAYS).then(setReport).catch((e) => setError(e?.message || '한 판 길이를 불러오지 못했어요.'));
+  }, [api]);
+  const bars = useMemo(() => durationBars(report), [report]);
+  const reasons = useMemo(() => endReasonRows(report?.byEndReason), [report]);
+  return (
+    <div>
+      <h3>한 판 길이 (최근 {report?.days || DURATION_DAYS}일)</h3>
+      {error && <p className="error">{error}</p>}
+      {!report ? (!error && <p>불러오는 중…</p>) : (
+        <>
+          <p>
+            일반 판 <b>{report.matches}</b>판{report.estimated ? ` (그중 ${report.estimated}판은 예전 기록이라 생존 시간으로 추정)` : ''}
+            {' · '}p50 <b>{durationText(report.p50Sec)}</b> · p90 <b>{durationText(report.p90Sec)}</b>
+            {' · '}목표 {durationText(report.target?.minSec)}~{durationText(report.target?.maxSec)}
+          </p>
+          <p className="muted">지금 규칙은 안전 구역이 {durationText(report.zoneCloseSec)}에 다 닫혀 그때가 최대예요. 색칠한 줄이 목표 띠.</p>
+          {report.matches === 0 ? <p className="muted">아직 기록이 없어요.</p> : (
+            <div className="bars">
+              {bars.map((b) => (
+                <div key={b.key} className={`bar-row${b.inTarget ? ' target' : ''}`}>
+                  <span className="bar-label">{b.label}{b.inTarget ? ' · 목표' : ''}</span>
+                  <span className="bar" style={{ width: `${b.widthPct}%` }} />
+                  <span className="bar-value">{b.count}판{b.marks.length ? ` · ${b.marks.join('/')}` : ''}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <table>
+            <thead><tr><th>사람 수</th><th>판</th><th>p50</th></tr></thead>
+            <tbody>
+              {(report.byHumans || []).map((g) => (
+                <tr key={g.group}><td>{g.group}명</td><td>{g.matches}</td><td>{durationText(g.p50Sec)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <table>
+            <thead><tr><th>끝난 이유 (취소 · 중단 포함)</th><th>판</th><th>비율</th></tr></thead>
+            <tbody>
+              {reasons.length === 0 ? <tr><td colSpan={3}>기록 없음</td></tr> : reasons.map((r) => (
+                <tr key={r.reason}><td>{r.label}</td><td>{r.count}</td><td>{r.pct}%</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted">봇 연습판 {report.practice?.matches ?? 0}판 · p50 {durationText(report.practice?.p50Sec)}</p>
+        </>
+      )}
+    </div>
   );
 }
 

@@ -160,6 +160,7 @@ svg.chart { width: 100%; height: auto; color: var(--accent); background: var(--c
 .bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar { height: 12px; background: var(--accent); border-radius: 3px; }
 .bar-value { text-align: right; color: var(--muted); }
+.bar-row.target { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 3px; }
 .operator-head { display: flex; justify-content: space-between; gap: 16px; align-items: start; margin: 4px 0 10px; }
 .operator-head h2, .operator-head p { margin: 0; }
 .quick-actions, .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }

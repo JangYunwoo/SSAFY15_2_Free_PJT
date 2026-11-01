@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
@@ -22,6 +23,7 @@ import tools.jackson.databind.JsonNode;
  * GET  /api/v1/admin/battle/matches            {nodes:[{url, ok, color, battle, error?}], items:[…], tick:{노드: {…}}}
  * GET  /api/v1/admin/battle/matches/{id}       상세 (참가자 포함) · 없으면 404 BATTLE_ROOM_NOT_FOUND
  * POST /api/v1/admin/battle/matches/{id}/end   {reason} → {ended, alreadyEnded, phaseBefore, auditId, auditSaved}
+ * GET  /api/v1/admin/battle/durations?days=14  한 판 길이 분포 (2장 B-3, days 1~90 정수 · 아니면 400 INVALID_REQUEST)
  * </pre>
  *
  * <p>body 에서 읽는 값은 {@code reason} 하나. {@code adminPlayerId} · {@code matchId} · {@code phase} 같은 다른 칸은 무시하고,
@@ -37,10 +39,19 @@ public class AdminBattleController {
 
     private final AdminGuard admins;
     private final AdminBattleService service;
+    private final AdminBattleStats stats;
 
-    public AdminBattleController(AdminGuard admins, AdminBattleService service) {
+    public AdminBattleController(AdminGuard admins, AdminBattleService service, AdminBattleStats stats) {
         this.admins = admins;
         this.service = service;
+        this.stats = stats;
+    }
+
+    /** 한 판 길이 분포 (2장 B-3). {@code days} 가 정수가 아니면 바인딩에서 400 INVALID_REQUEST, 1~90 밖이면 {@link AdminBattleStats#requireDays} 가 400 */
+    @GetMapping("/api/v1/admin/battle/durations")
+    public Map<String, Object> durations(@CurrentPlayer PlayerPrincipal me, @RequestParam(defaultValue = "14") int days) {
+        admins.require(me.accountId());
+        return stats.durations(days);
     }
 
     @GetMapping("/api/v1/admin/battle/matches")
