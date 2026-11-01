@@ -85,6 +85,16 @@
     "note": "taxiPerDay 는 assumption (요금을 클라이언트가 보냄 · 거리 모델 없음). cafe 는 CafeService.MENU americano"
   },
 
+  "vehicleWear": {
+    "codeBound": true,
+    "enabled": false, "registrationTaxEnabled": false,
+    "racesPerWear": 10, "wearStep": 10, "floor": 50, "slowBelow": 70, "slowPct": 3,
+    "repairBpsPerPoint": 10, "weeklyCap": 300, "registrationTaxBps": 500, "freeCars": 1,
+    "contents": ["KART", "RACING"],
+    "assumption": { "repairAtOrBelow": 80, "note": "주 끝(7일마다)에 내구도가 80% 이하면 정비소에서 고친다. 시뮬은 차 1대라 등록세(2대째부터)는 0" },
+    "note": "13번 5장 · 10장 #9 (vehicle/VehicleWear). 기본 꺼짐 = VEHICLE_WEAR_ENABLED · VEHICLE_REGISTRATION_TAX_ENABLED (고나현 합의 후 켜기). node scripts/economy-sim.mjs --vehicle-wear 로 켠 결과를 본다"
+  },
+
   "loan": { "codeBound": true, "ltvPct": 70, "dailyRateBps": 100, "termDays": 14, "graceDays": 7, "minCash": 10, "maxCash": 500, "maxActive": 3 },
   "property": { "codeBound": true, "sellBasis": "CURRENT", "maxHeld": 5, "storyFirstHomeRepayBps": 0, "storyPremiumRequiresNoLoan": false },
 
@@ -113,6 +123,9 @@
       "baseSales": 20, "equipmentPrice": [0, 0, 4000, 10000], "profitCap": [0, 1500, 2500, 3500],
       "markupBps": 3000, "packagingPerUnit": 2, "sponsorSlotFee": 30, "stallBps": 5000, "missionsMissedBps": 5000,
       "startReputation": 30, "repMissionsDone": 10, "repContractMet": 5, "repPenalty": -5, "repOverflowUnit": 200, "repOverflowMax": 5,
+      "flyer": { "enabled": true, "price": 100, "reputation": 2, "perWeek": 3,
+        "assumption": { "printsPerWeek": { "NEW": 0, "CASUAL": 2, "SKILLED": 3, "GRINDER": 3 }, "reserve": 500,
+          "note": "13번 5장 · 10장 #9 홍보 전단 (BusinessService.printFlyer, 사업 v2 와 같이 켜짐). 정산 전 주마다 n번 인쇄 (잔액 500 남길 때만)" } },
       "assumption": {
         "fishUnitValue": 40,
         "siteBps": 5000,

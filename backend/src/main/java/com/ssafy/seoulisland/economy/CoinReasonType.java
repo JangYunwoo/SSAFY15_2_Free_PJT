@@ -78,5 +78,11 @@ public enum CoinReasonType {
      */
     SEASON_REWARD,
     /** 사업 v2 설비 투자 (BusinessService · V20261101094651__business_v2). Lv2 4,000 · Lv3 10,000. 순자산에 낸 값 그대로. */
-    BUSINESS_INVESTMENT
+    BUSINESS_INVESTMENT,
+    /** 차 수리비 (13번 5장 · V20261101111834, vehicle/VehicleWear). 내구도 × 차 가격 비례, 주 상한. 플래그 VEHICLE_WEAR_ENABLED. */
+    VEHICLE_REPAIR,
+    /** 2대째부터 차 등록세 (13번 5장 · 정할 것 #7, 가격의 5%). 차 구매 작업 안 PLATFORM_FEE 다리. 플래그 VEHICLE_REGISTRATION_TAX_ENABLED. */
+    VEHICLE_REGISTRATION,
+    /** 사업 홍보 전단 인쇄 (13번 5장 · V20261101111834, BusinessService.printFlyer). 100냥 · 평판 +2 · 주 3번. */
+    BUSINESS_PROMOTION
 }

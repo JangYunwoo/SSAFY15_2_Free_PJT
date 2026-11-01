@@ -350,6 +350,14 @@ app:
     daily-active-soft-cap:
       enabled: ${DAILY_ACTIVE_SOFT_CAP:true}
       threshold: ${DAILY_ACTIVE_SOFT_CAP_AMOUNT:6000}
+  # 🔧 차 내구도 · 정비소 · 2대째 등록세 (13번 5장 · 10장 #9, vehicle/VehicleWear). 차 값(수리비가 차 가격 비례 · 등록세 5%)은
+  # 고나현 담당이라 둘 다 기본 꺼짐 — 고나현 합의 후 켠다. 켜면: 레이싱 · 카트 10판마다 타는 차 내구도 −10% (최소 50%),
+  # 70% 아래 최고 속도 −3%, 수리비 = 차 가격 × 1% × 깎인 %/10 (주 300냥 상한) · 2대째 차부터 가격의 5% 등록세
+  vehicle:
+    wear:
+      enabled: ${VEHICLE_WEAR_ENABLED:false}
+    registration-tax:
+      enabled: ${VEHICLE_REGISTRATION_TAX_ENABLED:false}
   # 🏎 카트 혼자 그랑프리 순위 코인 (13번 정할 것 #10). AI 상대 순위는 서버가 확인할 수 없어 기본 꺼짐 = 시간 보너스만.
   # 순위 코인은 멀티 방(서버 판정)에서만. KART_SOLO_RANK_COINS=true 면 예전 [120,80,50,30] (롤백용)
   kart:

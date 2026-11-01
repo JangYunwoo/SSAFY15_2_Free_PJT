@@ -93,6 +93,14 @@ public class RacingLeagueService {
     private OnboardingService onboarding;
     private StoryProgressionService storyProgression;
 
+    /** 13번 10장 #9: 판 끝 차 마모 (플래그 VEHICLE_WEAR_ENABLED 기본 꺼짐, 결과 행을 쓰는 같은 트랜잭션에서) */
+    private com.ssafy.seoulisland.vehicle.VehicleWear wear;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void vehicleWear(com.ssafy.seoulisland.vehicle.VehicleWear wear) {
+        this.wear = wear;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void xpService(RacingXpService xp) {
         this.xp = xp;
@@ -420,6 +428,7 @@ public class RacingLeagueService {
                 t.mapId(), t.laps(), t.aiCount(), dnf, rank, finish, dnf || arcade ? null : bestLap, json.writeValueAsString(laps),
                 json.writeValueAsString(response), now.atOffset(ZoneOffset.UTC), t.mode(),
                 ranked == null ? null : json.writeValueAsString(ranked.change()), gained == null ? null : gained.points()).update();
+        if (wear != null && !dnf) wear.raceFinished(playerId, "racing:" + req.raceId());
         if (onboarding != null && !dnf) onboarding.completeAfterValidatedRace(playerId, req.raceId(), now);
         if (storyProgression != null) {
             if (dnf) storyProgression.recordFailureIfActive(playerId);

@@ -61,8 +61,7 @@ class NoDirectCoinBalanceWriteTest {
             "racing/multi/KartRoomService.java",
             "story/FinaleService.java",
             "story/StoryProgressionService.java",
-            "survival/SurvivalResults.java",
-            "vehiclemodel/VehicleModelService.java");
+            "survival/SurvivalResults.java");
 
     /** 9-3 에서 고친 경로: 다시 직접 쓰면 안 되고, 옛 경로 목록에 다시 들어가도 안 된다. */
     static final List<String> FIXED = List.of(
@@ -77,7 +76,10 @@ class NoDirectCoinBalanceWriteTest {
             "game/season/GameSeasonService.java",
             "game/room/RoomDrainRewards.java",
             // 10장 #4 (하루 전체 활동 수입 소프트캡)
-            "fishing/FishingMarketService.java");
+            "fishing/FishingMarketService.java",
+            // 10장 #9 (차 등록세 · 수리, vehicle/VehicleWear)
+            "vehiclemodel/VehicleModelService.java",
+            "vehicle/VehicleWear.java");
 
     @Test
     void coinBalanceIsWrittenOnlyByTheLedgerOrListedLegacyPaths() throws IOException {

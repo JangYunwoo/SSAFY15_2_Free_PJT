@@ -7,6 +7,8 @@
 //   옵션: --seeds N (기본 model.simulation.seeds) · --days N · --seed BASE
 //         --business-v2 on|off · --tax-v2 on|off (JSON 기본값 대신 — 플래그 비교용)
 //         --farm-cap on|off (FARM_SALE_DAILY_CAP, 기본 = JSON softCaps) · --soft-cap on|off (DAILY_ACTIVE_SOFT_CAP)
+//         --flyer on|off  사업 v2 홍보 전단 인쇄 (13번 5장, 기본 = JSON business.v2.flyer.enabled)
+//         --vehicle-wear on|off  차 내구도 · 수리비 (13번 5장, VEHICLE_WEAR_ENABLED · JSON 기본 꺼짐)
 //
 // 입력: shared/economy/economy-model.v1.json (+ shared/crops.json). 숫자를 여기 다시 적지 않는다.
 // JSON 값과 코드 상수는 backend EconomyModelConsistencyTest 가 묶는다.
@@ -142,6 +144,18 @@ export function bestCrop(catalog) {
   return best;
 }
 
+/** VehicleWear.repairCost 와 같은 식: 가격 × (100 − 내구도) × bps / 10,000, 올림 */
+export function repairCost(wear, price, durability) {
+  const missing = Math.max(0, 100 - durability);
+  if (price <= 0 || missing === 0) return 0;
+  return Math.ceil((price * missing * wear.repairBpsPerPoint) / FULL_BPS);
+}
+
+/** VehicleWear.afterRace 와 같은 식: racesPerWear 판째에 −wearStep (최소 floor) */
+export function wearAfterRace(wear, durability, racesSinceWear) {
+  return racesSinceWear + 1 >= wear.racesPerWear ? Math.max(wear.floor, durability - wear.wearStep) : durability;
+}
+
 export function farmExpandPrice(rules, plots) {
   return rules.expandPriceUnit * (plots - rules.basePlots + rules.expandStep);
 }
@@ -193,10 +207,12 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
     cash: 0, car: 0, homes: [], principal: 0, interest: 0, loanDay: null, business: null, bizFee: 0,
     goalDay: {}, goalHours: {}, plots: [], cumMinutes: 0, activeDays: 0, fishMinutes: 0, dexPaid: 0,
     settlements: 0, profitable: 0, finale: false, weekIncome: {}, weekSales: {}, weekUnits: {}, totalIncome: {},
+    durability: 100, wearRaces: 0,
     bizLevel: 1, bizRep: biz.v2?.startReputation ?? 30, bizInvest: 0,
   };
   const bizV2 = biz.v2?.enabled === true;
   const v2a = biz.v2?.assumption;
+  const wear = model.vehicleWear;
   const out = [];
   let rec;
   const credit = (reason, amount, source) => {
@@ -324,6 +340,10 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
         if (s.fatigue) amount = applyBps(amount, fatigueBps(streak, fat));
         amount = clampToCap(amount, day[s.cap], model.caps[s.cap]);
         if (key === 'FISHING') st.fishMinutes += s.runMinutes;
+        if (wear?.enabled && st.car > 0 && wear.contents.includes(key)) { // 판 끝 마모 (VehicleWear.raceFinished)
+          st.durability = wearAfterRace(wear, st.durability, st.wearRaces);
+          st.wearRaces = st.wearRaces + 1 >= wear.racesPerWear ? 0 : st.wearRaces + 1;
+        }
         // 0 냥 판도 기록은 남아 연속이 이어진다 (IncomeFatigue)
         if (day.streakSrc === key) day.streak++; else { day.streakSrc = key; day.streak = 1; }
         day[s.cap] += earn(s.cap === 'FISH_SALE' ? 'FISH_SALE' : 'GAME_REWARD', amount, key);
@@ -412,8 +432,12 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
         st.principal = 0; st.interest = 0; st.loanDay = null; rec.foreclosed = true;
       }
     }
-    // 주간: 유지비 · 꾸미기 · 사업 정산
+    // 주간: 유지비 · 꾸미기 · 사업 정산 · 정비소
     if (d % 7 === 0) {
+      if (wear?.enabled && st.car > 0 && st.durability <= wear.assumption.repairAtOrBelow) {
+        const charge = Math.min(repairCost(wear, model.prices.firstCar, st.durability), wear.weeklyCap);
+        if (debit('VEHICLE_REPAIR', charge)) st.durability = 100;
+      }
       if (scenario.sinks.upkeep) {
         const u = model.sinks.upkeep;
         const bill = st.homes.reduce((a, h) => a + (u[h.type] ?? u.STUDIO), 0) + u.vehicleWeekly * Math.min(st.car > 0 ? 1 : 0, u.maxBilledVehicles);
@@ -431,6 +455,13 @@ export function simulatePlayer(model, scenario, seed, days = model.simulation.da
         } else {
           // v2: 생산한 만큼 판매 상한까지 납품 → 시장가 × 1.3 로 판다. 원가는 생산 때 이미 지급한 것으로 셈 (지갑 = coinDelta − 원가)
           const v2 = biz.v2;
+          // 홍보 전단 (13번 5장 · 10장 #9, BusinessService.printFlyer): 정산 전 주 n번 인쇄 → 평판 +2 (판매 상한 ↑)
+          const fl = v2.flyer;
+          const prints = fl?.enabled ? Math.min(fl.perWeek, fl.assumption.printsPerWeek?.[scenario.key] ?? 0) : 0;
+          for (let i = 0; i < prints && st.bizRep < 100; i++) {
+            if (st.cash - fl.price < (fl.assumption.reserve ?? 0) || !debit('BUSINESS_PROMOTION', fl.price)) break;
+            st.bizRep = Math.min(100, st.bizRep + fl.reputation);
+          }
           const missionsDone = rng() < (v2a.missionsDoneRate?.[scenario.key] ?? 0);
           const cap = salesCapV2(v2, st.bizLevel, st.bizRep, v2a.siteBps, missionsDone);
           const units = Math.floor(sec.contents.reduce((a, k) => a + (st.weekUnits[k] ?? 0), 0));
@@ -658,6 +689,16 @@ function parseArgs(argv) {
       if (v !== 'on' && v !== 'off') throw new Error(`${a} 는 on 또는 off`);
       o[a === '--farm-cap' ? 'farmCap' : 'softCap'] = v === 'on';
     }
+    else if (a === '--flyer') {
+      const v = argv[++i];
+      if (v !== 'on' && v !== 'off') throw new Error(`${a} 는 on 또는 off`);
+      o.flyer = v === 'on';
+    }
+    else if (a === '--vehicle-wear') {
+      const v = argv[++i];
+      if (v !== 'on' && v !== 'off') throw new Error(`${a} 는 on 또는 off`);
+      o.vehicleWear = v === 'on';
+    }
     else throw new Error(`모르는 옵션: ${a}`);
   }
   return o;
@@ -678,6 +719,11 @@ export function run(argv, base = loadModel()) {
   if (args.businessV2 != null || args.taxV2 != null) model = { ...model, business: structuredClone(model.business) };
   if (args.businessV2 != null && model.business.v2) model.business.v2.enabled = args.businessV2;
   if (args.taxV2 != null) model.business.taxV2 = args.taxV2;
+  if (args.flyer != null && model.business.v2?.flyer) {
+    model = { ...model, business: structuredClone(model.business) };
+    model.business.v2.flyer.enabled = args.flyer;
+  }
+  if (args.vehicleWear != null) model = { ...model, vehicleWear: { ...model.vehicleWear, enabled: args.vehicleWear } };
   const opts = { seeds: args.seeds ?? model.simulation.seeds, days: args.days ?? model.simulation.days, baseSeed: args.baseSeed ?? model.simulation.baseSeed };
   const summary = summarize(model, simulate(model, opts));
   const checks = evaluate(model, summary);
