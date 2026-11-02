@@ -106,7 +106,6 @@ function Card({ card, engine }) {
           <button type="button" className="link-btn" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.guideToNpc(card.code, true)}>{gates.autoMove ? '' : '🔒 '}자동이동</button>
           <button type="button" className="link-btn" onClick={() => { sfx.click(); engine.showNpcOnMap(card.code); }}>지도에서 보기</button>
         </> : <small>섬에서 아직 안 보여요</small>}
-        <button type="button" className="npc-edit-chip" aria-label="주민 편집" title="내 화면에서만 몸 · 별명을 바꿔요" onClick={() => engine.openNpcLook(card.code)}>편집</button>
       </span>
     </li>
   );
