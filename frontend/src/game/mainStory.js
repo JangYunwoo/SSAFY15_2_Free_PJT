@@ -105,6 +105,16 @@ export function stepDoneOf(prev, next) {
   return null;
 }
 
+/** 숨은 미션(사이드 미션)을 방금 끝냈는지: 이전엔 안 끝났고 이번 스냅샷에서 COMPLETED → { code, title, coins } (첫 로드 · 원래 끝난 건 null) */
+export function sideDoneOf(prev, next) {
+  if (!prev || !next) return null;
+  const before = new Map((prev.sideMissions || []).map((item) => [item.code, item.status]));
+  const done = (next.sideMissions || []).find((item) => item.status === 'COMPLETED' && before.has(item.code) && before.get(item.code) !== 'COMPLETED');
+  return done ? { code: done.code, title: done.title, coins: Number(done.rewardCoins) || 0 } : null;
+}
+/** 숨은 미션 보너스 냥 보상 코드 — 메인 미션 완료 카드(+N냥)에는 섞지 않고 숨은 미션 잭팟 카드에서 따로 보여 준다 */
+const SIDE_COIN_CODES = new Set(['SIDE_CASINO_BONUS']);
+
 /** 끝낸 칸 번호를 묶은 칩 문구: [1,2,3,5] → "1~3, 5" (끝낸 칸이 없으면 '') */
 export function doneRangeText(items = []) {
   const numbers = items.filter((item) => item.done && Number.isFinite(item.number)).map((item) => item.number).sort((a, b) => a - b);
@@ -277,19 +287,21 @@ export class MainStory {
   setOwner(owner) {
     if (owner === this.owner) return;
     this.generation += 1; this.requestVersion += 1;
-    this.owner = owner; this.snapshot = null; this.stepDone = null; this.flight = null; this.fishCaught = false; this.nick = null; this.emit();
+    this.owner = owner; this.snapshot = null; this.stepDone = null; this.sideDone = null; this.flight = null; this.fishCaught = false; this.nick = null; this.emit();
   }
   adopt(snapshot) {
     const done = stepDoneOf(this.snapshot, snapshot);
     const knownCoins = new Set(this.snapshot?.claimedRewards?.filter((reward) => reward.type === 'COIN').map((reward) => reward.code) || []);
     // 단계를 끝내며 바로 받은 냥 (완료 카드의 +N냥 · 냥 날아가기). 메일로 오는 지원금은 메일에서 받을 때 따로
-    const coins = (snapshot?.claimedRewards || []).filter((reward) => reward.type === 'COIN' && !knownCoins.has(reward.code))
+    const coins = (snapshot?.claimedRewards || []).filter((reward) => reward.type === 'COIN' && !knownCoins.has(reward.code) && !SIDE_COIN_CODES.has(reward.code))
       .reduce((sum, reward) => sum + (Number(reward.amount) || 0), 0);
     if (done) this.stepDone = { ...done, coins, key: (this.stepDoneSeq = (this.stepDoneSeq || 0) + 1) };
+    const sideDone = sideDoneOf(this.snapshot, snapshot);
+    if (sideDone) this.sideDone = { ...sideDone, key: (this.sideDoneSeq = (this.sideDoneSeq || 0) + 1) };
     const receivedCoin = snapshot?.claimedRewards?.some((reward) => reward.type === 'COIN' && !knownCoins.has(reward.code));
     if (receivedCoin) this.walletRefreshVersion += 1;
     if (snapshot?.currentStep !== 'TRY_FISHING') this.fishCaught = false;
-    this.snapshot = snapshot ? { ...snapshot, celebration: pendingCompletion(snapshot), walletRefreshVersion: this.walletRefreshVersion, stepDone: this.stepDone || null } : snapshot;
+    this.snapshot = snapshot ? { ...snapshot, celebration: pendingCompletion(snapshot), walletRefreshVersion: this.walletRefreshVersion, stepDone: this.stepDone || null, sideDone: this.sideDone || null } : snapshot;
     this.emit(); return this.snapshot;
   }
   async acknowledgeCompletion() {

@@ -197,6 +197,17 @@ export function announceStepDone(done, show = questCompleted, play = () => sfx.g
   return true;
 }
 
+/** 숨은 미션을 끝냈을 때: 같은 완료 카드를 보라색 잭팟 모양으로 (🎰 · 777 · +N냥 · 냥이 HUD 로 날아감). 카지노 창 위에도 뜨게 WorldHud 가 부른다 */
+const shownSideDone = new Set();
+export function announceSideDone(done, show = questCompleted, play = () => sfx.end?.()) {
+  if (!done || shownSideDone.has(done.key)) return false;
+  shownSideDone.add(done.key);
+  play();
+  show({ code: `side-mission:${done.code}:${done.key}`, title: String(done.title || '').replace(/^숨은 미션\s*·\s*/, ''), coins: done.coins || 0,
+    icon: '🎰', heading: '숨은 미션 잭팟!', kicker: '777 · HIDDEN MISSION', theme: 'jackpot' });
+  return true;
+}
+
 /** 장 끝 폰 보고 확인. 마지막 장(6장)을 확인하면 피날레 5초 애니메이션을 튼다 (1101 #22) */
 export async function acknowledgeAndMaybeFinale(chapter, story = mainStory, finale = finaleEnding) {
   const result = await story.acknowledgeCompletion();
