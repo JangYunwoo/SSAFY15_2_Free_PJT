@@ -115,7 +115,12 @@ function ItemShop({ engine, player, kind }) {
           {trialDone ? '모두 장착 중' : player.coins < trialCost ? '냥 부족' : trialCost ? `모두 구매·장착 · ${trialCost}냥` : '모두 장착'}
         </button>
       </div>}
-      {slot !== 'furniture' && <button className="btn" onClick={() => {
+      {/* 성형외과에서 이 부위를 입어 보는 중이면 입어 보기만 그만둠 (원래 끼던 부위로, 서버는 그대로) */}
+      {face && trial[slot] ? <button className="btn" onClick={() => {
+        const { [slot]: _, ...rest } = trial;
+        setSelected(null); tryOn(rest);
+      }}>원래대로 · {CUSTOM_ITEMS[player.look[slot]]?.name || RESET_NAME[slot]}</button>
+      : slot !== 'furniture' && <button className="btn" onClick={() => {
         const { [slot]: _, ...rest } = trial;
         if (face) { setSelected(null); tryOn(rest); }
         action(() => engine.changeLook({ [slot]: reset }, 'wear'), rest);
