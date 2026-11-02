@@ -101,10 +101,10 @@ class StoryReviewApiTest {
             assertThat(r.status()).isEqualTo(200);
             at = r.body();
             moves++;
-            if (moves == 8) {  // 1장 마지막 → 2장 첫 단계 (1장 8단계: 걸어서 홍대 · 홍대 둘러보기 추가)
+            if (moves == 7) {  // 1장 마지막 → 2장 첫 단계 (1장 7단계: 1102 첫 장소 발견 단계 없앰)
                 assertThat(at).containsEntry("chapter", 2).containsEntry("step", "RIDE_TO_BORI");
                 assertThat(jdbc.queryForObject("""
-                        SELECT evidence_json->>'reviewSkip' FROM main_story_step_completions WHERE player_id=? AND step_code='DISCOVER_FIRST_PLACE'
+                        SELECT evidence_json->>'reviewSkip' FROM main_story_step_completions WHERE player_id=? AND step_code='TALK_TO_LOCAL'
                         """, String.class, id)).isEqualTo("true");
             }
             if ("ACT3".equals(at.get("position"))) {  // 6장 마지막 → 3막
