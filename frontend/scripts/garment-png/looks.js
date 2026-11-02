@@ -23,4 +23,7 @@ export const LOOKS = {
   sauceTee: { top: 'tee_heullyeodo_white', hairStyle: 'short', hair: '#1f1d1f' },
   sauceBandana: { view: 'face', hat: 'bandana_charcoal', hairStyle: 'long', hair: '#1f1d1f' },
   sauceShades: { view: 'face', faceAcc: 'sunglasses_orange_mirror', hat: 'bandana_charcoal', hairStyle: 'short', hair: '#1f1d1f' },
+  // 노란 우비 · 노란 장우산 (앞 · 뒤 · 옆 · 우산은 든 모습)
+  raincoat: { outer: 'raincoat_yellow', top: 'tee', bottom: 'pants', hairStyle: 'bob', hair: '#3a2a24' },
+  umbrella: { view: 'tall', outer: 'raincoat_yellow', handAcc: 'umbrella_yellow', hairStyle: 'bob', hair: '#3a2a24' },
 };
