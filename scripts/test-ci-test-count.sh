@@ -62,7 +62,8 @@ done
 exit "${FAKE_STATUS:-0}"
 EOF
 chmod +x "$repo/scripts/"*.sh "$repo/backend/gradlew"
-run() { env -u CI CI_REPORT_DIR="$repo/ci-report" bash "$repo/scripts/run-backend-tests.sh" "$@"; }
+# LIGHT_TESTS 는 CI 잡 변수로 들어오므로 지우고, 가벼운 테스트 경우만 LIGHT=1 로 켠다
+run() { env -u CI -u LIGHT_TESTS ${LIGHT:+LIGHT_TESTS=1} CI_REPORT_DIR="$repo/ci-report" bash "$repo/scripts/run-backend-tests.sh" "$@"; }
 report() { cat "$repo/ci-report/backend.json"; }
 
 FAKE_PLAN="none" expect_exit 0 run related
@@ -165,12 +166,12 @@ printf 'class L {
 }
 ' > "$repo/backend/src/test/java/com/z/LightTest.java"
 rm -f "$repo/gradle-args"
-LIGHT_TESTS=1 FAKE_PLAN="tests com.z.*" FAKE_TESTS=2 expect_exit 0 run related --shard 1/2
+LIGHT=1 FAKE_PLAN="tests com.z.*" FAKE_TESTS=2 expect_exit 0 run related --shard 1/2
 grep -q -- '--tests com.z.LightTest' "$repo/gradle-args" || fail "light run must pass the light class: $(cat "$repo/gradle-args")"
 ! grep -q -- 'HeavyTest' "$repo/gradle-args" || fail "light run must not pass the heavy class"
 grep -q -- '--tests com.ssafy.seoulisland.MigrationAndConstraintTest' "$repo/gradle-args" || fail "light run must add the context smoke test on shard 1"
 rm -f "$repo/gradle-args"
-LIGHT_TESTS=1 FAKE_PLAN="tests com.z.HeavyTest" FAKE_TESTS=1 expect_exit 0 run related
+LIGHT=1 FAKE_PLAN="tests com.z.HeavyTest" FAKE_TESTS=1 expect_exit 0 run related
 grep -q -- '--tests com.ssafy.seoulisland.MigrationAndConstraintTest' "$repo/gradle-args" || fail "only heavy classes: the smoke test still runs"
 rm -rf "$repo/backend/src/test/java/com/z"
 
