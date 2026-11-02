@@ -1280,7 +1280,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // ---------- 레이싱 센터 (레이싱 리그 1단계) ----------
   //  섬 렌더 · 섬 HUD 를 멈추고 전체 화면 레이싱 (src/racing, lazy chunk). 센터가 렌더러를 따로 만들고 나올 때 전부 정리 → 섬 복원
   let racing = null; // 들어가 있는 동안 RacingCenter (불러오는 중엔 true)
-  let racingTrailer = null; // 첫 입장 트레일러 (#13) 재생 중
+  let racingTrailer = null; // 입장 트레일러 (#13) 재생 중
   function storyLocked(code, label) {
     if (mainStory.unlocked(code)) return false;
     sfx.miss();
@@ -1339,9 +1339,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           if (racing !== true) return; // 트레일러 동안 로그아웃 · 타이틀 등으로 닫힘
           racing = openRacingCenter(document.body, { member: () => save.member && save.authenticated, look: () => S.look, nickname: () => S.name, companion, onExit: () => { racing = null; canvas.style.visibility = ''; backToIsland(); } });
         };
-        // 처음 들어가면 우리 섬 F1 레이서 트레일러 약 3초 (#13, 한 번만 · 건너뛰기 가능) → 끝나면 센터
+        // 들어갈 때마다 우리 섬 F1 레이서 트레일러 약 3초 (#13, 레이스 설정 '입장 영상' 으로 끔 · 건너뛰기 가능) → 끝나면 센터
         let trailer = null;
-        try { trailer = (await import('../racing/center/RacingTrailer.ts')).racingTrailerOnce(document.body, { look: () => S.look }); } catch (e) { console.warn('racing trailer skipped', e); }
+        try { trailer = (await import('../racing/center/RacingTrailer.ts')).racingTrailer(document.body, { look: () => S.look }); } catch (e) { console.warn('racing trailer skipped', e); }
         if (trailer) { racingTrailer = trailer; void trailer.done.then(() => { racingTrailer = null; open(); }); } else open();
       } catch (e) {
         racing = null;
