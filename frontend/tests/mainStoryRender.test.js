@@ -308,3 +308,10 @@ test('request missions show how to get a request with the 부탁 있어 button',
     assert.match(source, /REQUEST_STEPS = new Set\(\['BUILD_NPC_AFFECTION', 'FULFILL_NPC_COMMISSION'\]\)/);
   } finally { await vite.close(); }
 });
+
+// Value: protects=the card header counts the phase being played (5단계 → 5/6), matching the 'N단계' eyebrow and the active bar; fails_when=it falls back to completed phases (4/6) again; why_new=1102 QA; seam=MainStoryCard source; no_claim=layout
+test('main story card header shows the current phase number', async () => {
+  const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  assert.match(source, /메인 미션 · \{post \? post\.act : `\$\{Math\.min\(Math\.max\(snapshot\.currentChapter \|\| 1, 1\), 6\)\}\/6`\}/);
+  assert.doesNotMatch(source, /currentChapter - 1, 5/);
+});
