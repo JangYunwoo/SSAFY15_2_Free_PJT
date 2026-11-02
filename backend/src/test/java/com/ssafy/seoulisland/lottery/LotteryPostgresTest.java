@@ -81,17 +81,17 @@ class LotteryPostgresTest {
     @Test void buying_checks_numbers_coins_limit_and_replays() throws Exception {
         User u = new User();
         var st = u.status();
-        assertThat(st.path("rules").path("ticketPrice").asLong()).isEqualTo(100);
+        assertThat(st.path("rules").path("ticketPrice").asLong()).isEqualTo(LotteryRules.TICKET_PRICE);
         int round = st.path("current").path("roundNo").asInt();
         assertThat(round).isPositive();
         assertThat(st.path("current").path("seedHash").asText()).matches("[0-9a-f]{64}");
         assertThat(st.path("current").has("seed")).isFalse(); // 추첨 전에는 seed 를 숨김
 
         assertThat(u.buy(round, List.of(1, 2, 3, 4), "poor", 422).path("code").asText()).isEqualTo("INSUFFICIENT_COIN");
-        u.give(1000);
+        u.give(10 * LotteryRules.TICKET_PRICE);
         var first = u.buy(round, List.of(9, 2, 15, 4), "t1", 201);
         assertThat(first.path("numbers").toString()).isEqualTo("[2,4,9,15]");
-        assertThat(first.path("coinBalance").asLong()).isEqualTo(900);
+        assertThat(first.path("coinBalance").asLong()).isEqualTo(9 * LotteryRules.TICKET_PRICE);
         assertThat(u.buy(round, List.of(9, 2, 15, 4), "t1", 201)).isEqualTo(first); // 같은 키 → 한 번만
         u.buy(round, List.of(1, 2, 3, 5), "t1", 409);                             // 같은 키 다른 요청
         for (var bad : List.of(List.of(1, 1, 2, 3), List.of(1, 2, 3), List.of(1, 2, 3, 21), List.of(0, 1, 2, 3)))
@@ -102,7 +102,7 @@ class LotteryPostgresTest {
 
         for (int i = 2; i <= LotteryRules.MAX_TICKETS_PER_ROUND; i++) u.buy(round, List.of(1, 2, 3, 4 + i), "t" + i, 201);
         assertThat(u.buy(round, List.of(1, 2, 3, 4), "t6", 409).path("code").asText()).isEqualTo("TICKET_LIMIT");
-        assertThat(u.balance()).isEqualTo(500);
+        assertThat(u.balance()).isEqualTo(5 * LotteryRules.TICKET_PRICE);
         assertThat(u.status().path("current").path("myTickets").size()).isEqualTo(5);
 
         var history = u.call("GET", "/me/coin-transactions", null, null, 200).path("items");
@@ -117,7 +117,7 @@ class LotteryPostgresTest {
         var row = db.sql("SELECT id, seed FROM lottery_rounds WHERE round_no=?").param(round)
                 .query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2)}).single();
         UUID roundId = (UUID) row[0];
-        for (User u : List.of(a, b, c)) u.give(300);
+        for (User u : List.of(a, b, c)) u.give(3 * LotteryRules.TICKET_PRICE);
         a.buy(round, List.of(1, 2, 3, 4), "a1", 201);
         var bTicket = b.buy(round, List.of(1, 2, 3, 5), "b1", 201);
         c.buy(round, List.of(17, 18, 19, 20), "c1", 201);
@@ -155,7 +155,7 @@ class LotteryPostgresTest {
         // 추첨 때는 지갑에 안 들어가고, 메일은 은행에 가서 받으라고 알려 준다
         assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE reason_type='LOTTERY_PRIZE' AND reason_id=?").param(roundId).query(Long.class).single()).isZero();
         for (User u : List.of(a, b, c)) {
-            assertThat(u.balance()).isEqualTo(200);
+            assertThat(u.balance()).isEqualTo(2 * LotteryRules.TICKET_PRICE);
             long prize = db.sql("SELECT COALESCE(SUM(prize),0) FROM lottery_tickets WHERE round_id=? AND player_id=?").params(roundId, u.player).query(Long.class).single();
             var mails = db.sql("SELECT title, body, data->>'prize' FROM player_mail WHERE player_id=? AND kind='LOTTERY_RESULT' AND dedupe_key=?")
                     .params(u.player, "lotto:" + roundId).query((rs, i) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3)}).list();
@@ -170,12 +170,12 @@ class LotteryPostgresTest {
                 var got = u.call("POST", "/lottery/claims", "claim-1", null, 201);
                 assertThat(got.path("claimed").asLong()).isEqualTo(prize);
                 assertThat(u.call("POST", "/lottery/claims", "claim-1", null, 201)).isEqualTo(got);
-                assertThat(u.balance()).isEqualTo(200 + prize);
+                assertThat(u.balance()).isEqualTo(2 * LotteryRules.TICKET_PRICE + prize);
                 assertThat(u.status().path("unclaimed").path("total").asLong()).isZero();
                 assertThat(u.status().path("last").path("myTickets").get(0).path("claimed").asBoolean()).isTrue();
             }
             assertThat(u.call("POST", "/lottery/claims", "claim-2", null, 409).path("code").asText()).isEqualTo("NOTHING_TO_CLAIM");
-            assertThat(u.balance()).isEqualTo(200 + prize);
+            assertThat(u.balance()).isEqualTo(2 * LotteryRules.TICKET_PRICE + prize);
         }
         long credited = db.sql("SELECT COALESCE(SUM(amount),0) FROM coin_transactions WHERE reason_type='LOTTERY_PRIZE' AND reason_id=? AND player_id = ANY(CAST(? AS uuid[]))")
                 .params(roundId, "{" + a.player + "," + b.player + "," + c.player + "}").query(Long.class).single();
@@ -207,6 +207,6 @@ class LotteryPostgresTest {
             assertThat(statuses.stream().filter(s -> s == 201).count()).isEqualTo(LotteryRules.MAX_TICKETS_PER_ROUND);
             assertThat(statuses).allMatch(s -> s == 201 || s == 409);
         }
-        assertThat(u.balance()).isEqualTo(10_000 - 100L * LotteryRules.MAX_TICKETS_PER_ROUND);
+        assertThat(u.balance()).isEqualTo(10_000 - LotteryRules.TICKET_PRICE * LotteryRules.MAX_TICKETS_PER_ROUND);
     }
 }

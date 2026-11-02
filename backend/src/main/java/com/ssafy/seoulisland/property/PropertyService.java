@@ -414,6 +414,14 @@ public class PropertyService {
             throw new ApiProblem(400, "INVALID_PLACEMENT", "가구는 " + level.maxFurniture() + "개까지 놓을 수 있습니다.", Map.of("maxFurniture", level.maxFurniture()));
         Map<String, Integer> used = new HashMap<>();
         List<Placement> accepted = new ArrayList<>();
+        // 층 (바닥 · 벽걸이 · 천장걸이 · 받침 위): 받침 위 소품인지는 배치 전체로 정한다 — 모르는 가구는 아래 고리에서 걸러짐
+        Map<String, ItemCatalog.Item> known = new HashMap<>();
+        for (var c : catalog.all()) if (c.furnitureKind()) known.put(c.id(), c);
+        List<ItemCatalog.Placed> placed = items.stream().filter(p -> p.itemId() != null && known.containsKey(p.itemId()))
+                .map(p -> new ItemCatalog.Placed(known.get(p.itemId()), p.x(), p.z(), Math.floorMod(p.rot(), 4), p.floor())).toList();
+        Map<Placement, String> layers = new java.util.IdentityHashMap<>();
+        for (int i = 0, k = 0; i < items.size(); i++)
+            if (items.get(i).itemId() != null && known.containsKey(items.get(i).itemId())) layers.put(items.get(i), ItemCatalog.placedLayer(placed, k++));
         for (Placement it : items) {
             if (it.itemId() == null || catalog.all().stream().noneMatch(c -> c.id().equals(it.itemId()) && c.furnitureKind()))
                 throw new ApiProblem(400, "INVALID_PLACEMENT", "놓을 수 없는 물건입니다.", Map.of("itemId", String.valueOf(it.itemId())));
@@ -437,7 +445,7 @@ public class PropertyService {
             for (Placement other : accepted) {
                 if (other.floor() != it.floor()) continue;
                 var otherFurniture = catalog.item(other.itemId());
-                if (!otherFurniture.clashes(furniture)) continue; // 바닥 · 벽걸이 · 천장걸이는 서로 겹쳐도 됨 · 러그는 러그끼리도
+                if (!ItemCatalog.clashes(layers.get(other), layers.get(it))) continue; // 바닥 · 벽걸이 · 천장걸이 · 받침 위는 서로 겹쳐도 됨 · 러그는 러그끼리도
                 double ow = (other.rot() % 2 == 0 ? otherFurniture.width() : otherFurniture.depth()) / 2;
                 double od = (other.rot() % 2 == 0 ? otherFurniture.depth() : otherFurniture.width()) / 2;
                 if (overlaps(it.x(), it.z(), hw, hd, other.x() - ow, other.x() + ow, other.z() - od, other.z() + od))

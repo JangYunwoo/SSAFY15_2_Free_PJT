@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { box } from './world.js';
 import { Merger, vcMat } from './city.js';
-import { doubleDoor, shopWindow } from './shopFront.js';
+import { doubleDoor, shopWindow, SCALLOP } from './shopFront.js';
 
 export const ENTRANCE_DOOR = { w: 1.3, h: 2.1 };
 const WIN = { y: 1.45, h: 1.2, grow: 1.3 }; // 창 가운데 높이 · 높이 · 겉모습보다 키우는 배율
@@ -31,7 +31,7 @@ function awningEdge(M, { x, top, z, w, colors }) {
   for (let i = 0; i < n; i++) {
     const cx = x - w / 2 + (i + 0.5) * sw, c = colors[i % 2];
     M.box(sw, 0.1, 0.02, c, cx, top - 0.05, z, 0, 0, 0, true);
-    M.sphere(1, c, cx, top - 0.1, z, sw / 2, 0.07, 0.01);
+    M.geom(SCALLOP, c, cx, top - 0.1, z, 0, sw / 2, 0.07, 0.01); // 물결 테 (반원 판 · 겉모습 차양과 같은 모양)
   }
 }
 

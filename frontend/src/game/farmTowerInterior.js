@@ -16,6 +16,7 @@ import { signTexture } from './textures.js';
 import { plotModel, animateMarkers } from './farm.js';
 import { plotPrompt } from './farmView.js';
 import { FARM_TOWER } from './farmIsland.js';
+import { plantLavenderPots } from './farmTowerPlanters.js';
 import { LOT_SITES, LOT_W, LOT_D, LOT_GAP, TERRACE, ELEVATOR, EXIT_GATE, lotCell, indexOnFloor } from './farmTowerLayout.js';
 
 const ACCENT = '#6E9E3A', WOOD = '#8a5a32', GRASS = '#86c95f', PATH = '#e3c995', SOIL = '#a5774c', SKY = '#a9dcf5', SEA = '#5bb8e8';
@@ -97,8 +98,7 @@ export class FarmTowerInterior extends Interior {
     const f0 = LOT_SITES[0], f1 = LOT_SITES.at(-1);
     const fx = f1.x + LOT_W / 2 + LOT_GAP, fz0 = f0.z - LOT_D / 2 - LOT_GAP, fz1 = f1.z + LOT_D / 2 + LOT_GAP;
     plane(fx * 2, fz1 - fz0, PATH, 0, 0.01, (fz0 + fz1) / 2, S);                      // 흙길 (밭 사이 전체)
-    plane(3, ELEVATOR.spot.z - fz0 + 1.5, PATH, 0, 0.012, (ELEVATOR.spot.z + fz0) / 2 - 0.5, S); // 엘리베이터 앞으로 이어지는 길
-    plane(3, T.z1 - fz1 + 0.5, PATH, 0, 0.012, (T.z1 + fz1) / 2, S);                 // 남쪽 출입문 쪽 길
+    // 엘리베이터 문 앞 · 남쪽 출입문 쪽 흙 띠는 없앰 (1102: 문 앞에 끊긴 흙 띠 · 2층부터 난간 앞으로 튀어나온 흙). 출입문 쪽 길은 1층만 (groundFloor)
     // 텃밭 자리: 흙 · 낮은 나무 울타리(넘어 다닐 수 있게 충돌 없음) · 북쪽 모서리 이름표
     this.plates = new Map();
     for (const site of LOT_SITES) {
@@ -139,7 +139,8 @@ export class FarmTowerInterior extends Interior {
 
   // 1층: 잔디가 멀리까지 · 둘레 나무 · 남쪽 출입문
   groundFloor(S) {
-    const T = TERRACE;
+    const T = TERRACE, fz1 = LOT_SITES.at(-1).z + LOT_D / 2 + LOT_GAP;
+    plane(3, T.z1 - fz1 + 0.5, PATH, 0, 0.012, (T.z1 + fz1) / 2, S);                 // 남쪽 출입문 쪽 길 (출입문은 1층만)
     plane(400, 400, '#79bd55', 0, -0.02, 0, S);
     const trees = [];
     for (let i = 0; i < 28; i++) {
@@ -191,13 +192,12 @@ export class FarmTowerInterior extends Interior {
     this.spots.push({ kind: 'exit', x: g.x, z: g.z, r: 1.4, label: '밖으로 나가기' });
   }
 
-  // 2층부터: 난간 · 아래로 섬 마당과 바다
+  // 2층부터: 난간 · 아래로 섬 마당과 바다 (섬 나무는 심지 않음: 한 층 높이보다 키가 커서 꼭대기가 테라스 바닥을 뚫고 덤불처럼 보였음, 1102)
   upperFloor(S, floor) {
     const T = TERRACE, drop = (floor - 1) * FLOOR_DROP;
     plane(600, 600, SEA, 0, -drop - 6, 0, S);
     const island = new THREE.Mesh(new THREE.CylinderGeometry(70, 76, 6, 40), toonMat('#7fc45c'));
     island.position.set(0, -drop - 3.2, 20); island.receiveShadow = true; S.add(island);
-    plantTrees(S, Array.from({ length: 22 }, (_, i) => { const a = (i / 22) * Math.PI * 2; return [Math.cos(a) * 45, 20 + Math.sin(a) * 40, 1.25, -drop - 0.2]; }), { lod: true, shadow: false });
     // 난간: 기둥 + 난간대 (테라스 둘레, 엘리베이터 건물 쪽 빼고)
     const rail = (x0, z0, x1, z1) => {
       const len = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(len / 2);
@@ -209,8 +209,10 @@ export class FarmTowerInterior extends Interior {
     rail(T.x1 + 0.3, T.z0 - 0.3, T.x1 + 0.3, T.z1 + 0.3);
     rail(T.x0 - 0.3, T.z0 - 0.3, ELEVATOR.x0, T.z0 - 0.3);
     rail(ELEVATOR.x1, T.z0 - 0.3, T.x1 + 0.3, T.z0 - 0.3);
-    // 난간 안쪽 화분 줄
-    for (let x = T.x0 + 1; x <= T.x1 - 1; x += 3) { box(0.8, 0.5, 0.6, '#c98a5b', x, 0.25, T.z1 - 0.2, S); box(0.7, 0.35, 0.5, '#6fbf4a', x, 0.65, T.z1 - 0.2, S); }
+    // 난간 안쪽 화분 줄: 갈색 항아리 + 주황 라벤더 (farmTowerPlanters.js)
+    const pots = [];
+    for (let x = T.x0 + 1; x <= T.x1 - 1; x += 3) pots.push({ x, z: T.z1 - 0.2 });
+    plantLavenderPots(S, pots);
     this.rect(T.x0, T.x1, T.z1 - 0.5, T.z1 + 0.5);
   }
 

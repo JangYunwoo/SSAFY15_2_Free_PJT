@@ -2903,7 +2903,8 @@
         1.0
       ],
       "png": "furn-wood-iron-drawers",
-      "slot": "furniture"
+      "slot": "furniture",
+      "surface": 0.8
     },
     {
       "id": "wood_iron_wagon",
@@ -2924,7 +2925,8 @@
         1.0
       ],
       "png": "furn-wood-iron-wagon",
-      "slot": "furniture"
+      "slot": "furniture",
+      "surface": 0.8
     },
     {
       "id": "birch_stump_stool",
@@ -3079,7 +3081,8 @@
         1.0
       ],
       "png": "furn-white-system-kitchen",
-      "slot": "furniture"
+      "slot": "furniture",
+      "surface": 0.7
     },
     {
       "id": "white_toilet",
@@ -3116,7 +3119,8 @@
         1.0
       ],
       "png": "furn-white-office-desk",
-      "slot": "furniture"
+      "slot": "furniture",
+      "surface": 0.62
     },
     {
       "id": "wood_full_mirror",
@@ -3377,6 +3381,1408 @@
       "slot": "furniture"
     },
     {
+      "id": "yellow_crescent_lamp",
+      "kind": "furniture",
+      "name": "옐로 초승달 조명",
+      "price": 680,
+      "style": "yellow_crescent_lamp",
+      "colors": [
+        "#f6e27a",
+        "#e0c455",
+        "#f2d45a",
+        "#8a8a90"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-yellow-crescent-lamp",
+      "mount": "ceiling",
+      "slot": "furniture"
+    },
+    {
+      "id": "white_crescent_lamp",
+      "kind": "furniture",
+      "name": "화이트 초승달 조명",
+      "price": 680,
+      "style": "white_crescent_lamp",
+      "colors": [
+        "#f4f4f8",
+        "#d8dae4",
+        "#c8ccd6",
+        "#8a8a90"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-white-crescent-lamp",
+      "mount": "ceiling",
+      "slot": "furniture"
+    },
+    {
+      "id": "full_moon_lamp",
+      "kind": "furniture",
+      "name": "보름달 조명",
+      "price": 900,
+      "style": "full_moon_lamp",
+      "colors": [
+        "#f6e2a8",
+        "#e6c886",
+        "#fff4d0"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-full-moon-lamp",
+      "slot": "furniture"
+    },
+    {
+      "id": "star_garland",
+      "kind": "furniture",
+      "name": "별 가랜드",
+      "price": 320,
+      "style": "star_garland",
+      "colors": [
+        "#8a8a90",
+        "#f2d45a",
+        "#d4b23a"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-star-garland",
+      "mount": "wall",
+      "slot": "furniture"
+    },
+    {
+      "id": "dried_flower_swag",
+      "kind": "furniture",
+      "name": "드라이플라워 스웨그",
+      "price": 360,
+      "style": "dried_flower_swag",
+      "colors": [
+        "#9a8ac8",
+        "#c8b8e0",
+        "#f4f2f6",
+        "#8aa878",
+        "#6a8ab8"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-dried-flower-swag",
+      "mount": "wall",
+      "slot": "furniture"
+    },
+    {
+      "id": "bonsai_display_table",
+      "kind": "furniture",
+      "name": "분재 진열대",
+      "price": 1200,
+      "style": "bonsai_display_table",
+      "colors": [
+        "#8a6a48",
+        "#6a4e34",
+        "#2e3e6a",
+        "#f2f0ec",
+        "#8a6a48",
+        "#4e7a3a",
+        "#6e9a4a"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-bonsai-display-table",
+      "slot": "furniture"
+    },
+    {
+      "id": "pine_bonsai",
+      "kind": "furniture",
+      "name": "소나무 분재",
+      "price": 650,
+      "style": "pine_bonsai",
+      "colors": [
+        "#2e3e6a",
+        "#6a5040",
+        "#4e7a3a",
+        "#6e9a4a",
+        "#8ab84a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-pine-bonsai",
+      "slot": "furniture"
+    },
+    {
+      "id": "cherry_blossom_bonsai",
+      "kind": "furniture",
+      "name": "벚꽃 분재",
+      "price": 600,
+      "style": "cherry_blossom_bonsai",
+      "colors": [
+        "#f2f0ec",
+        "#5a4636",
+        "#f4c6d6",
+        "#e2a2b8"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-cherry-blossom-bonsai",
+      "slot": "furniture"
+    },
+    {
+      "id": "wheatgrass_pot",
+      "kind": "furniture",
+      "name": "밀싹 화분",
+      "price": 220,
+      "style": "wheatgrass_pot",
+      "colors": [
+        "#7ab84a",
+        "#5a9a36",
+        "#f2f0ec",
+        "#d98a4a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wheatgrass-pot",
+      "slot": "furniture"
+    },
+    {
+      "id": "drum_washer",
+      "kind": "furniture",
+      "name": "드럼 세탁기",
+      "price": 1300,
+      "style": "drum_washer",
+      "colors": [
+        "#f6f6f4",
+        "#dcdcd8",
+        "#b8bcc2",
+        "#3a3e48",
+        "#8a8e96"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-drum-washer",
+      "slot": "furniture"
+    },
+    {
+      "id": "shower_booth",
+      "kind": "furniture",
+      "name": "샤워 부스",
+      "price": 1500,
+      "style": "shower_booth",
+      "colors": [
+        "#e8e8ea",
+        "#dde6ea",
+        "#b8bcc2"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-shower-booth",
+      "slot": "furniture"
+    },
+    {
+      "id": "wall_shower",
+      "kind": "furniture",
+      "name": "벽걸이 샤워기",
+      "price": 380,
+      "style": "wall_shower",
+      "colors": [
+        "#6a6e76",
+        "#4a4e56"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wall-shower",
+      "mount": "wall",
+      "slot": "furniture"
+    },
+    {
+      "id": "towel_rack",
+      "kind": "furniture",
+      "name": "수건걸이",
+      "price": 300,
+      "style": "towel_rack",
+      "colors": [
+        "#6a6e76",
+        "#f6f6f4",
+        "#dce4ea"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-towel-rack",
+      "mount": "wall",
+      "slot": "furniture"
+    },
+    {
+      "id": "kitchen_wall_rail",
+      "kind": "furniture",
+      "name": "벽걸이 주방 레일",
+      "price": 420,
+      "style": "kitchen_wall_rail",
+      "colors": [
+        "#8a6a48",
+        "#c0503a",
+        "#e8a040",
+        "#2a2a2e",
+        "#b8bcc2"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-kitchen-wall-rail",
+      "mount": "wall",
+      "slot": "furniture"
+    },
+    {
+      "id": "dish_rack",
+      "kind": "furniture",
+      "name": "식기 건조대",
+      "price": 260,
+      "style": "dish_rack",
+      "colors": [
+        "#c8ccd2",
+        "#f6f6f4",
+        "#dce4ea"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-dish-rack",
+      "slot": "furniture"
+    },
+    {
+      "id": "knife_block",
+      "kind": "furniture",
+      "name": "칼 블록",
+      "price": 220,
+      "style": "knife_block",
+      "colors": [
+        "#c9a26a",
+        "#a8834e",
+        "#2a2a2e"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-knife-block",
+      "slot": "furniture"
+    },
+    {
+      "id": "spice_carousel",
+      "kind": "furniture",
+      "name": "양념 회전대",
+      "price": 240,
+      "style": "spice_carousel",
+      "colors": [
+        "#c8ccd2",
+        "#f6f6f4",
+        "#2a2a2e",
+        "#8a5a3a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-spice-carousel",
+      "slot": "furniture"
+    },
+    {
+      "id": "espresso_machine",
+      "kind": "furniture",
+      "name": "에스프레소 머신",
+      "price": 900,
+      "style": "espresso_machine",
+      "colors": [
+        "#edebe6",
+        "#b8bcc2",
+        "#2a2a2e",
+        "#f6f6f4"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-espresso-machine",
+      "slot": "furniture"
+    },
+    {
+      "id": "side_by_side_fridge",
+      "kind": "furniture",
+      "name": "양문형 냉장고",
+      "price": 1800,
+      "style": "side_by_side_fridge",
+      "colors": [
+        "#eef0f2",
+        "#d2d6da",
+        "#b8bcc2",
+        "#3a3e48"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-side-by-side-fridge",
+      "slot": "furniture"
+    },
+    {
+      "id": "gas_oven_range",
+      "kind": "furniture",
+      "name": "가스 오븐레인지",
+      "price": 1200,
+      "style": "gas_oven_range",
+      "colors": [
+        "#f4f2ec",
+        "#2a2a2e",
+        "#3a3e48",
+        "#b8bcc2"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-gas-oven-range",
+      "slot": "furniture"
+    },
+    {
+      "id": "microwave",
+      "kind": "furniture",
+      "name": "전자레인지",
+      "price": 520,
+      "style": "microwave",
+      "colors": [
+        "#f6f6f4",
+        "#2a2a2e",
+        "#8a8e96"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-microwave",
+      "slot": "furniture"
+    },
+    {
+      "id": "kitchen_scale",
+      "kind": "furniture",
+      "name": "주방 저울",
+      "price": 280,
+      "style": "kitchen_scale",
+      "colors": [
+        "#e8e0a8",
+        "#ffffff",
+        "#c0503a",
+        "#2a2a2e"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-kitchen-scale",
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_iron_side_stool",
+      "kind": "furniture",
+      "name": "원목 철제 사이드 스툴",
+      "price": 350,
+      "style": "wood_iron_side_stool",
+      "colors": [
+        "#e3c27a",
+        "#c9a35c",
+        "#1e1e22"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wood-iron-side-stool",
+      "seats": [
+        [
+          0,
+          0
+        ]
+      ],
+      "seatH": 0.4,
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_iron_low_table",
+      "kind": "furniture",
+      "name": "원목 철제 좌식 테이블",
+      "price": 800,
+      "style": "wood_iron_low_table",
+      "colors": [
+        "#e3c27a",
+        "#c9a35c",
+        "#1e1e22"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-wood-iron-low-table",
+      "slot": "furniture",
+      "surface": 0.38
+    },
+    {
+      "id": "wood_iron_tv_stand",
+      "kind": "furniture",
+      "name": "원목 철제 TV 장식장",
+      "price": 1400,
+      "style": "wood_iron_tv_stand",
+      "colors": [
+        "#e3c27a",
+        "#c9a35c",
+        "#1e1e22"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-wood-iron-tv-stand",
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_oval_low_table",
+      "kind": "furniture",
+      "name": "원목 타원 좌탁",
+      "price": 700,
+      "style": "wood_oval_low_table",
+      "colors": [
+        "#e8c88a",
+        "#c9a35c"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-wood-oval-low-table",
+      "slot": "furniture",
+      "surface": 0.35
+    },
+    {
+      "id": "wood_round_stool",
+      "kind": "furniture",
+      "name": "원목 동그라미 스툴",
+      "price": 300,
+      "style": "wood_round_stool",
+      "colors": [
+        "#e8c88a",
+        "#c9a35c"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wood-round-stool",
+      "seats": [
+        [
+          0,
+          0
+        ]
+      ],
+      "seatH": 0.4,
+      "slot": "furniture"
+    },
+    {
+      "id": "log_wall_shelf",
+      "kind": "furniture",
+      "name": "통나무 받침 벽선반",
+      "price": 850,
+      "style": "log_wall_shelf",
+      "colors": [
+        "#e3c27a",
+        "#5a4636",
+        "#2f4a6e",
+        "#4e7a5a",
+        "#b83a3a"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-log-wall-shelf",
+      "slot": "furniture"
+    },
+    {
+      "id": "white_wire_wall_shelf",
+      "kind": "furniture",
+      "name": "화이트 철망 벽선반",
+      "price": 420,
+      "style": "white_wire_wall_shelf",
+      "colors": [
+        "#f2f2f0",
+        "#8a6a48",
+        "#8a8e96",
+        "#6fa84a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-white-wire-wall-shelf",
+      "mount": "wall",
+      "slot": "furniture"
+    },
+    {
+      "id": "black_iron_mini_stand",
+      "kind": "furniture",
+      "name": "블랙 철제 미니 진열대",
+      "price": 380,
+      "style": "black_iron_mini_stand",
+      "colors": [
+        "#1e1e22",
+        "#8a6a48",
+        "#8a8e96",
+        "#6fa84a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-black-iron-mini-stand",
+      "slot": "furniture"
+    },
+    {
+      "id": "flat_tv",
+      "kind": "furniture",
+      "name": "평면 TV",
+      "price": 1100,
+      "style": "flat_tv",
+      "colors": [
+        "#1e1e22",
+        "#2a2e36",
+        "#4a5060"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-flat-tv",
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_sunbed",
+      "kind": "furniture",
+      "name": "원목 선베드",
+      "price": 1000,
+      "style": "wood_sunbed",
+      "colors": [
+        "#d9b26a",
+        "#b8924e",
+        "#f2eee6"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-wood-sunbed",
+      "slot": "furniture"
+    },
+    {
+      "id": "white_corner_sofa",
+      "kind": "furniture",
+      "name": "화이트 코너 소파",
+      "price": 650,
+      "style": "white_corner_sofa",
+      "colors": [
+        "#f6f6f4",
+        "#dadad6",
+        "#2a2a2e"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-white-corner-sofa",
+      "seats": [
+        [
+          0.06,
+          0.06
+        ]
+      ],
+      "seatH": 0.4,
+      "slot": "furniture"
+    },
+    {
+      "id": "white_single_sofa",
+      "kind": "furniture",
+      "name": "화이트 1인 소파",
+      "price": 600,
+      "style": "white_single_sofa",
+      "colors": [
+        "#f6f6f4",
+        "#dadad6",
+        "#2a2a2e"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-white-single-sofa",
+      "seats": [
+        [
+          0,
+          0.06
+        ]
+      ],
+      "seatH": 0.4,
+      "slot": "furniture"
+    },
+    {
+      "id": "white_partition",
+      "kind": "furniture",
+      "name": "화이트 파티션",
+      "price": 450,
+      "style": "white_partition",
+      "colors": [
+        "#e8e8ea",
+        "#c8ccd2"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-white-partition",
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_music_stand",
+      "kind": "furniture",
+      "name": "원목 악보대",
+      "price": 480,
+      "style": "wood_music_stand",
+      "colors": [
+        "#b86a3a",
+        "#8a4a28",
+        "#faf6ec",
+        "#3a3a3e"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wood-music-stand",
+      "slot": "furniture"
+    },
+    {
+      "id": "scattered_papers",
+      "kind": "furniture",
+      "name": "흩어진 종이",
+      "price": 120,
+      "style": "scattered_papers",
+      "colors": [
+        "#f6f6f2",
+        "#8a8e96"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-scattered-papers",
+      "flat": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "book_pile",
+      "kind": "furniture",
+      "name": "책 더미",
+      "price": 300,
+      "style": "book_pile",
+      "colors": [
+        "#b83a3a",
+        "#4e7a5a",
+        "#2f4a6e",
+        "#8a5a3a",
+        "#e8c88a",
+        "#f6f2e6"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-book-pile",
+      "slot": "furniture"
+    },
+    {
+      "id": "pet_basket_bed",
+      "kind": "furniture",
+      "name": "반려동물 바구니 침대",
+      "price": 450,
+      "style": "pet_basket_bed",
+      "colors": [
+        "#c9a26a",
+        "#a8834e",
+        "#f6f2ea",
+        "#e85a5a",
+        "#5aa8e8",
+        "#f2d45a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-pet-basket-bed",
+      "slot": "furniture"
+    },
+    {
+      "id": "cat_litter_box",
+      "kind": "furniture",
+      "name": "고양이 화장실",
+      "price": 380,
+      "style": "cat_litter_box",
+      "colors": [
+        "#f2f2f0",
+        "#9fc8e0",
+        "#e8a040"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-cat-litter-box",
+      "slot": "furniture"
+    },
+    {
+      "id": "cream_round_l_sofa",
+      "kind": "furniture",
+      "name": "크림 라운드 L자 소파",
+      "price": 2200,
+      "style": "cream_round_l_sofa",
+      "colors": [
+        "#f4eee6",
+        "#dcd2c4",
+        "#cfc4b4",
+        "#f2b4b8",
+        "#f2d29a",
+        "#ead3a4"
+      ],
+      "size": [
+        3.0,
+        2.0
+      ],
+      "png": "furn-cream-round-l-sofa",
+      "seats": [
+        [
+          -1.0,
+          -0.35
+        ],
+        [
+          0.0,
+          -0.35
+        ],
+        [
+          1.0,
+          -0.35
+        ],
+        [
+          -1.0,
+          0.6
+        ]
+      ],
+      "seatH": 0.4,
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_long_console",
+      "kind": "furniture",
+      "name": "원목 롱 콘솔",
+      "price": 1100,
+      "style": "wood_long_console",
+      "colors": [
+        "#e8c894",
+        "#c9a870",
+        "#f4dcb0"
+      ],
+      "size": [
+        3.0,
+        1.0
+      ],
+      "png": "furn-wood-long-console",
+      "surface": 0.72,
+      "slot": "furniture"
+    },
+    {
+      "id": "sheep_mood_lamp",
+      "kind": "furniture",
+      "name": "양 무드등",
+      "price": 450,
+      "style": "sheep_mood_lamp",
+      "colors": [
+        "#fbf4f0",
+        "#f2c8c4",
+        "#8a6a6a",
+        "#fff0d8"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-sheep-mood-lamp",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "reed_diffuser",
+      "kind": "furniture",
+      "name": "리드 디퓨저",
+      "price": 180,
+      "style": "reed_diffuser",
+      "colors": [
+        "#e6eef0",
+        "#8a6a48"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-reed-diffuser",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "pressed_flower_frame",
+      "kind": "furniture",
+      "name": "압화 액자",
+      "price": 320,
+      "style": "pressed_flower_frame",
+      "colors": [
+        "#c9a26a",
+        "#f6f2ea",
+        "#e8907a",
+        "#f2c860",
+        "#9ab878"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-pressed-flower-frame",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "big_leaf_plant",
+      "kind": "furniture",
+      "name": "큰 잎 화분",
+      "price": 520,
+      "style": "big_leaf_plant",
+      "colors": [
+        "#5e9a4a",
+        "#3f7a33",
+        "#f2f0ec"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-big-leaf-plant",
+      "slot": "furniture"
+    },
+    {
+      "id": "white_ceramic_lantern",
+      "kind": "furniture",
+      "name": "화이트 도자기 랜턴",
+      "price": 420,
+      "style": "white_ceramic_lantern",
+      "colors": [
+        "#f6f2ec",
+        "#dcd4c8",
+        "#ffe6a8"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-white-ceramic-lantern",
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_lantern",
+      "kind": "furniture",
+      "name": "원목 랜턴",
+      "price": 380,
+      "style": "wood_lantern",
+      "colors": [
+        "#c9a26a",
+        "#f6eedc",
+        "#ffd88a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wood-lantern",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_round_side_table",
+      "kind": "furniture",
+      "name": "원목 원형 사이드 테이블",
+      "price": 400,
+      "style": "wood_round_side_table",
+      "colors": [
+        "#e8c894",
+        "#c9a870"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wood-round-side-table",
+      "surface": 0.55,
+      "slot": "furniture"
+    },
+    {
+      "id": "sunflower_floor_cushion",
+      "kind": "furniture",
+      "name": "해바라기 방석",
+      "price": 260,
+      "style": "sunflower_floor_cushion",
+      "colors": [
+        "#f6f2e6",
+        "#f2c860",
+        "#b8863a",
+        "#6e9a4a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-sunflower-floor-cushion",
+      "seats": [
+        [
+          0,
+          0
+        ]
+      ],
+      "seatH": 0.15,
+      "slot": "furniture"
+    },
+    {
+      "id": "tea_tray_set",
+      "kind": "furniture",
+      "name": "티 트레이 세트",
+      "price": 420,
+      "style": "tea_tray_set",
+      "colors": [
+        "#d9b25a",
+        "#fbf6f2",
+        "#f2b4c0",
+        "#fbf6f2",
+        "#7a4a2e"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-tea-tray-set",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "cake_box_stack",
+      "kind": "furniture",
+      "name": "케이크 상자 더미",
+      "price": 240,
+      "style": "cake_box_stack",
+      "colors": [
+        "#c84a4a",
+        "#f2c0c8",
+        "#fbf6f2"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-cake-box-stack",
+      "slot": "furniture"
+    },
+    {
+      "id": "blanket_rattan_basket",
+      "kind": "furniture",
+      "name": "담요 라탄 바구니",
+      "price": 380,
+      "style": "blanket_rattan_basket",
+      "colors": [
+        "#c9a26a",
+        "#e8d8c8",
+        "#b8a898"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-blanket-rattan-basket",
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_louver_partition",
+      "kind": "furniture",
+      "name": "원목 루버 파티션",
+      "price": 520,
+      "style": "wood_louver_partition",
+      "colors": [
+        "#e8c0a0",
+        "#c9a07e"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wood-louver-partition",
+      "slot": "furniture"
+    },
+    {
+      "id": "pink_panel_dining_table",
+      "kind": "furniture",
+      "name": "핑크 패널 다이닝 테이블",
+      "price": 1100,
+      "style": "pink_panel_dining_table",
+      "colors": [
+        "#fbf6f2",
+        "#f2b8bc",
+        "#d9989c"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-pink-panel-dining-table",
+      "surface": 0.62,
+      "slot": "furniture"
+    },
+    {
+      "id": "pink_shell_chair",
+      "kind": "furniture",
+      "name": "핑크 셸 체어",
+      "price": 420,
+      "style": "pink_shell_chair",
+      "colors": [
+        "#f2a8ac",
+        "#d98a90",
+        "#e8c894"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-pink-shell-chair",
+      "seats": [
+        [
+          0,
+          0.05
+        ]
+      ],
+      "seatH": 0.4,
+      "slot": "furniture"
+    },
+    {
+      "id": "carrot_cake",
+      "kind": "furniture",
+      "name": "당근 케이크",
+      "price": 300,
+      "style": "carrot_cake",
+      "colors": [
+        "#f6e6c8",
+        "#fbf6ee",
+        "#f0923a",
+        "#6e9a4a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-carrot-cake",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_book_wall_shelf",
+      "kind": "furniture",
+      "name": "원목 책 벽선반",
+      "price": 560,
+      "style": "wood_book_wall_shelf",
+      "colors": [
+        "#e8c0a0",
+        "#b83a3a",
+        "#2f4a6e",
+        "#4e7a5a",
+        "#f2e6c8",
+        "#f6f2ec"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wood-book-wall-shelf",
+      "mount": "wall",
+      "slot": "furniture"
+    },
+    {
+      "id": "pink_kitchen_island",
+      "kind": "furniture",
+      "name": "핑크 키친 아일랜드",
+      "price": 1700,
+      "style": "pink_kitchen_island",
+      "colors": [
+        "#fbf6f2",
+        "#f2b8bc",
+        "#d8dcde",
+        "#d9b25a",
+        "#e04a50"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-pink-kitchen-island",
+      "surface": 0.72,
+      "slot": "furniture"
+    },
+    {
+      "id": "pink_kitchen_wagon",
+      "kind": "furniture",
+      "name": "핑크 키친 왜건",
+      "price": 650,
+      "style": "pink_kitchen_wagon",
+      "colors": [
+        "#f2b8bc",
+        "#d9989c",
+        "#e8c894",
+        "#f6eedc"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-pink-kitchen-wagon",
+      "slot": "furniture"
+    },
+    {
+      "id": "white_pink_kitchen_cabinet",
+      "kind": "furniture",
+      "name": "화이트 핑크 주방 수납장",
+      "price": 1300,
+      "style": "white_pink_kitchen_cabinet",
+      "colors": [
+        "#fbf6f2",
+        "#f2b8bc",
+        "#d9b25a"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-white-pink-kitchen-cabinet",
+      "surface": 0.72,
+      "slot": "furniture"
+    },
+    {
+      "id": "pink_rice_cooker",
+      "kind": "furniture",
+      "name": "핑크 전기밥솥",
+      "price": 380,
+      "style": "pink_rice_cooker",
+      "colors": [
+        "#fbf6f2",
+        "#f2b8bc"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-pink-rice-cooker",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "pink_electric_kettle",
+      "kind": "furniture",
+      "name": "핑크 전기 주전자",
+      "price": 260,
+      "style": "pink_electric_kettle",
+      "colors": [
+        "#e89aa8",
+        "#c97a8a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-pink-electric-kettle",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "pink_microwave",
+      "kind": "furniture",
+      "name": "핑크 전자레인지",
+      "price": 520,
+      "style": "pink_microwave",
+      "colors": [
+        "#f2b8bc",
+        "#6a5a60"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-pink-microwave",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "white_dish_shelf",
+      "kind": "furniture",
+      "name": "화이트 식기 선반",
+      "price": 600,
+      "style": "white_dish_shelf",
+      "colors": [
+        "#fbf6f2",
+        "#f6eedc",
+        "#ffffff"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-white-dish-shelf",
+      "surface": 1.1,
+      "slot": "furniture"
+    },
+    {
+      "id": "pink_gas_range",
+      "kind": "furniture",
+      "name": "핑크 가스레인지",
+      "price": 1200,
+      "style": "pink_gas_range",
+      "colors": [
+        "#f2b8bc",
+        "#e89aa8"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-pink-gas-range",
+      "slot": "furniture"
+    },
+    {
+      "id": "white_range_hood",
+      "kind": "furniture",
+      "name": "화이트 레인지 후드",
+      "price": 480,
+      "style": "white_range_hood",
+      "colors": [
+        "#fbf6f2"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-white-range-hood",
+      "mount": "wall",
+      "slot": "furniture"
+    },
+    {
+      "id": "strawberry_tart_stand",
+      "kind": "furniture",
+      "name": "딸기 타르트 스탠드",
+      "price": 340,
+      "style": "strawberry_tart_stand",
+      "colors": [
+        "#fbf6f2",
+        "#e8b870",
+        "#e04a50"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-strawberry-tart-stand",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "yellow_flower_branch_vase",
+      "kind": "furniture",
+      "name": "노란 꽃 가지 화병",
+      "price": 300,
+      "style": "yellow_flower_branch_vase",
+      "colors": [
+        "#f2c04a",
+        "#6a5040",
+        "#6e9a4a",
+        "#f6f2ec"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-yellow-flower-branch-vase",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "racing_trophy",
+      "kind": "furniture",
+      "name": "플래티넘 승급 트로피",
+      "price": 0,
+      "style": "trophy",
+      "colors": [
+        "#c8d3e0",
+        "#3b3b44"
+      ],
+      "size": [
+        0.8,
+        0.8
+      ],
+      "reward": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "racing_trophy_season",
+      "kind": "furniture",
+      "name": "시즌 다이아 트로피",
+      "price": 0,
+      "style": "trophy",
+      "colors": [
+        "#7fd3ff",
+        "#1f2a44"
+      ],
+      "size": [
+        0.8,
+        0.8
+      ],
+      "reward": true,
+      "slot": "furniture"
+    },
+    {
       "id": "sage_gingham_window",
       "kind": "furniture",
       "name": "세이지 깅엄 커튼 원목 창문",
@@ -3433,40 +4839,6 @@
       ],
       "png": "rug-white-lace",
       "mount": "rug",
-      "slot": "furniture"
-    },
-    {
-      "id": "racing_trophy",
-      "kind": "furniture",
-      "name": "플래티넘 승급 트로피",
-      "price": 0,
-      "style": "trophy",
-      "colors": [
-        "#c8d3e0",
-        "#3b3b44"
-      ],
-      "size": [
-        0.8,
-        0.8
-      ],
-      "reward": true,
-      "slot": "furniture"
-    },
-    {
-      "id": "racing_trophy_season",
-      "kind": "furniture",
-      "name": "시즌 다이아 트로피",
-      "price": 0,
-      "style": "trophy",
-      "colors": [
-        "#7fd3ff",
-        "#1f2a44"
-      ],
-      "size": [
-        0.8,
-        0.8
-      ],
-      "reward": true,
       "slot": "furniture"
     }
   ]

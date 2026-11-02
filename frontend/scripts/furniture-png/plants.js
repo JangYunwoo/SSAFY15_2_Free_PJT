@@ -178,6 +178,52 @@ function mushroom(g, x, y, s, side, CAP, STEM) {
   for (let i = 0; i < 4; i++) ellipse(g, cx + (rnd(x + i) - 0.5) * s * 1.1, cy - s * (0.2 + rnd(y + i) * 0.4), s * 0.06, s * 0.04, rgba(hex(CAP, -45), 0.5));
 }
 
+// 라탄 바구니 그림 (㉒ 라탄 바구니 · 3차 담요 라탄 바구니 같이 씀): 감아 올린 줄 타원 바구니 · 양옆 고리 손잡이
+//  RT 줄 색 · RT2 짙은 줄 · inside() = 바구니 안 (뒤 테 다음 · 몸통 앞) · front() = 앞 테 너머로 늘어진 것 (손잡이 전)
+//  테 가운데 (512, 600) · 가로 반지름 330 · 바닥 y 862
+export function drawRattanBasket(g, RT, RT2, inside, front) {
+  const RO = OUTLINE(RT), RY = 600, RX = 330, BRX = 268, BRY = 862;
+  // 안쪽 (어두운 바닥) · 뒤 테
+  g.beginPath(); g.ellipse(CX, RY, RX - 12, 88, 0, 0, TAU); g.fillStyle = vgrad(g, RY - 90, RY + 90, [[0, hex(RT2, -10)], [1, hex(RT2, -40)]]); g.fill();
+  const rim = (a0, a1) => {
+    for (const [c, w] of [[RO, 46], [RT, 34], [rgba(hex(RT, 45), 0.7), 8]]) { g.beginPath(); g.ellipse(CX, RY - (w === 8 ? 8 : 0), RX, 92, 0, a0, a1); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
+  };
+  rim(Math.PI, TAU);
+  inside?.();
+  // 몸통: 감은 줄 층 (테 아래 → 바닥)
+  const body = () => {
+    g.beginPath(); g.moveTo(CX - RX, RY);
+    g.bezierCurveTo(CX - RX + 5, 720, CX - BRX - 20, 820, CX - BRX, BRY);
+    g.ellipse(CX, BRY, BRX, 78, 0, Math.PI, 0, true);
+    g.bezierCurveTo(CX + BRX + 20, 820, CX + RX - 5, 720, CX + RX, RY);
+    g.ellipse(CX, RY, RX, 92, 0, 0, Math.PI); g.closePath();
+  };
+  body(); g.fillStyle = RT2; g.fill();
+  g.save(); body(); g.clip();
+  for (let i = 0; i < 7; i++) {
+    const t = (i + 0.6) / 7, cy = RY + 30 + t * (BRY - RY - 20), rx = RX - (RX - BRX) * t, ry = 92 - 14 * t;
+    for (const [c, w, dy] of [[hex(RT2, -15), 44, 4], [RT, 34, 0], [rgba(hex(RT, 40), 0.6), 7, -9]]) { g.beginPath(); g.ellipse(CX, cy + dy, rx + 20, ry, 0, 0.05, Math.PI - 0.05); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
+    g.strokeStyle = rgba(RT2, 0.55); g.lineWidth = 3;
+    for (let a = 0.12; a < Math.PI - 0.1; a += 0.13) {
+      const x = CX + Math.cos(a) * (rx + 20), y = cy + Math.sin(a) * ry;
+      g.beginPath(); g.moveTo(x - 6, y - 12); g.lineTo(x + 6, y + 12); g.stroke();
+    }
+  }
+  g.fillStyle = hgrad(g, CX - RX, CX + RX, [[0, 'rgba(255,255,255,0.08)'], [0.6, 'rgba(0,0,0,0)'], [1, 'rgba(40,20,0,0.28)']]); g.fillRect(0, 0, 1024, 1024);
+  g.restore();
+  body(); g.strokeStyle = RO; g.lineWidth = 6; g.lineJoin = 'round'; g.stroke();
+  rim(0, Math.PI);
+  front?.();
+  // 양옆 고리 손잡이 (꼰 줄)
+  for (const s of [-1, 1]) {
+    const pts = [[CX + s * 300, RY + 48], [CX + s * 365, 520], [CX + s * 330, 440], [CX + s * 260, 470], [CX + s * 262, RY - 60]];
+    rope(g, pts, 26, RT, RO, 6);
+    const sp = sample(pts, 10);
+    g.strokeStyle = RT2; g.lineWidth = 4; g.lineCap = 'round';
+    for (let k = 2; k < sp.length - 2; k += 3) { const [x, y] = sp[k], [nx, ny] = sp[k + 1], a = Math.atan2(ny - y, nx - x) + 0.9; g.beginPath(); g.moveTo(x - Math.cos(a) * 11, y - Math.sin(a) * 11); g.lineTo(x + Math.cos(a) * 11, y + Math.sin(a) * 11); g.stroke(); }
+  }
+}
+
 export const PLANT_PAINTERS = {
   // ⑤ 백합 플라워 스탠드: 흰 세발 받침 + 둥근 꽃다발 (백합 · 긴 잎)
   lily_flower_stand: (g) => {
@@ -373,14 +419,7 @@ export const PLANT_PAINTERS = {
   // ㉒ 라탄 바구니: 감아 올린 줄 타원 바구니 · 양옆 고리 손잡이 · 접은 흰 수건 · 둥근 잎 가지
   rattan_basket: (g) => {
     const [RT, RT2, TW, L] = ['#a87a3e', '#7e5a2a', '#f6f4ee', '#6fa84a'];
-    const RO = OUTLINE(RT), RY = 600, RX = 330, BRX = 268, BRY = 862;
-    // 안쪽 (어두운 바닥) · 뒤 테
-    g.beginPath(); g.ellipse(CX, RY, RX - 12, 88, 0, 0, TAU); g.fillStyle = vgrad(g, RY - 90, RY + 90, [[0, hex(RT2, -10)], [1, hex(RT2, -40)]]); g.fill();
-    const rim = (a0, a1) => {
-      for (const [c, w] of [[RO, 46], [RT, 34], [rgba(hex(RT, 45), 0.7), 8]]) { g.beginPath(); g.ellipse(CX, RY - (w === 8 ? 8 : 0), RX, 92, 0, a0, a1); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
-    };
-    rim(Math.PI, TAU);
-    // 뒤 잎 가지
+    // 잎 가지
     const sprig = (pts, n, sd0 = 1) => {
       rope(g, pts, 5, '#4c8536', OUTLINE('#4c8536'), 3);
       const sp = sample(pts, 10);
@@ -389,50 +428,23 @@ export const PLANT_PAINTERS = {
         roundLeaf(g, x + Math.cos(a + sd * Math.PI / 2) * 24 * sd0, y + Math.sin(a + sd * Math.PI / 2) * 24, 30, a + sd * 0.9, j % 3 === 2 ? hex(L, -15) : L, hex(L, -45));
       }
     };
-    sprig([[CX - 60, 560], [CX - 130, 470], [CX - 220, 430]], 6);
-    sprig([[CX + 90, 560], [CX + 160, 470], [CX + 250, 455]], 5);
-    // 접은 수건 (두 장 겹침 · 앞 접힌 둥근 끝)
-    const towel = (x, y, w, h) => {
-      g.beginPath(); rrect(g, x, y, w, h, 26); fillPath(g, y, y + h, TW, hex(TW, -30), mix(OUTLINE(TW), TW, 0.3), 6);
-      g.beginPath(); rrect(g, x + 12, y + 8, w - 24, h * 0.35, 14); g.fillStyle = 'rgba(255,255,255,0.7)'; g.fill();
-      g.strokeStyle = rgba(hex(TW, -45), 0.5); g.lineWidth = 3; g.beginPath(); g.moveTo(x + 20, y + h * 0.72); g.lineTo(x + w - 20, y + h * 0.72); g.stroke();
-    };
-    towel(CX - 205, 575, 390, 100);
-    towel(CX - 180, 500, 350, 96);
-    sprig([[CX + 40, 540], [CX + 80, 460], [CX + 50, 400]], 4);
-    // 몸통: 감은 줄 층 (테 아래 → 바닥)
-    const body = () => {
-      g.beginPath(); g.moveTo(CX - RX, RY);
-      g.bezierCurveTo(CX - RX + 5, 720, CX - BRX - 20, 820, CX - BRX, BRY);
-      g.ellipse(CX, BRY, BRX, 78, 0, Math.PI, 0, true);
-      g.bezierCurveTo(CX + BRX + 20, 820, CX + RX - 5, 720, CX + RX, RY);
-      g.ellipse(CX, RY, RX, 92, 0, 0, Math.PI); g.closePath();
-    };
-    body(); g.fillStyle = RT2; g.fill();
-    g.save(); body(); g.clip();
-    for (let i = 0; i < 7; i++) {
-      const t = (i + 0.6) / 7, cy = RY + 30 + t * (BRY - RY - 20), rx = RX - (RX - BRX) * t, ry = 92 - 14 * t;
-      for (const [c, w, dy] of [[hex(RT2, -15), 44, 4], [RT, 34, 0], [rgba(hex(RT, 40), 0.6), 7, -9]]) { g.beginPath(); g.ellipse(CX, cy + dy, rx + 20, ry, 0, 0.05, Math.PI - 0.05); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
-      g.strokeStyle = rgba(RT2, 0.55); g.lineWidth = 3;
-      for (let a = 0.12; a < Math.PI - 0.1; a += 0.13) {
-        const x = CX + Math.cos(a) * (rx + 20), y = cy + Math.sin(a) * ry;
-        g.beginPath(); g.moveTo(x - 6, y - 12); g.lineTo(x + 6, y + 12); g.stroke();
-      }
-    }
-    g.fillStyle = hgrad(g, CX - RX, CX + RX, [[0, 'rgba(255,255,255,0.08)'], [0.6, 'rgba(0,0,0,0)'], [1, 'rgba(40,20,0,0.28)']]); g.fillRect(0, 0, 1024, 1024);
-    g.restore();
-    body(); g.strokeStyle = RO; g.lineWidth = 6; g.lineJoin = 'round'; g.stroke();
-    rim(0, Math.PI);
-    // 앞으로 늘어진 잎 가지 (왼쪽 테 너머)
-    sprig([[CX - 150, 590], [CX - 240, 610], [CX - 285, 700]], 5);
-    // 양옆 고리 손잡이 (꼰 줄)
-    for (const s of [-1, 1]) {
-      const pts = [[CX + s * 300, RY + 48], [CX + s * 365, 520], [CX + s * 330, 440], [CX + s * 260, 470], [CX + s * 262, RY - 60]];
-      rope(g, pts, 26, RT, RO, 6);
-      const sp = sample(pts, 10);
-      g.strokeStyle = RT2; g.lineWidth = 4; g.lineCap = 'round';
-      for (let k = 2; k < sp.length - 2; k += 3) { const [x, y] = sp[k], [nx, ny] = sp[k + 1], a = Math.atan2(ny - y, nx - x) + 0.9; g.beginPath(); g.moveTo(x - Math.cos(a) * 11, y - Math.sin(a) * 11); g.lineTo(x + Math.cos(a) * 11, y + Math.sin(a) * 11); g.stroke(); }
-    }
+    drawRattanBasket(g, RT, RT2, () => {
+      // 뒤 잎 가지
+      sprig([[CX - 60, 560], [CX - 130, 470], [CX - 220, 430]], 6);
+      sprig([[CX + 90, 560], [CX + 160, 470], [CX + 250, 455]], 5);
+      // 접은 수건 (두 장 겹침 · 앞 접힌 둥근 끝)
+      const towel = (x, y, w, h) => {
+        g.beginPath(); rrect(g, x, y, w, h, 26); fillPath(g, y, y + h, TW, hex(TW, -30), mix(OUTLINE(TW), TW, 0.3), 6);
+        g.beginPath(); rrect(g, x + 12, y + 8, w - 24, h * 0.35, 14); g.fillStyle = 'rgba(255,255,255,0.7)'; g.fill();
+        g.strokeStyle = rgba(hex(TW, -45), 0.5); g.lineWidth = 3; g.beginPath(); g.moveTo(x + 20, y + h * 0.72); g.lineTo(x + w - 20, y + h * 0.72); g.stroke();
+      };
+      towel(CX - 205, 575, 390, 100);
+      towel(CX - 180, 500, 350, 96);
+      sprig([[CX + 40, 540], [CX + 80, 460], [CX + 50, 400]], 4);
+    }, () => {
+      // 앞으로 늘어진 잎 가지 (왼쪽 테 너머)
+      sprig([[CX - 150, 590], [CX - 240, 610], [CX - 285, 700]], 5);
+    });
   },
 
   // ㉔ 유리 테라리움: 검은 철틀 육각 기둥 + 뾰족 지붕 · 반투명 유리 · 흙 · 돌 · 다육 · 붉은 잎

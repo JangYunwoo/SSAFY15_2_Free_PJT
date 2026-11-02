@@ -444,9 +444,15 @@ public class CustomizationService {
     public void validateLayout(JsonNode items,Map<String,Integer> stock) {
         if(!items.isArray() || items.size()>100) throw new ApiProblem(400,"INVALID_LAYOUT","가구는 최대 100개까지 배치할 수 있습니다.");
         Map<String,Integer> used=new HashMap<>(); List<double[]> boxes=new ArrayList<>(); List<String> layers=new ArrayList<>();
-        // Built-in wardrobe and entrance must remain accessible (모든 층). 가구끼리는 같은 층(floor · wall · ceiling)만 겹침을 본다 · 러그(rug)는 러그끼리도 겹쳐 깔 수 있다.
+        // Built-in wardrobe and entrance must remain accessible (모든 층). 가구끼리는 같은 층(floor · wall · ceiling · 받침 위 top)만 겹침을 본다 · 러그(rug)는 러그끼리도 겹쳐 깔 수 있다.
         boxes.add(new double[]{-4.25,-2.75,-3.6,-2.7}); boxes.add(new double[]{-0.9,0.9,2.5,3.6}); layers.add("*"); layers.add("*");
+        // 받침 위 소품인지는 배치 전체로 정한다 (놓는 순서와 상관없음) · 모르는 가구는 아래 고리에서 걸러짐
+        Map<String,com.ssafy.seoulisland.shop.ItemCatalog.Item> known=new HashMap<>(); for(var c:shapes.all()) if(c.furnitureKind()) known.put(c.id(),c);
+        List<com.ssafy.seoulisland.shop.ItemCatalog.Placed> placed=new ArrayList<>(); List<Integer> at=new ArrayList<>();
+        for(var h:items) { var k=known.get(h.path("itemId").asText()); at.add(k==null?-1:placed.size()); if(k!=null) placed.add(new com.ssafy.seoulisland.shop.ItemCatalog.Placed(k,h.path("x").asDouble(),h.path("z").asDouble(),Math.floorMod(h.path("rot").asInt(),4),0)); }
+        int n=0;
         for(var h:items) {
+            int idx=at.get(n++);
             String id=h.path("itemId").asText(); var item=catalog.item(id);
             if(!item.path("kind").asText().equals("furniture") || used.merge(id,1,Integer::sum)>stock.getOrDefault(id,0)) throw new ApiProblem(422,"NOT_OWNED","보유 수량보다 많이 배치할 수 없습니다.");
             if(!h.path("x").isNumber() || !h.path("z").isNumber() || !h.path("rot").isIntegralNumber()) throw new ApiProblem(400,"INVALID_LAYOUT","위치와 방향이 올바르지 않습니다.");
@@ -455,9 +461,9 @@ public class CustomizationService {
             double w=item.path("size").path(rot%2==0?0:1).asDouble()/2,d=item.path("size").path(rot%2==0?1:0).asDouble()/2;
             double[] b={x-w,x+w,z-d,z+d};
             if(b[0]<-4.6||b[1]>4.6||b[2]<-3.6||b[3]>3.6) throw new ApiProblem(422,"OUTSIDE_ROOM","가구가 방 밖으로 나갑니다.");
-            String layer=item.path("mount").asText("floor");
+            String layer=idx<0?item.path("mount").asText("floor"):com.ssafy.seoulisland.shop.ItemCatalog.placedLayer(placed,idx);
             if(shapes.item(id).wallGap(x,z,rot,4.6,3.6)>com.ssafy.seoulisland.shop.ItemCatalog.Item.WALL_REACH+1e-6) throw new ApiProblem(422,"NOT_ON_WALL","벽걸이 가구는 벽에 붙여 걸어 주세요.");
-            for(int i=0;i<boxes.size();i++) { var other=boxes.get(i); if((layers.get(i).equals("*")||layers.get(i).equals(layer)&&!layer.equals("rug"))&&b[0]<other[1]-0.001&&b[1]>other[0]+0.001&&b[2]<other[3]-0.001&&b[3]>other[2]+0.001) throw new ApiProblem(422,"FURNITURE_OVERLAP","가구가 겹치거나 출입구를 막습니다."); }
+            for(int i=0;i<boxes.size();i++) { var other=boxes.get(i); if((layers.get(i).equals("*")||com.ssafy.seoulisland.shop.ItemCatalog.clashes(layers.get(i),layer))&&b[0]<other[1]-0.001&&b[1]>other[0]+0.001&&b[2]<other[3]-0.001&&b[3]>other[2]+0.001) throw new ApiProblem(422,"FURNITURE_OVERLAP","가구가 겹치거나 출입구를 막습니다."); }
             boxes.add(b); layers.add(layer);
         }
     }

@@ -78,6 +78,11 @@ public class StoryProgressionService {
             new WalkingCheckpoint("WALKING_WORLDCUP", -47, -32, 8, "서울월드컵경기장 · 은평 체크포인트까지 직접 달려가 주세요.", "worldcup"),
             new WalkingCheckpoint("WALKING_NORTH_GREEN", 1, -48, 8, "강북 남쪽 녹지(경복궁 북쪽 잔디) 체크포인트까지 직접 달려가 주세요.", "gyeongbok"),
             new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 57.6, -86.3, 6, "부릉부릉 자동차 매장 길음점 결승점까지 직접 달려가 주세요.", "car-dealer"));
+    /**
+     * 두 발 레이스 원 가장자리 여유: 프런트는 노란 큰 원(반경 r)에 발이 닿는 순간 체크인을 부르는데
+     * 서버 위치는 0.1초 단위로 늦게 오므로, 원에 막 들어온 순간도 통과로 보도록 서버만 조금 넓게 본다.
+     */
+    static final double WALKING_EDGE_SLACK = 3;
     /** 예전 · 지금 두 발 레이스 체크포인트 코드 (다시 시작할 때 지우는 대상) */
     static final List<String> WALKING_CODES = List.of("WALKING_START", "WALKING_WORLDCUP", "WALKING_EUNPYEONG", "WALKING_GYEONGBOK",
             "WALKING_GYEONGDONG", "WALKING_ROSEPARK", "WALKING_GWANGJIN", "WALKING_SEONGSU", "WALKING_YONGSAN", "WALKING_MAPO",
@@ -330,6 +335,7 @@ public class StoryProgressionService {
     /**
      * 장내기능시험 합격 신고 → 면허 발급 (메인 스토리 GET_DRIVING_LICENSE 단계면 그 단계도 완료).
      * 서버 확인: 내 판 · OPEN · 최소 시간 · 유효 시간 · 지금 시험장 마당 안 · 직접 운전 중. 걸린 판은 REJECTED 로 남기고 오류로 답한다.
+     * 이 프로세스가 지금 위치를 모르면(섬 소켓이 다른 프로세스 · 다시 붙는 중) 판은 OPEN 으로 두고 details.retry=island_position 으로 답한다.
      */
     @Transactional(noRollbackFor = ApiV1Exception.class)
     public void passLicenseTest(UUID playerId, UUID attemptId) {
@@ -342,6 +348,10 @@ public class StoryProgressionService {
         if ("PASSED".equals(a.status())) return; // 응답을 못 받고 다시 보낸 합격 신고
         if (!"OPEN".equals(a.status())) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "이미 끝난 시험이에요. 출발선에서 다시 시작해 주세요.");
         double[] at = positions.outdoorPositionOf(playerId);
+        // 이 프로세스가 지금 위치를 모름 (배포 전환 직후: REST 는 새 색, 섬 소켓은 아직 옛 색 · 잠깐 끊겨 다시 붙는 중).
+        // "코스 밖" 이 아니라 "모름" 이다 → 판은 OPEN 그대로 두고, 화면이 섬에 다시 붙은 뒤 같은 판으로 다시 신고한다.
+        if (at == null && a.elapsed() <= LICENSE_TEST_TTL_SECONDS)
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION, "섬 연결을 확인하고 있어요. 잠시 뒤 다시 채점할게요.", "retry", "island_position");
         String reason = a.elapsed() > LICENSE_TEST_TTL_SECONDS ? "expired"
                 : a.elapsed() < LICENSE_TEST_MIN_SECONDS ? "too_fast"
                 : !inLicenseYard(at) ? "away"
@@ -432,7 +442,7 @@ public class StoryProgressionService {
                 resetWalkingChallenge(playerId);
                 return;
             }
-            requireNear(playerId, checkpoint.x(), checkpoint.z(), checkpoint.radius(), checkpoint.message());
+            requireNear(playerId, checkpoint.x(), checkpoint.z(), checkpoint.radius() + WALKING_EDGE_SLACK, checkpoint.message());
             if ("COMPLETE_WALKING_CHALLENGE".equals(checkpoint.code())) {
                 completeStep(playerId, 3, checkpoint.code(), Map.of("finish", checkpoint.place()));
                 setStepIf(playerId, 3, "WALKING_CHALLENGE", "GET_DRIVING_LICENSE");

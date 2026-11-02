@@ -12,7 +12,7 @@ import { box } from './world.js';
 import { toonMat, basic, blobShadow } from './toon.js';
 import { plankTexture, signTexture } from './textures.js';
 import { makeFurniture, ghostOf } from './furniture.js';
-import { wallGap, seatsOf, WALL_REACH, RUG } from './furnitureMount.js';
+import { wallGap, seatsOf, surfaceUnder, WALL_REACH, RUG } from './furnitureMount.js';
 import { ITEMS } from '../data/catalog.js';
 import { layoutError } from './placementRules.js';
 import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
@@ -88,7 +88,7 @@ export const SHOP_INFO = {
     title: '동글스울 은행', floor: '#ece3d0', wall: '#fffaf0', accent: '#3b4a6b', panel: 'bank',
     front: { door: '#3b4a6b', trim: '#efe6d2', glass: '#e6f6ff' },
     keeper: { name: '창구 직원 금비', tag: '#3B4A6B', look: npcLook({ shirt: '#3b4a6b', pants: '#3b3b44', hair: '#2b1d14', skin: '#ffdcbf', hairStyle: 'bob' }) },
-    lines: ['어서 오세요, 동글스울 은행이에요.\n오늘은 어떤 일로 오셨어요?', '로또는 1~20 중 번호 4개를 고르면 돼요. 한 장에 100냥이에요.\n매일 오후 5시에 추첨해요. 산 사람이 있으면 1등이 꼭 나와요!\n당첨금은 여기 창구에서 받아 가세요.'],
+    lines: ['어서 오세요, 동글스울 은행이에요.\n오늘은 어떤 일로 오셨어요?', '로또는 1~20 중 번호 4개를 고르면 돼요. 한 장에 500냥이에요.\n매일 오후 5시에 추첨해요. 산 사람이 있으면 1등이 꼭 나와요!\n당첨금은 여기 창구에서 받아 가세요.'],
   },
   casino: { title: '크림슨 카지노', panel: null },
   home: { title: '내 집', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3', panel: null, front: FRONTS.home },
@@ -462,11 +462,17 @@ export class Interior {
     this.furnRoot.clear();
     this.furn = this.layout.map((h, i) => {
       const it = ITEMS[h.itemId]; if (!it) return null;
+      const on = this.surfaceOf(it, h); // 테이블 · 선반 위 소품: 받침 윗면 높이에
       // 러그는 나중에 깐 것(배치 순서)이 조금 위 — 겹쳐 깐 러그끼리 깜빡이지 않게
-      const g = makeFurniture(it); this.placeModel(g, it, h.x, h.z, h.rot || 0, h.floor, it.mount === RUG ? i * 0.002 : 0);
+      const g = makeFurniture(it); this.placeModel(g, it, h.x, h.z, h.rot || 0, h.floor, on ? on.it.surface : it.mount === RUG ? i * 0.002 : 0);
       this.furnRoot.add(g);
-      return { h, g, it };
+      return { h, g, it, on };
     }).filter(Boolean);
+  }
+  // 소품 h 를 받치는 가구 (같은 층 · 칸이 받침 칸 안에 다 들어감 · furnitureMount.surfaceUnder) 또는 null
+  surfaceOf(it, h, layout = this.layout) {
+    const floor = h.floor || 0;
+    return surfaceUnder(it, h.x, h.z, h.rot || 0, layout.filter((o) => o !== h && (o.floor || 0) === floor), (id) => ITEMS[id]);
   }
   // 가구 모형 놓기: 칸 가운데 · 방향 · 벽걸이는 등 뒤 벽까지 밀어 붙임 (반 칸 격자라 저장 자리는 벽에서 조금 떨어짐)
   placeModel(g, it, x, z, rot, floor = 0, y = 0) {
@@ -484,7 +490,7 @@ export class Interior {
   }
   furnColliders() {
     if (this.kind !== 'home') return [];
-    return this.furn.filter((f) => !f.it.flat && !f.it.mount).map(({ h, it }) => {
+    return this.furn.filter((f) => !f.it.flat && !f.it.mount && !f.on).map(({ h, it }) => { // 받침 위 소품은 받침 가구가 막음
       const [w, d] = it.size || [1, 1], rot = (h.rot || 0) % 2, hw = (rot ? d : w) / 2 * 0.9, hd = (rot ? w : d) / 2 * 0.9, x = h.x + this.floorX(h.floor);
       return { x0: x - hw, x1: x + hw, z0: h.z - hd, z1: h.z + hd };
     });
@@ -734,7 +740,8 @@ export class Interior {
       const gx = this.editMode && this.propertyId ? this.placing.x + this.ox : THREE.MathUtils.clamp(Math.round((p.x + Math.sin(this.yaw) * 1.4) * 2) / 2, this.ox - this.halfX + 0.5, this.ox + this.halfX - 0.5);
       const gz = this.editMode && this.propertyId ? this.placing.z : THREE.MathUtils.clamp(Math.round((p.z + Math.cos(this.yaw) * 1.4) * 2) / 2, -this.halfZ + 0.5, this.halfZ - 0.6);
       if (!(this.editMode && this.propertyId)) { this.placing.x = gx - this.ox; this.placing.z = gz; } // 기존 내 집: 캐릭터 앞 칸
-      this.placeModel(g, this.placing.it, gx - this.ox, gz, this.placing.rot, this.floor, 0.02 + Math.sin(t * 5) * 0.03);
+      const on = this.surfaceOf(this.placing.it, { x: gx - this.ox, z: gz, rot: this.placing.rot, floor: this.floor }); // 테이블 위로 옮기면 윗면에 떠 보임
+      this.placeModel(g, this.placing.it, gx - this.ox, gz, this.placing.rot, this.floor, (on ? on.it.surface : 0) + 0.02 + Math.sin(t * 5) * 0.03);
     }
     // 카메라: 방 앞 위에서, 플레이어를 살짝 따라감
     //  거울 보기: 앞에서 가까이. 판이 덮지 않는 빈 곳 가운데에 얼굴(또는 온몸)이 빈 곳의 65% 크기로 오게

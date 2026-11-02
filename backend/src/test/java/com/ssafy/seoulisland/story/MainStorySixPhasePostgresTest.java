@@ -587,7 +587,10 @@ class MainStorySixPhasePostgresTest {
 
         positions.put(playerId, 1, -10.5);
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("중랑장미공원");
-        positions.put(playerId, route.get(0).x() + 7, route.get(0).z()); // 원 안 어디든
+        // 큰 원 가장자리를 막 넘은 순간 (서버 위치가 조금 늦어도) 통과 · 여유보다 더 멀면 안 됨
+        positions.put(playerId, route.get(0).x() + route.get(0).radius() + StoryProgressionService.WALKING_EDGE_SLACK + 0.5, route.get(0).z());
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("중랑장미공원");
+        positions.put(playerId, route.get(0).x() + route.get(0).radius() + 2, route.get(0).z());
         positions.putDriving(playerId, true);
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("자동차에서 내린 뒤");
         positions.putDriving(playerId, false);
@@ -783,6 +786,23 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("SELECT status FROM driving_license_tests WHERE id=?", String.class, first.attemptId())).isEqualTo("ABANDONED");
         jdbc.update("UPDATE driving_license_tests SET started_at=now()-interval '70 seconds' WHERE id=?", second.attemptId());
         positions.putDriving(playerId, true);
+        // 코스 밖에서 끝냄 (위치를 아는데 마당 밖) → 그 판은 불합격
+        var outside = progression.startLicenseTest(playerId);
+        jdbc.update("UPDATE driving_license_tests SET started_at=now()-interval '70 seconds' WHERE id=?", outside.attemptId());
+        positions.put(playerId, 80, -94.5);
+        assertThatThrownBy(() -> progression.passLicenseTest(playerId, outside.attemptId())).hasMessageContaining("코스 안에서");
+        assertThat(jdbc.queryForObject("SELECT reject_reason FROM driving_license_tests WHERE id=?", String.class, outside.attemptId())).isEqualTo("away");
+        // 배포 전환 직후처럼 이 프로세스가 위치를 모름 → "코스 밖" 이 아니라 다시 신고하라는 답 · 판은 OPEN 그대로
+        positions.put(playerId, 47.5, -99);
+        second = progression.startLicenseTest(playerId);
+        var finished = second;
+        jdbc.update("UPDATE driving_license_tests SET started_at=now()-interval '100 seconds' WHERE id=?", finished.attemptId());
+        positions.clear(playerId);
+        assertThatThrownBy(() -> progression.passLicenseTest(playerId, finished.attemptId()))
+                .isInstanceOfSatisfying(com.ssafy.seoulisland.global.error.ApiV1Exception.class,
+                        e -> assertThat(e.details()).containsEntry("retry", "island_position"));
+        assertThat(jdbc.queryForObject("SELECT status FROM driving_license_tests WHERE id=?", String.class, finished.attemptId())).isEqualTo("OPEN");
+        // 섬에 다시 붙어 종료선 바로 뒤 위치가 오면 같은 판으로 합격
         positions.put(playerId, 43.4, -94.5);
         progression.passLicenseTest(playerId, second.attemptId());
         progression.passLicenseTest(playerId, second.attemptId()); // 응답을 못 받고 다시 보낸 신고

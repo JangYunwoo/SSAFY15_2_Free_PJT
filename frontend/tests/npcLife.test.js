@@ -156,7 +156,7 @@ test('NpcLife: people · spots that come with the plan are handed over (resident
   assert.ok(l.spots['cheonggye.shops']);
 });
 
-test('residentDef: look · name tag from the minigame host, words from server data (defaults when missing) · [할래 · 이야기하기 · 다음에]', () => {
+test('residentDef: look · name tag from the minigame host, words from server data (defaults when missing) · [나도 해볼래! · 다음에 할래]', () => {
   const host = { name: '레미', tag: '#9B5DE5', look: { type: 'cat' }, lines: ['홍대 코인노래방!'] };
   const d = residentDef('karaoke', host, { name: '레미', ui: { open: '어서 와, 레미야!', queue: '기다려 줘냥 (대기 {n}번째)' } });
   assert.equal(d.code, 'karaoke');
@@ -165,7 +165,8 @@ test('residentDef: look · name tag from the minigame host, words from server da
   assert.equal(d.queue(3), '기다려 줘냥 (대기 3번째)');
   assert.equal(d.guest, UI_DEFAULT.guest);
   assert.equal(HOST_CHOICES.length, HOST_KEYS.length);
-  assert.equal(choiceKey(HOST_KEYS, 1), 'talk');
+  assert.deepEqual(HOST_CHOICES, ['나도 해볼래!', '다음에 할래']);
+  assert.equal(choiceKey(HOST_KEYS, 1), 'no');
   assert.equal(choiceKey(null, 0), 'yes');
   assert.equal(choiceKey(null, 1), 'no');
   // 서버 주민 데이터의 화면 문구는 섬 안의 말 (금칙어 0)

@@ -484,6 +484,22 @@ class PropertyPostgresTest {
         u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","hanging_terrarium","x",-4.1,"z",0,"rot",1))),200);
     }
 
+    // 올려놓기: 소품(양 무드등)은 받침(롱 콘솔) 칸 안이면 받침과 겹쳐도 됨 · 놓는 순서 상관없음 · 같은 받침 위 소품끼리는 안 됨 · 걸치면 바닥 가구라 콘솔과 겹침
+    @Test void tabletop_items_sit_on_surfaces_and_only_collide_with_each_other() throws Exception {
+        User u=new User(); u.coins(5000);
+        UUID space=UUID.fromString(u.buy(parcel(1000),"top-home",201).path("spaceId").asText());
+        u.call("POST","/me/customization/purchases","top-console",Map.of("itemId","wood_long_console","count",1),200);
+        u.call("POST","/me/customization/purchases","top-lamps",Map.of("itemId","sheep_mood_lamp","count",2),200);
+        String path="/spaces/"+space+"/placements";
+        var console3=Map.of("itemId","wood_long_console","x",0,"z",-3.1,"rot",0); // 칸 -1.5..1.5 × -3.6..-2.6
+        var lamp=Map.of("itemId","sheep_mood_lamp","x",0,"z",-3.1,"rot",0);
+        assertThat(u.call("PUT",path,null,Map.of("layoutVersion",0,"items",List.of(lamp,console3)),200).path("items").size()).isEqualTo(2);
+        assertThat(u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(console3,lamp,lamp)),400).path("code").asText()).isEqualTo("INVALID_PLACEMENT");
+        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(console3,Map.of("itemId","sheep_mood_lamp","x",1.5,"z",-3.1,"rot",0))),400);
+        assertThat(u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(console3,lamp,Map.of("itemId","sheep_mood_lamp","x",1,"z",-3.1,"rot",0))),200)
+                .path("items").size()).isEqualTo(3);
+    }
+
     @Test void purchased_furniture_is_paid_once_and_shared_between_owned_homes() throws Exception {
         User u=new User(); u.coins(5000);
         UUID first=UUID.fromString(u.buy(parcel(1000),"first-home",201).path("spaceId").asText());
