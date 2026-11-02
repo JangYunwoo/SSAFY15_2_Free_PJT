@@ -2487,16 +2487,31 @@ body:has(#garage) #phoneBtn { display: none; }
 #npcBook { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: min(520px, calc(var(--hud-height, 100vh) - 160px)); display: flex; flex-direction: column; gap: 10px; pointer-events: auto; z-index: 6; }
 #npcBook h2 { margin: 0; font-size: 22px; font-weight: var(--weight); }
 .npc-book-sum { margin: 0; font-size: 13px; color: var(--sub); }
+/*  카드 (2026-11-02 가독성 정리): 흰 카드 · 이름 옆 친밀도 배지 · 진한 막대 바탕 · 경력 칩 · 둥근 행동 버튼 (길 안내만 주황) */
+.quest-list.npc-book li.npc-card { background: #fff; border: var(--edge); gap: 9px; padding: 12px 14px; }
 .npc-card-top { display: flex; align-items: center; gap: 10px; }
-.npc-card-top .portrait { flex: none; border-radius: 50%; background: var(--panel); }
-.npc-card-face { flex: none; width: 44px; height: 44px; display: grid; place-items: center; font-size: 26px; border-radius: 50%; background: var(--panel); }
-.npc-card-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.npc-card-who b { font-weight: var(--weight); font-size: 17px; }
-.npc-card-who small { font-size: 13px; color: var(--sub); }
-.npc-card-bond { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-.npc-card-bond small { color: var(--sub); font-size: 12px; }
-.npc-card-facts { align-self: flex-start; padding-left: 0; }
-.npc-card-ask { font-size: 13px; color: var(--sub); }
+.npc-card-top .portrait { flex: none; border-radius: 50%; background: var(--chip); }
+.npc-card-face { flex: none; width: 44px; height: 44px; display: grid; place-items: center; font-size: 26px; border-radius: 50%; background: var(--chip); }
+.npc-card-who { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.npc-card-who b { font-weight: var(--weight); font-size: 18px; }
+.npc-card-who small { font-family: 'Gowun Dodum', var(--font); font-size: 12.5px; color: var(--sub); }
+.npc-bond-badge { flex: none; align-self: flex-start; font-size: 12px; padding: 3px 9px; border-radius: 999px; background: #EFE6D2; color: var(--fg); white-space: nowrap; }
+.npc-bond-badge.known { background: #FFE3B3; }
+.npc-bond-badge.friend { background: #D9F1E1; color: #2f7a4b; }
+.npc-bond-badge.close { background: #FFD9E0; color: #b23a55; }
+.npc-card-bond { display: flex; align-items: center; gap: 8px; }
+.npc-card-bond .quest-progress { flex: 1; background: #EADFC6; }
+.npc-card-bond small { flex: none; color: var(--sub); font-size: 12px; }
+.npc-card-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.npc-chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--chip); color: var(--fg); }
+.npc-card-note { font-size: 13px; color: var(--fg); background: var(--chip); border-radius: 10px; padding: 5px 9px; }
+.npc-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.npc-act { font: inherit; font-size: 13px; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--chip); color: var(--fg); cursor: pointer; pointer-events: auto; }
+.npc-act.primary { background: var(--accent); color: var(--accentFg); }
+.npc-act:hover { filter: brightness(.96); }
+.npc-act[aria-disabled="true"], .npc-act:disabled { opacity: .6; }
+.npc-card-away { font-size: 12.5px; color: var(--sub); }
+.npc-card-facts { margin-left: auto; font: inherit; font-size: 12.5px; color: var(--sub); background: none; border: 0; padding: 4px 2px; cursor: pointer; pointer-events: auto; }
 .npc-facts li span { text-align: left; }
 .npc-facts li b { font-weight: var(--weight); margin-right: 4px; }
 /* 🎨 내 화면에서만 주민 꾸미기 (설계 npc-life-companion 14-3) */
