@@ -892,22 +892,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      */
     ChatReply rest(PlayerPrincipal me, String npcCode, String player, String message, NpcIntent.Result intent, NpcState.Snapshot now,
             String request) {
-        String pending = null; // 아직 안 물어본 중요한 일 (10단계: 다음 만남에 "시험은 어땠어?")
-        try {
-            NpcMemoryStore.Memory memory = memories.load(me.playerId(), npcCode);
-            if (!memory.facts().isEmpty()) {
-                now = now.with("memo", "has_memory");
-                String kind = NpcLifeEvents.pending(memory.facts());
-                // 같은 만남(30분 안)에 방금 들은 일을 되묻지 않는다
-                if (kind != null && memory.lastTalkedAt() != null
-                        && memory.lastTalkedAt().isBefore(clock.instant().minus(NpcMemoryStore.SAME_MEETING))) {
-                    pending = kind;
-                    now = now.with("memo", kind);
-                }
-            }
-        } catch (RuntimeException e) {
-            log.warn("NPC 기억 읽기 실패 npc={}: {}", npcCode, e.getMessage()); // 기억 없이 대답한다
-        }
+        Memo memo = memo(me.playerId(), npcCode, now);
+        now = memo.now();
+        String pending = memo.pending(); // 아직 안 물어본 중요한 일 (10단계: 다음 만남에 "시험은 어땠어?")
         NpcLifeEvents.Event life = NpcIntent.LIFE_EVENT.equals(intent.intent()) ? NpcLifeEvents.detect(NpcIntent.normalize(message)) : null;
         if (life != null) {
             now = now.with("event", life.kind()); // life_event 노트의 그 일 변형 ("시험이라고? 잘 볼 거야")
@@ -940,6 +927,91 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         String key = NpcNotes.voiceKey(pick.variant(), text);
         return reply.withNote(pick.variant()).rest(key == null ? null : npcCode + "/" + key);
+    }
+
+    /** 기억으로 정해지는 노트 조건: now 에 memo 태그를 더한 것 · 아직 안 물어본 중요한 일 (없으면 null) */
+    record Memo(NpcState.Snapshot now, String pending) {
+    }
+
+    /** 이 플레이어에 대한 기억이 있으면 {@code memo: has_memory}, 아직 안 물어본 중요한 일이 있으면 {@code memo: exam} 같은 그 일 (설계 14-2 10단계) */
+    Memo memo(UUID player, String npcCode, NpcState.Snapshot now) {
+        try {
+            NpcMemoryStore.Memory memory = memories.load(player, npcCode);
+            if (!memory.facts().isEmpty()) {
+                now = now.with("memo", "has_memory");
+                String kind = NpcLifeEvents.pending(memory.facts());
+                // 같은 만남(30분 안)에 방금 들은 일을 되묻지 않는다
+                if (kind != null && memory.lastTalkedAt() != null
+                        && memory.lastTalkedAt().isBefore(clock.instant().minus(NpcMemoryStore.SAME_MEETING))) {
+                    return new Memo(now.with("memo", kind), kind);
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("NPC 기억 읽기 실패 npc={}: {}", npcCode, e.getMessage()); // 기억 없이 대답한다
+        }
+        return new Memo(now, null);
+    }
+
+    /** 먼저 말 걸기 대답. speech 가 비면 말하지 않음 (시간 제한 · 6인방 아님 · 노트 없음) · voice 는 미리 만든 목소리 파일 키 (컨트롤러가 주소로 바꿈) */
+    public record GreetReply(String npcCode, String speech, String emotion, String voice) {
+        static GreetReply quiet(String npcCode) {
+            return new GreetReply(npcCode, "", "neutral", null);
+        }
+
+        GreetReply withVoice(String url) {
+            return new GreetReply(npcCode, speech, emotion, url);
+        }
+    }
+
+    /** 같은 주민이 같은 플레이어에게 다시 먼저 말 걸기까지 (설계 npc-play-friends 1) */
+    static final Duration GREET_SAME = Duration.ofMinutes(3);
+    /** 한 플레이어가 어느 주민에게든 먼저 말 걸림을 받는 간격 (여럿이 모인 곳에서 줄줄이 말 걸지 않게) */
+    static final Duration GREET_ANY = Duration.ofMinutes(1);
+    /** "주민:플레이어" · "*:플레이어" → 마지막으로 먼저 말 건 때 */
+    private final Map<String, Instant> greeted = new ConcurrentHashMap<>();
+
+    /**
+     * 6인방이 지나가는 플레이어에게 먼저 말 걸기 (설계 npc-play-friends 1). GPU 를 안 쓰고 노트 {@code greet} 에서 고른다 —
+     * 호감 단계(new · known · friend · close) · 지금 하는 일 · 기억(시험 어땠어?)에 맞는 변형. 자주 불려도 GPU · 대화 자리를 안 쓴다.
+     * 건 말은 서버 대화 기록에 주민 줄로 남겨, 이어서 말하면 그 말에 이어진다. 친밀도는 바꾸지 않는다 (대화를 해야 오른다)
+     */
+    public GreetReply greet(PlayerPrincipal me, String npcCode) {
+        if (!props.enabled() || !NpcBondStore.SIX.contains(npcCode)) {
+            return GreetReply.quiet(npcCode);
+        }
+        Instant at = clock.instant();
+        String one = npcCode + ":" + me.playerId(), any = "*:" + me.playerId();
+        Instant lastOne = greeted.get(one), lastAny = greeted.get(any);
+        if ((lastOne != null && at.isBefore(lastOne.plus(GREET_SAME))) || (lastAny != null && at.isBefore(lastAny.plus(GREET_ANY)))) {
+            return GreetReply.quiet(npcCode);
+        }
+        if (greeted.size() > 20_000) {
+            greeted.clear(); // 오래 켜 둔 서버에서 끝없이 늘지 않게 (시간 제한만 잠깐 풀린다)
+        }
+        Memo memo = memo(me.playerId(), npcCode, state.now(npcCode).with("bond", bond(me.playerId(), npcCode, List.of(), 0)));
+        NpcState.Snapshot now = memo.now();
+        if ("sleep".equals(now.tag("doing"))) {
+            return GreetReply.quiet(npcCode); // 자는 주민은 먼저 말 걸지 않는다 (말을 걸면 대화로 깨운다)
+        }
+        NpcNotes.Pick pick = NpcNotes.line(npcCode, "greet", recentOf(me, npcCode), now.tags());
+        if (pick == null) {
+            return GreetReply.quiet(npcCode);
+        }
+        greeted.put(one, at);
+        greeted.put(any, at);
+        used(me, npcCode, pick.variant());
+        String text = fill(pick.reply().text(), clean(me.nickname()), now, null);
+        if (memo.pending() != null && pick.reply().when() != null && pick.reply().when().getOrDefault("memo", List.of()).contains(memo.pending())) {
+            try {
+                memories.remember(me.playerId(), npcCode, NpcLifeEvents.asked(memo.pending())); // 물어봤으니 다음엔 또 안 묻는다
+            } catch (RuntimeException e) {
+                log.warn("NPC 기억 저장 실패 npc={}: {}", npcCode, e.getMessage());
+            }
+        }
+        heard(me.playerId(), npcCode, null, text);
+        remember(me.playerId(), npcCode, text);
+        String key = NpcNotes.voiceKey(pick.variant(), text);
+        return new GreetReply(npcCode, text, emotion(pick.reply().emotion()), key == null ? null : npcCode + "/" + key);
     }
 
     /**

@@ -273,6 +273,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       meetSpeaker.browserSay(text, npcVoiceOf(def));
     },
     bonds: () => (npcMember() ? npcApi.bonds() : null), name: () => (npcMember() ? S.name || '' : ''), // 친구 이상이면 지나가며 내 이름을 부름 (설계 9장)
+    // 6인방이 먼저 말 걸기 (설계 npc-play-friends 1): 회원 · 대화창 닫힘 · 놀이 밖일 때 서버가 기억 · 호감에 맞춰 고른 말을 말풍선 + 목소리로
+    greet: (code) => {
+      const def = llmNpcs.get(code)?.def;
+      if (!def?.voice || !npcMember() || dialog || mode !== 'world' || personalStoryNpc(code)) return null;
+      return npcApi.greet(code).then((r) => {
+        if (r?.speech && voiceOn() && !dialog) {
+          if (r.voice) void meetSpeaker.sayFile(r.voice, r.speech, npcVoiceOf(def));
+          else meetSpeaker.browserSay(r.speech, npcVoiceOf(def));
+        }
+        return r;
+      });
+    },
   });
   const spotCache = new Map();
   const npcLife = new NpcLife({
