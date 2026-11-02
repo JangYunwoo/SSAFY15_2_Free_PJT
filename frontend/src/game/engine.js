@@ -1038,7 +1038,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!housing.active && interior.kind === 'home') return null;
     return interiorPlace();
   }
-  // 벤치·의자에 앉기 (가까이 가서 E): 플레이어에게 가까운 빈 자리 · 벤치 앞 (테이블 의자는 테이블 중심) 을 봄 · 움직이거나 E·Space 로 일어남
+  // 벤치·의자에 앉기 (가까이 가서 E): 플레이어에게 가까운 빈 자리 · 벤치 앞 (테이블 의자는 테이블 중심) 을 봄 · 움직이거나 E로 일어남
   //  saved: 앉기 전 서 있던 자리 (일어서면 먼저 그리로) · away: 바깥 방향 (테이블 반대쪽 · 벤치 앞)
   function sitOnBench(it) {
     if (car.driving || taxi.riding || ride.riding) return;
@@ -1380,17 +1380,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 🎵 Shift+M 배경음악 켜기 · 끄기 (M 은 지도 · 음악 버튼에 포커스가 있어도 됨)
     if (e.code === 'KeyM' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) toggleMusic(); return; }
     if (mode === 'world' && firstTut?.phase === 'cutscene' && !firstTut.confirm
-      && ['KeyE', 'Enter', 'Space'].includes(e.code) && !/^(BUTTON|SUMMARY)$/.test(e.target.tagName)) {
+      && ['KeyE', 'Enter'].includes(e.code) && !/^(BUTTON|SUMMARY)$/.test(e.target.tagName)) {
       e.preventDefault();
       if (!e.repeat) advanceFirstTutorial();
       return;
     }
     // The on-screen E prompt is a button too; keep its keyboard shortcut usable
     // after it has received focus from a mouse or touch interaction.
+    if (e.code === 'Space' && e.target.id === 'prompt' && (mode === 'interior' || dialog || firstTut?.phase === 'cutscene')) {
+      e.preventDefault(); return; // 포커스가 남아 있어도 버튼의 기본 클릭으로 상호작용하지 않는다.
+    }
     if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape' && !hudInput
       && !(e.target.id === 'prompt' && e.code === 'KeyE')
       && !(mode==='construction' && (MOVE_KEYS.includes(e.code)||e.code==='KeyE'))) return;
-    // 🎬 첫 튜토리얼: Esc = 건너뛰기 확인, E/Enter/Space = 컷신 대화 진행
+    // 🎬 첫 튜토리얼: Esc = 건너뛰기 확인, E/Enter = 컷신 대화 진행
     if (mode === 'world' && firstTut && !dialog) {
       const s = ui.get(), panel = s.mapBig || s.phone || s.bag || s.questLog || s.shop;
       if (e.code === 'Escape' && !e.repeat && (firstTut.phase === 'cutscene' || firstTut.confirm || !panel)) { e.preventDefault(); if (firstTut.confirm) api.firstTutorialCancelSkip(); else api.firstTutorialSkip(); return; }
@@ -1458,7 +1461,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'KeyP' && !e.repeat && !dialog && !interior?.placing && !ui.get().propertyEditing) { api.openPhone(); return; }
       if (interior?.placing) {
         if (e.code === 'KeyR' && !e.repeat) { interior.rotatePlacing(); sfx.click(); }
-        else if (['KeyE', 'Enter', 'Space'].includes(e.code) && !e.repeat) placeHere();
+        else if (['KeyE', 'Enter'].includes(e.code) && !e.repeat) placeHere();
         else if (e.code === 'Escape') { interior.cancelPlacing(); ui.set({ placing: null }); }
         return;
       }
@@ -1471,12 +1474,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'KeyC' && !e.repeat && !dialog) { toggleRoomView(); return; }
       if (e.code === 'KeyR' && !e.repeat && !dialog && insideNearest?.kind === 'farmPlot' && !tierLocked('FARMING') && farm.switchSeed(insideNearest)) return; // 빈 칸: 씨앗 바꾸기
       if (e.code === 'Enter' && !e.repeat && !dialog) { e.preventDefault(); openChat(); return; }
-      if ((e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') && !e.repeat) { if (dialog) interact(); else interactInside(); }
+      if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { if (dialog) interact(); else interactInside(); }
       if (e.code === 'Escape' && dialog) closeDialog();
       return;
     }
     if (mode === 'world' && tour) {
-      if (['Escape', 'KeyE', 'Enter', 'Space'].includes(e.code) && !e.repeat) { e.preventDefault(); tour.skip(); }
+      if (['Escape', 'KeyE', 'Enter'].includes(e.code) && !e.repeat) { e.preventDefault(); tour.skip(); }
     } else if (mode === 'world' && ui.get().authExpired) {
       if (e.code === 'Escape') ui.set({ authExpired: false }); // 로그인 풀림 안내: Esc = 나중에
     } else if (mode === 'world' && ui.get().shop) {
@@ -1511,7 +1514,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (e.code === 'KeyY' && !e.repeat) { ride.answer(true); return; }
         if (e.code === 'KeyN' && !e.repeat) { ride.answer(false); return; }
       }
-      if (e.code === 'Space' && !e.repeat) { if (dialog) interact(); else if (seated) standUp(); else if (!taxi.riding && !car.driving && !ride.riding) jump(); }
+      if (e.code === 'Space' && !e.repeat && !dialog && !seated && !taxi.riding && !car.driving && !ride.riding) jump();
       if (e.code === 'Enter' && !e.repeat && !dialog) { e.preventDefault(); openChat(); }
       else if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) interact();
       if (e.code === 'KeyR' && !e.repeat && !dialog && ride.riding && mode === 'world') { ride.swap(); return; } // 🔑 동승 중 R: 운전 바꿔 달라고 하기 · 넘겨준 주인은 돌려받기 (14번 T2)
@@ -1595,7 +1598,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const line = dialog.lines[dialog.i];
     const last = dialog.i === dialog.lines.length - 1 && dialog.shown >= line.length;
     const advanceHint = dialog.shown < line.length || dialog.i < dialog.lines.length - 1
-      ? (coarsePointer() ? '화면을 눌러 계속' : '클릭 또는 E·Space로 계속') : null;
+      ? (coarsePointer() ? '화면을 눌러 계속' : '클릭 또는 E로 계속') : null;
     ui.set({ dialog: { name: dialog.name, sub: dialog.sub || '', look: dialog.lookCode || null, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), advanceHint, ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choices || dialog.choice?.choices, keys: dialog.keys || null, npc: npcButtons(dialog, last),
       talk: !!dialog.talk && !dialog.personalStory && (last || dialog.thinking), thinking: !!dialog.thinking, heard: dialog.heard || '',
       listening: !!dialog.listening, mic: !!dialog.talk && !dialog.personalStory && micSupported() && save.member && save.authenticated, voice: voiceOn(),
@@ -2254,7 +2257,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const top = el.floors[0].floor;
     if (e.code === 'ArrowUp' || e.code === 'ArrowRight') ui.set({ elevator: { ...el, sel: Math.min(top, el.sel + 1) } });
     else if (e.code === 'ArrowDown' || e.code === 'ArrowLeft') ui.set({ elevator: { ...el, sel: Math.max(1, el.sel - 1) } });
-    else if (e.code === 'Enter' || e.code === 'KeyE' || e.code === 'Space') pickFloor(el.sel);
+    else if (e.code === 'Enter' || e.code === 'KeyE') pickFloor(el.sel);
     else if (e.code === 'Escape') { sfx.click(); closeElevator(); }
   }
   function openShopPanel(kind, options = {}) {
@@ -2306,11 +2309,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     tryRoom?.dispose(); tryRoom = null;
     ui.set({ tryRoom: null });
   }
-  // 놓아 보기 키: R 돌리기 · E/Enter/Space 놓기 · Esc 놓는 중 그만 · Delete 방에서 빼기 (WASD 는 keys 로 update 가 받음)
+  // 놓아 보기 키: R 돌리기 · E/Enter 놓기 · Esc 놓는 중 그만 · Delete 방에서 빼기 (WASD 는 keys 로 update 가 받음)
   function tryRoomKey(e) {
     if (!tryRoom?.placing || e.repeat) return false;
     if (e.code === 'KeyR') { tryRoom.rotate(); sfx.click(); }
-    else if (['KeyE', 'Enter', 'Space'].includes(e.code)) {
+    else if (['KeyE', 'Enter'].includes(e.code)) {
       e.preventDefault();
       void tryRoom.confirm().then((err) => { if (err) { sfx.miss(); toast(err); } else sfx.step(); syncTryRoom(); });
       return true;
