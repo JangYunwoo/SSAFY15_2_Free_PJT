@@ -84,6 +84,28 @@ function mushroom(a, y, s, R, cap, stem, parent) {
   gill.rotation.copy(c.rotation);
 }
 
+// 라탄 바구니 몸 (㉒ 라탄 바구니 · 3차 담요 라탄 바구니 같이 씀): 가로로 긴 타원 바구니 (테 0.3) · 감아 올린 줄 · 양쪽 고리 손잡이 (0.42)
+//  RT 줄 색 · RT2 짙은 줄 · 안쪽 색
+export function rattanBasketBody(g, RT, RT2) {
+  const bk = new THREE.Group(); bk.scale.x = 1.32; g.add(bk); // 가로로 긴 타원
+  const prof = [[0, 0.01], [0.22, 0.01], [0.25, 0.06], [0.28, 0.29], [0.26, 0.29], [0.235, 0.06], [0, 0.04]];
+  bk.add(new THREE.Mesh(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 32), dbl(RT2)));
+  // 감아 올린 굵은 줄 (층마다 색 번갈아)
+  for (let i = 0; i < 6; i++) {
+    const y = 0.04 + i * 0.047, r = 0.235 + (y - 0.04) / 0.25 * 0.045;
+    const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.026, 6, 36), toonMat(i % 2 ? RT2 : RT)); m.rotation.x = Math.PI / 2; m.position.y = y; bk.add(m);
+  }
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.03, 8, 36), toonMat(RT)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.3; bk.add(rim);
+  // 양쪽 고리 손잡이 (꼰 줄: 두 가닥)
+  for (const sx of [-1, 1]) {
+    const hg = new THREE.Group(); hg.position.set(sx * 0.35, 0.29, 0); hg.rotation.z = -sx * 0.3; g.add(hg);
+    for (const [c, rr, ry] of [[RT, 0.026, 0], [RT2, 0.014, 0.2]]) {
+      const h = new THREE.Mesh(new THREE.TorusGeometry(0.12, rr, 6, 18, Math.PI), toonMat(c));
+      h.rotation.y = Math.PI / 2; h.rotation.x = ry; h.position.x = ry ? sx * 0.01 : 0; hg.add(h);
+    }
+  }
+}
+
 export const PLANT_MODELS = {
   // ⑤ 백합 플라워 스탠드: 흰 세발 받침 (0.55) 위 백합 · 잎 꽃다발 · 높이 ≈ 1.42
   lily_flower_stand: (g) => {
@@ -242,23 +264,7 @@ export const PLANT_MODELS = {
   // ㉒ 라탄 바구니: 타원 바구니 (0.3) · 양쪽 고리 손잡이 (0.42) · 접은 수건 · 초록 잎 가지
   rattan_basket: (g) => {
     const [RT, RT2, TW, L] = ['#a87a3e', '#7e5a2a', '#f6f4ee', '#6fa84a'];
-    const bk = new THREE.Group(); bk.scale.x = 1.32; g.add(bk); // 가로로 긴 타원
-    const prof = [[0, 0.01], [0.22, 0.01], [0.25, 0.06], [0.28, 0.29], [0.26, 0.29], [0.235, 0.06], [0, 0.04]];
-    bk.add(new THREE.Mesh(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 32), dbl(RT2)));
-    // 감아 올린 굵은 줄 (층마다 색 번갈아)
-    for (let i = 0; i < 6; i++) {
-      const y = 0.04 + i * 0.047, r = 0.235 + (y - 0.04) / 0.25 * 0.045;
-      const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.026, 6, 36), toonMat(i % 2 ? RT2 : RT)); m.rotation.x = Math.PI / 2; m.position.y = y; bk.add(m);
-    }
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.03, 8, 36), toonMat(RT)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.3; bk.add(rim);
-    // 양쪽 고리 손잡이 (꼰 줄: 두 가닥)
-    for (const sx of [-1, 1]) {
-      const hg = new THREE.Group(); hg.position.set(sx * 0.35, 0.29, 0); hg.rotation.z = -sx * 0.3; g.add(hg);
-      for (const [c, rr, ry] of [[RT, 0.026, 0], [RT2, 0.014, 0.2]]) {
-        const h = new THREE.Mesh(new THREE.TorusGeometry(0.12, rr, 6, 18, Math.PI), toonMat(c));
-        h.rotation.y = Math.PI / 2; h.rotation.x = ry; h.position.x = ry ? sx * 0.01 : 0; hg.add(h);
-      }
-    }
+    rattanBasketBody(g, RT, RT2);
     // 접은 수건 두 장 (가운데 · 살짝 비뚤게)
     const tw = new THREE.Group(); tw.rotation.y = -0.12; g.add(tw);
     box(0.4, 0.07, 0.26, TW, 0.02, 0.27, 0, tw);

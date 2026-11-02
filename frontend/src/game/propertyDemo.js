@@ -1,6 +1,6 @@
 // MVP 5 집 목록과 가구 배치 판정. 거래·소유권은 서버를 기준으로 한다.
 import { ITEMS, shopItemsOf } from '../data/catalog.js';
-import { layerOf, wallError } from './furnitureMount.js';
+import { placedLayer, wallError } from './furnitureMount.js';
 export const DEMO_PROPERTIES = [
   { id: 'sunny', name: '북촌 햇살집', price: 1200, description: '따뜻한 목재 바닥의 작은 집', icon: '🏡', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3' },
   { id: 'garden', name: '북촌 정원집', price: 1900, description: '민트색 벽과 밝은 바닥의 집', icon: '🏠', floor: '#d9d4b3', wall: '#eaffed', accent: '#7fcb98' },
@@ -60,9 +60,11 @@ export function placementError(itemId, x, z, rot, layout = [], centerLimits = nu
     ax0 < bx1 - 0.05 && ax1 > bx0 + 0.05 && az0 < bz1 - 0.05 && az1 > bz0 + 0.05;
   const wall = wallError(item, x, z, rot, centerLimits?.floor || FLOOR_LIMITS); if (wall) return wall;
   for (const b of centerLimits?.blocks || BASE_BLOCKS) if (overlaps(x - hw, x + hw, z - hd, z + hd, b.x0, b.x1, b.z0, b.z1)) return b.why;
+  // 층: 바닥 · 벽걸이 · 천장걸이 · 받침 위(소품이 테이블 칸 안에 다 들어감) — 서로 다른 층은 겹쳐도 됨 · 놓인 소품의 층도 새 가구까지 넣고 다시 봄
+  const self = { itemId, x, z, rot }, layer = placedLayer(item, x, z, rot, layout, furniture);
   for (const placed of layout) {
     const other = furniture(placed.itemId);
-    if (!other || layerOf(other) !== layerOf(item)) continue; // 바닥 · 벽걸이 · 천장걸이는 서로 겹쳐도 됨
+    if (!other || placedLayer(other, placed.x, placed.z, placed.rot, [...layout.filter((o) => o !== placed), self], furniture) !== layer) continue;
     const [ow, od] = other.size;
     const ohw = (placed.rot % 2 ? od : ow) / 2;
     const ohd = (placed.rot % 2 ? ow : od) / 2;

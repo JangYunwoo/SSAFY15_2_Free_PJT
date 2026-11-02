@@ -2,8 +2,10 @@
 //  --only id,id   : 그 가구만 (shared/items.json id)
 //  --models <폴더> : 3D 모형 사진도 <폴더>/<id>.png 로 (옆에 실내 주민 키 1.7 · 앉는 가구는 앉은 주민)
 //  --no-png        : 그림 PNG 는 건너뜀 (모형 사진만)
-//  --room <폴더>   : 25종을 내 집(3단계)에 놓은 미리보기 room-front.png · room-top.png · 원본 비교 시트 compare.png (--photo <원본 사진>)
-//  실행: node scripts/paint-furniture-pngs.mjs [--only cream_sofa] [--models ../docs/furniture/models]  (Playwright 가 없으면 PLAYWRIGHT_MODULE 로 경로 지정)
+//  --room <폴더>   : 가구를 내 집(3단계)에 놓은 미리보기 room-front.png · room-top.png · 원본 비교 시트 compare.png (--photo <원본 사진>)
+//  --set 2 · 3     : --room 에 2차 40종 (+ 사진에 같이 있던 1차 6종) · 3차 29종 · 없으면 1차 25종
+//  모형 사진 · 미리보기 · 비교 시트는 게임이 쓰지 않음 → 저장소 밖 폴더에 두고 커밋하지 않음 (참고 사진도)
+//  실행: node scripts/paint-furniture-pngs.mjs [--only cream_sofa] [--models <저장소 밖 폴더>]  (Playwright 가 없으면 PLAYWRIGHT_MODULE 로 경로 지정)
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -17,6 +19,7 @@ const only = arg('--only')?.split(',');
 const modelDir = arg('--models') ? path.resolve(process.cwd(), arg('--models')) : null;
 const roomDir = arg('--room') ? path.resolve(process.cwd(), arg('--room')) : null;
 const photo = arg('--photo');
+const set = Number(arg('--set') || 1);
 
 const server = await createServer({ root, logLevel: 'error', server: { port: 5193, strictPort: false, hmr: false } }); // hmr 끔: 그리는 중 다른 파일이 바뀌어도 페이지가 새로 고쳐지지 않게
 await server.listen();
@@ -53,16 +56,16 @@ try {
     await mkdir(roomDir, { recursive: true });
     await page.goto(`${base}scripts/furniture-png/room.html`);
     await page.waitForFunction(() => window.roomReady, null, { timeout: 60000 });
-    const check = await page.evaluate(() => window.checkLayout());
+    const check = await page.evaluate((k) => window.checkLayout(k), set);
     if (check.errs.length || check.missing.length) console.error('배치 확인:', JSON.stringify(check));
     for (const view of ['front', 'top']) {
-      const url = await page.evaluate((v) => window.shootRoom(1600, 1000, v), view);
+      const url = await page.evaluate(([v, k]) => window.shootRoom(1600, 1000, v, k), [view, set]);
       await writeFile(path.join(roomDir, `room-${view}.png`), Buffer.from(url.split(',')[1], 'base64'));
       console.log('room', view);
     }
     if (photo) {
       const src = `data:image/png;base64,${(await readFile(photo)).toString('base64')}`;
-      const url = await page.evaluate((p) => window.sheet(p), src);
+      const url = await page.evaluate(([p, k]) => window.sheet(p, k), [src, set]);
       await writeFile(path.join(roomDir, 'compare.png'), Buffer.from(url.split(',')[1], 'base64'));
       console.log('compare sheet');
     }
