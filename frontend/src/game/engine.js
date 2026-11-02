@@ -3264,6 +3264,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const em = !work && !moving && !airborne && !devDoze && !seated && !car.driving && !ride.riding && !taxi.riding && !seaFishing.active ? emoteNow(myEmote, performance.now()) : null;
     if (!em) myEmote = null;
     avatar.animate(dt, t, { moving, run: running, fast: coffeeSpeed(coffeeUntil, performance.now()), air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: em?.id === 'wave', fidget: !devDoze && !em });
+    if (seaFishing.active) seaFishing.setNight(dayNight.sample(gameMinutes / 60).night); // 밤엔 찌 케미가 형광
     seaFishing.update(dt, t);
     const inCar = mode === 'world' && (car.driving || ride.riding);
     const sw = avatar.seatPose(dt, (!!seated && !seated.lie) || inCar); // 누울 땐 다리를 굽히지 않음
@@ -3296,6 +3297,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     cam.target.lerp(_camGoal.set(player.position.x, player.position.y + PERSON, player.position.z), 1 - Math.exp(-dt * 6));
     if (dressing) { cam.fpT = 0; placeWardrobeCamera(dt, ui.get().shop.zoom); }
     else { wardrobeCam.on = false; placeCamera(dt); }
+    const fishShow = seaFishing.showcaseView(); // 낚은 물고기 보여 주기: 카메라가 물고기 둘레를 반 바퀴 (Space 건너뛰기)
+    if (fishShow && !dressing) { camera.position.set(fishShow.pos.x, fishShow.pos.y, fishShow.pos.z); camera.lookAt(fishShow.look.x, fishShow.look.y, fishShow.look.z); }
     avatar.hideHeadNear(camera.position, cam.fpT >= 0.5); // 1인칭: 머리만 숨기고 몸·손은 보임 (이름표는 syncOthers 에서 숨김)
 
     nearest = null;
