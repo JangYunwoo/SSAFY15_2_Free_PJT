@@ -7,9 +7,15 @@
 import * as THREE from 'three';
 import { rbox, toonMat } from './toon.js';
 import { canvasTexture, FONT } from './textures.js';
+import { bloom, flowerPot, PETAL, ROUND, LEAF, LEAF_DK, rng } from './flowerKit.js';
 
 const WOOD = '#c98a50', WOOD_DK = '#9a6236', CREAM = '#fff8ec', IRON = '#55504a';
 const FLOWERS = ['#ff8fa3', '#ffd166', '#ffffff', '#ff6b6b', '#c3a6ff'];
+// 차양 물결 테 한 칸: 위가 곧고 아래가 둥근 반원 판 (두께 1 · 가운데 기준 · 아래로 반지름 1)
+export const SCALLOP = (() => {
+  const sh = new THREE.Shape(); sh.moveTo(-1, 0); sh.absarc(0, 0, 1, Math.PI, Math.PI * 2, false); sh.lineTo(-1, 0);
+  return new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, -0.5).toNonIndexed();
+})();
 
 // ---------- 텍스처 ----------
 const stripeCache = {};
@@ -91,7 +97,7 @@ export function awning(M, add, { x = 0, top, zWall, w, depth = 0.7, slope = 0.38
   const aw = new THREE.Mesh(rbox(w, 0.06, depth), toonMat({ map: stripeTex(colors[0], colors[1]) }));
   aw.position.set(x, top - (depth / 2) * Math.sin(slope), zWall + (depth / 2) * Math.cos(slope)); aw.rotation.x = slope; add(aw);
   const ey = top - depth * Math.sin(slope), ez = zWall + depth * Math.cos(slope), n = Math.max(3, Math.round(w / 0.24));
-  for (let i = 0; i < n; i++) M.sphere(1, colors[i % 2], x - w / 2 + (i + 0.5) * (w / n), ey - 0.03, ez, w / n / 2, 0.09, 0.03);
+  for (let i = 0; i < n; i++) M.geom(SCALLOP, colors[i % 2], x - w / 2 + (i + 0.5) * (w / n), ey + 0.01, ez, 0, w / n / 2, 0.1, 0.03); // 물결 테 (반원 판)
   for (const sx of [-1, 1]) M.box(0.04, 0.04, depth, IRON, x + sx * (w / 2 - 0.04), top - (depth / 2) * Math.sin(slope) - 0.05, zWall + (depth / 2) * Math.cos(slope), 0, slope); // 받침살
 }
 
@@ -125,8 +131,14 @@ export function shopWindow(M, { x, y, z, w = 1.2, h = 1.0, frame = CREAM, glass 
     else M.box(0.24, 0.2, 0.16, c, ix, y - h / 2 + 0.17, iz);
   });
   if (flowers) {
-    M.box(w + 0.1, 0.18, 0.24, WOOD, x, y - h / 2 - 0.14, z + 0.16);
-    for (let i = 0; i < 5; i++) M.sphere(0.075, FLOWERS[(i + Math.round(x * 3)) % FLOWERS.length], x - w / 2 + 0.15 + i * ((w - 0.3) / 4), y - h / 2 + 0.0, z + 0.17);
+    // 창턱 꽃 상자: 나무 상자 · 위 테 · 흙 + 광화문광장과 같은 꽃 (튤립 · 코스모스 · 아네모네 · 장미) · 앞으로 늘어진 잎
+    const by = y - h / 2 - 0.14, top = by + 0.09;
+    M.box(w + 0.1, 0.18, 0.24, WOOD, x, by, z + 0.16);
+    M.box(w + 0.14, 0.035, 0.28, WOOD_DK, x, top, z + 0.16);
+    M.box(w, 0.02, 0.18, '#6b4a33', x, top + 0.01, z + 0.16);
+    const seed = Math.round(Math.abs(x) * 7 + 3);
+    flowerPot(M, { x0: x - w / 2 + 0.06, x1: x + w / 2 - 0.06, z0: z + 0.09, z1: z + 0.23, y: top + 0.02, n: 8, k: 0.66, seed, kinds: ['tulip', 'cosmos', 'anemone', 'rose'] });
+    trailingLeaves(M, { x0: x - w / 2, x1: x + w / 2, y: top, z: z + 0.29, seed });
   }
 }
 
@@ -160,13 +172,25 @@ export function wateringCan(M, { x, z, col = '#4f8f6a' }) {
   M.cyl(0.13, 0.15, 0.26, col, x, 0.13, z, 12);
   M.box(0.05, 0.05, 0.32, col, x + 0.16, 0.22, z, 0, 0, -0.6);
   M.box(0.2, 0.04, 0.04, col, x - 0.02, 0.33, z);
-  for (const [dx, dz, c] of [[-0.05, -0.05, '#ff6b6b'], [0.05, 0, '#ff8fa3'], [-0.02, 0.06, '#ff6b6b']]) { M.box(0.02, 0.3, 0.02, '#5aa452', x + dx, 0.36, z + dz); M.sphere(0.055, c, x + dx, 0.53, z + dz, 1, 1.3, 1); }
+  M.cyl(0.11, 0.11, 0.02, '#6b4a33', x, 0.255, z, 12); // 흙
+  // 물뿌리개에 꽂은 빨강 · 분홍 튤립 셋 (광화문광장 튤립과 같은 꽃잎 컵)
+  const r = rng(Math.round(Math.abs(x * 13 + z * 7)) + 5);
+  for (const [dx, dz] of [[-0.05, -0.04], [0.05, 0.0], [-0.02, 0.06]]) bloom(M, 'tulip', x + dx, z + dz, 0.9, r, 0.25, 0.85);
 }
 export function planterBox(M, { x, z, w = 0.9, col = WOOD }) {
   M.box(w, 0.32, 0.36, col, x, 0.16, z);
   M.box(w + 0.04, 0.05, 0.4, WOOD_DK, x, 0.33, z);
-  for (let i = 0; i < 6; i++) M.sphere(0.08, FLOWERS[i % FLOWERS.length], x - w / 2 + 0.12 + i * ((w - 0.24) / 5), 0.42, z + (i % 2 ? 0.06 : -0.06));
-  for (let i = 0; i < 4; i++) M.sphere(0.09, '#6fb04f', x - w / 2 + 0.2 + i * ((w - 0.4) / 3), 0.36, z, 1, 0.7, 1);
+  M.box(w - 0.08, 0.02, 0.28, '#6b4a33', x, 0.35, z); // 흙
+  flowerPot(M, { x0: x - w / 2 + 0.06, x1: x + w / 2 - 0.06, z0: z - 0.13, z1: z + 0.13, y: 0.36, n: 6, k: 0.8, seed: Math.round(Math.abs(x * 11)) + 2, kinds: ['tulip', 'cosmos', 'anemone', 'rose'] });
+  trailingLeaves(M, { x0: x - w / 2, x1: x + w / 2, y: 0.35, z: z + 0.2, seed: 4 });
+}
+// 상자 앞 가장자리로 늘어진 둥근 잎 (꽃 상자 · 화분 앞면이 밋밋하지 않게)
+function trailingLeaves(M, { x0, x1, y, z, seed = 1 }) {
+  const r = rng(seed);
+  for (let x = x0 + 0.05; x < x1 - 0.02; x += 0.08) {
+    const len = 0.045 + r() * 0.03, a = -Math.PI / 2 + (r() - 0.5) * 0.8;
+    M.geom(ROUND, r() < 0.5 ? LEAF : LEAF_DK, x + Math.cos(a) * len * 0.6, y - 0.02 + Math.sin(a) * len * 0.6, z + r() * 0.01, -a, len, 0.012, len * 0.6, Math.PI / 2 - 0.25);
+  }
 }
 export function gumball(M, { x, z, col = '#ff6b6b' }) {
   M.cyl(0.05, 0.08, 0.55, col, x, 0.28, z, 10);
@@ -192,13 +216,27 @@ export function lantern(M, { x, y, z }) {
   M.box(0.16, 0.06, 0.16, IRON, x, y + 0.16, z);
   M.pane(0.11, 0.18, 0.11, '#fff1c8', x, y, z);
 }
-// 처마 따라 늘어진 덩굴 (잎 덩어리 + 군데군데 작은 꽃)
+// 처마 따라 늘어진 덩굴: 줄기 마디마다 벽을 보고 난 잎 몇 장 (공 대신 납작한 잎) + 군데군데 다섯 장 꽃잎 분홍 꽃
 export function vines(M, { x0, x1, y, z, drop = 0.6 }) {
+  const r = rng(Math.round((x1 - x0) * 10) + 1);
   for (let x = x0; x <= x1; x += 0.22) {
     const len = 0.15 + Math.abs(Math.sin(x * 4.1)) * drop;
-    for (let t = 0; t <= len; t += 0.11) M.sphere(0.07, (t * 10 + x) % 0.7 < 0.35 ? '#5a9e48' : '#6fb04f', x + Math.sin(t * 9) * 0.03, y - t, z, 1, 0.8, 0.6);
-    if (Math.sin(x * 7.3) > 0.6) M.sphere(0.045, '#ff8fa3', x, y - len, z + 0.03);
+    for (let t = 0; t <= len; t += 0.09) ivyNode(M, x + Math.sin(t * 9) * 0.03, y - t, z, r, (t * 10 + x) % 0.7 < 0.35);
+    if (Math.sin(x * 7.3) > 0.6) wallFlower(M, x, y - len, z + 0.03, '#ff8fa3', r);
   }
+}
+// 담쟁이 마디 하나: 벽에 붙어 앞(+z)을 보는 둥근 잎 3장 (방향 · 크기 · 색을 조금씩 다르게 · 잎 끝이 아래로)
+export function ivyNode(M, x, y, z, r, dark = false) {
+  for (let i = 0; i < 3; i++) {
+    const a = -Math.PI / 2 + (i - 1) * 1.1 + (r() - 0.5) * 0.6, len = 0.055 + r() * 0.025;
+    M.geom(ROUND, (i + (dark ? 1 : 0)) % 2 ? LEAF : LEAF_DK, x + Math.cos(a) * len * 0.7, y + Math.sin(a) * len * 0.7, z + r() * 0.02, -a, len, 0.012, len * 0.62, Math.PI / 2 + (r() - 0.5) * 0.4);
+  }
+}
+// 벽에 핀 작은 꽃: 앞을 보는 둥근 꽃잎 다섯 장 + 노란 가운데
+function wallFlower(M, x, y, z, c, r) {
+  const a0 = r();
+  for (let i = 0; i < 5; i++) { const a = a0 + (i / 5) * Math.PI * 2; M.geom(ROUND, c, x + Math.cos(a) * 0.024, y + Math.sin(a) * 0.024, z, -a, 0.026, 0.008, 0.018, Math.PI / 2); }
+  M.geom(ROUND, '#ffd166', x, y, z + 0.008, 0, 0.012, 0.008, 0.012, Math.PI / 2);
 }
 
 // ---------- 성수동 붉은 벽돌 창고 (카페거리 · 옷가게가 같은 색·부품을 씀) ----------
@@ -246,7 +284,15 @@ export function shopFront(M, add, o) {
   const rise = metalRoof(M, { w, d, y: top, col: o.roof, seam: o.seam ?? o.trim, gable: o.wall });
   if (o.sign) archSign(add, o.sign.text, { w: o.sign.w ?? Math.min(2.8, w * 0.62), h: o.sign.h ?? 1.0, y: top - 0.05, z: front + 0.32, bg: o.sign.bg, fg: o.sign.fg, rim: o.sign.rim, deco: o.sign.deco });
   if (o.bunting !== false) bunting(M, { x0: -w / 2 + 0.1, x1: w / 2 - 0.1, y: top - 0.12, z: front + 0.12 });
-  if (o.vines) { vines(M, { x0: -w / 2, x1: w / 2, y: top - 0.02, z: front + 0.14 }); for (const sx of [-1, 1]) for (let y = base + 0.3; y < top; y += 0.14) M.sphere(0.075, y % 0.28 < 0.14 ? '#5a9e48' : '#6fb04f', sx * (w / 2 + 0.06), y, front + 0.05, 0.8, 1, 0.8); }
+  if (o.vines) {
+    vines(M, { x0: -w / 2, x1: w / 2, y: top - 0.02, z: front + 0.14 });
+    // 정면 모서리 기둥을 타고 오르는 담쟁이 (잎 마디 · 군데군데 꽃)
+    const r = rng(17);
+    for (const sx of [-1, 1]) for (let y = base + 0.3; y < top; y += 0.1) {
+      ivyNode(M, sx * (w / 2 + 0.06) + Math.sin(y * 11) * 0.025, y, front + 0.09, r, y % 0.2 < 0.1);
+      if (r() < 0.12) wallFlower(M, sx * (w / 2 + 0.08), y, front + 0.12, '#ff8fa3', r);
+    }
+  }
   for (const sx of [-1, 1]) lantern(M, { x: sx * 0.95, y: base + 1.75, z: front + 0.12 });
   return { front, top, rise, base };
 }

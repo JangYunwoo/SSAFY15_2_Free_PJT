@@ -12,6 +12,7 @@ import { buildLicenseSite } from './licenseSiteScene.js';
 import { HOUSE } from './licenseHill.js';
 import { buildHongdaePlayground } from './hongdaePlayground.js';
 import { buildInfoBooth } from './plazaInfoBooth.js';
+import { flowerPot } from './flowerKit.js';
 import { buildGwanghwamunPlaza, flowerBed as plazaFlowerBed, bedFence as plazaBedFence, northStripGeo, yulgokEdgeZ } from './gwanghwamunPlaza.js';
 import { buildCityHall } from './cityHall.js';
 import { buildDdp } from './ddpBuilding.js';
@@ -52,6 +53,15 @@ function pavilion(M, w, d, h, x, z, y = 0, roofH = 0.8, walls = true) {
 }
 
 const siteName = (id) => { const n = LANDMARK_SITES[id]?.name; return n ? (n.match(/\((.+)\)$/)?.[1] ?? n) : id; };
+
+// 청계광장 돌 화분 (0.6 × 0.3 × 0.6): 돌 테 · 흙 · 광화문광장과 같은 꽃 (튤립 · 코스모스 · 아네모네 · 장미) + 잎
+export function stonePlanter(M, x, z, seed = 1) {
+  M.box(0.6, 0.3, 0.6, '#9a8b78', x, 0.15, z);
+  M.box(0.64, 0.05, 0.64, '#b3a48f', x, 0.3, z); // 위 테
+  M.box(0.5, 0.02, 0.5, '#6b4a33', x, 0.31, z);  // 흙
+  flowerPot(M, { x0: x - 0.22, x1: x + 0.22, z0: z - 0.22, z1: z + 0.22, y: 0.32, n: 4, k: 0.85, seed, kinds: ['tulip', 'cosmos', 'anemone', 'rose'] });
+  flowerPot(M, { x0: x - 0.18, x1: x + 0.18, z0: z - 0.05, z1: z + 0.05, y: 0.32, n: 2, k: 0.75, seed: seed + 7, kinds: ['cosmos', 'tulip'] });
+}
 
 export function buildLandmarks(world, map) {
   VC = vcMat();
@@ -349,7 +359,7 @@ const B = {
     for (const [x0, x1] of [[-4, -1.05], [0.05, 4]]) M.box(x1 - x0, 0.16, 0.16, STONE, (x0 + x1) / 2, 0.08, hd + 0.06);
     // 청계천 표석 + 꽃 화분 + 가로등
     M.box(0.9, 0.5, 0.32, '#8a8476', -3.1, 0.25, hd - 0.65); M.box(0.7, 0.18, 0.02, '#2f3e46', -3.1, 0.32, hd - 0.48);
-    for (const x of [-3.2, -1.6, 0, 1.6]) { const z = -hd + 0.45; M.box(0.6, 0.3, 0.6, '#9a8b78', x, 0.15, z); for (let i = 0; i < 4; i++) M.sphere(0.09, ['#ff7aa8', '#ffd23f', '#b07cff', '#ff8a5c'][i], x - 0.15 + (i % 2) * 0.3, 0.36, z - 0.15 + Math.floor(i / 2) * 0.3); }
+    [-3.2, -1.6, 0, 1.6].forEach((x, i) => stonePlanter(M, x, -hd + 0.45, i + 1));
     for (const [x, z] of [[-3.6, -hd + 0.4], [-3.6, hd - 0.4], [3.6, -hd + 0.4], [3.6, 0], [-3.6, -3]]) {
       M.cyl(0.035, 0.05, 1.5, '#3b3f45', x, 0.75, z, 6); M.sphere(0.1, '#fff2c4', x, 1.55, z);
       world.glowSpots?.push([l.x + x, 1.55, l.z + z, 1.5, '#ffb867', [l.x + x, l.z + z]]);

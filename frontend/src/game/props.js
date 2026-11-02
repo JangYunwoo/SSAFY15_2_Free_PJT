@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { T, ZN, NX, NZ, HX, HZ } from './seoulMap.js';
 import { Merger, vcMat, leafBushGeometry } from './city.js';
+import { flowerPot } from './flowerKit.js';
 import { rng } from './rng.js';
 import { clearOfResidences } from '../data/residences.js';
 import { clearOfLots } from '../data/propertyLots.js';
@@ -52,18 +53,14 @@ export function benchSpot(x, z, ry, seatH = BENCH_SEAT_H, seats = BENCH_SEATS, {
 }
 // 덤불: 나무와 같은 비늘 잎 덩어리 (city.js leafBushGeometry)
 function bushGeo(seed, lod = false) { return leafBushGeometry(seed, lod); }
-function planterGeo(seed) {
+export function planterGeo(seed) {
   const M = new Merger(), r = rng(seed);
   M.box(0.7, 0.26, 0.32, '#b07a4a', 0, 0.13, 0);
   M.box(0.74, 0.04, 0.36, '#93603a', 0, 0.27, 0);  // 테두리
   M.box(0.64, 0.03, 0.26, '#6b4a33', 0, 0.28, 0);  // 흙
-  const FL = ['#ff8fa3', '#ffd166', '#ffffff', '#c3a6ff', '#ff9a5c'];
-  const pick = [FL[(r() * FL.length) | 0], FL[(r() * FL.length) | 0]];
-  for (let i = 0; i < 7; i++) {
-    const x = -0.26 + i * 0.087, z = (r() - 0.5) * 0.14;
-    M.sphere(0.06, '#5aad78', x, 0.33, z, 1, 0.7, 1);
-    M.sphere(0.055, pick[i % 2], x, 0.4 + r() * 0.04, z);
-  }
+  // 광화문광장과 같은 꽃 (화분마다 두 종류) + 사이사이 잎
+  const PAIRS = [['tulip', 'cosmos'], ['anemone', 'tulip'], ['cosmos', 'rose'], ['rose', 'tulip']];
+  flowerPot(M, { x0: -0.3, x1: 0.3, z0: -0.1, z1: 0.1, y: 0.295, n: 6, k: 0.75, seed, kinds: PAIRS[Math.floor(r() * PAIRS.length)] });
   return M.geometry();
 }
 
