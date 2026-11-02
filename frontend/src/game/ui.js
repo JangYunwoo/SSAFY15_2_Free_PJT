@@ -135,6 +135,7 @@ export function dismissMailPopup(key) {
 //  메인 미션 단계 · 주민 부탁도 같은 카드: heading('미션 완료!') · kicker('MAIN MISSION') · next(다음 미션) · note(냥 없을 때 한 줄)
 export const QUEST_DONE_MS = 3200;
 let questDoneT = 0, questDoneId = 0;
+//  theme('jackpot'): 숨은 미션 — 보라 · 금빛 잭팟 카드 (전구 테두리 · 777)
 //  미니게임 중(mode 'mini') · 결과 창이 떠 있을 때 끝난 미션은 카드가 안 보이는 채로 사라지므로 미뤄 두었다가
 //  섬(world · interior)으로 돌아오고 결과 창을 닫으면 그때 띄운다 (1102: 댄스 챌린지 뒤 다음 미션으로 넘어가 있는데 팝업이 없었음)
 let questDoneHeld = null;
@@ -144,8 +145,8 @@ function showQuestDone(card) {
   clearTimeout(questDoneT);
   questDoneT = setTimeout(() => ui.set({ questDone: null }), QUEST_DONE_MS);
 }
-export function questCompleted({ code = null, title, coins = 0, icon = '⭐', heading = '퀘스트 완료!', kicker = 'QUEST CLEAR', next = null, note = null }) {
-  const card = { code, title, coins, icon, heading, kicker, next, note };
+export function questCompleted({ code = null, title, coins = 0, icon = '⭐', heading = '퀘스트 완료!', kicker = 'QUEST CLEAR', next = null, note = null, theme = null }) {
+  const card = { code, title, coins, icon, heading, kicker, next, note, theme };
   if (questDoneVisible()) showQuestDone(card); else questDoneHeld = card; // 여러 개가 밀리면 마지막 것 (카드 칸이 하나)
 }
 ui.subscribe(() => {

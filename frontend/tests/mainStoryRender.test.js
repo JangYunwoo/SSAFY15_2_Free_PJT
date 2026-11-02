@@ -246,3 +246,49 @@ test('finishing a main mission shows a mission-complete card with the next missi
     assert.match(html, /다음 · 보리와 첫 작물 수확하기/);
   } finally { await vite.close(); }
 });
+
+// Value: protects=finishing the hidden casino mission pops a purple jackpot card with its +250냥 instead of arriving silently; fails_when=the side mission completes without a card, the card repeats, or the bonus is double-counted on a main-mission card; why_new=1102 요청 (숨은 미션 777 슬롯 보너스가 티 안 나게 옴); seam=sideDoneOf + adopt + announceSideDone + QuestComplete SSR; no_claim=animation timing · server reward
+test('finishing the hidden casino mission shows a purple jackpot card once with the bonus', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { sideDoneOf, MainStory } = await vite.ssrLoadModule('/src/game/mainStory.js');
+    const { announceSideDone } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
+    const mission = { code: 'CASINO_NIGHT', title: '숨은 미션 · 강원 아일랜드의 불빛', objective: '777 슬롯', rewardCoins: 250 };
+    const before = { status: 'ACTIVE', currentChapter: 3, currentStep: 'WALKING_CHALLENGE', pendingCompletionChapters: [], completedSteps: [], claimedRewards: [],
+      sideMissions: [{ ...mission, status: 'AVAILABLE' }] };
+    const after = { ...before, sideMissions: [{ ...mission, status: 'COMPLETED' }], claimedRewards: [{ code: 'SIDE_CASINO_BONUS', type: 'COIN', amount: 250 }],
+      completedSteps: [{ stepCode: 'SIDE_CASINO_FIRST_SPIN' }] };
+    assert.deepEqual(sideDoneOf(before, after), { code: 'CASINO_NIGHT', title: '숨은 미션 · 강원 아일랜드의 불빛', coins: 250 });
+    assert.equal(sideDoneOf(null, after), null, '처음 불러온 스냅숏은 연출 없음');
+    assert.equal(sideDoneOf(after, after), null, '이미 끝난 숨은 미션은 다시 안 뜸');
+
+    let snapshot = before;
+    const story = new MainStory({ progress: async () => snapshot });
+    story.setOwner('casino-player');
+    assert.equal((await story.refresh()).sideDone, null);
+    snapshot = after;
+    const done = (await story.refresh()).sideDone;
+    assert.equal(done.coins, 250);
+    assert.equal(done.code, 'CASINO_NIGHT');
+
+    const shown = [];
+    assert.equal(announceSideDone(done, (card) => shown.push(card), () => {}), true);
+    assert.equal(announceSideDone(done, (card) => shown.push(card), () => {}), false, '같은 완료는 한 번만');
+    assert.deepEqual(shown, [{ code: `side-mission:CASINO_NIGHT:${done.key}`, title: '강원 아일랜드의 불빛', coins: 250, icon: '🎰',
+      heading: '숨은 미션 잭팟!', kicker: '777 · HIDDEN MISSION', theme: 'jackpot' }]);
+
+    const { Card } = await vite.ssrLoadModule('/src/components/QuestComplete.jsx');
+    const html = renderToStaticMarkup(React.createElement(Card, { done: { id: 2, ...shown[0] } }));
+    assert.match(html, /quest-complete-card jackpot/);
+    assert.match(html, /quest-jackpot-reels" aria-hidden="true"><b>7<\/b><b>7<\/b><b>7<\/b>/);
+    assert.match(html, /<h2>숨은 미션 잭팟!<\/h2>/);
+    assert.match(html, /\+250냥/);
+    const plain = renderToStaticMarkup(React.createElement(Card, { done: { id: 3, title: '배달', coins: 10 } }));
+    assert.doesNotMatch(plain, /jackpot/, '일반 퀘스트 카드는 그대로');
+
+    const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+    assert.match(css, /\.quest-complete-card\.jackpot \{[^}]*#4f2a9e/, '보라 바탕');
+    const hud = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
+    assert.match(hud, /announceSideDone\(storySnapshot\?\.sideDone\)/, '카지노 창이 열려 있어도 WorldHud 가 띄움');
+  } finally { await vite.close(); }
+});
