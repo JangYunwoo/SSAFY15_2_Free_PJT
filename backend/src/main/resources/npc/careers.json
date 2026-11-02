@@ -1,29 +1,29 @@
 {
-  "_about": "6인방 경험치 · 레벨 · 미션 (4번 작업 4단계). 섬 하루마다 씨앗 난수 (code, 섬 날짜) 로 미션 하나와 등수(1~8)를 정한다 — DB 없음, 재시작해도 같음. game = GameCatalog id, weight = 뽑힐 비중(클수록 자주 · 더 잘함), verb = 대화 · 수첩에 쓰는 말. skill = 바탕 실력(0~1, 성격). startDay = 경험치를 세기 시작한 섬 날짜 (섬 하루 ≈ 실제 17분). 랭킹 · 지갑에는 쓰지 않는다. 값은 첫 값이라 사용자가 보고 고친다",
+  "_about": "6인방 경험치 · 레벨 · 미션 (4번 작업 4단계). 섬 하루마다 씨앗 난수 (code, 섬 날짜) 로 미션 하나와 등수(1~8)를 정한다 — DB 없음, 재시작해도 같음. game = GameCatalog id, weight = 뽑힐 비중(클수록 자주 · 더 잘함), verb = 대화 · 수첩에 쓰는 말. skill = 바탕 실력(0~1, 성격). startDay = 경험치를 세기 시작한 섬 날짜 (섬 하루 ≈ 실제 17분). 랭킹 · 플레이어 지갑에는 쓰지 않는다. living = 섬 하루 생활비, home = 모으는 집 (주민 전용 계산: 그날 등수로 번 돈 − 생활비를 모아 price 가 되면 산다, npc-play-friends 4). 값은 첫 값이라 사용자가 보고 고친다",
   "startDay": 1779100,
   "people": {
-    "seohyun": { "job": "홍대 스트리머", "skill": 0.55, "missions": [
+    "seohyun": { "job": "홍대 스트리머", "skill": 0.55, "living": 35, "home": { "name": "홍대 옥탑방", "price": 30000 }, "missions": [
       { "game": "claw", "weight": 3, "verb": "인형뽑기" },
       { "game": "karaoke", "weight": 2, "verb": "코인노래방 점수 대결" },
       { "game": "fashion", "weight": 1, "verb": "스트리트 스냅" }
     ] },
-    "yujin": { "job": "종로 문화재 해설사", "skill": 0.6, "missions": [
+    "yujin": { "job": "종로 문화재 해설사", "skill": 0.6, "living": 25, "home": { "name": "북촌 한옥 방", "price": 36000 }, "missions": [
       { "game": "guide", "weight": 3, "verb": "광장 길 안내" },
       { "game": "locks", "weight": 2, "verb": "사랑의 자물쇠 찾기" }
     ] },
-    "dohyun": { "job": "성수 편집숍 사장 · 레이서 지망", "skill": 0.6, "missions": [
+    "dohyun": { "job": "성수 편집숍 사장 · 레이서 지망", "skill": 0.6, "living": 30, "home": { "name": "성수 창고형 집", "price": 42000 }, "missions": [
       { "game": "kart", "weight": 3, "verb": "카트 레이싱" },
       { "game": "fashion", "weight": 1, "verb": "스트리트 스냅" }
     ] },
-    "woojoo": { "job": "강서 라이더 · 한강 멍때리기", "skill": 0.45, "missions": [
+    "woojoo": { "job": "강서 라이더 · 한강 멍때리기", "skill": 0.45, "living": 25, "home": { "name": "한강 보이는 작은 집", "price": 26000 }, "missions": [
       { "game": "duckboat", "weight": 3, "verb": "오리배 레이스" },
       { "game": "fish", "weight": 2, "verb": "낚시" }
     ] },
-    "seoa": { "job": "여의도 직장인", "skill": 0.55, "missions": [
+    "seoa": { "job": "여의도 직장인", "skill": 0.55, "living": 25, "home": { "name": "여의도 오피스텔", "price": 40000 }, "missions": [
       { "game": "stairs", "weight": 2, "verb": "63빌딩 계단 오르기" },
       { "game": "factory", "weight": 2, "verb": "로봇 공장 일" }
     ] },
-    "jinuk": { "job": "테헤란로 스타트업 대표", "skill": 0.65, "missions": [
+    "jinuk": { "job": "테헤란로 스타트업 대표", "skill": 0.65, "living": 35, "home": { "name": "강남 신축 오피스텔", "price": 52000 }, "missions": [
       { "game": "homerun", "weight": 3, "verb": "홈런 더비" },
       { "game": "stairs", "weight": 2, "verb": "63빌딩 계단 오르기" },
       { "game": "factory", "weight": 1, "verb": "로봇 공장 일" }
