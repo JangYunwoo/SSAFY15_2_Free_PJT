@@ -2347,6 +2347,16 @@
       "kind": "face"
     },
     {
+      "id": "eyes_cozy_halfmoon",
+      "name": "포근 반달 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "cozyHalfmoon"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
       "id": "nose_button",
       "name": "동글 코",
       "slot": "noseItem",
@@ -2552,6 +2562,16 @@
       "slot": "cheekItem",
       "patch": {
         "cheek": "softPink"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "cheek_apricot",
+      "name": "살구 볼",
+      "slot": "cheekItem",
+      "patch": {
+        "cheek": "apricot"
       },
       "price": 250,
       "kind": "face"
