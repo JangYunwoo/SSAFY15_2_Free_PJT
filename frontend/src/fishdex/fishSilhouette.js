@@ -19,6 +19,7 @@ const FAMILY = {
   flat: { h: 0.6, len: 70, tail: 12, tailKind: 'round', nose: 0.25, peak: 0.5, belly: 0, dorsal: 4, fin: 'frill', pattern: 'freckles', eyes: 'flat', aspect: 0.2, mouth: 0.6 },
   catfish: { h: 0.3, len: 84, tail: 12, tailKind: 'round', nose: 0.1, peak: 0.75, belly: 0.08, dorsal: 5, fin: 'small', pattern: 'none', aspect: 1.25, mouth: 0.75, whiskers: 'long' },
   carp: { h: 0.42, len: 76, tail: 15, tailKind: 'fork', nose: 0.3, peak: 0.55, belly: 0.08, dorsal: 7, fin: 'tall', pattern: 'scales', aspect: 0.63, mouth: 0.28, whiskers: 'short' },
+  shark: { h: 0.3, len: 86, tail: 18, tailKind: 'crescent', nose: 0.85, peak: 0.55, belly: 0.05, dorsal: 10, fin: 'sickle', pattern: 'spots', aspect: 0.85, mouth: 0.45 },
   goby: { h: 0.3, len: 76, tail: 11, tailKind: 'round', nose: 0.1, peak: 0.75, belly: 0.12, dorsal: 6, fin: 'double', pattern: 'freckles', eyes: 'top', aspect: 0.86, mouth: 0.5 },
 };
 

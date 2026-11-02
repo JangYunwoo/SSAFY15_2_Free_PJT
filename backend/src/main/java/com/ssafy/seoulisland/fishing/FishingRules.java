@@ -82,7 +82,7 @@ public final class FishingRules {
     public static final double MAX_MASH_PER_SECOND = 16;
 
     /**
-     * 필드 낚시 "!" 연타 (1101 #9): 진짜 입질 뒤 windowMs 안에 presses 번 눌러야 낚인다. 등급이 높을수록 많이 · 조금 길게.
+     * 필드 낚시 "!" 연타 (1101 #9): 진짜 입질 뒤 windowMs 안에 presses 번 눌러야 낚인다. 등급이 높을수록 훨씬 많이 · 조금 길게 (어려운 물고기는 잡기 힘들게).
      * 화면(frontend/src/game/fishingBite.js HOOK_BY_GRADE)과 같은 표여야 한다.
      */
     public record Hook(int presses, int windowMs) {
@@ -101,10 +101,10 @@ public final class FishingRules {
     public static Hook hook(String grade, double difficulty) {
         if (grade == null) return new Hook(4 + (int) Math.round(Math.max(0, Math.min(1, difficulty)) * 5), 2400);
         return switch (grade) {
-            case "S+" -> new Hook(16, 3000);
-            case "S" -> new Hook(12, 2800);
-            case "A" -> new Hook(9, 2600);
-            case "B" -> new Hook(6, 2400);
+            case "S+" -> new Hook(22, 3000);
+            case "S" -> new Hook(17, 2800);
+            case "A" -> new Hook(12, 2600);
+            case "B" -> new Hook(7, 2400);
             default -> new Hook(4, 2200);
         };
     }

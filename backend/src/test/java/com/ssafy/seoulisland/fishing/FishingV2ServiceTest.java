@@ -56,7 +56,7 @@ class FishingV2ServiceTest {
         FishingRules db = store.reload();
         FishingRules file = FishingRules.fromCatalogResource();
         assertThat(db.validate()).isEmpty();
-        assertThat(db.species()).hasSize(50);
+        assertThat(db.species()).hasSize(51);
         assertThat(db.tableVersion()).isEqualTo(file.tableVersion());
     }
 

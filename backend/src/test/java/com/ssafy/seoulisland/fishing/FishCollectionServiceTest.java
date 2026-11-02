@@ -99,7 +99,7 @@ class FishCollectionServiceTest {
         fishing.claim(me, cast, "m-" + cast);
         Map<String, Object> mine = collection.mine(me.playerId());
         assertThat(mine.get("obtained")).isEqualTo(1);
-        assertThat(mine.get("total")).isEqualTo(50);
+        assertThat(mine.get("total")).isEqualTo(51);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> species = (List<Map<String, Object>>) mine.get("species");
         Map<String, Object> minnow = species.stream().filter(s -> s.get("code").equals("MINNOW")).findFirst().orElseThrow();
