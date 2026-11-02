@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DEFAULT_TEMPLATE, DEFAULT_LOOK, makeBody, makeWheel } from './car.js';
-import { soft, toonMat } from './toon.js';
+import { soft, toonMat, solidObject } from './toon.js';
 import * as vehicleApi from '../api/vehicleApi.js';
 import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, vehiclePaintKind, wheelsOf } from './vehicleAppearance.js';
 import { applyWheelChoice, releaseWheelChoice, wheelInfo } from './wheelChoice.js';
@@ -210,6 +210,7 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
     // 바퀴 방식(4단계): GLB 바퀴 · 기본 바퀴로 바꿔 끼움 · 차체만이면 템플릿 바퀴 — 어느 쪽이든 한 벌만 (두 벌 · 없음 방지)
     const wheels = applyWheelChoice(body, wheelsOf(detail.appearance));
     showTemplateWheels(car.wheels, wheels.templateWheels);
+    solidObject(car.root);
     return { applied: true, world, detail, paint: vehiclePaintKind(body) };
   } catch (e) {
     // 로그인 안 함(401)·네트워크 전부 여기로. 지금 차 그대로 계속 탄다
@@ -221,6 +222,7 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
 export function setMyVehicleAppearance(car, appearance) {
   // 바퀴 방식도 같이 (외형 저장에 바퀴 선택이 실림). 바퀴 계약이 있는 GLB 차만 — 절차형 차 · 예전 GLB 의 바퀴는 그대로
   if (car?.body && !wheelInfo(car.body).legacy) showTemplateWheels(car.wheels, applyWheelChoice(car.body, wheelsOf(appearance)).templateWheels);
+  solidObject(car?.root);
   return applyVehicleAppearance(car?.body, appearance);
 }
 

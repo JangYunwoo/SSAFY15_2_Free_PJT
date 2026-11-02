@@ -1,6 +1,7 @@
 // 서울 25개 구 랜드마크 (도트 섬과 같은 상자 그래픽)
 import * as THREE from 'three';
 import { basic, rbox, toonMat, U } from './toon.js';
+import { buildLoveLocks } from './loveLocks.js';
 import { Merger, vcMat, lmat } from './city.js';
 import { LANDMARKS, GU, T, SEOKCHON_LAKES, SEOKCHON_WALK, SEOKCHON_ISLAND, seokchonLake, seokchonLakePoint } from './seoulMap.js';
 import { box, mat, makeChicken } from './world.js';
@@ -371,7 +372,7 @@ const B = {
     sign('DDP', '동대문디자인플라자 (중구)', ['은빛 곡선의 동대문디자인플라자(DDP)예요.\n밤새 불 켜진 동대문 패션타운이 바로 옆!'], -2.6, -2.1);
   },
   // ── 중구: 남산서울타워 ──
-  namsan({ M, col, sign, tree, l, marker, mini, world, add }) {
+  namsan({ M, col, colC, sign, tree, l, marker, mini, world, add, s }) {
     // 타워만 T 배 (부지는 1.0 그대로) · 1.4 에서 30% 낮춤 (높이 약 22 → 15.6 · 굵기도 같은 배율이라 모양 비율 그대로 · 가까이서 꼭대기가 덜 잘리게)
     //  2026-10-31: 기둥을 DROP 만큼 짧게 (전망대 창 띠 10.5 → DECK_LEVEL · 전망대 · 안테나는 같이 내림 · tour.js 카메라 높이도 DECK_LEVEL)
     const T = 1.4 * 0.7, DROP = 10.5 - DECK_LEVEL;
@@ -419,9 +420,9 @@ const B = {
     // 전망대 창 띠 밤 불빛 (멀리서도 타워가 반짝이게 · 빛 번짐 점은 거리로 숨기지 않음)
     const gy = world.groundY?.(l.x, l.z) || 0;
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, x = l.x + Math.cos(a) * 1.12 * T, z = l.z + Math.sin(a) * 1.12 * T; world.glowSpots?.push([x, gy + DECK_LEVEL * T, z, 2.2, '#ffe2a0', [l.x, l.z]]); }
-    // 사랑의 자물쇠 울타리
-    for (let i = 0; i < 9; i++) { M.box(0.5, 0.5, 0.06, '#8a8f96', -2 + i * 0.5, 0.35, 2.0); M.box(0.08, 0.08, 0.03, ['#e8413a', '#ffd23f', '#9b5de5', '#3fb8e8'][i % 4], -2 + i * 0.5, 0.4, 2.04); }
-    col(-2.3, 2.3, 1.9, 2.1);
+    // 사랑의 자물쇠: 금속 난간 + 자물쇠 수백 개 · 양 끝 자물쇠 나무 · 하트 포토존 · 전구줄 (loveLocks.js)
+    buildLoveLocks({ M, add, col, colC, world, l, s });
+    for (const x of [-3, -1, 1, 3]) { const c = { x: l.x + x * s, z: l.z + 2.4 * s, r: 1.5 * s }; (world.viewClear ||= []).push(c); (world.propClear ||= []).push(c); } // 자물쇠 마당엔 길가 나무 · 소품 없이
     const r = (a) => Math.sin(a * 12.9898) * 0.5 + 0.5;
     // 둘레 나무는 듬성듬성, 시청 쪽(북쪽)은 비워서 시내가 보이게
     for (let i = 0; i < 14; i++) {
@@ -430,6 +431,7 @@ const B = {
       if (Math.sin(a) < -0.2) continue;
       if (Math.abs(x + l.hw) < 2.2 && Math.abs(z) < 1.4) continue;
       if (Math.abs(x + 1.2) < 2.2 && z > 2 && z < 4.6) continue; // 자물쇠 찾기 입구 자리
+      if (Math.abs(x) < 3.8 && z > 1.2 && z < 3.4) continue; // 사랑의 자물쇠 마당 (난간 · 자물쇠 나무 · 하트)
       if (x > -4.4 && x < -1.2 && Math.abs(z) < 2.2) continue; // 전망대 엘리베이터 앞 (입구에서 문이 보이게)
       tree(x, z, i % 3 ? 'round' : (i % 2 ? 'pine' : 'maple'));
     }
