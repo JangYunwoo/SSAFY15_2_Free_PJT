@@ -131,10 +131,11 @@ export function dismissMailPopup(key) {
 
 // 🎉 퀘스트 완료 연출: 가운데 완료 카드 + 냥이 HUD 냥 칸으로 날아감 + 받은 퀘스트 목록에 ✓ 줄 (QuestComplete.jsx · QuestTracker)
 //  보상은 서버가 준 값 그대로 (grantedCoins) · 칸이 하나라 연달아 끝내면 마지막 것만 보임
+//  메인 미션 단계 · 주민 부탁도 같은 카드: heading('미션 완료!') · kicker('MAIN MISSION') · next(다음 미션) · note(냥 없을 때 한 줄)
 export const QUEST_DONE_MS = 3200;
 let questDoneT = 0, questDoneId = 0;
-export function questCompleted({ code = null, title, coins = 0, icon = '⭐' }) {
-  ui.set({ questDone: { id: ++questDoneId, code, title, coins, icon } });
+export function questCompleted({ code = null, title, coins = 0, icon = '⭐', heading = '퀘스트 완료!', kicker = 'QUEST CLEAR', next = null, note = null }) {
+  ui.set({ questDone: { id: ++questDoneId, code, title, coins, icon, heading, kicker, next, note } });
   clearTimeout(questDoneT);
   questDoneT = setTimeout(() => ui.set({ questDone: null }), QUEST_DONE_MS);
 }

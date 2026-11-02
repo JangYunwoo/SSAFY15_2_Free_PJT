@@ -13,7 +13,7 @@ export default function QuestComplete() {
   return <Card key={done.id} done={done} />;
 }
 
-function Card({ done }) {
+export function Card({ done }) {
   const card = useRef(null);
   const [fly, setFly] = useState(null); // { x, y, tx, ty } 카드 가운데 → 냥 칸
   useLayoutEffect(() => {
@@ -35,10 +35,12 @@ function Card({ done }) {
       <div className="quest-complete-card" ref={card}>
         <span className="quest-complete-burst" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} style={{ '--a': `${i * 36}deg` }} />)}</span>
         <span className="quest-complete-icon" aria-hidden="true">{done.icon}</span>
-        <small className="quest-complete-kicker">QUEST CLEAR</small>
-        <h2>퀘스트 완료!</h2>
+        <small className="quest-complete-kicker">{done.kicker || 'QUEST CLEAR'}</small>
+        <h2>{done.heading || '퀘스트 완료!'}</h2>
         <p className="quest-complete-title">{done.title}</p>
         {done.coins > 0 && <p className="quest-complete-reward"><span className="coin" />+{done.coins.toLocaleString()}냥</p>}
+        {!(done.coins > 0) && done.note && <p className="quest-complete-note">{done.note}</p>}
+        {done.next && <p className="quest-complete-next">다음 · {done.next}</p>}
       </div>
     </div>
     {fly && <div className="quest-coin-fly" aria-hidden="true" style={{ left: fly.x, top: fly.y }}>

@@ -273,8 +273,11 @@ export class MainStory {
   }
   adopt(snapshot) {
     const done = stepDoneOf(this.snapshot, snapshot);
-    if (done) this.stepDone = { ...done, key: (this.stepDoneSeq = (this.stepDoneSeq || 0) + 1) };
     const knownCoins = new Set(this.snapshot?.claimedRewards?.filter((reward) => reward.type === 'COIN').map((reward) => reward.code) || []);
+    // 단계를 끝내며 바로 받은 냥 (완료 카드의 +N냥 · 냥 날아가기). 메일로 오는 지원금은 메일에서 받을 때 따로
+    const coins = (snapshot?.claimedRewards || []).filter((reward) => reward.type === 'COIN' && !knownCoins.has(reward.code))
+      .reduce((sum, reward) => sum + (Number(reward.amount) || 0), 0);
+    if (done) this.stepDone = { ...done, coins, key: (this.stepDoneSeq = (this.stepDoneSeq || 0) + 1) };
     const receivedCoin = snapshot?.claimedRewards?.some((reward) => reward.type === 'COIN' && !knownCoins.has(reward.code));
     if (receivedCoin) this.walletRefreshVersion += 1;
     if (snapshot?.currentStep !== 'TRY_FISHING') this.fishCaught = false;

@@ -6,6 +6,7 @@ import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
 import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, PERSON, W as wide, WXZ, WORLD_SCALE, nearLandmark, onGangwonIsland } from './seoulMap.js';
 import { warpZ } from './mapConst.js';
+import { duckDockZ } from './duckDock.js';
 import { buildTrees, buildBridges, vcMat, vcMatFor, treeGeometry } from './city.js';
 import { flowerGeometries, lampGeometries, lampBannerMaterial } from './nature.js';
 import { duckBoatGeometry } from './animalModels.js';
@@ -685,10 +686,10 @@ export class World {
       box(len, 0.07, 0.08, '#a87448', cx, 0.58, z0 + 0.1, s); // 난간 손잡이
       this.walkRects.push({ x0, x1, z0, z1 });
     }
-    // 오리배 선착장 (성동구 한강공원)
+    // 오리배 선착장 (성동구 한강공원): 강둑 모래가 잔디로 바뀐 뒤로는 모래 칸이 없어 선착장이 안 생겼음 → 물 바로 앞 땅 칸에
     const ox = wide(31.5);
     let oz = null;
-    for (let z = warpZ(ox, wide(12)); z < warpZ(ox, wide(22)); z += 0.5) { const k = m.i(...m.t(ox, z)); if (m.tile[k] === T.SAND) { oz = Math.floor(z + HZ) + 0.5 - HZ; break; } }
+    oz = duckDockZ((x, z) => m.tile[m.i(...m.t(x, z))], ox, warpZ(ox, wide(12)), warpZ(ox, wide(22)));
     if (oz !== null) {
       const dock = new THREE.Group(); dock.position.set(ox, 0, oz);
       const dp = plank(); dp.map.repeat.set(3, 1);
