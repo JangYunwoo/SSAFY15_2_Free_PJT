@@ -100,6 +100,21 @@ function scatteredPapers(g, item) {
   });
 }
 
+// 책 한 권 (눕힌 꼴): 가로 w · 두께 h · 깊이 d · 바닥 가운데 원점 · 등은 s 쪽 (앞 1 / 뒤 -1) · 반대쪽은 책장
+//  책 더미 · 원목 책 벽선반 (세워 꽂음) 이 같이 씀 → 위치 · 돌림은 돌려받은 묶음에 줌
+export function book(parent, w, h, d, col, PG, band, s = 1) {
+  const b = new THREE.Group(); parent.add(b);
+  const ct = 0.016, st = 0.022;
+  // 앞뒤 표지 · 등 · 책장 (표지보다 조금 안쪽)
+  box(w, ct, d, col, 0, ct / 2, 0, b);
+  box(w, ct, d, col, 0, h - ct / 2, 0, b);
+  box(w, h, st, col, 0, h / 2, s * (d / 2 - st / 2), b);
+  box(w - 0.03, h - ct * 2 + 0.002, d - st - 0.014, PG, 0, h / 2, s * (0.014 - st) / 2, b);
+  // 등 띠 두 줄
+  for (const bx of [-w * 0.3, w * 0.3]) box(0.018, h * 0.8, 0.006, band, bx, h / 2, s * (d / 2 + 0.002), b);
+  return b;
+}
+
 // ㊳ 책 더미: 크기 · 색이 다른 책 여덟 권을 삐뚤게 쌓음 (등은 앞 · 뒤 번갈아 · 반대쪽은 책장) · 높이 ≈0.66
 function bookPile(g, item) {
   const c = item?.colors ?? ['#b83a3a', '#4e7a5a', '#2f4a6e', '#8a5a3a', '#e8c88a', '#f6f2e6'];
@@ -117,16 +132,9 @@ function bookPile(g, item) {
   ];
   let y = 0;
   for (const [w, h, d, ci, s, a, x, z] of books) {
-    const col = c[ci], b = new THREE.Group(); b.position.set(x, y, z); b.rotation.y = a; g.add(b);
-    const ct = 0.016, st = 0.022;
-    // 앞뒤 표지 · 등 · 책장 (표지보다 조금 안쪽)
-    box(w, ct, d, col, 0, ct / 2, 0, b);
-    box(w, ct, d, col, 0, h - ct / 2, 0, b);
-    box(w, h, st, col, 0, h / 2, s * (d / 2 - st / 2), b);
-    box(w - 0.03, h - ct * 2 + 0.002, d - st - 0.014, PG, 0, h / 2, s * (0.014 - st) / 2, b);
-    // 등 띠 두 줄 (밝은 금빛 · 진한 책은 크림 · 크림 책은 갈색)
-    const band = ci === 4 ? c[3] : '#e8d49a';
-    for (const bx of [-w * 0.3, w * 0.3]) box(0.018, h * 0.8, 0.006, band, bx, h / 2, s * (d / 2 + 0.002), b);
+    // 등 띠: 밝은 금빛 · 크림 책은 갈색
+    const b = book(g, w, h, d, c[ci], PG, ci === 4 ? c[3] : '#e8d49a', s);
+    b.position.set(x, y, z); b.rotation.y = a;
     y += h;
   }
 }

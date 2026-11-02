@@ -426,27 +426,27 @@ function gasRange(g) {
 }
 
 // ---------- ㉑ 전자레인지: 흰 몸 · 왼쪽 검은 유리문 (안 창 · 반사) · 오른쪽 회색 조작부 (화면 · 단추 · 다이얼) ----------
-function microwave(g) {
-  const body = '#f6f6f4', doorC = '#2a2a2e', ctrl = '#8a8e96';
+//  색을 받아 핑크 전자레인지도 같은 모양으로 그림 (line: 몸 테두리 · 시계 글씨는 clock 일 때만)
+export function microwave(g, { body = '#f6f6f4', doorC = '#2a2a2e', ctrl = '#8a8e96', line = COOL, ctrlLine = '#3e424a', bl = '#0a0a0c', win = ['#4a4a52', '#34343a'], winLine = '#141416', button = ['#f6f7f8', '#d6d9dc'], dial = '#e6e8ea', screen = ['#2e4038', '#1e2a24'], clock = true } = {}) {
   const P = fit([-0.25, 0.25], [0, 0.292], [-0.18, 0.205]), k = P.k;
-  const B = tone(body, COOL), Ct = tone(ctrl, '#3e424a'), bl = '#0a0a0c';
-  outlined(g, COOL, 6, (gg) => {
+  const B = tone(body, line), Ct = tone(ctrl, ctrlLine);
+  outlined(g, line, 6, (gg) => {
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cube(gg, P, [sx * 0.2 - 0.02, sx * 0.2 + 0.02], [0, 0.014], [sz * 0.13 - 0.02, sz * 0.13 + 0.02], Ct, { lw: 2 });
     cube(gg, P, [-0.25, 0.25], [0.012, 0.292], [-0.18, 0.18], B, { r: 0.02, lw: 3 });
     shine(gg, ...P(-0.22, 0.292, 0.16), ...P(0.15, 0.292, 0.16), 3, 0.9);
     // 문: 검은 유리판 → 안 창 → 반사 줄
     const cy = 0.152;
     cube(gg, P, [-0.245, 0.115], [cy - 0.12, cy + 0.12], [0.18, 0.195], { ...tone(doorC, bl), front: [hex(doorC, 30), hex(doorC, -4)] }, { r: 0.014, lw: 3 });
-    frontBox(gg, P, -0.215, 0.065, cy - 0.085, cy + 0.085, 0.197, vgrad(gg, P(0, cy + 0.085, 0.2)[1], P(0, cy - 0.085, 0.2)[1], [[0, '#4a4a52'], [1, '#34343a']]), '#141416', 0.012, 2.5);
+    frontBox(gg, P, -0.215, 0.065, cy - 0.085, cy + 0.085, 0.197, vgrad(gg, P(0, cy + 0.085, 0.2)[1], P(0, cy - 0.085, 0.2)[1], [[0, win[0]], [1, win[1]]]), winLine, 0.012, 2.5);
     for (let i = 0; i < 9; i++) for (let j = 0; j < 5; j++) { const [px, py] = P(-0.195 + i * 0.03, cy - 0.06 + j * 0.03, 0.198); gg.beginPath(); gg.arc(px, py, 2.5, 0, TAU); gg.fillStyle = 'rgba(0,0,0,0.25)'; gg.fill(); }
     shine(gg, ...P(-0.17, cy + 0.075, 0.198), ...P(-0.115, cy - 0.075, 0.198), 0.022 * k, 0.2);
     shine(gg, ...P(-0.1, cy + 0.075, 0.198), ...P(-0.08, cy + 0.02, 0.198), 0.01 * k, 0.18);
     // 조작부: 회색 판 · 화면 · 단추 넷 · 다이얼
     cube(gg, P, [0.13, 0.24], [cy - 0.12, cy + 0.12], [0.18, 0.195], Ct, { r: 0.012, lw: 3 });
-    frontBox(gg, P, 0.145, 0.225, cy + 0.062, cy + 0.098, 0.197, ['#2e4038', '#1e2a24'], '#101614', 0.006, 2);
-    { const [tx, ty] = P(0.185, cy + 0.08, 0.197); gg.fillStyle = '#9ce0b0'; gg.font = `bold ${Math.round(0.024 * k)}px sans-serif`; gg.textAlign = 'center'; gg.textBaseline = 'middle'; gg.fillText('12:00', tx, ty + 1); }
-    for (const dy of [0.025, -0.01]) for (const dxx of [-0.022, 0.022]) frontBox(gg, P, 0.185 + dxx - 0.017, 0.185 + dxx + 0.017, cy + dy - 0.011, cy + dy + 0.011, 0.198, ['#f6f7f8', '#d6d9dc'], '#3e424a', 0.006, 2);
-    plug(gg, P, 0.185, cy - 0.072, 0.195, 0.212, 0.03, '#e6e8ea', { line: '#3e424a' });
+    frontBox(gg, P, 0.145, 0.225, cy + 0.062, cy + 0.098, 0.197, screen, '#101614', 0.006, 2);
+    if (clock) { const [tx, ty] = P(0.185, cy + 0.08, 0.197); gg.fillStyle = '#9ce0b0'; gg.font = `bold ${Math.round(0.024 * k)}px sans-serif`; gg.textAlign = 'center'; gg.textBaseline = 'middle'; gg.fillText('12:00', tx, ty + 1); }
+    for (const dy of [0.025, -0.01]) for (const dxx of [-0.022, 0.022]) frontBox(gg, P, 0.185 + dxx - 0.017, 0.185 + dxx + 0.017, cy + dy - 0.011, cy + dy + 0.011, 0.198, button, ctrlLine, 0.006, 2);
+    plug(gg, P, 0.185, cy - 0.072, 0.195, 0.212, 0.03, dial, { line: ctrlLine });
     { const [dx, dy] = P(0.185, cy - 0.072, 0.212); gg.strokeStyle = doorC; gg.lineWidth = 4; gg.lineCap = 'round'; gg.beginPath(); gg.moveTo(dx, dy); gg.lineTo(dx, dy - 0.022 * k); gg.stroke(); }
   });
 }

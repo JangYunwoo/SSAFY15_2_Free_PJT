@@ -36,6 +36,21 @@ function stand(g, h = 0.34, w = 0.62, d = 0.48) {
   return h;
 }
 
+// 전자레인지 몸 (발 넷 · 몸 · 유리문 · 조작부): y0 위에 놓음 · 높이 0.292 · 너비 0.5 (핑크 전자레인지도 씀)
+export function microwaveBody(g, y0, { body = '#f6f6f4', door = '#2a2a2e', win = '#3e3e46', ctrl = '#8a8e96', foot = ctrl, button = '#e6e8ea', dial = button, screen = '#2a3a34' } = {}) {
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.04, 0.012, 0.04, foot, sx * 0.2, y0 + 0.006, sz * 0.13, g);
+  const cy = y0 + 0.152;
+  box(0.5, 0.28, 0.36, body, 0, cy, 0, g);
+  box(0.36, 0.24, 0.02, door, -0.065, cy, 0.185, g);
+  box(0.28, 0.17, 0.006, win, -0.075, cy, 0.197, g);
+  const sh = box(0.018, 0.2, 0.004, glass('#ffffff', 0.28), -0.13, cy, 0.201, g); sh.rotation.z = -0.5;
+  box(0.11, 0.24, 0.02, ctrl, 0.185, cy, 0.185, g);
+  box(0.08, 0.035, 0.006, screen, 0.185, cy + 0.08, 0.197, g);
+  for (const dy of [0.025, -0.01]) for (const dx of [-0.022, 0.022]) box(0.034, 0.022, 0.008, button, 0.185 + dx, cy + dy, 0.197, g);
+  front(cylinder(0.028, 0.03, 0.02, dial, 0.185, cy - 0.072, 0.2, g, 18));
+  box(0.005, 0.022, 0.006, door, 0.185, cy - 0.062, 0.212, g);
+}
+
 export const KITCHEN_MODELS = {
   // ⑭ 벽걸이 주방 레일: 벽에 붙는 원목 선반 (뒤 띠 · 까치발 둘) · 위 양념병 셋 · 아래 은색 봉에 S 고리 → 냄비 · 프라이팬 · 뒤집개 (선반 1.64 · 봉 1.5 · 맨 아래 1.06)
   kitchen_wall_rail: (g) => {
@@ -254,20 +269,7 @@ export const KITCHEN_MODELS = {
   },
 
   // ㉑ 전자레인지: 받침 위 흰 몸 · 왼쪽 검은 유리문 (안 창 · 반사 줄) · 오른쪽 회색 조작부 (화면 · 단추 · 다이얼) (높이 0.63)
-  microwave: (g) => {
-    const body = '#f6f6f4', doorC = '#2a2a2e', ctrl = '#8a8e96', y0 = stand(g);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.04, 0.012, 0.04, ctrl, sx * 0.2, y0 + 0.006, sz * 0.13, g);
-    const cy = y0 + 0.152;
-    box(0.5, 0.28, 0.36, body, 0, cy, 0, g);
-    box(0.36, 0.24, 0.02, doorC, -0.065, cy, 0.185, g);
-    box(0.28, 0.17, 0.006, '#3e3e46', -0.075, cy, 0.197, g);
-    const sh = box(0.018, 0.2, 0.004, glass('#ffffff', 0.28), -0.13, cy, 0.201, g); sh.rotation.z = -0.5;
-    box(0.11, 0.24, 0.02, ctrl, 0.185, cy, 0.185, g);
-    box(0.08, 0.035, 0.006, '#2a3a34', 0.185, cy + 0.08, 0.197, g);
-    for (const dy of [0.025, -0.01]) for (const dx of [-0.022, 0.022]) box(0.034, 0.022, 0.008, '#e6e8ea', 0.185 + dx, cy + dy, 0.197, g);
-    front(cylinder(0.028, 0.03, 0.02, '#e6e8ea', 0.185, cy - 0.072, 0.2, g, 18));
-    box(0.005, 0.022, 0.006, doorC, 0.185, cy - 0.062, 0.212, g);
-  },
+  microwave: (g) => microwaveBody(g, stand(g)),
 
   // ㉒ 주방 저울: 받침 위 연노랑 몸 (받침 판 · 어깨) · 앞 둥근 흰 눈금판 (테 · 눈금 · 빨간 바늘 · 유리) · 위 목 + 검은 접시 (높이 0.68)
   kitchen_scale: (g) => {

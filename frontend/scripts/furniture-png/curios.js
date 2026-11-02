@@ -23,6 +23,38 @@ function rpoly(g, pts, r) {
   g.closePath();
 }
 
+// 책 한 권 그림 (눕힌 꼴 · 앞에서 본 등/책장 + 위로 기운 윗면 표지 + 옆 책장 면)
+//  왼 x0 · 가로 w · 아래 yb · 두께 h · 윗면 깊이 D · 기운 정도 sk · spine: 앞이 등(1)/책장(0) · top: 맨 위 책 (윗면 반짝 · 제목 띠) · lw: 선 굵기 배율
+//  책 더미 · 원목 책 벽선반 (캔버스를 돌려 세워 그림) 이 같이 씀
+export function paintBook(g, { x0, w, yb, h, D, sk, col, PG, band, spine, top = false, lw = 1 }) {
+  const L = OUTLINE(col), x1 = x0 + w, yt = yb - h, ct = 13;
+  // 옆면 (기운 쪽 · 책장 + 위아래 표지 끝)
+  const sx = sk > 0 ? x1 : x0;
+  poly(g, [[sx, yb], [sx, yt], [sx + sk, yt - D], [sx + sk, yb - D]]); paint(g, vgrad(g, yt - D, yb, [[0, PG], [1, hex(PG, -40)]]), L, 5 * lw);
+  g.strokeStyle = rgba(hex(PG, -80), 0.35); g.lineWidth = 2 * lw;
+  for (let l = 1; l < 5; l++) { const t = l / 5, y0 = yt + ct + (h - 2 * ct) * t; g.beginPath(); g.moveTo(sx, y0); g.lineTo(sx + sk, y0 - D); g.stroke(); }
+  for (const yy of [yt, yb - ct]) { poly(g, [[sx, yy + ct], [sx, yy], [sx + sk, yy - D], [sx + sk, yy + ct - D]]); paint(g, hex(col, -20), L, 4 * lw); }
+  // 윗면 (앞표지): 맨 위 책만 다 보이고 아래 책은 위 책에 가림
+  poly(g, [[x0, yt], [x1, yt], [x1 + sk, yt - D], [x0 + sk, yt - D]]);
+  paint(g, vgrad(g, yt - D, yt, [[0, hex(col, 10)], [1, hex(col, 36)]]), L, 6 * lw);
+  if (top) {
+    shine(g, x0 + sk + 40, yt - D + 18, x0 + 160, yt - 16, 8 * lw, 0.28);
+    rrect(g, x0 + w / 2 - 90 + sk / 2, yt - D / 2 - 16, 180, 32, 6); paint(g, rgba(hex(col, -50), 0.35));
+  }
+  // 앞면
+  if (spine) {
+    rrect(g, x0, yt, w, h, 10); paint(g, vgrad(g, yt, yb, [[0, hex(col, 26)], [1, hex(col, -26)]]), L, 6 * lw);
+    for (const bx of [x0 + 56, x1 - 70]) { g.fillStyle = band; g.fillRect(bx, yt + 8, 14, h - 16); }
+    rrect(g, x0 + w / 2 - 70, yt + h / 2 - 12, 140, 24, 5); paint(g, rgba(band, 0.85));
+    shine(g, x0 + 16, yt + 14, x1 - 16, yt + 14, 5 * lw, 0.3);
+  } else {
+    rrect(g, x0, yt, w, h, 8); paint(g, col, L, 6 * lw);
+    rrect(g, x0 + 12, yt + ct, w - 16, h - ct * 2, 4); paint(g, vgrad(g, yt, yb, [[0, PG], [1, hex(PG, -34)]]), hex(PG, -110), 3 * lw);
+    g.strokeStyle = rgba(hex(PG, -80), 0.35); g.lineWidth = 2 * lw;
+    for (let l = 1; l < 5; l++) { const y0 = yt + ct + ((h - ct * 2) * l) / 5; g.beginPath(); g.moveTo(x0 + 18, y0); g.lineTo(x1 - 8, y0); g.stroke(); }
+  }
+}
+
 export const CURIO_PAINTERS = {
   // ㊱ 원목 악보대: 세 다리 · 두 단 기둥 (조임 고리 + 손잡이) · 테 두른 받침판 · 아래 턱 · 펼친 악보 두 쪽
   wood_music_stand: (g, S_, item) => {
@@ -112,34 +144,8 @@ export const CURIO_PAINTERS = {
     ];
     let yb = BASE_Y;
     books.forEach(([w, h, ci, spine, dx, sk], i) => {
-      const col = c[ci], L = OUTLINE(col), x0 = CX + dx - w / 2, x1 = CX + dx + w / 2, yt = yb - h, ct = 13;
-      // 옆면 (기운 쪽 · 책장 + 위아래 표지 끝)
-      const sx = sk > 0 ? x1 : x0;
-      poly(g, [[sx, yb], [sx, yt], [sx + sk, yt - D], [sx + sk, yb - D]]); paint(g, vgrad(g, yt - D, yb, [[0, PG], [1, hex(PG, -40)]]), L, 5);
-      g.strokeStyle = rgba(hex(PG, -80), 0.35); g.lineWidth = 2;
-      for (let l = 1; l < 5; l++) { const t = l / 5, y0 = yt + ct + (h - 2 * ct) * t; g.beginPath(); g.moveTo(sx, y0); g.lineTo(sx + sk, y0 - D); g.stroke(); }
-      for (const yy of [yt, yb - ct]) { poly(g, [[sx, yy + ct], [sx, yy], [sx + sk, yy - D], [sx + sk, yy + ct - D]]); paint(g, hex(col, -20), L, 4); }
-      // 윗면 (앞표지): 맨 위 책만 다 보이고 아래 책은 위 책에 가림
-      poly(g, [[x0, yt], [x1, yt], [x1 + sk, yt - D], [x0 + sk, yt - D]]);
-      paint(g, vgrad(g, yt - D, yt, [[0, hex(col, 10)], [1, hex(col, 36)]]), L, 6);
-      if (i === books.length - 1) {
-        shine(g, x0 + sk + 40, yt - D + 18, x0 + 160, yt - 16, 8, 0.28);
-        rrect(g, CX + dx - 90 + sk / 2, yt - D / 2 - 16, 180, 32, 6); paint(g, rgba(hex(col, -50), 0.35));
-      }
-      // 앞면
-      if (spine) {
-        rrect(g, x0, yt, w, h, 10); paint(g, vgrad(g, yt, yb, [[0, hex(col, 26)], [1, hex(col, -26)]]), L, 6);
-        const band = ci === 4 ? c[3] : '#ecd59a';
-        for (const bx of [x0 + 56, x1 - 70]) { g.fillStyle = band; g.fillRect(bx, yt + 8, 14, h - 16); }
-        rrect(g, CX + dx - 70, yt + h / 2 - 12, 140, 24, 5); paint(g, rgba(band, 0.85));
-        shine(g, x0 + 16, yt + 14, x1 - 16, yt + 14, 5, 0.3);
-      } else {
-        rrect(g, x0, yt, w, h, 8); paint(g, col, L, 6);
-        rrect(g, x0 + 12, yt + ct, w - 16, h - ct * 2, 4); paint(g, vgrad(g, yt, yb, [[0, PG], [1, hex(PG, -34)]]), hex(PG, -110), 3);
-        g.strokeStyle = rgba(hex(PG, -80), 0.35); g.lineWidth = 2;
-        for (let l = 1; l < 5; l++) { const y0 = yt + ct + ((h - ct * 2) * l) / 5; g.beginPath(); g.moveTo(x0 + 18, y0); g.lineTo(x1 - 8, y0); g.stroke(); }
-      }
-      yb = yt;
+      paintBook(g, { x0: CX + dx - w / 2, w, yb, h, D, sk, col: c[ci], PG, band: ci === 4 ? c[3] : '#ecd59a', spine, top: i === books.length - 1 });
+      yb -= h;
     });
   },
 
