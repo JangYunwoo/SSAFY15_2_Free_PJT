@@ -9,6 +9,7 @@ import { PostStoryMission, conditionDetail, postStoryView } from './PostStoryMis
 import { finaleEnding } from '../game/finaleEnding.js';
 import { playsFinaleAfter } from '../game/finaleReel.js';
 import { sfx } from '../game/sfx.js';
+import { requestMarkNames } from '../game/requestMarks.js';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '경복궁 한 바퀴 안내 보기',
@@ -42,6 +43,7 @@ export default function MainStoryCard({ engine }) {
   const { passport, error: passportError } = usePassport(!!passportOpen, progressKey);
   const finale = useFinale(!!snapshot?.enabled && !!snapshot?.enrolled && storyDone, `${snapshot?.status}:${snapshot?.coinBalance}`);
   const tutorial = useUi((s) => s.tutorial);
+  const requestMarks = useUi((s) => s.requestMarks); // 부탁 미션 중 할 일 있는 주민 (engine refreshRequestMarks, 1103)
   // 폰 · 폰에서 여는 창(주민 수첩 · 퀘스트 수첩 · 가방 · 부동산 · 방명록 …)이 열려 있으면 미션 카드를 숨겨 그 창이 맨 위에 보이게
   const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig
     || !!s.npcBook || !!s.questLog || !!s.bag || !!s.propertyPanel || !!s.homeInvite || !!s.guestbook || !!s.photo || !!s.npcLook);
@@ -167,7 +169,7 @@ export default function MainStoryCard({ engine }) {
         <progress max={1} value={progress.ratio} aria-valuetext={`${progress.current} / ${progress.target}냥`} />
         {progress.note && <small>{progress.note}</small>}
       </div>}
-      {!paused && REQUEST_STEPS.has(snapshot.currentStep) && <RequestHowTo />}
+      {!paused && REQUEST_STEPS.has(snapshot.currentStep) && <RequestHowTo marks={requestMarks} />}
     </section>
     {paused && <div className="tutorial-actions">
       <button type="button" className="btn green" onClick={() => void mainStory.resume().catch(() => {})}>이어서 진행하기</button>
@@ -289,11 +291,17 @@ export function doneChipText(items, unit = '단계') {
 // 주민 부탁 미션: 게임만 하고 끝난 줄 아는 일이 없게, 대화창 [🙋 부탁 있어?] 단추로 받고 · 하고 · 다시 눌러 알리는 순서를 카드에 (1102)
 const REQUEST_STEPS = new Set(['BUILD_NPC_AFFECTION', 'FULFILL_NPC_COMMISSION']);
 const ASK_CHIP = <b className="request-howto-chip">🙋 부탁 있어?</b>;
-export function RequestHowTo() {
+// marks: 할 일 있는 주민 [{ code, name, state: new | ready }] — 머리 위 🙋 · ✅ 와 같은 목록 (1103)
+export function RequestHowTo({ marks = [] }) {
+  const fresh = requestMarkNames(marks, 'new'), ready = requestMarkNames(marks, 'ready');
   return <div className="request-howto" role="group" aria-label="주민 부탁 받는 법">
     <strong>이렇게 하면 돼요</strong>
+    {(fresh || ready) && <div className="request-howto-who" aria-label="부탁 받을 수 있는 주민">
+      {ready && <p>✅ 알리러 가면 끝: <b>{ready}</b></p>}
+      {fresh && <p>🙋 부탁 받을 수 있는 주민: <b>{fresh}</b></p>}
+    </div>}
     <ol>
-      <li><span>1</span><p>김싸피 말고 <b>주민에게 말 걸기</b></p></li>
+      <li><span>1</span><p>머리 위 🙋 주민에게 <b>말 걸기</b> <small>(미니게임 입구에서도 돼요)</small></p></li>
       <li><span>2</span><p>대화창 아래 {ASK_CHIP} 누르고 <b>👍 수락하기</b></p></li>
       <li><span>3</span><p>부탁 들어주기 <small>(말 전하기 · 작물 가져다주기 · 같이 가기)</small></p></li>
       <li><span>4</span><p>그 주민에게 돌아가 {ASK_CHIP} <b>한 번 더</b> → 완료!</p></li>

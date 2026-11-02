@@ -106,7 +106,7 @@ import { RUBBER_DUCK_SPOT, insideRubberDuckSpot, rubberDuckStep } from './rubber
 import { playedGames, storyMinigameEntry, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
 import { gameApi } from '../api/gameApi.js';
 import { retryJob as retryGenerationJob } from '../api/generationApi.js';
-import { HOST_CHOICES, HOST_KEYS, choiceKey } from './npcResidents.js';
+import { HOST_CHOICES, HOST_KEYS, MEMBER_HOST_CHOICES, MEMBER_HOST_KEYS, ASK_LABEL, choiceKey } from './npcResidents.js';
 import { NpcLife, lifeSpot } from './npcLife.js';
 import { NOTEBOOK_KEY } from './npcNotebook.js';
 import { NpcMutter } from './npcMutter.js';
@@ -114,6 +114,8 @@ import { Tutorial } from './tutorial.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
 import { adoptVoices, speakingVoice } from './npcVoiceProfile.js';
 import { npcApi } from '../api/npcApi.js';
+import { createRequestMarks, requestMarksActive, requestMarkSymbol, requestMarkList, REQUEST_MARK_RANGE, REQUEST_MARK_REFRESH_MS } from './requestMarks.js';
+import { questMarkerHeight } from './questMarker.js';
 import { gameProgressApi } from '../api/gameProgressApi.js';
 import { gameSeasonApi } from '../api/gameSeasonApi.js';
 import { progressLines, seasonLine, soccerMatchSeasonLine, xpGameId } from './gameProgress.js';
@@ -1155,6 +1157,32 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         others.npcTalk(code, by ? npcTalkLabel(name) : null, () => ({ x: npc.x, y: 0, z: npc.z }));
       }
       npcMutter.update(dt, p, [...llmNpcs.values()].map(({ def, npc }) => ({ code: def.code, x: npc.x, z: npc.z, pose: npc.walker.mode === 'life' ? npc.walker.pose : null, busy: talking === def.code || npc.walker.held || npc.walker.companion })));
+      updateRequestMarks(p, t);
+    } else requestMarks.hideAll();
+  }
+  // 🙋 주민 부탁 머리 위 표시 (1103, requestMarks.js): 부탁 미션 중 · 할 일 있는 가까운 걸어 다니는 주민만
+  const requestMarks = createRequestMarks(world.scene);
+  let requestMarkStates = new Map(), requestMarkAt = 0, requestMarkLoading = false;
+  function refreshRequestMarks(force = false) {
+    if (!requestMarksActive(mainStory.snapshot, save.member && save.authenticated)) {
+      if (requestMarkStates.size) { requestMarkStates = new Map(); ui.set({ requestMarks: [] }); }
+      return;
+    }
+    const now = performance.now();
+    if (requestMarkLoading || (!force && now - requestMarkAt < REQUEST_MARK_REFRESH_MS)) return;
+    requestMarkLoading = true; requestMarkAt = now;
+    npcApi.notebook().then((n) => {
+      const list = requestMarkList(n?.residents);
+      requestMarkStates = new Map(list.map((r) => [r.code, r.state]));
+      ui.set({ requestMarks: list });
+    }).catch(() => {}).finally(() => { requestMarkLoading = false; });
+  }
+  function updateRequestMarks(p, t) {
+    refreshRequestMarks();
+    for (const [code, { npc }] of llmNpcs) {
+      const symbol = requestMarkSymbol(requestMarkStates.get(code));
+      const near = symbol && npc.av?.root.visible !== false && Math.hypot(npc.x - p.x, npc.z - p.z) <= REQUEST_MARK_RANGE;
+      requestMarks.set(code, near ? symbol : null, npc.x, questMarkerHeight(npc, t) + 0.15, npc.z);
     }
   }
   function openChat() {
@@ -1696,7 +1724,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     dialog.personalStory = rangiMember && (!mainStory.snapshot || personalStoryNpc('rangi'));
     dialog.personalStorySession = dialog.personalStory;
     dialog.baseName = dialog.name;
-    if (it.kind === 'minigame' && it.resident && llmNpcs.has(it.resident)) { dialog.choices = HOST_CHOICES; dialog.keys = HOST_KEYS; } // 주민이 된 미니 놀이 주인 (8단계)
+    if (it.kind === 'minigame' && it.resident && llmNpcs.has(it.resident)) { // 주민이 된 미니 놀이 주인 (8단계) · 회원이면 [🙋 부탁 있어?] 도 (1103)
+      const member = save.member && save.authenticated;
+      dialog.choices = member ? MEMBER_HOST_CHOICES : HOST_CHOICES; dialog.keys = member ? MEMBER_HOST_KEYS : HOST_KEYS;
+    }
     const opened = dialog;
     // 게임 입구: 내 기록 · 숙련 레벨 · 경험치 · 다음 칭호 조건 (회원, 메인스토리.MD 게임별 경험치)
     if (it.kind === 'minigame' && save.member && save.authenticated) loadGameProgress(opened, it.game);
@@ -1747,6 +1778,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const personalGuide = !!dialog?.personalStorySession;
     if (dialog?.tick) clearInterval(dialog.tick);
     dialog = null; ui.set({ dialog: null }); npcMic.cancel(); npcSpeaker.stop();
+    if (code) refreshRequestMarks(true); // 주민과 대화 · 부탁 뒤 머리 위 표시를 바로 다시
     if (wasOpen) { keys.clear(); focusGame(canvas); }
     if (code && !personalGuide) npcApi.leave(code).catch(() => {}); // 대화 자리를 다음 사람에게
   }
@@ -1869,6 +1901,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const it = dialog?.choice;
     closeDialog();
     // 고정 위치 보리처럼 걸어 다니는 llmNpcs 몸이 없는 주민도 기존 상호작용의 [이야기하기]에서 같은 LLM 대화를 연다.
+    // 입구 [🙋 부탁 있어?] (1103): 그 주민 대화창을 열고 바로 부탁을 묻는다 (부탁 · 말 전하기 · 끝내기 모두 걸어 다니는 주민과 같은 길)
+    if (c === 'ask' && it?.resident && llmNpcs.has(it.resident)) {
+      openDialog(llmNpcs.get(it.resident).it);
+      void api.npcButton({ action: 'request', label: ASK_LABEL });
+      return;
+    }
     if (c === 'talk' && it?.resident) {
       const r = llmNpcs.get(it.resident);
       if (r) { sfx.click(); openDialog(r.it); return; }
@@ -5219,6 +5257,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           const note = requestToast(r);
           if (note) toast(note);
         }
+        if (r.told) toast(r.told, 4200); // 다른 주민이 이 주민에게 전해 달라던 말을 전함 (1103: [부탁 있어?] 만 눌러도) → 돌아가서 알리기
         d.accept = r.state === 'asked'; // 새 부탁이면 [🙋 부탁 있어?] 자리에 [👍 수락하기] — 누르면 대화창을 닫음
         if (dialog === d) showNpcReply(d, r);
         return;

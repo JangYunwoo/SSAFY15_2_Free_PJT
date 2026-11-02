@@ -66,7 +66,12 @@ final class NpcRequests {
     record Gift(String item, String emotion, String line) {
     }
 
-    record Person(List<Request> requests, String later, String none, Gift gift) {
+    /** back: 새 부탁 대사 끝에 붙는 "다 하면 나한테 다시 와" 한 줄 (1103, 주민 말투) — 없으면 부탁 대사만 */
+    record Person(List<Request> requests, String later, String none, Gift gift, String back) {
+        /** 새 부탁 대사: 부탁 + 돌아오라는 한 줄 (부탁 대사가 이미 '다시' 오라고 하면 그대로) */
+        String ask(Request r) {
+            return back == null || back.isBlank() || r.ask().contains("다시") ? r.ask() : r.ask() + " " + back;
+        }
     }
 
     /** about: 파일 설명 ({@code _about}) */
