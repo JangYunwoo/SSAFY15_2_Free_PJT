@@ -2,13 +2,14 @@
 //  잔디 화단 위에 한 바퀴 이어진 아스팔트 코스 (흰 가장자리 선 · 노란 가운데 점선 · 노랑/검정 둥근 연석)
 //  출발 → 일시정지(평지 정지선 · 역삼각 표지판) → 신호 교차로(신호등 · 횡단보도 · 좌회전 화살표 · 입구) → 직각주차 T자 칸 → S자 → 가속(20 표지판) → 종료
 //  바닥 진행 화살표 · 구간 이름판 · 고깔 · 검사원 부스 · 깃발 · 화단 꽃과 작은 나무
+//  1102: 서쪽 직선 갈림길 (넓어지는 길 · 가운데 섬) · 횡단보도 두 곳 (북쪽 직선 · 어린이 보호구역) — 무작위 사건 자리 (licenseTest.js)
 //  코스는 모두 평지 (1102: 경사로 없앰) · 코스 위는 차도 속도 (map.surfaceAt 을 감쌈)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Merger, vcMat, treeGeometry } from './city.js';
 import { toonMat } from './toon.js';
 import { signTexture, canvasTexture, FONT } from './textures.js';
-import { COURSE, ROAD_W, S_W, STOP_SIGN, CROSS, PARKING, LINES, SPEED_LIMIT_KMH, onCourse, courseNearest } from './licenseYard.js';
+import { COURSE, ROAD_W, S_W, STOP_SIGN, CROSS, PARKING, LINES, SPEED_LIMIT_KMH, ISLAND, CROSSWALKS, onCourse, courseNearest, pointWidth } from './licenseYard.js';
 import { onPaved } from './licenseHill.js';
 import { buildLicenseExaminer } from './licenseExaminer.js';
 
@@ -27,13 +28,12 @@ export function buildLicenseYard(world) {
   const N = COURSE.length;
   // 점 i 의 진행 방향 · 왼쪽(화면 반시계 쪽) 법선
   const dir = (i) => { const a = COURSE[Math.max(0, i - 1)], b = COURSE[Math.min(N - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
-  const widthOf = (tag) => (tag === 's' ? S_W : ROAD_W);
   // 띠: 가운데 선에서 off 만큼 옆 · 폭 w · 높이 y · keep(i) 인 점만 이음
   const ribbon = (off, w, y, color, keep = () => true, into = F) => {
     const pos = [];
     for (let i = 1; i < N; i++) {
       if (!keep(i - 1) || !keep(i)) continue;
-      const q = [i - 1, i].map((j) => { const [x, z, , tag] = COURSE[j], [dx, dz] = dir(j), o = typeof off === 'function' ? off(tag) : off, ww = typeof w === 'function' ? w(tag) : w, lx = dz, lz = -dx, cx = x + lx * o, cz = z + lz * o;
+      const q = [i - 1, i].map((j) => { const [x, z, , tag] = COURSE[j], [dx, dz] = dir(j), o = typeof off === 'function' ? off(tag, j) : off, ww = typeof w === 'function' ? w(tag, j) : w, lx = dz, lz = -dx, cx = x + lx * o, cz = z + lz * o;
         return [[cx + lx * ww / 2, cz + lz * ww / 2], [cx - lx * ww / 2, cz - lz * ww / 2]].map(([px, pz]) => [px, y, pz]); });
       const [[a, b], [c, d]] = q;
       pos.push(...a, ...c, ...b, ...b, ...c, ...d);
@@ -47,16 +47,16 @@ export function buildLicenseYard(world) {
   // 교차로 · 입구 · 주차 칸 둘레에서는 연석 · 가장자리 선을 끊음
   const inCross = (x, z) => x > CROSS.x - ROAD_W / 2 - 1.4 && x < CROSS.x + ROAD_W / 2 + 0.3 && z > CROSS.z - ROAD_W / 2 - 0.3 && z < CROSS.z + ROAD_W / 2 + 1.0;
   const sideGap = (i, side) => {
-    const [x, z, , tag] = COURSE[i], [dx, dz] = dir(i), w = widthOf(tag) / 2, px = x + dz * side * w, pz = z - dx * side * w;
+    const [x, z, , tag] = COURSE[i], [dx, dz] = dir(i), w = pointWidth(i) / 2, px = x + dz * side * w, pz = z - dx * side * w;
     if (inCross(px, pz)) return true;
     if (tag === 'park' && side < 0 && pz < PARKING.zs[0] + PARKING.w / 2 + 0.05 && pz > PARKING.zs[2] - PARKING.w / 2 - 0.05) return true; // 주차 칸 입구 (길 서쪽)
     return false;
   };
 
   // 1) 아스팔트 · 흰 가장자리 선 · 노란 가운데 점선
-  ribbon(0, (tag) => widthOf(tag) + 0.02, Y0, ASPHALT);
-  for (const side of [-1, 1]) ribbon((tag) => side * (widthOf(tag) / 2 - 0.12), 0.08, Y0 + 0.008, LINE, (i) => !sideGap(i, side));
-  ribbon(0, 0.07, Y0 + 0.009, YEL, (i) => Math.floor(COURSE[i][2] / 0.45) % 2 === 0 && !inCross(COURSE[i][0], COURSE[i][1]));
+  ribbon(0, (tag, j) => pointWidth(j) + 0.02, Y0, ASPHALT);
+  for (const side of [-1, 1]) ribbon((tag, j) => side * (pointWidth(j) / 2 - 0.12), 0.08, Y0 + 0.008, LINE, (i) => !sideGap(i, side));
+  ribbon(0, 0.07, Y0 + 0.009, YEL, (i) => Math.floor(COURSE[i][2] / 0.45) % 2 === 0 && !inCross(COURSE[i][0], COURSE[i][1]) && COURSE[i][3] !== 'fork');
   // 교차로 상자 · 입구 · 주차 칸 바닥
   const flatBox = (x0, x1, z0, z1, c, y = Y0) => F.box(x1 - x0, 0.02, z1 - z0, c, (x0 + x1) / 2, y - 0.008, (z0 + z1) / 2);
   flatBox(CROSS.x - ROAD_W / 2 - 1.2, CROSS.entryX, CROSS.z - ROAD_W / 2, CROSS.z + ROAD_W / 2, ASPHALT);
@@ -73,7 +73,7 @@ export function buildLicenseYard(world) {
     for (let i = 0; i < N; i++) {
       const [x, z, s, tag] = COURSE[i];
       if (i % 2 || sideGap(i, side)) continue;
-      const [dx, dz] = dir(i), o = side * (widthOf(tag) / 2 + 0.1), px = x + dz * o, pz = z - dx * o;
+      const [dx, dz] = dir(i), o = side * (pointWidth(i) / 2 + 0.1), px = x + dz * o, pz = z - dx * o;
       M.box(0.18, 0.08, 0.5, Math.floor(s / 0.45) % 2 ? CURB_DK : YEL, px, 0.04, pz, Math.atan2(dx, dz));
     }
   }
@@ -90,6 +90,18 @@ export function buildLicenseYard(world) {
   stopLine(CROSS.x, CROSS.z + ROAD_W / 2 + 1.35, false);                       // 교차로 남쪽 정지선
   for (let k = 0; k < 5; k++) F.box(0.22, 0.012, 0.6, LINE, CROSS.x - 0.8 + k * 0.4, Y0 + 0.012, CROSS.z + ROAD_W / 2 + 0.75); // 남쪽 횡단보도
   for (let k = 0; k < 5; k++) F.box(0.6, 0.012, 0.22, LINE, CROSS.x + ROAD_W / 2 + 0.65, Y0 + 0.012, CROSS.z - 0.8 + k * 0.4);  // 동쪽 (입구) 횡단보도
+  // 횡단보도 (북쪽 직선 · 어린이 보호구역): 길을 가로지르는 흰 줄 · 다가오는 쪽 정지선
+  for (const cw of Object.values(CROSSWALKS)) {
+    for (let k = 0; k < 5; k++) F.box(0.6, 0.012, 0.22, LINE, cw.x, Y0 + 0.012, cw.z - 0.8 + k * 0.4);
+    stopLine(cw.x - cw.dir * 0.75, cw.z, true);
+  }
+  // 갈림길 가운데 섬: 낮은 연석 상자 + 잔디 + 양 끝 노란 방향 표시
+  {
+    const { x, z0, z1, hw } = ISLAND, L = z1 - z0, zc = (z0 + z1) / 2;
+    M.box(hw * 2, 0.12, L, '#d9d4c7', x, 0.06, zc);
+    M.box(hw * 2 - 0.1, 0.03, L - 0.1, '#6fb35a', x, 0.135, zc);
+    for (const z of [z0, z1]) M.box(hw * 2 + 0.02, 0.13, 0.12, YEL, x, 0.065, z);
+  }
   for (const [x, z] of LINES.accel.map((ax) => [ax, LINES.finish.z])) F.box(0.12, 0.012, ROAD_W - 0.2, YEL, x, Y0 + 0.012, z); // 가속 구간 시작 · 끝
   // 화살표 (바닥 흰 글씨): 진행 방향 a(라디안 · 0 = +z) · 좌회전은 꺾인 화살표
   const arrow = (x, z, a, turn = 0) => {
@@ -103,7 +115,7 @@ export function buildLicenseYard(world) {
     const [x, z, s, tag] = COURSE[i];
     if (s < s0) continue;
     s0 = s + 6.5;
-    if (inCross(x, z) || Math.abs(x - STOP_SIGN.x) < 0.5 && Math.abs(z - STOP_SIGN.z) < 2.5 || tag === 's' && Math.abs(courseNearest(x, z).d) > 0.01) continue;
+    if (inCross(x, z) || Math.abs(x - STOP_SIGN.x) < 0.5 && Math.abs(z - STOP_SIGN.z) < 2.5 || tag === 'fork' || Object.values(CROSSWALKS).some((c) => Math.hypot(x - c.x, z - c.z) < 1.6) || tag === 's' && Math.abs(courseNearest(x, z).d) > 0.01) continue;
     const [dx, dz] = dir(i); arrow(x, z, Math.atan2(dx, dz));
   }
   arrow(CROSS.x, CROSS.z + ROAD_W / 2 + 2.3, Math.PI, 1); // 교차로 앞 좌회전 (북쪽으로 오다 서쪽으로)
@@ -133,6 +145,8 @@ export function buildLicenseYard(world) {
   board('교차로', CROSS.x - ROAD_W / 2 - 0.7, CROSS.z + ROAD_W / 2 + 2.2, -Math.PI / 2 + 0.4);
   board('직각주차', PARKING.roadX + ROAD_W / 2 + 0.7, PARKING.zs[0] + 1.0, Math.PI / 2 + 0.4);
   board('S자', 35.4, -121.2, Math.PI / 4);
+  board('갈림길', ISLAND.x + ROAD_W / 2 + 1.0, ISLAND.z0 - 1.4, Math.PI - 0.5, '#3faa4f');
+  board('횡단보도', CROSSWALKS.north.x + 1.2, CROSSWALKS.north.z + ROAD_W / 2 + 0.7, Math.PI / 2 - 0.4);
   board('속도 제한', LINES.accel[0] - 0.2, LINES.finish.z - ROAD_W / 2 - 0.7, Math.PI + 0.4);
   board('종료', LINES.finish.x + 0.3, LINES.finish.z - ROAD_W / 2 - 0.7, Math.PI - 0.3, '#e8413a');
   { // 속도 제한 20: 가속 구간 옆 (서쪽에서 오는 차를 봄)
@@ -165,6 +179,7 @@ export function buildLicenseYard(world) {
   }
   for (const z of [PARKING.zs[0] + PARKING.w / 2 + 0.35, PARKING.zs[2] - PARKING.w / 2 - 0.35]) cone(PARKING.x0 + 0.3, z);
   cone(CROSS.x - ROAD_W / 2 - 0.5, CROSS.z + ROAD_W / 2 + 0.6);
+  cone(ISLAND.x, ISLAND.z0 - 0.25);
 
   // 8) 화단: 꽃 · 작은 나무 (코스에서 떨어진 잔디에만)
   const yard = map.licenseYard, inYard = (x, z) => { const [tx, tz] = map.t(x, z); return map.inb(tx, tz) && yard[map.i(tx, tz)] === 1 && !map.plateau?.[map.i(tx, tz)]; }; // 창포원 고지대 칸은 빼고 (licenseHill.js)

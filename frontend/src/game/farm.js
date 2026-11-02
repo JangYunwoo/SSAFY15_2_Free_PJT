@@ -15,6 +15,7 @@ import { Villager } from './npcs.js';
 import { npcLook } from './character.js';
 import { farmApi } from '../api/farmApi.js';
 import { CROP, FERTILIZER } from '../data/catalog.js';
+import { bedGeometry, cropGeometry, cropMaterial, dropGeometry, starGeometry } from './cropModels.js';
 import { onFarmIsland, FARMER_SPOT, FARM_TOWER_DOOR } from './farmIsland.js';
 import { plotState, farmerLine, clockSkew, earliestReady, leftText, josa, plantingSeed } from './farmView.js';
 
@@ -29,50 +30,15 @@ export const FARMER = {
   lines: ['텃밭 일은 꾸준함이 제일이여.'],
 };
 
-// 작물 모형 (모양만 다르고 재질은 공유)
-const G = {
-  mound: new THREE.BoxGeometry(1, 0.1, 1),
-  leaf: new THREE.BoxGeometry(0.07, 0.16, 0.03),
-  stem: new THREE.CylinderGeometry(0.025, 0.03, 1, 6),
-  ball: new THREE.SphereGeometry(1, 12, 8),
-  berry: new THREE.ConeGeometry(1, 1.6, 8),
-  drop: new THREE.SphereGeometry(0.07, 10, 8),
-  spark: new THREE.OctahedronGeometry(0.08),
-};
-const M = {
-  soil: () => mat('#8a5a36'), leaf: () => mat('#6fbf4a'), dark: () => mat('#4f9a38'), lettuce: () => mat('#9ad65a'),
-  red: () => mat('#e8413a'), straw: () => mat('#ff4d6a'), gold: () => mat('#ffd23f'), water: () => mat('#7cc6f2'),
-};
+// 작물 모형: 모양은 cropModels.js (작물 · 단계마다 한 번 만들어 공유) · 칸마다 흙두둑 하나 + 작물 하나 + 표시
+const M = { water: () => mat('#7cc6f2'), gold: () => mat('#ffd23f') };
+const hash = (x, z) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); }; // 칸 자리 → 0..1 (같은 칸은 늘 같은 모양)
 
-function part(geo, material, x, y, z, sx = 1, sy = 1, sz = 1, parent) {
+function mesh(geo, material, parent) {
   const o = new THREE.Mesh(geo, material);
-  o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true;
+  o.castShadow = true;
   parent.add(o);
   return o;
-}
-
-function sprout(g, h) {
-  for (const [a, lean] of [[0, 0.5], [Math.PI, 0.5], [Math.PI / 2, 0.35]]) {
-    const l = part(G.leaf, M.leaf(), Math.sin(a) * 0.04, 0.08 * h + 0.05, Math.cos(a) * 0.04, 1, h, 1, g);
-    l.rotation.set(Math.cos(a) * lean, a, Math.sin(a) * lean);
-  }
-}
-
-function ripe(g, code) {
-  if (code === 'LETTUCE') {
-    part(G.ball, M.dark(), 0, 0.14, 0, 0.26, 0.14, 0.26, g);
-    part(G.ball, M.lettuce(), 0, 0.2, 0, 0.19, 0.12, 0.19, g);
-  } else if (code === 'TOMATO') {
-    part(G.stem, M.dark(), 0, 0.25, 0, 1, 0.45, 1, g);
-    part(G.ball, M.leaf(), 0, 0.42, 0, 0.17, 0.12, 0.17, g);
-    for (const [x, y, z] of [[0.11, 0.3, 0.02], [-0.09, 0.24, 0.07], [0.02, 0.36, -0.1]]) part(G.ball, M.red(), x, y, z, 0.07, 0.07, 0.07, g);
-  } else if (code === 'STRAWBERRY') {
-    part(G.ball, M.leaf(), 0, 0.08, 0, 0.24, 0.07, 0.24, g);
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2, b = part(G.berry, M.straw(), Math.cos(a) * 0.17, 0.07, Math.sin(a) * 0.17, 0.05, 0.05, 0.05, g);
-      b.rotation.x = Math.PI;
-    }
-  } else part(G.ball, M.leaf(), 0, 0.18, 0, 0.2, 0.18, 0.2, g);
 }
 
 /**
@@ -81,18 +47,27 @@ function ripe(g, code) {
  */
 export function plotModel(plot, cell, scale = CROP_SCALE) {
   const g = new THREE.Group(); g.position.set(cell.x, cell.y || 0, cell.z);
-  part(G.mound, M.soil(), 0, 0.03, 0, cell.w * 0.82, 1, cell.d * 0.82, g);
   const markers = [];
-  if (!plot) return { group: g, markers };
-  const st = plotState(plot);
-  const c = new THREE.Group(); c.scale.setScalar(scale); g.add(c);
-  if (st.kind === 'sprout') sprout(c, 1);
-  else if (st.kind === 'growing') { const h = 1 + (plot.stage / Math.max(1, plot.stages)) * 1.6; sprout(c, h); part(G.stem, M.dark(), 0, 0.1 * h, 0, 1, 0.2 * h, 1, c); }
-  else if (st.kind === 'ripe') ripe(c, plot.cropCode);
-  else if (st.kind === 'unknown') sprout(c, 0.7);
+  const st = plot ? plotState(plot) : { kind: 'empty' };
+  const wet = st.kind !== 'empty' && !st.water; // 물 준 흙은 진하게 · 물이 필요하면 마른 흙
+  mesh(bedGeometry(cell.w * 0.86, cell.d * 0.86, wet), cropMaterial(), g).receiveShadow = true;
+  if (!plot || st.kind === 'empty') return { group: g, markers };
+  const p = st.kind === 'growing' ? plot.stage / Math.max(1, plot.stages) : 0;
+  const crop = mesh(cropGeometry(plot.cropCode, st.kind, p), cropMaterial(), g);
+  const r = hash(cell.x, cell.z);
+  crop.position.y = 0.1; crop.rotation.y = r * Math.PI * 2; crop.scale.setScalar(scale * (0.93 + 0.14 * r)); // 칸마다 방향 · 크기 조금씩 달리
   const k = scale / CROP_SCALE; // 물방울 · 반짝이도 작물 크기에 맞춰 (높이는 animateMarkers 가 mk.y0 기준으로 흔듦)
-  if (st.water) markers.push({ mesh: part(G.drop, M.water(), 0, 0.8 * k, 0, 1.4 * k, 1.8 * k, 1.4 * k, g), kind: 'drop', x: cell.x, z: cell.z, y0: 0.8 * k });
-  if (st.kind === 'ripe') markers.push({ mesh: part(G.spark, M.gold(), 0, 0.9 * k, 0, 1.4 * k, 1.4 * k, 1.4 * k, g), kind: 'spark', x: cell.x, z: cell.z, y0: 0.9 * k });
+  const top = 0.1 + crop.geometry.boundingBox.max.y * crop.scale.y + 0.32 * k; // 작물 꼭대기 바로 위
+  if (st.water) {
+    const m = mesh(dropGeometry(), M.water(), g); m.castShadow = false;
+    m.position.y = top; m.scale.setScalar(0.085 * k);
+    markers.push({ mesh: m, kind: 'drop', x: cell.x, z: cell.z, y0: top });
+  }
+  if (st.kind === 'ripe') {
+    const m = mesh(starGeometry(), M.gold(), g); m.castShadow = false;
+    m.position.y = top; m.scale.setScalar(0.09 * k);
+    markers.push({ mesh: m, kind: 'spark', x: cell.x, z: cell.z, y0: top });
+  }
   return { group: g, markers };
 }
 

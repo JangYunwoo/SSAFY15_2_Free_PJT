@@ -4,7 +4,7 @@ import { FishPicture, Fish3D } from '../src/components/PhoneFishDex.jsx';
 import { ACCESSES, FLAG_LABEL, GRADES, fishingAdminApi, mixSum, mixValid } from './fishingAdmin.js';
 
 // 낚시 · 도감 관리 (7번 작업 9장): 기능 플래그 · 등급 확률(합 100 검사) · 어종 수정/비공개 · 2D·3D 나란히 보기 ·
-// 테스트(관리자 역할) 계정 도감 강제 등록/초기화. 모두 사유 필수 · 감사 로그. 3D 승인 · 반려는 "AI 생성" 탭.
+// 계정 도감: 강제 등록(관리자 역할 계정만 · 보상 지급) · 모두 켜기(아무 계정 · 보상 없음) · 초기화(아무 계정). 모두 사유 필수 · 감사 로그. 3D 승인 · 반려는 "AI 생성" 탭.
 const why = (e) => e?.message || '요청에 실패했어요';
 
 export default function FishingAdmin() {
@@ -17,6 +17,12 @@ export default function FishingAdmin() {
   const [mix, setMix] = useState({});
   const [preview, setPreview] = useState(null);
   const [tester, setTester] = useState({ playerId: '', code: 'MINNOW' });
+  const [find, setFind] = useState({ q: '', list: null });
+  const search = (e) => {
+    e.preventDefault();
+    if (!find.q.trim()) return;
+    api.findPlayers(find.q).then((list) => setFind((f) => ({ ...f, list }))).catch((err) => setNotice(why(err)));
+  };
 
   const load = useCallback(() => {
     api.overview().then((d) => {
@@ -107,16 +113,30 @@ export default function FishingAdmin() {
         </div>
       )}
 
-      <h3>테스트 계정 도감 (관리자 역할 계정만)</h3>
+      <h3>계정 도감</h3>
+      <form className="row" onSubmit={search}>
+        <input placeholder="닉네임 또는 플레이어 id" value={find.q} onChange={(e) => setFind((f) => ({ ...f, q: e.target.value }))} />
+        <button type="submit" className="ghost">찾기</button>
+      </form>
+      {find.list && (find.list.length === 0 ? <p className="muted">찾은 플레이어가 없어요</p> : (
+        <ul className="plain">{find.list.map((p) => (
+          <li key={p.id}><label><input type="radio" name="fish-dex-player" checked={tester.playerId === p.id}
+            onChange={() => setTester((t) => ({ ...t, playerId: p.id }))} /> {p.nickname} <small className="muted">{p.role} · {p.id}</small></label></li>
+        ))}</ul>
+      ))}
       <div className="row">
         <input placeholder="플레이어 id (UUID)" value={tester.playerId} onChange={(e) => setTester((t) => ({ ...t, playerId: e.target.value.trim() }))} />
+        <button type="button" disabled={!tester.playerId}
+          onClick={() => run(() => api.unlockAll(tester.playerId, reason), (r) => (r.added ? `도감 모두 켜기 · ${r.added}종 추가 (보상 없음)` : '이미 모든 공개 어종이 켜져 있어요'))}>도감 모두 켜기</button>
+        <button type="button" className="danger" disabled={!tester.playerId}
+          onClick={() => run(() => api.resetCollection(tester.playerId, reason), (r) => `초기화 · 기록 ${r.entries} · 보상 ${r.rewards} · 칭호 ${r.titles}`)}>도감 초기화</button>
+      </div>
+      <div className="row">
         <select value={tester.code} onChange={(e) => setTester((t) => ({ ...t, code: e.target.value }))}>
           {data.species.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
         </select>
         <button type="button" disabled={!tester.playerId}
-          onClick={() => run(() => api.forceRegister(tester.playerId, tester.code, reason), (r) => (r.newSpecies ? '강제 등록 · 보상 지급' : '이미 등록된 어종'))}>강제 등록</button>
-        <button type="button" className="danger" disabled={!tester.playerId}
-          onClick={() => run(() => api.resetCollection(tester.playerId, reason), (r) => `초기화 · 기록 ${r.entries} · 보상 ${r.rewards} · 칭호 ${r.titles}`)}>도감 초기화</button>
+          onClick={() => run(() => api.forceRegister(tester.playerId, tester.code, reason), (r) => (r.newSpecies ? '강제 등록 · 보상 지급' : '이미 등록된 어종'))}>강제 등록 (관리자 역할 계정만 · 보상 지급)</button>
       </div>
     </section>
   );

@@ -31,3 +31,17 @@ test('admin fishing api sends reasons and idempotency keys to the admin endpoint
   assert.equal(calls[5][0], 'DELETE');
   assert.match(calls[5][1], /reason=QA%20%EC%B4%88%EA%B8%B0%ED%99%94$/);
 });
+
+test('unlock-all posts a reason with a key and player search reuses /admin/players', async () => {
+  const calls = [];
+  const api = fishingAdminApi(async (...args) => { calls.push(args); return args[0] === 'GET' ? { players: [{ id: 'p1' }] } : { added: 3 }; }, () => 'k2');
+  assert.deepEqual(await api.unlockAll('p 1', 'QA 전체'), { added: 3 });
+  assert.deepEqual(calls[0], ['POST', '/admin/fishing/players/p%201/collection/unlock-all', { reason: 'QA 전체' }, 'k2']);
+  assert.deepEqual(await api.findPlayers(' 낚시왕 '), [{ id: 'p1' }]);
+  assert.deepEqual(calls[1], ['GET', `/admin/players?q=${encodeURIComponent('낚시왕')}`]);
+});
+
+test('player search tolerates a response without players', async () => {
+  const api = fishingAdminApi(async () => ({}), () => 'k');
+  assert.deepEqual(await api.findPlayers('x'), []);
+});

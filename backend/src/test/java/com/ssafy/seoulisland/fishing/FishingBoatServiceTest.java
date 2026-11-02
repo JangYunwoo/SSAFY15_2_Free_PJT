@@ -87,6 +87,18 @@ class FishingBoatServiceTest {
     }
 
     @Test
+    void dex25_discount_needs_the_real_reward_not_an_admin_unlock_marker() {
+        PlayerPrincipal real = player(500, 100_000);
+        db.update("INSERT INTO fish_collection_rewards(player_id,reward_code,coins,xp,title_code) VALUES (?,'dex:25',0,0,'fishdex:25')", real.playerId());
+        boats.start(real, "d-" + UUID.randomUUID(), new StartRequest("FISHING_BOAT", "SOUTH_COAST"));
+        assertThat(coins(real)).isEqualTo(460L);
+        PlayerPrincipal marked = player(500, 100_000);
+        db.update("INSERT INTO fish_collection_rewards(player_id,reward_code,coins,xp,title_code) VALUES (?,'dex:25',0,0,NULL)", marked.playerId());
+        boats.start(marked, "d-" + UUID.randomUUID(), new StartRequest("FISHING_BOAT", "SOUTH_COAST"));
+        assertThat(coins(marked)).isEqualTo(450L);
+    }
+
+    @Test
     void anchored_boat_cast_uses_the_trip_zone_and_access_and_spends_bait() {
         PlayerPrincipal me = player(500, 100_000);
         boats.start(me, "t-" + UUID.randomUUID(), new StartRequest("OFFSHORE_BOAT", "JEJU_REEF"));
