@@ -47,25 +47,31 @@ test('Kimssafy speaks the current main-story guidance as the dialogue line', asy
   assert.match(source, /opened\.onboarding = \{ \.\.\.storyGuide, speech: '' \}/);
 });
 
-// Value: protects=the story answer replaces the empty strip below Kimssafy's bubble; fails_when=the global absolute choice style moves it back above the dialogue; why_new=main-story guidance intentionally clears secondary speech; seam=Dialog markup and CSS; no_claim=exact rendered pixels
-test('Kimssafy story answer sits in normal flow directly below the dialogue', async () => {
+// Value: protects=Kimssafy's answers float top-right as one menu with the first answer pre-selected (▶ + highlight); fails_when=answers move back into stacked pills or lose the default selection; why_new=1102 UI request (Animal Crossing style picker); seam=Dialog markup and CSS; no_claim=exact rendered pixels, hover
+test('Kimssafy story answers float as one top-right menu with the first answer selected', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
     const { default: Dialog } = await vite.ssrLoadModule('/src/components/Dialog.jsx');
     const html = renderToStaticMarkup(React.createElement(Dialog, {
       engine: { npcButton() {}, interact() {} },
       dialog: {
-        name: '김싸피', tag: '#3F6FD8', text: '이제 큰 지도를 열어 봐.',
-        onboarding: { speech: '', mission: null, buttons: [{ action: 'main_story_accept', label: '지도를 열어볼게' }] },
+        name: '김싸피', tag: '#3F6FD8', text: '홍대 골목을 둘러봐.',
+        onboarding: { speech: '', mission: null, buttons: [
+          { action: 'main_story_accept', label: '직접 찾아보고 올게' },
+          { action: 'main_story_stay', label: '그만 따라와도 돼' },
+          { action: 'main_story_pause', label: '나중에 진행할게' },
+        ] },
       },
     }));
     const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
 
-    assert.match(html, /class="npc-onboarding answer-only"/);
-    assert.match(html, />지도를 열어볼게<\/button>/);
-    assert.doesNotMatch(html, /npc-onboarding-speech/);
-    assert.match(css, /\.npc-onboarding\.answer-only #dialogChoice\s*\{[^}]*position:\s*static;/);
-    assert.match(css, /\.npc-onboarding\.answer-only \.choice\s*\{[^}]*width:\s*100%;[^}]*text-align:\s*center;/);
+    assert.match(html, /<div class="dialog-answers" role="group"/);
+    assert.equal((html.match(/class="dialog-answer( on)?"/g) || []).length, 3);
+    assert.match(html, /class="dialog-answer on" aria-current="true"><span>직접 찾아보고 올게<\/span>/);
+    assert.doesNotMatch(html, /npc-onboarding/);
+    assert.match(css, /\.dialog-answers\s*\{[^}]*position:\s*absolute;[^}]*right:\s*0;[^}]*bottom:\s*calc\(100% \+ 18px\)/);
+    assert.match(css, /\.dialog-answer\.on::before\s*\{[^}]*opacity:\s*1/);
+    assert.match(css, /\.dialog-answer\.on span\s*\{[^}]*linear-gradient/);
   } finally {
     await vite.close();
   }
