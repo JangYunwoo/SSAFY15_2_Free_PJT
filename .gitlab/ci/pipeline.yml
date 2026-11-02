@@ -1,4 +1,6 @@
 # MR은 변경 영향 테스트를 backend / frontend(core+battle) 두 갈래로 병렬 실행한다.
+# 간단 규칙 (2026-11-02): 백엔드는 바뀐 폴더 테스트만 (scripts/backend-test-plan.sh). 전체 테스트는 main 에서 하루 한 번(파이프라인 스케줄).
+# 러너 칸을 아끼려고 몇 초짜리 검사는 `checks` 잡 하나, 프론트 빌드는 frontend-test 안, postgres · 업그레이드 DB 검사는 backend-test 2/2 안에서 돈다.
 # 최종 통합 MR에 `full-tests` 라벨을 붙이면 변경 파일과 무관하게 두 전체 묶음을 한 번 실행한다.
 # 새 push가 오면 이전 MR 테스트는 취소되므로 완료되는 전체 실행은 최신 커밋 기준 한 번뿐이다.
 # 같은 입력(테스트 대상 경로의 Git 트리 + diff base + 모드)으로 이미 통과한 잡은 scripts/ci-pass-cache.sh 로 건너뛴다.
@@ -13,6 +15,8 @@ workflow:
       when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
+    # 하루 한 번 main 전체 테스트 (GitLab 파이프라인 스케줄, 변수 없음)
+    - if: $CI_PIPELINE_SOURCE == "schedule"
 
 stages:
   - test
@@ -39,7 +43,8 @@ stages:
     # 5: MigrationUpgradeTest(@Tag migration-upgrade)는 test 작업 · shard 에서 빠지고 migration-upgrade 잡에서 돈다 (10번 D).
     # 6: frontend-test 가 MR 보고 생성기 셀프 테스트(scripts/test-ci-report.mjs)도 돈다 (10번 I-1).
     # 7: backend-test 가 배포 스크립트 · ci-report 비밀값 검사 셀프 테스트도 돈다 (10번 K-6).
-    PASS_CACHE_VERSION: "7"
+    # 8: 간단 규칙 — 바뀐 폴더 테스트만, 작은 검사 합치기 (2026-11-02).
+    PASS_CACHE_VERSION: "8"
     # main 의 pipeline 정의가 바뀌면 통과 기록을 다시 쓰지 않는다. 읽지 못하면 캐시를 쓰지 않는다.
     PASS_CACHE_PIPELINE_REF: main
     # 기록된 커밋에서 같은 잡이 실제로 성공했는지 GitLab API(CI_JOB_TOKEN)로 확인한다. 확인 못 하면 테스트를 돌린다.
@@ -100,7 +105,7 @@ backend-test:
   parallel: 2
   timeout: 30m
   variables:
-    PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-test-count.sh scripts/backend-test-shard.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/backend-test-hubs.txt scripts/check-migration-immutable.sh scripts/test-check-migration-immutable.sh scripts/check-deploy-scripts.sh scripts/test-check-deploy-scripts.sh scripts/check-ci-report-secrets.sh scripts/test-check-ci-report-secrets.sh"
+    PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-test-count.sh scripts/backend-test-shard.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/run-backend-postgres-tests.sh scripts/migration-upgrade-check.sh scripts/check-migration-immutable.sh scripts/test-check-migration-immutable.sh scripts/check-deploy-scripts.sh scripts/test-check-deploy-scripts.sh scripts/check-ci-report-secrets.sh scripts/test-check-ci-report-secrets.sh"
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   cache:
     - key:
@@ -121,6 +126,9 @@ backend-test:
   rules:
     - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
       when: never
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      variables:
+        TEST_MODE: full
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)full-tests(,|$)/'
       variables:
         TEST_MODE: full
@@ -142,8 +150,8 @@ backend-test:
         - scripts/ci-pass-cache.sh
         - scripts/test-ci-pass-cache.sh
         - scripts/backend-test-shard.sh
-        - scripts/backend-test-hubs.txt
         - scripts/run-backend-postgres-tests.sh
+        - scripts/migration-upgrade-check.sh
         - scripts/check-migration-immutable.sh
         - scripts/test-check-migration-immutable.sh
         - scripts/check-deploy-scripts.sh
@@ -177,204 +185,32 @@ backend-test:
       else
         echo "This branch's run-backend-tests.sh has no --shard; shard 1 runs its plan."
       fi
+    # 2/2 칸 (바뀐 폴더 테스트면 몇 초 만에 비는 칸): PostgreSQL 테스트 · 업그레이드 DB 검사. 경고 단계 — 실패해도 잡은 통과, 로그에 ⚠️.
+    #   postgres: Flyway SQL 이 바뀌면 *Migration*, full 이면 전부 (scripts/run-backend-postgres-tests.sh)
+    #   업그레이드 DB: Flyway SQL 이 바뀐 MR 에서만 (scripts/migration-upgrade-check.sh)
+    - |
+      if [ "$CI_NODE_INDEX" = 2 ] && [ -f scripts/run-backend-postgres-tests.sh ]; then
+        bash scripts/run-backend-postgres-tests.sh "$TEST_MODE" || echo "⚠️ backend-postgres-test 실패 (경고 단계, 머지는 막지 않음)"
+      fi
+    - |
+      if [ "$CI_NODE_INDEX" = 2 ] && [ "$TEST_MODE" = related ] && [ -f scripts/migration-upgrade-check.sh ] \
+         && [ -n "${TEST_BASE_SHA:-}" ] && git diff --name-only "$TEST_BASE_SHA" HEAD | grep -qE '^(backend/src/main/resources/db/migration/|backend/src/test/resources/db/upgrade-seed\.sql|scripts/migration-upgrade-check\.sh)'; then
+        bash scripts/migration-upgrade-check.sh || echo "⚠️ migration-upgrade 실패 (경고 단계, 머지는 막지 않음)"
+      fi
     - if [ -f scripts/ci-pass-cache.sh ]; then bash scripts/ci-pass-cache.sh mark "$PASS_JOB" $PASS_INPUTS; fi
   artifacts:
     when: always
     expire_in: 1 week
     reports:
-      junit: backend/build/test-results/test/TEST-*.xml
+      junit:
+        - backend/build/test-results/test/TEST-*.xml
+        - backend/build/test-results/postgresTest/TEST-*.xml
+        - backend/build/test-results/migrationUpgradeTest/TEST-*.xml
     paths:
       - backend/build/reports/tests/test
-      - ci-report/
-
-# 10번 A · 기본안 #5: @Tag("postgres") 테스트(Testcontainers PostgreSQL, `postgresTest`)를 CI 에서 돌린다.
-# Flyway SQL 이 바뀌면 마이그레이션 테스트(*Migration*), 백엔드 전체(full) 면 전부. 나머지 plan 은 몇 초 만에 끝난다.
-# 처음 머지는 경고 단계(allow_failure) — 1~2일 오탐이 없으면 막는 잡으로 바꾸는 MR 을 따로 낸다 (안전 규칙 2).
-# 러너는 이미 Testcontainers 를 쓴다 (S3MockInitializer, MigrationAndConstraintTest 가 `test` 에서 돈다).
-backend-postgres-test:
-  extends: .test
-  image: gradle:9.1.0-jdk21-noble@sha256:db12d4789367d4676ef3d8aa672685e0e451705776b53f7d81c953fba3b1d55b
-  allow_failure: true
-  timeout: 30m
-  variables:
-    PASS_INPUTS: "backend shared scripts/backend-test-plan.sh scripts/backend-test-hubs.txt scripts/run-backend-postgres-tests.sh scripts/ci-test-count.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh"
-    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
-  cache:
-    - key:
-        files:
-          - backend/gradle/wrapper/gradle-wrapper.properties
-          - backend/build.gradle
-        prefix: gradle-v1-db12d4789367
-      when: always
-      policy: pull
-      paths:
-        - .gradle/wrapper
-        - .gradle/caches
-    - key: passed-$CI_JOB_NAME-mr$CI_MERGE_REQUEST_IID
-      when: on_success
-      paths:
-        - .ci-passed
-  rules:
-    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
-      when: never
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)full-tests(,|$)/'
-      variables:
-        TEST_MODE: full
-    # The plans that can need PostgreSQL tests: Flyway SQL, and the `full` triggers that `changes:` can see
-    # (build files, application config, hub packages from scripts/backend-test-hubs.txt, the selector).
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      variables:
-        TEST_MODE: related
-      changes:
-        - backend/src/main/resources/db/migration/**/*
-        - backend/build.gradle
-        - backend/settings.gradle
-        - backend/gradle.properties
-        - backend/gradle/wrapper/**/*
-        - backend/src/main/resources/application*
-        - backend/src/main/resources/*.properties
-        - backend/src/test/resources/application*
-        - backend/src/main/java/com/ssafy/seoulisland/SeoulIslandApplication.java
-        - backend/src/main/java/com/ssafy/seoulisland/identity/**/*
-        - backend/src/main/java/com/ssafy/seoulisland/mvp/**/*
-        - backend/src/main/java/com/ssafy/seoulisland/global/**/*
-        - backend/src/main/java/com/ssafy/seoulisland/ops/**/*
-        - backend/src/main/java/com/ssafy/seoulisland/game/**/*
-        - backend/src/main/java/com/ssafy/seoulisland/island/**/*
-        - backend/src/main/java/com/ssafy/seoulisland/economy/**/*
-        - backend/src/main/java/com/ssafy/seoulisland/storage/**/*
-        - backend/src/main/java/com/ssafy/seoulisland/admin/**/*
-        - backend/src/main/java/com/ssafy/seoulisland/mail/**/*
-        - backend/src/main/java/com/ssafy/seoulisland/config/**/*
-        - scripts/backend-test-plan.sh
-        - scripts/run-backend-tests.sh
-        - scripts/backend-test-hubs.txt
-        - scripts/run-backend-postgres-tests.sh
-        - .gitlab-ci.yml
-        - .gitlab/ci/**/*
-  script:
-    - if [ ! -f scripts/run-backend-postgres-tests.sh ]; then echo "This branch has no scripts/run-backend-postgres-tests.sh; merge main first."; exit 0; fi
-    - export PASS_CACHE_EXTRA="bash scripts/run-backend-postgres-tests.sh $TEST_MODE"
-    - if [ -f scripts/ci-pass-cache.sh ] && bash scripts/ci-pass-cache.sh check "$CI_JOB_NAME" $PASS_INPUTS; then exit 0; fi
-    - chmod +x backend/gradlew
-    - bash scripts/run-backend-postgres-tests.sh "$TEST_MODE"
-    - if [ -f scripts/ci-pass-cache.sh ]; then bash scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
-  artifacts:
-    when: always
-    expire_in: 1 week
-    reports:
-      junit: backend/build/test-results/postgresTest/TEST-*.xml
-    paths:
       - backend/build/reports/tests/postgresTest
-      - ci-report/
-
-# 10번 D-1 · D-4 · D-5: 이미 적용된 마이그레이션(main 에 있는 파일)의 수정 · 삭제 · 이름 변경, 순번식 · 중복 버전 새 파일,
-# 트랜잭션 표시 없는 CONCURRENTLY 는 실패. DROP · RENAME · TYPE 변경 · SET NOT NULL 은 경고만 (expand → contract).
-# 삭제도 잡아야 하므로 changes: 없이 모든 MR 에서 몇 초. 오래된 브랜치에도 같은 규칙이 걸리게 main 의 사본을 실행한다
-# (안전 규칙 1). main 에 아직 없으면 이 브랜치의 사본. 경고 단계(allow_failure)로 시작 (안전 규칙 2). 결과 ci-report/migration.json.
-migration-guard:
-  extends: .test
-  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
-  allow_failure: true
-  timeout: 5m
-  cache: []
-  rules:
-    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
-      when: never
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-  script:
-    - git fetch -q --no-tags --depth=1 origin main
-    - main_sha="$(git rev-parse FETCH_HEAD)"
-    - |
-      if git show "$main_sha:scripts/check-migration-immutable.sh" > /tmp/check-migration-immutable.sh 2>/dev/null; then
-        echo "Running main's check-migration-immutable.sh ($main_sha)."
-        bash /tmp/check-migration-immutable.sh "$main_sha" "$TEST_BASE_SHA"
-      elif [ -f scripts/check-migration-immutable.sh ]; then
-        echo "main has no check-migration-immutable.sh yet; running this branch's copy."
-        bash scripts/check-migration-immutable.sh "$main_sha" "$TEST_BASE_SHA"
-      else
-        echo "No check-migration-immutable.sh on main or this branch; skipped."
-      fi
-  artifacts:
-    when: always
-    expire_in: 1 week
-    paths:
-      - ci-report/
-
-# 10번 D-3: 업그레이드 DB 검사. main 의 마이그레이션(= 운영 스키마) + 대표 행(upgrade-seed.sql) 위에 브랜치 마이그레이션을
-# 운영 설정(out-of-order, validate)으로 적용 → 빈 DB 전체 적용과 스키마 비교 → 그 DB 로 앱 기동 (MigrationUpgradeTest).
-# Flyway SQL 이 바뀐 MR 에서만. 운영 DB 덤프는 쓰지 않는다. 경고 단계(allow_failure)로 시작 (안전 규칙 2).
-migration-upgrade:
-  extends: .test
-  image: gradle:9.1.0-jdk21-noble@sha256:db12d4789367d4676ef3d8aa672685e0e451705776b53f7d81c953fba3b1d55b
-  allow_failure: true
-  timeout: 20m
-  variables:
-    PASS_INPUTS: "backend scripts/migration-upgrade-check.sh scripts/ci-test-count.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh"
-    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
-  cache:
-    - key:
-        files:
-          - backend/gradle/wrapper/gradle-wrapper.properties
-          - backend/build.gradle
-        prefix: gradle-v1-db12d4789367
-      when: always
-      policy: pull
-      paths:
-        - .gradle/wrapper
-        - .gradle/caches
-    - key: passed-$CI_JOB_NAME-mr$CI_MERGE_REQUEST_IID
-      when: on_success
-      paths:
-        - .ci-passed
-  rules:
-    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
-      when: never
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes:
-        - backend/src/main/resources/db/migration/**/*
-        - backend/src/test/java/com/ssafy/seoulisland/MigrationUpgradeTest.java
-        - backend/src/test/resources/db/upgrade-seed.sql
-        - scripts/migration-upgrade-check.sh
-        - .gitlab-ci.yml
-        - .gitlab/ci/**/*
-  script:
-    - if [ ! -f scripts/migration-upgrade-check.sh ]; then echo "This branch has no scripts/migration-upgrade-check.sh; merge main first."; exit 0; fi
-    - export PASS_CACHE_EXTRA="bash scripts/migration-upgrade-check.sh"
-    - if [ -f scripts/ci-pass-cache.sh ] && bash scripts/ci-pass-cache.sh check "$CI_JOB_NAME" $PASS_INPUTS; then exit 0; fi
-    - chmod +x backend/gradlew
-    - bash scripts/migration-upgrade-check.sh
-    - if [ -f scripts/ci-pass-cache.sh ]; then bash scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
-  artifacts:
-    when: always
-    expire_in: 1 week
-    reports:
-      junit: backend/build/test-results/migrationUpgradeTest/TEST-*.xml
-    paths:
       - backend/build/reports/tests/migrationUpgradeTest
       - ci-report/
-
-# 10번 A: 새 백엔드 · shared 파일이 테스트를 하나도 고르지 않으면(plan none/compile) 실패한다.
-# 알려진 목록은 scripts/selection-none-baseline.txt. 경고 단계(allow_failure)로 시작한다.
-selection-audit:
-  extends: .test
-  image: gradle:9.1.0-jdk21-noble@sha256:db12d4789367d4676ef3d8aa672685e0e451705776b53f7d81c953fba3b1d55b
-  allow_failure: true
-  timeout: 10m
-  cache: []
-  rules:
-    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
-      when: never
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes:
-        - backend/src/main/java/**/*
-        - shared/**/*
-        - scripts/selection-audit.sh
-        - scripts/selection-none-baseline.txt
-        - scripts/backend-test-plan.sh
-        - scripts/backend-test-hubs.txt
-  script:
-    - if [ -f scripts/selection-audit.sh ]; then bash scripts/selection-audit.sh --changed; else echo "This branch has no scripts/selection-audit.sh."; fi
 
 # 10번 A-5: npc-relay · ai-worker 파이썬 테스트. GPU 없이 도는 테스트만 (requirements.txt, GPU 의존은 마커 gpu 로 제외).
 # 경고 단계(allow_failure)로 1주 관찰 후 막는 잡으로.
@@ -426,10 +262,19 @@ frontend-test:
         - .gitlab/ci/**/*
       variables:
         TEST_MODE: related
+  variables:
+    NODE_OPTIONS: "--max-old-space-size=3072"
   script:
     # core and battle suites share one job: one runner slot and one npm ci per pipeline.
     - node scripts/run-tests.mjs "$TEST_MODE" all
     - if [ -f ../scripts/test-ci-report.mjs ]; then node --test ../scripts/test-ci-report.mjs; fi
+    # 10번 E 프론트 빌드(npm run build)를 같은 칸 · 같은 npm ci 로. 경고 단계 — 실패해도 잡은 통과, 로그에 ⚠️.
+    - |
+      if [ -z "${TEST_BASE_SHA:-}" ] || git diff --name-only "$TEST_BASE_SHA" HEAD | grep -qE '^(frontend|shared|assets)/'; then
+        mkdir -p ../ci-report; started=$SECONDS
+        if npm run build; then r=passed; else r=failed; echo "⚠️ frontend-build 실패 (경고 단계, 머지는 막지 않음)"; fi
+        printf '{"job":"frontend-build","result":"%s","seconds":%s}\n' "$r" "$((SECONDS - started))" > ../ci-report/frontend-build.json
+      fi
     - if [ -f ../scripts/ci-pass-cache.sh ]; then bash ../scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
   artifacts:
     when: always
@@ -438,107 +283,6 @@ frontend-test:
       junit: ci-report/frontend-junit.xml
     paths:
       - ci-report/
-
-# 10번 E: 프론트 `npm run build`(배틀 자산 검사 + vite build)를 MR 에서 확인한다. 빌드 깨짐을 배포 때가 아니라 MR 에서 본다.
-# frontend · shared · assets 변경 MR 에서 돈다 — 셀렉터가 buildOnly(테스트가 import 하지 않는 frontend/src 변경)라고
-# 하는 경우도 frontend/** 에 들어 있다. 통과 캐시는 frontend-test 와 같은 방식(잡 이름 · 실행 명령이 키에 들어감).
-# 산출물(dist)은 MR 에서는 버린다. 처음 머지는 경고 단계(allow_failure) — 1~2일 오탐이 없으면 막는 잡으로 (안전 규칙 2).
-frontend-build:
-  extends: .frontend-test
-  allow_failure: true
-  timeout: 15m
-  variables:
-    PASS_INPUTS: "frontend shared assets scripts/ci-pass-cache.sh scripts/ci-diff-base.sh"
-    NODE_OPTIONS: "--max-old-space-size=3072"
-  rules:
-    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
-      when: never
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes:
-        - frontend/**/*
-        - shared/**/*
-        - assets/**/*
-        - .gitlab-ci.yml
-        - .gitlab/ci/**/*
-  before_script:
-    - !reference [.test, before_script]
-    - export PASS_CACHE_EXTRA="npm run build"
-    - if [ -f scripts/ci-pass-cache.sh ] && bash scripts/ci-pass-cache.sh check "$CI_JOB_NAME" $PASS_INPUTS; then exit 0; fi
-    - cd frontend
-    - npm ci --prefer-offline --no-audit --no-fund
-  script:
-    # 결과는 ci-report/frontend-build.json 에 남는다 (MR 보고 잡이 읽음). 환경 변수는 쓰지 않는다.
-    - |
-      started=$SECONDS
-      mkdir -p ../ci-report
-      if npm run build; then
-        printf '{"job":"frontend-build","result":"passed","seconds":%s}\n' "$((SECONDS - started))" > ../ci-report/frontend-build.json
-      else
-        printf '{"job":"frontend-build","result":"failed","seconds":%s}\n' "$((SECONDS - started))" > ../ci-report/frontend-build.json
-        exit 1
-      fi
-    - if [ -f ../scripts/ci-pass-cache.sh ]; then bash ../scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
-  artifacts:
-    when: always
-    expire_in: 1 week
-    paths:
-      - ci-report/
-
-# 7번 작업: 물고기 도감 데이터 · 밸런스 검사 (DB · npm ci 없이 몇 초). 카탈로그 스키마 · 중복 code/이름 · 등급/구역 확률 합 ·
-# 공개 어종 2D · 물고기 GLB 파싱/크기 예산 · 시간당 기대 수익 시뮬레이션. 관련 파일이 바뀐 MR 에서만.
-fish-catalog-check:
-  extends: .test
-  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
-  timeout: 5m
-  cache: []
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes:
-        - backend/src/main/resources/fishing/**/*
-        - frontend/src/fishdex/**/*
-        - frontend/public/models/fish/**/*
-        - assets/fish/**/*
-        - scripts/check-fish-catalog.mjs
-        - scripts/fishing-balance-sim.mjs
-        - .gitlab-ci.yml
-        - .gitlab/ci/**/*
-  script:
-    - if [ -f scripts/check-fish-catalog.mjs ]; then node scripts/check-fish-catalog.mjs; fi
-    - if [ -f scripts/fishing-balance-sim.mjs ]; then node scripts/fishing-balance-sim.mjs --check > /dev/null; fi
-
-# 13번 10장 #10 (정할 것 #11): 30일 경제 시뮬레이션 자체 테스트 + 판정(3-5). DB · npm ci 없이 몇 초.
-# 선택 job — 실패해도 머지를 막지 않고 경고만 남긴다 (allow_failure). 시뮬 · 입력 JSON 이 바뀐 MR 에서만.
-# 판정 실패 줄(FAIL ...)은 잡 로그에, 전체 결과 표는 economy-sim.md 아티팩트에 남는다.
-economy-sim-check:
-  extends: .test
-  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
-  timeout: 5m
-  allow_failure: true
-  variables:
-    PASS_INPUTS: "scripts/economy-sim.mjs scripts/test-economy-sim.mjs shared/economy shared/crops.json"
-  cache:
-    - key: passed-$CI_JOB_NAME-mr$CI_MERGE_REQUEST_IID
-      when: on_success
-      paths:
-        - .ci-passed
-  rules:
-    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
-      when: never
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes:
-        - scripts/economy-sim.mjs
-        - scripts/test-economy-sim.mjs
-        - shared/economy/**/*
-  script:
-    - if [ -f scripts/ci-pass-cache.sh ] && bash scripts/ci-pass-cache.sh check "$CI_JOB_NAME" $PASS_INPUTS; then exit 0; fi
-    - if [ -f scripts/test-economy-sim.mjs ]; then node --test scripts/test-economy-sim.mjs; fi
-    - if [ -f scripts/economy-sim.mjs ]; then node scripts/economy-sim.mjs --check > economy-sim.md; fi
-    - if [ -f scripts/ci-pass-cache.sh ]; then bash scripts/ci-pass-cache.sh mark "$CI_JOB_NAME" $PASS_INPUTS; fi
-  artifacts:
-    when: always
-    expire_in: 1 week
-    paths:
-      - economy-sim.md
 
 # 10번 I-1: MR 파이프라인의 "CI 선택 보고" (토큰 · API 없음). 앞 잡들의 ci-report/jobs/<잡>/ 를 모아 ci-report/summary.md —
 # 잡별 plan · 이유(규칙 + 파일) · 고른 패턴 · 실행/실패/건너뜀 수 · 초 · 통과 캐시 건너뜀. MR 위젯에 "CI selection report" 링크.
@@ -556,8 +300,9 @@ ci-report:
   rules:
     - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
       when: never
+    # 칸을 아끼려고 앞 잡이 실패했을 때만 보고를 만든다 (어느 잡 · 왜).
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: always
+      when: on_failure
   before_script:
     - if [ -f scripts/ci-diff-base.sh ]; then TEST_BASE_SHA="$(bash scripts/ci-diff-base.sh)" || TEST_BASE_SHA=""; export TEST_BASE_SHA; fi
   script:
@@ -576,46 +321,59 @@ ci-report:
     paths:
       - ci-report/summary.md
 
-# 10번 K-6: 배포 스크립트(deploy/**/*.sh, *.sh.sample)에 명령 추적(set -x · bash -x)이나 환경 변수 덤프(env > · printenv)가 있으면 실패.
-# 읽기만 한다 (deploy/ 를 고치지 않음). 오래된 브랜치에도 같은 규칙이 걸리게 main 의 사본 우선 (안전 규칙 1). 경고 단계로 시작 (안전 규칙 2).
-deploy-script-test:
+# 몇 초짜리 검사를 한 칸에 (모든 MR, docs 만 바꾼 MR 의 "파이프라인 성공 필수" 문도 겸함). 예전 잡 이름은 로그 줄 머리에.
+#   migration-guard   적용된 마이그레이션 수정 · 삭제 · 이름 변경, 이름 규칙, CONCURRENTLY (경고 단계, main 의 사본 우선)
+#   selection-audit   새 백엔드 · shared 파일이 테스트를 하나도 고르지 않음 (경고 단계)
+#   deploy-script     배포 스크립트의 set -x · env 덤프 (경고 단계, main 의 사본 우선)
+#   economy-sim       30일 경제 시뮬 판정 (경고 단계, 관련 파일이 바뀐 MR)
+#   fish-catalog      물고기 도감 데이터 · 밸런스 (막는 검사, 관련 파일이 바뀐 MR)
+checks:
   extends: .test
   image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
-  allow_failure: true
-  timeout: 5m
+  timeout: 10m
   cache: []
-  before_script: []
   rules:
-    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
-      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes:
-        - deploy/**/*
-        - scripts/check-deploy-scripts.sh
-        - .gitlab-ci.yml
-        - .gitlab/ci/**/*
   script:
+    - warn() { echo "⚠️ $1 실패 (경고 단계, 머지는 막지 않음)"; }
+    - changed="$(if [ -n "${TEST_BASE_SHA:-}" ]; then git diff --name-only "$TEST_BASE_SHA" HEAD; fi)"
     - git fetch -q --no-tags --depth=1 origin main || true
-    - check=scripts/check-deploy-scripts.sh
-    - if git show FETCH_HEAD:scripts/check-deploy-scripts.sh > /tmp/check-deploy-scripts.sh 2>/dev/null; then check=/tmp/check-deploy-scripts.sh; fi
-    - if [ -f "$check" ]; then bash "$check" "$CI_PROJECT_DIR"; else echo "No scripts/check-deploy-scripts.sh on main or this branch; skipped."; fi
-
-# docs 만 바꾼 MR 은 테스트 잡이 없어 파이프라인이 비고, "파이프라인 성공 필수" 때문에 머지가 막힌다.
-# 소스 없이 몇 초 만에 끝나는 잡 하나로 모든 MR 에 파이프라인을 만든다.
-mr-gate:
-  stage: test
-  tags:
-    - ec2-test
-  interruptible: true
-  # The test image is already on the runner, so no pull.
-  image: node:22-bookworm
-  variables:
-    GIT_STRATEGY: none
-  cache: []
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-  script:
-    - echo "MR pipeline gate"
+    - main_sha="$(git rev-parse FETCH_HEAD 2>/dev/null || true)"
+    - |
+      echo "== migration-guard"
+      guard=scripts/check-migration-immutable.sh
+      if [ -n "$main_sha" ] && git show "$main_sha:scripts/check-migration-immutable.sh" > /tmp/guard.sh 2>/dev/null; then guard=/tmp/guard.sh; fi
+      if [ -f "$guard" ] && [ -n "$main_sha" ]; then bash "$guard" "$main_sha" "$TEST_BASE_SHA" || warn migration-guard; fi
+    - |
+      echo "== selection-audit"
+      if [ -f scripts/selection-audit.sh ] && printf '%s\n' "$changed" | grep -qE '^(backend/src/main/java/|shared/)'; then
+        bash scripts/selection-audit.sh --changed || warn selection-audit
+      fi
+    - |
+      echo "== deploy-script"
+      if printf '%s\n' "$changed" | grep -qE '^(deploy/|scripts/check-deploy-scripts\.sh)'; then
+        check=scripts/check-deploy-scripts.sh
+        if [ -n "$main_sha" ] && git show "$main_sha:scripts/check-deploy-scripts.sh" > /tmp/deploy-check.sh 2>/dev/null; then check=/tmp/deploy-check.sh; fi
+        if [ -f "$check" ]; then bash "$check" "$CI_PROJECT_DIR" || warn deploy-script-test; fi
+      fi
+    - |
+      echo "== economy-sim"
+      if printf '%s\n' "$changed" | grep -qE '^(scripts/economy-sim\.mjs|scripts/test-economy-sim\.mjs|shared/economy/)'; then
+        { [ ! -f scripts/test-economy-sim.mjs ] || node --test scripts/test-economy-sim.mjs; } || warn economy-sim-check
+        { [ ! -f scripts/economy-sim.mjs ] || node scripts/economy-sim.mjs --check > economy-sim.md; } || warn economy-sim-check
+      fi
+    - |
+      echo "== fish-catalog"
+      if printf '%s\n' "$changed" | grep -qE '^(backend/src/main/resources/fishing/|frontend/src/fishdex/|frontend/public/models/fish/|assets/fish/|scripts/check-fish-catalog\.mjs|scripts/fishing-balance-sim\.mjs)'; then
+        if [ -f scripts/check-fish-catalog.mjs ]; then node scripts/check-fish-catalog.mjs; fi
+        if [ -f scripts/fishing-balance-sim.mjs ]; then node scripts/fishing-balance-sim.mjs --check > /dev/null; fi
+      fi
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - ci-report/
+      - economy-sim.md
 
 # main push는 테스트를 반복하지 않고 검증된 MR을 바로 배포한다.
 deploy-ec2:

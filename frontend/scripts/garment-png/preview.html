@@ -19,7 +19,7 @@ renderer.setPixelRatio(2); renderer.setSize(W * 3, H); renderer.outputColorSpace
   const sun = new THREE.DirectionalLight('#fff1d6', 2.2); sun.position.set(3, 6, 5); scene.add(sun);
   const av = new Avatar(look, { height: 1.7 }); av.root.rotation.y = yaw; av.animate(0.016, 0, {}); scene.add(av.root);
   const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 50);
-  if (face) { cam.position.set(0, 1.25, 2.3); cam.lookAt(0, 1.12, 0); } else if (tall) { cam.position.set(0, 1.45, 6.6); cam.lookAt(0, 1.25, 0); } else if (hat) { cam.position.set(0, 1.55, 3.0); cam.lookAt(0, 1.32, 0); } else if (feet) { cam.position.set(0, 0.55, 1.5); cam.lookAt(0, 0.08, 0); } else { cam.position.set(0, 1.0, 4.4); cam.lookAt(0, 0.88, 0); }
+  if (face) { cam.position.set(0, 1.25, 2.3); cam.lookAt(0, 1.12, 0); } else if (tall) { cam.position.set(0, 1.45, 6.6); cam.lookAt(0, 1.25, 0); } else if (hat) { cam.position.set(0, 1.62, 3.3); cam.lookAt(0, 1.37, 0); } else if (feet) { cam.position.set(0, 0.55, 1.5); cam.lookAt(0, 0.08, 0); } else { cam.position.set(0, 1.0, 4.4); cam.lookAt(0, 0.88, 0); }
   renderer.setViewport(i * W, 0, W, H); renderer.setScissor(i * W, 0, W, H); renderer.render(scene, cam);
 });
 window.previewReady = true;

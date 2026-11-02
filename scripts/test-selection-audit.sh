@@ -45,10 +45,4 @@ printf 'package com.ssafy.seoulisland.fresh;\nclass FreshTest {\n  @Test void t(
 git add . && git commit -qm "test it"
 TEST_BASE_SHA="$base" bash scripts/selection-audit.sh --changed > /dev/null || fail "a tested new file must pass"
 
-# Files the selector already maps to `full` (hub packages) are covered.
-mkdir -p "$app/hubpkg"
-printf 'package com.ssafy.seoulisland.hubpkg;\nclass Hub {}\n' > "$app/hubpkg/Hub.java"
-git add . && git commit -qm hub
-TEST_BASE_SHA="$base" bash scripts/selection-audit.sh --changed > /dev/null || fail "a hub file runs the full suite"
-
 echo "selection audit checks passed"
