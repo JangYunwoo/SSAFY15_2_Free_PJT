@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CUSTOM_ITEMS, slotItems, EQUIPMENT, WEAR_SLOTS, BARE, CLINIC_PARTS, SLOT_ICON as icons, wearPatch } from '../data/customization.js';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ItemIcon from './ItemIcon.jsx';
@@ -20,6 +20,7 @@ const trialPatch = (trial) => Object.assign({}, ...Object.values(trial).map((id)
 // 성수 옷가게 (회원): 상점(하나씩 입어 보고 사기) · 피팅룸(여러 벌 겹쳐 입어 보고 한 번에 사기) · 화면을 끌어 캐릭터 돌려 보기
 export default function CustomizationShop({ engine, player, kind }) {
   const [room, setRoom] = useState(false);
+  const [privateRoom, setPrivateRoom] = useState(true);
   if (kind === 'boutique' && player.customReady) return <>
     <div className="shop-tabs fit-mode">
       <button type="button" className={`chip${room ? '' : ' on'}`} onClick={() => setRoom(false)}>상점</button>
@@ -37,15 +38,26 @@ export default function CustomizationShop({ engine, player, kind }) {
     </div>
     {room ? <FurnitureTryRoom engine={engine} player={player} /> : <ItemShop engine={engine} player={player} kind={kind} />}
   </>;
-  // 미용실: 옷가게처럼 거울 앞에서 돌려 보기 (피팅룸은 옷 전용)
-  if (kind === 'salon' && player.customReady) return <>
+  // 미용실 · 성형외과: 옷가게 피팅룸처럼 따로 된 방(프라이빗 룸 · 상담실)에서 다른 주민에 가리지 않고 거울 보며 고르기 (처음부터 방 · 상점 탭은 가게 그대로)
+  //  고르는 목록은 같은 ItemShop 이라 탭을 바꿔도 입어 보던 얼굴 · 머리가 그대로
+  if (PRIVATE[kind] && player.customReady) return <>
     <div className="shop-tabs fit-mode">
+      <button type="button" className={`chip${privateRoom ? '' : ' on'}`} onClick={() => setPrivateRoom(false)}>상점</button>
+      <button type="button" className={`chip${privateRoom ? ' on' : ''}`} onClick={() => setPrivateRoom(true)}>{PRIVATE[kind]}</button>
       <button type="button" className="btn fit-front" title="화면을 끌면 캐릭터를 돌려 볼 수 있어요" onClick={() => engine.faceFront()}>↺ 정면</button>
     </div>
-    <p className="shop-hint">게임 화면을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 돌려 뒷머리도 볼 수 있어요.</p>
+    <p className="shop-hint">게임 화면을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 돌려 {kind === 'salon' ? '뒷머리' : '옆얼굴'}도 볼 수 있어요.</p>
+    {privateRoom && <BoothScene engine={engine} />}
     <ItemShop engine={engine} player={player} kind={kind} />
   </>;
   return <ItemShop engine={engine} player={player} kind={kind} />;
+}
+
+const PRIVATE = { salon: '💇 프라이빗 룸', clinic: '💬 상담실' };
+// 켜져 있는 동안 게임 화면을 따로 된 방으로 (가게 · 다른 주민 숨김 · interior.setFitting) · 상점 탭이나 가게를 나가면 되돌림
+function BoothScene({ engine }) {
+  useEffect(() => { engine.fittingRoom?.(true); return () => engine.fittingRoom?.(false); }, [engine]);
+  return null;
 }
 
 function ItemShop({ engine, player, kind }) {

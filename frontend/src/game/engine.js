@@ -147,6 +147,7 @@ import { boatAutoTarget, createBoatAutoPilot, roomyBoatRoute, roomyWater } from 
 import { buildPropertyBuildings } from './propertyBuildings.js';
 import { Housing } from './housing.js';
 import { FurnitureTryRoom } from './furnitureTryRoom.js';
+import { DecorTryRoom } from './decorTryRoom.js';
 import { Lottery, unclaimedText } from './lottery.js';
 import { Loans } from './loans.js';
 import { walletApi } from '../api/walletApi.js';
@@ -2321,7 +2322,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     sfx.open(); keys.clear(); ui.set({ shop: { kind, ...options } });
     if (marketKind && save.authenticated) market.refresh(api.me(), (key) => canTradeHere(mode, interior?.kind, key));
   }
-  function closeShop() { closeTryRoom(); ui.set({ shop: null }); showLook(); marketAppearance.render(); }
+  function closeShop() { closeTryRoom(); closeDecorRoom(true); ui.set({ shop: null }); showLook(); marketAppearance.render(); }
 
   // 🏠 가구점 '내 집에 놓아 보기' (옷가게 피팅룸처럼): 가게 대신 내 집을 본뜬 방을 위에서 보여 줌 — 저장하지 않음 (furnitureTryRoom.js)
   //  회원 집(부동산 공간)이 있으면 고른 집의 배치 · 크기 · 벽지 · 바닥을 서버에서 받고, 없으면 예전 내 집 배치
@@ -2364,6 +2365,41 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!tryRoom && !ui.get().tryRoom) return;
     tryRoom?.dispose(); tryRoom = null;
     ui.set({ tryRoom: null });
+  }
+  // 🎨 논현 홈데코 '내 방 미리보기' (가구점 놓아 보기처럼): 가게 대신 고른 집을 본뜬 방 — 고른 벽지 · 바닥 · 문 · 계단을 칠해 봄 · 저장하지 않음 (decorTryRoom.js)
+  //  view: { spaceId, look, part } (HomeDecorShop 이 고를 때마다) · null 이면 닫음 (외관 탭) · 집 배치는 가게 판이 열린 동안 한 번만 불러옴
+  let decorRoom = null, decorRoomWant = null;
+  const decorHomes = new Map(); // spaceId → 배치 응답 (Promise)
+  async function showDecorRoom(view) {
+    decorRoomWant = view;
+    if (!view) { closeDecorRoom(); return { ok: true }; }
+    if (mode !== 'interior' || interior?.kind !== 'homedecor') return { ok: false };
+    if (decorRoom?.home.spaceId === view.spaceId) { decorRoom.show(view.look, view.part); return { ok: true }; }
+    if (!decorHomes.has(view.spaceId)) decorHomes.set(view.spaceId, housing.api.placements(view.spaceId).then((r) => ({ spaceId: view.spaceId,
+      name: r.name, items: r.items || [], homeLevel: r.homeLevel, exteriorStyle: r.exteriorStyle })));
+    let home;
+    try { home = await decorHomes.get(view.spaceId); }
+    catch (error) { decorHomes.delete(view.spaceId); return { ok: false, message: error?.message || '내 집을 불러오지 못했어요' }; }
+    const want = decorRoomWant;
+    if (!want || want.spaceId !== home.spaceId || mode !== 'interior' || interior?.kind !== 'homedecor' || !ui.get().shop) return { ok: false };
+    if (decorRoom?.home.spaceId === want.spaceId) { decorRoom.show(want.look, want.part); return { ok: true }; } // 먼저 온 쪽이 이미 지음
+    decorRoom?.dispose();
+    decorRoom = new DecorTryRoom(S.look, home, want.look, want.part);
+    decorRoom.resize(innerWidth / innerHeight);
+    decorRoom.aim(shopInset());
+    return { ok: true };
+  }
+  function closeDecorRoom(forget = false) {
+    decorRoomWant = null;
+    if (forget) decorHomes.clear();
+    decorRoom?.dispose(); decorRoom = null;
+  }
+  // 상점 판이 가린 화면 몫: 넓은 화면은 왼쪽 · 폰(판이 아래로 내려감)은 아래
+  function shopInset() {
+    const r = document.getElementById('shopPanel')?.getBoundingClientRect();
+    if (!r) return { left: 0, bottom: 0 };
+    if (r.width < innerWidth * 0.8) return { left: r.right / innerWidth, bottom: 0 };
+    return { left: 0, bottom: Math.max(0, innerHeight - r.top) / innerHeight };
   }
   // 놓아 보기 키: R 돌리기 · E/Enter 놓기 · Esc 놓는 중 그만 · Delete 방에서 빼기 (WASD 는 keys 로 update 가 받음)
   function tryRoomKey(e) {
@@ -2959,6 +2995,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const onDown = (e) => {
     if (ui.get().exitConfirm || ui.get().casino || firstTutorialBlocksPointer()) return;
     canvas.focus({ preventScroll: true });
+    if (mode === 'interior' && decorRoom) { // 홈데코 내 방 미리보기: 끌면 방 안을 빙 돌아봄
+      Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, spin: false, pointerId: e.pointerId });
+      try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+      canvas.classList.add('grabbing');
+      return;
+    }
     if (mode === 'interior' && tryRoom) { // 놓아 보기: 바닥 클릭 = 놓는 중인 가구를 그리로 · 놓인 가구 클릭 = 집어 듦
       if (e.button !== 0) return;
       const rect = canvas.getBoundingClientRect();
@@ -2994,7 +3036,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       drag.x = e.clientX; drag.y = e.clientY; drag.mt = now;
       return;
     }
-    if (mode === 'interior') interior?.view?.drag(e.clientX - drag.x, e.clientY - drag.y);
+    if (mode === 'interior' && decorRoom) decorRoom.drag(e.clientX - drag.x, e.clientY - drag.y);
+    else if (mode === 'interior') interior?.view?.drag(e.clientX - drag.x, e.clientY - drag.y);
     else {
       cam.yaw -= (e.clientX - drag.x) * 0.006;
       if (fpOn()) cam.look = fpLook(cam.look, e.clientY - drag.y);
@@ -4307,6 +4350,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     for (const g of Object.values(games)) g.resize(w / h);
     interior?.resize(w / h);
     tryRoom?.resize(w / h);
+    if (decorRoom) { decorRoom.resize(w / h); decorRoom.aim(shopInset()); }
     workshop?.resize(w / h);
     stage.resize(w / h);
     sizeMinimap();
@@ -4427,6 +4471,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (housing.active) pollHome();
       }
       if (tryRoom) { tryRoom.update(dt, t, keys); renderer.render(tryRoom.room.scene, tryRoom.room.camera); } // 가구점 놓아 보기: 가게 대신 내 집
+      else if (decorRoom) { decorRoom.update(dt); renderer.render(decorRoom.room.scene, decorRoom.room.camera); } // 홈데코 내 방 미리보기
       else renderer.render(interior.scene, interior.camera);
     } else if (mode === 'mini') {
       mini.update(dt, t, keys);
@@ -5961,6 +6006,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 🏠 가구점 놓아 보기 탭: 켜기(집 고르기) · 끄기 · 가구 띄우기 · 처음으로
     tryRoomOpen(spaceId) { return openTryRoom(spaceId); },
     tryRoomClose() { closeTryRoom(); },
+    decorRoom(view) { return showDecorRoom(view); },
     tryRoomPlace(itemId) {
       if (!tryRoom) return;
       const err = tryRoom.place(itemId);

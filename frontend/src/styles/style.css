@@ -1199,25 +1199,11 @@ button.lotto-ball:hover { opacity: 0.85; }
 :is(.shop-realty, .shop-homedecor) .home-colors .home-color-custom:has(i) { padding: 4px 10px 4px 4px; font-size: 13px; }
 :is(.shop-realty, .shop-homedecor) .home-color-custom.off { cursor: default; opacity: .6; }
 :is(.shop-realty, .shop-homedecor) .home-color-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; border: 0; padding: 0; }
-/* 논현 홈데코 (HomeDecorShop.jsx): 외관 탭은 부동산 단독주택 칸과 같은 모양 · 벽지 · 바닥 탭은 집 고르기 · 미리보기 방 · 색 고르기 */
+/* 논현 홈데코 (HomeDecorShop.jsx): 외관 탭은 부동산 단독주택 칸과 같은 모양 · 벽지 · 바닥 탭은 집 고르기 · 고른 이름 (방은 게임 화면 · decorTryRoom.js) · 색 고르기 */
+.homedecor .decor-now { margin: 6px 0 0; font-size: 15px; }
 .homedecor .decor-home:has(i) { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; }
 .homedecor .decor-home i { width: 14px; height: 14px; }
 .homedecor .decor-home i.plain { background: repeating-linear-gradient(45deg, #fff8ec 0 3px, #e7ded2 3px 6px); }
-.decor-room { --wall: #fff8ec; --floor: #f3d3a6; position: relative; height: 110px; margin: 8px 0; border-radius: 14px; overflow: hidden; background: var(--wall); box-shadow: inset 0 0 0 2px rgba(0,0,0,.08); }
-.decor-room.plain-wall { background: repeating-linear-gradient(45deg, #fff8ec 0 10px, #f4ead9 10px 20px); }
-.decor-room .decor-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; overflow: hidden; background: repeating-linear-gradient(90deg, var(--floor) 0 38px, rgba(0,0,0,.12) 38px 40px), var(--floor); border-top: 6px solid var(--baseboard, #ff8fa3); }
-.decor-room.plain-floor .decor-floor { background: repeating-linear-gradient(90deg, #f3d3a6 0 38px, #e2bf8e 38px 40px); }
-.decor-room .decor-window { position: absolute; left: 50%; top: 14%; width: 74px; height: 42px; transform: translateX(-50%); background: #bfe6f7; border: 5px solid #fff; border-radius: 4px; }
-/* 논현 홈데코 무늬 (homeDecor.js · 그림 한 장 = --tile): 벽지는 바닥에서부터 · 바닥은 방처럼 45° 돌린 헤링본 · 문 · 계단은 그림 한 장 */
-.decor-room.wall-art { background: var(--wall-img) left bottom / var(--tile) var(--tile), #f2c4c4; }
-.decor-room.floor-art .decor-floor { background: none; }
-.decor-room.floor-art .decor-floor::before { content: ''; position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; background: var(--floor-img) 0 0 / var(--tile) var(--tile); transform: translate(-50%, -50%) rotate(45deg); }
-.decor-room .decor-door { position: absolute; left: 13%; bottom: calc(30% - 6px); width: 30px; height: 46px; background: #c99468; border: 3px solid #fff8ec; border-bottom: 0; border-radius: 3px 3px 0 0; }
-.decor-room.door-art .decor-door { background: var(--door-img) center / 100% 100% no-repeat; border: 0; }
-.decor-room .decor-stairs { position: absolute; right: 5%; bottom: calc(30% - 6px); width: 50px; height: 65px; }
-.decor-room .decor-stairs i { position: absolute; right: 0; left: calc(var(--i) * 7px); bottom: calc(var(--i) * 13px); height: 13px; background: #d6a678; border-top: 2px solid #c99468; }
-.decor-room.stairs-art .decor-stairs i { background: var(--step-img) center / 100% 100%; border: 0; border-left: 3px solid #f6f4f2; }
-.decor-room em { position: absolute; right: 8px; bottom: 6px; font-style: normal; font-size: 13px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.85); color: var(--ink); }
 .homedecor .decor-colors { align-items: center; gap: 4px; flex-wrap: wrap; }
 .homedecor .decor-colors .chip:has(i) { min-height: 28px; padding: 4px; }
 .homedecor .decor-custom { position: relative; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }

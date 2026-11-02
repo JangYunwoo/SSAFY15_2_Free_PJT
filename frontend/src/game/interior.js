@@ -21,7 +21,7 @@ import { spinMirror, releaseMirror, faceFront, stepMirror } from './mirrorSpin.j
 import { moveDir } from './followCamera.js';
 import { entranceWall } from './interiorEntrance.js';
 import { FRONTS } from './shopFront.js';
-import { fittingBooth, BOOTH_BG } from './fittingBooth.js';
+import { fittingBooth, boothBackground } from './fittingBooth.js';
 import { homeLevel as levelOf, homeRoom, stairsRect } from './homeSites.js';
 import { pickStandSpot, seatAway, slideStep, PERSON_CLEAR } from './seatStand.js';
 import { decorMat, tileUv } from './homeDecor.js';
@@ -609,17 +609,17 @@ export class Interior {
     this.player.visible = !this.editMode;
     this.scene.add(this.player);
   }
-  // 👗 피팅룸 (성수 옷가게): 천막 친 탈의실로 바꿈 — 가게 · 다른 주민 · 가게 주인은 숨기고 내 캐릭터 · 탈의실 · 빛만 (카메라는 거울 시점 그대로)
+  // 👗 피팅룸 (성수 옷가게) · 💇 프라이빗 룸 (미용실) · 💬 상담실 (성형외과): 따로 된 방으로 바꿈 (fittingBooth.js · 가게마다 다른 방) — 가게 · 다른 주민 · 가게 주인은 숨기고 내 캐릭터 · 방 · 빛만 (카메라는 거울 시점 그대로)
   //  입어 볼 때마다 setLook 이 새 캐릭터를 장면에 붙여도 그대로 보임 · 끄면 숨겼던 것을 되돌림 (다른 주민은 engine 이 다음 프레임에 다시 보임)
   setFitting(on) {
     if (!!on === !!this.fitting) return;
     if (on) {
-      this.booth ||= fittingBooth();
+      this.booth ||= fittingBooth(this.kind);
       this.booth.position.set(this.player.position.x, 0, this.player.position.z);
       const hidden = this.scene.children.filter((o) => o.visible && !o.isLight && o !== this.player);
       for (const o of hidden) o.visible = false;
       this.fitting = { hidden, background: this.scene.background };
-      this.scene.background = new THREE.Color(BOOTH_BG);
+      this.scene.background = new THREE.Color(boothBackground(this.kind));
       this.scene.add(this.booth);
     } else {
       for (const o of this.fitting.hidden) if (o.parent === this.scene) o.visible = true;
