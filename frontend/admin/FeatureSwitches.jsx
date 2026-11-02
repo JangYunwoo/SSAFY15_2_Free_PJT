@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
 import { adminApi, adminReason, doneText, featureSwitchBody, SWITCH_MAX_DAYS } from './adminApi.js';
 import { useOnceKey } from './useOnceKey.js';
+import { askText, askConfirm, tell } from './adminDialog.js';
 
 // 기능 스위치 (9번 2-d): 게임 새 방 · AI 생성 · 마켓 · 카지노를 잠깐 막는다. 진행 중인 판은 그대로.
 // 바꾸기 = 사유 + 화면이 본 version (다른 관리자가 먼저 바꿨으면 다시 불러옴) + 창 하나에 Idempotency-Key 하나.
@@ -19,11 +20,11 @@ export default function FeatureSwitches() {
   }, []);
   useEffect(load, [load]);
 
-  const reset = (sw) => {
-    const raw = window.prompt(`${sw.code} 기본값(켜짐)으로 되돌리기 — 사유 (2자 이상)`, '');
+  const reset = async (sw) => {
+    const raw = await askText(`${sw.code} 기본값(켜짐)으로 되돌리기 — 사유 (2자 이상)`, '');
     if (raw === null) return;
     const reason = adminReason(raw);
-    if (!reason) { window.alert('사유를 2~500자로 써 주세요.'); return; }
+    if (!reason) { tell('사유를 2~500자로 써 주세요.'); return; }
     api.resetFeatureSwitch(sw.code, reason).then((r) => { setMsg(doneText(r, `${sw.code} 를 기본값으로 되돌렸어요.`)); load(); })
       .catch((e) => setError(e?.message || '되돌리지 못했어요.'));
   };
@@ -70,16 +71,16 @@ function SwitchForm({ sw, enabled, onClose, onDone, onStale }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [onceKey, nextKey] = useOnceKey();
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     const { body, error: bad } = featureSwitchBody(sw, { enabled, expiresAt, message, reason });
     if (bad) { setError(bad); return; }
-    if (!window.confirm(`${sw.code} 를 ${enabled ? '켤까요' : '끌까요'}?`)) return;
+    if (!(await askConfirm(`${sw.code} 를 ${enabled ? '켤까요' : '끌까요'}?`))) return;
     setBusy(true);
     api.setFeatureSwitch(sw.code, body, onceKey)
       .then(() => { nextKey(); onDone(`${sw.code} 를 ${enabled ? '켰어요' : '껐어요'}.`); })
       .catch((err) => {
-        if (err?.code === 'VERSION_CONFLICT') { window.alert('다른 관리자가 먼저 바꿨어요. 새로 불러올게요.'); onStale(); return; }
+        if (err?.code === 'VERSION_CONFLICT') { tell('다른 관리자가 먼저 바꿨어요. 새로 불러올게요.'); onStale(); return; }
         if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey();
         setError(err?.message || '바꾸지 못했어요.');
       })

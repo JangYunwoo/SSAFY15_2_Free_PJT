@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { placeName } from './adminWords.js';
 
 // 접속 중: 지금 섬에 들어와 있는 사람 (섬 메모리 기준 · 손님 포함). 5초마다 갱신, 회원을 누르면 유저 화면에서 열기
 const since = (iso) => {
@@ -43,7 +44,7 @@ export default function OnlinePlayers({ api, onOpenPlayer }) {
             {players.map((p) => (
               <tr key={p.publicId} className={p.member ? 'clickable' : ''} onClick={() => p.member && onOpenPlayer(p.playerId)}
                 title={p.member ? '유저 화면에서 열기' : '손님은 계정이 없어요'}>
-                <td>{p.name || '(이름 없음)'}</td><td>{p.member ? '회원' : '손님'}</td><td>{p.place}</td>
+                <td>{p.name || '(이름 없음)'}</td><td>{p.member ? '회원' : '손님'}</td><td>{placeName(p.place)}</td>
                 <td>{since(p.joinedAt)}</td><td>{p.reconnecting ? '다시 연결 중' : p.away ? '💤 자리 비움' : '🟢'}</td>
               </tr>
             ))}

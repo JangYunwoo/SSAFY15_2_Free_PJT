@@ -102,6 +102,29 @@ class AdminAuditApiTest {
     }
 
     @Test
+    @DisplayName("더 보기: limit · offset 으로 끊어 읽고, 다음 장이 있으면 hasMore, 겹치거나 빠지는 줄이 없다")
+    @SuppressWarnings("unchecked")
+    void 더_보기() {
+        Who admin = fx().admin();
+        for (int i = 0; i < 5; i++) {
+            jdbc.update("INSERT INTO admin_actions (admin_player_id, action, reason, created_at) VALUES (?, 'TEST_PAGE', '쪽', now() - make_interval(secs => ?))",
+                    admin.playerId(), i);
+        }
+        String base = "/api/v1/admin/audit?action=TEST_PAGE&adminId=" + admin.playerId();
+        Res first = fx().call(admin, "GET", base + "&limit=2", null);
+        Res second = fx().call(admin, "GET", base + "&limit=2&offset=2", null);
+        Res last = fx().call(admin, "GET", base + "&limit=2&offset=4", null);
+        assertThat(first.body().get("hasMore")).isEqualTo(true);
+        assertThat(second.body().get("hasMore")).isEqualTo(true);
+        assertThat(last.body().get("hasMore")).isEqualTo(false);
+        java.util.List<Object> ids = new java.util.ArrayList<>();
+        for (Res r : java.util.List.of(first, second, last)) {
+            for (Object row : r.list("actions")) ids.add(((Map<String, Object>) row).get("id"));
+        }
+        assertThat(ids).hasSize(5).doesNotHaveDuplicates();
+    }
+
+    @Test
     @DisplayName("요청 밖(스케줄러) 기록은 request_id · IP 가 NULL 이어도 성공")
     void 요청_밖은_NULL() {
         Who admin = fx().admin();

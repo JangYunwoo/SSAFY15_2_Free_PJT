@@ -454,7 +454,12 @@ public class AdminPlayerService {
 
     /** 감사 로그 거르기 (모두 선택). from · to 는 한국 날짜, to 는 그 날 끝까지 */
     public record AuditFilter(String targetType, String targetId, UUID adminId, String admin, String target,
-                              String action, java.time.LocalDate from, java.time.LocalDate to, int limit) {}
+                              String action, java.time.LocalDate from, java.time.LocalDate to, int limit, int offset) {
+        public AuditFilter(String targetType, String targetId, UUID adminId, String admin, String target,
+                           String action, java.time.LocalDate from, java.time.LocalDate to, int limit) {
+            this(targetType, targetId, adminId, admin, target, action, from, to, limit, 0);
+        }
+    }
 
     /** 감사 로그 (최신순, 관리자 · 대상 · 기간 · 종류로 거르기) */
     @Transactional(readOnly = true)
@@ -485,10 +490,10 @@ public class AdminPlayerService {
                    AND (CAST(? AS varchar) IS NULL OR x.action = ?)
                    AND (CAST(? AS timestamptz) IS NULL OR x.created_at >= ?)
                    AND (CAST(? AS timestamptz) IS NULL OR x.created_at < ?)
-                 ORDER BY x.created_at DESC LIMIT ?
+                 ORDER BY x.created_at DESC, x.id LIMIT ? OFFSET ?
                 """).params(f.targetType(), f.targetType(), f.targetId(), f.targetId(), f.adminId(), f.adminId(),
                         adminLike, adminLike, target, target, targetLike, action, action, from, from, to, to,
-                        Math.max(1, Math.min(f.limit(), 500)))
+                        Math.max(1, Math.min(f.limit(), 501)), Math.max(0, Math.min(f.offset(), 100_000)))
                 .query((rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject("id", UUID.class));
