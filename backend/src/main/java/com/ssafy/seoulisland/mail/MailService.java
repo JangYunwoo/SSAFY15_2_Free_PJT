@@ -37,6 +37,8 @@ public class MailService {
     public static final String STARTER_FUND_KEY = "story:FARM_STARTER_FUND";
     /** 첨부 냥을 메일함이 아니라 서울시청 민원실에 가서 받는 메일 (dedupe_key) — 이미 보낸 메일에도 그대로 적용된다 */
     static final Set<String> CITY_HALL_KEYS = Set.of(ARRIVAL_BONUS_KEY, STARTER_FUND_KEY);
+    /** 민원실에서 받는 메일인가 (dedupe_key 없는 메일도 있다 · Set.of 는 null 을 물으면 NPE) */
+    static boolean cityHall(String dedupeKey) { return dedupeKey != null && CITY_HALL_KEYS.contains(dedupeKey); }
 
     /** 메일 종류 (V34 ck_mail_kind 와 같다) */
     public enum Kind { FRIEND_REQUEST, FRIEND_ACCEPTED, MARKET_SOLD, VEHICLE_SOLD, LOTTERY_RESULT, LOAN_FORECLOSED, PROPERTY_INCOME_FULL, DESIGN_REVIEWED, ADMIN_NOTICE, TICKET_REPLY, STORY_REWARD, FLOWER_GIFT, BEST_FRIEND, GUESTBOOK, LOAN_REMINDER }
@@ -74,7 +76,7 @@ public class MailService {
             """).params(player, kind.name(), cut(title, 80), cut(body, 300), json.writeValueAsString(data == null ? Map.of() : data), dedupeKey,
                         coins, reasonType, operation)
                 .query((rs, i) -> view(rs.getLong("id"), kind.name(), cut(title, 80), cut(body, 300), data, rs.getTimestamp("created_at").toInstant(), false,
-                        coins, false, CITY_HALL_KEYS.contains(dedupeKey)))
+                        coins, false, cityHall(dedupeKey)))
                 .optional();
         if (row.isEmpty()) return false;
         Map<String, Object> msg = new LinkedHashMap<>();
@@ -98,7 +100,7 @@ public class MailService {
             """).params(id, me).query(ATTACHMENT).optional().orElseThrow(() -> new ApiProblem(404, "MAIL_NOT_FOUND", "메일을 찾지 못했어요."));
         if (a.coins() == null) throw new ApiProblem(409, "MAIL_NO_ATTACHMENT", "받을 냥이 없는 메일이에요.");
         if (a.claimed()) throw new ApiProblem(409, "MAIL_ALREADY_CLAIMED", "이미 받은 냥이에요.");
-        if (CITY_HALL_KEYS.contains(a.dedupeKey()))
+        if (cityHall(a.dedupeKey()))
             throw new ApiProblem(409, "CLAIM_AT_CITY_HALL", "서울시청 민원실에 가서 받을 수 있어요.");
         return credit(me, a);
     }
@@ -165,7 +167,7 @@ public class MailService {
             """).params(UUID.randomUUID(), me, a.coins(), balance, a.reason(), a.operation(), a.operation()).update();
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("id", a.id());
-        if (CITY_HALL_KEYS.contains(a.dedupeKey())) r.put("code", a.dedupeKey().replaceFirst("^story:", "")); // 민원실 토스트 · 슬롯 이름
+        if (cityHall(a.dedupeKey())) r.put("code", a.dedupeKey().replaceFirst("^story:", "")); // 민원실 토스트 · 슬롯 이름
         r.put("coins", a.coins());
         r.put("coinBalance", balance);
         r.put("unread", unread(me));
@@ -183,7 +185,7 @@ public class MailService {
             """).param("me", me).param("before", before).param("limit", PAGE + 1)
                 .query((rs, i) -> view(rs.getLong("id"), rs.getString("kind"), rs.getString("title"), rs.getString("body"),
                         json.readValue(rs.getString("data"), Map.class), rs.getTimestamp("created_at").toInstant(), rs.getBoolean("read"),
-                        (Long) rs.getObject("attachment_coins"), rs.getBoolean("claimed"), CITY_HALL_KEYS.contains(rs.getString("dedupe_key"))))
+                        (Long) rs.getObject("attachment_coins"), rs.getBoolean("claimed"), cityHall(rs.getString("dedupe_key"))))
                 .list());
         boolean more = items.size() > PAGE;
         if (more) items = new ArrayList<>(items.subList(0, PAGE));
