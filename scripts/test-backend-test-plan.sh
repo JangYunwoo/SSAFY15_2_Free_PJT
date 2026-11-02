@@ -34,7 +34,7 @@ check $'tests\ncom.ssafy.seoulisland.kart.*\ncom.ssafy.seoulisland.survival.*' $
 check $'tests\ncom.ssafy.seoulisland.identity.*' $app/identity/User.java
 check $'tests\ncom.ssafy.seoulisland.admin.*' $app/admin/AdminGuard.java
 check $'tests\ncom.ssafy.seoulisland.island.*' $app/island/Island.java
-check compile $app/mail/MailService.java
+check $'tests\ncom.ssafy.seoulisland.mail.*' $app/mail/MailService.java
 # 5. backend code no test covers: compile + context smoke, not a silent pass
 check compile $app/world/NoTestsYet.java
 check compile backend/src/main/resources/logback-spring.xml
