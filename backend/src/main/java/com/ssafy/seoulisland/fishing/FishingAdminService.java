@@ -245,6 +245,35 @@ public class FishingAdminService {
         return out;
     }
 
+    /**
+     * 계정 도감 보기 (운영자 QA, 읽기 전용 · 감사 기록 없음). 플레이어 화면 도감({@link FishCollectionService#mine})과 같은 모양에
+     * 대상 플레이어 정보와, 아직 안 잡은 어종도 운영자가 알아보도록 어종마다 {@code speciesName} 을 더한다.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> viewCollection(UUID target) {
+        Map<String, Object> player = db.sql("SELECT id,nickname FROM players WHERE id=?").param(target).query((rs, i) -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", rs.getObject("id", UUID.class));
+            m.put("nickname", rs.getString("nickname"));
+            return m;
+        }).optional().orElseThrow(() -> new ApiProblem(404, "PLAYER_NOT_FOUND", "없는 플레이어예요."));
+        FishingRules table = rules.current();
+        Map<String, Object> out = new LinkedHashMap<>(collection.mine(target));
+        if (out.get("species") instanceof List<?> list) {
+            List<Map<String, Object>> named = new ArrayList<>();
+            for (Object o : list) {
+                Map<String, Object> card = new LinkedHashMap<>();
+                ((Map<?, ?>) o).forEach((k, v) -> card.put(String.valueOf(k), v));
+                FishingRules.Species s = table.byCode(String.valueOf(card.get("code")));
+                card.put("speciesName", s == null ? card.get("code") : s.name());
+                named.add(card);
+            }
+            out.put("species", named);
+        }
+        out.put("player", player);
+        return out;
+    }
+
     /** 보상 없이 "이미 받음" 표시 (0냥 · 0경험치 · 칭호 없음). 이미 받은 진짜 보상은 그대로. */
     private int markClaimed(UUID player, String rewardCode) {
         return db.sql("""
