@@ -73,10 +73,10 @@ class FishCollectionServiceTest {
         UUID cast = readyCast(me, "SEA_BREAM", 40);
         var claimed = fishing.claim(me, cast, "dex-" + cast);
         assertThat(claimed.body().path("collection").path("newSpecies").asBoolean()).isTrue();
-        // 참돔 S 70냥 × 40% = 28냥 + 1종 단계(칭호만)
-        assertThat(coins(me)).isEqualTo(28L);
+        // 참돔 S 32냥 × 85% = 27냥 + 1종 단계(칭호만)
+        assertThat(coins(me)).isEqualTo(27L);
         fishing.claim(me, cast, "dex-" + cast); // 같은 키 재전송
-        assertThat(coins(me)).isEqualTo(28L);
+        assertThat(coins(me)).isEqualTo(27L);
         assertThat(db.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='FISH_COLLECTION_REWARD'",
                 Long.class, me.playerId())).isEqualTo(1L);
         assertThat(db.queryForList("SELECT xp FROM game_xp_grants WHERE player_id=? AND source_type='FISH_DEX'", Integer.class, me.playerId()))
@@ -86,7 +86,7 @@ class FishCollectionServiceTest {
         UUID again = readyCast(me, "SEA_BREAM", 55);
         var second = fishing.claim(me, again, "dex2-" + again);
         assertThat(second.body().path("collection").path("newSpecies").asBoolean()).isFalse();
-        assertThat(coins(me)).isEqualTo(28L);
+        assertThat(coins(me)).isEqualTo(27L);
         var row = db.queryForMap("SELECT catch_count,best_cm FROM fish_collection WHERE player_id=? AND species_code='SEA_BREAM'", me.playerId());
         assertThat(row.get("catch_count")).isEqualTo(2);
         assertThat(((Number) row.get("best_cm")).intValue()).isEqualTo(55);

@@ -61,13 +61,13 @@ public final class FishingRules {
 
     public record Grade(String code, String label, int dexXp, double firstRewardRate) {}
 
-    /** 3장 등급 표: 도감 등록 경험치 · 최초 등록 보상 비율 */
+    /** 3장 등급 표: 도감 등록 경험치 · 최초 등록 보상 비율 (2026-11-03 판매가 0.46배에 맞춰 올림 — 도감 51종 합계 약 990냥 유지) */
     public static final Map<String, Grade> GRADE_INFO = Map.of(
-            "C", new Grade("C", "일반", 10, 0.20),
-            "B", new Grade("B", "고급", 25, 0.25),
-            "A", new Grade("A", "희귀", 60, 0.30),
-            "S", new Grade("S", "특급", 150, 0.40),
-            "S+", new Grade("S+", "전설", 400, 0.50));
+            "C", new Grade("C", "일반", 10, 0.45),
+            "B", new Grade("B", "고급", 25, 0.55),
+            "A", new Grade("A", "희귀", 60, 0.65),
+            "S", new Grade("S", "특급", 150, 0.85),
+            "S+", new Grade("S+", "전설", 400, 1.10));
 
     /** 미끼 코드 (기본 미끼는 배율 없음). 미끼 값은 배 이용료에 들어 있다 (설계 결정 7). */
     public static final Map<String, String> BAITS = mapOf("BASIC", "기본 미끼", "SHRIMP", "새우", "LUGWORM", "갯지렁이",
@@ -186,13 +186,19 @@ public final class FishingRules {
         List<Species> here = species.stream().filter(s -> s.visible() && s.weight() > 0 && s.zones().contains(c.zone())
                 && c.access().catches(s)).toList();
         Map<String, Double> gradeMix = mix.getOrDefault(c.access(), Map.of());
-        // 강 · 바다 모두 고급 45 · 저급 55 (등급대 합). 등급대 안에서는 어종마다 거의 같은 확률 (무게 · 조건 배율)
+        // 강 · 바다 모두 고급 45 · 저급 55 (등급대 합). 등급대 안에서는 등급 비율(fishing_grade_mix)대로 — S+ 는 드물게.
+        // 이 물에 없는 등급의 몫은 같은 등급대의 다른 등급이 나눠 가진다 (한강에는 S+ 가 없어도 고급 합은 45).
+        // 같은 등급 안에서는 어종마다 거의 같은 확률 (무게 · 조건 배율)
         List<double[]> pcts = new ArrayList<>();
         List<List<Species>> members = new ArrayList<>();
         for (List<String> tier : TIERS) {
-            double pct = tier.stream().mapToDouble(g -> gradeMix.getOrDefault(g, 0.0)).sum();
-            List<Species> in = here.stream().filter(s -> tier.contains(s.grade())).toList();
-            if (pct > 0 && !in.isEmpty()) { pcts.add(new double[] {pct}); members.add(in); }
+            double tierPct = tier.stream().mapToDouble(g -> gradeMix.getOrDefault(g, 0.0)).sum();
+            List<String> present = tier.stream().filter(g -> here.stream().anyMatch(s -> s.grade().equals(g))).toList();
+            double presentPct = present.stream().mapToDouble(g -> gradeMix.getOrDefault(g, 0.0)).sum();
+            for (String g : present) {
+                double pct = presentPct > 0 ? tierPct * gradeMix.getOrDefault(g, 0.0) / presentPct : 0;
+                if (pct > 0) { pcts.add(new double[] {pct}); members.add(here.stream().filter(s -> s.grade().equals(g)).toList()); }
+            }
         }
         double total = pcts.stream().mapToDouble(p -> p[0]).sum();
         List<Entry> out = new ArrayList<>();
