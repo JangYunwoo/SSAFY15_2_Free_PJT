@@ -153,6 +153,26 @@ rm -f "$repo/gradle-args"
 FAKE_PLAN="compile" expect_exit 0 run related --shard 2/2
 [[ ! -f "$repo/gradle-args" ]] || fail "compile must not run on shard 2"
 expect_exit 2 run related --shard bogus
+# LIGHT_TESTS=1 (MR): server + DB tests are left for the daily run; a context smoke test runs once on shard 1 instead.
+mkdir -p "$repo/backend/src/test/java/com/z"
+printf 'class H {
+  @SpringBootTest
+  @Test void t() {}
+}
+' > "$repo/backend/src/test/java/com/z/HeavyTest.java"
+printf 'class L {
+  @Test void t() {}
+}
+' > "$repo/backend/src/test/java/com/z/LightTest.java"
+rm -f "$repo/gradle-args"
+LIGHT_TESTS=1 FAKE_PLAN="tests com.z.*" FAKE_TESTS=2 expect_exit 0 run related --shard 1/2
+grep -q -- '--tests com.z.LightTest' "$repo/gradle-args" || fail "light run must pass the light class: $(cat "$repo/gradle-args")"
+! grep -q -- 'HeavyTest' "$repo/gradle-args" || fail "light run must not pass the heavy class"
+grep -q -- '--tests com.ssafy.seoulisland.MigrationAndConstraintTest' "$repo/gradle-args" || fail "light run must add the context smoke test on shard 1"
+rm -f "$repo/gradle-args"
+LIGHT_TESTS=1 FAKE_PLAN="tests com.z.HeavyTest" FAKE_TESTS=1 expect_exit 0 run related
+grep -q -- '--tests com.ssafy.seoulisland.MigrationAndConstraintTest' "$repo/gradle-args" || fail "only heavy classes: the smoke test still runs"
+rm -rf "$repo/backend/src/test/java/com/z"
 
 # PostgreSQL-tagged tests (기본안 #5): migration SQL -> *Migration*, full -> all, other plans -> nothing.
 pg() { env -u CI CI_REPORT_DIR="$repo/ci-report" bash "$repo/scripts/run-backend-postgres-tests.sh" "$@"; }
