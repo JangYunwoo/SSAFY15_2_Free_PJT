@@ -3951,12 +3951,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ mapBig: big, mapSelection: null });
     if (big) { mmv.cx = player?.position.x || 0; mmv.cz = player?.position.z || 0; } else mapFocus = null;
     if (big && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'OPEN_MAP') {
-      focusStoryRemiOnMap(false);
+      // 지도 열기 미션은 여는 것만으로 끝 (레미 위치 강조 · 「여기로 길 안내」 강제 없음 · 지도도 바로 닫을 수 있음)
+      //  예전엔 서버가 다음 단계 WALK_TO_HONGDAE 로 넘기는데 TALK_TO_LOCAL 을 기다려 "레미 위치 확인 중…" 에서 멈췄음
       void mainStory.mapOpened().then((snapshot) => {
-        // 지도 열기 완료 → 다음 단계(걸어서 홍대 등)로 넘어가면 길 안내 버튼을 연다. 아직 OPEN_MAP 이면 잠금을 푼다 (버튼이 멈추지 않게)
-        if (!ui.get().mapBig) return;
-        if (snapshot?.currentStep && snapshot.currentStep !== 'OPEN_MAP') focusStoryRemiOnMap();
-        else ui.set({ storyMapTutorial: null });
+        ui.set({ storyMapTutorial: null }); // 잠금은 늘 푼다 (버튼이 멈추지 않게)
+        if (snapshot && snapshot.currentStep !== 'OPEN_MAP') toast('지도 열기 완료! 자유롭게 둘러보고 닫아도 돼요.');
       }).catch(() => { ui.set({ storyMapTutorial: null }); toast('지도 진행 상태를 저장하지 못했어요. 다시 열어 주세요.'); });
     } else if (big && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
       focusStoryRemiOnMap();
