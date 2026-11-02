@@ -177,7 +177,6 @@ export default function MakeScreen({ engine }) {
               <div>
                 <b>{name.trim()}</b>
                 <span>광화문광장에서 시작해요</span>
-                <p className="make-note">{account ? `지금 ${engine.saved()?.coins ?? 0}냥이에요. 농부의마켓 보리의 과일 퀘스트를 해 보세요!` : '처음 냥은 0개예요. 손님 체험의 냥은 이 브라우저에 저장돼요.'}</p>
               </div>
             </div>
           )}
