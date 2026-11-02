@@ -20,11 +20,11 @@
     {"text": "후후, 가끔 몇백 살 같다는 말은 들어요. 그래도 사람이에요.", "emotion": "happy"}
   ]},
   {"id": "yujin.meta.server.1", "topic": "meta.server", "replies": [
-    {"text": "섬 관리소 말하는 거예요? 저는 그쪽 일은 잘 몰라요.", "emotion": "neutral"},
-    {"text": "처음 듣는 말이에요. 관리소에 물어보면 알려 줄 거예요.", "emotion": "neutral"}
+    {"text": "시청 말하는 거예요? 저는 그쪽 일은 잘 몰라요.", "emotion": "neutral"},
+    {"text": "처음 듣는 말이에요. 시청에 물어보면 알려 줄 거예요.", "emotion": "neutral"}
   ]},
   {"id": "yujin.meta.developer.1", "topic": "meta.developer", "replies": [
-    {"text": "섬 관리소 높은 분 말인가요? 얼굴은 한 번도 못 뵀어요.", "emotion": "neutral"},
+    {"text": "시청 높은 분 말인가요? 얼굴은 한 번도 못 뵀어요.", "emotion": "neutral"},
     {"text": "그런 분이 계시다면, 궁 담장부터 고쳐 달라고 하고 싶네요.", "emotion": "happy"}
   ]},
   {"id": "yujin.meta.who_made.1", "topic": "meta.who_made", "replies": [
@@ -40,7 +40,7 @@
     {"text": "처음 듣는 말인데, 작별 인사 같네요. 또 와요.", "emotion": "happy"}
   ]},
   {"id": "yujin.meta.login.1", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말이죠? 섬 관리소에 가면 해 줘요.", "emotion": "neutral"},
+    {"text": "주민 등록 말이죠? 시청에 가면 해 줘요.", "emotion": "neutral"},
     {"text": "등록하고 오면 차 한잔 대접할게요.", "emotion": "happy"}
   ]},
   {"id": "yujin.meta.prompt.1", "topic": "meta.prompt", "replies": [

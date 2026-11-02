@@ -1725,6 +1725,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 강남 유나: 어떻게 왔든 유나와 이야기하면 통과 (1101 #7 · 예전엔 강남역 장소 발견만 봐서 대화해도 안 넘어감)
       void mainStory.yunaMet().then(() => { if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); } })
         .catch((e) => toast(e?.message || '유나와 만난 기록을 저장하지 못했어요. 잠시 후 다시 말해 주세요.'));
+    } else if (lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'EXPLORE_HONGDAE') {
+      // 홍대 세 곳을 덜 둘러보고 레미에게 오면 대화는 되지만 미션은 안 넘어감 → 왜 안 넘어가는지 알려 줌 (1102 QA)
+      toast('레미 미션은 홍대 노란 원 세 곳을 먼저 둘러본 뒤에 완료돼요.');
     } else if (lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && ['TALK_TO_LOCAL', 'WALK_TO_HONGDAE'].includes(mainStory.snapshot.currentStep)) {
       void mainStory.localNpcTalked()
         .then((snapshot) => {
@@ -4484,7 +4487,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (step === 'WALK_TO_HONGDAE' && inHongdae(x, z)) {
       mainStoryHongdae.sending = true;
       mainStory.hongdaeArrived().then(() => toast('홍대 도착! 이제 홍대 거리를 둘러보자.'))
-        .catch(() => { mainStoryHongdae.retryAt = performance.now() + 4000; })
+        .catch((e) => { mainStoryHongdae.retryAt = performance.now() + 4000; hongdaeRejected('arrive', e); })
         .finally(() => { mainStoryHongdae.sending = false; });
     } else if (step === 'EXPLORE_HONGDAE') {
       const spot = nextHongdaeSpot(snapshot.completedSteps, { x, z });
@@ -4494,10 +4497,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         mainStoryHongdae.sending = true;
         guideArrivedFx(spot.x, spot.z, spot.radius);
         mainStory.hongdaeSpot(spot.code).then((s) => toast(s?.currentStep === 'TALK_TO_LOCAL' ? '홍대 구경 끝! 코인노래방 앞 레미에게 인사하자.' : `${spot.label} 체크! 다음 노란 원으로 가 보자.`))
-          .catch(() => { mainStoryHongdae.retryAt = performance.now() + 4000; })
+          .catch((e) => { mainStoryHongdae.retryAt = performance.now() + 4000; hongdaeRejected(spot.code, e); })
           .finally(() => { mainStoryHongdae.sending = false; });
       }
     }
+  }
+  // 화면에선 원 안인데 서버가 위치를 아직 못 받았으면 (접속 지연 · 끊김) 4초마다 다시 묻는다. 말없이 막히지 않게 이유를 자리마다 한 번 띄움 (1102 QA)
+  function hongdaeRejected(code, e) {
+    if (mainStoryHongdae.warned === code) return;
+    mainStoryHongdae.warned = code;
+    toast(`${e?.message || '서버가 아직 위치를 확인하지 못했어요.'} 잠깐 원 안에 서 있으면 다시 확인해요.`);
   }
   function updateMainStoryJourney(dt) {
     if (!save.member || !save.authenticated || !save.playerId || !player || mode !== 'world') return;

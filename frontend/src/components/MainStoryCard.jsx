@@ -8,6 +8,7 @@ import { useFinale } from './FinalePanel.jsx';
 import { PostStoryMission, conditionDetail, postStoryView } from './PostStoryMission.jsx';
 import { finaleEnding } from '../game/finaleEnding.js';
 import { playsFinaleAfter } from '../game/finaleReel.js';
+import { sfx } from '../game/sfx.js';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '경복궁 한 바퀴 안내 보기',
@@ -114,6 +115,7 @@ export default function MainStoryCard({ engine }) {
     </section>;
   const togglePassport = () => { setPassportOpen((open) => !open); setCollapsed(false); };
   return <>
+    {snapshot.stepDone && <StepComplete key={snapshot.stepDone.key} done={snapshot.stepDone} />}
     {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => acknowledgeAndMaybeFinale(snapshot.celebration.chapter)} />}
     {!covered && <aside className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
     <div className="main-story-card-head">
@@ -179,6 +181,26 @@ export default function MainStoryCard({ engine }) {
     </div>}
     </aside>}
   </>;
+}
+
+/** 미션 하나를 끝냈을 때 화면 위에 잠깐 뜨는 '미션 완료!' 카드 (도장 ✓ · 끝낸 미션 · 다음 미션). 눌러도 닫힘 */
+const shownStepDone = new Set(); // 카드가 다시 그려져도(지도 열고 닫기 등) 같은 완료를 두 번 띄우지 않음
+export function StepComplete({ done, ms = 3600 }) {
+  const [open, setOpen] = useState(() => !shownStepDone.has(done.key));
+  useEffect(() => {
+    if (!shownStepDone.has(done.key)) { shownStepDone.add(done.key); sfx.gold?.(); }
+    const timer = setTimeout(() => setOpen(false), ms);
+    return () => clearTimeout(timer);
+  }, [done.key, ms]);
+  if (!open) return null;
+  return <div className={`story-step-done${done.sub ? ' sub' : ''}`} role="status" aria-live="polite" onClick={() => setOpen(false)}>
+    <span className="story-step-done-stamp" aria-hidden="true">✓</span>
+    <div className="story-step-done-text">
+      <small>{done.sub ? '한 걸음 완료!' : '미션 완료!'}</small>
+      <strong>{done.title}</strong>
+      {done.next && <span>다음 · {done.next}</span>}
+    </div>
+  </div>;
 }
 
 /** 장 끝 폰 보고 확인. 마지막 장(6장)을 확인하면 피날레 5초 애니메이션을 튼다 (1101 #22) */

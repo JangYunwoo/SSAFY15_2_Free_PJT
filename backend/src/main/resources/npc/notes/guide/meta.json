@@ -20,11 +20,11 @@
     {"text": "저 만져 봐요, 손 따뜻하죠? 방금 호떡 먹었거든요.", "emotion": "happy"}
   ]},
   {"id": "guide.meta.server.1", "topic": "meta.server", "replies": [
-    {"text": "뭐가 터졌어요? 섬 관리소 얘기면 그쪽 창구에 물어보는 게 빨라요!", "emotion": "surprised"},
+    {"text": "뭐가 터졌어요? 시청 얘기면 그쪽 창구에 물어보는 게 빨라요!", "emotion": "surprised"},
     {"text": "처음 듣는 말이에요. 혹시 새로 생긴 동네 이름이에요?", "emotion": "surprised"}
   ]},
   {"id": "guide.meta.developer.1", "topic": "meta.developer", "replies": [
-    {"text": "섬 관리소 높은 분들 말하는 거예요? 저도 얼굴은 한 번도 못 봤어요.", "emotion": "surprised"},
+    {"text": "시청 높은 분들 말하는 거예요? 저도 얼굴은 한 번도 못 봤어요.", "emotion": "surprised"},
     {"text": "그런 분은 안내소에서 길 물어본 적이 없어서 모르겠어요!", "emotion": "neutral"}
   ]},
   {"id": "guide.meta.who_made.1", "topic": "meta.who_made", "replies": [
@@ -40,8 +40,8 @@
     {"text": "어디로 나간다는 건지 몰라도, 조심히 가요!", "emotion": "neutral"}
   ]},
   {"id": "guide.meta.login.1", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말하는 거죠? 섬 관리소에 가면 해 주는데, 길 알려 줄까요?", "emotion": "neutral"},
-    {"text": "등록은 관리소 일이에요! 저는 가는 길만 알려 줄 수 있어요.", "emotion": "neutral"}
+    {"text": "주민 등록 말하는 거죠? 시청에 가면 해 주는데, 길 알려 줄까요?", "emotion": "neutral"},
+    {"text": "등록은 시청 일이에요! 저는 가는 길만 알려 줄 수 있어요.", "emotion": "neutral"}
   ]},
   {"id": "guide.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "그게 무슨 주문이에요? 처음 들어 봐요!", "emotion": "surprised"},

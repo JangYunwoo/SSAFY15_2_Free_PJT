@@ -36,7 +36,7 @@
   ]},
   {"id": "fish.bell.1", "topic": "bell", "replies": [
     {"text": "낚시 손님 받고 조금씩. 많이 필요 없어.", "emotion": "neutral"},
-    {"text": "잡은 거 시장에 넘기면 몇 냥 돼. 큰돈은 관리소 일이야첨벙.", "emotion": "neutral"}
+    {"text": "잡은 거 시장에 넘기면 몇 냥 돼. 큰돈은 시청 일이야첨벙.", "emotion": "neutral"}
   ]},
   {"id": "fish.lights.1", "topic": "lights", "replies": [
     {"text": "밤엔 다리 불빛이 강에 비쳐. 그거 보면 하루가 끝나.", "emotion": "happy"},

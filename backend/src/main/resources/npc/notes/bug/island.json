@@ -31,7 +31,7 @@
   ]},
   {"id": "bug.bell.1", "topic": "bell", "replies": [
     {"text": "냥은… 채소 조금 팔아서 씨앗 살 만큼만 있어.", "emotion": "neutral"},
-    {"text": "많이 벌 생각은 없어. 큰돈은 섬 관리소 일이래음매.", "emotion": "neutral"}
+    {"text": "많이 벌 생각은 없어. 큰돈은 시청 일이래음매.", "emotion": "neutral"}
   ]},
   {"id": "bug.lights.1", "topic": "lights", "replies": [
     {"text": "밤에 강 건너 불빛이 물에 비치면 꼭 반딧불이 같아.", "emotion": "happy"},

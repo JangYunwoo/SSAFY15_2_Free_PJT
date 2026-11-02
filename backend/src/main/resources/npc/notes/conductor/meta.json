@@ -20,12 +20,12 @@
     {"text": "이 털을 보세요. 남쪽 언덕 양 마을 출신 맞아요.", "emotion": "happy"}
   ]},
   {"id": "conductor.meta.server.1", "topic": "meta.server", "replies": [
-    {"text": "그게 뭔가요? 섬 관리소 이야기라면 그쪽 창구에 물어봐요.", "emotion": "surprised"},
+    {"text": "그게 뭔가요? 시청 이야기라면 그쪽 창구에 물어봐요.", "emotion": "surprised"},
     {"text": "뭐가 끊겼다고요? 우리 공연장 조명은 멀쩡해요.", "emotion": "neutral"}
   ]},
   {"id": "conductor.meta.developer.1", "topic": "meta.developer", "replies": [
-    {"text": "그런 분은 예술의전당에서 못 봤어요. 섬 관리소 높은 분 말인가요?", "emotion": "surprised"},
-    {"text": "누구를 말하는지 모르겠어요. 관리소에 가 보세요.", "emotion": "neutral"}
+    {"text": "그런 분은 예술의전당에서 못 봤어요. 시청 높은 분 말인가요?", "emotion": "surprised"},
+    {"text": "누구를 말하는지 모르겠어요. 시청에 가 보세요.", "emotion": "neutral"}
   ]},
   {"id": "conductor.meta.who_made.1", "topic": "meta.who_made", "replies": [
     {"text": "저요? 남쪽 언덕 양 마을에서 부모님 덕에 태어났지요.", "emotion": "happy"},
@@ -40,8 +40,8 @@
     {"text": "어려운 말로 작별하시네요. 다음에 또 봬요.", "emotion": "happy"}
   ]},
   {"id": "conductor.meta.login.1", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말씀이면 섬 관리소에 가 보세요.", "emotion": "neutral"},
-    {"text": "그런 일은 관리소에서 해 줄 거예요. 저는 표 끊는 것도 서툴러요.", "emotion": "neutral"}
+    {"text": "주민 등록 말씀이면 시청에 가 보세요.", "emotion": "neutral"},
+    {"text": "그런 일은 시청에서 해 줄 거예요. 저는 표 끊는 것도 서툴러요.", "emotion": "neutral"}
   ]},
   {"id": "conductor.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "주문 같은 말이네요. 외우면 오케스트라가 잘 따라오나요?", "emotion": "surprised"},

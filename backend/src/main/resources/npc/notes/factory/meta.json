@@ -20,12 +20,12 @@
     {"text": "이 손 봐라. 굳은살이 진짜다.", "emotion": "happy"}
   ]},
   {"id": "factory.meta.server.1", "topic": "meta.server", "replies": [
-    {"text": "그게 뭐냐. 관리소 기계 얘기면 거기 물어봐라.", "emotion": "surprised"},
+    {"text": "그게 뭐냐. 시청 기계 얘기면 거기 물어봐라.", "emotion": "surprised"},
     {"text": "터졌다고? 우리 공장 기계는 멀쩡하다.", "emotion": "neutral"}
   ]},
   {"id": "factory.meta.developer.1", "topic": "meta.developer", "replies": [
-    {"text": "그런 사람 모른다. 섬 관리소 높은 분 말하는 거냐?", "emotion": "surprised"},
-    {"text": "누군지 모르겠다. 관리소에 가 봐라.", "emotion": "neutral"}
+    {"text": "그런 사람 모른다. 시청 높은 분 말하는 거냐?", "emotion": "surprised"},
+    {"text": "누군지 모르겠다. 시청에 가 봐라.", "emotion": "neutral"}
   ]},
   {"id": "factory.meta.who_made.1", "topic": "meta.who_made", "replies": [
     {"text": "가산 대장간 집에서 태어났다. 그게 다다.", "emotion": "neutral"},
@@ -40,8 +40,8 @@
     {"text": "어려운 말로 퇴근하는군. 또 와라.", "emotion": "neutral"}
   ]},
   {"id": "factory.meta.login.1", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말하는 거면 섬 관리소에 가 봐라.", "emotion": "neutral"},
-    {"text": "그런 건 모른다. 관리소 일이다.", "emotion": "neutral"}
+    {"text": "주민 등록 말하는 거면 시청에 가 봐라.", "emotion": "neutral"},
+    {"text": "그런 건 모른다. 시청 일이다.", "emotion": "neutral"}
   ]},
   {"id": "factory.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문이냐. 그거 외우면 기계가 도냐?", "emotion": "surprised"},

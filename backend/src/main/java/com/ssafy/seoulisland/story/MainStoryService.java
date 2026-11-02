@@ -106,7 +106,7 @@ public class MainStoryService {
                 phases(row), unlockedContent(playerId, row, everything), rewards, pendingCompletions, sideMissions, coinBalance, features.kimssafyTutorial(),
                 ContentTiers.currentAct(row.chapter(), row.status()), contentTiers(row, everything),
                 everything ? List.of() : missionContent(row, sideMissions), tierGate.enforced(),
-                row.chapter() == 2 && "TRY_FARMING".equals(row.step()) ? farmingStep(playerId) : null,
+                row.chapter() == 2 && "TRY_FARMING".equals(row.step()) ? farmingStep(playerId, row.startedAt()) : null,
                 ContentTiers.TASTE_CONTENT, everything ? List.of() : tierGate.tastedToday(playerId, Instant.now()),
                 "ACTIVE".equals(row.status()) ? stepProgress(playerId, row, coinBalance) : null);
     }
@@ -146,8 +146,10 @@ public class MainStoryService {
      *   <li>PLANT: 씨앗이 있거나 심었지만 아직 물을 안 줌 → 심고 물 주기</li>
      *   <li>HARVEST: 물을 줌 → 2장을 마치고 3장에서 수확하기</li>
      * </ol>
+     * HARVEST 는 진행 판정(StoryProgressionService.farmWatered)과 같은 기준이다. 예전엔 작물을 들고만 있어도 HARVEST 로 보여
+     * 체크리스트는 ①~④ 다 완료인데 단계가 안 넘어가는 계정이 있었다 (1102 QA).
      */
-    private String farmingStep(UUID playerId) {
+    private String farmingStep(UUID playerId, Instant startedAt) {
         boolean fundWaiting = db.sql("""
                 SELECT EXISTS(SELECT 1 FROM player_mail WHERE player_id=? AND dedupe_key=? AND attachment_coins IS NOT NULL AND claimed_at IS NULL)
                 """).params(playerId, StoryProgressionService.FARM_STARTER_FUND_MAIL).query(Boolean.class).single();
@@ -159,7 +161,7 @@ public class MainStoryService {
                  WHERE oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status='ACTIVE')
                 """).param(playerId).query(Boolean.class).single();
         if (!land) return "LAND";
-        if (holds(playerId, "CROP_%") || planted(playerId, true)) return "HARVEST";
+        if (progression.farmWateredThisStep(playerId, startedAt)) return "HARVEST";
         return holds(playerId, "SEED_%") || planted(playerId, false) ? "PLANT" : "SEEDS";
     }
 

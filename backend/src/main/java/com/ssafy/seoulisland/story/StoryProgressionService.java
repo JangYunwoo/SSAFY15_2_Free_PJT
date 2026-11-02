@@ -595,7 +595,7 @@ public class StoryProgressionService {
                 setStepIf(playerId, 2, "TRY_FISHING", "TRY_FARMING");
                 p = progress(playerId);
             }
-            if ("TRY_FARMING".equals(p.step()) && performedOperation(playerId, "FARM_WATER", stepCompletedAt(playerId, "TRY_FISHING", since))) {
+            if ("TRY_FARMING".equals(p.step()) && farmWatered(playerId, stepCompletedAt(playerId, "TRY_FISHING", since))) {
                 boolean priorHarvest = harvestedCrop(playerId, stepCompletedAt(playerId, "TRY_FISHING", since));
                 completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "planted_and_watered", "priorHarvest", priorHarvest));
                 setStepIf(playerId, 2, "TRY_FARMING", "FARM_HARVEST");
@@ -993,6 +993,23 @@ public class StoryProgressionService {
             SELECT EXISTS(SELECT 1 FROM business_operations
              WHERE actor_player_id=? AND operation_type=? AND status='COMMITTED' AND created_at>=?)
             """).params(id, operationType, Timestamp.from(since)).query(Boolean.class).single(); }
+    /**
+     * 4/4 농사 '심고 물 주기' 완료: 이 단계에서 물을 줬거나, 지금 내 텃밭에 물을 줘서 자라는 칸이 있다.
+     * 낚시를 끝내기 전에 미리 심고 물을 준 계정(검토 모드로 건너뛴 계정 포함)도 텃밭에 왔을 때 막히지 않게 지금 상태도 본다.
+     * 임무 카드의 농사 체크리스트(MainStoryService.farmingStep)도 같은 기준을 쓴다.
+     */
+    public boolean farmWatered(UUID id, Instant since) {
+        return performedOperation(id, "FARM_WATER", since) || db.sql("""
+                SELECT EXISTS(SELECT 1 FROM farm_plots fp JOIN owned_assets oa ON oa.id=fp.property_asset_id
+                  JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
+                 WHERE oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE' AND fp.crop_code IS NOT NULL
+                   AND (fp.stage>0 OR fp.stage_ready_at IS NOT NULL))
+                """).param(id).query(Boolean.class).single();
+    }
+    /** 농사 체크리스트용: 낚시를 끝낸 뒤(없으면 장 시작 뒤) 물을 줬는가 */
+    public boolean farmWateredThisStep(UUID id, Instant chapterStartedAt) {
+        return farmWatered(id, stepCompletedAt(id, "TRY_FISHING", phaseStartedAt(id, 1, chapterStartedAt)));
+    }
     private boolean harvestedCrop(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM item_transactions
              WHERE player_id=? AND reason_type='FARM_HARVEST' AND quantity_delta>0 AND created_at>=?)

@@ -20,11 +20,11 @@
     {"text": "응, 여기 있잖아. 수염도 있고.", "emotion": "neutral"}
   ]},
   {"id": "fashion.meta.server.1", "topic": "meta.server", "replies": [
-    {"text": "그게 뭐야? 섬 관리소 얘기면 거기 창구에 물어봐.", "emotion": "surprised"},
+    {"text": "그게 뭐야? 시청 얘기면 거기 창구에 물어봐.", "emotion": "surprised"},
     {"text": "뭐가 터졌어? 카페거리는 조용한데.", "emotion": "neutral"}
   ]},
   {"id": "fashion.meta.developer.1", "topic": "meta.developer", "replies": [
-    {"text": "개발…? 섬 관리소 높은 분들 말이면, 얼굴은 몰라.", "emotion": "surprised"},
+    {"text": "개발…? 시청 높은 분들 말이면, 얼굴은 몰라.", "emotion": "surprised"},
     {"text": "그런 사람은 내 사진에 한 번도 안 찍혔어.", "emotion": "neutral"}
   ]},
   {"id": "fashion.meta.who_made.1", "topic": "meta.who_made", "replies": [
@@ -40,8 +40,8 @@
     {"text": "그 말은 모르지만, 가는 거면 조심히 가.", "emotion": "neutral"}
   ]},
   {"id": "fashion.meta.login.1", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말이야? 그건 섬 관리소에서 해.", "emotion": "neutral"},
-    {"text": "가입은 관리소 창구로 가 봐. 거기 줄은 좀 길어.", "emotion": "neutral"}
+    {"text": "주민 등록 말이야? 그건 시청에서 해.", "emotion": "neutral"},
+    {"text": "가입은 시청 창구로 가 봐. 거기 줄은 좀 길어.", "emotion": "neutral"}
   ]},
   {"id": "fashion.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문 같은 말이다. 잘 모르겠어.", "emotion": "surprised"},
@@ -72,7 +72,7 @@
   ]},
   {"id": "fashion.meta.quest.1", "topic": "meta.quest", "replies": [
     {"text": "부탁이야? 사진 찍어 달라는 거면, 생각해 볼게.", "emotion": "neutral"},
-    {"text": "심부름이면 관리소 게시판을 봐. 거기 많더라.", "emotion": "neutral"}
+    {"text": "심부름이면 시청 게시판을 봐. 거기 많더라.", "emotion": "neutral"}
   ]},
   {"id": "fashion.meta.code.1", "topic": "meta.code", "replies": [
     {"text": "모르는 말이야. 나는 빛 보고 셔터 누르는 것만 알아.", "emotion": "neutral"},

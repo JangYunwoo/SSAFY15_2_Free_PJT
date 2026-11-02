@@ -20,12 +20,12 @@
     {"text": "진짜예요. 오늘 아침도 여섯 시에 일어났는걸요.", "emotion": "neutral"}
   ]},
   {"id": "feed.meta.server.1", "topic": "meta.server", "replies": [
-    {"text": "그게 뭐예요? 섬 관리소 얘기면 거기 물어봐요.", "emotion": "surprised"},
+    {"text": "그게 뭐예요? 시청 얘기면 거기 물어봐요.", "emotion": "surprised"},
     {"text": "터졌다고요? 먹이 통이면 제가 금방 치울게요.", "emotion": "neutral"}
   ]},
   {"id": "feed.meta.developer.1", "topic": "meta.developer", "replies": [
-    {"text": "그런 분은 몰라요. 섬 관리소 높은 분 말하는 거예요?", "emotion": "surprised"},
-    {"text": "누군지 모르겠어요. 관리소에 가 봐요.", "emotion": "neutral"}
+    {"text": "그런 분은 몰라요. 시청 높은 분 말하는 거예요?", "emotion": "surprised"},
+    {"text": "누군지 모르겠어요. 시청에 가 봐요.", "emotion": "neutral"}
   ]},
   {"id": "feed.meta.who_made.1", "topic": "meta.who_made", "replies": [
     {"text": "광진 골목 동물병원 집에서 태어났어요. 엄마가 수의사예요.", "emotion": "neutral"},
@@ -40,8 +40,8 @@
     {"text": "어려운 말로 인사하네요. 또 와요.", "emotion": "happy"}
   ]},
   {"id": "feed.meta.login.1", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말하는 거면 섬 관리소에 가 봐요.", "emotion": "neutral"},
-    {"text": "그런 건 잘 몰라요. 관리소 일이에요.", "emotion": "neutral"}
+    {"text": "주민 등록 말하는 거면 시청에 가 봐요.", "emotion": "neutral"},
+    {"text": "그런 건 잘 몰라요. 시청 일이에요.", "emotion": "neutral"}
   ]},
   {"id": "feed.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문이에요? 그거 외우면 원숭이가 말을 들어요?", "emotion": "surprised"},

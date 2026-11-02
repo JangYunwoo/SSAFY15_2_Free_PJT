@@ -20,12 +20,12 @@
     {"text": "사람입니다. 등대지기 딸이고, 별이 사촌 언니입니다.", "emotion": "happy"}
   ]},
   {"id": "flight.meta.server.1", "topic": "meta.server", "replies": [
-    {"text": "무슨 말씀인지 모르겠습니다. 섬 관리소 얘기라면 그쪽 창구에 물으십시오.", "emotion": "surprised"},
+    {"text": "무슨 말씀인지 모르겠습니다. 시청 얘기라면 그쪽 창구에 물으십시오.", "emotion": "surprised"},
     {"text": "뭐가 끊겼다는 겁니까? 관제 무전은 잘 들립니다.", "emotion": "neutral"}
   ]},
   {"id": "flight.meta.developer.1", "topic": "meta.developer", "replies": [
-    {"text": "그런 사람은 공항에서 본 적이 없습니다. 섬 관리소 높은 분 말입니까?", "emotion": "surprised"},
-    {"text": "누구를 말하는지 모르겠습니다. 관리소에 확인해 보십시오.", "emotion": "neutral"}
+    {"text": "그런 사람은 공항에서 본 적이 없습니다. 시청 높은 분 말입니까?", "emotion": "surprised"},
+    {"text": "누구를 말하는지 모르겠습니다. 시청에 확인해 보십시오.", "emotion": "neutral"}
   ]},
   {"id": "flight.meta.who_made.1", "topic": "meta.who_made", "replies": [
     {"text": "저를 말입니까. 바닷가 마을 등대지기 아버지 밑에서 자랐습니다.", "emotion": "neutral"},
@@ -40,8 +40,8 @@
     {"text": "어려운 말로 작별하시는군요. 안녕히 가십시오.", "emotion": "neutral"}
   ]},
   {"id": "flight.meta.login.1", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말씀이면 섬 관리소에서 합니다.", "emotion": "neutral"},
-    {"text": "등록 같은 일은 관리소 소관입니다. 저는 비행만 압니다.", "emotion": "neutral"}
+    {"text": "주민 등록 말씀이면 시청에서 합니다.", "emotion": "neutral"},
+    {"text": "등록 같은 일은 시청 소관입니다. 저는 비행만 압니다.", "emotion": "neutral"}
   ]},
   {"id": "flight.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문 같은 말입니다. 그걸 외우면 바람이 바뀝니까?", "emotion": "surprised"},

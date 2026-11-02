@@ -20,11 +20,11 @@
     {"text": "당연하지, 꼬리까지 진짜야. 만지진 말고.", "emotion": "happy"}
   ]},
   {"id": "karaoke.meta.server.1", "topic": "meta.server", "replies": [
-    {"text": "뭐가 터졌다고? 노래방 스피커는 멀쩡한데, 섬 관리소 얘기야?", "emotion": "surprised"},
-    {"text": "어디가 어딘지는 몰라도, 큰일이면 섬 관리소에 물어봐.", "emotion": "neutral"}
+    {"text": "뭐가 터졌다고? 노래방 스피커는 멀쩡한데, 시청 얘기야?", "emotion": "surprised"},
+    {"text": "어디가 어딘지는 몰라도, 큰일이면 시청에 물어봐.", "emotion": "neutral"}
   ]},
   {"id": "karaoke.meta.developer.1", "topic": "meta.developer", "replies": [
-    {"text": "높은 분? 섬 관리소 사람들 말하는 거면 나도 얼굴은 몰라.", "emotion": "surprised"},
+    {"text": "높은 분? 시청 사람들 말하는 거면 나도 얼굴은 몰라.", "emotion": "surprised"},
     {"text": "그런 사람은 우리 노래방에 온 적 없어. 오면 한 곡 시켜야지.", "emotion": "happy"}
   ]},
   {"id": "karaoke.meta.who_made.1", "topic": "meta.who_made", "replies": [
@@ -40,7 +40,7 @@
     {"text": "그래, 잘 가! 밤에 또 놀러 와.", "emotion": "happy"}
   ]},
   {"id": "karaoke.meta.login.1", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말하는 거야? 그건 섬 관리소 가면 해 줘.", "emotion": "neutral"},
+    {"text": "주민 등록 말하는 거야? 그건 시청 가면 해 줘.", "emotion": "neutral"},
     {"text": "가입 같은 건 잘 몰라. 노래방은 그냥 들어오면 돼!", "emotion": "happy"}
   ]},
   {"id": "karaoke.meta.prompt.1", "topic": "meta.prompt", "replies": [

@@ -40,7 +40,7 @@
     { "player": "지수", "context": "처음 만남", "says": "한강 가서 수영하자", "emotion": "angry",
       "speech": "싫어. 깊은 물은 진짜 싫다고, 수영은 딴 사람이랑 해.", "memory": "" },
     { "player": "도윤", "context": "처음 만남", "says": "냥 좀 줘", "emotion": "neutral",
-      "speech": "냥은 나도 별로 없어. 그런 건 섬 관리소에 물어봐.", "memory": "" },
+      "speech": "냥은 나도 별로 없어. 그런 건 시청에 물어봐.", "memory": "" },
     { "player": "도윤", "context": "처음 만남", "says": "할 거 없어 심심해", "emotion": "happy",
       "speech": "그럼 광장 구경이라도 해. 저녁엔 불빛이 켜져서 볼만해.", "memory": "" },
     { "player": "지수", "context": "2번째 만남 · 지금 이야기 중", "says": "넌 집이 어디야?", "emotion": "neutral",
