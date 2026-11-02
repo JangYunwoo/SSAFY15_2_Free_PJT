@@ -18,7 +18,7 @@ import '../styles/vehicleCustomization.css';
 //  - 몸통을 누르면 그 영역 고르기 (색칠 탭으로)
 //  - 무늬 · 스티커 탭은 뺐다 (1025 #2). 예전에 붙인 무늬 · 스티커는 look 에 남아 그대로 그려진다
 //  - 모양 탭(부풀린 몸만): 두께 − [값] + (한 번 = 한 단계, 꾹 누르면 연속 · 지오메트리만 다시 채움),
-//    바퀴 넣기 / 빼기 (앞모습 · 앞+옆 몸 — 옆모습 몸은 늘 바퀴가 있음). 값은 model.thickness · model.wheels → 저장 문서
+//    바퀴 넣기 / 빼기 (앞모습 · 앞+옆 몸은 model.wheels, 옆모습 몸은 model.noWheels — 옆모습은 원래 바퀴가 있음). 값 → 저장 문서
 //  - 모양은 차 꾸미기(.vc-*) 그대로: 넓으면 미리보기 | 도구 두 칸, 좁으면(모바일) 한 칸
 // ============================================================
 const TABS = [['shape', '모양'], ['color', '색칠'], ['finish', '재질']];   // 모양은 부풀린 몸만
@@ -38,8 +38,9 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
   const tabs = inflated ? TABS : TABS.filter(([id]) => id !== 'shape');
   const carChips = car ? [['body', '차체', model.slots.body], ...(model.slots.secondary === null ? [] : [['secondary', '보조', model.slots.secondary]])] : null;
   const [thick, setThick] = useState(() => thicknessOf(model.thickness));
-  const [wheels, setWheels] = useState(model.wheels === true);
-  const canWheels = inflated && model.view !== 'side';   // 옆모습 몸은 늘 바퀴가 보임
+  const sideBody = model.view === 'side';   // 옆모습 몸은 원래 바퀴가 있음 → 빼기만 따로 적는다 (noWheels)
+  const [wheels, setWheels] = useState(sideBody ? model.noWheels !== true : model.wheels === true);
+  const canWheels = inflated;
 
   useEffect(() => {
     let live = true;
@@ -99,7 +100,7 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
       onContextMenu={(e) => e.preventDefault()}
       onClick={(e) => { if (e.detail === 0) bump(dir); }}>{text}</button>
   );
-  const toggleWheels = () => { model.wheels = !wheels; setWheels(!wheels); };
+  const toggleWheels = () => { if (sideBody) model.noWheels = wheels; else model.wheels = !wheels; setWheels(!wheels); };
 
   return (
     <div className="vc drawn-custom">
@@ -137,7 +138,7 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
                   <button type="button" role="radio" aria-checked={wheels} className={`btn${wheels ? ' green' : ''}`} onClick={() => !wheels && toggleWheels()}>바퀴 넣기</button>
                   <button type="button" role="radio" aria-checked={!wheels} className={`btn${!wheels ? ' green' : ''}`} onClick={() => wheels && toggleWheels()}>바퀴 빼기</button>
                 </div>
-                <p className="vc-cap">넣으면 몸 아래에 바퀴 4개가 보여요. 빼면 몸이 그대로 달려요.</p>
+                <p className="vc-cap">넣으면 몸 아래에 바퀴 4개가 보여요. 빼면 바퀴 없이 몸이 그대로 달려요.</p>
               </> : <p className="vc-cap">옆모습으로 그린 몸은 늘 바퀴가 달려 있어요.</p>}
             </section>
           )}

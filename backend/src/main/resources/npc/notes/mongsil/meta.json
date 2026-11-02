@@ -20,12 +20,12 @@
     {"text": "그럼요, 보리차 끓이고 장부 보는 몽실이 맞아요.", "emotion": "neutral"}
   ], "polish": "never"},
   {"id": "mongsil.meta.server.1", "kind": "meta", "topic": "meta.server", "replies": [
-    {"text": "무슨 말씀이세요? 섬 관리소 얘기면 거기 창구에 물어보세요.", "emotion": "surprised"},
+    {"text": "무슨 말씀이세요? 시청 얘기면 거기 창구에 물어보세요.", "emotion": "surprised"},
     {"text": "뭐가 터졌으면 큰일인데, 우리 가게 수도는 멀쩡해요.", "emotion": "neutral"}
   ], "polish": "never"},
   {"id": "mongsil.meta.developer.1", "kind": "meta", "topic": "meta.developer", "replies": [
-    {"text": "개발하시는 분이요? 섬 관리소 높은 분들은 저도 얼굴을 몰라요.", "emotion": "surprised"},
-    {"text": "그런 분은 골목에서 못 봤네요. 관리소에 가 보세요.", "emotion": "neutral"}
+    {"text": "개발하시는 분이요? 시청 높은 분들은 저도 얼굴을 몰라요.", "emotion": "surprised"},
+    {"text": "그런 분은 골목에서 못 봤네요. 시청에 가 보세요.", "emotion": "neutral"}
   ], "polish": "never"},
   {"id": "mongsil.meta.who_made.1", "kind": "meta", "topic": "meta.who_made", "replies": [
     {"text": "만들다니요, 저는 섬 동쪽 목장에서 태어났어요.", "emotion": "surprised"},
@@ -40,7 +40,7 @@
     {"text": "무슨 말인지 몰라도 또 들르세요. 보리차 끓여 둘게요.", "emotion": "happy"}
   ], "polish": "never"},
   {"id": "mongsil.meta.login.1", "kind": "meta", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말씀이세요? 그건 섬 관리소에서 해요.", "emotion": "neutral"},
+    {"text": "주민 등록 말씀이세요? 그건 시청에서 해요.", "emotion": "neutral"},
     {"text": "새로 오셨군요. 등록부터 하셔야 집도 사실 수 있어요.", "emotion": "happy"}
   ], "polish": "never"},
   {"id": "mongsil.meta.prompt.1", "kind": "meta", "topic": "meta.prompt", "replies": [

@@ -9,14 +9,14 @@ const targets = {
 };
 export const BET_TARGETS = Object.freeze(targets);
 export function validateBets(game, bets, balance = Number.MAX_SAFE_INTEGER) {
-  if (!GAMES.includes(game) || !Array.isArray(bets) || !bets.length || bets.length > 100) throw new Error('베팅 영역을 선택해 주세요.');
+  if (!GAMES.includes(game) || !Array.isArray(bets) || !bets.length) throw new Error('베팅 영역을 선택해 주세요.');
   const merged = new Map();
   for (const bet of bets) {
     if (!bet || !targets[game].includes(bet.target) || !Number.isSafeInteger(bet.amount) || bet.amount < 100 || bet.amount % 100) throw new Error('베팅은 유효한 영역에 100칩 단위로 추가해 주세요.');
     merged.set(bet.target, (merged.get(bet.target) || 0) + bet.amount);
   }
   const total = [...merged.values()].reduce((a,b)=>a+b,0);
-  if (total > 1000) throw new Error('한 판의 기본 베팅 한도는 1,000칩이에요.');
+  if (!Number.isSafeInteger(total * 36)) throw new Error('정확히 계산할 수 있는 칩 수량을 초과했어요.');
   if (total > balance) throw new Error('보유 칩이 부족해요.');
   return [...merged].map(([target,amount])=>({target,amount}));
 }
@@ -78,7 +78,7 @@ export function dealBaccarat(deck) {
 export function settleBaccarat(result,bets) {
   const winner=result.playerScore===result.bankerScore?'tie':result.playerScore>result.bankerScore?'player':'banker';
   return bets.map(({target,amount})=>{
-    const payout=winner==='tie'?(target==='tie'?amount*9:amount):target!==winner?0:target==='banker'?amount+amount*95/100:amount*2;
+    const payout=winner==='tie'?(target==='tie'?amount*9:amount):target!==winner?0:target==='banker'?amount+amount/100*95:amount*2;
     return {target,wager:amount,payout,net:payout-amount};
   });
 }
@@ -95,7 +95,7 @@ export function blackjackPayout(player,dealer,wager) {
   const p=blackjackValue(player),d=blackjackValue(dealer);
   if(p>21)return 0;
   if(blackjackNatural(dealer))return blackjackNatural(player)?wager:0;
-  if(blackjackNatural(player))return wager*5/2;
+  if(blackjackNatural(player))return wager/2*5;
   if(d>21||p>d)return wager*2;
   return p===d?wager:0;
 }

@@ -68,6 +68,12 @@ test('시작 화면은 아이디 로그인·회원가입을 항상 보이고 Git
   assert.match(title, /location\.assign\('\/api\/v1\/auth\/gitlab\/start'\)/);
 });
 
+test('회원 모습 고르기는 아직 주민을 안 만든 회원에게만 보인다', async () => {
+  const title = await readFile(new URL('../src/components/TitleScreen.jsx', import.meta.url), 'utf8');
+  assert.match(title, /\{account && !saved && <button[^>]*>회원 모습 고르기<\/button>\}/);
+  assert.match(title, /onNew=\{startIntro\}/);
+});
+
 test('GitLab 버튼은 위 전체 폭, 아이디 로그인과 회원가입은 아래 한 줄에 배치된다', async () => {
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.title-menu \{[^}]*width: min\(480px, 100%\)/);

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 const { ITEMS, shopItemsOf } = await import('../src/data/catalog.js');
-const { WALL_REACH, layerOf, wallGap, seatsOf } = await import('../src/game/furnitureMount.js');
+const { WALL_REACH, layerOf, wallGap, seatsOf, surfaceUnder, placedLayer } = await import('../src/game/furnitureMount.js');
+const { layoutError } = await import('../src/game/placementRules.js');
 const { DEMO_FURNITURE, FLOOR_LIMITS, placementError } = await import('../src/game/propertyDemo.js');
 const { homeRoom } = await import('../src/game/homeSites.js');
 
@@ -64,19 +65,43 @@ test('앉는 자리: 크림 소파 두 자리는 rot 만큼 같이 돌아감', (
   near(r1[0].x, 1.06); near(r1[0].z, 2.42); near(r1[1].x, 1.06); near(r1[1].z, 1.58);
   near(r1[0].yaw, Math.PI / 2);
   assert.deepEqual(seatsOf(ITEMS.white_toilet, 0, 0, 0), []);
-  for (const id of ['birch_stump_stool', 'cream_sofa', 'log_armchair', 'iron_wood_bench', 'white_button_bench']) {
-    assert.ok(seatsOf(ITEMS[id], 0, 0, 0).length > 0, id);
-  }
+  // 1차 5종 + 2차 원목 철제 사이드 스툴 · 원목 동그라미 스툴 · 화이트 코너 · 1인 소파
+  const sittable = shopItemsOf('furniture').filter((f) => seatsOf(f, 0, 0, 0).length).map((f) => f.id).sort();
+  assert.deepEqual(sittable, ['birch_stump_stool', 'cream_round_l_sofa', 'cream_sofa', 'iron_wood_bench', 'log_armchair', 'pink_shell_chair',
+    'sunflower_floor_cushion', 'white_button_bench', 'white_corner_sofa', 'white_single_sofa', 'wood_iron_side_stool', 'wood_round_stool']);
+  for (const id of sittable) assert.equal(ITEMS[id].seatH, id === 'sunflower_floor_cushion' ? 0.15 : 0.4, id); // 해바라기 방석만 바닥에 낮게
+  assert.equal(seatsOf(ITEMS.cream_round_l_sofa, 0, 0, 0).length, 4); // L자 소파: 긴 쪽 셋 + 꺾인 쪽 하나
 });
 
-test('가구 목록: 가구점 25종 그대로 · 예전 가구 없음 · 바닥에 깔리는(flat) 가구 없음', () => {
+test('가구 목록: 가구점 94종 (1차 25 · 2차 40 · 3차 29) · 예전 가구 없음 · 바닥에 깔리는(flat) 건 흩어진 종이뿐', () => {
   const ids = DEMO_FURNITURE.map((f) => f.id);
-  assert.equal(ids.length, 25);
+  assert.equal(ids.length, 94);
   assert.deepEqual(ids, shopItemsOf('furniture').map((f) => f.id));
   for (const id of OLD) { assert.ok(!ids.includes(id), id); assert.equal(ITEMS[id], undefined, id); }
-  for (const f of shopItemsOf('furniture')) assert.ok(!f.flat, f.id);
+  assert.deepEqual(shopItemsOf('furniture').filter((f) => f.flat).map((f) => f.id), ['scattered_papers']);
   const twoByOne = shopItemsOf('furniture').filter((f) => f.size[0] === 2 && f.size[1] === 1).map((f) => f.id).sort();
-  assert.deepEqual(twoByOne, ['cream_sofa', 'darkwood_wardrobe', 'iron_wood_bench', 'white_office_desk', 'white_system_kitchen']);
+  assert.deepEqual(twoByOne, ['bonsai_display_table', 'cream_sofa', 'darkwood_wardrobe', 'iron_wood_bench', 'log_wall_shelf', 'pink_gas_range',
+    'pink_kitchen_island', 'pink_panel_dining_table', 'side_by_side_fridge', 'star_garland', 'white_office_desk', 'white_pink_kitchen_cabinet',
+    'white_range_hood', 'white_system_kitchen', 'wood_iron_low_table', 'wood_iron_tv_stand', 'wood_oval_low_table', 'wood_sunbed']);
+  assert.deepEqual(ITEMS.cream_round_l_sofa.size, [3, 2]); assert.deepEqual(ITEMS.wood_long_console.size, [3, 1]);
+  const mounted = (m) => shopItemsOf('furniture').filter((f) => f.mount === m).map((f) => f.id).sort();
+  assert.deepEqual(mounted('ceiling'), ['hanging_macrame_planter', 'white_crescent_lamp', 'yellow_crescent_lamp']);
+  assert.deepEqual(mounted('wall'), ['dried_flower_swag', 'hanging_terrarium', 'kitchen_wall_rail', 'star_garland', 'towel_rack', 'wall_shower',
+    'white_range_hood', 'white_wire_wall_shelf', 'wood_book_wall_shelf']);
+});
+
+// 2차 사진에도 있던 1차 가구 6종은 다시 등록하지 않음: 두 목록에 한 번씩만 · 이름도 겹치지 않음
+test('재사용 가구 6종은 중복 등록되지 않음', () => {
+  const custom = JSON.parse(readFileSync(new URL('../../shared/customization.json', import.meta.url), 'utf8')).items.filter((it) => it.slot === 'furniture');
+  const shop = shopItemsOf('furniture');
+  for (const list of [shop, custom]) {
+    assert.equal(new Set(list.map((f) => f.id)).size, list.length);
+    assert.equal(new Set(list.map((f) => f.name)).size, list.length);
+  }
+  for (const id of ['lily_flower_stand', 'hanging_terrarium', 'cherry_blossom_vase', 'iron_wood_bench', 'wood_iron_wagon', 'wood_iron_drawers']) {
+    assert.equal(shop.filter((f) => f.id === id).length, 1, id);
+    assert.equal(custom.filter((f) => f.id === id).length, 1, id);
+  }
 });
 
 test('png 가 있는 가구는 public/textures/furniture/<png>.png 그림이 있음', () => {
@@ -88,4 +113,39 @@ test('png 가 있는 가구는 public/textures/furniture/<png>.png 그림이 있
     if (sameInCustomization.size) assert.equal(sameInCustomization.get(f.id), f.png, `customization.json ${f.id}`);
   }
   assert.deepEqual(missing, []);
+});
+
+// 올려놓기: 소품(tabletop)의 칸이 받침 가구(surface) 칸 안에 다 들어가면 받침 위 층 · 같은 받침 위 소품끼리만 겹침을 봄
+test('올려놓기: 받침 위 소품은 받침과 겹쳐도 되고 소품끼리는 안 됨 · 받침 밖으로 걸치면 바닥 가구', () => {
+  const surfaces = shopItemsOf('furniture').filter((f) => f.surface).map((f) => f.id).sort();
+  assert.deepEqual(surfaces, ['pink_kitchen_island', 'pink_panel_dining_table', 'white_dish_shelf', 'white_office_desk', 'white_pink_kitchen_cabinet',
+    'white_system_kitchen', 'wood_iron_drawers', 'wood_iron_low_table', 'wood_iron_wagon', 'wood_long_console', 'wood_oval_low_table', 'wood_round_side_table']);
+  const tabletop = shopItemsOf('furniture').filter((f) => f.tabletop).map((f) => f.id).sort();
+  assert.deepEqual(tabletop, ['carrot_cake', 'pink_electric_kettle', 'pink_microwave', 'pink_rice_cooker', 'pressed_flower_frame', 'reed_diffuser',
+    'sheep_mood_lamp', 'strawberry_tart_stand', 'tea_tray_set', 'wood_lantern', 'yellow_flower_branch_vase']);
+  for (const id of tabletop) assert.ok(!ITEMS[id].surface && !ITEMS[id].mount, id);
+  const itemOf = (id) => ITEMS[id], room = homeRoom(1, 0);
+  const console3 = { itemId: 'wood_long_console', x: 0, z: -3.1, rot: 0 }; // 칸 -1.5..1.5 × -3.6..-2.6
+  assert.equal(surfaceUnder(ITEMS.sheep_mood_lamp, 0, -3.1, 0, [console3], itemOf).it.id, 'wood_long_console');
+  assert.equal(placedLayer(ITEMS.sheep_mood_lamp, 1, -3.1, 0, [console3], itemOf), 'top');
+  assert.equal(placedLayer(ITEMS.sheep_mood_lamp, 1.5, -3.1, 0, [console3], itemOf), 'floor'); // 반 칸 걸침 → 바닥
+  assert.equal(placedLayer(ITEMS.oak_barrel, 0, -3.1, 0, [console3], itemOf), 'floor'); // 소품이 아니면 못 올림
+  assert.equal(surfaceUnder(ITEMS.sheep_mood_lamp, 0, -3.1, 0, [{ ...console3, itemId: 'cream_sofa' }], itemOf), null); // 받침이 아님
+  // 서버와 같은 판정 (propertyDemo.placementError)
+  assert.equal(placementError('sheep_mood_lamp', 0, -3.1, 0, [console3], room), null);
+  assert.equal(placementError('reed_diffuser', 1, -3.1, 0, [console3, { itemId: 'sheep_mood_lamp', x: 0, z: -3.1, rot: 0 }], room), null);
+  assert.equal(placementError('reed_diffuser', 0, -3.1, 0, [console3, { itemId: 'sheep_mood_lamp', x: 0, z: -3.1, rot: 0 }], room), '다른 가구와 겹쳐요');
+  assert.equal(placementError('sheep_mood_lamp', 1.5, -3.1, 0, [console3], room), '다른 가구와 겹쳐요');
+  assert.equal(placementError('oak_barrel', 0, -3.1, 0, [console3], room), '다른 가구와 겹쳐요');
+  // 놓는 순서와 상관없음: 소품을 먼저 놓고 받침을 그 자리에 놓아도 됨 · 소품이 바닥에 있던 자리에 받침 아닌 가구는 안 됨
+  assert.equal(placementError('wood_long_console', 0, -3.1, 0, [{ itemId: 'sheep_mood_lamp', x: 0, z: -3.1, rot: 0 }], room), null);
+  assert.equal(placementError('cream_sofa', 0, -3.1, 0, [{ itemId: 'sheep_mood_lamp', x: 0, z: -3.1, rot: 0 }], room), '다른 가구와 겹쳐요');
+  // 예전 내 집 (반 칸 격자 · layoutError): 받침 위 소품 둘은 다른 칸 · 같은 칸이면 겹침
+  const c = { itemId: 'wood_long_console', x: 0, z: -3, rot: 0 }, lamp = { itemId: 'sheep_mood_lamp', x: -1, z: -3, rot: 0 };
+  assert.equal(layoutError([lamp, c, { itemId: 'tea_tray_set', x: 0, z: -3, rot: 0 }]), null);
+  assert.equal(layoutError([lamp, c, { ...lamp, itemId: 'tea_tray_set' }]), '다른 가구나 옷장·출입구와 겹쳐요.');
+  // 돌린 받침: 콘솔을 세로(rot 1)로 두면 칸도 세로 · 소품은 그 안이어야 함
+  const side = { itemId: 'wood_long_console', x: 0, z: 0, rot: 1 };
+  assert.equal(placedLayer(ITEMS.carrot_cake, 0, 1, 0, [side], itemOf), 'top');
+  assert.equal(placedLayer(ITEMS.carrot_cake, 1, 0, 0, [side], itemOf), 'floor');
 });

@@ -31,7 +31,7 @@
   ]},
   {"id": "catchball.bell.1", "topic": "bell", "replies": [
     {"text": "캐치볼 손님 받고 조금씩. 공책 살 만큼은 돼.", "emotion": "neutral"},
-    {"text": "음, 큰돈은 몰라. 그건 섬 관리소 일이야.", "emotion": "neutral"}
+    {"text": "음, 큰돈은 몰라. 그건 시청 일이야.", "emotion": "neutral"}
   ]},
   {"id": "catchball.lights.1", "topic": "lights", "replies": [
     {"text": "밤엔 돔 지붕에 불빛이 둥글게 비쳐. 그 곡선 보는 게 좋아.", "emotion": "happy"},

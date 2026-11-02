@@ -3,7 +3,7 @@
 <body style="margin:0">
 <script type="module">
 // 논현 가구 3D 모형 사진 (paint-furniture-pngs.mjs --models 가 부름): 정면에서 살짝 위로 · 옆에 실내 주민(키 1.7)을 세워 크기 비교
-//  앉는 가구는 앉은 주민도 하나 (seats · seatH 확인)
+//  앉는 가구는 앉은 주민도 하나 (seats · seatH 확인) · 올려놓는 소품은 테이블 위에
 import * as THREE from 'three';
 import CATALOG from '../../../shared/items.json' with { type: 'json' };
 import { makeFurniture } from '/src/game/furniture.js';
@@ -31,6 +31,12 @@ window.shoot = (id) => {
   cell.rotation.x = -Math.PI / 2; cell.position.y = 0.005; scene.add(cell);
   if (item.mount === 'wall') { const wall = new THREE.Mesh(new THREE.PlaneGeometry(6, CEILING_Y), new THREE.MeshLambertMaterial({ color: '#fff3d6' })); wall.position.set(0, CEILING_Y / 2, -d / 2); scene.add(wall); }
   const g = makeFurniture(item); scene.add(g);
+  // 올려놓는 소품: 높이 0.62 짜리 맨 테이블 위에 올려 찍음 (게임에서 받침 윗면에 올라간 모습 · 크기 비교)
+  if (item.tabletop) {
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.9), new THREE.MeshLambertMaterial({ color: '#d8c3a0' })); t.position.y = 0.6; scene.add(t);
+    for (const [dx, dz] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.58, 0.05), t.material); l.position.set(dx, 0.29, dz); scene.add(l); }
+    g.position.y = 0.62;
+  }
   const px = w / 2 + 0.55;
   const stand = person(px, 0.1); scene.add(stand.root);
   for (const s of seatsOf(item, 0, 0, 0).slice(0, 1)) {

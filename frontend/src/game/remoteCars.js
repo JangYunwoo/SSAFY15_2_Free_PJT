@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CAR_SCALE, DEFAULT_CAR_COLOR, makeWheel, DEFAULT_TEMPLATE } from './car.js';
 import { chassisOf, chassisTemplate, hubStyle, makeChassisBody } from './vehicleChassis.js';
+import { LICENSE_RENTAL_COLOR } from './licenseTest.js';
 import { loadGlb, toonify, fitBody, showTemplateWheels } from './myVehicle.js';
 import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, readAppView, wheelsOf } from './vehicleAppearance.js';
 import { applyWheelChoice, releaseWheelChoice } from './wheelChoice.js';
@@ -135,7 +136,7 @@ export class RemoteCar {
       this.seq = v.seq;
     }
     this.lastV = v ?? null;
-    if (this.drawn) return; // 그린 탈것을 띄운 동안은 기억만 (내리면 이 카드로)
+    if (this.drawn || this.rental) return; // 그린 탈것을 띄운 동안은 기억만 (내리면 이 카드로)
     this.render(v);
   }
 
@@ -160,6 +161,8 @@ export class RemoteCar {
   // 그린 탈것 dv { id, r } 또는 null(내림). 같은 id · revision 이면 그대로. 받는 동안 · 못 받으면 원래 차
   setDrawn(dv) {
     const want = typeof dv?.id === 'string' && Number.isFinite(dv?.r) ? dv : null;
+    this.lastDv = want;
+    if (this.rental) return; // 노란 연습차를 반납하면 이 탈것으로
     if ((want ? `${want.id}@${want.r}` : null) === (this.drawn?.key ?? null)) return;
     if (this.drawn) this.drawnModels.release(this.drawn.key);
     this.drawn = null;
@@ -172,6 +175,25 @@ export class RemoteCar {
       // 못 받음(주인이 그새 내림 · 네트워크): 원래 차로
       this.drawnModels.release(got.key); this.drawn = null; this.key = null; this.render(this.lastV);
     });
+  }
+
+  // 🚕 면허시험 노란 연습차 (주인 화면과 같은 경차 · 노란색). 반납하면 원래 탈것 · 차로
+  setRental(on) {
+    on = !!on;
+    if (on === !!this.rental) return;
+    this.rental = on;
+    if (on) {
+      if (this.drawn) { this.drawnModels.release(this.drawn.key); this.drawn = null; }
+      ++this.token; this.key = 'rental'; this.modelId = null; this.vehicleId = null; this.app = null; this.tpl = null;
+      this.swapBody(makeChassisBody('KEI', LICENSE_RENTAL_COLOR, { grade: 'COMMON' }));
+      const a = chassisTemplate('KEI', DEFAULT_TEMPLATE, 'COMMON').attachment;
+      this.setWheels(a.wheels, a.wheelRadius, a.hub);
+      showTemplateWheels(this.wheels, 'template');
+      return;
+    }
+    this.key = null;
+    if (this.lastDv) { const dv = this.lastDv; this.lastDv = null; this.setDrawn(dv); }
+    else this.render(this.lastV);
   }
 
   // 주인 화면과 같은 공통 섀시 (바퀴 자리 · 띄움 · 무게중심), 몸통 Mesh 는 캐시 model 과 공유

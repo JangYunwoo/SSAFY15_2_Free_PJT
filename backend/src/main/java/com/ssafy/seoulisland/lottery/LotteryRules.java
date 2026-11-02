@@ -18,7 +18,7 @@ import java.util.TreeSet;
  * 동글서울 로또 규칙 (v2). 숫자를 바꾸려면 여기와 V22 의 ck_lottery_ticket_numbers 를 같이 고친다.
  *
  * <ul>
- *   <li>1~20 중 서로 다른 4개를 고른다. 한 장 100냥, 한 회차에 한 사람 5장까지.</li>
+ *   <li>1~20 중 서로 다른 4개를 고른다. 한 장 500냥, 한 회차에 한 사람 5장까지.</li>
  *   <li>표를 산 사람이 있으면 1등이 꼭 나온다: 당첨 번호 = 팔린 표 중 seed 로 고른 한 장({@link #pickIndex})의 번호.</li>
  *   <li>1등(4개)은 표마다 {@link #FIRST_PRIZE}냥 — 판매금과 상관없이 은행이 낸다.</li>
  *   <li>2등(3개) 판매금의 25%, 3등(2개) 15% 를 같은 등수끼리 똑같이 나누고 1냥 아래는 버림.</li>
@@ -30,7 +30,7 @@ import java.util.TreeSet;
 public final class LotteryRules {
     public static final int PICK = 4;
     public static final int MAX_NUMBER = 20;
-    public static final long TICKET_PRICE = 100;
+    public static final long TICKET_PRICE = 500;
     public static final int MAX_TICKETS_PER_ROUND = 5;
     /** 1등 당첨금 (표마다, 은행이 낸다). */
     public static final long FIRST_PRIZE = 4000;

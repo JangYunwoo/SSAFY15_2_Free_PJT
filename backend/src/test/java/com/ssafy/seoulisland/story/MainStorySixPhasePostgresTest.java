@@ -587,7 +587,10 @@ class MainStorySixPhasePostgresTest {
 
         positions.put(playerId, 1, -10.5);
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("중랑장미공원");
-        positions.put(playerId, route.get(0).x() + 7, route.get(0).z()); // 원 안 어디든
+        // 큰 원 가장자리를 막 넘은 순간 (서버 위치가 조금 늦어도) 통과 · 여유보다 더 멀면 안 됨
+        positions.put(playerId, route.get(0).x() + route.get(0).radius() + StoryProgressionService.WALKING_EDGE_SLACK + 0.5, route.get(0).z());
+        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("중랑장미공원");
+        positions.put(playerId, route.get(0).x() + route.get(0).radius() + 2, route.get(0).z());
         positions.putDriving(playerId, true);
         assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("자동차에서 내린 뒤");
         positions.putDriving(playerId, false);
@@ -628,6 +631,22 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?", String.class, playerId))
                 .isEqualTo("GET_DRIVING_LICENSE");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=?", Integer.class, playerId)).isZero();
+    }
+
+    // Value: protects=1102 첫 차 버그 — 차고 그리기 저장(DRAWN_VEHICLE_SAVE, 200냥)도 냥을 낸 첫 차로 인정; fails_when=그린 탈것 저장이 첫 차 단계를 끝내지 못함; why_new=신고된 막힘; seam=none; no_claim=garage UI
+    @Test
+    void paidDrawnVehicleSaveAfterTheLicenseCountsAsTheFirstCar() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='RECEIVE_FIRST_VEHICLE' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,3,'GET_DRIVING_LICENSE',now()-interval '30 minutes')", playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RECEIVE_FIRST_VEHICLE");
+
+        UUID op = operation("DRAWN_VEHICLE_SAVE", "story-drawn-car");
+        jdbc.update("""
+                INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
+                VALUES (?,?,-200,0,'DRAWN_VEHICLE_SAVE',?,?)
+                """, UUID.randomUUID(), playerId, op, op);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_FIRST_RACE");
     }
 
     // Value: protects=1101 #11 #13 no free car — a paid car after the license, then one normal and one item race end chapter 3; fails_when=the dealer grants a free car, a pre-license purchase counts, or the race kinds are not distinguished; why_new=chapter 3 reorder; seam=none; no_claim=garage UI

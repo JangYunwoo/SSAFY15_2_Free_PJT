@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ui, useUi } from '../game/ui.js';
+import { riderShown, toggleRider } from '../game/riderVisibility.js';
 import { coffeeClock } from '../game/coffeeBuff.js';
 import { onCasinoWalletChanged } from '../api/casinoWalletEvents.js';
 import { casinoChipApi } from '../api/casinoChipApi.js';
@@ -77,8 +78,14 @@ function Joystick({ engine }) {
 function Speedo() {
   const driving = useUi((s) => s.driving);
   const speed = useUi((s) => s.speed);
+  useUi((s) => s.riderShown); // 사람 보이기 스위치가 바뀌면 다시 그림
   if (!driving) return null;
-  return <div id="speedo" className="pill" aria-live="off">🚗 <b>{speed || 0}</b> km/h <small>E 내리기 · Shift/⚡ 터보</small></div>;
+  const shown = riderShown();
+  return (
+    <div id="speedo" className="pill" aria-live="off">🚗 <b>{speed || 0}</b> km/h <small>E 내리기 · Shift/⚡ 터보</small>
+      <button type="button" className="btn small speedo-rider" aria-pressed={!shown} onClick={toggleRider}>{shown ? '🙈 사람 숨기기' : '🙂 사람 보이기'}</button>
+    </div>
+  );
 }
 
 // 남산 카페 커피 각성 남은 시간 (1초마다 바뀜 → 따로 구독)

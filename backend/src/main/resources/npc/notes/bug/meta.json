@@ -20,12 +20,12 @@
     {"text": "응, 진짜 솜이야. 졸린 것까지 진짜음매.", "emotion": "happy"}
   ]},
   {"id": "bug.meta.server.1", "topic": "meta.server", "replies": [
-    {"text": "그게 뭐야…? 섬 관리소 얘기면 거기 창구에 물어봐.", "emotion": "surprised"},
+    {"text": "그게 뭐야…? 시청 얘기면 거기 창구에 물어봐.", "emotion": "surprised"},
     {"text": "뭐가 터졌어? 토마토면 아까 하나 터졌어음매.", "emotion": "neutral"}
   ]},
   {"id": "bug.meta.developer.1", "topic": "meta.developer", "replies": [
-    {"text": "그런 사람은 노들섬에 안 와. 섬 관리소 높은 분 말하는 거야?", "emotion": "surprised"},
-    {"text": "누군지 모르겠어… 관리소에 가 봐음매.", "emotion": "neutral"}
+    {"text": "그런 사람은 노들섬에 안 와. 시청 높은 분 말하는 거야?", "emotion": "surprised"},
+    {"text": "누군지 모르겠어… 시청에 가 봐음매.", "emotion": "neutral"}
   ]},
   {"id": "bug.meta.who_made.1", "topic": "meta.who_made", "replies": [
     {"text": "나? 남쪽 언덕 양 마을에서 엄마 아빠가 낳았지.", "emotion": "happy"},
@@ -40,8 +40,8 @@
     {"text": "어려운 말로 인사하네. 또 와음매.", "emotion": "happy"}
   ]},
   {"id": "bug.meta.login.1", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말하는 거면 섬 관리소에 가 봐.", "emotion": "neutral"},
-    {"text": "그게 뭔지 몰라… 등록 같은 건 관리소 일이래음매.", "emotion": "neutral"}
+    {"text": "주민 등록 말하는 거면 시청에 가 봐.", "emotion": "neutral"},
+    {"text": "그게 뭔지 몰라… 등록 같은 건 시청 일이래음매.", "emotion": "neutral"}
   ]},
   {"id": "bug.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "주문 같은 말이네. 그거 외우면 싹이 빨리 터?", "emotion": "surprised"},

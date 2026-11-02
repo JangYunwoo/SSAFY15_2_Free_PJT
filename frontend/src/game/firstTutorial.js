@@ -16,6 +16,7 @@ import { makeTaxiBoat } from './watertaxi.js';
 import { fishingGear } from './worldSeaFishing.js';
 import { plotModel } from './farm.js';
 import { makeSeaFishModel } from './seaFishModel.js';
+import { buildCaughtFish, animateCaughtFish } from './caughtFishMesh.js';
 import { nearestSeaFishingShore, seaFishingSpot } from './seaFishingShore.js';
 import { FARM_ISLAND, FARM_SHOW_FIELD, FARM_SHOW_CAMERA } from './farmIsland.js';
 import { CAR_GAP } from './tramLine.js';
@@ -31,6 +32,7 @@ const ease = (k) => k * k * (3 - 2 * k);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const UP = new THREE.Vector3(0, 1, 0);
 // 사진 장면 대역 친구 둘 (하늘색 셔츠 · 분홍 셔츠)
 const FRIEND_LOOKS = [npcLook({ shirt: '#7ec8e3', pants: '#2f4b7c', hair: '#5b3a1e' }), npcLook({ shirt: '#f4a7c0', pants: '#4a4060', hair: '#1f1a17', skin: '#f6d2b3' })];
 
@@ -120,6 +122,7 @@ export class TutorialDirector {
     if (this.world.railway) this.world.railway.hidden = false; // 도착 장면이 끝나면 섬 열차를 다시 보임
     this.actor.root.scale.setScalar(PERSON); // 도착 장면에서 열차 안 크기로 줄였던 것
     this.cars = null; this.boat = null; this.rod = null; this.sparkles = null; this.handProp?.removeFromParent(); this.handProp = null;
+    this.fishLine = null; this.fishArm = null; this.fishPull = 0; this.splashFx = null; this.caught = false; this.fishProp = null; // 낚시 컷 (줄 · 팔 자세 · 물보라)
   }
   holdInHand(obj) { this.handProp?.removeFromParent(); this.handProp = obj; obj.position.set(0, -1.3 * this.actor.s, 0); this.actor.joints.handR.add(obj); }
 
@@ -254,6 +257,10 @@ export class TutorialDirector {
     this.holdInHand(gear.rod); this.rod = gear;
     const by = -0.42, bob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshToonMaterial({ color: '#ff5a4f' }));
     bob.position.set(spot.x + sea.dx * 3.2, by, spot.z + sea.dz * 3.2); this.props.add(bob); this.bobber = bob;
+    this.bobberHome = bob.position.clone();
+    // 하얀 낚싯줄: 1px 선은 거의 안 보여서 가는 원기둥을 낚싯대 끝 → 찌(물고기 입)까지 매 프레임 늘여 놓음
+    const line = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1, 6, 1, true), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+    this.props.add(line); this.fishLine = line;
     const gy = this.ground(spot.x, spot.z), px = -sea.dz, pz = sea.dx;
     this.actorAnim = { yaw: Math.atan2(sea.dx, sea.dz) };
     return {
@@ -261,11 +268,54 @@ export class TutorialDirector {
       p1: v3(spot.x + px * 2.7 - sea.dx * 1.0, gy + 1.5, spot.z + pz * 2.7 - sea.dz * 1.0), l1: v3(spot.x + sea.dx * 1.8, gy + 0.5, spot.z + sea.dz * 1.8),
     };
   }
+  // 낚시 한 컷 (4초): 기다림 → 입질(찌가 콕콕) → 챔질(낚싯대를 확 들어 올림) → 물고기가 포물선을 그리며 물 밖으로 → 줄 끝에 매달려 파닥
   tick_fish(u, t) {
-    if (this.bobber) this.bobber.position.y = -0.42 + Math.sin(t * 3) * 0.04 - (u > 0.6 ? Math.abs(Math.sin(t * 9)) * 0.06 : 0);
-    if (u > 0.7 && !this.caught) { this.caught = true; const fish = makeSeaFishModel('JACK_MACKEREL'); fish.scale.setScalar(0.5); fish.position.copy(this.bobber.position).setY(0.2); this.props.add(fish); this.fishProp = fish; }
-    if (this.fishProp) { this.fishProp.position.y = 0.2 + Math.sin(t * 6) * 0.05; this.fishProp.rotation.z = Math.sin(t * 12) * 0.4; }
-    this.actorAnim = { yaw: this.actor.root.rotation.y, armsUp: u > 0.75 };
+    const ease = (a, b) => { const k = clamp01((u - a) / (b - a)); return k * k * (3 - 2 * k); };
+    const bite = u > 0.42 && u < 0.6, pull = ease(0.58, 0.8);
+    // 오른팔: 낚싯대를 앞으로 비스듬히 든 자세(-0.9) → 입질에 살짝 떨림 → 챔질로 머리 위까지(-2.2) · 매단 뒤 살짝 내림(-1.9)
+    this.fishArm = -0.9 - (bite ? 0.15 + Math.sin(t * 26) * 0.06 : 0) - pull * 1.3 + ease(0.85, 1) * 0.3;
+    if (!this.rod || !this.bobber) return;
+    if (u < 0.6) {
+      // 찌: 물결에 둥실 · 입질 때 콕콕 잠김
+      this.bobber.position.copy(this.bobberHome);
+      this.bobber.position.y = this.bobberHome.y + Math.sin(t * 3) * 0.04 - (bite ? Math.abs(Math.sin(t * 11)) * 0.09 : 0);
+    } else if (!this.caught) {
+      this.caught = true; this.bobber.visible = false;
+      const fish = buildCaughtFish({ shape: 'stream', color: '#9fb0bd', lengthCm: 26 }); this.props.add(fish); this.fishProp = fish;
+      this.splash(this.bobberHome);
+    }
+    this.fishPull = pull;
+    this.actorAnim = { yaw: this.actor.root.rotation.y };
+  }
+  // 팔 자세를 정한 뒤(animate) 낚싯대 끝 기준으로 물고기 · 줄을 놓음 (먼저 놓으면 줄이 한 프레임 전 낚싯대 끝에 남음)
+  followRod(t) {
+    if (!this.rod || !this.bobber) return;
+    const tip = this.rod.tip.getWorldPosition(new THREE.Vector3());
+    let end = this.bobber.position;
+    if (this.fishProp) {
+      // 물 위 찌 자리 → 낚싯대 끝 아래 (줄 길이 0.75) 로 포물선 · 다 올라오면 줄 끝에서 흔들림
+      const k = this.fishPull || 0, hang = tip.clone(); hang.y -= 0.75;
+      this.fishProp.position.lerpVectors(this.bobberHome, hang, k);
+      this.fishProp.position.y += Math.sin(k * Math.PI) * 1.1;
+      if (k >= 1) { this.fishProp.position.x += Math.sin(t * 2.2) * 0.06; this.fishProp.position.z += Math.cos(t * 1.7) * 0.04; }
+      animateCaughtFish(this.fishProp, t * (k < 1 ? 2.2 : 1));
+      if (k < 1) this.fishProp.rotation.z += Math.sin(t * 20) * 0.35; // 끌려 나오며 파닥파닥
+      end = this.fishProp.position;
+    }
+    this.stretchLine(tip, end);
+  }
+  stretchLine(a, b) {
+    const L = this.fishLine; if (!L) return;
+    const d = new THREE.Vector3().subVectors(b, a), len = d.length();
+    L.position.copy(a).addScaledVector(d, 0.5);
+    L.scale.set(1, Math.max(0.001, len), 1);
+    L.quaternion.setFromUnitVectors(UP, d.normalize());
+  }
+  // 물고기가 나올 때 물보라 (흰 방울 몇 개가 튀었다 사라짐 — tick 에서 같이 움직임)
+  splash(at) {
+    const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true });
+    for (let i = 0; i < 8; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), m); d.userData.v = new THREE.Vector3(Math.cos(i * 0.8) * 0.9, 1.6 + (i % 3) * 0.35, Math.sin(i * 0.8) * 0.9); g.add(d); }
+    g.position.copy(at); g.userData.age = 0; this.props.add(g); this.splashFx = g;
   }
 
   shot_farm() {
@@ -491,6 +541,19 @@ export class TutorialDirector {
   }
   animate(dt, t) {
     if (this.actor.root.visible) this.actor.animate(dt, t, { yaw: this.actor.root.rotation.y, ...this.actorAnim });
+    // 낚시 컷: 낚싯대 든 오른팔은 컷 시간에 맞춘 자세로 (섬 낚시 worldSeaFishing 과 같은 관절 · 부드럽게 따라감)
+    if (this.fishArm != null && this.rod) {
+      const arm = this.actor.joints.armR;
+      this.armNow = this.armNow == null ? this.fishArm : this.armNow + (this.fishArm - this.armNow) * Math.min(1, dt * 14);
+      arm.rotation.x = this.armNow; arm.rotation.z = 0.05;
+      this.followRod(t);
+    } else this.armNow = null;
+    if (this.splashFx) {
+      const fx = this.splashFx; fx.userData.age += dt;
+      for (const d of fx.children) { d.position.addScaledVector(d.userData.v, dt); d.userData.v.y -= 6 * dt; }
+      fx.children[0].material.opacity = Math.max(0, 1 - fx.userData.age / 0.7);
+      if (fx.userData.age > 0.7) { fx.removeFromParent(); fx.traverse((o) => o.geometry?.dispose()); fx.children[0]?.material.dispose(); this.splashFx = null; }
+    }
     if (this.guide.root.visible) this.guide.animate(dt, t, { yaw: this.guide.root.rotation.y, fidget: !this.guideAnim.moving && !this.guideAnim.wave, ...this.guideAnim });
     (this.friends || []).forEach((av, i) => av.animate(dt, t, { yaw: av.root.rotation.y, ...(this.friendAnim?.[i] || { fidget: true }) }));
     if (this.bang.visible) { const g = this.guide.root.position; this.bang.position.set(g.x, g.y + 1.62 + Math.sin(t * 4) * 0.06, g.z); }

@@ -25,7 +25,7 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
 public class RouletteWheelService {
     static final int MAX_WAGER = Integer.MAX_VALUE / 20;
     private static final long INITIAL_BETTING_SECONDS = 15;
-    private static final long BETTING_SECONDS = 9;
+    private static final long BETTING_SECONDS = 15;
     private static final SecureRandom RANDOM = new SecureRandom();
     private final JdbcClient db;
     private final Island island;

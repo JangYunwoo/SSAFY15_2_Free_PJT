@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { GANGWON_ISLAND, HX, HZ, NX, NZ, SeoulMap, T, WK, onGangwonIsland } from '../src/game/seoulMap.js';
 import { isSeaFishingShore, isSeaFishingWater, nearestSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
-import { READY_TEXT, WorldSeaFishing, fishingTurnInput, fishingKeyEAction, waitAfterServerBite } from '../src/game/worldSeaFishing.js';
+import { READY_TEXT, WorldSeaFishing, fishingTurnInput, waitAfterServerBite } from '../src/game/worldSeaFishing.js';
 import { armBite, createBite } from '../src/game/fishingBite.js';
 import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
 
@@ -204,14 +204,6 @@ test('pressing before the real bite scares the fish away', () => {
   assert.match(messages.at(-1), /달아났어요/);
 });
 
-test('E pulls while the bobber is in the water and ends fishing otherwise', () => {
-  assert.equal(fishingKeyEAction('wait'), 'tap');
-  assert.equal(fishingKeyEAction('bite'), 'tap');
-  assert.equal(fishingKeyEAction('ready'), 'end');
-  assert.equal(fishingKeyEAction('fly'), 'ignore');
-  assert.equal(fishingKeyEAction('claim'), 'ignore');
-});
-
 test('missing the mash window lets the fish escape', () => {
   const { fishing, messages } = hookingFishing();
   fishing.update(1.05, 0);
@@ -240,8 +232,8 @@ test('species and length stay hidden until the mash lands the fish, and the mash
   assert.match(messages.at(-1), /참돔 40cm 낚았다/);
 });
 
-// Value: protects=낚은 물고기 · 카드가 저절로 사라지지 않고 Space · E · 클릭으로만 내려놓임; fails_when=카드가 시간이 지나면 닫히거나 내려놓는 누름으로 바로 던짐; why_new=내려놓기 신규; seam=engine 이 Space/클릭은 press, E 는 fishingKeyEAction 으로 보냄; no_claim=3D 물고기 모양
-test('a landed fish and its card stay until Space, E or click puts them down, and that press never casts', async () => {
+// Value: protects=낚은 물고기 · 카드가 저절로 사라지지 않고 Space · 클릭으로만 내려놓임; fails_when=카드가 시간이 지나면 닫히거나 내려놓는 누름으로 바로 던짐; why_new=내려놓기 신규; seam=engine 이 Space/클릭은 press, E 는 언제나 낚시 그만하기; no_claim=3D 물고기 모양
+test('a landed fish and its card stay until Space or click puts them down, and that press never casts', async () => {
   const { fishing, messages } = hookingFishing({ onCatch: async () => ({ name: '참돔', lengthCm: 40, color: '#d67768', grade: 'A' }) });
   fishing.scene = new THREE.Scene();
   fishing.cardEl = { hidden: true, innerHTML: '' };
@@ -253,7 +245,7 @@ test('a landed fish and its card stay until Space, E or click puts them down, an
   assert.equal(fishing.phase, 'caught');
   assert.equal(fishing.holding, true);
   assert.equal(fishing.cardEl.hidden, false);
-  assert.match(fishing.cardEl.innerHTML, /Space · E · 클릭으로 내려놓기/);
+  assert.match(fishing.cardEl.innerHTML, /Space · 클릭으로 내려놓기 · E 낚시 그만하기/);
   assert.ok(fishing.heldFish && fishing.heldFish.parent === fishing.scene, 'the fish hangs in the scene');
   assert.equal(fishing.bobber.visible, false, 'the fish replaces the bobber on the line');
 
@@ -263,7 +255,6 @@ test('a landed fish and its card stay until Space, E or click puts them down, an
   for (let i = 0; i < 100; i++) fishing.update(0.1, i * 0.1); // 10초가 지나도 그대로
   assert.equal(fishing.phase, 'caught');
   assert.equal(fishing.cardEl.hidden, false);
-  assert.equal(fishingKeyEAction(fishing.phase, fishing.holding), 'dismiss');
 
   fishing.press();
   assert.equal(fishing.phase, 'ready', 'Space or click puts the fish down');
@@ -280,14 +271,12 @@ test('a landed fish and its card stay until Space, E or click puts them down, an
   assert.equal(fishing.phase, 'charge', 'a fresh press charges the next cast');
 });
 
-test('E puts a landed fish down, while failure messages still clear by themselves', () => {
+test('dismiss puts a landed fish down, while failure messages still clear by themselves', () => {
   const { fishing } = hookingFishing();
   fishing.phase = 'caught'; fishing.holding = true; fishing.dismissT = 0;
-  assert.equal(fishingKeyEAction('caught', true), 'dismiss');
   assert.equal(fishing.dismiss(), true);
   assert.equal(fishing.phase, 'ready');
   assert.equal(fishing.dismiss(), false, 'nothing to put down any more');
-  assert.equal(fishingKeyEAction('caught', false), 'ignore', 'E does not skip a failure message');
 
   fishing.phase = 'wait'; fishing.run = armBite(createBite(), 1, { presses: 3, windowMs: 2000 }, () => 0.5);
   fishing.tap(); // 너무 일찍 → 실패

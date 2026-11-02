@@ -45,7 +45,7 @@
   ]},
   {"id": "stairs.bell.1", "topic": "bell", "replies": [
     {"text": "계단 안내하고 받아요. 목표를 정하고 모으면 금방 모여요!", "emotion": "neutral"},
-    {"text": "미니 놀이 하나씩 해서 모아 봐요. 큰돈 얘기는 관리소에 물어보세요.", "emotion": "neutral"}
+    {"text": "미니 놀이 하나씩 해서 모아 봐요. 큰돈 얘기는 시청에 물어보세요.", "emotion": "neutral"}
   ]},
   {"id": "stairs.lights.1", "topic": "lights", "replies": [
     {"text": "밤에 63빌딩은 금빛으로 빛나요. 강 건너에서 보면 더 예뻐요!", "emotion": "happy"},

@@ -78,6 +78,11 @@ public class StoryProgressionService {
             new WalkingCheckpoint("WALKING_WORLDCUP", -47, -32, 8, "서울월드컵경기장 · 은평 체크포인트까지 직접 달려가 주세요.", "worldcup"),
             new WalkingCheckpoint("WALKING_NORTH_GREEN", 1, -48, 8, "강북 남쪽 녹지(경복궁 북쪽 잔디) 체크포인트까지 직접 달려가 주세요.", "gyeongbok"),
             new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 57.6, -86.3, 6, "부릉부릉 자동차 매장 길음점 결승점까지 직접 달려가 주세요.", "car-dealer"));
+    /**
+     * 두 발 레이스 원 가장자리 여유: 프런트는 노란 큰 원(반경 r)에 발이 닿는 순간 체크인을 부르는데
+     * 서버 위치는 0.1초 단위로 늦게 오므로, 원에 막 들어온 순간도 통과로 보도록 서버만 조금 넓게 본다.
+     */
+    static final double WALKING_EDGE_SLACK = 3;
     /** 예전 · 지금 두 발 레이스 체크포인트 코드 (다시 시작할 때 지우는 대상) */
     static final List<String> WALKING_CODES = List.of("WALKING_START", "WALKING_WORLDCUP", "WALKING_EUNPYEONG", "WALKING_GYEONGBOK",
             "WALKING_GYEONGDONG", "WALKING_ROSEPARK", "WALKING_GWANGJIN", "WALKING_SEONGSU", "WALKING_YONGSAN", "WALKING_MAPO",
@@ -432,7 +437,7 @@ public class StoryProgressionService {
                 resetWalkingChallenge(playerId);
                 return;
             }
-            requireNear(playerId, checkpoint.x(), checkpoint.z(), checkpoint.radius(), checkpoint.message());
+            requireNear(playerId, checkpoint.x(), checkpoint.z(), checkpoint.radius() + WALKING_EDGE_SLACK, checkpoint.message());
             if ("COMPLETE_WALKING_CHALLENGE".equals(checkpoint.code())) {
                 completeStep(playerId, 3, checkpoint.code(), Map.of("finish", checkpoint.place()));
                 setStepIf(playerId, 3, "WALKING_CHALLENGE", "GET_DRIVING_LICENSE");
@@ -595,7 +600,7 @@ public class StoryProgressionService {
                 setStepIf(playerId, 2, "TRY_FISHING", "TRY_FARMING");
                 p = progress(playerId);
             }
-            if ("TRY_FARMING".equals(p.step()) && performedOperation(playerId, "FARM_WATER", stepCompletedAt(playerId, "TRY_FISHING", since))) {
+            if ("TRY_FARMING".equals(p.step()) && farmWatered(playerId, stepCompletedAt(playerId, "TRY_FISHING", since))) {
                 boolean priorHarvest = harvestedCrop(playerId, stepCompletedAt(playerId, "TRY_FISHING", since));
                 completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "planted_and_watered", "priorHarvest", priorHarvest));
                 setStepIf(playerId, 2, "TRY_FARMING", "FARM_HARVEST");
@@ -993,6 +998,23 @@ public class StoryProgressionService {
             SELECT EXISTS(SELECT 1 FROM business_operations
              WHERE actor_player_id=? AND operation_type=? AND status='COMMITTED' AND created_at>=?)
             """).params(id, operationType, Timestamp.from(since)).query(Boolean.class).single(); }
+    /**
+     * 4/4 농사 '심고 물 주기' 완료: 이 단계에서 물을 줬거나, 지금 내 텃밭에 물을 줘서 자라는 칸이 있다.
+     * 낚시를 끝내기 전에 미리 심고 물을 준 계정(검토 모드로 건너뛴 계정 포함)도 텃밭에 왔을 때 막히지 않게 지금 상태도 본다.
+     * 임무 카드의 농사 체크리스트(MainStoryService.farmingStep)도 같은 기준을 쓴다.
+     */
+    public boolean farmWatered(UUID id, Instant since) {
+        return performedOperation(id, "FARM_WATER", since) || db.sql("""
+                SELECT EXISTS(SELECT 1 FROM farm_plots fp JOIN owned_assets oa ON oa.id=fp.property_asset_id
+                  JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
+                 WHERE oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE' AND fp.crop_code IS NOT NULL
+                   AND (fp.stage>0 OR fp.stage_ready_at IS NOT NULL))
+                """).param(id).query(Boolean.class).single();
+    }
+    /** 농사 체크리스트용: 낚시를 끝낸 뒤(없으면 장 시작 뒤) 물을 줬는가 */
+    public boolean farmWateredThisStep(UUID id, Instant chapterStartedAt) {
+        return farmWatered(id, stepCompletedAt(id, "TRY_FISHING", phaseStartedAt(id, 1, chapterStartedAt)));
+    }
     private boolean harvestedCrop(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM item_transactions
              WHERE player_id=? AND reason_type='FARM_HARVEST' AND quantity_delta>0 AND created_at>=?)

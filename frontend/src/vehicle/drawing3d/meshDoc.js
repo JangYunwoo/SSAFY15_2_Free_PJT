@@ -80,7 +80,8 @@ export function toMeshDoc(model) {
 }
 
 /** 꾸미기 모양 탭 값 { thickness, wheels } — 저장된 탈것 고치기에 같이 보냄 (서버 DrawnVehicleRules.withShape) */
-export const shapeOf = (model) => ({ thickness: thicknessOf(model.thickness), wheels: model.wheels === true });
+// noWheels: 옆모습 몸의 바퀴 빼기 (옆모습은 원래 늘 바퀴가 있어서 따로 둔다 · 뺄 때만 적음, 1102)
+export const shapeOf = (model) => ({ thickness: thicknessOf(model.thickness), wheels: model.wheels === true, ...(model.view === 'side' && model.noWheels === true ? { noWheels: true } : {}) });
 
 /** 저장 문서 검사 (서버와 같은 한도). 오류 목록 */
 export function checkMeshDoc(d) {
@@ -109,10 +110,12 @@ function checkShape(d, at) {
       // 두께 · 바퀴: 없으면 예전 저장본 (1 · 숨김)
       if (d.thickness != null && !(typeof d.thickness === 'number' && d.thickness >= THICKNESS.min && d.thickness <= THICKNESS.max)) e.push('thickness');
       if (d.wheels != null && typeof d.wheels !== 'boolean') e.push('wheels');
+      if (d.noWheels != null && typeof d.noWheels !== 'boolean') e.push('noWheels');
     } else if (d.kind === 'chassis') {
       if (!CAR_BODIES.includes(d.chassisClass)) e.push('chassisClass');
       if (d.thickness != null) e.push('thickness');
       if (d.wheels != null) e.push('wheels');
+      if (d.noWheels != null) e.push('noWheels');
     }
     else e.push('kind');
   }
@@ -145,7 +148,7 @@ export function fromMeshDoc(d) {
 function buildOptions(d) {
   if (d?.version !== INFLATE_VERSION) return { kind: 'extrude', view: 'side' };
   return d.kind === 'chassis' ? { kind: 'chassis', category: 'car', view: d.view, chassisClass: d.chassisClass }
-    : { kind: 'inflate', view: d.view, puff: d.puff, thickness: thicknessOf(d.thickness), wheels: d.wheels === true };
+    : { kind: 'inflate', view: d.view, puff: d.puff, thickness: thicknessOf(d.thickness), wheels: d.wheels === true, noWheels: d.noWheels === true };
 }
 
 /**

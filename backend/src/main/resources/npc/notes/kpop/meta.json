@@ -20,12 +20,12 @@
     {"text": "손 잡아 볼래요? 연습하느라 굳은살도 있어요.", "emotion": "happy"}
   ]},
   {"id": "kpop.meta.server.1", "topic": "meta.server", "replies": [
-    {"text": "그게 뭐예요? 관리소 얘기면 거기 물어보는 게 좋겠어요.", "emotion": "surprised"},
+    {"text": "그게 뭐예요? 시청 얘기면 거기 물어보는 게 좋겠어요.", "emotion": "surprised"},
     {"text": "터졌다고요? 우리 무대 스피커는 멀쩡한데요.", "emotion": "neutral"}
   ]},
   {"id": "kpop.meta.developer.1", "topic": "meta.developer", "replies": [
-    {"text": "그런 분은 몰라요. 섬 관리소 높은 분 말하는 거예요?", "emotion": "surprised"},
-    {"text": "누군지 모르겠어요. 관리소에 가서 물어볼래요?", "emotion": "neutral"}
+    {"text": "그런 분은 몰라요. 시청 높은 분 말하는 거예요?", "emotion": "surprised"},
+    {"text": "누군지 모르겠어요. 시청에 가서 물어볼래요?", "emotion": "neutral"}
   ]},
   {"id": "kpop.meta.who_made.1", "topic": "meta.who_made", "replies": [
     {"text": "강동 골목 떡집에서 태어났어요. 엄마 아빠가 만든 거죠!", "emotion": "happy"},
@@ -40,8 +40,8 @@
     {"text": "가요? 잘 가요, 오늘 고마웠어요!", "emotion": "happy"}
   ]},
   {"id": "kpop.meta.login.1", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말하는 거면 섬 관리소에 가 보세요!", "emotion": "neutral"},
-    {"text": "그건 잘 몰라요. 관리소에서 친절하게 알려 줄 거예요.", "emotion": "neutral"}
+    {"text": "주민 등록 말하는 거면 시청에 가 보세요!", "emotion": "neutral"},
+    {"text": "그건 잘 몰라요. 시청에서 친절하게 알려 줄 거예요.", "emotion": "neutral"}
   ]},
   {"id": "kpop.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문이에요? 외우면 동작이 저절로 돼요?", "emotion": "surprised"},

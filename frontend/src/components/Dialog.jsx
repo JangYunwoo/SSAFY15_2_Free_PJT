@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { MODE_DOT, AI_NOTICE } from '../game/npcButtons.js';
+import { PLAY_CHOICES, choiceKey } from '../game/npcResidents.js';
 
-// 원래 동글서울 말풍선 + 이름표, 미니게임 주민은 마지막에 "할래? / 다음에" 고르기 (퀘스트는 choices 로 문구를 바꿈)
-// 주민이 된 미니게임 주인은 [할래! · 이야기하기 · 다음에] (keys 로 무엇을 골랐는지 알림, 설계 npc-life-companion 8단계)
+// 원래 동글서울 말풍선 + 이름표, 미니게임 주인은 마지막에 김싸피 대답 목록과 같은 판으로 [나도 해볼래! · 다음에 할래] (퀘스트 · 가게는 choices 로 문구를 바꿈)
 // LLM NPC(talk)는 마지막 줄에서 입력칸이 열려 아무 말이나 걸 수 있음 (Enter 보내기 · Esc 닫기)
 // 🎤 를 누르면 말로 걸기 (다시 누르면 보냄) · 🔊 는 NPC 목소리 켜고 끄기
 // LLM NPC 행동은 버튼뿐 (말로는 안 움직임): 대답 위에 뜨는 제안 버튼 + 입력칸 위 늘 있는 버튼 줄 (▸ 는 목록을 펼침)
@@ -41,14 +41,7 @@ export default function Dialog({ engine, dialog }) {
           {dialog.progress.season && <span className="game-progress-season">{dialog.progress.season}</span>}
         </div>
       )}
-      {dialog.ask && (
-        <div id="dialogChoice">
-          {(dialog.choices || ['할래!', '다음에']).map((t, i) => (
-            <button key={t} type="button" className={`choice${dialog.pick === i ? ' on' : ''}`}
-              onMouseEnter={() => engine.pickChoice(i)} onClick={() => engine.choose(dialog.keys ? dialog.keys[i] : i ? 'no' : 'yes')}>{t}</button>
-          ))}
-        </div>
-      )}
+      {dialog.ask && <ChoiceMenu engine={engine} dialog={dialog} />}
       {dialog.npc?.suggest.length > 0 && (
         <div id="dialogChoice" className="trip-choice">
           {dialog.npc.suggest.map((b) => (
@@ -65,6 +58,22 @@ export default function Dialog({ engine, dialog }) {
         </div>
       )}
       {dialog.talk && <TalkInput engine={engine} dialog={dialog} />}
+    </div>
+  );
+}
+
+// 주민 · 미니게임 주인 고르기 (김싸피 대답 목록과 같은 모양 · 말풍선 오른쪽 위 판 하나에 ▶ 목록)
+//  미니게임 입구는 [나도 해볼래! · 다음에 할래] · 퀘스트 · 가게는 choices 문구 그대로 · 고른 칸은 엔진(dialog.pick, ← → ↑ ↓ · 숫자 · Esc)이 정함
+function ChoiceMenu({ engine, dialog }) {
+  const labels = dialog.choices || PLAY_CHOICES;
+  return (
+    <div className="dialog-answers" role="group" aria-label="고르기">
+      {labels.map((t, i) => (
+        <button key={t} type="button" className={`dialog-answer${dialog.pick === i ? ' on' : ''}`} aria-current={dialog.pick === i || undefined}
+          onMouseEnter={() => engine.pickChoice(i)} onClick={() => engine.choose(choiceKey(dialog.keys, i))}>
+          <span>{t}</span>
+        </button>
+      ))}
     </div>
   );
 }

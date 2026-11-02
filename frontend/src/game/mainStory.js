@@ -16,7 +16,7 @@ const COPY = {
   ARRIVE_GWANGHWAMUN: '오랜만이야! 고향에서 같이 놀던 김싸피야. 내가 먼저 동글서울에 자리 잡았어. 이제부터 네 서울 생활을 도와줄게.',
   REUNION_TALK: '야, 우리 진짜 오랜만이잖아! 옛날 이야기 좀 하고 가자 ㅋㅋ',
   TOUR_GWANGHWAMUN: '우선 나랑 경복궁을 시계방향으로 한 바퀴 걸어 보자. 광화문 왼쪽에서 출발해 담장 바로 바깥 잔디를 따라 서쪽 → 북쪽 → 동쪽 담을 돌고 광화문 오른쪽으로 오면 돼. 바닥의 반짝이는 화살표를 따라가!',
-  OPEN_MAP: '이제 큰 지도를 열어 봐. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼. 가 보지 않은 곳은 회색이고 직접 방문하면 선명하게 열려. 레미 위치를 찍어 줄 테니 강조된 「여기로 길 안내」를 눌러 봐.',
+  OPEN_MAP: '이제 큰 지도를 열어 봐. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼. 가 보지 않은 곳은 회색이고 직접 방문하면 선명하게 열려.',
   WALK_TO_HONGDAE: '레미가 있는 홍대로 걸어가자! 바닥의 반짝이는 화살표를 따라 서쪽으로 쭉 가면 돼. 지하철은 다음 장에서 같이 타 보자.',
   EXPLORE_HONGDAE: '홍대 도착! 레미를 만나기 전에 홍대 거리를 둘러보자. 홍대 놀이터 · 인형뽑기 가게 · 홍대입구역 출구, 바닥의 노란 원 세 곳에 들러 봐.',
   TALK_TO_LOCAL: '홍대 구경 끝! 이제 홍대 코인노래방 레미에게 인사하자.',
@@ -80,6 +80,28 @@ export function farmingChecklist(snapshot) {
   if (!guide) return [];
   return FARMING_STEPS.filter(([, number]) => number != null)
     .map(([code, number, label], i) => ({ code: `FARM_${code}`, number, label, done: i < guide.index, active: i === guide.index }));
+}
+
+/**
+ * 방금 끝낸 미션 (임무 카드 위 '미션 완료!' 연출). 같은 주인의 이전 스냅숏과 비교한다 (setOwner 가 스냅숏을 비우므로 첫 조회는 연출 없음).
+ *  - 메인 단계가 다음으로 넘어가고 이전 단계가 완료 기록에 있으면 → { title: 끝낸 단계, next: 다음 단계 }
+ *  - 4/4 농사 세부 순서가 앞으로 가면 → { title: 끝낸 칸 문구, next: 다음 칸 문구, sub: true }
+ *  장이 끝나 축하 창(celebration)이 뜨는 때는 그 창이 맡으므로 띄우지 않는다.
+ */
+export function stepDoneOf(prev, next) {
+  if (!prev || !next || prev.status !== 'ACTIVE' || pendingCompletion(next)) return null;
+  if (prev.currentStep !== next.currentStep) {
+    const finished = next.completedSteps?.some((item) => item.stepCode === prev.currentStep);
+    if (!finished || !STEP_META[prev.currentStep]) return null;
+    return { title: STEP_META[prev.currentStep][0], next: next.status === 'COMPLETED' ? null : STEP_META[next.currentStep]?.[0] || null };
+  }
+  if (next.currentStep === 'TRY_FARMING') {
+    const from = FARMING_STEPS.findIndex(([code]) => code === prev.farmingStep);
+    const to = FARMING_STEPS.findIndex(([code]) => code === next.farmingStep);
+    if (from < 0 || to <= from) return null;
+    return { title: FARMING_STEPS[to - 1][2], next: FARMING_STEPS[to][1] != null ? FARMING_STEPS[to][2] : null, sub: true };
+  }
+  return null;
 }
 
 /** 끝낸 칸 번호를 묶은 칩 문구: [1,2,3,5] → "1~3, 5" (끝낸 칸이 없으면 '') */
@@ -177,7 +199,7 @@ const CHAPTER_TASKS = {
 const PHASE_COMPLETION = {
   1: {
     title: '1단계 · 서울 상경 완료!',
-    phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ 새 동네까지 직접 찾아냈네!', '자동이동이 해금됐어! 지도에서 목적지를 고르면 바로 이동할 수 있어.', '이거 정착 지원금이야. 내가 섬 관리소에 말해 놨어.', '이제 돈 벌어야지? 왕십리 농부의마켓 청과상 보리가 일손 구한대! 이번엔 2호선 타고 가 보자.'],
+    phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ 새 동네까지 직접 찾아냈네!', '자동이동이 해금됐어! 지도에서 목적지를 고르면 바로 이동할 수 있어.', '이거 정착 지원금이야. 내가 시청에 말해 놨어.', '이제 돈 벌어야지? 왕십리 농부의마켓 청과상 보리가 일손 구한대! 이번엔 2호선 타고 가 보자.'],
     next: '2단계 · 먹고살기',
     nextDescription: '배달 → 미니게임 → 낚시 → 농사를 하나씩 체험하고 실제로 냥을 벌어 보자.',
     unlocks: ['자동이동 · 지도 목적지로 바로 이동', '생활·채집', '주거·꾸미기', '창작·AI 제작'],
@@ -253,14 +275,19 @@ export class MainStory {
   setOwner(owner) {
     if (owner === this.owner) return;
     this.generation += 1; this.requestVersion += 1;
-    this.owner = owner; this.snapshot = null; this.flight = null; this.fishCaught = false; this.nick = null; this.emit();
+    this.owner = owner; this.snapshot = null; this.stepDone = null; this.flight = null; this.fishCaught = false; this.nick = null; this.emit();
   }
   adopt(snapshot) {
+    const done = stepDoneOf(this.snapshot, snapshot);
     const knownCoins = new Set(this.snapshot?.claimedRewards?.filter((reward) => reward.type === 'COIN').map((reward) => reward.code) || []);
+    // 단계를 끝내며 바로 받은 냥 (완료 카드의 +N냥 · 냥 날아가기). 메일로 오는 지원금은 메일에서 받을 때 따로
+    const coins = (snapshot?.claimedRewards || []).filter((reward) => reward.type === 'COIN' && !knownCoins.has(reward.code))
+      .reduce((sum, reward) => sum + (Number(reward.amount) || 0), 0);
+    if (done) this.stepDone = { ...done, coins, key: (this.stepDoneSeq = (this.stepDoneSeq || 0) + 1) };
     const receivedCoin = snapshot?.claimedRewards?.some((reward) => reward.type === 'COIN' && !knownCoins.has(reward.code));
     if (receivedCoin) this.walletRefreshVersion += 1;
     if (snapshot?.currentStep !== 'TRY_FISHING') this.fishCaught = false;
-    this.snapshot = snapshot ? { ...snapshot, celebration: pendingCompletion(snapshot), walletRefreshVersion: this.walletRefreshVersion } : snapshot;
+    this.snapshot = snapshot ? { ...snapshot, celebration: pendingCompletion(snapshot), walletRefreshVersion: this.walletRefreshVersion, stepDone: this.stepDone || null } : snapshot;
     this.emit(); return this.snapshot;
   }
   async acknowledgeCompletion() {

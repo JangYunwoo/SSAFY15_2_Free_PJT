@@ -20,12 +20,12 @@
     {"text": "진짜 피융 맞아. 공책 열한 권이 증거야.", "emotion": "happy"}
   ]},
   {"id": "catchball.meta.server.1", "topic": "meta.server", "replies": [
-    {"text": "그게 뭐야? 관리소 얘기면 거기 물어봐.", "emotion": "surprised"},
+    {"text": "그게 뭐야? 시청 얘기면 거기 물어봐.", "emotion": "surprised"},
     {"text": "터졌다고? 내 공은 멀쩡한데.", "emotion": "neutral"}
   ]},
   {"id": "catchball.meta.developer.1", "topic": "meta.developer", "replies": [
-    {"text": "그런 사람은 몰라. 섬 관리소 높은 분 말하는 거야?", "emotion": "surprised"},
-    {"text": "음, 누군지 모르겠어. 관리소에 가 봐.", "emotion": "neutral"}
+    {"text": "그런 사람은 몰라. 시청 높은 분 말하는 거야?", "emotion": "surprised"},
+    {"text": "음, 누군지 모르겠어. 시청에 가 봐.", "emotion": "neutral"}
   ]},
   {"id": "catchball.meta.who_made.1", "topic": "meta.who_made", "replies": [
     {"text": "개화산 숲에서 태어났어. 쌍둥이 누나랑 같이.", "emotion": "neutral"},
@@ -40,8 +40,8 @@
     {"text": "어려운 말로 작별하네. 또 와.", "emotion": "neutral"}
   ]},
   {"id": "catchball.meta.login.1", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말하는 거면 섬 관리소에 가 봐.", "emotion": "neutral"},
-    {"text": "음, 그런 건 몰라. 관리소 일이야.", "emotion": "neutral"}
+    {"text": "주민 등록 말하는 거면 시청에 가 봐.", "emotion": "neutral"},
+    {"text": "음, 그런 건 몰라. 시청 일이야.", "emotion": "neutral"}
   ]},
   {"id": "catchball.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문이야? 그거 외우면 공이 안 튀어?", "emotion": "surprised"},

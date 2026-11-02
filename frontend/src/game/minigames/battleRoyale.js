@@ -22,7 +22,7 @@ import {BATTLE_OBSTACLES} from './battleObstacles.js';
 import {createBattleDaylight} from './battleLighting.js';
 import {loadBattleControls,saveBattleControls,battleLook,battleRadiansPerCount,battleAction,battleMoveInput,battleKeyLabel,battleAimState} from './battleControls.js';
 import {openBattleSettings} from './battleSettings.js';
-import {BattlePointerLock,lockedBattleMotion} from './battlePointerLock.js';
+import {BattlePointerLock,lockedBattleMotion,chordedBattleButton} from './battlePointerLock.js';
 import {battleObserverPresentation,battleObserverSubject} from './battleObserver.js';
 import {audioCaption} from './battleSpatialAudio.js';
 import {BattleViewmodel} from './battleViewmodel.js';
@@ -580,6 +580,8 @@ export class BattleRoyaleGame extends SurvivalGame {
     if(action==='shoulder'){this.shoulder=-(this.shoulder||1);this.hudPaintAt=0;this.paintHud();}
   }
   pointer(e) {
+    const chord=chordedBattleButton(e);
+    if(chord){if(chord.button===2){if(chord.down)this.secondaryDown(e);else this.pointerUp(e);}else if(chord.down)this.pointerDown(e);else this.pointerUp(e);return;}
     if(!this.firstPerson||!this.me?.alive||this.localMenu||this.settingsDialog?.open)return;
     const motion=lockedBattleMotion(e,this.lookControl.locked);if(!motion)return;
     const lookControls=this.training?.isAimCoach?this.training.coach.controls:this.controls;

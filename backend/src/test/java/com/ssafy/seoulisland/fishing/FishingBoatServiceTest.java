@@ -99,90 +99,55 @@ class FishingBoatServiceTest {
     }
 
     @Test
-    void anchored_boat_cast_uses_the_trip_zone_and_access_and_spends_bait() {
-        PlayerPrincipal me = player(500, 100_000);
-        boats.start(me, "t-" + UUID.randomUUID(), new StartRequest("OFFSHORE_BOAT", "JEJU_REEF"));
+    void anyone_on_an_anchored_boat_fishes_without_a_ticket() {
+        PlayerPrincipal me = player(0, 0);
         aboard(me, 0.1, null);
-        UUID id = cast(me, "sea");
-        var row = db.queryForMap("SELECT zone_code,access,trip_id FROM sea_fish_catches WHERE id=?", id);
-        assertThat(row.get("zone_code")).isEqualTo("JEJU_REEF");
-        assertThat(row.get("access")).isEqualTo("OFFSHORE_BOAT");
-        assertThat(row.get("trip_id")).isNotNull();
-        assertThat(db.queryForObject("SELECT bait_left FROM fishing_boat_trips WHERE player_id=?", Integer.class, me.playerId()))
-                .isEqualTo(FishingBoatService.BAIT_PER_TRIP - 1);
+        UUID sea = cast(me, "sea");
+        var row = db.queryForMap("SELECT zone_code,access,trip_id FROM sea_fish_catches WHERE id=?", sea);
+        assertThat(FishingBoatService.SEA_ZONES).contains((String) row.get("zone_code"));
+        assertThat(row.get("access")).isIn("COASTAL_BOAT", "OFFSHORE_BOAT");
+        assertThat(row.get("trip_id")).isNull();
+        assertThat(coins(me)).isZero();
+
+        PlayerPrincipal river = player(0, 0);
+        aboard(river, 0, null);
+        UUID han = cast(river, "han");
+        var hanRow = db.queryForMap("SELECT zone_code,access FROM sea_fish_catches WHERE id=?", han);
+        assertThat(hanRow.get("zone_code")).isEqualTo("HAN_RIVER");
+        assertThat(hanRow.get("access")).isEqualTo("COASTAL_BOAT");
     }
 
     @Test
-    void moving_boat_no_trip_wrong_water_and_flag_off_are_rejected() {
-        PlayerPrincipal me = player(500, 100_000);
-        aboard(me, 0, null);
-        assertThatThrownBy(() -> cast(me, "sea")).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_BOAT_NO_TRIP");
-        boats.start(me, "t-" + UUID.randomUUID(), new StartRequest("FISHING_BOAT", "EAST_COAST"));
+    void moving_boat_and_flag_off_are_rejected() {
+        PlayerPrincipal me = player(0, 0);
         aboard(me, 2.5, null);
         assertThatThrownBy(() -> cast(me, "sea")).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_BOAT_MOVING");
         aboard(me, 0, null);
-        // 신고 "배타고 나가서도 낚시 안되네": 바다 출항권으로 한강에서 던지면 어디로 가야 하는지 알려 준다
-        assertThatThrownBy(() -> cast(me, "han")).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_ACCESS_DENIED")
-                .hasMessageContaining("낚싯배 출항권은 바다에서 낚시해요").hasMessageContaining("강동 선착장 동쪽 바다");
         flags.set(FishingFlags.BOAT_FISHING, false, null);
         assertThatThrownBy(() -> cast(me, "sea")).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_BOAT_OFF");
     }
 
     @Test
-    void a_han_river_ticket_fishes_the_han_and_is_told_to_go_back_on_the_sea() {
-        PlayerPrincipal me = player(500, 0);
-        boats.start(me, "t-" + UUID.randomUUID(), new StartRequest("SMALL_BOAT", "HAN_RIVER"));
-        aboard(me, 0, null);
-        assertThatThrownBy(() -> cast(me, "sea")).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_ACCESS_DENIED")
-                .hasMessageContaining("소형 보트 출항권은 한강에서만");
-        assertThat(db.queryForObject("SELECT bait_left FROM fishing_boat_trips WHERE player_id=?", Integer.class, me.playerId()))
-                .isEqualTo(FishingBoatService.BAIT_PER_TRIP);
-        UUID id = cast(me, "han");
-        var row = db.queryForMap("SELECT zone_code,access FROM sea_fish_catches WHERE id=?", id);
-        assertThat(row.get("zone_code")).isEqualTo("HAN_RIVER");
-        assertThat(row.get("access")).isEqualTo("COASTAL_BOAT");
-    }
-
-    @Test
-    void a_rider_fishes_on_the_driver_trip_with_their_own_result_and_cooldown() {
-        PlayerPrincipal driver = player(500, 100_000);
+    void a_rider_fishes_with_their_own_result_and_cooldown() {
+        PlayerPrincipal driver = player(0, 0);
         PlayerPrincipal rider = player(0, 0);
-        boats.start(driver, "t-" + UUID.randomUUID(), new StartRequest("FISHING_BOAT", "WEST_TIDAL"));
         aboard(driver, 0, null);
         aboard(rider, 0, driver.playerId());
-        UUID mine = cast(driver, "sea");
+        cast(driver, "sea");
         UUID theirs = cast(rider, "sea");
         assertThat(db.queryForObject("SELECT player_id FROM sea_fish_catches WHERE id=?", UUID.class, theirs)).isEqualTo(rider.playerId());
-        assertThat(db.queryForObject("SELECT trip_id FROM sea_fish_catches WHERE id=?", UUID.class, theirs))
-                .isEqualTo(db.queryForObject("SELECT trip_id FROM sea_fish_catches WHERE id=?", UUID.class, mine));
         assertThatThrownBy(() -> cast(rider, "sea")).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_COOLDOWN");
-        assertThat(coins(rider)).isZero();
     }
 
     @Test
-    void leaving_the_boat_or_disconnecting_voids_the_cast_and_refunds_bait_once() {
-        PlayerPrincipal me = player(500, 100_000);
-        boats.start(me, "t-" + UUID.randomUUID(), new StartRequest("FISHING_BOAT", "SOUTH_COAST"));
+    void disconnecting_voids_the_open_cast() {
+        PlayerPrincipal me = player(0, 0);
         aboard(me, 0, null);
         UUID id = cast(me, "sea");
-        db.update("UPDATE sea_fish_catches SET cast_at=now() - interval '15 seconds', bite_at=now() - interval '6 seconds' WHERE id=?", id);
-        when(island.fishingPose(me.accountId())).thenReturn(Optional.of(new Island.FishingPose("world", 10, 10)));
-        assertThatThrownBy(() -> fishing.claim(me, id, "left-" + id))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_BOAT_LEFT");
-        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, id)).isEqualTo("VOID");
-        assertThat(db.queryForObject("SELECT bait_left FROM fishing_boat_trips WHERE player_id=?", Integer.class, me.playerId()))
-                .isEqualTo(FishingBoatService.BAIT_PER_TRIP);
-
-        db.update("UPDATE sea_fish_catches SET cast_at=now() - interval '1 minute' WHERE player_id=?", me.playerId());
-        aboard(me, 0, null);
-        UUID second = cast(me, "sea");
         boats.disconnected(me.playerId());
         boats.disconnected(me.playerId()); // 두 번 불러도 같음
-        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, second)).isEqualTo("VOID");
-        assertThat(db.queryForObject("SELECT status FROM fishing_boat_trips WHERE player_id=?", String.class, me.playerId())).isEqualTo("VOID");
-        assertThat(db.queryForObject("SELECT bait_left FROM fishing_boat_trips WHERE player_id=?", Integer.class, me.playerId()))
-                .isEqualTo(FishingBoatService.BAIT_PER_TRIP);
-        assertThatThrownBy(() -> fishing.claim(me, second, "dc-" + second)).isInstanceOf(ApiProblem.class);
+        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, id)).isEqualTo("VOID");
+        assertThatThrownBy(() -> fishing.claim(me, id, "dc-" + id)).isInstanceOf(ApiProblem.class);
     }
 
     @Test

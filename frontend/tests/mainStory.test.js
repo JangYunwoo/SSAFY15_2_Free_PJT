@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MainStory, mainStory, farmingGuide, stepProgressView, doneRangeText } from '../src/game/mainStory.js';
 import { WALKING_CHALLENGE_ROUTE, insideWalkingCheckpoint } from '../src/game/walkingChallenge.js';
+import { LICENSE_RENTAL_COLOR } from '../src/game/licenseTest.js';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 const storyCardSource = readFileSync(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
@@ -70,7 +71,10 @@ test('paid car wallet updates refresh the first-car mission without polling or c
 });
 
 test('the license test lends a yellow practice car and returns it afterwards', () => {
-  assert.match(engineSource, /LICENSE_RENTAL_COLOR = '#ffd21f'/);
+  assert.equal(LICENSE_RENTAL_COLOR, '#ffd21f');
+  assert.match(engineSource, /color: LICENSE_RENTAL_COLOR/);
+  assert.match(engineSource, /net\.rentalChanged\(true\)/, 'other players see the yellow car too');
+  assert.match(engineSource, /net\.rentalChanged\(false\)/);
   assert.match(engineSource, /useLicenseRentalCar\(\);\s*\n\s*if \(car\.driving\)/);
   assert.match(engineSource, /returnCar\(\) \{ returnLicenseRentalCar\(\); \}/);
 });
@@ -752,4 +756,11 @@ test('finished steps collapse into a numbered range, not a count', () => {
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', farmingStep: 'HARVEST',
     completedSteps: ['RIDE_TO_BORI', 'TRY_DELIVERY', 'MEET_YUNA', 'TRY_MINIGAME', 'TRY_FISHING'].map((stepCode) => ({ stepCode })) };
   assert.equal(doneRangeText(mainStory.mission().checklist), '1~5');
+});
+
+test('opening the big map finishes OPEN_MAP by itself without locking the map on a Remi route', () => {
+  const branch = engineSource.match(/currentStep === 'OPEN_MAP'\) \{([\s\S]*?)\} else if/)[1];
+  assert.match(branch, /mainStory\.mapOpened\(\)/);
+  assert.doesNotMatch(branch, /focusStoryRemiOnMap|storyMapTutorial: \{/);
+  assert.doesNotMatch(readFileSync(new URL('../src/game/mainStory.js', import.meta.url), 'utf8'), /레미 위치를 찍어/);
 });

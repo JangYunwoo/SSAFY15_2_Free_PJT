@@ -10,6 +10,7 @@ import { toonMat } from './toon.js';
 import { Merger, vcMat } from './city.js';
 import { brickPaveTexture, GROUND } from './textures.js';
 import { benchGeo, benchSpot } from './props.js';
+import { ROUND, BUD, PETAL, KINDS, bloom } from './flowerKit.js';
 import { gardenFountain, gardenShapes } from './roseGarden.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
 
@@ -102,57 +103,8 @@ export function brickFloor(add, x0, x1, z0, z1, ux = x0, vz = z1) {
   m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.03, (z0 + z1) / 2); m.receiveShadow = true; add(m);
 }
 
-// ---------- 꽃 (레퍼런스 꽃밭: 아네모네 · 흰 장미 · 히아신스 · 튤립 · 백합 · 코스모스) ----------
-//  창포원 꽃(changpowonScene.flower)처럼 꽃잎은 납작한 팔면체 · 꽃마다 줄기 + 바닥 잎 · 크기는 창포원 꽃의 1.5배 (사람 무릎 높이)
-const PETAL = new THREE.OctahedronGeometry(1, 0).toNonIndexed();
-// 꽃잎은 둥글게: ROUND = 8각 렌즈 (납작하게 눌러 쓰면 둥근 꽃잎 · 팔면체는 마름모라 뾰족했음) · BUD = 둥근 공 (튤립 컵 · 히아신스 송이) · 잎은 PETAL 그대로 (뾰족해도 됨)
-export const ROUND = new THREE.SphereGeometry(1, 8, 2).toNonIndexed();
-export const BUD = new THREE.SphereGeometry(1, 6, 3).toNonIndexed(); // 6각 · 3단 (송이가 많은 히아신스라 가볍게)
-const KINDS = ['anemone', 'rose', 'hyacinth', 'tulip', 'lily', 'cosmos'];
-const ANEMONE = [['#ffffff', '#6a3fa0'], ['#e9d8f5', '#5a2f8a'], ['#f7cfe0', '#d6417f']]; // [꽃잎, 가운데]
-const ROSE = ['#ffffff', '#fff3d6', '#f6c8d8'];
-const HYACINTH = [['#ffffff', '#f1ecf7'], ['#f8c6d8', '#f2a9c4']];
-const TULIP = ['#d81b60', '#c2185b', '#fff1c9'];
-const COSMOS = ['#e04fb5', '#f07ac8', '#f5a3d6'];
-function petals(F, x, y, z, n, off, sx, sz, tilt, color, a0 = 0) {
-  for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2; F.geom(ROUND, color, x + Math.cos(a) * off, y, z - Math.sin(a) * off, a, sx, 0.016, sz, 0, tilt); }
-}
-function bloom(F, kind, x, z, k, r) {
-  const h = (0.3 + r() * 0.14) * k, pick = (arr) => arr[(r() * arr.length) | 0];
-  const stem = (hh) => F.box(0.025 * k, hh, 0.025 * k, LEAF_DK, x, hh / 2, z);
-  const leaves = (n, len) => { for (let i = 0; i < n; i++) { const a = i * 2.4 + r(); F.geom(PETAL, i % 2 ? LEAF : LEAF_DK, x + Math.cos(a) * len * 0.6, 0.06 * k, z - Math.sin(a) * len * 0.6, a, len, 0.015, len * 0.35, 0, 0.25); } };
-  if (kind === 'anemone') {
-    const [pc, mid] = pick(ANEMONE), y = h + 0.02, a0 = r();
-    leaves(3, 0.13 * k); stem(h);
-    petals(F, x, y, z, 6, 0.11 * k, 0.12 * k, 0.085 * k, 0.32, pc, a0);
-    F.geom(ROUND, mid, x, y + 0.02, z, 0, 0.055 * k, 0.03, 0.055 * k);
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; F.box(0.015 * k, 0.015 * k, 0.015 * k, '#2e1f3c', x + Math.cos(a) * 0.065 * k, y + 0.034, z - Math.sin(a) * 0.065 * k); }
-  } else if (kind === 'rose') {
-    const c = pick(ROSE);
-    leaves(4, 0.12 * k); stem(h * 0.9);
-    F.sphere(0.075 * k, c, x, h * 0.9 + 0.05 * k, z, 1, 0.8, 1); // 꽃 가운데 봉오리
-    petals(F, x, h * 0.9 + 0.05 * k, z, 5, 0.06 * k, 0.07 * k, 0.05 * k, -0.6, c, r());       // 안쪽 꽃잎 (오므림)
-    petals(F, x, h * 0.9 + 0.03 * k, z, 6, 0.09 * k, 0.08 * k, 0.06 * k, -0.25, c, r() + 0.4); // 바깥 꽃잎
-  } else if (kind === 'hyacinth') {
-    const c = pick(HYACINTH);
-    leaves(3, 0.11 * k); stem(h * 0.65);
-    for (let q = 0; q < 7; q++) { const y = h * 0.6 + q * 0.04 * k, rr = (0.05 - q * 0.004) * k; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + q * 0.6; F.geom(BUD, c[(i + q) % 2], x + Math.cos(a) * rr, y, z - Math.sin(a) * rr, a, 0.026 * k, 0.026 * k, 0.026 * k); } }
-  } else if (kind === 'tulip') {
-    const c = pick(TULIP);
-    leaves(2, 0.14 * k); stem(h);
-    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; F.geom(BUD, c, x + Math.cos(a) * 0.03 * k, h + 0.05 * k, z - Math.sin(a) * 0.03 * k, a, 0.04 * k, 0.07 * k, 0.034 * k, 0, -0.18); }
-    F.geom(BUD, c, x, h + 0.04 * k, z, 0, 0.034 * k, 0.055 * k, 0.034 * k);
-  } else if (kind === 'lily') {
-    leaves(4, 0.12 * k); stem(h);
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + r(); F.geom(ROUND, i % 2 ? '#ffffff' : '#fbf6e6', x + Math.cos(a) * 0.07 * k, h + 0.04 * k, z - Math.sin(a) * 0.07 * k, a, 0.1 * k, 0.018, 0.035 * k, 0, 0.45); } // 뒤로 젖힌 별 모양 꽃잎
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; F.box(0.008, 0.06 * k, 0.008, '#e0b23a', x + Math.cos(a) * 0.015 * k, h + 0.07 * k, z - Math.sin(a) * 0.015 * k); } // 수술
-  } else {
-    const c = pick(COSMOS);
-    leaves(3, 0.1 * k); stem(h * 1.05);
-    petals(F, x, h * 1.05, z, 8, 0.075 * k, 0.065 * k, 0.034 * k, 0.15, c, r());
-    F.sphere(0.03 * k, '#ffc53d', x, h * 1.05 + 0.01, z, 1, 0.5, 1);
-  }
-}
+// ---------- 꽃 (레퍼런스 꽃밭: 아네모네 · 흰 장미 · 히아신스 · 튤립 · 백합 · 코스모스) → flowerKit.js (화분 · 가게 꽃 상자도 같은 꽃) ----------
+export { ROUND, BUD };
 // 꽃밭: 꽃 종류 몇 송이씩 무리 (레퍼런스처럼 종류마다 덩어리) · 반환: 송이 수
 export function flowerBed(F, x0, x1, z0, z1, seed) {
   const STEP = 0.3, K = 1.5, cols = Math.floor((x1 - x0) / STEP), rows = Math.floor((z1 - z0) / STEP);

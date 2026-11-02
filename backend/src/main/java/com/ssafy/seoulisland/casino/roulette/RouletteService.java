@@ -33,12 +33,6 @@ public class RouletteService {
         this.tickMeter = meters.tick("roulette", 1000, false);
     }
 
-    /** 카지노 하루 순손실 한도 (13번 6장). 옛 냥 룰렛 베팅도 센다 */
-    private com.ssafy.seoulisland.casino.CasinoDailyLossCap lossCap;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void lossCap(com.ssafy.seoulisland.casino.CasinoDailyLossCap value) { this.lossCap = value; }
-
     /** 배포 drain (S8): 이 프로세스가 drain 중이면 새 판(start)만 거절. 베팅 · 결과는 DB 라 다른 색에서도 이어진다 */
     private com.ssafy.seoulisland.game.room.RoomDrain drain;
 
@@ -379,7 +373,6 @@ public class RouletteService {
                             .param(me.playerId()).query(Long.class).single();
                     if (balance < wager)
                         throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.");
-                    if (lossCap != null) lossCap.requireRoom(me.playerId(), wager, java.time.Instant.now());
                     // A ×20 win must fit both the prize transaction and the player's BIGINT balance.
                     if (balance > Long.MAX_VALUE - 19 * wager)
                         throw new ApiProblem(400, "ROULETTE_INVALID_WAGER", "당첨금이 잔액의 저장 범위를 넘지 않게 베팅해 주세요.");

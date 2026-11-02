@@ -19,7 +19,7 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
-@SpringBootTest(properties = {"app.casino.enabled=true", "app.casino.lounge.initial-grant=1000", "app.casino.blackjack-tick-ms=3600000"})
+@SpringBootTest(properties = {"app.casino.enabled=true", "app.casino.blackjack-tick-ms=3600000"})
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class BlackjackServiceTest {
@@ -34,6 +34,7 @@ class BlackjackServiceTest {
         db.update("INSERT INTO accounts(id,role,status) VALUES (?,'USER','ACTIVE')", account);
         db.update("INSERT INTO players(id,account_id,nickname,coin_balance) VALUES (?,?,?,1000)",
                 player, account, "b" + player.toString().substring(0, 8));
+        db.update("INSERT INTO casino_lounge_wallets(player_id,balance,last_grant_date) VALUES(?,1000,CURRENT_DATE)", player);
         when(island.atPokerCasino(account)).thenReturn(true);
         return new PlayerPrincipal(account, player, "주민");
     }
@@ -209,6 +210,7 @@ class BlackjackServiceTest {
         assertThat(db.queryForObject("SELECT count(*) FROM casino_blackjack_members WHERE room_id=?", Long.class, reopenedRoom)).isEqualTo(1L);
     }
     private UUID legacyRound(PlayerPrincipal me, String phase, Long wager, String hand, String dealer) {
+        db.update("DELETE FROM casino_lounge_wallets WHERE player_id=?",me.playerId());
         UUID room = UUID.randomUUID(), round = UUID.randomUUID();
         db.update("INSERT INTO casino_blackjack_rooms(id,room_name,phase,round_no) VALUES(?,'이전 판',?,1)", room, phase);
         db.update("INSERT INTO casino_blackjack_members(room_id,player_id,seat_no) VALUES(?,?,1)", room, me.playerId());
@@ -261,7 +263,7 @@ class BlackjackServiceTest {
     @Test void the_round_after_legacy_settlement_uses_chips_and_preserves_coins() {
         PlayerPrincipal me = player();
         legacyRound(me, "PLAYING", 100L, "8,9", "7,8");
-        db.update("INSERT INTO casino_lounge_wallets(player_id,balance,last_grant_date) VALUES(?,500,CURRENT_DATE)", me.playerId());
+        db.update("INSERT INTO casino_lounge_wallets(player_id,balance,last_grant_date) VALUES(?,500,CURRENT_DATE)",me.playerId());
         blackjack.action(me, "stand", null, null);
         Map<String, Object> next = blackjack.action(me, "start", null, null);
         assertThat(next.get("currency")).isEqualTo("LOUNGE_CHIP");
@@ -288,7 +290,7 @@ class BlackjackServiceTest {
         db.update("INSERT INTO casino_blackjack_members(room_id,player_id,seat_no) VALUES(?,?,2)", room, me.playerId());
         db.update("INSERT INTO casino_blackjack_round_players(round_id,player_id,seat_no) VALUES(?,?,2)", round, me.playerId());
         db.update("UPDATE players SET coin_balance=50 WHERE id=?", me.playerId());
-        db.update("INSERT INTO casino_lounge_wallets(player_id,balance,last_grant_date) VALUES(?,1000,CURRENT_DATE)", me.playerId());
+        db.update("INSERT INTO casino_lounge_wallets(player_id,balance,last_grant_date) VALUES(?,1000,CURRENT_DATE) ON CONFLICT(player_id) DO UPDATE SET balance=1000", me.playerId());
         assertThatThrownBy(() -> blackjack.action(me, "bet", 100L, "not-chips")).isInstanceOf(ApiProblem.class).hasMessageContaining("벨이 모자랍니다");
         assertThat(db.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?", Long.class, me.playerId())).isEqualTo(1000L);
         assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId())).isEqualTo(50L);
@@ -333,7 +335,6 @@ class BlackjackServiceTest {
         PlayerPrincipal me=player();
         blackjack.create(me, "동시 환전", null);
         blackjack.action(me, "start", null, null);
-        // 되팔 수 있는 칩은 냥으로 산 칩까지 (CASINO_CASHOUT_GUARD) — 무료 라운지 칩은 되팔지 못한다
         cashier.exchange(me, new CasinoChipService.ExchangeRequest("BUY",10), "concurrent-exchange-buy");
         var playerLocked=new java.util.concurrent.CountDownLatch(1);
         var releaseExchange=new java.util.concurrent.CountDownLatch(1);

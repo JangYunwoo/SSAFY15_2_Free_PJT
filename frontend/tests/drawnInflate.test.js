@@ -418,3 +418,21 @@ test('thickness and wheels save in mesh v2 and load back; old docs without them 
   assert.equal(again.recovered, 'regenerated');
   assert.equal(again.model.thickness, 1.3); assert.equal(again.model.wheels, true);
 });
+
+test('side body: wheels stay by default; 바퀴 빼기 hides them, sits lower, saves as noWheels and loads back (1102)', async () => {
+  const m = await generateVehicle(ball(), { view: 'side' });
+  assert.equal(m.view, 'side');
+  const on = chassisFor(m);
+  assert.notEqual(on.attachment.hideWheels, true, 'old side bodies keep their wheels');
+  assert.equal(JSON.parse(JSON.stringify(toMeshDoc(m))).noWheels, undefined, 'docs only mark removal');
+  m.noWheels = true;
+  const off = chassisFor(m);
+  assert.equal(off.attachment.hideWheels, true);
+  assert.equal(off.attachment.wheels.length, 4, 'steering still uses wheel positions');
+  assert.ok(off.layout.ride < on.layout.ride, 'body sits lower without wheels');
+  const doc = JSON.parse(JSON.stringify(toMeshDoc(m)));
+  assert.equal(doc.noWheels, true);
+  assert.deepEqual(checkMeshDoc(doc), []);
+  assert.equal(chassisFor(fromMeshDoc(doc)).attachment.hideWheels, true);
+  assert.ok(checkMeshDoc({ ...doc, noWheels: 'yes' }).includes('noWheels'));
+});

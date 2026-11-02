@@ -31,6 +31,12 @@ export const PERSON = 0.8;
 export const GANGDONG_PIER_TARGET = Object.freeze(WXZ([119.5, -10.5]));
 // 강원 아일랜드는 출발지(강동 선착장)를 따라 한강 넓히기(RIVER_D)만큼 남쪽으로 — 항로 길이·방향은 그대로
 export const GANGWON_ISLAND = Object.freeze({ x: W(170), z: W(-78) + RIVER_D, rx: W(27), rz: W(24) });
+// 데크는 남쪽 해안에서 바다로 뻗고, 정박한 택시는 기존 자리에 둔다.
+export const GANGWON_PIER = Object.freeze({
+  id: 'gangwon', name: '강원 아일랜드', x: GANGWON_ISLAND.x,
+  shore: GANGWON_ISLAND.z + GANGWON_ISLAND.rz - 0.5, dir: 1,
+  mooredAt: [GANGWON_ISLAND.x + 1.35, GANGWON_ISLAND.z + GANGWON_ISLAND.rz + 0.9],
+});
 export function onGangwonIsland(x, z) {
   const { x: cx, z: cz, rx, rz } = GANGWON_ISLAND;
   return ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1;

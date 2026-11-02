@@ -9,7 +9,7 @@
   ]},
   {"id": "conductor.bell.1", "topic": "bell", "replies": [
     {"text": "공연 표값에서 조금씩 받아요. 많지는 않지만 충분해요.", "emotion": "neutral"},
-    {"text": "냥 모으는 법은 섬 관리소가 더 잘 알 거예요. 저는 셈에 서툴러요.", "emotion": "neutral"}
+    {"text": "냥 모으는 법은 시청이 더 잘 알 거예요. 저는 셈에 서툴러요.", "emotion": "neutral"}
   ]},
   {"id": "conductor.lights.1", "topic": "lights", "replies": [
     {"text": "공연장 불이 꺼지고 무대 불만 남을 때가 제일 아름다워요.", "emotion": "happy"},

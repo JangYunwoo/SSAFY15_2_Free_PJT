@@ -53,6 +53,16 @@ export function FishViews({ species, initial = 'side' }) {
   );
 }
 
+export function FishDexMilestones({ milestones }) {
+  return <ul className="fishdex-steps" aria-label="수집 보상">
+    {(milestones || []).map((m) => (
+      <li key={m.count} className={m.reached ? 'done' : ''}>
+        {m.reached ? '✅' : '⬜'} {m.count}종 {m.title ? `· 「${m.title}」` : ''}{m.coins ? ` · ${m.coins}냥` : ''}
+      </li>
+    ))}
+  </ul>;
+}
+
 function FishDex({ engine }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);

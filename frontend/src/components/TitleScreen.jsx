@@ -14,7 +14,7 @@ const INTRO = [
   { shot: 'home', text: '어서 와요! 나는 동글서울 냥시장이에요.\n서울을 꼭 닮은 이 섬에 새 주민이 온다고 해서 기다리고 있었어요.' },
   { shot: 'seoul', text: '경복궁, 남산, 롯데타워…\n서울 25개 구의 명소를 직접 걸어 다니며 구경할 수 있어요.' },
   { shot: 'river', text: '한강엔 다리가 여섯 개나 있어요.\n초록 순환열차와 수상택시를 타고 섬 끝까지 가 봐요.' },
-  { shot: 'games', text: '노란 별 옆 주민에게 말을 걸면 미니게임을 할 수 있어요.\n회원의 냥은 농부의마켓 보리의 과일 심부름으로 모아 보세요.' },
+  { shot: 'games', text: '노란 별 옆 주민에게 말을 걸면 미니게임을 할 수 있어요.' },
   { shot: 'friends', text: '동글서울의 주민들을 만나 이야기를 나눠 보세요.' },
   { shot: 'friends', text: '그럼 먼저… 어떤 주민인지 소개해 줄래요?' },
 ];
@@ -77,7 +77,7 @@ export default function TitleScreen({ engine }) {
   if (view === 'login' || view === 'signup') return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
   return <Menu engine={engine} saved={saved} online={online} account={account} gitlabEnabled={gitlabEnabled}
     onAuth={(mode) => { sfx.unlock(); sfx.click(); setView(mode); }} onLogout={logout} onCredits={() => { sfx.click(); setView('credits'); }}
-    onNew={saved ? () => engine.startNew() : startIntro} />;
+    onNew={startIntro} />;
 }
 
 // 누적 플레이 시간 앞 작은 시계 (글자색을 따라감)
@@ -119,7 +119,7 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
     <section id="titleScreen" className="screen">
       <div className="title-logo">
         <p className="title-kicker">함께 사는 동글동글 주민 생활</p>
-        <h1>동글<br /><span>서울</span></h1>
+        <h1>동글<br /><span>스울</span></h1>
         <i className="title-heart" aria-hidden="true">♥</i>
       </div>
       <div className="title-menu">
@@ -135,7 +135,8 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
             <span className="title-card-go" aria-hidden="true">▶</span>
           </button>
         )}
-        {account && <button type="button" className={`btn big ${saved ? '' : 'green'} title-start`} onClick={onNew}>회원 모습 고르기</button>}
+        {/* 아직 주민을 안 만든 회원만 (이미 만들었으면 모습은 게임 안 옷장 · 미용실 · 성형외과에서 바꿈) */}
+        {account && !saved && <button type="button" className="btn big green title-start" onClick={onNew}>회원 모습 고르기</button>}
         {!account && <p className="title-note">{gitlabEnabled === true
           ? '아이디·비밀번호 또는 GitLab 계정으로 로그인할 수 있어요.'
           : '아이디와 비밀번호로 로그인하거나 새로 가입할 수 있어요.'}</p>}

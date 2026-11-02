@@ -659,6 +659,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             case "look" -> look(r, m);
             case "name" -> refreshName(r);
             case "vehicle" -> vehicle(r, m.path("id"), true);
+            case "rental" -> rental(r, m.path("on").asBoolean(false));
             case "ride.cancel" -> rides.cancel(r); // ride.ask · ride.answer 는 receive → receiveRide (친구 확인을 잠금 밖에서)
             case "ride.leave" -> rides.leave(r);
             case "stat" -> stat(r, m); // 동승자 화면 지연 p95 (14번 T8): 검사한 값만 지표로
@@ -783,6 +784,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (m.has("vehicle")) {
             vehicle(r, m.path("vehicle"), false); // 다시 접속: 타던 차 그대로 (들어오기 전이라 따로 알리지 않음)
         }
+        r.rental = m.path("rental").asBoolean(false); // 다시 접속: 면허시험 노란 연습차 그대로
         r.drawn = sharedDrawn(r); // 소환 중인 그린 탈것은 보낸 값이 아니라 DB 의 소환 선택 기준
         r.joined = true;
         r.joinedAt = now;
@@ -899,6 +901,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (m.has("vehicle")) {
             vehicle(old, m.path("vehicle"), true);
         }
+        rental(old, m.path("rental").asBoolean(false));
         net.resumed();
         welcome(old); // welcome.ride = 유예 동안 그대로 남은 동승 상태 (14번 T3)
         rides.moved(old); // hello 의 장소 · 차로 이미 내렸거나 섬을 떠났으면 같이 타기 끝 (welcome 다음 ride 알림)
@@ -1570,6 +1573,15 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
     }
 
+    /** 면허시험 노란 연습차 타기 · 반납: { t:rental, on } → 모두에게 { t:rental, id, on } (보는 쪽은 노란 경차로 그림) */
+    private void rental(Resident r, boolean on) {
+        if (r.rental == on) {
+            return;
+        }
+        r.rental = on;
+        broadcast(Map.of("t", "rental", "id", r.id, "on", on), r);
+    }
+
     private void deny(Resident r, String reason) {
         send(r, Map.of("t", "denied", "what", "vehicle", "reason", reason));
     }
@@ -1580,6 +1592,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         p.put("s", r.sid); // 섬 안 짧은 번호 (바이너리 v2 state 가 이 번호로 가리킴, S6). 옛 클라이언트는 무시
         p.put("v", view(r.vehicle));
         p.put("dv", drawnView(r.drawn));
+        if (r.rental) {
+            p.put("rt", true); // 면허시험 노란 연습차
+        }
         return p;
     }
 

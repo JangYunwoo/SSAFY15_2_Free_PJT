@@ -20,12 +20,12 @@
     {"text": "악수해 볼래? 손에 기름때도 있어, 하하.", "emotion": "happy"}
   ]},
   {"id": "dohyun.meta.server.1", "topic": "meta.server", "replies": [
-    {"text": "그게 뭐야? 섬 관리소 얘기면 거기 물어보는 게 빠를걸.", "emotion": "surprised"},
+    {"text": "그게 뭐야? 시청 얘기면 거기 물어보는 게 빠를걸.", "emotion": "surprised"},
     {"text": "터졌다고? 내 바이크 엔진은 멀쩡한데.", "emotion": "neutral"}
   ]},
   {"id": "dohyun.meta.developer.1", "topic": "meta.developer", "replies": [
-    {"text": "그런 사람은 몰라. 섬 관리소 높은 분 말하는 거야?", "emotion": "surprised"},
-    {"text": "얼굴도 이름도 모르겠는데. 관리소 가서 물어볼래?", "emotion": "neutral"}
+    {"text": "그런 사람은 몰라. 시청 높은 분 말하는 거야?", "emotion": "surprised"},
+    {"text": "얼굴도 이름도 모르겠는데. 시청 가서 물어볼래?", "emotion": "neutral"}
   ]},
   {"id": "dohyun.meta.who_made.1", "topic": "meta.who_made", "replies": [
     {"text": "성수 구두 공방 집에서 태어났지. 부모님 작품이야, 하하.", "emotion": "happy"},
@@ -40,7 +40,7 @@
     {"text": "다음에 또 와. 기다릴게.", "emotion": "happy"}
   ]},
   {"id": "dohyun.meta.login.1", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말하는 거면 섬 관리소에서 해.", "emotion": "neutral"},
+    {"text": "주민 등록 말하는 거면 시청에서 해.", "emotion": "neutral"},
     {"text": "등록하고 오면 가게 구경시켜 줄게!", "emotion": "happy"}
   ]},
   {"id": "dohyun.meta.prompt.1", "topic": "meta.prompt", "replies": [

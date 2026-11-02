@@ -27,8 +27,10 @@ public class ItemCatalog {
     /**
      * reward = 레이싱 리그 보상 같은 받기 전용 물건 (상점에서 팔지 않음)
      * mount = 가구가 놓이는 층: floor(바닥) · wall(벽걸이) · ceiling(천장걸이). 같은 층 가구끼리만 겹침을 본다 (frontend furnitureMount.js)
+     * surface = 소품을 올릴 수 있는 윗면 높이 (0 이면 받침이 아님) · tabletop = 받침 가구 위에 올릴 수 있는 소품
      */
-    public record Item(String id, String kind, String name, int price, double width, double depth, boolean reward, String mount) {
+    public record Item(String id, String kind, String name, int price, double width, double depth, boolean reward, String mount,
+                       double surface, boolean tabletop) {
         /** 벽걸이는 등이 벽에서 이만큼 안이어야 한다 (반 칸 격자라 딱 붙여 저장할 수 없음) */
         public static final double WALL_REACH = 0.6;
 
@@ -57,6 +59,30 @@ public class ItemCatalog {
         }
     }
 
+    /** 놓인 가구 하나 (층 판정용) · floor = 집 층 (2층집) */
+    public record Placed(Item item, double x, double z, int rot, int floor) {
+        double hw() { return (rot % 2 == 0 ? item.width() : item.depth()) / 2; }
+        double hd() { return (rot % 2 == 0 ? item.depth() : item.width()) / 2; }
+    }
+
+    /**
+     * all 의 index 번째 가구가 놓인 층: 받침 위 소품이면 "top", 아니면 mount (floor · wall · ceiling).
+     * 소품(tabletop)의 칸이 같은 집 층의 받침 가구(surface) 칸 안에 다 들어가면 받침 위 — 놓는 순서와 상관없음 (frontend furnitureMount.surfaceUnder)
+     * item 이 null 인 항목(모르는 가구)은 받침으로 보지 않는다.
+     */
+    public static String placedLayer(List<Placed> all, int index) {
+        Placed p = all.get(index);
+        if (p.item().tabletop()) {
+            for (int j = 0; j < all.size(); j++) {
+                Placed s = all.get(j);
+                if (j == index || s.item() == null || s.item().surface() <= 0 || s.floor() != p.floor()) continue;
+                if (p.x() - p.hw() >= s.x() - s.hw() - 1e-6 && p.x() + p.hw() <= s.x() + s.hw() + 1e-6
+                        && p.z() - p.hd() >= s.z() - s.hd() - 1e-6 && p.z() + p.hd() <= s.z() + s.hd() + 1e-6) return "top";
+            }
+        }
+        return p.item().mount();
+    }
+
     private final Map<String, Item> items = new LinkedHashMap<>();
     private final Map<String, Set<String>> faceParts = new LinkedHashMap<>();
     private final Set<String> hairStyles = new HashSet<>();
@@ -71,7 +97,7 @@ public class ItemCatalog {
             Item item = new Item(n.path("id").asString(), n.path("kind").asString(), n.path("name").asString(), n.path("price").asInt(),
                     size.isArray() && size.size() == 2 ? size.get(0).asDouble() : 0,
                     size.isArray() && size.size() == 2 ? size.get(1).asDouble() : 0, n.path("reward").asBoolean(false),
-                    n.has("mount") ? n.get("mount").asString() : "floor");
+                    n.has("mount") ? n.get("mount").asString() : "floor", n.path("surface").asDouble(0), n.path("tabletop").asBoolean(false));
             items.put(item.id(), item);
         }
         root.path("faces").properties().forEach(e -> {

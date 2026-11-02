@@ -11,10 +11,10 @@ const MINNOW = SEA_FISH[0];
 export const WATER_Y = -0.48;
 const TURN_SPEED = 1.5;
 export const READY_TEXT = 'A/D 방향 · Space/클릭 길게 눌렀다 떼어 던지기 · E 종료';
-// 낚아 올린 뒤 카드 · 물고기는 Space · E · 클릭으로 내려놓을 때까지 남는다.
+// 낚아 올린 뒤 카드 · 물고기는 Space · 클릭으로 내려놓을 때까지 남는다.
 // 연타하던 손이 바로 닫지 않게 잠깐은 눌러도 무시한다.
 export const DISMISS_GRACE_SECONDS = 0.5;
-export const CATCH_DISMISS_HINT = 'Space · E · 클릭으로 내려놓기';
+export const CATCH_DISMISS_HINT = 'Space · 클릭으로 내려놓기 · E 낚시 그만하기';
 const RESULT_SECONDS = 1.8;
 
 // The fishing camera faces the player from behind: screen-right is decreasing world yaw.
@@ -24,10 +24,6 @@ export const catchText = (caught, total) => `${caught.grade ? `[${caught.grade}]
 // 서버가 정한 입질까지 남은 시간 (초). 응답을 기다린 시간만큼 뺀다
 export const waitAfterServerBite = (biteInMs, elapsed) => Math.max(0, biteInMs / 1000 - (elapsed || 0));
 export const fishingTurnInput = (keys) => Number(keys.has('KeyA')) - Number(keys.has('KeyD'));
-/** E 키: 던지기 전에는 낚시 끝내기, 찌가 물에 있으면 당기기(연타), 낚아 든 물고기는 내려놓기, 날아가는 중 · 끌어올리는 중에는 무시 */
-export const fishingKeyEAction = (phase, holding = false) => (['ready', 'charge', 'off'].includes(phase) ? 'end'
-  : ['wait', 'bite'].includes(phase) ? 'tap' : phase === 'caught' && holding ? 'dismiss' : 'ignore');
-
 function part(w, h, d, color, x, y, z, parent) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
   mesh.position.set(x, y, z);
@@ -228,7 +224,7 @@ export class WorldSeaFishing {
     } else this.tap();
   }
 
-  // E · Space · 클릭 한 번 = 당기기. 진짜 입질 전이면 도망, "!" 뒤면 연타 1회
+  // Space · 클릭 한 번 = 당기기. 진짜 입질 전이면 도망, "!" 뒤면 연타 1회
   tap() {
     if (this.phase !== 'wait' && this.phase !== 'bite') return;
     if (!this.run) this.run = createBite();
@@ -352,7 +348,7 @@ export class WorldSeaFishing {
         this.phase = 'bite';
         this.showMark(true);
         this.mash(this.run);
-        this.message(`입질이다! E · Space · 클릭 연타! (${this.run.challenge.presses}번)`);
+        this.message(`입질이다! Space · 클릭 연타! (${this.run.challenge.presses}번)`);
       }
     } else if (this.phase === 'bite') {
       const ev = tickBite(this.run, dt);

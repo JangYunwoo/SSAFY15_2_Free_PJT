@@ -309,6 +309,7 @@ export class IslandNet {
       }
       case 'titles': titlesChanged(m.list); break; // 누군가의 칭호가 바뀜 (서버가 커밋 뒤 모두에게) → 이름표 칭호 목록 다시
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
+      case 'rental': this.on.rental?.(m.id, !!m.on); break; // 🚕 면허시험 노란 연습차
       case 'drawn': this.on.drawn?.(m.id, m.dv); break; // 그린 탈것 소환 · 내림 · 꾸밈 (서버가 소환 선택으로 확인)
       case 'vehicle-appearance': this.on.vehicleAppearance?.(m); break;
       case 'denied': this.on.denied?.(m); break;
@@ -368,6 +369,8 @@ export class IslandNet {
   lookChanged(look) { this.send({ t: 'look', look }); }
   // 내가 탈 AI 차 (서버에 저장·선택한 차 id, 기본 차·그린 차면 null). 끊겨 있으면 다시 들어갈 때 hello 로 보냄
   vehicleChanged(id) { this.send({ t: 'vehicle', id: id ?? null }); }
+  /** 면허시험 노란 연습차를 타는 중 (다른 주민 화면도 노란 차로) */
+  rentalChanged(on) { this.rental = !!on; this.send({ t: 'rental', on: !!on }); }
 
   // 모두 같은 섬 시계: 실제 7초 = 게임 10분, 서버 시각 기준 (서버와 연결 전엔 null)
   islandMinutes() {

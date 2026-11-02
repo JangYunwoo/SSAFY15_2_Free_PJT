@@ -20,3 +20,19 @@ export const cylinder = (rt, rb, h, color, x, y, z, parent, seg = 16) => {
 };
 // 반투명 유리 (테라리움 · 음료병): 뒤가 비치고 깊이를 쓰지 않음
 export const glass = (color = '#e6f0f0', opacity = 0.35) => toonMat({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+
+// 조명: 스스로 은은하게 빛나는 재질 (켜기 기능이 없어 늘 켜진 모습) · 둘레에 퍼지는 빛 번짐 (화면을 향한 판 · 더해 그림)
+export const glowMat = (color, strength = 0.55) => toonMat({ color, emissive: color, emissiveIntensity: strength });
+let haloTex = null;
+export function halo(r, color, x, y, z, parent, opacity = 0.5) {
+  if (typeof document === 'undefined') return null;
+  if (!haloTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    haloTex = new THREE.CanvasTexture(c);
+  }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
+  s.position.set(x, y, z); s.scale.setScalar(r * 2); parent.add(s); return s;
+}

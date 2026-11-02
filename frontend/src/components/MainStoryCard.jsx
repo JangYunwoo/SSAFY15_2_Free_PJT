@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useUi, toast } from '../game/ui.js';
+import { useUi, toast, questCompleted } from '../game/ui.js';
 import { mainStory, farmingGuide, stepProgressView, doneRangeText } from '../game/mainStory.js';
 import { itemsOf } from '../data/catalog.js';
 import { ContentPassportButton, ContentPassportPanel, usePassport } from './ContentPassport.jsx';
@@ -8,6 +8,7 @@ import { useFinale } from './FinalePanel.jsx';
 import { PostStoryMission, conditionDetail, postStoryView } from './PostStoryMission.jsx';
 import { finaleEnding } from '../game/finaleEnding.js';
 import { playsFinaleAfter } from '../game/finaleReel.js';
+import { sfx } from '../game/sfx.js';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '경복궁 한 바퀴 안내 보기',
@@ -46,6 +47,7 @@ export default function MainStoryCard({ engine }) {
   }, [engine, snapshot?.walletRefreshVersion]);
   useEffect(() => { setSideExpanded(false); }, [snapshot?.currentStep, snapshot?.sideMissions?.[0]?.code]);
   useEffect(() => { setTextOpen(false); setSelected(null); }, [snapshot?.currentStep, finale.data?.qualification?.act]);
+  useEffect(() => { announceStepDone(snapshot?.stepDone); }, [snapshot?.stepDone]);
   if (!snapshot?.enabled || tutorial) return null;
   if (!snapshot.enrolled) return null;
   const mission = mainStory.mission();
@@ -179,6 +181,17 @@ export default function MainStoryCard({ engine }) {
     </div>}
     </aside>}
   </>;
+}
+
+/** 미션 하나를 끝냈을 때: 퀘스트 완료와 같은 큰 카드 (반짝이 · +N냥 · 냥이 HUD 로 날아감 · 다음 미션). 같은 완료는 한 번만 */
+const shownStepDone = new Set();
+export function announceStepDone(done, show = questCompleted, play = () => sfx.gold?.()) {
+  if (!done || shownStepDone.has(done.key)) return false;
+  shownStepDone.add(done.key);
+  play();
+  show({ code: `main-story:${done.key}`, title: done.title, coins: done.coins || 0, icon: done.sub ? '🌱' : '🗺️',
+    heading: done.sub ? '한 걸음 완료!' : '미션 완료!', kicker: 'MAIN MISSION', next: done.next || null });
+  return true;
 }
 
 /** 장 끝 폰 보고 확인. 마지막 장(6장)을 확인하면 피날레 5초 애니메이션을 튼다 (1101 #22) */

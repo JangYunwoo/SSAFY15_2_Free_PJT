@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SeoulMap, T, WK, ZN, NX, NZ, HX, HZ, W, GANGWON_ISLAND, onGangwonIsland, GANGDONG_PIER_TARGET } from '../src/game/seoulMap.js';
+import { SeoulMap, T, WK, ZN, NX, NZ, HX, HZ, W, GANGWON_ISLAND, GANGWON_PIER, onGangwonIsland, GANGDONG_PIER_TARGET } from '../src/game/seoulMap.js';
 import { RIVER_D } from '../src/game/mapConst.js';
 import { isNortheastSeaTile } from '../src/game/gangwonNav.js';
 import { FARM_ISLAND, FARM_PIER, FARM_PLAZA, FARM_TOWER, FARM_TOWER_YARD, FARM_TOWER_DOOR, FARM_SHOP, FARM_SHOP_YARD, FARM_SHOP_DOOR, FARMER_SPOT, onFarmIsland, isFarmSeaTile } from '../src/game/farmIsland.js';
@@ -98,15 +98,21 @@ test('the sea between Seoul east coast and the farm island stays open all the wa
   }
 });
 
-test('island pier layout keeps the Gangwon dock exactly where it was', () => {
-  const shore = GANGWON_ISLAND.z + GANGWON_ISLAND.rz - 2.5, deckEnd = shore + 3;
-  assert.deepEqual(islandPierLayout({ x: GANGWON_ISLAND.x, shore, dir: 1 }), {
-    deckEnd,
-    rect: { x0: GANGWON_ISLAND.x - 0.85, x1: GANGWON_ISLAND.x + 0.85, z0: shore - 0.5, z1: deckEnd },
-    boatAt: [GANGWON_ISLAND.x, deckEnd + 2.0],
-    stand: [GANGWON_ISLAND.x, deckEnd - 0.6],
-    land: [GANGWON_ISLAND.x, shore - 1],
-  });
+test('Gangwon pier begins at the south shore and extends into open water', () => {
+  const { x, z, rz } = GANGWON_ISLAND, edge = z + rz;
+  const { shore, dir } = GANGWON_PIER;
+  const { deckEnd, rect, boatAt, stand, land } = islandPierLayout(GANGWON_PIER);
+  assert.equal(dir, 1, 'the pier faces the sea to the south');
+  assert.equal(shore, edge - 0.5, 'the deck begins on the last land tile');
+  assert.deepEqual(rect, { x0: x - 0.85, x1: x + 0.85, z0: edge - 1, z1: deckEnd });
+  assert.ok(deckEnd > edge + 2, 'most of the wooden deck projects over water');
+  assert.ok(onGangwonIsland(...land) && stand[1] < deckEnd && stand[1] > edge);
+  const { land: landMask, stream } = groundMasks(m);
+  assert.equal(surfacePassable(m, landMask, stream, ...land, 0.3, false), true, 'the island path reaches the deck');
+  assert.equal(surfacePassable(m, landMask, stream, ...stand, 0.3, false, [rect]), true, 'the boarding spot stays walkable');
+  assert.deepEqual(GANGWON_PIER.mooredAt, [x + 1.35, edge + 0.9], 'the visible taxi remains at its original position');
+  assert.equal(m.tile[at(...GANGWON_PIER.mooredAt)], T.WATER);
+  assert.equal(m.tile[at(...boatAt)], T.WATER, 'the boarding boat still starts in open water');
 });
 
 test('regular taxi search includes the farm island and mainland piers', () => {
