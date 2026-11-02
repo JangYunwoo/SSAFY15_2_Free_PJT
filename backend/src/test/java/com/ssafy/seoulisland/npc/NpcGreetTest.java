@@ -47,7 +47,6 @@ class NpcGreetTest {
         List<String> awake = awake(t.service());
         assertThat(awake).as("섬 저녁 7시엔 누군가 깨어 있다").isNotEmpty();
         for (String code : awake) {
-            t.memory().now = t.memory().now.plus(NpcChatService.GREET_SAME); // 앞 주민의 1분 제한을 넘긴다
             PlayerPrincipal me = player();
             GreetReply r = t.service().greet(me, code);
             assertThat(r.speech()).as(code).isNotBlank().doesNotContain("{");
