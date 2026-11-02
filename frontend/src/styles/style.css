@@ -1,6 +1,8 @@
 /* 낚시 */
 .sea-fishing-hud { position: fixed; left: 50%; bottom: 11%; transform: translateX(-50%); z-index: 21; width: min(480px, 88vw); text-align: center; pointer-events: none; }
 .sea-fishing-hud[hidden], .sea-fishing-meter[hidden] { display: none; }
+/* 낚시 중 E 칩(낚시 그만하기)은 낚시 안내 위로 14px 띄움: 안내 아래 끝(화면 11%) + 안내 높이(--sea-fishing-h · worldSeaFishing.js 가 잼) · #hud 는 zoom 이라 배율로 나눔 */
+body:has(.sea-fishing-hud:not([hidden])) #hud #prompt { bottom: calc((11vh + var(--sea-fishing-h, 60px)) / var(--hud-scale, 1) + 14px); }
 .sea-fishing-message { display: inline-block; max-width: 100%; padding: 9px 15px; background: var(--panel); border: var(--edge); border-radius: var(--r-md); box-shadow: var(--shadow-md); font-weight: var(--weight); }
 .sea-fishing-meter { width: 220px; height: 14px; margin: 8px auto 0; background: #6b3a1a; border: var(--edge); border-radius: 999px; overflow: hidden; }
 .sea-fishing-meter i { display: block; height: 100%; background: linear-gradient(90deg, #7fd14f, #ffd23f 70%, #e8413a); }
