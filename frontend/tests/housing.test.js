@@ -142,11 +142,12 @@ test('wallpaper and floor paint retry with one key and map server errors', async
   const s = fakeApi(), calls = [];
   const h = new Housing(s.api, { wallet: async () => ({ coinBalance: 700 }) });
   let n = 0;
-  s.api.paint = async (spaceId, part, color, key) => {
-    calls.push([part, key]);
+  s.api.paint = async (spaceId, part, { color, pattern }, key) => {
+    calls.push([part, key, pattern]);
     if (++n === 1) throw fail(0, 'NETWORK', '연결 실패');
     if (color === '#BAD') throw fail(400, part === 'floor' ? 'INVALID_FLOOR' : 'INVALID_WALLPAPER');
-    return { spaceId, [part]: color, price: 300, coinBalance: 700 };
+    if (part === 'stairs' && pattern) throw fail(409, 'NO_STAIRS');
+    return { spaceId, [part]: color, ...(pattern && { [`${part}Pattern`]: pattern }), price: 300, coinBalance: 700 };
   };
   assert.equal((await h.paint('sp1', 'wallpaper', '#3d4f7a')).ok, false);
   const ok = await h.paint('sp1', 'wallpaper', '#3d4f7a');
@@ -157,4 +158,9 @@ test('wallpaper and floor paint retry with one key and map server errors', async
   assert.notEqual(calls[2][1], calls[1][1]); // 벽지 · 바닥은 다른 작업
   assert.equal((await h.paint('sp1', 'wallpaper', '#BAD')).message, '고를 수 없는 벽지 색이에요');
   assert.equal((await h.paint('sp1', 'floor', '#BAD')).message, '고를 수 없는 바닥 색이에요');
+  // 무늬: 색 대신 pattern 을 보냄 · 색과 다른 작업 (다른 키)
+  const tile = await h.paint('sp1', 'wallpaper', null, 'pink_tile');
+  assert.deepEqual([tile.ok, tile.wallpaperPattern, calls.at(-1)[2]], [true, 'pink_tile', 'pink_tile']);
+  assert.notEqual(calls.at(-1)[1], calls[1][1]);
+  assert.equal((await h.paint('sp1', 'stairs', null, 'wood_light')).message, '계단은 2층집부터 꾸밀 수 있어요');
 });
