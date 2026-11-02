@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 테스트 · CI 는 {@code fishing/fish-catalog.v2.json} 에서 같은 모양으로 만든다.
  *
  * <ol>
- *   <li>풀: 구역에 살고 · 접근 방식으로 닿고 · 공개된 어종. 어종이 없는 등급은 빼고 나머지 등급 확률을 100% 로 다시 나눈다.</li>
+ *   <li>풀: 구역에 살고 · 그 접근 방식 전용이고 · 공개된 어종. 물가 · 연안 배 · 먼바다 배는 서로 다른 어종만 낚는다 (minAccess = 그 어종을 낚는 접근 방식). 어종이 없는 등급은 빼고 나머지 등급 확률을 100% 로 다시 나눈다.</li>
  *   <li>등급 안에서는 어종 가중치 × 시간대 · 계절 · 미끼 배율. 배율은 등급 안 비율만 바꾼다 — 등급 확률(= 기대 수익)은 그대로, 전설 확정 없음.</li>
  *   <li>크기 구간(소형 25% … 기록급 0.5%) → 길이 → 판매가 = max(1, round(기준가 × 크기 배율)).</li>
  * </ol>
@@ -41,8 +41,9 @@ public final class FishingRules {
     public enum Access {
         SHORE, COASTAL_BOAT, OFFSHORE_BOAT;
 
-        public boolean reaches(Access needed) {
-            return ordinal() >= needed.ordinal();
+        /** 이 접근 방식으로 낚는 어종인지 — 물가 · 연안 배 · 먼바다 배 어종은 겹치지 않는다 (배를 타도 물가 어종은 안 나온다) */
+        public boolean catches(Species s) {
+            return s.minAccess() == this;
         }
     }
 
@@ -181,7 +182,7 @@ public final class FishingRules {
     /** 구역 · 접근 방식 · 조건의 추첨 풀. 확률 합은 1 (풀이 비면 빈 목록). */
     public List<Entry> pool(Conditions c) {
         List<Species> here = species.stream().filter(s -> s.visible() && s.weight() > 0 && s.zones().contains(c.zone())
-                && c.access().reaches(s.minAccess())).toList();
+                && c.access().catches(s)).toList();
         Map<String, Double> gradeMix = mix.getOrDefault(c.access(), Map.of());
         List<String> grades = GRADES.stream().filter(g -> gradeMix.getOrDefault(g, 0.0) > 0
                 && here.stream().anyMatch(s -> s.grade().equals(g))).toList();

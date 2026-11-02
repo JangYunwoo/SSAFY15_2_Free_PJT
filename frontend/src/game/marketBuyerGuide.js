@@ -1,21 +1,18 @@
 import * as THREE from 'three';
 import { signTexture } from './textures.js';
+import { MARKET_BUYER } from './marketNavigation.js';
 
 // ============================================================
 //  🐟 노량진 수산시장 매입상 찾기 안내
-//  매입상은 홀 왼쪽 끝 돌출 '왼쪽 매입 구역' 안쪽에 있어 처음엔 잘 안 보인다.
-//   - 매입상 머리 위에 늘 보이는 떠 있는 표시 (🐟 생선 팔기) — 벽 너머로도 보이게 깊이 검사 없이 그림
-//   - 입구 앞 방향 안내판 (← 생선 팔기 · 매입 구역)
-//   - 입구에서 매입 구역까지 바닥 화살표 (경매 수조 앞 통로 → 칸막이 사이 입구 → 검수대 앞)
+//  매입상은 입구에서 곧장 보이는 정면 끝 '생선 매입' 코너에 있다.
+//   - 매입상 머리 위에 늘 보이는 떠 있는 표시 (🐟 생선 팔기) — 손님에 가려도 보이게 깊이 검사 없이 그림
+//   - 입구에서 매입 카운터까지 가운데 통로 바닥 화살표 (곧장 앞으로)
 //  guide(true) 면 화살표가 더 밝게 깜빡인다 (생선을 들고 들어왔을 때)
 // ============================================================
-export const BUYER_MARKER = Object.freeze({ x: -22.6, y: 3.3, z: 9, text: '🐟 생선 팔기' });
-export const BUYER_SPOT = Object.freeze({ x: -18.95, z: 9 }); // 말 걸기 자리 (noryangjinInterior spots 'fish-buyer')
-export const BUYER_SIGN = Object.freeze({ x: -4.2, y: 2.5, z: 12.4, text: '← 생선 팔기 · 매입 구역' });
-// 입구(0, 13.5)에서 서쪽으로: 경매 수조(z ≤ 8.05) 앞 통로를 지나 칸막이 틈(z 6.85~10.95)으로 들어가 검수대 앞까지
-export const BUYER_ARROWS = Object.freeze([
-  [-1.5, 10.7], [-4, 10.7], [-6.5, 10.7], [-9, 10.7], [-11.5, 10.7], [-14, 10.2], [-16.2, 9.4],
-].map(([x, z]) => Object.freeze({ x, z })));
+export const BUYER_MARKER = Object.freeze({ x: MARKET_BUYER.x, y: 4.9, z: MARKET_BUYER.z, text: '🐟 생선 팔기' });
+export const BUYER_SPOT = Object.freeze({ x: MARKET_BUYER.spot.x, z: MARKET_BUYER.spot.z }); // 말 걸기 자리 (noryangjinInterior spots 'fish-buyer')
+// 입구(0, 7.4)에서 북쪽(-z)으로 가운데 통로를 따라 매입 카운터 앞까지
+export const BUYER_ARROWS = Object.freeze([5.6, 3.4, 1.2, -1].map((z) => Object.freeze({ x: 0, z })));
 
 // 화살표 i 가 가리키는 방향 (다음 화살표 쪽, 마지막은 매입상 쪽) — y 축 회전각
 export function arrowYaw(points, i, end = BUYER_SPOT) {
@@ -47,15 +44,6 @@ export class MarketBuyerGuide {
     this.marker.position.set(BUYER_MARKER.x, BUYER_MARKER.y, BUYER_MARKER.z);
     this.marker.renderOrder = 20;
     this.group.add(this.marker);
-    // 입구 앞 방향 안내판 (들어오면 정면 왼쪽 위)
-    this.sign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.1), new THREE.MeshBasicMaterial({
-      map: signTexture(BUYER_SIGN.text, { w: 512, h: 128, size: 34, bg: '#ffd34d', fg: '#3b2a05' }), side: THREE.DoubleSide,
-    }));
-    this.sign.position.set(BUYER_SIGN.x, BUYER_SIGN.y, BUYER_SIGN.z);
-    this.group.add(this.sign);
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, BUYER_SIGN.y - 0.5), new THREE.MeshStandardMaterial({ color: '#496477' }));
-    post.position.set(BUYER_SIGN.x, (BUYER_SIGN.y - 0.5) / 2, BUYER_SIGN.z - 0.02);
-    this.group.add(post);
     // 바닥 화살표
     const geometry = arrowGeometry();
     this.arrows = BUYER_ARROWS.map((p, i) => {

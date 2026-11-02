@@ -26,7 +26,6 @@ test('market tutorial appears on first entry and replay is inside the buyer wind
   assert.match(fishMarket, /onClick={onTutorial}>튜토리얼/);
   assert.doesNotMatch(interior, /바다 낚시 안내/);
   assert.doesNotMatch(interior, /2층 전망 통로|2층 시장 안내 읽기/);
-  assert.match(interior, /this\.buyer\.root\.position\.set\(-22\.95, 0, 9\)/);
-  assert.match(interior, /yaw: Math\.PI \/ 2/);
-  assert.match(interior, /this\.buyerCounter = this\.makeBuyerCounter\(\)/);
+  assert.match(interior, /this\.buyer\.root\.position\.set\(MARKET_BUYER\.x, 0, MARKET_BUYER\.z\)/);
+  assert.match(interior, /this\.buildBuyerCorner\(\)/);
 });

@@ -63,11 +63,11 @@
   "restless": 0.15,
   "energy": [[0, 0.9], [3, 0.7], [6, 0.3], [11, 0.3], [13, 0.55], [18, 0.85], [22, 0.95]],
   "day": [
-    { "slot": "sleep",  "from": "06:00", "to": "11:00", "doing": "sleep", "mood": 0.0,  "about": "노래방 뒤 옥탑방에서 자는 중",            "pick": ["remi_sleep"] },
-    { "slot": "lazy",   "from": "11:00", "to": "13:00", "doing": "rest",  "mood": 0.0,  "about": "옥탑방에서 뒹굴며 목 푸는 중",            "pick": ["remi_lazy", "remi_hum"] },
+    { "slot": "sleep",  "from": "06:00", "to": "11:00", "doing": "sleep", "mood": 0.0,  "about": "노래방 앞에서 꾸벅꾸벅 조는 중",           "pick": ["remi_sleep"] },
+    { "slot": "lazy",   "from": "11:00", "to": "13:00", "doing": "rest",  "mood": 0.0,  "about": "노래방 앞에서 뒹굴며 목 푸는 중",            "pick": ["remi_lazy", "remi_hum"] },
     { "slot": "alley",  "from": "13:00", "to": "18:00", "doing": "walk",  "mood": 0.05, "about": "홍대 골목 산책하는 중",                  "pick": ["remi_alley", "remi_salon", "remi_busking", "remi_snack"] },
     { "slot": "stage",  "from": "18:00", "to": "02:00", "doing": "work",  "mood": 0.15, "about": "코인노래방 지키며 노래하는 중",            "pick": ["remi_shop", "remi_sing", "remi_greet"] },
-    { "slot": "stars",  "from": "02:00", "to": "06:00", "doing": "rest",  "mood": 0.05, "about": "노래방 뒤 계단에서 별 보며 흥얼거리는 중",  "pick": ["remi_stars", "remi_hum_night"] }
+    { "slot": "stars",  "from": "02:00", "to": "06:00", "doing": "rest",  "mood": 0.05, "about": "노래방 앞 계단에서 별 보며 흥얼거리는 중",  "pick": ["remi_stars", "remi_hum_night"] }
   ],
   "play": ["karaoke", "kart", "catchball"],
   "refuse": [

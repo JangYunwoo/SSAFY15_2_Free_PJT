@@ -78,7 +78,7 @@ class CropCatalogTest {
             .contains("SEED_LETTUCE", "CROP_LETTUCE", "SEED_TOMATO", "CROP_TOMATO", "SEED_STRAWBERRY", "CROP_STRAWBERRY", "CROP_GOLDEN_STRAWBERRY", "FERTILIZER");
         var fertilizer = real().itemDefinition("FERTILIZER");
         assertThat(fertilizer.role()).isEqualTo(ItemRole.FERTILIZER);
-        assertThat(fertilizer.basePrice()).isEqualTo(real().fertilizer().price()).isEqualTo(50);
+        assertThat(fertilizer.basePrice()).isEqualTo(real().fertilizer().price()).isEqualTo(20);
         var seed = real().itemDefinition("SEED_LETTUCE");
         assertThat(seed.name()).isEqualTo("상추 씨앗");
         assertThat(seed.role()).isEqualTo(ItemRole.SEED);

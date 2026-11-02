@@ -8,6 +8,7 @@ import { isNortheastSeaTile, boatWater } from './gangwonNav.js';
 import { FARM_PIER, isFarmSeaTile } from './farmIsland.js';
 import { islandPierLayout } from './islandPier.js';
 import { sailStep } from './boatSail.js';
+import { buildDeckRails } from './hanParkScene.js';
 
 // ============================================================
 //  수상택시: 선착장에서 타고 → WASD로 지도 안 한강·바다 어디든 직접 운전 → 다른 선착장에서 E로 내리기
@@ -17,6 +18,9 @@ export const PIERS = [
   { id: 'ichon', name: '이촌', gu: '용산구', lon: 126.973, lat: 37.518 },
   { id: 'ttukseom', name: '뚝섬', gu: '광진구', lon: 127.067, lat: 37.529 },
   { id: 'gangdong', name: '강동', gu: '강동구', target: GANGDONG_PIER_TARGET },
+  { id: 'yeouido', name: '여의도', gu: '영등포구', target: [-38.5, 61.2], bridgeGap: 1 }, // 여의도한강공원 나무 데크 광장 앞 (마포대교 남단 동쪽 · 다리와 2칸 띄우면 공원 앞에 자리가 없어 1칸)
+  { id: 'jamwon', name: '잠원', gu: '서초구', target: [33, 77] },            // 반포대교 동쪽 잠원 강가 (논현 가구점 북서쪽)
+  { id: 'jamsil', name: '잠실', gu: '송파구', target: [118, 68.5] },         // 롯데월드 뒤(북쪽) 강가 · 잠실대교 남단 동쪽
 ];
 const DOCK_LEN = 3;          // 선착장이 물 쪽으로 나간 길이 (칸)
 const BAND = Math.round(wide(9));              // 서울 밖 물(강서 앞 한강 하류)은 강서구 물가에서 이만큼까지만 다닐 수 있음
@@ -86,11 +90,12 @@ export function buildPiers(world) {
       if (!world.canWalk(x, z, 0.4)) continue;
       for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
         let ok = true;
-        // 데크·배 자리(앞으로 DOCK_LEN+2칸, 양옆 1칸)는 진짜 물이어야 하고, 다리에서 2칸 이상 떨어져야 함
+        // 데크·배 자리(앞으로 DOCK_LEN+2칸, 양옆 1칸)는 진짜 물이어야 하고, 다리에서 2칸(bridgeGap) 이상 떨어져야 함
         for (let i = 1; i <= DOCK_LEN + 2 && ok; i++) for (const side of [-1, 0, 1]) {
           const ax = tx + dx * i + (dz ? side : 0), az = tz + dz * i + (dx ? side : 0);
           if (!m.inb(ax, az) || !routeK(m.i(ax, az)) || m.tile[m.i(ax, az)] !== T.WATER) { ok = false; break; }
-          for (let bz = -2; bz <= 2 && ok; bz++) for (let bx = -2; bx <= 2; bx++) if (m.inb(ax + bx, az + bz) && m.tile[m.i(ax + bx, az + bz)] === T.BRIDGE) { ok = false; break; }
+          const gap = P.bridgeGap ?? 2;
+          for (let bz = -gap; bz <= gap && ok; bz++) for (let bx = -gap; bx <= gap; bx++) if (m.inb(ax + bx, az + bz) && m.tile[m.i(ax + bx, az + bz)] === T.BRIDGE) { ok = false; break; }
         }
         if (ok) { best = { d, x, z, dx, dz }; break; }
       }
@@ -132,6 +137,7 @@ export function buildPiers(world) {
   buildIslandPier(world, plank, { id: 'gangwon', name: '강원 아일랜드', x, shore: z + rz - 2.5, dir: 1 });
   buildIslandPier(world, plank, FARM_PIER);
   buildIslandPier(world, plank, NODEUL_PIER);
+  buildDeckRails(world); // 여의도한강공원 나무 데크 물가 난간 (선착장이 붙는 자리는 비움)
 }
 
 function buildIslandPier(world, plank, P) {
@@ -170,9 +176,9 @@ export class WaterTaxi {
     pier.moored.visible = false;
     this.update(0, 0, new Set(), 0);
   }
-  // 가까운 선착장 (내릴 수 있는 곳)
+  // 가까운 선착장: 뱃머리를 접안점에 정밀하게 맞추지 않아도 내릴 수 있게 한다.
   nearPier() {
-    let best = null, bd = 3.2;
+    let best = null, bd = 4.5;
     for (const p of this.world.piers) {
       const d = Math.hypot(p.boatAt[0] - this.pos.x, p.boatAt[1] - this.pos.z);
       if (d < bd) { bd = d; best = p; }

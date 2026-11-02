@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useUi } from '../game/ui.js';
+import { useUi, questCompleted } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { questApi, newKey } from '../api/questApi.js';
 import { questState, remaining } from '../game/storyQuest.js';
@@ -61,7 +61,7 @@ function Log({ engine, tab, code }) {
       const result = run ? await questApi.claim(run.questRunId, keys.current.get(action)) : await questApi.acceptQuest(quest.code, keys.current.get(action));
       if (!alive.current) return;
       keys.current.delete(action);
-      if (run) engine.coinsChanged(result.coinBalance);
+      if (run) { engine.coinsChanged(result.coinBalance); sfx.gold(); questCompleted({ code: quest.code, title: quest.title, coins: result.grantedCoins, icon: '📖' }); }
       await engine.refreshQuests();
       const [quests, runs, bonus] = await Promise.all([questApi.listQuests(), questApi.myQuestRuns(), questApi.dailyBonus()]);
       if (!alive.current) return;
@@ -83,6 +83,7 @@ function Log({ engine, tab, code }) {
       const result = await questApi.claimDailyBonus(keys.current.get(action));
       if (!alive.current) return;
       keys.current.delete(action); engine.coinsChanged(result.coinBalance);
+      sfx.gold(); questCompleted({ title: '일일 퀘스트 모두 완료', coins: result.grantedCoins, icon: '🎁' });
       const bonus = await questApi.dailyBonus();
       if (!alive.current) return;
       setData((old) => ({ ...old, bonus }));

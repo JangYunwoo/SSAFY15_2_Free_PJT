@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
+import com.ssafy.seoulisland.mvp.CustomizationCatalog;
 
 @Service
 public class LearningService {
@@ -25,9 +26,12 @@ public class LearningService {
     private final BusinessOperations operations;
     private final LearningClock clock;
     private final ObjectProvider<Island> island;
+    private final String giftName;
 
-    public LearningService(JdbcClient db, BusinessOperations operations, LearningClock clock, ObjectProvider<Island> island) {
+    public LearningService(JdbcClient db, BusinessOperations operations, LearningClock clock, ObjectProvider<Island> island,
+                           CustomizationCatalog items) {
         this.db = db; this.operations = operations; this.clock = clock; this.island = island;
+        this.giftName = items.item(LearningRules.FIRST_STUDY_GIFT).path("name").asString(); // 없는 아이템이면 시작 때 실패
     }
 
     @Transactional(readOnly = true)
@@ -81,10 +85,10 @@ public class LearningService {
         return operations.execute(player, "LEARNING_CLAIM", key, "session:" + sessionId, 200, op -> {
             Instant now = clock.now();
             var session = db.sql("""
-                    SELECT status,reward_xp,completes_at FROM learning_sessions
+                    SELECT status,reward_xp,completes_at,duration_minutes FROM learning_sessions
                     WHERE id=? AND player_id=? FOR UPDATE
                     """).params(sessionId, player).query((rs, i) -> new Object[] {
-                            rs.getString(1), rs.getInt(2), rs.getTimestamp(3).toInstant()
+                            rs.getString(1), rs.getInt(2), rs.getTimestamp(3).toInstant(), rs.getInt(4)
                     }).optional().orElseThrow(() -> new ApiProblem(404, "LEARNING_SESSION_NOT_FOUND", "학습 기록을 찾을 수 없어요."));
             String status = (String) session[0];
             Instant completes = (Instant) session[2];
@@ -111,9 +115,14 @@ public class LearningService {
             if (!LearningRules.title(balance - reward).equals(LearningRules.title(balance))) {
                 island.ifAvailable(i -> i.titlesChanged("development"));
             }
+            // 30분 이상 학습을 처음 마치면 싸피 후드 (블루) 한 벌 — 이미 옷장에 있으면 (샀거나 받았으면) 다시 주지 않음
+            boolean gifted = (Integer) session[3] >= LearningRules.FIRST_STUDY_GIFT_MINUTES && db.sql("""
+                    INSERT INTO customization_stock(player_id,item_code,quantity) VALUES(?,?,1) ON CONFLICT DO NOTHING
+                    """).params(player, LearningRules.FIRST_STUDY_GIFT).update() > 0;
             var response = new LinkedHashMap<String, Object>(view(player, now));
             response.put("claimedXp", reward);
             response.put("claimedSessionId", sessionId);
+            if (gifted) response.put("giftItem", Map.of("id", LearningRules.FIRST_STUDY_GIFT, "name", giftName));
             return response;
         });
     }

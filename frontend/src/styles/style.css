@@ -24,7 +24,8 @@
 .fish-catch-card.rare { border-color: #b04ad1; box-shadow: 0 0 0 4px #f3dcff, var(--shadow-md); }
 .fish-catch-grade { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); padding: 2px 10px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .fish-catch-pic { width: 100%; padding: 6px 4px 2px; border-radius: 12px; background: radial-gradient(circle at 50% 60%, #dff2ff, #fff3d6 70%); }
-.fish-catch-pic .fish-art, .fishdex-pic .fish-art, .fish-bag-pic .fish-art { display: block; width: 100%; height: auto; }
+.fish-catch-pic .fish-art, .fish-bag-pic .fish-art { display: block; width: 100%; height: auto; }
+.fishdex-pic .fish-art { display: block; width: 100%; height: 100%; }
 .fish-catch-card strong { font-size: 18px; }
 .fish-catch-card small { color: #6b5a3c; font-size: 13px; font-weight: 700; }
 .fish-catch-card em { color: #8c4d12; font-size: 11px; font-style: normal; }
@@ -694,6 +695,21 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .npc-onboarding.answer-only { padding: 0; background: none; box-shadow: none; }
 .npc-onboarding.answer-only #dialogChoice { position: static; }
 .npc-onboarding.answer-only .choice { width: 100%; padding: 10px 22px; text-align: center; }
+/* 김싸피 대답: 말풍선 오른쪽 위에 뜬 판 하나 (동물의숲 고르기처럼) · 고른 대답은 ▶ + 노란 형광펜 밑줄 */
+.dialog-answers { position: absolute; right: 0; bottom: calc(100% + 18px); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 22px 12px 14px; border-radius: 28px; background: var(--panel); box-shadow: var(--shadow-md); max-width: 100%; }
+.dialog-answer { position: relative; border: none; background: none; color: inherit; font: inherit; font-size: 19px; font-weight: var(--weight); line-height: 1.35; padding: 5px 6px 5px 30px; cursor: pointer; text-align: left; opacity: .62; transition: opacity .12s; }
+.dialog-answer span { padding: 0 3px; }
+.dialog-answer::before { content: ''; position: absolute; left: 8px; top: 50%; margin-top: -6px; border: 6px solid transparent; border-left: 10px solid var(--accent); opacity: 0; transition: opacity .12s, transform .12s; transform: translateX(-4px); }
+.dialog-answer.on { opacity: 1; }
+.dialog-answer.on::before { opacity: 1; transform: none; }
+.dialog-answer.on span { background: linear-gradient(transparent 58%, rgba(247,201,72,.75) 58%, rgba(247,201,72,.75) 92%, transparent 92%); border-radius: 3px; }
+.dialog-answer:focus-visible { outline: none; }
+.dialog-answer.on:focus-visible span { box-shadow: 0 0 0 2px var(--accent); }
+@media (max-width: 760px) {
+  .dialog-answers { max-width: 100%; padding: 10px 16px 10px 10px; }
+  .dialog-answer { font-size: 17px; padding-left: 26px; }
+  .dialog-answer::before { left: 6px; }
+}
 #dialogTalk { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 #dialogTalk .heard { align-self: flex-start; max-width: calc(100% - 20px); margin: 0 0 0 20px; padding: 6px 14px; border-radius: 14px; background: var(--panel); color: #2d251d; font-size: 16px; font-weight: 700; line-height: 1.45; opacity: 1; box-shadow: var(--shadow-md); overflow-wrap: anywhere; } /* 내가 한 말: 게임 화면 위에서도 읽히게 (4번 추가할일) */
 #dialogTalk .heard b { margin-right: 8px; padding: 1px 9px; border-radius: 999px; background: #3b6fd8; color: #fff; font-size: 13px; }
@@ -1176,14 +1192,33 @@ button.lotto-ball:hover { opacity: 0.85; }
 .homedecor .decor-home i.plain { background: repeating-linear-gradient(45deg, #fff8ec 0 3px, #e7ded2 3px 6px); }
 .decor-room { --wall: #fff8ec; --floor: #f3d3a6; position: relative; height: 110px; margin: 8px 0; border-radius: 14px; overflow: hidden; background: var(--wall); box-shadow: inset 0 0 0 2px rgba(0,0,0,.08); }
 .decor-room.plain-wall { background: repeating-linear-gradient(45deg, #fff8ec 0 10px, #f4ead9 10px 20px); }
-.decor-room .decor-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: repeating-linear-gradient(90deg, var(--floor) 0 38px, rgba(0,0,0,.12) 38px 40px), var(--floor); border-top: 6px solid #ff8fa3; }
+.decor-room .decor-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; overflow: hidden; background: repeating-linear-gradient(90deg, var(--floor) 0 38px, rgba(0,0,0,.12) 38px 40px), var(--floor); border-top: 6px solid var(--baseboard, #ff8fa3); }
 .decor-room.plain-floor .decor-floor { background: repeating-linear-gradient(90deg, #f3d3a6 0 38px, #e2bf8e 38px 40px); }
 .decor-room .decor-window { position: absolute; left: 50%; top: 14%; width: 74px; height: 42px; transform: translateX(-50%); background: #bfe6f7; border: 5px solid #fff; border-radius: 4px; }
+/* 논현 홈데코 무늬 (homeDecor.js · 그림 한 장 = --tile): 벽지는 바닥에서부터 · 바닥은 방처럼 45° 돌린 헤링본 · 문 · 계단은 그림 한 장 */
+.decor-room.wall-art { background: var(--wall-img) left bottom / var(--tile) var(--tile), #f2c4c4; }
+.decor-room.floor-art .decor-floor { background: none; }
+.decor-room.floor-art .decor-floor::before { content: ''; position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; background: var(--floor-img) 0 0 / var(--tile) var(--tile); transform: translate(-50%, -50%) rotate(45deg); }
+.decor-room .decor-door { position: absolute; left: 13%; bottom: calc(30% - 6px); width: 30px; height: 46px; background: #c99468; border: 3px solid #fff8ec; border-bottom: 0; border-radius: 3px 3px 0 0; }
+.decor-room.door-art .decor-door { background: var(--door-img) center / 100% 100% no-repeat; border: 0; }
+.decor-room .decor-stairs { position: absolute; right: 5%; bottom: calc(30% - 6px); width: 50px; height: 65px; }
+.decor-room .decor-stairs i { position: absolute; right: 0; left: calc(var(--i) * 7px); bottom: calc(var(--i) * 13px); height: 13px; background: #d6a678; border-top: 2px solid #c99468; }
+.decor-room.stairs-art .decor-stairs i { background: var(--step-img) center / 100% 100%; border: 0; border-left: 3px solid #f6f4f2; }
 .decor-room em { position: absolute; right: 8px; bottom: 6px; font-style: normal; font-size: 13px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.85); color: var(--ink); }
 .homedecor .decor-colors { align-items: center; gap: 4px; flex-wrap: wrap; }
 .homedecor .decor-colors .chip:has(i) { min-height: 28px; padding: 4px; }
 .homedecor .decor-custom { position: relative; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 .homedecor .decor-colors .decor-custom:has(i) { padding: 4px 10px 4px 4px; font-size: 13px; }
+.homedecor .decor-home i:not(.plain) { background-size: 9px 9px; }
+.homedecor .decor-patterns { gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.homedecor .decor-pattern { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; text-align: left; }
+.homedecor .decor-pattern > i { width: 34px; height: 34px; border-radius: 8px; flex: none; background-size: 17px 17px; }
+.homedecor .decor-pattern.decor-door > i { background-size: contain; background-repeat: no-repeat; background-position: center; background-color: transparent !important; }
+.homedecor .decor-pattern.decor-stairs > i { background-size: 100% 50%; background-repeat: repeat-y; }
+.homedecor .decor-pattern span { display: flex; flex-direction: column; font-size: 13px; line-height: 1.25; }
+.homedecor .decor-pattern small { display: inline-flex; align-items: center; gap: 3px; color: var(--sub); }
+.homedecor .decor-pattern.on small { color: inherit; opacity: .85; }
+.homedecor .decor-pattern small .coin { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
 .homedecor .decor-custom.off { cursor: default; opacity: .6; }
 .homedecor .decor-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; border: 0; padding: 0; }
 #placingBar.home-placing { max-width: calc(100vw - 32px); flex-wrap: wrap; justify-content: center; }
@@ -2431,7 +2466,7 @@ body:has(#garage) #phoneBtn { display: none; }
 #maintenancePanel .panel { max-width: min(90vw, 440px); text-align: center; }
 #maintenancePanel .hint { opacity: .75; font-size: 14px; }
 /* 🗒️ 주민 수첩 (npc-life-companion 10단계) */
-#npcBook { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(480px, calc(100vw - 32px)); max-height: min(620px, calc(100vh - 120px)); display: flex; flex-direction: column; gap: 10px; pointer-events: auto; z-index: 6; }
+#npcBook { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: min(520px, calc(var(--hud-height, 100vh) - 160px)); display: flex; flex-direction: column; gap: 10px; pointer-events: auto; z-index: 6; }
 #npcBook h2 { margin: 0; font-size: 22px; font-weight: var(--weight); }
 .npc-book-sum { margin: 0; font-size: 13px; color: var(--sub); }
 .npc-card-top { display: flex; align-items: center; gap: 10px; }
@@ -2760,8 +2795,15 @@ body:has(#garage) #phoneBtn { display: none; }
 .fishdex-card.unknown { opacity: 0.85; }
 .fishdex-grade { display: inline-block; padding: 0 5px; border-radius: 6px; color: #fff; font-size: 11px; font-weight: 700; }
 .fishdex-card .fishdex-grade { position: absolute; top: 4px; left: 4px; }
-.fishdex-pic.card { width: 100%; height: 48px; }
-.fishdex-pic.big { width: 100%; max-width: 320px; height: 150px; align-self: center; }
+.fishdex-pic.card { width: 100%; height: 50px; border-radius: 10px; background: radial-gradient(circle at 50% 60%, #dff2ff, #fff3d6 72%); }
+.fishdex-pic.big { width: 100%; max-width: 320px; height: 160px; align-self: center; }
+.fishdex-pic.big.front { max-width: 160px; }
+.fishdex-stage { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 8px 10px; border-radius: var(--r-md, 16px); border: var(--edge, 1.5px solid rgba(107,79,46,.28));
+  background: radial-gradient(circle at 50% 45%, #dff2ff, #fff3d6 70%); box-shadow: var(--shadow-sm); }
+.fishdex-stage.grade-Sp { border-color: #d99a00; box-shadow: 0 0 0 3px #fff1c2, var(--shadow-sm); }
+.fishdex-stage.grade-S { border-color: #b04ad1; box-shadow: 0 0 0 3px #f3dcff, var(--shadow-sm); }
+.fishdex-views { display: flex; gap: 6px; }
+.fishdex-views .chip { font-size: 13px; padding: 4px 14px; }
 .fishdex-steps { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--sub); }
 .fishdex-steps li.done { color: var(--fg); }
 .fishdex-detail { display: flex; flex-direction: column; gap: 6px; }
@@ -2786,3 +2828,38 @@ body:has(#garage) #phoneBtn { display: none; }
 @media (max-width: 420px) { .fish-boat-list li { grid-template-columns: 1fr 1fr; } .fish-boat-name { grid-column: 1 / -1; } }
 .fishdex-3d-wrap { display: flex; flex-direction: column; gap: 2px; }
 .fishdex-3d-wrap small { color: var(--sub); font-size: 11px; }
+
+/* 🎉 퀘스트 완료 카드 (QuestComplete.jsx) · 냥 날아가기 · 냥 칸 통통 · 받은 퀘스트 ✓ 줄 · 보상 대기 반짝임 */
+.quest-complete { position: fixed; left: 0; right: 0; top: 16vh; z-index: 90; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
+.quest-complete-card { position: relative; min-width: min(300px, calc(100vw - 32px)); max-width: min(420px, calc(100vw - 32px)); padding: 26px 28px 20px; border: 4px solid #f0b83f; border-radius: 26px; background: #fff8e9; color: #302746; text-align: center; box-shadow: 0 18px 50px rgba(48, 39, 70, .32); animation: quest-complete-life 3.2s cubic-bezier(.2, .9, .3, 1.2) forwards; }
+.quest-complete-icon { position: absolute; left: 50%; top: -30px; width: 56px; height: 56px; margin-left: -28px; display: grid; place-items: center; border-radius: 50%; background: #ffd96a; box-shadow: 0 0 0 4px #fff8e9, 0 6px 16px rgba(240, 184, 63, .55); font-size: 28px; }
+.quest-complete-kicker { display: inline-block; margin-top: 10px; padding: 3px 10px; border-radius: 999px; background: #302746; color: #fff; font-size: 11px; font-weight: 900; letter-spacing: .14em; }
+.quest-complete-card h2 { margin: 8px 0 2px; font-size: clamp(26px, 5vw, 34px); color: #e07a1f; text-shadow: 0 2px 0 #ffe3a3; }
+.quest-complete-title { margin: 0; font-size: 15px; font-weight: 700; color: #5b5170; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quest-complete-reward { display: inline-flex; align-items: center; gap: 6px; margin: 12px 0 0; padding: 6px 16px; border-radius: 999px; background: #fff0c4; color: #a86412; font-size: 20px; font-weight: 900; }
+.quest-complete-reward .coin { width: 20px; height: 20px; }
+.quest-complete-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.quest-complete-burst i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 3px; background: #f7c544; transform: rotate(var(--a)) translateY(0) scale(0); animation: quest-burst .9s ease-out .12s forwards; }
+.quest-complete-burst i:nth-child(3n) { background: #7ccf8a; } .quest-complete-burst i:nth-child(3n+1) { background: #ff8fa3; border-radius: 50%; }
+@keyframes quest-complete-life { 0% { opacity: 0; transform: translateY(-14px) scale(.6); } 12% { opacity: 1; transform: translateY(0) scale(1.06); } 20% { transform: scale(1); } 86% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-10px) scale(.96); } }
+@keyframes quest-burst { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(.4); } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-190px) scale(1); } }
+.quest-coin-fly { position: fixed; z-index: 91; width: 0; height: 0; pointer-events: none; }
+.quest-coin-fly .coin { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; opacity: 0; animation-name: quest-coin-fly; animation-timing-function: cubic-bezier(.5, 0, .7, .4); animation-fill-mode: forwards; }
+@keyframes quest-coin-fly { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 18% { opacity: 1; transform: translate(var(--sx), var(--sy)) scale(1.15); } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(.7); } }
+#bell.coin-bump { animation: coin-bump .5s ease-out; }
+#bell.coin-bump .coin { box-shadow: inset 0 0 0 2px #D9A23B, 0 0 0 4px rgba(247, 197, 68, .45); }
+@keyframes coin-bump { 0% { transform: scale(1); } 35% { transform: scale(1.18); } 65% { transform: scale(.96); } 100% { transform: scale(1); } }
+.quest-tracker-done { overflow: hidden; animation: quest-done-row 3.2s ease forwards; }
+.quest-tracker-item.done { background: #e6f6e8; box-shadow: inset 0 0 0 1px var(--green); }
+.quest-tracker-item.done strong { color: var(--green); }
+.quest-check { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 5px; border-radius: 50%; background: var(--green); color: #fff; font-size: 11px; font-style: normal; vertical-align: -2px; animation: quest-check-pop .45s cubic-bezier(.2, .9, .3, 1.4); }
+@keyframes quest-check-pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+@keyframes quest-done-row { 0%, 82% { max-height: 90px; opacity: 1; } 100% { max-height: 0; opacity: 0; } }
+.quest-tracker-item.just-ready { animation: quest-ready-pulse .8s ease-in-out 3; }
+@keyframes quest-ready-pulse { 0%, 100% { box-shadow: inset 0 0 0 1px var(--green); } 50% { box-shadow: inset 0 0 0 2px var(--green), 0 0 0 4px rgba(76, 175, 80, .3); background: #eefaef; } }
+@media (prefers-reduced-motion: reduce) {
+  .quest-complete-card { animation: quest-complete-fade 3.2s linear forwards; }
+  .quest-complete-burst, .quest-coin-fly { display: none; }
+  #bell.coin-bump, .quest-tracker-item.just-ready, .quest-check { animation: none; }
+}
+@keyframes quest-complete-fade { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }

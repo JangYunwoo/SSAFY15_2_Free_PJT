@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { SeoulMap, LANDMARKS, T } from '../src/game/seoulMap.js';
-import { CITY_HALL, hallToSite, GARDEN_SPOTS } from '../src/game/cityHall.js';
+import { CITY_HALL, hallToSite, GARDEN_SPOTS, FUND_DESK } from '../src/game/cityHall.js';
 import { plazaLayout, yulgokEdgeZ } from '../src/game/gwanghwamunPlaza.js';
 
 const site = (id) => LANDMARKS.find((l) => l.id === id);
@@ -90,4 +90,17 @@ test('광화문광장 북쪽 나무 줄 마당도 율곡로 연석까지 벽돌 
   assert.match(src, /treePit\(M, x, z, P\.pit\)/, '나무 구덩이');
   const P = plazaLayout(site('gwanghwamun').hd);
   for (const [x, z] of P.trees) assert.ok(z - P.pit / 2 > -site('gwanghwamun').hd - 0.4 && z + P.pit / 2 < P.northWall.z0, `나무 ${x} 구덩이는 연석 · 북쪽 담장 사이`);
+});
+
+test('민원실 창구 (정착 지원금 받기): 현관 계단 바로 앞 · 부지 안 · 기둥 · 꽃밭과 겹치지 않음 · engine 이 E 키로 받음', () => {
+  const c = site('cityhall'), P = CITY_HALL, [x, z] = hallToSite(FUND_DESK.bx, FUND_DESK.bz);
+  assert.ok(Math.abs(x) + FUND_DESK.r <= c.hw && Math.abs(z) <= c.hd, '부지 안');
+  const [, porchFront] = [0, P.porch.z1], [frontX] = hallToSite(0, porchFront);
+  assert.ok(x > frontX && x - frontX < 1.2, '현관 계단 바로 앞 (광장 쪽)');
+  assert.ok(Math.abs(z - P.oz) < 0.01, '현관 가운데 줄');
+  for (const sx of [-1, 1]) { const [cx, cz] = hallToSite(sx * P.porch.colX, P.porch.colZ); assert.ok(Math.hypot(x - cx, z - cz) > 0.5, '기둥과 떨어짐'); }
+  for (const [gx, gz] of GARDEN_SPOTS) assert.ok(Math.hypot(x - gx, z - gz) > P.gardens.r + 0.5, '꽃밭 밖');
+  const src = readFileSync(new URL('../src/game/cityHall.js', import.meta.url), 'utf8'), eng = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(src, /kind: 'cityhallFund'/);
+  assert.match(eng, /nearest\.kind === 'cityhallFund'/);
 });

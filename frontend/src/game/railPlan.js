@@ -24,7 +24,7 @@ export const PORTAL_H = Math.max(1.4, VEHICLE_H + 0.75); // 입체교차 철도 
 export const CLEARANCE = 0.35;   // 상판 아래와 차 사이 최소 여유
 export const FLAT_XZ = 1.9;      // 이 거리 안의 지상 이동면은 선로와 같은 땅을 쓰는 것으로 봄
 export const WALK_HEAD = 1.7 * 0.8 + 0.05; // Avatar 기본 키 × PERSON + 머리 위 여유 (배율 0.8 자체가 키는 아님)
-export const PILLAR_R = 0.3;     // 땅 위 고가 기둥 충돌 반지름 (기둥 굵기 0.26 + 여유)
+export const PILLAR_R = 0.3;     // 고가 기둥 배치 간격 반지름 (플레이 중 통과 가능)
 // 2호선 고가 높이 (2026-10-30 2차 지도): 상판 아래(h - 0.32)가 보행자 머리(WALK_HEAD) 위로 0.12 넘게 → 모든 고가 밑을 걸어서 지나감
 //  도로 위 입체교차 · 한강 철교 땅 위 구간 모두 (PORTAL_H 는 도로 원본 정리(roadSource 역 겹침)에서 그대로 씀)
 export const TRAM_OVER_H = WALK_HEAD + 0.32 + 0.12;
@@ -427,7 +427,7 @@ export function railSupports(samples, pierRows = []) { // eslint-disable-line no
       pillars.push({ x: s.x, z: s.z, h: s.h, i, han: true, r: PIER_R });
     }
   }
-  for (let i = 0; i < N; i += 2) { const s = samples[i]; if (s.h > 0.6 && s.h - DECK < VEHICLE_H + 0.2 && !s.over) colliders.push({ x: s.x, z: s.z, r: 1.0, i }); }
-  for (const p of pillars) if (!p.han) colliders.push({ x: p.x, z: p.z, r: PILLAR_R, i: p.i });
+  for (let i = 0; i < N; i += 2) { const s = samples[i]; if (s.h > 0.6 && s.h - DECK < VEHICLE_H + 0.2 && !s.over) colliders.push({ x: s.x, z: s.z, r: 1.0, i, decor: true }); }
+  for (const p of pillars) if (!p.han) colliders.push({ x: p.x, z: p.z, r: PILLAR_R, i: p.i, decor: true });
   return { pillars, colliders };
 }

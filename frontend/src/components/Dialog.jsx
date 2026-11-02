@@ -11,7 +11,9 @@ import { MODE_DOT, AI_NOTICE } from '../game/npcButtons.js';
 // 1025 #8: 주민이 부탁 · 같이 가기를 제안하면 [수락하기 | 같이 가기] [다음에 하기] 두 버튼 (누르면 대화를 맺음) · 그동안 입력칸은 흐리게
 // 게임 입구: 내 기록 · 숙련 레벨(브론즈~다이아) · 경험치 · 다음 숙련 칭호까지 (회원, progress)
 // 14-3: 이름표 끝 작은 "편집" 칩 = 내 화면에서만 주민 꾸미기 (버튼 줄 4칸은 그대로) · 별명이면 이름표에 작은 (원래 이름)
+// 김싸피 대답 (메인 스토리 안내를 대사로 말한 뒤): 말풍선 오른쪽 위에 뜬 판 하나에 목록으로 (동물의숲 고르기처럼)
 export default function Dialog({ engine, dialog }) {
+  const answers = dialog.onboarding && !dialog.onboarding.speech && dialog.onboarding.buttons?.length ? dialog.onboarding.buttons : null;
   return (
     <div id="dialog">
       <span id="dialogName" style={{ background: dialog.tag }}>{dialog.name}
@@ -30,6 +32,7 @@ export default function Dialog({ engine, dialog }) {
         {dialog.text}
         {dialog.advanceHint && <small className="dialog-advance-hint">{dialog.advanceHint}</small>}
       </button>
+      {answers && <AnswerMenu key={answers.map((b) => b.action).join('|')} engine={engine} answers={answers} />}
       {dialog.progress && (
         <div className="game-progress" aria-label="내 게임 기록과 숙련 레벨">
           <b>{dialog.progress.head}</b>
@@ -53,7 +56,7 @@ export default function Dialog({ engine, dialog }) {
           ))}
         </div>
       )}
-      {dialog.onboarding && (
+      {dialog.onboarding && !answers && (
         <div className={`npc-onboarding${dialog.onboarding.speech ? '' : ' answer-only'}`} aria-label="김싸피 메인 스토리 안내">
           {dialog.onboarding.speech && <p className="npc-onboarding-speech">{dialog.onboarding.speech}</p>}
           <div id="dialogChoice" className="trip-choice">
@@ -62,6 +65,26 @@ export default function Dialog({ engine, dialog }) {
         </div>
       )}
       {dialog.talk && <TalkInput engine={engine} dialog={dialog} />}
+    </div>
+  );
+}
+
+// 대답 목록: 처음엔 첫 대답에 ▶ + 형광펜 밑줄 · 마우스를 올리거나 ↑↓ 로 다른 대답을 고름 · 누르거나 Enter 로 결정
+function AnswerMenu({ engine, answers }) {
+  const [pick, setPick] = useState(0);
+  const refs = useRef([]);
+  const move = (i) => { const n = (i + answers.length) % answers.length; setPick(n); refs.current[n]?.focus(); };
+  const onKey = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); move(pick + (e.key === 'ArrowDown' ? 1 : -1)); }
+  };
+  return (
+    <div className="dialog-answers" role="group" aria-label="대답 고르기" onKeyDown={onKey}>
+      {answers.map((b, i) => (
+        <button key={b.action} ref={(el) => { refs.current[i] = el; }} type="button" className={`dialog-answer${pick === i ? ' on' : ''}`}
+          aria-current={pick === i || undefined} onMouseEnter={() => setPick(i)} onFocus={() => setPick(i)} onClick={() => engine.npcButton(b)}>
+          <span>{b.label}</span>
+        </button>
+      ))}
     </div>
   );
 }

@@ -101,19 +101,32 @@ case "${plan[0]}" in
       write_report "only @Tag(postgres) tests selected; deferred to postgresTest" 0 0 0
       exit 0
     fi
-    if [[ -n "$shard" ]]; then
+    if [[ -n "$shard" || -n "${LIGHT_TESTS:-}" ]]; then
       # 패턴을 실제 테스트 클래스로 펼쳐 칸마다 나눈다 (이름순으로 하나씩 번갈아). 칸에 몫이 없으면 그냥 끝.
-      index="${shard%%/*}" total="${shard##*/}" n=0 mine=()
+      # LIGHT_TESTS=1 (MR, 2026-11-02): 서버 · DB 를 띄우는 무거운 테스트(@SpringBootTest · Testcontainers)는 빼고
+      # 가벼운 테스트만. 무거운 것을 하나라도 뺐으면 앱이 뜨는지만 1/2 칸에서 한 번 본다 (MigrationAndConstraintTest).
+      # 무거운 테스트 전부는 하루 한 번 스케줄 전체 테스트에서 돈다.
+      [[ -n "$shard" ]] || shard="1/1"
+      index="${shard%%/*}" total="${shard##*/}" n=0 mine=() heavy=0
+      test_src="$root/backend/src/test/java"
       while IFS= read -r cls; do
         for pattern in "${selected_patterns[@]}"; do
           # shellcheck disable=SC2053  # 패턴은 글롭으로 맞춘다 (com.x.admin.* 은 하위 패키지까지)
           if [[ "$cls" == $pattern ]]; then
+            if [[ -n "${LIGHT_TESTS:-}" ]] && grep -qE '@SpringBootTest|@DataJpaTest|@WebMvcTest|PostgresInitializer|Testcontainers' "$test_src/${cls//.//}.java" 2>/dev/null; then
+              heavy=$((heavy + 1))
+              break
+            fi
             if (( n % total == index - 1 )); then mine+=("$cls"); fi
             n=$((n + 1))
             break
           fi
         done
       done < <(bash "$root/scripts/backend-test-shard.sh" 1/1)
+      if (( heavy > 0 )) && (( index == 1 )); then
+        echo "Light tests only: $heavy heavy test classes (server + DB) wait for the daily full run; one context smoke test instead."
+        mine+=(com.ssafy.seoulisland.MigrationAndConstraintTest)
+      fi
       if (( ${#mine[@]} == 0 )); then
         echo "Affected backend tests (${selected_patterns[*]}): nothing for shard $shard (${n} classes in all)."
         write_report "affected tests: none on shard $shard" 0 0 0

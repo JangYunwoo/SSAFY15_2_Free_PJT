@@ -37,10 +37,10 @@ test('mobile uses the low LOD when there is one', () => {
   assert.equal(isMobileView(null), false);
 });
 
-test('the 3D viewer is code-split and only loaded from the obtained detail', () => {
-  const src = readFileSync(new URL('../src/components/PhoneFishDex.jsx', import.meta.url), 'utf8');
+test('the 3D viewer is code-split and the phone dex never renders it (admin preview only)', () => {
+  const src = readFileSync(new URL('../src/components/Fish3D.jsx', import.meta.url), 'utf8');
   assert.match(src, /lazy\(\(\) => import\('\.\/FishModelView\.jsx'\)\)/);
   assert.doesNotMatch(src, /^import .*FishModelView/m);
-  const unobtained = src.slice(src.indexOf('if (!d.obtained)'), src.indexOf('const when ='));
-  assert.doesNotMatch(unobtained, /Fish3D/, 'unobtained species never load 3D');
+  const dex = readFileSync(new URL('../src/components/PhoneFishDex.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(dex.slice(dex.indexOf('function FishDex(')), /Fish3D|FishModelView/, 'dex list and detail are 2D only');
 });
