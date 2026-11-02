@@ -22,7 +22,7 @@ const GUIDE_LABEL = {
   SETTLE_UPKEEP: '이번 주 유지비 내기',
   CONSULT_REALTOR: '몽실 사장에게 가기', BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '논현 가구점 길 안내',
   BUILD_NPC_AFFECTION: '주민 부탁 확인', TRY_TEAM_SPORT: '오리배 선착장 길 안내',
-  FULFILL_NPC_COMMISSION: '주민 의뢰 확인', COMBINE_CLUES: '단서 조합', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
+  FULFILL_NPC_COMMISSION: '주민 부탁 확인', COMBINE_CLUES: '단서 조합', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
 };
 
 const FURNITURE_IDS = itemsOf('furniture').map((it) => it.id);
@@ -167,7 +167,7 @@ export default function MainStoryCard({ engine }) {
         <progress max={1} value={progress.ratio} aria-valuetext={`${progress.current} / ${progress.target}냥`} />
         {progress.note && <small>{progress.note}</small>}
       </div>}
-      {!paused && REQUEST_STEPS.has(snapshot.currentStep) && <RequestHowTo deliver={snapshot.currentStep === 'FULFILL_NPC_COMMISSION'} />}
+      {!paused && REQUEST_STEPS.has(snapshot.currentStep) && <RequestHowTo />}
     </section>
     {paused && <div className="tutorial-actions">
       <button type="button" className="btn green" onClick={() => void mainStory.resume().catch(() => {})}>이어서 진행하기</button>
@@ -289,18 +289,16 @@ export function doneChipText(items, unit = '단계') {
 // 주민 부탁 미션: 게임만 하고 끝난 줄 아는 일이 없게, 대화창 [🙋 부탁 있어?] 단추로 받고 · 하고 · 다시 눌러 알리는 순서를 카드에 (1102)
 const REQUEST_STEPS = new Set(['BUILD_NPC_AFFECTION', 'FULFILL_NPC_COMMISSION']);
 const ASK_CHIP = <b className="request-howto-chip">🙋 부탁 있어?</b>;
-export function RequestHowTo({ deliver = false }) {
+export function RequestHowTo() {
   return <div className="request-howto" role="group" aria-label="주민 부탁 받는 법">
     <strong>이렇게 하면 돼요</strong>
     <ol>
       <li><span>1</span><p>김싸피 말고 <b>주민에게 말 걸기</b></p></li>
       <li><span>2</span><p>대화창 아래 {ASK_CHIP} 누르고 <b>👍 수락하기</b></p></li>
-      <li><span>3</span><p>{deliver ? <>부탁한 <b>작물을 가방에 챙기기</b> (텃밭 · 농장 상점)</> : <>부탁 들어주기 <small>(말 전하기 · 작물 가져다주기 · 같이 가기)</small></>}</p></li>
+      <li><span>3</span><p>부탁 들어주기 <small>(말 전하기 · 작물 가져다주기 · 같이 가기)</small></p></li>
       <li><span>4</span><p>그 주민에게 돌아가 {ASK_CHIP} <b>한 번 더</b> → 완료!</p></li>
     </ol>
-    <small className="request-howto-note">{deliver
-      ? <>앞 단계에서 한 부탁은 안 쳐요. <b>가져다주기</b>가 아닌 부탁이 나오면 다른 주민에게 물어보세요.</>
-      : '부탁을 받지 않고 게임만 하면 미션이 끝나지 않아요.'}</small>
+    <small className="request-howto-note">부탁을 받지 않고 게임만 하면 미션이 끝나지 않아요.</small>
   </div>;
 }
 
