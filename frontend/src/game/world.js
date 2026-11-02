@@ -145,6 +145,11 @@ function starGeometry() {
 const SIGN_CLEAR = 3.5;
 const LAMP_SIGN_CLEAR = 2.5;
 const SPAWN_CLEAR = 10;
+// 흩뿌린 나무 손질 (scatter 자리는 spotRng 고정이라 늘 같은 자리 · 섬 좌표 소수 셋째 자리까지): remove 지우기 · dx/dz 옮기기 (화면 기본 시점 왼쪽 = −x)
+export const TREE_FIX = [
+  { x: 9.697, z: 10.552, remove: true }, // 2026-11-02: 시청역 출구 앞 은행나무
+  { x: 4.219, z: 14.301, dx: -1.5 }, // 2026-11-02: 그 왼쪽 초록나무를 조금 더 왼쪽으로
+];
 const SHADOW_R = 30;     // 해 그림자를 그리는 반경 (내 주변)
 const TREE_SHADOW_R = SHADOW_R * 1.5 + 17; // 나무 구역(24칸) 가운데까지 거리: 그림자 상자 대각선 + 구역 반 대각선
 const TREE_LOD_R = 60;   // 이보다 먼 나무 구역은 잎을 줄인 나무로 (city.js treeGeometry lod)
@@ -634,6 +639,16 @@ export class World {
     const gone = new Set(), m = this.map;
     // 한강 다리 상판 바로 옆 땅 (잎이 난간·상판을 덮음 · 성수대교 북단과 중랑천 하구 사이)
     const byHanDeck = (x, z) => [-1, 0, 1].some((dz) => [-1, 0, 1].some((dx) => { const [tx, tz] = m.t(x + dx, z + dz); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] === T.BRIDGE && m.bkind[m.i(tx, tz)] === 1; }));
+    // 흩뿌린 나무를 한 그루씩 손으로 고침 (TREE_FIX): 지우기 · 옮기기 (옮긴 나무도 아래 길 · 표지판 비움 검사를 그대로 받음)
+    const moved = [];
+    this.treeList = this.treeList.filter((t) => {
+      const fix = TREE_FIX.find((f) => Math.abs(f.x - t.x) < 0.02 && Math.abs(f.z - t.z) < 0.02);
+      if (!fix) return true;
+      gone.add(`${t.x},${t.z}`); // 원래 자리 충돌 원도 치움
+      if (fix.remove) return false;
+      t.x += fix.dx || 0; t.z += fix.dz || 0; moved.push(t);
+      return true;
+    });
     this.treeList = this.treeList.filter((t) => {
       if (byHanDeck(t.x, t.z)) { gone.add(`${t.x},${t.z}`); return false; }
       if (onGangwonIsland(t.x, t.z)) { if (t.kind === 'palm') return true; gone.add(`${t.x},${t.z}`); return false; } // 강원 아일랜드 모래섬은 야자수만
@@ -645,6 +660,7 @@ export class World {
     const keep = (c) => !(c.type === 'c' && gone.has(`${c.x},${c.z}`));
     this.colliders = this.colliders.filter(keep);
     for (const [k, list] of this.cgrid) this.cgrid.set(k, list.filter(keep));
+    for (const t of moved) if (this.treeList.includes(t)) this.addCollider({ type: 'c', x: t.x, z: t.z, r: 0.42 * t.s, decor: true }); // 옮긴 자리 충돌 원 (scatter plant 와 같은 크기)
     // 가까운 곳만 그리도록 24칸 구역으로 나눠서 인스턴싱
     const cells = new Map();
     for (const t of this.treeList) {
@@ -761,6 +777,8 @@ export class World {
       // 안내판 바로 앞에 서서 글씨를 가리지 않게
       if (this.signSpots.some((p) => Math.hypot(x - p.x, z - p.z) < (p.r ?? LAMP_SIGN_CLEAR))) continue;
       taken.add(ck);
+      // 랜드마크가 비운 앞마당(lampClear): 이 구역 가로등은 그냥 뺌 (다른 칸으로 옮겨 가 덤불 자리를 뺏지 않게 · 성수 옷가게)
+      if (this.lampClear?.some((p) => Math.hypot(x - p.x, z - p.z) < p.r)) continue;
       spots.push({ x, z, ry: dir[0] ? Math.PI / 2 : 0 });
       this.addCollider({ type: 'c', x, z, r: 0.14, decor: true });
     }

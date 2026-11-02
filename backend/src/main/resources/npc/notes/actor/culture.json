@@ -1,0 +1,46 @@
+[
+  {"id": "actor.music.1", "topic": "music", "replies": [
+    {"text": "영화 음악 좋아해요! 들으면 머릿속에 장면이 펼쳐져요.", "emotion": "happy"},
+    {"text": "밤엔 잔잔한 피아노 곡 틀어 놓고 대본 읽어요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.sing.1", "topic": "sing", "replies": [
+    {"text": "노래요? 뮤지컬 오디션 때문에 매일 연습해요, 한 소절 들려줄까요?", "emotion": "happy"},
+    {"text": "노래방 가면 저 감정 잡고 불러요, 각오해요!", "emotion": "happy"}
+  ]},
+  {"id": "actor.food.1", "topic": "food", "replies": [
+    {"text": "김밥이요! 오디션 대기실에서 먹던 김밥이 제일 맛있어요.", "emotion": "happy"},
+    {"text": "따뜻한 국물 좋아해요. 목에 좋거든요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.movie.1", "topic": "movie", "replies": [
+    {"text": "영화는 제 꿈 그 자체예요! 볼 때마다 저 자리에 서는 상상을 해요.", "emotion": "happy"},
+    {"text": "조연이 빛나는 영화를 좋아해요. 작은 역할도 다 소중하거든요.", "emotion": "happy"}
+  ]},
+  {"id": "actor.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 매일 밤 봐요. 배우들 눈빛을 따라 해 보면서요.", "emotion": "happy"},
+    {"text": "요즘 뭐 재밌어요? 추천해 주면 같이 이야기하고 싶어요!", "emotion": "happy"}
+  ]},
+  {"id": "actor.sport.1", "topic": "sport", "replies": [
+    {"text": "아침마다 한강공원 달려요. 숨이 길어야 대사가 흔들리지 않거든요.", "emotion": "neutral"},
+    {"text": "운동은 잘 못해도, 응원은 섬에서 제일 잘할 자신 있어요!", "emotion": "happy"}
+  ]},
+  {"id": "actor.book.1", "topic": "book", "replies": [
+    {"text": "희곡을 즐겨 읽어요. 소리 내서 읽으면 인물이 살아나요.", "emotion": "happy"},
+    {"text": "시집도 좋아해요. 짧은 말에 마음이 다 들어 있어서요.", "emotion": "happy"}
+  ]},
+  {"id": "actor.season.1", "topic": "season", "replies": [
+    {"text": "봄이 좋아요! 오디션 철이 시작되거든요.", "emotion": "happy"},
+    {"text": "가을밤도 좋아요. 쓸쓸한 장면 연습하기 딱이에요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.joke.1", "topic": "joke", "replies": [
+    {"text": "제가 연기 제일 잘하는 순간이 언제게요? 오디션 떨어지고 괜찮은 척할 때요, 하하!", "emotion": "happy"},
+    {"text": "대본이 왜 늘 바빠 보이게요? 할 말이 너무 많아서요!", "emotion": "happy"}
+  ]},
+  {"id": "actor.game_play.1", "topic": "game_play", "replies": [
+    {"text": "놀이 좋아해요! 노래방이랑 카트는 언제든 좋아요.", "emotion": "happy"},
+    {"text": "이기는 것보다 같이 웃는 게 더 좋아요.", "emotion": "happy"}
+  ]},
+  {"id": "actor.gift.1", "topic": "gift", "replies": [
+    {"text": "선물이요? 마음만으로도 정말 감동이에요!", "emotion": "happy"},
+    {"text": "안 줘도 돼요! 와 준 것만으로 제일 큰 선물이에요.", "emotion": "happy"}
+  ]}
+]

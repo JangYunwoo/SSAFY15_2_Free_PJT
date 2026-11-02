@@ -11,6 +11,7 @@ import Wardrobe from './Wardrobe.jsx';
 import { quickPick, verifySeed } from '../game/lottery.js';
 import RealtyShop from './RealtyShop.jsx';
 import FarmShop from './FarmShop.jsx';
+import CityHallDesk from './CityHallDesk.jsx';
 import FishMarket from './FishMarket.jsx';
 import CasinoExchange from './CasinoExchange.jsx';
 import MarketBooth from './MarketBooth.jsx';
@@ -298,7 +299,7 @@ function HomeFurniture({ engine, player }) {
   </>;
 }
 
-const TITLES = { boutique: '👕 성수 옷가게', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 미용실', furniture: '🛋️ 논현 가구점', homedecor: '🎨 논현 홈데코', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 동글서울 부동산', bank: '🏦 동글서울 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입', casinochips: '🎰 카지노 칩 환전' };
+const TITLES = { boutique: '👕 성수 옷가게', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 미용실', furniture: '🛋️ 논현 가구점', homedecor: '🎨 논현 홈데코', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 동글서울 부동산', bank: '🏦 동글서울 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입', casinochips: '🎰 카지노 칩 환전', cityhall: '🏛️ 서울시청 민원실' };
 
 export default function ShopPanel({ engine, onMarketTutorial }) {
   const shop = useUi((s) => s.shop);
@@ -321,6 +322,12 @@ export default function ShopPanel({ engine, onMarketTutorial }) {
     <div id="shopPanel" className="panel shop-booth" role="dialog" aria-label={`${shop.merchant} 부스`} onKeyDownCapture={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }}>
       <Header title={`🧺 ${shop.merchant}`} coins={player.coins} onClose={close} />
       <MarketBooth key={`${player.id}:${shop.booth}`} engine={engine} player={player} booth={shop.booth} merchant={shop.merchant} />
+    </div>
+  );
+  if (shop.kind === 'cityhall') return ( // 🏛️ 서울시청 민원실: 쌓인 지원금을 종류별 슬롯으로 하나씩 받기
+    <div id="shopPanel" className="panel shop-cityhall" role="dialog" aria-label={TITLES.cityhall} onKeyDownCapture={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }}>
+      <Header title={TITLES.cityhall} coins={player.coins} onClose={close} />
+      <CityHallDesk key={player.id} engine={engine} items={shop.items} />
     </div>
   );
   if (shop.kind === 'realty') return <RealtyShop key={`${player.id || player.nickname}:${shop.parcelId || ''}`} engine={engine} player={player} parcelId={shop.parcelId} startTab={shop.tab} remote={!!shop.remote} onClose={close} />; // 부동산 건물 안 · 매물 앞에서 여는 가게 창

@@ -1,0 +1,46 @@
+[
+  {"id": "gunner.music.1", "topic": "music", "replies": [
+    {"text": "쿵쾅거리는 거! 배틀 들어가기 전에 이어폰으로 크게 틀어.", "emotion": "happy"},
+    {"text": "조용한 노래 들으면 잠 와. 나는 빠른 박자 아니면 못 들어.", "emotion": "neutral"}
+  ]},
+  {"id": "gunner.sing.1", "topic": "sing", "replies": [
+    {"text": "노래? 음정은 몰라도 목청은 자신 있어!", "emotion": "happy"},
+    {"text": "노래방 가면 나 마이크 안 놓는다, 각오해.", "emotion": "happy"}
+  ]},
+  {"id": "gunner.food.1", "topic": "food", "replies": [
+    {"text": "새벽 편의점 핫바랑 콜라! 랭크전 끝나고 먹으면 그게 보상이지.", "emotion": "happy"},
+    {"text": "고기! 운동하고 고기 먹으면 다음 날 손이 더 빨라져.", "emotion": "happy"}
+  ]},
+  {"id": "gunner.movie.1", "topic": "movie", "replies": [
+    {"text": "쫓고 숨고 달리는 영화! 보다가 나도 모르게 몸이 움직여.", "emotion": "happy"},
+    {"text": "느린 영화는 중간에 잠들어. 진짜야.", "emotion": "neutral"}
+  ]},
+  {"id": "gunner.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 잘 안 봐. 다음 화 기다리는 게 너무 답답해.", "emotion": "neutral"},
+    {"text": "운동 드라마는 봐! 마지막 경기 장면에서 소리 질렀어.", "emotion": "happy"}
+  ]},
+  {"id": "gunner.sport.1", "topic": "sport", "replies": [
+    {"text": "운동은 다 좋아! 그중에서 그림 총 배틀이 최고고.", "emotion": "happy"},
+    {"text": "아침마다 헬스장 가. 반응 속도는 결국 몸에서 나오거든.", "emotion": "neutral"}
+  ]},
+  {"id": "gunner.book.1", "topic": "book", "replies": [
+    {"text": "책? 내 손으로 쓴 공략 수첩은 읽지!", "emotion": "happy"},
+    {"text": "글 많은 책은 세 장 넘기면 잠들어.", "emotion": "neutral"}
+  ]},
+  {"id": "gunner.season.1", "topic": "season", "replies": [
+    {"text": "여름! 땀 흘리면서 한판 하고 시원한 거 마시는 맛.", "emotion": "happy"},
+    {"text": "겨울엔 손이 굳어서 싫어. 장갑 끼고 연습해.", "emotion": "neutral"}
+  ]},
+  {"id": "gunner.joke.1", "topic": "joke", "replies": [
+    {"text": "내가 왜 아직 1등이 아닌 줄 알아? 시즌이 안 끝났거든!", "emotion": "happy"},
+    {"text": "내 이름이 왜 태풍인 줄 알아? 지나가면 다 날아가거든, 크크!", "emotion": "happy"}
+  ]},
+  {"id": "gunner.game_play.1", "topic": "game_play", "replies": [
+    {"text": "놀이는 다 좋아! 승부 붙는 건 뭐든 콜이야.", "emotion": "happy"},
+    {"text": "카트 타면 나 코너에서 절대 브레이크 안 밟아.", "emotion": "happy"}
+  ]},
+  {"id": "gunner.gift.1", "topic": "gift", "replies": [
+    {"text": "선물? 고마워, 이건 다음 판 부적으로 쓴다!", "emotion": "happy"},
+    {"text": "에이, 안 줘도 돼! 대신 한판 같이 해 주면 그게 선물이야.", "emotion": "happy"}
+  ]}
+]

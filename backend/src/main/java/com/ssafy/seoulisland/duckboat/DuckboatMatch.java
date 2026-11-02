@@ -16,6 +16,9 @@ final class DuckboatMatch {
     final Map<UUID,Player> players=new LinkedHashMap<>();
     UUID host; String phase="waiting"; long fillAt,startsAt,endsAt,finishedAt,lastTick; int seed,humansAtStart,rosterVersion,eventId;
     DuckboatRace race; List<Map<String,Object>> results=List.of(); boolean settled; // settled: 결과 저장·보상을 한 번 했는지 (DuckboatResults)
+    /** 아이템 · 충돌 소식 (화면이 '물벼락!' · '비둘기 습격!' 같은 말풍선을 서버 기준으로 띄움) — 최근 FEED 개만, id 는 계속 늘어남. */
+    static final int FEED=24; static final Set<String> FEED_TYPES=Set.of("pickup","curse","splash","pigeon","squash","dive","rocket","banana","giant","slip","fake","ship","tow");
+    final ArrayDeque<Map<String,Object>> feed=new ArrayDeque<>(); long feedId;
     static final class Player {
         final UUID id; final String name; final JsonNode look;
         String socket; boolean left,bot; int boat=-1; long detachedAt,seq=-1; final ArrayDeque<Long> recent=new ArrayDeque<>();
@@ -67,7 +70,7 @@ final class DuckboatMatch {
         if(p.recent.size()>=MAX_TAPS)return false;
         p.recent.addLast(now);return race.tap(p.boat,foot);
     }
-    /** 물대포 한 발 (가진 것만 · 경기 중 · 내 배). */
+    /** 들고 있는 아이템 쓰기 — 물대포 · 잠수 · 로켓 · 바나나 · 비둘기 · 대왕 오리 (가진 것만 · 경기 중 · 내 배). */
     synchronized boolean use(UUID id){Player p=member(id);return phase.equals("playing")&&p.boat>=0&&!p.bot&&p.socket!=null&&race.useItem(p.boat);}
     synchronized void steer(UUID id,int dir){Player p=member(id);if(phase.equals("playing")&&p.boat>=0&&!p.bot)race.steer(p.boat,dir);}
 
@@ -83,7 +86,9 @@ final class DuckboatMatch {
         if(now<startsAt)return;
         if(phase.equals("countdown")){phase="playing";lastTick=startsAt;eventId++;}
         double dt=Math.min(1.0,Math.max(0,(now-lastTick)/1000.0));lastTick=now;
-        race.advance(dt,240);race.events.clear();
+        race.advance(dt,240);
+        for(DuckboatRace.Event e:race.events)if(FEED_TYPES.contains(e.type())){feed.addLast(Map.of("id",++feedId,"type",e.type(),"i",e.boat(),"v",e.value()));if(feed.size()>FEED)feed.pollFirst();}
+        race.events.clear();
         if(race.allDone()||now>=endsAt)finish(now);
     }
     void finish(long now){
@@ -111,7 +116,9 @@ final class DuckboatMatch {
         r.put("remaining",phase.equals("waiting")?RULES.path("duration").asDouble():Math.max(0,(endsAt-Math.max(startsAt,now))/1000.0));
         r.put("seed",race==null?null:seed);r.put("t",race==null?0:race.t);
         r.put("players",players.values().stream().filter(p->!p.left||p.boat>=0).map(p->{Map<String,Object> row=new LinkedHashMap<>();row.put("id",p.id);row.put("name",p.name);row.put("boat",p.boat);row.put("connected",p.socket!=null);row.put("bot",p.bot);row.put("left",p.left);if(full)row.put("look",p.look);return row;}).toList());
-        if(race!=null)r.put("boats",race.boats.stream().map(b->{Map<String,Object> row=new LinkedHashMap<>();row.put("i",b.i);row.put("x",b.x);row.put("z",b.z);row.put("v",b.v);row.put("steer",b.steer);row.put("bump",b.bump);row.put("boost",b.boost);row.put("item",b.item);row.put("combo",b.combo);row.put("done",b.done);row.put("rank",b.rank);row.put("human",b.human);return row;}).toList());
+        if(race!=null)r.put("boats",race.boats.stream().map(b->{Map<String,Object> row=new LinkedHashMap<>();row.put("i",b.i);row.put("x",b.x);row.put("z",b.z);row.put("v",b.v);row.put("steer",b.steer);row.put("bump",b.bump);row.put("boost",b.boost);row.put("item",b.item);row.put("combo",b.combo);row.put("done",b.done);row.put("rank",b.rank);row.put("human",b.human);
+            row.put("dive",b.dive);row.put("giant",b.giant);row.put("curse",b.curse);row.put("spin",b.spin);row.put("peck",b.peck);row.put("tow",b.tow);return row;}).toList());
+        if(race!=null){r.put("drops",race.drops.stream().map(d->List.of(d.x(),d.z())).toList());r.put("feed",List.copyOf(feed));}
         if(phase.equals("finished"))r.put("results",results);
         return r;
     }

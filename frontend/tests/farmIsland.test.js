@@ -66,6 +66,22 @@ test('a player can walk from the pier landing through the plaza to the farm towe
   assert.equal(surfacePassable(m, land, stream, x, z - rz - 2, 0.3, false), false, 'the sea stays impassable on foot');
 });
 
+test('farm pier begins at the north shore while the visible taxi stays in place', () => {
+  const edge = z - rz;
+  const { shore, dir, mooredAt } = FARM_PIER;
+  const { deckEnd, rect, boatAt, stand, land: landing } = islandPierLayout(FARM_PIER);
+  assert.equal(dir, -1, 'the pier faces the sea to the north');
+  assert.equal(shore, edge + 0.5, 'the deck begins on the last land tile');
+  assert.deepEqual(rect, { x0: x - 0.85, x1: x + 0.85, z0: deckEnd, z1: edge + 1 });
+  assert.ok(deckEnd < edge - 2, 'most of the deck projects over water');
+  assert.ok(onFarmIsland(...landing) && stand[1] > deckEnd && stand[1] < edge);
+  const { land: landMask, stream } = groundMasks(m);
+  assert.equal(surfacePassable(m, landMask, stream, ...landing, 0.3, false), true, 'the island path reaches the deck');
+  assert.equal(surfacePassable(m, landMask, stream, ...stand, 0.3, false, [rect]), true, 'the boarding spot stays walkable');
+  assert.deepEqual(mooredAt, [x + 1.35, edge - 0.9], 'the visible taxi remains at its original position');
+  assert.equal(m.tile[at(...mooredAt)], T.WATER);
+  assert.equal(m.tile[at(...boatAt)], T.WATER, 'the boarding boat starts in open water');
+});
 test('a water taxi can sail from the river to the farm pier through the northeast lane', () => {
   const hanDeck = (k) => m.tile[k] === T.BRIDGE && m.bkind[k] === 1; // 배는 한강 다리 밑으로 지나감 (gangwonNav.boatWater 와 같게 · 천호대교가 북동 물길을 가로지름)
   const canSail = (k) => hanDeck(k) || (m.tile[k] === T.WATER && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || isNortheastSeaTile(m, k) || isFarmSeaTile(m, k)));

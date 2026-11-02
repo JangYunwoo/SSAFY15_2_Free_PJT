@@ -28,7 +28,7 @@ export const storyApi = {
   acknowledgeCompletion: (chapter) => call('POST', `/me/main-story/completions/${chapter}/ack`),
   walkingChallenge: () => call('POST', '/me/main-story/events/walking-challenge'),
   receiveFirstVehicle: () => call('POST', '/me/main-story/events/first-vehicle-received'),
-  // 막 구조 + 콘텐츠 여권 (서버 원장으로 소급 채움)
+  // 막 구조 + 콘텐츠 스탬프 (서버 원장으로 소급 채움)
   passport: () => call('GET', '/me/main-story/passport'),
   // 장기 목표: 프리미엄 아파트 · 레이싱 영구 숙련 · 순자산 (2번작업 5단계)
   longGoals: () => call('GET', '/me/main-story/long-goals'),

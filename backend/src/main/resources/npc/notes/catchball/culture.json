@@ -1,45 +1,46 @@
 [
   {"id": "catchball.music.1", "topic": "music", "replies": [
-    {"text": "음, 박자가 일정한 노래. 공 받는 리듬이랑 맞거든.", "emotion": "neutral"},
-    {"text": "빗소리. 빗방울이 튀는 소리가 다 달라서 재밌어사슴.", "emotion": "happy"}
+    {"text": "박자가 일정한 음악이 좋아. 투구 리듬 맞출 때 틀어 놔.", "emotion": "neutral"},
+    {"text": "가사 없는 거 들어. 가사 있으면 생각이 그쪽으로 새거든.", "emotion": "neutral"}
   ]},
   {"id": "catchball.sing.1", "topic": "sing", "replies": [
-    {"text": "노래는… 음이 어디로 튈지 몰라서 안 해.", "emotion": "neutral"},
-    {"text": "흥얼거리는 정도는 해. 공 던질 때 박자 세면서.", "emotion": "neutral"}
+    {"text": "노래는 자신 없어. 음정이 왜 자꾸 떨어지는지는 궁금하지만.", "emotion": "neutral"},
+    {"text": "흠, 응원가 한 소절이면 해 볼게. 진짜 한 소절만.", "emotion": "happy"}
   ]},
   {"id": "catchball.food.1", "topic": "food", "replies": [
-    {"text": "풀잎 비빔밥. 섞이는 게 재밌어.", "emotion": "happy"},
-    {"text": "도토리묵. 왜 그렇게 탱글하게 흔들리는지 궁금해.", "emotion": "neutral"}
+    {"text": "삼각김밥. 한 손으로 먹으면서 공책을 쓸 수 있거든.", "emotion": "neutral"},
+    {"text": "엄마가 해 주던 계란말이가 제일 좋아. 그건 계산이 안 돼.", "emotion": "happy"}
   ]},
   {"id": "catchball.movie.1", "topic": "movie", "replies": [
-    {"text": "음, 끝에 수수께끼가 풀리는 이야기. 왜 그랬는지 알게 되는 거사슴.", "emotion": "happy"},
-    {"text": "공이 나오는 영화는 다 봐. 공이 이상하게 튀면 멈춰서 다시 봐.", "emotion": "neutral"}
+    {"text": "우주 영화 좋아해. 근데 보다가 물리가 맞나 따지느라 줄거리를 놓쳐.", "emotion": "happy"},
+    {"text": "야구 영화는 오히려 못 봐. 투구 폼만 보게 돼서.", "emotion": "neutral"}
   ]},
   {"id": "catchball.drama.1", "topic": "drama", "replies": [
-    {"text": "드라마는 다음 회를 기다리는 게 어려워. 결론을 빨리 알고 싶거든.", "emotion": "neutral"}
+    {"text": "드라마는 잘 안 봐. 다음 화를 기다리는 게 답답해서.", "emotion": "neutral"},
+    {"text": "추리 드라마는 봐. 범인 먼저 맞히는 게 재밌어.", "emotion": "happy"}
   ]},
   {"id": "catchball.sport.1", "topic": "sport", "replies": [
-    {"text": "야구 수비. 공이 어디로 갈지 읽는 게 좋아.", "emotion": "happy"},
-    {"text": "음, 공 쓰는 건 다 좋아. 축구공은 왜 그렇게 휘는지 아직 몰라.", "emotion": "neutral"}
+    {"text": "야구지. 던지는 쪽이 제일 재밌어, 공 하나에 변수가 엄청 많거든.", "emotion": "happy"},
+    {"text": "탁구도 좋아해. 회전 거는 원리가 투구랑 비슷해.", "emotion": "happy"}
   ]},
   {"id": "catchball.book.1", "topic": "book", "replies": [
-    {"text": "왜 그런지 알려 주는 책. 바람 · 물결 · 소리 같은 거.", "emotion": "happy"},
-    {"text": "내 공책이 제일 많이 읽는 책이야. 열한 권.", "emotion": "neutral"}
+    {"text": "물리책 좋아해. 공이 왜 휘는지 처음 알았을 때 소름 돋았어.", "emotion": "happy"},
+    {"text": "퍼즐 책도 봐. 근데 한 문제에 하루를 써 버려.", "emotion": "neutral"}
   ]},
   {"id": "catchball.season.1", "topic": "season", "replies": [
-    {"text": "가을, 공기가 바뀌면 공도 다르게 날아. 그걸 재는 게 좋아사슴.", "emotion": "happy"},
-    {"text": "여름은 공이 잘 튀어. 왜 그런지는, 아직 공책에 물음표야사슴.", "emotion": "neutral"}
+    {"text": "가을. 공기가 건조해서 공이 손에 딱 붙어.", "emotion": "happy"},
+    {"text": "여름은 습해서 실밥이 미끄러워. 그래서 데이터가 들쭉날쭉해.", "emotion": "neutral"}
   ]},
   {"id": "catchball.joke.1", "topic": "joke", "replies": [
-    {"text": "공이 왜 학교에 안 가게? 튀는 애라서, …음, 생각보다 별로네.", "emotion": "happy"},
-    {"text": "농담은 탕탕이 잘해. 나는 농담이 왜 웃긴지가 더 궁금해.", "emotion": "neutral"}
+    {"text": "투수가 제일 싫어하는 날씨가 뭔지 알아? 볼이 많은 날, 흠.", "emotion": "happy"},
+    {"text": "공이 왜 우울한 줄 알아? 맨날 맞기만 하잖아.", "emotion": "happy"}
   ]},
   {"id": "catchball.game_play.1", "topic": "game_play", "replies": [
-    {"text": "고척돔 수비왕. 땅볼 · 뜬공 잡아서 베이스로 던지는 거, 해 볼래?", "emotion": "happy"},
-    {"text": "음, 놀이는 공이 나오면 좋아. 다이빙 잡기도 할 수 있어.", "emotion": "neutral"}
+    {"text": "캐치볼은 언제든 좋아. 배틀도 한 번씩 해, 머리 쓰는 맛이 있어.", "emotion": "happy"},
+    {"text": "놀이도 결국 확률이야. 그거 계산하는 게 재밌어.", "emotion": "neutral"}
   ]},
   {"id": "catchball.gift.1", "topic": "gift", "replies": [
-    {"text": "괜찮아. 마음만 받을게.", "emotion": "neutral"},
-    {"text": "굳이라면, 줄 쳐진 새 공책. 열두 번째가 필요하거든.", "emotion": "happy"}
+    {"text": "선물? 흠, 고마워, 이런 건 어떻게 받아야 하는지 잘 몰라서.", "emotion": "happy"},
+    {"text": "안 줘도 되는데. 그래도 마음은 고맙게 받을게.", "emotion": "happy"}
   ]}
 ]

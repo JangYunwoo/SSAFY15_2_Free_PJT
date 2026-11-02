@@ -46,16 +46,26 @@ final class NpcQualityEval {
     }
 
     /** 6인방 (4번 작업 7단계부터 AI 대화는 이 6명만, 4번 추가할일 "대화 품질") */
-    static final List<String> SIX = List.of("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk");
+    static final List<String> SIX = NpcSixOnlyLlmTest.SIX; // AI 주민 16명 (설계 ai-npc-world S4)
 
-    /** 6인방이 "어떤 일 하세요?" 에 말할 법한 일 낱말 (people/{code}.json character.role · persona) */
-    static final Map<String, String> JOB = Map.of(
-            "seohyun", "그림|그래피티|스티커|벽|작업|아트|작가|그려|그리",
-            "yujin", "연구|문화재|경복궁|기록|안내|유물|궁",
-            "dohyun", "가게|편집숍|빈티지|옷|사장|성수|레이스|레이서|카트",
-            "woojoo", "식물|온실|화분|꽃|나무|자전거|라이더|한강",
-            "seoa", "증권|회사|여의도|대리|주식|시장|보고서|출근|업무",
-            "jinuk", "앱|개발|코드|회사|테헤란로|만들|프로그램");
+    /** AI 주민 16명이 "어떤 일 하세요?" 에 말할 법한 일 낱말 (people/{code}.json character.role · persona) */
+    static final Map<String, String> JOB = Map.ofEntries(
+            Map.entry("seohyun", "그림|그래피티|스티커|벽|작업|아트|작가|그려|그리"),
+            Map.entry("yujin", "연구|문화재|경복궁|기록|안내|유물|궁"),
+            Map.entry("dohyun", "가게|편집숍|빈티지|옷|사장|성수|레이스|레이서|카트"),
+            Map.entry("woojoo", "식물|온실|화분|꽃|나무|자전거|라이더|한강"),
+            Map.entry("seoa", "증권|회사|여의도|대리|주식|시장|보고서|출근|업무"),
+            Map.entry("jinuk", "앱|개발|코드|회사|테헤란로|만들|프로그램"),
+            Map.entry("garden", "텃밭|농사|농부|작물|식물원|옥상|채소|토마토|물 주"),
+            Map.entry("chicken", "닭|양계|달걀|농장|농부|암사"),
+            Map.entry("fish", "낚시|유튜브|영상|채널|한강|노량진|메기|찌"),
+            Map.entry("fruit", "과일|트럭|시장|경동|장사|사장|사과|귤"),
+            Map.entry("claw", "인형|뽑기|가게|딜러|카지노|확률|홍대"),
+            Map.entry("locks", "사진|작가|촬영|남산|웨딩|자물쇠|카메라|찍"),
+            Map.entry("catchball", "야구|투수|공|캐치볼|고척|투구|던지"),
+            Map.entry("parade", "춤|댄서|퍼레이드|축제|이태원|무대|삼바"),
+            Map.entry("gunner", "배틀|랭커|시즌|총|게임|놀이터|홍대"),
+            Map.entry("actor", "배우|연기|오디션|공연|무대|안내|예술의전당|스터디"));
 
     /**
      * 6인방 질문 10개 (4번 추가할일 실행 프롬프트 1: 실제로 어색했던 말). 반말 · 존댓말을 섞어 말씨가 흔들리는지 본다.

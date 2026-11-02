@@ -1,34 +1,38 @@
 [
-  {"id": "claw.mutter.notebook.1", "kind": "mutter", "topic": "mutter.notebook", "replies": [
-    {"text": "각도 삼십 도면 미끄러지고, 서른두 도면? 적어 두자.", "emotion": "neutral"},
-    {"text": "오늘 뽑힌 인형이 열하나. 어제보다 둘 많다냥.", "emotion": "happy"},
-    {"text": "반대로 생각해 보면… 아니, 이건 맞는 것 같은데.", "emotion": "neutral"}
-  ], "polish": "allow"},
   {"id": "claw.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
-    {"text": "음냐… 황금 해치 잡았다…", "emotion": "neutral"},
-    {"text": "쿨… 각도가…", "emotion": "neutral"}
+    {"text": "음… 다음 패 돌립니다…", "emotion": "neutral"},
+    {"text": "집게 힘… 칠십 퍼센트…", "emotion": "neutral"},
+    {"text": "대회… 첫 판…", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "claw.mutter.notebook.1", "kind": "mutter", "topic": "mutter.notebook", "replies": [
+    {"text": "오늘 뽑힌 인형 열두 개… 어제보다 둘 많네.", "emotion": "neutral"},
+    {"text": "참가자 여덟 명이면 테이블 하나… 열여섯이면 둘.", "emotion": "neutral"},
+    {"text": "흠, 이 규칙은 너무 복잡해. 지우자.", "emotion": "neutral"},
+    {"text": "칩은 돈으로 못 바꾼다… 이 줄은 굵게 써야겠다.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "claw.mutter.stretch.1", "kind": "mutter", "topic": "mutter.stretch", "replies": [
-    {"text": "으아암… 아침은 왜 이렇게 빨리 오지.", "emotion": "neutral"},
-    {"text": "기지개 한 번에 이론 하나. 오늘은 안 떠오르네냥.", "emotion": "neutral"}
+    {"text": "어깨가 또 굳었네… 테이블 삼십 년의 대가지.", "emotion": "neutral"},
+    {"text": "커피 한 잔이면 계산이 다시 돌아간다.", "emotion": "neutral"},
+    {"text": "오늘 해가 딱 좋네.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "claw.mutter.wander.1", "kind": "mutter", "topic": "mutter.wander", "replies": [
-    {"text": "저 골목은 안 가 봤는데. 가 볼까.", "emotion": "happy"},
-    {"text": "레미 지금 자려나. 깨우러 가 볼까냥.", "emotion": "happy"},
-    {"text": "새 간판 생겼네. 저거 공책에 적어야지.", "emotion": "neutral"}
+    {"text": "이 골목은 오후 두 시에 사람이 제일 적다.", "emotion": "neutral"},
+    {"text": "저 가게 간판, 또 바뀌었네.", "emotion": "neutral"},
+    {"text": "오늘 고양이는 삼 분 늦었군.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "claw.mutter.claw.1", "kind": "mutter", "topic": "mutter.claw", "replies": [
-    {"text": "왼쪽으로 반 칸만 더… 아, 또 미끄러졌다냥.", "emotion": "sad"},
-    {"text": "세 번째 기계 집게가 오늘따라 말을 잘 듣네.", "emotion": "happy"},
-    {"text": "무게중심은 머리 쪽이야, 분명해.", "emotion": "neutral"}
+    {"text": "집게 왼쪽이 조금 약해… 반 바퀴 조이자.", "emotion": "neutral"},
+    {"text": "저 곰 인형은 머리가 무거워서 목을 노려야 해.", "emotion": "neutral"},
+    {"text": "흠, 방금 그 손님 각도 좋았어.", "emotion": "happy"},
+    {"text": "세 번 실패하면 멈추라고 써 붙여 둘까.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "claw.passby.1", "kind": "passby", "topic": "passby", "replies": [
-    {"text": "어이, 한 판 하고 가냥!", "emotion": "happy"},
-    {"text": "오, 지나가네. 내 이론 들을 사람?", "emotion": "happy"},
-    {"text": "이 시간에 다니네. 밤이 제일 재밌지.", "emotion": "happy", "when": {"time": ["evening", "night"]}},
-    {"text": "인형뽑기 확률 오늘 좋다, 들렀다 가.", "emotion": "happy", "when": {"doing": ["work"]}},
-    {"text": "{name}! 마침 새 이론 생겼어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
-    {"text": "{name}, 이따 말싸움 한 판 하자냥.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
-    {"text": "{name}! 너 기다렸다니까.", "emotion": "happy", "when": {"bond": ["close"]}}
+    {"text": "안녕하세요.", "emotion": "neutral"},
+    {"text": "좋은 하루요.", "emotion": "neutral"},
+    {"text": "일찍 다니네요.", "emotion": "neutral", "when": {"time": ["morning", "noon"]}},
+    {"text": "밤길 조심해요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "가게 보는 중이에요, 이따 봐요.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "{name}, 반가워요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 이따 한 판 해요.", "emotion": "happy", "when": {"bond": ["close"]}}
   ], "polish": "allow"}
 ]

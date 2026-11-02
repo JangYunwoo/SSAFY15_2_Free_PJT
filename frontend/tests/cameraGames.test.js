@@ -1,24 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CAMERA_GAMES, PlayedGames, STORY_CAMERA_RECOMMENDED, cameraErrorText, isCameraGame, minigameName, pickStoryMinigame } from '../src/game/cameraGames.js';
+import { CAMERA_GAMES, PlayedGames, STORY_CAMERA_RECOMMENDED, STORY_MINIGAME, cameraErrorText, isCameraGame, minigameName, storyMinigameEntry } from '../src/game/cameraGames.js';
 
 const entry = (game, x, z, extra = {}) => ({ kind: 'minigame', game, x, z, label: `${game} 하기`, ...extra });
 
-test('story minigame recommendation picks the nearest unplayed camera game', () => {
+test("story minigame guide always points at Yuna's K-pop stage, matching the server", () => {
   const world = [
-    entry('bug', 1, 0), // 카메라 없음
-    entry('kpop', 2, 0), // 해 봄
-    entry('claw', 5, 0, { hidden: true }), // 숨김
-    entry('duckboat', 6, 0), // 등급 잠금
-    entry('fruit', 9, 0),
-    entry('parade', 30, 0),
-    { kind: 'quest', game: 'fruit', x: 0, z: 0 },
+    entry('fruit', 1, 0),
+    { kind: 'quest', game: 'kpop', x: 0, z: 0 },
+    entry('kpop', 30, 0),
   ];
-  const pick = pickStoryMinigame(world, { x: 0, z: 0 }, new Set(['kpop']), (g) => g === 'duckboat');
-  assert.equal(pick.game, 'fruit');
-  assert.equal(pickStoryMinigame(world, { x: 31, z: 0 }, ['kpop']).game, 'parade');
-  assert.equal(pickStoryMinigame(world, { x: 0, z: 0 }, ['kpop', 'fruit', 'parade', 'duckboat']), null);
+  assert.equal(STORY_MINIGAME, 'kpop');
+  assert.equal(storyMinigameEntry(world).x, 30);
+  assert.equal(storyMinigameEntry([entry('kpop', 2, 0, { hidden: true })]), null);
+  const server = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/story/StoryProgressionService.java', import.meta.url), 'utf8');
+  assert.match(server, /STORY_MINIGAME = "kpop"/);
 });
 
 test('camera game list matches the server catalog (catchball is now the camera-less fielding game)', () => {

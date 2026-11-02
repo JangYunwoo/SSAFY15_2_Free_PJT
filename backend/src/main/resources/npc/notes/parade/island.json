@@ -1,0 +1,38 @@
+[
+  {"id": "parade.famous.1", "topic": "famous", "replies": [
+    {"text": "이태원 지구촌 축제! 온갖 나라 음식이랑 음악이 한 거리에 다 있어.", "emotion": "happy"},
+    {"text": "밤 홍대 골목도 꼭 가 봐! 서현 언니 그림도 있고 음악도 넘쳐.", "emotion": "happy"}
+  ]},
+  {"id": "parade.bell.1", "topic": "bell", "replies": [
+    {"text": "냥은 퍼레이드 공연비로 조금씩 벌어. 의상값으로 다 나가지만!", "emotion": "neutral"},
+    {"text": "냥 필요하면 시청 가 봐. 일거리 알려 줄 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "parade.train.1", "topic": "train", "replies": [
+    {"text": "순환열차에서 노래 흥얼거리다가 옆 사람이랑 친구 된 적 있어!", "emotion": "happy"},
+    {"text": "창밖 구경 좋아해! 동네마다 분위기가 달라서 재밌어.", "emotion": "happy"}
+  ]},
+  {"id": "parade.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배? 오리배 퍼레이드 하면 완전 귀엽겠다!", "emotion": "happy"},
+    {"text": "타 보고 싶어! 페달 밟으면서 노래 부르자.", "emotion": "happy"}
+  ]},
+  {"id": "parade.lights.1", "topic": "lights", "replies": [
+    {"text": "축제 조명 최고야! 반짝이 의상에 불빛 닿으면 내가 별이 된 기분이야.", "emotion": "happy"},
+    {"text": "꺄, 야경 얘기? 오늘 밤 같이 보러 가자!", "emotion": "surprised", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "parade.animal.1", "topic": "animal", "replies": [
+    {"text": "강아지 좋아! 꼬리 흔드는 거 완전 박자 타는 것 같아.", "emotion": "happy"},
+    {"text": "앵무새가 춤추는 거 본 적 있어? 나 그거 보고 반했어.", "emotion": "happy"}
+  ]},
+  {"id": "parade.photo.1", "topic": "photo", "replies": [
+    {"text": "사진 좋아! 점프하는 순간 찍어 줘, 하나 둘 셋!", "emotion": "happy"},
+    {"text": "찍어 줄래? 깃털 잘 보이게!", "emotion": "happy"}
+  ]},
+  {"id": "parade.itaewon.1", "kind": "reply", "topic": "itaewon", "says": ["이태원 어때?", "축제 언제 해?", "퍼레이드 어디서 해?"], "keys": ["이태원", "축제", "퍼레이드", "지구촌"], "polish": "allow", "replies": [
+    {"text": "이태원 축제는 낮에 와야 해! 북소리 따라오면 내가 맨 앞에 있어.", "emotion": "happy"},
+    {"text": "섬 대축제 때는 퍼레이드가 섬을 한 바퀴 돌 거야. 내가 맨 앞에서 이끌 거고!", "emotion": "happy"}
+  ]},
+  {"id": "parade.hongdae.1", "kind": "reply", "topic": "hongdae", "says": ["홍대 자주 가?", "밤에 어디서 놀아?"], "keys": ["홍대", "클럽", "골목", "버스킹"], "polish": "allow", "replies": [
+    {"text": "밤엔 홍대 골목이지! 서현 언니랑 음악 나오는 데마다 들어가.", "emotion": "happy"},
+    {"text": "버스킹 구경하다가 같이 춤추는 게 내 밤 루틴이야!", "emotion": "happy"}
+  ]}
+]

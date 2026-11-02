@@ -7,6 +7,7 @@
 //  - Interior(주민 · 이동 · E 대상 고르기 · 카메라)를 그대로 쓰고, 방(buildRoom) · 문 발판(buildEntrance) · 카메라 범위 · 걷는 범위만 바꾼다
 // ============================================================
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Interior, SHOP_INFO } from './interior.js';
 import { ResidenceInterior } from './residenceInterior.js';
 import { box } from './world.js';
@@ -16,7 +17,8 @@ import { signTexture } from './textures.js';
 import { plotModel, animateMarkers } from './farm.js';
 import { plotPrompt } from './farmView.js';
 import { FARM_TOWER } from './farmIsland.js';
-import { plantLavenderPots } from './farmTowerPlanters.js';
+import { scarecrowModel } from './farmScarecrow.js';
+import { fenceParts } from './farmFence.js';
 import { LOT_SITES, LOT_W, LOT_D, LOT_GAP, TERRACE, ELEVATOR, EXIT_GATE, lotCell, indexOnFloor } from './farmTowerLayout.js';
 
 const ACCENT = '#6E9E3A', WOOD = '#8a5a32', GRASS = '#86c95f', PATH = '#e3c995', SOIL = '#a5774c', SKY = '#a9dcf5', SEA = '#5bb8e8';
@@ -34,6 +36,15 @@ const TREE_SCALE = 1.35; // 섬 나무(키 약 3.5)를 실내 단위에 맞춰 (
 function plane(w, d, color, x, y, z, S) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), toonMat(color));
   m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; S.add(m);
+  return m;
+}
+
+// 텃밭 울타리 조각(farmFence.js)을 층마다 메시 하나로 합침
+function fenceMesh(parts, S) {
+  if (!parts.length) return null;
+  const m = new THREE.Mesh(mergeGeometries(parts), toonMat(WOOD));
+  parts.forEach((g) => g.dispose());
+  m.castShadow = true; m.receiveShadow = true; S.add(m);
   return m;
 }
 
@@ -101,12 +112,11 @@ export class FarmTowerInterior extends Interior {
     // 엘리베이터 문 앞 · 남쪽 출입문 쪽 흙 띠는 없앰 (1102: 문 앞에 끊긴 흙 띠 · 2층부터 난간 앞으로 튀어나온 흙). 출입문 쪽 길은 1층만 (groundFloor)
     // 텃밭 자리: 흙 · 낮은 나무 울타리(넘어 다닐 수 있게 충돌 없음) · 북쪽 모서리 이름표
     this.plates = new Map();
+    const fence = [];
     for (const site of LOT_SITES) {
       const hw = LOT_W / 2 + 0.1, hd = LOT_D / 2 + 0.1;
       box(LOT_W, 0.1, LOT_D, SOIL, site.x, 0.05, site.z, S);
-      for (const sz of [-1, 1]) box(LOT_W + 0.2, 0.08, 0.08, WOOD, site.x, 0.32, site.z + sz * hd, S);
-      for (const sx of [-1, 1]) box(0.08, 0.08, LOT_D + 0.2, WOOD, site.x + sx * hw, 0.32, site.z, S);
-      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.14, 0.5, 0.14, WOOD, site.x + sx * hw, 0.25, site.z + sz * hd, S);
+      fence.push(...fenceParts(site.x, site.z, hw, hd));
       box(0.1, 1.0, 0.1, WOOD, site.x - LOT_W / 2 + 0.6, 0.5, site.z - hd, S);
       // 이름표는 양면: 남쪽 길 · 북쪽 엘리베이터 쪽 어디서 봐도 글자가 바로 읽히게 기둥 앞뒤로 한 장씩
       const meshes = [1, -1].map((side) => {
@@ -118,6 +128,7 @@ export class FarmTowerInterior extends Interior {
       });
       this.plates.set(site.index, { meshes, text: null });
     }
+    fenceMesh(fence, S); // 텃밭 울타리 전부 한 메시
     // 엘리베이터 건물: 크림색 벽 + 초록 지붕 + 엘리베이터 문(남쪽)
     const E = ELEVATOR, ew = E.x1 - E.x0, ed = E.z1 - E.z0;
     box(ew, 4.2, ed, '#f4efe2', 0, 2.1, (E.z0 + E.z1) / 2, S);
@@ -125,12 +136,9 @@ export class FarmTowerInterior extends Interior {
     ResidenceInterior.prototype.elevator.call(this, S, 0, E.z1 + 0.02, 0, ACCENT);
     this.rect(E.x0, E.x1, E.z0, E.z1);
     this.spots.push({ kind: 'elevator', x: E.spot.x, z: E.spot.z, r: 1.4, label: '엘리베이터 타기' });
-    // 엘리베이터 옆: 물뿌리개 · 나무 상자 · 허수아비
-    for (const [x, c] of [[-4.2, '#c98a5b'], [-5.2, '#b17d46'], [4.4, '#c98a5b']]) { box(0.8, 0.7, 0.8, c, x, 0.35, E.z1 + 0.8, S); this.rect(x - 0.4, x + 0.4, E.z1 + 0.4, E.z1 + 1.2); }
-    box(0.5, 0.35, 0.3, '#7cc6f2', 4.4, 0.88, E.z1 + 0.8, S);
-    const sx = T.x1 - 1.2, sz = T.z0 + 1.2;
-    box(0.12, 2.2, 0.12, WOOD, sx, 1.1, sz, S); box(1.6, 0.12, 0.12, WOOD, sx, 1.7, sz, S);
-    box(0.7, 0.8, 0.4, '#d9534f', sx, 1.5, sz, S); box(0.5, 0.5, 0.5, '#f2d48a', sx, 2.25, sz, S); box(0.9, 0.12, 0.9, '#e0b84f', sx, 2.55, sz, S);
+    // 엘리베이터 양옆 상자 · 물뿌리개는 없앰 (1102) · 북동쪽 구석 허수아비 (밀짚모자 · 기운 옷 · 단추 눈 · 바느질 입, farmScarecrow.js)
+    const sx = T.x1 - 1.2, sz = T.z0 + 1.2, crow = scarecrowModel();
+    crow.position.set(sx, 0, sz); S.add(crow);
     this.rect(sx - 0.3, sx + 0.3, sz - 0.3, sz + 0.3);
   }
 
@@ -209,11 +217,7 @@ export class FarmTowerInterior extends Interior {
     rail(T.x1 + 0.3, T.z0 - 0.3, T.x1 + 0.3, T.z1 + 0.3);
     rail(T.x0 - 0.3, T.z0 - 0.3, ELEVATOR.x0, T.z0 - 0.3);
     rail(ELEVATOR.x1, T.z0 - 0.3, T.x1 + 0.3, T.z0 - 0.3);
-    // 난간 안쪽 화분 줄: 갈색 항아리 + 주황 라벤더 (farmTowerPlanters.js)
-    const pots = [];
-    for (let x = T.x0 + 1; x <= T.x1 - 1; x += 3) pots.push({ x, z: T.z1 - 0.2 });
-    plantLavenderPots(S, pots);
-    this.rect(T.x0, T.x1, T.z1 - 0.5, T.z1 + 0.5);
+    // 난간 앞 화분은 두지 않음 (주황 라벤더가 섬 풍경을 어수선하게 해서 뺌, 1102)
   }
 
   /** 엘리베이터에서 내린 자리 (문 앞, 남쪽을 봄) */

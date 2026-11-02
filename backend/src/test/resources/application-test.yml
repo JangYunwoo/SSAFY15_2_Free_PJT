@@ -29,6 +29,9 @@ spring:
         await-termination-period: 0s  # 1s 여도 테스트 끝 종료에서 스케줄러마다 1초씩 (CI 34초)
 
 app:
+  # 무료 기본 차 지급은 운영에서 꺼져 있다. 예전 꾸미기 · 거래 테스트가 절차형 차 픽스처로 쓰므로 테스트에서만 켠다
+  vehicle:
+    base-grant-enabled: true
   # 게임 tick 스레드에서 DB 연결을 빌리면 예외 (1번 작업 4단계 TickDbGuard). 운영 기본은 warn
   realtime:
     tick-db-guard: fail

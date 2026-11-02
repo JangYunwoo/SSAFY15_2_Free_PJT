@@ -26,6 +26,7 @@ const initial = {
   subway: null,             // { here, stops }
   travel: null,             // { kind: 'subway'|'cab', title, sub }
   mapBig: false,
+  passportOpen: 0,          // 콘텐츠 스탬프: 연 시각(0 = 닫힘) · 메뉴에서 다시 누르면 접힌 카드도 다시 펼침
   storyMapTutorial: null,   // 1장 레미 찾기: { placeId, ready } · 목적지와 길 안내 버튼 외 조작 잠금
   storyQuests: [],          // 받은 이야기 퀘스트 전체의 간단한 진행 정보
   questDone: null,          // 퀘스트 완료 연출 { id, code, title, coins, icon } (QuestComplete.jsx · QuestTracker 의 ✓ 줄)
@@ -134,11 +135,25 @@ export function dismissMailPopup(key) {
 //  메인 미션 단계 · 주민 부탁도 같은 카드: heading('미션 완료!') · kicker('MAIN MISSION') · next(다음 미션) · note(냥 없을 때 한 줄)
 export const QUEST_DONE_MS = 3200;
 let questDoneT = 0, questDoneId = 0;
-export function questCompleted({ code = null, title, coins = 0, icon = '⭐', heading = '퀘스트 완료!', kicker = 'QUEST CLEAR', next = null, note = null }) {
-  ui.set({ questDone: { id: ++questDoneId, code, title, coins, icon, heading, kicker, next, note } });
+//  theme('jackpot'): 숨은 미션 — 보라 · 금빛 잭팟 카드 (전구 테두리 · 777)
+//  미니게임 중(mode 'mini') · 결과 창이 떠 있을 때 끝난 미션은 카드가 안 보이는 채로 사라지므로 미뤄 두었다가
+//  섬(world · interior)으로 돌아오고 결과 창을 닫으면 그때 띄운다 (1102: 댄스 챌린지 뒤 다음 미션으로 넘어가 있는데 팝업이 없었음)
+let questDoneHeld = null;
+export const questDoneVisible = (s = state) => (s.mode === 'world' || s.mode === 'interior') && !s.result;
+function showQuestDone(card) {
+  ui.set({ questDone: { id: ++questDoneId, ...card } });
   clearTimeout(questDoneT);
   questDoneT = setTimeout(() => ui.set({ questDone: null }), QUEST_DONE_MS);
 }
+export function questCompleted({ code = null, title, coins = 0, icon = '⭐', heading = '퀘스트 완료!', kicker = 'QUEST CLEAR', next = null, note = null, theme = null }) {
+  const card = { code, title, coins, icon, heading, kicker, next, note, theme };
+  if (questDoneVisible()) showQuestDone(card); else questDoneHeld = card; // 여러 개가 밀리면 마지막 것 (카드 칸이 하나)
+}
+ui.subscribe(() => {
+  if (!questDoneHeld || !questDoneVisible()) return;
+  const card = questDoneHeld; questDoneHeld = null;
+  setTimeout(() => showQuestDone(card), 350); // 화면 전환(페이드)이 끝난 뒤
+});
 
 let toastT = 0, toastId = 0;
 export function toast(msg, ms = 2600) {

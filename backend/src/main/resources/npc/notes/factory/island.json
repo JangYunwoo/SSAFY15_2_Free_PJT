@@ -13,7 +13,7 @@
     {"text": "바퀴 볼트는 매번 내가 조인다. 그 녀석은 점검표를 안 읽어곰.", "emotion": "neutral"}
   ]},
   {"id": "factory.about_catchball.1", "kind": "reply", "topic": "about_catchball", "polish": "allow", "replies": [
-    {"text": "고척 사슴 피융? 이웃이라 얼굴은 안다, 공을 왜 그렇게 오래 쳐다보는지는 모르겠다.", "emotion": "neutral"},
+    {"text": "고척 투수 강민? 이웃이라 얼굴은 안다, 공을 왜 그렇게 오래 쳐다보는지는 모르겠다.", "emotion": "neutral"},
     {"text": "인사만 하는 사이다. 조용한 이웃이다곰.", "emotion": "neutral"}
   ]},
   {"id": "factory.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [

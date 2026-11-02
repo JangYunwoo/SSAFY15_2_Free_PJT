@@ -1,6 +1,6 @@
 // 오리배 기록 (혼자 하기): 척 수마다 가장 빠른 골인 시간 · 브라우저에만 저장 (못 쓰면 기록 없이 진행)
 //  추월 · 역전 알림: 순위가 오르면 한 번씩 (마지막 구간에서 오르면 '역전')
-const KEY = 'seoulisland.duckboat.best.v1';
+const KEY = 'seoulisland.duckboat.best.v2'; // v2: 굽은 코스 · 물살 · 아이템 (예전 곧은 코스 기록과 따로)
 const store = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
 export function loadBest(n, storage = store()) {

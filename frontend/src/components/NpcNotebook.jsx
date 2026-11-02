@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { npcApi } from '../api/npcApi.js';
-import { NOTEBOOK_KEY, notebookCards, sortCards } from '../game/npcNotebook.js';
+import { NOTEBOOK_KEY, cardChips, notebookCards, sortCards } from '../game/npcNotebook.js';
 import Portrait from './Portrait.jsx';
 import { useStoryGates, autoMoveLockedProps } from './useStoryGates.js';
 
 // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J 키나 폰의 [주민] 으로 열고 Esc · J 로 닫음 · ui.npcBook = { code? }
-//  16명 카드 — 생김새 · 이름 · 지금 하는 일 · 있는 곳 · 친밀도와 다음 단계까지 · 알게 된 것 · [길 안내] [자동이동] [지도에서 보기] · [편집] (내 화면만, 14-3)
+//  16명 카드 — 생김새 · 이름 · 지금 하는 일 · 있는 곳 · 친밀도 배지와 다음 단계까지 막대 · 경력 칩 · [길 안내] [자동이동] [지도] · 알게 된 것 ▾ · [편집] (내 화면만, 14-3)
+//  2026-11-02 카드 정리 (가독성): 단계는 오른쪽 배지 · 막대 바탕 진하게 · 레벨/장/집은 칩 · 밑줄 링크 → 둥근 버튼 (길 안내만 주황)
 //  있는 곳 · 길 안내는 지금 섬에서 그 주민이 서 있는 자리 (서버 계획표대로 걷는 주민, engine.npcNotebookLive)
 const why = (e) => (e?.status === 401 ? '주민 등록을 하고 오면 수첩을 쓸 수 있어요.' : e?.message || '수첩을 펴지 못했어요');
 
@@ -74,6 +75,7 @@ function Book({ engine, focus }) {
 function Card({ card, engine }) {
   const gates = useStoryGates();
   const [open, setOpen] = useState(false);
+  const chips = cardChips(card.career, card.life, card.quest); // 레벨 · 어제 결과 · 장 · 집 · 인생 목표를 칩으로
   return (
     <li data-npc-card={card.code} className="npc-card">
       <div className="npc-card-top">
@@ -83,31 +85,30 @@ function Card({ card, engine }) {
           <b>{card.nick || card.name}{card.nick && <small className="npc-orig"> ({card.name})</small>}</b>
           <small>{card.sleeping ? '💤 ' : ''}{card.doing}{card.where ? ` · 📍 ${card.where}` : ''}</small>
         </div>
+        <span className={`npc-bond-badge ${card.bondKey}`}>{card.bond.stage}</span>
       </div>
-      <div className="npc-card-bond">
-        <span>{card.bond.stage}{card.bond.next ? <small> · {card.bond.next}</small> : null}</span>
+      <div className="npc-card-bond" title={card.bond.next || undefined}>
         <div className="quest-progress" aria-hidden="true"><i style={{ width: `${card.bond.pct}%` }} /></div>
+        {card.bondTo && <small>{card.bondTo}</small>}
       </div>
-      {card.career && <small className="npc-card-ask">{card.career}</small>}
-      {card.life && <small className="npc-card-ask">{card.life}</small>}
-      {card.request && <small className="npc-card-ask">{card.request}</small>}
-      {card.secret && <small className="npc-card-ask">🤫 비밀 이야기를 들려줄 사이예요 — “비밀 있어?” 하고 물어봐요</small>}
-      <button type="button" className="link-btn npc-card-facts" aria-expanded={open} onClick={() => { sfx.click(); setOpen((o) => !o); }}>
-        알게 된 것 {card.known.length}/{card.total} {open ? '접기' : '보기'}
-      </button>
+      {chips.length > 0 && <div className="npc-card-chips">{chips.map((c) => <span key={c} className="npc-chip">{c}</span>)}</div>}
+      {card.request && <small className="npc-card-note">{card.request}</small>}
+      {card.secret && <small className="npc-card-note">🤫 비밀 이야기를 들려줄 사이예요 — “비밀 있어?” 하고 물어봐요</small>}
+      <div className="npc-card-actions">
+        {card.canGuide ? <>
+          <button type="button" className="npc-act primary" onClick={() => engine.guideToNpc(card.code)}>길 안내</button>
+          <button type="button" className="npc-act" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.guideToNpc(card.code, true)}>{gates.autoMove ? '' : '🔒 '}자동이동</button>
+          <button type="button" className="npc-act" onClick={() => { sfx.click(); engine.showNpcOnMap(card.code); }}>지도</button>
+        </> : <small className="npc-card-away">섬에서 아직 안 보여요</small>}
+        <button type="button" className="npc-card-facts" aria-expanded={open} onClick={() => { sfx.click(); setOpen((o) => !o); }}>
+          알게 된 것 {card.known.length}/{card.total} {open ? '▴' : '▾'}
+        </button>
+      </div>
       {open && <ul className="quest-checks npc-facts">
         {card.known.map((f) => <li key={f.id} className="got"><span><b>{f.label}</b> “{f.text}”</span></li>)}
         {card.unknown.length > 0 && <li><span>아직 모름: {card.unknown.join(' · ')}</span></li>}
         {card.total === 0 && <li><span>아직 들은 이야기가 없어요</span></li>}
       </ul>}
-      <span className="quest-location-actions">
-        {card.canGuide ? <>
-          <button type="button" className="link-btn" onClick={() => engine.guideToNpc(card.code)}>길 안내</button>
-          <button type="button" className="link-btn" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.guideToNpc(card.code, true)}>{gates.autoMove ? '' : '🔒 '}자동이동</button>
-          <button type="button" className="link-btn" onClick={() => { sfx.click(); engine.showNpcOnMap(card.code); }}>지도에서 보기</button>
-        </> : <small>섬에서 아직 안 보여요</small>}
-        <button type="button" className="npc-edit-chip" aria-label="주민 편집" title="내 화면에서만 몸 · 별명을 바꿔요" onClick={() => engine.openNpcLook(card.code)}>편집</button>
-      </span>
     </li>
   );
 }

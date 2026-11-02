@@ -1,0 +1,39 @@
+[
+  {"id": "fruit.famous.1", "topic": "famous", "replies": [
+    {"text": "경동시장이지! 농부의마켓에 섬 곳곳 과일이랑 채소가 다 모여.", "emotion": "happy"},
+    {"text": "저녁 청계천 골목도 좋아. 이모 단골 가게들이 다 거기 있어.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.bell.1", "topic": "bell", "replies": [
+    {"text": "냥은 성실하게 모으는 거야. 이모도 삼십 년 동안 한 상자씩 팔아서 모았어.", "emotion": "neutral"},
+    {"text": "냥이 필요하면 시청 가 봐. 일거리 알려 줄 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.train.1", "topic": "train", "replies": [
+    {"text": "순환열차는 과일 상자 들고 타기엔 좀 좁아. 그래도 창밖 구경은 좋지.", "emotion": "neutral"},
+    {"text": "열차 타면 옆 사람한테 귤 하나씩 나눠 줘. 그러다 단골 된 사람도 있어!", "emotion": "happy"}
+  ]},
+  {"id": "fruit.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배? 어머, 이모 다리로 페달 밟으면 금방 지칠 텐데!", "emotion": "surprised"},
+    {"text": "딸이랑 어릴 때 한 번 탔어. 그때 생각나네.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.lights.1", "topic": "lights", "replies": [
+    {"text": "저녁 청계천 물에 불빛 비치는 거 참 예뻐. 이모 퇴근길이야.", "emotion": "happy"},
+    {"text": "야경 보러 가자고? 장 끝났으니 청계천 같이 걷자!", "emotion": "happy", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "fruit.animal.1", "topic": "animal", "replies": [
+    {"text": "시장 고양이들이 이모 트럭 밑에서 낮잠 자. 이름도 다 지어 줬어.", "emotion": "happy"},
+    {"text": "강아지 좋지! 손님들이 데려오면 사과 한 조각씩 줘.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.photo.1", "topic": "photo", "replies": [
+    {"text": "사진? 어머, 이모 머리 좀 정리하고 찍자!", "emotion": "surprised"},
+    {"text": "복덩이 트럭이랑 같이 찍어 줘. 과일 잘 보이게!", "emotion": "happy"}
+  ]},
+  {"id": "fruit.market.1", "kind": "reply", "topic": "market", "says": ["경동시장 어때?", "시장 놀러 가도 돼?", "농부의마켓이 뭐야?"], "keys": ["경동", "시장", "농부의마켓", "장터", "마켓"], "polish": "allow", "replies": [
+    {"text": "경동시장은 아침이 제일 활기차! 이모 트럭은 입구 바로 옆이야.", "emotion": "happy"},
+    {"text": "농부의마켓은 섬 농부들이 직접 키운 걸 파는 데야. 보리네 부스도 거기 있어.", "emotion": "happy"},
+    {"text": "와 봐! 시장은 사람 구경이 반이야, 이모가 안내해 줄게.", "emotion": "happy", "when": {"time": ["morning", "noon"]}}
+  ]},
+  {"id": "fruit.cheonggye.1", "kind": "reply", "topic": "cheonggye", "says": ["청계천 좋아해?", "어디 살아?"], "keys": ["청계천", "하숙집", "골목"], "polish": "allow", "replies": [
+    {"text": "청계천 골목 하숙집 이층이 이모 방이야. 저녁마다 물소리 들으며 걸어.", "emotion": "happy"},
+    {"text": "청계천 골목 가게 사장님들이 다 이모 친구야. 남은 과일 나눠 주거든.", "emotion": "happy"}
+  ]}
+]

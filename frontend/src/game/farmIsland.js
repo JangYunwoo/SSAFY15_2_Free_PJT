@@ -24,7 +24,11 @@ export function isFarmSeaTile(m, k) {
 }
 
 // 선착장: 북쪽 해안 가운데에서 바다(−z) 쪽으로
-export const FARM_PIER = Object.freeze({ id: 'farm', name: '농장섬', x: FARM_ISLAND.x, shore: FARM_ISLAND.z - FARM_ISLAND.rz + 2.5, dir: -1 });
+export const FARM_PIER = Object.freeze({
+  id: 'farm', name: '농장섬', x: FARM_ISLAND.x,
+  shore: FARM_ISLAND.z - FARM_ISLAND.rz + 0.5, dir: -1,
+  mooredAt: [FARM_ISLAND.x + 1.35, FARM_ISLAND.z - FARM_ISLAND.rz - 0.9],
+});
 
 // 마을 광장 (농부 집 · 작물 직판장 자리) — 섬 중심에서 북쪽
 export const FARM_PLAZA = Object.freeze({ x0: FARM_ISLAND.x - 7, x1: FARM_ISLAND.x + 7, z0: FARM_ISLAND.z - 14, z1: FARM_ISLAND.z - 6 });

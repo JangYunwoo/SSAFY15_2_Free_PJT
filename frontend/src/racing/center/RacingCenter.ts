@@ -20,6 +20,7 @@ import { CircuitBackdrop } from './CircuitBackdrop';
 import { CarPreview, CarThumbs, type PreviewView } from './CarPreview';
 import { BAR_LABELS, classModels, modelOfCar, type BarId, type VehicleModel } from './vehicleCatalog';
 import { PaddockScene, type PaddockView } from './PaddockScene';
+import { setTrailerEnabled, trailerEnabled } from './trailerPlan';
 import { CLASS_PALETTES, pickNpcs, racingLook, racingNpcRoster } from './islandNpcs';
 import type { NpcLookLite } from '../world/npcFigure';
 import { loadGtModels } from '../vehicle/cars/GltfGtVisual';
@@ -476,6 +477,9 @@ export class RacingCenter {
       ${steps ? this.pickedLine(screen) : ''}
       <div class="rc-body">${this.body(screen)}</div>
     </div>`;
+    // 입장 영상 켜고 끄기: 센터 어디서나 오른쪽 위 (끄는 곳은 이 센터 안뿐 — 섬에서는 늘 재생)
+    const video = trailerEnabled();
+    this.view.insertAdjacentHTML('beforeend', `<button type="button" class="rc-video-toggle${video ? ' on' : ''}" data-act="videoToggle" aria-pressed="${video}" title="레이싱 센터에 들어올 때 나오는 약 3초 영상">🎬 입장 영상 <b>${video ? '켜짐' : '꺼짐'}</b></button>`);
     if (screen === 'garage' || (screen === 'design' && this.flow !== 'unified')) this.mountPreview();
     if (screen === 'car' && this.flow === 'unified') this.fillThumbs();
     if (screen === 'design' && this.drawnList === null) void this.loadDrawnList();
@@ -679,7 +683,7 @@ export class RacingCenter {
       <div><small>이번 코스</small><strong>${esc(track.name)}</strong><span>${info.km} km · 코너 ${info.corners} · 직선 ${info.longestStraightM} m · ${CHARACTER[info.character]}</span></div></div>`;
   }
 
-  /** 레이스 설정 (상대 수 · 랩 · 다이아 보조 · 그래픽 · 조작). 예전 설정 화면 · 공통 흐름 맵 화면이 같이 쓴다. */
+  /** 레이스 설정 (상대 수 · 랩 · 다이아 보조 · 그래픽 · 입장 영상 · 조작). 예전 설정 화면 · 공통 흐름 맵 화면이 같이 쓴다. */
   private raceSettings(): string {
     const s = this.selection;
     return `${s.mode === 'race' || s.mode === 'arcade'
@@ -688,7 +692,8 @@ export class RacingCenter {
             : ''}
           ${findTier(s.tier).assistOptional && s.mode !== 'ranked' ? `<h2>주행 보조 (기본 · 아케이드)</h2><div class="rc-chips">${DIAMOND_ASSISTS.map((a) => chip(`assist:${a.id}`, a.name, a.id === s.diamondAssist)).join('')}</div>` : ''}
           ${findTier(s.tier).assistOptional && s.mode === 'ranked' ? '<p class="rc-note">랭크전 F1 은 주행 보조가 없어요.</p>' : ''}
-          <h2>그래픽</h2><div class="rc-chips">${QUALITY_OPTIONS.map(([t, name, note]) => chip(`quality:${t}`, name, t === s.quality, note)).join('')}</div>`;
+          <h2>그래픽</h2><div class="rc-chips">${QUALITY_OPTIONS.map(([t, name, note]) => chip(`quality:${t}`, name, t === s.quality, note)).join('')}</div>
+          <h2>입장 영상</h2><div class="rc-chips">${chip('trailer:on', '켬', trailerEnabled(), '레이싱 센터에 들어갈 때 약 3초 트레일러')}${chip('trailer:off', '끔', !trailerEnabled())}</div>`;
   }
 
   // --- 공통 흐름 (혼자 · 멀티 같은 화면) -----------------------------------------
@@ -1098,6 +1103,8 @@ export class RacingCenter {
     else if (act === 'ai') { const n = Number(value); if (s.mode === 'arcade') s.ai = n; else { s.mode = n ? 'race' : 'practice'; if (n) s.ai = n; } this.show(this.settingsScreen()); }
     else if (act === 'laps') { s.laps = Number(value); this.saveLast(); this.show(this.settingsScreen()); }
     else if (act === 'quality') { s.quality = value as QualityTier; saveTier(s.quality); this.show(this.settingsScreen()); }
+    else if (act === 'trailer') { setTrailerEnabled(value === 'on'); this.show(this.settingsScreen()); }
+    else if (act === 'videoToggle') { setTrailerEnabled(!trailerEnabled()); this.show(this.screen); }
     else if (act === 'start' || act === 'again') void this.startRace();
     else if (act === 'home') { this.endSession(); this.show('home'); }
   };

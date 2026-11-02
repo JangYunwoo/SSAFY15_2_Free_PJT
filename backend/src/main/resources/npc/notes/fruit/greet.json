@@ -1,0 +1,49 @@
+[
+  {"id": "fruit.greet.1", "topic": "greet", "replies": [
+    {"text": "어머, 왔구나! 밥은 먹었니?", "emotion": "happy"},
+    {"text": "어서 와, 얘! 오늘 들어온 귤이 아주 꿀이야.", "emotion": "happy"},
+    {"text": "왔어? 마침 너 생각하고 있었는데!", "emotion": "happy"},
+    {"text": "어머, 이 새벽에 웬일이니! 이모 트럭에 과일 싣는 중이야.", "emotion": "surprised", "when": {"slot": ["dawn"]}},
+    {"text": "어서 와! 지금 손님이 많으니까 이모 옆에 잠깐 서 있어.", "emotion": "happy", "when": {"slot": ["market", "sale"]}},
+    {"text": "왔구나! 이모 지금 시장 사람들 점심 챙기는 중이야, 너도 먹고 가.", "emotion": "happy", "when": {"slot": ["lunch"]}},
+    {"text": "어머, 반가워라! 장 끝나고 이웃집 들르는 길이야.", "emotion": "happy", "when": {"slot": ["close", "stroll"]}},
+    {"text": "으음, 누구니… 아, 우리 손님이구나.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "어머, 처음 보는 얼굴이네! 나 과일 트럭 복순 이모야, 너는 이름이 뭐니?", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "우리 {name}, 또 왔네! 얼굴 보니까 이모 기분이 좋다.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "우리 {name}! 보고 싶었어, 오늘 무슨 일 있었는지 다 말해 봐.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "우리 {name} 왔구나! 너 주려고 제일 좋은 사과 따로 빼 놨어.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔니? 지난번에 말한 그 일, 이모가 계속 마음 쓰였어.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일 잘 보냈니? 이모가 미역국 못 끓여 줘서 미안해.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "시험은 어땠니? 이모가 계속 기도했어.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "어머, 왔구나! 면접은 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮니? 아프다고 해서 이모가 걱정 많이 했어.", "emotion": "sad", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 끝났니? 집들이 때 과일 바구니 하나 들고 갈게.", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식, 이모가 시장에 다 자랑했어! 아직도 내 일처럼 기뻐.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "fruit.long_time.1", "topic": "long_time", "replies": [
+    {"text": "어머 어머, 이게 얼마 만이니! 그동안 밥은 잘 먹고 다녔어?", "emotion": "surprised"},
+    {"text": "아이고, 오랜만이다! 그사이 이모 트럭에 새 천막 달았어.", "emotion": "happy"},
+    {"text": "보고 싶었어, 얘! 오늘은 이모랑 수다 실컷 떨고 가.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.bye.1", "topic": "bye", "replies": [
+    {"text": "벌써 가? 귤 하나 들고 가, 얘!", "emotion": "sad"},
+    {"text": "잘 가! 내일 아침 여섯 시면 이모 트럭 열어.", "emotion": "happy"},
+    {"text": "조심히 가고, 다음에 또 와! 이모가 덤 챙겨 둘게.", "emotion": "happy"},
+    {"text": "잘 가… 이모는 이제 들어가서 자야겠다.", "emotion": "neutral", "when": {"slot": ["stroll", "sleep"]}}
+  ]},
+  {"id": "fruit.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자, 얘! 이모는 열 시면 눕고 새벽 세 시에 일어나.", "emotion": "happy"},
+    {"text": "그래, 푹 자! 자기 전에 따뜻한 물 한 잔 마시고.", "emotion": "happy"},
+    {"text": "벌써 잘 시간이구나. 내일 아침에 트럭으로 와, 잘 자!", "emotion": "happy"}
+  ]},
+  {"id": "fruit.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "어머, 섬에 처음 왔구나! 경동시장 꼭 와, 이모가 덤 많이 줄게.", "emotion": "happy"},
+    {"text": "새로 왔어? 아이고 반가워라, 밥 굶지 말고 시장 와서 이모 찾아!", "emotion": "happy"},
+    {"text": "어서 와! 과일 받기 놀이도 해 봐, 입구가 이모 트럭 바로 옆이야.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.call_me.1", "kind": "reply", "topic": "call_me", "says": ["이모!", "복순 이모", "사장님"], "keys": ["이모", "복순이모", "트럭이모", "사장님", "복순씨"], "polish": "allow", "replies": [
+    {"text": "응응, 불렀니? 이모 여기 있어!", "emotion": "happy"},
+    {"text": "어머, 왜, 얘! 뭐 필요한 거 있어?", "emotion": "happy"},
+    {"text": "으음, 불렀어? 잠깐만, 이모 눈 좀 뜨고.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]}
+]

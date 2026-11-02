@@ -9,6 +9,7 @@ import { DECOR, STAIRS_MIN_LEVEL, colored, decorImage, decorPatch, patternKey, p
 //  외관: 내 단독주택 모양 · 지붕 · 벽 색 (색칠비 shared/home-sites.json recolorFee · engine.recolorHome) — 지은 뒤 외관 바꾸기는 여기서만 (부동산은 처음 지을 때 고르기 · 옮기기)
 //  벽지 · 바닥: 내 집을 고르고 → 추천 색 · 직접 고른 색 · 무늬 → 냥을 내고 칠하기 (shared/home-decor.json · engine.paintHome) — 기본으로 되돌리기는 무료
 //  문 · 계단: 실내 입구 문 · 계단 모양 (무늬만 · 하나씩 따로 팖 · 계단은 2층집부터) — 무늬 그림은 public/textures/homedecor (homeDecor.js)
+//  내 방 미리보기: 벽지 · 바닥 · 문 · 계단 탭에서는 게임 화면이 고른 집을 본뜬 방으로 바뀌고 고른 색 · 무늬가 바로 칠해짐 (engine.decorRoom · decorTryRoom.js)
 //  값 · 소유는 서버가 정함. 결과 안내(토스트) · 냥 잔액은 engine(homeResult) 이 맞춤
 const num = (n) => (Number(n) || 0).toLocaleString();
 const hexOk = (c) => /^#[0-9a-f]{6}$/.test(c || '');
@@ -21,8 +22,6 @@ const PART = {
   door: { name: '문', base: '기본 나무 문', colors: [], ...DECOR.door },
   stairs: { name: '계단', base: '기본 나무 계단', colors: [], ...DECOR.stairs },
 };
-// 미리보기 방: 방 높이 110px = 벽 3.4 m → 반복 무늬 한 장(1.2 m) ≈ 39px
-const TILE_PX = 39;
 const hasStairs = (h) => (h.homeLevel || 1) >= STAIRS_MIN_LEVEL;
 
 export default function HomeDecorShop({ engine, player }) {
@@ -41,6 +40,9 @@ function Decor({ engine, player }) {
     } catch (e) { setState((s) => ({ ...s, loading: false, error: e.message || '내 집 목록을 불러오지 못했어요' })); }
   };
   useEffect(() => { load(); }, []);
+  // 내 방 미리보기는 외관 탭 · 가게 판을 닫을 때 끔 (벽지 ↔ 바닥 탭을 오갈 때는 방을 그대로 두고 칠만 바꿈)
+  useEffect(() => { if (tab === 'look') void engine.decorRoom(null); }, [engine, tab]);
+  useEffect(() => () => void engine.decorRoom(null), [engine]);
   let body;
   if (state.loading) body = <p className="shop-empty">내 집 목록을 불러오는 중이에요…</p>;
   else if (state.error) body = <p className="shop-empty">{state.error} <button type="button" className="btn" onClick={load}>다시 불러오기</button></p>;
@@ -101,9 +103,19 @@ function PaintTab({ engine, player, part, homes, onPainted, reload }) {
   const [spaceId, setSpaceId] = useState(null);
   const [pick, setPick] = useState(null); // { color, pattern } · null 이면 지금 그대로
   const [busy, setBusy] = useState(false);
-  if (!homes.length) return <p className="shop-empty">{P.name}를 꾸밀 집이 없어요. 성북구 동글서울 부동산에서 집을 먼저 마련해 주세요!</p>;
+  const [roomError, setRoomError] = useState('');
   const home = homes.find((h) => h.spaceId === spaceId) || homes[0];
-  const current = { color: withColor ? home[part] || null : null, pattern: home[pk] || null }, sel = pick || current;
+  const current = home && { color: withColor ? home[part] || null : null, pattern: home[pk] || null }, sel = pick || current;
+  // 미리보기: 지금 고른 쪽만 바꾸고 나머지는 그 집 지금 모습 그대로
+  const look = home && Object.fromEntries(['wallpaper', 'floor', 'door', 'stairs'].map((k) => [k, k === part ? sel : { color: colored(k) ? home[k] || null : null, pattern: home[patternKey(k)] || null }]));
+  const lookKey = JSON.stringify(look);
+  useEffect(() => {
+    if (!home) return;
+    let live = true;
+    void engine.decorRoom({ spaceId: home.spaceId, look: JSON.parse(lookKey), part }).then((r) => { if (live) setRoomError(r?.ok === false && r.message ? r.message : ''); });
+    return () => { live = false; };
+  }, [engine, home?.spaceId, lookKey, part]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!homes.length) return <p className="shop-empty">{P.name}를 꾸밀 집이 없어요. 성북구 동글서울 부동산에서 집을 먼저 마련해 주세요!</p>;
   const pat = patternOf(part, sel.pattern), noStairs = part === 'stairs' && !hasStairs(home);
   const same = sel.color === current.color && sel.pattern === current.pattern, plain = !sel.color && !sel.pattern;
   const price = pat ? pat.price : sel.color ? P.price : 0, poor = player.coins < price;
@@ -117,8 +129,6 @@ function PaintTab({ engine, player, part, homes, onPainted, reload }) {
       else if (r.code === 'SPACE_NOT_FOUND') reload();
     } finally { setBusy(false); }
   };
-  // 미리보기: 지금 고른 쪽만 바꾸고 나머지는 그 집 지금 모습 그대로
-  const look = Object.fromEntries(['wallpaper', 'floor', 'door', 'stairs'].map((k) => [k, k === part ? sel : { color: colored(k) ? home[k] || null : null, pattern: home[patternKey(k)] || null }]));
   const custom = withColor && hexOk(sel.color) && !P.colors.some((c) => c.hex === sel.color);
   const chipSwatch = (h) => {
     const hp = patternOf(part, h[pk]);
@@ -136,7 +146,9 @@ function PaintTab({ engine, player, part, homes, onPainted, reload }) {
         className={`chip decor-home${h.spaceId === home.spaceId ? ' on' : ''}`} onClick={() => { sfx.click(); setSpaceId(h.spaceId); setPick(null); }}>
         <i className={sw ? '' : 'plain'} style={sw || undefined} />{h.name}</button>; })}
     </div>
-    <DecorRoom look={look} stairs={hasStairs(home)} label={`${nameOf(sel)}${same ? ` · 지금 ${P.name}` : ''}`} />
+    <p className="decor-now"><b>{nameOf(sel)}</b>{same ? ` · 지금 ${P.name}` : ' · 칠해 보는 중'}</p>
+    <p className="shop-hint">게임 화면에 {home.name}이 보여요. 화면을 끌면 방 안을 둘러볼 수 있어요. 사기 전에는 저장되지 않아요.</p>
+    {roomError && <p role="alert">{roomError}</p>}
     {noStairs && <p className="shop-empty">{home.name}에는 계단이 없어요. 계단은 {STAIRS_MIN_LEVEL}단계 2층집부터 있어요 (동글서울 부동산에서 집 넓히기).</p>}
     {withColor && <div className="shop-tabs decor-colors" role="radiogroup" aria-label={`${P.name} 색`}>
       {P.colors.map((c) => <button key={c.id} type="button" role="radio" aria-checked={sel.color === c.hex} title={c.name} aria-label={c.name}
@@ -162,22 +174,4 @@ function PaintTab({ engine, player, part, homes, onPainted, reload }) {
       </button>
     </div>
   </>;
-}
-
-// 작은 미리보기 방: 벽 (색 · 무늬) · 걸레받이 · 창 · 입구 문 · 계단 (2층집만) · 바닥 (색 · 무늬 — 헤링본은 방처럼 45° 돌림)
-//  look: { wallpaper, floor, door, stairs } 각각 { color, pattern }
-function DecorRoom({ look, stairs, label }) {
-  const wp = patternOf('wallpaper', look.wallpaper.pattern), fp = patternOf('floor', look.floor.pattern);
-  const dp = patternOf('door', look.door.pattern), sp = patternOf('stairs', look.stairs.pattern);
-  const wall = look.wallpaper.color, floor = look.floor.color;
-  const style = { ...(wall && { '--wall': wall }), ...(floor && { '--floor': floor }), '--tile': `${TILE_PX}px`,
-    ...(wp && { '--wall-img': `url(${decorImage(wp.png)})`, '--baseboard': wp.baseboard }), ...(fp && { '--floor-img': `url(${decorImage(fp.png)})` }),
-    ...(dp && { '--door-img': `url(${decorImage(dp.png)})` }), ...(sp && { '--step-img': `url(${decorImage(sp.png)})` }) };
-  const cls = ['decor-room', !wall && !wp && 'plain-wall', !floor && !fp && 'plain-floor', wp && 'wall-art', fp && 'floor-art', dp && 'door-art', sp && 'stairs-art'].filter(Boolean).join(' ');
-  return <div className={cls} style={style} aria-label={`미리보기: ${label}`}>
-    <span className="decor-window" /><span className="decor-door" />
-    {stairs && <span className="decor-stairs">{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ '--i': i }} />)}</span>}
-    <span className="decor-floor" />
-    <em>{label}</em>
-  </div>;
 }

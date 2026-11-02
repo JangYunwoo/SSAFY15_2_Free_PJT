@@ -30,6 +30,9 @@ export function fishingAdminApi(call, newKey) {
     forceRegister: (playerId, code, reason) => call('POST', `/admin/fishing/players/${encodeURIComponent(playerId)}/collection/${encodeURIComponent(code)}`, { reason }, newKey()),
     // 도감 모두 켜기: 아무 계정, 아직 없는 공개 어종을 보상 없이 → { added, changed }
     unlockAll: (playerId, reason) => call('POST', `/admin/fishing/players/${encodeURIComponent(playerId)}/collection/unlock-all`, { reason }, newKey()),
+    // 유저 상세 창 스위치: 모두 켜기로 넣은 칸이 있는지 → { enabled, unlocked } · 끄기는 그 칸만 지움 → { removed, changed }
+    unlockAllState: (playerId) => call('GET', `/admin/fishing/players/${encodeURIComponent(playerId)}/collection/unlock-all`),
+    lockAll: (playerId, reason) => call('DELETE', `/admin/fishing/players/${encodeURIComponent(playerId)}/collection/unlock-all?reason=${encodeURIComponent(reason)}`, null, newKey()),
     // 플레이어 찾기 (닉네임 · id) — 플레이어 탭과 같은 /admin/players
     findPlayers: (q) => call('GET', `/admin/players?${new URLSearchParams({ q: q.trim() })}`).then((r) => r.players || []),
     // 계정 도감 보기 (읽기 전용 · 감사 기록 없음) — 플레이어 도감과 같은 모양 + speciesName · player

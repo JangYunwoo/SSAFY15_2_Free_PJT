@@ -1,48 +1,52 @@
 [
-  {"id": "catchball.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
-    {"text": "음, 그러니까 각도가… 쿨.", "emotion": "neutral"},
-    {"text": "공이, 왜… 튀지…", "emotion": "neutral"}
-  ], "polish": "allow"},
-  {"id": "catchball.mutter.stroll.1", "kind": "mutter", "topic": "mutter.stroll", "replies": [
-    {"text": "새들은 왜 V자로 날까. 맨 앞은 안 힘든가.", "emotion": "neutral"},
-    {"text": "아침 공기가 무겁네. 공이 덜 뜨겠다사슴.", "emotion": "neutral"},
-    {"text": "저 낙엽은 왜 빙글빙글 돌면서 떨어지지.", "emotion": "surprised"}
-  ], "polish": "allow"},
-  {"id": "catchball.mutter.fishing.1", "kind": "mutter", "topic": "mutter.fishing", "replies": [
-    {"text": "…찌가 흔들려. 물결일까, 물고기일까.", "emotion": "neutral"},
-    {"text": "쉿. 조용히 하기로 했지.", "emotion": "neutral"}
-  ], "polish": "allow"},
-  {"id": "catchball.mutter.toss.1", "kind": "mutter", "topic": "mutter.toss", "replies": [
-    {"text": "같은 데 던졌는데 왜 다르게 튀지.", "emotion": "surprised"},
-    {"text": "마흔두 번째. 이번엔 왼쪽으로 튀었어.", "emotion": "neutral"},
-    {"text": "음… 벽 이음새에 맞으면 꺾이는 거구나사슴.", "emotion": "happy"}
-  ], "polish": "allow"},
-  {"id": "catchball.mutter.defense.1", "kind": "mutter", "topic": "mutter.defense", "replies": [
-    {"text": "땅볼은 낮게, 끝까지 보고.", "emotion": "neutral"},
-    {"text": "좋아, 잡았다. 베이스로!", "emotion": "happy"},
-    {"text": "다이빙, 아야. 무릎 쓸렸다사슴.", "emotion": "sad"}
-  ], "polish": "allow"},
-  {"id": "catchball.mutter.guests.1", "kind": "mutter", "topic": "mutter.guests", "replies": [
-    {"text": "글러브는 이렇게 펴고… 응, 그렇게.", "emotion": "neutral"},
-    {"text": "공 끝까지 봐. 눈 감으면 놓쳐.", "emotion": "neutral"}
-  ], "polish": "allow"},
-  {"id": "catchball.mutter.notebook.1", "kind": "mutter", "topic": "mutter.notebook", "replies": [
-    {"text": "오늘 놓친 공 일곱. 다 오른쪽으로 튀었어.", "emotion": "neutral"},
-    {"text": "음… 그러니까 이 선이랑 이 선이 만나면…", "emotion": "neutral"},
-    {"text": "열한 권째도 거의 다 찼네.", "emotion": "happy"}
-  ], "polish": "allow"},
-  {"id": "catchball.mutter.night.1", "kind": "mutter", "topic": "mutter.night", "replies": [
-    {"text": "별똥별도 궤적이 있네. 공이랑 같을까사슴.", "emotion": "happy"},
-    {"text": "탕탕 이론, 여기가 틀렸어. 내일 말해 줘야지사슴.", "emotion": "happy"},
-    {"text": "음, 답은 아직이야. 그래도 하나 지웠어.", "emotion": "neutral"}
-  ], "polish": "allow"},
-  {"id": "catchball.passby.1", "kind": "passby", "topic": "passby", "replies": [
-    {"text": "…어, 안녕.", "emotion": "neutral"},
-    {"text": "음… 안녕.", "emotion": "neutral"},
-    {"text": "늦었네. 조심히 가.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
-    {"text": "공 온다, 나중에!", "emotion": "neutral", "when": {"doing": ["work"]}},
-    {"text": "{name}. 왔네.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
-    {"text": "{name}, 이따 궁금한 거 물어볼게사슴.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
-    {"text": "{name}! 공 한 번 받아 봐.", "emotion": "happy", "when": {"bond": ["close"]}}
-  ], "polish": "allow"}
+  {"id": "catchball.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "polish": "allow", "replies": [
+    {"text": "음냐, 실밥 각도 조금만 더…", "emotion": "neutral"},
+    {"text": "물음표 공… 들어갔다…", "emotion": "happy"},
+    {"text": "물 끓여 놨던가…", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.mutter.stroll.1", "kind": "mutter", "topic": "mutter.stroll", "polish": "allow", "replies": [
+    {"text": "오늘 바람은 서쪽에서 분다. 공이 조금 밀리겠네.", "emotion": "neutral"},
+    {"text": "저 새들은 왜 꼭 브이 모양일까.", "emotion": "neutral"},
+    {"text": "아, 신발 짝짝이로 신고 나왔다.", "emotion": "surprised"}
+  ]},
+  {"id": "catchball.mutter.fishing.1", "kind": "mutter", "topic": "mutter.fishing", "polish": "allow", "replies": [
+    {"text": "찌가 흔들리는 주기가 일정하네. 흠.", "emotion": "neutral"},
+    {"text": "물살이 돌 뒤에서 소용돌이친다. 공 뒤 공기도 이럴까.", "emotion": "neutral"},
+    {"text": "형, 아무 말 안 해도 되는 게 좋아.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.mutter.toss.1", "kind": "mutter", "topic": "mutter.toss", "polish": "allow", "replies": [
+    {"text": "검지를 조금 더 세우면, 그렇지.", "emotion": "happy"},
+    {"text": "열 개 중에 둘. 아직 멀었다.", "emotion": "sad"},
+    {"text": "방금 건 왜 안 꺾였지? 손목인가.", "emotion": "neutral"},
+    {"text": "튄 자리가 어제보다 한 뼘 왼쪽이네.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.mutter.defense.1", "kind": "mutter", "topic": "mutter.defense", "polish": "allow", "replies": [
+    {"text": "던지고 나면 투수도 수비수야. 집중.", "emotion": "neutral"},
+    {"text": "땅볼은 바운드 세 번째를 노린다.", "emotion": "neutral"},
+    {"text": "잡았다! 방금 거 기록해야지.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.mutter.guests.1", "kind": "mutter", "topic": "mutter.guests", "polish": "allow", "replies": [
+    {"text": "손님 공은 다 다르게 휘어서 재밌어.", "emotion": "happy"},
+    {"text": "팔 말고 몸으로 던지면 덜 아플 텐데.", "emotion": "neutral"},
+    {"text": "오늘은 손님이 좀 많네. 침착하자.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.mutter.notebook.1", "kind": "mutter", "topic": "mutter.notebook", "polish": "allow", "replies": [
+    {"text": "오늘 데이터 정리하면, 습도가 문제였어.", "emotion": "neutral"},
+    {"text": "공책 어디 뒀더라. 아, 손에 들고 있구나.", "emotion": "surprised"},
+    {"text": "가설 하나 지우고, 새 가설 하나.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.mutter.night.1", "kind": "mutter", "topic": "mutter.night", "polish": "allow", "replies": [
+    {"text": "별도 결국 궤도를 도는 거지. 공이랑 비슷하네.", "emotion": "neutral"},
+    {"text": "내일은 진짜 들어갈 것 같은데.", "emotion": "happy"},
+    {"text": "조용하다. 이 시간이 제일 좋아.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.passby.1", "kind": "passby", "topic": "passby", "polish": "allow", "replies": [
+    {"text": "어, 안녕.", "emotion": "neutral"},
+    {"text": "오늘 바람 괜찮다.", "emotion": "happy"},
+    {"text": "하암, 안녕.", "emotion": "neutral", "when": {"time": ["morning"]}},
+    {"text": "공책 쓰러 가는 중이야.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "연습 중이야, 이따 봐.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "{name}, 안녕.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 이따 캐치볼 하자.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ]}
 ]

@@ -1,0 +1,77 @@
+[
+  {"id": "garden.sad_me.1", "topic": "sad_me", "replies": [
+    {"text": "에구, 많이 슬펐구나. 오늘은 내가 옆에 있을게.", "emotion": "sad"},
+    {"text": "울적한 날엔 따뜻한 거 먹고 일찍 자. 그것만 해도 충분히 잘한 거야.", "emotion": "sad"}
+  ]},
+  {"id": "garden.hard_day.1", "topic": "hard_day", "replies": [
+    {"text": "오늘 많이 힘들었구나… 정말 고생했어.", "emotion": "sad"},
+    {"text": "힘든 날엔 하나만 해. 물 한 잔 마시고, 푹 자는 거.", "emotion": "sad"},
+    {"text": "그렇게 힘든데도 버텼구나. 너 정말 대단해.", "emotion": "sad"}
+  ]},
+  {"id": "garden.exam_bad.1", "topic": "exam_bad", "replies": [
+    {"text": "속상하겠다… 그래도 애쓴 시간은 어디 안 가.", "emotion": "sad"},
+    {"text": "씨앗도 한 번에 다 싹트진 않아. 다음엔 꼭 잘될 거야.", "emotion": "sad"}
+  ]},
+  {"id": "garden.good_news.1", "topic": "good_news", "replies": [
+    {"text": "어머, 정말? 너무 잘됐다, 축하해!", "emotion": "surprised"},
+    {"text": "내 일처럼 기쁘다! 축하 선물로 꽃 화분 하나 줄게.", "emotion": "happy"},
+    {"text": "와, 고생한 보람이 있구나. 정말 축하해!", "emotion": "happy"}
+  ]},
+  {"id": "garden.work_bad.1", "topic": "work_bad", "replies": [
+    {"text": "혼났구나, 많이 속상했겠다. 너 혼자만의 잘못은 아닐 거야.", "emotion": "sad"},
+    {"text": "그런 날은 일찍 들어가서 쉬어. 내일은 오늘보다 나을 거야.", "emotion": "sad"}
+  ]},
+  {"id": "garden.birthday_me.1", "topic": "birthday_me", "replies": [
+    {"text": "어머, 오늘 생일이야? 정말 축하해!", "emotion": "surprised"},
+    {"text": "생일 축하해! 네 이름 붙인 화분 하나 키워 줄게.", "emotion": "happy"}
+  ]},
+  {"id": "garden.life_event.1", "topic": "life_event", "replies": [
+    {"text": "큰일이 있구나. 내가 옆에서 응원할게.", "emotion": "happy"},
+    {"text": "잘될 거야, 너라면. 끝나면 꼭 얘기해 줘.", "emotion": "happy"},
+    {"text": "시험 앞두고 있구나. 밥 꼭 챙겨 먹고, 잠 줄이지 마!", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이야? 떨려도 괜찮아, 너는 진심이 느껴지는 사람이야.", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "에구, 아프구나. 따뜻한 물 마시고 꼭 푹 쉬어.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가? 새 집 창가에 둘 화분 하나 챙겨 줄게.", "emotion": "happy", "when": {"event": ["moving"]}}
+  ]},
+  {"id": "garden.listen.1", "topic": "listen", "replies": [
+    {"text": "응, 말해 봐. 천천히 다 들을게.", "emotion": "neutral"},
+    {"text": "물뿌리개 내려놨어. 이제 네 얘기만 들을게.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.study.1", "topic": "study", "replies": [
+    {"text": "공부 힘들지. 한 시간 하면 십 분은 꼭 쉬어.", "emotion": "neutral"},
+    {"text": "나도 시험 공부할 때 화분 하나 옆에 두고 했어. 마음이 좀 편해지더라.", "emotion": "happy"}
+  ]},
+  {"id": "garden.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "반려동물 키워? 이름이 뭐야, 꼭 기억할게.", "emotion": "surprised"},
+    {"text": "귀엽겠다! 밥은 잘 먹고, 아픈 데는 없고?", "emotion": "happy"}
+  ]},
+  {"id": "garden.praise_me.1", "topic": "praise_me", "replies": [
+    {"text": "너는 남 얘기를 정말 잘 들어 줘. 그거 아무나 못 해.", "emotion": "happy"},
+    {"text": "너 웃는 거 보면 해 드는 옥상 같아. 진짜야.", "emotion": "happy"}
+  ]},
+  {"id": "garden.remember_me.1", "topic": "remember_me", "replies": [
+    {"text": "얼굴은 기억나! 미안한데 이름 한 번만 더 알려 줄래?", "emotion": "neutral"},
+    {"text": "당연하지, {name}! 잊을 리가 없잖아.", "emotion": "happy", "when": {"bond": ["known", "friend", "close"]}},
+    {"text": "우리 처음 보는 거 맞지? 이름 알려 주면 수첩에 적어 둘게.", "emotion": "neutral", "when": {"bond": ["new"]}}
+  ]},
+  {"id": "garden.laugh.1", "topic": "laugh", "replies": [
+    {"text": "후후, 너 웃으니까 나도 웃음 나.", "emotion": "happy"},
+    {"text": "아이고 웃겨라, 배 아파.", "emotion": "happy"}
+  ]},
+  {"id": "garden.agree.1", "topic": "agree", "replies": [
+    {"text": "그치, 나도 그렇게 생각해.", "emotion": "happy"},
+    {"text": "응응, 맞아!", "emotion": "happy"}
+  ]},
+  {"id": "garden.disagree.1", "topic": "disagree", "replies": [
+    {"text": "아, 아니야? 미안, 내가 잘못 알아들었나 봐.", "emotion": "surprised"},
+    {"text": "그렇구나. 네 말 들어 보니 그럴 수도 있겠다.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.really.1", "topic": "really", "replies": [
+    {"text": "진짜야. 내가 거짓말은 못 해.", "emotion": "happy"},
+    {"text": "응, 정말이야! 놀랐지?", "emotion": "happy"}
+  ]},
+  {"id": "garden.pardon.1", "topic": "pardon", "replies": [
+    {"text": "아, 혼잣말이었어. 작물한테 말 거는 버릇이 있어서.", "emotion": "neutral"},
+    {"text": "별거 아니야. 물 줄 순서 세고 있었어.", "emotion": "neutral"}
+  ]}
+]

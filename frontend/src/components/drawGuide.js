@@ -30,12 +30,8 @@ export function guideText(target, view) {
   if (view === 'front') return FRONT_GUIDE_TEXT;
   return normalizeTarget(target) === 'ride' ? RIDE_GUIDE_TEXT : GUIDE_TEXT;
 }
-// 처음 그리기 탭을 열 때 한 번만 보여 주는 짧은 안내 (3줄)
-export const DRAW_COACH = [
-  '① 위에서 그릴 대상(🚗 자동차 · 🐴 탈것)을 골라요.',
-  '② 점선 상자를 꽉 채우게 크게 그려요. 왼쪽이 앞이에요.',
-  '③ "만들기"를 누르면 3D 로 만들어져요. 내 차에서 타요.',
-];
+// 처음 그리기 탭을 열 때 한 번만 보여 주는 짧은 안내 (한 단어씩 · 한 줄)
+export const DRAW_COACH = ['크게', '왼쪽이 앞', '만들기'];
 
 export const SMALL_TEXT = '그림이 너무 작아요. 자동차를 점선 영역에 맞춰 더 크게 그려 주세요.';
 

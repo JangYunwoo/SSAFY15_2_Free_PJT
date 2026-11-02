@@ -72,7 +72,7 @@ test('1초에 2~7번 누를 때 유저 평균 속도 vs 봇 평균 속도 (6척,
 
 test('규칙은 shared/duckboat-race.json 한 곳 (멀티 서버와 같은 숫자)', () => {
   assert.equal(RULES, shared);
-  assert.equal(L, 220); assert.equal(HW, 7);
+  assert.equal(L, RULES.course.length); assert.equal(HW, 7);
   assert.ok(Math.abs(MAX_V - shared.maxSpeed * shared.speed * shared.userPower) < 1e-9);
   assert.ok(shared.maxTapsPerSecond >= 10, '사람이 낼 수 있는 연타(7~8번)는 서버가 버리지 않게');
 });
@@ -83,12 +83,12 @@ test('부표 배치: 같은 시드면 똑같고, 다른 시드면 달라짐 · �
   assert.notDeepEqual(a, c);
   for (const it of a) {
     assert.ok(Math.abs(it.x) <= HW - RULES.items.xMargin + 1e-9 && it.z < 0 && it.z > -L);
-    assert.ok(['buoy', 'boost', 'whirl', 'cannon'].includes(it.kind) && (it.kind === 'buoy') === (['buoy', 'log'].includes(it.look)));
+    assert.ok(['buoy', 'boost', 'whirl', 'box', 'fake'].includes(it.kind) && (it.kind === 'buoy') === (['buoy', 'log'].includes(it.look)));
   }
   assert.equal(a.filter((it) => it.kind === 'whirl').length, RULES.whirl.count);
-  assert.equal(a.filter((it) => it.kind === 'cannon').length, RULES.cannon.count);
-  const share = a.filter((it) => it.kind === 'buoy').length / a.length;
-  assert.ok(a.length > 20 && share > 0.4 && share < 0.85, `장애물 ${a.length}개 중 ${share}`);
+  assert.equal(a.filter((it) => it.kind === 'box' || it.kind === 'fake').length, RULES.box.rows * RULES.box.perRow);
+  const base = a.filter((it) => it.kind === 'buoy' || it.kind === 'boost'), share = base.filter((it) => it.kind === 'buoy').length / base.length;
+  assert.ok(base.length > 20 && share > 0.4 && share < 0.85, `장애물 ${base.length}개 중 ${share}`);
 });
 
 test('봇이 못 피하는 부표는 다섯 개 중 하나쯤', () => {

@@ -93,7 +93,8 @@ export function buildProps(world) {
 
   // kind → [{x, z, ry, s}]
   const spots = { bench: [], bush: [], planter: [] };
-  const put = (kind, x, z, ry, s, rad) => { spots[kind].push({ x, z, ry, s }); world.addCollider({ type: 'c', x, z, r: rad, decor: true }); }; // 장식: 걸을 땐 지나감
+  // bushClear (랜드마크가 비운 앞마당 · 성수 옷가게): 그 자리 덤불만 빼고 그림 · 난수는 이미 썼으므로 다른 소품 자리는 그대로 (propClear 는 난수 순서를 바꿔 섬 전체 덤불이 바뀜)
+  const put = (kind, x, z, ry, s, rad) => { if (kind === 'bush' && world.bushClear?.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) return; spots[kind].push({ x, z, ry, s }); world.addCollider({ type: 'c', x, z, r: rad, decor: true }); }; // 장식: 걸을 땐 지나감
   const benchTaken = new Set();
   for (let tz = 1; tz < NZ - 1; tz++) for (let tx = 1; tx < NX - 1; tx++) {
     const k = m.i(tx, tz), t = m.tile[k], zone = m.zone[k];
