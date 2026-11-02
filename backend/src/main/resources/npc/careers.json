@@ -6,28 +6,55 @@
       { "game": "claw", "weight": 3, "verb": "인형뽑기" },
       { "game": "karaoke", "weight": 2, "verb": "코인노래방 점수 대결" },
       { "game": "fashion", "weight": 1, "verb": "스트리트 스냅" }
-    ] },
+    ],
+      "goal": { "title": "섬에서 제일 큰 벽화", "unit": "칸", "target": 100, "points": 3800, "games": ["fashion"], "stages": ["벽 찾기", "밑그림 그리기", "색 채우기", "마무리 사인 넣기"] } },
     "yujin": { "job": "종로 문화재 해설사", "skill": 0.6, "living": 25, "home": { "name": "북촌 한옥 방", "price": 36000 }, "missions": [
       { "game": "guide", "weight": 3, "verb": "광장 길 안내" },
       { "game": "locks", "weight": 2, "verb": "사랑의 자물쇠 찾기" }
-    ] },
+    ],
+      "goal": { "title": "섬 옛 기록 복원", "unit": "장", "target": 300, "points": 4200, "games": ["guide"], "stages": ["옛 기록 모으기", "해석하기", "엮어 정리하기", "기록집 펴내기"] } },
     "dohyun": { "job": "성수 편집숍 사장 · 레이서 지망", "skill": 0.6, "living": 30, "home": { "name": "성수 창고형 집", "price": 42000 }, "missions": [
       { "game": "kart", "weight": 3, "verb": "카트 레이싱" },
       { "game": "fashion", "weight": 1, "verb": "스트리트 스냅" }
-    ] },
+    ],
+      "goal": { "title": "레이싱 리그 우승", "unit": "승", "target": 30, "points": 4000, "games": ["kart"], "stages": ["카트 손보기", "예선 통과하기", "결승 올라가기", "리그 우승하기"] } },
     "woojoo": { "job": "강서 라이더 · 한강 멍때리기", "skill": 0.45, "living": 25, "home": { "name": "한강 보이는 작은 집", "price": 26000 }, "missions": [
       { "game": "duckboat", "weight": 3, "verb": "오리배 레이스" },
       { "game": "fish", "weight": 2, "verb": "낚시" }
-    ] },
+    ],
+      "goal": {
+        "title": "한강 끝에서 끝까지 일주",
+        "unit": "km",
+        "target": 100,
+        "points": 3600,
+        "games": ["fish", "duckboat"],
+        "stages": ["코스 짜기", "강서 구간 달리기", "여의도 구간 달리기", "한강 일주 마무리"]
+      } },
     "seoa": { "job": "여의도 직장인", "skill": 0.55, "living": 25, "home": { "name": "여의도 오피스텔", "price": 40000 }, "missions": [
       { "game": "stairs", "weight": 2, "verb": "63빌딩 계단 오르기" },
       { "game": "factory", "weight": 2, "verb": "로봇 공장 일" }
-    ] },
+    ],
+      "goal": {
+        "title": "한 달 쉬는 휴가 자금",
+        "unit": "만 냥",
+        "target": 500,
+        "points": 3900,
+        "games": ["factory", "stairs"],
+        "stages": ["가계부 쓰기", "야근 수당 모으기", "휴가 계획 짜기", "휴가 결재 받기"]
+      } },
     "jinuk": { "job": "테헤란로 스타트업 대표", "skill": 0.65, "living": 35, "home": { "name": "강남 신축 오피스텔", "price": 52000 }, "missions": [
       { "game": "homerun", "weight": 3, "verb": "홈런 더비" },
       { "game": "stairs", "weight": 2, "verb": "63빌딩 계단 오르기" },
       { "game": "factory", "weight": 1, "verb": "로봇 공장 일" }
-    ] },
+    ],
+      "goal": {
+        "title": "섬 사람 모두가 쓰는 앱",
+        "unit": "명",
+        "target": 1000,
+        "points": 4100,
+        "games": ["factory"],
+        "stages": ["기획하기", "시제품 만들기", "시범 운영하기", "섬 전체 출시하기"]
+      } },
     "catchball": {
       "job": "고척 투수 지망생",
       "skill": 0.5,
@@ -37,7 +64,8 @@
         { "game": "catchball", "weight": 3, "verb": "고척돔 캐치볼 수비" },
         { "game": "homerun", "weight": 2, "verb": "홈런 더비" },
         { "game": "fish", "weight": 1, "verb": "낚시" }
-      ]
+      ],
+      "goal": { "title": "마구 완성", "unit": "구", "target": 1000, "points": 3900, "games": ["catchball"], "stages": ["회전 연구하기", "그립 바꿔 보기", "실전 던지기", "마구 완성하기"] }
     },
     "parade": {
       "job": "이태원 축제 댄서 · 아이돌 지망",
@@ -48,7 +76,15 @@
         { "game": "parade", "weight": 3, "verb": "지구촌 축제 퍼레이드" },
         { "game": "karaoke", "weight": 2, "verb": "코인노래방 점수 대결" },
         { "game": "fashion", "weight": 1, "verb": "스트리트 스냅" }
-      ]
+      ],
+      "goal": {
+        "title": "섬 대축제 퍼레이드 맨 앞",
+        "unit": "곡",
+        "target": 50,
+        "points": 3900,
+        "games": ["parade"],
+        "stages": ["안무 외우기", "팀 모으기", "리허설 하기", "대축제 맨 앞에 서기"]
+      }
     },
     "claw": {
       "job": "은퇴한 카지노 딜러 · 인형뽑기 고수",
@@ -59,7 +95,8 @@
         { "game": "claw", "weight": 3, "verb": "인형뽑기 정밀 뽑기" },
         { "game": "fish", "weight": 2, "verb": "한강 낚시" },
         { "game": "homerun", "weight": 1, "verb": "홈런 확률 계산 타격" }
-      ]
+      ],
+      "goal": { "title": "칩만 쓰는 섬 포커 대회", "unit": "명", "target": 64, "points": 4000, "games": ["claw"], "stages": ["규칙 정리하기", "칩 맞추기", "참가자 모으기", "대회 열기"] }
     },
     "locks": {
       "job": "남산 웨딩 · 커플 사진작가",
@@ -70,7 +107,8 @@
         { "game": "locks", "weight": 3, "verb": "사랑의 자물쇠 찾기" },
         { "game": "fashion", "weight": 2, "verb": "커플 스냅 촬영" },
         { "game": "duckboat", "weight": 1, "verb": "노을 오리배 촬영" }
-      ]
+      ],
+      "goal": { "title": "섬 커플 사진전", "unit": "장", "target": 100, "points": 3800, "games": ["locks"], "stages": ["커플 사진 모으기", "사진 고르기", "전시장 구하기", "사진전 열기"] }
     },
     "garden": {
       "job": "옥상 텃밭 도시농부",
@@ -81,7 +119,15 @@
         { "game": "garden", "weight": 3, "verb": "식물원 물 주기" },
         { "game": "fruit", "weight": 2, "verb": "과일 받기" },
         { "game": "karaoke", "weight": 1, "verb": "코인노래방 점수 대결" }
-      ]
+      ],
+      "goal": {
+        "title": "섬 모든 작물 키워 보기",
+        "unit": "가지",
+        "target": 20,
+        "points": 3700,
+        "games": ["garden"],
+        "stages": ["씨앗 모으기", "옥상 텃밭 넓히기", "온실 작물 도전", "작물 수첩 완성"]
+      }
     },
     "chicken": {
       "job": "암사동 양계 농부",
@@ -92,7 +138,15 @@
         { "game": "chicken", "weight": 3, "verb": "닭 몰이" },
         { "game": "catchball", "weight": 2, "verb": "고척돔 캐치볼" },
         { "game": "fruit", "weight": 1, "verb": "과일 받기" }
-      ]
+      ],
+      "goal": {
+        "title": "닭 100마리 농장",
+        "unit": "마리",
+        "target": 100,
+        "points": 3800,
+        "games": ["chicken"],
+        "stages": ["닭장 손보기", "병아리 들이기", "마당 넓히기", "100마리 농장 완성"]
+      }
     },
     "fish": {
       "job": "한강 낚시 유튜버",
@@ -103,7 +157,8 @@
         { "game": "fish", "weight": 3, "verb": "낚시" },
         { "game": "duckboat", "weight": 1, "verb": "오리배 레이스" },
         { "game": "kart", "weight": 1, "verb": "카트 레이싱" }
-      ]
+      ],
+      "goal": { "title": "전설의 한강 괴물 메기", "unit": "마리", "target": 300, "points": 4200, "games": ["fish"], "stages": ["미끼 연구하기", "포인트 찾기", "대물 낚기", "괴물 메기 낚기"] }
     },
     "fruit": {
       "job": "경동시장 과일 트럭 사장",
@@ -114,7 +169,15 @@
         { "game": "fruit", "weight": 3, "verb": "과일 받기" },
         { "game": "karaoke", "weight": 2, "verb": "코인노래방 점수 대결" },
         { "game": "garden", "weight": 1, "verb": "옥상 텃밭 돕기" }
-      ]
+      ],
+      "goal": {
+        "title": "농부의마켓 하루 매출 기록",
+        "unit": "상자",
+        "target": 313,
+        "points": 4000,
+        "games": ["fruit"],
+        "stages": ["단골 늘리기", "트럭 새로 꾸미기", "대목 준비하기", "기록 깨기"]
+      }
     },
     "gunner": {
       "job": "그림 총 배틀 시즌 랭커",
@@ -125,7 +188,15 @@
         { "game": "battleroyale", "weight": 3, "verb": "그림 총 배틀로얄" },
         { "game": "survival", "weight": 2, "verb": "그림 총 서바이벌" },
         { "game": "kart", "weight": 1, "verb": "카트 레이스" }
-      ]
+      ],
+      "goal": {
+        "title": "그림 총 배틀 시즌 1위",
+        "unit": "점",
+        "target": 1000,
+        "points": 4000,
+        "games": ["battleroyale", "survival"],
+        "stages": ["조준 연습하기", "순위표 오르기", "상위권 지키기", "시즌 1위 하기"]
+      }
     },
     "actor": {
       "job": "무명 배우 · 예술의전당 공연 안내",
@@ -136,7 +207,15 @@
         { "game": "karaoke", "weight": 3, "verb": "코인노래방 감정 연기 노래" },
         { "game": "fashion", "weight": 2, "verb": "오디션 프로필 스냅" },
         { "game": "stairs", "weight": 1, "verb": "63빌딩 계단 오르기" }
-      ]
+      ],
+      "goal": {
+        "title": "섬 영화 주연",
+        "unit": "번",
+        "target": 40,
+        "points": 4100,
+        "games": ["karaoke", "fashion"],
+        "stages": ["오디션 넣기", "단역 따기", "조연 따기", "주연 따기"]
+      }
     }
   }
 }

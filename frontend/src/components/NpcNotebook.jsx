@@ -75,7 +75,7 @@ function Book({ engine, focus }) {
 function Card({ card, engine }) {
   const gates = useStoryGates();
   const [open, setOpen] = useState(false);
-  const chips = cardChips(card.career, card.life); // 레벨 · 어제 결과 · 장 · 집을 칩으로
+  const chips = cardChips(card.career, card.life, card.quest); // 레벨 · 어제 결과 · 장 · 집 · 인생 목표를 칩으로
   return (
     <li data-npc-card={card.code} className="npc-card">
       <div className="npc-card-top">
