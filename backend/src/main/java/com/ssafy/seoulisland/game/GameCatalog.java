@@ -48,7 +48,7 @@ public final class GameCatalog {
 
     /**
      * 손 · 몸 인식(MediaPipe)으로도 할 수 있는 섬 미니게임 (프론트 src/game/cameraGames.js 의 CAMERA_GAMES 와 같아야 함).
-     * 이 게임을 MEDIAPIPE 입력으로 시작한 판은 냥 ×{@link #CAMERA_BONUS}, 메인 스토리 '미니게임' 미션(TRY_MINIGAME)도 이 게임만 인정한다.
+     * 이 게임을 MEDIAPIPE 입력으로 시작한 판은 냥 ×{@link #CAMERA_BONUS}. (메인 스토리 '미니게임' 미션(TRY_MINIGAME)은 이 중 유나의 kpop 만 인정한다 · StoryProgressionService)
      * 고척돔 캐치볼(catchball)은 지금 수비왕(fielding)으로 바뀌어 카메라가 없다.
      */
     public static final List<String> CAMERA_GAMES = List.of("fruit", "fish", "duckboat", "claw", "homerun", "conductor", "kpop", "parade", "factory", "garden");
