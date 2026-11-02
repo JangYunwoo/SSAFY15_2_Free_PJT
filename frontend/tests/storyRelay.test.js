@@ -23,7 +23,7 @@ test('market and farm Bori keep their existing actions and offer one shared LLM 
 test('relay copy names the current guide without adding future story stages', () => {
   assert.match(story, /홍대 코인노래방 레미/);
   assert.match(story, /농부의마켓 보리/);
-  assert.match(story, /강남 유나의 손 게임/);
+  assert.match(story, /강남 유나의 춤 게임/);
   assert.match(story, /노량진 한강 낚시터 첨벙/);
   assert.match(story, /두 발 레이스/);
   assert.match(story, /도봉 레이싱 센터에서 카트 한 판/);

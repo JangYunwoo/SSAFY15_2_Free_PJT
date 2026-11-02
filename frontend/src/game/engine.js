@@ -103,7 +103,7 @@ import { createLicenseTestRun } from './licenseTestRun.js';
 import { LICENSE_RENTAL_COLOR } from './licenseTest.js';
 import { walkingChallengeTarget, insideWalkingCheckpoint, WALKING_CHALLENGE_ROUTE } from './walkingChallenge.js';
 import { RUBBER_DUCK_SPOT, insideRubberDuckSpot, rubberDuckStep } from './rubberDuckSpot.js';
-import { playedGames, pickStoryMinigame, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
+import { playedGames, storyMinigameEntry, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
 import { gameApi } from '../api/gameApi.js';
 import { retryJob as retryGenerationJob } from '../api/generationApi.js';
 import { HOST_CHOICES, HOST_KEYS, choiceKey } from './npcResidents.js';
@@ -3692,25 +3692,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         : kind === 'farm_plant' ? '엘리베이터로 내 텃밭 층에 가서 씨앗을 심고 물을 주세요'
           : '엘리베이터로 내 텃밭 층에 가서 다 자란 작물을 수확하세요' };
   };
-  // 메인 스토리 미니게임 추천: 아직 안 해 본 카메라 게임 중 가장 가까운 입구 (등급 잠금 게임은 빼고)
-  function storyMinigamePick() {
-    if (!player) return null;
-    return pickStoryMinigame(world.interactables, player.position, playedGames.ids, (game) => !!mainStory.tierLock(game));
-  }
-  let storyPickAt = 0;
-  function updateStoryMinigamePick(force = false) {
-    if (mainStory.snapshot?.currentStep !== 'TRY_MINIGAME') return;
-    const now = performance.now();
-    if (!force && now < storyPickAt) return;
-    storyPickAt = now + 3000;
-    const it = storyMinigamePick();
-    mainStory.setMinigamePick(it ? minigameName(it) : null);
-  }
-  playedGames.subscribe(() => updateStoryMinigamePick(true));
-  // 이번 판이 메인 스토리 미니게임 미션 판인가 (미션 중 · 카메라 게임 · 아직 안 해 봄) → 게임 소개 창에서 카메라를 먼저 권한다 (키보드도 인정)
+  // 이번 판이 메인 스토리 미니게임 미션 판인가 (미션 중 · 유나의 K-팝 포즈 챌린지) → 게임 소개 창에서 카메라를 먼저 권한다 (키보드도 인정)
   function enterMinigame(it) {
     miniEntry = it; mini = getGame(it.game);
-    mini.storyMission = mainStory.minigameMission(it.game, playedGames.ids);
+    mini.storyMission = mainStory.minigameMission(it.game);
     transition(() => setMode('mini'));
   }
   // 콘텐츠 여권: 해금됐지만 아직 안 한 칸을 지도에 (passportMarks.js) · 6장을 끝낸 뒤(여권이 열린 뒤)만 불러온다
@@ -3751,7 +3736,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const station = world.stations.find((s) => s.id === 'cityhall');
       target = station ? { x: station.exit[0], z: station.exit[1] } : null;
     } else if (kind === 'minigame') {
-      target = storyMinigamePick();
+      target = storyMinigameEntry(world.interactables); // 강남역 무대 유나의 K-팝 포즈 챌린지
     } else if (kind?.startsWith('game:')) {
       // 콘텐츠 여권 다음 목표: 그 게임 입구 (입구가 지도에만 있으면 아래에서 지도를 연다)
       target = world.interactables.find((it) => it.kind === 'minigame' && it.game === kind.slice(5));
@@ -3796,10 +3781,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (kind?.startsWith('farm_')) { guideFarmStep(kind); return; }
     if (kind === 'garage_draw') { openGarage('draw'); toast('타고 싶은 차를 그려 「만들기」 → 냥을 내고 저장하면 첫 차가 돼요'); return; } // 1101 #11: 공짜 차 없음
     if (mode !== 'world' || !player) return;
-    if (kind === 'minigame' && playedGames.owner !== save.playerId) await loadPlayedGames();
     if (kind === 'farming') await walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
     const target = mainStoryJobTarget(kind);
-    if (!target && kind === 'minigame') { toggleMap(); toast('아직 안 해 본 카메라 미니게임을 지도의 노란 별 ⭐ 에서 찾아 주세요 (흐린 별은 이미 해 본 게임)'); return; }
+    if (!target && kind === 'minigame') { toggleMap(); toast('지도에서 강남역 무대를 찾아 유나의 K-팝 포즈 챌린지를 해 주세요'); return; }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
     const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' || kind?.startsWith('game:') ? minigameName(target)
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? (target.shop === 'casino' ? '크림슨 카지노' : '강원 아일랜드 선착장')
@@ -3811,7 +3795,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const guided = startNavigationTo({ x: target.x, z: target.z, name: destinationName });
     if (guided.ok && guided.via) { toast(`${destinationName}까지 · ${islandRouteNote(guided.via)}`, 4200); return; } // 물 건너: 선착장 → 수상택시 → 섬 선착장 → 목적지
     if (guided.ok) {
-      const extra = kind === 'minigame' ? `처음 해 보는 게임을 끝내면 인정돼요 · 카메라를 켜고 손(몸) 인식으로 하면 냥 ×${CAMERA_BONUS} (키보드도 인정)`
+      const extra = kind === 'minigame' ? `한 판 끝내면 인정돼요 · 카메라를 켜고 직접 몸으로 따라 추면 냥 ×${CAMERA_BONUS} (키보드도 인정)`
         : kind === 'fishing' ? '시장 안 매입상에게 잡은 생선을 판매하세요.'
         : kind === 'fishing_spot' ? '물가에서 E 키로 낚시를 시작하고, Space·마우스를 꾹 눌렀다 떼어 던지세요.'
         : kind === 'farming' ? '농부에게 말을 걸어 농사를 시작하세요.'
@@ -4564,7 +4548,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function updateMainStoryJourney(dt) {
     if (!save.member || !save.authenticated || !save.playerId || !player || mode !== 'world') return;
     const snapshot = mainStory.snapshot;
-    updateStoryMinigamePick();
     const rangi = llmNpcs.get('rangi');
     const active = snapshot?.enabled && snapshot.enrolled && snapshot.status === 'ACTIVE' && snapshot.currentChapter <= 3;
     if (!active) {

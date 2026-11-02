@@ -988,13 +988,15 @@ public class StoryProgressionService {
               JOIN minigame_runs mr ON mr.id=ct.reason_id AND mr.player_id=ct.player_id
              WHERE ct.player_id=? AND ct.amount>0 AND ct.reason_type='GAME_REWARD' AND ct.created_at>=?
                AND bo.operation_type='MINIGAME_RUN' AND mr.status='ACCEPTED'
-               AND mr.game_id IN (%s)
-               AND NOT EXISTS(SELECT 1 FROM minigame_runs prev
-                 WHERE prev.player_id=mr.player_id AND prev.game_id=mr.game_id AND prev.id<>mr.id
-                   AND prev.status<>'ABANDONED' AND prev.started_at<mr.started_at))
-            """.formatted(CAMERA_GAME_SQL)).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    /** 미니게임 미션(TRY_MINIGAME): 처음 해 보는 카메라 게임을 끝내고 보상 냥(GAME_REWARD)을 받은 판. 입력 방식은 묻지 않는다 (키보드 판도 인정 · 손 인식 ×4 는 GameCatalog 가 MEDIAPIPE 판에만 준다). 다시 시작으로 닫힌(ABANDONED) 판은 '해 본 판'으로 치지 않는다 */
-    private static final String CAMERA_GAME_SQL = String.join(",", com.ssafy.seoulisland.game.GameCatalog.CAMERA_GAMES.stream().map(g -> "'" + g + "'").toList());
+               AND mr.game_id=?)
+            """).params(id, Timestamp.from(since), STORY_MINIGAME).query(Boolean.class).single(); }
+    /**
+     * 미니게임 미션(TRY_MINIGAME): 강남역 무대 연습생 유나의 K-팝 포즈 챌린지를 끝내고 보상 냥(GAME_REWARD)을 받은 판 (배달 이후).
+     * 입력 방식은 묻지 않는다 (키보드 판도 인정 · 카메라 몸 인식 ×4 는 GameCatalog 가 MEDIAPIPE 판에만 준다).
+     * 2026-11-02: '처음 해 보는 아무 카메라 게임' → 유나 춤 게임으로 바꿈 (전에 해 봤어도 이 단계에서 다시 끝내면 인정).
+     * 프론트 cameraGames.js STORY_MINIGAME 과 같아야 한다.
+     */
+    static final String STORY_MINIGAME = "kpop";
     private boolean earnedReason(UUID id, String reason, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions
              WHERE player_id=? AND amount>0 AND reason_type=? AND created_at>=?)

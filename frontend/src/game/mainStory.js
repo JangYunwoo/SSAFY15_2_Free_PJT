@@ -1,16 +1,13 @@
 import { storyApi } from '../api/storyApi.js';
 import { tasteAccess, tierLock, tierUnlocked } from './contentTiers.js';
-import { isCameraGame } from './cameraGames.js';
+import { STORY_MINIGAME } from './cameraGames.js';
 import { walkingChallengeChecklist } from './walkingChallenge.js';
 
 export const AUTO_MOVE_LOCK_MESSAGE = '서울 상경(1단계)을 마치면 자동 이동이 열려요. 지금은 길 안내를 따라 걸어 보세요.';
 export const GARAGE_LOCK_MESSAGE = "3단계 '첫 자동차'에서 두 발 레이스를 마치면 차고가 열려요.";
 
-/** 미니게임 미션 안내: 추천 게임(아직 안 해 본 가장 가까운 카메라 게임) 이름을 넣는다 */
-export function minigameCopy(name) {
-  const where = name ? `가까운 「${name}」처럼 ` : '';
-  return `2/4 미니게임 · 보리가 소개한 강남 유나의 손 게임! ${where}아직 안 해 본 🎮 카메라 미니게임 하나를 끝내 보자. 카메라를 켜고 손(몸) 인식으로 하는 걸 추천해 — 냥이 4배야! 카메라가 없으면 키보드로 해도 인정돼.`;
-}
+/** 미니게임 미션 안내: 강남역 무대 유나의 K-팝 포즈 챌린지(kpop) 한 판 (2026-11-02: 아무 카메라 게임 → 유나 춤 게임) */
+export const MINIGAME_COPY = '2/4 미니게임 · 보리가 소개한 강남 유나의 춤 게임! 강남역 무대에서 연습생 유나의 「K-팝 포즈 챌린지」를 한 판 끝내 보자. 키보드로 해도 되지만, 카메라를 켜고 직접 몸으로 따라 추면 냥을 4배로 받아! 카메라가 없으면 키보드로 해도 인정돼.';
 
 const COPY = {
   ARRIVE_GWANGHWAMUN: '오랜만이야! 고향에서 같이 놀던 김싸피야. 내가 먼저 동글스울에 자리 잡았어. 이제부터 네 서울 생활을 도와줄게.',
@@ -27,7 +24,7 @@ const COPY = {
   EARN_FIRST_BELL: '배달·미니게임·낚시·농사를 하나씩 직접 해 보고, 각 일거리로 냥을 버는 법을 익히자.',
   TRY_DELIVERY: '1/4 배달 · 레미가 소개한 농부의마켓 보리에게 과일 심부름을 받고, 과일 10개를 전달해 보자. 보리가 강남 유나가 손 빠른 사람을 찾더라네.',
   MEET_YUNA: '배달 끝! 보리가 강남 유나가 손 빠른 사람을 찾더라네. 2호선을 타고 강남역 무대로 가서 유나를 만나 보자. 어떻게 가든 유나와 이야기하면 돼.',
-  TRY_MINIGAME: minigameCopy(null),
+  TRY_MINIGAME: MINIGAME_COPY,
   TRY_FISHING: '3/4 낚시 · 유나가 소개한 노량진 한강 낚시터 첨벙에게 배워 물고기를 한 마리 잡은 뒤, 수산시장 매입상에게 팔아 보자.',
   // 아직 물고기를 못 잡았을 때 김싸피가 먼저 들려주는 낚시 방법 (서버 단계는 TRY_FISHING 그대로)
   TRY_FISHING_LEARN: '3/4 낚시 · 먼저 바닷가나 한강 물가로 가 보자. 물가에 서면 「바다 낚시하기」나 「한강 낚시하기」가 떠. 선착장 근처에서는 낚시할 수 없어! E 키로 낚싯대를 꺼내고, Space나 마우스를 꾹 눌러 힘을 모았다가 떼면 던져져. 입질이 오면 바로 눌러서 끌어올리면 돼!',
@@ -259,16 +256,13 @@ export class MainStory {
     this.api = api; this.storage = storage; this.owner = null; this.snapshot = null; this.flight = null; this.listeners = new Set();
     this.generation = 0; this.requestVersion = 0; this.walletRefreshVersion = 0;
     this.fishCaught = false; // 낚시 단계(TRY_FISHING)에 들어온 뒤 물고기를 한 마리라도 잡았는가 (클라이언트 안내용)
-    this.minigamePick = null; // 미니게임 단계 추천 게임 이름 (engine 이 플레이어 위치 · 해 본 게임으로 정함)
     this.nick = null; this.playerName = null; // 재회 때 정한 호칭 (storyReunion.js 저장소가 채움) · 캐릭터 이름
   }
   setNick(nick) { if ((nick || null) !== this.nick) { this.nick = nick || null; this.emit(); } }
   setPlayerName(name) { this.playerName = name || null; }
   /** 김싸피가 부르는 말: 재회 호칭 → 캐릭터 이름 */
   callName() { return this.nick || this.playerName || ''; }
-  /** 미니게임 미션 추천 게임 이름 (바뀌면 안내 문구 · 수첩을 다시 그림) */
-  setMinigamePick(name) { if ((name || null) !== this.minigamePick) { this.minigamePick = name || null; this.emit(); } }
-  line(step) { return step === 'TRY_MINIGAME' ? minigameCopy(this.minigamePick) : COPY[step]; }
+  line(step) { return COPY[step]; }
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   get = () => this.snapshot;
   emit() { for (const fn of this.listeners) fn(this.snapshot); }
@@ -456,10 +450,10 @@ export class MainStory {
     return { speech: `${phaseTwoIntro}${line || COPY.ARRIVE_GWANGHWAMUN}${hint}`, mission: this.mission(), buttons };
   }
   objective() { return this.line(this.snapshot?.currentStep) || COPY.ARRIVE_GWANGHWAMUN; }
-  /** 지금 메인 스토리 미니게임 미션 중이고 이 게임이 미션으로 인정될 수 있는가 (카메라 게임 · 아직 안 해 봄) */
-  minigameMission(game, played) {
+  /** 지금 메인 스토리 미니게임 미션 중이고 이 게임이 미션 판인가 (유나의 K-팝 포즈 챌린지 · 해 본 적 있어도 인정) */
+  minigameMission(game) {
     const s = this.snapshot;
-    return !!s?.enabled && !!s.enrolled && s.status === 'ACTIVE' && s.currentStep === 'TRY_MINIGAME' && isCameraGame(game) && !played?.has(game);
+    return !!s?.enabled && !!s.enrolled && s.status === 'ACTIVE' && s.currentStep === 'TRY_MINIGAME' && game === STORY_MINIGAME;
   }
 }
 

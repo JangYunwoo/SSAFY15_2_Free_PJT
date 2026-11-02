@@ -353,23 +353,20 @@ class MainStorySixPhasePostgresTest {
         reward("GAME_REWARD", noCameraRun, noCameraOperation, 30);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
-        // 이미 해 본 카메라 게임은 키보드든 손 인식이든 다시 해도 미션이 아니다 (처음 해 보는 게임만)
+        // 유나의 K-팝 포즈 챌린지가 아닌 카메라 게임은 처음 해 봐도 미션이 아니다 (2026-11-02)
+        UUID paradeRun = acceptedMinigame("parade", "MEDIAPIPE");
+        UUID paradeOperation = operation("MINIGAME_RUN", "living-game-parade");
+        reward("GAME_REWARD", paradeRun, paradeOperation, 30);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
+        UUID fruitRun = acceptedMinigame("fruit", "KEYBOARD");
+        UUID fruitOperation = operation("MINIGAME_RUN", "living-game-fruit");
+        reward("GAME_REWARD", fruitRun, fruitOperation, 30);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
+
+        // 이 단계 전에 해 본 K-팝이어도 다시 끝내면 완료 · 키보드 판도 인정 (입력 방식은 묻지 않는다)
         jdbc.update("INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,submitted_at,score,awarded_coins,input_mode) VALUES (?,?,'kpop',1,now()-interval '3 minutes','ACCEPTED',now()-interval '2 minutes',100,0,'MEDIAPIPE')",
                 UUID.randomUUID(), playerId);
-        UUID keyboardReplayRun = acceptedMinigame("kpop", "KEYBOARD");
-        UUID keyboardReplayOperation = operation("MINIGAME_RUN", "living-game-keyboard-replay");
-        reward("GAME_REWARD", keyboardReplayRun, keyboardReplayOperation, 30);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
-
-        UUID replayRun = acceptedMinigame("kpop", "MEDIAPIPE");
-        UUID replayOperation = operation("MINIGAME_RUN", "living-game-replay");
-        reward("GAME_REWARD", replayRun, replayOperation, 30);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
-
-        // 처음 해 보는 카메라 게임을 키보드로 끝내도 완료 — 입력 방식은 묻지 않는다 (다시 시작으로 닫힌 판은 '해 본 판'이 아님)
-        jdbc.update("INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,input_mode) VALUES (?,?,'parade',1,now()-interval '2 minutes','ABANDONED','KEYBOARD')",
-                UUID.randomUUID(), playerId);
-        UUID keyboardRun = acceptedMinigame("parade", "KEYBOARD");
+        UUID keyboardRun = acceptedMinigame("kpop", "KEYBOARD");
         UUID gameOperation = operation("MINIGAME_RUN", "living-game-keyboard");
         reward("GAME_REWARD", keyboardRun, gameOperation, 30);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_FISHING");

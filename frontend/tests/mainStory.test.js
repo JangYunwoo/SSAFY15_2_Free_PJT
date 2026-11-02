@@ -231,22 +231,17 @@ test('livelihood mission names the active job and its four-part progress', () =>
   ]);
 });
 
-test('livelihood minigame names the recommended camera game, recommends the camera and accepts keyboard', () => {
+test("livelihood minigame is Yuna's K-pop dance game, with 4x coins for playing with the body camera", () => {
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_MINIGAME', completedSteps: [] };
-  mainStory.setMinigamePick(null);
-  assert.doesNotMatch(mainStory.mission().objective, /K-팝/);
-  assert.match(mainStory.mission().objective, /카메라를 켜고 손\(몸\) 인식으로 하는 걸 추천해 — 냥이 4배야/);
+  assert.match(mainStory.mission().objective, /유나의 「K-팝 포즈 챌린지」/);
+  assert.match(mainStory.mission().objective, /직접 몸으로 따라 추면 냥을 4배로/);
   assert.match(mainStory.mission().objective, /키보드로 해도 인정돼/);
-  assert.doesNotMatch(mainStory.mission().objective, /플레이해야 인정돼/);
-  mainStory.setMinigamePick('홍대 인형뽑기');
-  assert.match(mainStory.mission().objective, /「홍대 인형뽑기」/);
-  assert.match(mainStory.presentation().speech, /홍대 인형뽑기/);
-  // 미션 판: 카메라 게임 · 아직 안 해 본 게임만
-  assert.equal(mainStory.minigameMission('claw', new Set()), true);
-  assert.equal(mainStory.minigameMission('claw', new Set(['claw'])), false);
-  assert.equal(mainStory.minigameMission('bug', new Set()), false);
-  mainStory.setMinigamePick(null);
-  assert.match(engineSource, /pickStoryMinigame\(world\.interactables/);
+  assert.match(mainStory.presentation().speech, /K-팝 포즈 챌린지/);
+  // 미션 판: 유나의 K-팝만 (전에 해 봤어도 인정)
+  assert.equal(mainStory.minigameMission('kpop'), true);
+  assert.equal(mainStory.minigameMission('claw'), false);
+  assert.equal(mainStory.minigameMission('bug'), false);
+  assert.match(engineSource, /storyMinigameEntry\(world\.interactables\)/);
 });
 
 test('livelihood onboarding explains and routes every job before vehicle creation', () => {

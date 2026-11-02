@@ -218,7 +218,7 @@ final class NpcStory {
         put(m, 2, "RIDE_TO_BORI", "지하철로 보리에게", null, "가까운 역에서 2호선을 타고 왕십리역에서 내려 보리에게 가기");
         put(m, 2, "TRY_DELIVERY", "보리 배달", "음식", "농부의마켓 보리의 과일 심부름하기");
         put(m, 2, "MEET_YUNA", "유나 만나기", "꿈", "강남역 무대에서 유나 만나기");
-        put(m, 2, "TRY_MINIGAME", "유나 손 게임", "꿈", "강남역 무대에서 손 게임 한 판 하기");
+        put(m, 2, "TRY_MINIGAME", "유나 춤 게임", "꿈", "강남역 무대에서 유나의 K-팝 포즈 챌린지 한 판 하기");
         put(m, 2, "TRY_FISHING", "첨벙 낚시", null, "노량진 한강 낚시터에서 물고기 잡아 팔기");
         put(m, 2, "FARM_STARTER_FUND", "텃밭 지원금", null, "서울시청 민원실에서 생활 정착 지원금 받기");
         put(m, 2, "TRY_FARMING", "보리 농사", null, "농장섬 텃밭에 씨앗을 심고 물 주기");
