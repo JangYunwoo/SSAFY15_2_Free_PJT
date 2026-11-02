@@ -588,11 +588,7 @@ public class StoryProgressionService {
                 setStepIf(playerId, 2, "TRY_DELIVERY", "MEET_YUNA");
                 p = progress(playerId);
             }
-            if ("MEET_YUNA".equals(p.step()) && discovered(playerId, "gangnamstn")) {
-                completeStep(playerId, 2, "MEET_YUNA", Map.of("verifiedBy", "player_place_discoveries"));
-                setStepIf(playerId, 2, "MEET_YUNA", "TRY_MINIGAME");
-                p = progress(playerId);
-            }
+            // MEET_YUNA 는 유나와 이야기해야만 통과 (metYuna). 강남역 장소 발견(지나가기)으로는 넘기지 않는다 (1102)
             if ("TRY_MINIGAME".equals(p.step()) && earnedMinigameBell(playerId, stepCompletedAt(playerId, "TRY_DELIVERY", since))) {
                 completeStep(playerId, 2, "TRY_MINIGAME", Map.of("verifiedBy", "camera_game_reward"));
                 setStepIf(playerId, 2, "TRY_MINIGAME", "TRY_FISHING");
@@ -1151,7 +1147,6 @@ public class StoryProgressionService {
                            AND t.business_operation_id=c.business_operation_id)))
              ORDER BY c.created_at,c.id LIMIT 1
             """).params(id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
-    private boolean discovered(UUID id, String placeCode) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code=?)").params(id, placeCode).query(Boolean.class).single(); }
     private static String safeEvidence(String value) {
         if (value == null) return "";
         String shortened = value.substring(0, Math.min(value.length(), 80));
