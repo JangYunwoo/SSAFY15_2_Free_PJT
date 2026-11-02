@@ -55,6 +55,24 @@ function profile(u, f) {
 const range = (n, a = 0, b = 1, ease = 1) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * (1 - Math.pow(1 - i / n, ease)));
 
 /**
+ * 입체 물고기용 옆모습 윤곽 (viewBox 0 0 120 60 좌표, 머리 = 오른쪽): 꼬리(u=0) → 주둥이(u=1) 마디마다 등 · 배 높이.
+ * 3D(caughtFishMesh.js)가 이 윤곽을 앞모습 너비 비율(aspect)로 부풀려 몸을 만든다 — 2D 옆모습 · 앞모습과 같은 체형.
+ * { samples: [{ u, x, top, bot }], base, head, len, cy, aspect, eyes }
+ */
+export function fishSideOutline(shape, steps = 16) {
+  const f = familyOf(shape);
+  const half = f.h * 30;
+  const cy = 31 - half * f.belly * 0.6;
+  const head = 113, base = head - f.len;
+  const mid = (u) => cy + half * 0.12 * u * u;
+  const samples = range(steps, 0, 1, 1.5).map((u) => {
+    const r = profile(u, f);
+    return { u, x: base + u * f.len, top: mid(u) - half * r, bot: mid(u) + half * r * (1 + f.belly) };
+  });
+  return { samples, base, head, len: f.len, cy, aspect: f.aspect, eyes: fishSilhouette(shape).eyes };
+}
+
+/**
  * 옆모습 경로들 (viewBox 0 0 120 60, 머리 = 오른쪽).
  * { body, back, belly, tail, fin(등지느러미 묶음), fins[], rays, pectoral, gill, mouth, shine, pattern, eyes[[x,y,r]], blush[[x,y,r]], whiskers, lips }
  */
