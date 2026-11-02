@@ -59,6 +59,23 @@ export function buildEndingScenes(snapshot = {}) {
 /** 정적 요약 (애니메이션 뒤 · 불러오기 실패 대체 화면) */
 export const endingSummary = (snapshot) => buildEndingScenes(snapshot);
 
+/**
+ * 피날레 창이 떠 있는 동안 Esc 를 창이 먼저 받는다 (window capture → 섬 엔진의 keydown 보다 먼저).
+ * preventDefault 로 엔진(e.defaultPrevented 면 무시)이 "시작 화면으로 돌아갈까요?" 창을 열지 않게 하고, 다른 창으로도 퍼지지 않게 막는다.
+ * @return 해제 함수
+ */
+export function bindFinaleEscape(target, onEscape) {
+  if (!target?.addEventListener) return () => {};
+  const onKey = (e) => {
+    if (e.key !== 'Escape' && e.code !== 'Escape') return;
+    e.preventDefault();
+    e.stopImmediatePropagation?.();
+    if (!e.repeat) onEscape();
+  };
+  target.addEventListener('keydown', onKey, { capture: true });
+  return () => target.removeEventListener('keydown', onKey, { capture: true });
+}
+
 const CLOSED = { open: false, ending: null, completed: false, loaded: false, mode: null, stats: null, playId: 0 };
 
 /**

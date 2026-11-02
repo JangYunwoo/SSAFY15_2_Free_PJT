@@ -1280,7 +1280,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // ---------- 레이싱 센터 (레이싱 리그 1단계) ----------
   //  섬 렌더 · 섬 HUD 를 멈추고 전체 화면 레이싱 (src/racing, lazy chunk). 센터가 렌더러를 따로 만들고 나올 때 전부 정리 → 섬 복원
   let racing = null; // 들어가 있는 동안 RacingCenter (불러오는 중엔 true)
-  let racingTrailer = null; // 첫 입장 트레일러 (#13) 재생 중
+  let racingTrailer = null; // 입장 트레일러 (#13) 재생 중
   function storyLocked(code, label) {
     if (mainStory.unlocked(code)) return false;
     sfx.miss();
@@ -1339,9 +1339,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           if (racing !== true) return; // 트레일러 동안 로그아웃 · 타이틀 등으로 닫힘
           racing = openRacingCenter(document.body, { member: () => save.member && save.authenticated, look: () => S.look, nickname: () => S.name, companion, onExit: () => { racing = null; canvas.style.visibility = ''; backToIsland(); } });
         };
-        // 처음 들어가면 우리 섬 F1 레이서 트레일러 약 3초 (#13, 한 번만 · 건너뛰기 가능) → 끝나면 센터
+        // 들어갈 때마다 우리 섬 F1 레이서 트레일러 약 3초 (#13, 레이스 설정 '입장 영상' 으로 끔 · 건너뛰기 가능) → 끝나면 센터
         let trailer = null;
-        try { trailer = (await import('../racing/center/RacingTrailer.ts')).racingTrailerOnce(document.body, { look: () => S.look }); } catch (e) { console.warn('racing trailer skipped', e); }
+        try { trailer = (await import('../racing/center/RacingTrailer.ts')).racingTrailer(document.body, { look: () => S.look }); } catch (e) { console.warn('racing trailer skipped', e); }
         if (trailer) { racingTrailer = trailer; void trailer.done.then(() => { racingTrailer = null; open(); }); } else open();
       } catch (e) {
         racing = null;
@@ -1720,7 +1720,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (lookCode === 'kpop' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'MEET_YUNA') {
       // 강남 유나: 어떻게 왔든 유나와 이야기하면 통과 (1101 #7 · 예전엔 강남역 장소 발견만 봐서 대화해도 안 넘어감)
       //  김싸피 안내(설명 카드 · 버튼 셋)는 유나 창에 붙이지 않음 — 놀이 고르기 버튼을 덮어 눌리지 않았음 (1102) · 다음 할 일은 김싸피에게
-      void mainStory.yunaMet().then(() => toast('유나를 만났어요! 다음 할 일은 김싸피에게 물어봐요.'))
+      void mainStory.yunaMet() // 완료는 미션 카드(미션 완료!)가 알려 줌
         .catch((e) => toast(e?.message || '유나와 만난 기록을 저장하지 못했어요. 잠시 후 다시 말해 주세요.'));
     } else if (lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'EXPLORE_HONGDAE') {
       // 홍대 세 곳을 덜 둘러보고 레미에게 오면 대화는 되지만 미션은 안 넘어감 → 왜 안 넘어가는지 알려 줌 (1102 QA)
@@ -1728,7 +1728,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && ['TALK_TO_LOCAL', 'WALK_TO_HONGDAE'].includes(mainStory.snapshot.currentStep)) {
       // 레미 창에도 김싸피 안내를 붙이지 않음 (놀이 고르기 버튼을 덮음 · 유나와 같은 이유)
       void mainStory.localNpcTalked()
-        .then(() => toast('레미에게 인사했어요! 다음 할 일은 김싸피에게 물어봐요.'))
         .catch((e) => toast(e?.message || '주민 대화 상태를 갱신하지 못했어요. 잠시 후 다시 말해 주세요.'));
     }
     // 회색 버튼의 남은 시간 (약 N분) · 풀리는 시각이 지나면 다시 묻기 (설계 14-2 9단계)
@@ -3991,7 +3990,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       //  예전엔 서버가 다음 단계 WALK_TO_HONGDAE 로 넘기는데 TALK_TO_LOCAL 을 기다려 "레미 위치 확인 중…" 에서 멈췄음
       void mainStory.mapOpened().then((snapshot) => {
         ui.set({ storyMapTutorial: null }); // 잠금은 늘 푼다 (버튼이 멈추지 않게)
-        if (snapshot && snapshot.currentStep !== 'OPEN_MAP') toast('지도 열기 완료! 자유롭게 둘러보고 닫아도 돼요.');
       }).catch(() => { ui.set({ storyMapTutorial: null }); toast('지도 진행 상태를 저장하지 못했어요. 다시 열어 주세요.'); });
     } else if (big && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
       focusStoryRemiOnMap();

@@ -84,6 +84,21 @@ public class FishingAdminController {
         return admin.unlockAll(me.playerId(), playerId, body == null ? null : body.reason());
     }
 
+    /** 유저 상세 창 「물고기 도감 전부 보기」 스위치 상태 */
+    @GetMapping("/players/{playerId}/collection/unlock-all")
+    public Map<String, Object> unlockAllState(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId) {
+        guard.require(me.accountId());
+        return admin.unlockAllState(playerId);
+    }
+
+    /** 도감 모두 끄기 — 모두 켜기로 넣은 칸만 지움 (직접 낚은 기록은 그대로) */
+    @AdminWrite("FISH_COLLECTION_LOCK_ALL")
+    @DeleteMapping("/players/{playerId}/collection/unlock-all")
+    public Map<String, Object> lockAll(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId, @RequestParam String reason) {
+        guard.require(me.accountId());
+        return admin.lockAll(me.playerId(), playerId, reason);
+    }
+
     @AdminWrite("FISH_COLLECTION_RESET")
     @DeleteMapping("/players/{playerId}/collection")
     public Map<String, Object> reset(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId, @RequestParam String reason) {

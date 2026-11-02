@@ -1,11 +1,13 @@
 /**
- * 레이싱 첫 입장 트레일러 (docs/1101todo리스트.md #13) — 그리지 않는 계산만 (테스트 대상).
- * - 처음 레이싱에 들어갈 때 한 번만: 브라우저 저장소에 본 표시. 저장소가 막혀도(시크릿 창 등) 오류 없이 지나간다.
+ * 레이싱 입장 트레일러 (docs/1101todo리스트.md #13) — 그리지 않는 계산만 (테스트 대상).
+ * - 레이싱 센터에 들어갈 때마다 재생. 레이스 설정의 '입장 영상' 켬 · 끔으로 끌 수 있다 (이 브라우저 저장소, 기본 켬).
+ *   저장소가 막혀도(시크릿 창 등) 오류 없이 기본값(켬)으로 지나간다.
  * - 약 3초: 카메라가 앞 → 옆 → 뒤 위로 돌며 우리 섬 주민 F1 레이서들을 따라간다.
  */
 
 export const TRAILER_SECONDS = 3.2;
-export const TRAILER_SEEN_KEY = 'seoulisland.racing.trailerSeen.v1';
+/** 입장 영상 켬 · 끔 (그래픽 품질처럼 이 브라우저 localStorage 에 기억). '0' = 끔, 그 밖 = 켬. */
+export const TRAILER_SETTING_KEY = 'seoulisland.racing.trailer';
 /** 차들이 달리는 빠르기 (m/s) — 3초 남짓이면 약 190 m. */
 export const TRAILER_SPEED = 62;
 
@@ -15,18 +17,17 @@ function defaultStorage(): StorageLike {
   try { return globalThis.localStorage ?? null; } catch { return null; }
 }
 
-/** 이미 봤으면 true. 저장소를 못 읽으면 '봤다'로 본다 (매번 트레일러가 뜨는 것보다 안 뜨는 편이 낫다). */
-export function trailerSeen(storage: StorageLike = defaultStorage()): boolean {
+/** 입장 영상을 틀지 (기본 켬). 저장소를 못 읽으면 켬. */
+export function trailerEnabled(storage: StorageLike = defaultStorage()): boolean {
   try {
-    if (!storage) return true;
-    return storage.getItem(TRAILER_SEEN_KEY) === '1';
+    return storage?.getItem(TRAILER_SETTING_KEY) !== '0';
   } catch {
     return true;
   }
 }
 
-export function markTrailerSeen(storage: StorageLike = defaultStorage()): void {
-  try { storage?.setItem(TRAILER_SEEN_KEY, '1'); } catch { /* 저장 못 해도 진행 */ }
+export function setTrailerEnabled(on: boolean, storage: StorageLike = defaultStorage()): void {
+  try { storage?.setItem(TRAILER_SETTING_KEY, on ? '1' : '0'); } catch { /* 저장 못 해도 이번 화면엔 적용 */ }
 }
 
 export interface Vec3 { x: number; y: number; z: number }
