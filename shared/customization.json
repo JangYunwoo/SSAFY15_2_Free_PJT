@@ -246,19 +246,6 @@
       "slot": "outer"
     },
     {
-      "id": "ssafy_hood_sky",
-      "kind": "top",
-      "name": "싸피 후드 (하늘색)",
-      "price": 0,
-      "style": "ssafyhood",
-      "colors": [
-        "#9fd6ff",
-        "#ffffff"
-      ],
-      "reward": true,
-      "slot": "outer"
-    },
-    {
       "id": "necklace_gold_chain",
       "kind": "acc",
       "name": "골드 체인 목걸이",

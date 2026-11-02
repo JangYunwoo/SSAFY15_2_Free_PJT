@@ -65,15 +65,6 @@ test('racing reward suit is a red, white and black non-shop one-piece', () => {
   assert.equal(suit.price, 0);
 });
 
-test('멀티캠퍼스 첫 학습 선물: 하늘색 싸피 후드는 상점에 없는 보상 전용 아우터', async () => {
-  const { shopItemsOf } = await import('../src/data/catalog.js');
-  const hood = CATALOG.items.find((item) => item.id === 'ssafy_hood_sky');
-  assert.deepEqual([hood.style, hood.slot, hood.reward, hood.price], ['ssafyhood', 'outer', true, 0]);
-  assert.equal(hood.colors[0], '#9fd6ff', '몸판은 하늘색');
-  assert.ok(!shopItemsOf('top').some((it) => it.id === 'ssafy_hood_sky'), '옷가게 목록에는 없음');
-  assert.equal(outfitOf(look({ outer: 'ssafy_hood_sky' })).outer.id, 'ssafy_hood_sky');
-});
-
 test('racing prestige gear renders black leather, team panels and a dark full-face helmet', () => {
   const rendered = (color) => `#${soft(color).getHexString()}`;
   const colorsOf = (avatar, part) => avatar.meshes

@@ -92,10 +92,10 @@ class LearningPostgresTest {
         var claimed = owner.call("POST", "/me/learning/sessions/" + session + "/claim", "claim-1", null, 200);
         assertThat(claimed.path("developmentXp").asInt()).isEqualTo(20);
         assertThat(claimed.path("session").isNull()).isTrue();
-        // 처음 30분 학습을 마치면 싸피 후드 (하늘색) 한 벌이 옷장에
-        assertThat(claimed.path("giftItem").path("id").asText()).isEqualTo("ssafy_hood_sky");
-        assertThat(claimed.path("giftItem").path("name").asText()).isEqualTo("싸피 후드 (하늘색)");
-        assertThat(db.sql("SELECT quantity FROM customization_stock WHERE player_id=? AND item_code='ssafy_hood_sky'")
+        // 처음 30분 학습을 마치면 싸피 후드 (블루) 한 벌이 옷장에
+        assertThat(claimed.path("giftItem").path("id").asText()).isEqualTo("ssafy_hood_blue");
+        assertThat(claimed.path("giftItem").path("name").asText()).isEqualTo("싸피 후드 (블루)");
+        assertThat(db.sql("SELECT quantity FROM customization_stock WHERE player_id=? AND item_code='ssafy_hood_blue'")
                 .param(owner.player).query(Integer.class).single()).isEqualTo(1);
         assertThat(owner.call("POST", "/me/learning/sessions/" + session + "/claim", "claim-1", null, 200)).isEqualTo(claimed);
         owner.call("POST", "/me/learning/sessions/" + session + "/claim", "claim-2", null, 409);
@@ -121,7 +121,7 @@ class LearningPostgresTest {
             // 싸피 후드는 첫 학습 때 한 번만
             assertThat(claimed.has("giftItem")).isEqualTo(i == 0);
         }
-        assertThat(db.sql("SELECT quantity FROM customization_stock WHERE player_id=? AND item_code='ssafy_hood_sky'")
+        assertThat(db.sql("SELECT quantity FROM customization_stock WHERE player_id=? AND item_code='ssafy_hood_blue'")
                 .param(user.player).query(Integer.class).single()).isEqualTo(1);
         assertThat(user.call("GET", "/me/learning", null, null, 200).path("developmentXp").asInt()).isEqualTo(200);
         user.call("POST", "/me/learning/sessions", "cap-blocked", Map.of("durationMinutes", 30), 409);

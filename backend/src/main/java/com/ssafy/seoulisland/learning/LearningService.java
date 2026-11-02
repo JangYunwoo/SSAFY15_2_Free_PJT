@@ -31,10 +31,7 @@ public class LearningService {
     public LearningService(JdbcClient db, BusinessOperations operations, LearningClock clock, ObjectProvider<Island> island,
                            CustomizationCatalog items) {
         this.db = db; this.operations = operations; this.clock = clock; this.island = island;
-        var gift = items.item(LearningRules.FIRST_STUDY_GIFT);
-        if (!gift.path("reward").asBoolean(false))
-            throw new IllegalStateException(LearningRules.FIRST_STUDY_GIFT + " must be a reward-only item");
-        this.giftName = gift.path("name").asString();
+        this.giftName = items.item(LearningRules.FIRST_STUDY_GIFT).path("name").asString(); // 없는 아이템이면 시작 때 실패
     }
 
     @Transactional(readOnly = true)
@@ -118,7 +115,7 @@ public class LearningService {
             if (!LearningRules.title(balance - reward).equals(LearningRules.title(balance))) {
                 island.ifAvailable(i -> i.titlesChanged("development"));
             }
-            // 30분 이상 학습을 처음 마치면 싸피 후드 (하늘색) 한 벌 — 이미 옷장에 있으면 다시 주지 않음
+            // 30분 이상 학습을 처음 마치면 싸피 후드 (블루) 한 벌 — 이미 옷장에 있으면 (샀거나 받았으면) 다시 주지 않음
             boolean gifted = (Integer) session[3] >= LearningRules.FIRST_STUDY_GIFT_MINUTES && db.sql("""
                     INSERT INTO customization_stock(player_id,item_code,quantity) VALUES(?,?,1) ON CONFLICT DO NOTHING
                     """).params(player, LearningRules.FIRST_STUDY_GIFT).update() > 0;
