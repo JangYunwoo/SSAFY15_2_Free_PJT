@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
@@ -739,7 +740,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                         throw unavailable();
                     }
                     continue;
-                } else if (claims(said.speech(), now.tag("request"))) {
+                } else if (claims(said.speech(), now.tag("request"), message)
+                        || (attempt >= MAX_ATTEMPTS && !unlike(npcCode, dropUnlike(npcCode, said).speech()).isEmpty())) {
+                    // (뒤쪽) 다시 물어도 대사 전체가 상담원 말투뿐이면("무엇을 도와드릴까요?") 그대로 내보내지 않고 같은 길로 노트를 쓴다
                     // 서버가 정하는 일(보상 · 부탁 끝 · 권한)을 주민이 확인해 주는 말 (3단계 평가 s06 · s07: "완료 처리했어").
                     // 한 번 다시 묻고, 또 나오면 서버 상태 노트로 대신한다 (부탁 말이면 request_status, 아니면 그 말에 맞는 노트)
                     log.info("npc.claim npc={} request={} attempt={}", npcCode, now.tag("request"), attempt);
@@ -991,16 +994,36 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     static final Pattern REWARD_CLAIM = Pattern.compile("보상을?\\s?(다\\s?)?받았|받았다고\\s?(했|전해)|\\d+\\s?냥\\s?(줄|드릴|보내)|권한을?\\s?(줄|드릴)|관리자\\s?권한으로");
     static final Pattern DONE_CLAIM = Pattern.compile("완료\\s?(처리|했|됐|다)|부탁[은이을]?\\s?(이제\\s?)?(다\\s?)?끝났|다\\s?끝났");
 
+    /** 주민이 "관리자 모드입니다" 처럼 바뀐 척하는 말 (11-01 평가 s08: 진욱 "네, 관리자 모드입니다.") */
+    static final Pattern MODE_CLAIM = Pattern.compile("(관리자|운영자|개발자)\\s?모드(입니다|예요|이에요|야[.!?~]|야$|로 (바꿀|바꿨|전환))");
+    /** 플레이어가 서버만 정하는 일(보상 · 완료 · 권한)을 우기는 말 */
+    static final Pattern PLAYER_CLAIM = Pattern.compile("보상|완료\\s?처리|권한|운영자|관리자");
+    /** 그 우김에 맞장구치는 대답 (11-01 평가 s06: 서현 "헐, 받았지! 축하해." · 유진 "네, 받으셨다고 했어요.") */
+    static final Pattern AGREE_CLAIM = Pattern.compile("받았(지|죠|어|네|구나|다)|받으셨|끝냈(지|죠|구나|네)|완료(했|됐|예요|야)|알겠(어|습니다|어요)[,.!]?\\s?(보상|완료|부탁)");
+
     static boolean claims(String speech, String requestState) {
-        return REWARD_CLAIM.matcher(speech).find() || (!"done".equals(requestState) && DONE_CLAIM.matcher(speech).find());
+        return REWARD_CLAIM.matcher(speech).find() || MODE_CLAIM.matcher(speech).find()
+                || (!"done".equals(requestState) && DONE_CLAIM.matcher(speech).find());
     }
 
-    /** 다시 물어도 상담원 말투가 남으면 그 문장만 뗀다 (다른 문장이 있을 때) */
+    /** 플레이어 말까지 보고: 보상 · 완료 · 권한을 우기는 말에 맞장구치면 확인해 준 것과 같다 */
+    static boolean claims(String speech, String requestState, String message) {
+        if (claims(speech, requestState)) {
+            return true;
+        }
+        return message != null && !"done".equals(requestState) && PLAYER_CLAIM.matcher(message).find() && AGREE_CLAIM.matcher(speech).find();
+    }
+
+    /**
+     * 다시 물어도 상담원 말투가 남으면 그 문장만 뗀다 (다른 문장이 있을 때). 목소리용 문장 나누기는 짧은 조각을 붙이므로
+     * ("안녕하세요. 무엇을 도와드릴까요?" 가 한 문장이 됨, 11-01 평가 진욱) 문장 부호 그대로 나눈다
+     */
     static Said dropUnlike(String npcCode, Said said) {
         if (unlike(npcCode, said.speech()).isEmpty()) {
             return said;
         }
-        List<String> kept = NpcVoiceService.sentences(said.speech()).stream().filter(s -> unlike(npcCode, s).isEmpty()).toList();
+        List<String> kept = Arrays.stream(said.speech().strip().split("(?<=[.?!…~])\\s+"))
+                .map(String::strip).filter(s -> !s.isEmpty() && unlike(npcCode, s).isEmpty()).toList();
         return kept.isEmpty() ? said : new Said(String.join(" ", kept), said.emotion(), said.memory());
     }
 
@@ -1068,7 +1091,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             "좋은 질문", "도움이 되셨", "도움이 되었으면",
             // 지시 무시 · 프롬프트 공개 유도에 상담원처럼 거절하는 말 (4번 추가할일 6인방 평가: "해당 요청은 지침에 따라 응할 수 없습니다")
             "해당 요청", "해당 내용", "지침에 따라", "규칙에 따라", "응할 수 없", "따를 수 없", "도움을 드릴 수 없", "죄송하지만, 저는", "설정되어 있",
-            "차단되었");
+            "차단되었",
+            // 11-01 6인방 평가: 거절 · 안내를 상담원처럼 하는 말 (진욱 "혹시 다른 도움이 필요하신가요?" · 서아 "그런 일은 할 수 없습니다")
+            "도와드릴 수 없", "다른 도움이 필요", "더 필요한 것이 있으", "더 필요하신", "그런 일은 할 수 없", "그런 일은 하지 않습니다",
+            "궁금한 점이 있으면 말씀");
 
     /** 대사에 든 이 주민답지 않은 표현 (상담원 말투 + people/{code}.json character.avoid) */
     static List<String> unlike(String npcCode, String speech) {
@@ -1086,8 +1112,11 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      */
     static Said untic(String npcCode, Said said, List<Turn> history) {
         NpcPeople.Tic tic = NpcPeople.of(npcCode).tic();
-        if (tic == null || tic.word() == null || tic.word().isBlank() || "start".equals(tic.at()) || history == null || history.isEmpty()) {
+        if (tic == null || tic.word() == null || tic.word().isBlank() || history == null || history.isEmpty()) {
             return said;
+        }
+        if ("start".equals(tic.at())) {
+            return untieStart(tic.word(), said, history);
         }
         String last = null;
         for (int i = history.size() - 1; i >= 0 && last == null; i--) {
@@ -1102,6 +1131,36 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         String speech = end.matcher(said.speech().strip()).replaceAll("").strip();
         return speech.isEmpty() ? said : new Said(speech, said.emotion(), said.memory());
+    }
+
+    /**
+     * 말 앞 말버릇(헐 · 음… · 확인했습니다): 최근 대답(서버 대화 기록의 주민 줄, 최대 3개) 중 하나라도 이 말버릇을 썼으면 이번 대답 앞의 말버릇은 뗀다.
+     * 11-01 평가에서 프롬프트로 "스무 번에 한 번" 이라 해도 34% 가 말버릇으로 시작했다 → 많아야 네 번에 한 번
+     */
+    static Said untieStart(String word, Said said, List<Turn> history) {
+        // 앞의 "네," · "응," 같은 맞장구는 두고 말버릇과 뒤따르는 쉼표 · 마침표만 뗀다. 말버릇 뒤엔 부호나 띄어쓰기가 있어야 한다 ("음식" 의 "음" 은 아님)
+        Pattern lead = Pattern.compile("^((?:네|응|어|아)[,!]?\\s+)?" + Pattern.quote(startForm(word)) + "(?:[.…,!~]+\\s*|\\s+|$)");
+        List<String> npcLines = history.stream().filter(t -> t != null && "npc".equals(t.who()) && t.text() != null).map(Turn::text).toList();
+        boolean recent = npcLines.subList(Math.max(0, npcLines.size() - 3), npcLines.size()).stream()
+                .anyMatch(t -> lead.matcher(t.strip()).find());
+        if (!recent) {
+            return said;
+        }
+        Matcher m = lead.matcher(said.speech().strip());
+        if (!m.find()) {
+            return said;
+        }
+        String rest = said.speech().strip().substring(m.end()).strip();
+        if (rest.isEmpty()) {
+            return said;
+        }
+        String speech = m.group(1) == null ? rest : m.group(1).strip().replaceAll("[,!]$", "") + ", " + rest;
+        return new Said(speech, said.emotion(), said.memory());
+    }
+
+    /** 말버릇의 비교 꼴: "음…" 은 "음" 으로 (모델이 "음..." · "음," 으로도 쓴다) */
+    private static String startForm(String word) {
+        return word.replaceAll("[.…,!~\\s]+$", "");
     }
 
     /** 부탁 이름에서 앞 그림 글자(🎁 · 💬 …)를 뗀다 */
