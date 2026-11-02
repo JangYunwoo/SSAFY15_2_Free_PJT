@@ -77,10 +77,11 @@ export function checkCatalog(catalog, zones, shapes) {
   }
   const share = (catalog?.sizeClasses || []).reduce((x, c) => x + (c.share || 0), 0);
   if (Math.abs(share - 100) > 1e-9) errors.push(`크기 비율 합 ${share} ≠ 100`);
-  // 구역 × 접근 방식: 구역이 허용하는 접근 방식마다 (그 접근 방식 전용 어종으로) 추첨 풀이 비지 않고, 다시 나눈 등급 확률 합이 1
+  // 구역 × 접근 방식: 구역이 허용하는 접근 방식마다 추첨 풀이 비지 않고, 다시 나눈 등급 확률 합이 1
+  //  (물가 · 배 구분 없이 같은 어종 — 강 · 바다는 구역이 가른다. 서버 FishingRules.Access#catches)
   for (const z of zones?.zones || []) {
     for (const a of z.access || []) {
-      const here = species.filter((s) => s.visible !== false && s.weight > 0 && s.zones?.includes(z.code) && s.minAccess === a);
+      const here = species.filter((s) => s.visible !== false && s.weight > 0 && s.zones?.includes(z.code));
       const mix = catalog?.accessGradeMix?.[a] || {};
       const grades = GRADES.filter((g) => mix[g] > 0 && here.some((s) => s.grade === g));
       if (!grades.length) { errors.push(`${z.code}/${a}: 낚을 어종이 없음`); continue; }

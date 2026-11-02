@@ -36,14 +36,16 @@ import tools.jackson.databind.json.JsonMapper;
 public final class FishingRules {
     public static final String RULE_VERSION = "fishing-rules:v2";
     public static final List<String> GRADES = List.of("S+", "S", "A", "B", "C");
+    /** 등급대: 고급(S+ · S · A) · 저급(B · C). 확률은 등급대 합(fishing_grade_mix)으로 나누고, 등급대 안에서는 어종 무게대로 */
+    public static final List<List<String>> TIERS = List.of(List.of("S+", "S", "A"), List.of("B", "C"));
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     public enum Access {
         SHORE, COASTAL_BOAT, OFFSHORE_BOAT;
 
-        /** 이 접근 방식으로 낚는 어종인지 — 물가 · 연안 배 · 먼바다 배 어종은 겹치지 않는다 (배를 타도 물가 어종은 안 나온다) */
+        /** 이 접근 방식으로 낚는 어종인지 — 이제 물가 · 배 구분 없이 모두 (강 · 바다는 구역(zones)이 가른다) */
         public boolean catches(Species s) {
-            return s.minAccess() == this;
+            return true;
         }
     }
 
@@ -184,14 +186,19 @@ public final class FishingRules {
         List<Species> here = species.stream().filter(s -> s.visible() && s.weight() > 0 && s.zones().contains(c.zone())
                 && c.access().catches(s)).toList();
         Map<String, Double> gradeMix = mix.getOrDefault(c.access(), Map.of());
-        List<String> grades = GRADES.stream().filter(g -> gradeMix.getOrDefault(g, 0.0) > 0
-                && here.stream().anyMatch(s -> s.grade().equals(g))).toList();
-        double total = grades.stream().mapToDouble(gradeMix::get).sum();
+        // 강 · 바다 모두 고급 45 · 저급 55 (등급대 합). 등급대 안에서는 어종마다 거의 같은 확률 (무게 · 조건 배율)
+        List<double[]> pcts = new ArrayList<>();
+        List<List<Species>> members = new ArrayList<>();
+        for (List<String> tier : TIERS) {
+            double pct = tier.stream().mapToDouble(g -> gradeMix.getOrDefault(g, 0.0)).sum();
+            List<Species> in = here.stream().filter(s -> tier.contains(s.grade())).toList();
+            if (pct > 0 && !in.isEmpty()) { pcts.add(new double[] {pct}); members.add(in); }
+        }
+        double total = pcts.stream().mapToDouble(p -> p[0]).sum();
         List<Entry> out = new ArrayList<>();
-        for (String g : grades) {
-            List<Species> inGrade = here.stream().filter(s -> s.grade().equals(g)).toList();
-            double w = inGrade.stream().mapToDouble(s -> s.weight() * s.modifier(c)).sum();
-            for (Species s : inGrade) out.add(new Entry(s, gradeMix.get(g) / total * (s.weight() * s.modifier(c) / w)));
+        for (int i = 0; i < members.size(); i++) {
+            double w = members.get(i).stream().mapToDouble(s -> s.weight() * s.modifier(c)).sum();
+            for (Species s : members.get(i)) out.add(new Entry(s, pcts.get(i)[0] / total * (s.weight() * s.modifier(c) / w)));
         }
         return out;
     }
