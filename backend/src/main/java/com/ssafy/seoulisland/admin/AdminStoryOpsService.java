@@ -37,8 +37,7 @@ public class AdminStoryOpsService {
                     "SELL_AT_BOOTH", "EARN_ACT1_INCOME"),
             3, List.of("WALKING_CHALLENGE", "GET_DRIVING_LICENSE", "RECEIVE_FIRST_VEHICLE", "COMPLETE_FIRST_RACE",
                     "COMPLETE_ITEM_RACE"),
-            4, List.of("CONSULT_REALTOR", "BUY_FIRST_HOME", "REPAY_STORY_LOAN", "SETTLE_UPKEEP", "BUILD_NPC_AFFECTION",
-                    "TRY_TEAM_SPORT"),
+            4, List.of("CONSULT_REALTOR", "BUY_FIRST_HOME", "REPAY_STORY_LOAN", "SETTLE_UPKEEP", "TRY_TEAM_SPORT"),
             5, List.of("FULFILL_NPC_COMMISSION"),
             6, List.of("COMBINE_CLUES", "CLUE_JAMSIL"));
 

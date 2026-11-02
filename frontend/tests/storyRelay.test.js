@@ -29,7 +29,7 @@ test('relay copy names the current guide without adding future story stages', ()
   assert.match(story, /도봉 레이싱 센터에서 카트 한 판/);
   assert.match(story, /몽실 사장.*동글스울 부동산 너구리/);
   // AI 창작은 필수 단계가 아니라 선택 콘텐츠로만 안내한다.
-  assert.match(story, /작물이 필요한 주민.*다른 주민에게 물어봐.*AI 창작은 하고 싶을 때.*자유롭게/);
+  assert.match(story, /부탁을 하나 받아 완료해 보자.*AI 창작은 하고 싶을 때.*자유롭게/);
   assert.doesNotMatch(story, /AI 3D 작품으로 완성|부릉도 완성작/);
   assert.doesNotMatch(story, /TRY_KART|중고차 거래소|오리배 1판|추억 조각/);
 });

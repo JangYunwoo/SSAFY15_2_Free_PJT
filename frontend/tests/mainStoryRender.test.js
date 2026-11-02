@@ -303,7 +303,6 @@ test('request missions show how to get a request with the 부탁 있어 button',
     assert.equal((html.match(/class="request-howto-chip">🙋 부탁 있어\?<\/b>/g) || []).length, 2, '받을 때 · 알릴 때 두 번');
     assert.match(html, /주민에게 말 걸기/);
     assert.match(html, /게임만 하면 미션이 끝나지 않아요/);
-    assert.match(renderToStaticMarkup(React.createElement(RequestHowTo, { deliver: true })), /작물을 가방에 챙기기/);
     const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
     assert.match(source, /REQUEST_STEPS = new Set\(\['BUILD_NPC_AFFECTION', 'FULFILL_NPC_COMMISSION'\]\)/);
   } finally { await vite.close(); }
