@@ -3,7 +3,7 @@ import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { farmApi } from '../api/farmApi.js';
 import { CROPS, FERTILIZER } from '../data/catalog.js';
-import { SELLABLE, plotState, clockSkew, farmSummary, earliestReady, leftText } from '../game/farmView.js';
+import { SELLABLE, plotState, clockSkew, farmSummary, earliestReady, leftText, plotCell } from '../game/farmView.js';
 
 // 🌱 폰 농장 앱 — 보기 전용 (회원만, 서버 /api/v1/me/farms)
 //  내 텃밭 칸 상태 · 남은 시간 · 가진 씨앗 · 작물 · 빈 칸 E 로 심을 씨앗 고르기(이 브라우저에만 기억). 분양은 부동산, 넓히기 · 씨앗 사기 · 작물 팔기는 농장섬 농장 상점(FarmShop.jsx),
@@ -74,11 +74,14 @@ function Farm({ engine }) {
       </div>
       {farm.floor != null && <p className="phone-hint">🏢 농장 빌딩 {farm.floor}층 · {farm.lotNo}번 텃밭 · 칸 앞에서 E로 심기 · 물 · 거두기</p>}
       <div className="farm-grid" role="list" aria-label={`${farm.name} 칸`}>
-        {farm.plots.map((p) => {
+        {farm.plots.map((p, _, all) => {
           const st = plotState(p);
+          // 빌딩에서 지금 보는 모양과 같은 자리에 (칸이 16개보다 적으면 있는 칸만 왼쪽 위로 당김)
+          const facing = engine?.farmViewFacing?.() || 'N', cells = all.map((q) => plotCell(q.slot, facing));
+          const [row, col] = plotCell(p.slot, facing), r0 = Math.min(...cells.map((x) => x[0])), c0 = Math.min(...cells.map((x) => x[1]));
           const sub = st.kind === 'empty' ? '빈 칸' : p.harvestable ? '거두기' : p.needsWater ? '💧 물' : p.harvestAt ? leftText(Date.parse(p.harvestAt) - now) : '';
           return (
-            <div key={p.slot} role="listitem" className={`farm-plot ${st.kind}${st.water ? ' thirsty' : ''}`} aria-label={`${p.slot + 1}번 칸 ${st.label} ${sub}`}>
+            <div key={p.slot} role="listitem" style={{ gridRow: row - r0 + 1, gridColumn: col - c0 + 1 }} className={`farm-plot ${st.kind}${st.water ? ' thirsty' : ''}`} aria-label={`${p.slot + 1}번 칸 ${st.label} ${sub}`}>
               <span aria-hidden="true">{st.icon}</span>
               <small>{sub}</small>
             </div>

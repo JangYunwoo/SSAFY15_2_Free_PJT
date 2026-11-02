@@ -4899,6 +4899,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     farmChanged: (r) => farm.apply(r), // 폰 농장 앱에서 바꾼 결과를 농장 빌딩 밭 모형에도
     farmSeed: () => farm.seed, // 빈 칸 E 로 계속 심을 씨앗 (고르기 창 · 폰 농장 앱에서 바꿈)
     chooseFarmSeed: (code) => farm.chooseSeed(code),
+    // 폰 농장 앱 칸 배치를 지금 보는 텃밭과 같게: 농장 빌딩 안 카메라가 보는 쪽 'N' | 'E' | 'S' | 'W' (밖 · C 전체 보기는 북쪽 'N')
+    //  카메라 yaw 는 followCamera.orbitDir 기준 (보는 쪽 = (-sin yaw, -cos yaw) · 북 = −z)
+    farmViewFacing() {
+      const v = interior?.farmTower ? interior.view : null;
+      if (!v || v.overview) return 'N';
+      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+      return Math.abs(fz) >= Math.abs(fx) ? (fz < 0 ? 'N' : 'S') : (fx > 0 ? 'E' : 'W');
+    },
     farmClaimed: (r) => farm.hooks.claimed?.(r), // 농장 상점에서 분양받으면 빌딩 높이를 다시
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),

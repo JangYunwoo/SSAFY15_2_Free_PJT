@@ -100,3 +100,17 @@ test('farmer Bori picks one line from the farm state, ripe first, then water, th
   assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({})]), inventory: {} }).line, /씨앗이 없구먼.*\n.*농장 상점/s);
   assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({})]), inventory: { SEED_TOMATO: 2 } }).line, /빈 칸 앞에서 E/);
 });
+
+test('phone farm grid matches the farm tower plot as seen from the camera facing', async () => {
+  const { plotCell } = await import('../src/game/farmView.js');
+  // 빌딩: 0번 줄 남쪽 · 서 → 동. 북쪽을 보면 지도처럼 12~15번 줄이 맨 위
+  assert.deepEqual(plotCell(12, 'N'), [0, 0]);
+  assert.deepEqual(plotCell(0, 'N'), [3, 0]);
+  // 엘리베이터 쪽에서 남쪽을 보면 180도: 14번(북쪽 줄 서쪽에서 3번째)이 맨 아래 줄 2번째 (1102 QA 스크린샷)
+  assert.deepEqual(plotCell(14, 'S'), [3, 1]);
+  assert.deepEqual(plotCell(3, 'S'), [0, 0]);
+  // 동쪽을 보면 위 = 동쪽 열 · 왼쪽 = 북쪽 줄
+  assert.deepEqual(plotCell(15, 'E'), [0, 0]);
+  assert.deepEqual(plotCell(0, 'W'), [0, 0]);
+  for (const f of ['N', 'E', 'S', 'W']) assert.equal(new Set(Array.from({ length: 16 }, (_, s) => plotCell(s, f).join())).size, 16);
+});
