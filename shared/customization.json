@@ -2257,6 +2257,46 @@
       "kind": "hair"
     },
     {
+      "id": "eyes_round",
+      "name": "반짝 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "round"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_smile",
+      "name": "웃는 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "smile"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_sleepy",
+      "name": "졸린 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "sleepy"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_wink",
+      "name": "윙크",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "wink"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
       "id": "hair_braid_twin",
       "name": "크림 땋은 양갈래",
       "slot": "hairItem",
@@ -2507,6 +2547,36 @@
       "kind": "face"
     },
     {
+      "id": "mouth_cat",
+      "name": "고양이 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "cat"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "mouth_open",
+      "name": "활짝 웃는 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "open"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "mouth_none",
+      "name": "입 없음",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "none"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
       "id": "mouth_tongue",
       "name": "메롱 입",
       "slot": "mouthItem",
@@ -2634,6 +2704,26 @@
         "brows": "mongle"
       },
       "price": 200,
+      "kind": "face"
+    },
+    {
+      "id": "cheek_freckles",
+      "name": "주근깨",
+      "slot": "cheekItem",
+      "patch": {
+        "cheek": "freckles"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "cheek_none",
+      "name": "볼 없음",
+      "slot": "cheekItem",
+      "patch": {
+        "cheek": "none"
+      },
+      "price": 250,
       "kind": "face"
     },
     {
