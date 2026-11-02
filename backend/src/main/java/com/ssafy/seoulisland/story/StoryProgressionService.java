@@ -1107,7 +1107,7 @@ public class StoryProgressionService {
             """).params(id, Timestamp.from(since), id, Timestamp.from(since)).query(Boolean.class).single(); }
     private UUID vehiclePurchase(UUID id, Instant since) { return db.sql("""
             SELECT id FROM coin_transactions
-             WHERE player_id=? AND reason_type IN ('VEHICLE_MODEL_PURCHASE','VEHICLE_SAVE') AND amount<0 AND created_at>=?
+             WHERE player_id=? AND reason_type IN ('VEHICLE_MODEL_PURCHASE','VEHICLE_SAVE','DRAWN_VEHICLE_SAVE') AND amount<0 AND created_at>=?
              ORDER BY created_at LIMIT 1
             """).params(id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
     private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }

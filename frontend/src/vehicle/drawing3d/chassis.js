@@ -95,7 +95,9 @@ export function layout(model) {
     // 띄움: 바퀴 위 몸통 바닥이 바퀴 가운데쯤 오게. 몸통 + 띄움이 상한을 넘지 않게
     // 몸통 꼭대기: 세로줄 샘플은 줄 사이 봉우리를 놓치므로 실제 메시 높이(둥근 모서리 포함)와 큰 쪽
     const bodyTop = Math.max(model.size?.height ?? 0, ...cols.map((c) => y(c.top)));
-    const ride = clamp(Math.min(wheelRadius * 0.55, MAX_TOP - bodyTop), 0, 0.2);
+    // 바퀴 빼기(옆모습 몸, model.noWheels): 바퀴를 숨기고 몸을 땅에 거의 붙인다 (1102)
+    const bare = model.noWheels === true;
+    const ride = bare ? 0.04 : clamp(Math.min(wheelRadius * 0.55, MAX_TOP - bodyTop), 0, 0.2);
     // 좌석: 무게중심 근처(몸통 가운데 60%)의 윗면 높이 중 아래쪽 40% 값 → 귀·굴뚝 꼭대기에 앉지 않음
     const middle = cols.filter((c) => Math.abs(z(c.u) - comZ) <= 0.3 * L);
     const tops = (middle.length ? middle : cols).map((c) => ({ z: z(c.u), y: y(c.top) })).sort((a, b) => a.y - b.y);
@@ -106,7 +108,7 @@ export function layout(model) {
     const track = model.kind === 'inflate' ? trackOf(model) : TRACK;
     const out = {
       wheels: [[-track, half], [track, half], [-track, -half], [track, -half]],
-      wheelRadius, wheelbase, comZ, comY: ride + y(com.v), ride,
+      wheelRadius, wheelbase, comZ, comY: ride + y(com.v), ride, ...(bare ? { hideWheels: true } : {}),
       seat: [0, seatY, seatZ],
       length: clamp(Math.max(front - back, wheelbase + wheelRadius * 2), ...COLLIDER_LENGTH),
       safe: true,
