@@ -119,7 +119,7 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
     <section id="titleScreen" className="screen">
       <div className="title-logo">
         <p className="title-kicker">함께 사는 동글동글 주민 생활</p>
-        <h1>동글<br /><span>스울</span></h1>
+        <h1>동글<br /><span>서울</span></h1>
         <i className="title-heart" aria-hidden="true">♥</i>
       </div>
       <div className="title-menu">
