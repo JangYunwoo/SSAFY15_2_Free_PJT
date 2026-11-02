@@ -46,7 +46,8 @@ stages:
     # 8: 간단 규칙 — 바뀐 폴더 테스트만, 작은 검사 합치기 (2026-11-02).
     # 9: 바뀐 폴더 테스트도 두 칸에 나눠 돈다 (run-backend-tests.sh --shard, 2026-11-02).
     # 10: postgres · 업그레이드 DB 검사를 MR 에서 뺌 (스케줄에서만).
-    PASS_CACHE_VERSION: "10"
+    # 11: MR 은 가벼운 테스트만 (LIGHT_TESTS, run-backend-tests.sh).
+    PASS_CACHE_VERSION: "11"
     # main 의 pipeline 정의가 바뀌면 통과 기록을 다시 쓰지 않는다. 읽지 못하면 캐시를 쓰지 않는다.
     PASS_CACHE_PIPELINE_REF: main
     # 기록된 커밋에서 같은 잡이 실제로 성공했는지 GitLab API(CI_JOB_TOKEN)로 확인한다. 확인 못 하면 테스트를 돌린다.
@@ -135,9 +136,11 @@ backend-test:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)full-tests(,|$)/'
       variables:
         TEST_MODE: full
+    # MR 은 가벼운 테스트만 (서버 · DB 를 띄우는 테스트는 하루 한 번 스케줄에서, 앱 기동 확인 1개는 MR 에서도). 2026-11-02.
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       variables:
         TEST_MODE: related
+        LIGHT_TESTS: "1"
       changes:
         - backend/**/*
         - shared/**/*
