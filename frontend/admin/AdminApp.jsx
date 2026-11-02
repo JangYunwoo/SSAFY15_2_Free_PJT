@@ -20,6 +20,7 @@ import FishingAdmin from './FishingAdmin.jsx';
 import FeatureSwitches from './FeatureSwitches.jsx';
 import OpsOverview from './OpsOverview.jsx';
 import BattleOps from './BattleOps.jsx';
+import IslandHeatmap from './IslandHeatmap.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { adminApi, adminReason, capacityLines, coinAdjustment, doneText, gateFromError, maintenanceEndText } from './adminApi.js';
 import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
@@ -40,6 +41,7 @@ const TABS = [
   ['online', '접속 중'],
   ['story', '스토리 퍼널'],
   ['economy', '경제 지표'],
+  ['heatmap', '섬 지도'],
   ['reports', '신고함'],
   ['chat-history', '채팅 내역'],
   ['content', '콘텐츠 신고'],
@@ -127,6 +129,7 @@ export default function AdminApp() {
         {tab === 'online' && <OnlinePlayers api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
         {tab === 'story' && <><MainStoryFunnel api={api} /><IncomeBalance api={api} /></>}
         {tab === 'economy' && <EconomyMetrics api={api} />}
+        {tab === 'heatmap' && <IslandHeatmap />}
         {tab === 'chat-history' && <ChatHistory api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
         {tab === 'content' && <ContentReports api={api} />}
         {tab === 'design' && <DesignReview api={api} />}
