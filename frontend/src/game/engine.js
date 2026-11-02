@@ -5152,9 +5152,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       await clearDrawnSelection().catch(() => {});
       await equipMyCar(announce);
     },
-    coinsChanged(balance) { if (typeof balance === 'number') save.setCoins(balance); },
+    coinsChanged(balance) {
+      if (typeof balance !== 'number') return;
+      save.setCoins(balance);
+      if (save.member && save.authenticated && mainStory.snapshot?.currentStep === 'RECEIVE_FIRST_VEHICLE') void mainStory.refresh().catch(() => {});
+    },
     setBoatTrip(trip) { boatTrip = trip || null; },
-    marketWallet(balance, owner) { if (save.member && save.authenticated && save.playerId === owner) save.setCoins(balance); },
+    marketWallet(balance, owner) {
+      if (save.member && save.authenticated && save.playerId === owner) {
+        save.setCoins(balance);
+        if (mainStory.snapshot?.currentStep === 'RECEIVE_FIRST_VEHICLE') void mainStory.refresh().catch(() => {});
+      }
+    },
     // 🧺 부스 화면에서: 꽃다발 수 다시 · 채소 부스 → 씨앗 · 텃밭(농장 상점 화면)
     bouquetsChanged(n) { if (typeof n === 'number') ui.set({ bouquets: n }); else void refreshBouquets(); },
     openFarmShop() { openShopPanel('farmshop'); },
