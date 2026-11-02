@@ -36,7 +36,7 @@ class CasinoInteriorAccessTest {
         when(operations.execute(eq(player), eq("CASINO_SPIN"), eq("spin-test"), anyString(), eq(201), any()))
                 .thenReturn(expected);
 
-        assertSame(expected, new CasinoService(db, operations, island, true).spin(account, "spin-test"));
+        assertSame(expected, new CasinoService(db, operations, island, true, null).spin(account, "spin-test"));
         verify(island).atPokerCasino(account);
         verify(island, never()).atGangwonCasino(account);
     }
@@ -46,7 +46,7 @@ class CasinoInteriorAccessTest {
         Island island = mock(Island.class);
         UUID account = UUID.randomUUID();
         when(island.atPokerCasino(account)).thenReturn(true);
-        CasinoService service = new CasinoService(null, null, island, true);
+        CasinoService service = new CasinoService(null, null, island, true, null);
 
         assertDoesNotThrow(() -> service.requireInsideCasino(account));
         verify(island).atPokerCasino(account);
@@ -56,7 +56,7 @@ class CasinoInteriorAccessTest {
     void slotRejectsResidentOutsideCasino() {
         Island island = mock(Island.class);
         UUID account = UUID.randomUUID();
-        CasinoService service = new CasinoService(null, null, island, true);
+        CasinoService service = new CasinoService(null, null, island, true, null);
 
         ApiProblem problem = assertThrows(ApiProblem.class, () -> service.requireInsideCasino(account));
         assertEquals(403, problem.status());

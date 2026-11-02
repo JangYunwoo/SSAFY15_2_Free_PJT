@@ -65,16 +65,27 @@ public class VehicleMarketService {
         WHERE a.id=?
         """;
 
+    /** 운영 기능 스위치 MARKET_TRADE (9번 2-d): 꺼지면 새 등록 · 구매만 503 FEATURE_DISABLED. 같은 키 재전송은 처음 응답 그대로 */
+    private com.ssafy.seoulisland.admin.ops.FeatureSwitches switches;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    void switches(com.ssafy.seoulisland.admin.ops.FeatureSwitches switches) { this.switches=switches; }
+    /** 판매 커밋 뒤 섬이 그 차를 띄운 주민을 다시 확인 (판 차가 섬에 남지 않게 · 운전을 넘겨받아 몰던 친구는 자기 차로, car-ride-along.md E8) */
+    private org.springframework.context.ApplicationEventPublisher events;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    void events(org.springframework.context.ApplicationEventPublisher events) { this.events=events; }
+    private void requireTrade() {
+        if (switches!=null) switches.require(com.ssafy.seoulisland.admin.ops.FeatureSwitch.MARKET_TRADE);
+    }
+
     public VehicleMarketService(JdbcClient db,BusinessOperations operations,ObjectStorage storage,StorageProperties storageProperties,
                                 CustomizationTransfer customizations,com.ssafy.seoulisland.mail.MailService mail,
-                                com.ssafy.seoulisland.admin.AdminGuard admins,@Value("${app.market.fee-bps:500}") int feeBps,
+                                @Value("${app.market.fee-bps:500}") int feeBps,
                                 com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits) {
         this.gradeLimits=gradeLimits;
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
-        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.mail=mail; this.admins=admins; this.feeBps=feeBps;
+        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.mail=mail; this.feeBps=feeBps;
     }
     private final com.ssafy.seoulisland.mail.MailService mail;
-    private final com.ssafy.seoulisland.admin.AdminGuard admins;
     private final com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits;
 
     private Map<String,Object> row(String sql,Object... args) {
@@ -195,6 +206,7 @@ public class VehicleMarketService {
         UUID actor=player(account,true);
         try {
             return operations.execute(actor,"MARKET_VEHICLE_LIST",key,asset+":"+price,201,op->{
+                requireTrade();
                 db.sql("SELECT id FROM owned_assets WHERE id=? FOR UPDATE").param(asset).query(UUID.class).optional()
                     .orElseThrow(()->new ApiProblem(404,"NOT_FOUND","차량을 찾을 수 없습니다."));
                 sellable(row(ELIGIBILITY_SELECT,asset),actor);
@@ -235,6 +247,7 @@ public class VehicleMarketService {
         rows("SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE",actor,seller);
         try {
             return operations.execute(actor,"MARKET_VEHICLE_BUY",key,id+":"+expected,201,op->{
+                requireTrade();
                 var vehicle=row("SELECT owner_player_id FROM owned_assets WHERE id=? FOR UPDATE",asset);
                 active(row("SELECT * FROM vehicle_listings WHERE id=? FOR UPDATE",id),expected);
                 if(actor.equals(seller)) throw new ApiProblem(409,"OWN_VEHICLE","자신의 차량은 구매할 수 없습니다.");
@@ -270,6 +283,7 @@ public class VehicleMarketService {
                 update("DELETE FROM player_vehicle_selections WHERE vehicle_asset_id=?",asset);
                 // 판매자의 꾸미기(preset·cache·decal 참조)는 같은 트랜잭션에서 지우고 구매자 기본 preset 을 장착한다.
                 customizations.ownershipTransferred(asset,actor);
+                if(events!=null) events.publishEvent(new com.ssafy.seoulisland.vehicle.VehicleOwnershipChanged(asset));
                 log.info("vehicle_sold tradeId={} listingId={} assetId={} seller={} buyer={} price={} fee={}",trade,id,asset,seller,actor,price,fee);
                 Map<String,Object> result=new LinkedHashMap<>();
                 result.put("tradeId",trade); result.put("listingId",id); result.put("vehicleAssetId",asset);
@@ -287,8 +301,6 @@ public class VehicleMarketService {
     /** 관리자용 정합성 점검. 거래마다 판매 완료·소유권 이력·구매자 차감·판매자 입금이 맞아야 한다. */
     @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Object metrics(UUID account) {
-        if(!admins.isActiveAdmin(account))
-            throw new ApiProblem(403,"ADMIN_REQUIRED","관리자 권한이 필요합니다.");
         var r=row("""
             SELECT (SELECT count(*) FROM vehicle_listings WHERE status='ACTIVE') AS active_listings,
                    count(*) AS trades,COALESCE(sum(t.price),0) AS spent_coins,COALESCE(sum(t.seller_earnings),0) AS seller_earnings,

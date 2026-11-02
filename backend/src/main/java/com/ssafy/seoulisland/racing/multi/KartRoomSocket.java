@@ -12,6 +12,7 @@ import com.ssafy.seoulisland.game.room.RoomSocketHandler;
 import tools.jackson.databind.json.JsonMapper;
 
 /** /ws/kart-race/{roomId} — 로그인한 참가자만. 메시지: pos · ready · start · leave → 서버가 state(10Hz) · snap · denied · welcome. 공통 RoomSocketHandler (S7). */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.RACING)
 @Component
 public class KartRoomSocket extends RoomSocketHandler {
 
@@ -20,6 +21,7 @@ public class KartRoomSocket extends RoomSocketHandler {
     }
 }
 
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.RACING)
 @Configuration
 @EnableWebSocket
 class KartRoomSocketConfig implements WebSocketConfigurer {

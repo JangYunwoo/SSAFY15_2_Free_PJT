@@ -38,6 +38,9 @@ public enum ErrorCode {
     /** 업로드 파일이 없음·남의 것·finalize(CLEAN) 전. 존재 여부를 드러내지 않으려 404 (차량 꾸미기) */
     FILE_NOT_OWNED(HttpStatus.NOT_FOUND, "파일을 찾을 수 없습니다."),
 
+    /* 405 — 주소는 있지만 그 요청 방식(GET · POST ...)은 없음. 예전에는 500 으로 나갔다 */
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
+
     /* 409 — 현재 상태 충돌 */
     ALREADY_CLAIMED(HttpStatus.CONFLICT, "이미 처리된 요청입니다."),
     ALREADY_PURCHASED(HttpStatus.CONFLICT, "이미 저장한 결과입니다."),
@@ -47,6 +50,8 @@ public enum ErrorCode {
     ASSET_BUSY(HttpStatus.CONFLICT, "다른 작업이 진행 중입니다."),
     JOB_NOT_RETRYABLE(HttpStatus.CONFLICT, "다시 시도할 수 없는 작업입니다."),
     STALE_VERSION(HttpStatus.CONFLICT, "오래된 버전입니다. 최신 상태를 다시 받아 주세요."),
+    /** 캠페인 실행 확인 토큰이 없거나 · 다른 캠페인 · 다른 관리자 · 금액/인원 바뀜 · 만료. (9번 2-c) */
+    CONFIRM_TOKEN_INVALID(HttpStatus.CONFLICT, "확인 정보가 맞지 않거나 만료됐어요. 미리보기를 다시 해 주세요."),
     /** worker lease 토큰·소유자 불일치 또는 만료. (문서에 없는 신규 코드 — D-22) */
     LEASE_INVALID(HttpStatus.CONFLICT, "작업 임대 정보가 올바르지 않습니다."),
     /** 지금 쓸 수 있는(ACTIVE) 차가 아니다. (차량 색상 MVP) */
@@ -104,7 +109,9 @@ public enum ErrorCode {
      * 서버 전체가 지금 받을 수 있는 양을 넘었다. 무한정 쌓아 두면 대기 시간만 길어지고
      * 사용자는 몇십 분 뒤에야 실패를 본다. 일찍 거절하고 {@code Retry-After} 로 다시 올 때를 알린다.
      */
-    GENERATION_QUEUE_FULL(HttpStatus.SERVICE_UNAVAILABLE, "지금 만드는 사람이 많아요. 잠시 뒤에 다시 해 주세요.");
+    GENERATION_QUEUE_FULL(HttpStatus.SERVICE_UNAVAILABLE, "지금 만드는 사람이 많아요. 잠시 뒤에 다시 해 주세요."),
+    /** 운영자가 기능 스위치로 잠시 막았다 (9번 2-d). details: code(스위치) · message(유저 안내 — 화면은 그대로 토스트) */
+    FEATURE_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "지금은 잠시 쓸 수 없는 기능이에요.");
 
     private final HttpStatus status;
     private final String defaultMessage;

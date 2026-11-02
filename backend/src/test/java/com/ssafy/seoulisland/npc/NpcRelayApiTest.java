@@ -31,6 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.npc.enabled=true",
+        "app.npc.llm-everyone=true", // 김싸피 · 몽실 등으로 LLM 흐름을 시험 (7단계 되돌리기 스위치)
         "app.npc.mode=relay",
         "app.npc.timeout=10s"})
 @ActiveProfiles("test")

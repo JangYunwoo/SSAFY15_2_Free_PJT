@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSE, COURSE_LEN, ROAD_W, S_W, SLOPE, SLOPE_STOP_Z, CROSS, PARKING, YARD, onCourse, slopeHeight } from '../src/game/licenseYard.js';
+import { COURSE, COURSE_LEN, ROAD_W, S_W, STOP_SIGN, CROSS, PARKING, YARD, onCourse, courseNearest } from '../src/game/licenseYard.js';
 
 test('tree clearance covers the driving course, entrance and parking without covering the garden', () => {
   for (const [x, z] of COURSE) assert.ok(onCourse(x, z, 0.5), `${x},${z}`);
@@ -34,12 +34,10 @@ test('굽은 곳은 차가 천천히 돌 수 있는 반경보다 큼', () => {
   assert.ok(minR >= MIN_TURN_R, `가장 급한 굽이 반경 ${minR.toFixed(2)}`);
 });
 
-test('코스 · 교차로 · 입구 · 주차 칸은 차도 속도 · 화단은 아님 · 경사로는 꼭대기에서 가장 높음', () => {
+test('코스 · 교차로 · 입구 · 주차 칸은 차도 속도 · 화단은 아님 · 일시정지 선은 평지 코스 위', () => {
   for (const [x, z] of COURSE.filter((_, i) => i % 10 === 0)) assert.ok(onCourse(x, z), `${x},${z}`);
   assert.ok(onCourse(CROSS.x, CROSS.z) && onCourse(CROSS.entryX - 0.3, CROSS.z), '교차로 · 입구');
   for (const z of PARKING.zs) assert.ok(onCourse((PARKING.x0 + PARKING.x1) / 2, z), `주차 칸 ${z}`);
   assert.ok(!onCourse(40, -104) && !onCourse(38, -118), '가운데 화단');
-  assert.equal(slopeHeight(SLOPE.x, SLOPE_STOP_Z), SLOPE.h);
-  assert.equal(slopeHeight(SLOPE.x, SLOPE.z0 + 0.5), null, '경사로 밖은 땅 높이');
-  assert.ok(slopeHeight(SLOPE.x, SLOPE.z0 - 1) > 0 && slopeHeight(SLOPE.x, SLOPE.z0 - 1) < SLOPE.h);
+  assert.ok(courseNearest(STOP_SIGN.x, STOP_SIGN.z).d < 0.05, '일시정지 선은 코스 가운데 선 위');
 });

@@ -142,7 +142,7 @@ class NoticeApiTest {
         assertThat(jdbc.queryForObject("SELECT cancelled_at IS NOT NULL FROM announcements WHERE id = ?::uuid", Boolean.class,
                 first.body().get("id"))).isTrue();
 
-        fx().call(admin, "POST", "/api/v1/admin/announcements/" + second.body().get("id") + "/cancel", null);
+        fx().call(admin, "POST", "/api/v1/admin/announcements/" + second.body().get("id") + "/cancel", Map.of("reason", "배너 내림"));
         assertThat(api().send("GET", "/api/v1/status", null, null).body().get("banner")).isNull();
     }
 
@@ -176,7 +176,7 @@ class NoticeApiTest {
         assertThat(fx().call(admin, "POST", "/api/v1/admin/maintenance",
                 Map.of("endsAt", Instant.now().plus(2, ChronoUnit.HOURS).toString(), "message", "또")).code()).isEqualTo("MAINTENANCE_EXISTS");
 
-        Res ended = fx().call(admin, "POST", "/api/v1/admin/maintenance/" + scheduled.body().get("id") + "/end", null);
+        Res ended = fx().call(admin, "POST", "/api/v1/admin/maintenance/" + scheduled.body().get("id") + "/end", Map.of("reason", "점검 완료"));
         assertThat(ended.status()).isEqualTo(200);
         gate.refresh();
         assertThat(api().send("GET", "/api/v1/me/mail", null, member.cookie()).status()).isEqualTo(200);

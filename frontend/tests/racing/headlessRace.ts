@@ -12,7 +12,7 @@ import { ProceduralTrack } from 'racing/world/Track';
 import { generateTrack } from 'racing/world/TrackGenerator';
 import { applyCircuitSpecifics, parseTumCsv, PIT_LANE, PIT_SIDE, type TrackLayout } from 'racing/world/TrackLayout';
 import type { TierId } from 'racing/tiers';
-import { ArcadeItems, ARCADE, boxLayout, type CarView } from 'racing/race/ArcadeItems';
+import { ArcadeItems, ARCADE, boxLayout, ITEM_ROWS, type CarView } from 'racing/race/ArcadeItems';
 import { layoutForId } from './trackFiles';
 import { AiSchedule } from 'racing/race/AiSchedule';
 
@@ -70,7 +70,7 @@ const vehicles = racers.map((r) => r.vehicle);
 const HOLD = { throttle: 0, brake: 1, steer: 0, handbrake: 1 };
 const limit = (track.length * LAPS) / 12 + 60;
 // ITEMS=1: 실버 아케이드 아이템전 (7단계) — 모두 AI 가 아이템을 줍고 씀. 효과는 core/ArcadeMode 와 같은 값
-const items = process.env.ITEMS ? new ArcadeItems(boxLayout(track.getCenterline(), track.halfWidth), CARS, 7) : null;
+const items = process.env.ITEMS ? new ArcadeItems(boxLayout(track.getCenterline(), track.halfWidth, ITEM_ROWS.pace[car.spec.body] ?? ITEM_ROWS.pace.kart), CARS, 7) : null;
 const itemStats = { pickups: 0, uses: 0, hits: 0, blocked: 0 };
 const views: CarView[] = racers.map(() => ({ x: 0, z: 0, ai: true, place: 1 }));
 const SPIN = { throttle: 0, brake: 0.3, steer: 0, handbrake: 0 };

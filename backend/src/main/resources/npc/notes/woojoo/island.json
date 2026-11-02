@@ -1,0 +1,34 @@
+[
+  {"id": "woojoo.famous.1", "topic": "famous", "replies": [
+    {"text": "노들섬 끝 자리 추천해. 해 질 때 강물이 반짝여.", "emotion": "happy"},
+    {"text": "서울식물원 온실 가 봐. 겨울에도 봄이야.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.bell.1", "topic": "bell", "replies": [
+    {"text": "종소리 들리면 하던 거 멈추고 잠깐 하늘 봐.", "emotion": "happy"},
+    {"text": "음… 종소리 들으면 하루가 천천히 흘러가는 것 같아.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.lights.1", "topic": "lights", "replies": [
+    {"text": "밤 불빛이 강물에 비치면 별이 두 배가 돼.", "emotion": "happy"},
+    {"text": "다리 불빛 보면서 멍때리는 게 내 밤 일과야.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.train.1", "topic": "train", "replies": [
+    {"text": "순환열차 타면 창밖만 봐. 동네 바뀌는 게 재밌어.", "emotion": "happy"},
+    {"text": "열차보다 자전거를 더 자주 타. 그래도 비 오는 날엔 열차 좋아.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배 타고 강 한가운데서 멍때리면 좋겠다.", "emotion": "happy"},
+    {"text": "천천히 노 저으면 물소리가 좋아. 같이 탈래?", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.animal.1", "topic": "animal", "replies": [
+    {"text": "식물원 호수에 오리가 살아. 아침마다 인사해.", "emotion": "happy"},
+    {"text": "느린 동물이 좋아. 거북이 보면 친구 같아.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.photo.1", "topic": "photo", "replies": [
+    {"text": "하늘 사진 많이 찍어. 구름이 매일 달라서.", "emotion": "happy"},
+    {"text": "같이 찍을래? 노들섬 노을 뒤로 하면 예뻐.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.gangseo.1", "kind": "reply", "topic": "gangseo", "says": ["강서 어때?", "마곡 좋아?"], "keys": ["강서", "마곡", "식물원근처"], "polish": "allow", "replies": [
+    {"text": "강서는 조용하고 하늘이 넓어. 비행기 지나가는 것도 보여.", "emotion": "happy"},
+    {"text": "식물원 호수가 있어서 아침 산책하기 좋아.", "emotion": "happy"}
+  ]}
+]

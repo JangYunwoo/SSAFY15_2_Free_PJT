@@ -8,8 +8,8 @@
 // ============================================================
 import * as THREE from 'three';
 import { toonMat, basic } from './toon.js';
-import { makeTramCar, makeStop, TRAM } from './tramLook.js';
-import { railSupports, railWalkCeiling, WALK_HEAD } from './railPlan.js';
+import { makeTramCar, makeStop, setTramDoors, TRAM, CAR_W } from './tramLook.js';
+import { railSupports, railWalkCeiling, WALK_HEAD, PILLAR_R } from './railPlan.js';
 import { TRAM_STEP as STEP, STAIR_RUN, STOP_TOP, stopWalkY, stopStepOk } from './tramPlan.js';
 import { TramSim } from './tramSim.js';
 import { CAR_GAP } from './tramLine.js';
@@ -18,7 +18,10 @@ import LINE from '../../../shared/tram-line.json' with { type: 'json' }; // 서�
 
 const GREEN = '#3cb44a', BED = '#fff4dc', SLEEPER = '#c99468', WOOD_DK = '#c99468';
 const RAIL_FENCE_H = 0.6; // 이보다 높은 고가 구간에 난간
-const BOARD_SECS = 1.0;    // 승강장 → 열차 · 열차 → 출구 걸어가는 시간
+const DOOR_WALK = 0.9;     // 승강장 ↔ 문 앞 걸어가는 시간
+const DOOR_IN = 0.5;       // 문 앞 ↔ 칸 가운데
+const DOOR_OUT = CAR_W / 2 + 0.3; // 칸 가운데에서 문 앞(차체 바깥)까지
+const DOOR_SECS = 0.45;    // 문이 다 열리는 · 닫히는 시간
 const LIVE_MS = 2000;      // 서버 열차 자리가 이보다 오래 안 오면 이 화면 혼자 돌림
 const ME = 'me';           // 혼자 돌릴 때 tramSim 의 내 이름
 const VIADUCT_CLIMB = 0.6; // 한 걸음에 오를 수 있는 높이 (계단·비탈은 조금씩 · 고가 밑에서 상판으로 뛰어오르지 않게)
@@ -31,12 +34,13 @@ export class Railway {
     this.len = this.n * STEP;
     this.stationIdx = stationIdx; // id → 샘플 번호
     this.win = basic({ color: TRAM.glassDay }); // 창 유리 (모든 칸 같이 · 밤에 불 켜짐)
-    this.trains = Array.from({ length: LINE.trains }, () => ({ shown: null, cars: [0, 1, 2].map((i) => { const c = makeTramCar(i === 0, this.win); world.scene.add(c); return c; }) }));
+    this.trains = Array.from({ length: LINE.trains }, () => ({ shown: null, door: 0, doorAt: null, doorSide: [0, 0, 0], cars: [0, 1, 2].map((i) => { const c = makeTramCar(i === 0, this.win); world.scene.add(c); return c; }) }));
     this.sim = new TramSim(LINE); // 서버에 못 붙었을 때
     this.server = null;           // 서버가 보낸 { tr: [[d, v, 서 있는 역 | null], …], at(받은 시각 ms) }
     this.send = null;             // engine: 서버로 { t: tram.wait | tram.cancel }
     this.online = () => false;    // engine: 섬 서버에 붙어 있나
     this.ride = null;
+    this.hidden = false;          // 첫 튜토리얼 도착 컷신: 컷신 전용 열차와 겹치지 않게 섬 열차를 내 화면에서만 숨김 (자리는 계속 움직임)
   }
   wrap(d) { return ((d % this.len) + this.len) % this.len; }
   // 거리 d 의 선로 위 자리
@@ -72,6 +76,11 @@ export class Railway {
     return a && b ? Math.round(this.wrap(b.d - a.d) / LINE.speed + LINE.ramp) : 0;
   }
 
+  // 차량 하나라도 p 에서 r 안에 있나 (해 그림자를 매 프레임 갱신할지 · engine renderIsland)
+  near(p, r) {
+    const r2 = r * r;
+    return this.trains.some((tr) => tr.cars.some((c) => (c.position.x - p.x) ** 2 + (c.position.z - p.z) ** 2 < r2));
+  }
   placeCars(cars, head) {
     for (let i = 0; i < 3; i++) {
       const d = head - i * CAR_GAP, p = this.at(d), q = this.at(d + 0.6);
@@ -80,6 +89,23 @@ export class Railway {
       c.rotation.set(0, Math.atan2(q.x - p.x, q.z - p.z), 0);
       c.rotateX(-Math.atan2(q.h - p.h, 0.6));
     }
+  }
+  // 역에 서 있는 동안 승강장 쪽 문을 엶 (칸마다 정류장이 칸의 어느 옆에 있는지 봄) · 떠나면 닫힘
+  updateDoors(tr, at, dt) {
+    if (at && at !== tr.doorAt) {
+      tr.doorAt = at;
+      const st = this.world.stations.find((q) => q.id === at);
+      if (st) tr.doorSide = tr.cars.map((c) => carSide(c, st.x, st.z));
+    }
+    tr.door = Math.min(1, Math.max(0, tr.door + (at ? dt : -dt) / DOOR_SECS));
+    if (!tr.door) tr.doorAt = null;
+    tr.cars.forEach((c, i) => setTramDoors(c, tr.door, tr.doorSide[i]));
+  }
+  // 칸 가운데 p(midCar) 에서 바깥 점 (x, z) 쪽 문 앞 자리
+  doorFront(p, x, z) {
+    const l = Math.hypot(p.tx, p.tz) || 1, rx = p.tz / l, rz = -p.tx / l; // 칸의 +x 쪽 (진행 방향 오른쪽)
+    const s = (x - p.x) * rx + (z - p.z) * rz < 0 ? -1 : 1;
+    return { x: p.x + rx * s * DOOR_OUT, z: p.z + rz * s * DOOR_OUT };
   }
   setNight(on) { this.win.color.set(on ? TRAM.glassNight : TRAM.glassDay); }
 
@@ -95,6 +121,8 @@ export class Railway {
         tr.shown = this.wrap(Math.abs(err) > 15 ? t.head : pred + err * Math.min(1, dt * 8));
       }
       this.placeCars(tr.cars, tr.shown);
+      for (const c of tr.cars) c.visible = !this.hidden;
+      this.updateDoors(tr, t.at, dt);
     });
   }
 
@@ -128,12 +156,13 @@ export class Railway {
   }
   get boarded() { return !!this.ride && this.ride.phase !== 'wait'; }
   midCar(head) { return this.at(head - CAR_GAP); }
-  alight(r) { const m = this.midCar(this.trains[r.train].shown); r.phase = 'alight'; r.t = 0; r.bx = m.x; r.bz = m.z; r.by = m.h; r.event = 'arrived'; }
-  // 매 프레임: { x, z, y, yaw, walking, done, phase, heading, wait, event, stop } (플레이어 자리)
+  alight(r) { const m = this.midCar(this.trains[r.train].shown); r.phase = 'alight'; r.t = 0; r.bx = m.x; r.bz = m.z; r.by = m.h; r.tx = m.tx; r.tz = m.tz; r.event = 'arrived'; }
+  // 매 프레임: { x, z, y, yaw, walking, done, phase, heading, wait, event, stop, inside } (플레이어 자리)
+  //  inside: 열차 안에 든 정도 0~1 (기다림 0 · 타는 동안 0→1 · 탄 동안 1 · 내리는 동안 1→0) — 몸을 열차 지붕 아래 크기로 줄이는 데 씀
   updateRide(dt) {
     const r = this.ride;
     r.t += dt;
-    const out = { walking: false, done: false, phase: r.phase };
+    const out = { walking: false, done: false, phase: r.phase, inside: 0 };
     if (r.event) { out.event = r.event; r.event = null; }
     // 내리는 곳: 고가 승강장은 승강장 위 가운데 · 땅 높이 정류장은 선로 반대쪽 출구
     const exitOf = (id) => { const s = this.world.stations.find((q) => q.id === id); return s.h > 0 ? [s.x, s.z, s.h + STOP_TOP] : [...s.exit, 0]; };
@@ -141,20 +170,28 @@ export class Railway {
     if (r.phase === 'wait') {
       Object.assign(out, { x: r.bx, z: r.bz, y: r.by, wait: this.nextArrival(r.from) });
     } else if (r.phase === 'board') {
-      const u = Math.min(1, r.t / BOARD_SECS), p = this.midCar(this.trains[r.train].shown);
-      Object.assign(out, { x: r.bx + (p.x - r.bx) * u, z: r.bz + (p.z - r.bz) * u, y: r.by + (p.h + 0.3 - r.by) * u, yaw: Math.atan2(p.x - r.bx, p.z - r.bz), walking: true });
-      if (u >= 1) { r.phase = 'ride'; r.t = 0; }
+      // 승강장 → 문 앞 (걸으며 열차 지붕 아래 크기로 줄어듦) → 문으로 들어가 칸 가운데
+      const p = this.midCar(this.trains[r.train].shown), d = this.doorFront(p, r.bx, r.bz), y1 = p.h + 0.3;
+      const u = Math.min(1, r.t / DOOR_WALK), v = Math.min(1, Math.max(0, (r.t - DOOR_WALK) / DOOR_IN));
+      if (v <= 0) Object.assign(out, { x: r.bx + (d.x - r.bx) * u, z: r.bz + (d.z - r.bz) * u, y: r.by + (y1 - r.by) * u, yaw: Math.atan2(d.x - r.bx, d.z - r.bz) });
+      else Object.assign(out, { x: d.x + (p.x - d.x) * v, z: d.z + (p.z - d.z) * v, y: y1, yaw: Math.atan2(p.x - d.x, p.z - d.z) });
+      Object.assign(out, { walking: true, inside: u });
+      if (v >= 1) { r.phase = 'ride'; r.t = 0; }
     } else if (r.phase === 'ride') {
       const head = this.trains[r.train].shown, p = this.midCar(head), q = this.midCar(head + 1), at = this.trainNow(r.train).at;
-      Object.assign(out, { x: p.x, z: p.z, y: p.h + 0.3, yaw: Math.atan2(q.x - p.x, q.z - p.z), heading: [q.x - p.x, q.z - p.z] });
+      Object.assign(out, { x: p.x, z: p.z, y: p.h + 0.3, yaw: Math.atan2(q.x - p.x, q.z - p.z), heading: [q.x - p.x, q.z - p.z], inside: 1 });
       if (at && at !== r.last) {
         r.last = at;
         if (at === r.to) { this.alight(r); out.event = r.event; r.event = null; } // 서버 알림이 늦거나 없어도 목적지에 서면 내림
         else { out.event = 'stop'; out.stop = at; } // 다른 사람이 타고 내리는 역
       }
     } else if (r.phase === 'alight') {
-      const u = Math.min(1, r.t / BOARD_SECS), [ex, ez, ey] = exitOf(r.to);
-      Object.assign(out, { x: r.bx + (ex - r.bx) * u, z: r.bz + (ez - r.bz) * u, y: r.by + 0.3 + (ey - r.by - 0.3) * u, yaw: Math.atan2(ex - r.bx, ez - r.bz), walking: true });
+      // 칸 가운데 → 문으로 나와 문 앞 → 출구 (걸으며 평소 크기로 돌아옴)
+      const [ex, ez, ey] = exitOf(r.to), d = this.doorFront({ x: r.bx, z: r.bz, tx: r.tx, tz: r.tz }, ex, ez), y1 = r.by + 0.3;
+      const v = Math.min(1, r.t / DOOR_IN), u = Math.min(1, Math.max(0, (r.t - DOOR_IN) / DOOR_WALK));
+      if (u <= 0) Object.assign(out, { x: r.bx + (d.x - r.bx) * v, z: r.bz + (d.z - r.bz) * v, y: y1, yaw: Math.atan2(d.x - r.bx, d.z - r.bz) });
+      else Object.assign(out, { x: d.x + (ex - d.x) * u, z: d.z + (ez - d.z) * u, y: y1 + (ey - y1) * u, yaw: Math.atan2(ex - d.x, ez - d.z) });
+      Object.assign(out, { walking: true, inside: 1 - u });
       if (u >= 1) { this.ride = null; out.done = true; }
     }
     return out;
@@ -270,8 +307,8 @@ function buildTrackMeshes(world, S) {
     mesh.position.set(p.x, p.h - 0.3 - hgt / 2 + 0.3, p.z); scene.add(mesh);
     world.bridgePiers?.push({ x: p.x, z: p.z, r: 0.3 });
   }
-  // 걸어서 고가 비탈을 뚫고 지나가지 않게 (고가 밑 도로는 비워 둠 · 높은 고가 밑은 기둥만 막음)
-  for (const c of colliders) world.addCollider({ type: 'c', x: c.x, z: c.z, r: c.r });
+  // 땅 위 고가 기둥은 막고 기둥 사이는 지나감 (2026-10-30 2차 지도) · 낮은 비탈 밑은 railWalkCeiling 이 사람을 막음 (차는 그대로 지나감)
+  for (const c of colliders) if (c.r === PILLAR_R) world.addCollider?.({ type: 'c', x: c.x, z: c.z, r: c.r });
 }
 
 
@@ -287,4 +324,11 @@ function buildStop(world, st, s) {
   world.glowSpots?.push([lx, H + bulb[1], lz, 2.2, '#ffb867', [lx, lz]]);
   world.signSpots.push({ x: st.x, z: st.z, r: 2.6 });
   world.interactables.push({ x: st.x, z: st.z, r: 2.2, label: `${st.name} 정류장 · 2호선 트램 타기`, kind: 'subway', station: st.id });
+}
+
+// 칸 c 의 어느 옆(+x 1 · -x -1)에 (x, z) 가 있나 — 칸은 앞이 +z (tramLook.makeTramCar)
+const _right = new THREE.Vector3();
+export function carSide(c, x, z) {
+  _right.set(1, 0, 0).applyQuaternion(c.quaternion);
+  return (x - c.position.x) * _right.x + (z - c.position.z) * _right.z < 0 ? -1 : 1;
 }

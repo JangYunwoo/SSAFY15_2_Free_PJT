@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ import com.ssafy.seoulisland.game.xp.GameMastery;
 import com.ssafy.seoulisland.game.xp.GameXpService;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
+import com.ssafy.seoulisland.island.Island;
 
 /**
  * 게임 칭호 (player_titles) · 대표 칭호 (player_representative_title), 메인스토리.MD "게임별 경험치·랭킹·칭호 설계".
@@ -66,11 +68,13 @@ public class PlayerTitleService {
     private final JdbcClient db;
     private final GameXpService xp;
     private final GameSeasonStandings seasons;
+    private final ObjectProvider<Island> island;
 
-    public PlayerTitleService(JdbcClient db, GameXpService xp, GameSeasonStandings seasons) {
+    public PlayerTitleService(JdbcClient db, GameXpService xp, GameSeasonStandings seasons, ObjectProvider<Island> island) {
         this.db = db;
         this.xp = xp;
         this.seasons = seasons;
+        this.island = island;
     }
 
     // ------------------------------------------------------------------ 주기
@@ -97,6 +101,11 @@ public class PlayerTitleService {
      */
     public boolean grantSeason(UUID playerId, String gameId, int season, String code, String label, String color) {
         return insert(playerId, code, gameId, SEASON, season, label, color);
+    }
+
+    /** 도감 칭호 (물고기 도감 수집 단계 · 구역 완성, FishCollectionService). 처음 받으면 true. */
+    public boolean grantCollection(UUID playerId, String code, String gameId, String label) {
+        return insert(playerId, code, gameId, PERMANENT, null, label, null);
     }
 
     private boolean insert(UUID playerId, String code, String gameId, String kind, Integer season, String label, String color) {
@@ -137,6 +146,7 @@ public class PlayerTitleService {
     public MyTitles choose(UUID playerId, String code) {
         if (code == null || code.isBlank()) {
             db.sql("DELETE FROM player_representative_title WHERE player_id=?").param(playerId).update();
+            island.ifAvailable(i -> i.titlesChanged("racing"));
             return mine(playerId);
         }
         backfillMastery(playerId);
@@ -147,6 +157,7 @@ public class PlayerTitleService {
                 INSERT INTO player_representative_title(player_id, code, updated_at) VALUES (?, ?, now())
                 ON CONFLICT (player_id) DO UPDATE SET code = EXCLUDED.code, updated_at = now()
                 """).params(playerId, code).update();
+        island.ifAvailable(i -> i.titlesChanged("racing")); // 대표 칭호는 /racing/public/titles 에 실려 나간다
         return mine(playerId);
     }
 

@@ -11,6 +11,8 @@
 
 ## Skill routing
 
+- Code implementation, review, merge-request preparation, and CI changes: read and follow `.claude/skills/affected-tests/SKILL.md`.
+
 When the user's request matches an available skill, invoke it via the Skill tool. Route only to skills in the session's available-skills list; answer directly for quick questions or small scoped edits.
 
 Key routing rules:

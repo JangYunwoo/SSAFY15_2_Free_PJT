@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { layoutMinimapLabels } from '../src/game/minimapLabels.js';
+import { layoutMinimapLabels, nudgeOffRoads } from '../src/game/minimapLabels.js';
 import { mapPlaces, searchMapPlaces } from '../src/game/mapSearch.js';
 import { mapPlacesWithOwnedHomes } from '../src/game/ownedPropertyMap.js';
 import { npcMapPlaces } from '../src/game/mapNpcs.js';
@@ -36,10 +36,10 @@ test('first map render shows the whole map even when the server enables discover
     minimapColors: () => ({ sea: '#sea' }), minimapHi: () => world.minimap,
     HX: 500, HZ: 500, MM_HI: 8, FONT: 'Jua, "Gowun Dodum", sans-serif', MAP_ROAD_MIN: 1.2, WORLD_SCALE: 1, LINE2: '#rail',
     ownedMapHomes: [], walkGuide: {}, carNav: {}, mmv: {}, mapFocus: null, boatGuide: null, navigation: null,
-    story: { targets: () => [] }, mainStory: { tierLock: () => null }, playedGames: { has: () => false }, isCameraGame: () => true, CAMERA_BONUS: 4, others: { dots: () => [] },
+    story: { targets: () => [] }, currentPassportMarks: () => [{ x: -200, z: 200, label: 'Passport stamp' }], mainStory: { tierLock: () => null }, playedGames: { has: () => false }, mapStarPulse: 0, starPath: () => {}, isCameraGame: () => true, CAMERA_BONUS: 4, others: { dots: () => [] },
     mapNpcDots: () => [{ code: 'npc', label: 'Unvisited resident', x: 300, z: 0 }],
     player: { position: { x: 0, z: 0 } }, yaw: 0,
-    drawOwnedPropertyMapMarkers() {}, layoutMinimapLabels,
+    drawOwnedPropertyMapMarkers() {}, layoutMinimapLabels, nudgeOffRoads,
     placeDiscovery: discovery, LANDMARKS: [], mapPlaceVisible,
   });
   assert.equal(calls.filter(([method]) => method === 'drawImage').length, 1);
@@ -48,7 +48,7 @@ test('first map render shows the whole map even when the server enables discover
   assert.ok(calls.some(([method, path]) => method === 'stroke' && path === 'road-path'));
   assert.ok(calls.some(([method, key, value]) => method === 'set' && key === 'strokeStyle' && value === '#3cb44a'), 'railway remains visible');
   const labels = calls.filter(([method]) => method === 'fillText').map(([, text]) => text);
-  for (const label of ['Unvisited landmark', 'Pier 선착장', 'Station역', 'District', 'Unvisited resident']) {
+  for (const label of ['Unvisited landmark', 'Pier 선착장', 'Station역', 'District', 'Unvisited resident', '📘 Passport stamp']) {
     assert.ok(labels.includes(label), `${label} is visible before visiting`);
   }
 });

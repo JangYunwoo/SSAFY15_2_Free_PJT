@@ -323,6 +323,24 @@ class FarmApiTest {
         assertThat(sold.path("amount").asLong()).isEqualTo(400);
     }
 
+    /** 13번 10장 #4: 요청에 금액 · 가격 · 지급액을 끼우면 400 (서버 값만 씀). 오늘 활동 수입 6,000 을 넘은 뒤 판매는 서버 값의 30% (소프트캡 기본 켜짐, 10장 #10). */
+    @Test
+    void forged_sale_amounts_are_rejected_and_the_daily_soft_cap_cuts_income_over_6000() throws Exception {
+        var u = new User();
+        db.sql("INSERT INTO item_definitions(code,name,item_type,base_price,stackable,tradable) VALUES('CROP_LETTUCE','상추','RESOURCE',45,TRUE,FALSE) ON CONFLICT(code) DO NOTHING").update();
+        db.sql("INSERT INTO inventory_stacks(player_id,item_definition_id,quantity) SELECT ?,id,4 FROM item_definitions WHERE code='CROP_LETTUCE'").param(u.player).update();
+        db.sql("UPDATE players SET coin_balance=6000 WHERE id=?").param(u.player).update();
+        db.sql("INSERT INTO coin_transactions(player_id,amount,balance_after,reason_type) VALUES (?,6000,6000,'GAME_REWARD')").param(u.player).update();
+        u.fails("POST", "/me/farm-shop/crops/sell",
+            Map.of("itemCode", "CROP_LETTUCE", "quantity", 2, "amount", 999_999, "price", 999_999, "paidCoins", 999_999), 400, "INVALID_REQUEST");
+        assertThat(u.balance()).as("금액 필드를 끼운 요청은 통째로 거절, 아무것도 안 바뀜").isEqualTo(6_000);
+        var sold = u.call("POST", "/me/farm-shop/crops/sell", key(), Map.of("itemCode", "CROP_LETTUCE", "quantity", 2), 200);
+        assertThat(sold.path("amount").asLong()).as("서버 판매가 45 × 2").isEqualTo(90);
+        assertThat(sold.path("paidCoins").asLong()).as("6,000 넘은 뒤 30%").isEqualTo(27);
+        assertThat(u.balance()).isEqualTo(6_027);
+        assertThat(u.held("CROP_LETTUCE")).isEqualTo(2);
+    }
+
     @Test
     void every_row_of_the_error_table() throws Exception {
         var u = new User();
@@ -361,25 +379,25 @@ class FarmApiTest {
     }
 
     @Test
-    void expanding_costs_400_800_1200_1600_and_stops_at_twelve_plots() throws Exception {
+    void expanding_costs_400_to_2400_and_stops_at_sixteen_plots() throws Exception {
         var u = new User();
         u.coins(10_000);
         UUID farm = u.buyFarm();
-        long[] prices = {400, 800, 1200, 1600};
+        long[] prices = {400, 800, 1200, 1600, 2000, 2400};
         for (int i = 0; i < prices.length; i++) {
             var r = u.call("POST", "/me/farms/" + farm + "/expand", key(), null, 200);
             assertThat(r.path("price").asLong()).isEqualTo(prices[i]);
             assertThat(r.path("farm").path("plotCount").asInt()).isEqualTo(6 + 2 * i);
         }
-        assertThat(u.balance()).isEqualTo(10_000 - 500 - 4000);
+        assertThat(u.balance()).isEqualTo(10_000 - 500 - 8400);
         var full = u.farm(farm);
-        assertThat(full.path("plots")).hasSize(12);
+        assertThat(full.path("plots")).hasSize(16);
         assertThat(full.path("expandPrice").isNull()).isTrue();
         u.fails("POST", "/me/farms/" + farm + "/expand", null, 409, "FARM_MAX_PLOTS");
-        assertThat(db.sql("SELECT count(*) FROM farm_plots WHERE property_asset_id=?").param(farm).query(Long.class).single()).isEqualTo(12);
+        assertThat(db.sql("SELECT count(*) FROM farm_plots WHERE property_asset_id=?").param(farm).query(Long.class).single()).isEqualTo(16);
         // 넓힌 칸에도 심을 수 있다
         u.seeds("LETTUCE", 1, 200);
-        u.plant(farm, 11, "LETTUCE", 200);
+        u.plant(farm, 15, "LETTUCE", 200);
     }
 
     @Test

@@ -56,6 +56,7 @@ from .backend import (
 )
 from .config import WorkerConfig, mask_secret
 from .drawing import Drawing, EmptyDrawing, read_drawing
+from .fish import DEFAULT_FISH_LENGTH_M, FishLimits, FishRejected, process_fish
 from .glb_check import RejectedOutput, inspect_glb
 from .inputs import prepare_image
 from .lease import Heartbeat, JobCancelled
@@ -349,7 +350,7 @@ class WorkerLoop:
             LOGGER.info("job %s cancelled by user; abandoning", job.job_id)
             outcome = _Outcome("cancelled")
         except (ContentError, MeshRejected, RejectedOutput, storage.ChecksumMismatch,
-                storage.PayloadTooLarge, MeshError, TemplateFailed) as error:
+                storage.PayloadTooLarge, MeshError, TemplateFailed, FishRejected) as error:
             outcome = self._report_failure(job, heartbeat, error, retryable=False, trace=trace)
         except (JobTimeout, ProviderError, storage.StorageError, BackendUnavailable) as error:
             outcome = self._report_failure(job, heartbeat, error, retryable=True, trace=trace)
@@ -366,6 +367,8 @@ class WorkerLoop:
     def _execute(
         self, job: ClaimedJob, heartbeat: Heartbeat, deadline: float, trace: JobTrace
     ) -> _Outcome:
+        if job.job_type == "IMAGE_TO_FISH":
+            return self._execute_fish(job, heartbeat, deadline, trace)
         timings: dict[str, float] = {}
 
         heartbeat.beat("PREPROCESSING")
@@ -503,6 +506,100 @@ class WorkerLoop:
             "completed",
             f"status={response.get('status')} validation={response.get('validationStatus')}",
         )
+
+    # ---------------------------------------------------------------- fish
+
+    def _execute_fish(
+        self, job: ClaimedJob, heartbeat: Heartbeat, deadline: float, trace: JobTrace
+    ) -> _Outcome:
+        """FISH profile: same queue, lease and upload path; fish post-processing instead of the car's.
+
+        No wheel mask, chassis, paint mask or vehicle quality gate. The mesh is
+        normalised head = +X, checked for left/right symmetry and shipped as
+        a detail LOD (model upload) and a world LOD (``lod`` upload).
+        """
+        timings: dict[str, float] = {}
+        limits_config = job.profile.get("limitConfig") if isinstance(job.profile.get("limitConfig"), dict) else {}
+        limits = FishLimits.from_config(limits_config)
+
+        heartbeat.beat("PREPROCESSING")
+        heartbeat.check()
+        started = self._clock()
+        views, input_info = self._download_inputs(job, trace)
+        timings["downloadSeconds"] = round(self._clock() - started, 3)
+        self._check_deadline(deadline, heartbeat)
+
+        heartbeat.beat("GENERATING")
+        trace.enter("GENERATE")
+        started = self._clock()
+        with gpu_share.busy():
+            generated = self._provider.generate(views, GenerationParams.from_config(self._config))
+        timings["generateSeconds"] = round(self._clock() - started, 3)
+        heartbeat.check()
+        self._check_deadline(deadline, heartbeat)
+
+        heartbeat.beat("OPTIMIZING")
+        trace.enter("FISH_POSTPROCESS")
+        started = self._clock()
+        target = float(job.content.get("displayLengthM") or DEFAULT_FISH_LENGTH_M)
+        species = job.content.get("contentKey")
+        result = process_fish(generated.mesh, limits, target_length_m=target,
+                              head_hint=job.content.get("headHint"), species_code=species)
+        timings["fishSeconds"] = round(self._clock() - started, 3)
+
+        trace.enter("GLB_CHECK")
+        detail_report = inspect_glb(result.detail.glb, limits_config)
+        world_limits = {**limits_config, "budget": {**(limits_config.get("budget") or {}),
+                                                    "maxFileSizeBytes": limits.world_max_bytes,
+                                                    "maxPolygonCount": limits.world_max_polygons}}
+        inspect_glb(result.world.glb, world_limits)
+
+        trace.enter("THUMBNAIL")
+        png = render_thumbnail(result.mesh)
+        self._check_deadline(deadline, heartbeat)
+
+        heartbeat.beat("VALIDATING")
+        heartbeat.check()
+        trace.enter("UPLOAD")
+        timeout = self._config.http_timeout_seconds
+        model_file_id = storage.upload(job.model_upload, result.detail.glb, timeout=timeout)
+        thumbnail_file_id = storage.upload(job.thumbnail_upload, png, timeout=timeout)
+        lod_file_id = None
+        if job.lod_upload is not None:
+            lod_file_id = storage.upload(job.lod_upload, result.world.glb, timeout=timeout)
+
+        payload: dict[str, Any] = {
+            "modelFileId": model_file_id,
+            "thumbnailFileId": thumbnail_file_id,
+            "polygonCount": result.detail.polygon_count,
+            "fileSizeBytes": len(result.detail.glb),
+            **result.dimensions_payload(),
+            "metadata": {
+                **generated.metadata,
+                "workerId": self._config.worker_id,
+                "attemptCount": job.attempt_count,
+                "jobType": job.job_type,
+                "profile": job.profile_code,
+                "requestedModel": job.model_name,
+                "requestedModelVersion": job.model_version,
+                "content": {key: job.content.get(key) for key in ("contentKey", "promptVersion") if job.content.get(key)},
+                "inputs": input_info,
+                **result.as_metadata(),
+                **detail_report.as_metadata(),
+                **timings,
+            },
+        }
+        if lod_file_id is not None:
+            payload["lodFileId"] = lod_file_id
+            payload["lodPolygonCount"] = result.world.polygon_count
+            payload["lodFileSizeBytes"] = len(result.world.glb)
+        heartbeat.stop()
+        trace.enter("COMPLETE")
+        response = self._backend.complete(job.job_id, payload)
+        trace.finished("completed", backendStatus=response.get("status"),
+                       validation=response.get("validationStatus"), profile=job.profile_code)
+        return _Outcome("completed",
+                        f"status={response.get('status')} validation={response.get('validationStatus')}")
 
     # ---------------------------------------------------------- body/colour
 

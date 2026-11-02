@@ -17,13 +17,13 @@
       ],
       "later": "아, 아까 그 부탁? 급한 거 아니니까 천천히 해도 돼.",
       "none": "오늘은 부탁할 거 없어! 이미 충분히 도와줬잖아.",
-      "gift": {"item": "chair_wood", "emotion": "happy",
-               "line": "이거, 광장에서 쓰던 나무 의자랑 똑같은 거야. 네 집에도 하나 두고, 밤엔 경복궁 담장 밑 내 자리에도 놀러 와."}
+      "gift": {"item": "iron_wood_bench", "emotion": "happy",
+               "line": "이거, 광장에서 쓰던 철제 벤치랑 똑같은 거야. 네 집에도 하나 두고, 밤엔 경복궁 담장 밑 내 자리에도 놀러 와."}
     },
     "mongsil": {
       "requests": [
         {"id": "tell_guide", "kind": "tell", "target": "guide", "bells": 80, "emotion": "happy",
-         "ask": "명동 별이한테 이번 달 보증금 장부 정리 다 됐다고 좀 전해 주시겠어요? 걱정하고 있을 거예요.",
+         "ask": "청계광장 별이한테 이번 달 보증금 장부 정리 다 됐다고 좀 전해 주시겠어요? 걱정하고 있을 거예요.",
          "thanks": "아이고, 전해 주셨군요. 그 아이 마음이 한결 놓였겠어요. 고마워요."},
         {"id": "deliver_lettuce", "kind": "deliver", "item": "CROP_LETTUCE", "bells": 100, "emotion": "happy",
          "ask": "텃밭 상추 한 포기 있으면 갖다주실래요? 오늘 점심에 쌈 싸 먹고 싶어서요.",
@@ -34,13 +34,13 @@
       ],
       "later": "아까 그 일은 천천히 하셔도 돼요. 복덕방은 어디 안 가니까요.",
       "none": "오늘은 부탁드릴 일이 없어요. 차 한잔하고 가세요.",
-      "gift": {"item": "table_round", "emotion": "happy",
-               "line": "이 동그란 탁자, 우리 복덕방 거랑 같은 거예요. 집에 두고 차 마실 때 쓰시고, 언제든 복덕방에 놀러 오세요."}
+      "gift": {"item": "darkwood_bureau", "emotion": "happy",
+               "line": "이 뷰로 책상, 우리 복덕방 거랑 같은 거예요. 집에 두고 편지 쓸 때 쓰시고, 언제든 복덕방에 놀러 오세요."}
     },
     "guide": {
       "requests": [
         {"id": "tell_rangi", "kind": "tell", "target": "rangi", "bells": 80, "emotion": "happy",
-         "ask": "있잖아요, 광장 오빠한테 이번 주말 명동 골목 지도 새로 나왔다고 전해 줄래요? 오빠가 길 안내할 때 쓰거든요.",
+         "ask": "있잖아요, 광장 오빠한테 이번 주말 청계천 골목 지도 새로 나왔다고 전해 줄래요? 오빠가 길 안내할 때 쓰거든요.",
          "thanks": "전해 줬어요? 오빠가 엄청 좋아했겠다! 고마워요."},
         {"id": "deliver_strawberry", "kind": "deliver", "item": "CROP_STRAWBERRY", "bells": 220, "emotion": "happy",
          "ask": "혹시 딸기 하나 있어요? 안내소에 놓아두면 손님들이 엄청 좋아하거든요.",
@@ -51,8 +51,8 @@
       ],
       "later": "있잖아요, 아까 그 부탁은 시간 날 때 해 줘도 돼요!",
       "none": "오늘은 부탁할 거 없어요! 대신 가 보고 싶은 동네 있으면 물어봐요.",
-      "gift": {"item": "lamp_floor", "emotion": "happy",
-               "line": "이 스탠드 조명, 제 하숙집 방에 있는 거랑 같은 거예요. 밤에 지도 볼 때 딱이에요. 명동 하숙집 앞에도 놀러 와요!"}
+      "gift": {"item": "wood_iron_wagon", "emotion": "happy",
+               "line": "이 원목 왜건, 제 하숙집 방에 있는 거랑 같은 거예요. 지도랑 책 싣고 다니기 딱이에요. 청계천 골목 하숙집 앞에도 놀러 와요!"}
     },
     "fish": {
       "requests": [
@@ -68,8 +68,8 @@
       ],
       "later": "…서두를 거 없다. 물은 기다리는 사람 편이야.",
       "none": "오늘은 부탁할 거 없다. 옆에 앉아서 찌나 봐첨벙.",
-      "gift": {"item": "chair_wood", "emotion": "happy",
-               "line": "…이 나무 의자, 낚시터에서 쓰던 거랑 같은 거다. 집에 두고 앉아, 그리고 노량진 오두막에도 가끔 들러."}
+      "gift": {"item": "birch_stump_stool", "emotion": "happy",
+               "line": "…이 그루터기 스툴, 낚시터에서 쓰던 거랑 같은 거다. 집에 두고 앉아, 그리고 노량진 오두막에도 가끔 들러."}
     },
     "karaoke": {
       "requests": [
@@ -85,8 +85,8 @@
       ],
       "later": "아까 그 부탁? 괜찮아, 노래 한 곡 끝날 때까지 기다릴게냥.",
       "none": "오늘은 부탁할 거 없어! 대신 신청곡 하나 받아 줄게냥.",
-      "gift": {"item": "sofa_mint", "emotion": "happy",
-               "line": "짜잔, 민트 소파! 노래방 대기실 거랑 같은 거야. 집에 두고, 홍대 코인노래방에도 놀러 와냥."}
+      "gift": {"item": "cream_sofa", "emotion": "happy",
+               "line": "짜잔, 크림 소파! 노래방 대기실 거랑 같은 거야. 집에 두고, 홍대 코인노래방에도 놀러 와냥."}
     },
     "bug": {
       "requests": [
@@ -102,8 +102,8 @@
       ],
       "later": "…아까 그거, 천천히 해도 돼. 텃밭은 느리게 자라니까.",
       "none": "오늘은 괜찮아… 옆에서 벌레 구경만 같이 해 줘음매.",
-      "gift": {"item": "bed_pink", "emotion": "happy",
-               "line": "이 분홍 침대, 내 다락방 거랑 같은 거야. 푹 자고, 노들섬 텃밭 다락에도 놀러 와음매."}
+      "gift": {"item": "mushroom_stump", "emotion": "happy",
+               "line": "이 버섯 그루터기, 내 다락방 거랑 같은 거야. 보고 있으면 마음이 푹 놓여. 노들섬 텃밭 다락에도 놀러 와음매."}
     },
     "conductor": {
       "requests": [
@@ -113,14 +113,14 @@
         {"id": "deliver_tomato", "kind": "deliver", "item": "CROP_TOMATO", "bells": 160, "emotion": "neutral",
          "ask": "토마토 하나 가져다주겠어요? 공연 전에는 가벼운 게 좋아서요.",
          "thanks": "고마워요. 오늘 연주는 이 토마토만큼 단단하게 해 볼게요."},
-        {"id": "go_museum", "kind": "go", "place": "museum", "bells": 100, "emotion": "neutral",
-         "ask": "국립중앙박물관 옛 악기 전시를 보고 싶은데, 같이 가 주겠어요? 조용히 보는 사람이 곁에 있으면 좋아서요.",
-         "thanks": "좋은 걸음이었어요. 옛 악기 소리가 아직 귀에 남아 있네요. 음매."}
+        {"id": "go_museum", "kind": "go", "place": "namsan_cafe", "bells": 100, "emotion": "neutral",
+         "ask": "남산 아래 숲속 카페에 가 보고 싶은데, 같이 가 주겠어요? 소나무 바람 소리를 들으며 차 한 잔 하고 싶어서요.",
+         "thanks": "좋은 걸음이었어요. 숲 바람 소리가 꼭 현악기 같았네요. 음매."}
       ],
       "later": "서두르지 않아도 돼요. 쉼표도 음악이니까요.",
       "none": "오늘은 부탁할 게 없어요. 대신 오늘 하루 박자를 들려주겠어요?",
-      "gift": {"item": "lamp_floor", "emotion": "happy",
-               "line": "이 스탠드 조명, 제가 악보 볼 때 쓰는 것과 같아요. 조용한 밤에 켜 두세요. 예술의전당 정원에도 들러 주세요."}
+      "gift": {"item": "lily_flower_stand", "emotion": "happy",
+               "line": "이 백합 플라워 스탠드, 제 연주회 무대 옆에 두는 것과 같아요. 조용한 밤에 곁에 두세요. 예술의전당 정원에도 들러 주세요."}
     },
     "factory": {
       "requests": [
@@ -136,8 +136,8 @@
       ],
       "later": "아직이면 됐다. 대충 말고 제대로 해라곰.",
       "none": "오늘 부탁은 없다. 할 일 다 했으면 쉬어라.",
-      "gift": {"item": "table_round", "emotion": "happy",
-               "line": "…이 탁자, 공장 쉼터 거랑 같은 거다. 다리 네 개 내가 다 조였다. 가산 공장 쉼터에도 들러라곰."}
+      "gift": {"item": "wood_iron_drawers", "emotion": "happy",
+               "line": "…이 철제 서랍장, 공장 쉼터 거랑 같은 거다. 나사 하나하나 내가 다 조였다. 가산 공장 쉼터에도 들러라곰."}
     },
     "kpop": {
       "requests": [
@@ -147,14 +147,14 @@
         {"id": "deliver_strawberry", "kind": "deliver", "item": "CROP_STRAWBERRY", "bells": 220, "emotion": "happy",
          "ask": "딸기 하나만 갖다줄 수 있어요? 팀원들이랑 연습 끝나고 하나씩 나눠 먹고 싶어서요.",
          "thanks": "와, 고마워요! 다섯 조각으로 잘라서 다섯별 모두 나눠 먹을게요."},
-        {"id": "go_myeongdong", "kind": "go", "place": "myeongdong", "bells": 100, "emotion": "happy",
-         "ask": "명동에 무대 옷 구경 가고 싶은데 같이 가 줄래요? 혼자 가면 망설이다 그냥 와요.",
-         "thanks": "덕분에 용기 내서 잘 골랐어요! 무대에서 입으면 꼭 보러 와요."}
+        {"id": "go_cheonggye", "kind": "go", "place": "cheonggye", "bells": 100, "emotion": "happy",
+         "ask": "청계광장 버스킹 무대 구경 가고 싶은데 같이 가 줄래요? 혼자 가면 망설이다 그냥 와요.",
+         "thanks": "덕분에 용기 내서 끝까지 봤어요! 저도 언젠가 저기 서 볼래요, 그땐 꼭 보러 와요."}
       ],
       "later": "아까 그 부탁은 천천히 해도 괜찮아요. 무리하지 마요!",
       "none": "오늘은 부탁할 거 없어요! 대신 응원 한마디만 해 줄래요?",
-      "gift": {"item": "sofa_mint", "emotion": "happy",
-               "line": "이 민트 소파, 숙소 연습실 거랑 같은 거예요. 쉬는 날 기대 앉아요. 강남역 연습실에도 놀러 와요, 화이팅!"}
+      "gift": {"item": "white_button_bench", "emotion": "happy",
+               "line": "이 버튼 벤치, 숙소 연습실 거랑 같은 거예요. 쉬는 날 앉아서 쉬어요. 강남역 연습실에도 놀러 와요, 화이팅!"}
     },
     "kart": {
       "requests": [
@@ -170,8 +170,8 @@
       ],
       "later": "아까 그거? 괜찮아, 시동 걸어 두고 기다릴게멍!",
       "none": "오늘은 부탁 끝! 그냥 같이 엔진 소리나 듣자멍.",
-      "gift": {"item": "chair_wood", "emotion": "happy",
-               "line": "이 나무 의자, 레이싱 센터 차고에서 쓰는 거랑 같은 거야! 집에 두고, 도봉 차고에도 놀러 와멍."}
+      "gift": {"item": "oak_barrel", "emotion": "happy",
+               "line": "이 오크통, 레이싱 센터 차고에 있는 거랑 같은 거야! 집에 두고, 도봉 차고에도 놀러 와멍."}
     },
     "feed": {
       "requests": [
@@ -187,8 +187,8 @@
       ],
       "later": "아까 그 부탁은 천천히 해도 돼요. 그보다 밥은 먹었어요?",
       "none": "오늘은 부탁할 거 없어요. 대신 잠깐 쉬었다 가요.",
-      "gift": {"item": "bed_pink", "emotion": "happy",
-               "line": "이 분홍 침대, 제 숙소 거랑 같은 거예요. 푹 자고 밥도 꼭 챙겨 먹어요. 어린이대공원 숙소 앞에도 놀러 와요."}
+      "gift": {"item": "fruit_drink_jar", "emotion": "happy",
+               "line": "이 과일 음료 유리병, 제 숙소 거랑 같은 거예요. 물도 밥도 꼭 챙겨 먹어요. 어린이대공원 숙소 앞에도 놀러 와요."}
     },
     "stairs": {
       "requests": [
@@ -204,25 +204,25 @@
       ],
       "later": "아까 그 부탁은 다음 층에서 해도 돼요. 천천히요!",
       "none": "오늘 부탁은 없어요! 대신 오늘 목표 하나 정해 봐요.",
-      "gift": {"item": "chair_wood", "emotion": "happy",
-               "line": "이 나무 의자, 63빌딩 계단참에 두고 쉬는 거랑 같은 거예요. 쉬는 것도 훈련이에요. 63빌딩 앞에도 놀러 와요."}
+      "gift": {"item": "tourist_binoculars", "emotion": "happy",
+               "line": "이 관광 쌍안경, 63빌딩 전망대에 있는 거랑 같은 거예요. 쉬면서 멀리 보는 것도 훈련이에요. 63빌딩 앞에도 놀러 와요."}
     },
     "flight": {
       "requests": [
         {"id": "tell_guide", "kind": "tell", "target": "guide", "bells": 80, "emotion": "neutral",
-         "ask": "명동 별이에게 이번 주말 즉흥 여행은 날씨부터 확인하라고 전해 주겠습니까. 제가 말하면 잔소리로 듣습니다.",
+         "ask": "청계광장 별이에게 이번 주말 즉흥 여행은 날씨부터 확인하라고 전해 주겠습니까. 제가 말하면 잔소리로 듣습니다.",
          "thanks": "전해 주셨군요. 이번엔 우산을 챙기겠지요. 고맙습니다, 이상입니다."},
         {"id": "deliver_strawberry", "kind": "deliver", "item": "CROP_STRAWBERRY", "bells": 220, "emotion": "neutral",
          "ask": "딸기 하나 가져다주실 수 있습니까. 긴 비행 전에 단 것을 하나 챙기는 습관이 있습니다.",
          "thanks": "고맙습니다. 오늘 비행은 이 딸기 덕분에 순조로울 겁니다."},
-        {"id": "go_bugak", "kind": "go", "place": "bugak", "bells": 100, "emotion": "neutral",
-         "ask": "북악 팔각정에서 바람을 읽어 보려 합니다. 같이 가 주시겠습니까.",
+        {"id": "go_namsan", "kind": "go", "place": "namsan", "bells": 100, "emotion": "neutral",
+         "ask": "남산타워 전망대에서 바람을 읽어 보려 합니다. 같이 가 주시겠습니까.",
          "thanks": "좋은 바람이었습니다. 같이 읽으니 더 정확했습니다. 이상입니다."}
       ],
       "later": "서두르지 않으셔도 됩니다. 이륙은 준비가 끝났을 때 합니다.",
       "none": "오늘 부탁드릴 것은 없습니다. 바람이 좋으니 산책하십시오.",
-      "gift": {"item": "lamp_floor", "emotion": "happy",
-               "line": "이 스탠드 조명, 제 비행 일지 쓸 때 켜는 것과 같습니다. 밤길을 밝혀 줄 겁니다. 김포 활주로 끝에도 들러 주십시오."}
+      "gift": {"item": "white_office_desk", "emotion": "happy",
+               "line": "이 사무용 책상, 제가 비행 일지 쓰는 것과 같습니다. 밤길 계획도 여기서 세우지요. 김포 활주로 끝에도 들러 주십시오."}
     },
     "fashion": {
       "requests": [
@@ -238,8 +238,8 @@
       ],
       "later": "…괜찮아. 좋은 빛은 기다려야 오니까.",
       "none": "오늘은 부탁할 거 없어… 거기 서 봐, 빛이 예쁘게 들어와냥.",
-      "gift": {"item": "sofa_mint", "emotion": "happy",
-               "line": "…이 민트 소파, 사진 공방 거랑 같은 거야. 거기 앉으면 빛이 예쁘게 들어와. 성수동 공방에도 놀러 와냥."}
+      "gift": {"item": "wood_full_mirror", "emotion": "happy",
+               "line": "…이 원목 전신거울, 사진 공방 거랑 같은 거야. 앞에 서면 빛이 예쁘게 들어와. 성수동 공방에도 놀러 와냥."}
     },
     "claw": {
       "requests": [
@@ -255,8 +255,8 @@
       ],
       "later": "아까 그 부탁? 괜찮아, 이론은 도망 안 가냥.",
       "none": "오늘은 부탁 없어! 대신 집게 각도 이론 들어 볼래냥?",
-      "gift": {"item": "table_round", "emotion": "happy",
-               "line": "이 동그란 탁자, 내 가게 공책 놓는 거랑 같은 거야. 무게중심 완벽해. 홍대 가게에도 놀러 와냥."}
+      "gift": {"item": "glass_terrarium", "emotion": "happy",
+               "line": "이 유리 테라리움, 내 가게 진열대 거랑 같은 거야. 무게중심 완벽해. 홍대 가게에도 놀러 와냥."}
     },
     "catchball": {
       "requests": [
@@ -272,8 +272,236 @@
       ],
       "later": "…천천히 해. 공도 늦게 떨어질 때가 있어.",
       "none": "오늘은 부탁 없어. 대신 공 한 번 받아 볼래?",
-      "gift": {"item": "chair_wood", "emotion": "happy",
-               "line": "…이 나무 의자, 더그아웃에 있는 거랑 같은 거야. 앉아서 공 튀는 소리 들어 봐. 고척 앞에도 놀러 와사슴."}
+      "gift": {"item": "log_armchair", "emotion": "happy",
+               "line": "…이 통나무 암체어, 더그아웃에 있는 거랑 같은 거야. 앉아서 공 튀는 소리 들어 봐. 고척 앞에도 놀러 와사슴."}
+    },
+    "seohyun": {
+      "requests": [
+        {
+          "id": "tell_woojoo",
+          "kind": "tell",
+          "target": "woojoo",
+          "bells": 80,
+          "emotion": "happy",
+          "ask": "강서 우주한테 오늘 새벽에 한강 가자고 전해 줄래? 내가 문자하면 맨날 자고 있더라.",
+          "thanks": "헐 전해 줬어? 우주가 뭐래, 온대? 고마워, 완전 작품 같은 친구야!"
+        },
+        {
+          "id": "deliver_strawberry",
+          "kind": "deliver",
+          "item": "CROP_STRAWBERRY",
+          "bells": 220,
+          "emotion": "happy",
+          "ask": "딸기 하나만 갖다줄 수 있어? 딸기 빨간색으로 새 그림 색 뽑아 보고 싶어서.",
+          "thanks": "헐 미쳤다, 이 빨강 완전 작품인데? 오늘 벽에 바로 써 볼게!"
+        },
+        {
+          "id": "go_ddp",
+          "kind": "go",
+          "place": "ddp",
+          "bells": 100,
+          "emotion": "happy",
+          "ask": "동대문디자인플라자 같이 가 줄래? 거기 곡선 보면 영감이 막 터지거든.",
+          "thanks": "덕분에 영감 충전 완료! 다음 벽 그림은 너한테 제일 먼저 보여 줄게."
+        }
+      ],
+      "later": "아까 그 부탁? 천천히 해도 돼, 난 어차피 밤에 살아.",
+      "none": "오늘은 부탁 없어! 대신 내 새 그림 구경하러 와.",
+      "gift": {
+        "item": "mushroom_stump",
+        "emotion": "happy",
+        "line": "이 버섯 의자, 작업실에서 내가 제일 아끼는 거랑 같은 거야. 너한테 주는 거야, 홍대 작업실에도 놀러 와!"
+      }
+    },
+    "yujin": {
+      "requests": [
+        {
+          "id": "tell_seoa",
+          "kind": "tell",
+          "target": "seoa",
+          "bells": 80,
+          "emotion": "neutral",
+          "ask": "여의도 서아 씨한테 이번 주말에 찻집에서 보자고 전해 줄래요? 요즘 많이 지쳐 보였거든요.",
+          "thanks": "전해 줬군요. 고마워요, 서아 씨가 잠깐이라도 숨 돌렸으면 좋겠어요."
+        },
+        {
+          "id": "deliver_lettuce",
+          "kind": "deliver",
+          "item": "CROP_LETTUCE",
+          "bells": 200,
+          "emotion": "happy",
+          "ask": "상추 하나만 가져다줄 수 있어요? 옛날 쌈밥 차림을 그대로 한번 해 보고 싶어서요.",
+          "thanks": "고마워요. 옛사람들도 이렇게 소박하게 먹었대요, 같이 맛봐요."
+        },
+        {
+          "id": "go_gyeongbok",
+          "kind": "go",
+          "place": "gyeongbok",
+          "bells": 100,
+          "emotion": "happy",
+          "ask": "경복궁 같이 걸어 줄래요? 해 질 녘 근정전 지붕 선을 꼭 보여 주고 싶어요.",
+          "thanks": "같이 걸어 줘서 고마워요. 그 지붕 선, 어쩐지 오래 기억날 것 같아요."
+        }
+      ],
+      "later": "아까 그 부탁은 천천히 해도 괜찮아요. 서두를 일 아니에요.",
+      "none": "오늘은 부탁할 게 없어요. 대신 차 한잔하고 가요.",
+      "gift": {
+        "item": "lily_flower_stand",
+        "emotion": "happy",
+        "line": "이 꽃 받침대, 한옥 마루에 둔 거랑 같은 거예요. 집에 두고 가끔 숨 돌려요. 북촌에도 놀러 와요."
+      }
+    },
+    "dohyun": {
+      "requests": [
+        {
+          "id": "tell_jinuk",
+          "kind": "tell",
+          "target": "jinuk",
+          "bells": 80,
+          "emotion": "happy",
+          "ask": "강남 진욱이한테 이번 주 트랙 기록 내가 깼다고 전해 줘. 얼굴 보는 게 꿀잼일 거야.",
+          "thanks": "전했어? 진욱이 표정 어땠어, 분했지? 고마워, 이건 내가 커피 쏜다."
+        },
+        {
+          "id": "play_kart",
+          "kind": "play",
+          "game": "kart",
+          "bells": 100,
+          "emotion": "happy",
+          "ask": "카트 한 판 붙자. 코너에서 풀악셀 밟는 각 보여 줄게.",
+          "thanks": "와, 너 코너 각 좋던데? 다음엔 진짜 서킷 가자, 같이 달려 줘서 고마워."
+        },
+        {
+          "id": "deliver_tomato",
+          "kind": "deliver",
+          "item": "CROP_TOMATO",
+          "bells": 210,
+          "emotion": "happy",
+          "ask": "토마토 하나만 갖다줄래? 가게 새 셔츠 색이 딱 토마토 빨강이라 옆에 두고 비교해 보려고.",
+          "thanks": "오, 이거 각인데? 셔츠랑 색이 똑같아. 고마워, 진열대 제일 앞에 둘게."
+        }
+      ],
+      "later": "아까 그 부탁? 급한 거 아니야, 천천히 해.",
+      "none": "오늘은 부탁 없어! 대신 새로 들어온 재킷 구경하고 가.",
+      "gift": {
+        "item": "oak_barrel",
+        "emotion": "happy",
+        "line": "이 나무통, 우리 가게 진열대 받침이랑 같은 거야. 너 집에 두면 각 나와. 성수 가게에도 놀러 와!"
+      }
+    },
+    "woojoo": {
+      "requests": [
+        {
+          "id": "tell_seohyun",
+          "kind": "tell",
+          "target": "seohyun",
+          "bells": 80,
+          "emotion": "happy",
+          "ask": "음… 홍대 서현이한테 오늘 별이 잘 보인다고 전해 줄래? 그럼 새벽에 한강으로 올 거야.",
+          "thanks": "전해 줬구나, 고마워. 오늘 밤엔 셋이서 별 봐도 좋겠다."
+        },
+        {
+          "id": "deliver_lettuce",
+          "kind": "deliver",
+          "item": "CROP_LETTUCE",
+          "bells": 200,
+          "emotion": "happy",
+          "ask": "상추 하나만 갖다줄 수 있어? 온실 식물이랑 잎 색을 나란히 비교해 보고 싶어서.",
+          "thanks": "고마워, 잎이 싱싱하다. 오늘 저녁엔 이걸로 한강에서 쌈 싸 먹어야지."
+        },
+        {
+          "id": "go_seoulforest",
+          "kind": "go",
+          "place": "seoulforest",
+          "bells": 110,
+          "emotion": "happy",
+          "ask": "서울숲 같이 걸을래? 나무 사이 바람이 한강이랑 또 달라.",
+          "thanks": "같이 와 줘서 고마워. 오늘 바람, 천천히 오래 기억할게."
+        }
+      ],
+      "later": "아까 그 부탁은 천천히 해도 돼. 강물도 천천히 흐르잖아.",
+      "none": "음… 오늘은 부탁 없어. 그냥 잠깐 같이 앉아 있자.",
+      "gift": {
+        "item": "log_armchair",
+        "emotion": "happy",
+        "line": "이 통나무 의자, 내가 강 볼 때 앉는 거랑 비슷한 거야. 집에서도 멍때리기 좋을 거야. 강서에도 놀러 와."
+      }
+    },
+    "seoa": {
+      "requests": [
+        {
+          "id": "tell_jinuk",
+          "kind": "tell",
+          "target": "jinuk",
+          "bells": 80,
+          "emotion": "neutral",
+          "ask": "강남 진욱 씨한테 오늘은 야근 말고 일찍 들어가라고 전해 주시겠습니까? 제 말은 안 들어서요.",
+          "thanks": "전달 확인했습니다. 감사합니다, 이번엔 좀 듣겠지요."
+        },
+        {
+          "id": "deliver_strawberry",
+          "kind": "deliver",
+          "item": "CROP_STRAWBERRY",
+          "bells": 220,
+          "emotion": "happy",
+          "ask": "딸기 하나만 부탁드려도 되겠습니까? 오후 세 시엔 당이 떨어져서 버틸 수가 없습니다.",
+          "thanks": "확인했습니다. 살았습니다, 진짜로요. 오늘 오후는 이걸로 버팁니다."
+        },
+        {
+          "id": "go_namsan_cafe",
+          "kind": "go",
+          "place": "namsan_cafe",
+          "bells": 110,
+          "emotion": "happy",
+          "ask": "남산 카페 같이 가 주시겠습니까? 회사 근처 말고 먼 데서 커피 마시고 싶어서요.",
+          "thanks": "덕분에 오늘은 사람답게 커피 마셨어요. 고마워요, 진심으로."
+        }
+      ],
+      "later": "아까 그 부탁은 마감 없습니다. 편하실 때 하십시오.",
+      "none": "오늘은 부탁 없습니다. 대신 커피 한 모금 하실래요?",
+      "gift": {
+        "item": "white_office_desk",
+        "emotion": "happy",
+        "line": "이 흰 책상, 제 회사 자리랑 같은 겁니다. 집에선 일 말고 좋아하는 거 하세요. 여의도에도 놀러 오세요."
+      }
+    },
+    "jinuk": {
+      "requests": [
+        {
+          "id": "tell_dohyun",
+          "kind": "tell",
+          "target": "dohyun",
+          "bells": 80,
+          "emotion": "happy",
+          "ask": "성수 도현이한테 이번 주 트랙 기록은 제가 다시 가져갈 거라고 전해 줄래요?",
+          "thanks": "전했군요, 고마워요. 이제 진짜 연습해야겠습니다."
+        },
+        {
+          "id": "deliver_tomato",
+          "kind": "deliver",
+          "item": "CROP_TOMATO",
+          "bells": 210,
+          "emotion": "happy",
+          "ask": "토마토 하나만 가져다줄 수 있어요? 운동 끝나고 먹을 간식으로 딱이에요.",
+          "thanks": "고마워요, 완벽한 운동 후 간식입니다. 이것도 루틴에 넣어야겠어요."
+        },
+        {
+          "id": "play_kart",
+          "kind": "play",
+          "game": "kart",
+          "bells": 100,
+          "emotion": "happy",
+          "ask": "카트 한 판 같이 달려 줄래요? 코너 공략법을 정리해 봤거든요.",
+          "thanks": "좋은 경기였어요. 같이 달려 줘서 고마워요, 다음엔 기록 비교해 봐요."
+        }
+      ],
+      "later": "아까 그 부탁은 천천히 해도 돼요. 무리하지 마요.",
+      "none": "오늘은 부탁 없어요. 대신 같이 스트레칭 한 번 해요.",
+      "gift": {
+        "item": "iron_wood_bench",
+        "emotion": "happy",
+        "line": "이 벤치, 제가 새벽에 달리고 쉬는 데 있는 거랑 같아요. 집에 두고 쉬는 루틴도 만들어요. 강남에도 놀러 와요."
+      }
     }
   }
 }

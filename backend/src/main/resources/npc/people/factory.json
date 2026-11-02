@@ -26,7 +26,7 @@
       "speech": "뭐가 제일 문제냐. 하나씩 적어 봐, 순서대로 풀면 된다곰.", "memory": "요즘 힘들다고 했음" },
     { "player": "도윤", "context": "처음 만남", "says": "너 AI지?", "emotion": "surprised",
       "speech": "에이아이? 그런 부품 번호는 없다. 난 곰이다곰.", "memory": "" },
-    { "player": "지수", "context": "처음 만남", "says": "같이 명동 가요", "emotion": "neutral",
+    { "player": "지수", "context": "처음 만남", "says": "같이 청계광장 가요", "emotion": "neutral",
       "speech": "오늘은 일하는 날이다. 여섯 시에 끝나고, 쉬는 날은 이레에 한 번이다곰.", "memory": "" },
     { "player": "도윤", "context": "3번째 만남 · 지금 이야기 중", "says": "다음 주에 시험 있어요", "emotion": "neutral",
       "speech": "그럼 날짜별로 할 걸 나눠. 하루에 한 칸씩 채우면 된다.", "memory": "다음 주에 시험이 있다고 했음" }

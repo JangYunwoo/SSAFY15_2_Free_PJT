@@ -20,7 +20,19 @@ export function expireSession() { invalidateSession(); expired?.(); }
 export const newKey = () => randomId(); // IP 로 접속한 http 에서도 됨 (secureCrypto)
 const AUTH_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/csrf', '/me'];
 const needsCsrf = (method, path) => !['GET', 'HEAD'].includes(method)
-  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|fishing(?:\/|$)|survival(?:\/|$)|soccer(?:\/|$)|duckboat(?:\/|$)|racing\/|games\/|reports(?:\?|$)|me\/nickname(?:\?|$)|me\/onboarding(?:\/|$)|me\/main-story(?:\/|$)|me\/place-discoveries(?:\/|$)|me\/learning(?:\/|$)|me\/design-applications(?:\/|$)|admin\/|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/(?:build|home-placement)(?:\/|$)|home-sites\/purchase(?:\/|$))/.test(path);
+  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|fishing(?:\/|$)|survival(?:\/|$)|soccer(?:\/|$)|duckboat(?:\/|$)|racing\/|games\/|reports(?:\?|$)|me\/nickname(?:\?|$)|me\/onboarding(?:\/|$)|me\/main-story(?:\/|$)|me\/place-discoveries(?:\/|$)|me\/learning(?:\/|$)|me\/design-applications(?:\/|$)|admin\/|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/(?:build|home-placement)(?:\/|$)|me\/spaces\/[^/]+\/(?:wallpaper|floor)(?:\/|$)|home-sites\/purchase(?:\/|$)|home-sites\/[^/]+\/guestbook(?:\/|$))/.test(path);
+
+// 서버 오류 코드 → 화면 안내 (서버 메시지보다 우선). SERVER_ROOMS_FULL: 서버(arena · racing) 합계 방 한도 (1번 추가할 일 1)
+export const FRIENDLY = Object.freeze({ SERVER_ROOMS_FULL: '지금 방이 꽉 찼어요. 잠시 뒤 다시 시도해 주세요' });
+
+export const FEATURE_DISABLED_EVENT = 'seoulisland:feature-disabled';
+export function featureDisabledMessage(data) {
+  return data?.details?.message || data?.message || '지금은 잠시 쓸 수 없는 기능이에요.';
+}
+function announceFeatureDisabled(data) {
+  if (typeof CustomEvent === 'undefined') return;
+  globalThis.dispatchEvent?.(new CustomEvent(FEATURE_DISABLED_EVENT, { detail: { code: data?.details?.code || null, message: featureDisabledMessage(data) } }));
+}
 
 async function request(method, path, body, key, timeout, token, options = {}) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeout);
@@ -36,7 +48,12 @@ async function request(method, path, body, key, timeout, token, options = {}) {
     try { data = text ? JSON.parse(text) : null; }
     catch { if (res.ok) throw new V1Error(0, 'INVALID_RESPONSE', '서버가 올바른 응답을 보내지 않았어요. 다시 연결해 주세요.'); }
     if (res.status === 503 && data?.code === 'MAINTENANCE') globalThis.dispatchEvent?.(new Event('seoulisland:maintenance'));
-    if (!res.ok) throw new V1Error(res.status, data?.code || (res.status >= 500 ? 'NETWORK' : 'ERROR'), data?.message || `서버 오류 (${res.status})`, data?.details);
+    // 운영자가 기능 스위치로 막음 (9번 2-d): 서버 안내문을 그대로 토스트로 (ServerStatus 가 받음). 오류 메시지도 같은 문구
+    if (res.status === 503 && data?.code === 'FEATURE_DISABLED') announceFeatureDisabled(data);
+    if (!res.ok) {
+      const code = data?.code || (res.status >= 500 ? 'NETWORK' : 'ERROR');
+      throw new V1Error(res.status, code, FRIENDLY[code] || data?.message || `서버 오류 (${res.status})`, data?.details);
+    }
     return options.withHeaders ? { data, etag: res.headers.get('ETag') } : data;
   } catch (e) {
     if (e instanceof V1Error) throw e;

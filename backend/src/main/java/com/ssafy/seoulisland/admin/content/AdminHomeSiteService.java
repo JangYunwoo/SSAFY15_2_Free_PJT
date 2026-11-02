@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.content;
 
+import com.ssafy.seoulisland.admin.AdminReason;
 import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.island.IslandBroadcast;
 import com.ssafy.seoulisland.mail.MailService;
@@ -137,8 +138,6 @@ public class AdminHomeSiteService {
     }
 
     private static String reason(String raw) {
-        String reason = raw == null ? "" : raw.strip();
-        if (reason.isEmpty() || reason.length() > 500) throw new ApiProblem(400, "INVALID_REQUEST", "사유(500자 이내)를 넣어 주세요.");
-        return reason;
+        return AdminReason.require(raw);
     }
 }

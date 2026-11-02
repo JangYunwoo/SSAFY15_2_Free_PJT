@@ -263,7 +263,7 @@ class RacingSeasonApiTest {
                     VALUES (?, ?, ?, ?, ?, 'silver', 'kart-red', 'default', '{}'::jsonb, ?, 3, 0, false, 1, 130, ?, '[]'::jsonb, '{}'::jsonb, now())
                     """).params(UUID.randomUUID(), w.id(), UUID.randomUUID(), "d-" + UUID.randomUUID(), "0".repeat(64), map, new BigDecimal((String) p[1])).update();
         }
-        // 오늘 이미 게임 보상 2800 받음 → 500 중 200 만
+        // 오늘 이미 게임 보상 2800 받음 → 서킷 킹 500 은 시즌 보상(SEASON_REWARD, 13번 10장 #3)이라 하루 한도에 안 잘림
         long before = db.sql("SELECT coin_balance FROM players WHERE id=?").param(fast.id()).query(Long.class).single();
         db.sql("INSERT INTO coin_transactions(player_id, amount, balance_after, reason_type) VALUES (?, 2800, ?, 'GAME_REWARD')").params(fast.id(), before).update();
         Instant now = Instant.now();
@@ -273,8 +273,10 @@ class RacingSeasonApiTest {
         Res mine = send("GET", "/api/v1/racing/rewards", null, fast, null);
         JsonNode item = mine.body().path("items").get(0);
         assertThat(item.path("code").asString()).isEqualTo("daily:silver:" + day);
-        assertThat(item.path("coins").asLong()).isEqualTo(200);
-        assertThat(db.sql("SELECT coin_balance FROM players WHERE id=?").param(fast.id()).query(Long.class).single()).isEqualTo(before + 200);
+        assertThat(item.path("coins").asLong()).isEqualTo(500);
+        assertThat(db.sql("SELECT coin_balance FROM players WHERE id=?").param(fast.id()).query(Long.class).single()).isEqualTo(before + 500);
+        assertThat(db.sql("SELECT COALESCE(SUM(amount),0) FROM coin_transactions WHERE player_id=? AND reason_type='SEASON_REWARD'").param(fast.id()).query(Long.class).single())
+                .isEqualTo(500);
         assertThat(codes(slow)).isEmpty();
     }
 }

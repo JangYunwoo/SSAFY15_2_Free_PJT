@@ -1,3 +1,4 @@
+import {ConstructionSoloSession,needsLegacyConstructionWorkshop} from './constructionSoloSession.js';
 // ============================================================
 //  동글스울 게임 엔진 (three.js)
 //  React(<GameView>)가 캔버스를 만들고 createEngine()을 부름.
@@ -16,10 +17,10 @@ import {renderMinigameScene} from './minigameRendering.js';
 import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
 import { sfx } from './sfx.js';
 import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
-import { Tour } from './tour.js';
+import { Tour, VIEW as TOUR_VIEW } from './tour.js';
 import { U, WORLD_CURVE, basic } from './toon.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
-import { ui, toast } from './ui.js';
+import { ui, toast, mailPopup } from './ui.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
 import { openAuthShortcut } from './authShortcut.js';
 import { logoutFromWorld } from './logoutFromWorld.js';
@@ -28,7 +29,7 @@ import { Save } from './save.js';
 import { buildRailway } from './railway.js';
 import { buildResidences } from './residenceBuildings.js';
 import { PlacedHomes } from './placedHomes.js';
-import { HOME_RULES, HOME_SPOT_REASONS } from './homeSites.js';
+import { HOME_RULES, HOME_SPOT_REASONS, homeLevel } from './homeSites.js';
 import { ResidenceInterior } from './residenceInterior.js';
 import { RESIDENCE_BY_CODE, residenceType, residenceUnits, elevatorFloors } from '../data/residences.js';
 import { Interior, SHOP_INFO, freeArea } from './interior.js';
@@ -37,13 +38,16 @@ import { CasinoInterior } from './casinoInterior.js';
 import { MakeStage } from './stage.js';
 import { signTexture, FONT } from './textures.js';
 import { toonMat } from './toon.js';
-import { ITEMS } from '../data/catalog.js';
+import { ITEMS, itemsOf } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
 import { wrapTs } from './netWire.js';
 import { RideAlong, friendCarNear, dropSpot, rideCamYaw, passengerSeat, SEAT_Y } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { PERSON_CLEAR, pickStandSpot, seatAway, slideStep } from './seatStand.js';
+import { applyLie, lieTransform } from './lieSeat.js';
+import { inClubZone } from './gangwonClub.js';
+import { POOL_MESSAGE } from './gangwonPool.js';
 import { CoopSites } from './coop.js';
 import { CoopWorkshop } from './coopWorkshop.js';
 import { FarmField } from './farm.js';
@@ -53,32 +57,50 @@ import { MulticampusInterior } from './multicampusInterior.js';
 import { towerElevatorFloors } from './farmTowerLayout.js';
 import { farmApi } from '../api/farmApi.js';
 import { onFarmIsland, FARM_SHOP_DOOR, FARM_TOWER_DOOR } from './farmIsland.js';
+import { planIslandRoute, arrivalPier, islandRouteNote } from './islandRoute.js';
 import { Others } from './others.js';
+import { EMOTES, emoteNow } from './emotes.js';
+import { modePlace, RACING_PLACE } from './islandPresence.js';
 import { npcTalkLabel } from './npcTalkLabel.js';
 import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { ownedPropertyMapPlaces, mapPlacesWithOwnedHomes, drawOwnedPropertyMapMarkers } from './ownedPropertyMap.js';
 import {navigationControls,stopAutoOnEscape,setTutorialInputBlock} from './navigationControls.js';
-import { createNavigator, nearestWalkable, routeProgress, reachedDestination, walkingStep, pickMapPlace, routeTo } from './navigation.js';
-import { buildDriveRoute, createCarNavigator, driveSeconds, routeOn, CAR_NAV } from './carNavigation.js';
+import { createNavigator, nearestWalkable, routeProgress, walkingStep, pickMapPlace, routeTo, clearSegment } from './navigation.js';
+import { createGuideCost } from './guideCost.js';
+import { BORI_STATION, HONGDAE_WALK_TARGET, inHongdae, insideHongdaeSpot, nearestStation, nextHongdaeSpot } from './hongdaeTour.js';
+import { nearDecorProp } from './collision.js';
+import { guideArrowLook, guideArriveRadius, insideGuideCircle, trimPathToCircle } from './guideStyle.js';
+import { buildDriveRoute, createCarNavigator, driveSeconds, routeOn, CAR_NAV, CAR_GUIDE_ARROWS } from './carNavigation.js';
 import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
 import { call, onSessionExpired, invalidateSession, sessionVersion, newKey } from '../api/v1.js';
-import { casinoApi } from '../api/casinoApi.js';
+import { casinoSlotApi } from '../api/casinoSlotApi.js';
+import { createCasinoSlotSession, slotPendingStorage } from './casinoSlotSession.js';
 import { gaEvent } from '../lib/ga.js';
 import { rouletteApi } from '../api/rouletteApi.js';
+import { rouletteWheelApi } from '../api/rouletteWheelApi.js';
+import { createRouletteWheelSession } from './rouletteWheelSession.js';
 import { interactionProximity } from './interactionZone.js';
-import { nearestSeaFishingShore, seaFishingSpot } from './seaFishingShore.js';
-import { WorldSeaFishing, fishingTurnInput } from './worldSeaFishing.js';
+import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
+import { BOAT_LABEL, boatFishingSpot } from './boatFishing.js';
+import { WorldSeaFishing, fishingTurnInput, fishingKeyEAction } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
-import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRow, npcHint, statusStale, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, AI_NOTICE, firstAiNotice, hasOffer, pressOffer } from './llmNpc.js';
+import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, BORI, EMOTION_ICON, npcRow, npcHint, statusStale, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, AI_NOTICE, firstAiNotice, hasOffer, pressOffer } from './llmNpc.js';
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
-import { walkingChallengeTarget } from './walkingChallenge.js';
+import { storyApi } from '../api/storyApi.js';
+import { passportMapMarks, passportGuideLocked } from './passportMarks.js';
+import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapPath, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from './gyeongbokLap.js';
+import { storyProfile } from './storyReunion.js';
+import { createLicenseTestRun } from './licenseTestRun.js';
+import { walkingChallengeTarget, insideWalkingCheckpoint, WALKING_CHALLENGE_ROUTE } from './walkingChallenge.js';
+const LICENSE_RENTAL_COLOR = '#ffd21f'; // 1101 #11: 시험장 노란 연습차
+import { RUBBER_DUCK_SPOT, insideRubberDuckSpot, rubberDuckStep } from './rubberDuckSpot.js';
 import { playedGames, pickStoryMinigame, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
 import { gameApi } from '../api/gameApi.js';
 import { retryJob as retryGenerationJob } from '../api/generationApi.js';
@@ -88,13 +110,16 @@ import { NOTEBOOK_KEY } from './npcNotebook.js';
 import { NpcMutter } from './npcMutter.js';
 import { Tutorial } from './tutorial.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
+import { adoptVoices, speakingVoice } from './npcVoiceProfile.js';
 import { npcApi } from '../api/npcApi.js';
 import { gameProgressApi } from '../api/gameProgressApi.js';
-import { progressLines, xpGameId } from './gameProgress.js';
+import { gameSeasonApi } from '../api/gameSeasonApi.js';
+import { progressLines, seasonLine, soccerMatchSeasonLine, xpGameId } from './gameProgress.js';
+import { createProgressWatch } from './progressWatch.js';
 import { NpcPlay, PLAYABLE } from './npcPlay.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels, DEFAULT_BODY_COLOR } from './myVehicle.js';
-import { equipChassis } from './vehicleChassis.js';
+import { chassisOf, equipChassis } from './vehicleChassis.js';
 import { preloadRealCars } from './realCars.js';
 import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
 import { disposeModel } from '../vehicle/drawing3d/generate.js';
@@ -111,17 +136,22 @@ import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
 import { saveJob } from '../api/generationApi.js';
 import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
-import { ACTOR, PERSON, HX, HZ, WORLD_SCALE, LANDMARKS, T as TILE } from './seoulMap.js';
+import { ACTOR, PERSON, HX, HZ, WORLD_SCALE, LANDMARKS, T as TILE, onGangwonIsland } from './seoulMap.js';
 import { nearestLand, landChecker } from './guideLand.js';
-import { boatLegFor, boardMessage, boatGuideHud } from './boatGuide.js';
+import { boatLegFor, boardMessage, boatGuideHud, boatGuideTarget } from './boatGuide.js';
+import { buildBoatRoute, createBoatRouteGuide, BOAT_ROUTE_Y } from './boatRoute.js';
 import { buildPropertyBuildings } from './propertyBuildings.js';
 import { Housing } from './housing.js';
-import { Lottery } from './lottery.js';
+import { FurnitureTryRoom } from './furnitureTryRoom.js';
+import { Lottery, unclaimedText } from './lottery.js';
 import { Loans } from './loans.js';
 import { walletApi } from '../api/walletApi.js';
 import { socialApi } from '../api/socialApi.js';
 import { mailApi } from '../api/mailApi.js';
 import { noticeApi } from '../api/noticeApi.js';
+import { tutorialApi } from '../api/tutorialApi.js';
+import { TutorialDirector, ARRIVAL_SHOTS, TOUR_SHOTS, TALK_GOAL } from './firstTutorial.js';
+import { advanceDialogChars, shouldPlayDialogTick } from './dialogTyping.js';
 import { mergeNotices, noticeText, NOTICE_MS } from './gameNotices.js';
 import { trackDriveStarted } from '../api/analyticsApi.js';
 import { voiceApi } from '../api/voiceApi.js';
@@ -129,22 +159,37 @@ import { JUA_TEXT, FALLBACK_TEXT } from '../data/gameGlyphs.js';
 import { VoiceChat } from './voice.js';
 import { PTT_KEY } from './voiceRules.js';
 import { WALK_SPEED, TRAVEL_WALK_SPEED, automaticWalkSpeed, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
+import { COFFEE_PRICE, drinkCoffee, coffeeSpeed, coffeeSecondsLeft } from './coffeeBuff.js';
 import { walkSlopeFactor } from './terrainHeight.js';
 import { upscaleMinimap } from './minimapUpscale.js';
-import { layoutMinimapLabels } from './minimapLabels.js';
+import { layoutMinimapLabels, nudgeOffRoads } from './minimapLabels.js';
 import { npcMapDots, npcMapPlaces, npcPlaceId } from './mapNpcs.js';
 import { stickKeys } from './joystick.js';
 import { PeopleToasts } from './peopleToasts.js';
+// 걸어서 못 건너는 섬 (id = 그 섬 선착장 id) · 섬 ↔ 본토 길 안내는 선착장 · 수상택시를 거친다 (islandRoute.js)
+const NODEUL_SITE = LANDMARKS.find((l) => l.id === 'nodeul');
+const GUIDE_ISLANDS = [
+  { id: 'farm', contains: onFarmIsland },
+  { id: 'gangwon', contains: onGangwonIsland },
+  ...(NODEUL_SITE ? [{ id: 'nodeul', contains: (x, z) => ((x - NODEUL_SITE.x) / NODEUL_SITE.hw) ** 2 + ((z - NODEUL_SITE.z) / NODEUL_SITE.hd) ** 2 <= 1 }] : []),
+];
 
 export { WALK_SPEED } from './movementSpeed.js';
 const CAB_MIN_FARE = 5;
 const MM_FPS = 20;        // 작은 지도 다시 그리기 (초당)
 const SHADOW_EVERY = 2;   // 섬의 해 그림자 갱신 간격 (프레임)
+const SHADOW_TRAIN_R = 45; // 지하철 차량이 그림자 상자 가운데에서 이 안이면 매 프레임 갱신 (상자 반 변 30 + 차량 길이)
 const MARKET_LOGIN = '창작 거래소는 로그인한 주민만 둘러보고 사고팔 수 있어요';
 const CAR_DESIGN = 'car.design'; // 그려서 가진 차(거래소 디자인 버전 id)로 탈 때 · 서버 프로필 설정에 둠
 const GUEST_NOTE = ' (손님 기록은 저장되지 않아요. 로그인하면 서버에 저장돼요)';
 const cabFare = (d) => Math.max(CAB_MIN_FARE, Math.ceil(d / TRAVEL_WALK_SPEED));
 const coarsePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; // 터치 화면
+// 지도 위 다섯 꼭지 별 경로 (미니게임 표시): 바깥 반지름 R · 안쪽 r · 꼭지 하나가 위로
+function starPath(ctx, x, y, R, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? r : R; ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
+  ctx.closePath();
+}
 
 export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const save = new Save();
@@ -221,11 +266,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       && mainStory.snapshot.status === 'ACTIVE'));
   const npcMutter = new NpcMutter({
     load: () => npcApi.lines(), say: (code, text) => { const n = llmNpcs.get(code)?.npc; if (n) others.npcSay(code, text, () => ({ x: n.x, y: 0, z: n.z })); },
+    // 주민끼리 대화 (4번 작업 6단계): 6인방(목소리 프로필이 있는 주민)만 브라우저 목소리로 읽음 · 목소리 끔 · 대화창 열림이면 말풍선만
+    speak: (code, text) => {
+      const def = llmNpcs.get(code)?.def;
+      if (!def?.voice || !voiceOn() || dialog) return;
+      meetSpeaker.browserSay(text, npcVoiceOf(def));
+    },
     bonds: () => (npcMember() ? npcApi.bonds() : null), name: () => (npcMember() ? S.name || '' : ''), // 친구 이상이면 지나가며 내 이름을 부름 (설계 9장)
   });
   const spotCache = new Map();
   const npcLife = new NpcLife({
-    load: (day) => npcApi.plan(day), spot: (id) => lifeSpot(world, id, spotCache, npcLife.spots), canWalk: (x, z) => world.canWalk(x, z), route: routeTo,
+    load: (day) => npcApi.plan(day), spot: (id) => lifeSpot(world, id, spotCache, npcLife.spots), canWalk: (x, z) => world.canWalkUnder(x, z), route: routeTo,
     speed: NPC_WALK_SPEED, now: serverNow, ready: () => !world.placing,
     onHolds: (holds) => { for (const [code, until] of Object.entries(holds)) if (!personalStoryNpc(code)) llmNpcs.get(code)?.npc.walker.hold((until - serverNow()) / 1000); }, // 늦게 들어온 화면: 지금 대화로 멈춰 있는 주민
     // 늦게 들어온 화면: 지금 누군가와 같이 다니는 주민 (S6) → 원격 주민으로, 마지막 자세에 세움 (내가 모는 중이면 그대로)
@@ -238,10 +289,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
     },
     onLines: (v) => npcMutter.setVersion(v),
-    onPeople: (people) => adoptResidents(people), // 8단계: 주민 목록에 있는 미니 놀이 주인 → 걸어 다니는 주민
+    onPeople: (people) => { adoptVoices(LLM_NPCS, people); adoptResidents(people); }, // 8단계: 주민 목록에 있는 미니 놀이 주인 → 걸어 다니는 주민 · 6단계: 6인방 목소리 프로필
   });
   const llmNpcs = buildLlmNpcs(world, { whereIs: npcWhereIs, life: (code) => npcLife.pose(code) });
   const npcTalks = Object.fromEntries(LLM_NPCS.map((def) => [def.code, new NpcTalk(def, { member: npcMember, onBond: (code, stage) => npcMutter.setBond(code, stage) })]));
+  // 보리는 시장 청과상과 농장섬 농부가 같은 사람이다. 고정 NPC 두 몸은 유지하고 대화 회로만 하나를 공유한다.
+  npcTalks.bori = new NpcTalk(BORI, { member: npcMember, onBond: (code, stage) => npcMutter.setBond(code, stage) });
   // 주민 늘리기 (설계 8단계): 서버 주민 목록(계획표의 people, people/{code}.json)에 있는 미니 놀이 주인은 걸어 다니는 주민이 되고
   //  입구 말 걸기 창에 [이야기하기] 가 붙는다 — 주민 목록은 서버 데이터라 주민을 늘려도 여기는 그대로
   function adoptResidents(people) {
@@ -293,11 +346,36 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function clearNpcLooks() { for (const code of npcLookBook.clear()) applyNpcLook(code); }
   // 말로 대화 (🎤 녹음 → 글 → 대답 → 목소리). 마이크는 🎤 를 누를 때만 열림
-  const npcMic = new NpcMic({ onTimeout: () => api.npcMic() }), npcSpeaker = new NpcSpeaker();
+  const npcMic = new NpcMic({ onTimeout: () => api.npcMic() }), npcSpeaker = new NpcSpeaker(), meetSpeaker = new NpcSpeaker();
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 냥 잔액
   await realCars;
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
   const localCarFrame = { x: 0, z: 0, h: 0, y: 0, body: null, tpl: null }; // 동승자 렌더에 매 프레임 재사용
+  // 🚦 운전면허 장내기능시험 (licenseTestRun.js): 출발선에 내 차를 세워 태우는 것만 여기서
+  const licenseRun = createLicenseTestRun({ world, car, mainStory, ui, toast, sfx,
+    member: () => save.member && save.authenticated, playerPos: () => player.position,
+    navigateTo: (place) => mode === 'world' && startNavigationTo(place).ok,
+    placeCar(x, z, h) {
+      if (mode !== 'world' || dialog || tour || trainRide || seaFishing.active || taxi.riding || ride.riding || !car.fits(x, z, h)) return false;
+      stopNavigation();
+      // 1101 #11: 시험은 시험장 노란 연습차를 빌려서 본다 (내 차가 아님 · 끝나면 내 차로 되돌림)
+      useLicenseRentalCar();
+      if (car.driving) { car.place(x, z, h); car.enter(); } else { car.call(x, z, h, world.groundY(x, z)); enterCar(); }
+      cam.yaw = h + Math.PI; return true;
+    },
+    returnCar() { returnLicenseRentalCar(); } });
+  let licenseRental = false;
+  function useLicenseRentalCar() {
+    if (licenseRental) return;
+    licenseRental = true;
+    equipChassis(car, { bodyClass: 'KEI', grade: 'COMMON', color: LICENSE_RENTAL_COLOR, physics: { ...DEFAULT_TEMPLATE.physics } });
+    toast('🚕 시험장 노란 연습차를 빌렸어요. 시험이 끝나면 반납돼요');
+  }
+  function returnLicenseRentalCar() {
+    if (!licenseRental) return;
+    licenseRental = false;
+    void equipMyCar().catch(() => useLocalChassis());
+  }
   const housing = new Housing(); // MVP 5 회원 집 (분양·입장·가구 배치는 서버 기준)
   let propertyRefresh = 0;
   let ownedMapHomes=[];
@@ -368,7 +446,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   void refreshPropertyBuildings();
   void refreshHomeSites();
   market.refresh(save.member && save.authenticated ? { key: `p${S.playerId}` } : null);
-  // 해 본 미니게임 (지도 🎮 흐리게 · 메인 스토리 미니게임 추천)
+  // 해 본 미니게임 (지도 별 흐리게 · 메인 스토리 미니게임 추천)
   const loadPlayedGames = () => playedGames.load(save.member && save.authenticated ? save.playerId : null, () => gameApi.played());
   void loadPlayedGames();
 
@@ -389,23 +467,87 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const keys = new Set();
   let gameMinutes = 7 * 60;
   let dialog = null, subway = null, cab = null, tour = null;
+  // 🎬 신규 가입자 첫 튜토리얼 (firstTutorial.js): { dir, phase: 'cutscene'|'talk', step, replay, back, confirm, it, clock } · 지도 별 강조 시각
+  let firstTut = null, mapStarPulse = 0;
   let nearest = null, goal = null, stepT = 0, hint = true, nearKind = null;
   let stick = null; // 모바일 조이스틱 { x: 오른쪽, y: 앞 } (길이 0~1) · 손을 떼면 null
-  let casinoPending = null;
-  const seaFishing = new WorldSeaFishing(world.scene, floaters, async (fish) => {
-    const caught = save.member ? await fishingApi.claim(fish.castId) : fish;
+  let casinoSlot = null, casinoSlotOwner = null, casinoSlotSound = null;
+  function closeSlotSession() {
+    casinoSlot?.close();
+    casinoSlotSound?.stop();
+    casinoSlotSound = null;
+  }
+  function currentSlotSession() {
+    const identity = `${save.playerId}:${sessionVersion()}`;
+    if (casinoSlot && casinoSlotOwner === identity) return casinoSlot;
+    closeSlotSession();
+    casinoSlotOwner = identity;
+    const session = createCasinoSlotSession({ client: casinoSlotApi, newKey,
+      owner: () => `${save.playerId}:${sessionVersion()}`, pending: slotPendingStorage(save.playerId),
+      onState(state) {
+        if (casinoSlot !== session || ui.get().casino?.kind !== 'slot') return;
+        ui.set({ casino: state });
+        if (state.phase === 'ERROR') { casinoSlotSound?.stop(); casinoSlotSound = null; }
+      },
+      onReveal(result) {
+        if (casinoSlot !== session || ui.get().casino?.kind !== 'slot') return;
+        casinoSlotSound?.stop(); casinoSlotSound = null;
+        result.payout > 0 ? sfx.gold() : sfx.miss();
+        toast(`${result.payout.toLocaleString()}칩 지급 · 순이익 ${result.payout - result.wager > 0 ? '+' : ''}${(result.payout - result.wager).toLocaleString()}칩`);
+        void mainStory.refresh().catch(() => {});
+      },
+    });
+    casinoSlot = session;
+    return session;
+  }
+  const seaFishing = new WorldSeaFishing(world.scene, floaters, async (fish, hook) => {
+    const caught = save.member ? await fishingApi.claim(fish.castId, hook) : fish; // hook: "!" 연타 결과 (서버가 다시 검증)
     const dex = (S.dex ||= {});
     dex[caught.name] = Math.max(dex[caught.name] || 0, caught.lengthCm);
     save.persist();
     mainStory.noteFishCaught(); // 메인 스토리 낚시 단계: 잡은 뒤에는 노량진 판매 안내로
     return caught;
-  }, () => {
+  }, (spot) => {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
-    return save.member ? fishingApi.cast() : pickGuestSeaFish();
-  }, world.map);
+    return save.member ? fishingApi.cast(spot ? { x: spot.x, z: spot.z, water: spot.water || 'sea' } : null) : pickGuestSeaFish();
+  }, world.map, () => world.piers);
   let seaFishingView = null;
+  let boatTrip = null; // 배낚시 출항권 (서버 GET /fishing/boat), 수상택시를 탈 때 · 출항권을 산 뒤 새로
+  function refreshBoatTrip() {
+    if (!save.member || !save.authenticated) { boatTrip = null; return; }
+    fishingApi.boat().then((r) => { boatTrip = r?.enabled ? r.trip : null; }).catch(() => {});
+  }
   let sentFishingPhase = 'off', sentFishingAt = 0;
   let roulettePoll = null, rouletteToken = 0, rouletteRequest = 0, roulettePollBusy = false, rouletteUnrevealedSpin = null;
+  let floorRoulette = null, floorRouletteRoom = null, floorRouletteStop = Promise.resolve();
+  function stopFloorRoulette() {
+    if (floorRoulette) floorRouletteStop = floorRoulette.stop();
+    floorRoulette = null;
+    floorRouletteRoom?.standRoulette();
+    floorRouletteRoom = null;
+  }
+  async function startFloorRoulette(room) {
+    stopFloorRoulette();
+    await floorRouletteStop;
+    if (mode !== 'interior' || interior !== room) return;
+    if (!save.member || !save.authenticated) return;
+    floorRouletteRoom = room;
+    floorRoulette = createRouletteWheelSession({ client: rouletteWheelApi,
+      onState(snapshot) {
+        if (floorRouletteRoom !== room) return;
+        room.setRouletteState(snapshot);
+        const panel = ui.get().casino;
+        if (panel?.floor || !panel && snapshot.mySeatNo != null) ui.set({ casino: { ...snapshot, kind: 'roulette', floor: true,
+          busy: panel?.busy ?? false, error: null } });
+      },
+      onError(error) {
+        const panel = ui.get().casino;
+        if (floorRouletteRoom === room && panel?.floor)
+          ui.set({ casino: { ...panel, error: error.message || '룰렛 연결을 다시 확인하고 있어요.' } });
+      },
+    });
+    floorRoulette.start();
+  }
   function stopRoulette() {
     const current = ui.get().casino;
     if (current?.kind === 'roulette' && Number.isFinite(current.coinBalance)) save.setCoins(current.coinBalance);
@@ -454,17 +596,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }, 1000);
   }
   let navigation = null, navigationDots = null, navigationTick = 0;
+  let walkAfterCar = null; // 차로 못 가는 목적지: 도로 끝에서 내리면 걸어서 이어 갈 곳 (1101 #14)
   // 수상택시 위 길 안내 (boatGuide.js): { pier, final, told } · boatPending: 선착장까지 걷는 안내 뒤 배로 갈 섬 선착장 { pier, final, at }
   let boatGuide = null, boatPending = null;
   let makeLook = { ...S.look };
   let interior = null, shopDoor = null; // 가게 안 장면 · 들어온 문
   let workshop = null;
+  let constructionSolo=null;
   refreshResidenceLabels = () => interior?.refreshLabels?.();
   let residence = null; // 들어와 있는 주거 건물 { b, floor, unit } (로비·복도·세대 안 · 나오면 null)
   let farmTower = null; // 들어와 있는 농장 빌딩 { floor, floors } (나오면 null)
   const marketAppearance = new MarketAppearance(() => ({ car, avatar, interior, owner: save.member && save.authenticated ? save.playerId : null }));
   let motion = { moving: false, run: false, air: false }; // 다른 주민에게 보낼 내 동작
-  let waveUntil = 0, clockLocked = false;
+  let myEmote = null, clockLocked = false; // myEmote: 내 감정 표현 { id, at } (emotes.js · 몸 동작은 서 있을 때만)
+  let coffeeUntil = 0, coffeeShown = 0; // 남산 카페 커피 각성 (coffeeBuff.js): 끝나는 때 · 배지에 보인 남은 초
+  let devDoze = false; // 개발 서버 전용: F8 로 내 캐릭터를 자리 비움 졸기로 (내 화면에서만 · 서버에 안 보냄)
   // 시작 화면: 섬 위를 천천히 도는 카메라 (소개 장면마다 다른 곳으로 날아감)
   //  a: 카메라가 서는 방향 (0 = 남쪽에서 북쪽을 봄, π = 북쪽에서 남쪽을 봄) · 그 둘레로 살짝 흔들림
   const shot = { x: 0, z: 0, r: 22, h: 13, ly: 1, a: 0 };
@@ -480,16 +626,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let sharedVehicle = null; // 다른 주민에게 보여 줄 내 AI 차 id (그린 차·기본 차면 null) · 서버가 다시 확인함
   const peopleToasts = new PeopleToasts(toast); // 입장 · 퇴장 알림: 3초 안에 여럿이면 "○○님 외 N명" (S1, 설계 A-4)
   const net = new IslandNet({
-    hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose(), vehicle: sharedVehicle }),
+    // ride: 끊기기 전에 동승 · 운전 중 동승자가 있었음 → 새 서버가 "서버가 바뀌어 동승이 끝남" 수를 셈 (14번 T8 지표만)
+    hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose(), vehicle: sharedVehicle, ride: rideHint() }),
     pose: () => (mode === 'make' ? null : myPose()),
     on: {
-      welcome: (m) => {
+      welcome: (m, moved) => {
         others.welcome(m, S.name);
+        // 🚗 동승: 서버가 가진 내 동승 상태로 맞춤 (끊긴 동안 확인 대기였으면 같은 차 · 같은 좌석으로 다시, 없으면 그때 내림 — 14번 T3)
+        if (m.ride) others.seats(m.ride);
+        rideChanged(ride.restore(m.ride, m.you, (id) => others.list.get(id)?.name || '친구', { moved }));
         void refreshHomeSites(); // 끊긴 동안 지어지거나 팔린 집
         world.railway?.resync(); // 트램을 기다리거나 타고 있었으면 (새) 서버에 다시 알림
         coop.resume(); // 새로고침 · 재접속: 참여 중인 공사가 있으면 다시 보여 줌
         refreshSocial();
         void refreshNotices(); // 📢 섬에 없던 동안 온 게임 공지 → 들어오자마자 플레이 화면에
+        void checkLottoWins(); // 🎉 추첨 때 없었어도 안 받은 로또 당첨금이 있으면 들어오자마자 축하 알림
         // "환영해요" 알림 다음에 보여 줌
         setTimeout(() => {
           const n = others.list.size;
@@ -505,6 +656,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       tramBoard: (k) => world.railway?.serverBoard(k),
       tramAlight: (k) => world.railway?.serverAlight(k),
       rc: (m) => others.rideCar(m), // 🚗 같은 차 빠른 길: 내가 탄 차 운전자의 차 자세 (실시간 동기화 S2)
+      poseFix: (m) => { // 서버가 내 move 를 버림 (이동 판정 enforce, 14번 T4): 서버가 아는 자리로 되돌림
+        if (![m.x, m.z].every(Number.isFinite)) return;
+        if (car.driving && m.car && [m.car.x, m.car.z, m.car.h].every(Number.isFinite)) car.place(m.car.x, m.car.z, m.car.h);
+        player.position.set(m.x, world.groundY(m.x, m.z), m.z); goal = null;
+      },
       roster: (ps) => others.roster(ps),
       look: (id, look) => others.look(id, look),
       // 닉네임 변경: 이름표 · 친구 찾기 이름 · 내 이름(다른 탭 · 기기에서 바꿨어도 폰 마이페이지까지)
@@ -560,12 +716,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (!Array.isArray(m.numbers)) return;
         // 당첨 번호는 게임 공지({ t:notice })로 따로 와서 플레이 화면에 뜸 (소리도 거기서)
         ui.set({ lottoDrawn: m.roundNo });
-        // 당첨금은 추첨할 때 서버가 바로 넣어 줌 → 냥 잔액을 다시 받아 옴
-        if (save.member && save.authenticated) walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
+        // 당첨금은 바로 들어오지 않고 은행에서 받음 → 당첨됐으면 축하 알림
+        void checkLottoWins();
       },
       // 📢 게임 공지 (로또 추첨 · 상점 새 물건): 지금 섬에 있으면 바로 플레이 화면에
       notice: (m) => {
-        if (m.notice) queueNotices([m.notice]);
+        if (!m.notice) return;
+        queueNotices([m.notice]);
+        // 폰 공지 앱 배지: 새 공지 하나 = 안 읽은 공지 하나 (모두에게 한꺼번에 가므로 서버에 다시 묻지 않음)
+        const s = ui.get().social;
+        if (s) ui.set({ social: { ...s, notices: (s.notices || 0) + 1 } });
       },
       casinoJackpot: (m) => {
         if (!Number.isFinite(m.payout) || typeof m.name !== 'string') return;
@@ -577,11 +737,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (save.member && save.authenticated) walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
       },
       // 📱 친구 신청 · 메시지: 열려 있는 폰 화면은 ui.socialEvent 를 보고 새로 불러옴
+      //  오른쪽 위 메일 팝업으로 알림 (같이 오는 메일은 같은 상대에게 한 번만 오므로 팝업은 이 소식이 띄움)
       friend: (m) => {
         const who = m.from?.nickname || '주민';
-        const say = { request: `👥 ${who}님이 친구 신청을 보냈어요! P → 친구에서 확인해요`, accept: `👥 ${who}님과 친구가 됐어요!`,
-          flower: `💐 ${who}님이 꽃다발을 보냈어요!`, bestFriend: `💗 ${who}님과 베스트프렌드가 됐어요!` }[m.kind];
-        if (say) { sfx.gold(); toast(say); }
+        const pop = { request: ['FRIEND_REQUEST', '친구 신청', `${who}님이 친구가 되고 싶어 해요. 친구 앱에서 수락할 수 있어요.`],
+          accept: ['FRIEND_ACCEPTED', '친구가 됐어요', `${who}님이 친구 신청을 받아 줬어요. 이제 메시지를 주고받을 수 있어요.`],
+          flower: ['FLOWER_GIFT', '꽃다발이 왔어요', `${who}님이 꽃다발을 보냈어요. 가방에 넣어 두었어요.`],
+          bestFriend: ['BEST_FRIEND', '베스트프렌드가 됐어요', `${who}님과 베스트프렌드가 됐어요! 💗`] }[m.kind];
+        if (pop) { sfx.gold(); mailPopup({ kind: pop[0], title: pop[1], body: pop[2], app: 'friends' }); }
         if (m.kind === 'flower') void refreshBouquets();
         socialEvent({ ...m, type: 'friend' });
         refreshSocial();
@@ -595,15 +758,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         }
         socialEvent({ ...m, type: 'dm' });
       },
-      // ✉️ 새 메일 (친구 신청 · 판매 · 로또 · 압류 · 부동산 수익 · 검수)
+      // ✉️ 새 메일 (친구 신청 · 판매 · 로또 · 압류 · 부동산 수익 · 검수 · 방명록): 오른쪽 위에 제목 · 내용 짧게 팝업 (MailPopups)
+      //  방명록은 받을 때 섬에 없었으면 다음에 섬에 들어올 때 서버가 보냄 → 그때 팝업
       mail: (m) => {
         if (!m.mail) return;
-        // 친구 신청 · 수락은 friend 소식이 이미 알렸으니 소리·말풍선은 한 번만
-        if (!m.mail.kind?.startsWith('FRIEND_') && !['FLOWER_GIFT', 'BEST_FRIEND'].includes(m.mail.kind)) { sfx.gold(); toast(`✉️ ${m.mail.title} · 폰 메일에서 볼 수 있어요`); }
+        // 친구 신청 · 수락 · 꽃다발 · 베프는 friend 소식이 이미 팝업을 띄웠으니 한 번만
+        // 로또 당첨 메일은 checkLottoWins 축하 알림이 대신 알림
+        const lottoWin = m.mail.kind === 'LOTTERY_RESULT' && m.mail.data?.prize > 0;
+        if (!lottoWin && !m.mail.kind?.startsWith('FRIEND_') && !['FLOWER_GIFT', 'BEST_FRIEND'].includes(m.mail.kind)) { sfx.gold(); mailPopup(m.mail); }
         ui.merge('social', { mail: (ui.get().social?.mail || 0) + 1 });
         socialEvent({ ...m, type: 'mail' });
         // 판매 · 당첨금 · 압류 정산은 냥이 바뀜 → 잔액 다시
-        const coinMail = ['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT', 'LOAN_FORECLOSED'].includes(m.mail.kind)
+        const coinMail = ['MARKET_SOLD', 'VEHICLE_SOLD', 'LOAN_FORECLOSED'].includes(m.mail.kind)
           || (m.mail.kind === 'ADMIN_NOTICE' && m.mail.data?.type === 'COIN');
         if (coinMail && save.member && save.authenticated)
           walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
@@ -613,15 +779,68 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 🚗 친구 차 같이 타기: 탔으면 친구 차를 따라가고, 내렸으면 차 옆 걸을 수 있는 자리에 섬
       ride: (m) => {
         const got = ride.receive(m, net.me, (id) => others.list.get(id)?.name || '친구');
-        if (got === 'on') { goal = null; airborne = false; vy = 0; stopNavigation(); setFirstPerson(false); }
-        if (got === 'off') getOffRide();
+        if (m.t === 'ride') others.seats(m); // 다른 동승자 좌석 자리
+        rideChanged(got, m);
       },
-      reset: () => { if (ride.riding) getOffRide(); ride.clear(); others.clear(); },
+      // lost(잠깐 끊김이 3초 넘음): 동승은 지우지 않고 확인 대기 → 다시 붙은 welcome.ride 로 결정. 그 밖(강퇴 · 자리 비움 정리)은 내림
+      reset: (why) => {
+        if (why === 'lost') ride.suspend();
+        else { const lent = !!ride.lent; if (ride.riding) getOffRide(); ride.clear(); if (lent) dropLentCar(); }
+        others.clear();
+      },
     },
   });
   if (world.railway) { world.railway.send = (m) => net.send(m); world.railway.online = () => net.online; } // 트램은 서버가 움직임 (못 붙었으면 이 화면 혼자)
   const ride = new RideAlong({ net }); // 🚗 친구 차 같이 타기 (동승)
+  function rideHint() { return ride.riding || ride.hasRiders || undefined; }
   let rideCar = null; // 동승 중 마지막으로 본 친구 차 자리 { x, z, h } (내릴 자리 계산)
+  // got: rideAlong.receive · restore · tick 의 결과. m: 받은 메시지 (ride.car 의 자리 · 카드)
+  function rideChanged(got, m) {
+    if (got === 'handed') { // 🔑 내 차를 넘겨줌: 그 차는 이제 넘겨받은 사람 화면이 몰고, 나는 내 좌석에 탄다 (14번 T2)
+      if (car.root.visible) car.dismiss();
+      ui.set({ driving: false, speed: 0 });
+      got = 'on';
+    }
+    if (got === 'on') { goal = null; airborne = false; vy = 0; stopNavigation(); setFirstPerson(false); }
+    if (got === 'off') getOffRide();
+    if (got === 'car') takeRideCar(m);
+    if (got === 'own') dropLentCar();
+  }
+  // 🔑 ride.car: 넘겨받은 친구 차(ride.lent) · 돌려받은 내 차를 서버가 정한 자리에. park 면 세워 두고 옆에 내림, 아니면 이어서 운전
+  function takeRideCar(m) {
+    const x = Number(m?.x), z = Number(m?.z), h = Number(m?.h) || 0;
+    if (mode !== 'world' || !Number.isFinite(x) || !Number.isFinite(z)) return;
+    rideCar = null;
+    if (ride.lent) wearLentCar(m.v);
+    if (car.driving) car.leave();
+    car.root.position.y = world.levelY ? world.levelY(x, z, player.position.y - SEAT_Y) : world.groundY(x, z);
+    car.place(x, z, h);
+    if (m.park) {
+      const [px, pz] = dropSpot({ x, z, h }, (a, b) => world.canWalk(a, b, 0.35));
+      player.position.set(px, world.groundY(px, pz), pz);
+      ui.set({ driving: false, speed: 0 });
+      net.forcePose();
+      return;
+    }
+    enterCar();
+    cam.yaw = h + Math.PI;
+    net.forcePose();
+  }
+  // 넘겨받은 차 겉모습: 서버가 보낸 주인 카드의 차종 · 등급 · 색 (모델 GLB 는 안 받음 — 다른 주민 화면은 주인 카드 그대로)
+  function wearLentCar(v) {
+    const c = chassisOf(v?.tpl);
+    unmountDrawn();
+    equipChassis(car, { bodyClass: c.bodyClass, grade: c.grade, realModel: c.realModel ?? null,
+      color: typeof v?.app?.p === 'string' ? v.app.p : DEFAULT_BODY_COLOR, physics: v?.tpl?.physics });
+  }
+  // 🔑 ride.own · 끊긴 뒤: 빌린 차를 내려놓고 내 차(서버에 고른 차 · 그린 탈것)로 되돌림. 서 있던 자리 그대로
+  function dropLentCar() {
+    if (car.driving) { car.leave(); stopNavigation(); }
+    car.dismiss();
+    ui.set({ driving: false, speed: 0 });
+    void equipMyCar().catch(() => useLocalChassis());
+    net.forcePose();
+  }
   function getOffRide() {
     if (!rideCar) return;
     const [x, z] = dropSpot(rideCar, (px, pz) => world.canWalk(px, pz, 0.35));
@@ -629,9 +848,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     rideCar = null;
   }
   const coop = new CoopSites({ world, net, save, onSession:syncWorkshop });
+  constructionSolo=new ConstructionSoloSession({api:gameApi,progressApi:gameProgressApi,save,getLobby:()=>coop.session,
+    leaveLobby:()=>coop.leave(),onEnter:run=>{keys.clear();stopNavigation();setMode('constructionSolo');ui.set({constructionSolo:{ticketId:run.ticketId,profile:run.profile,look:structuredClone(S.look)}});},
+    onExit:()=>{keys.clear();setMode('world');snapCamera();canvas.focus({preventScroll:true});save.refreshCoins().catch(()=>{});}});
   coop.onPose=(m)=>workshop?.pose(m);
+  async function enterConstructionSolo(){
+    try{return await constructionSolo.startFromSite();}catch(e){toast(e.message);return false;}
+  }
+  let constructionEntrySite=null;
+  function chooseConstruction(){
+    if(coop.session){syncWorkshop(coop.session);return;}
+    constructionEntrySite=nearest?.siteId;
+    keys.clear();stopNavigation();setMode('constructionEntry');
+  }
   function syncWorkshop(session) {
-    if(session && ['world','construction'].includes(mode)) {
+    if(needsLegacyConstructionWorkshop(session) && ['world','construction'].includes(mode)) {
       const me=session.players?.find(p=>p.playerId===save.playerId);
       if(!me || me.left!=='NONE')return;
       if(workshop?.session.sessionId===session.sessionId){workshop.sync(session);return;}
@@ -639,7 +870,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       workshop=new CoopWorkshop({session,myId:save.playerId,look:S.look,
         peerLook:id=>[...others.list.values()].find(p=>p.vk===`player:${id}`)?.look,send:m=>net.send(m)});
       coop.inside=true;setMode('construction');canvas.focus({preventScroll:true});
-    } else if(!session && workshop) {
+    } else if(!needsLegacyConstructionWorkshop(session) && workshop) {
       workshop.dispose();workshop=null;coop.inside=false;keys.clear();
       if(mode==='construction'){setMode('world');snapCamera();}
     }
@@ -686,7 +917,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function syncBgm() {
     const p = player?.position, out = mode === 'world' && p;
-    const at = { mode, interiorKind: interior?.kind, driving: car.driving, riding: ride.riding, taxi: taxi.riding, seaFishing: seaFishing.active, area: out ? world.areaName(p.x, p.z) : null };
+    const at = { mode, interiorKind: interior?.kind, driving: car.driving, riding: ride.riding, taxi: taxi.riding, seaFishing: seaFishing.active, area: out ? world.areaName(p.x, p.z) : null, inClub: !!out && inClubZone(p.x, p.z), tutorial: mode === 'world' && !!firstTut }; // 첫 튜토리얼 동안 Plain Loafer
     bgm.play(bgmTrackFor(at), bgmPlaceFor({ ...at, interiorPlace: mode === 'interior' ? interiorPlace() : null, placeName: out ? world.placeName(p.x, p.z) : null }));
   }
   // 섬 위: 운전 · 수상택시 · 구역이 바뀌는 걸 실제 시간 0.2초마다 확인 (프레임이 느려 dt 가 잘려도 늦지 않게)
@@ -695,8 +926,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 📱 폰 앱 배지 (안 읽은 메시지 · 받은 친구 신청 · 안 읽은 메일) — 회원만, 서버가 정본
   let socialSeq = 0;
   function socialEvent(e) { ui.set({ socialEvent: { ...e, seq: ++socialSeq } }); }
-  // 🌸 꽃 주기: 친구 닉네임 → playerId (친구 목록에서) · 내 꽃다발 수 (가방 /me/inventory)
-  let friendIds = new Map(), bouquetSeq = 0;
+  // 🌸 꽃 주기 (폰 친구 목록에서만) · 내 꽃다발 수 (가방 /me/inventory)
+  let bouquetSeq = 0;
   async function refreshBouquets() {
     if (!save.member || !save.authenticated) { ui.set({ bouquets: 0 }); return; }
     const seq = ++bouquetSeq, owner = save.playerId;
@@ -718,9 +949,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ bouquets: r.bouquets });
       const b = r.bond || {};
       sfx.gold();
-      toast(b.becameBest ? `💗 ${nickname}님과 베스트프렌드가 됐어요!`
-        : b.gained ? `💐 ${nickname}님에게 꽃다발을 줬어요 · 친한 친구 ${Math.min(b.points, b.target)}/${b.target}`
-          : `💐 ${nickname}님에게 꽃다발을 줬어요 · 친한 친구 점수는 하루에 한 번만 올라요`);
+      // 오른쪽 위 팝업 (베스트프렌드가 된 건 서버 소식 { t:friend, kind:bestFriend } 이 따로 팝업)
+      mailPopup({ kind: 'FLOWER_GIFT', title: `${nickname}님에게 꽃다발을 줬어요`, app: 'friends',
+        body: b.becameBest ? '친한 친구 점수를 다 모았어요!' : b.gained ? `친한 친구 ${Math.min(b.points, b.target)}/${b.target}` : '친한 친구 점수는 하루에 한 번만 올라요' });
       socialEvent({ type: 'friend', kind: 'flower-sent' });
       void refreshSocial();
     } catch (e) { sfx.miss(); toast(e.message || '꽃다발을 주지 못했어요'); }
@@ -740,9 +971,24 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if ((mode !== 'world' && mode !== 'interior') || photo) { noticeT = setTimeout(() => { noticeT = 0; pumpNotices(); }, 1000); return; }
     shownNotices.add(n.id);
     ui.set({ notices: rest });
-    sfx.gold(); toast(noticeText(n), NOTICE_MS);
-    if (save.member && save.authenticated) noticeApi.seen(n.id).catch(() => { /* 다음에 들어오면 다시 뜸 */ });
+    sfx.gold(); toast(n.local ? n.title : noticeText(n), NOTICE_MS);
+    if (!n.local && save.member && save.authenticated) noticeApi.seen(n.id).catch(() => { /* 다음에 들어오면 다시 뜸 */ });
     noticeT = setTimeout(() => { noticeT = 0; pumpNotices(); }, NOTICE_MS);
+  }
+  // 🎉 안 받은 로또 당첨금: 공지 줄에 축하 알림 한 번 (같은 당첨은 이번 접속에서 다시 띄우지 않음 · 은행에서 받으면 끝)
+  let lottoCheer = '';
+  async function checkLottoWins() {
+    if (!save.member || !save.authenticated) return;
+    const owner = save.playerId;
+    try {
+      const r = await lottery.load();
+      if (owner !== save.playerId) return;
+      const text = unclaimedText(r.unclaimed), key = `${owner}:${(r.unclaimed?.tickets || []).map((t) => t.roundNo).join(',')}`;
+      if (!text || key === lottoCheer) return;
+      lottoCheer = key;
+      ui.set({ notices: [...ui.get().notices, { id: `lotto-win:${key}`, local: true, title: text }] });
+      pumpNotices();
+    } catch { /* 다음에 들어올 때 다시 */ }
   }
   async function refreshNotices() {
     if (!save.member || !save.authenticated) return;
@@ -753,26 +999,26 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } catch { /* 다음에 들어올 때 다시 */ }
   }
   async function refreshSocial() {
-    if (!save.member || !save.authenticated) { ride.setFriends([]); others.setFriends([]); others.setBestFriends([]); friendIds = new Map(); ui.set({ social: null, bouquets: 0 }); return; }
+    if (!save.member || !save.authenticated) { ride.setFriends([]); others.setFriends([]); others.setBestFriends([]); ui.set({ social: null, bouquets: 0 }); return; }
     const owner = save.playerId;
     try {
-      const [r, m] = await Promise.all([socialApi.friends(), mailApi.unread()]);
+      const [r, m, n] = await Promise.all([socialApi.friends(), mailApi.unread(), noticeApi.unread().catch(() => ({ unread: 0 }))]);
       if (owner !== save.playerId) return;
       const friends = r.friends.map((f) => f.nickname);
       ride.setFriends(friends); // 같이 타기 프롬프트는 친구 차에만
       others.setFriends(friends); // 지도에서는 같은 섬에 있는 친구를 별도 표식으로 강조
       others.setBestFriends(r.friends.filter((f) => f.bestFriend).map((f) => f.nickname)); // 이름표 옆 💗 (서로에게만)
-      friendIds = new Map(r.friends.map((f) => [f.nickname, f.playerId]));
       void refreshBouquets();
-      ui.set({ social: { unread: r.friends.reduce((n, f) => n + (f.unread || 0), 0), requests: r.incoming.length, mail: m.unread || 0 } });
+      ui.set({ social: { unread: r.friends.reduce((n, f) => n + (f.unread || 0), 0), requests: r.incoming.length, mail: m.unread || 0, notices: n.unread || 0 } });
     } catch { /* 배지는 다음에 다시 */ }
   }
   function myPlace() {
-    if (mode === 'construction') return 'mini:construction';
+    const full = modePlace(mode, miniEntry?.game);
+    if (full) return full;
     if (mode === 'interior') return interiorPlace();
-    if (mode === 'mini') return `mini:${miniEntry?.game || 'game'}`;
     if (trainRide && world.railway?.boarded !== false) return 'train'; // 승강장에서 기다리는 동안은 섬에 보임
     if (taxi.riding) return 'boat';
+    if (firstTut) return `shop:tutorial:${String(save.playerId || 'me').replace(/-/g, '').slice(0, 32)}`; // 첫 튜토리얼: 나만 있는 방 (서로 안 보임)
     if (tour) return 'tour';
     return 'world';
   }
@@ -785,7 +1031,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return `shop:${kind}`;
   }
   // 같이 들어가는 방: 방 안 자리를 보내고 같은 방(같은 장소 문자열) 주민을 방 안에 그림
-  //  손님 집 · 모델하우스(home)는 사람마다 다른 방이라 혼자 (회원 집 방문은 space: 로 같이)
+  //  손님 집(home)은 사람마다 다른 방이라 혼자 (회원 집 방문은 space: 로 같이)
   function sharedRoom() {
     if (mode !== 'interior' || !interior?.player) return null;
     if (!housing.active && interior.kind === 'home') return null;
@@ -799,9 +1045,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const i = it.seats.reduce((a, q, n) => (d(q) < d(it.seats[a]) ? n : a), 0), [sx, sz] = it.seats[i];
     if (!seated) hipH = avatar.hipHeight();
     const saved = seated?.saved ?? (standSlide ? [standSlide.x1, standSlide.z1] : [p.x, p.z]);
-    goal = null; standSlide = null; if (navigation) stopNavigation();
+    goal = null; standSlide = null;
+    if (navigation?.automatic) { navigation.automatic = false; if (ui.get().navigation) ui.set({ navigation: { ...ui.get().navigation, automatic: false } }); }
     const front = it.fronts?.[i] ?? null; // fronts: 자리마다 일어서는 곳 (앞이 막힌 벤치) → 바깥 방향도 그쪽
-    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front, away: seatAway([sx, sz], it.ry, it.table, front), saved };
+    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front, away: seatAway([sx, sz], it.ry, it.table, front), saved, lie: !!it.lie }; // lie: 선베드 (하늘 보고 눕기)
     sfx.click();
   }
   // 다른 주민이 (x, z) 가까이 서 있나 (일어설 자리 고르기)
@@ -815,9 +1062,22 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 일어나기: 앉기 전 자리 → 바깥 → 왼쪽 → 오른쪽 중 처음으로 빈 곳으로 짧게 미끄러져 섬 (seatStand.js)
   function standUp() {
     if (!seated) return;
-    const [x1, z1] = pickStandSpot({ seat: [seated.x, seated.z], away: seated.away, saved: seated.saved, front: seated.front },
-      (x, z) => world.canWalk(x, z) && !personNear(x, z));
-    standSlide = { x0: seated.x, z0: seated.z, x1, z1, t: 0, px: seated.x, pz: seated.z };
+    // 일어설 자리: 몸이 겨우 들어가는 틈(가구 · 기둥 사이)이 아니라 둘레가 조금 트인 곳 — 먼저 넉넉하게(0.55) 찾고, 없으면 몸 크기(0.3)로
+    const roomy = (x, z) => world.canWalk(x, z, 0.55) && !personNear(x, z), fits = (x, z) => world.canWalk(x, z) && !personNear(x, z);
+    let free = roomy;
+    let [x1, z1] = pickStandSpot({ seat: [seated.x, seated.z], away: seated.away, saved: seated.saved, front: seated.front }, free);
+    // 후보가 다 막혔으면 (가구 · 테이블에 둘러싸인 자리) 둘레를 넓혀 가며 가장 가까운 빈 곳 — 막힌 자리에 서서 갇히지 않게
+    if (!free(x1, z1)) {
+      search: for (const test of [roomy, fits]) for (let r = 0.5; r <= 3; r += 0.25) for (let k = 0; k < 16; k++) {
+        const a = Math.atan2(seated.away[0], seated.away[1]) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
+        const x = seated.x + Math.sin(a) * r, z = seated.z + Math.cos(a) * r;
+        if (test(x, z)) { x1 = x; z1 = z; free = test; break search; }
+      }
+    }
+    // 미끄러짐은 지금 몸이 있는 곳에서 출발 (선베드에 누우면 몸이 자리에서 비켜나 있어 자리에서 출발하면 '옮겨졌다'고 보고 그만둠)
+    const p = player.position;
+    applyLie(player, null);
+    standSlide = { x0: p.x, z0: p.z, x1, z1, t: 0, px: p.x, pz: p.z };
     if (Math.hypot(x1 - seated.x, z1 - seated.z) > 0.05) yaw = Math.atan2(x1 - seated.x, z1 - seated.z);
     seated = null;
   }
@@ -825,24 +1085,27 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (sharedRoom()) {
       const p = interior.player.position;
       const parked=car.root.visible && car.parked ? {x:car.pos.x,z:car.pos.z,h:car.heading,d:false} : null;
-      const a = interior.studySeat ? 'study' : keys.size && !ui.get().shop && !ui.get().casino && !ui.get().chatOpen ? 'walk' : 'idle';
+      const a = interior.rouletteSeat || interior.sofaSeat || interior.homeSeat ? 'bench' : interior.studySeat ? 'study' : keys.size && !ui.get().shop && !ui.get().casino && !ui.get().chatOpen ? 'walk' : 'idle';
       return { x:p.x,y:p.y,z:p.z,yaw:interior.yaw,a,pl:myPlace(),car:parked };
     }
     const p = player.position;
     const a = taxi.riding || car.driving || ride.riding ? 'sit' : seated ? 'bench' : seaFishing.active ? 'fish' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
     const c = car.root.visible && (car.parked || car.driving) ? { x: car.pos.x, z: car.pos.z, h: car.heading, d: car.driving } : null;
+    if (seated?.lie) return { x: seated.x, y: world.groundY(seated.x, seated.z), z: seated.z, yaw, a, pl: myPlace(), car: c }; // 선베드: 몸은 발끝 기준으로 눕혔으니 자리 가운데를 보냄 (다른 화면이 선베드를 찾음)
     return { x: p.x, y: p.y, z: p.z, yaw, a, pl: myPlace(), car: c };
   }
   // 주민 목록에 보여 줄 "어디 있는지"
   function where(place, x, z) {
     if (place==='mini:construction') return '🏗️ 서울아레나 건설 중';
+    if (place === RACING_PLACE) return '🏎️ 레이싱 센터에서 달리는 중';
     if (place?.startsWith('space:')) return '🏡 주민 부동산 방문 중';
     if (place === 'train') return '🚃 순환열차 타는 중';
     if (place === 'boat') return '🚤 수상택시 타는 중';
-    if (place === 'tour') return '🔭 팔각정 망원경 보는 중';
+    if (place === 'tour') return '🔭 남산타워 전망대 구경 중';
     if (place?.startsWith('shop:')) {
       const [k, sub] = place.slice(5).split(':');
       if (k === 'home') return '🏠 집에서 쉬는 중';
+      if (k === 'tutorial') return '🎬 첫 튜토리얼 보는 중';
       if (k === 'farmtower') return `🌱 농장 빌딩 ${sub || 1}층`;
       if (k === 'residence') { const b = RESIDENCE_BY_CODE.get(sub?.replace(/-\d+$/, '')); return `🏢 ${b?.name || '주거 건물'} 안`; }
       return `🛍️ ${SHOP_INFO[k]?.title || (k === 'farmshop' ? '농장 상점' : '가게')} 안`;
@@ -948,16 +1211,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   function setMode(m) {
+    if (ui.get().casino?.kind === 'slot') closeSlotSession();
+    if (m !== 'interior' || interior !== floorRouletteRoom) stopFloorRoulette();
     if (m !== 'world' && seaFishing.active) endSeaFishing();
     if (ui.get().casino?.kind === 'roulette') stopRoulette();
     if (m !== 'world') { stopNavigation(); cancelMapPick(); cancelHomePlacement(); }
     const prev = mode;
     mode = m;
+    if (m === 'world' && prev !== 'world') void progressWatch?.settle(); // 판 뒤 경험치 · 레벨 · 칭호 · 시즌 순위 변화 (3번 작업 6단계)
     if (m !== 'racing' && racing) closeRacing();
     closeDialog();
     if (cab) closeCab(); // 폰 택시 앱에서 고르던 중이었으면 정리
-    ui.set({ mode: m, exitConfirm: false, coopExitPrompt:false, prompt:null, result: null, countdown: null, ranking: null, bag: null, questLog: null, npcBook: null, propertyPanel: null, phone: null, photo: null, casino: null, homeInvite: null });
-    const flat = m === 'mini' || m === 'interior' || m === 'make' || m === 'construction'; // 섬 밖 장면은 지평선이 안 휨
+    if(m!=='constructionSolo'){constructionSolo?.invalidate();ui.set({constructionSolo:null});}
+    ui.set({ mode: m, exitConfirm: false, coopExitPrompt:false, prompt:null, result: null, countdown: null, bag: null, questLog: null, npcBook: null, propertyPanel: null, phone: null, photo: null, casino: null, homeInvite: null, guestbook: null, storyMapTutorial: null });
+    const flat = m === 'mini' || m === 'interior' || m === 'make' || m === 'construction' || m === 'constructionSolo'; // 섬 밖 장면은 지평선이 안 휨
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     U.stR.value = m === 'interior' ? 1 : PERSON; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
@@ -997,13 +1264,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // ---------- 레이싱 센터 (레이싱 리그 1단계) ----------
   //  섬 렌더 · 섬 HUD 를 멈추고 전체 화면 레이싱 (src/racing, lazy chunk). 센터가 렌더러를 따로 만들고 나올 때 전부 정리 → 섬 복원
   let racing = null; // 들어가 있는 동안 RacingCenter (불러오는 중엔 true)
+  let racingTrailer = null; // 첫 입장 트레일러 (#13) 재생 중
   function storyLocked(code, label) {
     if (mainStory.unlocked(code)) return false;
     sfx.miss();
     toast(`${label}은(는) 메인 스토리를 진행하면 열려요.`);
     return true;
   }
-  // 메인 스토리 진행 잠금: 자동 이동(1단계 '서울 상경' 뒤) · 차고(3단계 '첫 자동차' CREATE_FIRST_VEHICLE 부터)
+  // 메인 스토리 진행 잠금: 자동 이동(1단계 '서울 상경' 뒤) · 차고(3단계 '첫 자동차' 두 발 레이스 뒤)
   //  참가 전 · 게스트 · 스토리 꺼짐은 mainStory.unlocked 가 열림으로 본다. 길 안내(점선)는 언제나 쓸 수 있다.
   function autoMoveLocked() {
     if (mainStory.autoMoveUnlocked()) return false;
@@ -1018,11 +1286,25 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return true;
   }
   // 콘텐츠 등급(C/B/A) 잠금: 입구는 보이되 화면은 열지 않고 정확한 해금 조건만 알린다 (게이트 꺼짐 · 임무가 요구하는 판은 통과)
-  function tierLocked(code) {
-    const message = mainStory.tierLock(code);
-    if (!message) return false;
+  function tierLocked(code, entry = null) {
+    const access = mainStory.tasteAccess(code);
+    if (!access) return false;
     sfx.miss();
-    toast(message);
+    const canTaste = !!entry && access.supported && !access.tasted;
+    openDialog({
+      name: '콘텐츠 안내',
+      lines: [access.message],
+      choices: canTaste ? ['맛보기', '길 안내', '다음에'] : ['길 안내', '다음에'],
+      keys: canTaste ? ['taste', 'guide', 'no'] : ['guide', 'no'],
+      onChoose: (choice) => {
+        if (choice === 'taste') {
+          save.startTaste(code);
+          sfx.open();
+          enterMinigame(entry);
+        } else if (choice === 'guide') void guideMainStoryJob(access.guideKind);
+        else toast('다음에 다시 와 주세요.');
+      },
+    });
     return true;
   }
   //  companion: 섬 주민과 같이 달리기 (NPC 7단계) — 메뉴 없이 바로 그 주민과 한 판, 끝나면 섬으로
@@ -1037,7 +1319,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (racing !== true) return;
         setMode('racing');
         canvas.style.visibility = 'hidden'; // 섬 캔버스는 그리지 않음 (frame 이 racing 모드는 건너뜀)
-        racing = openRacingCenter(document.body, { member: () => save.member && save.authenticated, look: () => S.look, nickname: () => S.name, companion, onExit: () => { racing = null; canvas.style.visibility = ''; backToIsland(); } });
+        const open = () => {
+          if (racing !== true) return; // 트레일러 동안 로그아웃 · 타이틀 등으로 닫힘
+          racing = openRacingCenter(document.body, { member: () => save.member && save.authenticated, look: () => S.look, nickname: () => S.name, companion, onExit: () => { racing = null; canvas.style.visibility = ''; backToIsland(); } });
+        };
+        // 처음 들어가면 우리 섬 F1 레이서 트레일러 약 3초 (#13, 한 번만 · 건너뛰기 가능) → 끝나면 센터
+        let trailer = null;
+        try { trailer = (await import('../racing/center/RacingTrailer.ts')).racingTrailerOnce(document.body, { look: () => S.look }); } catch (e) { console.warn('racing trailer skipped', e); }
+        if (trailer) { racingTrailer = trailer; void trailer.done.then(() => { racingTrailer = null; open(); }); } else open();
       } catch (e) {
         racing = null;
         throw e;
@@ -1046,6 +1335,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   // 로그아웃 · 타이틀 등으로 레이싱 센터 밖 모드가 되면 센터도 정리
   function closeRacing() {
+    racingTrailer?.close();
     if (racing && racing !== true) racing.close();
     racing = null;
     canvas.style.visibility = '';
@@ -1055,6 +1345,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     transition(() => {
       const r = miniEntry?.ret || [world.spawn.x, world.spawn.z];
       player.position.set(r[0], world.groundY(r[0], r[1]), r[1]);
+      net.warp('interior'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
       setMode('world'); snapCamera();
     });
   }
@@ -1066,6 +1357,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const movementAccess = () => navigationControls(ui.get(), {focused:worldFocused,dialog,subway,cab,tour,seaFishing:seaFishing.active});
   function onKeyDown(e) {
     // 네이티브 확인창이 포커스와 Esc 취소를 관리한다. 누르고 있는 Esc는 무시한다.
+    if (mode === 'constructionSolo') return;
     if (mode === 'racing') return; // 레이싱 센터가 키를 받음
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
     if (ui.get().tutorialDialogOpen) { e.preventDefault(); return; }
@@ -1086,11 +1378,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (e.code === PTT_KEY) { if (!e.repeat) voice.setPushToTalk(true); if (voice.active) e.preventDefault(); return; }
     // 🎵 Shift+M 배경음악 켜기 · 끄기 (M 은 지도 · 음악 버튼에 포커스가 있어도 됨)
     if (e.code === 'KeyM' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) toggleMusic(); return; }
+    if (mode === 'world' && firstTut?.phase === 'cutscene' && !firstTut.confirm
+      && ['KeyE', 'Enter', 'Space'].includes(e.code) && !/^(BUTTON|SUMMARY)$/.test(e.target.tagName)) {
+      e.preventDefault();
+      if (!e.repeat) advanceFirstTutorial();
+      return;
+    }
     // The on-screen E prompt is a button too; keep its keyboard shortcut usable
     // after it has received focus from a mouse or touch interaction.
     if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape' && !hudInput
       && !(e.target.id === 'prompt' && e.code === 'KeyE')
       && !(mode==='construction' && (MOVE_KEYS.includes(e.code)||e.code==='KeyE'))) return;
+    // 🎬 첫 튜토리얼: Esc = 건너뛰기 확인, E/Enter/Space = 컷신 대화 진행
+    if (mode === 'world' && firstTut && !dialog) {
+      const s = ui.get(), panel = s.mapBig || s.phone || s.bag || s.questLog || s.shop;
+      if (e.code === 'Escape' && !e.repeat && (firstTut.phase === 'cutscene' || firstTut.confirm || !panel)) { e.preventDefault(); if (firstTut.confirm) api.firstTutorialCancelSkip(); else api.firstTutorialSkip(); return; }
+      if (firstTut.phase === 'cutscene' || firstTut.confirm) { e.preventDefault(); return; }
+    }
     if ((mode === 'world' || mode === 'interior') && ui.get().casino) {
       if (e.code === 'Escape' && (!ui.get().casino.busy || ui.get().casino.kind === 'roulette')) api.closeCasino();
       e.preventDefault();
@@ -1103,6 +1407,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (ui.get().phone) return; // 폰 창이 Esc·P 를 받음 (섬에서 걷지 않게)
     if (ui.get().homeInvite) return; // 집 초대 창이 Esc 를 받음
+    if (ui.get().guestbook) return; // 방명록 창이 Esc 를 받음
     if (ui.get().npcLook) return; // 주민 꾸미기 창이 Esc 를 받음 (설계 14-3)
     if (ui.get().photo) {
       // 사진 모드: 걷기·시점은 그대로, Space 찰칵 · Esc·P 그만
@@ -1113,7 +1418,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.code === 'KeyA' || e.code === 'KeyD') { keys.add(e.code); e.preventDefault(); }
       if (e.code === 'Space' && !e.repeat) seaFishing.press();
-      else if (['KeyE', 'Escape'].includes(e.code) && !e.repeat) endSeaFishing();
+      else if (e.code === 'KeyE' && !e.repeat) { // 찌가 물에 있으면 당기기(연타) · 낚아 든 물고기 내려놓기 · 던지기 전이면 낚시 끝내기
+        const action = fishingKeyEAction(seaFishing.phase, seaFishing.holding);
+        if (action === 'tap') seaFishing.tap(); else if (action === 'dismiss') seaFishing.dismiss(); else if (action === 'end') endSeaFishing();
+      } else if (e.code === 'Escape' && !e.repeat) endSeaFishing();
       return;
     }
     if(mode==='world' && MOVE_KEYS.includes(e.code) && !movementAccess().manual)return;
@@ -1141,7 +1449,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 폰 [내 차고]는 건물 안에서도 열림: 섬과 같이 Esc 로 닫고, 열린 동안 E·Space 가 뒤의 방으로 새지 않게
       if (ui.get().garage) { if (e.code === 'Escape' && !e.repeat) api.closeGarage(); return; }
       if (ui.get().bag || ui.get().questLog || ui.get().npcBook) return; // 가방·퀘스트 수첩·주민 수첩 창이 Esc·I·Q·J 를 받음
-      if (ui.get().shop) { if (e.code === 'Escape') closeShop(); return; }
+      if (ui.get().shop) { if (!tryRoomKey(e) && e.code === 'Escape') closeShop(); return; }
       if (interior?.placementSaving) return;
       if (e.code === 'KeyI' && !e.repeat && !dialog && !interior?.placing) { api.openBag(); return; }
       if (e.code === 'KeyQ' && !e.repeat && !dialog && !interior?.placing) { api.openQuestLog(); return; }
@@ -1154,7 +1462,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         return;
       }
       if (ui.get().propertyEditing) { if (e.code === 'Escape') api.finishHomeEdit(); return; }
-      // 대화 선택지 (주거 세대 문 앞 [분양 안내 보기 / 모델하우스 둘러보기] 등): 섬에서와 같은 키
+      // 대화 선택지 (주거 세대 문 앞 [분양 안내 보기 / 그만 볼게요] 등): 섬에서와 같은 키
       if (dialog?.choice && dialog.shown >= dialog.lines[dialog.i].length && dialog.i === dialog.lines.length - 1) {
         if (choiceKeyDown(e)) return;
       }
@@ -1168,8 +1476,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (mode === 'world' && tour) {
       if (['Escape', 'KeyE', 'Enter', 'Space'].includes(e.code) && !e.repeat) { e.preventDefault(); tour.skip(); }
-    } else if (mode === 'world' && ui.get().ranking) {
-      if (e.code === 'Escape') api.closeRanking();
     } else if (mode === 'world' && ui.get().authExpired) {
       if (e.code === 'Escape') ui.set({ authExpired: false }); // 로그인 풀림 안내: Esc = 나중에
     } else if (mode === 'world' && ui.get().shop) {
@@ -1207,6 +1513,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'Space' && !e.repeat) { if (dialog) interact(); else if (seated) standUp(); else if (!taxi.riding && !car.driving && !ride.riding) jump(); }
       if (e.code === 'Enter' && !e.repeat && !dialog) { e.preventDefault(); openChat(); }
       else if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) interact();
+      if (e.code === 'KeyR' && !e.repeat && !dialog && ride.riding && mode === 'world') { ride.swap(); return; } // 🔑 동승 중 R: 운전 바꿔 달라고 하기 · 넘겨준 주인은 돌려받기 (14번 T2)
       if (e.code === 'KeyR' && !e.repeat && !dialog) { resetView(); toast('시점을 처음대로 돌렸어요'); }
       if (e.code === 'KeyF' && !e.repeat && !dialog) toggleFirstPerson();
       if (e.code === 'KeyM' && !e.repeat) toggleMap();
@@ -1234,7 +1541,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
   }
   const onKeyUp = (e) => { if (e.code === PTT_KEY) voice.setPushToTalk(false); keys.delete(e.code); if (mode === 'world' && seaFishing.active && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
-  const onBlur = () => { worldFocused=false; keys.clear(); stick=null; goal=null; voice.setPushToTalk(false); coop.release(); if (seaFishing.active) endSeaFishing(); if (mode === 'mini') mini?.cancelInput?.(); };
+  const onBlur = () => { worldFocused=false; keys.clear(); stick=null; goal=null; cancelCanvasDrag(); voice.setPushToTalk(false); coop.release(); if (seaFishing.active) endSeaFishing(); if (mode === 'mini') mini?.cancelInput?.(); };
   const onFocus = () => { worldFocused=true; };
   const onWheel = (e) => {
     if (e.target !== canvas) return;
@@ -1249,6 +1556,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   const onPointerMoveWin = (e) => { if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
   const onPointerUpWin = (e) => { if (mode === 'world' && seaFishing.active && e.button === 0) seaFishing.release(); if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
+  // 개발 서버 전용 F8 졸기 미리 보기: 다시 F8 · 아무 키나 누르면 깸 (onKeyDown 은 tests/input-focus 가 소스만 떼어 돌려서 밖에 둠)
+  const onDozeKey = (e) => { if (e.code !== 'F8') { devDoze = false; return; } e.preventDefault(); if (!e.repeat) devDoze = !devDoze; };
+  if (import.meta.env.DEV) addEventListener('keydown', onDozeKey);
   addEventListener('keydown', onKeyDown);
   addEventListener('keyup', onKeyUp);
   addEventListener('blur', onBlur);
@@ -1274,16 +1584,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const line = dialog.lines[dialog.i];
     const limit = Math.min(line.length, dialog.revealTo ?? line.length);
     if (dialog.shown >= limit) return;
-    const before = Math.floor(dialog.shown);
-    dialog.shown = Math.min(limit, dialog.shown + dt * (dialog.rate || 40));
-    if (Math.floor(dialog.shown) !== before) { if (!dialog.quiet && before % 3 === 0) sfx.talk(); pushDialog(); }
+    const before = dialog.shown;
+    dialog.shown = advanceDialogChars(before, dt, limit, dialog.rate || undefined);
+    if (Math.floor(dialog.shown) !== Math.floor(before)) { if (!dialog.quiet && shouldPlayDialogTick(before, dialog.shown)) sfx.talk(); pushDialog(); }
   }
 
   function pushDialog() {
     if (!dialog) { ui.set({ dialog: null }); return; }
     const line = dialog.lines[dialog.i];
     const last = dialog.i === dialog.lines.length - 1 && dialog.shown >= line.length;
-    ui.set({ dialog: { name: dialog.name, sub: dialog.sub || '', look: dialog.lookCode || null, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choices || dialog.choice?.choices, keys: dialog.keys || null, npc: npcButtons(dialog, last),
+    const advanceHint = dialog.shown < line.length || dialog.i < dialog.lines.length - 1
+      ? (coarsePointer() ? '화면을 눌러 계속' : '클릭 또는 E·Space로 계속') : null;
+    ui.set({ dialog: { name: dialog.name, sub: dialog.sub || '', look: dialog.lookCode || null, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), advanceHint, ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choices || dialog.choice?.choices, keys: dialog.keys || null, npc: npcButtons(dialog, last),
       talk: !!dialog.talk && !dialog.personalStory && (last || dialog.thinking), thinking: !!dialog.thinking, heard: dialog.heard || '',
       listening: !!dialog.listening, mic: !!dialog.talk && !dialog.personalStory && micSupported() && save.member && save.authenticated, voice: voiceOn(),
       npcMode: dialog.personalStory ? null : dialog.talk?.mode || null, ai: !!dialog.talk && !dialog.personalStory,
@@ -1316,10 +1628,40 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return { row: npcRow(status, now), suggest: d.talk.mode === 'talk' ? d.buttons || [] : [], list, open: d.expand?.place ? 'places' : d.expand || null, hint: npcHint(status, now),
       request: member ? (d.accept ? ACCEPT_CHIP : npcRequestChip(status?.request)) : null, ask: member ? requestHint(status?.request) : '' };
   }
+  // 남산 카페 주문 창구 (namsanCafe.js · coffeeBuff.js): 아메리카노 한 잔을 사서 바로 마심 → 1분 동안 바깥 걷기 · 달리기 2배
+  function openCafe(it) {
+    openDialog({ name: it.name, tag: '#b98d5e', lines: [`오늘의 커피는 아메리카노예요.
+한 잔 ${COFFEE_PRICE}냥 · 마시면 1분 동안 발걸음이 가벼워져요.`],
+      choices: [`한 잔 주세요 (${COFFEE_PRICE}냥)`, '다음에'], onChoose: (c) => { if (c === 'yes') void buyCoffee(); } });
+  }
+  async function buyCoffee() {
+    const r = await save.buyCoffee();
+    if (!r.ok) { sfx.miss(); toast(r.message || '커피를 사지 못했어요'); return; }
+    const more = performance.now() < coffeeUntil;
+    coffeeUntil = drinkCoffee(coffeeUntil, performance.now());
+    sfx.coin();
+    toast(more ? '☕ 한 잔 더! 각성 시간이 1분 늘었어요' : '☕ 커피를 마셨어요! 1분 동안 발걸음이 가벼워져요');
+  }
+  // 각성 남은 초가 바뀔 때만 화면에 (매 프레임 ui.set 하지 않음) · 끝나면 한 번 알림
+  function tickCoffee() {
+    if (!coffeeUntil) return;
+    const secs = coffeeSecondsLeft(coffeeUntil, performance.now());
+    if (secs === coffeeShown) return;
+    coffeeShown = secs; ui.set({ coffee: secs });
+    if (!secs) { coffeeUntil = 0; toast('☕ 커피 각성이 끝났어요'); }
+  }
   function openDialog(it) {
+    if (it.llm === 'mongsil' && save.member && save.authenticated
+        && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentChapter === 4
+        && mainStory.snapshot.currentStep === 'CONSULT_REALTOR') {
+      focusGame(canvas);
+      ui.set({ realtorConsultation: { name: S.name || '' }, tutorialDialogOpen: true });
+      return;
+    }
     focusGame(canvas);
     dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
     // 내 화면 주민 별명 (설계 14-3): 제목은 별명 + 작은 원래 이름 (말 걸기 창 · 주민이 된 미니 놀이 주인의 입구 창)
+    if (it.sub) dialog.sub = it.sub; // 이름 옆 작은 설명 (시험관 박문기: 전 무도 심판 · 현 운전면허 시험관)
     const lookCode = it.llm || (it.kind === 'minigame' && it.resident) || null;
     const rangiMember = it.llm === 'rangi' && save.member && save.authenticated;
     if (rangiMember) mainStory.setOwner(save.playerId);
@@ -1337,8 +1679,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     dialog.talk?.begin(() => { if (dialog === opened) pushDialog(); });
     if (it.llm === 'rangi' && save.member && save.authenticated) {
       npcOnboarding.setOwner(save.playerId);
+      mainStory.setPlayerName(S.name);
+      void storyProfile.load(save.playerId).catch(() => {}); // 1장 대사의 {nick}
       mainStory.refresh().then(async (snapshot) => {
         if (snapshot?.enabled && snapshot.enrolled && snapshot.kimssafyTutorialEnabled && snapshot.status === 'ACTIVE' && snapshot.currentChapter === 1) await mainStory.meet();
+        // 김싸피를 만나면 바로 재회 대화(REUNION_TALK · 고정 대사 창)로 이어진다
+        if (dialog === opened && reunionPending()) { closeDialog(); openReunion('story'); return; }
         if (snapshot?.currentStep === 'TRY_FISHING') await mainStory.syncFishCatch(() => fishingApi.inventory());
         if (dialog === opened) {
           opened.personalStory = personalStoryNpc('rangi');
@@ -1351,9 +1697,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           pushDialog();
         }
       }).catch(() => npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }));
-    } else if (lookCode && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
+    } else if (lookCode === 'kpop' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'MEET_YUNA') {
+      // 강남 유나: 어떻게 왔든 유나와 이야기하면 통과 (1101 #7 · 예전엔 강남역 장소 발견만 봐서 대화해도 안 넘어감)
+      void mainStory.yunaMet().then(() => { if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); } })
+        .catch((e) => toast(e?.message || '유나와 만난 기록을 저장하지 못했어요. 잠시 후 다시 말해 주세요.'));
+    } else if (lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && ['TALK_TO_LOCAL', 'WALK_TO_HONGDAE'].includes(mainStory.snapshot.currentStep)) {
       void mainStory.localNpcTalked()
-        .then(() => { if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); } })
+        .then((snapshot) => {
+          if (dialog === opened) { opened.onboarding = mainStory.presentation(); pushDialog(); }
+        })
         .catch((e) => toast(e?.message || '주민 대화 상태를 갱신하지 못했어요. 잠시 후 다시 말해 주세요.'));
     }
     // 회색 버튼의 남은 시간 (약 N분) · 풀리는 시각이 지나면 다시 묻기 (설계 14-2 9단계)
@@ -1371,6 +1723,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     dialog = null; ui.set({ dialog: null }); npcMic.cancel(); npcSpeaker.stop();
     if (wasOpen) { keys.clear(); focusGame(canvas); }
     if (code && !personalGuide) npcApi.leave(code).catch(() => {}); // 대화 자리를 다음 사람에게
+  }
+  function npcVoiceOf(def) {
+    const list = typeof speechSynthesis !== 'undefined' ? speechSynthesis.getVoices() : null;
+    return speakingVoice(def, gameMinutes, list);
   }
   function islandClock() {
     return `${String(Math.floor(gameMinutes / 60)).padStart(2, '0')}:${String(Math.floor(gameMinutes % 60)).padStart(2, '0')}`;
@@ -1405,8 +1761,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         d.revealTo = to;
       };
       // 쉬는 모드 노트 대답은 미리 만든 목소리 파일 (없으면 브라우저 목소리), 대화 모드는 서버 목소리를 문장마다
-      const spoken = r.voice ? npcSpeaker.sayFile(r.voice, r.speech, d.talk.def.pitch, { reveal })
-        : npcSpeaker.say(d.talk.def.code, r.speechId, r.speech, d.talk.def.pitch, { reveal });
+      // 서버 목소리가 없을 때 읽는 브라우저 목소리: 6인방은 프로필(섬 시각별 변화), 나머지는 숫자 pitch 그대로
+      const fallbackVoice = npcVoiceOf(d.talk.def);
+      const spoken = r.voice ? npcSpeaker.sayFile(r.voice, r.speech, fallbackVoice, { reveal })
+        : npcSpeaker.say(d.talk.def.code, r.speechId, r.speech, fallbackVoice, { reveal });
       if (r.end) spoken.then(() => setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, END_LINGER_MS));
     } else {
       pushDialog();
@@ -1414,10 +1772,27 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (r?.end) setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, ((r.speech || '').length / 40) * 1000 + END_LINGER_MS + 1000);
     }
   }
+  // 이번 시즌 (입구마다 다시 받지 않게 1분 보관)
+  let seasonCache = null;
+  function currentSeason() {
+    if (seasonCache && Date.now() - seasonCache.at < 60_000) return seasonCache.value;
+    const value = gameSeasonApi.current().catch((e) => { seasonCache = null; throw e; });
+    seasonCache = { at: Date.now(), value };
+    return value;
+  }
+  // var: setMode(함수 선언)가 초기화 중 먼저 불려도 TDZ 오류 없이 건너뛰게
+  var progressWatch = createProgressWatch({
+    progress: (id) => gameProgressApi.one(id),
+    season: () => { seasonCache = null; return currentSeason(); },
+    notify: (s) => { if (s.levelUp || s.newTitle) sfx.coin(); toast(s.lines.join(' · ')); },
+  });
   function loadGameProgress(d, game) {
     const id = xpGameId(game);
     if (!id) return;
-    gameProgressApi.one(id).then((p) => { if (dialog === d) { d.progress = progressLines(p); pushDialog(); } }).catch(() => {});
+    Promise.all([gameProgressApi.one(id), currentSeason().catch(() => null)]).then(([p, s]) => {
+      progressWatch.arm(id, p, s?.mine?.[id] || null);
+      if (dialog === d) { d.progress = { ...progressLines(p), season: [seasonLine(s, id), id === 'soccer' ? soccerMatchSeasonLine(s) : null].filter(Boolean).join(' · ') || null }; pushDialog(); }
+    }).catch(() => { if (dialog === d) { d.progress = { head: '기록을 불러오지 못했어요', xp: '', next: '' }; pushDialog(); } });
   }
   // 대화 선택지 키: ← → 로 고르기 · 숫자로 바로 · Esc = 다음에. 미니 놀이 주인이 주민이면 [할래! · 이야기하기 · 다음에] (8단계)
   function choiceKeyDown(e) {
@@ -1434,11 +1809,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function choose(c) {
     const it = dialog?.choice;
     closeDialog();
+    // 고정 위치 보리처럼 걸어 다니는 llmNpcs 몸이 없는 주민도 기존 상호작용의 [이야기하기]에서 같은 LLM 대화를 연다.
+    if (c === 'talk' && it?.resident) {
+      const r = llmNpcs.get(it.resident);
+      if (r) { sfx.click(); openDialog(r.it); return; }
+      if (it.resident === BORI.code) { sfx.click(); openDialog({ ...BORI, llm: BORI.code }); return; }
+    }
     if (it?.onChoose) { sfx.click(); it.onChoose(c); return; }
-    // [이야기하기]: 미니 놀이 주인(주민)과 대화창으로 (LLM · 노트 대화, 미니 놀이 입장은 그대로 [할래!])
-    if (c === 'talk' && it?.resident) { const r = llmNpcs.get(it.resident); if (r) { sfx.click(); openDialog(r.it); return; } }
     if (c === 'yes' && it?.game === 'racing') { sfx.open(); enterRacing(it); } // 레이싱 센터는 전체 화면 (주인 부릉이 입구 창을 받음)
-    else if (c === 'yes' && it) { if (storyLocked('MINIGAMES', '미니게임') || tierLocked(it.game)) return; sfx.open(); enterMinigame(it); }
+    else if (c === 'yes' && it) { if (storyLocked('MINIGAMES', '미니게임') || tierLocked(it.game, it)) return; sfx.open(); enterMinigame(it); }
     else { sfx.click(); toast('다음에 또 놀자!'); }
   }
 
@@ -1458,9 +1837,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (seaFishing.active) { endSeaFishing(); return; }
     if (!nearest) return;
     goal = null;
+    if (nearest.kind === 'firstTutorial') { talkFirstTutorial(); return; }
     if (nearest.kind === 'shop') { sfx.open(); enterShop(nearest); return; }
     if (nearest.kind === 'residence') { sfx.open(); enterResidence(nearest); return; }
     if (nearest.kind === 'placedHome') { enterPlacedHome(nearest); return; }
+    if (nearest.kind === 'homeMailbox') { openMailbox(nearest); return; }
     if (nearest.kind === 'property') {
       if (storyLocked('PROPERTY', '부동산')) return;
       if (!save.member || !save.authenticated) { sfx.miss(); toast('매물 상세는 로그인한 주민만 볼 수 있어요'); return; }
@@ -1469,25 +1850,38 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return;
     }
     if (nearest.kind?.startsWith('farm')) { if (!storyLocked('FARMING', '농사') && !tierLocked('FARMING')) farm.interact(nearest); return; }
+    if (nearest.kind === 'coop') { if (!storyLocked('MINIGAMES', '건설 게임') && !tierLocked('COOP_BUILD')) chooseConstruction(); return; }
     if (nearest.kind?.startsWith('coop')) { if (!storyLocked('MINIGAMES', '협동 미니게임') && !tierLocked('COOP_BUILD')) coop.interact(nearest); return; }
-    if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
+    if (nearest.kind === 'licenseTest') { void licenseRun.begin(); return; }
+    if (nearest.kind === 'cafe') { sfx.click(); openCafe(nearest); return; }
+    if (nearest.kind === 'dialog') {
+      sfx.click();
+      openDialog(nearest); // 러버덕 관람 완료는 호숫가 관람 자리(큰 원)에 들어갈 때 기록한다 (updateRubberDuckZone)
+    }
     if (nearest.kind === 'marketFarmShop') { sfx.open(); openShopPanel('farmshop'); return; }
     if (nearest.kind === 'marketBooth') {
       if (!save.member || !save.authenticated) { openDialog({ ...nearest, lines: [...(nearest.lines || []), '사고팔기는 로그인한 회원만 할 수 있어요.'] }); return; }
       openShopPanel('booth', { booth: nearest.booth, merchant: nearest.name }); return;
     }
     if (nearest.kind === 'casino') { if (!tierLocked('CASINO')) api.openCasino(); return; }
-    if (nearest.kind === 'quest') { if (storyLocked('DELIVERY', '배달 퀘스트')) return; sfx.click(); openDialog(nearest.npcCode ? story.talk(nearest) : quest.talk()); return; }
+    if (nearest.kind === 'quest') {
+      if (storyLocked('DELIVERY', '배달 퀘스트')) return;
+      sfx.click();
+      // 2장 보리에게 가는 길: 지하철이 아니어도 보리와 이야기하면 통과 (1101 #6)
+      if (!nearest.npcCode && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'RIDE_TO_BORI') void mainStory.boriMet().catch(() => {});
+      openDialog(nearest.npcCode ? story.talk(nearest) : quest.talk()); return;
+    }
     if (nearest.kind === 'fruit') { if (!storyLocked('DELIVERY', '배달 퀘스트')) quest.pick(nearest); return; }
     if (nearest.kind === 'subway') { sfx.open(); openSubway(nearest.station); }
     if (nearest.kind === 'watertaxi') {
       const pier = world.piers.find((p) => p.id === nearest.pier);
       sfx.open(); taxi.board(pier); airborne = false; vy = 0;
+      refreshBoatTrip(); // 배낚시 출항권이 있으면 멈춘 배 위에서 낚시 안내
       // 물 건너 목적지로 가던 길이면 배 위에서도 도착 선착장까지 이어서 안내
       const pending = boatPending && performance.now() - boatPending.at < 15 * 60 * 1000 ? { hint: boatPending.pier, final: boatPending.final } : {};
       const leg = boatLegFor({ piers: world.piers, from: pier, place: walkGuide.current?.place || null, ...pending });
       boatPending = null;
-      if (leg) { stopNavigation(); boatGuide = leg; navigationTick = 1; toast(boardMessage(pier, leg.pier)); }
+      if (leg) { stopNavigation(); startBoatGuide(leg); toast(boardMessage(pier, leg.pier)); }
       else toast(coarsePointer() ? '수상택시 출발! 조이스틱으로 운전하거나 가고 싶은 물 위를 탭 · ⚡ 가속 · 선착장 앞에서 내리기 버튼' : '수상택시 출발! WASD 운전 · Shift 가속 · 물 위 클릭으로 자동 운항 · 지도 안 한강·바다 어디든 · 선착장 앞에서 E 내리기');
     }
     if (nearest.kind === 'car') {
@@ -1495,7 +1889,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return;
     }
     if (nearest.kind === 'askRide') { sfx.click(); ride.ask(nearest); return; }
-    if (nearest.kind === 'giveFlower') { void giveFlower(friendIds.get(nearest.member), nearest.member); return; }
     if (nearest.kind === 'leaveRide') { canvas.focus({ preventScroll: true }); ride.leave(); return; }
     if (nearest.kind === 'bench') { sitOnBench(nearest); return; }
     if (nearest.kind === 'leaveBench') { standUp(); return; }
@@ -1505,15 +1898,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (nearest.kind === 'leaveTaxi') {
       const [x, z] = taxi.leave(nearest.pier);
-      player.position.set(x, world.groundY(x, z), z); player.rotation.set(0, 0, 0);
+      // 섬(땅) 쪽을 보고 내림 · 카메라는 뒤에서 · 강원 아일랜드는 내리자마자 분수쇼 시작
+      const face = Math.atan2(-nearest.pier.dir[0], -nearest.pier.dir[1]);
+      player.position.set(x, world.groundY(x, z), z); player.rotation.set(0, face, 0); cam.yaw = face + Math.PI;
+      net.warp('taxi'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
+      if (nearest.pier.id === 'gangwon') world.gangwonShow?.restart();
       sfx.open(); toast(`${nearest.pier.name} 선착장에 내렸어요`);
     }
     if (nearest.kind === 'tour') startTour();
+    if (nearest.kind === 'fishingBlocked') { toast(PIER_NO_FISHING_MESSAGE); return; }
+    if (nearest.kind === 'pool') { sfx.click(); toast(POOL_MESSAGE); return; } // 강원 아일랜드 수영장: 수영복 · 물 안 이동은 다음 작업
     if (nearest.kind === 'seaFishing') { if (!storyLocked('FISHING', '낚시') && !tierLocked('FISHING')) startSeaFishing(nearest.spot); return; }
     if (nearest.kind === 'minigame') {
       if (nearest.host) { sfx.click(); openDialog(nearest); return; }
       if (nearest.game === 'racing') { sfx.open(); enterRacing(nearest); return; }
-      if (storyLocked('MINIGAMES', '미니게임') || tierLocked(nearest.game)) return;
+      if (storyLocked('MINIGAMES', '미니게임') || tierLocked(nearest.game, nearest)) return;
       sfx.open(); enterMinigame(nearest);
     }
   }
@@ -1529,14 +1928,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (r.code === 'LAYOUT_CHANGED') { ui.set({ placing: null }); return { ...r, house: S.house }; }
         return r;
       } };
-      const room = door.shop === 'casino' ? new CasinoInterior(options) : door.shop === 'noryangjin' ? new NoryangjinInterior(options) : door.shop === 'farmshop' ? new FarmShopInterior(options) : door.shop === 'multicampus' ? new MulticampusInterior(options) : new Interior(door.shop, options);
+      const room = door.shop === 'casino' ? new CasinoInterior({ ...options, rouletteFloor: true }) : door.shop === 'noryangjin' ? new NoryangjinInterior(options) : door.shop === 'farmshop' ? new FarmShopInterior(options) : door.shop === 'multicampus' ? new MulticampusInterior(options) : new Interior(door.shop, options);
       room.resize(innerWidth / innerHeight);
       await warmUp(room.scene, room.camera);
       interior = room;
       setMode('interior');
+      if (room.kind === 'casino') startFloorRoulette(room);
       marketAppearance.render();
       ui.set({ place: SHOP_INFO[door.shop].title, propertyActive: null, propertyEditing: false, marketCamera: interior.marketMode?.() ?? null });
-      if (door.shop === 'cardealer') openGarage('draw', 'showroom');
       setTimeout(() => toast(door.shop === 'home' ? `${S.name}의 집이에요. 옷장에서 옷을 갈아입고, 🛋 가구 배치로 꾸며 보세요` : `${SHOP_INFO[door.shop].title}에 들어왔어요`), 400);
       if (door.shop === 'noryangjin') void guideFishSale(room);
     });
@@ -1558,6 +1957,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (interior?.saving) { toast('가구를 저장하는 중이에요. 잠시 기다려 주세요.'); return; }
     if (leaving) return;
     leaving = true;
+    closeTryRoom();
     interior?.cancelPlacing();
     // 회원 집: 서버가 기억한 들어가기 전 섬 위치로 (못 받으면 문 앞)
     let back = null;
@@ -1567,6 +1967,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ home: null });
     }
     transition(() => {
+      if (interior?.kind === 'casino') stopFloorRoulette();
       if (interior?.kind === 'noryangjin') interior.dispose();
       interior = null;
       const ok = back && Number.isFinite(back.x) && world.canWalk(back.x, back.z, 0.4);
@@ -1582,37 +1983,79 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 회원 집 들어가기: 지금 섬 위치를 돌아올 자리로 서버에 남기고 서버 배치로 방을 꾸밈
   async function enterHome(spaceId, exitLabel = null) { // exitLabel: 주거 세대면 "n층 복도로 나가기"
     if (!save.member || !save.authenticated) return false;
-    const p = player.position;
+    const p = player.position, [bx, bz] = [p.x, p.z], by = yaw || 0;
     let r;
-    try { r = await housing.enter(spaceId, { x: +p.x.toFixed(2), z: +p.z.toFixed(2), ry: +(yaw || 0).toFixed(2) }); }
+    try { r = await housing.enter(spaceId, { x: +bx.toFixed(2), z: +bz.toFixed(2), ry: +by.toFixed(2) }); }
     catch (e) { if (e.code !== 'SESSION_CHANGED') toast(e.message || '집에 들어가지 못했어요'); return false; }
     shopDoor ||= hereDoor();
     keys.clear(); closeDialog();
     transition(async () => {
-      const room = new Interior('home', { look: S.look, owner: S.name, house: r.items || [], propertyId: r.propertyId,
-        canEdit:r.canEdit !== false,exteriorStyle:r.exteriorStyle,propertyName:r.name,
-        onLayout: (items) => housing.saveChecked(items) });
-      if (exitLabel) for (const sp of room.spots) if (sp.kind === 'exit') sp.label = exitLabel;
+      const room = homeInterior(r, exitLabel);
       room.resize(innerWidth / innerHeight);
       await warmUp(room.scene, room.camera);
       interior = room;
       setMode('interior');
       marketAppearance.render();
-      ui.set({ place: r.name, home: { name: r.name, allowance: r.furnitureAllowance || {},canEdit:r.canEdit !== false }, propertyActive: r.propertyId, propertyEditing: false });
+      ui.set({ place: r.name, home: homeUi(r, room), propertyActive: r.propertyId, propertyEditing: false });
       setTimeout(() => toast(r.canEdit === false ? `${r.name}에 놀러 왔어요. 공간을 둘러보세요` : `${r.name}이에요. 가구를 배치해 나만의 공간으로 꾸며 보세요`), 400);
     });
     return true;
   }
+  // 회원 집 방 (r: 들어가기 · 배치 응답) — homeLevel 만큼 넓은 방 · 4단계부터 2층
+  function homeInterior(r, exitLabel = null) {
+    const room = new Interior('home', { look: S.look, owner: S.name, house: r.items || [], propertyId: r.propertyId,
+      canEdit:r.canEdit !== false,exteriorStyle:r.exteriorStyle,propertyName:r.name, homeLevel: r.homeLevel || 1, wallpaper: r.wallpaper, floorColor: r.floor,
+      onLayout: (items) => housing.saveChecked(items) });
+    room.homeInfo = { ...r, exitLabel };
+    if (exitLabel) for (const sp of room.spots) if (sp.kind === 'exit') sp.label = exitLabel;
+    return room;
+  }
+  const homeUi = (r, room) => ({ name: r.name, allowance: r.furnitureAllowance || {}, canEdit: r.canEdit !== false, floors: room.floors, floor: room.floor });
+  // 계단 E · 꾸미기 중 층 버튼: 다른 층으로 (잠깐 어두워졌다가)
+  function goHomeFloor(floor) {
+    const room = interior;
+    if (!room?.floors || room.floors < 2 || floor === room.floor || room.saving) return;
+    if (room.placing) { room.cancelPlacing(); ui.set({ placing: null }); }
+    keys.clear(); sfx.step();
+    transition(() => {
+      if (interior !== room || !room.goFloor(floor)) return;
+      const home = ui.get().home;
+      if (home) ui.set({ home: { ...home, floor: room.floor } });
+      toast(room.floor ? '2층이에요' : '1층이에요');
+    });
+  }
+  // 집을 넓혔을 때 · 벽지 · 바닥을 바꿨을 때 그 집 안에 있으면: 가구 · 층은 그대로 두고 넓어진 방 · 새 벽지 · 바닥으로 다시 지음 (patch: { wallpaper } | { floor })
+  function rebuildHomeRoom(propertyId, level, patch = {}) {
+    const old = interior;
+    if (!old || old.kind !== 'home' || !housing.active || String(old.propertyId) !== String(propertyId) || !old.homeInfo) return;
+    transition(async () => {
+      if (interior !== old) return;
+      old.cancelPlacing(); old.setEditMode(false);
+      const room = homeInterior({ ...old.homeInfo, homeLevel: level, ...patch, items: old.layout }, old.homeInfo.exitLabel);
+      room.resize(innerWidth / innerHeight);
+      await warmUp(room.scene, room.camera);
+      if (interior !== old) return;
+      interior = room;
+      ui.set({ home: homeUi(room.homeInfo, room), propertyEditing: false, placing: null, shop: null });
+    });
+  }
   // ---------- 배치형 단독주택 (placedHomes.js · 규칙 homeSites.js) ----------
-  //  문 앞 E: 내 집 → 들어가기 (나오면 이 문 앞) · 남의 집 → 잠김 안내
+  //  문 앞 E: 내 집 → 들어가기 · 남의 집 → 구경하기 (로그인한 누구나 · 가구는 주인만) — 나오면 이 문 앞
   function enterPlacedHome(door) {
-    if (door.mine && save.member && save.authenticated) {
-      const spaceId = placedHomes.spaceOf(door.propertyId);
-      if (spaceId) { sfx.open(); shopDoor = door; void enterHome(spaceId); return; }
-      toast('집 정보를 불러오는 중이에요. 잠시 뒤 다시 와 주세요'); void refreshPropertyBuildings(); return;
+    if (!save.member || !save.authenticated) {
+      sfx.miss();
+      openDialog({ name: `${door.ownerName}님의 집`, tag: '#d98aa0', lines: [`${door.ownerName}님의 집이에요.`, '로그인한 주민은 누구나 놀러 가서 집을 구경할 수 있어요.'] });
+      return;
     }
-    sfx.miss();
-    openDialog({ name: `${door.ownerName}님의 집`, tag: '#d98aa0', lines: [`${door.ownerName}님의 집이에요. 문이 잠겨 있어요.`, '집주인에게 초대 코드를 받으면 놀러 갈 수 있어요.\n☰ 메뉴 → 초대 코드로 놀러 가기에 넣어 주세요.'] });
+    const spaceId = placedHomes.spaceOf(door.propertyId);
+    if (spaceId) { sfx.open(); shopDoor = door; void enterHome(spaceId); return; }
+    toast('집 정보를 불러오는 중이에요. 잠시 뒤 다시 와 주세요'); void refreshPropertyBuildings(); void refreshHomeSites();
+  }
+  //  앞마당 우체통 E: 남의 집 → 방명록 쓰기 · 내 집 → 받은 방명록 (GuestbookPanel)
+  function openMailbox(post) {
+    if (!save.member || !save.authenticated) { sfx.miss(); toast('방명록은 로그인한 주민만 쓸 수 있어요'); return; }
+    sfx.open(); keys.clear();
+    ui.set({ guestbook: { propertyId: post.propertyId, ownerName: post.ownerName, mine: !!post.mine }, bag: null, questLog: null, npcBook: null, phone: null });
   }
   //  자리 정하기: 내 앞에 반투명 집 (문은 나를 봄) · 걸으면서 고르고 R 돌리기 · E 짓기 · Esc 그만
   //  처음 놓기는 무료 · 옮기기는 이사비 (서버가 칸 지도 · 다른 집 · 내 위치로 다시 확인)
@@ -1628,14 +2071,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode !== 'world') { toast('섬 위에서 집 자리를 정할 수 있어요'); return false; }
     keys.clear(); closeDialog(); if (cab) closeCab();
     ui.set({ shop: null, phone: null, bag: null, questLog: null, npcBook: null });
-    homePlacing = { propertyId, style: look.style, roof: look.roof, wall: look.wall, moving, turn: 0, x: NaN, z: NaN, rot: 0, err: undefined, checkT: 0, saving: false };
+    cancelHomePlacement();
+    if (moving) placedHomes.lift(propertyId); // 옛 자리는 장애물이 아님 (걸어서 지나가며 겹치게도 옮김)
+    homePlacing = { propertyId, style: look.style, roof: look.roof, wall: look.wall, level: look.level || 1, moving, turn: 0, x: NaN, z: NaN, rot: 0, err: undefined, checkT: 0, saving: false };
     updateHomePlacement(0);
     toast(coarsePointer() ? '걸어 다니며 빈 땅을 골라요 · 아래 버튼으로 돌리기 · 여기 짓기' : '걸어 다니며 빈 땅을 골라요 · R 돌리기 · E 여기 짓기 · Esc 그만 (택시 · 지도도 쓸 수 있어요)');
     return true;
   }
   function cancelHomePlacement(say = false) {
     if (!homePlacing) return;
+    const id = homePlacing.propertyId;
     homePlacing = null; placedHomes.hideGhost(); pushHomePlacing();
+    // 들어 올린 집을 내려놓음: 그 자리에 서 있었으면 갇히지 않게 문 앞으로
+    const c = placedHomes.land(), door = c && placedHomes.doorOf(id), p = player.position;
+    if (door && p.x > c.x0 - 0.4 && p.x < c.x1 + 0.4 && p.z > c.z0 - 0.4 && p.z < c.z1 + 0.4) {
+      const [x, z] = door.ret;
+      p.set(x, world.groundY(x, z), z); yaw = door.retYaw || 0; player.rotation.y = yaw; snapCamera();
+    }
     if (say) toast('집 자리 정하기를 그만뒀어요. 부동산 → 내 부동산에서 다시 정할 수 있어요');
   }
   function rotateHomePlacement() {
@@ -1666,7 +2118,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const r = await housing.placeHome(hp.propertyId, spot);
     if (homePlacing === hp) hp.saving = false;
     if (r.ok && isCurrentPropertySession(session)) {
-      placedHomes.put({ propertyId: hp.propertyId, ownerName: S.name, ...spot, style: r.placement?.style ?? spot.style, revision: r.placement?.revision ?? 1 });
+      placedHomes.put({ propertyId: hp.propertyId, ownerName: S.name, ...spot, level: hp.level, style: r.placement?.style ?? spot.style, revision: r.placement?.revision ?? 1 });
       if (homePlacing === hp) cancelHomePlacement();
     } else {
       if (r.code === 'HOME_SPOT_TAKEN') void refreshHomeSites();
@@ -1705,35 +2157,25 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else if (floor > 1 || interior?.residence) { const el = room.spots.find((s) => s.kind === 'elevator'); room.player.position.set(el.x - 0.6, 0, el.z); room.yaw = -Math.PI / 2; }
     enterRoom(room, `${b.name} ${room.floorLabel}`, floor === 1 ? `${b.name} 로비예요. 엘리베이터에서 층을 골라요` : `${floor}층이에요. 세대 문 앞에서 E로 들어가요`);
   }
-  //  세대 문: 내 집 → 서버 입장(enterHome, 가구 저장) · 남의 집 → "OOO님의 집" 안내 · 빈 세대 → 분양 안내 / 모델하우스 둘러보기
+  //  세대 문: 내 집 → 서버 입장(enterHome, 가구 저장) · 남의 집 → 구경하기 (로그인한 누구나 · 가구는 주인만) · 빈 세대 → 분양 안내
   function enterResidenceUnit(unit) {
     const st = residences.state(unit.parcelCode), member = save.member && save.authenticated;
-    if (st?.status === 'MINE' && st.spaceId) {
+    if (member && (st?.status === 'MINE' || st?.status === 'SOLD') && st.spaceId) {
       residence.unit = unit; residence.floor = unit.floor;
       void enterHome(st.spaceId, residenceType(residence.b).floors > 1 ? `${unit.floor}층 복도로 나가기` : null).then((ok) => { if (!ok && residence) residence.unit = null; });
       return;
     }
     if (st?.status === 'SOLD') {
       sfx.miss();
-      openDialog({ name: unit.name, tag: '#7aa0b8', lines: [`${st.ownerName}님의 집이에요. 문이 잠겨 있어요.`, '집주인에게 초대 코드를 받으면 놀러 갈 수 있어요.\n☰ 메뉴 → 초대 코드로 놀러 가기에 넣어 주세요.'] });
+      openDialog({ name: unit.name, tag: '#7aa0b8', lines: [`${st.ownerName}님의 집이에요.`, member ? '집 정보를 불러오는 중이에요. 잠시 뒤 다시 와 주세요.' : '로그인한 주민은 누구나 놀러 가서 집을 구경할 수 있어요.'] });
+      if (member) void refreshPropertyBuildings();
       return;
     }
     if (member && !st) { sfx.miss(); toast('세대 정보를 불러오는 중이에요. 잠시 뒤 다시 와 주세요'); void refreshPropertyBuildings(); return; }
     const price = st?.status === 'AVAILABLE' ? `분양 중 · ${st.price.toLocaleString()}냥` : '분양 준비 중';
-    openDialog({ name: unit.name, tag: '#7aa0b8', lines: [`${price}\n가구를 들인 모델하우스를 둘러볼 수 있어요. 사면 빈 집으로 입주해요.`],
-      choices: member && st?.status === 'AVAILABLE' ? ['분양 안내 보기', '모델하우스 둘러보기'] : ['모델하우스 둘러보기', '그만 볼게요'],
-      onChoose: (c) => {
-        if (member && st?.status === 'AVAILABLE') { if (c === 'yes') openShopPanel('realty', { parcelId: st.parcelId, details: true }); else showModelHouse(unit, st); }
-        else if (c === 'yes') showModelHouse(unit, st);
-      } });
-  }
-  // 모델하우스: 기본 가구(서버 starter_layout) 그대로, 편집·저장 없음
-  function showModelHouse(unit, st) {
-    residence.unit = unit; residence.floor = unit.floor;
-    const room = new Interior('home', { look: S.look, owner: S.name, house: st?.starterLayout || [], propertyId: unit.parcelCode, canEdit: false,
-      exteriorStyle: residenceType(residence.b).style, propertyName: `${unit.name} (모델하우스)` });
-    if (residenceType(residence.b).floors > 1) for (const s of room.spots) if (s.kind === 'exit') s.label = `${unit.floor}층 복도로 나가기`;
-    enterRoom(room, `${unit.name} 모델하우스`, '모델하우스예요. 둘러보기만 할 수 있어요');
+    const forSale = member && st?.status === 'AVAILABLE';
+    openDialog({ name: unit.name, tag: '#7aa0b8', lines: [`${price}\n사면 빈 집으로 입주해요.`],
+      ...(forSale ? { choices: ['분양 안내 보기', '그만 볼게요'], onChoose: (c) => { if (c === 'yes') openShopPanel('realty', { parcelId: st.parcelId, details: true }); } } : {}) });
   }
   // 세대에서 그 층 복도로: 내 집이면 서버에 나가기를 남긴 뒤
   async function leaveUnitToCorridor() {
@@ -1820,7 +2262,63 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     sfx.open(); keys.clear(); ui.set({ shop: { kind, ...options } });
     if (marketKind && save.authenticated) market.refresh(api.me(), (key) => canTradeHere(mode, interior?.kind, key));
   }
-  function closeShop() { ui.set({ shop: null }); showLook(); marketAppearance.render(); }
+  function closeShop() { closeTryRoom(); ui.set({ shop: null }); showLook(); marketAppearance.render(); }
+
+  // 🏠 가구점 '내 집에 놓아 보기' (옷가게 피팅룸처럼): 가게 대신 내 집을 본뜬 방을 위에서 보여 줌 — 저장하지 않음 (furnitureTryRoom.js)
+  //  회원 집(부동산 공간)이 있으면 고른 집의 배치 · 크기 · 벽지 · 바닥을 서버에서 받고, 없으면 예전 내 집 배치
+  let tryRoom = null, tryRoomHomes = [], tryRoomLoading = 0;
+  const syncTryRoom = (extra = {}) => ui.set({ tryRoom: tryRoom ? { ...tryRoom.summary(), homes: tryRoomHomes, ...extra } : null });
+  async function openTryRoom(spaceId = null) {
+    if (mode !== 'interior' || interior?.kind !== 'furniture') return { ok: false, message: '가구점 안에서만 놓아 볼 수 있어요' };
+    const ticket = ++tryRoomLoading;
+    ui.set({ tryRoom: { loading: true, homes: tryRoomHomes } });
+    let home;
+    try {
+      const mine = save.member && save.authenticated ? await housing.api.mine() : { items: [] };
+      tryRoomHomes = (mine.items || []).filter((m) => m.spaceId).map((m) => ({ spaceId: m.spaceId, name: m.name }));
+      const pick = tryRoomHomes.find((h) => h.spaceId === spaceId) || tryRoomHomes[0];
+      if (pick) {
+        const r = await housing.api.placements(pick.spaceId);
+        home = { spaceId: pick.spaceId, name: r.name || pick.name, layoutVersion: r.layoutVersion, items: r.items || [], allowance: r.furnitureAllowance || {},
+          homeLevel: r.homeLevel, wallpaper: r.wallpaper, floor: r.floor, exteriorStyle: r.exteriorStyle };
+      } else {
+        home = { spaceId: null, name: '내 집', items: S.house || [], homeLevel: 1,
+          allowance: Object.fromEntries(itemsOf('furniture').map((it) => [it.id, save.owned(it.id)])) };
+      }
+    } catch (error) {
+      if (ticket === tryRoomLoading) ui.set({ tryRoom: { error: error?.message || '내 집 정보를 불러오지 못했어요', homes: tryRoomHomes } });
+      return { ok: false };
+    }
+    if (ticket !== tryRoomLoading || mode !== 'interior' || !ui.get().shop) return { ok: false };
+    tryRoom?.dispose();
+    tryRoom = new FurnitureTryRoom(S.look, home);
+    tryRoom.resize(innerWidth / innerHeight);
+    const panel = document.getElementById('shopPanel')?.getBoundingClientRect();
+    tryRoom.aim(panel && panel.width < innerWidth * 0.8 ? panel.right / innerWidth : 0); // 왼쪽 판에 가리지 않게 (판이 화면을 거의 덮는 폰은 그대로)
+    keys.clear();
+    syncTryRoom();
+    return { ok: true };
+  }
+  function closeTryRoom() {
+    tryRoomLoading++;
+    if (!tryRoom && !ui.get().tryRoom) return;
+    tryRoom?.dispose(); tryRoom = null;
+    ui.set({ tryRoom: null });
+  }
+  // 놓아 보기 키: R 돌리기 · E/Enter/Space 놓기 · Esc 놓는 중 그만 · Delete 방에서 빼기 (WASD 는 keys 로 update 가 받음)
+  function tryRoomKey(e) {
+    if (!tryRoom?.placing || e.repeat) return false;
+    if (e.code === 'KeyR') { tryRoom.rotate(); sfx.click(); }
+    else if (['KeyE', 'Enter', 'Space'].includes(e.code)) {
+      e.preventDefault();
+      void tryRoom.confirm().then((err) => { if (err) { sfx.miss(); toast(err); } else sfx.step(); syncTryRoom(); });
+      return true;
+    } else if (e.code === 'Escape') tryRoom.cancel();
+    else if (e.code === 'Delete' || e.code === 'Backspace') tryRoom.discard();
+    else return false;
+    syncTryRoom();
+    return true;
+  }
   let insideNearest = null;
   function interactInside() {
     if (dialog) return;
@@ -1838,11 +2336,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.click();
       interior.standStudy?.([...others.list.values()].filter((r) => r.av.root.visible).map((r) => [r.av.root.position.x, r.av.root.position.z]));
     }
+    else if (n.kind === 'casino-sofa') {
+      sfx.click(); keys.clear();
+      interior.sitSofa?.(n, [...others.list.values()].filter((r) => r.av.root.visible).map((r) => [r.av.root.position.x, r.av.root.position.z]));
+    }
+    else if (n.kind === 'leaveCasinoSofa') {
+      sfx.click(); keys.clear();
+      interior.standSofa?.([...others.list.values()].filter((r) => r.av.root.visible).map((r) => [r.av.root.position.x, r.av.root.position.z]));
+    }
     else if (n.kind === 'farmPlot') { if (!tierLocked('FARMING')) farm.interact(n); }
     else if (n.kind === 'elevator') openElevator();
     else if (n.kind === 'unitDoor') { sfx.open(); enterResidenceUnit(n.unit); }
     else if (n.kind === 'slot') { if (!tierLocked('CASINO')) { sfx.open(); api.openCasino(); } }
+    else if (n.kind === 'casino-lounge') { if (!tierLocked('CASINO')) { sfx.open(); api.openCasinoLounge(); } }
     else if (n.kind === 'roulette') { if (!tierLocked('CASINO')) { sfx.open(); api.openRoulette(); } }
+    else if (n.kind === 'roulette-seat') { if (!tierLocked('CASINO')) { sfx.open(); void api.sitRoulette(n.seatNo); } }
     else if (n.kind === 'poker') { if (!tierLocked('CASINO')) { sfx.open(); api.openPoker(); } }
     else if (n.kind === 'blackjack') { if (!tierLocked('CASINO')) { sfx.open(); api.openBlackjack(); } }
     else if (n.kind === 'casino-cashier') {
@@ -1858,14 +2366,30 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     else if (n.kind === 'keeper') {
       sfx.click();
+      const receivesStoryCar = interior.info.panel === 'cardealer'
+        && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'RECEIVE_FIRST_VEHICLE';
       openDialog({
         ...n,
-        after: () => (interior.info.panel === 'cardealer'
-          ? openGarage('draw', 'showroom')
-          : openShopPanel(interior.info.panel)),
+        lines: receivesStoryCar
+          ? ['면허 합격 축하한다멍! 이제 네 첫 차를 장만할 차례다멍.', '공짜 차는 없다멍~ 그림판에 타고 싶은 차를 그리면 3D 로 만들어 준다멍. 냥을 내고 저장하면 네 차다멍!']
+          : n.lines,
+        after: async () => {
+          if (receivesStoryCar) { openGarage('draw', 'showroom'); return; } // 1101 #11: 냥을 내고 그려서 산다
+          if (interior.info.panel === 'cardealer') openGarage('draw', 'showroom');
+          else openShopPanel(interior.info.panel);
+        },
       });
     }
-    else if (n.kind === 'closet') openShopPanel('wardrobe');
+    else if (n.kind === 'closet') {
+      if (!interior.canEdit) { toast('다른 사람 집 옷장은 열 수 없어요'); return; }
+      openShopPanel('wardrobe');
+    }
+    else if (n.kind === 'stairs') goHomeFloor(n.to);
+    else if (n.kind === 'seat') { sfx.click(); keys.clear(); interior.sitSeat(n.seat); } // 내 집 소파 · 의자 · 벤치
+    else if (n.kind === 'leaveSeat') { // 같은 방 다른 주민이 선 자리는 피해서 일어섬
+      sfx.click();
+      interior.standSeat([...others.list.values()].filter((r) => r.av.root.visible).map((r) => [r.av.root.position.x, r.av.root.position.z]));
+    }
     else if (n.kind === 'furn') { sfx.click(); interior.pickUp(n.f); ui.set({ placing: { name: n.f.it.name, from: true } }); }
   }
   async function placeHere() {
@@ -1904,6 +2428,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ subway: { here: here.name, stops } });
   }
   function closeSubway() { subway = null; ui.set({ subway: null }); }
+  function reportSubwayArrival(from, to) {
+    if (save.authenticated) void mainStory.subwayRide(from.id, to.id).catch(() => {});
+  }
   // 초록 순환열차: 실제로 선로를 따라 타고 감 (원래 동글스울 열차처럼)
   let trainRide = null;
   function rideTo(id) {
@@ -1921,11 +2448,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     transition(() => {
       ui.set({ travel: { kind: 'subway', title: `${from.name} → ${to.name}`, sub: `이번 역은 ${to.name}, ${to.name}역입니다` } });
       player.position.set(to.exit[0], world.groundY(to.exit[0], to.exit[1]), to.exit[1]);
+      net.warp('subway'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
       yaw = 0; player.rotation.y = 0; goal = null;
       gameMinutes = (gameMinutes + travelMinutes(from, to)) % (24 * 60);
       snapCamera();
       let beeps = 0; const tick = setInterval(() => { sfx.tick(); if (++beeps >= 3) clearInterval(tick); }, 420);
-      setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`${to.name}역에 도착했어요!`); }), 1700);
+      setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`${to.name}역에 도착했어요!`); reportSubwayArrival(from, to); }), 1700);
     });
   }
 
@@ -1952,6 +2480,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (myVehicleAssetId) trackDriveStarted(myVehicleAssetId);
     tutorial.near('car');
     toast('W 가속 · S 브레이크 · A/D 핸들 · Shift 부스터 · V / E 내리기');
+    // 걷기 안내 중에 차에 타면 같은 목적지로 차 길을 다시 찾는다 (1101 #14)
+    const walking = walkGuide.current?.place;
+    if (walking && navigation && !navigation.automatic) {
+      walkGuide.stop(); navigation = null; ui.set({ navigation: null });
+      if (startCarNavigation(walking).ok) toast(`차에 탔어요. ${walking.name}까지 차 길로 다시 안내해요`);
+    }
   }
   function leaveCar() {
     const s = car.exitSpot();
@@ -1964,6 +2498,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ driving: false, speed: 0, prompt: null });
     net.forcePose();
     canvas.focus({ preventScroll: true }); sfx.open();
+    // 차로 못 가는 목적지: 도로 끝에서 내리면 걸어서 이어 안내 (1101 #14)
+    if (walkAfterCar) { const place = walkAfterCar; walkAfterCar = null; if (startNavigationTo(place).ok) { toast(`내려서 ${place.name}까지 걸어서 안내해요`); return; } }
     toast('차에서 내렸어요. V 로 제자리에서 다시 탈 수 있어요');
   }
   // 🚗 V · 폰 내 차: 현재 위치에서 바로 승하차
@@ -2136,17 +2672,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     renderCab();
     return true;
   }
-  // 폰 앱을 떠날 때 그 앱이 쓰던 상태 정리 (택시 목록 · 랭킹)
+  // 폰 앱을 떠날 때 그 앱이 쓰던 상태 정리 (택시 목록)
   function leavePhoneApp(next) {
     const app = ui.get().phone?.app;
     if (app === next) return;
     if (app === 'cab') closeCab();
-    if (app === 'ranking') ui.set({ ranking: null });
   }
   // 폰 앱에 들어갈 때 준비 (못 들어가면 false)
   function enterPhoneApp(app) {
     if (app === 'cab') return startCab();
-    if (app === 'ranking' && !ui.get().ranking) api.openRanking(Object.keys(GAMES)[0]);
     return true;
   }
   function closeCab() { cab = null; ui.set({ cab: null }); }
@@ -2160,6 +2694,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const paid = await save.rideTaxi(d.name, d.fare, d.parcelId, { x: d.x, z: d.z }, d.placeCode);
     if (!paid.ok) { sfx.miss(); if (paid.message) toast(paid.message); return; }
     sfx.coin();
+    const fare = paid.fare ?? d.fare; // 회원은 서버가 정한 요금
     let spot = [d.x, d.z];
     for (let r = 0; r <= 4; r += 0.5) {
       const n = Math.max(1, Math.round(r * 6)); let ok = false;
@@ -2167,11 +2702,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (ok) break;
     }
     transition(() => {
-      ui.set({ travel: { kind: 'cab', title: `🚕 ${d.name}(으)로 가는 중…`, sub: d.free?'내 부동산으로 무료 이동해요':`요금 ${d.fare}냥을 냈어요` } });
+      ui.set({ travel: { kind: 'cab', title: `🚕 ${d.name}(으)로 가는 중…`, sub: d.free?'내 부동산으로 무료 이동해요':`요금 ${fare}냥을 냈어요` } });
       player.position.set(spot[0], world.groundY(spot[0], spot[1]), spot[1]); airborne = false; vy = 0; goal = null;
+      net.warp('taxi'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
       gameMinutes = (gameMinutes + Math.max(10, Math.round(d.dist / TRAVEL_WALK_SPEED / 30) * 10)) % (24 * 60);
       snapCamera();
-      setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`🚕 ${d.name}에 도착했어요! (${d.free?'무료':`-${d.fare}냥`})`); }), 1500);
+      setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`🚕 ${d.name}에 도착했어요! (${d.free?'무료':`-${fare}냥`})`); }), 1500);
     });
   }
 
@@ -2179,16 +2715,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   async function showResult({ id, title, score, coins, rows, settlement }) {
     save.persist(); // 낚시 도감 등
     const owner = save.owner;
+    const tasteCopy = mainStory.tasteAccess(id)?.resultMessage;
     const r = settlement ? { ...settlement, best: score, isBest: false } : await save.submit(id, score, coins);
-    if (!settlement && save.member && save.authenticated && owner === save.owner) { playedGames.mark(id); void mainStory.refresh().catch(() => {}); }
+    if (!settlement && save.member && save.authenticated && owner === save.owner) { if (!r.taste) playedGames.mark(id); void mainStory.refresh().catch(() => {}); }
     if (settlement && owner === save.owner) { save.setCoins(settlement.coinBalance); void save.refreshCoins(); }
     if (owner !== save.owner) return;
     coins = r.grantedCoins ?? coins;
-    if (r.message) toast(r.message);
-    const ranking = settlement ? null : await save.ranking(id);
+    if (r.taste && tasteCopy) toast(tasteCopy);
+    else if (r.message) toast(r.message);
+    const ranking = settlement || r.taste ? null : await save.ranking(id);
     setTimeout(() => {
       if (owner !== save.owner || mode !== 'mini') return;
-      ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank ?? ranking?.me?.rank ?? null, ranking: ranking?.list ?? null, online: !!ranking, settlement } });
+      ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank ?? ranking?.me?.rank ?? null, ranking: ranking?.list ?? null, online: !!ranking, settlement, taste: !!r.taste, tasteMessage: r.taste ? tasteCopy : null } });
       if (coins > 0) sfx.coin();
     }, 700);
   }
@@ -2325,10 +2863,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (last && Math.abs(last.x - p.x) < 0.05 && Math.abs(last.z - p.z) < 0.05) return;
     save.savePosition(p.x, p.z, yaw);
   }
-  addEventListener('pagehide', () => { rememberPos(0, true); save.flush(true); }); // 아직 못 보낸 저장도 서버로
+  addEventListener('pagehide', () => { closeSlotSession(); stopFloorRoulette(); rememberPos(0, true); save.flush(true); }); // 아직 못 보낸 저장도 서버로
   // 이어하기: 마지막 위치에서 시작. 저장된 자리가 섬 밖·물·건물 안이면 광화문광장
   function placeAtLastPos() {
-    const p = save.lastPosition(), ok = !!p && world.canWalk(p.x, p.z, 0.4);
+    const p = save.lastPosition();
+    const ok = !!p && world.canWalk(p.x, p.z, 0.4);
     const x = ok ? p.x : world.spawn.x, z = ok ? p.z : world.spawn.z;
     player.position.set(x, world.groundY(x, z), z);
     yaw = ok ? p.ry || 0 : 0; player.rotation.y = yaw;
@@ -2339,10 +2878,27 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const shop = ui.get().shop?.kind;
     return shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
   };
-  const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0, t: 0, spin: false, mt: 0 };
+  const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0, t: 0, spin: false, mt: 0, pointerId: null };
+  function cancelCanvasDrag(stopMirror = true) {
+    const pointerId = drag.pointerId, wasSpin = drag.spin;
+    drag.on = false; drag.spin = false; drag.pointerId = null;
+    canvas.classList.remove('grabbing'); makeView.dragging = false;
+    if (pointerId != null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+    if (stopMirror && wasSpin) interior?.releaseMirror(true);
+  }
+  const offCasinoPointer = ui.subscribe(() => {
+    if (ui.get().casino && (drag.on || drag.pointerId != null)) cancelCanvasDrag();
+  });
+  const firstTutorialBlocksPointer = () => firstTut?.phase === 'cutscene' || !!firstTut?.confirm;
   const onDown = (e) => {
-    if (ui.get().exitConfirm) return;
+    if (ui.get().exitConfirm || ui.get().casino || firstTutorialBlocksPointer()) return;
     canvas.focus({ preventScroll: true });
+    if (mode === 'interior' && tryRoom) { // 놓아 보기: 바닥 클릭 = 놓는 중인 가구를 그리로 · 놓인 가구 클릭 = 집어 듦
+      if (e.button !== 0) return;
+      const rect = canvas.getBoundingClientRect();
+      if (tryRoom.click((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2)) { sfx.click(); syncTryRoom(); }
+      return;
+    }
     if (mode === 'world' && seaFishing.active) { if (e.button === 0) seaFishing.press(); return; }
     if (mode === 'mini' && e.button === 2 && mini.secondaryDown) { mini.secondaryDown(e); return; }
     if (mode === 'mini' && e.button === 0) { mini.pointerDown(e, innerWidth, innerHeight); return; }
@@ -2357,13 +2913,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 거울 보는 중: 상점 판 밖(게임 화면)을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 좌우로 돌림 (판 안 목록 스크롤 · 버튼은 판이 받음)
     const spin = mode === 'interior' && !!interior && !!mirrorView() && e.isPrimary !== false;
     if (!spin && mode !== 'world' && !(mode === 'interior' && interior?.view)) return;
-    Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), spin, mt: performance.now() });
+    Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), spin, mt: performance.now(), pointerId: e.pointerId });
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
     canvas.classList.add('grabbing');
     hideHint();
   };
   const onMove = (e) => {
-    if (!drag.on) return;
+    if (ui.get().casino) { cancelCanvasDrag(); return; }
+    if (!drag.on || firstTutorialBlocksPointer()) return;
     if (mode === 'make') { makeView.spin += (e.clientX - drag.x) * 0.012; drag.x = e.clientX; return; }
     if (drag.spin) {
       const now = performance.now();
@@ -2380,11 +2937,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     drag.x = e.clientX; drag.y = e.clientY;
   };
   const onUp = (e) => {
+    if (firstTutorialBlocksPointer()) { cancelCanvasDrag(); return; }
     if (mode === 'world' && seaFishing.active) { if (e.button === 0) seaFishing.release(); return; }
     if (!drag.on) return;
-    drag.on = false; canvas.classList.remove('grabbing'); makeView.dragging = false;
+    const wasSpin = drag.spin;
+    cancelCanvasDrag(false);
     // 멈췄다 뗐으면(마지막으로 움직인 지 0.1초 넘게) 그 자리에서 멈춤 · 휙 밀고 뗐으면 조금 더 돌다 멈춤
-    if (drag.spin) { drag.spin = false; interior?.releaseMirror(performance.now() - drag.mt > 100); return; }
+    if (wasSpin) { interior?.releaseMirror(performance.now() - drag.mt > 100); return; }
     if (mode === 'world' && e.type === 'pointerup' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && performance.now() - drag.t < 500) clickMove(e.clientX, e.clientY);
   };
   const onCtx = (e) => e.preventDefault();
@@ -2392,10 +2951,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onUp);
+  canvas.addEventListener('lostpointercapture', cancelCanvasDrag);
   canvas.addEventListener('contextmenu', onCtx);
 
   // 땅 클릭 → 그곳으로 걷기 (휘는 지평선을 따라 광선을 조금씩 내려 보냄)
   function clickMove(cx, cy) {
+    if (firstTutorialBlocksPointer()) return;
     if (car.driving || ride.riding || dialog || subway || cab || tour) { if (dialog) interact(); return; }
     const rc = canvas.getBoundingClientRect();
     camera.updateMatrixWorld();
@@ -2426,12 +2987,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let zoneT = 0;
   function updateTrain(dt, t) {
     const r = world.railway.updateRide(dt);
+    player.scale.setScalar(PERSON + (ACTOR - PERSON) * (r.inside || 0)); // 승강장에선 평소 크기 · 열차에 드나들며 지붕 아래 크기(ACTOR)로 바뀜
     player.position.set(r.x, r.y || 0, r.z);
     if (r.yaw !== undefined) yaw = r.yaw;
     if (r.wait !== undefined && ui.get().ride?.wait !== Math.ceil(r.wait)) ui.set({ ride: { to: trainRide.to.name, wait: Math.ceil(r.wait) } });
     if (r.event === 'boarding') { toast('열차가 들어왔어요. 탑승!'); ui.set({ ride: { to: trainRide.to.name } }); }
     if (r.event === 'stop') { const st = world.stations.find((q) => q.id === r.stop); if (st) toast(`이번 역은 ${st.name}역입니다`); }
-    if (r.event === 'arrived') { sfx.open(); toast(`${trainRide.to.name}역 도착! 띵동~`); }
+    if (r.event === 'arrived') {
+      const { from, to } = trainRide;
+      sfx.open(); toast(`${to.name}역 도착! 띵동~`);
+      reportSubwayArrival(from, to);
+    }
     // 달리는 동안 카메라는 열차 뒤에서 따라감
     if (r.heading) {
       const want = Math.atan2(-r.heading[0], -r.heading[1]);
@@ -2456,13 +3022,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   function updateWorld(dt, t) {
     if (ui.get().exitConfirm) return;
-    player.scale.setScalar(trainRide || taxi.riding ? ACTOR : PERSON); // 트램·수상택시 안에선 지붕 아래로 들어가게 차 크기로
+    player.scale.setScalar(taxi.riding ? ACTOR : PERSON); // 수상택시 안에선 지붕 아래로 들어가게 차 크기로 (열차는 updateTrain 이 정함)
     if (trainRide) { updateTrain(dt, t); return; }
     const mv = _mv.set(0, 0, 0);
     const access = movementAccess();
     let autoStep = false;
     if (taxi.riding) {
-      const b = taxi.update(dt, t, dialog || ui.get().tutorialDialogOpen ? new Set() : keys, cam.yaw, dialog || ui.get().tutorialDialogOpen ? null : stick);
+      const still = dialog || ui.get().tutorialDialogOpen || seaFishing.active; // 배낚시 중에는 배를 조종하지 않음 (A/D 는 낚싯대 방향)
+      const b = taxi.update(dt, t, still ? new Set() : keys, cam.yaw, still ? null : stick);
       yaw = b.heading;
       player.position.set(b.x - Math.sin(b.heading) * 0.55, b.y, b.z - Math.cos(b.heading) * 0.55);
       player.visible = b.sink < 0.6;
@@ -2473,7 +3040,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         cam.yaw = rideCamYaw(cam.yaw, c, rideCar && { x: rideCar.x, z: rideCar.z }, dt, drag.on); // 차 뒤로 천천히 따라 돎 (마우스로 돌리는 동안은 그대로)
         rideCar = { x: c.x, z: c.z, h: c.h }; yaw = c.h;
         // 조수석: 친구 차 가운데에서 오른쪽 · 좌석 높이. 차와 같은 높이 기준 (others.js carFor · 고가도로 위에서 다리 밑으로 튀지 않게)
-        const [px, pz] = passengerSeat(c), floorY = world.levelY ? world.levelY(c.x, c.z, player.position.y - SEAT_Y) : world.groundY(c.x, c.z);
+        const [px, pz] = passengerSeat(c, ride.seat || 1, others.list.get(ride.driver)?.car?.drawn ? 1 : 3), floorY = world.levelY ? world.levelY(c.x, c.z, player.position.y - SEAT_Y) : world.groundY(c.x, c.z);
         player.position.set(px, floorY + SEAT_Y, pz);
       }
       player.visible = true;
@@ -2500,7 +3067,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
       mv.set(-sy * f + cy * r, 0, -cy * f - sy * r);
       if (!mv.lengthSq() && navigation?.automatic) {
-        const step = walkingStep(navigation.path, player.position, navigation.index, automaticWalkSpeed(save.playerId) * ACTOR * dt);
+        const step = walkingStep(navigation.path, player.position, navigation.index, automaticWalkSpeed(save.playerId) * coffeeSpeed(coffeeUntil, performance.now()) * ACTOR * dt);
         navigation.index = step.index;
         mv.set(step.x, 0, step.z); autoStep = true;
       }
@@ -2509,7 +3076,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (gl < 0.35) goal = null; else mv.set(gx, 0, gz);
       }
     }
-    ride.tick();
+    rideChanged(ride.tick()); // 끊긴 뒤 확인 대기가 끝나도록 못 붙으면 화면만 내림
     if (seated) { if (mv.lengthSq() && !autoStep) standUp(); else mv.set(0, 0, 0); } // 벤치: 걸으려 하면 일어남
     if (standSlide) { // 일어서는 중: 짧게 미끄러져 선 곳으로 (그 사이 다른 곳으로 옮겨졌거나 차 · 실내면 그만둠)
       const p = player.position;
@@ -2524,7 +3091,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const accountRole = ui.get().account?.role;
     const running = moving && !autoStep && isShiftHeld(keys);
     if (moving) {
-      if (!autoStep) mv.normalize().multiplyScalar(walkSpeed(keys, accountRole, save.playerId) * ACTOR * dt * (stick && !goal ? Math.max(0.35, Math.min(1, Math.hypot(stick.x, stick.y))) : 1)); // 조이스틱은 조금 밀면 천천히
+      if (!autoStep) mv.normalize().multiplyScalar(walkSpeed(keys, accountRole, save.playerId) * coffeeSpeed(coffeeUntil, performance.now()) * ACTOR * dt * (stick && !goal ? Math.max(0.35, Math.min(1, Math.hypot(stick.x, stick.y))) : 1)); // 조이스틱은 조금 밀면 천천히
       const p = player.position, ox = p.x, oz = p.z;
       { const l = mv.length(), ax = p.x + (mv.x / l) * 0.4, az = p.z + (mv.z / l) * 0.4; const ly = (x, z) => (world.levelY ? world.levelY(x, z, p.y) : world.groundY(x, z)); mv.multiplyScalar(walkSlopeFactor((ly(ax, az) - ly(p.x, p.z)) / 0.4)); } // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
       const steps = movementSteps(mv.length()), dx = mv.x / steps, dz = mv.z / steps;
@@ -2540,7 +3107,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (goal) { if (Math.hypot(p.x - ox, p.z - oz) < mv.length() * 0.25) { goal.t += dt; if (goal.t > 0.5) goal = null; } else goal.t = 0; }
       yaw = Math.atan2(mv.x, mv.z);
       stepT -= dt;
-      if (stepT <= 0 && !airborne) { sfx.step(); stepT = running ? 0.14 : 0.32; }
+      if (stepT <= 0 && !airborne) { sfx.step(); stepT = (running ? 0.14 : 0.32) / coffeeSpeed(coffeeUntil, performance.now()); } // 커피 각성: 발소리도 빠르게
     }
     if (!goal && !taxi.goal) marker.visible = false; else { const s = 1 + Math.sin(t * 8) * 0.15; marker.scale.set(s, 1, s); }
     if (!taxi.riding && !car.driving) {
@@ -2564,11 +3131,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     motion = { moving, run: running, air: airborne && !taxi.riding };
     if (seated) yaw = seated.yaw;
     const work = !moving && !car.driving && coop.session?.status === 'PLAYING' && coop.session.slots?.some(s => s.by === save.playerId);
-    avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: !work && !moving && performance.now() < waveUntil, fidget: true });
+    if (moving || airborne) devDoze = false;
+    // 감정 표현 몸 동작: 서 있을 때만 · 걷기 · 점프 · 앉기 · 차 · 낚시 · 공사 일을 하면 바로 그침 (말풍선은 그대로)
+    const em = !work && !moving && !airborne && !devDoze && !seated && !car.driving && !ride.riding && !taxi.riding && !seaFishing.active ? emoteNow(myEmote, performance.now()) : null;
+    if (!em) myEmote = null;
+    avatar.animate(dt, t, { moving, run: running, fast: coffeeSpeed(coffeeUntil, performance.now()), air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: em?.id === 'wave', fidget: !devDoze && !em });
     seaFishing.update(dt, t);
     const inCar = mode === 'world' && (car.driving || ride.riding);
-    const sw = avatar.seatPose(dt, !!seated || inCar);
-    if (seated) player.position.set(seated.x, world.groundY(seated.x, seated.z) + (seated.seatH + 0.03 - hipH) * sw, seated.z); // 엉덩이가 앉는 판 위
+    const sw = avatar.seatPose(dt, (!!seated && !seated.lie) || inCar); // 누울 땐 다리를 굽히지 않음
+    if (!seated?.lie) applyLie(player, null);
+    if (seated?.lie) applyLie(player, lieTransform({ ...seated, groundY: world.groundY(seated.x, seated.z) }, sizeOf(avatar).top, player.scale.x)); // 선베드: 하늘 보고 반듯이
+    else if (seated) player.position.set(seated.x, world.groundY(seated.x, seated.z) + (seated.seatH + 0.03 - hipH) * sw, seated.z); // 엉덩이가 앉는 판 위
     else if (inCar) {
       // 차 지붕에 맞춰 캐릭터를 줄여 앉힘 (얼굴이 창 · 지붕 위로). 좌석 높이에서 줄인 엉덩이 높이만큼 내림
       const body = car.driving ? car.body : others.list.get(ride.driver)?.car?.body;
@@ -2579,6 +3152,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       player.scale.setScalar(scale);
       player.position.y -= hip * scale * sw;
     }
+    if (import.meta.env.DEV) { // F8 졸기 미리 보기: 다른 사람 화면의 자리 비움과 같은 계산 (others.js)
+      player.position.y -= avatar.dozePose(dt, t, devDoze, seated || inCar || seaFishing.active ? 'seat' : 'ground') * player.scale.x;
+      others.me.away = devDoze;
+    }
+    player.position.y += avatar.emotePose(dt, t, em) * player.scale.x; // 감정 표현 (폴짝 뛰는 만큼 · 다음 프레임에 땅 높이로 돌아옴)
     world.update(dt, t, player.position, camera);
     pollDuckDock();
     coop.update(dt, player.position);
@@ -2603,37 +3181,42 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (taxi.riding) {
       const p = taxi.nearPier();
       if (p) nearest = { x: p.boatAt[0], z: p.boatAt[1], label: `내리기 (${p.name} 선착장)`, kind: 'leaveTaxi', pier: p };
+      else {
+        const boatSpot = boatFishingSpot({ trip: boatTrip, riding: true, v: taxi.v, heading: taxi.heading, nearPier: false,
+          water: fishingWaterAt(world.map, taxi.pos.x, taxi.pos.z) });
+        if (boatSpot?.blocked) nearest = { x: player.position.x, z: player.position.z, label: '배를 멈추면 낚시할 수 있어요', kind: 'fishingBlocked' };
+        else if (boatSpot) nearest = { x: player.position.x, z: player.position.z, r: 1, spot: boatSpot, label: `🎣 배낚시 하기 (${BOAT_LABEL[boatTrip.boatType] || '배'})`, kind: 'seaFishing' };
+      }
     } else if (car.driving) {
       nearest = { x: player.position.x, z: player.position.z, label: '차에서 내리기', kind: 'leaveCar' };
     } else for (const it of world.interactables) {
-      if (it.hidden) continue;
+      if (it.hidden || (firstTut && it.kind !== 'firstTutorial')) continue; // 첫 튜토리얼 조작 중엔 김싸피에게 말 걸기만
       const d = interactionProximity(it, player.position);
       if (d < best) { best = d; nearest = it; }
     }
-    const fishingSpot = !nearest && !seated && !ride.riding && !taxi.riding && !car.driving
-      ? seaFishingSpot(world.map, player.position.x, player.position.z) : null;
+    const fishingSpot = !nearest && !firstTut && !seated && !ride.riding && !taxi.riding && !car.driving
+      ? seaFishingSpot(world.map, player.position.x, player.position.z, world.piers) : null;
     if (fishingSpot) {
-      nearest = { x: player.position.x, z: player.position.z, r: 1,
-        label: '바다 낚시하기', kind: 'seaFishing', spot: fishingSpot };
+      nearest = { x: player.position.x, z: player.position.z, r: 1, spot: fishingSpot,
+        ...(fishingSpot.blocked ? { label: '낚시 금지 (선착장 근처)', kind: 'fishingBlocked' }
+          : { label: fishingSpot.water === 'han' ? '한강 낚시하기' : '바다 낚시하기', kind: 'seaFishing' }) };
     }
     // 운전 중인 친구 차 옆(4m): 타기 요청이 다른 상호작용보다 먼저
-    if (!seaFishing.active && !taxi.riding && !car.driving && !ride.riding && !ride.asking && mode === 'world') {
+    if (!firstTut && !seaFishing.active && !taxi.riding && !car.driving && !ride.riding && !ride.asking && mode === 'world') {
       const fc = friendCarNear(others.rideCandidates(), player.position, ride.friends);
       if (fc) nearest = { x: fc.x, z: fc.z, label: `🚗 ${fc.name}님 차에 타기`, kind: 'askRide', id: fc.id, name: fc.name };
-    }
-    // 🌸 걷는 친구 옆(2m) · 꽃다발이 있으면: 꽃 주기 (친구가 아니면 뜨지 않음)
-    if (nearest?.kind !== 'askRide' && mode === 'world' && ui.get().bouquets > 0 && !seaFishing.active && !taxi.riding && !car.driving && !ride.riding) {
-      const fr = others.friendNear(player.position, 2.2);
-      if (fr) nearest = { x: fr.x, z: fr.z, label: `💐 ${fr.name}님에게 꽃 주기`, kind: 'giveFlower', member: fr.member, name: fr.name };
     }
     ui.set({ prompt: nearest && !dialog && !subway && !cab ? nearest.label : null, driving: car.driving });
     if ((nearest?.kind ?? null) !== nearKind) { nearKind = nearest?.kind ?? null; tutorial.near(nearKind); } // 농장 · 내 차 · 바다낚시 앞에 처음 서면 사용법
     if (tutorial.active) tutorial.tick(player.position);
 
     if (dialog) typeDialog(dt);
+    licenseRun.tick(dt);
 
     updateZone(dt);
     updateNavigation(dt);
+    updateWalkingZone(dt, t);
+    updateRubberDuckZone(dt, t);
     tickMinimap(dt);
     tickClock(dt);
   }
@@ -2651,26 +3234,30 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return zone;
   }
 
-  // ---------- 팔각정 망원경 ----------
+  // ---------- 남산서울타워 전망대 (tour.js) ----------
+  //  보는 동안만 안개를 멀리 · 지평선 휨을 줄이고 · 나무/가로등 숨김 반경을 넓힘 (한강 · 강남 · 롯데까지 보이게)
   function startTour() {
+    const n = LANDMARKS.find((l) => l.id === 'namsan');
+    if (!n) return;
     sfx.open(); keys.clear();
     ui.set({ touring: true, prompt: null });
-    const home = world.interactables.find((i) => i.kind === 'tour');
-    tour = new Tour(camera, home, { pos: camera.position.clone(), look: new THREE.Vector3(cam.target.x, cam.target.y + 0.4 * PERSON, cam.target.z) });
-    U.uCurve.value = WORLD_CURVE * 0.35;
+    tour = new Tour(camera, { x: n.x, z: n.z, y: world.groundY?.(n.x, n.z) || 0 }, { pos: camera.position.clone(), look: new THREE.Vector3(cam.target.x, cam.target.y + 0.4 * PERSON, cam.target.z) });
+    U.uCurve.value = WORLD_CURVE * TOUR_VIEW.curve;
+    world.viewFog = TOUR_VIEW.fog; world.viewRange = TOUR_VIEW.range;
   }
   async function endTour() {
     tour.dispose(); tour = null;
     U.uCurve.value = WORLD_CURVE;
+    world.viewFog = 1; world.viewRange = 1;
     ui.set({ touring: false });
     snapCamera();
-    // 회원의 야경 보상은 서버 퀘스트(해치 안내원 '팔각정 야경')가 한 번만 지급. 손님 도장은 이번 판 메모리에만
-    if (save.member) toast(dayNight.sample(gameMinutes / 60).night > 0.5 ? '반짝반짝 동글스울 야경이에요 🌃' : '해가 진 뒤에 다시 보면 반짝이는 야경을 볼 수 있어요! (해치 안내원의 \'팔각정 야경\' 퀘스트)');
+    // 회원의 야경 보상은 서버 퀘스트(해치 안내원 '남산타워 야경')가 한 번만 지급. 손님 도장은 이번 판 메모리에만
+    if (save.member) toast(dayNight.sample(gameMinutes / 60).night > 0.5 ? '반짝반짝 동글스울 야경이에요 🌃' : '해가 진 뒤에 다시 오르면 반짝이는 야경을 볼 수 있어요! (해치 안내원의 \'남산타워 야경\' 퀘스트)');
     else if (dayNight.sample(gameMinutes / 60).night > 0.5) {
       const got = await save.stamp('nightView', 50);
       if (got) { sfx.gold(); toast(`🌃 동글스울 야경 도장을 받았어요! +${got}냥`); }
       else toast('반짝반짝 동글스울 야경이에요 🌃');
-    } else toast('해가 진 뒤에 다시 보면 반짝이는 야경을 볼 수 있어요! (야경 도장 +50냥)');
+    } else toast('해가 진 뒤에 다시 오르면 반짝이는 야경을 볼 수 있어요! (야경 도장 +50냥)');
   }
 
   // ---------- 시계: 실제 7초 = 게임 10분 ----------
@@ -2691,32 +3278,111 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   // ---------- 미니맵 (동그란 작은 지도 / M: 큰 지도) ----------
-  const navigationCanWalk = (x, z) => world.canWalk(x, z, 0.3);
+  const navigationCanWalk = (x, z) => world.canWalkUnder(x, z, 0.3); // 2호선 낮은 비탈 밑으로 길을 내지 않음
+  // 길 안내 화살표 경로: 선로 · 벽 옆 · 장식물 옆을 비싸게 + 지그재그 펴기 (guideCost.js · navigation.js smoothWalkingRoute)
+  const guideCost = createGuideCost({
+    canWalk: (x, z, rad) => world.canWalkUnder(x, z, rad),
+    isRail: (x, z) => {
+      const m = world.map, [tx, tz] = m.t(x, z);
+      if (!m.inb(tx, tz)) return false;
+      const k = m.i(tx, tz);
+      return !!(world.railStrip?.[k] || m.transport?.railReserve?.[k]);
+    },
+    nearDecor: (x, z) => nearDecorProp(world.cgrid, x, z, 0.5),
+  });
+  const guideRouteTo = (canWalk, from, to) => routeTo(canWalk, from, to, { cost: guideCost, smooth: true });
+  let navigationDotsOwner = null;
+  // 길 안내 화살표 · 도착 원 재질: 빛 · 노을 보정 · 안개 영향 없이 (밤 · 노을에도 보이게)
+  const guideGlowMaterial = ({ color, opacity, side }) => {
+    const m = basic({ color, transparent: true, opacity, depthWrite: false, fog: false, ...(side ? { side } : {}) });
+    m.toneMapped = false; m.defines = { NO_GRADE: '' };
+    return m;
+  };
+  // 도착 원 (goal: { x, z, r }) · 도착 반짝 (원이 퍼지며 사라짐)
+  const guideMarks = (() => {
+    const group = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 72).rotateX(-Math.PI / 2), guideGlowMaterial({ color: '#ffd21f', opacity: 0.95 }));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 72).rotateX(-Math.PI / 2), guideGlowMaterial({ color: '#ffd21f', opacity: 0.16 }));
+    ring.renderOrder = fill.renderOrder = 2;
+    group.add(ring, fill); group.visible = false; world.scene.add(group);
+    const burst = new THREE.Mesh(new THREE.RingGeometry(0.75, 1, 48).rotateX(-Math.PI / 2), guideGlowMaterial({ color: '#ffffff', opacity: 0 }));
+    burst.renderOrder = 3; burst.visible = false; world.scene.add(burst);
+    return { ring: { group, ring, fill }, burst, burstT: 0, goal: null };
+  })();
+  // 두 발 레이스 체크포인트처럼 이야기 쪽이 같은 자리에 이미 원을 그리면 겹쳐 그리지 않음
+  function storyRingCovers(goal) {
+    try { return !!goal && walkingZone.group.visible && Math.hypot(walkingZone.group.position.x - goal.x, walkingZone.group.position.z - goal.z) < 0.5; }
+    catch { return false; } // 섬을 만드는 중(walkingZone 준비 전)
+  }
+  function guideArrivedFx(x, z, r) {
+    guideMarks.burst.position.set(x, world.groundY(x, z) + 0.2, z);
+    guideMarks.burst.userData.r = Math.max(1.5, r); guideMarks.burstT = 0.8; guideMarks.burst.visible = true;
+    sfx.gold();
+  }
+  function animateGuideMarks(dt) {
+    const t = performance.now() / 1000, look = guideArrowLook(t);
+    if (navigationDots) {
+      navigationDots.material.color.setHSL(look.hue, 1, look.lightness);
+      navigationDots.material.opacity = look.opacity;
+    }
+    const goal = guideMarks.goal, ring = guideMarks.ring;
+    ring.group.visible = !!goal && !storyRingCovers(goal);
+    if (ring.group.visible) {
+      if (ring.group.userData.key !== `${goal.x},${goal.z},${goal.r}`) {
+        ring.group.userData.key = `${goal.x},${goal.z},${goal.r}`;
+        ring.ring.scale.setScalar(goal.r); ring.fill.scale.setScalar(goal.r);
+        ring.group.position.set(goal.x, world.groundY(goal.x, goal.z) + 0.15, goal.z);
+      }
+      ring.ring.material.opacity = 0.7 + 0.25 * Math.sin(t * 4);
+    }
+    if (guideMarks.burstT > 0) {
+      guideMarks.burstT -= dt;
+      const k = 1 - Math.max(0, guideMarks.burstT) / 0.8, b = guideMarks.burst;
+      b.scale.setScalar(b.userData.r * (0.6 + 0.9 * k));
+      b.material.color.setHSL((t * 2) % 1, 1, 0.65); b.material.opacity = 0.9 * (1 - k);
+      if (guideMarks.burstT <= 0) b.visible = false;
+    }
+  }
   function clearNavigationDots() {
+    guideMarks.goal = null; guideMarks.ring.group.visible = false;
     if (!navigationDots) return;
     world.scene.remove(navigationDots);
-    navigationDots.geometry.dispose(); navigationDots.material.dispose(); navigationDots = null;
+    navigationDots.material.dispose(); navigationDots = null; // 꺾쇠 모양(NAVIGATION_CHEVRON)은 같이 쓰므로 남김
+    navigationDotsOwner = null;
   }
   function stopNavigation() {
-    walkGuide.stop(); carNav.stop(); navigation = null; boatGuide = null; ui.set({ navigation: null });
+    walkGuide.stop(); carNav.stop(); boatRoute.stop(); navigation = null; boatGuide = null; ui.set({ navigation: null });
   }
-  function drawNavigationDots(path) {
+  const NAVIGATION_CHEVRON = (() => { // -z 쪽을 가리키는 납작한 꺾쇠 (폭 0.56칸)
+    const shape = new THREE.Shape([[-0.28, -0.12], [0, 0.16], [0.28, -0.12], [0.28, 0.04], [0, 0.32], [-0.28, 0.04]].map(([x, y]) => new THREE.Vector2(x, y)));
+    return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
+  })();
+  // goal: { x, z, r } 도착 원 (그 원 테두리까지만 화살표 · 원은 guideMarks 가 그림) · 없으면 원 없이 끝까지
+  function drawNavigationDots(path, y = null, owner = 'navigation', goal = null, { scale = 1, spacing: gap = 0.85 } = {}) { // y: 정해진 높이 (배 물길은 물 위) · 차 안내는 크고 넓게
     clearNavigationDots();
+    if (goal) path = trimPathToCircle(path, goal, goal.r);
+    guideMarks.goal = goal;
+    if (path.length < 2) return;
     let length = 0;
     for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
-    const spacing = Math.max(0.85, length / 1600), points = [];
+    const spacing = Math.max(gap, length / 1600), points = [];
     for (let i = 1; i < path.length; i++) {
       const a = path[i - 1], b = path[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / spacing));
       for (let j = 0; j < n; j++) points.push({ x: a.x + (b.x - a.x) * j / n, z: a.z + (b.z - a.z) * j / n });
     }
     points.push(path[path.length - 1]);
-    navigationDots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 6), basic({ color: '#23cbd5', depthWrite: false }), points.length);
-    const matrix = new THREE.Matrix4();
+    // 모든 길 안내 공통: 무지개색이 돌며 깜빡이는 빛나는 화살표 (색 · 밝기는 animateGuideMarks 가 매 프레임)
+    navigationDots = new THREE.InstancedMesh(NAVIGATION_CHEVRON, guideGlowMaterial({ color: '#ff7a1a', opacity: 0.98 }), points.length);
+    navigationDots.renderOrder = 2;
+    const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(scale, 1, scale), at = new THREE.Vector3();
     points.forEach((p, i) => {
-      matrix.makeScale(1, 0.3, 1); matrix.setPosition(p.x, world.groundY(p.x, p.z) + 0.12, p.z);
+      const q = points[Math.min(points.length - 1, i + 1)], o = points[Math.max(0, i - 1)];
+      const dx = q.x - o.x, dz = q.z - o.z;
+      turn.setFromAxisAngle(up, Math.atan2(-dx, -dz));
+      matrix.compose(at.set(p.x, y ?? world.groundY(p.x, p.z) + 0.12, p.z), turn, one);
       navigationDots.setMatrixAt(i, matrix);
     });
-    navigationDots.frustumCulled = false; world.scene.add(navigationDots);
+    navigationDots.frustumCulled = false; navigationDotsOwner = owner; world.scene.add(navigationDots);
   }
   const CAR_NAVIGATION_FAIL = {
     start: '여기서는 차로 출발할 길을 찾지 못했어요. 도로 쪽으로 조금 옮긴 다음 다시 해 주세요',
@@ -2724,13 +3390,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     noRoute: '차로 갈 수 있는 경로를 찾지 못했어요. 다른 곳을 선택해 주세요',
   };
   // 차를 타고 있을 때 길 안내 · 자동 이동 (차도를 따라가는 차 길) · 실패하면 이전 안내는 그대로 둠
-  function startCarNavigation({ x, z, name, id }, automatic = false) {
+  function startCarNavigation({ x, z, name, id, r }, automatic = false) {
     automatic = automatic && mainStory.autoMoveUnlocked(); // 자동 운전도 자동 이동 잠금을 따른다 (잠겨 있으면 길 안내만)
-    const place = { x, z, name: name || '선택한 위치', id };
+    const place = { x, z, name: name || '선택한 위치', id, ...(Number.isFinite(r) ? { r } : {}) };
     const result = carNav.start(car.pos, place, { straight: automatic && car.tpl.realModel === 'f1' }); // F1 자동 운전은 차도 대신 일직선
     if (!result.ok) { toast(CAR_NAVIGATION_FAIL[result.reason] ?? CAR_NAVIGATION_FAIL.noRoute); return result; }
-    walkGuide.stop();
+    walkGuide.stop(); walkAfterCar = null;
     navigation = result.navigation;
+    if (navigation.partial) toast(`${place.name}까지는 차로 못 가요. 가까운 도로까지 차로 안내하고, 거기서 내려서 걸어가요`);
     navigation.automatic = automatic;
     navigationTick = 0;
     cancelMapPick();
@@ -2744,7 +3411,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function autoDriveKeys(dt) {
     const step = carNav.current.driver.step(car, dt);
     if (step.done) {
-      if (Math.abs(car.v) < 0.3) { const name = carNav.current.place.name; stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); }
+      if (Math.abs(car.v) < 0.3) { const name = carNav.current.place.name, goal = carGoal(carNav.current); stopNavigation(); guideArrivedFx(goal.x, goal.z, goal.r); toast(`${name}에 도착했어요!`); }
       return step.keys;
     }
     if (step.stuck) { carNav.current.automatic = false; toast('길이 막혀 자동 이동을 멈췄어요. 직접 운전하거나 목적지를 다시 골라 주세요'); return new Set(); }
@@ -2764,7 +3431,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (navigationTick < 0.2) return;
     navigationTick = 0;
     let on = routeOn(nav, car.pos, nav.driver.index);
-    if (!nav.automatic && on.remain <= CAR_NAV.arrive) { const name = nav.place.name; stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); return; }
+    const goal = carGoal(nav);
+    if (!nav.automatic && insideGuideCircle(goal, goal.r, car.pos)) {
+      const place = nav.place; stopNavigation(); guideArrivedFx(goal.x, goal.z, goal.r);
+      if (nav.partial) { walkAfterCar = place; toast(`차로는 여기까지예요. V 로 내리면 ${place.name}까지 걸어서 안내해요`); }
+      else toast(`${place.name}에 도착했어요!`);
+      return;
+    }
     if (on.dist > CAR_NAV.offRoute && nav.rerouteT >= CAR_NAV.rerouteEvery) {
       if (!carNav.reroute(car.pos)) { stopNavigation(); toast('지금 자리에서 이어지는 차 길을 찾지 못해 안내를 마쳤어요'); return; }
       on = routeOn(nav, car.pos);
@@ -2781,15 +3454,35 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     storyLocked: AUTO_MOVE_LOCK_MESSAGE,
   };
   // 검색 장소와 지도에서 고른 자리가 함께 쓰는 길 안내 시작 · 실패하면 이전 안내는 그대로 둠
-  function startNavigationTo({ x, z, name, id }, automatic = false) {
+  //  섬 ↔ 본토처럼 물 건너 목적지면 (islandRoute.js) 지금 땅의 선착장까지 먼저 안내하고, 배를 타면 도착 선착장 → 목적지로 이어 간다
+  function startNavigationTo({ x, z, name, id, r }, automatic = false) {
     if (mode !== 'world' || !player) return { ok: false, reason: 'mode' };
     if (automatic && autoMoveLocked()) return { ok: false, reason: 'storyLocked' };
-    if (taxi.riding || trainRide || ride.riding) { toast('내린 다음 길 안내를 시작해 주세요'); return { ok: false, reason: 'riding' }; }
-    boatPending = null;
-    if (car.driving) {
-      return startCarNavigation({ x, z, name, id }, automatic);
+    if (taxi.riding) return startBoatGuideTo({ x, z, name: name || '선택한 위치', id }); // 배 위: 목적지 쪽 선착장까지 물길 안내
+    if (trainRide || ride.riding) { toast('내린 다음 길 안내를 시작해 주세요'); return { ok: false, reason: 'riding' }; }
+    const place = { x, z, name: name || '선택한 위치', id, ...(Number.isFinite(r) ? { r } : {}) };
+    const from = car.driving ? car.pos : player.position;
+    const plan = planIslandRoute({ from: { x: from.x, z: from.z }, to: place, piers: world.piers || [], islands: GUIDE_ISLANDS });
+    if (!plan) {
+      // 선착장까지 가던 배 안내 사슬을 잇는 중(차에서 내림 · 도로 끝에서 걷기)이면 배 안내 예약은 그대로
+      const keep = boatPending?.walkTo && Math.hypot(boatPending.walkTo.x - x, boatPending.walkTo.z - z) < 1;
+      const result = startDirectNavigation(place, automatic);
+      if (result.ok && !keep) boatPending = null;
+      return result;
     }
-    const result = walkGuide.start(player.position, { x, z, name: name || '선택한 위치', id });
+    const { depart, arrive } = plan;
+    const result = startDirectNavigation({ x: depart.x, z: depart.z, name: `${depart.name} 선착장 (수상택시)` }, automatic);
+    if (!result.ok) return result;
+    boatPending = { pier: arrive.id, final: Math.hypot(arrive.x - x, arrive.z - z) > 3 ? place : null, walkTo: { x: depart.x, z: depart.z }, at: performance.now() };
+    result.via = plan;
+    toast(`${place.name} · ${islandRouteNote(plan)}`, 4200);
+    return result;
+  }
+  function startDirectNavigation({ x, z, name, id, r }, automatic = false) {
+    if (car.driving) {
+      return startCarNavigation({ x, z, name, id, r }, automatic);
+    }
+    const result = walkGuide.start(player.position, { x, z, name: name || '선택한 위치', id, r });
     if (!result.ok) { toast(NAVIGATION_FAIL[result.reason]); return result; }
     navigation = result.navigation;
     Object.assign(navigation, { automatic, index: 1, stuckT: 0 });
@@ -2815,23 +3508,25 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (startNavigationTo({ x: best.x, z: best.z, name }).ok) toast(`${name}에게 길을 안내해요`);
   }
   // 4/4 농사 세부 순서 (서버 farmingStep): 지원금 메일 → 부동산 텃밭 → 농장 상점 씨앗 → 농장 빌딩 심기 · 물 · 수확 → 판매
-  //  농장섬 밖이면 농장섬 가는 수상택시 선착장으로, 농장섬 안이면 상점 · 빌딩 문 앞으로 안내한다
+  //  목적지는 늘 농장섬 안 상점 · 빌딩 문 앞 — 농장섬 밖이면 startNavigationTo 가 강동 선착장 → 수상택시 → 농장섬 선착장 → 목적지로 잇는다
   function guideFarmStep(kind) {
     if (kind === 'farm_fund') { api.openPhone('mail'); toast('우편함에서 생활 정착 지원금 520냥을 받아 주세요'); return; }
     // 텃밭 분양: 농장섬 안이면 농장 상점에서도 받으니 상점으로, 밖이면 동글스울 부동산으로
     if (kind === 'farm_land' && !(mode === 'world' && player && onFarmIsland(player.position.x, player.position.z))) { api.openRealty(); return; }
     if (mode !== 'world' || !player) return;
-    if (!onFarmIsland(player.position.x, player.position.z)) { void guideMainStoryJob('farming'); return; }
+    const { place, tip } = farmStepTarget(kind);
+    const result = startNavigationTo(place);
+    if (result.ok) toast(result.via ? `${place.name}까지 · ${islandRouteNote(result.via)}` : `${place.name}까지 길을 안내해요 · ${tip}`, result.via ? 4200 : undefined);
+  }
+  const farmStepTarget = (kind) => {
     const shop = kind === 'farm_seeds' || kind === 'farm_land';
     const door = shop ? FARM_SHOP_DOOR : { x: FARM_TOWER_DOOR.x, z: FARM_TOWER_DOOR.retZ };
-    const name = shop ? '농장 상점' : '🌱 농장 빌딩';
-    if (startNavigationTo({ x: door.x, z: door.z, name }).ok) {
-      toast(kind === 'farm_land' ? '농장 상점까지 길을 안내해요 · 주인에게 말을 걸어 텃밭을 분양받으세요'
-        : shop ? '농장 상점까지 길을 안내해요 · 주인에게 말을 걸어 씨앗을 사세요'
-        : kind === 'farm_plant' ? '농장 빌딩까지 길을 안내해요 · 엘리베이터로 내 텃밭 층에 가서 씨앗을 심고 물을 주세요'
-          : '농장 빌딩까지 길을 안내해요 · 다 자라면 수확해서 농장 상점에 파세요');
-    }
-  }
+    return { place: { x: door.x, z: door.z, name: shop ? '농장 상점' : '🌱 농장 빌딩' },
+      tip: kind === 'farm_land' ? '주인에게 말을 걸어 텃밭을 분양받으세요'
+        : shop ? '주인에게 말을 걸어 씨앗을 사세요'
+        : kind === 'farm_plant' ? '엘리베이터로 내 텃밭 층에 가서 씨앗을 심고 물을 주세요'
+          : '엘리베이터로 내 텃밭 층에 가서 다 자란 작물을 수확하세요' };
+  };
   // 메인 스토리 미니게임 추천: 아직 안 해 본 카메라 게임 중 가장 가까운 입구 (등급 잠금 게임은 빼고)
   function storyMinigamePick() {
     if (!player) return null;
@@ -2847,62 +3542,137 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     mainStory.setMinigamePick(it ? minigameName(it) : null);
   }
   playedGames.subscribe(() => updateStoryMinigamePick(true));
-  // 이번 판이 메인 스토리 미니게임 미션 판인가 (미션 중 · 카메라 게임 · 아직 안 해 봄) → 게임 소개 창에서 키보드 시작을 막는다
+  // 이번 판이 메인 스토리 미니게임 미션 판인가 (미션 중 · 카메라 게임 · 아직 안 해 봄) → 게임 소개 창에서 카메라를 먼저 권한다 (키보드도 인정)
   function enterMinigame(it) {
     miniEntry = it; mini = getGame(it.game);
     mini.storyMission = mainStory.minigameMission(it.game, playedGames.ids);
     transition(() => setMode('mini'));
   }
-  async function guideMainStoryJob(kind) {
-    if (kind?.startsWith('farm_')) { guideFarmStep(kind); return; }
-    if (mode !== 'world' || !player) return;
+  // 콘텐츠 여권: 해금됐지만 아직 안 한 칸을 지도에 (passportMarks.js) · 6장을 끝낸 뒤(여권이 열린 뒤)만 불러온다
+  const passportMap = { data: null, marks: [], loadedAt: -Infinity, markedAt: -Infinity, loading: false };
+  function refreshPassportMap(force = false) {
+    const now = performance.now();
+    if (!save.authenticated || mainStory.snapshot?.status !== 'COMPLETED') { passportMap.data = null; passportMap.marks = []; return; }
+    if (passportMap.loading || now - passportMap.loadedAt < (force ? 3000 : 60000)) return;
+    passportMap.loading = true; passportMap.loadedAt = now;
+    storyApi.passport().then((data) => { passportMap.data = data; passportMap.markedAt = -Infinity; })
+      .catch(() => {}).finally(() => { passportMap.loading = false; });
+  }
+  mainStory.subscribe(() => refreshPassportMap(true));
+  function currentPassportMarks() {
+    refreshPassportMap();
+    const now = performance.now();
+    if (player && now - passportMap.markedAt > 2000) { // 선착장처럼 지금 자리 기준인 목적지가 있어 가끔 다시 계산
+      passportMap.markedAt = now;
+      passportMap.marks = passportMapMarks(passportMap.data, { resolve: mainStoryJobTarget, locked: (guide) => passportGuideLocked(guide, (game) => mainStory.tierLock(game)) });
+    }
+    return passportMap.marks;
+  }
+  // 길 안내 종류 → 목적지 (지금 자리 기준 · 바로 알 수 있는 것만). 메인 미션 길 안내와 여권 지도 표시가 같이 쓴다
+  function mainStoryJobTarget(kind) {
     let target = null;
     if (kind === 'delivery') {
       target = world.interactables.find((it) => it.kind === 'quest' && (it.questCode === 'FRUIT_DELIVERY_001' || it.questCodes?.includes('FRUIT_DELIVERY_001')));
+    } else if (kind === 'hongdae') {
+      target = HONGDAE_WALK_TARGET;
+    } else if (kind === 'hongdae_spot') {
+      target = nextHongdaeSpot(mainStory.snapshot?.completedSteps, player ? { x: player.position.x, z: player.position.z } : null);
+    } else if (kind === 'subway_bori') {
+      // 가장 가까운 역 → 왕십리역. 이미 왕십리역이 가장 가까우면 바로 보리에게
+      const station = player ? nearestStation(world.stations, { x: player.position.x, z: player.position.z }) : null;
+      target = station && station.id !== BORI_STATION ? { x: station.exit[0], z: station.exit[1], station: station.name }
+        : world.interactables.find((it) => it.kind === 'quest' && (it.questCode === 'FRUIT_DELIVERY_001' || it.questCodes?.includes('FRUIT_DELIVERY_001')));
+    } else if (kind === 'subway') {
+      const station = world.stations.find((s) => s.id === 'cityhall');
+      target = station ? { x: station.exit[0], z: station.exit[1] } : null;
     } else if (kind === 'minigame') {
-      if (playedGames.owner !== save.playerId) await loadPlayedGames();
       target = storyMinigamePick();
-      if (!target) { toggleMap(); toast('아직 안 해 본 🎮 카메라 미니게임을 지도에서 찾아 주세요 (흐린 🎮 는 이미 해 본 게임)'); return; }
+    } else if (kind?.startsWith('game:')) {
+      // 콘텐츠 여권 다음 목표: 그 게임 입구 (입구가 지도에만 있으면 아래에서 지도를 연다)
+      target = world.interactables.find((it) => it.kind === 'minigame' && it.game === kind.slice(5));
+    } else if (kind === 'duckboat') {
+      target = world.interactables.find((it) => it.kind === 'minigame' && it.game === 'duckboat');
+    } else if (kind === 'rubber_duck') {
+      target = RUBBER_DUCK_SPOT;
+    } else if (kind === 'gangnam') {
+      const place = currentMapPlaces().find((p) => p.id === 'gangnamstn');
+      target = place ? { ...place, label: '강남역 무대' } : null;
     } else if (kind === 'fishing_spot') {
-      target = nearestSeaFishingShore(world.map, player.position.x, player.position.z, navigationCanWalk);
+      target = nearestSeaFishingShore(world.map, player.position.x, player.position.z, navigationCanWalk, 400, world.piers);
     } else if (kind === 'fishing') {
       target = world.interactables.find((it) => it.shop === 'noryangjin' || it.label?.includes('노량진수산시장'));
+    } else if (kind === 'market_booth') {
+      target = world.interactables.find((it) => it.kind === 'marketBooth' && it.booth === 'vegetable')
+        || world.interactables.find((it) => it.kind === 'marketBooth' && ['fruit', 'vegetable'].includes(it.booth));
     } else if (kind === 'farming') {
-      await walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
-      target = world.interactables.filter((it) => it.kind === 'watertaxi' && it.pier !== 'farm')
-        .sort((a, b) => Math.hypot(a.x - player.position.x, a.z - player.position.z) - Math.hypot(b.x - player.position.x, b.z - player.position.z))[0];
+      // 섬 안 목적지 그대로 (섬 밖이면 startNavigationTo 가 강동 선착장 → 수상택시로 잇는다) · 농부가 없으면 농장섬 선착장
+      target = world.interactables.find((it) => it.kind === 'farmNpc') || world.interactables.find((it) => it.kind === 'watertaxi' && it.pier === 'farm');
     } else if (kind === 'casino') {
-      target = world.interactables.filter((it) => it.kind === 'watertaxi' && it.pier !== 'gangwon')
-        .sort((a, b) => Math.hypot(a.x - player.position.x, a.z - player.position.z) - Math.hypot(b.x - player.position.x, b.z - player.position.z))[0];
+      target = world.interactables.find((it) => it.shop === 'casino') || world.interactables.find((it) => it.kind === 'watertaxi' && it.pier === 'gangwon');
     } else if (kind === 'car_dealer') {
       target = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'cardealer');
+    } else if (kind === 'furniture_shop') {
+      target = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'furniture');
+    } else if (kind === 'kimssafy') {
+      const rangi = llmNpcs.get('rangi')?.npc;
+      target = rangi ? { x: rangi.x, z: rangi.z } : null;
+    } else if (kind === 'realtor') {
+      const mongsil = llmNpcs.get('mongsil')?.npc;
+      target = mongsil ? { x: mongsil.x, z: mongsil.z } : null;
+    } else if (kind === 'realty') {
+      const door = world.shopDoors?.realty;
+      target = door ? { x: door.x, z: door.z } : null;
+    } else if (kind === 'bank') {
+      target = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'bank');
     }
+    return target || null;
+  }
+  async function guideMainStoryJob(kind) {
+    if (kind?.startsWith('farm_')) { guideFarmStep(kind); return; }
+    if (kind === 'garage_draw') { openGarage('draw'); toast('타고 싶은 차를 그려 「만들기」 → 냥을 내고 저장하면 첫 차가 돼요'); return; } // 1101 #11: 공짜 차 없음
+    if (mode !== 'world' || !player) return;
+    if (kind === 'minigame' && playedGames.owner !== save.playerId) await loadPlayedGames();
+    if (kind === 'farming') await walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
+    const target = mainStoryJobTarget(kind);
+    if (!target && kind === 'minigame') { toggleMap(); toast('아직 안 해 본 카메라 미니게임을 지도의 노란 별 ⭐ 에서 찾아 주세요 (흐린 별은 이미 해 본 게임)'); return; }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
-    const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' ? minigameName(target)
-      : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
-    const destinationName = kind === 'car_dealer' ? '부릉부릉 자동차 매장' : name;
-    if (startNavigationTo({ x: target.x, z: target.z, name: destinationName }).ok) {
-      const extra = kind === 'minigame' ? `처음 해 보는 게임을 카메라를 켜고 손(몸) 인식으로 끝내야 인정돼요 · 손 인식 보상 ×${CAMERA_BONUS}`
+    const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' || kind?.startsWith('game:') ? minigameName(target)
+      : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? (target.shop === 'casino' ? '크림슨 카지노' : '강원 아일랜드 선착장')
+        : kind === 'farming' ? (target.kind === 'farmNpc' ? target.label?.replace(/에게 말 걸기$/, '') || '농장섬 농부' : '농장섬 선착장') : '목적지';
+    const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피'
+      : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글스울 부동산' : kind === 'bank' ? '동글스울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'
+        : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : kind === 'hongdae' ? '홍대 거리 (코인노래방 앞)'
+          : kind === 'hongdae_spot' ? target.label : kind === 'subway_bori' ? (target.station ? `${target.station}역 2호선 입구` : '농부의마켓 청과상 보리') : name;
+    const guided = startNavigationTo({ x: target.x, z: target.z, name: destinationName });
+    if (guided.ok && guided.via) { toast(`${destinationName}까지 · ${islandRouteNote(guided.via)}`, 4200); return; } // 물 건너: 선착장 → 수상택시 → 섬 선착장 → 목적지
+    if (guided.ok) {
+      const extra = kind === 'minigame' ? `처음 해 보는 게임을 끝내면 인정돼요 · 카메라를 켜고 손(몸) 인식으로 하면 냥 ×${CAMERA_BONUS} (키보드도 인정)`
         : kind === 'fishing' ? '시장 안 매입상에게 잡은 생선을 판매하세요.'
         : kind === 'fishing_spot' ? '물가에서 E 키로 낚시를 시작하고, Space·마우스를 꾹 눌렀다 떼어 던지세요.'
-        : kind === 'farming' ? '선착장에서 수상택시를 타고 지도 동쪽의 농장섬으로 가세요.'
-          : kind === 'casino' ? '목적지에서 강원 아일랜드를 고른 뒤 네온 불빛의 카지노를 찾아보세요.' : '';
-      const dealerExtra = kind === 'car_dealer' ? '매장에 들어가면 그림판이 바로 열려요.' : '';
+        : kind === 'farming' ? '농부에게 말을 걸어 농사를 시작하세요.'
+        : kind === 'subway_bori' && target.station ? '2호선을 타고 왕십리역에서 내리세요 · 다른 방법으로 가도 보리와 이야기하면 돼요'
+        : kind === 'hongdae_spot' ? '바닥의 노란 원 안에 들어가면 체크돼요'
+          : kind === 'casino' ? '네온 불빛의 카지노에 들어가 보세요.' : '';
+      const dealerExtra = kind === 'car_dealer' ? (mainStory.snapshot?.currentStep === 'RECEIVE_FIRST_VEHICLE'
+        ? '매장 안 부릉 사장에게 말하면 첫 레이스 선물을 받을 수 있어요.'
+        : '매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려요.')
+        : kind === 'furniture_shop' ? '목수 곰돌이에게 가구를 산 뒤 내 집에서 배치하세요.'
+        : kind === 'kimssafy' ? '김싸피 앞에서 E → 대화창 입력칸에 질문을 쓰고 [말하기]' : '';
       toast(`${destinationName}까지 길을 안내해요${extra || dealerExtra ? ` · ${extra || dealerExtra}` : ''}`);
-      // 선착장에서 배를 타면 섬 선착장까지 배 위 안내 → 내리면 섬 안 목적지(농부 · 카지노)까지 걸어서
-      if (kind === 'farming' || kind === 'casino') {
-        const goal = kind === 'farming' ? world.interactables.find((it) => it.kind === 'farmNpc') : world.interactables.find((it) => it.shop === 'casino');
-        const goalName = kind === 'farming' ? (goal?.label?.replace(/에게 말 걸기$/, '') || '농장섬 농부') : '크림슨 카지노';
-        boatPending = { pier: kind === 'farming' ? 'farm' : 'gangwon', final: goal ? { x: goal.x, z: goal.z, name: goalName } : null, at: performance.now() };
-      }
     }
   }
   function startNavigation(id) {
+    const storyTutorial = ui.get().storyMapTutorial;
+    if (storyTutorial && (!storyTutorial.ready || storyTutorial.placeId !== id)) return { ok: false, reason: 'storyLocked' };
     const place = currentMapPlaces().find((p) => p.id === id);
     if (!place) return { ok: false, reason: 'invalid' };
-    return startNavigationTo({ x: place.x, z: place.z, name: place.name, id: place.id });
+    if (storyTutorial) ui.set({ storyMapTutorial: null });
+    const result = startNavigationTo({ x: place.x, z: place.z, name: storyTutorial ? '레미 · 홍대 코인노래방' : place.name, id: place.id });
+    if (!result.ok && storyTutorial) ui.set({ storyMapTutorial });
+    return result;
   }
   function startAutoWalk(id) {
+    if (ui.get().storyMapTutorial) return { ok: false, reason: 'storyLocked' };
     const place = currentMapPlaces().find((p) => p.id === id);
     if (!place) return { ok: false, reason: 'invalid' };
     return startNavigationTo(place, true);
@@ -2911,7 +3681,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function updateBoatGuide(dt) {
     const leg = boatGuide;
     if (!taxi.riding) {
-      boatGuide = null; ui.set({ navigation: null });
+      boatGuide = null; boatRoute.stop(); ui.set({ navigation: null });
       const here = Math.hypot(player.position.x - leg.pier.x, player.position.z - leg.pier.z) < 8;
       if (here && leg.final && startNavigationTo(leg.final).ok) toast(`${leg.pier.name} 선착장에 도착했어요. ${leg.final.name}까지 걸어서 이어서 안내해요`);
       return;
@@ -2919,15 +3689,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     navigationTick += dt;
     if (navigationTick < 0.2) return;
     navigationTick = 0;
-    const hud = boatGuideHud(taxi.pos, leg.pier, cam.yaw, Math.max(Math.abs(taxi.v), 6 * WORLD_SCALE));
-    if (hud.arrived && !leg.told) { leg.told = true; sfx.gold(); toast(`${leg.pier.name} 선착장이에요. E를 눌러 내려요`); }
+    const progress = leg.told ? null : boatRoute.tick(taxi.pos, 0.2);
+    const hud = boatGuideHud(taxi.pos, leg.pier, cam.yaw, Math.max(Math.abs(taxi.v), 6 * WORLD_SCALE), progress);
+    if (hud.arrived && !leg.told) { leg.told = true; boatRoute.stop(); sfx.gold(); toast(`${leg.pier.name} 선착장이에요. E를 눌러 내려요`); }
     ui.set({ navigation: hud });
   }
   function updateNavigation(dt) {
+    animateGuideMarks(dt);
     if (boatGuide) { updateBoatGuide(dt); return; }
     if (carNav.current) { updateCarNavigation(dt); return; }
     const navigation = walkGuide.current;
     if (!navigation) return;
+    if (seated || standSlide) return;
     // 걷다가 내 차를 타면 같은 목적지로 차 길 안내를 이어 감 (자동 이동이었으면 자동 운전으로)
     if (car.driving) {
       const { place, automatic } = navigation;
@@ -2941,11 +3714,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (navigationTick < 0.2) return;
     navigationTick = 0;
     const pos = player.position;
-    if (reachedDestination(navigation.path, pos, navigationCanWalk)) {
-      const name = navigation.place.name;
-      stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); return;
-    }
     let progress = routeProgress(navigation.path, pos);
+    // 도착 = 바닥의 큰 원 안 (원 그림과 같은 반경) · 벽 너머로 원에 걸친 것은 도착이 아님
+    const goal = walkGoal(navigation);
+    if (insideGuideCircle(goal, goal.r, pos) && (clearSegment(navigationCanWalk, pos, goal) || progress.remaining <= goal.r * 1.3)) {
+      if (storyRingCovers(goal)) return; // 이야기 체크포인트 원: 체크인 · 다음 안내는 그쪽에서
+      const name = navigation.place.name;
+      const boatNext = boatPending?.walkTo && Math.hypot(boatPending.walkTo.x - navigation.place.x, boatPending.walkTo.z - navigation.place.z) < 1
+        ? world.piers?.find((p) => p.id === boatPending.pier) : null;
+      stopNavigation(); guideArrivedFx(goal.x, goal.z, goal.r);
+      toast(boatNext ? `${name}에 도착했어요! E로 수상택시를 타면 ${boatNext.name} 선착장까지 이어서 안내해요` : `${name}에 도착했어요!`, boatNext ? 4200 : undefined); return;
+    }
     if (progress.offRoute > 3 && navigation.rerouteT >= 1) {
       navigation.rerouteT = 0;
       const path = walkGuide.reroute(pos);
@@ -2956,14 +3735,52 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ navigation: { name: navigation.place.name, automatic: navigation.automatic, steps: Math.ceil(progress.remaining), secs: Math.max(1, Math.ceil(progress.remaining / (WALK_SPEED * ACTOR))),
       angle: Math.round((Math.atan2(dx, -dz) + cam.yaw) * 180 / Math.PI) } });
   }
-  const walkGuide = createNavigator({ canWalk: navigationCanWalk, draw: drawNavigationDots, clear: clearNavigationDots });
-  const carNav = createCarNavigator({ route: (from, to) => buildDriveRoute(world.map, from, to, { canDrive: world.canDrive ? (x, z, r) => world.canDrive(x, z, r) : null }), draw: drawNavigationDots, clear: clearNavigationDots }); // 차 길 안내 (차도를 따라감)
+  // 걷기 안내 도착 원: 걸어갈 수 있게 맞춘 목적지 둘레 (체크포인트는 그 반경)
+  const walkGoal = (nav) => ({ x: nav.target.x, z: nav.target.z, r: guideArriveRadius('walk', nav.place.r) });
+  const walkGuide = createNavigator({ canWalk: navigationCanWalk, route: guideRouteTo, draw: (path) => drawNavigationDots(path, null, 'navigation', walkGuide.current ? walkGoal(walkGuide.current) : null), clear: clearNavigationDots });
+  // 배 위 물길 (boatRoute.js): 배 → 도착 선착장까지 물 위 반짝이는 꺾쇠
+  const boatRoute = createBoatRouteGuide({ route: (from, to) => world.boatNav ? buildBoatRoute(world.boatNav, from, to) : null, draw: (path) => drawNavigationDots(path, BOAT_ROUTE_Y), clear: clearNavigationDots });
+  function startBoatGuide(leg) {
+    boatGuide = leg; navigationTick = 1;
+    boatRoute.start({ x: taxi.pos.x, z: taxi.pos.z }, boatGuideTarget(leg.pier));
+  }
+  function startBoatGuideTo(place) {
+    // 섬 안 목적지면 그 섬 선착장 · 본토면 목적지에서 가장 가까운 본토 선착장 (섬 선착장에 잘못 내리지 않게)
+    const hint = arrivalPier(world.piers || [], GUIDE_ISLANDS, place)?.id || null;
+    const leg = boatLegFor({ piers: world.piers, place, hint });
+    if (!leg) { toast('갈 선착장을 찾지 못했어요'); return { ok: false, reason: 'noPier' }; }
+    stopNavigation(); boatPending = null;
+    startBoatGuide(leg);
+    cancelMapPick();
+    if (ui.get().mapBig) toggleMap();
+    canvas.focus({ preventScroll: true });
+    toast(boardMessage({ x: taxi.pos.x, z: taxi.pos.z }, leg.pier));
+    return { ok: true, navigation: leg };
+  }
+  // 차 안내 도착 원: 차 길이 끝나는 도로 위 자리 둘레 (걷기보다 넓게)
+  const carGoal = (nav) => { const end = nav.points.at(-1); return { x: end.x, z: end.z, r: guideArriveRadius('car', nav.place.r) }; };
+  const carNav = createCarNavigator({ route: (from, to, opts) => buildDriveRoute(world.map, from, to, { canDrive: world.canDrive ? (x, z, r) => world.canDrive(x, z, r) : null, ...opts }), draw: (points) => drawNavigationDots(points, null, 'navigation', carNav.current ? carGoal(carNav.current) : null, CAR_GUIDE_ARROWS), clear: clearNavigationDots }); // 차 길 안내 (차도를 따라감 · 큰 화살표)
   const mctx = mm.getContext('2d');
   const mmv = { small: 2.2 * WORLD_SCALE, big: 1, // 작은 지도는 넓히기 전과 같은 넓이를 보여 줌
     cx: 0, cz: 0, freeCenter: false, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
   const searchablePlaces = mapPlaces(world);
   const mapNpcDots = () => npcMapDots(llmNpcs, npcNick); // 지도의 주민 (걸어 다니니 부를 때마다 지금 자리)
   const currentMapPlaces=()=>[...mapPlacesWithOwnedHomes(searchablePlaces,ownedMapHomes),...npcMapPlaces(mapNpcDots())];
+  const remiMapPlace = () => {
+    const places = currentMapPlaces();
+    const place = places.find((p) => p.cat === '미니게임' && /코인노래방/.test(p.name))
+      || places.find((p) => /코인노래방/.test(p.name));
+    return place ? { ...place, name: '레미 · 홍대 코인노래방', aliases: [...(place.aliases || []), '레미'] } : null;
+  };
+  function focusStoryRemiOnMap(ready = true) {
+    if (!ui.get().mapBig) return false;
+    const place = remiMapPlace();
+    if (!place) { toast('지도에서 레미 위치를 찾지 못했어요. 잠시 후 다시 열어 주세요.'); return false; }
+    keys.clear(); goal = null; cancelMapPick();
+    mmv.target = place; mmv.cx = place.x; mmv.cz = place.z; mmv.big = Math.max(mmv.big, 3);
+    ui.set({ mapSelection: place, storyMapTutorial: { placeId: place.id, ready } });
+    return true;
+  }
   let mapFocus = null; // 지도에서 보기 (퀘스트 수첩): { x, z, label } · 큰 지도를 닫으면 사라짐
   // 미니맵 원본을 8배 선명하게 키운 그림 (원본이 바뀌면 다시 만듦)
   const MM_HI = 8;
@@ -2985,11 +3802,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function toggleMap() {
     const big = !ui.get().mapBig;
+    if (!big && ui.get().storyMapTutorial) { toast('강조된 「여기로 길 안내」를 눌러 레미를 찾아가세요.'); return; }
     if(big) void refreshPropertyBuildings();
     keys.clear(); goal = null; mmv.target = null; mmv.freeCenter = false; mmTap.cancel(); cancelMapPick();
     ui.set({ mapBig: big, mapSelection: null });
-    if (big && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'OPEN_MAP') void mainStory.mapOpened().catch(() => {});
     if (big) { mmv.cx = player?.position.x || 0; mmv.cz = player?.position.z || 0; } else mapFocus = null;
+    if (big && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'OPEN_MAP') {
+      focusStoryRemiOnMap(false);
+      void mainStory.mapOpened().then((snapshot) => {
+        if (ui.get().mapBig && snapshot?.currentStep === 'TALK_TO_LOCAL') focusStoryRemiOnMap();
+      }).catch(() => { ui.set({ storyMapTutorial: null }); toast('지도 진행 상태를 저장하지 못했어요. 다시 열어 주세요.'); });
+    } else if (big && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
+      focusStoryRemiOnMap();
+    }
     sizeMinimap();
   }
   function mmView() {
@@ -3006,6 +3831,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   const mmWheel = (e) => {
     e.preventDefault(); e.stopPropagation();
+    if (ui.get().storyMapTutorial) return;
     const v = mmView(), r = mm.getBoundingClientRect();
     const sx = (e.clientX - r.left) * (mm.width / r.width), sy = (e.clientY - r.top) * (mm.height / r.height);
     const wx = v.cx + (sx - mm.width / 2) / v.k, wz = v.cz + (sy - mm.height / 2) / v.k;
@@ -3020,6 +3846,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   // 큰 지도에서 누른 자리 → 걸을 수 있는 가까운 곳으로 맞춘 목적지 후보 (확인 전에는 안내하지 않음)
   function pickMapPoint(clientX, clientY) {
+    if (ui.get().storyMapTutorial) return;
     const at = mapToWorld(mmView(), mm, mm.getBoundingClientRect(), clientX, clientY);
     const rect = mm.getBoundingClientRect();
     const place = pickMapPlace(currentMapPlaces(), at, 18 * mm.width / rect.width / mmView().k);
@@ -3041,6 +3868,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const mmDown = (e) => { if (mmTap.down(e)) { try { mm.setPointerCapture(e.pointerId); } catch { /* 무시 */ } } };
   const mmMove = (e) => {
     const d = mmTap.move(e); if (!d) return;
+    if (ui.get().storyMapTutorial) return;
     if (ui.get().mapBig) { const v = mmView(), r = mm.getBoundingClientRect(); mmv.cx -= d.dx * (mm.width / r.width) / v.k; mmv.cz -= d.dy * (mm.height / r.height) / v.k; }
   };
   const mmUp = (e) => {
@@ -3126,17 +3954,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       for (let i = 0; i <= rail.n; i += 2) { const s = rail.s[i % rail.n]; i ? mctx.lineTo(sx(s.x), sy(s.z)) : mctx.moveTo(sx(s.x), sy(s.z)); }
       mctx.stroke();
     }
-    // 미니게임 🎮: 해금 전 등급(C/B/A)은 회색 바탕 · 이미 해 본 게임은 흐리게 · 손 인식 게임은 큰 지도에서 작은 ×4
-    mctx.save(); mctx.textBaseline = 'middle';
+    // 미니게임 노란 별: 해금 전 등급(C/B/A)은 회색 별 · 이미 해 본 게임은 흐리게 · 손 인식 게임은 큰 지도에서 작은 ×4
+    mctx.save(); mctx.textBaseline = 'middle'; mctx.lineJoin = 'round';
     for (const it of world.interactables) {
       if (it.kind !== 'minigame') continue;
       const x = sx(it.x), y = sy(it.z);
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
-      const r = (big ? 7 : 5) * dpr;
+      const r = (big ? 7 : 5) * dpr * (mapStarPulse ? 1.35 + Math.sin(mapStarPulse * 5) * 0.2 : 1); // 첫 튜토리얼 지도 장면: 별이 통통
       mctx.globalAlpha = playedGames.has(it.game) ? 0.45 : 1;
       mctx.fillStyle = mainStory.tierLock(it.game) ? '#9aa0a6' : '#ffd166'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
-      mctx.beginPath(); mctx.roundRect(x - r, y - r, r * 2, r * 2, r * 0.45); mctx.fill(); mctx.stroke();
-      mctx.font = `${r * 1.35}px sans-serif`; mctx.fillText('🎮', x, y + r * 0.08);
+      starPath(mctx, x, y, r * 1.35, r * 0.6); mctx.fill(); mctx.stroke();
+      mctx.strokeStyle = mainStory.tierLock(it.game) ? '#6b7076' : '#d99a1e'; mctx.lineWidth = 0.8 * dpr; mctx.stroke();
       if (big && isCameraGame(it.game)) {
         mctx.font = `bold ${8 * dpr}px sans-serif`; mctx.lineWidth = 2.5 * dpr; mctx.strokeStyle = '#fff'; mctx.fillStyle = '#d6336c';
         mctx.strokeText(`×${CAMERA_BONUS}`, x + r + 5 * dpr, y - r + 1 * dpr); mctx.fillText(`×${CAMERA_BONUS}`, x + r + 5 * dpr, y - r + 1 * dpr);
@@ -3156,7 +3984,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (showNames) label(`${s.name}역`, x, y + 16 * labelUnit, '#2f7a3a');
     }
     if (big) {
-      for (const g of world.guLabels) label(g.name, sx(g.x), sy(g.z) + 16 * labelUnit, '#ffffff', { size: 14, stroke: 'rgba(107,79,46,0.85)', priority: 2 });
+      for (const g of world.guLabels) label(g.name, sx(g.x), sy(g.z) + 16 * labelUnit, '#ffffff', { size: 14, stroke: 'rgba(107,79,46,0.85)', priority: 2, offRoad: true });
     }
     const npcDots = mapNpcDots();
     if (mmv.target?.npc) { // 고른 주민이 걸어가면 빨간 표시도 따라감
@@ -3166,7 +3994,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const boatPier = boatGuide && { x: boatGuide.pier.boatAt?.[0] ?? boatGuide.pier.x, z: boatGuide.pier.boatAt?.[1] ?? boatGuide.pier.z, name: `${boatGuide.pier.name} 선착장` };
     if (boatPier && taxi.riding) { // 배 위 안내: 배 → 도착 선착장 점선
       mctx.save(); mctx.strokeStyle = '#007f96'; mctx.lineWidth = (big ? 3 : 2) * dpr; mctx.setLineDash([6 * dpr, 5 * dpr]);
-      mctx.beginPath(); mctx.moveTo(sx(taxi.pos.x), sy(taxi.pos.z)); mctx.lineTo(sx(boatPier.x), sy(boatPier.z)); mctx.stroke(); mctx.restore();
+      const line = boatRoute.path || [taxi.pos, boatPier]; // 물길이 있으면 물길을 따라
+      mctx.beginPath(); mctx.moveTo(sx(taxi.pos.x), sy(taxi.pos.z)); for (const p of line.slice(1)) mctx.lineTo(sx(p.x), sy(p.z)); mctx.stroke(); mctx.restore();
     }
     const mapTarget = mmv.target || navigation?.place || boatPier;
     if (mapTarget) {
@@ -3183,6 +4012,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.fillStyle = g.nightOnly ? '#a99cff' : '#3cb46e'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.moveTo(x, y - r); mctx.lineTo(x + r, y); mctx.lineTo(x, y + r); mctx.lineTo(x - r, y); mctx.closePath(); mctx.fill(); mctx.stroke();
       if (showNames) label(g.label, x, y - r - 4 * labelUnit, '#22744a', { priority: 3 });
+    }
+    // 콘텐츠 여권 남은 칸 (파란 책 표시 · 큰 지도에선 이름)
+    for (const g of currentPassportMarks()) {
+      const x = sx(g.x), y = sy(g.z), r = (big ? 7 : 5) * dpr;
+      if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      mctx.fillStyle = '#3f6fd8'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
+      mctx.beginPath(); mctx.roundRect(x - r, y - r * 0.8, r * 2, r * 1.6, r * 0.35); mctx.fill(); mctx.stroke();
+      mctx.strokeStyle = '#fff'; mctx.lineWidth = 1 * dpr; mctx.beginPath(); mctx.moveTo(x, y - r * 0.6); mctx.lineTo(x, y + r * 0.6); mctx.stroke();
+      if (big) label(`📘 ${g.label}`, x, y - r - 6 * labelUnit, '#2a4fa8', { priority: 3 });
     }
     // 다른 주민들: 친구는 민트색 이중 표식과 이름으로 작은 지도에서도 바로 구분한다.
     for (const o of others.dots()) {
@@ -3204,7 +4042,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.fillStyle = '#2E9E5B'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y - r * 0.9, r, 0, 7); mctx.fill(); mctx.stroke(); // 머리
       mctx.beginPath(); mctx.ellipse(x, y + r * 1.3, r * 1.25, r * 1.1, 0, Math.PI, 0); mctx.closePath(); mctx.fill(); mctx.stroke(); // 어깨
-      if (big && mmv.target?.npc !== d.code) label(d.label, x, y - r * 2.4 - 4 * labelUnit, '#1F6E3F', { priority: 1 });
+      if (big && mmv.target?.npc !== d.code) label(d.label, x, y - r * 2.4 - 4 * labelUnit, '#1F6E3F', { priority: 1, offRoad: true });
     }
     // 지도에서 보기: 콕 찍은 핀 + 이름 (살짝 콩콩)
     if (mapFocus) {
@@ -3238,11 +4076,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const meX = sx(player.position.x), meY = sy(player.position.z);
     const meScale = (big ? 1 : 0.8) * Math.pow(zoom, 0.1);
     const meRadius = 13 * meScale * dpr;
+    // 차도 선 위인지 (차도를 그린 것과 같은 변환 · 두께)
+    const onRoad = (px, py) => {
+      if (!world.mapRoads) return false;
+      mctx.save(); mctx.setTransform(k, 0, 0, k, W / 2 - cx * k, H / 2 - cz * k);
+      let hit = false;
+      for (const r of world.mapRoads) { mctx.lineWidth = Math.max(r.width, (MAP_ROAD_MIN * dpr) / k); if (mctx.isPointInStroke(r.path, px, py)) { hit = true; break; } }
+      mctx.restore();
+      return hit;
+    };
     const measuredLabels = mapLabels.map((item) => {
       mctx.font = font(item.size);
       const halfWidth = mctx.measureText(item.txt).width / 2 + 3 * labelUnit;
-      return { ...item, bounds: { left: item.x - halfWidth, right: item.x + halfWidth,
+      const measured = { ...item, bounds: { left: item.x - halfWidth, right: item.x + halfWidth,
         top: item.y - (item.size + 3) * labelUnit, bottom: item.y + 5 * labelUnit } };
+      return item.offRoad ? nudgeOffRoads(measured, onRoad) : measured; // 구 · 주민 이름이 차도 선에 가리지 않게
     });
     const meSpace = 36 * meScale * dpr;
     const reserved = [{ left: meX - meSpace, right: meX + meSpace,
@@ -3312,6 +4160,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     camera.aspect = w / h; camera.fov = camera.aspect < 0.9 ? 62 : 46; camera.updateProjectionMatrix();
     for (const g of Object.values(games)) g.resize(w / h);
     interior?.resize(w / h);
+    tryRoom?.resize(w / h);
     workshop?.resize(w / h);
     stage.resize(w / h);
     sizeMinimap();
@@ -3325,11 +4174,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const titleFocus = new THREE.Vector3(), shadowAt = new THREE.Vector3();
   // 섬 그리기 (타이틀 · 월드): 해 그림자 패스(그림자 드리우는 것 전부를 한 번 더 그림)는 2프레임에 한 번 · 그림자 상자가 옮겨 가면 바로
   //  내가 걷거나 차로 움직이는 동안은 매 프레임: 격프레임이면 내 발밑 · 몸 그림자가 한 프레임씩 옛 자리에 남아 캐릭터가 지직거림
+  //  지하철이 그림자 상자 근처를 지나가는 동안도 매 프레임: 빠른 열차 몸 · 땅 그림자가 한 프레임씩 옛 자리라 번쩍였음 (역에 들어올 때)
   function renderIsland() {
     const sk = world.sun.target.position.x * 7919 + world.sun.target.position.z; // 해 방향은 하루 동안 천천히 돌아서 빼고, 상자 자리만 봄
     const moved = mode === 'world' && !!player && player.position.distanceToSquared(shadowAt) > 1e-6;
     renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = sk !== shadowKey || moved || (shadowFrame = (shadowFrame + 1) % SHADOW_EVERY) === 0;
+    const train = mode === 'world' && !!world.railway?.near(world.sun.target.position, SHADOW_TRAIN_R);
+    renderer.shadowMap.needsUpdate = sk !== shadowKey || moved || train || (shadowFrame = (shadowFrame + 1) % SHADOW_EVERY) === 0;
     shadowKey = sk;
     if (renderer.shadowMap.needsUpdate && player) shadowAt.copy(player.position);
     camera.updateMatrixWorld();
@@ -3358,6 +4209,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if(mode==='world' && coop.session && !workshop)syncWorkshop(coop.session);
     // 친구 차 동승자는 숨기고 운전자만 보인다. 내리기·모드 변경 시 바로 복원한다.
     avatar?.setRiderHidden(mode === 'world' && ride.riding);
+    tickCoffee();
     if (mode === 'title') {
       // 소개 장면이 바뀌면 그쪽으로 천천히 날아가며, 늘 조금씩 돌아봄
       const k = 1 - Math.exp(-dt * 1.1);
@@ -3393,11 +4245,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       renderer.render(stage.scene, cam2);
     } else if (mode === 'world') {
       if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null, tour.focus); tickClock(dt); if (tour.update(dt)) endTour(); }
-      else { updateWorld(dt, t); rememberPos(dt); quest.update(dt, t); story.update(dt, t, player.position, dayNight.sample(gameMinutes / 60).night > 0.5); placeDiscovery.observe(player.position, LANDMARKS); updateMainStoryJourney(dt); }
-      syncOthers(dt, t, !tour);
+      else if (firstTut?.phase === 'cutscene') frameFirstTutorial(dt, t);
+      else {
+        updateWorld(dt, t); rememberPos(dt); quest.update(dt, t); story.update(dt, t, player.position, dayNight.sample(gameMinutes / 60).night > 0.5); placeDiscovery.observe(player.position, LANDMARKS);
+        if (firstTut) firstTut.dir.tickTalk(dt, t, player.position); else updateMainStoryJourney(dt);
+      }
+      if (firstTut) hideSharedGuide();
+      syncOthers(dt, t, !tour && !firstTut); // 첫 튜토리얼: 다른 주민 · 이름표 · 말풍선 숨김 (나도 남에게 안 보임 · myPlace)
       tickBgm();
       dayNight.update(gameMinutes / 60, t, camera.position);
-      world.followSun(tour ? tour.focus : player.position);
+      world.followSun(tour ? tour.focus : firstTut?.phase === 'cutscene' ? firstTut.dir.focus : player.position);
       renderIsland();
     } else if(mode==='construction' && workshop) {
       const blocked=ui.get().coopExitPrompt;
@@ -3422,7 +4279,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         others.update(dt,t,interior.camera,{show:!interior.fitting,me:p,meVisible:interior.player.visible&&!interior.fpSeen,room,scene:interior.scene}); // 피팅룸 탈의실이면 다른 주민 · 이름표 · 말풍선 숨김
         if (housing.active) pollHome();
       }
-      renderer.render(interior.scene, interior.camera);
+      if (tryRoom) { tryRoom.update(dt, t, keys); renderer.render(tryRoom.room.scene, tryRoom.room.camera); } // 가구점 놓아 보기: 가게 대신 내 집
+      else renderer.render(interior.scene, interior.camera);
     } else if (mode === 'mini') {
       mini.update(dt, t, keys);
       tickClock(dt);
@@ -3448,7 +4306,55 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const guideSnap = (p) => nearestLand(guideIsLand, p.x, p.z);
   let mainStoryApproachOwner = null;
   let mainStoryJourneyAt = 0;
-  let mainStoryTour = { owner: null, last: null, distance: 0, sending: false };
+  let mainStoryTour = { owner: null, checkpoint: -1, sending: false, guideStaged: false };
+  function showGyeongbokLapGuide() {
+    if (!player || mainStory.snapshot?.currentStep !== 'TOUR_GWANGHWAMUN') return false;
+    const index = gyeongbokLapIndex(mainStory.snapshot.completedSteps);
+    if (index < 0) return false;
+    const checkpoint = GYEONGBOK_LAP_CHECKPOINTS[index];
+    const fullPath = gyeongbokLapPath({ x: player.position.x, z: player.position.z }, checkpoint,
+      (corner) => nearestWalkable(navigationCanWalk, corner.x, corner.z, { maxRadius: checkpoint.radius }),
+      (from, target) => guideRouteTo(navigationCanWalk, from, target));
+    if (!fullPath) return false;
+    drawNavigationDots(fullPath, null, 'main-story-gyeongbok-lap', { x: checkpoint.x, z: checkpoint.z, r: checkpoint.radius }); // 원 = 서버 체크 반경
+    toast('반짝이는 화살표를 따라 경복궁 담장 바깥 잔디를 시계방향으로 걸어가세요.');
+    return true;
+  }
+  // 1장 걸어서 홍대 · 홍대 둘러보기 (hongdaeTour.js · 1101 #5): 도착 · 원 안에 들어가면 서버에 알림 (서버가 위치로 다시 확인)
+  let mainStoryHongdae = { owner: null, step: null, spot: null, sending: false, retryAt: 0 };
+  function showHongdaeSpotGuide(spot) {
+    const from = { x: player.position.x, z: player.position.z };
+    const target = nearestWalkable(navigationCanWalk, spot.x, spot.z, { maxRadius: spot.radius }) || spot;
+    const path = guideRouteTo(navigationCanWalk, from, target);
+    if (path && path.length >= 2) drawNavigationDots(path, null, 'main-story-hongdae', { x: spot.x, z: spot.z, r: spot.radius });
+  }
+  function updateHongdaeJourney(snapshot) {
+    const step = snapshot.currentStep;
+    if (mainStoryHongdae.owner !== save.playerId || mainStoryHongdae.step !== step) {
+      if (navigationDotsOwner === 'main-story-hongdae') clearNavigationDots();
+      mainStoryHongdae = { owner: save.playerId, step, spot: null, sending: false, retryAt: 0 };
+    }
+    const now = performance.now();
+    if (mainStoryHongdae.sending || now < mainStoryHongdae.retryAt) return;
+    const { x, z } = player.position;
+    if (step === 'WALK_TO_HONGDAE' && inHongdae(x, z)) {
+      mainStoryHongdae.sending = true;
+      mainStory.hongdaeArrived().then(() => toast('홍대 도착! 이제 홍대 거리를 둘러보자.'))
+        .catch(() => { mainStoryHongdae.retryAt = performance.now() + 4000; })
+        .finally(() => { mainStoryHongdae.sending = false; });
+    } else if (step === 'EXPLORE_HONGDAE') {
+      const spot = nextHongdaeSpot(snapshot.completedSteps, { x, z });
+      if (!spot) return;
+      if (mainStoryHongdae.spot !== spot.code) { mainStoryHongdae.spot = spot.code; showHongdaeSpotGuide(spot); }
+      if (insideHongdaeSpot(spot, x, z)) {
+        mainStoryHongdae.sending = true;
+        guideArrivedFx(spot.x, spot.z, spot.radius);
+        mainStory.hongdaeSpot(spot.code).then((s) => toast(s?.currentStep === 'TALK_TO_LOCAL' ? '홍대 구경 끝! 코인노래방 앞 레미에게 인사하자.' : `${spot.label} 체크! 다음 노란 원으로 가 보자.`))
+          .catch(() => { mainStoryHongdae.retryAt = performance.now() + 4000; })
+          .finally(() => { mainStoryHongdae.sending = false; });
+      }
+    }
+  }
   function updateMainStoryJourney(dt) {
     if (!save.member || !save.authenticated || !save.playerId || !player || mode !== 'world') return;
     const snapshot = mainStory.snapshot;
@@ -3457,13 +4363,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const active = snapshot?.enabled && snapshot.enrolled && snapshot.status === 'ACTIVE' && snapshot.currentChapter <= 3;
     if (!active) {
       if (rangi?.npc.walker.followId === '__main_story_player__' || rangi?.npc.walker.mode === 'story') rangi.npc.walker.goHome();
-      mainStoryTour = { owner: save.playerId, last: null, distance: 0, sending: false };
+      if (navigationDotsOwner === 'main-story-gyeongbok-lap' || navigationDotsOwner === 'main-story-hongdae') clearNavigationDots();
+      mainStoryTour = { owner: save.playerId, checkpoint: -1, sending: false, guideStaged: false };
       return;
     }
     npcDriving.delete('rangi');
     npcPoseSent.delete('rangi');
     const now = performance.now();
-    if (rangi && !mainStory.following()) {
+    if (rangi && snapshot.currentStep === 'TOUR_GWANGHWAMUN') {
+      if (!mainStoryTour.guideStaged) {
+        const waiting = guideSnap(GYEONGBOK_LAP_GUIDE_WAIT);
+        rangi.npc.walker.stage(waiting || GYEONGBOK_LAP_GUIDE_WAIT);
+        mainStoryTour.guideStaged = true;
+      }
+    } else if (rangi && !mainStory.following()) {
       // '그만 따라와도 돼': 따라가던 자리에 그대로 서 있음 (다시 말을 걸어 '다시 같이 가자'로 동행)
       if (rangi.npc.walker.followId === '__main_story_player__') rangi.npc.walker.stage({ x: rangi.npc.x, z: rangi.npc.z });
     } else if (rangi && now >= mainStoryJourneyAt) {
@@ -3473,21 +4386,199 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else rangi.npc.walker.keepFollowing('__main_story_player__', { snap: guideSnap });
       void mainStory.refresh().catch(() => {});
     }
+    updateHongdaeJourney(snapshot);
     if (mainStoryTour.owner !== save.playerId || snapshot.currentStep !== 'TOUR_GWANGHWAMUN') {
-      mainStoryTour = { owner: save.playerId, last: snapshot.currentStep === 'TOUR_GWANGHWAMUN' ? player.position.clone() : null, distance: 0, sending: false };
+      if (navigationDotsOwner === 'main-story-gyeongbok-lap') clearNavigationDots();
+      mainStoryTour = { owner: save.playerId, checkpoint: -1, sending: false, guideStaged: false };
       return;
     }
-    const last = mainStoryTour.last;
-    if (last) {
-      const moved = Math.hypot(player.position.x - last.x, player.position.z - last.z);
-      if (moved <= Math.max(1.5, dt * 20)) mainStoryTour.distance += moved;
+    const checkpointIndex = gyeongbokLapIndex(snapshot.completedSteps);
+    if (checkpointIndex < 0) return;
+    if (!mainStoryTour.sending && (mainStoryTour.checkpoint !== checkpointIndex || (!navigationDotsOwner && !walkGuide.current && !carNav.current && !boatGuide)) && now >= (mainStoryTour.guideRetryAt || 0)) {
+      if (navigationDotsOwner === 'main-story-gyeongbok-lap') clearNavigationDots();
+      if (showGyeongbokLapGuide()) mainStoryTour.checkpoint = checkpointIndex;
+      else mainStoryTour.guideRetryAt = now + 4000;
     }
-    mainStoryTour.last = player.position.clone();
-    const fromPlaza = Math.hypot(player.position.x - 0.5, player.position.z + 3);
-    if (!mainStoryTour.sending && mainStoryTour.distance >= 18 && fromPlaza >= 6 && fromPlaza <= 35) {
+    const checkpoint = GYEONGBOK_LAP_CHECKPOINTS[checkpointIndex];
+    if (!mainStoryTour.sending && insideGyeongbokLapCheckpoint(checkpoint, player.position.x, player.position.z)) {
       mainStoryTour.sending = true;
-      mainStory.completeTour().catch(() => { mainStoryTour.sending = false; });
+      mainStory.gyeongbokLap(checkpoint.code)
+        .then(() => toast(checkpointIndex === GYEONGBOK_LAP_CHECKPOINTS.length - 1
+          ? '경복궁 한 바퀴 완료! 다음 미션이 열렸어요.'
+          : `${checkpoint.label} 체크 완료 · 화살표를 계속 따라가세요.`))
+        .catch(() => {})
+        .finally(() => { mainStoryTour.sending = false; });
     }
+  }
+
+  // ---------- 🎬 신규 가입자 첫 튜토리얼 (firstTutorial.js · 서버 player_tutorial) ----------
+  //  컷신(ARRIVAL) → 직접 걸어가 김싸피에게 말 걸기(TALK) → 컷신(TOUR) → 서울섬역에서 조작 시작 · 메인 스토리 1장
+  //  새로고침 · 끊김이면 서버에 저장된 단계의 처음부터 · 다시 보기(replay)는 서버를 바꾸지 않고 끝나면 원래 자리로
+  //  개발 서버에서만: ?tutorial=reset (내 튜토리얼을 신규처럼 처음부터) · replay (처음부터 보기만) · tour (소개 컷신만)
+  const devTutorial = import.meta.env.DEV ? new URLSearchParams(location.search).get('tutorial') : null;
+  let devTutorialUsed = false;
+  async function firstTutorialStatus() {
+    if (!save.member || !save.authenticated) return null;
+    try {
+      if (devTutorial === 'reset' && !devTutorialUsed) { devTutorialUsed = true; await tutorialApi.devReset(); }
+      return await tutorialApi.get();
+    } catch { return null; } // 서버가 답하지 않으면 튜토리얼 없이 (예전 흐름)
+  }
+  // 섬에 들어온 직후: 진행 중인 튜토리얼이 있으면 그 단계부터, 없으면 예전대로 첫 산책 안내 · 메인 스토리 인사
+  function arriveOnIsland(status, { fresh }) {
+    const dev = !devTutorialUsed && ['replay', 'tour'].includes(devTutorial) ? devTutorial : null;
+    if (dev) devTutorialUsed = true;
+    if (dev || status?.active) {
+      startFirstTutorial(dev === 'tour' ? 'TOUR' : dev ? 'ARRIVAL' : status.step, { replay: !!dev });
+      return;
+    }
+    if (fresh) tutorial.begin(); else tutorial.resume();
+    if (tutorial.active) hideHint();
+    setTimeout(() => toast(`${S.name}, ${fresh ? '동글스울에 온 걸 환영해요!' : '다시 온 걸 환영해요!'}${save.member ? '' : GUEST_NOTE}`), 500);
+    setTimeout(() => void startMainStoryIntro(true), 900);
+  }
+  function startFirstTutorial(step = 'ARRIVAL', { replay = false } = {}) {
+    if (firstTut || mode !== 'world' || !player) return;
+    if (dialog) closeDialog();
+    keys.clear(); goal = null; stick = null; hideHint(); stopNavigation();
+    if (ui.get().mapBig) toggleMap();
+    tutorial.stop(); // 첫 산책 안내 카드는 튜토리얼 동안 내림 (저장 단계는 그대로)
+    const r = llmNpcs.get('rangi');
+    firstTut = {
+      dir: new TutorialDirector({ world, camera, look: () => S.look, playerPos: () => player.position, capture: captureTutorialPhoto }),
+      step, replay, phase: null, confirm: false, it: null, shown: -1, shownChars: -1,
+      back: replay ? { x: player.position.x, z: player.position.z, ry: player.rotation.y } : null,
+      clock: clockLocked, guideShown: r ? r.npc.av.root.visible : null,
+    };
+    gameMinutes = 13 * 60; clockLocked = true; // 컷신은 밝은 낮에 (끝나면 섬 시계로 돌아감)
+    ui.set({ phone: null, bag: null, questLog: null });
+    if (step === 'TALK') enterFirstTutorialTalk();
+    else playFirstTutorialShots(step === 'TOUR' ? TOUR_SHOTS : ARRIVAL_SHOTS);
+  }
+  function saveFirstTutorialStep(step) {
+    firstTut.step = step;
+    if (!firstTut.replay) tutorialApi.step(step).catch(() => { /* 다음 단계 · 끝에서 다시 */ });
+  }
+  function playFirstTutorialShots(shots) {
+    const ft = firstTut;
+    ft.phase = 'cutscene'; ft.shown = -1; ft.shownChars = -1;
+    if (ft.it) { world.interactables.splice(world.interactables.indexOf(ft.it) >>> 0, 1); ft.it = null; }
+    player.visible = false;
+    keys.clear(); goal = null; drag.on = false; canvas.classList.remove('grabbing'); marker.visible = false;
+    ui.set({ touring: true, prompt: null });
+    ft.dir.begin(shots);
+    publishFirstTutorial();
+  }
+  function enterFirstTutorialTalk() {
+    const ft = firstTut;
+    ft.phase = 'talk';
+    saveFirstTutorialStep('TALK');
+    const g = ft.dir.stageTalk(), at = ft.dir.near(0.4);
+    player.position.set(at.x, world.groundY(at.x, at.z), at.z);
+    net.warp('respawn'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
+    yaw = Math.atan2(g.x - at.x, g.z - at.z); player.rotation.y = yaw; player.visible = true;
+    resetView(); cam.yaw = yaw + Math.PI; snapCamera();
+    ft.it = { x: g.x, z: g.z, r: 1.8, label: '김싸피에게 말 걸기', kind: 'firstTutorial' };
+    world.interactables.push(ft.it);
+    keys.clear(); goal = null;
+    ui.set({ touring: false });
+    publishFirstTutorial();
+  }
+  function talkFirstTutorial() {
+    if (firstTut?.phase !== 'talk') return;
+    sfx.click();
+    saveFirstTutorialStep('TOUR');
+    playFirstTutorialShots(TOUR_SHOTS);
+  }
+  function advanceFirstTutorial() {
+    const ft = firstTut;
+    if (ft?.phase !== 'cutscene' || ft.confirm) return;
+    if (!ft.dir.textReady) {
+      ft.dir.revealLine();
+      ft.shownChars = ft.dir.shot.line.length;
+      publishFirstTutorial();
+      return;
+    }
+    sfx.click();
+    if (ft.dir.advance()) {
+      if (ft.step === 'ARRIVAL') enterFirstTutorialTalk();
+      else finishFirstTutorial(false);
+      return;
+    }
+    ft.shown = ft.dir.i; ft.shownChars = 0;
+    publishFirstTutorial();
+  }
+  function frameFirstTutorial(dt, t) {
+    const ft = firstTut;
+    if (ft.confirm) ft.dir.animate(dt, t); // 건너뛰기 확인창: 장면은 멈춤
+    else {
+      const before = ft.dir.lineShown;
+      ft.dir.update(dt, t);
+      if (shouldPlayDialogTick(before, ft.dir.lineShown)) sfx.talk();
+      const chars = Math.floor(ft.dir.lineShown);
+      if (ft.dir.i !== ft.shown || chars !== ft.shownChars || ft.dir.snap !== ft.snapShown) {
+        ft.shown = ft.dir.i; ft.shownChars = chars; ft.snapShown = ft.dir.snap; publishFirstTutorial();
+      }
+    }
+    const map = firstTut?.phase === 'cutscene' && firstTut.dir.shot?.id === 'map';
+    mapStarPulse = map ? t : 0;
+    if (map) drawMinimap(); // 화면 위 미니맵 카드(FirstTutorial.jsx)가 이 그림을 베껴 씀
+    if (firstTut?.phase === 'cutscene') world.update(dt, t, null, null, firstTut.dir.focus);
+    tickClock(dt);
+  }
+  // 섬의 모두가 보는 진짜 김싸피는 튜토리얼 동안 내 화면에서만 숨김 (내 화면 전용 김싸피와 겹치지 않게)
+  function hideSharedGuide() {
+    const r = llmNpcs.get('rangi');
+    if (!r) return;
+    r.npc.av.root.visible = false;
+    if (r.it) r.it.hidden = true;
+  }
+  function publishFirstTutorial() {
+    const ft = firstTut;
+    if (!ft) { ui.set({ firstTutorial: null }); return; }
+    const s = ft.phase === 'cutscene' ? ft.dir.shot : null;
+    ui.set({ firstTutorial: {
+      phase: ft.phase, step: ft.step, replay: ft.replay, confirm: ft.confirm, touch: coarsePointer(),
+      shot: s ? { id: s.id, n: ft.dir.i, line: s.line.slice(0, Math.floor(ft.dir.lineShown)), fullLine: s.line, badge: s.badge || null, cut: !!s.cut } : null,
+      goal: ft.phase === 'talk' ? TALK_GOAL : null,
+      snap: s ? ft.dir.snap || null : null, // 사진 장면에서 찰칵한 화면 (폴라로이드 카드)
+    } });
+  }
+  // 튜토리얼 사진 장면: 지금 컷신 화면을 한 장 (카메라 앱 찰칵과 같은 방식 · 저장 · 업로드 없이 화면에만)
+  function captureTutorialPhoto() {
+    renderer.render(world.scene, camera);
+    return renderer.domElement.toDataURL('image/jpeg', 0.85);
+  }
+  function finishFirstTutorial(skipped) {
+    const ft = firstTut;
+    if (!ft) return;
+    if (ft.it) world.interactables.splice(world.interactables.indexOf(ft.it) >>> 0, 1);
+    const end = ft.dir.endAt || ft.dir.near(1.0), faceYaw = ft.dir.endAt ? ft.dir.actor.root.rotation.y : Math.atan2(ft.dir.st.out.x, ft.dir.st.out.z);
+    ft.dir.dispose();
+    firstTut = null; mapStarPulse = 0;
+    const r = llmNpcs.get('rangi');
+    if (r) { if (ft.guideShown !== null) r.npc.av.root.visible = ft.guideShown; if (r.it) r.it.hidden = false; }
+    clockLocked = ft.clock;
+    keys.clear(); goal = null;
+    if (ft.replay && ft.back) { player.position.set(ft.back.x, world.groundY(ft.back.x, ft.back.z), ft.back.z); yaw = ft.back.ry; }
+    else { player.position.set(end.x, world.groundY(end.x, end.z), end.z); yaw = faceYaw; }
+    net.warp('respawn'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
+    player.rotation.y = yaw; player.visible = true;
+    resetView(); cam.yaw = yaw + Math.PI; snapCamera();
+    ui.set({ touring: false, firstTutorial: null, prompt: null });
+    if (ft.replay) { tutorial.resume(); toast('튜토리얼 다시 보기 끝!'); return; }
+    tutorialApi.finish(skipped).catch(() => { /* 다음 접속 때 다시 물어봄 */ });
+    tutorial.finish(false); // 예전 첫 산책 안내는 끝낸 것으로 (메인 스토리 1장이 이어서 안내)
+    toast(skipped ? '튜토리얼을 건너뛰었어요. 메뉴의 ‘튜토리얼 다시 보기’에서 언제든 다시 볼 수 있어요' : '서울섬 생활 시작! 즐거운 하루 보내요');
+    setTimeout(() => void startMainStoryIntro(true), 700);
+  }
+
+  // 재회 대화 창 (StoryReunion.jsx): story = 1장 REUNION_TALK 단계 · legacy = 1장 시작을 지난 옛 계정의 한 번짜리 모달
+  function reunionPending() { const s = mainStory.snapshot; return s?.status === 'ACTIVE' && s.currentChapter === 1 && s.currentStep === 'REUNION_TALK'; }
+  function openReunion(mode = 'story') {
+    if (!save.member || !save.authenticated) return;
+    mainStory.setPlayerName(S.name);
+    ui.set({ reunion: { mode, name: S.name || '' } });
   }
 
   async function startMainStoryIntro(auto = false) {
@@ -3522,32 +4613,106 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }, 500);
   }
 
+  // 두 발 레이스: 현재 체크포인트 둘레에 큰 원 · 걸어서 원에 들어가면 자동 체크인하고 다음 지점 길 안내를 이어 감
+  const walkingRidingNow = () => car.driving || taxi.riding || ride.riding || trainRide;
+  const storyZone = () => {
+    const color = '#ffd21f';
+    const group = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 72).rotateX(-Math.PI / 2), basic({ color, transparent: true, opacity: 0.95, depthWrite: false }));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 72).rotateX(-Math.PI / 2), basic({ color, transparent: true, opacity: 0.16, depthWrite: false }));
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 14, 16, 1, true), basic({ color, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
+    ring.renderOrder = fill.renderOrder = beam.renderOrder = 2;
+    beam.position.y = 7;
+    group.add(ring, fill, beam); group.visible = false; world.scene.add(group);
+    return { group, ring, fill };
+  };
+  const walkingZone = storyZone();
+  let walkingZoneCode = null, walkingCheckBusy = false, walkingCheckRetry = 0;
+  function walkingTarget() {
+    const s = mainStory.snapshot;
+    if (mode !== 'world' || !player || s?.status !== 'ACTIVE' || s.currentChapter !== 3 || s.currentStep !== 'WALKING_CHALLENGE') return null;
+    return walkingChallengeTarget(s.completedSteps || []);
+  }
+  function updateWalkingZone(dt, t) {
+    const target = walkingTarget();
+    walkingZone.group.visible = !!target;
+    if (!target) { walkingZoneCode = null; return; }
+    if (walkingZoneCode !== target.code) {
+      walkingZoneCode = target.code;
+      walkingZone.ring.scale.setScalar(target.r); walkingZone.fill.scale.setScalar(target.r);
+      walkingZone.group.position.set(target.x, world.groundY(target.x, target.z) + 0.15, target.z);
+      if (!walkGuide.current && !carNav.current && !dialog && !walkingRidingNow()) startNavigationTo(target); // 레이스 단계에 들어오면 첫 목적지 안내를 바로
+    }
+    walkingZone.ring.material.opacity = 0.7 + 0.25 * Math.sin(t * 4);
+    walkingCheckRetry -= dt;
+    if (walkingCheckBusy || walkingCheckRetry > 0 || !insideWalkingCheckpoint(target, player.position.x, player.position.z)) return;
+    if (walkingRidingNow()) { walkingCheckRetry = 4; toast('차에서 내린 뒤 두 발로 원 안에 들어와야 체크돼요.'); return; }
+    void walkingCheckIn();
+  }
+  async function walkingCheckIn() {
+    walkingCheckBusy = true;
+    try {
+      const done = new Set((mainStory.snapshot?.completedSteps || []).map((step) => step.stepCode));
+      const result = await mainStory.walkingChallenge();
+      const afterSteps = result?.completedSteps || [];
+      const after = new Set(afterSteps.map((step) => step.stepCode));
+      if (done.has(WALKING_CHALLENGE_ROUTE[0].code) && !after.has(WALKING_CHALLENGE_ROUTE[0].code)) {
+        const restart = walkingChallengeTarget(afterSteps);
+        if (restart) startNavigationTo(restart);
+        toast(`차량 이동이 감지되어 ${WALKING_CHALLENGE_ROUTE[0].shortName} 출발점부터 다시 시작해요.`);
+        return;
+      }
+      sfx.gold();
+      const next = walkingChallengeTarget(afterSteps);
+      if (next) { walkingZoneCode = next.code; walkingZone.group.visible = false; startNavigationTo(next); walkingZoneCode = null; }
+      else stopNavigation();
+      toast(result?.currentStep === 'GET_DRIVING_LICENSE'
+        ? '두 발 레이스 완주! 이제 도봉 운전면허시험장에서 장내기능시험을 봐요.'
+        : `체크 완료! 다음은 ${next?.name || '자동차 매장'}이에요. 길 안내를 이어갈게요.`);
+    } catch (error) {
+      walkingCheckRetry = 4;
+      toast(error?.message || '체크인하지 못했어요. 잠시 뒤 다시 시도할게요.');
+    } finally {
+      walkingCheckBusy = false;
+    }
+  }
+  // 6장 러버덕 관람 자리 (#16): 러버덕 정면 호숫가 가로등 옆 바닥 큰 원 · 걸어 들어오면 러버덕을 본 것으로 기록
+  const duckZone = storyZone();
+  let duckZoneShown = false, duckCheckBusy = false, duckCheckRetry = 0;
+  function updateRubberDuckZone(dt, t) {
+    const target = mode === 'world' && player && rubberDuckStep(mainStory.snapshot) ? RUBBER_DUCK_SPOT : null;
+    duckZone.group.visible = !!target;
+    if (!target) { duckZoneShown = false; return; }
+    if (!duckZoneShown) {
+      duckZoneShown = true;
+      duckZone.ring.scale.setScalar(target.r); duckZone.fill.scale.setScalar(target.r);
+      duckZone.group.position.set(target.x, world.groundY(target.x, target.z) + 0.15, target.z);
+    }
+    duckZone.ring.material.opacity = 0.7 + 0.25 * Math.sin(t * 4);
+    duckCheckRetry -= dt;
+    if (duckCheckBusy || duckCheckRetry > 0 || !insideRubberDuckSpot(player.position.x, player.position.z, target)) return;
+    void rubberDuckCheckIn();
+  }
+  async function rubberDuckCheckIn() {
+    duckCheckBusy = true;
+    try {
+      await mainStory.rubberDuckViewed();
+      sfx.gold();
+      if (ui.get().navigation?.name === '석촌호수 러버덕 보는 자리') stopNavigation();
+      toast('러버덕을 봤어요. 메인 스토리를 마무리했어요!');
+    } catch (e) {
+      duckCheckRetry = 4;
+      toast(e?.message || '러버덕 구경을 기록하지 못했어요. 잠시 뒤 다시 시도할게요.');
+    } finally {
+      duckCheckBusy = false;
+    }
+  }
   async function mainStoryWalkingChallenge() {
-    if (mode !== 'world' || !player) return;
-    if (car.driving || taxi.riding || ride.riding || trainRide) { toast('차에서 내린 뒤 두 발로 달려야 해요.'); return; }
-    const beforeSteps = mainStory.snapshot?.completedSteps || [];
-    const done = new Set(beforeSteps.map((step) => step.stepCode));
-    const target = walkingChallengeTarget(beforeSteps);
+    const target = walkingTarget();
     if (!target) return;
-    if (Math.hypot(player.position.x - target.x, player.position.z - target.z) > target.r) {
-      if (startNavigationTo(target).ok) toast(`${target.name}까지 도보 길 안내를 시작해요.`);
-      return;
-    }
-    const result = await mainStory.walkingChallenge();
-    const afterSteps = result?.completedSteps || [];
-    const after = new Set(afterSteps.map((step) => step.stepCode));
-    if (done.has('WALKING_START') && !after.has('WALKING_START')) {
-      const restart = walkingChallengeTarget(afterSteps);
-      if (restart) startNavigationTo(restart);
-      toast('차량 이동이 감지되어 광화문 출발점부터 다시 시작해요.');
-      return;
-    }
-    sfx.gold();
-    const next = walkingChallengeTarget(afterSteps);
-    if (next) startNavigationTo(next);
-    toast(result.currentStep === 'CREATE_FIRST_VEHICLE'
-      ? '두 발 레이스 완주! 바로 앞 자동차 매장에 들어가면 그림판이 열려요.'
-      : `체크인 완료! 다음은 ${next?.name || '자동차 매장'}이에요. 길 안내를 이어갈게요.`);
+    if (walkingRidingNow()) { toast('차에서 내린 뒤 두 발로 달려야 해요.'); return; }
+    if (insideWalkingCheckpoint(target, player.position.x, player.position.z)) { if (!walkingCheckBusy) await walkingCheckIn(); return; }
+    if (startNavigationTo(target).ok) toast(`${target.name}까지 도보 길 안내를 시작해요. 노란 원 안에 들어가면 저절로 체크돼요.`);
   }
 
   rebuildPlayer();
@@ -3559,6 +4724,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // ---------- React가 부르는 함수들 ----------
   const api = {
     // 🏗️ 협동 건설 퀘스트 창 버튼
+    constructionSoloStart:enterConstructionSolo,
+    constructionChoose:async choice=>{
+      if(mode!=='constructionEntry')return;
+      const siteId=constructionEntrySite;constructionEntrySite=null;setMode('world');keys.clear();
+      if(choice==='solo')return enterConstructionSolo();
+      if(choice==='team'&&siteId)return coop.interact({kind:'coop',siteId,team:true});
+      canvas.focus({preventScroll:true});
+    },
+    constructionSoloFinish:state=>constructionSolo.finish(state),
+    constructionSoloReplay:async()=>{try{return await constructionSolo.start(true);}catch(e){toast(e.message);return false;}},
+    constructionSoloClose:()=>constructionSolo.close(),
     coopReady: (on) => coop.ready(on),
     farmChanged: (r) => farm.apply(r), // 폰 농장 앱에서 바꾼 결과를 농장 빌딩 밭 모형에도
     farmSeed: () => farm.seed, // 빈 칸 E 로 계속 심을 씨앗 (고르기 창 · 폰 농장 앱에서 바꿈)
@@ -3567,8 +4743,27 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),
     startMainStory: () => startMainStoryIntro(false),
+    openReunion,
+    closeReunion: () => ui.set({ reunion: null }),
+    closeRealtorConsultation: () => { ui.set({ realtorConsultation: null, tutorialDialogOpen: false }); canvas.focus({ preventScroll: true }); },
+    // 🎬 첫 튜토리얼: 건너뛰기(확인창) · 메뉴의 '튜토리얼 다시 보기'
+    firstTutorialNext: advanceFirstTutorial,
+    firstTutorialSkip() { if (!firstTut || firstTut.confirm) return; firstTut.confirm = true; keys.clear(); goal = null; publishFirstTutorial(); },
+    firstTutorialCancelSkip() { if (!firstTut) return; firstTut.confirm = false; publishFirstTutorial(); canvas.focus({ preventScroll: true }); },
+    firstTutorialConfirmSkip() { if (!firstTut?.confirm) return; sfx.click(); transition(() => finishFirstTutorial(true)); },
+    replayFirstTutorial() {
+      if (firstTut || tour) return;
+      if (mode !== 'world' || !player) { toast('섬 밖(건물 · 미니게임 밖)에서 다시 볼 수 있어요'); return; }
+      if (car.driving || taxi.riding || ride.riding || trainRide || seaFishing.active || seated) { toast('차 · 배 · 의자 · 낚시에서 내려온 뒤 다시 볼 수 있어요'); return; }
+      sfx.open();
+      transition(() => startFirstTutorial('ARRIVAL', { replay: true }));
+    },
     guideMainStoryJob,
+    showGyeongbokLapGuide,
     mainStoryWalkingChallenge,
+    licenseTest: () => licenseRun.begin(),
+    licenseTestRetry: () => licenseRun.retry(),
+    licenseTestQuit: () => licenseRun.quit(),
     async refreshWallet() {
       await save.refreshCoins();
     },
@@ -3584,6 +4779,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     confirmMapPick,
     cancelMapPick,
     toggleMap,
+    openStoryRemiGuide() {
+      if (mode !== 'world' || !player) return;
+      if (!ui.get().mapBig) toggleMap();
+      else focusStoryRemiOnMap();
+    },
     centerMapOnPlayer() {
       if (!player || !ui.get().mapBig) return;
       mmTap.cancel();
@@ -3611,11 +4811,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       housing.reset(); clearPropertyBuildings(); ui.set({ home: null });
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
       voice.setMutedList(prefs.get(VOICE_MUTED));
-      ui.set({ authExpired: false, quest: null, bag: null, questLog: null, npcBook: null, npcLook: null, result: null, ranking: null });
+      ui.set({ authExpired: false, quest: null, bag: null, questLog: null, npcBook: null, npcLook: null, result: null });
       market.refresh(api.me()); // 내 작품 · 산 작품 표시가 회원마다 다름
       void refreshPropertyBuildings();
     },
     endSession() {
+      closeSlotSession();
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); clearNpcLooks(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능 · 주민 꾸미기를 내려놓음
       quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset(); save.guest(); housing.reset(); ui.set({ home: null });
@@ -3623,7 +4824,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, npcBook: null, npcLook: null, authExpired: false });
       market.refresh(null); clearPropertyBuildings();
     },
-    saved: () => (S.name && (!save.member || save.configured) ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
+    saved: () => (S.name && (!save.member || save.configured) ? { name: S.name, look: { ...S.look }, coins: S.coins, playSeconds: save.member ? save.playSeconds || 0 : 0, online: save.online } : null),
     resumed: () => resumed,
     titleShot: (key) => titleShot(key),
     resizeHud() { sizeMinimap(); if (mode === 'world' && player) drawMinimap(); },
@@ -3646,7 +4847,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         openLogin: () => { ui.set({ exitConfirm: false, titleView: 'login' }); api.toTitle(); },
       });
     },
-    toTitle() { quest.stop(); story.stop(); sfx.click(); transition(() => { setMode('title'); titleShot('home'); }); },
+    toTitle() { quest.stop(); story.stop(); sfx.click(); transition(() => { setMode('title'); titleShot('home'); }); void save.refreshPlayTime().catch(() => {}); },
     openAuth() {
       const beginAuth = (runTransition = transition) => openAuthShortcut({
         stopQuest: () => quest.stop(), stopStory: () => story.stop(), click: () => sfx.click(),
@@ -3670,13 +4871,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.unlock(); sfx.open();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
-      transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); tutorial.resume(); if (tutorial.active) hideHint(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); setTimeout(() => void startMainStoryIntro(true), 900); });
+      const first = await firstTutorialStatus(); // 첫 튜토리얼을 끝내지 않았으면 저장된 단계부터 이어서
+      transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); arriveOnIsland(first, { fresh: false }); });
       equipMyCar();
       void refreshNpcLooks();
       // 집 안에서 창을 닫았으면 그 집 안에서 이어감 (나가면 들어가기 전 자리로)
       if (save.member && save.authenticated) {
         const here = await housing.presence();
-        if (here?.spaceId) setTimeout(() => { if (mode === 'world') enterHome(here.spaceId); }, 700);
+        if (here?.spaceId) setTimeout(() => { if (mode === 'world' && !firstTut) enterHome(here.spaceId); }, 700);
       }
     },
     setMakeView(patch) { Object.assign(makeView, patch); },
@@ -3688,7 +4890,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       void refreshPropertyBuildings();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
-      transition(() => { setMode('world'); resetView(); snapCamera(); tutorial.begin(); if (tutorial.active) hideHint(); setTimeout(() => toast(`${S.name}, 동글스울에 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); setTimeout(() => void startMainStoryIntro(true), 900); });
+      const first = await firstTutorialStatus(); // 신규 가입자: 서울섬역 도착 컷신부터
+      transition(() => { setMode('world'); resetView(); snapCamera(); arriveOnIsland(first, { fresh: true }); });
       equipMyCar();
       void refreshNpcLooks();
     },
@@ -3737,6 +4940,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           } else if (b.action === 'main_story_resume') {
             const resumed = await mainStory.resume();
             if (resumed?.status === 'ACTIVE' && resumed.currentChapter === 1) await mainStory.meet();
+            if (dialog === d && reunionPending()) { closeDialog(); openReunion('story'); return; }
             if (dialog === d) {
               d.personalStory = personalStoryNpc('rangi'); // 대화 자리(hold/leave)는 연 때의 personalStorySession 그대로
               d.buttons = null; d.expand = null;
@@ -3747,11 +4951,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           else if (b.action === 'main_story_stay') { mainStory.setFollowing(false); closeDialog(); toast('김싸피가 여기서 기다려요. 다시 말을 걸면 같이 갈 수 있어요.'); return; }
           else if (b.action === 'main_story_follow') { mainStory.setFollowing(true); mainStoryJourneyAt = 0; closeDialog(); toast('김싸피가 다시 따라와요.'); return; }
           else if (b.action === 'main_story_accept') { closeDialog(); return; }
+          else if (b.action === 'main_story_reunion') { closeDialog(); openReunion('story'); return; }
           else if (b.action?.startsWith('main_story_job_')) { closeDialog(); await guideMainStoryJob(b.action.slice('main_story_job_'.length)); return; }
           else if (b.action === 'main_story_walking') { closeDialog(); await mainStoryWalkingChallenge(); return; }
-          else if (b.action === 'main_story_create_vehicle') { closeDialog(); await guideMainStoryJob('car_dealer'); return; }
-          else if (b.action === 'main_story_equip_vehicle') { closeDialog(); openGarage('mine'); return; }
-          else if (b.action === 'main_story_license') await mainStory.license();
+          else if (b.action === 'main_story_license') { closeDialog(); void licenseRun.begin(); return; }
           else if (b.action === 'main_story_combine_clues') await mainStory.combineClues();
           else if (b.action === 'onboarding_open_racing') { closeDialog(); enterRacing(world.interactables.find((i) => i.game === 'racing') || { game: 'racing', ret: [player.position.x, player.position.z] }); return; }
           else { closeDialog(); openGarage(b.action === 'onboarding_open_garage' ? 'create' : 'mine'); return; }
@@ -3834,17 +5037,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closeSubway, rideTo,
     pickFloor, closeElevator,
     retry, exitMini, quitMini, toggleMap,
-    // period: 'all' | 'season' (안 주면 보던 기간 그대로)
-    async openRanking(gameId, period) {
-      period = period ?? ui.get().ranking?.period ?? 'all';
-      if (['survival', 'survivalcoop'].includes(gameId)) { ui.set({ ranking: { gameId, period, list: null, loading: false } }); return; }
-      ui.set({ ranking: { gameId, period, list: null, loading: true } });
-      const r = await save.ranking(gameId, period);
-      const now = ui.get().ranking;
-      if (now?.gameId === gameId && now.period === period)
-        ui.set({ ranking: { gameId, period, list: r?.list ?? null, loading: false, online: !!r, season: r?.season ?? null, seasonEndsAt: r?.seasonEndsAt ?? null } });
-    },
-    closeRanking() { ui.set({ ranking: null }); focusGame(canvas); },
     // 🎒 가방·냥 내역 (MVP 2): tab = 'items' | 'coins'
     openBag(tab = 'items') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ bag: { tab }, questLog: null, npcBook: null }); },
     // 📖 퀘스트 수첩 (MVP 2): tab = 'active' | 'open' | 'done'
@@ -3982,6 +5174,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       await equipMyCar(announce);
     },
     coinsChanged(balance) { if (typeof balance === 'number') save.setCoins(balance); },
+    setBoatTrip(trip) { boatTrip = trip || null; },
     marketWallet(balance, owner) { if (save.member && save.authenticated && save.playerId === owner) save.setCoins(balance); },
     // 🧺 부스 화면에서: 꽃다발 수 다시 · 채소 부스 → 씨앗 · 텃밭(농장 상점 화면)
     bouquetsChanged(n) { if (typeof n === 'number') ui.set({ bouquets: n }); else void refreshBouquets(); },
@@ -4023,7 +5216,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode !== 'world') return;
       if (car.driving || ride.riding || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear();
-      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, ranking: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, phone: null, photo: null });
       miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('survival');
       transition(() => setMode('mini'));
     },
@@ -4047,7 +5240,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!save.authenticated) { toast('로그인한 뒤 협동 생존에 참가해 주세요'); return; }
       if (car.driving || ride.riding || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear(); coop.release();
-      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, ranking: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, phone: null, photo: null });
       if (fromSelector) mini.leave();
       else miniEntry = { ret: [player.position.x, player.position.z] };
       mini = getGame('survivalcoop');
@@ -4058,7 +5251,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!save.authenticated) { toast('로그인한 뒤 배틀로얄에 참가해 주세요'); return; }
       if (car.driving || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear(); coop.release();
-      ui.set({ bag: null, questLog: null, garage: null, ranking: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, garage: null, phone: null, photo: null });
       miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('battleroyale');
       transition(() => setMode('mini'));
     },
@@ -4069,7 +5262,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       keys.clear(); closeDialog();
       if (cab) closeCab();
       if (ui.get().shop) closeShop();
-      ui.set({ bag: null, questLog: null, npcBook: null, ranking: null, garage: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, garage: null });
       if (app && !enterPhoneApp(app)) { if (!ui.get().phone) return; app = null; } // 못 여는 앱이면 홈 화면 (이미 열려 있으면 그대로)
       sfx.open();
       ui.set({ phone: { app, ...extra } });
@@ -4104,6 +5297,30 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const p = r.av.root.position;
       ui.set({ phone: null });
       startNavigationTo({ x: p.x, z: p.z, name: `${nickname}님 옆` }, mainStory.autoMoveUnlocked()); // 자동 이동이 잠겨 있으면 길 안내로
+    },
+    // 🏠 친구의 배치형 단독주택 (집 목록의 주인 이름 = 회원 이름 · 한 사람당 한 채) — 없으면 null
+    friendHome: (nickname) => placedHomes.list().find((h) => h.ownerName === nickname) || null,
+    // 🏠 폰 친구 목록에서 친구 집에 바로 놀러 가기 (택시로 내 집 갈 때처럼 그 집 문 앞에 내림 · 들어가기는 문 앞 E)
+    visitFriendHome(nickname) {
+      const h = api.friendHome(nickname);
+      if (!h) { toast(`${nickname}님은 아직 섬에 지은 집이 없어요`); return; }
+      if (mode === 'interior') { toast(interior?.kind === 'home' ? '집에서 나간 다음 놀러 갈 수 있어요' : '밖으로 나간 다음 놀러 갈 수 있어요'); return; }
+      if (mode !== 'world') return;
+      if (car.driving || ride.riding || taxi.riding) { toast('내린 다음 놀러 갈 수 있어요'); return; }
+      const door = placedHomes.doorOf(h.propertyId);
+      if (!door?.ret) { toast('집 정보를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); void refreshHomeSites(); return; }
+      if (homePlacing) cancelHomePlacement();
+      leavePhoneApp(null); ui.set({ phone: null }); canvas.focus({ preventScroll: true });
+      stopNavigation(); keys.clear();
+      const [x, z] = door.ret;
+      transition(() => {
+        ui.set({ travel: { kind: 'cab', title: `🏠 ${nickname}님 집으로 가는 중…`, sub: '친구 집 앞으로 무료 이동해요' } });
+        player.position.set(x, world.groundY(x, z), z); airborne = false; vy = 0; goal = null;
+        net.warp('taxi'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
+        yaw = door.retYaw || 0; player.rotation.y = yaw;
+        snapCamera();
+        setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`🏠 ${nickname}님 집 앞에 도착했어요!`); }), 1500);
+      });
     },
     closePhone() { leavePhoneApp(null); ui.set({ phone: null }); canvas.focus({ preventScroll: true }); },
     // 폰에서 다른 창으로: 폰을 닫고 그 창을 엶
@@ -4200,6 +5417,53 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode !== 'interior' || interior?.kind !== 'casino') return;
       keys.clear(); hideHint(); ui.set({ casino: { kind: 'blackjack' } });
     },
+    async sitRoulette(seatNo) {
+      if (!save.member || !save.authenticated) { toast('룰렛은 로그인한 주민만 이용할 수 있어요'); return; }
+      if (mode !== 'interior' || interior !== floorRouletteRoom || !floorRoulette || floorRoulette.busy) return;
+      keys.clear(); hideHint();
+      const session = floorRoulette, room = interior;
+      ui.set({ casino: { ...session.state, kind: 'roulette', floor: true, loading: true, busy: true } });
+      try {
+        const snapshot = await session.command('seat', seatNo);
+        if (!snapshot || floorRoulette !== session) return;
+        room.sitRoulette(snapshot.mySeatNo);
+        ui.set({ casino: { ...snapshot, kind: 'roulette', floor: true, busy: false } });
+      } catch (error) {
+        if (floorRoulette !== session) return;
+        ui.set({ casino: null });
+        toast(error.message || '의자에 앉지 못했어요. 다른 빈자리를 이용해 주세요.');
+        canvas.focus({ preventScroll: true });
+      }
+    },
+    async betRouletteChips(amount) {
+      const session = floorRoulette;
+      if (!session || session.busy || !ui.get().casino?.floor) return;
+      ui.set({ casino: { ...ui.get().casino, busy: true, error: null } });
+      try {
+        const snapshot = await session.command('bet', amount);
+        if (snapshot && floorRoulette === session && ui.get().casino?.floor)
+          ui.set({ casino: { ...snapshot, kind: 'roulette', floor: true, busy: false } });
+      } catch (error) {
+        if (floorRoulette === session && ui.get().casino?.floor)
+          ui.set({ casino: { ...ui.get().casino, busy: false, error: error.message || '베팅을 확인하지 못했어요. 같은 금액으로 다시 시도해 주세요.' } });
+      }
+    },
+    async standRoulette() {
+      const session = floorRoulette;
+      if (!session || session.busy || !ui.get().casino?.floor) return;
+      ui.set({ casino: { ...ui.get().casino, busy: true } });
+      try {
+        const snapshot = await session.command('seat', null);
+        if (!snapshot || floorRoulette !== session) return;
+        floorRouletteRoom?.standRoulette();
+        ui.set({ casino: null });
+        keys.clear();
+        canvas.focus({ preventScroll: true });
+      } catch (error) {
+        if (floorRoulette === session && ui.get().casino?.floor)
+          ui.set({ casino: { ...ui.get().casino, busy: false, error: error.message || '자리에서 일어나지 못했어요. 다시 시도해 주세요.' } });
+      }
+    },
     async openRoulette() {
       if (!save.member || !save.authenticated) { toast('룰렛은 로그인한 주민만 이용할 수 있어요'); return; }
       if (mode !== 'interior' || interior?.kind !== 'casino') return;
@@ -4288,55 +5552,44 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           toast(`${Number(current.payout) === 0 ? '꽝! ' : ''}${Number(current.payout).toLocaleString()}냥 획득!`);
       }
     },
+    openCasinoLounge() {
+      if (mode !== 'interior' || interior?.kind !== 'casino') return;
+      keys.clear(); hideHint();
+      ui.set({ casino: { kind: 'lounge' } });
+    },
     async openCasino() {
       if (!save.member || !save.authenticated) { toast('777은 로그인한 주민만 이용할 수 있어요'); return; }
-      keys.clear();
-      ui.set({ casino: { loading: true } });
-      try {
-        const rules = await casinoApi.status();
-        if (ui.get().casino) ui.set({ casino: { ...rules, reels: ['7', '7', '7'], spinning: [false, false, false], payout: null, busy: false } });
-      } catch (e) {
-        if (ui.get().casino) ui.set({ casino: { error: e.message || '카지노에 연결하지 못했어요' } });
-      }
+      if (mode !== 'interior' || interior?.kind !== 'casino') { toast('카지노 안의 슬롯머신 앞에서 이용해 주세요'); return; }
+      keys.clear(); hideHint();
+      ui.set({ casino: { kind: 'slot', phase: 'READY', loading: true, busy: false } });
+      await currentSlotSession().open();
     },
     closeCasino() {
+      if (ui.get().casino?.kind === 'lounge') { window.dispatchEvent(new Event('casino-lounge-close')); return; }
+      if (ui.get().casino?.floor) { void api.standRoulette(); return; }
       if (ui.get().casino?.kind === 'roulette') stopRoulette();
       else if (ui.get().casino?.busy) return;
-      casinoPending = null; ui.set({ casino: null });
+      if (ui.get().casino?.kind === 'slot') closeSlotSession();
+      ui.set({ casino: null });
+      canvas.focus({ preventScroll: true });
     },
     async spinCasino() {
       const state = ui.get().casino;
-      if (!state || state.busy || !Number.isFinite(state.wager)) return;
-      if (!casinoPending) casinoPending = newKey();
-      const startedAt = performance.now();
-      ui.set({ casino: { ...state, busy: true, spinning: [true, true, true], payout: null, error: null } });
-      const slotSound = sfx.slotSpin();
-      try {
-        const result = await casinoApi.spin(casinoPending);
-        casinoPending = null;
-        // Keep the reels turning even when the server responds immediately.
-        await new Promise((resolve) => setTimeout(resolve, Math.max(0, 1200 - (performance.now() - startedAt))));
-        for (let index = 0; index < 3; index++) {
-          const current = ui.get().casino;
-          if (!current) return;
-          const reels = [...current.reels], spinning = [...current.spinning];
-          reels[index] = result.reels[index];
-          spinning[index] = false;
-          ui.set({ casino: { ...current, reels, spinning } });
-          await new Promise((resolve) => setTimeout(resolve, index === 2 ? 850 : 700));
-          slotSound.stopReel(index);
-        }
-        if (!ui.get().casino) return;
-        save.setCoins(result.coinBalance);
-        ui.set({ casino: { ...ui.get().casino, busy: false, payout: result.payout } });
-        void mainStory.refresh().catch(() => {});
-        result.payout > 0 ? sfx.gold() : sfx.miss();
-      } catch (e) {
-        if (e.status) casinoPending = null; // 네트워크 불명확 실패면 같은 키로 재시도한다.
-        if (ui.get().casino) ui.set({ casino: { ...ui.get().casino, busy: false, spinning: [false, false, false], error: e.message || '다시 눌러 결과를 확인해 주세요' } });
-      } finally {
-        slotSound.stop();
+      if (state?.kind !== 'slot' || state.phase === 'SPINNING' || state.loading) return;
+      const session = currentSlotSession();
+      const request = session.spin();
+      if (session.state.phase === 'SPINNING') {
+        casinoSlotSound?.stop();
+        casinoSlotSound = sfx.slotSpin();
       }
+      await request;
+    },
+    settleCasinoReel(index) { casinoSlotSound?.stopReel(index); },
+    revealCasinoSpin(spinId) { if (ui.get().casino?.kind === 'slot') casinoSlot?.reveal(spinId); },
+    async refreshCasinoSlot() {
+      if (ui.get().casino?.kind !== 'slot') return;
+      if (casinoSlot?.state.wager == null) await casinoSlot?.open();
+      else await casinoSlot?.refresh();
     },
     async loadHomes() {
       const request = ++propertyRefresh, session = propertySession();
@@ -4369,23 +5622,25 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async buildHome(propertyId,templateCode) { const session=propertySession(); return homeResult(await housing.build(propertyId,templateCode),'건물이 완성됐어요',session); },
     inviteHome: (spaceId) => housing.invite(spaceId),
     revokeHomeInvites: (spaceId) => housing.revokeInvites(spaceId),
-    // 🔑 집 초대 창: 내 집 안(만들기) · 섬 위(코드로 놀러 가기)
-    openHomeInvite(kind) {
+    // 🔑 집 초대 창: 내 집 안에서 코드 만들기 (메인 스토리 '집 초대 준비하기') — 남의 집은 문 앞에서 바로 들어가 구경
+    openHomeInvite(kind = 'make') {
+      if (kind !== 'make') return;
       if (!save.member || !save.authenticated) { toast('초대는 로그인한 주민만 쓸 수 있어요'); return; }
       if (kind === 'make' && storyLocked('NPC_INVITES', '집 초대')) return;
       if (kind === 'make' && !(mode === 'interior' && housing.active && housing.canEdit)) { toast('내 집 안에서 친구를 초대할 수 있어요'); return; }
-      if (kind === 'visit' && mode !== 'world') { toast('섬으로 나간 다음 놀러 갈 수 있어요'); return; }
       keys.clear(); ui.set({ homeInvite: { mode: kind }, bag: null, questLog: null, npcBook: null, phone: null });
     },
     closeHomeInvite() { ui.set({ homeInvite: null }); canvas.focus({ preventScroll: true }); },
+    closeGuestbook() { ui.set({ guestbook: null }); canvas.focus({ preventScroll: true }); },
     inviteMyHome() { if (!housing.space) throw new Error('내 집 안에서 친구를 초대할 수 있어요'); return housing.invite(housing.space.spaceId); },
     revokeMyHomeInvites() { if (!housing.space) throw new Error('내 집 안에서 초대를 끊을 수 있어요'); return housing.revokeInvites(housing.space.spaceId); },
-    async visitHome(code) {
-      const r=await housing.visit(code);
-      ui.set({shop:null});
-      return enterHome(r.spaceId);
-    },
     loadLottery: () => lottery.load(),
+    async claimLottery() {
+      const r = await lottery.claim();
+      if (r.ok) { save.setCoins(r.coinBalance); sfx.gold(); toast(`🎉 로또 당첨금 ${r.claimed.toLocaleString()}냥을 받았어요!`); }
+      else { sfx.miss(); toast(r.message); }
+      return r;
+    },
     async buyLottery(roundNo, numbers) {
       if (!save.member || !save.authenticated) { sfx.miss(); toast('로그인한 주민만 로또를 살 수 있어요'); return { ok: false }; }
       const r = await lottery.buy(roundNo, numbers);
@@ -4453,13 +5708,33 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     rotateHomePlacement: () => rotateHomePlacement(),
     confirmHomePlacement: () => confirmHomePlacement(),
     cancelHomePlacement: () => cancelHomePlacement(true),
+    // 집 넓히기 (한 단계씩 · 값은 shared/home-sites.json levels) — 놓인 집이면 섬의 겉모습도 (4단계부터 2층), 그 집 안이면 방을 다시 지음
+    async expandHome(propertyId, level) {
+      const session = propertySession(), r = await housing.expandHome(propertyId, level);
+      if (r.ok && isCurrentPropertySession(session)) {
+        const h = placedHomes.list().find((it) => it.propertyId === propertyId);
+        if (h && r.revision != null) placedHomes.put({ ...h, level: r.homeLevel, revision: r.revision });
+        rebuildHomeRoom(propertyId, r.homeLevel);
+      }
+      const info = homeLevel(level);
+      return homeResult(r, r.ok ? `집을 넓혔어요! ${info.name}이 됐어요 (-${(r.price ?? info.price).toLocaleString()}냥)${info.floors > 1 && level === 4 ? ' · 계단으로 2층에 올라가 보세요' : ''}` : null, session);
+    },
+    homeFloor(floor) { goHomeFloor(floor); },
+    // 논현 홈데코: 내 집 실내 벽지 · 바닥 색 (part: 'wallpaper' | 'floor' · null = 기본 · 값은 shared/home-decor.json) — 그 집 안이면 방을 다시 지음
+    async paintHome(spaceId, part, color) {
+      const session = propertySession(), r = await housing.paint(spaceId, part, color);
+      if (r.ok && isCurrentPropertySession(session) && interior?.kind === 'home' && String(interior.homeInfo?.spaceId) === String(spaceId))
+        rebuildHomeRoom(interior.propertyId, interior.homeLevel, { [part]: r[part] });
+      const what = part === 'floor' ? '바닥' : '벽지';
+      return homeResult(r, r.ok ? r.price > 0 ? `${what}를 새로 칠했어요! (-${r.price.toLocaleString()}냥)` : color ? `이미 그 ${what}예요` : `기본 ${what}로 되돌렸어요` : null, session);
+    },
     async recolorHome(propertyId, placement, look) {
       if (!placement) { toast('먼저 집 자리를 정해 주세요'); return { ok: false }; }
       const session = propertySession(), spot = { x: placement.x, z: placement.z, rot: placement.rot, style: look.style, roof: look.roof, wall: look.wall };
       const r = await housing.placeHome(propertyId, spot);
       if (r.ok && isCurrentPropertySession(session)) {
         const h = placedHomes.list().find((it) => it.propertyId === propertyId);
-        placedHomes.put({ propertyId, ownerName: h?.ownerName || S.name, ...spot, style: r.placement?.style ?? spot.style, revision: r.placement?.revision ?? (h?.revision || 0) + 1 });
+        placedHomes.put({ propertyId, ownerName: h?.ownerName || S.name, ...spot, level: h?.level || look.level || 1, style: r.placement?.style ?? spot.style, revision: r.placement?.revision ?? (h?.revision || 0) + 1 });
       }
       return homeResult(r, r.fee > 0 ? `집 외관을 바꿨어요 (-${r.fee.toLocaleString()}냥)` : '집 외관은 그대로예요', session);
     },
@@ -4514,6 +5789,50 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     faceFront() { interior?.faceFront?.(); },
     // 👗 피팅룸 탭: 천막 친 탈의실 배경으로 (가게 · 다른 주민 안 보임) · 탭을 닫거나 가게를 나가면 되돌림
     fittingRoom(on) { interior?.setFitting?.(on); },
+    // 🏠 가구점 놓아 보기 탭: 켜기(집 고르기) · 끄기 · 가구 띄우기 · 처음으로
+    tryRoomOpen(spaceId) { return openTryRoom(spaceId); },
+    tryRoomClose() { closeTryRoom(); },
+    tryRoomPlace(itemId) {
+      if (!tryRoom) return;
+      const err = tryRoom.place(itemId);
+      if (err) { sfx.miss(); toast(err); } else sfx.click();
+      canvas.focus({ preventScroll: true }); // 카드 단추에 포커스가 남으면 WASD · R · E 가 방으로 오지 않음
+      syncTryRoom();
+    },
+    tryRoomReset() { if (tryRoom) { tryRoom.reset(); syncTryRoom(); } },
+    // 놓아 본 가구 중 모자란 것만 한 번에 사기 (가구점 구매 그대로 · 산 만큼 이 집에 놓을 수 있는 개수가 늚)
+    async tryRoomBuy() {
+      if (!tryRoom) return { ok: false };
+      const rows = tryRoom.summary().rows.filter((r) => r.need > 0);
+      const room = tryRoom;
+      for (const r of rows) {
+        const res = await save.buy(r.id, r.need);
+        if (!res.ok) { sfx.miss(); syncTryRoom(); return res; }
+        room.bought(r.id, r.need);
+      }
+      if (rows.length) { sfx.coin(); toast(`놓아 본 가구 ${rows.reduce((s, r) => s + r.need, 0)}개를 샀어요!`); }
+      if (tryRoom === room) syncTryRoom();
+      return { ok: true };
+    },
+    // 이대로 내 집에 놓기: 모자란 가구를 사고 그 집 배치를 서버에 저장 (회원 집만)
+    async tryRoomApply() {
+      const room = tryRoom;
+      if (!room?.home.spaceId) return { ok: false, message: '회원 집에만 바로 놓을 수 있어요' };
+      if (room.placing) return { ok: false, message: '놓는 중인 가구를 먼저 놓거나 빼 주세요' };
+      const bought = await api.tryRoomBuy();
+      if (!bought.ok) return bought;
+      try {
+        const r = await housing.api.saveLayout(room.home.spaceId, room.home.layoutVersion, room.layout());
+        room.applySaved(r.items || room.layout(), r.layoutVersion, r.furnitureAllowance);
+        sfx.coin(); toast(`${room.home.name}에 그대로 놓았어요!`);
+        if (tryRoom === room) syncTryRoom();
+        return { ok: true };
+      } catch (error) {
+        sfx.miss(); toast(error?.message || '내 집에 놓지 못했어요');
+        if (tryRoom === room) syncTryRoom();
+        return { ok: false, message: error?.message };
+      }
+    },
     drawingPlayer: () => ({ id: S.playerId, nickname: S.name }),
     applyDrawingState(state) {
       if (!save.member || !save.authenticated || state?.playerId !== save.playerId || !state.look || !Array.isArray(state.house) || !state.inventory || !Number.isFinite(state.coins) || !Number.isFinite(state.revision)) {
@@ -4717,7 +6036,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     voiceStartAudio() { void voice.startAudio(); },
     emote(e) {
       if (!net.online) { toast('서버와 연결되어 있을 때만 쓸 수 있어요'); return; }
-      net.emote(e); if (e === 'wave') waveUntil = performance.now() + 2600;
+      if (!EMOTES[e]) return;
+      net.emote(e); myEmote = { id: e, at: performance.now() };
     },
     padStick(x, y) {
       if (ui.get().casino) return;
@@ -4727,8 +6047,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     padKey(code, down) { if (ui.get().casino) return; if (down) { if (navigation?.automatic && MOVE_KEYS.includes(code)) stopNavigation(); keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
+      closeSlotSession();
+      stopFloorRoulette();
       offBgmDuck(); bgm.play(null, null); // 배경음악 플레이어는 페이지에 남김 (다음 엔진이 이어서 씀) · 이 엔진의 곡만 내림
-      workshop?.dispose();
+      workshop?.dispose();constructionSolo?.invalidate();
       seaFishing.dispose();
       if (ui.get().casino?.kind === 'roulette') stopRoulette();
       if (interior?.kind === 'noryangjin') interior.dispose();
@@ -4737,11 +6059,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       stopNavigation(); cancelMapPick(); mmTap.cancel();
       cancelAnimationFrame(raf);
       net.close(); voice.dispose(); offVoiceGate(); others.clear(); placeLabels.dispose(); offReviewed();
-      removeEventListener('keydown', onKeyDown); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); removeEventListener('focus', onFocus);
+      removeEventListener('keydown', onKeyDown); removeEventListener('keydown', onDozeKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); removeEventListener('focus', onFocus);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
-      canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('contextmenu', onCtx);
+      offCasinoPointer(); cancelCanvasDrag();
+      canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('lostpointercapture', cancelCanvasDrag); canvas.removeEventListener('contextmenu', onCtx);
       mm.removeEventListener('wheel', mmWheel); mm.removeEventListener('pointerdown', mmDown); mm.removeEventListener('pointermove', mmMove); mm.removeEventListener('pointerup', mmUp); mm.removeEventListener('pointercancel', mmCancel);
       renderer.dispose();
       for (const game of Object.values(games)) game.dispose?.();
@@ -4749,10 +6072,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   const offExpired = onSessionExpired(() => {
     if (!save.member) return;
+    closeSlotSession();
+    stopFloorRoulette();
     if (ui.get().casino?.kind === 'roulette') stopRoulette();
     marketAppearance.clear(); quest.stop(); story.stop(); save.expire(); net.close(); voice.disable(); others.clear(); market.refresh(null);
     clearPropertyBuildings(); clearNpcLooks();
-    ui.set({ authExpired: true, npcLook: null, bag: null, questLog: null, npcBook: null, result: null, ranking: null, casino: null });
+    ui.set({ authExpired: true, npcLook: null, bag: null, questLog: null, npcBook: null, result: null, casino: null });
   });
   // 내가 올린 작품의 검수 결과 알림
   const offReviewed = onReviewed((l) => {

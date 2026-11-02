@@ -27,7 +27,7 @@ class BattleMatchTest {
     @Test void emptyStartHasNoWeaponAmmoHealingOrChipAndIndependentFirstLoot(){
         var r=room();assertThat(r.phase).isEqualTo("playing");assertThat(r.scale).isEqualTo(.75);
         for(var p:r.players.values()){
-            assertThat(p.gun()).isNull();assertThat(p.ammo.values()).allMatch(v->v==0);assertThat(p.heals).isZero();assertThat(p.chips).isZero();
+            assertThat(p.gun()).isNull();assertThat(p.ammo.values()).allMatch(v->v==0);assertThat(p.heals).isZero();
             assertThat(r.loot).anyMatch(i->i.type.equals("gun")&&Math.hypot(i.x-p.x,i.z-p.z)<=12);
         }
         assertThat(r.players.values().stream().map(p->List.of(p.x,p.z)).distinct().count()).isEqualTo(4);
@@ -42,9 +42,9 @@ class BattleMatchTest {
     }
     @Test void dropPickupPreservesGunStateWithoutManufacturingAmmo(){
         var r=room();var p=first(r);var item=r.loot.stream().filter(i->i.type.equals("gun")&&i.category.equals("pistol")).findFirst().orElseThrow();
-        pick(r,p,item);var gun=p.gun();gun.magazine=3;gun.mods.put("power",1);int before=p.ammo.get("pistol");
+        pick(r,p,item);var gun=p.gun();gun.magazine=3;int before=p.ammo.get("pistol");
         r.action(p.id,"drop",-1,"","",r.lastStep);var dropped=r.loot.stream().filter(i->i.gun==gun).findFirst().orElseThrow();
-        pick(r,p,dropped);assertThat(p.gun()).isSameAs(gun);assertThat(gun.magazine).isEqualTo(3);assertThat(gun.mods).containsEntry("power",1);assertThat(p.ammo.get("pistol")).isEqualTo(before);
+        pick(r,p,dropped);assertThat(p.gun()).isSameAs(gun);assertThat(gun.magazine).isEqualTo(3);assertThat(p.ammo.get("pistol")).isEqualTo(before);
     }
     @Test void twoConcurrentPickupsHaveExactlyOneOwner() throws Exception {
         var r=room();var ps=new ArrayList<>(r.players.values());var item=r.loot.stream().filter(i->i.type.equals("gun")).findFirst().orElseThrow();
@@ -62,20 +62,19 @@ class BattleMatchTest {
         p.hp=50;p.heals=1;r.action(p.id,"heal",-1,"","",r.lastStep);r.input(p.id,1,1,0,0,0,false,r.lastStep);advance(r,3_100);
         assertThat(p.hp).isEqualTo(50);assertThat(p.heals).isEqualTo(1);
     }
-    @Test void switchingInvalidatesUpgradeTokenAndAutomaticApplyConsumesOneChip(){
-        var r=room();var p=first(r);p.guns[0]=new BattleMatch.Gun("pistol");p.guns[1]=new BattleMatch.Gun("rifle");p.chips=2;
-        r.action(p.id,"upgradeOpen",-1,"","",r.lastStep);String old=p.upgradeToken;
-        r.action(p.id,"slot",1,"","",r.lastStep);
-        assertThatThrownBy(()->r.action(p.id,"upgrade",-1,old,"power",r.lastStep)).isInstanceOf(IllegalArgumentException.class);
-        assertThat(p.chips).isEqualTo(2);assertThat(p.guns[0].mods).isEmpty();
-        r.action(p.id,"upgradeOpen",-1,"","",r.lastStep);advance(r,8_050);
-        assertThat(p.chips).isEqualTo(1);assertThat(p.guns[1].mods).containsEntry("power",1);assertThat(p.upgradeToken).isNull();
+    @Test void upgradeActionsAndChipLootAreRemoved(){
+        var r=room();var p=first(r);p.guns[0]=new BattleMatch.Gun("pistol");
+        assertThatThrownBy(()->r.action(p.id,"upgradeOpen",-1,"","",r.lastStep)).hasMessageContaining("알 수 없는 조작");
+        assertThatThrownBy(()->r.action(p.id,"upgrade",-1,"old","power",r.lastStep)).hasMessageContaining("알 수 없는 조작");
+        assertThat(r.loot).noneMatch(item->item.type.equals("chip"));
+        assertThat(new JsonMapper().valueToTree(p.gun().view()).has("mods")).isFalse();
     }
-    @Test void twoModSlotsAndLevelCapDoNotOfferIllegalThirdMod(){
-        var r=room();var p=first(r);p.guns[0]=new BattleMatch.Gun("pistol");p.gun().mods.put("power",2);p.gun().mods.put("stable",1);p.chips=1;
-        r.openUpgrade(p,r.lastStep);assertThat(p.choices).containsExactly("stable");
-        r.choose(p,p.upgradeToken,"stable",r.lastStep);assertThat(p.gun().mods).containsEntry("stable",2);
-        p.chips=1;assertThatThrownBy(()->r.openUpgrade(p,r.lastStep)).isInstanceOf(IllegalArgumentException.class);assertThat(p.chips).isEqualTo(1);
+    @Test void eliminationFeedNamesKillerVictimAndWeaponForEveryParticipant(){
+        var r=room();var fighters=new ArrayList<>(r.players.values());var killer=fighters.get(0);var victim=fighters.get(1);var viewer=fighters.get(2);killer.guns[0]=new BattleMatch.Gun("rifle");
+        r.hurt(victim,100,killer,"rifle",12);
+        var own=new JsonMapper().valueToTree(r.view(killer.id,6_000,false)).path("events");
+        var seen=new JsonMapper().valueToTree(r.view(viewer.id,6_000,false)).path("events");
+        for(var events:List.of(own,seen)){var event=events.valueStream().filter(row->row.path("type").asText().equals("elimination")).findFirst().orElseThrow();assertThat(event.path("killer").asText()).isEqualTo(killer.name);assertThat(event.path("victim").asText()).isEqualTo(victim.name);assertThat(event.path("weapon").asText()).isEqualTo("rifle");assertThat(event.path("cause").asText()).isEqualTo("combat");}
     }
     @Test void sequenceRejectsReplayAndLateInputExpires(){
         var r=room();var p=first(r);double x=p.x;r.input(p.id,4,1,0,0,0,false,r.lastStep);r.input(p.id,3,-1,0,0,0,false,r.lastStep);
@@ -89,10 +88,26 @@ class BattleMatchTest {
         for(var p:json.path("players"))if(p.path("id").asText().equals(b.id.toString())){assertThat(p.path("visible").asBoolean()).isFalse();assertThat(p.has("x")).isFalse();assertThat(p.has("hp")).isFalse();}
         assertThat(BattleRules.coverHit(new double[]{-5,1.25,18},new double[]{5,1.25,18})).isFinite();
     }
+    @Test void telemetryIsSentOnlyWhenThePlayerNeedsAResult(){
+        var r=room();var p=first(r);var playing=new JsonMapper().valueToTree(r.view(p.id,r.lastStep,false));
+        assertThat(playing.has("telemetry")).isFalse();
+        r.hurt(p,100,null);var eliminated=new JsonMapper().valueToTree(r.view(p.id,r.lastStep,false));
+        assertThat(eliminated.path("telemetry").path("cause").asText()).isEqualTo("zone");
+    }
     @Test void simultaneousLastDeathsShareFirstPlaceAndNoArbitraryWinner(){
         var r=room();var ps=new ArrayList<>(r.players.values());for(int i=0;i<2;i++){ps.get(i).alive=false;ps.get(i).placement=3;}
         r.hurt(ps.get(2),100,null);r.hurt(ps.get(3),100,null);r.resolveDeaths(r.lastStep);
         assertThat(r.phase).isEqualTo("finished");assertThat(ps.get(2).placement).isEqualTo(1);assertThat(ps.get(3).placement).isEqualTo(1);
+    }
+    @Test void teamModeBlocksFriendlyDamageAndFinishesForTheLastServerAssignedTeam(){
+        var r=new BattleMatch(1_000,new Random(7));r.gameMode="team";
+        for(int i=0;i<4;i++){UUID id=UUID.randomUUID();r.join(id,"팀원"+i,new JsonMapper().readTree("{}"),null,1_000);r.attach(id,"team-socket"+i,1_000);}r.start(1_000);r.tick(4_050);
+        var one=r.players.values().stream().filter(p->p.team==1).toList();var two=r.players.values().stream().filter(p->p.team==2).toList();
+        r.hurt(one.get(1),40,one.getFirst());assertThat(one.get(1).hp).isEqualTo(100);
+        r.hurt(one.get(1),100,two.getFirst());r.resolveDeaths(r.lastStep);var spectator=new JsonMapper().valueToTree(r.view(one.get(1).id,r.lastStep,false));assertThat(spectator.path("observer").asText()).isEqualTo(one.getFirst().id.toString());
+        for(var target:two)r.hurt(target,100,one.getFirst());r.resolveDeaths(r.lastStep);
+        assertThat(r.phase).isEqualTo("finished");assertThat(one).allMatch(p->p.placement==1);assertThat(two).allMatch(p->p.placement==2);
+        var view=new JsonMapper().valueToTree(r.view(one.getFirst().id,r.lastStep,true));assertThat(view.path("gameMode").asText()).isEqualTo("team");assertThat(view.path("players").get(1).has("team")).isTrue();
     }
     @Test void disconnectLeavesVulnerableBodyAndExpiresWithoutReset(){
         var r=room();var p=first(r);p.hp=37;r.detach(p.id,p.socket,r.lastStep);
@@ -122,5 +137,30 @@ class BattleMatchTest {
         assertThat(rifle.shotSpread(2.44)).isEqualTo(first*2.2);
         assertThat(rifle.shotSpread(3)).isEqualTo(first);
         var pistol=new BattleMatch.Gun("pistol");assertThat(pistol.shotSpread(1)).isEqualTo(pistol.shotSpread(1.1));
+    }
+
+    // ---- 끝난 이유 (5번 추가할 일 1장 A-1 · 2장 B-2) ----
+    @Test void lastStandingEndsWithLastStandingReason(){
+        var r=room();var ps=new ArrayList<>(r.players.values());assertThat(r.endReason).isNull();
+        for(int i=1;i<4;i++)r.hurt(ps.get(i),100,ps.getFirst());r.resolveDeaths(r.lastStep);
+        assertThat(r.phase).isEqualTo("finished");assertThat(r.endReason).isEqualTo("last_standing");assertThat(ps.getFirst().placement).isEqualTo(1);
+    }
+    @Test void teamLastStandingAlsoRecordsLastStanding(){
+        var r=new BattleMatch(1_000,new Random(7));r.gameMode="team";
+        for(int i=0;i<4;i++){UUID id=UUID.randomUUID();r.join(id,"팀원"+i,new JsonMapper().readTree("{}"),null,1_000);r.attach(id,"t"+i,1_000);}r.start(1_000);r.tick(4_050);
+        var one=r.players.values().stream().filter(p->p.team==1).toList();var two=r.players.values().stream().filter(p->p.team==2).toList();
+        for(var target:two)r.hurt(target,100,one.getFirst());r.resolveDeaths(r.lastStep);
+        assertThat(r.phase).isEqualTo("finished");assertThat(r.endReason).isEqualTo("last_standing");
+    }
+    @Test void fivePlayerRoomEndsAt480SecondsWithTimeLimit(){
+        var r=new BattleMatch(1_000,new Random(1));for(int i=0;i<5;i++){UUID id=UUID.randomUUID();r.join(id,"p",new JsonMapper().readTree("{}"),null,1_000);r.attach(id,"s"+i,1_000);}
+        r.start(1_000);r.tick(4_050);for(var p:r.players.values())p.hp=1e9;
+        r.elapsed=479.9;advance(r,50);assertThat(r.phase).isEqualTo("playing");assertThat(r.endReason).isNull();
+        advance(r,100);assertThat(r.phase).isEqualTo("finished");assertThat(r.endReason).isEqualTo("time_limit");assertThat(r.elapsed).isBetween(480.0,480.2);
+    }
+    @Test void fourPlayerRoomEndsAt360SecondsWithTimeLimit(){
+        var r=room();assertThat(r.scale).isEqualTo(.75);for(var p:r.players.values())p.hp=1e9;
+        r.elapsed=359.9;advance(r,50);assertThat(r.phase).isEqualTo("playing");
+        advance(r,100);assertThat(r.phase).isEqualTo("finished");assertThat(r.endReason).isEqualTo("time_limit");assertThat(r.elapsed).isBetween(360.0,360.2);
     }
 }

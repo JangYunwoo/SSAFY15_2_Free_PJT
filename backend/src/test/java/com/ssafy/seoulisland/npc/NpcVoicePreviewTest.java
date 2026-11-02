@@ -1,0 +1,57 @@
+package com.ssafy.seoulisland.npc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.UUID;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+
+import com.ssafy.seoulisland.admin.AdminAuditLog;
+import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.mvp.ApiProblem;
+
+/** 4번 작업 2단계 목소리 시험: 프로필 speed · pitch 로 읽고, 글이 없으면 sample · 목소리 서비스 실패는 503 */
+class NpcVoicePreviewTest {
+
+    final AdminGuard admins = mock(AdminGuard.class);
+    final NpcVoice voice = mock(NpcVoice.class);
+    @SuppressWarnings("unchecked")
+    final NpcAdminController controller = new NpcAdminController(admins, mock(NpcChatService.class), mock(ObjectProvider.class),
+            mock(AdminAuditLog.class), voice);
+    final PlayerPrincipal me = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "관리자");
+
+    @Test
+    @DisplayName("글이 없으면 프로필 sample 을 그 주민 speed · pitch 로 → audio/wav")
+    void 기본_문장() {
+        when(admins.isActiveAdmin(me.accountId())).thenReturn(true);
+        NpcVoices.Profile p = NpcVoices.find("woojoo").orElseThrow();
+        byte[] wav = { 1, 2, 3 };
+        when(voice.speak(p.sample(), p.server().speed(), p.server().pitch())).thenReturn(wav);
+        var res = controller.voicePreview(me, new NpcAdminController.VoicePreviewRequest("woojoo", " "));
+        assertThat(res.getBody()).isEqualTo(wav);
+        assertThat(String.valueOf(res.getHeaders().getContentType())).isEqualTo("audio/wav");
+        verify(voice).speak(p.sample(), 0.90, 0.88);
+    }
+
+    @Test
+    @DisplayName("목소리 서비스 연결 실패 · TTS 없음(null) 은 둘 다 503 NPC_VOICE_UNAVAILABLE")
+    void 서비스_없음() {
+        when(admins.isActiveAdmin(me.accountId())).thenReturn(true);
+        when(voice.speak(anyString(), anyDouble(), anyDouble())).thenThrow(new NpcVoice.NpcVoiceException("연결 실패", null));
+        assertThatThrownBy(() -> controller.voicePreview(me, new NpcAdminController.VoicePreviewRequest("seoa", "확인했습니다.")))
+                .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("NPC_VOICE_UNAVAILABLE"));
+        doReturn(null).when(voice).speak(anyString(), anyDouble(), anyDouble());
+        assertThatThrownBy(() -> controller.voicePreview(me, new NpcAdminController.VoicePreviewRequest("seoa", null)))
+                .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("NPC_VOICE_UNAVAILABLE"));
+    }
+}

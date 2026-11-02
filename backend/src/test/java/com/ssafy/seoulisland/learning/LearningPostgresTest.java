@@ -37,6 +37,10 @@ class LearningPostgresTest {
     @Autowired JsonMapper json;
     @Autowired JdbcClient db;
     @Autowired LearningService learning;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean LearningClock clock;
+    @org.junit.jupiter.api.BeforeEach void useDatabaseTime() {
+        org.mockito.Mockito.when(clock.now()).thenAnswer(invocation -> db.sql("SELECT clock_timestamp()").query(java.time.OffsetDateTime.class).single().toInstant());
+    }
     static final String PASSWORD = "TestPassword123!";
 
     class Browser {
@@ -96,6 +100,8 @@ class LearningPostgresTest {
     }
 
     @Test void daily_cap_is_reserved_by_the_server() throws Exception {
+        java.time.Instant now = java.time.Instant.parse("2026-10-31T00:00:00Z");
+        org.mockito.Mockito.when(clock.now()).thenReturn(now);
         User user = new User();
         int[] durations = {30, 120, 240, 480};
         int[] rewards = {20, 60, 100, 20};
@@ -104,8 +110,8 @@ class LearningPostgresTest {
                     Map.of("durationMinutes", durations[i]), 201);
             UUID session = UUID.fromString(started.path("session").path("id").asText());
             assertThat(started.path("session").path("rewardXp").asInt()).isEqualTo(rewards[i]);
-            db.sql("UPDATE learning_sessions SET started_at=now()-interval '9 hours',completes_at=now()-interval '1 minute' WHERE id=?")
-                    .param(session).update();
+            db.sql("UPDATE learning_sessions SET started_at=?::timestamptz-interval '9 hours',completes_at=?::timestamptz-interval '1 minute' WHERE id=?")
+                    .params(now.toString(), now.toString(), session).update();
             user.call("POST", "/me/learning/sessions/" + session + "/claim", "cap-claim-" + i, null, 200);
         }
         assertThat(user.call("GET", "/me/learning", null, null, 200).path("developmentXp").asInt()).isEqualTo(200);

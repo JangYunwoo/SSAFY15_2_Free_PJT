@@ -1,0 +1,31 @@
+[
+  {"id": "jinuk.praise.1", "topic": "praise", "replies": [
+    {"text": "고맙습니다. 매일 조금씩 해 온 루틴이 보이나 봐요.", "emotion": "happy"},
+    {"text": "에이, 칭찬은 제가 해야 하는데요. 그래도 기분은 좋네요.", "emotion": "happy"},
+    {"text": "{name} 씨가 그렇게 말해 주니까 오늘 기록 더 잘 나올 것 같네요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "jinuk.thanks.1", "topic": "thanks", "replies": [
+    {"text": "별말씀을요. 도움이 됐다니 좋습니다.", "emotion": "happy"},
+    {"text": "고맙다고 해 줘서 제가 더 고마워요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아요. 벌써 다 잊었어요.", "emotion": "happy"},
+    {"text": "사과해 줘서 고마워요. 우리 다시 얘기해요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.insult.1", "topic": "insult", "replies": [
+    {"text": "그 말은 좀 아프네요. 오늘 무슨 일 있었어요?", "emotion": "sad"},
+    {"text": "못 들은 걸로 하겠습니다. 다음엔 좋게 말해 줘요.", "emotion": "angry"}
+  ]},
+  {"id": "jinuk.confess.1", "topic": "confess", "replies": [
+    {"text": "갑자기요? 고맙습니다, 그 마음은 잘 받을게요.", "emotion": "surprised"},
+    {"text": "어, 쑥스럽네요. 우리 좋은 섬 친구로 지내요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "좋습니다. 오늘부터 친구예요.", "emotion": "happy"},
+    {"text": "벌써 친구인 줄 알았는데요. 당연하죠.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.lie.1", "topic": "lie", "replies": [
+    {"text": "거짓말 아니에요. 저 그런 거 못 합니다.", "emotion": "surprised"},
+    {"text": "진짜예요. 거짓말은 시간 낭비잖아요.", "emotion": "happy"}
+  ]}
+]

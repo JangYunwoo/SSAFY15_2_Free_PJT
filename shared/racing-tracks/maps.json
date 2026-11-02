@@ -1,5 +1,5 @@
 {
-  "_doc": "tiers = 그 클래스에서 기록할 수 있는 맵 (검증 통과분만, 지난 기록 · 맵 랭킹 유지). offer = 맵 고르기 · 방 맵 · 랭크전에 내놓는 맵 (동글스울 지도 코스, 레이싱 경험 7단계)",
+  "_doc": "tiers = 그 클래스에서 기록할 수 있는 맵 (검증 통과분만, 지난 기록 · 맵 랭킹 유지). offer = 맵 고르기 · 방 맵 · 랭크전에 내놓는 맵 (동글스울 지도 코스, 레이싱 경험 7단계). casual = 혼자 연습 · AI 레이스 · 아케이드에서만 더 고르는 맵 (다른 클래스 코스 · 기록 · 랭크전 · 방 없음)",
   "tiers": {
     "silver": [
       "seoul-isl-kart-gwangjin-v2",
@@ -113,6 +113,29 @@
       "seoul-isl-f1-gwangjin-rev",
       "seoul-isl-f1-gangnam",
       "seoul-isl-f1-gangnam-rev"
+    ]
+  },
+  "casual": {
+    "gold": [
+      "seoul-isl-kart-gwangjin-v2",
+      "seoul-isl-kart-gangnam-v2",
+      "seoul-isl-kart-seocho-v2",
+      "seoul-isl-kart-yongsan-v2",
+      "seoul-isl-kart-nowon-v2"
+    ],
+    "platinum": [
+      "seoul-isl-kart-gwangjin-v2",
+      "seoul-isl-kart-gangnam-v2",
+      "seoul-isl-kart-seocho-v2",
+      "seoul-isl-kart-yongsan-v2",
+      "seoul-isl-kart-nowon-v2"
+    ],
+    "diamond": [
+      "seoul-isl-kart-gwangjin-v2",
+      "seoul-isl-kart-gangnam-v2",
+      "seoul-isl-kart-seocho-v2",
+      "seoul-isl-kart-yongsan-v2",
+      "seoul-isl-kart-nowon-v2"
     ]
   },
   "seoul": [

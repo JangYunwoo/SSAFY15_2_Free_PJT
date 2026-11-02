@@ -1,4 +1,7 @@
-import { call } from './v1.js';
+import { observeCasinoWallet } from './casinoWalletEvents.js';
+import { call as request } from './v1.js';
+
+const call = (...args) => observeCasinoWallet(request(...args));
 
 const path = '/casino/poker';
 export const pokerApi = {

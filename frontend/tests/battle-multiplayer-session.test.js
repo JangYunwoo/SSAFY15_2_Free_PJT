@@ -6,14 +6,18 @@ import {battleConnectionModel,battleRoundStatus} from '../src/game/minigames/bat
 test('custom rooms and invite codes use the protected battle REST namespace',async()=>{
   const requests=[],room={id:'room',you:'me',players:[],phase:'waiting'};
   const client=new BattleClient({request:async(...args)=>{requests.push(args);return room;},epoch:()=>1,Socket:class{}});client.connect=()=>{};
-  await client.createRoom({name:'친구와 한 판',visibility:'private',look:{shirt:2}});
+  await client.createRoom({name:'친구와 한 판',visibility:'private',gameMode:'team',look:{shirt:2}});
   await client.joinRoom('room',{look:{shirt:3}});await client.joinCode(' ａｂｃ２３４ ',{look:{shirt:4}});
-  assert.deepEqual(requests,[['POST','/survival/battle/rooms',{mode:'create',name:'친구와 한 판',visibility:'private',look:{shirt:2}}],['POST','/survival/battle/rooms/room/join',{look:{shirt:3}}],['POST','/survival/battle/join',{code:'ABC234',look:{shirt:4}}]]);
+  assert.deepEqual(requests,[['POST','/survival/battle/rooms',{mode:'create',name:'친구와 한 판',visibility:'private',gameMode:'team',look:{shirt:2}}],['POST','/survival/battle/rooms/room/join',{look:{shirt:3}}],['POST','/survival/battle/join',{code:'ABC234',look:{shirt:4}}]]);
 });
-test('ready and start are explicit server requests rather than local state edits',()=>{
+test('ready, team, chat and start are explicit server requests rather than local state edits',()=>{
   const client=new BattleClient({request:async()=>{},epoch:()=>1,Socket:class{}}),sent=[];client.send=message=>sent.push(message);
-  client.setReady(true);client.setReady(false);client.startRound();
-  assert.deepEqual(sent,[{t:'ready',ready:true},{t:'ready',ready:false},{t:'start'}]);
+  client.setReady(true);client.setReady(false);client.setTeam(2);client.chat('  안녕 '.repeat(50));client.startRound();
+  assert.deepEqual(sent.slice(0,3),[{t:'ready',ready:true},{t:'ready',ready:false},{t:'team',team:2}]);assert.equal(sent[3].t,'chat');assert.equal(Array.from(sent[3].text).length,80);assert.equal(sent[4].t,'start');
+});
+test('battle chat packets bypass room snapshots and reach the lobby listener',()=>{
+  const messages=[],client=new BattleClient({request:async()=>{},epoch:()=>1,Socket:class{},onMessage:message=>messages.push(message)}),packet={t:'chat',id:'peer',name:'지우',text:'안녕',at:12};
+  client.net.onMessage(packet);assert.deepEqual(messages,[packet]);assert.equal(client.room,null);
 });
 test('leaving during a pending invite join releases the late reservation',async()=>{
   let finish;const requests=[];

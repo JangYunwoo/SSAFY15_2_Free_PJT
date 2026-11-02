@@ -16,8 +16,9 @@ import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
-import com.ssafy.seoulisland.economy.CoinTransaction;
+
 import com.ssafy.seoulisland.economy.CoinTransactionRepository;
+import com.ssafy.seoulisland.economy.CoinLedger;
 import com.ssafy.seoulisland.identity.Account;
 import com.ssafy.seoulisland.identity.AccountRepository;
 import com.ssafy.seoulisland.identity.AccountRole;
@@ -30,6 +31,8 @@ import com.ssafy.seoulisland.identity.GamePlayerRepository;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.AccountSummary;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.MeResponse;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.PlayerSummary;
+import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.story.MainStoryService;
 
 /**
@@ -53,8 +56,15 @@ public class AuthService {
     private final MainStoryService mainStory;
     private final CoinTransactionRepository coinTransactions;
     private final ApplicationEventPublisher events;
+    private final BusinessOperations operations;
+    private final CoinLedger ledger;
 
     public static final long NICKNAME_CHANGE_COST = 10_000L;
+    private static final String PENDING_NICKNAME_PREFIX = "pending_";
+
+    static boolean isPendingNickname(String nickname) {
+        return nickname != null && nickname.length() == 20 && nickname.startsWith(PENDING_NICKNAME_PREFIX);
+    }
 
     /** 회원 닉네임이 바뀜 (커밋 뒤 섬이 이름표 · 채팅 이름을 바꿔 모두에게 알린다: IslandNicknameRelay) */
     public record NicknameChanged(UUID playerId, String nickname) {}
@@ -72,7 +82,10 @@ public class AuthService {
             MainStoryService mainStory,
             CoinTransactionRepository coinTransactions,
             ApplicationEventPublisher events,
-            org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.identity.LoginRestriction> restrictions) {
+            org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.identity.LoginRestriction> restrictions,
+            BusinessOperations operations, CoinLedger ledger) {
+        this.operations = operations;
+        this.ledger = ledger;
         this.restrictions = restrictions;
         this.db=db;
         this.accounts = accounts;
@@ -86,16 +99,18 @@ public class AuthService {
     }
 
     /**
-     * 회원가입. 아이디·닉네임이 겹치면 409 {@code ALREADY_CLAIMED}.
+     * 회원가입. 닉네임을 생략하면 주민 만들기 전까지 사용할 내부 이름을 발급한다.
      *
      * <p>먼저 중복을 조회해서 친절한 메시지를 주고, 동시에 들어온 같은 아이디는
      * 유니크 제약({@code uq_auth_identity_provider_subject}, {@code uq_player_nickname})이 막는다.
      */
     public PlayerSummary signup(String loginId, String rawPassword, String nickname) {
         String subject = loginId.trim();
-        String nick = nickname.trim();
-        if (nick.isEmpty()) {
-            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "닉네임을 입력해 주세요.");
+        String nick = nickname == null || nickname.isBlank()
+                ? PENDING_NICKNAME_PREFIX + UUID.randomUUID().toString().replace("-", "").substring(0, 12)
+                : nickname.trim();
+        if (nickname != null && !nickname.isBlank() && nick.length() > 8) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "닉네임은 1~8글자로 입력해 주세요.");
         }
         if (identities.existsByProviderAndProviderSubject(AuthProvider.LOCAL, subject)) {
             throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 아이디입니다.");
@@ -168,6 +183,16 @@ public class AuthService {
         return new MeResponse(AccountSummary.of(player.getAccount()), PlayerSummary.of(player));
     }
 
+    /** 주민 만들기에서 입력한 이름이 이미 사용 중인지 조회한다. */
+    @Transactional(readOnly = true)
+    public boolean nicknameAvailable(PlayerPrincipal principal, String rawNickname) {
+        String nickname = rawNickname == null ? "" : rawNickname.trim();
+        if (nickname.isEmpty() || nickname.length() > 8) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "닉네임은 1~8글자로 입력해 주세요.");
+        }
+        return nickname.equals(requirePlayer(principal.playerId()).getNickname()) || !players.existsByNickname(nickname);
+    }
+
     /** 주민 만들기에서 고른 이름을 회원 닉네임에 반영한다. */
     public PlayerPrincipal rename(PlayerPrincipal principal, String rawNickname) {
         String nickname = rawNickname == null ? "" : rawNickname.trim();
@@ -207,34 +232,74 @@ public class AuthService {
         return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);
     }
 
-    /** 마이페이지 닉네임 변경. 플레이어 잠금 안에서 이름과 10,000냥을 함께 바꾼다. */
-    public PlayerPrincipal paidRename(PlayerPrincipal principal, String rawNickname) {
+    /**
+     * 마이페이지 닉네임 변경. 플레이어 잠금 안에서 이름과 10,000냥을 함께 바꾼다.
+     * 멱등 (13번 9-3): 같은 Idempotency-Key 재전송은 처음 응답 · 원장 1행, 같은 키 다른 이름은 409.
+     */
+    public PlayerPrincipal paidRename(PlayerPrincipal principal, String rawNickname, String idempotencyKey) {
         String nickname = rawNickname == null ? "" : rawNickname.trim();
         if (nickname.isEmpty() || nickname.length() > 8) {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "닉네임은 1~8글자로 입력해 주세요.");
         }
-
-        GamePlayer player = players.findByIdForUpdate(principal.playerId()).orElseThrow(ApiV1Exception::notFound);
-        if (nickname.equals(player.getNickname())) {
-            return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);
-        }
-        if (players.existsByNickname(nickname)) {
-            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 사용 중인 닉네임입니다.");
-        }
-        if (!player.debit(NICKNAME_CHANGE_COST)) {
-            throw ApiV1Exception.of(ErrorCode.INSUFFICIENT_COIN, "닉네임 변경에는 10,000냥이 필요합니다.");
-        }
-
-        player.rename(nickname);
+        UUID player = db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(principal.playerId()).query(UUID.class).optional()
+                .orElseThrow(ApiV1Exception::notFound);
+        BusinessOperations.Result result;
         try {
-            players.saveAndFlush(player);
-            coinTransactions.save(new CoinTransaction(player, -NICKNAME_CHANGE_COST, player.getCoinBalance(),
-                    CoinReasonType.NICKNAME_CHANGE, null, null, CoinLegType.PRIMARY));
-        } catch (DataIntegrityViolationException e) {
-            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 사용 중인 닉네임입니다.");
+            result = operations.execute(player, "NICKNAME_CHANGE", idempotencyKey, "nickname:" + nickname, 200, op -> {
+                String current = db.sql("SELECT nickname FROM players WHERE id = ?").param(player).query(String.class).single();
+                if (nickname.equals(current)) return java.util.Map.of("nickname", nickname, "charged", false);
+                boolean taken = db.sql("SELECT EXISTS(SELECT 1 FROM players WHERE nickname = ? AND id <> ?)").params(nickname, player)
+                        .query(Boolean.class).single();
+                if (taken) throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 사용 중인 닉네임입니다.");
+                long balance = db.sql("SELECT coin_balance FROM players WHERE id = ?").param(player).query(Long.class).single();
+                if (balance < NICKNAME_CHANGE_COST) {
+                    throw ApiV1Exception.detailed(ErrorCode.INSUFFICIENT_COIN, "닉네임 변경에는 10,000냥이 필요합니다.",
+                            "price", NICKNAME_CHANGE_COST, "coinBalance", balance);
+                }
+                long after = ledger.debit(player, NICKNAME_CHANGE_COST, CoinReasonType.NICKNAME_CHANGE, op, op, CoinLegType.PRIMARY);
+                try {
+                    db.sql("UPDATE players SET nickname = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")
+                            .params(nickname, player).update();
+                } catch (DataIntegrityViolationException e) {
+                    throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 사용 중인 닉네임입니다.");
+                }
+                return java.util.Map.of("nickname", nickname, "charged", true, "coinBalance", after);
+            });
+        } catch (ApiProblem e) {
+            // 멱등 키 · 원장 오류를 이 API 의 v1 오류 봉투로
+            ErrorCode code = switch (e.code()) {
+                case "IDEMPOTENCY_KEY_REUSED" -> ErrorCode.IDEMPOTENCY_KEY_REUSED;
+                case "INSUFFICIENT_COIN" -> ErrorCode.INSUFFICIENT_COIN;
+                default -> ErrorCode.INVALID_REQUEST;
+            };
+            throw new ApiV1Exception(code, e.getMessage(), e.details());
         }
-        events.publishEvent(new NicknameChanged(principal.playerId(), nickname));
-        return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);
+        String renamed = result.body().path("nickname").asString(nickname);
+        if (result.body().path("charged").asBoolean(false)) {
+            events.publishEvent(new NicknameChanged(principal.playerId(), renamed));
+        }
+        return new PlayerPrincipal(principal.accountId(), principal.playerId(), renamed);
+    }
+
+    /**
+     * 마이페이지 비밀번호 재설정. 아이디 · 비밀번호 로그인 계정만, 지금 비밀번호가 맞아야 바꾼다.
+     * 지금 세션은 그대로 둔다.
+     */
+    public void changePassword(PlayerPrincipal principal, String currentPassword, String newPassword) {
+        String next = newPassword == null ? "" : newPassword;
+        if (next.length() < 8 || next.length() > 64) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "새 비밀번호는 8~64자로 써 주세요.");
+        }
+        if (next.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "비밀번호는 UTF-8 기준 72바이트까지 쓸 수 있어요.");
+        }
+        AuthIdentity identity = identities.findFirstByAccountIdAndProvider(principal.accountId(), AuthProvider.LOCAL)
+                .orElseThrow(() -> ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION,
+                        "아이디 · 비밀번호로 로그인하는 계정만 비밀번호를 바꿀 수 있어요."));
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, identity.getPasswordHash())) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "지금 비밀번호가 맞지 않아요.");
+        }
+        identity.changePasswordHash(passwordEncoder.encode(next));
     }
 
     @Transactional(readOnly = true)

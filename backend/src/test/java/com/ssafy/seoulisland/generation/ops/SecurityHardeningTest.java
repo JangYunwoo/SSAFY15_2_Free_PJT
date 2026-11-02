@@ -143,11 +143,15 @@ class SecurityHardeningTest {
     }
 
     @Test
-    @DisplayName("헬스는 열려 있고 메트릭은 로그인해야 본다")
+    @DisplayName("헬스는 열려 있고 메트릭은 밖(프록시 헤더)에서는 관리자만 본다")
     void 운영_엔드포인트_노출_범위() {
-        assertThat(api().send("GET", "/actuator/health", null, null).status()).isEqualTo(200);
-        assertThat(api().send("GET", "/actuator/metrics", null, null).status()).isEqualTo(401);
-        assertThat(api().send("GET", "/actuator/metrics", null, api().newSession()).status()).isEqualTo(200);
+        Map<String, String> proxied = Map.of("X-Forwarded-For", "203.0.113.9");
+        assertThat(api().sendWithHeaders("GET", "/actuator/health", null, proxied).status()).isEqualTo(200);
+        assertThat(api().sendWithHeaders("GET", "/actuator/metrics", null, proxied).status()).isEqualTo(401);
+        assertThat(api().sendWithHeaders("GET", "/actuator/metrics", null,
+                Map.of("X-Forwarded-For", "203.0.113.9", "Cookie", api().newSession())).status()).isEqualTo(403);
+        // 서버 안 호출(EC2 스크립트 · 모니터링)은 헤더가 없다 → 그대로
+        assertThat(api().send("GET", "/actuator/metrics", null, null).status()).isEqualTo(200);
     }
 
     // --- 도우미 -------------------------------------------------------------

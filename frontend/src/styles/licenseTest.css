@@ -1,0 +1,43 @@
+/* 🚦 운전면허 장내기능시험 HUD (LicenseTestHud.jsx) */
+.license-test { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.license-test button { pointer-events: auto; }
+.license-test .lt-panel { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: min(250px, calc(100vw - 32px)); padding: 12px 14px; display: grid; gap: 6px; white-space: normal; border-radius: 16px; pointer-events: auto; }
+.lt-head { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.lt-head b { flex: 1; }
+.lt-time { font-variant-numeric: tabular-nums; color: var(--sub); }
+.lt-time.low { color: #e8413a; font-weight: 700; }
+.lt-quit { border: 0; background: transparent; color: var(--sub); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; padding: 0; }
+.lt-missions { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 14px; }
+.lt-missions li { color: var(--sub); }
+.lt-missions li.now { color: inherit; font-weight: 700; font-size: 16px; }
+.lt-missions li.done { opacity: 0.75; }
+.lt-missions li.fail { color: #e8413a; font-weight: 700; }
+.lt-prompt { margin: 2px 0 0; padding: 8px 10px; border-radius: 10px; background: rgba(47, 127, 216, 0.12); font-size: 14px; line-height: 1.35; }
+.lt-off { margin: 0; color: #e8413a; font-size: 13px; font-weight: 700; }
+.lt-big { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); padding: 14px 28px; border-radius: 20px; font-size: clamp(26px, 5vw, 44px); font-weight: 800; color: #fff; background: #2f7fd8; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; animation: lt-pop 0.35s ease-out; }
+.lt-big.stop { background: #e8413a; animation: lt-pop 0.35s ease-out, lt-pulse 0.9s ease-in-out 0.35s infinite; }
+.lt-big.warn { background: #f28c28; }
+.lt-big.ok { background: #3faa4f; }
+@keyframes lt-pop { from { transform: translateX(-50%) scale(0.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+@keyframes lt-pulse { 50% { transform: translateX(-50%) scale(1.08); } }
+.lt-result { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(360px, calc(100vw - 32px)); padding: 22px 20px 18px; border-radius: 20px; background: var(--panel); border: var(--edge); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3); text-align: center; pointer-events: auto; animation: lt-pop-c 0.3s ease-out; }
+.lt-result h2 { margin: 0 0 6px; font-size: 34px; }
+.lt-result.passed h2 { color: #3faa4f; }
+.lt-result.failed h2 { color: #e8413a; }
+.lt-result p { margin: 0 0 14px; font-size: 16px; line-height: 1.45; }
+.lt-result .btn-row { justify-content: center; }
+@keyframes lt-pop-c { from { transform: translate(-50%, -50%) scale(0.7); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+@media (max-width: 640px) {
+  .license-test .lt-panel { top: 76px; transform: none; left: 50%; translate: -50% 0; width: calc(100vw - 32px); padding: 8px 12px; }
+  .lt-missions { grid-template-columns: repeat(3, 1fr); font-size: 12px; }
+  .lt-missions li.now { font-size: 13px; }
+  .lt-big { top: 42%; }
+}
+/* 1101 #12: 감독관 한마디 · 별 3개 · 면허증 카드 */
+.license-test .lt-examiner { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); max-width: min(420px, calc(100vw - 32px)); padding: 8px 14px; border-radius: 14px; background: #fffaea; border: 2px solid #f2a73b; color: #302414; font-weight: 800; font-size: 14px; box-shadow: 0 4px 12px #6b42152e; animation: ltExaminer .25s ease-out; }
+@keyframes ltExaminer { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.license-test .lt-stars { margin: 2px 0 6px; color: #f2a73b; font-size: 30px; letter-spacing: 4px; text-align: center; }
+.license-test .lt-stars span { color: #d9d2c3; }
+.license-test .lt-card { display: grid; gap: 2px; margin: 6px auto 8px; padding: 10px 14px; width: min(260px, 100%); border-radius: 12px; background: linear-gradient(135deg, #fff3c4, #ffe08a); border: 2px solid #d9a21b; color: #3a2a08; text-align: left; box-shadow: inset 0 0 0 3px #fff8dd; }
+.license-test .lt-card b { font-size: 15px; }
+.license-test .lt-card small { color: #6b5414; font-size: 11px; }

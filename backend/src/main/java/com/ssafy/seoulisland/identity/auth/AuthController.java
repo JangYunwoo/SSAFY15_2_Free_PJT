@@ -28,7 +28,7 @@ import jakarta.validation.Valid;
 /**
  * 회원가입 · 로그인 · 로그아웃 (docs/erd-api-design.md §8.1).
  *
- * <p>이미 배포된 프론트(frontend/src/api/authApi.js)가 부르는 경로·본문을 그대로 맞춘다.
+ * <p>프론트(frontend/src/api/authApi.js)가 부르는 경로·본문과 맞춘다.
  * 로그인에 성공하면 여기서 직접 세션을 만들고 {@code SecurityContext} 를 세션에 저장한다
  * (필터가 만드는 로그인 폼을 쓰지 않는다).
  */

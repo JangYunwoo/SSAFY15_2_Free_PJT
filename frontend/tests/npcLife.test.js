@@ -5,6 +5,9 @@ import { NpcLife, LIFE_SPOTS, HOST_SPOT, lifeSpot, entryAt, pointAlong, islandTo
 import { residentDef, HOST_CHOICES, HOST_KEYS, choiceKey, UI_DEFAULT, hostCode } from '../src/game/npcResidents.js';
 import { NpcWalker, CATCHUP_SPEED } from '../src/game/npcWalker.js';
 import { NpcMutter, pickLine, timeTag, passbyChance, PASSBY_PER_DAY } from '../src/game/npcMutter.js';
+import { SeoulMap, nearLandmark } from '../src/game/seoulMap.js';
+import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
+import { clearSegment, routeTo } from '../src/game/navigation.js';
 
 // 서버 계획표 모양 (NpcPlan.wire): 그 날의 섬 분
 const PLAN = [
@@ -88,13 +91,27 @@ test('paths are found between plan spots once (not from where the NPC happens to
   assert.deepEqual(asked[0], [SPOTS.wall, SPOTS.cat], 'from spot to spot (data), not from the current position');
 });
 
+test('노들섬에서 육지로 길이 없으면 강을 가로질러 걷지 않는다', () => {
+  const map = new SeoulMap(), { land, stream } = groundMasks(map);
+  const canWalk = (x, z) => surfacePassable(map, land, stream, x, z, 0.3, false);
+  const [x, z] = nearLandmark('nodeul', -11.3, 33.3);
+  const [bx, bz] = nearLandmark('noryangjin', -19, 41.2);
+  const a = { x, z }, b = { x: bx, z: bz };
+  assert.ok(canWalk(a.x, a.z) && canWalk(b.x, b.z));
+  assert.equal(clearSegment(canWalk, a, b), false);
+  assert.equal(routeTo(canWalk, a, b), null);
+  const l = new NpcLife({ spot: (id) => id === 'island' ? a : b, canWalk, route: routeTo });
+  assert.deepEqual(l.path('island', 'mainland'), [b]);
+  assert.deepEqual(pointAlong(l.path('island', 'mainland'), 1), { ...b, heading: null, done: true });
+});
+
 const backend = (path) => JSON.parse(readFileSync(new URL(`../../backend/src/main/resources/npc/${path}`, import.meta.url), 'utf8'));
 // 미니 놀이 주인 code (npcs.js HOSTS 키 — three 를 안 불러오려고 파일에서 읽음)
 const HOST_CODES = [...readFileSync(new URL('../src/game/npcs.js', import.meta.url), 'utf8').matchAll(/^ {2}([a-z]+): \{ name:/gm)].map((m) => m[1]);
 
 test('every activity spot in the server data is a known life spot, a data spot (world.json), a minigame host spot or a landmark place', () => {
   const data = backend('activities.json'), world = backend('world.json');
-  const places = ['gyeongbok', 'myeongdong', 'seoulstation', 'bugak', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
+  const places = ['gyeongbok', 'cheonggye', 'seoulstation', 'ddp', 'namsan', 'namsan_cafe', 'itaewon', 'seoulforest'];
   for (const a of data.activities) {
     const host = a.at.startsWith(HOST_SPOT) && HOST_CODES.includes(a.at.slice(HOST_SPOT.length));
     assert.ok(LIFE_SPOTS[a.at] || world.spots[a.at] || host || places.includes(a.at), `${a.id} → ${a.at}`);
@@ -130,13 +147,13 @@ test('hostCode: 레이싱 센터 입구의 주인은 부릉(kart) — host.kart 
 test('NpcLife: people · spots that come with the plan are handed over (residents are adopted from server data)', async () => {
   let people = null;
   const l = new NpcLife({
-    load: async (day) => ({ day, days: { [day]: { guide: PLAN } }, holds: {}, linesVersion: 'v1', spots: { 'myeongdong.shops': { near: ['myeongdong', 8, 5.6] } }, people: { guide: { name: '안내원 별이', ui: { open: '어서 오세요!' } } } }),
+    load: async (day) => ({ day, days: { [day]: { guide: PLAN } }, holds: {}, linesVersion: 'v1', spots: { 'cheonggye.shops': { near: ['cheonggye', 8.3, -0.6] } }, people: { guide: { name: '안내원 별이', ui: { open: '어서 오세요!' } } } }),
     spot: (id) => SPOTS[id] || null, canWalk: open, route: (cw, a, b) => [b], speed: 2, now: () => msAt(10, 600), onPeople: (p) => { people = p; },
   });
   l.ensure(10);
   await flush();
   assert.deepEqual(Object.keys(people), ['guide']);
-  assert.ok(l.spots['myeongdong.shops']);
+  assert.ok(l.spots['cheonggye.shops']);
 });
 
 test('residentDef: look · name tag from the minigame host, words from server data (defaults when missing) · [할래 · 이야기하기 · 다음에]', () => {
@@ -295,4 +312,21 @@ test('mutter once per action nearby · meet talk plays the pre-written lines onc
   const both = [{ code: 'rangi', x: 0, z: 0, pose: meet }, { code: 'mongsil', x: 1, z: 0, pose: { ...meet, entry: { ...e, id: 'meet_rangi', meet: 'rangi' } } }];
   for (let i = 0; i < 20; i++) m.update(0.5, { x: 8, z: 0 }, both);
   assert.deepEqual(said, talk);
+});
+
+test('stage 6: meet talk lines are also handed to speak (voice) in order · mutter lines are not', () => {
+  const said = [], spoken = [];
+  const m = new NpcMutter({ load: async () => ({}), say: (code, text) => said.push([code, text]), speak: (code, text) => spoken.push([code, text]), rnd: () => 0.99 });
+  m.npcs = { jinuk: { ei: 0.3, passby: [], mutter: { gym: [{ text: '하나 더' }] } }, dohyun: { ei: 0.5, passby: [], mutter: {} } };
+  const talk = [['jinuk', '도현, 오늘 기록 갱신했다.'], ['dohyun', '오~ 또 숫자 들고 왔네?']];
+  const e = { id: 'jinuk_dohyun_gym', at: 'gangnam.gym', start: 1140, end: 1200, doing: 'walk', mutter: 'gym', meet: 'dohyun', talk };
+  const meet = { entry: e, day: 7, minute: 1150, moving: false };
+  const both = [{ code: 'jinuk', x: 0, z: 0, pose: meet }, { code: 'dohyun', x: 1, z: 0, pose: { ...meet, entry: { ...e, id: 'dohyun_meet_jinuk_gym', mutter: undefined, meet: 'jinuk' } } }];
+  for (let i = 0; i < 20; i++) m.update(0.5, { x: 8, z: 0 }, both);
+  assert.deepEqual(spoken, talk);
+  assert.ok(said.length >= talk.length);
+  // speak 가 없으면(기존 화면) 말풍선만
+  const quiet = new NpcMutter({ load: async () => ({}), say: () => {}, rnd: () => 0.99 });
+  quiet.npcs = m.npcs;
+  for (let i = 0; i < 20; i++) quiet.update(0.5, { x: 8, z: 0 }, both);
 });

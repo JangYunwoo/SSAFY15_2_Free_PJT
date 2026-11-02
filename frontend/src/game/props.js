@@ -12,6 +12,7 @@ import { clearOfResidences } from '../data/residences.js';
 import { clearOfLots } from '../data/propertyLots.js';
 import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { DECK } from './railPlan.js';
+import { bareHanPark } from './hanParks.js';
 import { seatAway, seatYaw, STAND_STEP } from './seatStand.js';
 
 const CELL = 24;          // 인스턴싱 구역 크기
@@ -27,9 +28,10 @@ const PILLAR_BUSH = { out: 0.42, s: 0.55, rad: 0.3, every: 3 }; // 선로 녹지
 // ---------- 모양 (원점 = 바닥 가운데, +z 가 앞) ----------
 // 벤치: 두 사람이 나란히 앉는 길이 · 앉는 자리 BENCH_SEATS (가까이 가서 E → 앉기, engine.sitOnBench)
 export const BENCH_W = 1.7, BENCH_SEAT_H = 0.36, BENCH_SEATS = [-0.42, 0.42];
-function benchGeo() {
+//  색: { wood, woodDk, iron } — 기본은 나무 판 + 짙은 철 (광화문광장은 흰 벤치)
+export function benchGeo({ wood = '#c08a56', woodDk = '#a8733f', iron = '#5d4b3f' } = {}) {
   const M = new Merger();
-  const wood = '#c08a56', woodDk = '#a8733f', iron = '#5d4b3f', W = BENCH_W, H = BENCH_SEAT_H;
+  const W = BENCH_W, H = BENCH_SEAT_H;
   for (const i of [0, 1, 2]) M.box(W, 0.05, 0.11, i % 2 ? woodDk : wood, 0, H, -0.12 + i * 0.12); // 앉는 판
   for (const i of [0, 1]) M.box(W, 0.1, 0.045, i ? wood : woodDk, 0, H + 0.17 + i * 0.13, -0.2, 0, -0.18); // 등받이
   for (const sx of [-(W / 2 - 0.08), 0, W / 2 - 0.08]) {
@@ -101,7 +103,7 @@ export function buildProps(world) {
     const k = m.i(tx, tz), t = m.tile[k], zone = m.zone[k];
     // 카지노 섬에는 서울 본토용 벤치·화분을 무작위로 놓지 않는다.
     if (m.gu[k] < 0) continue;
-    if (zone === ZN.FOREST) continue;
+    if (zone === ZN.FOREST || bareHanPark(m, k)) continue; // 빈 한강공원(뚝섬)엔 벤치·덤불·화분 없음
     const cx = tx + 0.5 - HX, cz = tz + 0.5 - HZ;
     if (t === T.GRASS && zone !== ZN.LANDMARK) {
       let dir = null;
@@ -113,6 +115,7 @@ export function buildProps(world) {
         let bench = !benchTaken.has(ck) && r() < 0.5 && roadside(cx + dir[0] * 0.15, cz + dir[1] * 0.15, dir, 0.5, k);
         const ends = (p) => [-0.62, 0.62].map((sx) => [p[0] + sx * Math.cos(ry), p[1] - sx * Math.sin(ry)]);
         if (bench && !ends(bench).every(([ex, ez]) => { const [etx, etz] = m.t(ex, ez); return m.inb(etx, etz) && free(ex, ez, 0.35, m.i(etx, etz)); })) bench = null; // 긴 벤치 양 끝도 길가 자리 안
+        if (bench && zone !== ZN.PARK) { benchTaken.add(ck); continue; } // 공원 밖 길가 벤치는 두지 않음 (2026-11-01 · 주민이 나중에 직접 배치 · 자리 · 무작위 순서는 그대로)
         if (bench) {
           benchTaken.add(ck); put('bench', bench[0], bench[1], ry, 1, 0.4);
           for (const [ex, ez] of ends(bench)) world.addCollider({ type: 'c', x: ex, z: ez, r: 0.35, decor: true }); // 긴 벤치 양 끝 (덤불·화분이 겹치지 않게)

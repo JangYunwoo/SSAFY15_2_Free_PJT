@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { BgmPlayer, getBgm, bgmTrackFor, bgmPlaceFor, fatigueLevel, loadBgmSettings, BGM_FADE, BGM_FATIGUE, LOOP_XFADE, VOICE_DUCK, DEFAULT_BGM, TOGGLE_FADE } from '../src/game/bgm.js';
-import { BGM_TRACKS, BGM_TRACK } from '../src/game/bgmTracks.js';
+import { BGM_TRACKS, BGM_TRACK, TUTORIAL_BGM_LEVEL } from '../src/game/bgmTracks.js';
 
 // 가짜 브라우저: <audio> · localStorage · 탭 숨김 · 첫 입력 · 페이지 떠나기 · 피로 방지 시간
 function fakeEnv({ store = new Map(), fatigue } = {}) {
@@ -48,8 +48,8 @@ test('장소 → 곡: 미니게임 끔 · 레이싱 · 카지노 · 실내 · �
   for (const mode of ['title', 'make', 'construction', 'loading']) assert.equal(bgmTrackFor({ mode }), 'town', mode);
 });
 
-test('곡 파일 다섯 개가 public/audio/bgm 에 있음 · 원본 이름과 짝', () => {
-  assert.deepEqual(BGM_TRACKS.map((t) => t.title), ['Wholesome', 'Bossa Antigua', 'Island Meet and Greet', 'Deadly Roulette', 'Cool Blast']);
+test('곡 파일 여섯 개가 public/audio/bgm 에 있음 · 원본 이름과 짝', () => {
+  assert.deepEqual(BGM_TRACKS.map((t) => t.title), ['Wholesome', 'Bossa Antigua', 'Island Meet and Greet', 'Deadly Roulette', 'Cool Blast', 'Plain Loafer']);
   for (const t of BGM_TRACKS) assert.ok(existsSync(new URL(`../public/${t.file}`, import.meta.url)), t.file);
   const credits = readFileSync(new URL('../../CREDITS.md', import.meta.url), 'utf8');
   for (const t of BGM_TRACKS) assert.ok(credits.includes(`"${t.title}" Kevin MacLeod (incompetech.com)`), t.title);
@@ -87,7 +87,10 @@ test('다른 곡: 지금 곡을 다 줄여 멈춘 다음에 새 곡을 키움 (�
   for (let t = 0; t < BGM_FADE * 2 + 0.2; t += 0.05) { p.tick(0.05); if (playing(env).filter((a) => a.volume > 0).length > 1) overlap++; }
   assert.equal(overlap, 0, '어느 순간에도 소리 나는 곡은 하나');
   assert.ok(town.paused && town.unloaded && town.src === '', '앞 곡은 멈추고 받아 둔 소리까지 내려놓음');
-  assert.ok(Math.abs(island.volume - DEFAULT_BGM.volume) < 1e-6, '새 곡은 설정 음량까지');
+  assert.ok(Math.abs(island.volume - DEFAULT_BGM.volume * 0.8) < 1e-6, '섬 곡은 설정 음량의 80%');
+  p.setVolume(0.25); run(p, 0.1);
+  assert.ok(Math.abs(island.volume - 0.2) < 1e-6, '사용자 음량에도 섬 곡 배율 적용');
+  p.setVolume(DEFAULT_BGM.volume);
   p.play('town'); run(p, BGM_FADE * 2 + 0.1);
   assert.ok(!town.paused && town.src === fileOf('town'), '다시 받아서 틂');
   assert.equal(town.currentTime, 0, '처음부터');
@@ -164,7 +167,7 @@ test('탭을 떠나면 줄이며 멈추고, 돌아오면 이어서 재생', () =
   env.isHidden = false; run(p, 1);
   assert.ok(!a.paused);
   assert.equal(a.currentTime, 12);
-  assert.ok(Math.abs(a.volume - DEFAULT_BGM.volume) < 1e-6);
+  assert.ok(Math.abs(a.volume - DEFAULT_BGM.volume * 0.8) < 1e-6);
 });
 
 test('첫 입력 때 모든 곡의 오디오를 소리 없이 깨워 둠 (나중에 입력 없이 장소가 바뀌어도 틀 수 있게)', async () => {
@@ -278,4 +281,73 @@ test('피로 방지 장소: 건물 안은 그 건물 · 섬 위는 구 · 섬 ·
   assert.equal(bgmPlaceFor({ mode: 'world', placeName: '종로구', driving: true }), 'out:종로구:car');
   assert.equal(bgmPlaceFor({ mode: 'world', placeName: '한강', taxi: true }), 'out:한강:boat');
   assert.equal(bgmPlaceFor({ mode: 'title' }), 'title');
+});
+
+// 첫 튜토리얼 (신규 · 다시 보기): Plain Loafer · 메인화면 · 캐릭터 만들기 · 튜토리얼 뒤는 원래 곡 그대로
+test('첫 튜토리얼 동안만 Plain Loafer · 다른 화면은 원래 곡', () => {
+  assert.equal(bgmTrackFor({ mode: 'world', area: '강북', tutorial: true }), 'tutorial');
+  assert.equal(bgmTrackFor({ mode: 'world', area: '강원 아일랜드', driving: true, tutorial: true }), 'tutorial', '튜토리얼이 먼저');
+  for (const mode of ['title', 'make']) assert.equal(bgmTrackFor({ mode }), 'town', `${mode}: 원래대로`);
+  assert.equal(bgmTrackFor({ mode: 'world', area: '강북', tutorial: false }), 'town', '튜토리얼이 끝나면 원래 곡');
+  assert.equal(bgmPlaceFor({ mode: 'world', placeName: '중구', tutorial: true }), 'tutorial');
+  assert.equal(BGM_TRACK.tutorial.level, TUTORIAL_BGM_LEVEL);
+  assert.ok(Math.abs(DEFAULT_BGM.volume * TUTORIAL_BGM_LEVEL - 0.35) < 1e-9, '기본 설정에서 0.35');
+});
+
+test('튜토리얼 흐름: 마을 곡을 줄인 뒤 Plain Loafer 를 처음부터 · 컷신 → 대화 → 컷신 동안 이어서 · 끝나면 줄여 멈추고 마을 곡 · 다시 보기는 또 처음부터', () => {
+  const { env, p } = started();
+  const tut = () => p.tracks.get('tutorial')?.els[0];
+  p.play('town', 'out:중구'); run(p, 2);
+  const town = playing(env)[0];
+  p.play('tutorial', 'tutorial'); // 첫 튜토리얼 시작 (신규 가입 · 다시 보기 같음)
+  let overlap = 0;
+  for (let t = 0; t < BGM_FADE * 2 + 0.2; t += 0.05) { p.tick(0.05); if (playing(env).filter((a) => a.volume > 0).length > 1) overlap++; }
+  assert.equal(overlap, 0, '마을 곡과 겹치지 않음');
+  assert.ok(town.paused, '마을 곡은 멈춤');
+  assert.ok(!tut().paused && tut().currentTime === 0, 'Plain Loafer 처음부터');
+  assert.ok(Math.abs(tut().volume - DEFAULT_BGM.volume * TUTORIAL_BGM_LEVEL) < 1e-6, '튜토리얼 곡 음량 (설정 × 0.7)');
+  const plays = tut().plays;
+  tut().currentTime = 50;
+  for (let n = 0; n < 20; n++) { p.play('tutorial', 'tutorial'); p.tick(0.05); } // 단계가 바뀌며 여러 번 골라도
+  assert.equal(tut().currentTime, 50, '처음부터 다시 시작하지 않음');
+  assert.equal(tut().plays, plays, 'play() 를 다시 부르지 않음');
+  run(p, BGM_FATIGUE.offAt + 10); // 오래 걸려도 피로 방지로 줄지 않음
+  assert.ok(!p.resting && Math.abs(tut().volume - DEFAULT_BGM.volume * TUTORIAL_BGM_LEVEL) < 1e-6, '피로 방지 없음');
+  p.play('town', 'out:중구'); // 끝 · 건너뛰기
+  run(p, BGM_FADE / 2);
+  assert.ok(!tut().paused && tut().volume > 0 && tut().volume < DEFAULT_BGM.volume * TUTORIAL_BGM_LEVEL, '줄어드는 중 (뚝 끊기지 않음)');
+  run(p, BGM_FADE * 1.5 + 0.1);
+  assert.ok(tut().paused && tut().unloaded, '다 줄면 멈추고 내려놓음');
+  assert.ok(Math.abs(playing(env)[0].volume - DEFAULT_BGM.volume) < 1e-6 && playing(env)[0].src === fileOf('town'), '마을 곡으로');
+  p.play('tutorial', 'tutorial'); run(p, BGM_FADE * 2 + 0.1); // 튜토리얼 다시 보기
+  assert.ok(!tut().paused && tut().currentTime === 0, '다시 들어오면 처음부터');
+});
+
+test('튜토리얼을 나가며 곡이 줄어드는 도중에 다시 들어와도 처음부터', () => {
+  const { p } = started();
+  const tut = () => p.tracks.get('tutorial').els[p.tracks.get('tutorial').cur];
+  p.play('tutorial', 'tutorial'); run(p, BGM_FADE + 0.1);
+  tut().currentTime = 40;
+  p.play('town', 'out:중구'); run(p, BGM_FADE / 3); // 건너뛰기 → 줄어드는 중
+  assert.ok(p.tracks.get('tutorial').gain > 0, '아직 줄어드는 중');
+  p.play('tutorial', 'tutorial'); run(p, BGM_FADE * 2 + 0.1); // 바로 다시 보기
+  assert.ok(!tut().paused, '다시 재생');
+  assert.ok(tut().currentTime === 0, `처음부터 (${tut().currentTime})`);
+});
+
+test('튜토리얼 곡도 음악 끄기 설정을 따름', () => {
+  const { env, p } = started();
+  p.setOn(false);
+  p.play('tutorial', 'tutorial'); run(p, BGM_FADE * 2);
+  assert.equal(playing(env).filter((a) => a.volume > 0).length, 0);
+});
+
+test('강원 아일랜드 클럽 안: club 곡이 목록에 있으면 클럽 곡 · 없으면 섬 곡 그대로 · 운전 중엔 운전 곡', async () => {
+  const { BGM_TRACK } = await import('../src/game/bgmTracks.js');
+  const at = { mode: 'world', area: '강원 아일랜드', inClub: true };
+  assert.equal(bgmTrackFor(at), BGM_TRACK.club ? 'club' : 'island');
+  assert.equal(bgmTrackFor({ ...at, inClub: false }), 'island');
+  assert.equal(bgmTrackFor({ ...at, driving: true }), 'driving');
+  const { inClubZone, CLUB_ZONE } = await import('../src/game/gangwonClub.js');
+  assert.ok(inClubZone(CLUB_ZONE.x, CLUB_ZONE.z) && !inClubZone(CLUB_ZONE.x + CLUB_ZONE.r + 1, CLUB_ZONE.z));
 });

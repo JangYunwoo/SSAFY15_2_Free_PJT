@@ -23,6 +23,7 @@ import org.springframework.web.socket.WebSocketSession;
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
+import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.game.room.RoomGame;
 import com.ssafy.seoulisland.game.room.RoomHub;
 import com.ssafy.seoulisland.game.room.RoomRuntime;
@@ -39,6 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>랭킹전(RANKED): 모든 카트 같은 성능 · 끝나면 완주 순위 보상(한 방 한 사람 한 번 = kart_room_results 유일).
  * 친선전(FRIENDLY): 내가 가진 차 성능 모델의 최고 속도 배율(0.9~1.15) · 보상 없음(기록만).
  */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.RACING)
 @Service
 public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDisconnector, RoomSocketHandler.Endpoint {
     /** 방 · 소켓 · 보내기 · tick 은 공통 RoomHub (S7). 다시 붙기 20초 = KartRoomMatch.RECONNECT_MS (완주 못 함 처리는 방 tick 이) */
@@ -63,6 +65,21 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
     private final JdbcClient db;
     private final TransactionTemplate tx;
     private final DailyGameRewardCap rewardCap;
+    /** 공통 숙련 경험치 (없으면 건너뜀) */
+    private com.ssafy.seoulisland.game.xp.GameXpService gameXp;
+
+    /** 13번 10장 #9: 판 끝 차 마모 (플래그 VEHICLE_WEAR_ENABLED 기본 꺼짐, 결과 행을 쓰는 같은 트랜잭션에서) */
+    private com.ssafy.seoulisland.vehicle.VehicleWear wear;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void vehicleWear(com.ssafy.seoulisland.vehicle.VehicleWear wear) {
+        this.wear = wear;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void gameXpService(com.ssafy.seoulisland.game.xp.GameXpService gameXp) {
+        this.gameXp = gameXp;
+    }
 
     public KartRoomService(JsonMapper json, JdbcClient db, PlatformTransactionManager txManager, DailyGameRewardCap rewardCap) {
         this.json = json;
@@ -135,6 +152,7 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
     public synchronized Map<String, Object> join(PlayerPrincipal me, UUID id, String modelCode) {
         UUID existing = membership.get(me.playerId());
         if (id.equals(existing)) { Map<String, Object> v = me(me.playerId()); if (v != null) return v; }
+        hub.requireOpen();
         requireFree(me.playerId());
         KartRoomMatch r = room(id);
         long now = System.currentTimeMillis();
@@ -211,6 +229,7 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
             }
         }
         @Override public void tick(KartRoomMatch r, long now) { r.tick(now); }
+        @Override public boolean resultPending(KartRoomMatch r) { return "finished".equals(r.phase) && !r.settled; }
         @Override public void result(KartRoomMatch r) { if ("finished".equals(r.phase) && !r.settled) settle(r); }
         @Override public Object snapshot(KartRoomMatch r, UUID player, long now) { return Map.of("t", "state", "room", r.view(player, now)); }
         @Override public String closeReason(KartRoomMatch r, long now) {
@@ -229,10 +248,11 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
         }
         // 실제로 완주한 사람이 둘 이상일 때만 (상대가 나가거나 미완주면 혼자 달린 판 = 1등 보상 파밍 막기)
         boolean paid = "RANKED".equals(r.kind) && racers.stream().filter(p -> p.finished).count() >= 2;
+        long finishers = racers.stream().filter(p -> p.finished).count();
         for (KartRoomMatch.Racer p : racers) {
             long coins = paid && p.finished && p.rank >= 1 && p.rank <= 4 ? RANK_COINS[p.rank - 1] : 0;
             try {
-                tx.execute(status -> { record(r, p, coins); return null; });
+                tx.execute(status -> { record(r, p, coins, finishers); return null; });
             } catch (DuplicateKeyException e) {
                 log.info("kart room result already saved room={} player={}", r.id, p.id);
             } catch (RuntimeException e) {
@@ -241,7 +261,7 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
         }
     }
 
-    private void record(KartRoomMatch r, KartRoomMatch.Racer p, long rankCoins) {
+    private void record(KartRoomMatch r, KartRoomMatch.Racer p, long rankCoins, long finishers) {
         Instant now = Instant.now();
         var at = now.atOffset(ZoneOffset.UTC);
         UUID op = UUID.randomUUID(), row = UUID.randomUUID();
@@ -249,7 +269,7 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
         long coins = 0;
         if (rankCoins > 0) {
             db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(p.id).query(UUID.class).single();
-            coins = rewardCap.clamp(p.id, rankCoins, now);
+            coins = rewardCap.clamp(p.id, IncomeSource.KART, rankCoins, now);
         }
         db.sql("""
                 INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status, created_at)
@@ -259,6 +279,9 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
                 INSERT INTO kart_room_results(id, room_id, player_id, business_operation_id, kind, track_id, rank, finish_time, dnf, awarded_coins, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """).params(row, r.id, p.id, op, r.kind, r.trackId, p.rank, p.finished ? BigDecimal.valueOf(p.finishTime) : null, !p.finished, coins, at).update();
+        if (wear != null && p.finished) wear.raceFinished(p.id, "kart-room:" + r.id);
+        if (gameXp != null)
+            gameXp.grant(com.ssafy.seoulisland.kart.KartXp.room(r.id, p.id, p.finished, p.left, p.rank, finishers, p.finished ? p.finishTime : null));
         if (coins > 0) {
             long total = db.sql("UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now() WHERE id = ? RETURNING coin_balance")
                     .params(coins, p.id).query(Long.class).single();

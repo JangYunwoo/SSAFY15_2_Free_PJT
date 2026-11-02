@@ -15,6 +15,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 오리배 멀티 방 목록·참가·실시간 연결 (S7: 방 · 소켓 · 보내기 · tick 은 공통 RoomHub, 여기는 규칙만). 방은 메모리에만 — 서버가 다시 뜨면 사라짐. */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Service
 public class DuckboatService implements RoomSocketHandler.Endpoint {
     static final int CAPACITY=DuckboatRace.MAX_BOATS, MAX_ROOMS=DuckboatMatch.ROOM.path("maxRooms").asInt();
@@ -42,7 +43,7 @@ public class DuckboatService implements RoomSocketHandler.Endpoint {
     }
     public synchronized Map<String,Object> join(PlayerPrincipal me,UUID id,JsonNode look){
         UUID current=membership.get(me.playerId());if(id.equals(current)){Map<String,Object> old=me(me.playerId());if(old!=null)return old;}
-        DuckboatMatch.require(me(me.playerId())==null,"참여 중인 오리배 방에서 먼저 나와 주세요");DuckboatMatch r=room(id);long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),now,true));
+        hub.requireOpen();DuckboatMatch.require(me(me.playerId())==null,"참여 중인 오리배 방에서 먼저 나와 주세요");DuckboatMatch r=room(id);long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),now,true));
     }
     /** 같이 하기 빠른 참가: 자리가 남은 대기 방 중 사람이 가장 많은 곳 → 없으면 새 방. 이미 방에 있으면 그 방. */
     public synchronized Map<String,Object> quick(PlayerPrincipal me,JsonNode look){
@@ -76,7 +77,8 @@ public class DuckboatService implements RoomSocketHandler.Endpoint {
         /** 보낸 사람은 소켓 주인으로만 정함 (메시지 속 id 는 안 믿음). */
         @Override public void onInput(RoomHub.Conn<DuckboatMatch> c,JsonNode message,long now){
             switch(message.path("t").asText()){
-                case "tap" -> c.room.tap(c.player,message.path("seq").asLong(-1),now);
+                case "tap" -> c.room.tap(c.player,message.path("seq").asLong(-1),message.path("foot").asInt(0),now);
+                case "use" -> c.room.use(c.player);
                 case "steer" -> c.room.steer(c.player,message.path("dir").asInt(0));
                 case "start" -> c.room.start(c.player,now);
                 case "leave" -> DuckboatService.this.leave(c.player,c.room.id);
@@ -86,6 +88,7 @@ public class DuckboatService implements RoomSocketHandler.Endpoint {
         }
         @Override public void tick(DuckboatMatch r,long now){r.tick(now);}
         /** 끝나면 상태를 내려 주기 전에 결과 저장·보상 (한도로 줄어든 실제 코인이 결과에 들어가도록) */
+        @Override public boolean resultPending(DuckboatMatch r){return results!=null&&!r.settled&&"finished".equals(r.summary().get("phase"));}
         @Override public void result(DuckboatMatch r){if(results!=null&&!r.settled&&"finished".equals(r.summary().get("phase")))results.settle(r);}
         @Override public Object snapshot(DuckboatMatch r,UUID player,long now){return Map.of("t","state","room",r.view(player,now,false));}
         @Override public String closeReason(DuckboatMatch r,long now){return r.host==null||r.phase.equals("finished")&&now-r.finishedAt>60_000||r.phase.equals("waiting")&&now-r.created>600_000?"오리배 방이 끝났어요":null;}

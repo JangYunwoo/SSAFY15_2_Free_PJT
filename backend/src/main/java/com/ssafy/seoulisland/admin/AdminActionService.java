@@ -5,6 +5,7 @@ import com.ssafy.seoulisland.mail.MailService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
+import com.ssafy.seoulisland.racing.league.RacingRewardService;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.Session;
 import org.springframework.stereotype.Service;
@@ -28,8 +30,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *   <li>우편 보내기: 폰 메일 한 통 + (선택) 코인 첨부. 첨부는 코인 조정과 같은 원장 · Idempotency-Key</li>
  *   <li>지금 섬에서 내보내기: 안내 후 끊음. 다시 들어오는 건 막지 않는다 (막으려면 이용 정지)</li>
  *   <li>닉네임 초기화: 안전한 기본 이름으로 + 메일 알림. 로그인 세션에 옛 이름이 남아 있어서 세션을 지우고 섬에서 내보낸다</li>
+ *   <li>비밀번호 초기화: 로컬 로그인 비밀번호를 {@value #RESET_PASSWORD} 로 + 메일 알림. 세션을 지우고 섬에서 내보낸다</li>
  *   <li>주민 별명 초기화: 이 유저가 주민(NPC)에게 붙인 별명(npc_looks.nickname)을 모두 지운다</li>
  *   <li>베타 테스터 켜기 · 끄기: QA 신고 보상을 받는 계정 (docs/designs/qa-pipeline.md §1)</li>
+ *   <li>F1 지급 켜기 · 끄기: 차고에서 고르는 F1 지급 차량을 주거나 거둔다</li>
  * </ul>
  */
 @Service
@@ -38,6 +42,8 @@ public class AdminActionService {
     private static final Logger log = LoggerFactory.getLogger(AdminActionService.class);
     static final int TITLE_MAX = 40;
     static final int BODY_MAX = 300;
+    /** 관리자가 비밀번호를 초기화하면 이 값이 된다 (유저는 마이페이지에서 다시 바꾼다) */
+    static final String RESET_PASSWORD = "test1234";
 
     private final JdbcClient db;
     private final BusinessOperations operations;
@@ -47,10 +53,13 @@ public class AdminActionService {
     private final ObjectProvider<Island> island;
     private final ApplicationEventPublisher events;
     private final ObjectProvider<FindByIndexNameSessionRepository<? extends Session>> sessions;
+    private final RacingRewardService racingRewards;
+    private final PasswordEncoder passwordEncoder;
 
     public AdminActionService(JdbcClient db, BusinessOperations operations, AdminAuditLog audit, MailService mail,
                               AdminPlayerService players, ObjectProvider<Island> island, ApplicationEventPublisher events,
-                              ObjectProvider<FindByIndexNameSessionRepository<? extends Session>> sessions) {
+                              ObjectProvider<FindByIndexNameSessionRepository<? extends Session>> sessions,
+                              RacingRewardService racingRewards, PasswordEncoder passwordEncoder) {
         this.db = db;
         this.operations = operations;
         this.audit = audit;
@@ -59,6 +68,8 @@ public class AdminActionService {
         this.island = island;
         this.events = events;
         this.sessions = sessions;
+        this.racingRewards = racingRewards;
+        this.passwordEncoder = passwordEncoder;
     }
 
     /** coin: 첨부 냥 (없거나 0 이면 첨부 없음, 음수 불가) */
@@ -118,7 +129,10 @@ public class AdminActionService {
 
     public record RenameNickname(String nickname, String reason, String message) {}
 
-    /** 지금 섬에서 내보내기. 섬에 없으면 409 NOT_ONLINE (감사 로그도 남기지 않음) */
+    /**
+     * 지금 섬에서 내보내기 (Idempotency-Key 는 컨트롤러). 대상 players 행을 잠가 두 관리자가 동시에 눌러도 한 번만 내보낸다.
+     * 섬에 없으면 200 {@code changed:false, online:false} — 시도는 감사 로그에 남긴다 (9번 2-c).
+     */
     @Transactional
     public Map<String, Object> kick(UUID admin, UUID target, Reason in, String ip) {
         String reason = reason(in == null ? null : in.reason());
@@ -126,18 +140,31 @@ public class AdminActionService {
         if (shown != null && shown.length() > 100) {
             throw new ApiProblem(400, "INVALID_REQUEST", "유저에게 보일 말은 100자까지예요.");
         }
+        db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(target).query(UUID.class).optional()
+                .orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
         Island live = island.getIfAvailable();
-        if (live == null || live.liveOf(target) == null) {
-            throw new ApiProblem(409, "NOT_ONLINE", "지금 섬에 없는 유저예요.");
-        }
         String message = "운영팀이 섬에서 잠깐 내보냈어요" + (shown == null ? "" : " · " + shown) + ". 다시 들어올 수 있어요.";
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("playerId", target);
+        if (live == null || live.liveOf(target) == null) {
+            audit.record(new AdminAuditLog.Entry(admin, "PLAYER_KICK", "PLAYER", target.toString(), reason,
+                    Map.of("message", message, "before", Map.of("online", false), "after", Map.of("online", false),
+                            "changed", false), null, ip));
+            res.put("changed", false);
+            res.put("online", false);
+            res.put("kicked", 0);
+            return res;
+        }
         audit.record(new AdminAuditLog.Entry(admin, "PLAYER_KICK", "PLAYER", target.toString(), reason,
-                Map.of("message", message), null, ip));
+                Map.of("message", message, "before", Map.of("online", true), "after", Map.of("online", false)), null, ip));
         int n = live.kick(target, message);
-        return Map.of("playerId", target, "kicked", n);
+        res.put("changed", true);
+        res.put("online", true);
+        res.put("kicked", n);
+        return res;
     }
 
-    /** 닉네임을 바꾼 뒤(커밋 후) 세션 정리 · 섬에서 내보내기 */
+    /** 닉네임 · 비밀번호를 바꾼 뒤(커밋 후) 세션 정리 · 섬에서 내보내기 */
     public record Renamed(UUID playerId, String message) {}
 
     /** 관리자가 지정한 닉네임으로 변경한다. 세션의 옛 이름이 남지 않게 다시 로그인시킨다. */
@@ -158,6 +185,7 @@ public class AdminActionService {
         String before = db.sql("SELECT nickname FROM players WHERE id = ? FOR UPDATE").param(target).query(String.class)
                 .optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
         if (after.equals(before)) {
+            AdminAuditLog.noChange();
             return Map.of("playerId", target, "nickname", before, "changed", false);
         }
         boolean taken = db.sql("SELECT EXISTS(SELECT 1 FROM players WHERE nickname = ? AND id <> ?)")
@@ -191,6 +219,7 @@ public class AdminActionService {
         for (int len = 6; len <= 16 && after == null; len += 2) {
             String candidate = "주민" + hex.substring(0, len);
             if (candidate.equals(before)) {
+                AdminAuditLog.noChange();
                 return Map.of("playerId", target, "nickname", before, "changed", false);
             }
             boolean taken = db.sql("SELECT EXISTS(SELECT 1 FROM players WHERE nickname = ?)").param(candidate)
@@ -212,6 +241,28 @@ public class AdminActionService {
                 Map.of("before", before, "after", after), null, ip));
         events.publishEvent(new Renamed(target, "닉네임이 '" + after + "' 으로 바뀌었어요. 다시 로그인해 주세요."));
         return Map.of("playerId", target, "nickname", after, "before", before, "changed", true);
+    }
+
+    /** 비밀번호 초기화: 로컬(아이디 · 비밀번호) 로그인만. GitLab 로그인만 쓰는 계정은 409 NO_LOCAL_LOGIN */
+    @Transactional
+    public Map<String, Object> resetPassword(UUID admin, UUID target, Reason in, String ip) {
+        String reason = reason(in == null ? null : in.reason());
+        UUID account = db.sql("SELECT account_id FROM players WHERE id = ?").param(target).query(UUID.class)
+                .optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
+        int updated = db.sql("UPDATE auth_identities SET password_hash = ? WHERE account_id = ? AND provider = 'LOCAL'")
+                .params(passwordEncoder.encode(RESET_PASSWORD), account).update();
+        if (updated == 0) {
+            throw new ApiProblem(409, "NO_LOCAL_LOGIN", "아이디 · 비밀번호로 로그인하는 계정이 아니에요.");
+        }
+        String shown = in == null || in.message() == null || in.message().isBlank() ? null : in.message().strip();
+        mail.send(target, MailService.Kind.ADMIN_NOTICE, "비밀번호가 초기화됐어요",
+                "운영팀에서 비밀번호를 초기화했어요. 임시 비밀번호로 로그인한 뒤 마이페이지에서 비밀번호를 다시 설정해 주세요."
+                        + (shown == null ? "" : " · " + shown),
+                Map.of("type", "PASSWORD_RESET"), null);
+        audit.record(new AdminAuditLog.Entry(admin, "PASSWORD_RESET", "PLAYER", target.toString(), reason,
+                Map.of(), null, ip));
+        events.publishEvent(new Renamed(target, "비밀번호가 초기화됐어요. 다시 로그인해 주세요."));
+        return Map.of("playerId", target, "reset", true);
     }
 
     /** 로그인 세션 안의 이름(PlayerPrincipal)은 바뀌지 않으므로 세션을 지워 다시 로그인하게 한다 */
@@ -266,10 +317,25 @@ public class AdminActionService {
         return Map.of("playerId", target, "betaTester", in.betaTester());
     }
 
-    private static String reason(String reason) {
-        if (reason == null || reason.isBlank() || reason.length() > 500) {
-            throw new ApiProblem(400, "INVALID_REQUEST", "사유(500자 이내)를 넣어 주세요.");
+    public record F1Vehicle(Boolean f1, String reason) {}
+
+    /** F1 지급 켜기 · 끄기: 켜면 운영자 F1 한 대를 차고에, 끄면 F1 지급 차량을 모두 거둔다 */
+    @Transactional
+    public Map<String, Object> setF1(UUID admin, UUID target, F1Vehicle in, String ip) {
+        if (in == null || in.f1() == null) {
+            throw new ApiProblem(400, "INVALID_REQUEST", "f1 을 true · false 로 넣어 주세요.");
         }
-        return reason.strip();
+        String reason = reason(in.reason());
+        db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(target).query(UUID.class)
+                .optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
+        boolean before = racingRewards.hasF1(target);
+        int changed = in.f1() ? (racingRewards.grantOperatorF1(target) ? 1 : 0) : racingRewards.revokeF1(target);
+        audit.record(new AdminAuditLog.Entry(admin, "F1_VEHICLE_SET", "PLAYER", target.toString(), reason,
+                Map.of("before", before, "after", in.f1(), "changed", changed), null, ip));
+        return Map.of("playerId", target, "f1", in.f1(), "changed", changed);
+    }
+
+    private static String reason(String reason) {
+        return AdminReason.require(reason);
     }
 }

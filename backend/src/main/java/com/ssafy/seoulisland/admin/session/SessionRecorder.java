@@ -37,11 +37,22 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class SessionRecorder implements IslandActivity {
 
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     private static final Logger log = LoggerFactory.getLogger(SessionRecorder.class);
     static final int QUEUE_LIMIT = 10_000;
     static final Duration RETENTION = Duration.ofDays(90);
 
-    sealed interface Event permits Start, Move, End {}
+    /** 한 번에 더하는 플레이 시간의 최대 (초): 1분 주기가 조금 늦어도 잃지 않게, 서버가 오래 멈췄으면 그만큼은 세지 않게 */
+    static final int PLAY_STEP_MAX = 90;
+    /** 마지막으로 더한 지 이보다 짧으면 1분 주기에서는 건너뜀 (서버가 여러 대일 때 같은 시간을 두 번 더하지 않게) */
+    static final int PLAY_STEP_GAP = 50;
+
+    sealed interface Event permits Start, Move, End, Played {}
 
     record Start(UUID session, UUID player, UUID guest, String place, Instant at) implements Event {}
 
@@ -49,11 +60,15 @@ public class SessionRecorder implements IslandActivity {
 
     record End(UUID session, String reason, Instant at) implements Event {}
 
+    /** 회원의 마지막 접속이 끊김: 마지막 1분 주기 뒤로 논 시간을 마저 더한다 */
+    record Played(UUID player, Instant since, Instant at) implements Event {}
+
     /** 지금 섬에 있는 접속. 1분 스냅샷과 열린 세션 대조에 쓴다 */
     private static final class Live {
         final UUID session;
         final UUID player;
         final boolean member;
+        final Instant since = Instant.now();
         volatile String place;
 
         Live(UUID session, UUID player, String place) {
@@ -103,7 +118,10 @@ public class SessionRecorder implements IslandActivity {
     public void ended(String connection, String reason) {
         Live l = live.remove(connection);
         if (l != null) {
-            offer(new End(l.session, reason, Instant.now()));
+            Instant now = Instant.now();
+            offer(new End(l.session, reason, now));
+            // 같은 회원의 다른 탭이 남아 있으면 그 탭이 계속 센다
+            if (l.member && live.values().stream().noneMatch(o -> l.player.equals(o.player))) offer(new Played(l.player, l.since, now));
         }
     }
 
@@ -146,12 +164,43 @@ public class SessionRecorder implements IslandActivity {
             } catch (RuntimeException e) {
                 log.warn("event=session_minute_failed error={}", e.getClass().getSimpleName());
             }
+            try {
+                creditPlaying();
+            } catch (RuntimeException e) {
+                log.warn("event=play_time_failed error={}", e.getClass().getSimpleName());
+            }
         }
+    }
+
+    /**
+     * 누적 플레이 시간: 지금 섬에 있는 회원마다 (탭이 여럿이어도 한 번) 마지막으로 더한 뒤 · 이번 접속 뒤 지난 시간을 더한다.
+     * 새로고침 · 재접속은 새 접속의 시작 시각부터라 겹치지 않고, 서버가 여러 대여도 {@link #PLAY_STEP_GAP} 안에 더한 회원은 건너뛴다.
+     */
+    void creditPlaying() {
+        Map<UUID, Instant> since = new TreeMap<>();
+        for (Live l : live.values()) if (l.member) since.merge(l.player, l.since, (a, b) -> a.isBefore(b) ? a : b);
+        if (since.isEmpty()) return;
+        db.sql("""
+                UPDATE players p
+                SET play_seconds = p.play_seconds + LEAST(?, GREATEST(0, EXTRACT(EPOCH FROM (now() - GREATEST(COALESCE(p.play_credited_at, v.since), v.since)))::BIGINT)),
+                    play_credited_at = now()
+                FROM unnest(?::uuid[], ?::timestamptz[]) AS v(id, since)
+                WHERE p.id = v.id AND (p.play_credited_at IS NULL OR p.play_credited_at <= now() - make_interval(secs => ?))
+                """).params(PLAY_STEP_MAX, array(since.keySet().stream().map(UUID::toString).toList()),
+                        array(since.values().stream().map(Instant::toString).toList()), PLAY_STEP_GAP).update();
+    }
+
+    private static String array(List<String> values) {
+        return "{" + String.join(",", values) + "}";
     }
 
     /** 원본은 90일만 둔다. 스냅샷은 숫자뿐이라 1년. */
     @Scheduled(cron = "0 30 4 * * *", zone = "Asia/Seoul")
     public void purge() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "session-purge", this::purgeNow);
+    }
+
+    void purgeNow() {
         Timestamp cut = Timestamp.from(Instant.now().minus(RETENTION));
         int sessions = db.sql("DELETE FROM play_sessions WHERE started_at < ? AND ended_at IS NOT NULL").param(cut).update();
         db.sql("DELETE FROM presence_snapshots WHERE at < ?").param(Timestamp.from(Instant.now().minus(Duration.ofDays(365)))).update();
@@ -211,6 +260,14 @@ public class SessionRecorder implements IslandActivity {
                 db.sql("UPDATE place_visits SET left_at = ? WHERE session_id = ? AND left_at IS NULL").params(at, n.session()).update();
                 db.sql("UPDATE play_sessions SET ended_at = ?, last_seen_at = ?, end_reason = ? WHERE id = ? AND ended_at IS NULL")
                         .params(at, at, n.reason(), n.session()).update();
+            }
+            case Played p -> {
+                Timestamp at = Timestamp.from(p.at());
+                db.sql("""
+                        UPDATE players SET play_seconds = play_seconds + LEAST(?, GREATEST(0, EXTRACT(EPOCH FROM (?::timestamptz - GREATEST(COALESCE(play_credited_at, ?::timestamptz), ?::timestamptz)))::BIGINT)),
+                               play_credited_at = GREATEST(COALESCE(play_credited_at, ?::timestamptz), ?::timestamptz)
+                        WHERE id = ?
+                        """).params(PLAY_STEP_MAX, at, Timestamp.from(p.since()), Timestamp.from(p.since()), at, at, p.player()).update();
             }
         }
     }

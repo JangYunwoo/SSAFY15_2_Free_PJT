@@ -62,7 +62,7 @@ class AdminMainStoryApiTest {
                   FROM main_story_progress WHERE player_id=?
                 """, target.playerId());
         assertThat(progress).containsEntry("status", "ACTIVE").containsEntry("current_chapter", 3)
-                .containsEntry("current_step", "WALKING_CHALLENGE").containsEntry("max_reached_chapter", 6)
+                .containsEntry("current_step", "FARM_HARVEST").containsEntry("max_reached_chapter", 6)
                 .containsEntry("consecutive_failures", 0).containsEntry("assist_level", 0)
                 .containsEntry("completed_at", null);
         assertThat(((Timestamp) progress.get("started_at")).toInstant()).isAfter(oldStartedAt);
@@ -79,7 +79,7 @@ class AdminMainStoryApiTest {
     }
 
     @Test
-    void rejectsFutureChapterAndRequiresAdmin() {
+    void jumpsToUnreachedChapterTogglesStatusAndRequiresAdmin() {
         Who admin = fx().admin();
         Who member = fx().member();
         Who target = fx().member();
@@ -87,12 +87,36 @@ class AdminMainStoryApiTest {
                 target.playerId());
         String path = "/api/v1/admin/players/" + target.playerId() + "/main-story/restart";
 
-        Res future = fx().call(admin, "POST", path, Map.of("chapter", 4, "reason", "미래 차수 검사"));
-        assertThat(future.status()).isEqualTo(409);
-        assertThat(future.code()).isEqualTo("STORY_CHAPTER_NOT_REACHED");
         assertThat(fx().call(member, "POST", path, Map.of("chapter", 2, "reason", "권한 검사")).status()).isEqualTo(403);
+        String statusPath = "/api/v1/admin/players/" + target.playerId() + "/main-story/status";
+        assertThat(fx().call(member, "PUT", statusPath, Map.of("active", false, "reason", "권한 검사")).status()).isEqualTo(403);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE target_id=?", Long.class,
                 target.playerId().toString())).isZero();
+
+        // 아직 도달하지 않은 차수도 관리자가 바로 켬 · 도달 최고 차수도 올라감
+        Res future = fx().call(admin, "POST", path, Map.of("chapter", 5, "reason", "5차 QA"));
+        assertThat(future.status()).isEqualTo(200);
+        assertThat(jdbc.queryForMap("SELECT current_chapter,current_step,max_reached_chapter,status FROM main_story_progress WHERE player_id=?",
+                target.playerId())).containsEntry("current_chapter", 5).containsEntry("current_step", "FULFILL_NPC_COMMISSION")
+                .containsEntry("max_reached_chapter", 5).containsEntry("status", "ACTIVE");
+
+        // 6차까지 모두 켜면(chapter 7) 전체 완료 · 다시 2차를 끄면 2차 처음으로
+        assertThat(fx().call(admin, "POST", path, Map.of("chapter", 7, "reason", "전부 켜기")).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Long.class, target.playerId()))
+                .as("깬 차수 보물이 채워져야 6장 단서 조합이 막히지 않음").isEqualTo(6L);
+        assertThat(jdbc.queryForMap("SELECT current_chapter,status,max_reached_chapter FROM main_story_progress WHERE player_id=?",
+                target.playerId())).containsEntry("current_chapter", 6).containsEntry("status", "COMPLETED").containsEntry("max_reached_chapter", 6);
+        assertThat(fx().call(admin, "POST", path, Map.of("chapter", 2, "reason", "2차 끄기")).status()).isEqualTo(200);
+        assertThat(jdbc.queryForMap("SELECT current_chapter,current_step,status FROM main_story_progress WHERE player_id=?",
+                target.playerId())).containsEntry("current_chapter", 2).containsEntry("current_step", "RIDE_TO_BORI").containsEntry("status", "ACTIVE");
+        assertThat(fx().call(admin, "POST", path, Map.of("chapter", 8, "reason", "범위 밖")).status()).isEqualTo(400);
+
+        // 메인 미션 끄기 · 켜기
+        assertThat(fx().call(admin, "PUT", statusPath, Map.of("active", false, "reason", "미션 끄기")).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?", String.class, target.playerId())).isEqualTo("PAUSED");
+        assertThat(fx().call(admin, "PUT", statusPath, Map.of("active", true, "reason", "미션 켜기")).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?", String.class, target.playerId())).isEqualTo("ACTIVE");
+        assertThat(fx().call(admin, "PUT", statusPath, Map.of("active", true)).status()).isEqualTo(400);
     }
 
     @Test
@@ -115,7 +139,9 @@ class AdminMainStoryApiTest {
                 Map.of("chapter", 3, "reason", "보상 자산 보존 검사"));
         assertThat(restarted.status()).isEqualTo(200);
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, target.playerId())).isEqualTo(7777);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, target.playerId())).isOne();
+        // 이미 받은 보물은 그대로 · 3차 처음으로 켜면 깬 1~2차 보물이 채워짐 (단서 조합이 막히지 않게)
+        assertThat(jdbc.queryForList("SELECT treasure_code FROM player_treasures WHERE player_id=?", String.class, target.playerId()))
+                .containsExactlyInAnyOrder("QA_TREASURE", "SEOUL_TREASURE_1", "SEOUL_TREASURE_2");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_driving_licenses WHERE player_id=?", Integer.class, target.playerId())).isOne();
         assertThat(jdbc.queryForList("SELECT id FROM owned_assets WHERE id IN (?,?) ORDER BY id", UUID.class, vehicle, home))
                 .containsExactlyInAnyOrder(vehicle, home);
@@ -150,10 +176,10 @@ class AdminMainStoryApiTest {
         prepareAtChapterSix(target.playerId());
         Map<Integer, String> expected = Map.of(
                 1, "ARRIVE_GWANGHWAMUN",
-                2, "TRY_DELIVERY",
-                3, "WALKING_CHALLENGE",
-                4, "BUY_FIRST_HOME",
-                5, "CREATE_2D_DESIGN",
+                2, "RIDE_TO_BORI",
+                3, "FARM_HARVEST",
+                4, "CONSULT_REALTOR",
+                5, "FULFILL_NPC_COMMISSION",
                 6, "COMBINE_CLUES");
 
         expected.forEach((chapter, step) -> {
@@ -176,9 +202,9 @@ class AdminMainStoryApiTest {
         assertThat(fx().call(admin, "POST", path, Map.of("chapter", 0, "reason", "잘못된 차수")).code())
                 .isEqualTo("INVALID_STORY_CHAPTER");
         assertThat(fx().call(admin, "POST", path, Map.of("chapter", 1, "reason", "   ")).code())
-                .isEqualTo("INVALID_REASON");
+                .isEqualTo("INVALID_REQUEST");
         assertThat(fx().call(admin, "POST", path, Map.of("chapter", 1, "reason", "x".repeat(501))).code())
-                .isEqualTo("INVALID_REASON");
+                .isEqualTo("INVALID_REQUEST");
 
         jdbc.update("DELETE FROM main_story_progress WHERE player_id=?", target.playerId());
         Res missing = fx().call(admin, "POST", path, Map.of("chapter", 1, "reason", "진행 기록 없음"));
@@ -214,14 +240,14 @@ class AdminMainStoryApiTest {
 
         storyProgression.reconcile(target.playerId());
         assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?",
-                String.class, target.playerId())).isEqualTo("TRY_DELIVERY");
+                String.class, target.playerId())).isEqualTo("RIDE_TO_BORI");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_step_completions WHERE player_id=? AND step_code='TRY_DELIVERY'",
                 Integer.class, target.playerId())).isZero();
     }
 
-    // Value: protects=Old discoveries cannot complete chapter 6 and revisits can qualify; fails_when=the restart cutoff is ignored or rediscovery stays permanently deduplicated; why_new=chapter 6 uses durable discovery rows unlike economic evidence; seam=none; no_claim=NPC reveal stands in for physical revisit
+    // Value: protects=Chapter 6 restart ignores old discoveries and still requires viewing the rubber duck; fails_when=the restart cutoff is ignored or revisits bypass the final landmark; why_new=chapter 6 completion moved from discovery count to the rubber-duck interaction; seam=none; no_claim=NPC reveal stands in for physical revisit
     @Test
-    void chapterSixRequiresDiscoveriesAfterRestartAndAllowsRevisits() {
+    void chapterSixRestartRequiresViewingTheRubberDuck() {
         Who admin = fx().admin();
         Who target = fx().member();
         prepareAtChapterSix(target.playerId());
@@ -236,19 +262,145 @@ class AdminMainStoryApiTest {
                 "/api/v1/admin/players/" + target.playerId() + "/main-story/restart",
                 Map.of("chapter", 6, "reason", "6차 탐험 기준 시각 검증"));
         assertThat(restarted.status()).isEqualTo(200);
-        jdbc.update("""
-                INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code)
-                VALUES (?,1,6,'COMBINE_CLUES')
-                """, target.playerId());
+        storyProgression.combineClues(target.playerId());
 
         storyProgression.reconcile(target.playerId());
         assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?",
                 String.class, target.playerId())).isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?",
+                String.class, target.playerId())).isEqualTo("CLUE_JAMSIL");
 
         places.forEach(place -> placeDiscovery.revealFromNpc(target.playerId(), place, "qa-revisit"));
         storyProgression.reconcile(target.playerId());
         assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?",
+                String.class, target.playerId())).isEqualTo("ACTIVE");
+
+        storyProgression.viewedRubberDuck(target.playerId());
+        assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?",
                 String.class, target.playerId())).isEqualTo("COMPLETED");
+    }
+
+    // Value: protects=Funnel counts recent non-admin starters per completed step and current step; fails_when=cohort window, admin exclusion or step timing breaks; why_new=funnel endpoint is new; seam=none; no_claim=step order across chapters
+    @Test
+    void funnelCountsRecentNonAdminStartersByStep() {
+        Who admin = fx().admin();
+        Who a = fx().member();
+        Who b = fx().member();
+        Who old = fx().member();
+        for (Who w : List.of(admin, a, b, old)) {
+            jdbc.update("""
+                    UPDATE main_story_progress SET status='ACTIVE',current_chapter=1,current_step='QA_FUNNEL_WAIT',
+                           started_at=now()-interval '2 hours',completed_at=NULL WHERE player_id=?
+                    """, w.playerId());
+            jdbc.update("""
+                    INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at)
+                    VALUES (?,1,1,'QA_FUNNEL_DONE',now()-interval '1 hour')
+                    """, w.playerId());
+        }
+        jdbc.update("UPDATE main_story_progress SET started_at=now()-interval '40 days' WHERE player_id=?", old.playerId());
+        jdbc.update("UPDATE main_story_progress SET current_step='QA_FUNNEL_OTHER' WHERE player_id=?", b.playerId());
+
+        Res res = api().send("GET", "/api/v1/admin/main-story/funnel?days=30", null, admin.cookie());
+        assertThat(res.status()).isEqualTo(200);
+        assertThat(res.body()).containsEntry("days", 30);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> steps = (List<Map<String, Object>>) res.body().get("steps");
+        assertThat(steps).filteredOn(s -> "QA_FUNNEL_DONE".equals(s.get("stepCode"))).singleElement()
+                .satisfies(s -> {
+                    assertThat(s).containsEntry("chapter", 1).containsEntry("players", 2);
+                    assertThat(((Number) s.get("medianMinutes")).doubleValue()).isBetween(59.0, 61.0);
+                });
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> waiting = (List<Map<String, Object>>) res.body().get("waiting");
+        assertThat(waiting).filteredOn(s -> "QA_FUNNEL_WAIT".equals(s.get("stepCode"))).singleElement()
+                .satisfies(s -> {
+                    assertThat(s).containsEntry("players", 1);
+                    assertThat(((Number) s.get("medianIdleMinutes")).doubleValue()).isBetween(59.0, 61.0);
+                });
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> chapters = (List<Map<String, Object>>) res.body().get("chapters");
+        assertThat(chapters).hasSizeGreaterThanOrEqualTo(6).first()
+                .satisfies(c -> {
+                    assertThat(c).containsEntry("chapter", 1);
+                    assertThat(((Number) c.get("waiting")).intValue()).isGreaterThanOrEqualTo(2);
+                });
+        assertThat(res.body()).containsKeys("baseline", "targets").containsEntry("segment", "all");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> targets = (Map<String, Object>) res.body().get("targets");
+        assertThat(targets).containsEntry("prologueMaxMinutes", 45);
+
+        // 픽스처 계정은 방금 가입했으니 '신규' — existing 으로 거르면 아무도 없다
+        Res existing = api().send("GET", "/api/v1/admin/main-story/funnel?days=30&segment=existing", null, admin.cookie());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> existingSteps = (List<Map<String, Object>>) existing.body().get("steps");
+        assertThat(existingSteps).noneMatch(s -> "QA_FUNNEL_DONE".equals(s.get("stepCode")));
+        assertThat(api().send("GET", "/api/v1/admin/main-story/funnel?days=30&segment=x", null, admin.cookie()).code())
+                .isEqualTo("INVALID_SEGMENT");
+        assertThat(api().send("GET", "/api/v1/admin/main-story/funnel?days=0", null, admin.cookie()).code())
+                .isEqualTo("INVALID_DAYS");
+        assertThat(api().send("GET", "/api/v1/admin/main-story/funnel", null, a.cookie()).status()).isEqualTo(403);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void inspectShowsBlockersEvidenceAndNextActionAndMoveIsRewardFreeIdempotentAndAudited() {
+        Who admin = fx().admin();
+        Who target = fx().member();
+        Who member = fx().member();
+        UUID id = target.playerId();
+        jdbc.update("UPDATE main_story_progress SET status='ACTIVE',current_chapter=2,max_reached_chapter=2,current_step='TRY_FISHING' WHERE player_id=?", id);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,2,'TRY_DELIVERY'),(?,1,2,'MEET_YUNA'),(?,1,2,'TRY_MINIGAME')",
+                id, id, id);
+        String inspectPath = "/api/v1/admin/players/" + id + "/main-story/inspect";
+        String movePath = "/api/v1/admin/players/" + id + "/main-story/move";
+        assertThat(api().send("GET", inspectPath, null, member.cookie()).status()).isEqualTo(403);
+        assertThat(fx().call(member, "POST", movePath, Map.of("chapter", 2, "step", "TRY_DELIVERY", "reason", "권한")).status()).isEqualTo(403);
+
+        Res inspect = api().send("GET", inspectPath, null, admin.cookie());
+        assertThat(inspect.status()).isEqualTo(200);
+        assertThat(inspect.body()).containsEntry("act", "ACT1").containsEntry("chapter", 2).containsEntry("step", "TRY_FISHING");
+        assertThat((String) inspect.body().get("nextAction")).contains("TRY_FISHING");
+        Map<String, Object> evidence = (Map<String, Object>) inspect.body().get("evidence");
+        assertThat((List<Object>) evidence.get("stepCompletions")).hasSize(3);
+        assertThat((Map<String, Object>) inspect.body().get("flags")).containsEntry("ACT4", true).containsEntry("FINALE_COMPLETION", true);
+        assertThat(api().send("GET", "/api/v1/admin/main-story/flags", null, admin.cookie()).body()).containsEntry("PROLOGUE", true);
+
+        long coins = jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, id);
+        int claims = jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=?", Integer.class, id);
+
+        // 특정 단계 재시작: 그 단계와 뒤 단계 완료 기록만 지운다
+        Res restart = fx().call(admin, "POST", movePath, Map.of("chapter", 2, "step", "MEET_YUNA", "reason", "유나 단계 QA"));
+        assertThat(restart.status()).isEqualTo(200);
+        assertThat(restart.body()).containsEntry("changed", true).containsEntry("step", "MEET_YUNA");
+        assertThat(jdbc.queryForList("SELECT step_code FROM main_story_step_completions WHERE player_id=?", String.class, id))
+                .containsExactly("TRY_DELIVERY");
+        // 같은 자리로 다시 = 아무것도 바꾸지 않고 감사 로그도 하나
+        assertThat(fx().call(admin, "POST", movePath, Map.of("chapter", 2, "step", "MEET_YUNA", "reason", "다시")).body())
+                .containsEntry("changed", false);
+        // 앞 단계로 건너뛰기: 보상 없음
+        Res jump = fx().call(admin, "POST", movePath, Map.of("chapter", 4, "step", "SETTLE_UPKEEP", "reason", "유지비 QA"));
+        assertThat(jump.body()).containsEntry("chapter", 4).containsEntry("step", "SETTLE_UPKEEP");
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, id)).isEqualTo(coins);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=?", Integer.class, id)).isEqualTo(claims);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE admin_player_id=? AND action='MAIN_STORY_MOVE'",
+                Integer.class, admin.playerId())).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT payload::text FROM admin_actions WHERE admin_player_id=? AND action='MAIN_STORY_MOVE' ORDER BY created_at DESC LIMIT 1",
+                String.class, admin.playerId())).contains("\"rewardsGranted\": 0", "previous");
+
+        // 잘못된 요청 · 6장 전 막 이동 · 본편 완료 계정
+        assertThat(fx().call(admin, "POST", movePath, Map.of("chapter", 2, "step", "SETTLE_UPKEEP", "reason", "이동 QA")).code()).isEqualTo("INVALID_STORY_STEP");
+        assertThat(fx().call(admin, "POST", movePath, Map.of("chapter", 2, "step", "TRY_DELIVERY")).code()).isEqualTo("INVALID_REQUEST");
+        assertThat(fx().call(admin, "POST", movePath, Map.of("act", "ACT4", "reason", "이동 QA")).code()).isEqualTo("MAIN_STORY_NOT_CLEARED");
+        jdbc.update("UPDATE main_story_progress SET status='COMPLETED',current_chapter=6,current_step='COMPLETED',completed_at=now() WHERE player_id=?", id);
+        Res toAct = fx().call(admin, "POST", movePath, Map.of("act", "ACT4", "reason", "사업 QA"));
+        assertThat(toAct.body()).containsEntry("campaignAct", "ACT4").containsEntry("changed", true);
+        assertThat(api().send("GET", inspectPath, null, admin.cookie()).body()).containsEntry("act", "ACT4");
+        UUID op = UUID.randomUUID();
+        jdbc.update("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES (?,?,'MAIN_STORY_FINALE',?,?,'COMMITTED')",
+                op, id, op.toString(), "0".repeat(64));
+        jdbc.update("INSERT INTO main_story_finale(player_id,reward_coins,snapshot,business_operation_id) VALUES (?,0,'{}'::jsonb,?)", id, op);
+        assertThat(fx().call(admin, "POST", movePath, Map.of("act", "ACT3", "reason", "이동 QA")).code()).isEqualTo("MAIN_STORY_FINALE_DONE");
     }
 
     private void prepareAtChapterSix(UUID playerId) {

@@ -35,6 +35,12 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class DailyMetricsService {
 
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     private static final Logger log = LoggerFactory.getLogger(DailyMetricsService.class);
     static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     static final int BACKFILL_DAYS = 90;
@@ -177,6 +183,10 @@ public class DailyMetricsService {
     /** 매일 00:05 KST: 어제까지 최근 8일 (리텐션이 뒤늦게 채워진다) */
     @Scheduled(cron = "0 5 0 * * *", zone = "Asia/Seoul")
     public void nightly() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "daily-metrics", this::nightlyNow);
+    }
+
+    void nightlyNow() {
         LocalDate yesterday = today().minusDays(1);
         try {
             for (int i = 7; i >= 0; i--) {

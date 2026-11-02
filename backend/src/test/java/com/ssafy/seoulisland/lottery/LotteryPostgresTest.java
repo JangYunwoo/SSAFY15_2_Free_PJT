@@ -16,7 +16,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -31,7 +30,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 실제 HTTP 쿠키와 PostgreSQL 로 로또 구매·추첨·정산을 확인한다. 회차는 테스트끼리 같이 쓰므로 합계는 DB 에서 다시 계산한다. */
+/** 실제 HTTP 쿠키와 PostgreSQL 로 로또 구매·추첨·은행에서 받기를 확인한다. 회차는 테스트끼리 같이 쓰므로 합계는 DB 에서 다시 계산한다. */
 @Tag("postgres")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles({"test", "local"})
@@ -112,65 +111,79 @@ class LotteryPostgresTest {
         new Browser().call("GET", "/lottery", null, null, 401);
     }
 
-    @Test void draw_pays_winners_reveals_seed_and_carries_over() throws Exception {
+    @Test void draw_always_has_a_first_winner_and_prizes_wait_at_the_bank() throws Exception {
         User a = new User(), b = new User(), c = new User();
         int round = a.status().path("current").path("roundNo").asInt();
-        var row = db.sql("SELECT id, seed, carryover FROM lottery_rounds WHERE round_no=?").param(round)
-                .query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getLong(3)}).single();
+        var row = db.sql("SELECT id, seed FROM lottery_rounds WHERE round_no=?").param(round)
+                .query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2)}).single();
         UUID roundId = (UUID) row[0];
-        List<Integer> win = LotteryRules.winningNumbers((String) row[1]);
-        int miss = IntStream.rangeClosed(1, 20).filter(x -> !win.contains(x)).findFirst().orElseThrow();
-        List<Integer> three = List.of(win.get(0), win.get(1), win.get(2), miss);
         for (User u : List.of(a, b, c)) u.give(300);
-        a.buy(round, win, "jackpot", 201);
-        var bTicket = b.buy(round, three, "second", 201);
-        c.buy(round, IntStream.rangeClosed(1, 20).filter(x -> !win.contains(x)).limit(4).boxed().toList(), "nothing", 201);
+        a.buy(round, List.of(1, 2, 3, 4), "a1", 201);
+        var bTicket = b.buy(round, List.of(1, 2, 3, 5), "b1", 201);
+        c.buy(round, List.of(17, 18, 19, 20), "c1", 201);
 
         db.sql("UPDATE lottery_rounds SET draw_at = now() - interval '1 second' WHERE id=?").param(roundId).update();
-        assertThat(b.buy(round, three, "late", 409).path("code").asText()).isEqualTo("ROUND_CLOSED");
-        assertThat(b.buy(round, three, "second", 201)).isEqualTo(bTicket); // 마감 뒤에도 같은 키 재전송은 처음 응답
+        assertThat(b.buy(round, List.of(1, 2, 3, 5), "late", 409).path("code").asText()).isEqualTo("ROUND_CLOSED");
+        assertThat(b.buy(round, List.of(1, 2, 3, 5), "b1", 201)).isEqualTo(bTicket); // 마감 뒤에도 같은 키 재전송은 처음 응답
 
         var drawn = lottery.drawDue();
         assertThat(drawn).extracting(LotteryService.Drawn::roundNo).contains(round);
         assertThat(lottery.drawDue()).extracting(LotteryService.Drawn::roundNo).doesNotContain(round); // 두 번 추첨하지 않음
-        // 📱 표를 산 사람마다 메일 한 통 (당첨이면 당첨금, 아니면 낙첨)
-        for (User u : List.of(a, b, c)) {
-            var mails = db.sql("SELECT title, data->>'prize' FROM player_mail WHERE player_id=? AND kind='LOTTERY_RESULT' AND dedupe_key=?")
-                    .params(u.player, "lotto:" + roundId).query((rs, i) -> new String[] {rs.getString(1), rs.getString(2)}).list();
-            assertThat(mails).hasSize(1);
-            long prize = db.sql("SELECT COALESCE(SUM(prize),0) FROM lottery_tickets WHERE round_id=? AND player_id=?").params(roundId, u.player).query(Long.class).single();
-            assertThat(Long.parseLong(mails.get(0)[1])).isEqualTo(prize);
-            assertThat(mails.get(0)[0]).contains(prize > 0 ? "당첨!" : "결과");
-        }
 
-        var r = db.sql("SELECT sales, carryover, bank_cut, leftover, status FROM lottery_rounds WHERE id=?").param(roundId)
-                .query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), "DRAWN".equals(rs.getString(5)) ? 1 : 0}).single();
-        assertThat(r[4]).isEqualTo(1);
-        long paid = db.sql("SELECT COALESCE(SUM(prize),0) FROM lottery_tickets WHERE round_id=?").param(roundId).query(Long.class).single();
-        long sold = db.sql("SELECT SUM(price) FROM lottery_tickets WHERE round_id=?").param(roundId).query(Long.class).single();
-        assertThat(r[0]).isEqualTo(sold);
-        assertThat(r[2] + paid + r[3]).as("판매금+이월 = 은행+지급+다음 이월").isEqualTo(r[0] + r[1]);
-        long credited = db.sql("SELECT COALESCE(SUM(amount),0) FROM coin_transactions WHERE reason_type='LOTTERY_PRIZE' AND reason_id=?").param(roundId).query(Long.class).single();
-        assertThat(credited).isEqualTo(paid);
-
+        // 당첨 번호 = 팔린 표 중 seed 로 고른 한 장 → 1등이 꼭 있다 (다른 테스트의 표도 같은 회차에 있을 수 있음)
+        List<List<Integer>> sold = db.sql("SELECT numbers FROM lottery_tickets WHERE round_id=? ORDER BY created_at, id").param(roundId)
+                .query((rs, i) -> java.util.Arrays.asList((Integer[]) rs.getArray(1).getArray())).list();
+        int picked = LotteryRules.pickIndex((String) row[1], sold.size());
         var last = a.status().path("last");
         assertThat(last.path("roundNo").asInt()).isEqualTo(round);
-        assertThat(last.path("numbers").toString()).isEqualTo(json.writeValueAsString(win));
+        assertThat(last.path("numbers").toString()).isEqualTo(json.writeValueAsString(sold.get(picked)));
+        assertThat(last.path("pickedIndex").asInt()).isEqualTo(picked);
+        assertThat(last.path("ticketCount").asInt()).isEqualTo(sold.size());
         assertThat(LotteryRules.sha256Hex(last.path("seed").asText())).isEqualTo(last.path("seedHash").asText());
-        var aTicket = last.path("myTickets").get(0);
-        assertThat(aTicket.path("rank").asInt()).isEqualTo(1);
-        long first = aTicket.path("prize").asLong();
-        assertThat(first).isPositive();
-        assertThat(a.balance()).isEqualTo(200 + first);
-        var bResult = b.status().path("last").path("myTickets").get(0);
-        assertThat(bResult.path("rank").asInt()).isEqualTo(2);
-        assertThat(b.balance()).isEqualTo(200 + bResult.path("prize").asLong());
-        assertThat(c.status().path("last").path("myTickets").get(0).path("prize").asLong()).isZero();
-        assertThat(c.balance()).isEqualTo(200);
+        assertThat(last.path("tiers").get(0).path("winners").asInt()).isPositive();
+        assertThat(last.path("tiers").get(0).path("each").asLong()).isEqualTo(LotteryRules.FIRST_PRIZE);
+        long firsts = db.sql("SELECT count(*) FROM lottery_tickets WHERE round_id=? AND match_count=4").param(roundId).query(Long.class).single();
+        assertThat(db.sql("SELECT count(*) FROM lottery_tickets WHERE round_id=? AND match_count=4 AND prize=?").params(roundId, LotteryRules.FIRST_PRIZE)
+                .query(Long.class).single()).isEqualTo(firsts);
 
-        var next = a.status().path("current");
-        assertThat(next.path("roundNo").asInt()).isGreaterThan(round);
-        assertThat(next.path("carryover").asLong()).isGreaterThanOrEqualTo(r[3]);
+        var r = db.sql("SELECT sales, carryover, bank_cut, leftover FROM lottery_rounds WHERE id=?").param(roundId)
+                .query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4)}).single();
+        long prizes = db.sql("SELECT COALESCE(SUM(prize),0) FROM lottery_tickets WHERE round_id=?").param(roundId).query(Long.class).single();
+        assertThat(r[3]).isZero();
+        assertThat(r[2] + prizes).as("판매금+이월+은행이 낸 1등 = 은행 몫+당첨금").isEqualTo(r[0] + r[1] + LotteryRules.FIRST_PRIZE * firsts);
+
+        // 추첨 때는 지갑에 안 들어가고, 메일은 은행에 가서 받으라고 알려 준다
+        assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE reason_type='LOTTERY_PRIZE' AND reason_id=?").param(roundId).query(Long.class).single()).isZero();
+        for (User u : List.of(a, b, c)) {
+            assertThat(u.balance()).isEqualTo(200);
+            long prize = db.sql("SELECT COALESCE(SUM(prize),0) FROM lottery_tickets WHERE round_id=? AND player_id=?").params(roundId, u.player).query(Long.class).single();
+            var mails = db.sql("SELECT title, body, data->>'prize' FROM player_mail WHERE player_id=? AND kind='LOTTERY_RESULT' AND dedupe_key=?")
+                    .params(u.player, "lotto:" + roundId).query((rs, i) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3)}).list();
+            assertThat(mails).hasSize(1);
+            assertThat(Long.parseLong(mails.get(0)[2])).isEqualTo(prize);
+            if (prize > 0) assertThat(mails.get(0)[1]).contains("은행");
+            var unclaimed = u.status().path("unclaimed");
+            assertThat(unclaimed.path("total").asLong()).isEqualTo(prize);
+
+            // 은행 창구에서 받기: 같은 키는 한 번만 · 받을 게 없으면 409
+            if (prize > 0) {
+                var got = u.call("POST", "/lottery/claims", "claim-1", null, 201);
+                assertThat(got.path("claimed").asLong()).isEqualTo(prize);
+                assertThat(u.call("POST", "/lottery/claims", "claim-1", null, 201)).isEqualTo(got);
+                assertThat(u.balance()).isEqualTo(200 + prize);
+                assertThat(u.status().path("unclaimed").path("total").asLong()).isZero();
+                assertThat(u.status().path("last").path("myTickets").get(0).path("claimed").asBoolean()).isTrue();
+            }
+            assertThat(u.call("POST", "/lottery/claims", "claim-2", null, 409).path("code").asText()).isEqualTo("NOTHING_TO_CLAIM");
+            assertThat(u.balance()).isEqualTo(200 + prize);
+        }
+        long credited = db.sql("SELECT COALESCE(SUM(amount),0) FROM coin_transactions WHERE reason_type='LOTTERY_PRIZE' AND reason_id=? AND player_id = ANY(CAST(? AS uuid[]))")
+                .params(roundId, "{" + a.player + "," + b.player + "," + c.player + "}").query(Long.class).single();
+        long ours = db.sql("SELECT COALESCE(SUM(prize),0) FROM lottery_tickets WHERE round_id=? AND player_id = ANY(CAST(? AS uuid[]))")
+                .params(roundId, "{" + a.player + "," + b.player + "," + c.player + "}").query(Long.class).single();
+        assertThat(credited).isEqualTo(ours);
+
+        assertThat(a.status().path("current").path("roundNo").asInt()).isGreaterThan(round);
     }
 
     @Test void parallel_purchases_respect_limit_and_balance() throws Exception {

@@ -186,8 +186,12 @@ export class Room {
   async startRace(): Promise<void> {
     if (!this.isHost || this.plan || this.startingRace) return;
     this.startingRace = true;
-    // 서버 랩 검증 판 (회원 방장만, 실패해도 출발은 그대로)
-    const raceId = await createRace(this.lobby.trackId);
+    // 서버 랩 검증 판 (회원 방장만, 실패해도 출발은 그대로): 랩 수 · 참가 피어를 고정해 서버가 완주 · 순위를 매긴다
+    const raceId = await createRace(this.lobby.trackId, {
+      laps: this.lobby.laps,
+      hostPeerId: this.myId,
+      peers: this.lobby.players.map((p) => p.id).filter((id) => id !== this.myId),
+    });
     this.startingRace = false;
     if (this.plan) return;
     const humans = shuffle([...this.lobby.players]);

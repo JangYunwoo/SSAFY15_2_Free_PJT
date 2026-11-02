@@ -1,0 +1,38 @@
+[
+  {"id": "seohyun.famous.1", "topic": "famous", "replies": [
+    {"text": "홍대 놀이터 벽! 매일 그림이 바뀌어서 갈 때마다 새로워.", "emotion": "happy"},
+    {"text": "밤 홍대 골목이랑 새벽 노들섬 끝, 둘 다 꼭 가 봐!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.bell.1", "topic": "bell", "replies": [
+    {"text": "냥은 그림 팔아서 조금씩 벌어. 많진 않아도 재밌어!", "emotion": "neutral"},
+    {"text": "냥 필요하면 관리소 가 봐. 일거리 알려 줄 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.train.1", "topic": "train", "replies": [
+    {"text": "순환열차 타면 나 무조건 졸아. 한 바퀴 더 돈 적도 있어.", "emotion": "happy"},
+    {"text": "창밖으로 다른 동네 벽 구경하는 거 좋아해!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배? 밤에 타면 불빛이 물에 비쳐서 완전 작품일 것 같아!", "emotion": "happy"},
+    {"text": "한강은 앉아서 보는 게 좋은데, 오리배도 한번 타 보고 싶다.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.lights.1", "topic": "lights", "replies": [
+    {"text": "밤 홍대 불빛 최고야! 간판 색이 다 섞이면 영감이 터져.", "emotion": "happy"},
+    {"text": "헐 야경 얘기? 오늘 밤 같이 보러 가자!", "emotion": "surprised", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "seohyun.animal.1", "topic": "animal", "replies": [
+    {"text": "골목 고양이들이랑 친해! 새벽마다 편의점 앞에서 만나.", "emotion": "happy"},
+    {"text": "강아지도 좋아. 내 스티커 캐릭터도 사실 강아지가 모델이야.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.photo.1", "topic": "photo", "replies": [
+    {"text": "사진 좋아! 내 벽 앞에서 찍으면 완전 작품 나와.", "emotion": "happy"},
+    {"text": "찍어 줄래? 은반지 잘 보이게!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.hongdae.1", "kind": "reply", "topic": "hongdae", "says": ["홍대 어때?", "홍대 놀러 가도 돼?"], "keys": ["홍대", "놀이터", "골목", "클럽"], "polish": "allow", "replies": [
+    {"text": "홍대는 밤에 와야 해! 버스킹이랑 불빛이 섞여서 완전 축제야.", "emotion": "happy"},
+    {"text": "놀이터 벽 꼭 봐. 내 그림이 제일 큰 거야!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.hangang.1", "kind": "reply", "topic": "hangang", "says": ["한강 좋아해?", "노들섬 가 봤어?"], "keys": ["한강", "노들섬", "강가", "강물"], "polish": "allow", "replies": [
+    {"text": "새벽 한강은 내 비밀 충전소야. 아무도 없어서 머리가 맑아져.", "emotion": "happy"},
+    {"text": "노들섬 끝에 앉아 있으면 가끔 우주가 와서 별 얘기해 줘.", "emotion": "happy"}
+  ]}
+]

@@ -76,7 +76,7 @@ test('while the island is being built, decor still takes up room (no overlapping
 // 길가 벤치·덤불·화분이 곡선으로 그린 차도 안으로 들어가지 않음 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 나올 수 있음)
 test('roadside benches, bushes and planters stay off the drawn road', () => {
   const w = fakeWorld(true);
-  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) });
+  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 0.5, 1)) });
   buildProps(w);
   const into = w.colliders.filter((c) => c.type === 'c' && roadEdge(c.x, c.z) < c.r);
   assert.deepEqual(into.slice(0, 5).map((c) => `${c.x.toFixed(1)},${c.z.toFixed(1)}`), [], `${into.length} props stick into the road`);
@@ -84,7 +84,7 @@ test('roadside benches, bushes and planters stay off the drawn road', () => {
 
 test('same seed gives the same benches, bushes and planters as before (golden)', () => {
   const w = fakeWorld(true);
-  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) }); // World.spawn
+  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 0.5, 1)) }); // World.spawn
   // 나무 대신 고정 규칙으로 심은 장식 충돌체 (배치 간격이 장식을 계속 보는지 확인)
   for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < 396; tx++) {
     if (map.tile[map.i(tx, tz)] === T.GRASS && (tx * 31 + tz * 17) % 23 === 0) w.addCollider({ type: 'c', x: tx + 0.5 - HX, z: tz + 0.5 - HZ, r: 0.42, decor: true });
@@ -166,15 +166,40 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 농부의마켓을 23×23 정사각형 광장으로 (북쪽으로 넓힘) · 내부순환로 시작 구간을 광장 서쪽으로 옮기고 율곡로에서 갈라지는 하위 도로로 이음: 잔디 칸 1909 → 1893 · 길가 장식 1030 → 1040개
   // 이태원 지구촌 축제 마당을 예전 자리 북동쪽 빈 잔디로 옮기며 15×8칸으로 (녹사평대로 옆 길가가 부지가 됨): 잔디 칸 1893 → 1890 · 길가 장식 1040 → 1023개
   // DDP 북쪽 '내 집' 명소 건물을 지움 (부지가 시가지로): 잔디 칸 1890 → 1891 · 길가 장식 1023 → 1050개
-  assert.equal(seeded, 1891);
-  assert.equal(props.length, 1050);
-  assert.equal((h >>> 0).toString(16), '2893c10');
+  // 홍대 인형뽑기 부지를 코인노래방과 같은 5×4칸으로 (동쪽으로 1칸 · 잔디 1줄이 부지로): 잔디 칸 1891 그대로 · 길가 장식 1050 → 1073개 (같은 시드 차례가 밀려 남쪽 배치가 다시 섞임)
+  // 논현 가구점 서쪽 길 건너 빈 잔디에 논현 홈데코 (6×7칸 · 문 앞은 잔디 그대로): 잔디 칸 1891 → 1889 · 길가 장식 1073 → 1064개
+  // 명동 가게 거리(8×5칸)를 관광안내소 부스 하나(4×3칸)로 줄이고 둘레에 화단 · 벤치 · 가로등: 잔디 칸 1889 → 1891 · 길가 장식 1064 → 1040개
+  // 북악 팔각정 뒤 차고 101 · 102호 · 정비소 202호를 지움 (필지 바닥 · 문 앞이 빈 잔디로): 잔디 칸 1891 그대로 · 길가 장식 1040 → 1102개
+  // 2026-10-29 지도 정리 (경복궁 · 팔각정 · 월드컵경기장 이동 · 은평한옥마을 · 서울역 · 스타벅스 팀버 DT · 불광천 삭제 · 북쪽 도로 다시 그림): 잔디 칸 1891 → 1934 · 길가 장식 1102 → 974개
+  // 올림픽공원 · 잠실~천호 강동 정비소 201호를 지움: 잔디 칸 1934 그대로 · 길가 장식 974 → 959개
+  // 광화문광장을 경복궁 앞 큰길 밑부터 청계천까지 분수 정원(14×17칸 · 바닥은 잔디 칸에 벽돌 마당)으로 · 청계천을 서쪽으로 곧게 이음 · 청계광장도 같이 · 명동 부지를 지움: 잔디 칸 1934 → 1935 · 길가 장식 959 → 946개
+  // 홍대 거리를 서쪽부터 놀이터 · 코인노래방 · 인형뽑기로 · 미용실을 2호선 철길 북쪽으로 (입구 앞 3칸 비움) · 마포대로가 하나로 이어짐: 길가 장식 946 → 957개
+  // 2차 지도: 율곡로 직선화 · 옛 사선 도로 · 아차산로 삭제 · 농부의마켓 16×16 · 2호선 곡선: 잔디 칸 1935 → 1946 · 길가 장식 957 → 960개
+  // 광화문광장 앞 2호선을 광장과 나란히 곧게 · 물길 앞 보도 넓힘 · 시청 정류장을 서쪽으로: 잔디 칸 1946 → 1943 · 길가 장식 960 → 948개
+  // 광화문광장 서쪽 빈 잔디에 서울시청 (10×17칸 · 바닥은 잔디 칸에 벽돌 앞마당 · 부지 안 통일로 토막이 빠짐): 잔디 칸 1943 그대로 · 길가 장식 948 → 940개
+  // 북악 팔각정을 지움 (야경 전망은 남산타워 전망대로 · 언덕과 북악스카이웨이는 그대로 · 옛 부지가 잔디로): 잔디 칸 1943 → 1944 · 길가 장식 940 → 937개
+  // 용산 국립중앙박물관 광장(12×7칸 보도블록)을 지우고 같은 자리에 남산 숲속 카페 (바닥은 잔디 칸 · 테라스 돌바닥은 모델): 잔디 칸 1944 → 1947 · 길가 장식 937 → 938개
+  // 뚝섬한강공원 물가 광장을 잘라 강으로 되돌리고 남은 잔디 띠를 정원(흩어 놓는 장식 없음 · bare)으로: 잔디 칸 1947 → 1946 · 길가 장식 932 → 905개 (성수 옷가게 이동과 합친 값)
+  // 잠실야구장을 롯데월드 동쪽 잔디로 (9×10칸 · 옛 자리로 남부순환로가 이어짐): 잔디 칸 1946 → 1941 · 길가 장식 905 → 932개
+  // 뚝섬 정원 둘레 옛 강둑 모래 · 지천 끝 웅덩이를 잔디로: 잔디 칸 1941 → 1945 · 길가 장식 932 → 934개
+  // 빈 땅(구역 없음)의 한강 · 지천 강둑 모래를 잔디로 (집 지을 땅 · seoulMap.grassEmptySand) · 성수대교 남단 고리 도로 뺌: 잔디 칸 1941 → 2024
+  // DDP 바닥을 보도블럭 대신 잔디로 (부지 78칸 중 광장이던 칸): 잔디 칸 2024 → 2028
+  assert.equal(seeded, 2028);
+  // 시청 정류장을 광장 다리 앞 예전 자리로 · N서울타워를 남쪽으로 5칸 (main 기준 948 → 936개) + 서울시청: 길가 장식 940개
+  // 서울시청을 90° 돌려 광화문광장을 보게 · 광장과 사이 한 칸 잔디 띠까지 부지를 넓혀 벽돌로 이음 (부지 10 → 11칸 · 같은 시드 차례가 밀려 다시 섞임): 남산 카페와 합쳐 길가 장식 938 → 957개
+  // 성수 옷가게 부지를 서쪽으로 한 칸 (카페거리 건물에 맞붙임 · 사이 잔디 줄이 벽돌로 · 옷가게 동쪽 한 줄이 잔디로): 길가 장식 957 → 932개
+  // 반포한강공원 잔디를 강변도로 앞까지 모두 보도블록으로 (서쪽 강변 띠까지): 잔디 칸 1945 → 1941 · 길가 장식 934 → 912개
+  // 반포한강공원 양 끝 다리(동작대교 · 반포대교) 쪽 남던 잔디 귀퉁이도 보도블록으로: 길가 장식 912 → 909개
+  // 공원 밖 길가 벤치를 모두 뺌 (벤치 하나 = 충돌체 셋 · 주민이 나중에 직접 배치) · 빈 땅 모래를 잔디로: 길가 장식 909 → 476개
+  // DDP 바닥 잔디 (잔디 칸이 늘어 같은 시드 차례가 밀림): 길가 장식 476 → 472개
+  assert.equal(props.length, 472); // DDP 잔디 472개 · 공원 밖 벤치 뺌 476개 · 반포 다리 끝 909개 · 반포 보도블록 912개 · 팔각정을 지우며 940 → 937개 · 남산 카페 938개 · 시청 돌림 957개 · 성수 옷가게 932개 · 뚝섬 정원 905개 · 잠실야구장 이동 · 뚝섬 모래 정리 934개 932개
+  assert.equal((h >>> 0).toString(16), '86d8823f');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
 test('no roadside bench, bush or planter lands inside the rose garden', () => {
   const w = fakeWorld(true);
-  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) });
+  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 0.5, 1)) });
   buildProps(w);
   const g = LANDMARKS.find((l) => l.id === 'rosepark');
   const inside = w.colliders.filter((c) => c.type === 'c' && Math.abs(c.x - g.x) < g.hw + c.r && Math.abs(c.z - g.z) < g.hd + c.r);
@@ -184,7 +209,7 @@ test('no roadside bench, bush or planter lands inside the rose garden', () => {
 // 길가 소품 자리는 그린 차도 경계(roads.json 곡선 · 연석 바깥선)에서 PROP_ROAD_EDGE(0.5칸) 넘게 떨어짐 (다리·교차로·송파 단지 길 포함)
 test('no roadside prop stands within half a tile of the drawn road edge', () => {
   const w = fakeWorld(true);
-  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) });
+  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 0.5, 1)) });
   buildProps(w);
   const near = w.colliders.filter((c) => c.decor && roadEdge(c.x, c.z) < PROP_ROAD_EDGE);
   assert.deepEqual(near.map((c) => `${c.x.toFixed(1)},${c.z.toFixed(1)}`), []);
@@ -202,7 +227,7 @@ test('no roadside prop stands within half a tile of the drawn road edge', () => 
 // 벤치·덤불·화분이 주거 건물 바닥과 출입구 앞마당(단지 길 건너편까지)에 놓이지 않음
 test('benches, bushes and planters keep off residence footprints and entrance aprons', () => {
   const w = fakeWorld(true);
-  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) });
+  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 0.5, 1)) });
   buildProps(w);
   assert.ok(RESIDENCE_CLEAR.length >= 4); // 아파트 · 오피스텔 (단독주택 3채는 2026-10-26 철거)
   const inside = w.colliders.filter((c) => c.decor && !clearOfResidences(c.x, c.z, c.r));

@@ -161,7 +161,7 @@ class PlayerReportApiTest {
     }
 
     @Test
-    void 기존_Laya_신고도_관리자_조회에서_유효하다() {
+    void 기존_LAYA_신고는_관리자_화면에서_자동_신고로_보인다() {
         Who author = fx().member();
         Who admin = fx().admin();
         UUID id = UUID.randomUUID();
@@ -169,7 +169,10 @@ class PlayerReportApiTest {
         Res detail = fx().call(admin, "GET", "/api/v1/admin/player-reports/" + id, null);
         assertThat(detail.status()).isEqualTo(200);
         assertThat(detail.body().get("source")).isEqualTo("LAYA");
-        assertThat(detail.body().get("reporterName")).isEqualTo("Laya 자동 신고");
+        assertThat(detail.body().get("reporterName")).isEqualTo("자동 신고");
+        Res list = fx().call(admin, "GET", "/api/v1/admin/player-reports?status=ALL", null);
+        assertThat(list.status()).isEqualTo(200);
+        assertThat(String.valueOf(list.body())).contains("자동 신고").doesNotContain("Laya");
     }
 
     private final List<WebSocketSession> sockets = new ArrayList<>();
@@ -218,12 +221,12 @@ class PlayerReportApiTest {
         }
 
         /** 내가 보낸 채팅이 돌아올 때까지 (서버가 받았다는 뜻) */
-        void awaitChat(String text) throws Exception {
+        JsonNode awaitChat(String text) throws Exception {
             long until = System.currentTimeMillis() + 8_000;
             while (System.currentTimeMillis() < until) {
                 JsonNode m = inbox.poll(100, TimeUnit.MILLISECONDS);
                 if (m != null && "chat".equals(m.path("t").asString()) && text.equals(m.path("text").asString())) {
-                    return;
+                    return m;
                 }
             }
             throw new AssertionError("채팅 " + text + " 가 오지 않았어요");
@@ -288,6 +291,40 @@ class PlayerReportApiTest {
         assertThat(context).anyMatch(l -> l.matches("OTHER:주민[A-Z]+:그만해요")); // 제3자는 별명으로만
         assertThat(context.toString()).doesNotContain(other.loginId());
         assertThat(jdbc.queryForObject("SELECT place FROM player_reports WHERE id = ?::uuid", String.class, id)).isEqualTo("world");
+    }
+
+    @Test
+    @DisplayName("채팅 줄 신고: messageAt 이 서버 버퍼의 대상 줄과 맞으면 그 서버 기록을, 안 맞으면 아무 글도 증거로 쓰지 않는다")
+    void 고른_채팅_증거() throws Exception {
+        Who target = fx().member();
+        Who reporter = fx().member();
+        Listener t = new Listener().open(target.cookie());
+        String targetPublicId = t.await("welcome").path("you").asString();
+        Listener r = new Listener().open(reporter.cookie());
+        r.await("welcome");
+        t.chat("고른 줄");
+        long at = r.awaitChat("고른 줄").path("at").asLong();
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("targetPublicId", targetPublicId);
+        body.put("reason", "ABUSE");
+        body.put("messageAt", at);
+        body.put("messageText", "클라이언트가 지어낸 말"); // 받지 않는 필드
+        Res ok = report(reporter, body);
+        assertThat(ok.status()).isEqualTo(201);
+        JsonNode ev = JSON.readTree(jdbc.queryForObject("SELECT evidence::text FROM player_reports WHERE id = ?::uuid", String.class, ok.body().get("id")));
+        assertThat(ev.path("selected").path("text").asString()).isEqualTo("고른 줄");
+        assertThat(ev.path("selected").path("who").asString()).isEqualTo("TARGET");
+        assertThat(ev.toString()).doesNotContain("클라이언트가 지어낸 말");
+
+        // 다른 시각 → 서버 버퍼에 없으니 고른 줄 없음 (합쳐진 신고의 증거도 새로 복사)
+        body.put("messageAt", at + 1);
+        Res miss = report(reporter, body);
+        assertThat(miss.body().get("merged")).isEqualTo(true);
+        JsonNode ev2 = JSON.readTree(jdbc.queryForObject("SELECT evidence::text FROM player_reports WHERE id = ?::uuid", String.class, ok.body().get("id")));
+        assertThat(ev2.has("selected")).isFalse();
+        assertThat(ev2.path("selectedNote").asString()).isEqualTo("SELECTED_NOT_IN_BUFFER");
+        assertThat(ev2.toString()).doesNotContain("클라이언트가 지어낸 말");
     }
 
     @Test
@@ -391,8 +428,13 @@ class PlayerReportApiTest {
             assertThat(String.valueOf(mail.get("body"))).contains("조치했어요").doesNotContain("채팅");
         }
 
+        // 두 번째 요청 (9번 2-c): 200 changed:false + 이미 처리한 결과, 제재 · 감사 그대로
         Res again = fx().call(admin, "POST", "/api/v1/admin/player-reports/" + id1 + "/resolve", body);
-        assertThat(again.status()).isEqualTo(409);
+        assertThat(again.status()).isEqualTo(200);
+        assertThat(again.body().get("changed")).isEqualTo(false);
+        assertThat(again.body().get("sanctionId")).isEqualTo(sanctionId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE action = 'SANCTION_ISSUE' AND target_id = ?",
+                Integer.class, target.playerId().toString())).isEqualTo(1);
     }
 
     @Test

@@ -38,7 +38,7 @@ export const api = {
   submitRecord: (id, { gameId, score, coins }) => req('POST', `/players/${id}/records`, { gameId, score, coins }),
   // 택시 요금 등 냥 쓰기
   spend: (id, amount, reason) => req('POST', `/players/${id}/spend`, { amount, reason }),
-  // 도장 (팔각정 야경 등) — 처음 한 번만 보상
+  // 도장 (남산타워 야경 등) — 처음 한 번만 보상
   stamp: (id, stampId) => req('POST', `/players/${id}/stamps/${stampId}`),
   ranking: (gameId, size = 10) => req('GET', `/rankings/${gameId}?size=${size}`),
   // 상점: 옷·가구 사고팔기, 옷 갈아입기·성형외과·미용실, 내 집 가구 배치

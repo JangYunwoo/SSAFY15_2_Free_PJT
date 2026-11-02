@@ -1,0 +1,46 @@
+[
+  {"id": "yujin.music.1", "topic": "music", "replies": [
+    {"text": "가야금 소리를 좋아해요. 줄 하나하나가 오래된 이야기 같아요.", "emotion": "happy"},
+    {"text": "잔잔한 노래가 좋아요. 찻집에서 흘러나오는 옛 노래 같은 거요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.sing.1", "topic": "sing", "replies": [
+    {"text": "노래는 쑥스러워요. 대신 옛 민요 한 소절 흥얼거려 볼게요.", "emotion": "neutral"},
+    {"text": "목소리가 작아서요. 같이 부르면 조금은 할 수 있을 것 같아요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.food.1", "topic": "food", "replies": [
+    {"text": "나물 듬뿍 든 비빔밥이요. 정갈한 맛이 좋아요.", "emotion": "happy"},
+    {"text": "약과랑 차 한잔이면 더 바랄 게 없어요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.movie.1", "topic": "movie", "replies": [
+    {"text": "옛날 궁 이야기가 나오는 영화를 좋아해요. 의상만 봐도 즐거워요.", "emotion": "happy"},
+    {"text": "조용하고 느린 영화가 좋아요. 다 보고 나면 오래 마음에 남는 거요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.drama.1", "topic": "drama", "replies": [
+    {"text": "사극을 보면 자꾸 고증을 따지게 돼요. 그래도 재밌어요.", "emotion": "happy"},
+    {"text": "요즘은 잔잔한 시골 드라마를 봐요. 마음이 쉬어 가는 느낌이에요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.sport.1", "topic": "sport", "replies": [
+    {"text": "운동이라기엔 부끄럽지만, 매일 아침 궁을 걸어요.", "emotion": "neutral"},
+    {"text": "한옥 마당에서 천천히 몸 푸는 걸 좋아해요. 숨이 길어져요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.book.1", "topic": "book", "replies": [
+    {"text": "오래된 책이요. 종이 냄새만 맡아도 마음이 편해져요.", "emotion": "happy"},
+    {"text": "요즘은 옛 궁궐 일기를 읽어요. 사람 사는 건 어쩐지 그때나 지금이나 비슷해요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.season.1", "topic": "season", "replies": [
+    {"text": "가을이요. 궁 단풍이 기와에 내려앉는 게 참 고와요.", "emotion": "happy"},
+    {"text": "눈 오는 겨울도 어쩐지 좋아요. 하얀 지붕 아래 궁이 고요해져요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.joke.1", "topic": "joke", "replies": [
+    {"text": "음, 기와가 제일 싫어하는 날씨는요? 깨지는 날씨래요.", "emotion": "happy"},
+    {"text": "농담은 서툴러요. 대신 옛날 임금님 웃긴 이야기는 하나 알아요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.game_play.1", "topic": "game_play", "replies": [
+    {"text": "윷놀이는 좋아해요. 말 옮길 때 괜히 신중해져요.", "emotion": "happy"},
+    {"text": "청계천에서 낚시를 가끔 해요. 기다리는 시간이 좋아요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.gift.1", "topic": "gift", "replies": [
+    {"text": "선물은 마음이 담긴 게 제일이에요. 손편지면 오래 간직할 거예요.", "emotion": "happy"},
+    {"text": "좋은 찻잎 한 봉지면 정말 기쁠 것 같아요.", "emotion": "happy"}
+  ]}
+]

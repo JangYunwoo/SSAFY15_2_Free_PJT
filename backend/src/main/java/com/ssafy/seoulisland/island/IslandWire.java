@@ -53,6 +53,8 @@ final class IslandWire {
     static final int VERSION = 2;
     /** v2 + 보낸 시각 ts (S1) */
     static final int VERSION_TS = 3;
+    /** v3 + move 순번 q (14번 T4): 바이너리 move 끝(ts 뒤)에 u16 q. 서버가 재전송 · 순서 역전 · 중복을 버림 */
+    static final int VERSION_SEQ = 4;
     static final int KIND_STATE = 1;
     static final int KIND_MOVE = 2;
     /** 서버 → 동승자: 운전자 차 자세만 (S2 빠른 길) */
@@ -77,6 +79,9 @@ final class IslandWire {
     static final int TS_BYTES = 2;
     /** ts 를 모름 (옛 클라이언트) */
     static final int NO_TS = -1;
+    static final int SEQ_BYTES = 2;
+    /** 순번을 모름 (v3 이하) */
+    static final int NO_SEQ = -1;
 
     private IslandWire() {
     }
@@ -327,7 +332,7 @@ final class IslandWire {
     // ---------- 클라이언트 → 서버 move ----------
 
     /** 받은 move. 값은 이미 범위 안 (int16 · 256단계라 NaN · 무한대가 없음). ts 는 v3 의 보낸 시각 (없으면 {@link #NO_TS}) */
-    record Move(double x, double y, double z, double yaw, String anim, boolean carOn, boolean driving, double carX, double carZ, double carHeading, int ts) {
+    record Move(double x, double y, double z, double yaw, String anim, boolean carOn, boolean driving, double carX, double carZ, double carHeading, int ts, int q) {
     }
 
     /**
@@ -335,8 +340,10 @@ final class IslandWire {
      */
     static Move readMove(ByteBuffer in) {
         int len = in.remaining();
-        boolean withTs = len == MOVE_BYTES + TS_BYTES || len == MOVE_CAR_BYTES + TS_BYTES;
-        int body = withTs ? len - TS_BYTES : len;
+        // v4: ts + q (13B · 18B), v3: ts (11B · 16B), v2: 9B · 14B — 길이가 서로 겹치지 않는다
+        boolean withSeq = len == MOVE_BYTES + TS_BYTES + SEQ_BYTES || len == MOVE_CAR_BYTES + TS_BYTES + SEQ_BYTES;
+        boolean withTs = withSeq || len == MOVE_BYTES + TS_BYTES || len == MOVE_CAR_BYTES + TS_BYTES;
+        int body = len - (withTs ? TS_BYTES : 0) - (withSeq ? SEQ_BYTES : 0);
         if (body != MOVE_BYTES && body != MOVE_CAR_BYTES) {
             return null;
         }
@@ -360,10 +367,11 @@ final class IslandWire {
             ch = dAngle(in.get() & 0xFF);
         }
         int ts = withTs ? in.getShort() & 0xFFFF : NO_TS;
+        int q = withSeq ? in.getShort() & 0xFFFF : NO_SEQ;
         if (!Double.isFinite(x + y + z + yaw + cx + cz + ch)) {
             return null;
         }
-        return new Move(x, y, z, yaw, ANIMS.get(anim), car, car && (status & S_DRIVING) != 0, cx, cz, ch, ts);
+        return new Move(x, y, z, yaw, ANIMS.get(anim), car, car && (status & S_DRIVING) != 0, cx, cz, ch, ts, q);
     }
 
     /** move 쓰기 (테스트 · 부하 도구와 같은 모양 확인용) */
@@ -373,6 +381,11 @@ final class IslandWire {
 
     /** v3 move (ts 0~65535 를 끝에 붙임, {@link #NO_TS} 면 v2 모양) */
     static byte[] move(double x, double y, double z, double yaw, String anim, double[] car, boolean driving, int ts) {
+        return move(x, y, z, yaw, anim, car, driving, ts, NO_SEQ);
+    }
+
+    /** v4 move (ts 뒤에 순번 q 0~65535, {@link #NO_SEQ} 면 v3 모양) */
+    static byte[] move(double x, double y, double z, double yaw, String anim, double[] car, boolean driving, int ts, int q) {
         Buf b = new Buf();
         b.n = 0;
         b.u8(KIND_MOVE);
@@ -388,6 +401,9 @@ final class IslandWire {
         }
         if (ts >= 0) {
             b.u16(ts);
+            if (q >= 0) {
+                b.u16(q);
+            }
         }
         return b.copy();
     }

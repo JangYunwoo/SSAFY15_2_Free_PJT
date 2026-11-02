@@ -31,20 +31,24 @@ const TICK = 0.05;
 const ISLAND_AREAS = new Set(['강원 아일랜드', '농장섬', '바다']);
 
 // 지금 있는 곳 → 곡 id (null: 배경음악 없음)
-//  우선순위: 미니게임(끔) > 레이싱 센터 > 카지노 > 건물 안 > 운전 · 동승 > 섬 · 바다 > 마을
-export function bgmTrackFor({ mode, interiorKind, driving, riding, taxi, seaFishing, area } = {}) {
+//  우선순위: 첫 튜토리얼(신규 · 다시 보기) > 미니게임(끔) > 레이싱 센터 > 카지노 > 건물 안 > 운전 · 동승 > 강원 아일랜드 클럽 > 섬 · 바다 > 마을
+//  inClub: 강원 아일랜드 야외 클럽 플로어 둘레 (gangwonClub.js) · 'club' 곡이 목록에 있을 때만 (곡 파일을 받기 전엔 섬 곡 그대로)
+export function bgmTrackFor({ mode, interiorKind, driving, riding, taxi, seaFishing, area, tutorial, inClub } = {}) {
+  if (tutorial) return 'tutorial';
   if (mode === 'mini') return null;
   if (mode === 'racing') return 'driving';
   if (mode === 'interior') return interiorKind === 'casino' ? 'casino' : 'lounge';
   if (mode === 'world') {
     if (driving || riding) return 'driving';
+    if (inClub && BGM_TRACK.club) return 'club';
     if (taxi || seaFishing || ISLAND_AREAS.has(area)) return 'island';
   }
   return 'town';
 }
 
 // 피로 방지의 "장소": 건물 안은 그 건물(층 · 집) · 섬 위는 구 · 섬 · 한강 · 바다 단위(world.placeName) + 탈것을 타고 내릴 때
-export function bgmPlaceFor({ mode, interiorPlace, placeName, driving, riding, taxi, seaFishing } = {}) {
+export function bgmPlaceFor({ mode, interiorPlace, placeName, driving, riding, taxi, seaFishing, tutorial } = {}) {
+  if (tutorial) return 'tutorial';
   if (mode === 'interior') return `in:${interiorPlace ?? ''}`;
   if (mode === 'world') return `out:${placeName ?? ''}${driving || riding ? ':car' : taxi ? ':boat' : seaFishing ? ':fish' : ''}`;
   return mode ?? '';
@@ -128,11 +132,13 @@ export class BgmPlayer {
   }
 
   // 피로 방지로 꺼져 쉬는 중 (켜기 설정은 켜짐 그대로)
-  get resting() { return this.settings.on && !!this.track && this.placeT >= this.fatigue.offAt; }
+  get resting() { return this.settings.on && !!this.track && BGM_TRACK[this.track].fatigue !== false && this.placeT >= this.fatigue.offAt; }
 
   // 장소 곡 고르기 · place 가 바뀌면 피로 방지 시간을 새로 (같은 곡이면 끊지 않고 이어서)
   play(id, place = id) {
     if (place !== this.place) { this.place = place; this.placeT = 0; }
+    // fresh 곡(튜토리얼)을 새로 고르면: 떠나며 줄어드는 중이었어도 내려놓고 처음부터
+    if (id !== this.track && BGM_TRACK[id]?.fresh) { const s = this.tracks.get(id); if (s?.gain > 0) { this.unload(s); s.gain = 0; } }
     this.track = id && BGM_TRACK[id] ? id : null;
     this.push();
   }
@@ -229,7 +235,8 @@ export class BgmPlayer {
       const want = id === wanted && !fading ? 1 : 0;
       s.gain = toward(s.gain, want, dt / BGM_FADE);
       // 피로 방지 배율: 줄 때는 시간표대로 · 되살아날 때(장소 이동 · 버튼)는 짧게 키움 · 떠나는 곡은 그대로
-      if (id === wanted) s.fat = fatLevel < s.fat ? fatLevel : toward(s.fat, fatLevel, dt / TOGGLE_FADE);
+      const fl = BGM_TRACK[id].fatigue === false ? 1 : fatLevel; // 튜토리얼 곡은 피로 방지로 줄이지 않음
+      if (id === wanted) s.fat = fl < s.fat ? fl : toward(s.fat, fl, dt / TOGGLE_FADE);
       if (s.gain <= 0 && !want) { if (id !== wanted) this.unload(s); else for (const el of s.els) if (!el.paused) el.pause(); continue; }
       const silent = (hidden && this.vis <= 0) || (!this.settings.on && this.master <= 0) || s.fat <= 0;
       if (silent) { for (const el of s.els) if (!el.paused) el.pause(); s.xf = null; continue; } // 자리는 그대로 기억
@@ -242,7 +249,7 @@ export class BgmPlayer {
         s.xf = { from: s.cur, t: 0 };
         s.cur = o; el = s.els[o];
       }
-      const base = this.settings.volume * s.gain * this.duck * this.vis * this.master * s.fat;
+      const base = this.settings.volume * (BGM_TRACK[id].level ?? 1) * s.gain * this.duck * this.vis * this.master * s.fat;
       if (s.xf) {
         s.xf.t = Math.min(1, s.xf.t + dt / LOOP_XFADE);
         const out = s.els[s.xf.from];

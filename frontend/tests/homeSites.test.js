@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SeoulMap, HX, HZ, NX, nearLandmark } from '../src/game/seoulMap.js';
-import { buildableMask, encodeMask, decodeMask, homeRect, homeDoor, homeSpotError, HOME_RULES } from '../src/game/homeSites.js';
-import { PROPERTY_LOT_BY_CODE } from '../src/data/propertyLots.js';
+import { buildableMask, encodeMask, decodeMask, homeRect, homeDoor, homeSpotError, HOME_RULES, isCustomColor, roofHex, wallHex } from '../src/game/homeSites.js';
 import { RETIRED_HOUSE_SITES } from '../src/data/residences.js';
 
 const map = new SeoulMap();
@@ -17,10 +16,8 @@ test('shared/home-buildable.json is the buildable map of the current island (re-
 });
 
 test('buildable land excludes spawn, roads, sold-out lots and keeps the retired Songpa house sites open', () => {
-  const [sx, sz] = nearLandmark('gwanghwamun', 1.6, -1.4);
+  const [sx, sz] = nearLandmark('gwanghwamun', 0.5, 1);
   assert.equal(at(sx, sz), 0, 'spawn');
-  const lot = PROPERTY_LOT_BY_CODE.get('JONGNO-301');
-  assert.equal(at(lot.x, lot.z), 0, 'property lot');
   let road = -1; for (let k = 0; k < mask.length && road < 0; k++) if (map.roadClass[k]) road = k;
   assert.equal(mask[road], 0, 'road tile');
   for (const h of RETIRED_HOUSE_SITES) assert.equal(at(h.x, h.z), 1, `${h.code} site is open land now`);
@@ -55,7 +52,7 @@ test('spot rules: grid, buildable land and the gap to other houses (same rules a
   assert.equal(homeSpotError(mask, x, z, 0, [{ propertyId: 'a', x: x + 6, z, rot: 0 }]), 'TAKEN');
   assert.equal(homeSpotError(mask, x, z, 0, [{ propertyId: 'a', x: x + 6, z, rot: 0 }], 'a'), null, '옮기는 내 집은 빼고 봄');
   assert.equal(homeSpotError(mask, x, z, 0, [{ propertyId: 'a', x: x + 8, z, rot: 0 }]), null, '간격 1.5 넘게 떨어지면 됨');
-  const [sx, sz] = nearLandmark('gwanghwamun', 1.6, -1.4);
+  const [sx, sz] = nearLandmark('gwanghwamun', 0.5, 1);
   assert.equal(homeSpotError(mask, Math.round(sx * 2) / 2, Math.round(sz * 2) / 2, 0), 'NOT_BUILDABLE');
   assert.equal(homeSpotError(mask, -500, 0, 0), 'OUTSIDE');
 });
@@ -88,13 +85,13 @@ test('hundreds of placed homes draw as one instanced mesh per colour pair, far o
   const meshes = () => world.scene.children.filter((o) => o.isInstancedMesh);
   assert.equal(meshes().length, 2, '색 조합 두 개 → 그리기 두 번');
   assert.deepEqual(meshes().map((m) => m.count).sort(), [150, 150]);
-  assert.equal(world.interactables.length, 300);
+  assert.equal(world.interactables.length, 600, '집마다 문 + 우체통');
   homes.update(1, -100, 45); // 왼쪽 끝 바깥 (간판 거리 밖)
   const shown = meshes().reduce((n, m) => n + m.count, 0);
   assert.ok(shown > 0 && shown < 300, `먼 집은 빠짐 (${shown})`);
-  assert.ok(world.interactables.every((it) => it.hidden), '30m 밖 문은 E 탐색에서 숨김');
+  assert.ok(world.interactables.every((it) => it.hidden), '30m 밖 문 · 우체통은 E 탐색에서 숨김');
   homes.setAll(list.slice(0, 10));
-  assert.equal(world.interactables.length, 10);
+  assert.equal(world.interactables.length, 20);
   assert.equal(colliders.length, 10);
   homes.setAll([]);
   assert.deepEqual(meshes().map((m) => m.count), [0, 0]);
@@ -120,4 +117,110 @@ test('every house style draws inside its plot, sky walls stay walls, and a style
     const lit = m.geometry.getAttribute('lit').array.filter((v) => v).length, all = m.geometry.getAttribute('position').count;
     assert.ok(lit / all < 0.2, `밤에 불 켜지는 창은 일부만 (${lit}/${all})`);
   }
+});
+
+test('넓힌 집: 단계마다 곁채 · 2층(4단계~) · 발코니가 생겨도 차지 영역 안이고, 2층은 한 층만큼 높고, 몸통 충돌체도 곁채만큼 넓어짐', async () => {
+  const THREE = await import('three');
+  const { PlacedHomes } = await import('../src/game/placedHomes.js');
+  const { HOUSE_STYLES, MAX_HOME_LEVEL } = await import('../src/game/homeSites.js');
+  const colliders = [];
+  const world = { scene: new THREE.Scene(), interactables: [], treeSlots: [], colliders, groundY: () => 0, addCollider(c) { colliders.push(c); }, removeCollider() {} };
+  const homes = new PlacedHomes(world), list = [];
+  for (const s of HOUSE_STYLES) for (let level = 1; level <= MAX_HOME_LEVEL; level++)
+    list.push({ propertyId: `${s.id}-${level}`, ownerName: '주민', x: level * 20, z: list.length * 20, rot: 0, style: s.id, roof: 'pink', wall: 'cream', revision: 1, level });
+  homes.setAll(list);
+  const meshes = world.scene.children.filter((o) => o.isInstancedMesh);
+  assert.equal(meshes.length, HOUSE_STYLES.length * MAX_HOME_LEVEL, '모양 · 단계마다 따로');
+  const f = HOME_RULES.footprint, height = {};
+  for (const [key, { mesh: m }] of homes.batches) {
+    m.geometry.computeBoundingBox();
+    const b = m.geometry.boundingBox, [style, , , level] = key.split('|');
+    assert.ok(b.min.x >= f.x0 && b.max.x <= f.x1 && b.min.z >= f.z0 && b.max.z <= f.z1, `차지 영역 안 (${b.min.x.toFixed(2)}~${b.max.x.toFixed(2)}, ${b.min.z.toFixed(2)}~${b.max.z.toFixed(2)})`);
+    height[`${style}|${level}`] = b.max.y;
+  }
+  const width = (id) => { const c = homes.items.get(id).collider; return c.x1 - c.x0; };
+  for (const s of HOUSE_STYLES) {
+    assert.ok(width(`${s.id}-2`) > width(`${s.id}-1`) && width(`${s.id}-3`) > width(`${s.id}-2`), `${s.id} 곁채만큼 충돌체가 넓어짐`);
+    assert.ok(height[`${s.id}|4`] > height[`${s.id}|3`] + 1.5, `${s.id} 4단계는 2층 (${height[`${s.id}|3`]?.toFixed(2)} → ${height[`${s.id}|4`]?.toFixed(2)})`);
+  }
+});
+
+test('넓히기 단계: 1단계 방은 예전 서버 좌표 제한 그대로 · 단계마다 넓어지고 비싸짐 · 4단계부터 2층 · 계단 칸은 두 층 다 막힘', async () => {
+  const { HOME_LEVELS, homeRoom, homeLevel } = await import('../src/game/homeSites.js');
+  const { SERVER_CENTER_LIMITS, FLOOR_LIMITS, placementError } = await import('../src/game/propertyDemo.js');
+  const one = homeRoom(1, 0);
+  assert.deepEqual({ minX: one.minX, maxX: one.maxX, minZ: one.minZ, maxZ: one.maxZ }, SERVER_CENTER_LIMITS);
+  assert.deepEqual(one.floor, FLOOR_LIMITS);
+  assert.equal(HOME_LEVELS.length, 5);
+  assert.equal(HOME_LEVELS[0].price, 0);
+  for (let i = 1; i < HOME_LEVELS.length; i++) {
+    const a = HOME_LEVELS[i - 1], b = HOME_LEVELS[i];
+    assert.ok(b.price > a.price && b.halfX * b.halfZ * b.floors > a.halfX * a.halfZ * a.floors && b.maxFurniture > a.maxFurniture, `${b.level}단계`);
+    assert.equal(b.floors, b.level >= 4 ? 2 : 1);
+  }
+  assert.equal(homeLevel(0).level, 1); assert.equal(homeLevel(9).level, 5);
+  assert.equal(placementError('birch_stump_stool', 4.5, 0, 0, [], homeRoom(1, 0)), '집 밖에는 놓을 수 없어요');
+  assert.equal(placementError('birch_stump_stool', 4.5, 0, 0, [], homeRoom(2, 0)), null, '넓힌 방');
+  assert.equal(placementError('birch_stump_stool', 5.4, -4.0, 0, [], homeRoom(4, 0)), '계단을 막을 수 없어요');
+  assert.equal(placementError('birch_stump_stool', 5.4, -4.0, 0, [], homeRoom(4, 1)), '계단 구멍 위에는 놓을 수 없어요');
+  assert.equal(placementError('birch_stump_stool', 0, 4.0, 0, [], homeRoom(4, 1)), null, '2층은 문 앞 통로가 없음');
+  assert.equal(placementError('birch_stump_stool', 0, 4.0, 0, [], homeRoom(4, 0)), '출입 통로를 막을 수 없어요');
+});
+
+test('집 색: 정해 둔 색 id 또는 직접 고른 아무 색 (#rrggbb 소문자 — 서버 HomeSiteRules.validLook 과 같음)', () => {
+  assert.equal(roofHex('pink'), '#ff8fa3');
+  assert.equal(roofHex('#3a7bd5'), '#3a7bd5');
+  assert.equal(wallHex('#000000'), '#000000');
+  for (const bad of ['#3A7BD5', '#fff', '3a7bd5', 'gold', null]) assert.equal(isCustomColor(bad), false, String(bad));
+  assert.equal(roofHex('gold'), HOME_RULES.roofColors[0].hex, '모르는 id 는 첫 색');
+});
+
+test('anyone can visit a placed home through its space, and the front-yard mailbox opens the guestbook', async () => {
+  const THREE = await import('three');
+  const { PlacedHomes } = await import('../src/game/placedHomes.js');
+  const world = { scene: new THREE.Scene(), interactables: [], treeSlots: [], colliders: [], groundY: () => 0, addCollider() {}, removeCollider() {} };
+  const homes = new PlacedHomes(world);
+  homes.setAll([{ propertyId: 'p1', spaceId: 's1', ownerName: '나현', x: 10, z: 20, rot: 1, roof: 'pink', wall: 'cream', revision: 1 },
+    { propertyId: 'p2', spaceId: 's2', ownerName: '도윤', x: 40, z: 20, rot: 0, roof: 'sky', wall: 'mint', revision: 1 }]);
+  homes.setMine([{ propertyId: 'p2', spaceId: 's2', homeSite: true }]);
+  const door = (id) => world.interactables.find((it) => it.kind === 'placedHome' && it.propertyId === id);
+  const post = (id) => world.interactables.find((it) => it.kind === 'homeMailbox' && it.propertyId === id);
+  assert.equal(homes.spaceOf('p1'), 's1', '남의 집도 공간 번호로 들어감');
+  assert.equal(door('p1').label, '나현님의 집 구경하기');
+  assert.equal(door('p2').label, '내 집 들어가기');
+  assert.match(post('p1').label, /나현님 우체통/);
+  assert.equal(post('p2').mine, true);
+  // 우체통은 문 옆 앞마당 (차지 영역 안 · 문과 겹치지 않게)
+  const rect = homeRect(10, 20, 1);
+  assert.ok(post('p1').x > rect.x0 && post('p1').x < rect.x1 && post('p1').z > rect.z0 && post('p1').z < rect.z1);
+  assert.ok(Math.hypot(post('p1').x - door('p1').x, post('p1').z - door('p1').z) > 1.8);
+  // 옮길 때 내 우체통은 걸리지 않음
+  assert.equal(homes.placementError(40, 20, 0, 'p2') === 'BLOCKED', false);
+  homes.remove('p1');
+  assert.equal(world.interactables.filter((it) => it.propertyId === 'p1').length, 0);
+});
+
+test('moving my home lifts the old one: its body no longer blocks walking or the new spot, and cancelling puts it back', async () => {
+  const THREE = await import('three');
+  const { PlacedHomes } = await import('../src/game/placedHomes.js');
+  const world = { scene: new THREE.Scene(), interactables: [], treeSlots: [], colliders: [], cgrid: new Map(), groundY: () => 0,
+    addCollider(c) { this.colliders.push(c); }, removeCollider(c) { this.colliders = this.colliders.filter((it) => it !== c); } };
+  const homes = new PlacedHomes(world);
+  homes.setAll([{ propertyId: 'p1', ownerName: '나현', x: 10, z: 20, rot: 0, roof: 'pink', wall: 'cream', revision: 1 }]);
+  const body = world.colliders[0], door = homes.doorOf('p1');
+  homes.lift('p1');
+  assert.equal(world.colliders.includes(body), false, '옮기는 동안 옛 집 몸통은 걸어서 지나감');
+  assert.equal(door.hidden, true, '옛 문 앞 E 도 숨김');
+  homes.update(1, 10, 25);
+  assert.equal(door.hidden, true, '가까이 가도 옛 문은 그대로 숨김');
+  assert.equal(homes.land(), body);
+  assert.equal(world.colliders.filter((c) => c === body).length, 1, '그만두면 옛 자리 몸통이 한 번만 돌아옴');
+  assert.equal(homes.land(), null);
+  // 옮기는 중 새 자리로 put 되면 몸통은 내려놓을 때 새 자리에 생김
+  homes.lift('p1');
+  homes.put({ propertyId: 'p1', ownerName: '나현', x: 12, z: 20, rot: 0, roof: 'pink', wall: 'cream', revision: 2 });
+  assert.equal(world.colliders.length, 0);
+  const moved = homes.land();
+  assert.deepEqual(world.colliders, [moved]);
+  assert.ok(moved.x0 > body.x0);
 });

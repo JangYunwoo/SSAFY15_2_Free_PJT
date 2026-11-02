@@ -56,7 +56,8 @@ test('the guide is an overlay outside the canvas pixels, and the warning is an a
   const repaint = canvas.slice(canvas.indexOf('const repaint'), canvas.indexOf('useEffect(() => { repaint'));
   assert.doesNotMatch(repaint, /guide|setLineDash|CAR_/i, 'repaint draws only white background and strokes');
   assert.match(canvas, /<svg[\s\S]*className=\{`draw-guide/);
-  assert.match(canvas, /viewBox=\{`0 0 \$\{W\} \$\{H\}`\}/);
+  assert.match(canvas, /viewBox=\{`0 0 \$\{w\} \$\{h\}`\}/);
+  assert.match(canvas, /const w = square \? H : W, h = H/);
 
   const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.draw-guide \{[^}]*pointer-events: none/);
@@ -75,11 +76,28 @@ test('the board says the front is on the left, always visible, and the silhouett
   const canvas = readFileSync(new URL('../src/components/DrawCanvas.jsx', import.meta.url), 'utf8');
   const heading = canvas.slice(canvas.indexOf('className="draw-heading"'));
   assert.match(heading, /x=\{G\.x \/ 2\}[^>]*>\{FRONT_LABEL\}/, 'front label sits in the left margin');
-  assert.match(heading, /x=\{W - G\.x \/ 2\}[^>]*>\{BACK_LABEL\}/, 'back label sits in the right margin');
+  assert.match(heading, /x=\{w - G\.x \/ 2\}[^>]*>\{BACK_LABEL\}/, 'back label sits in the right margin');
   assert.doesNotMatch(canvas, /draw-heading\$\{|draw-heading[^"]*faded/, 'heading never fades');
   const light = canvas.match(/HEADLIGHT = \{ cx: (\d+)/);
   assert.ok(light && Number(light[1]) < W / 2, 'headlight is on the left end of the silhouette');
 
   const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.draw-heading \{[^}]*pointer-events: none/);
+});
+
+// Value: protects=1101 #18 — the guide/views depend on the chosen target; fails_when=ride targets still get the car silhouette or cars offer front/both views; why_new=new target helpers; seam=none; no_claim=SVG rendering
+test('그릴 대상: 자동차는 옆모습만, 탈것은 앞 · 옆 · 앞+옆 · 안내 글도 대상마다', async () => {
+  const g = await import('../src/components/drawGuide.js');
+  assert.deepEqual(g.TARGETS, ['car', 'ride']);
+  assert.equal(g.viewFor('car', 'front'), 'side');
+  assert.equal(g.viewFor('ride', 'both'), 'both');
+  assert.equal(g.viewFor('ride', 'nope'), 'front');
+  assert.equal(g.normalizeTarget('boat'), 'car');
+  assert.match(g.guideText('ride', 'side'), /머리가 왼쪽/);
+  assert.match(g.guideText('car', 'side'), /앞이 왼쪽/);
+  assert.equal(g.guideText('ride', 'front'), g.FRONT_GUIDE_TEXT);
+  assert.equal(g.DRAW_COACH.length, 3);
+  const canvas = readFileSync(new URL('../src/components/DrawCanvas.jsx', import.meta.url), 'utf8');
+  assert.match(canvas, /data-subject="ride"/);
+  assert.match(canvas, /data-subject="car"/);
 });

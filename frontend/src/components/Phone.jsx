@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useUi, toast } from '../game/ui.js';
 import { prefs } from '../game/prefs.js';
 import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL, ROAD_EXTRACT_DATE } from '../data/mapAttribution.js';
@@ -7,15 +7,20 @@ import { FriendsApp } from './PhoneSocial.jsx';
 import { MailApp } from './PhoneMail.jsx';
 import { NoticesApp } from './PhoneNotices.jsx';
 import { CabApp } from './PhoneCab.jsx';
-import { RankingApp } from './PhoneRanking.jsx';
 import { FarmApp } from './PhoneFarm.jsx';
+import { FishDexApp } from './PhoneFishDex.jsx';
 import { FeedbackApp } from './PhoneFeedback.jsx';
 import { LearningApp } from './PhoneLearning.jsx';
 import { GameTitlesSection } from './PhoneTitles.jsx';
 import { AI_NOTICE } from '../game/npcButtons.js';
+import { authApi, checkPasswordChange } from '../api/authApi.js';
 import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 import Credits from './Credits.jsx';
+import { finaleEnding } from '../game/finaleEnding.js';
+import { storyApi } from '../api/storyApi.js';
+import { mainStory } from '../game/mainStory.js';
 import Portrait from './Portrait.jsx';
+import { storyProfile, profileRows, charCount, tidy } from '../game/storyReunion.js';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
 //  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail' | 'notices' …, with?: 친구 앱에서 대화 중인 친구 }
@@ -33,13 +38,16 @@ const APPS = [
   { id: 'bag', label: '가방', icon: '👜', tone: 'brown', run: (e) => e.fromPhone(() => e.openBag()) },
   { id: 'wardrobe', label: '옷장', icon: '👕', tone: 'coral', run: (e) => e.fromPhone(() => e.openWardrobe()) },
   { id: 'camera', label: '카메라', icon: '📷', tone: 'teal', run: (e) => e.openPhoto() },
-  { id: 'ranking', label: '랭킹', icon: '🏆', tone: 'purple', screen: true },
   { id: 'home', label: '내 집', icon: '🏠', tone: 'green', run: (e) => e.fromPhone(() => e.openHome()) },
   { id: 'farm', label: '농장', icon: '🌱', tone: 'green', screen: true },
+  { id: 'fishdex', label: '물고기 도감', icon: '🐟', tone: 'sky', screen: true },
   { id: 'learning', label: '학습', icon: '💻', tone: 'blue', screen: true },
   { id: 'settings', label: '설정', icon: '⚙️', tone: 'gray', screen: true },
   { id: 'feedback', label: '버그 · 의견', icon: '🐞', tone: 'coral', screen: true },
   { id: 'credits', label: '크레딧', icon: '🎵', tone: 'sky', screen: true },
+  // 6장을 끝낸 주민만: 피날레 다시 보기 (5막 본편 엔딩이 있으면 그것 · 1101 #22)
+  { id: 'ending', label: '엔딩', icon: '🎬', tone: 'purple', finale: true,
+    run: (e) => e.fromPhone(() => { void finaleEnding.replay().catch(() => toast('엔딩을 불러오지 못했어요.')); }) },
 ];
 const APP = Object.fromEntries(APPS.map((a) => [a.id, a]));
 
@@ -76,7 +84,14 @@ function Home({ engine, inside }) {
   const story = useUi((s) => s.storyQuest);
   const ready = [quest, story].some((q) => q?.status === 'READY_TO_CLAIM');
   const social = useUi((s) => s.social);
-  const badge = { quest: ready ? '!' : null, friends: (social?.requests || 0) + (social?.unread || 0) || null, mail: social?.mail || null };
+  const badge = { quest: ready ? '!' : null, friends: (social?.requests || 0) + (social?.unread || 0) || null, mail: social?.mail || null, notices: social?.notices || null };
+  const finale = useSyncExternalStore(finaleEnding.subscribe, finaleEnding.get, finaleEnding.get);
+  const storyDone = useSyncExternalStore((fn) => mainStory.subscribe(fn), () => mainStory.get()?.status === 'COMPLETED', () => false);
+  // 6장을 끝낸 주민만 한 번 물어본다 (본편 완료 여부 → 엔딩 앱 표시)
+  useEffect(() => {
+    if (storyDone && !finale.loaded) void storyApi.finale().then((v) => finaleEnding.sync(v)).catch(() => {});
+  }, [storyDone, finale.loaded]);
+  const apps = APPS.filter((app) => !app.finale || storyDone || finale.completed); // 6장을 끝내면 피날레 다시 보기
   const open = (app) => {
     if (inside && app.outside) { sfx.miss(); toast('밖으로 나가면 쓸 수 있어요'); return; }
     if (app.screen) engine.phoneApp(app.id);
@@ -92,7 +107,7 @@ function Home({ engine, inside }) {
         </div>
       </header>
       <nav className="phone-apps" aria-label="앱">
-        {APPS.map((app) => (
+        {apps.map((app) => (
           <button key={app.id} type="button" className={`phone-app tone-${app.tone}${inside && app.outside ? ' off' : ''}`} onClick={() => open(app)}>
             <span className="phone-icon" aria-hidden="true">{app.icon}{badge[app.id] && <em className="phone-badge">{badge[app.id] > 99 ? '99+' : badge[app.id]}</em>}</span>
             <b>{app.label}</b>
@@ -116,10 +131,10 @@ function AppScreen({ engine, app }) {
         {app === 'settings' && <SettingsApp engine={engine} />}
         {app === 'friends' && <FriendsApp engine={engine} />}
         {app === 'mail' && <MailApp engine={engine} />}
-        {app === 'notices' && <NoticesApp />}
+        {app === 'notices' && <NoticesApp engine={engine} />}
         {app === 'cab' && <CabApp engine={engine} />}
-        {app === 'ranking' && <RankingApp engine={engine} />}
         {app === 'farm' && <FarmApp engine={engine} />}
+        {app === 'fishdex' && <FishDexApp engine={engine} />}
         {app === 'feedback' && <FeedbackApp engine={engine} />}
         {app === 'learning' && <LearningApp engine={engine} />}
         {app === 'profile' && <ProfileApp engine={engine} />}
@@ -180,8 +195,46 @@ function ProfileApp({ engine }) {
       </div> : <p className="phone-hint">변경 비용 10,000냥 · 다른 주민과 같은 닉네임은 쓸 수 없어요.</p>}
       {player.coins < 10_000 && <p className="phone-hint profile-error">냥이 {Math.max(0, 10_000 - player.coins).toLocaleString()} 부족해요.</p>}
       {message && <p className="phone-hint" role="status">{message}</p>}
+      <PasswordSection />
       <GameTitlesSection />
     </div>
+  );
+}
+
+// 비밀번호 재설정 (아이디 · 비밀번호로 로그인하는 계정. 관리자가 test1234 로 초기화한 뒤 여기서 바꾼다)
+function PasswordSection() {
+  const empty = { currentPassword: '', newPassword: '', newPassword2: '' };
+  const [form, setForm] = useState(empty);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const edit = (key) => (e) => { setForm({ ...form, [key]: e.target.value }); setMessage(''); };
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const problem = checkPasswordChange(form);
+    if (problem) { sfx.miss(); setMessage(problem); return; }
+    setBusy(true); setMessage('');
+    try {
+      await authApi.changePassword({ currentPassword: form.currentPassword, newPassword: form.newPassword });
+      sfx.gold(); setForm(empty); setMessage('비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 써 주세요.');
+    } catch (error) {
+      sfx.miss(); setMessage(error?.message || '비밀번호를 바꾸지 못했어요.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="phone-password" onSubmit={submit} aria-label="비밀번호 재설정">
+      <b>🔑 비밀번호 재설정</b>
+      <input type="password" autoComplete="current-password" value={form.currentPassword} onChange={edit('currentPassword')}
+        aria-label="지금 비밀번호" placeholder="지금 비밀번호" maxLength={64} disabled={busy} />
+      <input type="password" autoComplete="new-password" value={form.newPassword} onChange={edit('newPassword')}
+        aria-label="새 비밀번호" placeholder="새 비밀번호 (8자 이상)" maxLength={64} disabled={busy} />
+      <input type="password" autoComplete="new-password" value={form.newPassword2} onChange={edit('newPassword2')}
+        aria-label="새 비밀번호 확인" placeholder="새 비밀번호 확인" maxLength={64} disabled={busy} />
+      <button type="submit" className="btn" disabled={busy}>{busy ? '바꾸는 중…' : '비밀번호 변경'}</button>
+      {message && <p className="phone-hint" role="status">{message}</p>}
+    </form>
   );
 }
 
@@ -199,6 +252,68 @@ function CarApp({ engine }) {
       </button>
       <p className="phone-hint">🎨 차를 직접 그려서 만드는 건 자동차 매장에서 할 수 있어요</p>
     </div>
+  );
+}
+
+// 내 이야기: 주민들이 기억하는 고향 친구 프로필 (main-story-v2.md 5-2 · 서버 player_profiles.story). 보고 · 고치고 · 지우기
+function StoryProfileSection() {
+  const account = useUi((s) => s.account);
+  const player = useUi((s) => s.player);
+  return account && player ? <StoryProfileList owner={player.id} /> : null;
+}
+
+export function StoryProfileList({ owner, store = storyProfile }) {
+  const profile = useSyncExternalStore((fn) => store.subscribe(fn), store.get, store.get);
+  const [editing, setEditing] = useState(null); // { field, value }
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  useEffect(() => { if (owner) void store.load(owner).catch(() => setMessage('내 이야기를 불러오지 못했어요.')); }, [owner, store]);
+  const rows = profileRows(profile);
+  const run = async (work, done) => {
+    if (busy) return;
+    setBusy(true); setMessage('');
+    try { await work(); setEditing(null); setMessage(done); }
+    catch (error) { sfx.miss(); setMessage(error?.message || '저장하지 못했어요.'); }
+    finally { setBusy(false); }
+  };
+  const save = (event, row) => {
+    event.preventDefault();
+    const value = row.options ? editing.value : tidy(editing.value);
+    if (!value) return;
+    void run(() => store.update(row.field, value), `${row.label}을(를) 고쳤어요.`);
+  };
+  return (
+    <section className="phone-story-profile" aria-label="내 이야기">
+      <h3 className="phone-sub">내 이야기</h3>
+      <p className="phone-hint">주민들이 기억하는 나에 대한 이야기예요. 지운 칸은 다음 대화부터 바로 빠져요.</p>
+      {rows.length === 0 && <p className="phone-hint">아직 주민에게 들려준 이야기가 없어요.</p>}
+      <ul className="phone-story-list">
+        {rows.map((row) => <li key={row.field}>
+          {editing?.field === row.field
+            ? <form onSubmit={(event) => save(event, row)} aria-label={`${row.label} 고치기`}>
+              <b>{row.label}</b>
+              {row.options
+                ? <select value={editing.value} onChange={(e) => setEditing({ ...editing, value: e.target.value })} aria-label={row.label} disabled={busy}>
+                  {row.options.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+                </select>
+                : <input value={editing.value} onChange={(e) => setEditing({ ...editing, value: e.target.value })} aria-label={`${row.label} (${row.max}자까지)`} maxLength={row.max * 2} disabled={busy} />}
+              {!row.options && <small>{charCount(tidy(editing.value))}/{row.max}</small>}
+              <span className="phone-story-actions">
+                <button type="submit" className="btn green" disabled={busy || (!row.options && (!tidy(editing.value) || charCount(tidy(editing.value)) > row.max))}>저장</button>
+                <button type="button" className="btn" disabled={busy} onClick={() => setEditing(null)}>취소</button>
+              </span>
+            </form>
+            : <>
+              <b>{row.label}</b><span>{row.text}</span>
+              <span className="phone-story-actions">
+                <button type="button" className="btn" disabled={busy} aria-label={`${row.label} 고치기`} onClick={() => { setMessage(''); setEditing({ field: row.field, value: row.options ? row.value : row.text }); }}>고치기</button>
+                <button type="button" className="btn" disabled={busy} aria-label={`${row.label} 지우기`} onClick={() => void run(() => store.remove(row.field), `${row.label}을(를) 지웠어요.`)}>지우기</button>
+              </span>
+            </>}
+        </li>)}
+      </ul>
+      {message && <p className="phone-hint" role="status">{message}</p>}
+    </section>
   );
 }
 
@@ -243,6 +358,7 @@ function SettingsApp({ engine }) {
       <button type="button" className="phone-row" onClick={() => engine.resetView()}>
         <span>🎥</span><b>시점 처음대로</b><small>R</small>
       </button>
+      <StoryProfileSection />
       <h3 className="phone-sub">단축키</h3>
       <dl className="phone-keys">
         {KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
@@ -254,6 +370,12 @@ function SettingsApp({ engine }) {
       <p className="phone-credit">
         도로망: <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">{OSM_ATTRIBUTION}</a> · {OSM_LICENSE}
         <br /><small>BBBike 서울 추출본 {ROAD_EXTRACT_DATE} 을 동글스울 모양에 맞게 고쳐 씀</small>
+      </p>
+      <h3 className="phone-sub">레이싱 차 모델</h3>
+      {/* 투어링 · GT3 · F1 차체 (Sketchfab CC BY 4.0, 원래 제목 · 주소는 public/racing/CREDITS.md) */}
+      <p className="phone-credit">
+        투어링 · GT3: ddiaz-design · kaleemullah550 · supercarmodels<br />F1: Qvist_designs
+        <br /><small>Sketchfab · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · 로고 · 엠블럼을 빼고 단순화 · 색칠 자리를 나눠 씀</small>
       </p>
     </div>
   );

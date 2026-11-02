@@ -15,9 +15,30 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Service
 public class BattleService {
-    record Connection(UUID player,BattleMatch room,WebSocketSession socket) {}
+    record Connection(UUID player,BattleMatch room,WebSocketSession socket,InputBudget budget) {
+        Connection(UUID player,BattleMatch room,WebSocketSession socket){this(player,room,socket,new InputBudget());}
+    }
+    /**
+     * 소켓 하나의 입력 수 제한 (5번 추가할 일 H1 · C-1). 토큰 버킷: 초당 {@value #RATE}개, 묶음 {@value #BURST}개.
+     * 정상 클라이언트는 input 50ms(초당 20개) + 클릭 · 조작 몇 개라 닿지 않는다. 넘친 메시지는 버리고,
+     * 버리는 일이 {@value #SUSTAINED_MS}ms 넘게 이어지면 (1초 넘게 끊기면 새로 셈) 연결을 닫는다. chat 은 따로 도배 규칙이 있어 세지 않는다.
+     */
+    static final class InputBudget {
+        static final double RATE=60,BURST=120;static final long SUSTAINED_MS=10_000,QUIET_MS=1_000;
+        enum Verdict{ACCEPT,DROP,CLOSE}
+        private double tokens=BURST;private long refilledAt=Long.MIN_VALUE,overSince=-1,lastDropAt;
+        synchronized Verdict take(long now){
+            if(refilledAt!=Long.MIN_VALUE&&now>refilledAt)tokens=Math.min(BURST,tokens+(now-refilledAt)*RATE/1000.0);
+            if(refilledAt==Long.MIN_VALUE||now>refilledAt)refilledAt=now;
+            if(tokens>=1){tokens-=1;return Verdict.ACCEPT;}
+            if(overSince<0||now-lastDropAt>QUIET_MS)overSince=now;
+            lastDropAt=now;
+            return now-overSince>SUSTAINED_MS?Verdict.CLOSE:Verdict.DROP;
+        }
+    }
     final Map<UUID,BattleMatch> rooms=new ConcurrentHashMap<>();
     final Map<UUID,UUID> membership=new ConcurrentHashMap<>();
     final Map<String,Connection> connections=new ConcurrentHashMap<>();
@@ -27,8 +48,14 @@ public class BattleService {
     private static final class Lifecycle {
         StartAttempt start;
         boolean abortRequired;
+        /** D-4: 전원 이탈 중단 기록을 이미 요청함 (abortRequired 가 저장 뒤 false 로 돌아가도 다시 내지 않게) */
+        boolean allLeftRequested;
         Object inFlight;
         BattleStore.Result result;
+        /** 관리자 강제 종료 기록 (A-3 5단계). 큐가 차서 거절되면 pending 으로 두고 tick 이 다시 낸다 (같은 auditId) */
+        BattleStore.AdminEndRecord adminAudit;
+        boolean adminAuditPending,adminAuditInFlight;
+        final CompletableFuture<Void> adminAuditSaved=new CompletableFuture<>();
     }
     private static final class StartAttempt {
         final BattleStore.Start snapshot;
@@ -37,16 +64,20 @@ public class BattleService {
         boolean committed,cancelled;
         StartAttempt(BattleStore.Start snapshot,int revision){this.snapshot=snapshot;this.revision=revision;}
     }
-    private record AbortAttempt(UUID id) {}
+    private record AbortAttempt(UUID id,String reason) {}
     private final ThreadPoolExecutor persistence;
     private final long drainMillis;
     private volatile boolean closing;
-    private final BattleStore store;private final JsonMapper mapper;
+    private final BattleStore store;private final JsonMapper mapper;private final BattleChatModeration chatModeration;
     private final java.security.SecureRandom codeRandom=new java.security.SecureRandom();
     private final BattleOutbound outbound;
-    @Autowired public BattleService(BattleStore store,JsonMapper mapper){this(store,mapper,16,2_000);}
+    @Autowired public BattleService(BattleStore store,JsonMapper mapper,BattleChatModeration chatModeration){this(store,mapper,chatModeration,16,2_000);}
+    BattleService(BattleStore store,JsonMapper mapper){this(store,mapper,new BattleChatModeration(),16,2_000);}
     BattleService(BattleStore store,JsonMapper mapper,int queueCapacity,long drainMillis){
-        this.store=store;this.mapper=mapper;
+        this(store,mapper,new BattleChatModeration(),queueCapacity,drainMillis);
+    }
+    BattleService(BattleStore store,JsonMapper mapper,BattleChatModeration chatModeration,int queueCapacity,long drainMillis){
+        this.store=store;this.mapper=mapper;this.chatModeration=chatModeration;
         this.drainMillis=drainMillis;
         persistence=new ThreadPoolExecutor(1,1,0,TimeUnit.MILLISECONDS,new ArrayBlockingQueue<>(queueCapacity),task->{Thread thread=new Thread(task,"battle-persistence");thread.setDaemon(true);return thread;},new ThreadPoolExecutor.AbortPolicy());
         outbound=new BattleOutbound((socket,error)->{detach(socket.getId());com.ssafy.seoulisland.game.room.RoomHub.close(socket,1011,"연결이 끊겼어요");});
@@ -57,6 +88,7 @@ public class BattleService {
             Lifecycle state=lifecycles.get(r.id);
             if(state!=null&&state.start!=null){state.start.cancelled=true;if(state.start.committed)state.abortRequired=true;}
             if(state!=null&&state.abortRequired&&state.inFlight==null)submitAbort(r,state);
+            if(state!=null)submitAdminAudit(r,state);
         }
         connections.clear();outbound.close();persistence.shutdown();
         try{if(!persistence.awaitTermination(drainMillis,TimeUnit.MILLISECONDS))persistence.shutdownNow();}
@@ -69,38 +101,82 @@ public class BattleService {
         }
     }
     @EventListener(ApplicationReadyEvent.class) public void recover(){store.abortPreviousRun();}
+    /** 배포 drain (1번 작업 7단계): 새 방 · 새 참가 거절, 돌던 판은 /ws/<색>/battle/ 로 끝까지. 직접 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.game.room.RoomDrain drain;
+    @Autowired(required=false) void drain(com.ssafy.seoulisland.game.room.RoomDrain drain){this.drain=drain;drain.register(drainPart());}
+    com.ssafy.seoulisland.game.room.RoomDrain.Part drainPart(){
+        return new com.ssafy.seoulisland.game.room.RoomDrain.Part(){
+            @Override public String game(){return "battle";}
+            /** 끝나지 않았거나 결과를 아직 저장하지 못한 판 (연습판 포함) */
+            @Override public int activeRooms(){int n=0;for(BattleMatch r:rooms.values())synchronized(r){if(!r.phase.equals("finished")||!recorded.contains(r.id))n++;}return n;}
+            /** 시간이 다 되면 남은 판은 종료 신호 때 close() 가 기존 규칙(시작 기록 취소 · 환불)으로 정리한다 */
+            @Override public void endAll(String reason,com.ssafy.seoulisland.game.room.RoomDrain.Rewarder rewarder){}
+        };
+    }
+    /** 새 방 · 새 참가 입구 (queue · create · joinRoom · practice): 기능 스위치 ROOM_BATTLE (9번 2-d) → 배포 drain */
+    private void refuseIfDraining(){if(switches!=null)switches.require(com.ssafy.seoulisland.admin.ops.FeatureSwitch.ROOM_BATTLE);if(drain!=null)drain.refuseIfDraining();}
+    private com.ssafy.seoulisland.admin.ops.FeatureSwitches switches;
+    @Autowired(required=false) void switches(com.ssafy.seoulisland.admin.ops.FeatureSwitches switches){this.switches=switches;}
+    private ApiProblem busy(){return new ApiProblem(503,"BATTLE_BUSY","현재 안정 경기 슬롯을 모두 사용 중이에요. 경기가 끝난 뒤 다시 확인해 주세요");}
+    /** arena 합계 한도 (1번 추가할 일 1). 직접 만든 테스트에서는 null = 배틀로얄 혼자 */
+    private com.ssafy.seoulisland.game.room.ServerCapacity capacity;
+    @Autowired(required=false) void capacity(com.ssafy.seoulisland.game.room.ServerCapacity capacity){
+        this.capacity=capacity;capacity.register("battle",()->BattleCapacityPolicy.score(rooms.values()));
+    }
+    private BattleCapacityPolicy.Envelope envelope(){
+        if(capacity==null)return BattleCapacityPolicy.Envelope.ALONE;
+        return new BattleCapacityPolicy.Envelope(capacity.usedByOthers("battle"),capacity.budget(com.ssafy.seoulisland.game.room.ServerCapacity.ARENA));
+    }
+    /** 배틀로얄 혼자로도 안 되면 BATTLE_BUSY (예전 그대로), 다른 arena 게임과 합쳐서 넘치면 SERVER_ROOMS_FULL "지금 방이 꽉 찼어요" */
+    private ApiProblem full(boolean aloneOk){return aloneOk?com.ssafy.seoulisland.game.room.ServerCapacity.full():busy();}
+    private void requireRoomCapacity(int players){
+        if(rooms.size()>=16||!BattleCapacityPolicy.canCreate(rooms.values(),players))throw busy();
+        if(!BattleCapacityPolicy.canCreate(rooms.values(),players,envelope()))throw full(true);
+    }
+    private void requireJoinCapacity(BattleMatch room){
+        if(!BattleCapacityPolicy.canJoin(rooms.values(),room))throw busy();
+        if(!BattleCapacityPolicy.canJoin(rooms.values(),room,envelope()))throw full(true);
+    }
+    /** 입장 응답에 이 판이 도는 프로세스의 소켓 주소 (색 고정). 재접속이 같은 노드 · 같은 색으로 간다 */
+    Object addressed(BattleMatch r,Object view){
+        if(drain==null||!(view instanceof Map<?,?> m))return view;
+        Map<String,Object> out=new LinkedHashMap<>();m.forEach((k,v)->out.put(String.valueOf(k),v));out.put("ws",drain.socketPath("battle",r.id));return out;
+    }
     BattleMatch room(UUID id){BattleMatch r=rooms.get(id);if(r==null)throw new ApiProblem(404,"BATTLE_ROOM_NOT_FOUND","경기방이 없어요. 다시 매칭해 주세요");return r;}
     public List<Object> list(){return rooms.values().stream().filter(r->!r.practice&&r.phase.equals("waiting")&&r.visibility.equals("public")).sorted(Comparator.comparingLong(r->r.created)).map(BattleMatch::summary).toList();}
     public synchronized Object queue(PlayerPrincipal me,JsonNode look){
         UUID existing=membership.get(me.playerId());
         if(existing!=null){
             BattleMatch old=rooms.get(existing);
-            if(old!=null)synchronized(old){if(rooms.get(existing)==old&&old.players.containsKey(me.playerId())&&!old.member(me.playerId()).left&&!old.phase.equals("finished"))return old.view(me.playerId(),System.currentTimeMillis(),true);}
+            if(old!=null)synchronized(old){if(rooms.get(existing)==old&&old.players.containsKey(me.playerId())&&!old.member(me.playerId()).left&&!old.phase.equals("finished"))return addressed(old,old.view(me.playerId(),System.currentTimeMillis(),true));}
             leave(me.playerId(),existing);
         }
+        refuseIfDraining();
         JsonNode bank=store.bank(me.playerId()),cleanLook=SurvivalService.cleanLook(look);
         while(true){
             long now=System.currentTimeMillis();
-            BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return !v.practice&&v.lobbyMode.equals("queue")&&v.phase.equals("waiting")&&v.players.size()<8;}}).min(Comparator.comparingLong(v->v.created)).orElse(null);
+            BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return !v.practice&&v.lobbyMode.equals("queue")&&v.phase.equals("waiting")&&v.players.size()<8&&BattleCapacityPolicy.canJoin(rooms.values(),v,envelope());}}).min(Comparator.comparingLong(v->v.created)).orElse(null);
             if(r==null){
-                if(rooms.size()>=16)throw new ApiProblem(503,"BATTLE_BUSY","경기방이 가득 찼어요. 잠시 후 다시 시도해 주세요");
-                r=new BattleMatch(now,new Random());
-                synchronized(r){r.join(me.playerId(),me.nickname(),bank,cleanLook,now);rooms.put(r.id,r);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);}
+                requireRoomCapacity(1);
+                r=new BattleMatch(now,new Random());r.manualStart=true;r.gameMode="team";
+                synchronized(r){r.join(me.playerId(),me.nickname(),bank,cleanLook,now);rooms.put(r.id,r);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));}
             }
             synchronized(r){
                 if(rooms.get(r.id)!=r||!r.phase.equals("waiting")||r.players.size()>=8)continue;
-                r.join(me.playerId(),me.nickname(),bank,cleanLook,now);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);
+                r.join(me.playerId(),me.nickname(),bank,cleanLook,now);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));
             }
         }
     }
-    public synchronized Object create(PlayerPrincipal me,JsonNode look,String name,String visibility){
-        requireAvailable(me.playerId(),null);String cleaned=name==null?"":name.strip().replaceAll("\\s+"," ");
+    public synchronized Object create(PlayerPrincipal me,JsonNode look,String name,String visibility){return create(me,look,name,visibility,"solo");}
+    public synchronized Object create(PlayerPrincipal me,JsonNode look,String name,String visibility,String gameMode){
+        requireAvailable(me.playerId(),null);refuseIfDraining();String cleaned=name==null?"":name.strip().replaceAll("\\s+"," ");
         BattleMatch.require(!cleaned.isEmpty()&&cleaned.codePointCount(0,cleaned.length())<=32&&cleaned.codePoints().noneMatch(Character::isISOControl),"방 이름은 1~32자로 입력해 주세요");
         BattleMatch.require(Set.of("public","private").contains(visibility),"공개 또는 비공개 방을 골라 주세요");
-        if(rooms.size()>=16)throw new ApiProblem(503,"BATTLE_BUSY","경기방이 가득 찼어요. 잠시 후 다시 시도해 주세요");
-        long now=System.currentTimeMillis();BattleMatch r=new BattleMatch(now,new Random());r.lobbyMode="custom";r.roomName=cleaned;r.visibility=visibility;
+        BattleMatch.require(Set.of("solo","team").contains(gameMode),"개인전 또는 2팀전을 골라 주세요");
+        requireRoomCapacity(1);
+        long now=System.currentTimeMillis();BattleMatch r=new BattleMatch(now,new Random());r.manualStart=true;r.lobbyMode="custom";r.roomName=cleaned;r.visibility=visibility;r.gameMode=gameMode;
         String code;do{String alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";StringBuilder value=new StringBuilder(6);for(int i=0;i<6;i++)value.append(alphabet.charAt(codeRandom.nextInt(alphabet.length())));code=value.toString();}while(hasCode(code));r.joinCode=code;
-        r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);rooms.put(r.id,r);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);
+        r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);rooms.put(r.id,r);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));
     }
     private boolean hasCode(String code){return rooms.values().stream().anyMatch(r->code.equals(r.joinCode));}
     public synchronized Object join(PlayerPrincipal me,UUID id,JsonNode look){BattleMatch r=room(id);BattleMatch.require(r.visibility.equals("public"),"비공개 방은 참가 코드로 입장해 주세요");return joinRoom(me,r,look);}
@@ -112,9 +188,11 @@ public class BattleService {
         requireAvailable(me.playerId(),r.id);JsonNode bank=store.bank(me.playerId());long now=System.currentTimeMillis();
         synchronized(r){
             if(rooms.get(r.id)!=r)throw new ApiProblem(404,"BATTLE_ROOM_NOT_FOUND","경기방이 없어요. 다시 매칭해 주세요");
-            if(r.players.containsKey(me.playerId())&&!r.member(me.playerId()).left)return r.view(me.playerId(),now,true);
+            if(r.players.containsKey(me.playerId())&&!r.member(me.playerId()).left)return addressed(r,r.view(me.playerId(),now,true));
             BattleMatch.require(!r.practice&&r.phase.equals("waiting"),"이미 시작했거나 종료된 방에는 새로 참가할 수 없어요");
-            r.join(me.playerId(),me.nickname(),bank,SurvivalService.cleanLook(look),now);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);
+            refuseIfDraining();
+            requireJoinCapacity(r);
+            r.join(me.playerId(),me.nickname(),bank,SurvivalService.cleanLook(look),now);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));
         }
     }
     private void requireAvailable(UUID player,UUID target){
@@ -127,15 +205,17 @@ public class BattleService {
     }
     public synchronized Object practice(PlayerPrincipal me,JsonNode look,String difficulty){
         BattleMatch.require(BattleLocomotion.RULES.path("difficulty").has(difficulty),"쉬움·보통·어려움 중 골라 주세요");
+        refuseIfDraining();
         UUID existing=membership.get(me.playerId());if(existing!=null)leave(me.playerId(),existing);
-        if(rooms.size()>=16)throw new ApiProblem(503,"BATTLE_BUSY","경기방이 가득 찼어요. 잠시 후 다시 시도해 주세요");
+        requireRoomCapacity(8);
         long now=System.currentTimeMillis();BattleMatch r=new BattleMatch(now,new Random());
         r.difficulty=difficulty;r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);r.addPracticeBots(now);
-        rooms.put(r.id,r);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);
+        rooms.put(r.id,r);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));
     }
-    public Object mine(UUID player){UUID id=membership.get(player);BattleMatch r=id==null?null:rooms.get(id);return r==null?null:r.view(player,System.currentTimeMillis(),true);}
+    public Object mine(UUID player){UUID id=membership.get(player);BattleMatch r=id==null?null:rooms.get(id);return r==null?null:addressed(r,r.view(player,System.currentTimeMillis(),true));}
     public synchronized void leave(UUID player,UUID expected){
-        if(!membership.remove(player,expected))return;BattleMatch r=rooms.get(expected);if(r!=null)r.leave(player,System.currentTimeMillis());
+        if(!membership.remove(player,expected))return;BattleMatch r=rooms.get(expected);
+        if(r!=null)synchronized(r){freezeResult(r);r.leave(player,System.currentTimeMillis());}
         for(Connection c:new ArrayList<>(connections.values()))if(c.player.equals(player)&&c.room==r){connections.remove(c.socket.getId());outbound.closeConnection(c.socket,1000,"경기에서 나갔어요");}
     }
     public void attach(UUID id,PlayerPrincipal me,WebSocketSession raw){
@@ -145,16 +225,40 @@ public class BattleService {
             if(!outbound.register(socket))throw new IllegalStateException("Battle sender is unavailable");
             r.attach(me.playerId(),raw.getId(),System.currentTimeMillis());
             if(old!=null){Connection previous=connections.remove(old);if(previous!=null)outbound.closeConnection(previous.socket,4009,"다른 창에서 접속했어요");}
-            connections.put(raw.getId(),new Connection(me.playerId(),r,socket));send(socket,BattleMatch.map("t","welcome","room",r.view(me.playerId(),System.currentTimeMillis(),true)));
+            connections.put(raw.getId(),new Connection(me.playerId(),r,socket));send(socket,BattleMatch.map("t","welcome","room",r.view(me.playerId(),System.currentTimeMillis(),true),"chatMessages",r.chatHistory(me.playerId())));
         }
     }
     public void detach(String socket){outbound.forget(socket);Connection c=connections.remove(socket);if(c!=null)c.room.detach(c.player,socket,System.currentTimeMillis());}
-    public void receive(String socket,JsonNode m){
-        Connection c=connections.get(socket);if(c==null)return;long now=System.currentTimeMillis();
+    /** 버린 입력 수 (C-1). 직접 만든 테스트에서는 지표 없이 null */
+    private io.micrometer.core.instrument.Counter inputDropped;
+    /** tick 계측 (A-1): tick.lag/tick.time{game=battle} · room.tick.errors{game=battle} · room.count/players{game=battle}. 직접 만든 테스트에서는 NOOP */
+    private com.ssafy.seoulisland.ops.RealtimeMeters.Tick tickMeter=com.ssafy.seoulisland.ops.RealtimeMeters.Tick.NOOP;
+    private io.micrometer.core.instrument.Counter roomErrors;
+    @Autowired(required=false) void realtimeMeters(com.ssafy.seoulisland.ops.RealtimeMeters meters){
+        inputDropped=meters.battleInputDropped();
+        tickMeter=meters.tick("battle",50,true);roomErrors=meters.roomErrors("battle");
+        meters.rooms("battle",rooms::size,membership::size);
+    }
+    public void receive(String socket,JsonNode m){receive(socket,m,System.currentTimeMillis());}
+    void receive(String socket,JsonNode m,long now){
+        Connection c=connections.get(socket);if(c==null)return;
+        if(!m.path("t").asText().equals("chat")){
+            var verdict=c.budget.take(now);
+            if(verdict!=InputBudget.Verdict.ACCEPT){
+                if(inputDropped!=null)inputDropped.increment();
+                if(verdict==InputBudget.Verdict.CLOSE&&connections.remove(socket,c)){
+                    org.slf4j.LoggerFactory.getLogger(BattleService.class).warn("Battle socket closed for input flood: room={} player={}",c.room.id,c.player);
+                    c.room.detach(c.player,socket,now);outbound.closeConnection(c.socket,1008,"입력이 너무 많아요");
+                }
+                return;
+            }
+        }
         if(m.path("t").asText().equals("leave")){leave(c.player,c.room.id);return;}
+        if(m.path("t").asText().equals("chat")){chat(c,m.path("text").asText(""),now);return;}
+        if(m.path("t").asText().equals("team")){changeTeam(c,m.path("team").asInt());return;}
         synchronized(c.room){try{
             switch(m.path("t").asText()){
-                case "input" -> c.room.input(c.player,m.path("seq").asLong(-1),SurvivalService.num(m,"x"),SurvivalService.num(m,"z"),SurvivalService.num(m,"yaw"),SurvivalService.num(m,"pitch"),m.path("fire").asBoolean(),m.path("sprint").asBoolean(),m.path("crouch").asBoolean(),m.path("aim").asBoolean(),m.path("autoAmmo").asBoolean(),m.path("prone").asBoolean(),m.path("cancelFire").asBoolean(),now);
+                case "input" -> {if(numericInput(m))c.room.input(c.player,m.path("seq").asLong(-1),SurvivalService.num(m,"x"),SurvivalService.num(m,"z"),SurvivalService.num(m,"yaw"),SurvivalService.num(m,"pitch"),m.path("fire").asBoolean(),m.path("sprint").asBoolean(),m.path("crouch").asBoolean(),m.path("aim").asBoolean(),m.path("autoAmmo").asBoolean(),m.path("prone").asBoolean(),m.path("cancelFire").asBoolean(),now);}
                 case "start" -> {BattleMatch.require(c.player.equals(c.room.host),"방장만 시작할 수 있어요");start(c.room,now).whenComplete((ignored,error)->{if(error!=null)startDenied(c);});}
                 case "ready" -> c.room.ready(c.player,m.path("ready").asBoolean());
                 case "action" -> c.room.action(c.player,m.path("kind").asText(),m.path("target").asInt(-1),m.path("token").asText(""),m.path("choice").asText(""),now);
@@ -162,6 +266,32 @@ public class BattleService {
                 default -> {}
             }
         }catch(IllegalArgumentException ex){send(c.socket,BattleMatch.map("t","denied","message",ex.getMessage()));}}
+    }
+    /** 숫자 칸에 문자열 · null(JS 의 NaN 은 null 로 간다) · 객체가 오면 그 입력은 통째로 버린다 (C-5). 빠진 칸은 예전처럼 0 */
+    static boolean numericInput(JsonNode m){
+        for(String key:new String[]{"x","z","yaw","pitch"}){JsonNode v=m.get(key);if(v!=null&&!v.isNumber())return false;}
+        return true;
+    }
+    private synchronized void changeTeam(Connection connection,int team){
+        synchronized(connection.room){try{
+            BattleMatch.require(team==1||team==2,"1팀 또는 2팀을 골라 주세요");
+            if(connection.room.member(connection.player).team!=team){
+                if(!BattleCapacityPolicy.canChangeTeam(rooms.values(),connection.room,connection.player,team))throw busy();
+                if(!BattleCapacityPolicy.canChangeTeam(rooms.values(),connection.room,connection.player,team,envelope()))throw full(true);
+            }
+            connection.room.team(connection.player,team);
+        }catch(IllegalArgumentException|ApiProblem ex){send(connection.socket,BattleMatch.map("t","denied","message",ex.getMessage()));}}
+    }
+    private void chat(Connection sender,String value,long now){
+        BattleMatch.ChatDraft draft;
+        synchronized(sender.room){try{
+            draft=sender.room.beginChat(sender.player,value,now,chatModeration.spamGuard());if(draft==null)return;
+        }catch(IllegalArgumentException ex){send(sender.socket,BattleMatch.map("t","denied","message",ex.getMessage()));return;}}
+        var moderated=chatModeration.moderate(sender.player,sender.player.toString(),draft.name(),"battle:"+sender.room.id,draft.text(),now);
+        if(moderated.refusal()!=null){send(sender.socket,BattleMatch.map("t","muted","message",moderated.refusal()));return;}
+        Map<String,Object> message;List<Connection> recipients;
+        synchronized(sender.room){message=sender.room.finishChat(draft,moderated.text(),now);if(message==null)return;recipients=connections.values().stream().filter(connection->connection.room==sender.room&&sender.room.chatVisible(message,sender.room.member(connection.player))).toList();}
+        Map<String,Object> packet=new LinkedHashMap<>();packet.put("t","chat");packet.putAll(message);for(Connection recipient:recipients)send(recipient.socket,packet);
     }
     CompletableFuture<Void> start(BattleMatch r,long now){
         synchronized(r){
@@ -193,7 +323,7 @@ public class BattleService {
             attempt.committed=true;
             if(!validStart(r,state,attempt)){
                 attempt.cancelled=true;state.abortRequired=true;
-                abort=new AbortAttempt(r.id);state.inFlight=abort;
+                abort=new AbortAttempt(r.id,abortReason(r));state.inFlight=abort;
             }
         }
         // Compensation stays in this worker task so shutdown cannot reject it after a start commits.
@@ -209,13 +339,17 @@ public class BattleService {
     }
     private void submitAbort(BattleMatch r,Lifecycle state){
         if(state.inFlight!=null||!state.abortRequired)return;
-        AbortAttempt attempt=new AbortAttempt(r.id);state.inFlight=attempt;
+        AbortAttempt attempt=new AbortAttempt(r.id,abortReason(r));state.inFlight=attempt;
         try{persistence.execute(()->persistAbort(r,state,attempt));}
         catch(RejectedExecutionException ex){state.inFlight=null;persistenceFailure(r,ex);}
     }
+    /** 중단 기록 때 남길 끝난 이유: 사람이 전부 나간 판은 all_left (D-4), 서버 종료(close) 중이면 server_stop, 아니면 카운트다운 취소 */
+    private String abortReason(BattleMatch r){return allLeft(r)?BattleStore.ALL_LEFT:closing?BattleStore.SERVER_STOP:BattleStore.COUNTDOWN_CANCEL;}
+    /** H3 (D-4): 사람이 전부 나가 끝난 일반 판. 결과 · 경험치 없이 aborted 로만 남긴다 */
+    private static boolean allLeft(BattleMatch r){return !r.practice&&r.phase.equals("finished")&&BattleStore.ALL_LEFT.equals(r.endReason);}
     private void persistAbort(BattleMatch r,Lifecycle state,AbortAttempt attempt){
         try{
-            store.aborted(attempt.id());
+            store.aborted(attempt.id(),attempt.reason());
             synchronized(r){
                 if(state.inFlight!=attempt)return;
                 state.inFlight=null;state.abortRequired=false;
@@ -223,6 +357,21 @@ public class BattleService {
                 if(start!=null)start.completion.complete(null);
             }
         }catch(Exception ex){synchronized(r){if(state.inFlight==attempt)state.inFlight=null;}persistenceFailure(r,ex);}
+    }
+    /** 봇 연습 경기 사람 결과 (스토리 여권 · 5막 판정용). 실패해도 경기 흐름은 막지 않는다 */
+    private void savePractice(BattleMatch r){
+        BattleStore.PracticeResult snapshot=BattleStore.practiceResultOf(r);
+        if(snapshot.rows().isEmpty()||closing)return;
+        try{persistence.execute(()->{try{store.practiceFinished(snapshot);}catch(Exception ex){persistenceFailure(r,ex);}});}
+        catch(java.util.concurrent.RejectedExecutionException ex){persistenceFailure(r,ex);}
+    }
+    /**
+     * D-3 · D-3b: 끝난 판의 결과는 끝난 순간 그대로 고정한다. 끝난 뒤 나가기(H2, left=true) · 30초 만료가
+     * 저장 전에 와도 저장 결과 · 경험치가 바뀌지 않게, leave 와 다음 tick 전에 먼저 스냅샷을 잡는다. 방 잠금 안에서만 부른다.
+     */
+    private void freezeResult(BattleMatch r){if(r.phase.equals("finished")&&rooms.get(r.id)==r)freezeResult(r,lifecycles.computeIfAbsent(r.id,id->new Lifecycle()));}
+    private static void freezeResult(BattleMatch r,Lifecycle state){
+        if(state.result==null&&!r.practice&&r.phase.equals("finished")&&r.adminEnd==null&&!allLeft(r))state.result=BattleStore.resultOf(r);
     }
     private void saveResult(BattleMatch r,Lifecycle state){
         if(state.result==null)state.result=BattleStore.resultOf(r);
@@ -250,36 +399,144 @@ public class BattleService {
     private static void persistenceFailure(BattleMatch r,Exception ex){org.slf4j.LoggerFactory.getLogger(BattleService.class).warn("Battle room {} persistence failed",r.id,ex);}
     private static boolean expiredWaiting(BattleMatch r,long now){return r.phase.equals("waiting")&&now-r.created>600_000;}
     @Scheduled(fixedRate=50, scheduler=com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
-    public void tick(){tickAt(System.currentTimeMillis());}
+    public void tick(){long started=tickMeter.begin();try{tickAt(System.currentTimeMillis());}finally{tickMeter.end(started);}}
     void tickAt(long now){
         if(closing)return;
         for(BattleMatch r:rooms.values())synchronized(r){
+            long tickStarted=System.nanoTime();
             try {
                 Lifecycle state=lifecycles.computeIfAbsent(r.id,id->new Lifecycle());
+                if(state.adminAuditPending)submitAdminAudit(r,state);
                 if(state.abortRequired)submitAbort(r,state);
                 else activateStart(r,state,now);
-                if(state.start==null&&!state.abortRequired&&state.inFlight==null&&!expiredWaiting(r,now)&&r.canStart()&&(r.practice||r.lobbyMode.equals("queue")&&now-r.created>=45_000))start(r,now);
+                if(state.start==null&&!state.abortRequired&&state.inFlight==null&&!expiredWaiting(r,now)&&r.practice&&r.canStart())start(r,now);
+                freezeResult(r,state);
                 String previous=r.phase;r.tick(now);
                 if(!r.practice&&previous.equals("countdown")&&r.phase.equals("waiting")){state.abortRequired=true;submitAbort(r,state);}
-                if(r.phase.equals("finished")&&!recorded.contains(r.id)){if(r.practice)recorded.add(r.id);else saveResult(r,state);}
+                // 연습 경기는 사람 순위가 정해지면(모두 탈락 · 나감 또는 경기 끝) 바로 남긴다 — 탈락 뒤 나가도 기록이 남게
+                if(r.practice&&r.adminEnd==null&&!recorded.contains(r.id)&&(r.phase.equals("finished")||r.phase.equals("playing")&&r.players.values().stream().noneMatch(p->!p.bot&&p.alive&&!p.left))){recorded.add(r.id);savePractice(r);}
+                // D-4: 사람이 전부 나간 판은 saveResult 대신 aborted · all_left (persistence 스레드, 한 번만)
+                if(allLeft(r)&&r.adminEnd==null&&!state.allLeftRequested){state.allLeftRequested=true;state.abortRequired=true;submitAbort(r,state);}
+                // H4: 관리자가 끝낸 판은 결과 · 경험치를 저장하지 않는다 (finishedSnapshot 0번)
+                if(r.phase.equals("finished")&&r.adminEnd==null&&!allLeft(r)&&!recorded.contains(r.id))saveResult(r,state);
                 if(now-r.lastBroadcast>=100){
                     // Keep the 100ms phase: 50ms scheduler jitter must not turn every 99ms gap
                     // into a 150ms send. After a stall send one current state, never a burst.
                     r.lastBroadcast+=(now-r.lastBroadcast)/100*100;
-                    for(Connection c:connections.values())if(c.room==r)send(c.socket,BattleMatch.map("t","state","room",r.view(c.player,now,false),"resultSaved",!r.practice&&recorded.contains(r.id)));
+                    for(Connection c:connections.values())if(c.room==r)send(c.socket,BattleMatch.map("t","state","room",r.view(c.player,now,false),"resultSaved",resultSaved(r)));
                 }
                 membership.entrySet().removeIf(e->e.getValue().equals(r.id)&&(!r.players.containsKey(e.getKey())||r.players.get(e.getKey()).left));
-                if(r.players.isEmpty()||(r.practice&&r.players.values().stream().noneMatch(p->!p.bot&&!p.left))||(r.phase.equals("finished")&&recorded.contains(r.id)&&now-r.finishedAt>60_000)||expiredWaiting(r,now)){
+                // A-3 6단계: 강제 종료 기록이 저장되면 60초 기다리지 않고 바로 정리
+                boolean adminSettled=r.adminEnd!=null&&state.adminAuditSaved.isDone();
+                if(r.players.isEmpty()||(r.practice&&r.players.values().stream().noneMatch(p->!p.bot&&!p.left))||(r.phase.equals("finished")&&recorded.contains(r.id)&&now-r.finishedAt>60_000)||adminSettled||(allLeft(r)&&state.allLeftRequested)||expiredWaiting(r,now)){
                     if(state.start!=null){state.start.cancelled=true;if(state.start.committed){state.abortRequired=true;submitAbort(r,state);}}
-                    if(state.start!=null||state.inFlight!=null||state.abortRequired||r.phase.equals("finished")&&!recorded.contains(r.id))continue;
+                    if(state.start!=null||state.inFlight!=null||state.abortRequired||r.phase.equals("finished")&&!recorded.contains(r.id)&&!allLeft(r))continue;
+                    if(r.adminEnd!=null&&!adminSettled)continue;
                     rooms.remove(r.id);recorded.remove(r.id);for(UUID p:r.players.keySet())membership.remove(p,r.id);
                     lifecycles.remove(r.id,state);
                     for(Connection c:new ArrayList<>(connections.values()))if(c.room==r){connections.remove(c.socket.getId());outbound.closeConnection(c.socket,1000,"경기방이 종료됐어요");}
                 }
             } catch(Exception ex) {
                 // A failed result transaction remains pending and is retried without awarding currency.
+                if(roomErrors!=null)roomErrors.increment();
                 org.slf4j.LoggerFactory.getLogger(BattleService.class).warn("Battle room {} persistence/tick failed",r.id,ex);
+            } finally {
+                r.tickMeasured(System.nanoTime()-tickStarted,now);
             }
+        }
+    }
+    // ---- 관리자 (5번 추가할 일 1장): 목록 · 상세 · 강제 종료. DB 는 부르지 않는다 (강제 종료 기록은 persistence 스레드) ----
+
+    /** 강제 종료 소켓 닫힘 문구 (1000 = 프론트 RoomSocket.ROOM_CLOSE_FINAL, 다시 붙지 않음) */
+    public static final String ADMIN_END_CLOSE="운영자가 경기를 종료했어요";
+    public static final int ADMIN_REASON_MAX=200;
+    /** 강제 종료 결과. auditSaved = 감사 로그 · 경기 행 저장이 3초 안에 끝났는지 (아니면 계속 재시도) */
+    public record AdminEndResult(boolean ended,boolean alreadyEnded,String phaseBefore,UUID auditId,boolean auditSaved) {
+        public Map<String,Object> view(){return BattleMatch.map("ended",ended,"alreadyEnded",alreadyEnded,"phaseBefore",phaseBefore,"auditId",auditId,"auditSaved",auditSaved);}
+    }
+    /** 강제 종료 사유: 앞뒤 공백을 뺀 뒤 2~200자(코드포인트) · 제어 문자 없음. 아니면 400 ADMIN_REASON_REQUIRED */
+    public static String requireAdminReason(String raw){
+        String reason=raw==null?"":raw.strip();int n=reason.codePointCount(0,reason.length());
+        if(n<2||n>ADMIN_REASON_MAX||reason.codePoints().anyMatch(Character::isISOControl))
+            throw new ApiProblem(400,"ADMIN_REASON_REQUIRED","강제 종료 사유를 2~200자로 적어 주세요");
+        return reason;
+    }
+    /** 이 프로세스 색 (blue · green · 없으면 "") */
+    public String adminNode(){return drain==null?"":drain.color();}
+    private boolean resultSaved(BattleMatch r){return !r.practice&&r.adminEnd==null&&recorded.contains(r.id);}
+    /** 진행 중 방 목록 (만든 순). 방마다 잠깐 잠그고 복사만 */
+    public List<Map<String,Object>> adminList(long now){
+        List<BattleMatch> list=new ArrayList<>(rooms.values());list.sort(Comparator.comparingLong(r->r.created));
+        List<Map<String,Object>> out=new ArrayList<>(list.size());String node=adminNode();
+        for(BattleMatch r:list)synchronized(r){if(rooms.get(r.id)==r)out.add(r.adminSummary(now,node,resultSaved(r)));}
+        return out;
+    }
+    /** 방 하나 상세. 없으면 404 BATTLE_ROOM_NOT_FOUND */
+    public Map<String,Object> adminDetail(UUID id,long now){
+        BattleMatch r=room(id);
+        synchronized(r){if(rooms.get(id)!=r)throw new ApiProblem(404,"BATTLE_ROOM_NOT_FOUND","경기방이 없어요");return r.adminDetail(now,adminNode(),resultSaved(r));}
+    }
+    /**
+     * 강제 종료 (A-3). 방 잠금(tick 과 같은 잠금) 안에서 한 번만 정한다: 이미 강제 종료 → 처음 결과 그대로 (alreadyEnded),
+     * 자연 종료가 먼저 → 409. 보상 없음 (tickAt 이 adminEnd 면 saveResult · savePractice 를 건너뜀).
+     * 관리자 id · 사유 · IP · 요청 id 는 main 이 세션 · 요청에서 채운 값이다.
+     */
+    public AdminEndResult adminEnd(UUID id,UUID admin,String reason,String ip,String requestId,long now){
+        String cleaned=requireAdminReason(reason);
+        if(admin==null)throw new ApiProblem(400,"INVALID_REQUEST","관리자 정보가 없어요");
+        BattleMatch r=room(id);CompletableFuture<Void> saved;AdminEndResult result;
+        synchronized(r){
+            if(rooms.get(id)!=r)throw new ApiProblem(404,"BATTLE_ROOM_NOT_FOUND","경기방이 없어요");
+            Lifecycle state=lifecycles.computeIfAbsent(r.id,k->new Lifecycle());saved=state.adminAuditSaved;
+            if(r.adminEnd!=null)result=new AdminEndResult(true,true,r.adminEnd.phaseBefore(),r.adminEnd.auditId(),false);
+            else{
+                if(r.phase.equals("finished"))throw new ApiProblem(409,"BATTLE_ALREADY_FINISHED","이미 끝난 경기예요. 결과는 그대로 둡니다");
+                String before=r.phase;UUID auditId=UUID.randomUUID();Map<String,Object> payload=adminPayload(r,before);
+                r.adminEnd=new BattleMatch.AdminEnd(admin,cleaned,now,before,auditId);r.endReason="admin";r.phase="finished";r.finishedAt=now;
+                for(BattleMatch.Fighter p:r.players.values())BattleMatch.stop(p);
+                r.clearBullets();r.rosterVersion++;
+                // 시작 저장 중이면 기존 장치(validStart 가 canStart()==false 를 보고 취소 · aborted)에 맡긴다
+                if(state.start!=null){state.start.cancelled=true;if(state.start.committed)state.abortRequired=true;}
+                state.adminAudit=new BattleStore.AdminEndRecord(r.id,admin,cleaned,clip(ip),clip(requestId),payload,auditId,!r.practice);
+                state.adminAuditPending=true;submitAdminAudit(r,state);
+                closeForAdmin(r,now);
+                result=new AdminEndResult(true,false,before,auditId,false);
+            }
+        }
+        boolean ok;
+        try{saved.get(3,TimeUnit.SECONDS);ok=true;}
+        catch(InterruptedException ex){Thread.currentThread().interrupt();ok=false;}
+        catch(Exception ex){ok=false;}
+        return new AdminEndResult(result.ended(),result.alreadyEnded(),result.phaseBefore(),result.auditId(),ok);
+    }
+    private static String clip(String value){return value==null||value.isBlank()?null:value.length()>64?value.substring(0,64):value;}
+    private static Map<String,Object> adminPayload(BattleMatch r,String phaseBefore){
+        int humans=0,bots=0;List<UUID> players=new ArrayList<>();
+        for(BattleMatch.Fighter p:r.players.values())if(p.bot)bots++;else{humans++;players.add(p.id);}
+        return BattleMatch.map("phaseBefore",phaseBefore,"practice",r.practice,"gameMode",r.gameMode,"humans",humans,"bots",bots,"elapsedSec",r.elapsed,"players",players);
+    }
+    /** 방 잠금 안: 마지막 state (aborted · admin · 저장 안 됨) 를 보낸 뒤 1000 으로 닫고 membership 을 지운다 (바로 다시 매칭 가능) */
+    private void closeForAdmin(BattleMatch r,long now){
+        for(Connection c:new ArrayList<>(connections.values()))if(c.room==r){
+            try{send(c.socket,BattleMatch.map("t","state","room",r.view(c.player,now,false),"resultSaved",false,"aborted",true,"endReason","admin"));}
+            catch(RuntimeException ignored){/* 마지막 화면은 못 보내도 닫기는 한다 */}
+            connections.remove(c.socket.getId(),c);outbound.closeAfterSent(c.socket,1000,ADMIN_END_CLOSE);
+        }
+        membership.entrySet().removeIf(e->e.getValue().equals(r.id));
+    }
+    private void submitAdminAudit(BattleMatch r,Lifecycle state){
+        if(!state.adminAuditPending||state.adminAuditInFlight||state.adminAudit==null)return;
+        BattleStore.AdminEndRecord record=state.adminAudit;state.adminAuditPending=false;state.adminAuditInFlight=true;
+        try{persistence.execute(()->persistAdminAudit(r,state,record));}
+        catch(RejectedExecutionException ex){state.adminAuditInFlight=false;state.adminAuditPending=true;persistenceFailure(r,ex);}
+    }
+    private void persistAdminAudit(BattleMatch r,Lifecycle state,BattleStore.AdminEndRecord record){
+        try{
+            store.adminEnded(record);
+            synchronized(r){state.adminAuditInFlight=false;if(rooms.get(r.id)==r)recorded.add(r.id);state.adminAuditSaved.complete(null);}
+        }catch(Exception ex){
+            synchronized(r){state.adminAuditInFlight=false;state.adminAuditPending=true;}
+            persistenceFailure(r,ex);
         }
     }
     private void send(WebSocketSession socket,Object value){

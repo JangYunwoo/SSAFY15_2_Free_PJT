@@ -1,0 +1,47 @@
+[
+  {"id": "jinuk.greet.1", "topic": "greet", "replies": [
+    {"text": "안녕하세요. 오늘 컨디션 좋아 보이네요, 좋습니다.", "emotion": "happy"},
+    {"text": "어, 왔어요? 반가워요, 말씀하세요.", "emotion": "happy"},
+    {"text": "안녕하세요. 마침 운동 루틴 한 세트 끝낸 참이에요.", "emotion": "happy"},
+    {"text": "좋은 아침입니다. 달리는 중인데 잠깐은 괜찮아요.", "emotion": "happy", "when": {"slot": ["workout"]}},
+    {"text": "안녕하세요. 셰이크 마시면서 출근하는 길이에요.", "emotion": "happy", "when": {"slot": ["commute"]}},
+    {"text": "안녕하세요. 코드 짜던 중인데 잠깐 쉬어도 됩니다.", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "안녕하세요. 헬스장 가는 길이에요, 오늘은 하체 날입니다.", "emotion": "happy", "when": {"slot": ["gym"]}},
+    {"text": "안녕하세요. 늦은 시간인데 아직 안 잤어요?", "emotion": "neutral", "when": {"slot": ["night"]}},
+    {"text": "으음, 자다 깼어요. 무슨 일 있어요?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 뵙네요. 하진욱입니다, 이름이 어떻게 돼요?", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "{name} 씨, 또 왔네요. 반갑습니다.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name} 씨! 오늘 하루는 어땠어요?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 씨, 기다렸어요. 오늘은 제가 먼저 응원할 차례입니다.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔어요? 지난번에 말한 그 일, 어떻게 됐는지 궁금했어요.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어요? 그날만큼은 루틴 다 빼고 쉬었길 바라요.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔어요? 시험은 어땠어요, 준비한 만큼 나왔길 바랐어요.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "안녕하세요. 면접은 어떻게 됐어요?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아요? 회복도 훈련이니까 무리하지 마요.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 끝났어요? 새 집 동선은 마음에 들어요?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식, 아직도 생각나요. 진짜 잘했습니다.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "jinuk.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만이에요. 그동안 어떻게 지냈는지 다 얘기해 줘요.", "emotion": "happy"},
+    {"text": "와, 진짜 오랜만입니다. 그사이 저 데드리프트 기록 올렸어요.", "emotion": "happy"},
+    {"text": "오랜만이에요. 지난번 얘기, 잘 풀렸어요?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "{name} 씨, 안 보여서 궁금했어요. 아픈 데는 없죠?", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "jinuk.bye.1", "topic": "bye", "replies": [
+    {"text": "네, 조심히 가요. 또 봐요.", "emotion": "happy"},
+    {"text": "오늘 얘기 좋았습니다. 다음에 또 봐요.", "emotion": "happy"},
+    {"text": "가요? 내일 새벽엔 강남역 사거리를 달리고 있을 테니 지나가면 인사해요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자요. 저도 내일 할 일만 적고 잘게요.", "emotion": "happy"},
+    {"text": "푹 자요. 잠도 루틴이라 일정하게 자는 게 제일 중요합니다.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "섬에 처음 왔어요? 환영합니다, 코엑스 앞은 꼭 걸어 봐요.", "emotion": "happy"},
+    {"text": "어서 와요. 처음엔 작게 시작하면 되니까 모르는 건 물어봐요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.call_me.1", "kind": "reply", "topic": "call_me", "says": ["진욱 씨", "진욱 형"], "keys": ["진욱씨", "진욱아", "진욱형", "진욱오빠"], "polish": "allow", "replies": [
+    {"text": "네, 불렀어요? 말씀하세요.", "emotion": "happy"},
+    {"text": "여기 있습니다. 무슨 일이에요?", "emotion": "happy"}
+  ]}
+]

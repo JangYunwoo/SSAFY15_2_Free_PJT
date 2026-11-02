@@ -212,11 +212,11 @@ class NpcRequestsTest {
         assertThat(((Map<?, ?>) s.status(close, "kart").get("request")).get("state")).isEqualTo("gift");
         RequestReply gift = s.request(close, "kart");
         assertThat(gift.state()).isEqualTo("gift");
-        assertThat(gift.gift()).isEqualTo("chair_wood");
-        assertThat(gift.label()).isEqualTo("🎁 나무 의자");
+        assertThat(gift.gift()).isEqualTo("oak_barrel");
+        assertThat(gift.label()).isEqualTo("🎁 오크통");
         assertThat(gift.speech()).contains("놀러 와");
         assertThat(s.request(close, "kart").state()).as("선물은 한 번 → 다음은 부탁").isEqualTo("asked");
-        assertThat(store(s).gifts).containsEntry(close.playerId() + ":kart", "chair_wood");
+        assertThat(store(s).gifts).containsEntry(close.playerId() + ":kart", "oak_barrel");
     }
 
     @Test
@@ -259,7 +259,7 @@ class NpcRequestsTest {
         Map<String, JsonNode> items = new java.util.HashMap<>();
         custom.path("items").forEach(i -> items.put(i.path("id").asString(), i));
 
-        assertThat(NpcRequests.DATA.people().keySet()).containsExactlyInAnyOrderElementsOf(NpcNotes.NPCS).hasSize(16);
+        assertThat(NpcRequests.DATA.people().keySet()).containsExactlyInAnyOrderElementsOf(NpcNotes.NPCS).hasSize(22); // 기존 16명 + 6인방
         assertThat(cropItems).containsAll(NpcRequests.ITEMS.keySet());
         List<String> bad = new ArrayList<>();
         NpcRequests.DATA.people().forEach((code, p) -> {

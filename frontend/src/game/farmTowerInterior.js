@@ -1,6 +1,6 @@
 // ============================================================
 //  🌱 농장 빌딩 한 층 = 하늘이 트인 야외 테라스 (다른 건물 안과 같은 따라가기 카메라 · C 테라스 전체 보기)
-//  - 배치: farmTowerLayout.js — 텃밭 16개(4 × 4, 각 최대 12칸) · 흙길 · 북쪽 엘리베이터 건물
+//  - 배치: farmTowerLayout.js — 텃밭 16개(4 × 4, 각 최대 16칸) · 흙길 · 북쪽 엘리베이터 건물
 //  - 1층: 잔디 마당이 섬까지 이어지고 남쪽 출입문으로 나감 · 2층부터: 난간 너머로 아래 바다 · 섬이 보임 (나가려면 엘리베이터로 1층)
 //  - 남의 텃밭은 이름표와 작물 모형만 (E 없음) · 내 텃밭 칸 앞 E → FarmField.interact (engine.interactInside)
 //  - 데이터: 들어올 때 서버 /me/farm-lots?floor=N (setLots) · 내 텃밭이 바뀌면 FarmField 데이터로 다시 그림 (syncMine)
@@ -106,8 +106,9 @@ export class FarmTowerInterior extends Interior {
       });
       this.plates.set(site.index, { meshes, text: null });
     }
-    // 흙길 갈림길 가로등 (밭 사이 세로 길 x = ±8 과 가로 길이 만나는 곳)
-    for (const [x, z] of [[-8, -4.9], [8, -4.9], [-8, 6.9], [8, 6.9]]) {
+    // 흙길 갈림길 가로등 (밭 사이 세로 길 x = ±8 과 1 · 2줄, 3 · 4줄 사이 가로 길이 만나는 곳)
+    const crossZ = [(LOT_SITES[0].z + LOT_SITES[4].z) / 2, (LOT_SITES[8].z + LOT_SITES[12].z) / 2];
+    for (const [x, z] of crossZ.flatMap((z) => [[-8, z], [8, z]])) {
       box(0.12, 2.6, 0.12, '#4a4f55', x, 1.3, z, S);
       const l = new THREE.Mesh(G.lamp, toonMat('#ffe08a')); l.position.set(x, 2.7, z); S.add(l);
       this.rect(x - 0.1, x + 0.1, z - 0.1, z + 0.1);
@@ -203,7 +204,7 @@ export class FarmTowerInterior extends Interior {
   // C 테라스 전체 보기: 남쪽 위에서 텃밭 16개가 다 보이게 (세로 화면은 더 물러남)
   cameraPose() {
     const fit = Math.max(1, 1.6 / Math.max(this.camera.aspect, 0.35));
-    return { position: [0, 30 * fit, 33 * fit], target: [0, 0, -1] };
+    return { position: [0, 34 * fit, 38 * fit], target: [0, 0, -1] };
   }
 
   // ---------- 텃밭 ----------

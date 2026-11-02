@@ -1,7 +1,7 @@
 // ============================================================
 //  도봉운전면허시험장 장내기능시험 코스 마당: 시험장 부지(14×10칸) 서쪽·남쪽 빈 잔디를 넓혀 한 바퀴 이어진 시험 코스로
 //  - 칸: 도로를 깐 뒤 빈 잔디 → 랜드마크 구역 잔디 (나무·길가 소품이 안 들어옴) · 입구 칸은 큰 도로까지 이어 줌
-//  - 코스(COURSE): 반시계로 한 방향 · 출발 → 경사로 → 신호 교차로 → 직각주차 → S자 → 가속 → 종료
+//  - 코스(COURSE): 반시계로 한 방향 · 출발 → 일시정지 → 신호 교차로 → 직각주차 → S자 → 가속 → 종료
 //    가운데 선 점(촘촘히) + 구간 자리 · 코스 위는 차도 속도 (licenseYardScene.js 가 map.surfaceAt 을 감쌈)
 //  - 게임 차 0.75 × 1.3칸 · 회전 반경 천천히 약 1.2칸, 보통 속도 약 2칸 → 도로 폭 2.2칸 (S자 1.9) · 모서리 반경 1.5~3칸
 //  - 모양: licenseYardScene.js
@@ -13,13 +13,15 @@ const ROAD_CLEAR = 1;
 
 // ---------- 코스 ----------
 export const ROAD_W = 2.2, S_W = 1.9;
-// 경사로: 동쪽 직선 (북쪽으로 오름) · 오르막 · 꼭대기 · 내리막 길이 (칸) · 높이
-export const SLOPE = Object.freeze({ x: 47.5, z0: -100.5, up: 2.5, top: 1.5, down: 2.5, h: 0.35 });
+// 일시정지: 동쪽 직선 (평지 · 북쪽으로 달림) 정지선 · "일시정지" 표지판 (1102: 경사로 정지가 어려워 평지 정지로)
+export const STOP_SIGN = Object.freeze({ x: 47.5, z: -103.75 });
 // 신호 교차로 (코스가 북쪽에서 서쪽으로 좌회전 · 동쪽 팔 = 입구 → 큰 도로)
 export const CROSS = Object.freeze({ x: 47.5, z: -112.5, entryX: 53.2 });
 // 직각주차 T자 칸: 북쪽으로 가는 길(x 44) 서쪽 · 칸 폭 1.5 · 깊이 2.3
 export const PARKING = Object.freeze({ roadX: 44, x0: 40.6, x1: 42.9, zs: [-116.2, -117.8, -119.4], w: 1.5 });
 export const LINES = Object.freeze({ start: { x: 47.5, z: -99 }, finish: { x: 43.4, z: -94.5 }, accel: [36, 42] });
+// 종료 앞 속도 제한 구간 (LINES.accel 사이 · 표지판 숫자 · 면허 시험 판정 licenseTest.js)
+export const SPEED_LIMIT_KMH = 20;
 
 // 가운데 선 그리기: 시작점 · 진행 방향에서 직선(L) · 굽이(A: 반지름, 각도 + 왼쪽) · S자(S: 길이, 좌우 폭)를 차례로
 //  섬 좌표는 북쪽이 -z → 왼쪽으로 꺾기 = 화면에서 반시계
@@ -74,16 +76,6 @@ export function onCourse(x, z, clearance = 0) {
   const { d, w } = courseNearest(x, z);
   return d <= w / 2 + 0.05 + clearance;
 }
-// 경사로 높이 (북쪽으로 오르막 → 꼭대기 → 내리막) · 경사로 밖은 null
-const smooth = (t) => t * t * (3 - 2 * t);
-export function slopeHeight(x, z) {
-  const S = SLOPE, half = ROAD_W / 2 + 0.3;
-  if (Math.abs(x - S.x) > half) return null;
-  const d = S.z0 - z, L = S.up + S.top + S.down;
-  if (d <= 0 || d >= L) return null;
-  return S.h * (d < S.up ? smooth(d / S.up) : d < S.up + S.top ? 1 : smooth((L - d) / S.down));
-}
-export const SLOPE_STOP_Z = SLOPE.z0 - SLOPE.up - SLOPE.top / 2; // 꼭대기 정지선
 
 export function paintLicenseYard(map) {
   const out = new Uint8Array(NX * NZ);

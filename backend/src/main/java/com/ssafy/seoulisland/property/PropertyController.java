@@ -23,14 +23,20 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * POST /api/v1/property-parcels/{parcelId}/purchase  Idempotency-Key, 본문 없음 → 201
  * POST /api/v1/furniture/{itemId}/purchase         Idempotency-Key, 본문 없음 → 201
  * GET  /api/v1/me/properties                       내 부동산 (판매 견적 · 차단 사유 = 대출 담보)
+ * GET  /api/v1/property-market/summary             지역별 매물 수 · 남은 수 · 최저/최고가 · 최근 7일 거래 수 (읽기 전용 · 캐시 60초 · 파라미터 없음)
  * GET  /api/v1/me/property-transfers               내 부동산 소유권 이력 (분양 · 시스템 매입)
  * POST /api/v1/me/properties/{propertyId}/claim-income  Idempotency-Key, 본문 없음 → 200 (보유 수익이 없어 늘 0 · 옛 화면 호환)
  * POST /api/v1/me/properties/{propertyId}/sell          Idempotency-Key, 본문 없음 → 200
+ *                                                  409 PROPERTY_RESALE_COOLDOWN {availableAt} (app.property.resale-cooldown-minutes > 0 일 때만)
  * GET  /api/v1/me/space-presence                   들어가 있는 공간 → 200 | 204
  * POST /api/v1/spaces/{spaceId}/enter              { returnPosition: {x,z,ry} }
  * POST /api/v1/spaces/{spaceId}/exit               → { returnPosition }
  * GET  /api/v1/spaces/{spaceId}/placements
  * PUT  /api/v1/spaces/{spaceId}/placements         { layoutVersion, items: [{itemId,x,z,rot}] }
+ * PUT  /api/v1/me/spaces/{spaceId}/wallpaper       Idempotency-Key, { color: '#rrggbb' | null } → 200 { spaceId, wallpaper, price, coinBalance }
+ * PUT  /api/v1/me/spaces/{spaceId}/floor           Idempotency-Key, { color: '#rrggbb' | null } → 200 { spaceId, floor, price, coinBalance }
+ *                                                  논현 홈데코 벽지 · 바닥 (shared/home-decor.json price) · 같은 색 · null(기본) 은 무료
+ *                                                  400 INVALID_WALLPAPER | INVALID_FLOOR · 404 SPACE_NOT_FOUND · 422 INSUFFICIENT_COIN
  * </pre>
  *
  * 구매 요청은 가격·소유자를 받지 않는다. 본문이 오면 400 이다.
@@ -42,18 +48,22 @@ public class PropertyController {
     private final PropertyEconomyService economy;
     private final PropertyDevelopment development;
     private final PropertyVisits visits;
-    public PropertyController(PropertyService properties, PropertyEconomyService economy, PropertyDevelopment development, PropertyVisits visits) {
-        this.properties = properties; this.economy = economy; this.development = development; this.visits = visits;
+    private final HomeDecorService decor;
+    private final PropertyMarketSummary market;
+    public PropertyController(PropertyService properties, PropertyEconomyService economy, PropertyDevelopment development, PropertyVisits visits, HomeDecorService decor,
+            PropertyMarketSummary market) {
+        this.properties = properties; this.economy = economy; this.development = development; this.visits = visits; this.decor = decor; this.market = market;
     }
     private UUID account(Authentication auth) { return ((com.ssafy.seoulisland.identity.auth.PlayerPrincipal) auth.getPrincipal()).accountId(); }
 
     record Enter(@NotNull Map<String, Object> returnPosition) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
-    record Item(@NotNull String itemId, @NotNull Double x, @NotNull Double z, @NotNull Integer rot) {
+    /** floor: 2층집의 층 (0 = 1층 · 1 = 2층, 안 보내면 1층) */
+    record Item(@NotNull String itemId, @NotNull Double x, @NotNull Double z, @NotNull Integer rot, Integer floor) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
-    record Layout(@NotNull Long layoutVersion, @NotNull @Size(max = PropertyService.MAX_PLACEMENTS, message = "가구는 40개까지 놓을 수 있어요") List<@Valid @NotNull Item> items) {
+    record Layout(@NotNull Long layoutVersion, @NotNull @Size(max = PropertyService.MAX_PLACEMENTS, message = "가구를 너무 많이 놓았어요") List<@Valid @NotNull Item> items) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
 
@@ -62,6 +72,10 @@ public class PropertyController {
     }
     record Visit(@NotNull @Size(max=32) String code) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key,Object value) { throw new IllegalArgumentException("알 수 없는 필드: "+key); }
+    }
+    /** color: '#rrggbb' (소문자) · null 이면 기본으로 */
+    record Paint(@Size(max = 7) String color) {
+        @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
     @GetMapping("/property-building-templates") Object templates() { return Map.of("items",development.templates()); }
     @PostMapping("/me/properties/{propertyId}/build")
@@ -91,6 +105,10 @@ public class PropertyController {
         var r = economy.claim(account(auth), propertyId, key);
         return ResponseEntity.status(r.status()).body(r.body());
     }
+
+    /** 지역별 시장 요약. 요청 값은 받지 않는다 (쿼리 파라미터를 보내도 같은 고정 쿼리 · 같은 캐시). */
+    @GetMapping("/property-market/summary")
+    Map<String, Object> marketSummary() { return market.summary(); }
 
     @PostMapping("/me/properties/{propertyId}/sell")
     ResponseEntity<?> sell(Authentication auth, @PathVariable UUID propertyId, @RequestHeader("Idempotency-Key") String key,
@@ -138,7 +156,19 @@ public class PropertyController {
 
     @PutMapping("/spaces/{spaceId}/placements")
     Object save(Authentication auth, @PathVariable UUID spaceId, @Valid @RequestBody Layout body) {
-        var items = body.items().stream().map(i -> new PropertyService.Placement(i.itemId(), i.x(), i.z(), i.rot())).toList();
+        var items = body.items().stream().map(i -> new PropertyService.Placement(i.itemId(), i.x(), i.z(), i.rot(), i.floor() == null ? 0 : i.floor())).toList();
         return properties.saveLayout(account(auth), spaceId, body.layoutVersion(), items);
+    }
+
+    @PutMapping("/me/spaces/{spaceId}/wallpaper")
+    ResponseEntity<?> wallpaper(Authentication auth, @PathVariable UUID spaceId, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Paint body) {
+        var r = decor.paint(account(auth), spaceId, HomeDecorService.Part.WALLPAPER, body.color(), key);
+        return ResponseEntity.status(r.status()).body(r.body());
+    }
+
+    @PutMapping("/me/spaces/{spaceId}/floor")
+    ResponseEntity<?> floor(Authentication auth, @PathVariable UUID spaceId, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Paint body) {
+        var r = decor.paint(account(auth), spaceId, HomeDecorService.Part.FLOOR, body.color(), key);
+        return ResponseEntity.status(r.status()).body(r.body());
     }
 }

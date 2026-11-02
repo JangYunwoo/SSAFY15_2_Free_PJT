@@ -22,6 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
  * F1 그랑프리 (/f1/, F1 레포 그대로) 의 회원 진행: 시즌 상태 · 최고 랩.
  * 경기는 브라우저에서 돌아 서버가 시간을 확인할 수 없으므로 리그 기록 · 랭킹 · RP 에는 쓰지 않고,
  * 저장만 맡되 모양 · 크기 · 범위는 서버가 정한 것만 받는다.
+ * 시즌 JSON 은 화면 표시용이다. 포인트 · 시즌 · 보상은 서버 인정 결과({@link F1RaceResultService}, f1_race_results) 만 쓴다.
  */
 @Service
 public class F1GrandPrixService {

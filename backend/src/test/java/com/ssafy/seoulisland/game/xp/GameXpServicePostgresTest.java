@@ -74,7 +74,7 @@ class GameXpServicePostgresTest {
 
     @Test
     void 같은_판은_한_번만_쌓인다() {
-        Award a = award("fruit", Outcome.COMPLETE, 15, 120, 40.0);
+        Award a = award("fruit", Outcome.COMPLETE, 15, 120, 120.0);
         assertThat(grant(a).gained()).isEqualTo(15);
         XpChange again = grant(a);
         assertThat(again.duplicate()).isTrue();
@@ -84,6 +84,8 @@ class GameXpServicePostgresTest {
         assertThat(p.xp()).isEqualTo(15);
         assertThat(p.plays()).isEqualTo(1);
         assertThat(p.best()).isEqualTo(120);
+        assertThat(p.lastGrant().xp()).isEqualTo(15); // 결과 화면 "이번에 얻은 경험치" 근거
+        assertThat(p.lastGrant().outcome()).isEqualTo("COMPLETE");
     }
 
     @Test
@@ -96,13 +98,13 @@ class GameXpServicePostgresTest {
         assertThat(streak.gained()).isZero();
         assertThat(streak.reason()).isEqualTo("repeat_loss");
         // 이기거나 끝까지 한 판은 그대로
-        assertThat(grant(award("bug", Outcome.COMPLETE, 12, 50, 30.0)).gained()).isEqualTo(12);
+        assertThat(grant(award("bug", Outcome.COMPLETE, 12, 50, 90.0)).gained()).isEqualTo(12);
         assertThat(service.progress(me, "bug").plays()).isEqualTo(6);
     }
 
     @Test
     void 레벨이_오르면_칭호_단계와_함께_이벤트가_나간다() {
-        XpChange first = grant(award("homerun", Outcome.WIN, 400, 900, 60.0));
+        XpChange first = grant(award("homerun", Outcome.WIN, 400, 900, null));
         assertThat(first.levelBefore()).isEqualTo(1);
         assertThat(first.level()).isEqualTo(10);
         assertThat(first.tier()).isEqualTo("SILVER");
@@ -119,5 +121,45 @@ class GameXpServicePostgresTest {
             assertThat(g.gameId()).isEqualTo("homerun");
             assertThat(g.level()).isEqualTo(10);
         });
+    }
+
+    @Test
+    void 짧은_판은_시간당_상한까지만() {
+        XpChange quick = grant(award("fruit", Outcome.COMPLETE, 20, 300, 30.0));
+        assertThat(quick.gained()).isEqualTo(GameXpService.timeCap(30.0));
+        assertThat(quick.reason()).isEqualTo("time_cap");
+        XpChange slow = grant(award("fruit", Outcome.COMPLETE, 20, 300, 300.0));
+        assertThat(slow.gained()).isEqualTo(20);
+        assertThat(slow.reason()).isNull();
+    }
+
+    @Test
+    void 레벨은_50에서_멈추고_경험치는_남는다() {
+        XpChange big = grant(award("stairs", Outcome.COMPLETE, 9000, 10, null));
+        assertThat(big.level()).isEqualTo(50);
+        assertThat(big.tier()).isEqualTo("DIAMOND");
+        var p = service.progress(me, "stairs");
+        assertThat(p.xp()).isEqualTo(9000);
+        assertThat(p.nextLevelXp()).isNull();
+        assertThat(p.nextMilestone()).isNull();
+    }
+
+    @Test
+    void 기능_플래그를_끄면_새_지급만_멈추고_쌓인_경험치는_그대로() {
+        assertThat(grant(award("garden", Outcome.COMPLETE, 10, 50, 120.0)).gained()).isEqualTo(10);
+        try {
+            service.flags(true, java.util.Set.of("garden"));
+            XpChange off = grant(award("garden", Outcome.COMPLETE, 10, 50, 120.0));
+            assertThat(off.gained()).isZero();
+            assertThat(off.reason()).isEqualTo("disabled");
+            assertThat(off.xp()).isEqualTo(10);
+            assertThat(grant(award("feed", Outcome.COMPLETE, 7, 50, 120.0)).gained()).isEqualTo(7); // 다른 게임은 그대로
+            service.flags(false, java.util.Set.of());
+            assertThat(grant(award("feed", Outcome.COMPLETE, 7, 50, 120.0)).reason()).isEqualTo("disabled");
+        } finally {
+            service.flags(true, java.util.Set.of());
+        }
+        assertThat(service.progress(me, "garden").xp()).isEqualTo(10);
+        assertThat(service.progress(me, "garden").plays()).isEqualTo(1);
     }
 }

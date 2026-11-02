@@ -25,6 +25,19 @@ const KEYS = [
 ].map(([h, ...v]) => ({ h, hor: new THREE.Color(v[0]), hs: new THREE.Color(v[1]), hg: new THREE.Color(v[2]), hi: v[3], lc: new THREE.Color(v[4]), li: v[5], ac: new THREE.Color(v[6]), ai: v[7], dusk: v[8], night: v[9] }));
 
 const SUNRISE = 6, SUNSET = 19;
+// 해 방향은 섬 시각 SUN_STEP_MIN 분마다 한 번씩만 바꿈 (노을 섞임도 SUN_MIX_STEPS 단계로)
+//  매 프레임 조금씩 돌면 그림자 지도 격자가 매 프레임 돌아 그림자 모서리가 기어가며 반짝이고, 그림자 상자 한 칸 맞춤(shadowSnap)도 소용없음
+export const SUN_STEP_MIN = 4, SUN_MIX_STEPS = 40;
+// 빛 방향: 낮엔 해를 따라, 노을엔 원래 동글스울처럼 낮게 서쪽에서, 밤엔 달 (길이 1)
+export function sunDirection(hour, dusk, night, out = new THREE.Vector3()) {
+  const h = Math.round(hour * (60 / SUN_STEP_MIN)) / (60 / SUN_STEP_MIN);
+  const day = (h - SUNRISE) / (SUNSET - SUNRISE);
+  const sa = THREE.MathUtils.clamp(day, 0, 1) * Math.PI;
+  out.set(Math.cos(sa) * 0.8 + 0.55, Math.max(0.45, Math.sin(sa) * 0.95), 0.3).normalize(); // 옆에서 비스듬히 비춰서 그림자가 화면에 보이게
+  const mix = Math.round(dusk * (1 - night) * SUN_MIX_STEPS) / SUN_MIX_STEPS;
+  return out.lerp(DUSK_DIR, mix).normalize();
+}
+const DUSK_DIR = new THREE.Vector3(-40, 16, -30).normalize(), _sun = new THREE.Vector3();
 
 // ---------- 하늘 그림 (원래 동글스울 배경 그대로, 1024×576을 절반 크기로) ----------
 const SW = 512, SH = 288, S = 0.5;
@@ -173,7 +186,8 @@ export class DayNight {
   update(hour, t, camPos) {
     const w = this.world, s = this.sample(hour);
     w.scene.fog.color.copy(s.hor);
-    w.scene.fog.near = 75 - 15 * s.dusk; w.scene.fog.far = 165 - 15 * s.dusk;
+    const vf = w.viewFog || 1; // 남산 전망대에서 보는 동안 안개를 멀리 (tour.js VIEW)
+    w.scene.fog.near = (75 - 15 * s.dusk) * vf; w.scene.fog.far = (165 - 15 * s.dusk) * vf;
     w.hemi.color.copy(s.hs); w.hemi.groundColor.copy(s.hg); w.hemi.intensity = s.hi;
     w.sun.color.copy(s.lc); w.sun.intensity = s.li;
     w.amb.color.copy(s.ac); w.amb.intensity = s.ai;
@@ -183,13 +197,8 @@ export class DayNight {
     w.setLamps?.(Math.max(s.dusk * 0.9, s.night));
     this.drawSky(s.dusk, s.night, t);
 
-    // 빛 방향: 낮엔 해를 따라, 노을엔 원래 동글스울처럼 낮게 서쪽에서, 밤엔 달
-    const day = (hour - SUNRISE) / (SUNSET - SUNRISE);
-    const sa = THREE.MathUtils.clamp(day, 0, 1) * Math.PI;
-    const dir = new THREE.Vector3(Math.cos(sa) * 0.8 + 0.55, Math.max(0.45, Math.sin(sa) * 0.95), 0.3).normalize(); // 옆에서 비스듬히 비춰서 그림자가 화면에 보이게
-    const duskDir = new THREE.Vector3(-40, 16, -30).normalize();
-    dir.lerp(duskDir, s.dusk * (1 - s.night)).normalize();
-    w.sunOffset.copy(dir.multiplyScalar(30));
+    // 빛 방향 (sunDirection · 섬 시각 몇 분마다 한 번씩만 바뀜)
+    w.sunOffset.copy(sunDirection(hour, s.dusk, s.night, _sun).multiplyScalar(30));
     void t; void camPos;
   }
 }

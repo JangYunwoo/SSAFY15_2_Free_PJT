@@ -157,7 +157,8 @@ export class DuckBoatMultiGame extends DuckBoatGame {
         if (Math.abs(sb.z - lb.z) > SNAP) { lb.z = sb.z; lb.x = sb.x; lb.v = sb.v; }
         else { lb.z += (sb.z - lb.z) * PULL; lb.x += (sb.x - lb.x) * PULL; lb.v += (sb.v - lb.v) * PULL; }
         lb.bump = Math.max(lb.bump, sb.bump);
-      } else Object.assign(lb, { x: sb.x, z: sb.z, v: sb.v, steer: sb.steer, bump: sb.bump, boost: sb.boost });
+        if (sb.item !== undefined) lb.item = sb.item; // 물대포는 서버가 정본 (주움 · 씀)
+      } else Object.assign(lb, { x: sb.x, z: sb.z, v: sb.v, steer: sb.steer, bump: sb.bump, boost: sb.boost, item: sb.item ?? lb.item });
       if (sb.done && !lb.done) { lb.done = true; lb.rank = sb.rank; }
       if (sb.done) lb.rank = sb.rank;
     }
@@ -173,7 +174,8 @@ export class DuckBoatMultiGame extends DuckBoatGame {
     this.placeNames();
     miniHud({ timer: room.remaining / RULES.duration * 100, combo: this.extraText() });
   }
-  tapped() { if (this.state === 'play') this.client?.tap(); }
+  tapped(foot) { if (this.state === 'play') this.client?.tap(foot); }
+  used() { if (this.state === 'play') this.client?.use(); }
   steered(dir) {
     if (this.state !== 'play') return;
     const now = performance.now();
@@ -185,7 +187,7 @@ export class DuckBoatMultiGame extends DuckBoatGame {
     const me = room.boats[this.myBoat]; if (me.done) return me.rank;
     return 1 + room.boats.filter((b) => b.i !== me.i && (b.done || b.z < me.z)).length;
   }
-  extraText() { const room = this.snapshot; if (!room?.boats) return ''; const people = room.players.filter((p) => p.boat >= 0 && !p.left).length; return `${this.liveRank()}위 / ${room.boats.length}척 · 사람 ${people}명`; }
+  extraText() { const room = this.snapshot; if (!room?.boats) return ''; const people = room.players.filter((p) => p.boat >= 0 && !p.left).length; return `${this.liveRank()}위 / ${room.boats.length}척 · 사람 ${people}명${this.boatExtras()}`; }
   placeNames() {
     if (!this.names) return;
     this.names.forEach((el, i) => {
@@ -198,6 +200,7 @@ export class DuckBoatMultiGame extends DuckBoatGame {
   finish() {}
   endRace(room) {
     this.state = 'done'; countdown(null); sfx.end();
+    this.cannonButton(false);
     const panel = node('section', '', 'panel game-intro duck-result');
     const mine = room.results?.find((r) => r.player === room.you);
     panel.append(node('h2', mine?.finished ? (mine.rank === 1 ? '1등!' : `${mine.rank}등으로 골인!`) : '레이스 끝!'));

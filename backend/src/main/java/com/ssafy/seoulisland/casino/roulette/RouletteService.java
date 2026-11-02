@@ -33,6 +33,12 @@ public class RouletteService {
         this.tickMeter = meters.tick("roulette", 1000, false);
     }
 
+    /** 카지노 하루 순손실 한도 (13번 6장). 옛 냥 룰렛 베팅도 센다 */
+    private com.ssafy.seoulisland.casino.CasinoDailyLossCap lossCap;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void lossCap(com.ssafy.seoulisland.casino.CasinoDailyLossCap value) { this.lossCap = value; }
+
     /** 배포 drain (S8): 이 프로세스가 drain 중이면 새 판(start)만 거절. 베팅 · 결과는 DB 라 다른 색에서도 이어진다 */
     private com.ssafy.seoulisland.game.room.RoomDrain drain;
 
@@ -373,6 +379,7 @@ public class RouletteService {
                             .param(me.playerId()).query(Long.class).single();
                     if (balance < wager)
                         throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.");
+                    if (lossCap != null) lossCap.requireRoom(me.playerId(), wager, java.time.Instant.now());
                     // A ×20 win must fit both the prize transaction and the player's BIGINT balance.
                     if (balance > Long.MAX_VALUE - 19 * wager)
                         throw new ApiProblem(400, "ROULETTE_INVALID_WAGER", "당첨금이 잔액의 저장 범위를 넘지 않게 베팅해 주세요.");
@@ -443,7 +450,15 @@ public class RouletteService {
     }
 
     /** A scheduled transaction keeps the 60-second deadline running even if every window closes. */
-    @Scheduled(fixedDelay = 1000, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
+
+    /** 카지노 판 진행(DB)은 main 노드에서만. arena · racing 노드는 건너뜀. new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
+    // DB 를 읽고 쓰는 판 진행이라 게임 tick 풀이 아니라 일반 작업 풀(taskScheduler)에서 돈다 (TickDbGuard 경고 원인, 1번 추가할 일 3)
+    @Scheduled(fixedDelay = 1000)
     public void tick() {
         long started = tickMeter.begin();
         try {
@@ -454,7 +469,7 @@ public class RouletteService {
     }
 
     private void tickNow() {
-        if (!enabled) return;
+        if (!enabled || (mainJobGate != null && !mainJobGate.enabled())) return; // DB 판 진행은 main 노드만 (1번 작업)
         List<UUID> due = db.sql("""
                 SELECT room_id FROM casino_roulette_rounds
                 WHERE phase='BETTING' AND betting_deadline_at<=now()

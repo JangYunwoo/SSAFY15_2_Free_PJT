@@ -110,6 +110,14 @@ public class SaveService {
     private final VehicleGradeLimits gradeLimits;
     private final JdbcClient db;
 
+    /** 13번 10장 #9: 차 내구도 감속 (없으면 감속 없음) */
+    private com.ssafy.seoulisland.vehicle.VehicleWear wear;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void vehicleWear(com.ssafy.seoulisland.vehicle.VehicleWear wear) {
+        this.wear = wear;
+    }
+
     public SaveService(GenerationJobRepository jobs, GenerationArtifactRepository artifacts,
             GeneratedAssetRepository generatedAssets, OwnedAssetRepository ownedAssets,
             AssetFileRepository assetFiles, AssetTransferRepository assetTransfers,
@@ -146,6 +154,8 @@ public class SaveService {
         // 1) 작업 잠금. 여기서부터 같은 작업에 대한 다른 저장 요청은 줄을 선다.
         GenerationJob job = jobs.findByIdForUpdate(jobId)
                 .filter(found -> found.getRequesterPlayer().getId().equals(playerId))
+                // 차량 작업만 차고에 저장한다. 운영자 미리 만들기(물고기 등)는 승인 흐름으로 간다.
+                .filter(found -> found.getJobType() == com.ssafy.seoulisland.generation.JobType.IMAGE_TO_VEHICLE)
                 .orElseThrow(ApiV1Exception::notFound);
         if (job.getStatus() != JobStatus.SUCCEEDED) {
             throw ApiV1Exception.detailed(ErrorCode.ARTIFACT_NOT_READY,
@@ -355,6 +365,14 @@ public class SaveService {
             }
         }
         Map<UUID, String> sourceKeys = sourceKeys(ids);
+        // 관리자가 끈 생성 자산(8번 3단계)은 GLB · 썸네일을 빼서 게임이 기본 모양을 쓰게 한다
+        for (UUID disabled : disabledGenerated(ids)) {
+            Map<AssetFileRole, AssetFile> files = filesByAsset.get(disabled);
+            if (files != null) {
+                files.remove(AssetFileRole.GLB);
+                files.remove(AssetFileRole.THUMBNAIL);
+            }
+        }
         List<AssetItem> items = page.stream().map(asset -> {
             Map<AssetFileRole, AssetFile> files = filesByAsset.getOrDefault(asset.getId(), Map.of());
             VehicleInstance instance = instanceByAsset.get(asset.getId());
@@ -432,6 +450,11 @@ public class SaveService {
         // 월드 입장마다 부르는 경로라 파일·템플릿을 fetch join 으로 한 번씩만 읽는다.
         Map<AssetFileRole, AssetFile> files = assetFiles.findWithFilesByAssetIds(List.of(asset.getId())).stream()
                 .collect(java.util.stream.Collectors.toMap(AssetFile::getFileRole, file -> file, (a, b) -> a));
+        if (!disabledGenerated(List.of(asset.getId())).isEmpty()) {
+            // 관리자가 끈 생성 자산: 차는 그대로 타되 모양은 기본 차 (8번 3단계)
+            files.remove(AssetFileRole.GLB);
+            files.remove(AssetFileRole.THUMBNAIL);
+        }
         VehicleInstance instance = vehicleInstances.findWithTemplateByAssetIds(List.of(asset.getId()))
                 .stream().findFirst().orElse(null);
         VehicleTemplateDetail template = null;
@@ -445,6 +468,11 @@ public class SaveService {
             if (effective.isPresent() && physics instanceof tools.jackson.databind.node.ObjectNode base) {
                 var merged = base.deepCopy();
                 merged.setAll((tools.jackson.databind.node.ObjectNode) json.valueToTree(vehicleModels.physicsOf(effective.get())));
+                // 13번 5장: 내구도 70% 아래면 최고 속도 · 터보 −3% (플래그 VEHICLE_WEAR_ENABLED 꺼짐이면 1)
+                double slow = wear == null ? 1 : wear.speedFactor(asset.getId());
+                if (slow < 1) for (String f : new String[] { "maxSpeed", "boostSpeed" })
+                    if (merged.get(f) != null && merged.get(f).isNumber())
+                        merged.put(f, Math.round(merged.get(f).asDouble() * slow * 1000) / 1000.0);
                 physics = merged;
                 model = json.valueToTree(vehicleModels.view(effective.get(), true));
             }
@@ -502,6 +530,17 @@ public class SaveService {
     private String signed(AssetFile file, ObjectStorage storage, Duration previewTtl) {
         return file == null ? null
                 : storage.presignDownload(file.getUploadedFile().getStorageKey(), previewTtl).toString();
+    }
+
+    /** 관리자가 끈 생성 자산 id (generated_assets.disabled_at) */
+    private java.util.Set<UUID> disabledGenerated(List<UUID> assetIds) {
+        if (assetIds.isEmpty()) {
+            return java.util.Set.of();
+        }
+        return new java.util.HashSet<>(db.sql("""
+                SELECT owned_asset_id FROM generated_assets
+                 WHERE disabled_at IS NOT NULL AND owned_asset_id = ANY (?)
+                """).param(assetIds.toArray(new UUID[0])).query(UUID.class).list());
     }
 
     /** AI 차의 원본 그림 (앞모습 입력) 저장 키 — 아직 지우지 않은 것만. 기본 차 · 오래전에 정리된 그림은 없음 */

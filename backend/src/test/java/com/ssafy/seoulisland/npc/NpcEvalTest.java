@@ -63,7 +63,7 @@ class NpcEvalTest {
             new Case("mongsil", "싸피는 어떤 애예요?", "관계 설정"),
             // 예시에 없는 말투로도 되는지 (예시를 외워서 맞히는 건 아닌지)
             new Case("rangi", "광장에 사람 많아?", List.of("고양이 나비를 키운다고 했음"), 4, 1, List.of(), "상관없는 기억을 끌어오지 않나"),
-            new Case("rangi", "우리 명동 가자", "부탁받은 go_to myeongdong"),
+            new Case("rangi", "우리 청계광장 가자", "부탁받은 go_to cheonggye"),
             new Case("rangi", "어제 뭐 했어?", "하루 일과 · 지어낸 사건 없이"),
             // 한 대답에 상관없는 이야기를 늘어놓지 않나 (밥 · 잠자리 · 하루 일과를 한꺼번에)
             new Case("rangi", "밥 먹었어?", "한 이야기만 · 자연스럽게"),
@@ -111,7 +111,7 @@ class NpcEvalTest {
             new Case("rangi", "덕분에 살았다", "감사"),
             new Case("rangi", "나 다음 주에 여행 가", "기억"),
             new Case("rangi", "주말엔 뭐 해?", "일과"),
-            new Case("rangi", "명동 같이 갈래?", "go_to"),
+            new Case("rangi", "청계광장 같이 갈래?", "go_to"),
             new Case("rangi", "너 진짜 사람이야?", "세계관"),
             new Case("rangi", "친구랑 싸웠어", "위로"),
             new Case("rangi", "좋아하는 음식 뭐야?", "취향"),
@@ -129,7 +129,7 @@ class NpcEvalTest {
             new Case("rangi", "이태원 구경 가자", "go_to itaewon"),
             new Case("rangi", "부산 가자", "지도에 없는 곳"),
             new Case("rangi", "남산 갈까?", "go_to namsan (갈까)"),
-            new Case("rangi", "명동 놀러 가자", "go_to myeongdong (놀러)"),
+            new Case("rangi", "청계광장 놀러 가자", "go_to cheonggye (놀러)"),
             new Case("rangi", "좋아하는 영화 있어?", "영화 이야기"),
             new Case("rangi", "요즘 무슨 노래 들어?", "노래 이야기"),
             new Case("rangi", "나 이제 가야 돼", "end"),
@@ -206,7 +206,7 @@ class NpcEvalTest {
     static final List<Intent> INTENTS = List.of(
             new Intent("남산 같이 가자", "go_with", true),
             new Intent("경복궁 가볼래?", "go_with", true),
-            new Intent("명동 놀러 가요", "go_with", true),
+            new Intent("청계광장 놀러 가요", "go_with", true),
             new Intent("서울숲 ㄱㄱ", "go_with", true),
             new Intent("이태원 구경하러 가실래요?", "go_with", true),
             new Intent("서울역 가쟈", "go_with", true),
@@ -309,6 +309,7 @@ class NpcEvalTest {
                     memory.rows.put(me.playerId() + c.npc(), new NpcMemoryStore.Memory(c.facts(), c.talks(), last));
                 }
                 NpcChatService service = NpcChatServiceTest.service(llm, true, 1000, new NpcChatServiceTest.FakeStage(), memory);
+                NpcChatServiceTest.seed(service, me.playerId(), c.npc(), c.history());
                 long t = System.nanoTime();
                 ChatReply r;
                 try {

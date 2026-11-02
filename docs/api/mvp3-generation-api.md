@@ -370,10 +370,14 @@ AI 실행은 요청 안에서 하지 않는다. 작업을 접수해 `202 Accepte
   "upload": {
     "model":     { "fileId": "...", "url": "presigned PUT", "method": "PUT", "requiredHeaders": {...} },
     "thumbnail": { "fileId": "...", "url": "presigned PUT", "method": "PUT", "requiredHeaders": {...} }
-  }
+  },
+  "profile": { "code": "VEHICLE", "kind": "VEHICLE", "outputKind": "GLB", "limitConfig": { ... }, "inputRules": { ... } }
 }
 ```
 
+- `profile` (8번 공통 프로필, `generation_profiles`): 종류별 규격. `limitConfig` 는 서버가 결과를 검사할 기준이다 —
+  프로필에 자기 `limit_config_json` 이 있으면 그것(물고기 등), 없으면 작업에 고정된 차량 템플릿 기준(차량, 예전과 같음).
+  차량이 아닌 작업(`IMAGE_TO_FISH` 등)은 `vehicleTemplate` 이 `null` 이다. 예전 worker 는 `profile` 을 무시해도 된다.
 - 대기열에서 가장 오래된 `QUEUED` 를 `FOR UPDATE SKIP LOCKED` 로 집는다. worker 를 여러 대로
   늘려도 **같은 작업이 두 곳에 가지 않는다**. 잠긴 행은 기다리지 않고 건너뛴다.
 - 집은 작업은 `PREPROCESSING` 이 되고 lease 세 컬럼이 한꺼번에 채워진다.
@@ -607,3 +611,60 @@ worker 가 죽거나 네트워크가 끊기면 작업이 "실행 중"인 채로 
 - 미리보기 주소(`previewUrlExpiresAt`)가 끝나기 30초 전에 3.2 를 다시 불러 새 주소를 받는다.
 - 8번이 실패하면(로그인 안 함·네트워크·GLB 깨짐) **조용히 기본 차로 탄다.** 차를 못
   불러온다고 게임이 멈추면 안 된다.
+
+## 7. 운영자 미리 만들기 — 물고기 프로필 (8번 공통 플랫폼 2단계)
+
+차량과 **같은 대기열 · worker · lease · 재시도 · 검사기**를 쓴다. 다른 것은 `generation_profiles` 의 `FISH` 행뿐이다.
+냥을 쓰지 않고, 관리자가 승인하기 전에는 게임에 나오지 않는다. 모든 관리자 API 는 `AdminGuard` + 감사 로그(`admin_actions`).
+
+| 메서드 · 경로 | 설명 |
+|---|---|
+| `POST /api/v1/admin/generation/fish-jobs` | `{speciesCode, sourceFileId, extraInputs?[{fileId, viewRole}], sourceKind: AI_IMAGE\|HAND_DRAWN, prompt?, promptVersion?, imageModel?, imageModelLicense?, imageSeed?, displayLengthM?, reason?}` → 202 `{assetId, jobId, status: GENERATING}`. 실제 사진(`PHOTO`)은 400. AI 그림은 프롬프트 · 모델 · 라이선스 필수. `displayLengthM` 을 비우면 `fish_species` 평균 길이 |
+| `GET /api/v1/admin/generation/content-assets?profile&status&contentKey` | 목록 (작업이 실패로 끝났으면 `FAILED` 로 보임, 실패 이유 `errorCode`/`errorMessage`) |
+| `GET /api/v1/admin/generation/content-assets/{id}` | 2D · 3D 나란히 비교: `sourceUrl`(2D) · `modelUrl`(상세) · `lodUrl`(월드) · `thumbnailUrl` (10분), 체크섬 · 프롬프트 · 모델 버전 |
+| `POST .../content-assets/{id}/approve` · `/reject` | `{reason}` 필수. 승인하면 같은 어종의 이전 승인본은 `SUPERSEDED`. 반려하면 결과 파일은 보존 기간 뒤 정리 |
+| `GET /api/v1/fish-models` | 게임(7번 도감)용 **승인본만** `{models: [{contentKey, modelUrl, lodUrl, thumbnailUrl, modelSha256, lodSha256, displayLengthM, approvedAt}]}` |
+
+worker 쪽:
+
+- claim 응답 `jobType: IMAGE_TO_FISH`, `vehicleTemplate: null`, `profile.limitConfig`(물고기 기준), `content: {contentKey, displayLengthM, headHint: "+X", promptVersion}`,
+  `upload.lod` (월드 LOD 자리 — 프로필 `lod.count >= 2` 일 때).
+- worker 후처리(`ai-worker/seoulisland_worker/fish.py`): 긴 축 → X, 머리 → +X, 바닥 y=0 · X/Z 중심 · 표시 길이로 축척, 좌우 대칭 검사
+  (90분위 거울 거리 / 몸길이 ≤ `checks.symmetry.maxAsymmetryRatio`), LOD 2개(상세 ≤ 1.5MB · 30k 폴리곤, 월드 ≤ 500KB · 3k 폴리곤).
+  차량 전용 단계(바퀴 마스크 · 섀시 · 도색 마스크 · 차량 품질 검사)는 없다.
+- complete 에 `lodFileId` · `lodPolygonCount` · `lodFileSizeBytes` 를 더한다. 서버는 상세 GLB 를 프로필 기준으로, 월드 LOD 를 월드 상한으로 같은 `GlbValidator` 로 검사한다.
+  LOD 가 빠지거나 넘치면 `GLB_VALIDATION_FAILED`.
+- 서버 검사기는 X 폭을 `widthM`, Z 를 `lengthM` 으로 잰다. 물고기는 몸길이가 `widthM` 이고 `lengthM` 은 몸 두께다.
+- 대기열 순서: 사용자 작업이 먼저, 운영자 미리 만들기는 뒤 (35종을 한꺼번에 줄 세워도 사용자가 기다리지 않게). 물고기 작업은 1인 1건 진행 중 제한에서 빠진다.
+- 3D 모델은 프로필 데이터가 아니라 worker 설정이다 (모델 무관). Hunyuan3D 라이선스 지역 문제(`docs/fishing/fishing-collection-design.md` §4)는 아직 확인 전이다.
+
+## 8. 관리자 — 모든 종류의 생성 작업 (8번 공통 플랫폼 3단계)
+
+관리자 콘솔 `/admin/` → **AI 생성** 탭. 모두 `AdminGuard`, 바꾸는 요청은 사유 필수 + `admin_actions` 감사 (같은 트랜잭션).
+
+| 메서드 · 경로 | 설명 |
+|---|---|
+| `GET /api/v1/admin/generation/jobs?player&profile&status&from&to&limit` | 검색. `player` = 플레이어 id 또는 닉네임 일부, `status` = 상태 또는 `ACTIVE`(진행 중 전부), `from`/`to` = ISO 시각(만든 때). 실패 이유 `errorCode`/`errorMessage`, 걸린 시간 `totalSeconds`, 저장 자산 `assetId`/`assetDisabled`, 운영자 콘텐츠 `contentKey`/`contentStatus` |
+| `GET /api/v1/admin/generation/jobs/{id}` | 상세 + 입력 파일 · 검사 보고서(`artifact.report`) · 이 작업의 감사 기록 |
+| `POST .../jobs/{id}/retry` `{reason}` | FAILED · TIMEOUT · CANCELLED → QUEUED. 시스템 재시도 예산 새로, 오류 · 취소 요청 지움. **냥을 다시 받지 않고 사용자 재생성 횟수도 쓰지 않는다.** 같은 사람의 다른 작업이 진행 중이면 429 |
+| `POST .../jobs/{id}/cancel` `{reason}` | 대기 중이면 바로 CANCELLED + 비용 환불, 실행 중이면 취소 요청 (worker 가 heartbeat 에서 보고 멈춤) |
+| `POST /api/v1/admin/generation/assets/{assetId}/disable` · `/enable` `{reason}` | 저장된 생성 자산 끄기 · 켜기. 꺼지면 내 자산 · 활성 차 · 섬 공유 응답에서 GLB · 썸네일이 빠져 **게임은 기본 모양**을 쓴다. 소유권 · 계보는 그대로 |
+| `POST /api/v1/admin/generation/content-assets/{id}/disable` · `/enable` | 운영자 미리 만들기 승인본 끄기 · 다시 켜기 (도감은 기본 모양) |
+
+섬에서 이미 보이고 있는 차는 다음 차 정보 갱신(입장 · 차 바꾸기) 때 기본 모양으로 바뀐다.
+
+## 9. 지표 · 복구 (8번 공통 플랫폼 5단계)
+
+`GET /api/v1/admin/generation/metrics?hours=24` (AdminGuard) — 관리자 콘솔 **운영 상태** · **AI 생성** 탭에 표로 보인다.
+
+- 프로필마다: 최근 N시간 만든 수 · 성공 · 실패 · 시간 초과 · 취소, 실패율 = (실패 + 시간 초과) / (성공 + 실패 + 시간 초과),
+  재시도율 = 시스템 재시도나 사용자 재생성이 한 번이라도 있었던 작업 비율, 걸린 시간(성공만) 접수→끝 평균 · p95 · 실행(시작→끝) 평균 · p95,
+  지금 대기 · 실행 중 · 가장 오래 기다린 시간.
+- `queueCapacity`: 설정된 GPU 대기열 상한(`app.generation.max-queue-depth`)과 제안값 = 10분 ÷ (GPU 프로필 실행 p95). 실측이 없으면 제안 없음.
+- `gpuMemory` 는 `null` (worker 가 보고하지 않음).
+- 모든 숫자는 `generation_jobs` 행에서 계산한다 → 서버 재시작에도 남는다.
+
+복구 훈련 (`GenerationRecoveryDrillTest`): worker 강제 종료(heartbeat 멈춤 → lease 만료) → `GenerationJobRecovery` 가 다시 대기열로 →
+새 worker 가 끝냄, 옛 worker 의 늦은 완료는 409 `LEASE_INVALID` → 결과 1개 · 비용 1번 (차량 · 물고기 모두). 서버 재시작은 메모리 상태 없이
+살아 있던 worker 가 같은 token 으로 이어서 끝내고, 꺼진 사이 lease 가 끝난 작업만 회수되는 것으로 확인한다. 사진 분석은 같은 표에서
+`VehicleImageJobRecovery` 가 TIMEOUT · 재시도로 처리한다 (`VehicleImageJobApiTest`).

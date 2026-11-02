@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import { campaignBody } from './adminApi.js';
+import { useOnceKey } from './useOnceKey.js';
 
 // ============================================================
 //  보상 캠페인 (F-5, admin-console.md §3)
 //  만들기(DRAFT) → [미리보기] "N명 · 총 X냥" → [실행] 확인 → 명단 고정 · 지급
-//  멈춘 캠페인(RUNNING)은 [이어하기] — 같은 사람에게 두 번 안 줌
+//  실행은 미리보기가 준 확인 토큰(10분, 이 관리자 · 이 금액 · 이 인원)을 그대로 보낸다
+//  멈춘 캠페인(RUNNING)은 [이어서 지급] — 토큰 없이, 같은 사람에게 두 번 안 줌 (두 관리자가 동시에 눌러도)
 // ============================================================
 
 const bell = (n) => `${Number(n ?? 0).toLocaleString('ko-KR')}냥`;
 const STATUS = { DRAFT: '준비', RUNNING: '지급 중 (멈춤)', DONE: '끝', CANCELLED: '취소' };
-const why = (e) => e?.message || '요청에 실패했어요';
+const why = (e) => {
+  if (e?.code === 'CONFIRM_TOKEN_INVALID') return '미리보기가 만료됐거나 내용이 바뀌었어요. [미리보기 · 실행] 을 다시 눌러 주세요.';
+  return e?.message || '요청에 실패했어요';
+};
+const progressText = (r) => {
+  const p = r?.progress || r || {};
+  return `받음 ${p.paid ?? 0} · 건너뜀 ${p.skipped ?? 0} · 남음 ${p.pending ?? 0}${p.failed ? ` · 실패 ${p.failed}` : ''}`;
+};
 const AMOUNT_PRESETS = [1000, 5000, 10000, 50000];
 const REASON_PRESETS = ['점검 보상', '이벤트 보상', '오류 복구'];
 
@@ -27,16 +36,18 @@ export default function Campaigns({ api }) {
       if (c.status === 'RUNNING') {
         if (!window.confirm(`'${c.title}' 남은 ${c.pending}명에게 이어서 줄까요? (이미 받은 사람은 다시 안 받아요)`)) return;
         setBusy(true);
-        const r = await api.runCampaign(c.id, null);
-        setMsg(`이어서 줬어요: 받음 ${r.paid} · 건너뜀 ${r.skipped}${r.failed ? ` · 실패 ${r.failed} (다시 이어하기)` : ''}`);
+        const r = await api.runCampaign(c.id);
+        setMsg(`이어서 줬어요: ${progressText(r)}${r.progress?.pending ? ' — [이어서 지급] 을 다시 눌러 주세요' : ''}`);
         return;
       }
       const p = await api.previewCampaign(c.id);
       const ok = window.confirm(`'${c.title}' — ${p.count}명 · 총 ${bell(p.total)}\n(1인 ${bell(c.amount)}, 오늘 남은 예산 ${bell(p.budgetLeft)})\n\n지금 명단을 고정하고 지급할까요?`);
       if (!ok) return;
       setBusy(true);
-      const r = await api.runCampaign(c.id, p.count);
-      setMsg(`지급 끝: 받음 ${r.paid}명 · 건너뜀 ${r.skipped}명 · 총 ${bell(r.paidTotal)}${r.failed ? ` · 실패 ${r.failed} (이어하기)` : ''}`);
+      const r = await api.runCampaign(c.id, p);
+      setMsg(r.status === 'DONE'
+        ? `지급 끝: ${progressText(r)} · 총 ${bell(r.paidTotal)}`
+        : `지급이 멈췄어요: ${progressText(r)} — [이어서 지급] 을 눌러 남은 사람에게 주세요`);
     } catch (e) {
       setMsg(why(e));
     } finally {
@@ -70,7 +81,7 @@ export default function Campaigns({ api }) {
               <td>
                 {(c.status === 'DRAFT' || c.status === 'RUNNING') && (
                   <>
-                    <button type="button" disabled={busy} onClick={() => run(c)}>{c.status === 'RUNNING' ? '이어하기' : '미리보기 · 실행'}</button>
+                    <button type="button" disabled={busy} onClick={() => run(c)}>{c.status === 'RUNNING' ? '이어서 지급' : '미리보기 · 실행'}</button>
                     <button type="button" className="ghost" onClick={() => cancel(c)}>취소</button>
                   </>
                 )}
@@ -87,13 +98,14 @@ export default function Campaigns({ api }) {
 function CampaignForm({ api, onDone }) {
   const [f, setF] = useState({ title: '', mailBody: '', amount: '', target: 'ALL_MEMBERS', days: '7', reason: '' });
   const [msg, setMsg] = useState('');
+  const [onceKey, nextKey] = useOnceKey();
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const submit = (e) => {
     e.preventDefault();
     const { body, error } = campaignBody(f);
     if (error) { setMsg(error); return; }
-    api.createCampaign(body).then(() => { setMsg('만들었어요 (아직 안 줌). 아래에서 미리보기 · 실행'); setF((x) => ({ ...x, title: '', mailBody: '', amount: '', reason: '' })); onDone(); })
-      .catch((err) => setMsg(why(err)));
+    api.createCampaign(body, onceKey).then(() => { setMsg('만들었어요 (아직 안 줌). 아래에서 미리보기 · 실행'); setF((x) => ({ ...x, title: '', mailBody: '', amount: '', reason: '' })); nextKey(); onDone(); })
+      .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(why(err)); });
   };
   return (
     <form className="card inner" onSubmit={submit}>

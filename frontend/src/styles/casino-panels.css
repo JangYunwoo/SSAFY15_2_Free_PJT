@@ -1,0 +1,348 @@
+.casino-enamel-ui {
+  --casino-panel-body: #202322;
+  --casino-panel-surface: #292c29;
+  --casino-panel-inset: #181c1a;
+  --casino-panel-heading: #381b24;
+  --casino-panel-edge: #8c7549;
+  --casino-panel-line: #a9915b3b;
+  --casino-panel-ink: #f1e4c7;
+  --casino-panel-muted: #aeb3a4;
+  --casino-panel-accent: #e3be79;
+  color-scheme: dark;
+}
+
+.casino-enamel-ui:is(.floor-roulette-panel, .slot-panel, .roulette-panel, .roulette-loading, .blackjack-panel, .blackjack-loading, .poker-panel),
+#shopPanel.shop-casinochips.casino-enamel-ui,
+.casino-enamel-ui .cl-dialog,
+dialog.casino-tutorial.casino-enamel-ui {
+  border: 1px solid var(--casino-panel-edge);
+  border-radius: 0;
+  background: var(--casino-panel-body);
+  color: var(--casino-panel-ink);
+  box-shadow: inset 0 0 0 5px var(--casino-panel-body), inset 0 0 0 6px var(--casino-panel-line), 0 20px 55px #0007;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--casino-panel-edge) var(--casino-panel-inset);
+}
+
+.casino-enamel-ui:is(.floor-roulette-panel, .slot-panel, .roulette-panel, .blackjack-panel, .poker-panel),
+#shopPanel.shop-casinochips.casino-enamel-ui,
+.casino-enamel-ui .cl-dialog {
+  --casino-panel-padding: 24px;
+  padding: var(--casino-panel-padding);
+}
+
+.casino-lounge.casino-enamel-ui {
+  background: radial-gradient(ellipse at 50% -25%, #47402d33, transparent 65%), var(--casino-panel-inset);
+  color: var(--casino-panel-ink);
+}
+
+.casino-enamel-ui :is(.floor-roulette-header, .slot-header, .roulette-header, .blackjack-header, .poker-header),
+#shopPanel.shop-casinochips.casino-enamel-ui > .shop-head,
+.casino-enamel-ui .cl-dialog > header {
+  margin: calc(-1 * var(--casino-panel-padding)) calc(-1 * var(--casino-panel-padding)) 20px;
+  padding: 20px var(--casino-panel-padding);
+  border-bottom: 1px solid var(--casino-panel-edge);
+  background: linear-gradient(120deg, var(--casino-panel-heading), #27191e);
+  color: #f9e6c1;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.casino-enamel-ui .cl-top {
+  padding: 20px;
+  background: linear-gradient(120deg, var(--casino-panel-heading), #27191e);
+  border: 1px solid var(--casino-panel-edge);
+}
+
+.casino-enamel-ui :is(.floor-roulette-header h2, .slot-header h2, .roulette-header h2, .blackjack-header h2, .poker-header h2, .cl-dialog h2),
+#shopPanel.shop-casinochips.casino-enamel-ui .shop-head h2 {
+  color: #f9e6c1;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.casino-enamel-ui :is(.floor-roulette-brand, .slot-header > div > span, .roulette-header small, .blackjack-header small, .poker-header small, .cl-brand small) {
+  color: #c7a879;
+  font-weight: 400;
+}
+
+.casino-enamel-ui :is(.blackjack-header h2 span, .poker-header h2 span) {
+  border-color: var(--casino-panel-edge);
+  border-radius: 0;
+  color: #d8bd8d;
+}
+
+.casino-enamel-ui :is(.cl-game-card, .cl-history, .cl-result, .cl-controls, .cl-wallet, .cl-empty,
+  .floor-roulette-round, .floor-roulette-wager, .floor-roulette-history, .floor-roulette-outcome,
+  .slot-balance, .slot-cost, .slot-result,
+  .roulette-create-room, .roulette-room-browser, .roulette-history, .roulette-seat,
+  .blackjack-intro, .blackjack-browser, .blackjack-seat,
+  .poker-intro, .poker-room-list, .poker-seat, .poker-current-hand, .poker-winner-banner, .poker-awards .won,
+  .casino-exchange-row) {
+  border: 1px solid var(--casino-panel-line);
+  border-radius: 0;
+  background: var(--casino-panel-body);
+  color: var(--casino-panel-ink);
+  box-shadow: none;
+}
+
+.casino-enamel-ui :is(.cl-game-card, .cl-history, .cl-result, .cl-controls,
+  .floor-roulette-wager, .blackjack-intro, .blackjack-browser, .poker-intro, .poker-room-list) {
+  border-color: var(--casino-panel-edge);
+}
+
+.casino-enamel-ui :is(.cl-wallet, .floor-roulette-round, .slot-balance, .slot-cost, .casino-exchange-row,
+  .blackjack-room, .poker-room, .roulette-room-row) {
+  background: var(--casino-panel-surface);
+}
+
+.casino-enamel-ui :is(.floor-roulette-round, .floor-roulette-history, .floor-roulette-outcome, .slot-balance, .slot-cost, .slot-result, .poker-room-list) {
+  padding: 16px;
+}
+
+.casino-enamel-ui .floor-roulette-outcome {
+  width: 100%;
+}
+
+.casino-enamel-ui :is(.cl-settlement > div, .cl-history article, .floor-roulette-history li, .roulette-history li,
+  .blackjack-room, .poker-room, .roulette-room-row, .blackjack-hidden-hand, .poker-hidden-hand) {
+  border-color: var(--casino-panel-line);
+  border-radius: 0;
+  background-color: var(--casino-panel-inset);
+  color: var(--casino-panel-ink);
+}
+
+.casino-enamel-ui :is(.blackjack-seat.me, .poker-seat.me) {
+  background: var(--casino-panel-surface);
+  border-color: var(--casino-panel-edge);
+}
+
+.casino-enamel-ui :is(.blackjack-seat.acting, .poker-seat.acting, .blackjack-seat.winner, .poker-seat.winner) {
+  border-color: #f5d184;
+  box-shadow: inset 0 0 0 1px #f5d184, 0 0 14px #dfbd6833;
+}
+.casino-enamel-ui :is(.blackjack-seat.winner, .poker-seat.winner, .poker-winner-banner, .poker-awards .won) {
+  background: var(--casino-panel-surface);
+  border-color: var(--casino-panel-edge);
+}
+
+.casino-enamel-ui :is(.cl-mode-bar, .cl-table-heading, .blackjack-table-heading, .poker-table-heading, .roulette-phase) {
+  padding: 12px 16px;
+  border: 1px solid var(--casino-panel-line);
+  background: var(--casino-panel-surface);
+  color: var(--casino-panel-ink);
+}
+
+.casino-enamel-ui :is(.floor-roulette-footer, .slot-footer, .blackjack-actions, .poker-actions, .roulette-actions) {
+  padding: 14px 0 0;
+  border-top: 1px solid var(--casino-panel-line);
+  color: var(--casino-panel-muted);
+}
+.casino-enamel-ui:is(.blackjack-panel, .poker-panel) > :is(.blackjack-actions, .poker-actions) {
+  border-color: var(--casino-panel-line);
+}
+
+.casino-enamel-ui :is(.blackjack-help-drawer, .poker-help-drawer) {
+  border: 1px solid var(--casino-panel-edge);
+  border-radius: 0;
+  background: var(--casino-panel-body);
+  color: var(--casino-panel-ink);
+  overflow: hidden;
+}
+
+.casino-enamel-ui :is(.blackjack-help-drawer, .poker-help-drawer) > header {
+  border-bottom: 1px solid var(--casino-panel-edge);
+  background: linear-gradient(120deg, var(--casino-panel-heading), #27191e);
+}
+
+.casino-enamel-ui :is(.blackjack-help-drawer h3, .poker-help-drawer h3, .blackjack-help-body dt,
+  .poker-help-body dt, .poker-help-body h4, .cl-history h3, .cl-result h2,
+  .blackjack-intro h3, .blackjack-browser h3, .poker-room-list h3,
+  .roulette-create-room h3, .roulette-room-browser h3, .roulette-history h3, .roulette-participants h3) {
+  color: var(--casino-panel-ink);
+  font-weight: 400;
+}
+
+.casino-enamel-ui :is(.cl-last, .cl-setting, .cl-history article, .cl-settlement > div,
+  .floor-roulette-balance, .blackjack-round-status, .blackjack-room, .poker-room, .roulette-room-row) {
+  border-color: var(--casino-panel-line);
+}
+
+.casino-enamel-ui :is(.cl-wallet strong, .cl-draft > strong, .cl-settlement strong,
+  .floor-roulette-balance strong, .floor-roulette-countdown > strong, .floor-roulette-outcome strong,
+  .slot-balance strong, .slot-cost strong, .slot-result strong,
+  .casino-exchange-price b, .blackjack-balance, .blackjack-emblem, .poker-emblem) {
+  color: var(--casino-panel-accent);
+  font-weight: 400;
+}
+
+.casino-enamel-ui :is(.cl-mode-bar > span, .cl-footnote, .cl-aside-note, .cl-last, .cl-game-copy p,
+  .cl-game-copy p + small, .cl-result details, .cl-dialog p, .cl-settlement > div,
+  .floor-roulette-help, .floor-roulette-seat small, .floor-roulette-history h3,
+  .floor-roulette-history h3 small, .floor-roulette-history li small, .floor-roulette-outcome span,
+  .floor-roulette-settlement, .floor-roulette-footer, .floor-roulette-countdown > span,
+  .floor-roulette-wager label, .floor-roulette-balance > span,
+  .slot-balance > span, .slot-cost > span, .slot-help, .slot-result > span, .slot-footer,
+  .roulette-help, .roulette-empty-rooms, .roulette-room-details small, .roulette-create-room p,
+  .roulette-room-browser label, .roulette-create-room label, .roulette-seat small,
+  .roulette-history p, .roulette-history li span,
+  .blackjack-note, .blackjack-intro p, .blackjack-intro small, .blackjack-create small,
+  .blackjack-create label, .blackjack-browser label, .blackjack-room small,
+  .blackjack-room-list > p, .blackjack-help-body, .blackjack-seat small,
+  .poker-note, .poker-intro p, .poker-intro small, .poker-muted, .poker-room small,
+  .poker-help-body, .poker-actions label, .poker-seat > small,
+  .casino-exchange-product small, .casino-exchange-price small, .casino-exchange-count) {
+  color: var(--casino-panel-muted);
+}
+
+.casino-enamel-ui .cl-settlement strong.profit { color: #8fd9b0; }
+.casino-enamel-ui .cl-settlement strong.loss { color: #f0a29f; }
+.casino-enamel-ui .casino-exchange-message { color: #a7d9ba; }
+.casino-enamel-ui .casino-exchange-message.error { color: #ffbbb6; }
+
+.casino-enamel-ui :is(.cl-error, .floor-roulette-error, .slot-error, .roulette-error, .blackjack-error, .poker-error) {
+  border: 1px solid #a96c70;
+  border-radius: 0;
+  background: #482d30;
+  color: #ffd2cc;
+}
+
+.casino-enamel-ui.casino-enamel-ui.casino-enamel-ui :is(input:where(:not([type="checkbox"]):not([type="radio"]):not([type="range"])), select, textarea) {
+  min-height: 44px;
+  border: 1px solid var(--casino-panel-edge);
+  border-radius: 0;
+  background: var(--casino-panel-inset);
+  color: var(--casino-panel-ink);
+}
+
+.casino-enamel-ui .floor-roulette-amount {
+  border-color: var(--casino-panel-edge);
+  background: var(--casino-panel-inset);
+  color: var(--casino-panel-muted);
+}
+.casino-enamel-ui.casino-enamel-ui .floor-roulette-amount input {
+  border: 0;
+  background: transparent;
+}
+.casino-enamel-ui .casino-exchange-item-icon {
+  border: 1px solid var(--casino-panel-line);
+  border-radius: 0;
+  background: var(--casino-panel-inset);
+}
+#shopPanel.shop-casinochips.casino-enamel-ui .shop-coins {
+  border: 1px solid var(--casino-panel-line);
+  border-radius: 0;
+  background: var(--casino-panel-surface);
+  color: var(--casino-panel-accent);
+  box-shadow: none;
+}
+#shopPanel.shop-casinochips.casino-enamel-ui {
+  left: 50%;
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+}
+
+.floor-roulette-overlay:has(> .casino-enamel-ui),
+.slot-overlay:has(> .casino-enamel-ui),
+.casino-enamel-ui .cl-dialog-shade,
+#casinoScrim:has(+ .casino-enamel-ui) {
+  background: #090d0bd1;
+  backdrop-filter: blur(5px);
+}
+
+.casino-chip-hud.casino-chip-hud {
+  border: 1px solid #8c7549;
+  border-radius: 0;
+  background: #202322;
+  color: #e3be79;
+  box-shadow: inset 0 0 0 3px #202322, inset 0 0 0 4px #a9915b3b, 0 5px 18px #0006;
+}
+
+.casino-enamel-ui .cl-dialog-shade {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.casino-enamel-ui .cl-dialog {
+  width: min(640px, 100%);
+  max-height: calc(100dvh - 48px);
+  margin-block: auto;
+  box-sizing: border-box;
+}
+
+dialog.casino-tutorial.casino-enamel-ui {
+  inset: auto 0 max(20px, env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 0;
+  box-sizing: border-box;
+}
+dialog.casino-tutorial.casino-enamel-ui::backdrop {
+  background: #090d0bd1;
+  backdrop-filter: blur(5px);
+}
+.casino-enamel-ui .casino-tutorial-speaker {
+  position: static;
+  display: block;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--casino-panel-edge);
+  border-radius: 0;
+  background: linear-gradient(120deg, var(--casino-panel-heading), #27191e);
+  color: #f9e6c1;
+  transform: none;
+  box-shadow: none;
+  font-weight: 400;
+}
+.casino-enamel-ui .casino-tutorial-text {
+  border-radius: 0;
+  background: transparent;
+  color: var(--casino-panel-ink);
+  box-shadow: none;
+  padding: 28px 30px 38px;
+}
+.casino-enamel-ui .casino-tutorial-more { color: var(--casino-panel-accent); }
+.casino-enamel-ui .casino-tutorial-bottom {
+  border-top: 1px solid var(--casino-panel-line);
+  background: var(--casino-panel-inset);
+  color: var(--casino-panel-muted);
+  padding: 12px 20px;
+  text-shadow: none;
+}
+
+@media (max-width: 700px) {
+  .casino-enamel-ui:is(.floor-roulette-panel, .slot-panel, .roulette-panel, .blackjack-panel, .poker-panel),
+  #shopPanel.shop-casinochips.casino-enamel-ui,
+  .casino-enamel-ui .cl-dialog {
+    --casino-panel-padding: 16px;
+  }
+  .casino-enamel-ui :is(.floor-roulette-header, .slot-header, .roulette-header, .blackjack-header, .poker-header),
+  #shopPanel.shop-casinochips.casino-enamel-ui > .shop-head,
+  .casino-enamel-ui .cl-dialog > header {
+    gap: 10px;
+    padding-block: 16px;
+    flex-wrap: wrap;
+  }
+  .casino-enamel-ui :is(.blackjack-header-actions, .poker-header-buttons, .roulette-header-actions) {
+    margin-left: auto;
+    flex-wrap: wrap;
+  }
+  .casino-enamel-ui .cl-top { padding: 14px; }
+  .casino-enamel-ui :is(.cl-mode-bar, .cl-table-heading, .blackjack-table-heading, .poker-table-heading) {
+    flex-wrap: wrap;
+    padding: 10px;
+  }
+  .casino-enamel-ui .cl-dialog { max-height: calc(100dvh - 28px); }
+  .casino-enamel-ui .cl-dialog-shade { padding: 14px; }
+  .casino-enamel-ui .slot-cabinet-top strong { overflow-wrap: anywhere; }
+  .casino-enamel-ui .floor-roulette-legend { flex-wrap: wrap; }
+  .casino-enamel-ui .casino-tutorial-bottom { flex-wrap: wrap; }
+  .casino-enamel-ui .casino-tutorial-text { padding: 24px 20px 38px; }
+}
+
+/* 13번 6장: 기대값 안내 · 오늘 순손익 · 하루 손실 한도 */
+.casino-enamel-ui .casino-exchange-safety { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); font-size: 13px; line-height: 1.45; color: #e8dcc0; }
+.casino-enamel-ui .casino-exchange-safety p { margin: 0; }
+.casino-enamel-ui .casino-exchange-safety p + p { margin-top: 4px; }
+.casino-enamel-ui .casino-exchange-safety .error { color: #ffbbb6; font-weight: 600; }

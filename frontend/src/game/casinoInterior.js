@@ -7,6 +7,13 @@ import { canvasTexture, signTexture } from './textures.js';
 import { movementSteps, WALK_SPEED } from './movementSpeed.js';
 import { InteriorView } from './interiorCamera.js';
 import { moveDir } from './followCamera.js';
+import { casinoDesign, buildCasinoDesign } from './casinoDesign.js';
+import { buildRoulettePreview, BETTING_STATIONS } from './casinoRouletteInstallation.js';
+import { buildCasinoFloorLayout, CASINO_FLOOR_ASSETS } from './casinoFloorLayout.js';
+import { rouletteWheelAngle, wheelServerNow } from './rouletteWheelState.js';
+import { pickStandSpot } from './seatStand.js';
+import { casinoLoungeInteraction } from './casinoLoungeEntry.js';
+import { casinoSofaSeats, sofaSeatAvailable, sofaStandSpot } from './casinoSofaSeats.js';
 
 export const CASINO_ROOM = Object.freeze({ halfX: 22, halfZ: 16 });
 export const CASINO_EXIT_CARPET = Object.freeze({ width: 4.8, depth: 1.3, z: CASINO_ROOM.halfZ - 1 });
@@ -229,8 +236,10 @@ function wallSign(text, width, height, x, y, z, scene) {
 }
 
 export class CasinoInterior {
-  constructor({ look }) {
+  constructor({ look, rouletteFloor = false, design = import.meta.env?.DEV ? new URLSearchParams(globalThis.location?.search).get('casinoDesign') : null }) {
     this.kind = 'casino';
+    this.rouletteFloor = rouletteFloor;
+    this.design = casinoDesign(design) ?? (rouletteFloor ? casinoDesign('deco') : null);
     this.info = { title: '크림슨 카지노', panel: null };
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#f3ddbb');
@@ -241,8 +250,12 @@ export class CasinoInterior {
     this.scene.add(mainLight);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
     this.colliders = [];
-    this.spots = [CASINO_EXIT_INTERACTION];
+    this.sofaSpots = casinoSofaSeats(this.design?.id);
+    this.spots = [CASINO_EXIT_INTERACTION, ...this.sofaSpots];
+    this.assetLoads = [];
+    this.assetErrors = [];
     this.buildRoom();
+    this.ready = Promise.all(this.assetLoads).then(() => ({ failed: this.assetErrors }));
     this.setLook(look);
     this.yaw = Math.PI;
     // 다른 건물 안과 같은 따라가기 카메라 (드래그 · 휠 · F 1인칭 · C 홀 전체 보기)
@@ -250,21 +263,43 @@ export class CasinoInterior {
   }
 
   // 따라가기 카메라가 알아야 할 홀 크기 · 천장이 없고 앞(입구)이 열려 있어 높이·앞으로 넉넉히 (예전 카메라는 22m 위 · 30m 앞)
-  cameraRoom() { return { halfX: CASINO_ROOM.halfX, halfZ: CASINO_ROOM.halfZ, wallH: 5.4, above: 10, front: 14 }; }
+  cameraRoom() { return { halfX: CASINO_ROOM.halfX, halfZ: CASINO_ROOM.halfZ, wallH: this.design ? 7.2 : 5.4, above: 10, front: 14 }; }
   // 잘라 낼 벽: 뒷벽 · 양옆 벽 · 출구 문 + 슬롯 구역 칸막이.
   cameraWalls() {
     const { halfX, halfZ } = CASINO_ROOM, { x } = CASINO_ZONE_WALL;
     const doorZ = halfZ - 0.12;
-    return [
+    const walls = [
       { id: 'back', axis: 'z', at: -halfZ, out: -1, slab: [-halfZ - 0.75, -halfZ + 0.12] },
       { id: 'left', axis: 'x', at: -halfX, out: -1, slab: [-halfX - 0.75, -halfX + 0.12] },
       { id: 'right', axis: 'x', at: halfX, out: 1, slab: [halfX - 0.12, halfX + 0.75] },
       { id: 'front', axis: 'z', at: doorZ, out: 1, slab: [doorZ - 0.35, doorZ + 0.35] },
       { id: 'zone', axis: 'x', at: x, inner: true, slab: [x - 0.35, x + 0.35] },
     ];
+    return walls.filter((wall) => !this.design || wall.id !== 'zone').map((wall) => ({
+      ...wall, pick: (mesh) => mesh.userData.casinoWall === wall.id,
+    }));
   }
 
   buildRoom() {
+    if (this.rouletteFloor) {
+      this.colliders.push(...buildCasinoDesign(this.scene, this.design, CASINO_ROOM));
+      this.buildExitDoor();
+      this.buildStaff();
+      this.assetLoads.push(this.buildLiveFloor().catch((error) => {
+        this.assetErrors.push({ asset: 'casino-floor', error });
+        console.error('카지노 게임 좌석을 불러오지 못했어요', error);
+      }));
+      return;
+    }
+    if (this.design) {
+      this.colliders.push(...buildCasinoDesign(this.scene, this.design, CASINO_ROOM));
+      this.buildExitDoor();
+      for (const table of CASINO_TABLES) this.buildPokerTable(table);
+      this.buildBlackjackTable();
+      this.buildStaff();
+      this.buildMachine();
+      return;
+    }
     const scene = this.scene;
     const { halfX, halfZ } = CASINO_ROOM;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(halfX * 2, halfZ * 2), toonMat({ map: carpetTexture() }));
@@ -339,7 +374,7 @@ export class CasinoInterior {
   }
 
   buildStaff() {
-    this.staff = CASINO_STAFF.map((member) => {
+    this.staff = CASINO_STAFF.filter((member) => !this.rouletteFloor || member.role === 'cashier').map((member) => {
       const avatar = new Avatar(npcLook({ type: 'human', shirt: member.shirt, pants: member.pants,
         hair: member.hair, hairStyle: member.hairStyle, skin: '#f6cba6' }), { height: 1.7 });
       avatar.root.position.set(member.x, 0, member.z);
@@ -349,6 +384,79 @@ export class CasinoInterior {
         z: member.useZ, r: 1.2, label: '카지노 칩 환전', name: member.name });
       return avatar;
     });
+  }
+
+  async buildLiveFloor() {
+    const installation = await buildRoulettePreview(this.scene);
+    installation.root.userData.visualOnly = false;
+    this.rouletteWheel = installation.root.getObjectByName('RouletteWheel');
+    this.colliders.push(...installation.colliders);
+    for (const station of BETTING_STATIONS) {
+      this.spots.push({ kind: 'roulette-seat', seatNo: station.id, x: station.x, z: station.z + 1.45,
+        r: 1.65, label: `룰렛 ${station.id}번 의자에 앉기` });
+    }
+    const floor = await buildCasinoFloorLayout(this.scene);
+    this.colliders.push(...floor.colliders);
+    for (const [index, spec] of CASINO_FLOOR_ASSETS.entries()) {
+      const kind = spec.id === 'slots' ? 'slot' : spec.id === 'holdem' ? 'poker' : 'blackjack';
+      this.spots.push({ kind, x: spec.x, z: spec.z, footprint: [floor.colliders[index]], r: 1,
+        label: kind === 'slot' ? '777 슬롯머신 플레이' : kind === 'poker' ? '포커 테이블' : '블랙잭 테이블' });
+    }
+  }
+
+  setRouletteState(snapshot) {
+    this.rouletteSnapshot = snapshot;
+    if (this.rouletteSeat && snapshot.mySeatNo !== this.rouletteSeat.id) this.standRoulette();
+    if (snapshot.mySeatNo != null && !this.rouletteSeat) this.sitRoulette(snapshot.mySeatNo);
+    for (const spot of this.spots) if (spot.kind === 'roulette-seat') {
+      const occupied = snapshot.members?.some((member) => member.seatNo === spot.seatNo);
+      spot.label = occupied ? `룰렛 ${spot.seatNo}번 · 사용 중` : `룰렛 ${spot.seatNo}번 의자에 앉기`;
+    }
+  }
+
+  sitRoulette(seatNo) {
+    const station = BETTING_STATIONS.find((seat) => seat.id === seatNo);
+    if (!station) return;
+    this.sofaSeat = null;
+    this.sofaFrom = null;
+    if (!this.rouletteSeat) this.rouletteStandPosition = this.player.position.clone();
+    this.rouletteSeat = station;
+    this.player.position.set(station.x, 0, station.z + 1.45);
+    this.yaw = Math.PI;
+    this.player.rotation.y = this.yaw;
+    this.rouletteSeatDrop = this.avatar.seatDrop();
+  }
+
+  standRoulette() {
+    if (!this.rouletteSeat) return;
+    const { x, z } = this.rouletteSeat;
+    const [standX, standZ] = pickStandSpot({ seat: [x, z + 1.45], away: [1, 0],
+      saved: this.rouletteStandPosition && [this.rouletteStandPosition.x, this.rouletteStandPosition.z] },
+    (px, pz) => this.canWalk(px, pz));
+    this.player.position.set(standX, 0, standZ);
+    this.rouletteSeat = null;
+    this.rouletteStandPosition = null;
+  }
+
+  sitSofa(spot, people = []) {
+    const sofa = this.sofaSpots.find(candidate => candidate.id === spot?.id);
+    if (!sofa || this.sofaSeat || this.rouletteSeat || !sofaSeatAvailable(sofa.seat, people)) return false;
+    this.sofaFrom = [this.player.position.x, this.player.position.z];
+    this.sofaDrop = this.avatar.seatDrop();
+    this.sofaSeat = sofa.seat;
+    this.player.position.set(sofa.seat.x, 0, sofa.seat.z);
+    this.yaw = this.player.rotation.y = sofa.seat.yaw;
+    return true;
+  }
+
+  standSofa(people = []) {
+    if (!this.sofaSeat) return false;
+    const point = sofaStandSpot(this.sofaSeat, this.sofaFrom, (x, z) => this.canWalk(x, z), people);
+    if (!point) return false;
+    this.player.position.set(point[0], 0, point[1]);
+    this.sofaSeat = null;
+    this.sofaFrom = null;
+    return true;
   }
 
   buildExitDoor() {
@@ -393,7 +501,7 @@ export class CasinoInterior {
   buildPokerTable({ x, z, turn = 0, scale = 1 }) {
     this.colliders.push(...CASINO_POKER_COLLIDERS);
     this.spots.push(CASINO_POKER_INTERACTION);
-    new GLTFLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}${CASINO_POKER_MODEL}`).then(({ scene }) => {
+    this.assetLoads.push(new GLTFLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}${CASINO_POKER_MODEL}`).then(({ scene }) => {
       scene.position.set(x, 0, z);
       scene.rotation.y = turn;
       scene.scale.setScalar(scale);
@@ -403,13 +511,16 @@ export class CasinoInterior {
         part.receiveShadow = true;
       });
       this.scene.add(scene);
-    }).catch((error) => console.error('홀덤 테이블 GLB를 불러오지 못했어요', error));
+    }).catch((error) => {
+      this.assetErrors.push({ asset: CASINO_POKER_MODEL, error });
+      console.error('홀덤 테이블 GLB를 불러오지 못했어요', error);
+    }));
   }
 
   buildBlackjackTable() {
     this.colliders.push(...CASINO_BLACKJACK_COLLIDERS);
     this.spots.push(CASINO_BLACKJACK_INTERACTION);
-    new GLTFLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}${CASINO_BLACKJACK_MODEL}`).then(({ scene }) => {
+    this.assetLoads.push(new GLTFLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}${CASINO_BLACKJACK_MODEL}`).then(({ scene }) => {
       scene.position.set(blackjackTable.x, 0, blackjackTable.z);
       scene.rotation.y = blackjackTable.turn;
       scene.scale.setScalar(blackjackTable.scale);
@@ -419,11 +530,14 @@ export class CasinoInterior {
         part.receiveShadow = true;
       });
       this.scene.add(scene);
-    }).catch((error) => console.error('블랙잭 테이블 GLB를 불러오지 못했어요', error));
+    }).catch((error) => {
+      this.assetErrors.push({ asset: CASINO_BLACKJACK_MODEL, error });
+      console.error('블랙잭 테이블 GLB를 불러오지 못했어요', error);
+    }));
   }
 
   buildMachine() {
-    new GLTFLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}models/triple_slot_machine.glb`).then(({ scene }) => {
+    this.assetLoads.push(new GLTFLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}models/triple_slot_machine.glb`).then(({ scene }) => {
       for (const { x, z, turn, scale } of CASINO_SLOT_BANKS) {
         const bank = scene.clone(true);
         bank.position.set(x, 0, z);
@@ -436,9 +550,12 @@ export class CasinoInterior {
         });
         this.scene.add(bank);
       }
-    }).catch((error) => console.error('카지노 슬롯머신 GLB를 불러오지 못했어요', error));
+    }).catch((error) => {
+      this.assetErrors.push({ asset: 'models/triple_slot_machine.glb', error });
+      console.error('카지노 슬롯머신 GLB를 불러오지 못했어요', error);
+    }));
 
-    new GLTFLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}models/crimson_roulette.glb`).then(({ scene }) => {
+    this.assetLoads.push(new GLTFLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}models/crimson_roulette.glb`).then(({ scene }) => {
       scene.position.set(CASINO_ROULETTE.x, 0, CASINO_ROULETTE.z);
       scene.rotation.y = CASINO_ROULETTE.turn;
       scene.scale.setScalar(CASINO_ROULETTE.scale);
@@ -448,7 +565,10 @@ export class CasinoInterior {
         part.receiveShadow = true;
       });
       this.scene.add(scene);
-    }).catch((error) => console.error('카지노 룰렛 GLB를 불러오지 못했어요', error));
+    }).catch((error) => {
+      this.assetErrors.push({ asset: 'models/crimson_roulette.glb', error });
+      console.error('카지노 룰렛 GLB를 불러오지 못했어요', error);
+    }));
 
     this.colliders.push(...CASINO_SLOT_COLLIDERS, CASINO_ROULETTE_COLLIDER);
     for (const machine of CASINO_MACHINES) {
@@ -466,6 +586,7 @@ export class CasinoInterior {
     this.player.position.copy(position);
     this.player.rotation.y = rotation;
     this.scene.add(this.player);
+    if (this.sofaSeat) this.sofaDrop = this.avatar.seatDrop();
   }
 
   canWalk(x, z) {
@@ -475,6 +596,13 @@ export class CasinoInterior {
 
   //  stick: 모바일 조이스틱 { x: 오른쪽, y: 앞 } (키를 안 누를 때만)
   update(dt, t, keys, busy, mirror = null, stick = null) {
+    const uiBusy = busy;
+    if (this.rouletteWheel && this.rouletteSnapshot) {
+      const snapshot = this.rouletteSnapshot;
+      const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      this.rouletteWheel.rotation.z = -rouletteWheelAngle(snapshot, wheelServerNow(snapshot, snapshot.receivedAt), reduced);
+    }
+    if (this.rouletteSeat || this.sofaSeat) busy = true;
     const view = this.view, follow = !view.overview;
     if (!view.started) view.start();
     let forward = 0, right = 0, push = 1;
@@ -502,8 +630,13 @@ export class CasinoInterior {
       }
       this.yaw = Math.atan2(moveX, moveZ);
     }
-    if (follow && view.bodyYaw() !== null) this.yaw = view.bodyYaw(); // 1인칭: 몸은 늘 보는 쪽
-    this.avatar.animate(dt, t, { moving, run: running, yaw: this.yaw });
+    if (!this.sofaSeat && follow && view.bodyYaw() !== null) this.yaw = view.bodyYaw(); // 1인칭: 몸은 늘 보는 쪽
+    this.avatar.animate(dt, t, { moving, run: running, yaw: this.yaw, fidget: !this.rouletteSeat && !this.sofaSeat });
+    if (this.rouletteFloor || this.design) {
+      const seatWeight = this.avatar.seatPose(dt, !!this.rouletteSeat || !!this.sofaSeat, this.sofaSeat ? .1 : 1.4);
+      if (this.rouletteSeat) this.player.position.y = (.89 - this.rouletteSeatDrop) * seatWeight;
+      if (this.sofaSeat) this.player.position.y = (this.sofaSeat.seatTop - this.sofaDrop) * seatWeight;
+    }
 
     // 카메라: 따라가기는 그대로 붙어 가고, C 로 바꾼 직후만 부드럽게 넘어감 (interior.js 와 같은 방식)
     view.update(dt, p, _fPos, _fLook, follow);
@@ -525,13 +658,14 @@ export class CasinoInterior {
     if (this.camera.near !== near || this.camera.fov !== fov) { this.camera.near = near; this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     view.see(dt, this.camPos, p, true);
 
+    if (this.sofaSeat && !uiBusy) return { kind: 'leaveCasinoSofa', label: '소파에서 일어나기', x: p.x, z: p.z, r: 1 };
     if (busy) return null;
     let nearest = null, distance = Infinity;
     for (const spot of this.spots) {
       const d = casinoSpotDistance(spot, p.x, p.z);
       if (d < spot.r && d < distance) { nearest = spot; distance = d; }
     }
-    return nearest;
+    return casinoLoungeInteraction({ x: p.x, z: p.z, nearest, busy, seated: !!this.rouletteSeat });
   }
 
   baseFov() { return this.camera.aspect < 1 ? 57 : 42; }

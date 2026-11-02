@@ -9,10 +9,12 @@ import { compositeBoth } from './compositor.js';
 import { buildChassisColoredBody, buildCustomizedBody } from './vehicleAppearance.js';
 import { DEFAULT_TEMPLATE, makeWheel } from '../game/car.js';
 import { chassisTemplate } from '../game/vehicleChassis.js';
+import { lockLiveryDoc } from '../game/realCars.js';
 
 /** template: chassisTemplateFor(bodyClass, base) · doc: Customization v1 · uploads: Map(fileId → 이미지) */
 export function buildLookBody(template, doc, { uploads, grade = 'COMMON', realModel = null } = {}) {
   const cls = template.manifest.bodyClass ?? 'OPEN';
+  doc = lockLiveryDoc(realModel, doc); // F1 은 스티커 바탕색까지 흰 · 검 · 빨
   if (cls === 'OPEN' || !doc.decals.length) return buildChassisColoredBody(cls, grade, doc, realModel);
   return buildCustomizedBody(template, doc, compositeBoth(template, doc, { uploads }), { grade, realModel });
 }

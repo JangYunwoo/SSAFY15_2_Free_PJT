@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { basic, rbox, toonMat, U } from './toon.js';
 import { gardenShapes } from './roseGarden.js';
 import { signTexture } from './textures.js';
+import { ddpClear, DDP_ROSE_BEDS } from './ddpBuilding.js';
 
 const WIN = '#b9e2f5';
 // 글씨판 (판 크기 w×h · 글씨 크기는 판 높이에 맞춤)
@@ -158,15 +159,21 @@ export function magicCastle({ M }) {
   }
 }
 
-// ── DDP: 은빛 곡면 양옆 LED 장미 정원 (장미공원과 같은 겹장미 모양 · 흰색 · 노을이 지면 빛남) + DDP 글씨 조형 ──
+// ── DDP: 타원 서쪽 끝 북서쪽 · 동쪽 끝 남동쪽 두 자리의 LED 장미 정원 (장미공원과 같은 겹장미 모양 · 흰색 · 노을이 지면 빛남) + 바닥 LED 점 ──
 //  줄기는 곧은 막대 대신 송이마다 다르게 휜 가는 관 (키 · 기울기 · 굽은 정도가 제각각) · 송이는 줄기 끝 방향을 따라 살짝 기울어 핌
 const rnd = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
 export function ddpGarden({ M, add, world, l, s }) {
-  // 장미밭: 건물 양옆 (부지를 앞뒤로 줄이고 좌우로 넓힌 자리 · 건물 끝 x ±3.3 ~ 부지 끝 ±4.3 · 동쪽 경사로 바깥)
-  const blooms = [];
+  // 장미밭 두 자리 (외피 가장자리에서 0.22 띄움 · 바깥 가장자리는 들쭉날쭉하게 솎아 타원 곡면을 따라 흐르게)
+  //  부지 밖 잔디까지 나가는 자리라 흩어 심는 나무·덤불·벤치가 안 들어오게 비움
+  const blooms = [], spots = [];
   let n = 0;
-  for (const side of [-1, 1]) for (let col = 0; col < 5; col++) for (let z0 = -1.85; z0 <= 1.85 + 1e-6; z0 += 0.17, n++) {
-    const x = side * (3.4 + col * 0.19 + (rnd(n, 1) - 0.5) * 0.08), z = z0 + (col % 2) * 0.085 + (rnd(n, 2) - 0.5) * 0.07;
+  for (const P of DDP_ROSE_BEDS) for (let x0 = P.x0, c = 0; x0 <= P.x1 + 1e-6; x0 += 0.19, c++) for (let z0 = P.z0; z0 <= P.z1 + 1e-6; z0 += 0.17, n++) {
+    const x = x0 + (rnd(n, 1) - 0.5) * 0.08, z = z0 + (c % 2) * 0.085 + (rnd(n, 2) - 0.5) * 0.07;
+    if (!ddpClear(x, z, 0.22 + rnd(n, 9) * 0.12) || z > P.z1 || x > P.x1) continue;
+    const edge = Math.min(x - P.x0, P.x1 - x, z - P.z0, P.z1 - z); // 네모 끝은 둥글게 솎음
+    if (edge < 0.35 && rnd(n, 10) > edge / 0.35) continue;
+    spots.push([x, z]);
+    if (n % 3 === 0) { const c2 = { x: l.x + x * s, z: l.z + z * s, r: 0.9 }; (world.viewClear ||= []).push(c2); (world.propClear ||= []).push(c2); }
     const h = 0.15 + rnd(n, 3) * 0.13, lean = rnd(n, 4) * Math.PI * 2, bend = 0.015 + rnd(n, 5) * 0.045, kink = (rnd(n, 6) - 0.5) * 0.05;
     const dx = Math.cos(lean), dz = Math.sin(lean);
     // 아래는 곧게 서다가 위로 갈수록 한쪽으로 휘고, 중간에 반대쪽으로 한 번 살짝 굽음 (불규칙한 곡률)
@@ -186,10 +193,20 @@ export function ddpGarden({ M, add, world, l, s }) {
   // 밤: 송이가 스스로 빛나고 (노을 0.3 → 0.9 에서 켜짐) 정원 위로 은은한 빛 번짐
   world.landmarkTicks ||= [];
   world.landmarkTicks.push(() => { mat.emissiveIntensity = 1.1 * THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9); });
-  for (const x of [-3.8, 3.8]) for (const z of [-1.3, 0, 1.3]) world.glowSpots?.push([l.x + x * s, 0.3 * s, l.z + z * s, 1.3, '#fff4e2', [l.x + x * s, l.z + z * s]]);
-  // 'DDP' 글씨 조형 (입구 동쪽)
-  board(add, 'DDP', 0.9, 0.36, 1.55, 0.36, 1.84, { bg: '#d9dde2', fg: '#4a5560' });
-  M.box(0.95, 0.12, 0.2, '#b9c0c8', 1.55, 0.06, 1.84);
+  for (const [x, z] of [[-3.9, -1.9], [-2.6, -2.4], [-4.1, -0.6], [3.0, -0.6], [3.9, 0.3]]) world.glowSpots?.push([l.x + x * s, 0.3 * s, l.z + z * s, 1.3, '#fff4e2', [l.x + x * s, l.z + z * s]]);
+  // 바닥 LED 점: 서쪽 몸통을 두른 광장 바닥에 박힌 하늘빛 네모 (밤에 켜짐)
+  const dots = [];
+  for (let i = 0; i < 160 && dots.length < 46; i++) {
+    const x = -4.15 + rnd(i, 11) * 5.0, z = -1.95 + rnd(i, 12) * 3.85;
+    if (!ddpClear(x, z, 0.18) || spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 0.3)) continue;
+    if (dots.some(([dx, dz]) => Math.hypot(dx - x, dz - z) < 0.42)) continue;
+    dots.push([x, z]);
+  }
+  const dotMat = toonMat({ color: '#d7ecff', emissive: '#8fd0ff', emissiveIntensity: 0 });
+  const dotMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.012, 0.1), dotMat, dots.length);
+  dots.forEach(([x, z], i) => dotMesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0.006, z)));
+  add(dotMesh);
+  world.landmarkTicks.push(() => { dotMat.emissiveIntensity = 1.0 * THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9); });
 }
 
 // ── 코엑스 (부지 12×9칸 · 배율 1.5 → 모델 ±4 × ±3 · 북쪽이 봉은사 쪽 정문 광장)
@@ -237,6 +254,12 @@ export function gangnamTower({ M, add }) {
   for (let y = 1.0; y < 8; y += 1.0) M.box(2.24, 0.05, 2.24, '#5c86ad', 0, y, -0.2);
   for (const t of [-0.75, -0.25, 0.25, 0.75]) for (const [ax, az] of [[0, 0.91], [0, -1.31]]) M.box(0.05, 7.6, 0.05, '#e3edf5', t + ax, 3.8, az);
   for (const t of [-0.75, -0.25, 0.25, 0.75]) for (const ax of [1.11, -1.11]) M.box(0.05, 7.6, 0.05, '#e3edf5', ax, 3.8, -0.2 + t);
+  // 밤 야경: 층마다 세로 창살 사이 유리 칸 (네 면 · 1층 상가와 앞 전광판 자리는 비움) → 노을이 지면 창마다 켜짐 (city.js Merger.glow)
+  for (let y = 1.5; y < 8; y += 1.0) for (const [u, w] of [[-0.95, 0.24], [-0.5, 0.42], [0, 0.42], [0.5, 0.42], [0.95, 0.24]]) {
+    if (!(y > 4.7 && y < 6.3)) M.glow(w, 0.62, 0.03, '#8db6da', u, y, 0.92); // 앞 (전광판 뒤는 비움)
+    M.glow(w, 0.62, 0.03, '#8db6da', u, y, -1.32);
+    for (const sx of [-1, 1]) M.glow(0.03, 0.62, w, '#8db6da', sx * 1.12, y, -0.2 + u);
+  }
   M.box(1.8, 0.5, 1.8, '#9dbcd9', 0, 8.25, -0.2); M.box(1.4, 0.08, 1.4, '#6b7a86', 0, 8.54, -0.2);
   board(add, 'H', 0.5, 0.5, 0, 8.59, -0.2, { bg: '#6b7a86', fg: '#ffd23f' }).rotation.x = -Math.PI / 2;
   // 1층 상가 차양 (지하철 입구 반대편)
@@ -254,6 +277,14 @@ export function b63Building({ M }) {
     for (let k = 0.5; k < h; k += 0.5) M.geom(prism(back + 0.04, front + 0.04, d + 0.04, 0.04), '#b98f2a', 0, y + k, 0, 0, 1, 1, 1, -Math.PI / 2);
     for (const sg of [-1, 1]) M.box(0.1, h, 0.1, '#fbe7a6', sg * front * 0.48, y + h / 2, d / 2 + 0.05); // 앞 모서리 반짝임
     M.geom(prism(back + 0.08, front + 0.08, d + 0.08, 0.1), '#c99f3a', 0, y + h, 0, 0, 1, 1, 1, -Math.PI / 2); // 단 띠
+    // 밤 야경: 층 띠 사이 창 줄 (앞 · 뒤 면 · 볼록한 면을 따라) → 노을이 지면 창마다 켜짐 (city.js Merger.glow)
+    for (let k = 0.25; k < h - 0.1; k += 0.5) for (const [wd, bulge, sz] of [[front, 0.09, 1], [back, 0.06, -1]]) {
+      const n = Math.max(2, Math.floor((wd - 0.25) / 0.3));
+      for (let i = 0; i < n; i++) {
+        const x = (i - (n - 1) / 2) * 0.3, zf = sz * (d / 2 + bulge * (1 - (2 * x / wd) ** 2) + 0.015);
+        M.glow(0.2, 0.28, 0.03, '#d6a947', x, y + k, zf, -sz * Math.atan(bulge * 8 * x / (wd * wd)));
+      }
+    }
     y += h;
   }
   M.geom(prism(1.2, 0.95, 0.75, 0.55), '#c99f3a', 0, y, 0, 0, 1, 1, 1, -Math.PI / 2);
@@ -290,7 +321,8 @@ export function mokdongApts({ M, add }) {
       const y = 0.6 + f * 0.5;
       M.box(1.24, 0.06, 0.16, '#e6e0d2', x, y, 0.16); // 베란다 바닥
       M.box(1.22, 0.12, 0.02, '#cfd9e2', x, y + 0.1, 0.24); // 난간
-      if (f % 2 === 0) for (const dx of [-0.3, 0.3]) M.box(0.36, 0.3, 0.04, WIN, x + dx, y + 0.24, 0.1);
+      for (const dx of [-0.3, 0.3]) M.glow(0.36, 0.3, 0.03, WIN, x + dx, y + 0.24, 0.1); // 층마다 베란다 창 (밤 야경 · city.js Merger.glow)
+      if (f % 2 === 0) for (const sx of [-1, 1]) M.glow(0.03, 0.26, 0.3, WIN, x + sx * 0.615, y + 0.24, -0.4); // 옆면 창 (한 층 걸러)
     }
     M.box(0.5, 0.45, 0.4, '#d8d2c4', x, h + 0.22, -0.5); // 옥상 기계실
     board(add, `${10 + i}${i + 1}`, 0.5, 0.3, x, h - 0.45, 0.11, { bg: '#f4f1e8', fg: '#3f6f98' });
@@ -310,6 +342,13 @@ export function gasanTowers({ M, add }, towers) {
     for (let y = 1.0; y < h; y += 1.0) M.box(w + 0.03, 0.05, w + 0.03, '#3f6f98', x, y, z);
     for (const t of [-0.3, 0, 0.3]) for (const s of [-1, 1]) { M.box(0.05, h - 0.4, 0.05, '#e3edf5', x + t * w, (h - 0.4) / 2 + 0.2, z + s * (w / 2 + 0.02)); M.box(0.05, h - 0.4, 0.05, '#e3edf5', x + s * (w / 2 + 0.02), (h - 0.4) / 2 + 0.2, z + t * w); }
     M.box(w * 0.55, 0.45, w * 0.55, '#8d9299', x, h + 0.22, z); M.box(w * 0.3, 0.12, w * 0.3, '#ffd23f', x, h + 0.5, z);
+    // 밤 야경: 층마다 세로 창살 사이 유리 칸 (네 면 · city.js Merger.glow) · 첫 탑 앞면 G VALLEY 글씨 뒤는 비움
+    for (let y = 1.5; y < h - 0.3; y += 1.0) for (const [u, k] of [[-0.4, 0.2], [-0.15, 0.3], [0.15, 0.3], [0.4, 0.2]]) {
+      const cw = k * w - 0.07, o = w / 2 + 0.025;
+      if (!(x === towers[0][0] && Math.abs(y - 3.0) < 0.6)) M.glow(cw, 0.6, 0.03, c, x + u * w, y, z + o);
+      M.glow(cw, 0.6, 0.03, c, x + u * w, y, z - o);
+      for (const s of [-1, 1]) M.glow(0.03, 0.6, cw, c, x + s * o, y, z + u * w);
+    }
   }
   board(add, 'G VALLEY', 1.0, 0.24, -1.1, 3.0, -0.28, { bg: '#ffffff', fg: '#2a6fb2' });
 }

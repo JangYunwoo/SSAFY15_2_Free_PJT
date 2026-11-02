@@ -3,6 +3,7 @@ import { box } from './world.js';
 import { toonMat, basic } from './toon.js';
 import { signTexture } from './textures.js';
 import { MULTICAMPUS_SITE as P } from './multicampusSite.js';
+import { Merger, vcMat } from './city.js';
 
 // 정면 간판 (건물 묶음 기준 · 정면은 +x): 폭 · 높이 · 가운데 높이
 const SIGN = { w: 2.35, h: 0.62, y: 3.25 };
@@ -22,10 +23,14 @@ export function buildMulticampus(world) {
   box(P.width + 0.12, 0.25, P.depth + 0.12, '#7c91a3', 0, 7.48, 0, g);
   box(P.width * 0.45, 0.42, P.depth * 0.4, '#b8c3cb', -0.7, 7.72, -0.5, g);
 
-  for (const z of [-1.75, -0.55, 0.65, 1.85]) for (const y of [1.65, 3.1, 4.55, 6.0]) {
-    box(0.08, 0.72, 0.78, '#91bed6', P.width / 2 + 0.14, y, z, g);
-    box(0.1, 0.08, 0.88, '#ffffff', P.width / 2 + 0.19, y, z, g);
+  // 창: 네 면 · 층마다 넷 (밤엔 불 켜짐 · city.js Merger.glow) · 가운데 흰 가로 창살
+  const W = new Merger(), hw = P.width / 2;
+  for (const u of [-1.75, -0.55, 0.65, 1.85]) for (const y of [1.65, 3.1, 4.55, 6.0]) {
+    W.glow(0.08, 0.72, 0.78, '#91bed6', hw + 0.14, y, u); W.box(0.1, 0.08, 0.88, '#ffffff', hw + 0.19, y, u);                    // 정면 (+x)
+    W.glow(0.08, 0.72, 0.78, '#91bed6', -hw - 0.04, y, u); W.box(0.1, 0.08, 0.88, '#ffffff', -hw - 0.09, y, u);                  // 뒤 (-x)
+    for (const s of [-1, 1]) { W.glow(0.78, 0.72, 0.08, '#91bed6', u, y, s * (hw + 0.04)); W.box(0.88, 0.08, 0.1, '#ffffff', u, y, s * (hw + 0.09)); } // 옆 (±z)
   }
+  g.add(W.build(vcMat()));
 
   box(0.22, 2.35, 2.25, '#dceff5', P.width / 2 + 0.16, 1.18, 0, g);
   box(0.08, 2.05, 0.82, '#52788c', P.width / 2 + 0.3, 1.03, -0.48, g);

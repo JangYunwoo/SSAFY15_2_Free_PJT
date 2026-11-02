@@ -16,11 +16,28 @@ const WALL_FADE = 0.18; // 잘라 낸 벽의 불투명도
 export class InteriorView {
   constructor(room) {
     this.room = room;
-    this.limits = roomLimits(room.cameraRoom());
+    this.limits = this.roomLimits();
     //  fp: 1인칭을 켰는지 · look: 1인칭 위아래 · fpT: 3인칭(0)↔1인칭(1) 넘어가는 정도 · push: 휠을 끝까지 당긴 뒤 더 굴린 양
     //  overview: C 로 켠 방 전체 보기 (Interior 의 고정 시점)
     Object.assign(this, { yaw: 0, pitch: FOLLOW.pitch, dist: this.limits.startDist, fp: false, look: FP_LOOK.start, fpT: 0, push: 0, overview: false, started: false });
     this.target = new THREE.Vector3();
+  }
+
+  // 방 크기로 묶는 범위 · centerX: 방 가운데가 0 이 아닌 방 (넓힌 집 2층은 옆 방)
+  roomLimits() {
+    const room = this.room.cameraRoom(), limits = roomLimits(room), cx = room.centerX || 0;
+    if (cx) limits.box = { ...limits.box, x0: limits.box.x0 + cx, x1: limits.box.x1 + cx };
+    return limits;
+  }
+  // 층을 옮겼을 때: 새 방 범위 · 벽을 다시 모으고 카메라를 캐릭터에 바로 붙임 (옆 방까지 미끄러지지 않게)
+  reroom() {
+    const d = this.dist;
+    this.limits = this.roomLimits();
+    this.dist = Math.min(d, this.limits.maxDist);
+    for (const w of this.walls || []) for (const m of w.meshes) { m.material.opacity = 1; m.material.depthWrite = true; } // 잘라 낸 채 남지 않게
+    this.resetWalls();
+    const p = this.room.player.position;
+    this.target.set(p.x, p.y + FOLLOW.lift, p.z);
   }
 
   // 들어갈 때 한 번: 캐릭터 뒤에서 시작 (생성 자리마다 보는 쪽이 달라서 room.yaw 기준)

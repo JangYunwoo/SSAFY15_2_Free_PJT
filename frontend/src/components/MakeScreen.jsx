@@ -3,6 +3,8 @@ import { SKIN_TONES, CLOTH_COLORS, GENDERS, baseHair, defaultLook } from '../gam
 import { sfx } from '../game/sfx.js';
 import { ui } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
+import { authApi } from '../api/authApi.js';
+import { canContinueFromName } from './makeNameValidation.js';
 
 // 주민 만들기: 이름 → 기본(성별·피부) → 옷 색 → 완성 (한 단계씩) · 주민은 사람만
 // 처음 고를 수 있는 건 성별·피부색·윗옷 색·바지 색뿐. 얼굴은 콩알 눈, 머리는 남자 짧은 머리 · 여자 단발
@@ -48,24 +50,43 @@ export default function MakeScreen({ engine }) {
   const account = ui.get().account;
   const nicknameLocked = !!account && !!engine.saved();
   const [look, setLook] = useState(() => baseLook(engine.look()));
-  const [name, setName] = useState(() => ui.get().account?.nickname || (engine.saved() ? '' : engine.name())); // 로그인했으면 닉네임
+  const [name, setName] = useState(() => account?.nicknamePending ? '' : (account?.nickname || (engine.saved() ? '' : engine.name())));
   const [step, setStep] = useState(0);
   const [seen, setSeen] = useState(0);
   const [nameError, setNameError] = useState('');
+  const [checkedName, setCheckedName] = useState('');
+  const [checking, setChecking] = useState(false);
+  const checkId = useRef(0);
   const [busy, setBusy] = useState(false);
   const nameRef = useRef(null);
   const cur = STEPS[step];
+  const nameCanContinue = canContinueFromName({ name, account, nicknameLocked, checkedName, checking });
 
   useEffect(() => { engine.setLook(look); }, [look, engine]);
   useEffect(() => { engine.setMakeView({ zoom: cur.zoom || 'body' }); }, [cur, engine]);
   useEffect(() => { if (cur.id === 'name') nameRef.current?.focus(); }, [cur]);
 
   const set = (key) => (v) => setLook((l) => ({ ...l, [key]: v }));
+  const checkNickname = async () => {
+    const candidate = name.trim();
+    if (!candidate || candidate.length > 8) { setNameError('닉네임은 1~8글자로 입력해 주세요.'); return; }
+    const requestId = ++checkId.current;
+    setChecking(true); setNameError(''); setCheckedName('');
+    try {
+      const result = await authApi.checkNickname(candidate);
+      if (requestId !== checkId.current) return;
+      if (result.available) { setName(candidate); setCheckedName(candidate); }
+      else { setNameError('이미 사용 중인 닉네임이에요. 다른 이름을 입력해 주세요.'); sfx.miss(); }
+    } catch (error) {
+      if (requestId === checkId.current) setNameError(error.message || '중복 확인을 마치지 못했어요. 다시 시도해 주세요.');
+    } finally { if (requestId === checkId.current) setChecking(false); }
+  };
   const go = (n) => {
     if (n < 0) { engine.toTitle(); return; }
     if (n > step && cur.id === 'name') {
       const nm = name.trim();
       if (!nm) { setNameError('이름을 입력해 주세요'); sfx.miss(); nameRef.current?.focus(); return; }
+      if (!nameCanContinue) { if (!checking) setNameError('닉네임 중복 확인을 해 주세요.'); sfx.miss(); return; }
       setName(nm);
     }
     sfx.click();
@@ -77,7 +98,10 @@ export default function MakeScreen({ engine }) {
     if (busy) return;
     setBusy(true);
     try { await engine.enterWorld(name.trim() || '주민', baseLook(look)); }
-    catch (e) { setNameError(e.message); setBusy(false); }
+    catch (e) {
+      if (e.code === 'ALREADY_CLAIMED') { setCheckedName(''); setStep(0); }
+      setNameError(e.message); setBusy(false);
+    }
   };
   const roll = () => { sfx.open(); setLook(randomLook()); };
   const setGender = (g) => setLook((l) => baseLook({ ...l, gender: g }));
@@ -120,13 +144,14 @@ export default function MakeScreen({ engine }) {
             <div className="make-name">
               <input ref={nameRef} value={name} maxLength={8} placeholder="이름 입력" autoComplete="off" spellCheck={false} aria-label="이름"
                 disabled={nicknameLocked}
-                aria-invalid={!!nameError} onChange={(e) => { setName(e.target.value); setNameError(''); }}
+                aria-invalid={!!nameError} onChange={(e) => { checkId.current++; setChecking(false); setCheckedName(''); setName(e.target.value); setNameError(''); }}
                 onKeyDown={(e) => {
                   if (e.nativeEvent.isComposing) return; // 한글 입력 중 Enter는 글자 확정
                   if (e.key === 'Enter') { e.preventDefault(); go(step + 1); } else if (e.key === 'Escape') go(step - 1);
                 }} />
               <span className="make-count">{name.length}/8</span>
               {nameError ? <p className="make-error" role="alert">{nameError}</p>
+                : checkedName && account && !nicknameLocked ? <p className="make-note" role="status">사용할 수 있는 닉네임이에요.</p>
                 : <p className="make-note">{nicknameLocked ? '닉네임 변경은 휴대폰 마이페이지에서 10,000냥으로 할 수 있어요.'
                   : account ? '첫 주민 이름은 한 번 무료로 정할 수 있어요. 모습·위치는 계정에 저장돼요.' : '손님 체험 기록은 이 브라우저에 저장돼요.'}</p>}
             </div>
@@ -162,7 +187,10 @@ export default function MakeScreen({ engine }) {
           <button type="button" className="btn" onClick={() => go(step - 1)} disabled={busy}>{step === 0 ? '처음으로' : '이전'}</button>
           {cur.id === 'done'
             ? <button type="button" className="btn big green" onClick={start} disabled={busy}>{busy ? '이사 가는 중…' : '동글스울로 출발!'}</button>
-            : <button type="button" className="btn green" onClick={() => go(step + 1)}>다음 ▶</button>}
+            : <div className="make-foot-actions">
+              {cur.id === 'name' && account && !nicknameLocked && <button type="button" className="btn" disabled={checking || !name.trim()} onClick={checkNickname}>{checking ? '확인 중…' : '중복 확인'}</button>}
+              <button type="button" className="btn green" disabled={busy || (cur.id === 'name' && !nameCanContinue)} onClick={() => go(step + 1)}>다음 ▶</button>
+            </div>}
         </div>
       </div>
       <p className="make-drag" aria-hidden="true">↔ 캐릭터를 드래그하면 돌려 볼 수 있어요</p>

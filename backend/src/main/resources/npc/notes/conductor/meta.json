@@ -72,7 +72,7 @@
   ]},
   {"id": "conductor.meta.quest.1", "topic": "meta.quest", "replies": [
     {"text": "할 일 말인가요? 제 할 일은 오늘 밤 공연이에요.", "emotion": "neutral"},
-    {"text": "심부름 같은 거라면 명동 안내소에 물어보세요.", "emotion": "neutral"}
+    {"text": "심부름 같은 거라면 청계광장 광장 안내소에 물어보세요.", "emotion": "neutral"}
   ]},
   {"id": "conductor.meta.code.1", "topic": "meta.code", "replies": [
     {"text": "암호 같은 건가요? 저한텐 악보가 암호예요.", "emotion": "happy"},

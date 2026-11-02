@@ -1,64 +1,70 @@
 import { storyApi } from '../api/storyApi.js';
-import { tierLock, tierUnlocked } from './contentTiers.js';
+import { tasteAccess, tierLock, tierUnlocked } from './contentTiers.js';
 import { isCameraGame } from './cameraGames.js';
 import { walkingChallengeChecklist } from './walkingChallenge.js';
 
 export const AUTO_MOVE_LOCK_MESSAGE = '서울 상경(1단계)을 마치면 자동 이동이 열려요. 지금은 길 안내를 따라 걸어 보세요.';
-export const GARAGE_LOCK_MESSAGE = "3단계 '첫 자동차'에서 직접 그린 차를 만들면 차고가 열려요.";
+export const GARAGE_LOCK_MESSAGE = "3단계 '첫 자동차'에서 두 발 레이스를 마치면 차고가 열려요.";
 
 /** 미니게임 미션 안내: 추천 게임(아직 안 해 본 가장 가까운 카메라 게임) 이름을 넣는다 */
 export function minigameCopy(name) {
   const where = name ? `가까운 「${name}」처럼 ` : '';
-  return `2/4 미니게임 · ${where}아직 안 해 본 🎮 카메라 미니게임 하나를 끝내고 보상 냥을 받아 보자. 카메라를 켜고 손(몸) 인식으로 플레이해야 인정돼. 손 인식으로 하면 냥도 ×4야!`;
+  return `2/4 미니게임 · 보리가 소개한 강남 유나의 손 게임! ${where}아직 안 해 본 🎮 카메라 미니게임 하나를 끝내 보자. 카메라를 켜고 손(몸) 인식으로 하는 걸 추천해 — 냥이 4배야! 카메라가 없으면 키보드로 해도 인정돼.`;
 }
 
 const COPY = {
   ARRIVE_GWANGHWAMUN: '오랜만이야! 고향에서 같이 놀던 김싸피야. 내가 먼저 동글스울에 자리 잡았어. 이제부터 네 서울 생활을 도와줄게.',
-  TOUR_GWANGHWAMUN: '우선 나랑 광화문광장을 한 바퀴 걸어 보자. 자유롭게 둘러본 뒤 다시 말을 걸어 줘.',
-  RETURN_AFTER_TOUR: '광화문 산책을 마쳤어. 김싸피에게 돌아가 다음 안내를 들어 보자.',
-  OPEN_MAP: '이제 큰 지도를 열어 봐. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼. 아직 가 보지 않은 곳은 회색이고, 직접 방문하면 선명하게 열려.',
-  RETURN_AFTER_MAP: '지도를 확인했어. 김싸피에게 돌아가 다음 안내를 들어 보자.',
-  TALK_TO_LOCAL: '동글스울 주민 한 명에게 먼저 말을 걸어 봐. 대화를 마치고 내게 돌아오면 돼.',
-  RETURN_AFTER_LOCAL: '첫 주민과 인사했어. 김싸피에게 돌아가 다음 안내를 들어 보자.',
+  REUNION_TALK: '야, 우리 진짜 오랜만이잖아! 옛날 이야기 좀 하고 가자 ㅋㅋ',
+  TOUR_GWANGHWAMUN: '우선 나랑 경복궁을 시계방향으로 한 바퀴 걸어 보자. 광화문 왼쪽에서 출발해 담장 바로 바깥 잔디를 따라 서쪽 → 북쪽 → 동쪽 담을 돌고 광화문 오른쪽으로 오면 돼. 바닥의 반짝이는 화살표를 따라가!',
+  OPEN_MAP: '이제 큰 지도를 열어 봐. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼. 가 보지 않은 곳은 회색이고 직접 방문하면 선명하게 열려. 레미 위치를 찍어 줄 테니 강조된 「여기로 길 안내」를 눌러 봐.',
+  WALK_TO_HONGDAE: '레미가 있는 홍대로 걸어가자! 바닥의 반짝이는 화살표를 따라 서쪽으로 쭉 가면 돼. 지하철은 다음 장에서 같이 타 보자.',
+  EXPLORE_HONGDAE: '홍대 도착! 레미를 만나기 전에 홍대 거리를 둘러보자. 홍대 놀이터 · 인형뽑기 가게 · 홍대입구역 출구, 바닥의 노란 원 세 곳에 들러 봐.',
+  TALK_TO_LOCAL: '홍대 구경 끝! 이제 홍대 코인노래방 레미에게 인사하자.',
+  RIDE_TO_BORI: '이제 돈 벌 차례! 보리는 왕십리역 근처 농부의마켓(경동시장)에 있어. 가까운 역에서 2호선을 타고 왕십리역에서 내리자. 걸어가거나 다른 방법으로 가도 보리와 이야기하면 돼.',
+  SUBWAY_RIDE: '레미가 있는 홍대로 가자. 시청역에서 2호선을 타고 홍대입구역에서 내려! 시청역 입구는 광장 남쪽 계단이야. 지도에서 🚇 아이콘을 눌러도 돼.',
   LEARN_CONTROLS: '먼저 걸어 보고, 나와 대화하고, 지도를 열어 보자. 준비되면 알려 줘.',
-  DISCOVER_FIRST_PLACE: '광화문 밖을 직접 걸어 첫 장소를 찾아 봐. 목적지는 넓은 범위로만 알려 줄게.',
-  RETURN_WITH_DISCOVERY: '새 장소를 발견했어! 김싸피에게 돌아가 첫 번째 보물 「광화문 현판 조각」을 받아 보자.',
+  DISCOVER_FIRST_PLACE: '레미가 추천한 홍대 골목을 둘러봐. 코인노래방·인형뽑기·홍대공원·미용실 중 한 곳을 찾아보자. 다른 장소를 먼저 발견해도 인정돼!',
   EARN_FIRST_BELL: '배달·미니게임·낚시·농사를 하나씩 직접 해 보고, 각 일거리로 냥을 버는 법을 익히자.',
-  TRY_DELIVERY: '1/4 배달 · 농부의마켓 청과상 보리에게 과일 심부름을 받고, 과일 10개를 전달해 보상 냥을 받아 보자.',
+  TRY_DELIVERY: '1/4 배달 · 레미가 소개한 농부의마켓 보리에게 과일 심부름을 받고, 과일 10개를 전달해 보자. 보리가 강남 유나가 손 빠른 사람을 찾더라네.',
+  MEET_YUNA: '배달 끝! 보리가 강남 유나가 손 빠른 사람을 찾더라네. 2호선을 타고 강남역 무대로 가서 유나를 만나 보자. 어떻게 가든 유나와 이야기하면 돼.',
   TRY_MINIGAME: minigameCopy(null),
-  TRY_FISHING: '3/4 낚시 · 물가에서 물고기를 한 마리 잡은 뒤 노량진 수산시장 매입상에게 팔아 냥을 벌어 보자.',
+  TRY_FISHING: '3/4 낚시 · 유나가 소개한 노량진 한강 낚시터 첨벙에게 배워 물고기를 한 마리 잡은 뒤, 수산시장 매입상에게 팔아 보자.',
   // 아직 물고기를 못 잡았을 때 김싸피가 먼저 들려주는 낚시 방법 (서버 단계는 TRY_FISHING 그대로)
-  TRY_FISHING_LEARN: '3/4 낚시 · 먼저 바닷가 물가로 가 보자. 물가에 서면 「바다 낚시하기」가 떠. E 키로 낚싯대를 꺼내고, Space나 마우스를 꾹 눌러 힘을 모았다가 떼면 던져져. 입질이 오면 바로 눌러서 끌어올리면 돼!',
+  TRY_FISHING_LEARN: '3/4 낚시 · 먼저 바닷가나 한강 물가로 가 보자. 물가에 서면 「바다 낚시하기」나 「한강 낚시하기」가 떠. 선착장 근처에서는 낚시할 수 없어! E 키로 낚싯대를 꺼내고, Space나 마우스를 꾹 눌러 힘을 모았다가 떼면 던져져. 입질이 오면 바로 눌러서 끌어올리면 돼!',
   TRY_FISHING_SELL: '3/4 낚시 · 잡았구나! 이제 노량진 수산시장 매입상에게 팔아 보자.',
-  TRY_FARMING: '4/4 농사 · 우편함에 생활 정착 지원금 520냥을 보냈어. 먼저 받아 두자. 그다음 ① 부동산이나 농장섬 농장 상점에서 농장 땅 사기 ② 농장에서 씨앗 사기 ③ 심고 물 주기 ④ 수확해서 팔기 순서로 해 보자.',
-  WALKING_CHALLENGE: '광화문에서 출발해 경복궁, 경동시장, 중랑 장미정원을 지나 자동차 매장까지 다섯 지점을 두 발로 달려 보자. 현재 목표는 체크리스트와 길 안내에 표시돼.',
-  CREATE_FIRST_VEHICLE: '자동차 매장에 들어가면 그림판이 바로 열려. 직접 그림을 그리고 첫 자동차를 만들어 저장해 보자.',
-  EQUIP_FIRST_VEHICLE: '완성한 자동차를 내 차 목록에서 동글스울에서 탈 차로 장착해 보자.',
-  GET_DRIVING_LICENSE: '운전면허시험장을 찾아가 면허를 발급받자.',
-  COMPLETE_FIRST_RACE: '면허를 땄으니 서버가 판정하는 첫 레이스를 완주해 봐. 실패해도 잃는 건 없어.',
-  RECEIVE_FIRST_VEHICLE: '첫 레이스 보상인 거래 불가 중고차를 확인해 보자.',
-  BUY_FIRST_HOME: '이제 서울에 정착할 차례야. 작은 집을 직접 구매해 봐.',
-  PLACE_FIRST_FURNITURE: '내 집에 들어가 가구를 하나 배치해 봐.',
-  INVITE_NPC_HOME: '집에서 초대 코드를 만들어 친구를 초대할 준비를 해 봐.',
-  TALK_WITH_AI_NPC: '김싸피가 아닌 AI 주민에게 궁금한 것을 직접 묻고, 주민의 대답을 끝까지 확인해 봐.',
-  BUILD_NPC_AFFECTION: '주민 부탁을 하나 완료해 친밀도를 쌓아 봐.',
-  CREATE_2D_DESIGN: '창작 캔버스에 자동차나 가구를 직접 그려 첫 2D 디자인을 제출해 봐.',
-  AI_3D_TRANSFORM: '제출한 그림을 AI가 3D 작품으로 완성할 때까지 생성 진행 상태를 확인해 보자.',
-  USE_CREATION: 'AI가 3D로 만든 작품을 저장한 뒤 직접 장착하거나 집에 배치해 봐.',
-  FULFILL_NPC_COMMISSION: '새 주민 부탁을 완료해 네 창작 경험을 증명해 봐.',
+  TRY_FARMING: '4/4 농사 · 우편함의 생활 정착 지원금 520냥을 받고, 성북 동글스울 부동산 너구리에게 텃밭을 분양받자. 농장섬에서 보리와 씨앗을 사서 심고 물을 주면 오늘 할 일은 끝이야. 다 자란 작물은 다음 장에서 같이 거두자.',
+  FARM_HARVEST: '보리와 약속한 수확 날이야. 농장섬 텃밭으로 가서 다 자란 작물을 하나 수확해 보자.',
+  SELL_AT_BOOTH: '첫 수확 축하해! 수확한 작물을 농부의마켓 채소 부스에 팔면 1막 마무리로 이어져.',
+  EARN_ACT1_INCOME: '네 가지 일거리를 다 해 봤구나! 이제 서울살이 첫 생활비를 모아 보자. 배달 · 미니게임 · 낚시 · 농사 중 세 가지 이상으로 순수입 2,000냥을 벌면 김싸피의 두 발 레이스로 이어져. 이 돈으로 첫 차를 사게 될 거야! 한 가지만 계속하면 보상이 조금씩 줄어드니 번갈아 해 봐.',
+  WALKING_CHALLENGE: '김싸피와 두 발 레이스! 서울 7개 스팟을 시계방향으로 돌자. 중랑장미공원 → 천호 · 광진 → 성수대교 → 용산 → 마포 → 월드컵경기장 · 은평 → 강북 녹지를 지나 부릉부릉 자동차 매장 길음점이 결승점이야.',
+  GET_DRIVING_LICENSE: '부릉이 기다리는 도봉 운전면허시험장에서 장내기능시험을 보자. 시험장의 노란 연습차를 빌려 주니 내 차가 없어도 돼. 일시정지·신호 정지·직각주차·속도 제한을 지키면 합격!',
+  COMPLETE_FIRST_RACE: '첫 차 축하해! 이제 도봉 레이싱 센터에서 카트 한 판, 일반전부터 달려 보자. 혼자 달려도 완주만 하면 돼.',
+  COMPLETE_ITEM_RACE: '일반전 완주! 마지막으로 아이템전(아케이드)도 한 판 달려 보자. 아이템을 써서 완주하면 첫 자동차 단계 끝!',
+  SAVE_FOR_FIRST_CAR: '첫 레이스 완주 축하해! 이제 첫 차값을 직접 모아 보자. 첫 레이스 뒤 배달 · 미니게임 · 낚시 · 농사 · 레이싱 같은 일거리로 순수입 2,000냥을 벌면 부릉이 매장에서 첫 차를 마련할 수 있어. 한 가지만 반복하면 보상이 줄어드니 번갈아 해 봐.',
+  RECEIVE_FIRST_VEHICLE: '면허 합격! 이제 모은 냥으로 첫 차를 사자. 공짜 차는 없어 ㅋㅋ 차고(G) 그리기에서 타고 싶은 차를 그려 만들고 냥을 내고 저장하면 내 차가 돼. 냥이 모자라면 일거리로 조금 더 벌어 와!',
+  CONSULT_REALTOR: '광화문 골목 복덕방 몽실 사장과 먼저 상담해 봐. 서울에 온 이유를 말하면 맞는 동네와 첫 대출을 설명해 줄 거야.',
+  BUY_FIRST_HOME: '몽실 사장이 말한 대로 성북 동글스울 부동산 너구리에게 대출을 100냥 이상 끼고 첫 집을 사 보자.',
+  PLACE_FIRST_FURNITURE: '김싸피가 빈집이면 썰렁하다네 ㅋㅋ 논현 가구점에서 가구를 하나 사서 [우리 집 가기]로 들어가 배치해 보자.',
+  REPAY_STORY_LOAN: '동글스울 은행 창구에서 방금 받은 집 대출을 원하는 만큼 한 번 갚아 보자. 전부 갚지 않아도 돼.',
+  SETTLE_UPKEEP: '집이랑 차엔 유지비가 들어. 이번 주(월요일 기준) 유지비를 내고도 지갑에 300냥 이상 남겨 보자. 모자라면 일거리로 조금 더 벌고 오면 돼.',
+  BUILD_NPC_AFFECTION: '대출까지 갚았구나, 이제 진짜 동네 사람이네! 주민 수첩에서 부탁 하나를 골라 완료해 이웃과 친해져 보자.',
+  TRY_TEAM_SPORT: '집들이 전에 한강 오리배 한 판 어때? 혼자 타거나 방에 참가해 완주하면 돼. 사람이 없으면 봇과 달려도 인정!',
+  FULFILL_NPC_COMMISSION: '레미가 가게에 쓸 물건을 구한대. 주민 수첩에서 전달 부탁 하나를 완료해 보자. AI 창작은 하고 싶을 때 차고에서 자유롭게!',
   COMBINE_CLUES: '다섯 보물의 단서를 조합하면 마지막 명소가 드러나.',
-  EXPLORE_FINAL_LANDMARK: '서울 명소를 탐험하고 남산의 마지막 보물을 찾아 봐.',
-  COMPLETED: '보물 여섯 개를 모두 모았어! 비밀 창작 작업실과 데모데이가 열렸어.',
+  CLUE_JAMSIL: '마지막은 거창한 수수께끼가 아니야. 잠실 석촌호수로 가서 러버덕 정면 호숫가 가로등 옆 노란 원 안에 들어가 러버덕을 한 번 보고 오자.',
+  EXPLORE_FINAL_LANDMARK: '석촌호수 러버덕 정면 호숫가의 노란 원 안에 들어가 러버덕을 바라보자.',
+  COMPLETED: '러버덕까지 봤어! 비밀 창작 작업실과 데모데이가 열렸어.',
 };
 
-// 4/4 농사 세부 순서 (서버 snapshot.farmingStep: FUND → LAND → SEEDS → PLANT → HARVEST)
+// 4/4 농사 세부 순서 (서버 snapshot.farmingStep: FUND → LAND → SEEDS → PLANT → HARVEST[물 주기 완료])
 //  [코드, 체크리스트 번호, 체크리스트 문구, 김싸피 대사, 길 안내 종류(engine.guideMainStoryJob), 버튼 문구]
 const FARMING_STEPS = [
-  ['FUND', '✉', '우편함에서 지원금 520냥 받기', COPY.TRY_FARMING, 'farm_fund', '우편함 열기'],
-  ['LAND', 1, '부동산에서 농장 땅 사기', '4/4 농사 · 지원금 잘 받았지? ① 먼저 성북구 「동글스울 부동산」 복덕방 너구리나 농장섬 농장 상점 주인에게 농장 빌딩 텃밭(500냥)을 분양받자. 그다음 ② 농장에서 씨앗 사기 ③ 심고 물 주기 ④ 수확해서 팔기 순서야.', 'farm_land', '부동산으로 길 안내'],
-  ['SEEDS', 2, '농장에서 씨앗 사기', '4/4 농사 · 텃밭이 생겼어! ② 이제 수상택시로 농장섬에 가서 농장 상점 주인에게 상추 씨앗을 사자. 남은 순서는 ③ 심고 물 주기 ④ 수확해서 팔기야.', 'farm_seeds', '농장 상점으로 길 안내'],
-  ['PLANT', 3, '심고 물 주기', '4/4 농사 · 씨앗을 샀구나. ③ 농장 빌딩 엘리베이터로 내 텃밭 층에 올라가 씨앗을 심고 물을 주자. 첫 작물은 물 한 번이면 30초 만에 다 자라!', 'farm_plant', '농장 빌딩으로 길 안내'],
-  ['HARVEST', 4, '수확해서 팔기', '4/4 농사 · 잘 자라고 있어! ④ 다 자라면 수확해서 농장 상점에 팔자. 그러면 먹고살기 체험 끝이야.', 'farm_harvest', '농장 빌딩으로 길 안내'],
+  ['FUND', 1, '우편함에서 지원금 520냥 받기', COPY.TRY_FARMING, 'farm_fund', '우편함 열기'],
+  ['LAND', 2, '부동산에서 농장 땅 사기', '4/4 농사 · 지원금 잘 받았지? ② 성북구 「동글스울 부동산」 너구리나 농장섬 농장 상점 주인에게 농장 빌딩 텃밭(500냥)을 분양받자. 그다음 ③ 씨앗을 사고 ④ 심고 물을 주면 오늘 농사는 끝이야.', 'farm_land', '부동산으로 길 안내'],
+  ['SEEDS', 3, '농장에서 씨앗 사기', '4/4 농사 · 텃밭이 생겼어! ③ 수상택시로 농장섬에 가서 농장 상점 주인에게 상추 씨앗을 사자. 이제 ④ 심고 물만 주면 돼.', 'farm_seeds', '농장 상점으로 길 안내'],
+  ['PLANT', 4, '심고 물 주기', '4/4 농사 · 씨앗을 샀구나. ④ 농장 빌딩 엘리베이터로 내 텃밭 층에 올라가 씨앗을 심고 물을 주자. 보리가 내일 같이 거두자고 했어.', 'farm_plant', '농장 빌딩으로 길 안내'],
+  // 물까지 준 뒤(체크리스트 칸 없음: ①~④ 모두 완료로 보인다)
+  ['HARVEST', null, '심고 물 주기 완료', '4/4 농사 · 물까지 잘 줬어! 오늘은 여기까지. 다 자라면 다음 장에서 보리와 같이 수확하자.', 'farm_harvest', '농장 빌딩으로 길 안내'],
 ];
 /** 지금 농사 세부 단계 (TRY_FARMING 이고 서버가 farmingStep 을 줄 때만) → { code, index, line, kind, label } */
 export function farmingGuide(snapshot) {
@@ -68,48 +74,88 @@ export function farmingGuide(snapshot) {
   const [code, , , line, kind, label] = FARMING_STEPS[index];
   return { code, index, line, kind, label };
 }
-/** 농사 체크리스트: 지원금 받기 + ①~④ (지금 단계 앞은 완료) */
+/** 농사 체크리스트: ① 지원금 ② 땅 ③ 씨앗 ④ 심고 물 주기 (지금 단계 앞은 완료 · 물까지 주면 넷 다 완료) */
 export function farmingChecklist(snapshot) {
   const guide = farmingGuide(snapshot);
   if (!guide) return [];
-  return FARMING_STEPS.map(([code, number, label], i) => ({ code: `FARM_${code}`, number, label, done: i < guide.index, active: i === guide.index }));
+  return FARMING_STEPS.filter(([, number]) => number != null)
+    .map(([code, number, label], i) => ({ code: `FARM_${code}`, number, label, done: i < guide.index, active: i === guide.index }));
+}
+
+/** 끝낸 칸 번호를 묶은 칩 문구: [1,2,3,5] → "1~3, 5" (끝낸 칸이 없으면 '') */
+export function doneRangeText(items = []) {
+  const numbers = items.filter((item) => item.done && Number.isFinite(item.number)).map((item) => item.number).sort((a, b) => a - b);
+  const groups = [];
+  for (const n of numbers) {
+    const last = groups.at(-1);
+    if (last && n === last[1] + 1) last[1] = n; else groups.push([n, n]);
+  }
+  return groups.map(([a, b]) => (a === b ? `${a}` : `${a}~${b}`)).join(', ');
 }
 
 const STEP_META = {
   ARRIVE_GWANGHWAMUN: ['김싸피와 다시 만나기', '김싸피에게 말을 걸어 서울 생활 안내를 시작하자.'],
-  TOUR_GWANGHWAMUN: ['광화문광장 한 바퀴 걷기', COPY.TOUR_GWANGHWAMUN, '좋아, 같이 걸어보자'],
-  RETURN_AFTER_TOUR: ['산책을 마치고 김싸피에게 보고하기', COPY.RETURN_AFTER_TOUR],
+  REUNION_TALK: ['김싸피와 옛날 이야기', '김싸피가 너를 뭐라고 불렀는지, 어릴 때 뭐 하고 놀았는지 같이 떠올려 보자. 건너뛰어도 돼.'],
+  TOUR_GWANGHWAMUN: ['경복궁 시계방향 한 바퀴 걷기', COPY.TOUR_GWANGHWAMUN, '좋아, 같이 걸어보자'],
   OPEN_MAP: ['큰 지도 직접 열어 보기', COPY.OPEN_MAP, '지도를 열어볼게'],
-  RETURN_AFTER_MAP: ['지도를 확인하고 김싸피에게 보고하기', COPY.RETURN_AFTER_MAP],
-  TALK_TO_LOCAL: ['동글스울 주민 한 명과 대화하기', '김싸피가 아닌 동글스울 주민 한 명에게 말을 걸어 대화를 끝까지 마친 뒤 김싸피에게 돌아오자.', '주민에게 인사하고 올게'],
-  RETURN_AFTER_LOCAL: ['첫 인사를 마치고 김싸피에게 보고하기', COPY.RETURN_AFTER_LOCAL],
+  WALK_TO_HONGDAE: ['걸어서 홍대 가기', COPY.WALK_TO_HONGDAE, '홍대로 걸어갈게'],
+  EXPLORE_HONGDAE: ['홍대 거리 세 곳 둘러보기', COPY.EXPLORE_HONGDAE, '홍대를 둘러볼게'],
+  TALK_TO_LOCAL: ['홍대 레미와 대화하기', COPY.TALK_TO_LOCAL, '레미에게 인사하고 올게'],
+  RIDE_TO_BORI: ['지하철 타고 보리에게 가기', COPY.RIDE_TO_BORI],
+  SUBWAY_RIDE: ['2호선 타고 홍대로 가기', COPY.SUBWAY_RIDE, '시청역으로 갈게'],
   LEARN_CONTROLS: ['걷기·대화·지도 연습 끝내기', COPY.LEARN_CONTROLS],
   DISCOVER_FIRST_PLACE: ['광화문 밖 첫 장소 직접 발견하기', COPY.DISCOVER_FIRST_PLACE, '직접 찾아보고 올게'],
-  RETURN_WITH_DISCOVERY: ['첫 발견을 김싸피에게 보고하기', COPY.RETURN_WITH_DISCOVERY],
   EARN_FIRST_BELL: ['네 가지 일거리로 첫 냥 벌기', COPY.EARN_FIRST_BELL],
   TRY_DELIVERY: ['먹고살기 1/4 · 배달', COPY.TRY_DELIVERY],
+  MEET_YUNA: ['강남역 무대 유나 만나기', COPY.MEET_YUNA],
   TRY_MINIGAME: ['먹고살기 2/4 · 미니게임', COPY.TRY_MINIGAME],
   TRY_FISHING: ['먹고살기 3/4 · 낚시', COPY.TRY_FISHING],
   TRY_FARMING: ['먹고살기 4/4 · 농사', COPY.TRY_FARMING],
+  FARM_HARVEST: ['보리와 첫 작물 수확하기', COPY.FARM_HARVEST],
+  SELL_AT_BOOTH: ['첫 작물을 농부의마켓에 팔기', COPY.SELL_AT_BOOTH],
+  EARN_ACT1_INCOME: ['첫 생활비 2,000냥 모으기', COPY.EARN_ACT1_INCOME],
   WALKING_CHALLENGE: ['자동차보다 먼저, 두 발 레이스', COPY.WALKING_CHALLENGE],
-  CREATE_FIRST_VEHICLE: ['직접 그린 첫 자동차 만들기', COPY.CREATE_FIRST_VEHICLE],
-  EQUIP_FIRST_VEHICLE: ['완성한 자동차 장착하기', COPY.EQUIP_FIRST_VEHICLE],
   GET_DRIVING_LICENSE: ['운전면허 발급받기', COPY.GET_DRIVING_LICENSE],
-  COMPLETE_FIRST_RACE: ['첫 레이스 완주하기', COPY.COMPLETE_FIRST_RACE],
-  RECEIVE_FIRST_VEHICLE: ['첫 자동차 보상 확인하기', COPY.RECEIVE_FIRST_VEHICLE],
+  COMPLETE_FIRST_RACE: ['일반전 한 판 완주하기', COPY.COMPLETE_FIRST_RACE],
+  COMPLETE_ITEM_RACE: ['아이템전 한 판 완주하기', COPY.COMPLETE_ITEM_RACE],
+  SAVE_FOR_FIRST_CAR: ['첫 차값 2,000냥 직접 벌기', COPY.SAVE_FOR_FIRST_CAR],
+  RECEIVE_FIRST_VEHICLE: ['냥을 내고 첫 차 사기', COPY.RECEIVE_FIRST_VEHICLE],
+  CONSULT_REALTOR: ['몽실 사장과 집 상담하기', COPY.CONSULT_REALTOR],
   BUY_FIRST_HOME: ['동글스울에 첫 집 구매하기', COPY.BUY_FIRST_HOME],
   PLACE_FIRST_FURNITURE: ['내 집에 가구 배치하기', COPY.PLACE_FIRST_FURNITURE],
-  INVITE_NPC_HOME: ['집 초대 준비하기', COPY.INVITE_NPC_HOME],
-  TALK_WITH_AI_NPC: ['AI 주민과 제대로 대화하기', COPY.TALK_WITH_AI_NPC],
+  REPAY_STORY_LOAN: ['집 대출 한 번 상환하기', COPY.REPAY_STORY_LOAN],
+  SETTLE_UPKEEP: ['집 · 차 유지비 내고 300냥 남기기', COPY.SETTLE_UPKEEP],
   BUILD_NPC_AFFECTION: ['주민 부탁을 완료해 친밀도 쌓기', COPY.BUILD_NPC_AFFECTION],
-  CREATE_2D_DESIGN: ['첫 2D 창작 그림 완성하기', COPY.CREATE_2D_DESIGN],
-  AI_3D_TRANSFORM: ['내 그림을 AI 3D 작품으로 완성하기', COPY.AI_3D_TRANSFORM],
-  USE_CREATION: ['AI가 만든 3D 작품 직접 사용하기', COPY.USE_CREATION],
-  FULFILL_NPC_COMMISSION: ['창작자 주민 의뢰 완료하기', COPY.FULFILL_NPC_COMMISSION],
+  TRY_TEAM_SPORT: ['한강에서 오리배 한 판 완주하기', COPY.TRY_TEAM_SPORT],
+  FULFILL_NPC_COMMISSION: ['레미의 전달 부탁 완료하기', COPY.FULFILL_NPC_COMMISSION],
   COMBINE_CLUES: ['다섯 보물 단서 조합하기', COPY.COMBINE_CLUES],
-  EXPLORE_FINAL_LANDMARK: ['남산의 마지막 보물 찾기', COPY.EXPLORE_FINAL_LANDMARK],
+  CLUE_JAMSIL: ['석촌호수 러버덕 한 번 보기', COPY.CLUE_JAMSIL],
+  EXPLORE_FINAL_LANDMARK: ['석촌호수 러버덕 바라보기', COPY.EXPLORE_FINAL_LANDMARK],
   COMPLETED: ['서울쥐 메인 스토리 완료', COPY.COMPLETED],
 };
+
+/** 단계 코드 → 화면 제목 (스토리 검토 모드 라벨 등). 모르는 코드는 코드 그대로. */
+export function stepTitle(step) { return STEP_META[step]?.[0] || step || ''; }
+
+/**
+ * 숫자로 보여 줄 단계 진행률 (서버 snapshot.stepProgress) → { label, current, target, ratio, note } 또는 null.
+ * 1막 순수입 · 첫 차 저축: 순수입 / 목표 (1막은 수입 원장 종류도), 유지비: 지금 잔액 / (이번 주 유지비 + 남길 잔액).
+ */
+export function stepProgressView(snapshot) {
+  const p = snapshot?.stepProgress;
+  if (!p || !(p.target > 0) || p.step !== snapshot.currentStep) return null;
+  const n = (v) => Math.max(0, Number(v) || 0).toLocaleString();
+  const ratio = Math.min(1, Math.max(0, p.current / p.target));
+  if (p.step === 'SETTLE_UPKEEP') {
+    return { label: '지갑 / 유지비 + 남길 잔액', current: n(p.current), target: n(p.target), ratio,
+      note: p.settled ? '이번 주 유지비는 이미 냈어요. 300냥 이상 남기고 다음 주에 다시 내도 돼요.' : `이번 주 유지비 ${n(p.bill)}냥` };
+  }
+  const note = p.sourcesTarget ? `수입 종류 ${Math.min(p.sources || 0, p.sourcesTarget)}/${p.sourcesTarget}` : null;
+  return { label: p.step === 'SAVE_FOR_FIRST_CAR' ? '첫 레이스 뒤 순수입' : '1막 순수입', current: n(p.current), target: n(p.target), ratio, note };
+}
+
+/** 서버 지금 단계 코드 → 체크리스트 칸 코드 (두 발 레이스: 단계는 WALKING_CHALLENGE, 완료 기록은 결승점 COMPLETE_WALKING_CHALLENGE) */
+const TASK_OF_STEP = { WALKING_CHALLENGE: 'COMPLETE_WALKING_CHALLENGE' };
 
 const LIVELIHOODS = [
   ['TRY_DELIVERY', '배달'],
@@ -119,27 +165,28 @@ const LIVELIHOODS = [
 ];
 
 const CHAPTER_TASKS = {
-  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['TOUR_GWANGHWAMUN', '광화문 산책'], ['OPEN_MAP', '지도 열기'], ['TALK_TO_LOCAL', '주민과 대화'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '보물 받기']],
-  2: LIVELIHOODS,
-  3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['CREATE_FIRST_VEHICLE', '자동차 직접 그리기'], ['EQUIP_FIRST_VEHICLE', '자동차 장착'], ['GET_DRIVING_LICENSE', '면허 취득'], ['COMPLETE_FIRST_RACE', '첫 레이스 완주']],
-  4: [['BUY_FIRST_HOME', '집 구매'], ['PLACE_FIRST_FURNITURE', '가구 배치'], ['INVITE_NPC_HOME', '초대 준비'], ['TALK_WITH_AI_NPC', 'AI 주민 대화'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료']],
-  5: [['CREATE_2D_DESIGN', '2D 그림 완성'], ['AI_3D_TRANSFORM', 'AI 3D 변환'], ['USE_CREATION', '작품 직접 사용'], ['FULFILL_NPC_COMMISSION', '창작 의뢰 완료']],
-  6: [['COMBINE_CLUES', '다섯 단서 조합'], ['EXPLORE_FINAL_LANDMARK', '서울 명소 6곳·남산 탐험'], ['UNLOCK_SECRET_STUDIO', '비밀 작업실 해금']],
+  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['WALK_TO_HONGDAE', '걸어서 홍대'], ['EXPLORE_HONGDAE', '홍대 둘러보기'], ['TALK_TO_LOCAL', '레미와 대화'], ['DISCOVER_FIRST_PLACE', '첫 장소 발견'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
+  2: [['RIDE_TO_BORI', '지하철로 보리에게'], ['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['TRY_FISHING', '낚시'], ['TRY_FARMING', '농사'], ['FARM_HARVEST', '보리와 첫 수확'], ['SELL_AT_BOOTH', '농부의마켓 판매'], ['EARN_ACT1_INCOME', '첫 생활비 모으기']],
+  3: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['GET_DRIVING_LICENSE', '면허 취득'], ['RECEIVE_FIRST_VEHICLE', '냥 내고 첫 차 사기'], ['COMPLETE_FIRST_RACE', '일반전 완주'], ['COMPLETE_ITEM_RACE', '아이템전 완주']],
+  4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['SETTLE_UPKEEP', '유지비 내고 잔액 남기기'], ['BUILD_NPC_AFFECTION', '주민 부탁 완료'], ['TRY_TEAM_SPORT', '오리배 한 판']],
+  5: [['FULFILL_NPC_COMMISSION', '레미 전달 부탁 완료']],
+  6: [['COMBINE_CLUES', '다섯 단서 조합'], ['CLUE_JAMSIL', '석촌호수 러버덕 보기'], ['UNLOCK_SECRET_STUDIO', '비밀 작업실 해금']],
 };
 
+// 장 끝 폰 보고: 김싸피가 폰으로 보내는 메시지 (main-story-v2-script.md 각 장 "폰 보고", 지금 있는 기능에 맞춘 고정 문구)
 const PHASE_COMPLETION = {
   1: {
     title: '1단계 · 서울 상경 완료!',
-    message: '첫 장소를 직접 발견하고 동글스울 생활의 첫걸음을 마쳤어. 김싸피는 사라지지 않고 다음 생활도 계속 안내해 줄게.',
+    phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ 새 동네까지 직접 찾아냈네!', '자동이동이 해금됐어! 지도에서 목적지를 고르면 바로 이동할 수 있어.', '이거 정착 지원금이야. 내가 섬 관리소에 말해 놨어.', '이제 돈 벌어야지? 왕십리 농부의마켓 청과상 보리가 일손 구한대! 이번엔 2호선 타고 가 보자.'],
     next: '2단계 · 먹고살기',
     nextDescription: '배달 → 미니게임 → 낚시 → 농사를 하나씩 체험하고 실제로 냥을 벌어 보자.',
-    unlocks: ['이동·레이싱', '생활·채집', '주거·꾸미기', '창작·AI 제작'],
+    unlocks: ['자동이동 · 지도 목적지로 바로 이동', '생활·채집', '주거·꾸미기', '창작·AI 제작'],
   },
-  2: { title: '2단계 · 먹고살기 완료!', message: '네 가지 일거리로 동글스울에서 냥을 버는 법을 익혔어.', next: '3단계 · 첫 자동차', nextDescription: '두 발 레이스를 먼저 완주하고 직접 그린 자동차를 만든 뒤 면허와 자동차 레이스에 도전하자.', unlocks: [] },
-  3: { title: '3단계 · 첫 자동차 완료!', message: '면허를 따고 첫 레이스까지 완주했어.', next: '4단계 · 서울 정착', nextDescription: '집을 마련하고 가구를 놓아 주민과 관계를 쌓자.', unlocks: [] },
-  4: { title: '4단계 · 서울 정착 완료!', message: '동글스울에 나만의 집과 이웃 관계를 만들었어.', next: '5단계 · 창작자 성장', nextDescription: '직접 그린 작품을 AI 3D로 만들고 사용해 보자.', unlocks: [] },
-  5: { title: '5단계 · 창작자 성장 완료!', message: '창작물을 직접 쓰고 주민 의뢰까지 완수했어.', next: '6단계 · 마지막 보물', nextDescription: '모은 단서를 조합하고 남산의 마지막 보물을 찾자.', unlocks: [] },
-  6: { title: '메인 스토리 완료!', message: '서울의 보물 여섯 개를 모두 모았어.', next: '새로운 서울 생활', nextDescription: '비밀 창작 작업실과 데모데이를 자유롭게 즐겨 보자.', unlocks: ['창작·AI 제작', '커뮤니티·데모데이'],
+  2: { title: '2단계 · 먹고살기 완료!', phone: ['배달하고 물고기 잡고, 직접 키운 작물까지 팔았다고?? 너 서울 체질이다 ㅋㅋ', '이제 내가 준비한 두 발 레이스부터 시작해 보자!'], next: '3단계 · 첫 자동차', nextDescription: '두 발 레이스를 완주하고 면허와 첫 레이스를 거쳐 첫 차를 마련하자.', unlocks: [] },
+  3: { title: '3단계 · 첫 자동차 완료!', phone: ['면허 따고 첫 레이스까지 완주했다며? 첫 차 진짜 잘 어울린다 ㅋㅋ', '이제 차도 있겠다… 서울섬에 네 집 하나 있어야 하지 않겠어?'], next: '4단계 · 서울 정착', nextDescription: '집을 마련하고 가구를 놓아 주민과 관계를 쌓자.', unlocks: [] },
+  4: { title: '4단계 · 서울 정착 완료!', phone: ['너 진짜 서울섬 사람 다 됐다. 네 집이 생겼다니 ㅋㅋ', '레미가 부탁할 게 있대. 동네 일 하나만 더 도와주자!'], next: '5단계 · 이웃의 부탁', nextDescription: '레미의 전달 부탁을 완료하자. 창작 기능은 원할 때 자유롭게 써 봐도 돼.', unlocks: [] },
+  5: { title: '5단계 · 이웃의 부탁 완료!', phone: ['레미가 고맙대 ㅋㅋ 이제 홍대에서 너 모르는 사람 없겠다!', '보물 다섯 개 모았지? 보물마다 뭔가 적혀 있는 거… 한번 맞춰 봐.'], next: '6단계 · 마지막 구경', nextDescription: '모은 단서를 조합하고 석촌호수의 러버덕을 한 번 보자.', unlocks: [] },
+  6: { title: '메인 스토리 완료!', emptyReward: '🪙 메인 스토리 완료 보상 1,000냥은 러버덕을 직접 보고 끝냈을 때 한 번 지급돼요. (검토 모드 · 운영 도구로 넘긴 완료는 지급하지 않아요)', phone: ['러버덕 봤지? 서울 구경은 이 정도면 충분해 ㅋㅋ', '서울섬에 온 거 환영해, 진짜로. 비밀 작업실도 열렸어!'], next: '새로운 서울 생활', nextDescription: '비밀 창작 작업실과 데모데이를 자유롭게 즐겨 보자.', unlocks: ['창작·AI 제작', '커뮤니티·데모데이'],
   },
 };
 
@@ -151,7 +198,7 @@ export const SEOUL_TREASURES = Object.freeze([
   { name: '청계광장 결승 깃발', description: '두 발과 첫 자동차로 서울을 달린 기록 · 길을 넓혀 준 세 번째 단서' },
   { name: '북촌 한옥 열쇠', description: '서울에 내 집을 마련하고 이웃을 맞은 증표 · 정착을 알리는 네 번째 단서' },
   { name: '을지로 공방 붓', description: '직접 그린 작품을 완성해 낸 창작자의 붓 · 마지막 길을 그려 줄 다섯 번째 단서' },
-  { name: '남산 봉수대 불씨', description: '다섯 단서가 가리킨 남산 꼭대기의 마지막 보물 · 서울 생활의 모든 기억을 밝혀 줘' },
+  { name: '석촌호수 러버덕 사진', description: '다섯 단서 끝에서 만난 커다란 노란 오리 · 복잡한 수수께끼 대신 남긴 서울 구경 사진' },
 ]);
 // 차수 완료 스토리 체험 보상 (서버 StoryProgressionService ACT*_ 코드와 같아야 한다). 단계 → [보상 코드, 해금 등급]
 export const ACT_REWARDS = Object.freeze({ 2: ['ACT1_C_EXPERIENCE', 'C'], 4: ['ACT2_B_EXPERIENCE', 'B'], 6: ['ACT3_A_CORE_LOOP', 'A'] });
@@ -164,6 +211,7 @@ function rewardsForPhase(chapter, rewards = []) {
   return rewards.filter((reward) => codes.has(reward.code)).map((reward) => {
     if (reward.code.startsWith('SEOUL_TREASURE_')) return `🗝️ ${TREASURE_NAMES[chapter - 1]} 번째 서울 보물 · ${SEOUL_TREASURES[chapter - 1].name}`;
     if (reward.code === 'FIRST_USED_CAR') return '🚗 거래 불가 중고차';
+    if (reward.code === actCode && chapter === 6) return `🪙 메인 스토리 완료 보상${Number.isFinite(reward.amount) ? ` +${reward.amount.toLocaleString()}냥` : ''} · 🔓 ${actTier}급 전체 해금`;
     if (reward.code === actCode) return `🔓 ${actTier}급 전체 해금${Number.isFinite(reward.amount) ? ` · +${reward.amount.toLocaleString()}냥` : ''}`;
     if (reward.type === 'COIN' && Number.isFinite(reward.amount)) return `🪙 정착 지원금 ${reward.amount.toLocaleString()}냥`;
     return null;
@@ -179,6 +227,10 @@ function pendingCompletion(snapshot) {
 
 // 김싸피 '그만 따라와도 돼' (1~3단계 동행 끄기): 이 기기에만, 플레이어별로 저장
 const STAY_PREFIX = 'seoulisland.kimssafyStay.v1';
+// 재회 대화 뒤 김싸피가 1장 대사에서 부르는 호칭 ({nick}, 없으면 캐릭터 이름 · 둘 다 없으면 부르지 않음)
+const NICK_STEPS = new Set(['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'WALK_TO_HONGDAE', 'EXPLORE_HONGDAE', 'TALK_TO_LOCAL', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE']);
+// 재회 대화(1장 시작)를 지났는가: 옛 계정은 REUNION_TALK 완료 기록이 없어도 체크리스트에서 지난 일로 본다
+const BEFORE_REUNION = new Set(['ARRIVE_GWANGHWAMUN', 'REUNION_TALK']);
 
 export class MainStory {
   constructor(api = storyApi, storage = globalThis) {
@@ -186,7 +238,12 @@ export class MainStory {
     this.generation = 0; this.requestVersion = 0; this.walletRefreshVersion = 0;
     this.fishCaught = false; // 낚시 단계(TRY_FISHING)에 들어온 뒤 물고기를 한 마리라도 잡았는가 (클라이언트 안내용)
     this.minigamePick = null; // 미니게임 단계 추천 게임 이름 (engine 이 플레이어 위치 · 해 본 게임으로 정함)
+    this.nick = null; this.playerName = null; // 재회 때 정한 호칭 (storyReunion.js 저장소가 채움) · 캐릭터 이름
   }
+  setNick(nick) { if ((nick || null) !== this.nick) { this.nick = nick || null; this.emit(); } }
+  setPlayerName(name) { this.playerName = name || null; }
+  /** 김싸피가 부르는 말: 재회 호칭 → 캐릭터 이름 */
+  callName() { return this.nick || this.playerName || ''; }
   /** 미니게임 미션 추천 게임 이름 (바뀌면 안내 문구 · 수첩을 다시 그림) */
   setMinigamePick(name) { if ((name || null) !== this.minigamePick) { this.minigamePick = name || null; this.emit(); } }
   line(step) { return step === 'TRY_MINIGAME' ? minigameCopy(this.minigamePick) : COPY[step]; }
@@ -196,7 +253,7 @@ export class MainStory {
   setOwner(owner) {
     if (owner === this.owner) return;
     this.generation += 1; this.requestVersion += 1;
-    this.owner = owner; this.snapshot = null; this.flight = null; this.fishCaught = false; this.emit();
+    this.owner = owner; this.snapshot = null; this.flight = null; this.fishCaught = false; this.nick = null; this.emit();
   }
   adopt(snapshot) {
     const knownCoins = new Set(this.snapshot?.claimedRewards?.filter((reward) => reward.type === 'COIN').map((reward) => reward.code) || []);
@@ -226,21 +283,32 @@ export class MainStory {
     }
     return this.flight;
   }
-  async mutate(method) {
+  async mutate(method, ...args) {
     const generation = this.generation; const version = ++this.requestVersion;
-    const snapshot = await this.api[method]();
+    const snapshot = await this.api[method](...args);
     if (generation !== this.generation || version !== this.requestVersion) return this.snapshot;
     return this.adopt(snapshot);
   }
   meet() { return this.mutate('meetKimssafy'); }
   completeTour() { return this.mutate('completeGwanghwamunTour'); }
+  gyeongbokLap(checkpoint) { return this.mutate('gyeongbokLap', checkpoint); }
   mapOpened() { return this.mutate('mapOpened'); }
   localNpcTalked() { return this.mutate('localNpcTalked'); }
+  subwayRide(from, to) { return this.mutate('subwayRide', from, to); }
+  hongdaeArrived() { return this.mutate('hongdaeArrived'); }
+  hongdaeSpot(code) { return this.mutate('hongdaeSpot', code); }
+  boriMet() { return this.mutate('boriMet'); }
+  yunaMet() { return this.mutate('yunaMet'); }
   optIn() { return this.mutate('optIn'); }
   tutorial() { return this.mutate('tutorialComplete'); }
-  license() { return this.mutate('license'); }
+  /** 운전면허 장내기능시험 합격 신고 (licenseTestRun.js · 서버가 연 판 번호) */
+  license(attemptId) { return this.mutate('license', attemptId); }
   combineClues() { return this.mutate('combineClues'); }
+  rubberDuckViewed() { return this.mutate('rubberDuckViewed'); }
   walkingChallenge() { return this.mutate('walkingChallenge'); }
+  receiveFirstVehicle() { return this.mutate('receiveFirstVehicle'); }
+  /** 이번 주 집 · 차 유지비 내기 (금액은 서버가 정함) → 진행 다시 받기 */
+  async settleUpkeep() { const result = await this.api.settleUpkeep(); await this.refresh(); return result; }
   /** 김싸피 '나중에 진행할게' — 스토리 · 동행만 멈추고 자유 탐색 · 대화 · 해금 콘텐츠는 그대로 */
   pause() { return this.mutate('pause'); }
   /** 멈춘 차수 · 단계부터 다시 진행 */
@@ -274,12 +342,14 @@ export class MainStory {
   missionAllows(code) { return !!this.snapshot?.missionContent?.includes(code); }
   /** 자동 이동(지도 · 수첩 · 퀘스트 · 자동 운전): 1단계 '서울 상경'을 마치면 열림 (서버 unlockedContent AUTO_MOVE) */
   autoMoveUnlocked() { return this.unlocked('AUTO_MOVE'); }
-  /** 내 차고 · 기본 차: 3단계 '첫 자동차' CREATE_FIRST_VEHICLE 부터 열림 (서버 unlockedContent GARAGE) */
+  /** 내 차고 · 기본 차: 3단계 '첫 자동차' 두 발 레이스 뒤 열림 (서버 unlockedContent GARAGE) */
   garageUnlocked() { return this.unlocked('GARAGE'); }
   /** 콘텐츠 등급(C/B/A)이 열렸는가 */
   unlockedTier(tier) { return tierUnlocked(this.snapshot, tier); }
   /** 등급 잠금 문구 ("1차 메인 완료 후 C급 해금") 또는 null (열림 · 임무 예외 · 게이트 꺼짐) */
   tierLock(code) { return tierLock(this.snapshot, code); }
+  /** 잠긴 콘텐츠의 맛보기·길 안내 상태. 잠기지 않았으면 null. */
+  tasteAccess(code) { return tasteAccess(this.snapshot, code); }
   mission() {
     const s = this.snapshot;
     const step = s?.currentStep || 'ARRIVE_GWANGHWAMUN';
@@ -287,9 +357,17 @@ export class MainStory {
     const objective = step === 'TRY_MINIGAME' ? this.line(step) : farmingGuide(s)?.line || metaObjective;
     const phase = s?.phases?.find((item) => item.status === 'ACTIVE') || s?.phases?.find((item) => item.chapter === s?.currentChapter);
     const completed = new Set(s?.completedSteps?.map((item) => item.stepCode) || []);
-    const checklist = (CHAPTER_TASKS[s?.currentChapter] || []).map(([code, label], index, all) => ({
-      code, label, number: index + 1, done: completed.has(code),
-      active: !completed.has(code) && all.slice(0, index).every(([previous]) => completed.has(previous)),
+    // 메인 스토리를 끝냈으면 6장 체크는 모두 완료 (운영 도구 · 검토 모드로 끝낸 계정은 '비밀 작업실 해금' 기록이 없다 · #19)
+    const finished = s?.status === 'COMPLETED';
+    const done = (code) => finished || completed.has(code) || (code === 'REUNION_TALK' && completed.has('MEET_KIMSSAFY') && !BEFORE_REUNION.has(step));
+    // 지금 단계보다 앞 칸은 완료 기록이 없어도 끝난 것으로 본다: 나중에 끼운 단계(유지비 · 두 발 레이스)나 운영 도구로
+    // 건너뛴 계정이 끝난 칸을 '진행 중'으로 보지 않게. 진행 중 칸은 지금 단계 하나뿐 (못 찾을 때만 첫 미완료 칸)
+    const tasks = CHAPTER_TASKS[s?.currentChapter] || [];
+    const at = tasks.findIndex(([code]) => code === (TASK_OF_STEP[step] || step));
+    const passed = (code, index) => done(code) || (at >= 0 && index < at);
+    const checklist = tasks.map(([code, label], index, all) => ({
+      code, label, number: index + 1, done: passed(code, index),
+      active: !passed(code, index) && (at >= 0 ? index === at : all.slice(0, index).every(([previous], i) => passed(previous, i))),
     }));
     return {
       eyebrow: s?.status === 'COMPLETED' ? '메인 스토리 완료' : `${s?.currentChapter || 1}단계${phase?.title ? ` · ${phase.title}` : ''}`,
@@ -302,7 +380,7 @@ export class MainStory {
         code, label, number: index + 1, done: completed.has(code), active: s.currentStep === code,
       })) : [],
       checklist,
-      walking: step === 'WALKING_CHALLENGE' ? walkingChallengeChecklist(s?.completedSteps) : [],
+      walking: step === 'WALKING_CHALLENGE' && !completed.has('COMPLETE_WALKING_CHALLENGE') ? walkingChallengeChecklist(s?.completedSteps) : [],
       farming: farmingChecklist(s),
       sideMission: s?.sideMissions?.find((item) => item.status !== 'COMPLETED') || s?.sideMissions?.[0] || null,
     };
@@ -315,18 +393,24 @@ export class MainStory {
         mission: this.mission(), buttons: [{ action: 'main_story_resume', label: '이어서 진행할게' }] };
     }
     const buttons = [];
-    if (['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'TALK_TO_LOCAL', 'DISCOVER_FIRST_PLACE'].includes(s.currentStep)) {
+    const completed = new Set(s.completedSteps?.map((item) => item.stepCode) || []);
+    if (['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'WALK_TO_HONGDAE', 'EXPLORE_HONGDAE', 'TALK_TO_LOCAL', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE'].includes(s.currentStep)) {
       buttons.push({ action: 'main_story_accept', label: STEP_META[s.currentStep][2] });
     }
-    const jobs = { TRY_DELIVERY: ['delivery', '보리에게 길 안내'], TRY_MINIGAME: ['minigame', '가까운 미니게임 찾기'],
-      TRY_FISHING: this.fishCaught ? ['fishing', '노량진으로 길 안내'] : ['fishing_spot', '가까운 낚시터로 길 안내'], TRY_FARMING: ['farming', '농장섬 가는 길 보기'] };
+    const legacyHome = s.currentStep === 'BUY_FIRST_HOME' && completed.has('BUY_FIRST_HOME');
+    const jobs = { RIDE_TO_BORI: ['subway_bori', '가까운 역으로 길 안내'], TRY_DELIVERY: ['delivery', '보리에게 길 안내'], MEET_YUNA: ['gangnam', '강남역으로 길 안내'], TRY_MINIGAME: ['minigame', '가까운 미니게임 찾기'],
+      TRY_FISHING: this.fishCaught ? ['fishing', '노량진으로 길 안내'] : ['fishing_spot', '가까운 낚시터로 길 안내'], TRY_FARMING: ['farming', '농장섬 가는 길 보기'],
+      FARM_HARVEST: ['farm_harvest', '농장 빌딩으로 길 안내'], SELL_AT_BOOTH: ['market_booth', '농부의마켓으로 길 안내'], RECEIVE_FIRST_VEHICLE: ['garage_draw', '차고에서 첫 차 그리기'],
+      CONSULT_REALTOR: ['realtor', '몽실 사장에게 길 안내'], BUY_FIRST_HOME: legacyHome ? ['bank', '은행에서 100냥 빌리기'] : ['realty', '부동산으로 길 안내'],
+      PLACE_FIRST_FURNITURE: ['furniture_shop', '가구점으로 길 안내'], REPAY_STORY_LOAN: ['bank', '은행으로 길 안내'],
+      SAVE_FOR_FIRST_CAR: ['delivery', '일거리 찾으러 가기'],
+      TRY_TEAM_SPORT: ['duckboat', '오리배 선착장으로 길 안내'] };
     const farm = farmingGuide(s);
     if (farm) jobs.TRY_FARMING = [farm.kind, farm.label];
     if (jobs[s.currentStep]) buttons.push({ action: `main_story_job_${jobs[s.currentStep][0]}`, label: jobs[s.currentStep][1] });
-    if (s.currentStep === 'WALKING_CHALLENGE') buttons.push({ action: 'main_story_walking', label: '두 발 레이스 위치 확인' });
-    if (s.currentStep === 'CREATE_FIRST_VEHICLE') buttons.push({ action: 'main_story_create_vehicle', label: '자동차 그리기 시작' });
-    if (s.currentStep === 'EQUIP_FIRST_VEHICLE') buttons.push({ action: 'main_story_equip_vehicle', label: '완성한 자동차 장착' });
-    if (s.currentStep === 'GET_DRIVING_LICENSE') buttons.push({ action: 'main_story_license', label: '면허 발급받기' });
+    if (s.currentStep === 'REUNION_TALK') buttons.push({ action: 'main_story_reunion', label: '옛날 이야기 하자' });
+    if (s.currentStep === 'WALKING_CHALLENGE') buttons.push({ action: 'main_story_walking', label: '두 발 레이스 길 안내' });
+    if (s.currentStep === 'GET_DRIVING_LICENSE') buttons.push({ action: 'main_story_license', label: '면허 시험 보러 가기' });
     if (s.currentStep === 'COMBINE_CLUES') buttons.push({ action: 'main_story_combine_clues', label: '보물 단서 조합하기' });
     const hint = s.assistLevel >= 2 ? '\n보조 옵션이 열렸어. 표시된 넓은 범위부터 천천히 확인해 봐.'
       : s.assistLevel >= 1 ? '\n힌트: 지도 안개 경계를 따라가면 다음 발견 지점을 찾기 쉬워.' : '';
@@ -335,7 +419,9 @@ export class MainStory {
     const phaseTwoIntro = s.currentChapter === 2 && s.currentStep === 'TRY_DELIVERY'
       ? `서울 상경은 끝났어! ${firstTreasure ? `첫 번째 보물 「${SEOUL_TREASURES[0].name}」과 ` : ''}정착 지원금을 챙겼지. ${firstTreasure ? '그 조각은 광화문 현판에서 떨어진 작은 나무 조각인데, 서울 생활을 시작한 광화문에서 받은 첫 단서야. ' : ''}이제 배달, 미니게임, 낚시, 농사를 순서대로 직접 해 보자. `
       : '';
-    const line = s.currentStep === 'TRY_FISHING' ? (this.fishCaught ? COPY.TRY_FISHING_SELL : COPY.TRY_FISHING_LEARN) : farm?.line || this.line(s.currentStep);
+    const base = s.currentStep === 'TRY_FISHING' ? (this.fishCaught ? COPY.TRY_FISHING_SELL : COPY.TRY_FISHING_LEARN) : farm?.line || this.line(s.currentStep);
+    const call = s.currentChapter === 1 && NICK_STEPS.has(s.currentStep) ? this.callName() : '';
+    const line = call && base ? `${call}! ${base}` : base;
     if (s.status === 'ACTIVE' && s.currentChapter <= 3) {
       buttons.push(this.following() ? { action: 'main_story_stay', label: '그만 따라와도 돼' } : { action: 'main_story_follow', label: '다시 같이 가자' });
     }

@@ -3,7 +3,7 @@
 //  실제 2호선 본선(shared/seoul-line2.src.json, OSM)을 남북으로 조금 넓혀(tramGeo) 섬 땅 위 트램 전용 궤도로:
 //   - 잔디 궤도: 실제 경로를 크게 둥글린 선 · 도로와 구간을 같이 쓰지 않음 — 도로와 나란히 가면 도로 띠 밖으로 비키고, 가로지를 때만 평면으로 건넘 (건널목)
 //       부지·주거 단지·한강 물에서도 옆으로 비킴
-//   - 높이: 도로·길·광장을 만나면 고가로 넘어감 (PORTAL_H, 예전 초록 순환열차처럼 · 차와 평면으로 만나지 않음) · 개천 위 STREAM_H
+//   - 높이: 도로·길·광장을 만나면 고가로 넘어감 (TRAM_OVER_H: 사람이 밑으로 걸어 지나가는 높이, 예전 초록 순환열차처럼 · 차와 평면으로 만나지 않음) · 개천 위 STREAM_H
 //   - 한강 트램 다리: 당산철교·잠실철교 (한강 물 + 강가 BANK 칸은 다리 높이, 그 밖 RAMP 칸 비탈) · 한강 도로 다리와 BRIDGE_GAP 칸 띄움
 //   - 정류장: 실제 역에서 가장 가까운 땅 높이 궤도 옆 승강장
 //   - 교차로: 트램이 차도를 평면으로 건너는 곳 (지금은 모두 고가라 비어 있음 · 신호등용 tramJunctionAt · addLevelCrossings)
@@ -11,7 +11,7 @@
 // ============================================================
 import { geo, NX, NZ, HX, HZ, T, WK, ZN, isMovingSurface } from './mapConst.js';
 import { rasterizeRoad } from './roadData.js';
-import { selfCrossings, surfacesNearSample, PORTAL_H, STREAM_H } from './railPlan.js';
+import { selfCrossings, surfacesNearSample, TRAM_OVER_H, STREAM_H, WALK_HEAD } from './railPlan.js';
 import { BRIDGE_H, PIER_R, PIER_BANK_GAP } from './bridgePiers.js';
 import { RESIDENCES, residenceLotBounds } from '../data/residences.js';
 import { HAN_PARKS } from './hanParks.js';
@@ -22,7 +22,8 @@ export const RAIL_GAUGE = 0.34;    // 궤도 한 줄의 레일 두 가닥 사이
 const ROAD_CLEAR = 1.6;                 // 도로와 나란히 갈 때 도로 가장자리에서 궤도 중심선까지 (궤도 바닥 반폭 1.15 + 여유)
 const ROAD_CROSS = 0.9;                // 도로와 이만큼(라디안, 약 50°) 넘게 엇갈리면 건너는 곳 (비키지 않음)
 const BRIDGE_GAP = 3, TRAM_HALF = 1.2; // 한강 도로 다리 상판과 트램 다리 사이 · 트램 다리 반폭
-const BANK = 10, RAMP = 10, FILL = 24;  // 한강 물 앞뒤로 다리 높이 유지 · 비탈 반길이 · 고가 사이 이을 골짜기 길이 (샘플 수)
+const BANK = 10, RAMP = 10, FILL = 24;  // 한강 물 앞뒤로 다리 높이 유지 · 비탈 반길이(5칸 · 더 길면 강남역 앞 평지가 비탈에 덮여 역이 고가 위로 옮겨감) · 고가 사이 이을 골짜기 길이 (샘플 수)
+const TRAM_HAN_H = Math.max(BRIDGE_H, TRAM_OVER_H); // 한강 철교: 물 위는 한강 다리 높이 이상 · 강가 땅 위 구간도 사람이 밑으로 지나감
 const EASE = 24;                       // 비탈 밖 땅 위에서 트램 다리 자리(한강 도로 다리 옆으로 비킨 만큼)로 천천히 옮겨 가는 길이 (샘플 수)
 const STOP_R = 14;                     // 정류장: 실제 역에서 이 안의 경로 옆
 const STOP_CLEAR = 1.45;                // 승강장 판 가운데 선 ↔ 선로 중심선 최소 거리 (선로 바닥 반폭 1.1 + 승강장 반폭 0.4 - 틈)
@@ -275,7 +276,7 @@ export function planTram(m, roads, src, stops, detours = []) {
     // 승강장 앞뒤 4칸이 같은 높이인 곳: 땅 높이(고가 비탈 옆 말고)부터 · 없으면 고가 위 (고가 승강장, 도로가 촘촘한 시청 등)
     const level = (i, lo, hi) => [-8, -4, 0, 4, 8].every((k) => { const h = samples[(i + k + N) % N].h; return h >= lo && h < hi; });
     const near = samples.map((s, i) => [Math.hypot(s.x - cx, s.z - cz), i]).filter(([d]) => d <= STOP_R).sort((p, q) => p[0] - q[0]);
-    const order = [...near.filter(([, i]) => level(i, 0, 0.1)), ...near.filter(([, i]) => level(i, PORTAL_H - 0.01, PORTAL_H + 0.01)), ...near.filter(([, i]) => samples[i].h < 0.1)]; // 마지막: 샘플만 땅 높이
+    const order = [...near.filter(([, i]) => level(i, 0, 0.1)), ...near.filter(([, i]) => level(i, TRAM_OVER_H - 0.01, TRAM_OVER_H + 0.01)), ...near.filter(([, i]) => samples[i].h < 0.1)]; // 마지막: 샘플만 땅 높이
     for (const [, i] of order) {
       const s = samples[i], nx = -s.tz, nz = s.tx, off = STOP_OFF;
       const a = samples[(i - 6 + N) % N], b = samples[(i + 6) % N];
@@ -303,25 +304,30 @@ export function planTram(m, roads, src, stops, detours = []) {
   };
 }
 
-// 높이 (예전 초록 순환열차처럼): 한강 물 앞뒤 BANK 샘플은 BRIDGE_H · 길(surface(k): 차도·보행로·광장 칸)에 궤도 바닥 ±1.1 이 닿으면 PORTAL_H 로 넘어감 · 개천 위 STREAM_H
+// 높이 (예전 초록 순환열차처럼): 한강 물 앞뒤 BANK 샘플은 TRAM_HAN_H · 길(surface(k): 차도·보행로·광장 칸)에 궤도 바닥 ±1.1 이 닿으면 TRAM_OVER_H 로 넘어감 · 개천 위 STREAM_H
 //  그 밖은 앞뒤 RAMP 샘플 비탈 · 고가 사이 짧은 골짜기(FILL 샘플 이하)는 고가로 이음 (도로가 촘촘한 곳에서 오르내리지 않게)
 export function tramHeights(m, samples, surface) {
   const N = samples.length, tileOf = (x, z) => { const tx = Math.floor(x + HX), tz = Math.floor(z + HZ); return tx < 0 || tz < 0 || tx >= NX || tz >= NZ ? -1 : tz * NX + tx; };
   const on = (x, z) => { const k = tileOf(x, z); return k >= 0 && surface(k); };
   const stream = (x, z) => { const k = tileOf(x, z); return k >= 0 && m.tile[k] === T.WATER && m.wk[k] === WK.STREAM; };
   const top = samples.map((s) => {
-    if (s.han) return BRIDGE_H;
+    if (s.han) return TRAM_HAN_H;
     const nx = -s.tz, nz = s.tx;
-    if ([0, 0.55, -0.55, 1.1, -1.1].some((o) => on(s.x + nx * o, s.z + nz * o))) return PORTAL_H;
+    if ([0, 0.55, -0.55, 1.1, -1.1].some((o) => on(s.x + nx * o, s.z + nz * o))) return TRAM_OVER_H;
     return stream(s.x, s.z) ? STREAM_H : 0;
   });
-  for (let i = 0; i < N; i++) if (samples[i].han) for (let d = -BANK; d <= BANK; d++) top[(i + d + N) % N] = Math.max(top[(i + d + N) % N], BRIDGE_H);
+  for (let i = 0; i < N; i++) if (samples[i].han) for (let d = -BANK; d <= BANK; d++) top[(i + d + N) % N] = Math.max(top[(i + d + N) % N], TRAM_HAN_H);
+  // 홍대 코인노래방 앞 강변 도로: 다리 하단이 보행자의 머리보다 높아야 한다.
+  for (let i = 0; i < N; i++) {
+    const s = samples[i];
+    if (s.x >= -54 && s.x <= -49 && s.z >= 17 && s.z <= 23) top[i] = Math.max(top[i], WALK_HEAD + 0.32 + 0.07);
+  }
   for (let i = 0; i < N; i++) {
     let h = 0;
     for (let d = -RAMP; d <= RAMP; d++) { const v = top[(i + d + N) % N]; if (v) { const u = 1 - Math.abs(d) / (RAMP + 1); h = Math.max(h, v * u * u * (3 - 2 * u)); } }
     samples[i].h = h;
   }
-  const high = (i) => samples[(i + N) % N].h >= PORTAL_H - 0.01;
+  const high = (i) => samples[(i + N) % N].h >= TRAM_OVER_H - 0.01;
   const h0 = samples.findIndex((_, i) => high(i));
   if (h0 >= 0) for (let n = 0; n < N;) {
     const a = (h0 + n) % N; n++;

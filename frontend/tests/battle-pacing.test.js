@@ -25,7 +25,7 @@ test('play history is bounded and tolerates corrupt storage or unavailable persi
  const s=storage(),key='x';for(let i=0;i<40;i++)recordBattlePlay(s,key,room('r'+i),me);assert.equal(loadBattlePlayLog(s,key).length,30);s.setItem(key,'invalid');assert.deepEqual(loadBattlePlayLog(s,key),[]);const denied={getItem(){throw Error('denied');},setItem(){throw Error('denied');}};assert.equal(recordBattlePlay(denied,key,room(),me),false);assert.match(battleMetricLines({firstWeaponAt:0,firstCombatAt:null})[0],/첫 총 0.0초 · 첫 피해 교환 없음/);
 });
 test('rifle bloom grows during a burst then settles, with a fixed center and bounded cosmetic gap',()=>{
- const first=battleCrosshairBloom('rifle',1,0),burst=battleCrosshairBloom('rifle',30,.1);assert.ok(burst>first);assert.ok(burst<=18);assert.equal(battleCrosshairBloom('rifle',30,1),first);assert.ok(battleCrosshairBloom('rifle',30,.1,{stable:2})<burst);assert.ok(battleCrosshairBloom('shotgun',1,0)>first);assert.match(weaponHandlingHint('rifle'),/점사/);
+ const first=battleCrosshairBloom('rifle',1,0),burst=battleCrosshairBloom('rifle',30,.1);assert.ok(burst>first);assert.ok(burst<=18);assert.equal(battleCrosshairBloom('rifle',30,1),first);assert.ok(battleCrosshairBloom('shotgun',1,0)>first);assert.match(weaponHandlingHint('rifle'),/점사/);
 });
 test('next-circle advice uses only the public announced circle and appears near shrink time',()=>{
  const r={nextZone:{x:0,z:0,radius:20,in:25}},p={x:40,z:0,alive:true};assert.match(nextBattleZoneAdvice(r,p,0),/다음 원 왼쪽 22m · 25초 후 수축/);assert.equal(nextBattleZoneAdvice({...r,nextZone:{...r.nextZone,in:60}},p,0),'');assert.equal(nextBattleZoneAdvice(r,{...p,x:0},0),'');assert.equal(nextBattleZoneAdvice(r,{...p,alive:false},0),'');

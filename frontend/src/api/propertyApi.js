@@ -9,34 +9,36 @@ export const propertyApi = {
   build: (propertyId, templateCode, key) => call('POST', `/me/properties/${encodeURIComponent(propertyId)}/build`, { templateCode }, key),
   invite: (spaceId) => call('POST', `/spaces/${encodeURIComponent(spaceId)}/invitations`),
   revokeInvites: (spaceId) => call('DELETE', `/spaces/${encodeURIComponent(spaceId)}/invitations`),
-  visit: (code) => call('POST', '/property-visits', { code }),
-  // GET /properties → { maxProperties, heldProperties, items: [{ parcelId, name, district, propertyType, propertyClass, classDisplayName,
+  // GET /properties → { maxProperties, heldProperties, items: [{ parcelId, parcelCode, name, district, propertyType, propertyClass, classDisplayName,
   //   price, incomePerMinute, maintenancePerMinute, netIncomePerMinute, paybackMinutes, status: AVAILABLE|SOLD|MINE|UNAVAILABLE,
-  //   requirements: { maxProperties, heldProperties, coinBalance, blockers: [PROPERTY_LIMIT_REACHED|INSUFFICIENT_COIN] }, furnitureAllowance }] }
+  //   requirements: { maxProperties, heldProperties, coinBalance, blockers: [PROPERTY_LIMIT_REACHED|INSUFFICIENT_COIN] }, ownerName, spaceId?(남의 집 구경 가능할 때), buildingCode, unitLabel, furnitureAllowance }] }
   parcels: () => call('GET', '/properties'),
   // GET /properties/{id} → 위 항목 하나. 구매 확인 직전에 서버 가격을 다시 받음
   parcel: (parcelId) => call('GET', `/properties/${encodeURIComponent(parcelId)}`),
+  // GET /properties/{id}/market → { parcelId, currentPrice, pricingModel: 'SYSTEM_QUOTE', asOf, history: [{ price, recordedAt }], ownerName }
   market: (parcelId) => call('GET', `/properties/${encodeURIComponent(parcelId)}/market`),
-  // POST /property-parcels/{id}/purchase + Idempotency-Key (본문 없음) → 201 { propertyId, spaceId, price, coinBalance }
+  // POST /property-parcels/{id}/purchase + Idempotency-Key (본문 없음) → 201 { operationId, propertyId, parcelId, spaceId, price, coinBalance, releasedFloors? }
   //  422 INSUFFICIENT_COIN · 409 ALREADY_OWNED | PARCEL_SOLD | PARCEL_NOT_FOR_SALE
   purchase: (parcelId, key) => call('POST', `/property-parcels/${encodeURIComponent(parcelId)}/purchase`, null, key),
   // 서버 카탈로그 가격으로 한 개 구매. 재시도 시 같은 Idempotency-Key 사용.
   purchaseFurniture: (itemId, key) => call('POST', `/furniture/${encodeURIComponent(itemId)}/purchase`, null, key),
   // GET /me/properties → { serverTime, maxProperties, heldProperties,
-  //   items: [{ propertyId, parcelId, name, spaceId, layoutVersion, propertyClass, status,
-  //     claimableIncome, incomeCalculatedAt, sellQuote: { currentPrice, gross, fee, payout, paybackMinutes }, canSell, sellBlockers: [{ code, message, details }] }] }
+  //   items: [{ propertyId, parcelId, name, spaceId, layoutVersion, propertyClass, status, purchasePrice, purchasedAt, homeSite, placement, homeLevel, wallpaper, floor,
+  //     claimableIncome, incomeCalculatedAt, sellQuote: { currentPrice, purchasePrice, basis, gross, fee, payout, paybackMinutes }, canSell,
+  //     sellBlockers: [{ code: PROPERTY_COLLATERALIZED (details { loanStatus: ACTIVE|OVERDUE, activeLoans }) | PROPERTY_RESALE_COOLDOWN (details { availableAt }), message, details }] }] }
+  //  basis = 견적 기준 가격 (서버 PROPERTY_SELL_BASIS: CURRENT 면 currentPrice, MIN_PURCHASE 면 min(currentPrice, purchasePrice))
   //  차고 칸 · 주차 · 차 보유 한도는 없음 (V20261026021123) — 판매를 막는 건 대출 담보뿐
   mine: () => call('GET', '/me/properties'),
-  // POST /me/properties/{id}/claim-income + Idempotency-Key → 200 { claimedIncome, wholeMinutes, incomeCalculatedAt, coinBalance }
+  // POST /me/properties/{id}/claim-income + Idempotency-Key → 200 { operationId, propertyId, claimedIncome, wholeMinutes, incomeCalculatedAt, coinBalance }
   claimIncome: (propertyId, key) => call('POST', `/me/properties/${encodeURIComponent(propertyId)}/claim-income`, null, key),
-  // POST /me/properties/{id}/sell + Idempotency-Key → 200 { payout, fee, gross, settledIncome, coinBalance }
-  //  409 PROPERTY_COLLATERALIZED | PROPERTY_ALREADY_SOLD
+  // POST /me/properties/{id}/sell + Idempotency-Key → 200 { operationId, propertyId, name, currentPrice, purchasePrice, basis, gross, fee, payout, settledIncome, coinBalance }
+  //  404 PROPERTY_NOT_OWNED · 409 PROPERTY_COLLATERALIZED { loans: [{ loanId, status }] } | PROPERTY_RESALE_COOLDOWN { availableAt } | PROPERTY_ALREADY_SOLD
   sell: (propertyId, key) => call('POST', `/me/properties/${encodeURIComponent(propertyId)}/sell`, null, key),
-  // GET /me/property-transfers → { items: [{ transferType: CREATE|SALE, counterparty, propertyName, createdAt }] }
+  // GET /me/property-transfers → { items: [{ transferId, propertyId, propertyName, transferType: CREATE|SALE, counterparty, createdAt }] }
   transfers: () => call('GET', '/me/property-transfers'),
   // GET /me/space-presence → { spaceId, returnPosition } | null (204)
   presence: () => call('GET', '/me/space-presence'),
-  // POST /spaces/{id}/enter { returnPosition: {x,z,ry} } → { spaceId, name, layoutVersion, furnitureAllowance, items, returnPosition }
+  // POST /spaces/{id}/enter { returnPosition: {x,z,ry} } → { spaceId, name, layoutVersion, furnitureAllowance, items, wallpaper, floor, returnPosition }
   enter: (spaceId, returnPosition) => call('POST', `/spaces/${encodeURIComponent(spaceId)}/enter`, { returnPosition }),
   // POST /spaces/{id}/exit → { returnPosition }
   exit: (spaceId) => call('POST', `/spaces/${encodeURIComponent(spaceId)}/exit`),
@@ -44,4 +46,7 @@ export const propertyApi = {
   placements: (spaceId) => call('GET', `/spaces/${encodeURIComponent(spaceId)}/placements`),
   // PUT /spaces/{id}/placements { layoutVersion, items } → 새 배치 · 409 STALE_VERSION
   saveLayout: (spaceId, layoutVersion, items) => call('PUT', `/spaces/${encodeURIComponent(spaceId)}/placements`, { layoutVersion, items }),
+  // PUT /me/spaces/{id}/{wallpaper|floor} + Idempotency-Key { color: '#rrggbb' | null } → 200 { spaceId, wallpaper | floor, price, coinBalance }
+  //  논현 홈데코 벽지 · 바닥 (값은 shared/home-decor.json) · 같은 색 · null(기본) 은 무료 · 400 INVALID_WALLPAPER | INVALID_FLOOR · 404 SPACE_NOT_FOUND · 422 INSUFFICIENT_COIN
+  paint: (spaceId, part, color, key) => call('PUT', `/me/spaces/${encodeURIComponent(spaceId)}/${part}`, { color }, key),
 };

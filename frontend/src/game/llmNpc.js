@@ -7,6 +7,8 @@ import { TRAVEL_WALK_SPEED as WALK_SPEED } from './movementSpeed.js';
 import { ACTOR } from './seoulMap.js';
 import { NpcWalker } from './npcWalker.js';
 import { residentDef, hostCode } from './npcResidents.js';
+import { lifeSpot } from './npcLife.js';
+import { SIX_NPCS } from './sixNpcs.js';
 
 // ============================================================
 //  🤖 로컬 LLM NPC: 광화문광장 시작 지점 양옆의 김싸피(파란 셔츠 청년) · 몽실 사장(복덕방 양)
@@ -19,7 +21,7 @@ import { residentDef, hostCode } from './npcResidents.js';
 //    adoptHostResident 가 그 주인을 걸어 다니는 주민으로 바꾸고 말 걸기 창에 [이야기하기] 를 단다. 새 생김새 · 새 자리가 필요한 주민만 여기 LLM_NPCS 에
 // ============================================================
 export const RANGI = {
-  code: 'rangi', name: '김싸피', tag: '#3F6FD8', offset: [2.4, 1.2], pitch: 0.7, // code 는 서버에 쌓인 대화 기억 때문에 그대로
+  code: 'rangi', name: '김싸피', tag: '#3F6FD8', offset: [2.4, 0], pitch: 0.7, // code 는 서버에 쌓인 대화 기억 때문에 그대로
   look: { ...npcLook({ shirt: '#3f6fd8', pants: '#2f3542', shoe: '#2b2b33', hair: '#2b1d14', skin: '#ffdcbf' }), gender: 'm', bottom: 'pants_black', eyes: 'smile', mouth: 'open', brows: 'thick', cheek: 'none' },
   lines: ['…어? 진짜 오랜만이다! 고향 친구 김싸피야.', '내가 동글스울에 먼저 와 봤으니, 적응할 때까지 옆에서 도와줄게.'],
   fallback: ['…미안, 방금 깜빡 졸았어.\n조금 있다 다시 말 걸어 줄래?', '응? 바람 소리 때문에 잘 못 들었어. 다시 말해 줄래?'],
@@ -32,7 +34,7 @@ export const RANGI = {
   stuck: '어? 잠깐, 발이 안 떨어지네. 조금 있다 다시 해 보자.', // 버튼 행동을 서버에 못 보냄
 };
 export const MONGSIL = {
-  code: 'mongsil', name: '몽실 사장', tag: '#B0875A', offset: [-2.4, 1.2], pitch: 1.15,
+  code: 'mongsil', name: '몽실 사장', tag: '#B0875A', offset: [-2.4, 0], pitch: 1.15,
   look: { ...npcLook({ type: 'sheep', fur: '#ffffff', shirt: '#c9a27a', pants: '#6b5a4e', shoe: '#5a4636', accent: '#ffffff' }), faceAcc: 'glasses_round', eyes: 'smile' },
   lines: ['어서 오세요, 광화문 복덕방 몽실이에요.', '집 이야기든 동네 이야기든 아래 칸에 편하게 물어보세요. 좋지요~'],
   fallback: ['아이고, 손님 잠깐만요. 장부 정리 중이라… 조금 있다 다시 오세요.', '보리차 끓이느라 못 들었네요. 다시 한번 말씀해 주시겠어요?'],
@@ -43,12 +45,25 @@ export const MONGSIL = {
   missed: '어이쿠, 잘 못 들었어요. 한 번만 더 말씀해 주시겠어요?',
   stuck: '어이쿠, 무릎이… 조금 있다 다시 해 봐요.',
 };
-export const LLM_NPCS = [RANGI, MONGSIL];
+/** 고정 위치 두 곳(농부의마켓 · 농장섬)을 쓰는 보리의 대화 정의. 몸을 하나 더 만들지 않고 두 상호작용에서 이 코드로 연다. */
+export const BORI = {
+  code: 'bori', name: '농부 보리', tag: '#6E9E3A',
+  lines: ['어서 와요! 농부의마켓이든 농장섬이든 편하게 이야기해요.'],
+  fallback: ['앗, 잠깐 딴생각했어요. 다시 말해 줄래요?'],
+  guest: '주민 등록부터 하고 와요. 그다음에 밥 한 끼 하면서 얘기해요.',
+  busy: '어머, 천천히요. 하나씩 들을게요.',
+  queue: (n) => `지금 다른 손님이랑 얘기 중이에요. 조금만 기다려 줄래요? (대기 ${n}번째)`,
+  resting: '잠깐 텃밭 좀 보고 올게요. 이따 다시 와요!',
+  missed: '시장이 시끄러워서 못 들었어요. 한 번만 더 말해 줄래요?',
+  stuck: '어머, 바구니가 무거워서… 조금 있다 다시 해요.',
+};
+// AI 주민 6인방 (4번 작업 3단계, sixNpcs.js): offset 대신 자기 집 지점(home · near)에서 시작해 계획표대로 자기 동네를 오감
+export const LLM_NPCS = [RANGI, MONGSIL, ...SIX_NPCS];
 
 // 대화창 늘 있는 버튼 줄 · 버튼 미리 상태 (회색 · 풀리는 시각 · 약속 잡기) — npcButtons.js (설계 14-2 9단계)
 export { NPC_ROW, npcRow, npcHint, statusStale, MODE_DOT, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, AI_NOTICE, firstAiNotice, hasOffer, pressOffer } from './npcButtons.js';
 // [같이 가자 ▸] 목록: 서버 NpcPersonas.PLACES 와 같은 명소 id (이름은 지도 명소에서)
-export const NPC_PLACES = ['gyeongbok', 'myeongdong', 'seoulstation', 'bugak', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
+export const NPC_PLACES = ['gyeongbok', 'cheonggye', 'seoulstation', 'ddp', 'namsan', 'namsan_cafe', 'itaewon', 'seoulforest'];
 // [같이 놀자 ▸] 목록: 서버 NpcIntent.GAMES 와 같은 놀이 id
 export const NPC_GAMES = [{ id: 'catchball', name: '야구' }, { id: 'kart', name: '카트' }, { id: 'karaoke', name: '노래방' }, { id: 'fish', name: '낚시' }];
 
@@ -73,7 +88,7 @@ class WalkingNpc extends Villager {
   constructor(world, def, x, z, face, { whereIs, life }) {
     super(world, def, x, z, face, { solid: false });
     this.walker = new NpcWalker({
-      home: { x, z }, speed: NPC_WALK_SPEED, canWalk: (px, pz) => world.canWalk(px, pz), route: routeTo,
+      home: { x, z }, speed: NPC_WALK_SPEED, canWalk: (px, pz) => world.canWalkUnder(px, pz), route: routeTo,
       placeSpot: (id) => world.interactables.find((i) => i.at === id) || null, whereIs,
       life: () => life?.(def.code) || null,
     });
@@ -147,12 +162,18 @@ class WalkingNpc extends Villager {
   }
 }
 
+// 처음 설 자리: offset 이 있으면 시작 지점 둘레, 없으면 그 주민 집 지점 (world.json spots 와 같은 near — 걸을 수 있는 칸으로 붙임)
+export function startSpot(world, def) {
+  if (def.offset) return { x: world.spawn.x + def.offset[0], z: world.spawn.z + def.offset[1] };
+  return lifeSpot(world, def.home, new Map(), { [def.home]: { near: def.near } }) || { x: world.spawn.x, z: world.spawn.z };
+}
+
 // 시작 지점(world.spawn) 둘레에 세우고 말 걸기 자리를 만듦 → Map(code → { def, npc, it }). whereIs(섬 주민 id) → 그 주민 자리 (따라가기)
 // life(code) → 하루 계획표 자리 (npcLife.js NpcLife.pose) — 계획표를 받기 전 · 못 받으면 제자리
 export function buildLlmNpcs(world, { whereIs = () => null, life = null } = {}) {
   const out = new Map();
   for (const def of LLM_NPCS) {
-    const x = world.spawn.x + def.offset[0], z = world.spawn.z + def.offset[1];
+    const { x, z } = startSpot(world, def);
     const face = Math.atan2(world.spawn.x - x, world.spawn.z - z);
     const npc = new WalkingNpc(world, def, x, z, face, { whereIs, life });
     world.villagers.push(npc);

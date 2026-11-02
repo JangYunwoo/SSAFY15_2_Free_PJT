@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.ssafy.seoulisland.game.GameCatalog;
+import com.ssafy.seoulisland.game.season.GameSeasonStandings;
 import com.ssafy.seoulisland.game.xp.GameMastery;
 
 /**
@@ -26,7 +27,7 @@ public final class GameTitles {
             Map.entry("feed", List.of("먹이 당번", "꼼꼼한 사육사", "동물들의 친구")),
             Map.entry("kart", List.of("초보 운전자", "코너링 장인", "서킷 마스터")),
             Map.entry("karaoke", List.of("노래방 새내기", "탬버린 에이스", "코인노래방 가왕")),
-            Map.entry("guide", List.of("길 안내 알바", "명동 안내원", "걸어 다니는 지도")),
+            Map.entry("guide", List.of("길 안내 알바", "광장 안내원", "걸어 다니는 지도")),
             Map.entry("parade", List.of("퍼레이드 꼬마", "축제 기수", "퍼레이드 대장")),
             Map.entry("flight", List.of("연습 조종사", "부기장", "DS1017 기장")),
             Map.entry("fashion", List.of("패션 새내기", "스냅 단골", "성수 패셔니스타")),
@@ -37,18 +38,25 @@ public final class GameTitles {
             Map.entry("factory", List.of("공장 견습생", "라인 반장", "로봇 공장장")),
             Map.entry("garden", List.of("물뿌리개 견습", "정원사", "식물원의 손")),
             Map.entry("stairs", List.of("계단 오르미", "계단 등반가", "63층 정복자")),
+            Map.entry("coopbuild", List.of("현장 막내", "든든한 반장", "서울아레나 현장소장")),
             Map.entry("survival", List.of("생존자", "베테랑 생존자", "최후의 1인")),
-            Map.entry("survivalcoop", List.of("협동 신입", "든든한 동료", "최강 수비대")));
+            Map.entry("survivalcoop", List.of("협동 신입", "든든한 동료", "최강 수비대")),
+            Map.entry("battleroyale", List.of("배틀 신병", "전장의 사냥꾼", "최후의 승자")),
+            Map.entry("f1", List.of("F1 루키", "포디움 단골", "그랑프리 챔피언")));
 
     /** 게임 id → 시즌 칭호 문구 (메인스토리.MD "시즌 칭호 예시"). 없으면 "시즌 {게임 이름} 챔피언". */
     private static final Map<String, String> SEASON_LABELS = Map.ofEntries(
             Map.entry("fish", "이번 시즌 월척왕"),
             Map.entry("homerun", "시즌 홈런왕"),
+            Map.entry("coopbuild", "시즌 최고 일꾼"),
             Map.entry("soccer", "시즌 득점왕"),
+            Map.entry("soccer_match", "시즌 3:3 축구 챔피언"),
             Map.entry("duckboat", "시즌 레이스 챔피언"),
             Map.entry("kart", "시즌 카트 챔피언"),
             Map.entry("survival", "시즌 최후의 생존자"),
-            Map.entry("survivalcoop", "시즌 최고 기여자"));
+            Map.entry("survivalcoop", "시즌 최고 기여자"),
+            Map.entry("battleroyale", "시즌 배틀로얄 챔피언"),
+            Map.entry("f1", "시즌 F1 월드 챔피언"));
 
     private GameTitles() {
     }
@@ -77,7 +85,7 @@ public final class GameTitles {
     /** 시즌 칭호 문구: 1위 "S3 이번 시즌 월척왕", 상위 10% "S3 낚시 상위 10%". */
     public static String seasonLabel(String gameId, int season, boolean champion) {
         GameCatalog.Game game = GameCatalog.all().get(gameId);
-        String name = game == null ? gameId : game.title();
+        String name = game != null ? game.title() : GameSeasonStandings.SEASON_ONLY.getOrDefault(gameId, gameId);
         String body = champion ? SEASON_LABELS.getOrDefault(gameId, "시즌 " + name + " 챔피언") : name + " 상위 10%";
         return "S" + season + " " + body;
     }

@@ -1,0 +1,76 @@
+[
+  {"id": "woojoo.sad_me.1", "topic": "sad_me", "replies": [
+    {"text": "슬펐구나. 말 안 해도 돼, 그냥 옆에 있을게.", "emotion": "sad"},
+    {"text": "그 마음 무거웠겠다. 같이 강 보러 갈래?", "emotion": "sad"},
+    {"text": "음… 울고 싶으면 울어도 돼, 강물이 다 데려가.", "emotion": "sad"}
+  ]},
+  {"id": "woojoo.hard_day.1", "topic": "hard_day", "replies": [
+    {"text": "많이 힘들었구나, 그 마음 무거웠겠다. 오늘은 그냥 쉬어도 돼.", "emotion": "sad"},
+    {"text": "속상했겠다. 그럴 땐 그냥 강 보면서 멍때려도 돼.", "emotion": "sad"},
+    {"text": "오늘 정말 힘들었겠다. 내가 옆에 조용히 앉아 있을게.", "emotion": "sad"}
+  ]},
+  {"id": "woojoo.exam_bad.1", "topic": "exam_bad", "replies": [
+    {"text": "속상했겠다. 그래도 그동안 애쓴 마음은 어디 안 가.", "emotion": "sad"},
+    {"text": "시험이 다는 아니야. 오늘은 맛있는 거 먹고 푹 쉬자.", "emotion": "sad"}
+  ]},
+  {"id": "woojoo.good_news.1", "topic": "good_news", "replies": [
+    {"text": "와, 정말? 나까지 마음이 따뜻해진다.", "emotion": "happy"},
+    {"text": "축하해. 오늘 밤 별이 더 반짝이겠다.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.work_bad.1", "topic": "work_bad", "replies": [
+    {"text": "혼났구나, 속상했겠다. 너 잘못만은 아닐 거야.", "emotion": "sad"},
+    {"text": "그런 날은 일찍 쉬자. 내일은 오늘보다 바람이 좋을 거야.", "emotion": "sad"}
+  ]},
+  {"id": "woojoo.birthday_me.1", "topic": "birthday_me", "replies": [
+    {"text": "생일이야? 축하해, 태어나 줘서 고마워.", "emotion": "happy"},
+    {"text": "오늘 밤 노들섬에서 별 하나 골라 줄게. 생일 축하해.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.listen.1", "topic": "listen", "replies": [
+    {"text": "응, 들을게. 천천히 말해, 시간 많아.", "emotion": "happy"},
+    {"text": "여기 앉아. 다 듣고 있어.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.study.1", "topic": "study", "replies": [
+    {"text": "공부 싫은 날 있지. 잠깐 하늘 보고 다시 하면 돼.", "emotion": "neutral"},
+    {"text": "나는 꽃 이름 외우는 것만 열심히 했어. 천천히 해도 괜찮아.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "강아지 키워? 이름이 뭐야, 같이 산책하면 좋겠다.", "emotion": "happy"},
+    {"text": "나는 화분을 키워. 작은 생명 돌보는 마음은 다 비슷하지.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.praise_me.1", "topic": "praise_me", "replies": [
+    {"text": "응, 너 정말 잘하고 있어. 서두르지 않아도 충분해.", "emotion": "happy"},
+    {"text": "칭찬해 줄게. 오늘 여기까지 온 것만으로 대단해.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.remember_me.1", "topic": "remember_me", "replies": [
+    {"text": "음, 얼굴은 낯익은데. 다시 이름 알려 줄래?", "emotion": "neutral"},
+    {"text": "당연히 기억하지, {name}. 같이 강 봤잖아.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 맞지? 몇 번 얘기했잖아.", "emotion": "happy", "when": {"bond": ["known"]}}
+  ]},
+  {"id": "woojoo.laugh.1", "topic": "laugh", "replies": [
+    {"text": "헤헤, 너 웃으니까 나도 웃음 나.", "emotion": "happy"},
+    {"text": "웃는 소리가 꼭 강물 소리 같다.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.agree.1", "topic": "agree", "replies": [
+    {"text": "응, 그렇지. 나도 그렇게 생각해.", "emotion": "happy"},
+    {"text": "맞아, 천천히 가도 괜찮아.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.disagree.1", "topic": "disagree", "replies": [
+    {"text": "아, 그렇구나. 내가 잘못 알았나 봐.", "emotion": "neutral"},
+    {"text": "응, 네 말이 맞을 거야. 알려 줘서 고마워.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.really.1", "topic": "really", "replies": [
+    {"text": "응, 진짜야. 강물 걸고.", "emotion": "happy"},
+    {"text": "진짜지. 나 거짓말 잘 못 해.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.pardon.1", "topic": "pardon", "replies": [
+    {"text": "아, 혼잣말이었어. 구름이 예뻐서.", "emotion": "neutral"},
+    {"text": "음, 아무것도 아니야. 바람 소리였나 봐.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.life_event.1", "topic": "life_event", "replies": [
+    {"text": "그런 일이 있구나. 기억해 둘게.", "emotion": "neutral"},
+    {"text": "시험이구나. 떨려도 괜찮아, 너는 잘할 거야.", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이야? 숨 크게 한 번 쉬고 천천히 말하면 돼.", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아프구나. 오늘은 아무것도 하지 말고 푹 쉬어.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가? 새 집 창가에 작은 화분 하나 둬, 마음이 편해져.", "emotion": "happy", "when": {"event": ["moving"]}}
+  ]}
+]

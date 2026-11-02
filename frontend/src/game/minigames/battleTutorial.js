@@ -8,7 +8,7 @@ export const TUTORIAL_STEPS=Object.freeze([
  {id:'loot',title:'총을 주워 보세요'}, {id:'aim',title:'조준해서 표적을 맞히세요'},
  {id:'reload',title:'장전을 끝까지 마치세요'}, {id:'swap',title:'두 총을 바꿔 들어 보세요'},
  {id:'mobility',title:'달리고, 몸을 낮춰 보세요'}, {id:'heal',title:'회복 아이템을 사용하세요'},
- {id:'upgrade',title:'현재 총을 강화하세요'}, {id:'zone',title:'다음 안전지대로 이동하세요'},
+ {id:'zone',title:'다음 안전지대로 이동하세요'},
 ]);
 export function tutorialDirection(player,objective,yaw=0){
  if(!objective)return null;
@@ -45,10 +45,10 @@ export class TutorialMenuPad {
 /** Local, safe training only. No match, account art, rewards or results are written. */
 export class BattleTutorialTraining extends BattleTraining {
  constructor(art,look){
-  super('pistol',art,look);this.isTutorial=true;this.index=0;this.listeners=new Set();this.lookDistance=0;this.aimHits=0;this.reloads=0;this.swaps=0;this.healed=0;this.upgrades=0;
+  super('pistol',art,look);this.isTutorial=true;this.index=0;this.listeners=new Set();this.lookDistance=0;this.aimHits=0;this.reloads=0;this.swaps=0;this.healed=0;
   this.lastView=null;this.lastNotice='';this.healUntil=0;this.mapSeen=false;this.didSprint=false;this.didCrouch=false;this.view={yaw:0,scoped:false,mapOpen:false};this.healCancelled=false;
-  const p=this.room.players[0];p.weapon=null;p.guns=[null,null];p.chips=1;p.heals=0;
-  this.room.duration=0;this.room.tutorial=true;this.room.loot=['pistol','rifle','shotgun'].map((category,i)=>({id:100+i,type:'gun',category,x:(i-1)*.9,z:95.5,gun:{id:'tutorial-'+category,category,magazine:battleCategory(category).magazine,mods:{}}}));
+  const p=this.room.players[0];p.weapon=null;p.guns=[null,null];p.heals=0;
+  this.room.duration=0;this.room.tutorial=true;this.room.loot=['pistol','rifle','shotgun'].map((category,i)=>({id:100+i,type:'gun',category,x:(i-1)*.9,z:95.5,gun:{id:'tutorial-'+category,category,magazine:battleCategory(category).magazine}}));
   this.enterStep();
  }
  get step(){return TUTORIAL_STEPS[this.index];}
@@ -67,11 +67,10 @@ export class BattleTutorialTraining extends BattleTraining {
   return null;
  }
  enterStep(){
-  const p=this.room.players[0];this.baseline={aimHits:this.aimHits,reloads:this.reloads,swaps:this.swaps,healed:this.healed,upgrades:this.upgrades};this.lastNotice='';this.healCancelled=false;
+  const p=this.room.players[0];this.baseline={aimHits:this.aimHits,reloads:this.reloads,swaps:this.swaps,healed:this.healed};this.lastNotice='';this.healCancelled=false;
   if(this.step?.id==='heal'){p.hp=65;p.heals=1;}
-  if(this.step?.id==='upgrade')p.chips=Math.max(1,p.chips);
   if(this.step?.id==='zone'){this.mapSeen=false;this.room.nextZone={x:0,z:92.5,radius:2,in:0};this.room.zoneCenter=[0,92.5];this.room.zone=[8,0,0];}
-  if(!this.complete)this.checkpoint=structuredClone({player:Object.fromEntries(['x','z','hp','heals','chips','guns','slot','ammo','damage','kills','crouched','prone'].map(key=>[key,p[key]])),loot:this.room.loot,targets:this.room.players.slice(1).map(target=>({id:target.id,hp:target.hp})),hits:this.hits});
+  if(!this.complete)this.checkpoint=structuredClone({player:Object.fromEntries(['x','z','hp','heals','guns','slot','ammo','damage','kills','crouched','prone'].map(key=>[key,p[key]])),loot:this.room.loot,targets:this.room.players.slice(1).map(target=>({id:target.id,hp:target.hp})),hits:this.hits});
  }
  observe({interactive=false,yaw=0,pitch=0,scoped=false,mapOpen=false}={}){
   if(this.complete||!interactive){this.lastView=null;return;}
@@ -84,10 +83,10 @@ export class BattleTutorialTraining extends BattleTraining {
   const objective=this.objective(),inside=objective&&Math.hypot(p.x-objective.x,p.z-objective.z)<=objective.radius;
   const done={look:this.lookDistance>=.18,move:inside,loot:!!p.weapon,aim:this.aimHits>this.baseline.aimHits,
    reload:this.reloads>this.baseline.reloads,swap:this.swaps>this.baseline.swaps&&p.guns.filter(Boolean).length===2,
-   mobility:this.didSprint&&this.didCrouch,heal:this.healed>this.baseline.healed,upgrade:this.upgrades>this.baseline.upgrades,zone:this.mapSeen&&inside};
+   mobility:this.didSprint&&this.didCrouch,heal:this.healed>this.baseline.healed,zone:this.mapSeen&&inside};
   if(done[id]){this.index++;this.lastView=null;this.enterStep();this.notify();return;}
   const direction=tutorialDirection(p,objective,yaw);
-  const notice=[direction?Math.round(direction.distance*2)/2:'',direction?.sector,this.didSprint,this.didCrouch,this.mapSeen,scoped,p.crouched,p.weapon?.magazine,p.weapon?.category,p.ammo[p.weapon?.category],p.guns.filter(Boolean).length,p.slot,Math.ceil(p.reloadMs/1000),Math.ceil(p.healMs/1000),this.healCancelled,p.choices.length].join(':');
+  const notice=[direction?Math.round(direction.distance*2)/2:'',direction?.sector,this.didSprint,this.didCrouch,this.mapSeen,scoped,p.crouched,p.weapon?.magazine,p.weapon?.category,p.ammo[p.weapon?.category],p.guns.filter(Boolean).length,p.slot,Math.ceil(p.reloadMs/1000),Math.ceil(p.healMs/1000),this.healCancelled].join(':');
   if(notice!==this.lastNotice){this.lastNotice=notice;this.notify();}
  }
  action(kind,target,extra={}){
@@ -107,19 +106,16 @@ export class BattleTutorialTraining extends BattleTraining {
    if(p.hp<100&&p.heals>0&&!this.healUntil){this.reloadUntil=0;p.reloadMs=0;this.healUntil=this.elapsed+3;p.healMs=3000;this.healCancelled=false;}return;
   }
   if(!p.weapon||kind==='drop')return;
-  if(kind==='reload'||kind==='upgradeOpen'){this.healUntil=0;p.healMs=0;}
+  if(kind==='reload'){this.healUntil=0;p.healMs=0;}
   super.action(kind,target,extra);
-  // Let a new player read every choice; only their explicit selection advances training.
-  if(kind==='upgradeOpen'){this.upgradeUntil=0;p.upgradeMs=0;}
  }
- upgrade(choice){const before=this.room.players[0].chips;super.upgrade(choice);if(this.room.players[0].chips<before)this.upgrades++;}
  tick(dt,input,random=Math.random){
   if(this.complete)return this.room;
   const p=this.room.players[0],before={reload:p.reloadMs,magazine:p.weapon?.magazine||0,gun:p.weapon?.id,hits:this.hits};
   if(p.weapon)this.category=p.weapon.category;
   if(this.healUntil&&(input.x||input.z||input.fire||p.vault)){this.healUntil=0;p.healMs=0;this.healCancelled=true;}
   // The shared range needs a gun object internally; bare hands never fire it.
-  const bare=!p.weapon;if(bare)p.weapon={id:'tutorial-empty',category:'pistol',magazine:0,mods:{}};
+  const bare=!p.weapon;if(bare)p.weapon={id:'tutorial-empty',category:'pistol',magazine:0};
   const room=super.tick(dt,{...input,fire:!bare&&!this.healUntil&&input.fire},random);if(bare)p.weapon=null;
   this.aimHits+=room.effects.filter(event=>event.type==='impact'&&event.surface==='character'&&event.aimed).length;
   if(before.reload>0&&!p.reloadMs&&p.weapon?.id===before.gun&&p.weapon.magazine>before.magazine)this.reloads++;
@@ -131,7 +127,7 @@ export class BattleTutorialTraining extends BattleTraining {
   if(this.complete)return;
   const p=this.room.players[0],checkpoint=structuredClone(this.checkpoint);Object.assign(p,checkpoint.player);p.weapon=p.guns[p.slot]||null;this.category=p.weapon?.category||'pistol';this.room.loot=checkpoint.loot;this.hits=checkpoint.hits;
   for(const target of this.room.players.slice(1))target.hp=checkpoint.targets.find(row=>row.id===target.id)?.hp??100;
-  this.shots=[];this.reloadUntil=0;this.healUntil=0;p.reloadMs=p.healMs=p.upgradeMs=0;p.choices=[];p.upgradeToken=null;p.vault=null;p.lift=0;p.sprinting=false;p.vaultReady=this.elapsed;this.upgradeUntil=0;this.fireAt=this.elapsed;this.burst=0;this.lastFired=-10;this.pendingPickup=this.pendingUpgrade=false;
+  this.shots=[];this.reloadUntil=0;this.healUntil=0;p.reloadMs=p.healMs=0;p.vault=null;p.lift=0;p.sprinting=false;p.vaultReady=this.elapsed;this.fireAt=this.elapsed;this.burst=0;this.lastFired=-10;this.pendingPickup=false;
   if(this.step?.id==='look'){this.lookDistance=0;this.lastView=null;}
   if(this.step?.id==='move'){p.x=0;p.z=100;}
   if(['loot','aim','swap','mobility'].includes(this.step?.id)){p.x=0;p.z=96;}
@@ -151,7 +147,6 @@ export class BattleTutorialTraining extends BattleTraining {
    swap:p.guns.filter(Boolean).length===2?`두 총을 주웠어요. 숫자 [${p.slot===0?2:1}]을 눌러 다른 슬롯의 총을 드세요.`:`남은 총 가까이에서 ${k('pickup')}로 두 번째 총을 주우세요. 주우면 새 총을 바로 들어요.`,
    mobility:this.didSprint?`달리기 완료! 이제 ${k('crouch')}를 한 번 눌러 웅크리세요.`:`${k('forward')}로 앞으로 이동하며 ${k('sprint')}를 ${controls.sprintToggle?'한 번 누르세요':'함께 누르고 계세요'}. 먼저 달린 뒤 웅크립니다.`,
    heal:`연습용으로 체력이 줄었습니다. ${k('heal')}로 회복하고 3초 동안 이동·사격을 멈추세요.`,
-   upgrade:p.choices.length?`강화 설명을 읽고 숫자 [1]~[${p.choices.length}] 중 하나를 누르세요. 훈련에서는 자동으로 선택하지 않아요.`:`${k('upgrade')}로 강화 목록을 여세요. 강화는 칩을 써서 현재 총의 성능을 높이는 기능이에요.`,
    zone:this.mapSeen?`지도 확인 완료! ${k('map')}로 큰 지도를 닫고, 방향 안내를 따라 금색 원 안으로 가세요.`:`${k('map')}를 한 번 눌러 큰 지도를 여세요. 흰 점이 내 위치, 흰 점선 원이 다음 안전지대예요.`,
   })[this.step?.id]||'기본 훈련을 모두 마쳤어요.';
  }
@@ -173,7 +168,6 @@ export class BattleTutorialTraining extends BattleTraining {
   }
   if(id==='heal')return p.healMs>0?`회복 중 · ${Math.ceil(p.healMs/1000)}초 남음. 손을 떼고 기다리세요.`:this.healCancelled?`이동·사격으로 회복이 취소됐어요. 아이템은 그대로예요. 멈춘 뒤 ${k('heal')}를 다시 누르세요.`:'체력 65는 훈련용 상황이에요. 공격받는 중이 아니에요.';
   if(id==='swap')return p.guns.filter(Boolean).length===2?'총 2정 ✓ · 다른 슬롯 선택 대기':'총 1정 ✓ · 두 번째 총 줍기 대기';
-  if(id==='upgrade')return p.choices.length?'선택 대기 · 마우스 대신 숫자키를 누르세요.':`강화 칩 ${p.chips}개 · 시간 제한 없음`;
   if(id==='zone')return `지도 확인 ${this.mapSeen?'✓':'대기'} · 안전지대 진입 ${Math.hypot(p.x,p.z-92.5)<=2?'✓':'대기'} · 원 밖 피해 없음`;
   return '';
  }

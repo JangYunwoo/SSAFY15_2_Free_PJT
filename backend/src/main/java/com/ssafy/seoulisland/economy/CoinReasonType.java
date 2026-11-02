@@ -59,5 +59,30 @@ public enum CoinReasonType {
     PROPERTY_MOVE,
     /** Casino cashier: 100 nyang for one inventory chip, reversible at the same rate. */
     CASINO_CHIP_BUY,
-    CASINO_CHIP_SELL
+    CASINO_CHIP_SELL,
+    /** 집 · 차 주간 유지비 (2번작업 5단계, UpkeepService). 한국시간 주마다 한 번. */
+    UPKEEP_PAYMENT,
+    /** 4막 사업자 등록비 (2번작업 7단계, BusinessService). */
+    BUSINESS_REGISTRATION,
+    /** 4막 주간 사업 정산의 계약 보너스 · 운영비 · 위약금 · 세금 합계 (BusinessService). */
+    BUSINESS_SETTLEMENT,
+    /** 남산 숲속 카페 커피 (CafeService · V20261031052502). 사서 바로 마셔 가방에 남지 않음. */
+    CAFE_PURCHASE,
+    /** 물고기 도감 최초 등록 · 수집 단계 보상 (FishCollectionService · V20261031151537). 하루 생선 판매 한도 밖. */
+    FISH_COLLECTION_REWARD,
+    /** 낚싯배 출항권 (FishingBoatService · V20261031152854__boat_fishing). 20분 · 배 + 미끼 값. */
+    FISHING_BOAT_FEE,
+    /**
+     * 시즌 · 이벤트 보상 — 레이싱 리그 단계 · 시즌, 레이스 컵, 게임 시즌 참가, 점검 종료 (13번 7장 · V20261101082535).
+     * GAME_REWARD 하루 한도 밖, 시즌(28일) 합계 상한 ({@link SeasonRewards}).
+     */
+    SEASON_REWARD,
+    /** 사업 v2 설비 투자 (BusinessService · V20261101094651__business_v2). Lv2 4,000 · Lv3 10,000. 순자산에 낸 값 그대로. */
+    BUSINESS_INVESTMENT,
+    /** 차 수리비 (13번 5장 · V20261101111834, vehicle/VehicleWear). 내구도 × 차 가격 비례, 주 상한. 플래그 VEHICLE_WEAR_ENABLED. */
+    VEHICLE_REPAIR,
+    /** 2대째부터 차 등록세 (13번 5장 · 정할 것 #7, 가격의 5%). 차 구매 작업 안 PLATFORM_FEE 다리. 플래그 VEHICLE_REGISTRATION_TAX_ENABLED. */
+    VEHICLE_REGISTRATION,
+    /** 사업 홍보 전단 인쇄 (13번 5장 · V20261101111834, BusinessService.printFlyer). 100냥 · 평판 +2 · 주 3번. */
+    BUSINESS_PROMOTION
 }

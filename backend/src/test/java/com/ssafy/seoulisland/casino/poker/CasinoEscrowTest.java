@@ -16,6 +16,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
 import com.ssafy.seoulisland.casino.CasinoEscrow;
+import com.ssafy.seoulisland.casino.lounge.LoungeService;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
@@ -33,6 +34,7 @@ class CasinoEscrowTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired CasinoEscrow escrow;
+    @Autowired LoungeService lounge;
     final Island island = mock(Island.class);
 
     PokerService service() {
@@ -151,5 +153,53 @@ class CasinoEscrowTest {
         free.leave(a, t.id);
         assertThat(coins(a)).isEqualTo(100);
         assertThat(status(a)).isEqualTo("SETTLED");
+    }
+
+    @Test
+    void 싱글_포커도_공유_카지노_지갑에서_바이인하고_한_번만_정산한다() {
+        PokerService s=service();s.lounge(lounge);
+        var player=player(0);
+        var roomState=(java.util.Map<String,Object>)s.create(player,"",true);
+        PokerTable table=s.rooms.values().iterator().next();
+        assertThat(roomState.get("chipBalance")).isEqualTo(9000L);
+        assertThat(roomState.get("buyIn")).isEqualTo(1000);
+        assertThat(coins(player)).isZero();
+        assertThat(jdbc.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?",Long.class,player.playerId())).isEqualTo(9000L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM casino_lounge_ledger WHERE player_id=? AND reason='POKER_BUYIN'",Long.class,player.playerId())).isEqualTo(1L);
+        s.leave(player,table.id);
+        s.leave(player,table.id);
+        assertThat(jdbc.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?",Long.class,player.playerId())).isEqualTo(10000L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM casino_lounge_ledger WHERE player_id=? AND reason='POKER_SETTLEMENT'",Long.class,player.playerId())).isEqualTo(1L);
+        assertThat(coins(player)).isZero();
+    }
+
+    @Test
+    void 공유_카지노_칩이_모자라면_포커_방과_예치_원장을_만들지_않는다() {
+        PokerService s=service();s.lounge(lounge);
+        var player=player(5000);
+        lounge.enter(player,"poker-init-"+player.playerId());
+        jdbc.update("UPDATE casino_lounge_wallets SET balance=500 WHERE player_id=?",player.playerId());
+        assertThatThrownBy(() -> s.create(player,"칩 부족",true))
+            .isInstanceOf(ApiProblem.class).hasMessageContaining("카지노 칩이 부족");
+        assertThat(s.rooms).isEmpty();
+        assertThat(s.membership).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM casino_escrows WHERE player_id=?",Long.class,player.playerId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?",Long.class,player.playerId())).isEqualTo(500L);
+        assertThat(coins(player)).isEqualTo(5000L);
+    }
+
+    @Test
+    void 서버_재시작_환불도_공유_카지노_지갑에_한_번만_입금한다() {
+        PokerService s=service();s.lounge(lounge);
+        var player=player(0);
+        s.create(player,"",true);
+        PokerTable table=s.rooms.values().iterator().next();
+        assertThat(escrow.refundOpen()).isGreaterThanOrEqualTo(1);
+        assertThat(escrow.refundOpen()).isZero();
+        assertThat(jdbc.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?",Long.class,player.playerId())).isEqualTo(10000L);
+        s.leave(player,table.id);
+        assertThat(jdbc.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?",Long.class,player.playerId())).isEqualTo(10000L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM casino_lounge_ledger WHERE player_id=? AND reason='POKER_SETTLEMENT'",Long.class,player.playerId())).isEqualTo(1L);
+        assertThat(coins(player)).isZero();
     }
 }

@@ -11,6 +11,7 @@ import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC } from './mapConst.js';
 import { rasterizeRoad } from './roadData.js';
 import { railHits, prepareRailSegments, portalPlateau, stationClash, plotAt } from './roadSource.js';
 import { streamGuard } from './roadPlan.js';
+export const STATION_ROAD_R = 30; // 역 출구에서 가장 가까운 차도까지 한도 (칸)
 
 const N = NX * NZ;
 const cx = (k) => (k % NX) + 0.5 - HX, cz = (k) => ((k / NX) | 0) + 0.5 - HZ;
@@ -96,7 +97,9 @@ export function paintRoads(m, rail, roads) {
     return [best, bd];
   };
   for (const d of m.doors || []) { const [k, dist] = nearestRoad(d.x, d.z); targets.push({ type: 'door', name: d.id, x: d.x, z: d.z, k, dist: +dist.toFixed(2) }); }
-  for (const s of rail.stations) { const [k, dist] = nearestRoad(s.exitX, s.exitZ); targets.push({ type: 'station', name: s.id, x: s.exitX, z: s.exitZ, k, dist: +dist.toFixed(2) }); }
+  // 역(2호선 정류장)은 차도 진입로 없이 걸어서 → 출구에서 STATION_ROAD_R 칸 안 차도까지 (tests/roadPlan 과 같은 한도 · 출입구는 6칸)
+  //  시청역: 남산 · 광화문 둘레에 차도가 없어(2026-10-29 지도 정리) 가장 가까운 차도가 남쪽 강변북로 26칸
+  for (const s of rail.stations) { const [k, dist] = nearestRoad(s.exitX, s.exitZ, STATION_ROAD_R); targets.push({ type: 'station', name: s.id, x: s.exitX, z: s.exitZ, k, dist: +dist.toFixed(2) }); }
 
   const edges = roads.map((r, ri) => ({ id: ri, kind: r.kind, name: r.name, from: r.from, to: r.to, class: r.lanes >= 4 || r.kind === 'arterial' || r.kind === 'expressway' ? RC.ARTERIAL : RC.LOCAL, tiles: Int32Array.from(raster[ri].filter((k) => roadClass[k])), real: !!r.real }));
   const connectors = roads.filter((r) => r.kind === 'connector').map((r) => { let L = 0; for (let i = 1; i < r.points.length; i++) L += Math.hypot(r.points[i][0] - r.points[i - 1][0], r.points[i][1] - r.points[i - 1][1]); return L; });

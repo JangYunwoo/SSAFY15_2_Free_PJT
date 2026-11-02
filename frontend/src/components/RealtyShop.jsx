@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { blockerText } from '../game/housing.js';
 import { isBrowsableProperty, isFarmTowerLot, isOnMapProperty, PROPERTY_CATEGORIES } from '../game/propertyDashboard.js';
 import { FARM_RULES } from '../data/catalog.js';
-import { HOME_RULES, HOUSE_STYLES, ROOF_COLORS, WALL_COLORS, houseStyle, roofHex, wallHex } from '../game/homeSites.js';
+import { HOME_RULES, HOUSE_STYLES, ROOF_COLORS, WALL_COLORS, MAX_HOME_LEVEL, homeLevel, houseStyle, isCustomColor, roofHex, wallHex } from '../game/homeSites.js';
+import { mainStory } from '../game/mainStory.js';
 
 // 🏘️ 동글스울 부동산 창 — 다른 가게와 같은 가게 창 (부동산 건물 안 복덕방 너구리에게 말 걸면 열림, ui.shop.kind 'realty')
-//  매물(단독주택 사서 빈 땅에 짓기 · 아파트 · 오피스텔 사기 · 대출로 사기) · 내 부동산(들어가기 · 팔기 · 단독주택 자리 정하기 · 옮기기 · 모양 · 색 바꾸기) · 텃밭 분양(농장 빌딩)
+//  매물(단독주택 사서 빈 땅에 짓기 · 아파트 · 오피스텔 사기 · 대출로 사기) · 내 부동산(들어가기 · 팔기 · 단독주택 자리 정하기 · 옮기기 · 넓히기) · 텃밭 분양(농장 빌딩)
+//  단독주택 모양 · 색은 처음 지을 때(사기 · 자리 정하기) 여기서 고르고, 지은 뒤 바꾸기는 논현 홈데코(HomeDecorShop) 에서만
 //  부동산은 사고팔기만 해요 — 가지고 있어도 수익은 쌓이지 않음 (V20261026012038). 서버가 순수익을 주면(옛 응답) 수익 받기를 보여 줌
 //  가격 · 소유 · 수익 · 판매 조건은 모두 서버가 정함. 매물 건물 앞 · 주거 세대 문 앞에서는 parcelId 로 그 매물 구매 확인을 바로 연다
 //  결과 안내(토스트) · 냥 잔액은 engine(homeResult) 이 맞춤
@@ -20,7 +22,7 @@ const num = (n) => (Number(n) || 0).toLocaleString();
 
 // 단독주택 미리보기 (모양 · 지붕 · 벽 색) — 섬 위 집 모양은 placedHomes.js
 const SWATCH_LINE = { stroke: '#7a6550', strokeWidth: 1.5, strokeLinejoin: 'round' };
-function HouseSwatch({ style, roof, wall, small }) {
+export function HouseSwatch({ style, roof, wall, small }) {
   const R = roofHex(roof), Wc = wallHex(wall), shape = houseStyle(style);
   return <svg className={small ? 'home-swatch small' : 'home-swatch'} viewBox="0 0 64 56" aria-hidden="true">
     {shape === 'gable' && <>
@@ -57,7 +59,7 @@ function HouseSwatch({ style, roof, wall, small }) {
     </>}
   </svg>;
 }
-function StyleChips({ look, onPick, disabled }) {
+export function StyleChips({ look, onPick, disabled }) {
   return <div className="shop-tabs home-styles" role="radiogroup" aria-label="모양">
     <span className="home-colors-label">모양</span>
     {HOUSE_STYLES.map((s) => <button key={s.id} type="button" role="radio" aria-checked={look.style === s.id} title={s.name}
@@ -65,16 +67,29 @@ function StyleChips({ look, onPick, disabled }) {
       <HouseSwatch style={s.id} roof={look.roof} wall={look.wall} small />{s.name}</button>)}
   </div>;
 }
-function ColorChips({ label, colors, value, onPick, disabled }) {
+// 직접 고르기 칩 동그라미: 무지개 테, 고른 색이 있으면 가운데에 그 색
+const RAINBOW = 'conic-gradient(#ff6b6b, #ffd166, #8fd694, #6ec6ff, #b39ddb, #ff6b6b)';
+export const customSwatch = (hex) => (hex ? `radial-gradient(circle, ${hex} 0 52%, #fff 53% 60%, transparent 61%), ${RAINBOW}` : RAINBOW);
+export function ColorChips({ label, colors, value, onPick, disabled }) {
+  const custom = isCustomColor(value);
   return <div className="shop-tabs home-colors" role="radiogroup" aria-label={label}>
     <span className="home-colors-label">{label}</span>
     {colors.map((c) => <button key={c.id} type="button" role="radio" aria-checked={value === c.id} title={c.name} aria-label={c.name}
       className={`chip${value === c.id ? ' on' : ''}`} disabled={disabled} onClick={() => { sfx.click(); onPick(c.id); }}><i style={{ background: c.hex }} /></button>)}
+    {/* 직접 고르기: 아무 색 (#rrggbb) — 무지개 테 · 고른 뒤에는 가운데가 그 색 */}
+    <label className={`chip home-color-custom${custom ? ' on' : ''}${disabled ? ' off' : ''}`} title="원하는 색 직접 고르기">
+      <i style={{ background: customSwatch(custom && value) }} />아무 색
+      <input type="color" aria-label={`${label} 색 직접 고르기`} value={custom ? value : (colors.find((c) => c.id === value) || colors[0]).hex} disabled={disabled}
+        onChange={(e) => onPick(e.target.value.toLowerCase())} />
+    </label>
   </div>;
 }
 
 export default function RealtyShop({ engine, player, parcelId, startTab, remote, onClose }) {
   const account = useUi((s) => s.account);
+  const story = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
+  const storyBuy = story?.status === 'ACTIVE' && story.currentChapter === 4 && story.currentStep === 'BUY_FIRST_HOME'
+    && !story.completedSteps?.some((step) => step.stepCode === 'BUY_FIRST_HOME');
   const [tab, setTab] = useState(startTab || 'list'); // 내 집 문 · 내 집 앱은 '내 부동산'부터
   const [filter, setFilter] = useState('ALL');
   const [state, setState] = useState({ loading: true, parcels: [], mine: [], owned: null, error: null });
@@ -83,7 +98,9 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
   const [loanFor, setLoanFor] = useState(null); // 대출로 사려고 고른 매물 parcelId
   const [selling, setSelling] = useState(null); // 판매 확인 중인 propertyId
   const [sold, setSold] = useState(null);       // 방금 판 결과
+  const [expanding, setExpanding] = useState(false); // 집 넓히기 확인 중
   const [look, setLook] = useState({ style: HOUSE_STYLES[0].id, roof: ROOF_COLORS[0].id, wall: WALL_COLORS[0].id }); // 내 집 짓기: 고른 모양 · 색
+  const [loanAmounts, setLoanAmounts] = useState({});
 
   const apply = (fresh) => setState({ loading: false, parcels: fresh.parcels, mine: fresh.mine, owned: fresh.owned, error: null });
   const load = async (active = () => true) => {
@@ -115,7 +132,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
     return null;
   });
 
-  // 매물은 지도에 건물이 있는 것만 (송파 주거 단지 세대 · 종로 하늘아파트 301호 …)
+  // 매물은 지도에 건물이 있는 것만 (송파 주거 단지 세대)
   const listings = state.parcels.filter((p) => isBrowsableProperty(p) && isOnMapProperty(p) && p.propertyClass !== 'FARM' && (filter === 'ALL' || p.propertyClass === filter));
   const mine = state.mine.filter((m) => m.propertyClass !== 'SHOP');
   const myLots = mine.filter(isFarmTowerLot);
@@ -125,47 +142,72 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
   const housePlacement = house?.placement || null;
   useEffect(() => { if (housePlacement) setLook({ style: houseStyle(housePlacement.style), roof: housePlacement.roof, wall: housePlacement.wall }); }, [house?.propertyId, housePlacement?.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const atLimit = (owned.heldProperties ?? mine.length) >= (owned.maxProperties ?? 5);
-  const recolored = housePlacement && (look.style !== houseStyle(housePlacement.style) || look.roof !== housePlacement.roof || look.wall !== housePlacement.wall);
   const houseShort = HOME_RULES.price - player.coins;
-  const houseLoan = !house && !atLimit && houseShort > 0 && houseShort <= Math.floor(HOME_RULES.price * LOAN_RATE); // 모자란 만큼 빌려서 사기
-  const placeHouse = (moving) => { sfx.click(); onClose(); engine.startHomePlacement(house.propertyId, look, moving); };
-  // 폰 · 내 집 문(remote)에서는 가진 것만: 매물 · 단독주택 사기 · 텃밭 분양은 동글스울 부동산 건물에서만 (가진 단독주택 자리 정하기 · 옮기기 · 모양 · 색 바꾸기는 내 부동산 탭에서)
+  const houseLoanAmount = Math.floor(Number(loanAmounts.house) || Math.max(storyBuy ? 100 : 1, houseShort));
+  const houseLoan = !house && !atLimit && (storyBuy || houseShort > 0) && houseLoanAmount >= (storyBuy ? 100 : 1)
+    && player.coins + houseLoanAmount >= HOME_RULES.price && houseLoanAmount <= Math.floor(HOME_RULES.price * LOAN_RATE);
+  const houseLevel = house?.homeLevel || 1, nextLevel = houseLevel < MAX_HOME_LEVEL ? homeLevel(houseLevel + 1) : null;
+  // 옮기기는 지금 모양 · 색 그대로 (외관 바꾸기는 논현 홈데코)
+  const placeHouse = (moving) => {
+    sfx.click(); onClose();
+    const shape = moving && housePlacement ? { style: houseStyle(housePlacement.style), roof: housePlacement.roof, wall: housePlacement.wall } : look;
+    engine.startHomePlacement(house.propertyId, { ...shape, level: houseLevel }, moving);
+  };
+  const roomText = (l) => `방 ${num(l.halfX * 2)} × ${num(l.halfZ * 2)}m${l.floors > 1 ? ' · 2층' : ''} · 가구 ${l.maxFurniture}개`;
+  // 폰 · 내 집 문(remote)에서는 가진 것만: 매물 · 단독주택 사기 · 텃밭 분양은 동글스울 부동산 건물에서만 (가진 단독주택 자리 정하기 · 옮기기는 내 부동산 탭에서)
   const tabs = [['list', '매물'], ['mine', `내 부동산${mine.length ? ` (${mine.length})` : ''}`], ['farm', '🌱 텃밭 분양']]
     .filter(([k]) => !remote || k === 'mine');
 
-  // 단독주택 칸: 매물(전체 · 단독주택)에서는 사기, 내 부동산에서는 자리 정하기 · 옮기기 · 모양 · 색 바꾸기
+  // 단독주택 칸: 매물(전체 · 단독주택)에서는 사기, 내 부동산에서는 자리 정하기 · 옮기기 — 모양 · 색은 처음 지을 때만 고름 (지은 뒤엔 논현 홈데코)
   const houseCard = (
     <div className="realty-row realty-confirm home-build">
       <HouseSwatch style={look.style} roof={look.roof} wall={look.wall} />
       <span className="realty-info">
         <b>{house ? house.name : '🏡 단독주택 짓기'}{house && !housePlacement ? ' · 아직 자리를 안 정했어요' : ''}</b>
-        <StyleChips look={look} disabled={busy} onPick={(style) => setLook((l) => ({ ...l, style }))} />
-        <ColorChips label="지붕" colors={ROOF_COLORS} value={look.roof} disabled={busy} onPick={(roof) => setLook((l) => ({ ...l, roof }))} />
-        <ColorChips label="벽" colors={WALL_COLORS} value={look.wall} disabled={busy} onPick={(wall) => setLook((l) => ({ ...l, wall }))} />
-        {!house && <small>섬의 빈 땅 아무 데나 지어요 · 한 사람당 한 채 · 처음 짓기 무료, 옮기기 {num(HOME_RULES.moveFee)}냥 · 모양 · 색 바꾸기 {num(HOME_RULES.recolorFee)}냥</small>}
+        {!housePlacement && <>
+          <StyleChips look={look} disabled={busy} onPick={(style) => setLook((l) => ({ ...l, style }))} />
+          <ColorChips label="지붕" colors={ROOF_COLORS} value={look.roof} disabled={busy} onPick={(roof) => setLook((l) => ({ ...l, roof }))} />
+          <ColorChips label="벽" colors={WALL_COLORS} value={look.wall} disabled={busy} onPick={(wall) => setLook((l) => ({ ...l, wall }))} />
+        </>}
+        {!house && <small>섬의 빈 땅 아무 데나 지어요 · 한 사람당 한 채 · 처음 짓기 무료, 옮기기 {num(HOME_RULES.moveFee)}냥 · 지은 뒤 모양 · 색 바꾸기는 논현 홈데코에서 {num(HOME_RULES.recolorFee)}냥</small>}
+        {housePlacement && <small>🎨 모양 · 지붕 · 벽 색 바꾸기는 논현 홈데코(논현 가구점 서쪽 길 건너)에서 해요</small>}
         {!house && <small>가격 <i className="coin" />{num(HOME_RULES.price)} · 내 냥 {num(player.coins)} · 사면 섬으로 나가 자리를 골라요</small>}
         {!house && atLimit && <small className="realty-blocker">{BUY_BLOCKERS.PROPERTY_LIMIT_REACHED}</small>}
-        {houseLoan && loanFor === 'house' && <small>내 냥 {num(player.coins)} + 대출 {num(houseShort)}. 하루 이자 1% · 14일 안에 동글스울 은행에서 갚기 · 못 갚으면 7일 뒤 압류돼 섬에서 집이 내려가요</small>}
+        {storyBuy && !house && <small><b>첫 집은 대출을 100냥 이상 끼고 사요. 몽실 사장님 권유예요.</b></small>}
+        {loanFor === 'house' && <small>내 냥 {num(player.coins)} + 대출 {num(houseLoanAmount)}. 하루 이자 1% · 14일 안에 동글스울 은행에서 갚기 · 못 갚으면 7일 뒤 압류돼 섬에서 집이 내려가요</small>}
         {house?.status === 'SUSPENDED' && <small className="realty-blocker">운영 중지된 집이에요</small>}
+        {house && <small>🏗️ {houseLevel}단계 · {homeLevel(houseLevel).name} ({roomText(homeLevel(houseLevel))}){nextLevel
+          ? <> · 다음 {nextLevel.level}단계 {nextLevel.name}: {roomText(nextLevel)}{nextLevel.floors > 1 && homeLevel(houseLevel).floors < 2 ? ' — 계단으로 오르는 2층이 생겨요' : ''}</>
+          : ' · 가장 큰 집이에요'}</small>}
+        {house && expanding && nextLevel && <small>넓히는 데 <i className="coin" />{num(nextLevel.price)} · 낸 돈은 집값에 더해져 팔 때 · 대출 받을 때 반영돼요 · 가구는 그대로예요</small>}
       </span>
       <span className="realty-actions">
-        {houseLoan && (loanFor === 'house'
+        {!house && (houseLoan || storyBuy) && (loanFor === 'house'
           ? <>
             <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor(null)}>취소</button>
-            <button type="button" className="btn green" disabled={busy}
-              onClick={() => act(async () => { const r = await engine.buyHomeSiteWithLoan(look, houseShort); setLoanFor(null); if (r?.ok) onClose(); return r?.ok ? null : r; })}>{num(houseShort)}냥 빌려서 사기</button>
+            <input type="number" aria-label="단독주택 대출 금액" min={storyBuy ? 100 : 1} max={Math.floor(HOME_RULES.price * LOAN_RATE)} value={houseLoanAmount}
+              onChange={(e) => setLoanAmounts((all) => ({ ...all, house: e.target.value }))} />
+            <button type="button" className="btn green" disabled={busy || !houseLoan}
+              onClick={() => act(async () => { const r = await engine.buyHomeSiteWithLoan(look, houseLoanAmount); setLoanFor(null); if (r?.ok) onClose(); return r?.ok ? null : r; })}>{num(houseLoanAmount)}냥 빌려서 사기</button>
           </>
           : <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor('house')}><i className="coin" />{num(HOME_RULES.price)} · 대출로 사기</button>)}
-        {!house && !houseLoan && <button type="button" className="btn green" disabled={busy || atLimit || player.coins < HOME_RULES.price}
+        {!house && !houseLoan && !storyBuy && <button type="button" className="btn green" disabled={busy || atLimit || player.coins < HOME_RULES.price}
           onClick={() => act(async () => { const r = await engine.buyHomeSite(look); if (r?.ok) onClose(); return r?.ok ? null : r; })}>
           <i className="coin" />{num(HOME_RULES.price)}{player.coins < HOME_RULES.price ? ' · 냥 부족' : atLimit ? ' · 한도' : ' · 사기'}</button>}
         {house && !housePlacement && <button type="button" className="btn green" disabled={busy || house.status !== 'ACTIVE'} onClick={() => placeHouse(false)}>자리 정하기</button>}
         {house && housePlacement && <>
-          <button type="button" className="btn" disabled={busy || house.status !== 'ACTIVE' || !recolored || player.coins < HOME_RULES.recolorFee}
-            onClick={() => act(() => engine.recolorHome(house.propertyId, housePlacement, look))}>외관 바꾸기 · {num(HOME_RULES.recolorFee)}냥</button>
           <button type="button" className="btn" disabled={busy || house.status !== 'ACTIVE' || player.coins < HOME_RULES.moveFee} onClick={() => placeHouse(true)}>옮기기 · {num(HOME_RULES.moveFee)}냥</button>
           {house.spaceId && <button type="button" className="btn green" disabled={busy || house.status !== 'ACTIVE'} onClick={() => act(() => engine.enterHome(house.spaceId))}>들어가기</button>}
         </>}
+        {house && nextLevel && (expanding
+          ? <>
+            <button type="button" className="btn" disabled={busy} onClick={() => setExpanding(false)}>취소</button>
+            <button type="button" className="btn green" disabled={busy || house.status !== 'ACTIVE' || player.coins < nextLevel.price}
+              onClick={() => act(async () => { const r = await engine.expandHome(house.propertyId, nextLevel.level); setExpanding(false); return r; })}>
+              {nextLevel.name}으로 넓히기 · {num(nextLevel.price)}냥</button>
+          </>
+          : <button type="button" className="btn" disabled={busy || house.status !== 'ACTIVE' || player.coins < nextLevel.price} onClick={() => setExpanding(true)}>
+            🏗️ 집 넓히기 · {num(nextLevel.price)}냥{player.coins < nextLevel.price ? ' · 냥 부족' : ''}</button>)}
       </span>
     </div>
   );
@@ -192,7 +234,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
               {(confirm.requirements?.blockers || []).map((b) => <small key={b} className="realty-blocker">{BUY_BLOCKERS[b] || b}</small>)}
             </span>
             <button type="button" className="btn" disabled={busy} onClick={() => setConfirm(null)}>취소</button>
-            <button type="button" className="btn green" disabled={busy || confirm.status !== 'AVAILABLE' || (confirm.requirements?.blockers || []).length > 0}
+            <button type="button" className="btn green" disabled={busy || storyBuy || confirm.status !== 'AVAILABLE' || (confirm.requirements?.blockers || []).length > 0}
               onClick={() => act(async () => { const r = await engine.buyHome(confirm.parcelId); if (r?.ok) setConfirm(null); return r; })}>사기</button>
           </div>
         )}
@@ -202,14 +244,19 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
           {listings.map((x) => {
             const blockers = x.requirements?.blockers || [], limit = blockers.includes('PROPERTY_LIMIT_REACHED');
             const short = x.price - player.coins;
-            const canLoan = x.status === 'AVAILABLE' && !limit && short > 0 && short <= Math.floor(x.price * LOAN_RATE);
-            if (loanFor === x.parcelId && canLoan) return (
+            const loanAmount = Math.floor(Number(loanAmounts[x.parcelId]) || Math.max(storyBuy ? 100 : 1, short));
+            const canLoan = x.status === 'AVAILABLE' && !limit && (storyBuy || short > 0) && loanAmount >= (storyBuy ? 100 : 1)
+              && player.coins + loanAmount >= x.price && loanAmount <= Math.floor(x.price * LOAN_RATE);
+            if (loanFor === x.parcelId && (canLoan || storyBuy)) return (
               <div key={x.parcelId} className="realty-row loan-confirm">
                 <span className="item-icon">🏦</span>
-                <span className="realty-info"><b>{x.name} · {num(short)}냥 빌려서 사기</b>
-                  <small>내 냥 {num(player.coins)} + 대출 {num(short)}. 하루 이자 1% · 14일 안에 동글스울 은행에서 갚기 · 못 갚으면 7일 뒤 압류돼요</small></span>
+                <span className="realty-info"><b>{x.name} · 대출 끼고 사기</b>
+                  {storyBuy && <small><b>첫 집은 대출을 100냥 이상 끼고 사요. 몽실 사장님 권유예요.</b></small>}
+                  <small>내 냥 {num(player.coins)} + 대출 {num(loanAmount)}. 하루 이자 1% · 14일 안에 동글스울 은행에서 갚기 · 못 갚으면 7일 뒤 압류돼요</small></span>
+                <input type="number" aria-label={`${x.name} 대출 금액`} min={storyBuy ? 100 : 1} max={Math.floor(x.price * LOAN_RATE)} value={loanAmount}
+                  onChange={(e) => setLoanAmounts((all) => ({ ...all, [x.parcelId]: e.target.value }))} />
                 <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor(null)}>취소</button>
-                <button type="button" className="btn green" disabled={busy} onClick={() => act(async () => { const r = await engine.buyHomeWithLoan(x.parcelId, short); setLoanFor(null); return r; })}>빌려서 사기</button>
+                <button type="button" className="btn green" disabled={busy || !canLoan} onClick={() => act(async () => { const r = await engine.buyHomeWithLoan(x.parcelId, loanAmount); setLoanFor(null); return r; })}>빌려서 사기</button>
               </div>
             );
             const mineRow = mine.find((m) => m.parcelId === x.parcelId);
@@ -224,7 +271,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
                   ? <button type="button" className="btn green" disabled={busy || mineRow.status !== 'ACTIVE'} onClick={() => act(() => engine.enterHome(mineRow.spaceId))}>들어가기</button>
                   : <span className="realty-sold">내 소유</span>)
                   : x.status === 'AVAILABLE'
-                    ? canLoan
+                    ? (canLoan || storyBuy)
                       ? <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor(x.parcelId)}><i className="coin" />{num(x.price)} · 대출로 사기</button>
                       : <button type="button" className="btn green" disabled={busy || limit || player.coins < x.price} onClick={() => openConfirm(x.parcelId)}><i className="coin" />{num(x.price)}{limit ? ' · 한도' : player.coins < x.price ? ' · 냥 부족' : ' · 사기'}</button>
                     : <span className="realty-sold">{x.status === 'SOLD' ? '팔림' : '분양 중지'}</span>}

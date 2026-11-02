@@ -1,0 +1,46 @@
+{
+  "_about": "6인방 목소리 (4번 작업 2단계). Claude 가 성격에 맞게 정한 첫 값 — 사용자가 듣고 고친다. server: MeloTTS (speed · pitch, pitch 는 0.88~1.12) · browser: speechSynthesis (prefer 이름 일부 순서대로, 못 찾으면 첫 한국어 목소리 + pitchIfNoMatch) · moods: 섬 시각 구간별 브라우저 값 덮어쓰기 (from 이 to 보다 늦으면 자정을 넘음)",
+  "voices": {
+    "seohyun": {
+      "sample": "헐 미쳤다, 그거 완전 작품인데? 오늘 밤에 같이 홍대 갈래?",
+      "server": { "speed": 1.05, "pitch": 1.10 },
+      "browser": { "prefer": ["SunHi", "Heami", "Google"], "pitch": 1.35, "rate": 1.10, "pitchIfNoMatch": 1.35 },
+      "moods": [
+        { "from": "07:00", "to": "18:00", "rate": 0.92, "pitch": 1.2 },
+        { "from": "21:00", "to": "03:00", "rate": 1.2, "pitch": 1.45 }
+      ]
+    },
+    "yujin": {
+      "sample": "그 마음, 어쩐지 알 것 같아요. 천천히 같이 걸어요.",
+      "server": { "speed": 0.92, "pitch": 1.00 },
+      "browser": { "prefer": ["SunHi", "Heami", "Google"], "pitch": 0.95, "rate": 0.90, "pitchIfNoMatch": 0.95 },
+      "moods": []
+    },
+    "dohyun": {
+      "sample": "오 그거 각인데? 고민하지 말고 풀악셀 가자.",
+      "server": { "speed": 1.10, "pitch": 0.92 },
+      "browser": { "prefer": ["InJoon", "Hyunsu"], "pitch": 1.0, "rate": 1.15, "pitchIfNoMatch": 0.6 },
+      "moods": []
+    },
+    "woojoo": {
+      "sample": "음… 그럴 땐 그냥 강 보면서 멍때려도 돼.",
+      "server": { "speed": 0.90, "pitch": 0.88 },
+      "browser": { "prefer": ["Hyunsu", "InJoon"], "pitch": 0.85, "rate": 0.88, "pitchIfNoMatch": 0.5 },
+      "moods": []
+    },
+    "seoa": {
+      "sample": "확인했습니다. …아니 근데 그건 진짜 퇴사각이다.",
+      "server": { "speed": 1.12, "pitch": 1.02 },
+      "browser": { "prefer": ["SunHi", "Heami", "Google"], "pitch": 1.05, "rate": 1.20, "pitchIfNoMatch": 1.05 },
+      "moods": [
+        { "from": "19:00", "to": "24:00", "rate": 0.85, "pitch": 0.8 }
+      ]
+    },
+    "jinuk": {
+      "sample": "좋은데요? 그거 루틴으로 만들면 무조건 됩니다.",
+      "server": { "speed": 1.00, "pitch": 0.90 },
+      "browser": { "prefer": ["InJoon", "Hyunsu"], "pitch": 0.95, "rate": 1.05, "pitchIfNoMatch": 0.65 },
+      "moods": []
+    }
+  }
+}

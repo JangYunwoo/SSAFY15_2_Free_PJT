@@ -47,7 +47,7 @@ class HomeSitePostgresTest {
         return new Who(a, p);
     }
     long balance(Who w) { return db.sql("SELECT coin_balance FROM players WHERE id=?").param(w.player).query(Long.class).single(); }
-    String code(Runnable r) { try { r.run(); return null; } catch (ApiProblem e) { return e.code(); } }
+    String code(Runnable r) { try { r.run(); return null; } catch (ApiProblem e) { return e.code(); } catch (com.ssafy.seoulisland.global.error.ApiV1Exception e) { return e.code().name(); } }
 
     /** 철거한 송파 단독주택 2 자리 근처에서 문이 남쪽을 보는 빈 땅 (프론트 tests/homeSites.test.js 와 같은 찾기) */
     double[] spot(double ox) {
@@ -77,6 +77,8 @@ class HomeSitePostgresTest {
         assertThat(db.sql("SELECT sale_status FROM property_parcels pp JOIN property_instances pi ON pi.parcel_id=pp.id WHERE pi.owned_asset_id=?").param(home).query(String.class).single())
                 .as("다시 분양되지 않게").isEqualTo("DISABLED");
         assertThat(code(() -> homes.purchase(w.account, "gold", "cream", "bad-look"))).isEqualTo("INVALID_HOME_LOOK");
+        assertThat(code(() -> homes.purchase(w.account, "#FF00AA", "cream", "bad-hex"))).as("직접 고른 색은 #rrggbb 소문자만").isEqualTo("INVALID_HOME_LOOK");
+        assertThat(rules.validLook("#ff00aa", "#0a0b0c")).as("아무 색이나").isTrue();
     }
 
     @Test void placingChecksIslandPresenceDistanceBuildableLandAndGrid() {
@@ -163,9 +165,59 @@ class HomeSitePostgresTest {
         assertThat(again).isNotEqualTo(home);
     }
 
+    UUID space(UUID home) { return db.sql("SELECT id FROM space_instances WHERE property_asset_id=?").param(home).query(UUID.class).single(); }
+    String layout(Who w, UUID home, double x, double z, int floor) {
+        long version = db.sql("SELECT layout_version FROM space_instances WHERE property_asset_id=?").param(home).query(Long.class).single();
+        return code(() -> properties.saveLayout(w.account, space(home), version, List.of(new PropertyService.Placement("birch_stump_stool", x, z, 0, floor))));
+    }
+    String expand(Who w, UUID home, int level) { return code(() -> homes.expand(w.account, home, level, UUID.randomUUID().toString())); }
+
+    @Test void expandingGoesOneLevelAtATimeRaisesTheHouseValueAndWidensTheRoomUpToTwoFloors() {
+        long all = rules.price;
+        for (int l = 2; l <= rules.maxLevel(); l++) all += rules.level(l).price();
+        Who w = member(all);
+        UUID home = buy(w);
+        double[] s = spot(148.9);
+        positions.put(w.player, s[0], s[1] + 3);
+        place(w, home, s[0], s[1], 0, "pink");
+        assertThat(economy.mine(w.account).get("items").toString()).contains("homeLevel=1");
+        // 1단계: 예전 방 그대로 (가운데 |x| ≤ 4.1) · 2층 없음 — 방 안 자리면 가구 수량 검사(가진 가구 없음)까지 감
+        assertThat(layout(w, home, 4.5, 0, 0)).isEqualTo("INVALID_PLACEMENT");
+        assertThat(layout(w, home, 4.0, 0, 0)).isEqualTo("FURNITURE_NOT_OWNED");
+        assertThat(layout(w, home, 0, 0, 1)).isEqualTo("INVALID_PLACEMENT");
+
+        assertThat(expand(w, home, 3)).as("한 단계씩만").isEqualTo("HOME_LEVEL_CHANGED");
+        assertThat(expand(w, home, 2)).isNull();
+        assertThat(balance(w)).isEqualTo(all - rules.price - rules.level(2).price());
+        assertThat(economy.mine(w.account).get("items").toString()).contains("homeLevel=2", "currentPrice=" + (rules.price + rules.level(2).price()));
+        assertThat(expand(w, home, 2)).as("같은 단계를 다시 사지 않음").isEqualTo("HOME_LEVEL_CHANGED");
+        assertThat(layout(w, home, 4.5, 0, 0)).as("넓어진 방").isEqualTo("FURNITURE_NOT_OWNED");
+        assertThat(layout(w, home, 0, 0, 1)).as("아직 1층집").isEqualTo("INVALID_PLACEMENT");
+
+        assertThat(expand(w, home, 3)).isNull();
+        assertThat(expand(w, home, 4)).isNull();
+        var stairs = HomeSiteRules.stairs(rules.level(4).halfX(), rules.level(4).halfZ());
+        assertThat(layout(w, home, 0, 0, 1)).as("2층").isEqualTo("FURNITURE_NOT_OWNED");
+        assertThat(layout(w, home, (stairs.x0() + stairs.x1()) / 2, stairs.z0() + 1, 0)).as("계단 자리").isEqualTo("INVALID_PLACEMENT");
+        assertThat(homes.list().get("items").toString()).as("섬에서도 2층집으로").contains("level=4");
+        assertThat(expand(w, home, 5)).isNull();
+        assertThat(expand(w, home, 6)).isEqualTo("HOME_MAX_LEVEL");
+        assertThat(balance(w)).isZero();
+        assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='PROPERTY_BUILD'").param(w.player).query(Long.class).single()).isEqualTo(rules.maxLevel() - 1);
+        assertThat(db.sql("SELECT purchase_price FROM property_instances WHERE owned_asset_id=?").param(home).query(Long.class).single()).as("담보 가격도").isEqualTo(all);
+    }
+
+    @Test void expandingNeedsTheCoinsAndOnlyWorksOnMyOwnHome() {
+        Who w = member(rules.price), other = member(100_000);
+        UUID home = buy(w);
+        assertThat(expand(w, home, 2)).isEqualTo("INSUFFICIENT_COIN");
+        assertThat(expand(other, home, 2)).isEqualTo("PROPERTY_NOT_OWNED");
+        assertThat(db.sql("SELECT home_level FROM space_instances WHERE property_asset_id=?").param(home).query(Integer.class).single()).isEqualTo(1);
+    }
+
     @Test void aMortgageBuysAHomeSiteThatIsTheCollateralAndForeclosureTakesItDown() {
         Who w = member(rules.price - 2_000); // 2,000냥 모자람
-        long limit = rules.price * com.ssafy.seoulisland.loan.LoanRules.LTV_PCT / 100;
+        long limit = rules.price * com.ssafy.seoulisland.loan.LoanProperties.defaults().ltvPct() / 100;
         assertThat(code(() -> loans.mortgageHome(w.account, "pink", "cream", limit + 1, "too-much"))).isEqualTo("LOAN_LIMIT");
         assertThat(code(() -> loans.mortgageHome(w.account, "pink", "cream", 1_000, "too-little"))).isEqualTo("INSUFFICIENT_COIN");
         var bought = loans.mortgageHome(w.account, "sky", "mint", 2_000, "mortgage-home").body();
@@ -200,7 +252,7 @@ class HomeSitePostgresTest {
         assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='ADMIN_NOTICE'").param(w.player).query(Long.class).single()).isEqualTo(1);
         positions.put(w.player, t[0], t[1] + 3);
         assertThat(code(() -> place(w, home, t[0], t[1], 0, "pink"))).isEqualTo("HOME_PLACEMENT_BANNED");
-        assertThat(code(() -> adminHomes.remove(admin.player, home, new com.ssafy.seoulisland.admin.content.AdminHomeSiteService.Remove("또", null, 0), "ip"))).isEqualTo("NOT_FOUND");
+        assertThat(code(() -> adminHomes.remove(admin.player, home, new com.ssafy.seoulisland.admin.content.AdminHomeSiteService.Remove("또 철거", null, 0), "ip"))).isEqualTo("NOT_FOUND");
         assertThat(adminHomes.lift(admin.player, w.player, "소명 받음", "ip").get("changed")).isEqualTo(true);
         long before = balance(w);
         assertThat(fee(place(w, home, t[0], t[1], 0, "pink"))).as("철거 뒤 다시 놓기는 무료").isZero();
@@ -215,7 +267,7 @@ class HomeSitePostgresTest {
         db.sql("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES(?,'PROPERTY',?,'ACTIVE')").params(asset, w.player).update();
         db.sql("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price,income_calculated_at) VALUES(?,?,'STUDIO',3400,now())").params(asset, parcel).update();
         db.sql("INSERT INTO space_instances(id,property_asset_id) VALUES(?,?)").params(space, asset).update();
-        db.sql("INSERT INTO placed_assets(id,space_id,item_code,position_x,position_z) VALUES(?,?,'chair_wood',0,0)").params(UUID.randomUUID(), space).update();
+        db.sql("INSERT INTO placed_assets(id,space_id,item_code,position_x,position_z) VALUES(?,?,'birch_stump_stool',0,0)").params(UUID.randomUUID(), space).update();
         db.sql("INSERT INTO player_space_presence(player_id,space_id,return_position) VALUES(?,?,'{\"x\":7,\"z\":8,\"ry\":0}'::jsonb)").params(guest.player, space).update();
         String migration;
         try (var in = getClass().getResourceAsStream("/db/migration/V20261026072951__retire_songpa_houses.sql")) {

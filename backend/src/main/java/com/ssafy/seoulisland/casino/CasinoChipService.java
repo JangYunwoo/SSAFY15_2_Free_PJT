@@ -1,5 +1,7 @@
 package com.ssafy.seoulisland.casino;
 
+import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -13,7 +15,7 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 
-/** The cashier exchanges inventory chips and nyang in one idempotent transaction. */
+/** The cashier and every casino game share one persisted chip balance. */
 @Service
 public class CasinoChipService {
     public static final String ITEM_CODE = "CASINO_CHIP";
@@ -24,9 +26,14 @@ public class CasinoChipService {
     private final BusinessOperations operations;
     private final FarmInventory inventory;
     private final Island island;
+    private final CasinoWallet wallet;
+    private final CasinoDailyLossCap lossCap;
 
-    public CasinoChipService(JdbcClient db, BusinessOperations operations, FarmInventory inventory, Island island) {
+    public CasinoChipService(JdbcClient db, BusinessOperations operations, FarmInventory inventory, Island island,
+            CasinoDailyLossCap lossCap) {
         this.db = db;
+        this.lossCap = lossCap;
+        this.wallet = new CasinoWallet(db);
         this.operations = operations;
         this.inventory = inventory;
         this.island = island;
@@ -38,7 +45,12 @@ public class CasinoChipService {
     public Map<String, Object> balance(PlayerPrincipal me) {
         requireCasino(me);
         UUID player = player(me, false);
-        return Map.of("coinBalance", coins(player), "chipBalance", chips(player), "nyangPerChip", NYANG_PER_CHIP);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("coinBalance", coins(player));
+        out.put("chipBalance", chips(player));
+        out.put("nyangPerChip", NYANG_PER_CHIP);
+        out.put("dailyLoss", lossCap.view(player, Instant.now()));
+        return out;
     }
 
     @Transactional
@@ -54,16 +66,21 @@ public class CasinoChipService {
         return operations.execute(player, "CASINO_CHIP_EXCHANGE", key,
                 "casino-chip:v1:" + direction + ":" + quantity, 200, operation -> {
                     long amount = Math.multiplyExact((long) quantity, NYANG_PER_CHIP);
-                    int held = chips(player);
+                    long held = chips(player);
                     long balance;
-                    int after;
+                    long after;
                     if ("BUY".equals(direction)) {
-                        if ((long) held + quantity > Integer.MAX_VALUE)
+                        long pendingPayout = db.sql("SELECT coalesce(sum(amount::bigint*20),0) FROM casino_roulette_wheel_bets WHERE player_id=? AND payout IS NULL")
+                                .param(player).query(Long.class).single();
+                        if ((long) held + quantity + pendingPayout > Integer.MAX_VALUE)
                             throw new ApiProblem(422, "CHIP_LIMIT", "가방에 더 많은 칩을 보관할 수 없어요.");
+                        lossCap.requireRoom(player, amount, Instant.now());
                         balance = inventory.debit(player, amount, "CASINO_CHIP_BUY", operation, operation);
-                        after = inventory.grant(player, ITEM_CODE, quantity, "CASINO_CHIP_BUY", operation, operation);
+                        after = wallet.change(player, quantity, "CASINO_CHIP_BUY", operation);
                     } else {
-                        after = inventory.consume(player, ITEM_CODE, quantity, "CASINO_CHIP_SELL", operation, operation);
+                        if (held < quantity) throw new ApiProblem(422, "INSUFFICIENT_CHIP", "카지노 칩이 모자라요.");
+                        lossCap.requireCashable(player, quantity);
+                        after = wallet.change(player, -quantity, "CASINO_CHIP_SELL", operation);
                         balance = inventory.credit(player, amount, "CASINO_CHIP_SELL", operation, operation);
                     }
                     return Map.of("direction", direction, "quantity", quantity, "coinBalance", balance,
@@ -86,11 +103,5 @@ public class CasinoChipService {
         return db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();
     }
 
-    private int chips(UUID player) {
-        return db.sql("""
-                SELECT COALESCE(s.quantity, 0) FROM item_definitions d
-                LEFT JOIN inventory_stacks s ON s.item_definition_id=d.id AND s.player_id=?
-                WHERE d.code=?
-                """).params(player, ITEM_CODE).query(Integer.class).optional().orElse(0);
-    }
+    private long chips(UUID player) { return wallet.balance(player); }
 }

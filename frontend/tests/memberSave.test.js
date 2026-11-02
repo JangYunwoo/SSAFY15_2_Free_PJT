@@ -116,8 +116,17 @@ test('paid nickname change updates name and balance only after server success', 
   const save = new Save();
   await signIn(save, 'rename-user', '기존이름', 15_000);
   const original = authApi.renameNickname;
-  authApi.renameNickname = async (nickname) => ({ player: { id: 'rename-user', nickname, coinBalance: 5_000 } });
+  const keys = [];
+  let lost = true;
+  authApi.renameNickname = async (nickname, key) => {
+    keys.push(key);
+    if (lost) { lost = false; throw Object.assign(new Error('서버에 연결하지 못했어요.'), { status: 0, code: 'NETWORK' }); }
+    return { player: { id: 'rename-user', nickname, coinBalance: 5_000 } };
+  };
+  assert.equal((await save.renameNickname('새이름')).ok, false);
   assert.deepEqual(await save.renameNickname('새이름'), { ok: true, nickname: '새이름', coinBalance: 5_000 });
+  assert.ok(keys[0]);
+  assert.equal(keys[1], keys[0], '응답을 못 받은 같은 변경은 같은 Idempotency-Key 로 다시 보낸다 (두 번 차감 안 됨)');
   assert.equal(ui.get().player.nickname, '새이름');
   assert.equal(ui.get().player.coins, 5_000);
 
@@ -225,18 +234,18 @@ test('member taxi fare is paid on the server and a lost reply is retried with th
   server.clear();
   const calls = [];
   let reply = 'lost';
-  walletApi.rideTaxi = async (destination, fare, key) => {
-    calls.push({ destination, fare, key });
+  walletApi.rideTaxi = async (destination, key) => {
+    calls.push({ destination, key });
     if (reply === 'lost') throw Object.assign(new Error('서버에 연결하지 못했어요.'), { status: 0, code: 'NETWORK' });
-    if (reply === 'poor') throw Object.assign(new Error('택시비가 모자랍니다.'), { status: 422, code: 'INSUFFICIENT_COIN', details: { fare, coinBalance: 3 } });
-    return { fare, coinBalance: 70 };
+    if (reply === 'poor') throw Object.assign(new Error('택시비가 모자랍니다.'), { status: 422, code: 'INSUFFICIENT_COIN', details: { fare: 80, coinBalance: 3 } });
+    return { fare: 30, coinBalance: 70 };
   };
   const save = new Save();
   await signIn(save, 'A', '회원A', 100);
   assert.equal((await save.rideTaxi('남산타워', 30)).ok, false);
   assert.equal(save.data.coins, 100);
   reply = 'ok';
-  assert.deepEqual(await save.rideTaxi('남산타워', 30), { ok: true });
+  assert.deepEqual(await save.rideTaxi('남산타워', 30), { ok: true, fare: 30 }, '회원 요금은 서버가 정한 값');
   assert.equal(save.data.coins, 70);
   assert.equal(calls[0].key, calls[1].key);
   await save.rideTaxi('남산타워', 30);
@@ -246,9 +255,16 @@ test('member taxi fare is paid on the server and a lost reply is retried with th
   assert.equal(save.data.coins, 3);
 
   reply = 'ok'; calls.length = 0;
-  walletApi.rideTaxi = async (destination, fare, key, parcelId, at) => { calls.push({ destination, fare, key, parcelId, at }); return { fare, coinBalance: 0 }; };
+  walletApi.rideTaxi = async (...args) => {
+    const [destination, key, parcelId, at] = args;
+    calls.push({ destination, key, parcelId, at, args });
+    return { fare: 0, coinBalance: 0 };
+  };
   await save.rideTaxi('남산타워', 30, undefined, { x: 4.123, z: -12.5 });
-  assert.deepEqual(calls[0].at, { x: 4.12, z: -12.5 }, '일반 목적지는 내릴 자리를 보내 서버가 요금을 다시 계산한다');
+  assert.deepEqual(calls[0].at, { x: 4.12, z: -12.5 }, '일반 목적지는 내릴 자리를 보내 서버가 요금을 정한다');
+  assert.ok(!calls[0].args.includes(30), '화면이 계산한 요금은 서버로 보내지 않는다');
+  const walletSource = await readFile(new URL('../src/api/walletApi.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(walletSource.match(/rideTaxi:.*$/m)[0], /fare/, '택시 요청 본문에 요금이 없다 (13번 9-3)');
   await save.rideTaxi('내 집', 0, 'parcel-1', { x: 1, z: 2 });
   assert.equal(calls[1].at, null, '내 부동산(무료)은 자리를 보내지 않는다');
 

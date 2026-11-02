@@ -115,6 +115,97 @@ class IslandRideTest {
         JsonNode seen = awaitState(watcher, rider.you, p -> p.path("x").asDouble() == 20);
         assertThat(seen.path("z").asDouble()).isEqualTo(21);
         assertThat(seen.path("on").stringValue()).isEqualTo(driver.you);
+
+        // 그린 탈것은 동승 1자리: 두 번째 친구는 full
+        Member c = member();
+        befriend(d, c);
+        Client second = join(c, 21, 21, null);
+        second.send(ask(driver.you));
+        assertThat(second.await("ride.denied").path("reason").stringValue()).isEqualTo("full");
+    }
+
+    @Test
+    @DisplayName("좌석은 차 3자리: 4번째 동승 요청은 full, 좌석 번호는 서버가 1 · 2 · 3 으로 겹치지 않게 준다")
+    void 좌석_꽉_참() throws Exception {
+        Member d = member();
+        Client driver = join(d, 10, 10, car(10, 10, 0, true));
+        List<Client> riders = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            Member m = member();
+            befriend(d, m);
+            Client c = join(m, 11 + i * 0.2, 10, null);
+            c.send(ask(driver.you));
+            driver.send(Map.of("t", "ride.answer", "req", driver.await("ride.req").path("req").stringValue(), "ok", true));
+            riders.add(c);
+        }
+        JsonNode full = awaitRide(driver, 3);
+        java.util.Set<Integer> seats = new java.util.HashSet<>();
+        for (Client c : riders) {
+            seats.add(full.path("seats").path(c.you).asInt());
+        }
+        assertThat(seats).containsExactlyInAnyOrder(1, 2, 3);
+
+        Member fourth = member();
+        befriend(d, fourth);
+        Client f = join(fourth, 9, 10, null);
+        f.send(ask(driver.you));
+        assertThat(f.await("ride.denied").path("reason").stringValue()).isEqualTo("full");
+    }
+
+    @Test
+    @DisplayName("두 사람이 같은 운전자에게 거의 동시에 요청하면 한 명만 대기 · 다른 한 명은 busy, 마지막 한 자리 수락은 정확히 한 명만")
+    void 동시_요청_마지막_자리() throws Exception {
+        Member d = member();
+        Client driver = join(d, 10, 10, car(10, 10, 0, true));
+        for (int i = 0; i < 2; i++) { // 2자리 먼저 채움
+            Member m = member();
+            befriend(d, m);
+            Client c = join(m, 11, 10 + i * 0.2, null);
+            c.send(ask(driver.you));
+            driver.send(Map.of("t", "ride.answer", "req", driver.await("ride.req").path("req").stringValue(), "ok", true));
+        }
+        awaitRide(driver, 2);
+        Member x = member(), y = member();
+        befriend(d, x);
+        befriend(d, y);
+        Client cx = join(x, 9, 10, null), cy = join(y, 9, 10.2, null);
+        Thread tx = new Thread(() -> { try { cx.send(ask(driver.you)); } catch (Exception e) { throw new RuntimeException(e); } });
+        Thread ty = new Thread(() -> { try { cy.send(ask(driver.you)); } catch (Exception e) { throw new RuntimeException(e); } });
+        tx.start();
+        ty.start();
+        tx.join();
+        ty.join();
+        String req = driver.await("ride.req").path("req").stringValue();
+        JsonNode busy = firstOf(List.of(cx, cy), "ride.denied");
+        assertThat(busy.path("reason").stringValue()).isEqualTo("busy");
+
+        // 같은 수락을 연달아 두 번: 정확히 한 명 (3번 좌석)
+        driver.send(Map.of("t", "ride.answer", "req", req, "ok", true));
+        driver.send(Map.of("t", "ride.answer", "req", req, "ok", true));
+        JsonNode ride = awaitRide(driver, 3);
+        java.util.Set<Integer> seats = new java.util.HashSet<>();
+        ride.path("seats").forEach(n -> seats.add(n.asInt()));
+        assertThat(seats).containsExactlyInAnyOrder(1, 2, 3);
+        // 다른 한 명이 다시 요청하면 full
+        Client loser = ride.path("riders").toString().contains(cx.you) ? cy : cx;
+        loser.send(ask(driver.you));
+        assertThat(loser.await("ride.denied").path("reason").stringValue()).isEqualTo("full");
+    }
+
+    @Test
+    @DisplayName("동승자가 car{d:true} · 먼 x,z · y=150 을 보내도 다른 사람 화면은 차 자리 · car:null")
+    void 동승자_입력_무시() throws Exception {
+        Ride r = ride();
+        Client watcher = join(member(), 0, 0, null);
+        Map<String, Object> forged = new LinkedHashMap<>(Map.of("t", "move", "x", 400, "y", 150, "z", -400, "yaw", 1.5, "a", "sit", "pl", "world"));
+        forged.put("car", car(300, 300, 0, true));
+        r.rider.send(forged);
+        r.driver.send(move(30, 31, car(30, 31, 0.5, true)));
+        JsonNode seen = awaitState(watcher, r.riderId, p -> p.path("x").asDouble() == 30);
+        assertThat(seen.path("z").asDouble()).isEqualTo(31);
+        assertThat(seen.path("y").asDouble()).isEqualTo(0);
+        assertThat(seen.path("car").isNull()).isTrue();
+        assertThat(seen.path("st").asInt()).isEqualTo(1);
     }
 
     @Test
@@ -194,7 +285,7 @@ class IslandRideTest {
     }
 
     @Test
-    @DisplayName("거절하면 declined, 수락 전 취소하면 운전자 팝업이 닫히고, 인원 제한 없이 여럿이 탄다")
+    @DisplayName("거절하면 declined, 수락 전 취소하면 운전자 팝업이 닫히고, 여럿이 탄다")
     void 거절_취소_여럿() throws Exception {
         Member d = member(), b = member(), c = member();
         befriend(d, b);
@@ -261,6 +352,32 @@ class IslandRideTest {
         assertThat(on.path("riders").get(0).stringValue()).isEqualTo(rider.you);
         driver.await("ride"); // 운전자도 같은 알림을 받음 (뒤 테스트가 끝 알림을 기다릴 때 헷갈리지 않게 비움)
         return new Ride(d, b, driver, rider, driver.you, rider.you);
+    }
+
+    /** riders 가 n 명인 ride 알림 (앞선 알림은 건너뜀) */
+    private JsonNode awaitRide(Client c, int n) throws Exception {
+        long until = System.currentTimeMillis() + 5_000;
+        while (System.currentTimeMillis() < until) {
+            JsonNode m = c.await("ride");
+            if (m.path("riders").size() == n) {
+                return m;
+            }
+        }
+        throw new AssertionError("riders " + n + "명 알림이 오지 않았어요");
+    }
+
+    /** 여럿 중 먼저 type 메시지를 받은 쪽의 그 메시지 */
+    private static JsonNode firstOf(List<Client> cs, String type) throws Exception {
+        long until = System.currentTimeMillis() + 5_000;
+        while (System.currentTimeMillis() < until) {
+            for (Client c : cs) {
+                JsonNode m = c.inbox.poll(20, TimeUnit.MILLISECONDS);
+                if (m != null && type.equals(m.path("t").stringValue())) {
+                    return m;
+                }
+            }
+        }
+        throw new AssertionError(type + " 메시지가 오지 않았어요");
     }
 
     /** riders 가 n 명인 ride 알림이 올 때까지 (앞선 알림은 건너뜀) */

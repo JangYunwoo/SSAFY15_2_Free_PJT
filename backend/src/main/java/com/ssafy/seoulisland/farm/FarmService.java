@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.economy.DailyActiveIncomeSoftCap;
 import com.ssafy.seoulisland.farm.CropCatalog.Crop;
 import com.ssafy.seoulisland.farm.FarmGrowth.Plot;
 import com.ssafy.seoulisland.mvp.ApiProblem;
@@ -48,15 +49,19 @@ public class FarmService {
     private final double timeScale;
     /** 첫 작물(한 번도 수확 안 한 주민)이 첫 물 뒤 다 자라는 초. 0 이면 끔 (평소처럼 단계마다 물). */
     private final long firstCropSeconds;
+    private final DailyCropSaleCap saleCap;
+    private final DailyActiveIncomeSoftCap softCap;
 
     public FarmService(JdbcClient db, BusinessOperations operations, CropCatalog catalog, FarmInventory inventory, PropertyClock clock,
                        RandomGenerator farmRandom, ApplicationEventPublisher events, PropertyService properties,
                        @Value("${app.farm.time-scale:1}") double timeScale,
-                       @Value("${app.farm.first-crop-seconds:30}") long firstCropSeconds) {
+                       @Value("${app.farm.first-crop-seconds:30}") long firstCropSeconds,
+                       DailyCropSaleCap saleCap, DailyActiveIncomeSoftCap softCap) {
         FarmGrowth.duration(1, timeScale); // 0 · 음수 · NaN 이면 서버가 뜨지 않는다
         this.db = db; this.operations = operations; this.catalog = catalog; this.inventory = inventory; this.clock = clock;
         this.random = farmRandom; this.events = events; this.properties = properties; this.timeScale = timeScale;
         this.firstCropSeconds = Math.max(0, firstCropSeconds);
+        this.saleCap = saleCap; this.softCap = softCap;
     }
 
     // --- 보기 -----------------------------------------------------------------
@@ -310,8 +315,11 @@ public class FarmService {
             quantity(quantity);
             int left = inventory.consume(p, itemCode, quantity, "FARM_CROP_SELL", op, op);
             long amount = unit * quantity;
-            long balance = inventory.credit(p, amount, "FARM_CROP_SELL", op, op);
-            return Map.of("itemCode", itemCode, "quantity", left, "amount", amount, "coinBalance", balance);
+            // 13번 10장 #4: 작물 하루 한도(FARM_SALE_DAILY_CAP, 기본 꺼짐) → 하루 전체 활동 수입 소프트캡. 잠금 안에서 원장 합계로.
+            Instant now = Instant.now();
+            long paid = softCap.apply(p, saleCap.apply(p, amount, now), now);
+            long balance = inventory.credit(p, amount, paid, "FARM_CROP_SELL", op, op);
+            return Map.of("itemCode", itemCode, "quantity", left, "amount", amount, "paidCoins", paid, "coinBalance", balance);
         });
     }
 

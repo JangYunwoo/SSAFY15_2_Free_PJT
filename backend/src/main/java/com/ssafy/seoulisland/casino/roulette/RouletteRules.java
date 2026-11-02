@@ -1,6 +1,6 @@
 package com.ssafy.seoulisland.casino.roulette;
 
-/** Thirty equal visible sectors; weighted server outcomes return 0.82 wager units. */
+/** Thirty equal visible sectors; weighted server outcomes return 0.92 wager units (13번 6장 RTP 통일). */
 public final class RouletteRules {
     public static final long WAGER = 100;
     public static final long MIN_WAGER = 1;
@@ -8,7 +8,7 @@ public final class RouletteRules {
     public static final int SEGMENTS = 30;
     public static final int TOTAL_WEIGHT = 1000;
     private static final int[] OUTCOMES = {0, 1, 3, 5, 10, 20};
-    private static final int[] WEIGHTS = {625, 260, 70, 30, 10, 5};
+    private static final int[] WEIGHTS = {525, 360, 70, 30, 10, 5};
     private static final int[] MULTIPLIERS = new int[SEGMENTS];
     static {
         MULTIPLIERS[0] = 20;

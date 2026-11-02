@@ -27,6 +27,8 @@ test('cast, individual sale and sell-all send session CSRF while inventory only 
     assert.equal(writes[2].options.headers['Idempotency-Key'], 'fixed-all-key');
     assert.ok(writes[2].url.endsWith('/fishing/catches/sell-all'));
     assert.equal(calls.find((entry) => entry.url.endsWith('/fishing/catches')).options.method, 'GET');
+    await fishingApi.cast({ x: 1, z: 2, water: 'han' });
+    assert.deepEqual(JSON.parse(calls.at(-1).options.body), { x: 1, z: 2, water: 'han' });
   } finally { globalThis.fetch = oldFetch; invalidateSession(); }
 });
 

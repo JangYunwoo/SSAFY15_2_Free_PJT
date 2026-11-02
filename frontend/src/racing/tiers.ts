@@ -32,6 +32,8 @@ export interface Tier {
   laps: number;
   /** 사이드 브레이크 드리프트 부스트 (실버). */
   drift: boolean;
+  /** 이 레이싱 레벨부터 탈 수 있음 (카트 1 → F1 가장 높음, 서버 RacingLeagueData.unlockLevel 과 같은 값). */
+  unlockLevel: number;
 }
 
 /** 주행 보조 프로필 (shared/racing-tiers.json assistProfiles). F1_PRACTICE_* = 다이아 보조 고르기 mid · easy. */

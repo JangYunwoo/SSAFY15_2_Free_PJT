@@ -82,12 +82,12 @@ class FarmIslandOwnershipPostgresTest {
         farms.plant(owner,asset,0,"LETTUCE","plant");
         assertThat(farms.mine(owner).get("farms").toString()).contains("cropCode=LETTUCE");
         assertThatThrownBy(()->farms.water(other,asset,0,"other-water")).isInstanceOf(ApiProblem.class);
-        assertThat(taxi.ride(owner,"농장섬",0,"island-free",parcel("FARMISLAND")).body().get("fare").asLong()).isZero();
-        assertThatThrownBy(()->taxi.ride(other,"농장섬",0,"other-free",parcel("FARMISLAND"))).isInstanceOf(ApiProblem.class);
+        assertThat(taxi.ride(owner,"농장섬","island-free",parcel("FARMISLAND")).body().get("fare").asLong()).isZero();
+        assertThatThrownBy(()->taxi.ride(other,"농장섬","other-free",parcel("FARMISLAND"))).isInstanceOf(ApiProblem.class);
         economy.sell(owner,asset,"sell-island");
         assertThat(farms.mine(owner).get("farms").toString()).isEqualTo("[]");
         assertThatThrownBy(()->farms.water(owner,asset,0,"sold-water")).isInstanceOf(ApiProblem.class);
-        assertThatThrownBy(()->taxi.ride(owner,"농장섬",0,"sold-free",parcel("FARMISLAND"))).isInstanceOf(ApiProblem.class);
+        assertThatThrownBy(()->taxi.ride(owner,"농장섬","sold-free",parcel("FARMISLAND"))).isInstanceOf(ApiProblem.class);
         UUID next=buy(other);
         assertThat(next).isNotEqualTo(asset);
         assertThat(farms.mine(other).get("farms").toString()).contains("parcelCode=FARMISLAND").doesNotContain("cropCode=LETTUCE");

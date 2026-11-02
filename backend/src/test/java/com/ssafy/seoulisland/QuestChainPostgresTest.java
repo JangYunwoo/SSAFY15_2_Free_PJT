@@ -275,11 +275,11 @@ class QuestChainPostgresTest {
         String run=u.accept("SEOUL_FIRST_4",201).path("questRunId").asText();
         try {
             clock.islandHour(12);
-            var day=u.arrive(run,"BUGAK_NIGHT",5.5,-42.7,422);
+            var day=u.arrive(run,"BUGAK_NIGHT",-2,24,422);
             assertThat(day.path("code").asText()).isEqualTo("CHECKPOINT_NOT_NIGHT");
             assertThat(u.call("GET","/me/quest-runs/"+run,null,null,200).path("currentCount").asInt()).isZero();
             clock.islandHour(22);
-            assertThat(u.arrive(run,"BUGAK_NIGHT",5.5,-42.7,200).path("questRun").path("status").asText()).isEqualTo("READY_TO_CLAIM");
+            assertThat(u.arrive(run,"BUGAK_NIGHT",-2,24,200).path("questRun").path("status").asText()).isEqualTo("READY_TO_CLAIM");
         } finally { clock.now=Instant.now(); }
         assertThat(u.claim(run,"night",201).path("grantedCoins").asLong()).isEqualTo(100);
         assertThat(u.balance()).isEqualTo(30+60+80+100);

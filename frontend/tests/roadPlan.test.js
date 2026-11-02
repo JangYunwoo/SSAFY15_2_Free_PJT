@@ -5,6 +5,7 @@ import { SeoulMap, LANDMARKS, T, RC, EX, NX, NZ, HX, HZ, ACTOR, nearLandmark } f
 import { LANDMARK_SITES } from '../src/data/landmarkSites.js';
 import { isMovingSurface } from '../src/game/mapConst.js';
 import { DIRS, gridPath, isRoadSpeedTile, surfaceKind, findDriveRoute, isDrivableTile } from '../src/game/roadPlan.js';
+import { STATION_ROAD_R } from '../src/game/roadPaint.js';
 import { DECK, CLEARANCE, railSupports } from '../src/game/railPlan.js';
 import { bridgePierRows } from '../src/game/bridgePiers.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
@@ -14,7 +15,7 @@ import { Car, DEFAULT_TEMPLATE, DEFAULT_LOOK } from '../src/game/car.js';
 const map = new SeoulMap();
 const plan = map.transport;
 const center = (k) => ({ x: (k % NX) + 0.5 - HX, z: Math.floor(k / NX) + 0.5 - HZ });
-const SPAWN = (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)); // 광화문광장 (World.spawn)
+const SPAWN = (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 0.5, 1)); // 광화문광장 (World.spawn)
 
 test('same seed builds identical transport plans', () => {
   const again = new SeoulMap().transport;
@@ -72,8 +73,8 @@ test('every landmark door and station exit is next to a cement road', () => {
   assert.deepEqual(plan.targets.filter((t) => t.type === 'door').map((t) => t.name), LANDMARKS.filter((L) => L.door && LANDMARK_SITES[L.id]?.carDoor).map((L) => L.id));
   assert.equal(plan.targets.filter((t) => t.type === 'station').length, plan.stationAnchors.length);
   for (const t of plan.targets.filter((q) => q.type === 'door')) assert.ok(t.k >= 0 && t.dist <= TARGET_GAP, `${t.type} ${t.name} is ${t.dist} tiles from a road`);
-  // 역(2호선 정류장)은 차도 진입로 없이 걸어서 (roadSource.trimStationStubs) · 그래도 도로망 근처
-  for (const t of plan.targets.filter((q) => q.type === 'station')) assert.ok(t.k >= 0 && t.dist <= 16, `station ${t.name} is ${t.dist} tiles from a road`);
+  // 역(2호선 정류장)은 차도 진입로 없이 걸어서 (roadSource.trimStationStubs) · 그래도 도로망 근처 (STATION_ROAD_R · 시청역은 남산 · 광화문 둘레에 차도가 없어 26칸)
+  for (const t of plan.targets.filter((q) => q.type === 'station')) assert.ok(t.k >= 0 && t.dist <= STATION_ROAD_R, `station ${t.name} is ${t.dist} tiles from a road`);
 });
 
 // 역으로 가는 막다른 진입로가 없음: 역 출구 가까이에서 끝나는 짧은 막다른 토막 · 역 연결로
@@ -163,14 +164,58 @@ test('car surface: plazas are their own surface, the rest matches the paved/unpa
   assert.ok(plazas > 0, 'the island has plazas');
 });
 
-test('planning time scales with the east-only ocean extension (median of 20 after 3 warm-ups)', () => {
+// 도로 계획 시간은 러너 부하에 따라 몇 배씩 출렁여서(같은 코드가 CI 에서 100 ~ 490ms) 고정 ms 로 재지 않고,
+//  같은 격자(NX×NZ) 크기의 기준 작업을 매번 바로 앞에서 재서 그 비율로 판정한다 (둘 다 같은 부하를 받음)
+//  기준 작업: 지도 격자를 4방향으로 채우기 (칸 수에 비례 · 결정적) → 동쪽 외해 · 한강 넓히기처럼 칸 수가 늘면 같이 늘어남
+function gridBaselineMs() {
+  const N = NX * NZ, seen = new Uint8Array(N), queue = new Int32Array(N);
+  const t0 = performance.now();
+  let sum = 0;
+  for (let rep = 0; rep < 12; rep++) {
+    seen.fill(0);
+    let head = 0, tail = 0;
+    queue[tail++] = (NZ >> 1) * NX + (NX >> 1); seen[queue[0]] = 1;
+    while (head < tail) {
+      const k = queue[head++], x = k % NX, z = (k / NX) | 0;
+      sum += k & 7;
+      if (x > 0 && !seen[k - 1] && (k * 7 + rep) % 13) { seen[k - 1] = 1; queue[tail++] = k - 1; }
+      if (x < NX - 1 && !seen[k + 1] && (k * 5 + rep) % 11) { seen[k + 1] = 1; queue[tail++] = k + 1; }
+      if (z > 0 && !seen[k - NX]) { seen[k - NX] = 1; queue[tail++] = k - NX; }
+      if (z < NZ - 1 && !seen[k + NX]) { seen[k + NX] = 1; queue[tail++] = k + NX; }
+    }
+  }
+  assert.ok(sum > 0);
+  return performance.now() - t0;
+}
+// 계획 시간 ÷ 기준 작업 시간의 한도. 2·4차선 블록 검사가 들어간 지금 지도에서 중앙값이 2.9 ~ 3.2 (2026-10-30 로컬 · main 과 같음)
+//  → 공용 러너 흔들림을 받으면서 계획이 2배쯤 느려지면 걸리게 6
+const PLAN_RATIO_MAX = 6;
+// runs: [{ plan, base }] (워밍업 뺀 것) → 비율 중앙값과 통과 여부
+const planRatioVerdict = (runs) => {
+  const mid = (a) => { const s = [...a].sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+  const ratio = mid(runs.map((r) => r.plan / r.base));
+  return { ratio, plan: mid(runs.map((r) => r.plan)), base: mid(runs.map((r) => r.base)), ok: ratio <= PLAN_RATIO_MAX };
+};
+
+test('plan time verdict: judged by the ratio to the baseline, so a slow runner passes and a slower plan fails', () => {
+  const normal = [{ plan: 38, base: 12.5 }, { plan: 42, base: 13 }, { plan: 36, base: 11.5 }];
+  assert.equal(planRatioVerdict(normal).ok, true);
+  // 러너가 5배 느려져도 두 시간이 같이 늘어나면 통과 (예전 고정 266ms 는 여기서 실패했다)
+  assert.equal(planRatioVerdict(normal.map((r) => ({ plan: r.plan * 5, base: r.base * 5 }))).ok, true);
+  // 계획만 3배 느려지면 실패
+  const slower = planRatioVerdict(normal.map((r) => ({ plan: r.plan * 3, base: r.base })));
+  assert.equal(slower.ok, false);
+  assert.ok(slower.ratio > PLAN_RATIO_MAX);
+});
+
+test('planning time scales with the east-only ocean extension (plan ÷ grid baseline, median of 9 after 2 warm-ups)', () => {
   const runs = [];
-  for (let i = 0; i < 23; i++) { const ms = new SeoulMap().transport.metrics.planMs; if (i >= 3) runs.push(ms); }
-  runs.sort((a, b) => a - b);
-  const median = (runs[9] + runs[10]) / 2;
-  // Keep regression protection while allowing shared CI runners 50% headroom.
-  const budget = 1.5 * (130 * NX / 396) * (NZ / 330); // 2·4차선 블록 검사 기준 396×330칸에서 130ms, 동쪽 외해·한강 넓히기로 늘어난 칸 수에 비례
-  assert.ok(median <= budget, `median plan time ${median.toFixed(1)} ms (budget ${budget.toFixed(1)} ms)`);
+  for (let i = 0; i < 11; i++) {
+    const base = gridBaselineMs(), plan = new SeoulMap().transport.metrics.planMs; // 매번 바로 앞에서 재서 같은 부하를 받게
+    if (i >= 2) runs.push({ plan, base });
+  }
+  const v = planRatioVerdict(runs);
+  assert.ok(v.ok, `median plan/baseline ratio ${v.ratio.toFixed(2)} (max ${PLAN_RATIO_MAX}) · plan ${v.plan.toFixed(1)} ms · baseline ${v.base.toFixed(1)} ms`);
 });
 
 // 도로가 지천을 메워도(한쪽 둑 다리 → 땅) 물길이 끊기지 않음: 물 덩어리 수가 도로 없는 지도와 같음

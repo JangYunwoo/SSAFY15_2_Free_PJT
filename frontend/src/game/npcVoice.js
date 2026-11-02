@@ -9,6 +9,8 @@ import { npcApi } from '../api/npcApi.js';
 export const MAX_RECORD_MS = 8000;
 // 첫 문장 목소리를 이만큼까지만 기다렸다가 글자를 먼저 보여 준다
 export const VOICE_WAIT_MS = 2500;
+// 브라우저 목소리가 이만큼 지나도 시작(onstart)을 알리지 않으면 글자를 먼저 보여 준다 (onstart 를 안 부르는 브라우저 · 목소리 없음)
+export const BROWSER_START_MS = 1500;
 const PREF = 'seoulisland.npcVoice';
 const MIN_SENTENCE = 8;
 
@@ -118,13 +120,13 @@ export class NpcSpeaker {
         // 중간 문장 목소리를 못 받으면(시간 초과 · 503) 남은 문장을 브라우저 목소리로 이어 읽는다 (예전엔 거기서 조용히 끊겼다)
         if (played) {
           const rest = sentences(text).slice(played).join(' ');
-          if (token === this.token && rest) { show(text.length, rest.length / SPOKEN_CPS); this.browserSay(rest, pitch); }
+          if (token === this.token && rest) await this.browserSay(rest, pitch, () => show(text.length, rest.length / SPOKEN_CPS));
           return;
         }
         // 서버 목소리가 처음부터 없으면 아래 브라우저 목소리로
       }
     }
-    if (token === this.token) { show(text.length, text.length / SPOKEN_CPS); this.browserSay(text, pitch); }
+    if (token === this.token) await this.browserSay(text, pitch, () => show(text.length, text.length / SPOKEN_CPS));
   }
 
   // 미리 만든 목소리 파일 하나로 대사 전체 (쉬는 모드 노트 대답, 설계 6-5). 못 받으면(없음 · 끊김) 브라우저 목소리로
@@ -135,7 +137,7 @@ export class NpcSpeaker {
     let blob = null;
     try { blob = await npcApi.prebaked(url); } catch { /* 없으면 브라우저 목소리 */ }
     if (token !== this.token) return;
-    if (!blob) { show(text.length, text.length / SPOKEN_CPS); this.browserSay(text, pitch); return; }
+    if (!blob) { await this.browserSay(text, pitch, () => show(text.length, text.length / SPOKEN_CPS)); return; }
     await this.play(blob, token, (seconds) => show(text.length, seconds ?? text.length / SPOKEN_CPS));
   }
 
@@ -146,7 +148,8 @@ export class NpcSpeaker {
 
   // 첫 문장부터 없으면(이상한 경우) 브라우저 목소리로
   fallback(token, text, pitch, blob, show) {
-    if (token === this.token && blob === null) { show?.(text.length, text.length / SPOKEN_CPS); this.browserSay(text, pitch); }
+    if (token === this.token && blob === null) return this.browserSay(text, pitch, () => show?.(text.length, text.length / SPOKEN_CPS));
+    return undefined;
   }
 
   // 한 문장 재생, 끝나거나 멈추면 돌아옴. onStart(초 | null): 소리가 나기 시작할 때 한 번 (길이를 모르면 null)
@@ -176,14 +179,32 @@ export class NpcSpeaker {
   }
 
   // 브라우저(운영체제) 기본 한국어 목소리 (김싸피는 덩치 큰 청년이라 낮게)
-  browserSay(text, pitch = 1) {
+  // pitchOrProfile: 숫자면 높낮이만 (rate 1.05) · 객체 { voice?, pitch, rate } 면 그 목소리 · 값 (6인방, npcVoiceProfile.profileAt)
+  // onStart: 소리가 실제로 나기 시작할 때 한 번 (글자를 그때 띄움). 목소리가 없거나 실패하면 바로, 시작을 안 알리면 BROWSER_START_MS 뒤.
+  //  돌려주는 Promise 는 그때 풀린다
+  browserSay(text, pitchOrProfile = 1, onStart = null) {
     const synth = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
-    if (!synth || !text) return;
+    if (!synth || !text || typeof SpeechSynthesisUtterance === 'undefined') { onStart?.(); return Promise.resolve(); }
+    const p = typeof pitchOrProfile === 'object' && pitchOrProfile ? pitchOrProfile : { pitch: pitchOrProfile };
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ko-KR'; u.pitch = pitch; u.rate = 1.05;
-    const ko = synth.getVoices().find((v) => v.lang?.startsWith('ko'));
-    if (ko) u.voice = ko;
-    synth.speak(u);
+    u.lang = 'ko-KR'; u.pitch = p.pitch ?? 1; u.rate = p.rate ?? 1.05;
+    const voice = p.voice || synth.getVoices().find((v) => v.lang?.startsWith('ko'));
+    if (voice) u.voice = voice;
+    return new Promise((resolve) => {
+      let started = false;
+      let timer = null;
+      const start = () => {
+        if (started) return;
+        started = true;
+        clearTimeout(timer);
+        onStart?.();
+        resolve();
+      };
+      timer = setTimeout(start, BROWSER_START_MS);
+      u.onstart = start;
+      u.onerror = start;
+      try { synth.speak(u); } catch { start(); }
+    });
   }
 
   stop() {

@@ -2,7 +2,7 @@
   "_comment": "배치형 단독주택 규칙 — 프론트(frontend/src/game/homeSites.js)와 서버(HomeSiteRules)가 같이 읽는다. 지을 수 있는 칸 지도는 home-buildable.json (scripts/export-home-buildable.mjs 로 만듦)",
   "price": 10000,
   "moveFee": 300,
-  "recolorFee": 100,
+  "recolorFee": 300,
   "maxPerPlayer": 1,
   "grid": 0.5,
   "scale": 1.0,
@@ -10,6 +10,14 @@
   "door": { "z": 2.6, "retZ": 3.4 },
   "gap": 1.5,
   "nearRadius": 25,
+  "_levels": "집 넓히기 (HomeSiteService.expand) — 1단계는 처음 산 집 (그대로). price = 그 단계로 넓힐 때 내는 냥 (한 단계씩만). 낸 돈은 집값(판매 · 담보 가격)에 더해진다. halfX · halfZ = 방 반폭 (가구 놓는 바닥), floors = 층 수 (4단계부터 2층), maxFurniture = 집 전체에 놓을 수 있는 가구 수",
+  "levels": [
+    { "level": 1, "name": "아담한 집", "price": 0, "halfX": 4.6, "halfZ": 3.6, "floors": 1, "maxFurniture": 40 },
+    { "level": 2, "name": "넓힌 집", "price": 3000, "halfX": 5.4, "halfZ": 4.2, "floors": 1, "maxFurniture": 50 },
+    { "level": 3, "name": "큰 집", "price": 6000, "halfX": 6.2, "halfZ": 4.8, "floors": 1, "maxFurniture": 60 },
+    { "level": 4, "name": "2층집", "price": 15000, "halfX": 6.2, "halfZ": 4.8, "floors": 2, "maxFurniture": 90 },
+    { "level": 5, "name": "큰 2층집", "price": 25000, "halfX": 7.0, "halfZ": 5.4, "floors": 2, "maxFurniture": 120 }
+  ],
   "styles": [
     { "id": "gable", "name": "박공집" },
     { "id": "round", "name": "둥근 오두막" },

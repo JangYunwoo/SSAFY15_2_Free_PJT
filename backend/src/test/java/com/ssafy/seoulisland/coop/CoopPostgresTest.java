@@ -202,6 +202,21 @@ class CoopPostgresTest {
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?",Long.class,player)).isEqualTo(50L);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_id=?",Long.class,player,session.id)).isEqualTo(1L);
         assertThat(progress()).isEqualTo(1);assertThat(session.unpaid()).isEmpty();
+        // 개인 기여 원장: 판이 끝난 뒤 한 사람 한 줄, 다시 정산해도 그대로 (스토리 여권은 스스로 나간 사람을 인정하지 않는다)
+        service.settle(session);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM coop_session_results WHERE session_id=?",Long.class,session.id)).isEqualTo(2L);
+        assertThat(jdbc.queryForObject("SELECT left_reason FROM coop_session_results WHERE session_id=? AND player_id=?",String.class,session.id,player)).isEqualTo("VOLUNTARY");
+        assertThat(jdbc.queryForObject("SELECT score>0 FROM coop_session_results WHERE session_id=? AND player_id=?",Boolean.class,session.id,player)).isTrue();
+    }
+
+    @Test
+    void 개인_기여_원장은_한_판_한_사람_한_줄이다() {
+        UUID session = UUID.randomUUID();
+        var results = List.of(new CoopSession.Result(player, "나", 3, CoopSession.Left.NONE, 40));
+        rewards.record(session, SITE, "SUCCESS", results, id -> 120.0);
+        rewards.record(session, SITE, "SUCCESS", List.of(new CoopSession.Result(player, "나", 9, CoopSession.Left.NONE, 90)), id -> 1.0);
+        assertThat(jdbc.queryForObject("SELECT score FROM coop_session_results WHERE session_id=? AND player_id=?", Integer.class, session, player)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM coop_session_results WHERE session_id=?", Long.class, session)).isEqualTo(1L);
     }
 
     private int progress() {

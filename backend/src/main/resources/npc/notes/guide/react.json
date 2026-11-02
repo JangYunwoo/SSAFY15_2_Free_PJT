@@ -14,7 +14,7 @@
     {"text": "시험 하나로 길이 끝나진 않아요! 섬에는 길이 엄청 많거든요.", "emotion": "neutral"}
   ]},
   {"id": "guide.good_news.1", "topic": "good_news", "replies": [
-    {"text": "우와, 축하해요! 오늘 같은 날은 명동 호떡이라도 먹어야 해요!", "emotion": "happy"},
+    {"text": "우와, 축하해요! 오늘 같은 날은 청계천 골목 호떡이라도 먹어야 해요!", "emotion": "happy"},
     {"text": "대단해요! 있잖아요, 이런 소식 들으면 저까지 발걸음이 가벼워져요.", "emotion": "happy"}
   ]},
   {"id": "guide.work_bad.1", "topic": "work_bad", "replies": [
@@ -34,7 +34,7 @@
     {"text": "있잖아요, 저는 길 외울 때 노래로 외웠어요. 공부도 그렇게 해 봐요!", "emotion": "happy"}
   ]},
   {"id": "guide.pet_me.1", "topic": "pet_me", "replies": [
-    {"text": "우와, 이름이 뭐예요? 다음에 명동 산책 같이 와요!", "emotion": "happy"},
+    {"text": "우와, 이름이 뭐예요? 다음에 청계천 산책 같이 와요!", "emotion": "happy"},
     {"text": "좋겠다! 산책 코스 필요하면 말해요, 강아지 좋아하는 골목 알아요.", "emotion": "happy"}
   ]},
   {"id": "guide.praise_me.1", "topic": "praise_me", "replies": [

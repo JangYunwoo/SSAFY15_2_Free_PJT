@@ -117,6 +117,45 @@ class AuthFlowTest {
     }
 
     @Test
+    @DisplayName("가입 때 닉네임을 생략하고 주민 만들기에서 중복 확인 후 확정한다")
+    void signupWithoutNicknameAndCheckAvailability() {
+        String loginId = "new" + uniqueSuffix();
+        Res signup = send("POST", "/api/v1/auth/signup",
+                Map.of("loginId", loginId, "password", "carcarcar1"), null);
+        assertThat(signup.status()).isEqualTo(201);
+        assertThat(signup.child("player").get("nicknamePending")).isEqualTo(true);
+
+        Res login = send("POST", "/api/v1/auth/login",
+                Map.of("loginId", loginId, "password", "carcarcar1"), null);
+        String cookie = login.cookie();
+        String chosen = uniqueNickname();
+        Res available = send("GET", "/api/v1/me/onboarding/nickname-availability?nickname=" + chosen, null, cookie);
+        assertThat(available.body().get("available")).isEqualTo(true);
+        Res csrf = send("GET", "/api/v1/auth/csrf", null, cookie);
+        Map<String, String> header = Map.of((String) csrf.body().get("headerName"), (String) csrf.body().get("token"));
+        Res renamed = send("PATCH", "/api/v1/me/onboarding/nickname", Map.of("nickname", chosen), cookie, header);
+        assertThat(renamed.status()).isEqualTo(200);
+        assertThat(renamed.child("player").get("nicknamePending")).isEqualTo(false);
+
+        String otherId = "new" + uniqueSuffix();
+        Res other = send("POST", "/api/v1/auth/signup",
+                Map.of("loginId", otherId, "password", "carcarcar1"), null);
+        assertThat(other.status()).isEqualTo(201);
+        Res otherLogin = send("POST", "/api/v1/auth/login",
+                Map.of("loginId", otherId, "password", "carcarcar1"), null);
+        assertThat(send("GET", "/api/v1/me/onboarding/nickname-availability?nickname=" + chosen, null,
+                otherLogin.cookie()).body().get("available")).isEqualTo(false);
+        assertThat(send("GET", "/api/v1/me/onboarding/nickname-availability?nickname=" + chosen, null,
+                cookie).body().get("available")).isEqualTo(true); // 자기 이름은 사용 가능
+        Res otherCsrf = send("GET", "/api/v1/auth/csrf", null, otherLogin.cookie());
+        Map<String, String> otherHeader = Map.of((String) otherCsrf.body().get("headerName"),
+                (String) otherCsrf.body().get("token"));
+        Res taken = send("PATCH", "/api/v1/me/onboarding/nickname", Map.of("nickname", chosen),
+                otherLogin.cookie(), otherHeader);
+        assertThat(taken.status()).isEqualTo(409);
+    }
+
+    @Test
     @DisplayName("없는 아이디와 틀린 비밀번호는 구분되지 않는다")
     void 로그인_실패는_같은_응답() {
         String loginId = "drv" + uniqueSuffix();
@@ -189,20 +228,45 @@ class AuthFlowTest {
         String changed = "n" + suffix.substring(0, 7);
         Res freeBypass = send("PATCH", "/api/v1/me/onboarding/nickname", Map.of("nickname", changed), login.cookie(), header);
         assertThat(freeBypass.status()).isEqualTo(422);
-        Res success = send("PATCH", "/api/v1/me/nickname", Map.of("nickname", changed), login.cookie(), header);
+        Res noKey = send("PATCH", "/api/v1/me/nickname", Map.of("nickname", changed), login.cookie(), header);
+        assertThat(noKey.status()).as("Idempotency-Key 필수").isEqualTo(400);
+        Map<String, String> once = withKey(header, "rename-1");
+        Res success = send("PATCH", "/api/v1/me/nickname", Map.of("nickname", changed), login.cookie(), once);
         assertThat(success.status()).isEqualTo(200);
         assertThat(success.child("player").get("nickname")).isEqualTo(changed);
         assertThat(((Number) success.child("player").get("coinBalance")).longValue()).isEqualTo(5_000);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid AND reason_type='NICKNAME_CHANGE' AND amount=-10000",
                 Integer.class, playerId)).isEqualTo(1);
+        // 같은 키 재전송: 같은 응답 · 원장 1행 (13번 9-4)
+        Res replay = send("PATCH", "/api/v1/me/nickname", Map.of("nickname", changed), login.cookie(), once);
+        assertThat(replay.status()).isEqualTo(200);
+        assertThat(replay.child("player").get("nickname")).isEqualTo(changed);
+        assertThat(((Number) replay.child("player").get("coinBalance")).longValue()).isEqualTo(5_000);
+        // 같은 키 다른 이름 → 409, 원장 · 이름 그대로
+        Res reused = send("PATCH", "/api/v1/me/nickname", Map.of("nickname", "z" + suffix.substring(0, 7)), login.cookie(), once);
+        assertThat(reused.status()).isEqualTo(409);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid AND reason_type='NICKNAME_CHANGE'",
+                Integer.class, playerId)).isEqualTo(1);
+        // 본문에 가격 · 잔액을 끼워도 서버 값 (10,000) — 알 수 없는 필드는 무시되거나 거절, 어느 쪽이든 차감은 10,000
+        Res forged = send("PATCH", "/api/v1/me/nickname", Map.of("nickname", changed, "price", 1, "coinBalance", 999_999),
+                login.cookie(), withKey(header, "rename-forged"));
+        assertThat(forged.status()).isIn(200, 400);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?::uuid", Long.class, playerId)).as("같은 이름은 무료").isEqualTo(5_000);
 
-        Res duplicate = send("PATCH", "/api/v1/me/nickname", Map.of("nickname", takenNickname), login.cookie(), header);
+        Res duplicate = send("PATCH", "/api/v1/me/nickname", Map.of("nickname", takenNickname), login.cookie(), withKey(header, "rename-dup"));
         assertThat(duplicate.status()).isEqualTo(409);
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?::uuid", Long.class, playerId)).isEqualTo(5_000);
 
-        Res poor = send("PATCH", "/api/v1/me/nickname", Map.of("nickname", "x" + suffix.substring(0, 7)), login.cookie(), header);
-        assertThat(poor.status()).isEqualTo(422);
+        Res poor = send("PATCH", "/api/v1/me/nickname", Map.of("nickname", "x" + suffix.substring(0, 7)), login.cookie(), withKey(header, "rename-poor"));
+        assertThat(poor.status()).as("잔액 부족은 422 (500 아님)").isEqualTo(422);
         assertThat(jdbc.queryForObject("SELECT nickname FROM players WHERE id=?::uuid", String.class, playerId)).isEqualTo(changed);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?::uuid", Long.class, playerId)).isEqualTo(5_000);
+    }
+
+    private static Map<String, String> withKey(Map<String, String> headers, String key) {
+        Map<String, String> m = new java.util.HashMap<>(headers);
+        m.put("Idempotency-Key", key);
+        return m;
     }
 
     @Test

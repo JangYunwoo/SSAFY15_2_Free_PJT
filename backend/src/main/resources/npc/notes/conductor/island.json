@@ -1,7 +1,7 @@
 [
   {"id": "conductor.famous.1", "topic": "famous", "replies": [
     {"text": "예술의전당이요. 저녁 공연이 끝나고 나오는 밤공기가 참 좋아요.", "emotion": "happy"},
-    {"text": "국립중앙박물관을 권해요. 오래된 물건들에도 각자 리듬이 있어요.", "emotion": "neutral"},
+    {"text": "남산 아래 숲속 카페를 권해요. 소나무 바람에도 각자 리듬이 있어요.", "emotion": "neutral"},
     {"text": "경복궁도 좋아요. 처마 선이 꼭 느린 선율 같거든요음매.", "emotion": "happy"},
     {"text": "우면산 산책길을 권해요. 아침 새소리가 꼭 목관 합주 같아요.", "emotion": "happy"},
     {"text": "서래마을 골목도 좋아요. 조용해서 생각을 고르기 좋거든요.", "emotion": "neutral"},
@@ -38,9 +38,9 @@
     {"text": "소리가 오래 머무는 곳이에요. 무대에서 속삭여도 맨 뒤 객석까지 닿아요.", "emotion": "happy"},
     {"text": "언제든 와요. 정원 쪽 길로 오면 연습 소리가 먼저 마중 나올 거예요.", "emotion": "happy"}
   ], "polish": "allow"},
-  {"id": "conductor.museum.1", "kind": "reply", "topic": "museum", "says": ["박물관 좋아해?", "국립중앙박물관 가 봤어?"], "keys": ["박물관", "국립중앙"], "replies": [
-    {"text": "좋아해요. 오래된 물건 앞에 서면 그 시절 소리가 들리는 것 같아요.", "emotion": "happy"},
-    {"text": "쉬는 날 가끔 가요. 조용히 오래 볼 수 있어서 마음이 편해요음매.", "emotion": "happy"}
+  {"id": "conductor.namsan_cafe.1", "kind": "reply", "topic": "namsan_cafe", "says": ["남산 카페 좋아해?", "남산 카페 가 봤어?"], "keys": ["남산 카페", "남산카페", "숲속 카페"], "replies": [
+    {"text": "좋아해요. 테라스에 앉으면 소나무 바람 소리가 느린 현악기처럼 들려요.", "emotion": "happy"},
+    {"text": "쉬는 날 가끔 가요. 조용히 차를 오래 마실 수 있어서 마음이 편해요음매.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "conductor.gyeongbok.1", "kind": "reply", "topic": "gyeongbok", "says": ["경복궁 어때?", "경복궁 가 봤어?"], "keys": ["경복궁", "고궁"], "neg": false, "replies": [
     {"text": "경복궁은 처마가 느린 선율처럼 이어져요. 걸으면 마음이 고요해져요.", "emotion": "happy"},
@@ -70,7 +70,7 @@
     {"text": "광화문 지킴이 말이지요? 이름은 들어 봤어요, 성실한 청년이라더군요.", "emotion": "neutral"}
   ]},
   {"id": "conductor.about_guide.1", "kind": "reply", "topic": "about_guide", "polish": "allow", "replies": [
-    {"text": "명동 별이요? 하늘 기장의 사촌 동생인데, 늘 바쁘게 걷는다더군요.", "emotion": "neutral"}
+    {"text": "청계광장 별이요? 하늘 기장의 사촌 동생인데, 늘 바쁘게 걷는다더군요.", "emotion": "neutral"}
   ]},
   {"id": "conductor.about_karaoke.1", "kind": "reply", "topic": "about_karaoke", "polish": "allow", "replies": [
     {"text": "홍대 레미요? 이름만 들어 봤는데, 큰 무대를 무서워한다니, 그 마음 알 것 같아요.", "emotion": "neutral"}

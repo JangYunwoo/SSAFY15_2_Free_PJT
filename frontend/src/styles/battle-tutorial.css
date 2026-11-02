@@ -6,8 +6,6 @@
 @media(prefers-reduced-motion:reduce){.battle-tutorial-menu,.battle-tutorial-card{scroll-behavior:auto}}
 .battle-tutorial-card{top:calc(var(--battle-safe,24px) + 96px);max-height:calc(100dvh - 320px);z-index:4}.is-tutorial .battle-motion-status{display:none}
 .is-tutorial:not([data-tutorial-step="loot"]):not([data-tutorial-step="swap"]) .battle-pickup,.is-tutorial[data-tutorial-step="swap"][data-tutorial-armed="2"] .battle-pickup{display:none}
-#miniOverlay:has(.is-tutorial) .battle-upgrade{left:auto;right:clamp(18px,3vw,60px);top:130px;max-height:calc(100dvh - 315px);overflow:auto}
-#miniOverlay:has(.battle-upgrade) .is-tutorial .battle-minimap,#miniOverlay:has(.battle-upgrade) .is-tutorial .battle-zone-label{visibility:hidden}
 @media(max-width:700px){.battle-tutorial-card{top:calc(var(--battle-safe,18px) + 112px)}}
 .battle-tutorial-card{background:#142b33;padding:14px 16px}.battle-tutorial-card p{font-size:16px;line-height:1.6;margin:7px 0}.battle-tutorial-card .battle-tutorial-detail,.battle-tutorial-card .battle-tutorial-direction{font-size:15px;line-height:1.5}.battle-tutorial-direction{color:#bde4cc}.battle-tutorial-card [hidden]{display:none}.battle-tutorial-card .battle-tutorial-eyebrow{font-size:14px}.battle-tutorial-card h2{margin:8px 0}.battle-tutorial-track{margin:8px 0}
 @media(max-height:650px){.battle-tutorial-card{padding:10px 12px}.battle-tutorial-card p{font-size:15px;line-height:1.5;margin:5px 0}.battle-tutorial-card .battle-tutorial-detail,.battle-tutorial-card .battle-tutorial-direction{font-size:14px}.battle-tutorial-card .battle-tutorial-eyebrow{font-size:13px}}

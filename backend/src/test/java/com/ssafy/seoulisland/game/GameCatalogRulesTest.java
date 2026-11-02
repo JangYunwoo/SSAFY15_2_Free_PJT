@@ -13,7 +13,7 @@ class GameCatalogRulesTest {
 
     /** 프런트 src/game/minigames/index.js GAMES (혼자 · 화면에서 도는 21개) */
     static final List<String> SOLO = List.of("fruit", "fish", "chicken", "bug", "soccer", "duckboat", "locks", "catchball",
-            "feed", "karaoke", "guide", "parade", "flight", "fashion", "claw", "homerun", "conductor", "kpop", "factory", "garden", "stairs");
+            "feed", "karaoke", "guide", "parade", "flight", "fashion", "claw", "homerun", "conductor", "kpop", "factory", "garden", "stairs", "construction");
 
     @Test
     void 티켓_게임은_화면_목록_21개와_같다() {

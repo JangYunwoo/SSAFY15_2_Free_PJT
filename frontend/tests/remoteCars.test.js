@@ -21,10 +21,10 @@ test('local and remote default cars use the same colour and passenger-sized prop
   const local = new Car(world);
   const remote = new RemoteCar(scene, new ModelCache());
 
-  assert.equal(local.root.scale.x, 0.65, 'car grows from map prop scale to a passenger-sized visual scale');
+  assert.equal(local.root.scale.x, 1, 'car grows from map prop scale to a passenger-sized visual scale');
   assert.equal(remote.root.scale.x, local.root.scale.x, 'driver and passenger screens render the same car size');
   assert.deepEqual(primaryPaints(remote.body), primaryPaints(local.body), 'default car colour is identical on both screens');
-  assert.deepEqual(passengerSeat({ x: 0, z: 0, h: 0 }), [-0.325, 0], 'passenger seat follows the larger car width');
+  assert.deepEqual(passengerSeat({ x: 0, z: 0, h: 0 }), [-0.5 * local.root.scale.x, 0], 'passenger seat follows the larger car width');
 });
 
 // 받은 횟수를 세는 가짜 로더: url 마다 결과를 정해 둠
@@ -166,4 +166,19 @@ test('a drawn vehicle that cannot be fetched falls back to the normal car, and u
   for (let i = 0; i < 18; i++) { car.setDrawn({ id: `d${i}`, r: 0 }); await tick(); await tick(); await tick(); }
   assert.ok(disposed.length >= 1, 'old unused drawn bodies release GPU resources');
   car.dispose();
+});
+
+test('F1 is always white · black · red regardless of the chosen paint', async () => {
+  const { makeChassisBody } = await import('../src/game/vehicleChassis.js');
+  const { F1_LIVERY } = await import('../src/game/realCars.js');
+  const { toonMat } = await import('../src/game/toon.js');
+  const hex = (c) => `#${toonMat(c).color.getHexString()}`;
+  const body = makeChassisBody('SPORTS', '#ff8fa3', { secondary: '#00ff00', realModel: 'f1' });
+  const paints = (tag) => {
+    const out = new Set();
+    body.traverse((o) => { if (o.isMesh && o.userData.meshTag === tag) out.add(`#${o.material.color.getHexString()}`); });
+    return [...out];
+  };
+  assert.deepEqual(paints('body'), [hex(F1_LIVERY.body)]);
+  assert.deepEqual(paints('secondary'), [hex(F1_LIVERY.secondary)]);
 });

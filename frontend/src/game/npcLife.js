@@ -21,17 +21,17 @@ export const islandDay = (serverMs) => Math.floor(islandTotal(serverMs) / DAY_MI
 // 주민 생활 지점: near: [랜드마크, 넓히기 전 x, z] (seoulMap.nearLandmark) · spawn: [dx, dz] 시작 지점에서 떨어진 거리 (월드 단위)
 //  서버 npc/activities.json 의 at 과 같은 이름 (tests/npcLife.test.js 가 빠진 이름을 잡음)
 export const LIFE_SPOTS = {
-  'gwanghwamun.post': { spawn: [2.4, 1.2] },             // 김싸피 원래 자리 (광장 남쪽 입구)
-  'realty.front': { spawn: [-2.4, 1.2] },                // 복덕방 앞 (몽실 사장 원래 자리)
-  'realty.back': { spawn: [-3.4, 0.2] },                 // 복덕방 뒷방 쪽
-  'gwanghwamun.stairs': { near: ['gwanghwamun', 2.2, -6.2] },     // 광장 돌계단 (북동 모퉁이, 볕 드는 곳)
-  'gwanghwamun.cat_corner': { near: ['gwanghwamun', -1.6, -2.8] }, // 고양이 구석 (냥시장 옆)
-  'gwanghwamun.fountain': { near: ['gwanghwamun', -1.0, -1.6] },  // 바닥분수 옆
-  'gwanghwamun.sejong': { near: ['gwanghwamun', 1.3, -4.4] },      // 세종대왕 동상 앞
-  'gwanghwamun.center': { near: ['gwanghwamun', 0.5, -3.5] },      // 광장 가운데 (두 동상 사이)
-  'gwanghwamun.south': { near: ['gwanghwamun', 0.5, -0.9] },       // 광장 남쪽 끝 (순찰 돌아 나오는 곳)
-  'gwanghwamun.east': { near: ['gwanghwamun', 2.7, -3.0] },        // 광장 동쪽 가게들 앞
-  'gwanghwamun.alley': { near: ['gwanghwamun', -2.7, -4.5] },      // 광장 서쪽 골목 어귀
+  'gwanghwamun.post': { spawn: [2.4, 0] },               // 김싸피 원래 자리 (광장 남쪽 · 돌다리 앞 동쪽)
+  'realty.front': { spawn: [-2.4, 0] },                  // 복덕방 앞 (몽실 사장 원래 자리 · 돌다리 앞 서쪽)
+  'realty.back': { spawn: [-3.4, -1.0] },                // 복덕방 뒷방 쪽
+  'gwanghwamun.stairs': { near: ['gwanghwamun', 0.5, -11.1] },     // 북쪽 입구 (광화문 쪽 생울타리 틈 · 볕 드는 곳)
+  'gwanghwamun.cat_corner': { near: ['gwanghwamun', -1.5, -10.3] }, // 고양이 구석 (냥시장 옆 · 북서쪽 생울타리 밑)
+  'gwanghwamun.fountain': { near: ['gwanghwamun', -1.3, -6.5] },  // 분수 옆 (북서쪽)
+  'gwanghwamun.sejong': { near: ['gwanghwamun', -2.1, -5] },     // 서쪽 벤치 앞 (예전 세종대왕 동상 앞 · 이름은 서버 일과표 그대로)
+  'gwanghwamun.center': { near: ['gwanghwamun', 0.5, -8] },      // 광장 가운데 (분수 북쪽 길)
+  'gwanghwamun.south': { near: ['gwanghwamun', 1.7, 3.5] },        // 광장 남쪽 끝 (벽돌 광장 · 돌다리 옆 · 순찰 돌아 나오는 곳)
+  'gwanghwamun.east': { near: ['gwanghwamun', 3.1, -5] },        // 동쪽 벤치 앞
+  'gwanghwamun.alley': { near: ['gwanghwamun', -7, -7.5] },      // 광장 서쪽 바깥 잔디 (화단 생울타리 너머)
   'gyeongbok.wall': { near: ['gyeongbok', -2.0, -7.0] },           // 경복궁 담장 밑 (김싸피 잠자리)
 };
 
@@ -50,7 +50,8 @@ export function lifeSpot(world, id, cache = new Map(), extra = null) {
     const it = world.interactables.find((i) => i.kind === 'minigame' && hostCode(i) === id.slice(HOST_SPOT.length));
     if (it?.hostSpot) raw = { x: it.hostSpot.x, z: it.hostSpot.z };
   } else { const it = world.interactables.find((i) => i.at === id); if (it) raw = { x: it.x, z: it.z }; }
-  const spot = raw ? (world.canWalk(raw.x, raw.z) ? raw : nearestWalkable((x, z) => world.canWalk(x, z), raw.x, raw.z) || raw) : null;
+  const walk = (x, z) => (world.canWalkUnder ? world.canWalkUnder(x, z) : world.canWalk(x, z)); // 2호선 낮은 비탈 밑은 피함
+  const spot = raw ? (walk(raw.x, raw.z) ? raw : nearestWalkable(walk, raw.x, raw.z) || raw) : null;
   const out = spot ? { x: spot.x, z: spot.z } : null;
   if (out) cache.set(id, out);
   return out;
@@ -111,7 +112,6 @@ export class NpcLife {
     }, () => this.failedAt.set(day, this.now())).finally(() => this.pending.delete(day));
   }
 
-  // 지점 사이 길 (한 번 찾으면 그대로 씀). 못 찾으면 곧은 길
   path(from, at) {
     const key = `${from}>${at}`;
     if (this.paths.has(key)) return this.paths.get(key);
@@ -122,7 +122,7 @@ export class NpcLife {
       else if (clearSegment(this.canWalk, a, b)) path = [a, b];
       else {
         const r = this.route(this.canWalk, a, b);
-        path = r?.length ? [a, ...r] : [a, b];
+        path = r?.length ? [a, ...r] : [b];
       }
     }
     this.paths.set(key, path);

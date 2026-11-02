@@ -42,7 +42,7 @@ public class CropCatalog {
     public record Fertilizer(String item, String name, long price) {}
 
     /**
-     * 확장 가격 = expandPriceUnit × (지금 칸 수 − basePlots + expandStep) — 4칸 기준 400 · 800 · 1200 · 1600.
+     * 확장 가격 = expandPriceUnit × (지금 칸 수 − basePlots + expandStep) — 4칸 기준 400 · 800 · 1200 · 1600 · 2000 · 2400.
      * lotPrice: 농장 빌딩 텃밭 분양가 · lotsPerFloor: 빌딩 한 층의 텃밭 수 (프론트 층 배치와 같은 값)
      */
     public record FarmRules(int basePlots, int maxPlots, int expandStep, long expandPriceUnit, long lotPrice, int lotsPerFloor) {
@@ -64,7 +64,7 @@ public class CropCatalog {
     /** item_definitions 에 넣을 행 (item_type RESOURCE). basePrice 는 참고용이고 실제 가격은 이 카탈로그가 정한다. */
     public record ItemDef(String code, String name, ItemRole role, long basePrice, String cropCode) {}
 
-    static final int MAX_PLOTS_LIMIT = 12;                                   // farm_instances.plot_count CHECK
+    static final int MAX_PLOTS_LIMIT = 16;                                   // farm_instances.plot_count CHECK
     private static final Pattern CROP_CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,39}");   // farm_plots.crop_code VARCHAR(40)
     private static final Pattern ITEM_CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,59}");   // item_definitions.code VARCHAR(60)
 

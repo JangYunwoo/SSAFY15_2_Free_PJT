@@ -4,6 +4,7 @@ import { CHASSIS, makeChassisModel } from '../game/vehicleChassis.js';
 import { DEFAULT_BODY_COLOR } from '../game/myVehicle.js';
 import { disposeCustomizedBody } from '../vehicle/vehicleAppearance.js';
 import { clampZoom, dragAzimuth, orbitCamera, pinchZoom, START_AZIMUTH, VIEW_LABEL, VIEWS, wheelZoom, ZOOM } from '../vehicle/viewControls.js';
+import { renderOffWorld } from '../game/toon.js';
 
 // ============================================================
 //  상점 · 차고의 차종 차 미리보기 (섬과 같은 makeChassisBody · 같은 툰 재질)
@@ -62,7 +63,7 @@ export default function ChassisPreview({ bodyClass = 'OPEN', grade = 'COMMON', r
         camera.position.set(p.x, p.y, p.z);
         camera.lookAt(0, 0.5, 0);
       } else { spin += 0.008; pivot.rotation.y = spin; }
-      renderer.render(scene, camera);
+      renderOffWorld(renderer, scene, camera);
     };
     tick();
     // 끌어서 돌리기 · 두 손가락 확대 · 휠 확대 (interactive 일 때만)

@@ -5,6 +5,7 @@ import java.time.Instant;
 
 /**
  * 동글스울 은행 대출 규칙 (v1). 진짜 은행처럼: 이자 · 기한 · 연체 · 압류.
+ * 아래 숫자는 기본값이다 — 값은 {@link LoanProperties} (`app.loan.*`) 에서 오고, 여기 계산 함수는 값을 인자로 받는 순수 함수다.
  *
  * <ul>
  *   <li>담보는 내 집 한 채. 집을 살 때 모자란 만큼(주택담보) 또는 가진 집을 담보로 현금을 빌린다.</li>
@@ -16,19 +17,21 @@ import java.time.Instant;
  * </ul>
  */
 public final class LoanRules {
-    public static final int DAILY_RATE_BPS = 100;
-    public static final int TERM_DAYS = 14;
-    public static final int GRACE_DAYS = 7;
-    public static final int LTV_PCT = 70;
-    public static final long MIN_CASH = 10;
-    public static final long MAX_CASH = 500;
-    public static final int MAX_ACTIVE = 3;
+    /** 상환 안내 메일: 빌린 지 이만큼 지나면 첫 안내 (D7 · 14일 기한의 절반). */
+    public static final int REMIND_AFTER_DAYS = 7;
+    /** 상환 안내 메일: 기한 이만큼 전에 두 번째 안내 (D12). 기한이 지나면 연체 안내 한 번 (압류 전). */
+    public static final int REMIND_BEFORE_DUE_DAYS = 2;
 
     private LoanRules() {}
 
-    /** 이 집을 담보로 더 빌릴 수 있는 원금 한도 (이미 걸린 남은 원금 제외). */
-    public static long headroom(long housePrice, long outstanding) {
-        return Math.max(0, housePrice * LTV_PCT / 100 - outstanding);
+    /** 이 집을 담보로 더 빌릴 수 있는 원금 한도 (집값의 ltvPct% 에서 이미 걸린 남은 원금 제외). */
+    public static long headroom(long housePrice, long outstanding, int ltvPct) {
+        return Math.max(0, housePrice * ltvPct / 100 - outstanding);
+    }
+
+    /** 현금 대출 한 번에 빌릴 수 있는 금액 = min(1회 최대, 이 집 남은 한도). */
+    public static long cashLimit(long housePrice, long outstanding, int ltvPct, long maxCash) {
+        return Math.min(maxCash, headroom(housePrice, outstanding, ltvPct));
     }
 
     /** 남은 원금에 붙는 하루 이자 (1냥 아래 올림, 원금 0 이면 0). */

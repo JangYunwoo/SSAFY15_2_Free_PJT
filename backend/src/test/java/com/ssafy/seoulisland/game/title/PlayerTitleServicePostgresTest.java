@@ -50,7 +50,7 @@ class PlayerTitleServicePostgresTest {
 
     void grant(String game, int amount) {
         new TransactionTemplate(manager).execute(s -> xp.grant(new Award("TEST", UUID.randomUUID().toString(), me, game, Outcome.COMPLETE, amount,
-                null, 100, 60.0)));
+                null, 100, null)));
     }
 
     int count() {

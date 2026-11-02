@@ -72,7 +72,7 @@
   ]},
   {"id": "factory.meta.quest.1", "topic": "meta.quest", "replies": [
     {"text": "할 일? 내 할 일은 오늘 로봇 쉰 대다.", "emotion": "neutral"},
-    {"text": "심부름 같은 거면 명동 안내원한테 물어봐라.", "emotion": "neutral"}
+    {"text": "심부름 같은 거면 광장 안내소 안내원한테 물어봐라.", "emotion": "neutral"}
   ]},
   {"id": "factory.meta.code.1", "topic": "meta.code", "replies": [
     {"text": "암호 같은 거냐? 난 부품 번호만 안다.", "emotion": "neutral"},

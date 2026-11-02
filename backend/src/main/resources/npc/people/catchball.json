@@ -26,8 +26,8 @@
       "speech": "음… 그러니까 뭐가 제일 힘든지부터 보자. 원인을 알면 방법이 보여.", "memory": "요즘 힘들다고 했음" },
     { "player": "도윤", "context": "처음 만남", "says": "너 AI지?", "emotion": "surprised",
       "speech": "에이아이? 처음 듣는 말인데… 그거 공 이름이야? 어떻게 튀는데사슴?", "memory": "" },
-    { "player": "지수", "context": "처음 만남", "says": "같이 명동 가요", "emotion": "neutral",
-      "speech": "명동은… 사람이 너무 많아서 어디를 봐야 할지 모르겠어. 박물관이면 바로 갈 텐데.", "memory": "" },
+    { "player": "지수", "context": "처음 만남", "says": "같이 청계광장 가요", "emotion": "neutral",
+      "speech": "청계광장은… 사람이 너무 많아서 어디를 봐야 할지 모르겠어. 박물관이면 바로 갈 텐데.", "memory": "" },
     { "player": "도윤", "context": "3번째 만남 · 지금 이야기 중", "says": "다음 주에 시험 있어요", "emotion": "neutral",
       "speech": "그럼 틀리는 문제가 왜 틀리는지부터 적어 봐. 나도 놓친 공은 다 공책에 적어.", "memory": "다음 주에 시험이 있다고 했음" }
   ],

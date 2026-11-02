@@ -1,5 +1,7 @@
 package com.ssafy.seoulisland.generation.job;
 
+import com.ssafy.seoulisland.admin.ops.FeatureSwitch;
+import com.ssafy.seoulisland.admin.ops.FeatureSwitches;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -119,6 +121,13 @@ public class GenerationJobService {
     private final GenerationChargeRepository charges;
     private final BusinessOperationRepository operations;
     private final VehicleGradeLimits gradeLimits;
+    /** 운영 기능 스위치. 없으면(직접 만든 테스트) 늘 켜짐 */
+    private FeatureSwitches switches;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void switches(FeatureSwitches switches) {
+        this.switches = switches;
+    }
 
     public GenerationJobService(GenerationJobRepository jobs, GenerationJobInputRepository jobInputs,
             UploadedFileRepository files, VehicleTemplateRepository templates,
@@ -179,6 +188,10 @@ public class GenerationJobService {
             }
         }
 
+        // 운영 기능 스위치 (9번 2-d): 꺼지면 새 접수만 503 FEATURE_DISABLED. 같은 키 재전송(위)은 처음 응답 그대로
+        if (switches != null) {
+            switches.require(FeatureSwitch.GENERATION_SUBMIT);
+        }
         List<UploadedFile> sources = loadOwnedCleanFiles(playerId, inputs);
 
         enforceActiveJobLimit(playerId);
@@ -240,12 +253,14 @@ public class GenerationJobService {
     @Transactional(readOnly = true)
     public Optional<JobDetailResponse> recoverable(UUID playerId) {
         Optional<GenerationJob> active = jobs
-                .findFirstByRequesterPlayerIdAndStatusInOrderByCreatedAtDesc(playerId, activeStatuses());
+                .findFirstByRequesterPlayerIdAndJobTypeAndStatusInOrderByCreatedAtDesc(
+                        playerId, MVP3_JOB_TYPE, activeStatuses());
         if (active.isPresent()) {
             return active.map(this::detail);
         }
         Instant now = Instant.now();
-        return jobs.findFirstByRequesterPlayerIdAndFinishedAtIsNotNullOrderByFinishedAtDescIdDesc(playerId)
+        return jobs.findFirstByRequesterPlayerIdAndJobTypeAndFinishedAtIsNotNullOrderByFinishedAtDescIdDesc(
+                        playerId, MVP3_JOB_TYPE)
                 .filter(job -> isRecoverableResult(job, now))
                 .map(this::detail);
     }
@@ -479,7 +494,7 @@ public class GenerationJobService {
      * 그 위반을 {@link #saveJob}·{@link #flushJob} 이 같은 429 로 바꿔 준다.
      */
     private void enforceActiveJobLimit(UUID playerId) {
-        long active = jobs.countByRequesterPlayerIdAndStatusIn(playerId, activeStatuses());
+        long active = jobs.countByRequesterPlayerIdAndJobTypeAndStatusIn(playerId, MVP3_JOB_TYPE, activeStatuses());
         if (active >= generation.maxActiveJobsPerPlayer()) {
             throw ApiV1Exception.detailed(ErrorCode.GENERATION_LIMIT_EXCEEDED,
                     "진행 중인 생성 작업이 끝난 뒤에 다시 요청해 주세요.",
@@ -490,7 +505,7 @@ public class GenerationJobService {
 
     private void enforceDailyLimit(UUID playerId) {
         Instant since = Instant.now().minus(1, ChronoUnit.DAYS);
-        long today = jobs.countByRequesterPlayerIdAndCreatedAtAfter(playerId, since);
+        long today = jobs.countByRequesterPlayerIdAndJobTypeAndCreatedAtAfter(playerId, MVP3_JOB_TYPE, since);
         if (today >= generation.dailyJobLimit()) {
             throw ApiV1Exception.detailed(ErrorCode.GENERATION_LIMIT_EXCEEDED,
                     "하루에 만들 수 있는 횟수를 모두 썼습니다.",
@@ -508,7 +523,7 @@ public class GenerationJobService {
      * 목적이 "무한정 쌓이지 않게"라서 그 정도 오차는 받아들인다.
      */
     private void enforceQueueCapacity() {
-        long queued = jobs.countByStatus(JobStatus.QUEUED);
+        long queued = jobs.countQueuedForGpu();
         if (queued >= generation.maxQueueDepth()) {
             throw ApiV1Exception.detailed(ErrorCode.GENERATION_QUEUE_FULL,
                     ErrorCode.GENERATION_QUEUE_FULL.defaultMessage(),
@@ -566,6 +581,8 @@ public class GenerationJobService {
     private GenerationJob requireOwnJobForUpdate(UUID playerId, UUID jobId) {
         return jobs.findByIdForUpdate(jobId)
                 .filter(found -> found.getRequesterPlayer().getId().equals(playerId))
+                // 운영자 미리 만들기(물고기 등)는 사용자 차고 API 로 건드리지 않는다
+                .filter(found -> found.getJobType() == MVP3_JOB_TYPE)
                 .orElseThrow(ApiV1Exception::notFound);
     }
 

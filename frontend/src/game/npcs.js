@@ -23,7 +23,7 @@ export const HOSTS = {
   feed: { name: '사육사 누리', tag: '#5E9E4E', look: npcLook({ shirt: '#9ed39a', pants: '#8a6b45', hair: '#3b2416', skin: '#f6cba6' }), lines: ['어린이대공원 먹이 판매대예요!\n동물 친구들이 배고프대요.', '코끼리는 바나나, 펭귄은 물고기, 기린은 풀, 사자는 고기!\n원숭이가 먹이를 훔쳐 가면 쫓아 주세요.'] },
   kart: { name: '부릉', tag: '#C9403F', look: L('dog', '#f0d2a8', '#e94b4b', { accent: '#9a6a43' }), lines: ['도봉운전면허시험장 레이싱 센터에 온 걸 환영한다멍! 카트부터 F1까지 달려 보라멍.', '실버 아케이드에선 아이템 상자를 먹어 봐라멍. 랭크전엔 아이템이 없다멍!'] },
   karaoke: { name: '레미', tag: '#9B5DE5', look: L('cat', '#ffffff', '#c3a6ff', { accent: '#ffd6e0' }), lines: ['홍대 코인노래방에 왔다냥! 한 곡 뽑고 가라냥~', '내려오는 노트에 맞춰 D F J K를 누르면 노래가 된다냥.'] },
-  guide: { name: '안내원 별이', tag: '#E8A33B', look: npcLook({ shirt: '#ffd166', pants: '#4a6fa5', hair: '#6b4226', skin: '#ffdcbf' }), lines: ['명동 관광안내소예요! 오늘따라 길 묻는 여행자가 많네요.', '여행자가 찾는 곳이 명동에서 어느 쪽인지 알려 주세요.\n모르겠으면 M으로 지도를 볼 수 있어요.'] },
+  guide: { name: '안내원 별이', tag: '#E8A33B', look: npcLook({ shirt: '#ffd166', pants: '#4a6fa5', hair: '#6b4226', skin: '#ffdcbf' }), lines: ['광장 안내소예요! 오늘따라 길 묻는 여행자가 많네요.', '여행자가 찾는 곳이 안내소에서 어느 쪽인지 알려 주세요.\n모르겠으면 M으로 지도를 볼 수 있어요.'] },
   parade: { name: '삼바', tag: '#2FA88A', look: L('squirrel', '#e8a868', '#3fd0b0', { accent: '#fff0d8' }), lines: ['이태원 지구촌 축제 퍼레이드에 어서 와요!', '대장이 보여 주는 동작을 잘 외웠다가 내 차례에 똑같이!'] },
   flight: { name: '기장 하늘', tag: '#2F6FD8', look: npcLook({ shirt: '#ffffff', pants: '#2f3f6a', hair: '#3b2416', skin: '#f6cba6' }), lines: ['DS1017편 기장입니다. 김포에서 제주까지 함께 날아 볼까요?', '새 떼랑 먹구름을 피해서 무사히 도착하면\n"즐거운 여행되세요!"'] },
   fashion: { name: '찰칵', tag: '#E86A8E', look: L('cat', '#3b3b44', '#ff8fa3', { accent: '#ffffff' }), lines: ['성수동 카페거리 스트리트 스냅 촬영 중이다냥!', '위에 나온 옷차림을 한 사람을 찾아서 찰칵! 해 달라냥.'] },
@@ -94,7 +94,7 @@ export function buildVillagers(world) {
       for (const rad of [1.7, 2.2, 2.7, 1.3, 3.2]) {
         for (let i = 0; i < 12 && !spot; i++) {
           const a = (i / 12) * Math.PI * 2 + 0.3, x = it.x + Math.cos(a) * rad, z = it.z + Math.sin(a) * rad;
-          if (!world.canWalk(x, z, 0.55)) continue;
+          if (!(world.canWalkUnder ? world.canWalkUnder(x, z, 0.55) : world.canWalk(x, z, 0.55))) continue;
           if (it.ret && Math.hypot(x - it.ret[0], z - it.ret[1]) < 1.1) continue;
           if (!roadOk(x, z, edge)) continue;
           spot = [x, z];

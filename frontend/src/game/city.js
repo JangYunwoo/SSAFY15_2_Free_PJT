@@ -25,6 +25,8 @@ export function lmat(color, extra) {
 // ---------- 지오메트리 합치기 (정점색) ----------
 const _c = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Matrix3();
 const geoCache = {};
+// 땅에 깐 얇고 넓은 판 (Merger.box 가 윗면을 잘게 나눔): 두께 FLAT_H 이하 · 한 변이 FLAT_SPLIT 칸 넘음 · 밑면이 땅에서 FLAT_GROUND 안
+export const FLAT_H = 0.2, FLAT_SPLIT = 1, FLAT_GROUND = 0.3;
 const niCache = new WeakMap();
 const nonIndexed = (g) => { if (!g.index) return g; let n = niCache.get(g); if (!n) { n = g.toNonIndexed(); niCache.set(g, n); } return n; };
 export class Merger {
@@ -46,9 +48,7 @@ export class Merger {
   }
   // 창문 유리: 밤에 불이 켜지고(정점 lit=1) 십자 창살 · 창턱이 붙음
   pane(w, h, d, color, x = 0, y = 0, z = 0, ry = 0) {
-    this.litNow = 1;
-    this.box(w, h, d, color, x, y, z, ry, 0, 0, true);
-    this.litNow = 0;
+    this.glow(w, h, d, color, x, y, z, ry);
     const thinZ = d <= w, frame = '#fffaf0';
     if (thinZ) {
       this.box(0.045, h, d + 0.03, frame, x, y, z, ry, 0, 0, true);
@@ -61,10 +61,27 @@ export class Merger {
     }
     return this;
   }
+  // 밤에 불 켜지는 창 판 (창틀 없음 · 빌딩 유리 커튼월 창 줄): 정점 lit = 1 + 창마다 정한 난수 → 셰이더가 창 하나를 통째로 켜고 끔
+  //  (예전엔 셰이더가 월드 좌표 격자 칸마다 켜짐을 정해서 칸 경계에 걸친 창이 중간에 잘려 보였음)
+  glow(w, h, d, color, x = 0, y = 0, z = 0, ry = 0) {
+    this.litNow = 1 + litSeed(x, y, z, this.pos.length);
+    this.box(w, h, d, color, x, y, z, ry, 0, 0, true);
+    this.litNow = 0;
+    return this;
+  }
   box(w, h, d, color, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, plain = false) {
     // 얇고 창문 크기인 하늘색 판은 창문으로 봄 (랜드마크마다 따로 고치지 않아도 창살·창턱·밤 불빛이 붙게)
     if (!plain && !rx && !rz && isWindowPane(w, h, d, color)) return this.pane(w, h, d, color, x, y, z, ry);
     _e.set(rx, ry, rz); _q.setFromEuler(_e);
+    // 땅에 깐 얇고 넓은 판(광장 바닥 · 데크): 윗면을 1칸 격자로 잘게 나눔
+    //  휘는 지평선(toon.js: 꼭짓점마다 y -= 깊이² · uCurve)은 꼭짓점 사이를 곧게 이어서, 모서리 넷뿐인 큰 판은 가운데가 처져
+    //  1칸 격자로 휘는 땅 밑으로 들어감 → 시점을 낮추면 판 위로 땅이 비쳐 보였음 (처짐 ≈ uCurve · (판 깊이 / 2)²)
+    if (!rx && !rz && Math.abs(h) <= FLAT_H && Math.max(Math.abs(w), Math.abs(d)) > FLAT_SPLIT && y - Math.abs(h) / 2 < FLAT_GROUND) {
+      const sx = Math.max(1, Math.ceil(Math.abs(w) / FLAT_SPLIT)), sz = Math.max(1, Math.ceil(Math.abs(d) / FLAT_SPLIT)), key = `flat${sx}_${sz}`;
+      geoCache[key] ||= new THREE.BoxGeometry(1, 1, 1, sx, 1, sz).toNonIndexed();
+      _m.compose(_v.set(x, y, z), _q, _s.set(w, h, d));
+      return this.add(geoCache[key], color, _m);
+    }
     if (this.round) {
       _m.compose(_v.set(x, y, z), _q, _s.set(1, 1, 1));
       return this.add(rbox(Math.abs(w), Math.abs(h), Math.abs(d)), color, _m);
@@ -124,6 +141,8 @@ export class Merger {
   build(material) { return new THREE.Mesh(this.geometry(), material || vcMat()); }
   get empty() { return this.pos.length === 0; }
 }
+// 창 하나의 켜짐 난수 0 ~ 0.999 (자리 + 지금까지 쌓인 정점 수 → 같은 모양 건물이 여러 채여도 다르게 · 매번 같은 결과)
+const litSeed = (x, y, z, n) => { const v = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + n * 0.1731) * 43758.5453; return Math.min(0.999, v - Math.floor(v)); };
 // 창문 판 판별: 하늘색(색상 0.5~0.62 · 밝고 · 채도 있음) + 한 변이 아주 얇고 + 창문만 한 크기
 const _wc = new THREE.Color(), _hsl = {};
 function isWindowPane(w, h, d, color) {
@@ -135,7 +154,7 @@ function isWindowPane(w, h, d, color) {
 }
 
 // 정점색 재질 (건물 · 나무 · 소품): 정점 lit=1 인 창문은 밤에 따뜻하게 불이 켜짐
-//  창마다 켜짐/꺼짐을 자리로 정해서 모든 창이 한꺼번에 켜지지 않게
+//  밤엔 모든 창이 켜짐 · 창마다 전등 색(따뜻한 전등 / 흰 형광등)은 Merger.glow 가 창 하나에 정한 정점 lit 난수로 (창이 중간에 잘리지 않게)
 let VC = null;
 export function vcMat() {
   if (VC) return VC;
@@ -150,9 +169,9 @@ export function vcMat() {
       .replace('#include <common>', '#include <common>\nvarying float vLit;')
       .replace(/#include <fog_fragment>(?![\s\S]*#include <fog_fragment>)/, `
         if (vLit > 0.5 && uLampOn > 0.001) {
-          vec3 cell = floor(vStW * vec3(1.1, 1.4, 1.1));
-          float on = step(0.28, fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453));
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.83, 0.52), on * uLampOn);
+          float h = fract(vLit); // 창마다 정한 난수 (Merger.glow) — 창 하나가 통째로 같은 색
+          vec3 lampC = mix(vec3(1.0, 0.83, 0.52), vec3(0.93, 0.96, 1.0), step(0.78, h)); // 밤엔 모든 창이 켜짐 · 대부분 따뜻한 전등 · 가끔 흰 형광등
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, lampC, uLampOn);
         }
         #include <fog_fragment>`);
   };
@@ -174,7 +193,7 @@ export function vcMatFor(o) {
 }
 
 // ---------- 나무 (잎이 겹겹이 쌓인 둥근 나무, 인스턴싱) ----------
-//  round: 초록 잎 나무 · maple: 벚꽃 나무 · ginkgo: 노란 은행나무 · poplar: 위로 길쭉한 미루나무 (광나루 강가 줄나무) · pine: 길쭉한 잎 다발이 치마처럼 처진 층이 겹겹이 쌓인 침엽수 (동숲 삼나무 느낌)
+//  round: 초록 잎 나무 · maple: 벚꽃 나무 · ginkgo: 노란 은행나무 · autumn: 주황 단풍나무 (둥근 나무 모양 · 남산 카페) · poplar: 위로 길쭉한 미루나무 (광나루 강가 줄나무) · pine: 길쭉한 잎 다발이 치마처럼 처진 층이 겹겹이 쌓인 침엽수 (동숲 삼나무 느낌)
 //  잎 덩어리: 둥근 덩어리 몇 개(속은 짙은 색) 표면에 납작한 잎을 비늘처럼 겹쳐 붙임
 //   잎 꼭지는 덩어리 속에 묻히고 끝은 아래로 처지며 살짝 들려서 위 잎이 아래 잎을 덮음
 //   잎마다 색을 조금씩 다르게, 꼭지 쪽은 어둡고 끝은 밝게 → 한 장 한 장 보이는 잎
@@ -183,7 +202,9 @@ const TREE_COLS = {
   maple: { core: '#e48aa6', leaf: ['#ffb2c6', '#ffc4d3', '#f69ab5'], top: '#ffe0e8' },
   ginkgo: { core: '#d49616', leaf: ['#f3bd28', '#ffcd3c', '#e6a91b'], top: '#ffe07a' },
   poplar: { core: '#2c6b35', leaf: ['#3a8a44', '#45984d', '#52a657'], top: '#6dbb63' },
+  autumn: { core: '#b8451f', leaf: ['#ec7a2c', '#f58f36', '#de6424'], top: '#ffb35c' },
 };
+const PALM = { leaf: ['#3f9a4a', '#48a552', '#3a9044'], leafDk: '#2a6e35', leafLt: '#7cc96a', rib: '#6f8f3a', bark: '#e8c48e', ring: '#d6a970', nut: '#8fbf4a', nutLt: '#a9cf5c' };
 const PINE = { core: '#2c5634', leaf: ['#4e8a4b', '#5a9853', '#457f44'], edge: '#78ab63', top: '#6aa25c' };
 const TRUNK = '#b0835a';
 // 잎 모양 (꼭지 (0, 0) → 끝 (0, -1), 폭 ±0.5) · lod: 멀리서 보는 나무용으로 꼭짓점을 줄인 모양
@@ -259,6 +280,52 @@ function leafKit(seed, shapeKey, lod = false) {
   return { parts, r, V, tint, flat, leaf, crown, done: () => mergeGeometries(parts) };
 }
 
+// 야자수 (강원 아일랜드 모래섬 · 동글동글 귀엽게 · 열매 없음): 밑이 통통하게 부푼 짧은 줄기 (둥근 마디가 쌓인 듯 · 위로 살짝 휨)
+//  + 꼭대기 둥근 잎눈 + 사방으로 부드럽게 늘어진 넓은 잎 8장 (끝이 둥근 큰 잎 · 가장자리 홈은 얕게 · 잎줄기 쪽 짙고 끝 밝게)
+function palmTree(K, lod) {
+  const { r, V, flat } = K, H = 3.6, LEAN = 0.35, ball = new THREE.SphereGeometry(1, 10, 8);
+  const at = (u) => new V(LEAN * u * u, H * u, 0);
+  // 줄기: 밑이 통통하게 부푼 매끈한 한 덩어리 (선반 모양 + 위로 갈수록 휨) · 은은한 마디 띠 (밝고 어두운 줄 · 마디마다 살짝 볼록)
+  const N = lod ? 5 : 8, prof = [];
+  for (let i = 0; i <= 24; i++) {
+    const u = i / 24, ring = 1 + 0.06 * Math.max(0, Math.sin(u * N * Math.PI * 2 - 0.6));
+    prof.push(new THREE.Vector2((0.2 + 0.2 * Math.pow(1 - u, 2.2)) * ring * (i === 0 ? 0.9 : 1), H * u));
+  }
+  prof.push(new THREE.Vector2(0, H));
+  const trunk = new THREE.LatheGeometry(prof, lod ? 8 : 14), tp = trunk.attributes.position, bark = soft(PALM.bark), ringC = soft(PALM.ring);
+  for (let i = 0; i < tp.count; i++) { const u = tp.getY(i) / H; tp.setX(i, tp.getX(i) + LEAN * u * u); }
+  K.tint(trunk, (c, x, y) => { const u = y / H, band = 0.5 + 0.5 * Math.sin(u * N * Math.PI * 2 - 0.6); c.copy(bark).lerp(ringC, band * 0.55).multiplyScalar(0.92 + 0.1 * u); });
+  const top = at(1);
+  flat(ball, PALM.rib, new THREE.Matrix4().compose(top.clone().add(new V(0, 0.08, 0)), new THREE.Quaternion(), new V(0.3, 0.26, 0.3)));
+  const FRONDS = lod ? 7 : 8, STEPS = lod ? 7 : 12;
+  for (let f = 0; f < FRONDS; f++) {
+    const az = (f / FRONDS) * Math.PI * 2 + (r() - 0.5) * 0.2, rise = 0.55 + (f % 2) * 0.15, L = 2.2 + r() * 0.25, Wd = 1.0 + r() * 0.1;
+    const out = new V(Math.cos(az), 0, Math.sin(az)), side = new V(-Math.sin(az), 0, Math.cos(az));
+    const rib = (s) => top.clone().addScaledVector(out, L * s).add(new V(0, L * (rise * s - 1.0 * s * s), 0));
+    const pos = [], col = [], c = new THREE.Color(), dark = soft(PALM.leafDk), mid = soft(PALM.leaf[f % 3]), lite = soft(PALM.leafLt);
+    const push = (p, k) => { pos.push(p.x, p.y, p.z); c.copy(dark).lerp(mid, Math.min(1, k * 1.5)).lerp(lite, Math.max(0, k * 1.5 - 0.9) * 0.9); col.push(c.r, c.g, c.b); };
+    const w = (s) => Wd * Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.min(1, s * 1.02)))) * (0.9 + 0.1 * (1 - s)); // 끝이 둥근 큰 잎
+    for (let k = 0; k < STEPS; k++) {
+      const s0 = k / STEPS, s1 = (k + 1) / STEPS;
+      for (const sg of [-1, 1]) {
+        const p0 = rib(s0), p1 = rib(s1), droop = (ww) => new V(0, -0.22 * ww, 0);
+        const e0 = rib(s0 + 0.3 / STEPS).addScaledVector(side, sg * w(s0)).add(droop(w(s0)));
+        const e1 = rib(s1).addScaledVector(side, sg * w(s1) * 0.82).add(droop(w(s1) * 0.82)); // 얕은 홈
+        const tri = sg > 0 ? [[p0, 0], [p1, 0], [e0, 1]] : [[p0, 0], [e0, 1], [p1, 0]];
+        const tri2 = sg > 0 ? [[p1, 0], [e1, 0.9], [e0, 1]] : [[p1, 0], [e0, 1], [e1, 0.9]];
+        for (const [pp, kk] of [...tri, ...tri2]) push(pp, kk);
+      }
+    }
+    for (const flip of [false, true]) { // 앞뒤 두 장 (양면)
+      const g = new THREE.BufferGeometry(), P = pos.slice(), C = col.slice();
+      if (flip) for (let i = 0; i < P.length; i += 9) for (let j = 0; j < 3; j++) { [P[i + 3 + j], P[i + 6 + j]] = [P[i + 6 + j], P[i + 3 + j]]; [C[i + 3 + j], C[i + 6 + j]] = [C[i + 6 + j], C[i + 3 + j]]; }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+      g.setIndex([...Array(P.length / 3).keys()]); g.computeVertexNormals(); K.parts.push(g);
+    }
+  }
+  return K.done();
+}
+
 // lod: 멀리 있는 나무 구역용 (world.update 가 거리로 바꿔 끼움) · 잎을 크고 적게, 줄기 · 고깔은 성기게, 뿌리 혹은 뺌
 const TREE_LOD_LEAF = 1.45; // 먼 나무 잎 크기 배율 (잎 수는 이 제곱만큼 줄어듦)
 const treeCache = {};
@@ -267,6 +334,7 @@ export function treeGeometry(kind, lod = false) {
   if (treeCache[key]) return treeCache[key];
   const K = leafKit(kind.length * 97 + 13, kind === 'maple' ? 'blossom' : kind === 'pine' ? 'needle' : 'leaf', lod);
   const { r, V, tint, flat, leaf } = K, ls = lod ? TREE_LOD_LEAF : 1;
+  if (kind === 'palm') return (treeCache[key] = palmTree(K, lod));
   // 줄기: 아래가 넓게 퍼진 원기둥 + 바닥에 뿌리 혹 4개 (침엽수는 굵고 길게 · 잎 층 아래로 줄기가 드러남)
   const pine = kind === 'pine', tw = pine ? 1.35 : 1, trunkH = pine ? 2.6 : 1.75;
   const trunk = new THREE.LatheGeometry([[0, 0], [0.38, 0], [0.3, 0.08], [0.24, 0.26], [0.2, 0.6], [0.19, trunkH * 0.7], [0.21, trunkH * 0.92], [0, trunkH]].map(([x, y]) => new THREE.Vector2(x * tw, y)), lod ? 6 : 10);
@@ -333,7 +401,7 @@ export function leafBushGeometry(seed, lod = false) {
 }
 
 export function buildTrees(world, map, list) {
-  const kinds = ['round', 'maple', 'ginkgo', 'pine', 'poplar'];
+  const kinds = ['round', 'maple', 'ginkgo', 'autumn', 'pine', 'poplar', 'palm'];
   const dummy = new THREE.Object3D(), tint = new THREE.Color();
   const shadowGeo = new THREE.CircleGeometry(1, 16); shadowGeo.rotateX(-Math.PI / 2);
   const shadow = new THREE.InstancedMesh(shadowGeo, blobShadow(new THREE.Group()).material, list.length);
@@ -394,7 +462,18 @@ const BRIDGE_STYLES = {
 };
 export const bridgeStyle = (name) => BRIDGE_STYLES[name] || BRIDGE_STYLES.default;
 export function buildBridges(world, map) {
-  const deco = new Merger(), small = new Merger({ round: false });
+  const bridgeDecos = new Map(), small = new Merger({ round: false });
+  const decoFor = (name) => {
+    if (!bridgeDecos.has(name)) bridgeDecos.set(name, new Merger());
+    return bridgeDecos.get(name);
+  };
+  world.bridgeMeshes = [];
+  const addBridgeMesh = (mesh, name, part) => {
+    mesh.userData.bridgeName = name;
+    mesh.userData.bridgePart = part;
+    world.bridgeMeshes.push(mesh);
+    world.scene.add(mesh);
+  };
   const isB = (tx, tz, kind) => tx >= 0 && tz >= 0 && tx < NX && tz < NZ && map.tile[tz * NX + tx] === T.BRIDGE && map.bkind[tz * NX + tx] === kind;
   // 상판 구간·높이는 bridgePiers.js (모든 줄이 같은 곡률·단차 · 더 길게 뻗은 줄의 끝 칸은 땅 높이 진입로)
   const { decks, heightAt } = bridgeDeckSpans(map);
@@ -429,6 +508,7 @@ export function buildBridges(world, map) {
   const pierRows = new Map(); // 다리 이름 → 교각 줄 자리 s (위 구조물이 교각 사이마다)
   for (const row of bridgePierRows(map, decks)) {
     pierRows.set(row.name, row.rows);
+    const deco = decoFor(row.name);
     const st = bridgeStyle(row.name);
     for (const s of row.rows) {
       const top = deckHeight(row.s0, row.s1, s) - 0.34 - (st.extra === 'truss' ? 1.0 : 0), bot = -1.2, [cx, cz] = deckPoint(row, s), ry = Math.atan2(row.ux, row.uz);
@@ -443,6 +523,7 @@ export function buildBridges(world, map) {
   }
   // 한강공원 고가 진입로 기둥: 강둑 너머 땅 위 상판 밑에 4.5칸마다 (비탈 낮은 곳은 빼고) · 걷는 사람은 지나가는 장식 충돌체 (나무·소품만 비킴)
   for (const d of elevated) {
+    const deco = decoFor(d.name);
     const st = bridgeStyle(d.name), ry = Math.atan2(d.ux, d.uz);
     for (const [from, to, dir] of [[d.s0 - 2, d.h0 + 3.5, -1], [d.s1 + 2, d.h1 - 3.5, 1]]) {
       for (let s = from; dir < 0 ? s > to : s < to; s += dir * 4.5) {
@@ -577,10 +658,11 @@ export function buildBridges(world, map) {
   }
   // 한강 다리 곡면: 다리마다 단면(상판 돌판 · 옆면 벽돌 · 바닥 · 양쪽 벽돌 난간 + 갓돌)을 z 를 따라 쓸어 한 덩어리로
   //  높이는 걷는 높이(groundY)와 같은 식 → 모든 줄이 같은 곡률·단차
-  const pos = [], col = [], c0 = new THREE.Color(), c1 = new THREE.Color();
-  const tri = (a, b, cc, color) => { for (const v of [a, b, cc]) { pos.push(v[0], v[1], v[2]); col.push(color.r, color.g, color.b); } };
-  const quad = (a, b, cc, d, color) => { tri(a, b, cc, color); tri(a, cc, d, color); tri(a, cc, b, color); tri(a, d, cc, color); }; // 양면
+  const c0 = new THREE.Color(), c1 = new THREE.Color();
   for (const d of decks) {
+    const deco = decoFor(d.name), pos = [], col = [];
+    const tri = (a, b, cc, color) => { for (const v of [a, b, cc]) { pos.push(v[0], v[1], v[2]); col.push(color.r, color.g, color.b); } };
+    const quad = (a, b, cc, e, color) => { tri(a, b, cc, color); tri(a, cc, e, color); tri(a, cc, b, color); tri(a, e, cc, color); }; // 양면
     const st = bridgeStyle(d.name);
     // 다리 틀 (bridgePiers.js): a = 옆(−hw 서쪽 ~ +hw) · s = 길이 방향(북 → 남) · W(a, 높이, s) → 세계 좌표 · ry = 상자를 다리 방향으로 돌리는 각
     const W = (a, h, s) => [d.cx + d.vx * a + d.ux * s, h, d.cz + d.vz * a + d.uz * s], ry = Math.atan2(d.ux, d.uz);
@@ -692,15 +774,27 @@ export function buildBridges(world, map) {
       quad(Wp(ring[0], top), Wp(ring[1], top), Wp(ring[2], top), Wp(ring[3], top), c1);
       for (let i = 0; i < 4; i++) { const u = ring[i], v = ring[(i + 1) % 4]; quad(Wp(u, top), Wp(v, top), Wp(v, bot), Wp(u, bot), c1); }
     }
+    if (pos.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.computeVertexNormals();
+      const deck = new THREE.Mesh(g, vcMat());
+      // 한강대교처럼 큰 상판은 그림자 맵에서 수만 삼각형을 매 프레임 다시 그리게 된다.
+      // 상판은 얇고 수면 위라 자체 그림자 이득이 작다. 그림자는 받되 투영 패스에서는 뺀다.
+      deck.userData.shadowSet = true;
+      deck.receiveShadow = true;
+      addBridgeMesh(deck, d.name, 'deck');
+    }
   }
-  if (pos.length) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.computeVertexNormals();
-    world.scene.add(new THREE.Mesh(g, vcMat()));
+  for (const [name, M] of bridgeDecos) if (!M.empty) {
+    const mesh = M.build();
+    // 난간·가로등·트러스는 정점 수가 많아 그림자 맵 재렌더 비용이 크다. 본 화면에서는 그림자를 받되 자체 그림자는 생략한다.
+    mesh.userData.shadowSet = true;
+    mesh.receiveShadow = true;
+    addBridgeMesh(mesh, name, 'detail');
   }
-  for (const M of [deco, small]) if (!M.empty) world.scene.add(M.build());
+  if (!small.empty) world.scene.add(small.build());
   void rng;
 }
 

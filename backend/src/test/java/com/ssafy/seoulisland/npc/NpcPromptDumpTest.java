@@ -51,8 +51,9 @@ class NpcPromptDumpTest {
         for (NpcEvalTest.Case c : cases) {
             NpcChatServiceTest.FakeMemory memory = new NpcChatServiceTest.FakeMemory();
             PlayerPrincipal me = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "지민");
-            NpcChatServiceTest.service(recording, true, 1000, new NpcChatServiceTest.FakeStage(), memory)
-                    .chat(me, c.npc(), new ChatRequest(c.says(), c.history(), "12:00"));
+            NpcChatService service = NpcChatServiceTest.service(recording, true, 1000, new NpcChatServiceTest.FakeStage(), memory);
+            NpcChatServiceTest.seed(service, me.playerId(), c.npc(), c.history());
+            service.chat(me, c.npc(), new ChatRequest(c.says(), c.history(), "12:00"));
         }
         Path file = Path.of("build/npc-load/prompts.json");
         Files.createDirectories(file.getParent());

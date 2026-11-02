@@ -53,6 +53,18 @@ class CoopServiceTest {
         return id;
     }
 
+    @Test void 협동_입장은_같은_방에_모이고_기존_근무와_섞이지_않는다(){
+        UUID a=at(0,0),b=at(0,0),c=at(0,0);
+        var first=coop.joinTeam(a,"a","s");var second=coop.joinTeam(b,"b","s");
+        assertThat(first).containsEntry("team",true).containsEntry("minPlayers",2);
+        assertThat(first.get("sessionId")).isEqualTo(second.get("sessionId"));
+        assertThatThrownBy(()->coop.join(c,"c","s",1)).extracting("code").isEqualTo("SESSION_MODE_MISMATCH");
+        assertThatThrownBy(()->coop.joinTeam(at(50,0),"멀리","s")).extracting("code").isEqualTo("NOT_AT_SITE");
+        coop.leave(a);coop.leave(b);var legacy=coop.join(c,"c","s",1);
+        assertThat(legacy).containsEntry("team",false).containsEntry("shiftMinutes",1);
+        assertThatThrownBy(()->coop.joinTeam(a,"a","s")).extracting("code").isEqualTo("SESSION_MODE_MISMATCH");
+    }
+
     @Test
     void 모르는_현장과_현장_밖_참가는_거부한다() {
         UUID a = at(0, 0);
@@ -141,6 +153,42 @@ class CoopServiceTest {
         verify(sites, times(2)).apply(eq(s.id), eq("s"), eq(1));
         verify(island, never()).announce(argThat(m -> "coop.site".equals(m.get("t"))));
         verify(island, org.mockito.Mockito.atLeastOnce()).announce(argThat(m -> "coop.build".equals(m.get("t"))));
+    }
+
+    @Test
+    void 게임_tick_스레드에서_끝난_판의_정산은_tick_밖_스레드에서_DB를_쓴다() throws Exception {
+        // 1번 추가할 일 3: TickDbGuard event=tick_db_access 회귀 — 정산(DB)이 game-tick-* 에서 돌면 안 된다
+        try (var writes = com.ssafy.seoulisland.ops.OffTickWriter.single("coop-test")) {
+            coop.offTickWrites(writes);
+            UUID a = at(0, 0), b = at(0, 0);
+            coop.join(a, "a", "s");
+            coop.join(b, "b", "s");
+            coop.ready(a, true);
+            coop.ready(b, true);
+            long t = CoopService.now();
+            coop.tick(t + 3_100);
+            CoopSession s = session();
+            for (int i = 0; i < 2; i++) {
+                Map<String, Object> m = CoopSessionTest.materials(s, t).get(0);
+                s.move(b, ((Number) m.get("x")).doubleValue(), ((Number) m.get("z")).doubleValue());
+                s.pick(b, (Integer) m.get("id"), t + 3_100);
+                CoopSessionTest.deliverAt(s, b, 0, t);
+            }
+            s.move(a, -2, 0);
+            s.assembleStart(a, 0, t + 3_200);
+            coop.tick(t + 7_300);
+            List<String> threads = new java.util.concurrent.CopyOnWriteArrayList<>();
+            when(sites.apply(any(), eq("s"), eq(1))).thenAnswer(inv -> {
+                threads.add(Thread.currentThread().getName());
+                return new CoopSites.Applied(true, "s", 1, 300, 0, 0);
+            });
+            Thread tick = new Thread(() -> coop.tick(t + 303_200), com.ssafy.seoulisland.ops.TickDbGuard.TICK_THREAD_PREFIX + "9");
+            tick.start();
+            tick.join(5_000);
+            assertThat(writes.flush(java.time.Duration.ofSeconds(5))).isTrue();
+            assertThat(threads).containsExactly("coop-test-writes");
+            assertThat(s.siteApply()).isEqualTo(CoopSession.SiteApply.APPLIED);
+        }
     }
 
     @Test

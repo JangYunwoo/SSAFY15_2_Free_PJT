@@ -47,6 +47,10 @@ public class GamePlayer {
     @Column(name = "coin_balance", nullable = false)
     private long coinBalance;
 
+    /** 누적 플레이 시간 (초). 섬 서버가 1분마다 SQL 로 더한다 (admin/session/SessionRecorder) — 엔티티는 읽기만 */
+    @Column(name = "play_seconds", nullable = false, insertable = false, updatable = false)
+    private long playSeconds;
+
     /** 마지막 위치 {@code {"worldCode":...,"x":...,"y":...,"z":...}} JSON. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "last_position", columnDefinition = "jsonb")
@@ -136,6 +140,10 @@ public class GamePlayer {
 
     public long getCoinBalance() {
         return coinBalance;
+    }
+
+    public long getPlaySeconds() {
+        return playSeconds;
     }
 
     public String getLastPosition() {

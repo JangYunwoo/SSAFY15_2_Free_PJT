@@ -84,15 +84,30 @@
   "textures": [
     {
       "source": 1,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 4
+        }
+      }
     },
     {
       "source": 0,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 3
+        }
+      }
     },
     {
       "source": 2,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 5
+        }
+      }
     }
   ],
   "images": [
@@ -110,6 +125,21 @@
       "name": "boulder_low_roughness",
       "mimeType": "image/png",
       "uri": "pbr/747b12ddaa47a0a77fa2f0c5.png"
+    },
+    {
+      "name": "boulder_low_normal",
+      "mimeType": "image/webp",
+      "uri": "pbr/7adccd61c7a9e6f1c862392f.webp"
+    },
+    {
+      "name": "boulder_low_basecolor",
+      "mimeType": "image/webp",
+      "uri": "pbr/6ebe45b2c366dc5172151de4.webp"
+    },
+    {
+      "name": "boulder_low_roughness",
+      "mimeType": "image/webp",
+      "uri": "pbr/747b12ddaa47a0a77fa2f0c5.webp"
     }
   ],
   "buffers": [
@@ -175,5 +205,8 @@
       ]
     }
   ],
-  "scene": 0
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_texture_webp"
+  ]
 }

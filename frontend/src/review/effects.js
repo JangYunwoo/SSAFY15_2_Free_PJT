@@ -26,25 +26,27 @@ export class ReviewAudio{
 }
 
 export class ReviewEffects{
- constructor(scene,definitions){this.scene=scene;this.definitions=definitions;this.active=[];this.tracers=[];this.serial=0;this.reduced=false;this.geometry=new THREE.PlaneGeometry(1,1);}
+ constructor(scene,definitions){this.scene=scene;this.definitions=definitions;this.active=[];this.tracers=[];this.effectPools=new Map();this.effectPoolSize=0;this.tracerPool=[];this.maxActive=16;this.maxTracers=64;this.serial=0;this.reduced=false;this.geometry=new THREE.PlaneGeometry(1,1);this.tracerMaterial=new THREE.MeshBasicMaterial({map:definitions.bullet_streak.texture,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});this.scratch={center:new THREE.Vector3(),normal:new THREE.Vector3(),across:new THREE.Vector3(),binormal:new THREE.Vector3(),scale:new THREE.Vector3()};}
+ createEffect(name,def){const texture=def.texture.clone();texture.needsUpdate=true;texture.repeat.set(1/def.columns,1/def.rows);const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,depthTest:true,side:THREE.DoubleSide,toneMapped:false});return {name,def,texture,material,mesh:new THREE.Mesh(this.geometry,material)};}
+ acquireEffect(name,def){const item=this.effectPools.get(name)?.pop();if(item){this.effectPoolSize--;return item;}return this.createEffect(name,def);}
  spawn(name,position,{size=.35,tag=name,loop=false,duration,follow,ground=false}={}){
   const def=this.definitions[name];if(!def)return;
-  if(this.active.length>=16)this.remove(this.active[0]);
-  const texture=def.texture.clone();texture.needsUpdate=true;texture.repeat.set(1/def.columns,1/def.rows);
-  const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,depthTest:true,side:THREE.DoubleSide,toneMapped:false,opacity:this.reduced?.45:1});
-  const mesh=new THREE.Mesh(this.geometry,material);mesh.position.copy(position);mesh.scale.setScalar(size*(this.reduced?.7:1));mesh.renderOrder=2;if(ground)mesh.rotation.x=-Math.PI/2;this.scene.add(mesh);
-  const item={id:++this.serial,name,def,texture,material,mesh,tag,loop,follow,ground,start:performance.now(),duration:duration??def.durationMs};this.active.push(item);return item;
+  if(this.active.length>=this.maxActive)this.remove(this.active[0]);
+  const item=this.acquireEffect(name,def),{texture,material,mesh}=item;texture.offset.set(0,1-1/def.rows);material.opacity=this.reduced?.45:1;mesh.position.copy(position);mesh.rotation.set(ground?-Math.PI/2:0,0,0);mesh.scale.setScalar(size*(this.reduced?.7:1));mesh.renderOrder=2;this.scene.add(mesh);
+  Object.assign(item,{id:++this.serial,tag,loop,follow,ground,start:performance.now(),duration:duration??def.durationMs});this.active.push(item);return item;
  }
- remove(item){item.mesh.removeFromParent();item.texture.dispose();item.material.dispose();this.active=this.active.filter(i=>i!==item);}
+ remove(item,index=this.active.indexOf(item)){item.mesh.removeFromParent();if(index>=0)this.active.splice(index,1);if(this.effectPoolSize<16){const pool=this.effectPools.get(item.name)||[];pool.push(item);this.effectPools.set(item.name,pool);this.effectPoolSize++;}else{item.texture.dispose();item.material.dispose();}}
  tracer(position,direction,{speed=110,maxDistance=12,width=.025,length=.6}={}){
-  if(this.tracers.length>=64)this.removeTracer(this.tracers[0]);
-  const material=new THREE.MeshBasicMaterial({map:this.definitions.bullet_streak.texture,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});const mesh=new THREE.Mesh(this.geometry,material);mesh.matrixAutoUpdate=false;this.scene.add(mesh);this.tracers.push({mesh,material,position,direction:direction.clone().normalize(),speed,maxDistance,width,length,start:performance.now()});
+  if(this.tracers.length>=this.maxTracers)this.removeTracer(this.tracers[0]);
+  const item=this.tracerPool.pop()||{mesh:new THREE.Mesh(this.geometry,this.tracerMaterial),position:new THREE.Vector3(),direction:new THREE.Vector3()};item.mesh.matrixAutoUpdate=false;this.scene.add(item.mesh);item.position.copy(position);item.direction.copy(direction).normalize();Object.assign(item,{speed,maxDistance,width,length,start:performance.now()});this.tracers.push(item);
  }
- removeTracer(item){item.mesh.removeFromParent();item.material.dispose();this.tracers=this.tracers.filter(i=>i!==item);}
- cancel(tag){for(const item of [...this.active])if(!tag||item.tag===tag)this.remove(item);if(!tag)for(const item of [...this.tracers])this.removeTracer(item);}
- update(now,camera){for(const item of [...this.active]){const elapsed=now-item.start;if(elapsed>=item.duration){this.remove(item);continue;}const phase=item.loop?(elapsed%item.def.durationMs)/item.def.durationMs:elapsed/item.duration;const frame=Math.min(item.def.frames-1,Math.floor(phase*item.def.frames));item.texture.offset.set((frame%item.def.columns)/item.def.columns,1-(Math.floor(frame/item.def.columns)+1)/item.def.rows);if(!item.ground)item.mesh.quaternion.copy(camera.quaternion);if(item.follow)item.mesh.position.copy(item.follow());}
-  for(const item of [...this.tracers]){const travelled=(now-item.start)/1000*item.speed;if(travelled>=item.maxDistance){this.removeTracer(item);continue;}const length=Math.min(item.length,Math.max(.01,travelled)),center=item.position.clone().addScaledVector(item.direction,travelled-length/2),normal=camera.position.clone().sub(center).normalize(),across=normal.clone().cross(item.direction).normalize();item.mesh.matrix.makeBasis(item.direction,across,item.direction.clone().cross(across)).scale(new THREE.Vector3(length,item.width,1)).setPosition(center);item.mesh.matrixWorldNeedsUpdate=true;}
+ removeTracer(item,index=this.tracers.indexOf(item)){item.mesh.removeFromParent();if(index>=0)this.tracers.splice(index,1);if(this.tracerPool.length<64)this.tracerPool.push(item);}
+ cancel(tag){for(let i=this.active.length-1;i>=0;i--)if(!tag||this.active[i].tag===tag)this.remove(this.active[i],i);if(!tag)while(this.tracers.length)this.removeTracer(this.tracers[this.tracers.length-1],this.tracers.length-1);}
+ update(now,camera){for(let i=this.active.length-1;i>=0;i--){const item=this.active[i],elapsed=now-item.start;if(elapsed>=item.duration){this.remove(item,i);continue;}const phase=item.loop?(elapsed%item.def.durationMs)/item.def.durationMs:elapsed/item.duration,frame=Math.min(item.def.frames-1,Math.floor(phase*item.def.frames));item.texture.offset.set((frame%item.def.columns)/item.def.columns,1-(Math.floor(frame/item.def.columns)+1)/item.def.rows);if(!item.ground)item.mesh.quaternion.copy(camera.quaternion);if(item.follow)item.mesh.position.copy(item.follow());}
+  const {center,normal,across,binormal,scale}=this.scratch;for(let i=this.tracers.length-1;i>=0;i--){const item=this.tracers[i],travelled=(now-item.start)/1000*item.speed;if(travelled>=item.maxDistance){this.removeTracer(item,i);continue;}const length=Math.min(item.length,Math.max(.01,travelled));center.copy(item.position).addScaledVector(item.direction,travelled-length/2);normal.copy(camera.position).sub(center).normalize();across.copy(normal).cross(item.direction).normalize();binormal.copy(item.direction).cross(across);item.mesh.matrix.makeBasis(item.direction,across,binormal).scale(scale.set(length,item.width,1)).setPosition(center);item.mesh.matrixWorldNeedsUpdate=true;}
  }
+ setBudget(scale=1){this.maxActive=Math.max(6,Math.round(16*scale));this.maxTracers=Math.max(16,Math.round(64*scale));while(this.active.length>this.maxActive)this.remove(this.active[0]);while(this.tracers.length>this.maxTracers)this.removeTracer(this.tracers[0]);}
+ dispose(){this.cancel();for(const pool of this.effectPools.values())for(const item of pool){item.texture.dispose();item.material.dispose();}this.effectPools.clear();this.effectPoolSize=0;this.tracerPool.length=0;this.tracerMaterial.dispose();this.geometry.dispose();}
 }
 
 export async function loadEffects(scene){
@@ -64,11 +66,12 @@ export async function createZones(heightAt){
  const wall=new THREE.Mesh(wallGeometry,new THREE.ShaderMaterial({vertexShader:cv,fragmentShader:cf,uniforms:currentUniforms,side:THREE.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true}));wall.frustumCulled=false;root.add(wall);
  const nextUniforms={nextCenterXZ:{value:new THREE.Vector2()},nextRadius:{value:75},lineWidth:{value:.24},dashLength:{value:1.2},gapLength:{value:.8},opacity:{value:.92}};
  const next=new THREE.Mesh(ringGeometry(),new THREE.ShaderMaterial({vertexShader:nv,fragmentShader:nf,uniforms:nextUniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide}));next.frustumCulled=false;root.add(next);
- const line=new THREE.LineLoop(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#76a7b2',transparent:true,opacity:.85}));root.add(line);
+ const linePositions=new Float32Array(512*3),lineGeometry=new THREE.BufferGeometry(),linePositionAttribute=new THREE.BufferAttribute(linePositions,3).setUsage(THREE.DynamicDrawUsage);lineGeometry.setAttribute('position',linePositionAttribute);
+ const line=new THREE.LineLoop(lineGeometry,new THREE.LineBasicMaterial({color:'#76a7b2',transparent:true,opacity:.85}));line.frustumCulled=false;root.add(line);
  const update=(radius,nextRadius,center=[0,0],nextCenter=[0,0])=>{
   currentUniforms.radius.value=Math.max(.05,radius);currentUniforms.centerXZ.value.set(...center);nextUniforms.nextRadius.value=Math.max(.05,nextRadius);nextUniforms.nextCenterXZ.value.set(...nextCenter);wall.visible=line.visible=radius>.1;next.visible=nextRadius>.1;
   for(const [mesh,r,c,width]of [[wall,radius,center,0],[next,nextRadius,nextCenter,.24]]){const pos=mesh.geometry.attributes.position,uv=mesh.geometry.attributes.uv,attr=mesh.geometry.attributes.groundHeight;for(let i=0;i<pos.count;i++){const rr=r+(width?(uv.getY(i)-.5)*width:0);attr.setX(i,heightAt(c[0]+pos.getX(i)*rr,c[1]+pos.getZ(i)*rr));}attr.needsUpdate=true;}
-  const points=Array.from({length:512},(_,i)=>{const a=i/512*Math.PI*2,x=center[0]+Math.cos(a)*radius,z=center[1]+Math.sin(a)*radius;return new THREE.Vector3(x,heightAt(x,z)+.035,z);});const old=line.geometry;line.geometry=new THREE.BufferGeometry().setFromPoints(points);old.dispose();
+  for(let i=0;i<512;i++){const a=i/512*Math.PI*2,x=center[0]+Math.cos(a)*radius,z=center[1]+Math.sin(a)*radius,o=i*3;linePositions[o]=x;linePositions[o+1]=heightAt(x,z)+.035;linePositions[o+2]=z;}linePositionAttribute.needsUpdate=true;
  };
  update(110,75);return {root,update,tick:time=>{currentUniforms.time.value=time;},reduced:value=>{currentUniforms.effectStrength.value=value?.15:1;}};
 }

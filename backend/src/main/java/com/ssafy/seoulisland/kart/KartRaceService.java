@@ -22,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
+import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.kart.KartRaceDtos.KartRaceRequest;
@@ -64,6 +65,11 @@ public class KartRaceService {
      * 넉넉히 잡은 이유: 결과 화면의 자동 재시도 · 느린 네트워크 · 프레임이 느려 경기 시계가 늦게 가는 경우(dt 0.05초 상한).
      */
     static final BigDecimal LATE_SLACK = new BigDecimal("20");
+    /**
+     * 시간 보너스 서버 하한의 여유: 보너스에 쓰는 시간 = max(화면 완주 시간, 지난 서버 시간 − 카운트다운 − 이 값).
+     * 화면이 시간을 줄여 보내 얻을 수 있는 보너스는 이 초만큼(냥)뿐이다 (13번 7장).
+     */
+    static final BigDecimal SERVER_TIME_GRACE = new BigDecimal("3.0");
     /** 출발 티켓 유효 시간 (메뉴에서 오래 머물러도 됨 · 경기 최대 300초) */
     static final long TICKET_TTL_SECONDS = 30 * 60;
     private static final Pattern KEY = Pattern.compile("^[A-Za-z0-9_.:-]{1,100}$");
@@ -72,8 +78,28 @@ public class KartRaceService {
     private final JsonMapper json;
     private final TransactionTemplate tx;
     private final DailyGameRewardCap rewardCap;
+    /** 공통 숙련 경험치 (없으면 건너뜀 — new 로 만든 테스트) */
+    private com.ssafy.seoulisland.game.xp.GameXpService gameXp;
 
-    public KartRaceService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager, DailyGameRewardCap rewardCap) {
+    /** 13번 10장 #9: 판 끝 차 마모 (플래그 VEHICLE_WEAR_ENABLED 기본 꺼짐, 결과 행을 쓰는 같은 트랜잭션에서) */
+    private com.ssafy.seoulisland.vehicle.VehicleWear wear;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void vehicleWear(com.ssafy.seoulisland.vehicle.VehicleWear wear) {
+        this.wear = wear;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void gameXpService(com.ssafy.seoulisland.game.xp.GameXpService gameXp) {
+        this.gameXp = gameXp;
+    }
+
+    /** 혼자 그랑프리 순위 코인 (KART_SOLO_RANK_COINS, 기본 꺼짐 = 시간 보너스만 · 13번 정할 것 #10) */
+    private final boolean soloRankCoins;
+
+    public KartRaceService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager, DailyGameRewardCap rewardCap,
+            @org.springframework.beans.factory.annotation.Value("${app.kart.solo-rank-coins:false}") boolean soloRankCoins) {
+        this.soloRankCoins = soloRankCoins;
         this.db = db;
         this.json = json;
         this.tx = new TransactionTemplate(txManager);
@@ -127,7 +153,7 @@ public class KartRaceService {
      * 지난 서버 시간 − 카운트다운 − 여유 ≤ 완주 시간 ≤ 지난 서버 시간 + 여유. 통과하면 티켓을 씀.
      * 같은 키·본문 재전송은 이보다 먼저 findExisting 이 저장된 응답으로 돌려주므로 늦은 재시도도 여기서 거절되지 않는다.
      */
-    private void useTicket(UUID playerId, KartRaceRequest req, Instant now) {
+    private BigDecimal useTicket(UUID playerId, KartRaceRequest req, Instant now) {
         Ticket t = ticket(req.raceId(), true).orElseThrow(KartRaceException::notStarted);
         if (!t.player().equals(playerId) || t.usedAt() != null || !t.track().equals(req.trackId()) || !t.mode().equals(req.mode().name()))
             throw KartRaceException.notStarted();
@@ -138,6 +164,7 @@ public class KartRaceService {
             if (req.finishTime().compareTo(elapsed.subtract(COUNTDOWN).subtract(LATE_SLACK)) < 0) throw KartRaceException.tooSlow();
         }
         db.sql("UPDATE kart_race_tickets SET used_at=? WHERE race_id=?").params(now.atOffset(ZoneOffset.UTC), req.raceId()).update();
+        return elapsed;
     }
 
     public KartRaceResponse submit(UUID playerId, String key, KartRaceRequest req) {
@@ -162,7 +189,7 @@ public class KartRaceService {
 
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS); // timestamptz 정밀도와 맞춘다
         OffsetDateTime at = now.atOffset(ZoneOffset.UTC);
-        useTicket(playerId, req, now); // 서버가 출발을 기록한 판만 (콘솔에서 만든 결과로 냥 받기 막기)
+        BigDecimal elapsed = useTicket(playerId, req, now); // 서버가 출발을 기록한 판만 (콘솔에서 만든 결과로 냥 받기 막기)
         UUID operationId = UUID.randomUUID();
         UUID rowId = UUID.randomUUID();
         db.sql("""
@@ -188,7 +215,10 @@ public class KartRaceService {
                         .params(playerId, track, mode).query(BigDecimal.class).optional().orElse(null);
 
         // 하루 게임 보상 한도 안에서만 (players 행은 위에서 잠금). 응답 · 기록 · 원장 모두 실제로 준 금액
-        long reward = rewardCap.clamp(playerId, KartRaceRules.reward(req.mode(), req.dnf(), req.finishRank(), req.finishTime()), now);
+        // 13번 정할 것 #10: 순위 코인 없음(플래그), 시간 보너스는 서버 시계 하한으로 묶음
+        BigDecimal serverFloor = elapsed.subtract(COUNTDOWN).subtract(SERVER_TIME_GRACE);
+        long reward = rewardCap.clamp(playerId, IncomeSource.KART,
+                KartRaceRules.soloReward(req.mode(), req.dnf(), req.finishRank(), req.finishTime(), serverFloor, soloRankCoins), now);
         long total = balance;
         if (reward > 0) {
             total = db.sql("""
@@ -223,6 +253,9 @@ public class KartRaceService {
                     """).params(UUID.randomUUID(), playerId, reward, total, CoinReasonType.GAME_REWARD.name(), rowId,
                     operationId, CoinLegType.PRIMARY.name(), at).update();
         }
+        if (wear != null && !req.dnf()) wear.raceFinished(playerId, "kart:" + req.raceId());
+        if (gameXp != null)
+            gameXp.grant(KartXp.timeTrial(req.raceId(), playerId, req.dnf(), newBestFinish, req.finishTime() == null ? null : req.finishTime().doubleValue()));
         db.sql("""
                 UPDATE business_operations SET status='COMMITTED', response_status=200,
                   response_body_json=CAST(? AS jsonb), completed_at=clock_timestamp() WHERE id=?

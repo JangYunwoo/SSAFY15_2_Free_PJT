@@ -38,6 +38,7 @@ export class BattlePresentation{
   this.game.scene.add(world.group,zones.root);this.ready=true;progress('새 지형과 P0 에셋 준비 완료');
  }
  async enableSound(){if(!this.ready)return;try{await this.audio.enable();this.sound=true;await Promise.allSettled(WEAPON_SOUND_IDS.map(id=>this.audio.buffer(id)));}catch{this.sound=false;}}
+ setQuality(profile={}){const key=(profile.scatter??1)+':'+(profile.effects??1)+':'+(profile.terrain??1);if(this.qualityKey===key)return;this.combat.setBudget(profile.effects??1);if(!this.world||!this.fx)return;this.qualityKey=key;this.world.setQuality(profile);this.fx.setBudget(profile.effects??1);}
  play(id,options){this.audio?.play(id,options).catch(()=>{});}
  connectionChanged(status){if(status==='online')return;this.weaponAudio?.stop();this.spatialAudio?.suspend();this.audio?.stop();this.heardCue=null;}
  clear(){this.spatialAudio?.clear();this.weaponAudio?.stop();this.fx?.cancel();this.combat.clear();this.lastTick=null;this.hitUntil=0;this.game.hitUntil=0;this.damageFrom=null;this.audio?.stop();if(this.game.avatar)resetPresentationPose(this.game.avatar,true);if(this.game.firstPack)this.game.firstPack.visible=false;for(const c of this.corpses){c.avatar.dispose();c.avatar.root.removeFromParent();}this.corpses=[];this.states.clear();this.lastEffect=0;this.lastSound=0;this.lastRoom=null;this.lastPhase=null;this.supplyCount=0;this.warning=false;this.beaconAt=0;this.countTick=null;this.zoneWarning=null;if(this.world)this.world.supply.visible=false;if(this.zones)this.zones.root.visible=false;}
@@ -87,7 +88,7 @@ export class BattlePresentation{
   }
   for(const p of room.players){if(!p.visible&&p.id!==room.you)continue;const state=this.state(p),gun=p.weapon;
    if(state.gun!==gun?.id){state.shotAt=-Infinity;if(state.gun||gun)this.motion(p,!gun?'equip_drop':state.gun?'equip_swap':'equip_pickup');if(p.id===me.id){this.weaponAudio.stop();this.audio.stop('reload');if(gun)this.play('weapon_swap');}state.gun=gun?.id;}
-   if(p.reloadMs>0&&!state.reload){const duration=RULES.categories[gun?.category]?.reload*(1-.1*(gun?.mods?.reload||0));this.motion(p,'reload_'+gun?.category,duration);if(p.id===me.id&&gun){this.weaponAudio.stop();this.audio.stop('reload');this.play('reload_weapon',{tag:'reload'});}}
+   if(p.reloadMs>0&&!state.reload){const duration=RULES.categories[gun?.category]?.reload;this.motion(p,'reload_'+gun?.category,duration);if(p.id===me.id&&gun){this.weaponAudio.stop();this.audio.stop('reload');this.play('reload_weapon',{tag:'reload'});}}
    if(!p.reloadMs&&state.reload&&p.id===me.id)this.audio.stop('reload');state.reload=p.reloadMs>0;
    if(p.healMs>0&&!state.heal){this.motion(p,'heal',3);if(p.id===me.id)this.fx.spawn('heal_loop',point(p),{tag:'heal',loop:true,duration:3000,size:.22,follow:()=>point(this.game.me)});}
    if(!p.healMs&&state.heal){if(state.clip==='heal')state.clip=null;if(p.id===me.id)this.fx.cancel('heal');}state.heal=p.healMs>0;
@@ -119,8 +120,7 @@ export class BattlePresentation{
   if((room.events||[]).some(e=>e.type==='hit')){this.hitUntil=now+120;this.play('hit_confirm');}
   for(const e of room.events||[]){
    if(e.type==='hurt'){this.damageFrom=damageFrom;this.fx.cancel('heal');this.combat.hurt();this.play('player_hurt');}
-   if(e.type==='pickup'){this.fx.spawn('loot_collect',point(me).setY(battleHeight(me.x,me.z)+.04),{size:.6,ground:true});this.play('pickup_'+({gun:'gun',ammo:'ammo',heal:'heal',chip:'upgrade'}[e.text]||'ammo'));}
-   if(e.type==='upgrade'){this.fx.spawn('upgrade_apply',point(me),{size:.45});this.play('pickup_upgrade');}
+   if(e.type==='pickup'){this.fx.spawn('loot_collect',point(me).setY(battleHeight(me.x,me.z)+.04),{size:.6,ground:true});this.play('pickup_'+({gun:'gun',ammo:'ammo',heal:'heal'}[e.text]||'ammo'));}
    if(e.type==='healComplete'){this.fx.cancel('heal');this.fx.spawn('heal_complete',point(me),{size:.5});this.play('pickup_heal');}
   }
   this.zones.root.visible=['countdown','playing','finished'].includes(room.phase);
@@ -145,7 +145,7 @@ export class BattlePresentation{
  createLoot(item){
   let mesh;
   if(item.type==='gun'){
-   mesh=new THREE.Group();const model=this.defaultWeapon(item.category),gun=model?this.createWeapon(this.world.arts[item.category],item.category).mesh:this.world.guns[item.category].mesh.clone();gun.rotation.z=Math.PI/2;gun.updateMatrix();const box=new THREE.Box3().setFromObject(gun),span=Math.max(box.max.x-box.min.x,box.max.z-box.min.z),scale=.9/span;gun.scale.setScalar(scale);gun.position.y=-box.min.y*scale+.02;mesh.add(gun);
+   mesh=new THREE.Group();const model=this.defaultWeapon(item.category),weapon=model?this.createWeapon(this.world.arts[item.category],item.category):null,gun=weapon?.mesh||this.world.guns[item.category].mesh.clone();if(weapon)mesh.userData.disposeBattleLoot=()=>weapon.dispose();gun.rotation.z=Math.PI/2;gun.updateMatrix();const box=new THREE.Box3().setFromObject(gun),span=Math.max(box.max.x-box.min.x,box.max.z-box.min.z),scale=.9/span;gun.scale.setScalar(scale);gun.position.y=-box.min.y*scale+.02;mesh.add(gun);
   }else mesh=(item.type==='ammo'?this.world.ammoVariants[item.category]:this.world.prototypes[item.type==='heal'?'heal':'chip']).clone(true);
   mesh.position.set(item.x,battleHeight(item.x,item.z)+.02,item.z);return mesh;
  }
@@ -161,6 +161,6 @@ export class BattlePresentation{
   const geometries=new Set(),materials=new Set(),textures=new Set();
   for(const root of [this.world.group,...Object.values(this.world.prototypes),...Object.values(this.world.ammoVariants),...Object.values(this.world.guns).map(g=>g.mesh),this.zones?.root].filter(Boolean))root.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of [].concat(o.material||[])){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);for(const tex of m.userData.terrainMaps||[])textures.add(tex);}});
   for(const d of Object.values(this.fx?.definitions||{}))if(d.texture)textures.add(d.texture);
-  for(const set of [textures,materials,geometries])for(const resource of set)resource.dispose();this.bulletMaterial?.dispose();this.bulletGeometry?.dispose();this.fx?.geometry.dispose();this.world.group.removeFromParent();this.zones?.root.removeFromParent();
+  for(const set of [textures,materials,geometries])for(const resource of set)resource.dispose();this.bulletMaterial?.dispose();this.bulletGeometry?.dispose();this.fx?.dispose();this.world.group.removeFromParent();this.zones?.root.removeFromParent();
  }
 }

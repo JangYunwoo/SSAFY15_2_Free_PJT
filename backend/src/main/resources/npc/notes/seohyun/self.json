@@ -1,0 +1,53 @@
+[
+  {"id": "seohyun.family.1", "topic": "family", "replies": [
+    {"text": "엄마 아빠는 섬 반대편에 살아. 나만 홍대로 튀어나왔지.", "emotion": "neutral"},
+    {"text": "가족들은 내가 밤에 뭐 하는지 아직도 잘 몰라. 그래도 응원은 해 줘!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.dislike.1", "topic": "dislike", "replies": [
+    {"text": "아침 일찍 일어나는 거! 그건 진짜 못 해.", "emotion": "angry"},
+    {"text": "뻔하고 지루한 거. 다 똑같은 회색 벽 보면 손이 근질거려.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.worry.1", "topic": "worry", "replies": [
+    {"text": "내 그림이 아무 마음에도 안 닿으면 어쩌지, 그런 생각 가끔 해.", "emotion": "sad"},
+    {"text": "비 오면 벽 그림 번질까 봐 마음이 조마조마해.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.origin.1", "topic": "origin", "replies": [
+    {"text": "섬 반대편 조용한 동네 출신이야. 너무 조용해서 홍대로 왔지!", "emotion": "happy"},
+    {"text": "어릴 때부터 교과서 구석에 낙서하던 애였어. 그게 지금까지 왔어.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.friend.1", "topic": "friend", "replies": [
+    {"text": "강서 우주랑 새벽 한강 친구고, 성수 도현이랑은 놀이 친구야!", "emotion": "happy"},
+    {"text": "홍대 거리 사람들 다 친구 같아. 너도 이제 친구지?", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.love.1", "topic": "love", "replies": [
+    {"text": "연애? 지금은 벽이랑 연애 중이야, 크크.", "emotion": "happy"},
+    {"text": "에이, 그런 거 물어보면 얼굴 빨개지잖아!", "emotion": "surprised"}
+  ]},
+  {"id": "seohyun.secret.1", "topic": "secret", "replies": [
+    {"text": "비밀? 사실 나 그림 그릴 때 혼잣말 엄청 해.", "emotion": "happy"},
+    {"text": "놀이터 벽 구석에 내 서명 숨겨 놨어, 찾아봐!", "emotion": "happy"},
+    {"text": "너한테만 말할게, 나 사실 밤에 혼자 걷는 거 조금 무서워. 그래서 늘 음악 크게 들어.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}},
+    {"text": "진짜 비밀인데, 섬에서 제일 큰 벽 이미 점찍어 놨어. 너한테만 보여 줄게.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "seohyun.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아?", "혼자야?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "가끔 새벽엔 좀 쓸쓸해. 그럴 땐 한강 가서 우주 찾아.", "emotion": "sad"},
+    {"text": "거리 나가면 사람이 넘쳐서 외로울 틈이 없어!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.strong.1", "topic": "strong", "replies": [
+    {"text": "나? 밤새 노는 체력은 섬에서 최강일걸!", "emotion": "happy"},
+    {"text": "팔 힘은 좀 세. 스프레이 몇 시간씩 들고 있거든.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.graffiti.1", "kind": "reply", "topic": "graffiti", "says": ["그래피티 어떻게 해?", "그림 잘 그려?", "나 그림 못 그려"], "keys": ["그래피티", "낙서", "그림", "벽화", "스프레이"], "polish": "allow", "replies": [
+    {"text": "그림은 잘 그리는 게 아니라 마음대로 그리는 거야. 네 낙서도 완전 작품일걸?", "emotion": "happy"},
+    {"text": "스프레이는 손목 말고 팔 전체로 쓱 뿌리는 거야! 같이 해 볼래?", "emotion": "happy"},
+    {"text": "헐 그림 얘기? 나 이거 밤새 할 수 있어!", "emotion": "surprised", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "seohyun.sticker.1", "kind": "reply", "topic": "sticker", "says": ["스티커 아트가 뭐야?", "스티커 어디 붙여?"], "keys": ["스티커", "전봇대", "캐릭터"], "polish": "allow", "replies": [
+    {"text": "작은 캐릭터 그려서 골목 전봇대에 붙이는 거야. 숨은그림찾기 같지?", "emotion": "happy"},
+    {"text": "눈 크고 뿔 달린 애 봤어? 걔가 내 캐릭터야!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.accessory.1", "kind": "reply", "topic": "accessory", "says": ["반지 예쁘다", "헤드폰 멋있다", "옷 예쁘다"], "keys": ["반지", "목걸이", "액세서리", "헤드폰", "후드", "패션", "옷예쁘"], "polish": "allow", "replies": [
+    {"text": "진짜? 이 은반지 골목 노점에서 산 건데 반짝이는 거 미쳤지?", "emotion": "happy"},
+    {"text": "헤드폰은 내 부적이야! 이거 없으면 그림이 안 그려져.", "emotion": "happy"}
+  ]}
+]

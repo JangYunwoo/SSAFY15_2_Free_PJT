@@ -22,7 +22,7 @@
     {"text": "광화문 복덕방 사장님이요? 철이 공장장님 거래처라고 들었어요, 꼼꼼하시대요.", "emotion": "neutral"}
   ]},
   {"id": "stairs.about_guide.1", "kind": "reply", "topic": "about_guide", "polish": "allow", "replies": [
-    {"text": "명동 별이는 하늘 기장님 사촌 동생이죠. 섬을 다 걸어 보는 게 목표라니, 멋진 목표예요!", "emotion": "happy"}
+    {"text": "청계광장 별이는 하늘 기장님 사촌 동생이죠. 섬을 다 걸어 보는 게 목표라니, 멋진 목표예요!", "emotion": "happy"}
   ]},
   {"id": "stairs.building63.1", "kind": "reply", "topic": "building63", "says": ["63빌딩 어때?", "63빌딩 높아요?"], "keys": ["63빌딩", "63층", "육십삼"], "replies": [
     {"text": "63층 꼭대기에 전망대가 있어요! 맑은 날은 섬 끝까지 보여요.", "emotion": "happy"},
@@ -31,10 +31,6 @@
   {"id": "stairs.namsan.1", "kind": "reply", "topic": "namsan", "says": ["남산 가 봤어?", "남산 어때?"], "keys": ["남산", "서울타워"], "neg": false, "replies": [
     {"text": "남산은 제 고향이에요! 꼭대기까지 칠 분, 내일은 한 칸 더!", "emotion": "happy"},
     {"text": "남산은 저녁에 올라가요. 섬 불빛이 다 보여서 목표가 새로 생겨요.", "emotion": "happy"}
-  ], "polish": "allow"},
-  {"id": "stairs.bugak.1", "kind": "reply", "topic": "bugak", "says": ["북악 가 봤어?", "팔각정 어때?"], "keys": ["북악", "팔각정"], "replies": [
-    {"text": "북악 팔각정은 올해 목표 목록에 있어요! 아직 기록이 없거든요.", "emotion": "happy"},
-    {"text": "높은 데는 다 좋아요. 북악도 같이 가 주면 시간 재 줄게요, 한 칸 더!", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "stairs.yeouido.1", "kind": "reply", "topic": "yeouido", "says": ["여의도 어때?", "한강공원 좋아?"], "keys": ["여의도", "한강공원", "강변"], "replies": [
     {"text": "여의도 강변은 제 저녁 달리기 길이에요. 여섯 시에 오면 저 만날 수 있어요!", "emotion": "happy"},

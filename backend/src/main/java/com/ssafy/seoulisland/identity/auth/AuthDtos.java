@@ -13,8 +13,8 @@ import jakarta.validation.constraints.Size;
 /**
  * {@code /api/v1/auth} · {@code /api/v1/me} 요청·응답 모양.
  *
- * <p>필드 이름과 길이 제한은 이미 배포된 프론트(frontend/src/api/authApi.js 의 {@code LIMITS},
- * {@code checkSignup})와 그대로 맞춘다. 프론트는 고치지 않는다.
+ * <p>필드 이름과 길이 제한은 프론트(frontend/src/api/authApi.js 의 {@code LIMITS},
+ * {@code checkSignup})와 맞춘다.
  */
 public final class AuthDtos {
 
@@ -24,8 +24,9 @@ public final class AuthDtos {
     /**
      * {@code POST /api/v1/auth/signup} 요청.
      *
-     * <p>제한은 프론트 {@code LIMITS = { loginId: [4, 20], password: [8, 64], nickname: [1, 8] }}
-     * 와 정규식 {@code ^[a-zA-Z0-9_]+$} 를 그대로 쓴다. 프론트도 보내기 전에 검사하지만
+     * <p>아이디·비밀번호는 프론트의 제한과 맞춘다. 닉네임은 주민 만들기에서 받으며,
+     * 구버전 클라이언트가 보낸 닉네임은 호환을 위해 계속 허용한다.
+     * 정규식 {@code ^[a-zA-Z0-9_]+$} 를 그대로 쓴다. 프론트도 보내기 전에 검사하지만
      * 서버가 다시 검사한다.
      */
     public record SignupRequest(
@@ -38,8 +39,7 @@ public final class AuthDtos {
             @Size(min = 8, max = 64, message = "비밀번호는 8~64자로 써 주세요.")
             String password,
 
-            @NotBlank(message = "닉네임을 입력해 주세요.")
-            @Size(min = 1, max = 8, message = "닉네임은 8글자까지 쓸 수 있어요.")
+            @Size(max = 8, message = "닉네임은 8글자까지 쓸 수 있어요.")
             String nickname) {
 
         /** 검증 실패 로그·디버거에 비밀번호 원문이 찍히지 않게 가린다. */
@@ -66,11 +66,12 @@ public final class AuthDtos {
         }
     }
 
-    /** 프론트가 읽는 {@code me.player} 모양: {@code { id, nickname, coinBalance }}. */
-    public record PlayerSummary(UUID id, String nickname, long coinBalance) {
+    /** 프론트가 읽는 {@code me.player} 모양: {@code { id, nickname, coinBalance, nicknamePending, playSeconds }}. playSeconds = 누적 플레이 시간(초) */
+    public record PlayerSummary(UUID id, String nickname, long coinBalance, boolean nicknamePending, long playSeconds) {
 
         public static PlayerSummary of(GamePlayer player) {
-            return new PlayerSummary(player.getId(), player.getNickname(), player.getCoinBalance());
+            return new PlayerSummary(player.getId(), player.getNickname(), player.getCoinBalance(),
+                    AuthService.isPendingNickname(player.getNickname()), player.getPlaySeconds());
         }
     }
 

@@ -17,9 +17,12 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.bind.MissingRequestHeaderException;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(basePackages = {"com.ssafy.seoulisland.mvp", "com.ssafy.seoulisland.market", "com.ssafy.seoulisland.property", "com.ssafy.seoulisland.lottery", "com.ssafy.seoulisland.loan", "com.ssafy.seoulisland.social", "com.ssafy.seoulisland.mail", "com.ssafy.seoulisland.coop", "com.ssafy.seoulisland.voice", "com.ssafy.seoulisland.vehiclemodel", "com.ssafy.seoulisland.drawnvehicle", "com.ssafy.seoulisland.casino", "com.ssafy.seoulisland.farm", "com.ssafy.seoulisland.npc", "com.ssafy.seoulisland.booth"})
+@RestControllerAdvice(basePackages = {"com.ssafy.seoulisland.mvp", "com.ssafy.seoulisland.market", "com.ssafy.seoulisland.property", "com.ssafy.seoulisland.lottery", "com.ssafy.seoulisland.loan", "com.ssafy.seoulisland.social", "com.ssafy.seoulisland.mail", "com.ssafy.seoulisland.coop", "com.ssafy.seoulisland.voice", "com.ssafy.seoulisland.vehiclemodel", "com.ssafy.seoulisland.drawnvehicle", "com.ssafy.seoulisland.casino", "com.ssafy.seoulisland.farm", "com.ssafy.seoulisland.npc", "com.ssafy.seoulisland.booth", "com.ssafy.seoulisland.notice", "com.ssafy.seoulisland.business"})
 public class MvpExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(MvpExceptionHandler.class);
+
+    /** 상태 없는 전역 처리기. v1 오류 봉투를 같은 모양으로 만들려고 빌려 쓴다. */
+    private final com.ssafy.seoulisland.global.error.ApiV1ExceptionHandler v1 = new com.ssafy.seoulisland.global.error.ApiV1ExceptionHandler();
 
     static Map<String, Object> body(String code, String message, Map<String, Object> details) {
         return Map.of("code", code, "message", message, "requestId", UUID.randomUUID().toString(), "details", details);
@@ -28,6 +31,15 @@ public class MvpExceptionHandler {
     @ExceptionHandler(ApiProblem.class)
     ResponseEntity<?> business(ApiProblem e) {
         return ResponseEntity.status(e.status).body(body(e.code, e.getMessage(), e.details));
+    }
+
+    /**
+     * 관리자 확인({@code AdminGuard.require} · {@code AdminPathInterceptor}) 같은 v1 오류는 v1 형식 그대로.
+     * 없으면 아래 {@code Exception} 이 받아 500 이 된다.
+     */
+    @ExceptionHandler(com.ssafy.seoulisland.global.error.ApiV1Exception.class)
+    ResponseEntity<?> v1(com.ssafy.seoulisland.global.error.ApiV1Exception e) {
+        return v1.handleApiV1(e);
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,

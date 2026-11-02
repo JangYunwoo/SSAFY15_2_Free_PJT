@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# ============================================================
+#  동글스울 역할별 blue/green 활성화 견본 — 1번 작업 5 · 7단계 (docs/ops/server-roles.md)
+#
+#  deploy/activate-drain.sh.sample (main 하나) 을 역할마다 쓸 수 있게 넓힌 것.
+#  운영 /usr/local/bin/seoulisland-activate.sh 의 이미지 이름 · env 파일 줄은 운영 값 그대로 둔다.
+#
+#  쓰는 법:  seoulisland-activate-role.sh <역할 main|arena|racing> <이미지 태그>
+#  배포 순서: racing → arena → main (한 번에 한 역할. 실패하면 그 역할만 직전 이미지로)
+#  롤백(직전 이미지): seoulisland-activate-role.sh <역할> <직전 태그>
+#  롤백(통합 모드):   docs/ops/server-roles.md "통합 모드로 되돌리기"
+#
+#  필요: WORKER_ID · WORKER_SECRET (내부 drain API)
+# ============================================================
+set -euo pipefail
+
+ROLE="${1:?역할 main|arena|racing}"
+TAG="${2:?이미지 태그}"
+DRAIN_WAIT_SECONDS="${DRAIN_WAIT_SECONDS:-660}"   # app.rooms.drain-max(10분) + 1분
+WORKER_ID="${WORKER_ID:?내부 API 용 worker id}"
+WORKER_SECRET="${WORKER_SECRET:?내부 API 용 worker secret}"
+UPSTREAM_CONF=/etc/nginx/conf.d/seoulisland-upstream.conf
+
+# 역할별 포트 · 자원 상한 (EC2 4 vCPU · 16GB, PostgreSQL max_connections 100 기준 — 계산은 server-roles.md)
+case "$ROLE" in
+  main)   BLUE=8081; GREEN=8082; UPSTREAM=seoulisland_backend; CPUS=2.0;  MEM=4g;    HEAP=2560m; POOL=20; TICKS=6 ;;
+  arena)  BLUE=8083; GREEN=8084; UPSTREAM=seoulisland_arena;   CPUS=1.25; MEM=2g;    HEAP=1280m; POOL=8;  TICKS=6 ;;
+  racing) BLUE=8085; GREEN=8086; UPSTREAM=seoulisland_racing;  CPUS=0.75; MEM=1536m; HEAP=1024m; POOL=6;  TICKS=4 ;;
+  *) echo "역할은 main | arena | racing"; exit 2 ;;
+esac
+# 컨테이너 이름: main 은 예전 이름 그대로 (seoulisland-backend-<색>) — 기존 스크립트 · 대시보드와 호환
+name_of() { [ "$ROLE" = main ] && echo "seoulisland-backend-$1" || echo "seoulisland-$ROLE-$1"; }
+port_of() { [ "$1" = blue ] && echo "$BLUE" || echo "$GREEN"; }
+
+# 지금 켜진 색 = 이 역할 upstream 이 가리키는 포트
+# upstream 은 한 줄씩: upstream seoulisland_arena { server 127.0.0.1:8083; }
+current_line=$(grep "upstream $UPSTREAM " "$UPSTREAM_CONF" | grep -o '127.0.0.1:[0-9]*' | head -1 || true)
+if [ "$current_line" = "127.0.0.1:$BLUE" ]; then OLD=blue; NEW=green; else OLD=green; NEW=blue; fi
+OLD_PORT=$(port_of "$OLD"); NEW_PORT=$(port_of "$NEW")
+echo "[$ROLE] 활성화: $OLD($OLD_PORT) → $NEW($NEW_PORT), 이미지 $TAG"
+
+# 1. 새 색 기동 — 같은 이미지, APP_ROLES 로 역할만 다르게. CPU · 메모리 · heap · DB 풀 상한
+docker rm -f "$(name_of "$NEW")" >/dev/null 2>&1 || true
+docker run -d --name "$(name_of "$NEW")" \
+  --env-file /etc/seoulisland/backend.env \
+  -e APP_ROLES="$ROLE" \
+  -e APP_ROLES_PEERS="$([ "$ROLE" = main ] && echo http://172.17.0.1:8083,http://172.17.0.1:8084,http://172.17.0.1:8085,http://172.17.0.1:8086 || true)" \
+  -e APP_INSTANCE_COLOR="$NEW" \
+  -e SERVER_PORT=8080 \
+  -e DB_POOL_MAX="$POOL" -e DB_POOL_MIN_IDLE="$(( POOL / 2 ))" \
+  -e APP_REALTIME_TICK_THREADS="$TICKS" \
+  -e APP_SANCTIONS_RELOAD_MS="$([ "$ROLE" = main ] && echo 60000 || echo 5000)" \
+  -e JAVA_TOOL_OPTIONS="-Xms${HEAP} -Xmx${HEAP} -XX:+UseG1GC -XX:MaxGCPauseMillis=50" \
+  --cpus "$CPUS" --memory "$MEM" --memory-swap "$MEM" \
+  --label seoulisland.role="$ROLE" --label seoulisland.color="$NEW" \
+  -p "127.0.0.1:$NEW_PORT:8080" \
+  --stop-timeout 60 \
+  "seoulisland-backend:$TAG"
+
+# 2. 준비 확인 (최대 3분). 역할 health 로 정말 그 역할로 떴는지도 본다
+for _ in $(seq 1 90); do
+  curl -fsS "http://127.0.0.1:$NEW_PORT/actuator/health/readiness" >/dev/null 2>&1 && break
+  sleep 2
+done
+if ! curl -fsS "http://127.0.0.1:$NEW_PORT/actuator/health/readiness" >/dev/null; then
+  echo "[$ROLE] 새 색이 준비되지 않음 — 전환 안 함 (옛 색 그대로)"; docker logs --tail 80 "$(name_of "$NEW")" || true
+  docker rm -f "$(name_of "$NEW")" >/dev/null 2>&1 || true
+  exit 1
+fi
+docker logs "$(name_of "$NEW")" 2>&1 | grep -q "event=app_roles roles=$ROLE" || { echo "[$ROLE] APP_ROLES 가 안 먹음 — 전환 안 함"; exit 1; }
+
+# 3. 이 역할의 기본 upstream 을 새 색으로
+sed -i "/upstream $UPSTREAM /s/127.0.0.1:[0-9]*/127.0.0.1:$NEW_PORT/" "$UPSTREAM_CONF"
+nginx -t && systemctl reload nginx
+echo "[$ROLE] 기본 upstream → $NEW"
+
+# 4. 옛 색 drain: 새 방 거절, 돌던 방은 /ws/<옛 색>/<게임>/ 으로 끝까지
+if docker inspect "$(name_of "$OLD")" >/dev/null 2>&1; then
+  auth=(-H "X-Worker-Id: $WORKER_ID" -H "X-Worker-Secret: $WORKER_SECRET")
+  if curl -fsS -X POST "${auth[@]}" "http://127.0.0.1:$OLD_PORT/api/internal/v1/drain"; then
+    echo
+    deadline=$(( $(date +%s) + DRAIN_WAIT_SECONDS ))
+    while [ "$(date +%s)" -lt "$deadline" ]; do
+      status=$(curl -fsS "${auth[@]}" "http://127.0.0.1:$OLD_PORT/api/internal/v1/drain/status" || echo '{}')
+      rooms=$(printf '%s' "$status" | sed -n 's/.*"rooms":\([0-9]*\).*/\1/p')
+      echo "$(date +%T) [$ROLE] 옛 색 $OLD 남은 방: ${rooms:-?}"
+      [ "${rooms:-1}" = 0 ] && break
+      sleep 10
+    done
+  fi
+  # 5. 옛 색 종료 (남은 방은 서버가 점검 종료 + 참가 보상으로 닫음)
+  docker stop -t 60 "$(name_of "$OLD")" || true
+fi
+echo "[$ROLE] 완료: $NEW 활성, $OLD 종료"

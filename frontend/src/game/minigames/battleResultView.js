@@ -1,5 +1,5 @@
 import {battleCategory} from './battleModel.js';
-import {battleRoundPresentation,resultLoadout,gunArtCanvas,nextBattleTip} from './battleResults.js';
+import {battleAdminEnded,battleRoundPresentation,battleWinnerPresentation,resultLoadout,gunArtCanvas,nextBattleTip} from './battleResults.js';
 import {damageRecapText} from './battleExperience.js';
 import {battleMetricLines} from './battlePlayLog.js';
 import {survivalClock} from './survivalView.js';
@@ -13,7 +13,8 @@ const stats=entries=>{const dl=node('dl',null,'battle-round-stats');for(const [t
 export function updateBattleResultStatus(panel,room,me){
   const status=panel.querySelector('[data-result-state]');if(!status)return;
   const round=battleRoundPresentation(room,me);status.textContent=round.status;
-  status.dataset.resultStatus=room.practice?'practice':!round.finished?'spectate':room.resultSaved?'saved':'saving';
+  // 운영자 강제 종료: "운영자가 경기를 종료했어요 · 이번 경기는 기록 · 경험치가 없어요" (battleRoundPresentation 이 문구를 정함)
+  status.dataset.resultStatus=battleAdminEnded(room)?'aborted':room.practice?'practice':!round.finished?'spectate':room.resultSaved?'saved':'saving';
 }
 
 /** R-3: only the current round's loadout can supply a picture or a category action. */
@@ -27,7 +28,7 @@ export function createBattleResultPanel(game){
   const guns=resultLoadout(t);let selected=0;
   if(guns.length){
     const paper=node('figure',null,'battle-round-art-paper'),art=node('div'),caption=node('figcaption');paper.append(art,caption);
-    const renderArt=()=>{const gun=guns[selected];art.replaceChildren(gunArtCanvas(game.artFor(me,gun.category),gun.category));caption.textContent=battleCategory(gun.category).name+' · 위력 '+(gun.mods?.power||0)+' / 장전 '+(gun.mods?.reload||0)+' / 안정 '+(gun.mods?.stable||0);};
+    const renderArt=()=>{const gun=guns[selected];art.replaceChildren(gunArtCanvas(game.artFor(me,gun.category),gun.category));caption.textContent=battleCategory(gun.category).name;};
     if(guns.length>1){
       const tabs=node('div',null,'battle-round-gun-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','이번 판 총 선택');
       art.id='battle-round-gun-preview';art.setAttribute('role','tabpanel');
@@ -42,14 +43,14 @@ export function createBattleResultPanel(game){
   }else{
     const empty=node('div',null,'battle-round-art-empty');empty.append(node('h3','이번 판, 내 총'),node('p','이번 판에 사용한 총 그림 정보가 없어요.'),node('p','작업실에서 그림을 만들고 다음 판에 도전해 보세요.'));gallery.append(empty);
   }
-  const summary=node('section',null,'battle-result-summary'),badge=node('span',round.standing,'battle-round-standing');badge.setAttribute('aria-hidden','true');
-  summary.append(badge,node('h3',round.outcome),stats([['처치',amount(me.kills)],['피해',amount(me.damage)],['생존 시간',clock(t?.at??me.survived)]]),node('p','다음 판은 다시 빈손으로 시작해요.','battle-round-start-rule'));
+  const summary=node('section',null,'battle-result-summary'),badge=node('span',round.standing,'battle-round-standing'),winner=battleWinnerPresentation(room),outcome=node('div',null,'battle-round-outcome');badge.setAttribute('aria-hidden','true');
+  if(winner)outcome.append(node('p',winner.title,'battle-round-winner'),node('p',winner.names.join(' · '),'battle-round-winner-names'));outcome.append(node('h3',round.outcome));summary.append(badge,outcome,stats([['처치',amount(me.kills)],['피해',amount(me.damage)],['생존 시간',clock(t?.at??me.survived)]]),node('p','다음 판은 다시 빈손으로 시작해요.','battle-round-start-rule'));
   hero.append(gallery,summary);body.append(hero);
   if(room.recap){const recap=damageRecapText(room.recap),details=node('details',null,'battle-recap');details.append(node('summary',recap.reason+' · 최근 피격'));const list=node('ol');for(const row of recap.rows)list.append(node('li',row));details.append(recap.rows.length?list:node('p','기록된 최근 피해가 없어요.'));body.append(details);}
   if(t){
     const details=node('details',null,'battle-recap');details.append(node('summary','이번 판 플레이 지표'));for(const line of battleMetricLines(t))details.append(node('p',line));
     for(const c of t.categories||[])details.append(node('p',battleCategory(c.category).name+' · 발사 '+amount(c.shots)+' / 피해 '+amount(c.damage)+' / 처치 '+amount(c.kills)));
-    const upgrades=(t.upgrades||[]).map(u=>clock(u.at)+' '+battleCategory(u.category).name+' '+({power:'위력',reload:'장전',stable:'안정'}[u.kind]||'강화')+' '+amount(u.level));details.append(node('p',upgrades.length?'강화 기록 · '+upgrades.join(' → '):'이번 판에는 총을 강화하지 않았어요.'));body.append(details);
+    body.append(details);
   }
   body.append(node('p',nextBattleTip(t),'battle-next-tip'));panel.append(body);
   const footer=node('footer',null,'battle-round-footer');

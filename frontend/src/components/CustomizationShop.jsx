@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { CUSTOM_ITEMS, slotItems, EQUIPMENT, WEAR_SLOTS, BARE, CLINIC_PARTS, SLOT_ICON as icons, wearPatch } from '../data/customization.js';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ItemIcon from './ItemIcon.jsx';
+import { furnitureImage } from '../data/catalog.js';
 import Portrait from './Portrait.jsx';
 import { normalizeLook, baseHair } from '../game/character.js';
 import FittingRoom from './FittingRoom.jsx';
+import FurnitureTryRoom from './FurnitureTryRoom.jsx';
 
 const TITLES = { ...Object.fromEntries(EQUIPMENT), furniture: '가구' };
 const WEAR = WEAR_SLOTS.map(([slot]) => slot);
@@ -26,6 +28,14 @@ export default function CustomizationShop({ engine, player, kind }) {
     </div>
     <p className="shop-hint">게임 화면을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 돌려 뒷모습도 볼 수 있어요.</p>
     {room ? <FittingRoom engine={engine} player={player} /> : <ItemShop engine={engine} player={player} kind={kind} />}
+  </>;
+  // 논현 가구점: 상점 · 내 집에 놓아 보기 (피팅룸처럼 게임 화면이 내 집으로 바뀜)
+  if (kind === 'furniture' && player.customReady) return <>
+    <div className="shop-tabs fit-mode">
+      <button type="button" className={`chip${room ? '' : ' on'}`} onClick={() => setRoom(false)}>상점</button>
+      <button type="button" className={`chip${room ? ' on' : ''}`} onClick={() => setRoom(true)}>🏠 내 집에 놓아 보기</button>
+    </div>
+    {room ? <FurnitureTryRoom engine={engine} player={player} /> : <ItemShop engine={engine} player={player} kind={kind} />}
   </>;
   // 미용실: 옷가게처럼 거울 앞에서 돌려 보기 (피팅룸은 옷 전용)
   if (kind === 'salon' && player.customReady) return <>
@@ -79,12 +89,13 @@ function ItemShop({ engine, player, kind }) {
       <div className="shop-tabs">{choices.map((id) => <button key={id} className={`chip${slot === id ? ' on' : ''}`} onClick={() => { setSlot(id); if (face) setSelected(trial[id] || null); else { setSelected(null); engine.previewLook({}); } }}>{TITLES[id]}</button>)}</div>
       <div className="item-grid">{list.filter((it) => !ownedOnly || player.inventory[it.id]).map((item) => {
         const count = player.inventory[item.id] || 0, wearing = player.look[item.slot] === item.id;
+        // 카드 그림: 가구는 그린 PNG (논현 가구점) · 그림이 없는 가구(트로피 등)는 3D 모형을 찍은 아이콘
         return <button key={item.id} className={`item-card${selected === item.id ? ' sel' : ''}`} onClick={(event) => {
           if (slot === 'furniture') keepFurniturePanelSize(event);
           setSelected(item.id);
           if (face) tryOn({ ...trial, [slot]: item.id });
           else if (slot !== 'furniture') engine.previewLook(wearPatch(item.slot, item.id, player.look));
-        }}>{WEAR.includes(slot) || slot === 'hairItem' ? <ItemIcon id={item.id} fallback={icons[slot]} /> : face ? <Portrait look={{ ...normalizeLook(player.look), ...item.patch, hat: 'none' }} size={56} part={FACE_PART[slot]} /> : <span className="item-icon">{icons[slot]}</span>}<b>{item.name}</b><span>{item.price}냥</span><em>{wearing ? '장착 중' : count ? `${count}개 보유` : '미보유'}</em></button>;
+        }}>{WEAR.includes(slot) || slot === 'hairItem' || (slot === 'furniture' && !furnitureImage(item)) ? <ItemIcon id={item.id} fallback={icons[slot]} /> : face ? <Portrait look={{ ...normalizeLook(player.look), ...item.patch, hat: 'none' }} size={56} part={FACE_PART[slot]} /> : <span className="item-icon">{furnitureImage(item) ? <img src={furnitureImage(item)} alt="" draggable={false} /> : icons[slot]}</span>}<b>{item.name}</b><span>{item.price}냥</span><em>{wearing ? '장착 중' : count ? `${count}개 보유` : '미보유'}</em></button>;
       })}</div>
       {ownedOnly && !list.some((it) => player.inventory[it.id]) && <p>가진 아이템이 없어요. 상점에서 먼저 구매해 주세요.</p>}
       {slot === 'furniture' && selected && <FurniturePreview itemId={selected} />}

@@ -9,16 +9,23 @@ public final class MinigameDtos {
     private MinigameDtos() {
     }
 
-    /** {@code POST /api/v1/games/{id}/start} 응답. seed 는 나중에 판 재현 · 검증에 쓸 수 있게 서버가 정한다. */
-    public record Ticket(UUID ticketId, String gameId, long seed, String startedAt) {
+    /**
+     * {@code POST /api/v1/games/{id}/start} 응답. seed 는 나중에 판 재현 · 검증에 쓸 수 있게 서버가 정한다.
+     * taste: 아직 안 열린 등급의 오늘 맛보기 판 (보상 · 랭킹 · 시즌 없음).
+     */
+    public record Ticket(UUID ticketId, String gameId, long seed, String startedAt, boolean taste) {
     }
 
-    /** Camera-capable games record the selected control mode at run start. */
-    public record StartRequest(String inputMode) {
+    /**
+     * Camera-capable games record the selected control mode at run start.
+     * taste: 잠긴 콘텐츠를 오늘 맛보기로 하겠다 (열린 게임이면 무시하고 보통 판).
+     */
+    public record StartRequest(String inputMode, Boolean taste) {
     }
 
     /** {@code POST /api/v1/games/{id}/results} 본문. ticketId 가 없으면 옛 클라이언트 (유예 기간에만 점수만 기록). 화면이 보낸 coins 는 무시. */
-    public record SubmitRequest(UUID ticketId, Integer score, Integer coins) {
+    public record SubmitRequest(UUID ticketId, Integer score, Integer coins, ConstructionResults.Details construction) {
+        public SubmitRequest(UUID ticketId,Integer score,Integer coins){this(ticketId,score,coins,null);}
     }
 
     /**

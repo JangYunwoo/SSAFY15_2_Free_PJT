@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {battleLook,normalizeBattleControls,loadBattleControls,saveBattleControls,rebindBattleAction,battleAction,battleMoveInput,CONTROL_KEY} from '../src/game/minigames/battleControls.js';
+import {battleLook,normalizeBattleControls,loadBattleControls,saveBattleControls,rebindBattleAction,battleAction,battleMoveInput,battleAimState,CONTROL_KEY} from '../src/game/minigames/battleControls.js';
 import * as graphics from '../src/game/minigames/battlePerformance.js';
 
 test('mouse rotation is independent of event frequency and uses separate ADS gain',()=>{
@@ -16,6 +16,13 @@ test('invalid settings cannot create NaN rotation, extreme speed or ambiguous bi
   assert.equal(settings.sensitivity,.7);assert.equal(settings.ads,1.2);assert.equal(settings.crosshair,1);assert.equal(settings.bindings.pickup,'KeyE');
   const result=battleLook(0,0,Infinity,NaN,settings);assert.deepEqual(result,{yaw:0,pitch:0});
   const extreme=battleLook(0,0,50000,50000,settings);assert.ok(Math.abs(extreme.yaw)<=Math.PI);assert.equal(extreme.pitch,-1.1);
+});
+test('aim mode supports hold or toggle and rejects unknown saved values',()=>{
+  assert.equal(normalizeBattleControls().aimMode,'toggle');
+  assert.equal(normalizeBattleControls({aimMode:'hold'}).aimMode,'hold');
+  assert.equal(normalizeBattleControls({aimMode:'once'}).aimMode,'toggle');
+  assert.equal(battleAimState('hold',false,true),true);assert.equal(battleAimState('hold',true,false),false);
+  assert.equal(battleAimState('toggle',false,true),true);assert.equal(battleAimState('toggle',true,false),true);assert.equal(battleAimState('toggle',true,true),false);
 });
 test('remaps apply to movement and actions while conflicts and menu escape remain protected',()=>{
   const settings=normalizeBattleControls();assert.match(rebindBattleAction(settings,'pickup','KeyW'),/사용 중/);
@@ -56,11 +63,11 @@ test('legacy controls enable frame priority without losing the selected quality 
 test('adaptive rendering starts within the chosen ceiling and fixed mode restores full quality and the shared renderer',()=>{
   const r={ratio:2,shadowMap:{enabled:true},getPixelRatio(){return this.ratio;},setPixelRatio(v){this.ratio=v;},getSize:v=>v.set(1280,720),setSize(){}};
   const shadow={map:null,mapSize:{x:2048,set(x){this.x=x;}},needsUpdate:false};
-  const g={controls:normalizeBattleControls({graphics:'high'}),daylight:{sun:{castShadow:true,shadow}}};
-  graphics.applyBattleQuality(g,r);assert.equal(r.ratio,1);assert.equal(shadow.mapSize.x,1024);
-  g.qualityBudget.tier=0;graphics.applyBattleQuality(g,r);assert.equal(r.ratio,.75);assert.equal(shadow.mapSize.x,512);
-  g.controls.adaptiveGraphics=false;graphics.applyBattleQuality(g,r);assert.equal(r.ratio,1);assert.equal(shadow.mapSize.x,2048);
-  graphics.restoreBattleQuality(g);assert.equal(r.ratio,2);assert.equal(r.shadowMap.enabled,true);assert.equal(g.qualityBudget,null);
+  const workloads=[],shadowRates=[],g={controls:normalizeBattleControls({graphics:'high'}),daylight:{sun:{castShadow:true,shadow},setShadowRate:v=>shadowRates.push(v)},presentation:{setQuality:p=>workloads.push(p)}};
+  graphics.applyBattleQuality(g,r);assert.equal(r.ratio,1);assert.equal(shadow.mapSize.x,1024);assert.equal(shadowRates.at(-1),20);assert.deepEqual(workloads.at(-1),{scatter:.75,effects:.75,terrain:1});
+  g.qualityBudget.tier=0;graphics.applyBattleQuality(g,r);assert.equal(r.ratio,.75);assert.equal(shadow.mapSize.x,512);assert.equal(shadowRates.at(-1),15);assert.deepEqual(workloads.at(-1),{scatter:.45,effects:.5,terrain:0});
+  g.controls.adaptiveGraphics=false;graphics.applyBattleQuality(g,r);assert.equal(r.ratio,1);assert.equal(shadow.mapSize.x,2048);assert.equal(shadowRates.at(-1),30);assert.deepEqual(workloads.at(-1),{scatter:1,effects:1,terrain:1});
+  graphics.restoreBattleQuality(g);assert.equal(r.ratio,2);assert.equal(r.shadowMap.enabled,true);assert.equal(shadowRates.at(-1),null);assert.equal(g.qualityBudget,null);assert.deepEqual(workloads.at(-1),{scatter:1,effects:1,terrain:1});
 });
 
 test('sustained slow frames reduce work; a single pause and menu time do not change quality',()=>{

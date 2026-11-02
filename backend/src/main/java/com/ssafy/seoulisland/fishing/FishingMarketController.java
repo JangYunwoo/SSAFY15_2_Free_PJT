@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,15 +23,17 @@ public class FishingMarketController {
     public FishingMarketController(FishingMarketService fishing) { this.fishing = fishing; }
 
     @PostMapping("/casts")
-    public ResponseEntity<?> cast(@CurrentPlayer PlayerPrincipal me, @RequestHeader("Idempotency-Key") String key) {
-        var result = fishing.cast(me, key);
+    public ResponseEntity<?> cast(@CurrentPlayer PlayerPrincipal me, @RequestHeader("Idempotency-Key") String key,
+                                  @RequestBody(required = false) FishingMarketService.CastRequest body) {
+        var result = fishing.cast(me, key, body);
         return ResponseEntity.status(result.status()).body(result.body());
     }
 
     @PostMapping("/casts/{id}/claim")
     public ResponseEntity<?> claim(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
-                                   @RequestHeader("Idempotency-Key") String key) {
-        var result = fishing.claim(me, id, key);
+                                   @RequestHeader("Idempotency-Key") String key,
+                                   @RequestBody(required = false) FishingMarketService.HookResult body) {
+        var result = fishing.claim(me, id, key, body);
         return ResponseEntity.status(result.status()).body(result.body());
     }
 

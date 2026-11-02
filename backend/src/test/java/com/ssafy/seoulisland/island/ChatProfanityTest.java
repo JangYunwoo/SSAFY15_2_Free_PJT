@@ -25,6 +25,17 @@ class ChatProfanityTest {
                 "시1발", "시2발", "병1신", "개1새끼", "f1u2c3k"))
             assertThat(ChatProfanity.contains(text)).as(text).isTrue();
     }
+
+    @Test
+    void droppedFinalConsonantAndSoundVariantsAreFlagged() {
+        // 실제로 뚫린 채팅: 씨바라라… (받침 뺀 씨바)
+        for (String text : List.of("씨바라라라라라라라", "씨바", "씨 바", "씨1바", "시바 진짜", "쓰발", "띠발", "씨빨", "쉬발",
+                "씨방새", "개쌔끼", "썅년", "십새끼"))
+            assertThat(ChatProfanity.contains(text)).as(text).isTrue();
+        assertThat(ChatProfanity.censor("씨바라라라라라라라").censored()).startsWith("**");
+        for (String text : List.of("시바견 귀여워", "시바이누 키워요", "시 바 견"))
+            assertThat(ChatProfanity.contains(text)).as(text).isFalse();
+    }
     @Test
     void ordinaryConversationAndSubstringsAreAllowed() {
         for (String text : List.of("안녕하세요", "저는 그렇게 생각하지 않아요", "시발점", "시발역에서 기차를 타요",

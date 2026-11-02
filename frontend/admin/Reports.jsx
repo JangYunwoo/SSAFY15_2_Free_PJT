@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
+import { moderationLabel } from './moderationLabel.js';
 
 // ============================================================
 //  🚨 신고함 (docs/designs/server-scale-and-admin.md F-2, admin-console.md §4)
@@ -10,6 +11,7 @@ import { call } from '../src/api/v1.js';
 
 export const REASON_LABEL = { ABUSE: '🤬 욕설', SPAM: '🔁 도배', SCAM: '💸 사기', INAPPROPRIATE: '🖼️ 부적절한 그림/이름', OTHER: '❔ 기타',
   CHAT: '채팅', NAME: '이름', BEHAVIOR: '행동', CHEAT: '부정' };
+const CHANNEL_LABEL = { ISLAND: '섬 공개 채팅', HOME: '집 안 채팅', BATTLE: '배틀 채팅', UNKNOWN: '모름' };
 const STATUS_LABEL = { OPEN: '열림', RESOLVED: '조치함', DISMISSED: '기각', ALL: '전체' };
 const WHO_LABEL = { TARGET: '대상', REPORTER: '신고자', OTHER: '' };
 const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-');
@@ -132,7 +134,7 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
     setMsg('');
     call('POST', `/admin/player-reports/${id}/resolve`, {
       action, durationMinutes: minutes, reason: reason.trim(), publicReason: publicReason.trim() || null, group,
-    }).then((res) => { setMsg(`처리했어요 (신고 ${res.handled}건, 직접 신고한 주민에게는 메일).`); setR(res.report); onDone?.(); })
+    }).then((res) => { setMsg(res.changed === false ? '이미 처리된 신고예요 (다른 관리자가 먼저 처리했을 수 있어요).' : `처리했어요 (신고 ${res.handled}건, 직접 신고한 주민에게는 메일).`); setR(res.report); onDone?.(); })
       .catch((e) => setMsg(why(e)));
   };
 
@@ -148,13 +150,20 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
         <dt>까닭</dt><dd>{REASON_LABEL[r.reason] || r.reason}{r.repeat > 1 ? ` (같은 신고자 ${r.repeat}번)` : ''}</dd>
         <dt>설명</dt><dd>{r.note || '-'}</dd>
         <dt>신고자</dt><dd>{r.reporterName}</dd>
-        {ev.moderation && <><dt>자동 판정</dt><dd>{ev.moderation.provider === 'PROFANITY' ? '욕설 필터 · 로컬 사전 규칙' : `Laya · ${ev.moderation.model || '-'} · ${Number.isFinite(ev.moderation.probability) ? `모델 욕설 점수 ${Math.round(ev.moderation.probability * 100)}%` : '모델 응답 없음 · 규칙 판정'}`}</dd></>}
+        {ev.moderation && <><dt>자동 판정</dt><dd>{moderationLabel(ev.moderation)}</dd></>}
         <dt>신고 시각</dt><dd>{when(r.createdAt)}{r.updatedAt !== r.createdAt ? ` (마지막 ${when(r.updatedAt)})` : ''}</dd>
+        {ev.channel && <><dt>채널</dt><dd>{CHANNEL_LABEL[ev.channel] || ev.channel}{ev.matchId ? <> · 경기 <code>{short(ev.matchId)}</code></> : null}</dd></>}
         <dt>대상 (그때)</dt><dd>{t.nickname} · <code>{t.publicId}</code> · {t.place || '-'} {t.online ? '🟢' : ''}</dd>
         <dt>상태</dt><dd>{STATUS_LABEL[r.status]}{r.handledBy ? ` · ${r.handledBy} · ${when(r.handledAt)} · ${r.handleNote}` : ''}{r.sanctionId ? <> · 제재 <code>{short(r.sanctionId)}</code></> : null}</dd>
       </dl>
       <h3>대상의 최근 채팅 <small className="muted">(신고 순간 서버가 복사{ev.note === 'NO_CHAT_IN_BUFFER' ? ' · 버퍼에 채팅 없음' : ''})</small></h3>
       <ChatLines lines={ev.chat} />
+      {(ev.selected || ev.selectedNote) && (
+        <>
+          <h3>신고자가 고른 줄 <small className="muted">(서버 기록과 맞춘 것만{ev.selectedNote ? ' · 버퍼에 없어 비움' : ''})</small></h3>
+          {ev.selected && <ChatLines lines={[ev.selected]} />}
+        </>
+      )}
       <h3>주변 대화 <small className="muted">({ev.contextPlace || '-'} · 최근 2분, 다른 사람은 주민A · B)</small></h3>
       <ChatLines lines={ev.context} />
       {r.status === 'OPEN' && (

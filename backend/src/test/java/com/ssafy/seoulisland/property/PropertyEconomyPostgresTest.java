@@ -41,6 +41,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ssafy.seoulisland.asset.AssetTransferRepository;
 import com.ssafy.seoulisland.loan.LoanService;
+import com.ssafy.seoulisland.support.LedgerInvariant;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -132,7 +133,10 @@ class PropertyEconomyPostgresTest {
         JsonNode claim(UUID property, String key, int expected) throws Exception { return call("POST", "/me/properties/" + property + "/claim-income", key, null, expected); }
         JsonNode sell(UUID property, String key, int expected) throws Exception { return call("POST", "/me/properties/" + property + "/sell", key, null, expected); }
         JsonNode mine() throws Exception { return call("GET", "/me/properties", null, null, 200); }
-        void coins(long c) { db.sql("UPDATE players SET coin_balance=? WHERE id=?").params(c, player).update(); }
+        LedgerInvariant.Mark mark;
+        void coins(long c) { db.sql("UPDATE players SET coin_balance=? WHERE id=?").params(c, player).update(); mark = LedgerInvariant.mark(db, player); }
+        /** 11번 5-3 원장 불변식 (마지막 coins() 뒤부터) */
+        void invariant() { LedgerInvariant.check(db, mark != null ? mark : LedgerInvariant.mark(db, player)); }
         long balance() throws Exception { return call("GET", "/me/wallet", null, null, 200).path("coinBalance").asLong(); }
     }
 
@@ -349,17 +353,17 @@ class PropertyEconomyPostgresTest {
     @Test void sale_keeps_bought_furniture_and_drops_presence_and_layout() throws Exception {
         User u = new User(); u.coins(10_000);
         UUID p = parcel("SMALL_GARAGE", 1000);
-        db.sql("UPDATE property_parcels SET furniture_allowance='{\"chair_wood\":1}'::jsonb WHERE id=?").param(p).update();
+        db.sql("UPDATE property_parcels SET furniture_allowance='{\"birch_stump_stool\":1}'::jsonb WHERE id=?").param(p).update();
         var bought = u.buy(p, 201);
         UUID house = UUID.fromString(bought.path("propertyId").asText());
         String space = bought.path("spaceId").asText();
-        u.call("POST", "/furniture/plant_pot/purchase", key(), null, 201);
+        u.call("POST", "/furniture/glass_terrarium/purchase", key(), null, 201);
         u.call("POST", "/spaces/" + space + "/enter", null, Map.of("returnPosition", Map.of("x", 1, "z", 2, "ry", 0)), 200);
-        u.call("PUT", "/spaces/" + space + "/placements", null, Map.of("layoutVersion", 0, "items", List.of(Map.of("itemId", "chair_wood", "x", 0, "z", 0, "rot", 0))), 200);
+        u.call("PUT", "/spaces/" + space + "/placements", null, Map.of("layoutVersion", 0, "items", List.of(Map.of("itemId", "birch_stump_stool", "x", 0, "z", 0, "rot", 0))), 200);
         u.sell(house, key(), 200);
         assertThat(count("SELECT count(*) FROM placed_assets WHERE space_id=?::uuid", space)).isZero();
         assertThat(count("SELECT count(*) FROM player_space_presence WHERE player_id=?", u.player)).isZero();
-        assertThat(count("SELECT count(*) FROM inventory_stacks s JOIN item_definitions d ON d.id=s.item_definition_id WHERE s.player_id=? AND d.code='MVP5_FURNITURE_plant_pot' AND s.quantity=1", u.player)).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM inventory_stacks s JOIN item_definitions d ON d.id=s.item_definition_id WHERE s.player_id=? AND d.code='MVP5_FURNITURE_glass_terrarium' AND s.quantity=1", u.player)).isEqualTo(1);
     }
 
     @Test void sale_races_with_claiming() throws Exception {
@@ -555,6 +559,154 @@ class PropertyEconomyPostgresTest {
                 // 다 갚은 뒤 팔렸으면 BURNED, 아직 안 팔렸으면 그대로 내 집
                 assertThat(lifecycle).isEqualTo(sales == 1 ? "BURNED" : "ACTIVE");
             }
+        }
+    }
+
+    // --- 11번 4-a: 돈 복사 · 악용 차단 (새 테스트는 모두 끝에 5-3 원장 불변식 확인) ------------------
+    // 이 클래스는 기본 설정(app.property.sell-basis=CURRENT). MIN_PURCHASE 쪽은 PropertySellBasisPostgresTest.
+
+    @Test void sell_basis_defaults_to_current_and_keeps_the_old_quote() throws Exception {
+        User u = new User(); u.coins(10_000);
+        UUID p = parcel("SMALL_GARAGE", 5000);
+        UUID house = u.own(p);
+        db.sql("UPDATE property_parcels SET base_price=9000 WHERE id=?").param(p).update();
+        var q = item(u.mine(), house).path("sellQuote");
+        assertThat(q.path("currentPrice").asLong()).isEqualTo(9000);
+        assertThat(q.path("purchasePrice").asLong()).isEqualTo(5000);
+        assertThat(q.path("basis").asLong()).as("기본 CURRENT = 예전 동작 (지금 값 기준)").isEqualTo(9000);
+        assertThat(q.path("payout").asLong()).isEqualTo(7650);
+        var sold = u.sell(house, key(), 200);
+        assertThat(sold.path("currentPrice").asLong()).isEqualTo(9000);
+        assertThat(sold.path("purchasePrice").asLong()).isEqualTo(5000);
+        assertThat(sold.path("basis").asLong()).isEqualTo(9000);
+        assertThat(sold.path("payout").asLong()).isEqualTo(7650);
+        assertThat(u.balance()).isEqualTo(10_000 - 5000 + 7650);
+        u.invariant();
+    }
+
+    @Test void buy_sell_cycles_only_lose_money() throws Exception {
+        User u = new User(); u.coins(10_000);
+        UUID p = parcel("SMALL_GARAGE", 5000);
+        long last = u.balance();
+        for (int i = 0; i < 5; i++) {
+            UUID house = u.own(p);
+            assertThat(u.sell(house, key(), 200).path("payout").asLong()).isEqualTo(4250);
+            long now = u.balance();
+            assertThat(now).as("%d번째 사고팔기 뒤 잔액은 줄기만", i + 1).isLessThan(last);
+            last = now;
+        }
+        assertThat(last).isEqualTo(10_000 - 5 * 750);
+        assertThat(count("SELECT COALESCE(sum(amount),0) FROM coin_transactions WHERE player_id=? AND reason_type IN ('PROPERTY_BUY','PROPERTY_SELL')", u.player))
+                .isEqualTo(-5 * 750);
+        u.invariant();
+    }
+
+    @Test void cash_and_mortgage_purchase_of_one_parcel_race_once() throws Exception {
+        for (int round = 0; round < 3; round++) {
+            User cash = new User(), mortgaged = new User(); cash.coins(10_000); mortgaged.coins(2000);
+            UUID p = parcel("SMALL_GARAGE", 5000);
+            var statuses = race(List.<Callable<Integer>>of(
+                    () -> cash.send("POST", "/property-parcels/" + p + "/purchase", key(), null).statusCode(),
+                    () -> mortgaged.send("POST", "/loans/mortgage", key(), Map.of("parcelId", p, "loanAmount", 3500)).statusCode()));
+            assertThat(statuses).as("round %d", round).containsExactlyInAnyOrder(201, 409);
+            assertThat(count("SELECT count(*) FROM property_instances WHERE parcel_id=? AND released_at IS NULL", p)).isEqualTo(1);
+            User loser = statuses.get(0) == 201 ? mortgaged : cash;
+            assertThat(loser.balance()).as("진 쪽 잔액 그대로").isEqualTo(loser == cash ? 10_000 : 2000);
+            assertThat(count("SELECT count(*) FROM loans WHERE player_id=?", loser.player)).isZero();
+            assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type IN ('PROPERTY_BUY','LOAN_DISBURSE')", loser.player)).isZero();
+            assertThat(count("SELECT count(*) FROM business_operations WHERE actor_player_id=? AND operation_type IN ('PROPERTY_BUY','LOAN_MORTGAGE')", loser.player)).isZero();
+            assertThat(count("SELECT count(*) FROM owned_assets WHERE owner_player_id=? AND asset_type='PROPERTY'", loser.player)).isZero();
+            cash.invariant();
+            mortgaged.invariant();
+        }
+    }
+
+    @Test void repay_then_sell_loses_fee_and_interest() throws Exception {
+        User u = new User(); u.coins(6000);
+        var bought = u.call("POST", "/loans/mortgage", key(), Map.of("parcelId", parcel("SMALL_GARAGE", 5000), "loanAmount", 3500), 201);
+        UUID house = UUID.fromString(bought.path("propertyId").asText());
+        String loan = bought.path("loan").path("loanId").asText();
+        assertThat(u.sell(house, key(), 409).path("code").asText()).isEqualTo("PROPERTY_COLLATERALIZED");
+        // 하루 지난 것처럼 (이자 1% = 35)
+        db.sql("UPDATE loans SET created_at=created_at - interval '1 day', accrued_until=accrued_until - interval '1 day' WHERE id=?::uuid").param(loan).update();
+        var repaid = u.call("POST", "/loans/" + loan + "/repayments", key(), Map.of("amount", 100_000), 201);
+        assertThat(repaid.path("interestPaid").asLong()).isEqualTo(35);
+        assertThat(repaid.path("paid").asLong()).isEqualTo(3535);
+        assertThat(u.sell(house, key(), 200).path("payout").asLong()).isEqualTo(4250);
+        // 순손익 = 산 값 −5,000 + 대출 3,500 − 상환 3,535 + 판매 4,250 = −(수수료 15% 750 + 이자 35)
+        assertThat(u.balance()).isEqualTo(6000 - (750 + 35));
+        u.invariant();
+    }
+
+    @Test void strangers_cannot_sell_cash_loan_build_or_expand_my_home() throws Exception {
+        User owner = new User(), stranger = new User(); owner.coins(20_000); stranger.coins(1000);
+        UUID house = owner.own(parcel("SMALL_GARAGE", 1500));
+        UUID home = UUID.fromString(owner.call("POST", "/home-sites/purchase", key(), Map.of("roof", "pink", "wall", "cream"), 201).path("propertyId").asText());
+        owner.mark = LedgerInvariant.mark(db, owner.player);
+        long ownerBalance = owner.balance(), strangerBalance = stranger.balance();
+        String ledger = "SELECT count(*) FROM coin_transactions WHERE player_id=?";
+        long ownerTx = count(ledger, owner.player), strangerTx = count(ledger, stranger.player);
+
+        assertThat(stranger.sell(house, key(), 404).path("code").asText()).isEqualTo("PROPERTY_NOT_OWNED");
+        assertThat(stranger.call("POST", "/loans/cash", key(), Map.of("propertyId", house, "amount", 100), 404).path("code").asText()).isEqualTo("PROPERTY_NOT_FOUND");
+        assertThat(stranger.call("POST", "/me/properties/" + home + "/home-expansion", key(), Map.of("level", 2), 404).path("code").asText()).isEqualTo("PROPERTY_NOT_OWNED");
+        assertThat(stranger.call("POST", "/me/properties/" + house + "/build", key(), Map.of("templateCode", "GARAGE"), 404).path("code").asText()).isEqualTo("PROPERTY_NOT_FOUND");
+        assertThat(stranger.claim(house, key(), 404).path("code").asText()).isEqualTo("PROPERTY_NOT_OWNED");
+        // 본문에 실행자 · 가격 · 금액을 끼워 넣어도 받지 않는다
+        stranger.call("POST", "/loans/cash", key(), Map.of("propertyId", house, "amount", 100, "playerId", owner.player.toString()), 400);
+        stranger.call("POST", "/me/properties/" + house + "/sell", key(), Map.of("ownerPlayerId", stranger.player.toString(), "payout", 99_999), 400);
+        owner.call("POST", "/me/properties/" + house + "/sell", key(), Map.of("price", 99_999), 400);
+        owner.call("POST", "/property-parcels/" + parcel("SMALL_GARAGE", 1500) + "/purchase", key(), Map.of("price", 1), 400);
+        owner.call("POST", "/me/properties/" + home + "/home-expansion", key(), Map.of("level", 2, "price", 1), 400);
+        owner.call("POST", "/loans/cash", key(), Map.of("propertyId", house, "amount", -100), 400);
+
+        assertThat(owner.balance()).isEqualTo(ownerBalance);
+        assertThat(stranger.balance()).isEqualTo(strangerBalance);
+        assertThat(count(ledger, owner.player)).isEqualTo(ownerTx);
+        assertThat(count(ledger, stranger.player)).isEqualTo(strangerTx);
+        assertThat(count("SELECT count(*) FROM loans WHERE player_id IN (?,?)", owner.player, stranger.player)).isZero();
+        assertThat(count("SELECT count(*) FROM owned_assets WHERE id IN (?,?) AND owner_player_id=? AND lifecycle_status='ACTIVE'", house, home, owner.player)).isEqualTo(2);
+        assertThat(count("SELECT home_level FROM space_instances WHERE property_asset_id=?", home)).isEqualTo(1);
+        owner.invariant();
+        stranger.invariant();
+    }
+
+    /** DB 로 바로 준 보유 부동산 (구매 경로가 없는 등급도 담보로 시험). */
+    UUID held(UUID owner, String propertyClass, long price) {
+        UUID parcel = UUID.randomUUID(), asset = UUID.randomUUID();
+        boolean land = propertyClass.equals("LAND"), farmland = propertyClass.equals("FARMLAND");
+        boolean unit = propertyClass.equals("APARTMENT") || propertyClass.equals("OFFICETEL");
+        db.sql("INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,development_stage,exterior_style,building_code,unit_label,area_m2,soil_type,water_supply) VALUES(?,?,?,'종로구','STUDIO',?,?,3000,?,?,?,?,24,'양토','급수대')")
+                .params(parcel, "X-" + parcel.toString().substring(0, 8), "담보 " + propertyClass, propertyClass, price, land || farmland ? "LAND" : "BUILT",
+                        land ? "LAND" : farmland ? "FARM_GARDEN" : propertyClass.equals("FARM") ? "FARM" : "HANOK", unit ? parcel.toString() : null, unit ? "101호" : null).update();
+        db.sql("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES(?,'PROPERTY',?,'ACTIVE')").params(asset, owner).update();
+        db.sql("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price) VALUES(?,?,'STUDIO',?)").params(asset, parcel, price).update();
+        db.sql("INSERT INTO space_instances(id,property_asset_id) VALUES(?,?)").params(UUID.randomUUID(), asset).update();
+        return asset;
+    }
+
+    @Test void max_cash_borrowing_is_below_purchase_price_for_every_class() throws Exception {
+        var classes = db.sql("SELECT property_class FROM property_class_configs ORDER BY property_class").query(String.class).list();
+        assertThat(classes).contains("FARM", "OFFICETEL", "APARTMENT", "HOME", "LAND");
+        for (String cls : classes) {
+            // 등급 대표 값: 카탈로그에서 가장 싼 매물 (일부러 압류당하기에 가장 유리한 쪽)
+            long price = db.sql("SELECT COALESCE(min(base_price), 500) FROM property_parcels WHERE property_class=? AND base_price > 0").param(cls).query(Long.class).single();
+            User u = new User(); u.coins(0);
+            UUID house = held(u.player, cls, price);
+            long borrowed = 0; int taken = 0;
+            while (taken < 3) {
+                long limit = 0;
+                for (JsonNode c : u.call("GET", "/loans", null, null, 200).path("collateral"))
+                    if (c.path("propertyId").asText().equals(house.toString())) limit = c.path("cashLimit").asLong();
+                if (limit < 10) break;
+                u.call("POST", "/loans/cash", key(), Map.of("propertyId", house, "amount", limit), 201);
+                borrowed += limit; taken++;
+            }
+            assertThat(borrowed).as("%s (%d냥): 빌린 총액 < 산 값 → 일부러 압류당하면 손해", cls, price).isLessThan(price).isLessThanOrEqualTo(price * 70 / 100);
+            var more = u.send("POST", "/loans/cash", key(), Map.of("propertyId", house, "amount", 10));
+            assertThat(more.statusCode()).as("%s 더 빌리기: %s", cls, more.body()).isIn(409, 422);
+            assertThat(more.body()).containsAnyOf("LOAN_LIMIT", "TOO_MANY_LOANS");
+            u.invariant();
         }
     }
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { call, invalidateSession } from '../src/api/v1.js';
-import { adminApi, campaignBody, coinAdjustment, dashboardInsights, gateFromError, linePath, toCsv } from '../admin/adminApi.js';
+import { adminApi, adminReason, doneText, campaignBody, coinAdjustment, dashboardInsights, gateFromError, linePath, toCsv } from '../admin/adminApi.js';
 
 // 관리자 콘솔 (server-scale-and-admin.md S11): 로그인 가드 · 버튼이 부르는 API · CSV · 캠페인 입력
 
@@ -43,19 +43,22 @@ test('관리자 쓰기 버튼은 CSRF 토큰을 붙여 보낸다 (캠페인 실�
     requests.push({ url, ...options });
     return response(url.endsWith('/auth/csrf') ? { headerName: 'X-CSRF-TOKEN', token: 'admin-csrf' } : { status: 'DONE' });
   };
-  const r = await adminApi(call).runCampaign('c1', 12);
+  const r = await adminApi(call).runCampaign('c1', { count: 12, confirmToken: 'tok', total: 1200 });
   assert.equal(r.status, 'DONE');
   const sent = requests.at(-1);
   assert.equal(sent.url, '/api/v1/admin/reward-campaigns/c1/run');
   assert.equal(sent.method, 'POST');
   assert.equal(sent.headers['X-CSRF-TOKEN'], 'admin-csrf');
-  assert.deepEqual(JSON.parse(sent.body), { expectedCount: 12 });
+  assert.deepEqual(JSON.parse(sent.body), { expectedCount: 12, confirmToken: 'tok' });
+  // RUNNING 이어서 지급: 토큰 없이 빈 본문
+  await adminApi(call).runCampaign('c1');
+  assert.deepEqual(JSON.parse(requests.at(-1).body), {});
 });
 
 test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 · 디자인 숨기기 · 시즌 · 칭호', async () => {
   const { calls, api } = recorder();
   await api.previewCampaign('c1');
-  await api.runCampaign('c1', null);
+  await api.runCampaign('c1');
   await api.cancelCampaign('c1', '잘못 만듦');
   await api.runQuery('coin-spikes', { days: 2, min: '', limit: 50 });
   await api.sql('SELECT 1');
@@ -63,12 +66,18 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   await api.unhideDrawn('d1', '다시 봄');
   await api.moderate('v1', 'SUSPENDED', '신고 확인', 'r1');
   await api.drawnVehicles({ playerId: 'p1', q: '', hidden: 'true' });
-  await api.activateSeason('s1');
+  await api.activateSeason('s1', '시즌 시작');
   await api.dashboard();
   await api.setPlayerTitle('p1', { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
   await api.removePlayerTitle('p1', '기간 종료');
   await api.renamePlayer('p1', { nickname: '한주민', reason: 'CS 요청', message: null });
-  await api.restartMainStory('p1', 3, '3차 자동차 QA');
+  await api.restartMainStory('p1', 3, '3차 자동차 QA', 'dialog-key-1');
+  await api.setMainStoryActive('p1', false, '미션 끄기');
+  await api.mainStoryFunnel(7, 'new');
+  await api.economyIncome(14);
+  await api.inspectMainStory('p1');
+  await api.moveMainStory('p1', { chapter: 2, step: 'MEET_YUNA' }, '유나 QA');
+  await api.mainStoryFlags();
   assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
     'POST /admin/reward-campaigns/c1/preview',
     'POST /admin/reward-campaigns/c1/run',
@@ -85,29 +94,39 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
     'DELETE /admin/players/p1/title',
     'PATCH /admin/players/p1/nickname',
     'POST /admin/players/p1/main-story/restart',
+    'PUT /admin/players/p1/main-story/status',
+    'GET /admin/main-story/funnel?days=7&segment=new',
+    'GET /admin/economy/income?days=14',
+    'GET /admin/players/p1/main-story/inspect',
+    'POST /admin/players/p1/main-story/move',
+    'GET /admin/main-story/flags',
   ]);
-  assert.deepEqual(calls[1].body, { expectedCount: null });
+  assert.deepEqual(calls.at(-2).body, { chapter: 2, step: 'MEET_YUNA', reason: '유나 QA' });
+  assert.deepEqual(calls[1].body, {}, 'RUNNING 이어서 지급은 빈 본문');
   assert.ok(calls[1].timeout >= 60000, '지급은 오래 걸릴 수 있어 긴 시간 제한');
   assert.deepEqual(calls[2].body, { reason: '잘못 만듦' });
   assert.deepEqual(calls[4].body, { sql: 'SELECT 1' });
   assert.deepEqual(calls[5].body, { reason: '부적절한 그림', message: null });
   assert.deepEqual(calls[7].body, { status: 'SUSPENDED', reason: '신고 확인', reportId: 'r1' });
   assert.equal(calls[7].key, 'key-1', '디자인 심사는 Idempotency-Key 필수');
-  assert.deepEqual(calls.at(-4).body, { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
-  assert.deepEqual(calls.at(-3).body, { reason: '기간 종료' });
-  assert.deepEqual(calls.at(-2).body, { nickname: '한주민', reason: 'CS 요청', message: null });
-  assert.deepEqual(calls.at(-1).body, { chapter: 3, reason: '3차 자동차 QA' });
+  assert.deepEqual(calls.at(-10).body, { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
+  assert.deepEqual(calls.at(-9).body, { reason: '기간 종료' });
+  assert.deepEqual(calls.at(-8).body, { nickname: '한주민', reason: 'CS 요청', message: null });
+  assert.deepEqual(calls.at(-7).body, { chapter: 3, reason: '3차 자동차 QA' });
+  assert.deepEqual(calls.at(-6).body, { active: false, reason: '미션 끄기' });
 });
 
-test('유저 상세 메인 미션 관리 UI는 상태와 3차 재시작, 미래 차수 잠금을 제공한다', () => {
+test('유저 상세 메인 미션 관리 UI는 상태 · 미션 켜기 끄기 · 아무 차수나 켜기를 제공한다', () => {
   const source = readFileSync(new URL('../admin/AdminApp.jsx', import.meta.url), 'utf8');
   assert.match(source, /메인 미션 진척도 관리/);
   assert.match(source, /현재 차수/);
   assert.match(source, /현재 단계 코드/);
-  assert.match(source, /3차부터 다시 · 첫 자동차/);
-  assert.match(source, /chapter > story\.maxReachedChapter/);
+  assert.match(source, /role="switch"/);
+  assert.match(source, /ON · 깸/);
+  assert.doesNotMatch(source, /chapter > story\.maxReachedChapter/);
+  assert.match(source, /메인 미션 끄기/);
   assert.match(source, /window\.confirm/);
-  assert.match(source, /재시작 사유 \(감사 로그 기록 필수\)/);
+  assert.match(source, /작업 사유 \(감사 로그 기록 필수\)/);
   assert.match(source, /<MainStoryManagement key=\{p\.id\}/, '플레이어 변경 시 입력·결과 상태를 초기화한다');
   assert.match(source, /return onDone\?\.\(\)/, '상세 새로고침이 끝날 때까지 재실행을 막는다');
 });
@@ -158,4 +177,81 @@ test('운영 요약: 처리할 문제와 이동할 화면을 쉬운 말로 만�
 test('꺾은선: 가장 큰 값이 위, 0 은 아래', () => {
   assert.equal(linePath([], 100, 50), '');
   assert.equal(linePath([0, 10], 100, 50, 0), 'M0.0,50.0 L100.0,0.0');
+});
+
+test('단계 이동 선택지: 장+단계 · 6장 뒤 막을 서버 요청으로 바꾼다', async () => {
+  const { moveOptions, moveTarget } = await import('../admin/storyChapters.js');
+  const options = moveOptions({ chapters: { 2: ['TRY_DELIVERY', 'MEET_YUNA'], 1: ['ARRIVE_GWANGHWAMUN'] }, acts: ['ACT3', 'ACT4'] });
+  assert.deepEqual(options.map((o) => o.value), ['1:ARRIVE_GWANGHWAMUN', '2:TRY_DELIVERY', '2:MEET_YUNA', 'ACT3', 'ACT4']);
+  assert.deepEqual(moveTarget('2:MEET_YUNA'), { chapter: 2, step: 'MEET_YUNA' });
+  assert.deepEqual(moveTarget('ACT4'), { act: 'ACT4' });
+  assert.equal(moveTarget(''), null);
+  assert.deepEqual(moveOptions(null), []);
+});
+
+test('차수 ON/OFF: N을 켜면 1~N 모두 ON, N을 끄면 N~6 모두 OFF', async () => {
+  const { clearedChapters, chapterToggleTarget } = await import('../admin/storyChapters.js');
+  assert.equal(clearedChapters({ status: 'ACTIVE', currentChapter: 1 }), 0);
+  assert.equal(clearedChapters({ status: 'ACTIVE', currentChapter: 3 }), 2);
+  assert.equal(clearedChapters({ status: 'COMPLETED', currentChapter: 6 }), 6);
+  assert.equal(chapterToggleTarget(0, 6), 7, '6을 켜면 전부 깬 상태');
+  assert.equal(chapterToggleTarget(6, 2), 2, '2를 끄면 2차 처음으로 (3~6도 OFF)');
+  assert.equal(chapterToggleTarget(2, 4), 5, '4를 켜면 1~4 ON · 5차 처음');
+  assert.equal(chapterToggleTarget(2, 2), 2);
+});
+
+test('관리자 사유: 앞뒤 공백 빼고 2~500자만 통과 (서버 AdminReason 과 같은 규칙)', () => {
+  assert.equal(adminReason(null), null);
+  assert.equal(adminReason(''), null);
+  assert.equal(adminReason('  '), null);
+  assert.equal(adminReason(' a '), null);
+  assert.equal(adminReason('가'.repeat(501)), null);
+  assert.equal(adminReason(' 점검 '), '점검');
+  assert.equal(adminReason('가'.repeat(500)), '가'.repeat(500));
+});
+
+test('사유를 받게 바뀐 버튼: 시즌 켜기 · 끝내기 · 공지 내리기 · 점검 끝은 본문에 reason', async () => {
+  const { calls, api } = recorder();
+  await api.activateSeason('s1', '시즌 시작');
+  await api.endSeason('s1', '시즌 마감');
+  await api.cancelAnnouncement('a1', '오타');
+  await api.endMaintenance('m1', '점검 완료');
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
+    'POST /admin/race-seasons/s1/activate',
+    'POST /admin/race-seasons/s1/end',
+    'POST /admin/announcements/a1/cancel',
+    'POST /admin/maintenance/m1/end',
+  ]);
+  assert.deepEqual(calls.map((c) => c.body), [{ reason: '시즌 시작' }, { reason: '시즌 마감' }, { reason: '오타' }, { reason: '점검 완료' }]);
+});
+
+test('사유 입력칸 · 감사 탭 요청 ID 열이 화면에 있다', () => {
+  const app = readFileSync(new URL('../admin/AdminApp.jsx', import.meta.url), 'utf8');
+  assert.match(app, /<th>요청 ID<\/th>/);
+  assert.match(app, /r\.requestId/);
+  assert.match(app, /announcements\/\$\{a\.id\}\/cancel`, \{ reason \}/);
+  assert.match(app, /maintenance\/\$\{open\.id\}\/end`, \{ reason \}/);
+  const seasons = readFileSync(new URL('../admin/Seasons.jsx', import.meta.url), 'utf8');
+  assert.match(seasons, /disabled=\{!reason\}/);
+  const qa = readFileSync(new URL('../admin/QaBoard.jsx', import.meta.url), 'utf8');
+  assert.match(qa, /instruction: text\.trim\(\), reason/);
+  assert.match(qa, /\|\| !reason\}/);
+  const market = readFileSync(new URL('../src/api/marketApi.js', import.meta.url), 'utf8');
+  assert.match(market, /\{ templateId: template, reason \}/);
+});
+
+test('위험 쓰기 한 번만 (9번 2-c): callOnce 는 대화상자 키를 그대로 보내고, 키가 없거나 틀리면 보내지 않는다', async () => {
+  const { calls, api } = recorder({ changed: false });
+  const key = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+  await api.callOnce('POST', '/admin/players/p1/kick', { reason: '도배' }, key);
+  await api.callOnce('POST', '/admin/players/p1/kick', { reason: '도배' }, key); // 같은 창에서 다시 누름 = 같은 키
+  await api.createCampaign({ title: 't' }, key);
+  await api.createSeason({ code: 's' }, key);
+  assert.deepEqual(calls.map((c) => c.key), [key, key, key, key]);
+  await assert.rejects(api.callOnce('POST', '/admin/players/p1/kick', {}, undefined));
+  await assert.rejects(api.callOnce('POST', '/admin/players/p1/kick', {}, 'short'));
+  await assert.rejects(api.createCampaign({ title: 't' }));
+  assert.equal(calls.length, 4);
+  assert.equal(doneText({ changed: false }, '내보냈어요.'), '이미 처리됐어요.');
+  assert.equal(doneText({ changed: true }, '내보냈어요.'), '내보냈어요.');
 });

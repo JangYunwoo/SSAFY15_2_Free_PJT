@@ -6,6 +6,7 @@
 import { authApi } from '../api/authApi.js';
 import { profileApi } from '../api/profileApi.js';
 import { walletApi } from '../api/walletApi.js';
+import { COFFEE_MENU, COFFEE_PRICE } from './coffeeBuff.js';
 import { call, newKey } from '../api/v1.js';
 import { gameApi } from '../api/gameApi.js';
 import { MinigameTickets } from './minigameTickets.js';
@@ -27,7 +28,7 @@ export class Save {
     this.online = false;
     this.customReady = false; this.customBusy = false; this.pendingCustom = new Map();
     this.member = false; this.authenticated = false; this.owner = 0;
-    this.role = null;
+    this.role = null; this.nicknamePending = false;
     this.coinRevision = 0;
     this.loaded = false; // 서버 프로필을 읽었을 때만 저장 (못 읽었는데 기본값으로 덮어쓰지 않게)
     this.dirty = new Set(); this.timer = null;
@@ -74,12 +75,13 @@ export class Save {
     this.reset();
     const owner = ++this.owner;
     this.member = true; this.authenticated = true; this.online = true;
-    this.role = me.account?.role ?? 'USER';
+    this.role = me.account?.role ?? 'USER'; this.nicknamePending = p.nicknamePending === true;
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.customRevision = 0;
     this.profileLook = null; this.printLook = null; this.customLook = null;
     this.coinRevision += 1;
     Object.assign(this.data, blank(), { playerId: p.id, name: p.nickname, coins: p.coinBalance });
+    this.playSeconds = Number(p.playSeconds) || 0; // 누적 플레이 시간 (서버가 섬 접속 중 1분마다 더함 · 시작 화면 이어하기 카드)
     prefs.replace({});
     try {
       const pr = await profileApi.get();
@@ -97,7 +99,7 @@ export class Save {
   }
   guest() {
     this.reset();
-    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false; this.role = null;
+    this.owner++; this.coinRevision += 1; this.member = false; this.authenticated = false; this.online = false; this.role = null; this.nicknamePending = false; this.playSeconds = 0;
     this.customReady = false; this.customBusy = false; this.pendingCustom.clear();
     this.configured = false; this.profileLook = null; this.printLook = null; this.customLook = null;
     const { prefs: kept = {}, ...back } = this.guestData || {};
@@ -115,9 +117,9 @@ export class Save {
   }
   publish() {
     const d = this.data;
-    ui.set({ player: { id: d.playerId, nickname: d.name, coins: d.coins, look: d.look, inventory: d.inventory, house: d.house,
+    ui.set({ player: { id: d.playerId, nickname: d.name, coins: d.coins, playSeconds: this.playSeconds || 0, look: d.look, inventory: d.inventory, house: d.house,
       member: this.member, customReady: this.customReady, customBusy: this.customBusy },
-      account: this.member ? { id: d.playerId, nickname: d.name, role: this.role, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
+      account: this.member ? { id: d.playerId, nickname: d.name, nicknamePending: this.nicknamePending, role: this.role, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
   }
   async resume() {
     // 저장된 모습으로 캐릭터를 자동 생성하는 건 login() 에서 이름을 바꾼 뒤로 미룬다 (먼저 만들면 무료 이름 변경이 막힘)
@@ -139,6 +141,7 @@ export class Save {
           const me = await call('PATCH', '/me/onboarding/nickname', { nickname });
           if (owner !== this.owner || !this.authenticated) throw new Error('로그인 상태가 바뀌었어요.');
           this.data.name = me.player.nickname;
+          this.nicknamePending = me.player.nicknamePending === true;
           if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };
         } catch (e) {
           // 이미 캐릭터가 있는 계정은 무료 변경이 막힌다. 입장은 막지 않고 원래 이름으로 들어간다 (마이페이지에서 변경)
@@ -158,6 +161,15 @@ export class Save {
 
   // 서버가 알려 준 냥 잔액 반영 (퀘스트 보상 등)
   setCoins(balance) { if (!Number.isFinite(balance)) return; this.coinRevision += 1; this.data.coins = balance; this.publish(); }
+  // 시작 화면으로 돌아올 때 누적 플레이 시간 다시 받기
+  async refreshPlayTime() {
+    if (!this.member || !this.authenticated) return;
+    const owner = this.owner;
+    const me = await authApi.me();
+    if (owner !== this.owner || !Number.isFinite(me?.player?.playSeconds)) return;
+    this.playSeconds = me.player.playSeconds;
+    this.publish();
+  }
   async refreshCoins() {
     if (!this.member || !this.authenticated) return;
     const owner = this.owner, revision = this.coinRevision;
@@ -168,17 +180,22 @@ export class Save {
 
   async renameNickname(nickname) {
     if (!this.member || !this.authenticated) return { ok: false, message: '로그인해 주세요.' };
-    const owner = this.owner;
+    const owner = this.owner, req = `${owner}:${nickname.trim()}`;
+    // 응답을 못 받은 같은 변경은 같은 키로 다시 보내 10,000냥이 두 번 빠지지 않게
+    if (this.renamePending?.req !== req) this.renamePending = { req, key: newKey() };
     try {
-      const me = await authApi.renameNickname(nickname.trim());
+      const me = await authApi.renameNickname(nickname.trim(), this.renamePending.key);
+      this.renamePending = null;
       if (owner !== this.owner || !this.authenticated) return { ok: false, message: '로그인 상태가 바뀌었어요.' };
       this.data.name = me.player.nickname;
+      this.nicknamePending = me.player.nicknamePending === true;
       this.data.coins = me.player.coinBalance;
       this.coinRevision += 1;
       if (this.data.pos) this.data.pos = { ...this.data.pos, name: me.player.nickname };
       this.publish();
       return { ok: true, nickname: me.player.nickname, coinBalance: me.player.coinBalance };
     } catch (error) {
+      if (error?.status) this.renamePending = null; // 서버가 답한 거절은 다시 보내도 같음
       if (error?.details?.coinBalance != null) this.setCoins(error.details.coinBalance);
       return { ok: false, message: error?.message || '닉네임을 바꾸지 못했어요.' };
     }
@@ -202,9 +219,13 @@ export class Save {
 
   // 미니게임 한 판 시작 (base.js start → engine onStart): 회원이면 서버 판 티켓을 받아 둠
   startGame(gameId, inputMode = null) {
-    if (this.member && this.authenticated) this.tickets.start(gameId, inputMode);
+    const taste = this.tasteGameId === gameId;
+    this.tasteGameId = null;
+    if (this.member && this.authenticated) this.tickets.start(gameId, inputMode, taste);
     else this.tickets.clear();
   }
+
+  startTaste(gameId) { this.tasteGameId = gameId; }
 
   // 미니게임 결과. 회원: 티켓 + 점수를 서버로 → 서버가 냥 계산(하루 한도) · 검증. 손님: 이번 접속 메모리에만 (coins = 화면 공식)
   async submit(gameId, score, coins) {
@@ -217,8 +238,9 @@ export class Save {
         const r = await this.tickets.submit(gameId, score);
         if (owner !== this.owner) return { best: d.best[gameId], isBest: false, myRank: null, grantedCoins: 0 };
         this.setCoins(r.coinBalance);
-        if (r.best > d.best[gameId]) { d.best[gameId] = r.best; this.store('best'); }
-        return { best: Math.max(d.best[gameId], r.best || 0), isBest: score > prev, myRank: null, grantedCoins: r.coins || 0, message: r.message || null };
+        if (r.taste) { d.best[gameId] = Math.max(prev, r.best || 0); this.store('best'); }
+        else if (r.best > d.best[gameId]) { d.best[gameId] = r.best; this.store('best'); }
+        return { best: Math.max(d.best[gameId], r.best || 0), isBest: !r.taste && score > prev, myRank: null, grantedCoins: r.coins || 0, message: r.message || null, taste: !!r.taste || r.reason === 'taste' };
       } catch {
         return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: SUBMIT_FAILED };
       }
@@ -238,19 +260,19 @@ export class Save {
 
   // 택시 요금 → { ok } 또는 { ok:false, message }
   //  회원은 서버 원장에서 빠지고 남은 냥을 받아 옴. 응답을 못 받은 같은 요청은 같은 키로 다시 보내 두 번 빠지지 않게
-  // at: 내릴 자리 { x, z } (일반 목적지) — 서버가 요금을 다시 계산하는 데 씀
+  // at: 내릴 자리 { x, z } (일반 목적지) — 회원 요금은 서버가 이 자리까지 거리로 정함 (fare 는 손님 · 화면 표시용)
   async rideTaxi(destination, fare, parcelId, at, placeCode) {
     if (!this.member) return (await this.spend(fare)) ? { ok: true } : { ok: false, message: '냥이 모자라요' };
     if (!this.authenticated) return { ok: false, message: '다시 로그인해 주세요.' };
     const spot = parcelId || !at ? null : { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 };
-    const owner = this.owner, req = `${owner}:${destination}:${fare}:${parcelId || ""}:${spot ? `${spot.x},${spot.z}` : ''}`;
+    const owner = this.owner, req = `${owner}:${destination}:${parcelId || ""}:${spot ? `${spot.x},${spot.z}` : ''}`;
     if (this.taxiPending?.req !== req) this.taxiPending = { req, key: newKey() };
     try {
-      const r = await walletApi.rideTaxi(destination, fare, this.taxiPending.key, parcelId, spot, placeCode);
+      const r = await walletApi.rideTaxi(destination, this.taxiPending.key, parcelId, spot, placeCode);
       this.taxiPending = null;
       if (owner !== this.owner) return { ok: false };
       this.setCoins(r.coinBalance);
-      return { ok: true };
+      return { ok: true, fare: r.fare };
     } catch (e) {
       if (e.status) this.taxiPending = null; // 서버가 답한 거절은 다시 보내도 같음
       if (e.code === 'INSUFFICIENT_COIN') {
@@ -258,6 +280,29 @@ export class Save {
         return { ok: false, message: '냥이 모자라요' };
       }
       return { ok: false, message: e.message || '택시를 부르지 못했어요' };
+    }
+  }
+
+  // 남산 카페 커피 (coffeeBuff.js) → { ok } 또는 { ok:false, message }
+  //  회원은 서버 원장에서 값(서버가 정함)이 빠지고 남은 냥을 받아 옴. 응답을 못 받은 주문은 다음 주문 때 같은 키로 다시 보내 두 번 빠지지 않게
+  async buyCoffee() {
+    if (!this.member) return (await this.spend(COFFEE_PRICE)) ? { ok: true } : { ok: false, message: '냥이 모자라요' };
+    if (!this.authenticated) return { ok: false, message: '다시 로그인해 주세요.' };
+    const owner = this.owner;
+    if (this.cafePending?.owner !== owner) this.cafePending = { owner, key: newKey() };
+    try {
+      const r = await walletApi.orderCafe(COFFEE_MENU, this.cafePending.key);
+      this.cafePending = null;
+      if (owner !== this.owner) return { ok: false };
+      this.setCoins(r.coinBalance);
+      return { ok: true };
+    } catch (e) {
+      if (e.status) this.cafePending = null; // 서버가 답한 거절은 다시 보내도 같음
+      if (e.code === 'INSUFFICIENT_COIN') {
+        if (owner === this.owner) this.setCoins(e.details?.coinBalance);
+        return { ok: false, message: '냥이 모자라요' };
+      }
+      return { ok: false, message: e.message || '커피를 사지 못했어요' };
     }
   }
 

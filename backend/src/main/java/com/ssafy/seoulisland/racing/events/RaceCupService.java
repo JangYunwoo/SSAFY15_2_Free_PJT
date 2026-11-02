@@ -24,8 +24,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.ssafy.seoulisland.economy.CoinLegType;
-import com.ssafy.seoulisland.economy.CoinReasonType;
+import com.ssafy.seoulisland.economy.IncomeSource;
+import com.ssafy.seoulisland.economy.SeasonRewards;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.kart.KartTracks;
@@ -38,7 +38,7 @@ import com.ssafy.seoulisland.kart.KartTracks;
  * </ul>
  * 순위는 그 기간 · 그 트랙의 <b>타임어택</b> 기록(아이템 없음 · 모두 같은 카트 성능)에서 플레이어마다 최고 1줄.
  * 기본 카트로 누구나 참가. 끝난 대회만 보상을 받고 (cup_key, player) 유일이라 한 번만:
- * 1위 300 · 2~3위 150 · 4~10위 80 · 그 밖 참가 20.
+ * 1위 300 · 2~3위 150 · 4~10위 80 · 그 밖 참가 20. 냥은 시즌 보상({@link SeasonRewards}, SEASON_REWARD · 하루 한도 밖 · 시즌 상한).
  */
 @Service
 public class RaceCupService {
@@ -48,11 +48,13 @@ public class RaceCupService {
 
     private final JdbcClient db;
     private final TransactionTemplate tx;
+    private final SeasonRewards seasons;
     Supplier<Instant> clock = Instant::now;
 
-    public RaceCupService(JdbcClient db, PlatformTransactionManager txManager) {
+    public RaceCupService(JdbcClient db, PlatformTransactionManager txManager, SeasonRewards seasons) {
         this.db = db;
         this.tx = new TransactionTemplate(txManager);
+        this.seasons = seasons;
     }
 
     public record Cup(String key, String kind, String trackId, Instant startsAt, Instant endsAt) {
@@ -152,12 +154,11 @@ public class RaceCupService {
                 db.sql("INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status, created_at) VALUES (?, ?, ?, ?, ?, 'COMMITTED', ?)")
                         .params(op, me, OPERATION_TYPE, c.key(), "0".repeat(64), at).update();
                 db.sql("INSERT INTO race_cup_claims(id, cup_key, player_id, business_operation_id, rank, best_time, awarded_coins, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-                        .params(row, c.key(), me, op, mine.rank(), mine.time(), coins, at).update();
-                long total = db.sql("UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now() WHERE id = ? RETURNING coin_balance")
-                        .params(coins, me).query(Long.class).single();
-                db.sql("INSERT INTO coin_transactions(id, player_id, amount, balance_after, reason_type, reason_id, business_operation_id, leg_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-                        .params(UUID.randomUUID(), me, coins, total, CoinReasonType.GAME_REWARD.name(), row, op, CoinLegType.PRIMARY.name(), at).update();
-                return Map.<String, Object>of("key", c.key(), "rank", mine.rank(), "awardedCoins", coins, "totalCoins", total, "replay", false, "balanceBefore", balance);
+                        .params(row, c.key(), me, op, mine.rank(), mine.time(), 0, at).update();
+                // 시즌 보상 (SEASON_REWARD · 하루 한도 밖 · 시즌 상한). 순위 · 금액은 서버 기록에서만
+                SeasonRewards.Paid paid = seasons.pay(me, IncomeSource.RACING, coins, row, op, now, true, false);
+                if (paid.coins() > 0) db.sql("UPDATE race_cup_claims SET awarded_coins = ? WHERE id = ?").params(paid.coins(), row).update();
+                return Map.<String, Object>of("key", c.key(), "rank", mine.rank(), "awardedCoins", paid.coins(), "totalCoins", paid.balance(), "replay", false, "balanceBefore", balance);
             });
         } catch (DuplicateKeyException e) { // 동시에 두 번 → 먼저 들어간 결과
             var won = previous(c.key(), me);

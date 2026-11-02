@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -38,6 +37,7 @@ import com.ssafy.seoulisland.property.PropertyService;
  * <p>이자는 따로 돌리는 작업 없이, 조회·상환할 때 지난 날 수만큼 더한다 ({@link LoanRules#accrue}).
  */
 @Service
+@org.springframework.boot.context.properties.EnableConfigurationProperties(LoanProperties.class)
 public class LoanService {
     private final JdbcClient db;
     private final BusinessOperations operations;
@@ -46,14 +46,16 @@ public class LoanService {
     private final PropertyClock clock;
     private final TransactionTemplate tx;
     private final Duration day;
+    /** 대출 조건 (app.loan.*, 기본값 = 예전 상수) */
+    private final LoanProperties config;
 
     private final com.ssafy.seoulisland.mail.MailService mail;
     private final HomeSiteService homeSites;
 
     public LoanService(JdbcClient db, BusinessOperations operations, PropertyService properties, PropertyEconomyService economy,
             PropertyClock clock, PlatformTransactionManager txManager, com.ssafy.seoulisland.mail.MailService mail, HomeSiteService homeSites,
-            @Value("${app.loan.day-minutes:1440}") long dayMinutes) {
-        if (dayMinutes < 1) throw new IllegalArgumentException("app.loan.day-minutes 는 1 이상이어야 합니다.");
+            LoanProperties config) {
+        this.config = config;
         this.db = db;
         this.operations = operations;
         this.properties = properties;
@@ -62,7 +64,7 @@ public class LoanService {
         this.homeSites = homeSites;
         this.clock = clock;
         this.tx = new TransactionTemplate(txManager);
-        this.day = Duration.ofMinutes(dayMinutes);
+        this.day = Duration.ofMinutes(config.dayMinutes());
     }
 
     // --- 조회 ----------------------------------------------------------------
@@ -93,7 +95,7 @@ public class LoanService {
                     m.put("name", rs.getString("name"));
                     m.put("price", price);
                     m.put("outstanding", outstanding);
-                    m.put("cashLimit", Math.min(LoanRules.MAX_CASH, LoanRules.headroom(price, outstanding)));
+                    m.put("cashLimit", LoanRules.cashLimit(price, outstanding, config.ltvPct(), config.maxCash()));
                     return m;
                 }).list());
         return body;
@@ -101,13 +103,13 @@ public class LoanService {
 
     private Map<String, Object> rules() {
         Map<String, Object> r = new LinkedHashMap<>();
-        r.put("dailyRatePct", LoanRules.DAILY_RATE_BPS / 100.0);
-        r.put("termDays", LoanRules.TERM_DAYS);
-        r.put("graceDays", LoanRules.GRACE_DAYS);
-        r.put("ltvPct", LoanRules.LTV_PCT);
-        r.put("minCash", LoanRules.MIN_CASH);
-        r.put("maxCash", LoanRules.MAX_CASH);
-        r.put("maxActive", LoanRules.MAX_ACTIVE);
+        r.put("dailyRatePct", config.dailyRateBps() / 100.0);
+        r.put("termDays", config.termDays());
+        r.put("graceDays", config.graceDays());
+        r.put("ltvPct", config.ltvPct());
+        r.put("minCash", config.minCash());
+        r.put("maxCash", config.maxCash());
+        r.put("maxActive", config.maxActive());
         r.put("dayMinutes", day.toMinutes());
         return r;
     }
@@ -160,9 +162,9 @@ public class LoanService {
             checkCanBorrow(p);
             long price = db.sql("SELECT base_price FROM property_parcels WHERE id=?").param(parcelId).query(Long.class).optional()
                     .orElseThrow(() -> new ApiProblem(404, "PARCEL_NOT_FOUND", "없는 집입니다."));
-            long limit = LoanRules.headroom(price, 0);
+            long limit = LoanRules.headroom(price, 0, config.ltvPct());
             if (loanAmount > limit)
-                throw new ApiProblem(422, "LOAN_LIMIT", "집값의 " + LoanRules.LTV_PCT + "% 까지만 빌릴 수 있어요.", Map.of("limit", limit));
+                throw new ApiProblem(422, "LOAN_LIMIT", "집값의 " + config.ltvPct() + "% 까지만 빌릴 수 있어요.", Map.of("limit", limit));
             long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
             if (balance + loanAmount < price)
                 throw new ApiProblem(422, "INSUFFICIENT_COIN", "대출을 받아도 집값이 모자랍니다.",
@@ -178,7 +180,7 @@ public class LoanService {
 
     /**
      * 주택담보대출로 배치형 단독주택 사기 (필지가 사는 순간 생기므로 parcelId 대신 고른 색). 규칙은 {@link #mortgage} 와 같다:
-     * 집값의 {@link LoanRules#LTV_PCT}% 까지 빌리고 나머지는 내 냥. 담보는 새로 산 그 집 — 못 갚아 압류되면 섬에서 집이 내려간다.
+     * 집값의 {@link LoanProperties#ltvPct()}% 까지 빌리고 나머지는 내 냥. 담보는 새로 산 그 집 — 못 갚아 압류되면 섬에서 집이 내려간다.
      */
     @Transactional
     public BusinessOperations.Result mortgageHome(UUID account, String roof, String wall, long loanAmount, String key) {
@@ -187,9 +189,9 @@ public class LoanService {
         return operations.execute(p, "LOAN_MORTGAGE_HOME", key, "mortgage-home:" + roof + ":" + wall + ":" + loanAmount, 201, op -> {
             homeSites.requireRoom(p, roof, wall);
             checkCanBorrow(p);
-            long price = homeSites.price(), limit = LoanRules.headroom(price, 0);
+            long price = homeSites.price(), limit = LoanRules.headroom(price, 0, config.ltvPct());
             if (loanAmount > limit)
-                throw new ApiProblem(422, "LOAN_LIMIT", "집값의 " + LoanRules.LTV_PCT + "% 까지만 빌릴 수 있어요.", Map.of("limit", limit));
+                throw new ApiProblem(422, "LOAN_LIMIT", "집값의 " + config.ltvPct() + "% 까지만 빌릴 수 있어요.", Map.of("limit", limit));
             long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
             if (balance + loanAmount < price)
                 throw new ApiProblem(422, "INSUFFICIENT_COIN", "대출을 받아도 집값이 모자랍니다.",
@@ -206,8 +208,8 @@ public class LoanService {
     /** 가진 집을 담보로 현금 대출. 지갑에 들어온다. */
     @Transactional
     public BusinessOperations.Result cash(UUID account, UUID propertyId, long amount, String key) {
-        if (amount < LoanRules.MIN_CASH || amount > LoanRules.MAX_CASH)
-            throw new ApiProblem(400, "INVALID_AMOUNT", "현금 대출은 " + LoanRules.MIN_CASH + "~" + LoanRules.MAX_CASH + "냥이에요.");
+        if (amount < config.minCash() || amount > config.maxCash())
+            throw new ApiProblem(400, "INVALID_AMOUNT", "현금 대출은 " + config.minCash() + "~" + config.maxCash() + "냥이에요.");
         UUID p = player(account, true);
         return operations.execute(p, "LOAN_CASH", key, "cash:" + propertyId + ":" + amount, 201, op -> {
             checkCanBorrow(p);
@@ -220,7 +222,7 @@ public class LoanService {
                     .orElseThrow(() -> new ApiProblem(404, "PROPERTY_NOT_FOUND", "담보로 쓸 내 집을 찾을 수 없습니다."));
             long outstanding = db.sql("SELECT COALESCE(SUM(principal_left),0) FROM loans WHERE collateral_asset_id=? AND status='ACTIVE'")
                     .param(propertyId).query(Long.class).single();
-            long limit = Math.min(LoanRules.MAX_CASH, LoanRules.headroom(price, outstanding));
+            long limit = LoanRules.cashLimit(price, outstanding, config.ltvPct(), config.maxCash());
             if (amount > limit)
                 throw new ApiProblem(422, "LOAN_LIMIT", "이 집으로는 " + limit + "냥까지 빌릴 수 있어요.", Map.of("limit", limit));
             UUID loan = UUID.randomUUID();
@@ -238,8 +240,8 @@ public class LoanService {
         if (hasOverdue(p))
             throw new ApiProblem(409, "LOAN_OVERDUE", "연체 중인 대출을 먼저 갚아야 새로 빌릴 수 있어요.");
         long active = db.sql("SELECT count(*) FROM loans WHERE player_id=? AND status='ACTIVE'").param(p).query(Long.class).single();
-        if (active >= LoanRules.MAX_ACTIVE)
-            throw new ApiProblem(409, "TOO_MANY_LOANS", "대출은 동시에 " + LoanRules.MAX_ACTIVE + "건까지예요.", Map.of("maxActive", LoanRules.MAX_ACTIVE));
+        if (active >= config.maxActive())
+            throw new ApiProblem(409, "TOO_MANY_LOANS", "대출은 동시에 " + config.maxActive() + "건까지예요.", Map.of("maxActive", config.maxActive()));
     }
 
     private boolean hasOverdue(UUID p) {
@@ -254,14 +256,15 @@ public class LoanService {
         return after;
     }
 
+    /** 새 대출 행. 이자율 · 기한 · 압류 시각은 지금 설정값으로 행에 저장한다 — 나중에 설정이 바뀌어도 이 대출은 그대로. */
     private void insertLoan(UUID loan, UUID p, String kind, UUID collateral, long amount, UUID op) {
         long minutes = day.toMinutes();
         db.sql("""
                 INSERT INTO loans(id, player_id, kind, collateral_asset_id, principal, principal_left, daily_rate_bps,
                                   accrued_until, due_at, foreclose_at, business_operation_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?, now(), now() + make_interval(mins => ?), now() + make_interval(mins => ?), ?)
-                """).params(loan, p, kind, collateral, amount, amount, LoanRules.DAILY_RATE_BPS,
-                (int) (minutes * LoanRules.TERM_DAYS), (int) (minutes * (LoanRules.TERM_DAYS + LoanRules.GRACE_DAYS)), op).update();
+                """).params(loan, p, kind, collateral, amount, amount, config.dailyRateBps(),
+                Math.toIntExact(minutes * config.termDays()), Math.toIntExact(minutes * (config.termDays() + config.graceDays())), op).update();
     }
 
     // --- 갚기 ----------------------------------------------------------------
@@ -360,6 +363,90 @@ public class LoanService {
                 "대출을 기한 안에 다 갚지 못해서 '" + name + "'이(가) 압류됐어요." + more,
                 Map.of("propertyName", name, "loans", ids.size(), "settledIncome", income), "foreclose:" + house);
         return new Foreclosed(player, name, ids, income);
+    }
+
+    // --- 상환 안내 메일 --------------------------------------------------------
+
+    public record Reminder(UUID player, UUID loan, String stage, long owed) {}
+
+    private static final java.time.ZoneId KST = java.time.ZoneId.of("Asia/Seoul");
+    private static final java.time.format.DateTimeFormatter WHEN = java.time.format.DateTimeFormatter.ofPattern("M월 d일 HH:mm");
+
+    /**
+     * 갚는 중인 대출마다 상환 안내 메일. 단계는 지금 시각으로 정하고 가장 늦은 단계 하나만 보낸다
+     * (서버가 꺼져 있다 켜져도 지난 안내를 몰아 보내지 않는다):
+     * D7 = 빌린 지 {@link LoanRules#REMIND_AFTER_DAYS}일, D12 = 기한 {@link LoanRules#REMIND_BEFORE_DUE_DAYS}일 전,
+     * OVERDUE = 기한이 지났고 압류 시각 전. 같은 대출 · 같은 단계는 dedupe_key 'loan:&lt;id&gt;:reminder:&lt;단계&gt;' 로 한 번만
+     * (여러 서버 · 재시작에도). 후보는 잠금 없이 고르고, 대출마다 players → loan(SKIP LOCKED) 순으로 잠가 따로 커밋한다
+     * (상환과 같은 잠금 방향). 스케줄러와 테스트가 부른다.
+     */
+    public List<Reminder> remindDue() {
+        int minutes = (int) day.toMinutes();
+        var candidates = db.sql("""
+                SELECT id, player_id, stage FROM (
+                    SELECT l.id, l.player_id,
+                           CASE WHEN l.due_at <= now() THEN 'OVERDUE'
+                                WHEN l.due_at - make_interval(mins => :before) <= now() THEN 'D12'
+                                WHEN l.created_at + make_interval(mins => :after) <= now() THEN 'D7' END AS stage
+                    FROM loans l
+                    WHERE l.status='ACTIVE' AND l.foreclose_at > now()
+                ) c
+                WHERE stage IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM player_mail m WHERE m.player_id=c.player_id AND m.dedupe_key = 'loan:' || c.id || ':reminder:' || c.stage)
+                """).param("before", minutes * LoanRules.REMIND_BEFORE_DUE_DAYS).param("after", minutes * LoanRules.REMIND_AFTER_DAYS)
+                .query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)}).list();
+        var sent = new ArrayList<Reminder>();
+        for (Object[] c : candidates) {
+            Reminder r = tx.execute(s -> remind((UUID) c[1], (UUID) c[0], (String) c[2]));
+            if (r != null) sent.add(r);
+        }
+        return sent;
+    }
+
+    private Reminder remind(UUID player, UUID loanId, String stage) {
+        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
+        // 상환 중이면 건너뛰고 다음 확인 때 다시 본다. 잠근 뒤 아직 ACTIVE · 압류 전인지 다시 확인한다.
+        if (db.sql("SELECT id FROM loans WHERE id=? AND status='ACTIVE' AND foreclose_at > now() FOR UPDATE SKIP LOCKED")
+                .param(loanId).query(UUID.class).optional().isEmpty()) return null;
+        accrue(loanId);
+        record Row(String name, long owed, Instant due, Instant foreclose, int rateBps) {}
+        Row row = db.sql("""
+                SELECT pp.name, l.principal_left + l.interest_left AS owed, l.due_at, l.foreclose_at, l.daily_rate_bps FROM loans l
+                JOIN property_instances pi ON pi.owned_asset_id = l.collateral_asset_id
+                JOIN property_parcels pp ON pp.id = pi.parcel_id
+                WHERE l.id=?
+                """).param(loanId).query((rs, i) -> new Row(rs.getString(1), rs.getLong(2),
+                        rs.getObject(3, OffsetDateTime.class).toInstant(), rs.getObject(4, OffsetDateTime.class).toInstant(), rs.getInt(5))).single();
+        String due = WHEN.format(row.due().atZone(KST)), foreclose = WHEN.format(row.foreclose().atZone(KST));
+        String rate = java.math.BigDecimal.valueOf(row.rateBps(), 2).stripTrailingZeros().toPlainString();
+        String title, body;
+        switch (stage) {
+            case "D7" -> {
+                title = "대출 상환 안내 (빌린 지 " + LoanRules.REMIND_AFTER_DAYS + "일)";
+                body = "'" + row.name() + "'을(를) 담보로 빌린 대출, 지금 갚을 돈은 " + row.owed() + "냥이에요. 기한은 " + due + "까지예요. "
+                        + "남은 원금에 하루 " + rate + "% 이자가 붙으니 일찍 갚을수록 좋아요. 은행 창구에서 언제든 일부·전부 갚을 수 있어요.";
+            }
+            case "D12" -> {
+                title = "대출 기한이 " + LoanRules.REMIND_BEFORE_DUE_DAYS + "일 남았어요";
+                body = "'" + row.name() + "' 담보 대출 기한(" + due + ")이 다가와요. 지금 갚을 돈은 " + row.owed() + "냥이에요. "
+                        + "기한이 지나면 연체가 되어 새로 빌릴 수 없어요. 은행 창구에서 갚아 주세요.";
+            }
+            default -> {
+                title = "대출 기한이 지났어요 (연체)";
+                body = "'" + row.name() + "' 담보 대출 기한(" + due + ")이 지났어요. 지금 갚을 돈은 " + row.owed() + "냥이에요. "
+                        + foreclose + "까지 다 갚지 못하면 담보 집이 압류되고, 그동안 갚은 돈은 돌려받지 못해요. 은행 창구에서 서둘러 갚아 주세요.";
+            }
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("loanId", loanId);
+        data.put("stage", stage);
+        data.put("propertyName", row.name());
+        data.put("owed", row.owed());
+        data.put("dueAt", row.due().toString());
+        data.put("forecloseAt", row.foreclose().toString());
+        boolean ok = mail.send(player, com.ssafy.seoulisland.mail.MailService.Kind.LOAN_REMINDER, title, body, data,
+                "loan:" + loanId + ":reminder:" + stage);
+        return ok ? new Reminder(player, loanId, stage, row.owed()) : null;
     }
 
     // --- 도우미 --------------------------------------------------------------

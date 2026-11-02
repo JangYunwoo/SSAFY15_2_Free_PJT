@@ -50,8 +50,11 @@ public class PlayerReportService {
         this.chatLog = chatLog;
     }
 
-    /** targetPublicId(섬 공개 번호 m…) 또는 targetPlayerId 중 하나 */
-    public record Submit(String targetPublicId, UUID targetPlayerId, String reason, String note) {}
+    /**
+     * targetPublicId(섬 공개 번호 m…) 또는 targetPlayerId 중 하나. messageAt 은 채팅 줄에서 신고할 때 그 줄의 서버 시각(선택) —
+     * 글 내용은 받지 않고, 서버 버퍼에서 같은 사람 · 같은 시각 줄을 찾았을 때만 증거로 쓴다
+     */
+    public record Submit(String targetPublicId, UUID targetPlayerId, String reason, String note, Long messageAt) {}
 
     @Transactional
     public Map<String, Object> submit(UUID reporter, Submit in) {
@@ -73,7 +76,7 @@ public class PlayerReportService {
         // 같은 사람의 동시 요청을 줄 세워 한도 · 합치기를 정확히
         db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(reporter).query(UUID.class).optional()
                 .orElseThrow(() -> new ApiProblem(401, "AUTH_REQUIRED", "로그인이 필요해요."));
-        Map<String, Object> evidence = evidence(reporter, target);
+        Map<String, Object> evidence = evidence(reporter, target, in.messageAt());
         String evidenceJson = json.writeValueAsString(evidence);
         String place = (String) ((Map<?, ?>) evidence.get("target")).get("place");
 
@@ -129,7 +132,7 @@ public class PlayerReportService {
     }
 
     /** 신고 순간의 증거 (채팅은 이 복사본 말고는 어디에도 안 남는다) */
-    Map<String, Object> evidence(UUID reporter, UUID target) {
+    Map<String, Object> evidence(UUID reporter, UUID target, Long messageAt) {
         long now = System.currentTimeMillis();
         List<IslandChatLog.Line> targetLines = chatLog.of(target, now);
         Map<String, Object> live = island.liveOf(target);
@@ -156,6 +159,19 @@ public class PlayerReportService {
             chat.add(line(l, "TARGET", (String) t.get("nickname")));
         }
         e.put("chat", chat);
+        // 신고자가 고른 줄: 서버 버퍼의 대상 줄과 시각이 맞을 때만 (없으면 버퍼에 없다고만 남김)
+        if (messageAt != null) {
+            IslandChatLog.Line picked = targetLines.stream().filter(l -> l.at() == messageAt).findFirst().orElse(null);
+            if (picked != null) {
+                e.put("selected", line(picked, "TARGET", (String) t.get("nickname")));
+            } else {
+                e.put("selectedNote", "SELECTED_NOT_IN_BUFFER");
+            }
+        }
+        // 채널 · 경기 번호: 클라이언트 값이 아니라 서버가 기록한 장소에서 (고른 줄 > 대상의 마지막 장소)
+        String channelPlace = e.get("selected") instanceof Map<?, ?> sel ? (String) sel.get("place") : targetPlace;
+        e.put("channel", channel(channelPlace));
+        e.put("matchId", channelPlace != null && channelPlace.startsWith("battle:") ? channelPlace.substring(7) : null);
         // 맥락은 남기고 제3자 신원은 안 남김: 대상 · 신고자 말고는 주민A, 주민B …
         Map<UUID, String> aliases = new HashMap<>();
         List<Map<String, Object>> ctx = new ArrayList<>();
@@ -190,6 +206,14 @@ public class PlayerReportService {
         m.put("place", l.place());
         m.put("text", l.text());
         return m;
+    }
+
+    /** 섬 공개 채팅(ISLAND) · 집 안(HOME) · 배틀(BATTLE) · 모름(UNKNOWN) */
+    static String channel(String place) {
+        if (place == null || place.isBlank()) return "UNKNOWN";
+        if (place.startsWith("battle:")) return "BATTLE";
+        if (place.startsWith("space:")) return "HOME";
+        return "ISLAND";
     }
 
     /** 0 → A, 25 → Z, 26 → AA */

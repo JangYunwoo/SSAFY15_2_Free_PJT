@@ -1099,6 +1099,103 @@
       "slot": "bottom"
     },
     {
+      "id": "tee_cherry_yellow",
+      "kind": "top",
+      "name": "체리 반팔 티",
+      "price": 1400,
+      "style": "tee",
+      "colors": [
+        "#eef0a8",
+        "#e89aae"
+      ],
+      "fit": "over",
+      "png": "top-tee-cherry-yellow",
+      "slot": "top"
+    },
+    {
+      "id": "skirt_denim_mini",
+      "kind": "bottom",
+      "name": "데님 미니스커트",
+      "price": 1600,
+      "style": "checkskirt",
+      "colors": [
+        "#3e4558",
+        "#8a90a0"
+      ],
+      "waist": "low",
+      "png": "skirt-denim-mini-navy",
+      "slot": "bottom"
+    },
+    {
+      "id": "shoes_canvas_black",
+      "kind": "shoes",
+      "name": "블랙 캔버스 스니커즈",
+      "price": 400,
+      "style": "sneaker",
+      "colors": [
+        "#24242a",
+        "#f2f2f2",
+        "#f2f2f2"
+      ],
+      "png": "shoes-canvas-black",
+      "slot": "shoes"
+    },
+    {
+      "id": "backpack_charcoal",
+      "kind": "bag",
+      "name": "차콜 백팩",
+      "price": 520,
+      "style": "backpack",
+      "colors": [
+        "#3a3a44",
+        "#5c5c68"
+      ],
+      "png": "bag-backpack-charcoal",
+      "slot": "bag"
+    },
+    {
+      "id": "tee_heullyeodo_white",
+      "kind": "top",
+      "name": "흘려도 티 안나는 티",
+      "price": 1400,
+      "style": "tee",
+      "colors": [
+        "#f7f7f5",
+        "#f7f7f5"
+      ],
+      "fit": "over",
+      "len": -0.85,
+      "sleeve": "elbow",
+      "png": "top-tee-heullyeodo-white",
+      "slot": "top"
+    },
+    {
+      "id": "bandana_charcoal",
+      "kind": "hat",
+      "name": "차콜 두건",
+      "price": 300,
+      "style": "bandana",
+      "colors": [
+        "#5e5e62",
+        "#45454a"
+      ],
+      "png": "hat-bandana-charcoal",
+      "slot": "hat"
+    },
+    {
+      "id": "sunglasses_orange_mirror",
+      "kind": "acc",
+      "name": "오렌지 미러 스포츠 선글라스",
+      "price": 320,
+      "style": "sportshades",
+      "colors": [
+        "#e8452a",
+        "#ff8a2a"
+      ],
+      "png": "glasses-sport-orange-mirror",
+      "slot": "faceAcc"
+    },
+    {
       "id": "cap_newsboy_mustard",
       "kind": "hat",
       "name": "머스타드 뉴스보이 캡",
@@ -1151,6 +1248,79 @@
       "slot": "outer"
     },
     {
+      "id": "mustang_brown",
+      "kind": "outer",
+      "name": "브라운 무스탕 재킷",
+      "price": 650,
+      "style": "bomber",
+      "colors": [
+        "#5c4532",
+        "#ede3c8",
+        "#ede3c8"
+      ],
+      "closed": true,
+      "png": "outer-mustang-brown",
+      "slot": "outer"
+    },
+    {
+      "id": "pants_check_cropped_beige",
+      "kind": "bottom",
+      "name": "베이지 체크 7부 바지",
+      "price": 1700,
+      "style": "wide",
+      "colors": [
+        "#cdb896",
+        "#e2d2b0",
+        "#b89a5a"
+      ],
+      "crop": true,
+      "png": "pants-wide-check-beige",
+      "slot": "bottom"
+    },
+    {
+      "id": "socks_rib_crew_white",
+      "kind": "socks",
+      "name": "화이트 골지 크루 삭스",
+      "price": 180,
+      "style": "socks",
+      "colors": [
+        "#f4f4f2",
+        "#f4f4f2",
+        "#e6e7e8"
+      ],
+      "png": "socks-rib-crew-white",
+      "slot": "socks"
+    },
+    {
+      "id": "shoes_penny_loafer_beige",
+      "kind": "shoes",
+      "name": "베이지 페니 로퍼",
+      "price": 420,
+      "style": "loafer",
+      "colors": [
+        "#e2cfa6",
+        "#6a5a48",
+        "#d4bc8a",
+        "#b89a6a"
+      ],
+      "png": "shoes-penny-loafer-beige",
+      "slot": "shoes"
+    },
+    {
+      "id": "earflap_knit_brown",
+      "kind": "hat",
+      "name": "브라운 퍼 귀달이 니트캡",
+      "price": 340,
+      "style": "earflapknit",
+      "colors": [
+        "#5e4a3a",
+        "#ede3c8",
+        "#d6c9a6"
+      ],
+      "png": "hat-earflap-knit-brown",
+      "slot": "hat"
+    },
+    {
       "id": "bomber_green",
       "kind": "top",
       "name": "무스탕 봄버 (그린)",
@@ -1162,6 +1332,19 @@
         "#e8dcc4"
       ],
       "png": "outer-bomber-green",
+      "slot": "outer"
+    },
+    {
+      "id": "raincoat_yellow",
+      "kind": "outer",
+      "name": "노란 우비",
+      "price": 700,
+      "style": "raincoat",
+      "colors": [
+        "#f5c518",
+        "#c9970a"
+      ],
+      "png": "outer-raincoat-yellow",
       "slot": "outer"
     },
     {
@@ -1224,6 +1407,21 @@
         "#ede6d2"
       ],
       "png": "hat-cap-green",
+      "slot": "hat"
+    },
+    {
+      "id": "cap_chimchak_patch",
+      "kind": "hat",
+      "name": "침착 패치 캡",
+      "price": 320,
+      "style": "cap",
+      "colors": [
+        "#8e2018",
+        "#ffffff",
+        "#ffffff"
+      ],
+      "crown": 1.3,
+      "png": "hat-cap-chimchak-burgundy",
       "slot": "hat"
     },
     {
@@ -1867,6 +2065,23 @@
       "slot": "bag"
     },
     {
+      "id": "umbrella_yellow",
+      "kind": "acc",
+      "name": "노란 장우산",
+      "price": 600,
+      "style": "umbrella",
+      "colors": [
+        "#f5c518",
+        "#c9970a",
+        "#b8bcc2",
+        "#8a8e96",
+        "#8a5a3a",
+        "#6a4428"
+      ],
+      "png": "acc-umbrella-yellow",
+      "slot": "handAcc"
+    },
+    {
       "id": "doll_teddy_beige",
       "kind": "acc",
       "name": "테디베어 인형",
@@ -1883,81 +2098,6 @@
       ],
       "png": "acc-teddy-bear-beige",
       "slot": "handAcc"
-    },
-    {
-      "id": "sofa_mint",
-      "kind": "furniture",
-      "name": "민트 소파",
-      "price": 980,
-      "style": "sofa",
-      "colors": [
-        "#7fcb98"
-      ],
-      "size": [
-        2.2,
-        1.0
-      ],
-      "slot": "furniture"
-    },
-    {
-      "id": "table_round",
-      "kind": "furniture",
-      "name": "동그란 탁자",
-      "price": 450,
-      "style": "table",
-      "colors": [
-        "#e9b98f"
-      ],
-      "size": [
-        1.2,
-        1.2
-      ],
-      "slot": "furniture"
-    },
-    {
-      "id": "chair_wood",
-      "kind": "furniture",
-      "name": "나무 의자",
-      "price": 300,
-      "style": "chair",
-      "colors": [
-        "#c99468"
-      ],
-      "size": [
-        0.7,
-        0.7
-      ],
-      "slot": "furniture"
-    },
-    {
-      "id": "bed_pink",
-      "kind": "furniture",
-      "name": "분홍 침대",
-      "price": 1200,
-      "style": "bed",
-      "colors": [
-        "#ff9fb8"
-      ],
-      "size": [
-        1.6,
-        2.4
-      ],
-      "slot": "furniture"
-    },
-    {
-      "id": "lamp_floor",
-      "kind": "furniture",
-      "name": "스탠드 조명",
-      "price": 380,
-      "style": "lamp",
-      "colors": [
-        "#ffe7a8"
-      ],
-      "size": [
-        0.6,
-        0.6
-      ],
-      "slot": "furniture"
     },
     {
       "id": "hair_short",
@@ -2280,6 +2420,26 @@
       "kind": "face"
     },
     {
+      "id": "eyes_sleepy_blue",
+      "name": "나른 블루 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "sleepyBlue"
+      },
+      "price": 350,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_cozy_halfmoon",
+      "name": "포근 반달 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "cozyHalfmoon"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
       "id": "nose_button",
       "name": "동글 코",
       "slot": "noseItem",
@@ -2480,6 +2640,26 @@
       "kind": "face"
     },
     {
+      "id": "cheek_soft_pink",
+      "name": "말랑 핑크 볼",
+      "slot": "cheekItem",
+      "patch": {
+        "cheek": "softPink"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "cheek_apricot",
+      "name": "살구 볼",
+      "slot": "cheekItem",
+      "patch": {
+        "cheek": "apricot"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
       "id": "racing_suit",
       "kind": "top",
       "name": "레이싱 슈트",
@@ -2531,6 +2711,533 @@
       ],
       "reward": true,
       "slot": "hat"
+    },
+    {
+      "id": "darkwood_wardrobe",
+      "kind": "furniture",
+      "name": "다크우드 옷장",
+      "price": 1600,
+      "style": "darkwood_wardrobe",
+      "colors": [
+        "#2e2824",
+        "#1c1714",
+        "#4a403a",
+        "#b8934a"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-darkwood-wardrobe",
+      "slot": "furniture"
+    },
+    {
+      "id": "darkwood_bureau",
+      "kind": "furniture",
+      "name": "다크우드 뷰로 책상",
+      "price": 1100,
+      "style": "darkwood_bureau",
+      "colors": [
+        "#2e2824",
+        "#1c1714",
+        "#4a403a",
+        "#b8934a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-darkwood-bureau",
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_iron_drawers",
+      "kind": "furniture",
+      "name": "원목 철제 서랍장",
+      "price": 650,
+      "style": "wood_iron_drawers",
+      "colors": [
+        "#e3c27a",
+        "#c9a35c",
+        "#1e1e22"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wood-iron-drawers",
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_iron_wagon",
+      "kind": "furniture",
+      "name": "원목 철제 왜건",
+      "price": 700,
+      "style": "wood_iron_wagon",
+      "colors": [
+        "#e3c27a",
+        "#1e1e22",
+        "#2a2a2e",
+        "#2f4a6e",
+        "#4e7a5a",
+        "#8a8e96"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wood-iron-wagon",
+      "slot": "furniture"
+    },
+    {
+      "id": "birch_stump_stool",
+      "kind": "furniture",
+      "name": "자작나무 그루터기 스툴",
+      "price": 280,
+      "style": "birch_stump_stool",
+      "colors": [
+        "#e8e4dc",
+        "#3a3530",
+        "#f2e6c8",
+        "#d9c49a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-birch-stump-stool",
+      "seats": [
+        [
+          0,
+          0
+        ]
+      ],
+      "seatH": 0.4,
+      "slot": "furniture"
+    },
+    {
+      "id": "cream_sofa",
+      "kind": "furniture",
+      "name": "크림 2인 소파",
+      "price": 1300,
+      "style": "cream_sofa",
+      "colors": [
+        "#f3ead6",
+        "#dccdae",
+        "#c9b893"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-cream-sofa",
+      "seats": [
+        [
+          -0.42,
+          0.06
+        ],
+        [
+          0.42,
+          0.06
+        ]
+      ],
+      "seatH": 0.4,
+      "slot": "furniture"
+    },
+    {
+      "id": "log_armchair",
+      "kind": "furniture",
+      "name": "통나무 암체어",
+      "price": 750,
+      "style": "log_armchair",
+      "colors": [
+        "#5a4636",
+        "#3b2d22",
+        "#c9a878",
+        "#e8d3cc",
+        "#cdb2aa"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-log-armchair",
+      "seats": [
+        [
+          0,
+          0.06
+        ]
+      ],
+      "seatH": 0.4,
+      "slot": "furniture"
+    },
+    {
+      "id": "iron_wood_bench",
+      "kind": "furniture",
+      "name": "철제 원목 벤치",
+      "price": 900,
+      "style": "iron_wood_bench",
+      "colors": [
+        "#f0d68a",
+        "#d2b568",
+        "#1e1e22"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-iron-wood-bench",
+      "seats": [
+        [
+          -0.42,
+          0.06
+        ],
+        [
+          0.42,
+          0.06
+        ]
+      ],
+      "seatH": 0.4,
+      "slot": "furniture"
+    },
+    {
+      "id": "white_button_bench",
+      "kind": "furniture",
+      "name": "화이트 버튼 벤치",
+      "price": 420,
+      "style": "white_button_bench",
+      "colors": [
+        "#f6f6f4",
+        "#dadad6",
+        "#c8c8c4"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-white-button-bench",
+      "seats": [
+        [
+          0,
+          0
+        ]
+      ],
+      "seatH": 0.4,
+      "slot": "furniture"
+    },
+    {
+      "id": "white_system_kitchen",
+      "kind": "furniture",
+      "name": "화이트 시스템 키친",
+      "price": 1800,
+      "style": "white_system_kitchen",
+      "colors": [
+        "#f7f7f5",
+        "#e6e6e2",
+        "#b8bcc2",
+        "#2a2a2e"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-white-system-kitchen",
+      "slot": "furniture"
+    },
+    {
+      "id": "white_toilet",
+      "kind": "furniture",
+      "name": "화이트 변기",
+      "price": 600,
+      "style": "white_toilet",
+      "colors": [
+        "#f8f8f6",
+        "#d8dcde",
+        "#b8bcc2"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-white-toilet",
+      "slot": "furniture"
+    },
+    {
+      "id": "white_office_desk",
+      "kind": "furniture",
+      "name": "화이트 사무용 책상",
+      "price": 1200,
+      "style": "white_office_desk",
+      "colors": [
+        "#f4f4f2",
+        "#dce6ea",
+        "#b9c7ce",
+        "#8a969c"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-white-office-desk",
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_full_mirror",
+      "kind": "furniture",
+      "name": "원목 전신거울",
+      "price": 480,
+      "style": "wood_full_mirror",
+      "colors": [
+        "#e3c27a",
+        "#8e93a3",
+        "#b8bdcb"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wood-full-mirror",
+      "slot": "furniture"
+    },
+    {
+      "id": "lily_flower_stand",
+      "kind": "furniture",
+      "name": "백합 플라워 스탠드",
+      "price": 520,
+      "style": "lily_flower_stand",
+      "colors": [
+        "#fafaf2",
+        "#dde3cf",
+        "#e8c04a",
+        "#5e8c4a",
+        "#3f6b33",
+        "#ede6d8"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-lily-flower-stand",
+      "slot": "furniture"
+    },
+    {
+      "id": "cherry_blossom_vase",
+      "kind": "furniture",
+      "name": "벚꽃 가지 화병",
+      "price": 380,
+      "style": "cherry_blossom_vase",
+      "colors": [
+        "#f4d6e0",
+        "#e8b4c8",
+        "#5a4636",
+        "#3a3a40"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-cherry-blossom-vase",
+      "slot": "furniture"
+    },
+    {
+      "id": "mushroom_stump",
+      "kind": "furniture",
+      "name": "버섯 그루터기",
+      "price": 450,
+      "style": "mushroom_stump",
+      "colors": [
+        "#e9d9a6",
+        "#cdb57a",
+        "#4a3a2c",
+        "#9a7458",
+        "#eadfc8"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-mushroom-stump",
+      "slot": "furniture"
+    },
+    {
+      "id": "hanging_macrame_planter",
+      "kind": "furniture",
+      "name": "행잉 마크라메 화분",
+      "price": 320,
+      "style": "hanging_macrame_planter",
+      "colors": [
+        "#e8dcc0",
+        "#d9b26a",
+        "#6fa84a",
+        "#4c8536",
+        "#3a3a3e"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-hanging-macrame-planter",
+      "mount": "ceiling",
+      "slot": "furniture"
+    },
+    {
+      "id": "rattan_basket",
+      "kind": "furniture",
+      "name": "라탄 바구니",
+      "price": 260,
+      "style": "rattan_basket",
+      "colors": [
+        "#a87a3e",
+        "#7e5a2a",
+        "#f6f4ee",
+        "#6fa84a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-rattan-basket",
+      "slot": "furniture"
+    },
+    {
+      "id": "glass_terrarium",
+      "kind": "furniture",
+      "name": "유리 테라리움",
+      "price": 680,
+      "style": "glass_terrarium",
+      "colors": [
+        "#2a2a2e",
+        "#e6f0f0",
+        "#6a4a32",
+        "#6fa84a",
+        "#a85a6a",
+        "#9a9aa0"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-glass-terrarium",
+      "slot": "furniture"
+    },
+    {
+      "id": "hanging_terrarium",
+      "kind": "furniture",
+      "name": "행잉 테라리움",
+      "price": 420,
+      "style": "hanging_terrarium",
+      "colors": [
+        "#2a2a2e",
+        "#e6f0f0",
+        "#6a4a32",
+        "#6fa84a",
+        "#a85a6a",
+        "#9a9aa0"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-hanging-terrarium",
+      "mount": "wall",
+      "slot": "furniture"
+    },
+    {
+      "id": "tourist_binoculars",
+      "kind": "furniture",
+      "name": "관광 쌍안경",
+      "price": 850,
+      "style": "tourist_binoculars",
+      "colors": [
+        "#2a2a2e",
+        "#18181b",
+        "#6a6a72",
+        "#bfd3e0"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-tourist-binoculars",
+      "slot": "furniture"
+    },
+    {
+      "id": "oak_barrel",
+      "kind": "furniture",
+      "name": "오크통",
+      "price": 400,
+      "style": "oak_barrel",
+      "colors": [
+        "#a87a4e",
+        "#7e5534",
+        "#3a3a3e",
+        "#c69a66"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-oak-barrel",
+      "slot": "furniture"
+    },
+    {
+      "id": "shell_fountain",
+      "kind": "furniture",
+      "name": "조개 분수",
+      "price": 1400,
+      "style": "shell_fountain",
+      "colors": [
+        "#e6dcc6",
+        "#c9bc9f",
+        "#bfe3ea",
+        "#ffffff"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-shell-fountain",
+      "slot": "furniture"
+    },
+    {
+      "id": "birdcage_stand",
+      "kind": "furniture",
+      "name": "새장 스탠드",
+      "price": 560,
+      "style": "birdcage_stand",
+      "colors": [
+        "#a85a3a",
+        "#8a4a30",
+        "#8ab84a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-birdcage-stand",
+      "slot": "furniture"
+    },
+    {
+      "id": "fruit_drink_jar",
+      "kind": "furniture",
+      "name": "과일 음료 유리병",
+      "price": 340,
+      "style": "fruit_drink_jar",
+      "colors": [
+        "#e6f0f0",
+        "#6a5040",
+        "#f0a040",
+        "#f2d45a",
+        "#8ab84a",
+        "#e0505a",
+        "#8a7a68"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-fruit-drink-jar",
+      "slot": "furniture"
     },
     {
       "id": "racing_trophy",

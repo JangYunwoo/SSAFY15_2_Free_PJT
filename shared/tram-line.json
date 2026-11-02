@@ -1,10 +1,10 @@
 {
-  "len": 612,
+  "len": 598.5,
   "speed": 16.5,
   "ramp": 1.5,
   "dwell": 6,
   "minGap": 14,
-  "trains": 3,
+  "trains": 1,
   "stations": [
     {
       "id": "wangsimni",
@@ -12,27 +12,27 @@
     },
     {
       "id": "cityhall",
-      "d": 189.6
+      "d": 185.6
     },
     {
       "id": "hongdae",
-      "d": 232.6
+      "d": 228.1
     },
     {
       "id": "sindorim",
-      "d": 335.1
+      "d": 331.6
     },
     {
       "id": "sadang",
-      "d": 445.6
+      "d": 433.6
     },
     {
       "id": "gangnam",
-      "d": 497.6
+      "d": 485.6
     },
     {
       "id": "jamsil",
-      "d": 608.6
+      "d": 596.1
     }
   ]
 }

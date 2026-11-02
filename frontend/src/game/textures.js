@@ -45,6 +45,7 @@ export const GROUND = {
   sand: '#f2cf86', sandDk: '#e0b35e',
   path: '#e4b273', pathDk: '#cd9550',
   soil: '#b8733f', soilDk: '#965730',
+  brickGray: '#d5d4d0', // 밝은 회색 벽돌 바닥 (반포한강공원 · 무늬는 셰이더 groundDetail.brick)
   plaza: '#ecdabb', plazaLine: 'rgba(140,100,62,0.24)', // 보도블록: 연한 돌 바닥 + 옅은 줄눈 (예전 분홍 체크무늬는 뺌)
   plazaDark: '#d2bd98', // 같은 보도블록 진한 색 (차로 표시)
   road: '#d6c1a2', roadDk: '#bba383',
@@ -115,6 +116,19 @@ export function plankTexture(base = '#e9b98f', dark = '#c99468', light = '#f3cfa
   return canvasTexture(c, true);
 }
 
+// 붉은 갈색 벽돌 바닥 (광화문광장 · 시청 앞마당 · 청계광장 안내소): 한 장 = 1칸 · 벽돌 0.5 × 0.25 칸 어긋나게 쌓기 · 벽돌마다 색을 조금씩 달리
+//  2026-10-30: 너무 붉어서 채도를 0.82 배로 낮추고 색상을 4° 갈색 쪽으로 (예전 #c97a58 · #a9604a · #c27050 · #d08563 · #bd6c4f)
+export const BRICK_PAVE = Object.freeze({ base: '#bf8462', joint: '#a06a53', shades: Object.freeze(['#b87b5a', '#c68f6d', '#b37759']) });
+export function brickPaveTexture(base = BRICK_PAVE.base, joint = BRICK_PAVE.joint) {
+  const [c, ctx] = makeCanvas(64, 64), r = rng(11), SH = BRICK_PAVE.shades;
+  ctx.fillStyle = softHex(joint); ctx.fillRect(0, 0, 64, 64);
+  for (let row = 0; row < 4; row++) for (let i = -1; i < 2; i++) {
+    ctx.fillStyle = softHex(r() < 0.55 ? base : SH[(r() * SH.length) | 0]);
+    ctx.fillRect(i * 32 + (row % 2) * 16 + 1, row * 16 + 1, 30, 14);
+  }
+  return canvasTexture(c, true);
+}
+
 // 분홍 기와 (원래 동글스울 단독주택 지붕 색)
 export function roofTexture() {
   const [c, ctx] = makeCanvas(64, 64);
@@ -128,6 +142,20 @@ export function stripeTexture(a = '#ff8fa3', b = '#ffffff') {
   const [c, ctx] = makeCanvas(64, 16);
   for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? softHex(b) : softHex(a); ctx.fillRect(i * 16, 0, 16, 16); }
   return canvasTexture(c, true);
+}
+
+// 시계판 (시청 시계탑): 크림색 판 · 짙은 테두리 · 12시간 눈금 (3 · 6 · 9 · 12 는 굵게) · 바늘은 모델이 따로
+export function clockFaceTexture() {
+  const [c, ctx] = makeCanvas(128, 128);
+  ctx.fillStyle = '#fbf3df'; ctx.beginPath(); ctx.arc(64, 64, 60, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#5b4a3a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#5b4a3a';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2, big = i % 3 === 0, r0 = big ? 38 : 42;
+    ctx.save(); ctx.translate(64 + Math.sin(a) * r0, 64 - Math.cos(a) * r0); ctx.rotate(a);
+    ctx.fillRect(big ? -3 : -1.5, 0, big ? 6 : 3, big ? 10 : 6); ctx.restore();
+  }
+  return canvasTexture(c);
 }
 
 // 표지판: 둥근 크림색 판 + 나무 테두리 + Jua 글씨 (작은 크기로 불러도 4배로 크게 그림)
@@ -182,7 +210,7 @@ export function giwaTexture() {
 //  땅 그림은 한 칸에 8px뿐이라 돌 하나하나를 못 그려서, 256px 무늬를 세계 좌표로 반복해 셰이더에서 곱함
 //  pave: 광장 보도블록 · cobble: 길 자갈돌 → 흑백 곱하기 값 (128 = 그대로, 셰이더에서 ×2)
 //  grass: 잔디 결 · 떨어진 잎 → 색 + 덮는 정도(알파)
-export const DETAIL_SPAN = { pave: 3, cobble: 3, grass: 4 }; // 무늬 한 장이 덮는 세계 크기
+export const DETAIL_SPAN = { pave: 3, cobble: 3, grass: 4, brick: 2 }; // 무늬 한 장이 덮는 세계 크기
 let DETAIL = null;
 export function groundDetail() {
   if (DETAIL) return DETAIL;
@@ -212,6 +240,14 @@ export function groundDetail() {
       for (let row = 0; row < S / 16; row++) for (let col = 0; col < S / 32; col++) {
         const x = col * 32 + (row % 2) * 16 + 1, y = row * 16 + 1;
         stone(g, x, y, 30, 14, 3, 0.96 + r() * 0.1);
+      }
+    }),
+    // 밝은 회색 벽돌 (반포한강공원 · 도시 공원): 엇갈려 쌓은 벽돌 64×32px = 0.5×0.25칸 · 줄눈이 또렷하게
+    brick: make((g) => {
+      g.fillStyle = gray(0.72); g.fillRect(0, 0, S, S);
+      for (let row = 0; row < S / 32; row++) for (let col = -1; col < S / 64; col++) {
+        const x = col * 64 + (row % 2) * 32 + 2, y = row * 32 + 2;
+        stone(g, x, y, 60, 28, 2.5, 0.95 + r() * 0.1);
       }
     }),
     // 길: 크기가 조금씩 다른 둥근 자갈돌
@@ -247,6 +283,19 @@ export function groundDetail() {
     }, true),
   };
   return DETAIL;
+}
+
+// 간판 글씨만 (바탕 투명): 굵고 둥근 Jua 글씨 + 두꺼운 테두리 · 간판 판 위에 겹쳐 붙임 (홍대 인형뽑기 · 코인노래방)
+export function letterTexture(text, { w = 160, h = 40, size = 28, fg = '#ffe14f', stroke = '#5a2a86', line = 6 } = {}) {
+  const S = 4, [c, ctx] = makeCanvas(w * S, h * S);
+  ctx.scale(S, S);
+  ctx.font = `${size}px ${FONT}`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const sx = Math.min(1, (w - line * 2) / ctx.measureText(text).width);
+  ctx.translate(w / 2, h / 2 + 1); ctx.scale(sx, 1);
+  ctx.lineJoin = 'round'; ctx.lineWidth = line; ctx.strokeStyle = stroke; ctx.strokeText(text, 0, 0);
+  ctx.fillStyle = fg; ctx.fillText(text, 0, 0);
+  return canvasTexture(c);
 }
 
 // 홍대 놀이터 그래피티 벽: 파스텔 바탕에 동글동글한 글자·별·하트·물방울 낙서 (씨앗마다 같은 그림)

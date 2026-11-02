@@ -2,6 +2,7 @@ package com.ssafy.seoulisland.market;
 
 import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.admin.AdminReason;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
@@ -56,6 +57,14 @@ public class MarketService {
         this.db=db; this.json=json; this.operations=operations; this.files=files; this.mail=mail; this.customizations=customizations; this.admins=admins; this.audit=audit; this.feeBps=feeBps;
     }
 
+    /** 운영 기능 스위치 MARKET_TRADE (9번 2-d): 꺼지면 새 등록 · 구매만 503 FEATURE_DISABLED. 같은 키 재전송은 처음 응답 그대로 */
+    private com.ssafy.seoulisland.admin.ops.FeatureSwitches switches;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    void switches(com.ssafy.seoulisland.admin.ops.FeatureSwitches switches) { this.switches=switches; }
+    private void requireTrade() {
+        if (switches!=null) switches.require(com.ssafy.seoulisland.admin.ops.FeatureSwitch.MARKET_TRADE);
+    }
+
     private Map<String,Object> row(String sql,Object... args) {
         return db.sql(sql).params(args).query(new ColumnMapRowMapper()).optional()
             .orElseThrow(()->new ApiProblem(404,"NOT_FOUND","대상을 찾을 수 없습니다."));
@@ -64,12 +73,8 @@ public class MarketService {
     private boolean exists(String sql,Object... args) { return db.sql(sql).params(args).query(Boolean.class).single(); }
     private void update(String sql,Object... args) { db.sql(sql).params(args).update(); }
     private UUID player(UUID account,boolean lock) {
-        return db.sql("SELECT id FROM players WHERE account_id=?"+(lock?" FOR UPDATE":""))
+        return db.sql("SELECT id FROM players WHERE account_id=?"+(lock?" FOR NO KEY UPDATE":""))
             .param(account).query(UUID.class).optional().orElseThrow(()->new ApiProblem(401,"AUTH_REQUIRED","플레이어를 찾을 수 없습니다."));
-    }
-    private void admin(UUID account) {
-        if (!admins.isActiveAdmin(account))
-            throw new ApiProblem(403,"ADMIN_REQUIRED","관리자 권한이 필요합니다.");
     }
     private Map<String,Object> view(Map<String,Object> raw) {
         Map<String,Object> result=new LinkedHashMap<>();
@@ -233,6 +238,7 @@ public class MarketService {
     public Result list(UUID account,CreateListing input,String key) {
         UUID actor=player(account,true);
         return operations.execute(actor,"MARKET_LIST",key,json.writeValueAsString(input),201,op->{
+            requireTrade();
             var v=version(input.designVersionId(),true);
             if(!actor.equals(v.get("creator_player_id"))) throw new ApiProblem(403,"NOT_CREATOR","제작자만 판매할 수 있습니다.");
             approved(v);
@@ -262,9 +268,10 @@ public class MarketService {
         long expected=match(ifMatch); UUID actor=player(account,false);
         var original=row("SELECT seller_player_id,design_version_id FROM market_listings WHERE id=?",id);
         UUID seller=(UUID)original.get("seller_player_id");
-        // 모든 참여자를 UUID 순으로 잠가 구매·상호 구매·기존 퀘스트 간 교착을 방지한다.
-        rows("SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE",actor,seller);
+        // 잔액 변경은 직렬화하되 검수 메일의 외래 키 확인은 막지 않는다.
+        rows("SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR NO KEY UPDATE",actor,seller);
         return operations.execute(actor,"MARKET_BUY",key,id+":"+expected,201,op->{
+            requireTrade();
             var v=version((UUID)original.get("design_version_id"),true);
             var l=row("SELECT * FROM market_listings WHERE id=? FOR UPDATE",id); current(l,expected); approved(v);
             if(actor.equals(seller)) throw new ApiProblem(409,"OWN_DESIGN","자신의 디자인은 구매할 수 없습니다.");
@@ -311,7 +318,16 @@ public class MarketService {
         update("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?",balance,player);
         update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) VALUES(?,?,?,?,?,?,?,?)",
             UUID.randomUUID(),player,delta,balance,reason,trade,op,delta<0?"BUYER_DEBIT":"CREATOR_CREDIT");
+        // 시장 판매 대금은 수입 원장에도 남긴다 (2번작업 5단계 · IncomeSource.MARKET)
+        if(income!=null&&delta>0&&"MARKET_SELL".equals(reason))
+            income.record(player,com.ssafy.seoulisland.economy.IncomeSource.MARKET,delta,delta,com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS,java.time.Instant.now());
     }
+
+    /** 콘텐츠별 수입 원장 (없으면 건너뜀) */
+    private com.ssafy.seoulisland.economy.IncomeFatigue income;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void incomeFatigue(com.ssafy.seoulisland.economy.IncomeFatigue income) { this.income = income; }
 
     public Object trades(UUID account,boolean sales,String after,int size) {
         UUID actor=player(account,false); var args=new ArrayList<Object>(); args.add(actor);
@@ -468,15 +484,16 @@ public class MarketService {
         });
     }
     @Transactional
-    public Result provision(UUID account,UUID owner,String templateId,String key) {
-        admin(account); UUID actor=player(account,true);
+    public Result provision(UUID account,UUID owner,String templateId,String rawReason,String key) {
+        UUID actor=player(account,true);
+        String reason=AdminReason.require(rawReason);
         return operations.execute(actor,"MARKET_PROVISION",key,owner+":"+templateId,201,op->{
             row("SELECT id FROM players WHERE id=?",owner);
-            var template=row("SELECT id,category FROM design_templates WHERE id=? AND enabled=true",templateId);
+            var template=row("SELECT id,category,slot FROM design_templates WHERE id=? AND enabled=true",templateId);
             if("CHARACTER".equals(template.get("category")))
                 throw new ApiProblem(409,"SLOT_API_REQUIRED","주민 외형 대상은 최초 착용 시 자동으로 만들어집니다.");
-            UUID id=UUID.randomUUID(); update("INSERT INTO design_targets(id,player_id,template_id) VALUES(?,?,?)",id,owner,templateId);
-            audit.record(actor,"DESIGN_TARGET_PROVISION","PLAYER",owner,"디자인 대상 지급: "+templateId,Map.of("templateId",templateId,"targetId",id));
+            UUID id=UUID.randomUUID(); update("INSERT INTO design_targets(id,player_id,template_id,slot,character_type) VALUES(?,?,?,?,'any')",id,owner,templateId,template.get("slot"));
+            audit.record(actor,"DESIGN_TARGET_PROVISION","PLAYER",owner,reason,Map.of("templateId",templateId,"targetId",id));
             return Map.of("id",id,"playerId",owner,"templateId",templateId);
         });
     }
@@ -503,16 +520,17 @@ public class MarketService {
         });
     }
     public Object reports(UUID account,String after,int size) {
-        admin(account); var args=new ArrayList<Object>(); String filter=cursor(after,"r",args,size); args.add(size+1);
+        var args=new ArrayList<Object>(); String filter=cursor(after,"r",args,size); args.add(size+1);
         return page(rows("SELECT r.* FROM content_reports r WHERE true"+filter+" ORDER BY r.created_at DESC,r.id DESC LIMIT ?",args.toArray()),size);
     }
     public Object reviewQueue(UUID account,String after,int size) {
-        admin(account); var args=new ArrayList<Object>(); String filter=cursor(after,"v",args,size); args.add(size+1);
+        var args=new ArrayList<Object>(); String filter=cursor(after,"v",args,size); args.add(size+1);
         return page(rows(VERSION_SELECT+" WHERE v.moderation_status='PENDING_REVIEW'"+filter+" ORDER BY v.created_at DESC,v.id DESC LIMIT ?",args.toArray()),size);
     }
     @Transactional
     public Result moderate(UUID account,UUID versionId,Moderate input,String key) {
-        admin(account); UUID actor=player(account,true);
+        UUID actor=player(account,true);
+        AdminReason.require(input.reason());
         return operations.execute(actor,"MARKET_MODERATE",key,versionId+":"+json.writeValueAsString(input),200,op->{
             var v=version(versionId,true); String before=(String)v.get("moderation_status"); String next=input.status().name();
             if(actor.equals(v.get("creator_player_id"))) throw new ApiProblem(403,"SELF_REVIEW_DENIED","자신의 디자인을 검수할 수 없습니다.");
@@ -531,7 +549,8 @@ public class MarketService {
                 reviewed((UUID)v.get("creator_player_id"),String.valueOf(v.get("title")),next,input.reason().strip(),versionId,op);
             }
             if(input.reportId()!=null) update("UPDATE content_reports SET status='RESOLVED' WHERE id=?",input.reportId());
-            audit.record(actor,"DESIGN_MODERATE","DESIGN_VERSION",versionId,input.reason().strip(),Map.of("from",before,"to",next));
+            audit.record(actor,"DESIGN_MODERATE","DESIGN_VERSION",versionId,input.reason().strip(),Map.of("from",before,"to",next,
+                "before",Map.of("status",before),"after",Map.of("status",next)));
             // ETag도 갱신해 정지/복원 중의 오래된 결제를 막는다.
             update("UPDATE market_listings SET listing_version=listing_version+1 WHERE design_version_id=? AND status='ACTIVE'",versionId);
             return view(version(versionId,false));
@@ -540,7 +559,6 @@ public class MarketService {
 
     @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Object metrics(UUID account) {
-        admin(account);
         return Map.of("economy",view(row("""
             SELECT count(*) AS trades,COALESCE(sum(price),0) AS spent_coins,COALESCE(sum(creator_earnings),0) AS creator_earnings,
                 COALESCE(sum(platform_fee),0) AS platform_fees FROM market_trades
