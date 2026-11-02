@@ -47,7 +47,7 @@
     {"text": "동쪽 끝 바닷가에서 왔어요. 열여덟에 청계광장에 와서 처음엔 길을 엄청 잃었어요, 헤헤.", "emotion": "happy"}
   ]},
   {"id": "guide.friend.1", "reveals": ["guide.with.rangi", "guide.with.mongsil", "guide.with.claw"], "topic": "friend", "replies": [
-    {"text": "있잖아요, 친구 엄청 많아요! 광장 오빠 김싸피, 몽실 사장님, 같이 놀러 다니는 탕탕이요.", "emotion": "happy"},
+    {"text": "있잖아요, 친구 엄청 많아요! 광장 오빠 김싸피, 몽실 사장님, 같이 걷는 태훈 아저씨요.", "emotion": "happy"},
     {"text": "길에서 만난 사람은 다 친구 같아요. 지금 당신도요!", "emotion": "happy"}
   ]},
   {"id": "guide.love.1", "topic": "love", "replies": [

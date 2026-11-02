@@ -11,7 +11,7 @@
   {"id": "karaoke.mutter.alley.1", "topic": "mutter.alley", "kind": "mutter", "replies": [
     {"text": "저 길거리 공연 박자 좋다.", "emotion": "happy"},
     {"text": "흥흥~ 오늘 골목 냄새는 붕어빵이네.", "emotion": "happy"},
-    {"text": "탕탕 녀석 또 기계 붙잡고 있겠지.", "emotion": "neutral"}
+    {"text": "태훈 아저씨 또 기계 붙잡고 있겠지.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "karaoke.mutter.stage.1", "topic": "mutter.stage", "kind": "mutter", "replies": [
     {"text": "마이크 시험, 하나 둘! 좋아냥.", "emotion": "happy"},

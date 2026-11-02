@@ -20,7 +20,7 @@
   ]},
   {"id": "feed.sport.1", "topic": "sport", "replies": [
     {"text": "하루 종일 동물원을 걸으니까 그게 운동이에요.", "emotion": "neutral"},
-    {"text": "가끔 피융이 공 던지기 가르쳐 줘요. 잘은 못해요.", "emotion": "happy"}
+    {"text": "가끔 강민 씨가 공 던지기 가르쳐 줘요. 잘은 못해요.", "emotion": "happy"}
   ]},
   {"id": "feed.book.1", "topic": "book", "replies": [
     {"text": "동물 돌보는 책이요. 엄마가 보던 거라 밑줄이 많아요.", "emotion": "neutral"},
