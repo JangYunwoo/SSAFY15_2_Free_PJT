@@ -180,8 +180,10 @@ export function stepProgressView(snapshot) {
   const n = (v) => Math.max(0, Number(v) || 0).toLocaleString();
   const ratio = Math.min(1, Math.max(0, p.current / p.target));
   if (p.step === 'SETTLE_UPKEEP') {
-    return { label: '지갑 / 유지비 + 남길 잔액', current: n(p.current), target: n(p.target), ratio,
-      note: p.settled ? '이번 주 유지비는 이미 냈어요. 300냥 이상 남기고 다음 주에 다시 내도 돼요.' : `이번 주 유지비 ${n(p.bill)}냥` };
+    // 이번 주에 이미 냈으면 남길 잔액만 모으면 완료 (서버 목표도 남길 잔액, 1102)
+    if (p.settled) return { label: '지갑 / 남길 잔액', current: n(p.current), target: n(p.target), ratio,
+      note: `이번 주 유지비는 냈어요. 지갑에 ${n(p.target)}냥 이상 모이면 완료돼요.` };
+    return { label: '지갑 / 유지비 + 남길 잔액', current: n(p.current), target: n(p.target), ratio, note: `이번 주 유지비 ${n(p.bill)}냥` };
   }
   const note = p.sourcesTarget ? `수입 종류 ${Math.min(p.sources || 0, p.sourcesTarget)}/${p.sourcesTarget}` : null;
   return { label: p.step === 'SAVE_FOR_FIRST_CAR' ? '첫 레이스 뒤 순수입' : '1막 순수입', current: n(p.current), target: n(p.target), ratio, note };
