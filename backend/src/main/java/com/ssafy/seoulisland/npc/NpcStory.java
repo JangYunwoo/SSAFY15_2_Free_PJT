@@ -233,7 +233,7 @@ final class NpcStory {
         put(m, 3, "SAVE_FOR_FIRST_CAR", "첫 차 저축", null, "첫 레이스 뒤 일거리로 순수입 2,000냥 모으기");
         put(m, 3, "RECEIVE_FIRST_VEHICLE", "첫 차 마련", null, "차고 그리기에서 차를 만들어 냥을 내고 첫 차 사기");
         put(m, 4, "CONSULT_REALTOR", "몽실 집 상담", "서울 온 이유", "광화문 복덕방 몽실 사장과 상담하기");
-        put(m, 4, "BUY_FIRST_HOME", "첫 집 마련", "서울 온 이유", "성북 동글스울 부동산에서 대출 100냥 이상 끼고 집 사기");
+        put(m, 4, "BUY_FIRST_HOME", "첫 집 마련", "서울 온 이유", "성북 동글서울 부동산에서 대출 100냥 이상 끼고 집 사기");
         put(m, 4, "REPAY_STORY_LOAN", "첫 대출 상환", "서울 온 이유", "은행에서 집 대출을 한 번 갚기");
         put(m, 4, "PLACE_FIRST_FURNITURE", "첫 가구", null, "내 집에 가구 하나 배치하기");
         put(m, 4, "SETTLE_UPKEEP", "첫 유지비", "서울 온 이유", "집 · 차 주간 유지비를 내고 300냥 이상 남기기");

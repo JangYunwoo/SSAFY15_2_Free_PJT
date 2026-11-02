@@ -591,7 +591,7 @@ class VehicleImageJobApiTest {
         assertThat(kept.toInstant()).isAfter(now.plus(java.time.Duration.ofDays(6)));
     }
 
-    // --- 10단계: 사진 → 동글스울풍 디자인 ----------------------------------------
+    // --- 10단계: 사진 → 동글서울풍 디자인 ----------------------------------------
 
     @Test
     @DisplayName("worker 가 만든 디자인 후보(shared fixture: 대표색 + 서울 장난감 · 레이싱 · 미래형)를 그대로 받고, 고르기 전에는 꾸미기가 그대로")

@@ -638,7 +638,7 @@ test('chapter two farming stops after planting and watering', () => {
   const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
   const expected = {
     FUND: ['main_story_job_farm_fund', '시청으로 길 안내', /서울시청 민원실에서 생활 정착 지원금 520냥/],
-    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /② 성북구 「동글스울 부동산」/],
+    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /② 성북구 「동글서울 부동산」/],
     SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /③ 수상택시로 농장섬/],
     PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /④ .*심고 물을 주자/],
     HARVEST: ['main_story_job_farm_harvest', '농장 빌딩으로 길 안내', /오늘은 여기까지.*다 자라면 다음 장/],
@@ -662,7 +662,7 @@ test('chapter two farming stops after planting and watering', () => {
   }
   assert.equal(farmingGuide({ ...farming, farmingStep: undefined }), null);
   mainStory.snapshot = farming;
-  assert.match(mainStory.presentation().speech, /성북 동글스울 부동산 너구리.*농장섬.*보리.*씨앗을 사서 심고 물/);
+  assert.match(mainStory.presentation().speech, /성북 동글서울 부동산 너구리.*농장섬.*보리.*씨앗을 사서 심고 물/);
   assert.doesNotMatch(mainStory.line('TRY_FARMING'), /수확해서 팔기 순서/);
   assert.match(mainStory.line('FARM_HARVEST'), /다 자란 작물을 하나 수확/);
   assert.match(mainStory.line('SELL_AT_BOOTH'), /농부의마켓 채소 부스/);

@@ -13,7 +13,7 @@ import { shopFront, easel, wateringCan, planterBox, gumball, basket, cart, bunti
 
 const W = 4.4, D = 3.4;
 
-// 동글스울 은행 모델: seoul-building-kit-v1 의 한국은행 구 본관 (Blender 제작 · 1m 단위 · 정면 +z · 바닥 y=0)
+// 동글서울 은행 모델: seoul-building-kit-v1 의 한국은행 구 본관 (Blender 제작 · 1m 단위 · 정면 +z · 바닥 y=0)
 //  원본은 폭 30.8m 라 섬 크기로 줄임. 부지·나무·가로등(GEO-SITE*)과 실제 은행 이름 글자(GEO-BRANDING)는 빼고
 //  건물(GEO-BUILDING*)만 씀 — 바닥 광장과 간판은 게임이 그림
 const BANK_GLB = `${import.meta.env.BASE_URL}models/bank_of_korea.glb`;
@@ -263,14 +263,14 @@ export const SHOP_BUILDERS = {
     registerDoor(world, l, 'cardealer', '자동차 매장 들어가기', -1.615, 1.53); // 모델 왼쪽 로비 계단 앞
     sign('자동차 매장', '부릉부릉 자동차 매장 (노원구)', ['운전면허시험장 옆 VOVOL 전시장이에요.\n주민들이 직접 그린 자동차 디자인을 사고팔 수 있어요.'], -3.6, D / 2 + 0.9);
   },
-  // ── 영등포구 여의도: 동글스울 은행 (한국은행 구 본관 모델 · 네 모서리 돔 · 가운데 현관) ──
+  // ── 영등포구 여의도: 동글서울 은행 (한국은행 구 본관 모델 · 네 모서리 돔 · 가운데 현관) ──
   bank(ctx) {
     const { add, sign, col, world, l } = ctx;
     const k = BANK_SCALE, hw = 15.4 * k, back = 8.9 * k, face = 8.6 * k, porch = 11 * k;
     col(-hw, hw, -back, face);
     // 문 앞에서 E → 은행 안 (모델에 문 동작은 없어서 현관 앞 자리로 둠)
     const s = l.scale || 1;
-    const it = { x: l.x, z: l.z + (porch + 0.7) * s, r: 1.5, label: '동글스울 은행 들어가기', kind: 'shop', shop: 'bank', ret: [l.x, l.z + (porch + 0.7) * s + 0.8] };
+    const it = { x: l.x, z: l.z + (porch + 0.7) * s, r: 1.5, label: '동글서울 은행 들어가기', kind: 'shop', shop: 'bank', ret: [l.x, l.z + (porch + 0.7) * s + 0.8] };
     world.interactables.push(it);
     // 첫 튜토리얼 로또 장면: 현관을 비스듬히 바라보는 카메라 앞의 벚나무를 비움.
     (world.viewClear ||= []).push(
@@ -289,7 +289,7 @@ export const SHOP_BUILDERS = {
     loadBankModel().then((model) => { stand.removeFromParent(); add(model.clone()); })
       .catch((e) => console.warn('은행 모델을 불러오지 못해 자리 건물로 둡니다', e));
     // 현관 위 간판 (모델의 실제 은행 이름 글자는 빼고 섬 이름으로)
-    signboard(add, '동글스울 은행', { w: 1.5, h: 0.34, bg: '#3b4a6b', fg: '#ffe9a8', y: 4.4 * k, z: porch + 0.04 });
-    sign('동글스울 은행', '동글스울 은행 (영등포구)', ['여의도 한가운데, 한국은행 구 본관을 닮은 동글스울 은행이에요.\n매일 오후 5시에 로또를 추첨하고, 당첨금은 은행 창구에서 받아요. 집을 살 때 모자란 냥은 대출도 돼요.'], -1.7, porch + 0.9);
+    signboard(add, '동글서울 은행', { w: 1.5, h: 0.34, bg: '#3b4a6b', fg: '#ffe9a8', y: 4.4 * k, z: porch + 0.04 });
+    sign('동글서울 은행', '동글서울 은행 (영등포구)', ['여의도 한가운데, 한국은행 구 본관을 닮은 동글서울 은행이에요.\n매일 오후 5시에 로또를 추첨하고, 당첨금은 은행 창구에서 받아요. 집을 살 때 모자란 냥은 대출도 돼요.'], -1.7, porch + 0.9);
   },
 };

@@ -68,7 +68,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   await api.drawnVehicles({ playerId: 'p1', q: '', hidden: 'true' });
   await api.activateSeason('s1', '시즌 시작');
   await api.dashboard();
-  await api.setPlayerTitle('p1', { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
+  await api.setPlayerTitle('p1', { title: '동글서울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
   await api.removePlayerTitle('p1', '기간 종료');
   await api.renamePlayer('p1', { nickname: '한주민', reason: 'CS 요청', message: null });
   await api.restartMainStory('p1', 3, '3차 자동차 QA', 'dialog-key-1');
@@ -109,7 +109,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   assert.deepEqual(calls[5].body, { reason: '부적절한 그림', message: null });
   assert.deepEqual(calls[7].body, { status: 'SUSPENDED', reason: '신고 확인', reportId: 'r1' });
   assert.equal(calls[7].key, 'key-1', '디자인 심사는 Idempotency-Key 필수');
-  assert.deepEqual(calls.at(-10).body, { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
+  assert.deepEqual(calls.at(-10).body, { title: '동글서울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
   assert.deepEqual(calls.at(-9).body, { reason: '기간 종료' });
   assert.deepEqual(calls.at(-8).body, { nickname: '한주민', reason: 'CS 요청', message: null });
   assert.deepEqual(calls.at(-7).body, { chapter: 3, reason: '3차 자동차 QA' });

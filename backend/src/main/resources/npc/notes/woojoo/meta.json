@@ -57,7 +57,7 @@
   ]},
   {"id": "woojoo.meta.player.1", "topic": "meta.player", "replies": [
     {"text": "그게 뭐야? 너도 이 섬 주민이잖아.", "emotion": "surprised"},
-    {"text": "모르는 말이야. 우리 다 동글스울 섬 사람이지.", "emotion": "neutral"}
+    {"text": "모르는 말이야. 우리 다 동글서울 섬 사람이지.", "emotion": "neutral"}
   ]},
   {"id": "woojoo.meta.character.1", "topic": "meta.character", "replies": [
     {"text": "성격 좋다는 칭찬이야? 고마워.", "emotion": "happy"},

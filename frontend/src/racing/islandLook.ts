@@ -1,5 +1,5 @@
 /**
- * 동글스울 그림체 레이스 (도로 · 펜스 · 광고판 · 게이트 · 관중 · 건물 · 나무 · HUD 를 섬 모양으로).
+ * 동글서울 그림체 레이스 (도로 · 펜스 · 광고판 · 게이트 · 관중 · 건물 · 나무 · HUD 를 섬 모양으로).
  * Z 카트로 달릴 때만 켬 (맵과 상관없이). 투어링 · GT3 · F1 은 원래 차 모델(GLB) · 원래 서킷 그림체.
  * 개발용: 주소에 `&island=0` 이면 카트도 끔 (예전 그림체와 비교할 때).
  *
@@ -13,5 +13,5 @@ export function islandLookFor(body: string): boolean {
 
 import { ISLAND_THEMES, type IslandTheme } from './world/islandTheme';
 
-/** on: 섬 그림체인지 · theme: 이 맵의 동글스울 장소 테마 (world/islandTheme). */
+/** on: 섬 그림체인지 · theme: 이 맵의 동글서울 장소 테마 (world/islandTheme). */
 export const islandLook: { on: boolean; theme: IslandTheme } = { on: false, theme: ISLAND_THEMES.street };

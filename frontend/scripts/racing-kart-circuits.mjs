@@ -1,5 +1,5 @@
 // ============================================================
-//  동글스울 카트 블록 서킷 (Z 카트 맵 고르기 5곳): 실제 서킷 모양을 카트 크기로 줄여 그 구 자리에 둔다.
+//  동글서울 카트 블록 서킷 (Z 카트 맵 고르기 5곳): 실제 서킷 모양을 카트 크기로 줄여 그 구 자리에 둔다.
 //   광진 = 상하이 · 강남 = 바레인 · 서초 = 앨버트 파크 · 용산 = 스즈카 · 노원 = 제다 (이름에는 실제 서킷 이름을 넣지 않음)
 //   1. 실제 중심선(world/tracks/data/*.csv)을 예전 카트 코스 칸 비율에 맞게 돌리고 길이를 맞춤
 //   2. 모양을 따라가되 카트가 못 도는 코너(반경 < 12 m)는 펴고, 다른 구간끼리는 21 m 이상 떨어지게 밀어 줌 (스즈카 8자 교차만 다리)
@@ -264,7 +264,7 @@ function scenery(points, centerTile, sc, seed) {
     else if (zone === ZN.PARK || zone === ZN.FOREST || tile === T.GRASS) forests.push(ring(0.08));
     else buildings.push([Math.round(10 + R() * 36), 0, ...ring(0.14)]);
   }
-  return { attribution: '경치: 동글스울 지도 (자체 제작)', buildings, forests, water, parking: [], roads: [] };
+  return { attribution: '경치: 동글서울 지도 (자체 제작)', buildings, forests, water, parking: [], roads: [] };
 }
 
 // ---- 만들기 ----
@@ -294,10 +294,10 @@ PLAN.forEach((m, n) => {
   const sc1 = (km * 1000) / len(real);
   const card = { corners: corners(course, sc1), difficulty: m.difficulty };
   const doc = {
-    id: kartId(m.gu), name: `${m.name} 카트 블록 서킷`, location: `동글스울 ${m.name}구`, roads: [], km, roadWidth: WIDTH, runoff: RUNOFF, theme: 'parkland',
+    id: kartId(m.gu), name: `${m.name} 카트 블록 서킷`, location: `동글서울 ${m.name}구`, roads: [], km, roadWidth: WIDTH, runoff: RUNOFF, theme: 'parkland',
     points: course, ...(heights ? { heights } : {}), card,
     scenery: scenery(course, centerTile, sc, n + 41),
-    attribution: `코스: 동글스울 지도 도로 (자체 제작) · 모양: 실제 서킷 중심선 ${m.credit}`,
+    attribution: `코스: 동글서울 지도 도로 (자체 제작) · 모양: 실제 서킷 중심선 ${m.credit}`,
   };
   rows.push({ id: doc.id, km, corners: card.corners, difficulty: m.difficulty, minR: Math.round(minRadius(course) * 10) / 10, box: `${Math.round(box[0])}×${Math.round(box[1])}`, scale: `${sc0.toFixed(1)}→${sc.toFixed(1)} m/칸`, bridge: heights ? crossings(course).length : 0, scenery: doc.scenery.buildings.length + doc.scenery.forests.length });
   made.push({ m, doc, oldId });

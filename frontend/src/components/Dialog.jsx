@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MODE_DOT } from '../game/npcButtons.js';
 import { PLAY_CHOICES, choiceKey } from '../game/npcResidents.js';
 
-// 원래 동글스울 말풍선 + 이름표, 미니게임 주인은 마지막에 김싸피 대답 목록과 같은 판으로 [나도 해볼래! · 다음에 할래] (퀘스트 · 가게는 choices 로 문구를 바꿈)
+// 원래 동글서울 말풍선 + 이름표, 미니게임 주인은 마지막에 김싸피 대답 목록과 같은 판으로 [나도 해볼래! · 다음에 할래] (퀘스트 · 가게는 choices 로 문구를 바꿈)
 // LLM NPC(talk)는 마지막 줄에서 입력칸이 열려 아무 말이나 걸 수 있음 (Enter 보내기 · Esc 닫기)
 // 🎤 를 누르면 말로 걸기 (다시 누르면 보냄) · 🔊 는 NPC 목소리 켜고 끄기
 // LLM NPC 행동은 버튼뿐 (말로는 안 움직임): 대답 위에 뜨는 제안 버튼 + 입력칸 위 늘 있는 버튼 줄 (▸ 는 목록을 펼침)

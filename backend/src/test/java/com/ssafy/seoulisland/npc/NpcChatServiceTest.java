@@ -615,7 +615,7 @@ class NpcChatServiceTest {
         service(llm, true, 20).chat(ME, "mongsil", say("안녕하세요"));
         String system = llm.calls.getFirst().getFirst().content();
         assertThat(system).contains("몽실 사장", "존댓말(해요체)", "부동산 창").doesNotContain("파란 셔츠의 스무 살 청년");
-        assertThat(NpcPersonas.find("rangi").orElseThrow().systemPrompt()).contains("반말로", "경복궁", "동글스울 이야기", "로그인 → 주민 등록")
+        assertThat(NpcPersonas.find("rangi").orElseThrow().systemPrompt()).contains("반말로", "경복궁", "동글서울 이야기", "로그인 → 주민 등록")
                 .doesNotContain("action", "go_to", "place");
         for (String code : List.of("rangi", "mongsil")) {
             for (NpcPersonas.Example ex : NpcPersonas.find(code).orElseThrow().examples()) {

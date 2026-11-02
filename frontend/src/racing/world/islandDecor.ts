@@ -6,7 +6,7 @@ import { duckBoatGeometry } from '../../game/animalModels.js';
 import type { DecorKind, IslandTheme } from './islandTheme';
 
 /**
- * 동글스울 그림체 레이스의 길가 소품 (테마별, world/islandTheme): 섬 상점 소품(game/shopFront) · 섬 오리배(game/animalModels)를
+ * 동글서울 그림체 레이스의 길가 소품 (테마별, world/islandTheme): 섬 상점 소품(game/shopFront) · 섬 오리배(game/animalModels)를
  * 그대로 써서 레이싱 크기(섬보다 약 1.7배)로 키워 벽 뒤 빈 땅에 놓는다.
  * 같은 칸(150 m)의 소품은 한 덩어리로 합쳐 칸마다 멀면 안 그림 (Track 의 거리 컬링).
  * 재질은 섬 정점색 툰(vcMat)을 복제해 톤 매핑만 끔 (섬 화면과 같은 색).

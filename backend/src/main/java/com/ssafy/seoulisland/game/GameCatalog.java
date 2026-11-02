@@ -7,7 +7,7 @@ import java.util.Map;
 import com.ssafy.seoulisland.global.error.ApiException;
 
 /**
- * 동글스울 미니게임 목록 (프론트 src/game/minigames/index.js 의 id와 같아야 함)
+ * 동글서울 미니게임 목록 (프론트 src/game/minigames/index.js 의 id와 같아야 함)
  * maxCoins: 한 판에 받을 수 있는 냥 상한 (잘못된 요청으로 냥이 부풀지 않게)
  *
  * <h2>판 검증 규칙 (S9, docs/designs/server-scale-and-admin.md D-4)</h2>
