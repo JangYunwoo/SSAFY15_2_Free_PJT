@@ -636,20 +636,6 @@ public class StoryProgressionService {
         }
         if (p != null && p.chapter() == 3) {
             Instant since = phaseStartedAt(playerId, 2, p.startedAt());
-            // S8 배포 직전 2장에서 이미 수확한 진행자는 그 수확을 재사용하고 판매부터 이어 간다.
-            // 새 진행자는 2장 완료 이후의 수확과 같은 작물 판매만 인정한다.
-            Instant farmSince = "true".equals(stepEvidence(playerId, "TRY_FARMING"))
-                    ? stepCompletedAt(playerId, "TRY_FISHING", since) : since;
-            if ("FARM_HARVEST".equals(p.step()) && harvestedCrop(playerId, farmSince)) {
-                completeStep(playerId, 3, "FARM_HARVEST", Map.of("verifiedBy", "farm_harvest"));
-                setStepIf(playerId, 3, "FARM_HARVEST", "SELL_AT_BOOTH");
-                p = progress(playerId);
-            }
-            if ("SELL_AT_BOOTH".equals(p.step()) && completedFarmLoop(playerId, farmSince)) {
-                completeStep(playerId, 3, "SELL_AT_BOOTH", Map.of("verifiedBy", "harvest_then_same_crop_sale"));
-                setStepIf(playerId, 3, "SELL_AT_BOOTH", "WALKING_CHALLENGE");
-                p = progress(playerId);
-            }
             // 첫 차 그리기 · 장착은 필수에서 뺐음: 머물던 계정은 면허 시험부터 (완료 기록 · 보상은 그대로).
             if (REMOVED_PHASE_THREE_STEPS.contains(p.step())) {
                 setStepIf(playerId, 3, p.step(), "GET_DRIVING_LICENSE");
@@ -1057,8 +1043,6 @@ public class StoryProgressionService {
             """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private Instant stepCompletedAt(UUID id, String code, Instant fallback) { return db.sql("SELECT completed_at FROM main_story_step_completions WHERE player_id=? AND step_code=?")
             .params(id, code).query((rs, n) -> rs.getTimestamp(1).toInstant()).optional().orElse(fallback); }
-    private String stepEvidence(UUID id, String code) { return db.sql("SELECT evidence_json->>'priorHarvest' FROM main_story_step_completions WHERE player_id=? AND step_code=?")
-            .params(id, code).query(String.class).optional().orElse(null); }
     private Instant phaseStartedAt(UUID id, int previousChapter, Instant fallback) {
         return db.sql("SELECT max(completed_at) FROM main_story_step_completions WHERE player_id=? AND chapter=?")
                 .params(id, previousChapter).query((rs, n) -> {

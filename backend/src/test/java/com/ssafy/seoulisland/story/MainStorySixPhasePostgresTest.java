@@ -795,6 +795,44 @@ class MainStorySixPhasePostgresTest {
         }
     }
 
+    // Value: protects=accounts parked on the 10-29 chapter-3 farm steps resume them in chapter 2 and still reach the walking race; fails_when=the migration leaves them in chapter 3 or touches other chapter-3 players; why_new=the chapter-3 farm handling in reconcile was removed; seam=migration SQL + reconcile; no_claim=reward amounts
+    @Test
+    void legacyFarmMigrationMovesChapterThreeHarvestAndSaleBackToChapterTwo() throws Exception {
+        String sql = new String(new org.springframework.core.io.ClassPathResource(
+                "db/migration/V20261102151248__legacy_farm_steps_back_to_chapter_two.sql").getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='FARM_HARVEST' WHERE player_id=?", playerId);
+        jdbc.execute(sql);
+        assertThat(jdbc.queryForObject("SELECT current_chapter FROM main_story_progress WHERE player_id=?", Integer.class, playerId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?", String.class, playerId)).isEqualTo("FARM_HARVEST");
+
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='SELL_AT_BOOTH',started_at=now()-interval '1 hour' WHERE player_id=?", playerId);
+        jdbc.update("""
+                INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at)
+                VALUES (?,1,2,'TRY_FISHING',now()-interval '10 minutes'),(?,1,3,'FARM_HARVEST',now()-interval '1 minute')
+                """, playerId, playerId);
+        jdbc.execute(sql);
+        var sale = story.get(playerId);
+        assertThat(sale.currentChapter()).isEqualTo(2);
+        assertThat(sale.currentStep()).isEqualTo("SELL_AT_BOOTH");
+        assertThat(jdbc.queryForObject("SELECT chapter FROM main_story_step_completions WHERE player_id=? AND step_code='FARM_HARVEST'",
+                Integer.class, playerId)).isEqualTo(2);
+
+        UUID crop = jdbc.queryForObject("SELECT id FROM item_definitions ORDER BY code LIMIT 1", UUID.class);
+        UUID harvest = operation("FARM_HARVEST", "legacy-ch3-harvest");
+        itemTransaction(crop, 1, "FARM_HARVEST", harvest, "-30 seconds");
+        UUID sold = operation("FARM_CROP_SELL", "legacy-ch3-sale");
+        itemTransaction(crop, -1, "FARM_CROP_SELL", sold, "1 second");
+        reward("FARM_CROP_SELL", sold, sold, 45);
+        var walking = story.get(playerId);
+        assertThat(walking.currentChapter()).isEqualTo(3);
+        assertThat(walking.currentStep()).isEqualTo("WALKING_CHALLENGE");
+
+        // 이미 3장 다른 단계에 있는 진행자는 그대로
+        jdbc.execute(sql);
+        assertThat(story.get(playerId).currentChapter()).isEqualTo(3);
+    }
+
     @Test
     void drivingLicenseNeedsAServerIssuedTestFinishedInTheYardWhileDriving() {
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='GET_DRIVING_LICENSE' WHERE player_id=?", playerId);
