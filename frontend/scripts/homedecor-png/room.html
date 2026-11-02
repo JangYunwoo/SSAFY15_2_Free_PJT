@@ -4,18 +4,26 @@
 <script type="module">
 // 논현 홈데코 무늬를 모두 바른 진짜 내 집 실내(Interior · 4단계 2층집 — 계단이 있는 가장 작은 집)를 찍음 (paint-homedecor-pngs.mjs --room 이 부름)
 //  front: 앞(입구 벽 없이)에서 바닥 · 벽지 · 계단 · door: 뒤에서 입구 벽 쪽 (문 · 걸레받이) — 가구 몇 개 · 주민 하나 (크기 · 겹침 비교)
-//  sheet(photo, front, door): 원본 사진 | 방 앞 | 문 쪽 + 그림 PNG 4장
+//  sheet(photo, front, door): 원본 사진 | 방 앞 | 문 쪽 + 바른 무늬 그림 PNG
+//  ?decor=wallpaperPattern:sage_floral,floorPattern:natural_wood — 바를 무늬 (없으면 처음 무늬 네 가지)
+//  ?furn=itemId:x:z:rot;... — 놓을 가구 (없으면 소파 · 키친 · 바구니 · 꽃 스탠드) · 그림 판 가구(창문 · 러그)는 시트에 그림도
 import * as THREE from 'three';
 import { Interior } from '/src/game/interior.js';
 import { Avatar, normalizeLook } from '/src/game/character.js';
-import { decorOf, preloadDecor, decorImage, patternsOf, PARTS } from '/src/game/homeDecor.js';
+import { decorOf, preloadDecor, decorImage } from '/src/game/homeDecor.js';
+import { ITEMS, furnitureImage } from '/src/data/catalog.js';
+import { decorArtReady } from '/src/game/furnitureModels/decor.js';
 
-const DECOR = { wallpaperPattern: 'pink_tile', floorPattern: 'lavender_herringbone', door: 'white_panel', stairs: 'wood_light' };
-const LAYOUT = [['cream_sofa', -2.0, 1.2, 2], ['white_system_kitchen', -1.0, -4.3, 0], ['rattan_basket', 2.4, 1.6, 0], ['lily_flower_stand', -5.6, -4.0, 0]]
+const ask = new URLSearchParams(location.search).get('decor');
+const DECOR = ask ? Object.fromEntries(ask.split(',').map((kv) => kv.split(':')))
+  : { wallpaperPattern: 'pink_tile', floorPattern: 'lavender_herringbone', door: 'white_panel', stairs: 'wood_light' };
+const furn = new URLSearchParams(location.search).get('furn');
+const LAYOUT = (furn ? furn.split(';').map((h) => h.split(':')).map(([id, ...n]) => [id, ...n.map(Number)])
+  : [['cream_sofa', -2.0, 1.2, 2], ['white_system_kitchen', -1.0, -4.3, 0], ['rattan_basket', 2.4, 1.6, 0], ['lily_flower_stand', -5.6, -4.0, 0]])
   .map(([itemId, x, z, rot]) => ({ itemId, x, z, rot }));
 await preloadDecor(decorOf(DECOR));
 
-window.shootRoom = (W, H, view) => {
+window.shootRoom = async (W, H, view) => {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(W, H); renderer.setPixelRatio(1); document.body.appendChild(renderer.domElement);
   const I = new Interior('home', { look: normalizeLook({}), owner: '미리보기', house: LAYOUT, propertyId: 'preview', canEdit: false, homeLevel: 4,
@@ -27,6 +35,7 @@ window.shootRoom = (W, H, view) => {
   const cam = new THREE.PerspectiveCamera(36, W / H, 0.1, 100);
   if (view === 'door') { cam.position.set(0, 7.6, -3.6); cam.lookAt(0, 1.0, 4.6); I.player.rotation.y = 0; }
   else { cam.position.set(0, 9.0, 11.2); cam.lookAt(0, 0.9, -1.4); }
+  await decorArtReady(); // 창문 · 러그 그림
   renderer.render(I.scene, cam);
   const url = renderer.domElement.toDataURL('image/png');
   renderer.dispose(); renderer.domElement.remove();
@@ -36,8 +45,11 @@ window.shootRoom = (W, H, view) => {
 const load = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
 window.sheet = async (photo, front, door) => {
   const [P, F, D] = await Promise.all([photo, front, door].map(load));
-  const art = await Promise.all(PARTS.map((part) => load(decorImage(patternsOf(part)[0].png))));
-  const names = PARTS.map((part) => patternsOf(part)[0].name);
+  // 바른 무늬마다 그림 한 장 (벽판은 따로 한 장 · 바닥 · 벽지는 반복 무늬)
+  const list = Object.entries(decorOf(DECOR)).filter(([, p]) => p).flatMap(([part, p]) => [
+    { png: p.png, name: p.name, tiled: part === 'wallpaper' || part === 'floor' }, ...(p.wainscot ? [{ png: p.wainscot.png, name: `${p.name} 벽판`, tiled: false }] : [])]);
+  for (const id of new Set(LAYOUT.map((h) => h.itemId))) if (ITEMS[id]?.mount === 'wall' || ITEMS[id]?.mount === 'rug') list.push({ src: furnitureImage(ITEMS[id]), name: ITEMS[id].name, tiled: false });
+  const art = await Promise.all(list.map((a) => load(a.src || decorImage(a.png))));
   const H = 640, pw = Math.round(P.width * H / P.height), fw = Math.round(F.width * H / F.height);
   const c = document.createElement('canvas'); c.width = pw + fw * 2 + 80; c.height = H + 300;
   const x = c.getContext('2d');
@@ -47,10 +59,10 @@ window.sheet = async (photo, front, door) => {
   // 그림 PNG: 바닥 · 벽지는 2 × 2 로 이어 붙여 (반복 경계 확인)
   let ax = 20;
   art.forEach((im, i) => {
-    const tiled = i < 2, s = 220, w = tiled ? s : Math.round(im.width * s / im.height);
+    const tiled = list[i].tiled, s = 220, w = tiled ? s : Math.round(im.width * s / im.height);
     if (tiled) for (const dx of [0, 1]) for (const dy of [0, 1]) x.drawImage(im, ax + dx * s / 2, H + 50 + dy * s / 2, s / 2, s / 2);
     else x.drawImage(im, ax, H + 50, w, s);
-    x.fillText(names[i], ax, H + 40);
+    x.fillText(list[i].name, ax, H + 40);
     ax += Math.max(w, 200) + 40;
   });
   return c.toDataURL('image/png');

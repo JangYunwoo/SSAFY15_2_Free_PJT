@@ -171,11 +171,11 @@ function DecorRoom({ look, stairs, label }) {
   const dp = patternOf('door', look.door.pattern), sp = patternOf('stairs', look.stairs.pattern);
   const wall = look.wallpaper.color, floor = look.floor.color;
   const style = { ...(wall && { '--wall': wall }), ...(floor && { '--floor': floor }), '--tile': `${TILE_PX}px`,
-    ...(wp && { '--wall-img': `url(${decorImage(wp.png)})`, '--baseboard': wp.baseboard }), ...(fp && { '--floor-img': `url(${decorImage(fp.png)})` }),
+    ...(wp && { '--wall-img': `url(${decorImage(wp.png)})`, '--baseboard': wp.baseboard }), ...(wp?.wainscot && { '--wainscot-img': `url(${decorImage(wp.wainscot.png)})`, '--wainscot-h': wp.wainscot.height / 3.4 }), ...(fp && { '--floor-img': `url(${decorImage(fp.png)})`, '--floor-turn': `${fp.angle || 0}deg` }),
     ...(dp && { '--door-img': `url(${decorImage(dp.png)})` }), ...(sp && { '--step-img': `url(${decorImage(sp.png)})` }) };
   const cls = ['decor-room', !wall && !wp && 'plain-wall', !floor && !fp && 'plain-floor', wp && 'wall-art', fp && 'floor-art', dp && 'door-art', sp && 'stairs-art'].filter(Boolean).join(' ');
   return <div className={cls} style={style} aria-label={`미리보기: ${label}`}>
-    <span className="decor-window" /><span className="decor-door" />
+    {wp?.wainscot && <span className="decor-wainscot" />}<span className="decor-window" /><span className="decor-door" />
     {stairs && <span className="decor-stairs">{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ '--i': i }} />)}</span>}
     <span className="decor-floor" />
     <em>{label}</em>

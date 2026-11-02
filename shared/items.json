@@ -63,6 +63,9 @@
     { "id": "shell_fountain", "kind": "furniture", "name": "조개 분수", "price": 1400, "style": "shell_fountain", "colors": ["#e6dcc6", "#c9bc9f", "#bfe3ea", "#ffffff"], "size": [1.0, 1.0], "png": "furn-shell-fountain" },
     { "id": "birdcage_stand", "kind": "furniture", "name": "새장 스탠드", "price": 560, "style": "birdcage_stand", "colors": ["#a85a3a", "#8a4a30", "#8ab84a"], "size": [1.0, 1.0], "png": "furn-birdcage-stand" },
     { "id": "fruit_drink_jar", "kind": "furniture", "name": "과일 음료 유리병", "price": 340, "style": "fruit_drink_jar", "colors": ["#e6f0f0", "#6a5040", "#f0a040", "#f2d45a", "#8ab84a", "#e0505a", "#8a7a68"], "size": [1.0, 1.0], "png": "furn-fruit-drink-jar" },
+    { "id": "sage_gingham_window", "kind": "furniture", "name": "세이지 깅엄 커튼 원목 창문", "price": 600, "style": "sage_gingham_window", "colors": ["#e6d2b0", "#c9b08a", "#dce8ec", "#b8c0ae", "#e8ece2", "#98a08e"], "size": [2.0, 1.0], "png": "window-sage-gingham", "mount": "wall" },
+    { "id": "cream_crochet_rug", "kind": "furniture", "name": "크림 크로셰 원형 러그", "price": 380, "style": "cream_crochet_rug", "colors": ["#f2ece0", "#e2daca", "#b89a78"], "size": [3.0, 3.0], "png": "rug-cream-crochet-round", "mount": "rug" },
+    { "id": "white_lace_rug", "kind": "furniture", "name": "화이트 레이스 러그", "price": 450, "style": "white_lace_rug", "colors": ["#fbf8f2", "#e8e2d6"], "size": [3.0, 2.0], "png": "rug-white-lace", "mount": "rug" },
     { "id": "racing_trophy", "kind": "furniture", "name": "플래티넘 승급 트로피", "price": 0, "style": "trophy", "colors": ["#c8d3e0", "#3b3b44"], "size": [0.8, 0.8], "reward": true },
     { "id": "racing_trophy_season", "kind": "furniture", "name": "시즌 다이아 트로피", "price": 0, "style": "trophy", "colors": ["#7fd3ff", "#1f2a44"], "size": [0.8, 0.8], "reward": true }
   ],

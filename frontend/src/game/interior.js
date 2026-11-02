@@ -12,7 +12,7 @@ import { box } from './world.js';
 import { toonMat, basic, blobShadow } from './toon.js';
 import { plankTexture, signTexture } from './textures.js';
 import { makeFurniture, ghostOf } from './furniture.js';
-import { wallGap, seatsOf, WALL_REACH } from './furnitureMount.js';
+import { wallGap, seatsOf, WALL_REACH, RUG } from './furnitureMount.js';
 import { ITEMS } from '../data/catalog.js';
 import { layoutError } from './placementRules.js';
 import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
@@ -24,7 +24,7 @@ import { FRONTS } from './shopFront.js';
 import { fittingBooth, BOOTH_BG } from './fittingBooth.js';
 import { homeLevel as levelOf, homeRoom, stairsRect } from './homeSites.js';
 import { pickStandSpot, seatAway, slideStep, PERSON_CLEAR } from './seatStand.js';
-import { decorMat, tileUv } from './homeDecor.js';
+import { decorMat, tileUv, TILE_M } from './homeDecor.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게 (넓힌 단독주택은 this.halfX · halfZ)
 const HALF_X = 4.6, HALF_Z = 3.6;
@@ -215,15 +215,23 @@ export class Interior {
     this.wallMat ||= decorMat(pat, { tiled: true });
     const m = new THREE.Mesh(tileUv(new THREE.PlaneGeometry(w, WALL_H), { origin: [-w / 2, -WALL_H / 2] }), this.wallMat);
     m.position.set(x, WALL_H / 2, z); m.rotation.y = ry; this.scene.add(m);
+    // 벽판 (세이지 플로럴 벽지 등): 벽 아래 height m · 가로로만 반복 (그림 세로 한 장 = height) · 무늬 판 바로 앞
+    const ws = pat.wainscot;
+    if (!ws) return;
+    this.wainscotMat ||= decorMat(ws, { tiled: 'x' });
+    const geo = tileUv(new THREE.PlaneGeometry(w, ws.height), { origin: [-w / 2, -ws.height / 2] }), uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * TILE_M / ws.height);
+    const b = new THREE.Mesh(geo, this.wainscotMat);
+    b.position.set(x + Math.sin(ry) * 0.003, ws.height / 2, z + Math.cos(ry) * 0.003); b.rotation.y = ry; this.scene.add(b);
   }
   // 바닥 · 세 벽 · 걸레받이 · 뒷벽 창 (cx: 층 방 가운데 x). 벽 · 창은 장면 바로 아래에 붙임 (카메라 벽 잘라 내기가 장면 자식만 봄)
   buildShell(cx, floorColor, wallColor, accent) {
     const S = this.scene, hx = this.halfX, hz = this.halfZ;
-    // 바닥: 무늬 바닥(그림 한 장 = TILE_M 미터 · 헤링본은 45° 돌려 V 자가 앞뒤로) · 없으면 나무판
+    // 바닥: 무늬 바닥(그림 한 장 = TILE_M 미터 · angle 만큼 돌려 깜 — 헤링본은 45° 로 V 자가 앞뒤로) · 없으면 나무판
     const pat = this.decor.floor, fw = hx * 2 + 0.4, fd = hz * 2 + 0.4;
     const geo = new THREE.PlaneGeometry(fw, fd);
     let fm;
-    if (pat) { tileUv(geo, { rotation: Math.PI / 4 }); fm = decorMat(pat, { tiled: true }); }
+    if (pat) { tileUv(geo, { rotation: (pat.angle || 0) * Math.PI / 180 }); fm = decorMat(pat, { tiled: true }); }
     else { const tex = plankTexture(floorColor, '#c99468', '#ffffff'); tex.repeat.set(Math.round(5 * hx / HALF_X), Math.round(4 * hz / HALF_Z)); fm = toonMat({ map: tex }); }
     const floor = new THREE.Mesh(geo, fm);
     floor.rotation.x = -Math.PI / 2; floor.position.x = cx; S.add(floor);
@@ -452,9 +460,10 @@ export class Interior {
   // ---------- 내 집 가구 ----------
   rebuildFurniture() {
     this.furnRoot.clear();
-    this.furn = this.layout.map((h) => {
+    this.furn = this.layout.map((h, i) => {
       const it = ITEMS[h.itemId]; if (!it) return null;
-      const g = makeFurniture(it); this.placeModel(g, it, h.x, h.z, h.rot || 0, h.floor);
+      // 러그는 나중에 깐 것(배치 순서)이 조금 위 — 겹쳐 깐 러그끼리 깜빡이지 않게
+      const g = makeFurniture(it); this.placeModel(g, it, h.x, h.z, h.rot || 0, h.floor, it.mount === RUG ? i * 0.002 : 0);
       this.furnRoot.add(g);
       return { h, g, it };
     }).filter(Boolean);

@@ -1210,8 +1210,9 @@ button.lotto-ball:hover { opacity: 0.85; }
 .decor-room .decor-window { position: absolute; left: 50%; top: 14%; width: 74px; height: 42px; transform: translateX(-50%); background: #bfe6f7; border: 5px solid #fff; border-radius: 4px; }
 /* 논현 홈데코 무늬 (homeDecor.js · 그림 한 장 = --tile): 벽지는 바닥에서부터 · 바닥은 방처럼 45° 돌린 헤링본 · 문 · 계단은 그림 한 장 */
 .decor-room.wall-art { background: var(--wall-img) left bottom / var(--tile) var(--tile), #f2c4c4; }
+.decor-room .decor-wainscot { position: absolute; left: 0; right: 0; bottom: 30%; height: calc(70% * var(--wainscot-h)); background: var(--wainscot-img) left top / var(--tile) 100% repeat-x; } /* 벽(바닥 위 70%) 3.4 m 중 벽판 높이만큼 */
 .decor-room.floor-art .decor-floor { background: none; }
-.decor-room.floor-art .decor-floor::before { content: ''; position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; background: var(--floor-img) 0 0 / var(--tile) var(--tile); transform: translate(-50%, -50%) rotate(45deg); }
+.decor-room.floor-art .decor-floor::before { content: ''; position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; background: var(--floor-img) 0 0 / var(--tile) var(--tile); transform: translate(-50%, -50%) rotate(var(--floor-turn, 0deg)); }
 .decor-room .decor-door { position: absolute; left: 13%; bottom: calc(30% - 6px); width: 30px; height: 46px; background: #c99468; border: 3px solid #fff8ec; border-bottom: 0; border-radius: 3px 3px 0 0; }
 .decor-room.door-art .decor-door { background: var(--door-img) center / 100% 100% no-repeat; border: 0; }
 .decor-room .decor-stairs { position: absolute; right: 5%; bottom: calc(30% - 6px); width: 50px; height: 65px; }

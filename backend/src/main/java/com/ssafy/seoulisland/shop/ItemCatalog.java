@@ -26,7 +26,7 @@ public class ItemCatalog {
 
     /**
      * reward = 레이싱 리그 보상 같은 받기 전용 물건 (상점에서 팔지 않음)
-     * mount = 가구가 놓이는 층: floor(바닥) · wall(벽걸이) · ceiling(천장걸이). 같은 층 가구끼리만 겹침을 본다 (frontend furnitureMount.js)
+     * mount = 가구가 놓이는 층: floor(바닥) · wall(벽걸이) · ceiling(천장걸이) · rug(러그). 같은 층 가구끼리만 겹침을 본다 — 러그는 러그끼리도 겹쳐 깔 수 있다 (frontend furnitureMount.js clashes)
      */
     public record Item(String id, String kind, String name, int price, double width, double depth, boolean reward, String mount) {
         /** 벽걸이는 등이 벽에서 이만큼 안이어야 한다 (반 칸 격자라 딱 붙여 저장할 수 없음) */
@@ -38,6 +38,11 @@ public class ItemCatalog {
 
         public boolean wallMount() {
             return "wall".equals(mount);
+        }
+
+        /** 이 가구와 other 가 같은 자리에 겹치면 안 되는지 (같은 층 · 러그끼리는 됨) */
+        public boolean clashes(Item other) {
+            return mount.equals(other.mount) && !"rug".equals(mount);
         }
 
         /**

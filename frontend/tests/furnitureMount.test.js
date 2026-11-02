@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 const { ITEMS, shopItemsOf } = await import('../src/data/catalog.js');
-const { WALL_REACH, layerOf, wallGap, seatsOf } = await import('../src/game/furnitureMount.js');
+const { WALL_REACH, layerOf, wallGap, seatsOf, clashes } = await import('../src/game/furnitureMount.js');
+const { layoutError } = await import('../src/game/placementRules.js');
 const { DEMO_FURNITURE, FLOOR_LIMITS, placementError } = await import('../src/game/propertyDemo.js');
 const { homeRoom } = await import('../src/game/homeSites.js');
 
@@ -54,6 +55,27 @@ test('같은 층끼리만 겹침: 바닥 가구 위에 벽걸이 · 천장걸이
   assert.equal(placementError('hanging_macrame_planter', 0, 3.0, 0), '출입 통로를 막을 수 없어요');
 });
 
+test('러그: 바닥 가구 아래로 들어가고 러그끼리도 겹쳐 깔 수 있음 · 창문은 벽걸이', () => {
+  assert.equal(layerOf(ITEMS.cream_crochet_rug), 'rug');
+  assert.equal(layerOf(ITEMS.white_lace_rug), 'rug');
+  assert.equal(layerOf(ITEMS.sage_gingham_window), 'wall');
+  assert.equal(clashes('rug', 'rug'), false);
+  assert.equal(clashes('floor', 'floor'), true);
+  assert.equal(clashes('rug', 'floor'), false);
+  const round = { itemId: 'cream_crochet_rug', x: 0.5, z: -0.5, rot: 0 }, lace = { itemId: 'white_lace_rug', x: 1.5, z: 0, rot: 0 };
+  const sofa = { itemId: 'cream_sofa', x: 0.5, z: -0.5, rot: 0 };
+  assert.equal(placementError(sofa.itemId, sofa.x, sofa.z, 0, [round, lace]), null, '소파를 러그 위에');
+  assert.equal(placementError(lace.itemId, lace.x, lace.z, 0, [round, sofa]), null, '러그 위에 러그');
+  assert.equal(placementError(round.itemId, 0, 2.0, 0, []), '출입 통로를 막을 수 없어요', '문 앞은 러그도 막음');
+  // 예전 방 판정(placementRules)도 같은 규칙
+  assert.equal(layoutError([round, lace, sofa]), null);
+  assert.equal(layoutError([sofa, { ...sofa, x: 1 }]), '다른 가구나 옷장·출입구와 겹쳐요.');
+  // 창문 두 개를 같은 벽 자리에 겹쳐 걸 수는 없음
+  const win = { itemId: 'sage_gingham_window', x: 0, z: -3.1, rot: 0 };
+  assert.equal(placementError(win.itemId, win.x, win.z, 0, [sofa]), null);
+  assert.equal(placementError(win.itemId, 1, -3.1, 0, [win]), '다른 가구와 겹쳐요');
+});
+
 test('앉는 자리: 크림 소파 두 자리는 rot 만큼 같이 돌아감', () => {
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≈ ${b}`);
   const r0 = seatsOf(ITEMS.cream_sofa, 1, 2, 0);
@@ -69,14 +91,14 @@ test('앉는 자리: 크림 소파 두 자리는 rot 만큼 같이 돌아감', (
   }
 });
 
-test('가구 목록: 가구점 25종 그대로 · 예전 가구 없음 · 바닥에 깔리는(flat) 가구 없음', () => {
+test('가구 목록: 가구점 25종 + 창문 · 러그 3종 · 예전 가구 없음 · 바닥에 깔리는(flat) 가구 없음', () => {
   const ids = DEMO_FURNITURE.map((f) => f.id);
-  assert.equal(ids.length, 25);
+  assert.equal(ids.length, 28);
   assert.deepEqual(ids, shopItemsOf('furniture').map((f) => f.id));
   for (const id of OLD) { assert.ok(!ids.includes(id), id); assert.equal(ITEMS[id], undefined, id); }
   for (const f of shopItemsOf('furniture')) assert.ok(!f.flat, f.id);
   const twoByOne = shopItemsOf('furniture').filter((f) => f.size[0] === 2 && f.size[1] === 1).map((f) => f.id).sort();
-  assert.deepEqual(twoByOne, ['cream_sofa', 'darkwood_wardrobe', 'iron_wood_bench', 'white_office_desk', 'white_system_kitchen']);
+  assert.deepEqual(twoByOne, ['cream_sofa', 'darkwood_wardrobe', 'iron_wood_bench', 'sage_gingham_window', 'white_office_desk', 'white_system_kitchen']);
 });
 
 test('png 가 있는 가구는 public/textures/furniture/<png>.png 그림이 있음', () => {

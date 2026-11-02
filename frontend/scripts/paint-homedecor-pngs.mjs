@@ -3,6 +3,8 @@
 //  --no-png        : 그림 PNG 는 건너뜀 (방 미리보기만)
 //  --room <폴더>   : 무늬 바닥 · 벽지 · 문 · 계단을 모두 바른 2층집(4단계) 미리보기 room-front.png · room-door.png
 //                    · 원본 비교 시트 compare.png (--photo <원본 사진>) — 저장소 밖 폴더에 (미리보기는 올리지 않음)
+//  --decor k:id,.. : 미리보기에 바를 무늬 (예: wallpaperPattern:sage_floral,floorPattern:natural_wood · 없으면 처음 무늬 네 가지)
+//  --furn id:x:z:rot;.. : 미리보기에 놓을 가구 (창문 · 러그 같은 그림 판 가구 확인)
 //  실행: node scripts/paint-homedecor-pngs.mjs [--only wall-pink-tile] [--room <임시 폴더> --photo <사진>]  (Playwright 가 없으면 PLAYWRIGHT_MODULE 로 경로 지정)
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -16,6 +18,8 @@ const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.i
 const only = arg('--only')?.split(',');
 const roomDir = arg('--room') ? path.resolve(process.cwd(), arg('--room')) : null;
 const photo = arg('--photo');
+const decor = arg('--decor');
+const furn = arg('--furn');
 
 const server = await createServer({ root, logLevel: 'error', server: { port: 5194, strictPort: false, hmr: false } });
 await server.listen();
@@ -38,7 +42,8 @@ try {
   }
   if (roomDir) {
     await mkdir(roomDir, { recursive: true });
-    await page.goto(`${base}scripts/homedecor-png/room.html`);
+    const q = new URLSearchParams({ ...(decor && { decor }), ...(furn && { furn }) }).toString();
+    await page.goto(`${base}scripts/homedecor-png/room.html${q ? `?${q}` : ''}`);
     await page.waitForFunction(() => window.roomReady, null, { timeout: 60000 });
     const shots = {};
     for (const view of ['front', 'door']) {
