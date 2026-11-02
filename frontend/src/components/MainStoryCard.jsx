@@ -298,7 +298,9 @@ export function RequestHowTo({ deliver = false }) {
       <li><span>3</span><p>{deliver ? <>부탁한 <b>작물을 가방에 챙기기</b> (텃밭 · 농장 상점)</> : <>부탁 들어주기 <small>(말 전하기 · 작물 가져다주기 · 같이 가기)</small></>}</p></li>
       <li><span>4</span><p>그 주민에게 돌아가 {ASK_CHIP} <b>한 번 더</b> → 완료!</p></li>
     </ol>
-    <small className="request-howto-note">부탁을 받지 않고 게임만 하면 미션이 끝나지 않아요.</small>
+    <small className="request-howto-note">{deliver
+      ? <>앞 단계에서 한 부탁은 안 쳐요. <b>가져다주기</b>가 아닌 부탁이 나오면 다른 주민에게 물어보세요.</>
+      : '부탁을 받지 않고 게임만 하면 미션이 끝나지 않아요.'}</small>
   </div>;
 }
 

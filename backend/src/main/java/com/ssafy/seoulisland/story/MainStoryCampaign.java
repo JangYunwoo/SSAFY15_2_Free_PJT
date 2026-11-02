@@ -46,7 +46,7 @@ public final class MainStoryCampaign {
                     new Step("BUILD_NPC_AFFECTION", "주민 부탁 완료", "npc_requests:done"),
                     new Step("TRY_TEAM_SPORT", "오리배 한 판", "duckboat_room_results|minigame_runs"))),
             new Act("ACT3", "3막 · 서울섬의 모든 삶을 경험하다", "콘텐츠 스탬프의 필수 칸을 모두 채운다 (전투 · 협동 · 카지노 체험 포함, 혼자서도 가능)", List.of(5, 6), "ACT2", false, List.of(
-                    new Step("FULFILL_NPC_COMMISSION", "레미의 전달 부탁", "npc_requests:deliver"),
+                    new Step("FULFILL_NPC_COMMISSION", "주민 가져다주기 부탁", "npc_requests:deliver"),
                     new Step("COMBINE_CLUES", "다섯 보물 단서 조합", "player_treasures"),
                     new Step("CLUE_JAMSIL", "석촌호수 러버덕", "rubber_duck_interaction"),
                     new Step("CONTENT_PASSPORT", "콘텐츠 스탬프 완성", "player_passport_entries"))),
