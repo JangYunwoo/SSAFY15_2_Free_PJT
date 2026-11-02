@@ -68,6 +68,13 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     void llmEveryone(boolean on) { this.llmEveryone = on; }
 
     /** 이 주민이 AI(LLM) 대화를 하나 */
+    /** 바쁨 첫마디 (설계 ai-npc-world 6장). 시험에서 모든 주민을 AI 로 돌릴 때({@link #llmEveryone}) 노트 흐름을 그대로 보려고 끌 수 있다 */
+    private boolean busyAvoid = true;
+
+    void busyAvoid(boolean on) {
+        this.busyAvoid = on;
+    }
+
     boolean ai(String npcCode) {
         return llmEveryone || NpcPeople.llm(npcCode);
     }
@@ -649,6 +656,11 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         // 7단계: AI 대화는 6인방만. 나머지 17명은 GPU 가 있어도 늘 쉬는 모드 (자리 · GPU 를 안 잡는다)
         if (!ai(npcCode) || !talkMode(me)) {
+            // 바쁨 (설계 ai-npc-world D5 · 6장): AI 주민인데 AI 자리가 없으면(꺼짐 · 꽉 참 · 차단기) 만남의 첫마디는 성격대로 대화를 피하는 말
+            ChatReply avoid = busyAvoid && ai(npcCode) && !message.contains("부탁") ? busy(me, npcCode, player, intent) : null;
+            if (avoid != null) {
+                return avoid.withBond(bond).withRequest(told);
+            }
             return rest(me, npcCode, player, message, intent, now, request).withBond(bond).withRequest(told);
         }
         // 비밀 이야기 (11단계 단계 보상): 친구가 되면 들려주는 노트 — LLM 이 지어내지 않게 대화 모드에서도 노트 그대로
@@ -927,6 +939,33 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         String key = NpcNotes.voiceKey(pick.variant(), text);
         return reply.withNote(pick.variant()).rest(key == null ? null : npcCode + "/" + key);
+    }
+
+    /** "주민:플레이어" → 바쁨 첫마디를 한 때 (같은 만남엔 한 번만) */
+    private final Map<String, Instant> busySaid = new ConcurrentHashMap<>();
+
+    /**
+     * 바쁨 첫마디 (설계 ai-npc-world 6장): 그 주민 MBTI · 말씨의 피하는 말 하나 ({@code npc/mbti.json} busy · busyPolite).
+     * 같은 만남(30분, {@link NpcMemoryStore#SAME_MEETING}) 안에선 한 번만 — 그 뒤로는 쉬는 모드 노트로 짧게 대답한다. MBTI 가 없으면 null
+     */
+    ChatReply busy(PlayerPrincipal me, String npcCode, String player, NpcIntent.Result intent) {
+        NpcPeople.Person p = NpcPeople.find(npcCode).orElse(null);
+        List<String> lines = p == null ? List.of() : NpcMbti.busyLines(p.mbti(), p.style());
+        if (lines.isEmpty()) {
+            return null;
+        }
+        Instant at = clock.instant();
+        String key = npcCode + ":" + me.playerId();
+        Instant last = busySaid.get(key);
+        if (last != null && at.isBefore(last.plus(NpcMemoryStore.SAME_MEETING))) {
+            return null;
+        }
+        if (busySaid.size() > 20_000) {
+            busySaid.clear(); // 오래 켜 둔 서버에서 끝없이 늘지 않게
+        }
+        busySaid.put(key, at);
+        String line = lines.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(lines.size()));
+        return say(me, npcCode, player, new Said(line, "neutral", ""), intent).rest(null);
     }
 
     /** 기억으로 정해지는 노트 조건: now 에 memo 태그를 더한 것 · 아직 안 물어본 중요한 일 (없으면 null) */
