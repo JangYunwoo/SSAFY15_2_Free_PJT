@@ -1248,6 +1248,79 @@
       "slot": "outer"
     },
     {
+      "id": "mustang_brown",
+      "kind": "outer",
+      "name": "브라운 무스탕 재킷",
+      "price": 650,
+      "style": "bomber",
+      "colors": [
+        "#5c4532",
+        "#ede3c8",
+        "#ede3c8"
+      ],
+      "closed": true,
+      "png": "outer-mustang-brown",
+      "slot": "outer"
+    },
+    {
+      "id": "pants_check_cropped_beige",
+      "kind": "bottom",
+      "name": "베이지 체크 7부 바지",
+      "price": 1700,
+      "style": "wide",
+      "colors": [
+        "#cdb896",
+        "#e2d2b0",
+        "#b89a5a"
+      ],
+      "crop": true,
+      "png": "pants-wide-check-beige",
+      "slot": "bottom"
+    },
+    {
+      "id": "socks_rib_crew_white",
+      "kind": "socks",
+      "name": "화이트 골지 크루 삭스",
+      "price": 180,
+      "style": "socks",
+      "colors": [
+        "#f4f4f2",
+        "#f4f4f2",
+        "#e6e7e8"
+      ],
+      "png": "socks-rib-crew-white",
+      "slot": "socks"
+    },
+    {
+      "id": "shoes_penny_loafer_beige",
+      "kind": "shoes",
+      "name": "베이지 페니 로퍼",
+      "price": 420,
+      "style": "loafer",
+      "colors": [
+        "#e2cfa6",
+        "#6a5a48",
+        "#d4bc8a",
+        "#b89a6a"
+      ],
+      "png": "shoes-penny-loafer-beige",
+      "slot": "shoes"
+    },
+    {
+      "id": "earflap_knit_brown",
+      "kind": "hat",
+      "name": "브라운 퍼 귀달이 니트캡",
+      "price": 340,
+      "style": "earflapknit",
+      "colors": [
+        "#5e4a3a",
+        "#ede3c8",
+        "#d6c9a6"
+      ],
+      "png": "hat-earflap-knit-brown",
+      "slot": "hat"
+    },
+    {
       "id": "bomber_green",
       "kind": "top",
       "name": "무스탕 봄버 (그린)",
@@ -1259,6 +1332,19 @@
         "#e8dcc4"
       ],
       "png": "outer-bomber-green",
+      "slot": "outer"
+    },
+    {
+      "id": "raincoat_yellow",
+      "kind": "outer",
+      "name": "노란 우비",
+      "price": 700,
+      "style": "raincoat",
+      "colors": [
+        "#f5c518",
+        "#c9970a"
+      ],
+      "png": "outer-raincoat-yellow",
       "slot": "outer"
     },
     {
@@ -1979,6 +2065,23 @@
       "slot": "bag"
     },
     {
+      "id": "umbrella_yellow",
+      "kind": "acc",
+      "name": "노란 장우산",
+      "price": 600,
+      "style": "umbrella",
+      "colors": [
+        "#f5c518",
+        "#c9970a",
+        "#b8bcc2",
+        "#8a8e96",
+        "#8a5a3a",
+        "#6a4428"
+      ],
+      "png": "acc-umbrella-yellow",
+      "slot": "handAcc"
+    },
+    {
       "id": "doll_teddy_beige",
       "kind": "acc",
       "name": "테디베어 인형",
@@ -2317,6 +2420,26 @@
       "kind": "face"
     },
     {
+      "id": "eyes_cozy_halfmoon",
+      "name": "포근 반달 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "cozyHalfmoon"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_cherry_star",
+      "name": "체리 별빛 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "cherryStar"
+      },
+      "price": 350,
+      "kind": "face"
+    },
+    {
       "id": "nose_button",
       "name": "동글 코",
       "slot": "noseItem",
@@ -2437,6 +2560,16 @@
       "kind": "face"
     },
     {
+      "id": "mouth_prim_smile",
+      "name": "새침 미소 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "prim"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
       "id": "brows_arch",
       "name": "갈매기 눈썹",
       "slot": "browItem",
@@ -2522,6 +2655,26 @@
       "slot": "cheekItem",
       "patch": {
         "cheek": "softPink"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "cheek_apricot",
+      "name": "살구 볼",
+      "slot": "cheekItem",
+      "patch": {
+        "cheek": "apricot"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "cheek_strawberry_milk",
+      "name": "딸기우유 볼",
+      "slot": "cheekItem",
+      "patch": {
+        "cheek": "strawberryMilk"
       },
       "price": 250,
       "kind": "face"

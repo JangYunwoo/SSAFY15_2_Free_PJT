@@ -18,6 +18,8 @@
 @keyframes fishMashKey { from { transform: translateY(0); } to { transform: translateY(2px); box-shadow: 0 1px 0 #c97d1a; } }
 /* 포획 카드: 크림 둥근 카드 · 등급 띠 · 큰 물고기 그림 */
 .sea-fishing-card { margin: 0 auto 10px; }
+.sea-fishing-card-hint { margin: 6px 0 0; text-align: center; color: #fffaea; font-size: 12px; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.catch-card .catch-card-hint { display: block; margin-top: 4px; color: #6b5a3c; font-size: 12px; }
 .fish-catch-card { position: relative; display: grid; justify-items: center; gap: 2px; width: min(240px, 72vw); margin: 0 auto; padding: 12px 14px 10px; background: #fffaea; border: 3px solid #f2a73b; border-radius: 18px; box-shadow: var(--shadow-md); color: #302414; animation: fishMashPop .25s ease-out; }
 .fish-catch-card.rare { border-color: #b04ad1; box-shadow: 0 0 0 4px #f3dcff, var(--shadow-md); }
 .fish-catch-grade { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); padding: 2px 10px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap; }
@@ -643,6 +645,9 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .main-story-jobs li span { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.1); font-weight: 800; }
 .main-story-jobs li.active { color: var(--ink); outline: 2px solid #e4964a; background: #fff1d8; }
 .main-story-jobs li.done { color: var(--greenDk); }
+.main-story-jobs li.done:not(.summary) { opacity: .6; }
+.main-story-jobs li.done:not(.summary) span { background: rgba(63,155,84,.18); }
+.main-story-checklist-title { margin: 0 0 4px; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .02em; }
 .main-story-walking { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .main-story-walking li { justify-content: flex-start; min-width: 0; padding-inline: 7px; }
 .main-story-walking li.active::after { content: '다음'; margin-left: auto; padding: 2px 6px; border-radius: 999px; background: #d77b23; color: #fff; font-size: 10px; font-weight: 800; }

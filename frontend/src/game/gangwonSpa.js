@@ -13,6 +13,7 @@ const { x: IX, z: IZ } = GANGWON_ISLAND;
 // 온탕 자리 (섬 좌표) · 야자수는 이 둘레를 비움 (gangwonBeach.js BEACH_ZONES.spa)
 export const GANGWON_SPAS = [{ x: IX + 16.5, z: IZ - 21 }, { x: IX + 24, z: IZ - 16.5 }];
 const STONE = '#6b6878', STONE_LT = '#86839a', SPA_Y = 0.36;
+const K = 1.6; // 탕 크기 배율 (가로 2.6·세로 1.5 → 약 4.2·2.4)
 
 // 강낭콩 모양 (가로 2.6 · 세로 1.5 · 한쪽이 오목) 둘레 점
 function kidney(n = 40, s = 1) {
@@ -50,7 +51,7 @@ export function buildGangwonSpa(world, lights) {
   GANGWON_SPAS.forEach((S, si) => {
     const Z = zone(world, S.x, S.z, 0, lights), M = Z.M;
     // 테두리: 둘레를 따라 돌 타일 (높이 0.45 · 바깥 아래는 조금 넓게)
-    const outer = kidney(44, 1.18), inner = kidney(44, 1.0);
+    const outer = kidney(56, 1.18 * K), inner = kidney(56, K);
     for (let i = 0; i < outer.length; i++) {
       const [ox, oz] = outer[i], [ix, iz] = inner[i], [nx, nz] = outer[(i + 1) % outer.length];
       const mx = (ox + ix + nx) / 3, mz = (oz + iz + nz) / 3, len = Math.hypot(nx - ox, nz - oz) + 0.04, wid = Math.hypot(ox - ix, oz - iz) + 0.08;
@@ -64,23 +65,23 @@ export function buildGangwonSpa(world, lights) {
     const water = new THREE.Mesh(new THREE.ShapeGeometry(sh, 8).rotateX(-Math.PI / 2), waterMat);
     water.position.set(S.x, SPA_Y, S.z); world.scene.add(water);
     const glowMat = basic({ color: '#ffd6f4', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }); glowMat.defines = { NO_GRADE: '' };
-    const glow = new THREE.Mesh(new THREE.CircleGeometry(0.75, 24).rotateX(-Math.PI / 2).scale(1.4, 1, 0.8), glowMat); glow.position.set(S.x - 0.2, SPA_Y + 0.005, S.z + 0.1); world.scene.add(glow);
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(0.75 * K, 24).rotateX(-Math.PI / 2).scale(1.4, 1, 0.8), glowMat); glow.position.set(S.x - 0.2 * K, SPA_Y + 0.005, S.z + 0.1 * K); world.scene.add(glow);
     waters.push({ waterMat, glowMat, S });
-    for (let i = 0; i < 6; i++) M.cyl(0.03, 0.03, 0.005, '#b48ad8', -0.6 + (i % 3) * 0.12, SPA_Y - 0.02, -0.15 + Math.floor(i / 3) * 0.12, 6); // 바닥 물구멍
+    for (let i = 0; i < 6; i++) M.cyl(0.03, 0.03, 0.005, '#b48ad8', (-0.6 + (i % 3) * 0.12) * K, SPA_Y - 0.02, (-0.15 + Math.floor(i / 3) * 0.12) * K, 6); // 바닥 물구멍
     // 사다리 (오목한 쪽 · 검은 손잡이 둘)
-    for (const sx of [-0.22, 0.22]) {
-      const curve = new THREE.CatmullRomCurve3([[sx, 0.2, -0.45], [sx, 0.85, -0.62], [sx, 0.9, -0.82], [sx, 0.46, -0.98]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    for (const sx of [-0.3, 0.3]) {
+      const curve = new THREE.CatmullRomCurve3([[sx, 0.2, -0.45 * K], [sx, 0.85, -0.62 * K], [sx, 0.9, -0.82 * K], [sx, 0.46, -0.98 * K]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
       M.geom(new THREE.TubeGeometry(curve, 12, 0.03, 6, false).toNonIndexed(), '#2b2a33');
     }
-    Z.col(0, 0, 1.2); Z.col(-0.9, 0, 0.75); Z.col(0.9, 0, 0.75);
-    world.interactables.push({ x: S.x, z: S.z + 1.3, r: 1.5, label: '🛁 온탕 들어가기', kind: 'pool' });
+    Z.col(0, 0, 1.2 * K); Z.col(-0.9 * K, 0, 0.75 * K); Z.col(0.9 * K, 0, 0.75 * K);
+    world.interactables.push({ x: S.x, z: S.z + 1.3 * K, r: 1.5 * K, label: '🛁 온탕 들어가기', kind: 'pool' });
     // 옆 소품
-    planterBox(M, 2.3, -0.2, 0.7); Z.col(2.3, -0.2, 0.45);
-    tropicalFlower(M, -1.8, 1.0); tropicalFlower(M, 1.6, 1.2);
-    lace(M, si ? -2.6 : 2.4, si ? -1.6 : 1.9, 0.75);
-    if (si) { whiteSofa(M, 0.6, -2.4); Z.col(0, -2.4, 0.6); Z.col(1.2, -2.4, 0.6); Z.seat(0.6, -2.3, 0, 0.44, [-0.5, 0.5], { label: '소파에 앉기' }); }
+    planterBox(M, 3.0, -0.2, 0.7); Z.col(3.0, -0.2, 0.45);
+    tropicalFlower(M, -2.7, 1.3); tropicalFlower(M, 2.3, 1.6);
+    lace(M, si ? -3.3 : 3.1, si ? -1.9 : 2.3, 0.75);
+    if (si) { whiteSofa(M, 0.6, -2.9); Z.col(0, -2.9, 0.6); Z.col(1.2, -2.9, 0.6); Z.seat(0.6, -2.8, 0, 0.44, [-0.5, 0.5], { label: '소파에 앉기' }); }
     Z.done();
-    world.glowSpots?.push([S.x, 0.4, S.z, 2.6, '#e7b8ff', [S.x, S.z]]);
+    world.glowSpots?.push([S.x, 0.4, S.z, 2.6 * K, '#e7b8ff', [S.x, S.z]]);
   });
   world.landmarkTicks ||= [];
   world.landmarkTicks.push((dt, t, player) => {

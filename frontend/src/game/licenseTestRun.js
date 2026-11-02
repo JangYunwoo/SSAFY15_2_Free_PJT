@@ -4,13 +4,15 @@
 //  - 매 프레임 판정 → 신호등 빨강/초록 · 지금 정지선 빨간 띠 · 지정 주차 칸 노란 ★ · HUD
 //  - 합격하면 판 번호로 서버에 신고 → 면허 발급 (서버가 최소 시간 · 시험장 위치 · 운전 중인지 확인) · 불합격은 [다시 도전]
 //  engine.js 는 이 모듈을 만들고 tick · 상호작용 · api 만 이어 줌
+//  1102: 판마다 무작위 사건 (seed) — 횡단보도를 건너는 동물 · 튀어나오는 공/고양이/아기 오리 · 갈림길 방향 표지 (licenseCritters.js) · 결과 점수표
 // ============================================================
 import * as THREE from 'three';
 import { toonMat } from './toon.js';
 import { signTexture } from './textures.js';
-import { CROSS, ROAD_W, PARKING, LINES, YARD, slopeHeight } from './licenseYard.js';
+import { CROSS, ROAD_W, PARKING, LINES, YARD, CROSSWALKS, ISLAND } from './licenseYard.js';
+import { buildCritter, animateCritter } from './licenseCritters.js';
 import { storyApi } from '../api/storyApi.js';
-import { createLicenseTest, stepLicenseTest, licenseTestHud, bayRect, STOP_LINES, START_POSE, RULES } from './licenseTest.js';
+import { createLicenseTest, stepLicenseTest, licenseTestHud, licenseScorecard, bayRect, coursePoint, STOP_LINES, START_POSE, RULES } from './licenseTest.js';
 
 // 출발선 옆 접수 안내판 (출발 깃발 동쪽 잔디)
 export const LICENSE_KIOSK = Object.freeze({ x: LINES.start.x + ROAD_W / 2 + 1.5, z: LINES.start.z - 0.4 });
@@ -32,7 +34,7 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
     if (key === hudKey) return;
     hudKey = key; ui.set({ licenseTest: hud });
   }
-  function clear() { run = null; car.hillAssist = false; fx.set(null); show(null); returnCar(); } // 빌린 노란 연습차 반납
+  function clear() { run = null; fx.set(null); show(null); returnCar(); } // 빌린 노란 연습차 반납
 
   // 시험 보기: 시험장 밖이면 출발선까지 길 안내, 안이면 서버 판을 열고 출발선에 차를 세움
   async function begin() {
@@ -47,7 +49,7 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
     try {
       const attempt = await storyApi.licenseTest();
       if (!placeCar(START_POSE.x, START_POSE.z, START_POSE.heading)) { sfx.miss(); toast('출발선에 차를 세울 수 없어요. 출발선 근처를 비워 주세요'); return; }
-      run = { attemptId: attempt.attemptId, state: createLicenseTest({ bay: Math.floor(Math.random() * PARKING.zs.length) }), result: null };
+      run = { attemptId: attempt.attemptId, state: createLicenseTest({ bay: Math.floor(Math.random() * PARKING.zs.length), seed: Math.floor(Math.random() * 2 ** 31) }), result: null };
       sfx.go?.(); toast('장내기능시험 시작! 화면 위 안내를 따라 달려요');
       tick(0);
     } catch (e) {
@@ -64,11 +66,11 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
       sfx.gold();
       const stars = run.state.stars || 1;
       run.result = { status: 'passed', title: '합격! 🎉', message: '운전면허를 발급받았어요. 연습차는 반납했어요. 이제 냥을 내고 첫 차를 사 봐요!',
-        stars, card: { kind: '서울섬 1종 보통', issued: new Date().toLocaleDateString('ko-KR'), time: Math.round(run.state.t), retries: run.state.retries } };
+        stars, scorecard: licenseScorecard(run.state), card: { kind: '서울섬 1종 보통', issued: new Date().toLocaleDateString('ko-KR'), time: Math.round(run.state.t), retries: run.state.retries } };
     } catch (e) {
       if (run !== mine) return;
       sfx.miss();
-      run.result = { status: 'failed', title: '불합격', message: e?.message || '결과를 확인하지 못했어요. 다시 도전해 주세요' };
+      run.result = { status: 'failed', title: '불합격', message: e?.message || '결과를 확인하지 못했어요. 다시 도전해 주세요', scorecard: licenseScorecard(run.state) };
     }
     render();
   }
@@ -78,7 +80,7 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
     const s = run.state, c = { x: car.pos.x, z: car.pos.z, heading: car.heading, speed: car.v };
     const hud = licenseTestHud(s, c);
     if (run.result) { hud.result = run.result; hud.big = null; hud.prompt = ''; }
-    else if (s.status === 'failed') hud.result = { status: 'failed', title: '불합격', message: s.reason };
+    else if (s.status === 'failed') hud.result = { status: 'failed', title: '불합격', message: s.reason, scorecard: hud.scorecard };
     fx.set(s.status === 'running' ? s : null);
     show(hud);
   }
@@ -88,8 +90,6 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
     const s = run.state;
     if (s.status === 'running') {
       const before = s.mission;
-      // 언덕 출발 보조 (1101 #12): 경사로 · 신호 구간에서는 오르막에서도 속도가 덜 줄어 밀리는 느낌 없이 출발
-      car.hillAssist = s.mission <= 1;
       stepLicenseTest(s, { x: car.pos.x, z: car.pos.z, heading: car.heading, speed: car.v, driving: car.driving }, Math.min(dt, 0.1));
       // 구간 다시 하기: 차를 그 구간 처음으로 옮긴다
       if (s.retry) {
@@ -150,6 +150,48 @@ function buildEffects(scene) {
     ? new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.42), toonMat({ map: signTexture('★ 여기 주차', { w: 90, h: 42, size: 20, bg: '#ffd23f', fg: '#1f2226' }), transparent: true, side: THREE.DoubleSide }))
     : new THREE.Object3D();
   group.add(bayFloor, star);
+  // 무작위 사건 소품 (판의 사건 객체마다 하나 · 판이 바뀌면 새로)
+  const props = new Map();
+  const turnSign = (dir) => {
+    if (typeof document === 'undefined') return new THREE.Object3D();
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.46), toonMat({ map: signTexture(dir === 'left' ? '← 왼쪽 길' : '오른쪽 길 →', { w: 110, h: 46, size: 20, bg: '#ffd23f', fg: '#1f2226' }), transparent: true, side: THREE.DoubleSide }));
+    m.rotation.y = Math.PI; // 북쪽에서 내려오는 차가 읽음
+    return m;
+  };
+  const propFor = (e) => {
+    if (props.has(e)) return props.get(e);
+    const kind = e.id === 'crosswalk' ? e.who : e.id === 'hazard' ? e.thing : null;
+    const obj = kind ? buildCritter(kind) : turnSign(e.dir);
+    if (kind) obj.scale.setScalar(1.5);
+    group.add(obj); props.set(e, obj);
+    return obj;
+  };
+  function placeEvents(s) {
+    const live = new Set(s.events);
+    for (const [e, obj] of props) if (!live.has(e)) { group.remove(obj); props.delete(e); }
+    for (const e of s.events) {
+      const obj = propFor(e);
+      if (e.id === 'crosswalk') {
+        const c = CROSSWALKS[e.spot], k = e.state === 'todo' ? 0 : e.ped, half = ROAD_W / 2 + 0.6;
+        obj.visible = e.state === 'todo' || e.state === 'now';
+        obj.position.set(c.x + 0.15 * c.dir, 0.04, c.z + e.side * (-half + 2 * half * k));
+        obj.rotation.y = e.side > 0 ? 0 : Math.PI;
+        obj.userData.moving = e.state === 'now' && e.ped < 1;
+      } else if (e.id === 'hazard') {
+        const c = coursePoint(e.p), lx = c.dz, lz = -c.dx; // 운전자 왼쪽에서 튀어나와 오른쪽으로 달아남
+        const since = e.state === 'now' ? s.t - e.at : e.end ? s.t - e.end : 0;
+        let off = null;
+        if (e.state === 'now') off = 1.7 - Math.min(1, since / 0.35) * 1.7;
+        else if ((e.state === 'done' || e.state === 'miss') && since < 1.2) off = -since * 2.2;
+        obj.visible = off !== null;
+        if (off !== null) { obj.position.set(c.x + lx * off, 0.04, c.z + lz * off); obj.rotation.y = Math.atan2(-lx, -lz); }
+        obj.userData.moving = off !== null && (e.state !== 'now' || since < 0.35);
+      } else if (e.id === 'turn') {
+        obj.visible = e.state === 'now';
+        obj.position.set(ISLAND.x, 1.25 + Math.sin(t * 3) * 0.06, ISLAND.z0 - 0.2);
+      }
+    }
+  }
   let t = 0;
   return {
     set(s) {
@@ -157,11 +199,12 @@ function buildEffects(scene) {
       if (!s) return;
       const on = s.mission === 1 && s.light === 'green' ? 'green' : 'red';
       for (const [k, m] of Object.entries(lamps)) m.material.color.copy(k === on ? colors[k] : dark);
-      const stop = s.mission === 0 ? STOP_LINES.slope : s.mission === 1 && s.light === 'red' ? STOP_LINES.light : null;
+      const stop = s.mission === 0 ? STOP_LINES.stop : s.mission === 1 && s.light === 'red' ? STOP_LINES.light : null;
       line.visible = !!stop;
-      if (stop) line.position.set(stop.x, (slopeHeight(stop.x, stop.z) ?? 0) + 0.06, stop.z);
+      if (stop) line.position.set(stop.x, 0.06, stop.z);
       const r = bayRect(s.bay), parking = s.mission === 2;
       bayFloor.visible = star.visible = parking;
+      placeEvents(s);
       bayFloor.position.set((r.x0 + r.x1) / 2, 0.06, (r.z0 + r.z1) / 2);
       star.position.set((r.x0 + r.x1) / 2, 1.3 + Math.sin(t * 3) * 0.08, (r.z0 + r.z1) / 2);
     },
@@ -169,6 +212,7 @@ function buildEffects(scene) {
       t += dt;
       line.material.opacity = 0.55 + 0.4 * Math.abs(Math.sin(t * 4));
       star.rotation.y = Math.PI / 2 + Math.sin(t) * 0.3; // 동쪽(길)에서 읽힘
+      for (const obj of props.values()) if (obj.visible) animateCritter(obj, t, obj.userData.moving);
     },
   };
 }

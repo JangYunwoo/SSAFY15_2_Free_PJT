@@ -172,7 +172,7 @@ export class Car {
     const road = surface !== 'offroad';
     const L = this.tpl.size.length / 2 * ACTOR, hx0 = Math.sin(this.heading), hz0 = Math.cos(this.heading);
     const lv = this.levelAt(), grade = (lv(this.pos.x + hx0 * L, this.pos.z + hz0 * L) - lv(this.pos.x - hx0 * L, this.pos.z - hz0 * L)) / (2 * L) * Math.sign(this.v || 1);
-    const slope = this.hillAssist ? Math.max(1, driveSlopeFactor(grade)) : driveSlopeFactor(grade); // 면허 시험 언덕 출발 보조 (1101 #12)
+    const slope = driveSlopeFactor(grade);
     const f1Auto = this.tpl.realModel === 'f1' && keys.has(F1_AUTO_SPEED);
     const maxV = f1Auto
       ? (F1_AUTO_TOP_SPEED_KMH / SPEEDOMETER_KMH_PER_UNIT) * surfaceMultiplier(P, surface) * Math.min(1, slope)

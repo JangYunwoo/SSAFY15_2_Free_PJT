@@ -4,6 +4,13 @@ export const LOOKS = {
   navy: { hat: 'boater_brown', faceAcc: 'glasses_round', top: 'shirt_suspender_navy', bottom: 'skirt_long_navy', shoes: 'shoes_black_mary', hairStyle: 'bob', hair: '#8a4b3a' },
   bomberKhaki: { hat: 'beanie_black', faceAcc: 'glasses_round', outer: 'bomber_khaki', top: 'knit_cable_red', bottom: 'shorts_cargo_brown', socks: 'socks_line_color', shoes: 'shoes_hightop_khaki', hairStyle: 'short', hair: '#8f9196' },
   bomberGreen: { hat: 'cap_green', faceDeco: 'bandage_both', outer: 'bomber_green', top: 'knit_cable_red', bottom: 'jeans_ripped_charcoal', shoes: 'shoes_low_gray', hairStyle: 'short', hair: '#8f9196' },
+  // 브라운 무스탕 코디 (참고 사진: 모자 · 재킷 · 바지 · 양말 · 신발) · 아이템마다
+  mustang: { hat: 'earflap_knit_brown', outer: 'mustang_brown', top: 'tee', bottom: 'pants_check_cropped_beige', socks: 'socks_rib_crew_white', shoes: 'shoes_penny_loafer_beige', hairStyle: 'short', hair: '#3a2a24' },
+  mustangJacket: { outer: 'mustang_brown', hairStyle: 'bob', hair: '#3a2a24' },
+  mustangPants: { bottom: 'pants_check_cropped_beige', socks: 'socks_rib_crew_white', shoes: 'shoes_penny_loafer_beige', hairStyle: 'short', hair: '#3a2a24' },
+  mustangFeet: { view: 'feet', bottom: 'pants_check_cropped_beige', socks: 'socks_rib_crew_white', shoes: 'shoes_penny_loafer_beige' },
+  mustangHat: { view: 'hat', hat: 'earflap_knit_brown', hairStyle: 'bob', hair: '#3a2a24' },
+  mustangHatTwin: { view: 'hat', hat: 'earflap_knit_brown', hairStyle: 'twintail', hair: '#3a2a24' },
   // 침착 패치 캡: 머리 · 모자 크게 (짧은 머리 · 긴 머리 + 선글라스 · 양갈래)
   chimchak: { view: 'hat', hat: 'cap_chimchak_patch', hairStyle: 'short', hair: '#1f1d1f' },
   chimchakLong: { view: 'hat', hat: 'cap_chimchak_patch', faceAcc: 'sunglasses_brown', hairStyle: 'long', hair: '#1f1d1f' },
@@ -23,4 +30,7 @@ export const LOOKS = {
   sauceTee: { top: 'tee_heullyeodo_white', hairStyle: 'short', hair: '#1f1d1f' },
   sauceBandana: { view: 'face', hat: 'bandana_charcoal', hairStyle: 'long', hair: '#1f1d1f' },
   sauceShades: { view: 'face', faceAcc: 'sunglasses_orange_mirror', hat: 'bandana_charcoal', hairStyle: 'short', hair: '#1f1d1f' },
+  // 노란 우비 · 노란 장우산 (앞 · 뒤 · 옆 · 우산은 든 모습)
+  raincoat: { outer: 'raincoat_yellow', top: 'tee', bottom: 'pants', hairStyle: 'bob', hair: '#3a2a24' },
+  umbrella: { view: 'tall', outer: 'raincoat_yellow', handAcc: 'umbrella_yellow', hairStyle: 'bob', hair: '#3a2a24' },
 };

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MainStory, mainStory, farmingGuide, stepProgressView } from '../src/game/mainStory.js';
+import { MainStory, mainStory, farmingGuide, stepProgressView, doneRangeText } from '../src/game/mainStory.js';
 import { WALKING_CHALLENGE_ROUTE, insideWalkingCheckpoint } from '../src/game/walkingChallenge.js';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
@@ -628,9 +628,9 @@ test('chapter two farming stops after planting and watering', () => {
   const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
   const expected = {
     FUND: ['main_story_job_farm_fund', '우편함 열기', /생활 정착 지원금 520냥/],
-    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /① 성북구 「동글스울 부동산」/],
-    SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /② 수상택시로 농장섬/],
-    PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /③ .*심고 물을 주자/],
+    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /② 성북구 「동글스울 부동산」/],
+    SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /③ 수상택시로 농장섬/],
+    PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /④ .*심고 물을 주자/],
     HARVEST: ['main_story_job_farm_harvest', '농장 빌딩으로 길 안내', /오늘은 여기까지.*다 자라면 다음 장/],
   };
   for (const [farmingStep, [action, label, speech]] of Object.entries(expected)) {
@@ -640,7 +640,12 @@ test('chapter two farming stops after planting and watering', () => {
     assert.match(view.speech, speech);
     assert.match(view.mission.objective, speech);
     const list = view.mission.farming;
-    assert.deepEqual(list.map((item) => item.label), ['우편함에서 지원금 520냥 받기', '부동산에서 농장 땅 사기', '농장에서 씨앗 사기', '심고 물 주기', '심고 물 주기 완료']);
+    assert.deepEqual(list.map((item) => [item.number, item.label]), [[1, '우편함에서 지원금 520냥 받기'], [2, '부동산에서 농장 땅 사기'], [3, '농장에서 씨앗 사기'], [4, '심고 물 주기']]);
+    assert.ok(list.every((item) => !(item.done && item.active)), 'a finished farming step is never active');
+    if (farmingStep === 'HARVEST') {
+      assert.ok(list.every((item) => item.done && !item.active), 'after watering all four steps are done');
+      continue;
+    }
     const at = list.findIndex((item) => item.active);
     assert.equal(list[at].code, `FARM_${farmingStep}`);
     assert.ok(list.slice(0, at).every((item) => item.done) && list.slice(at + 1).every((item) => !item.done));
@@ -694,4 +699,54 @@ test('새 단계를 건너 온 예전 계정도 체크리스트가 되돌아가�
   assert.deepEqual(mainStory.mission().checklist.map(({ done, active }) => ({ done, active })), [
     { done: true, active: false }, { done: true, active: false }, { done: false, active: true }, { done: true, active: false }, { done: false, active: false },
   ]);
+});
+
+// Value: protects=QA bug B: the finished walking race never shows as the active step; fails_when=a step before the current one without a completion record is marked not-done/active again; why_new=accounts moved past the race without a COMPLETE_WALKING_CHALLENGE record showed "1 두 발 레이스" highlighted while buying the first car; seam=MainStory.mission; no_claim=server step records
+test('a car-buying account without a walking-race record sees the race as done and only the purchase active', () => {
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'RECEIVE_FIRST_VEHICLE',
+    completedSteps: [{ stepCode: 'GET_DRIVING_LICENSE' }] };
+  const mission = mainStory.mission();
+  assert.deepEqual(mission.checklist.map(({ code, done, active }) => [code, done, active]), [
+    ['COMPLETE_WALKING_CHALLENGE', true, false], ['GET_DRIVING_LICENSE', true, false], ['RECEIVE_FIRST_VEHICLE', false, true],
+    ['COMPLETE_FIRST_RACE', false, false], ['COMPLETE_ITEM_RACE', false, false],
+  ]);
+  assert.deepEqual(mission.walking, [], 'the walking route is gone once the race is over');
+});
+
+// Value: protects=only one active step, never a finished one; fails_when=done && active co-occur or two steps are active; why_new=QA bug B; seam=MainStory.mission; no_claim=rendered pixels
+test('main checklist never marks a finished step active and has at most one active step', () => {
+  const cases = [
+    [2, 'FARM_HARVEST', ['RIDE_TO_BORI', 'TRY_DELIVERY', 'MEET_YUNA', 'TRY_MINIGAME', 'TRY_FISHING', 'TRY_FARMING']],
+    [2, 'TRY_FARMING', ['TRY_DELIVERY']],
+    [3, 'WALKING_CHALLENGE', []],
+    [3, 'COMPLETE_ITEM_RACE', ['COMPLETE_FIRST_RACE']],
+    [4, 'SETTLE_UPKEEP', ['CONSULT_REALTOR', 'BUY_FIRST_HOME', 'REPAY_STORY_LOAN']],
+  ];
+  for (const [currentChapter, currentStep, codes] of cases) {
+    mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter, currentStep, completedSteps: codes.map((stepCode) => ({ stepCode })) };
+    const list = mainStory.mission().checklist;
+    assert.ok(list.every((item) => !(item.done && item.active)), `${currentStep}: no finished step is active`);
+    const active = list.filter((item) => item.active);
+    assert.equal(active.length, 1, `${currentStep}: exactly one active step`);
+    assert.ok(list.slice(0, list.indexOf(active[0])).every((item) => item.done), `${currentStep}: every step before the active one is done`);
+  }
+  // 두 발 레이스 중: 서버 단계 WALKING_CHALLENGE 는 체크리스트 1번 칸
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'WALKING_CHALLENGE', completedSteps: [] };
+  assert.equal(mainStory.mission().checklist.find((item) => item.active).code, 'COMPLETE_WALKING_CHALLENGE');
+  assert.equal(mainStory.mission().walking.length, 8);
+  // 결승점 기록이 먼저 오면 (단계가 아직 안 넘어갔어도) 경로 줄은 숨긴다
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'WALKING_CHALLENGE', completedSteps: [{ stepCode: 'COMPLETE_WALKING_CHALLENGE' }] };
+  assert.deepEqual(mainStory.mission().walking, []);
+});
+
+// Value: protects=the finished-steps chip says which steps finished; fails_when="N개 완료" returns or ranges are wrong; why_new=QA bug A showed two ambiguous "✓ N개 완료" chips; seam=doneRangeText; no_claim=rendered pixels
+test('finished steps collapse into a numbered range, not a count', () => {
+  const items = (done) => [1, 2, 3, 4, 5, 6].map((number) => ({ number, done: done.includes(number) }));
+  assert.equal(doneRangeText(items([1, 2, 3, 4, 5])), '1~5');
+  assert.equal(doneRangeText(items([1, 2, 4])), '1~2, 4');
+  assert.equal(doneRangeText(items([3])), '3');
+  assert.equal(doneRangeText(items([])), '');
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', farmingStep: 'HARVEST',
+    completedSteps: ['RIDE_TO_BORI', 'TRY_DELIVERY', 'MEET_YUNA', 'TRY_MINIGAME', 'TRY_FISHING'].map((stepCode) => ({ stepCode })) };
+  assert.equal(doneRangeText(mainStory.mission().checklist), '1~5');
 });
