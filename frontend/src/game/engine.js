@@ -1940,7 +1940,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (door.shop === 'noryangjin') void guideFishSale(room);
     });
   }
-  // 수산시장에 생선을 들고 들어오면 (또는 낚시 임무 중 잡은 뒤) 왼쪽 매입 구역 매입상 쪽으로 안내
+  // 수산시장에 생선을 들고 들어오면 (또는 낚시 임무 중 잡은 뒤) 정면 매입 코너 매입상 쪽으로 안내
   async function guideFishSale(room) {
     if (!save.member || !save.authenticated) return;
     let holding = mainStory.snapshot?.currentStep === 'TRY_FISHING' && mainStory.fishCaught;
@@ -1950,7 +1950,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (!holding || interior !== room) return;
     room.guideToBuyer?.();
-    setTimeout(() => { if (interior === room) toast('왼쪽 매입 구역의 매입상에게 E를 눌러 팔 수 있어요'); }, 1800);
+    setTimeout(() => { if (interior === room) toast('정면 매입 코너의 매입상에게 E를 눌러 팔 수 있어요'); }, 1800);
   }
   let leaving = false;
   async function leaveShop(onExit, destination = 'world') {

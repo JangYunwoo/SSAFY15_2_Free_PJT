@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { nearestLand, landChecker } from '../src/game/guideLand.js';
 import { boatLegFor, boardMessage, boatGuideHud, compassWord } from '../src/game/boatGuide.js';
 import { BUYER_ARROWS, BUYER_SPOT, arrowYaw } from '../src/game/marketBuyerGuide.js';
-import { MarketNavigation } from '../src/game/marketNavigation.js';
+import { MarketNavigation, MARKET_NAVIGATION } from '../src/game/marketNavigation.js';
 import { clearSegment } from '../src/game/navigation.js';
 import { NpcWalker } from '../src/game/npcWalker.js';
 
@@ -62,8 +62,11 @@ test('boat guidance continues to the destination pier and then the final target'
 
 test('fish buyer floor arrows run on walkable market floor from the entrance to the buyer', () => {
   const nav = new MarketNavigation(), walk = (x, z) => nav.canWalk(x, z, 0);
-  const points = [{ x: 0, z: 13.5 }, ...BUYER_ARROWS, BUYER_SPOT];
+  const points = [{ x: MARKET_NAVIGATION.spawn[0], z: MARKET_NAVIGATION.spawn[2] }, ...BUYER_ARROWS, BUYER_SPOT];
   for (const p of points) assert.ok(walk(p.x, p.z), `걸을 수 있는 바닥 (${p.x}, ${p.z})`);
   for (let i = 1; i < points.length; i++) assert.ok(clearSegment(walk, points[i - 1], points[i]), `막히지 않은 통로 ${i}`);
-  assert.ok(Math.abs(arrowYaw(BUYER_ARROWS, 0) + Math.PI / 2) < 0.01, '첫 화살표는 서쪽(왼쪽)을 가리킴');
+  for (let i = 0; i < BUYER_ARROWS.length; i++) {
+    assert.ok(Math.abs(Math.abs(arrowYaw(BUYER_ARROWS, i)) - Math.PI) < 0.01, '화살표는 모두 입구에서 정면(-z)을 가리킴');
+    assert.equal(BUYER_ARROWS[i].x, MARKET_NAVIGATION.spawn[0], '입구와 같은 줄 (꺾이지 않음)');
+  }
 });

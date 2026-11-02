@@ -16,7 +16,7 @@ const initial = {
   howto: null,              // 처음 보는 기능 사용법 카드 { id, title, lines } (농장 · 내 차 · 바다낚시)
   tutorialDialogOpen: false, // 게임·시장 튜토리얼 대화 중 이동 입력 중지
   prompt: null,             // 가까운 상호작용 대상 이름 (E 알약)
-  marketCamera: null,       // 노량진 시장 시점: close | wide | adaptive
+  marketCamera: null,       // 노량진 시장 시점: close | wide
   dialog: null,             // { name, tag, text, ask, pick }
   coffee: 0,                // 남산 카페 커피 각성 남은 초 (0 = 없음 · coffeeBuff.js)
   reunion: null,            // 김싸피 재회 대화 창 { mode: 'story' | 'legacy', name } (StoryReunion.jsx)
