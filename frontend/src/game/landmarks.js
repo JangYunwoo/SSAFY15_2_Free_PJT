@@ -19,7 +19,7 @@ import { buildKaraoke, buildClawShop } from './hongdaeShops.js';
 import { LANDMARK_SITES } from '../data/landmarkSites.js';
 import { giraffeGeometry } from './animalModels.js';
 import { hallOfFame } from './racingTitles.js';
-import { signTexture, plankTexture, roofTexture, waterTexture, brickPaveTexture } from './textures.js';
+import { signTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
 import { SEONGSU, brickCourses } from './shopFront.js';
 import { camelliaBush, borderShrubs, steppingStones, leafMesh } from './seongsuYard.js';
@@ -305,7 +305,7 @@ const B = {
   // ── 서울시청 (광화문광장 서쪽 · 시계탑 건물 + 벽돌 앞마당 + 길가 가로수 · cityHall.js) ──
   cityhall(ctx) { buildCityHall(ctx); },
   // ── 청계광장 (청계천이 시작되는 곳 · 광화문광장 동쪽 · 남쪽 가장자리 바로 밑으로 청계천 물길) ──
-  //  옛 소라스프링 자리: 벽돌 바닥 위 광장 안내소 부스 (plazaInfoBooth.js · 1.5배 · 길 안내 미니게임 · 안내원 별이)
+  //  광장 가운데 화강석 바닥 위 광장 안내소 부스 (plazaInfoBooth.js · 1.5배 · 길 안내 미니게임 · 안내원 별이)
   //  남동쪽 꽃밭 (광화문광장과 같은 꽃 · 돌기둥 철 울타리) · 화강석 바닥 · 꽃 화분 · 가로등 (모델은 칸 단위 그대로)
   cheonggye({ M, col, colC, sign, add, world, l }) {
     const hd = l.hd; // 큰길 바로 밑부터 청계천 물길까지 (자리는 남쪽 끝 기준)
@@ -323,12 +323,9 @@ const B = {
     const clear = (x, z, r) => { const c = { x: l.x + x, z: l.z + z, r }; (world.propClear ||= []).push(c); (world.flowerClear ||= []).push(c); (world.viewClear ||= []).push(c); };
     for (let z = -hd + 0.5; z <= hd; z += 1) clear(-4.5, z, 0.7);
     for (let x = X0 + 0.5; x <= X1; x += 1) clear(x, -hd - 0.3, 0.7);
-    // 광장 안내소: 광화문광장과 같은 붉은 벽돌 바닥 + 부스 (부스 모양은 배율 전 단위라 그룹째 1.5배)
-    const bx = -1.4, bz = hd - 4, K = 1.5;
-    const tex = brickPaveTexture(); tex.repeat.set(3.6, 3.9);
-    const patch = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.9, 4, 4), toonMat({ map: tex }));
-    patch.rotation.x = -Math.PI / 2; patch.position.set(bx, 0.035, bz + 0.25); patch.receiveShadow = true; add(patch);
-    M.box(3.7, 0.05, 4.0, STONE2, bx, 0.02, bz + 0.25);
+    // 광장 안내소: 둘레와 같은 화강석 바닥 위에 바로 (따로 깐 판 없음) · 광장 가운데 (2026-11-02: 남쪽 꽃밭 옆 → 북쪽으로)
+    //  부스 모양은 배율 전 단위라 그룹째 1.5배
+    const bx = -1.4, bz = -2, K = 1.5;
     const bg = new THREE.Group(), BM = new Merger(), bl = { x: l.x + bx, z: l.z + bz };
     bg.position.set(bx, 0, bz); bg.scale.setScalar(K);
     buildInfoBooth({
