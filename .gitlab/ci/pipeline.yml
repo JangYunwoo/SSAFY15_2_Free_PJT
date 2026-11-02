@@ -44,7 +44,8 @@ stages:
     # 6: frontend-test 가 MR 보고 생성기 셀프 테스트(scripts/test-ci-report.mjs)도 돈다 (10번 I-1).
     # 7: backend-test 가 배포 스크립트 · ci-report 비밀값 검사 셀프 테스트도 돈다 (10번 K-6).
     # 8: 간단 규칙 — 바뀐 폴더 테스트만, 작은 검사 합치기 (2026-11-02).
-    PASS_CACHE_VERSION: "8"
+    # 9: 바뀐 폴더 테스트도 두 칸에 나눠 돈다 (run-backend-tests.sh --shard, 2026-11-02).
+    PASS_CACHE_VERSION: "9"
     # main 의 pipeline 정의가 바뀌면 통과 기록을 다시 쓰지 않는다. 읽지 못하면 캐시를 쓰지 않는다.
     PASS_CACHE_PIPELINE_REF: main
     # 기록된 커밋에서 같은 잡이 실제로 성공했는지 GitLab API(CI_JOB_TOKEN)로 확인한다. 확인 못 하면 테스트를 돌린다.
@@ -99,8 +100,9 @@ backend-test:
   extends: .test
   # Same Temurin 21 JDK plus git, so the affected-test selector never waits on apt mirrors. Pinned by digest.
   image: gradle:9.1.0-jdk21-noble@sha256:db12d4789367d4676ef3d8aa672685e0e451705776b53f7d81c953fba3b1d55b
-  # The full suite (build dependency changes or `full-tests`) is split in two shards (scripts/backend-test-shard.sh)
-  # so each stays under 30 minutes. Other plans run whole on shard 1; shard 2 exits in seconds.
+  # The full suite and the affected-test plan are both split in two shards (scripts/backend-test-shard.sh,
+  # scripts/run-backend-tests.sh --shard): test classes are dealt round-robin so a big MR uses both slots.
+  # `compile` runs on shard 1 only.
   # Job instances are named "backend-test 1/2" and "backend-test 2/2".
   parallel: 2
   timeout: 30m
