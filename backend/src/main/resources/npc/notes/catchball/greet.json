@@ -1,44 +1,48 @@
 [
   {"id": "catchball.greet.1", "topic": "greet", "replies": [
-    {"text": "어, 안녕. 음, 왔구나.", "emotion": "neutral"},
-    {"text": "안녕. 마침 궁금한 게 있었는데, 아 아니야.", "emotion": "neutral"},
-    {"text": "왔네. 오늘은 공이 잘 튀는 날이야.", "emotion": "happy"},
-    {"text": "아침이다. 새들 나는 거 보고 있었어사슴.", "emotion": "neutral", "when": {"slot": ["stroll"]}},
-    {"text": "어, 안녕. 지금 공 던지면서 각도 재는 중이야.", "emotion": "neutral", "when": {"slot": ["toss"]}},
-    {"text": "으음, 자다 깼어… 무슨 일이야.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
-    {"text": "처음 보네. 나는 피융, 여기서 공 받아.", "emotion": "neutral", "when": {"bond": ["new"]}},
-    {"text": "{name}, 또 왔네사슴.", "emotion": "happy", "when": {"bond": ["known"]}},
-    {"text": "{name} 왔어? 마침 너한테 물어볼 게 있었어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
-    {"text": "{name}. 기다렸어, 어제 공책에 네 얘기도 적었어.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "왔어. 지난번 그 얘기, 그 뒤로 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
-    {"text": "생일은 잘 보냈어? 초를 몇 개 불었는지 궁금해.", "emotion": "happy", "when": {"memo": ["birthday"]}},
-    {"text": "어, 왔어? 시험 답은 찾았어사슴?", "emotion": "neutral", "when": {"memo": ["exam"]}},
-    {"text": "어, 왔네. 면접은 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["interview"]}},
-    {"text": "어, 왔어? 몸은 좀 괜찮아?", "emotion": "neutral", "when": {"memo": ["sick"]}},
-    {"text": "이사는 잘 했어? 새 동네는 어때사슴?", "emotion": "happy", "when": {"memo": ["moving"]}},
-    {"text": "어, 왔네. 지난번 좋은 일, 다시 생각해도 좋다.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+    {"text": "어, 왔어? 안녕.", "emotion": "neutral"},
+    {"text": "흠, 안녕. 마침 공 하나 던지고 쉬던 참이야.", "emotion": "happy"},
+    {"text": "왔구나. 오늘 바람이 좀 재밌게 불어.", "emotion": "happy"},
+    {"text": "어, 안녕. 아침 바람 방향 보면서 걷는 중이었어.", "emotion": "neutral", "when": {"slot": ["stroll"]}},
+    {"text": "안녕. 손에 송진 묻었으니까 악수는 나중에.", "emotion": "happy", "when": {"slot": ["pitching", "lab"]}},
+    {"text": "어, 이 시간에 안녕. 공책 쓰다가 고개 들었네.", "emotion": "neutral", "when": {"slot": ["notebook"]}},
+    {"text": "으음, 누구야, 아직 새벽인데. 아, 안녕.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보지? 나 강민이야, 여기서 공 던지는데 넌 이름이 뭐야?", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "{name}, 또 왔네. 반가워.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}! 마침 너한테 물어보고 싶은 게 있었어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 왔어? 오늘 물음표 공 하나 제대로 들어갔어, 들어 볼래?", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔어? 지난번에 말한 그거 어떻게 됐는지 궁금했어.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일 잘 보냈어? 날짜 공책에 적어 놨었는데 늦었네.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔어? 시험 어땠는지, 틀린 거 있으면 같이 원인 찾아 보자.", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "안녕, 면접은 어떻게 됐어? 질문 뭐 나왔어?", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아? 아프다고 해서 신경 쓰였어.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사 잘 끝났어? 새 동네는 바람이 어때?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식, 아직도 생각나. 진짜 잘됐어.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "catchball.long_time.1", "topic": "long_time", "replies": [
-    {"text": "오랜만이네. 음, 그동안 뭐가 달라졌어사슴?", "emotion": "happy"},
-    {"text": "어, 오랜만. 그사이 공책 한 권 더 채웠어.", "emotion": "neutral"},
-    {"text": "오랜만. 지난번 얘기, 답은 찾았어?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
-    {"text": "{name}. 안 보여서 왜 안 오나 궁금했어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+    {"text": "오랜만이다. 그동안 뭐 하고 지냈어?", "emotion": "happy"},
+    {"text": "어, 오랜만. 그사이 나 공책 한 권 새로 채웠어.", "emotion": "surprised"},
+    {"text": "보고 싶었어, 진짜로. 무슨 일 있었는지 하나씩 말해 줘.", "emotion": "happy"}
   ]},
   {"id": "catchball.bye.1", "topic": "bye", "replies": [
-    {"text": "응. 조심히 가.", "emotion": "neutral"},
-    {"text": "가 봐. 또 와.", "emotion": "neutral"},
-    {"text": "응. 다음에 오면 공 한 번 던져 줘, 네 공 궤적이 궁금해.", "emotion": "happy"}
+    {"text": "벌써 가? 그래, 또 와.", "emotion": "sad"},
+    {"text": "잘 가. 오후엔 고척돔 앞에 늘 있어.", "emotion": "happy"},
+    {"text": "응, 조심히 가. 다음엔 캐치볼 하자.", "emotion": "happy"},
+    {"text": "잘 가. 나는 공책 마저 쓸게.", "emotion": "neutral", "when": {"slot": ["notebook", "sleep"]}}
   ]},
   {"id": "catchball.good_night.1", "topic": "good_night", "replies": [
-    {"text": "잘 자. 나는 공책 조금만 더 쓰고 잘게사슴.", "emotion": "neutral"},
-    {"text": "응, 푹 자. 자는 동안 머리가 정리된대사슴.", "emotion": "happy"}
+    {"text": "잘 자. 나는 공책 조금만 더 쓰고 잘게.", "emotion": "neutral"},
+    {"text": "벌써 자? 잘 자, 내일 봐.", "emotion": "happy"},
+    {"text": "잘 자. 꿈에서 공이 휘는 이유 알게 되면 나한테도 알려 줘.", "emotion": "happy"}
   ]},
   {"id": "catchball.newcomer.1", "topic": "newcomer", "replies": [
-    {"text": "새로 왔구나. 고척돔 한번 와 봐, 공 던지는 거 알려 줄게.", "emotion": "neutral"},
-    {"text": "어서 와. 음, 섬에 와서 제일 먼저 궁금했던 게 뭐야?", "emotion": "happy"}
+    {"text": "섬에 처음 왔구나. 고척돔 앞에서 캐치볼 하고 싶으면 와.", "emotion": "happy"},
+    {"text": "새로 왔어? 길 헷갈리면 순환열차부터 타 봐, 그게 제일 정확해.", "emotion": "neutral"},
+    {"text": "어서 와. 오후에 고척돔 오면 공 던지는 사람 있을 거야, 그게 나야.", "emotion": "happy"}
   ]},
-  {"id": "catchball.call_me.1", "kind": "reply", "topic": "call_me", "says": ["피융아", "피융"], "keys": ["피융아", "피융이", "피융씨"], "replies": [
-    {"text": "응? 불렀어?", "emotion": "neutral"},
-    {"text": "어, 왜? 음, 궁금한 거 생겼어?", "emotion": "neutral"}
-  ], "polish": "allow"}
+  {"id": "catchball.call_me.1", "kind": "reply", "topic": "call_me", "says": ["민아", "강민아", "민이 형"], "keys": ["민아", "강민아", "민이형", "강민형", "강민씨"], "polish": "allow", "replies": [
+    {"text": "응, 불렀어? 무슨 일이야.", "emotion": "neutral"},
+    {"text": "어, 왜? 나 여기 있어.", "emotion": "happy"},
+    {"text": "으음, 불렀어? 잠깐만, 눈 좀 뜨고.", "emotion": "neutral", "when": {"slot": ["sleep"]}}
+  ]}
 ]

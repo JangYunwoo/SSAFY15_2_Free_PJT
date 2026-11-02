@@ -1,0 +1,11 @@
+[
+  {"id": "parade.go_back.1", "topic": "go_back", "replies": [
+    {"text": "응, 연습하러 돌아갈게! 응원해 줘서 고마워!", "emotion": "happy"},
+    {"text": "알았어! 하던 동작 마저 맞출게.", "emotion": "neutral"}
+  ]},
+  {"id": "parade.resting.1", "topic": "resting", "replies": [
+    {"text": "가고 싶은데 오늘은 무대 준비 중이야! 다음에 꼭 같이 가자!", "emotion": "sad"},
+    {"text": "지금은 팀 연습 빠질 수가 없어서. 다음엔 내가 먼저 부를게!", "emotion": "neutral"},
+    {"text": "어젯밤 너무 놀아서 오늘은 숙소에 있을래. 미안!", "emotion": "sad"}
+  ]}
+]

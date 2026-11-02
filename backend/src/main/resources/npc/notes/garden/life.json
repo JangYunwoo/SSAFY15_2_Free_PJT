@@ -1,0 +1,43 @@
+[
+  {"id": "garden.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음냐… 화분 묶어야 하는데…", "emotion": "neutral"},
+    {"text": "바람아, 오늘은 살살 불어 줘…", "emotion": "neutral"},
+    {"text": "수첩 마지막 칸… 다 채웠다…", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "garden.mutter.morning.1", "kind": "mutter", "topic": "mutter.morning", "replies": [
+    {"text": "상추 잎 끝이 처졌네, 물 조금 더 줄게.", "emotion": "neutral"},
+    {"text": "어머, 고추꽃 피었다! 오늘 좋은 일 있겠다.", "emotion": "happy"},
+    {"text": "흙 냄새 좋다… 오늘도 잘 커 줘.", "emotion": "happy"},
+    {"text": "밤새 바람 불었는데 다들 무사하구나, 다행이다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "garden.mutter.greenhouse.1", "kind": "mutter", "topic": "mutter.greenhouse", "replies": [
+    {"text": "이 화분은 아침에 줬으니까 다음은 저쪽 줄.", "emotion": "neutral"},
+    {"text": "우주가 또 물뿌리개 두고 갔네, 챙겨 놔야지.", "emotion": "neutral"},
+    {"text": "잎이 반들반들하다. 잘 크고 있구나.", "emotion": "happy"},
+    {"text": "이 열매는 처음 보는 건데… 수첩에 적어 둬야겠다.", "emotion": "surprised"}
+  ], "polish": "allow"},
+  {"id": "garden.mutter.rooftop.1", "kind": "mutter", "topic": "mutter.rooftop", "replies": [
+    {"text": "방울토마토 세 알 빨개졌다. 하나는 누구 줄까?", "emotion": "happy"},
+    {"text": "바람 세지기 전에 끈 한 번 더 묶어 두자.", "emotion": "neutral"},
+    {"text": "깻잎이 벌써 손바닥만 해졌네.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "garden.mutter.seeds.1", "kind": "mutter", "topic": "mutter.seeds", "replies": [
+    {"text": "열무 칸에 동그라미 하나… 이제 몇 칸 남았더라.", "emotion": "neutral"},
+    {"text": "수박 씨앗은 보리한테 부탁해 봐야겠다.", "emotion": "neutral"},
+    {"text": "씨앗 봉투에 날짜 적고, 붙이고, 됐다!", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "garden.mutter.walk.1", "kind": "mutter", "topic": "mutter.walk", "replies": [
+    {"text": "호숫가 바람이 딱 좋다. 내일은 맑겠네.", "emotion": "happy"},
+    {"text": "저 화단 꽃은 누가 심었을까, 참 예쁘다.", "emotion": "happy"},
+    {"text": "오늘 손님들이 많이 물어봐 줘서 뿌듯했어.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "garden.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "안녕! 밥은 먹었어?", "emotion": "happy"},
+    {"text": "오늘 날씨 좋다, 그치?", "emotion": "happy"},
+    {"text": "좋은 아침! 물 주는 중이야.", "emotion": "happy", "when": {"time": ["dawn", "morning"]}},
+    {"text": "저녁 바람 차다, 따뜻하게 입어!", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "일하는 중이야, 이따 봐!", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "{name}! 반가워!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 이따 토마토 가져가!", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

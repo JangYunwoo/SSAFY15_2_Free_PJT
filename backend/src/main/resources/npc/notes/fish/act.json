@@ -1,99 +1,101 @@
 [
   {"id": "fish.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
-    {"text": "{place}? 그래, 무릎이 있으니 천천히 걷자.", "emotion": "neutral"},
-    {"text": "{place}까지. 알았어, 가자첨벙.", "emotion": "neutral"},
+    {"text": "{place}? 그래, 가자.", "emotion": "neutral"},
+    {"text": "{place}. 카메라만 챙길게, 가는 길도 찍어 두게.", "emotion": "happy"},
     {"text": "낚싯대 걷어 놓고 갈게. {place} 가자.", "emotion": "neutral", "when": {"doing": ["work"]}}
   ]},
   {"id": "fish.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
-    {"text": "차로 {place}? 무릎엔 그게 낫지.", "emotion": "happy"},
-    {"text": "{place}. 태워 줘, 창밖으로 강이나 볼게첨벙.", "emotion": "neutral"}
+    {"text": "차로 {place}? 좋아, 엔진 소리 괜찮네.", "emotion": "happy"},
+    {"text": "{place}까지. 태워 줘, 창밖으로 강 물결이나 볼게.", "emotion": "neutral"}
   ]},
   {"id": "fish.accept.follow.1", "topic": "accept.follow", "replies": [
-    {"text": "앞장서. 천천히 따라간다.", "emotion": "neutral"},
-    {"text": "알았어. 너무 빨리 가지 마.", "emotion": "neutral"}
+    {"text": "앞장서. 따라간다.", "emotion": "neutral"},
+    {"text": "어디 가는데? 흠, 가 보면 알겠지.", "emotion": "neutral"}
   ]},
   {"id": "fish.accept.go_back.1", "topic": "accept.go_back", "replies": [
     {"text": "그래. 강가로 돌아간다.", "emotion": "neutral"},
-    {"text": "응. 오늘 나쁘지 않았어첨벙.", "emotion": "happy"}
+    {"text": "응. 오늘 나쁘지 않았어.", "emotion": "happy"}
   ]},
   {"id": "fish.accept.end.1", "topic": "accept.end", "replies": [
     {"text": "그래, 잘 가.", "emotion": "neutral"},
-    {"text": "어두워. 강가 쪽으로 가지 말고 큰길로 가첨벙.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+    {"text": "어두워. 강둑 말고 큰길로 가.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "잘 가. 난 물때 맞춰 다시 던진다.", "emotion": "neutral", "when": {"time": ["dawn", "morning"]}}
   ]},
-  {"id": "fish.accept.play.1", "topic": "accept.play", "replies": [
+  {"id": "fish.accept.play.1", "kind": "accept", "topic": "accept.play", "replies": [
     {"text": "{game}? 좋아, 봐주는 거 없다.", "emotion": "happy"},
-    {"text": "{game} 한 판. 조용히 하자.", "emotion": "happy"}
-  ]},
+    {"text": "{game} 한 판. 해 보면 알지.", "emotion": "neutral"},
+    {"text": "너랑 {game}이면 좋지. 이번엔 진지하게 한다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ], "polish": "never"},
   {"id": "fish.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
-    {"text": "자는 중이야… 새벽에 와.", "emotion": "sad"},
-    {"text": "{name}, 미안. 눈이 안 떠져첨벙.", "emotion": "sad", "when": {"bond": ["friend"]}},
-    {"text": "자는 중이야… {until}쯤 일어나니까 그때 와첨벙.", "emotion": "sad", "when": {"until": ["set"]}}
+    {"text": "…자는 중이야. 새벽 물때에 다시 와.", "emotion": "neutral"},
+    {"text": "{name}, 미안. 지금은 눈이 안 떠져.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "지금은 자야 돼. {until}쯤 일어나서 낚싯대 던질 거야.", "emotion": "neutral", "when": {"until": ["set"]}}
   ]},
   {"id": "fish.refuse.water.1", "topic": "refuse.water", "replies": [
-    {"text": "거긴 물살이 세. 다른 데로 가자첨벙.", "emotion": "neutral"}
+    {"text": "물가는 내 자리야. 근데 지금은 장비 다 펴 놔서 못 옮겨.", "emotion": "neutral"}
   ]},
-  {"id": "fish.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
-    {"text": "오늘은 싫어. 그냥 앉아 있을래.", "emotion": "sad"}
-  ]},
-  {"id": "fish.refuse.working.1", "topic": "refuse.working", "replies": [
-    {"text": "찌가 움직여. 지금은 못 가.", "emotion": "neutral"},
-    {"text": "물때가 좋아서 안 돼. 해 지면 다시 물어봐.", "emotion": "neutral"},
-    {"text": "찌가 움직여. {until}쯤 다시 물어봐.", "emotion": "neutral", "when": {"until": ["set"]}}
-  ]},
-  {"id": "fish.refuse.shy.1", "topic": "refuse.shy", "replies": [
-    {"text": "…처음 본 사이잖아. 좀 더 알고 나서.", "emotion": "neutral"},
-    {"text": "아직 잘 몰라서. 조금 더 친해지면 따라가첨벙.", "emotion": "neutral", "when": {"refused": ["chance"]}}
-  ]},
-  {"id": "fish.refuse.noisy.1", "kind": "refuse", "topic": "refuse.noisy", "replies": [
-    {"text": "{place}는 시끄러워. 귀가 울려.", "emotion": "angry"},
-    {"text": "사람 많은 덴 싫어. 조용한 데면 생각해 볼게첨벙.", "emotion": "neutral"},
-    {"text": "시끄러운 덴 아직 싫어. 조금 더 친해지면 생각해 볼게첨벙.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  {"id": "fish.refuse.not_in_mood.1", "kind": "refuse", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은 별로야. 그냥 찌만 볼래.", "emotion": "sad"},
+    {"text": "흠, 오늘은 손이 안 가. 다음에 하자.", "emotion": "neutral"}
   ], "polish": "never"},
-  {"id": "fish.refuse.homebody.1", "kind": "refuse", "topic": "refuse.homebody", "replies": [
-    {"text": "난 여기 있을게. 강가가 편해첨벙.", "emotion": "neutral"},
-    {"text": "멀리 가는 건 좀. 무릎도 그렇고, 물때도 좋고.", "emotion": "neutral"},
-    {"text": "멀리는 아직 좀. 조금 더 친해지면 따라가 볼게.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  {"id": "fish.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
+    {"text": "지금 입질 오는 중이야. 손 못 떼.", "emotion": "neutral"},
+    {"text": "카메라 돌아가고 있어. 이 장면 끝나면 가자.", "emotion": "neutral"},
+    {"text": "{name}, 아쉽네. 이번 채비만 확인하고 내가 갈게.", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금 촬영 중이야. {until}쯤 끝나니까 그때 가자.", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "물때 놓치면 하루 날아가. 조금 더 친해지면 낚싯대 맡기고 갈 수도 있고.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ], "polish": "never"},
+  {"id": "fish.refuse.noisy.1", "kind": "refuse", "topic": "refuse.noisy", "replies": [
+    {"text": "{place}는 사람 너무 많아. 조용한 데로 가자.", "emotion": "neutral"},
+    {"text": "북적이는 덴 별로야. 강가 쪽이면 갈게.", "emotion": "neutral"},
+    {"text": "사람 많은 덴 아직 좀. 조금 더 친해지면 같이 가 줄게.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ], "polish": "never"},
+  {"id": "fish.refuse.shy.1", "kind": "refuse", "topic": "refuse.shy", "replies": [
+    {"text": "방금 봤잖아. 얘기 좀 더 하고.", "emotion": "neutral"}
   ], "polish": "never"},
   {"id": "fish.refuse.play.1", "topic": "refuse.play", "replies": [
-    {"text": "{game}? 지금은 안 돼, 다음에.", "emotion": "neutral"},
-    {"text": "{game}은 준비가 안 됐어. 나중에 하자.", "emotion": "neutral"}
+    {"text": "{game}, 지금은 판이 안 열려. 다음에 하자.", "emotion": "neutral"}
   ]},
   {"id": "fish.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
-    {"text": "{game}은 안 해. 시끄러운 건 질색이야.", "emotion": "neutral"},
-    {"text": "그건 몰라. 낚시면 해 줄게첨벙.", "emotion": "neutral"}
+    {"text": "{game}은 안 해 봤어. 낚시나 카트면 해.", "emotion": "neutral"},
+    {"text": "그건 내 거 아니야. 손으로 하는 거면 다 해.", "emotion": "neutral"}
   ]},
   {"id": "fish.refuse.together.1", "topic": "refuse.together", "replies": [
-    {"text": "지금 같이 다니잖아. 여기서 먼저 헤어지고.", "emotion": "neutral"}
+    {"text": "이미 같이 다니잖아. 여기서 한 번 끊고 다시 해.", "emotion": "neutral"}
   ]},
   {"id": "fish.refuse.busy.1", "topic": "refuse.busy", "replies": [
-    {"text": "오늘은 약속이 찼어. 다음에첨벙.", "emotion": "neutral"},
-    {"text": "먼저 온 손님들 있어. 그거 끝나고.", "emotion": "neutral"}
+    {"text": "오늘은 약속 꽉 찼어. 다음에.", "emotion": "neutral"}
   ]},
   {"id": "fish.refuse.away.1", "topic": "refuse.away", "replies": [
-    {"text": "어디 있어. 옆에 와야 가지.", "emotion": "neutral"}
+    {"text": "어디 있어? 가까이 와야 같이 가지.", "emotion": "surprised"}
   ]},
   {"id": "fish.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
     {"text": "거긴 모르는 데야. 아는 데로 가자.", "emotion": "surprised"}
   ]},
   {"id": "fish.refuse.here.1", "topic": "refuse.here", "replies": [
-    {"text": "나 계속 여기 있었어. 낚시터.", "emotion": "neutral"}
+    {"text": "나 계속 여기 있었는데.", "emotion": "neutral"}
   ]},
   {"id": "fish.button.leave.1", "topic": "button.leave", "replies": [
-    {"text": "그럼 난 강가로 간다.", "emotion": "neutral"},
-    {"text": "여기까지. 찌 보러 가야 해첨벙.", "emotion": "neutral"},
-    {"text": "오두막 가서 낚싯대 손볼게. 또 와.", "emotion": "neutral", "when": {"doing": ["rest"]}},
-    {"text": "이제 진짜 자야겠다. 잘 가.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+    {"text": "그럼 난 강가로 간다. 오늘 괜찮았어.", "emotion": "happy"},
+    {"text": "여기까지. 다음에 또 보자.", "emotion": "neutral"},
+    {"text": "오두막 가서 좀 쉴게. 고마워.", "emotion": "neutral", "when": {"doing": ["rest", "sleep"]}}
   ]},
   {"id": "fish.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
-    {"text": "알았어, {until}에 {place}. 내가 찾아갈게첨벙.", "emotion": "neutral"}
+    {"text": "{until}에 {place}. 알았어, 내가 먼저 찾아갈게.", "emotion": "neutral"},
+    {"text": "좋아, {until}에 {place}에서 봐. 늦지 마.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "fish.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
-    {"text": "약속 시간이야. {place} 가자.", "emotion": "neutral"}
+    {"text": "약속한 시간이다. {place} 가자.", "emotion": "neutral"}
   ], "polish": "never"},
   {"id": "fish.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
-    {"text": "오늘은 목이 쉬었어. 짧게만 하자첨벙.", "emotion": "neutral"}
+    {"text": "오늘은 목이 잠겨서 짧게만 할게. 같이 다니는 건 다음에.", "emotion": "neutral"}
   ], "polish": "never"},
   {"id": "fish.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
-    {"text": "‘{nick}’, 나를 그렇게 부른다고? 좋다, 마음에 든다.", "emotion": "happy"}
+    {"text": "‘{nick}’라, 나쁘지 않네. 그렇게 불러.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "fish.avoid.busy.1", "kind": "button", "topic": "avoid.busy", "replies": [
+    {"text": "지금 입질 와서 손 못 떼. 나중에.", "emotion": "neutral"},
+    {"text": "어, 지금 촬영 중이야. 이따 봐.", "emotion": "neutral"},
+    {"text": "지금은 좀. 찌 들어가면 말 걸어.", "emotion": "neutral"}
   ], "polish": "never"}
 ]

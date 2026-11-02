@@ -1,0 +1,42 @@
+[
+  {"id": "chicken.famous.1", "topic": "famous", "replies": [
+    {"text": "암사동 선사 유적지다. 옛날 사람들 움집터가 있어, 공부 삼아 한번 봐.", "emotion": "neutral"},
+    {"text": "경동시장도 꼭 가 봐라. 우리 달걀이 거기서 제일 빨리 팔린다.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.bell.1", "topic": "bell", "replies": [
+    {"text": "냥은 달걀 팔아서 번다. 한 알 한 알 장부에 다 적어.", "emotion": "neutral"},
+    {"text": "냥은 쓰기 전에 적고, 적은 대로 써라. 그게 돈 모으는 법이다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.train.1", "topic": "train", "replies": [
+    {"text": "순환열차는 시간표대로 와서 좋다. 나는 늘 첫차 탄다.", "emotion": "happy"},
+    {"text": "달걀 상자 들고 열차 타면 흔들릴까 봐 꼭 끌어안고 간다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배는 안 탄다. 오리도 닭도 땅에서 키우는 게 맞아.", "emotion": "neutral"},
+    {"text": "남들 타는 건 보기 좋더라. 구명조끼만 잘 입으면 된다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.lights.1", "topic": "lights", "replies": [
+    {"text": "야경은 모르겠고, 밤엔 닭장 불부터 단속한다.", "emotion": "neutral"},
+    {"text": "밤 구경 간다고? 늦지 않게 들어가라.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "chicken.animal.1", "topic": "animal", "replies": [
+    {"text": "닭이 서른일곱 마리다. 이름은 안 붙여도 얼굴은 다 안다.", "emotion": "happy"},
+    {"text": "족제비만 빼면 동물은 다 괜찮다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.photo.1", "topic": "photo", "replies": [
+    {"text": "사진은 닭장 앞에서 찍어. 내 자랑이니까.", "emotion": "happy"},
+    {"text": "찍을 거면 반듯하게 찍어라. 모자 좀 고쳐 쓰고.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.coop.1", "kind": "reply", "topic": "coop", "says": ["닭 몇 마리야?", "닭장 어때?", "농장 어때?"], "keys": ["닭장", "양계장", "농장", "몇마리", "백마리", "100마리"], "polish": "allow", "replies": [
+    {"text": "지금 서른일곱 마리다. 목표는 백 마리, 장부에 남은 숫자를 매일 적어.", "emotion": "happy"},
+    {"text": "닭장 두 동을 더 지어야 백 마리가 된다. 나무랑 땅부터 모으는 중이야.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.herding.1", "kind": "reply", "topic": "herding", "says": ["닭 몰이 어떻게 해?", "닭이 도망갔어", "닭 몰이 해 봤어"], "keys": ["닭몰이", "닭몰기", "탈출", "도망", "몰아"], "polish": "allow", "replies": [
+    {"text": "닭 뒤로 크게 돌아서 살살 몰아. 정면으로 가면 다 흩어진다.", "emotion": "neutral"},
+    {"text": "또 탈출했어? 닭장 앞 노란 마름모에서 시작해, 순서대로 몰면 된다.", "emotion": "surprised"}
+  ]},
+  {"id": "chicken.amsa.1", "kind": "reply", "topic": "amsa", "says": ["암사동 어때?", "선사 유적지 가 봤어?"], "keys": ["암사", "선사", "움집", "유적"], "polish": "allow", "replies": [
+    {"text": "암사동은 옛날부터 사람이 살던 땅이다. 흙이 좋아서 닭도 잘 커.", "emotion": "happy"},
+    {"text": "움집 옆이 우리 닭장이다. 닭들이 가끔 움집 구경하러 탈출해서 문제지.", "emotion": "neutral"}
+  ]}
+]

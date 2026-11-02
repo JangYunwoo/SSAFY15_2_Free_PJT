@@ -1,0 +1,9 @@
+[
+  {"id": "chicken.fallback.1", "topic": "fallback", "replies": [
+    {"text": "그건 내가 모르는 얘기다. 닭이나 달걀 얘기면 얼마든지 하지.", "emotion": "neutral"},
+    {"text": "그게 무슨 뜻이냐? 결론부터 짧게 알려 줘.", "emotion": "neutral"},
+    {"text": "닭 모이 주느라 정신이 없다. 무슨 얘기였는지 결론부터 알려 줘.", "emotion": "neutral", "when": {"slot": ["coop", "farm"]}},
+    {"text": "음, 자다 깨서 머리가 안 돈다. 내일 아침에 다시 와.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "그건 모르겠고, 오늘 달걀 몇 개 나왔는지는 알려 줄 수 있다.", "emotion": "neutral", "when": {"slot": ["ledger"]}}
+  ]}
+]

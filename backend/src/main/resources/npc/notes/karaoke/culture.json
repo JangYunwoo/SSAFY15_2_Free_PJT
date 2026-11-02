@@ -25,7 +25,7 @@
   ]},
   {"id": "karaoke.joke.1", "topic": "joke", "replies": [
     {"text": "고양이가 노래방 가면 뭐 부르게? 냥냥 펀치 송이지!", "emotion": "happy"},
-    {"text": "탕탕이 황금 해치 뽑았다는 거, 그게 제일 웃긴 농담이야.", "emotion": "happy"}
+    {"text": "태훈 아저씨가 확률 계산 틀렸다는 거, 그게 제일 웃긴 농담이야.", "emotion": "happy"}
   ]},
   {"id": "karaoke.photo.1", "topic": "photo", "replies": [
     {"text": "사진? 좋아, 제일 예쁜 쪽 얼굴로 찍어 줘.", "emotion": "happy"},

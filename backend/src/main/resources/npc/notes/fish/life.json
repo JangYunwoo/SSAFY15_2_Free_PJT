@@ -1,38 +1,42 @@
 [
   {"id": "fish.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
-    {"text": "쿨, 대장, 이번엔 안 놓쳐…", "emotion": "neutral"},
-    {"text": "음… 찌 들어간다…", "emotion": "neutral"}
+    {"text": "음… 당겨, 당겨…", "emotion": "neutral"},
+    {"text": "줄 풀지 마… 아직…", "emotion": "neutral"},
+    {"text": "메기… 이번엔 내 거야…", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "fish.mutter.fishing.1", "kind": "mutter", "topic": "mutter.fishing", "replies": [
-    {"text": "툭, 툭. 아직이야.", "emotion": "neutral"},
-    {"text": "물안개 좋다. 오늘은 물겠어첨벙.", "emotion": "happy"},
-    {"text": "왔다… 아니네.", "emotion": "sad"},
-    {"text": "바람이 바뀌었어. 좀 더 멀리 던지자.", "emotion": "neutral"}
+    {"text": "흠, 찌가 살짝 떴다.", "emotion": "neutral"},
+    {"text": "물때 좋네. 오늘은 뭐라도 온다.", "emotion": "happy"},
+    {"text": "녹화 버튼 눌렀나… 눌렀네.", "emotion": "neutral"},
+    {"text": "바람 바뀌었다. 채비 가볍게.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "fish.mutter.guests.1", "kind": "mutter", "topic": "mutter.guests", "replies": [
-    {"text": "줄은 두 번 감고… 그래, 그렇게.", "emotion": "neutral"},
-    {"text": "너무 세게 당기지 마. 끊어져첨벙.", "emotion": "neutral"}
+    {"text": "줄은 여덟 번 감고, 고리로 빼고. 그렇지.", "emotion": "happy"},
+    {"text": "던질 땐 손목만. 어깨 힘 빼.", "emotion": "neutral"},
+    {"text": "오늘 손님 손 좋네.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "fish.mutter.nap.1", "kind": "mutter", "topic": "mutter.nap", "replies": [
-    {"text": "음냐… 그늘 좋다.", "emotion": "neutral"},
-    {"text": "국수 한 그릇 더 먹을걸.", "emotion": "neutral"}
+    {"text": "하암… 십 분만.", "emotion": "neutral"},
+    {"text": "국수 국물 좋다.", "emotion": "happy"},
+    {"text": "아까 그 장면은 앞부분 자르면 되겠다.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "fish.mutter.net.1", "kind": "mutter", "topic": "mutter.net", "replies": [
-    {"text": "여기 또 찢어졌네. 꿰매자.", "emotion": "neutral"},
-    {"text": "한 코, 두 코… 됐다첨벙.", "emotion": "happy"}
+    {"text": "여기 코가 나갔네. 다시 묶자.", "emotion": "neutral"},
+    {"text": "메기용 바늘은 더 굵게… 흠.", "emotion": "neutral"},
+    {"text": "아빠 가게 들렀다 가야지.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "fish.mutter.hut.1", "kind": "mutter", "topic": "mutter.hut", "replies": [
-    {"text": "릴이 뻑뻑해. 기름 좀 치자.", "emotion": "neutral"},
-    {"text": "다리 불빛이 물에 길게 비치네.", "emotion": "happy"},
-    {"text": "무릎이 쑤시네. 내일 비 오겠다첨벙.", "emotion": "sad"}
+    {"text": "릴 소리 좋아졌다.", "emotion": "happy"},
+    {"text": "다리 불빛 물에 번지는 거, 내일 찍자.", "emotion": "neutral"},
+    {"text": "구독자 또 셋 줄었네… 뭐, 던지면 되지.", "emotion": "sad"},
+    {"text": "라디오에서 내일 비 온대. 흠.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "fish.passby.1", "kind": "passby", "topic": "passby", "replies": [
-    {"text": "…어.", "emotion": "neutral"},
-    {"text": "쉿. 조용히 지나가.", "emotion": "neutral"},
-    {"text": "늦었다. 조심히 가.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
-    {"text": "입질 왔어. 나중에.", "emotion": "neutral", "when": {"doing": ["work"]}},
-    {"text": "{name}. 왔네.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
-    {"text": "{name}, 오늘 잘 문다첨벙.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
-    {"text": "{name}! 옆에 앉아.", "emotion": "happy", "when": {"bond": ["close"]}}
+    {"text": "어.", "emotion": "neutral"},
+    {"text": "안녕.", "emotion": "neutral"},
+    {"text": "쉿, 입질 중.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "하암… 어.", "emotion": "neutral", "when": {"time": ["noon"]}},
+    {"text": "{name}, 왔어?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 새벽에 와. 보여 줄 거 있어.", "emotion": "happy", "when": {"bond": ["close"]}}
   ], "polish": "allow"}
 ]

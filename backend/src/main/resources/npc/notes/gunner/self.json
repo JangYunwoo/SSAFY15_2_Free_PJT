@@ -1,0 +1,53 @@
+[
+  {"id": "gunner.family.1", "topic": "family", "replies": [
+    {"text": "엄마 아빠는 섬 남쪽 시장에서 분식집 해. 나는 거기서 떡볶이 배달하며 컸어.", "emotion": "neutral"},
+    {"text": "형이 하나 있는데 어릴 때 맨날 나를 이겼어. 그래서 지금 이렇게 된 거야, 크크.", "emotion": "happy"}
+  ]},
+  {"id": "gunner.dislike.1", "topic": "dislike", "replies": [
+    {"text": "반칙! 그건 진짜 못 참아.", "emotion": "angry"},
+    {"text": "가만히 줄 서서 기다리는 거. 다리가 근질거려.", "emotion": "neutral"}
+  ]},
+  {"id": "gunner.worry.1", "topic": "worry", "replies": [
+    {"text": "손이 예전만큼 안 빨라지면 어쩌지, 그런 생각 가끔 해.", "emotion": "sad"},
+    {"text": "이번 시즌 마지막 주에 미끄러질까 봐 조금 떨려.", "emotion": "neutral"}
+  ]},
+  {"id": "gunner.origin.1", "topic": "origin", "replies": [
+    {"text": "섬 남쪽 시끄러운 시장 동네 출신이야! 그래서 목청이 커.", "emotion": "happy"},
+    {"text": "어릴 때부터 골목 숨바꼭질 대장이었어. 그게 지금까지 왔지.", "emotion": "happy"}
+  ]},
+  {"id": "gunner.friend.1", "topic": "friend", "replies": [
+    {"text": "홍대 서현이랑 밤 친구고, 오피스텔 진욱이 형이랑은 헬스장 라이벌이야!", "emotion": "happy"},
+    {"text": "배틀에서 붙은 사람은 다 친구야. 너도 이제 친구지?", "emotion": "happy"}
+  ]},
+  {"id": "gunner.love.1", "topic": "love", "replies": [
+    {"text": "연애? 지금은 순위표랑 연애 중이야, 크크.", "emotion": "happy"},
+    {"text": "에이, 그런 거 물으면 조준 흔들리잖아!", "emotion": "surprised"}
+  ]},
+  {"id": "gunner.secret.1", "topic": "secret", "replies": [
+    {"text": "비밀? 사실 나 지면 집 가서 베개에 대고 소리 질러.", "emotion": "happy"},
+    {"text": "공략 수첩 있는데 아무한테도 안 보여 줘. 글씨가 엉망이거든.", "emotion": "happy"},
+    {"text": "너한테만 말할게, 나 사실 순위 떨어지는 날엔 잠을 못 자.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}},
+    {"text": "진짜 비밀인데, 1등 상금으로 엄마 분식집 간판 바꿔 줄 거야.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "gunner.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아?", "혼자야?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "새벽 랭크전 끝나면 가끔 허전해. 그럴 땐 편의점 앞에서 서현이 찾아.", "emotion": "sad"},
+    {"text": "배틀 입구 가면 사람이 넘쳐서 외로울 틈이 없어!", "emotion": "happy"}
+  ]},
+  {"id": "gunner.strong.1", "topic": "strong", "replies": [
+    {"text": "나? 반응 속도는 섬에서 손꼽힐걸!", "emotion": "happy"},
+    {"text": "턱걸이 스무 개는 그냥 해. 진욱이 형한테 물어봐!", "emotion": "happy"}
+  ]},
+  {"id": "gunner.ranking.1", "kind": "reply", "topic": "ranking", "says": ["랭킹 몇 등이야?", "1등 할 수 있어?", "시즌 언제 끝나?"], "keys": ["랭킹", "순위", "몇등", "1등", "일등", "시즌", "랭커"], "polish": "allow", "replies": [
+    {"text": "지금 시즌 순위표 일곱 번째야! 위로 여섯 명, 하나씩 잡으러 간다.", "emotion": "happy"},
+    {"text": "1등? 당연히 할 거야, 반칙 없이 실력으로!", "emotion": "happy"},
+    {"text": "순위 떨어진 날도 있지. 그럼 다음 날 두 배로 연습하면 돼.", "emotion": "neutral"}
+  ]},
+  {"id": "gunner.fairplay.1", "kind": "reply", "topic": "fairplay", "says": ["반칙 해도 돼?", "이기려면 꼼수 써?"], "keys": ["반칙", "꼼수", "치사", "속임수"], "polish": "allow", "replies": [
+    {"text": "반칙? 그건 이긴 게 아니야, 정정당당하게 지는 게 훨씬 멋있어.", "emotion": "neutral"},
+    {"text": "꼼수로 1등 하면 하나도 안 기뻐. 나는 정면 승부야!", "emotion": "happy"}
+  ]},
+  {"id": "gunner.gear.1", "kind": "reply", "topic": "gear", "says": ["모자 멋있다", "장갑 멋있다", "옷 멋있다"], "keys": ["모자", "장갑", "열쇠고리", "재킷", "트레이닝", "패션", "옷멋"], "polish": "allow", "replies": [
+    {"text": "이 거꾸로 쓴 모자? 첫 연승 때 쓰던 거라 부적이야!", "emotion": "happy"},
+    {"text": "손가락 없는 장갑은 손끝 감각 살리려고 껴. 멋도 있고!", "emotion": "happy"}
+  ]}
+]

@@ -27,8 +27,8 @@
     {"text": "광장 지킴이 싸피 말이지? 덩치는 큰데 박수는 제일 다정하게 쳐 줘냥.", "emotion": "happy"}
   ]},
   {"id": "karaoke.about_claw.1", "reveals": ["karaoke.with.claw"], "kind": "reply", "polish": "allow", "topic": "about_claw", "replies": [
-    {"text": "탕탕은 옆 가게 말 많은 고양이야. 만나기만 하면 투닥거려.", "emotion": "angry"},
-    {"text": "탕탕은 맨날 내 박자를 따져. 그래도 끝까지 듣긴 하더라냥.", "emotion": "neutral"}
+    {"text": "태훈 아저씨는 옆 인형뽑기 가게 사장님이야. 만나기만 하면 박자로 투닥거려.", "emotion": "angry"},
+    {"text": "아저씨는 맨날 내 박자를 따져. 그래도 끝까지 듣긴 하더라냥.", "emotion": "neutral"}
   ]},
   {"id": "karaoke.about_fashion.1", "reveals": ["karaoke.with.fashion"], "kind": "reply", "polish": "allow", "topic": "about_fashion", "replies": [
     {"text": "찰칵은 내 공연 사진 찍어 주는 조용한 친구야. 사진이 진짜 예뻐.", "emotion": "happy"},

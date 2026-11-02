@@ -15,7 +15,7 @@
   ], "polish": "allow"},
   {"id": "stairs.mutter.run.1", "kind": "mutter", "topic": "mutter.run", "replies": [
     {"text": "강바람 좋다. 오 킬로 채우고 한 칸 더!", "emotion": "happy"},
-    {"text": "첨벙 아저씨 지금 낚시하시려나. 들러 볼까.", "emotion": "happy"},
+    {"text": "도윤 형 지금 낚시하려나. 들러 볼까.", "emotion": "happy"},
     {"text": "숨 고르고… 다리 아직 괜찮아요.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "stairs.mutter.plan.1", "kind": "mutter", "topic": "mutter.plan", "replies": [

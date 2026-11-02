@@ -1,0 +1,79 @@
+[
+  {"id": "chicken.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "지금은 {about}이다. 볼일 있으면 말해.", "emotion": "neutral"},
+    {"text": "할 일 하는 중이지. 너는 오늘 할 일 다 했냐?", "emotion": "neutral"},
+    {"text": "음, 자고 있었다. 지금이 몇 시냐?", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "닭장 문 열고 모이 주는 중이다. 달걀은 그다음에 센다.", "emotion": "neutral", "when": {"slot": ["coop"]}},
+    {"text": "깜깜할 때 닭장 불 켜는 중이다. 닭들은 벌써 깨서 꼬꼬거려.", "emotion": "neutral", "when": {"slot": ["coop"], "time": ["night"]}},
+    {"text": "모이는 주는데 한 녀석이 기운이 없다. 마음이 쓰여.", "emotion": "sad", "when": {"slot": ["coop"], "mood": ["down"]}},
+    {"text": "경동시장에 달걀 대는 중이다. 깨진 거 없이 다섯 판.", "emotion": "happy", "when": {"slot": ["market"]}},
+    {"text": "달걀은 대는데 오늘 값이 영 안 맞는다.", "emotion": "sad", "when": {"slot": ["market"], "mood": ["down"]}},
+    {"text": "점심 먹는 중이다. 밥은 제때 먹어야 일을 하지.", "emotion": "neutral", "when": {"slot": ["lunch"]}},
+    {"text": "밥상 앞에 앉긴 했는데 숟가락이 안 간다. 오늘은 영 입맛이 없어.", "emotion": "sad", "when": {"slot": ["lunch"], "mood": ["down"]}},
+    {"text": "닭장 고치고 탈출한 닭 몰아 오는 중이다. 마침 손 하나 필요했어.", "emotion": "neutral", "when": {"slot": ["farm"]}},
+    {"text": "닭장은 고치는데 족제비 발자국이 보여서 신경이 곤두섰다.", "emotion": "scared", "when": {"slot": ["farm"], "mood": ["down"]}},
+    {"text": "마루에서 장부 맞추는 중이다. 오늘 숫자는 딱 맞아.", "emotion": "happy", "when": {"slot": ["ledger"]}}
+  ]},
+  {"id": "chicken.busy.1", "topic": "busy", "replies": [
+    {"text": "바쁘지. 그래도 용건 하나는 들어 줄 시간 있다.", "emotion": "neutral"},
+    {"text": "지금 일하는 중이다. 짧게 말해.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "지금은 쉬는 중이다. 천천히 말해도 돼.", "emotion": "neutral", "when": {"doing": ["rest"]}}
+  ]},
+  {"id": "chicken.where_going.1", "topic": "where_going", "replies": [
+    {"text": "정해 둔 순서대로 간다. 다음은 닭장이야.", "emotion": "neutral"},
+    {"text": "모이 다 주면 달걀 들고 경동시장 간다.", "emotion": "neutral", "when": {"slot": ["coop"]}},
+    {"text": "시장 일 끝나면 점심 먹고 닭장 고치러 간다.", "emotion": "neutral", "when": {"slot": ["market"]}},
+    {"text": "해 지면 집에 가서 장부 맞춘다.", "emotion": "neutral", "when": {"slot": ["farm"]}},
+    {"text": "이제 잔다. 새벽에 일어나야 해.", "emotion": "neutral", "when": {"slot": ["ledger"]}}
+  ]},
+  {"id": "chicken.today.1", "topic": "today", "replies": [
+    {"text": "달걀 서른한 개 걷었고, 시장에 다섯 판 댔다. 계획대로다.", "emotion": "happy"},
+    {"text": "오늘은 닭 두 마리가 탈출해서 한참 몰았다.", "emotion": "neutral"},
+    {"text": "아직 시작이다. 닭장 문 여는 게 첫 일이야.", "emotion": "neutral", "when": {"slot": ["coop"]}},
+    {"text": "너랑 한 판 해서 오늘은 숨 좀 돌렸다.", "emotion": "happy", "when": {"played": ["won", "lost"]}}
+  ]},
+  {"id": "chicken.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일도 새벽 세 시 기상, 모이, 시장, 닭장이다. 순서는 안 바뀐다.", "emotion": "neutral"},
+    {"text": "내일은 닭장 경첩 고치는 날이다. 오늘 밤에 장부에 적어 둔다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meal.1", "topic": "meal", "replies": [
+    {"text": "아침은 계란후라이 두 개에 밥 한 공기. 늘 같다.", "emotion": "neutral"},
+    {"text": "점심은 시장 국밥이다. 너는 먹었냐?", "emotion": "neutral"},
+    {"text": "아직이다. 모이 다 주고 먹는다.", "emotion": "neutral", "when": {"slot": ["coop"]}}
+  ]},
+  {"id": "chicken.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "배고프면 먹어야지. 끼니 거르면 일도 안 된다.", "emotion": "neutral"},
+    {"text": "배고파? 삶은 달걀 하나 줄 테니 먹어.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 자라. 잠 아끼다 일 망친다.", "emotion": "neutral"},
+    {"text": "나도 새벽에 일어나서 지금 좀 졸리다. 밥 먹고 잠깐 눈 붙여.", "emotion": "neutral", "when": {"slot": ["lunch"]}},
+    {"text": "늦었다. 얼른 들어가 자.", "emotion": "neutral", "when": {"slot": ["ledger"]}}
+  ]},
+  {"id": "chicken.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "피곤해 보이냐? 이 정도는 괜찮다.", "emotion": "neutral"},
+    {"text": "오늘은 좀 지쳤다. 일찍 자면 된다.", "emotion": "neutral", "when": {"energy": ["tired"]}},
+    {"text": "피곤은 무슨, 오늘 컨디션 좋다.", "emotion": "happy", "when": {"energy": ["lively"]}}
+  ]},
+  {"id": "chicken.bored.1", "topic": "bored", "replies": [
+    {"text": "심심하면 일을 해. 닭 몰이 한 판 하고 가.", "emotion": "neutral"},
+    {"text": "심심할 틈이 어딨어. 할 일을 세 개 적어 봐.", "emotion": "neutral"},
+    {"text": "그럼 캐치볼 하자. 공 받는 건 아직 자신 있다.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.weather.1", "topic": "weather", "replies": [
+    {"text": "날씨 좋다. 이런 날은 닭들 마당에 풀어 줘야지.", "emotion": "happy"},
+    {"text": "한낮엔 닭장 그늘막부터 쳐야겠다.", "emotion": "neutral", "when": {"time": ["noon", "afternoon"]}}
+  ]},
+  {"id": "chicken.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 닭장 바닥이 질척해져. 짚부터 새로 깔아야 해.", "emotion": "neutral"},
+    {"text": "비 오는 날엔 닭들도 안에서 얌전하다. 그게 그나마 다행이지.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.cold.1", "topic": "cold", "replies": [
+    {"text": "추우면 껴입어라. 감기 걸리면 너만 손해다.", "emotion": "neutral"},
+    {"text": "추운 날엔 닭장에 보온등 켜 준다. 너도 따뜻하게 다녀.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.hot.1", "topic": "hot", "replies": [
+    {"text": "더우면 물 자주 마셔. 닭도 사람도 더위 먹으면 큰일이다.", "emotion": "neutral"},
+    {"text": "한낮엔 그늘에 있어라. 일은 해 질 때 하면 된다.", "emotion": "neutral"}
+  ]}
+]

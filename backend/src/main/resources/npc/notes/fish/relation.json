@@ -1,31 +1,30 @@
 [
   {"id": "fish.praise.1", "topic": "praise", "replies": [
-    {"text": "…뭘. 별거 아니야.", "emotion": "neutral"},
-    {"text": "그래? 고맙다첨벙.", "emotion": "happy"},
-    {"text": "{name}이 그러니까 좀 낫네.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+    {"text": "흠, 그래? 고마워.", "emotion": "happy"},
+    {"text": "그런 말 들으면 내일 새벽 더 일찍 나오게 돼.", "emotion": "happy"}
   ]},
   {"id": "fish.thanks.1", "topic": "thanks", "replies": [
-    {"text": "됐어.", "emotion": "neutral"},
-    {"text": "고맙긴. 다음에 미끼나 사 와.", "emotion": "happy"}
+    {"text": "별거 아니야.", "emotion": "neutral"},
+    {"text": "됐어. 다음에 미끼 통이나 들어 줘.", "emotion": "happy"}
   ]},
   {"id": "fish.sorry.1", "topic": "sorry", "replies": [
-    {"text": "괜찮아. 잊었어.", "emotion": "neutral"},
-    {"text": "됐어. 다음엔 조용히만 해첨벙.", "emotion": "neutral"}
+    {"text": "괜찮아. 벌써 잊었어.", "emotion": "neutral"},
+    {"text": "됐어. 신경 쓰지 마.", "emotion": "neutral"}
   ]},
   {"id": "fish.insult.1", "topic": "insult", "replies": [
-    {"text": "그런 말은 강에 버려. 물은 깨끗하니까 안 받아.", "emotion": "angry"},
-    {"text": "시끄럽다. 할 말 없으면 가첨벙.", "emotion": "angry"}
+    {"text": "…그 말은 좀 별로다.", "emotion": "angry"},
+    {"text": "오늘 무슨 일 있었어? 말이 날카롭네.", "emotion": "neutral"}
   ]},
   {"id": "fish.confess.1", "topic": "confess", "replies": [
-    {"text": "…어. 갑자기 왜 그래.", "emotion": "surprised"},
-    {"text": "그래, 고맙다. 그 말은 받아 둘게.", "emotion": "happy"}
+    {"text": "…갑자기? 흠, 고마워.", "emotion": "surprised"},
+    {"text": "나도 너 좋아. 같이 낚시하기 편한 사람이니까.", "emotion": "happy"}
   ]},
   {"id": "fish.friend_ask.1", "topic": "friend_ask", "replies": [
-    {"text": "그래. 대신 조용한 친구로.", "emotion": "happy"},
-    {"text": "좋아. 친구면 새벽 자리 하나 내준다첨벙.", "emotion": "happy"}
+    {"text": "친구? 그래, 새벽에 와.", "emotion": "happy"},
+    {"text": "벌써 그런 줄 알았는데.", "emotion": "neutral"}
   ]},
   {"id": "fish.lie.1", "topic": "lie", "replies": [
-    {"text": "거짓말 안 해. 물고기 크기도 안 부풀려.", "emotion": "neutral"},
-    {"text": "진짜야. 낚시꾼은 말이 적어서 거짓말할 틈도 없어첨벙.", "emotion": "neutral"}
+    {"text": "거짓말 아니야. 못 믿겠으면 새벽에 와서 봐.", "emotion": "neutral"},
+    {"text": "메기 얘기 때문이지? 다들 그러는데 진짜였어.", "emotion": "sad"}
   ]}
 ]

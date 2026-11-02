@@ -293,7 +293,13 @@ final class NpcPeople {
         return Optional.ofNullable(PEOPLE.get(code));
     }
 
-    /** AI(LLM) 대화 주민인가 (4번 작업 7단계): {@code people/{code}.json} 의 {@code "llm": true} (6인방만). 나머지는 노트 · 시간표만 */
+    /** AI 주민 code 들 ({@code "llm": true}). 6인방 전용이던 친밀도 10단계 · 먼저 말 걸기 · 직업 성장이 이 목록 모두에 붙는다 (설계 ai-npc-world S4) */
+    static java.util.Set<String> llmCodes() {
+        return PEOPLE.values().stream().filter(p -> Boolean.TRUE.equals(p.llm())).map(Person::code)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    /** AI(LLM) 대화 주민인가 (4번 작업 7단계): {@code people/{code}.json} 의 {@code "llm": true} (AI 주민 16명). 나머지는 노트 · 시간표만 */
     static boolean llm(String code) {
         Person p = code == null ? null : PEOPLE.get(code);
         return p != null && Boolean.TRUE.equals(p.llm());
