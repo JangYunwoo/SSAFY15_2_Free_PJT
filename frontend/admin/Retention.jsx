@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Term from './Term.jsx';
+import Ga4Summary from './Ga4Summary.jsx';
 import { RETENTION_GOAL, addDays, compare, pct, retentionSummary, verdict } from './retention.js';
 
 // 다시 온 사람 (리텐션): 처음 온 사람이 다음 날 · 7일 뒤에 다시 왔나. 우리 DB(접속 기록) 기준이라 광고 차단기에도 빠지지 않는다.
@@ -82,6 +83,7 @@ export default function Retention({ api }) {
           <p className="muted">숫자는 매일 00:05 에 어제까지 다시 계산해요. '-' 는 아직 그날이 안 지났거나 가입자가 없는 날이에요.</p>
         </>
       )}
+      <Ga4Summary />
     </section>
   );
 }

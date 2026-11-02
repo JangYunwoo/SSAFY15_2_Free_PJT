@@ -40,3 +40,11 @@ test('메뉴 분석 묶음에 다시 온 사람 탭이 있고 하루 지표 API 
   const view = readFileSync(new URL('../admin/Retention.jsx', import.meta.url), 'utf8');
   assert.match(view, /api\.daily\(/);
 });
+
+test('구글 애널리틱스 숫자도 다시 온 사람 탭에서 바로 본다 (연결 전이면 안내)', () => {
+  const view = readFileSync(new URL('../admin/Retention.jsx', import.meta.url), 'utf8');
+  assert.match(view, /<Ga4Summary \/>/);
+  const ga = readFileSync(new URL('../admin/Ga4Summary.jsx', import.meta.url), 'utf8');
+  assert.match(ga, /\/admin\/ga4\/summary\?days=/);
+  assert.match(ga, /!data\.enabled && <p className="muted">\{data\.message\}<\/p>/);
+});
