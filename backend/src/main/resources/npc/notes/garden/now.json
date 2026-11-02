@@ -1,0 +1,79 @@
+[
+  {"id": "garden.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "지금은 {about}이야. 옆에 있어도 돼.", "emotion": "happy"},
+    {"text": "이것저것 챙기는 중이야. 너 오니까 더 좋다.", "emotion": "happy"},
+    {"text": "음, 자고 있었어. 아직 깜깜하지?", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "옥상 텃밭에 물 주는 중이야. 새벽 물이 제일 잘 스며들거든.", "emotion": "happy", "when": {"slot": ["rooftop"]}},
+    {"text": "물은 주는데 마음이 좀 무거워. 어제 바람에 화분 하나가 쓰러졌거든.", "emotion": "sad", "when": {"slot": ["rooftop"], "mood": ["down"]}},
+    {"text": "아침 먹는 중이야. 옥상에서 딴 상추로 쌈 싸 먹었어.", "emotion": "happy", "when": {"slot": ["breakfast"]}},
+    {"text": "식물원 온실에서 화분에 물 주는 중이야. 줄마다 순서가 있어.", "emotion": "happy", "when": {"slot": ["greenhouse"]}},
+    {"text": "물은 주고 있는데 오늘은 손이 좀 느려. 기운이 잘 안 나네.", "emotion": "sad", "when": {"slot": ["greenhouse"], "mood": ["down"]}},
+    {"text": "호숫가에서 도시락 먹고 잠깐 쉬는 중이야.", "emotion": "neutral", "when": {"slot": ["lunch"]}},
+    {"text": "손님들한테 작물 키우는 법 알려 주는 중이야. 다들 눈이 반짝여서 뿌듯해.", "emotion": "happy", "when": {"slot": ["class"]}},
+    {"text": "호수 둘레 천천히 걷는 중이야. 저녁 바람이 좋다.", "emotion": "happy", "when": {"slot": ["lake"]}},
+    {"text": "걷고는 있는데 오늘은 좀 쓸쓸하네.", "emotion": "sad", "when": {"slot": ["lake"], "mood": ["down"]}},
+    {"text": "작물 수첩 정리하는 중이야. 오늘 한 칸 더 채웠어!", "emotion": "happy", "when": {"slot": ["notebook"]}}
+  ]},
+  {"id": "garden.busy.1", "topic": "busy", "replies": [
+    {"text": "조금 바쁘긴 한데, 너랑 얘기할 시간은 있어.", "emotion": "happy"},
+    {"text": "물 주는 중이라 손은 바쁘지만 귀는 비어 있어. 말해 봐.", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "지금은 쉬는 중이야. 천천히 얘기하자.", "emotion": "neutral", "when": {"doing": ["rest"]}}
+  ]},
+  {"id": "garden.where_going.1", "topic": "where_going", "replies": [
+    {"text": "정해 둔 순서대로 가. 다음은 물 줄 화분 쪽이야.", "emotion": "neutral"},
+    {"text": "아침 먹고 나면 서울식물원으로 가.", "emotion": "neutral", "when": {"slot": ["breakfast"]}},
+    {"text": "온실 일 끝나면 호숫가에서 도시락 먹을 거야.", "emotion": "neutral", "when": {"slot": ["greenhouse"]}},
+    {"text": "산책 끝나면 집에 가서 수첩 정리할 거야.", "emotion": "neutral", "when": {"slot": ["lake"]}},
+    {"text": "이제 자러 가야지. 새벽에 물 줘야 하거든.", "emotion": "neutral", "when": {"slot": ["notebook"]}}
+  ]},
+  {"id": "garden.today.1", "topic": "today", "replies": [
+    {"text": "새벽에 옥상 물 다 주고, 식물원 화분도 다 챙겼어. 뿌듯한 하루야.", "emotion": "happy"},
+    {"text": "오늘은 오이 첫 열매가 맺혔어. 수첩에 동그라미 쳤지.", "emotion": "happy"},
+    {"text": "아직 하루 시작이야. 물 주는 게 내 첫 일이거든.", "emotion": "neutral", "when": {"slot": ["rooftop"]}},
+    {"text": "너랑 같이 놀아서 오늘 하루가 한결 따뜻해졌어.", "emotion": "happy", "when": {"played": ["won", "lost"]}}
+  ]},
+  {"id": "garden.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일도 새벽에 물 주고, 식물원 가고, 저녁엔 수첩 정리해. 늘 같아.", "emotion": "neutral"},
+    {"text": "내일은 감자 심을 자리를 고를 거야. 벌써 설레.", "emotion": "happy"}
+  ]},
+  {"id": "garden.meal.1", "topic": "meal", "replies": [
+    {"text": "아침엔 옥상 상추로 쌈 싸 먹었어. 너는 뭐 먹었어?", "emotion": "happy"},
+    {"text": "점심은 도시락 싸 왔어. 우주 몫까지 두 개.", "emotion": "happy"},
+    {"text": "아직이야. 물 다 주고 먹으려고.", "emotion": "neutral", "when": {"slot": ["rooftop"]}}
+  ]},
+  {"id": "garden.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "에구, 배고프면 안 되지! 여기 방울토마토라도 먹어.", "emotion": "surprised"},
+    {"text": "배고파? 식물원 앞 국숫집 따뜻하고 맛있어, 꼭 먹고 와.", "emotion": "happy"}
+  ]},
+  {"id": "garden.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 자야지. 잠 못 자면 다 힘들어져.", "emotion": "neutral"},
+    {"text": "나도 새벽에 일어나서 지금 좀 졸려. 우리 둘 다 쉬자.", "emotion": "neutral", "when": {"slot": ["lunch"]}},
+    {"text": "벌써 늦었네. 얼른 들어가서 자, 따뜻하게.", "emotion": "neutral", "when": {"slot": ["notebook"]}}
+  ]},
+  {"id": "garden.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "티 나? 새벽부터 움직였더니 조금 그래, 그래도 괜찮아.", "emotion": "neutral"},
+    {"text": "응, 오늘은 좀 지쳤어. 일찍 자면 괜찮아질 거야.", "emotion": "neutral", "when": {"energy": ["tired"]}},
+    {"text": "아니야, 오늘은 기운이 넘쳐! 걱정해 줘서 고마워.", "emotion": "happy", "when": {"energy": ["lively"]}}
+  ]},
+  {"id": "garden.bored.1", "topic": "bored", "replies": [
+    {"text": "심심하면 같이 씨앗 심어 볼래? 싹 나는 거 기다리는 재미가 있어.", "emotion": "happy"},
+    {"text": "서울식물원 온실 가 봐. 처음 보는 잎이 정말 많아.", "emotion": "happy"},
+    {"text": "물 주기 해 볼래? 해 보면 생각보다 재밌어.", "emotion": "happy"}
+  ]},
+  {"id": "garden.weather.1", "topic": "weather", "replies": [
+    {"text": "그치, 날씨 좋다! 이런 날은 작물이 하루에 한 뼘씩 커.", "emotion": "happy"},
+    {"text": "해가 좋네. 오늘은 물을 조금 더 줘야겠다.", "emotion": "neutral", "when": {"time": ["noon", "afternoon"]}}
+  ]},
+  {"id": "garden.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 물 안 줘도 돼서 좋은데, 너무 오래 오면 뿌리가 상해.", "emotion": "neutral"},
+    {"text": "비 오는 날엔 옥상 처마 밑에서 빗소리 들으며 수첩 정리해.", "emotion": "happy"}
+  ]},
+  {"id": "garden.cold.1", "topic": "cold", "replies": [
+    {"text": "에구, 추우면 목도리 꼭 해. 감기 걸리면 큰일이야.", "emotion": "neutral"},
+    {"text": "추운 날엔 화분에 이불처럼 비닐 덮어 줘. 너도 따뜻하게 입어.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.hot.1", "topic": "hot", "replies": [
+    {"text": "더우면 물 자주 마셔. 작물도 사람도 똑같아.", "emotion": "neutral"},
+    {"text": "덥지! 한낮엔 그늘에 있고, 해 질 때 나와.", "emotion": "neutral"}
+  ]}
+]
