@@ -15,6 +15,8 @@ import { flowerGeometries } from './nature.js';
 import { skyLayer, cloudLayer, SW, SH, CW, CLOUD_SPEED } from './daynight.js';
 import { rng } from './rng.js';
 
+// 광장 판 윗면 높이 (판 두께 0.12 · 가운데 0.06) — 주민 만들기에서 캐릭터를 이 위에 세움 (engine setMode 'make')
+export const STAGE_FLOOR_Y = 0.12;
 const FLOWERS = ['#ff8fa3', '#ffd166', '#ffffff', '#c3a6ff', '#ff9f43', '#ff6f91'];
 const HORIZON = '#cfe6f5'; // 하늘 아래쪽과 맞춘 안개 색 (먼 언덕이 하늘로 녹아듦)
 
@@ -96,19 +98,18 @@ export class MakeStage {
     const m = mesh(ring, toonMat({ vertexColors: true }), 0, 0, 0, this.scene); m.receiveShadow = true;
   }
 
-  // 광장: 둥글게 돌려 깐 보도블록 판 + 돌 테두리 (사이사이 작은 돌)
+  // 광장: 둥글게 돌려 깐 보도블록 판 (가장자리는 매끈하게 · 톱니처럼 보이던 테두리 돌은 뺌)
   plaza() {
     const S = this.scene;
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.28, 0.12, 64), [toonMat('#e9d6b8'), toonMat({ map: pavingTexture() }), toonMat('#e9d6b8')]);
-    top.position.y = 0.06; top.receiveShadow = true; S.add(top);
-    const stones = [];
-    for (let i = 0; i < 44; i++) { const a = (i / 44) * Math.PI * 2; stones.push({ x: Math.cos(a) * 3.36, z: Math.sin(a) * 3.36, ry: -a, y: 0.07 }); }
-    instanced(rbox(0.42, 0.14, 0.24), toonMat('#f3e6cc'), stones, S);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.28, STAGE_FLOOR_Y, 64), [toonMat('#e9d6b8'), toonMat({ map: pavingTexture() }), toonMat('#e9d6b8')]);
+    top.position.y = STAGE_FLOOR_Y / 2; top.receiveShadow = true; S.add(top);
   }
 
   // 흙길: 광장 뒤 왼쪽에서 언덕 쪽으로 굽어 멀어짐 (갈수록 좁게)
   path() {
     const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-2.2, 0, -2.6), new THREE.Vector3(-3.6, 0, -6.5), new THREE.Vector3(-2.4, 0, -11), new THREE.Vector3(-5.5, 0, -17), new THREE.Vector3(-4, 0, -26)]);
+    // 길 위 판정 (gardens 가 덤불을 길 위에 심지 않게): 길 가운데 점들과 그 자리 길 반폭
+    this.pathPts = Array.from({ length: 81 }, (_, i) => { const t = i / 80, p = curve.getPointAt(t); return [p.x, p.z, 0.75 * (1 - 0.55 * t)]; });
     const N = 60, pos = [], idx = [];
     for (let i = 0; i <= N; i++) {
       const t = i / N, p = curve.getPointAt(t), d = curve.getTangentAt(t), w = 0.75 * (1 - 0.55 * t);
@@ -127,8 +128,11 @@ export class MakeStage {
     const S = this.scene, bushes = [], tulips = [], cosmos = [], stems = [];
     for (let i = 0; i < 26; i++) {
       const a = Math.PI * (0.62 + (i / 25) * 0.76) + Math.PI / 2; // 뒤쪽 반원 (-z)
-      if (Math.abs(Math.sin(a) * 4.6 + 2.6) < 0.9 && Math.cos(a) < 0) continue; // 흙길 자리 비움
-      bushes.push({ x: Math.cos(a) * 4.7, z: Math.sin(a) * 4.7, ry: R() * 6, s: 1.05 + R() * 0.35 });
+      if (Math.abs(Math.sin(a) * 4.6 + 2.6) < 0.9 && Math.cos(a) < 0) continue; // 예전 흙길 자리 판정 (난수 순서 유지용으로 그대로)
+      const x = Math.cos(a) * 4.7, z = Math.sin(a) * 4.7, ry = R() * 6, s = 1.05 + R() * 0.35;
+      // 흙길 위(길 반폭 + 덤불 반지름 안)에 걸치는 덤불은 심지 않음 · 난수는 위에서 이미 써서 다른 덤불 · 꽃 자리는 그대로
+      if (this.pathPts.some(([px, pz, w]) => Math.hypot(x - px, z - pz) < w + 0.75 * s)) continue;
+      bushes.push({ x, z, ry, s });
     }
     const bushGeo = leafBushGeometry(3);
     instanced(bushGeo, vcMat(), bushes, S);
@@ -138,11 +142,12 @@ export class MakeStage {
       (R() < 0.55 ? tulips : cosmos).push({ x, z, s, ry: R() * 6, c: k === 'cosmos' ? '#ffffff' : c });
       stems.push({ x, z, s, ry: R() * 6 });
     };
+    // 덤불과 광장 사이 꽃띠는 심지 않음 (광장 둘레를 깔끔하게) · 난수는 예전과 똑같이 소비해 다른 꽃 · 나무 자리는 그대로
     for (let i = 0; i < 120; i++) {
       const a = Math.PI * (0.6 + R() * 0.8) + Math.PI / 2, r = 3.75 + R() * 0.55;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (x < -1.2 && x > -3.4 && z < -1.5) continue; // 흙길 입구
-      flower(x, z);
+      if (x < -1.2 && x > -3.4 && z < -1.5) continue; // 흙길 입구 (예전에도 건너뛰던 자리)
+      for (let k = 0; k < 5; k++) R(); // flower() 가 쓰던 난수 5개
     }
     for (const [cx, cz] of [[-5.6, -1.6], [5.8, -1.2], [-6.5, -8.5], [4.5, -7.5]]) for (let i = 0; i < 40; i++) { const a = R() * 6.28, r = Math.sqrt(R()) * 1.3; flower(cx + Math.cos(a) * r, cz + Math.sin(a) * r); }
     for (let i = 0; i < 110; i++) { const a = R() * 6.28, r = 8 + R() * 14; const x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > -3) continue; flower(x, z); }
@@ -209,19 +214,18 @@ export class MakeStage {
   // 주민 등록소 안내판: 나무 기둥 둘 + 판 + 작은 지붕 · 기둥 밑 꽃 화분 · 옆 정원등
   signboard() {
     const S = this.scene, sign = new THREE.Group(); sign.position.set(2.7, 0, -2.4); sign.rotation.y = -0.45; S.add(sign);
-    for (const x of [-0.75, 0.75]) { const p = mesh(rbox(0.12, 1.55, 0.12), '#b98a5a', x, 0.775, 0, sign); p.castShadow = true; }
+    // 기둥은 판 뒤에 (앞으로 나와 글자를 가리지 않게 · 판 두께 0.1 뒤로 붙임)
+    for (const x of [-0.75, 0.75]) { const p = mesh(rbox(0.12, 1.55, 0.12), '#b98a5a', x, 0.775, -0.11, sign); p.castShadow = true; }
     const board = new THREE.Mesh(rbox(2, 0.62, 0.1), toonMat({ map: signTexture('동글스울 주민 등록소', { w: 128, h: 40, size: 13 }) }));
     board.position.y = 1.25; board.castShadow = true; sign.add(board);
     const roof = mesh(rbox(2.3, 0.08, 0.42), '#e07a5f', 0, 1.66, 0, sign); roof.rotation.x = 0.12; roof.castShadow = true;
     mesh(rbox(2.36, 0.05, 0.46), '#ffffff', 0, 1.61, 0.01, sign).rotation.x = 0.12;
-    // 화분 (기둥 밑)
-    const F = flowerGeometries(), pots = [], fl = [];
+    // 기둥 밑 땅에 심은 튤립 (화분 없이)
+    const F = flowerGeometries(), fl = [];
     for (const x of [-0.75, 0.75]) {
-      mesh(rbox(0.5, 0.28, 0.32), '#c98b5b', x, 0.14, 0.25, sign).castShadow = true;
-      for (let k = 0; k < 4; k++) fl.push({ x: x - 0.16 + k * 0.11, z: 0.25, y: 0.24, s: 1.3, c: FLOWERS[(k + (x > 0 ? 2 : 0)) % FLOWERS.length] });
+      for (let k = 0; k < 4; k++) fl.push({ x: x - 0.16 + k * 0.11, z: 0.25, y: 0, s: 1.3, c: FLOWERS[(k + (x > 0 ? 2 : 0)) % FLOWERS.length] });
     }
     instanced(F.tulip, vcMat(), fl, sign, { shadow: false }); instanced(F.stem, vcMat(), fl.map((p) => ({ ...p, c: undefined })), sign, { shadow: false });
-    void pots;
     // 정원등 (안내판 옆)
     const lamp = new THREE.Group(); lamp.position.set(-1.5, 0, 0.3); sign.add(lamp);
     mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.5, 8), '#4a5560', 0, 0.75, 0, lamp).castShadow = true;

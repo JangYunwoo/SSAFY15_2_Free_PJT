@@ -157,6 +157,7 @@ textarea { font: inherit; resize: vertical; }
   .ticket-detail-head > .ghost:not(.ticket-detail-close) { display: none; }
 }
 .ticket-body { white-space: pre-wrap; max-height: none; }
+.ticket-detail .ticket-body { flex-shrink: 0; overflow-wrap: anywhere; overflow-x: hidden; overflow-y: auto; line-height: 1.5; max-height: calc(10 * 1.5em + 26px); }
 .ticket-shot { max-width: 100%; max-height: 360px; border-radius: 8px; border: 1px solid var(--line); }
 .ticket-errors { font-size: 12px; }
 .note { border-radius: 8px; padding: 6px 10px; border: 1px solid var(--line); }

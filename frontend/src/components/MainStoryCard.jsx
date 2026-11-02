@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { ui, useUi, toast } from '../game/ui.js';
+import { ui, useUi, toast, questCompleted } from '../game/ui.js';
 import { mainStory, farmingGuide, stepProgressView, doneRangeText } from '../game/mainStory.js';
 import { itemsOf } from '../data/catalog.js';
 import { ContentPassportPanel, usePassport } from './ContentPassport.jsx';
@@ -50,6 +50,7 @@ export default function MainStoryCard({ engine }) {
   }, [engine, snapshot?.walletRefreshVersion]);
   useEffect(() => { setSideExpanded(false); }, [snapshot?.currentStep, snapshot?.sideMissions?.[0]?.code]);
   useEffect(() => { setTextOpen(false); setSelected(null); }, [snapshot?.currentStep, finale.data?.qualification?.act]);
+  useEffect(() => { announceStepDone(snapshot?.stepDone); }, [snapshot?.stepDone]);
   if (!snapshot?.enabled || tutorial) return null;
   if (!snapshot.enrolled) return null;
   const mission = mainStory.mission();
@@ -117,7 +118,6 @@ export default function MainStoryCard({ engine }) {
       </div>}
     </section>;
   return <>
-    {snapshot.stepDone && <StepComplete key={snapshot.stepDone.key} done={snapshot.stepDone} />}
     {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => acknowledgeAndMaybeFinale(snapshot.celebration.chapter)} />}
     {!covered && <aside className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
     <div className="main-story-card-head">
@@ -184,24 +184,15 @@ export default function MainStoryCard({ engine }) {
   </>;
 }
 
-/** 미션 하나를 끝냈을 때 화면 위에 잠깐 뜨는 '미션 완료!' 카드 (도장 ✓ · 끝낸 미션 · 다음 미션). 눌러도 닫힘 */
-const shownStepDone = new Set(); // 카드가 다시 그려져도(지도 열고 닫기 등) 같은 완료를 두 번 띄우지 않음
-export function StepComplete({ done, ms = 3600 }) {
-  const [open, setOpen] = useState(() => !shownStepDone.has(done.key));
-  useEffect(() => {
-    if (!shownStepDone.has(done.key)) { shownStepDone.add(done.key); sfx.gold?.(); }
-    const timer = setTimeout(() => setOpen(false), ms);
-    return () => clearTimeout(timer);
-  }, [done.key, ms]);
-  if (!open) return null;
-  return <div className={`story-step-done${done.sub ? ' sub' : ''}`} role="status" aria-live="polite" onClick={() => setOpen(false)}>
-    <span className="story-step-done-stamp" aria-hidden="true">✓</span>
-    <div className="story-step-done-text">
-      <small>{done.sub ? '한 걸음 완료!' : '미션 완료!'}</small>
-      <strong>{done.title}</strong>
-      {done.next && <span>다음 · {done.next}</span>}
-    </div>
-  </div>;
+/** 미션 하나를 끝냈을 때: 퀘스트 완료와 같은 큰 카드 (반짝이 · +N냥 · 냥이 HUD 로 날아감 · 다음 미션). 같은 완료는 한 번만 */
+const shownStepDone = new Set();
+export function announceStepDone(done, show = questCompleted, play = () => sfx.gold?.()) {
+  if (!done || shownStepDone.has(done.key)) return false;
+  shownStepDone.add(done.key);
+  play();
+  show({ code: `main-story:${done.key}`, title: done.title, coins: done.coins || 0, icon: done.sub ? '🌱' : '🗺️',
+    heading: done.sub ? '한 걸음 완료!' : '미션 완료!', kicker: 'MAIN MISSION', next: done.next || null });
+  return true;
 }
 
 /** 장 끝 폰 보고 확인. 마지막 장(6장)을 확인하면 피날레 5초 애니메이션을 튼다 (1101 #22) */

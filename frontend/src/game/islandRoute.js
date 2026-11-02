@@ -49,6 +49,11 @@ export function arrivalPier(piers, islands, to) {
   return nearestMainland(piers, islands, to);
 }
 
+/** 선착장 · 수상택시를 거쳐 갈지: F1 자동 운전은 바다 · 섬 · 모든 오브젝트를 무시하고 목적지까지 일직선 (carNavigation straightRoute) */
+export function shouldPlanIslandRoute({ driving = false, f1 = false, automatic = false } = {}) {
+  return !(driving && f1 && automatic);
+}
+
 /**
  * 물 건너 목적지 길 안내 계획 · 같은 땅이면 null (그냥 걷기/차 안내)
  * @returns {{ depart, arrive, from: string|null, to: string|null } | null}

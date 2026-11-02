@@ -78,6 +78,11 @@ public class StoryProgressionService {
             new WalkingCheckpoint("WALKING_WORLDCUP", -47, -32, 8, "서울월드컵경기장 · 은평 체크포인트까지 직접 달려가 주세요.", "worldcup"),
             new WalkingCheckpoint("WALKING_NORTH_GREEN", 1, -48, 8, "강북 남쪽 녹지(경복궁 북쪽 잔디) 체크포인트까지 직접 달려가 주세요.", "gyeongbok"),
             new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 57.6, -86.3, 6, "부릉부릉 자동차 매장 길음점 결승점까지 직접 달려가 주세요.", "car-dealer"));
+    /**
+     * 두 발 레이스 원 가장자리 여유: 프런트는 노란 큰 원(반경 r)에 발이 닿는 순간 체크인을 부르는데
+     * 서버 위치는 0.1초 단위로 늦게 오므로, 원에 막 들어온 순간도 통과로 보도록 서버만 조금 넓게 본다.
+     */
+    static final double WALKING_EDGE_SLACK = 3;
     /** 예전 · 지금 두 발 레이스 체크포인트 코드 (다시 시작할 때 지우는 대상) */
     static final List<String> WALKING_CODES = List.of("WALKING_START", "WALKING_WORLDCUP", "WALKING_EUNPYEONG", "WALKING_GYEONGBOK",
             "WALKING_GYEONGDONG", "WALKING_ROSEPARK", "WALKING_GWANGJIN", "WALKING_SEONGSU", "WALKING_YONGSAN", "WALKING_MAPO",
@@ -432,7 +437,7 @@ public class StoryProgressionService {
                 resetWalkingChallenge(playerId);
                 return;
             }
-            requireNear(playerId, checkpoint.x(), checkpoint.z(), checkpoint.radius(), checkpoint.message());
+            requireNear(playerId, checkpoint.x(), checkpoint.z(), checkpoint.radius() + WALKING_EDGE_SLACK, checkpoint.message());
             if ("COMPLETE_WALKING_CHALLENGE".equals(checkpoint.code())) {
                 completeStep(playerId, 3, checkpoint.code(), Map.of("finish", checkpoint.place()));
                 setStepIf(playerId, 3, "WALKING_CHALLENGE", "GET_DRIVING_LICENSE");
