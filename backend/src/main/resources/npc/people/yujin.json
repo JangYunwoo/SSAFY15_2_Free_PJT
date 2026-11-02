@@ -259,7 +259,8 @@
   ],
   "play": [
     "fish",
-    "kart"
+    "kart",
+    "battle"
   ],
   "refuse": [
     {

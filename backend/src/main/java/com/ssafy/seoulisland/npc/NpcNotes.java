@@ -57,6 +57,8 @@ final class NpcNotes {
             Map.entry("played", List.of("won", "lost")),
             // 이번 판 차이 (npc-play-friends 2): close 1초 안 · big 5초 넘게 · normal 그 사이 (화면이 보낸 시간 차)
             Map.entry("margin", List.of("close", "normal", "big")),
+            // 배틀에서 누가 나를 쓰러뜨렸나 (npc-play-friends 3): npc 같이 한 주민
+            Map.entry("ko", List.of("npc")),
             // 버튼 거절 (설계 14-2 9단계): until 풀리는 섬 시각을 알 때 ({until} 자리표시 변형) · refused 확률 거절일 때 ("조금 더 친해지면…" 단서 변형)
             Map.entry("until", List.of("set")),
             Map.entry("refused", List.of("chance")),

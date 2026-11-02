@@ -100,4 +100,31 @@ class NpcPlayRecapTest {
         assertThat(s.play(me, "jinuk", new PlayRequest("kart", "start", null)).recap()).isEmpty();
         assertThat(s.play(me, "jinuk", new PlayRequest("kart", "quit", null)).recap()).isEmpty();
     }
+
+    @Test
+    @DisplayName("배틀: 6인방 모두 같이 할 수 있고, 결승엔 순위 · 킬 · 주민이 나를 잡았는지 알려 준다 · 섬 소감은 '잡아서 미안'")
+    void battleFinish() {
+        for (String code : NpcSixOnlyLlmTest.SIX) {
+            assertThat(NpcPeople.of(code).play()).as(code).contains("battle");
+            assertThat(texts(code, "play.battle.finish.fallback")).as(code).isNotEmpty();
+            assertThat(texts(code, "play.battle.recap")).as(code).hasSizeGreaterThanOrEqualTo(4);
+        }
+        assertThat(NpcIntent.of("배틀 같이 하자").intent()).isEqualTo(NpcIntent.PLAY);
+        FakeMemory memory = new FakeMemory();
+        FakeLlm llm = new FakeLlm(m -> reply("happy", "none", "", "미안, 승부는 승부야!"));
+        PlayerPrincipal me = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "지수");
+        NpcChatService s = NpcChatServiceTest.service(llm, true, 1000, new FakeStage(), memory);
+        assertThat(s.act(me, "dohyun", new NpcChatService.ActRequest("play", null, "battle", "12:00")).ok()).isTrue();
+        PlayReply end = s.play(me, "dohyun", new PlayRequest("battle", "finish", true, null, 5, null, 1, 2, true));
+        assertThat(end.speech()).isEqualTo("미안, 승부는 승부야!");
+        assertThat(llm.calls.getLast().getLast().content()).contains("너는 끝까지 살아남았음(2명 쓰러뜨림)", "지수은(는) 5등(1명 쓰러뜨림)", "네가 지수을(를) 직접 쓰러뜨렸음");
+        assertThat(end.recap()).isEqualTo("아까 너 잡은 거, 솔직히 좀 짜릿했다. 다음엔 네가 갚아!");
+    }
+
+    @Test
+    @DisplayName("배틀 사실은 범위 밖 값을 버린다 (화면 값)")
+    void battleWordsClamp() {
+        String w = NpcChatService.battleWords(new PlayRequest("battle", "finish", false, null, 99, -1, 50, null, null), "지수", false);
+        assertThat(w).doesNotContain("99", "50").contains("너는 탈락했음", "끝까지 살아남았음");
+    }
 }

@@ -467,7 +467,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const getGame = (id) => {
     const key = id === 'survival' && save.member && save.authenticated ? 'survival-verified' : id;
     const Game = key === 'survival-verified' ? SurvivalSoloGame : GAMES[id];
-    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
+    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), companion: () => miniEntry?.companion || null, world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
     return games[key];
   };
 
@@ -1753,8 +1753,26 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     setTimeout(() => {
       if (dialog === d) closeDialog();
       if (mode !== 'world' || racing) { void play.on({ kind: 'quit' }); return; }
-      enterRacing({ game: 'racing', ret: [player.position.x, player.position.z] }, { name: npcShown(def.code, def.name), color: def.tag, onEvent: (e) => play.on(e).then((r) => { if (e?.kind === 'finish') recapWhenBack(def, play); return r; }) });
+      const onEvent = (e) => play.on(e).then((r) => { if (e?.kind === 'finish') recapWhenBack(def, play); return r; });
+      if (game === 'battle') {
+        // 배틀 연습 경기 (npc-play-friends 3): 첫 봇이 그 주민 · 결승 전에 섬으로 나오면 그만둠
+        miniEntry = { ret: [player.position.x, player.position.z], companion: { name: npcShown(def.code, def.name), onEvent } };
+        mini = getGame('battleroyale');
+        transition(() => setMode('mini'));
+        quitWhenBack(play);
+        return;
+      }
+      enterRacing({ game: 'racing', ret: [player.position.x, player.position.z] }, { name: npcShown(def.code, def.name), color: def.tag, onEvent });
     }, PLAY_ENTER_MS);
+  }
+  // 같이 배틀하다 결승 전에 섬으로 돌아오면 그만둠으로 알림 (세션을 닫음, 친밀도 · 오늘 한 일 없음)
+  function quitWhenBack(play) {
+    let left = false;
+    const tick = setInterval(() => {
+      if (play.done) { clearInterval(tick); return; }
+      if (mode === 'mini') { left = true; return; }
+      if (left && mode === 'world') { clearInterval(tick); void play.on({ kind: 'quit' }); }
+    }, 1000);
   }
   // 같이 놀고 섬으로 돌아오면 주민 소감 한 번 더 (설계 npc-play-friends 2): 말풍선 + 알림 + 목소리. 2분 안에 안 돌아오면 버림
   function recapWhenBack(def, play) {

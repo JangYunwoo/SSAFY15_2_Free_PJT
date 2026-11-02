@@ -7,7 +7,7 @@
 // ============================================================
 
 // 봇이 있어 같이 할 수 있는 놀이 (서버 NpcChatService.PLAYABLE 과 같음). 다른 놀이는 주민이 말로 미룬다
-export const PLAYABLE = ['kart'];
+export const PLAYABLE = ['kart', 'battle'];
 // 선두가 이보다 자주 바뀌면 한마디를 건너뜀 (서버도 4초 간격으로 막음)
 export const LEAD_GAP_MS = 4000;
 
@@ -17,7 +17,11 @@ export function playEvent(e) {
   if (e?.kind === 'lead') return { event: e.npcAhead ? 'ahead' : 'behind' };
   if (e?.kind === 'finish') {
     const gap = Number.isFinite(e.gapSec) && e.gapSec >= 0 ? Math.round(e.gapSec * 10) / 10 : null; // 소감 갈래(아슬아슬 · 크게)용, 보상엔 안 씀
-    return gap === null ? { event: 'finish', won: !!e.npcWon } : { event: 'finish', won: !!e.npcWon, gap };
+    const out = gap === null ? { event: 'finish', won: !!e.npcWon } : { event: 'finish', won: !!e.npcWon, gap };
+    // 배틀 (npc-play-friends 3): 순위 · 킬 · 주민이 나를 잡았나 (값이 있을 때만)
+    for (const k of ['rank', 'npcRank', 'kills', 'npcKills']) if (Number.isInteger(e[k])) out[k] = e[k];
+    if (e.byNpc) out.byNpc = true;
+    return out;
   }
   if (e?.kind === 'quit') return { event: 'quit' };
   return null;

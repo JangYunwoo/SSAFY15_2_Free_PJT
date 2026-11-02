@@ -188,9 +188,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     }
 
     /** 봇이 있어 같이 할 수 있는 놀이 (설계 12장 · 17-4: 첫 놀이는 카트 = 레이싱 센터 AI). 나머지 놀이는 주민다운 말로 미룬다 */
-    static final Set<String> PLAYABLE = Set.of("kart");
-    /** 같이 놀이 한 판의 세션 시간 (카트 2랩은 몇 분 — 화면이 끝/그만을 못 보내도 이 뒤엔 닫힘, 친밀도 없음) */
-    static final Duration PLAY_FOR = Duration.ofMinutes(10);
+    static final Set<String> PLAYABLE = Set.of("kart", "battle");
+    /** 같이 놀이 한 판의 세션 시간 (카트 2랩 몇 분 · 배틀 연습 한 판 길면 10분 남짓 — 화면이 끝/그만을 못 보내도 이 뒤엔 닫힘, 친밀도 없음) */
+    static final Duration PLAY_FOR = Duration.ofMinutes(15);
     /** 놀이 이벤트 (설계 12장 훅): start 출발 · ahead 주민이 앞질러 선두 · behind 플레이어가 앞지름 · finish 끝 (won) · quit 중간에 그만둠 */
     static final List<String> PLAY_EVENTS = List.of("start", "ahead", "behind", "finish", "quit");
     /** 앞지르기 한마디 사이 최소 간격 (서로 몇 번 엎치락뒤치락해도 말이 쏟아지지 않게) */
@@ -2140,10 +2140,37 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      * 같이 놀이 이벤트 (설계 12장 훅): game 놀이 id · event {@link #PLAY_EVENTS} 중 하나 · won 주민이 이겼나 (finish 만) ·
      * gap 주민과 나의 결승 시간 차(초, finish 만 · 모르면 null). 화면 값이라 꾸밈(한마디 · 소감)에만 쓴다 — 보상 · 기록에 안 씀
      */
-    public record PlayRequest(String game, String event, Boolean won, Double gap) {
+    public record PlayRequest(String game, String event, Boolean won, Double gap, Integer rank, Integer npcRank, Integer kills,
+            Integer npcKills, Boolean byNpc) {
         public PlayRequest(String game, String event, Boolean won) {
             this(game, event, won, null);
         }
+
+        public PlayRequest(String game, String event, Boolean won, Double gap) {
+            this(game, event, won, gap, null, null, null, null, null);
+        }
+    }
+
+    /** 배틀 결승 사실 (화면 값, 꾸밈에만): rank · npcRank 1~8 등수 (아직 살아 있으면 null) · kills · npcKills 0~7 · byNpc 주민이 나를 쓰러뜨림 */
+    static String battleWords(PlayRequest req, String player, boolean won) {
+        Integer rank = small(req.rank(), 1, 8), npcRank = small(req.npcRank(), 1, 8), kills = small(req.kills(), 0, 7), npcKills = small(req.npcKills(), 0, 7);
+        StringBuilder b = new StringBuilder("배틀이 끝났음 · ");
+        b.append(npcRank == null ? (won ? "너는 끝까지 살아남았음" : "너는 탈락했음") : "너는 " + npcRank + "등");
+        if (npcKills != null) {
+            b.append("(").append(npcKills).append("명 쓰러뜨림)");
+        }
+        b.append(" · ").append(player).append("은(는) ").append(rank == null ? (won ? "먼저 탈락했음" : "끝까지 살아남았음") : rank + "등");
+        if (kills != null) {
+            b.append("(").append(kills).append("명 쓰러뜨림)");
+        }
+        if (Boolean.TRUE.equals(req.byNpc())) {
+            b.append(" · 네가 ").append(player).append("을(를) 직접 쓰러뜨렸음");
+        }
+        return b.toString();
+    }
+
+    private static Integer small(Integer v, int min, int max) {
+        return v == null || v < min || v > max ? null : v;
     }
 
     /**
@@ -2230,9 +2257,12 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             if (margin(gap) != null) {
                 st = st.with("margin", margin(gap));
             }
+            if (Boolean.TRUE.equals(req.byNpc())) {
+                st = st.with("ko", "npc"); // 배틀에서 주민이 나를 쓰러뜨림 → "아까 내가 잡아서 미안!"
+            }
         }
         String player = clean(me.nickname());
-        Said line = playLine(me.playerId(), persona, game, event, player, st, won, gap);
+        Said line = playLine(me.playerId(), persona, game, event, player, st, won, gap, finish && "battle".equals(game) ? req : null);
         String recap = "";
         if (finish) {
             scene.record(npcCode, won ? "play_won" : "play_lost", game, now, me.playerId());
@@ -2250,6 +2280,12 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      * LLM 이 실패하거나 걸러지면 대체 노트 {@code play.<game>.<event>.fallback} (6인방). 다 없으면 빈 대사 (놀이는 그대로)
      */
     Said playLine(UUID me, NpcPersonas.Persona persona, String game, String event, String player, NpcState.Snapshot st, boolean won, Double gap) {
+        return playLine(me, persona, game, event, player, st, won, gap, null);
+    }
+
+    /** battle: 배틀 결승이면 순위 · 킬 (아니면 null) */
+    Said playLine(UUID me, NpcPersonas.Persona persona, String game, String event, String player, NpcState.Snapshot st, boolean won, Double gap,
+            PlayRequest battle) {
         String npcCode = st.code();
         String main = "play." + game + "." + event;
         if (NpcNotes.line(npcCode, main, List.of(), st.tags()) != null) {
@@ -2263,10 +2299,11 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         String gameName = NpcIntent.GAME_NAMES.getOrDefault(game, game);
         String by = marginWords(gap);
         String what = switch (event) {
-            case "start" -> gameName + " 경주가 막 출발했음";
+            case "start" -> "battle".equals(game) ? "배틀 연습 경기가 막 시작했음" : gameName + " 경주가 막 출발했음";
             case "ahead" -> "네가 " + player + "을(를) 앞질러 앞서 나감";
             case "behind" -> player + "이(가) 너를 앞질렀음";
-            default -> won ? "경주가 끝났고 네가 " + by + "이겼음" : "경주가 끝났고 " + player + "이(가) " + by + "이겼음";
+            default -> battle != null ? battleWords(battle, player, won)
+                    : won ? "경주가 끝났고 네가 " + by + "이겼음" : "경주가 끝났고 " + player + "이(가) " + by + "이겼음";
         };
         String ask = FINISH.equals(event) ? "(결과에 대한 솔직한 소감 한두 마디: 좋았던 점이나 아쉬운 점)" : "(이 순간에 어울리는 아주 짧은 한마디)";
         try {
