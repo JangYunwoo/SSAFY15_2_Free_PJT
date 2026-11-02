@@ -40,8 +40,8 @@ export function sunDirection(hour, dusk, night, out = new THREE.Vector3()) {
 const DUSK_DIR = new THREE.Vector3(-40, 16, -30).normalize(), _sun = new THREE.Vector3();
 
 // ---------- 하늘 그림 (원래 동글스울 배경 그대로, 1024×576을 절반 크기로) ----------
-const SW = 512, SH = 288, S = 0.5;
-function skyLayer(kind) {
+export const SW = 512, SH = 288; const S = 0.5;
+export function skyLayer(kind) {
   const c = document.createElement('canvas'); c.width = SW; c.height = SH;
   const g = c.getContext('2d');
   g.scale(S, S);
@@ -75,8 +75,8 @@ function skyLayer(kind) {
 }
 
 // ---------- 흘러가는 구름 (하늘 그림 두 배 너비 띠, 오른쪽 끝이 왼쪽 처음과 이어짐) ----------
-const CW = SW * 2;
-function cloudLayer(kind) {
+export const CW = SW * 2;
+export function cloudLayer(kind) {
   const c = document.createElement('canvas'); c.width = CW; c.height = SH;
   const g = c.getContext('2d');
   g.scale(S, S);
@@ -110,7 +110,7 @@ function cloudLayer(kind) {
   return c;
 }
 // 구름이 흘러가는 빠르기 (하늘 그림 픽셀/초): 한 바퀴(띠 너비)에 약 6분
-const CLOUD_SPEED = 2.8;
+export const CLOUD_SPEED = 2.8;
 
 export class DayNight {
   constructor(world) {
