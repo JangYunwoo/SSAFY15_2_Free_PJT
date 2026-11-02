@@ -780,7 +780,9 @@ public class StoryProgressionService {
     private void finishChapterOne(UUID playerId, String fromStep) {
         if (!gates.allowsEntry("ACT1")) return; // 1막 신규 진입을 껐으면 지금 단계에 머문다 (켜면 다음 정리에서 이어 감)
         completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("via", "phone"));
-        rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
+        cityHallCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS, "🏛️ 서울 정착 지원금 1,000냥",
+                "서울섬 첫날을 무사히 마친 주민에게 주는 정착 지원금이에요. 김싸피가 시청에 말해 두었어요. "
+                        + "광화문광장 옆 서울시청 민원실에 가서 1,000냥을 받아 가세요.");
         rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
         db.sql("""
                 UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='RIDE_TO_BORI',
@@ -804,25 +806,30 @@ public class StoryProgressionService {
         rewardCoins(playerId, "SIDE_CASINO_BONUS", 250);
     }
 
+    /** 세 생활 체험을 끝낸 신규 주민이 텃밭 1칸(500)과 가장 싼 씨앗(20)을 마련할 수 있는 일회성 지원금 (서울시청 민원실에서 받음). */
+    private void grantFarmStarterFund(UUID playerId) {
+        cityHallCoins(playerId, "FARM_STARTER_FUND", FARM_STARTER_FUND, "🌱 생활 정착 지원금 520냥",
+                "김싸피가 신청해 둔 생활 정착 지원금이에요. 광화문광장 옆 서울시청 민원실에 가서 520냥을 받아 가세요. "
+                        + "받은 돈으로 부동산에서 농장 땅(텃밭)을 사고, 농장 상점에서 씨앗을 사서 첫 농사를 지어 보세요.");
+    }
+
     /**
-     * 세 생활 체험을 끝낸 신규 주민이 텃밭 1칸(500)과 가장 싼 씨앗(20)을 마련할 수 있는 일회성 지원금.
-     * 지갑에 바로 넣지 않고 냥 첨부 메일로 알린다 — 회원이 서울시청 민원실에 가서 받아야 들어간다 (MailService.claimAtCityHall).
+     * 서울시청 민원실에서 받는 일회성 스토리 지원금. 지갑에 바로 넣지 않고 냥 첨부 메일(dedupe_key "story:" + rewardCode,
+     * MailService.CITY_HALL_KEYS)로 알린다 — 회원이 민원실에 가서 받아야 들어간다 (MailService.claimAtCityHall).
      * main_story_reward_claims 는 메일을 보낼 때 한 번 남긴다 (한 사람에게 한 통). 받은 뒤에는 냥 내역이 같은 작업으로 묶여 금액이 보인다.
      */
-    private void grantFarmStarterFund(UUID playerId) {
-        if (db.sql("SELECT EXISTS(SELECT 1 FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND')")
-                .param(playerId).query(Boolean.class).single()) return;
-        UUID operation = operation(playerId, "FARM_STARTER_FUND");
-        mail.sendCoins(playerId, MailService.Kind.STORY_REWARD, "🌱 생활 정착 지원금 520냥",
-                "김싸피가 신청해 둔 생활 정착 지원금이에요. 광화문광장 옆 서울시청 민원실에 가서 520냥을 받아 가세요. "
-                        + "받은 돈으로 부동산에서 농장 땅(텃밭)을 사고, 농장 상점에서 씨앗을 사서 첫 농사를 지어 보세요.",
-                Map.of("type", "STORY_REWARD", "rewardCode", "FARM_STARTER_FUND", "amount", FARM_STARTER_FUND),
-                FARM_STARTER_FUND_MAIL, FARM_STARTER_FUND, "MAIN_STORY_REWARD", operation);
+    private void cityHallCoins(UUID playerId, String rewardCode, long amount, String title, String body) {
+        if (db.sql("SELECT EXISTS(SELECT 1 FROM main_story_reward_claims WHERE player_id=? AND reward_code=?)")
+                .params(playerId, rewardCode).query(Boolean.class).single()) return;
+        UUID operation = operation(playerId, rewardCode);
+        mail.sendCoins(playerId, MailService.Kind.STORY_REWARD, title, body,
+                Map.of("type", "STORY_REWARD", "rewardCode", rewardCode, "amount", amount),
+                "story:" + rewardCode, amount, "MAIN_STORY_REWARD", operation);
         db.sql("""
                 INSERT INTO main_story_reward_claims(player_id,reward_code,reward_type,business_operation_id)
-                VALUES (?,'FARM_STARTER_FUND','COIN',?)
-                """).params(playerId, operation).update();
-        commit(operation, Map.of("coins", FARM_STARTER_FUND, "delivery", "MAIL"));
+                VALUES (?,?,'COIN',?)
+                """).params(playerId, rewardCode, operation).update();
+        commit(operation, Map.of("coins", amount, "delivery", "MAIL"));
     }
 
     private void rewardCoins(UUID playerId, String rewardCode, long amount) {

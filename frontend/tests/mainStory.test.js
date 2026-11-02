@@ -387,6 +387,16 @@ test('a phase transition produces one explicit reward celebration and syncable w
   assert.equal(story.get().celebration, null);
 });
 
+// Value: protects=the 1,000 arrival fund is collected at City Hall; fails_when=the phase-one card claims the money already arrived or drops the reward line; why_new=SEOUL_ARRIVAL_BONUS moved from the wallet to a City Hall mail; seam=none; no_claim=server claim (MainStorySixPhasePostgresTest)
+test('phase one card tells the newcomer to collect the 1,000 arrival fund at City Hall before it is claimed', async () => {
+  const story = new MainStory({ progress: async () => ({ ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'RIDE_TO_BORI', coinBalance: 0,
+    pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_ARRIVAL_BONUS', type: 'COIN', amount: null }, { code: 'SEOUL_TREASURE_1', type: 'TREASURE' }] }) });
+  story.setOwner('newcomer');
+  const loaded = await story.refresh();
+  assert.ok(loaded.celebration.rewards.includes('🏛️ 서울 정착 지원금 1,000냥 · 서울시청 민원실에서 받기'));
+  assert.match(loaded.celebration.phone.join(' '), /서울시청 민원실/);
+});
+
 test('a pending server acknowledgement restores a missed celebration after reload', async () => {
   const story = new MainStory({ progress: async () => ({ ...snapshot, currentChapter: 4, currentStep: 'BUY_FIRST_HOME',
     pendingCompletionChapters: [3], claimedRewards: [{ code: 'FIRST_USED_CAR', type: 'VEHICLE' }] }) });
@@ -658,9 +668,12 @@ test('chapter two farming stops after planting and watering', () => {
   assert.equal(mainStory.missionAllows('PROPERTY'), true);
   assert.match(engineSource, /mainStory\.missionAllows\('PROPERTY'\)/);
   assert.match(engineSource, /kind === 'farm_fund'.*guideCityHallFund\(\)/);
-  // 지원금은 메일함이 아니라 서울시청 민원실(E 키)에서 받음
-  assert.match(engineSource, /nearest\.kind === 'cityhallFund'.*claimCityHallFund\(\)/);
-  assert.match(engineSource, /mailApi\.claimAtCityHall\(\)/);
+  // 지원금은 메일함이 아니라 서울시청 민원실(E 키)에서 받음 · 하나면 바로 받고 여러 개면 종류별 슬롯 창
+  assert.match(engineSource, /nearest\.kind === 'cityhallFund'.*openCityHallDesk\(\)/);
+  assert.match(engineSource, /mailApi\.cityHall\(\)/);
+  assert.match(engineSource, /items\.length === 1\) \{ await claimCityHallFund\(items\[0\]\.id\)/);
+  assert.match(engineSource, /openShopPanel\('cityhall', \{ items \}\)/);
+  assert.match(engineSource, /mailApi\.claimAtCityHall\(mailId\)/);
   assert.match(engineSource, /kind === 'market_booth'[\s\S]*it\.kind === 'marketBooth'/);
 });
 
