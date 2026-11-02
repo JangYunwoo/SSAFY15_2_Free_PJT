@@ -245,6 +245,23 @@ class NpcChatServiceTest {
     }
 
     @Test
+    @DisplayName("바쁨 (ai-npc-world 6장): AI 자리가 없으면 만남의 첫마디는 MBTI · 말씨대로 피하는 말, 그 뒤로는 노트 · 부탁 말은 바로 노트")
+    void busyAvoidsByMbti() {
+        NpcChatService off = service(seated(0, 0), true, 20);
+        ChatReply first = off.chat(ME, "rangi", say("안녕"));
+        assertThat(first.mode()).isEqualTo("rest");
+        assertThat(NpcMbti.busyLines("ISFJ", "반말")).as("김싸피 ISFJ 반말").contains(first.speech());
+        ChatReply second = off.chat(ME, "rangi", say("안녕"));
+        assertThat(NpcMbti.busyLines("ISFJ", "반말")).as("같은 만남엔 한 번만").doesNotContain(second.speech());
+        ChatReply polite = off.chat(ME, "mongsil", say("안녕하세요"));
+        assertThat(NpcMbti.busyLines("ESTJ", "존댓말(해요체)")).as("몽실 사장 ESTJ 존댓말").contains(polite.speech());
+        PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
+        assertThat(NpcMbti.busyLines("ISFJ", "반말")).as("부탁 이야기는 피하지 않는다").doesNotContain(off.chat(other, "rangi", say("부탁 있어?")).speech());
+        NpcChatService seat = service(seated(1, 1), true, 20);
+        assertThat(seat.chat(ME, "rangi", say("안녕")).mode()).as("자리가 있으면 바쁨 아님").isEqualTo("talk");
+    }
+
+    @Test
     @DisplayName("자리가 꽉 차면 줄에 선 사람은 쉬는 모드(노트)로 바로 대답 · GPU 가 다 쉬면 쉬는 모드 · 자리가 나면 대화 모드로 · 목소리는 목소리 자리 안에서만")
     void seatsLimitConversations() {
         FakeLlm llm = seated(1, 1);
