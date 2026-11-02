@@ -208,12 +208,12 @@ test('realtor consultation offers a button and objective double-click route', as
   assert.match(source, /onDoubleClick=\{snapshot\.currentStep === 'CONSULT_REALTOR'/);
 });
 
-// Value: protects=finishing one main mission (or one farming sub-step) shows a short "미션 완료!" card with the next mission; fails_when=step changes silently again or the chapter-end celebration doubles up; why_new=1102 QA (농사 4/4 완료 시 아무 표시 없음); seam=stepDoneOf + StepComplete SSR; no_claim=animation timing
+// Value: protects=finishing one main mission (or one farming sub-step) shows the same big quest-complete card (+냥 · next mission); fails_when=step changes silently again or the chapter-end celebration doubles up; why_new=1102 QA (농사 4/4 완료 시 아무 표시 없음); seam=stepDoneOf + announceStepDone + QuestComplete SSR; no_claim=animation timing
 test('finishing a main mission shows a mission-complete card with the next mission', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
     const { stepDoneOf } = await vite.ssrLoadModule('/src/game/mainStory.js');
-    const { StepComplete } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
+    const { announceStepDone } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
     const base = { status: 'ACTIVE', currentChapter: 2, pendingCompletionChapters: [], completedSteps: [] };
     const farming = { ...base, currentStep: 'TRY_FARMING', farmingStep: 'PLANT' };
     const harvest = { ...base, currentStep: 'FARM_HARVEST', farmingStep: null, completedSteps: [{ stepCode: 'TRY_FARMING' }] };
@@ -224,10 +224,18 @@ test('finishing a main mission shows a mission-complete card with the next missi
     assert.equal(stepDoneOf(farming, { ...harvest, pendingCompletionChapters: [2] }), null, '장 끝은 축하 창이 맡음');
     assert.equal(stepDoneOf(farming, { ...harvest, completedSteps: [] }), null, '완료 기록 없이 옮겨진 단계(검토 모드)는 연출 없음');
 
-    const html = renderToStaticMarkup(React.createElement(StepComplete, { done: { key: 1, title: '먹고살기 4/4 · 농사', next: '보리와 첫 작물 수확하기' } }));
-    assert.match(html, /class="story-step-done" role="status"/);
-    assert.match(html, /미션 완료!/);
-    assert.match(html, /<strong>먹고살기 4\/4 · 농사<\/strong>/);
+    const shown = [];
+    const done = { key: 9001, title: '먹고살기 4/4 · 농사', next: '보리와 첫 작물 수확하기', coins: 120 };
+    assert.equal(announceStepDone(done, (card) => shown.push(card), () => {}), true);
+    assert.equal(announceStepDone(done, (card) => shown.push(card), () => {}), false, '같은 완료는 한 번만');
+    assert.deepEqual(shown, [{ code: 'main-story:9001', title: '먹고살기 4/4 · 농사', coins: 120, icon: '🗺️', heading: '미션 완료!', kicker: 'MAIN MISSION', next: '보리와 첫 작물 수확하기' }]);
+
+    const { Card } = await vite.ssrLoadModule('/src/components/QuestComplete.jsx');
+    const html = renderToStaticMarkup(React.createElement(Card, { done: { id: 1, ...shown[0] } }));
+    assert.match(html, /MAIN MISSION/);
+    assert.match(html, /<h2>미션 완료!<\/h2>/);
+    assert.match(html, /먹고살기 4\/4 · 농사/);
+    assert.match(html, /\+120냥/);
     assert.match(html, /다음 · 보리와 첫 작물 수확하기/);
   } finally { await vite.close(); }
 });
