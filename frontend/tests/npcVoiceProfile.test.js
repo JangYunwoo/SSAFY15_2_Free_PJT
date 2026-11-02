@@ -17,7 +17,7 @@ const WINDOWS = [{ name: 'Microsoft Heami - Korean (Korean)', lang: 'ko-KR' }];
 const at = (hhmm) => minuteOf(hhmm);
 
 test('six profiles exist with sample and browser prefer', () => {
-  assert.deepEqual(Object.keys(VOICES).sort(), ['dohyun', 'jinuk', 'seoa', 'seohyun', 'woojoo', 'yujin']);
+  assert.deepEqual(Object.keys(VOICES).sort(), ['actor', 'catchball', 'chicken', 'claw', 'dohyun', 'fish', 'fruit', 'garden', 'gunner', 'jinuk', 'locks', 'parade', 'seoa', 'seohyun', 'woojoo', 'yujin']); // AI 주민 16명 (설계 ai-npc-world S4)
   for (const [code, p] of Object.entries(VOICES)) {
     assert.ok(p.sample, code);
     assert.ok(p.browser.prefer.length > 0, code);

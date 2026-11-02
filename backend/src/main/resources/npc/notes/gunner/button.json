@@ -1,0 +1,11 @@
+[
+  {"id": "gunner.go_back.1", "topic": "go_back", "replies": [
+    {"text": "오케이, 다시 연습하러 간다. 응원 고마워!", "emotion": "happy"},
+    {"text": "알았어! 하던 거 마저 할게.", "emotion": "neutral"}
+  ]},
+  {"id": "gunner.resting.1", "topic": "resting", "replies": [
+    {"text": "가고 싶은데 오늘은 컨디션 조절 중이야. 다음에 꼭 같이 가자!", "emotion": "sad"},
+    {"text": "지금은 연습 일정이 있어서. 다음엔 내가 먼저 부를게.", "emotion": "neutral"},
+    {"text": "어젯밤 랭크전 너무 달려서 오늘은 쉬어야 해. 미안!", "emotion": "sad"}
+  ]}
+]

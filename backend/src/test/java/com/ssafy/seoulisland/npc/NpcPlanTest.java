@@ -272,7 +272,7 @@ class NpcPlanTest {
     }
 
     @Test
-    @DisplayName("주민끼리 (5-7, 데이터만): 만남 행동이 뽑힌 날은 상대도 같은 시각 · 자리 · 대화 (자는 칸이 아니면) — 탕탕 ↔ 레미 · 두식 ↔ 첨벙 · 철이 ↔ 두식 · 피융 ↔ 첨벙 포함")
+    @DisplayName("주민끼리 (5-7, 데이터만): 만남 행동이 뽑힌 날은 상대도 같은 시각 · 자리 · 대화 (자는 칸이 아니면) — 김싸피 ↔ 몽실 · 두식 ↔ 마도윤 · 철이 ↔ 두식 · 강민 ↔ 마도윤 포함")
     void everyMeetLinesUp() {
         Map<String, Integer> met = new java.util.HashMap<>();
         for (String code : NpcNotes.NPCS) {
@@ -294,7 +294,7 @@ class NpcPlanTest {
             }
         }
         System.out.println("30일 만남: " + met);
-        assertThat(met).containsKeys("errand_mongsil", "tang_visit_remi", "dusik_pass_pier", "cheol_match_dusik", "piyung_fish_with_chum");
+        assertThat(met).containsKeys("errand_mongsil", "dusik_pass_pier", "cheol_match_dusik", "piyung_fish_with_chum");
     }
 
     @Test

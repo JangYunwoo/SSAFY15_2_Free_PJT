@@ -1,0 +1,11 @@
+[
+  {"id": "garden.go_back.1", "topic": "go_back", "replies": [
+    {"text": "응, 텃밭으로 돌아갈게. 챙겨 줘서 고마워!", "emotion": "happy"},
+    {"text": "알았어. 하던 물 주기 마저 할게.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.resting.1", "topic": "resting", "replies": [
+    {"text": "가고 싶은데 오늘은 좀 쉬어야 해서. 미안, 다음엔 꼭 같이 가자.", "emotion": "sad"},
+    {"text": "지금은 화분 옮기던 걸 마저 해야 해. 다음엔 내가 먼저 부를게.", "emotion": "neutral"},
+    {"text": "어제 무리했더니 허리가 좀 아파. 오늘은 텃밭 옆에 있을게.", "emotion": "sad"}
+  ]}
+]

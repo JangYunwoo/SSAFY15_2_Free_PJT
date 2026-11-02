@@ -1,0 +1,90 @@
+[
+  {"id": "locks.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}요? 좋아요, 가는 길에 빛 좋은 데 있으면 잠깐 멈춰도 돼요?", "emotion": "happy"},
+    {"text": "{place}, 같이 가요. 걷는 거 좋아해요.", "emotion": "happy"},
+    {"text": "사진기만 챙길게요. {place} 가요.", "emotion": "happy", "when": {"doing": ["work"]}}
+  ]},
+  {"id": "locks.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "{place}까지 태워 준다니 고마워요. 창밖 풍경 찍어도 돼요?", "emotion": "happy"},
+    {"text": "차로 {place}? 좋아요, 천천히 가요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "응, 따라갈게요. 어디로 가는지 궁금해요.", "emotion": "happy"},
+    {"text": "좋아요, 앞장서요. 뒤에서 뒷모습 한 장 찍어도 되죠?", "emotion": "happy"}
+  ]},
+  {"id": "locks.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "그럼 다시 찍던 데로 갈게요. 덕분에 좋은 장면 많이 봤어요.", "emotion": "happy"},
+    {"text": "고마워요. 오늘 같이 걸은 길, 오래 기억할 것 같아요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "응, 잘 가요. 또 봐요.", "emotion": "happy"},
+    {"text": "잘 가요. 오늘 밤하늘 색이 곱네요.", "emotion": "happy", "when": {"time": ["evening", "night"]}},
+    {"text": "잘 가요. 나는 아침 빛 조금만 더 보고 갈게요.", "emotion": "neutral", "when": {"time": ["morning", "noon"]}}
+  ]},
+  {"id": "locks.accept.play.1", "topic": "accept.play", "replies": [
+    {"text": "{game}, 좋아요. 잘 못해도 웃어 줘요.", "emotion": "happy"},
+    {"text": "음, {game}이요? 해 봐요, 재밌을 것 같아요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "음, 지금은 눈이 안 떠져요… 아침에 다시 불러 줘요.", "emotion": "sad"},
+    {"text": "{name} 씨, 미안해요. 너무 졸려서 다음에 꼭 같이 가요.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "지금은 자야 해요. {until}쯤 일어나면 그때 불러 줘요.", "emotion": "sad", "when": {"until": ["set"]}}
+  ]},
+  {"id": "locks.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가는 사진기가 젖을까 봐 조금 무서워요. 다른 데 가면 안 될까요?", "emotion": "neutral"}
+  ]},
+  {"id": "locks.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은 놀 기분이 아니에요… 그냥 조용히 있고 싶어요.", "emotion": "sad"},
+    {"text": "미안해요, 오늘은 마음이 좀 가라앉아서요. 다음에 해요.", "emotion": "sad"}
+  ]},
+  {"id": "locks.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
+    {"text": "지금 촬영 중이라 자리를 못 떠요. 끝나고 같이 가요.", "emotion": "neutral"},
+    {"text": "가고 싶은데, 이 빛이 사라지기 전에 찍어야 해서요.", "emotion": "sad"},
+    {"text": "{name} 씨, 아쉬워요. 촬영 끝나면 내가 먼저 찾아갈게요.", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금은 찍는 중이에요. {until}쯤 끝나니까 그때 같이 가요.", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "찍던 건 마저 찍어야 해요. 조금 더 친해지면 잠깐 빠져나올 수도 있어요.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ], "polish": "never"},
+  {"id": "locks.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "우리 방금 만났잖아요… 조금 더 얘기하고 따라갈게요.", "emotion": "neutral"},
+    {"text": "아직은 조금 낯설어요. 조금 더 친해지면 그때 따라갈게요.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ]},
+  {"id": "locks.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}, 지금은 같이 할 사람이 모자라요. 다음에 해요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 나랑 잘 안 맞아요. 노래방이나 카트는 어때요?", "emotion": "neutral"}
+  ]},
+  {"id": "locks.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "우리 이미 같이 다니고 있잖아요. 여기서 먼저 헤어지고 다시 해요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘은 촬영 약속이 다 찼어요. 다음에 같이 가요.", "emotion": "sad"}
+  ]},
+  {"id": "locks.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 있어요? 가까이 와야 같이 가죠.", "emotion": "surprised"}
+  ]},
+  {"id": "locks.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "거기는 처음 들어요. 내가 아는 데로 가요.", "emotion": "surprised"}
+  ]},
+  {"id": "locks.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "나 계속 여기 있었어요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 다시 촬영하러 갈게요. 오늘 고마웠어요.", "emotion": "happy"},
+    {"text": "여기까지 해요. 또 봐요.", "emotion": "happy"},
+    {"text": "작업실 가서 좀 쉴게요. 오늘 즐거웠어요.", "emotion": "neutral", "when": {"doing": ["rest", "sleep"]}}
+  ]},
+  {"id": "locks.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}, 약속해요. 사진기 챙겨 갈게요.", "emotion": "happy"},
+    {"text": "좋아요, {until}에 {place}에서 봐요. 그때 빛이 예쁠 거예요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "locks.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이에요. {place} 같이 가요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "locks.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 쉬는 날이라 짧게만 얘기할게요. 같이 다니는 건 다음에요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "locks.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 나를 그렇게 불러 주는 거예요? 마음에 들어요.", "emotion": "happy"}
+  ], "polish": "never"}
+]

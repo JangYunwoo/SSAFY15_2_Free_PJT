@@ -1223,7 +1223,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     }
 
     /**
-     * 말버릇 몰아 쓰기 막기 (2단계 · 기준선 B4): 바로 앞 대답에 말끝 말버릇(냥 · 첨벙 …)을 썼으면 이번 대답의 말끝 말버릇은 뗀다.
+     * 말버릇 몰아 쓰기 막기 (2단계 · 기준선 B4): 바로 앞 대답에 말끝 말버릇(냥 · 음매 …)을 썼으면 이번 대답의 말끝 말버릇은 뗀다.
      * 말 앞 말버릇(at: start)과 말 중간 낱말은 건드리지 않는다
      */
     static Said untic(String npcCode, Said said, List<Turn> history) {
@@ -1827,6 +1827,13 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             case "wood_full_mirror" -> "원목 전신거울";
             case "glass_terrarium" -> "유리 테라리움";
             case "log_armchair" -> "통나무 암체어";
+            case "hanging_macrame_planter" -> "행잉 마크라메 화분";
+            case "wood_iron_low_table" -> "원목 철제 좌식 테이블";
+            case "rattan_basket" -> "라탄 바구니";
+            case "pressed_flower_frame" -> "압화 액자";
+            case "star_garland" -> "별 가랜드";
+            case "full_moon_lamp" -> "보름달 조명";
+            case "wood_music_stand" -> "원목 악보대";
             default -> item;
         };
     }

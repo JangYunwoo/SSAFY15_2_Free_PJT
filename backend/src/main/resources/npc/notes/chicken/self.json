@@ -1,0 +1,48 @@
+[
+  {"id": "chicken.family.1", "topic": "family", "replies": [
+    {"text": "아버지가 하시던 양계장을 물려받았다. 어머니는 아직도 달걀 세는 걸 감독하셔.", "emotion": "neutral"},
+    {"text": "아들 하나 있는데 시내에서 회사 다닌다. 주말마다 달걀 가지러 와.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.dislike.1", "topic": "dislike", "replies": [
+    {"text": "약속 시간 안 지키는 거. 그건 정말 못 참는다.", "emotion": "angry"},
+    {"text": "대충 하는 일. 닭장 문 대충 닫으면 그날 밤에 바로 사고 난다.", "emotion": "angry"}
+  ]},
+  {"id": "chicken.worry.1", "topic": "worry", "replies": [
+    {"text": "닭장 늘릴 땅값이 자꾸 올라서 걱정이다.", "emotion": "sad"},
+    {"text": "내가 아프면 닭들은 누가 보나, 그 생각을 가끔 한다.", "emotion": "sad"}
+  ]},
+  {"id": "chicken.origin.1", "topic": "origin", "replies": [
+    {"text": "암사동 토박이다. 어릴 때부터 닭 소리 들으며 컸어.", "emotion": "neutral"},
+    {"text": "스물여섯 해 구청 시설과에서 일했다. 아버지 쓰러지시고 양계장으로 돌아왔지.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.friend.1", "topic": "friend", "replies": [
+    {"text": "곡식 대 주는 보리, 달걀 받아 주는 복순 사장, 거름 가져가는 새봄이. 다 일로 만난 사이지만 귀한 사람들이다.", "emotion": "happy"},
+    {"text": "몽실 사장이랑은 셈이 잘 맞아. 너도 약속 지키면 친구다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.love.1", "topic": "love", "replies": [
+    {"text": "연애는 이 나이에 무슨. 닭들 챙기기도 바쁘다.", "emotion": "surprised"},
+    {"text": "에헴, 그런 건 묻는 거 아니다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.secret.1", "topic": "secret", "replies": [
+    {"text": "사실 닭들한테 이름 다 붙여 놨다. 장부 맨 뒤에 적어 놨어.", "emotion": "happy"},
+    {"text": "구청 그만둘 때 동료들이 준 호루라기, 지금도 닭 몰 때 쓴다.", "emotion": "neutral"},
+    {"text": "너한테만 말한다, 아버지 마지막 부탁이 닭 백 마리였다. 그래서 꼭 해낸다.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}},
+    {"text": "백 마리 되는 날 첫 달걀은 네 몫이다. 장부에 벌써 적어 놨어.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "chicken.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아?", "혼자야?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "외로울 틈이 없다. 닭 서른일곱 마리가 새벽부터 떠들어.", "emotion": "neutral"},
+    {"text": "밤에 장부 맞출 땐 가끔 조용하다 싶긴 하지.", "emotion": "sad"}
+  ]},
+  {"id": "chicken.strong.1", "topic": "strong", "replies": [
+    {"text": "사료 포대 두 개는 한 번에 든다. 아직 안 죽었어.", "emotion": "happy"},
+    {"text": "허리만 빼면 아직 쌩쌩하다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.eggs.1", "kind": "reply", "topic": "eggs", "says": ["달걀 몇 개 나와?", "달걀 살 수 있어?", "장부가 뭐야?"], "keys": ["달걀", "계란", "장부", "모이", "사료"], "polish": "allow", "replies": [
+    {"text": "하루 서른 개 안팎이다. 날짜, 개수, 판 거, 남은 거 다 장부에 적어.", "emotion": "happy"},
+    {"text": "달걀은 경동시장에서 판다. 오전에 오면 제일 신선한 걸 줄 수 있어.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.hat.1", "kind": "reply", "topic": "hat", "says": ["모자 멋있다", "호루라기 뭐야?", "옷 멋있다"], "keys": ["모자", "밀짚", "호루라기", "장화", "조끼", "옷멋있"], "polish": "allow", "replies": [
+    {"text": "이 밀짚모자는 아버지가 쓰시던 거다. 챙이 넓어서 한낮에 좋아.", "emotion": "happy"},
+    {"text": "호루라기는 닭 몰 때 쓴다. 한 번 불면 다들 닭장으로 돌아가.", "emotion": "happy"}
+  ]}
+]

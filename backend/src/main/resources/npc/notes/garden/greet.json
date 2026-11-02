@@ -1,0 +1,49 @@
+[
+  {"id": "garden.greet.1", "topic": "greet", "replies": [
+    {"text": "어서 와, 반가워!", "emotion": "happy"},
+    {"text": "안녕! 밥은 먹고 다니지?", "emotion": "happy"},
+    {"text": "왔구나. 마침 방울토마토 땄는데 하나 먹을래?", "emotion": "happy"},
+    {"text": "어머, 이른 아침부터 왔네. 나는 지금 옥상에 물 주는 중이야.", "emotion": "happy", "when": {"slot": ["rooftop"]}},
+    {"text": "안녕! 손에 흙 묻어서 악수는 나중에 하자.", "emotion": "happy", "when": {"slot": ["greenhouse", "class"]}},
+    {"text": "안녕, 저녁 바람 시원하지? 같이 좀 걸을래?", "emotion": "happy", "when": {"slot": ["lake"]}},
+    {"text": "안녕, 늦은 시간이네. 나는 수첩 정리하던 참이야.", "emotion": "neutral", "when": {"slot": ["notebook"]}},
+    {"text": "음, 누구야? 아, 안녕, 꿈인 줄 알았어.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보지? 나는 한새봄이야, 마곡 옥상에서 채소 키우는데 너는 이름이 뭐야?", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "{name}! 또 와 줬네, 얼굴 보니까 좋다.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}! 기다렸어, 요즘 잘 지냈어?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 너 오면 마음이 놓여. 오늘 새로 싹튼 거 보여 줄게!", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔어? 지난번에 말한 그 일, 어떻게 됐는지 계속 마음 쓰였어.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일 잘 보냈어? 알았으면 꽃 한 화분 챙겨 줬을 텐데.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔구나, 시험은 어땠어? 계속 신경 쓰였어.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "안녕! 면접은 잘 봤어?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아? 아프다고 해서 걱정 많이 했어.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 끝났어? 새 집 창가에 둘 화분 하나 줄게.", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식 아직도 내 일처럼 기뻐. 정말 잘됐다.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "garden.long_time.1", "topic": "long_time", "replies": [
+    {"text": "정말 오랜만이다! 그동안 아픈 데는 없었어?", "emotion": "happy"},
+    {"text": "어머, 오랜만! 그사이 옥상에 고추가 주렁주렁 열렸어.", "emotion": "surprised"},
+    {"text": "보고 싶었어. 그동안 어떻게 지냈는지 천천히 들려줘.", "emotion": "happy"}
+  ]},
+  {"id": "garden.bye.1", "topic": "bye", "replies": [
+    {"text": "벌써 가? 조심히 가, 밥 거르지 말고.", "emotion": "sad"},
+    {"text": "잘 가! 또 놀러 와, 상추 싸 줄게.", "emotion": "happy"},
+    {"text": "응, 조심히 가. 다음엔 옥상 텃밭 구경시켜 줄게.", "emotion": "happy"},
+    {"text": "잘 가… 나도 이제 자러 가야겠다.", "emotion": "neutral", "when": {"slot": ["notebook", "sleep"]}}
+  ]},
+  {"id": "garden.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자! 이불 꼭 덮고 자.", "emotion": "happy"},
+    {"text": "잘 자. 나도 새벽에 물 주려면 곧 자야 해.", "emotion": "happy"},
+    {"text": "벌써 자? 잘 자, 내일 아침엔 개운하길.", "emotion": "happy"}
+  ]},
+  {"id": "garden.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "섬에 처음 왔구나, 환영해! 서울식물원 온실은 꼭 한번 가 봐.", "emotion": "happy"},
+    {"text": "새로 왔어? 밥은 챙겨 먹고 다녀야 해, 낯선 곳에선 그게 제일 중요해.", "emotion": "happy"},
+    {"text": "어서 와. 텃밭에 관심 생기면 언제든 나 찾아와.", "emotion": "happy"}
+  ]},
+  {"id": "garden.call_me.1", "kind": "reply", "topic": "call_me", "says": ["새봄아", "새봄 언니", "새봄 누나"], "keys": ["새봄아", "새봄언니", "새봄누나", "새봄씨", "텃밭언니"], "polish": "allow", "replies": [
+    {"text": "응, 불렀어? 무슨 일이야?", "emotion": "happy"},
+    {"text": "응, 나 여기 있어. 천천히 말해.", "emotion": "happy"},
+    {"text": "음, 불렀어? 잠깐만, 눈 좀 뜨고.", "emotion": "neutral", "when": {"slot": ["sleep"]}}
+  ]}
+]

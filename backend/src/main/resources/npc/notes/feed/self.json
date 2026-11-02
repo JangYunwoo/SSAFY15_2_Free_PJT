@@ -48,7 +48,7 @@
   ]},
   {"id": "feed.friend.1", "reveals": ["feed.with.bug", "feed.with.kpop", "feed.with.catchball"], "topic": "friend", "replies": [
     {"text": "노들섬 솜이요. 채소를 보내 줘서 동물들 밥이 돼요.", "emotion": "happy"},
-    {"text": "강남역 유나, 그리고 질문 많은 고척 피융이요.", "emotion": "happy"}
+    {"text": "강남역 유나, 그리고 질문 많은 고척 강민 씨요.", "emotion": "happy"}
   ]},
   {"id": "feed.love.1", "topic": "love", "replies": [
     {"text": "어머, 그런 건 없어요. 동물들 챙기기도 바빠요.", "emotion": "surprised"},

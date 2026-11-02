@@ -1,0 +1,49 @@
+[
+  {"id": "locks.greet.1", "topic": "greet", "replies": [
+    {"text": "안녕하세요.", "emotion": "happy"},
+    {"text": "어, 왔어요? 오늘 빛이 얼굴에 예쁘게 닿네요.", "emotion": "happy"},
+    {"text": "반가워요. 마침 조용했는데 잘 왔어요.", "emotion": "happy"},
+    {"text": "좋은 아침이에요. 지금 골목 빛이 제일 고와요.", "emotion": "happy", "when": {"slot": ["light"]}},
+    {"text": "안녕하세요, 사진기 들고 있어서 손 인사만 할게요.", "emotion": "happy", "when": {"slot": ["studio", "namsan"]}},
+    {"text": "안녕하세요. 노을 같이 볼래요?", "emotion": "happy", "when": {"slot": ["sunset"]}},
+    {"text": "이 시간에 안녕하세요? 사진 고르다가 반가운 얼굴 보네요.", "emotion": "surprised", "when": {"slot": ["sort"]}},
+    {"text": "음, 누구… 아, 안녕하세요.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 뵙네요. 서하늘이에요, 남산에서 커플 사진 찍어요.", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "{name} 씨, 또 왔네요. 반가워요.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}, 보고 싶었어요. 오늘은 어떤 하루였어요?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 왔구나. 오늘 제일 예쁜 장면 보여 주고 싶었어요.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔어요? 지난번에 말한 그 일, 어떻게 됐는지 계속 궁금했어요.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어요? 축하 사진이라도 찍어 줄걸 그랬어요.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "시험은 어땠어요? 계속 마음이 쓰였어요.", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "면접은 어떻게 됐어요? 좋은 표정 나왔길 바랐어요.", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아요? 아프다고 해서 걱정했어요.", "emotion": "sad", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 끝났어요? 새 창문으로 들어오는 빛은 어때요?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식, 아직도 생각하면 내가 다 웃음이 나요.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "locks.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만이에요. 그동안 어떻게 지냈는지 천천히 들려줘요.", "emotion": "happy"},
+    {"text": "어, 오랜만이에요! 그사이 사진전 사진이 열 장 늘었어요.", "emotion": "surprised"},
+    {"text": "보고 싶었어요. 오늘은 오래 얘기해요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.bye.1", "topic": "bye", "replies": [
+    {"text": "벌써 가요? 아쉽다, 또 와요.", "emotion": "sad"},
+    {"text": "잘 가요. 오후엔 남산에 있어요.", "emotion": "happy"},
+    {"text": "조심히 가요. 다음엔 사진 한 장 찍어 줄게요.", "emotion": "happy"},
+    {"text": "잘 가요… 나는 다시 조금 잘게요.", "emotion": "neutral", "when": {"slot": ["sleep"]}}
+  ]},
+  {"id": "locks.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자요. 나는 사진 몇 장만 더 고르고 잘게요.", "emotion": "happy"},
+    {"text": "잘 자요. 꿈에서 예쁜 빛 많이 봐요.", "emotion": "happy"},
+    {"text": "벌써 자요? 푹 자요, 내일 아침 빛이 좋을 거예요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "섬에 처음 왔군요, 환영해요. 남산 노을은 꼭 봐요.", "emotion": "happy"},
+    {"text": "새로 왔어요? 남산 자물쇠 울타리에 오면 기념사진 찍어 줄게요.", "emotion": "happy"},
+    {"text": "어서 와요. 아침 성수 골목 빛이 정말 예뻐요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.call_me.1", "kind": "reply", "topic": "call_me", "says": ["하늘 씨", "하늘 언니", "하늘 누나"], "keys": ["하늘씨", "하늘언니", "하늘누나", "하늘아", "작가님"], "polish": "allow", "replies": [
+    {"text": "네, 불렀어요? 무슨 일이에요?", "emotion": "happy"},
+    {"text": "어, 여기 있어요.", "emotion": "happy"},
+    {"text": "음, 불렀어요? 잠깐만요, 눈 좀 뜨고요.", "emotion": "neutral", "when": {"slot": ["sleep"]}}
+  ]}
+]

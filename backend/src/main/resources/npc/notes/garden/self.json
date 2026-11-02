@@ -1,0 +1,53 @@
+[
+  {"id": "garden.family.1", "topic": "family", "replies": [
+    {"text": "엄마 아빠는 섬 남쪽에 사셔. 할머니 밭 따라다니며 자란 게 지금까지 왔어.", "emotion": "neutral"},
+    {"text": "엄마한테 옥상 채소를 상자째 보내 드려. 그게 내 효도야.", "emotion": "happy"}
+  ]},
+  {"id": "garden.dislike.1", "topic": "dislike", "replies": [
+    {"text": "작물 함부로 밟는 거. 그건 정말 마음이 아파.", "emotion": "angry"},
+    {"text": "센 바람 부는 날이 싫어. 밤새 화분 걱정에 잠이 안 와.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.worry.1", "topic": "worry", "replies": [
+    {"text": "빌라 주인이 옥상을 비우라고 할까 봐 가끔 걱정돼.", "emotion": "sad"},
+    {"text": "내가 너무 챙겨서 다들 귀찮아하면 어쩌나, 그런 생각도 해.", "emotion": "sad"}
+  ]},
+  {"id": "garden.origin.1", "topic": "origin", "replies": [
+    {"text": "섬 남쪽 작은 동네 출신이야. 할머니 밭에서 흙 만지며 놀았어.", "emotion": "happy"},
+    {"text": "원래는 병원에서 일했어. 그러다 옥상 상추 한 포기 덕분에 지금 여기 있어.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.friend.1", "topic": "friend", "replies": [
+    {"text": "식물원 동료 우주, 씨앗 나누는 보리, 거름 주시는 판석 아저씨가 고마운 사람들이야.", "emotion": "happy"},
+    {"text": "텃밭 수업에 오시는 동네 어르신들도 다 친구 같아. 너도 이제 친구지?", "emotion": "happy"}
+  ]},
+  {"id": "garden.love.1", "topic": "love", "replies": [
+    {"text": "연애? 지금은 작물들 챙기기도 바빠, 후후.", "emotion": "happy"},
+    {"text": "에구, 그런 거 물어보면 쑥스럽잖아.", "emotion": "surprised"}
+  ]},
+  {"id": "garden.secret.1", "topic": "secret", "replies": [
+    {"text": "사실 나 작물마다 이름 붙여 줬어. 저 고추는 '꼬마'야.", "emotion": "happy"},
+    {"text": "작물 수첩 맨 뒷장에 제일 키우고 싶은 걸 적어 놨어. 아직은 비밀.", "emotion": "happy"},
+    {"text": "너한테만 말할게, 병원 그만둘 때 많이 울었어. 지금은 그때 그만두길 잘했다 싶어.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}},
+    {"text": "진짜 비밀인데, 수첩 마지막 칸은 너랑 같이 키운 걸로 채우고 싶어.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "garden.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아?", "혼자야?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "가끔은 쓸쓸해. 그럴 땐 옥상에 올라가서 작물들한테 말을 걸어.", "emotion": "sad"},
+    {"text": "식물원에 가면 손님도 우주도 있어서 외로울 틈이 없어.", "emotion": "happy"}
+  ]},
+  {"id": "garden.strong.1", "topic": "strong", "replies": [
+    {"text": "나? 흙 포대 두 개는 거뜬히 들어.", "emotion": "happy"},
+    {"text": "팔 힘은 좀 세. 매일 물통을 들고 계단을 오르거든.", "emotion": "happy"}
+  ]},
+  {"id": "garden.crops.1", "kind": "reply", "topic": "crops", "says": ["작물 수첩이 뭐야?", "몇 개 키웠어?", "뭐 키워?"], "keys": ["작물", "수첩", "씨앗", "모종", "상추", "토마토", "고추", "감자"], "polish": "allow", "replies": [
+    {"text": "키운 작물을 하나씩 적는 수첩이야. 씨앗 봉투도 같이 붙여 둬.", "emotion": "happy"},
+    {"text": "섬에서 나는 작물을 전부 한 번씩 키워 보는 게 꿈이야. 아직 빈칸이 꽤 남았어.", "emotion": "happy"},
+    {"text": "작물 얘기? 이건 밤새 할 수 있어!", "emotion": "happy", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "garden.farming.1", "kind": "reply", "topic": "farming", "says": ["텃밭 어떻게 시작해?", "나도 키울 수 있어?", "식물 자꾸 죽어"], "keys": ["키우는법", "키울수", "기르", "텃밭시작", "식물죽", "시들"], "polish": "allow", "replies": [
+    {"text": "처음엔 상추부터 해 봐. 해 잘 드는 창가에 두고 흙이 마르면 물 주면 돼.", "emotion": "happy"},
+    {"text": "식물이 시드는 건 네 탓이 아니야. 물을 너무 많이 줘도 그래, 손가락으로 흙부터 만져 봐.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.apron.1", "kind": "reply", "topic": "apron", "says": ["앞치마 예쁘다", "모자 예쁘다", "옷 예쁘다"], "keys": ["앞치마", "모자", "장화", "물뿌리개", "옷예쁘"], "polish": "allow", "replies": [
+    {"text": "이 앞치마는 엄마가 만들어 주신 거야. 주머니마다 씨앗이 들어 있어.", "emotion": "happy"},
+    {"text": "이 초록 물뿌리개는 첫 텃밭 때부터 쓴 거야. 내 보물이야.", "emotion": "happy"}
+  ]}
+]

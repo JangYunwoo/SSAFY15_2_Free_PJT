@@ -84,7 +84,8 @@ class NpcRefusalsTest {
             FakeMemory memory = new FakeMemory();
             memory.now = island(sleep.fromMinute() + 30);
             NpcChatService s = service(seated(3, 3), true, 1000, new FakeStage(), memory);
-            Instant wake = island(sleep.toMinute());
+            // 자정을 넘는 잠 칸 (고판석 21:00~02:00 · 한새봄 22:00~03:00) 은 다음 날 그 시각에 일어난다
+            Instant wake = island(sleep.toMinute() + (sleep.toMinute() <= sleep.fromMinute() ? 24 * 60 : 0));
             ButtonState follow = buttons(s.status(ME, code)).get("follow");
             assertThat(follow.state()).as(code).isEqualTo(NpcChatService.SOON);
             // 철이는 일어나도 일하는 날 · 쉬는 날 시간 밖이라 버튼은 쉬는 날 오후 2시부터

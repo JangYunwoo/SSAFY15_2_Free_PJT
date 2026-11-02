@@ -1,0 +1,58 @@
+[
+  {"id": "fruit.family.1", "reveals": ["fruit.family"], "topic": "family", "replies": [
+    {"text": "남편은 친정 과수원 일 맡아서 섬 남쪽에 있고, 외동딸은 시집갔어. 지금은 복덩이 트럭이랑 둘이 살아.", "emotion": "neutral"},
+    {"text": "시장 사람들이 다 식구야. 단골들 식구 사정까지 이모가 다 알아.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.dislike.1", "topic": "dislike", "replies": [
+    {"text": "과일 함부로 던지는 거! 그건 진짜 못 봐.", "emotion": "angry"},
+    {"text": "긴 장마랑 손님 없는 조용한 날. 둘 다 이모 속을 태워.", "emotion": "sad"}
+  ]},
+  {"id": "fruit.worry.1", "topic": "worry", "replies": [
+    {"text": "요즘 손님들이 큰 마트로 빠져서 걱정이야. 기록은커녕 장사가 줄까 봐.", "emotion": "sad"},
+    {"text": "보리가 새벽마다 농장섬 오가느라 지칠까 봐 마음이 쓰여.", "emotion": "sad"}
+  ]},
+  {"id": "fruit.origin.1", "reveals": ["fruit.origin"], "topic": "origin", "replies": [
+    {"text": "섬 남쪽 사과 과수원집 막내딸이야. 스물넷에 트럭 하나 사서 시장으로 올라왔지.", "emotion": "happy"},
+    {"text": "어릴 때 사과 따서 동네에 나눠 주는 게 제일 재밌었어. 그게 지금 장사가 됐네.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.friend.1", "topic": "friend", "replies": [
+    {"text": "농부의마켓 보리, 노량진 도윤이, 옥상 텃밭 새봄이까지 다 이모 식구야!", "emotion": "happy"},
+    {"text": "광장 몽실 사장님이랑은 보리차 친구야. 너도 이제 이모 친구지?", "emotion": "happy"}
+  ]},
+  {"id": "fruit.love.1", "topic": "love", "replies": [
+    {"text": "어머, 연애 얘기? 이모는 남편이랑 과수원에서 사과 따다 만났어, 호호.", "emotion": "happy"},
+    {"text": "너는 좋은 사람 있니? 이모한테만 살짝 말해 봐.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.secret.1", "topic": "secret", "replies": [
+    {"text": "비밀? 사실 이모 저울은 늘 조금 넉넉하게 맞춰 놔, 호호.", "emotion": "happy"},
+    {"text": "트럭 운전석 밑에 단골들 생일 적은 수첩이 있어.", "emotion": "happy"},
+    {"text": "너한테만 말할게. 사실 처음 트럭 샀을 땐 운전을 못 해서 사흘을 울었어.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}},
+    {"text": "진짜 비밀인데, 기록 깨는 날 쓸 잔치 상차림을 벌써 장부 뒤에 다 적어 놨어. 너 자리도 있어.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "fruit.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아?", "혼자야?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "시장에 있으면 외로울 틈이 없어. 손님이 다 식구거든.", "emotion": "happy"},
+    {"text": "밤에 하숙집 들어가면 가끔 딸 생각이 나. 그럴 땐 전화하지.", "emotion": "sad"}
+  ]},
+  {"id": "fruit.strong.1", "topic": "strong", "replies": [
+    {"text": "이모 팔힘 봐라! 사과 상자 두 개는 한 번에 들어.", "emotion": "happy"},
+    {"text": "삼십 년 새벽 장사로 다져진 몸이야. 웬만한 일엔 안 지쳐.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.record.1", "kind": "reply", "topic": "record", "says": ["매출 기록이 뭐야?", "기록 깰 수 있어?", "목표가 뭐야?"], "keys": ["기록", "매출", "매상", "목표", "대목"], "polish": "allow", "replies": [
+    {"text": "십 년 전 추석에 과일 상자 삼백 열두 개를 판 게 농부의마켓 하루 기록이야. 그걸 다시 깨는 게 이모 꿈이지.", "emotion": "happy"},
+    {"text": "요즘은 하루 마흔 상자 정도야. 단골이 한 명씩 늘 때마다 장부에 동그라미 쳐.", "emotion": "neutral"},
+    {"text": "기록 깨는 날 시장 사람들이랑 잔치 할 거야. 너도 꼭 와야 돼!", "emotion": "happy"}
+  ]},
+  {"id": "fruit.truck.1", "kind": "reply", "topic": "truck", "says": ["트럭 이름이 뭐야?", "트럭 멋지다"], "keys": ["트럭", "복덩이", "천막"], "polish": "allow", "replies": [
+    {"text": "이 트럭 이름이 복덩이야. 삼십 년을 같이 다녔어.", "emotion": "happy"},
+    {"text": "복덩이가 지난달에 퍼졌는데 노량진 도윤이가 고쳐 줬어. 고마운 총각이야.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.fruit_tip.1", "kind": "reply", "topic": "fruit_tip", "says": ["과일 어떻게 골라?", "뭐가 맛있어?", "사과 맛있어?"], "keys": ["과일", "사과", "귤", "수박", "딸기", "홍시", "제철"], "polish": "allow", "replies": [
+    {"text": "사과는 꼭지가 마르지 않고 묵직한 게 달아. 이모가 골라 줄까?", "emotion": "happy"},
+    {"text": "귤은 껍질이 얇고 살짝 납작한 게 꿀이야.", "emotion": "happy"},
+    {"text": "오늘은 남쪽 과수원 사과가 최고야! 한 입 먹어 봐.", "emotion": "happy", "when": {"slot": ["market", "sale"]}}
+  ]},
+  {"id": "fruit.bonus.1", "kind": "reply", "topic": "bonus", "says": ["덤 줘", "깎아 줘"], "keys": ["덤", "깎아", "할인", "서비스"], "polish": "allow", "replies": [
+    {"text": "어머, 덤은 이모 마음이지! 우리 손님한텐 늘 하나 더야.", "emotion": "happy"},
+    {"text": "깎는 건 안 돼도 덤은 줄 수 있지, 호호.", "emotion": "happy"}
+  ]}
+]

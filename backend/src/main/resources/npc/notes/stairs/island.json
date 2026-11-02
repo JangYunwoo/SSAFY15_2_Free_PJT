@@ -12,8 +12,8 @@
     {"text": "기장님은 뭐든 미리 계산해 둬요. 제 훈련 계획도 한번 봐 달라고 할 거예요.", "emotion": "happy"}
   ]},
   {"id": "stairs.about_fish.1", "kind": "reply", "topic": "about_fish", "polish": "allow", "replies": [
-    {"text": "노량진 첨벙 아저씨요? 달리다 들러서 기록 자랑하면 '쉿' 하고 찌만 봐요, 하하.", "emotion": "happy"},
-    {"text": "첨벙 아저씨는 말이 적은데, 무릎 아끼라는 말은 꼭 해 줘요.", "emotion": "neutral"}
+    {"text": "노량진 도윤 형이요? 달리다 들러서 기록 자랑하면 '쉿' 하고 찌만 봐요, 하하.", "emotion": "happy"},
+    {"text": "도윤 형은 말이 적은데, 무릎 아끼라는 말은 꼭 해 줘요.", "emotion": "neutral"}
   ]},
   {"id": "stairs.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [
     {"text": "광장 지킴이요? 이름은 들어 봤어요, 아침마다 광장을 돈다던데 대단해요.", "emotion": "neutral"}
@@ -56,7 +56,7 @@
     {"text": "열차 타고 섬 한 바퀴 몇 분 걸리나 재 봤어요. 기록은 수첩에 있어요.", "emotion": "neutral"}
   ]},
   {"id": "stairs.duckboat.1", "topic": "duckboat", "replies": [
-    {"text": "오리배는 다리 운동은 되겠네요! 첨벙 아저씨가 옛날에 챔피언이었대요.", "emotion": "happy"},
+    {"text": "오리배는 다리 운동은 되겠네요! 도윤 형은 오리배 위에서 낚시 영상도 찍었대요.", "emotion": "happy"},
     {"text": "오리배 경주 있으면 나갈래요. 기록 남는 건 다 좋아요, 한 칸 더!", "emotion": "happy"}
   ]},
   {"id": "stairs.animal.1", "topic": "animal", "replies": [
