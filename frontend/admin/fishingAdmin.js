@@ -32,6 +32,25 @@ export function fishingAdminApi(call, newKey) {
     unlockAll: (playerId, reason) => call('POST', `/admin/fishing/players/${encodeURIComponent(playerId)}/collection/unlock-all`, { reason }, newKey()),
     // 플레이어 찾기 (닉네임 · id) — 플레이어 탭과 같은 /admin/players
     findPlayers: (q) => call('GET', `/admin/players?${new URLSearchParams({ q: q.trim() })}`).then((r) => r.players || []),
+    // 계정 도감 보기 (읽기 전용 · 감사 기록 없음) — 플레이어 도감과 같은 모양 + speciesName · player
+    viewCollection: (playerId) => call('GET', `/admin/fishing/players/${encodeURIComponent(playerId)}/collection`),
     resetCollection: (playerId, reason) => call('DELETE', `/admin/fishing/players/${encodeURIComponent(playerId)}/collection?reason=${encodeURIComponent(reason)}`, null, newKey()),
   };
+}
+
+/** 계정 도감 보기 표 줄: 순위순, 안 잡은 어종도 이름(speciesName) 표시 */
+export function dexRows(view) {
+  return [...(view?.species || [])].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)).map((s) => ({
+    code: s.code,
+    rank: s.rank,
+    grade: s.grade,
+    name: s.name || s.speciesName || s.code,
+    obtained: !!s.obtained,
+    count: s.obtained ? s.count ?? 0 : 0,
+    bestCm: s.obtained ? s.bestCm ?? null : null,
+    bestSizeClass: s.obtained ? s.bestSizeClass ?? null : null,
+    firstCaughtAt: s.obtained ? s.firstCaughtAt ?? null : null,
+    zones: s.zones || [],
+    species: s,
+  }));
 }
