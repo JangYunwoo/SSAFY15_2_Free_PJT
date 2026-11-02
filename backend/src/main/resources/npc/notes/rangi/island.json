@@ -57,8 +57,8 @@
   {"id": "rangi.about_guide.1", "reveals": ["rangi.with.guide"], "kind": "reply", "topic": "about_guide", "says": ["별이 알아?"], "keys": ["별이"], "replies": [
     {"text": "별이는 동생 같아. 섬 동네를 다 걸어 보겠다고 늘 수첩 들고 다녀.", "emotion": "happy"}
   ], "polish": "allow"},
-  {"id": "rangi.about_fish.1", "reveals": ["rangi.with.fish"], "kind": "reply", "topic": "about_fish", "says": ["첨벙 아저씨 알아?"], "keys": ["첨벙"], "replies": [
-    {"text": "첨벙 아저씨는 만날 물 얘기로 나를 놀려. 내가 물 무서워하는 걸 알거든.", "emotion": "neutral"}
+  {"id": "rangi.about_fish.1", "reveals": ["rangi.with.fish"], "kind": "reply", "topic": "about_fish", "says": ["도윤 형 알아?"], "keys": ["도윤", "마도윤", "낚시"], "replies": [
+    {"text": "도윤 형은 내가 물 무서워하는 걸 알아. 그래서 계단 위에서 낚싯대 잡는 법만 알려 줬어.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "rangi.about_karaoke.1", "reveals": ["rangi.with.karaoke"], "kind": "reply", "topic": "about_karaoke", "says": ["레미 알아?"], "keys": ["레미"], "replies": [
     {"text": "레미 노래는 내가 처음 들은 관객이야. 언젠가 광장에서 공연했으면 좋겠어.", "emotion": "happy"}

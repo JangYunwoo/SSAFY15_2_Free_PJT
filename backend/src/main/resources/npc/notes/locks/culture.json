@@ -1,0 +1,46 @@
+[
+  {"id": "locks.music.1", "topic": "music", "replies": [
+    {"text": "잔잔한 기타 음악 좋아해요. 사진 고를 때 틀어 놔요.", "emotion": "happy"},
+    {"text": "비 오는 날엔 피아노 곡이요. 소리가 빗방울이랑 닮았어요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.sing.1", "topic": "sing", "replies": [
+    {"text": "노래는 쑥스러워요… 노래방 가면 탬버린 맡을게요.", "emotion": "happy"},
+    {"text": "음, 흥얼거리는 정도는 해요. 아무도 없을 때만요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.food.1", "topic": "food", "replies": [
+    {"text": "따뜻한 우유 넣은 커피요. 촬영 끝나고 한 잔이면 행복해요.", "emotion": "happy"},
+    {"text": "남산 내려오는 길 돈가스집을 좋아해요. 색이 노릇해서 예뻐요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.movie.1", "topic": "movie", "replies": [
+    {"text": "색감 고운 영화 좋아해요. 장면 하나하나가 사진 같은 거요.", "emotion": "happy"},
+    {"text": "조용한 사랑 영화를 자주 봐요. 큰 사건 없이 흘러가는 거요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 사진 고르면서 틀어 놔요. 예쁜 장면 나오면 멈춰서 봐요.", "emotion": "neutral"},
+    {"text": "요즘 뭐 재밌어요? 추천해 주면 볼게요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.sport.1", "topic": "sport", "replies": [
+    {"text": "운동은 남산 오르기요. 매일 오르니까 다리가 튼튼해졌어요.", "emotion": "happy"},
+    {"text": "몸 움직이는 건 산책이 제일 좋아요. 천천히요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.book.1", "topic": "book", "replies": [
+    {"text": "사진집을 자주 봐요. 글보다 그림이 먼저 마음에 들어와요.", "emotion": "happy"},
+    {"text": "짧은 시집도 좋아해요. 한 줄이 사진 한 장 같거든요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.season.1", "topic": "season", "replies": [
+    {"text": "봄이요. 남산 벚꽃 아래서 찍는 커플 사진이 제일 예뻐요.", "emotion": "happy"},
+    {"text": "가을 빛도 좋아해요. 오후 햇빛이 금색이 되거든요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.joke.1", "topic": "joke", "replies": [
+    {"text": "사진기가 제일 좋아하는 말이 뭔지 알아요? 김치요.", "emotion": "happy"},
+    {"text": "음, 자물쇠가 왜 인기가 많게요? 다들 마음을 걸고 가니까요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.game_play.1", "topic": "game_play", "replies": [
+    {"text": "놀이 좋아요. 카트랑 노래방은 언제든 같이 해요.", "emotion": "happy"},
+    {"text": "자물쇠 찾기는 내가 지키는 놀이예요. 눈썰미 좋은 사람이 이겨요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.gift.1", "topic": "gift", "replies": [
+    {"text": "선물이요? 마음만으로도 너무 고마워요.", "emotion": "happy"},
+    {"text": "괜찮아요. 웃는 얼굴 한 장 찍게 해 주면 그게 선물이에요.", "emotion": "happy"}
+  ]}
+]

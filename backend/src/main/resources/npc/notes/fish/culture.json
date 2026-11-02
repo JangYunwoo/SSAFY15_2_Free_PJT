@@ -1,45 +1,46 @@
 [
   {"id": "fish.music.1", "topic": "music", "replies": [
-    {"text": "라디오 옛날 노래. 오두막에서 틀어 놔.", "emotion": "neutral"},
-    {"text": "강물 소리가 제일 좋아첨벙.", "emotion": "happy"}
+    {"text": "음악은 물소리가 제일 좋아. 편집할 땐 잔잔한 거 깔고.", "emotion": "neutral"},
+    {"text": "라디오 틀어 놓고 릴 손보는 게 좋아. 노래 제목은 잘 몰라.", "emotion": "neutral"}
   ]},
   {"id": "fish.sing.1", "topic": "sing", "replies": [
-    {"text": "노래는 안 해. 물고기 놀라.", "emotion": "neutral"},
-    {"text": "…흥얼거리는 정도는 해. 혼자 있을 때만첨벙.", "emotion": "neutral"}
+    {"text": "노래는 못 해. 대신 매듭 묶는 거 보여 줄게.", "emotion": "neutral"},
+    {"text": "물고기 도망가. 노래는 노래방에서 해.", "emotion": "neutral"}
   ]},
   {"id": "fish.food.1", "topic": "food", "replies": [
-    {"text": "시장 국수. 그리고 직접 구운 생선.", "emotion": "happy"},
-    {"text": "삶은 감자. 낚시할 때 들고 다니기 좋아.", "emotion": "neutral"}
+    {"text": "수산시장 앞 잔치국수. 새벽 낚시 끝나고 먹으면 끝내줘.", "emotion": "happy"},
+    {"text": "복순 이모가 싸 준 귤. 낚시 가방에 늘 몇 개 있어.", "emotion": "happy"}
   ]},
   {"id": "fish.movie.1", "topic": "movie", "replies": [
-    {"text": "잘 안 봐. 강 보는 게 더 재밌어.", "emotion": "neutral"},
-    {"text": "바다 낚시 나오는 거면 봐첨벙.", "emotion": "neutral"}
+    {"text": "바다 나오는 영화. 줄 감는 장면 나오면 손이 근질거려.", "emotion": "neutral"},
+    {"text": "영화는 잘 안 봐. 그 시간에 내 영상 편집하지.", "emotion": "neutral"}
   ]},
   {"id": "fish.drama.1", "topic": "drama", "replies": [
-    {"text": "드라마는 몰라. 라디오 사연은 들어.", "emotion": "neutral"}
+    {"text": "드라마는 안 봐. 기다리는 건 찌 하나로 충분해.", "emotion": "neutral"},
+    {"text": "아빠가 경매 끝나고 틀어 놓는 건 가끔 같이 봐.", "emotion": "neutral"}
   ]},
   {"id": "fish.sport.1", "topic": "sport", "replies": [
-    {"text": "오리배 경주. 옛날 얘기지만.", "emotion": "happy"},
-    {"text": "낚시도 운동이야. 팔심 써첨벙.", "emotion": "neutral"}
+    {"text": "낚시도 운동이야. 하루 종일 서서 던지면 어깨 다 나가.", "emotion": "neutral"},
+    {"text": "강민이 던지는 거 보면 투구랑 캐스팅이 비슷해. 손목이 다야.", "emotion": "neutral"}
   ]},
   {"id": "fish.book.1", "topic": "book", "replies": [
-    {"text": "물때표. 그거면 돼.", "emotion": "neutral"},
-    {"text": "매듭 책 하나 있어. 다 외웠어.", "emotion": "neutral"}
+    {"text": "물고기 도감은 봐. 메기 쪽은 거의 외웠고.", "emotion": "neutral"},
+    {"text": "글 많은 건 졸려. 릴 설명서는 끝까지 읽어.", "emotion": "neutral"}
   ]},
   {"id": "fish.season.1", "topic": "season", "replies": [
-    {"text": "가을. 물고기 살이 올라.", "emotion": "happy"},
-    {"text": "장마는 싫어. 무릎이 먼저 알아첨벙.", "emotion": "sad"}
+    {"text": "늦봄. 물이 따뜻해지면 큰 놈들이 움직여.", "emotion": "happy"},
+    {"text": "장마 끝난 여름 새벽. 흙탕물 가라앉을 때 메기가 올라와.", "emotion": "neutral"}
   ]},
   {"id": "fish.joke.1", "topic": "joke", "replies": [
-    {"text": "물고기가 왜 안 웃는지 알아? 입에 바늘 걸릴까 봐.", "emotion": "happy"},
-    {"text": "…농담은 김싸피한테 해. 물 얘기면 잘 웃어첨벙.", "emotion": "neutral"}
+    {"text": "물고기가 제일 싫어하는 말이 뭔지 알아? 낚였다.", "emotion": "happy"},
+    {"text": "흠, 농담은 잘 못 해. 입질만큼 타이밍이 어렵거든.", "emotion": "neutral"}
   ]},
   {"id": "fish.game_play.1", "topic": "game_play", "replies": [
-    {"text": "낚시면 해. 다른 건 몰라.", "emotion": "neutral"},
-    {"text": "시끄러운 놀이는 싫어. 낚시 겨루기면 붙어 줄게.", "emotion": "happy"}
+    {"text": "낚시 놀이 해 봐. 입구에서 줄 묶는 법은 내가 알려 줄게.", "emotion": "happy"},
+    {"text": "카트도 좋아해. 코너에서 손이 먼저 반응하는 게 재밌어.", "emotion": "happy"}
   ]},
   {"id": "fish.gift.1", "topic": "gift", "replies": [
-    {"text": "괜찮아. 마음만.", "emotion": "neutral"},
-    {"text": "굳이라면… 튼튼한 낚싯줄 한 타래첨벙.", "emotion": "happy"}
+    {"text": "괜찮아. 마음이면 돼.", "emotion": "neutral"},
+    {"text": "선물은 됐고, 다음에 새벽 낚시나 같이 와.", "emotion": "happy"}
   ]}
 ]

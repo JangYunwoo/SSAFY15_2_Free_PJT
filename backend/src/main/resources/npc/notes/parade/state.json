@@ -1,0 +1,29 @@
+[
+  {"id": "parade.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "여기? {about}이야, 같이 있자!", "emotion": "happy"},
+    {"text": "지금은 {about}이야. 마침 잘 왔다!", "emotion": "happy"},
+    {"text": "축제가 있는 곳이면 어디든 내 무대야!", "emotion": "happy"},
+    {"text": "강남 연습생 숙소 앞이야. 거울 큰 거 보여?", "emotion": "neutral", "when": {"slot": ["sleep", "morning"]}},
+    {"text": "이태원 퍼레이드 연습장이야! 북소리 들리지?", "emotion": "happy", "when": {"slot": ["parade"]}},
+    {"text": "밤 골목이야! 음악 소리 따라오면 돼.", "emotion": "happy", "when": {"slot": ["night"]}}
+  ]},
+  {"id": "parade.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "우리 오늘 처음 봤지? 근데 벌써 분위기 마음에 들어!", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "몇 번 봤잖아! 이제 얼굴 보면 반가운 사이야.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}, 우리 친구잖아! 춤출 때 네 생각 나.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "{name}은 대축제 맨 앞줄 자리 줄 사이야. 그 정도로 소중해!", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "어떤 사이냐고? 이렇게 얘기하면 벌써 좋은 사이지!", "emotion": "happy"}
+  ]},
+  {"id": "parade.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "오늘은 부탁할 거 없어! 생기면 제일 먼저 말할게.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}, 그거 부탁했었지! 천천히 해 줘도 돼.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "꺄, 벌써 해 줬어? 어떻게 됐는지 얘기해 줘!", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "오늘 부탁은 벌써 다 들어줬잖아. 진짜 고마워!", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁? 음, 지금은 딱히 없어, 생기면 꼭 말할게!", "emotion": "neutral"}
+  ]},
+  {"id": "parade.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "우리 전에 얘기한 건 기억나! 근데 자세한 건 흐릿해, 다시 알려 줄래?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "미안, 춤추느라 머리가 뒤죽박죽이야. 다시 말해 주면 꼭 외울게!", "emotion": "sad"},
+    {"text": "음, 잘 모르겠어. 다시 알려 주면 연습 일지 구석에 적어 둘게.", "emotion": "neutral"}
+  ]}
+]

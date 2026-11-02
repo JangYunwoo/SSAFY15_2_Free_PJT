@@ -1,0 +1,39 @@
+[
+  {"id": "locks.famous.1", "topic": "famous", "replies": [
+    {"text": "남산 사랑의 자물쇠 울타리요. 해 질 무렵에 가면 자물쇠가 금색으로 빛나요.", "emotion": "happy"},
+    {"text": "성수 아침 골목이랑 서울숲 노을, 둘 다 꼭 봐요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.bell.1", "topic": "bell", "replies": [
+    {"text": "냥은 촬영으로 조금씩 벌어요. 많진 않아도 좋아하는 일이라 괜찮아요.", "emotion": "neutral"},
+    {"text": "냥이 필요하면 시청에 가 봐요. 일거리를 알려 줄 거예요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.train.1", "topic": "train", "replies": [
+    {"text": "순환열차 창가 자리를 좋아해요. 지나가는 동네 빛이 다 달라요.", "emotion": "happy"},
+    {"text": "열차에서 졸다가 남산을 지나친 적도 있어요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배 위 커플 사진, 언젠가 꼭 찍어 보고 싶어요.", "emotion": "happy"},
+    {"text": "노을 질 때 오리배는 그림 같을 거예요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.lights.1", "topic": "lights", "replies": [
+    {"text": "남산타워 불빛이 켜지는 순간이 제일 좋아요. 그때 셔터를 눌러요.", "emotion": "happy"},
+    {"text": "야경 얘기요? 지금 같이 보러 가요.", "emotion": "surprised", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "locks.animal.1", "topic": "animal", "replies": [
+    {"text": "성수 카페 앞 고양이를 자주 찍어요. 모델료는 간식이에요.", "emotion": "happy"},
+    {"text": "남산 까치도 예뻐요. 자물쇠 위에 앉아 있을 때가 있어요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.photo.1", "topic": "photo", "replies": [
+    {"text": "사진 찍어 줄까요? 그 표정 그대로 있어요.", "emotion": "happy"},
+    {"text": "찍히는 건 좀 쑥스러워요… 찍는 쪽이 편해요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.lovelock.1", "kind": "reply", "topic": "lovelock", "says": ["자물쇠 찾기 어떻게 해?", "사랑의 자물쇠가 뭐야?", "남산 자물쇠"], "keys": ["자물쇠", "사랑의자물쇠", "울타리", "남산타워", "남산"], "polish": "allow", "replies": [
+    {"text": "카드랑 똑같은 자물쇠를 찾는 거예요. 색이랑 모양, 고리까지 다 같아야 해요.", "emotion": "happy"},
+    {"text": "자물쇠 하나하나에 사연이 있어요. 나는 그 사연 앞에서 사진을 찍어요.", "emotion": "happy"},
+    {"text": "남산은 오후에 와요. 빛이 따뜻해서 사진이 제일 예쁘게 나와요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.seongsu.1", "kind": "reply", "topic": "seongsu", "says": ["성수 어때?", "작업실 어디야?"], "keys": ["성수", "카페거리", "작업실", "서울숲"], "polish": "allow", "replies": [
+    {"text": "성수 카페거리 뒤에 작은 작업실이 있어요. 아침 빛이 창으로 쏟아져요.", "emotion": "happy"},
+    {"text": "서울숲 노을은 남산이랑 또 달라요. 초록 위로 주황이 번져요.", "emotion": "happy"}
+  ]}
+]

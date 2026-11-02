@@ -20,11 +20,11 @@ import com.ssafy.seoulisland.game.xp.GameMastery;
  */
 class NpcCareerTest {
 
-    static final List<String> CREW = List.of("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk");
+    static final List<String> CREW = NpcSixOnlyLlmTest.SIX;
     static final long START = NpcCareer.DATA.startDay();
 
     @Test
-    @DisplayName("6인방만 경력이 있고, 미션은 GameCatalog 놀이 · 같은 (주민, 날짜) 는 늘 같은 결과")
+    @DisplayName("AI 주민 16명만 경력이 있고, 미션은 GameCatalog 놀이 · 같은 (주민, 날짜) 는 늘 같은 결과")
     void deterministic() {
         assertThat(NpcCareer.DATA.people().keySet()).containsExactlyInAnyOrderElementsOf(CREW);
         assertThat(NpcCareer.has("rangi")).isFalse();

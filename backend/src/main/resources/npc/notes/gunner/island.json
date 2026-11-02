@@ -1,0 +1,39 @@
+[
+  {"id": "gunner.famous.1", "topic": "famous", "replies": [
+    {"text": "홍대 놀이터 배틀 입구! 밤에 가면 고수들 다 모여 있어.", "emotion": "happy"},
+    {"text": "강남역 사거리 밤 불빛도 꼭 봐. 걷기만 해도 텐션 올라.", "emotion": "happy"}
+  ]},
+  {"id": "gunner.bell.1", "topic": "bell", "replies": [
+    {"text": "냥은 시즌 상금이랑 연습 상대 해 주고 조금씩 벌어. 많진 않아도 재밌어!", "emotion": "neutral"},
+    {"text": "냥 필요하면 시청 가 봐. 일거리 알려 줄 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "gunner.train.1", "topic": "train", "replies": [
+    {"text": "순환열차? 빨리 가는 건 좋은데 가만히 앉아 있는 건 좀 답답해.", "emotion": "neutral"},
+    {"text": "열차 타면 창밖 보면서 숨을 자리 찾는 버릇이 있어, 크크.", "emotion": "happy"}
+  ]},
+  {"id": "gunner.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배? 누가 빨리 가나 내기하면 재밌겠다!", "emotion": "happy"},
+    {"text": "페달 밟는 거면 다리 운동이지. 같이 타 볼래?", "emotion": "happy"}
+  ]},
+  {"id": "gunner.lights.1", "topic": "lights", "replies": [
+    {"text": "밤 강남역 불빛 최고야! 랭크전 전에 한 바퀴 돌면 집중이 잘 돼.", "emotion": "happy"},
+    {"text": "야경 얘기? 오늘 밤 같이 보러 가자!", "emotion": "surprised", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "gunner.animal.1", "topic": "animal", "replies": [
+    {"text": "골목 고양이들이 나보다 반응이 빨라. 진짜 스승님이야.", "emotion": "happy"},
+    {"text": "강아지 좋아! 공 던지면 바로 뛰는 거 완전 내 스타일.", "emotion": "happy"}
+  ]},
+  {"id": "gunner.photo.1", "topic": "photo", "replies": [
+    {"text": "사진? 좋지, 이긴 자세로 찍어 줘!", "emotion": "happy"},
+    {"text": "찍어 줄래? 이 주황 열쇠고리 잘 보이게!", "emotion": "happy"}
+  ]},
+  {"id": "gunner.battle.1", "kind": "reply", "topic": "battle", "says": ["배틀 어떻게 해?", "그림 총 배틀 잘해?", "배틀 알려 줘"], "keys": ["배틀", "그림총", "서바이벌", "배틀로얄", "총싸움"], "polish": "allow", "replies": [
+    {"text": "배틀은 먼저 숨고, 먼저 보고, 먼저 맞히는 거야! 내가 기초 알려 줄게.", "emotion": "happy"},
+    {"text": "그림 총은 아무도 안 다쳐, 물감만 묻지. 그래서 마음껏 붙을 수 있어!", "emotion": "happy"},
+    {"text": "벽에 붙어서 움직이면 반은 이긴 거야. 오늘 한판 같이 해 볼래?", "emotion": "happy"}
+  ]},
+  {"id": "gunner.gangnam.1", "kind": "reply", "topic": "gangnam", "says": ["강남 어때?", "강남 자주 가?"], "keys": ["강남", "강남역", "코엑스", "사거리"], "polish": "allow", "replies": [
+    {"text": "강남은 밤에 걸어야 해! 불빛 사이를 걸으면 머리가 맑아져.", "emotion": "happy"},
+    {"text": "나 강남 오피스텔 살아. 아침엔 헬스장, 밤엔 사거리 산책이야.", "emotion": "happy"}
+  ]}
+]

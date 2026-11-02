@@ -43,7 +43,8 @@ interface NpcBondStore {
     String LIKED = "liked", STREAK = "streak", RECALL = "recall";
 
     /** 10단계 규칙을 쓰는 6인방 */
-    java.util.Set<String> SIX = java.util.Set.of("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk");
+    /** AI 주민 (예전 6인방 → 설계 ai-npc-world S4 의 16명): people 파일의 {@code "llm": true} 로 정해진다 */
+    java.util.Set<String> SIX = NpcPeople.llmCodes();
 
     /**
      * 점수 규칙 하나. floors: 단계 바닥 · stageAt: 단계 → 바깥에 보이는 4단계 번호 · fadeFloor: 오래 안 와도 이 단계 아래로는 안 내림

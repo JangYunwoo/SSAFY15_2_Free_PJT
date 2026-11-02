@@ -1,0 +1,79 @@
+[
+  {"id": "fruit.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "지금은 {about}이야, 얘. 이리 와서 같이 있자!", "emotion": "happy"},
+    {"text": "장사하지 뭐! 너 오니까 이모 기운이 더 난다.", "emotion": "happy"},
+    {"text": "으음, 이모 자는 중이었어. 새벽 세 시에 일어나야 하거든.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "새벽 체조하고 트럭에 과일 싣는 중이야. 오늘은 귤이 좋아!", "emotion": "happy", "when": {"slot": ["dawn"]}},
+    {"text": "과일 싣는데 허리가 영 안 펴지네. 그냥 천천히 하는 중이야.", "emotion": "sad", "when": {"slot": ["dawn"], "mood": ["down"]}},
+    {"text": "경동시장 입구에서 손님 받는 중이야! 사과 하나 맛볼래?", "emotion": "happy", "when": {"slot": ["market", "sale"]}},
+    {"text": "트럭은 열었는데 손님이 통 없네… 과일만 닦고 있어.", "emotion": "sad", "when": {"slot": ["market", "sale"], "mood": ["down"]}},
+    {"text": "시장 사람들 점심 챙기는 중이야. 너도 한 숟가락 뜨고 가!", "emotion": "happy", "when": {"slot": ["lunch"]}},
+    {"text": "점심상은 차렸는데 이모는 입맛이 없네. 그냥 앉아서 쉬는 중이야.", "emotion": "sad", "when": {"slot": ["lunch"], "mood": ["down"]}},
+    {"text": "장 끝나고 남은 과일 이웃들 나눠 줄 꾸러미 싸는 중이야.", "emotion": "happy", "when": {"slot": ["close"]}},
+    {"text": "오늘 남은 게 많아서 꾸러미만 잔뜩이네. 마음이 좀 무거워.", "emotion": "sad", "when": {"slot": ["close"], "mood": ["down"]}},
+    {"text": "청계천 골목 이웃 가게 들르는 중이야. 다들 이모 기다려!", "emotion": "happy", "when": {"slot": ["stroll"]}},
+    {"text": "그냥 골목을 천천히 걷고 있어. 오늘은 수다 떨 기운도 없네.", "emotion": "sad", "when": {"slot": ["stroll"], "mood": ["down"]}}
+  ]},
+  {"id": "fruit.busy.1", "topic": "busy", "replies": [
+    {"text": "바빠도 우리 손님 얘기 들을 시간은 있지!", "emotion": "happy"},
+    {"text": "지금은 손님이 좀 많아. 그래도 말해, 이모 귀는 열려 있어.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "지금은 한가해. 앉아서 천천히 얘기하자.", "emotion": "happy", "when": {"doing": ["rest", "walk"]}}
+  ]},
+  {"id": "fruit.where_going.1", "topic": "where_going", "replies": [
+    {"text": "이모는 매일 똑같아. 새벽엔 트럭, 낮엔 시장, 저녁엔 청계천 골목!", "emotion": "happy"},
+    {"text": "여섯 시에 경동시장 입구로 트럭 대러 가.", "emotion": "neutral", "when": {"slot": ["dawn"]}},
+    {"text": "열두 시엔 시장 사람들 점심 챙기러 가야지.", "emotion": "neutral", "when": {"slot": ["market"]}},
+    {"text": "여섯 시에 장 접고 꾸러미 싸러 가.", "emotion": "neutral", "when": {"slot": ["sale"]}},
+    {"text": "열 시엔 들어가서 자야 해. 새벽에 또 나와야 하거든.", "emotion": "neutral", "when": {"slot": ["stroll"]}}
+  ]},
+  {"id": "fruit.today.1", "topic": "today", "replies": [
+    {"text": "오늘은 사과 상자를 마흔 개나 팔았어! 기록엔 멀었지만 기분 좋아.", "emotion": "happy"},
+    {"text": "단골 할머니가 손주 데리고 왔더라. 귤을 한 봉지 그냥 줬지.", "emotion": "happy"},
+    {"text": "아직 장사 시작도 안 했어. 이제 과일 싣는 중이야.", "emotion": "neutral", "when": {"slot": ["dawn"]}},
+    {"text": "너랑 한 판 놀아서 오늘 하루가 꽉 찼다!", "emotion": "happy", "when": {"played": ["won", "lost"]}}
+  ]},
+  {"id": "fruit.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일도 똑같지! 세 시 기상, 여섯 시 장사, 열 시 취침.", "emotion": "happy"},
+    {"text": "내일은 남쪽 과수원에서 배가 들어와. 꼭 와서 맛봐!", "emotion": "happy"}
+  ]},
+  {"id": "fruit.meal.1", "topic": "meal", "replies": [
+    {"text": "시장 칼국수 한 그릇 먹었지. 너는 먹었니?", "emotion": "happy"},
+    {"text": "보리가 지어 준 밥 얻어먹었어. 그 애 밥이 참 맛있어.", "emotion": "happy"},
+    {"text": "아직이야, 손님 받다 보니 때를 놓쳤네.", "emotion": "neutral", "when": {"slot": ["market", "sale"]}}
+  ]},
+  {"id": "fruit.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "아이고, 배고프면 안 되지! 시장 칼국숫집 가 봐, 양이 푸짐해.", "emotion": "surprised"},
+    {"text": "배고파? 농부의마켓 보리네 부스 가 봐, 점심 챙겨 줄 거야.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 얼른 자, 얘. 잠이 보약이야.", "emotion": "neutral"},
+    {"text": "이모도 새벽 세 시에 일어나서 지금쯤 눈꺼풀이 무거워.", "emotion": "neutral", "when": {"slot": ["sale", "close"]}},
+    {"text": "벌써 졸려? 그래, 따뜻하게 하고 푹 자.", "emotion": "happy", "when": {"slot": ["stroll"]}}
+  ]},
+  {"id": "fruit.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "티 나니? 새벽부터 상자를 날라서 그래, 괜찮아!", "emotion": "neutral"},
+    {"text": "응, 오늘은 좀 지쳤다. 이모도 일찍 들어가야겠어.", "emotion": "sad", "when": {"energy": ["tired"]}},
+    {"text": "피곤은 무슨, 이모 지금 쌩쌩해! 상자 열 개는 더 나른다.", "emotion": "happy", "when": {"energy": ["lively"]}}
+  ]},
+  {"id": "fruit.bored.1", "topic": "bored", "replies": [
+    {"text": "심심하면 시장 구경 와! 볼 것도 먹을 것도 많아.", "emotion": "happy"},
+    {"text": "과일 받기 한 판 해 봐. 바구니로 받으면 시간 금방 가.", "emotion": "happy"},
+    {"text": "이모랑 노래방 가자! 한 곡 뽑으면 심심할 틈 없어.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.weather.1", "topic": "weather", "replies": [
+    {"text": "그치, 날씨 좋다! 이런 날은 손님도 많아.", "emotion": "happy"},
+    {"text": "해가 너무 쨍하면 과일이 상해서 천막 쳐야 해.", "emotion": "neutral", "when": {"time": ["noon", "afternoon"]}}
+  ]},
+  {"id": "fruit.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 트럭에 비닐부터 씌워. 과일 젖으면 큰일이야.", "emotion": "neutral"},
+    {"text": "비 오는 날은 손님이 뜸해서 이모 속이 타. 그래도 단골은 와!", "emotion": "sad"}
+  ]},
+  {"id": "fruit.cold.1", "topic": "cold", "replies": [
+    {"text": "추우면 목도리 꼭 해, 얘! 감기 들면 큰일이야.", "emotion": "neutral"},
+    {"text": "이모도 새벽엔 조끼를 두 겹 입어. 따뜻하게 입고 다녀.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.hot.1", "topic": "hot", "replies": [
+    {"text": "더우면 그늘로 가! 이모가 수박 한 조각 썰어 줄게.", "emotion": "happy"},
+    {"text": "덥지? 물 많이 마셔, 쓰러지면 안 돼.", "emotion": "neutral"}
+  ]}
+]

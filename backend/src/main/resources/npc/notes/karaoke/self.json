@@ -47,7 +47,7 @@
     {"text": "여기 홍대에서 태어났지. 골목 노래는 다 내 자장가였다냥.", "emotion": "happy"}
   ]},
   {"id": "karaoke.friend.1", "reveals": ["karaoke.with.rangi", "karaoke.with.kpop", "karaoke.with.claw", "karaoke.with.fashion"], "topic": "friend", "replies": [
-    {"text": "유나 선배, 옆 가게 탕탕, 사진 찍어 주는 찰칵! 아, 첫 관객 싸피도.", "emotion": "happy"},
+    {"text": "유나 선배, 옆 가게 태훈 아저씨, 사진 찍어 주는 찰칵! 아, 첫 관객 싸피도.", "emotion": "happy"},
     {"text": "많지! 노래방 오는 사람은 다 친구 될 수 있어냥.", "emotion": "happy"}
   ]},
   {"id": "karaoke.love.1", "topic": "love", "replies": [
@@ -56,7 +56,7 @@
   ]},
   {"id": "karaoke.secret.1", "topic": "secret", "replies": [
     {"text": "사실 고음 올릴 때 눈 감고 해, 무서워서.", "emotion": "neutral"},
-    {"text": "탕탕 노래 사실 나쁘지 않아. 본인한텐 비밀이다냥.", "emotion": "happy"},
+    {"text": "태훈 아저씨 박자 지적, 사실 다 맞아. 본인한텐 비밀이다냥.", "emotion": "happy"},
     {"text": "너한테만 말할게. 광화문에서 공연하는 게 꿈인데, 아직 무서워서 아무한테도 말 못 했어.", "emotion": "sad", "when": {"bond": ["close"]}},
     {"text": "사실 무대 오르기 전엔 가게 뒤에서 한참 숨 고르고 나와. 다들 내가 하나도 안 떠는 줄 알지냥.", "emotion": "sad", "when": {"bond": ["friend", "close"]}}
   ]},

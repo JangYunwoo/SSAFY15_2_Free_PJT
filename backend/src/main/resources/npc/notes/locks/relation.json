@@ -1,0 +1,30 @@
+[
+  {"id": "locks.praise.1", "topic": "praise", "replies": [
+    {"text": "정말요? 그런 말 들으면 오늘 사진이 더 잘 찍힐 것 같아요.", "emotion": "surprised"},
+    {"text": "음, 쑥스러워요… 그래도 기분은 정말 좋아요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.thanks.1", "topic": "thanks", "replies": [
+    {"text": "아니에요, 나도 즐거웠어요.", "emotion": "happy"},
+    {"text": "고맙긴요. 나야말로 고마워요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아요, 이미 다 잊었어요.", "emotion": "happy"},
+    {"text": "미안할 거 없어요. 그 마음만으로 충분해요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.insult.1", "topic": "insult", "replies": [
+    {"text": "그 말은 조금 아프네요… 오늘 무슨 일 있었어요?", "emotion": "sad"},
+    {"text": "음, 그건 좀 서운해요.", "emotion": "sad"}
+  ]},
+  {"id": "locks.confess.1", "topic": "confess", "replies": [
+    {"text": "어, 갑자기요? 얼굴 빨개졌잖아요.", "emotion": "surprised"},
+    {"text": "그 마음 정말 고마워요. 지금은 좋은 친구로 오래 보고 싶어요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "그럼요. 우리 벌써 친구 아니었어요?", "emotion": "happy"},
+    {"text": "좋아요, 오늘부터 노을 같이 보는 친구예요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.lie.1", "topic": "lie", "replies": [
+    {"text": "정말이에요. 나 거짓말하면 얼굴에 다 티 나요.", "emotion": "surprised"},
+    {"text": "못 믿겠으면 남산에 와서 직접 봐요.", "emotion": "happy"}
+  ]}
+]

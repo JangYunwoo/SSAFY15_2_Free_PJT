@@ -1,0 +1,89 @@
+[
+  {"id": "chicken.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place} 좋지, 가자. 해 지기 전엔 돌아와야 한다.", "emotion": "happy"},
+    {"text": "{place}라, 마침 들를 일도 있었다. 앞장서.", "emotion": "neutral"},
+    {"text": "닭장 문 잠그고 바로 간다. {place} 가자.", "emotion": "neutral", "when": {"doing": ["work"]}}
+  ]},
+  {"id": "chicken.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}까지? 고맙다, 안전벨트는 꼭 매라.", "emotion": "happy"},
+    {"text": "{place}까지 태워 준다니 시간 아꼈네. 가자.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "그래, 따라가지. 어디 가는지는 가면서 말해 줘.", "emotion": "neutral"},
+    {"text": "앞장서. 길 잃으면 내가 바로잡아 줄 테니.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "그래, 이제 닭장으로 간다. 오늘 수고 많았다.", "emotion": "happy"},
+    {"text": "잘 다녀왔다. 덕분에 일도 하나 끝냈네.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "그래, 조심히 가라. 다음에 또 보자.", "emotion": "neutral"},
+    {"text": "잘 가라. 밤길 조심하고 일찍 자.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "잘 가. 나는 남은 일 마저 한다.", "emotion": "neutral", "when": {"time": ["morning", "noon"]}}
+  ]},
+  {"id": "chicken.accept.play.1", "topic": "accept.play", "replies": [
+    {"text": "{game} 좋다, 한 판만이다. 대충 하면 안 봐준다.", "emotion": "happy"},
+    {"text": "{game} 한 판 하자. 규칙은 지키고 하는 거다.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "지금은 잘 시간이다. 새벽에 닭장 열려면 자야 해.", "emotion": "neutral"},
+    {"text": "{name}, 미안하다만 오늘은 못 간다. 내일 일찍 다시 와라.", "emotion": "neutral", "when": {"bond": ["friend"]}},
+    {"text": "지금은 자야 한다. {until}에 일어나니까 그때 불러.", "emotion": "neutral", "when": {"until": ["set"]}}
+  ]},
+  {"id": "chicken.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가는 됐다. 장화 젖으면 닭장 바닥이 엉망이 돼.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은 놀 기분이 아니다. 다음에 하자.", "emotion": "sad"},
+    {"text": "닭이 두 마리 아파서 마음이 쓰인다. 오늘은 그냥 둬.", "emotion": "sad"}
+  ]},
+  {"id": "chicken.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
+    {"text": "지금은 일하는 시간이다. 하던 거 끝내고 보자.", "emotion": "neutral"},
+    {"text": "모이 주는 중에 자리 비우면 닭들이 난리 나. 순서 기다려.", "emotion": "neutral"},
+    {"text": "{name}, 미안하다. 일 끝나면 내가 먼저 부를게.", "emotion": "neutral", "when": {"bond": ["known"]}},
+    {"text": "지금은 일하는 중이다. {until}에 끝나니까 그때 가자.", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "일 시간엔 일만 하는 게 내 원칙이야. 좀 더 친해지면 그땐 한 번 봐준다.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ], "polish": "never"},
+  {"id": "chicken.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "처음 보는 사이에 따라가기는 좀 그렇다. 얘기부터 하자.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}은 지금 사람이 모자라. 다음에 하자.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 내 취미가 아니다. 캐치볼이나 카트면 하지.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "지금 이미 같이 다니고 있잖아. 하나 끝내고 다음 거 해.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘은 약속이 꽉 찼다. 다음에 순서 잡아서 가자.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 있어? 가까이 와야 같이 가지.", "emotion": "surprised"}
+  ]},
+  {"id": "chicken.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "그런 데는 처음 듣는다. 정확한 이름을 말해 봐.", "emotion": "surprised"}
+  ]},
+  {"id": "chicken.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "나 계속 여기 있었다. 눈 크게 뜨고 봐.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 나는 닭장으로 간다. 오늘 수고했다.", "emotion": "happy"},
+    {"text": "여기까지 하자. 다음에 또 보자.", "emotion": "neutral"},
+    {"text": "들어가서 장부 정리해야겠다. 오늘 고마웠다.", "emotion": "neutral", "when": {"doing": ["rest", "sleep"]}}
+  ]},
+  {"id": "chicken.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}, 약속이다. 늦지 마라.", "emotion": "happy"},
+    {"text": "좋다, {until}에 {place}에서 보자. 장부에 적어 둔다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "chicken.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이다. {place} 가자.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "chicken.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 쉬는 날이라 얘기만 짧게 하자. 같이 다니는 건 다음에.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "chicken.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’이라, 에헴, 나쁘지 않다. 그렇게 불러도 된다.", "emotion": "happy"}
+  ], "polish": "never"}
+]

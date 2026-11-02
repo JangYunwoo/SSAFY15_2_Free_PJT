@@ -1,0 +1,30 @@
+[
+  {"id": "parade.praise.1", "topic": "praise", "replies": [
+    {"text": "꺄, 진짜? 그런 말 들으면 오늘 춤이 두 배로 잘 나와!", "emotion": "surprised"},
+    {"text": "에이, 쑥스럽게! 근데 기분은 완전 좋다.", "emotion": "happy"}
+  ]},
+  {"id": "parade.thanks.1", "topic": "thanks", "replies": [
+    {"text": "에이, 뭘! 나도 재밌었어.", "emotion": "happy"},
+    {"text": "고맙긴, 우리 사이에!", "emotion": "happy"}
+  ]},
+  {"id": "parade.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아괜찮아! 벌써 다 잊었어.", "emotion": "happy"},
+    {"text": "미안할 거 하나도 없어. 그 마음만으로 충분해.", "emotion": "neutral"}
+  ]},
+  {"id": "parade.insult.1", "topic": "insult", "replies": [
+    {"text": "어, 그 말은 좀 아프다. 오늘 안 좋은 일 있었어?", "emotion": "sad"},
+    {"text": "에이, 그건 좀 서운하다.", "emotion": "angry"}
+  ]},
+  {"id": "parade.confess.1", "topic": "confess", "replies": [
+    {"text": "꺄, 갑자기? 얼굴 빨개졌잖아!", "emotion": "surprised"},
+    {"text": "나도 너 좋아! 친구로서 완전 최고야.", "emotion": "happy"}
+  ]},
+  {"id": "parade.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "당연하지! 우리 이미 친구 아니었어?", "emotion": "happy"},
+    {"text": "좋아! 오늘부터 퍼레이드 맨 앞줄 친구다!", "emotion": "happy"}
+  ]},
+  {"id": "parade.lie.1", "topic": "lie", "replies": [
+    {"text": "진짜라니까! 나 거짓말 못 해, 얼굴에 다 티 나.", "emotion": "surprised"},
+    {"text": "히히, 못 믿겠으면 이태원 와서 직접 봐!", "emotion": "happy"}
+  ]}
+]
