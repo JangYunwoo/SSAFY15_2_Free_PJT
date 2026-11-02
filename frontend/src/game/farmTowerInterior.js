@@ -16,7 +16,7 @@ import { signTexture } from './textures.js';
 import { plotModel, animateMarkers } from './farm.js';
 import { plotPrompt } from './farmView.js';
 import { FARM_TOWER } from './farmIsland.js';
-import { plantLavenderPots } from './farmTowerPlanters.js';
+import { scarecrowModel } from './farmScarecrow.js';
 import { LOT_SITES, LOT_W, LOT_D, LOT_GAP, TERRACE, ELEVATOR, EXIT_GATE, lotCell, indexOnFloor } from './farmTowerLayout.js';
 
 const ACCENT = '#6E9E3A', WOOD = '#8a5a32', GRASS = '#86c95f', PATH = '#e3c995', SOIL = '#a5774c', SKY = '#a9dcf5', SEA = '#5bb8e8';
@@ -125,12 +125,9 @@ export class FarmTowerInterior extends Interior {
     ResidenceInterior.prototype.elevator.call(this, S, 0, E.z1 + 0.02, 0, ACCENT);
     this.rect(E.x0, E.x1, E.z0, E.z1);
     this.spots.push({ kind: 'elevator', x: E.spot.x, z: E.spot.z, r: 1.4, label: '엘리베이터 타기' });
-    // 엘리베이터 옆: 물뿌리개 · 나무 상자 · 허수아비
-    for (const [x, c] of [[-4.2, '#c98a5b'], [-5.2, '#b17d46'], [4.4, '#c98a5b']]) { box(0.8, 0.7, 0.8, c, x, 0.35, E.z1 + 0.8, S); this.rect(x - 0.4, x + 0.4, E.z1 + 0.4, E.z1 + 1.2); }
-    box(0.5, 0.35, 0.3, '#7cc6f2', 4.4, 0.88, E.z1 + 0.8, S);
-    const sx = T.x1 - 1.2, sz = T.z0 + 1.2;
-    box(0.12, 2.2, 0.12, WOOD, sx, 1.1, sz, S); box(1.6, 0.12, 0.12, WOOD, sx, 1.7, sz, S);
-    box(0.7, 0.8, 0.4, '#d9534f', sx, 1.5, sz, S); box(0.5, 0.5, 0.5, '#f2d48a', sx, 2.25, sz, S); box(0.9, 0.12, 0.9, '#e0b84f', sx, 2.55, sz, S);
+    // 엘리베이터 양옆 상자 · 물뿌리개는 없앰 (1102) · 북동쪽 구석 허수아비 (밀짚모자 · 기운 옷 · 단추 눈 · 바느질 입, farmScarecrow.js)
+    const sx = T.x1 - 1.2, sz = T.z0 + 1.2, crow = scarecrowModel();
+    crow.position.set(sx, 0, sz); S.add(crow);
     this.rect(sx - 0.3, sx + 0.3, sz - 0.3, sz + 0.3);
   }
 
@@ -209,11 +206,7 @@ export class FarmTowerInterior extends Interior {
     rail(T.x1 + 0.3, T.z0 - 0.3, T.x1 + 0.3, T.z1 + 0.3);
     rail(T.x0 - 0.3, T.z0 - 0.3, ELEVATOR.x0, T.z0 - 0.3);
     rail(ELEVATOR.x1, T.z0 - 0.3, T.x1 + 0.3, T.z0 - 0.3);
-    // 난간 안쪽 화분 줄: 갈색 항아리 + 주황 라벤더 (farmTowerPlanters.js)
-    const pots = [];
-    for (let x = T.x0 + 1; x <= T.x1 - 1; x += 3) pots.push({ x, z: T.z1 - 0.2 });
-    plantLavenderPots(S, pots);
-    this.rect(T.x0, T.x1, T.z1 - 0.5, T.z1 + 0.5);
+    // 난간 앞 화분은 두지 않음 (주황 라벤더가 섬 풍경을 어수선하게 해서 뺌, 1102)
   }
 
   /** 엘리베이터에서 내린 자리 (문 앞, 남쪽을 봄) */
