@@ -8,13 +8,13 @@ const farm = (id) => `/me/farms/${encodeURIComponent(id)}`;
 
 export const farmApi = {
   // GET /me/farms → { serverTime, timeScale, farms: [{ farmId, parcelCode, name, lotNo|null, floor|null, plotCount, maxPlots, expandPrice|null,
-  //   plots: [{ slot, cropCode|null, stage, stages|null, needsWater, harvestable, readyAt|null }] }], inventory: { 아이템코드: 수량 } }
+  //   plots: [{ slot, cropCode|null, stage, stages|null, needsWater(심고 첫 물 전), harvestable, readyAt|null(다음 단계), harvestAt|null(다 자람) }] }], inventory: { 아이템코드: 수량 } }
   mine: () => call('GET', '/me/farms'),
   // 409 FARM_PLOT_OCCUPIED · 422 INSUFFICIENT_ITEM(씨앗 없음) · 404 FARM_NOT_OWNED | FARM_PLOT_NOT_FOUND → { farm, inventory }
   plant: (farmId, slot, cropCode, key = newKey()) => call('POST', `${farm(farmId)}/plots/${slot}/plant`, { cropCode }, key),
   // 409 FARM_WATER_NOT_NEEDED → { farm }
   water: (farmId, slot, key = newKey()) => call('POST', `${farm(farmId)}/plots/${slot}/water`, null, key),
-  // 자라는 중인 칸의 지금 단계를 비료 1개로 바로 끝냄 · 409 FARM_FERTILIZER_NOT_NEEDED · 422 INSUFFICIENT_ITEM → { farm, inventory }
+  // 심은 칸을 비료 1개로 바로 다 자라게 함 (물 주기 전도 됨) · 409 FARM_FERTILIZER_NOT_NEEDED · 422 INSUFFICIENT_ITEM → { farm, inventory }
   fertilize: (farmId, slot, key = newKey()) => call('POST', `${farm(farmId)}/plots/${slot}/fertilize`, null, key),
   // 409 FARM_NOT_HARVESTABLE → { farm, harvested: [{ itemCode, quantity }], rare, inventory }
   harvest: (farmId, slot, key = newKey()) => call('POST', `${farm(farmId)}/plots/${slot}/harvest`, null, key),

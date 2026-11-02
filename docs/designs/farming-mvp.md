@@ -39,7 +39,8 @@ Mode: Builder
 
 1. 1차 범위는 핵심 루프(씨앗 구매 → 심기 → 물주기 → 시간 성장 → 수확 → 판매)와 농지 구매 · 확장이다. 직업 · 시장 거래 · 공동 프로젝트 · 꾸미기 · 데일리 퀘스트 연동은 2차.
 2. 성장은 서버 시각 기준으로 조회할 때 계산한다. `PropertyIncome.claimable()`처럼 늦게 계산하고 스케줄러는 쓰지 않는다. 시각은 `PropertyClock`(`DbPropertyClock`)을 쓴다.
-3. 물주기: 단계마다 한 번 물을 줘야 다음 단계 타이머가 돈다. 안 주면 멈추고 죽지는 않는다.
+3. 물주기: 심은 뒤 한 번만 준다. 그 뒤로는 물 없이 마지막 단계까지 이어서 자란다. 안 주면 심은 채로 멈추고 죽지는 않는다. (2026-11-02: 단계마다 물 → 한 번으로 바꿈)
+   - 비료(20냥): 심은 칸에 주면 남은 시간과 상관없이 바로 다 자란다. 판매가는 그대로다.
 4. v1 경제만 쓴다.
 5. 단계 시간은 `shared/crops.json`에서 조정한다. 희귀 작물은 수확할 때 확률로 나온다.
    - **시연 작물(상추)은 단계 시간 합 + 이동 + 행동이 3분 안에 들어가야 한다.** 그래서 `[20, 30, 40]`(성장 90초)으로 둔다.
@@ -160,12 +161,14 @@ Approach B. 아래가 1차 구현 범위다.
 
 `PropertyIncome`처럼 DB 없이 단위 테스트할 수 있는 순수 함수로 둔다.
 
-- `effective(plot, crop, now)` → `{stage, needsWater, readyAt, harvestable}`
-  - `stage_ready_at != null && now >= stage_ready_at`이면 단계를 하나 올린다.
-  - 저장된 값에서 최대 한 단계만 오른다. 물이 없으면 다음 타이머가 시작되지 않기 때문이다.
-  - `harvestable = (effective stage == N)`
-  - `needsWater = !harvestable && (stage_ready_at == null || now >= stage_ready_at)`
-- **물주기:** effective 값을 저장하고 `stage_ready_at = now + stageSeconds[stage]`로 둔다.
+- `stage_ready_at`은 **다 자라는 시각**이다 (2026-11-02부터. 그 전에는 지금 단계가 끝나는 시각).
+- `effective(plot, crop, now)` → `{stage, needsWater, readyAt, harvestAt, harvestable}`
+  - `stage_ready_at == null`이면 저장된 단계 그대로 (물 기다림).
+  - `now >= stage_ready_at`이면 N (다 자람). 그 밖에는 남은 시간으로 단계를 센다 (마지막 단계 시간 안이면 N-1 …).
+  - `harvestable = (effective stage == N)`, `needsWater = (stage_ready_at == null)`
+  - `readyAt` = 다음 단계로 넘어가는 시각 (화면 다시 부르기), `harvestAt` = 다 자라는 시각
+- **물주기:** 한 번만. `stage_ready_at = now + (지금 단계부터 마지막 단계까지 시간의 합)`.
+- **비료:** 심었고 다 자라지 않은 칸 (물 주기 전도 됨). `stage = N-1`, `stage_ready_at = now` → 바로 수확.
 - **심기:** 씨앗 1개를 차감하고 `stage = 0`, `stage_ready_at = NULL`로 둔다. 첫 물을 줘야 자라기 시작한다.
 - **수확:** harvestable이어야 한다. 작물 1개를 주고, 희귀 확률에 걸리면 희귀 작물도 1개 준다. 그다음 칸을 비운다.
 - **희귀 판정**

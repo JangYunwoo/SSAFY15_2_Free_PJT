@@ -27,6 +27,9 @@ import com.ssafy.seoulisland.property.PropertyEconomyService;
 import com.ssafy.seoulisland.property.PropertyService;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.ConnectionCallback;
+
 /**
  * V53 농사 마이그레이션: 농장섬 필지 · 텃밭 테이블 제약 · 원장 사유.
  * 부동산 코드를 고치지 않고도 FARM 필지를 기존 구매 경로로 살 수 있는지도 본다.
@@ -188,5 +191,48 @@ class FarmMigrationTest {
                 asset, parcel);
         jdbc.update("INSERT INTO farm_instances (owned_asset_id, plot_count) VALUES (?, ?)", asset, plots);
         return asset;
+    }
+
+    /**
+     * 물 한 번 마이그레이션: 이미 심어 둔 칸의 stage_ready_at 을 "지금 단계 끝" → "다 자라는 시각" 으로 옮긴다.
+     * 같은 연결의 임시 farm_plots(실제 표와 같은 모양)에 옛 상태를 넣고 마이그레이션 SQL 을 다시 돌려 본다.
+     */
+    @Test
+    void single_watering_migration_moves_planted_plots_to_the_ripe_time() throws Exception {
+        String sql = new String(new ClassPathResource("db/migration/V20261102023106__farm_single_watering.sql").getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        jdbc.execute((ConnectionCallback<Void>) c -> {
+            boolean auto = c.getAutoCommit();
+            c.setAutoCommit(false);
+            try (var st = c.createStatement()) {
+                st.execute("CREATE TEMP TABLE farm_plots (LIKE farm_plots INCLUDING DEFAULTS) ON COMMIT DROP");
+                st.execute("""
+                    INSERT INTO farm_plots(property_asset_id, slot_index, crop_code, stage, stage_ready_at, planted_at) VALUES
+                      ('00000000-0000-0000-0000-000000000001', 0, 'LETTUCE', 0, NULL, now()),
+                      ('00000000-0000-0000-0000-000000000001', 1, 'LETTUCE', 0, timestamptz '2030-01-01 00:02:00+00', now()),
+                      ('00000000-0000-0000-0000-000000000001', 2, 'STRAWBERRY', 1, NULL, now()),
+                      ('00000000-0000-0000-0000-000000000001', 3, 'TOMATO', 2, timestamptz '2030-01-01 00:10:00+00', now()),
+                      ('00000000-0000-0000-0000-000000000001', 4, 'MYSTERY', 1, NULL, now()),
+                      ('00000000-0000-0000-0000-000000000001', 5, NULL, 0, NULL, NULL)
+                    """);
+                st.execute(sql);
+                try (var rs = st.executeQuery("""
+                        SELECT slot_index, stage_ready_at, extract(epoch FROM stage_ready_at - now())::bigint AS left_sec
+                        FROM farm_plots ORDER BY slot_index""")) {
+                    rs.next(); assertThat(rs.getObject(2)).as("첫 물 전: 그대로").isNull();
+                    rs.next(); assertThat(rs.getObject(2, java.time.OffsetDateTime.class).toInstant())
+                        .as("상추 1단계 끝 + 180 + 240").isEqualTo(java.time.Instant.parse("2030-01-01T00:09:00Z"));
+                    rs.next(); assertThat(rs.getLong(3)).as("딸기 2단계 물 기다림: 지금부터 900 + 1200").isBetween(2090L, 2100L);
+                    rs.next(); assertThat(rs.getObject(2, java.time.OffsetDateTime.class).toInstant())
+                        .as("토마토 마지막 단계: 그대로").isEqualTo(java.time.Instant.parse("2030-01-01T00:10:00Z"));
+                    rs.next(); assertThat(rs.getObject(2)).as("목록에 없는 작물: 그대로").isNull();
+                    rs.next(); assertThat(rs.getObject(2)).as("빈 칸: 그대로").isNull();
+                }
+            } finally {
+                c.rollback();
+                c.setAutoCommit(auto);
+            }
+            return null;
+        });
     }
 }
