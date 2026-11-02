@@ -250,12 +250,8 @@ public class StoryProgressionService {
         if ("WALK_TO_HONGDAE".equals(step(playerId))) { arriveHongdae(playerId, "npc_dialog"); return; }
         if (!"TALK_TO_LOCAL".equals(step(playerId))) return;
         completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "NPC_DIALOG"));
-        setStepIf(playerId, "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE");
-        // 홍대를 둘러보며 이미 새 장소를 찾았으면 바로 1장 마무리 (폰 보고)
-        if (discoveredBeyondStart(playerId)) {
-            completeStep(playerId, 1, "DISCOVER_FIRST_PLACE", Map.of("source", "VISIT"));
-            finishChapterOne(playerId, "DISCOVER_FIRST_PLACE");
-        }
+        // '첫 장소 발견'(DISCOVER_FIRST_PLACE) 단계는 없앴다 (1102): 홍대 노란 원 세 곳을 이미 둘러봤으니 레미와 이야기하면 바로 1장 마무리 (폰 보고)
+        finishChapterOne(playerId, "TALK_TO_LOCAL");
     }
 
     /** 2장 보리에게 가는 길: 지하철이 아니어도 보리와 이야기하면 도착으로 친다 (1101 #6). */
@@ -565,9 +561,13 @@ public class StoryProgressionService {
             finishChapterOne(playerId, "RETURN_WITH_DISCOVERY");
             p = progress(playerId);
         }
-        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step()) && discoveredBeyondStart(playerId)) {
-            completeStep(playerId, 1, "DISCOVER_FIRST_PLACE", Map.of("source", "VISIT"));
+        // 없어진 '첫 장소 발견' 단계에 머문 계정 · 레미와 이야기했는데 1막 진입이 막혀 머문 계정은 다음 조회 때 1장을 마친다
+        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step())) {
             finishChapterOne(playerId, "DISCOVER_FIRST_PLACE");
+            p = progress(playerId);
+        }
+        if (p != null && p.chapter() == 1 && "TALK_TO_LOCAL".equals(p.step()) && hasStep(playerId, "TALK_TO_LOCAL")) {
+            finishChapterOne(playerId, "TALK_TO_LOCAL");
             p = progress(playerId);
         }
         if (p != null && p.chapter() == 2) {
@@ -1142,7 +1142,6 @@ public class StoryProgressionService {
                            AND t.business_operation_id=c.business_operation_id)))
              ORDER BY c.created_at,c.id LIMIT 1
             """).params(id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
-    private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
     private boolean discovered(UUID id, String placeCode) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code=?)").params(id, placeCode).query(Boolean.class).single(); }
     private static String safeEvidence(String value) {
         if (value == null) return "";

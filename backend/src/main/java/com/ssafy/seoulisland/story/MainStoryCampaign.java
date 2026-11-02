@@ -23,8 +23,7 @@ public final class MainStoryCampaign {
                     new Step("OPEN_MAP", "큰 지도 열기", "client_ui_event"),
                     new Step("WALK_TO_HONGDAE", "걸어서 홍대 가기", "server_position|npc_dialog"),
                     new Step("EXPLORE_HONGDAE", "홍대 세 곳 둘러보기", "server_position_checkpoints"),
-                    new Step("TALK_TO_LOCAL", "첫 주민과 고정 대화", "npc_dialog"),
-                    new Step("DISCOVER_FIRST_PLACE", "시작 지점 밖 장소 발견", "player_place_discoveries"))),
+                    new Step("TALK_TO_LOCAL", "첫 주민과 고정 대화", "npc_dialog"))),
             new Act("ACT1", "1막 · 내 힘으로 첫 돈을 벌다", "배달 · 미니게임 · 낚시 · 농사로 실제 수입을 만든다", List.of(2), "PROLOGUE", false, List.of(
                     new Step("RIDE_TO_BORI", "지하철로 보리에게 (다른 방법도 인정)", "subway_arrival|npc_dialog|player_place_discoveries"),
                     new Step("TRY_DELIVERY", "과일 배달 급여", "coin_transactions:QUEST_REWARD"),
