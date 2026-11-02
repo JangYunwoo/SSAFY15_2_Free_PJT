@@ -10,6 +10,7 @@ import StoryOps from './StoryOps.jsx';
 import StoryReviewMode from './StoryReviewMode.jsx';
 import OnlinePlayers from './OnlinePlayers.jsx';
 import { DrawnVehicles, PlacedHomes } from './Content.jsx';
+import { askText, askConfirm } from './adminDialog.js';
 
 // 유저: 목록 (접속 중 거르기 포함) · 한 사람 화면 (이름표 · 메인 미션 · 냥 · 우편 · 제재)
 const { callOnce } = adminApi(call, newKey);
@@ -149,22 +150,22 @@ function PlayerDetail({ id, api }) {
   }, [p?.id, p?.nickname]);
   const [actMsg, act] = useAction(load);
 
-  const reveal = () => {
-    const reason = window.prompt('로그인 아이디를 보는 이유 (비우면 "CS 조회")', '') ?? null;
+  const reveal = async () => {
+    const reason = await askText('로그인 아이디를 보는 이유 (비우면 "CS 조회")', '') ?? null;
     if (reason === null) return;
     call('POST', `/admin/players/${id}/identity`, { reason }).then((r) => setIdentity(r.identities)).catch((e) => setError(why(e)));
   };
-  const kick = () => {
-    const message = window.prompt('유저에게 보일 말 (선택, 예: 잠깐 쉬어 가세요)', '');
+  const kick = async () => {
+    const message = await askText('유저에게 보일 말 (선택, 예: 잠깐 쉬어 가세요)', '');
     if (message === null) return;
     act('지금 섬에서 내보내기', `${p.nickname} 님을 지금 섬에서 내보낼까요? 다시 들어오는 건 막지 않아요 (막으려면 이용 정지).`,
       (reason, key) => callOnce('POST', `/admin/players/${id}/kick`, { reason, message: message || null }, key)
-        .then((r) => (r.changed === false ? '지금 섬에 없어요 (시도는 기록했어요).' : '섬에서 내보냈어요.')));
+        .then((r) => (r.changed === false ? '지금 섬에 없어요 (시도는 기록했어요).' : '섬에서 내보냈어요.')), true);
   };
   const resetNickname = () => act('닉네임 초기화', `${p.nickname} 님의 닉네임을 기본 이름(주민…)으로 바꿀까요? 유저에게 메일이 가고, 다시 로그인해야 해요.`,
     (reason, key) => callOnce('POST', `/admin/players/${id}/nickname-reset`, { reason }, key).then((r) => (r.changed ? `닉네임을 ${r.nickname} 으로 바꿨어요.` : '이미 기본 이름이에요.')));
   const resetPassword = () => act('비밀번호 초기화', `${p.nickname} 님의 비밀번호를 test1234 로 초기화할까요? 유저에게 메일이 가고, 다시 로그인한 뒤 마이페이지에서 비밀번호를 바꿔야 해요.`,
-    (reason, key) => callOnce('POST', `/admin/players/${id}/password-reset`, { reason }, key).then(() => '비밀번호를 test1234 로 초기화했어요.'));
+    (reason, key) => callOnce('POST', `/admin/players/${id}/password-reset`, { reason }, key).then(() => '비밀번호를 test1234 로 초기화했어요.'), true);
   const toggleBeta = () => act(p.betaTester ? '베타 테스터 끄기' : '베타 테스터 켜기',
     p.betaTester ? `${p.nickname} 님을 베타 테스터에서 뺄까요? 이미 받은 보상은 그대로예요.` : `${p.nickname} 님을 베타 테스터로 할까요? QA 신고가 받아들여지면 보상을 받아요.`,
     (reason) => call('PUT', `/admin/players/${id}/beta-tester`, { betaTester: !p.betaTester, reason }).then((r) => (r.betaTester ? '베타 테스터로 했어요.' : '베타 테스터에서 뺐어요.')));
@@ -180,18 +181,18 @@ function PlayerDetail({ id, api }) {
       .then(() => { setTitleForm((f) => ({ ...f, reason: '' })); load(); })
       .catch((err) => setError(why(err)));
   };
-  const removeTitle = () => {
-    const reason = window.prompt('칭호 해제 사유 (기록용, 꼭 써 주세요)', '');
+  const removeTitle = async () => {
+    const reason = await askText('칭호 해제 사유 (기록용, 꼭 써 주세요)', '');
     if (reason === null) return;
     api.removePlayerTitle(id, reason.trim()).then(load).catch((err) => setError(why(err)));
   };
-  const renameNickname = (e) => {
+  const renameNickname = async (e) => {
     e.preventDefault();
     const nickname = nicknameForm.nickname.trim(), reason = nicknameForm.reason.trim();
     if (!nickname || nickname.length > 8) { setNicknameMsg('닉네임은 1~8글자로 써 주세요.'); return; }
     if (!reason) { setNicknameMsg('변경 사유를 써 주세요.'); return; }
     if (nickname === p.nickname) { setNicknameMsg('현재 닉네임과 같아요.'); return; }
-    if (!window.confirm(`${p.nickname} 님의 닉네임을 ${nickname}(으)로 바꿀까요? 유저는 다시 로그인해야 해요.`)) return;
+    if (!(await askConfirm(`${p.nickname} 님의 닉네임을 ${nickname}(으)로 바꿀까요? 유저는 다시 로그인해야 해요.`))) return;
     setNicknameBusy(true); setNicknameMsg('');
     api.renamePlayer(id, { nickname, reason, message: nicknameForm.message.trim() || null })
       .then((r) => { setNicknameMsg(`닉네임을 ${r.nickname}(으)로 바꿨어요.`); load(); })
@@ -361,7 +362,7 @@ function MainStoryManagement({ player, api, onDone }) {
   if (!story) return <section className="story-admin"><h3>메인 미션 진척도 관리</h3><p className="muted">메인 스토리 진행 기록이 없습니다.</p></section>;
 
   const cleared = clearedChapters(story);
-  const toggleChapter = (chapter) => {
+  const toggleChapter = async (chapter) => {
     const reasonText = reason.trim();
     if (!reasonText) { setMsg('기록용 작업 사유를 입력해 주세요.'); return; }
     const on = chapter > cleared;
@@ -369,7 +370,7 @@ function MainStoryManagement({ player, api, onDone }) {
     const what = on ? `1~${chapter}차를 깬 상태(ON)로 켤까요?\n${target === 7 ? '메인 스토리 전체 완료' : `${target}차 처음`}으로 이동해요.`
       : `${chapter}~6차를 안 깬 상태(OFF)로 끌까요?\n${chapter}차 처음으로 돌아가고, ${chapter}차부터의 완료 기록은 지워져요.`;
     const key = newKey(); // 이 확인 창 한 번 = Idempotency-Key 하나 (9번 2-c)
-    if (!window.confirm(`${player.nickname} 님: ${what}\n건너뛴 차수 보상은 주지 않고, 이미 받은 보상과 자산은 유지됩니다.`)) return;
+    if (!(await askConfirm(`${player.nickname} 님: ${what}\n건너뛴 차수 보상은 주지 않고, 이미 받은 보상과 자산은 유지됩니다.`))) return;
     setBusy(true); setMsg('');
     api.restartMainStory(player.id, target, reasonText, key)
       .then(() => {
@@ -443,10 +444,10 @@ function CoinForm({ playerId, playerName, balance, onDone }) {
   const n = bellValue(parsed.body?.amount);
   const current = bellValue(balance);
   const valid = !parsed.error && current + n >= 0n;
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     if (!valid || busy) return;
-    if (!window.confirm(`${playerName} 님에게 ${bell(n < 0n ? -n : n)} ${n > 0n ? '지급' : '회수'}할까요?\n잔액 ${bell(current)} → ${bell(current + n)}`)) return;
+    if (!(await askConfirm(`${playerName} 님에게 ${bell(n < 0n ? -n : n)} ${n > 0n ? '지급' : '회수'}할까요?\n잔액 ${bell(current)} → ${bell(current + n)}`, { danger: true, twice: true, confirmText: n > 0n ? '지급' : '회수' }))) return;
     setBusy(true); setMsg('');
     callOnce('POST', `/admin/players/${playerId}/coin-adjustments`, parsed.body, onceKey)
       .then((r) => { setMsg(`완료: 잔액 ${bell(r.balanceAfter)}`); setAmount(''); setReason(''); setPublicReason(''); nextKey(); onDone(); })
@@ -501,10 +502,10 @@ function MailForm({ playerId, balance, onDone }) {
   const n = coinValid && coin !== '' ? bellValue(coin) : 0n;
   const next = bellValue(balance) + n;
   const valid = title.trim() && body.trim() && reason.trim() && coinValid && n <= 9223372036854775807n && next <= 9223372036854775807n;
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     if (!valid || busy) return;
-    if (!window.confirm(`우편을 보낼까요?${n > 0n ? ` 🎁 +${bell(n)} (잔액 ${bell(balance)} → ${bell(next)})` : ''}`)) return;
+    if (!(await askConfirm(`우편을 보낼까요?${n > 0n ? ` 🎁 +${bell(n)} (잔액 ${bell(balance)} → ${bell(next)})` : ''}`))) return;
     setBusy(true); setMsg('');
     callOnce('POST', `/admin/players/${playerId}/mail`, { title, body, coin: n > 0n ? n.toString() : null, reason }, onceKey)
       .then(() => { setMsg('보냈어요'); setTitle(''); setBody(''); setCoin(''); setReason(''); nextKey(); onDone(); })
@@ -544,17 +545,17 @@ function Sanctions({ playerId }) {
     call('GET', `/admin/players/${playerId}/sanctions`).then((r) => setList(r.sanctions)).catch((e) => setMsg(why(e)));
   }, [playerId]);
   useEffect(load, [load]);
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     if (!reason.trim()) return;
     const span = type === 'WARNING' ? '' : ` (${DURATIONS.find(([v]) => v === minutes)?.[1]})`;
-    if (!window.confirm(`${SANCTION_LABEL[type]}${span} 할까요?${type === 'GAME_BAN' ? ' 바로 접속이 끊겨요.' : ''}`)) return;
+    if (!(await askConfirm(`${SANCTION_LABEL[type]}${span} 할까요?${type === 'GAME_BAN' ? ' 바로 접속이 끊겨요.' : ''}`, { danger: true, twice: true, confirmText: '제재 적용' }))) return;
     callOnce('POST', `/admin/players/${playerId}/sanctions`, { type, durationMinutes: type === 'WARNING' || !minutes ? null : Number(minutes), reason, publicReason: publicReason || null }, onceKey)
       .then(() => { setMsg('적용했어요'); setReason(''); setPublicReason(''); nextKey(); load(); })
       .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(err?.code === 'SANCTION_ALREADY_ACTIVE' ? '같은 종류의 제재가 이미 걸려 있어요 (더 길게 걸 때만 새로 발급).' : why(err)); });
   };
-  const revoke = (s) => {
-    const why_ = window.prompt('해제 사유', '');
+  const revoke = async (s) => {
+    const why_ = await askText('해제 사유', '');
     if (!why_) return;
     call('POST', `/admin/sanctions/${s.id}/revoke`, { reason: why_ }).then((r) => { setMsg(doneText(r, '해제했어요')); load(); }).catch((err) => setMsg(why(err)));
   };

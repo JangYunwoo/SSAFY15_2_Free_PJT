@@ -5,6 +5,7 @@ import { NpcSpeaker } from '../src/game/npcVoice.js';
 import { minuteOf, profileAt } from '../src/game/npcVoiceProfile.js';
 import { CONTROL_LABEL } from './Switches.jsx';
 import Term from './Term.jsx';
+import { askText } from './adminDialog.js';
 
 // ---------- 주민 (NPC): 운영 화면 (docs/qa/npc-eval/stage6-*.md · 설계 14-2 11단계) ----------
 //  경고 → 운영 모드(LLM · 노트만 · 대화 끔, 사유 필수 · 감사 기록) → 숫자(거르기) → 주민별 → 릴레이 PC → 대사 신고(처리)
@@ -21,6 +22,7 @@ export default function Npc() {
   const [relays, setRelays] = useState(null);
   const [reports, setReports] = useState(null);
   const [filter, setFilter] = useState({ npc: '', mode: '', hours: 24, handled: 'false' });
+  const [reportLimit, setReportLimit] = useState(100);
   const [error, setError] = useState('');
   const load = useCallback(() => {
     setError('');
@@ -29,15 +31,15 @@ export default function Npc() {
     if (filter.mode) q.set('mode', filter.mode);
     call('GET', `/admin/npc/ops?${q}`).then(setData).catch((e) => setError(why(e)));
     call('GET', '/admin/npc/relays').then(setRelays).catch(() => setRelays(null));
-    const r = new URLSearchParams({ limit: '100' });
+    const r = new URLSearchParams({ limit: String(reportLimit) });
     if (filter.npc) r.set('npc', filter.npc);
     if (filter.handled) r.set('handled', filter.handled);
     call('GET', `/admin/npc/reports?${r}`).then((x) => setReports(x.reports)).catch((e) => setError(why(e)));
-  }, [filter]);
+  }, [filter, reportLimit]);
   useEffect(load, [load]);
 
-  const resolve = (id, resolution) => {
-    const reason = window.prompt(`'${RESOLUTION_LABEL[resolution]}' 로 처리해요. 메모를 적어 주세요 (감사 기록)`);
+  const resolve = async (id, resolution) => {
+    const reason = await askText(`'${RESOLUTION_LABEL[resolution]}' 로 처리해요. 메모를 적어 주세요 (감사 기록)`);
     if (!reason || reason.trim().length < 2) return;
     call('POST', `/admin/npc/reports/${id}/resolve`, { resolution, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
   };
@@ -136,7 +138,7 @@ export default function Npc() {
         </>
       )}
 
-      <h3>대사 신고 (최근 100)</h3>
+      <h3>대사 신고 (최근 {reportLimit})</h3>
       <div className="row">
         <select value={filter.handled} onChange={(e) => setFilter({ ...filter, handled: e.target.value })}>
           <option value="false">안 본 것</option><option value="true">처리한 것</option><option value="">모두</option>
@@ -159,6 +161,9 @@ export default function Npc() {
             ))}
           </tbody>
         </table>
+      )}
+      {reports && reports.length >= reportLimit && reportLimit < 500 && (
+        <button type="button" className="ghost more" onClick={() => setReportLimit((l) => Math.min(500, l + 100))}>더 보기</button>
       )}
 
       <NpcVoiceLab />

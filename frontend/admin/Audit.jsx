@@ -19,16 +19,25 @@ const ACTION_LABEL = {
 };
 const actionLabel = (a) => ACTION_LABEL[a] || a;
 
+const AUDIT_PAGE = 100;
+
 export default function Audit() {
   const [f, setF] = useState({ admin: '', target: '', action: '', from: '', to: '' });
   const [actions, setActions] = useState([]);
   const [rows, setRows] = useState(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [applied, setApplied] = useState({});
   const [error, setError] = useState('');
-  const load = useCallback((filter) => {
+  // 100줄씩. [더 보기]는 같은 거르기로 다음 100줄을 이어 붙인다
+  const load = useCallback((filter, offset = 0) => {
     setError('');
-    const q = new URLSearchParams({ limit: '200' });
+    const q = new URLSearchParams({ limit: String(AUDIT_PAGE), offset: String(offset) });
     Object.entries(filter).forEach(([k, v]) => { if (v) q.set(k, v); });
-    call('GET', `/admin/audit?${q}`).then((r) => setRows(r.actions)).catch((e) => setError(why(e)));
+    call('GET', `/admin/audit?${q}`).then((r) => {
+      setRows((prev) => (offset ? [...(prev || []), ...r.actions] : r.actions));
+      setHasMore(!!r.hasMore);
+      setApplied(filter);
+    }).catch((e) => setError(why(e)));
   }, []);
   useEffect(() => {
     load({});
@@ -71,6 +80,7 @@ export default function Audit() {
           </tbody>
         </table>
       )}
+      {hasMore && <button type="button" className="ghost more" onClick={() => load(applied, rows.length)}>더 보기 ({rows.length}줄 봄)</button>}
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { adminApi, maintenanceEndText } from './adminApi.js';
 import { when, why } from './adminFormat.js';
 import { askReason } from './adminActions.js';
 import { noticeKind } from './adminWords.js';
+import { askConfirm } from './adminDialog.js';
 
 const { callOnce } = adminApi(call, newKey);
 
@@ -36,7 +37,7 @@ export default function Notices() {
             <tr key={a.id}>
               <td>{noticeKind(a.kind)}</td><td>{a.title}<br /><small>{a.body}</small></td><td>{when(a.startsAt)} ~ {when(a.endsAt)}</td>
               <td>{a.cancelledAt ? '내림' : '게시'}</td>
-              <td>{!a.cancelledAt && a.kind === 'BANNER' && <button type="button" className="ghost" onClick={() => { const reason = askReason(`'${a.title}' 배너 내리기`); if (reason) act(call('POST', `/admin/announcements/${a.id}/cancel`, { reason })); }}>내리기</button>}</td>
+              <td>{!a.cancelledAt && a.kind === 'BANNER' && <button type="button" className="ghost" onClick={async () => { const reason = await askReason(`'${a.title}' 배너 내리기`); if (reason) act(call('POST', `/admin/announcements/${a.id}/cancel`, { reason })); }}>내리기</button>}</td>
             </tr>
           ))}
         </tbody>
@@ -62,9 +63,9 @@ function AnnounceForm({ onDone }) {
   const [endsAt, setEndsAt] = useState('');
   const [msg, setMsg] = useState('');
   const [onceKey, nextKey] = useOnceKey();
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    if (!title.trim() || !window.confirm(`${kind === 'TOAST' ? '지금 접속한 모두에게' : '배너로'} 보낼까요?`)) return;
+    if (!title.trim() || !(await askConfirm(`${kind === 'TOAST' ? '지금 접속한 모두에게' : '배너로'} 보낼까요?`))) return;
     callOnce('POST', '/admin/announcements', { kind, title, body, endsAt: endsAt ? new Date(endsAt).toISOString() : null }, onceKey)
       .then(() => { setMsg('보냈어요'); setTitle(''); setBody(''); nextKey(); onDone(); })
       .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(why(err)); });
@@ -99,20 +100,20 @@ function MaintenanceForm({ open, onDone, act }) {
         <p>{open.message}</p>
         <div className="row">
           <input type="datetime-local" value={extendTo} onChange={(e) => setExtendTo(e.target.value)} aria-label="새 예상 종료" />
-          <button type="button" className="ghost" disabled={!extendTo} onClick={() => {
-            const reason = askReason('점검 연장 (24시간 이내)');
+          <button type="button" className="ghost" disabled={!extendTo} onClick={async () => {
+            const reason = await askReason('점검 연장 (24시간 이내)');
             if (reason) act(call('POST', `/admin/maintenance/${open.id}/extend`, { endsAt: new Date(extendTo).toISOString(), reason }).then(() => setExtendTo('')));
           }}>연장</button>
         </div>
-        <button type="button" onClick={() => { const reason = askReason(open.active ? '점검 끝 (유저를 다시 들여보내요)' : '점검 예약 취소'); if (reason) act(call('POST', `/admin/maintenance/${open.id}/end`, { reason })); }}>
+        <button type="button" onClick={async () => { const reason = await askReason(open.active ? '점검 끝 (유저를 다시 들여보내요)' : '점검 예약 취소'); if (reason) act(call('POST', `/admin/maintenance/${open.id}/end`, { reason })); }}>
           {open.active ? '점검 끝' : '예약 취소'}
         </button>
       </div>
     );
   }
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    if (!endsAt || !window.confirm(startsAt ? '점검을 예약할까요?' : '지금 바로 점검을 시작할까요? 관리자 빼고 모두 내보내져요.')) return;
+    if (!endsAt || !(await askConfirm(startsAt ? '점검을 예약할까요?' : '지금 바로 점검을 시작할까요? 관리자 빼고 모두 내보내져요.', { danger: true, twice: true, confirmText: startsAt ? '예약' : '점검 시작' }))) return;
     call('POST', '/admin/maintenance', { startsAt: startsAt ? new Date(startsAt).toISOString() : null, endsAt: new Date(endsAt).toISOString(), message, autoEnd })
       .then(() => { setMsg(''); onDone(); })
       .catch((err) => setMsg(why(err)));

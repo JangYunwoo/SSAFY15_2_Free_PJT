@@ -125,7 +125,7 @@ test('유저 상세 메인 미션 관리 UI는 상태 · 미션 켜기 끄기 ·
   assert.match(source, /ON · 깸/);
   assert.doesNotMatch(source, /chapter > story\.maxReachedChapter/);
   assert.match(source, /메인 미션 끄기/);
-  assert.match(source, /window\.confirm/);
+  assert.match(source, /await askConfirm\(/);
   assert.match(source, /작업 사유 \(감사 로그 기록 필수\)/);
   assert.match(source, /<MainStoryManagement key=\{p\.id\}/, '플레이어 변경 시 입력·결과 상태를 초기화한다');
   assert.match(source, /return onDone\?\.\(\)/, '상세 새로고침이 끝날 때까지 재실행을 막는다');

@@ -20,6 +20,7 @@ import Audit from './Audit.jsx';
 import Ops from './Ops.jsx';
 import Npc from './Npc.jsx';
 import { Login, Logout } from './Login.jsx';
+import DialogHost from './DialogHost.jsx';
 import ContentAdmin from './ContentAdmin.jsx';
 import Switches from './Switches.jsx';
 import { adminApi, gateFromError } from './adminApi.js';
@@ -131,6 +132,7 @@ export default function AdminApp() {
         {tab === 'battle' && <BattleOps />}
         {tab === 'npc' && <Npc />}
       </main>
+      <DialogHost />
     </div>
   );
 }

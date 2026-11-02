@@ -4,6 +4,7 @@ import GenerationMetrics from './GenerationMetrics.jsx';
 import {
   PROFILES, STATUSES, failureText, generationAdminApi, jobActions, seconds, statusLabel,
 } from './generationAdmin.js';
+import { askText } from './adminDialog.js';
 
 // ============================================================
 //  AI 생성 (8번 공통 생성 플랫폼) — 모든 종류의 작업 검색 · 실패 이유 · 재시도 · 취소 · 자산 끄기
@@ -15,8 +16,8 @@ const why = (e) => e?.message || '요청에 실패했어요';
 
 function useReason(onDone) {
   const [msg, setMsg] = useState('');
-  const act = (label, fn) => {
-    const reason = window.prompt(`${label} — 사유 (기록용, 꼭 써 주세요)`, '');
+  const act = async (label, fn) => {
+    const reason = await askText(`${label} — 사유 (기록용, 꼭 써 주세요)`, '');
     if (reason === null) return;
     if (!reason.trim()) { setMsg('사유를 써야 해요.'); return; }
     setMsg('');

@@ -5,6 +5,7 @@ import {
   modeLabel, nodeText, phaseLabel, tickText, zoneText,
 } from './battleOps.js';
 import Term from './Term.jsx';
+import { askConfirm } from './adminDialog.js';
 
 // 배틀 경기 (5번 추가할 일 1장): 진행 중 방 목록(5초마다) · 행 누르면 참가자 · 강제 종료(사유 2~200자 필수, 보상 없음).
 // 방 상태 · 관리자 id 는 서버가 정한다. 화면이 보내는 건 방 id 와 사유뿐.
@@ -163,10 +164,10 @@ function EndForm({ m, api, onClose, onDone }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const ok = battleEndReason(reason) !== null;
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     if (!ok || busy) return;
-    if (!window.confirm(`${m.roomName} (${phaseLabel(m.phase)}) 경기를 강제 종료할까요? 기록 · 경험치가 남지 않아요.`)) return;
+    if (!(await askConfirm(`${m.roomName} (${phaseLabel(m.phase)}) 경기를 강제 종료할까요? 기록 · 경험치가 남지 않아요.`, { danger: true, twice: true, confirmText: '강제 종료' }))) return;
     setBusy(true);
     api.end(m.id, reason)
       .then((r) => onDone(endResultText(r)))
