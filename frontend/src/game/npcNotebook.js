@@ -48,6 +48,15 @@ export function lifeLine(career) {
   return `📖 ${l.chapter}장 ${l.chapterTitle || ''} · ${home}`.replace('장  ·', '장 ·');
 }
 
+// AI 주민 인생 목표 한 줄 (설계 ai-npc-world 8-1, S5): "🎯 닭 100마리 농장 37/100마리 · 병아리 들이기" · 이룬 뒤엔 "🎯 닭 100마리 농장 이룸!"
+export function questLine(career) {
+  const q = career?.quest;
+  if (!q || !q.title || !Number.isFinite(Number(q.target))) return '';
+  if (q.done) return `🎯 ${q.title} 이룸!`;
+  const count = Math.max(0, Math.min(Number(q.target), Number(q.count) || 0));
+  return `🎯 ${q.title} ${count}/${q.target}${q.unit || ''}${q.stageTitle ? ` · ${q.stageTitle}` : ''}`;
+}
+
 // 서버 카드 + 지금 서 있는 자리(live: { [code]: { x, z, area, look, name, nick } }) → 화면 카드
 //  알게 된 칸 수 · 모르는 칸은 이름만 (내용은 서버가 안 줌)
 export function notebookCards(book, live = {}) {
@@ -76,6 +85,7 @@ export function notebookCards(book, live = {}) {
       secret: !!r.secret,
       career: careerLine(r.career),
       life: lifeLine(r.career),
+      quest: questLine(r.career),
       request: r.request?.label ? `${r.request.state === 'ready' ? '✅' : '📝'} ${r.request.label.replace(/^\P{L}+/u, '')}${r.request.state === 'ready' ? ' — 했어요! 알려 주세요' : ''}` : '',
     };
   });
