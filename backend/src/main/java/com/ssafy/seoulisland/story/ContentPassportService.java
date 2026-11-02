@@ -14,7 +14,7 @@ import com.ssafy.seoulisland.game.ContentTier;
 import com.ssafy.seoulisland.game.GameCatalog;
 
 /**
- * 3막 '서울 시민'의 콘텐츠 여권. 칸마다 서버 원장 한 줄(증빙 id)이 있어야 채워진다.
+ * 3막 '서울 시민'의 콘텐츠 스탬프. 칸마다 서버 원장 한 줄(증빙 id)이 있어야 채워진다.
  *
  * <ul>
  *   <li>소급 인정: 여권이 생기기 전의 원장도 인정한다 (보상이 없는 기록이라 중복 지급이 생기지 않는다).</li>

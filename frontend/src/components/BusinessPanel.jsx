@@ -92,7 +92,7 @@ export function BusinessPanelView({ data, busy = false, onRegister = () => {}, o
   if (!data) return null;
   if (!data.available) return <section className="business-panel locked" aria-label="사업 운영">
     <strong>🏢 나만의 사업</strong>
-    <p>콘텐츠 여권을 완성하면 업종을 골라 사업을 시작할 수 있어요.</p>
+    <p>콘텐츠 스탬프을 완성하면 업종을 골라 사업을 시작할 수 있어요.</p>
   </section>;
   const { business, preview, history = [], summary, sectors = [] } = data;
   const current = sectors.find((s) => s.code === business?.sector);

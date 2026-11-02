@@ -72,7 +72,7 @@ export function buildHongdaePlayground({ M, col, colC, sign, mini, marker, add, 
   if (mini) {
     // Keep the existing place/map label, and make E at the entrance launch battle royale.
     for (const it of world.interactables || []) if (it.at === l.id && it.kind === 'dialog') it.hidden = true;
-    mini('battleroyale', '그림 총 배틀로얄 · 4~8인', 0, 3.1, 0, 3.8, 1.5);
+    mini('battleroyale', '배틀로얄', 0, 3.1, 0, 3.8, 1.5);
     marker?.(0, 3.7, 0);
     M.box(1.5,.025,.55,'#a8cdda',0,.065,2.5);
     if (typeof document !== 'undefined') {

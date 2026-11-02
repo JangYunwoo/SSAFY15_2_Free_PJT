@@ -248,7 +248,7 @@ public class AdminStoryOpsService {
         if ("PAUSED".equals(p.status())) return "관리자가 메인 미션을 다시 켜야 진행할 수 있어요.";
         if (!"COMPLETED".equals(p.status())) return p.chapter() + "장 " + p.step() + " 단계를 서버 기록으로 채우기";
         return switch (act) {
-            case "ACT3" -> next == null ? "여권 완성 — 다음 접속 때 4막으로" : "여권 칸 채우기: " + next.title();
+            case "ACT3" -> next == null ? "스탬프 완성 — 다음 접속 때 4막으로" : "스탬프 칸 채우기: " + next.title();
             case "ACT4" -> biz.sector() == null ? "업종을 골라 사업 등록하기" : "이번 주 계약을 채우고 주간 정산하기";
             case "ACT5" -> q.conditions().stream().filter(c -> !c.met()).findFirst()
                     .map(c -> c.title() + ": " + c.blocker()).orElse("최종 자격 다시 판정하기");

@@ -50,7 +50,7 @@ export function buildEndingScenes(snapshot = {}) {
   const records = join([
     has(s.totalEarned) && `번 돈 ${n(s.totalEarned)}냥`, has(s.netWorth) && `순자산 ${n(s.netWorth)}냥`,
     has(s.racingLevel) && `레이싱 Lv ${s.racingLevel}`, has(s.bestLapSeconds) && `최고 랩 ${Number(s.bestLapSeconds).toFixed(3)}초`,
-    has(s.activeDays) && `${n(s.activeDays)}일의 서울살이`, has(s.passportTotal) && `콘텐츠 여권 ${n(s.passportDone)}/${n(s.passportTotal)}`]);
+    has(s.activeDays) && `${n(s.activeDays)}일의 서울살이`, has(s.passportTotal) && `콘텐츠 스탬프 ${n(s.passportDone)}/${n(s.passportTotal)}`]);
   add('records', '나의 기록', records, '📜');
   scenes.push({ id: 'closing', title: FINALE_TITLE, caption: ENDING_CLOSING, badge: '✨' });
   return scenes;
