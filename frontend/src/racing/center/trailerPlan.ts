@@ -1,13 +1,14 @@
 /**
  * 레이싱 입장 트레일러 (docs/1101todo리스트.md #13) — 그리지 않는 계산만 (테스트 대상).
- * - 레이싱 센터에 들어갈 때마다 재생. 레이스 설정의 '입장 영상' 켬 · 끔으로 끌 수 있다 (이 브라우저 저장소, 기본 켬).
+ * - 레이싱 센터에 들어갈 때마다 무조건 재생. 끄는 길은 센터 안 레이스 설정의 '입장 영상 · 끔' 하나 (이 브라우저 저장소, 기본 켬).
+ *   예전 키(seoulisland.racing.trailer)에 남은 '끔'은 따르지 않는다 — 다시 켠 상태에서 시작 (v2).
  *   저장소가 막혀도(시크릿 창 등) 오류 없이 기본값(켬)으로 지나간다.
  * - 약 3초: 카메라가 앞 → 옆 → 뒤 위로 돌며 우리 섬 주민 F1 레이서들을 따라간다.
  */
 
 export const TRAILER_SECONDS = 3.2;
 /** 입장 영상 켬 · 끔 (그래픽 품질처럼 이 브라우저 localStorage 에 기억). '0' = 끔, 그 밖 = 켬. */
-export const TRAILER_SETTING_KEY = 'seoulisland.racing.trailer';
+export const TRAILER_SETTING_KEY = 'seoulisland.racing.trailer.v2';
 /** 차들이 달리는 빠르기 (m/s) — 3초 남짓이면 약 190 m. */
 export const TRAILER_SPEED = 62;
 

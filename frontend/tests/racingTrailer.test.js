@@ -80,3 +80,13 @@ test('트레일러: 제목은 중반에 나타나 끝에서 사라짐', () => {
   assert.ok(titleOpacity(2.3) > 0.9);
   assert.ok(titleOpacity(TRAILER_SECONDS) < 0.05);
 });
+
+// Value: protects=racing entry trailer always plays; fails_when=reduced-motion, a slow car load or a missing WebGL skips it, or an old 'off' from the v1 key still hides it; why_new=user asked the trailer to always show (off only via the racing-center setting); seam=none; no_claim=actual rendering
+test('트레일러: 무조건 나옴 — 움직임 줄이기 · 차 로딩 실패 · WebGL 없음에도, 끄는 건 센터 설정뿐', () => {
+  const src = source('../src/racing/center/RacingTrailer.ts');
+  assert.doesNotMatch(src, /prefers-reduced-motion/);
+  assert.doesNotMatch(src, /if \(!built\) \{ end\(\); return; \}/);
+  assert.match(src, /const shown = built \?\? \[\]/);
+  assert.match(src, /setTimeout\(end, TRAILER_SECONDS \* 1000\)/);
+  assert.equal(TRAILER_SETTING_KEY, 'seoulisland.racing.trailer.v2', '예전 끔은 초기화');
+});
