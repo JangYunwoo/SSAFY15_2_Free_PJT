@@ -1,4 +1,4 @@
-// 논현 가구점 가구 모형 모음 (1차 25종 · 2차 40종): style → (g, item) 로 g 에 모형을 붙임 (shared/items.json style)
+// 논현 가구점 가구 모형 모음 (1차 25종 · 2차 40종 · 3차 29종): style → (g, item) 로 g 에 모형을 붙임 (shared/items.json style)
 import { STORAGE_MODELS } from './storage.js';
 import { SEATING_MODELS } from './seating.js';
 import { LIVING_MODELS } from './living.js';
@@ -11,5 +11,9 @@ import { KITCHEN_MODELS } from './kitchen.js';
 import { WOOD_LOUNGE_MODELS } from './woodLounge.js';
 import { SOFT_LOUNGE_MODELS } from './softLounge.js';
 import { CURIO_MODELS } from './curios.js';
+import { LIVING_ROOM_MODELS } from './livingRoom.js';
+import { LIVING_SMALL_MODELS } from './livingSmall.js';
+import { PINK_KITCHEN_MODELS } from './pinkKitchen.js';
+import { KITCHEN_SMALL_MODELS } from './kitchenSmall.js';
 
-export const FURNITURE_MODELS = { ...STORAGE_MODELS, ...SEATING_MODELS, ...LIVING_MODELS, ...PLANT_MODELS, ...PROP_MODELS, ...LIGHT_MODELS, ...GREENERY_MODELS, ...BATH_MODELS, ...KITCHEN_MODELS, ...WOOD_LOUNGE_MODELS, ...SOFT_LOUNGE_MODELS, ...CURIO_MODELS };
+export const FURNITURE_MODELS = { ...STORAGE_MODELS, ...SEATING_MODELS, ...LIVING_MODELS, ...PLANT_MODELS, ...PROP_MODELS, ...LIGHT_MODELS, ...GREENERY_MODELS, ...BATH_MODELS, ...KITCHEN_MODELS, ...WOOD_LOUNGE_MODELS, ...SOFT_LOUNGE_MODELS, ...CURIO_MODELS, ...LIVING_ROOM_MODELS, ...LIVING_SMALL_MODELS, ...PINK_KITCHEN_MODELS, ...KITCHEN_SMALL_MODELS };

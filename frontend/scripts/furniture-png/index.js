@@ -1,4 +1,4 @@
-// 논현 가구 그림 모음 (1차 25종 · 2차 40종): id → (g, S) 로 1024×1024 캔버스에 그림 (파일 이름은 shared/items.json png)
+// 논현 가구 그림 모음 (1차 25종 · 2차 40종 · 3차 29종): id → (g, S) 로 1024×1024 캔버스에 그림 (파일 이름은 shared/items.json png)
 import { STORAGE_PAINTERS } from './storage.js';
 import { SEATING_PAINTERS } from './seating.js';
 import { LIVING_PAINTERS } from './living.js';
@@ -11,5 +11,9 @@ import { KITCHEN_PAINTERS } from './kitchen.js';
 import { WOOD_LOUNGE_PAINTERS } from './woodLounge.js';
 import { SOFT_LOUNGE_PAINTERS } from './softLounge.js';
 import { CURIO_PAINTERS } from './curios.js';
+import { LIVING_ROOM_PAINTERS } from './livingRoom.js';
+import { LIVING_SMALL_PAINTERS } from './livingSmall.js';
+import { PINK_KITCHEN_PAINTERS } from './pinkKitchen.js';
+import { KITCHEN_SMALL_PAINTERS } from './kitchenSmall.js';
 
-export const PAINTERS = { ...STORAGE_PAINTERS, ...SEATING_PAINTERS, ...LIVING_PAINTERS, ...PLANT_PAINTERS, ...PROP_PAINTERS, ...LIGHT_PAINTERS, ...GREENERY_PAINTERS, ...BATH_PAINTERS, ...KITCHEN_PAINTERS, ...WOOD_LOUNGE_PAINTERS, ...SOFT_LOUNGE_PAINTERS, ...CURIO_PAINTERS };
+export const PAINTERS = { ...STORAGE_PAINTERS, ...SEATING_PAINTERS, ...LIVING_PAINTERS, ...PLANT_PAINTERS, ...PROP_PAINTERS, ...LIGHT_PAINTERS, ...GREENERY_PAINTERS, ...BATH_PAINTERS, ...KITCHEN_PAINTERS, ...WOOD_LOUNGE_PAINTERS, ...SOFT_LOUNGE_PAINTERS, ...CURIO_PAINTERS, ...LIVING_ROOM_PAINTERS, ...LIVING_SMALL_PAINTERS, ...PINK_KITCHEN_PAINTERS, ...KITCHEN_SMALL_PAINTERS };
