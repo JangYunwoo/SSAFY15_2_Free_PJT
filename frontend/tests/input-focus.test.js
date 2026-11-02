@@ -21,7 +21,7 @@ function fixture(mode = 'world') {
     movementAccess: () => navigationControls(state, { dialog: context.dialog }),
     MOVE_KEYS: ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
     PTT_KEY: 'KeyB', NOTEBOOK_KEY: 'KeyJ', voice: { active: false, setPushToTalk() {} },
-    tour: null, firstTut: null, cab: null, subway: null, trainRide: null, navigation: null, goal: null, homePlacing: null, seaFishing: { active: false },
+    tour: null, firstTut: null, cab: null, subway: null, trainRide: null, navigation: null, boatGuide: null, goal: null, homePlacing: null, seaFishing: { active: false },
     interior: {}, ride: { req: null, riding: false }, car: { driving: false }, taxi: { riding: false }, seated: false,
     hideHint() {}, jump: () => actions.push('jump'), interact: () => actions.push('interact'),
     interactInside: () => actions.push('inside'), standUp: () => actions.push('stand'),
@@ -157,4 +157,16 @@ test('a repeated dialogue cleanup does not clear new movement or steal a new pan
   const h = fixture();h.context.dialog = { lines: ['완료'] };h.context.closeDialog();
   h.keys.add('KeyW');const input = { tagName: 'INPUT' };h.doc.activeElement = input;
   h.context.closeDialog();assert.equal(h.keys.has('KeyW'), true);assert.equal(h.doc.activeElement, input);
+});
+
+test('a movement key on an auto-sailing water taxi switches to manual steering and keeps the boat guide', () => {
+  const h = fixture();
+  h.context.boatGuide = { automatic: true };
+  h.context.boatAutoManual = () => { h.actions.push('boatManual'); h.context.boatGuide.automatic = false; };
+  h.context.stopNavigation = () => h.actions.push('stop');
+  h.down(h.event('KeyW'));
+  assert.deepEqual(h.actions.filter((a) => a === 'boatManual' || a === 'stop'), ['boatManual']);
+  h.context.boatGuide.automatic = true;
+  h.down(h.event('Escape'));
+  assert.ok(h.actions.includes('stop'), 'Esc stops the automatic boat like the car');
 });
