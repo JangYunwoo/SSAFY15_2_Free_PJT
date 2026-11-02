@@ -153,6 +153,7 @@ import { Loans } from './loans.js';
 import { walletApi } from '../api/walletApi.js';
 import { socialApi } from '../api/socialApi.js';
 import { mailApi } from '../api/mailApi.js';
+import { cityHallFundName } from '../data/cityHallFunds.js';
 import { noticeApi } from '../api/noticeApi.js';
 import { tutorialApi } from '../api/tutorialApi.js';
 import { TutorialDirector, ARRIVAL_SHOTS, TOUR_SHOTS, TALK_GOAL } from './firstTutorial.js';
@@ -170,6 +171,7 @@ import { upscaleMinimap } from './minimapUpscale.js';
 import { layoutMinimapLabels, nudgeOffRoads } from './minimapLabels.js';
 import { npcMapDots, npcMapPlaces, npcPlaceId } from './mapNpcs.js';
 import { stickKeys } from './joystick.js';
+import { vehicleCamYaw } from './vehicleCamera.js';
 import { PeopleToasts } from './peopleToasts.js';
 // 걸어서 못 건너는 섬 (id = 그 섬 선착장 id) · 섬 ↔ 본토 길 안내는 선착장 · 수상택시를 거친다 (islandRoute.js)
 const NODEUL_SITE = LANDMARKS.find((l) => l.id === 'nodeul');
@@ -1936,7 +1938,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const leg = boatLegFor({ piers: world.piers, from: pier, place: walkGuide.current?.place || null, ...pending });
       boatPending = null;
       if (leg) { stopNavigation(); startBoatGuide(leg); toast(boardMessage(pier, leg.pier)); }
-      else toast(coarsePointer() ? '수상택시 출발! 조이스틱으로 운전하거나 가고 싶은 물 위를 탭 · ⚡ 가속 · 선착장 앞에서 내리기 버튼' : '수상택시 출발! WASD 운전 · Shift 가속 · 물 위 클릭으로 자동 운항 · 지도 안 한강·바다 어디든 · 선착장 앞에서 E 내리기');
+      else toast(coarsePointer() ? '수상택시 출발! 조이스틱 위/아래 가속·브레이크/후진, 좌/우 조향 · 물 위 탭 자동 운항 · ⚡ 가속 · 선착장 앞에서 내리기' : '수상택시 출발! W/S 가속·브레이크/후진 · A/D 조향 · Shift 가속 · 물 위 클릭 자동 운항 · 선착장 앞에서 E 내리기');
     }
     if (nearest.kind === 'car') {
       enterCar();
@@ -1960,7 +1962,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.open(); toast(`${nearest.pier.name} 선착장에 내렸어요`);
     }
     if (nearest.kind === 'tour') startTour();
-    if (nearest.kind === 'cityhallFund') { void claimCityHallFund(); return; }
+    if (nearest.kind === 'cityhallFund') { void openCityHallDesk(); return; }
     if (nearest.kind === 'fishingBlocked') { toast(nearest.message || PIER_NO_FISHING_MESSAGE); return; }
     if (nearest.kind === 'pool') { sfx.click(); toast(POOL_MESSAGE); return; } // 강원 아일랜드 수영장: 수영복 · 물 안 이동은 다음 작업
     if (nearest.kind === 'seaFishing') { if (!storyLocked('FISHING', '낚시') && !tierLocked('FISHING')) startSeaFishing(nearest.spot); return; }
@@ -3141,9 +3143,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     let autoStep = false, clickStep = false;
     if (taxi.riding) {
       const still = dialog || ui.get().tutorialDialogOpen || seaFishing.active; // 배낚시 중에는 배를 조종하지 않음 (A/D 는 낚싯대 방향)
-      if (boatGuide?.automatic && stick) boatAutoManual(); // 폰: 조이스틱을 잡으면 직접 운전
-      if (boatGuide?.automatic) { if (still) { taxi.goal = null; boatPilot.reset(); } else boatAutoSteer(dt); } // 대화 · 낚시 중에는 잠깐 멈춤
-      const b = taxi.update(dt, t, still ? new Set() : keys, cam.yaw, still ? null : stick);
+      if (boatGuide?.automatic && stick) boatAutoManual();
+      if (boatGuide?.automatic) { if (still) { taxi.goal = null; boatPilot.reset(); } else boatAutoSteer(dt); }
+      if (still) taxi.goal = null;
+      const b = taxi.update(dt, t, still ? new Set() : stickKeys(keys, stick));
+      cam.yaw = vehicleCamYaw(cam.yaw, b.heading, b.speed, dt, drag.on);
       yaw = b.heading;
       player.position.set(b.x - Math.sin(b.heading) * 0.55, b.y, b.z - Math.cos(b.heading) * 0.55);
       player.visible = b.sink < 0.6;
@@ -3169,7 +3173,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       player.visible = riderShown(); // 1인칭으로 걷다 탔으면 다시 보이게 · 사람 숨기기면 차만 (riderVisibility.js)
       player.position.set(c.x, c.y, c.z);
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
-      if (!drag.on && Math.abs(c.speed) > 0.5) { let d = c.heading + Math.PI - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * 2.2)); }
+      cam.yaw = vehicleCamYaw(cam.yaw, c.heading, c.speed, dt, drag.on);
       ui.set({ speed: Math.round(Math.abs(c.speed) * 9) });
     } else if (access.manual || (navigation?.automatic && access.automatic)) {
       let f = 0, r = 0;
@@ -3261,6 +3265,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const em = !work && !moving && !airborne && !devDoze && !seated && !car.driving && !ride.riding && !taxi.riding && !seaFishing.active ? emoteNow(myEmote, performance.now()) : null;
     if (!em) myEmote = null;
     avatar.animate(dt, t, { moving, run: running, fast: coffeeSpeed(coffeeUntil, performance.now()), air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: em?.id === 'wave', fidget: !devDoze && !em });
+    if (seaFishing.active) seaFishing.setNight(dayNight.sample(gameMinutes / 60).night); // 밤엔 찌 케미가 형광
     seaFishing.update(dt, t);
     const inCar = mode === 'world' && (car.driving || ride.riding);
     const sw = avatar.seatPose(dt, (!!seated && !seated.lie) || inCar); // 누울 땐 다리를 굽히지 않음
@@ -3293,6 +3298,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     cam.target.lerp(_camGoal.set(player.position.x, player.position.y + PERSON, player.position.z), 1 - Math.exp(-dt * 6));
     if (dressing) { cam.fpT = 0; placeWardrobeCamera(dt, ui.get().shop.zoom); }
     else { wardrobeCam.on = false; placeCamera(dt); }
+    const fishShow = seaFishing.showcaseView(); // 낚은 물고기 보여 주기: 카메라가 물고기 둘레를 반 바퀴 (Space 건너뛰기)
+    if (fishShow && !dressing) { camera.position.set(fishShow.pos.x, fishShow.pos.y, fishShow.pos.z); camera.lookAt(fishShow.look.x, fishShow.look.y, fishShow.look.z); }
     avatar.hideHeadNear(camera.position, cam.fpT >= 0.5); // 1인칭: 머리만 숨기고 몸·손은 보임 (이름표는 syncOthers 에서 숨김)
 
     nearest = null;
@@ -3648,26 +3655,42 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const name = best.giver || best.name || '이웃';
     if (startNavigationTo({ x: best.x, z: best.z, name }).ok) toast(`${name}에게 길을 안내해요`);
   }
-  // 🏛️ 생활 정착 지원금: 메일함이 아니라 서울시청 민원실(현관 앞)에서 E 키로 받는다 (서버 POST /me/mail/city-hall/claim)
+  // 🏛️ 정착 지원금 (서울 정착 1,000냥 · 생활 정착 520냥): 메일함이 아니라 서울시청 민원실(현관 앞)에서 E 키로 받는다
+  //  받을 게 하나면 바로 받고, 여러 개 쌓였으면 민원실 창(CityHallDesk)에 종류별 슬롯을 띄워 [받기] 로 하나씩 (서버 GET /me/mail/city-hall · POST …/claim?mailId=)
   let cityHallBusy = false;
-  async function claimCityHallFund() {
+  async function openCityHallDesk() {
     if (!save.member || !save.authenticated) { sfx.miss(); toast('로그인하면 시청 민원실에서 지원금을 받을 수 있어요'); return; }
     if (cityHallBusy) return;
     cityHallBusy = true;
+    let items;
+    try { items = (await mailApi.cityHall()).items || []; }
+    catch (e) { sfx.miss(); toast(e?.message || '민원실 창구를 열지 못했어요. 잠시 뒤 다시 해 주세요'); return; }
+    finally { cityHallBusy = false; }
+    if (!items.length) { sfx.miss(); toast('민원실: 지금은 받아 갈 지원금이 없어요'); return; }
+    if (items.length === 1) { await claimCityHallFund(items[0].id); return; }
+    hideHint(); openShopPanel('cityhall', { items });
+  }
+  // 지원금 하나 받기 → 서버 결과 (실패하면 null) · 지갑 · 스토리 · 메일 배지 갱신
+  async function claimCityHallFund(mailId) {
+    if (!save.member || !save.authenticated) { sfx.miss(); toast('로그인하면 시청 민원실에서 지원금을 받을 수 있어요'); return null; }
+    if (cityHallBusy) return null;
+    cityHallBusy = true;
     try {
-      const r = await mailApi.claimAtCityHall();
+      const r = await mailApi.claimAtCityHall(mailId);
       sfx.coin(); save.setCoins(r.coinBalance);
-      toast(`🏛️ 민원실에서 생활 정착 지원금 ${Number(r.coins).toLocaleString()}냥을 받았어요!`, 3600);
+      toast(`🏛️ 민원실에서 ${cityHallFundName(r.code)} ${Number(r.coins).toLocaleString()}냥을 받았어요!`, 3600);
       void mainStory.refresh().catch(() => {});
       refreshSocial();
+      return r;
     } catch (e) {
       sfx.miss();
       toast(e?.code === 'CITY_HALL_NOTHING' ? '민원실: 지금은 받아 갈 지원금이 없어요' : e?.message || '지원금을 받지 못했어요. 잠시 뒤 다시 해 주세요');
+      return null;
     } finally { cityHallBusy = false; }
   }
   function guideCityHallFund() {
     const desk = world.interactables.find((it) => it.kind === 'cityhallFund');
-    if (mode !== 'world' || !player || !desk) { toast('광화문광장 옆 서울시청 민원실에서 생활 정착 지원금 520냥을 받아 주세요'); return; }
+    if (mode !== 'world' || !player || !desk) { toast('광화문광장 옆 서울시청 민원실에서 정착 지원금을 받아 주세요'); return; }
     const result = startNavigationTo({ x: desk.x, z: desk.z, name: '서울시청 민원실' });
     if (result.ok) toast(result.via ? `서울시청 민원실까지 · ${islandRouteNote(result.via)}` : '서울시청 민원실까지 길을 안내해요 · 현관 앞에서 E 키로 지원금을 받으세요', result.via ? 4200 : 3600);
   }
@@ -4955,6 +4978,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     guideMainStoryJob,
     guideCityHallFund: () => guideCityHallFund(),
+    claimCityHallFund: (mailId) => claimCityHallFund(mailId),
     showGyeongbokLapGuide,
     mainStoryWalkingChallenge,
     licenseTest: () => licenseRun.begin(),

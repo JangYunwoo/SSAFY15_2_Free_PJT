@@ -40,11 +40,12 @@ class StoryCoinRewardLockTest {
         Map<String, Long> granted = new LinkedHashMap<>();
         Matcher r = Pattern.compile("rewardCoins\\(\\s*playerId\\s*,\\s*([^,]+?)\\s*,\\s*([^)]+?)\\s*\\);").matcher(src);
         while (r.find()) granted.merge(text(r.group(1), constants), number(r.group(2), constants), Long::sum);
-        // 생활 정착 지원금은 지갑이 아니라 우편으로 간다 (보상 코드 FARM_STARTER_FUND)
+        // 서울 정착 지원금 · 생활 정착 지원금은 지갑이 아니라 메일로 알리고 서울시청 민원실에서 받는다 (cityHallCoins)
         int mails = count(src, "mail.sendCoins(");
-        assertThat(mails).as("story coin mails").isEqualTo(1);
+        assertThat(mails).as("story coin mails (cityHallCoins 한 곳)").isEqualTo(1);
         assertThat(src).contains("mail.sendCoins(playerId, MailService.Kind.STORY_REWARD");
-        granted.merge("FARM_STARTER_FUND", number("FARM_STARTER_FUND", constants), Long::sum);
+        Matcher h = Pattern.compile("cityHallCoins\\(\\s*playerId\\s*,\\s*(\"[^\"]+\")\\s*,\\s*(\\w+)\\s*,").matcher(src);
+        while (h.find()) granted.merge(text(h.group(1), constants), number(h.group(2), constants), Long::sum);
 
         assertThat(granted).containsExactlyInAnyOrderEntriesOf(EXPECTED);
         assertThat(granted.values().stream().mapToLong(Long::longValue).sum()).isEqualTo(3_170L);

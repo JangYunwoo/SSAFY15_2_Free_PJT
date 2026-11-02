@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { GANGWON_ISLAND, HX, HZ, NX, NZ, SeoulMap, T, WK, onGangwonIsland } from '../src/game/seoulMap.js';
 import { isSeaFishingShore, isSeaFishingWater, nearestSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
-import { READY_TEXT, WorldSeaFishing, fishingTurnInput, waitAfterServerBite } from '../src/game/worldSeaFishing.js';
+import { READY_TEXT, SHOWCASE_SECONDS, WorldSeaFishing, fishingGear, fishingTurnInput, setBobberGlow, showcaseHeading, showcaseOrbit, waitAfterServerBite } from '../src/game/worldSeaFishing.js';
 import { armBite, createBite } from '../src/game/fishingBite.js';
 import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
 
@@ -285,4 +285,52 @@ test('dismiss puts a landed fish down, while failure messages still clear by the
   assert.equal(fishing.holding, false);
   fishing.update(2, 0);
   assert.equal(fishing.phase, 'ready', 'a failure result returns to ready automatically');
+});
+
+// Value: protects=낚은 직후 물고기를 얼굴 앞에 띄우고 카메라가 옆 → 앞모습 → 반대 옆으로 반 바퀴, Space 로 건너뛰면 카드가 뜸; fails_when=카메라가 돌지 않거나 반 바퀴가 아니거나 가운데에서 머리(앞모습)를 보지 않거나 Space 가 바로 내려놓기가 됨; why_new=보여 주기 카메라 신규; seam=engine 이 showcaseView 로 카메라를 덮어씀; no_claim=실제 화면 구도
+test('a landed fish gets a half-turn showcase camera that Space skips before the card appears', async () => {
+  const dir = { dx: 0, dz: 1 }, c = { x: 0, y: 2, z: 0 };
+  const start = showcaseOrbit(c, dir.dx, dir.dz, 0.6, 0), mid = showcaseOrbit(c, dir.dx, dir.dz, 0.6, 0.5), end = showcaseOrbit(c, dir.dx, dir.dz, 0.6, 1);
+  assert.ok(start.pos.z < 0, 'starts on the player side');
+  assert.ok(end.pos.z > 0 && Math.abs(end.pos.x) < 1e-9, 'ends on the water side: half a turn');
+  const head = new THREE.Vector3(1, 0, 0).applyEuler(new THREE.Euler(0, showcaseHeading(dir.dx, dir.dz), 0));
+  const toCam = new THREE.Vector3(mid.pos.x - c.x, 0, mid.pos.z - c.z).normalize();
+  assert.ok(head.dot(toCam) > 0.99, 'halfway the camera looks the fish in the face (front view)');
+  assert.ok(Math.abs(head.dot(new THREE.Vector3(start.pos.x, 0, start.pos.z).normalize())) < 1e-6, 'at the start it sees the side');
+
+  const { fishing } = hookingFishing({ onCatch: async () => ({ name: '참돔', lengthCm: 40, color: '#d67768', grade: 'A', shape: 'deep' }) });
+  fishing.scene = new THREE.Scene();
+  fishing.cardEl = { hidden: true, innerHTML: '' };
+  const head3 = new THREE.Object3D(); head3.position.set(0, 1.6, 0);
+  fishing.avatar.joints.head = head3;
+  fishing.spot = { dx: 0, dz: 1 };
+  fishing.update(1.05, 0);
+  for (let i = 0; i < 3; i++) { fishing.update(0.1, 0); fishing.tap(); }
+  await new Promise((resolve) => setImmediate(resolve));
+  fishing.update(0.5, 0);
+  assert.equal(fishing.phase, 'caught');
+  assert.ok(fishing.showcase, 'the showcase starts');
+  assert.equal(fishing.cardEl.hidden, true, 'the card waits for the showcase');
+  fishing.update(0.1, 0.1);
+  const v1 = fishing.showcaseView();
+  fishing.update(0.5, 0.6);
+  const v2 = fishing.showcaseView();
+  assert.ok(v1 && v2 && Math.hypot(v1.pos.x - v2.pos.x, v1.pos.z - v2.pos.z) > 0.05, 'the camera moves around the fish');
+  fishing.press();
+  assert.equal(fishing.showcase, null, 'Space skips');
+  assert.equal(fishing.showcaseView(), null);
+  assert.equal(fishing.phase, 'caught', 'skipping does not put the fish down');
+  assert.equal(fishing.cardEl.hidden, false, 'the card appears after the showcase');
+  assert.ok(SHOWCASE_SECONDS >= 2.5 && SHOWCASE_SECONDS <= 4);
+});
+
+// Value: protects=밤에는 찌 케미가 형광으로 빛남; fails_when=밤에도 낮 색이거나 낮에 빛무리가 남음; why_new=밤 형광 찌 신규; seam=engine 이 dayNight night 를 setNight 로; no_claim=실제 밝기
+test('the bobber chem light glows fluorescent at night only', () => {
+  const { bobber } = fishingGear();
+  setBobberGlow(bobber, 0);
+  const day = bobber.getObjectByName('chem').material.color.getHexString();
+  setBobberGlow(bobber, 1);
+  const night = bobber.getObjectByName('chem').material.color.getHexString();
+  assert.equal(day, 'e8413a');
+  assert.equal(night, 'b6ff3c');
 });

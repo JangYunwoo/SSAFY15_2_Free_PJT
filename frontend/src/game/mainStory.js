@@ -79,6 +79,10 @@ export function farmingChecklist(snapshot) {
     .map(([code, number, label], i) => ({ code: `FARM_${code}`, number, label, done: i < guide.index, active: i === guide.index }));
 }
 
+// 끝나도 완료 카드를 띄우지 않는 단계: 바로 이어지는 미션의 시작일 뿐이라 카드가 뒤 미션 완료처럼 보임 (1102)
+//  WALK_TO_HONGDAE: 홍대 도착 반경(14) 안에 노란 원 세 곳이 있어, 들어서자마자 첫 원을 밟을 즈음까지 카드가 떠 있었음 → '홍대 도착!' 토스트만
+export const QUIET_DONE = new Set(['WALK_TO_HONGDAE']);
+
 /**
  * 방금 끝낸 미션 (임무 카드 위 '미션 완료!' 연출). 같은 주인의 이전 스냅숏과 비교한다 (setOwner 가 스냅숏을 비우므로 첫 조회는 연출 없음).
  *  - 메인 단계가 다음으로 넘어가고 이전 단계가 완료 기록에 있으면 → { title: 끝낸 단계, next: 다음 단계 }
@@ -89,7 +93,7 @@ export function stepDoneOf(prev, next) {
   if (!prev || !next || prev.status !== 'ACTIVE' || pendingCompletion(next)) return null;
   if (prev.currentStep !== next.currentStep) {
     const finished = next.completedSteps?.some((item) => item.stepCode === prev.currentStep);
-    if (!finished || !STEP_META[prev.currentStep]) return null;
+    if (!finished || !STEP_META[prev.currentStep] || QUIET_DONE.has(prev.currentStep)) return null;
     return { title: STEP_META[prev.currentStep][0], next: next.status === 'COMPLETED' ? null : STEP_META[next.currentStep]?.[0] || null };
   }
   if (next.currentStep === 'TRY_FARMING') {
@@ -196,7 +200,7 @@ const CHAPTER_TASKS = {
 const PHASE_COMPLETION = {
   1: {
     title: '1단계 · 서울 상경 완료!',
-    phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ 홍대까지 걸어가서 레미도 만났네!', '자동이동이 해금됐어! 지도에서 목적지를 고르면 바로 이동할 수 있어.', '이거 정착 지원금이야. 내가 시청에 말해 놨어.', '이제 돈 벌어야지? 왕십리 농부의마켓 청과상 보리가 일손 구한대! 이번엔 2호선 타고 가 보자.'],
+    phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ 홍대까지 걸어가서 레미도 만났네!', '자동이동이 해금됐어! 지도에서 목적지를 고르면 바로 이동할 수 있어.', '정착 지원금 1,000냥은 내가 시청에 말해 놨어. 광화문광장 옆 서울시청 민원실에서 받아 가!', '이제 돈 벌어야지? 왕십리 농부의마켓 청과상 보리가 일손 구한대! 이번엔 2호선 타고 가 보자.'],
     next: '2단계 · 먹고살기',
     nextDescription: '배달 → 미니게임 → 낚시 → 농사를 하나씩 체험하고 실제로 냥을 벌어 보자.',
     unlocks: ['자동이동 · 지도 목적지로 바로 이동', '생활·채집', '주거·꾸미기', '창작·AI 제작'],
@@ -221,6 +225,8 @@ export const SEOUL_TREASURES = Object.freeze([
 ]);
 // 차수 완료 스토리 체험 보상 (서버 StoryProgressionService ACT*_ 코드와 같아야 한다). 단계 → [보상 코드, 해금 등급]
 export const ACT_REWARDS = Object.freeze({ 2: ['ACT1_C_EXPERIENCE', 'C'], 4: ['ACT2_B_EXPERIENCE', 'B'], 6: ['ACT3_A_CORE_LOOP', 'A'] });
+/** 1장 서울 정착 지원금 (서버 StoryProgressionService.SEOUL_ARRIVAL_BONUS · 서울시청 민원실에서 받음) */
+export const SEOUL_ARRIVAL_BONUS = 1_000;
 function rewardsForPhase(chapter, rewards = []) {
   const codes = new Set([`SEOUL_TREASURE_${chapter}`]);
   if (chapter === 1) codes.add('SEOUL_ARRIVAL_BONUS');
@@ -232,6 +238,8 @@ function rewardsForPhase(chapter, rewards = []) {
     if (reward.code === 'FIRST_USED_CAR') return '🚗 거래 불가 중고차';
     if (reward.code === actCode && chapter === 6) return `🪙 메인 스토리 완료 보상${Number.isFinite(reward.amount) ? ` +${reward.amount.toLocaleString()}냥` : ''} · 🔓 ${actTier}급 전체 해금`;
     if (reward.code === actCode) return `🔓 ${actTier}급 전체 해금${Number.isFinite(reward.amount) ? ` · +${reward.amount.toLocaleString()}냥` : ''}`;
+    // 서울 정착 지원금은 메일로 와서 서울시청 민원실에서 받는다 — 받기 전에는 금액(냥 내역)이 없다
+    if (reward.code === 'SEOUL_ARRIVAL_BONUS' && !Number.isFinite(reward.amount)) return `🏛️ 서울 정착 지원금 ${SEOUL_ARRIVAL_BONUS.toLocaleString()}냥 · 서울시청 민원실에서 받기`;
     if (reward.type === 'COIN' && Number.isFinite(reward.amount)) return `🪙 정착 지원금 ${reward.amount.toLocaleString()}냥`;
     return null;
   }).filter(Boolean);
@@ -438,7 +446,7 @@ export class MainStory {
     const firstTreasure = s.claimedRewards?.some((reward) => reward.code === 'SEOUL_TREASURE_1');
     // 2단계 첫 일거리(배달) 때만 한 번 — 이후 대화마다 반복하지 않는다
     const phaseTwoIntro = s.currentChapter === 2 && s.currentStep === 'TRY_DELIVERY'
-      ? `서울 상경은 끝났어! ${firstTreasure ? `첫 번째 보물 「${SEOUL_TREASURES[0].name}」과 ` : ''}정착 지원금을 챙겼지. ${firstTreasure ? '그 조각은 광화문 현판에서 떨어진 작은 나무 조각인데, 서울 생활을 시작한 광화문에서 받은 첫 단서야. ' : ''}이제 배달, 미니게임, 낚시, 농사를 순서대로 직접 해 보자. `
+      ? `서울 상경은 끝났어! ${firstTreasure ? `첫 번째 보물 「${SEOUL_TREASURES[0].name}」도 챙겼지. ` : ''}정착 지원금 1,000냥은 광화문광장 옆 서울시청 민원실에서 받아 가. ${firstTreasure ? '그 조각은 광화문 현판에서 떨어진 작은 나무 조각인데, 서울 생활을 시작한 광화문에서 받은 첫 단서야. ' : ''}이제 배달, 미니게임, 낚시, 농사를 순서대로 직접 해 보자. `
       : '';
     const base = s.currentStep === 'TRY_FISHING' ? (this.fishCaught ? COPY.TRY_FISHING_SELL : COPY.TRY_FISHING_LEARN) : farm?.line || this.line(s.currentStep);
     const call = s.currentChapter === 1 && NICK_STEPS.has(s.currentStep) ? this.callName() : '';

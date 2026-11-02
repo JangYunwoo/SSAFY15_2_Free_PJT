@@ -11,7 +11,7 @@ import { titleOpacity, trailerCamera, trailerEnabled, trailerGrid, TRAILER_SECON
  * - 들어갈 때마다 (레이스 설정 '입장 영상' 으로 끔 · trailerPlan), 건너뛰기 버튼 · 아무 키 · 화면 누르기로 바로 끝.
  * - 화면 누르기는 click 에서 끝낸다: pointerdown 에서 끝내면 같은 손가락의 click 이 막 뜬 레이싱 센터
  *   '← 섬으로' 버튼에 떨어져 섬으로 튕겨 나갔다 (터치에서 첫 입장마다).
- * - 모델을 못 불러오거나 WebGL 이 없으면 조용히 건너뛴다.
+ * - 차 모델을 늦게 · 못 불러오면 차 없이 길 · 제목만으로, WebGL 이 없으면 제목 화면만으로 같은 길이를 튼다 (무조건 나옴).
  * - 레이싱 센터와 따로 렌더러를 잠깐 만들고 끝나면 WebGL 컨텍스트까지 전부 놓는다 (매번 틀어도 쌓이지 않게).
  */
 export interface RacingTrailer {
@@ -24,12 +24,12 @@ const CAR_IDS = ['f1-ferrari', 'f1-mercedes', 'f1-redbull'];
 const CAR_COLORS: [number, number][] = [[0xe5322d, 0xf2f2f2], [0x2766d6, 0xffd166], [0x1f9d55, 0xf2f2f2], [0xf2c014, 0x1c1c1c]];
 const LOAD_LIMIT_MS = 4000;
 
-/** 입장 영상이 켜져 있으면 트레일러를 띄우고, 꺼져 있거나 움직임 줄이기 설정이면 null. */
+/**
+ * 입장 영상: 무조건 띄운다. 끄는 길은 레이싱 센터 안 레이스 설정 '입장 영상 · 끔' 하나뿐 (null).
+ * 브라우저 '움직임 줄이기' 설정으로도 건너뛰지 않는다.
+ */
 export function racingTrailer(container: HTMLElement, opts: { look?: () => unknown }): RacingTrailer | null {
   if (!trailerEnabled()) return null;
-  try {
-    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return null;
-  } catch { /* 무시 */ }
   return playRacingTrailer(container, opts);
 }
 
@@ -116,10 +116,11 @@ export function playRacingTrailer(container: HTMLElement, opts: { look?: () => u
       })();
       const built = await Promise.race([load, new Promise<null>((r) => setTimeout(() => r(null), LOAD_LIMIT_MS))]);
       if (closed) { void load.then((vs) => vs.forEach((v) => (v as { dispose?: () => void }).dispose?.())).catch(() => {}); return; }
-      if (!built) { end(); return; }
+      const shown = built ?? []; // 차를 늦게 · 못 불러와도 길 · 제목은 튼다
+      if (!built) void load.then((vs) => vs.forEach((v) => (v as { dispose?: () => void }).dispose?.())).catch(() => {});
       // 바퀴 밑을 길(y=0)에 맞춤: 차 원점은 차체 가운데라 그대로 두면 바퀴 아래쪽이 길에 묻혀 차체만 떠 보였다
-      const lifts = built.map((v) => groundLift(v.root));
-      for (const v of built) { cars.push(v); scene.add(v.root); }
+      const lifts = shown.map((v) => groundLift(v.root));
+      for (const v of shown) { cars.push(v); scene.add(v.root); }
       loading.remove();
       const start = performance.now();
       const tick = () => {
@@ -138,8 +139,12 @@ export function playRacingTrailer(container: HTMLElement, opts: { look?: () => u
       };
       raf = requestAnimationFrame(tick);
     } catch (e) {
-      console.warn('racing trailer failed', e);
-      end();
+      // WebGL 이 없거나 장면을 못 만들면 제목 화면만 같은 길이로 (그래도 영상 자리는 나온다)
+      console.warn('racing trailer 3D failed, title only', e);
+      if (closed) return;
+      loading.remove();
+      title.style.opacity = '1';
+      setTimeout(end, TRAILER_SECONDS * 1000);
     }
   })();
 

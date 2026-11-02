@@ -86,7 +86,7 @@ test('phase completion renders the treasure, Bell reward, next phase, and conten
     const html = renderToStaticMarkup(React.createElement(PhaseCelebration, {
       onClose() {},
       celebration: {
-        title: '1단계 · 서울 상경 완료!', phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ', '이거 정착 지원금이야.'],
+        title: '1단계 · 서울 상경 완료!', phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ', '정착 지원금 1,000냥은 내가 시청에 말해 놨어.'],
         rewards: ['🗝️ 첫 번째 서울 보물', '🪙 정착 지원금 1,000냥'],
         next: '2단계 · 먹고살기', nextDescription: '배달, 미니게임, 낚시, 농사를 체험하자.',
         unlocks: ['이동·레이싱', '주거·꾸미기'],
@@ -221,6 +221,13 @@ test('finishing a main mission shows a mission-complete card with the next missi
     assert.deepEqual(stepDoneOf({ ...farming, farmingStep: 'LAND' }, { ...farming, farmingStep: 'SEEDS' }),
       { title: '부동산에서 농장 땅 사기', next: '농장에서 씨앗 사기', sub: true });
     assert.equal(stepDoneOf(null, harvest), null, '처음 불러온 스냅숏은 연출 없음');
+    const walk = { ...base, currentChapter: 1, currentStep: 'WALK_TO_HONGDAE' };
+    const explore = { ...walk, currentStep: 'EXPLORE_HONGDAE', completedSteps: [{ stepCode: 'WALK_TO_HONGDAE' }] };
+    assert.equal(stepDoneOf(walk, explore), null, '홍대 도착은 카드 없이 (첫 노란 원 완료처럼 보이지 않게)');
+    const spot = { ...explore, completedSteps: [...explore.completedSteps, { stepCode: 'HONGDAE_SPOT_PARK' }] };
+    assert.equal(stepDoneOf(explore, spot), null, '노란 원 하나로는 카드 없음');
+    assert.deepEqual(stepDoneOf(spot, { ...spot, currentStep: 'TALK_TO_LOCAL', completedSteps: [...spot.completedSteps, { stepCode: 'EXPLORE_HONGDAE' }] }),
+      { title: '홍대 거리 세 곳 둘러보기', next: '홍대 레미와 대화하기' }, '세 곳을 다 돌면 카드');
     assert.equal(stepDoneOf(farming, { ...harvest, pendingCompletionChapters: [2] }), null, '장 끝은 축하 창이 맡음');
     assert.equal(stepDoneOf(farming, { ...harvest, completedSteps: [] }), null, '완료 기록 없이 옮겨진 단계(검토 모드)는 연출 없음');
 

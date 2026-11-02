@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BACK_LABEL, FRONT_GUIDE_TEXT, FRONT_LABEL, GUIDE_TEXT, guideRect, guideText, inkBounds, isTooSmall, RIDE_GUIDE_TEXT } from './drawGuide.js';
+import { BACK_LABEL, FRONT_LABEL, guideRect, guideText, inkBounds, isTooSmall } from './drawGuide.js';
 
 // ============================================================
 //  내 차 그리기 판
@@ -199,9 +199,7 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
 
   const tip = (
     <p className="draw-tip" id={tipId}>
-      {front ? <>{FRONT_GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이에요. 그림을 둥글게 부풀려 3D 로 만들고, 뒤쪽은 그림 색으로 칠해요. 바탕은 흰색으로 두세요.</>
-        : vehicleGuide && ride ? <>{RIDE_GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이고, <b>왼쪽이 머리</b>예요. 바탕은 흰색으로 두세요.</>
-        : vehicleGuide ? <>{GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이고, <b>왼쪽이 차 앞</b>이에요. 바탕은 흰색으로 두세요.</> : <>판 가운데 <b>점선 상자</b> 안에 {label}을 자유롭게 그려 주세요. 바탕은 흰색으로 두세요.</>}
+      {front ? '앞모습' : vehicleGuide && ride ? '왼쪽이 머리' : vehicleGuide ? '왼쪽이 앞' : '자유롭게'}
     </p>
   );
   const tools = (
