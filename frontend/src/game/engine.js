@@ -153,6 +153,7 @@ import { Loans } from './loans.js';
 import { walletApi } from '../api/walletApi.js';
 import { socialApi } from '../api/socialApi.js';
 import { mailApi } from '../api/mailApi.js';
+import { cityHallFundName } from '../data/cityHallFunds.js';
 import { noticeApi } from '../api/noticeApi.js';
 import { tutorialApi } from '../api/tutorialApi.js';
 import { TutorialDirector, ARRIVAL_SHOTS, TOUR_SHOTS, TALK_GOAL } from './firstTutorial.js';
@@ -1961,7 +1962,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.open(); toast(`${nearest.pier.name} 선착장에 내렸어요`);
     }
     if (nearest.kind === 'tour') startTour();
-    if (nearest.kind === 'cityhallFund') { void claimCityHallFund(); return; }
+    if (nearest.kind === 'cityhallFund') { void openCityHallDesk(); return; }
     if (nearest.kind === 'fishingBlocked') { toast(nearest.message || PIER_NO_FISHING_MESSAGE); return; }
     if (nearest.kind === 'pool') { sfx.click(); toast(POOL_MESSAGE); return; } // 강원 아일랜드 수영장: 수영복 · 물 안 이동은 다음 작업
     if (nearest.kind === 'seaFishing') { if (!storyLocked('FISHING', '낚시') && !tierLocked('FISHING')) startSeaFishing(nearest.spot); return; }
@@ -3651,26 +3652,42 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const name = best.giver || best.name || '이웃';
     if (startNavigationTo({ x: best.x, z: best.z, name }).ok) toast(`${name}에게 길을 안내해요`);
   }
-  // 🏛️ 생활 정착 지원금: 메일함이 아니라 서울시청 민원실(현관 앞)에서 E 키로 받는다 (서버 POST /me/mail/city-hall/claim)
+  // 🏛️ 정착 지원금 (서울 정착 1,000냥 · 생활 정착 520냥): 메일함이 아니라 서울시청 민원실(현관 앞)에서 E 키로 받는다
+  //  받을 게 하나면 바로 받고, 여러 개 쌓였으면 민원실 창(CityHallDesk)에 종류별 슬롯을 띄워 [받기] 로 하나씩 (서버 GET /me/mail/city-hall · POST …/claim?mailId=)
   let cityHallBusy = false;
-  async function claimCityHallFund() {
+  async function openCityHallDesk() {
     if (!save.member || !save.authenticated) { sfx.miss(); toast('로그인하면 시청 민원실에서 지원금을 받을 수 있어요'); return; }
     if (cityHallBusy) return;
     cityHallBusy = true;
+    let items;
+    try { items = (await mailApi.cityHall()).items || []; }
+    catch (e) { sfx.miss(); toast(e?.message || '민원실 창구를 열지 못했어요. 잠시 뒤 다시 해 주세요'); return; }
+    finally { cityHallBusy = false; }
+    if (!items.length) { sfx.miss(); toast('민원실: 지금은 받아 갈 지원금이 없어요'); return; }
+    if (items.length === 1) { await claimCityHallFund(items[0].id); return; }
+    hideHint(); openShopPanel('cityhall', { items });
+  }
+  // 지원금 하나 받기 → 서버 결과 (실패하면 null) · 지갑 · 스토리 · 메일 배지 갱신
+  async function claimCityHallFund(mailId) {
+    if (!save.member || !save.authenticated) { sfx.miss(); toast('로그인하면 시청 민원실에서 지원금을 받을 수 있어요'); return null; }
+    if (cityHallBusy) return null;
+    cityHallBusy = true;
     try {
-      const r = await mailApi.claimAtCityHall();
+      const r = await mailApi.claimAtCityHall(mailId);
       sfx.coin(); save.setCoins(r.coinBalance);
-      toast(`🏛️ 민원실에서 생활 정착 지원금 ${Number(r.coins).toLocaleString()}냥을 받았어요!`, 3600);
+      toast(`🏛️ 민원실에서 ${cityHallFundName(r.code)} ${Number(r.coins).toLocaleString()}냥을 받았어요!`, 3600);
       void mainStory.refresh().catch(() => {});
       refreshSocial();
+      return r;
     } catch (e) {
       sfx.miss();
       toast(e?.code === 'CITY_HALL_NOTHING' ? '민원실: 지금은 받아 갈 지원금이 없어요' : e?.message || '지원금을 받지 못했어요. 잠시 뒤 다시 해 주세요');
+      return null;
     } finally { cityHallBusy = false; }
   }
   function guideCityHallFund() {
     const desk = world.interactables.find((it) => it.kind === 'cityhallFund');
-    if (mode !== 'world' || !player || !desk) { toast('광화문광장 옆 서울시청 민원실에서 생활 정착 지원금 520냥을 받아 주세요'); return; }
+    if (mode !== 'world' || !player || !desk) { toast('광화문광장 옆 서울시청 민원실에서 정착 지원금을 받아 주세요'); return; }
     const result = startNavigationTo({ x: desk.x, z: desk.z, name: '서울시청 민원실' });
     if (result.ok) toast(result.via ? `서울시청 민원실까지 · ${islandRouteNote(result.via)}` : '서울시청 민원실까지 길을 안내해요 · 현관 앞에서 E 키로 지원금을 받으세요', result.via ? 4200 : 3600);
   }
@@ -4958,6 +4975,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     guideMainStoryJob,
     guideCityHallFund: () => guideCityHallFund(),
+    claimCityHallFund: (mailId) => claimCityHallFund(mailId),
     showGyeongbokLapGuide,
     mainStoryWalkingChallenge,
     licenseTest: () => licenseRun.begin(),

@@ -86,7 +86,7 @@ test('phase completion renders the treasure, Bell reward, next phase, and conten
     const html = renderToStaticMarkup(React.createElement(PhaseCelebration, {
       onClose() {},
       celebration: {
-        title: '1단계 · 서울 상경 완료!', phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ', '이거 정착 지원금이야.'],
+        title: '1단계 · 서울 상경 완료!', phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ', '정착 지원금 1,000냥은 내가 시청에 말해 놨어.'],
         rewards: ['🗝️ 첫 번째 서울 보물', '🪙 정착 지원금 1,000냥'],
         next: '2단계 · 먹고살기', nextDescription: '배달, 미니게임, 낚시, 농사를 체험하자.',
         unlocks: ['이동·레이싱', '주거·꾸미기'],
