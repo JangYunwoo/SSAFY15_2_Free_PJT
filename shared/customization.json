@@ -2430,6 +2430,16 @@
       "kind": "face"
     },
     {
+      "id": "eyes_cherry_star",
+      "name": "체리 별빛 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "cherryStar"
+      },
+      "price": 350,
+      "kind": "face"
+    },
+    {
       "id": "nose_button",
       "name": "동글 코",
       "slot": "noseItem",
@@ -2550,6 +2560,16 @@
       "kind": "face"
     },
     {
+      "id": "mouth_prim_smile",
+      "name": "새침 미소 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "prim"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
       "id": "brows_arch",
       "name": "갈매기 눈썹",
       "slot": "browItem",
@@ -2645,6 +2665,16 @@
       "slot": "cheekItem",
       "patch": {
         "cheek": "apricot"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "cheek_strawberry_milk",
+      "name": "딸기우유 볼",
+      "slot": "cheekItem",
+      "patch": {
+        "cheek": "strawberryMilk"
       },
       "price": 250,
       "kind": "face"
