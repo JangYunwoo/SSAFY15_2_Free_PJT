@@ -240,12 +240,12 @@ test('preflight proves explicit dump failure exit and same completed stdout path
 });
 
 
-test('preflight and deploy checkout preserve legacy root-owned artifacts until the capture returns ownership', () => {
+test('deploy checkout preserves legacy root-owned artifacts until the capture returns ownership', () => {
   const ci = readFileSync(new URL('../../.gitlab/ci/pipeline.yml', import.meta.url), 'utf8');
-  for (const name of ['deploy-ec2:', 'casino-deploy-preflight:']) {
-    const job = ci.split(name)[1].split('\n\n')[0];
-    assert.match(job, /GIT_CLEAN_FLAGS: "-ffdx -e casino-preflight\/"/);
-  }
+  const job = ci.split('deploy-ec2:')[1].split('\n\n')[0];
+  assert.match(job, /GIT_CLEAN_FLAGS: "-ffdx -e casino-preflight\/"/);
+  assert.doesNotMatch(ci, /^casino-deploy-preflight:/m);
+  assert.doesNotMatch(ci, /casino-cutover-preflight/);
   const sanitizer = fileURLToPath(new URL('../../scripts/casino-deploy-preflight.py', import.meta.url));
   const code = `import importlib.util,sys,tempfile,json,os
 from pathlib import Path
