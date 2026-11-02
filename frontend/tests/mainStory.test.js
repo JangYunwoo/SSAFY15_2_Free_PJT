@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MainStory, mainStory, farmingGuide, stepProgressView, doneRangeText } from '../src/game/mainStory.js';
 import { WALKING_CHALLENGE_ROUTE, insideWalkingCheckpoint } from '../src/game/walkingChallenge.js';
+import { LICENSE_RENTAL_COLOR } from '../src/game/licenseTest.js';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 const storyCardSource = readFileSync(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
@@ -70,7 +71,10 @@ test('paid car wallet updates refresh the first-car mission without polling or c
 });
 
 test('the license test lends a yellow practice car and returns it afterwards', () => {
-  assert.match(engineSource, /LICENSE_RENTAL_COLOR = '#ffd21f'/);
+  assert.equal(LICENSE_RENTAL_COLOR, '#ffd21f');
+  assert.match(engineSource, /color: LICENSE_RENTAL_COLOR/);
+  assert.match(engineSource, /net\.rentalChanged\(true\)/, 'other players see the yellow car too');
+  assert.match(engineSource, /net\.rentalChanged\(false\)/);
   assert.match(engineSource, /useLicenseRentalCar\(\);\s*\n\s*if \(car\.driving\)/);
   assert.match(engineSource, /returnCar\(\) \{ returnLicenseRentalCar\(\); \}/);
 });
