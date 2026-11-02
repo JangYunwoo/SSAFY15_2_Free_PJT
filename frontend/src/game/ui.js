@@ -16,7 +16,7 @@ const initial = {
   howto: null,              // 처음 보는 기능 사용법 카드 { id, title, lines } (농장 · 내 차 · 바다낚시)
   tutorialDialogOpen: false, // 게임·시장 튜토리얼 대화 중 이동 입력 중지
   prompt: null,             // 가까운 상호작용 대상 이름 (E 알약)
-  marketCamera: null,       // 노량진 시장 시점: close | wide | adaptive
+  marketCamera: null,       // 노량진 시장 시점: close | wide
   dialog: null,             // { name, tag, text, ask, pick }
   coffee: 0,                // 남산 카페 커피 각성 남은 초 (0 = 없음 · coffeeBuff.js)
   reunion: null,            // 김싸피 재회 대화 창 { mode: 'story' | 'legacy', name } (StoryReunion.jsx)
@@ -28,6 +28,7 @@ const initial = {
   mapBig: false,
   storyMapTutorial: null,   // 1장 레미 찾기: { placeId, ready } · 목적지와 길 안내 버튼 외 조작 잠금
   storyQuests: [],          // 받은 이야기 퀘스트 전체의 간단한 진행 정보
+  questDone: null,          // 퀘스트 완료 연출 { id, code, title, coins, icon } (QuestComplete.jsx · QuestTracker 의 ✓ 줄)
   exitConfirm: false,       // 탐색 화면에서 시작 화면으로 돌아가기 전 확인
   hudScale: loadHudScale(), // 이 브라우저의 탐색 UI 크기 (기본 110%)
   mapSelection: null,
@@ -126,6 +127,16 @@ export function mailPopup(mail) {
 }
 export function dismissMailPopup(key) {
   ui.set({ mailPopups: state.mailPopups.filter((p) => p.key !== key) });
+}
+
+// 🎉 퀘스트 완료 연출: 가운데 완료 카드 + 냥이 HUD 냥 칸으로 날아감 + 받은 퀘스트 목록에 ✓ 줄 (QuestComplete.jsx · QuestTracker)
+//  보상은 서버가 준 값 그대로 (grantedCoins) · 칸이 하나라 연달아 끝내면 마지막 것만 보임
+export const QUEST_DONE_MS = 3200;
+let questDoneT = 0, questDoneId = 0;
+export function questCompleted({ code = null, title, coins = 0, icon = '⭐' }) {
+  ui.set({ questDone: { id: ++questDoneId, code, title, coins, icon } });
+  clearTimeout(questDoneT);
+  questDoneT = setTimeout(() => ui.set({ questDone: null }), QUEST_DONE_MS);
 }
 
 let toastT = 0, toastId = 0;

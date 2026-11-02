@@ -28,6 +28,14 @@ export function careerLine(career) {
   return `🏅 Lv ${career.level}${last?.line ? ` · 어제 ${last.line}` : ''}`;
 }
 
+// 6인방 돈 · 집 · 장 한 줄 (npc-play-friends 4): "📖 3장 내 집 마련 · 🏠 홍대 옥탑방 64%" · 산 뒤엔 "🏠 홍대 옥탑방 입주"
+export function lifeLine(career) {
+  const l = career?.life;
+  if (!l || !l.home || !Number.isFinite(Number(l.chapter))) return '';
+  const home = l.owned ? `🏠 ${l.home} 입주` : `🏠 ${l.home} ${Math.max(0, Math.min(99, Number(l.percent) || 0))}%`;
+  return `📖 ${l.chapter}장 ${l.chapterTitle || ''} · ${home}`.replace('장  ·', '장 ·');
+}
+
 // 서버 카드 + 지금 서 있는 자리(live: { [code]: { x, z, area, look, name, nick } }) → 화면 카드
 //  알게 된 칸 수 · 모르는 칸은 이름만 (내용은 서버가 안 줌)
 export function notebookCards(book, live = {}) {
@@ -53,6 +61,7 @@ export function notebookCards(book, live = {}) {
       photo: !!r.photo,
       secret: !!r.secret,
       career: careerLine(r.career),
+      life: lifeLine(r.career),
       request: r.request?.label ? `${r.request.state === 'ready' ? '✅' : '📝'} ${r.request.label.replace(/^\P{L}+/u, '')}${r.request.state === 'ready' ? ' — 했어요! 알려 주세요' : ''}` : '',
     };
   });

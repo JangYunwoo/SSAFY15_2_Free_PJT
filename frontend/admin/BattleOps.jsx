@@ -4,6 +4,8 @@ import {
   BATTLE_REASON_MAX, BATTLE_REFRESH_MS, DURATION_DAYS, battleEndReason, battleOpsApi, clock, durationBars, durationText, endReasonRows, endResultText,
   modeLabel, nodeText, phaseLabel, tickText, zoneText,
 } from './battleOps.js';
+import Term from './Term.jsx';
+import { askConfirm } from './adminDialog.js';
 
 // 배틀 경기 (5번 추가할 일 1장): 진행 중 방 목록(5초마다) · 행 누르면 참가자 · 강제 종료(사유 2~200자 필수, 보상 없음).
 // 방 상태 · 관리자 id 는 서버가 정한다. 화면이 보내는 건 방 id 와 사유뿐.
@@ -33,7 +35,7 @@ export default function BattleOps() {
       {msg && <p className="muted">{msg}</p>}
       {!data ? <p>불러오는 중…</p> : items.length === 0 ? <p>진행 중인 방이 없어요.</p> : (
         <table>
-          <thead><tr><th>방</th><th>모드</th><th>단계</th><th>사람/봇 · 생존</th><th>경과</th><th>안전 구역</th><th>tick</th><th /></tr></thead>
+          <thead><tr><th>방</th><th>모드</th><th>단계</th><th>사람/봇 · 생존</th><th>경과</th><th>안전 구역</th><th><Term k="tick" /></th><th /></tr></thead>
           <tbody>
             {items.map((m) => (
               <MatchRow key={m.id} m={m} open={open === m.id} onToggle={() => setOpen(open === m.id ? null : m.id)}
@@ -80,7 +82,7 @@ function DurationReport({ api }) {
             </div>
           )}
           <table>
-            <thead><tr><th>사람 수</th><th>판</th><th>p50</th></tr></thead>
+            <thead><tr><th>사람 수</th><th>판</th><th><Term k="p50" /></th></tr></thead>
             <tbody>
               {(report.byHumans || []).map((g) => (
                 <tr key={g.group}><td>{g.group}명</td><td>{g.matches}</td><td>{durationText(g.p50Sec)}</td></tr>
@@ -162,10 +164,10 @@ function EndForm({ m, api, onClose, onDone }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const ok = battleEndReason(reason) !== null;
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     if (!ok || busy) return;
-    if (!window.confirm(`${m.roomName} (${phaseLabel(m.phase)}) 경기를 강제 종료할까요? 기록 · 경험치가 남지 않아요.`)) return;
+    if (!(await askConfirm(`${m.roomName} (${phaseLabel(m.phase)}) 경기를 강제 종료할까요? 기록 · 경험치가 남지 않아요.`, { danger: true, twice: true, confirmText: '강제 종료' }))) return;
     setBusy(true);
     api.end(m.id, reason)
       .then((r) => onDone(endResultText(r)))

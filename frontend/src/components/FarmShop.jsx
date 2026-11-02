@@ -149,7 +149,7 @@ function Seeds({ data, busy, run, setItem, coins }) {
         <span aria-hidden="true">{FERTILIZER.icon}</span>
         <b>{FERTILIZER.name}</b>
         <em>{(FERTILIZER.price * qty).toLocaleString()}냥</em>
-        <small>자라는 중인 칸 앞에서 E · 지금 단계가 바로 끝나요 · 가진 {FERTILIZER.name} {data.inventory?.[FERTILIZER.item] || 0}개</small>
+        <small>비료를 사용하면 바로 작물을 수확할 수 있어요 · 심은 칸 앞에서 E · 가진 {FERTILIZER.name} {data.inventory?.[FERTILIZER.item] || 0}개</small>
       </button>
     </div>
   );

@@ -252,7 +252,9 @@
     }
   ],
   "play": [
-    "karaoke"
+    "karaoke",
+    "kart",
+    "battle"
   ],
   "refuse": [
     {

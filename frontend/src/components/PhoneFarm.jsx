@@ -70,13 +70,13 @@ function Farm({ engine }) {
       <div className="farm-summary">
         <span>💧 물 <b>{sum.water}</b></span>
         <span>🧺 수확 <b>{sum.ripe}</b></span>
-        <span>⏱ {sum.next == null ? '-' : leftText(sum.next - now)}</span>
+        <span>⏱ {sum.harvest == null ? '-' : leftText(sum.harvest - now)}</span>
       </div>
       {farm.floor != null && <p className="phone-hint">🏢 농장 빌딩 {farm.floor}층 · {farm.lotNo}번 텃밭 · 칸 앞에서 E로 심기 · 물 · 거두기</p>}
       <div className="farm-grid" role="list" aria-label={`${farm.name} 칸`}>
         {farm.plots.map((p) => {
           const st = plotState(p);
-          const sub = st.kind === 'empty' ? '빈 칸' : p.harvestable ? '거두기' : p.needsWater ? '💧 물' : p.readyAt ? leftText(Date.parse(p.readyAt) - now) : '';
+          const sub = st.kind === 'empty' ? '빈 칸' : p.harvestable ? '거두기' : p.needsWater ? '💧 물' : p.harvestAt ? leftText(Date.parse(p.harvestAt) - now) : '';
           return (
             <div key={p.slot} role="listitem" className={`farm-plot ${st.kind}${st.water ? ' thirsty' : ''}`} aria-label={`${p.slot + 1}번 칸 ${st.label} ${sub}`}>
               <span aria-hidden="true">{st.icon}</span>

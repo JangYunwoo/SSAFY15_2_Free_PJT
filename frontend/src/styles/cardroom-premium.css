@@ -51,11 +51,12 @@
 }
 .cardroom-panel.poker-panel .poker-felt { background: radial-gradient(ellipse at 50% 30%, #51303a, #281b23 80%); }
 @media (min-width: 651px) {
-  .poker-panel .cardroom-arena { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
-  .cardroom-panel .poker-felt { position: relative; grid-column: 1; grid-row: 1; inset: auto; margin: 30px 12% 0; min-height: 0; justify-content: flex-end; padding-bottom: 14px; }
-  .cardroom-panel.casino-enamel-ui .poker-seat.me { position: relative; grid-column: 1; grid-row: 2; left: auto; top: auto; bottom: auto; transform: none; justify-self: center; display: grid; grid-template-columns: minmax(110px, 1fr) auto; align-items: center; width: 340px; column-gap: 12px; }
-  .cardroom-panel .poker-seat.me > .cardroom-hand { grid-column: 2; grid-row: 1 / span 5; margin: 0; }
-  .cardroom-panel .poker-seat.me > :is(.poker-seat-name, .poker-seat-result) { justify-content: flex-start; text-align: left; }
+  :is(.poker-panel, .blackjack-panel) .cardroom-arena { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
+  .cardroom-panel :is(.poker-felt, .blackjack-felt) { position: relative; grid-column: 1; grid-row: 1; inset: auto; margin: 30px 12% 0; min-height: 0; padding-bottom: 14px; }
+  .cardroom-panel .poker-felt { justify-content: flex-end; }
+  .cardroom-panel.casino-enamel-ui :is(.poker-seat.me, .blackjack-seat.me) { position: relative; grid-column: 1; grid-row: 2; left: auto; top: auto; bottom: auto; transform: none; justify-self: center; display: grid; grid-template-columns: minmax(110px, 1fr) auto; align-items: center; width: 340px; column-gap: 12px; }
+  .cardroom-panel :is(.poker-seat.me, .blackjack-seat.me) > :is(.cardroom-hand, .poker-hidden-hand, .blackjack-hidden-hand) { grid-column: 2; grid-row: 1 / span 5; margin: 0; }
+  .cardroom-panel :is(.poker-seat.me, .blackjack-seat.me) > :is(.poker-seat-name, .blackjack-seat-name, .poker-seat-result, .blackjack-seat-result) { justify-content: flex-start; text-align: left; }
 }
 .cardroom-panel.casino-enamel-ui :is(.poker-seat, .blackjack-seat) { background: linear-gradient(145deg, #292a29, #141718); border-radius: 5px; }
 .cardroom-panel.casino-enamel-ui :is(.poker-seat.me, .blackjack-seat.me) { background: linear-gradient(145deg, #493139, #221b21); }
@@ -74,7 +75,7 @@
 .cardroom-panel .poker-actions > .cardroom-chip-amount { margin-right: auto; }
 .cardroom-panel :is(.poker-help-drawer, .blackjack-help-drawer) { background: #171a1b; border: 1px solid #b99760; box-shadow: 0 15px 70px #000b; }
 @media (max-height: 850px) and (min-width: 651px) {
-  .poker-panel .cardroom-arena { min-height: 470px; grid-template-rows: minmax(350px, 1fr) auto; }
+  :is(.poker-panel, .blackjack-panel) .cardroom-arena { min-height: 470px; grid-template-rows: minmax(350px, 1fr) auto; }
   .cardroom-panel .cardroom-showcase { min-height: 175px; }
   .cardroom-panel .cardroom-showcase .oa-card-deal { width: 75px; height: 112px; }
   .cardroom-panel .cardroom-chip-amount > img { width: 26px; height: 24px; }

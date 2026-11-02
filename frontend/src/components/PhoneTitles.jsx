@@ -6,7 +6,7 @@ import { sfx } from '../game/sfx.js';
 import { SEASON_RULE } from '../game/gameSeasons.js';
 
 // 마이페이지 아래: 대표 칭호 고르기 · 게임별 숙련 레벨 · 순위 · 최고 기록 · 숙련 칭호 (GET /api/v1/me/titles)
-//  고른 칭호는 닉네임 아래 이름표에 보임 (관리자 칭호가 있으면 그게 먼저). 안 고르면 예전처럼 레이싱 칭호.
+//  고른 칭호는 닉네임 앞에 보임 (관리자 칭호가 있으면 그게 먼저). 안 고르면 예전처럼 레이싱 칭호.
 export function GameTitlesSection() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -44,7 +44,7 @@ export function GameTitlesSection() {
             <option value="">고르지 않음 (레이싱 칭호)</option>
             {items.map((t) => <option key={t.code} value={t.code}>{titleOptionLabel(t)}</option>)}
           </select>
-          <small>닉네임 위에 보여요</small>
+          <small>닉네임 앞에 보여요</small>
         </label>
       ) : <p className="phone-hint">게임 숙련 Lv 10 · 25 · 50 이 되면 칭호를 받아요.</p>}
       <p className="phone-hint">{data.season ? `지금 S${data.season} 시즌 · ` : ''}{SEASON_RULE}</p>

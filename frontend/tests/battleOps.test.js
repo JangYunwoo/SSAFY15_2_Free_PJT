@@ -72,8 +72,9 @@ test('운영자가 끝낸 판 결과: "운영자가 경기를 종료했어요 ·
 });
 
 test('관리자 콘솔: 배틀 경기 탭 id 는 battle (운영 개요 링크와 같음)', () => {
+  const nav = readFileSync(new URL('../admin/adminNav.js', import.meta.url), 'utf8');
+  assert.match(nav, /\['battle', '배틀 경기'\]/);
   const app = readFileSync(new URL('../admin/AdminApp.jsx', import.meta.url), 'utf8');
-  assert.match(app, /\['battle', '배틀 경기'\]/);
   assert.match(app, /tab === 'battle' && <BattleOps \/>/);
 });
 

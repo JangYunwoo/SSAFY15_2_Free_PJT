@@ -220,7 +220,7 @@ public class FarmService {
         });
     }
 
-    /** 비료 1개를 써서 자라는 중인 칸의 지금 단계를 바로 끝낸다. 자라는 중이 아니면 409 (비료는 그대로). */
+    /** 비료 1개를 써서 심은 칸을 남은 시간과 상관없이 바로 다 자라게 한다. 빈 칸 · 다 자란 칸이면 409 (비료는 그대로). */
     @Transactional
     public BusinessOperations.Result fertilize(UUID account, UUID farmId, int slot, String key) {
         UUID p = player(account, true);
@@ -371,7 +371,7 @@ public class FarmService {
                 .optional().orElseThrow(() -> new ApiProblem(404, "FARM_PLOT_NOT_FOUND", "그런 칸은 없어요."));
     }
 
-    /** 심기 · 물주기: 작물 · 단계 · 타이머를 저장한다. 심은 시각은 빈 칸에 처음 심을 때만 남긴다. */
+    /** 심기 · 물주기 · 비료: 작물 · 단계 · 다 자라는 시각을 저장한다. 심은 시각은 빈 칸에 처음 심을 때만 남긴다. */
     private void save(UUID farmId, int slot, Plot next, Instant now) {
         db.sql("""
             UPDATE farm_plots SET crop_code=?,stage=?,stage_ready_at=?,planted_at=COALESCE(planted_at,?),updated_at=now()
@@ -425,16 +425,17 @@ public class FarmService {
         if (!plot.empty() && !known(plot.cropCode())) {
             // crops.json 에서 빠진 작물: 상태만 보여 주고 손대지 못하게 한다
             m.put("cropCode", plot.cropCode()); m.put("stage", plot.stage()); m.put("stages", null);
-            m.put("needsWater", false); m.put("harvestable", false); m.put("readyAt", null);
+            m.put("needsWater", false); m.put("harvestable", false); m.put("readyAt", null); m.put("harvestAt", null);
             return m;
         }
-        var v = FarmGrowth.view(plot, plot.empty() ? new int[] {1} : catalog.crop(plot.cropCode()).stages(), now);
+        var v = FarmGrowth.view(plot, plot.empty() ? new int[] {1} : catalog.crop(plot.cropCode()).stages(), timeScale, now);
         m.put("cropCode", v.cropCode());
         m.put("stage", v.stage());
         m.put("stages", plot.empty() ? null : v.stages());
         m.put("needsWater", v.needsWater());
         m.put("harvestable", v.harvestable());
         m.put("readyAt", v.readyAt() == null ? null : v.readyAt().toString());
+        m.put("harvestAt", v.harvestAt() == null ? null : v.harvestAt().toString());
         return m;
     }
 

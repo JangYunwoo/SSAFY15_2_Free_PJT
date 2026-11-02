@@ -156,12 +156,10 @@ class FarmApiTest {
         return id;
     }
 
-    /** 칸 하나를 물 → 시간 → 물 … 로 다 키운다. */
+    /** 칸 하나를 물 한 번 → 단계 시간의 합만큼 기다려 다 키운다. */
     void grow(User u, UUID farm, int slot, int... stageSeconds) throws Exception {
-        for (int s : stageSeconds) {
-            u.water(farm, slot, 200);
-            clock.fixed = clock.fixed.plusSeconds(s);
-        }
+        u.water(farm, slot, 200);
+        for (int s : stageSeconds) clock.fixed = clock.fixed.plusSeconds(s);
     }
 
     long ledger(UUID player) {
@@ -196,10 +194,14 @@ class FarmApiTest {
         u.water(farm, 0, 200);
         var growing = u.plot(farm, 0);
         assertThat(growing.path("needsWater").asBoolean()).isFalse();
-        assertThat(growing.path("readyAt").asString()).isEqualTo("2026-10-22T03:02:00Z");
+        assertThat(growing.path("readyAt").asString()).as("다음 단계").isEqualTo("2026-10-22T03:02:00Z");
+        assertThat(growing.path("harvestAt").asString()).as("물 한 번으로 다 자라는 시각").isEqualTo("2026-10-22T03:09:00Z");
         clock.fixed = clock.fixed.plusSeconds(120);
-        assertThat(u.plot(farm, 0).path("stage").asInt()).isEqualTo(1);
-        grow(u, farm, 0, 180, 240);
+        var second = u.plot(farm, 0);
+        assertThat(second.path("stage").asInt()).isEqualTo(1);
+        assertThat(second.path("needsWater").asBoolean()).as("다음 단계도 물 없이 자람").isFalse();
+        u.fails("POST", "/me/farms/" + farm + "/plots/0/water", null, 409, "FARM_WATER_NOT_NEEDED");
+        clock.fixed = clock.fixed.plusSeconds(180 + 240);
         var ripe = u.plot(farm, 0);
         assertThat(ripe.path("stage").asInt()).isEqualTo(3);
         assertThat(ripe.path("harvestable").asBoolean()).isTrue();
@@ -252,30 +254,40 @@ class FarmApiTest {
     }
 
     @Test
-    void fertilizer_is_bought_in_the_shop_and_ends_a_growing_stage_at_once() throws Exception {
+    void fertilizer_is_bought_in_the_shop_and_ripens_a_planted_crop_at_once() throws Exception {
         var u = new User();
         u.veteran();
         u.coins(1000);
         UUID farm = u.buyFarm();
-        u.seeds("LETTUCE", 1, 200);
+        u.seeds("STRAWBERRY", 2, 200);
         var bought = u.call("POST", "/me/farm-shop/fertilizer", key(), Map.of("quantity", 2), 200);
         assertThat(bought.path("itemCode").asString()).isEqualTo("FERTILIZER");
-        assertThat(bought.path("price").asLong()).isEqualTo(100);
-        assertThat(bought.path("coinBalance").asLong()).isEqualTo(380);
+        assertThat(bought.path("price").asLong()).isEqualTo(40);
+        assertThat(bought.path("coinBalance").asLong()).isEqualTo(340);
         assertThat(u.held("FERTILIZER")).isEqualTo(2);
 
         clock.fixed = Instant.parse("2026-10-22T09:00:00Z");
-        u.plant(farm, 0, "LETTUCE", 200);
         u.fails("POST", "/me/farms/" + farm + "/plots/0/fertilize", null, 409, "FARM_FERTILIZER_NOT_NEEDED");
-        assertThat(u.held("FERTILIZER")).as("거절되면 비료는 그대로").isEqualTo(2);
+        assertThat(u.held("FERTILIZER")).as("빈 칸이면 비료는 그대로").isEqualTo(2);
 
+        // 물을 준 칸: 45분이 남아 있어도 바로 다 자람
+        u.plant(farm, 0, "STRAWBERRY", 200);
         u.water(farm, 0, 200);
         var used = u.call("POST", "/me/farms/" + farm + "/plots/0/fertilize", key(), null, 200);
         assertThat(used.path("inventory").path("FERTILIZER").asInt()).isEqualTo(1);
         var plot = u.plot(farm, 0);
-        assertThat(plot.path("stage").asInt()).as("타이머를 기다리지 않고 다음 단계").isEqualTo(1);
-        assertThat(plot.path("needsWater").asBoolean()).isTrue();
+        assertThat(plot.path("harvestable").asBoolean()).as("남은 시간과 상관없이 바로 수확").isTrue();
         assertThat(plot.path("readyAt").isNull()).isTrue();
+        u.fails("POST", "/me/farms/" + farm + "/plots/0/fertilize", null, 409, "FARM_FERTILIZER_NOT_NEEDED");
+        assertThat(u.held("FERTILIZER")).as("다 자란 칸이면 비료는 그대로").isEqualTo(1);
+        u.harvest(farm, 0, key(), 200);
+        assertThat(u.held("CROP_STRAWBERRY")).isEqualTo(1);
+
+        // 물 주기 전에 줘도 바로 다 자람
+        u.plant(farm, 1, "STRAWBERRY", 200);
+        u.call("POST", "/me/farms/" + farm + "/plots/1/fertilize", key(), null, 200);
+        assertThat(u.plot(farm, 1).path("harvestable").asBoolean()).isTrue();
+        assertThat(u.held("FERTILIZER")).isZero();
 
         u.fails("POST", "/me/farm-shop/crops/sell", Map.of("itemCode", "FERTILIZER", "quantity", 1), 400, "FARM_ITEM_NOT_SELLABLE");
         u.fails("POST", "/me/farm-shop/fertilizer", Map.of("quantity", 0), 400, "INVALID_QUANTITY");

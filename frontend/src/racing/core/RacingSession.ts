@@ -138,6 +138,8 @@ export interface RaceResult {
   finished: boolean;
   finishTime: number | null;
   sectorTimes: number[];
+  /** 바로 앞 (1등이면 바로 뒤) 차와의 시간 차(s): 둘 다 완주면 기록 차, 아니면 마지막 계측 지점 차. 모르면 null (같이 달린 주민 소감용). */
+  gapSec?: number | null;
 }
 
 /** Input used while cars wait on the grid. */
@@ -578,6 +580,7 @@ export class RacingSession {
       finished: me.finished,
       finishTime: me.finished ? me.finishTime : null,
       sectorTimes: [...(me.sectorTimes ?? [])],
+      gapSec: rivalGap(race, standings, me),
     };
   }
 
@@ -903,6 +906,15 @@ export class RacingSession {
     this.postFx?.setSize(w, h);
     this.followCamera.setAspect(w / h);
   };
+}
+
+/** 나와 바로 붙은 차(내가 1등이면 2등, 아니면 바로 앞 차)와의 시간 차(s). 모르면 null. */
+function rivalGap(race: RaceManager, standings: Racer[], me: Racer): number | null {
+  const i = standings.indexOf(me);
+  const rival = standings[i === 0 ? 1 : i - 1];
+  if (!rival) return null;
+  if (race.isDone(me) && race.isDone(rival)) return Math.abs(race.resultTime(me) - race.resultTime(rival));
+  return i === 0 ? race.gap(me, rival) : race.gap(rival, me);
 }
 
 function racer(name: string, vehicle: Vehicle, ai: AIDriver | null, isPlayer: boolean, color: number): Racer {

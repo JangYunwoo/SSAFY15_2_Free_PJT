@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { dashboardInsights, linePath } from './adminApi.js';
+import { placeName } from './adminWords.js';
+import Term from './Term.jsx';
 
 // ============================================================
 //  대시보드 (F-6): 지금 접속 · 오늘 · 7일 · 동접 24시간 · 인기 · 서버
@@ -8,11 +10,6 @@ import { dashboardInsights, linePath } from './adminApi.js';
 
 const minutes = (sec) => `${Math.round((sec || 0) / 60)}분`;
 const pct = (r) => (r == null ? '-' : `${Math.round(Number(r) * 1000) / 10}%`);
-const PLACE_LABEL = { WORLD: '섬 바깥', BOAT: '배', TRAIN: '기차', TOUR: '관광', SHOP: '가게', SPACE: '내 공간', MINI: '미니게임', RACE: '레이스', OTHER: '기타' };
-const placeName = (key) => {
-  const [kind, ...rest] = String(key).split(':');
-  return `${PLACE_LABEL[kind] || kind}${rest.length ? ` · ${rest.join(':')}` : ''}`;
-};
 const bytes = (n) => (n == null ? '재는 중…' : n > 1e6 ? `${(n / 1e6).toFixed(2)}MB/s` : `${(n / 1e3).toFixed(1)}KB/s`);
 
 function Line({ values, labels, height = 120 }) {
@@ -88,7 +85,7 @@ export default function Dashboard({ api, onOpenTab }) {
       <h2>오늘 핵심 숫자</h2>
       <div className="tiles">
         <div className="tile"><b>{d.live.online}</b><span>지금 접속 (회원 {d.live.members} · 손님 {d.live.guests})</span></div>
-        <div className="tile"><b>{t.dauMembers}</b><span>오늘 DAU 회원 (손님 약 {t.dauGuests})</span></div>
+        <div className="tile"><b>{t.dauMembers}</b><span>오늘 들어온 회원 (<Term k="DAU" />) · 손님 약 {t.dauGuests}</span></div>
         <div className="tile"><b>{t.newSignups}</b><span>오늘 가입</span></div>
         <div className="tile"><b>{minutes(t.avgSessionSec)}</b><span>평균 체류 (중앙 {minutes(t.medianSessionSec)})</span></div>
         <div className="tile"><b>{d.open.playerReports}</b><span>열린 신고</span></div>
@@ -100,7 +97,7 @@ export default function Dashboard({ api, onOpenTab }) {
 
       <h3>최근 7일</h3>
       <table>
-        <thead><tr><th>날짜</th><th>DAU 회원</th><th>손님</th><th>가입</th><th>최대 동접</th><th>세션</th><th>평균 체류</th><th>D1</th><th>D7</th></tr></thead>
+        <thead><tr><th>날짜</th><th><Term k="DAU">들어온 회원</Term></th><th>손님</th><th>가입</th><th>최대 동접</th><th>세션</th><th>평균 체류</th><th><Term k="D1" /></th><th><Term k="D7" /></th></tr></thead>
         <tbody>
           {days.map((x) => (
             <tr key={x.day}><td>{x.day}</td><td>{x.dauMembers}</td><td>{x.dauGuests}</td><td>{x.newSignups}</td><td>{x.peakCcu}</td><td>{x.sessions}</td><td>{minutes(x.avgSessionSec)}</td><td>{pct(x.d1Retention)}</td><td>{pct(x.d7Retention)}</td></tr>

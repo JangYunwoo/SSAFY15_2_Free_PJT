@@ -336,7 +336,9 @@ export class WorldSeaFishing {
             this.armFromFish(fish);
           }).catch((error) => {
             if (token !== this.castToken || !this.active) return;
-            this.message(error?.message || '낚시 기록을 시작하지 못했어요');
+            // 서버가 거절한 이유(출항권 · 구역 · 정박 등)는 찌를 거둔 뒤에도 잠깐 남긴다 (바로 '던질 준비' 로 덮지 않음)
+            this.pendingResult = { caught: false, text: error?.message || '낚시 기록을 시작하지 못했어요' };
+            this.message(this.pendingResult.text);
             this.retrieve();
           });
         }

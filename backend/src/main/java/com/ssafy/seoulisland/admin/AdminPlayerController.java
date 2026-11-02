@@ -46,7 +46,7 @@ import org.springframework.web.bind.annotation.RestController;
  * GET  /api/v1/admin/players/{id}/main-story/inspect 지금 막 · 단계 · 막힌 이유 · 증빙 원장 · 예상 다음 행동
  * POST /api/v1/admin/players/{id}/main-story/move   단계 재시작 · 이동 {chapter+step | act, reason} (보상 없음 · 감사 로그 · 같은 자리면 그대로)
  * GET  /api/v1/admin/main-story/flags              막별 신규 진입 스위치 상태
- * GET  /api/v1/admin/audit?targetType&targetId&adminId&admin&target&action&from&to&limit
+ * GET  /api/v1/admin/audit?targetType&targetId&adminId&admin&target&action&from&to&limit&offset  {actions, hasMore}
  * GET  /api/v1/admin/audit/actions                  감사 로그 행동 종류 목록
  * </pre>
  */
@@ -277,11 +277,15 @@ public class AdminPlayerController {
                                      @RequestParam(required = false) String action,
                                      @RequestParam(required = false) LocalDate from,
                                      @RequestParam(required = false) LocalDate to,
-                                     @RequestParam(defaultValue = "50") int limit) {
+                                     @RequestParam(defaultValue = "50") int limit,
+                                     @RequestParam(defaultValue = "0") int offset) {
         admins.require(me.accountId());
+        int size = Math.max(1, Math.min(limit, 500));
+        // 한 줄 더 읽어 다음 장이 있는지 안다 ([더 보기])
         List<Map<String, Object>> rows = players.auditLog(new AdminPlayerService.AuditFilter(
-                targetType, targetId, adminId, admin, target, action, from, to, limit));
-        return Map.of("actions", rows);
+                targetType, targetId, adminId, admin, target, action, from, to, size + 1, offset));
+        boolean more = rows.size() > size;
+        return Map.of("actions", more ? rows.subList(0, size) : rows, "hasMore", more);
     }
 
     @GetMapping("/api/v1/admin/audit/actions")

@@ -113,6 +113,8 @@ export function metricRows(metrics) {
       succeeded: p.succeeded || 0,
       failureRate: pct(p.failureRate),
       retryRate: pct(p.retryRate),
+      // AI 모양이 검사에서 떨어져 기본 차 모양에 색만 입혀 대신 준 비율 (성공으로 세지만 진짜 AI 모양은 아님)
+      fallbackRate: p.fallbackRate == null ? '-' : `${pct(p.fallbackRate)} (${p.fallbackUsed || 0}건)`,
       total_: pair(p.avgTotalSeconds, p.p95TotalSeconds),
       run: pair(p.avgRunSeconds, p.p95RunSeconds),
       queue: `${p.queued || 0} · ${p.running || 0}${p.oldestQueuedSeconds != null ? ` (최장 ${seconds(p.oldestQueuedSeconds)})` : ''}`,

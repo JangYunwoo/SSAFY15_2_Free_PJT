@@ -220,7 +220,7 @@ final class NpcStory {
         put(m, 2, "MEET_YUNA", "유나 만나기", "꿈", "강남역 무대에서 유나 만나기");
         put(m, 2, "TRY_MINIGAME", "유나 손 게임", "꿈", "강남역 무대에서 손 게임 한 판 하기");
         put(m, 2, "TRY_FISHING", "첨벙 낚시", null, "노량진 한강 낚시터에서 물고기 잡아 팔기");
-        put(m, 2, "FARM_STARTER_FUND", "텃밭 지원금", null, "우편함에서 생활 정착 지원금 받기");
+        put(m, 2, "FARM_STARTER_FUND", "텃밭 지원금", null, "서울시청 민원실에서 생활 정착 지원금 받기");
         put(m, 2, "TRY_FARMING", "보리 농사", null, "농장섬 텃밭에 씨앗을 심고 물 주기");
         put(m, 2, "EARN_FIRST_BELL", "먹고살기 보고", "MBTI", "김싸피에게 폰으로 보고하기");
         put(m, 2, "FARM_HARVEST", "보리와 첫 수확", null, "농장섬 텃밭에서 다 자란 작물 수확하기");

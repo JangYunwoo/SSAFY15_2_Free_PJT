@@ -736,7 +736,7 @@ class NpcChatServiceTest {
                 .isEqualTo("INVALID_PLAY_EVENT");
 
         NpcState.Snapshot st = s.state().now("mongsil");
-        NpcChatService.Said line = s.playLine(ME.playerId(), NpcPersonas.find("mongsil").orElseThrow(), "kart", "start", "주민하나", st, false);
+        NpcChatService.Said line = s.playLine(ME.playerId(), NpcPersonas.find("mongsil").orElseThrow(), "kart", "start", "주민하나", st, false, null);
         assertThat(line.speech()).isEqualTo("좋아, 한 판 해 보자");
         assertThat(llm.calls.getLast().getLast().content()).contains("카트 하는 중", "출발");
     }

@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { toonMat, basic } from './toon.js';
 import { makeTramCar, makeStop, setTramDoors, TRAM, CAR_W } from './tramLook.js';
-import { railSupports, railWalkCeiling, WALK_HEAD, PILLAR_R } from './railPlan.js';
+import { railSupports, PILLAR_R } from './railPlan.js';
 import { TRAM_STEP as STEP, STAIR_RUN, STOP_TOP, stopWalkY, stopStepOk } from './tramPlan.js';
 import { TramSim } from './tramSim.js';
 import { CAR_GAP } from './tramLine.js';
@@ -215,17 +215,11 @@ export function buildRailway(world) {
   world.walkY = (x, z, y) => stopWalkY(raised, x, z, y, world.levelY ? world.levelY(x, z, y) : world.groundY(x, z)); // 한강공원 고가 진입로 밑·위 (city.js levelY)
   // 한강 다리 상판 → 공원 위 고가: 같은 층(levelY)으로 이어 걸음 (땅 높이로 재면 상판 끝이 낭떠러지라 막힘) · 고가 밑에서 상판으로 훌쩍 오르지 않음
   const level = (y) => (gx, gz) => (world.levelY ? world.levelY(gx, gz, y) : world.groundY(gx, gz));
-  const ceilingAt = railWalkCeiling(samples);
-  world.walkCeiling = (x, z) => ceilingAt(x, z) - WALK_HEAD; // 머리가 상판 하단에 닿기 전의 최대 발 높이
   world.walkStepOk = (x, z, nx, nz, y) => {
     if (!stopStepOk(raised, x, z, nx, nz, y, level(y))) return false;
     const cur = world.walkY(x, z, y), next = world.walkY(nx, nz, cur);
-    if (next - cur > VIADUCT_CLIMB) return false;
-    const overlap = Math.max(y, next) - world.walkCeiling(nx, nz);
-    if (overlap <= 0) return true;
-    // 수정 전에 상판 안에 저장된 주민은 더 깊이 들어가지 않는 방향으로 빠져나올 수 있다.
-    const previousOverlap = Math.max(y, cur) - world.walkCeiling(x, z);
-    return previousOverlap > 0 && overlap <= previousOverlap;
+    // 철도 하부는 통과하되 승강장·계단 옆면과 고가 상판으로 뛰어오르는 이동은 막는다.
+    return next - cur <= VIADUCT_CLIMB;
   };
   const rail = new Railway(world, samples, stationIdx);
   rail.update();
@@ -307,8 +301,8 @@ function buildTrackMeshes(world, S) {
     mesh.position.set(p.x, p.h - 0.3 - hgt / 2 + 0.3, p.z); scene.add(mesh);
     world.bridgePiers?.push({ x: p.x, z: p.z, r: 0.3 });
   }
-  // 땅 위 고가 기둥은 막고 기둥 사이는 지나감 (2026-10-30 2차 지도) · 낮은 비탈 밑은 railWalkCeiling 이 사람을 막음 (차는 그대로 지나감)
-  for (const c of colliders) if (c.r === PILLAR_R) world.addCollider?.({ type: 'c', x: c.x, z: c.z, r: c.r });
+  // 철도 기둥은 장식 배치 간격에만 쓰고 플레이 중에는 통과한다.
+  for (const c of colliders) if (c.r === PILLAR_R) world.addCollider?.({ type: 'c', ...c });
 }
 
 

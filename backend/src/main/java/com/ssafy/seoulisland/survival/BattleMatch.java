@@ -123,11 +123,18 @@ final class BattleMatch {
         if(players.containsKey(id))return;
         Fighter fighter=new Fighter(id,name,art,look,now);if(gameMode.equals("team")){long one=players.values().stream().filter(p->!p.left&&p.team==1).count(),two=players.values().stream().filter(p->!p.left&&p.team==2).count();fighter.team=one<=two?1:2;}players.put(id,fighter);if(host==null)host=id;rosterVersion++;
     }
-    synchronized void addPracticeBots(long now){
+    synchronized void addPracticeBots(long now){addPracticeBots(now,null);}
+    /** 같이 하는 섬 주민 (npc-play-friends 3): 첫 봇이 그 주민 이름을 쓴다. 두뇌는 다른 봇과 같고, 혼자 하는 연습방이라 내 화면에만 보인다 */
+    static String companionName(String name){
+        if(name==null)return null;String n=name.strip();
+        return n.matches("[가-힣A-Za-z0-9 ]{1,12}")&&!n.startsWith("[BOT]")?n:null;
+    }
+    synchronized void addPracticeBots(long now,String companion){
         require(phase.equals("waiting")&&players.size()==1,"혼자 시작하는 연습방에서만 봇을 추가할 수 있어요");
         practice=true;
         JsonNode empty=new tools.jackson.databind.json.JsonMapper().readTree("{}");
-        for(int i=1;i<=7;i++){UUID botId=UUID.randomUUID();Fighter p=new Fighter(botId,"[BOT] 연습봇 "+i,empty,null,now);p.bot=true;players.put(botId,p);}
+        String friend=companionName(companion);
+        for(int i=1;i<=7;i++){UUID botId=UUID.randomUUID();Fighter p=new Fighter(botId,i==1&&friend!=null?friend:"[BOT] 연습봇 "+i,empty,null,now);p.bot=true;players.put(botId,p);}
         bots=new BattleBots(this);rosterVersion++;
     }
     synchronized void attach(UUID id,String socket,long now){

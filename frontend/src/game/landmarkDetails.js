@@ -292,24 +292,73 @@ export function b63Building({ M }) {
   M.box(2.9, 0.25, 1.9, '#e9e1cd', 0, 0.12, 0); // 받침
 }
 
-// ── 국회의사당: 기단 계단 · 정면·옆 열주 24개 · 청동 녹색 돔 · 태극기 ──
+// ── 국회의사당: 두 단 기단 · 정면 큰 계단 · 네 면을 두른 네모 열주 24개(주춧돌 · 머리 받침) · 안쪽 벽 창 두 줄(밤 야경)
+//    · 두꺼운 처마 지붕 · 계단식 돔 받침 · 열주 두른 드럼 · 청동 녹색 돔(갈빗살 · 꼭대기 탑) · 해태상 둘 · 태극기 · 국회 깃발 ──
 export function assemblyHall({ M, add }) {
-  M.box(5.4, 0.3, 4.0, '#c9c1b2', 0, 0.15, 0);
-  for (let i = 0; i < 4; i++) M.box(3.2 - i * 0.2, 0.1, 0.25, '#ddd6c8', 0, 0.05 + i * 0.1, 2.05 + (3 - i) * 0.2); // 앞 계단
-  M.box(4.6, 1.8, 3.2, '#ece7dc', 0, 1.2, 0);
-  for (let i = 0; i < 8; i++) M.box(0.18, 1.9, 0.18, '#f6f3ec', -2.1 + i * 0.6, 1.25, 1.75);
-  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) M.box(0.16, 1.9, 0.16, '#f6f3ec', s * 2.45, 1.25, -1.3 + i * 0.6);
-  for (let i = 0; i < 7; i++) M.box(0.4, 0.5, 0.05, WIN, -1.8 + i * 0.6, 1.3, 1.62);
-  M.box(4.8, 0.25, 3.6, '#ddd6c8', 0, 2.25, 0.1);
-  M.cyl(1.4, 1.5, 0.4, '#ddd6c8', 0, 2.55, 0, 16);
-  for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; M.box(0.08, 0.36, 0.08, '#f6f3ec', Math.sin(a) * 1.45, 2.55, Math.cos(a) * 1.45); }
-  M.geom(new THREE.SphereGeometry(1.4, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(), '#73b59a', 0, 2.75, 0, 0, 1, 0.7, 1);
-  M.cyl(0.2, 0.25, 0.22, '#ddd6c8', 0, 3.8, 0, 10);
-  // 태극기 (앞마당 오른쪽)
-  M.cyl(0.03, 0.03, 2.2, '#e8e8e8', 2.2, 1.4, 2.1, 6);
-  board(add, '', 0.5, 0.33, 2.47, 2.3, 2.1, { bg: '#ffffff' });
-  const taeguk = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16), toonMat('#d84a4a')); taeguk.position.set(2.47, 2.3, 2.13); add(taeguk);
-  const half = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16, Math.PI, Math.PI), toonMat('#3a5bb8')); half.position.set(2.47, 2.3, 2.135); add(half);
+  const STONE = '#ece7dc', STONE_LT = '#f6f3ec', STONE_DK = '#d6cfc0', BASE = '#c9c1b2', DOME = '#73b59a', DOME_DK = '#5b9c82';
+  // 기단 두 단 + 정면 큰 계단 (기단 높이까지)
+  M.box(5.4, 0.2, 4.0, BASE, 0, 0.1, 0);
+  M.box(5.0, 0.18, 3.7, STONE_DK, 0, 0.29, 0);
+  for (let i = 0; i < 5; i++) M.box(3.6 - i * 0.1, 0.076, 0.18, i % 2 ? STONE_DK : '#ddd6c8', 0, 0.038 + i * 0.076, 2.0 + (4 - i) * 0.17 - 0.12);
+  for (const s of [-1, 1]) M.box(0.22, 0.42, 0.95, BASE, s * 1.9, 0.21, 2.33); // 계단 옆 난간벽
+  // 해태상 (계단 양옆 난간벽 위 · 앉은 모양)
+  for (const s of [-1, 1]) {
+    const x = s * 1.9, z = 2.55;
+    M.box(0.2, 0.12, 0.3, '#cfc6b4', x, 0.48, z);      // 받침
+    M.box(0.14, 0.16, 0.2, '#e2dccd', x, 0.62, z - 0.02); // 몸
+    M.box(0.12, 0.12, 0.1, '#e2dccd', x, 0.75, z + 0.06); // 머리
+    M.box(0.03, 0.05, 0.03, '#cfc6b4', x, 0.83, z + 0.05); // 뿔
+  }
+  // 안쪽 벽 (열주 뒤로 물러난 몸체) · 창 두 줄 · 정문
+  const y0 = 0.38, H = 1.75;
+  M.box(4.3, H, 2.9, STONE, 0, y0 + H / 2, 0);
+  for (const row of [0.55, 1.2]) {
+    for (let i = 0; i < 7; i++) if (!(row < 1 && i === 3)) M.glow(0.34, 0.42, 0.04, WIN, -1.8 + i * 0.6, y0 + row, 1.46);
+    for (let i = 0; i < 7; i++) M.glow(0.34, 0.42, 0.04, WIN, -1.8 + i * 0.6, y0 + row, -1.46);
+    for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) M.glow(0.04, 0.42, 0.34, WIN, sx * 2.16, y0 + row, -0.9 + i * 0.6);
+  }
+  M.box(0.5, 0.75, 0.05, '#6b5a44', 0, y0 + 0.38, 1.47); M.box(0.6, 0.06, 0.07, STONE_DK, 0, y0 + 0.79, 1.48); // 정문 · 문 위 띠
+  // 열주: 정면 · 뒷면 8개씩, 옆면 4개씩 (모서리는 앞뒤 줄이 맡음) = 24개 · 네모 기둥 + 주춧돌 + 머리 받침
+  const col = (x, z) => {
+    M.box(0.24, 0.08, 0.24, STONE_DK, x, y0 + 0.04, z);
+    M.box(0.17, H - 0.12, 0.17, STONE_LT, x, y0 + H / 2, z);
+    M.box(0.25, 0.08, 0.25, STONE_DK, x, y0 + H - 0.04, z);
+  };
+  for (let i = 0; i < 8; i++) for (const z of [1.72, -1.72]) col(-2.24 + i * 0.64, z);
+  for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) col(sx * 2.24, -1.05 + i * 0.7);
+  // 두꺼운 처마 지붕 (열주 위를 덮음) + 처마 아래 띠
+  const yr = y0 + H;
+  M.box(4.95, 0.1, 3.85, STONE_DK, 0, yr + 0.05, 0);
+  M.box(5.05, 0.22, 3.95, STONE, 0, yr + 0.21, 0);
+  M.box(5.1, 0.05, 4.0, STONE_LT, 0, yr + 0.345, 0);
+  // 돔 받침: 계단식 네모 두 단 → 둥근 드럼 (가는 기둥 두름) → 돔
+  const yb = yr + 0.37;
+  M.box(3.5, 0.18, 3.0, STONE, 0, yb + 0.09, 0);
+  M.box(3.1, 0.14, 2.7, STONE_DK, 0, yb + 0.25, 0);
+  const yd = yb + 0.32;
+  M.cyl(1.32, 1.4, 0.12, STONE_LT, 0, yd + 0.06, 0, 24);
+  M.cyl(1.25, 1.25, 0.42, STONE, 0, yd + 0.33, 0, 24);
+  for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; M.box(0.07, 0.4, 0.07, STONE_LT, Math.sin(a) * 1.3, yd + 0.33, Math.cos(a) * 1.3); }
+  M.cyl(1.38, 1.38, 0.08, STONE_LT, 0, yd + 0.58, 0, 24);
+  const yo = yd + 0.62;
+  M.geom(new THREE.SphereGeometry(1.3, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(), DOME, 0, yo, 0, 0, 1, 0.72, 1);
+  for (let k = 0; k < 12; k++) { // 돔 갈빗살 (청동 이음줄)
+    const a = (k / 12) * Math.PI * 2;
+    for (let j = 0; j < 4; j++) {
+      const t = ((j + 0.5) / 4) * (Math.PI / 2) * 0.9, r = 1.3 * Math.cos(t) + 0.02, y = yo + 1.3 * 0.72 * Math.sin(t);
+      const tilt = Math.atan2(Math.sin(t), 0.72 * Math.cos(t)); // 납작한 돔 겉면을 따라 기울임 (z 로 눕힌 뒤 y 로 돌려 바깥쪽을 봄)
+      M.box(0.05, 0.36, 0.05, DOME_DK, Math.sin(a) * r, y, Math.cos(a) * r, a - Math.PI / 2, 0, tilt);
+    }
+  }
+  M.cyl(0.18, 0.24, 0.16, STONE_LT, 0, yo + 0.98, 0, 12); // 돔 꼭대기 탑
+  M.cyl(0.12, 0.12, 0.14, DOME_DK, 0, yo + 1.13, 0, 10);
+  M.sphere(0.06, '#e8c45a', 0, yo + 1.24, 0);
+  // 태극기 (앞마당 오른쪽) · 국회 깃발 (왼쪽)
+  for (const s of [-1, 1]) M.cyl(0.03, 0.03, 2.2, '#e8e8e8', s * 2.45, 1.1, 2.3, 6);
+  board(add, '', 0.5, 0.33, 2.72, 2.0, 2.3, { bg: '#ffffff' });
+  const taeguk = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16), toonMat('#d84a4a')); taeguk.position.set(2.72, 2.0, 2.33); add(taeguk);
+  const half = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16, Math.PI, Math.PI), toonMat('#3a5bb8')); half.position.set(2.72, 2.0, 2.335); add(half);
+  board(add, '국회', 0.5, 0.33, -2.18, 2.0, 2.3, { bg: '#2f5d9e', fg: '#ffffff' });
 }
 
 // ── 목동 아파트: 동마다 베란다 줄 · 창 · 옥상 기계실 · 동 번호 + 앞 놀이터 ──

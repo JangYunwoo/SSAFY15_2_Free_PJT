@@ -58,8 +58,23 @@ test('decor colliders (trees, bushes, planters, benches) let people and cars thr
   w.addCollider({ type: 'r', x0: p.x - 0.5, x1: p.x + 0.5, z0: p.z + 0.6, z1: p.z + 1.6 }); // 건물 벽
   assert.equal(w.canWalk(p.x, p.z + 1.1), false);
   assert.equal(w.canDrive(p.x, p.z + 1.1), false);
-  w.addCollider({ type: 'c', x: p.x - 1.2, z: p.z, r: 0.14 }); // 가로등
-  assert.equal(w.canWalk(p.x - 1.2, p.z), false);
+  w.addCollider({ type: 'c', x: p.x - 1.2, z: p.z, r: 0.14, decor: true }); // 가로등
+  assert.equal(w.canWalk(p.x - 1.2, p.z), true);
+  assert.equal(w.canDrive(p.x - 1.2, p.z), true);
+});
+
+test('길가·주거 단지·장미공원 가로등은 모두 통과하지만 배치 간격은 유지한다',()=>{
+  const source=readFileSync(new URL('../src/game/world.js',import.meta.url),'utf8');
+  const lamps=source.slice(source.indexOf('  buildLamps('),source.indexOf('// 가로등 3종'));
+  const registrations=[...lamps.matchAll(/this\.addCollider\((\{[^}]+\})\)/g)];
+  assert.equal(registrations.length,3);
+  const p=openGrass();
+  for(const [,definition] of registrations){
+    const collider=new Function('x','z','p',`return (${definition})`)(p.x,p.z,p);
+    const w=fakeWorld();w.addCollider(collider);
+    assert.equal(w.canWalk(p.x,p.z),true);assert.equal(w.canDrive(p.x,p.z),true);
+    assert.equal(clearOfColliders(w.cgrid,p.x,p.z,.3,true),false,'배치 시 가로등 위치를 비워 둔다');
+  }
 });
 
 test('while the island is being built, decor still takes up room (no overlapping trees or props)', () => {
