@@ -21,7 +21,12 @@ const INTRO = [
 const TYPE_SPEED = 38; // 초당 글자 수
 
 export default function TitleScreen({ engine }) {
-  const [view, setView] = useState('menu'); // menu | intro | login | signup | credits
+  // 비밀번호 재설정 메일의 링크(?resetToken=)로 들어오면 새 비밀번호 화면부터. 토큰은 주소창에서 바로 지운다
+  const [resetToken] = useState(() => new URLSearchParams(location.search).get('resetToken'));
+  const [view, setView] = useState(resetToken ? 'reset' : 'menu'); // menu | intro | login | signup | find | reset | credits
+  useEffect(() => {
+    if (resetToken) history.replaceState(history.state, '', location.pathname + location.hash);
+  }, [resetToken]);
   const [gitlabEnabled, setGitlabEnabled] = useState(null);
   useUi((s) => s.player);
   const saved = engine.saved();
@@ -74,7 +79,7 @@ export default function TitleScreen({ engine }) {
 
   if (view === 'intro') return <Intro engine={engine} onBack={() => { engine.titleShot('home'); setView('menu'); }} />;
   if (view === 'credits') return <CreditsView onBack={() => { sfx.click(); setView('menu'); }} />;
-  if (view === 'login' || view === 'signup') return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
+  if (['login', 'signup', 'find', 'reset'].includes(view)) return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} resetToken={resetToken} />;
   return <Menu engine={engine} saved={saved} online={online} account={account} gitlabEnabled={gitlabEnabled}
     onAuth={(mode) => { sfx.unlock(); sfx.click(); setView(mode); }} onLogout={logout} onCredits={() => { sfx.click(); setView('credits'); }}
     onNew={startIntro} />;

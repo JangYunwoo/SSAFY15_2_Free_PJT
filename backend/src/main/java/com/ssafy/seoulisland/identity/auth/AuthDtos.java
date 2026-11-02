@@ -6,6 +6,7 @@ import com.ssafy.seoulisland.identity.Account;
 import com.ssafy.seoulisland.identity.AccountRole;
 import com.ssafy.seoulisland.identity.GamePlayer;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -40,12 +41,40 @@ public final class AuthDtos {
             String password,
 
             @Size(max = 8, message = "닉네임은 8글자까지 쓸 수 있어요.")
-            String nickname) {
+            String nickname,
+
+            // 가입 화면은 필수로 받는다. 서버는 비워 둔 호출(테스트 · 부하 도구)도 받되, 그 계정은 비밀번호 찾기를 못 쓴다
+            @Email(message = "이메일 주소를 확인해 주세요.")
+            @Size(max = 254, message = "이메일은 254자까지 쓸 수 있어요.")
+            String email) {
 
         /** 검증 실패 로그·디버거에 비밀번호 원문이 찍히지 않게 가린다. */
         @Override
         public String toString() {
-            return "SignupRequest[loginId=" + loginId + ", password=***, nickname=" + nickname + "]";
+            return "SignupRequest[loginId=" + loginId + ", password=***, nickname=" + nickname + ", email=" + email + "]";
+        }
+    }
+
+    /** {@code POST /api/v1/auth/password-reset} 요청. */
+    public record PasswordResetRequest(
+            @NotBlank(message = "이메일을 입력해 주세요.")
+            @Email(message = "이메일 주소를 확인해 주세요.")
+            @Size(max = 254, message = "이메일은 254자까지 쓸 수 있어요.")
+            String email) {
+    }
+
+    /** {@code POST /api/v1/auth/password-reset/confirm} 요청. 메일 링크의 토큰과 새 비밀번호. */
+    public record PasswordResetConfirm(
+            @NotBlank(message = "링크가 올바르지 않아요.")
+            @Size(max = 100, message = "링크가 올바르지 않아요.")
+            String token,
+
+            @NotBlank(message = "새 비밀번호를 입력해 주세요.")
+            String password) {
+
+        @Override
+        public String toString() {
+            return "PasswordResetConfirm[token=***, password=***]";
         }
     }
 

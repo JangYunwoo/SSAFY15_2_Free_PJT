@@ -63,13 +63,15 @@ test('pending write key is reused for the same member and action, isolated other
 });
 
 
-test('signup accepts login and password without a nickname; nickname is chosen in customization', async () => {
+test('signup requires an email but no nickname; nickname is chosen in customization', async () => {
   const { checkSignup } = await import('../src/api/authApi.js');
-  const input = { loginId: 'a'.repeat(20), password: 'password123', password2: 'password123' };
+  const input = { loginId: 'a'.repeat(20), email: 'me@example.com', password: 'password123', password2: 'password123' };
   assert.equal(checkSignup(input), null);
   assert.equal(checkSignup({ ...input, loginId: 'a'.repeat(21) }).field, 'loginId');
   assert.equal(checkSignup({ ...input, password: 'p'.repeat(65) }).field, 'password');
   assert.equal(checkSignup({ ...input, password: '한'.repeat(25), password2: '한'.repeat(25) }).field, 'password');
+  assert.equal(checkSignup({ ...input, email: '' }).field, 'email');
+  assert.equal(checkSignup({ ...input, email: 'me@example' }).field, 'email');
 });
 
 

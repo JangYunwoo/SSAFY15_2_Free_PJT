@@ -104,8 +104,9 @@ public class AuthService {
      * <p>먼저 중복을 조회해서 친절한 메시지를 주고, 동시에 들어온 같은 아이디는
      * 유니크 제약({@code uq_auth_identity_provider_subject}, {@code uq_player_nickname})이 막는다.
      */
-    public PlayerSummary signup(String loginId, String rawPassword, String nickname) {
+    public PlayerSummary signup(String loginId, String rawPassword, String nickname, String rawEmail) {
         String subject = loginId.trim();
+        String email = PasswordResetService.normalizeEmail(rawEmail);
         String nick = nickname == null || nickname.isBlank()
                 ? PENDING_NICKNAME_PREFIX + UUID.randomUUID().toString().replace("-", "").substring(0, 12)
                 : nickname.trim();
@@ -118,18 +119,24 @@ public class AuthService {
         if (players.existsByNickname(nick)) {
             throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 닉네임입니다.");
         }
+        if (email != null && db.sql("SELECT EXISTS(SELECT 1 FROM accounts WHERE email = ?)").param(email).query(Boolean.class).single()) {
+            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 가입한 이메일입니다.");
+        }
 
         try {
             Account account = accounts.save(new Account(AccountRole.USER, AccountStatus.ACTIVE));
             identities.saveAndFlush(
                     new AuthIdentity(account, AuthProvider.LOCAL, subject, passwordEncoder.encode(rawPassword)));
+            if (email != null) {
+                db.sql("UPDATE accounts SET email = ? WHERE id = ?").params(email, account.getId()).update();
+            }
             GamePlayer player = players.saveAndFlush(new GamePlayer(account, nick));
             db.sql("INSERT INTO inventory_stacks(player_id,item_definition_id) SELECT ?,id FROM item_definitions WHERE code='FRUIT' ON CONFLICT DO NOTHING").param(player.getId()).update();
             mainStory.enrollNewAccount(player.getId());
             return PlayerSummary.of(player);
         } catch (DataIntegrityViolationException e) {
-            // 같은 순간에 같은 아이디·닉네임으로 두 번 들어온 경우. 어느 쪽인지는 밝히지 않는다.
-            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 아이디이거나 닉네임입니다.");
+            // 같은 순간에 같은 아이디·닉네임·이메일로 두 번 들어온 경우. 어느 쪽인지는 밝히지 않는다.
+            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 아이디, 닉네임 또는 이메일입니다.");
         }
     }
 
@@ -286,13 +293,7 @@ public class AuthService {
      * 지금 세션은 그대로 둔다.
      */
     public void changePassword(PlayerPrincipal principal, String currentPassword, String newPassword) {
-        String next = newPassword == null ? "" : newPassword;
-        if (next.length() < 8 || next.length() > 64) {
-            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "새 비밀번호는 8~64자로 써 주세요.");
-        }
-        if (next.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
-            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "비밀번호는 UTF-8 기준 72바이트까지 쓸 수 있어요.");
-        }
+        String next = checkNewPassword(newPassword);
         AuthIdentity identity = identities.findFirstByAccountIdAndProvider(principal.accountId(), AuthProvider.LOCAL)
                 .orElseThrow(() -> ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION,
                         "아이디 · 비밀번호로 로그인하는 계정만 비밀번호를 바꿀 수 있어요."));
@@ -300,6 +301,18 @@ public class AuthService {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "지금 비밀번호가 맞지 않아요.");
         }
         identity.changePasswordHash(passwordEncoder.encode(next));
+    }
+
+    /** 새 비밀번호 길이 확인 (마이페이지 변경 · 비밀번호 찾기 공통). BCrypt 는 72바이트 뒤를 버린다. */
+    static String checkNewPassword(String newPassword) {
+        String next = newPassword == null ? "" : newPassword;
+        if (next.length() < 8 || next.length() > 64) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "새 비밀번호는 8~64자로 써 주세요.");
+        }
+        if (next.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "비밀번호는 UTF-8 기준 72바이트까지 쓸 수 있어요.");
+        }
+        return next;
     }
 
     @Transactional(readOnly = true)

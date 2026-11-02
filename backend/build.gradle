@@ -43,6 +43,8 @@ dependencies {
     runtimeOnly 'org.postgresql:postgresql'
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    // 비밀번호 찾기 메일. spring.mail.host 를 줬을 때만 JavaMailSender 가 생긴다
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
     implementation platform("software.amazon.awssdk:bom:${awsSdkVersion}")
     implementation 'software.amazon.awssdk:s3'
     implementation 'software.amazon.awssdk:s3-transfer-manager'

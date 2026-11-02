@@ -127,6 +127,12 @@ app:
       client-id: ${GITLAB_OAUTH_CLIENT_ID:}
       client-secret: ${GITLAB_OAUTH_CLIENT_SECRET:}
       redirect-uri: ${GITLAB_OAUTH_REDIRECT_URI:}
+  # 비밀번호 찾기 메일 (PasswordResetService). SMTP 는 SPRING_MAIL_HOST · _PORT · _USERNAME · _PASSWORD 환경 변수로 준다.
+  # SPRING_MAIL_HOST 가 없으면 메일을 보내지 않고 경고만 남긴다 (로컬은 링크를 로그로)
+  password-reset:
+    # 메일 링크가 여는 게임 주소. 요청 Host 헤더를 쓰지 않는다 (링크 바꿔치기 방지)
+    link-base: ${PASSWORD_RESET_LINK_BASE:http://localhost:5173}
+    from: ${MAIL_FROM:${spring.mail.username:no-reply@localhost}}
   story:
     # 1막 마무리: 1막 시작 뒤 서로 다른 수입 원장 3종 + 순수입(냥) 목표. 0 이면 관문을 끄고 작물 판매 직후 3장으로 (롤백용)
     act1-net-income: ${STORY_ACT1_NET_INCOME:2000}
@@ -642,6 +648,9 @@ spring:
       hibernate:
         format_sql: true
 app:
+  password-reset:
+    # 로컬은 메일 서버 없이도 비밀번호 찾기를 해 볼 수 있게 링크를 로그로 남긴다
+    log-link: true
   worker:
     # 알파테스트: 백엔드가 뜨면 ai-worker 를 이 PC 의 NVIDIA GPU(hunyuan)로 반드시 같이 띄운다 (LocalWorkerLauncher).
     # 끄는 스위치는 두지 않는다. GPU·HUNYUAN_REPO·WORKER_CREDENTIALS 중 하나라도 준비가 안 되면 서버가 뜨지 않는다.
