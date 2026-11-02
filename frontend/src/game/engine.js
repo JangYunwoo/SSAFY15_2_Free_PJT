@@ -173,6 +173,9 @@ import { npcMapDots, npcMapPlaces, npcPlaceId } from './mapNpcs.js';
 import { stickKeys } from './joystick.js';
 import { vehicleCamYaw } from './vehicleCamera.js';
 import { PeopleToasts } from './peopleToasts.js';
+
+// 콘텐츠 스탬프 꾸미기 칸 길 안내 (ContentPassportService.GUIDES) → 가게 이름
+const STYLE_SHOPS = { salon: '홍대 미용실', boutique: '성수 옷가게', homedecor: '논현 홈데코' };
 // 걸어서 못 건너는 섬 (id = 그 섬 선착장 id) · 섬 ↔ 본토 길 안내는 선착장 · 수상택시를 거친다 (islandRoute.js)
 const NODEUL_SITE = LANDMARKS.find((l) => l.id === 'nodeul');
 const GUIDE_ISLANDS = [
@@ -3791,6 +3794,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       target = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'cardealer');
     } else if (kind === 'furniture_shop') {
       target = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'furniture');
+    } else if (STYLE_SHOPS[kind]) { // 콘텐츠 스탬프 꾸미기 칸: 미용실 · 옷가게 · 홈데코 문 앞
+      target = world.interactables.find((it) => it.kind === 'shop' && it.shop === kind);
     } else if (kind === 'kimssafy') {
       const rangi = llmNpcs.get('rangi')?.npc;
       target = rangi ? { x: rangi.x, z: rangi.z } : null;
@@ -3816,7 +3821,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' || kind?.startsWith('game:') ? minigameName(target)
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? (target.shop === 'casino' ? '크림슨 카지노' : '강원 아일랜드 선착장')
         : kind === 'farming' ? (target.kind === 'farmNpc' ? target.label?.replace(/에게 말 걸기$/, '') || '농장섬 농부' : '농장섬 선착장') : '목적지';
-    const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피'
+    const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : STYLE_SHOPS[kind] ? STYLE_SHOPS[kind] : kind === 'kimssafy' ? '김싸피'
       : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글스울 부동산' : kind === 'bank' ? '동글스울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'
         : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : kind === 'hongdae' ? '홍대 거리 (코인노래방 앞)'
           : kind === 'hongdae_spot' ? target.label : kind === 'subway_bori' ? (target.station ? `${target.station}역 2호선 입구` : '농부의마켓 청과상 보리') : name;
