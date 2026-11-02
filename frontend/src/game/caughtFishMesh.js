@@ -32,6 +32,7 @@ const BODY = {
   flat: { h: 0.54, w: 0.09, tail: 0.14, dorsal: 0.05, nose: 0.25, belly: 0, peak: 0.5 },
   catfish: { h: 0.28, w: 0.28, tail: 0.14, dorsal: 0.06, nose: 0.15, belly: 0.1, peak: 0.7, whiskers: true },
   carp: { h: 0.38, w: 0.24, tail: 0.17, dorsal: 0.11, nose: 0.3, belly: 0.1, peak: 0.6, whiskers: true },
+  shark: { h: 0.3, w: 0.26, tail: 0.24, dorsal: 0.17, nose: 0.85, belly: 0.05, peak: 0.55 },
   goby: { h: 0.28, w: 0.24, tail: 0.13, dorsal: 0.09, nose: 0.1, belly: 0.15, peak: 0.7 },
 };
 export const CAUGHT_FISH_BODIES = Object.keys(BODY);
