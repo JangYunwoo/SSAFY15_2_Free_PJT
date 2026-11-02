@@ -122,7 +122,7 @@ class FishCollectionServiceTest {
         try {
             rules.reload();
             Map<String, Object> mine = collection.mine(me.playerId());
-            assertThat(mine.get("total")).isEqualTo(49);
+            assertThat(mine.get("total")).isEqualTo(50);
             assertThatThrownBy(() -> collection.detail(me.playerId(), "GOBY")).isInstanceOf(ApiProblem.class);
         } finally {
             db.update("UPDATE fish_species SET visible=true WHERE code='GOBY'");
@@ -142,11 +142,11 @@ class FishCollectionServiceTest {
         List<String> titles = db.queryForList("SELECT label FROM player_titles WHERE player_id=?", String.class, me.playerId());
         assertThat(titles).contains("초보 낚시꾼", "한강 탐험가", "전국 어부", "한국 어류 박사", "한강 · 하천 도감 완성", "제주 암초 도감 완성");
         assertThat(db.queryForObject("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code LIKE 'first:%'",
-                Long.class, me.playerId())).isEqualTo(50L);
+                Long.class, me.playerId())).isEqualTo(51L);
         long expected = rules.current().species().stream()
                 .mapToLong(s -> Math.max(1, Math.round(s.price() * FishingRules.GRADE_INFO.get(s.grade()).firstRewardRate()))).sum() + 30;
         assertThat(coins(me)).isEqualTo(expected);
-        assertThat(expected).isBetween(900L, 1100L); // 50종 합계 약 980냥 (35종 약 830냥 + 배 전용 15종)
+        assertThat(expected).isBetween(900L, 1100L); // 51종 합계 약 990냥 (35종 약 830냥 + 배 전용 15종 + 상어 북항이)
     }
 
     @Test
