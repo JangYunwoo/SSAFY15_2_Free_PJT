@@ -16,7 +16,7 @@ test('첫 튜토리얼 장면 순서: 도착 → 인사 → (말 걸기) → 지
   assert.deepEqual(STEPS, ['ARRIVAL', 'TALK', 'TOUR', 'DONE']); // 서버 TutorialService.STEPS 와 같음
   // 로또 대사는 실제 규칙(매일 오후 5시 · 1등 4,000냥 · 은행에서 받기)과 같게
   const lotto = TOUR_SHOTS.find((s) => s.id === 'lotto').line;
-  for (const word of ['100냥', '오후 5시', '1등이 꼭', '4,000냥', '은행에 와서 받아']) assert.ok(lotto.includes(word), word);
+  for (const word of ['500냥', '오후 5시', '1등이 꼭', '4,000냥', '은행에 와서 받아']) assert.ok(lotto.includes(word), word);
   assert.match(SKIP_NOTE, /튜토리얼 다시 보기/);
   assert.ok(TALK_GOAL.pc.includes('E') && TALK_GOAL.touch.includes('말 걸기'));
 });
