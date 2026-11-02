@@ -45,7 +45,8 @@ stages:
     # 7: backend-test 가 배포 스크립트 · ci-report 비밀값 검사 셀프 테스트도 돈다 (10번 K-6).
     # 8: 간단 규칙 — 바뀐 폴더 테스트만, 작은 검사 합치기 (2026-11-02).
     # 9: 바뀐 폴더 테스트도 두 칸에 나눠 돈다 (run-backend-tests.sh --shard, 2026-11-02).
-    PASS_CACHE_VERSION: "9"
+    # 10: postgres · 업그레이드 DB 검사를 MR 에서 뺌 (스케줄에서만).
+    PASS_CACHE_VERSION: "10"
     # main 의 pipeline 정의가 바뀌면 통과 기록을 다시 쓰지 않는다. 읽지 못하면 캐시를 쓰지 않는다.
     PASS_CACHE_PIPELINE_REF: main
     # 기록된 커밋에서 같은 잡이 실제로 성공했는지 GitLab API(CI_JOB_TOKEN)로 확인한다. 확인 못 하면 테스트를 돌린다.
@@ -187,17 +188,13 @@ backend-test:
       else
         echo "This branch's run-backend-tests.sh has no --shard; shard 1 runs its plan."
       fi
-    # 2/2 칸 (바뀐 폴더 테스트면 몇 초 만에 비는 칸): PostgreSQL 테스트 · 업그레이드 DB 검사. 경고 단계 — 실패해도 잡은 통과, 로그에 ⚠️.
-    #   postgres: Flyway SQL 이 바뀌면 *Migration*, full 이면 전부 (scripts/run-backend-postgres-tests.sh)
-    #   업그레이드 DB: Flyway SQL 이 바뀐 MR 에서만 (scripts/migration-upgrade-check.sh)
+    # 2/2 칸, 하루 한 번 스케줄 전체 테스트에서만: PostgreSQL 태그 테스트 전부. 경고 단계 — 실패해도 잡은 통과, 로그에 ⚠️.
+    # MR 에서는 돌리지 않는다 (경고만 하면서 칸을 10분 넘게 잡았음, 2026-11-02). 업그레이드 DB 검사
+    # (scripts/migration-upgrade-check.sh)도 같은 이유로 MR 에서 뺐다 — 필요하면 로컬에서 직접 돌린다.
+    # 마이그레이션 파일 규칙(수정 · 삭제 · 이름) 검사는 checks 잡에서 그대로 몇 초 만에 돈다.
     - |
-      if [ "$CI_NODE_INDEX" = 2 ] && [ -f scripts/run-backend-postgres-tests.sh ]; then
-        bash scripts/run-backend-postgres-tests.sh "$TEST_MODE" || echo "⚠️ backend-postgres-test 실패 (경고 단계, 머지는 막지 않음)"
-      fi
-    - |
-      if [ "$CI_NODE_INDEX" = 2 ] && [ "$TEST_MODE" = related ] && [ -f scripts/migration-upgrade-check.sh ] \
-         && [ -n "${TEST_BASE_SHA:-}" ] && git diff --name-only "$TEST_BASE_SHA" HEAD | grep -qE '^(backend/src/main/resources/db/migration/|backend/src/test/resources/db/upgrade-seed\.sql|scripts/migration-upgrade-check\.sh)'; then
-        bash scripts/migration-upgrade-check.sh || echo "⚠️ migration-upgrade 실패 (경고 단계, 머지는 막지 않음)"
+      if [ "$CI_NODE_INDEX" = 2 ] && [ "$CI_PIPELINE_SOURCE" = schedule ] && [ -f scripts/run-backend-postgres-tests.sh ]; then
+        bash scripts/run-backend-postgres-tests.sh full || echo "⚠️ backend-postgres-test 실패 (경고 단계)"
       fi
     - if [ -f scripts/ci-pass-cache.sh ]; then bash scripts/ci-pass-cache.sh mark "$PASS_JOB" $PASS_INPUTS; fi
   artifacts:
