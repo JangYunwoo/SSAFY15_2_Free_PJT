@@ -166,8 +166,54 @@ export default function Npc() {
         <button type="button" className="ghost more" onClick={() => setReportLimit((l) => Math.min(500, l + 100))}>더 보기</button>
       )}
 
+      <NpcBrainLog />
       <NpcVoiceLab />
     </section>
+  );
+}
+
+// 주민 생각 일지 (설계 ai-npc-world 8-5, S8): AI 가 주민마다 다음 할 일을 고른 기록 — 후보 · 고른 것 · 이유 · 서버 심판 결과
+//  applied 계획표에 들어감 · kept 원래 것 그대로 고름 · rejected:* 심판이 막음 (후보 밖 · 같은 일 몰림) · error:* AI 실패 → 모두 알고리즘 계획표 그대로
+const BRAIN_LABEL = { applied: '바꿈', kept: '그대로 고름', 'rejected:not_a_candidate': '막음 · 후보 밖', 'rejected:crowd': '막음 · 같은 일 몰림' };
+function NpcBrainLog() {
+  const [brain, setBrain] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    call('GET', '/admin/npc/brain').then(setBrain).catch((e) => setError(why(e)));
+  }, []);
+  useEffect(load, [load]);
+  const toggle = async () => {
+    const next = !brain?.enabled;
+    const reason = await askText(`주민 생각을 ${next ? '켜요' : '꺼요 (알고리즘 계획표만)'}. 사유를 적어 주세요 (감사 기록)`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', '/admin/npc/brain', { enabled: next, reason: reason.trim() }).then(setBrain).catch((e) => setError(why(e)));
+  };
+  return (
+    <>
+      <h3>주민 생각 일지</h3>
+      {error && <p className="error">{error}</p>}
+      <div className="row">
+        <button type="button" className="ghost" onClick={load}>새로고침</button>
+        {brain && <button type="button" className="ghost" onClick={toggle}>{brain.enabled ? '주민 생각 끄기' : '주민 생각 켜기'}</button>}
+        {brain && <span className="muted">{brain.enabled ? '켜짐' : '꺼짐'} · {brain.idle ? 'AI 한가함 (생각함)' : 'AI 없음 · 바쁨 (생각 안 함)'}</span>}
+      </div>
+      {!brain ? <p className="muted">불러오는 중…</p> : brain.log.length === 0 ? <p className="muted">아직 기록이 없어요.</p> : (
+        <table>
+          <thead><tr><th>시각</th><th>주민</th><th>섬 시각</th><th>원래</th><th>고른 것</th><th>이유</th><th>결과</th><th>후보</th></tr></thead>
+          <tbody>
+            {brain.log.map((r, i) => (
+              <tr key={`${r.at}:${r.npc}:${i}`}>
+                <td>{when(r.at)}</td><td>{r.npc}</td>
+                <td>{String(Math.floor(r.start / 60)).padStart(2, '0')}:{String(r.start % 60).padStart(2, '0')}</td>
+                <td><code>{r.was}</code></td><td>{r.pick ? <code>{r.pick}</code> : '-'}</td><td>{r.why || '-'}</td>
+                <td className={r.result === 'applied' ? '' : 'muted'}>{BRAIN_LABEL[r.result] || r.result}</td>
+                <td><small>{(r.candidates || []).join(' · ')}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
   );
 }
 

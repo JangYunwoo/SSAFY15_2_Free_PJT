@@ -112,6 +112,16 @@ export class NpcLife {
     }, () => this.failedAt.set(day, this.now())).finally(() => this.pending.delete(day));
   }
 
+  // 주민 생각 (설계 ai-npc-world S7): 서버가 AI 로 그 날 계획표 한 줄을 바꿨다 → 그 날 · 다음 날을 다시 받는다 (모든 화면이 같은 자리)
+  refresh(day) {
+    const d = Number(day);
+    if (!Number.isFinite(d)) return;
+    this.days.delete(d);
+    this.days.delete(d + 1);
+    this.failedAt.delete(d);
+    this.ensure(d);
+  }
+
   path(from, at) {
     const key = `${from}>${at}`;
     if (this.paths.has(key)) return this.paths.get(key);
