@@ -101,6 +101,8 @@ app:
   npc:
     # 테스트 중에 이 PC 의 Ollama 모델을 올리지 않는다
     warmup: false
+    # 주민 생각(설계 ai-npc-world S7)은 시험 중엔 끔 — 예약 작업이 진짜 Ollama 를 부르지 않게 (NpcBrainTest 는 직접 켬)
+    brain: false
   analytics:
     # 테스트 고정값. 실제 비밀값이 아니다.
     actor-secret: test-analytics-secret

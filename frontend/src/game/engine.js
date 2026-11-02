@@ -705,6 +705,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       npc: (m) => {
         // 플레이어가 주민에게 한 말 (S5, 서버가 일반 채팅과 같은 검열을 거침) → 말한 주민 머리 위 말풍선. 말한 본인은 대화창으로 봄
         if (m.ask) { if (m.from && m.from !== net.me) { others.chat(m.from, m.ask); sfx.talk(); } return; }
+        // 주민 생각 (설계 ai-npc-world S7): AI 가 계획표 한 줄을 바꿈 → 그 날 계획표를 다시 받는다
+        if (m.plan != null) { npcLife.refresh(m.plan); return; }
         const n = llmNpcs.get(m.code);
         if (!n) return;
         const w = n.npc.walker;

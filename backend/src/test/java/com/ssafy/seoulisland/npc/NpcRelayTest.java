@@ -130,6 +130,25 @@ class NpcRelayTest {
     }
 
     @Test
+    @DisplayName("낮은 줄 (설계 ai-npc-world 8-3, S7): 주민 생각(think)은 먼저 와 있어도 플레이어 대화가 줄에 있으면 대화를 먼저 가져간다 · 생각 줄은 2개까지")
+    void thinkWaitsBehindChat() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO);
+        CompletableFuture<String> thought = async(() -> r.think(List.of(new NpcLlm.Message("user", "다음에 뭐 하지?"))));
+        Thread.sleep(150);
+        CompletableFuture<String> talked = async(() -> r.complete(List.of(new NpcLlm.Message("user", "안녕"))));
+        Thread.sleep(150);
+        NpcRelay.Job first = r.claim("desk", CHAT, Duration.ZERO, Duration.ofSeconds(2)).orElseThrow();
+        assertThat(first.low()).as("대화가 먼저").isFalse();
+        r.finish(first.id(), "응 안녕");
+        assertThat(talked.get(5, TimeUnit.SECONDS)).isEqualTo("응 안녕");
+        NpcRelay.Job second = r.claim("desk", CHAT, Duration.ZERO, Duration.ofSeconds(2)).orElseThrow();
+        assertThat(second.low()).as("그다음 생각").isTrue();
+        r.finish(second.id(), "{\"pick\": \"x\"}");
+        assertThat(thought.get(5, TimeUnit.SECONDS)).contains("pick");
+    }
+
+    @Test
     @DisplayName("여러 PC: 각자 할 수 있는 종류만 받는다 (npc-voice 없는 PC 는 목소리 작업을 안 받음)")
     void eachRelayTakesOnlyItsKinds() throws Exception {
         NpcRelay r = relay(Duration.ofSeconds(10));

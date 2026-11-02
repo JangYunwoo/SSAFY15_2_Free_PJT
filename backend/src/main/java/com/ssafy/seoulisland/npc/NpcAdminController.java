@@ -69,6 +69,46 @@ public class NpcAdminController {
         this.voice = voice;
     }
 
+    /** 주민 생각 (설계 ai-npc-world S7 · S8) — 없으면(시험) 일지 빈 목록 */
+    private NpcBrain brain;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void brain(NpcBrain brain) {
+        this.brain = brain;
+    }
+
+    /**
+     * 주민 생각 일지 (설계 ai-npc-world 8-5, S8): AI 가 주민마다 다음 할 일을 고른 기록 — 본 후보 · 고른 것 · 이유 · 심판 결과(applied · kept ·
+     * rejected:* · error:*). 최신 먼저 · 서버 메모리 200줄. 관리자만
+     */
+    @GetMapping("/api/v1/admin/npc/brain")
+    public Map<String, Object> brain(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("enabled", brain != null && brain.enabled());
+        out.put("idle", chat.idle());
+        out.put("log", brain == null ? List.of() : brain.log());
+        return out;
+    }
+
+    public record BrainRequest(Boolean enabled, String reason) {
+    }
+
+    /** 주민 생각 켜고 끄기 (끄면 알고리즘 계획표만). 관리자만 · CSRF · 사유 · 감사 기록 */
+    @AdminWrite("NPC_BRAIN")
+    @PostMapping("/api/v1/admin/npc/brain")
+    @Transactional
+    public Map<String, Object> brainSwitch(@CurrentPlayer PlayerPrincipal me, @RequestBody BrainRequest req) {
+        admins.require(me.accountId());
+        String reason = reason(req == null ? null : req.reason());
+        boolean on = req != null && Boolean.TRUE.equals(req.enabled());
+        if (brain != null) {
+            brain.enabled(on);
+        }
+        audit.record(me.playerId(), "NPC_BRAIN", "npc", "brain", reason, Map.of("enabled", on));
+        return brain(me);
+    }
+
     /** 목소리 시험 글 최대 길이 (4번 작업 2단계) */
     static final int PREVIEW_MAX = 80;
 
