@@ -1411,9 +1411,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.code === 'KeyA' || e.code === 'KeyD') { keys.add(e.code); e.preventDefault(); }
       if (e.code === 'Space' && !e.repeat) seaFishing.press();
-      else if (e.code === 'KeyE' && !e.repeat) { // 찌가 물에 있으면 당기기(연타) · 던지기 전이면 낚시 끝내기
-        const action = fishingKeyEAction(seaFishing.phase);
-        if (action === 'tap') seaFishing.tap(); else if (action === 'end') endSeaFishing();
+      else if (e.code === 'KeyE' && !e.repeat) { // 찌가 물에 있으면 당기기(연타) · 낚아 든 물고기 내려놓기 · 던지기 전이면 낚시 끝내기
+        const action = fishingKeyEAction(seaFishing.phase, seaFishing.holding);
+        if (action === 'tap') seaFishing.tap(); else if (action === 'dismiss') seaFishing.dismiss(); else if (action === 'end') endSeaFishing();
       } else if (e.code === 'Escape' && !e.repeat) endSeaFishing();
       return;
     }
