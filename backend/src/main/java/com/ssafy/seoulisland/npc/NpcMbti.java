@@ -71,13 +71,13 @@ final class NpcMbti {
         return t == null ? List.of() : polite(style) ? t.busyPolite() : t.busy();
     }
 
-    /** 대화 모드 시스템 프롬프트에 붙는 성격 줄 (MBTI 가 없으면 빈 글) */
+    /** 대화 모드 시스템 프롬프트에 붙는 성격 줄 (MBTI 가 없으면 빈 글). 유형 이름 · 별명은 넣지 않고 행동 문장만 (설계 4-1) */
     static String promptLines(String mbti) {
         Type t = of(mbti);
         if (t == null) {
             return "";
         }
-        return "- 성격 유형: " + mbti + " (" + t.label() + "). 이 성격답게 말하고 행동해:\n  " + String.join("\n  ", t.talk());
+        return "- 너는 이런 사람이야. 이대로 말하고 행동해:\n  " + String.join("\n  ", t.talk());
     }
 
     /** MBTI 네 글자와 성격 숫자(axes) 부호가 맞나 — 양수 쪽이 E · N · F · P (설계 4-1, 지금 주민 파일과 같은 방향. 0 은 어느 쪽이어도 됨) */

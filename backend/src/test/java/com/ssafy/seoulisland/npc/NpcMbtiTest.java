@@ -42,7 +42,8 @@ class NpcMbtiTest {
         assertThat(NpcMbti.busyLines("ENFP", "존댓말(해요체)")).isEqualTo(NpcMbti.of("ENFP").busyPolite());
         assertThat(NpcMbti.busyLines("ENFP", "반말")).isEqualTo(NpcMbti.of("ENFP").busy());
         assertThat(NpcMbti.busyLines(null, "반말")).isEmpty();
-        assertThat(NpcMbti.promptLines("ENFP")).startsWith("- 성격 유형: ENFP (재기발랄한 활동가)");
+        assertThat(NpcMbti.promptLines("ENFP")).startsWith("- 너는 이런 사람이야").contains(NpcMbti.of("ENFP").talk().getFirst())
+                .doesNotContain("ENFP").doesNotContain(NpcMbti.of("ENFP").label()); // 유형 이름 · 별명은 프롬프트에 안 넣는다 (설계 4-1)
         assertThat(NpcMbti.promptLines(null)).isEmpty();
     }
 }
