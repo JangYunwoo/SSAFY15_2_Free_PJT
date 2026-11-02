@@ -84,8 +84,8 @@ import { rouletteWheelApi } from '../api/rouletteWheelApi.js';
 import { createRouletteWheelSession } from './rouletteWheelSession.js';
 import { interactionProximity } from './interactionZone.js';
 import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
-import { BOAT_LABEL, boatFishingBlockedText, boatFishingSpot } from './boatFishing.js';
-import { WorldSeaFishing, fishingTurnInput, fishingKeyEAction } from './worldSeaFishing.js';
+import { boatFishingBlockedText, boatFishingSpot } from './boatFishing.js';
+import { WorldSeaFishing, fishingTurnInput } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
@@ -100,8 +100,8 @@ import { passportMapMarks, passportGuideLocked } from './passportMarks.js';
 import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapPath, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from './gyeongbokLap.js';
 import { storyProfile } from './storyReunion.js';
 import { createLicenseTestRun } from './licenseTestRun.js';
+import { LICENSE_RENTAL_COLOR } from './licenseTest.js';
 import { walkingChallengeTarget, insideWalkingCheckpoint, WALKING_CHALLENGE_ROUTE } from './walkingChallenge.js';
-const LICENSE_RENTAL_COLOR = '#ffd21f'; // 1101 #11: 시험장 노란 연습차
 import { RUBBER_DUCK_SPOT, insideRubberDuckSpot, rubberDuckStep } from './rubberDuckSpot.js';
 import { playedGames, pickStoryMinigame, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
 import { gameApi } from '../api/gameApi.js';
@@ -385,11 +385,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (licenseRental) return;
     licenseRental = true;
     equipChassis(car, { bodyClass: 'KEI', grade: 'COMMON', color: LICENSE_RENTAL_COLOR, physics: { ...DEFAULT_TEMPLATE.physics } });
+    net.rentalChanged(true); // 다른 주민 화면에도 노란 연습차
     toast('🚕 시험장 노란 연습차를 빌렸어요. 시험이 끝나면 반납돼요');
   }
   function returnLicenseRentalCar() {
     if (!licenseRental) return;
     licenseRental = false;
+    net.rentalChanged(false);
     void equipMyCar().catch(() => useLocalChassis());
   }
   const housing = new Housing(); // MVP 5 회원 집 (분양·입장·가구 배치는 서버 기준)
@@ -528,11 +530,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return save.member ? fishingApi.cast(spot ? { x: spot.x, z: spot.z, water: spot.water || 'sea' } : null) : pickGuestSeaFish();
   }, world.map, () => world.piers);
   let seaFishingView = null;
-  let boatTrip = null; // 배낚시 출항권 (서버 GET /fishing/boat), 수상택시를 탈 때 · 출항권을 산 뒤 새로
-  function refreshBoatTrip() {
-    if (!save.member || !save.authenticated) { boatTrip = null; return; }
-    fishingApi.boat().then((r) => { boatTrip = r?.enabled ? r.trip : null; }).catch(() => {});
-  }
   let sentFishingPhase = 'off', sentFishingAt = 0;
   let roulettePoll = null, rouletteToken = 0, rouletteRequest = 0, roulettePollBusy = false, rouletteUnrevealedSpin = null;
   let floorRoulette = null, floorRouletteRoom = null, floorRouletteStop = Promise.resolve();
@@ -643,7 +640,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const peopleToasts = new PeopleToasts(toast); // 입장 · 퇴장 알림: 3초 안에 여럿이면 "○○님 외 N명" (S1, 설계 A-4)
   const net = new IslandNet({
     // ride: 끊기기 전에 동승 · 운전 중 동승자가 있었음 → 새 서버가 "서버가 바뀌어 동승이 끝남" 수를 셈 (14번 T8 지표만)
-    hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose(), vehicle: sharedVehicle, ride: rideHint() }),
+    hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose(), vehicle: sharedVehicle, rental: licenseRental || undefined, ride: rideHint() }),
     pose: () => (mode === 'make' ? null : myPose()),
     on: {
       welcome: (m, moved) => {
@@ -686,6 +683,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       },
       vehicle: (id, v) => others.vehicle(id, v),
       drawn: (id, dv) => others.drawn(id, dv),
+      rental: (id, on) => others.rental(id, on), // 🚕 면허시험 노란 연습차
       // 다른 주민 차 색만 바뀜 (모델은 그대로). 내 차는 저장 응답으로 이미 바꿨으므로 여기서는 다른 주민만
       vehicleAppearance: (m) => others.appearance(m),
       denied: () => { sharedVehicle = null; }, // 서버가 내 차로 인정하지 않음 → 다른 주민에겐 기본 차로 보임
@@ -1437,10 +1435,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.code === 'KeyA' || e.code === 'KeyD') { keys.add(e.code); e.preventDefault(); }
       if (e.code === 'Space' && !e.repeat) seaFishing.press();
-      else if (e.code === 'KeyE' && !e.repeat) { // 찌가 물에 있으면 당기기(연타) · 낚아 든 물고기 내려놓기 · 던지기 전이면 낚시 끝내기
-        const action = fishingKeyEAction(seaFishing.phase, seaFishing.holding);
-        if (action === 'tap') seaFishing.tap(); else if (action === 'dismiss') seaFishing.dismiss(); else if (action === 'end') endSeaFishing();
-      } else if (e.code === 'Escape' && !e.repeat) endSeaFishing();
+      else if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) endSeaFishing(); // E = 낚시 그만하기 (Space · 클릭 = 던지기 · 당기기)
       return;
     }
     if(mode==='world' && MOVE_KEYS.includes(e.code) && !movementAccess().manual)return;
@@ -1929,7 +1924,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'watertaxi') {
       const pier = world.piers.find((p) => p.id === nearest.pier);
       sfx.open(); taxi.board(pier); airborne = false; vy = 0;
-      refreshBoatTrip(); // 배낚시 출항권이 있으면 멈춘 배 위에서 낚시 안내
       // 물 건너 목적지로 가던 길이면 배 위에서도 도착 선착장까지 이어서 안내
       const pending = boatPending && performance.now() - boatPending.at < 15 * 60 * 1000 ? { hint: boatPending.pier, final: boatPending.final } : {};
       const leg = boatLegFor({ piers: world.piers, from: pier, place: walkGuide.current?.place || null, ...pending });
@@ -3257,10 +3251,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const p = taxi.nearPier();
       if (p) nearest = { x: p.boatAt[0], z: p.boatAt[1], label: `내리기 (${p.name} 선착장)`, kind: 'leaveTaxi', pier: p };
       else {
-        const boatSpot = boatFishingSpot({ trip: boatTrip, riding: true, v: taxi.v, heading: taxi.heading, nearPier: false,
+        const boatSpot = boatFishingSpot({ riding: true, v: taxi.v, heading: taxi.heading, nearPier: false,
           water: fishingWaterAt(world.map, taxi.pos.x, taxi.pos.z) });
-        if (boatSpot?.blocked) nearest = { x: player.position.x, z: player.position.z, ...boatFishingBlockedText(boatSpot.blocked, boatTrip), kind: 'fishingBlocked' };
-        else if (boatSpot) nearest = { x: player.position.x, z: player.position.z, r: 1, spot: boatSpot, label: `🎣 배낚시 하기 (${BOAT_LABEL[boatTrip.boatType] || '배'})`, kind: 'seaFishing' };
+        if (boatSpot?.blocked) nearest = { x: player.position.x, z: player.position.z, ...boatFishingBlockedText(boatSpot.blocked), kind: 'fishingBlocked' };
+        else if (boatSpot) nearest = { x: player.position.x, z: player.position.z, r: 1, spot: boatSpot, label: '🎣 배낚시 하기', kind: 'seaFishing' };
       }
     } else if (car.driving) {
       nearest = { x: player.position.x, z: player.position.z, label: '차에서 내리기', kind: 'leaveCar' };
@@ -5319,7 +5313,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       save.setCoins(balance);
       if (save.member && save.authenticated && mainStory.snapshot?.currentStep === 'RECEIVE_FIRST_VEHICLE') void mainStory.refresh().catch(() => {});
     },
-    setBoatTrip(trip) { boatTrip = trip || null; },
     marketWallet(balance, owner) {
       if (save.member && save.authenticated && save.playerId === owner) {
         save.setCoins(balance);

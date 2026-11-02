@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -207,38 +208,22 @@ public class FishingBoatService implements IslandListener {
         });
     }
 
-    /** 배 위 낚시 자리 검증 (FishingMarketService.cast 안, 같은 트랜잭션). */
+    /** 출항권 없이 배에서 낚는 바다 구역 (던질 때마다 하나를 고른다) */
+    static final List<String> SEA_ZONES = List.of("SOUTH_COAST", "WEST_TIDAL", "EAST_COAST", "JEJU_REEF", "OFFSHORE");
+    static final String HAN_ZONE = "HAN_RIVER";
+
+    /**
+     * 배 위 낚시 자리 검증 (FishingMarketService.cast 안, 같은 트랜잭션). 출항권은 없앴다: 배를 타고 멈추면 누구나 낚는다.
+     * 한강이면 한강 구역, 바다면 바다 구역 중 하나를 골라 그 구역이 허락하는 가장 먼 배 접근으로 낚는다.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public FishingMarketService.Spot boatSpot(UUID player, Island.FishingPose pose, String water) {
         if (!flags.on(FishingFlags.BOAT_FISHING)) throw new ApiProblem(403, "FISH_BOAT_OFF", "배낚시가 잠시 꺼져 있어요.");
-        UUID owner = pose.driverPlayer() != null ? pose.driverPlayer() : player; // 동승자는 운전자 출항권
-        Trip trip = activeTrip(owner).orElseThrow(() -> new ApiProblem(403, "FISH_BOAT_NO_TRIP", "낚싯배 출항권이 없어요. 노량진 수산시장에서 사 주세요."));
-        if (trip.expired()) {
-            close(trip.id(), "ENDED", "expired");
-            throw new ApiProblem(403, "FISH_BOAT_TRIP_EXPIRED", "출항 시간이 끝났어요.");
-        }
         if (pose.speed() > zones.maxMooringSpeed()) throw new ApiProblem(409, "FISH_BOAT_MOVING", "배를 멈춘 뒤 낚시해 주세요.");
-        if (trip.baitLeft() <= 0) throw new ApiProblem(409, "FISH_BAIT_EMPTY", "미끼를 다 썼어요.");
-        Boat boat = boat(trip.boatType()).orElseThrow();
-        // 찌가 떨어진 물이 출항권과 맞아야 한다: 한강 출항권(소형 보트)은 한강, 바다 출항권은 바다 (화면 boatFishing.js 와 같은 안내)
-        boolean han = "han".equalsIgnoreCase(water), hanTrip = HAN_ZONE.equals(trip.zone());
-        if (han != hanTrip) throw new ApiProblem(403, "FISH_ACCESS_DENIED", wrongWaterMessage(boat, hanTrip));
-        String zoneCode = trip.zone();
-        FishingZones.Zone zone = zones.byCode(zoneCode).orElseThrow();
-        if (!boat.zones().contains(zoneCode) || !zone.allows(trip.access()))
-            throw new ApiProblem(403, "FISH_ACCESS_DENIED", "이 배로는 여기서 낚시할 수 없어요.");
-        db.sql("UPDATE fishing_boat_trips SET bait_left=bait_left-1 WHERE id=? AND bait_left > 0").param(trip.id()).update();
-        return new FishingMarketService.Spot(zone, trip.access(), trip.id());
-    }
-
-    static final String HAN_ZONE = "HAN_RIVER";
-    /** 바다가 있는 곳 (화면 boatFishing.js BOAT_SEA_HINT 와 같게) */
-    static final String SEA_HINT = "강서 선착장 서쪽 한강 하구나 강동 선착장 동쪽 바다로 나가 주세요.";
-
-    /** 출항권과 다른 물에서 던졌을 때: 어디로 가야 하는지 알려 준다 */
-    static String wrongWaterMessage(Boat boat, boolean hanTrip) {
-        return hanTrip ? boat.label() + " 출항권은 한강에서만 낚시할 수 있어요. 한강으로 돌아가 주세요."
-                : boat.label() + " 출항권은 바다에서 낚시해요. " + SEA_HINT;
+        String code = "han".equalsIgnoreCase(water) ? HAN_ZONE : SEA_ZONES.get(ThreadLocalRandom.current().nextInt(SEA_ZONES.size()));
+        FishingZones.Zone zone = zones.byCode(code).orElseThrow();
+        Access access = zone.allows(Access.OFFSHORE_BOAT) ? Access.OFFSHORE_BOAT : Access.COASTAL_BOAT;
+        return new FishingMarketService.Spot(zone, access, null);
     }
 
     /** 배낚시 판을 낚아 올릴 때: 아직 배 위인지 (내렸으면 무효 + 미끼 되돌림). */

@@ -80,6 +80,7 @@ export class Others {
     r.car = new RemoteCar(this.world.scene, this.models);
     r.car.setVehicle(p.v ?? null);
     r.car.setDrawn(p.dv ?? null);
+    r.car.setRental(!!p.rt);
     this.list.set(p.id, r);
     this.push(r, p);
     this.publish(true);
@@ -129,6 +130,8 @@ export class Others {
   vehicle(id, v) { this.list.get(id)?.car.setVehicle(v ?? null); }
   // 주민이 그린 탈것을 소환 · 내림 · 꾸밈 (dv: { id, r } 또는 null). 모르는 주민이면 무시
   drawn(id, dv) { this.list.get(id)?.car.setDrawn(dv ?? null); }
+  // 주민이 면허시험 노란 연습차를 타거나 반납함. 모르는 주민이면 무시
+  rental(id, on) { this.list.get(id)?.car.setRental(on); }
   // 주민 차 외형만 바뀜 { residentId, vehicleAssetId, app }. 그 주민이 지금 그 차를 탈 때 · 더 새 리비전일 때만 (RemoteCar.setAppearance)
   appearance(m) { return this.list.get(m?.residentId)?.car.setAppearance(m.vehicleAssetId, m.app) ?? false; }
   chat(id, text) { this.bubble(id, text, BUBBLE_SECS, false); }
