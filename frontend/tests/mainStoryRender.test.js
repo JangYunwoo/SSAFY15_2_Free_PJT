@@ -292,3 +292,19 @@ test('finishing the hidden casino mission shows a purple jackpot card once with 
     assert.match(hud, /announceSideDone\(storySnapshot\?\.sideDone\)/, '카지노 창이 열려 있어도 WorldHud 가 띄움');
   } finally { await vite.close(); }
 });
+
+// Value: protects=the request missions spell out talk → [🙋 부탁 있어?] → do it → press again, so players do not just play a game and wait; fails_when=the how-to box or the button chip disappears; why_new=1102 QA (피융 게임만 하고 미션이 안 끝남); seam=RequestHowTo SSR + MainStoryCard source; no_claim=layout pixels
+test('request missions show how to get a request with the 부탁 있어 button', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { RequestHowTo } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
+    const html = renderToStaticMarkup(React.createElement(RequestHowTo));
+    assert.match(html, /aria-label="주민 부탁 받는 법"/);
+    assert.equal((html.match(/class="request-howto-chip">🙋 부탁 있어\?<\/b>/g) || []).length, 2, '받을 때 · 알릴 때 두 번');
+    assert.match(html, /주민에게 말 걸기/);
+    assert.match(html, /게임만 하면 미션이 끝나지 않아요/);
+    assert.match(renderToStaticMarkup(React.createElement(RequestHowTo, { deliver: true })), /작물을 가방에 챙기기/);
+    const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+    assert.match(source, /REQUEST_STEPS = new Set\(\['BUILD_NPC_AFFECTION', 'FULFILL_NPC_COMMISSION'\]\)/);
+  } finally { await vite.close(); }
+});
