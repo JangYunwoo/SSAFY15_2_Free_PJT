@@ -116,7 +116,9 @@ final class NpcPersonas {
             if (p.name() == null || p.style() == null || p.voice() == null || p.persona().isEmpty()) {
                 throw new IllegalStateException("주민 성격 데이터가 모자람 (name · style · voice · persona): " + code);
             }
-            String description = String.join("\n", p.persona()) + (p.levels().isEmpty() ? "" : "\n" + EMPATHY); // 6인방만 공감 규칙
+            String mbti = NpcMbti.promptLines(p.mbti()); // 진짜 MBTI 성격 (설계 ai-npc-world D6 · 5장)
+            String description = String.join("\n", p.persona()) + (mbti.isEmpty() ? "" : "\n" + mbti)
+                    + (p.levels().isEmpty() ? "" : "\n" + EMPATHY); // 6인방만 공감 규칙
             out.put(code, new Persona(p.name(), p.style(), p.voice(), description, p.examples(),
                     NpcAxes.habits(p.axes()), NpcAxes.ticRule(p.tic()), manner(p.character())));
         }

@@ -87,7 +87,7 @@ class StoryHomeCarGrowthPostgresTest {
         assertThatThrownBy(() -> settle(p, "u3", now)).isInstanceOf(ApiProblem.class).hasMessageContaining("이번 주");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='UPKEEP_PAYMENT'",
                 Integer.class, p)).isOne();
-        assertThat(story.get(p).currentStep()).isEqualTo("BUILD_NPC_AFFECTION");
+        assertThat(story.get(p).currentStep()).isEqualTo("TRY_TEAM_SPORT");
 
         // 다음 주에는 다시 낼 수 있다
         settle(p, "u4", now.plus(Duration.ofDays(7)));
@@ -111,7 +111,7 @@ class StoryHomeCarGrowthPostgresTest {
         coins(p, "QUEST_REWARD", 170, "0 seconds");
         assertThat(story.get(p).currentStep()).isEqualTo("SETTLE_UPKEEP");
         coins(p, "QUEST_REWARD", 10, "0 seconds");
-        assertThat(story.get(p).currentStep()).isEqualTo("BUILD_NPC_AFFECTION");
+        assertThat(story.get(p).currentStep()).isEqualTo("TRY_TEAM_SPORT");
         assertThat(jdbc.queryForObject("SELECT evidence_json->>'verifiedBy' FROM main_story_step_completions WHERE player_id=? AND step_code='SETTLE_UPKEEP'",
                 String.class, p)).isEqualTo("upkeep_then_balance");
     }

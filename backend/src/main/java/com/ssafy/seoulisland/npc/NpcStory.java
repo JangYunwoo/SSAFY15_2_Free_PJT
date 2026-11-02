@@ -237,9 +237,8 @@ final class NpcStory {
         put(m, 4, "REPAY_STORY_LOAN", "첫 대출 상환", "서울 온 이유", "은행에서 집 대출을 한 번 갚기");
         put(m, 4, "PLACE_FIRST_FURNITURE", "첫 가구", null, "내 집에 가구 하나 배치하기");
         put(m, 4, "SETTLE_UPKEEP", "첫 유지비", "서울 온 이유", "집 · 차 주간 유지비를 내고 300냥 이상 남기기");
-        put(m, 4, "BUILD_NPC_AFFECTION", "주민 부탁", null, "주민 부탁 하나 완료하기");
         put(m, 4, "TRY_TEAM_SPORT", "한강 오리배", null, "한강 오리배 선착장에서 오리배 한 판 완주하기");
-        put(m, 5, "FULFILL_NPC_COMMISSION", "창작 의뢰", null, "주민 창작 의뢰 하나 완료하기");
+        put(m, 5, "FULFILL_NPC_COMMISSION", "주민이랑 친해지기", null, "주민 부탁 하나 완료하기");
         put(m, 6, "COMBINE_CLUES", "보물 단서 조합", null, "다섯 보물의 단서 조합하기");
         put(m, 6, "CLUE_JAMSIL", "마지막 구경", null, "석촌호수 러버덕 한 번 보고 오기");
         put(m, 6, "EXPLORE_FINAL_LANDMARK", "마지막 명소", null, "석촌호수 러버덕 바라보기");
