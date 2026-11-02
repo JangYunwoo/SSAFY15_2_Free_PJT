@@ -33,7 +33,8 @@ test('large coloured symbols have no badge or outline, switch states and release
     assert.equal(sprite.scale.x,QUEST_MARKER_SIZE.width);assert.equal(sprite.scale.y,QUEST_MARKER_SIZE.height);
     marker.update('!',1,2,3);const offer=sprite.material;
     assert.equal(sprite.visible,true);assert.deepEqual(sprite.position.toArray(),[1,2,3]);
-    assert.equal(offer.map.image.width,256);assert.equal(offer.map.image.height,320);
+    assert.equal(offer.map.image.width,512);assert.equal(offer.map.image.height,640);
+    assert.deepEqual(draws.filter(([name])=>name==='scale'),[['scale',4,4],['scale',4,4]]);
     assert.equal(offer.depthTest,true);assert.equal(offer.depthWrite,false);assert.equal(offer.toneMapped,false);
     marker.update('?',4,5,6);const reward=sprite.material;assert.notEqual(reward,offer);
     assert.deepEqual(sprite.position.toArray(),[4,5,6]);
@@ -42,7 +43,7 @@ test('large coloured symbols have no badge or outline, switch states and release
     marker.update('!',1,2,3);assert.equal(sprite.material,offer);assert.equal(sprite.visible,true);
     assert.equal(draws.filter(([name])=>name==='roundRect'||name==='fill').length,0);
     assert.equal(draws.filter(([name])=>name==='stroke').length,4);
-    assert.deepEqual(draws.filter(([name,key])=>name==='style'&&key==='strokeStyle').map(([, ,value])=>value),['#ffe342','#ffd24a']);
+    assert.deepEqual(draws.filter(([name,key])=>name==='style'&&key==='strokeStyle').map(([, ,value])=>value),['#fff15a','#ffe94a']);
     let textures=0,materials=0;
     for(const material of [offer,reward]){material.map.addEventListener('dispose',()=>textures++);material.addEventListener('dispose',()=>materials++);}
     marker.dispose();assert.equal(textures,2);assert.equal(materials,2);
