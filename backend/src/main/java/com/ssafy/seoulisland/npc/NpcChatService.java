@@ -2136,8 +2136,14 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         return n;
     }
 
-    /** 같이 놀이 이벤트 (설계 12장 훅): game 놀이 id · event {@link #PLAY_EVENTS} 중 하나 · won 주민이 이겼나 (finish 만) */
-    public record PlayRequest(String game, String event, Boolean won) {
+    /**
+     * 같이 놀이 이벤트 (설계 12장 훅): game 놀이 id · event {@link #PLAY_EVENTS} 중 하나 · won 주민이 이겼나 (finish 만) ·
+     * gap 주민과 나의 결승 시간 차(초, finish 만 · 모르면 null). 화면 값이라 꾸밈(한마디 · 소감)에만 쓴다 — 보상 · 기록에 안 씀
+     */
+    public record PlayRequest(String game, String event, Boolean won, Double gap) {
+        public PlayRequest(String game, String event, Boolean won) {
+            this(game, event, won, null);
+        }
     }
 
     /**
@@ -2145,8 +2151,34 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      *
      * @param speech 주민 한마디 (없으면 빈 문자열 — 앞지르기가 너무 잦음 · 놀이 세션 없음 · 그만둠 · LLM 실패)
      * @param ended  이 이벤트로 놀이 세션이 닫힘 (finish · quit · 시간 다 됨)
+     * @param recap  finish 만: 섬으로 돌아온 뒤 주민이 옆에서 한 번 더 하는 소감 (노트 {@code play.<game>.recap}, 없으면 빈 문자열)
      */
-    public record PlayReply(String npcCode, String speech, String emotion, boolean ended) {
+    public record PlayReply(String npcCode, String speech, String emotion, boolean ended, String recap) {
+        public PlayReply(String npcCode, String speech, String emotion, boolean ended) {
+            this(npcCode, speech, emotion, ended, "");
+        }
+    }
+
+    /** 결승 시간 차(초) → 노트 조건 margin: close 1초 안 · big 5초 넘게 · normal (모르면 null) */
+    static String margin(Double gap) {
+        if (gap == null || gap.isNaN() || gap < 0 || gap > 600) {
+            return null;
+        }
+        return gap < 1.0 ? "close" : gap > 5.0 ? "big" : "normal";
+    }
+
+    /** LLM 에 줄 결승 사실 한 줄: "1.2초 차이로 아슬아슬하게" (모르면 빈 문자열) */
+    static String marginWords(Double gap) {
+        String m = margin(gap);
+        if (m == null) {
+            return "";
+        }
+        String sec = String.format(java.util.Locale.ROOT, "%.1f초 차이로 ", gap);
+        return sec + switch (m) {
+            case "close" -> "아슬아슬하게 ";
+            case "big" -> "크게 ";
+            default -> "";
+        };
     }
 
     /**
@@ -2191,47 +2223,64 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             playEvents.put(s.seq(), now);
         }
         boolean won = Boolean.TRUE.equals(req.won());
+        Double gap = finish ? req.gap() : null;
         NpcState.Snapshot st = state.now(npcCode).with("bond", bond(me.playerId(), npcCode, List.of(), 0));
         if (finish) {
             st = st.with("played", won ? "won" : "lost");
+            if (margin(gap) != null) {
+                st = st.with("margin", margin(gap));
+            }
         }
-        Said line = playLine(me.playerId(), persona, game, event, clean(me.nickname()), st, won);
+        String player = clean(me.nickname());
+        Said line = playLine(me.playerId(), persona, game, event, player, st, won, gap);
+        String recap = "";
         if (finish) {
             scene.record(npcCode, won ? "play_won" : "play_lost", game, now, me.playerId());
             end(s, FINISH);
+            String key = "play." + game + ".recap";
+            if (NpcNotes.line(npcCode, key, recentOf(me, npcCode), st.tags()) != null) {
+                recap = line(me.playerId(), npcCode, key, "", game, player, st).speech(); // 섬에 돌아와서 한 번 더 (놀이 화면 말과 다른 노트)
+            }
         }
-        return new PlayReply(npcCode, line.speech(), line.emotion(), finish);
+        return new PlayReply(npcCode, line.speech(), line.emotion(), finish, recap);
     }
 
-    /** 놀이 순간 한마디: 노트가 있으면 노트, 없으면 LLM 한 줄. 못 만들면 빈 대사 (놀이는 그대로) */
-    Said playLine(UUID me, NpcPersonas.Persona persona, String game, String event, String player, NpcState.Snapshot st, boolean won) {
+    /**
+     * 놀이 순간 한마디: 노트 {@code play.<game>.<event>} 가 있으면 노트, 없으면 LLM 한 줄 (결승이면 시간 차까지 알려 줌).
+     * LLM 이 실패하거나 걸러지면 대체 노트 {@code play.<game>.<event>.fallback} (6인방). 다 없으면 빈 대사 (놀이는 그대로)
+     */
+    Said playLine(UUID me, NpcPersonas.Persona persona, String game, String event, String player, NpcState.Snapshot st, boolean won, Double gap) {
         String npcCode = st.code();
-        String key = "play." + game + "." + event;
-        if (NpcNotes.line(npcCode, key, List.of(), st.tags()) != null) {
-            return line(me, npcCode, key, "", game, player, st);
+        String main = "play." + game + "." + event;
+        if (NpcNotes.line(npcCode, main, List.of(), st.tags()) != null) {
+            return line(me, npcCode, main, "", game, player, st);
         }
+        String key = main + ".fallback";
+        boolean note = NpcNotes.line(npcCode, key, List.of(), st.tags()) != null;
         if (!ai(npcCode)) {
-            return new Said("", "neutral", ""); // AI 주민이 아니면 LLM 한 줄을 만들지 않는다 (7단계)
+            return note ? line(me, npcCode, key, "", game, player, st) : new Said("", "neutral", ""); // AI 주민이 아니면 LLM 을 안 부른다 (7단계)
         }
         String gameName = NpcIntent.GAME_NAMES.getOrDefault(game, game);
+        String by = marginWords(gap);
         String what = switch (event) {
             case "start" -> gameName + " 경주가 막 출발했음";
             case "ahead" -> "네가 " + player + "을(를) 앞질러 앞서 나감";
             case "behind" -> player + "이(가) 너를 앞질렀음";
-            default -> won ? "경주가 끝났고 네가 이겼음" : "경주가 끝났고 " + player + "이(가) 이겼음";
+            default -> won ? "경주가 끝났고 네가 " + by + "이겼음" : "경주가 끝났고 " + player + "이(가) " + by + "이겼음";
         };
+        String ask = FINISH.equals(event) ? "(결과에 대한 솔직한 소감 한두 마디: 좋았던 점이나 아쉬운 점)" : "(이 순간에 어울리는 아주 짧은 한마디)";
         try {
             List<Message> messages = List.of(new Message("system", persona.systemPrompt()),
                     new Message("user", "(지금 세상: 너는 지금 " + player + "와(과) 같이 " + gameName + " 하는 중 · 방금 " + what + ") "
-                            + NpcPersonas.userLine(player, "(이 순간에 어울리는 아주 짧은 한마디)")));
+                            + NpcPersonas.userLine(player, ask)));
             Said said = parse(npcCode, llm.complete(messages));
-            if (!NpcGuard.blocked("", said.speech()).isEmpty() || FOREIGN.matcher(said.speech()).find()) {
-                return new Said("", "neutral", "");
+            if (!NpcGuard.blocked("", said.speech()).isEmpty() || FOREIGN.matcher(said.speech()).find() || !unlike(npcCode, said.speech()).isEmpty()) {
+                return note ? line(me, npcCode, key, "", game, player, st) : new Said("", "neutral", "");
             }
             return new Said(said.speech(), said.emotion(), "");
         } catch (NpcLlmException | ApiProblem e) {
             log.warn("NPC 놀이 한마디 실패 npc={} event={}: {}", npcCode, event, e.getMessage());
-            return new Said("", "neutral", "");
+            return note ? line(me, npcCode, key, "", game, player, st) : new Said("", "neutral", "");
         }
     }
 

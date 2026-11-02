@@ -55,6 +55,8 @@ final class NpcNotes {
             Map.entry("event", NpcIntent.LIFE_KINDS),
             // 오늘 같이 놀이를 했나 · 이번 판 결과 (설계 12장, 주민 쪽에서 본 결과: won 주민이 이김 · lost 짐)
             Map.entry("played", List.of("won", "lost")),
+            // 이번 판 차이 (npc-play-friends 2): close 1초 안 · big 5초 넘게 · normal 그 사이 (화면이 보낸 시간 차)
+            Map.entry("margin", List.of("close", "normal", "big")),
             // 버튼 거절 (설계 14-2 9단계): until 풀리는 섬 시각을 알 때 ({until} 자리표시 변형) · refused 확률 거절일 때 ("조금 더 친해지면…" 단서 변형)
             Map.entry("until", List.of("set")),
             Map.entry("refused", List.of("chance")),

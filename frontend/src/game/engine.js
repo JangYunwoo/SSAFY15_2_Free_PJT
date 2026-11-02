@@ -1753,8 +1753,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     setTimeout(() => {
       if (dialog === d) closeDialog();
       if (mode !== 'world' || racing) { void play.on({ kind: 'quit' }); return; }
-      enterRacing({ game: 'racing', ret: [player.position.x, player.position.z] }, { name: npcShown(def.code, def.name), color: def.tag, onEvent: (e) => play.on(e) });
+      enterRacing({ game: 'racing', ret: [player.position.x, player.position.z] }, { name: npcShown(def.code, def.name), color: def.tag, onEvent: (e) => play.on(e).then((r) => { if (e?.kind === 'finish') recapWhenBack(def, play); return r; }) });
     }, PLAY_ENTER_MS);
+  }
+  // 같이 놀고 섬으로 돌아오면 주민 소감 한 번 더 (설계 npc-play-friends 2): 말풍선 + 알림 + 목소리. 2분 안에 안 돌아오면 버림
+  function recapWhenBack(def, play) {
+    const until = Date.now() + 120_000;
+    const tick = setInterval(() => {
+      if (Date.now() > until || !play.recap) { clearInterval(tick); return; }
+      if (mode !== 'world' || racing) return;
+      clearInterval(tick);
+      const text = play.recap, n = llmNpcs.get(def.code)?.npc;
+      setTimeout(() => {
+        if (n) others.npcSay(def.code, text, () => ({ x: n.x, y: 0, z: n.z }));
+        toast(`🎮 ${npcShown(def.code, def.name)}: ${text}`);
+        if (def.voice && voiceOn() && !dialog) meetSpeaker.browserSay(text, npcVoiceOf(def));
+      }, 1500);
+    }, 500);
   }
   function showNpcReply(d, r) {
     d.thinking = false;
