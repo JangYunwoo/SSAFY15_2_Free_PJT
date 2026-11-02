@@ -162,6 +162,7 @@ class NpcChatServiceTest {
         NpcChatService s = new NpcChatService(new NpcProperties(enabled, null, null, null, limit, Duration.ofMinutes(1), null, true), llm, JSON,
                 stage, memory, clock);
         s.llmEveryone(true); // 기존 LLM 흐름 시험은 김싸피 · 몽실 사장 대사로 쓴다 (7단계 되돌리기 스위치). 실제 전환은 NpcSixOnlyLlmTest
+        s.busyAvoid(false); // 쉬는 모드 노트 흐름 시험 — 바쁨 첫마디는 busyAvoidsByMbti 가 켜고 본다
         return s;
     }
 
@@ -248,6 +249,7 @@ class NpcChatServiceTest {
     @DisplayName("바쁨 (ai-npc-world 6장): AI 자리가 없으면 만남의 첫마디는 MBTI · 말씨대로 피하는 말, 그 뒤로는 노트 · 부탁 말은 바로 노트")
     void busyAvoidsByMbti() {
         NpcChatService off = service(seated(0, 0), true, 20);
+        off.busyAvoid(true);
         ChatReply first = off.chat(ME, "rangi", say("안녕"));
         assertThat(first.mode()).isEqualTo("rest");
         assertThat(NpcMbti.busyLines("ISFJ", "반말")).as("김싸피 ISFJ 반말").contains(first.speech());
@@ -258,6 +260,7 @@ class NpcChatServiceTest {
         PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
         assertThat(NpcMbti.busyLines("ISFJ", "반말")).as("부탁 이야기는 피하지 않는다").doesNotContain(off.chat(other, "rangi", say("부탁 있어?")).speech());
         NpcChatService seat = service(seated(1, 1), true, 20);
+        seat.busyAvoid(true);
         assertThat(seat.chat(ME, "rangi", say("안녕")).mode()).as("자리가 있으면 바쁨 아님").isEqualTo("talk");
     }
 

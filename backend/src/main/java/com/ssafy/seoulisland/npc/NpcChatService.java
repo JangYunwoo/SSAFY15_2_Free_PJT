@@ -68,6 +68,13 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     void llmEveryone(boolean on) { this.llmEveryone = on; }
 
     /** 이 주민이 AI(LLM) 대화를 하나 */
+    /** 바쁨 첫마디 (설계 ai-npc-world 6장). 시험에서 모든 주민을 AI 로 돌릴 때({@link #llmEveryone}) 노트 흐름을 그대로 보려고 끌 수 있다 */
+    private boolean busyAvoid = true;
+
+    void busyAvoid(boolean on) {
+        this.busyAvoid = on;
+    }
+
     boolean ai(String npcCode) {
         return llmEveryone || NpcPeople.llm(npcCode);
     }
@@ -650,7 +657,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         // 7단계: AI 대화는 6인방만. 나머지 17명은 GPU 가 있어도 늘 쉬는 모드 (자리 · GPU 를 안 잡는다)
         if (!ai(npcCode) || !talkMode(me)) {
             // 바쁨 (설계 ai-npc-world D5 · 6장): AI 주민인데 AI 자리가 없으면(꺼짐 · 꽉 참 · 차단기) 만남의 첫마디는 성격대로 대화를 피하는 말
-            ChatReply avoid = ai(npcCode) && !message.contains("부탁") ? busy(me, npcCode, player, intent) : null;
+            ChatReply avoid = busyAvoid && ai(npcCode) && !message.contains("부탁") ? busy(me, npcCode, player, intent) : null;
             if (avoid != null) {
                 return avoid.withBond(bond).withRequest(told);
             }
