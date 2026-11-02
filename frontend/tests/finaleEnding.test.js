@@ -200,3 +200,45 @@ test('5막 패널은 서버 조건별 진행과 막힌 이유를 보여 주고 �
     assert.equal(act4, '');
   });
 });
+
+// Value: protects=finale never kicks the player: reel is in the main bundle (a split chunk fails after a redeploy → vite:preloadError → chunkReload reloads the page)
+//   and Esc is taken first (window capture + preventDefault) so the island engine does not open the exit/logout dialog; fails_when=lazy(import('./FinaleReel.jsx')) returns
+//   or Esc listener goes back to bubble without preventDefault; why_new=1102 "마지막 엔딩 트레일러 나올 때 튕긴다"; seam=source + fake EventTarget; no_claim=real browser
+test('피날레는 따로 떼어 불러오지 않고 Esc 를 섬 엔진보다 먼저 받아 튕기지 않는다', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../src/components/FinaleEnding.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /import\(\s*['"]\.\/FinaleReel\.jsx['"]\s*\)/);
+  assert.match(src, /^import FinaleReel from '\.\/FinaleReel\.jsx';$/m);
+
+  await withVite(async (vite) => {
+    const { bindFinaleEscape } = await vite.ssrLoadModule('/src/game/finaleEnding.js');
+    const added = [];
+    const target = {
+      addEventListener: (type, fn, opts) => added.push({ type, fn, opts }),
+      removeEventListener: (type, fn, opts) => { const i = added.findIndex((a) => a.fn === fn && a.opts?.capture === opts?.capture); if (i >= 0) added.splice(i, 1); },
+    };
+    let skipped = 0;
+    const unbind = bindFinaleEscape(target, () => { skipped += 1; });
+    assert.equal(added.length, 1);
+    assert.equal(added[0].type, 'keydown');
+    assert.equal(added[0].opts?.capture, true); // 섬 엔진(window bubble)보다 먼저
+
+    const key = (k, extra = {}) => ({ key: k, code: k, repeat: false, defaultPrevented: false, stopped: false,
+      preventDefault() { this.defaultPrevented = true; }, stopImmediatePropagation() { this.stopped = true; }, ...extra });
+    const esc = key('Escape');
+    added[0].fn(esc);
+    assert.equal(skipped, 1);
+    assert.equal(esc.defaultPrevented, true); // 엔진 onKeyDown 은 defaultPrevented 면 나가기 창을 열지 않는다
+    assert.equal(esc.stopped, true);
+    const w = key('KeyW');
+    added[0].fn(w);
+    assert.equal(skipped, 1);
+    assert.equal(w.defaultPrevented, false);
+    added[0].fn(key('Escape', { repeat: true }));
+    assert.equal(skipped, 1);
+    unbind();
+    assert.equal(added.length, 0);
+  });
+  const engine = await readFile(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /if \(e\.defaultPrevented \|\| \(e\.code === 'Escape' && e\.repeat\)\) return;/);
+});
