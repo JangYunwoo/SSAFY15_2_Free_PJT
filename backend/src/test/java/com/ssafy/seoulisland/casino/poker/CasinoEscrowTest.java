@@ -159,6 +159,8 @@ class CasinoEscrowTest {
     void 싱글_포커도_공유_카지노_지갑에서_바이인하고_한_번만_정산한다() {
         PokerService s=service();s.lounge(lounge);
         var player=player(0);
+        lounge.enter(player,"seed-entry-"+player.playerId());
+        jdbc.update("UPDATE casino_lounge_wallets SET balance=10000 WHERE player_id=?",player.playerId());
         var roomState=(java.util.Map<String,Object>)s.create(player,"",true);
         PokerTable table=s.rooms.values().iterator().next();
         assertThat(roomState.get("chipBalance")).isEqualTo(9000L);
@@ -192,6 +194,8 @@ class CasinoEscrowTest {
     void 서버_재시작_환불도_공유_카지노_지갑에_한_번만_입금한다() {
         PokerService s=service();s.lounge(lounge);
         var player=player(0);
+        lounge.enter(player,"seed-entry-"+player.playerId());
+        jdbc.update("UPDATE casino_lounge_wallets SET balance=10000 WHERE player_id=?",player.playerId());
         s.create(player,"",true);
         PokerTable table=s.rooms.values().iterator().next();
         assertThat(escrow.refundOpen()).isGreaterThanOrEqualTo(1);

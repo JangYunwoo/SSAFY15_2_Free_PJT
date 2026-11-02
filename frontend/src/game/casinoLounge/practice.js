@@ -18,9 +18,10 @@ export function createPracticeService({storage=globalThis.localStorage,storageKe
     }
     return publicRound;
   }
-  function snapshot(data){return {mode:'practice',wallet:{balance:data.balance,dailyAvailable:false,lastGrantDate:null,timezone:'Asia/Seoul'},activeRound:view(data.round,data.balance),lastRound:view(data.lastRound,data.balance),history:copy(data.history)};}
+  function snapshot(data){return {mode:'practice',wallet:{balance:data.balance},activeRound:view(data.round,data.balance),lastRound:view(data.lastRound,data.balance),history:copy(data.history)};}
   function settle(data,round,settlement){
     round.settlement=settlement;round.payoutTotal=settlement.reduce((s,r)=>s+r.payout,0);round.net=round.payoutTotal-round.wagerTotal;
+    if(!Number.isSafeInteger(round.payoutTotal)||!Number.isSafeInteger(data.balance+round.payoutTotal))throw new Error('정확히 계산할 수 있는 칩 수량을 초과했어요.');
     data.balance+=round.payoutTotal;round.balanceAfter=data.balance;round.state='SETTLED';round.stage='COMPLETE';round.allowedActions=[];round.settledAt=now();
     data.round=null;data.lastRound=round;data.history[round.game]=[view(round,data.balance),...data.history[round.game]].slice(0,3);
   }
@@ -40,7 +41,6 @@ export function createPracticeService({storage=globalThis.localStorage,storageKe
   return {
     async enter(){const data=load();save(data);return snapshot(data);},
     async state(){return snapshot(load());},
-    async daily(){throw new Error('연습 모드에서는 연습 잔액을 초기화할 수 있어요.');},
     async reset(){const data=initial();save(data);return snapshot(data);},
     start(request,key){return command('start',request,key,data=>{
       if(data.round)throw new Error('진행 중인 블랙잭을 먼저 마쳐 주세요.');

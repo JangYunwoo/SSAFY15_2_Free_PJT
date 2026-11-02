@@ -11,7 +11,6 @@ export const casinoLoungeApi = {
     return {
       enter: (key) => post('/enter', {}, key),
       state: () => call('GET', `${base}/state`),
-      daily: (key) => post('/daily', {}, key),
       start: (body, key) => post('/rounds', body, key),
       action: (id, body, key) => post(`/rounds/${id}/actions`, body, key),
       leave: (key) => post('/leave', {}, key),
