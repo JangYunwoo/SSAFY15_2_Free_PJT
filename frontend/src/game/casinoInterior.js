@@ -262,6 +262,11 @@ export class CasinoInterior {
     this.view = new InteriorView(this);
   }
 
+  async prepareEntry(warmUp) {
+    await this.ready;
+    await warmUp(this.scene, this.camera);
+  }
+
   // 따라가기 카메라가 알아야 할 홀 크기 · 천장이 없고 앞(입구)이 열려 있어 높이·앞으로 넉넉히 (예전 카메라는 22m 위 · 30m 앞)
   cameraRoom() { return { halfX: CASINO_ROOM.halfX, halfZ: CASINO_ROOM.halfZ, wallH: this.design ? 7.2 : 5.4, above: 10, front: 14 }; }
   // 잘라 낼 벽: 뒷벽 · 양옆 벽 · 출구 문 + 슬롯 구역 칸막이.

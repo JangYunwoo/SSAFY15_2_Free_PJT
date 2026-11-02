@@ -1985,7 +1985,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       } };
       const room = door.shop === 'casino' ? new CasinoInterior({ ...options, rouletteFloor: true }) : door.shop === 'noryangjin' ? new NoryangjinInterior(options) : door.shop === 'farmshop' ? new FarmShopInterior(options) : door.shop === 'multicampus' ? new MulticampusInterior(options) : new Interior(door.shop, options);
       room.resize(innerWidth / innerHeight);
-      await warmUp(room.scene, room.camera);
+      if (room.kind === 'casino') await room.prepareEntry(warmUp);
+      else await warmUp(room.scene, room.camera);
       interior = room;
       setMode('interior');
       if (room.kind === 'casino') startFloorRoulette(room);
