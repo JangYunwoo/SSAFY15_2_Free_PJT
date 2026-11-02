@@ -109,7 +109,17 @@ function patch(sh) {
 export function stylize(m) {
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'seoulisland-toon';
+  m.clone = cloneWithPatch;
   return m;
+}
+// three 의 material.clone() 은 onBeforeCompile · customProgramCacheKey 를 안 옮김 → 복사본은 지평선이 안 휨
+//  멀리서 보면 땅은 휘어 내려가고 복사본만 그 자리 높이에 남아 하늘에 뜬 신기루처럼 보임 (농부의마켓 분수 물막)
+//  → 복사할 때 그 순간의 패치(이어 붙인 패치 포함)와 패치가 보는 defines(NO_GRADE 등 · 이것도 안 옮겨짐)를 같이 옮김
+function cloneWithPatch() {
+  const c = Object.getPrototypeOf(this).clone.call(this);
+  if (this.defines) c.defines = { ...this.defines };
+  c.onBeforeCompile = this.onBeforeCompile; c.customProgramCacheKey = this.customProgramCacheKey; c.clone = cloneWithPatch;
+  return c;
 }
 // 패널 미리보기(차고 · 꾸미기 같은 작은 따로 그리는 장면): 툰 재질은 섬 · 건물 안과 셰이더 값(U)을 같이 쓴다.
 //  그대로 그리면 건물 안 "가림 뚫기"(stOn: 카메라 ~ 주인공 사이, 높이 0.35 위를 버림)가 원점 근처 미리보기 몸을 잘라

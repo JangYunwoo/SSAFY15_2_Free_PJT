@@ -3,6 +3,7 @@ import { SEA_FISH } from './seaFishCatalog.js';
 import { fishingWaterAt, isSeaFishingWater, nearPier, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
 import { armBite, bobberOffset, createBite, hookChallenge, hookProgress, hookResult, pressBite, tickBite } from './fishingBite.js';
 import { catchCardHtml } from '../fishdex/fishArt.js';
+import { animateCaughtFish, buildCaughtFish, disposeCaughtFish } from './caughtFishMesh.js';
 
 // 필드 낚시 (1101 #9): 힘 모으기 → 던지기 → 찌가 둥실 · 가짜 입질 톡톡 → 진짜 입질에 찌가 쑥 + 머리 위 "!" → 연타로 낚기.
 // 별도 미니게임 화면 없이 월드 장면에서 진행한다. 어종 · 길이 · 보상은 서버가 정하고 연타 결과도 서버가 다시 검증한다.
@@ -10,7 +11,11 @@ const MINNOW = SEA_FISH[0];
 export const WATER_Y = -0.48;
 const TURN_SPEED = 1.5;
 export const READY_TEXT = 'A/D 방향 · Space/클릭 길게 눌렀다 떼어 던지기 · E 종료';
-const CATCH_CARD_SECONDS = 3.2;
+// 낚아 올린 뒤 카드 · 물고기는 Space · E · 클릭으로 내려놓을 때까지 남는다.
+// 연타하던 손이 바로 닫지 않게 잠깐은 눌러도 무시한다.
+export const DISMISS_GRACE_SECONDS = 0.5;
+export const CATCH_DISMISS_HINT = 'Space · E · 클릭으로 내려놓기';
+const RESULT_SECONDS = 1.8;
 
 // The fishing camera faces the player from behind: screen-right is decreasing world yaw.
 // 낚은 결과 한 줄: 이름 · 길이 · 등급 · 판매가 · 도감 새 등록
@@ -19,9 +24,9 @@ export const catchText = (caught, total) => `${caught.grade ? `[${caught.grade}]
 // 서버가 정한 입질까지 남은 시간 (초). 응답을 기다린 시간만큼 뺀다
 export const waitAfterServerBite = (biteInMs, elapsed) => Math.max(0, biteInMs / 1000 - (elapsed || 0));
 export const fishingTurnInput = (keys) => Number(keys.has('KeyA')) - Number(keys.has('KeyD'));
-/** E 키: 던지기 전에는 낚시 끝내기, 찌가 물에 있으면 당기기(연타), 날아가는 중 · 끌어올리는 중에는 무시 */
-export const fishingKeyEAction = (phase) => (['ready', 'charge', 'off'].includes(phase) ? 'end'
-  : ['wait', 'bite'].includes(phase) ? 'tap' : 'ignore');
+/** E 키: 던지기 전에는 낚시 끝내기, 찌가 물에 있으면 당기기(연타), 낚아 든 물고기는 내려놓기, 날아가는 중 · 끌어올리는 중에는 무시 */
+export const fishingKeyEAction = (phase, holding = false) => (['ready', 'charge', 'off'].includes(phase) ? 'end'
+  : ['wait', 'bite'].includes(phase) ? 'tap' : phase === 'caught' && holding ? 'dismiss' : 'ignore');
 
 function part(w, h, d, color, x, y, z, parent) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
@@ -131,11 +136,33 @@ export class WorldSeaFishing {
   showMark(on) { if (this.mark) this.mark.visible = !!on; }
   showCard(caught) {
     if (!this.cardEl) return;
-    this.cardEl.innerHTML = catchCardHtml(caught, this.caught);
+    this.cardEl.innerHTML = catchCardHtml(caught, this.caught) + `<p class="sea-fishing-card-hint">${CATCH_DISMISS_HINT}</p>`;
     this.cardEl.hidden = false;
-    this.cardT = CATCH_CARD_SECONDS;
   }
-  hideCard() { if (this.cardEl) this.cardEl.hidden = true; this.cardT = 0; }
+  hideCard() { if (this.cardEl) this.cardEl.hidden = true; }
+  // 낚은 물고기를 줄 끝에 매단다 (장면이 없는 테스트용 부분 객체에서는 건너뜀)
+  showHeldFish(caught) {
+    this.hideHeldFish();
+    if (!this.scene) return;
+    this.heldFish = buildCaughtFish(caught);
+    this.scene.add(this.heldFish);
+  }
+  hideHeldFish() {
+    if (this.heldFish) disposeCaughtFish(this.heldFish);
+    this.heldFish = null;
+  }
+
+  /** 낚아 든 물고기 내려놓기 → 다시 던질 준비. 내려놓았으면 true */
+  dismiss() {
+    if (this.phase !== 'caught' || !this.holding || this.dismissT > 0) return false;
+    this.holding = false;
+    this.hideCard();
+    this.hideHeldFish();
+    if (this.bobber) this.bobber.visible = true;
+    this.phase = 'ready'; this.armX = -0.9;
+    this.message(READY_TEXT);
+    return true;
+  }
 
   start(player, avatar, spot) {
     if (this.active) this.stop();
@@ -148,6 +175,7 @@ export class WorldSeaFishing {
     this.run = null;
     this.pendingResult = null;
     this.held = false;
+    this.holding = false;
     this.caught = 0;
     this.arm = this.armX = -0.9;
     this.rod.position.set(0, -1.3 * avatar.s, 0);
@@ -167,6 +195,8 @@ export class WorldSeaFishing {
     this.pendingResult = null;
     this.run = null;
     this.held = false;
+    this.holding = false;
+    this.hideHeldFish();
     this.rod.removeFromParent();
     this.bobber.visible = this.line.visible = false;
     this.hud.hidden = true;
@@ -189,6 +219,8 @@ export class WorldSeaFishing {
   press() {
     if (!this.active || this.held) return;
     this.held = true;
+    // 결과를 보는 중: 낚아 든 물고기면 내려놓기만 한다 (이 누름으로 던지지 않음 — 떼고 다시 눌러야 힘 모으기)
+    if (this.phase === 'caught') { this.dismiss(); return; }
     if (this.phase === 'ready') {
       this.phase = 'charge'; this.chargeT = 0; this.meter(0);
       this.hideCard();
@@ -273,7 +305,6 @@ export class WorldSeaFishing {
   update(dt, t) {
     if (!this.active) return;
     const b = this.bobber;
-    if (this.cardT > 0 && (this.cardT -= dt) <= 0) this.hideCard();
     if (this.phase === 'charge') {
       this.chargeT += dt;
       this.power = (1 - Math.cos(this.chargeT * 3.2)) / 2;
@@ -334,8 +365,13 @@ export class WorldSeaFishing {
     } else if (this.phase === 'claim') {
       b.position.y = WATER_Y - 0.05 + Math.sin(t * 18) * 0.05;
     } else if (this.phase === 'caught') {
-      this.caughtT -= dt;
-      if (this.caughtT <= 0) { this.phase = 'ready'; this.armX = -0.9; this.message(READY_TEXT); }
+      if (this.holding) {
+        this.dismissT = Math.max(0, (this.dismissT || 0) - dt);
+        this.armX = -2.1;
+      } else {
+        this.caughtT -= dt;
+        if (this.caughtT <= 0) { this.phase = 'ready'; this.armX = -0.9; this.message(READY_TEXT); }
+      }
     } else if (this.phase === 'retrieve') {
       this.retT += dt / 0.45;
       const k = Math.min(1, this.retT);
@@ -346,8 +382,14 @@ export class WorldSeaFishing {
         if (this.pendingResult) {
           const result = this.pendingResult;
           this.pendingResult = null;
-          if (result.caught) { this.caught++; if (result.fish) this.showCard(result.fish); }
-          this.phase = 'caught'; this.caughtT = 1.8;
+          this.phase = 'caught';
+          if (result.caught) {
+            // 낚았다: 카드 · 물고기는 내려놓을 때까지 그대로
+            this.caught++;
+            this.holding = true; this.dismissT = DISMISS_GRACE_SECONDS;
+            if (result.fish) { this.showCard(result.fish); this.showHeldFish(result.fish); }
+            if (this.bobber && this.heldFish) this.bobber.visible = false;
+          } else this.caughtT = RESULT_SECONDS; // 실패 · 오류 안내는 잠깐 보이고 저절로 넘어감
           this.message(result.text);
         } else {
           this.phase = 'ready'; this.message(READY_TEXT);
@@ -366,6 +408,12 @@ export class WorldSeaFishing {
     this.avatar.joints.armR.rotation.z = 0.05;
     this.tip.getWorldPosition(this.tmp);
     if (this.phase === 'ready' || this.phase === 'charge') b.position.set(this.tmp.x, this.tmp.y - 0.55, this.tmp.z);
+    if (this.heldFish) {
+      // 줄 끝(입)에 매달려 살랑살랑
+      b.position.set(this.tmp.x, this.tmp.y - 0.7, this.tmp.z);
+      this.heldFish.position.set(b.position.x, b.position.y + 0.15, b.position.z);
+      animateCaughtFish(this.heldFish, t);
+    }
     const pos = this.line.geometry.attributes.position;
     pos.setXYZ(0, this.tmp.x, this.tmp.y, this.tmp.z);
     pos.setXYZ(1, b.position.x, b.position.y + 0.15, b.position.z);

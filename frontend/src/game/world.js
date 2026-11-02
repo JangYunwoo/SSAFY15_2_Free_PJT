@@ -27,7 +27,6 @@ import { buildVillagers } from './npcs.js';
 import { buildProps, PROP_ROAD_EDGE } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
 import { passableAt, clearOfColliders } from './collision.js';
-import { buildGrassBlock } from './minecraftGrassBlock.js';
 import { bridgePlaces } from './bridgePlaces.js';
 import { fountainJets, strayGlows, lampMapTexture } from './glowSpots.js';
 import { BanpoFountain } from './banpoFountain.js';
@@ -239,7 +238,6 @@ export class World {
     this.buildLights();
     this.buildGround();
     this.buildWater();
-    buildGrassBlock(this.scene);
     buildBridges(this, this.map);
     buildPlateau(this); // 창포원 · 시험장 뒤 고지대 (licenseHill.js · 랜드마크 · 나무보다 먼저 걷는 높이를 감쌈)
     buildLandmarks(this, this.map);

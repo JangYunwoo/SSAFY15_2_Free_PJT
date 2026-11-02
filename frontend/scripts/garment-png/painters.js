@@ -5,7 +5,7 @@
 //   T.X(d, y): 정면 가운데에서 겉면 따라 d 칸 · T.XA(a): 둘레 각도 a · T.Y(y): 높이 · T.dx(d, y): 겉면 d 칸의 가로 픽셀
 //   셔츠 소매는 아래 띠 (v 0 ~ 0.14 · 왼쪽 절반 = 왼팔 · 오른쪽 절반 = 오른팔 · 아래 절반 = 아래팔 · 위 절반 = 위팔)
 // ============================================================
-import { HOOD, HOOD_EDGE, TEDDY_UV as U, FISH, BACKPACK, BANDANA, SPORT_SHADES, sportShadesPath } from '../../src/game/character.js';
+import { HOOD, HOOD_EDGE, TEDDY_UV as U, FISH, BACKPACK, BANDANA, SPORT_SHADES, sportShadesPath, LEG_PNG } from '../../src/game/character.js';
 
 const TAU = Math.PI * 2;
 const hex = (h, d) => { const n = parseInt(h.slice(1), 16), c = (v) => Math.max(0, Math.min(255, v + d)); return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => c(v).toString(16).padStart(2, '0')).join('')}`; };
@@ -281,6 +281,136 @@ function rippedJeans(g, T, { base, wash, thread, stitch }) {
   g.fillStyle = hex(base, -14); g.fillRect(0, YL(-1.6), W, YL(-2.0) - YL(-1.6)); g.fillStyle = rgba(stitch, 0.8); g.fillRect(0, YL(-1.62) - 1, W, 2); // 밑단 접단
 }
 
+// ---------- 브라운 무스탕 재킷 (지퍼를 잠근 봄버 · frame bomberClosed): 가죽 결 · 은은한 광택 · 어깨 · 팔꿈치 주름 · 어깨 · 옆 패널 절개선 ----------
+//  앞: 가운데 금색 지퍼 (짙은 테이프) · 뭉게뭉게한 크림 양털 칼라 · 왼쪽 가슴 (입은 사람 왼쪽 = 그림 d > 0) 세로 가죽 스트랩 2줄 · 비스듬한 웰트 포켓 2개
+//  허리 아래 짙은 가죽 절개 띠 · 밑단 양옆 가죽 탭 + 은색 사각 버클 · 밑단 양털 · 뒤: 가죽 + 절개 띠 + 밑단 양털 · 소매 (아래 띠): 가죽 + 크림 양털 커프스
+const fluff = (g, x0, y0, w, h, { wool, shade, deep }, edgeUp = true, seed = 1) => { // 양털: 바탕 + 동글동글한 털 뭉치 결 · 한쪽 가장자리가 뭉게뭉게
+  g.fillStyle = wool; g.fillRect(x0, y0, w, h);
+  for (let i = 0; i < (w * h) / 260; i++) { const x = x0 + rnd(i, seed) * w, y = y0 + rnd(i, seed + 1) * h, r = 5 + rnd(i, seed + 2) * 9; g.fillStyle = rgba(rnd(i, seed + 3) > 0.45 ? shade : '#ffffff', 0.35); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.strokeStyle = rgba(deep, 0.25); g.lineWidth = 1.5; g.stroke(); }
+  for (let x = x0; x < x0 + w; x += 18 + rnd(x, seed + 4) * 14) { const r = 14 + rnd(x, seed + 5) * 12, y = edgeUp ? y0 : y0 + h; g.fillStyle = wool; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.strokeStyle = rgba(deep, 0.35); g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, edgeUp ? Math.PI : 0, edgeUp ? TAU : Math.PI); g.stroke(); }
+};
+function mustangJacket(g, T, { base, shade, light, seam, wool, woolShade, woolDeep, strap, strapShade, strapStitch, buckle, buckleShade, zip, zipTape }) {
+  const { W, H, X, XA, Y, dx, hem } = T, ky = Y(0) - Y(1), W3 = { wool, shade: woolShade, deep: woolDeep };
+  g.fillStyle = base; g.fillRect(0, Y(7.4), W, Y(hem - 0.25) - Y(7.4));
+  for (let i = 0; i < 9000; i++) { g.fillStyle = rgba(rnd(i, 1) > 0.5 ? light : shade, 0.12); g.fillRect(rnd(i, 2) * W, Y(7.4) + rnd(i, 3) * (Y(hem) - Y(7.4)), 3, 2); } // 가죽 결
+  // 광택 (가슴 · 등 위쪽 넓게) · 어깨 주름 (비스듬히) · 옆 그늘
+  for (const cx of [W * 0.5, 0, W]) { const gr = g.createRadialGradient(cx, Y(4.2), 10, cx, Y(4.2), W * 0.2); gr.addColorStop(0, rgba(light, 0.55)); gr.addColorStop(1, rgba(light, 0)); g.fillStyle = gr; g.fillRect(cx - W * 0.2, Y(6), W * 0.4, Y(2) - Y(6)); }
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const a = s * (Math.PI / 2 - 0.25 + i * 0.12); g.strokeStyle = rgba(shade, 0.55 - i * 0.12); g.lineWidth = 16 - i * 3; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(XA(a), Y(5.6)); g.quadraticCurveTo(XA(a - s * 0.12), Y(4.6), XA(a - s * 0.3), Y(3.6 - i * 0.2)); g.stroke();
+  }
+  // 절개선: 어깨 요크 (가로) · 옆 패널 (세로 · 겨드랑이에서 밑단)
+  g.fillStyle = seam; g.fillRect(0, Y(5.45) - 3, W, 6);
+  for (const a of [-1.3, 1.3, Math.PI - 0.6, -Math.PI + 0.6]) g.fillRect(XA(a) - 3, Y(5.4), 6, Y(hem) - Y(5.4));
+  // 허리 아래 짙은 가죽 절개 띠 (위 · 아래 박음질)
+  const by0 = 1.25, by1 = 1.55; g.fillStyle = seam; g.fillRect(0, Y(by1), W, Y(by0) - Y(by1));
+  g.setLineDash([10, 7]); g.strokeStyle = rgba(strapStitch, 0.6); g.lineWidth = 2; for (const y of [by0 + 0.05, by1 - 0.05]) { g.beginPath(); g.moveTo(0, Y(y)); g.lineTo(W, Y(y)); g.stroke(); } g.setLineDash([]);
+  // 웰트 포켓 (가슴 아래 양쪽 · 비스듬한 입구 + 테두리 박음질)
+  const at = (d, y, draw) => { g.save(); g.translate(X(d, y), Y(y)); g.scale(dx(1, y), ky); draw(); g.restore(); };
+  for (const s of [-1, 1]) at(s * 1.35, 2.75, () => {
+    g.rotate(s * -0.5);
+    g.fillStyle = rgba(shade, 0.8); g.beginPath(); g.roundRect(-0.12, -0.55, 0.24, 1.1, 0.08); g.fill();
+    g.fillStyle = seam; g.fillRect(-0.04, -0.48, 0.08, 0.96);
+    g.setLineDash([0.09, 0.06]); g.strokeStyle = rgba(strapStitch, 0.7); g.lineWidth = 0.03; g.strokeRect(-0.2, -0.62, 0.4, 1.24); g.setLineDash([]);
+  });
+  // 가죽 스트랩 2줄 (입은 사람 왼쪽 가슴 · 칼라 아래 세로) · 박음질 점선 · 끝 둥글게
+  for (const d of [0.62, 0.95]) at(d, 4.25, () => {
+    g.fillStyle = rgba(shade, 0.7); g.beginPath(); g.roundRect(-0.1, -0.95, 0.24, 1.95, 0.1); g.fill();
+    g.fillStyle = strap; g.beginPath(); g.roundRect(-0.12, -1.0, 0.24, 1.95, 0.1); g.fill();
+    g.fillStyle = strapShade; g.fillRect(-0.12, 0.55, 0.24, 0.06);
+    g.setLineDash([0.08, 0.06]); g.strokeStyle = strapStitch; g.lineWidth = 0.025; g.strokeRect(-0.08, -0.92, 0.16, 1.8); g.setLineDash([]);
+  });
+  // 밑단 양옆 가죽 탭 + 은색 사각 버클 (절개 띠 높이)
+  for (const s of [-1, 1]) at(s * 1.85, (by0 + by1) / 2, () => {
+    g.fillStyle = strap; g.beginPath(); g.roundRect(s > 0 ? -0.55 : -0.25, -0.17, 0.8, 0.34, 0.08); g.fill();
+    g.setLineDash([0.07, 0.05]); g.strokeStyle = strapStitch; g.lineWidth = 0.025; g.strokeRect(s > 0 ? -0.5 : -0.2, -0.12, 0.7, 0.24); g.setLineDash([]);
+    const bx = s * 0.42; g.fillStyle = buckleShade; g.fillRect(bx - 0.2, -0.26, 0.4, 0.52); g.fillStyle = buckle; g.fillRect(bx - 0.18, -0.24, 0.36, 0.48);
+    g.fillStyle = strap; g.fillRect(bx - 0.1, -0.15, 0.2, 0.3); g.fillStyle = buckleShade; g.fillRect(bx - 0.02, -0.15, 0.04, 0.3);
+  });
+  // 가운데 금색 지퍼 (목 ~ 밑단 · 짙은 테이프 · 이빨 · 위 손잡이)
+  g.fillStyle = zipTape; g.fillRect(W / 2 - dx(0.12, 3), Y(5.4), dx(0.24, 3), Y(hem - 0.2) - Y(5.4));
+  g.fillStyle = zip; for (let y = Y(5.4); y < Y(hem); y += 7) g.fillRect(W / 2 - 5, y, 10, 3);
+  g.fillStyle = hex(zip, -30); g.beginPath(); g.roundRect(W / 2 - 9, Y(5.35), 18, 46, 5); g.fill(); g.fillStyle = zip; g.beginPath(); g.roundRect(W / 2 - 7, Y(5.35) + 2, 14, 40, 4); g.fill();
+  // 양털: 칼라 (위 · 아래 가장자리 뭉게뭉게) · 밑단 (위 가장자리 뭉게뭉게)
+  fluff(g, 0, Y(7.6), W, Y(5.35) - Y(7.6), W3, false, 11);
+  fluff(g, 0, Y(hem + 0.38), W, Y(hem - 0.3) - Y(hem + 0.38), W3, true, 21);
+  // 소매 (아래 띠): 가죽 · 팔꿈치 주름 · 아래 크림 양털 커프스
+  const sv0 = H * (1 - 0.14);
+  g.fillStyle = base; g.fillRect(0, sv0, W, H - sv0);
+  for (let i = 0; i < 2500; i++) { g.fillStyle = rgba(rnd(i, 41) > 0.5 ? light : shade, 0.14); g.fillRect(rnd(i, 42) * W, sv0 + rnd(i, 43) * (H - sv0), 3, 2); }
+  for (let i = 0; i < 16; i++) { const x = (i / 16) * W + rnd(i, 44) * 20; g.strokeStyle = rgba(shade, 0.6); g.lineWidth = 6; g.beginPath(); g.moveTo(x, H * 0.92); g.quadraticCurveTo(x + 20, H * 0.93, x + 40, H * 0.915); g.stroke(); }
+  fluff(g, 0, H - 34, W, 34, W3, true, 31);
+}
+
+// ---------- 베이지 체크 7부 바지 (와이드 · 다리 그림: 위 절반 = 허벅지 LEG_PNG.wideUp · 아래 절반 = 종아리 LEG_PNG.wideCrop · 가로 0.5 = 앞 · 0.25 = 바깥 · 0.75 = 안쪽 · 양 끝 = 뒤) ----------
+//  체크: 굵은 줄 (가로 · 세로 · 겹치는 곳 더 진함) + 가는 밝은 줄 · 세로 줄은 다리 둘레에 정수 번 (뒤 이음새에서 안 끊김) · 허리밴드 · 벨트 고리 · 앞 주머니 입구 · 뒷주머니 · 앞 주름선 · 무릎 음영 · 밑단 박음질
+function checkPants(g, T, { base, shade, band, cross, thin, stitch }) {
+  const { W, H } = T, YU = legY(H, LEG_PNG.wideUp, 0.5, 1), YL = legY(H, LEG_PNG.wideCrop, 0, 0.5), n = 5, step = W / n;
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 4000; i++) { g.fillStyle = rgba(rnd(i, 1) > 0.5 ? thin : shade, 0.15); g.fillRect(rnd(i, 2) * W, rnd(i, 3) * H, 2, 6); } // 면 결
+  // 체크: 세로 · 가로 굵은 줄을 반투명으로 겹쳐 (교차점이 진해짐) · 교차점은 cross 색으로 한 번 더
+  g.globalAlpha = 0.55; g.fillStyle = band;
+  for (let i = 0; i < n; i++) g.fillRect(i * step + step * 0.1, 0, step * 0.28, H);
+  const rows = [];
+  for (const [Yf, [y0, y1]] of [[YU, LEG_PNG.wideUp], [YL, LEG_PNG.wideCrop]]) for (let y = y0 + 0.2; y < y1 - 0.3; y += 0.62) { rows.push(Yf(y)); g.fillRect(0, Yf(y) - 18, W, 36); }
+  g.globalAlpha = 0.5; g.fillStyle = cross;
+  for (const yy of rows) for (let i = 0; i < n; i++) g.fillRect(i * step + step * 0.1, yy - 18, step * 0.28, 36);
+  g.globalAlpha = 0.9; g.fillStyle = thin;
+  for (let i = 0; i < n; i++) g.fillRect(i * step + step * 0.68, 0, 4, H);
+  for (const yy of rows) g.fillRect(0, yy + 30, W, 3);
+  g.globalAlpha = 1;
+  // 앞 주름선 (허벅지 · 종아리 앞 가운데) · 무릎 음영 · 옆 · 안쪽 솔기
+  for (const [a, b] of [[YU(LEG_PNG.wideUp[1] - 0.6), YU(LEG_PNG.wideUp[0])], [YL(LEG_PNG.wideCrop[1]), YL(LEG_PNG.wideCrop[0])]]) { g.fillStyle = rgba(thin, 0.8); g.fillRect(W / 2 - 2, a, 4, b - a); g.fillStyle = rgba(shade, 0.6); g.fillRect(W / 2 + 2, a, 3, b - a); }
+  let gr = g.createRadialGradient(W / 2, YL(LEG_PNG.wideCrop[1] - 0.3), 6, W / 2, YL(LEG_PNG.wideCrop[1] - 0.3), W * 0.25); gr.addColorStop(0, rgba(shade, 0.55)); gr.addColorStop(1, rgba(shade, 0)); g.fillStyle = gr; g.fillRect(0, H * 0.5, W, H * 0.25);
+  for (const x of [0.25 * W, 0.75 * W]) { g.fillStyle = rgba(shade, 0.8); g.fillRect(x - 2, 0, 4, H); }
+  // 허리밴드 (허벅지 맨 위) · 벨트 고리 (앞 · 뒤 · 다리마다 2개 = 모두 4개)
+  const wTop = YU(LEG_PNG.wideUp[1]), wBot = YU(LEG_PNG.wideUp[1] - 0.55);
+  g.fillStyle = hex(base, -10); g.fillRect(0, 0, W, wBot); g.fillStyle = rgba(shade, 0.9); g.fillRect(0, wBot - 3, W, 5);
+  g.setLineDash([8, 6]); g.strokeStyle = stitch; g.lineWidth = 2; g.beginPath(); g.moveTo(0, wBot - 10); g.lineTo(W, wBot - 10); g.stroke(); g.setLineDash([]);
+  for (const x of [0.62 * W, 0.08 * W]) { g.fillStyle = shade; g.fillRect(x - 13, wTop, 26, wBot - wTop + 26); g.fillStyle = hex(base, -4); g.fillRect(x - 10, wTop, 20, wBot - wTop + 22); }
+  // 앞 비스듬한 주머니 입구 (바깥 앞) · 앞 지퍼 덮개 곡선 박음질 (안쪽 앞) · 뒷주머니 (뒤)
+  g.strokeStyle = hex(shade, -30); g.lineWidth = 6; g.beginPath(); g.moveTo(0.4 * W, wBot + 10); g.lineTo(0.3 * W, YU(LEG_PNG.wideUp[1] - 1.6)); g.stroke();
+  g.setLineDash([8, 6]); g.strokeStyle = stitch; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0.7 * W, wBot + 6); g.lineTo(0.7 * W, YU(LEG_PNG.wideUp[1] - 1.5)); g.quadraticCurveTo(0.7 * W, YU(LEG_PNG.wideUp[1] - 1.85), 0.74 * W, YU(LEG_PNG.wideUp[1] - 1.9)); g.stroke();
+  for (const cx of [0.08 * W, 0.92 * W]) g.strokeRect(cx - 0.07 * W, YU(LEG_PNG.wideUp[1] - 0.9), 0.14 * W, YU(LEG_PNG.wideUp[1] - 2.0) - YU(LEG_PNG.wideUp[1] - 0.9)); // 뒷주머니 (뒤 가운데 = 양 끝)
+  g.setLineDash([]);
+  for (const cx of [0.08 * W, 0.92 * W]) { g.fillStyle = rgba(shade, 0.7); g.fillRect(cx - 0.07 * W, YU(LEG_PNG.wideUp[1] - 0.9), 0.14 * W, 6); }
+  // 밑단 박음질 (종아리 맨 아래)
+  const hy = YL(LEG_PNG.wideCrop[0] + 0.22); g.setLineDash([8, 6]); g.strokeStyle = stitch; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, hy); g.lineTo(W, hy); g.stroke(); g.setLineDash([]);
+  g.fillStyle = rgba(shade, 0.7); g.fillRect(0, YL(LEG_PNG.wideCrop[0] + 0.06), W, H - YL(LEG_PNG.wideCrop[0] + 0.06));
+}
+
+// ---------- 베이지 페니 로퍼 (반구 uv · 가운데 = 앞코 · 세로 = 밑창 쪽 테 0 → 발등 꼭대기 1): 매끈한 가죽 결 · 앞코 둘레 U자 박음질 (덧댄 판) · 앞 위 하이라이트 · 옆 · 뒤 그늘 · 밑창 쪽 테 ----------
+function pennyLoafer(g, T, { base, shade, light, stitch }) {
+  const { W, H } = T, cx = W / 2;
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 5000; i++) { g.fillStyle = rgba(rnd(i, 1) > 0.5 ? light : shade, 0.12); g.fillRect(rnd(i, 2) * W, rnd(i, 3) * H, 3, 2); } // 가죽 결
+  let gr = g.createRadialGradient(cx, H * 0.45, 10, cx, H * 0.45, W * 0.18); gr.addColorStop(0, rgba(light, 0.9)); gr.addColorStop(1, rgba(light, 0)); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  for (const x0 of [0, W]) { gr = g.createLinearGradient(x0, 0, x0 ? x0 - W * 0.3 : W * 0.3, 0); gr.addColorStop(0, rgba(shade, 0.8)); gr.addColorStop(1, rgba(shade, 0)); g.fillStyle = gr; g.fillRect(x0 ? x0 - W * 0.3 : 0, 0, W * 0.3, H); }
+  gr = g.createLinearGradient(0, H * 0.75, 0, H); gr.addColorStop(0, rgba(shade, 0)); gr.addColorStop(1, rgba(shade, 0.7)); g.fillStyle = gr; g.fillRect(0, H * 0.75, W, H * 0.25);
+  // 덧댄 앞판 (발등 위 U자) 가장자리 그늘 + 박음질 · 앞코 둘레 박음질
+  g.strokeStyle = rgba(shade, 0.9); g.lineWidth = 8; g.beginPath(); g.ellipse(cx, H * 0.16, W * 0.12, H * 0.62, 0, 0.05, Math.PI - 0.05); g.stroke();
+  g.setLineDash([10, 7]); g.strokeStyle = stitch; g.lineWidth = 3;
+  g.beginPath(); g.ellipse(cx, H * 0.16, W * 0.105, H * 0.58, 0, 0.05, Math.PI - 0.05); g.stroke();
+  g.beginPath(); g.ellipse(cx, H, W * 0.2, H * 0.3, 0, Math.PI, 0); g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = rgba(shade, 0.9); g.fillRect(0, H - 16, W, 16); // 밑창 쪽 테
+}
+
+// ---------- 화이트 골지 크루 삭스 (다리 그림 · 높이 = 무릎 관절 기준 LEG_PNG.socks): 발목 위 전체 세로 골지 · 발 쪽 매끈 · 윗부분은 주름지며 내려앉은 가로 그늘 ----------
+function ribCrewSocks(g, T, { base, rib, shade }) {
+  const { W, H } = T, Y = legY(H, LEG_PNG.socks), ankle = -1.75;
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  for (let x = 0; x < W; x += 16) { g.fillStyle = rib; g.fillRect(x, 0, 6, Y(ankle)); g.fillStyle = rgba('#ffffff', 0.7); g.fillRect(x + 8, 0, 3, Y(ankle)); } // 세로 골지
+  let gr = g.createLinearGradient(0, Y(ankle + 0.15), 0, Y(ankle - 0.1)); gr.addColorStop(0, rgba(base, 0)); gr.addColorStop(1, base); g.fillStyle = gr; g.fillRect(0, Y(ankle + 0.15), W, Y(ankle - 0.1) - Y(ankle + 0.15)); // 골지 → 발 매끈하게
+  // 내려앉은 주름: 위쪽에 출렁이는 가로 그늘 두세 줄
+  for (const [y, a] of [[-0.55, 0.55], [-0.8, 0.45], [-1.05, 0.3]]) {
+    g.strokeStyle = rgba(shade, a); g.lineWidth = 14; g.lineCap = 'round'; g.beginPath();
+    for (let x = 0; x <= W; x += 16) g.lineTo(x, Y(y) + Math.sin(x / W * TAU * 3 + y * 7) * 10);
+    g.stroke();
+  }
+  gr = g.createLinearGradient(0, Y(-2.2), 0, Y(-1.9)); gr.addColorStop(0, rgba(shade, 0.5)); gr.addColorStop(1, rgba(shade, 0)); g.fillStyle = gr; g.fillRect(0, Y(-1.9), W, Y(-2.2) - Y(-1.9)); // 발바닥 쪽 그늘
+}
+
 // ---------- 니트 비니 (위 0.3~1 = 몸통 · 아래 0~0.3 = 접어 올린 밴드 · 가로 = 둘레 · 가운데 = 정면): 세로 골지 (굵은 결) · 밴드는 더 촘촘한 골지 + 접힌 윗선 ----------
 function knitBeanie(g, T, { base }) {
   const { W, H } = T, bandTop = H * 0.7;
@@ -292,6 +422,20 @@ function knitBeanie(g, T, { base }) {
   for (let y = 0; y < bandTop; y += 10) { g.fillStyle = rgba('#000000', 0.08); g.fillRect(0, y, W, 2); } // 니트 코 가로 결
   for (let x = 0; x < W; x += 12) { g.fillStyle = hex(base, -22); g.fillRect(x, bandTop, 5, H - bandTop); g.fillStyle = hex(base, 14); g.fillRect(x + 7, bandTop, 2, H - bandTop); }
   g.fillStyle = hex(base, -34); g.fillRect(0, bandTop - 3, W, 6); // 접힌 윗선
+}
+
+// ---------- 브라운 퍼 귀달이 니트캡 (니트 비니 그림 규격: 위 0.3~1 = 몸통 · 아래 0~0.3 = 접어 올린 밴드 · 가로 = 둘레 · 가운데 = 정면) ----------
+//  몸통 세로 골지 (골 · 밝은 결 · 정수리로 모임) · 앞 위 하이라이트 · 밴드 촘촘한 골지 + 접힌 윗선 · 귀덮개 · 양털은 입체 (character.js earflapknit)
+function earflapKnit(g, T, { base, shade, rib, light }) {
+  const { W, H } = T, bandTop = H * 0.7;
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  for (let x = 0; x < W; x += 16) { g.fillStyle = rib; g.fillRect(x, 0, 6, bandTop); g.fillStyle = rgba(light, 0.8); g.fillRect(x + 9, 0, 3, bandTop); }
+  for (let y = 0; y < bandTop; y += 10) { g.fillStyle = rgba(shade, 0.25); g.fillRect(0, y, W, 2); } // 니트 코 가로 결
+  let gr = g.createRadialGradient(W / 2, bandTop * 0.55, 10, W / 2, bandTop * 0.55, W * 0.22); gr.addColorStop(0, rgba(light, 0.55)); gr.addColorStop(1, rgba(light, 0)); g.fillStyle = gr; g.fillRect(0, 0, W, bandTop);
+  for (const x0 of [0, W]) { gr = g.createLinearGradient(x0, 0, x0 ? x0 - W * 0.25 : W * 0.25, 0); gr.addColorStop(0, rgba(shade, 0.6)); gr.addColorStop(1, rgba(shade, 0)); g.fillStyle = gr; g.fillRect(x0 ? x0 - W * 0.25 : 0, 0, W * 0.25, H); } // 뒤쪽 그늘
+  for (let x = 0; x < W; x += 12) { g.fillStyle = rib; g.fillRect(x, bandTop, 5, H - bandTop); g.fillStyle = rgba(light, 0.7); g.fillRect(x + 7, bandTop, 2, H - bandTop); }
+  g.fillStyle = shade; g.fillRect(0, bandTop - 3, W, 7); // 접힌 윗선
+  g.fillStyle = rgba(shade, 0.6); g.fillRect(0, H - 10, W, 10);
 }
 
 // ---------- 볼캡 (반구 uv: 가로 = 둘레 · 가운데 = 정면 · 세로 = 챙 쪽 테 0 → 꼭대기 1): 6쪽 패널 이음선 (박음질) · 아이렛 · 앞면 레터링 (opts.text · 크림색 · 살짝 둥글게) ----------
@@ -1046,20 +1190,25 @@ export const JOBS = [
   { file: 'top-suspender-shirt-navy', frame: 'shirt', paint: suspenderShirt, opts: { base: '#f3efe4', fold: '#ddd7c8', ribbon: '#2b2b2b', strap: '#8b7f78', clip: '#c9b27a', hemTint: '#1f2a5c' } },
   { file: 'skirt-check-gray', frame: 'pleatLong', paint: tartanSkirt, opts: { base: '#8c8c94', navy: '#2e3550', red: '#9c3a3a', white: '#e8e6e2', waistTop: 2.1, hem: -2.36 } },
   { file: 'shoes-moccasin-camel', paint: moccasin, opts: { base: '#b07a3e', dark: '#6e4620', stitch: '#e8cfa0' } },
+  { file: 'shoes-penny-loafer-beige', paint: pennyLoafer, opts: { base: '#e2cfa6', shade: '#c9b285', light: '#f0e2c2', stitch: '#b89a6a' } },
   { file: 'cap-newsboy-mustard', paint: newsboyCap, opts: { base: '#c9a23a', seam: '#a8852b' } },
   { file: 'outer-bomber-khaki', frame: 'bomber', paint: bomber, opts: { base: '#6b6045', rib: '#2a2a2a', wool: '#e8dcc4', stitch: '#d9cfb5' } },
   { file: 'outer-bomber-green', frame: 'bomber', paint: bomber, opts: { base: '#3f6b3b', rib: '#2a2a2a', wool: '#e8dcc4', stitch: '#d9cfb5' } },
+  { file: 'outer-mustang-brown', frame: 'bomberClosed', paint: mustangJacket, opts: { base: '#5c4532', shade: '#42311f', light: '#75593f', seam: '#3a2a1c', wool: '#ede3c8', woolShade: '#d6c9a6', woolDeep: '#c2b288', strap: '#9a5a32', strapShade: '#7a4424', strapStitch: '#c8945e', buckle: '#c8ccd2', buckleShade: '#9a9ea6', zip: '#c9b27a', zipTape: '#2e2218' } },
   { file: 'outer-raincoat-yellow', frame: 'raincoat', paint: raincoat, opts: { base: '#f5c518', shade: '#d9a80e', deep: '#b88a08', light: '#ffe36a', gloss: '#fff6c2', stitch: '#c9970a', snap: '#ffffff', snapShade: '#dadada', hem: -2.3 } },
   { file: 'acc-umbrella-yellow', paint: umbrella, opts: { cloth: '#f5c518', alt: '#ebb912', shade: '#d9a80e', light: '#ffe36a', rib: '#c9970a' } },
   { file: 'top-knit-cable-red', frame: 'knit', paint: cableKnit, opts: { base: '#a3283a', cable: '#7e1d2c' } },
   { file: 'shorts-cargo-brown', paint: cargoShorts, opts: { base: '#8a6a4a', stitch: '#d9c7a4' } },
   { file: 'jeans-ripped-charcoal', paint: rippedJeans, opts: { base: '#3e4048', wash: '#8a8f9c', thread: '#e6e3dc', stitch: '#b49b74' } },
+  { file: 'pants-wide-check-beige', paint: checkPants, opts: { base: '#cdb896', shade: '#b5a07c', band: '#a8916c', cross: '#8e7a58', thin: '#e2d2b0', stitch: '#8e7a58' } },
   { file: 'hat-beanie-black', paint: knitBeanie, opts: { base: '#2b2b2e' } },
+  { file: 'hat-earflap-knit-brown', paint: earflapKnit, opts: { base: '#5e4a3a', shade: '#45362a', rib: '#4a3a2c', light: '#76604c' } },
   // 볼캡 앞면 문구: text 를 바꾸고 이 스크립트를 다시 돌리면 그림만 새로 그려짐
   { file: 'hat-cap-green', paint: ballCap, opts: { base: '#3f6b3b', letter: '#ede6d2', text: 'SEOUL' } },
   // 침착 패치 캡 패치 문구: text 를 바꾸고 이 스크립트를 다시 돌리면 그림만 새로 그려짐
   { file: 'hat-cap-chimchak-burgundy', paint: patchCap, opts: { base: '#8e2018', shade: '#6a160f', light: '#a83428', seam: '#5a100a', patch: '#ffffff', patchShade: '#e6e6e6', ink: '#1a1a1a', text: '침착' } },
   { file: 'socks-line-color', paint: lineSocks, opts: { base: '#a8a8ac', lines: [['#8a6fc4', -0.75, 0.12], ['#6fd1bd', -0.95, 0.1], ['#8a6fc4', -1.12, 0.08]] } },
+  { file: 'socks-rib-crew-white', paint: ribCrewSocks, opts: { base: '#f4f4f2', rib: '#d8dadc', shade: '#c4c8cc' } },
   { file: 'shoes-hightop-khaki', paint: sneaker, opts: { base: '#8c8676', stitch: '#d8d2c2', eyelet: '#5a554a' } },
   { file: 'shoes-low-gray', paint: sneaker, opts: { base: '#bdbdbd', stitch: '#f2f2f2', eyelet: '#7a7a7a' } },
   { file: 'face-bandage-nose', frame: 'face', paint: bandageNose, opts: {} },
