@@ -4822,7 +4822,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         ? '두 발 레이스 완주! 이제 도봉 운전면허시험장에서 장내기능시험을 봐요.'
         : `체크 완료! 다음은 ${next?.name || '자동차 매장'}이에요. 길 안내를 이어갈게요.`);
     } catch (error) {
-      walkingCheckRetry = 4;
+      walkingCheckRetry = 1.5; // 원 안에 서 있으면 금방 다시 (서버 위치가 늦게 온 경우)
       toast(error?.message || '체크인하지 못했어요. 잠시 뒤 다시 시도할게요.');
     } finally {
       walkingCheckBusy = false;

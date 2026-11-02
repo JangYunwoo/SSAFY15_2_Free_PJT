@@ -1,5 +1,6 @@
 // 3단계 두 발 레이스 경로 · 서버 StoryProgressionService.WALKING_CHALLENGE 와 같은 좌표·반경
 // x·z 는 각 장소 앞 잔디 (길 안내 목적지) · r 는 그 둘레 체크인 원 (원 안에 들어가면 자동 체크인)
+//  바닥의 노란 큰 원 = 반경 r · 원에 발이 닿으면 통과 (서버는 위치 지연만큼 WALKING_EDGE_SLACK 더 넓게 봄)
 // 1101 #11: 서울 7개 스팟을 시계방향(동 → 남 → 서 → 북)으로 돌고 부릉부릉 자동차 매장 길음점에서 끝
 export const WALKING_CHALLENGE_ROUTE = Object.freeze([
   { code: 'WALKING_ROSEPARK', name: '중랑장미공원 체크포인트', shortName: '중랑장미공원', x: 101, z: -50, r: 8 },
