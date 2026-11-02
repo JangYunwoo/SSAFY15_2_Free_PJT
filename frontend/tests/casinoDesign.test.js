@@ -282,3 +282,58 @@ test('live casino floor makes all nine chairs reachable and restores movement af
   room.sitRoulette(500);
   assert.equal(room.rouletteSeat, null);
 });
+
+test('live floor keeps the entry clear until loading succeeds or fails', async (t) => {
+  for (const fail of [false, true]) {
+    await t.test(fail ? 'failed load' : 'successful load', async (t) => {
+      let release;
+      const gate = new Promise((resolve) => { release = resolve; });
+      setup(t, async (url) => { await gate; if (fail) throw new Error('load failed'); return sceneAsset(url); });
+      t.mock.method(THREE.TextureLoader.prototype, 'loadAsync', async () => new THREE.Texture());
+      t.mock.method(console, 'error', () => {});
+      const room = new CasinoInterior({ rouletteFloor: true });
+      room.view.overview = true;
+      const entry = room.player.position.clone();
+      for (let i = 0; i < 62; i++) room.update(.016, i * .016, new Set(['KeyD', 'KeyW']), false);
+      for (let i = 0; i < 4; i++) room.update(.016, i * .016, new Set(['KeyW']), false);
+      for (let i = 0; i < 10; i++) room.update(.016, i * .016, new Set(), false, null, { x: 1, y: 1 });
+      const during = room.player.position.clone();
+      release();
+      await room.ready;
+      const walkable = room.canWalk(during.x, during.z);
+      let moved = false;
+      for (const key of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) {
+        const before = room.player.position.clone();
+        for (let i = 0; i < 10; i++) room.update(.016, i * .016, new Set([key]), false);
+        moved ||= !room.player.position.equals(before);
+      }
+      const after = room.player.position.clone();
+      assert.deepEqual(during.toArray(), entry.toArray(), `movement during loading: entry ${entry.toArray()}, reached ${during.toArray()}, walkable after load ${walkable}, after input ${after.toArray()}`);
+      assert.equal(walkable, true, 'entry remains walkable after loading settles');
+      assert.equal(moved, true, 'movement resumes after loading settles');
+    });
+  }
+});
+
+test('movement waits for the second floor loading stage even when it fails', async (t) => {
+  setup(t);
+  let release, started;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const stageStarted = new Promise((resolve) => { started = resolve; });
+  t.mock.method(THREE.TextureLoader.prototype, 'loadAsync', async (url) => {
+    if (url.includes('roulette-walnut')) { started(); await gate; throw new Error('floor load failed'); }
+    return new THREE.Texture();
+  });
+  t.mock.method(console, 'error', () => {});
+  const room = new CasinoInterior({ rouletteFloor: true });
+  room.view.overview = true;
+  await stageStarted;
+  const entry = room.player.position.clone();
+  room.update(.2, 0, new Set(['KeyW']), false);
+  assert.deepEqual(room.player.position.toArray(), entry.toArray());
+  release();
+  const result = await room.ready;
+  assert.equal(result.failed.length, 1);
+  room.update(.2, .2, new Set(['KeyW']), false);
+  assert.notDeepEqual(room.player.position.toArray(), entry.toArray());
+});

@@ -255,7 +255,11 @@ export class CasinoInterior {
     this.assetLoads = [];
     this.assetErrors = [];
     this.buildRoom();
-    this.ready = Promise.all(this.assetLoads).then(() => ({ failed: this.assetErrors }));
+    this.loading = this.assetLoads.length > 0;
+    this.ready = Promise.all(this.assetLoads).then(() => {
+      this.loading = false;
+      return { failed: this.assetErrors };
+    });
     this.setLook(look);
     this.yaw = Math.PI;
     // 다른 건물 안과 같은 따라가기 카메라 (드래그 · 휠 · F 1인칭 · C 홀 전체 보기)
@@ -607,7 +611,7 @@ export class CasinoInterior {
       const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       this.rouletteWheel.rotation.z = -rouletteWheelAngle(snapshot, wheelServerNow(snapshot, snapshot.receivedAt), reduced);
     }
-    if (this.rouletteSeat || this.sofaSeat) busy = true;
+    if (this.loading || this.rouletteSeat || this.sofaSeat) busy = true;
     const view = this.view, follow = !view.overview;
     if (!view.started) view.start();
     let forward = 0, right = 0, push = 1;
