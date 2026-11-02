@@ -1457,6 +1457,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'KeyP' && !e.repeat && !dialog && !interior?.placing && !ui.get().propertyEditing) { api.openPhone(); return; }
       if (interior?.placing) {
         if (e.code === 'KeyR' && !e.repeat) { interior.rotatePlacing(); sfx.click(); }
+        else if (e.code === 'KeyT' && !e.repeat && interior.placing.it.tabletop) shelfToast(interior.shelfPlacing());
         else if (['KeyE', 'Enter', 'Space'].includes(e.code) && !e.repeat) placeHere();
         else if (e.code === 'Escape') { interior.cancelPlacing(); ui.set({ placing: null }); }
         return;
@@ -2305,10 +2306,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     tryRoom?.dispose(); tryRoom = null;
     ui.set({ tryRoom: null });
   }
-  // 놓아 보기 키: R 돌리기 · E/Enter/Space 놓기 · Esc 놓는 중 그만 · Delete 방에서 빼기 (WASD 는 keys 로 update 가 받음)
+  // 놓아 보기 키: R 돌리기 · T 선반 단 · E/Enter/Space 놓기 · Esc 놓는 중 그만 · Delete 방에서 빼기 (WASD 는 keys 로 update 가 받음)
   function tryRoomKey(e) {
     if (!tryRoom?.placing || e.repeat) return false;
     if (e.code === 'KeyR') { tryRoom.rotate(); sfx.click(); }
+    else if (e.code === 'KeyT' && tryRoom.placing.it.tabletop) shelfToast(tryRoom.shelf());
     else if (['KeyE', 'Enter', 'Space'].includes(e.code)) {
       e.preventDefault();
       void tryRoom.confirm().then((err) => { if (err) { sfx.miss(); toast(err); } else sfx.step(); syncTryRoom(); });
@@ -2396,7 +2398,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.click();
       interior.standSeat([...others.list.values()].filter((r) => r.av.root.visible).map((r) => [r.av.root.position.x, r.av.root.position.z]));
     }
-    else if (n.kind === 'furn') { sfx.click(); interior.pickUp(n.f); ui.set({ placing: { name: n.f.it.name, from: true } }); }
+    else if (n.kind === 'furn') { sfx.click(); interior.pickUp(n.f); ui.set({ placing: { name: n.f.it.name, from: true, tabletop: !!n.f.it.tabletop } }); }
   }
   async function placeHere() {
     if (await interior.confirmPlacing()) { sfx.step(); ui.set({ placing: null }); toast('가구를 놓았어요'); }
@@ -2414,7 +2416,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (have - interior.placedCount(itemId) <= 0) { toast(housing.active ? '이 집에서 놓을 수 있는 개수를 다 놓았어요' : '놓을 수 있는 가구가 없어요. 가구점에서 사 오세요'); return; }
     ui.set({ shop: null });
     if (!interior.startPlacing(itemId)) { toast('이 가구를 놓을 빈자리가 없어요'); return; }
-    ui.set({ placing: { name: it.name } });
+    ui.set({ placing: { name: it.name, tabletop: !!it.tabletop } });
+  }
+  // T: 선반장처럼 단이 여럿인 받침 위 소품을 다음 단으로 (r = interior.shelfPlacing · tryRoom.shelf)
+  function shelfToast(r) {
+    if (r) { sfx.click(); toast(`${r.shelves}단 중 ${r.shelf + 1}단에 올려요`); }
+    else { sfx.miss(); toast('단이 여럿인 선반장 위에서만 단을 바꿀 수 있어요'); }
   }
 
   // ---------- 지하철 2호선 ----------
@@ -2913,7 +2920,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const rect = canvas.getBoundingClientRect();
       const selected = interior.pickFurnitureAt((e.clientX - rect.left) / rect.width * 2 - 1,
         1 - (e.clientY - rect.top) / rect.height * 2);
-      if (selected) { sfx.click(); interior.pickUp(selected); ui.set({ placing: { name: selected.it.name, from: true } }); }
+      if (selected) { sfx.click(); interior.pickUp(selected); ui.set({ placing: { name: selected.it.name, from: true, tabletop: !!selected.it.tabletop } }); }
       return;
     }
     // 거울 보는 중: 상점 판 밖(게임 화면)을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 좌우로 돌림 (판 안 목록 스크롤 · 버튼은 판이 받음)
@@ -6000,6 +6007,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return r;
     },
     rotatePlacing() { interior?.rotatePlacing(); },
+    shelfPlacing() { if (interior?.placing) shelfToast(interior.shelfPlacing()); },
     placeHere() { if (interior?.placing) placeHere(); },
     cancelPlacing() { interior?.cancelPlacing(); ui.set({ placing: null }); },
     homeEdit() {

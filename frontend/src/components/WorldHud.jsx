@@ -398,6 +398,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <div id="placingBar" className="pill">
           <b>{placing.name}</b> 놓을 자리를 골라요
           <button type="button" className="btn" onClick={() => engine.rotatePlacing()}>R 돌리기</button>
+          {placing.tabletop && <button type="button" className="btn" onClick={() => engine.shelfPlacing()}>T 선반 단</button>}
           <button type="button" className="btn green" onClick={() => engine.placeHere()}>E 놓기</button>
           {placing.from && propertyActive && <button type="button" className="btn" onClick={() => engine.storePlacing()}>보관</button>}
           <button type="button" className="btn" onClick={() => engine.cancelPlacing()}>그만</button>

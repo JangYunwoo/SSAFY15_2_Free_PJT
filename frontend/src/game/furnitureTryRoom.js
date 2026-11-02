@@ -6,9 +6,9 @@
 import * as THREE from 'three';
 import { Interior } from './interior.js';
 import { ITEMS } from '../data/catalog.js';
-import { clampPlacementCenter } from './propertyDemo.js';
+import { clampPlacementCenter, fitShelf } from './propertyDemo.js';
 
-const plain = (items) => items.map(({ itemId, x, z, rot, floor }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}) }));
+const plain = (items) => items.map(({ itemId, x, z, rot, floor, shelf }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}), ...(shelf ? { shelf } : {}) }));
 const _ray = new THREE.Raycaster(), _floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _hit = new THREE.Vector3();
 
 export class FurnitureTryRoom {
@@ -43,7 +43,7 @@ export class FurnitureTryRoom {
     }).sort((a, b) => b.need - a.need || a.name.localeCompare(b.name));
     const changed = JSON.stringify(plain(this.room.layout)) !== JSON.stringify(this.saved) || !!this.room.placing;
     return { spaceId: this.home.spaceId || null, name: this.home.name, rows, cost: rows.reduce((s, r) => s + r.need * r.price, 0),
-      missing: rows.reduce((s, r) => s + r.need, 0), placing: this.room.placing?.it.name || null, changed };
+      missing: rows.reduce((s, r) => s + r.need, 0), placing: this.room.placing?.it.name || null, tabletop: !!this.room.placing?.it.tabletop, changed };
   }
   // 목록에서 고른 가구를 빈자리에 띄움 (놓는 중인 게 있으면 그건 버림)
   place(itemId) {
@@ -51,6 +51,8 @@ export class FurnitureTryRoom {
     return this.room.startPlacing(itemId) ? null : '이 집에는 더 놓을 빈자리가 없어요';
   }
   rotate() { this.room.rotatePlacing(); }
+  // 선반장 위 소품: 다음 단으로 → { shelf, shelves } · 단이 하나뿐이면 null
+  shelf() { return this.room.shelfPlacing(); }
   async confirm() { return (await this.room.confirmPlacing()) ? null : this.room.lastPlacementError || '여기에는 놓을 수 없어요'; }
   // Esc: 옮기던 가구는 제자리로 · 새로 띄운 가구는 치움
   cancel() { this.room.cancelPlacing(); }
@@ -69,6 +71,7 @@ export class FurnitureTryRoom {
       if (!_ray.ray.intersectPlane(_floor, _hit)) return false;
       const p = room.placing;
       Object.assign(p, clampPlacementCenter(p.it.id, Math.round((_hit.x - room.ox) * 4) / 4, Math.round(_hit.z * 4) / 4, p.rot, room.placementLimits));
+      p.shelf = Math.max(0, fitShelf(p.it.id, p.x, p.z, p.rot, room.floorLayout(), room.placementLimits, p.shelf)); // 선반장 위면 빈 단으로
       return true;
     }
     const f = room.pickFurnitureAt(nx, ny);
