@@ -703,6 +703,10 @@ test('2막 성장: 첫 차 저축 · 유지비 진행률을 서버 숫자 그대
     stepProgress: { step: 'SETTLE_UPKEEP', current: 500, target: 440, sources: null, sourcesTarget: null, bill: 140, settled: false } };
   assert.equal(stepProgressView(upkeep).ratio, 1);
   assert.equal(stepProgressView(upkeep).note, '이번 주 유지비 140냥');
+  // 먼저 냈으면 남길 잔액만 모으면 완료 (1102: 예전엔 "다음 주에 다시 내도 돼요"로 막혔다)
+  const paidFirst = { ...upkeep, stepProgress: { ...upkeep.stepProgress, current: 120, target: 300, settled: true } };
+  assert.deepEqual(stepProgressView(paidFirst), { label: '지갑 / 남길 잔액', current: '120', target: '300', ratio: 0.4,
+    note: '이번 주 유지비는 냈어요. 지갑에 300냥 이상 모이면 완료돼요.' });
   // 다른 단계의 진행률 · 진행률 없는 단계는 그리지 않는다
   assert.equal(stepProgressView({ ...upkeep, currentStep: 'BUILD_NPC_AFFECTION' }), null);
   assert.equal(stepProgressView({ ...snapshot, currentStep: 'TRY_DELIVERY' }), null);

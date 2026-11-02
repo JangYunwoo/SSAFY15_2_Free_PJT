@@ -10,7 +10,12 @@ import { fishSideOutline } from '../fishdex/fishSilhouette.js';
 //  저폴리(몸 16×12 + 판 몇 장)라 한 마리만 띄우는 필드 낚시에서 가볍다.
 
 // 길이(m)는 실제 길이(cm)를 보기 좋게 줄인 값.
-export const caughtFishLength = (lengthCm) => THREE.MathUtils.clamp(0.35 + (Number(lengthCm) || 20) * 0.012, 0.4, 1.4);
+// 사람 비율: 섬 주민 키 1.36(월드) = 160cm → 1cm ≈ 0.0085. 작은 물고기는 손바닥(약 17cm), 큰 물고기는 사람 몸(160cm)까지
+export const PERSON_HEIGHT = 1.36;
+export const CM = PERSON_HEIGHT / 160;
+export const caughtFishLength = (lengthCm) => THREE.MathUtils.clamp((Number(lengthCm) || 20) * CM, 17 * CM, 160 * CM);
+// 귀엽게: 몸을 조금 통통하게 (높이 · 두께), 눈은 크게
+const CHUBBY_H = 1.12, CHUBBY_W = 1.15;
 
 // 몸 길이 1 기준. h: 몸 높이 · w: 몸 두께 · tail: 꼬리 크기 · dorsal: 등지느러미 높이 · nose: 주둥이 뾰족함(0 둥금 ~ 1 뾰족)
 // belly: 배 처짐 · peak: 가장 두꺼운 곳(0 꼬리 ~ 1 머리) · whiskers: 수염
@@ -63,7 +68,7 @@ function bodyGeometry(shape, colors) {
   const { o, mx, my } = outlineFrame(shape);
   const pos = [], uv = [], col = [], index = [], color = new THREE.Color();
   for (const s of o.samples) {
-    const yc = (s.top + s.bot) / 2, ry = (s.bot - s.top) / 2, rz = ry * o.aspect;
+    const yc = (s.top + s.bot) / 2, ry = ((s.bot - s.top) / 2) * CHUBBY_H, rz = ry * Math.min(1, o.aspect * CHUBBY_W);
     for (let j = 0; j <= RING; j++) {
       const a = (j / RING) * Math.PI * 2, c = Math.cos(a);
       const ySvg = yc - ry * c;
@@ -146,7 +151,7 @@ export function buildCaughtFish(fish) {
   const pivot = new THREE.Group();
   const group = new THREE.Group();
 
-  const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 });
+  const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }); // 번들거리지 않게 (말랑한 인형 느낌)
   const finMat = new THREE.MeshStandardMaterial({ color: art.back, roughness: 0.7, side: THREE.DoubleSide });
   const softFinMat = new THREE.MeshStandardMaterial({ color: art.base, roughness: 0.7, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
   const shape = BODY[fish?.shape] ? fish.shape : 'stream';
@@ -191,13 +196,14 @@ export function buildCaughtFish(fish) {
 
   // 눈: 2D 옆모습 눈 자리에 흰자 · 눈동자 · 하이라이트 (그림의 눈과 겹쳐 튀어나온 눈)
   const [ex, ey, er] = frame.o.eyes[0];
-  const eyeR = THREE.MathUtils.clamp(er * frame.S, 0.022, 0.06);
+  const eyeR = THREE.MathUtils.clamp(er * frame.S * 1.6, 0.04, 0.09); // 큰 눈 (그림의 눈보다 크게 덮어 또렷하게)
   const near = frame.o.samples.reduce((m, q) => (Math.abs(q.x - ex) < Math.abs(m.x - ex) ? q : m));
   const ry = (near.bot - near.top) / 2, k = THREE.MathUtils.clamp((ey - (near.top + near.bot) / 2) / Math.max(1e-6, ry), -0.95, 0.95);
   const eyeZ = Math.sqrt(1 - k * k) * ry * frame.o.aspect * frame.S;
   const scleraGeo = new THREE.SphereGeometry(eyeR, 8, 6);
-  const pupilGeo = new THREE.SphereGeometry(eyeR * 0.62, 8, 6);
-  const glintGeo = new THREE.SphereGeometry(eyeR * 0.24, 6, 4);
+  const pupilGeo = new THREE.SphereGeometry(eyeR * 0.7, 8, 6);
+  const glintGeo = new THREE.SphereGeometry(eyeR * 0.3, 6, 4);
+  const glint2Geo = new THREE.SphereGeometry(eyeR * 0.14, 6, 4);
   const scleraMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 });
   const pupilMat = new THREE.MeshStandardMaterial({ color: '#241b12', roughness: 0.2 });
   const glintMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
@@ -211,7 +217,9 @@ export function buildCaughtFish(fish) {
     const glint = new THREE.Mesh(glintGeo, glintMat);
     glint.position.set(eyeR * 0.3, eyeR * 0.3, side * eyeR * 0.9);
     glint.name = 'glint';
-    eye.add(pupil, glint);
+    const glint2 = new THREE.Mesh(glint2Geo, glintMat); // 아래쪽 작은 반짝 (만화 눈)
+    glint2.position.set(-eyeR * 0.15, -eyeR * 0.3, side * eyeR * 0.95);
+    eye.add(pupil, glint, glint2);
     group.add(eye);
   }
 
@@ -266,8 +274,8 @@ export function animateCaughtFish(pivot, t) {
   const { inner, tail, pectorals, sparkle } = pivot.userData || {};
   pivot.rotation.y = Math.sin(t * 1.1) * 0.6;
   pivot.rotation.z = Math.sin(t * 2.3) * 0.06;
-  if (tail) tail.rotation.y = Math.sin(t * 8) * 0.45;
-  if (inner) inner.rotation.x = Math.sin(t * 8 + 0.8) * 0.08; // 몸통도 꼬리를 따라 살짝
+  if (tail) tail.rotation.y = Math.sin(t * 5) * 0.3; // 살랑살랑 (파닥거림은 징그러워 보여 줄임)
+  if (inner) inner.rotation.x = Math.sin(t * 5 + 0.8) * 0.04; // 몸통도 꼬리를 따라 살짝
   for (const fin of pectorals || []) fin.rotation.y = fin.userData.side * (0.5 + Math.sin(t * 11) * 0.25);
   if (sparkle) {
     sparkle.rotation.x = t * 1.4;

@@ -710,12 +710,16 @@ public class StoryProgressionService {
                 setStepIf(playerId, 4, "REPAY_STORY_LOAN", afterRepay());
                 p = progress(playerId);
             }
-            // 유지비 정산 (2번작업 5단계): 4장 시작 뒤 주간 유지비를 한 번 내고, 낸 뒤 잔액이 목표 이상이어야 한다. 음수면 관문을 끈다(롤백).
+            // 유지비 정산 (2번작업 5단계): 4장 시작 뒤 주간 유지비를 한 번 내고, 지갑에 목표 잔액 이상을 남긴다. 음수면 관문을 끈다(롤백).
+            //  순서는 묻지 않는다 (1102): 낸 순간 잔액이 모자랐어도 그 뒤 지갑이 목표 이상이 되면 완료 — 예전엔 다음 주까지 막혔다
             if (SETTLE_UPKEEP.equals(p.step())) {
                 UpkeepPaid paid = upkeepPaid(playerId, since);
-                if (upkeepKeepBalance < 0 || paid != null) {
-                    completeStep(playerId, 4, SETTLE_UPKEEP, paid == null ? Map.of("gateDisabled", true)
-                            : Map.of("verifiedBy", "upkeep_settlements", "settlementId", paid.id().toString(), "balanceAfter", paid.balanceAfter()));
+                UpkeepPaid later = paid == null && upkeepKeepBalance >= 0 ? upkeepThenBalance(playerId, since) : null;
+                if (upkeepKeepBalance < 0 || paid != null || later != null) {
+                    completeStep(playerId, 4, SETTLE_UPKEEP, paid != null
+                            ? Map.of("verifiedBy", "upkeep_settlements", "settlementId", paid.id().toString(), "balanceAfter", paid.balanceAfter())
+                            : later != null ? Map.of("verifiedBy", "upkeep_then_balance", "settlementId", later.id().toString(), "balanceNow", later.balanceAfter())
+                            : Map.of("gateDisabled", true));
                     setStepIf(playerId, 4, SETTLE_UPKEEP, "BUILD_NPC_AFFECTION");
                     p = progress(playerId);
                 }
@@ -954,6 +958,16 @@ public class StoryProgressionService {
                 SELECT id,balance_after FROM upkeep_settlements WHERE player_id=? AND created_at>=? AND balance_after>=?
                  ORDER BY created_at LIMIT 1
                 """).params(playerId, Timestamp.from(since), Math.max(0, upkeepKeepBalance))
+                .query((rs, i) -> new UpkeepPaid(rs.getObject(1, UUID.class), rs.getLong(2))).optional().orElse(null);
+    }
+
+    /** since 뒤 유지비를 한 번이라도 냈고 지금 지갑이 목표 이상이면 그 첫 정산 + 지금 잔액 (없으면 null). */
+    private UpkeepPaid upkeepThenBalance(UUID playerId, Instant since) {
+        return db.sql("""
+                SELECT s.id, p.coin_balance FROM upkeep_settlements s JOIN players p ON p.id=s.player_id
+                 WHERE s.player_id=? AND s.created_at>=? AND p.coin_balance>=?
+                 ORDER BY s.created_at LIMIT 1
+                """).params(playerId, Timestamp.from(since), upkeepKeepBalance)
                 .query((rs, i) -> new UpkeepPaid(rs.getObject(1, UUID.class), rs.getLong(2))).optional().orElse(null);
     }
 

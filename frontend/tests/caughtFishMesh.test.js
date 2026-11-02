@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { CAUGHT_FISH_BODIES, animateCaughtFish, buildCaughtFish, caughtFishLength, disposeCaughtFish } from '../src/game/caughtFishMesh.js';
+import { CAUGHT_FISH_BODIES, CM, PERSON_HEIGHT, animateCaughtFish, buildCaughtFish, caughtFishLength, disposeCaughtFish } from '../src/game/caughtFishMesh.js';
 import { FISH_SHAPES } from '../src/fishdex/fishSilhouette.js';
 import { fishArt } from '../src/fishdex/fishArt.js';
 
@@ -66,4 +66,12 @@ test('only S and S+ fish sparkle, the fish flaps while held and everything is di
   disposeCaughtFish(fish);
   assert.equal(fish.parent, null);
   assert.equal(disposed.size, owned.size, 'every geometry and material is disposed');
+});
+
+// Value: protects=물고기 크기가 사람 비율 (키 160cm 주민 기준: 작은 물고기는 손바닥, 큰 물고기는 사람 몸만큼); fails_when=작은 물고기가 사람만 하거나 큰 물고기가 사람보다 커짐; why_new=사람 비율 크기 신규; seam=주민 키 1.36(seoulMap PERSON 0.8 × 1.7); no_claim=화면 구도
+test('fish size follows a 160cm resident: small fish palm-sized, big fish up to a person', () => {
+  assert.ok(Math.abs(PERSON_HEIGHT - 1.7 * 0.8) < 1e-9, 'resident height = 1.7 x PERSON');
+  assert.ok(Math.abs(caughtFishLength(5) - 17 * CM) < 1e-9, 'a tiny fish is still palm-sized');
+  assert.ok(Math.abs(caughtFishLength(40) - 40 * CM) < 1e-9, 'a 40cm fish is 40cm next to a 160cm person');
+  assert.ok(Math.abs(caughtFishLength(250) - PERSON_HEIGHT) < 1e-9, 'the biggest fish is as long as a person is tall');
 });
