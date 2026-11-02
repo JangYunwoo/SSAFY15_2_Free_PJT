@@ -1491,7 +1491,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'KeyR' && !e.repeat && !dialog && insideNearest?.kind === 'farmPlot' && !tierLocked('FARMING') && farm.switchSeed(insideNearest)) return; // 빈 칸: 씨앗 바꾸기
       if (e.code === 'Enter' && !e.repeat && !dialog) { e.preventDefault(); openChat(); return; }
       if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { if (dialog) interact(); else interactInside(); }
-      if (e.code === 'Escape' && dialog) closeDialog();
+      if (e.code === 'Escape' && !e.repeat) {
+        e.preventDefault();
+        if (dialog) closeDialog();
+        else api.requestExit();
+      }
       return;
     }
     if (mode === 'world' && tour) {
@@ -4973,7 +4977,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       setTutorialInputBlock(open, {get:ui.get,set:ui.set,clearInput:()=>{keys.clear();stick=null;goal=null;}});
     },
     requestExit() {
-      if (mode !== 'world' || ui.get().exitConfirm) return;
+      if ((mode !== 'world' && mode !== 'interior') || ui.get().exitConfirm) return;
       keys.clear(); goal = null; drag.on = false;
       canvas.classList.remove('grabbing');
       ui.set({ exitConfirm: true, chatOpen: false });
