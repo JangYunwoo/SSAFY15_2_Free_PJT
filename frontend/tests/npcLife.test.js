@@ -354,3 +354,19 @@ test('stage 6: meet talk lines are also handed to speak (voice) in order · mutt
   quiet.npcs = m.npcs;
   for (let i = 0; i < 20; i++) quiet.update(0.5, { x: 8, z: 0 }, both);
 });
+
+test('refresh(day): AI 가 계획표를 바꿨다는 알림이면 그 날을 다시 받는다 (설계 ai-npc-world S7)', async () => {
+  const { l, loads } = life({ now: () => msAt(5, 600) });
+  l.ensure(5);
+  await flush();
+  assert.deepEqual(loads, [5]);
+  l.ensure(5);
+  await flush();
+  assert.deepEqual(loads, [5], '이미 있으면 다시 안 받음');
+  l.refresh(5);
+  await flush();
+  assert.deepEqual(loads, [5, 5], '알림 뒤엔 다시 받음');
+  l.refresh('x');
+  await flush();
+  assert.deepEqual(loads, [5, 5], '이상한 값은 무시');
+});

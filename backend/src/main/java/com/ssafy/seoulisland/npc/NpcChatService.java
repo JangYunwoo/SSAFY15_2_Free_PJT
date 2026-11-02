@@ -1536,6 +1536,27 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     }
 
     /** 관리자 화면: 자리 · 쓰는 중 · 줄 */
+    /**
+     * 한가한가 (설계 ai-npc-world 8-3, S7): AI 가 켜져 있고(자리 있음 · 자동 · 차단기 닫힘) 대화 자리가 절반 넘게 비어 있으면 true.
+     * 주민 생각({@link NpcBrain})은 이때만 — 플레이어 대화를 밀어내지 않게
+     */
+    boolean idle() {
+        int capacity = llm.capacity();
+        if (capacity <= 0 || !AUTO.equals(control) || !NpcBreaker.CLOSED.equals(breaker.state()) || seats.waiting() > 0) {
+            return false;
+        }
+        return capacity == Integer.MAX_VALUE ? seats.used() < 2 : seats.used() * 2 < capacity;
+    }
+
+    /** 주민 생각 (S7): AI 가 고른 행동으로 계획표가 바뀌었음을 섬 모두에게 → 화면이 그 날 계획표를 다시 받는다 */
+    void planChanged(String npcCode, long day) {
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("t", "npc");
+        msg.put("code", npcCode);
+        msg.put("plan", day);
+        stage.announce(msg);
+    }
+
     public Map<String, Object> seatStatus() {
         int capacity = llm.capacity();
         Map<String, Object> m = new LinkedHashMap<>();
