@@ -13,7 +13,6 @@ import { FishDexApp } from './PhoneFishDex.jsx';
 import { FeedbackApp } from './PhoneFeedback.jsx';
 import { LearningApp } from './PhoneLearning.jsx';
 import { GameTitlesSection } from './PhoneTitles.jsx';
-import { AI_NOTICE } from '../game/npcButtons.js';
 import { authApi, checkPasswordChange } from '../api/authApi.js';
 import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 import Credits from './Credits.jsx';
@@ -370,8 +369,7 @@ function SettingsApp({ engine }) {
         {KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
       <h3 className="phone-sub">섬 주민 대화</h3>
-      {/* 캐릭터 밖 AI 고지 (설계 npc-life-companion 7-2 · 14-2 11단계) — 최종 문구는 17장 6번에서 정함, 지금은 초안 */}
-      <p className="phone-credit">🤖 {AI_NOTICE}<br /><small>이상한 대사는 대화창의 🚩 신고로 알려 주세요.</small></p>
+      <p className="phone-credit"><small>이상한 대사는 대화창의 🚩 신고로 알려 주세요.</small></p>
       <h3 className="phone-sub">지도 데이터</h3>
       <p className="phone-credit">
         도로망: <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">{OSM_ATTRIBUTION}</a> · {OSM_LICENSE}

@@ -45,8 +45,8 @@ test('a promise is shown under the row and the status goes stale when the time c
   assert.equal(statusStale(null, NOW), false);
 });
 
-// ---- 11단계: 부탁 단추 · 부탁 한 줄 · 토스트 · AI 고지 ----
-import { npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, firstAiNotice, resetAiNoticeForTest, AI_NOTICE, AI_NOTICE_KEY } from '../src/game/npcButtons.js';
+// ---- 11단계: 부탁 단추 · 부탁 한 줄 · 토스트 (AI 고지는 ai-npc-world D2 로 없앰) ----
+import { npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, MODE_DOT } from '../src/game/npcButtons.js';
 
 test('request chip: [부탁 있어?] by default, hand-over for deliveries, done when ready', () => {
   assert.deepEqual(npcRequestChip(null), { action: 'request', label: '🙋 부탁 있어?' });
@@ -69,20 +69,9 @@ test('request toast shows server amounts as they are', () => {
   assert.equal(requestToast({ state: 'none' }), '');
 });
 
-test('AI notice (draft) shows once: remembered in storage, once per tab when storage is blocked', () => {
-  const store = new Map();
-  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
-  resetAiNoticeForTest();
-  assert.equal(firstAiNotice(storage), true);
-  assert.equal(store.get(AI_NOTICE_KEY), '1');
-  assert.equal(firstAiNotice(storage), false, '같은 탭 두 번째');
-  resetAiNoticeForTest();
-  assert.equal(firstAiNotice(storage), false, '다음 탭이어도 이미 봤음');
-  resetAiNoticeForTest();
-  const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
-  assert.equal(firstAiNotice(blocked), true);
-  assert.equal(firstAiNotice(blocked), false);
-  assert.match(AI_NOTICE, /생성형 AI/);
+test('mode dot: rest mode reads 바쁨 (ai-npc-world D1)', () => {
+  assert.equal(MODE_DOT.rest.label, '바쁨');
+  assert.equal(MODE_DOT.talk.label, '수다');
 });
 
 test('accept chip: closes the dialog after a new request', () => {

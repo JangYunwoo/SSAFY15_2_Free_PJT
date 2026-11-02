@@ -216,6 +216,9 @@ class NpcPlanTest {
         Map<?, ?> people = (Map<?, ?>) p.get("people");
         assertThat(((Map<?, ?>) ((Map<?, ?>) people.get("seoa")).get("voice")).keySet()).map(String::valueOf).contains("browser", "moods", "server");
         assertThat(((Map<?, ?>) people.get("rangi")).keySet()).map(String::valueOf).doesNotContain("voice");
+        // 대화창 이름표 MBTI 칩 (설계 ai-npc-world D2): 주민 파일의 mbti 가 그대로 실린다
+        assertThat(((Map<?, ?>) people.get("seohyun")).get("mbti")).isEqualTo("ENFP");
+        assertThat(((Map<?, ?>) people.get("rangi")).get("mbti")).isEqualTo("ISFJ");
         assertThat(((Map<?, ?>) ((Map<?, ?>) p.get("days")).get(String.valueOf(DAY))).keySet().stream().map(String::valueOf).toList()).containsExactlyInAnyOrderElementsOf(NpcNotes.NPCS);
     }
 

@@ -723,7 +723,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 #dialogName .mode-dot::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; vertical-align: middle; background: #7fe08a; }
 #dialogName .mode-dot.rest::before { background: #b9c2d0; }
 /* 11단계: 캐릭터 밖 AI 고지 (이름표 오른쪽 회색) · [🙋 부탁 있어?] · [🚩 신고] */
-#dialogName .ai-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px; font-size: 10px; font-style: normal; vertical-align: middle; background: #00000033; color: #ffffffcc; }
+#dialogName .mbti-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px; font-size: 10px; font-style: normal; vertical-align: middle; background: #00000033; color: #ffffffcc; }
 #dialogTalk .npc-row .chip.npc-ask { background: #fff4d6; border-color: #e5b94a; }
 #dialogTalk .npc-ask-line { font-size: 12px; }
 #dialogTalk .chat-input.offer-dim { opacity: .45; filter: grayscale(.5); } /* 주민 제안 고르기 버튼이 떠 있는 동안 (1025 #8) */
@@ -1441,8 +1441,6 @@ button.lotto-ball:hover { opacity: 0.85; }
 .link-btn { background: none; border: none; padding: 0 0 0 4px; font: inherit; font-size: 13px; color: var(--sub); text-decoration: underline; cursor: pointer; pointer-events: auto; }
 /* 메인 스토리로 열리는 단추(자동 이동 · 내 차고): 잠긴 동안 회색, 누르면 해금 조건 토스트 */
 [data-story-locked] { opacity: .5; filter: grayscale(1); cursor: not-allowed; }
-.npc-edit-chip { margin-left: 4px; padding: 0 8px; border: 1px solid var(--sub); border-radius: 999px; background: none; font: inherit; font-size: 12px; line-height: 20px; color: var(--sub); cursor: pointer; pointer-events: auto; }
-.npc-edit-chip:hover { background: #00000014; }
 #authScreen { padding: 16px; }
 .auth-panel { width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; pointer-events: auto; }
 .auth-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
@@ -2491,8 +2489,6 @@ body:has(#garage) #phoneBtn { display: none; }
 .npc-facts li b { font-weight: var(--weight); margin-right: 4px; }
 /* 🎨 내 화면에서만 주민 꾸미기 (설계 npc-life-companion 14-3) */
 .npc-orig { font-size: 0.68em; font-weight: normal; opacity: 0.85; }
-#dialogName .npc-look-btn { margin-left: 6px; padding: 0 6px; border: 0; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 20px; color: inherit; vertical-align: middle; background: #ffffff33; cursor: pointer; }
-#dialogName .npc-look-btn:hover { background: #ffffff66; }
 #npcLook { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 32px)); max-height: min(600px, calc(100vh - 100px)); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; z-index: 8; }
 #npcLook h2 { margin: 0; font-size: 20px; font-weight: var(--weight); }
 #npcLook h3 { margin: 4px 0 0; font-size: 15px; font-weight: var(--weight); }

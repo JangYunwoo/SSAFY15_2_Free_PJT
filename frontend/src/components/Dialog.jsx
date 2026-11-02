@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { MODE_DOT, AI_NOTICE } from '../game/npcButtons.js';
+import { MODE_DOT } from '../game/npcButtons.js';
 import { PLAY_CHOICES, choiceKey } from '../game/npcResidents.js';
 
 // 원래 동글스울 말풍선 + 이름표, 미니게임 주인은 마지막에 김싸피 대답 목록과 같은 판으로 [나도 해볼래! · 다음에 할래] (퀘스트 · 가게는 choices 로 문구를 바꿈)
 // LLM NPC(talk)는 마지막 줄에서 입력칸이 열려 아무 말이나 걸 수 있음 (Enter 보내기 · Esc 닫기)
 // 🎤 를 누르면 말로 걸기 (다시 누르면 보냄) · 🔊 는 NPC 목소리 켜고 끄기
 // LLM NPC 행동은 버튼뿐 (말로는 안 움직임): 대답 위에 뜨는 제안 버튼 + 입력칸 위 늘 있는 버튼 줄 (▸ 는 목록을 펼침)
-// 늘 있는 버튼은 자리가 그대로: 지금 안 되면 회색 + 줄 아래 이유 한 줄 · 이름 옆 작은 점은 수다(대화 모드) · 조용(쉬는 모드) (설계 npc-life-companion 14-2 9단계)
-// 11단계: [🙋 부탁 있어?] 단추 · 받은 부탁 한 줄 · 주민 대답 [🚩 신고] · 이름표 오른쪽 회색 `AI 대사` (캐릭터 밖 고지, 문구 초안)
+// 늘 있는 버튼은 자리가 그대로: 지금 안 되면 회색 + 줄 아래 이유 한 줄 · 이름 옆 작은 점은 수다(대화 모드) · 바쁨(쉬는 모드) (설계 npc-life-companion 14-2 9단계)
+// 11단계: [🙋 부탁 있어?] 단추 · 받은 부탁 한 줄 · 주민 대답 [🚩 신고] · 이름표 오른쪽 MBTI 칩 (설계 ai-npc-world D2 — AI 고지 · 편집 버튼은 없앰)
 // 1025 #8: 주민이 부탁 · 같이 가기를 제안하면 [수락하기 | 같이 가기] [다음에 하기] 두 버튼 (누르면 대화를 맺음) · 그동안 입력칸은 흐리게
 // 게임 입구: 내 기록 · 숙련 레벨(브론즈~다이아) · 경험치 · 다음 숙련 칭호까지 (회원, progress)
-// 14-3: 이름표 끝 작은 "편집" 칩 = 내 화면에서만 주민 꾸미기 (버튼 줄 4칸은 그대로) · 별명이면 이름표에 작은 (원래 이름)
+// 14-3: 별명이면 이름표에 작은 (원래 이름) — 플레이어 "편집" 칩은 없앰 (설계 ai-npc-world D3)
 // 김싸피 대답 (메인 스토리 안내를 대사로 말한 뒤): 말풍선 오른쪽 위에 뜬 판 하나에 목록으로 (동물의숲 고르기처럼)
 export default function Dialog({ engine, dialog }) {
   const answers = dialog.onboarding && !dialog.onboarding.speech && dialog.onboarding.buttons?.length ? dialog.onboarding.buttons : null;
@@ -21,12 +21,8 @@ export default function Dialog({ engine, dialog }) {
         {dialog.npcMode && MODE_DOT[dialog.npcMode] && (
           <i className={`mode-dot ${dialog.npcMode}`} title={MODE_DOT[dialog.npcMode].title}>{MODE_DOT[dialog.npcMode].label}</i>
         )}
-        {dialog.ai && <i className="ai-tag" title={AI_NOTICE}>AI 대사</i>}
+        {dialog.mbti && <i className="mbti-tag" title={`성격 ${dialog.mbti}`}>{dialog.mbti}</i>}
         {dialog.bonus && <i className="cam-bonus-tag" title="카메라를 켜고 손(몸) 인식으로 하면 이 게임 냥이 4배예요">{dialog.bonus}</i>}
-        {dialog.look && (
-          <button type="button" className="npc-look-btn" title="꾸미기 — 내 화면에서만 몸 · 별명 바꾸기" aria-label="주민 꾸미기"
-            onMouseDown={(e) => e.preventDefault()} onClick={() => engine.openNpcLook(dialog.look)}>편집</button>
-        )}
       </span>
       <button type="button" id="dialogText" onClick={() => engine.interact()}>
         {dialog.text}

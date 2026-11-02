@@ -1348,7 +1348,16 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         for (String code : NpcNotes.NPCS) {
             NpcPeople.Person p = NpcPeople.of(code);
             Object voice = voices instanceof Map<?, ?> m ? m.get(code) : null;
-            out.put(code, voice == null ? Map.of("name", p.name(), "ui", p.ui()) : Map.of("name", p.name(), "ui", p.ui(), "voice", voice));
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("name", p.name());
+            one.put("ui", p.ui());
+            if (voice != null) {
+                one.put("voice", voice);
+            }
+            if (p.mbti() != null) {
+                one.put("mbti", p.mbti()); // 대화창 이름표 MBTI 칩 (설계 ai-npc-world D2)
+            }
+            out.put(code, Map.copyOf(one));
         }
         return java.util.Collections.unmodifiableMap(out);
     }
