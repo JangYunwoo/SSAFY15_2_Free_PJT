@@ -280,3 +280,6 @@ dialog.admin-dialog .dialog-message { margin: 0 0 10px; white-space: pre-wrap; }
 dialog.admin-dialog textarea { width: 100%; resize: vertical; }
 dialog.admin-dialog .twice { margin: 10px 0 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bad-soft); color: var(--ink); }
 dialog.admin-dialog .dialog-actions { justify-content: flex-end; margin-top: 14px; }
+.tile.good { border-color: var(--good); } .tile.good b { color: var(--good); }
+.tile.warn { border-color: var(--warn-line); background: var(--warn); }
+.tile.bad { border-color: var(--bad); } .tile.bad b { color: var(--bad); }

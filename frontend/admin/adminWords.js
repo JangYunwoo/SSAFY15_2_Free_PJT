@@ -81,6 +81,7 @@ export const FRESHNESS = {
   heatmap: ['live', '10초마다 기록'],
   story: ['live', '지금까지 반영'],
   economy: ['daily', '어제까지 집계 (하루 한 번)'],
+  retention: ['daily', '어제까지 집계 (매일 00:05)'],
   ops: ['live', '실시간'],
   battle: ['live', '실시간'],
   npc: ['live', '실시간 (서버를 다시 켜면 0부터)'],

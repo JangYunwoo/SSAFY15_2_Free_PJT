@@ -26,6 +26,7 @@ export const MENU = [
     ['switches', '기능 스위치'],
   ] },
   { id: 'analytics', label: '분석', tabs: [
+    ['retention', '다시 온 사람'],
     ['heatmap', '섬 지도'],
     ['story', '어디서 그만두나요?'],
     ['economy', '경제 지표'],

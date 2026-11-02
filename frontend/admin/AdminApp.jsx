@@ -14,6 +14,7 @@ import Generation from './Generation.jsx';
 import FishingAdmin from './FishingAdmin.jsx';
 import BattleOps from './BattleOps.jsx';
 import IslandHeatmap from './IslandHeatmap.jsx';
+import Retention from './Retention.jsx';
 import Players from './Players.jsx';
 import Notices from './Notices.jsx';
 import Audit from './Audit.jsx';
@@ -115,6 +116,7 @@ export default function AdminApp() {
         {tab === 'story' && <MainStoryFunnel api={api} />}
         {tab === 'economy' && <><EconomyMetrics api={api} /><IncomeBalance api={api} /></>}
         {tab === 'heatmap' && <IslandHeatmap />}
+        {tab === 'retention' && <Retention api={api} />}
         {tab === 'chat-history' && <ChatHistory api={api} onOpenPlayer={openPlayer} />}
         {tab === 'content' && <ContentAdmin api={api} initialView={route.filter} />}
         {tab === 'switches' && <Switches />}
