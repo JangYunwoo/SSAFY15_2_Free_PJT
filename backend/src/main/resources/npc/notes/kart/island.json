@@ -35,7 +35,7 @@
   ]},
   {"id": "kart.bell.1", "topic": "bell", "replies": [
     {"text": "레이싱 센터 안내하고 코스 관리해서 벌어. 번개 수리비로 다 나가지만멍.", "emotion": "neutral"},
-    {"text": "일해서 벌지! 큰돈 얘기는 관리소에 물어봐.", "emotion": "neutral"}
+    {"text": "일해서 벌지! 큰돈 얘기는 시청에 물어봐.", "emotion": "neutral"}
   ]},
   {"id": "kart.lights.1", "topic": "lights", "replies": [
     {"text": "밤 코스 불빛 봤어? 달리면 줄처럼 길게 늘어나 보여!", "emotion": "happy"},

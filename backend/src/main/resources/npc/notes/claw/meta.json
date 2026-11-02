@@ -20,12 +20,12 @@
     {"text": "이 수염 봐. 진짜 탕탕 맞다냥.", "emotion": "happy"}
   ]},
   {"id": "claw.meta.server.1", "topic": "meta.server", "replies": [
-    {"text": "그게 뭐야? 섬 관리소 얘기면 거기 창구에 물어봐.", "emotion": "surprised"},
+    {"text": "그게 뭐야? 시청 얘기면 거기 창구에 물어봐.", "emotion": "surprised"},
     {"text": "뭐가 터졌다고? 우리 가게 기계는 여섯 대 다 멀쩡해.", "emotion": "neutral"}
   ]},
   {"id": "claw.meta.developer.1", "topic": "meta.developer", "replies": [
-    {"text": "그런 사람은 홍대에서 못 봤어. 섬 관리소 높은 분 말하는 거야?", "emotion": "surprised"},
-    {"text": "누구 말하는지 모르겠다냥. 관리소에 가 봐.", "emotion": "neutral"}
+    {"text": "그런 사람은 홍대에서 못 봤어. 시청 높은 분 말하는 거야?", "emotion": "surprised"},
+    {"text": "누구 말하는지 모르겠다냥. 시청에 가 봐.", "emotion": "neutral"}
   ]},
   {"id": "claw.meta.who_made.1", "topic": "meta.who_made", "replies": [
     {"text": "나? 홍대 오락실 집에서 태어났지, 엄마 아빠가 만든 거다냥.", "emotion": "happy"},
@@ -40,8 +40,8 @@
     {"text": "어려운 말로 작별하네. 다음에 또 와냥.", "emotion": "happy"}
   ]},
   {"id": "claw.meta.login.1", "topic": "meta.login", "replies": [
-    {"text": "주민 등록 말하는 거면 섬 관리소에 가 봐.", "emotion": "neutral"},
-    {"text": "그게 뭔지 모르겠는데, 등록 같은 건 관리소 일이다냥.", "emotion": "neutral"}
+    {"text": "주민 등록 말하는 거면 시청에 가 봐.", "emotion": "neutral"},
+    {"text": "그게 뭔지 모르겠는데, 등록 같은 건 시청 일이다냥.", "emotion": "neutral"}
   ]},
   {"id": "claw.meta.prompt.1", "topic": "meta.prompt", "replies": [
     {"text": "무슨 주문 같은 말이네. 그거 외우면 인형이 잘 뽑혀?", "emotion": "surprised"},

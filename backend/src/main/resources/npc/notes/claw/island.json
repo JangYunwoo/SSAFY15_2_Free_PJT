@@ -28,7 +28,7 @@
   ]},
   {"id": "claw.bell.1", "topic": "bell", "replies": [
     {"text": "인형뽑기 가게로 벌지. 반대로 내가 뽑느라 쓰는 냥도 꽤 돼.", "emotion": "neutral"},
-    {"text": "미니 놀이 해서 모아 봐. 큰돈은 섬 관리소 일이고 나는 잘 몰라.", "emotion": "neutral"}
+    {"text": "미니 놀이 해서 모아 봐. 큰돈은 시청 일이고 나는 잘 몰라.", "emotion": "neutral"}
   ]},
   {"id": "claw.lights.1", "topic": "lights", "replies": [
     {"text": "홍대는 밤에 진짜 밝아. 간판 불빛 세는 것도 내 취미다냥.", "emotion": "happy"},

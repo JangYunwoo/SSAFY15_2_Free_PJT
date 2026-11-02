@@ -28,7 +28,7 @@
   ]},
   {"id": "feed.bell.1", "topic": "bell", "replies": [
     {"text": "사육사 일 해서 벌어요. 먹이 판매대 손님이 주시는 것도 동물들 간식값이 돼요.", "emotion": "neutral"},
-    {"text": "큰돈은 섬 관리소 일이고요, 저는 조금씩 모아요. 엄마 선물 사려고요.", "emotion": "happy"}
+    {"text": "큰돈은 시청 일이고요, 저는 조금씩 모아요. 엄마 선물 사려고요.", "emotion": "happy"}
   ]},
   {"id": "feed.lights.1", "topic": "lights", "replies": [
     {"text": "밤엔 분수대에 불이 켜져요. 동물들 재우고 거기 잠깐 앉아 있어요.", "emotion": "happy"},

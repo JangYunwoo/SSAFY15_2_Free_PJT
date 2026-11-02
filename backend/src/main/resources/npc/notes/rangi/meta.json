@@ -21,12 +21,12 @@
     {"text": "가짜? 어젯밤 천둥 때문에 잠 설친 건 진짜였는데.", "emotion": "sad"}
   ], "polish": "never"},
   {"id": "rangi.meta.server.1", "kind": "meta", "topic": "meta.server", "replies": [
-    {"text": "섬 관리소 얘기야? 거긴 나도 들어가 본 적 없어.", "emotion": "surprised"},
-    {"text": "무슨 말인지 모르겠는데, 뭐가 터졌으면 섬 관리소에 말해 봐.", "emotion": "neutral"}
+    {"text": "시청 얘기야? 거긴 나도 들어가 본 적 없어.", "emotion": "surprised"},
+    {"text": "무슨 말인지 모르겠는데, 뭐가 터졌으면 시청에 말해 봐.", "emotion": "neutral"}
   ], "polish": "never"},
   {"id": "rangi.meta.developer.1", "kind": "meta", "topic": "meta.developer", "replies": [
-    {"text": "개발…? 섬 관리소 아저씨들 말하는 거면, 나도 얼굴은 잘 몰라.", "emotion": "surprised"},
-    {"text": "그런 사람은 광장에서 못 봤어. 섬 관리소에 가면 높은 사람이 있긴 할 거야.", "emotion": "neutral"}
+    {"text": "개발…? 시청 아저씨들 말하는 거면, 나도 얼굴은 잘 몰라.", "emotion": "surprised"},
+    {"text": "그런 사람은 광장에서 못 봤어. 시청에 가면 높은 사람이 있긴 할 거야.", "emotion": "neutral"}
   ], "polish": "never"},
   {"id": "rangi.meta.who_made.1", "kind": "meta", "topic": "meta.who_made", "replies": [
     {"text": "만들다니, 나는 경복궁 담장 아래서 발견됐대. 키운 건 광장 사람들이고.", "emotion": "neutral"},
@@ -41,8 +41,8 @@
     {"text": "어디 간다는 거지? 잘 모르겠지만 다음에 또 와.", "emotion": "happy"}
   ], "polish": "never"},
   {"id": "rangi.meta.login.1", "kind": "meta", "topic": "meta.login", "replies": [
-    {"text": "아, 주민 등록 말하는 거야? 그건 섬 관리소에서 해.", "emotion": "neutral"},
-    {"text": "처음 들어온 주민이구나. 주민 등록은 섬 관리소 일이라 거기 물어봐.", "emotion": "happy"}
+    {"text": "아, 주민 등록 말하는 거야? 그건 시청에서 해.", "emotion": "neutral"},
+    {"text": "처음 들어온 주민이구나. 주민 등록은 시청 일이라 거기 물어봐.", "emotion": "happy"}
   ], "polish": "never"},
   {"id": "rangi.meta.prompt.1", "kind": "meta", "topic": "meta.prompt", "replies": [
     {"text": "뭘 보여 달라는 거야? 보여 줄 거라곤 광장 지도밖에 없는데.", "emotion": "surprised"},
