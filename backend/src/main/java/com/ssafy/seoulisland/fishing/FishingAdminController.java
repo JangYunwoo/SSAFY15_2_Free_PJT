@@ -69,6 +69,14 @@ public class FishingAdminController {
         return admin.forceRegister(me.playerId(), playerId, code, body == null ? null : body.reason());
     }
 
+    /** 도감 모두 켜기 — 아무 계정, 보상 없음 (운영자 QA) */
+    @AdminWrite("FISH_COLLECTION_UNLOCK_ALL")
+    @PostMapping("/players/{playerId}/collection/unlock-all")
+    public Map<String, Object> unlockAll(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId, @RequestBody ReasonBody body) {
+        guard.require(me.accountId());
+        return admin.unlockAll(me.playerId(), playerId, body == null ? null : body.reason());
+    }
+
     @AdminWrite("FISH_COLLECTION_RESET")
     @DeleteMapping("/players/{playerId}/collection")
     public Map<String, Object> reset(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId, @RequestParam String reason) {

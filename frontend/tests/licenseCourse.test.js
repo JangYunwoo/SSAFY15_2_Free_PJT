@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSE, COURSE_LEN, ROAD_W, S_W, STOP_SIGN, CROSS, PARKING, YARD, onCourse, courseNearest } from '../src/game/licenseYard.js';
+import { COURSE, COURSE_LEN, ROAD_W, S_W, STOP_SIGN, CROSS, PARKING, YARD, FORK, FORK_W, ISLAND, CROSSWALKS, onCourse, onIsland, courseNearest } from '../src/game/licenseYard.js';
 
 test('tree clearance covers the driving course, entrance and parking without covering the garden', () => {
   for (const [x, z] of COURSE) assert.ok(onCourse(x, z, 0.5), `${x},${z}`);
@@ -35,9 +35,19 @@ test('굽은 곳은 차가 천천히 돌 수 있는 반경보다 큼', () => {
 });
 
 test('코스 · 교차로 · 입구 · 주차 칸은 차도 속도 · 화단은 아님 · 일시정지 선은 평지 코스 위', () => {
-  for (const [x, z] of COURSE.filter((_, i) => i % 10 === 0)) assert.ok(onCourse(x, z), `${x},${z}`);
+  for (const [x, z] of COURSE.filter((_, i) => i % 10 === 0)) assert.ok(onCourse(x, z) || onIsland(x, z), `${x},${z}`);
   assert.ok(onCourse(CROSS.x, CROSS.z) && onCourse(CROSS.entryX - 0.3, CROSS.z), '교차로 · 입구');
   for (const z of PARKING.zs) assert.ok(onCourse((PARKING.x0 + PARKING.x1) / 2, z), `주차 칸 ${z}`);
   assert.ok(!onCourse(40, -104) && !onCourse(38, -118), '가운데 화단');
   assert.ok(courseNearest(STOP_SIGN.x, STOP_SIGN.z).d < 0.05, '일시정지 선은 코스 가운데 선 위');
+});
+
+// Value: protects=1102 fork lanes on both sides of the island are drivable road while the island itself is not; fails_when=the widened fork or island geometry drifts so a lane falls off the course or the island counts as road; why_new=new direction-call event; seam=pure geometry; no_claim=rendering
+test('갈림길: 가운데 섬 양옆 길은 차 폭보다 넉넉한 코스 · 섬 위는 코스 아님 · 횡단보도는 코스 가운데 선 위', () => {
+  const zc = (ISLAND.z0 + ISLAND.z1) / 2, lane = (FORK_W / 2 - ISLAND.hw);
+  assert.ok(lane >= CAR_W * 1.8, `한쪽 길 폭 ${lane}`);
+  for (const side of [-1, 1]) for (const z of [ISLAND.z0, zc, ISLAND.z1]) assert.ok(onCourse(FORK.x + side * (ISLAND.hw + lane / 2), z), `${side} ${z}`);
+  assert.ok(!onCourse(ISLAND.x, zc) && onIsland(ISLAND.x, zc));
+  assert.ok(onCourse(ISLAND.x, zc, 0.5), '나무 비우기(여유 있는 검사)에는 섬도 코스로');
+  for (const c of Object.values(CROSSWALKS)) assert.ok(courseNearest(c.x, c.z).d < 0.05, `${c.x},${c.z}`);
 });

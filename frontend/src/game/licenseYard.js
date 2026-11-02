@@ -3,6 +3,7 @@
 //  - 칸: 도로를 깐 뒤 빈 잔디 → 랜드마크 구역 잔디 (나무·길가 소품이 안 들어옴) · 입구 칸은 큰 도로까지 이어 줌
 //  - 코스(COURSE): 반시계로 한 방향 · 출발 → 일시정지 → 신호 교차로 → 직각주차 → S자 → 가속 → 종료
 //    가운데 선 점(촘촘히) + 구간 자리 · 코스 위는 차도 속도 (licenseYardScene.js 가 map.surfaceAt 을 감쌈)
+//  - 1102 다채로운 시험: 서쪽 직선 갈림길(가운데 섬 · 넓은 길) · 횡단보도 두 곳 (licenseTest.js 무작위 사건)
 //  - 게임 차 0.75 × 1.3칸 · 회전 반경 천천히 약 1.2칸, 보통 속도 약 2칸 → 도로 폭 2.2칸 (S자 1.9) · 모서리 반경 1.5~3칸
 //  - 모양: licenseYardScene.js
 // ============================================================
@@ -53,10 +54,28 @@ function trace(x, z, dx, dz, steps, step = 0.25) {
 // 한 바퀴 (반시계): 남쪽 직선 서쪽 끝에서 동쪽으로 출발해 남서쪽 모서리로 돌아옴
 export const COURSE = Object.freeze(trace(35, -94.5, 1, 0, [
   ['L', 9.5, 0, 'accel'], ['A', 3, 90], ['L', 13.5, 0, 'east'], ['A', 1.5, 90, 'cross'], ['A', 2, -90], ['L', 7.5, 0, 'park'],
-  ['A', 3, 90], ['L', 6, 0, 'north'], ['A', 3, 90], ['S', 14, 1.6, 's'], ['L', 10.5, 0, 'west'], ['A', 3, 90],
+  ['A', 3, 90], ['L', 6, 0, 'north'], ['A', 3, 90], ['S', 14, 1.6, 's'], ['L', 2.5, 0, 'west'], ['L', 5.5, 0, 'fork'], ['L', 2.5, 0, 'west'], ['A', 3, 90],
 ]));
 export const COURSE_LEN = COURSE[COURSE.length - 1][2];
-const widthAt = (tag) => (tag === 's' ? S_W : ROAD_W);
+// 갈림길: 서쪽 직선(남쪽으로 달림) 가운데 · 길이 넓어지고 가운데 섬 (왼쪽 = 동쪽 길 · 오른쪽 = 서쪽 길)
+const forkPts = COURSE.filter((c) => c[3] === 'fork');
+export const FORK_W = 3.7;
+export const FORK = Object.freeze({ x: forkPts[0][0], s0: forkPts[0][2], s1: forkPts.at(-1)[2], z0: forkPts[0][1], z1: forkPts.at(-1)[1], taper: 1 });
+export const ISLAND = Object.freeze({ x: FORK.x, z0: (FORK.z0 + FORK.z1) / 2 - 1.3, z1: (FORK.z0 + FORK.z1) / 2 + 1.3, hw: 0.3 });
+export const onIsland = (x, z) => Math.abs(x - ISLAND.x) <= ISLAND.hw && z >= ISLAND.z0 && z <= ISLAND.z1;
+// 코스 폭: S자는 좁게 · 갈림길은 양 끝 1칸에서 넓어짐
+export function widthAt(tag, s = 0) {
+  if (tag === 's') return S_W;
+  if (tag !== 'fork') return ROAD_W;
+  const k = Math.max(0, Math.min(1, Math.min(s - FORK.s0, FORK.s1 - s) / FORK.taper));
+  return ROAD_W + (FORK_W - ROAD_W) * k;
+}
+export const pointWidth = (i) => widthAt(COURSE[i][3], COURSE[i][2]);
+// 횡단보도 (코스 가운데 선 위 · 진행 방향을 가로지름): 북쪽 직선 · 속도 제한(어린이 보호) 구간
+export const CROSSWALKS = Object.freeze({
+  north: Object.freeze({ x: 38, z: -125, dir: -1 }),  // dir: 차가 달리는 x 방향 (서쪽으로)
+  school: Object.freeze({ x: 38.8, z: -94.5, dir: 1 }), // 동쪽으로
+});
 
 // 코스 가운데 선까지 거리 · 그 자리의 도로 폭 (촘촘한 점이라 점 사이 선분으로 잼)
 export function courseNearest(x, z) {
@@ -64,12 +83,13 @@ export function courseNearest(x, z) {
   for (let i = 1; i < COURSE.length; i++) {
     const [ax, az, as] = COURSE[i - 1], [bx, bz, bs, tag] = COURSE[i], vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz || 1;
     const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / L2)), d = Math.hypot(x - (ax + vx * t), z - (az + vz * t));
-    if (d < best) { best = d; w = widthAt(tag); at = as + (bs - as) * t; }
+    if (d < best) { best = d; w = widthAt(tag, as + (bs - as) * t); at = as + (bs - as) * t; }
   }
   return { d: best, w, s: at };
 }
-// 차가 차도 속도로 달리는 곳: 코스 · 교차로 상자 · 입구 · 주차 칸
+// 차가 차도 속도로 달리는 곳: 코스 · 교차로 상자 · 입구 · 주차 칸 (갈림길 가운데 섬은 빼고)
 export function onCourse(x, z, clearance = 0) {
+  if (clearance === 0 && onIsland(x, z)) return false;
   if (x < YARD.x0 - 1 - clearance || x > CROSS.entryX + 0.5 + clearance || z < YARD.z0 - clearance || z > YARD.z1 + clearance) return false;
   if (Math.abs(z - CROSS.z) <= ROAD_W / 2 + clearance && x >= CROSS.x - ROAD_W / 2 - clearance && x <= CROSS.entryX + clearance) return true;
   if (x >= PARKING.x0 - clearance && x <= PARKING.roadX + clearance && z <= PARKING.zs[0] + PARKING.w / 2 + clearance && z >= PARKING.zs[PARKING.zs.length - 1] - PARKING.w / 2 - clearance) return true;

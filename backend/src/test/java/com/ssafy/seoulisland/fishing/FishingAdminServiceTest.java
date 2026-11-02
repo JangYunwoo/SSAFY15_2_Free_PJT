@@ -3,6 +3,7 @@ package com.ssafy.seoulisland.fishing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -30,6 +31,8 @@ class FishingAdminServiceTest {
     @Autowired FishingRuleStore rules;
     @Autowired FishingFlags flags;
     @Autowired JdbcTemplate db;
+    @Autowired FishCollectionService collection;
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
     @MockitoBean Island island;
 
     private UUID player(String role) {
@@ -102,7 +105,7 @@ class FishingAdminServiceTest {
     }
 
     @Test
-    void force_register_and_reset_only_for_test_admin_accounts() {
+    void force_register_only_for_test_admin_accounts_and_reset_works() {
         UUID me = player("ADMIN");
         UUID user = player("USER");
         assertThatThrownBy(() -> admin.forceRegister(me, user, "MINNOW", "QA 등록"))
@@ -120,5 +123,90 @@ class FishingAdminServiceTest {
         assertThat(db.queryForObject("SELECT count(*) FROM fish_collection WHERE player_id=?", Long.class, tester)).isZero();
         assertThat(db.queryForObject("SELECT count(*) FROM fish_collection_rewards WHERE player_id=?", Long.class, tester)).isZero();
         assertThat(admin.forceRegister(me, tester, "MINNOW", "QA 다시").get("newSpecies")).isEqualTo(true);
+    }
+
+    private long count(String sql, Object... args) {
+        return db.queryForObject(sql, Long.class, args);
+    }
+
+    @Test
+    void unlock_all_works_for_any_account_without_rewards_and_is_idempotent() {
+        UUID me = player("ADMIN");
+        UUID user = player("USER");
+        db.update("UPDATE players SET coin_balance=777 WHERE id=?", user);
+        long visible = rules.current().species().stream().filter(FishingRules.Species::visible).count();
+        // 이미 있는 어종은 건너뛴다
+        db.update("""
+                INSERT INTO fish_collection(player_id,species_code,first_caught_at,first_catch_id,catch_count,best_cm,last_caught_at)
+                VALUES (?,'MINNOW',now(),?,3,9,now())
+                """, user, UUID.randomUUID());
+        assertThatThrownBy(() -> admin.unlockAll(me, user, " "))
+                .isInstanceOf(com.ssafy.seoulisland.global.error.ApiV1Exception.class)
+                .extracting(e -> ((com.ssafy.seoulisland.global.error.ApiV1Exception) e).code())
+                .isEqualTo(com.ssafy.seoulisland.global.error.ErrorCode.INVALID_REQUEST);
+        assertThat(count("SELECT count(*) FROM fish_collection WHERE player_id=?", user)).isEqualTo(1L);
+
+        Map<String, Object> r = admin.unlockAll(me, user, "QA 도감 전체");
+        assertThat(r.get("added")).isEqualTo((int) visible - 1);
+        assertThat(r.get("changed")).isEqualTo(true);
+        assertThat(count("SELECT count(*) FROM fish_collection WHERE player_id=?", user)).isEqualTo(visible);
+        assertThat(db.queryForObject("SELECT catch_count FROM fish_collection WHERE player_id=? AND species_code='MINNOW'", Integer.class, user))
+                .as("existing row untouched").isEqualTo(3);
+        assertThat(db.queryForObject("SELECT best_cm FROM fish_collection WHERE player_id=? AND species_code='GOBY'", Integer.class, user))
+                .isEqualTo(rules.current().byCode("GOBY").minCm());
+        // 보상 없음: 냥 · 원장 · 경험치 · 칭호 그대로, 보상 키는 0냥 · 0경험치 · 칭호 없음 표시뿐
+        assertThat(count("SELECT coin_balance FROM players WHERE id=?", user)).isEqualTo(777L);
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?", user)).isZero();
+        assertThat(count("SELECT count(*) FROM player_game_xp WHERE player_id=?", user)).isZero();
+        assertThat(count("SELECT count(*) FROM player_titles WHERE player_id=?", user)).isZero();
+        assertThat(count("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND (coins>0 OR xp>0 OR title_code IS NOT NULL)", user)).isZero();
+        assertThat(count("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code='dex:1'", user)).isEqualTo(1L);
+        assertThat(count("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code='first:MINNOW'", user))
+                .as("skipped species gets no marker").isZero();
+        assertThat(count("SELECT count(*) FROM admin_actions WHERE admin_player_id=? AND action='FISH_COLLECTION_UNLOCK_ALL'", me)).isEqualTo(1L);
+
+        // 두 번째는 0종, 감사 기록 추가 없음
+        Map<String, Object> again = admin.unlockAll(me, user, "QA 도감 전체");
+        assertThat(again.get("added")).isEqualTo(0);
+        assertThat(again.get("changed")).isEqualTo(false);
+        assertThat(count("SELECT count(*) FROM admin_actions WHERE admin_player_id=? AND action='FISH_COLLECTION_UNLOCK_ALL'", me)).isEqualTo(1L);
+
+        assertThatThrownBy(() -> admin.unlockAll(me, UUID.randomUUID(), "없는 사람"))
+                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "PLAYER_NOT_FOUND");
+    }
+
+    @Test
+    void unlock_all_markers_stop_retroactive_milestone_rewards_on_a_later_real_registration() {
+        UUID me = player("ADMIN");
+        UUID user = player("USER");
+        try {
+            admin.updateSpecies(me, "GOBY", new SpeciesUpdate(null, null, null, null, false, "숨기기"));
+            admin.unlockAll(me, user, "QA 도감 전체");
+            assertThat(count("SELECT count(*) FROM fish_collection WHERE player_id=? AND species_code='GOBY'", user)).isZero();
+        } finally {
+            admin.updateSpecies(me, "GOBY", new SpeciesUpdate(null, null, null, null, true, "되돌림"));
+        }
+        // 다시 공개된 어종을 실제로 낚아 등록하면 그 어종 첫 보상만 받고, 수집 단계 · 칭호는 소급되지 않는다
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rewards = (List<Map<String, Object>>) tx.execute(st ->
+                collection.register(user, UUID.randomUUID(), "GOBY", rules.current().byCode("GOBY").minCm(), "NORMAL", null, null)).get("rewards");
+        assertThat(rewards).isNotEmpty().allSatisfy(x -> assertThat(x.get("kind")).isEqualTo("first"));
+        assertThat(count("SELECT count(*) FROM player_titles WHERE player_id=?", user)).isZero();
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?", user)).isEqualTo(1L);
+    }
+
+    @Test
+    void reset_works_on_a_regular_account_and_clears_unlock_all() {
+        UUID me = player("ADMIN");
+        UUID user = player("USER");
+        admin.unlockAll(me, user, "QA 도감 전체");
+        Map<String, Object> reset = admin.resetCollection(me, user, "QA 초기화");
+        assertThat((Integer) reset.get("entries")).isPositive();
+        assertThat(count("SELECT count(*) FROM fish_collection WHERE player_id=?", user)).isZero();
+        assertThat(count("SELECT count(*) FROM fish_collection_rewards WHERE player_id=?", user)).isZero();
+        assertThat(count("SELECT count(*) FROM admin_actions WHERE admin_player_id=? AND action='FISH_COLLECTION_RESET'", me)).isEqualTo(1L);
+        assertThat(admin.unlockAll(me, user, "다시 켜기").get("changed")).isEqualTo(true);
+        assertThatThrownBy(() -> admin.resetCollection(me, UUID.randomUUID(), "없는 사람"))
+                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "PLAYER_NOT_FOUND");
     }
 }
