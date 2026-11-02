@@ -1,11 +1,11 @@
 [
   {"id": "claw.go_back.1", "topic": "go_back", "replies": [
-    {"text": "그럼 가게로 갈게. 집게가 날 기다린다냥.", "emotion": "neutral"},
-    {"text": "알았어, 돌아갈게. 재밌는 일 생기면 불러.", "emotion": "happy"}
+    {"text": "그래요, 가게로 돌아갈게요. 챙겨 줘서 고마워요.", "emotion": "happy"},
+    {"text": "알겠어요. 하던 거 마저 하죠.", "emotion": "neutral"}
   ]},
   {"id": "claw.resting.1", "topic": "resting", "replies": [
-    {"text": "오늘은 머리가 너무 돌아서 좀 쉬어야겠어. 다음에 같이 가자냥.", "emotion": "sad"},
-    {"text": "지금은 가게를 못 비워. 다음에 재밌는 데로 가자.", "emotion": "neutral"},
-    {"text": "오늘은 집게 고치느라 힘이 빠졌어. 다음에 꼭 가자.", "emotion": "neutral"}
+    {"text": "가고 싶은데 오늘은 쉬는 날로 정했어요. 다음에 가죠.", "emotion": "neutral"},
+    {"text": "지금은 공책 정리를 끝내야 해서요. 다음엔 내가 먼저 부를게요.", "emotion": "neutral"},
+    {"text": "흠, 오늘은 기운을 아껴 둬야 해요. 미안해요.", "emotion": "sad"}
   ]}
 ]
