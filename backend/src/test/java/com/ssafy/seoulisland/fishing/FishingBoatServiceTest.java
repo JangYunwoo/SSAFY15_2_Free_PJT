@@ -121,9 +121,26 @@ class FishingBoatServiceTest {
         aboard(me, 2.5, null);
         assertThatThrownBy(() -> cast(me, "sea")).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_BOAT_MOVING");
         aboard(me, 0, null);
-        assertThatThrownBy(() -> cast(me, "han")).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_ACCESS_DENIED");
+        // 신고 "배타고 나가서도 낚시 안되네": 바다 출항권으로 한강에서 던지면 어디로 가야 하는지 알려 준다
+        assertThatThrownBy(() -> cast(me, "han")).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_ACCESS_DENIED")
+                .hasMessageContaining("낚싯배 출항권은 바다에서 낚시해요").hasMessageContaining("강동 선착장 동쪽 바다");
         flags.set(FishingFlags.BOAT_FISHING, false, null);
         assertThatThrownBy(() -> cast(me, "sea")).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_BOAT_OFF");
+    }
+
+    @Test
+    void a_han_river_ticket_fishes_the_han_and_is_told_to_go_back_on_the_sea() {
+        PlayerPrincipal me = player(500, 0);
+        boats.start(me, "t-" + UUID.randomUUID(), new StartRequest("SMALL_BOAT", "HAN_RIVER"));
+        aboard(me, 0, null);
+        assertThatThrownBy(() -> cast(me, "sea")).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_ACCESS_DENIED")
+                .hasMessageContaining("소형 보트 출항권은 한강에서만");
+        assertThat(db.queryForObject("SELECT bait_left FROM fishing_boat_trips WHERE player_id=?", Integer.class, me.playerId()))
+                .isEqualTo(FishingBoatService.BAIT_PER_TRIP);
+        UUID id = cast(me, "han");
+        var row = db.queryForMap("SELECT zone_code,access FROM sea_fish_catches WHERE id=?", id);
+        assertThat(row.get("zone_code")).isEqualTo("HAN_RIVER");
+        assertThat(row.get("access")).isEqualTo("COASTAL_BOAT");
     }
 
     @Test

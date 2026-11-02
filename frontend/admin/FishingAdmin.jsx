@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
 import { FishPicture, Fish3D } from '../src/components/PhoneFishDex.jsx';
 import FishModelReview from './FishModelReview.jsx';
-import { ACCESSES, GRADES, fishingAdminApi, mixSum, mixValid } from './fishingAdmin.js';
+import { ACCESSES, GRADES, dexRows, fishingAdminApi, mixSum, mixValid } from './fishingAdmin.js';
+import { ACCESS_LABEL, SIZE_LABEL, rate } from '../src/fishdex/fishDexView.js';
 
 // 낚시 · 도감 관리 (7번 작업 9장): 기능 플래그 · 등급 확률(합 100 검사) · 어종 수정/비공개 · 2D·3D 나란히 보기 ·
 // 계정 도감: 강제 등록(관리자 역할 계정만 · 보상 지급) · 모두 켜기(아무 계정 · 보상 없음) · 초기화(아무 계정). 모두 사유 필수 · 감사 로그. 3D 승인 · 반려도 이 탭 아래 (FishModelReview).
@@ -19,6 +20,12 @@ export default function FishingAdmin() {
   const [preview, setPreview] = useState(null);
   const [tester, setTester] = useState({ playerId: '', code: 'MINNOW' });
   const [find, setFind] = useState({ q: '', list: null });
+  const [dex, setDex] = useState(null); // 계정 도감 보기 (읽기 전용): { playerId, view?, error? }
+  const viewDex = (playerId) => {
+    if (!playerId) return;
+    setDex({ playerId });
+    api.viewCollection(playerId).then((view) => setDex({ playerId, view })).catch((err) => setDex({ playerId, error: why(err) }));
+  };
   const search = (e) => {
     e.preventDefault();
     if (!find.q.trim()) return;
@@ -113,11 +120,13 @@ export default function FishingAdmin() {
       {find.list && (find.list.length === 0 ? <p className="muted">찾은 플레이어가 없어요</p> : (
         <ul className="plain">{find.list.map((p) => (
           <li key={p.id}><label><input type="radio" name="fish-dex-player" checked={tester.playerId === p.id}
-            onChange={() => setTester((t) => ({ ...t, playerId: p.id }))} /> {p.nickname} <small className="muted">{p.role} · {p.id}</small></label></li>
+            onChange={() => setTester((t) => ({ ...t, playerId: p.id }))} /> {p.nickname} <small className="muted">{p.role} · {p.id}</small></label>
+            {' '}<button type="button" className="ghost" onClick={() => viewDex(p.id)}>도감 보기</button></li>
         ))}</ul>
       ))}
       <div className="row">
         <input placeholder="플레이어 id (UUID)" value={tester.playerId} onChange={(e) => setTester((t) => ({ ...t, playerId: e.target.value.trim() }))} />
+        <button type="button" className="ghost" disabled={!tester.playerId} onClick={() => viewDex(tester.playerId)}>도감 보기</button>
         <button type="button" disabled={!tester.playerId}
           onClick={() => run(() => api.unlockAll(tester.playerId, reason), (r) => (r.added ? `도감 모두 켜기 · ${r.added}종 추가 (보상 없음)` : '이미 모든 공개 어종이 켜져 있어요'))}>도감 모두 켜기</button>
         <button type="button" className="danger" disabled={!tester.playerId}
@@ -130,7 +139,48 @@ export default function FishingAdmin() {
         <button type="button" disabled={!tester.playerId}
           onClick={() => run(() => api.forceRegister(tester.playerId, tester.code, reason), (r) => (r.newSpecies ? '강제 등록 · 보상 지급' : '이미 등록된 어종'))}>강제 등록 (관리자 역할 계정만 · 보상 지급)</button>
       </div>
+      {dex && <AccountDex dex={dex} onRefresh={() => viewDex(dex.playerId)} onClose={() => setDex(null)} />}
       <FishModelReview />
     </section>
+  );
+}
+
+/** 계정 도감 보기 — 읽기 전용 (모두 켜기 · 초기화 뒤 [새로고침] 으로 다시 확인) */
+function AccountDex({ dex, onRefresh, onClose }) {
+  const { view, error } = dex;
+  const head = (
+    <h3>계정 도감 — {view?.player?.nickname || dex.playerId}{' '}
+      <button type="button" className="ghost" onClick={onRefresh}>새로고침</button>{' '}
+      <button type="button" className="ghost" onClick={onClose}>닫기</button></h3>
+  );
+  if (error) return <div className="fish-admin-dex">{head}<p className="error">{error}</p></div>;
+  if (!view) return <div className="fish-admin-dex">{head}<p className="muted">불러오는 중…</p></div>;
+  const total = rate(view.obtained, view.total);
+  return (
+    <div className="fish-admin-dex">
+      {head}
+      <p><b>{total.obtained} / {total.total}종 ({total.pct}%)</b>{' · '}
+        {Object.entries(view.zones || {}).map(([code, z]) => `${z.name} ${z.obtained}/${z.total}`).join(' · ')}</p>
+      <ul className="plain">
+        {(view.milestones || []).map((m) => (
+          <li key={m.count}>{m.reached ? '✅' : '⬜'} {m.count}종{m.title ? ` · 「${m.title}」` : ''}{m.coins ? ` · ${m.coins}냥` : ''}</li>
+        ))}
+      </ul>
+      <div className="scroll-x"><table className="player-table">
+        <thead><tr><th>순위</th><th>2D</th><th>이름</th><th>등급</th><th>획득</th><th>마리</th><th>최고 크기</th><th>첫 획득</th></tr></thead>
+        <tbody>{dexRows(view).map((r) => (
+          <tr key={r.code} className={r.obtained ? '' : 'muted'}>
+            <td>{r.rank}</td>
+            <td><span style={{ display: 'inline-block', width: 56 }}><FishPicture species={r.species} /></span></td>
+            <td>{r.name} <small className="muted">{r.code}</small></td>
+            <td>{r.grade}</td>
+            <td>{r.obtained ? '✅' : '—'}</td>
+            <td>{r.obtained ? r.count : ''}</td>
+            <td>{r.bestCm != null ? `${r.bestCm}cm${r.bestSizeClass ? ` (${SIZE_LABEL[r.bestSizeClass] || r.bestSizeClass})` : ''}` : ''}</td>
+            <td>{r.firstCaughtAt ? `${new Date(r.firstCaughtAt).toLocaleString('ko-KR')}${r.species.firstAccess ? ` · ${ACCESS_LABEL[r.species.firstAccess] || r.species.firstAccess}` : ''}` : ''}</td>
+          </tr>
+        ))}</tbody>
+      </table></div>
+    </div>
   );
 }
