@@ -371,10 +371,13 @@ class MainStorySixPhasePostgresTest {
                 """, run, playerId);
         reward("QUEST_REWARD", run, null, 100);
         assertThat(story.get(playerId).currentStep()).isEqualTo("MEET_YUNA");
+        // 강남역을 지나가기만 하면(장소 발견) 유나 단계는 그대로 — 유나와 이야기해야 통과 (1102)
         jdbc.update("""
                 INSERT INTO player_place_discoveries(player_id,place_code,discovery_source)
                 VALUES (?,'gangnamstn','VISIT') ON CONFLICT DO NOTHING
                 """, playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("MEET_YUNA");
+        progression.metYuna(playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
 
         // 카메라가 없는 게임은 MEDIAPIPE 로 적혀 있어도 인정하지 않는다

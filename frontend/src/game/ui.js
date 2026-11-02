@@ -135,11 +135,24 @@ export function dismissMailPopup(key) {
 //  메인 미션 단계 · 주민 부탁도 같은 카드: heading('미션 완료!') · kicker('MAIN MISSION') · next(다음 미션) · note(냥 없을 때 한 줄)
 export const QUEST_DONE_MS = 3200;
 let questDoneT = 0, questDoneId = 0;
-export function questCompleted({ code = null, title, coins = 0, icon = '⭐', heading = '퀘스트 완료!', kicker = 'QUEST CLEAR', next = null, note = null }) {
-  ui.set({ questDone: { id: ++questDoneId, code, title, coins, icon, heading, kicker, next, note } });
+//  미니게임 중(mode 'mini') · 결과 창이 떠 있을 때 끝난 미션은 카드가 안 보이는 채로 사라지므로 미뤄 두었다가
+//  섬(world · interior)으로 돌아오고 결과 창을 닫으면 그때 띄운다 (1102: 댄스 챌린지 뒤 다음 미션으로 넘어가 있는데 팝업이 없었음)
+let questDoneHeld = null;
+export const questDoneVisible = (s = state) => (s.mode === 'world' || s.mode === 'interior') && !s.result;
+function showQuestDone(card) {
+  ui.set({ questDone: { id: ++questDoneId, ...card } });
   clearTimeout(questDoneT);
   questDoneT = setTimeout(() => ui.set({ questDone: null }), QUEST_DONE_MS);
 }
+export function questCompleted({ code = null, title, coins = 0, icon = '⭐', heading = '퀘스트 완료!', kicker = 'QUEST CLEAR', next = null, note = null }) {
+  const card = { code, title, coins, icon, heading, kicker, next, note };
+  if (questDoneVisible()) showQuestDone(card); else questDoneHeld = card; // 여러 개가 밀리면 마지막 것 (카드 칸이 하나)
+}
+ui.subscribe(() => {
+  if (!questDoneHeld || !questDoneVisible()) return;
+  const card = questDoneHeld; questDoneHeld = null;
+  setTimeout(() => showQuestDone(card), 350); // 화면 전환(페이드)이 끝난 뒤
+});
 
 let toastT = 0, toastId = 0;
 export function toast(msg, ms = 2600) {
