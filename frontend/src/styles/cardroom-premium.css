@@ -74,6 +74,7 @@
 .cardroom-panel .poker-actions > .cardroom-chip-amount { margin-right: auto; }
 .cardroom-panel :is(.poker-help-drawer, .blackjack-help-drawer) { background: #171a1b; border: 1px solid #b99760; box-shadow: 0 15px 70px #000b; }
 @media (max-height: 850px) and (min-width: 651px) {
+  .poker-panel .cardroom-arena { min-height: 470px; grid-template-rows: minmax(350px, 1fr) auto; }
   .cardroom-panel .cardroom-showcase { min-height: 175px; }
   .cardroom-panel .cardroom-showcase .oa-card-deal { width: 75px; height: 112px; }
   .cardroom-panel .cardroom-chip-amount > img { width: 26px; height: 24px; }
