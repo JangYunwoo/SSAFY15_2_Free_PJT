@@ -95,7 +95,8 @@ test('reunion store adopts the next story step and Kimssafy uses {nick} in chapt
   assert.deepEqual(sent, [{ nickname: '쭈니', memoryChoice: 'SECRET_BASE' }]);
   assert.equal(story.get().currentStep, 'TOUR_GWANGHWAMUN');
   assert.match(story.presentation().speech, /^쭈니! 우선 나랑 경복궁을 시계방향으로 한 바퀴/);
-  assert.deepEqual(story.mission().checklist.slice(0, 2).map(({ label, done }) => [label, done]), [['김싸피 만나기', false], ['김싸피와 옛날 이야기', false]]);
+  // 지금 단계(경복궁 한 바퀴) 앞 칸은 완료 기록이 없어도 끝난 것으로 보인다 (끝낸 칸이 진행 중으로 남지 않게)
+  assert.deepEqual(story.mission().checklist.slice(0, 3).map(({ label, done, active }) => [label, done, active]), [['김싸피 만나기', true, false], ['김싸피와 옛날 이야기', true, false], ['경복궁 한 바퀴', false, true]]);
 
   await store.remove('nickname');
   assert.match(story.presentation().speech, /^민수! 우선 나랑/); // 호칭을 지우면 캐릭터 이름

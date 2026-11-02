@@ -59,11 +59,12 @@ const COPY = {
 // 4/4 농사 세부 순서 (서버 snapshot.farmingStep: FUND → LAND → SEEDS → PLANT → HARVEST[물 주기 완료])
 //  [코드, 체크리스트 번호, 체크리스트 문구, 김싸피 대사, 길 안내 종류(engine.guideMainStoryJob), 버튼 문구]
 const FARMING_STEPS = [
-  ['FUND', '✉', '우편함에서 지원금 520냥 받기', COPY.TRY_FARMING, 'farm_fund', '우편함 열기'],
-  ['LAND', 1, '부동산에서 농장 땅 사기', '4/4 농사 · 지원금 잘 받았지? ① 성북구 「동글스울 부동산」 너구리나 농장섬 농장 상점 주인에게 농장 빌딩 텃밭(500냥)을 분양받자. 그다음 ② 씨앗을 사고 ③ 심고 물을 주면 오늘 농사는 끝이야.', 'farm_land', '부동산으로 길 안내'],
-  ['SEEDS', 2, '농장에서 씨앗 사기', '4/4 농사 · 텃밭이 생겼어! ② 수상택시로 농장섬에 가서 농장 상점 주인에게 상추 씨앗을 사자. 이제 ③ 심고 물만 주면 돼.', 'farm_seeds', '농장 상점으로 길 안내'],
-  ['PLANT', 3, '심고 물 주기', '4/4 농사 · 씨앗을 샀구나. ③ 농장 빌딩 엘리베이터로 내 텃밭 층에 올라가 씨앗을 심고 물을 주자. 보리가 내일 같이 거두자고 했어.', 'farm_plant', '농장 빌딩으로 길 안내'],
-  ['HARVEST', '✓', '심고 물 주기 완료', '4/4 농사 · 물까지 잘 줬어! 오늘은 여기까지. 다 자라면 다음 장에서 보리와 같이 수확하자.', 'farm_harvest', '농장 빌딩으로 길 안내'],
+  ['FUND', 1, '우편함에서 지원금 520냥 받기', COPY.TRY_FARMING, 'farm_fund', '우편함 열기'],
+  ['LAND', 2, '부동산에서 농장 땅 사기', '4/4 농사 · 지원금 잘 받았지? ② 성북구 「동글스울 부동산」 너구리나 농장섬 농장 상점 주인에게 농장 빌딩 텃밭(500냥)을 분양받자. 그다음 ③ 씨앗을 사고 ④ 심고 물을 주면 오늘 농사는 끝이야.', 'farm_land', '부동산으로 길 안내'],
+  ['SEEDS', 3, '농장에서 씨앗 사기', '4/4 농사 · 텃밭이 생겼어! ③ 수상택시로 농장섬에 가서 농장 상점 주인에게 상추 씨앗을 사자. 이제 ④ 심고 물만 주면 돼.', 'farm_seeds', '농장 상점으로 길 안내'],
+  ['PLANT', 4, '심고 물 주기', '4/4 농사 · 씨앗을 샀구나. ④ 농장 빌딩 엘리베이터로 내 텃밭 층에 올라가 씨앗을 심고 물을 주자. 보리가 내일 같이 거두자고 했어.', 'farm_plant', '농장 빌딩으로 길 안내'],
+  // 물까지 준 뒤(체크리스트 칸 없음: ①~④ 모두 완료로 보인다)
+  ['HARVEST', null, '심고 물 주기 완료', '4/4 농사 · 물까지 잘 줬어! 오늘은 여기까지. 다 자라면 다음 장에서 보리와 같이 수확하자.', 'farm_harvest', '농장 빌딩으로 길 안내'],
 ];
 /** 지금 농사 세부 단계 (TRY_FARMING 이고 서버가 farmingStep 을 줄 때만) → { code, index, line, kind, label } */
 export function farmingGuide(snapshot) {
@@ -73,11 +74,23 @@ export function farmingGuide(snapshot) {
   const [code, , , line, kind, label] = FARMING_STEPS[index];
   return { code, index, line, kind, label };
 }
-/** 농사 체크리스트: 지원금 받기 + ①~④ (지금 단계 앞은 완료) */
+/** 농사 체크리스트: ① 지원금 ② 땅 ③ 씨앗 ④ 심고 물 주기 (지금 단계 앞은 완료 · 물까지 주면 넷 다 완료) */
 export function farmingChecklist(snapshot) {
   const guide = farmingGuide(snapshot);
   if (!guide) return [];
-  return FARMING_STEPS.map(([code, number, label], i) => ({ code: `FARM_${code}`, number, label, done: i < guide.index, active: i === guide.index }));
+  return FARMING_STEPS.filter(([, number]) => number != null)
+    .map(([code, number, label], i) => ({ code: `FARM_${code}`, number, label, done: i < guide.index, active: i === guide.index }));
+}
+
+/** 끝낸 칸 번호를 묶은 칩 문구: [1,2,3,5] → "1~3, 5" (끝낸 칸이 없으면 '') */
+export function doneRangeText(items = []) {
+  const numbers = items.filter((item) => item.done && Number.isFinite(item.number)).map((item) => item.number).sort((a, b) => a - b);
+  const groups = [];
+  for (const n of numbers) {
+    const last = groups.at(-1);
+    if (last && n === last[1] + 1) last[1] = n; else groups.push([n, n]);
+  }
+  return groups.map(([a, b]) => (a === b ? `${a}` : `${a}~${b}`)).join(', ');
 }
 
 const STEP_META = {
@@ -141,8 +154,8 @@ export function stepProgressView(snapshot) {
   return { label: p.step === 'SAVE_FOR_FIRST_CAR' ? '첫 레이스 뒤 순수입' : '1막 순수입', current: n(p.current), target: n(p.target), ratio, note };
 }
 
-/** 2번작업 5단계에서 2막에 끼운 단계 (그 전에 지나간 계정은 완료 기록이 없다) */
-const LATER_STEPS = new Set(['SAVE_FOR_FIRST_CAR', 'SETTLE_UPKEEP']);
+/** 서버 지금 단계 코드 → 체크리스트 칸 코드 (두 발 레이스: 단계는 WALKING_CHALLENGE, 완료 기록은 결승점 COMPLETE_WALKING_CHALLENGE) */
+const TASK_OF_STEP = { WALKING_CHALLENGE: 'COMPLETE_WALKING_CHALLENGE' };
 
 const LIVELIHOODS = [
   ['TRY_DELIVERY', '배달'],
@@ -347,13 +360,14 @@ export class MainStory {
     // 메인 스토리를 끝냈으면 6장 체크는 모두 완료 (운영 도구 · 검토 모드로 끝낸 계정은 '비밀 작업실 해금' 기록이 없다 · #19)
     const finished = s?.status === 'COMPLETED';
     const done = (code) => finished || completed.has(code) || (code === 'REUNION_TALK' && completed.has('MEET_KIMSSAFY') && !BEFORE_REUNION.has(step));
-    // 나중에 끼운 단계(첫 차 저축 · 유지비)는 지금 단계가 그 뒤면 끝난 것으로 본다: 이미 지나 온 예전 계정이 되돌아간 것처럼 보이지 않게
+    // 지금 단계보다 앞 칸은 완료 기록이 없어도 끝난 것으로 본다: 나중에 끼운 단계(유지비 · 두 발 레이스)나 운영 도구로
+    // 건너뛴 계정이 끝난 칸을 '진행 중'으로 보지 않게. 진행 중 칸은 지금 단계 하나뿐 (못 찾을 때만 첫 미완료 칸)
     const tasks = CHAPTER_TASKS[s?.currentChapter] || [];
-    const at = tasks.findIndex(([code]) => code === step);
-    const passed = (code, index) => done(code) || (LATER_STEPS.has(code) && at >= 0 && index < at);
+    const at = tasks.findIndex(([code]) => code === (TASK_OF_STEP[step] || step));
+    const passed = (code, index) => done(code) || (at >= 0 && index < at);
     const checklist = tasks.map(([code, label], index, all) => ({
       code, label, number: index + 1, done: passed(code, index),
-      active: !passed(code, index) && all.slice(0, index).every(([previous], i) => passed(previous, i)),
+      active: !passed(code, index) && (at >= 0 ? index === at : all.slice(0, index).every(([previous], i) => passed(previous, i))),
     }));
     return {
       eyebrow: s?.status === 'COMPLETED' ? '메인 스토리 완료' : `${s?.currentChapter || 1}단계${phase?.title ? ` · ${phase.title}` : ''}`,
@@ -366,7 +380,7 @@ export class MainStory {
         code, label, number: index + 1, done: completed.has(code), active: s.currentStep === code,
       })) : [],
       checklist,
-      walking: step === 'WALKING_CHALLENGE' ? walkingChallengeChecklist(s?.completedSteps) : [],
+      walking: step === 'WALKING_CHALLENGE' && !completed.has('COMPLETE_WALKING_CHALLENGE') ? walkingChallengeChecklist(s?.completedSteps) : [],
       farming: farmingChecklist(s),
       sideMission: s?.sideMissions?.find((item) => item.status !== 'COMPLETED') || s?.sideMissions?.[0] || null,
     };

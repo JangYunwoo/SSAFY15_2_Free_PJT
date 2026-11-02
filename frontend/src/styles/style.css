@@ -645,6 +645,9 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .main-story-jobs li span { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.1); font-weight: 800; }
 .main-story-jobs li.active { color: var(--ink); outline: 2px solid #e4964a; background: #fff1d8; }
 .main-story-jobs li.done { color: var(--greenDk); }
+.main-story-jobs li.done:not(.summary) { opacity: .6; }
+.main-story-jobs li.done:not(.summary) span { background: rgba(63,155,84,.18); }
+.main-story-checklist-title { margin: 0 0 4px; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .02em; }
 .main-story-walking { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .main-story-walking li { justify-content: flex-start; min-width: 0; padding-inline: 7px; }
 .main-story-walking li.active::after { content: '다음'; margin-left: auto; padding: 2px 6px; border-radius: 999px; background: #d77b23; color: #fff; font-size: 10px; font-weight: 800; }
