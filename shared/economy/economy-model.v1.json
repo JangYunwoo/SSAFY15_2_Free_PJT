@@ -52,7 +52,7 @@
     { "key": "MARKET", "incomeSource": "MARKET", "designHourly": 400, "designHourlyCost": 0, "why": "플레이어 간 이동 (생성 아님). 수수료 5% 만 소각" },
     { "key": "PROPERTY", "incomeSource": "PROPERTY", "designHourly": 0, "designHourlyCost": 0, "why": "부동산 보유 수입 0 (V20261026012038, 11번)" },
     { "key": "CASINO", "incomeSource": "CASINO", "designHourly": 0, "designHourlyCost": 0, "why": "countsAsIncome=false · 기대값 < 0 (6장)" },
-    { "key": "LOTTERY", "incomeSource": null, "why": "오락 (기대값 약 0.41)" },
+    { "key": "LOTTERY", "incomeSource": null, "why": "오락. 한 장 500냥 · 1등 4,000냥(은행 부담) · 2·3등 판매금 40%. 한 회차 N장이 팔리면 표 한 장 기대값 ≈ 0.4 + 8/N 배 → 14장부터 1 미만" },
     { "key": "RACE_CUP_SEASON_DRAIN", "incomeSource": null, "why": "10장 #3: 리그 단계 · 시즌 · 레이스 컵 · 게임 시즌 · 점검 보상은 SEASON_REWARD (GAME_REWARD 하루 한도 밖, 28일 합계 caps.SEASON_REWARD 상한). 이벤트성 · 일회성이라 30일 시뮬 수입에는 아직 넣지 않는다 (상한 8,000 = 일반 사용자 3~4일치)" }
   ],
 

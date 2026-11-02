@@ -88,7 +88,7 @@ export const SHOP_INFO = {
     title: '동글스울 은행', floor: '#ece3d0', wall: '#fffaf0', accent: '#3b4a6b', panel: 'bank',
     front: { door: '#3b4a6b', trim: '#efe6d2', glass: '#e6f6ff' },
     keeper: { name: '창구 직원 금비', tag: '#3B4A6B', look: npcLook({ shirt: '#3b4a6b', pants: '#3b3b44', hair: '#2b1d14', skin: '#ffdcbf', hairStyle: 'bob' }) },
-    lines: ['어서 오세요, 동글스울 은행이에요.\n오늘은 어떤 일로 오셨어요?', '로또는 1~20 중 번호 4개를 고르면 돼요. 한 장에 100냥이에요.\n매일 오후 5시에 추첨해요. 산 사람이 있으면 1등이 꼭 나와요!\n당첨금은 여기 창구에서 받아 가세요.'],
+    lines: ['어서 오세요, 동글스울 은행이에요.\n오늘은 어떤 일로 오셨어요?', '로또는 1~20 중 번호 4개를 고르면 돼요. 한 장에 500냥이에요.\n매일 오후 5시에 추첨해요. 산 사람이 있으면 1등이 꼭 나와요!\n당첨금은 여기 창구에서 받아 가세요.'],
   },
   casino: { title: '크림슨 카지노', panel: null },
   home: { title: '내 집', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3', panel: null, front: FRONTS.home },
