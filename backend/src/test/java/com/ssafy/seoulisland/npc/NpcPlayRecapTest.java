@@ -74,7 +74,7 @@ class NpcPlayRecapTest {
     void finishFallsBackToNote() {
         FakeMemory memory = new FakeMemory();
         FakeLlm llm = new FakeLlm(m -> {
-            throw new NpcLlmException("꺼짐");
+            throw new NpcLlmException("꺼짐", null);
         });
         PlayerPrincipal me = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "지수");
         NpcChatService s = NpcChatServiceTest.service(new FakeLlm(m -> reply("happy", "none", "", "좋아!")), true, 1000, new FakeStage(), memory);
