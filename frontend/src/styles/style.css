@@ -2250,6 +2250,15 @@ body:has(#garage) #phoneBtn { display: none; }
 #hud > .panel, #hud #dialog, #hud #prompt { max-width: calc(var(--hud-width) - 40px); }
 #hud > .panel { max-height: calc(var(--hud-height) - 40px); overflow-y: auto; }
 #hud .navigation-hud { top: 82px; max-width: calc(var(--hud-width) - 40px); }
+/* 좁은 화면: 위(top:82px)와 아래(bottom) 고정이 함께 걸리면 패널이 세로로 늘어남 → top 을 풀고 작게 */
+@media (max-width: 1000px) {
+  #hud .navigation-hud { top: auto; bottom: 140px; width: min(420px, calc(100vw - 32px)); gap: 10px; padding: 8px 12px; border-width: 2px; border-radius: 16px; }
+  #hud .navigation-hud .navigation-arrow { width: 36px; height: 36px; font-size: 22px; }
+  #hud .navigation-hud > div { gap: 2px; }
+  #hud .navigation-hud b { font-size: 15px; }
+  #hud .navigation-hud div span { font-size: 12px; line-height: 1.3; }
+  #hud .navigation-hud .btn { padding: 5px 8px; font-size: 11px; }
+}
 #hud #residents { max-width: calc(var(--hud-width) - 40px); }
 #hud #chatBox { max-width: calc(var(--hud-width) - 40px); }
 .exit-confirm { --hud-scale: 1.5; --hud-width: calc(100vw / var(--hud-scale)); --hud-height: calc(100dvh / var(--hud-scale)); zoom: var(--hud-scale); width: min(440px, calc(var(--hud-width) - 32px)); max-height: calc(var(--hud-height) - 32px); overflow-y: auto; border: 2px solid var(--chip); color: var(--fg); text-align: center; pointer-events: auto; }
@@ -2651,7 +2660,7 @@ body:has(#garage) #phoneBtn { display: none; }
 .construction-entry>button:focus-visible{outline:3px solid #527b4c;outline-offset:3px}
 .construction-entry span{font-size:14px}
 
-/* 콘텐츠 여권 (메인 스토리 3막) */
+/* 콘텐츠 스탬프 (메인 스토리 3막) */
 .content-passport-wrap { margin-top: 6px; display: grid; gap: 8px; }
 .content-passport-toggle { justify-self: start; }
 .content-passport { display: grid; gap: 8px; padding: 12px; border: 2px solid #3f6fd8; border-radius: 14px; background: #eef3ff; color: #1f2c4d; }

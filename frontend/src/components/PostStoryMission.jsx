@@ -1,13 +1,13 @@
 import { MasteryList } from './FinalePanel.jsx';
 
 // 6장을 끝낸 뒤의 메인 미션 (표시만): 서버 막 코드 ACT3 → ACT4 → ACT5 → FINALE 를 6장 다음 '7막 · 서울의 부자가 되다' 의 세 단계로 보여 준다.
-// 콘텐츠 여권 · 나만의 사업은 7막 최종 조건 7개 중 두 칸이라 같은 막 안의 앞 단계로 둔다. 판정과 막 이동은 서버(FinaleService · BusinessService)가 한다.
+// 콘텐츠 스탬프 · 나만의 사업은 7막 최종 조건 7개 중 두 칸이라 같은 막 안의 앞 단계로 둔다. 판정과 막 이동은 서버(FinaleService · BusinessService)가 한다.
 export const POST_STORY_ACT = '7막';
 export const POST_STORY_TITLE = '서울의 부자가 되다';
 
 const STAGES = {
-  ACT3: { stage: 1, name: '콘텐츠 여권', title: '콘텐츠 여권 채우기', condition: 'PASSPORT', unit: '칸',
-    objective: '아직 안 해 본 서울섬 콘텐츠를 체험해 여권 필수 칸을 모두 채우면 나만의 사업이 열려요.' },
+  ACT3: { stage: 1, name: '콘텐츠 스탬프', title: '콘텐츠 스탬프 채우기', condition: 'PASSPORT', unit: '칸',
+    objective: '아직 안 해 본 서울섬 콘텐츠를 체험해 스탬프 필수 칸을 모두 채우면 나만의 사업이 열려요.' },
   ACT4: { stage: 2, name: '나만의 사업', title: '나만의 사업 흑자 내기', condition: 'BUSINESS', unit: '회',
     objective: '한 업종으로 주간 정산 3번 중 2번 흑자를 내면 마지막 최종 조건 단계로 넘어가요.' },
   ACT5: { stage: 3, name: '최종 조건', title: POST_STORY_TITLE, condition: null, unit: '개' },
@@ -20,7 +20,7 @@ export const CONDITION_ACTIONS = {
   RACING_MASTERY: { guide: 'game:racing', label: '레이싱 센터로 길 안내' },
   GAME_MASTERY: { guide: 'minigame', label: '미니게임 찾기' },
   BATTLE_ROYALE: { guide: 'game:battleroyale', label: '배틀로얄로 길 안내' },
-  PASSPORT: { panel: 'passport', label: '콘텐츠 여권 열기' },
+  PASSPORT: { panel: 'passport', label: '콘텐츠 스탬프 열기' },
   BUSINESS: { panel: 'business', label: '사업 보기' },
 };
 

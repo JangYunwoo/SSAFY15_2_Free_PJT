@@ -26,7 +26,7 @@ const initial = {
   subway: null,             // { here, stops }
   travel: null,             // { kind: 'subway'|'cab', title, sub }
   mapBig: false,
-  passportOpen: 0,          // 콘텐츠 여권: 연 시각(0 = 닫힘) · 메뉴에서 다시 누르면 접힌 카드도 다시 펼침
+  passportOpen: 0,          // 콘텐츠 스탬프: 연 시각(0 = 닫힘) · 메뉴에서 다시 누르면 접힌 카드도 다시 펼침
   storyMapTutorial: null,   // 1장 레미 찾기: { placeId, ready } · 목적지와 길 안내 버튼 외 조작 잠금
   storyQuests: [],          // 받은 이야기 퀘스트 전체의 간단한 진행 정보
   questDone: null,          // 퀘스트 완료 연출 { id, code, title, coins, icon } (QuestComplete.jsx · QuestTracker 의 ✓ 줄)

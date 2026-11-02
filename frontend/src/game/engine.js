@@ -3720,7 +3720,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     mini.storyMission = mainStory.minigameMission(it.game);
     transition(() => setMode('mini'));
   }
-  // 콘텐츠 여권: 해금됐지만 아직 안 한 칸을 지도에 (passportMarks.js) · 6장을 끝낸 뒤(여권이 열린 뒤)만 불러온다
+  // 콘텐츠 스탬프: 해금됐지만 아직 안 한 칸을 지도에 (passportMarks.js) · 6장을 끝낸 뒤(여권이 열린 뒤)만 불러온다
   const passportMap = { data: null, marks: [], loadedAt: -Infinity, markedAt: -Infinity, loading: false };
   function refreshPassportMap(force = false) {
     const now = performance.now();
@@ -3760,7 +3760,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (kind === 'minigame') {
       target = storyMinigameEntry(world.interactables); // 강남역 무대 유나의 K-팝 포즈 챌린지
     } else if (kind?.startsWith('game:')) {
-      // 콘텐츠 여권 다음 목표: 그 게임 입구 (입구가 지도에만 있으면 아래에서 지도를 연다)
+      // 콘텐츠 스탬프 다음 목표: 그 게임 입구 (입구가 지도에만 있으면 아래에서 지도를 연다)
       target = world.interactables.find((it) => it.kind === 'minigame' && it.game === kind.slice(5));
     } else if (kind === 'duckboat') {
       target = world.interactables.find((it) => it.kind === 'minigame' && it.game === 'duckboat');
@@ -4215,7 +4215,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.beginPath(); mctx.moveTo(x, y - r); mctx.lineTo(x + r, y); mctx.lineTo(x, y + r); mctx.lineTo(x - r, y); mctx.closePath(); mctx.fill(); mctx.stroke();
       if (showNames) label(g.label, x, y - r - 4 * labelUnit, '#22744a', { priority: 3 });
     }
-    // 콘텐츠 여권 남은 칸 (파란 책 표시 · 큰 지도에선 이름)
+    // 콘텐츠 스탬프 남은 칸 (파란 책 표시 · 큰 지도에선 이름)
     for (const g of currentPassportMarks()) {
       const x = sx(g.x), y = sy(g.z), r = (big ? 7 : 5) * dpr;
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
