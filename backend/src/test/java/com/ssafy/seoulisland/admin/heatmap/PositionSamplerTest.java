@@ -104,7 +104,8 @@ class PositionSamplerTest {
     void 관리자_칸_묶음() {
         AdminFixtures fx = new AdminFixtures(new ApiClient(port), jdbc);
         Timestamp now = Timestamp.from(Instant.now());
-        jdbc.update("INSERT INTO position_samples (at, x, z) VALUES (?, 10.2, 4.9), (?, 11.9, 5.5), (?, -3.0, 0.5)", now, now, now);
+        // 다른 테스트의 접속자를 10초마다 기록하는 예약 작업이 같이 돌아도 겹치지 않게, 아무도 갈 수 없는 먼 좌표를 쓴다
+        jdbc.update("INSERT INTO position_samples (at, x, z) VALUES (?, 9010.2, 9004.9), (?, 9011.9, 9005.5), (?, -9003.0, 9000.5)", now, now, now);
 
         assertThat(fx.call(fx.member(), "GET", "/api/v1/admin/heatmap", null).status()).isEqualTo(403);
         assertThat(fx.call(fx.admin(), "GET", "/api/v1/admin/heatmap?days=0", null).status()).isEqualTo(400);
@@ -112,11 +113,11 @@ class PositionSamplerTest {
 
         ApiClient.Res res = fx.call(fx.admin(), "GET", "/api/v1/admin/heatmap?days=7", null);
         assertThat(res.status()).isEqualTo(200);
-        assertThat(res.body().get("samples")).isEqualTo(3);
+        assertThat(((Number) res.body().get("samples")).intValue()).isGreaterThanOrEqualTo(3);
         assertThat(res.body().get("cell")).isEqualTo(2);
         @SuppressWarnings("unchecked")
         List<List<Integer>> cells = (List<List<Integer>>) res.body().get("cells");
-        assertThat(cells).containsExactlyInAnyOrder(List.of(5, 2, 2), List.of(-2, 0, 1));
+        assertThat(cells).contains(List.of(4505, 4502, 2), List.of(-4502, 4500, 1));
     }
 
     @Test
@@ -125,10 +126,15 @@ class PositionSamplerTest {
         Timestamp old = Timestamp.from(Instant.now().minus(Duration.ofDays(31)));
         Timestamp week = Timestamp.from(Instant.now().minus(Duration.ofDays(8)));
         Timestamp now = Timestamp.from(Instant.now());
-        jdbc.update("INSERT INTO position_samples (at, x, z) VALUES (?, 1, 1), (?, 2, 2), (?, 3, 3)", old, week, now);
+        // 먼 좌표 세 칸 (31일 전 · 8일 전 · 지금): 다른 테스트가 남긴 표본과 섞이지 않게
+        jdbc.update("INSERT INTO position_samples (at, x, z) VALUES (?, 8001, 8001), (?, 8011, 8011), (?, 8021, 8021)", old, week, now);
 
-        assertThat(sampler.heatmap(7).get("samples")).isEqualTo(1L);
-        assertThat(sampler.purgeNow()).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM position_samples", Long.class)).isEqualTo(2);
+        @SuppressWarnings("unchecked")
+        List<int[]> cells = (List<int[]>) sampler.heatmap(7).get("cells");
+        assertThat(cells).anySatisfy(c -> assertThat(c).containsExactly(4010, 4010, 1));
+        assertThat(cells).noneSatisfy(c -> assertThat(c[0]).isIn(4000, 4005));
+        assertThat(sampler.purgeNow()).isGreaterThanOrEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT x FROM position_samples WHERE x >= 8000 ORDER BY x", Float.class))
+                .containsExactly(8011f, 8021f);
     }
 }
