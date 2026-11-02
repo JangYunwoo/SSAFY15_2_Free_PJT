@@ -131,6 +131,7 @@ import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { STARTER as STARTER_MODEL } from './vehicleModels.js';
 import { CUSTOM_ITEMS } from '../data/customization.js';
 import { prefs } from './prefs.js';
+import { riderShown } from './riderVisibility.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
 import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
 import { saveJob } from '../api/generationApi.js';
@@ -3043,7 +3044,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         const [px, pz] = passengerSeat(c, ride.seat || 1, others.list.get(ride.driver)?.car?.drawn ? 1 : 3), floorY = world.levelY ? world.levelY(c.x, c.z, player.position.y - SEAT_Y) : world.groundY(c.x, c.z);
         player.position.set(px, floorY + SEAT_Y, pz);
       }
-      player.visible = true;
+      player.visible = riderShown(); // 폰 설정 · 속도계에서 숨길 수 있음 (riderVisibility.js)
     } else if (car.driving) {
       const busy = !access.manual;
       if (carNav.current?.automatic && access.manual && stick) { carNav.current.automatic = false; toast('직접 운전으로 바꿨어요. 길 안내는 계속돼요'); } // 폰: 조이스틱을 잡으면 직접 운전
@@ -3052,7 +3053,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const c = fly ? car.flyTo(dt, t, carNav.current.place) : car.update(dt, t, drive ?? (busy ? new Set() : stickKeys(keys, stick)));
       if (c.done) { const name = carNav.current.place.name; stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); }
       yaw = c.heading;
-      player.visible = true; // 1인칭으로 걷다 탔으면 다시 보이게
+      player.visible = riderShown(); // 1인칭으로 걷다 탔으면 다시 보이게 · 사람 숨기기면 차만 (riderVisibility.js)
       player.position.set(c.x, c.y, c.z);
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
       if (!drag.on && Math.abs(c.speed) > 0.5) { let d = c.heading + Math.PI - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * 2.2)); }
@@ -3810,7 +3811,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (big && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'OPEN_MAP') {
       focusStoryRemiOnMap(false);
       void mainStory.mapOpened().then((snapshot) => {
-        if (ui.get().mapBig && snapshot?.currentStep === 'TALK_TO_LOCAL') focusStoryRemiOnMap();
+        // 지도 열기 완료 → 다음 단계(걸어서 홍대 등)로 넘어가면 길 안내 버튼을 연다. 아직 OPEN_MAP 이면 잠금을 푼다 (버튼이 멈추지 않게)
+        if (!ui.get().mapBig) return;
+        if (snapshot?.currentStep && snapshot.currentStep !== 'OPEN_MAP') focusStoryRemiOnMap();
+        else ui.set({ storyMapTutorial: null });
       }).catch(() => { ui.set({ storyMapTutorial: null }); toast('지도 진행 상태를 저장하지 못했어요. 다시 열어 주세요.'); });
     } else if (big && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
       focusStoryRemiOnMap();
