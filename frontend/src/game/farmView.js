@@ -2,6 +2,13 @@
 //  칸 상태는 서버(GET /me/farms)가 정하고, 여기서는 표시만 정한다. 남은 시간은 서버 시각 차이를 보정해 센다.
 import { CROP, CROPS, FERTILIZER } from '../data/catalog.js';
 
+// 칸(slot) → 폰 표의 [줄, 열]: 농장 빌딩 텃밭을 지금 보는 쪽(facing 'N' | 'E' | 'S' | 'W')에서 본 모양 그대로
+//  빌딩 배치(farmTowerLayout.lotCell)는 0번 줄이 남쪽 · 한 줄 안 서 → 동. 폰 위쪽 = 보는 쪽(먼 쪽) · 왼쪽 = 보는 쪽 기준 왼손
+export function plotCell(slot, facing = 'N') {
+  const r = Math.floor(slot / 4), c = slot % 4;
+  return facing === 'S' ? [r, 3 - c] : facing === 'E' ? [3 - c, 3 - r] : facing === 'W' ? [c, r] : [3 - r, c];
+}
+
 // 아이템 코드 → { name, icon, sellPrice, cropCode, role } (씨앗 · 작물 · 희귀 작물 · 비료)
 export const FARM_ITEMS = Object.fromEntries([
   ...CROPS.flatMap((c) => [
