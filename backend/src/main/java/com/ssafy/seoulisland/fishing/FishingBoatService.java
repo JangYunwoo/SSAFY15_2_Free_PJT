@@ -31,7 +31,7 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
  * 금지 구역(선착장 · 항로 — 좌표는 강다영 협의) · 미니게임(레이싱) 중 불가 · 동승자는 운전자 출항권으로 각자 결과 · 쿨다운 ·
  * 연결이 끊기면 진행 중인 판 무효 + 미끼 1개 되돌림(한 번만).
  *
- * <p>구역 좌표가 아직 없어(강다영 협의) 바다 구역은 출항할 때 고른 목적지로 정한다. 한강 물 위면 한강 구역.
+ * <p>구역 좌표가 아직 없어(강다영 협의) 구역은 출항할 때 고른 목적지로 정한다. 찌가 떨어진 물(한강 · 바다)은 그 목적지와 맞아야 한다.
  */
 @Service
 public class FishingBoatService implements IslandListener {
@@ -219,13 +219,26 @@ public class FishingBoatService implements IslandListener {
         }
         if (pose.speed() > zones.maxMooringSpeed()) throw new ApiProblem(409, "FISH_BOAT_MOVING", "배를 멈춘 뒤 낚시해 주세요.");
         if (trip.baitLeft() <= 0) throw new ApiProblem(409, "FISH_BAIT_EMPTY", "미끼를 다 썼어요.");
-        String zoneCode = "han".equalsIgnoreCase(water) ? "HAN_RIVER" : trip.zone();
         Boat boat = boat(trip.boatType()).orElseThrow();
+        // 찌가 떨어진 물이 출항권과 맞아야 한다: 한강 출항권(소형 보트)은 한강, 바다 출항권은 바다 (화면 boatFishing.js 와 같은 안내)
+        boolean han = "han".equalsIgnoreCase(water), hanTrip = HAN_ZONE.equals(trip.zone());
+        if (han != hanTrip) throw new ApiProblem(403, "FISH_ACCESS_DENIED", wrongWaterMessage(boat, hanTrip));
+        String zoneCode = trip.zone();
         FishingZones.Zone zone = zones.byCode(zoneCode).orElseThrow();
         if (!boat.zones().contains(zoneCode) || !zone.allows(trip.access()))
             throw new ApiProblem(403, "FISH_ACCESS_DENIED", "이 배로는 여기서 낚시할 수 없어요.");
         db.sql("UPDATE fishing_boat_trips SET bait_left=bait_left-1 WHERE id=? AND bait_left > 0").param(trip.id()).update();
         return new FishingMarketService.Spot(zone, trip.access(), trip.id());
+    }
+
+    static final String HAN_ZONE = "HAN_RIVER";
+    /** 바다가 있는 곳 (화면 boatFishing.js BOAT_SEA_HINT 와 같게) */
+    static final String SEA_HINT = "강서 선착장 서쪽 한강 하구나 강동 선착장 동쪽 바다로 나가 주세요.";
+
+    /** 출항권과 다른 물에서 던졌을 때: 어디로 가야 하는지 알려 준다 */
+    static String wrongWaterMessage(Boat boat, boolean hanTrip) {
+        return hanTrip ? boat.label() + " 출항권은 한강에서만 낚시할 수 있어요. 한강으로 돌아가 주세요."
+                : boat.label() + " 출항권은 바다에서 낚시해요. " + SEA_HINT;
     }
 
     /** 배낚시 판을 낚아 올릴 때: 아직 배 위인지 (내렸으면 무효 + 미끼 되돌림). */

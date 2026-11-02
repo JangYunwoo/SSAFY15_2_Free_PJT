@@ -49,6 +49,26 @@ test('the first car is bought by drawing and paying in the garage, never handed 
   assert.doesNotMatch(engineSource, /mainStory\.receiveFirstVehicle\(\)|첫 중고차를 받았어요/);
 });
 
+test('paid car wallet updates refresh the first-car mission without polling or crossing account owners', async () => {
+  let refreshed = 0; const balances = [];
+  const save = { member: true, authenticated: true, playerId: 'buyer', setCoins: (balance) => balances.push(balance) };
+  const story = { snapshot: { currentStep: 'RECEIVE_FIRST_VEHICLE' }, refresh: async () => { refreshed++; throw new Error('offline'); } };
+  // Run the actual engine callbacks, without constructing a WebGL world.
+  const callbacks = ['coinsChanged', 'marketWallet'].map((name) => engineSource.match(new RegExp(`    ${name}\\([^]*?\\n    \\},`))[0]).join('\n');
+  const engine = new Function('save', 'mainStory', `return {${callbacks}}`)(save, story);
+  engine.coinsChanged(800); engine.marketWallet(700, 'buyer');
+  assert.equal(refreshed, 2); assert.deepEqual(balances, [800, 700]);
+  engine.marketWallet(600, 'other'); engine.coinsChanged(undefined);
+  assert.equal(refreshed, 2); assert.deepEqual(balances, [800, 700]);
+  save.authenticated = false; engine.coinsChanged(500); engine.marketWallet(400, 'buyer');
+  assert.equal(refreshed, 2);
+  save.authenticated = true; story.snapshot.currentStep = 'COMPLETE_FIRST_RACE';
+  engine.coinsChanged(300); engine.marketWallet(200, 'buyer');
+  assert.equal(refreshed, 2); assert.deepEqual(balances, [800, 700, 500, 300, 200]);
+  // Refresh failure must not turn a successful purchase into an unhandled rejection.
+  await new Promise((resolve) => setImmediate(resolve));
+});
+
 test('the license test lends a yellow practice car and returns it afterwards', () => {
   assert.match(engineSource, /LICENSE_RENTAL_COLOR = '#ffd21f'/);
   assert.match(engineSource, /useLicenseRentalCar\(\);\s*\n\s*if \(car\.driving\)/);
