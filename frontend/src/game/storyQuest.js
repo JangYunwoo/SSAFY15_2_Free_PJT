@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { npcLook } from './character.js';
 import { Villager } from './npcs.js';
 import { toonMat } from './toon.js';
-import { ui, toast } from './ui.js';
+import { ui, toast, questCompleted } from './ui.js';
 import { sfx } from './sfx.js';
 import { authApi } from '../api/authApi.js';
 import { expireSession } from '../api/v1.js';
@@ -260,7 +260,8 @@ export class StoryQuests {
   claim(run, quest) {
     return this.action(`claim:${run.questRunId}`, (key) => questApi.claim(run.questRunId, key), (r) => {
       this.runs = this.runs.map((x) => (x.questRunId === run.questRunId ? { ...x, status: 'CLAIMED' } : x));
-      this.onCoins?.(r.coinBalance); sfx.gold(); toast(`퀘스트 완료! ${quest.title} +${r.grantedCoins}냥`);
+      this.onCoins?.(r.coinBalance); sfx.gold();
+      questCompleted({ code: quest.code, title: quest.title, coins: r.grantedCoins, icon: '🧭' });
     });
   }
 

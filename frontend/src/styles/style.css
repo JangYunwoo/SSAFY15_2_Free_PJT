@@ -2828,3 +2828,38 @@ body:has(#garage) #phoneBtn { display: none; }
 @media (max-width: 420px) { .fish-boat-list li { grid-template-columns: 1fr 1fr; } .fish-boat-name { grid-column: 1 / -1; } }
 .fishdex-3d-wrap { display: flex; flex-direction: column; gap: 2px; }
 .fishdex-3d-wrap small { color: var(--sub); font-size: 11px; }
+
+/* 🎉 퀘스트 완료 카드 (QuestComplete.jsx) · 냥 날아가기 · 냥 칸 통통 · 받은 퀘스트 ✓ 줄 · 보상 대기 반짝임 */
+.quest-complete { position: fixed; left: 0; right: 0; top: 16vh; z-index: 90; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
+.quest-complete-card { position: relative; min-width: min(300px, calc(100vw - 32px)); max-width: min(420px, calc(100vw - 32px)); padding: 26px 28px 20px; border: 4px solid #f0b83f; border-radius: 26px; background: #fff8e9; color: #302746; text-align: center; box-shadow: 0 18px 50px rgba(48, 39, 70, .32); animation: quest-complete-life 3.2s cubic-bezier(.2, .9, .3, 1.2) forwards; }
+.quest-complete-icon { position: absolute; left: 50%; top: -30px; width: 56px; height: 56px; margin-left: -28px; display: grid; place-items: center; border-radius: 50%; background: #ffd96a; box-shadow: 0 0 0 4px #fff8e9, 0 6px 16px rgba(240, 184, 63, .55); font-size: 28px; }
+.quest-complete-kicker { display: inline-block; margin-top: 10px; padding: 3px 10px; border-radius: 999px; background: #302746; color: #fff; font-size: 11px; font-weight: 900; letter-spacing: .14em; }
+.quest-complete-card h2 { margin: 8px 0 2px; font-size: clamp(26px, 5vw, 34px); color: #e07a1f; text-shadow: 0 2px 0 #ffe3a3; }
+.quest-complete-title { margin: 0; font-size: 15px; font-weight: 700; color: #5b5170; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quest-complete-reward { display: inline-flex; align-items: center; gap: 6px; margin: 12px 0 0; padding: 6px 16px; border-radius: 999px; background: #fff0c4; color: #a86412; font-size: 20px; font-weight: 900; }
+.quest-complete-reward .coin { width: 20px; height: 20px; }
+.quest-complete-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.quest-complete-burst i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 3px; background: #f7c544; transform: rotate(var(--a)) translateY(0) scale(0); animation: quest-burst .9s ease-out .12s forwards; }
+.quest-complete-burst i:nth-child(3n) { background: #7ccf8a; } .quest-complete-burst i:nth-child(3n+1) { background: #ff8fa3; border-radius: 50%; }
+@keyframes quest-complete-life { 0% { opacity: 0; transform: translateY(-14px) scale(.6); } 12% { opacity: 1; transform: translateY(0) scale(1.06); } 20% { transform: scale(1); } 86% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-10px) scale(.96); } }
+@keyframes quest-burst { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(.4); } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-190px) scale(1); } }
+.quest-coin-fly { position: fixed; z-index: 91; width: 0; height: 0; pointer-events: none; }
+.quest-coin-fly .coin { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; opacity: 0; animation-name: quest-coin-fly; animation-timing-function: cubic-bezier(.5, 0, .7, .4); animation-fill-mode: forwards; }
+@keyframes quest-coin-fly { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 18% { opacity: 1; transform: translate(var(--sx), var(--sy)) scale(1.15); } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(.7); } }
+#bell.coin-bump { animation: coin-bump .5s ease-out; }
+#bell.coin-bump .coin { box-shadow: inset 0 0 0 2px #D9A23B, 0 0 0 4px rgba(247, 197, 68, .45); }
+@keyframes coin-bump { 0% { transform: scale(1); } 35% { transform: scale(1.18); } 65% { transform: scale(.96); } 100% { transform: scale(1); } }
+.quest-tracker-done { overflow: hidden; animation: quest-done-row 3.2s ease forwards; }
+.quest-tracker-item.done { background: #e6f6e8; box-shadow: inset 0 0 0 1px var(--green); }
+.quest-tracker-item.done strong { color: var(--green); }
+.quest-check { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 5px; border-radius: 50%; background: var(--green); color: #fff; font-size: 11px; font-style: normal; vertical-align: -2px; animation: quest-check-pop .45s cubic-bezier(.2, .9, .3, 1.4); }
+@keyframes quest-check-pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+@keyframes quest-done-row { 0%, 82% { max-height: 90px; opacity: 1; } 100% { max-height: 0; opacity: 0; } }
+.quest-tracker-item.just-ready { animation: quest-ready-pulse .8s ease-in-out 3; }
+@keyframes quest-ready-pulse { 0%, 100% { box-shadow: inset 0 0 0 1px var(--green); } 50% { box-shadow: inset 0 0 0 2px var(--green), 0 0 0 4px rgba(76, 175, 80, .3); background: #eefaef; } }
+@media (prefers-reduced-motion: reduce) {
+  .quest-complete-card { animation: quest-complete-fade 3.2s linear forwards; }
+  .quest-complete-burst, .quest-coin-fly { display: none; }
+  #bell.coin-bump, .quest-tracker-item.just-ready, .quest-check { animation: none; }
+}
+@keyframes quest-complete-fade { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
