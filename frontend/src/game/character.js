@@ -20,7 +20,7 @@ import { GARMENT_PAINTERS, paintBeret } from './garmentPaint.js';
 //   hair · fur                 — 머리·털 색 (미용실)
 //   top · bottom · hat · acc   — 옷 (shared/items.json 의 id, 기본: tee · pants · none)
 //   onepiece · knit · outer · neckAcc · faceAcc · backAcc — 회원 꾸미기 옷 · 소품 (shared/customization.json · 겹쳐 입기: outfitOf)
-//   eyes · mouth · brows · cheek — 얼굴 (옷장에서 무료, 기본: 콩알 눈)
+//   eyes · mouth · brows · cheek — 얼굴 (옷장 무료는 콩알 눈 · 작은 입 · 발그레 · 눈썹, 나머지 모양은 성형외과 아이템)
 //   browItem · eyeItem · noseItem · mouthItem · cheekItem — 성형외과에서 산 눈썹 · 눈 · 코 · 입 · 볼 (shared/customization.json, 장착하면 brows · eyes · nose · mouth · cheek 를 덮음)
 //   hairStyle                  — 머리 모양 (미용실, 사람만)
 //   print                      — 직접 그린 윗옷 표면 (거래소 디자인 버전 id). 반팔 티 몸통·소매에 그림을 입힘
