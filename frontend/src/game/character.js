@@ -20,7 +20,7 @@ import { GARMENT_PAINTERS, paintBeret } from './garmentPaint.js';
 //   hair · fur                 — 머리·털 색 (미용실)
 //   top · bottom · hat · acc   — 옷 (shared/items.json 의 id, 기본: tee · pants · none)
 //   onepiece · knit · outer · neckAcc · faceAcc · backAcc — 회원 꾸미기 옷 · 소품 (shared/customization.json · 겹쳐 입기: outfitOf)
-//   eyes · mouth · brows · cheek — 얼굴 (옷장에서 무료, 기본: 콩알 눈)
+//   eyes · mouth · brows · cheek — 얼굴 (옷장 무료는 콩알 눈 · 작은 입 · 발그레 · 눈썹, 나머지 모양은 성형외과 아이템)
 //   browItem · eyeItem · noseItem · mouthItem · cheekItem — 성형외과에서 산 눈썹 · 눈 · 코 · 입 · 볼 (shared/customization.json, 장착하면 brows · eyes · nose · mouth · cheek 를 덮음)
 //   hairStyle                  — 머리 모양 (미용실, 사람만)
 //   print                      — 직접 그린 윗옷 표면 (거래소 디자인 버전 id). 반팔 티 몸통·소매에 그림을 입힘
@@ -152,7 +152,7 @@ const OVER_K = 1.08, KNIT_K = 1.13;
 const topHem = (it) => it?.len ?? -0.12;
 // 목까지 지퍼를 잠근 아우터 (숏패딩 · 크롭 집업 · 싸피 후드): 목 소품은 그 속에 가려져 그리지 않음 (깃 사이로 비치지 않게)
 const CLOSED_NECK = new Set(['puffer', 'zipcrop', 'ssafyhood', 'raincoat']);
-const COVER_HATS = new Set(['bandana', 'earflapknit', 'knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood']);
+const COVER_HATS = new Set(['fishhood', 'bandana', 'earflapknit', 'knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood']);
 
 // ---------- 공용 지오메트리 ----------
 const GC = {};
@@ -452,6 +452,7 @@ export const HAT_FIT = {
   straw: { cut: 0.26 * 11.3, r: (y) => (y > 0.57 * 11.3 ? 0 : 0.41 * 11.3 - 0.05 * 11.3 * Math.max(0, (y - 0.27 * 11.3) / (0.3 * 11.3))), cz: 0 }, // 챙 위는 모자 몸통 안
   catbeanie: FUR_BEANIE, stripecat: FUR_BEANIE, bunnybeanie: FUR_BEANIE, bearbeanie: FUR_BEANIE, knitbeanie: FUR_BEANIE, earflapknit: FUR_BEANIE,
   bearhood: { cut: -6.0, r: (y) => hoodR(y), cz: -0.3 }, // 껍질 안쪽 (HOOD.c · 얼굴 앞은 열려 있어 앞머리는 그대로)
+  fishhood: { cut: -6.0, r: (y) => fishInnerR(y), cz: -0.2 }, // 물고기 탈: 큰 달걀형 껍질 안쪽 (얼굴 구멍으로 앞머리만 보임)
   boater: { cut: 0.26 * 11.3, r: (y) => (y > 0.53 * 11.3 ? 0 : 0.4 * 11.3), cz: 0 }, // 곧은 원통 몸통 · 평평한 윗면 아래
   // 두건: 아랫선 (둘레 각도마다) 위는 몸통 속 · 그 아래 이마 쪽 (정면 ±0.7 ~ 1.3) 은 머리 속으로 (앞머리를 숨김) · 옆 · 뒤는 그대로 두건 아래로
   bandana: { cut: -0.9, r: (y, a = 0) => (y >= BANDANA.edge(a) + 0.15 ? bandanaR(y) - 0.08 : 3.5 + 4 * sstep(0.7, 1.3, Math.abs(a))), cz: -0.2 }, // 정면 → 옆으로 갈수록 덜 넣음
@@ -555,6 +556,64 @@ function hoodGeo(k = 1, nu = 72, nv = 26) {
 }
 // 얼굴 둘레 도톰한 말린 테 (얼굴 구멍 둘레만 · 양 끝은 턱 아래에서 껍질 속으로)
 const hoodRimGeo = () => (GC.hoodRim ||= new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 41 }, (_, i) => { const t = mix(-HOOD.rim, HOOD.rim, i / 40); return hoodPoint(t, HOOD_EDGE(t) + 0.03, 0.99); })), 120, 0.55, 10, false));
+// 파랑 물고기 탈 (모자 묶음 기준 칸): 머리보다 훨씬 큰 달걀형 껍질 (가운데 c · 반지름 r) · 앞 아래쪽에 큰 둥근 얼굴 구멍 (물고기 입 · 앞에서 본 타원 hole) · 아래는 목에서 열림 (y0)
+//  uv: 가로 = 둘레 (가운데 = 정면 · 양 끝 = 뒤) · 세로 = 높이 (y0 → 꼭대기) → 그림 PNG 한 장
+export const FISH = { c: [0, 0.9, -0.2], r: [6.6, 8.1, 6.4], hole: { cy: -1.6, rx: 4.6, ry: 4.4 }, y0: -6.2 };
+const fishTop = () => FISH.c[1] + FISH.r[1];
+// 껍질 겉면 점: 둘레 각도 phi (0 = 정면) · 높이 y · 배율 k
+function fishPoint(phi, y, k = 1, out = new THREE.Vector3()) {
+  const [cx, cy, cz] = FISH.c, [rx, ry, rz] = FISH.r, f = Math.sqrt(Math.max(0, 1 - ((y - cy) / ry) ** 2));
+  return out.set(cx + rx * k * f * Math.sin(phi), y, cz + rz * k * f * Math.cos(phi));
+}
+// 앞에서 본 얼굴 구멍 둘레 a (0 = 오른쪽 · π/2 = 위) → 껍질 겉면 점 (앞쪽)
+function fishHolePoint(a, grow = 0, out = new THREE.Vector3()) {
+  const { cy, rx, ry } = FISH.hole, x = (rx + grow) * Math.cos(a), y = cy + (ry + grow) * Math.sin(a), [, ccy, cz] = FISH.c, [frx, fry, frz] = FISH.r;
+  const z = cz + frz * Math.sqrt(Math.max(0.0025, 1 - (x / frx) ** 2 - ((y - ccy) / fry) ** 2));
+  return out.set(x, y, z);
+}
+const inFishHole = (x, y, z) => z > 0 && (x / FISH.hole.rx) ** 2 + ((y - FISH.hole.cy) / FISH.hole.ry) ** 2 < 1;
+// 머리카락 누르기: 그 높이 껍질 안쪽 반지름 (앞뒤 반지름 기준 · 틈)
+function fishInnerR(y) { const f = Math.sqrt(Math.max(0, 1 - ((y - FISH.c[1]) / FISH.r[1]) ** 2)); return Math.max(1.2, FISH.r[2] * f - 0.35); }
+function fishShellGeo(k = 1) {
+  return (GC[`fishShell${k}`] ||= (() => {
+    const nu = 96, nv = 64, top = fishTop(), pos = [], uv = [], idx = [], q = new THREE.Vector3();
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const phi = -Math.PI + (i / nu) * TAU, t = j / nv, y = FISH.y0 + (top - FISH.y0) * (1 - (1 - t) ** 1.15);
+      fishPoint(phi, Math.min(y, top - 1e-3), k, q); pos.push(q.x, q.y, q.z); uv.push(i / nu, (q.y - FISH.y0) / (top - FISH.y0));
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const a = j * (nu + 1) + i, b = a + nu + 1, m = [a, a + 1, b, b + 1].reduce((s, n) => [s[0] + pos[n * 3] / 4, s[1] + pos[n * 3 + 1] / 4, s[2] + pos[n * 3 + 2] / 4], [0, 0, 0]);
+      if (inFishHole(m[0] / k, m[1], m[2])) continue; // 얼굴 구멍 (가장자리는 입술 테가 덮음)
+      idx.push(a, a + 1, b, a + 1, b + 1, b); // 겉면이 바깥을 봄
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  })());
+}
+// 입술: 얼굴 구멍 둘레 테 (한 바퀴) · 위쪽 두툼한 윗입술 띠 (눈 아래를 가로지름)
+const fishRimGeo = () => (GC.fishRim ||= new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 64 }, (_, i) => fishHolePoint((i / 64) * TAU, 0.05)), true), 160, 0.42, 10, true));
+const fishUpperLipGeo = () => (GC.fishUpperLip ||= new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 25 }, (_, i) => fishHolePoint(mix(0.18, Math.PI - 0.18, i / 24), 0.6).add(new THREE.Vector3(0, 0, 0.08)))), 80, 0.62, 12, false));
+// 물고기 지느러미 (얇게 뽑은 판 · 모자 묶음 기준 칸): dorsal = 꼭대기 등지느러미 (판 가로 + = 앞 · 끝이 뒤로 휨) · pectoral = 귀 자리 부채꼴 (가장자리 물결)
+//  …Rays = 같은 판 양면에 얹는 음영 살 (조금 작고 가는 줄)
+function fishFinGeo(kind) {
+  return (GC[`fishFin_${kind}`] ||= (() => {
+    const s = new THREE.Shape(), rays = kind.endsWith('Rays'), base = kind.replace('Rays', '');
+    if (rays) {
+      const g = [];
+      const lines = base === 'dorsal' ? [[[0.4, 0.15], [-1.0, 2.0]], [[-0.4, 0.15], [-1.5, 1.7]], [[-1.1, 0.15], [-1.9, 1.2]]] : [-0.5, 0, 0.5].map((a) => [[0.3 * Math.cos(a), 0.3 * Math.sin(a)], [2.1 * Math.cos(a), 2.1 * Math.sin(a)]]);
+      for (const [[x0, y0], [x1, y1]] of lines) {
+        const l = Math.hypot(x1 - x0, y1 - y0), b = new THREE.BoxGeometry(l, 0.08, 0.36);
+        b.rotateZ(Math.atan2(y1 - y0, x1 - x0)); b.translate((x0 + x1) / 2, (y0 + y1) / 2, 0); g.push(b);
+      }
+      return mergeGeometries(g);
+    }
+    if (base === 'dorsal') { s.moveTo(1.3, 0); s.quadraticCurveTo(0.6, 1.6, -1.3, 2.7); s.quadraticCurveTo(-1.6, 1.4, -2.3, 0.6); s.lineTo(-2.1, 0); s.closePath(); }
+    else { s.moveTo(0, -0.25); for (let i = 0; i <= 40; i++) { const a = mix(-0.95, 0.95, i / 40), r = 2.55 + 0.1 * Math.cos(a * 9); s.lineTo(r * Math.cos(a), r * Math.sin(a)); } s.lineTo(0, 0.25); s.closePath(); }
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 2, curveSegments: 12 });
+    g.translate(0, 0, -0.15);
+    return g;
+  })());
+}
 // 테디베어 그림 PNG 칸 (세로 v 범위 · 아래 0 → 위 1): 조각마다 아래 끝 → 위 끝을 그 칸에 펼침 (painters.js teddy 와 같은 값)
 export const TEDDY_UV = { limb: [0, 0.12], ear: [0.12, 0.22], muzzle: [0.22, 0.32], body: [0.32, 0.55], head: [0.55, 1] };
 // 크리스탈 펜던트 (목걸이 묶음 · 고리 아래): 위가 짧고 아래로 길쭉한 6면 물방울 · 회전체 uv (둘레 0 = 정면 → 가운데로 밀어 그림 가운데 = 정면 · 세로 = 아래 끝 0 → 위 끝 1)
@@ -1843,6 +1902,11 @@ const HAIR = {
     line: hairLine({ front: 0.47, side: 0.66, back: 0.68, sideAt: BOWL_SIDE, backAt: [2.0, 2.6], tip: 0.022, k: 7, ph: 0, round: true, tipS: 0.05 }),
     off: hairOff({ top: 1.35, edgeF: 0.4, edgeS: 0.55, sideAt: BOWL_SIDE, pow: 2, bulge: 0.45, curl: 0.3, ridge: 0.04, k: 12 }),
   },
+  // 땋은 양갈래: 눈썹을 살짝 덮는 가는 시스루 일자 앞머리 · 봉긋한 정수리 · 귀를 덮고 뒷머리는 귀 뒤 묶은 자리까지 (버블 양갈래와 같은 자리)
+  braidtwin: {
+    line: hairLine({ front: 0.48, side: 0.62, back: 0.76, backAt: [1.72, 2.05], tip: 0.035, k: 12, ph: 0 }),
+    off: hairOff({ top: 1.45, edgeF: 0.22, edgeS: 0.45, ridge: 0.05, k: 12 }),
+  },
   // 롱 스트레이트: 긴 머리처럼 옆으로 넘긴 앞머리 · 뒷머리가 어깨 한참 아래까지
   longStraight: {
     line: hairLine({ front: 0.3, side: 0.86, back: 0.9, sideAt: BOB_SIDE, backAt: [2.0, 2.6], part: 0.5, sweep: 0.18 }),
@@ -1850,7 +1914,7 @@ const HAIR = {
   },
 };
 // 머리결 그림을 입히는 머리 모양 (값: 0 곧은 결 · 1 물결 결 · 'gloss' 가발처럼 반짝이는 결) · 나머지 머리는 색만
-const STRANDS = { rollcurl: 0, bubble: 0, twintail: 0, longStraight: 0, wavy: 1, wavyFull: 1, bowlcut: 'gloss' };
+const STRANDS = { rollcurl: 0, bubble: 0, twintail: 0, braidtwin: 0, longStraight: 0, wavy: 1, wavyFull: 1, bowlcut: 'gloss' };
 const strandMat = (c, st) => (STRANDS[st] === 'gloss' ? glossStrandMat(c, HAIR[st].line) : hairStrandMat(c, STRANDS[st]));
 // 웨이브 · 롱 스트레이트의 뒷머리 장막 (hairCurtain 옵션 · 긴 머리는 기본값)
 const CURTAINS = {
@@ -3476,13 +3540,39 @@ export class Avatar {
       }
     } else if (st === 'twintail') {
       // 일자뱅 양갈래: 귀보다 높은 머리 양옆에서 묶어(끈은 머리색 매듭 속) 바깥 위로 뻗었다가 아래로 떨어지는 짧은 다발 · 끝은 셋으로 갈라져 뾰족
+      //  물고기 모자 (머리 전체를 감싸는 탈) 를 쓰면 양갈래는 모자 속으로 (그리지 않음)
       const strands = hairStrandMat(h);
-      for (const sx of [-1, 1]) {
+      if (hatStyle !== 'fishhood') for (const sx of [-1, 1]) {
         add(head, sph(18, 12), strands, sx * 5.0, hc + 3.0, -0.8, 1.35, 1.3, 1.3); // 묶은 자리 (머리 겉면에서 살짝 솟은 매듭)
         [[0, 0, 1.0], [-0.6, -0.4, 0.8], [0.55, 0.45, 0.76]].forEach(([dx, dz, k], i) => add(head, taperTube(`twintail${sx}_${i}`, [
           [sx * 5.3, hc + 3.1, -0.8], [sx * 7.4, hc + 4.0, -0.9 + dz * 0.3], [sx * 9.2, hc + 3.0, -1.0 + dz * 0.6],
           [sx * (9.8 + dx * 0.4), hc + 0.4, -1.0 + dz], [sx * (9.6 + dx), hc - 2.4 - k * 0.8, -0.9 + dz * 1.4],
         ], [1.3 * k, 1.6 * k, 1.5 * k, 1.05 * k, 0.08], 24, 12, true), strands, 0, 0, 0, 1));
+      }
+    } else if (st === 'braidtwin') {
+      // 땋은 양갈래: 버블 양갈래와 같은 귀 뒤 낮은 자리에서 묶어(끈은 머리색) 세 가닥 땋기가 어깨 앞을 지나 허리까지 · 끝은 풀린 붓 모양
+      //  땋은 마디 = 비스듬히 누운 타원이 좌우로 번갈아 기울어 겹침 · 마디 사이는 어두운 심지가 메움
+      //  얼굴 옆: 귀 앞 관자놀이에서 얼굴선을 따라 턱 아래까지 내려와 끝이 안으로 말리는 긴 옆머리
+      const strands = hairStrandMat(h), deep = shade(h, -0.16), down = new THREE.Vector3(0, -1, 0);
+      const BRAID = [[5.35, -2.35, -2.0], [5.3, -4.3, -0.6], [4.7, -6.0, 1.4], [4.3, -8.5, 2.6], [4.15, -10.6, 2.75], [4.05, -11.8, 2.65]];
+      for (const sx of [-1, 1]) {
+        add(head, taperTube(`bubbleRoot${sx}`, [[sx * 5.15, hc + 1.0, -2.05], [sx * 5.45, hc - 0.7, -2.15], [sx * 5.4, hc - 2.1, -2.05]], [1.25, 1.3, 1.2], 16, 16, true), strands, 0, 0, 0, 1);
+        add(head, sph(20, 14), strands, sx * 5.35, hc - 2.35, -2.0, 1.25, 1.3, 1.2); // 묶은 자리
+        const pts = BRAID.map(([x, y, z]) => [sx * x, hc + y, z]), curve = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q)));
+        add(head, taperTube(`braidCore${sx}`, pts, [1.2, 1.15, 1.05, 0.95, 0.85, 0.75], 40, 10), deep, 0, 0, 0, 1);
+        // 뒤통수 머리가 양쪽으로 나뉘어 묶은 자리로 모임
+        add(head, taperTube(`braidBack${sx}`, [[sx * 0.9, hc - 3.3, -4.9], [sx * 2.6, hc - 4.4, -4.5], [sx * 4.4, hc - 3.6, -3.4], [sx * 5.25, hc - 2.6, -2.3]], [1.1, 1.2, 1.2, 1.15], 20, 14, true), strands, 0, 0, 0, 1);
+        const at = (t) => { const g = new THREE.Group(); g.position.copy(curve.getPointAt(t)).multiplyScalar(this.s); g.quaternion.setFromUnitVectors(down, curve.getTangentAt(t)); head.add(g); return g; };
+        for (let i = 0, n = 13; i < n; i++) {
+          const t = (i + 0.5) / n, k = 1.5 * (1 - 0.25 * t), lr = i % 2 ? 1 : -1;
+          add(at(t), sph(16, 10), strands, lr * 0.35 * k, 0, 0, 1.0 * k, 0.8 * k, 0.85 * k).rotation.z = lr * 0.6;
+        }
+        const tip = at(1);
+        add(tip, sph(14, 10), strands, 0, 0.1, 0, 0.9, 0.7, 0.85); // 끝 묶은 자리
+        add(tip, cone(14), strands, 0, -1.0, 0, 1.15, 1.7, 1.0); // 붓 끝: 아래로 갈수록 퍼짐
+        add(tip, sph(14, 8), strands, 0, -1.85, 0, 1.15, 0.3, 1.0);
+        add(head, taperTube(`braidLock${sx}`, [[sx * 5.1, hc + 1.6, 2.5], [sx * 5.75, hc - 1.4, 2.2], [sx * 5.5, hc - 4.4, 2.1], [sx * 4.9, hc - 6.3, 2.5], [sx * 4.3, hc - 6.7, 3.0]],
+          [0.85, 0.95, 0.85, 0.6, 0.18], 24, 10, true), strands, 0, 0, 0, 1);
       }
     } else if (st === 'curly') {
       // 곱슬 뭉치: 아랫선 위로 올라가 모자 몸통 밖으로 비어져 나올 뭉치는 빼고 (모자 속), 밴드 아래 뭉치만
@@ -3731,6 +3821,30 @@ export class Avatar {
         ei.position.copy(q);
         ei.rotation.copy(e.rotation);
       }
+    } else if (it.style === 'fishhood') {
+      // 파랑 물고기 탈: 머리보다 큰 달걀형 껍질 (그림 PNG: 갈색 무늬 · 점무늬 · 음영 · 가운데 = 정면) + 안쪽 면 · 앞 아래 큰 얼굴 구멍 (연한 파랑 입술 테 + 두툼한 윗입술 띠)
+      //  구멍 위 넓은 앞면에 큰 물고기 눈 2개 (정면을 보는 납작한 원판 · 크림 흰자 · 테두리 음영 · 위로 치우친 눈동자 · 반사광) · 꼭대기 등지느러미 · 귀 높이 양옆 부채꼴 지느러미
+      const [body, lip = '#8fb4c8', fin = '#6a9ab8', finShade = shade(fin, -0.12), white = '#eeeacb', pupil = '#1e1e22'] = c;
+      add(h, fishShellGeo(), it.png ? pngMat(it.png, body) : body, 0, lift, 0, 1);
+      add(h, fishShellGeo(0.985), hairInside(shade(body, -0.1)), 0, lift, 0, 1);
+      add(h, fishRimGeo(), lip, 0, lift, 0, 1);
+      add(h, fishUpperLipGeo(), shade(lip, 0.03), 0, lift, 0, 1);
+      for (const sx of [-1, 1]) {
+        const p = fishPoint(sx * 0.42, 4.9), n = p.clone().sub(new THREE.Vector3(FISH.c[0], FISH.c[1], FISH.c[2])).normalize().add(new THREE.Vector3(0, 0, 1.4)).normalize();
+        const g = new THREE.Group(); g.position.set(p.x * this.s, (p.y + lift) * this.s, p.z * this.s); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); h.add(g);
+        add(g, sph(20, 12), shade(white, -0.18), 0, 0, -0.05, 2.0, 2.0, 0.3);
+        add(g, sph(20, 12), white, 0, 0, 0.04, 1.82, 1.82, 0.34);
+        add(g, sph(16, 10), pupil, sx * 0.1, 0.55, 0.26, 0.9, 0.95, 0.2);
+        add(g, sph(8, 6), '#ffffff', sx * 0.1 + 0.38, 0.95, 0.42, 0.2, 0.2, 0.06);
+      }
+      const top = fishTop();
+      const dorsal = add(h, fishFinGeo('dorsal'), fin, 0, top - 0.8 + lift, FISH.c[2] - 0.6, 1.35); dorsal.rotation.y = -Math.PI / 2;
+      const drays = add(h, fishFinGeo('dorsalRays'), finShade, 0, top - 0.8 + lift, FISH.c[2] - 0.6, 1.35); drays.rotation.y = -Math.PI / 2;
+      for (const sx of [-1, 1]) {
+        const p = fishPoint(sx * Math.PI / 2, -1.2, 0.97), rot = sx > 0 ? -0.25 : Math.PI + 0.25;
+        add(h, fishFinGeo('pectoral'), fin, p.x, p.y + lift, p.z, 1.25).rotation.y = rot;
+        add(h, fishFinGeo('pectoralRays'), finShade, p.x, p.y + lift, p.z, 1.25).rotation.y = rot;
+      }
     } else if (it.style === 'bearbeanie') {
       // 곰돌이 비니 (단색 · 한 겹 접힌 밴드): 위 양쪽에 동그란 곰 귀 · 귀 안쪽은 더 연한 분홍
       add(h, hlathe('beanieTop', BEANIE_TOP, 32, 22), c[0], 0, lift, -0.2, 1);
@@ -3833,7 +3947,7 @@ export class Avatar {
       for (const sx of [-1.4, 1.4]) add(body, box(), c, sx, 5.2, 0, 0.5, 4.4, 7.8);
     } else if (it.style === 'hoops') {
       // 큼직한 은색 링 귀걸이: 귀를 덮는 머리(단발 · 긴 머리 · 곱슬)는 귀 앞쪽 턱선에 걸어 머리카락에 가려지지 않게
-      const human = look.type === 'human', front = human && ['bob', 'bowlcut', 'long', 'curly', 'wavy', 'wavyFull', 'longStraight', 'rollcurl', 'twintail'].includes(look.hairStyle);
+      const human = look.type === 'human', front = human && ['bob', 'bowlcut', 'long', 'curly', 'wavy', 'wavyFull', 'longStraight', 'rollcurl', 'twintail', 'braidtwin'].includes(look.hairStyle);
       const a = front ? 0.72 : 1.38, R = human ? 5.75 : this.P.head3[0] * 0.98, y = hc - (human ? (front ? 2.5 : 1.85) : 1.6);
       for (const sx of [-1, 1]) {
         const ring = add(head, torus(Math.PI * 2, 0.11), c, sx * R * Math.sin(a), y - 1.3, R * Math.cos(a) + 0.2, 1.3, 1.3, 1.3);
@@ -4174,6 +4288,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
     if (st === 'long') ctx.fillRect(cx - r * 1.02, cy - r * 0.1, r * 2.04, r * 1.25);
     if (st === 'bob' || st === 'bowlcut' || st === 'twintail') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.85, cy + r * 0.2, r * 0.3, r * 0.6, 0, 0, 7); ctx.fill(); }
     if (st === 'twintail') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 1.2, cy - r * 0.15, r * 0.26, r * 0.6, sx * -0.35, 0, 7); ctx.fill(); }
+    if (st === 'braidtwin') for (const sx of [-1, 1]) { for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(cx + sx * r * (0.88 - i * 0.03), cy + r * (0.35 + i * 0.24), r * 0.17, r * 0.13, sx * 0.5 * (i % 2 ? 1 : -1), 0, 7); ctx.fill(); } }
     if (st === 'buns') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + sx * r * 0.7, cy - r * 0.95, r * 0.36, 0, 7); ctx.fill(); }
     if (st === 'ponytail') { ctx.beginPath(); ctx.ellipse(cx + r * 1.0, cy - r * 0.1, r * 0.25, r * 0.55, -0.4, 0, 7); ctx.fill(); }
     if (CURTAINS[st]) { const w = st === 'wavyFull' ? 1.14 : 1.04; ctx.fillRect(cx - r * w, cy - r * 0.1, r * 2 * w, r * (st === 'longStraight' ? 1.5 : 1.35)); }
@@ -4187,7 +4302,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
     const thin = look.hairStyle === 'buzz';
     ctx.beginPath(); ctx.arc(cx, cy - r * 0.05, r * 1.02, Math.PI * (thin ? 1.12 : 1.02), Math.PI * (thin ? 1.88 : 1.98)); ctx.fill();
     if (look.hairStyle === 'curly') for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(cx + (i - 3) * r * 0.32, cy - r * 0.85 - (i % 2) * r * 0.12, r * 0.24, 0, 7); ctx.fill(); }
-    if (look.hairStyle === 'bubble' || look.hairStyle === 'rollcurl' || look.hairStyle === 'twintail') ctx.fillRect(cx - r * 0.95, cy - r * 0.55, r * 1.9, r * 0.32); // 일자 앞머리
+    if (look.hairStyle === 'bubble' || look.hairStyle === 'rollcurl' || look.hairStyle === 'twintail' || look.hairStyle === 'braidtwin') ctx.fillRect(cx - r * 0.95, cy - r * 0.55, r * 1.9, r * 0.32); // 일자 앞머리
   }
   const hat = !only && look.hat !== 'none' ? (wearItem(look.hat) || null) : null;
   if (hat) {

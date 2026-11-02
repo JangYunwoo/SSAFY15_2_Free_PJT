@@ -4242,6 +4242,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       makePop = Math.max(0, makePop - dt * 4);
       player.scale.setScalar(1 + Math.sin(makePop * Math.PI) * 0.1);
       avatar.animate(dt, t, { wave: !face && !makeView.dragging && Math.floor(t / 3) % 2 === 0, yaw: makeYaw + makeView.spin, fidget: true });
+      stage.update(dt, t); // 구름 · 나비 · 꽃잎
       renderer.render(stage.scene, cam2);
     } else if (mode === 'world') {
       if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null, tour.focus); tickClock(dt); if (tour.update(dt)) endTour(); }

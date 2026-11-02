@@ -134,15 +134,37 @@ export function renderOffWorld(renderer, scene, camera) {
 export function basic(params) { return stylize(new THREE.MeshBasicMaterial(params)); }
 
 // 캐릭터를 가려도 뚫어 보이지 않는 재질 (움직이는 열차처럼 지나가며 가리는 것) · 공유 재질은 그대로 두고 복사본에만 표시
-const solidCache = new Map();
+const solidCache = new WeakMap();
 export function solidMat(m) {
   if (m.defines?.NO_SEETHROUGH !== undefined) return m;
   let s = solidCache.get(m);
   if (!s) {
-    s = stylize(m.clone()); s.defines = { ...m.defines, NO_SEETHROUGH: '' };
+    s = m.clone();
+    s.onBeforeCompile = m.onBeforeCompile;
+    s.customProgramCacheKey = () => m.customProgramCacheKey() + '|solid';
+    s.defines = { ...m.defines, NO_SEETHROUGH: '' };
     solidCache.set(m, s);
   }
   return s;
+}
+
+// Do not modify materials shared with the world; preserve each vehicle's paint shader.
+export function solidObject(root) {
+  root?.traverse?.((o) => {
+    if (!o.isMesh) return;
+    const solid = (m) => {
+      if (m.defines?.NO_SEETHROUGH !== undefined || m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile) return m;
+      if (m.userData?.seoulislandOwnedMaterial || m.userData?.seoulislandOwnedPaint
+        || m.userData?.seoulislandWheelClip || /^decal-surface-/.test(o.userData.meshTag ?? '')) {
+        m.defines = { ...m.defines, NO_SEETHROUGH: '' };
+        m.needsUpdate = true;
+        return m;
+      }
+      return solidMat(m);
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(solid) : solid(o.material);
+  });
+  return root;
 }
 
 // ---------- 재질 ----------
