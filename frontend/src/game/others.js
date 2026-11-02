@@ -200,7 +200,7 @@ export class Others {
 
   // show: 섬 화면일 때만 true · me: 내 위치(내 말풍선용)
   //  room: 같이 들어가는 방 안 (그 장소 주민만 방 좌표 그대로 · 몸 크기 1) — 부동산 방문 space:<id> · 카지노 shop:casino
-  update(dt, t, camera, { show, me, meVisible = true, localCar = null, space = null, room = space ? `space:${space}` : null, scene = this.world.scene }) {
+  update(dt, t, camera, { show, me, meVisible = true, localCar = null, space = null, room = space ? `space:${space}` : null, scene = this.world.scene, seatHAt = null }) {
     const now = performance.now();
     this.layer?.classList.toggle('hidden', !show);
     camera.updateMatrixWorld();
@@ -260,7 +260,8 @@ export class Others {
         const seat = r.anim === 'bench' && !room && this.benchSeatAt(s.x, s.z);
         if (seat) root.position.y = this.world.groundY(seat.x, seat.z) + (seat.seatH + 0.03 - hipOf(r.av) * root.scale.x) * sw;
         // 내 집 소파 · 의자 · 벤치 (방 안): 받은 y 는 0.25칸 단위라 주인 화면과 같은 계산으로 좌석 위에
-        else if (r.anim === 'bench' && room) { r.av.homeDrop ??= r.av.seatDrop(); root.position.y = (HOME_SEAT_H - r.av.homeDrop) * sw; }
+        //  seatHAt: 그 자리에서 가장 가까운 내 집 좌석 높이 (해바라기 방석처럼 낮은 좌석) · 모르면 소파 · 의자 높이
+        else if (r.anim === 'bench' && room) { r.av.homeDrop ??= r.av.seatDrop(); root.position.y = ((seatHAt?.(s.x, s.z) ?? HOME_SEAT_H) - r.av.homeDrop) * sw; }
       }
       this.fishFor(r, root.visible && r.anim === 'fish', s, t, now);
       this.boatFor(r, root.visible && r.place === 'boat', s);

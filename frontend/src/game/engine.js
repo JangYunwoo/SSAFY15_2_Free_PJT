@@ -2042,6 +2042,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     syncTryRoom();
     return true;
   }
+  // 같은 방 다른 주민이 앉은 좌석 높이: (x, z) 에서 0.5 안에 있는 가장 가까운 내 집 좌석 (없으면 null → 기본 높이)
+  function nearestSeatH(x, z) {
+    let best = null, bd = 0.5;
+    for (const s of interior?.kind === 'home' && interior.furn ? interior.seatSpots() : []) { const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; best = s.seatH; } }
+    return best;
+  }
   let insideNearest = null;
   function interactInside() {
     if (dialog) return;
@@ -3807,7 +3813,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (room) {
         const p=interior.player.position;
         placeLabels.update(camera,{show:false,me:player.position,others});
-        others.update(dt,t,interior.camera,{show:!interior.fitting,me:p,meVisible:interior.player.visible&&!interior.fpSeen,room,scene:interior.scene}); // 피팅룸 탈의실이면 다른 주민 · 이름표 · 말풍선 숨김
+        others.update(dt,t,interior.camera,{seatHAt:(x,z)=>nearestSeatH(x,z),show:!interior.fitting,me:p,meVisible:interior.player.visible&&!interior.fpSeen,room,scene:interior.scene}); // 피팅룸 탈의실이면 다른 주민 · 이름표 · 말풍선 숨김
         if (housing.active) pollHome();
       }
       if (tryRoom) { tryRoom.update(dt, t, keys); renderer.render(tryRoom.room.scene, tryRoom.room.camera); } // 가구점 놓아 보기: 가게 대신 내 집
