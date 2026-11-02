@@ -1,9 +1,9 @@
 [
   {"id": "catchball.fallback.1", "topic": "fallback", "replies": [
-    {"text": "음, 그러니까, 그건 잘 모르겠어. 공 던지는 얘기라면 자신 있어사슴.", "emotion": "neutral"},
-    {"text": "그건 잘 모르겠어. 조금 쉽게 말해 줄래사슴?", "emotion": "neutral"},
-    {"text": "그건 모르겠다. 대신 오늘 받은 공 얘기 해 줄까?", "emotion": "neutral", "when": {"slot": ["defense", "toss"]}},
-    {"text": "으음, 졸려서 생각이 안 나. 내일 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
-    {"text": "공책을 뒤져 봐도 그건 없네. 다른 얘기 해 줄래?", "emotion": "neutral", "when": {"slot": ["notebook"]}}
+    {"text": "흠, 그건 내가 잘 모르는 얘기야. 공이나 야구 얘기면 자신 있는데.", "emotion": "neutral"},
+    {"text": "어떤 뜻인지 조금만 풀어서 알려 줄래? 정확히 알고 대답하고 싶어서.", "emotion": "neutral"},
+    {"text": "미안, 공 회전 생각에 빠져 있었어. 무슨 얘기였는지 쉽게 다시 알려 줘.", "emotion": "neutral", "when": {"slot": ["lab", "pitching"]}},
+    {"text": "으음, 졸려서 머리가 안 돌아가. 아침에 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "공책 쓰느라 정신 팔렸네. 무슨 얘기였는지 풀어서 알려 줄래?", "emotion": "neutral", "when": {"slot": ["notebook"]}}
   ]}
 ]
