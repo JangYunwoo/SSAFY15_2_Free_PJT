@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.report;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
@@ -28,10 +29,12 @@ public class ReportAdminController {
 
     private final AdminGuard admins;
     private final ReportAdminService reports;
+    private final com.ssafy.seoulisland.admin.AdminAuditLog audit;
 
-    public ReportAdminController(AdminGuard admins, ReportAdminService reports) {
+    public ReportAdminController(AdminGuard admins, ReportAdminService reports, com.ssafy.seoulisland.admin.AdminAuditLog audit) {
         this.admins = admins;
         this.reports = reports;
+        this.audit = audit;
     }
 
     @GetMapping("/api/v1/admin/player-reports")
@@ -42,12 +45,17 @@ public class ReportAdminController {
         return reports.list(status, reason);
     }
 
+    @AdminWrite(value = "REPORT_VIEW", read = true)
     @GetMapping("/api/v1/admin/player-reports/{id}")
     public Map<String, Object> detail(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
         admins.require(me.accountId());
-        return reports.detail(id);
+        Map<String, Object> detail = reports.detail(id);
+        // 신고 증거(원문 · 문맥) 열람은 감사 로그에 남긴다
+        audit.record(me.playerId(), "REPORT_VIEW", "PLAYER_REPORT", id, "신고 증거 열람", Map.of());
+        return detail;
     }
 
+    @AdminWrite("REPORT_RESOLVE")
     @PostMapping("/api/v1/admin/player-reports/{id}/resolve")
     public Map<String, Object> resolve(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
                                        @RequestBody(required = false) ReportAdminService.Resolve body, HttpServletRequest request) {

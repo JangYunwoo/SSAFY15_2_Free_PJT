@@ -57,7 +57,7 @@ class SurvivalResultsPostgresTest {
     @Test void failedPayoutRollsBackRunDailyBonusAndWalletThenRetriesSuccessfully(){
         var p=player();var r=finished(true,60,p);
         var failing=org.mockito.Mockito.mock(com.ssafy.seoulisland.economy.DailyGameRewardCap.class);
-        org.mockito.Mockito.when(failing.clamp(org.mockito.ArgumentMatchers.eq(p),org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.any())).thenThrow(new IllegalStateException("temporary DB failure"));
+        org.mockito.Mockito.when(failing.clamp(org.mockito.ArgumentMatchers.eq(p),org.mockito.ArgumentMatchers.eq(com.ssafy.seoulisland.economy.IncomeSource.SURVIVAL),org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.any())).thenThrow(new IllegalStateException("temporary DB failure"));
         var broken=new SurvivalResults(client,manager,operations,failing);
         assertThatThrownBy(()->broken.settle(r)).isInstanceOf(IllegalStateException.class);
         assertThat(db.queryForObject("SELECT count(*) FROM survival_runs WHERE id=?",Integer.class,r.id)).isZero();

@@ -1,0 +1,55 @@
+[
+  {"id": "woojoo.family.1", "topic": "family", "replies": [
+    {"text": "가족은 다 따로 살아. 가끔 엄마한테 화분 사진 보내 드려.", "emotion": "happy"},
+    {"text": "혼자 살지만 화분들이 있어서 안 외로워. 다 이름도 있어.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.dislike.1", "topic": "dislike", "replies": [
+    {"text": "서두르는 거. 빨리빨리 하면 꽃도 하늘도 다 놓쳐.", "emotion": "neutral"},
+    {"text": "큰 소리로 다투는 거. 그럴 땐 조용히 강가로 가.", "emotion": "sad"}
+  ]},
+  {"id": "woojoo.worry.1", "topic": "worry", "replies": [
+    {"text": "다들 바빠서 하늘 한 번 올려다볼 틈도 없는 게 좀 슬퍼.", "emotion": "sad"},
+    {"text": "음… 온실 식물들이 내 마음을 알까 가끔 걱정돼.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.origin.1", "topic": "origin", "replies": [
+    {"text": "강서에서 나고 자랐어. 어릴 땐 식물원 자리가 그냥 들판이었대.", "emotion": "happy"},
+    {"text": "쭉 강서야. 강이 가까운 동네라 마음이 편해.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.friend.1", "topic": "friend", "replies": [
+    {"text": "홍대 서현이랑은 새벽 한강에서 만나 친해졌어.", "emotion": "happy"},
+    {"text": "종로 유진 씨랑은 같이 천천히 걸어. 둘 다 느린 걸 좋아하거든.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.love.1", "topic": "love", "replies": [
+    {"text": "연애? 음, 같이 별 보러 가 줄 사람이면 좋겠어.", "emotion": "happy"},
+    {"text": "지금은 강이랑 자전거랑 사귀는 중이야.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.secret.1", "topic": "secret", "replies": [
+    {"text": "비밀? 온실 선인장한테 매일 말 걸어, 진짜야.", "emotion": "happy"},
+    {"text": "사실 한강 끝까지 달려 보려고 두 번 출발했다가 중간에 멍때리다 돌아왔어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "가끔 나만 너무 느린 건 아닐까 무서워. 너한테만 하는 말이야.", "emotion": "sad", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "woojoo.strong.1", "topic": "strong", "replies": [
+    {"text": "힘은 별로야. 대신 자전거는 오래 탈 수 있어.", "emotion": "happy"},
+    {"text": "화분 몇 개 드는 정도? 오래 버티는 건 자신 있어.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아?", "혼자야?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "혼자 강 보는 거 좋아해. 그래도 옆에 누가 앉아 주면 더 좋아.", "emotion": "happy"},
+    {"text": "가끔 쓸쓸할 땐 서현이한테 별 사진 보내. 바로 답장 와.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.bike.1", "kind": "reply", "topic": "bike", "says": ["자전거 타?", "한강 자전거 어때?"], "keys": ["자전거", "라이딩", "페달", "헬멧"], "polish": "allow", "replies": [
+    {"text": "응, 거의 매일 타. 여의도에서 노들섬까지가 제일 좋아.", "emotion": "happy"},
+    {"text": "빨리 안 달려. 천천히 가야 강물 반짝이는 게 보여.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.stars.1", "kind": "reply", "topic": "stars", "says": ["별 좋아해?", "별 보러 갈래?"], "keys": ["별", "별자리", "밤하늘", "구름"], "polish": "allow", "replies": [
+    {"text": "응, 노들섬 잔디에 누우면 별이 꽤 보여. 이름처럼 하늘이 좋아.", "emotion": "happy"},
+    {"text": "구름도 좋아해. 낮엔 구름 세고 밤엔 별 세.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.plants.1", "kind": "reply", "topic": "plants", "says": ["식물 좋아해?", "온실 어때?"], "keys": ["식물", "온실", "식물원", "화분", "꽃이름"], "polish": "allow", "replies": [
+    {"text": "식물은 서두르지 않아서 좋아. 물 주고 기다리면 다 자라.", "emotion": "happy"},
+    {"text": "온실은 늘 따뜻해. 겨울에도 거긴 봄이야.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.zoneout_talk.1", "kind": "reply", "topic": "zoneout_talk", "says": ["멍때리는 거 좋아해?", "한강 자주 가?"], "keys": ["멍때", "한강", "노들섬", "강물"], "polish": "allow", "replies": [
+    {"text": "응, 거의 매일. 노들섬 끝에 앉아 있으면 강물이 생각을 다 데려가.", "emotion": "happy"},
+    {"text": "멍때리는 것도 쉬는 거야. 같이 해 볼래?", "emotion": "happy"}
+  ]}
+]

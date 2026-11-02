@@ -13,7 +13,8 @@ test('실제 꽃 인스턴스와 점검용 위치 목록 모두 공사장을 제
   const source=await readFile(new URL('../src/game/world.js',import.meta.url),'utf8');
   const flowers=source.slice(source.indexOf('buildFlowers() {'),source.indexOf('// ---------- 동물'));
   assert.match(flowers,/this\.flowerSpots = fpos\.filter\(\(\[x,z\]\)=>!insideArenaFlowerClearance\(x,z\)\)/);
-  assert.match(flowers,/fpos\.map\(\(\) => r\(\)\)/);
+  assert.match(flowers,/fpick\.push\(r\(\)\)/); // 꽃마다 자기 시도 난수에서 종류·색을 뽑음 (spotRng)
+  assert.match(flowers,/pick = fpick/);
   assert.match(flowers,/fpos\.forEach\(\(p, i\) => \{\s*\/\/[^\n]+\n\s*if\(insideArenaFlowerClearance\(p\[0\],p\[1\]\)\)return;/);
   assert.match(flowers,/cells\.get\(key\)\.push\(i\)/);
 });

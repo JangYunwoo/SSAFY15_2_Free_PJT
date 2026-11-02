@@ -41,9 +41,57 @@ class OllamaNpcLlm implements NpcLlm {
         return p;
     }
 
-    /** 대화 · 예열 공통 생성 옵션 (num_ctx 가 다르면 Ollama 가 모델을 다시 올린다). 성격 · 예시 · 기억 · 최근 대화가 들어가게 4096 */
-    //  temperature · top_p · top_k 는 Qwen3 가 권하는 non-thinking 값
-    static final Map<String, Object> OPTIONS = Map.of("temperature", 0.7, "top_p", 0.8, "top_k", 20, "num_predict", 200, "num_ctx", 4096);
+    /**
+     * 대화 · 예열 공통 생성 옵션 (num_ctx 가 다르면 Ollama 가 모델을 다시 올린다). 성격 · 예시 · 기억 · 최근 대화가 들어가게 4096.
+     * 릴레이도 이 값을 그대로 보낸다 ({@link NpcRelay#payload}). 값마다 환경 변수로 바꾸거나 되돌린다 ({@link #ENV}).
+     */
+    static final Map<String, Object> DEFAULT_OPTIONS = defaults();
+
+    private static Map<String, Object> defaults() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        //  예전 값: Qwen3 non-thinking 권장값 temperature 0.7 · top_p 0.8 · top_k 20 (repeat_penalty 없음)
+        m.put("temperature", 0.7);
+        m.put("top_p", 0.8);
+        m.put("top_k", 20);
+        m.put("num_predict", 200);
+        m.put("num_ctx", 4096);
+        return Map.copyOf(m);
+    }
+
+    /** 옵션 → 바꾸는 환경 변수. 빈 값이면 기본값, "off" 면 그 옵션을 빼고 Ollama 기본값을 쓴다 */
+    static final Map<String, String> ENV = Map.of(
+            "temperature", "NPC_TEMPERATURE",
+            "top_p", "NPC_TOP_P",
+            "top_k", "NPC_TOP_K",
+            "min_p", "NPC_MIN_P",
+            "repeat_penalty", "NPC_REPEAT_PENALTY",
+            "repeat_last_n", "NPC_REPEAT_LAST_N",
+            "num_predict", "NPC_NUM_PREDICT",
+            "num_ctx", "NPC_NUM_CTX");
+
+    static final Map<String, Object> OPTIONS = options(DEFAULT_OPTIONS, System.getenv());
+
+    /** 기본값에 환경 변수를 덮는다. 숫자가 아니면 기본값 그대로 (서버가 뜨지 못하게 하지 않는다) */
+    static Map<String, Object> options(Map<String, Object> defaults, Map<String, String> env) {
+        Map<String, Object> m = new java.util.TreeMap<>(defaults);
+        ENV.forEach((key, name) -> {
+            String v = env.get(name);
+            if (v == null || v.isBlank()) {
+                return;
+            }
+            v = v.strip();
+            if ("off".equalsIgnoreCase(v)) {
+                m.remove(key);
+                return;
+            }
+            try {
+                m.put(key, v.matches("-?\\d+") ? (Object) Integer.parseInt(v) : (Object) Double.parseDouble(v));
+            } catch (NumberFormatException e) {
+                // 잘못 쓴 값은 무시
+            }
+        });
+        return java.util.Collections.unmodifiableMap(new LinkedHashMap<>(m));
+    }
 
     private final NpcProperties props;
     private final JsonMapper json;

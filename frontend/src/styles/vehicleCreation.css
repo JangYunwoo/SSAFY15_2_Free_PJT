@@ -78,3 +78,31 @@
 .vct-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .vct-actions .vct-skip { margin-right: auto; }
 .vct-open { font-size: 13px; }
+
+/* ---------- 1101 #18 차고: 그릴 대상 고르기 · 처음 안내 · 한 목록 내 차 ---------- */
+.panel.garage .garage-body.garage-draw { grid-template-rows: auto minmax(0, 1fr); }
+.garage-draw-head { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.garage-draw-head:empty { display: none; }
+.garage-target { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.garage-target-q { flex: 0 0 auto; align-self: center; font-weight: 800; color: var(--ink, #3a3a46); }
+.garage-target-btn { flex: 1 1 200px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 14px; border-radius: 16px;
+  border: 2px solid var(--chip, #f3e7c9); background: #fff; color: var(--ink, #3a3a46); font: inherit; text-align: left; cursor: pointer; }
+.garage-target-btn b { font-size: 16px; }
+.garage-target-btn small { color: var(--sub); font-size: 12px; }
+.garage-target-btn.sel { border-color: var(--green, #6ad28a); background: #effaf2; box-shadow: 0 0 0 3px rgba(106, 210, 138, .25); }
+.garage-target-now { margin: 0; font-size: 14px; }
+.garage-coach { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; background: #fff6dc; border: 1px dashed #f0b44c; }
+.garage-coach ul { flex: 1; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.5; }
+.garage-job-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.garage-mine { display: flex; flex-direction: column; gap: 8px; }
+.garage-unified .garage-card { cursor: default; }
+.garage-unified.active .garage-card { outline: 3px solid var(--green, #6ad28a); }
+.garage-tier-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-size: 12px; }
+.garage-tier { padding: 2px 9px; border-radius: 999px; font-weight: 800; background: var(--grade, #e6e6e6); color: #3a3a46; border: 1px solid rgba(0, 0, 0, .12); }
+.garage-speed { font-weight: 700; }
+.garage-tier-row small { color: var(--sub); }
+@media (max-width: 560px) {
+  .garage-draw-head { order: -3; }
+  .garage-target-btn { flex-basis: 40%; padding: 6px 10px; }
+  .garage-target-btn small { display: none; }
+}

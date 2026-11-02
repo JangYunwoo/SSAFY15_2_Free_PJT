@@ -7,6 +7,8 @@ import { TRAVEL_WALK_SPEED as WALK_SPEED } from './movementSpeed.js';
 import { ACTOR } from './seoulMap.js';
 import { NpcWalker } from './npcWalker.js';
 import { residentDef, hostCode } from './npcResidents.js';
+import { lifeSpot } from './npcLife.js';
+import { SIX_NPCS } from './sixNpcs.js';
 
 // ============================================================
 //  🤖 로컬 LLM NPC: 광화문광장 시작 지점 양옆의 김싸피(파란 셔츠 청년) · 몽실 사장(복덕방 양)
@@ -55,12 +57,13 @@ export const BORI = {
   missed: '시장이 시끄러워서 못 들었어요. 한 번만 더 말해 줄래요?',
   stuck: '어머, 바구니가 무거워서… 조금 있다 다시 해요.',
 };
-export const LLM_NPCS = [RANGI, MONGSIL];
+// AI 주민 6인방 (4번 작업 3단계, sixNpcs.js): offset 대신 자기 집 지점(home · near)에서 시작해 계획표대로 자기 동네를 오감
+export const LLM_NPCS = [RANGI, MONGSIL, ...SIX_NPCS];
 
 // 대화창 늘 있는 버튼 줄 · 버튼 미리 상태 (회색 · 풀리는 시각 · 약속 잡기) — npcButtons.js (설계 14-2 9단계)
 export { NPC_ROW, npcRow, npcHint, statusStale, MODE_DOT, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, AI_NOTICE, firstAiNotice, hasOffer, pressOffer } from './npcButtons.js';
 // [같이 가자 ▸] 목록: 서버 NpcPersonas.PLACES 와 같은 명소 id (이름은 지도 명소에서)
-export const NPC_PLACES = ['gyeongbok', 'cheonggye', 'seoulstation', 'bugak', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
+export const NPC_PLACES = ['gyeongbok', 'cheonggye', 'seoulstation', 'ddp', 'namsan', 'namsan_cafe', 'itaewon', 'seoulforest'];
 // [같이 놀자 ▸] 목록: 서버 NpcIntent.GAMES 와 같은 놀이 id
 export const NPC_GAMES = [{ id: 'catchball', name: '야구' }, { id: 'kart', name: '카트' }, { id: 'karaoke', name: '노래방' }, { id: 'fish', name: '낚시' }];
 
@@ -159,12 +162,18 @@ class WalkingNpc extends Villager {
   }
 }
 
+// 처음 설 자리: offset 이 있으면 시작 지점 둘레, 없으면 그 주민 집 지점 (world.json spots 와 같은 near — 걸을 수 있는 칸으로 붙임)
+export function startSpot(world, def) {
+  if (def.offset) return { x: world.spawn.x + def.offset[0], z: world.spawn.z + def.offset[1] };
+  return lifeSpot(world, def.home, new Map(), { [def.home]: { near: def.near } }) || { x: world.spawn.x, z: world.spawn.z };
+}
+
 // 시작 지점(world.spawn) 둘레에 세우고 말 걸기 자리를 만듦 → Map(code → { def, npc, it }). whereIs(섬 주민 id) → 그 주민 자리 (따라가기)
 // life(code) → 하루 계획표 자리 (npcLife.js NpcLife.pose) — 계획표를 받기 전 · 못 받으면 제자리
 export function buildLlmNpcs(world, { whereIs = () => null, life = null } = {}) {
   const out = new Map();
   for (const def of LLM_NPCS) {
-    const x = world.spawn.x + def.offset[0], z = world.spawn.z + def.offset[1];
+    const { x, z } = startSpot(world, def);
     const face = Math.atan2(world.spawn.x - x, world.spawn.z - z);
     const npc = new WalkingNpc(world, def, x, z, face, { whereIs, life });
     world.villagers.push(npc);

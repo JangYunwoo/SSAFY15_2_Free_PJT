@@ -55,8 +55,8 @@ test('gamepad menus ignore held confirm on entry/reconnect and repeat directions
 });
 test('retry restores the current step inventory, pickups and target state while retaining prior completed steps',()=>{
  const t=begin(),p=t.room.players[0];frames(t,5,{aim:true,fire:true});t.action('reload');frames(t,35);assert.equal(t.step.id,'swap');const index=t.index,original=p.weapon.id,ammo=p.weapon.magazine,loot=t.room.loot.length;
- t.action('pickup',101);assert.equal(p.guns.filter(Boolean).length,2);t.room.players[1].hp=1;p.vault={x:20,z:20,tx:24,tz:20,elapsed:0,rise:1};p.lift=1;p.upgradeToken='expired';t.retry();
- assert.equal(t.index,index);assert.equal(p.guns.filter(Boolean).length,1);assert.equal(p.weapon.id,original);assert.equal(p.weapon.magazine,ammo);assert.equal(t.room.loot.length,loot);assert.equal(t.room.players[1].hp,100);assert.equal(t.reloadUntil,0);assert.equal(p.reloadMs,0);assert.equal(p.vault,null);assert.equal(p.lift,0);assert.equal(p.upgradeToken,null);
+ t.action('pickup',101);assert.equal(p.guns.filter(Boolean).length,2);t.room.players[1].hp=1;p.vault={x:20,z:20,tx:24,tz:20,elapsed:0,rise:1};p.lift=1;t.retry();
+ assert.equal(t.index,index);assert.equal(p.guns.filter(Boolean).length,1);assert.equal(p.weapon.id,original);assert.equal(p.weapon.magazine,ammo);assert.equal(t.room.loot.length,loot);assert.equal(t.room.players[1].hp,100);assert.equal(t.reloadUntil,0);assert.equal(p.reloadMs,0);assert.equal(p.vault,null);assert.equal(p.lift,0);
 });
 test('ADS hit completion uses the shot firing state, including scope release before a delayed impact',()=>{
  for(const aimed of [true,false]){

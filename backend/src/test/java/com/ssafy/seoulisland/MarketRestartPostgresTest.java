@@ -53,7 +53,7 @@ class MarketRestartPostgresTest {
         market.moderate(admin,version,new Moderate(ModerationStatus.APPROVED,"검수",null),"approve");
         UUID listing=UUID.fromString(market.list(creator,new CreateListing(version,100L),"listing").body().path("id").asText());
         market.purchase(buyer,listing,"\"1\"","purchase");
-        target=UUID.fromString(market.provision(admin,player,"hat-v1","target").body().path("id").asText());
+        target=UUID.fromString(market.provision(admin,player,"hat-v1","테스트 지급","target").body().path("id").asText());
         market.apply(buyer,"ACCESSORY",target,version,"apply");
         String token=get("/auth/csrf").path("token").asText();
         var response=client.send(HttpRequest.newBuilder(uri("/auth/login")).header("Content-Type","application/json").header("X-CSRF-TOKEN",token)

@@ -38,7 +38,7 @@ try{
       const gl=r.getContext(),original=gl.getProgramInfoLog,nativeRender=g.renderScene.bind(g),samples=[];let lazyQueries=0;
       gl.getProgramInfoLog=function(...args){lazyQueries++;return original.apply(this,args);};
       g.renderScene=function(renderer){const start=performance.now();nativeRender(renderer);samples.push(performance.now()-start);};
-      const room=frame();room.players[0].weapon={id:'first-rifle',category:'rifle',magazine:24,mods:{}};
+      const room=frame();room.players[0].weapon={id:'first-rifle',category:'rifle',magazine:24};
       room.players[0].guns=[room.players[0].weapon,null];room.players[0].ammo.rifle=72;
       g.receiveBattle(room);await frames(30);const first=samples.splice(0);
       const gunQueries=lazyQueries,gunGeometries=r.info.memory.geometries;

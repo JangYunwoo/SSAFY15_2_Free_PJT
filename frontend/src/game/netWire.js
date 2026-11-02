@@ -14,12 +14,15 @@
 //
 //  v3 (실시간 동기화 S1, docs/designs/realtime-sync.md A1): v2 + 보낸 시각 ts (보낸 쪽 performance.now() ms 를 u16 으로 감쌈)
 //    move 끝에 [u16 ts] → 11B · 16B. state 는 F.TS 표시가 있으면 주민 칸 맨 끝에 u16 ts (그 주민이 ts 를 보낼 때만)
+//  v4 (14번 T4): v3 + move 순번 q (접속마다 1부터, u16 감김 65535 → 1). 바이너리 move 끝(ts 뒤)에 [u16 q] → 13B · 18B, JSON move 는 q.
+//    서버는 직전 q 보다 뒤가 아니면 버림 (재전송 · 순서 역전 · 중복). 옛 서버(welcome v ≤ 3)에는 바이너리에 q 를 안 붙임
 //  같은 차 빠른 길 rc (S2, A2): 내가 탄 차 운전자의 move 를 서버가 tick 없이 바로 넘겨 줌 (10B)
 //    [u8 3][u16 운전자 짧은 번호][u16 ts][i16 차 x 0.02m][i16 차 z 0.02m][u8 차 h]  · v3 가 아니면 JSON {t:'rc', id, ts, x, z, h}
 // ============================================================
 
 export const PROTO_V2 = 2;
 export const PROTO_V3 = 3;
+export const PROTO_V4 = 4;
 const KIND_STATE = 1, KIND_MOVE = 2;
 export const KIND_RIDE_CAR = 3;
 const XZ = 0.02, Y_UNIT = 0.25, Y_BASE = -8, Y_FINE = 0.01, Y_OUT = 255, TURN = Math.PI * 2;
@@ -42,11 +45,15 @@ const animIndex = (a) => Math.max(0, ANIMS.indexOf(a));
 /** 보낸 시각 ms → u16 (65.536초마다 감김) */
 export const wrapTs = (ms) => Math.round(fin(ms)) & 0xffff;
 
-/** 내 자세 { x, y, z, yaw, a, car: { x, z, h, d } | null, ts? } → move 바이트 (9 · 14B, withTs 면 끝에 ts 2B 더) */
-export function encodeMove(p, withTs = false) {
+/** 순번 다음 값: 1 → 65535 → 1 (0 은 안 씀) */
+export const nextSeq = (q) => (q % 0xffff) + 1;
+
+/** 내 자세 { x, y, z, yaw, a, car: { x, z, h, d } | null, ts?, q? } → move 바이트 (9 · 14B, withTs 면 끝에 ts 2B, withSeq 면 그 뒤 q 2B 더) */
+export function encodeMove(p, withTs = false, withSeq = false) {
   const car = p.car && [p.car.x, p.car.z, p.car.h].every(Number.isFinite) ? p.car : null;
   const base = car ? 14 : 9;
-  const b = new DataView(new ArrayBuffer(base + (withTs ? 2 : 0)));
+  const seq = withTs && withSeq;
+  const b = new DataView(new ArrayBuffer(base + (withTs ? 2 : 0) + (seq ? 2 : 0)));
   b.setUint8(0, KIND_MOVE);
   b.setUint8(1, animIndex(p.a) | (car ? S.CAR : 0) | (car?.d ? S.DRIVING : 0));
   b.setInt16(2, qxz(p.x));
@@ -55,18 +62,21 @@ export function encodeMove(p, withTs = false) {
   b.setUint8(8, qAngle(p.yaw));
   if (car) { b.setInt16(9, qxz(car.x)); b.setInt16(11, qxz(car.z)); b.setUint8(13, qAngle(car.h)); }
   if (withTs) b.setUint16(base, wrapTs(p.ts));
+  if (seq) b.setUint16(base + 2, (Number(p.q) || 0) & 0xffff);
   return new Uint8Array(b.buffer);
 }
 
 /** move 바이트 읽기 (테스트 · 부하 도구 확인용). 모양이 틀리면 null */
 export function decodeMove(bytes) {
   const u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  const withTs = u.length === 11 || u.length === 16, base = withTs ? u.length - 2 : u.length;
+  const withSeq = u.length === 13 || u.length === 18, withTs = withSeq || u.length === 11 || u.length === 16;
+  const base = u.length - (withTs ? 2 : 0) - (withSeq ? 2 : 0);
   if ((base !== 9 && base !== 14) || u[0] !== KIND_MOVE) return null;
   const b = new DataView(u.buffer, u.byteOffset, u.length), st = u[1], car = (st & S.CAR) !== 0;
   if ((st & ~(S.ANIM | S.CAR | S.DRIVING)) || (st & S.ANIM) >= ANIMS.length || car !== (base === 14)) return null;
   return {
     ...(withTs ? { ts: b.getUint16(base) } : {}),
+    ...(withSeq ? { q: b.getUint16(base + 2) } : {}),
     x: dxz(b.getInt16(2)), y: b.getInt16(4) * Y_FINE, z: dxz(b.getInt16(6)), yaw: dAngle(u[8]), a: ANIMS[st & S.ANIM],
     car: car ? { x: dxz(b.getInt16(9)), z: dxz(b.getInt16(11)), h: dAngle(u[13]), d: (st & S.DRIVING) !== 0 } : null,
   };

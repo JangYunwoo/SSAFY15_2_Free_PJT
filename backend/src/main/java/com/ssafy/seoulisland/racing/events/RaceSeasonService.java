@@ -16,7 +16,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ssafy.seoulisland.admin.AdminAuditLog;
-import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.admin.AdminReason;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.kart.KartTracks;
@@ -38,38 +38,37 @@ public class RaceSeasonService {
     private final JdbcClient db;
     private final JsonMapper json;
     private final TransactionTemplate tx;
-    private final AdminGuard admins;
     private final AdminAuditLog audit;
 
-    public RaceSeasonService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager, AdminGuard admins,
-            AdminAuditLog audit) {
+    public RaceSeasonService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager, AdminAuditLog audit) {
         this.db = db;
         this.json = json;
         this.tx = new TransactionTemplate(txManager);
-        this.admins = admins;
         this.audit = audit;
     }
 
-    void requireAdmin(UUID accountId) {
-        admins.require(accountId);
+    public record CreateSeason(String code, String name, List<String> tracks, String badgeCode, String badgeLabel, String badgeEmoji, Integer rewardTop,
+                               String reason) {
     }
 
-    public record CreateSeason(String code, String name, List<String> tracks, String badgeCode, String badgeLabel, String badgeEmoji, Integer rewardTop) {
+    /** 켜기 · 끝내기 사유 (2~500자, 9번 2-b) */
+    public record Reason(String reason) {
     }
 
     public Map<String, Object> create(UUID accountId, CreateSeason c) {
-        requireAdmin(accountId);
         boolean ok = c != null && c.code() != null && CODE.matcher(c.code()).matches() && c.name() != null && !c.name().isBlank() && c.name().length() <= 40
                 && c.tracks() != null && !c.tracks().isEmpty() && c.tracks().stream().allMatch(t -> KartTracks.get(t) != null)
                 && c.badgeCode() != null && CODE.matcher(c.badgeCode()).matches() && c.badgeLabel() != null && !c.badgeLabel().isBlank() && c.badgeLabel().length() <= 20
                 && c.badgeEmoji() != null && !c.badgeEmoji().isBlank() && c.badgeEmoji().length() <= 8 && (c.rewardTop() == null || (c.rewardTop() >= 1 && c.rewardTop() <= 100));
         if (!ok) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST);
+        String reason = AdminReason.require(c.reason());
         UUID id = UUID.randomUUID();
         try {
             tx.executeWithoutResult(status -> {
                 db.sql("INSERT INTO race_seasons(id, code, name, tracks, badge_code, badge_label, badge_emoji, reward_top) VALUES (?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?)")
                         .params(id, c.code(), c.name().strip(), json.writeValueAsString(c.tracks()), c.badgeCode(), c.badgeLabel(), c.badgeEmoji(), c.rewardTop() == null ? 10 : c.rewardTop()).update();
-                audit.recordForAccount(accountId, "RACE_SEASON_CREATE", "RACE_SEASON", id, "레이스 시즌 만들기: " + c.code(), Map.of("code", c.code()));
+                audit.recordForAccount(accountId, "RACE_SEASON_CREATE", "RACE_SEASON", id, reason,
+                        Map.of("code", c.code(), "after", Map.of("status", "SCHEDULED")));
             });
         } catch (DuplicateKeyException e) {
             throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "같은 코드의 시즌이 있어요.");
@@ -77,13 +76,14 @@ public class RaceSeasonService {
         return season(id);
     }
 
-    public Map<String, Object> activate(UUID accountId, UUID id) {
-        requireAdmin(accountId);
+    public Map<String, Object> activate(UUID accountId, UUID id, Reason in) {
+        String reason = AdminReason.require(in == null ? null : in.reason());
         try {
             tx.executeWithoutResult(status -> {
                 int n = db.sql("UPDATE race_seasons SET status='ACTIVE', started_at=COALESCE(started_at, now()) WHERE id=? AND status='SCHEDULED'").param(id).update();
                 if (n == 0) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "예정된 시즌만 켤 수 있어요.");
-                audit.recordForAccount(accountId, "RACE_SEASON_ACTIVATE", "RACE_SEASON", id, "레이스 시즌 켜기", Map.of());
+                audit.recordForAccount(accountId, "RACE_SEASON_ACTIVATE", "RACE_SEASON", id, reason,
+                        Map.of("before", Map.of("status", "SCHEDULED"), "after", Map.of("status", "ACTIVE")));
             });
         } catch (DuplicateKeyException e) {
             throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "이미 켜진 시즌이 있어요. 먼저 끝내 주세요.");
@@ -92,8 +92,8 @@ public class RaceSeasonService {
     }
 
     /** 끝내기: 최종 순위 찍기 + 상위 N 배지 + ENDED. 이미 끝났으면 409. */
-    public Map<String, Object> end(UUID accountId, UUID id) {
-        requireAdmin(accountId);
+    public Map<String, Object> end(UUID accountId, UUID id, Reason in) {
+        String reason = AdminReason.require(in == null ? null : in.reason());
         tx.execute(status -> {
             var s = db.sql("SELECT status, started_at, tracks::text, badge_code, badge_label, badge_emoji, reward_top FROM race_seasons WHERE id=? FOR UPDATE").param(id)
                     .query((rs, i) -> new Object[] {rs.getString(1), rs.getObject(2, java.time.OffsetDateTime.class), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getInt(7)})
@@ -109,7 +109,8 @@ public class RaceSeasonService {
                             .params(r[0], s[3], id, s[4], s[5]).update();
             }
             db.sql("UPDATE race_seasons SET status='ENDED', ended_at=? WHERE id=?").params(now, id).update();
-            audit.recordForAccount(accountId, "RACE_SEASON_END", "RACE_SEASON", id, "레이스 시즌 끝내기", Map.of("ranked", rows.size()));
+            audit.recordForAccount(accountId, "RACE_SEASON_END", "RACE_SEASON", id, reason, Map.of("ranked", rows.size(),
+                    "before", Map.of("status", "ACTIVE"), "after", Map.of("status", "ENDED")));
             return null;
         });
         return season(id);

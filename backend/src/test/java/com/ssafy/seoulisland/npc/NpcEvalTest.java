@@ -309,6 +309,7 @@ class NpcEvalTest {
                     memory.rows.put(me.playerId() + c.npc(), new NpcMemoryStore.Memory(c.facts(), c.talks(), last));
                 }
                 NpcChatService service = NpcChatServiceTest.service(llm, true, 1000, new NpcChatServiceTest.FakeStage(), memory);
+                NpcChatServiceTest.seed(service, me.playerId(), c.npc(), c.history());
                 long t = System.nanoTime();
                 ChatReply r;
                 try {

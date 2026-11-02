@@ -85,7 +85,7 @@ export function AiFailure({ job, note, notice, retryable, onRedraw, onRetry, onC
         <button type="button" className={`btn${f.canRetry && retryable ? '' : ' green'}`} onClick={onRedraw}>그림 고치기</button>
         {f.canRetry && retryable && <button type="button" className="btn green" onClick={onRetry}>다시 시도</button>}
         {onDrawn && <button type="button" className="btn" onClick={onDrawn}>이 그림으로 바로 탈것 만들기 (무료)</button>}
-        <button type="button" className="btn" onClick={onCustomize}>기존 자동차 꾸미기</button>
+        {onCustomize && <button type="button" className="btn" onClick={onCustomize}>기존 자동차 꾸미기</button>}
       </div>
     </div>
   );
@@ -115,9 +115,9 @@ export function AiResult({ job, localOriginal, phase, note, onRemake, onSave, on
       {note && <p className="garage-note" role="status">{note}</p>}
       <div className="garage-actions">
         {phase !== 'saved' && <button type="button" className="btn" disabled={phase === 'saving'} onClick={onRemake}>다시 만들기</button>}
-        {phase !== 'saved' && <button type="button" className="btn green big" disabled={phase === 'saving'} onClick={() => onSave(wheel)}>{phase === 'saving' ? '저장하는 중…' : '저장하고 꾸미기'}</button>}
+        {phase !== 'saved' && <button type="button" className="btn green big" disabled={phase === 'saving'} onClick={() => onSave(wheel)}>{phase === 'saving' ? '저장하는 중…' : onCustomize ? '저장하고 꾸미기' : '내 차로 저장'}</button>}
         {phase === 'saved' && <button type="button" className="btn green big" onClick={onRemake}>한 대 더 만들기</button>}
-        <button type="button" className="btn" onClick={onCustomize}>기존 자동차 꾸미기로</button>
+        {onCustomize && <button type="button" className="btn" onClick={onCustomize}>기존 자동차 꾸미기로</button>}
       </div>
     </div>
   );

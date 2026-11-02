@@ -8,9 +8,10 @@
 import * as THREE from 'three';
 import { toonMat } from './toon.js';
 import { Merger, vcMat } from './city.js';
-import { brickPaveTexture } from './textures.js';
+import { brickPaveTexture, GROUND } from './textures.js';
 import { benchGeo, benchSpot } from './props.js';
 import { gardenFountain, gardenShapes } from './roseGarden.js';
+import ROADS from '../data/roads.json' with { type: 'json' };
 
 const STONE = '#cfc6b6', STONE_DK = '#a9a091', HEDGE = '#3f8a3a', HEDGE_LT = '#5fae4c', LEAF = '#4f9a3a', LEAF_DK = '#3f8530';
 const FOUNTAIN_K = 0.85; // 장미정원 분수 (수반 바깥 반지름 1.9) 를 마당 폭에 맞게 줄임 → 1.6
@@ -33,6 +34,7 @@ export const plazaLayout = (hd) => {
     // 섬 나무 (world.treeList · 길가 나무와 같은 모델 · 크기 0.9 = 길가 나무 0.8~1.25 가운데쯤) · 큰길 차도에서 TREE_ROAD_CLEAR 넘게
     trees: [[-5.6, N + 1.3, 'pine'], [-2.75, N + 1.3, 'round'], [2.75, N + 1.3, 'round'], [5.6, N + 1.3, 'pine']],
     treeSize: 0.9,
+    pit: 1.2,                                             // 나무 구덩이 (정사각형 한 변 · 잔디 + 사방 낮은 펜스)
     // 아치 돌다리: 가운데가 rise 만큼 높은 완만한 아치 (사람 키 1.35 의 22%) · 양 끝은 땅 높이
     bridge: { hw: 1.8, z0: hd - 0.2, z1: hd + 3.2, rise: 0.3, seg: 8 },
     // 물길 앞(철길 쪽) 벽돌 보도 (덤불 담장 안쪽 전부 · 2.2칸: 가로등 뒤로 두 사람이 나란히 지나감) · 철길 쪽 덤불 담장 (광장 담장과 같은 잎 · 같은 높이 · 다리 · 청계 보행교 앞은 틈)
@@ -67,8 +69,35 @@ function flowerBush(M, colC, out, x, z) {
 }
 // 벽돌 바닥 판 (x0~x1 · z0~z1 · 한 장 = 1칸)
 //  칸마다 꼭짓점 (먼 곳이 가라앉는 휘는 지평선 셰이더를 땅과 같이 따라가게 · 큰 판 하나면 가운데가 땅 밑으로 묻힘)
-function brickFloor(add, x0, x1, z0, z1) {
-  const tex = brickPaveTexture(); tex.repeat.set(x1 - x0, z1 - z0);
+// 율곡로(광장들 북쪽 동서 큰길) 남쪽 차도 끝(연석 바깥) z — 섬 좌표 x 에서 (roads.json 중심선 + 반폭 · 차도는 roadSurface 가 이 선까지 그림)
+//  광장 · 시청 · 청계광장 부지 북쪽 끝(z −19)과 이 선 사이에 남던 잔디 띠를 각 바닥으로 채울 때 씀 (2026-11-01)
+const YULGOK = ROADS.roads.find((r) => r.name === '율곡로');
+export function yulgokEdgeZ(x) {
+  const p = YULGOK.points;
+  let i = 1;
+  while (i < p.length - 1 && p[i][0] < x) i++;
+  const [ax, az] = p[i - 1], [bx, bz] = p[i], u = (x - ax) / (bx - ax || 1);
+  return az + (bz - az) * u + YULGOK.halfWidth;
+}
+// 부지 북쪽 끝(z1) ~ 율곡로 연석(edge(x), 부지 기준) 사이 사다리꼴 바닥 판 (y 0.03 · 땅 판 위 · 차도는 안 덮음)
+export function northStripGeo(x0, x1, edge, z1) {
+  const g = new THREE.PlaneGeometry(x1 - x0, 1, Math.max(1, Math.ceil(x1 - x0)), 1).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0.03, 0);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) < 0 ? edge(pos.getX(i)) : z1); // 앞(-z) 줄은 연석 · 뒤 줄은 부지 끝
+  pos.needsUpdate = true; g.computeVertexNormals();
+  return g;
+}
+// 율곡로 쪽 벽돌 띠 (시청 앞마당 · 광화문광장과 같은 벽돌 · 줄눈이 부지 끝에서 이어지게 uv 1 = 1칸)
+//  ux · vz: 벽돌 무늬 기준점 (옆 바닥과 줄눈을 맞출 때 · 기본은 이 띠의 서쪽 끝 · 남쪽 끝)
+export function brickNorthStrip(add, x0, x1, edge, z1, ux = x0, vz = z1) {
+  const g = northStripGeo(x0, x1, edge, z1), pos = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) - ux, vz - pos.getZ(i));
+  const m = new THREE.Mesh(g, toonMat({ map: brickPaveTexture() })); m.receiveShadow = true; add(m);
+}
+
+//  ux · vz: 벽돌 무늬 기준점 (u = x − ux · v = vz − z) — 옆 바닥과 줄눈을 맞출 때 · 기본은 이 판의 서쪽 끝 · 남쪽 끝
+export function brickFloor(add, x0, x1, z0, z1, ux = x0, vz = z1) {
+  const tex = brickPaveTexture(); tex.repeat.set(x1 - x0, z1 - z0); tex.offset.set(x0 - ux, vz - z1);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.ceil(x1 - x0), Math.ceil(z1 - z0)), toonMat({ map: tex }));
   m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.03, (z0 + z1) / 2); m.receiveShadow = true; add(m);
 }
@@ -76,6 +105,9 @@ function brickFloor(add, x0, x1, z0, z1) {
 // ---------- 꽃 (레퍼런스 꽃밭: 아네모네 · 흰 장미 · 히아신스 · 튤립 · 백합 · 코스모스) ----------
 //  창포원 꽃(changpowonScene.flower)처럼 꽃잎은 납작한 팔면체 · 꽃마다 줄기 + 바닥 잎 · 크기는 창포원 꽃의 1.5배 (사람 무릎 높이)
 const PETAL = new THREE.OctahedronGeometry(1, 0).toNonIndexed();
+// 꽃잎은 둥글게: ROUND = 8각 렌즈 (납작하게 눌러 쓰면 둥근 꽃잎 · 팔면체는 마름모라 뾰족했음) · BUD = 둥근 공 (튤립 컵 · 히아신스 송이) · 잎은 PETAL 그대로 (뾰족해도 됨)
+export const ROUND = new THREE.SphereGeometry(1, 8, 2).toNonIndexed();
+export const BUD = new THREE.SphereGeometry(1, 6, 3).toNonIndexed(); // 6각 · 3단 (송이가 많은 히아신스라 가볍게)
 const KINDS = ['anemone', 'rose', 'hyacinth', 'tulip', 'lily', 'cosmos'];
 const ANEMONE = [['#ffffff', '#6a3fa0'], ['#e9d8f5', '#5a2f8a'], ['#f7cfe0', '#d6417f']]; // [꽃잎, 가운데]
 const ROSE = ['#ffffff', '#fff3d6', '#f6c8d8'];
@@ -83,7 +115,7 @@ const HYACINTH = [['#ffffff', '#f1ecf7'], ['#f8c6d8', '#f2a9c4']];
 const TULIP = ['#d81b60', '#c2185b', '#fff1c9'];
 const COSMOS = ['#e04fb5', '#f07ac8', '#f5a3d6'];
 function petals(F, x, y, z, n, off, sx, sz, tilt, color, a0 = 0) {
-  for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2; F.geom(PETAL, color, x + Math.cos(a) * off, y, z - Math.sin(a) * off, a, sx, 0.016, sz, 0, tilt); }
+  for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2; F.geom(ROUND, color, x + Math.cos(a) * off, y, z - Math.sin(a) * off, a, sx, 0.016, sz, 0, tilt); }
 }
 function bloom(F, kind, x, z, k, r) {
   const h = (0.3 + r() * 0.14) * k, pick = (arr) => arr[(r() * arr.length) | 0];
@@ -93,7 +125,7 @@ function bloom(F, kind, x, z, k, r) {
     const [pc, mid] = pick(ANEMONE), y = h + 0.02, a0 = r();
     leaves(3, 0.13 * k); stem(h);
     petals(F, x, y, z, 6, 0.11 * k, 0.12 * k, 0.085 * k, 0.32, pc, a0);
-    F.geom(PETAL, mid, x, y + 0.02, z, 0, 0.055 * k, 0.03, 0.055 * k);
+    F.geom(ROUND, mid, x, y + 0.02, z, 0, 0.055 * k, 0.03, 0.055 * k);
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; F.box(0.015 * k, 0.015 * k, 0.015 * k, '#2e1f3c', x + Math.cos(a) * 0.065 * k, y + 0.034, z - Math.sin(a) * 0.065 * k); }
   } else if (kind === 'rose') {
     const c = pick(ROSE);
@@ -104,15 +136,15 @@ function bloom(F, kind, x, z, k, r) {
   } else if (kind === 'hyacinth') {
     const c = pick(HYACINTH);
     leaves(3, 0.11 * k); stem(h * 0.65);
-    for (let q = 0; q < 7; q++) { const y = h * 0.6 + q * 0.04 * k, rr = (0.05 - q * 0.004) * k; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + q * 0.6; F.geom(PETAL, c[(i + q) % 2], x + Math.cos(a) * rr, y, z - Math.sin(a) * rr, a, 0.026 * k, 0.026 * k, 0.026 * k); } }
+    for (let q = 0; q < 7; q++) { const y = h * 0.6 + q * 0.04 * k, rr = (0.05 - q * 0.004) * k; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + q * 0.6; F.geom(BUD, c[(i + q) % 2], x + Math.cos(a) * rr, y, z - Math.sin(a) * rr, a, 0.026 * k, 0.026 * k, 0.026 * k); } }
   } else if (kind === 'tulip') {
     const c = pick(TULIP);
     leaves(2, 0.14 * k); stem(h);
-    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; F.geom(PETAL, c, x + Math.cos(a) * 0.03 * k, h + 0.05 * k, z - Math.sin(a) * 0.03 * k, a, 0.04 * k, 0.07 * k, 0.034 * k, 0, -0.18); }
-    F.geom(PETAL, c, x, h + 0.04 * k, z, 0, 0.034 * k, 0.055 * k, 0.034 * k);
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; F.geom(BUD, c, x + Math.cos(a) * 0.03 * k, h + 0.05 * k, z - Math.sin(a) * 0.03 * k, a, 0.04 * k, 0.07 * k, 0.034 * k, 0, -0.18); }
+    F.geom(BUD, c, x, h + 0.04 * k, z, 0, 0.034 * k, 0.055 * k, 0.034 * k);
   } else if (kind === 'lily') {
     leaves(4, 0.12 * k); stem(h);
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + r(); F.geom(PETAL, i % 2 ? '#ffffff' : '#fbf6e6', x + Math.cos(a) * 0.07 * k, h + 0.04 * k, z - Math.sin(a) * 0.07 * k, a, 0.1 * k, 0.018, 0.035 * k, 0, 0.45); } // 뒤로 젖힌 별 모양 꽃잎
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + r(); F.geom(ROUND, i % 2 ? '#ffffff' : '#fbf6e6', x + Math.cos(a) * 0.07 * k, h + 0.04 * k, z - Math.sin(a) * 0.07 * k, a, 0.1 * k, 0.018, 0.035 * k, 0, 0.45); } // 뒤로 젖힌 별 모양 꽃잎
     for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; F.box(0.008, 0.06 * k, 0.008, '#e0b23a', x + Math.cos(a) * 0.015 * k, h + 0.07 * k, z - Math.sin(a) * 0.015 * k); } // 수술
   } else {
     const c = pick(COSMOS);
@@ -144,17 +176,40 @@ export function bedFence(M, x, z0, z1) {
   for (const y of [0.08, 0.22]) M.box(0.02, 0.025, z1 - z0, '#3a2f2c', x, y, (z0 + z1) / 2);
 }
 
+// 가로수 구덩이: 벽돌 바닥 위 정사각형 잔디(한 변 a) · 둘레 돌 턱 · 사방 낮은 철 펜스 (모서리 기둥 + 창살 + 위아래 가로대 · 꽃밭 울타리와 같은 색)
+function treePit(M, x, z, a) {
+  const h = a / 2, IRON = '#3a2f2c';
+  M.box(a, 0.02, a, GROUND.grass, x, 0.04, z);
+  for (const s of [-1, 1]) { M.box(a + 0.08, 0.06, 0.06, '#cfc6b6', x, 0.05, z + s * h); M.box(0.06, 0.06, a, '#cfc6b6', x + s * h, 0.05, z); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) M.box(0.05, 0.36, 0.05, IRON, x + sx * h, 0.18, z + sz * h); // 모서리 기둥
+  for (const [ax, az, along] of [[0, -h, 'x'], [0, h, 'x'], [-h, 0, 'z'], [h, 0, 'z']]) {
+    for (const y of [0.12, 0.3]) M.box(along === 'x' ? a : 0.025, 0.025, along === 'x' ? 0.025 : a, IRON, x + ax, y, z + az); // 가로대
+    for (let t = -h + 0.15; t < h - 0.05; t += 0.15) M.box(0.02, 0.26, 0.02, IRON, x + (along === 'x' ? t : ax), 0.17, z + (along === 'x' ? az : t)); // 창살
+  }
+}
+
 export function buildGwanghwamunPlaza(ctx) {
   const { M, col, colC, sign, tree, add, world, l } = ctx;
   const { hw, hd } = l, P = plazaLayout(hd), { bank, yard } = P, N = -hd;
   const leaves = []; // 잎 덩어리 (덤불 담장 · 꽃 덤불) → 끝에서 인스턴싱 한 번
-  // 바닥: 부지는 잔디 칸 그대로 · 가운데 벽돌 마당 · 북쪽 입구 길 · 남쪽 둑 산책 띠
+  // 바닥: 가운데 벽돌 마당 · 북쪽 담장 밖 나무 줄 마당 (율곡로 연석까지 · 나무는 벽돌 위 가로수) · 남쪽 둑 산책 띠
+  //  북쪽은 마당과 줄눈이 이어지게 무늬 기준점을 마당에 맞춤 (2026-11-01: 예전엔 입구 길만 벽돌 · 나무 줄은 잔디)
   brickFloor(add, -yard.hx, yard.hx, yard.z0, yard.z1);
-  brickFloor(add, -P.northGate, P.northGate, N, yard.z0);
+  brickFloor(add, -hw, hw, N, yard.z0, -yard.hx, yard.z1);
+  brickNorthStrip(add, -hw, hw, (x) => yulgokEdgeZ(l.x + x) - l.z, N, -yard.hx, yard.z1);
+  for (let x = -hw + 0.5; x <= hw; x += 1) for (let z = N - 0.3; z < P.northWall.z0; z += 1) {
+    const c = { x: l.x + x, z: l.z + z, r: 0.75 }; // 벽돌 위에 덤불 · 꽃이 흩뿌려지지 않게 (나무 줄은 P.trees 그대로)
+    (world.propClear ||= []).push(c); (world.flowerClear ||= []).push(c);
+  }
   brickFloor(add, -hw, bank.east, bank.z0, bank.z1);
 
   // 북쪽 끝 나무 줄: 길가 나무와 같은 섬 나무 (world.treeList · 같은 모델 · 같은 크기 · 그림자 · 멀면 줄인 모델)
-  for (const [x, z, kind] of P.trees) tree(x, z, kind, P.treeSize);
+  //  벽돌 위 가로수처럼: 나무마다 정사각형 잔디 구덩이 + 사방 낮은 철 펜스 (펜스는 막힘)
+  for (const [x, z, kind] of P.trees) {
+    tree(x, z, kind, P.treeSize);
+    treePit(M, x, z, P.pit);
+    const h = P.pit / 2 + 0.03; col(x - h, x + h, z - h, z + h);
+  }
 
   // 덤불 담장: 북쪽 (가운데 입구) · 양옆 (북쪽 담장부터 남쪽 끝까지) · 남쪽 (카메라 쪽이라 낮게 · 가운데 길)
   const { northWall: NW, sideX: [sx0, sx1] } = P;

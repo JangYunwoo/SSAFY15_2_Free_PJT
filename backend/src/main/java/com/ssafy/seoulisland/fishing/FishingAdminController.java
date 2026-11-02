@@ -1,0 +1,78 @@
+package com.ssafy.seoulisland.fishing;
+
+import com.ssafy.seoulisland.admin.AdminWrite;
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
+import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+
+/** 관리자 낚시 · 도감 (/api/v1/admin/fishing/**, 관리자만 · CSRF · 사유 필수 · 감사 기록) */
+@RestController
+@RequestMapping("/api/v1/admin/fishing")
+public class FishingAdminController {
+    private final FishingAdminService admin;
+    private final AdminGuard guard;
+
+    public FishingAdminController(FishingAdminService admin, AdminGuard guard) {
+        this.admin = admin;
+        this.guard = guard;
+    }
+
+    public record ReasonBody(String reason) {}
+
+    @GetMapping
+    public Map<String, Object> overview(@CurrentPlayer PlayerPrincipal me) {
+        guard.require(me.accountId());
+        return admin.overview();
+    }
+
+    @AdminWrite("FISH_SPECIES_UPDATE")
+    @PutMapping("/species/{code}")
+    public Map<String, Object> species(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
+            @RequestBody FishingAdminService.SpeciesUpdate body) {
+        guard.require(me.accountId());
+        return admin.updateSpecies(me.playerId(), code, body);
+    }
+
+    @AdminWrite("FISH_GRADE_MIX_UPDATE")
+    @PutMapping("/grade-mix")
+    public Map<String, Object> mix(@CurrentPlayer PlayerPrincipal me, @RequestBody FishingAdminService.MixUpdate body) {
+        guard.require(me.accountId());
+        return admin.updateMix(me.playerId(), body);
+    }
+
+    @AdminWrite("FISH_FLAG_SET")
+    @PutMapping("/flags/{code}")
+    public Map<String, Boolean> flag(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
+            @RequestBody FishingAdminService.FlagUpdate body) {
+        guard.require(me.accountId());
+        return admin.setFlag(me.playerId(), code, body);
+    }
+
+    @AdminWrite("FISH_COLLECTION_FORCE_REGISTER")
+    @PostMapping("/players/{playerId}/collection/{code}")
+    public Map<String, Object> forceRegister(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId, @PathVariable String code,
+            @RequestBody ReasonBody body) {
+        guard.require(me.accountId());
+        return admin.forceRegister(me.playerId(), playerId, code, body == null ? null : body.reason());
+    }
+
+    @AdminWrite("FISH_COLLECTION_RESET")
+    @DeleteMapping("/players/{playerId}/collection")
+    public Map<String, Object> reset(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId, @RequestParam String reason) {
+        guard.require(me.accountId());
+        return admin.resetCollection(me.playerId(), playerId, reason);
+    }
+}

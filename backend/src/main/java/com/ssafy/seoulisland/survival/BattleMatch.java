@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.survival;
 
+import java.text.Normalizer;
 import java.util.*;
 import tools.jackson.databind.JsonNode;
 
@@ -23,10 +24,26 @@ final class BattleMatch {
     boolean practice,manualStart;
     String lobbyMode="queue",roomName="그림 총 배틀로얄",visibility="public",joinCode,gameMode="solo";
     String difficulty="normal";
+    /** 끝난 이유 (battle_matches.end_reason): last_standing · time_limit. 서버 규칙만 정하고 클라이언트 메시지는 건드리지 못한다 */
+    String endReason;
+    /** 관리자 강제 종료 (5번 추가할 일 A-3). null 이면 강제 종료 안 됨. 한 번 정하면 바뀌지 않는다 */
+    record AdminEnd(UUID adminPlayerId,String reason,long at,String phaseBefore,UUID auditId) {
+        Map<String,Object> view(){return map("adminPlayerId",adminPlayerId,"reason",reason,"at",at,"phaseBefore",phaseBefore,"auditId",auditId);}
+    }
+    AdminEnd adminEnd;
+    /** 방 하나의 tick 처리 시간 (BattleService.tickAt 이 잰다, 관리자 화면 A-1). 10초 창 최댓값 */
+    long tickNanosLast,tickNanosMax,tickWindowStartedAt;
+    void tickMeasured(long nanos,long now){
+        tickNanosLast=nanos;
+        if(now-tickWindowStartedAt>=10_000){tickWindowStartedAt=now;tickNanosMax=nanos;}
+        else if(nanos>tickNanosMax)tickNanosMax=nanos;
+    }
     BattleBots bots;
     final ArrayDeque<Map<String,Object>> worldEvents=new ArrayDeque<>();
-    long visualSequence;
+    long visualSequence,eliminationSequence;
     final ArrayDeque<Map<String,Object>> soundEvents=new ArrayDeque<>();
+    final ArrayDeque<Map<String,Object>> chatMessages=new ArrayDeque<>();
+    long chatSequence;
     long soundSequence;
     void sound(String kind,Fighter p){
         soundEvents.addLast(map("id",++soundSequence,"at",elapsed,"kind",kind,"actor",p.id,"x",p.x,"z",p.z,"category",kind.equals("shot")?p.gun().category:"","stepMode",p.prone||p.crouched?"crouch":BattleLocomotion.sprint(p)?"sprint":"walk"));
@@ -42,20 +59,22 @@ final class BattleMatch {
         final String id=UUID.randomUUID().toString(),category;
         int magazine;
         int burst;double lastFired=-10;
-        final Map<String,Integer> mods=new LinkedHashMap<>();
         Gun(String category){BattleRules.category(category);this.category=category;magazine=(int)BattleRules.stat(category,"magazine");}
-        double damage(){return BattleRules.stat(category,"damage")*(1+.1*mods.getOrDefault("power",0));}
-        double reload(){return BattleRules.stat(category,"reload")*(1-.1*mods.getOrDefault("reload",0));}
-        double spread(){return BattleRules.stat(category,"spread")*(1-.1*mods.getOrDefault("stable",0));}
+        double damage(){return BattleRules.stat(category,"damage");}
+        double reload(){return BattleRules.stat(category,"reload");}
+        double spread(){return BattleRules.stat(category,"spread");}
         double shotSpread(double now){
             if(!category.equals("rifle"))return spread();
             burst=now-lastFired>BattleRules.stat(category,"burstReset")?1:burst+1;lastFired=now;
             return spread()*Math.min(BattleRules.stat(category,"burstSpreadMax"),1+(burst-1)*BattleRules.stat(category,"burstSpreadGrowth"));
         }
-        Object view(){return map("id",id,"category",category,"magazine",magazine,"mods",new LinkedHashMap<>(mods));}
+        Object view(){return map("id",id,"category",category,"magazine",magazine);}
     }
     record FireAim(double yaw,double pitch) {}
+    record ChatPolicy(String scope,int team) {}
+    record ChatDraft(UUID id,String name,String text,ChatPolicy policy) {}
     static final class Fighter {
+        long lastChat;final com.ssafy.seoulisland.island.ChatSpamGuard.State chatSpam=new com.ssafy.seoulisland.island.ChatSpamGuard.State();
         final UUID id;final String name;final JsonNode art,look;
         final Gun[] guns=new Gun[2];
         final Map<String,Integer> ammo=new LinkedHashMap<>(Map.of("pistol",0,"rifle",0,"shotgun",0));
@@ -120,6 +139,8 @@ final class BattleMatch {
     }
     synchronized void leave(UUID id,long now){
         Fighter p=players.get(id);if(p==null||p.left)return;
+        // H2 (D-3): 끝난 뒤 나가기는 소켓만 정리한다. 우승자 alive · placement · 총은 그대로 (저장 결과와 화면이 같게)
+        if(phase.equals("finished")){p.left=true;p.socket=null;return;}
         stop(p);p.left=true;p.socket=null;
         if(phase.equals("waiting")){players.remove(id);if(Objects.equals(host,id)||!players.containsKey(host))host=nextHost();rosterVersion++;}
         else {p.eliminationCause="leave";eliminate(p);resolveDeaths(now);if(Objects.equals(host,id))host=nextHost();}
@@ -131,6 +152,33 @@ final class BattleMatch {
         require(phase.equals("waiting")&&!p.left&&p.connected(),"연결된 대기실에서 팀을 바꿀 수 있어요");require(team==1||team==2,"1팀 또는 2팀을 골라 주세요");
         if(p.team!=team){p.team=team;p.ready=false;rosterVersion++;}
     }
+    private static final com.ssafy.seoulisland.island.ChatSpamGuard DEFAULT_CHAT_SPAM=com.ssafy.seoulisland.island.ChatSpamGuard.battleDefaults();
+    synchronized ChatDraft beginChat(UUID id,String raw,long now){return beginChat(id,raw,now,DEFAULT_CHAT_SPAM);}
+    /** 도배(같은 말 반복 · 빠른 연속)는 IllegalArgumentException 으로 보낸 사람에게만 안내 */
+    synchronized ChatDraft beginChat(UUID id,String raw,long now,com.ssafy.seoulisland.island.ChatSpamGuard spam){
+        Fighter sender=member(id);require(!sender.left&&sender.connected(),"연결된 경기방에서만 채팅할 수 있어요");ChatPolicy policy=chatPolicy(sender);
+        String text=com.ssafy.seoulisland.island.ChatSensitive.mask(cleanChat(raw));require(!text.isEmpty()&&text.codePointCount(0,text.length())<=80&&text.codePoints().noneMatch(Character::isISOControl),"채팅은 1~80자로 입력해 주세요");
+        if(now-sender.lastChat<500)return null;sender.lastChat=now;
+        String spamRefusal=(spam==null?DEFAULT_CHAT_SPAM:spam).check(sender.chatSpam,text,now);require(spamRefusal==null,spamRefusal);
+        return new ChatDraft(id,sender.name,text,policy);
+    }
+    synchronized Map<String,Object> finishChat(ChatDraft draft,String text,long now){
+        Fighter sender=players.get(draft.id());if(sender==null||sender.left||!sender.connected())return null;
+        ChatPolicy current;try{current=chatPolicy(sender);}catch(IllegalArgumentException ignored){return null;}if(!current.equals(draft.policy()))return null;
+        Map<String,Object> message=map("id",sender.id,"seq",++chatSequence,"name",draft.name(),"sender",draft.name(),"senderTeam",sender.team,"text",text,"at",now,"scope",current.scope(),"team",current.team());
+        chatMessages.addLast(message);while(chatMessages.size()>30)chatMessages.removeFirst();return message;
+    }
+    ChatPolicy chatPolicy(Fighter sender){
+        require(!practice,"연습 경기에서는 채팅을 사용할 수 없어요");
+        if(phase.equals("waiting")||phase.equals("finished"))return new ChatPolicy("all",0);
+        if(gameMode.equals("team")&&(phase.equals("countdown")||phase.equals("playing")))return new ChatPolicy("team",sender.team);
+        throw new IllegalArgumentException("개인전 경기 중에는 채팅을 사용할 수 없어요");
+    }
+    synchronized List<Map<String,Object>> chatHistory(UUID viewer){
+        Fighter recipient=member(viewer);return chatMessages.stream().filter(message->chatVisible(message,recipient)).toList();
+    }
+    boolean chatVisible(Map<String,Object> message,Fighter recipient){return ((Number)message.get("team")).intValue()==0||((Number)message.get("team")).intValue()==recipient.team;}
+    static String cleanChat(String value){return value==null?"":Normalizer.normalize(value,Normalizer.Form.NFKC).strip().replaceAll("\\s+"," ");}
     boolean teamsReady(){return !gameMode.equals("team")||players.values().stream().filter(p->!p.left).map(p->p.team).collect(java.util.stream.Collectors.toSet()).containsAll(Set.of(1,2));}
     boolean canStart(){int minimum=manualStart?2:4;return phase.equals("waiting")&&players.size()>=minimum&&teamsReady()&&players.values().stream().allMatch(p->p.connected()&&!p.left&&(!manualStart||p.ready));}
     String startReason(){
@@ -253,7 +301,12 @@ final class BattleMatch {
         return null;
     }
     synchronized void tick(long now){
-        for(Fighter p:new ArrayList<>(players.values()))if(!p.left&&!p.connected()&&now-p.detachedAt>=30_000)leave(p.id,now);
+        List<Fighter> expired=new ArrayList<>();for(Fighter p:players.values())if(!p.left&&!p.connected()&&now-p.detachedAt>=30_000)expired.add(p);
+        if(phase.equals("playing")&&expired.size()>1){
+            // 같은 순간 만료된 사람은 함께 나간다 (D-4: 전원 만료 = all_left, 마지막 한 명이 "우승" 으로 남지 않게)
+            for(Fighter p:expired){stop(p);p.left=true;p.socket=null;p.eliminationCause="leave";eliminate(p);}
+            resolveDeaths(now);if(host==null||!players.containsKey(host)||players.get(host).left)host=nextHost();
+        }else for(Fighter p:expired)leave(p.id,now);
         int minimum=manualStart?2:4;
         if(phase.equals("countdown")&&(players.values().stream().filter(p->p.connected()&&!p.left).count()<minimum||manualStart&&players.values().stream().anyMatch(p->p.left||!p.connected()||!p.ready))){
             phase="waiting";startsAt=0;loot.clear();clearBullets();players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host)||!players.get(host).connected())host=nextHost();rosterVersion++;for(Fighter p:players.values()){p.alive=true;p.hp=100;p.ready=false;}return;
@@ -356,23 +409,34 @@ final class BattleMatch {
             if(source!=null){double bearing=Math.atan2(source.x-target.x,-(source.z-target.z));event.put("bearing",Math.round(bearing/(Math.PI/4))*(Math.PI/4));}
             target.events.add(event);
         }
-        if(target.hp==0){target.eliminationCause=source==null?"zone":"combat";if(source!=null)source.kills++;eliminate(target);}
+        if(target.hp==0){target.eliminationCause=source==null?"zone":"combat";if(source!=null)source.kills++;broadcastElimination(target,source,weapon);eliminate(target);}
+    }
+    void broadcastElimination(Fighter victim,Fighter killer,String weapon){
+        var event=map("type","elimination","id",++eliminationSequence,"victim",victim.name,"victimTeam",victim.team,"killer",killer==null?"":killer.name,"killerTeam",killer==null?0:killer.team,"cause",killer==null?"zone":"melee".equals(weapon)?"melee":"combat","weapon",weapon);
+        for(Fighter p:players.values())if(!p.left){while(p.events.size()>=20)p.events.removeFirst();p.events.addLast(event);}
     }
     void eliminate(Fighter p){if(!p.alive)return;p.alive=false;p.hp=0;p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);cancelGunAction(p);drop(p,0);drop(p,1);dropReserve(p);visual("eliminate","actor",p.id,"x",p.x,"y",BattleTerrain.height(p.x,p.z),"z",p.z);}
+    /** H3 (D-4): 일반 판에서 나가지 않은 사람이 0명 → 결과 없이 끝낸다 (BattleService.tickAt 이 aborted · all_left 로 저장, 보상 0) */
+    static final String ALL_LEFT="all_left";
     void resolveDeaths(long now){
         if(!phase.equals("playing"))return;
+        if(!practice&&players.values().stream().noneMatch(p->!p.bot&&!p.left)){
+            phase="finished";finishedAt=now;endReason=ALL_LEFT;
+            for(Fighter p:players.values())if(p.alive){p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);}
+            return;
+        }
         if(gameMode.equals("team")){
             Set<Integer> aliveTeams=new HashSet<>();for(Fighter p:players.values())if(p.alive&&!p.left)aliveTeams.add(p.team);
             for(Fighter p:players.values())if(!p.alive&&p.placement==0)p.placement=2;
-            if(aliveTeams.size()<=1){phase="finished";finishedAt=now;Integer winner=aliveTeams.stream().findFirst().orElse(null);for(Fighter p:players.values()){p.placement=winner==null||p.team==winner?1:2;if(p.alive){p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);}}}
+            if(aliveTeams.size()<=1){phase="finished";finishedAt=now;endReason="last_standing";Integer winner=aliveTeams.stream().findFirst().orElse(null);for(Fighter p:players.values()){p.placement=winner==null||p.team==winner?1:2;if(p.alive){p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);}}}
             return;
         }
         long remaining=players.values().stream().filter(p->p.alive&&!p.left).count();
         for(Fighter p:players.values())if(!p.alive&&p.placement==0)p.placement=(int)remaining+1;
-        if(remaining<=1){phase="finished";finishedAt=now;for(Fighter p:players.values())if(p.alive){p.placement=1;p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);}}
+        if(remaining<=1){phase="finished";finishedAt=now;endReason="last_standing";for(Fighter p:players.values())if(p.alive){p.placement=1;p.survived=elapsed;p.telemetry.finish(p,elapsed);stop(p);}}
     }
     void finishAtLimit(long now){
-        phase="finished";finishedAt=now;Set<Integer> winners=new HashSet<>();
+        phase="finished";finishedAt=now;endReason="time_limit";Set<Integer> winners=new HashSet<>();
         if(gameMode.equals("team")){
             Map<Integer,Double> scores=new HashMap<>();for(Fighter p:players.values())if(!p.left)scores.merge(p.team,(p.alive?1_000:0)+p.hp,Double::sum);
             double best=scores.values().stream().mapToDouble(Number::doubleValue).max().orElse(0);scores.forEach((team,score)->{if(score==best)winners.add(team);});
@@ -413,9 +477,53 @@ final class BattleMatch {
         boolean terminal=!me.alive||phase.equals("finished");
         Map<String,Object> result=map("ruleVersion",BattleRules.DATA.path("version").asText(),"difficulty",difficulty,"id",id,"mapVersion",BattleTerrain.VERSION,"you",you,"observer",eye.id,"host",host,"practice",practice,"phase",phase,"elapsed",elapsed,"duration",480*scale,"countdown",Math.max(0,(startsAt-now)/1000.0),"queueIn",Math.max(0,45-(now-created)/1000.0),"players",rows,"rosterVersion",rosterVersion,"zone",BattleRules.zone(elapsed,scale),"zoneCenter",zoneCenter(),"nextZone",nextZone(),"supplyIn",Arrays.stream(new int[]{150,270}).mapToDouble(at->at*scale-elapsed).filter(v->v>0).min().orElse(-1),"supplyCount",supplies.size(),"loot",loot.stream().filter(i->Math.hypot(i.x-eye.x,i.z-eye.z)<45).map(Item::view).toList(),"bullets",bullets.stream().filter(b->Math.hypot(b.x-eye.x,b.z-eye.z)<90&&(Objects.equals(b.owner,you)||Objects.equals(b.owner,eye.id)||visibleProjectile(eye,b))).map(Bullet::view).toList(),"audio",audible,"recap",terminal?BattleDamageRecap.view(me):null,"effects",effects,"events",events);
         if(terminal)result.put("telemetry",me.telemetry.view(me,elapsed));
+        if(phase.equals("finished")&&endReason!=null)result.put("endReason",endReason);
+        if(adminEnd!=null||phase.equals("finished")&&ALL_LEFT.equals(endReason))result.put("aborted",true);
         result.putAll(lobbyDetails());if(joinCode!=null)result.put("joinCode",joinCode);return result;
     }
     Map<String,Object> lobbyDetails(){return map("roomName",roomName,"lobbyMode",lobbyMode,"gameMode",gameMode,"visibility",visibility,"minPlayers",manualStart?2:4,"maxPlayers",8,"capacity",8,"connectedCount",players.values().stream().filter(Fighter::connected).count(),"readyCount",players.values().stream().filter(p->p.connected()&&p.ready&&!p.left).count(),"canStart",canStart(),"startReason",startReason(),"reconnectGraceSeconds",30);}
+    /**
+     * 관리자 목록 한 줄 (A-1). 방 정보 · 단계 · 인원 · 경과 · 안전 구역 · tick 만. 참가 코드 · 채팅 · 그림 · look · 위치는 넣지 않는다.
+     * node = 이 프로세스 색, resultSaved = 대전 결과 저장 여부 (서비스가 안다)
+     */
+    synchronized Map<String,Object> adminSummary(long now,String node,boolean resultSaved){
+        int humans=0,bots=0,connected=0,alive=0,left=0;
+        for(Fighter p:players.values()){
+            if(p.bot)bots++;else{humans++;if(p.socket!=null)connected++;}
+            if(p.alive&&!p.left)alive++;if(p.left)left++;
+        }
+        double limit=480*scale;
+        Map<String,Object> out=map("id",id,"node",node==null?"":node,"practice",practice,"lobbyMode",lobbyMode,"gameMode",gameMode,"visibility",visibility,"roomName",roomName,
+            "phase",phase,"humans",humans,"bots",bots,"connected",connected,"alive",alive,"left",left,
+            "elapsedSec",phase.equals("waiting")?Math.max(0,(now-created)/1000.0):elapsed,"limitSec",limit,"zone",adminZone(),
+            "tick",map("lastMs",tickNanosLast/1e6,"maxMs10s",tickNanosMax/1e6,"backlogMs",phase.equals("playing")?Math.max(0,now-lastStep-50):0),
+            "resultSaved",resultSaved,"adminEnd",adminEnd==null?null:adminEnd.view());
+        return out;
+    }
+    /**
+     * 안전 구역: elapsed 가 속한 줄 번호(1부터, 9단계) · 지금 반경 · 다음 수축이 끝난 뒤 반경 · 다음 수축까지 초.
+     * 지금 줄이 멈춤(from==to)이면 이 줄 끝까지 남은 초 · 다음 줄의 to, 줄어드는 중이면 0 · 이 줄의 to
+     */
+    Map<String,Object> adminZone(){
+        JsonNode rows=BattleRules.DATA.path("zone");int stages=rows.size(),stage=stages;double nextRadius=0,shrinkIn=0;
+        for(int i=0;i<stages;i++){
+            JsonNode row=rows.get(i);double end=row.path("end").asDouble()*scale;
+            if(elapsed<=end){
+                stage=i+1;boolean hold=row.path("from").asDouble()==row.path("to").asDouble();
+                JsonNode next=hold&&i+1<stages?rows.get(i+1):row;
+                nextRadius=next.path("to").asDouble()*scale;shrinkIn=hold&&i+1<stages?Math.max(0,end-elapsed):0;break;
+            }
+        }
+        return map("stage",stage,"stages",stages,"radius",BattleRules.zone(elapsed,scale)[0],"nextRadius",nextRadius,"shrinkInSec",shrinkIn);
+    }
+    /** 관리자 상세 (A-1) = 요약 + 참가자. 위치 · 탄약 · 채팅 · 그림은 넣지 않는다 */
+    synchronized Map<String,Object> adminDetail(long now,String node,boolean resultSaved){
+        Map<String,Object> out=adminSummary(now,node,resultSaved);List<Object> rows=new ArrayList<>();
+        for(Fighter p:players.values())rows.add(map("playerId",p.id,"name",p.name,"team",p.team,"bot",p.bot,"alive",p.alive,"left",p.left,"connected",p.connected(),
+            "reconnectMs",!p.connected()&&!p.left?Math.max(0,30_000-(now-p.detachedAt)):0,"hp",p.hp,"kills",p.kills,"damage",Math.round(p.damage),"placement",p.placement,
+            "lastInputAgoMs",p.bot||p.inputAt<=0?null:Math.max(0,now-p.inputAt),"ready",p.ready));
+        out.put("players",rows);return out;
+    }
     synchronized Object summary(){Map<String,Object> result=map("id",id,"name",roomName,"count",players.size(),"host",host,"created",created);result.putAll(lobbyDetails());return result;}
     static boolean visible(Fighter a,Fighter b){return BattleHitboxes.visiblePoint(a,b)!=null;}
     static boolean visibleProjectile(Fighter eye,Bullet b){return BattleRules.clearSight(new double[]{eye.x,BattleLocomotion.eye(eye),eye.z},new double[]{b.x,b.y,b.z},1-1e-9);}

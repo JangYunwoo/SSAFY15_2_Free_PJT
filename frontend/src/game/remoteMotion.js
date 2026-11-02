@@ -22,6 +22,22 @@ const CAR_SNAP = 12;             // m: 차도 같음
 const TS_WINDOW = 2000;          // ms: offset(도착 − 보낸 시각)의 최솟값을 이만큼 최근 점에서
 const TS_JUMP = 1000;            // ms: 도착 − 보낸 시각이 offset 에서 이만큼 넘게 벗어나면(보낸 쪽 새로고침 · 긴 끊김) 새로 잡음
 const U16 = 65536;
+const STALE_WINDOW = 2000;       // ms: 보낸 시각이 직전 점보다 이만큼 안에서 앞(옛것)이면 늦게 온 점으로 보고 버림 (14번 T4). 더 크면 보낸 쪽 새로고침
+
+/**
+ * 늦게 온 옛 점인지 (14번 T4): 보낸 시각 ts(u16)가 직전에 받은 ts 보다 조금(STALE_WINDOW 안) 앞이면 true.
+ * 같은 ts 는 받는다 (운전자 탭 숨김 신호 · 동승자 자리). 받아들이면 직전 ts 를 바꾼다.
+ */
+export function staleTs(holder, ts) {
+  if (!Number.isInteger(ts) || ts < 0 || ts >= U16) return false;
+  const last = holder.lastTs;
+  if (Number.isInteger(last)) {
+    const d = ((ts - last + U16 / 2) & (U16 - 1)) - U16 / 2;
+    if (d < 0 && d > -STALE_WINDOW) return true;
+  }
+  holder.lastTs = ts;
+  return false;
+}
 
 /** 방향 a → b 를 짧은 쪽으로 k 만큼 */
 export function lerpAngle(a, b, k) {
@@ -66,6 +82,19 @@ export function pushPose(r, p, now) {
   const slow = p.hz > 0 && p.hz < 10; // 중간 거리 (0.5초 간격)
   r.far = false;
   r.slow = slow;
+  if (!last) r.lastTs = undefined;
+  if (!staleTs(r, p.ts)) pushPoint(r, p, now, last, slow); // 늦게 온 옛 자세는 버림 (뒤로 갔다 오지 않게). 장소 · 동승은 아래에서 그대로
+  if (p.a) r.anim = p.a;
+  if (p.pl) r.place = p.pl;
+  if ('on' in p) {
+    const was = r.on;
+    r.on = p.on ?? null;
+    if (was && !r.on) r.st = 0; // 내림 → 좌석 비움 (ride 알림 seats 가 state 보다 먼저 와도 지우지 않게 바뀔 때만)
+  }
+  if (r.on && Number.isInteger(p.st)) r.st = p.st; // 좌석 번호 (14번 T1): v1 state 의 st · 바이너리는 ride 알림 seats (others.seats)
+}
+
+function pushPoint(r, p, now, last, slow) {
   const snap = last && Math.hypot(p.x - last.x, p.z - last.z) > SNAP * (slow ? 5 : 1);
   if (snap || !last) r.sync = null; // 점을 비우면 시각도 새로
   let t = sampleTime(r, p.ts, now);
@@ -77,9 +106,6 @@ export function pushPose(r, p, now) {
   const c = 'car' in p ? p.car : (last?.c ?? null);
   r.buf.push({ t, x: p.x, y: p.y, z: p.z, yaw: p.yaw, c: c && [c.x, c.z, c.h].every(Number.isFinite) ? c : null });
   if (r.buf.length > 24) r.buf.splice(0, r.buf.length - 24);
-  if (p.a) r.anim = p.a;
-  if (p.pl) r.place = p.pl;
-  if ('on' in p) r.on = p.on ?? null;
 }
 
 /** roster 의 먼 주민 p = { id, x, z, pl, c?: [x, z, h] } → 멂 표시 · 대강 자리에 세움. 받아들였으면 true */
@@ -90,6 +116,7 @@ export function markFar(r, p, now) {
     ? { x: p.c[0], z: p.c[1], h: p.c[2] ?? last?.c?.h ?? 0, d: false } : (last?.c ?? null);
   r.far = true;
   r.buf.length = 0;
+  r.lastTs = undefined;
   r.sync = null; // 다음 state 부터 보낸 시각을 새로 맞춤
   r.buf.push({ t: now, x: p.x, y: last?.y ?? 0, z: p.z, yaw: last?.yaw ?? 0, c });
   r.anim = 'idle'; // 제자리 걷기 하지 않게
@@ -161,9 +188,10 @@ export function pushFastCar(r, m, now) {
   if (![m?.x, m?.z, m?.h].every(Number.isFinite)) return false;
   let f = r.fast;
   const last = f?.buf[f.buf.length - 1];
+  if (f && last && now - f.at <= FAST_STALE && staleTs(f, m.ts)) return false; // 늦게 온 rc 는 버림 (14번 T4). 같은 ts 는 받음 (운전자 탭 숨김: 같은 자리 한 번 더 = 속도 0)
   const reset = !f || !last || now - f.at > FAST_STALE || Math.hypot(m.x - last.x, m.z - last.z) > CAR_SNAP;
   const shown = reset ? null : fastShown(f, now);
-  if (reset) f = r.fast = { buf: [], sync: null, at: now, blend: null };
+  if (reset) f = r.fast = { buf: [], sync: null, at: now, blend: null, lastTs: Number.isInteger(m.ts) ? m.ts : undefined };
   let t = sampleTime(f, m.ts, now);
   if (!reset) t = Math.max(t, last.t + 1); // 점 시각은 늘 앞으로
   f.buf.push({ t, x: m.x, z: m.z, h: m.h });

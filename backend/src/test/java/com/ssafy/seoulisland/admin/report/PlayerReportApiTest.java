@@ -161,7 +161,7 @@ class PlayerReportApiTest {
     }
 
     @Test
-    void 기존_Laya_신고도_관리자_조회에서_유효하다() {
+    void 기존_LAYA_신고는_관리자_화면에서_자동_신고로_보인다() {
         Who author = fx().member();
         Who admin = fx().admin();
         UUID id = UUID.randomUUID();
@@ -169,7 +169,10 @@ class PlayerReportApiTest {
         Res detail = fx().call(admin, "GET", "/api/v1/admin/player-reports/" + id, null);
         assertThat(detail.status()).isEqualTo(200);
         assertThat(detail.body().get("source")).isEqualTo("LAYA");
-        assertThat(detail.body().get("reporterName")).isEqualTo("Laya 자동 신고");
+        assertThat(detail.body().get("reporterName")).isEqualTo("자동 신고");
+        Res list = fx().call(admin, "GET", "/api/v1/admin/player-reports?status=ALL", null);
+        assertThat(list.status()).isEqualTo(200);
+        assertThat(String.valueOf(list.body())).contains("자동 신고").doesNotContain("Laya");
     }
 
     private final List<WebSocketSession> sockets = new ArrayList<>();
@@ -425,8 +428,13 @@ class PlayerReportApiTest {
             assertThat(String.valueOf(mail.get("body"))).contains("조치했어요").doesNotContain("채팅");
         }
 
+        // 두 번째 요청 (9번 2-c): 200 changed:false + 이미 처리한 결과, 제재 · 감사 그대로
         Res again = fx().call(admin, "POST", "/api/v1/admin/player-reports/" + id1 + "/resolve", body);
-        assertThat(again.status()).isEqualTo(409);
+        assertThat(again.status()).isEqualTo(200);
+        assertThat(again.body().get("changed")).isEqualTo(false);
+        assertThat(again.body().get("sanctionId")).isEqualTo(sanctionId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE action = 'SANCTION_ISSUE' AND target_id = ?",
+                Integer.class, target.playerId().toString())).isEqualTo(1);
     }
 
     @Test

@@ -139,7 +139,38 @@ final class NpcScene {
         if (full && !done.isEmpty()) {
             parts.add("오늘 있었던 일: " + String.join(" / ", done));
         }
+        // 6인방 어제 미션 결과 (4번 작업 4단계): 서버가 정한 사실 — LLM 이 바꾸지 않게 상황 줄에 그대로
+        NpcCareer.Result career = full ? NpcCareer.yesterday(npcCode, state.day()) : null;
+        if (career != null) {
+            parts.add("어제 한 일: " + career.line());
+        }
+        // 6인방 오늘 만남 (4번 작업 6단계): 계획표에 있는 사실만 — LLM 이 약속을 지어내지 않게
+        String meets = full ? meetLine(npcCode, state.day(), state.minute()) : null;
+        if (meets != null) {
+            parts.add(meets);
+        }
         return "(지금 세상: " + String.join(" · ", parts) + ")";
+    }
+
+    /**
+     * 6인방의 오늘 만남 한 줄 (계획표에서 읽음): "오늘 만남: 저녁 7시 하진욱 (지금 강남 헬스장에서 … 중)".
+     * 6인방(목소리 프로필이 있는 주민)이 아니거나 오늘 만남이 없으면 null — 기존 주민 상황 줄은 그대로
+     */
+    static String meetLine(String code, long day, int minute) {
+        if (NpcVoices.find(code).isEmpty()) {
+            return null;
+        }
+        List<String> out = new ArrayList<>();
+        for (NpcPlan.Entry e : NpcPlan.of(code, day)) {
+            if (e.meet() == null || NpcVoices.find(e.meet()).isEmpty()) {
+                continue;
+            }
+            int h = e.start() / 60;
+            String when = e.end() <= minute ? "끝남" : e.covers(minute) ? "지금 만나는 중" : "이따 만날 예정";
+            out.add(partOfDay(h) + " " + (h % 12 == 0 ? 12 : h % 12) + "시 " + NpcPeople.of(e.meet()).name() + " (" + when + ", "
+                    + NpcPlan.activity(e.id()).about() + ")");
+        }
+        return out.isEmpty() ? null : "오늘 만남: " + String.join(" / ", out);
     }
 
     static String partOfDay(int hour) {

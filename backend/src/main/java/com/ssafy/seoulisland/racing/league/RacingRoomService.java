@@ -44,6 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 판정 규칙은 {@link RacingRoomMatch}. 끝난 방은 사람마다 racing_results 한 줄(race_id = 방 × 사람)로 저장하고,
  * 랭크방은 같은 트랜잭션에서 RP 반영 (RacingRank.apply, 인원 = 출발한 사람 수). 같은 줄이 이미 있으면 다시 반영하지 않는다.
  */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.RACING)
 @Service
 public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.Endpoint {
     /** 방 · 소켓 · 보내기 · tick 은 공통 RoomHub (S7). 다시 붙기 20초 = RacingRoomMatch.RECONNECT_MS (완주 못 함 처리는 방 tick 이) */
@@ -203,6 +204,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     public synchronized Map<String, Object> join(PlayerPrincipal me, UUID id, Map<String, Object> body) {
         UUID existing = membership.get(me.playerId());
         if (id.equals(existing)) { Map<String, Object> v = me(me.playerId()); if (v != null) return v; }
+        hub.requireOpen();
         requireFree(me.playerId());
         RacingRoomMatch r = room(id);
         if (r.ranked() && !r.tier.equals(rank.view(me.playerId()).tier()))
@@ -332,6 +334,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         }
 
         @Override public void tick(RacingRoomMatch r, long now) { r.tick(now); }
+        @Override public boolean resultPending(RacingRoomMatch r) { return "finished".equals(r.phase) && !r.settled; }
         @Override public void result(RacingRoomMatch r) { if ("finished".equals(r.phase) && !r.settled) settle(r); }
         @Override public Object snapshot(RacingRoomMatch r, UUID player, long now) { return Map.of("t", "room", "room", r.view(player, now)); }
 
@@ -405,6 +408,14 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     /** 레이싱 경험치 (방 결과와 같은 트랜잭션). */
     private RacingXpService xp;
 
+    /** 13번 10장 #9: 판 끝 차 마모 (플래그 VEHICLE_WEAR_ENABLED 기본 꺼짐, 결과 행을 쓰는 같은 트랜잭션에서) */
+    private com.ssafy.seoulisland.vehicle.VehicleWear wear;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void vehicleWear(com.ssafy.seoulisland.vehicle.VehicleWear wear) {
+        this.wear = wear;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void xpService(RacingXpService xp) {
         this.xp = xp;
@@ -430,6 +441,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
                 r.mapId, r.laps, field - 1, !p.finished, place, p.finished ? p.finishTime : null, best, json.writeValueAsString(laps),
                 json.writeValueAsString(response), now.atOffset(ZoneOffset.UTC), r.ranked() ? "room_ranked" : "room_arcade",
                 change == null ? null : json.writeValueAsString(change), r.id, gained == null ? null : gained.points()).update();
+        if (wear != null && p.finished) wear.raceFinished(p.id, "racing-room:" + r.id);
         return response;
     }
 

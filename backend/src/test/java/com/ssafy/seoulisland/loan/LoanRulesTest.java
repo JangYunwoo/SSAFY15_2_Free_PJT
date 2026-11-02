@@ -12,9 +12,30 @@ class LoanRulesTest {
     static final Instant T0 = Instant.parse("2026-10-20T00:00:00Z");
 
     @Test void headroom_is_seventy_percent_of_price_minus_debt() {
-        assertThat(LoanRules.headroom(1500, 0)).isEqualTo(1050);
-        assertThat(LoanRules.headroom(1500, 1000)).isEqualTo(50);
-        assertThat(LoanRules.headroom(1500, 1200)).isZero();
+        assertThat(LoanRules.headroom(1500, 0, 70)).isEqualTo(1050);
+        assertThat(LoanRules.headroom(1500, 1000, 70)).isEqualTo(50);
+        assertThat(LoanRules.headroom(1500, 1200, 70)).isZero();
+    }
+
+    @Test void headroom_and_cash_limit_follow_the_configured_ltv_and_cap() {
+        assertThat(LoanRules.headroom(1500, 0, 50)).isEqualTo(750);
+        assertThat(LoanRules.headroom(1500, 800, 50)).isZero();
+        assertThat(LoanRules.headroom(1500, 0, 99)).isEqualTo(1485);
+        assertThat(LoanRules.cashLimit(5000, 0, 70, 500)).as("1회 최대에 걸림").isEqualTo(500);
+        assertThat(LoanRules.cashLimit(5000, 3400, 70, 500)).as("집 한도에 걸림").isEqualTo(100);
+        assertThat(LoanRules.cashLimit(5000, 0, 70, 300)).isEqualTo(300);
+    }
+
+    @Test void default_properties_equal_the_old_constants() {
+        var d = LoanProperties.defaults();
+        assertThat(d.ltvPct()).isEqualTo(70);
+        assertThat(d.dailyRateBps()).isEqualTo(100);
+        assertThat(d.termDays()).isEqualTo(14);
+        assertThat(d.graceDays()).isEqualTo(7);
+        assertThat(d.minCash()).isEqualTo(10);
+        assertThat(d.maxCash()).isEqualTo(500);
+        assertThat(d.maxActive()).isEqualTo(3);
+        assertThat(d.dayMinutes()).isEqualTo(1440);
     }
 
     @Test void daily_interest_rounds_up_and_stops_at_zero() {

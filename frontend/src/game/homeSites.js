@@ -7,7 +7,7 @@
 //  - spotError: 칸 지도 + 다른 집과의 간격 (서버 HomeSiteService 와 같은 규칙). 나무 · 벤치 · 건물 충돌체는 화면이 따로 봄
 // ============================================================
 import RULES from '../../../shared/home-sites.json' with { type: 'json' };
-import { NX, NZ, HX, HZ, T, ZN, EX, onGangwonIsland, nearLandmark } from './seoulMap.js';
+import { NX, NZ, HX, HZ, T, ZN, EX, LANDMARKS, onGangwonIsland, nearLandmark } from './seoulMap.js';
 import { onFarmIsland } from './farmIsland.js';
 import { PROPERTY_CLEAR } from '../data/propertyLots.js';
 import { RESIDENCE_CLEAR } from '../data/residences.js';
@@ -72,7 +72,10 @@ const overlaps = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a
 const SPAWN = (() => { const [x, z] = nearLandmark('gwanghwamun', 0.5, 1); return { x, z }; })();
 /** 칸 지도에서 뺄 곳 (사각형 · 원) — 지도(map)의 문 · 역 출구와 데이터 표의 부지 */
 export function homeBlockers(map) {
+  const hall = LANDMARKS.find((l) => l.id === 'cityhall');
   const rects = [...PROPERTY_CLEAR, ...RESIDENCE_CLEAR,
+    // 서울시청 남쪽 보도블럭 · 선로 옆 미니 정원 (부지 남쪽 끝 ~ 2호선 선로 · 부지 밖이라 따로 · cityHall.js railEdge)
+    ...(hall ? [{ x0: hall.x - hall.hw, x1: hall.x + hall.hw, z0: hall.z + hall.hd, z1: hall.z + hall.hd + 6 }] : []),
     { x0: REALTY_OFFICE.x - REALTY_OFFICE.w / 2 - 1.5, x1: REALTY_OFFICE.x + REALTY_OFFICE.w / 2 + 1.5, z0: REALTY_OFFICE.z - REALTY_OFFICE.d / 2 - 1.5, z1: REALTY_DOOR.retZ + 1.5 }];
   const circles = [{ x: SPAWN.x, z: SPAWN.z, r: 8 },
     ...(map.doors || []).map((d) => ({ x: d.x, z: d.z, r: 3 })),

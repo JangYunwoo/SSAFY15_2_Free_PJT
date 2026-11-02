@@ -10,15 +10,17 @@ import tools.jackson.databind.json.JsonMapper;
 class DuckboatRaceTest {
     static JsonNode golden(){try(var in=DuckboatRaceTest.class.getResourceAsStream("/duckboat-race-golden.json")){return JsonMapper.builder().build().readTree(in);}catch(Exception e){throw new IllegalStateException(e);}}
 
-    /** frontend/tests/duckboatGolden.js runScenario 와 같은 순서: steer → leave → tap → step. */
+    /** frontend/tests/duckboatGolden.js runScenario 와 같은 순서: steer → leave → 물대포(uses) → tap(feet 면 왼발·오른발 번갈아) → step. */
     static DuckboatRace run(JsonNode sc,List<double[][]> snaps){
         DuckboatRace race=new DuckboatRace(sc.path("seed").asInt(),sc.path("boats").asInt(),sc.path("humans").asInt());
         Map<Integer,List<Integer>> tapAt=new HashMap<>();
         for(var e:sc.path("taps").properties())for(JsonNode k:e.getValue())tapAt.computeIfAbsent(k.asInt(),x->new ArrayList<>()).add(Integer.parseInt(e.getKey()));
+        Set<Integer> feet=new HashSet<>();for(JsonNode f:sc.path("feet"))feet.add(f.asInt());Map<Integer,Integer> count=new HashMap<>();
         for(int k=1;k<=sc.path("steps").asInt();k++){
             for(JsonNode s:sc.path("steers"))if(s.get(0).asInt()==k)race.steer(s.get(1).asInt(),s.get(2).asInt());
             for(JsonNode s:sc.path("leave"))if(s.get(0).asInt()==k)race.toBot(s.get(1).asInt());
-            for(int i:tapAt.getOrDefault(k,List.of()))race.tap(i);
+            for(JsonNode s:sc.path("uses"))if(s.get(0).asInt()==k)race.useItem(s.get(1).asInt());
+            for(int i:tapAt.getOrDefault(k,List.of())){int n=count.merge(i,1,Integer::sum);race.tap(i,feet.contains(i)?1+(n%2):0);}
             race.step(DuckboatRace.STEP);race.events.clear();
             if(k%300==0)snaps.add(race.boats.stream().map(b->new double[]{b.x,b.z,b.v}).toArray(double[][]::new));
         }

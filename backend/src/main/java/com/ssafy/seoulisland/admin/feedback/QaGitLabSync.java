@@ -30,6 +30,12 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class QaGitLabSync {
 
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     private static final Logger log = LoggerFactory.getLogger(QaGitLabSync.class);
     static final int MAX_ATTEMPTS = 5;
     private static final int BATCH = 20;
@@ -54,6 +60,10 @@ public class QaGitLabSync {
 
     @Scheduled(fixedDelayString = "${app.qa.gitlab.sync-interval-ms:60000}", initialDelayString = "${app.qa.gitlab.sync-interval-ms:60000}")
     public void run() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "qa-gitlab-sync", this::runNow);
+    }
+
+    void runNow() {
         if (!props.enabled()) {
             return;
         }

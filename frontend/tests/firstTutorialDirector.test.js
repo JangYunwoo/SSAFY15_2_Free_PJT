@@ -55,3 +55,35 @@ test('튜토리얼은 첫 입력으로 문장만 완성하고 다음 입력으�
     await vite.close();
   }
 });
+
+test('도착 컷신 동안 섬 열차는 숨기고(컷신 열차와 겹치지 않게) 장면이 끝나면 다시 보이며, 컷신 열차의 공유 모양은 버리지 않는다', async () => {
+  const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {}, width: 1 })), set: (o, k, v) => { o[k] = v; return true; } });
+  globalThis.document ??= { createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => ctx2d }) };
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { TutorialDirector } = await vite.ssrLoadModule('/src/game/firstTutorial.js');
+    const { basic } = await vite.ssrLoadModule('/src/game/toon.js');
+    const rail = { hidden: false, win: basic({ color: '#d4eef6' }) };
+    const dir = Object.create(TutorialDirector.prototype);
+    dir.world = { railway: rail, groundY: () => 0, canWalk: () => true };
+    dir.props = new THREE.Group(); dir.bang = new THREE.Object3D(); dir.props.add(dir.bang);
+    dir.actor = { root: new THREE.Object3D() }; dir.guide = { root: new THREE.Object3D() };
+    dir.st = { x: 0, z: 0, exit: { x: 0, z: 2 }, along: { x: 1, z: 0 }, out: { x: 0, z: 1 }, head: 10 };
+
+    dir.shot_arrive();
+    assert.equal(rail.hidden, true);
+    const cars = dir.cars, geo = cars[0].children[0].geometry;
+    let disposed = false; geo.addEventListener('dispose', () => { disposed = true; });
+
+    dir.clearProps(); // 다음 장면으로
+    assert.equal(rail.hidden, false);
+    assert.equal(disposed, false);
+    assert.equal(cars[0].parent, null);
+
+    dir.shot_arrive(); // 다시 보기: 같은 열차를 다시 씀
+    assert.equal(dir.cars, cars);
+    assert.equal(rail.hidden, true);
+  } finally {
+    await vite.close();
+  }
+});

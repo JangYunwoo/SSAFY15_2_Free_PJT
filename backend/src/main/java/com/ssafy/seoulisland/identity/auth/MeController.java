@@ -5,6 +5,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -85,12 +86,13 @@ public class MeController {
         return authService.me(renamed);
     }
 
-    /** 마이페이지에서 10,000냥을 내고 닉네임을 변경한다. */
+    /** 마이페이지에서 10,000냥을 내고 닉네임을 변경한다. Idempotency-Key 필수 (같은 키 재전송 = 한 번만 차감). */
     @PatchMapping("/nickname")
     public MeResponse changeNickname(@CurrentPlayer PlayerPrincipal me,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody RenameNicknameRequest request,
             HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
-        PlayerPrincipal renamed = authService.paidRename(me, request.nickname());
+        PlayerPrincipal renamed = authService.paidRename(me, request.nickname(), idempotencyKey);
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authService.authenticationFor(renamed));
         SecurityContextHolder.setContext(context);

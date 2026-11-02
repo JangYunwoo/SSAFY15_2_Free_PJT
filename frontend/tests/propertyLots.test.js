@@ -109,7 +109,9 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 홍대 거리 재배치 (서쪽부터 놀이터 · 코인노래방 · 인형뽑기 · 미용실은 철길 북쪽): 옛 놀이터 자리가 비며 마포대로가 하나로 이어짐 · 트램 궤도 칸 몇 곳 1칸씩
   //  · 2차 지도 (2026-10-30): 율곡로 직선화 · 왕십리로 · 아차산로 삭제 · 2호선 왕십리 서쪽 곡선 · 고가를 사람 머리 위(1.85)로
   //  · 광화문광장 앞 2호선을 광장 남쪽 덤불 담장과 나란히 곧게 (물길 앞 보도를 넓힘) · 시청 정류장을 남산 비탈에서 떨어진 서쪽으로
-  assert.equal(planHash(map.transport), '6c28181f');
+  //  · 잠실야구장을 롯데월드 동쪽 잔디로 (옛 자리로 남부순환로가 하나로 이어짐)
+  //  · 성수대교 남단: 다리 끝에서 강가를 돌아 도산대로와 고리를 만들던 올림픽대로 토막을 뺌 (도산대로가 올림픽대로로 곧게)
+  assert.equal(planHash(map.transport), 'db0410b4');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {

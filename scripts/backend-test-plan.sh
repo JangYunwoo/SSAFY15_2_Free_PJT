@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
+# Prints the backend test plan for the changed files (run from the repository root):
+#   full                       run every backend test
+#   compile                    backend code changed but no test covers it: compile + one context smoke test
+#   tests + <class patterns>   run these `gradlew test --tests` patterns
+#   none                       nothing backend-related changed
+# Lines after the first that are not class patterns are signals for other jobs:
+#   migration                  Flyway SQL changed (PostgreSQL migration tests, 10번 D)
+#   python npc-relay|ai-worker Python code changed (python-test job)
+# The reason for `full` goes to stderr.
 set -euo pipefail
 
 mode="git"
@@ -32,10 +41,33 @@ else
   fi
 fi
 
+main_root="backend/src/main/java"
 test_root="backend/src/test/java"
+app_root="$main_root/com/ssafy/seoulisland"
 test_annotations='@(Test|ParameterizedTest|RepeatedTest|TestFactory)\b'
+hubs_file="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/backend-test-hubs.txt"
+# Reverse references reaching this many domain packages mean a shared change: run everything.
+full_threshold="${BACKEND_FULL_THRESHOLD:-12}"
 
 declare -A patterns=()
+declare -A signals=()
+declare -A ref_domains=()
+declare -A hubs=()
+backend_changed=0
+
+if [[ -f "$hubs_file" ]]; then
+  while IFS= read -r line; do
+    line="${line%%#*}"
+    line="${line//[[:space:]]/}"
+    if [[ -n "$line" ]]; then hubs["$line"]=1; fi
+  done < "$hubs_file"
+fi
+
+promote() {
+  echo "backend-test-plan: full ($1)" >&2
+  echo full
+  exit 0
+}
 
 add_pattern() {
   patterns["$1"]=1
@@ -71,15 +103,56 @@ test_file_patterns() {
   fi
 }
 
+# Top-level package under com.ssafy.seoulisland, or empty for the root package.
+domain_of() {
+  local relative="${1#"$app_root"/}"
+  [[ "$relative" == "$1" || "$relative" != */* ]] && return 0
+  printf '%s' "${relative%%/*}"
+}
+
 main_package_pattern() {
   local file="$1"
-  local relative="${file#backend/src/main/java/com/ssafy/seoulisland/}"
-  local domain="${relative%%/*}"
-  if [[ "$relative" == "$file" || "$domain" == "$relative" ]]; then
+  local domain
+  domain="$(domain_of "$file")"
+  if [[ -z "$domain" ]]; then
     add_pattern 'com.ssafy.seoulisland.*'
   elif grep -rqlE --include='*.java' "$test_annotations" "$test_root/com/ssafy/seoulisland/$domain" 2>/dev/null; then
     add_pattern "com.ssafy.seoulisland.${domain}.*"
   fi
+}
+
+# One level of reverse references for a changed main class X: Java files that name it by its fully qualified name,
+# import its package with '*', or sit in the same package and use its simple name. Referencing main files add their
+# domain package (when it has tests) and count towards the full threshold; referencing test classes are selected.
+reverse_references() {
+  local file="$1"
+  [[ -f "$file" ]] || return 0
+  local relative="${file#"$main_root"/}"
+  local class="${relative%.java}"
+  local fqcn="${class//\//.}"
+  local package="${fqcn%.*}" name="${fqcn##*.}" package_dir="${relative%/*}"
+  local matched domain
+  while IFS= read -r matched; do
+    [[ -z "$matched" || "$matched" == "$file" ]] && continue
+    case "$matched" in
+      "$test_root"/*)
+        if is_test_class "$matched"; then add_pattern "$(java_class_name "$matched")"; fi
+        ;;
+      "$main_root"/*)
+        domain="$(domain_of "$matched")"
+        if [[ -n "$domain" ]]; then ref_domains["$domain"]=1; fi
+        main_package_pattern "$matched"
+        ;;
+    esac
+  done < <(
+    {
+      grep -rlE --include='*.java' "(^|[^A-Za-z0-9_.])${fqcn//./\\.}([^A-Za-z0-9_]|$)" "$main_root" "$test_root" 2>/dev/null || true
+      grep -rlE --include='*.java' "^import ${package//./\\.}\.\*;" "$main_root" "$test_root" 2>/dev/null \
+        | xargs -r grep -lw -- "$name" 2>/dev/null || true
+      find "$main_root/$package_dir" "$test_root/$package_dir" -maxdepth 1 -name '*.java' 2>/dev/null \
+        | xargs -r grep -lw -- "$name" 2>/dev/null || true
+    } | LC_ALL=C sort -u
+  )
 }
 
 shared_patterns() {
@@ -97,7 +170,7 @@ shared_patterns() {
 
     while IFS= read -r matched; do
       main_package_pattern "$matched"
-    done < <(grep -rlF --include='*.java' -- "$needle" backend/src/main/java 2>/dev/null || true)
+    done < <(grep -rlF --include='*.java' -- "$needle" "$main_root" 2>/dev/null || true)
   done
 }
 
@@ -105,31 +178,74 @@ for file in "${files[@]}"; do
   file="${file#./}"
   case "$file" in
     backend/build.gradle|backend/settings.gradle|backend/gradle.properties|backend/gradle/wrapper/*)
-      echo full
-      exit 0
+      promote "build dependencies: $file"
+      ;;
+    # 10번 기본안 #3: the selector itself decides what runs, so a change to it runs everything.
+    scripts/backend-test-plan.sh|scripts/run-backend-tests.sh|scripts/backend-test-hubs.txt)
+      promote "test selector: $file"
+      ;;
+    backend/src/main/resources/application*.yml|backend/src/main/resources/application*.yaml|backend/src/main/resources/*.properties|backend/src/test/resources/application*.yml)
+      promote "application configuration: $file"
+      ;;
+    "$app_root"/SeoulIslandApplication.java)
+      promote "application entry point: $file"
       ;;
     "$test_root"/*.java)
+      backend_changed=1
       test_file_patterns "$file"
       ;;
-    backend/src/main/java/*.java)
+    "$main_root"/*.java)
+      backend_changed=1
+      domain="$(domain_of "$file")"
+      if [[ -n "$domain" && -n "${hubs[$domain]:-}" ]]; then
+        promote "hub package $domain (scripts/backend-test-hubs.txt): $file"
+      fi
       main_package_pattern "$file"
+      reverse_references "$file"
       ;;
     backend/src/main/resources/db/migration/*.sql)
+      backend_changed=1
       add_pattern 'com.ssafy.seoulisland.*Migration*Test'
+      signals[migration]=1
       ;;
     backend/src/main/resources/npc/*)
-      main_package_pattern backend/src/main/java/com/ssafy/seoulisland/npc/Npc.java
+      backend_changed=1
+      main_package_pattern "$app_root/npc/Npc.java"
+      ;;
+    backend/*)
+      backend_changed=1
       ;;
     shared/*)
       shared_patterns "$file"
       ;;
+    npc-relay/*)
+      signals["python npc-relay"]=1
+      ;;
+    ai-worker/*)
+      signals["python ai-worker"]=1
+      ;;
   esac
 done
 
-if (( ${#patterns[@]} == 0 )); then
-  echo none
-  exit 0
+if (( ${#ref_domains[@]} >= full_threshold )); then
+  promote "reverse references reach ${#ref_domains[@]} domain packages (>= $full_threshold)"
 fi
 
-echo tests
-printf '%s\n' "${!patterns[@]}" | LC_ALL=C sort
+# A class inside a selected domain package is already covered by that package's pattern.
+for pattern in "${!patterns[@]}"; do
+  rest="${pattern#com.ssafy.seoulisland.}"
+  if [[ "$rest" == "$pattern" || "$rest" != *.* || "$rest" == *'*'* ]]; then continue; fi
+  if [[ -n "${patterns["com.ssafy.seoulisland.${rest%%.*}.*"]:-}" ]]; then unset "patterns[$pattern]"; fi
+done
+
+if (( ${#patterns[@]} > 0 )); then
+  echo tests
+  printf '%s\n' "${!patterns[@]}" | LC_ALL=C sort
+elif (( backend_changed )); then
+  echo compile
+else
+  echo none
+fi
+if (( ${#signals[@]} > 0 )); then
+  printf '%s\n' "${!signals[@]}" | LC_ALL=C sort
+fi

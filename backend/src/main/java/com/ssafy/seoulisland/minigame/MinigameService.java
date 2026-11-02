@@ -23,6 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
+import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.game.GameCatalog;
 import com.ssafy.seoulisland.game.season.GameSeasonStandings;
 import com.ssafy.seoulisland.game.xp.GameXpService;
@@ -216,7 +217,7 @@ public class MinigameService {
         // 손 · 몸 인식(MEDIAPIPE)으로 시작한 카메라 게임 판은 한 판 냥 ×4 (시작 때 서버가 적은 input_mode 기준). 하루 한도는 그대로 — ×4 뒤에 줄인다
         long formula = GameCatalog.rewardFor(game.id(), score, run.inputMode());
         boolean handBonus = formula > GameCatalog.coinsFor(game.id(), score);
-        long coins = rewardCap.clamp(playerId, formula, now);
+        long coins = rewardCap.clamp(playerId, IncomeSource.MINIGAME, formula, now);
         int previousBest = best(playerId, game.id());
         db.sql("UPDATE minigame_runs SET status='ACCEPTED', submitted_at=?, score=?, awarded_coins=? WHERE id=?")
                 .params(at, score, coins, ticketId).update();

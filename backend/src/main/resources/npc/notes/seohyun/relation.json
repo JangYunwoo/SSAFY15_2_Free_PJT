@@ -1,0 +1,30 @@
+[
+  {"id": "seohyun.praise.1", "topic": "praise", "replies": [
+    {"text": "헐 진짜? 그런 말 들으면 오늘 밤 그림 두 배로 그려져!", "emotion": "surprised"},
+    {"text": "에이, 쑥스럽게! 근데 기분은 완전 좋다.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.thanks.1", "topic": "thanks", "replies": [
+    {"text": "에이, 뭘! 나도 재밌었어.", "emotion": "happy"},
+    {"text": "고맙긴, 우리 사이에!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아괜찮아! 벌써 다 잊었어.", "emotion": "happy"},
+    {"text": "미안할 거 하나도 없어. 그 마음만으로 충분해.", "emotion": "neutral"}
+  ]},
+  {"id": "seohyun.insult.1", "topic": "insult", "replies": [
+    {"text": "어, 그 말은 좀 아프다. 오늘 기분 안 좋은 일 있었어?", "emotion": "sad"},
+    {"text": "에이, 그건 좀 서운하다.", "emotion": "angry"}
+  ]},
+  {"id": "seohyun.confess.1", "topic": "confess", "replies": [
+    {"text": "헐, 갑자기? 얼굴 빨개졌잖아!", "emotion": "surprised"},
+    {"text": "나도 너 좋아! 친구로서 완전 최고야.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "당연하지! 우리 이미 친구 아니었어?", "emotion": "happy"},
+    {"text": "좋아! 오늘부터 밤 홍대 같이 쏘다니는 친구다!", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.lie.1", "topic": "lie", "replies": [
+    {"text": "진짜라니까! 나 거짓말 못 해, 얼굴에 다 티 나.", "emotion": "surprised"},
+    {"text": "크크, 못 믿겠으면 밤에 놀이터 와서 직접 봐!", "emotion": "happy"}
+  ]}
+]

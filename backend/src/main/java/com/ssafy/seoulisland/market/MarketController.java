@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.market;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
 import jakarta.validation.Valid;
@@ -16,7 +17,12 @@ import static com.ssafy.seoulisland.market.MarketDtos.*;
 public class MarketController {
     private final MarketService market;
     private final jakarta.servlet.http.HttpServletRequest request;
-    public MarketController(MarketService market,jakarta.servlet.http.HttpServletRequest request) { this.market=market; this.request=request; }
+    private final com.ssafy.seoulisland.admin.AdminGuard admins;
+    public MarketController(MarketService market,jakarta.servlet.http.HttpServletRequest request,com.ssafy.seoulisland.admin.AdminGuard admins) {
+        this.market=market; this.request=request; this.admins=admins;
+    }
+    /** 관리자 API: 세션 계정이 관리자가 아니면 403 NOT_OWNER (경로 안전망 AdminPathInterceptor 와 이중) */
+    private UUID admin(Authentication auth) { UUID account=account(auth); admins.require(account); return account; }
     private UUID account(Authentication auth) {
         var principal=(com.ssafy.seoulisland.identity.auth.PlayerPrincipal)auth.getPrincipal();
         String expected=request.getHeader("X-Player-ID");
@@ -131,18 +137,20 @@ public class MarketController {
         return result(market.report(account(auth),body,key));
     }
     @GetMapping("/admin/content-reports") Object reports(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
-        return market.reports(account(auth),cursor,size);
+        return market.reports(admin(auth),cursor,size);
     }
     @GetMapping("/admin/design-versions") Object queue(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
-        return market.reviewQueue(account(auth),cursor,size);
+        return market.reviewQueue(admin(auth),cursor,size);
     }
+    @AdminWrite("DESIGN_MODERATE")
     @PostMapping("/admin/design-versions/{id}/moderation") ResponseEntity<?> moderate(Authentication auth,@PathVariable UUID id,@Valid @RequestBody Moderate body,
             @RequestHeader("Idempotency-Key") String key) {
-        return result(market.moderate(account(auth),id,body,key));
+        return result(market.moderate(admin(auth),id,body,key));
     }
+    @AdminWrite("DESIGN_TARGET_PROVISION")
     @PostMapping("/admin/players/{id}/design-targets") ResponseEntity<?> provision(Authentication auth,@PathVariable UUID id,@Valid @RequestBody ProvisionTarget body,
             @RequestHeader("Idempotency-Key") String key) {
-        return result(market.provision(account(auth),id,body.templateId(),key));
+        return result(market.provision(admin(auth),id,body.templateId(),body.reason(),key));
     }
-    @GetMapping("/admin/market/metrics") Object metrics(Authentication auth) { return market.metrics(account(auth)); }
+    @GetMapping("/admin/market/metrics") Object metrics(Authentication auth) { return market.metrics(admin(auth)); }
 }

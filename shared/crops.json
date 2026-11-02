@@ -1,7 +1,7 @@
 {
   "farm": {
     "basePlots": 4,
-    "maxPlots": 12,
+    "maxPlots": 16,
     "expandStep": 2,
     "expandPriceUnit": 200,
     "lotPrice": 500,

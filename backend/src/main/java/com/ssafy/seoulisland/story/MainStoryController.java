@@ -1,8 +1,10 @@
 package com.ssafy.seoulisland.story;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,13 +18,49 @@ import com.ssafy.seoulisland.story.MainStoryDtos.Snapshot;
 public class MainStoryController {
     private final MainStoryService service;
     private final StoryProgressionService progression;
+    private final ContentPassportService passport;
+    private final LongGoalService longGoals;
+    private final FinaleService finale;
 
-    public MainStoryController(MainStoryService service, StoryProgressionService progression) {
-        this.service = service; this.progression = progression;
+    public MainStoryController(MainStoryService service, StoryProgressionService progression, ContentPassportService passport,
+            LongGoalService longGoals, FinaleService finale) {
+        this.service = service; this.progression = progression; this.passport = passport; this.longGoals = longGoals;
+        this.finale = finale;
     }
 
     @GetMapping
     Snapshot get(@CurrentPlayer PlayerPrincipal me) { return service.get(me.playerId()); }
+
+    /** 막 구조와 콘텐츠 여권 (서버 원장으로 소급 채움) */
+    @GetMapping("/passport")
+    ContentPassportService.Passport passport(@CurrentPlayer PlayerPrincipal me) { return passport.get(me.playerId()); }
+
+    /** 장기 목표 현황: 프리미엄 아파트 · 레이싱 영구 숙련 · 순자산 (2번작업 5단계). */
+    @GetMapping("/long-goals")
+    LongGoalService.LongGoals longGoals(@CurrentPlayer PlayerPrincipal me) { return longGoals.of(me.playerId()); }
+
+    /** 5막 최종 자격(조건별 막힌 이유) · 본편 완료 여부 · 엔딩 기록 (2번작업 8단계). */
+    @GetMapping("/finale")
+    FinaleService.View finale(@CurrentPlayer PlayerPrincipal me) { return finale.view(me.playerId()); }
+
+    /** 피날레 애니메이션용 지금 기록 (6장 완료 · 다시 보기 · 1101 #22). 읽기만 한다. */
+    @GetMapping("/finale/recap")
+    java.util.Map<String, Object> finaleRecap(@CurrentPlayer PlayerPrincipal me) { return finale.recap(me.playerId()); }
+
+    /** 본편 완료 확정 (Idempotency-Key 필수). 서버가 자격을 다시 판정하고 보상 · 기록 스냅샷을 한 번만 만든다. */
+    @PostMapping("/finale/complete")
+    ResponseEntity<?> completeFinale(@CurrentPlayer PlayerPrincipal me, @RequestHeader("Idempotency-Key") String key) {
+        var result = finale.complete(me.playerId(), key);
+        return ResponseEntity.status(result.status()).body(result.body());
+    }
+
+    /** 엔딩 확인 상태 {status: WATCHED|SKIPPED|FALLBACK} — 완료 · 보상과 무관, 다시 보기마다 호출 */
+    @PostMapping("/finale/ending")
+    FinaleService.Ending endingViewed(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) EndingRequest body) {
+        return finale.recordView(me.playerId(), body == null ? null : body.status());
+    }
+
+    record EndingRequest(String status) {}
 
     @PostMapping("/opt-in")
     Snapshot optIn(@CurrentPlayer PlayerPrincipal me) { return service.optIn(me.playerId()); }
@@ -60,13 +98,29 @@ public class MainStoryController {
         progression.talkedToLocalNpc(me.playerId()); return service.get(me.playerId());
     }
 
-    @PostMapping("/events/first-doodle")
-    Snapshot firstDoodle(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) FirstDoodleRequest body) {
-        progression.completedFirstDoodle(me.playerId(), body == null ? null : body.thumbnail());
-        return service.get(me.playerId());
+    /** 1장 걸어서 홍대 도착 (서버 위치로 확인 · 1101 #5) */
+    @PostMapping("/events/hongdae-arrived")
+    Snapshot hongdaeArrived(@CurrentPlayer PlayerPrincipal me) {
+        progression.arrivedHongdae(me.playerId()); return service.get(me.playerId());
     }
 
-    record FirstDoodleRequest(String thumbnail) {}
+    /** 1장 홍대 둘러보기 한 자리 (서버 위치로 확인) */
+    @PostMapping("/events/hongdae-spot")
+    Snapshot hongdaeSpot(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) GyeongbokLapRequest body) {
+        progression.visitHongdaeSpot(me.playerId(), body == null ? null : body.checkpoint()); return service.get(me.playerId());
+    }
+
+    /** 2장 보리와 이야기 (지하철이 아니어도 보리에게 가는 단계 통과 · 1101 #6) */
+    @PostMapping("/events/bori-met")
+    Snapshot boriMet(@CurrentPlayer PlayerPrincipal me) {
+        progression.metBori(me.playerId()); return service.get(me.playerId());
+    }
+
+    /** 2장 강남 유나와 이야기 (1101 #7) */
+    @PostMapping("/events/yuna-met")
+    Snapshot yunaMet(@CurrentPlayer PlayerPrincipal me) {
+        progression.metYuna(me.playerId()); return service.get(me.playerId());
+    }
 
     @PostMapping("/events/subway-ride")
     Snapshot subwayRide(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) SubwayRideRequest body) {

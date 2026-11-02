@@ -16,8 +16,9 @@ import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
-import com.ssafy.seoulisland.economy.CoinTransaction;
+
 import com.ssafy.seoulisland.economy.CoinTransactionRepository;
+import com.ssafy.seoulisland.economy.CoinLedger;
 import com.ssafy.seoulisland.identity.Account;
 import com.ssafy.seoulisland.identity.AccountRepository;
 import com.ssafy.seoulisland.identity.AccountRole;
@@ -30,6 +31,8 @@ import com.ssafy.seoulisland.identity.GamePlayerRepository;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.AccountSummary;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.MeResponse;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.PlayerSummary;
+import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.story.MainStoryService;
 
 /**
@@ -53,6 +56,8 @@ public class AuthService {
     private final MainStoryService mainStory;
     private final CoinTransactionRepository coinTransactions;
     private final ApplicationEventPublisher events;
+    private final BusinessOperations operations;
+    private final CoinLedger ledger;
 
     public static final long NICKNAME_CHANGE_COST = 10_000L;
     private static final String PENDING_NICKNAME_PREFIX = "pending_";
@@ -77,7 +82,10 @@ public class AuthService {
             MainStoryService mainStory,
             CoinTransactionRepository coinTransactions,
             ApplicationEventPublisher events,
-            org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.identity.LoginRestriction> restrictions) {
+            org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.identity.LoginRestriction> restrictions,
+            BusinessOperations operations, CoinLedger ledger) {
+        this.operations = operations;
+        this.ledger = ledger;
         this.restrictions = restrictions;
         this.db=db;
         this.accounts = accounts;
@@ -224,34 +232,53 @@ public class AuthService {
         return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);
     }
 
-    /** 마이페이지 닉네임 변경. 플레이어 잠금 안에서 이름과 10,000냥을 함께 바꾼다. */
-    public PlayerPrincipal paidRename(PlayerPrincipal principal, String rawNickname) {
+    /**
+     * 마이페이지 닉네임 변경. 플레이어 잠금 안에서 이름과 10,000냥을 함께 바꾼다.
+     * 멱등 (13번 9-3): 같은 Idempotency-Key 재전송은 처음 응답 · 원장 1행, 같은 키 다른 이름은 409.
+     */
+    public PlayerPrincipal paidRename(PlayerPrincipal principal, String rawNickname, String idempotencyKey) {
         String nickname = rawNickname == null ? "" : rawNickname.trim();
         if (nickname.isEmpty() || nickname.length() > 8) {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "닉네임은 1~8글자로 입력해 주세요.");
         }
-
-        GamePlayer player = players.findByIdForUpdate(principal.playerId()).orElseThrow(ApiV1Exception::notFound);
-        if (nickname.equals(player.getNickname())) {
-            return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);
-        }
-        if (players.existsByNickname(nickname)) {
-            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 사용 중인 닉네임입니다.");
-        }
-        if (!player.debit(NICKNAME_CHANGE_COST)) {
-            throw ApiV1Exception.of(ErrorCode.INSUFFICIENT_COIN, "닉네임 변경에는 10,000냥이 필요합니다.");
-        }
-
-        player.rename(nickname);
+        UUID player = db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(principal.playerId()).query(UUID.class).optional()
+                .orElseThrow(ApiV1Exception::notFound);
+        BusinessOperations.Result result;
         try {
-            players.saveAndFlush(player);
-            coinTransactions.save(new CoinTransaction(player, -NICKNAME_CHANGE_COST, player.getCoinBalance(),
-                    CoinReasonType.NICKNAME_CHANGE, null, null, CoinLegType.PRIMARY));
-        } catch (DataIntegrityViolationException e) {
-            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 사용 중인 닉네임입니다.");
+            result = operations.execute(player, "NICKNAME_CHANGE", idempotencyKey, "nickname:" + nickname, 200, op -> {
+                String current = db.sql("SELECT nickname FROM players WHERE id = ?").param(player).query(String.class).single();
+                if (nickname.equals(current)) return java.util.Map.of("nickname", nickname, "charged", false);
+                boolean taken = db.sql("SELECT EXISTS(SELECT 1 FROM players WHERE nickname = ? AND id <> ?)").params(nickname, player)
+                        .query(Boolean.class).single();
+                if (taken) throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 사용 중인 닉네임입니다.");
+                long balance = db.sql("SELECT coin_balance FROM players WHERE id = ?").param(player).query(Long.class).single();
+                if (balance < NICKNAME_CHANGE_COST) {
+                    throw ApiV1Exception.detailed(ErrorCode.INSUFFICIENT_COIN, "닉네임 변경에는 10,000냥이 필요합니다.",
+                            "price", NICKNAME_CHANGE_COST, "coinBalance", balance);
+                }
+                long after = ledger.debit(player, NICKNAME_CHANGE_COST, CoinReasonType.NICKNAME_CHANGE, op, op, CoinLegType.PRIMARY);
+                try {
+                    db.sql("UPDATE players SET nickname = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")
+                            .params(nickname, player).update();
+                } catch (DataIntegrityViolationException e) {
+                    throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 사용 중인 닉네임입니다.");
+                }
+                return java.util.Map.of("nickname", nickname, "charged", true, "coinBalance", after);
+            });
+        } catch (ApiProblem e) {
+            // 멱등 키 · 원장 오류를 이 API 의 v1 오류 봉투로
+            ErrorCode code = switch (e.code()) {
+                case "IDEMPOTENCY_KEY_REUSED" -> ErrorCode.IDEMPOTENCY_KEY_REUSED;
+                case "INSUFFICIENT_COIN" -> ErrorCode.INSUFFICIENT_COIN;
+                default -> ErrorCode.INVALID_REQUEST;
+            };
+            throw new ApiV1Exception(code, e.getMessage(), e.details());
         }
-        events.publishEvent(new NicknameChanged(principal.playerId(), nickname));
-        return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);
+        String renamed = result.body().path("nickname").asString(nickname);
+        if (result.body().path("charged").asBoolean(false)) {
+            events.publishEvent(new NicknameChanged(principal.playerId(), renamed));
+        }
+        return new PlayerPrincipal(principal.accountId(), principal.playerId(), renamed);
     }
 
     /**

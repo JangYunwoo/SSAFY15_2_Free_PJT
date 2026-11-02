@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mergeNotices, noticeText } from '../src/game/gameNotices.js';
+
+const noticesSource = readFileSync(new URL('../src/components/PhoneNotices.jsx', import.meta.url), 'utf8');
 
 const n = (id) => ({ id, kind: 'LOTTO', title: `공지 ${id}`, body: '' });
 
@@ -22,4 +25,10 @@ test('알림 한 줄: 아이콘 · 제목 · 본문', () => {
   assert.equal(noticeText({ id: 1, kind: 'LOTTO', title: '로또 12회 추첨 결과', body: '당첨 번호 1 · 2' }), '🎱 로또 12회 추첨 결과 · 당첨 번호 1 · 2');
   assert.equal(noticeText({ id: 2, kind: 'NEW_ITEM', title: '상점에 새 물건이 들어왔어요', body: '' }), '🛍️ 상점에 새 물건이 들어왔어요');
   assert.equal(noticeText({ id: 3, kind: 'ETC', title: '안내', body: '' }), '📢 안내');
+});
+
+test('폰 공지는 목록을 누르면 전체 본문 읽기 창을 연다', () => {
+  assert.match(noticesSource, /onClick=\{\(\) => open\(n\)\}/);
+  assert.match(noticesSource, /reading && <NoticeReader/);
+  assert.match(noticesSource, /<dialog[\s\S]*mail-reader-body[\s\S]*notice\.body/);
 });

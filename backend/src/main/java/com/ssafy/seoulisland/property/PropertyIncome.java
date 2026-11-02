@@ -65,13 +65,13 @@ public final class PropertyIncome {
         return new ApiProblem(409, "ARITHMETIC_OVERFLOW", "금액이 허용 범위를 넘었습니다.");
     }
 
-    /** 판매 견적. 가격은 v1 에서 분양가(base_price) 그대로다. */
-    public record Quote(long currentPrice, long gross, long fee, long payout, Long paybackMinutes) {}
+    /** 판매 견적. basis 는 부르는 쪽이 {@link SellBasis} 로 고른 기준 가격이다. */
+    public record Quote(long basis, long gross, long fee, long payout, Long paybackMinutes) {}
 
-    public static Quote quote(long currentPrice, int sellRateBp, int sellFeeBp, long netPerMinute) {
-        long gross = multiply(currentPrice, sellRateBp) / 10_000;
-        long fee = multiply(currentPrice, sellFeeBp) / 10_000;
-        return new Quote(currentPrice, gross, fee, Math.max(gross - fee, 0), payback(currentPrice, netPerMinute));
+    public static Quote quote(long basis, int sellRateBp, int sellFeeBp, long netPerMinute) {
+        long gross = multiply(basis, sellRateBp) / 10_000;
+        long fee = multiply(basis, sellFeeBp) / 10_000;
+        return new Quote(basis, gross, fee, Math.max(gross - fee, 0), payback(basis, netPerMinute));
     }
 
     /** 순수익만으로 가격을 회수하는 분 (올림). 순수익 0 이면 null. */

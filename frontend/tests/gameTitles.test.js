@@ -7,9 +7,9 @@ test('profile game line shows tier, level, rank, record and title steps', () => 
     steps: [{ level: 10, label: '한강 낚시꾼', earned: true }, { level: 25, label: '월척 사냥꾼', earned: false }, { level: 50, label: '낚시왕', earned: false }] });
   assert.equal(g.icon, '🥈');
   assert.equal(g.name, '낚시');
-  assert.equal(g.line, '실버 Lv 12 · 숙련 3위 · 내 기록 1,240점');
+  assert.equal(g.line, '실버 Lv 12 · 숙련 3위 · 내 기록 1,240점 · 30판');
   assert.equal(g.steps, '✅ 한강 낚시꾼 · ⬜ 월척 사냥꾼 · ⬜ 낚시왕');
-  assert.match(gameSummaryLine({ level: 2, tier: 'BRONZE', tierLabel: '브론즈', plays: 4, wins: 2, best: null, rank: 1, steps: [] }).line, /우승 2번/);
+  assert.match(gameSummaryLine({ level: 2, tier: 'BRONZE', tierLabel: '브론즈', plays: 4, wins: 2, best: null, rank: 1, steps: [] }).line, /4판 2승/);
   assert.equal(gameSummaryLine(null), null);
 });
 
@@ -21,5 +21,5 @@ test('title picker labels name the game or the season', () => {
 
 test('profile game line shows this season rank when the server sends one', () => {
   const g = gameSummaryLine({ level: 12, tier: 'SILVER', tierLabel: '실버', plays: 3, wins: 0, best: 90, rank: 3, seasonRank: 2, steps: [] });
-  assert.equal(g.line, '실버 Lv 12 · 숙련 3위 · 시즌 2위 · 내 기록 90점');
+  assert.equal(g.line, '실버 Lv 12 · 숙련 3위 · 시즌 2위 · 내 기록 90점 · 3판');
 });

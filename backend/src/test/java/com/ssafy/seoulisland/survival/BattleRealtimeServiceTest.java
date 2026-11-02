@@ -58,6 +58,30 @@ class BattleRealtimeServiceTest {
         }
     }
 
+    @Test void lobbyChatIsValidatedAndBroadcastOnlyInsideTheRoom()throws Exception{
+        var mapper=new JsonMapper();var service=new BattleService(mock(BattleStore.class),mapper);var room=new BattleMatch(System.currentTimeMillis(),new Random(4));service.rooms.put(room.id,room);
+        var a=UUID.randomUUID();var b=UUID.randomUUID();room.join(a,"노비",mapper.readTree("{}"),null,System.currentTimeMillis());room.join(b,"지우",mapper.readTree("{}"),null,System.currentTimeMillis());service.membership.put(a,room.id);service.membership.put(b,room.id);
+        var qa=new LinkedBlockingQueue<String>();var qb=new LinkedBlockingQueue<String>();
+        WebSocketSession sa=mock(WebSocketSession.class),sb=mock(WebSocketSession.class);when(sa.getId()).thenReturn("chat-a");when(sb.getId()).thenReturn("chat-b");when(sa.isOpen()).thenReturn(true);when(sb.isOpen()).thenReturn(true);
+        doAnswer(call->{qa.add(((TextMessage)call.getArgument(0)).getPayload());return null;}).when(sa).sendMessage(any());doAnswer(call->{qb.add(((TextMessage)call.getArgument(0)).getPayload());return null;}).when(sb).sendMessage(any());
+        try{
+            service.attach(room.id,new PlayerPrincipal(a,a,"노비"),sa);service.attach(room.id,new PlayerPrincipal(b,b,"지우"),sb);assertThat(qa.poll(3,TimeUnit.SECONDS)).isNotNull();assertThat(qb.poll(3,TimeUnit.SECONDS)).isNotNull();
+            service.receive("chat-a",mapper.readTree("{\"t\":\"chat\",\"text\":\"  출발   준비!  \"}"));
+            for(var queue:List.of(qa,qb)){var chat=mapper.readTree(queue.poll(3,TimeUnit.SECONDS));assertThat(chat.path("t").asText()).isEqualTo("chat");assertThat(chat.path("id").asText()).isEqualTo(a.toString());assertThat(chat.path("name").asText()).isEqualTo("노비");assertThat(chat.path("text").asText()).isEqualTo("출발 준비!");}
+            service.receive("chat-a",mapper.readTree("{\"t\":\"chat\",\"text\":\"도배\"}"));assertThat(qa.poll(150,TimeUnit.MILLISECONDS)).isNull();assertThat(qb.poll(150,TimeUnit.MILLISECONDS)).isNull();
+            service.receive("chat-a",mapper.valueToTree(BattleMatch.map("t","chat","text","가".repeat(81))));var denied=mapper.readTree(qa.poll(3,TimeUnit.SECONDS));assertThat(denied.path("t").asText()).isEqualTo("denied");assertThat(qb.poll(150,TimeUnit.MILLISECONDS)).isNull();
+        }finally{service.close();}
+    }
+
+    @Test void slowChatModerationDoesNotHoldTheRoomLock()throws Exception{
+        var mapper=new JsonMapper();var moderation=mock(BattleChatModeration.class);var entered=new CountDownLatch(1);var release=new CountDownLatch(1);
+        when(moderation.moderate(any(),anyString(),anyString(),anyString(),anyString(),anyLong())).thenAnswer(call->{entered.countDown();release.await(3,TimeUnit.SECONDS);return new BattleChatModeration.Result(call.getArgument(4),null);});
+        var service=new BattleService(mock(BattleStore.class),mapper,moderation,16,2_000);var room=new BattleMatch(System.currentTimeMillis(),new Random(7));service.rooms.put(room.id,room);var player=UUID.randomUUID();room.join(player,"노비",mapper.readTree("{}"),null,System.currentTimeMillis());service.membership.put(player,room.id);
+        var socket=mock(WebSocketSession.class);when(socket.getId()).thenReturn("moderated");when(socket.isOpen()).thenReturn(true);
+        try(var callers=Executors.newFixedThreadPool(2)){service.attach(room.id,new PlayerPrincipal(player,player,"노비"),socket);callers.submit(()->service.receive("moderated",mapper.readTree("{\"t\":\"chat\",\"text\":\"안녕\"}")));assertThat(entered.await(3,TimeUnit.SECONDS)).isTrue();assertThat(callers.submit(()->{synchronized(room){return room.phase;}}).get(1,TimeUnit.SECONDS)).isEqualTo("waiting");release.countDown();}
+        finally{release.countDown();service.close();}
+    }
+
     @Test void aSlowWelcomeCannotHoldTheRoomLockOrPreventTicksAndOtherPlayersStates() throws Exception {
         var mapper = new JsonMapper(); var service = new BattleService(mock(BattleStore.class), mapper);
         var room = new BattleMatch(System.currentTimeMillis(), new Random(9)); service.rooms.put(room.id, room);

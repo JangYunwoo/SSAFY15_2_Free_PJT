@@ -65,7 +65,7 @@ class RoomHubTest {
         boolean left;
     }
 
-    static final class Game implements RoomGame<Box> {
+    static class Game implements RoomGame<Box> {
         final List<UUID> left = new CopyOnWriteArrayList<>();
 
         @Override public UUID id(Box r) { return r.id; }
@@ -98,6 +98,50 @@ class RoomHubTest {
         @Override public String closeReason(Box r, long now) {
             return r.players.values().stream().allMatch(s -> s.left) ? "방이 끝났어요" : null;
         }
+    }
+
+    /** 결과 저장(DB)이 tick 스레드 밖에서, 걸려 있는 동안 두 번 걸리지 않고, 실패하면 다음 tick 에 다시 (1번 작업 4단계) */
+    @Test
+    void 결과저장은_tick_밖에서_한번씩() throws Exception {
+        List<String> threads = new CopyOnWriteArrayList<>();
+        CountDownLatch release = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean saved = new java.util.concurrent.atomic.AtomicBoolean();
+        RoomGame<Box> settling = new Game() {
+            @Override public boolean resultPending(Box r) { return r.ticks >= 1 && !saved.get(); }
+            @Override public void result(Box r) {
+                threads.add(Thread.currentThread().getName());
+                if (calls.incrementAndGet() == 1) {
+                    try { release.await(5, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                    throw new IllegalStateException("DB 잠깐 실패");
+                }
+                saved.set(true);
+            }
+        };
+        RoomHub<Box> h = new RoomHub<>(new RoomHub.Spec("test", 50, 2, Duration.ofSeconds(20), null, true), settling, mapper);
+        pool = Executors.newSingleThreadExecutor(r -> new Thread(r, "room-results-test"));
+        h.resultsWith(pool);
+        Box r = new Box();
+        UUID p = UUID.randomUUID();
+        r.players.put(p, new Seat());
+        h.opened(r, p);
+
+        h.tick(); // ticks=1 → 결과 걸림 (실행기에서 막힘)
+        h.tick();
+        h.tick(); // 걸려 있는 동안은 다시 안 걸림
+        Thread.sleep(50);
+        assertThat(calls).hasValue(1);
+        release.countDown();
+        for (int i = 0; i < 100 && !saved.get(); i++) {
+            Thread.sleep(20);
+            h.tick(); // 실패한 뒤 다음 tick 에 다시
+        }
+        assertThat(saved).isTrue();
+        assertThat(calls).hasValue(2);
+        assertThat(threads).allMatch(t -> t.equals("room-results-test"));
+        h.tick();
+        Thread.sleep(50);
+        assertThat(calls).hasValue(2); // 저장 뒤에는 안 부름
     }
 
     Box open(UUID... people) {

@@ -1,0 +1,79 @@
+[
+  {"id": "yujin.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "잠깐 숨 고르고 있었어요.", "emotion": "neutral"},
+    {"text": "생각할 게 있어서 조용히 앉아 있었어요.", "emotion": "neutral"},
+    {"text": "음, 자고 있었어요. 아직 해 뜨기 전이잖아요.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "한옥 마루에서 아침 차 우리고 있었어요. 하루를 여는 제 의식이에요.", "emotion": "happy", "when": {"slot": ["dawn"]}},
+    {"text": "경복궁 돌담길을 천천히 걷는 중이에요. 이 시간 궁은 정말 고요해요.", "emotion": "happy", "when": {"slot": ["palace"]}},
+    {"text": "오전엔 문화재 상태를 수첩에 기록하고 있어요. 기와 한 장도 빠뜨리면 안 돼요.", "emotion": "neutral", "when": {"slot": ["heritage"]}},
+    {"text": "청계천 찻집에서 점심 먹는 중이에요. 비빔밥이 맛있어요.", "emotion": "happy", "when": {"slot": ["lunch"]}},
+    {"text": "오후엔 손님들께 궁 옛이야기 들려드리고 담장도 살펴요.", "emotion": "neutral", "when": {"slot": ["heritage_pm"]}},
+    {"text": "청계천 따라 걷고 있어요. 물소리 들으면 하루가 정리돼요.", "emotion": "happy", "when": {"slot": ["stream"]}},
+    {"text": "찻집 구석 자리에서 책 읽고 있었어요. 하루 중 제일 아끼는 시간이에요.", "emotion": "happy", "when": {"slot": ["tea"]}},
+    {"text": "점심은 앞에 두었는데 숟가락이 잘 안 가네요. 오늘은 마음이 좀 무거워요.", "emotion": "sad", "when": {"slot": ["lunch"], "mood": ["down"]}},
+    {"text": "기록은 하고 있는데 글씨가 자꾸 흐트러져요. 오늘은 마음이 좀 가라앉았어요.", "emotion": "sad", "when": {"slot": ["heritage", "heritage_pm"], "mood": ["down"]}},
+    {"text": "차를 우려 놓고 그냥 바라만 보고 있었어요. 오늘은 조금 울적해요.", "emotion": "sad", "when": {"slot": ["dawn", "tea"], "mood": ["down"]}},
+    {"text": "걷고는 있는데 생각이 많아서 발이 자꾸 멈춰요.", "emotion": "sad", "when": {"slot": ["palace", "stream"], "mood": ["down"]}}
+  ]},
+  {"id": "yujin.busy.1", "topic": "busy", "replies": [
+    {"text": "바쁘긴 해도 서두르진 않으려고요. 서두르면 꼭 하나씩 놓치거든요.", "emotion": "neutral"},
+    {"text": "괜찮아요, 얘기할 틈은 언제든 있어요.", "emotion": "happy"},
+    {"text": "오늘 기록할 게 좀 많아요. 그래도 잠깐은 괜찮아요.", "emotion": "neutral", "when": {"doing": ["work"]}}
+  ]},
+  {"id": "yujin.where_going.1", "topic": "where_going", "replies": [
+    {"text": "발 닿는 대로 천천히 가는 중이에요.", "emotion": "neutral"},
+    {"text": "경복궁으로 가요. 아침 공기가 제일 맑을 때거든요.", "emotion": "happy", "when": {"slot": ["dawn", "palace"]}},
+    {"text": "궁 사무실이요. 오늘 기록할 담장이 있어요.", "emotion": "neutral", "when": {"slot": ["heritage", "heritage_pm"]}},
+    {"text": "청계천 쪽이요. 물길 따라 조금 걸으려고요.", "emotion": "happy", "when": {"slot": ["lunch", "stream"]}},
+    {"text": "단골 찻집에 가요. 읽다 만 책이 기다리고 있어요.", "emotion": "happy", "when": {"slot": ["tea"]}}
+  ]},
+  {"id": "yujin.today.1", "topic": "today", "replies": [
+    {"text": "오늘은 연못에 기와 그림자가 참 곱게 비쳤어요.", "emotion": "happy"},
+    {"text": "조용하고 무난한 하루였어요. 그런 날이 제일 좋아요.", "emotion": "happy"},
+    {"text": "오늘 손님 한 분이 옛이야기를 끝까지 들어 주셨어요. 어쩐지 마음이 따뜻했어요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "해 뜨면 차 마시고, 궁 걷고, 기록하고요. 늘 같은 하루지만 좋아해요.", "emotion": "happy"},
+    {"text": "내일은 서쪽 담장 돌 틈을 살펴보기로 했어요.", "emotion": "neutral"},
+    {"text": "내일 일은 내일 바람이 알겠죠. 천천히 맞이할래요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.meal.1", "topic": "meal", "replies": [
+    {"text": "청계천 찻집에서 비빔밥 먹었어요. 나물이 정갈해서 좋아요.", "emotion": "happy"},
+    {"text": "아직이요. 밥은 챙겨 먹었어요?", "emotion": "neutral"},
+    {"text": "아침엔 차 한잔이랑 떡 한 조각이면 충분해요.", "emotion": "happy", "when": {"slot": ["dawn", "palace"]}}
+  ]},
+  {"id": "yujin.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "배고프구나, 그럼 마음도 금방 지치죠. 청계천 찻집 비빔밥이 든든해요.", "emotion": "neutral"},
+    {"text": "얼른 따뜻한 걸 먹어요. 북촌 골목 칼국숫집도 맛있어요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리구나. 오늘 많이 애썼나 봐요, 눈 좀 붙여요.", "emotion": "neutral"},
+    {"text": "그럴 만해요. 저는 따뜻한 차 마시면 스르르 잠이 와요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "조금요. 그래도 물어봐 줘서 고마워요.", "emotion": "neutral"},
+    {"text": "괜찮아요. 차 한 모금이면 금방 풀려요.", "emotion": "happy"},
+    {"text": "오늘은 좀 지쳤어요. 천천히 쉬어 갈래요.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "yujin.bored.1", "topic": "bored", "replies": [
+    {"text": "심심하구나. 그럼 궁 옛이야기 하나 들려줄까요?", "emotion": "happy"},
+    {"text": "그럴 땐 청계천을 걸어 보세요. 물소리가 말동무가 돼요.", "emotion": "happy"},
+    {"text": "어쩐지 그런 날이 있죠. 연못 잉어 구경도 의외로 재밌어요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.weather.1", "topic": "weather", "replies": [
+    {"text": "오늘 하늘이 맑아서 기와 선이 또렷하게 보여요.", "emotion": "happy"},
+    {"text": "바람이 순해요. 차 마시기 딱 좋은 날씨예요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오는 날 처마 끝 빗소리를 좋아해요. 우산은 챙겼어요?", "emotion": "happy"},
+    {"text": "비가 오면 돌담 색이 짙어져요. 어쩐지 옛날 그림 같아요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.cold.1", "topic": "cold", "replies": [
+    {"text": "춥구나. 따뜻한 차 한잔 마시면 좀 나을 거예요.", "emotion": "neutral"},
+    {"text": "목도리 꼭 해요. 한옥은 겨울에 바닥이 따뜻해서 좋아요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.hot.1", "topic": "hot", "replies": [
+    {"text": "덥구나. 그늘진 회랑 아래가 제일 시원해요.", "emotion": "neutral"},
+    {"text": "저녁 청계천 물가에 가면 바람이 시원해요.", "emotion": "happy"}
+  ]}
+]

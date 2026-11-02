@@ -60,10 +60,11 @@ class CampaignApiTest {
         return String.valueOf(res.body().get("id"));
     }
 
-    private long previewCount(Who admin, String id) {
+    /** 미리보기 → 그 인원 · 확인 토큰 그대로 실행 본문 */
+    private Map<String, Object> confirmed(Who admin, String id) {
         Res p = fx().call(admin, "POST", "/api/v1/admin/reward-campaigns/" + id + "/preview", null);
         assertThat(p.status()).isEqualTo(200);
-        return ((Number) p.body().get("count")).longValue();
+        return Map.of("expectedCount", ((Number) p.body().get("count")).longValue(), "confirmToken", p.body().get("confirmToken"));
     }
 
     @Test
@@ -88,7 +89,8 @@ class CampaignApiTest {
         assertThat(count("SELECT count(*) FROM campaign_recipients WHERE campaign_id = ?::uuid", id)).as("미리보기는 고정 안 함").isZero();
 
         long beforeA = balance(a);
-        Res run = fx().call(admin, "POST", "/api/v1/admin/reward-campaigns/" + id + "/run", Map.of("expectedCount", n));
+        Res run = fx().call(admin, "POST", "/api/v1/admin/reward-campaigns/" + id + "/run",
+                Map.of("expectedCount", n, "confirmToken", preview.body().get("confirmToken")));
         assertThat(run.status()).as(String.valueOf(run.body())).isEqualTo(200);
         assertThat(run.body().get("status")).isEqualTo("DONE");
         assertThat(balance(a)).isEqualTo(beforeA + 700);
@@ -112,18 +114,21 @@ class CampaignApiTest {
     }
 
     @Test
-    @DisplayName("미리 본 인원과 고정 인원이 다르면 0명 지급 · 409 + 새 숫자 · DRAFT 그대로")
+    @DisplayName("미리 본 뒤 대상이 늘어 고정 인원이 다르면 0명 지급 · 409 + 새 숫자 · DRAFT 그대로")
     void 미리보기_바뀜() {
         Who admin = fx().admin();
         Who a = fx().member();
         visited(a);
         String id = create(admin, 100);
-        long n = previewCount(admin, id);
+        Map<String, Object> body = confirmed(admin, id);
+        long n = (long) body.get("expectedCount");
+        Who newcomer = fx().member();
+        visited(newcomer);
         long before = balance(a);
-        Res run = fx().call(admin, "POST", "/api/v1/admin/reward-campaigns/" + id + "/run", Map.of("expectedCount", n + 5));
+        Res run = fx().call(admin, "POST", "/api/v1/admin/reward-campaigns/" + id + "/run", body);
         assertThat(run.status()).isEqualTo(409);
         assertThat(run.code()).isEqualTo("PREVIEW_CHANGED");
-        assertThat(((Number) run.details().get("count")).longValue()).isEqualTo(n);
+        assertThat(((Number) run.details().get("count")).longValue()).isEqualTo(n + 1);
         assertThat(balance(a)).isEqualTo(before);
         assertThat(count("SELECT count(*) FROM campaign_recipients WHERE campaign_id = ?::uuid", id)).isZero();
         assertThat(jdbc.queryForObject("SELECT status FROM reward_campaigns WHERE id = ?::uuid", String.class, id)).isEqualTo("DRAFT");
@@ -145,7 +150,7 @@ class CampaignApiTest {
         try {
             String id = create(admin, 100);
             long before = balance(a);
-            Res run = fx().call(admin, "POST", "/api/v1/admin/reward-campaigns/" + id + "/run", Map.of("expectedCount", previewCount(admin, id)));
+            Res run = fx().call(admin, "POST", "/api/v1/admin/reward-campaigns/" + id + "/run", confirmed(admin, id));
             assertThat(run.status()).isEqualTo(409);
             assertThat(run.code()).isEqualTo("ISSUE_BUDGET_EXCEEDED");
             assertThat(balance(a)).isEqualTo(before);
@@ -187,7 +192,7 @@ class CampaignApiTest {
         Who late = fx().member();
         visited(a);
         String id = create(admin, 300);
-        Res run = fx().call(admin, "POST", "/api/v1/admin/reward-campaigns/" + id + "/run", Map.of("expectedCount", previewCount(admin, id)));
+        Res run = fx().call(admin, "POST", "/api/v1/admin/reward-campaigns/" + id + "/run", confirmed(admin, id));
         assertThat(run.body().get("status")).isEqualTo("DONE");
         long afterFirst = balance(a);
 

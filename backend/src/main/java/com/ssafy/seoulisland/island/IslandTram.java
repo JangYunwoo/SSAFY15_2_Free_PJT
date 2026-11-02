@@ -116,6 +116,11 @@ final class IslandTram {
         riders.put(r, new Ride(k, to));
     }
 
+    /** 이 열차를 타고 있음 (이동 판정은 재지 않음, 14번 T4) */
+    boolean riding(Resident r) {
+        return riders.containsKey(r);
+    }
+
     void cancel(Resident r) {
         waiting.remove(r);
     }
@@ -220,6 +225,7 @@ final class IslandTram {
                 Map.Entry<Resident, Ride> e = it.next();
                 if (e.getValue().train() == k && e.getValue().to().equals(s.id())) {
                     it.remove();
+                    e.getKey().tramFree = true; // 내리는 자리로 옮겨짐: 이동 판정이 한 번 재지 않음 (14번 T4)
                     out.send(e.getKey(), Map.of("t", "tram.alight", "train", k));
                 }
             }

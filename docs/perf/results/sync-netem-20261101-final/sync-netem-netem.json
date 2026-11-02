@@ -1,0 +1,500 @@
+{
+  "base": "http://localhost:18080",
+  "ws": "ws://localhost:18081/ws/island",
+  "proto": "v4",
+  "scenarios": [
+    "ride",
+    "resume",
+    "seat-race",
+    "swap"
+  ],
+  "seconds": 20,
+  "checks": {},
+  "metrics": {
+    "rider": {
+      "frames": 2311,
+      "fastShare": 0.932,
+      "rcReceived": 300,
+      "teleports": 2,
+      "rubber": 0,
+      "rubberPerMin": 0,
+      "cv": 0.425,
+      "lagP50": 251.469,
+      "lagP95": 1471.409,
+      "boarded": {
+        "ok": true,
+        "asks": 1,
+        "reasons": [],
+        "ms": 380
+      }
+    },
+    "watcher": {
+      "frames": 2311,
+      "stateReceived": 280,
+      "teleports": 3,
+      "teleportsPerMin": 4.675,
+      "rubber": 0,
+      "rubberPerMin": 0,
+      "cv": 0.563,
+      "lagP50": 423.313,
+      "lagP95": 1476.653
+    },
+    "reconnect": {
+      "ok": 3,
+      "total": 3,
+      "rate": 1,
+      "rows": [
+        {
+          "cutMs": 5000,
+          "sameId": true,
+          "serverRiding": true,
+          "clientRiding": true,
+          "preBoard": true,
+          "expect": "same-seat",
+          "ok": true
+        },
+        {
+          "cutMs": 15000,
+          "sameId": true,
+          "serverRiding": true,
+          "clientRiding": true,
+          "preBoard": true,
+          "expect": "same-seat",
+          "ok": true
+        },
+        {
+          "cutMs": 25000,
+          "sameId": true,
+          "serverRiding": false,
+          "clientRiding": false,
+          "preBoard": true,
+          "expect": "cleaned",
+          "ok": true
+        }
+      ]
+    },
+    "seatRace": {
+      "boarded": 3,
+      "serverRiders": 3,
+      "rows": [
+        {
+          "bot": "d",
+          "ok": false,
+          "asks": 6,
+          "reasons": "no-answer|busy|busy|full|full|full",
+          "server": false,
+          "client": false
+        },
+        {
+          "bot": "e",
+          "ok": true,
+          "asks": 2,
+          "reasons": "no-answer",
+          "server": true,
+          "client": true
+        },
+        {
+          "bot": "f",
+          "ok": true,
+          "asks": 1,
+          "reasons": "",
+          "server": true,
+          "client": true
+        },
+        {
+          "bot": "g",
+          "ok": true,
+          "asks": 3,
+          "reasons": "busy|busy",
+          "server": true,
+          "client": true
+        }
+      ]
+    },
+    "swap": {
+      "handoffs": 6,
+      "ok": 6,
+      "preBoard": true,
+      "handoffMsP50": 397,
+      "handoffMsMax": 538,
+      "frames": 485,
+      "twoCars": 0,
+      "zeroCars": 0,
+      "rows": [
+        {
+          "kind": "swap",
+          "ok": true,
+          "ms": 399,
+          "denied": ""
+        },
+        {
+          "kind": "back",
+          "ok": true,
+          "ms": 159,
+          "denied": ""
+        },
+        {
+          "kind": "swap",
+          "ok": true,
+          "ms": 538,
+          "denied": ""
+        },
+        {
+          "kind": "back",
+          "ok": true,
+          "ms": 191,
+          "denied": ""
+        },
+        {
+          "kind": "swap",
+          "ok": true,
+          "ms": 397,
+          "denied": ""
+        },
+        {
+          "kind": "back",
+          "ok": true,
+          "ms": 222,
+          "denied": ""
+        }
+      ]
+    },
+    "seatMismatch": 1,
+    "seatMismatchRows": [
+      {
+        "bot": "b",
+        "count": 0,
+        "longestMs": 128,
+        "totalMs": 737
+      },
+      {
+        "bot": "c",
+        "count": 0,
+        "longestMs": 0,
+        "totalMs": 0
+      },
+      {
+        "bot": "d",
+        "count": 0,
+        "longestMs": 0,
+        "totalMs": 0
+      },
+      {
+        "bot": "e",
+        "count": 0,
+        "longestMs": 110,
+        "totalMs": 687
+      },
+      {
+        "bot": "f",
+        "count": 1,
+        "longestMs": 2426,
+        "totalMs": 2537
+      },
+      {
+        "bot": "g",
+        "count": 0,
+        "longestMs": 109,
+        "totalMs": 201
+      }
+    ],
+    "duplicate": 0,
+    "duplicateExamples": [],
+    "twoCars": 0
+  },
+  "judge": {
+    "pass": false,
+    "rows": [
+      {
+        "name": "순간이동 (동승자 화면)",
+        "value": 2,
+        "criterion": "0",
+        "ok": false
+      },
+      {
+        "name": "고무줄 /분 (동승자)",
+        "value": 0,
+        "criterion": "≤ 2",
+        "ok": true
+      },
+      {
+        "name": "동승 지연 p95 ms",
+        "value": 1471.409,
+        "criterion": "< 200",
+        "ok": false
+      },
+      {
+        "name": "속도 CV (동승자)",
+        "value": 0.425,
+        "criterion": "≤ 0.013 (기준 ×1.5)",
+        "ok": false
+      },
+      {
+        "name": "순간이동 /분 (구경꾼)",
+        "value": 4.675,
+        "criterion": "≤ 1",
+        "ok": false
+      },
+      {
+        "name": "고무줄 /분 (구경꾼)",
+        "value": 0,
+        "criterion": "≤ 2",
+        "ok": true
+      },
+      {
+        "name": "속도 CV (구경꾼)",
+        "value": 0.563,
+        "criterion": "기록만",
+        "ok": null
+      },
+      {
+        "name": "좌석 불일치",
+        "value": 1,
+        "criterion": "0",
+        "ok": false
+      },
+      {
+        "name": "중복 탑승",
+        "value": 0,
+        "criterion": "0",
+        "ok": true
+      },
+      {
+        "name": "차 두 대",
+        "value": 0,
+        "criterion": "0",
+        "ok": true
+      },
+      {
+        "name": "운전 바꾸기 성공",
+        "value": "6/6",
+        "criterion": "100%",
+        "ok": true
+      },
+      {
+        "name": "차 0대 (운전 바꾸기 중)",
+        "value": 0,
+        "criterion": "0",
+        "ok": true
+      },
+      {
+        "name": "재접속 성공",
+        "value": "3/3",
+        "criterion": "100%",
+        "ok": true
+      }
+    ]
+  },
+  "proxy": {
+    "seed": 1,
+    "up": {
+      "delay": 80,
+      "jitter": 40,
+      "loss": 0.02,
+      "reorder": 0.05,
+      "dup": 0.02,
+      "burst": [
+        {
+          "durMs": 3000,
+          "atMs": 20000
+        }
+      ]
+    },
+    "down": {
+      "delay": 80,
+      "jitter": 40,
+      "loss": 0.02,
+      "reorder": 0.05,
+      "dup": 0.02,
+      "burst": [
+        {
+          "durMs": 3000,
+          "atMs": 20000
+        }
+      ]
+    },
+    "connections": [
+      {
+        "id": 0,
+        "path": "/ws/island",
+        "up": {
+          "frames": 1470,
+          "loss": 30,
+          "burst": 26,
+          "reorder": 60,
+          "dup": 34
+        },
+        "down": {
+          "frames": 2088,
+          "loss": 47,
+          "burst": 16,
+          "reorder": 91,
+          "dup": 37
+        }
+      },
+      {
+        "id": 1,
+        "path": "/ws/island",
+        "up": {
+          "frames": 4,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 871,
+          "loss": 20,
+          "burst": 17,
+          "reorder": 48,
+          "dup": 12
+        }
+      },
+      {
+        "id": 2,
+        "path": "/ws/island",
+        "up": {
+          "frames": 3,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 1817,
+          "loss": 33,
+          "burst": 16,
+          "reorder": 94,
+          "dup": 40
+        }
+      },
+      {
+        "id": 3,
+        "path": "/ws/island",
+        "up": {
+          "frames": 2,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 42,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 2,
+          "dup": 0
+        }
+      },
+      {
+        "id": 4,
+        "path": "/ws/island",
+        "up": {
+          "frames": 2,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 43,
+          "loss": 3,
+          "burst": 0,
+          "reorder": 1,
+          "dup": 2
+        }
+      },
+      {
+        "id": 5,
+        "path": "/ws/island",
+        "up": {
+          "frames": 283,
+          "loss": 5,
+          "burst": 0,
+          "reorder": 7,
+          "dup": 7
+        },
+        "down": {
+          "frames": 1320,
+          "loss": 28,
+          "burst": 14,
+          "reorder": 66,
+          "dup": 27
+        }
+      },
+      {
+        "id": 6,
+        "path": "/ws/island",
+        "up": {
+          "frames": 15,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 2,
+          "dup": 0
+        },
+        "down": {
+          "frames": 986,
+          "loss": 24,
+          "burst": 15,
+          "reorder": 50,
+          "dup": 19
+        }
+      },
+      {
+        "id": 7,
+        "path": "/ws/island",
+        "up": {
+          "frames": 8,
+          "loss": 0,
+          "burst": 1,
+          "reorder": 0,
+          "dup": 1
+        },
+        "down": {
+          "frames": 1757,
+          "loss": 38,
+          "burst": 40,
+          "reorder": 73,
+          "dup": 28
+        }
+      },
+      {
+        "id": 8,
+        "path": "/ws/island",
+        "up": {
+          "frames": 6,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 0,
+          "dup": 0
+        },
+        "down": {
+          "frames": 1210,
+          "loss": 30,
+          "burst": 40,
+          "reorder": 57,
+          "dup": 22
+        }
+      },
+      {
+        "id": 9,
+        "path": "/ws/island",
+        "up": {
+          "frames": 10,
+          "loss": 0,
+          "burst": 0,
+          "reorder": 1,
+          "dup": 0
+        },
+        "down": {
+          "frames": 1170,
+          "loss": 18,
+          "burst": 41,
+          "reorder": 50,
+          "dup": 12
+        }
+      }
+    ]
+  },
+  "pass": false
+}

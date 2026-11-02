@@ -47,7 +47,7 @@ class HomeSitePostgresTest {
         return new Who(a, p);
     }
     long balance(Who w) { return db.sql("SELECT coin_balance FROM players WHERE id=?").param(w.player).query(Long.class).single(); }
-    String code(Runnable r) { try { r.run(); return null; } catch (ApiProblem e) { return e.code(); } }
+    String code(Runnable r) { try { r.run(); return null; } catch (ApiProblem e) { return e.code(); } catch (com.ssafy.seoulisland.global.error.ApiV1Exception e) { return e.code().name(); } }
 
     /** 철거한 송파 단독주택 2 자리 근처에서 문이 남쪽을 보는 빈 땅 (프론트 tests/homeSites.test.js 와 같은 찾기) */
     double[] spot(double ox) {
@@ -217,7 +217,7 @@ class HomeSitePostgresTest {
 
     @Test void aMortgageBuysAHomeSiteThatIsTheCollateralAndForeclosureTakesItDown() {
         Who w = member(rules.price - 2_000); // 2,000냥 모자람
-        long limit = rules.price * com.ssafy.seoulisland.loan.LoanRules.LTV_PCT / 100;
+        long limit = rules.price * com.ssafy.seoulisland.loan.LoanProperties.defaults().ltvPct() / 100;
         assertThat(code(() -> loans.mortgageHome(w.account, "pink", "cream", limit + 1, "too-much"))).isEqualTo("LOAN_LIMIT");
         assertThat(code(() -> loans.mortgageHome(w.account, "pink", "cream", 1_000, "too-little"))).isEqualTo("INSUFFICIENT_COIN");
         var bought = loans.mortgageHome(w.account, "sky", "mint", 2_000, "mortgage-home").body();
@@ -252,7 +252,7 @@ class HomeSitePostgresTest {
         assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='ADMIN_NOTICE'").param(w.player).query(Long.class).single()).isEqualTo(1);
         positions.put(w.player, t[0], t[1] + 3);
         assertThat(code(() -> place(w, home, t[0], t[1], 0, "pink"))).isEqualTo("HOME_PLACEMENT_BANNED");
-        assertThat(code(() -> adminHomes.remove(admin.player, home, new com.ssafy.seoulisland.admin.content.AdminHomeSiteService.Remove("또", null, 0), "ip"))).isEqualTo("NOT_FOUND");
+        assertThat(code(() -> adminHomes.remove(admin.player, home, new com.ssafy.seoulisland.admin.content.AdminHomeSiteService.Remove("또 철거", null, 0), "ip"))).isEqualTo("NOT_FOUND");
         assertThat(adminHomes.lift(admin.player, w.player, "소명 받음", "ip").get("changed")).isEqualTo(true);
         long before = balance(w);
         assertThat(fee(place(w, home, t[0], t[1], 0, "pink"))).as("철거 뒤 다시 놓기는 무료").isZero();

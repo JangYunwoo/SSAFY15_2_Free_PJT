@@ -1,0 +1,36 @@
+[
+  {"id": "jinuk.famous.1", "topic": "famous", "replies": [
+    {"text": "코엑스 앞이요. 점심에 빠르게 걸으면 딱 좋아요.", "emotion": "happy"},
+    {"text": "강남역 사거리요. 새벽에 달리면 길이 다 내 거예요.", "emotion": "happy"},
+    {"text": "봉은사도 좋아요. 머리 복잡할 때 가면 정리돼요.", "emotion": "neutral"},
+    {"text": "테헤란로 아침 풍경이요. 다들 바쁘게 걷는 게 힘이 돼요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.gangnam.1", "kind": "reply", "topic": "gangnam", "says": ["강남 어때요?", "테헤란로 어때요?"], "keys": ["강남", "테헤란로", "코엑스", "강남역"], "polish": "allow", "replies": [
+    {"text": "길이 반듯해서 달리기 좋아요. 새벽 강남은 생각보다 조용합니다.", "emotion": "happy"},
+    {"text": "테헤란로는 아침마다 바빠요. 그 속도가 저랑 잘 맞아요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.bell.1", "topic": "bell", "replies": [
+    {"text": "일해서 벌어요. 큰돈 얘기는 섬 관리소에 물어봐요.", "emotion": "neutral"},
+    {"text": "냥은 아껴서 운동화에 써요. 발이 제일 중요합니다.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.train.1", "topic": "train", "replies": [
+    {"text": "순환열차요? 가끔 타요, 창밖 보면서 내일 계획 세워요.", "emotion": "happy"},
+    {"text": "주말엔 순환열차 타고 성수 가서 도현이랑 겨뤄요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배요? 좋은데요, 페달 밟으면 하체 운동이 됩니다.", "emotion": "happy"},
+    {"text": "같이 타요. 대신 페달은 제가 제일 열심히 밟을게요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.lights.1", "topic": "lights", "replies": [
+    {"text": "밤에 테헤란로 불빛 보면 다들 아직 일하는구나 싶어요.", "emotion": "neutral"},
+    {"text": "코엑스 앞 불빛 보면서 걸으면 하루가 정리돼요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.animal.1", "topic": "animal", "replies": [
+    {"text": "강아지 좋아해요. 새벽에 달리면 산책하는 강아지들이 반겨 줘요.", "emotion": "happy"},
+    {"text": "키우고는 싶은데 지금은 제 일정이 너무 빡빡해요.", "emotion": "sad"}
+  ]},
+  {"id": "jinuk.photo.1", "topic": "photo", "replies": [
+    {"text": "좋아요. 운동 끝난 지금이 제일 잘 나올 거예요.", "emotion": "happy"},
+    {"text": "찍어요. 기록으로 남기는 거 좋아합니다.", "emotion": "happy"}
+  ]}
+]

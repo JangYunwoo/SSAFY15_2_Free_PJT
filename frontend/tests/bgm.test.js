@@ -87,7 +87,10 @@ test('다른 곡: 지금 곡을 다 줄여 멈춘 다음에 새 곡을 키움 (�
   for (let t = 0; t < BGM_FADE * 2 + 0.2; t += 0.05) { p.tick(0.05); if (playing(env).filter((a) => a.volume > 0).length > 1) overlap++; }
   assert.equal(overlap, 0, '어느 순간에도 소리 나는 곡은 하나');
   assert.ok(town.paused && town.unloaded && town.src === '', '앞 곡은 멈추고 받아 둔 소리까지 내려놓음');
-  assert.ok(Math.abs(island.volume - DEFAULT_BGM.volume) < 1e-6, '새 곡은 설정 음량까지');
+  assert.ok(Math.abs(island.volume - DEFAULT_BGM.volume * 0.8) < 1e-6, '섬 곡은 설정 음량의 80%');
+  p.setVolume(0.25); run(p, 0.1);
+  assert.ok(Math.abs(island.volume - 0.2) < 1e-6, '사용자 음량에도 섬 곡 배율 적용');
+  p.setVolume(DEFAULT_BGM.volume);
   p.play('town'); run(p, BGM_FADE * 2 + 0.1);
   assert.ok(!town.paused && town.src === fileOf('town'), '다시 받아서 틂');
   assert.equal(town.currentTime, 0, '처음부터');
@@ -164,7 +167,7 @@ test('탭을 떠나면 줄이며 멈추고, 돌아오면 이어서 재생', () =
   env.isHidden = false; run(p, 1);
   assert.ok(!a.paused);
   assert.equal(a.currentTime, 12);
-  assert.ok(Math.abs(a.volume - DEFAULT_BGM.volume) < 1e-6);
+  assert.ok(Math.abs(a.volume - DEFAULT_BGM.volume * 0.8) < 1e-6);
 });
 
 test('첫 입력 때 모든 곡의 오디오를 소리 없이 깨워 둠 (나중에 입력 없이 장소가 바뀌어도 틀 수 있게)', async () => {
@@ -337,4 +340,14 @@ test('튜토리얼 곡도 음악 끄기 설정을 따름', () => {
   p.setOn(false);
   p.play('tutorial', 'tutorial'); run(p, BGM_FADE * 2);
   assert.equal(playing(env).filter((a) => a.volume > 0).length, 0);
+});
+
+test('강원 아일랜드 클럽 안: club 곡이 목록에 있으면 클럽 곡 · 없으면 섬 곡 그대로 · 운전 중엔 운전 곡', async () => {
+  const { BGM_TRACK } = await import('../src/game/bgmTracks.js');
+  const at = { mode: 'world', area: '강원 아일랜드', inClub: true };
+  assert.equal(bgmTrackFor(at), BGM_TRACK.club ? 'club' : 'island');
+  assert.equal(bgmTrackFor({ ...at, inClub: false }), 'island');
+  assert.equal(bgmTrackFor({ ...at, driving: true }), 'driving');
+  const { inClubZone, CLUB_ZONE } = await import('../src/game/gangwonClub.js');
+  assert.ok(inClubZone(CLUB_ZONE.x, CLUB_ZONE.z) && !inClubZone(CLUB_ZONE.x + CLUB_ZONE.r + 1, CLUB_ZONE.z));
 });

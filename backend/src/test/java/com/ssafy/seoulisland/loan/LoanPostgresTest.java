@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 
 import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.support.LedgerInvariant;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -69,7 +70,8 @@ class LoanPostgresTest {
             account = UUID.fromString(call("GET", "/me", null, null, 200).path("account").path("id").asText());
             csrf();
         }
-        void coins(long c) { db.sql("UPDATE players SET coin_balance=? WHERE id=?").params(c, player).update(); }
+        LedgerInvariant.Mark mark;
+        void coins(long c) { db.sql("UPDATE players SET coin_balance=? WHERE id=?").params(c, player).update(); mark = LedgerInvariant.mark(db, player); }
         long balance() throws Exception { return call("GET", "/me/wallet", null, null, 200).path("coinBalance").asLong(); }
         JsonNode status() throws Exception { return call("GET", "/loans", null, null, 200); }
         JsonNode mortgage(UUID parcel, long loan, String key, int expected) throws Exception {
@@ -279,6 +281,25 @@ class LoanPostgresTest {
         assertThat(reminders(u.player, late, "D7")).isZero();
         assertThat(reminders(u.player, late, "D12")).isZero();
         assertThat(reminders(u.player, late, "OVERDUE")).isEqualTo(1);
+    }
+
+    // 11번 D5: 압류 시각이 지났어도 스케줄러가 돌기 전이면 상환을 받는다 (유저에게 유리 · 돈 복사 아님). 이자는 압류 시각까지만
+    @Test void repay_after_foreclose_time_before_the_sweep_is_accepted_and_stops_foreclosure() throws Exception {
+        User u = new User(); u.coins(500);
+        var bought = u.mortgage(parcel(1500), 1000, "buy", 201);
+        String loan = bought.path("loan").path("loanId").asText();
+        UUID house = UUID.fromString(bought.path("propertyId").asText());
+        timeline(loan, 22, -8, -1); // 압류 시각이 하루 지남 · 스케줄러는 아직
+        u.coins(5000);
+        var paid = u.repay(loan, 100_000, "late-but-before-sweep", 201);
+        assertThat(paid.path("interestPaid").asLong()).as("이자는 압류 시각까지 21일").isEqualTo(210);
+        assertThat(paid.path("paid").asLong()).isEqualTo(1210);
+        assertThat(paid.path("loan").path("status").asText()).isEqualTo("PAID");
+        assertThat(loans.forecloseDue()).noneMatch(f -> f.loans().contains(UUID.fromString(loan)));
+        assertThat(db.sql("SELECT lifecycle_status FROM owned_assets WHERE id=?").param(house).query(String.class).single()).isEqualTo("ACTIVE");
+        assertThat(u.call("GET", "/me/properties", null, null, 200).path("items").size()).isEqualTo(1);
+        assertThat(u.balance()).isEqualTo(5000 - 1210);
+        LedgerInvariant.check(db, u.mark);
     }
 
     @Test void parallel_repayments_never_overpay() throws Exception {

@@ -59,12 +59,6 @@ try {
   checks.adsReturnsToThirdPerson = true;
   await screenshot('combat');
 
-  await page.evaluate(() => battleFixture.select('upgrade'));
-  await page.getByRole('button', { name: /위력 1 → 2/ }).click();
-  checks.upgradeToken = await page.evaluate(() => battleFixture.sent.find(v => Array.isArray(v) && v[0] === 'upgrade')?.[2]?.token);
-  assert.equal(checks.upgradeToken, 'offered');
-  await screenshot('upgrade');
-
   await page.evaluate(() => battleFixture.select('result'));
   await page.getByRole('button', { name: '관전 계속', exact: true }).click();
   await page.evaluate(() => battleFixture.game.receiveBattle(battleFixture.game.snapshot));

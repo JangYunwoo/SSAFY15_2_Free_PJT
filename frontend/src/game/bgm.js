@@ -31,14 +31,16 @@ const TICK = 0.05;
 const ISLAND_AREAS = new Set(['강원 아일랜드', '농장섬', '바다']);
 
 // 지금 있는 곳 → 곡 id (null: 배경음악 없음)
-//  우선순위: 첫 튜토리얼(신규 · 다시 보기) > 미니게임(끔) > 레이싱 센터 > 카지노 > 건물 안 > 운전 · 동승 > 섬 · 바다 > 마을
-export function bgmTrackFor({ mode, interiorKind, driving, riding, taxi, seaFishing, area, tutorial } = {}) {
+//  우선순위: 첫 튜토리얼(신규 · 다시 보기) > 미니게임(끔) > 레이싱 센터 > 카지노 > 건물 안 > 운전 · 동승 > 강원 아일랜드 클럽 > 섬 · 바다 > 마을
+//  inClub: 강원 아일랜드 야외 클럽 플로어 둘레 (gangwonClub.js) · 'club' 곡이 목록에 있을 때만 (곡 파일을 받기 전엔 섬 곡 그대로)
+export function bgmTrackFor({ mode, interiorKind, driving, riding, taxi, seaFishing, area, tutorial, inClub } = {}) {
   if (tutorial) return 'tutorial';
   if (mode === 'mini') return null;
   if (mode === 'racing') return 'driving';
   if (mode === 'interior') return interiorKind === 'casino' ? 'casino' : 'lounge';
   if (mode === 'world') {
     if (driving || riding) return 'driving';
+    if (inClub && BGM_TRACK.club) return 'club';
     if (taxi || seaFishing || ISLAND_AREAS.has(area)) return 'island';
   }
   return 'town';

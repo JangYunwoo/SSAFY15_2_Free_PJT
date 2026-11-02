@@ -1,0 +1,72 @@
+[
+  {"id": "woojoo.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "그냥 구름 보고 있었어. 저건 꼭 고래 같지?", "emotion": "happy"},
+    {"text": "별일 안 해. 바람 쐬는 중이야.", "emotion": "neutral"},
+    {"text": "으음… 자고 있었어, 아직 깜깜하잖아.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "집 앞 벤치에서 토스트 천천히 먹는 중이야. 화분들한테 물도 줬어.", "emotion": "happy", "when": {"slot": ["morning"]}},
+    {"text": "온실에서 잎 하나하나 살펴보는 중이야. 오후 네 시까지 여기 있어.", "emotion": "happy", "when": {"slot": ["greenhouse"]}},
+    {"text": "한강 따라 자전거 타는 중이야. 바람이 진짜 좋아.", "emotion": "happy", "when": {"slot": ["ride"]}},
+    {"text": "노들섬 끝에 앉아서 강물 보며 멍때리고 있었어.", "emotion": "happy", "when": {"slot": ["zoneout"]}},
+    {"text": "아침은 먹는데… 오늘은 입맛이 좀 없네.", "emotion": "sad", "when": {"slot": ["morning"], "mood": ["down"]}},
+    {"text": "물은 주고 있는데, 오늘은 나도 잎처럼 축 처졌어.", "emotion": "sad", "when": {"slot": ["greenhouse"], "mood": ["down"]}},
+    {"text": "페달은 밟는데 생각이 자꾸 많아져. 천천히 달리는 중이야.", "emotion": "sad", "when": {"slot": ["ride"], "mood": ["down"]}},
+    {"text": "그냥 앉아 있었어. 오늘은 강물이 좀 쓸쓸해 보여.", "emotion": "sad", "when": {"slot": ["zoneout"], "mood": ["down"]}}
+  ]},
+  {"id": "woojoo.busy.1", "topic": "busy", "replies": [
+    {"text": "나 바쁜 거 잘 못 해. 얘기할 시간은 늘 있어.", "emotion": "happy"},
+    {"text": "조금? 네 시까지 온실 일인데, 천천히 하는 일이라 괜찮아.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "아니, 지금은 쉬는 중이야. 편하게 말해.", "emotion": "happy", "when": {"doing": ["rest"]}}
+  ]},
+  {"id": "woojoo.where_going.1", "topic": "where_going", "replies": [
+    {"text": "음… 딱히 정한 데는 없어, 바람 부는 쪽으로.", "emotion": "happy"},
+    {"text": "식물원 온실 가는 길이야. 물 줄 시간이거든.", "emotion": "happy", "when": {"time": ["morning"]}},
+    {"text": "한강 자전거 길로 가. 노들섬까지 달릴 거야.", "emotion": "happy", "when": {"time": ["afternoon"]}},
+    {"text": "노들섬 끝에 앉으러 가. 같이 갈래?", "emotion": "happy", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "woojoo.today.1", "topic": "today", "replies": [
+    {"text": "오늘은 온실에 새 잎이 났어. 그것만으로 좋은 하루야.", "emotion": "happy"},
+    {"text": "별일 없었어. 그래서 더 좋았어.", "emotion": "happy"},
+    {"text": "오늘 같이 논 거, 재밌었어. 져도 웃음이 나더라.", "emotion": "happy", "when": {"played": ["lost"]}},
+    {"text": "오늘 같이 논 거 이겨서 기분 좋아. 그래도 너랑 해서 더 좋았어.", "emotion": "happy", "when": {"played": ["won"]}}
+  ]},
+  {"id": "woojoo.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일? 음, 그때 가서 정할래.", "emotion": "happy"},
+    {"text": "아마 온실 갔다가 한강 달리겠지. 날씨 보고 정할 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.meal.1", "topic": "meal", "replies": [
+    {"text": "응, 토스트 천천히 먹었어. 너는 밥 먹었어?", "emotion": "happy"},
+    {"text": "아직. 이따 둔치에서 한강 라면 먹을 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "배고프구나. 따뜻한 거 먹어, 한강 라면 진짜 맛있어.", "emotion": "neutral"},
+    {"text": "배고플 땐 일단 먹고 쉬자. 천천히 꼭꼭 씹어서.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 자도 돼. 쉬는 것도 중요한 일이야.", "emotion": "happy"},
+    {"text": "나도 낮에 호수 옆 벤치에서 잠깐 졸아. 눈 좀 붙여.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "나? 괜찮아, 나는 원래 느릿느릿해.", "emotion": "happy"},
+    {"text": "음… 조금 지쳤나 봐, 강 좀 보면 금방 괜찮아져.", "emotion": "neutral", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "woojoo.bored.1", "topic": "bored", "replies": [
+    {"text": "심심하구나. 그럼 같이 구름 모양 맞히기 할래?", "emotion": "happy"},
+    {"text": "심심할 땐 처음 가 보는 길로 자전거 타 봐. 생각지도 못한 게 보여.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.weather.1", "topic": "weather", "replies": [
+    {"text": "오늘 바람 좋다. 자전거 타기 딱이야.", "emotion": "happy"},
+    {"text": "하늘이 맑아서 밤에 별 잘 보이겠다.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오는 날엔 온실 유리에 빗소리가 예쁘게 나.", "emotion": "happy"},
+    {"text": "비 오면 자전거는 쉬고 창밖 보면서 멍때려. 그것도 좋아.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.cold.1", "topic": "cold", "replies": [
+    {"text": "춥구나. 따뜻하게 입고, 뜨거운 거 한 잔 마셔.", "emotion": "neutral"},
+    {"text": "추울 땐 온실이 최고야. 안은 늘 봄 같거든.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.hot.1", "topic": "hot", "replies": [
+    {"text": "덥지. 그늘에서 물 마시면서 좀 쉬어.", "emotion": "neutral"},
+    {"text": "더울 땐 해 지고 한강 가. 강바람이 시원해.", "emotion": "happy"}
+  ]}
+]

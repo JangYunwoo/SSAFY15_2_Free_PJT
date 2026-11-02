@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fishingAdminApi, mixSum, mixValid } from '../admin/fishingAdmin.js';
+
+test('grade mix is saveable only with five grades in range summing to 100', () => {
+  const ok = { 'S+': 0, S: 0.5, A: 5.5, B: 22, C: 72 };
+  assert.equal(mixSum(ok), 100);
+  assert.equal(mixValid(ok), true);
+  assert.equal(mixValid({ ...ok, C: 71 }), false, 'sum 99');
+  assert.equal(mixValid({ ...ok, S: '' }), false, 'empty cell');
+  assert.equal(mixValid({ ...ok, A: -1, C: 78.5 }), false, 'negative');
+  assert.equal(mixValid({ 'S+': '0', S: '0.5', A: '5.5', B: '22', C: '72' }), true, 'string inputs from the form');
+  assert.equal(mixSum({ 'S+': 0.1, S: 0.2, A: 0, B: 0, C: 0 }), 0.3);
+  assert.equal(mixValid(null), false);
+});
+
+test('admin fishing api sends reasons and idempotency keys to the admin endpoints', async () => {
+  const calls = [];
+  const api = fishingAdminApi(async (...args) => { calls.push(args); return {}; }, () => 'k1');
+  await api.overview();
+  await api.updateMix('SHORE', { 'S+': '0', S: '0.5', A: '5.5', B: '22', C: '72' }, '조정');
+  await api.updateSpecies('GOBY', { visible: false, reason: '숨김' });
+  await api.setFlag('BOAT_FISHING', false, '점검');
+  await api.forceRegister('p 1', 'MINNOW', 'QA');
+  await api.resetCollection('p1', 'QA 초기화');
+  assert.deepEqual(calls[0], ['GET', '/admin/fishing']);
+  assert.deepEqual(calls[1], ['PUT', '/admin/fishing/grade-mix', { access: 'SHORE', percents: { 'S+': 0, S: 0.5, A: 5.5, B: 22, C: 72 }, reason: '조정' }, 'k1']);
+  assert.deepEqual(calls[2], ['PUT', '/admin/fishing/species/GOBY', { visible: false, reason: '숨김' }, 'k1']);
+  assert.deepEqual(calls[3], ['PUT', '/admin/fishing/flags/BOAT_FISHING', { enabled: false, reason: '점검' }, 'k1']);
+  assert.equal(calls[4][1], '/admin/fishing/players/p%201/collection/MINNOW');
+  assert.equal(calls[5][0], 'DELETE');
+  assert.match(calls[5][1], /reason=QA%20%EC%B4%88%EA%B8%B0%ED%99%94$/);
+});

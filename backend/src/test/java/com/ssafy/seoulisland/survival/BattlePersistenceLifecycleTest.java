@@ -83,7 +83,7 @@ class BattlePersistenceLifecycleTest {
             release.countDown();activate(service,first,30_000);
             assertThat(r.phase).isEqualTo("countdown");assertThat(r.startsAt).isEqualTo(33_000);
             service.tickAt(32_999);assertThat(r.phase).isEqualTo("countdown");service.tickAt(33_000);assertThat(r.phase).isEqualTo("playing");
-            verify(store,times(1)).startedSnapshot(BattleStore.startOf(r));verify(store,never()).aborted(any());
+            verify(store,times(1)).startedSnapshot(BattleStore.startOf(r));verify(store,never()).aborted(any(),any());
         }finally{release.countDown();service.close();}
     }
     @Test void readinessRevertingBeforeCommitStillCancelsTheOriginalAttempt()throws Exception{
@@ -93,7 +93,7 @@ class BattlePersistenceLifecycleTest {
         try{
             var start=service.start(r,4_100);assertThat(entered.await(2,TimeUnit.SECONDS)).isTrue();UUID player=r.host;
             r.ready(player,false);r.ready(player,true);assertThat(r.canStart()).isTrue();release.countDown();start.get(2,TimeUnit.SECONDS);
-            service.tickAt(5_000);assertThat(r.phase).isEqualTo("waiting");verify(store).aborted(r.id);
+            service.tickAt(5_000);assertThat(r.phase).isEqualTo("waiting");verify(store).aborted(r.id,BattleStore.COUNTDOWN_CANCEL);
         }finally{release.countDown();service.close();}
     }
     @Test void repeatedReadyDoesNotCancelPendingStart()throws Exception{
@@ -103,7 +103,7 @@ class BattlePersistenceLifecycleTest {
         try{
             var start=service.start(r,4_100);assertThat(entered.await(2,TimeUnit.SECONDS)).isTrue();
             r.ready(r.host,true);release.countDown();activate(service,start,5_000);
-            assertThat(r.phase).isEqualTo("countdown");verify(store,never()).aborted(r.id);
+            assertThat(r.phase).isEqualTo("countdown");verify(store,never()).aborted(any(),any());
         }finally{release.countDown();service.close();}
     }
     @Test void readinessChangesAfterCommitAreCheckedAgainAtActivation()throws Exception{
@@ -113,7 +113,7 @@ class BattlePersistenceLifecycleTest {
         try{
             var start=service.start(r,4_100);service.start(barrier,4_100);assertThat(nextEntered.await(2,TimeUnit.SECONDS)).isTrue();
             assertThat(r.phase).isEqualTo("waiting");assertThat(start).isNotDone();r.ready(r.host,false);r.ready(r.host,true);
-            service.tickAt(8_000);assertThat(r.phase).isEqualTo("waiting");release.countDown();start.get(2,TimeUnit.SECONDS);verify(store).aborted(r.id);
+            service.tickAt(8_000);assertThat(r.phase).isEqualTo("waiting");release.countDown();start.get(2,TimeUnit.SECONDS);verify(store).aborted(r.id,BattleStore.COUNTDOWN_CANCEL);
         }finally{release.countDown();service.close();}
     }
     @Test void detachAndReconnectInvalidateAPendingStartEvenWhenEveryoneIsReadyAgain()throws Exception{
@@ -123,7 +123,7 @@ class BattlePersistenceLifecycleTest {
         try{
             var start=service.start(r,4_100);assertThat(entered.await(2,TimeUnit.SECONDS)).isTrue();var p=r.member(r.host);
             r.detach(p.id,p.socket,4_200);r.attach(p.id,"replacement",4_300);r.ready(p.id,true);assertThat(r.canStart()).isTrue();
-            release.countDown();start.get(2,TimeUnit.SECONDS);assertThat(r.phase).isEqualTo("waiting");verify(store).aborted(r.id);
+            release.countDown();start.get(2,TimeUnit.SECONDS);assertThat(r.phase).isEqualTo("waiting");verify(store).aborted(r.id,BattleStore.COUNTDOWN_CANCEL);
         }finally{release.countDown();service.close();}
     }
     @Test void joiningDuringPendingStartIsAllowedAndCancelsTheCapturedRoster()throws Exception{
@@ -134,7 +134,7 @@ class BattlePersistenceLifecycleTest {
             var start=service.start(r,4_100);assertThat(entered.await(2,TimeUnit.SECONDS)).isTrue();UUID id=UUID.randomUUID();
             when(store.bank(id)).thenAnswer(call->{assertThat(Thread.holdsLock(r)).isFalse();return mapper.readTree("{}");});
             service.join(new PlayerPrincipal(id,id,"late"),r.id,null);r.attach(id,"late",System.currentTimeMillis());r.ready(id,true);assertThat(r.canStart()).isTrue();
-            release.countDown();start.get(2,TimeUnit.SECONDS);assertThat(r.phase).isEqualTo("waiting");verify(store).aborted(r.id);
+            release.countDown();start.get(2,TimeUnit.SECONDS);assertThat(r.phase).isEqualTo("waiting");verify(store).aborted(r.id,BattleStore.COUNTDOWN_CANCEL);
         }finally{release.countDown();service.close();}
     }
     @Test void failedStartCompletesExceptionallyAndCanBeRetriedWithoutCountdown()throws Exception{
@@ -150,12 +150,12 @@ class BattlePersistenceLifecycleTest {
         BattleStore store=mock(BattleStore.class);BattleService service=new BattleService(store,mapper);BattleMatch r=lobby(service);
         CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1),abortFailed=new CountDownLatch(1);
         doAnswer(call->{entered.countDown();release.await();return null;}).when(store).startedSnapshot(any());
-        doAnswer(call->{abortFailed.countDown();throw new IllegalStateException("abort unavailable");}).doNothing().when(store).aborted(r.id);
+        doAnswer(call->{abortFailed.countDown();throw new IllegalStateException("abort unavailable");}).doNothing().when(store).aborted(r.id,BattleStore.COUNTDOWN_CANCEL);
         try{
             var first=service.start(r,4_100);assertThat(entered.await(2,TimeUnit.SECONDS)).isTrue();r.ready(r.host,false);r.ready(r.host,true);release.countDown();
             assertThat(abortFailed.await(2,TimeUnit.SECONDS)).isTrue();assertThat(service.start(r,4_300)).isSameAs(first);assertThat(first).isNotDone();
             await(()->{service.tickAt(5_000);return first.isDone();});first.get(1,TimeUnit.SECONDS);
-            assertThat(r.phase).isEqualTo("waiting");verify(store,times(1)).startedSnapshot(any());verify(store,times(2)).aborted(r.id);
+            assertThat(r.phase).isEqualTo("waiting");verify(store,times(1)).startedSnapshot(any());verify(store,times(2)).aborted(r.id,BattleStore.COUNTDOWN_CANCEL);
             var retry=service.start(r,6_000);activate(service,retry,6_000);assertThat(r.phase).isEqualTo("countdown");verify(store,times(2)).startedSnapshot(any());
         }finally{release.countDown();service.close();}
     }
@@ -173,7 +173,7 @@ class BattlePersistenceLifecycleTest {
     @Test void countdownCancellationMustCommitBeforeAReadyLobbyCanRestart()throws Exception{
         BattleStore store=mock(BattleStore.class);BattleService service=new BattleService(store,mapper);BattleMatch r=lobby(service);
         CountDownLatch abortEntered=new CountDownLatch(1),release=new CountDownLatch(1);
-        doAnswer(call->{assertThat(Thread.holdsLock(r)).isFalse();abortEntered.countDown();release.await();return null;}).when(store).aborted(r.id);
+        doAnswer(call->{assertThat(Thread.holdsLock(r)).isFalse();abortEntered.countDown();release.await();return null;}).when(store).aborted(r.id,BattleStore.COUNTDOWN_CANCEL);
         try{
             activate(service,service.start(r,4_100),4_100);var p=r.member(r.host);r.detach(p.id,p.socket,4_200);service.tickAt(4_200);
             assertThat(abortEntered.await(2,TimeUnit.SECONDS)).isTrue();assertThat(r.phase).isEqualTo("waiting");r.attach(p.id,"replacement",4_300);for(var member:r.players.values())r.ready(member.id,true);
@@ -232,7 +232,7 @@ class BattlePersistenceLifecycleTest {
         doAnswer(call->{entered.countDown();release.await();return null;}).when(store).startedSnapshot(any());
         try{
             var start=service.start(r,4_100);assertThat(entered.await(2,TimeUnit.SECONDS)).isTrue();service.tickAt(602_000);assertThat(service.rooms).containsKey(r.id);
-            release.countDown();start.get(2,TimeUnit.SECONDS);verify(store).aborted(r.id);service.tickAt(602_100);
+            release.countDown();start.get(2,TimeUnit.SECONDS);verify(store).aborted(r.id,BattleStore.COUNTDOWN_CANCEL);service.tickAt(602_100);
             assertThat(service.rooms).doesNotContainKey(r.id);assertThat(r.phase).isEqualTo("waiting");
         }finally{release.countDown();service.close();}
     }
@@ -242,19 +242,19 @@ class BattlePersistenceLifecycleTest {
         doAnswer(call->{entered.countDown();release.await();return null;}).when(store).startedSnapshot(any());
         try{
             var start=service.start(r,4_100);assertThat(entered.await(2,TimeUnit.SECONDS)).isTrue();service.rooms.remove(r.id);release.countDown();start.get(2,TimeUnit.SECONDS);
-            service.tickAt(5_000);assertThat(service.rooms).doesNotContainKey(r.id);assertThat(r.phase).isEqualTo("waiting");verify(store).aborted(r.id);
+            service.tickAt(5_000);assertThat(service.rooms).doesNotContainKey(r.id);assertThat(r.phase).isEqualTo("waiting");verify(store).aborted(r.id,BattleStore.COUNTDOWN_CANCEL);
         }finally{release.countDown();service.close();}
     }
     @Test void shutdownDrainsOutsideRoomLocksAndAbortsAStartThatCommitsDuringClose()throws Exception{
         BattleStore store=mock(BattleStore.class);BattleService service=new BattleService(store,mapper,16,1_000);BattleMatch r=lobby(service);
         CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1),closed=new CountDownLatch(1);
         doAnswer(call->{entered.countDown();release.await();return null;}).when(store).startedSnapshot(any());
-        doAnswer(call->{assertThat(Thread.holdsLock(r)).isFalse();return null;}).when(store).aborted(r.id);
+        doAnswer(call->{assertThat(Thread.holdsLock(r)).isFalse();return null;}).when(store).aborted(r.id,BattleStore.SERVER_STOP);
         var start=service.start(r,4_100);assertThat(entered.await(2,TimeUnit.SECONDS)).isTrue();
         Thread closer=new Thread(()->{service.close();closed.countDown();});closer.start();
         try{
             await(()->closer.getState()==Thread.State.TIMED_WAITING);synchronized(r){assertThat(r.phase).isEqualTo("waiting");}release.countDown();
-            assertThat(closed.await(2,TimeUnit.SECONDS)).isTrue();verify(store).aborted(r.id);assertThat(r.phase).isEqualTo("waiting");assertThat(service.recorded).doesNotContain(r.id);
+            assertThat(closed.await(2,TimeUnit.SECONDS)).isTrue();verify(store).aborted(r.id,BattleStore.SERVER_STOP);assertThat(r.phase).isEqualTo("waiting");assertThat(service.recorded).doesNotContain(r.id);
             assertThatThrownBy(()->service.start(r,8_000)).isInstanceOf(IllegalArgumentException.class);assertThat(start).isDone();
         }finally{release.countDown();closer.join(2_000);service.close();}
     }

@@ -13,6 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.island.IslandBroadcast;
 import com.ssafy.seoulisland.island.IslandPositions;
+import com.ssafy.seoulisland.economy.CoinLedger;
+import com.ssafy.seoulisland.economy.CoinLegType;
+import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 
@@ -40,10 +43,12 @@ public class HomeSiteService {
     private final HomeSiteRules rules;
     private final IslandPositions positions;
     private final ApplicationEventPublisher events;
+    private final CoinLedger ledger;
 
     public HomeSiteService(JdbcClient db, BusinessOperations operations, PropertyService properties, HomeSiteRules rules,
-            IslandPositions positions, ApplicationEventPublisher events) {
+            IslandPositions positions, ApplicationEventPublisher events, CoinLedger ledger) {
         this.db = db; this.operations = operations; this.properties = properties; this.rules = rules; this.positions = positions; this.events = events;
+        this.ledger = ledger;
     }
 
     // --- 사기 ----------------------------------------------------------------
@@ -153,13 +158,8 @@ public class HomeSiteService {
                 if (taken) throw new ApiProblem(409, "HOME_SPOT_TAKEN", "다른 집과 너무 가까워요.");
             }
             long fee = cur == null ? 0 : moved ? rules.moveFee : rules.recolorFee;
-            if (fee > 0) {
-                if (balance < fee) throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자라요.", Map.of("price", fee, "coinBalance", balance));
-                balance = db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
-                        .params(fee, p).query(Long.class).single();
-                db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'PROPERTY_MOVE',?,?)")
-                        .params(UUID.randomUUID(), p, -fee, balance, propertyId, op).update();
-            }
+            // 조건부 차감 (13번 9-3): 모자라면 422 INSUFFICIENT_COIN {price, coinBalance}
+            if (fee > 0) balance = ledger.debit(p, fee, CoinReasonType.PROPERTY_MOVE, propertyId, op, CoinLegType.PRIMARY);
             var r = rules.spacedRect(x, z, rot);
             long revision = cur == null ? 1 : cur.revision + 1;
             db.sql("""
@@ -229,12 +229,7 @@ public class HomeSiteService {
             if (now >= rules.maxLevel()) throw new ApiProblem(409, "HOME_MAX_LEVEL", "이미 가장 큰 집이에요.", Map.of("homeLevel", now, "maxLevel", rules.maxLevel()));
             if (level != now + 1) throw new ApiProblem(409, "HOME_LEVEL_CHANGED", "집 단계가 바뀌었어요. 다시 확인해 주세요.", Map.of("homeLevel", now));
             var next = rules.level(level);
-            long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
-            if (balance < next.price()) throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자라요.", Map.of("price", next.price(), "coinBalance", balance));
-            balance = db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
-                    .params(next.price(), p).query(Long.class).single();
-            db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'PROPERTY_BUILD',?,?)")
-                    .params(UUID.randomUUID(), p, -next.price(), balance, propertyId, op).update();
+            long balance = ledger.debit(p, next.price(), CoinReasonType.PROPERTY_BUILD, propertyId, op, CoinLegType.PRIMARY);
             // layout_version 은 그대로 (가구는 안 바뀜 — 올리면 집 안 주인의 다음 배치 저장이 STALE_VERSION 으로 막힘)
             db.sql("UPDATE space_instances SET home_level=?, updated_at=now() WHERE property_asset_id=?").params(level, propertyId).update();
             // 집값: 판매 견적(이 집만의 필지 base_price)과 담보 한도(purchase_price)에 넓힌 값을 더함

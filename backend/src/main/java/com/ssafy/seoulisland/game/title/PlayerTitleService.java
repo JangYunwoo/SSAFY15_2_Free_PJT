@@ -103,6 +103,11 @@ public class PlayerTitleService {
         return insert(playerId, code, gameId, SEASON, season, label, color);
     }
 
+    /** 도감 칭호 (물고기 도감 수집 단계 · 구역 완성, FishCollectionService). 처음 받으면 true. */
+    public boolean grantCollection(UUID playerId, String code, String gameId, String label) {
+        return insert(playerId, code, gameId, PERMANENT, null, label, null);
+    }
+
     private boolean insert(UUID playerId, String code, String gameId, String kind, Integer season, String label, String color) {
         return db.sql("""
                 INSERT INTO player_titles(player_id, code, game_id, kind, season, label, color, granted_at)

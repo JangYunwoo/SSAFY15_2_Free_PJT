@@ -44,6 +44,12 @@ import com.ssafy.seoulisland.storage.ObjectStorage;
 @Component
 public class RetentionCleanup {
 
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     private static final Logger log = LoggerFactory.getLogger(RetentionCleanup.class);
 
     /** 한 번에 너무 많이 지우면 스토리지 호출이 길어진다. 다음 주기에 이어서 한다. */
@@ -65,6 +71,10 @@ public class RetentionCleanup {
     @Scheduled(fixedDelayString = "${app.generation.cleanup-interval-ms:300000}")
     @Transactional
     public void purgeExpired() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "generation-retention", this::purgeExpiredNow);
+    }
+
+    void purgeExpiredNow() {
         purge(Instant.now());
     }
 
@@ -139,8 +149,8 @@ public class RetentionCleanup {
         jdbc.update("""
                 UPDATE uploaded_files u SET expires_at = ?
                  WHERE u.purged_at IS NULL AND u.expires_at > ?
-                   AND EXISTS (SELECT 1 FROM vehicle_image_jobs j WHERE j.source_file_id = u.id)
-                   AND NOT EXISTS (SELECT 1 FROM vehicle_image_jobs j WHERE j.source_file_id = u.id
+                   AND EXISTS (SELECT 1 FROM photo_analysis_jobs_view j WHERE j.source_file_id = u.id)
+                   AND NOT EXISTS (SELECT 1 FROM photo_analysis_jobs_view j WHERE j.source_file_id = u.id
                         AND (j.status IN ('QUEUED', 'ANALYZING', 'REMOVING_BACKGROUND', 'EXTRACTING_STYLE', 'GENERATING')
                              OR (j.status = 'TIMEOUT' AND j.attempt < 3)
                              OR (j.status = 'FAILED' AND j.retryable AND j.attempt < 3)))

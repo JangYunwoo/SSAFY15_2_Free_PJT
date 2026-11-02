@@ -1,8 +1,11 @@
+import '../styles/casino-controls.css';
 import { useEffect, useRef, useState } from 'react';
 import { casinoChipApi } from '../api/casinoChipApi.js';
 import { newKey } from '../api/v1.js';
 import { sfx } from '../game/sfx.js';
+import { ui } from '../game/ui.js';
 import { casinoExchangeQuantity } from './casinoExchangeQuantity.js';
+import { casinoLossSummary } from './casinoSafety.js';
 
 const RATE = 100;
 const CHIP_IMAGE = `${import.meta.env.BASE_URL || '/'}assets/casino-chip-red-45deg.png`;
@@ -23,6 +26,12 @@ export default function CasinoExchange({ engine, player }) {
     });
     return () => { alive = false; };
   }, []);
+
+  // 오늘 순손익 · 한도는 서버가 센다. 교환이 끝날 때마다 다시 받아 온다.
+  function refreshLoss() {
+    casinoChipApi.balance().then((data) => setState((old) => ({ ...old, dailyLoss: data.dailyLoss }))).catch(() => {});
+  }
+  const loss = casinoLossSummary(state.dailyLoss);
 
   async function exchange(direction) {
     if (busy || state.loading) return;
@@ -45,16 +54,19 @@ export default function CasinoExchange({ engine, player }) {
       const result = await casinoChipApi.exchange(direction, count, key);
       pending.current.delete(request);
       setState((old) => ({ ...old, coinBalance: result.coinBalance, chipBalance: result.chipBalance, error: '' }));
+      ui.set({ casinoChips: result.chipBalance });
       engine.marketWallet(result.coinBalance, player.id);
       setNotice({ direction, text: direction === 'BUY'
         ? `${count.toLocaleString()}칩을 받았어요.` : `${cost.toLocaleString()}냥을 받았어요.` });
       sfx.coin();
+      refreshLoss();
     } catch (error) {
       if (error.status) pending.current.delete(request);
       const shortage = error.code === 'INSUFFICIENT_COIN' || error.code === 'INSUFFICIENT_ITEM';
       setNotice({ direction, error: true, text: shortage
         ? (direction === 'BUY' ? '냥이 부족해요.' : '칩이 부족해요.')
         : error.message || '환전에 실패했어요. 다시 시도해 주세요.' });
+      if (error.code === 'CASINO_DAILY_LOSS_CAP') refreshLoss();
       sfx.miss();
     } finally { setBusy(null); }
   }
@@ -64,10 +76,16 @@ export default function CasinoExchange({ engine, player }) {
     { direction: 'SELL', name: '냥', unit: '100냥', owned: state.chipBalance, ownedUnit: '칩', image: false },
   ];
 
-  return <section className="casino-exchange" aria-label="카지노 칩 환전">
+  return <section className="casino-exchange casino-enamel-ui" aria-label="카지노 칩 환전">
     {state.loading ? <p className="bag-empty">환전 정보를 불러오는 중…</p>
       : state.error ? <p role="alert" className="make-error">{state.error}</p>
-        : <div className="casino-exchange-list">
+        : <>
+        <div className="casino-exchange-safety" role="note">
+          <p>{loss.notice}</p>
+          {loss.today && <p><b>{loss.today}</b></p>}
+          {loss.alert && <p className={loss.reached ? 'error' : ''} role="status">{loss.alert}</p>}
+        </div>
+        <div className="casino-exchange-list">
           {products.map((product) => {
             const { previewCount } = casinoExchangeQuantity(quantities[product.direction]);
             const total = previewCount == null ? null : product.direction === 'BUY' ? previewCount * RATE : previewCount;
@@ -91,11 +109,11 @@ export default function CasinoExchange({ engine, player }) {
                     setNotice(null);
                   }} />
               </label>
-              <button type="button" className="btn casino-exchange-button" disabled={!!busy}
+              <button type="button" className="btn casino-exchange-button" disabled={!!busy || (product.direction === 'BUY' && loss.reached)}
                 onClick={() => exchange(product.direction)}>{busy === product.direction ? '교환 중…' : '교환'}</button>
               {notice?.direction === product.direction && <p className={`casino-exchange-message${notice.error ? ' error' : ''}`} role="status">{notice.text}</p>}
             </div>;
           })}
-        </div>}
+        </div></>}
   </section>;
 }

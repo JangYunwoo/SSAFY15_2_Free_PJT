@@ -21,6 +21,7 @@ final class PokerTable {
     long revision,lastActivity,deadline;
     static final class Seat {
         final UUID id; final String name;
+        final UUID session=UUID.randomUUID();
         int chips=STACK,bet,total,lastActBet=-1;
         boolean folded,inHand,left,bot;
         String lastAction="";

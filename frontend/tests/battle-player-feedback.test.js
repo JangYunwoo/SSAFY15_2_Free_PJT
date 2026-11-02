@@ -15,8 +15,8 @@ test('nearby pickup respects the actual building wall and permits its open doorw
  assert.equal(nearbyBattleLoot({loot:[throughDoor]},door)[0]?.id,2);
 });
 test('explicit loot selection is stable, disappeared loot recovers, full inventory gets actionable advice',()=>{
- const items=[{id:1,type:'heal'},{id:2,type:'gun',category:'rifle'},{id:3,type:'chip'}],me={heals:2,chips:6,ammo:{pistol:RULES.categories.pistol.maxAmmo}};
- assert.equal(selectBattleLoot(items,null,me).id,2);assert.equal(selectBattleLoot(items,3,me).id,3);assert.equal(selectBattleLoot(items,99,me).id,2);
+ const items=[{id:1,type:'heal'},{id:2,type:'gun',category:'rifle'}],me={heals:2,ammo:{pistol:RULES.categories.pistol.maxAmmo}};
+ assert.equal(selectBattleLoot(items,null,me).id,2);assert.equal(selectBattleLoot(items,99,me).id,2);
  assert.match(lootCapacityReason(items[0],me),/2개/);assert.match(lootCapacityReason({type:'ammo',category:'pistol'},me),/가득/);
 });
 test('adding loot cycle preserves an older custom Z binding',()=>{
@@ -30,7 +30,7 @@ test('countdown does not eat a held movement key, menu/lock/disconnect do block 
  assert.deepEqual(battleMovementPermission({...state,phase:'playing'}),{canMove:true,blockHeld:false});
  for(const patch of [{menu:true},{locked:false},{connected:false},{alive:false}])assert.equal(battleMovementPermission({...state,...patch}).blockHeld,true);
 });
-const player=()=>({id:'me',alive:true,hp:100,heals:0,chips:0,ammo:{pistol:8},weapon:{id:'p',category:'pistol',magazine:5},reloadMs:0,healMs:0});
+const player=()=>({id:'me',alive:true,hp:100,heals:0,ammo:{pistol:8},weapon:{id:'p',category:'pistol',magazine:5},reloadMs:0,healMs:0});
 test('reload completion and cancellation are distinguished from weapon switching',()=>{
  const f=new BattlePlayerFeedback(),me=player(),r={id:'a',events:[]};me.reloadMs=1000;f.consume(r,me,0);
  me.reloadMs=0;me.weapon.magazine=8;f.consume(r,me,1000);assert.match(f.notice.text,/장전 완료.*8발/);

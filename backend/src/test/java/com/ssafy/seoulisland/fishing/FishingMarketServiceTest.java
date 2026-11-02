@@ -48,6 +48,22 @@ class FishingMarketServiceTest {
     }
 
     @Test
+    void claim_grants_fishing_mastery_once_per_cast() {
+        PlayerPrincipal me = player();
+        UUID cast = UUID.randomUUID();
+        db.update("""
+                INSERT INTO sea_fish_catches(id,player_id,species_code,length_cm,status,cast_at)
+                VALUES (?,?,'SEA_BREAM',45,'CASTING',now() - interval '10 seconds')
+                """, cast, me.playerId());
+        String key = "claim-" + cast;
+        fishing.claim(me, cast, key);
+        fishing.claim(me, cast, key); // 같은 키 재전송
+        assertThat(db.queryForList("SELECT xp FROM game_xp_grants WHERE player_id=? AND source_type='SEA_FISH' AND game_id='fish'", Integer.class,
+                me.playerId())).containsExactly(6); // 2 + 월척 2 + 희귀 2
+        assertThat(db.queryForObject("SELECT plays FROM player_game_xp WHERE player_id=? AND game_id='fish'", Integer.class, me.playerId())).isEqualTo(1);
+    }
+
+    @Test
     void cast_does_not_reveal_species_or_length_before_the_catch() {
         PlayerPrincipal me = player();
         when(island.atFishingWorld(me.accountId())).thenReturn(true);

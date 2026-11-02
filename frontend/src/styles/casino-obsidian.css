@@ -1,0 +1,33 @@
+.casino-lounge{background:radial-gradient(ellipse at 50% -25%,#47402d55,transparent 65%),#101211}
+.cl-game-card{background:linear-gradient(150deg,#242520,#141614);border-color:#75603a;border-radius:12px;box-shadow:0 12px 26px #0004,inset 0 0 0 3px #bc9a4b0a}
+.cl-game-art{height:auto;aspect-ratio:3/4;background:#121513;isolation:isolate}
+.oa-game-icon{position:absolute;inset:0;background-image:url('/assets/casino-obsidian/game-icons.png');background-size:400% 100%;background-repeat:no-repeat;transition:filter .25s,transform .25s}
+.cl-game-card:hover .oa-game-icon,.cl-game-card:focus-within .oa-game-icon{transform:scale(1.025);filter:brightness(1.1)}
+.cl-game-art>b{bottom:10px;opacity:1;letter-spacing:3px;color:#eed4a1;background:#0b0c0abf;padding:5px 12px;border-top:1px solid #b7955366}
+.cl-intro{padding:25px 0}.cl-game-copy{padding:17px}.cl-game-copy h2{font-size:27px}.cl-game-copy p{min-height:48px}
+.casino-lounge .cl-felt{background:radial-gradient(ellipse at 50% 25%,#32382f,#161e1b 75%);border-color:#a88a52;box-shadow:inset 0 0 0 5px #151814,inset 0 0 0 6px #8b744a,inset 0 0 75px #0006,0 18px 45px #0005}
+.casino-lounge.sicbo .cl-felt{background:radial-gradient(ellipse at 50% 20%,#393526,#1b211d 75%)}
+.casino-lounge.roulette .cl-felt{background:radial-gradient(ellipse at 30% 30%,#34262a,#151b18 75%)}
+.casino-lounge.baccarat .cl-felt{background:radial-gradient(ellipse at 50% 20%,#25373b,#151d1c 75%)}
+.cl-dome{position:relative;isolation:isolate;padding:55px 25px 24px;border-radius:200px 200px 28px 28px;border-color:#e8d8b14d;border-bottom:12px ridge #9a7b42;background:radial-gradient(ellipse at 25% 15%,#fff2,transparent 40%),linear-gradient(120deg,#ded4b60a,#0d181826 65%,#f0e0bd15);box-shadow:inset 8px 6px 17px #fff1,inset -7px -2px 20px #0007,0 18px 16px #0008}
+.cl-dome:before{content:'';position:absolute;top:20px;left:22%;width:42%;height:38px;border-top:4px solid #fff3;border-radius:50%;transform:rotate(-15deg);pointer-events:none}
+.oa-wheel{filter:drop-shadow(0 15px 15px #000a);border-radius:50%;overflow:hidden}
+.cl-card.oa-card{position:relative;display:block;width:84px;height:126px;padding:0;border:1px solid #d4bc81;border-radius:7px;background:repeating-linear-gradient(90deg,#fff8e800,#ddcda215 1px,transparent 2px,transparent 4px),linear-gradient(115deg,#fffdf0,#e8dec4);box-shadow:0 8px 10px #0008,inset 0 0 0 3px #fff8dc,inset 0 0 0 4px #b69d6666;color:#1a2422;overflow:hidden}
+.cl-card.oa-card.red{color:#9b2439}.oa-card.back{border:1px solid #c9a55d;background:#0d1515}.oa-card.back>img{display:block;width:100%;height:100%;object-fit:fill}
+.oa-index{position:absolute;top:5px;left:4px;display:flex;flex-direction:column;align-items:center;width:15px;gap:2px}.oa-card .oa-index b{font-size:17px;line-height:1;transform:none;align-self:center}.oa-index>svg{width:12px;height:12px}.oa-index.lower{top:auto;left:auto;bottom:5px;right:4px;transform:rotate(180deg)}
+.oa-card-center{position:absolute;inset:17px 16px}.oa-card-center>svg:not(.oa-court){position:absolute;width:26%;height:19%;transform:translate(-50%,-50%)}.oa-card-center>.oa-court{width:100%;height:100%;display:block}.cl-card-row{min-height:130px;gap:10px}.cl-blackjack-hands .cl-card-row{flex-wrap:wrap}
+.casino-lounge .cl-chip{background-image:radial-gradient(circle at 30% 20%,#ffffff30,transparent 50%),radial-gradient(circle,transparent 55%,#0006 58%,transparent 63%);box-shadow:inset 0 0 0 1px #e9cc87,inset 0 0 0 4px #0002,0 2px 0 #b49d74,0 5px 0 #161c19,0 7px 6px #0007}
+.cl-history,.cl-controls,.cl-result{background-color:#1c211df5;border-color:#71603f}
+@media(max-width:1100px){.cl-game-card{display:block}.cl-games{max-width:680px}.cl-game-art{min-height:0;aspect-ratio:3/4}.cl-roulette-layout{grid-template-columns:minmax(220px,.8fr) minmax(320px,1fr)}}
+@media(max-width:700px){.cl-game-art{height:auto;min-height:0;aspect-ratio:3/4}.cl-game-art>b{font-size:11px;letter-spacing:2px;padding:3px 5px;bottom:7px}.cl-game-copy{padding:12px}.cl-game-copy h2{font-size:24px}.cl-game-copy p{min-height:60px}.cl-dome{padding:37px 14px 18px}.cl-wheel-wrap{width:min(100%,300px)}.cl-card.oa-card{width:45px;height:76px;border-radius:4px}.cl-blackjack-hands .cl-card.oa-card{width:55px;height:85px}.cl-card-row{min-height:82px;gap:4px}.oa-index{top:4px;left:2px;width:10px;gap:1px}.oa-card .oa-index b{font-size:11px}.oa-index>svg{width:8px;height:8px}.oa-index.lower{bottom:4px;right:2px}.oa-card-center{inset:13px 10px}.cl-blackjack-hands .oa-card-center{inset:14px 11px}}
+
+.oa-card-center>.oa-court{width:100%;height:100%;background-image:url('/assets/casino-obsidian/court-art.png');background-size:300% 100%;background-repeat:no-repeat;border:1px solid #a88a52;border-radius:2px}
+.oa-card-deal{position:relative;width:84px;height:126px;flex:0 0 auto;perspective:800px;transform-style:preserve-3d;will-change:transform}
+.oa-card-turn{position:relative;width:100%;height:100%;transform-style:preserve-3d;will-change:transform}
+.casino-lounge .oa-card-turn>.cl-card.oa-card{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden;animation:none;transform:none}
+.casino-lounge .oa-card-turn>.cl-card.oa-card.oa-card-reverse{transform:rotateY(180deg);background:#111812}
+.oa-card-reverse img{width:100%;height:100%;display:block;object-fit:fill}
+.cl-dome:has(.cl-dice3d){padding:10px 12px 18px;overflow:hidden}
+.cl-dome:has(.cl-dice3d):before{z-index:2;pointer-events:none}
+.cl-dome.shaking{animation:none}
+@media(max-width:700px){.oa-card-deal{width:45px;height:76px}.cl-blackjack-hands .oa-card-deal{width:55px;height:85px}.cl-dome:has(.cl-dice3d){padding:5px 0 12px}}

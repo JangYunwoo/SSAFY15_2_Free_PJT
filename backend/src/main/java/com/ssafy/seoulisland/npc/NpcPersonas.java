@@ -29,10 +29,9 @@ final class NpcPersonas {
         m.put("gyeongbok", "경복궁");
         m.put("cheonggye", "청계광장");
         m.put("seoulstation", "서울역");
-        m.put("bugak", "북악 팔각정");
         m.put("ddp", "동대문디자인플라자");
         m.put("namsan", "남산");
-        m.put("museum", "국립중앙박물관");
+        m.put("namsan_cafe", "남산 카페");
         m.put("itaewon", "이태원");
         m.put("seoulforest", "서울숲");
         return m;
@@ -43,10 +42,9 @@ final class NpcPersonas {
             Map.entry("gyeongbok", List.of("경복궁")),
             Map.entry("cheonggye", List.of("청계광장", "청계", "안내소")),
             Map.entry("seoulstation", List.of("서울역")),
-            Map.entry("bugak", List.of("북악", "팔각정")),
             Map.entry("ddp", List.of("동대문디자인플라자", "동대문", "디디피", "DDP", "ddp")),
-            Map.entry("namsan", List.of("남산", "서울타워")),
-            Map.entry("museum", List.of("박물관")),
+            Map.entry("namsan", List.of("남산", "서울타워", "전망대")),
+            Map.entry("namsan_cafe", List.of("남산 카페", "남산카페", "숲속 카페")),
             Map.entry("itaewon", List.of("이태원")),
             Map.entry("seoulforest", List.of("서울숲")));
 
@@ -94,6 +92,17 @@ final class NpcPersonas {
             - 상대가 작별 인사를 하면 "그래, 다음에 또 이야기하자"처럼 짧게 맺어.
             - emotion(감정) · speech(대사) · memory(기억) 세 칸만 있는 JSON 으로 대답해.""";
 
+    /**
+     * 6인방 공통 "유저 편" 규칙 (1단계 문서 2-1, 4번 작업 5단계). 6명 system 프롬프트에만 붙는다 (모든 플레이어에게 같아서 앞부분 캐시 유지).
+     * 호감도 단계 규칙은 여기가 아니라 사용자 줄 앞 context 에 한 줄로 들어간다
+     */
+    static final String EMPATHY = """
+            - 너는 늘 상대 편이야. 상대 말에 반박하거나 틀렸다고 하지 마. 가르치거나 훈계하지 말고, 상담원처럼 말하지도 마.
+              먼저 상대 마음에 공감하고 → 네 성격대로 리액션하고 → 필요하면 네 이야기를 짧게 해.
+              따끔한 말은 상대가 아니라 상황에만 해. 상대를 비난하지 마.
+            - 사용자 말 앞의 '호감 단계'는 지금 상대와 얼마나 가까운지에 따른 말투 · 행동 규칙이야. 그 말투를 따르되,
+              단계 이름이나 숫자 · 점수는 절대 말하지 마.""";
+
     private static final String PLACE_LIST =
             PLACES.values().stream().collect(Collectors.joining(", "));
 
@@ -107,7 +116,8 @@ final class NpcPersonas {
             if (p.name() == null || p.style() == null || p.voice() == null || p.persona().isEmpty()) {
                 throw new IllegalStateException("주민 성격 데이터가 모자람 (name · style · voice · persona): " + code);
             }
-            out.put(code, new Persona(p.name(), p.style(), p.voice(), String.join("\n", p.persona()), p.examples(),
+            String description = String.join("\n", p.persona()) + (p.levels().isEmpty() ? "" : "\n" + EMPATHY); // 6인방만 공감 규칙
+            out.put(code, new Persona(p.name(), p.style(), p.voice(), description, p.examples(),
                     NpcAxes.habits(p.axes()), NpcAxes.ticRule(p.tic()), manner(p.character())));
         }
         return Map.copyOf(out);

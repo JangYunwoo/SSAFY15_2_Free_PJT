@@ -82,8 +82,8 @@
 .battle-multi-roster { gap:8px 12px; margin:8px 0; }
 .battle-multi-roster>li { min-height:58px; padding:7px 10px; border-radius:15px; background:#fffdf5; gap:9px; }
 .battle-multi-roster>li[data-self=true] { background:#fff5d5; border-color:#b98923; }
-.battle-multi-roster>li[data-team="1"] { box-shadow:inset 4px 0 #4d83c4; }
-.battle-multi-roster>li[data-team="2"] { box-shadow:inset 4px 0 #d05f55; }
+.battle-multi-roster>li[data-team="1"] { box-shadow:inset 4px 0 #447fc1; }
+.battle-multi-roster>li[data-team="2"] { box-shadow:inset 4px 0 #d9534f; }
 .battle-multi-roster>li[data-connected=false] { background:#fff3e8; }
 .battle-multi-avatar { flex:0 0 44px; width:44px; height:44px; background:#eef4e4; border:1px solid var(--line); }
 .battle-multi-role { color:var(--sub); font-size:.85em; }
@@ -208,6 +208,12 @@ body:has(.battle-multiplayer) #miniHud>.mini-top,body:has(.battle-multiplayer) #
 .battle-multiplayer-lobby .battle-multi-section-head h3 { font-size:1.35em; }
 .battle-multiplayer-lobby .battle-multi-section-head p { font:.9em/1.6 'Gowun Dodum',sans-serif; }
 .battle-multiplayer-lobby .battle-multi-roster { grid-template-columns:repeat(auto-fit,minmax(min(100%,16em),1fr)); gap:10px; margin:0; }
+.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:row dense; padding:10px; border-radius:20px; background:linear-gradient(90deg,#fff0ed 0 calc(50% - 1px),#e9f3ff calc(50% + 1px) 100%); box-shadow:inset 0 0 0 1px #6b4f2e20; }
+.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]::before,.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]::after { grid-row:1; min-width:0; padding:5px 10px; border-radius:10px; color:#fff; font-size:.9em; text-align:center; letter-spacing:.04em; }
+.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]::before { content:'레드팀'; grid-column:1; background:#c94b49; }
+.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]::after { content:'블루팀'; grid-column:2; background:#3f73ad; }
+.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]>li[data-team="2"] { grid-column:1; background:#fff9f7; border-color:#d9534f66; }
+.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]>li[data-team="1"] { grid-column:2; background:#f7fbff; border-color:#447fc166; }
 .battle-multiplayer-lobby .battle-multi-roster>li { min-height:64px; gap:10px; padding:8px 12px; border-radius:16px; flex-wrap:nowrap; }
 .battle-multiplayer-lobby .battle-multi-avatar { width:48px; height:48px; flex:0 0 48px; }
 .battle-multiplayer-lobby .battle-multi-roster>li>div { flex:1; min-width:0; }
@@ -219,6 +225,19 @@ body:has(.battle-multiplayer) #miniHud>.mini-top,body:has(.battle-multiplayer) #
 .battle-multiplayer-lobby .battle-multi-roster>li[data-self=true] { border-width:1px; background:#fff1cc; border-color:#b78a36; }
 .battle-multiplayer-lobby .battle-multi-roster>.battle-multi-open-slot { min-height:58px; grid-column:auto; font-size:.9em; }
 .battle-multi-lobby-aside { display:flex; flex-direction:column; gap:14px; }
+.battle-multi-chat { padding:14px; border:1px solid var(--line); border-radius:18px; background:#fffdf5; }
+.battle-multi-chat-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.battle-multiplayer-lobby .battle-multi-chat-head h3 { font-size:1.1em; }
+.battle-multi-chat-head small { color:var(--sub); font:.72em/1.4 'Gowun Dodum',sans-serif; text-align:right; }
+.battle-multi-chat-log { height:108px; margin:10px 0; padding:8px; overflow:auto; overscroll-behavior:contain; border-radius:12px; background:#f6efdf; scrollbar-width:thin; }
+.battle-multiplayer-lobby .battle-multi-chat-log p { margin:0 0 6px; font:.82em/1.45 'Gowun Dodum',sans-serif; overflow-wrap:anywhere; word-break:break-word; }
+.battle-multi-chat-empty { color:var(--sub); text-align:center; }
+.battle-multi-chat-message { display:flex; gap:6px; align-items:flex-start; }
+.battle-multi-chat-message strong { flex:0 0 auto; color:#80531e; }
+.battle-multi-chat-message[data-self="true"] strong { color:#39794e; }
+.battle-multi-chat-form { display:flex; gap:8px; }
+.battle-multi-chat-form input { min-width:0; width:100%; min-height:40px; padding:7px 10px; border:1px solid var(--line); border-radius:11px; background:#fff; color:var(--fg); font:1em/1.4 'Gowun Dodum',sans-serif; }
+.battle-multi-chat-form .battle-multi-button { flex:0 0 auto; min-height:40px; min-width:0; padding:7px 11px; font-size:.82em; }
 .battle-multi-lobby-aside .battle-multi-aim-mode { margin:0; padding:10px 12px; }
 .battle-multi-lobby-aside .battle-multi-aim-mode>p,.battle-multi-lobby-aside .battle-multi-aim-choices small { display:none; }
 .battle-multi-lobby-aside .battle-multi-aim-choices label { align-items:center; padding:7px 9px; }
@@ -251,6 +270,11 @@ body:has(.battle-multiplayer) #miniHud>.mini-top,body:has(.battle-multiplayer) #
   .battle-multiplayer-lobby .battle-multi-content { padding:16px; }
   .battle-multi-lobby-split { grid-template-columns:1fr; gap:16px; }
   .battle-multiplayer-lobby .battle-multi-roster { grid-template-columns:1fr; }
+  .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]>li:not(.battle-multi-open-slot) { flex-direction:column; align-items:center; gap:6px; padding:8px 5px; text-align:center; }
+  .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]>li>div { flex:none; width:100%; text-align:center; }
+  .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] .battle-multi-avatar { width:42px; height:42px; flex-basis:42px; }
+  .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] .battle-multi-player-status,.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] .battle-multi-team { width:100%; text-align:center; }
   .battle-multiplayer-lobby>.battle-multi-footer { padding:12px 16px; gap:10px; }
   .battle-multi-wait-copy { flex-basis:100%; }
   .battle-multiplayer-lobby .battle-multi-start-help { display:none; }

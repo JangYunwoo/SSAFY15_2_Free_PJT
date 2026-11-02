@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
+import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.game.xp.GameXpService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
@@ -76,7 +77,7 @@ public class SurvivalResults {
             int requested=Math.min(500,time+boss+daily);
             final int amount=requested;
             var paid=operations.execute(p.id(),"SURVIVAL_REWARD","survival:"+r.id(),r.id()+":"+amount,201,op->{
-                int granted=(int)cap.clamp(p.id(),amount,now);
+                int granted=(int)cap.clamp(p.id(),IncomeSource.SURVIVAL,amount,now);
                 long balance=granted>0?db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
                     .params(granted,p.id()).query(Long.class).single():db.sql("SELECT coin_balance FROM players WHERE id=?").param(p.id()).query(Long.class).single();
                 if(granted>0)db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'GAME_REWARD',?,?)")

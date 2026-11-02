@@ -8,6 +8,7 @@ import { MailApp } from './PhoneMail.jsx';
 import { NoticesApp } from './PhoneNotices.jsx';
 import { CabApp } from './PhoneCab.jsx';
 import { FarmApp } from './PhoneFarm.jsx';
+import { FishDexApp } from './PhoneFishDex.jsx';
 import { FeedbackApp } from './PhoneFeedback.jsx';
 import { LearningApp } from './PhoneLearning.jsx';
 import { GameTitlesSection } from './PhoneTitles.jsx';
@@ -15,6 +16,9 @@ import { AI_NOTICE } from '../game/npcButtons.js';
 import { authApi, checkPasswordChange } from '../api/authApi.js';
 import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 import Credits from './Credits.jsx';
+import { finaleEnding } from '../game/finaleEnding.js';
+import { storyApi } from '../api/storyApi.js';
+import { mainStory } from '../game/mainStory.js';
 import Portrait from './Portrait.jsx';
 import { storyProfile, profileRows, charCount, tidy } from '../game/storyReunion.js';
 
@@ -36,10 +40,14 @@ const APPS = [
   { id: 'camera', label: '카메라', icon: '📷', tone: 'teal', run: (e) => e.openPhoto() },
   { id: 'home', label: '내 집', icon: '🏠', tone: 'green', run: (e) => e.fromPhone(() => e.openHome()) },
   { id: 'farm', label: '농장', icon: '🌱', tone: 'green', screen: true },
+  { id: 'fishdex', label: '물고기 도감', icon: '🐟', tone: 'sky', screen: true },
   { id: 'learning', label: '학습', icon: '💻', tone: 'blue', screen: true },
   { id: 'settings', label: '설정', icon: '⚙️', tone: 'gray', screen: true },
   { id: 'feedback', label: '버그 · 의견', icon: '🐞', tone: 'coral', screen: true },
   { id: 'credits', label: '크레딧', icon: '🎵', tone: 'sky', screen: true },
+  // 6장을 끝낸 주민만: 피날레 다시 보기 (5막 본편 엔딩이 있으면 그것 · 1101 #22)
+  { id: 'ending', label: '엔딩', icon: '🎬', tone: 'purple', finale: true,
+    run: (e) => e.fromPhone(() => { void finaleEnding.replay().catch(() => toast('엔딩을 불러오지 못했어요.')); }) },
 ];
 const APP = Object.fromEntries(APPS.map((a) => [a.id, a]));
 
@@ -77,6 +85,13 @@ function Home({ engine, inside }) {
   const ready = [quest, story].some((q) => q?.status === 'READY_TO_CLAIM');
   const social = useUi((s) => s.social);
   const badge = { quest: ready ? '!' : null, friends: (social?.requests || 0) + (social?.unread || 0) || null, mail: social?.mail || null, notices: social?.notices || null };
+  const finale = useSyncExternalStore(finaleEnding.subscribe, finaleEnding.get, finaleEnding.get);
+  const storyDone = useSyncExternalStore((fn) => mainStory.subscribe(fn), () => mainStory.get()?.status === 'COMPLETED', () => false);
+  // 6장을 끝낸 주민만 한 번 물어본다 (본편 완료 여부 → 엔딩 앱 표시)
+  useEffect(() => {
+    if (storyDone && !finale.loaded) void storyApi.finale().then((v) => finaleEnding.sync(v)).catch(() => {});
+  }, [storyDone, finale.loaded]);
+  const apps = APPS.filter((app) => !app.finale || storyDone || finale.completed); // 6장을 끝내면 피날레 다시 보기
   const open = (app) => {
     if (inside && app.outside) { sfx.miss(); toast('밖으로 나가면 쓸 수 있어요'); return; }
     if (app.screen) engine.phoneApp(app.id);
@@ -92,7 +107,7 @@ function Home({ engine, inside }) {
         </div>
       </header>
       <nav className="phone-apps" aria-label="앱">
-        {APPS.map((app) => (
+        {apps.map((app) => (
           <button key={app.id} type="button" className={`phone-app tone-${app.tone}${inside && app.outside ? ' off' : ''}`} onClick={() => open(app)}>
             <span className="phone-icon" aria-hidden="true">{app.icon}{badge[app.id] && <em className="phone-badge">{badge[app.id] > 99 ? '99+' : badge[app.id]}</em>}</span>
             <b>{app.label}</b>
@@ -119,6 +134,7 @@ function AppScreen({ engine, app }) {
         {app === 'notices' && <NoticesApp engine={engine} />}
         {app === 'cab' && <CabApp engine={engine} />}
         {app === 'farm' && <FarmApp engine={engine} />}
+        {app === 'fishdex' && <FishDexApp engine={engine} />}
         {app === 'feedback' && <FeedbackApp engine={engine} />}
         {app === 'learning' && <LearningApp engine={engine} />}
         {app === 'profile' && <ProfileApp engine={engine} />}

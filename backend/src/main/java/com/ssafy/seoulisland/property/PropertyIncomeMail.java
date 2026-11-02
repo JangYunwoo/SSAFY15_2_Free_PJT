@@ -21,6 +21,12 @@ import com.ssafy.seoulisland.mail.MailService;
  */
 @Component
 public class PropertyIncomeMail {
+
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
     private static final Logger log = LoggerFactory.getLogger(PropertyIncomeMail.class);
 
     private final JdbcClient db;
@@ -33,6 +39,10 @@ public class PropertyIncomeMail {
 
     @Scheduled(fixedDelayString = "${app.property.income-mail-check-ms:60000}", initialDelayString = "${app.property.income-mail-check-ms:60000}")
     public void run() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "property-income-mail", this::runNow);
+    }
+
+    void runNow() {
         try {
             check();
         } catch (RuntimeException e) {

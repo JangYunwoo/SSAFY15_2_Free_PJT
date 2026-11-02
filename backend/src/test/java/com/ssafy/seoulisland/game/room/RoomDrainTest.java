@@ -131,4 +131,32 @@ class RoomDrainTest {
         // 서버는 두 주소 모두 받는다 (방 번호는 늘 마지막 칸)
         assertThat(RoomSocketHandler.paths("soccer")).containsExactly("/ws/soccer/*", "/ws/*/soccer/*");
     }
+
+    @org.junit.jupiter.api.Test
+    void 운영_화면_상태에_서버별_사용량과_한도가_실린다() {
+        ServerCapacity cap = new ServerCapacity(2_190, 2_190);
+        cap.register("soccer", () -> 108);
+        cap.register("battle", () -> 406);
+        RoomDrain d = new RoomDrain("", Duration.ofMinutes(10), Duration.ZERO);
+        org.assertj.core.api.Assertions.assertThat(d.status()).doesNotContainKey("capacity");
+        d.capacity(cap);
+        org.assertj.core.api.Assertions.assertThat(d.status().get("capacity")).isEqualTo(Map.of("arena",
+                Map.of("used", 514, "budget", 2_190, "unit", "KB/s", "games", Map.of("soccer", 108, "battle", 406))));
+    }
+
+    @Test
+    void drain_시작_알림은_처음_한_번만_가고_상태에_fact_가_실린다() {
+        java.util.concurrent.atomic.AtomicInteger begun = new java.util.concurrent.atomic.AtomicInteger();
+        drain.onBegin(begun::incrementAndGet);
+        drain.onBegin(() -> {
+            throw new IllegalStateException("한 알림이 실패해도 drain 은 시작");
+        });
+        drain.fact("islandOwner", () -> true);
+        assertThat(begun).hasValue(0);
+        drain.begin();
+        drain.begin();
+        assertThat(begun).hasValue(1);
+        assertThat(drain.draining()).isTrue();
+        assertThat(drain.status()).containsEntry("islandOwner", true);
+    }
 }

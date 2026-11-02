@@ -6,7 +6,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { box } from './world.js';
-import { toonMat, basic } from './toon.js';
+import { toonMat, basic, solidMat } from './toon.js';
 import { canvasTexture, signTexture, FONT } from './textures.js';
 import { STOP_TOP, STAIR_Z } from './tramPlan.js';
 
@@ -17,8 +17,12 @@ export const TRAM = {
   white: '#f6f2e8', brass: '#c9a24a', roofSheet: '#d7d2c4', roofTrim: '#c4bdac', stone: '#e8e2d4', stoneDk: '#cfc6b3', wood: '#c98c5a', woodDk: '#a86f45',
   mint: '#5fb5ad', mintDk: '#4a9a93', tile: '#ead3a8', tileDk: '#dcbf8e', edge: '#f3c84b', clock: '#f1e6c6',
 };
-const CAR_W = 1.5, CAR_L = 2.8;
+export const CAR_W = 1.5;
+const CAR_L = 2.8;
 const WIN_Z = [-0.85, 0, 0.85], WIN_Y = 1.16, WIN_R = 0.19;
+// 옆문: 칸 가운데(가운데 창 자리) 양옆에 미닫이 두 짝 · 열리면 한 짝씩 차체 바깥 면을 따라 앞뒤로 밀려남
+//  사람은 이 문으로 드나듦 (railway.js 타기·내리기 · firstTutorial.js 도착 장면)
+const DOOR_W = 0.6, DOOR_H = 0.98, DOOR_Y = 1.07, DOOR_SLIDE = DOOR_W / 2;
 
 function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
 function rrect(ctx, x, y, w, h, r) {
@@ -89,14 +93,29 @@ export function makeTramCar(front, win) {
   // 옆면 무늬 + 동그란 창
   const sideMat = toonMat({ map: sideTexture(), transparent: true, alphaTest: 0.5 });
   const sideGeo = new THREE.PlaneGeometry(2.5, 0.98);
+  const leaves = {}, paneGeo = new THREE.PlaneGeometry(0.16, 0.34);
   const glass = new THREE.CircleGeometry(WIN_R, 20), rim = new THREE.TorusGeometry(WIN_R, 0.035, 6, 20), rimMat = toonMat(TRAM.panelLine);
   for (const sx of [-1, 1]) {
     const p = new THREE.Mesh(sideGeo, sideMat); p.position.set(sx * (CAR_W / 2 + 0.006), 1.11, 0); p.rotation.y = sx * Math.PI / 2; g.add(p);
     for (const z of WIN_Z) {
+      if (z === 0) continue; // 가운데는 문
       const w = new THREE.Mesh(glass, win); w.position.set(sx * (CAR_W / 2 + 0.012), WIN_Y, z); w.rotation.y = sx * Math.PI / 2; g.add(w);
       const r = new THREE.Mesh(rim, rimMat); r.position.copy(w.position); r.rotation.y = sx * Math.PI / 2; g.add(r);
     }
+    // 문: 초록 문틀 + 어두운 문 안쪽(열렸을 때 보임) + 크림색 문짝 두 짝 (위쪽에 세로로 긴 창)
+    box(0.03, DOOR_H + 0.08, DOOR_W + 0.1, TRAM.green, sx * (CAR_W / 2 + 0.01), DOOR_Y, 0, g);
+    box(0.03, DOOR_H, DOOR_W, '#4b4640', sx * (CAR_W / 2 + 0.022), DOOR_Y, 0, g);
+    leaves[sx] = [-1, 1].map((dir) => {
+      const leaf = new THREE.Group(), z0 = dir * DOOR_W / 4;
+      leaf.position.set(sx * (CAR_W / 2 + 0.045), DOOR_Y, z0);
+      leaf.userData = { z0, dir };
+      box(0.03, DOOR_H - 0.02, DOOR_W / 2 - 0.01, TRAM.body, 0, 0, 0, leaf);
+      const pane = new THREE.Mesh(paneGeo, win); pane.position.set(sx * 0.017, 0.16, 0); pane.rotation.y = sx * Math.PI / 2; leaf.add(pane);
+      g.add(leaf);
+      return leaf;
+    });
   }
+  g.userData.doors = leaves;
   if (front) {
     const fz = CAR_L / 2 + 0.01;
     const shield = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.46), win); shield.position.set(0, 1.18, fz + 0.005); g.add(shield);
@@ -109,7 +128,21 @@ export function makeTramCar(front, win) {
     for (const sx of [-0.4, 0.4]) box(0.05, 0.22, 0.05, '#55504a', sx, 1.99, 0.3, g);
     box(0.86, 0.05, 0.07, '#55504a', 0, 2.1, 0.3, g);
   }
+  // 캐릭터 앞을 지나가도 뚫어 보이지 않게 (toon.js 투과 때문에 차체가 듬성듬성 비어 보였음)
+  //  창 유리(win)는 모든 칸이 같이 밤 색으로 바뀌어야 해서 복사하지 않고 그 재질에 바로 표시
+  win.defines = { ...win.defines, NO_SEETHROUGH: '' };
+  g.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(solidMat) : solidMat(o.material); });
   return g;
+}
+
+// 옆문 열기: open 0(닫힘) ~ 1(활짝) · side = 열 쪽 (칸의 +x 쪽 1 · -x 쪽 -1 · 0 이면 양쪽 다 닫힘)
+export function setTramDoors(car, open, side) {
+  const doors = car.userData.doors;
+  if (!doors) return;
+  for (const sx of [-1, 1]) for (const leaf of doors[sx]) {
+    const { z0, dir } = leaf.userData;
+    leaf.position.z = z0 + dir * DOOR_SLIDE * (sx === side ? open : 0);
+  }
 }
 
 // 처마 역 (시골 간이역 느낌): 골판 지붕 + 놋쇠 머리 기둥 + 바깥쪽 창살 벽(나가는 곳은 비움) + 나무 벤치 + 꽃 상자 + 매달린 이름판 · 반환: 전구 자리

@@ -3750,6 +3750,84 @@ export class Avatar {
     mixTo(J.head, 'y', 0);
     mixTo(this.torso, 'x', 0.06);
   }
+  // 감정 표현 몸 동작 (emotes.js): animate 뒤에 — em = { id, age(초) } 또는 null (끝나면 0.25초 동안 원래 자세로)
+  //  팔 · 팔꿈치 · 고개 · 몸통 · 다리를 덮어 씀 · 몸통을 숙이면 엉덩이가 제자리에 있게 몸통을 뒤로 당김 (몸통은 땅 높이를 축으로 돎)
+  //  → 몸을 올릴 높이 (root 크기 곱하기 전 · 점프)
+  //  wave 는 animate 의 st.wave 가 팔을 흔들고 여기선 처음에 깡충만
+  emotePose(dt, t, em) {
+    const J = this.joints, S = (this.emo ||= { w: 0, id: null, age: 0, yaw0: 0, eyes: false });
+    if (!J?.legL) return 0;
+    if (em && em.id !== S.id) { S.id = em.id; S.yaw0 = this.root.rotation.y; }
+    if (em) S.age = em.age;
+    S.w = THREE.MathUtils.clamp(S.w + (em ? dt / 0.15 : -dt / 0.25), 0, 1);
+    const end = () => { this.torso.position.z = 0; this.torso.rotation.z = 0; if (S.eyes) { this.eyesShut = false; S.eyes = false; } };
+    if (S.w === 0) { if (S.id) { end(); S.id = null; } return 0; }
+    const w = S.w * S.w * (3 - 2 * S.w), a = S.age, H = !!J.elbowL, s = this.s;
+    const mix = (o, ax, v) => { o.rotation[ax] += (v - o.rotation[ax]) * w; };
+    const arms = (lx, lz, rx, rz) => { mix(J.armL, 'x', lx); mix(J.armL, 'z', lz); mix(J.armR, 'x', rx); mix(J.armR, 'z', rz); };
+    // 팔꿈치: b 앞으로 굽힘 · o 바깥으로 벌림 (음수면 안쪽으로 모음)
+    const elbows = (bl, ol, br, or) => { if (!H) return; mix(J.elbowL, 'x', -bl); mix(J.elbowL, 'z', -ol); mix(J.elbowR, 'x', -br); mix(J.elbowR, 'z', or); };
+    const head = (x, y, z) => { mix(J.head, 'x', x); mix(J.head, 'y', y); mix(J.head, 'z', z); };
+    const ease = (u) => { const v = THREE.MathUtils.clamp(u, 0, 1); return v * v * (3 - 2 * v); };
+    const hop = (t0, len, h) => (a > t0 && a < t0 + len ? Math.sin(Math.PI * (a - t0) / len) * h : 0);
+    let lift = 0, lean = null, sway = 0, eyes = false;
+    switch (S.id) {
+      case 'wave': lift = hop(0, 0.35, 0.12); break; // 반가워서 깡충 · 손은 animate
+      case 'heart': { // 가슴 앞 손하트: 팔꿈치는 옆으로 벌리고 두 손을 가슴 앞에 모음 · 몸을 좌우로 살랑 (머리가 커서 머리 위로 올린 손은 가려짐)
+        arms(-0.9, -0.7, -0.9, 0.7); elbows(1.2, -1.3, 1.2, -1.3);
+        sway = Math.sin(a * 5) * 0.1; head(-0.08, 0, -sway * 0.6);
+        lift = Math.max(0, Math.sin(a * 10)) * 0.02; break;
+      }
+      case 'laugh': { // 배를 잡고 깔깔: 두 손을 배에 · 상체를 앞뒤로 들썩 · 고개는 뒤로 · 눈 감음
+        const b = Math.abs(Math.sin(a * 13));
+        arms(-0.6, 0.15, -0.6, -0.15); elbows(1.4, -0.5, 1.4, -0.5);
+        lean = 0.16 + b * 0.12; head(-0.32, 0, Math.sin(a * 6.5) * 0.08);
+        lift = b * 0.025; eyes = true; break;
+      }
+      case 'wow': { // 깜짝 폴짝: 두 팔 번쩍 → 착지 후 두 손을 볼 옆에 · 몸을 살짝 뒤로
+        lift = hop(0, 0.45, 0.3);
+        if (a < 0.6) { arms(0, -1.65, 0, 1.65); elbows(0.1, 1.3, 0.1, 1.3); head(-0.15, 0, 0); } // 팔은 옆으로 · 아래팔을 세워 손이 머리 옆에 (W 자 · 곧게 들면 큰 머리에 가려짐)
+        else { arms(-0.45, -0.85, -0.45, 0.85); elbows(1.7, -0.55, 1.7, -0.55); lean = -0.12; head(-0.18, 0, 0); }
+        break;
+      }
+      case 'clap': { // 박수: 두 손을 앞으로 모았다 폈다
+        const c = Math.abs(Math.sin(a * 9)), o = 0.15 + c * 0.45;
+        arms(-1.35, o, -1.35, -o); elbows(0.35, -0.35, 0.35, -0.35);
+        head(-0.05, 0, Math.sin(a * 4.5) * 0.06); lift = (1 - c) * 0.015; break;
+      }
+      case 'bow': { // 꾸벅: 허리를 숙였다 폄 · 팔은 옆에 붙임
+        const p = a < 0.45 ? ease(a / 0.45) : a < 1.3 ? 1 : 1 - ease((a - 1.3) / 0.5);
+        arms(0.05, -0.04, 0.05, 0.04); elbows(0.08, 0, 0.08, 0);
+        lean = 0.6 * p; head(0.25 * p, 0, 0); break;
+      }
+      case 'dance': { // 춤: 박자에 맞춰 통통 · 좌우로 살랑 · 팔을 번갈아 번쩍 · 다리 번갈아 · 끝에 한 바퀴
+        const b = a * 7, u = Math.sin(b);
+        lift = Math.abs(u) * 0.06; sway = u * 0.12;
+        arms(0, -(1.1 + 1.4 * Math.max(0, u)), 0, 1.1 + 1.4 * Math.max(0, -u)); elbows(0.5, 0.35, 0.5, 0.35);
+        mix(J.legL, 'x', u * 0.25); mix(J.legR, 'x', -u * 0.25); head(0, 0, -u * 0.12);
+        if (a > 2.9 && a < 3.7) this.root.rotation.y = S.yaw0 + Math.PI * 2 * ease((a - 2.9) / 0.8);
+        break;
+      }
+      case 'hooray': { // 만세: 두 팔 번쩍 + 폴짝 두 번
+        lift = hop(0, 0.45, 0.25) + hop(0.6, 0.45, 0.25);
+        arms(0, -1.65, 0, 1.65); elbows(0.1, 1.3, 0.1, 1.3); head(-0.12, 0, 0); break;
+      }
+      case 'sad': { // 시무룩: 고개 푹 · 어깨 처짐 · 발끝으로 땅을 콕콕
+        arms(-0.05, 0.05, -0.05, -0.05); elbows(0.15, -0.1, 0.15, -0.1);
+        lean = 0.1; head(0.45, 0, Math.sin(a * 0.8) * 0.06);
+        mix(J.legR, 'x', -0.12 - 0.12 * Math.max(0, Math.sin(a * 5))); if (J.kneeR) mix(J.kneeR, 'x', 0.5); break;
+      }
+      case 'think': { // 갸웃: 오른손은 턱에 · 왼손은 배 앞으로 받침 · 고개 기울임
+        arms(-0.5, 0.2, -1.1, -0.15); elbows(1.5, -0.5, 2.1, -0.35);
+        head(-0.05, -0.15, 0.22 + Math.sin(a * 1.2) * 0.04); break;
+      }
+    }
+    if (lean !== null) mix(this.torso, 'x', lean);
+    this.torso.rotation.z = sway * w;
+    this.torso.position.z = -(this.P.body * s) * Math.sin(this.torso.rotation.x) * w; // 숙인 만큼 엉덩이 자리 그대로
+    if (eyes || S.eyes) { this.eyesShut = eyes; S.eyes = eyes; } // 졸기(dozePose)가 매 프레임 눈 값을 다시 써서 감정 표현 중엔 매 프레임 덮어씀
+    return lift * w;
+  }
   // 자리 비움 졸기: animate · seatPose 뒤에 — 고개를 숙이고 아주 천천히 꾸벅꾸벅 · 눈을 감음 (깜빡임의 감은 눈 그대로)
   //  mode: 'ground' 그 자리에 털썩 주저앉음 (llmNpc POSES.doze) · 'seat' 벤치 · 의자 · 차에 앉은 그대로 고개와 눈만
   //  앉을 땐 힘이 빠지듯 빨라지며 내려앉고 바닥에서 한 번 튕김, 일어날 땐 천천히 폄
@@ -3835,7 +3913,7 @@ export class Avatar {
       armZ = 0.6;
       lean = -0.08;
     } else if (st.moving) {
-      this.phase += dt * (st.run ? 15 : 10);
+      this.phase += dt * (st.run ? 15 : 10) * (st.fast || 1); // fast: 커피 각성 (걷는 속도 배율만큼 발도 빠르게)
       const amp = st.run ? 0.95 : 0.7;
       legA = Math.sin(this.phase) * amp;
       armA = -Math.sin(this.phase) * amp * 0.85;

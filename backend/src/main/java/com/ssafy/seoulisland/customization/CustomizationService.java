@@ -329,7 +329,7 @@ public class CustomizationService {
             throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "사진으로 만든 디자인만 출처를 남깁니다.", "field", "origin");
         }
         String candidates = db.sql("""
-                SELECT r.candidates_json::text FROM vehicle_image_jobs j JOIN vehicle_image_job_results r ON r.job_id = j.id
+                SELECT r.candidates_json::text FROM photo_analysis_jobs_view j JOIN photo_analysis_results r ON r.job_id = j.id
                  WHERE j.id = ? AND j.requester_player_id = ? AND j.vehicle_asset_id = ? AND j.status = 'COMPLETED'
                 """).params(origin.jobId(), playerId, vehicleAssetId).query(String.class).optional()
                 .orElseThrow(() -> ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "그 사진 분석을 찾을 수 없습니다.", "field", "origin"));

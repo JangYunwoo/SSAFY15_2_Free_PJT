@@ -25,9 +25,11 @@ public class CasinoService {
     private final BusinessOperations operations;
     private final Island island;
     private final boolean enabled;
+    private final CasinoDailyLossCap lossCap;
 
     public CasinoService(JdbcClient db, BusinessOperations operations, Island island,
-            @Value("${app.casino.enabled:false}") boolean enabled) {
+            @Value("${app.casino.enabled:false}") boolean enabled, CasinoDailyLossCap lossCap) {
+        this.lossCap = lossCap;
         this.db = db;
         this.operations = operations;
         this.island = island;
@@ -37,7 +39,7 @@ public class CasinoService {
     public Map<String, Object> status() {
         requireEnabled();
         return Map.of("wager", CasinoRules.WAGER, "jackpot", CasinoRules.JACKPOT, "symbolCount", 10,
-                "testRules", true);
+                "testRules", false, "expectedReturn", CasinoRules.expectedReturn());
     }
 
     @Transactional
@@ -51,6 +53,7 @@ public class CasinoService {
             if (balance < CasinoRules.WAGER)
                 throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.",
                         Map.of("wager", CasinoRules.WAGER, "coinBalance", balance));
+            if (lossCap != null) lossCap.requireRoom(player, CasinoRules.WAGER, java.time.Instant.now());
 
             List<Integer> reels = List.of(RANDOM.nextInt(10), RANDOM.nextInt(10), RANDOM.nextInt(10));
             long payout = CasinoRules.payout(reels);
@@ -67,7 +70,7 @@ public class CasinoService {
                 db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) VALUES(?,?,?,?,'CASINO_PRIZE',?,?,'PRIZE_CREDIT')")
                         .params(UUID.randomUUID(), player, payout, after, spinId, operation).update();
                 // DB 커밋 전에는 당첨 소식을 내보내지 않는다. 멱등 재시도 때는 이 콜백이 등록되지 않는다.
-                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                if (payout >= CasinoRules.JACKPOT) TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                     @Override public void afterCommit() { island.announceGangwonJackpot(account, payout); }
                 });
             }

@@ -22,6 +22,8 @@ import com.ssafy.seoulisland.story.MainStoryDtos.Reward;
 import com.ssafy.seoulisland.story.MainStoryDtos.SideMission;
 import com.ssafy.seoulisland.story.MainStoryDtos.TierStatus;
 import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.economy.UpkeepService;
+import com.ssafy.seoulisland.story.MainStoryDtos.StepProgress;
 
 @Service
 public class MainStoryService {
@@ -32,10 +34,14 @@ public class MainStoryService {
     private final boolean casinoEnabled;
     private final AdminGuard admins;
     private final ContentTierGate tierGate;
+    private final UpkeepService upkeep;
+    private final StoryActGates gates;
 
     public MainStoryService(JdbcClient db, StoryFeatureProperties features, PlaceDiscoveryService discoveries,
-            StoryProgressionService progression, AdminGuard admins, ContentTierGate tierGate,
-            @Value("${app.casino.enabled:false}") boolean casinoEnabled) {
+            StoryProgressionService progression, AdminGuard admins, ContentTierGate tierGate, UpkeepService upkeep,
+            @Value("${app.casino.enabled:false}") boolean casinoEnabled, StoryActGates gates) {
+        this.gates = gates;
+        this.upkeep = upkeep;
         this.db = db;
         this.features = features;
         this.discoveries = discoveries;
@@ -101,7 +107,34 @@ public class MainStoryService {
                 ContentTiers.currentAct(row.chapter(), row.status()), contentTiers(row, everything),
                 everything ? List.of() : missionContent(row, sideMissions), tierGate.enforced(),
                 row.chapter() == 2 && "TRY_FARMING".equals(row.step()) ? farmingStep(playerId) : null,
-                ContentTiers.TASTE_CONTENT, everything ? List.of() : tierGate.tastedToday(playerId, Instant.now()));
+                ContentTiers.TASTE_CONTENT, everything ? List.of() : tierGate.tastedToday(playerId, Instant.now()),
+                "ACTIVE".equals(row.status()) ? stepProgress(playerId, row, coinBalance) : null);
+    }
+
+    /** 숫자로 보여 줄 단계의 진행률 (2번작업 4 · 5단계). 판정은 StoryProgressionService 와 같은 원장으로 센다. */
+    private StepProgress stepProgress(UUID playerId, Row row, long coinBalance) {
+        String step = row.step();
+        if (StoryProgressionService.ACT1_INCOME_STEP.equals(step) || StoryProgressionService.SAVE_FOR_FIRST_CAR.equals(step)) {
+            boolean act1 = StoryProgressionService.ACT1_INCOME_STEP.equals(step);
+            long target = act1 ? progression.act1NetIncomeTarget() : progression.firstCarSavingsTarget();
+            if (target <= 0) return null;
+            var income = progression.act1Income(playerId, progression.progressSince(playerId, row.chapter(), step, row.startedAt()));
+            return new StepProgress(step, Math.max(0, income.net()), target, act1 ? income.sources() : null,
+                    act1 ? StoryProgressionService.ACT1_INCOME_SOURCES : null, null, false);
+        }
+        if (StoryProgressionService.SETTLE_UPKEEP.equals(step) && progression.upkeepKeepBalance() >= 0) {
+            Instant now = Instant.now();
+            var bill = upkeep.bill(playerId, now);
+            boolean settled = db.sql("SELECT EXISTS(SELECT 1 FROM upkeep_settlements WHERE player_id=? AND week_start=?)")
+                    .params(playerId, java.sql.Date.valueOf(bill.weekStart())).query(Boolean.class).single();
+            return new StepProgress(step, coinBalance, bill.total() + progression.upkeepKeepBalance(), null, null, bill.total(), settled);
+        }
+        // 첫 집 대출 상환 (11번 4-c): current = 갚은 원금, target = 갚아야 할 원금. 예전 규칙(비율 0)이면 숫자 없음
+        if ("REPAY_STORY_LOAN".equals(step)) {
+            var repaid = progression.storyLoanRepayment(playerId, row.chapter(), row.startedAt());
+            if (repaid != null) return new StepProgress(step, repaid.principalRepaid(), repaid.target(), null, null, null, repaid.met());
+        }
+        return null;
     }
 
     /**
@@ -219,7 +252,7 @@ public class MainStoryService {
                 { "MAKE_A_LIVING", "먹고살기" },
                 { "FIRST_CAR", "첫 자동차" },
                 { "SETTLE_IN_SEOUL", "서울 정착" },
-                { "CREATOR_GROWTH", "창작자 성장" },
+                { "NEIGHBOR_REQUEST", "이웃의 부탁" },
                 { "FINAL_TREASURE", "마지막 보물" }
         };
         List<Phase> result = new ArrayList<>();
@@ -238,7 +271,7 @@ public class MainStoryService {
         if (StoryAccessGate.autoMoveOpen(row.chapter(), row.status())) result.add(StoryAccessGate.AUTO_MOVE);
         if (row.chapter() >= 3) result.add("AI_CREATION");
         if (StoryAccessGate.garageOpen(row.chapter(), row.step(), row.status())) result.add(StoryAccessGate.GARAGE);
-        if (row.chapter() > 3 || row.chapter() == 3 && List.of("GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE", "RECEIVE_FIRST_VEHICLE").contains(row.step()))
+        if (row.chapter() > 3 || row.chapter() == 3 && List.of("GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE", "RECEIVE_FIRST_VEHICLE", "COMPLETE_ITEM_RACE").contains(row.step()))
             result.addAll(List.of("DRIVING_LICENSE", "RACING"));
         if (row.chapter() >= 4) result.addAll(List.of("PROPERTY", "FURNITURE", "NPC_INVITES"));
         if (row.chapter() >= 5) result.add("NPC_REQUESTS");
@@ -295,6 +328,7 @@ public class MainStoryService {
     }
 
     private void insertEnrollment(UUID playerId, String type) {
+        if (!gates.allowsEntry("PROLOGUE")) return; // 프롤로그 신규 진입을 껐으면 새로 등록하지 않는다 (기존 진행은 그대로)
         db.sql("""
                 INSERT INTO main_story_progress(player_id,enrollment_type)
                 VALUES (?,?) ON CONFLICT(player_id) DO NOTHING

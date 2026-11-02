@@ -2,15 +2,16 @@
 //  🎬 신규 가입자 첫 튜토리얼 (서버 player_tutorial · backend tutorial/TutorialService)
 //   ARRIVAL: 열차가 서울섬역(시청 트램 정류장)에 서고 내림 → 김싸피가 다가와 인사       (컷신)
 //   TALK   : 플레이어가 직접 걸어가 김싸피에게 말 걸기                                 (조작)
-//   TOUR   : 미니맵 별 · 낚시 · 농사 · 팔기 · 꾸미기 · 은행 로또 · 집 · 수상택시 → 다시 역 (컷신)
+//   TOUR   : 미니맵 별 · 낚시 · 농사 · 팔기 · 꾸미기 · 은행 로또 · 집 · 수상택시 · 폰 택시 · 친구와 사진 → 다시 역 (컷신)
 //  미리 녹화한 영상이 아니라 게임 장면 안에서 카메라만 움직임. 내 캐릭터는 지금 모습 그대로 (Avatar(S.look))
 //  컷신 속 낚시 · 판매 · 구매는 보여 주기만: 서버 · 냥 · 아이템은 바뀌지 않음
 //  김싸피는 섬의 모두가 같이 보는 주민이라, 튜토리얼 동안은 같은 모델로 만든 내 화면 전용 김싸피를 씀
 // ============================================================
 import * as THREE from 'three';
-import { Avatar } from './character.js';
+import { Avatar, npcLook } from './character.js';
 import { RANGI } from './llmNpc.js';
-import { makeTramCar } from './tramLook.js';
+import { makeTramCar, setTramDoors } from './tramLook.js';
+import { carSide } from './railway.js';
 import { makeTaxiBoat } from './watertaxi.js';
 import { fishingGear } from './worldSeaFishing.js';
 import { plotModel } from './farm.js';
@@ -18,7 +19,8 @@ import { makeSeaFishModel } from './seaFishModel.js';
 import { nearestSeaFishingShore, seaFishingSpot } from './seaFishingShore.js';
 import { FARM_ISLAND, FARM_SHOW_FIELD, FARM_SHOW_CAMERA } from './farmIsland.js';
 import { CAR_GAP } from './tramLine.js';
-import { PERSON, T as TILE } from './seoulMap.js';
+import { PERSON, ACTOR, T as TILE, LANDMARKS } from './seoulMap.js';
+import { plazaLayout } from './gwanghwamunPlaza.js';
 import LINE from '../../../shared/tram-line.json' with { type: 'json' };
 import { openSide } from './firstTutorialScript.js';
 import { advanceDialogChars } from './dialogTyping.js';
@@ -29,6 +31,8 @@ const ease = (k) => k * k * (3 - 2 * k);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+// 사진 장면 대역 친구 둘 (하늘색 셔츠 · 분홍 셔츠)
+const FRIEND_LOOKS = [npcLook({ shirt: '#7ec8e3', pants: '#2f4b7c', hair: '#5b3a1e' }), npcLook({ shirt: '#f4a7c0', pants: '#4a4060', hair: '#1f1a17', skin: '#f6d2b3' })];
 
 // 느낌표 말풍선 (말 걸 수 있는 김싸피 머리 위)
 function bangSprite() {
@@ -111,7 +115,10 @@ export class TutorialDirector {
   }
 
   clearProps() {
-    for (const o of [...this.props.children]) if (o !== this.bang) { o.removeFromParent(); o.traverse?.((m) => { m.geometry?.dispose?.(); }); }
+    // 컷신 열차는 섬 열차 · 건물과 같은 공유 상자 모양(world.js rbox)을 쓰므로 버리지 않고 떼어 두었다가 다시 씀
+    for (const o of [...this.props.children]) if (o !== this.bang) { o.removeFromParent(); if (!this.trainCars?.includes(o)) o.traverse?.((m) => { m.geometry?.dispose?.(); }); }
+    if (this.world.railway) this.world.railway.hidden = false; // 도착 장면이 끝나면 섬 열차를 다시 보임
+    this.actor.root.scale.setScalar(PERSON); // 도착 장면에서 열차 안 크기로 줄였던 것
     this.cars = null; this.boat = null; this.rod = null; this.sparkles = null; this.handProp?.removeFromParent(); this.handProp = null;
   }
   holdInHand(obj) { this.handProp?.removeFromParent(); this.handProp = obj; obj.position.set(0, -1.3 * this.actor.s, 0); this.actor.joints.handR.add(obj); }
@@ -137,7 +144,7 @@ export class TutorialDirector {
     this.cur = s; this.t = 0; this.lineShown = 0;
     if (!s) return;
     this.actorAnim = {}; this.guideAnim = {};
-    this.clearProps();
+    this.clearProps(); this.clearFriends();
     this.bang.visible = false;
     // 성수 장면에서 잠깐 입혀 본 옷 · 머리는 그 장면이 끝나면 원래 모습으로 (컷신 전용 몸이라 저장 · 보유와 무관)
     if (this.restyle?.revert && this.restyle.done) { this.setActorLook(this.env.look()); this.restyle = null; }
@@ -151,7 +158,11 @@ export class TutorialDirector {
   // ---------- 장면들 ----------
   shot_arrive() {
     const S = this.st, rail = this.world.railway;
-    this.cars = [0, 1, 2].map((i) => { const c = makeTramCar(i === 0, rail?.win || new THREE.MeshBasicMaterial({ color: '#d4eef6' })); this.props.add(c); return c; });
+    this.trainCars ||= [0, 1, 2].map((i) => makeTramCar(i === 0, rail?.win || new THREE.MeshBasicMaterial({ color: '#d4eef6' })));
+    this.cars = this.trainCars; for (const c of this.cars) this.props.add(c);
+    // 섬 열차(서버 · 혼자 돌리는 tramSim)는 컷신과 따로 계속 돌아서, 마침 시청역에 서 있거나 지나가면 컷신 열차와 같은 자리에 겹쳐
+    //  두 겹으로 깜빡이다가(같은 면이 겹쳐 차체가 비쳐 보임) 섬 열차만 먼저 떠났음 → 이 장면 동안은 내 화면에서 숨김
+    if (rail) rail.hidden = true;
     this.actor.root.visible = false; this.guide.root.visible = false;
     const exit = this.near(0.2), gy = this.ground(exit.x, exit.z);
     this.exitAt = exit;
@@ -166,12 +177,18 @@ export class TutorialDirector {
     const stop = S.head;
     const inT = 3.0, head = stop - 26 * Math.pow(1 - clamp01(k / inT), 2);
     if (rail && this.cars) rail.placeCars(this.cars, head);
-    if (k > inT + 0.2 && rail) {
-      const m = rail.midCar(stop), e = this.exitAt, w = clamp01((k - inT - 0.2) / 0.9);
-      const x = m.x + (e.x - m.x) * w, z = m.z + (e.z - m.z) * w;
-      this.put(this.actor, x, z, yawTo(m, e));
+    // 열차가 서면 승강장 쪽 미닫이문이 열리고, 칸 가운데에서 문으로 나와(열차 안 크기) 출구로 걸으며 평소 크기로
+    const e = this.exitAt, open = clamp01((k - inT) / 0.45);
+    if (this.cars) for (const c of this.cars) setTramDoors(c, open, carSide(c, e.x, e.z));
+    const k0 = inT + 0.3, IN = 0.5, WALK = 0.9;
+    if (k > k0 && rail) {
+      const m = rail.midCar(stop), d = rail.doorFront(m, e.x, e.z);
+      const v = clamp01((k - k0) / IN), w = clamp01((k - k0 - IN) / WALK);
+      if (w <= 0) this.put(this.actor, m.x + (d.x - m.x) * v, m.z + (d.z - m.z) * v, yawTo(m, d));
+      else this.put(this.actor, d.x + (e.x - d.x) * w, d.z + (e.z - d.z) * w, yawTo(d, e));
+      this.actor.root.scale.setScalar(ACTOR + (PERSON - ACTOR) * w);
       this.actorAnim = { moving: w < 1 };
-      if (w >= 1) this.actorAnim = { yaw: yawTo(m, e) + Math.sin((k - inT - 1.1) * 2.6) * 0.9 }; // 두리번
+      if (w >= 1) this.actorAnim = { yaw: yawTo(d, e) + Math.sin((k - k0 - IN - WALK) * 2.6) * 0.9 }; // 두리번
     } else if (!rail && k > inT) { this.put(this.actor, this.exitAt.x, this.exitAt.z); }
   }
 
@@ -381,6 +398,58 @@ export class TutorialDirector {
     this.actorAnim = { yaw };
   }
 
+  // 폰 택시: 역 앞에서 폰을 들고 화면을 봄 (폰 화면 · 택시 앱은 FirstTutorial.jsx 카드) · 카메라는 어깨 너머 옆에서 천천히 다가감
+  shot_cab() {
+    const a = this.near(2.2, -1.5), gy = this.ground(a.x, a.z), S = this.st;
+    const yaw = Math.atan2(S.along.x, S.along.z);
+    this.put(this.actor, a.x, a.z, yaw);
+    const phone = new THREE.Group();
+    phone.add(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.2, 0.025), new THREE.MeshToonMaterial({ color: '#2c2740' })));
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.17), new THREE.MeshBasicMaterial({ color: '#ffe28a' }));
+    screen.position.z = 0.014; phone.add(screen);
+    phone.rotation.x = -0.5;
+    this.holdInHand(phone);
+    this.actorAnim = { yaw };
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), sx = fz, sz = -fx; // 앞 · 오른쪽
+    const look = v3(a.x + fx * 0.3, gy + 0.85, a.z + fz * 0.3);
+    return {
+      p0: v3(a.x + fx * 3.2 + sx * 2.4, gy + 1.7, a.z + fz * 3.2 + sz * 2.4), l0: look.clone(),
+      p1: v3(a.x + fx * 2.3 + sx * 1.6, gy + 1.45, a.z + fz * 2.3 + sz * 1.6), l1: look.clone(),
+    };
+  }
+  tick_cab() { this.actorAnim = { yaw: this.actor.root.rotation.y }; }
+
+  // 추억: 광화문광장 분수 앞에서 나 · 김싸피 · 친구 둘이 나란히 → 찰칵 (그 순간 화면을 찍어 폴라로이드 카드로) → 다 같이 만세
+  //  친구 둘은 이 장면 전용 대역 (새 플레이어는 아직 친구가 없음) · 사진은 화면에만 보여 주고 저장하지 않음
+  shot_photo() {
+    const L = LANDMARKS.find((l) => l.id === 'gwanghwamun');
+    if (!L) return null;
+    const [, fz] = plazaLayout(L.hd).fountain;
+    const cx = L.x, cz = L.z + fz + 3.0, gy = this.ground(cx, cz);
+    // 왼쪽부터 친구 · 김싸피 · 나 · 친구 (모두 남쪽 = 카메라를 봄)
+    this.put(this.guide, cx - 0.5, cz, 0);
+    this.put(this.actor, cx + 0.5, cz, 0);
+    this.friends = FRIEND_LOOKS.map((look, i) => {
+      const av = this.makeAvatar(look);
+      this.put(av, cx + (i ? 1.45 : -1.45), cz - 0.25, i ? -0.25 : 0.25);
+      return av;
+    });
+    this.snap = null; this.snapped = false;
+    const look = v3(cx, gy + 0.8, cz);
+    return { p0: v3(cx + 0.9, gy + 1.5, cz + 5.4), l0: look.clone().setX(cx + 0.9), p1: v3(cx + 0.9, gy + 1.3, cz + 4.6), l1: look.clone().setX(cx + 0.9) }; // 넷을 화면 왼쪽으로 (오른쪽엔 폴라로이드 카드)
+  }
+  tick_photo(u) {
+    const after = u >= 0.5;
+    this.guideAnim = after ? { yaw: 0, armsUp: true } : { yaw: 0, wave: true };
+    this.actorAnim = after ? { yaw: 0, armsUp: true } : { yaw: 0, clap: u > 0.2 };
+    this.friendAnim = after ? [{ armsUp: true }, { armsUp: true }] : [{ wave: true }, { clap: true }];
+    if (after && !this.snapped) { this.snapped = true; this.snap = this.env.capture?.() || null; } // 찰칵 (FirstTutorial.jsx 가 하얗게 번쩍 + 폴라로이드)
+  }
+  clearFriends() {
+    for (const av of this.friends || []) { av.dispose(); av.root.removeFromParent(); }
+    this.friends = null; this.friendAnim = null; this.snap = null;
+  }
+
   shot_back() {
     if (this.restyle?.done) this.setActorLook(this.env.look()); // 꾸미기 장면에서 바꿔 본 모습 → 원래 모습
     this.restyle = null;
@@ -423,6 +492,7 @@ export class TutorialDirector {
   animate(dt, t) {
     if (this.actor.root.visible) this.actor.animate(dt, t, { yaw: this.actor.root.rotation.y, ...this.actorAnim });
     if (this.guide.root.visible) this.guide.animate(dt, t, { yaw: this.guide.root.rotation.y, fidget: !this.guideAnim.moving && !this.guideAnim.wave, ...this.guideAnim });
+    (this.friends || []).forEach((av, i) => av.animate(dt, t, { yaw: av.root.rotation.y, ...(this.friendAnim?.[i] || { fidget: true }) }));
     if (this.bang.visible) { const g = this.guide.root.position; this.bang.position.set(g.x, g.y + 1.62 + Math.sin(t * 4) * 0.06, g.z); }
   }
 
@@ -443,7 +513,7 @@ export class TutorialDirector {
   }
 
   dispose() {
-    this.clearProps();
+    this.clearProps(); this.clearFriends();
     this.props.removeFromParent();
     for (const av of [this.actor, this.guide]) { av.dispose(); av.root.removeFromParent(); }
     this.bang.material.map?.dispose(); this.bang.material.dispose();

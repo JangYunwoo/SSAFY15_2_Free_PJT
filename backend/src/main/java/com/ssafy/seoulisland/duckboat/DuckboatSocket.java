@@ -8,11 +8,13 @@ import com.ssafy.seoulisland.game.room.RoomSocketHandler;
 import tools.jackson.databind.json.JsonMapper;
 
 /** /ws/duckboat/{roomId} — 로그인한 방 참가자만. 메시지는 작게 (페달·방향뿐). 공통 RoomSocketHandler (S7). */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Component
 public class DuckboatSocket extends RoomSocketHandler {
     public DuckboatSocket(DuckboatService service,JsonMapper mapper){super(service,mapper,1024,"오리배 방에 다시 참가해 주세요");}
 }
 
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Configuration @EnableWebSocket
 class DuckboatSocketConfig implements WebSocketConfigurer {
     private final org.springframework.web.socket.WebSocketHandler socket;private final String[] origins;

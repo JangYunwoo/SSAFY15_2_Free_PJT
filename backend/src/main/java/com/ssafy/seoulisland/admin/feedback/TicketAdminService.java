@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.admin.feedback;
 
 import com.ssafy.seoulisland.admin.AdminAuditLog;
+import com.ssafy.seoulisland.admin.AdminReason;
 import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.mail.MailService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
@@ -169,6 +170,7 @@ public class TicketAdminService {
         if (in == null) {
             throw new ApiProblem(400, "INVALID_REQUEST", "바꿀 값을 넣어 주세요.");
         }
+        String reason = reason(in.reason());
         Current cur = lock(id);
         String status = in.status() == null ? cur.status() : in.status().strip().toUpperCase();
         if (in.duplicateOf() != null && in.status() == null) {
@@ -232,7 +234,7 @@ public class TicketAdminService {
         if (!paid.isEmpty()) {
             payload.put("qaReward", paid);
         }
-        audit.record(new AdminAuditLog.Entry(admin, "TICKET_UPDATE", "TICKET", id.toString(), reason(in.reason()), payload, null, ip));
+        audit.record(new AdminAuditLog.Entry(admin, "TICKET_UPDATE", "TICKET", id.toString(), reason, payload, null, ip));
         return detail(id);
     }
 
@@ -254,7 +256,13 @@ public class TicketAdminService {
                 Map.of("type", "TICKET_RESOLVED", "ticketId", id), "ticket-resolved:" + id);
     }
 
-    public record Note(Boolean isPublic, String body) {}
+    /** reason: 비우면 기본 문구 (기본안 D4) */
+    public record Note(Boolean isPublic, String body, String reason) {
+
+        public Note(Boolean isPublic, String body) {
+            this(isPublic, body, null);
+        }
+    }
 
     @Transactional
     public Map<String, Object> note(UUID admin, UUID id, Note in, String ip) {
@@ -263,6 +271,7 @@ public class TicketAdminService {
             throw new ApiProblem(400, "INVALID_REQUEST", "내용은 1~" + NOTE_MAX + "자로 써 주세요.");
         }
         boolean pub = in.isPublic() != null && in.isPublic();
+        String reason = AdminReason.optional(in.reason(), pub ? "문의 공개 답장" : "QA 보드 메모");
         Current cur = lock(id);
         UUID noteId = UUID.randomUUID();
         db.sql("INSERT INTO ticket_notes (id, ticket_id, author_player_id, public, body) VALUES (?, ?, ?, ?, ?)")
@@ -272,7 +281,11 @@ public class TicketAdminService {
             mail.send(cur.player(), MailService.Kind.TICKET_REPLY, "💬 문의에 답장이 왔어요",
                     "「" + cur.title() + "」\n" + body, Map.of("type", "TICKET_REPLY", "ticketId", id, "noteId", noteId),
                     "ticket-note:" + noteId);
-            audit.record(new AdminAuditLog.Entry(admin, "TICKET_REPLY", "TICKET", id.toString(), "문의 공개 답장",
+            audit.record(new AdminAuditLog.Entry(admin, "TICKET_REPLY", "TICKET", id.toString(), reason,
+                    Map.of("noteId", noteId.toString(), "length", body.length()), null, ip));
+        } else {
+            // 내부 메모도 남긴다 (9번 2-b). 본문은 넣지 않고 길이만
+            audit.record(new AdminAuditLog.Entry(admin, "TICKET_NOTE", "TICKET", id.toString(), reason,
                     Map.of("noteId", noteId.toString(), "length", body.length()), null, ip));
         }
         return detail(id);
@@ -319,7 +332,13 @@ public class TicketAdminService {
         return r;
     }
 
-    public record Mark(String status, String memo) {}
+    /** reason: 비우면 기본 문구 (기본안 D4) */
+    public record Mark(String status, String memo, String reason) {
+
+        public Mark(String status, String memo) {
+            this(status, memo, null);
+        }
+    }
 
     @Transactional
     public Map<String, Object> mark(UUID admin, String release, String item, Mark in) {
@@ -330,15 +349,38 @@ public class TicketAdminService {
             throw new ApiProblem(400, "INVALID_REQUEST", "결과는 PASS · FAIL · SKIP 이에요.");
         }
         String memo = memo(in.memo());
+        String reason = AdminReason.optional(in.reason(), "QA 체크리스트");
+        Map<String, Object> before = db.sql("SELECT status, memo FROM qa_checklist_results WHERE release_tag = ? AND item_id = ? FOR UPDATE")
+                .params(rel, it).query((rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("status", rs.getString(1));
+                    m.put("memo", rs.getString(2));
+                    return m;
+                }).optional().orElse(null);
         db.sql("""
                 INSERT INTO qa_checklist_results (release_tag, item_id, status, memo, updated_by) VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT (release_tag, item_id) DO UPDATE SET status = EXCLUDED.status, memo = EXCLUDED.memo,
                     updated_by = EXCLUDED.updated_by, updated_at = now()
                 """).params(rel, it, status, memo, admin).update();
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("status", status);
+        after.put("memo", memo);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("release", rel);
+        payload.put("item", it);
+        payload.put("before", before == null ? Map.of() : before);
+        payload.put("after", after);
+        audit.record(admin, "QA_CHECK_SET", "QA_CHECKLIST", rel + ":" + it, reason, payload);
         return Map.of("releaseTag", rel, "itemId", it, "status", status);
     }
 
-    public record FailTicket(String title, String body, String memo, String priority) {}
+    /** reason: 비우면 기본 문구 (기본안 D4) */
+    public record FailTicket(String title, String body, String memo, String priority, String reason) {
+
+        public FailTicket(String title, String body, String memo, String priority) {
+            this(title, body, memo, priority, null);
+        }
+    }
 
     /** 실패한 항목을 버튼 하나로 티켓으로. 이미 티켓이 있으면 그 티켓을 돌려준다 (created=false) */
     @Transactional
@@ -357,6 +399,7 @@ public class TicketAdminService {
             throw new ApiProblem(400, "INVALID_REQUEST", "우선순위는 P0~P3 이에요.");
         }
         String newMemo = memo(in == null ? null : in.memo());
+        String reason = AdminReason.optional(in == null ? null : in.reason(), "QA 체크리스트 실패");
         // 같은 항목을 두 번 눌러도 티켓은 하나
         db.sql("""
                 INSERT INTO qa_checklist_results (release_tag, item_id, status, memo, updated_by) VALUES (?, ?, 'FAIL', ?, ?)
@@ -366,6 +409,7 @@ public class TicketAdminService {
         Existing ex = db.sql("SELECT ticket_id, memo FROM qa_checklist_results WHERE release_tag = ? AND item_id = ? FOR UPDATE")
                 .params(rel, it).query((rs, i) -> new Existing(rs.getObject(1, UUID.class), rs.getString(2))).single();
         if (ex.ticket() != null) {
+            AdminAuditLog.noChange();
             return Map.of("ticketId", ex.ticket(), "created", false);
         }
         String memo = newMemo != null ? newMemo : ex.memo();
@@ -388,7 +432,7 @@ public class TicketAdminService {
                 UPDATE qa_checklist_results SET status = 'FAIL', ticket_id = ?, memo = COALESCE(?, memo), updated_by = ?, updated_at = now()
                  WHERE release_tag = ? AND item_id = ?
                 """).params(id, memo, admin, rel, it).update();
-        audit.record(new AdminAuditLog.Entry(admin, "QA_FAIL_TICKET", "TICKET", id.toString(), "QA 체크리스트 실패",
+        audit.record(new AdminAuditLog.Entry(admin, "QA_FAIL_TICKET", "TICKET", id.toString(), reason,
                 Map.of("release", rel, "item", it), null, ip));
         return Map.of("ticketId", id, "created", true);
     }
@@ -466,11 +510,7 @@ public class TicketAdminService {
     }
 
     private static String reason(String reason) {
-        if (reason == null || reason.isBlank()) {
-            return "QA 보드";
-        }
-        String r = reason.strip();
-        return r.length() > 500 ? r.substring(0, 500) : r;
+        return AdminReason.optional(reason, "QA 보드");
     }
 
     private static String memo(String memo) {

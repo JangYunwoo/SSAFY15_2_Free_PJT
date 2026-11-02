@@ -45,14 +45,17 @@ final class Resident {
     double x;
     double y;
     double z;
+    /** 배낚시 정박 판정 (Island.trackSpeed): 마지막으로 속도를 잰 시각 · 그때 위치 · 속도 (월드 단위/초) */
+    long poseAt;
+    double speedX;
+    double speedZ;
+    double speed;
     double yaw;
     /** idle · walk · run · air · sit */
     String anim = "idle";
     /** world · boat · train · tour · shop:가게 · mini:게임 */
     String place = "world";
-    String checkedSpace = "";
-    long spaceCheckedAt;
-    boolean spaceAllowed;
+    Island.SpaceAuthorization spaceAuthorization;
 
     /** 서버가 확인한 내 AI 차. null 이면 기본 차 */
     IslandVehicles.Card vehicle;
@@ -69,11 +72,35 @@ final class Resident {
 
     /** 같이 타기: 내가 동승 중이면 그 운전자 (위치는 서버가 운전자 차 자리로 정함) */
     Resident seatOf;
-    /** 같이 타기: 내 차에 탄 주민들 (인원 제한 없음, 탄 순서) */
+    /** 같이 타기: 내 좌석 번호. 0 = 운전석 또는 안 탐, 1~3 = 동승 (서버가 {@link IslandRides#answer} 때 정함, 브라우저 값은 안 받음) */
+    int seat;
+    /** 같이 타기: 내 차에 탄 주민들 (좌석 수 {@link IslandRides#seatsOf} 까지, 탄 순서) */
     final java.util.Set<Resident> riders = new java.util.LinkedHashSet<>();
     /** riders 의 읽기 전용 복사 (실시간 동기화 S2): 섬 잠금 안에서 riders 가 바뀔 때마다 새 배열로 바꿈 → 소켓 스레드가 잠금 없이 읽음 */
     volatile Resident[] ridersSnapshot = NO_RIDERS;
     static final Resident[] NO_RIDERS = new Resident[0];
+
+    /**
+     * 운전 바꾸기 (car-ride-along.md 2단계 · 14번 T2): 남의 차를 운전 중이면 그 주인 (이때 {@link #vehicle} = 주인 카드,
+     * 차 자리 carX · carZ = 주인 차). 주인이 그 차에 같이 타 있을 때만 생긴다 (주인 없는 대여 없음). 아니면 null
+     */
+    Resident lentBy;
+    /** 넘겨받기 전 내 카드 · 내 차 · 그린 탈것 (돌려줄 때 그대로 복원) */
+    IslandVehicles.Card ownVehicle;
+    SavedCar ownCar;
+    com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService.Shared ownDrawn;
+    /** hello 의 swap:true — 운전 바꾸기 메시지(ride.car · ride.own)를 아는 화면. 예전 화면은 운전을 넘기거나 넘겨받지 않음 */
+    boolean swaps;
+    /**
+     * 운전대가 막 넘어옴 (swap · returnCar): 화면이 ride.car · ride.own 을 받기 전에 보낸 move(동승 중 · 차 없음)가 늦게 와도
+     * 서버 차를 지우지 않게, 이 시각부터 {@link IslandRides#HANDOFF_MS} 동안은 넘어온 상태와 맞는 move 부터 받는다
+     */
+    long handoffAt;
+    /** handoffAt 동안 기다리는 화면 상태 ({@link IslandRides#HANDOFF_DRIVE} · PARK · WALK), 0 = 없음 */
+    int handoff;
+
+    /** 넘겨받기 전 내 차 자리 */
+    record SavedCar(boolean on, double x, double z, double h) {}
 
     /** 위치가 바뀌어서 다음 틱에 다른 사람들에게 보내야 함 */
     volatile boolean dirty;
@@ -98,6 +125,31 @@ final class Resident {
     boolean v2;
     /** hello 에 v:3 (실시간 동기화 S1): v2 에 더해 state 에 주민마다 보낸 시각 ts 를 받음 */
     volatile boolean v3; // 동승자 빠른 길(S2)이 잠금 없이 읽음
+    // ---------- 순번 · 이동 판정 (14번 T4) ----------
+    /** hello 에 v:4: 바이너리 move 끝에 순번 q 2B */
+    boolean v4;
+    /** 마지막으로 받아들인 move 순번 (u16). −1 = 아직 없음 (hello · resume 때 비움). 섬 잠금 안 */
+    int lastSeq = -1;
+    /** 동승자 빠른 길(rc)로 마지막에 넘긴 순번. 소켓 스레드가 잠금 없이 */
+    volatile int lastFastSeq = -1;
+    /** 마지막으로 받아들인 화면 지표 {t:stat} 시각 (ms, 14번 T8). 1분에 한 번만. 섬 잠금 안 */
+    long statAt;
+    /** 이동 판정이 마지막으로 자세를 받아들인 시각 (ms). 0 = 다음 move 는 재지 않음 (hello · resume 첫 move) */
+    long guardAt;
+    /** 마지막 warp 시각 · 이 시각까지 순간이동 한 번 허용 (warp · 트램 내림) */
+    long warpAt;
+    long freeUntil;
+    /** 트램에서 막 내림 (서버가 아는 순간이동): 다음 한 번은 재지 않음 */
+    boolean tramFree;
+    /** 마지막 pose.fix 를 보낸 시각 (enforce, 1초에 한 번) */
+    long fixAt;
+    /** 이 주민의 걷기 · 차 상한 (월드 m/s). 차 카드가 바뀌면 다시. 빠른 길이 잠금 없이 읽음 */
+    volatile double walkLimit = Double.NaN;
+    volatile double carLimit = Double.NaN;
+    /** rc enforce: 서버가 받아들인 직전 차 자리 · 시각 (소켓 스레드가 잠금 없이 읽음). fastAt 0 = 모름 */
+    volatile double fastX;
+    volatile double fastZ;
+    volatile long fastAt;
     /** 마지막 move 의 보낸 시각 (보낸 쪽 performance.now() ms 를 u16 으로, 해석하지 않고 그대로 전함). 모르면 −1 */
     int ts = IslandWire.NO_TS;
     /** stateJson · wire 를 만들 때의 ts (그 자세와 짝) */
@@ -110,6 +162,8 @@ final class Resident {
     java.util.Map<Resident, IslandWire.Known> wireKnown = new java.util.IdentityHashMap<>();
     volatile long lastSeen = System.currentTimeMillis();
     long lastChat;
+    /** 도배 막기용 최근 채팅 (정규화 해시 · 시각만, 원문 없음) */
+    final ChatSpamGuard.State chatSpam = new ChatSpamGuard.State();
     long lastEmote;
     /** 손님 브라우저가 처음 만든 무작위 키 (통계용 · IP 와 무관). 회원이면 null */
     java.util.UUID guestKey;
@@ -155,6 +209,9 @@ final class Resident {
         p.put("pl", place);
         p.put("car", carOn ? car() : null);
         p.put("on", seatOf == null ? null : seatOf.id); // 동승 중이면 운전자 id (보는 쪽은 그 차에 붙여 그림)
+        if (seatOf != null) {
+            p.put("st", seat); // 좌석 번호 1~3 (동승 중일 때만 — 예전 화면은 모르는 칸이라 무시)
+        }
         return p;
     }
 

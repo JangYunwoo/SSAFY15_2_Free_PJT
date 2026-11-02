@@ -67,9 +67,13 @@ public class GenerationJob {
     @Column(name = "job_type", nullable = false, length = 30)
     private JobType jobType;
 
-    /** 요청 시점에 고정한 기능 템플릿 버전 */
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "vehicle_template_id", nullable = false)
+    /** 생성 프로필 (generation_profiles.code). 종류별 규격 · 검사 기준을 고른다. */
+    @Column(name = "profile_code", length = 40)
+    private String profileCode;
+
+    /** 요청 시점에 고정한 기능 템플릿 버전. 차량 작업만 있다 (ck_generation_job_vehicle_template). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "vehicle_template_id")
     private VehicleTemplate vehicleTemplate;
 
     /** 요청 시점에 고정한 스타일 프로필 버전 */
@@ -147,14 +151,27 @@ public class GenerationJob {
     public GenerationJob(GamePlayer requesterPlayer, JobType jobType, VehicleTemplate vehicleTemplate,
             AssetStyleProfile styleProfile, String modelName, String modelVersion,
             BusinessOperation requestOperation) {
+        this(requesterPlayer, jobType, jobType == null ? null : jobType.defaultProfileCode(), vehicleTemplate,
+                styleProfile, modelName, modelVersion, requestOperation);
+    }
+
+    /**
+     * 프로필을 지정해 만든다. 차량 작업은 템플릿이 필수이고, 다른 종류는 템플릿 없이 프로필 기준으로 검사된다.
+     */
+    public GenerationJob(GamePlayer requesterPlayer, JobType jobType, String profileCode,
+            VehicleTemplate vehicleTemplate, AssetStyleProfile styleProfile, String modelName, String modelVersion,
+            BusinessOperation requestOperation) {
         if (requesterPlayer == null) {
             throw new IllegalArgumentException("requesterPlayer 는 필수다");
         }
         if (jobType == null) {
             throw new IllegalArgumentException("jobType 은 필수다");
         }
-        if (vehicleTemplate == null) {
+        if (vehicleTemplate == null && jobType == JobType.IMAGE_TO_VEHICLE) {
             throw new IllegalArgumentException("vehicleTemplate 은 필수다");
+        }
+        if (profileCode == null || profileCode.isBlank()) {
+            throw new IllegalArgumentException("profileCode 는 필수다");
         }
         if (styleProfile == null) {
             throw new IllegalArgumentException("styleProfile 은 필수다");
@@ -167,6 +184,7 @@ public class GenerationJob {
         }
         this.requesterPlayer = requesterPlayer;
         this.jobType = jobType;
+        this.profileCode = profileCode;
         this.vehicleTemplate = vehicleTemplate;
         this.styleProfile = styleProfile;
         this.modelName = modelName;
@@ -369,6 +387,20 @@ public class GenerationJob {
         incrementUserRetry();
     }
 
+    /**
+     * 운영자가 다시 돌린다 (관리자 화면, 8번 3단계).
+     *
+     * <p>시스템 재시도 예산을 새로 주고 지난 오류 · 취소 요청을 지운다. 사용자 재생성 횟수는 건드리지 않는다
+     * (운영자 판단이지 사용자가 쓴 기회가 아니다).
+     */
+    public void requeueByOperator(Instant now) {
+        requeue(now);
+        this.attemptCount = 0;
+        this.errorCode = null;
+        this.errorMessage = null;
+        this.cancelRequestedAt = null;
+    }
+
     /** 취소 요청 접수. 이미 접수했으면 처음 시각을 유지한다. */
     public void requestCancel(Instant now) {
         if (now == null) {
@@ -404,6 +436,7 @@ public class GenerationJob {
     public UUID getId() { return id; }
     public GamePlayer getRequesterPlayer() { return requesterPlayer; }
     public JobType getJobType() { return jobType; }
+    public String getProfileCode() { return profileCode; }
     public VehicleTemplate getVehicleTemplate() { return vehicleTemplate; }
     public AssetStyleProfile getStyleProfile() { return styleProfile; }
     public String getModelName() { return modelName; }

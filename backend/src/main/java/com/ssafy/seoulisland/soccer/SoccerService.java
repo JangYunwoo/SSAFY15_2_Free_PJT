@@ -14,6 +14,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 축구 방 (S7: 방 · 소켓 · 보내기 · tick 은 공통 RoomHub, 여기는 규칙만). */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Service
 public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisconnector, RoomSocketHandler.Endpoint {
     /** 다시 붙기 30초 = SoccerMatch.tick 의 나가기 시간과 같게 (예전 그대로) */
@@ -22,6 +23,9 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
     final Map<UUID,SoccerMatch> rooms;
     final Map<UUID,UUID> membership;
     final Map<String,RoomHub.Conn<SoccerMatch>> connections;
+    /** 경기 결과 · 공통 경험치 (없으면 건너뜀) */
+    private SoccerResults results;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void soccerResults(SoccerResults results){this.results=results;}
     public SoccerService(JsonMapper mapper){hub=new RoomHub<>(SPEC,new Rules(),mapper);rooms=hub.rooms;membership=hub.membership;connections=hub.connections;}
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void roomRuntime(RoomRuntime runtime){hub.bind(runtime);}
@@ -38,7 +42,7 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
     }
     public synchronized Map<String,Object> join(PlayerPrincipal me,UUID id,JsonNode look){
         UUID current=membership.get(me.playerId());if(id.equals(current)){Map<String,Object> old=me(me.playerId());if(old!=null)return old;}
-        SoccerMatch.require(me(me.playerId())==null,"참여 중인 축구 게임방에서 먼저 나와 주세요");SoccerMatch r=room(id);long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),now,true));
+        hub.requireOpen();SoccerMatch.require(me(me.playerId())==null,"참여 중인 축구 게임방에서 먼저 나와 주세요");SoccerMatch r=room(id);long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),now,true));
     }
     public synchronized void leave(UUID player,UUID id){hub.leave(player,id,"게임방에서 나갔어요");}
     @Override public void attach(UUID id,PlayerPrincipal me,WebSocketSession raw){
@@ -77,6 +81,11 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
             }
         }
         @Override public void tick(SoccerMatch r,long now){r.tick(now);}
+        @Override public void result(SoccerMatch r){
+            List<SoccerResults.Row> rows=r.takeResults();
+            if(rows.isEmpty()||results==null)return;
+            try{results.record(r.id,rows);}catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(SoccerService.class).warn("soccer result failed room={}",r.id,e);}
+        }
         @Override public Object snapshot(SoccerMatch r,UUID player,long now){return Map.of("t","state","room",r.view(player,now,false));}
         @Override public String closeReason(SoccerMatch r,long now){return r.host==null||r.phase.equals("finished")&&now-r.finishedAt>60_000||r.phase.equals("waiting")&&now-r.created>600_000?"축구 게임방이 종료됐어요":null;}
     }

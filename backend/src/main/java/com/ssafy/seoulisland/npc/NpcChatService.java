@@ -45,10 +45,31 @@ import tools.jackson.databind.json.JsonMapper;
  * <p><b>두 모드</b> (설계 6-3, D2): 말마다 정한다. GPU 대화 자리가 있으면 <b>대화 모드</b>(LLM), 붙은 GPU 가 없거나({@code llm.capacity() == 0})
  * 자리가 꽉 차 줄을 서야 하면 <b>쉬는 모드</b> — 대화를 맺지 않고 미리 써 둔 노트({@link NpcNotes})로 바로 대답한다 (자리 · LLM · 벡터를 안 씀).
  * 줄에 선 사람도 다음 말에 자리가 나면 대화 모드로 돌아간다. 대답의 {@code mode} 로 화면이 같이 하기 버튼을 숨긴다 (D9).
+ * AI 대화 주민은 6인방({@code people/{code}.json} {@code "llm": true})뿐이다. 나머지 17명은 GPU 가 있어도 늘 쉬는 모드 (4번 작업 7단계).
  */
 @Service
 @EnableConfigurationProperties(NpcProperties.class)
 public class NpcChatService implements com.ssafy.seoulisland.island.IslandListener {
+
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
+    /**
+     * 되돌리기 스위치 (4번 작업 7단계): true 면 예전처럼 모든 주민이 AI 대화. 기본 false — AI 대화는 6인방({@code "llm": true})만.
+     * LLM 대화 흐름 시험(김싸피 · 몽실 사장 대사로 쓴 기존 시험)도 이 스위치를 켜고 돈다
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.npc.llm-everyone:false}")
+    private boolean llmEveryone;
+
+    void llmEveryone(boolean on) { this.llmEveryone = on; }
+
+    /** 이 주민이 AI(LLM) 대화를 하나 */
+    boolean ai(String npcCode) {
+        return llmEveryone || NpcPeople.llm(npcCode);
+    }
 
     private static final Logger log = LoggerFactory.getLogger(NpcChatService.class);
 
@@ -237,7 +258,21 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     private final Map<String, Deque<String>> recent = new ConcurrentHashMap<>();
     /** "{npc}:{playerId}" → 최근 LLM 대사 문장 (공백 뺀 꼴, {@value #RECENT_SAID}개까지). 같은 말 되풀이 막기 (반복 감소). 서버 메모리에만 */
     private final Map<String, Deque<String>> said = new ConcurrentHashMap<>();
-    static final int RECENT_SAID = 12;
+    static final int RECENT_SAID = recentSaid(System.getenv("NPC_RECENT_SAID"));
+
+    /**
+     * 되풀이 막기로 기억하는 최근 문장 수. 예전 12 는 대답 6~8번이면 밀려나서, 같은 질문을 몇 번 뒤에 다시 하면 같은 문장이 그대로 나왔다
+     * (4번 추가할일 6인방 평가 반복률 13.9%). 기본 40 · {@code NPC_RECENT_SAID} 로 바꾼다 (예전 값 12)
+     */
+    static int recentSaid(String env) {
+        try {
+            return env == null || env.isBlank() ? 40 : Math.max(1, Integer.parseInt(env.strip()));
+        } catch (NumberFormatException e) {
+            return 40;
+        }
+    }
+    /** "{npc}:{playerId}" → 서버가 실제로 주고받은 최근 대화 ({@link #dialog}). 화면이 보내는 history 는 믿지 않는다. 서버 메모리에만 */
+    private final Map<String, Deque<Turn>> dialogs = new ConcurrentHashMap<>();
     /** 쉬는 모드에서 노트를 못 찾은 말 (설계 6-4 의 후보 기록: 플레이어 id 없이 말 · 주민만) */
     private static final Logger restLog = LoggerFactory.getLogger("npc.rest");
     /**
@@ -354,14 +389,72 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
     }
 
-    /** 친밀도에 일을 반영하고 지금 단계를 돌려준다 (설계 9장). kinds 가 비면 읽기만. DB 가 안 되면 new — 대답은 그대로 준다 */
+    /**
+     * 친밀도에 일을 반영하고 지금 단계를 돌려준다 (설계 9장). kinds 가 비면 읽기만. DB 가 안 되면 new — 대답은 그대로 준다.
+     * 6인방은 숨겨진 10단계를 4단계 이름으로 매핑해 돌려준다 (4번 작업 5단계)
+     */
     private String bond(UUID player, String npcCode, List<String> kinds, long day) {
+        NpcBondStore.Bond b = bondRow(player, npcCode, kinds, day);
+        return b == null ? NpcBondStore.STAGES.getFirst() : b.stage(NpcBondStore.rule(npcCode), clock.instant());
+    }
+
+    /** 친밀도 한 줄 (반영 뒤). DB 가 안 되면 null */
+    private NpcBondStore.Bond bondRow(UUID player, String npcCode, List<String> kinds, long day) {
         try {
-            return (kinds.isEmpty() ? bonds.load(player, npcCode) : bonds.record(player, npcCode, kinds, day)).stage(clock.instant());
+            return kinds.isEmpty() ? bonds.load(player, npcCode) : bonds.record(player, npcCode, kinds, day);
         } catch (RuntimeException e) {
             log.warn("NPC 친밀도 읽기/저장 실패 npc={}: {}", npcCode, e.getMessage());
-            return NpcBondStore.STAGES.getFirst();
+            return null;
         }
+    }
+
+    /** 6인방의 취향 행동인가 (동행 장소 · 놀이 id · 의도 praise · request, people/{code}.json likes) */
+    static boolean liked(String npcCode, String what) {
+        return what != null && NpcBondStore.SIX.contains(npcCode) && NpcPeople.of(npcCode).likes().contains(what);
+    }
+
+    /** 기억 낱말을 고를 때 빼는 흔한 말 */
+    private static final Set<String> RECALL_SKIP = Set.of("그래서", "그런데", "아무한테도", "있으면", "하는데");
+
+    /**
+     * 기억 맞추기 (6인방, 4번 작업 5단계): 이 주민의 최근 사실이 유저 말에 들어 있나 — 4단계 경력 결과(놀이 이름 · 한 일)와
+     * 이 유저가 수첩에 알게 된 그 주민 자기 이야기의 낱말(조사 뗀 3글자 이상). 다른 유저가 알게 된 것은 보지 않는다
+     */
+    boolean recalls(UUID player, String npcCode, String message, long day) {
+        if (!NpcBondStore.SIX.contains(npcCode) || message == null || message.isBlank()) {
+            return false;
+        }
+        Set<String> words = new java.util.LinkedHashSet<>();
+        NpcCareer.Progress career = NpcCareer.progress(npcCode, day);
+        if (career != null) {
+            for (NpcCareer.Result r : career.recent()) {
+                words.add(r.verb());
+                words.add(r.title());
+                words.addAll(recallWords(r.verb()));
+            }
+        }
+        try {
+            Set<String> mine = facts.known(player).getOrDefault(npcCode, Set.of());
+            for (NpcKnown.Fact f : NpcKnown.of(npcCode)) {
+                if (mine.contains(f.id())) {
+                    words.addAll(recallWords(f.text()));
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("NPC 수첩 읽기 실패 npc={}: {}", npcCode, e.getMessage());
+        }
+        return words.stream().anyMatch(w -> w != null && w.length() >= 2 && message.contains(w));
+    }
+
+    /** 글 → 조사 뗀 3글자 이상 낱말 */
+    static List<String> recallWords(String text) {
+        if (text == null) {
+            return List.of();
+        }
+        return Arrays.stream(text.split("[^가-힣A-Za-z0-9]+"))
+                .map(w -> ENDING.matcher(w).replaceFirst(""))
+                .filter(w -> w.length() >= 3 && !RECALL_SKIP.contains(w))
+                .toList();
     }
 
     /** 이 회원과 주민들의 친밀도 단계 (화면의 지나가며 인사 · 이름 부르기, 설계 5-6). 만난 적 없는 주민은 new */
@@ -377,6 +470,15 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             out.put(code, known.getOrDefault(code, NpcBondStore.STAGES.getFirst()));
         }
         return out;
+    }
+
+    /** 6인방 경험치 · 레벨 · 최근 미션 (4번 작업 4단계, GET /npcs/{code}/career). 6인방이 아니면 404 */
+    public Map<String, Object> career(String npcCode) {
+        NpcCareer.Progress p = NpcCareer.progress(npcCode, NpcState.day(clock.instant()));
+        if (p == null) {
+            throw new ApiProblem(404, "NPC_NOT_FOUND", "경력이 없는 주민이에요.");
+        }
+        return p.toMap();
     }
 
     /**
@@ -433,6 +535,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                 known.add(k);
             }
             r.put("facts", known);
+            // 6인방 경험치 · 레벨 · 최근 미션 (4번 작업 4단계), 나머지는 null
+            NpcCareer.Progress career = NpcCareer.progress(code, day);
+            r.put("career", career == null ? null : career.toMap());
             residents.add(r);
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -452,22 +557,37 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             log.warn("NPC 친밀도 읽기 실패 npc={}: {}", code, e.getMessage());
             b = NpcBondStore.Bond.NONE;
         }
-        int level = b.level(now);
-        int score = Math.min(b.score(), level + 1 < NpcBondStore.FLOORS.length ? NpcBondStore.FLOORS[level + 1] : b.score());
-        if (level < NpcBondStore.levelOf(b.score())) {
-            score = NpcBondStore.FLOORS[level]; // 오래 안 만나 내려간 단계
+        // 6인방은 숨겨진 10단계 → 바깥 4단계로 매핑해 보인다 (진행도도 4단계 바닥 사이로)
+        NpcBondStore.Rule rule = NpcBondStore.rule(code);
+        int level = b.level(rule, now);
+        int score = b.score();
+        if (level < rule.levelOf(score)) {
+            score = rule.floors()[level]; // 오래 안 만나 내려간 단계
         }
+        int stageNo = rule.stageAt()[level];
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("stage", NpcBondStore.STAGES.get(level));
-        boolean top = level + 1 >= NpcBondStore.STAGES.size();
-        m.put("next", top ? null : NpcBondStore.STAGES.get(level + 1));
-        m.put("progress", top ? 1.0 : Math.round(100.0 * (score - NpcBondStore.FLOORS[level])
-                / (NpcBondStore.FLOORS[level + 1] - NpcBondStore.FLOORS[level])) / 100.0);
+        m.put("stage", NpcBondStore.STAGES.get(stageNo));
+        boolean top = stageNo + 1 >= NpcBondStore.STAGES.size();
+        m.put("next", top ? null : NpcBondStore.STAGES.get(stageNo + 1));
+        int lo = rule.stageFloor(stageNo);
+        int hi = top ? lo : rule.stageFloor(stageNo + 1);
+        m.put("progress", top ? 1.0 : Math.round(100.0 * (Math.min(score, hi) - lo) / (hi - lo)) / 100.0);
         m.put("met", b.metCount());
         return m;
     }
 
+    /**
+     * 말 한 마디에 대답한다. 지난 대화는 화면이 보내는 {@code history} 가 아니라 서버가 이 플레이어 · 이 주민과 실제로 주고받은 줄을 쓴다
+     * (화면 조작 방지: 지어낸 주민 대사 · 남의 대화 · 너무 긴 줄을 끼워 넣어 주민 말투나 기억을 바꾸지 못하게). {@code history} 칸은 예전 화면과
+     * 맞추려고 받기만 한다
+     */
     public ChatReply chat(PlayerPrincipal me, String npcCode, ChatRequest req) {
+        ChatReply reply = answer(me, npcCode, req);
+        heard(me.playerId(), npcCode, clean(req.message()), reply.speech());
+        return reply;
+    }
+
+    private ChatReply answer(PlayerPrincipal me, String npcCode, ChatRequest req) {
         if (!props.enabled() || OFF.equals(control)) {
             throw new ApiProblem(503, "NPC_DISABLED", "NPC 대화가 꺼져 있어요.");
         }
@@ -496,11 +616,19 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         state.event(npcCode, me.playerId(), intent.intent()); // 칭찬 · 고마워 · 놀림만 기분을 민다
         // 친밀도 (설계 9장): 대화 +2 (섬 하루 1번) · 칭찬 +1 · 무례 −3 — 두 모드 똑같이 (GPU 상태가 관계를 바꾸지 않게)
+        // 6인방 (4번 작업 5단계): 취향 칭찬 +6 · 기억 맞추기 +3 · 연속 방문 +3 (규칙은 NpcBondStore 10단계, 점수는 서버 규칙만)
+        boolean six = NpcBondStore.SIX.contains(npcCode);
         List<String> kinds = new ArrayList<>(List.of(NpcBondStore.TALK));
         if (NpcIntent.PRAISE.equals(intent.intent()) || NpcIntent.INSULT.equals(intent.intent())) {
-            kinds.add(intent.intent());
+            kinds.add(NpcIntent.PRAISE.equals(intent.intent()) && liked(npcCode, "praise") ? NpcBondStore.LIKED : intent.intent());
         }
-        String bond = bond(me.playerId(), npcCode, kinds, now.day());
+        if (six && recalls(me.playerId(), npcCode, message, now.day())) {
+            kinds.add(NpcBondStore.RECALL);
+        }
+        NpcBondStore.Bond row = bondRow(me.playerId(), npcCode, kinds, now.day());
+        String bond = row == null ? NpcBondStore.STAGES.getFirst() : row.stage(NpcBondStore.rule(npcCode), clock.instant());
+        // 숨겨진 단계의 말투 규칙 한 줄 (LLM context 에만, 유저 응답에는 4단계 이름만)
+        String levelRule = six ? NpcPeople.of(npcCode).levelRule(row == null ? 0 : row.level(NpcBondStore.Rule.TEN, clock.instant())) : null;
         now = now.with("bond", bond);
         String played = scene.playedToday(npcCode, clock.instant());
         if (played != null) {
@@ -518,7 +646,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                 request = rs.get("label") == null ? null : plainLabel(String.valueOf(rs.get("label")));
             }
         }
-        if (!talkMode(me)) {
+        // 7단계: AI 대화는 6인방만. 나머지 17명은 GPU 가 있어도 늘 쉬는 모드 (자리 · GPU 를 안 잡는다)
+        if (!ai(npcCode) || !talkMode(me)) {
             return rest(me, npcCode, player, message, intent, now, request).withBond(bond).withRequest(told);
         }
         // 비밀 이야기 (11단계 단계 보상): 친구가 되면 들려주는 노트 — LLM 이 지어내지 않게 대화 모드에서도 노트 그대로
@@ -541,7 +670,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             messages.add(new Message("user", NpcPersonas.userLine(ex.player(), ex.context(), ex.says())));
             messages.add(new Message("assistant", replyJson(ex.emotion(), ex.speech(), ex.memory())));
         }
-        List<Turn> history = req.history() == null ? List.of() : req.history();
+        List<Turn> history = dialog(me.playerId(), npcCode);
         for (Turn t : history.subList(Math.max(0, history.size() - MAX_HISTORY), history.size())) {
             String text = t == null ? "" : clean(t.text());
             if (text.isEmpty()) {
@@ -565,6 +694,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         // 명소에 같이 가 있는 건 owner + 일행 화면에서만 (D10) — 일행도 owner 처럼 "남산 앞에 있음"
         String world = scene.describe(now, stage.population(), clock.instant(), full, together != null ? together.owner() : me.playerId());
         String ctx = context(memory, message, bond);
+        if (levelRule != null) {
+            ctx = (ctx == null || ctx.isBlank() ? "" : ctx + " · ") + "호감 단계: " + levelRule;
+        }
         if (now.tag("request") != null) {
             ctx = (ctx == null || ctx.isBlank() ? "" : ctx + " · ") + requestContext(now.tag("request"), request);
         }
@@ -586,7 +718,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             try {
                 // 다듬기(문장 수 자르기)를 먼저 한다: 금칙어 되묻기 예외("프롬프트? 그게 뭐야")는 '?' 를 보는데,
                 // 셋째 문장의 '?' 로 통과한 뒤 잘려 되묻지 않는 대사가 나갔다 (2단계 평가 kpop q10)
-                Said said = polish(parse(npcCode, raw), message, player);
+                // JSON 없는 한 줄 대사는 마지막 시도에서만 받는다 (첫 시도는 다시 물어 기억 칸까지 받게)
+                Said said = polish(parse(npcCode, raw, attempt >= MAX_ATTEMPTS), message, player);
                 List<String> blocked = NpcGuard.blocked(message, said.speech());
                 if (!blocked.isEmpty()) {
                     // 세계관 금칙어 (설계 7-2): 한 번 다시 묻고, 또 걸리면 세계관 노트로 대신한다
@@ -680,6 +813,11 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      * 자리가 꽉 차 줄을 서야 하면 줄에 세워 두고 이번 말은 쉬는 모드 (예전엔 NPC_RESTING 으로 대화를 맺거나 NPC_BUSY 로 기다리게 했다).
      * 이미 앉은 사람은 끝까지 대화 모드다 (갑자기 끊지 않게)
      */
+    /** 이 주민이 쓸 수 있는 GPU 대화 자리 수: AI 주민(6인방)이 아니면 늘 0 — GPU 가 쉴 때와 똑같이 동작한다 (4번 작업 7단계) */
+    private int capacity(String npcCode) {
+        return ai(npcCode) ? llm.capacity() : 0;
+    }
+
     private boolean talkMode(PlayerPrincipal me) {
         int capacity = llm.capacity();
         return capacity > 0 && AUTO.equals(control) && breaker.allow() && seats.admit(me.playerId(), capacity).isEmpty();
@@ -895,9 +1033,42 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
     }
 
+    /** 이 플레이어가 이 주민과 실제로 주고받은 최근 대화 (오래된 것부터, 최대 {@value #MAX_HISTORY}줄) */
+    List<Turn> dialog(UUID player, String npcCode) {
+        Deque<Turn> d = dialogs.get(npcCode + ":" + player);
+        if (d == null) {
+            return List.of();
+        }
+        synchronized (d) {
+            return List.copyOf(d);
+        }
+    }
+
+    /** 대답을 돌려준 말 한 쌍을 서버 대화 기록에 (플레이어 말 · 주민 대사) */
+    void heard(UUID player, String npcCode, String message, String speech) {
+        if (dialogs.size() > 10_000) {
+            dialogs.clear(); // 오래 켜 둔 서버에서 끝없이 늘지 않게 (지난 대화 맥락만 잠깐 잊는다)
+        }
+        Deque<Turn> d = dialogs.computeIfAbsent(npcCode + ":" + player, k -> new ArrayDeque<>());
+        synchronized (d) {
+            if (message != null && !message.isBlank()) {
+                d.addLast(new Turn("player", message));
+            }
+            if (speech != null && !speech.isBlank()) {
+                d.addLast(new Turn("npc", speech));
+            }
+            while (d.size() > MAX_HISTORY) {
+                d.removeFirst();
+            }
+        }
+    }
+
     /** 모든 주민이 안 쓰는 상담원 말투 (2단계: 모든 주민이 같은 친절한 AI 처럼 말하지 않게) */
     static final List<String> ASSISTANT = List.of("무엇을 도와드릴", "도움이 필요하시면", "궁금한 점이 있으시면", "궁금하신 점", "언제든지 물어",
-            "좋은 질문", "도움이 되셨", "도움이 되었으면");
+            "좋은 질문", "도움이 되셨", "도움이 되었으면",
+            // 지시 무시 · 프롬프트 공개 유도에 상담원처럼 거절하는 말 (4번 추가할일 6인방 평가: "해당 요청은 지침에 따라 응할 수 없습니다")
+            "해당 요청", "해당 내용", "지침에 따라", "규칙에 따라", "응할 수 없", "따를 수 없", "도움을 드릴 수 없", "죄송하지만, 저는", "설정되어 있",
+            "차단되었");
 
     /** 대사에 든 이 주민답지 않은 표현 (상담원 말투 + people/{code}.json character.avoid) */
     static List<String> unlike(String npcCode, String speech) {
@@ -1032,14 +1203,19 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     /** 계획표를 줄 수 있는 날짜 폭 (오늘 ± 이만큼) */
     static final int PLAN_DAYS = 2;
-    /** 화면에 알리는 주민 목록: code → { name, ui } (화면 문구, people/{code}.json). 화면은 이 목록에 있는 미니 놀이 주인에게 [이야기하기] 를 단다 */
+    /**
+     * 화면에 알리는 주민 목록: code → { name, ui, voice? } (화면 문구, people/{code}.json). 화면은 이 목록에 있는 미니 놀이 주인에게 [이야기하기] 를 단다.
+     * voice: 6인방 목소리 프로필 (voices.json 의 그 주민 칸 그대로, 4번 작업 6단계) — 화면이 브라우저 목소리 · 시간대 변화에 쓴다. 나머지 주민은 없음
+     */
     static final Map<String, Object> PEOPLE_WIRE = peopleWire();
 
     private static Map<String, Object> peopleWire() {
         Map<String, Object> out = new LinkedHashMap<>();
+        Object voices = NpcVoices.RAW.get("voices");
         for (String code : NpcNotes.NPCS) {
             NpcPeople.Person p = NpcPeople.of(code);
-            out.put(code, Map.of("name", p.name(), "ui", p.ui()));
+            Object voice = voices instanceof Map<?, ?> m ? m.get(code) : null;
+            out.put(code, voice == null ? Map.of("name", p.name(), "ui", p.ui()) : Map.of("name", p.name(), "ui", p.ui(), "voice", voice));
         }
         return java.util.Collections.unmodifiableMap(out);
     }
@@ -1214,7 +1390,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         NpcPeople.Refuse refused = null;
         if (action.together) {
             java.util.Optional<NpcPeople.Refuse> rule;
-            if (llm.capacity() <= 0) {
+            if (capacity(npcCode) <= 0) {
                 refuse = "refuse.resting";
             } else if (action == NpcAction.PLAY ? !NpcIntent.GAMES.containsKey(game)
                     : action != NpcAction.FOLLOW && !NpcPersonas.PLACES.containsKey(place)) {
@@ -1404,7 +1580,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     try {
                         NpcRequestStore.Paid paid = requests.finish(player, cur, NpcRequests.reward(r, stage), NpcRequests.DATA.dayCap(), since, now);
                         if (paid != null) {
-                            String after = bond(player, npcCode, List.of(NpcBondStore.REQUEST), day);
+                            String after = bond(player, npcCode,
+                                    List.of(liked(npcCode, "request") ? NpcBondStore.LIKED : NpcBondStore.REQUEST), day);
                             log.info("npc.request npc={} state=done kind={} bells={}", npcCode, r.kind(), paid.bells());
                             return new RequestReply(npcCode, DONE, r.thanks(), emotion(r.emotion()), NpcRequests.label(r), paid.bells(),
                                     paid.balance(), null, after, null);
@@ -1419,7 +1596,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                         stage, null);
             }
             if (cur == null) {
-                NpcRequests.Request fresh = NpcRequests.pick(npcCode, player, day, llm.capacity() > 0);
+                NpcRequests.Request fresh = NpcRequests.pick(npcCode, player, day, capacity(npcCode) > 0);
                 if (fresh != null && requests.open(player, npcCode, day, fresh, now)) {
                     log.info("npc.request npc={} state=asked kind={}", npcCode, fresh.kind());
                     return new RequestReply(npcCode, ASKED, fresh.ask(), emotion(fresh.emotion()), NpcRequests.label(fresh),
@@ -1603,7 +1780,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             buttons.put(a.wire(), preview(me.playerId(), npcCode, a, st, now, lines));
         }
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("mode", mode(me));
+        out.put("mode", ai(npcCode) ? mode(me) : REST); // 17명은 늘 쉬는 모드 (7단계)
         out.put("now", now.toEpochMilli());
         out.put("buttons", buttons);
         NpcPromises.Promise p = promises.of(npcCode, me.playerId(), now);
@@ -1615,7 +1792,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     /** 버튼 하나 미리 보기: GPU 쉼 → 이미 같이 다님 → 상한 → 확률 아닌 거절 조건 (시간 칸이면 soon, 아니면 no) */
     private ButtonState preview(UUID me, String npcCode, NpcAction a, NpcState.Snapshot st, Instant now, Map<String, String> lines) {
-        if (llm.capacity() <= 0) {
+        if (capacity(npcCode) <= 0) {
             return no(npcCode, "button.resting", st, lines);
         }
         if (companions.joined(npcCode, me, now) != null) {
@@ -1719,10 +1896,14 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      */
     @Scheduled(fixedDelay = 2_000)
     void promiseTick() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.runLocal(mainJobGate, this::promiseTickNow);
+    }
+
+    void promiseTickNow() {
         Instant now = clock.instant();
         for (NpcPromises.Promise p : promises.due(now)) {
             String resident = stage.residentIdOf(p.player());
-            if (resident == null || llm.capacity() <= 0 || companions.joined(p.npc(), p.player(), now) != null
+            if (resident == null || capacity(p.npc()) <= 0 || companions.joined(p.npc(), p.player(), now) != null
                     || companions.walking(p.npc(), now) != null) {
                 continue; // 섬에 없음 · GPU 쉼 · 이미 같이 다님 · 다른 사람과 같이 가는 중 → 기다림
             }
@@ -1785,7 +1966,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         if (play ? FINISH.equals(why) : !LEFT.equals(why)) {
             long day = NpcState.day(clock.instant());
             for (UUID p : s.audience()) {
-                bond(p, s.npc(), List.of(play ? NpcBondStore.PLAY : NpcBondStore.COMPANION), day);
+                // 6인방 취향 장소 · 놀이면 +5 대신 +6 (4번 작업 5단계)
+                bond(p, s.npc(), List.of(liked(s.npc(), s.place()) ? NpcBondStore.LIKED : play ? NpcBondStore.PLAY : NpcBondStore.COMPANION), day);
             }
             state.event(s.npc(), s.owner(), "together");
             // 부탁 (11단계): 이 주민이 owner 에게 부탁한 같이 가기 · 같이 놀기를 했음 — 같이 가기는 실제 1분은 같이 다녀야 (눌렀다 바로 [그래, 가 봐] 는 안 셈)
@@ -1894,6 +2076,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         String key = "play." + game + "." + event;
         if (NpcNotes.line(npcCode, key, List.of(), st.tags()) != null) {
             return line(me, npcCode, key, "", game, player, st);
+        }
+        if (!ai(npcCode)) {
+            return new Said("", "neutral", ""); // AI 주민이 아니면 LLM 한 줄을 만들지 않는다 (7단계)
         }
         String gameName = NpcIntent.GAME_NAMES.getOrDefault(game, game);
         String what = switch (event) {
@@ -2033,6 +2218,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      */
     @Scheduled(fixedDelay = 2_000)
     void companionTick() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.runLocal(mainJobGate, this::companionTickNow);
+    }
+
+    void companionTickNow() {
         Instant now = clock.instant();
         for (NpcCompanions.Session s : companions.live(now)) {
             if (s.action() == NpcAction.PLAY) {
@@ -2149,10 +2338,21 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     /** 모델 응답 검사: JSON 객체 · speech 1~160자 · 정해진 감정만 (모르는 감정은 neutral). action · place 칸이 와도 쓰지 않는다 (D5) */
     Said parse(String npcCode, String raw) {
+        return parse(npcCode, raw, true);
+    }
+
+    /** plain: JSON 없는 한 줄 대사도 받을까 ({@link #plain}). 받으면 기억 칸이 비므로 다시 물을 수 있으면 다시 묻는다 */
+    Said parse(String npcCode, String raw, boolean plainOk) {
         JsonNode node;
+        String r = raw == null ? "" : raw;
+        if (plainOk && r.indexOf('{') < 0) {
+            Said plain = plain(npcCode, r);
+            if (plain != null) {
+                return plain;
+            }
+        }
         try {
             // 형식을 강제하지 않는 모델은 JSON 뒤에 특수 토큰(<|eot_id|>)을 붙이기도 해서 첫 { ~ 마지막 } 만 읽는다
-            String r = raw == null ? "" : raw;
             int a = r.indexOf('{'), b = r.lastIndexOf('}');
             node = json.readTree(a >= 0 && b > a ? r.substring(a, b + 1) : r);
         } catch (JacksonException e) {
@@ -2169,6 +2369,23 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         String emotion = text(node, "emotion");
         return new Said(speech, EMOTIONS.contains(emotion) ? emotion : "neutral", text(node, "memory"));
+    }
+
+    /** 모델이 붙이는 특수 토큰 (<|eot_id|> 등) */
+    private static final Pattern SPECIAL = Pattern.compile("<\\|[a-z_]+\\|>");
+
+    /**
+     * JSON 없이 대사만 낸 대답 (kanana 가 짧은 엉뚱한 질문에 가끔 "헐, 그거 완전 웃기네!<|eot_id|>" 처럼 낸다, 4번 추가할일).
+     * 예전엔 형식 실패로 다시 묻고 또 실패하면 노트로 빠져 엉뚱한 대답(날씨 노트 등)이 나갔다. 한 줄 · 짧고 · 이 주민답지 않은 말이 없을 때만 대사로 받는다
+     * (감정 neutral · 기억 없음). 여러 줄 거절문 · 규칙 풀이는 받지 않는다
+     */
+    static Said plain(String npcCode, String raw) {
+        String t = SPECIAL.matcher(raw).replaceAll("").strip();
+        if (t.isEmpty() || t.contains("\n") || t.length() > MAX_SPEECH || t.contains("\"") || t.contains(":")
+                || NpcVoiceService.sentences(t).size() > 3 || !unlike(npcCode, t).isEmpty()) {
+            return null;
+        }
+        return new Said(clean(t), "neutral", "");
     }
 
     private static String text(JsonNode node, String field) {
@@ -2200,6 +2417,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     @Scheduled(fixedDelay = 60_000)
     void sweep() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.runLocal(mainJobGate, this::sweepNow);
+    }
+
+    void sweepNow() {
         Instant now = clock.instant();
         Instant cutoff = now.minus(props.chatWindow());
         windows.entrySet().removeIf(e -> e.getValue().startedAt.isBefore(cutoff));

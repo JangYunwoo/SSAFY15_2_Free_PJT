@@ -7,7 +7,6 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,16 +23,22 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class VehicleImageJobRecovery {
 
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     private static final Logger log = LoggerFactory.getLogger(VehicleImageJobRecovery.class);
 
     static final int BATCH = 100;
     static final String TIMEOUT_MESSAGE = "분석 시간이 너무 오래 걸렸어요. 다시 시도해 주세요.";
 
-    private final JdbcClient db;
+    private final PhotoAnalysisQueue queue;
     private final CustomizationContract contract;
 
-    public VehicleImageJobRecovery(JdbcClient db, CustomizationContract contract) {
-        this.db = db;
+    public VehicleImageJobRecovery(PhotoAnalysisQueue queue, CustomizationContract contract) {
+        this.queue = queue;
         this.contract = contract;
     }
 
@@ -41,6 +46,10 @@ public class VehicleImageJobRecovery {
     @Scheduled(fixedDelayString = "${app.vehicle-customization.recovery-interval-ms:15000}")
     @Transactional
     public void recoverTimedOut() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "vehicle-image-recovery", this::recoverTimedOutNow);
+    }
+
+    void recoverTimedOutNow() {
         reclaim(Instant.now());
     }
 
@@ -48,25 +57,7 @@ public class VehicleImageJobRecovery {
     @Transactional
     public int reclaim(Instant now) {
         Instant queuedBefore = now.minus(Duration.ofSeconds(contract.analysisJob().path("queuedTimeoutSeconds").asLong()));
-        List<UUID> timedOut = db.sql("""
-                UPDATE vehicle_image_jobs
-                   SET status = 'TIMEOUT', error_code = 'JOB_TIMEOUT', error_message = ?, error_reason = NULL,
-                       retryable = (attempt < ?),
-                       leased_by = NULL, lease_token_hash = NULL, lease_expires_at = NULL,
-                       finished_at = ?, updated_at = ?
-                 WHERE id IN (
-                        SELECT id FROM vehicle_image_jobs
-                         WHERE (status = 'QUEUED' AND queued_at < ?)
-                            OR (status IN ('ANALYZING', 'REMOVING_BACKGROUND', 'EXTRACTING_STYLE', 'GENERATING')
-                                AND lease_expires_at < ?)
-                         ORDER BY id
-                         LIMIT ?
-                         FOR UPDATE SKIP LOCKED)
-                RETURNING id
-                """).params(TIMEOUT_MESSAGE, contract.maxAttempts(), CustomizationStore.utc(now),
-                        CustomizationStore.utc(now), CustomizationStore.utc(queuedBefore), CustomizationStore.utc(now),
-                        BATCH)
-                .query(UUID.class).list();
+        List<UUID> timedOut = queue.timeoutExpired(queuedBefore, now, TIMEOUT_MESSAGE, contract.maxAttempts(), BATCH);
         if (!timedOut.isEmpty()) {
             log.warn("event=vehicle_image_job_timeout count={}", timedOut.size());
         }

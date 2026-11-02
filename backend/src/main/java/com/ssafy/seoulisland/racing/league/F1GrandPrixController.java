@@ -43,6 +43,18 @@ public class F1GrandPrixController {
         return laps.report(me.playerId(), raceId, body);
     }
 
+    /** 판 끝 (방장 · 혼자): 끝난 시각을 서버 시계로 적고 서버 인정 결과(순위 · 포인트)를 돌려준다. 다시 보내도 같은 결과. */
+    @PostMapping("/races/{raceId}/finish")
+    List<F1RaceResultService.Result> finishRace(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID raceId) {
+        return laps.finish(me.playerId(), raceId);
+    }
+
+    /** 판 서버 결과 (포인트 · 시즌 · 보상은 이것만 쓴다) */
+    @GetMapping("/races/{raceId}/results")
+    List<F1RaceResultService.Result> raceResults(@PathVariable UUID raceId) {
+        return laps.results(raceId);
+    }
+
     /** 검증된 최고 랩 순위 (차 · 서킷 키) */
     @GetMapping("/rankings")
     List<F1LapCheckService.RankingEntry> ranking(@RequestParam String key, @RequestParam(defaultValue = "10") int size) {
@@ -54,6 +66,7 @@ public class F1GrandPrixController {
         return service.state(me.playerId());
     }
 
+    /** 화면 표시용 시즌 상태만 저장. 포인트 · 시즌 순위 · 보상은 f1_race_results (서버 인정 결과) 로만 계산한다. */
     @PutMapping("/season")
     ResponseEntity<Void> saveSeason(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) JsonNode body) {
         service.saveSeason(me.playerId(), body);

@@ -32,6 +32,7 @@ export class ClockSync {
     this.at = 0;         // cur 를 마지막으로 계산한 내 시각
     this.synced = false; // RTT 를 보정해 한 번이라도 맞췄음
     this.samples = [];
+    this.rtt = null;     // 마지막으로 맞출 때 가장 짧았던 왕복 (ms, 동승 지연 보고 14번 T8)
   }
 
   /** welcome 의 now 로 대강 (RTT 보정 없음). 이미 제대로 맞췄으면 그대로 둔다 */
@@ -45,6 +46,8 @@ export class ClockSync {
   /** 모은 표본으로 맞춤 → 고른 offset (표본이 없으면 null, 그대로). 처음이면 바로, 아니면 천천히 따라감 */
   settle(t) {
     const b = bestOffset(this.samples);
+    const rtts = this.samples.filter(Boolean).map((x) => x.rtt);
+    if (rtts.length) this.rtt = Math.min(...rtts);
     this.samples = [];
     if (b === null) return null;
     if (!this.synced || this.cur === null) { this.cur = this.target = b; this.at = t; this.synced = true; return b; }

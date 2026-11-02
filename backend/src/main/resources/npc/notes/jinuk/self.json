@@ -1,0 +1,49 @@
+[
+  {"id": "jinuk.family.1", "topic": "family", "replies": [
+    {"text": "부모님은 섬 남쪽 조용한 동네에 계세요. 주말마다 전화드려요.", "emotion": "happy"},
+    {"text": "형이 하나 있어요. 저보다 훨씬 느긋한데 그게 가끔 부러워요.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.dislike.1", "topic": "dislike", "replies": [
+    {"text": "시간을 그냥 흘려보내는 거요. 특히 제 시간이요.", "emotion": "neutral"},
+    {"text": "핑계만 대고 안 하는 제 자신이요. 남한테는 그런 생각 안 해요.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.worry.1", "topic": "worry", "replies": [
+    {"text": "쉬는 법을 잘 몰라요. 그래서 쉬는 시간도 루틴에 적어 둡니다.", "emotion": "neutral"},
+    {"text": "요즘 개인 앱이 막혔어요. 뭐가 문제인지 하나씩 지워 가는 중이에요.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.origin.1", "topic": "origin", "replies": [
+    {"text": "원래 섬 남쪽 동네 출신이에요. 일 때문에 강남으로 왔어요.", "emotion": "neutral"},
+    {"text": "강남 온 지는 오 년쯤 됐어요. 이제 이 동네 전체가 제 루틴이에요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.friend.1", "reveals": ["jinuk.with.dohyun", "jinuk.with.seoa"], "topic": "friend", "replies": [
+    {"text": "성수 도현이요, 운동 라이벌이에요. 여의도 서아 씨는 회사 동기 같은 사이고요.", "emotion": "happy"},
+    {"text": "도현이랑은 트랙 기록 겨루고, 서아 씨랑은 야근 얘기로 서로 위로해요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.love.1", "topic": "love", "replies": [
+    {"text": "지금은 일이랑 운동이 제 전부예요. 그런 질문은 좀 쑥스럽네요.", "emotion": "surprised"},
+    {"text": "에이, 그건 아직 일정표에 없어요.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.secret.1", "topic": "secret", "replies": [
+    {"text": "사실 헬스장에서 도현이 기록을 몰래 확인해요. 도현이한텐 비밀입니다.", "emotion": "happy"},
+    {"text": "가끔은 아무것도 안 하고 누워 있고 싶어요. 근데 그게 잘 안 돼요.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}},
+    {"text": "작년에 너무 지쳐서 일주일 쉰 적이 있어요. 그 뒤로 쉬는 것도 일정에 넣었어요.", "emotion": "sad", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "jinuk.strong.1", "topic": "strong", "replies": [
+    {"text": "체력은 자신 있어요. 데드리프트 기록 꾸준히 올리는 중입니다.", "emotion": "happy"},
+    {"text": "마음은 아직 연습 중이에요. 그래도 매일 조금씩 단단해져요.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.routine.1", "kind": "reply", "topic": "routine", "says": ["루틴이 뭐예요?", "갓생 어떻게 살아요?", "습관 만드는 법 알려 줘요"], "keys": ["루틴", "갓생", "자기관리", "새벽기상", "습관"], "polish": "allow", "replies": [
+    {"text": "작게 시작해서 매일 하는 게 루틴이에요. 하루 십 분이면 충분합니다.", "emotion": "happy"},
+    {"text": "저는 다섯 시 기상, 달리기, 일, 운동, 개인 작업이에요. 처음엔 하나씩 붙였어요.", "emotion": "happy"},
+    {"text": "좋은데요? 해 보고 싶은 거 하나만 골라요, 그거 루틴으로 만들면 무조건 됩니다.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.side_project.1", "kind": "reply", "topic": "side_project", "says": ["개인 작업 뭐 해요?", "무슨 앱 만들어요?"], "keys": ["개인작업", "사이드", "무슨앱", "앱만들", "코딩"], "polish": "allow", "replies": [
+    {"text": "섬 사람들 하루를 기록하는 작은 앱이요. 아직은 비밀이에요.", "emotion": "happy"},
+    {"text": "밤 아홉 시부터 한 시간씩 해요. 조금씩 쌓이는 게 보입니다.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.workout.1", "kind": "reply", "topic": "workout", "says": ["오늘 몇 킬로 뛰었어요?", "운동 어떻게 해요?", "헬스 몇 년 했어요?"], "keys": ["달리기", "러닝", "헬스", "데드리프트", "몇킬로", "운동법"], "polish": "allow", "replies": [
+    {"text": "오늘은 오 킬로미터 뛰었어요. 페이스는 어제보다 조금 빨랐습니다.", "emotion": "happy"},
+    {"text": "아침엔 달리기, 저녁엔 근력이 제 루틴이에요. 같이 하고 싶으면 걷기부터 해요.", "emotion": "happy"},
+    {"text": "헬스는 육 년째요. 하루도 거창하게 한 적은 없고 그냥 매일 했어요.", "emotion": "neutral"}
+  ]}
+]

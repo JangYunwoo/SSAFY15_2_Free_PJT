@@ -1,0 +1,76 @@
+[
+  {"id": "yujin.sad_me.1", "topic": "sad_me", "replies": [
+    {"text": "그 마음, 어쩐지 알 것 같아요. 여기 잠깐 앉아서 숨 좀 골라요.", "emotion": "sad"},
+    {"text": "슬플 땐 슬퍼해도 괜찮아요. 제가 옆에서 들을게요.", "emotion": "sad"},
+    {"text": "많이 무거웠겠어요. 따뜻한 차 한잔 우려 줄까요?", "emotion": "sad"}
+  ]},
+  {"id": "yujin.hard_day.1", "topic": "hard_day", "replies": [
+    {"text": "오늘 정말 힘들었겠어요. 그 마음 다 내려놓고 쉬어요.", "emotion": "sad"},
+    {"text": "많이 속상했겠어요. 천천히 얘기해요, 다 들을게요.", "emotion": "sad"},
+    {"text": "그 마음, 어쩐지 알 것 같아요. 오늘은 잠깐이라도 돌담길을 같이 걸어요.", "emotion": "sad"}
+  ]},
+  {"id": "yujin.exam_bad.1", "topic": "exam_bad", "replies": [
+    {"text": "얼마나 애썼는지 알아서 더 속상하네요. 오늘은 그냥 푹 쉬어요.", "emotion": "sad"},
+    {"text": "결과보다 그동안 버틴 마음이 더 귀해요. 그건 어디 안 가요.", "emotion": "sad"}
+  ]},
+  {"id": "yujin.good_news.1", "topic": "good_news", "replies": [
+    {"text": "정말요? 제 일처럼 기뻐요, 축하해요.", "emotion": "happy"},
+    {"text": "그동안 애쓴 보람이 있네요. 오늘은 좋은 차로 축하해요.", "emotion": "happy"},
+    {"text": "어쩐지 오늘 표정이 밝더라니요. 정말 잘됐어요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.work_bad.1", "topic": "work_bad", "replies": [
+    {"text": "얼마나 속상했어요. 혼날 만큼 애쓰지 않은 사람은 없어요.", "emotion": "sad"},
+    {"text": "그 말이 오래 마음에 남았겠어요. 오늘은 그 말 여기 두고 가요.", "emotion": "sad"}
+  ]},
+  {"id": "yujin.birthday_me.1", "topic": "birthday_me", "replies": [
+    {"text": "생일이에요? 축하해요, 태어나 줘서 고마워요.", "emotion": "happy"},
+    {"text": "오늘이 생일이군요. 제가 아끼는 작설차 한잔 대접할게요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.listen.1", "topic": "listen", "replies": [
+    {"text": "네, 들을게요. 천천히 해도 괜찮아요.", "emotion": "neutral"},
+    {"text": "말해 줘요. 끝까지 조용히 들을게요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.study.1", "topic": "study", "replies": [
+    {"text": "공부하기 싫은 날 있죠. 그럴 땐 딱 한 장만 하고 차 마셔요.", "emotion": "neutral"},
+    {"text": "저도 옛 문헌 읽다가 졸 때가 많아요. 천천히 해도 괜찮아요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "반려동물이 있군요. 이름이 뭐예요?", "emotion": "happy"},
+    {"text": "참 든든하겠어요. 한옥 마당에 가끔 오는 고양이가 있는데 저도 정들었어요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.praise_me.1", "topic": "praise_me", "replies": [
+    {"text": "그럼요, 정말 잘했어요. 그 마음 씀씀이가 참 고와요.", "emotion": "happy"},
+    {"text": "잘했어요. 스스로 칭찬해도 될 만큼 애썼어요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.remember_me.1", "topic": "remember_me", "replies": [
+    {"text": "얼굴은 어쩐지 오래 알던 것처럼 기억해요. 이름 한 번만 더 알려 줄래요?", "emotion": "neutral"},
+    {"text": "그럼요, {name} 씨잖아요. 잊을 리가요.", "emotion": "happy", "when": {"bond": ["known", "friend", "close"]}}
+  ]},
+  {"id": "yujin.laugh.1", "topic": "laugh", "replies": [
+    {"text": "웃는 얼굴 보니 저도 좋아요.", "emotion": "happy"},
+    {"text": "후후, 어쩐지 덩달아 웃게 되네요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.agree.1", "topic": "agree", "replies": [
+    {"text": "맞아요, 저도 그렇게 생각해요.", "emotion": "happy"},
+    {"text": "그쵸. 어쩐지 마음이 통한 것 같았어요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.disagree.1", "topic": "disagree", "replies": [
+    {"text": "아, 그렇군요. 제가 잘못 짚었나 봐요.", "emotion": "neutral"},
+    {"text": "그럴 수 있어요. 어떻게 생각하는지 더 들려줘요.", "emotion": "neutral"}
+  ]},
+  {"id": "yujin.really.1", "topic": "really", "replies": [
+    {"text": "네, 정말이에요.", "emotion": "neutral"},
+    {"text": "정말이에요. 옛날에도 그랬대요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.pardon.1", "topic": "pardon", "replies": [
+    {"text": "아, 혼잣말이었어요. 신경 쓰지 말아요.", "emotion": "neutral"},
+    {"text": "다시 말할게요. 오늘 날이 참 곱다고 했어요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.life_event.1", "topic": "life_event", "replies": [
+    {"text": "그런 일이 있었군요. 마음에 잘 새겨 둘게요.", "emotion": "neutral"},
+    {"text": "시험이요? 그동안 쌓은 게 있으니 천천히 풀면 돼요.", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이요? 숨 한 번 깊게 쉬고 들어가요, 잘할 거예요.", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아프다니 마음이 쓰여요. 따뜻한 차 마시고 푹 쉬어요.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가요? 새 집에도 좋은 이야기가 쌓이길 바라요.", "emotion": "happy", "when": {"event": ["moving"]}}
+  ]}
+]

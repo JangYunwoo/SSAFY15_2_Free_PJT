@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
+import { useOnceKey } from './useOnceKey.js';
 import { QaBoard, QaChecklist } from './QaBoard.jsx';
 import Reports from './Reports.jsx';
 import Dashboard from './Dashboard.jsx';
@@ -8,9 +9,24 @@ import Queries from './Queries.jsx';
 import Seasons from './Seasons.jsx';
 import OnlinePlayers from './OnlinePlayers.jsx';
 import MainStoryFunnel from './MainStoryFunnel.jsx';
+import IncomeBalance from './IncomeBalance.jsx';
+import EconomyMetrics from './EconomyMetrics.jsx';
+import StoryOps from './StoryOps.jsx';
+import StoryReviewMode from './StoryReviewMode.jsx';
+import ChatHistory from './ChatHistory.jsx';
+import Generation from './Generation.jsx';
+import GenerationMetrics from './GenerationMetrics.jsx';
+import FishingAdmin from './FishingAdmin.jsx';
+import FeatureSwitches from './FeatureSwitches.jsx';
+import OpsOverview from './OpsOverview.jsx';
+import BattleOps from './BattleOps.jsx';
 import { ContentReports, DesignReview, DrawnVehicles, PlacedHomes } from './Content.jsx';
-import { adminApi, coinAdjustment, gateFromError } from './adminApi.js';
+import { adminApi, adminReason, capacityLines, coinAdjustment, doneText, gateFromError, maintenanceEndText } from './adminApi.js';
 import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
+import { NpcSpeaker } from '../src/game/npcVoice.js';
+import { minuteOf, profileAt } from '../src/game/npcVoiceProfile.js';
+// 위험 쓰기 한 번만 (9번 2-c): 확인 창 · 폼마다 만든 키를 넘긴다
+const { callOnce } = adminApi(call, newKey);
 
 // ============================================================
 //  동글스울 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
@@ -23,9 +39,13 @@ const TABS = [
   ['players', '유저'],
   ['online', '접속 중'],
   ['story', '스토리 퍼널'],
+  ['economy', '경제 지표'],
   ['reports', '신고함'],
+  ['chat-history', '채팅 내역'],
   ['content', '콘텐츠 신고'],
   ['design', '디자인 심사'],
+  ['generation', 'AI 생성'],
+  ['fishing', '낚시 · 도감'],
   ['qa', '버그 · 의견'],
   ['checklist', 'QA 체크리스트'],
   ['campaigns', '보상 캠페인'],
@@ -34,6 +54,7 @@ const TABS = [
   ['seasons', '레이스 시즌'],
   ['audit', '감사 로그'],
   ['ops', '운영 상태'],
+  ['battle', '배틀 경기'],
   ['npc', '주민 (NPC)'],
 ];
 
@@ -104,9 +125,13 @@ export default function AdminApp() {
         {tab === 'dashboard' && <Dashboard api={api} onOpenTab={setTab} />}
         {tab === 'players' && <Players focus={player} api={api} />}
         {tab === 'online' && <OnlinePlayers api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
-        {tab === 'story' && <MainStoryFunnel api={api} />}
+        {tab === 'story' && <><MainStoryFunnel api={api} /><IncomeBalance api={api} /></>}
+        {tab === 'economy' && <EconomyMetrics api={api} />}
+        {tab === 'chat-history' && <ChatHistory api={api} onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
         {tab === 'content' && <ContentReports api={api} />}
         {tab === 'design' && <DesignReview api={api} />}
+        {tab === 'generation' && <Generation />}
+        {tab === 'fishing' && <FishingAdmin />}
         {tab === 'campaigns' && <Campaigns api={api} />}
         {tab === 'queries' && <Queries api={api} />}
         {tab === 'seasons' && <Seasons api={api} />}
@@ -115,7 +140,8 @@ export default function AdminApp() {
         {tab === 'checklist' && <QaChecklist onOpenTicket={(id) => { setTicket(id); setTab('qa'); }} />}
         {tab === 'notices' && <Notices />}
         {tab === 'audit' && <Audit />}
-        {tab === 'ops' && <Ops />}
+        {tab === 'ops' && <Ops onOpenTab={setTab} />}
+        {tab === 'battle' && <BattleOps />}
         {tab === 'npc' && <Npc />}
       </main>
     </div>
@@ -276,16 +302,27 @@ const END_LABEL = { CLOSE: '직접 나감', TIMEOUT: '연결 끊김', KICK: '내
 const minutesSince = (iso) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 const GAME_LABEL = { kart: '카트', duckboat: '오리배', f1: 'F1 랩' };
 
+/** 사유 묻기 (2~500자). 취소하거나 짧으면 null → 보내지 않는다 */
+function askReason(label) {
+  const raw = window.prompt(`${label} — 사유 (기록용, 2자 이상)`, '');
+  if (raw === null) return null;
+  const reason = adminReason(raw);
+  if (!reason) window.alert('사유를 2~500자로 써 주세요.');
+  return reason;
+}
+
 // 버튼 하나 = 사유 묻기 → 확인 → API. 결과 글은 위에 한 줄로
 function useAction(onDone) {
   const [msg, setMsg] = useState('');
   const run = (label, ask, fn) => {
-    const reason = window.prompt(`${label} — 사유 (기록용, 꼭 써 주세요)`, '');
-    if (reason === null) return;
-    if (!reason.trim()) { setMsg('사유를 써야 해요.'); return; }
+    const key = newKey(); // 이 확인 창 한 번 = Idempotency-Key 하나 (9번 2-c)
+    const raw = window.prompt(`${label} — 사유 (기록용, 2자 이상)`, '');
+    if (raw === null) return;
+    const reason = adminReason(raw);
+    if (!reason) { setMsg('사유를 2~500자로 써야 해요.'); return; }
     if (ask && !window.confirm(ask)) return;
     setMsg('');
-    fn(reason.trim()).then((m) => { setMsg(m); onDone?.(); }).catch((e) => setMsg(why(e)));
+    fn(reason, key).then((m) => { setMsg(m); onDone?.(); }).catch((e) => setMsg(why(e)));
   };
   return [msg, run];
 }
@@ -325,12 +362,13 @@ function PlayerDetail({ id, api }) {
     const message = window.prompt('유저에게 보일 말 (선택, 예: 잠깐 쉬어 가세요)', '');
     if (message === null) return;
     act('지금 섬에서 내보내기', `${p.nickname} 님을 지금 섬에서 내보낼까요? 다시 들어오는 건 막지 않아요 (막으려면 이용 정지).`,
-      (reason) => call('POST', `/admin/players/${id}/kick`, { reason, message: message || null }).then(() => '섬에서 내보냈어요.'));
+      (reason, key) => callOnce('POST', `/admin/players/${id}/kick`, { reason, message: message || null }, key)
+        .then((r) => (r.changed === false ? '지금 섬에 없어요 (시도는 기록했어요).' : '섬에서 내보냈어요.')));
   };
   const resetNickname = () => act('닉네임 초기화', `${p.nickname} 님의 닉네임을 기본 이름(주민…)으로 바꿀까요? 유저에게 메일이 가고, 다시 로그인해야 해요.`,
-    (reason) => call('POST', `/admin/players/${id}/nickname-reset`, { reason }).then((r) => (r.changed ? `닉네임을 ${r.nickname} 으로 바꿨어요.` : '이미 기본 이름이에요.')));
+    (reason, key) => callOnce('POST', `/admin/players/${id}/nickname-reset`, { reason }, key).then((r) => (r.changed ? `닉네임을 ${r.nickname} 으로 바꿨어요.` : '이미 기본 이름이에요.')));
   const resetPassword = () => act('비밀번호 초기화', `${p.nickname} 님의 비밀번호를 test1234 로 초기화할까요? 유저에게 메일이 가고, 다시 로그인한 뒤 마이페이지에서 비밀번호를 바꿔야 해요.`,
-    (reason) => call('POST', `/admin/players/${id}/password-reset`, { reason }).then(() => '비밀번호를 test1234 로 초기화했어요.'));
+    (reason, key) => callOnce('POST', `/admin/players/${id}/password-reset`, { reason }, key).then(() => '비밀번호를 test1234 로 초기화했어요.'));
   const toggleBeta = () => act(p.betaTester ? '베타 테스터 끄기' : '베타 테스터 켜기',
     p.betaTester ? `${p.nickname} 님을 베타 테스터에서 뺄까요? 이미 받은 보상은 그대로예요.` : `${p.nickname} 님을 베타 테스터로 할까요? QA 신고가 받아들여지면 보상을 받아요.`,
     (reason) => call('PUT', `/admin/players/${id}/beta-tester`, { betaTester: !p.betaTester, reason }).then((r) => (r.betaTester ? '베타 테스터로 했어요.' : '베타 테스터에서 뺐어요.')));
@@ -438,6 +476,8 @@ function PlayerDetail({ id, api }) {
       </dl>
 
       <MainStoryManagement key={p.id} player={p} api={api} onDone={load} />
+      {p.mainStory && <StoryOps key={`ops-${p.id}`} player={p} api={api} onDone={load} />}
+      <StoryReviewMode key={`review-${p.id}`} player={p} api={api} />
 
       <form className="nickname-form" onSubmit={renameNickname}>
         <h3>닉네임 변경</h3>
@@ -512,7 +552,7 @@ const STORY_CHAPTERS = [
   [2, '첫 생업'],
   [3, '첫 자동차'],
   [4, '첫 집'],
-  [5, '2D 디자인'],
+  [5, '이웃의 부탁'],
   [6, '단서 결합'],
 ];
 
@@ -532,9 +572,10 @@ function MainStoryManagement({ player, api, onDone }) {
     const target = chapterToggleTarget(cleared, chapter);
     const what = on ? `1~${chapter}차를 깬 상태(ON)로 켤까요?\n${target === 7 ? '메인 스토리 전체 완료' : `${target}차 처음`}으로 이동해요.`
       : `${chapter}~6차를 안 깬 상태(OFF)로 끌까요?\n${chapter}차 처음으로 돌아가고, ${chapter}차부터의 완료 기록은 지워져요.`;
+    const key = newKey(); // 이 확인 창 한 번 = Idempotency-Key 하나 (9번 2-c)
     if (!window.confirm(`${player.nickname} 님: ${what}\n건너뛴 차수 보상은 주지 않고, 이미 받은 보상과 자산은 유지됩니다.`)) return;
     setBusy(true); setMsg('');
-    api.restartMainStory(player.id, target, reasonText)
+    api.restartMainStory(player.id, target, reasonText, key)
       .then(() => {
         setReason('');
         setMsg(on ? `1~${chapter}차를 켰습니다.` : `${chapter}~6차를 껐습니다.`);
@@ -601,6 +642,7 @@ function CoinForm({ playerId, playerName, balance, onDone }) {
   const [mail, setMail] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [onceKey, nextKey] = useOnceKey();
   const parsed = coinAdjustment({ mode, amount, reason, mail, publicReason });
   const n = bellValue(parsed.body?.amount);
   const current = bellValue(balance);
@@ -610,9 +652,9 @@ function CoinForm({ playerId, playerName, balance, onDone }) {
     if (!valid || busy) return;
     if (!window.confirm(`${playerName} 님에게 ${bell(n < 0n ? -n : n)} ${n > 0n ? '지급' : '회수'}할까요?\n잔액 ${bell(current)} → ${bell(current + n)}`)) return;
     setBusy(true); setMsg('');
-    call('POST', `/admin/players/${playerId}/coin-adjustments`, parsed.body, newKey())
-      .then((r) => { setMsg(`완료: 잔액 ${bell(r.balanceAfter)}`); setAmount(''); setReason(''); setPublicReason(''); onDone(); })
-      .catch((err) => setMsg(why(err)))
+    callOnce('POST', `/admin/players/${playerId}/coin-adjustments`, parsed.body, onceKey)
+      .then((r) => { setMsg(`완료: 잔액 ${bell(r.balanceAfter)}`); setAmount(''); setReason(''); setPublicReason(''); nextKey(); onDone(); })
+      .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(why(err)); })
       .finally(() => setBusy(false));
   };
   return (
@@ -658,6 +700,7 @@ function MailForm({ playerId, balance, onDone }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [onceKey, nextKey] = useOnceKey();
   const coinValid = coin === '' || /^[0-9]+$/.test(coin);
   const n = coinValid && coin !== '' ? bellValue(coin) : 0n;
   const next = bellValue(balance) + n;
@@ -667,9 +710,9 @@ function MailForm({ playerId, balance, onDone }) {
     if (!valid || busy) return;
     if (!window.confirm(`우편을 보낼까요?${n > 0n ? ` 🎁 +${bell(n)} (잔액 ${bell(balance)} → ${bell(next)})` : ''}`)) return;
     setBusy(true); setMsg('');
-    call('POST', `/admin/players/${playerId}/mail`, { title, body, coin: n > 0n ? n.toString() : null, reason }, newKey())
-      .then(() => { setMsg('보냈어요'); setTitle(''); setBody(''); setCoin(''); setReason(''); onDone(); })
-      .catch((err) => setMsg(why(err)))
+    callOnce('POST', `/admin/players/${playerId}/mail`, { title, body, coin: n > 0n ? n.toString() : null, reason }, onceKey)
+      .then(() => { setMsg('보냈어요'); setTitle(''); setBody(''); setCoin(''); setReason(''); nextKey(); onDone(); })
+      .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(why(err)); })
       .finally(() => setBusy(false));
   };
   return (
@@ -700,6 +743,7 @@ function Sanctions({ playerId }) {
   const [reason, setReason] = useState('');
   const [publicReason, setPublicReason] = useState('');
   const [msg, setMsg] = useState('');
+  const [onceKey, nextKey] = useOnceKey();
   const load = useCallback(() => {
     call('GET', `/admin/players/${playerId}/sanctions`).then((r) => setList(r.sanctions)).catch((e) => setMsg(why(e)));
   }, [playerId]);
@@ -709,14 +753,14 @@ function Sanctions({ playerId }) {
     if (!reason.trim()) return;
     const span = type === 'WARNING' ? '' : ` (${DURATIONS.find(([v]) => v === minutes)?.[1]})`;
     if (!window.confirm(`${SANCTION_LABEL[type]}${span} 할까요?${type === 'GAME_BAN' ? ' 바로 접속이 끊겨요.' : ''}`)) return;
-    call('POST', `/admin/players/${playerId}/sanctions`, { type, durationMinutes: type === 'WARNING' || !minutes ? null : Number(minutes), reason, publicReason: publicReason || null })
-      .then(() => { setMsg('적용했어요'); setReason(''); setPublicReason(''); load(); })
-      .catch((err) => setMsg(why(err)));
+    callOnce('POST', `/admin/players/${playerId}/sanctions`, { type, durationMinutes: type === 'WARNING' || !minutes ? null : Number(minutes), reason, publicReason: publicReason || null }, onceKey)
+      .then(() => { setMsg('적용했어요'); setReason(''); setPublicReason(''); nextKey(); load(); })
+      .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(err?.code === 'SANCTION_ALREADY_ACTIVE' ? '같은 종류의 제재가 이미 걸려 있어요 (더 길게 걸 때만 새로 발급).' : why(err)); });
   };
   const revoke = (s) => {
     const why_ = window.prompt('해제 사유', '');
     if (!why_) return;
-    call('POST', `/admin/sanctions/${s.id}/revoke`, { reason: why_ }).then(load).catch((err) => setMsg(why(err)));
+    call('POST', `/admin/sanctions/${s.id}/revoke`, { reason: why_ }).then((r) => { setMsg(doneText(r, '해제했어요')); load(); }).catch((err) => setMsg(why(err)));
   };
   return (
     <form className="card inner" onSubmit={submit}>
@@ -781,14 +825,20 @@ function Notices() {
             <tr key={a.id}>
               <td>{a.kind}</td><td>{a.title}<br /><small>{a.body}</small></td><td>{when(a.startsAt)} ~ {when(a.endsAt)}</td>
               <td>{a.cancelledAt ? '내림' : '게시'}</td>
-              <td>{!a.cancelledAt && a.kind === 'BANNER' && <button type="button" className="ghost" onClick={() => act(call('POST', `/admin/announcements/${a.id}/cancel`))}>내리기</button>}</td>
+              <td>{!a.cancelledAt && a.kind === 'BANNER' && <button type="button" className="ghost" onClick={() => { const reason = askReason(`'${a.title}' 배너 내리기`); if (reason) act(call('POST', `/admin/announcements/${a.id}/cancel`, { reason })); }}>내리기</button>}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <h3>점검 기록</h3>
       <table>
-        <tbody>{maint.map((m) => <tr key={m.id}><td>{when(m.startsAt)} ~ {when(m.endsAt)}</td><td>{m.message}</td><td>{m.endedAt ? `끝 ${when(m.endedAt)}` : m.active ? '🔴 진행 중' : '예약'}</td></tr>)}</tbody>
+        <thead><tr><th>기간 (예상)</th><th>안내</th><th>자동 종료</th><th>상태</th><th>끝난 시각</th></tr></thead>
+        <tbody>{maint.map((m) => (
+          <tr key={m.id}>
+            <td>{when(m.startsAt)} ~ {when(m.endsAt)}</td><td>{m.message}</td><td>{m.autoEnd ? '예' : '손으로만'}</td>
+            <td>{!m.endedAt && m.active ? '🔴 ' : ''}{maintenanceEndText(m)}</td><td>{m.endedAt ? when(m.endedAt) : ''}</td>
+          </tr>
+        ))}</tbody>
       </table>
     </section>
   );
@@ -800,12 +850,13 @@ function AnnounceForm({ onDone }) {
   const [body, setBody] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [msg, setMsg] = useState('');
+  const [onceKey, nextKey] = useOnceKey();
   const submit = (e) => {
     e.preventDefault();
     if (!title.trim() || !window.confirm(`${kind === 'TOAST' ? '지금 접속한 모두에게' : '배너로'} 보낼까요?`)) return;
-    call('POST', '/admin/announcements', { kind, title, body, endsAt: endsAt ? new Date(endsAt).toISOString() : null })
-      .then(() => { setMsg('보냈어요'); setTitle(''); setBody(''); onDone(); })
-      .catch((err) => setMsg(why(err)));
+    callOnce('POST', '/admin/announcements', { kind, title, body, endsAt: endsAt ? new Date(endsAt).toISOString() : null }, onceKey)
+      .then(() => { setMsg('보냈어요'); setTitle(''); setBody(''); nextKey(); onDone(); })
+      .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(why(err)); });
   };
   return (
     <form className="card" onSubmit={submit}>
@@ -825,15 +876,24 @@ function AnnounceForm({ onDone }) {
 function MaintenanceForm({ open, onDone, act }) {
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
+  const [autoEnd, setAutoEnd] = useState(true);
+  const [extendTo, setExtendTo] = useState('');
   const [message, setMessage] = useState('동글스울 점검 중이에요. 잠시 뒤에 다시 들어와 주세요.');
   const [msg, setMsg] = useState('');
   if (open) {
     return (
       <div className="card warn">
         <h3>🛠️ {open.active ? '점검 진행 중' : '점검 예약됨'}</h3>
-        <p>{when(open.startsAt)} ~ {when(open.endsAt)} (예상)</p>
+        <p>{when(open.startsAt)} ~ {when(open.endsAt)} (예상){open.autoEnd ? ' — 예상 종료에 자동으로 끝나요' : ' — 손으로 끝내야 해요'}</p>
         <p>{open.message}</p>
-        <button type="button" onClick={() => window.confirm('점검을 끝내고 유저를 다시 들여보낼까요?') && act(call('POST', `/admin/maintenance/${open.id}/end`))}>
+        <div className="row">
+          <input type="datetime-local" value={extendTo} onChange={(e) => setExtendTo(e.target.value)} aria-label="새 예상 종료" />
+          <button type="button" className="ghost" disabled={!extendTo} onClick={() => {
+            const reason = askReason('점검 연장 (24시간 이내)');
+            if (reason) act(call('POST', `/admin/maintenance/${open.id}/extend`, { endsAt: new Date(extendTo).toISOString(), reason }).then(() => setExtendTo('')));
+          }}>연장</button>
+        </div>
+        <button type="button" onClick={() => { const reason = askReason(open.active ? '점검 끝 (유저를 다시 들여보내요)' : '점검 예약 취소'); if (reason) act(call('POST', `/admin/maintenance/${open.id}/end`, { reason })); }}>
           {open.active ? '점검 끝' : '예약 취소'}
         </button>
       </div>
@@ -842,7 +902,7 @@ function MaintenanceForm({ open, onDone, act }) {
   const submit = (e) => {
     e.preventDefault();
     if (!endsAt || !window.confirm(startsAt ? '점검을 예약할까요?' : '지금 바로 점검을 시작할까요? 관리자 빼고 모두 내보내져요.')) return;
-    call('POST', '/admin/maintenance', { startsAt: startsAt ? new Date(startsAt).toISOString() : null, endsAt: new Date(endsAt).toISOString(), message })
+    call('POST', '/admin/maintenance', { startsAt: startsAt ? new Date(startsAt).toISOString() : null, endsAt: new Date(endsAt).toISOString(), message, autoEnd })
       .then(() => { setMsg(''); onDone(); })
       .catch((err) => setMsg(why(err)));
   };
@@ -852,7 +912,8 @@ function MaintenanceForm({ open, onDone, act }) {
       <label>시작 (비우면 지금)<input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} /></label>
       <label>예상 종료 (필수)<input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} /></label>
       <input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={200} />
-      <p className="muted">시작 30 · 10 · 1분 전에 자동으로 알려요. 예상 종료가 지나도 &quot;점검 끝&quot; 을 눌러야 풀려요.</p>
+      <label className="row"><input type="checkbox" checked={autoEnd} onChange={(e) => setAutoEnd(e.target.checked)} /> 예상 종료에 자동으로 끝내기 (끄면 &quot;점검 끝&quot; 을 눌러야 풀려요 — 배포가 길어질 때)</label>
+      <p className="muted">시작 30 · 10 · 1분 전에 자동으로 알려요. 진행 중에 예상 종료를 늦출 수 있어요 (연장).</p>
       <button type="submit">{startsAt ? '예약' : '지금 시작'}</button>
       {msg && <p className="error">{msg}</p>}
     </form>
@@ -864,11 +925,13 @@ function MaintenanceForm({ open, onDone, act }) {
 const ACTION_LABEL = {
   COIN_ADJUST: '냥 지급 · 회수', MAIL_SEND: '우편', PLAYER_KICK: '섬에서 내보내기', NICKNAME_RESET: '닉네임 초기화', ADMIN_NICKNAME_CHANGE: '닉네임 변경',
   NPC_NICKNAMES_RESET: '주민 별명 초기화', PII_REVEAL: '로그인 아이디 보기', SANCTION_ISSUE: '제재', SANCTION_REVOKE: '제재 해제', REPORT_RESOLVE: '신고 처리', REPORT_DISMISS: '신고 기각',
-  ANNOUNCE: '공지', ANNOUNCE_CANCEL: '공지 내리기', MAINTENANCE_SCHEDULE: '점검 예약', MAINTENANCE_END: '점검 끝',
+  ANNOUNCE: '공지', ANNOUNCE_CANCEL: '공지 내리기', MAINTENANCE_SCHEDULE: '점검 예약', MAINTENANCE_END: '점검 끝', MAINTENANCE_EXTEND: '점검 연장',
+  FEATURE_SWITCH_SET: '기능 스위치 바꾸기', FEATURE_SWITCH_RESET: '기능 스위치 기본값', BATTLE_FORCE_END: '배틀 강제 종료',
   DESIGN_MODERATE: '디자인 심사', DESIGN_TARGET_PROVISION: '디자인 대상 만들기',
   TICKET_UPDATE: 'QA 티켓 바꾸기', BETA_TESTER_SET: '베타 테스터 켜기 · 끄기', QA_TODO_RUN: 'qatodo 다시 만들기', TICKET_REPLY: '문의 공개 답장', TICKET_AUTOFIX: 'QA 자동 작업 맡김', QA_FAIL_TICKET: 'QA 실패 → 티켓',
   RACE_SEASON_CREATE: '레이스 시즌 만들기', RACE_SEASON_ACTIVATE: '레이스 시즌 켜기', RACE_SEASON_END: '레이스 시즌 끝',
   CAMPAIGN_CREATE: '보상 캠페인 만들기', CAMPAIGN_RUN: '보상 캠페인 실행', CAMPAIGN_DONE: '보상 캠페인 끝', CAMPAIGN_CANCEL: '보상 캠페인 취소',
+  MAIN_STORY_MOVE: '메인 스토리 단계 이동', MAIN_STORY_REVIEW_MODE: '스토리 검토 모드 켜기 · 끄기', MAIN_STORY_REVIEW_STEP: '스토리 검토 이전 · 다음',
   SQL_CONSOLE: '읽기 전용 SQL', METRICS_REBUILD: '하루 숫자 다시 계산', DRAWN_VEHICLE_HIDE: '그린 차 숨기기', DRAWN_VEHICLE_UNHIDE: '그린 차 되돌리기',
 };
 const actionLabel = (a) => ACTION_LABEL[a] || a;
@@ -912,13 +975,14 @@ function Audit() {
       {error && <p className="error">{error}</p>}
       {!rows ? <p className="muted">불러오는 중…</p> : rows.length === 0 ? <p className="muted">기록이 없어요.</p> : (
         <table>
-          <thead><tr><th>시각</th><th>관리자</th><th>한 일</th><th>대상</th><th>사유</th><th>내용</th></tr></thead>
+          <thead><tr><th>시각</th><th>관리자</th><th>한 일</th><th>대상</th><th>사유</th><th>내용</th><th>요청 ID</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>{when(r.createdAt)}</td><td>{r.adminNickname}</td><td>{actionLabel(r.action)}</td>
                 <td>{r.targetNickname || <small>{r.targetType} {r.targetId}</small>}</td>
                 <td>{r.reason}</td><td><small>{JSON.stringify(r.payload)}</small></td>
+                <td>{r.requestId ? <code title={r.requestId}>{String(r.requestId).slice(0, 8)}</code> : <small className="muted">-</small>}</td>
               </tr>
             ))}
           </tbody>
@@ -928,19 +992,44 @@ function Audit() {
   );
 }
 
-function Ops() {
+function Ops({ onOpenTab }) {
   const [ops, setOps] = useState(null);
   const [funnel, setFunnel] = useState(null);
+  const [nodes, setNodes] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
     call('GET', '/admin/ops/status').then(setOps).catch((e) => setError(why(e)));
     call('GET', '/admin/analytics/funnel').then(setFunnel).catch((e) => setError(why(e)));
+    call('GET', '/admin/ops/nodes').then((r) => setNodes(r.nodes)).catch(() => setNodes([]));
   }, []);
   return (
     <section>
+      <OpsOverview onOpenTab={onOpenTab} battleTabReady={TABS.some(([id]) => id === 'battle')} />
       {error && <p className="error">{error}</p>}
+      <FeatureSwitches />
+      <h3>서버 노드 · 방 소유</h3>
+      {!nodes ? <p>불러오는 중…</p> : (
+        <table>
+          <thead><tr><th>노드</th><th>상태</th><th>역할</th><th>색</th><th>drain</th><th>방</th><th>게임별 방 (소유)</th><th>서버 한도 (사용/한도)</th></tr></thead>
+          <tbody>
+            {nodes.map((n) => (
+              <tr key={n.url}>
+                <td>{n.url}</td>
+                <td>{n.ok ? '정상' : `응답 없음${n.error ? ` (${n.error})` : ''}`}</td>
+                <td>{n.roles ?? '-'}</td>
+                <td>{n.color ?? '-'}</td>
+                <td>{n.draining ? '중' : '-'}</td>
+                <td>{n.rooms ?? '-'}</td>
+                <td>{Object.entries(n.games || {}).map(([g, c]) => `${g} ${c}${n.owned?.[g] ? ` [${n.owned[g].map((id) => String(id).slice(0, 8)).join(', ')}]` : ''}`).join(' · ') || '-'}</td>
+                <td>{capacityLines(n.capacity).map((l) => <div key={l.server} className={l.full ? 'error' : undefined}>{l.text}</div>)}{!n.capacity || !Object.keys(n.capacity).length ? '-' : null}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       <h3>AI Worker · 생성 대기열</h3>
       <pre>{ops ? JSON.stringify(ops, null, 2) : '불러오는 중…'}</pre>
+      <GenerationMetrics />
       <h3>차량 생성 퍼널 (최근 7일)</h3>
       <pre>{funnel ? JSON.stringify(funnel.funnel, null, 2) : '불러오는 중…'}</pre>
     </section>
@@ -1117,6 +1206,76 @@ function Npc() {
           </tbody>
         </table>
       )}
+
+      <NpcVoiceLab />
     </section>
+  );
+}
+
+// 6인방 목소리 시험 (4번 작업 2단계): 프로필은 GET /npcs/voices, 서버 목소리는 POST /admin/npc/voice-preview (wav)
+const VOICE_SPEAKER = new NpcSpeaker();
+function NpcVoiceLab() {
+  const [profiles, setProfiles] = useState(null);
+  const [text, setText] = useState('');
+  const [clock, setClock] = useState('12:00');
+  const [voices, setVoices] = useState([]);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    call('GET', '/npcs/voices').then((x) => setProfiles(x.voices)).catch((e) => setMsg(why(e)));
+    const synth = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
+    if (!synth) return undefined;
+    const update = () => setVoices(synth.getVoices());
+    update();
+    synth.addEventListener?.('voiceschanged', update);
+    return () => synth.removeEventListener?.('voiceschanged', update);
+  }, []);
+  const minute = minuteOf(clock || '12:00');
+  const browser = (code) => {
+    VOICE_SPEAKER.stop();
+    VOICE_SPEAKER.browserSay(text.trim() || profiles[code].sample, profileAt(profiles[code], minute, voices));
+  };
+  const server = (code) => {
+    setMsg('');
+    call('POST', '/admin/npc/voice-preview', { code, text: text.trim() || null }, undefined, 20000, { responseType: 'blob' })
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.onended = audio.onerror = () => URL.revokeObjectURL(url);
+        return audio.play();
+      })
+      .catch((e) => setMsg(e?.status === 503 ? '서버 목소리(TTS)가 꺼져 있어요 — 브라우저로 듣기만 돼요.' : why(e)));
+  };
+  return (
+    <>
+      <h3>6인방 목소리 시험</h3>
+      <p className="muted">값은 backend/src/main/resources/npc/voices.json — 듣고 거기서 고쳐요. 섬 시각을 바꾸면 서현 · 서아 브라우저 목소리가 바뀌어요.</p>
+      {msg && <p className="error">{msg}</p>}
+      <div className="row">
+        <input value={text} maxLength={80} placeholder="읽을 문장 (비우면 주민 기본 문장)" onChange={(e) => setText(e.target.value)} style={{ minWidth: 320 }} />
+        <label>섬 시각 <input type="time" value={clock} onChange={(e) => setClock(e.target.value)} /></label>
+      </div>
+      {!profiles ? <p className="muted">불러오는 중…</p> : (
+        <table>
+          <thead><tr><th>주민</th><th>서버 speed / pitch</th><th>브라우저 목소리 (지금 고른 것)</th><th>pitch / rate</th><th>듣기</th></tr></thead>
+          <tbody>
+            {Object.entries(profiles).map(([code, p]) => {
+              const now = profileAt(p, minute, voices);
+              return (
+                <tr key={code}>
+                  <td><code>{code}</code></td>
+                  <td>{p.server.speed} / {p.server.pitch}</td>
+                  <td>{now.voice ? now.voice.name : <span className="muted">못 찾음 → 첫 한국어 목소리 (원하는 것: {p.browser.prefer.join(' · ')})</span>}</td>
+                  <td>{now.pitch} / {now.rate}</td>
+                  <td className="row">
+                    <button type="button" className="ghost" onClick={() => browser(code)}>브라우저로 듣기</button>
+                    <button type="button" className="ghost" onClick={() => server(code)}>서버로 듣기</button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </>
   );
 }

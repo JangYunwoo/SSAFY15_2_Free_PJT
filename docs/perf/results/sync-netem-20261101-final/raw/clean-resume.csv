@@ -1,0 +1,4 @@
+"cut_ms","expect","same_id","server_riding","client_riding","ok"
+5000,"same-seat","true","true","true","true"
+15000,"same-seat","true","true","true","true"
+25000,"cleaned","true","false","false","true"

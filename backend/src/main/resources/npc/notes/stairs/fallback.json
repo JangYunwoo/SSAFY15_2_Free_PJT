@@ -1,9 +1,9 @@
 [
   {"id": "stairs.fallback.1", "topic": "fallback", "replies": [
-    {"text": "앗, 기록 보느라 못 들었어요. 다시 말해 줄래요?", "emotion": "neutral"},
-    {"text": "그건 처음 듣는 얘기네요. 다르게 한 번만 말해 줘요.", "emotion": "neutral"},
-    {"text": "계단 손님 소리에 놓쳤어요. 한 번만 더요!", "emotion": "neutral", "when": {"slot": ["work"]}},
-    {"text": "숨이 차서 못 들었어요. 뭐라고요?", "emotion": "neutral", "when": {"slot": ["train", "run"]}},
-    {"text": "음, 잠결이라 못 들었어요. 뭐라고 했어요?", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+    {"text": "앗, 그건 기록에도 없는 얘기예요. 계단 얘기라면 자신 있어요.", "emotion": "neutral"},
+    {"text": "그건 처음 듣는 얘기네요. 쉽게 풀어서 한 번만 말해 줘요.", "emotion": "neutral"},
+    {"text": "계단 손님 맞으면서 생각해 봤는데 모르겠어요. 계단 기록 얘기라면 해 줄게요!", "emotion": "neutral", "when": {"slot": ["work"]}},
+    {"text": "헉헉, 그건 잘 모르겠어요. 달리기 얘기라면 얼마든지요.", "emotion": "neutral", "when": {"slot": ["train", "run"]}},
+    {"text": "음, 졸려서 생각이 안 나요. 내일 다시 얘기해요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
   ]}
 ]

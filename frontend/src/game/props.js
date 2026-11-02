@@ -12,6 +12,7 @@ import { clearOfResidences } from '../data/residences.js';
 import { clearOfLots } from '../data/propertyLots.js';
 import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { DECK } from './railPlan.js';
+import { bareHanPark } from './hanParks.js';
 import { seatAway, seatYaw, STAND_STEP } from './seatStand.js';
 
 const CELL = 24;          // 인스턴싱 구역 크기
@@ -102,7 +103,7 @@ export function buildProps(world) {
     const k = m.i(tx, tz), t = m.tile[k], zone = m.zone[k];
     // 카지노 섬에는 서울 본토용 벤치·화분을 무작위로 놓지 않는다.
     if (m.gu[k] < 0) continue;
-    if (zone === ZN.FOREST) continue;
+    if (zone === ZN.FOREST || bareHanPark(m, k)) continue; // 빈 한강공원(뚝섬)엔 벤치·덤불·화분 없음
     const cx = tx + 0.5 - HX, cz = tz + 0.5 - HZ;
     if (t === T.GRASS && zone !== ZN.LANDMARK) {
       let dir = null;
@@ -114,6 +115,7 @@ export function buildProps(world) {
         let bench = !benchTaken.has(ck) && r() < 0.5 && roadside(cx + dir[0] * 0.15, cz + dir[1] * 0.15, dir, 0.5, k);
         const ends = (p) => [-0.62, 0.62].map((sx) => [p[0] + sx * Math.cos(ry), p[1] - sx * Math.sin(ry)]);
         if (bench && !ends(bench).every(([ex, ez]) => { const [etx, etz] = m.t(ex, ez); return m.inb(etx, etz) && free(ex, ez, 0.35, m.i(etx, etz)); })) bench = null; // 긴 벤치 양 끝도 길가 자리 안
+        if (bench && zone !== ZN.PARK) { benchTaken.add(ck); continue; } // 공원 밖 길가 벤치는 두지 않음 (2026-11-01 · 주민이 나중에 직접 배치 · 자리 · 무작위 순서는 그대로)
         if (bench) {
           benchTaken.add(ck); put('bench', bench[0], bench[1], ry, 1, 0.4);
           for (const [ex, ez] of ends(bench)) world.addCollider({ type: 'c', x: ex, z: ez, r: 0.35, decor: true }); // 긴 벤치 양 끝 (덤불·화분이 겹치지 않게)

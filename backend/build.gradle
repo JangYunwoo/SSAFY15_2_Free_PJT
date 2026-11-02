@@ -60,7 +60,7 @@ dependencies {
 }
 
 tasks.named('test') {
-    useJUnitPlatform { excludeTags 'postgres' }
+    useJUnitPlatform { excludeTags 'postgres', 'migration-upgrade' }
     // Spring integration classes retain application contexts and HTTP clients.
     // Bound each worker lifetime so the full suite stays below its heap ceiling.
     forkEvery = 75
@@ -79,5 +79,20 @@ tasks.register('postgresTest', Test) {
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform { includeTags 'postgres' }
+    shouldRunAfter test
+}
+
+// 10번 D-3: main 의 스키마 + 대표 행 위에 브랜치 마이그레이션을 적용하는 업그레이드 DB 검사 (MigrationUpgradeTest).
+// scripts/migration-upgrade-check.sh 가 main 사본 · 적용 대상 폴더를 만들어 환경 변수로 넘긴다.
+tasks.register('migrationUpgradeTest', Test) {
+    description = '업그레이드 DB 검사: main 스키마 + 시드 행 → 브랜치 마이그레이션 → 빈 DB 와 스키마 비교 → 앱 기동'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'migration-upgrade' }
+    systemProperty 'migration.upgrade.base', System.getenv('MIGRATION_UPGRADE_BASE') ?: ''
+    systemProperty 'migration.upgrade.target', System.getenv('MIGRATION_UPGRADE_TARGET') ?: ''
+    // 폴더 내용이 바뀌어도 Gradle 이 이전 결과를 재사용하지 않게 한다.
+    outputs.upToDateWhen { false }
     shouldRunAfter test
 }

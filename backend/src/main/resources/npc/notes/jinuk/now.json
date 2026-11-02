@@ -1,0 +1,80 @@
+[
+  {"id": "jinuk.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "잠깐 숨 고르는 중이었어요. 말씀하세요.", "emotion": "neutral"},
+    {"text": "다음 할 일 정리하고 있었어요.", "emotion": "neutral"},
+    {"text": "으음, 자고 있었어요. 다섯 시에 일어나야 해요.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "강남역 사거리 둘레를 달리는 중이에요. 새벽 루틴이라 오늘도 오 킬로미터 채웁니다.", "emotion": "happy", "when": {"slot": ["workout"]}},
+    {"text": "단백질 셰이크 마시면서 출근하는 중이에요. 출근 루틴은 늘 똑같아요.", "emotion": "happy", "when": {"slot": ["commute"]}},
+    {"text": "사무실에서 오전 코드 짜는 중이에요. 열두 시까지 집중합니다.", "emotion": "happy", "when": {"slot": ["dev"]}},
+    {"text": "샐러드 먹고 코엑스까지 빠르게 걷는 중이에요. 점심 루틴입니다.", "emotion": "happy", "when": {"slot": ["lunch"]}},
+    {"text": "오후엔 동료 코드 봐 주고 후배 질문 받는 중이에요.", "emotion": "neutral", "when": {"slot": ["dev_pm"]}},
+    {"text": "퇴근하고 헬스장 가는 길이에요. 오늘은 하체 날입니다.", "emotion": "happy", "when": {"slot": ["gym"]}},
+    {"text": "집에서 개인 앱 만드는 중이에요. 하루 중 이 시간이 제일 좋아요.", "emotion": "happy", "when": {"slot": ["night"]}},
+    {"text": "밥은 먹었는데 입맛이 없네요. 오늘은 그냥 천천히 걷는 중이에요.", "emotion": "sad", "when": {"slot": ["lunch"], "mood": ["down"]}},
+    {"text": "코드가 자꾸 꼬여요. 오늘은 잘 안 풀리는 날이네요.", "emotion": "sad", "when": {"slot": ["dev", "dev_pm"], "mood": ["down"]}},
+    {"text": "운동은 하는데 몸이 무겁네요. 그래도 나오긴 했어요.", "emotion": "sad", "when": {"slot": ["workout", "gym"], "mood": ["down"]}},
+    {"text": "책을 펴 놓긴 했는데 눈에 잘 안 들어와요.", "emotion": "sad", "when": {"slot": ["night"], "mood": ["down"]}}
+  ]},
+  {"id": "jinuk.busy.1", "topic": "busy", "replies": [
+    {"text": "바빠도 얘기할 시간은 만들어요. 말씀하세요.", "emotion": "happy"},
+    {"text": "조금요. 일곱 시까지 일이라 짧게만 얘기할 수 있어요.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "지금은 쉬는 시간이에요. 천천히 말해요.", "emotion": "happy", "when": {"doing": ["rest"]}},
+    {"text": "운동 중이라 숨이 좀 차요. 짧게 얘기해요.", "emotion": "neutral", "when": {"doing": ["walk"]}}
+  ]},
+  {"id": "jinuk.where_going.1", "topic": "where_going", "replies": [
+    {"text": "다음 일정이요. 하루 루틴을 칸으로 나눠 놔서 늘 갈 데가 정해져 있어요.", "emotion": "happy"},
+    {"text": "사무실이요. 여덟 시부터 일 시작이에요.", "emotion": "neutral", "when": {"time": ["dawn", "morning"]}},
+    {"text": "점심 먹으러요. 닭가슴살 샐러드에 코엑스 한 바퀴입니다.", "emotion": "happy", "when": {"time": ["noon"]}},
+    {"text": "헬스장이요. 퇴근하면 바로 갑니다.", "emotion": "happy", "when": {"time": ["evening"]}},
+    {"text": "집이요. 개인 작업하고 책 좀 읽다 잘 거예요.", "emotion": "neutral", "when": {"time": ["night"]}}
+  ]},
+  {"id": "jinuk.today.1", "topic": "today", "replies": [
+    {"text": "새벽에 달리고, 하루 종일 코드 짜고, 이제 운동 갈 차례예요.", "emotion": "happy"},
+    {"text": "오늘 할 일 세 개 중에 두 개 끝냈어요. 하나 남았습니다.", "emotion": "neutral"},
+    {"text": "아까 같이 놀았는데 제가 이겼어요. 기록이 잘 나와서 기분 좋습니다.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 같이 놀았는데 졌어요. 다음엔 연습해서 갑니다.", "emotion": "happy", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "jinuk.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "다섯 시 기상, 달리기, 여덟 시 출근이요. 내일도 같은 루틴입니다.", "emotion": "happy"},
+    {"text": "퇴근하면 도현이랑 헬스장 기록 겨루기로 했어요. 질 생각 없습니다.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.meal.1", "topic": "meal", "replies": [
+    {"text": "닭가슴살 샐러드 먹었어요. 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "아직이요. 대신 셰이크는 마셨어요.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "얼른 먹어요. 강남역 뒤에 든든한 국밥집 있어요.", "emotion": "surprised"},
+    {"text": "배고프면 집중이 안 돼요. 코엑스 쪽 가면 먹을 데 많습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 자는 게 제일 남는 거예요. 오늘은 일찍 자요.", "emotion": "neutral"},
+    {"text": "저도 열두 시 넘기면 다음 날 루틴이 무너져요. 푹 자요.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "그래 보여요? 새벽에 좀 세게 달렸나 봐요.", "emotion": "neutral"},
+    {"text": "괜찮아요. 쉬는 것도 루틴에 넣어 놨어요.", "emotion": "happy"},
+    {"text": "솔직히 조금요. 오늘은 말 천천히 할게요.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "jinuk.bored.1", "topic": "bored", "replies": [
+    {"text": "그럼 코엑스 한 바퀴 걸어 봐요. 걷다 보면 할 게 떠올라요.", "emotion": "happy"},
+    {"text": "좋은데요? 심심할 때가 새 거 하나 시작하기 딱 좋아요.", "emotion": "happy"},
+    {"text": "하루 십 분짜리 하나만 골라 봐요. 매일 하면 그게 루틴이 됩니다.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.weather.1", "topic": "weather", "replies": [
+    {"text": "날씨 좋으면 달리기 기록이 잘 나와요.", "emotion": "happy"},
+    {"text": "이런 날은 점심에 코엑스까지 걷기 좋습니다.", "emotion": "happy"},
+    {"text": "흐린 날도 괜찮아요. 저는 날씨 상관없이 나가요.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 실내 헬스장에서 뛰어요. 루틴은 비 와도 그대로입니다.", "emotion": "neutral"},
+    {"text": "우산 챙겼어요? 감기 걸리면 일주일이 날아가요.", "emotion": "surprised"}
+  ]},
+  {"id": "jinuk.cold.1", "topic": "cold", "replies": [
+    {"text": "따뜻하게 입어요. 몸 먼저 풀고 나가면 덜 추워요.", "emotion": "neutral"},
+    {"text": "추울 땐 제자리 뛰기 백 번이요. 금방 데워집니다.", "emotion": "happy"}
+  ]},
+  {"id": "jinuk.hot.1", "topic": "hot", "replies": [
+    {"text": "물 자주 마셔요. 저도 물병 늘 들고 다녀요.", "emotion": "neutral"},
+    {"text": "더울 땐 코엑스 안으로 들어가요. 거기 시원합니다.", "emotion": "happy"}
+  ]}
+]

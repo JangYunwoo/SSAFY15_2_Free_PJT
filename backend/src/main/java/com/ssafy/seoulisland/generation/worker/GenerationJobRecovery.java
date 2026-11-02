@@ -37,6 +37,12 @@ import com.ssafy.seoulisland.generation.ops.GenerationObservability.GenerationJo
 @Component
 public class GenerationJobRecovery {
 
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     private static final Logger log = LoggerFactory.getLogger(GenerationJobRecovery.class);
 
     /** 한 회차에 회수할 최대 건수. 장애로 한꺼번에 끊겨도 트랜잭션 하나가 너무 길어지지 않게 한다. */
@@ -69,6 +75,10 @@ public class GenerationJobRecovery {
     @Scheduled(fixedDelayString = "${app.generation.recovery-interval-ms:15000}")
     @Transactional
     public void recoverExpiredLeases() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "generation-recovery", this::recoverExpiredLeasesNow);
+    }
+
+    void recoverExpiredLeasesNow() {
         reclaim();
     }
 

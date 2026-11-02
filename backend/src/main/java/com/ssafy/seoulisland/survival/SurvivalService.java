@@ -14,6 +14,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 서바이벌 방 (S7: 방 · 소켓 · 보내기 · tick 은 공통 RoomHub, 여기는 규칙 · 그림 검사만). */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.ARENA)
 @Service
 public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDisconnector, RoomSocketHandler.Endpoint {
     /** 다시 붙기 30초 = SurvivalMatch 의 재접속 시간과 같게 (예전 그대로) */
@@ -56,7 +57,7 @@ public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDis
     }
     public synchronized Map<String,Object> join(PlayerPrincipal me,UUID id,JsonNode art,JsonNode look){
         UUID existing=membership.get(me.playerId());if(existing!=null&&existing.equals(id)){Map<String,Object> old=this.me(me.playerId());if(old!=null)return old;}
-        requireFree(me.playerId());validateArt(art);SurvivalMatch r=room(id);SurvivalMatch.require(!r.solo,"싱글 방에는 참가할 수 없어요");r.join(me.playerId(),me.nickname(),art,cleanLook(look),System.currentTimeMillis());hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),System.currentTimeMillis(),true));
+        hub.requireOpen();requireFree(me.playerId());validateArt(art);SurvivalMatch r=room(id);SurvivalMatch.require(!r.solo,"싱글 방에는 참가할 수 없어요");r.join(me.playerId(),me.nickname(),art,cleanLook(look),System.currentTimeMillis());hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),System.currentTimeMillis(),true));
     }
     private void requireFree(UUID id){Map<String,Object> current=me(id);if(current!=null&&!"finished".equals(current.get("phase")))throw new ApiProblem(409,"SURVIVAL_ALREADY_JOINED","참여 중인 게임방으로 먼저 돌아가 주세요");membership.remove(id);}
     public synchronized void leave(UUID player){leave(player,membership.get(player));}
@@ -109,6 +110,7 @@ public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDis
         }
         @Override public void tick(SurvivalMatch r,long now){r.tick(now);}
         @Override public void result(SurvivalMatch r){settle(r);}
+        @Override public boolean resultPending(SurvivalMatch r){return results!=null&&!r.settled&&"finished".equals(r.phase)&&System.currentTimeMillis()>=r.resultRetryAt;}
         @Override public Object snapshot(SurvivalMatch r,UUID player,long now){return Map.of("t","state","room",r.view(player,now,false));}
         @Override public String closeReason(SurvivalMatch r,long now){return (r.phase.equals("finished")&&r.settled&&now-r.finishedAt>60_000)||(r.phase.equals("waiting")&&now-r.created>600_000)||r.players.isEmpty()?"게임방이 종료됐어요":null;}
     }

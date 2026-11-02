@@ -9,7 +9,7 @@ import com.ssafy.seoulisland.ops.logging.JobMdcInterceptor;
 
 /** 운영 설정 묶음(app.ops.*)과 로그 문맥(jobId·workerId) 인터셉터를 켠다. */
 @Configuration
-@EnableConfigurationProperties(OpsProperties.class)
+@EnableConfigurationProperties({OpsProperties.class, OpsThresholds.class})
 public class OpsConfig implements WebMvcConfigurer {
 
     @Override

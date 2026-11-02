@@ -39,6 +39,22 @@ test('재접속 welcome 은 서버 기록으로 바꾸고 old 로 표시 (닫힌
   assert.equal(chat.length, 30);
   assert.ok(chat.every((c) => c.old));
   assert.equal(chat[0].text, '기록 0');
+  n.stopClock();
+});
+
+test('welcome 기록이 30줄보다 많아도 최신 30줄만 복원하고 다음 새 말도 같은 한도를 지킨다', () => {
+  const n = net();
+  n.receive({ t: 'welcome', you: 'mMe', now: Date.now(), players: [], chat: Array.from({ length: 45 }, (_, i) => ({ id: 'mB', name: 'B', text: `기록 ${i}`, at: 5000 + i })) });
+  n.stopClock();
+  assert.equal(ui.get().chat.length, 30);
+  assert.equal(ui.get().chat[0].text, '기록 15');
+  assert.equal(ui.get().chat.at(-1).text, '기록 44');
+  assert.ok(ui.get().chat.every((line) => line.old));
+  n.receive({ ...msg(46), at: 9046 }); // 서버 시각 순으로 정렬하므로 기록보다 늦은 시각
+  assert.equal(ui.get().chat.length, 30);
+  assert.equal(ui.get().chat[0].text, '기록 16');
+  assert.equal(ui.get().chat.at(-1).text, '줄 46');
+  assert.equal(ui.get().chat.at(-1).old, false);
 });
 
 test('아래 근처일 때만 새 말을 따라간다', () => {

@@ -5,8 +5,8 @@
   {"id": "rangi.invite_place.1", "kind": "example", "topic": "invite_place", "says": ["남산 가 볼래?"], "replies": [
     {"text": "좋아, 남산은 길이 좀 가팔라. 같이 갈래?", "emotion": "happy"}
   ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
-  {"id": "rangi.invite_place.2", "kind": "example", "topic": "invite_place", "says": ["박물관 구경 가자"], "replies": [
-    {"text": "국립중앙박물관? 좋지, 같이 갈래?", "emotion": "happy"}
+  {"id": "rangi.invite_place.2", "kind": "example", "topic": "invite_place", "says": ["남산 카페 가자"], "replies": [
+    {"text": "남산 카페? 좋지, 숲속 테라스 같이 갈래?", "emotion": "happy"}
   ], "polish": "allow", "ex": {"player": "하준", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
   {"id": "rangi.invite_place.3", "kind": "example", "topic": "invite_place", "says": ["동대문 쪽 가 보고 싶어"], "replies": [
     {"text": "그럼 동대문디자인플라자부터 가 보자. 같이 갈래?", "emotion": "happy"}

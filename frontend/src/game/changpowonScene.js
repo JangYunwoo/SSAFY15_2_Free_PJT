@@ -168,12 +168,12 @@ function petals(F, x, y, z, n, off, sx, sz, tilt, color, a0 = 0) {
 }
 // 붓꽃(창포): [위로 선 꽃잎, 아래로 처진 꽃잎] — 보라 · 파랑 · 노랑
 const IRIS = [['#8a6ae0', '#5a3db6'], ['#6f8ff0', '#3f5fc8'], ['#ffe066', '#f2b81f'], ['#a58ae8', '#6a4bc8']];
-export function flower(F, kind, x, z, r) {
+export function flower(F, kind, x, z, r, colors = ANEMONE) { // colors: anemone 꽃잎 색 [꽃잎, 안쪽 고리] 목록 (뚝섬 꽃밭은 주황 · 빨강)
   const h = 0.3 + r() * 0.16;
   const stem = (hh, ox = 0, oz = 0) => F.box(0.022, hh, 0.022, LEAF_DK, x + ox, hh / 2, z + oz);
   const leaves = (n, len) => { for (let i = 0; i < n; i++) { const a = i * 2.4 + r(); F.geom(PETAL, i % 2 ? LEAF : LEAF_DK, x + Math.cos(a) * len * 0.6, 0.06, z - Math.sin(a) * len * 0.6, a, len, 0.015, len * 0.35, 0, 0.25); } };
   if (kind === 'anemone') {
-    const [pc, ring] = ANEMONE[(r() * ANEMONE.length) | 0], y = h + 0.02, a0 = r();
+    const [pc, ring] = colors[(r() * colors.length) | 0], y = h + 0.02, a0 = r();
     leaves(3, 0.12); stem(h);
     petals(F, x, y, z, 6, 0.115, 0.13, 0.09, 0.32, pc, a0);             // 큰 꽃잎 여섯
     petals(F, x, y + 0.014, z, 6, 0.06, 0.075, 0.05, 0.3, ring, a0 + 0.5); // 안쪽 고리

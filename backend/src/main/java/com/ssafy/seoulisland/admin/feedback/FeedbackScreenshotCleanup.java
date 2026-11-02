@@ -13,6 +13,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class FeedbackScreenshotCleanup {
 
+    /** 예약 작업 관문: main 역할에서만 · advisory lock 으로 한 번만 (1번 작업 3단계). new 로 만든 테스트에서는 null */
+    private com.ssafy.seoulisland.ops.role.MainJobGate mainJobGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void mainJobGate(com.ssafy.seoulisland.ops.role.MainJobGate gate) { this.mainJobGate = gate; }
+
     private static final Logger log = LoggerFactory.getLogger(FeedbackScreenshotCleanup.class);
 
     private final FeedbackService feedback;
@@ -24,6 +30,10 @@ public class FeedbackScreenshotCleanup {
     @Scheduled(fixedDelayString = "${app.feedback.cleanup-interval-ms:3600000}",
             initialDelayString = "${app.feedback.cleanup-interval-ms:3600000}")
     public void run() {
+        com.ssafy.seoulisland.ops.role.MainJobGate.run(mainJobGate, "feedback-screenshot-cleanup", this::runNow);
+    }
+
+    void runNow() {
         try {
             int n = feedback.purgeOrphans(Instant.now());
             if (n > 0) {

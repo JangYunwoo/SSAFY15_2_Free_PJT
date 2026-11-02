@@ -28,6 +28,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
  * POST /api/v1/racing/rooms/{id}/leave
  * </pre>
  */
+@com.ssafy.seoulisland.ops.role.ConditionalOnAppRole(com.ssafy.seoulisland.ops.role.AppRole.RACING)
 @RestController
 @RequestMapping("/api/v1/racing/rooms")
 public class RacingRoomController {

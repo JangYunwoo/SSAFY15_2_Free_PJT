@@ -16,6 +16,8 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
+import com.ssafy.seoulisland.admin.ops.FeatureSwitch;
+import com.ssafy.seoulisland.admin.ops.FeatureSwitches;
 import com.ssafy.seoulisland.ops.RealtimeMeters;
 
 import io.micrometer.core.instrument.Counter;
@@ -97,6 +99,10 @@ public final class RoomHub<R> implements RoomDrain.Part {
     private final long reconnectMs;
     /** 기본: 부른 스레드에서 바로 보냄 (서비스를 직접 만드는 테스트). 스프링에서는 {@link RoomRuntime} 의 보내기 풀 */
     private Executor sender = Runnable::run;
+    /** 결과 저장 실행기. 기본(직접 만든 테스트)은 tick 안에서 바로. 스프링에서는 {@link RoomRuntime} 의 결과 풀 */
+    private Executor results;
+    /** 결과 저장이 실행기에 걸려 있는 방 (같은 판을 두 번 걸지 않게) */
+    private final java.util.Set<R> settling = ConcurrentHashMap.newKeySet();
     private RealtimeMeters.Tick tickMeter = RealtimeMeters.Tick.NOOP;
     private RealtimeMeters.Channel net = RealtimeMeters.Channel.NOOP;
     private Counter errors;
@@ -104,6 +110,11 @@ public final class RoomHub<R> implements RoomDrain.Part {
     private long lastErrorLog;
     /** 배포 drain · 인스턴스 색 (S8). 없으면(직접 만든 테스트) 늘 받고 주소에 색 없음 */
     private RoomDrain drain;
+    /** 서버(arena · racing) 합계 한도. 없으면(직접 만든 테스트) 게임별 방 수 한도만 */
+    private ServerCapacity capacity;
+    /** 운영 기능 스위치 (9번 2-d). 없으면(직접 만든 테스트) 늘 켜짐 */
+    private FeatureSwitches switches;
+    private FeatureSwitch featureSwitch;
 
     public RoomHub(Spec spec, RoomGame<R> game, JsonMapper mapper) {
         this.spec = spec;
@@ -115,6 +126,7 @@ public final class RoomHub<R> implements RoomDrain.Part {
     /** 스프링: 보내기 실행기 + 지표 */
     public void bind(RoomRuntime runtime) {
         this.sender = runtime.sender();
+        this.results = runtime.results();
         RealtimeMeters meters = runtime.meters();
         if (meters != null) {
             this.tickMeter = meters.tick(spec.game(), spec.periodMs(), false);
@@ -126,6 +138,36 @@ public final class RoomHub<R> implements RoomDrain.Part {
         if (d != null) {
             drain(d);
         }
+        ServerCapacity c = runtime.capacity();
+        if (c != null) {
+            capacity(c);
+        }
+        FeatureSwitches f = runtime.switches();
+        if (f != null) {
+            switches(f);
+        }
+    }
+
+    /** 기능 스위치에 참여: 이 게임 스위치(ROOM_*)가 꺼지면 새 방 · 새 참가를 503 FEATURE_DISABLED 로 막는다 */
+    public void switches(FeatureSwitches switches) {
+        this.switches = switches;
+        this.featureSwitch = FeatureSwitch.forGame(spec.game()).orElse(null);
+    }
+
+    /**
+     * 새 참가 입구 (방 만들기는 {@link #requireSlot} 가 같이 본다). 기능 스위치가 꺼졌으면 503 FEATURE_DISABLED.
+     * 메모리 값만 본다 (DB 안 읽음). 이미 들어가 있는 판 · 다시 붙기는 막지 않는다.
+     */
+    public void requireOpen() {
+        if (switches != null && featureSwitch != null) {
+            switches.require(featureSwitch);
+        }
+    }
+
+    /** 서버 합계 한도에 참여: 이 게임 사용량 = 방 수 × 방 1개 무게 (1번 추가할 일 1) */
+    public void capacity(ServerCapacity capacity) {
+        this.capacity = capacity;
+        capacity.register(spec.game(), () -> rooms.size() * capacity.roomCost(spec.game()));
     }
 
     /** drain 에 참여 (S8): 새 방 거절 · 시간이 다 되면 남은 방 닫기 · 소켓 주소에 인스턴스 색 */
@@ -137,6 +179,11 @@ public final class RoomHub<R> implements RoomDrain.Part {
     /** 테스트: 보내기 실행기 바꾸기 */
     void sendWith(Executor executor) {
         this.sender = executor;
+    }
+
+    /** 테스트: 결과 저장 실행기 바꾸기 */
+    void resultsWith(Executor executor) {
+        this.results = executor;
     }
 
     /** 테스트: 시계 바꾸기 (다시 붙기 시간) */
@@ -154,13 +201,21 @@ public final class RoomHub<R> implements RoomDrain.Part {
         return id == null ? null : rooms.get(id);
     }
 
-    /** 방 수 상한. 넘으면 게임이 준 예외 (503 BUSY …). drain 중이면 503 ROOMS_DRAINING (S8) */
+    /**
+     * 방 수 상한. 넘으면 게임이 준 예외 (503 BUSY …). drain 중이면 503 ROOMS_DRAINING (S8).
+     * 기능 스위치(ROOM_*)가 꺼졌으면 503 FEATURE_DISABLED (9번 2-d).
+     * 서버 합계 한도를 넘으면 503 SERVER_ROOMS_FULL "지금 방이 꽉 찼어요" ({@link ServerCapacity}). 돌던 방은 그대로
+     */
     public void requireSlot(Supplier<? extends RuntimeException> busy) {
+        requireOpen();
         if (drain != null) {
             drain.refuseIfDraining();
         }
         if (rooms.size() >= spec.maxRooms()) {
             throw busy.get();
+        }
+        if (capacity != null) {
+            capacity.requireRoom(spec.game());
         }
     }
 
@@ -331,9 +386,34 @@ public final class RoomHub<R> implements RoomDrain.Part {
         }
     }
 
+    /** 끝난 판 결과: 결과 실행기가 있으면 tick 밖에서, 없으면 예전처럼 여기서 */
+    private void settle(R r) {
+        if (results == null) {
+            game.result(r);
+            return;
+        }
+        if (!game.resultPending(r) || !settling.add(r)) {
+            return;
+        }
+        try {
+            results.execute(() -> {
+                try {
+                    game.result(r);
+                } catch (RuntimeException e) {
+                    failed(r, e, clock.getAsLong());
+                } finally {
+                    settling.remove(r);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            settling.remove(r); // 종료 중: 다음 tick 에 다시 (실행기가 닫혔으면 아래에서 바로)
+            game.result(r);
+        }
+    }
+
     private void tickRoom(R r, long now) {
         game.tick(r, now);
-        game.result(r);
+        settle(r);
         if (spec.leftReason() != null) {
             for (Conn<R> c : conns(r)) {
                 boolean member;
@@ -427,6 +507,11 @@ public final class RoomHub<R> implements RoomDrain.Part {
     @Override
     public int activeRooms() {
         return rooms.size();
+    }
+
+    @Override
+    public List<UUID> roomIds() {
+        return List.copyOf(rooms.keySet());
     }
 
     /** 남은 방을 모두 이유와 함께 닫고, 아직 참가 중인 사람마다 보상 (멱등은 rewarder 가) */

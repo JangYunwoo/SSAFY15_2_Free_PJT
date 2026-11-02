@@ -41,7 +41,7 @@ import { DebrisMesh } from '../render/DebrisMesh';
 import { AIDriver } from '../race/AIDriver';
 import { LapTimer } from '../race/LapTimer';
 import { RaceManager, type Racer } from '../race/RaceManager';
-import { createRace, reportLap } from '../lapCheck';
+import { createRace, finishRace, reportLap } from '../lapCheck';
 import { Penalties, WARNINGS } from '../race/Penalties';
 import { RaceControl, VSC_SPEED } from '../race/RaceControl';
 import { SafetyCar } from '../race/SafetyCar';
@@ -104,6 +104,8 @@ const ASSIST_LOOKAHEAD = 0.5;
 const FLIP_RESET_DELAY = 2.5;
 /** Seconds a car may be outside the barriers before it is put back on track. */
 const OUT_OF_BOUNDS_DELAY = 0.5;
+/** 멀티 방장: 내가 들어오고 이만큼(초) 지나도 못 들어온 사람은 서버 결과에서 미완주 (maybeFinishServerRace). */
+const FINISH_GRACE = 60;
 /**
  * Seconds after the player's chequered flag before the podium ceremony: straight away
  * alone (player's request), a few seconds in multiplayer for the others to come in.
@@ -194,6 +196,8 @@ export class Game {
   private lapKey = '';
   /** 혼자 달리는 판의 raceId (서버가 출발 시각을 기록, 내 랩 합 ≤ 지난 서버 시간이면 검증됨). 멀티는 plan.raceId. */
   private soloRaceId: string | null = null;
+  /** 서버에 판 끝을 알렸나 (maybeFinishServerRace) */
+  private serverRaceFinished = false;
   private readonly audio: AudioSystem | null = null;
   private carAudio: CarAudio | null = null;
   /** 3D engine sounds of the opponents. */
@@ -320,8 +324,6 @@ export class Game {
     this.scene.add(this.racingLine.mesh);
     this.lapKey = `best:${car.id}:${layout.id}`;
     this.lapTimer = new LapTimer(this.track.getCenterline().length, this.track.spawnIndex, this.lapKey);
-    // 혼자 판: 출발할 때 서버에서 판(티켓)을 받아 둔다 — 랩을 낼 때 서버 시간으로 검증 (손님 · 실패면 null)
-    if (!net && config.bench <= 0) void createRace(layout.id).then((id) => { this.soloRaceId = id; });
 
     // --- player + opponents ----------------------------------------------
     const diffId = config.bench > 0 ? 'expert' : readDifficulty();
@@ -399,6 +401,10 @@ export class Game {
       }
       this.race = new RaceManager(this.track, racers, Math.max(1, Math.round(config.laps)));
     }
+    // 혼자 판: 출발할 때 서버에서 판(티켓)을 받아 둔다 — 랩을 낼 때 서버 시간으로 검증 (손님 · 실패면 null).
+    // 레이스(상대 있음)면 랩 수를 실어 끝날 때 서버가 완주를 인정한다.
+    if (!net && config.bench <= 0)
+      void createRace(layout.id, { hostPeerId: 'solo', ...(this.race ? { laps: this.race.laps } : {}) }).then((id) => { this.soloRaceId = id; });
     if (qualifying) this.quali = this.qualifying(field, myDriver);
     if (this.race && diff.penalties) {
       this.penalties = new Penalties(this.track);
@@ -1039,7 +1045,29 @@ export class Game {
     }
   }
 
+  /**
+   * 방장 · 혼자: 경기가 끝나면 서버에 판 끝을 알려 서버 인정 결과를 만든다 (lapCheck.ts finishRace).
+   * 멀티는 사람 차가 모두 들어오거나, 내가 들어오고 FINISH_GRACE 초가 지나면 (못 들어온 사람은 미완주).
+   */
+  private maybeFinishServerRace(force = false): void {
+    if (this.serverRaceFinished || !this.race) return;
+    const raceId = this.net ? (this.net.room.isHost ? this.net.plan.raceId : undefined) : this.soloRaceId;
+    if (!raceId) return;
+    const me = this.race.player;
+    if (!force) {
+      if (!me?.finished) return;
+      const humansIn = this.race.racers.every((r) => r.finished || (!r.isPlayer && !r.peerId));
+      if (this.net && !humansIn && this.race.time - me.finishTime < FINISH_GRACE) return;
+    } else if (this.race.state === 'countdown') {
+      return;
+    }
+    this.serverRaceFinished = true;
+    finishRace(raceId);
+  }
+
   dispose(): void {
+    // 방장이 결과 전에 나가도 판은 닫는다 (그때까지 들어온 사람만 완주)
+    this.maybeFinishServerRace(true);
     this.loop.stop();
     this.net?.dispose();
     window.removeEventListener('resize', this.onResize);
@@ -1154,6 +1182,7 @@ export class Game {
       if (!frozen) this.penalties?.update(this.race.racers, dt, (r) => this.pitStops?.driving(r.vehicle) ?? false);
       if (!frozen) this.applyRaceControl(dt);
       if (this.race.state === 'finished' && !this.seasonScored) this.scoreSeason();
+      this.maybeFinishServerRace();
       this.maybeStartPodium();
     }
 
@@ -1201,8 +1230,15 @@ export class Game {
     if (this.lapTimer.event) this.lapEvent = this.lapTimer.event;
     // 내 랩을 서버에 보고: 멀티는 방장 보고와 0.5초 안이면, 방장 · 혼자는 서버 시간 안이면 검증됨
     const raceId = this.net ? this.net.plan.raceId : this.soloRaceId;
-    if (this.lapTimer.event && this.lapTimer.lastValid && raceId && this.lapTimer.last !== null)
-      reportLap(raceId, { source: 'SELF', peerId: this.net ? this.net.localId : 'solo', lapKey: this.lapKey, lap: this.lapTimer.last });
+    // 지워진 랩(트랙 리밋 · 리셋)도 valid:false 로 보낸다: 서버 완주 판정은 랩 수를 세므로 (최고 랩에는 안 씀)
+    if (this.lapTimer.event && raceId && this.lapTimer.last !== null)
+      reportLap(raceId, {
+        source: 'SELF',
+        peerId: this.net ? this.net.localId : 'solo',
+        lapKey: this.lapKey,
+        lap: this.lapTimer.last,
+        ...(this.lapTimer.lastValid ? {} : { valid: false }),
+      });
     if (this.lapTimer.event && this.quali) this.quali.onLap(this.lapTimer.lap - 1, this.lapTimer.last!, this.lapTimer.lastValid);
     this.engineer?.fixedUpdate(dt, frozen ? null : this.lapTimer.event);
 

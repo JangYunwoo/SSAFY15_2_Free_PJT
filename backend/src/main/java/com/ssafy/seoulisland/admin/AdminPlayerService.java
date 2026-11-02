@@ -272,8 +272,18 @@ public class AdminPlayerService {
             throw new ApiProblem(400, "INVALID_TITLE_COLOR", "이름표 색상은 #RRGGBB 형식이어야 해요.");
         if (!effect.equals("NONE") && !effect.equals("SHINE"))
             throw new ApiProblem(400, "INVALID_TITLE_EFFECT", "칭호 효과는 없음 또는 반짝임이어야 해요.");
-        if (reason.isEmpty()) throw new ApiProblem(400, "INVALID_REASON", "사유를 입력해 주세요.");
+        reason = AdminReason.require(reason);
         requirePlayer(playerId);
+        Map<String, Object> previous = db.sql("""
+                SELECT title_text, color, color_target, effect FROM player_custom_titles WHERE player_id = ? FOR UPDATE
+                """).param(playerId).query((rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("title", rs.getString(1));
+                    m.put("color", rs.getString(2));
+                    m.put("colorTarget", rs.getString(3));
+                    m.put("effect", rs.getString(4));
+                    return m;
+                }).optional().orElse(Map.of());
         db.sql("""
                 INSERT INTO player_custom_titles(player_id, title_text, color, color_target, effect, granted_by, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, now())
@@ -283,7 +293,9 @@ public class AdminPlayerService {
                     granted_by=EXCLUDED.granted_by, updated_at=EXCLUDED.updated_at
                 """).params(playerId, title, color.toUpperCase(Locale.ROOT), colorTarget, effect, adminPlayerId).update();
         audit.record(new AdminAuditLog.Entry(adminPlayerId, "PLAYER_TITLE_SET", "PLAYER", playerId.toString(), reason,
-                Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget, "effect", effect), null, ip));
+                Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget, "effect", effect,
+                        "before", previous, "after", Map.of("title", title, "color", color.toUpperCase(Locale.ROOT),
+                                "colorTarget", colorTarget, "effect", effect)), null, ip));
         island.ifAvailable(i -> i.titlesChanged("racing")); // 접속한 모두의 이름표가 다시 받게 (커밋 뒤)
         return Map.of("title", title, "color", color.toUpperCase(Locale.ROOT), "colorTarget", colorTarget, "effect", effect);
     }
@@ -291,7 +303,7 @@ public class AdminPlayerService {
     @Transactional
     public Map<String, Object> removeTitle(UUID adminPlayerId, UUID playerId, RemoveTitle input, String ip) {
         String reason = input == null || input.reason() == null ? "" : input.reason().strip();
-        if (reason.isEmpty()) throw new ApiProblem(400, "INVALID_REASON", "사유를 입력해 주세요.");
+        reason = AdminReason.require(reason);
         requirePlayer(playerId);
         boolean removed = db.sql("DELETE FROM player_custom_titles WHERE player_id = ?").param(playerId).update() == 1;
         audit.record(new AdminAuditLog.Entry(adminPlayerId, "PLAYER_TITLE_REMOVE", "PLAYER", playerId.toString(), reason,
@@ -344,7 +356,7 @@ public class AdminPlayerService {
             throw new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요.");
         }
         audit.record(new AdminAuditLog.Entry(adminPlayerId, "PII_REVEAL", "PLAYER", playerId.toString(),
-                reason == null || reason.isBlank() ? "CS 조회" : reason, Map.of(), null, ip));
+                AdminReason.optional(reason, "CS 조회"), Map.of(), null, ip));
         return Map.of("identities", ids);
     }
 
@@ -354,9 +366,10 @@ public class AdminPlayerService {
     /** 코인 지급(+) · 회수(-). 회수는 잔액까지만. */
     @Transactional
     public Result adjust(UUID adminPlayerId, UUID targetId, Adjust in, String key, String ip) {
-        if (in == null || in.amount() == null || in.reason() == null || in.reason().isBlank() || in.reason().length() > 500) {
+        if (in == null || in.amount() == null) {
             throw new ApiProblem(400, "INVALID_REQUEST", "금액과 사유(500자 이내)를 넣어 주세요.");
         }
+        AdminReason.require(in.reason());
         long amount = parseAmount(in.amount());
         if (amount == 0) {
             throw new ApiProblem(400, "INVALID_AMOUNT", "0이 아닌 금액을 입력해 주세요.");
@@ -459,7 +472,7 @@ public class AdminPlayerService {
         String targetLike = likeOrNull(target);
         String action = blankToNull(f.action());
         return db.sql("""
-                SELECT x.id, x.action, x.target_type, x.target_id, x.reason, x.payload::text AS payload, x.created_at,
+                SELECT x.id, x.action, x.target_type, x.target_id, x.reason, x.payload::text AS payload, x.created_at, x.request_id,
                        x.admin_player_id, p.nickname AS admin_nickname,
                        (SELECT t.nickname FROM players t WHERE x.target_type = 'PLAYER' AND t.id::text = x.target_id) AS target_nickname
                   FROM admin_actions x JOIN players p ON p.id = x.admin_player_id
@@ -488,6 +501,7 @@ public class AdminPlayerService {
                     m.put("adminPlayerId", rs.getObject("admin_player_id", UUID.class));
                     m.put("adminNickname", rs.getString("admin_nickname"));
                     m.put("createdAt", rs.getTimestamp("created_at").toInstant().toString());
+                    m.put("requestId", rs.getString("request_id"));
                     return m;
                 }).list();
     }

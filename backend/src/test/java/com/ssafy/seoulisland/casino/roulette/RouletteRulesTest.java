@@ -48,9 +48,9 @@ class RouletteRulesTest {
         verify(db).sql(contains("w.warned_at > coalesce"));
     }
 
-    @Test void thirtyVisibleSectorsAndWeightedOddsReturnEightyTwoPercent() {
+    @Test void thirtyVisibleSectorsAndWeightedOddsReturnNinetyTwoPercent() {
         assertEquals(30, RouletteRules.SEGMENTS);
-        assertEquals(0.82, RouletteRules.expectedMultiplier(), 0.000001);
+        assertEquals(0.92, RouletteRules.expectedMultiplier(), 0.000001);
         int[] counts = new int[21];
         for (int stop = 0; stop < RouletteRules.SEGMENTS; stop++) counts[RouletteRules.multiplier(stop)]++;
         assertEquals(18, counts[0]);
@@ -60,7 +60,7 @@ class RouletteRulesTest {
         assertEquals(1, counts[10]);
         assertEquals(1, counts[20]);
 
-        int[] expectedTickets = {625, 260, 70, 30, 10, 5};
+        int[] expectedTickets = {525, 360, 70, 30, 10, 5};
         int[] actualTickets = new int[expectedTickets.length];
         for (int ticket = 0; ticket < RouletteRules.TOTAL_WEIGHT; ticket++)
             actualTickets[RouletteRules.weightedOutcome(ticket)]++;

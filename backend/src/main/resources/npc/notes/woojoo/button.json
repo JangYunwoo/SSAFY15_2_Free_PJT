@@ -1,0 +1,11 @@
+[
+  {"id": "woojoo.go_back.1", "topic": "go_back", "replies": [
+    {"text": "응, 이제 돌아갈게. 응원해 줘서 고마워.", "emotion": "happy"},
+    {"text": "알았어. 식물들 보러 가 볼게.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.resting.1", "topic": "resting", "replies": [
+    {"text": "가고 싶은데 오늘은 좀 멍한 날이야. 다음에 꼭 같이 가자.", "emotion": "sad"},
+    {"text": "지금은 온실 화분들 챙겨야 해서. 다음엔 내가 먼저 말할게.", "emotion": "neutral"},
+    {"text": "오늘은 다리가 좀 뻐근해서 여기 앉아 있을래. 미안.", "emotion": "sad"}
+  ]}
+]

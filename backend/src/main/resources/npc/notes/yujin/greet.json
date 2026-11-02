@@ -1,0 +1,48 @@
+[
+  {"id": "yujin.greet.1", "topic": "greet", "replies": [
+    {"text": "안녕하세요. 오늘은 바람이 순해서 걷기 좋네요.", "emotion": "happy"},
+    {"text": "어서 와요. 마침 차 한 모금 하던 참이었어요.", "emotion": "happy"},
+    {"text": "안녕하세요. 어쩐지 오늘은 누가 찾아올 것 같았어요.", "emotion": "happy"},
+    {"text": "좋은 아침이에요. 마루에 해가 막 들기 시작했어요.", "emotion": "happy", "when": {"slot": ["dawn"]}},
+    {"text": "안녕하세요. 돌담길 걷던 중이었어요, 같이 천천히 걸어요.", "emotion": "happy", "when": {"slot": ["palace"]}},
+    {"text": "안녕하세요. 기록하던 중인데, 잠깐은 괜찮아요.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "음, 깜빡 잠들었었네요. 무슨 일 있어요?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "좋은 저녁이에요. 물소리가 참 좋은 시간이죠.", "emotion": "happy", "when": {"slot": ["stream"]}},
+    {"text": "처음 뵙는데 어쩐지 낯설지가 않네요. 한유진이에요, 이름이 어떻게 돼요?", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "{name} 씨, 또 와 줬네요. 반가워요.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name} 씨, 기다리고 있었어요. 오늘 하루는 어땠어요?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 씨 얼굴 보니까 마음이 놓여요. 차 한잔 같이해요.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔어요? 지난번에 얘기한 그 일, 어떻게 됐는지 궁금했어요.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어요? 늦었지만 따뜻한 차 한잔 대접할게요.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "시험은 어땠어요? 그동안 애쓴 마음, 다 보였어요.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "면접은 잘 다녀왔어요? 긴장 많이 했을 텐데요.", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아요? 계속 마음이 쓰였어요.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 마쳤어요? 새 집에도 정이 들면 좋겠어요.", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식, 아직도 생각하면 미소가 나요.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "yujin.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만이에요. 그동안 어떻게 지냈는지 천천히 들려줘요.", "emotion": "happy"},
+    {"text": "정말 오랜만이네요. 어쩐지 오늘 돌담길이 유난히 반가웠어요.", "emotion": "happy"},
+    {"text": "오랜만이에요. 지난번 얘기는 잘 풀렸어요?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "{name} 씨, 한동안 안 보여서 걱정했어요. 잘 지냈죠?", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "yujin.bye.1", "topic": "bye", "replies": [
+    {"text": "조심히 가요. 또 오면 차 한잔 내어 줄게요.", "emotion": "happy"},
+    {"text": "오늘 얘기 즐거웠어요. 천천히 가요.", "emotion": "happy"},
+    {"text": "가는 길 어두우니까 큰길로 가요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "yujin.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자요. 좋은 꿈 꾸면 내일 들려줘요.", "emotion": "happy"},
+    {"text": "푹 쉬어요. 어쩐지 오늘은 저도 금방 잠들 것 같아요.", "emotion": "happy"},
+    {"text": "잘 자요. 오늘 하루도 정말 애썼어요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "섬에 처음 왔군요. 천천히 둘러봐요, 서두를 것 없어요.", "emotion": "happy"},
+    {"text": "어서 와요. 경복궁 쪽 길이 궁금하면 언제든 물어봐요.", "emotion": "happy"},
+    {"text": "환영해요. 처음엔 다 낯설어도 어쩐지 금방 정들 거예요.", "emotion": "happy"}
+  ]},
+  {"id": "yujin.call_me.1", "kind": "reply", "topic": "call_me", "says": ["유진 씨", "유진 언니", "유진 누나"], "keys": ["유진씨", "유진언니", "유진누나", "유진아", "한유진"], "replies": [
+    {"text": "네, 여기 있어요. 불렀어요?", "emotion": "happy"},
+    {"text": "네, 듣고 있어요. 천천히 말해요.", "emotion": "happy"}
+  ], "polish": "allow"}
+]

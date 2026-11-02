@@ -6,7 +6,7 @@ import { FARM_RULES } from '../data/catalog.js';
 
 export const LOTS_PER_FLOOR = FARM_RULES.lotsPerFloor;
 export const LOT_COLS = 4, LOT_ROWS = 4;
-export const LOT_CELL_COLS = 4, LOT_CELL_ROWS = 3;      // 텃밭 하나 최대 12칸
+export const LOT_CELL_COLS = 4, LOT_CELL_ROWS = 4;      // 텃밭 하나 최대 16칸
 export const LOT_CELL_W = 1.5, LOT_CELL_D = 1.3;
 export const LOT_W = LOT_CELL_COLS * LOT_CELL_W, LOT_D = LOT_CELL_ROWS * LOT_CELL_D;
 export const LOT_GAP = 2.0;                             // 텃밭 사이 흙길 폭
