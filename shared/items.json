@@ -72,8 +72,8 @@
     { "id": "short", "name": "짧은 머리" }, { "id": "bob", "name": "단발" }, { "id": "long", "name": "긴 머리" },
     { "id": "ponytail", "name": "포니테일" }, { "id": "buns", "name": "양갈래 똥머리" }, { "id": "curly", "name": "곱슬머리" }, { "id": "buzz", "name": "까까머리" },
     { "id": "bubble", "name": "버블 양갈래 뱅" }, { "id": "wavy", "name": "소프트 웨이브" }, { "id": "wavyFull", "name": "글로시 웨이브" }, { "id": "longStraight", "name": "롱 스트레이트" }, { "id": "rollcurl", "name": "엔젤 롤컬 뱅" },
-    { "id": "bowlcut", "name": "바가지 단발" }, { "id": "twintail", "name": "일자뱅 양갈래" }
+    { "id": "bowlcut", "name": "바가지 단발" }, { "id": "twintail", "name": "일자뱅 양갈래" }, { "id": "braidtwin", "name": "땋은 양갈래" }
   ],
-  "hairColors": ["#6b4226", "#3b2416", "#c98a46", "#f2d38a", "#e8735a", "#8a6bc7", "#ff9fb8", "#7bc8f6", "#4a3328", "#e3b456", "#e8c77a", "#d4d99a", "#cfcbc2", "#e3e8dc", "#1c1c21"],
+  "hairColors": ["#6b4226", "#3b2416", "#c98a46", "#f2d38a", "#e8735a", "#8a6bc7", "#ff9fb8", "#7bc8f6", "#4a3328", "#e3b456", "#e8c77a", "#d4d99a", "#cfcbc2", "#e3e8dc", "#1c1c21", "#f2e8d8"],
   "furColors": ["#ffffff", "#f0d2a8", "#c98a4b", "#9b6b43", "#a7b0c2", "#f0a040", "#ffd6e0", "#3b3b44"]
 }
