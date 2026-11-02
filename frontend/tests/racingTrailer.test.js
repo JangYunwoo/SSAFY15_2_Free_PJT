@@ -90,3 +90,11 @@ test('트레일러: 무조건 나옴 — 움직임 줄이기 · 차 로딩 실�
   assert.match(src, /setTimeout\(end, TRAILER_SECONDS \* 1000\)/);
   assert.equal(TRAILER_SETTING_KEY, 'seoulisland.racing.trailer.v2', '예전 끔은 초기화');
 });
+
+// Value: protects=입장 영상은 레이싱 센터 오른쪽 위 버튼으로 켜고 끔 (센터 어디서나); fails_when=버튼이 사라지거나 눌러도 설정이 안 바뀌거나 설정 화면으로 튕김; why_new=센터 안 빠른 켜기/끄기; seam=none; no_claim=버튼 배치 화면
+test('트레일러: 센터 오른쪽 위 입장 영상 켜짐/꺼짐 버튼 — 누르면 바뀌고 지금 화면 그대로', () => {
+  const center = source('../src/racing/center/RacingCenter.ts');
+  assert.match(center, /class="rc-video-toggle\$\{video \? ' on' : ''\}" data-act="videoToggle"/);
+  assert.match(center, /act === 'videoToggle'\) \{ setTrailerEnabled\(!trailerEnabled\(\)\); this\.show\(this\.screen\); \}/);
+  assert.match(source('../src/racing/center/center.css'), /\.rc-video-toggle \{ position: fixed; top: 14px; right: 16px;/);
+});
