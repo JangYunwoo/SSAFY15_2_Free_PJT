@@ -18,7 +18,27 @@ import { createLicenseTest, stepLicenseTest, licenseTestHud, licenseScorecard, b
 export const LICENSE_KIOSK = Object.freeze({ x: LINES.start.x + ROAD_W / 2 + 1.5, z: LINES.start.z - 0.4 });
 export const inLicenseYard = (x, z) => x >= YARD.x0 - 1 && x <= CROSS.entryX + 1 && z >= YARD.z0 - 1 && z <= YARD.z1 + 1;
 
-export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, placeCar, returnCar = () => {}, navigateTo, playerPos, member }) {
+// 서버가 지금 위치를 모른다고 답함 (배포 전환 직후 섬 소켓이 옛 서버 · 다시 붙는 중): 섬에 다시 붙고 같은 판으로 다시 신고
+export const POSITION_RETRY = 'island_position';
+export const SUBMIT_RETRIES = 8, SUBMIT_RETRY_MS = 2000;
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+/**
+ * 합격 신고 (send) · 서버가 위치를 모른다(details.retry=island_position)고 하면 섬에 다시 붙고(rejoin) 같은 판으로 다시.
+ * 다른 오류 · 횟수를 넘김 · stale()(그 사이 판을 그만둠) 이면 그 오류를 그대로 던진다. stale 이면 false.
+ */
+export async function submitLicensePass(send, { rejoin = () => {}, retries = SUBMIT_RETRIES, delay = SUBMIT_RETRY_MS, sleep = wait, stale = () => false } = {}) {
+  for (let tries = 0; ; tries++) {
+    try { await send(); return true; }
+    catch (e) {
+      if (e?.details?.retry !== POSITION_RETRY || tries >= retries || stale()) throw e;
+      if (tries % 3 === 0) rejoin(); // 새 서버에 다시 붙어 지금 위치를 알림 → 같은 판으로 다시 채점
+      await sleep(delay);
+      if (stale()) return false;
+    }
+  }
+}
+
+export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, placeCar, returnCar = () => {}, navigateTo, playerPos, member, rejoinIsland = () => {} }) {
   const scene = world.scene;
   const kiosk = { kind: 'licenseTest', x: LICENSE_KIOSK.x, z: LICENSE_KIOSK.z, r: 1.4, label: '🚦 운전면허 시험 보기' };
   world.interactables.push(kiosk);
@@ -61,8 +81,8 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
     run.result = { status: 'checking', title: '채점 중…', message: '감독관이 결과를 확인하고 있어요' };
     const id = run.attemptId, mine = run;
     try {
-      await mainStory.license(id);
-      if (run !== mine) return;
+      const done = await submitLicensePass(() => mainStory.license(id), { rejoin: rejoinIsland, stale: () => run !== mine });
+      if (!done || run !== mine) return;
       sfx.gold();
       const stars = run.state.stars || 1;
       run.result = { status: 'passed', title: '합격! 🎉', message: '운전면허를 발급받았어요. 연습차는 반납했어요. 이제 냥을 내고 첫 차를 사 봐요!',
@@ -70,7 +90,8 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
     } catch (e) {
       if (run !== mine) return;
       sfx.miss();
-      run.result = { status: 'failed', title: '불합격', message: e?.message || '결과를 확인하지 못했어요. 다시 도전해 주세요', scorecard: licenseScorecard(run.state) };
+      const lost = e?.details?.retry === POSITION_RETRY; // 끝까지 섬 위치를 못 받음 (코스 밖이라서가 아님)
+      run.result = { status: 'failed', title: '불합격', message: lost ? '섬 연결을 확인하지 못했어요. 인터넷 연결을 확인하고 다시 도전해 주세요' : e?.message || '결과를 확인하지 못했어요. 다시 도전해 주세요', scorecard: licenseScorecard(run.state) };
     }
     render();
   }
