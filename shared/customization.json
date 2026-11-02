@@ -2240,6 +2240,16 @@
       "kind": "hair"
     },
     {
+      "id": "hair_braid_twin",
+      "name": "크림 땋은 양갈래",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "braidtwin"
+      },
+      "price": 300,
+      "kind": "hair"
+    },
+    {
       "id": "eyes_sparkle",
       "name": "별빛 눈",
       "slot": "eyeItem",
