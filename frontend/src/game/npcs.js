@@ -12,7 +12,7 @@ import { hostCode } from './npcResidents.js';
 const L = (type, fur, shirt, extra = {}) => npcLook({ type, fur, shirt, accent: extra.accent, pants: extra.pants || fur, hair: extra.hair, skin: extra.skin });
 export const HOSTS = {
   fruit: { name: '도토리', tag: '#E08E1F', look: L('squirrel', '#c98a4b', '#7fcb98', { accent: '#f6e2c4' }), lines: ['농부의마켓 과일 가게에 온 걸 환영해요!\n오늘은 하늘에서 과일이 우수수 떨어지는 날이에요.', '바구니로 받아 주면 냥으로 쳐 줄게요. 돌멩이는 조심!'] },
-  fish: { name: '첨벙', tag: '#2F7FB8', look: L('bear', '#8a5a3c', '#ffc93c', { accent: '#e2c49a', pants: '#3e5c8a' }), lines: ['여긴 노량진 앞 한강 낚시 명당이야첨벙~', '찌가 쏙 들어가면 바로 당겨!\n큰 물고기는 멀리 던져야 잘 잡혀첨벙.'] },
+  fish: { name: '첨벙', tag: '#2F7FB8', look: L('bear', '#8a5a3c', '#ffc93c', { accent: '#e2c49a', pants: '#3e5c8a' }), lines: ['여긴 노량진 앞 한강 낚시 명당이야첨벙~', '찌가 쏙 들어가면 바로 당겨!\n큰 놈 잡고 싶으면 수상택시 타고 바다로 나가 봐첨벙.'] }, // 배 위 낚시가 등급 확률이 좋음 (던진 거리는 서버가 안 봄)
   chicken: { name: '꼬순이', tag: '#C9703E', look: L('dog', '#f0d2a8', '#ff9f43', { accent: '#9a6a43' }), lines: ['큰일이다멍! 암사동 선사 마을 닭들이 또 탈출했다멍!', '닭 뒤로 돌아가서 닭장 쪽으로 살살 몰아 줘멍.'] },
   bug: { name: '솜이', tag: '#3C8DC0', look: L('sheep', '#f3dfc8', '#8fd3ff', { accent: '#ffffff' }), lines: ['음냐… 노들섬 텃밭에 벌레가 자꾸 나와음매~', '무당벌레는 착한 벌레니까 때리면 안 돼음매.'] },
   runner: { name: '모카', tag: '#D9708B', look: L('bunny', '#ffffff', '#ff9eb5', { accent: '#ffd6e0' }), lines: ['여의도 한강공원 달리기 코스다깡총!', '공중에서 한 번 더 뛸 수 있어깡총.\n갈매기는 뛰지 말고 그냥 지나가!'] },

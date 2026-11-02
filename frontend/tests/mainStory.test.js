@@ -588,6 +588,7 @@ test('fishing step teaches casting first, then routes to Noryangjin once a fish 
   assert.equal(await story.syncFishCatch(async () => ({ items: [{ caughtAt: '2026-10-28T02:00:00Z' }] })), true);
   view = story.presentation();
   assert.match(view.speech, /잡았구나! 이제 노량진 수산시장 매입상에게 팔아 보자/);
+  assert.match(view.speech, /수상택시를 타고 바다로 나가 봐\. 배를 멈추고 낚으면 더 크고 귀한 물고기/, '첫 물고기 뒤 배낚시 팁');
   assert.deepEqual(view.buttons[0], { action: 'main_story_job_fishing', label: '노량진으로 길 안내' });
 
   story.adopt({ ...base, currentStep: 'TRY_FARMING' });

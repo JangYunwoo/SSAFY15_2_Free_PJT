@@ -69,7 +69,7 @@
   ]},
   {"id": "fish.fishing_tip.1", "kind": "reply", "topic": "fishing_tip", "says": ["낚시 잘하는 법 알려 줘", "어떻게 하면 잘 잡혀?"], "keys": ["낚시잘", "잘잡", "잘하는법", "요령", "비법", "찌"], "polish": "allow", "replies": [
     {"text": "찌 보지 말고 손끝으로 느껴. 툭 하고 두 번 오면 당겨.", "emotion": "happy"},
-    {"text": "큰 놈은 멀리 던져. 그리고 기다려, 그게 다야첨벙.", "emotion": "neutral"},
+    {"text": "큰 놈은 배 타고 바다로 나가서 낚아. 그리고 기다려, 그게 다야첨벙.", "emotion": "neutral"},
     {"text": "새벽에 와. 물안개 낄 때 제일 잘 물어.", "emotion": "neutral"}
   ]},
   {"id": "fish.big_fish.1", "kind": "reply", "topic": "big_fish", "says": ["한강 대장이 뭐야?", "한강 대장 잡았어?"], "keys": ["한강대장", "대장", "잉어", "큰물고기"], "polish": "allow", "replies": [

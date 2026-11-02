@@ -124,7 +124,8 @@ export default function MainStoryCard({ engine }) {
     {!covered && <aside className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
     <div className="main-story-card-head">
       <div className="main-story-card-summary">
-        <span>메인 미션 · {post ? post.act : `${Math.min(snapshot.currentChapter - 1, 5)}/6`}</span>
+        {/* 지금 하고 있는 단계 번호 (아래 'N단계' · 진행 막대 주황 칸과 같은 수, 1102: 예전엔 끝낸 수라 1씩 어긋나 보였다) */}
+        <span>메인 미션 · {post ? post.act : `${Math.min(Math.max(snapshot.currentChapter || 1, 1), 6)}/6`}</span>
         <strong>{post ? post.title : mission.title}</strong>
       </div>
       <div className="main-story-card-tools">

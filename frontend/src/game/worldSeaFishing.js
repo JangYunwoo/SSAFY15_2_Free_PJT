@@ -155,6 +155,10 @@ export class WorldSeaFishing {
       + '<div class="sea-fishing-mash" hidden><b class="sea-fishing-mash-key">E</b><div class="sea-fishing-mash-bars">'
       + '<div class="sea-fishing-mash-fill"><i></i></div><div class="sea-fishing-mash-time"><i></i></div></div><span class="sea-fishing-mash-count"></span></div>';
     hudParent.appendChild(this.hud);
+    // 낚시 안내(메시지 · 힘 막대 · 연타 · 잡은 물고기 카드)의 높이 → CSS --sea-fishing-h: 그 위로 E 칩(낚시 그만하기)을 띄움 (2026-11-02: 둘이 붙어 보임)
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => { if (!this.hud.hidden) document.documentElement.style.setProperty('--sea-fishing-h', `${Math.ceil(this.hud.offsetHeight)}px`); }).observe(this.hud);
+    }
     this.messageEl = this.hud.querySelector('.sea-fishing-message');
     this.meterEl = this.hud.querySelector('.sea-fishing-meter');
     this.fillEl = this.meterEl.querySelector('i');
