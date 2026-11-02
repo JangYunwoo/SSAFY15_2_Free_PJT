@@ -477,6 +477,9 @@ export class RacingCenter {
       ${steps ? this.pickedLine(screen) : ''}
       <div class="rc-body">${this.body(screen)}</div>
     </div>`;
+    // 입장 영상 켜고 끄기: 센터 어디서나 오른쪽 위 (끄는 곳은 이 센터 안뿐 — 섬에서는 늘 재생)
+    const video = trailerEnabled();
+    this.view.insertAdjacentHTML('beforeend', `<button type="button" class="rc-video-toggle${video ? ' on' : ''}" data-act="videoToggle" aria-pressed="${video}" title="레이싱 센터에 들어올 때 나오는 약 3초 영상">🎬 입장 영상 <b>${video ? '켜짐' : '꺼짐'}</b></button>`);
     if (screen === 'garage' || (screen === 'design' && this.flow !== 'unified')) this.mountPreview();
     if (screen === 'car' && this.flow === 'unified') this.fillThumbs();
     if (screen === 'design' && this.drawnList === null) void this.loadDrawnList();
@@ -1101,6 +1104,7 @@ export class RacingCenter {
     else if (act === 'laps') { s.laps = Number(value); this.saveLast(); this.show(this.settingsScreen()); }
     else if (act === 'quality') { s.quality = value as QualityTier; saveTier(s.quality); this.show(this.settingsScreen()); }
     else if (act === 'trailer') { setTrailerEnabled(value === 'on'); this.show(this.settingsScreen()); }
+    else if (act === 'videoToggle') { setTrailerEnabled(!trailerEnabled()); this.show(this.screen); }
     else if (act === 'start' || act === 'again') void this.startRace();
     else if (act === 'home') { this.endSession(); this.show('home'); }
   };
