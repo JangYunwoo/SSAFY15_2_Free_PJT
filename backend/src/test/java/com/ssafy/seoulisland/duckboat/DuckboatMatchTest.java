@@ -90,4 +90,31 @@ class DuckboatMatchTest {
         var row=(Map<?,?>)((List<?>)r.view(me,now,false).get("boats")).get(0);
         assertThat(row.get("combo")).isEqualTo(combo-1);assertThat(row.get("item")).isEqualTo(0);
     }
+    @Test void itemUseGoesIntoTheFeedAndViewCarriesEffectsAndBananas(){
+        DuckboatMatch r=room(2);UUID me=r.host;toPlaying(r);
+        DuckboatRace.Boat b=r.race.boats.get(0);
+        b.item=DuckboatRace.ITEM_NAMES.indexOf("banana")+1;assertThat(r.use(me)).isTrue();
+        r.tick(now+=50);
+        var v=r.view(me,now,false);
+        assertThat((List<?>)v.get("drops")).hasSize(1);
+        assertThat((List<?>)v.get("feed")).anySatisfy(f->{assertThat(((Map<?,?>)f).get("type")).isEqualTo("banana");assertThat(((Map<?,?>)f).get("i")).isEqualTo(0);});
+        b.item=DuckboatRace.ITEM_NAMES.indexOf("dive")+1;assertThat(r.use(me)).isTrue();r.tick(now+=50);
+        var row=(Map<?,?>)((List<?>)r.view(me,now,false).get("boats")).get(0);
+        assertThat((double)row.get("dive")).isPositive();for(String k:List.of("giant","curse","spin","peck","tow"))assertThat(row.containsKey(k)).as(k).isTrue();
+        // 소식은 최근 FEED 개만, id 는 계속 늘어남
+        for(int k=0;k<DuckboatMatch.FEED+5;k++){b.item=DuckboatRace.ITEM_NAMES.indexOf("rocket")+1;r.use(me);r.tick(now+=50);}
+        List<?> feed=(List<?>)r.view(me,now,false).get("feed");
+        assertThat(feed).hasSize(DuckboatMatch.FEED);
+        assertThat((long)((Map<?,?>)feed.get(feed.size()-1)).get("id")).isGreaterThan(DuckboatMatch.FEED);
+    }
+    @Test void slowButPedalingPlayerStillFinishesBeforeTheTimeLimitButAnIdleOneDoesNot(){
+        DuckboatMatch r=room(2);UUID slow=ids(r).get(0),idle=ids(r).get(1);toPlaying(r);
+        race(r,Map.of(slow,900L),r.endsAt+1_000); // 1초에 한 번 남짓 · 끝까지
+        assertThat(r.phase).isEqualTo("finished");
+        var rows=new HashMap<Object,Map<String,Object>>();for(var row:r.results)rows.put(row.get("player"),row);
+        assertThat(rows.get(slow).get("finished")).isEqualTo(true);
+        assertThat((double)rows.get(slow).get("time")).isLessThanOrEqualTo(DuckboatRace.DURATION-DuckboatRace.TOW.path("margin").asDouble()+1);
+        assertThat(rows.get(idle).get("finished")).isEqualTo(false);
+        assertThat(r.race.boats.stream().filter(b->!b.human)).allSatisfy(b->assertThat(b.done).isTrue());
+    }
 }

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { soft, toonMat, basic } from '../toon.js';
 import { vcMat, treeGeometry } from '../city.js';
 import { canvasTexture, FONT } from '../textures.js';
+import { centerX, courseSlope } from './duckboatCourse.js';
 
 // ============================================================
 //  오리배 레이스 무대 (duckboat.js 전용) — 한강을 가로질러 건너는 레인
@@ -32,7 +33,7 @@ const CYL = new THREE.CylinderGeometry(1, 1, 1, 12);
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const rr = (x, ...a) => (x.roundRect ? x.roundRect(...a) : x.rect(...a.slice(0, 4)));
 
-// ---------- 레인 부표 줄: 빨강·흰 동글 부표 220개를 한 번에 ----------
+// ---------- 레인 부표 줄: 빨강·흰 동글 부표 수백 개를 한 번에 (굽은 물길을 따라감 · centerX) ----------
 export function laneBuoys(scene, L, HW) {
   const geo = merged((p) => {
     piece(p, new THREE.SphereGeometry(1, 8, 6), '#ffffff', M(0, 0, 0, 0.18, 0.15, 0.18)); // 작아서 낮은 다각형으로 충분 (220개)
@@ -42,7 +43,7 @@ export function laneBuoys(scene, L, HW) {
   const red = soft('#e8413a'), white = new THREE.Color(1, 1, 1);
   let k = 0;
   for (let z = 0; z > -L; z -= 2) for (const x of xs) {
-    mesh.setMatrixAt(k, M(x, 0, z)); mesh.setColorAt(k, (z / 2) % 2 ? white : red); k++;
+    mesh.setMatrixAt(k, M(centerX(z) + x, 0, z)); mesh.setColorAt(k, (z / 2) % 2 ? white : red); k++;
   }
   mesh.count = k;
   scene.add(mesh);
@@ -180,15 +181,155 @@ export function itemGeometries() {
     piece(p, SPH, '#9fe0ff', M(0, 1.35, 0, 0.22, 0.3, 0.22));
     piece(p, new THREE.TorusGeometry(0.75, 0.05, 6, 20).rotateX(Math.PI / 2), '#e8f8ff', M(0, -0.08, 0));
   });
-  ITEM = { buoy, log, boost, whirl, cannon, boostMat: toonMat({ vertexColors: true, emissive: '#2fbfa0', emissiveIntensity: 0.6 }) };
+  // 아이템 상자: 무지개 테두리 '?' 상자 (글자는 그림) · 가짜 상자는 '?' 가 거꾸로 + 살짝 다른 색 (눈치채면 피하기!)
+  const cube = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.6, 0);
+  const ring = new THREE.TorusGeometry(0.75, 0.05, 6, 20).rotateX(Math.PI / 2);
+  ITEM = { buoy, log, boost, whirl, cannon, cube, ring, boostMat: toonMat({ vertexColors: true, emissive: '#2fbfa0', emissiveIntensity: 0.6 }) };
   return ITEM;
 }
+function boxTexture(fake) {
+  const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, S, S);
+  ['#ff6b6b', '#ffd23f', '#7fd14f', '#7fc8f0', '#c39bf0'].forEach((col, i) => gr.addColorStop(i / 4, col));
+  x.fillStyle = gr; x.fillRect(0, 0, S, S);
+  x.fillStyle = fake ? 'rgba(255,240,220,0.85)' : 'rgba(255,255,255,0.85)'; x.beginPath(); rr(x, 12, 12, S - 24, S - 24, 18); x.fill();
+  x.font = `bold 84px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = fake ? '#c06030' : '#ff8a00';
+  if (fake) { x.translate(S / 2, S / 2); x.rotate(Math.PI); x.fillText('?', 0, 4); } else x.fillText('?', S / 2, S / 2 + 4);
+  return canvasTexture(c);
+}
+let BOX_MAT = null;
 export function makeItem(kind) {
   const G = itemGeometries();
+  if (kind === 'box' || kind === 'fake') {
+    BOX_MAT ||= { box: toonMat({ map: boxTexture(false), emissive: '#ffffff', emissiveIntensity: 0.15 }), fake: toonMat({ map: boxTexture(true) }), ring: basic({ color: '#e8f8ff' }) };
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(G.cube, BOX_MAT[kind]); m.scale.setScalar(0.95); m.castShadow = true; g.add(m);
+    const r = new THREE.Mesh(G.ring, BOX_MAT.ring); r.position.y = -0.08; g.add(r);
+    g.userData.spin = m;
+    return g;
+  }
   const m = new THREE.Mesh(G[kind], kind === 'boost' ? G.boostMat : vcMat());
   m.castShadow = kind !== 'boost' && kind !== 'whirl'; // 소용돌이는 물에 붙은 납작한 무늬
   return m;
 }
+
+// ---------- 물살 구간: 굽은 물길을 따라 깐 띠 (u = 물길 왼쪽→오른쪽, v = 길이 방향 미터/8) ----------
+//  up(거슬러 오르기): 흰 거품 화살표가 뒤(+z)로 흐름, 센 쪽일수록 진함 · 순풍: 청록 화살표가 앞으로
+function currentTexture(up) {
+  const W = 128, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  for (let i = 0; i < W; i++) { // 잔잔한 쪽(왼쪽 u=0) → 센 쪽(오른쪽)
+    const k = i / W;
+    x.fillStyle = up ? `rgba(${(200 + 55 * k) | 0},${(235 + 20 * k) | 0},255,${0.12 + 0.5 * k})` : `rgba(80,${(220 + 35 * k) | 0},200,${0.12 + 0.45 * k})`;
+    x.fillRect(i, 0, 1, H);
+  }
+  x.strokeStyle = up ? 'rgba(255,255,255,0.95)' : 'rgba(200,255,240,0.95)'; x.lineCap = 'round'; x.lineJoin = 'round';
+  for (let col = 0; col < 4; col++) for (let row = 0; row < 2; row++) {
+    const cx = 16 + col * 32, cy = 32 + row * 64, w = 4 + col * 2.5, h = 9 * (up ? 1 : -1);
+    x.lineWidth = 2 + col * 1.3; x.beginPath(); x.moveTo(cx - w * 1.6, cy - h); x.lineTo(cx, cy + h); x.lineTo(cx + w * 1.6, cy - h); x.stroke();
+  }
+  return canvasTexture(c, true);
+}
+function ribbon(z0, z1, x0, x1, step = 2) {
+  const pos = [], uv = [], idx = [];
+  const n = Math.max(1, Math.ceil(Math.abs(z0 - z1) / step));
+  for (let k = 0; k <= n; k++) {
+    const z = z0 + (z1 - z0) * k / n, cx = centerX(z), v = (z0 - z) / 8;
+    pos.push(cx + x0, 0, z, cx + x1, 0, z); uv.push(0, v, 1, v);
+    if (k) { const a = (k - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+// 물살 구간 띠: c.side = 잔잔한 쪽 (-1 왼쪽 · +1 오른쪽) — 그림의 잔잔한 쪽(u=0)을 그쪽으로 뒤집음
+export function currentZone(c, HW) {
+  const tex = currentTexture(c.push > 0);
+  tex.repeat.set(c.side > 0 ? -1 : 1, 1); tex.offset.x = c.side > 0 ? 1 : 0;
+  const m = new THREE.Mesh(ribbon(c.z0, c.z1, -HW, HW), basic({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  m.position.y = -0.1; m.renderOrder = 1;
+  return { m, tex, up: c.push > 0 };
+}
+// 보(작은 둑): 거슬러 오르는 구간 꼭대기에 낮은 콘크리트 턱 + 넘쳐흐르는 흰 물 (연어가 뛰어오르는 곳)
+export function weir(z, HW) {
+  const geo = merged((p) => {
+    piece(p, BOX, '#cfc6b8', M(0, -0.05, 0, 2 * HW + 1.6, 0.3, 0.9));
+    piece(p, BOX, '#ffffff', M(0, 0.0, 0.75, 2 * HW + 1.2, 0.08, 0.7));
+    for (let i = 0; i < 9; i++) piece(p, SPH, '#e8f8ff', M(-HW + i * HW / 4, 0.05, 1.15, 0.45, 0.16, 0.3));
+    for (const sx of [-1, 1]) piece(p, BOX, '#b8ad9c', M(sx * (HW + 1.1), 0.2, 0, 0.8, 0.8, 1.4));
+  });
+  const m = new THREE.Mesh(geo, vcMat());
+  m.position.set(centerX(z), 0, z); m.rotation.y = -Math.atan(courseSlope(z));
+  return m;
+}
+// 물가 표지판 (글자 그림 · 카메라를 봄)
+export function signSprite(text, color = '#2f7bd8') {
+  const W = 512, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.fillStyle = '#ffffff'; x.beginPath(); rr(x, 4, 4, W - 8, H - 8, 36); x.fill();
+  x.fillStyle = color; x.beginPath(); rr(x, 14, 14, W - 28, H - 28, 28); x.fill();
+  x.fillStyle = '#ffffff'; x.font = `44px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, W / 2, H / 2 + 2);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTexture(c), depthWrite: false }));
+  s.scale.set(6, 1.5, 1);
+  return s;
+}
+
+// ---------- 유람선: 흰 배 + 파란 띠 + 2층 선실 + 빨간 굴뚝 (뱃머리 +x) · 뒤쪽 물결 ----------
+let SHIP = null;
+export function cruiseShip(halfLength, halfWidth) {
+  SHIP ||= merged((p) => {
+    const Lx = halfLength * 2, Wz = halfWidth * 2;
+    piece(p, BOX, '#ffffff', M(0, 0.35, 0, Lx, 0.9, Wz));
+    piece(p, BOX, '#2f7bd8', M(0, 0.55, 0, Lx + 0.02, 0.18, Wz + 0.02));
+    piece(p, new THREE.CylinderGeometry(halfWidth, halfWidth, 0.9, 12, 1, false, 0, Math.PI), '#ffffff', M(halfLength, 0.35, 0)); // 둥근 뱃머리
+    piece(p, BOX, '#f6f3ea', M(-0.4, 1.25, 0, Lx * 0.7, 0.9, Wz * 0.8));
+    piece(p, BOX, '#3a4a5a', M(-0.4, 1.35, 0, Lx * 0.7 + 0.04, 0.35, Wz * 0.8 + 0.04)); // 창문 띠
+    piece(p, BOX, '#f6f3ea', M(-0.9, 2.0, 0, Lx * 0.4, 0.6, Wz * 0.7));
+    piece(p, CYL, '#e8413a', M(-2.2, 2.7, 0, 0.32, 0.9, 0.32));
+    piece(p, CYL, '#ffd23f', M(-2.2, 3.2, 0, 0.34, 0.12, 0.34));
+    for (let i = 0; i < 6; i++) piece(p, SPH, '#ffd23f', M(-2.4 + i * 1.0, 2.38, Wz * 0.36, 0.12)); // 난간 등
+  });
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(SHIP, vcMat()); hull.castShadow = true; g.add(hull);
+  const wake = makeWake(); wake.rotation.y = -Math.PI / 2; wake.scale.set(2.2, 1, 2.4); wake.position.set(-halfLength + 1, 0, 0); wake.material.opacity = 0.8; g.add(wake);
+  return g;
+}
+
+// ---------- 바나나 껍질 · 비둘기 · 구조대 보트 (작은 정점색 덩어리) ----------
+let SMALL = null;
+function smallGeometries() {
+  SMALL ||= {
+    banana: merged((p) => {
+      for (let k = 0; k < 3; k++) piece(p, new THREE.TorusGeometry(0.32, 0.09, 6, 10, Math.PI * 0.8), '#ffd84a', M(0, 0.08, 0, 1, 1, 1, Math.PI / 2, k * 2.1, 0));
+      piece(p, SPH, '#6b4a1e', M(0, 0.1, 0, 0.1));
+    }),
+    pigeon: merged((p) => {
+      piece(p, SPH, '#9aa3ad', M(0, 0, 0, 0.18, 0.15, 0.24));
+      piece(p, SPH, '#7f8b96', M(0, 0.12, -0.18, 0.1));
+      piece(p, SPH, '#ffb347', M(0, 0.11, -0.28, 0.035));
+      for (const sx of [-1, 1]) piece(p, BOX, '#b8c0c8', M(sx * 0.22, 0.04, 0, 0.3, 0.03, 0.16, 0, 0, sx * 0.3));
+    }),
+    rescue: merged((p) => {
+      piece(p, BOX, '#ff8a2a', M(0, 0.2, 0, 1.1, 0.4, 2.0));
+      piece(p, BOX, '#ffffff', M(0, 0.5, 0.2, 0.8, 0.4, 0.8));
+      piece(p, CYL, '#2b2b2b', M(0, 0.25, 1.1, 0.12, 0.4, 0.12));
+      piece(p, new THREE.TorusGeometry(0.25, 0.07, 6, 12), '#ff4040', M(0.6, 0.45, -0.4, 1, 1, 1, 0, Math.PI / 2, 0));
+    }),
+  };
+  return SMALL;
+}
+export function bananaPeel() { const m = new THREE.Mesh(smallGeometries().banana, vcMat()); m.castShadow = true; return m; }
+// 비둘기 떼 (네 마리 · 배 위를 빙글빙글 — duckboat.js 가 돌림)
+export function pigeonFlock() {
+  const g = new THREE.Group(), geo = smallGeometries().pigeon, mat = vcMat();
+  for (let k = 0; k < 4; k++) g.add(new THREE.Mesh(geo, mat));
+  g.visible = false;
+  return g;
+}
+export function rescueBoat() { const m = new THREE.Mesh(smallGeometries().rescue, vcMat()); m.castShadow = true; m.visible = false; return m; }
 
 // ---------- 출발·결승 풍선 아치 ----------
 export function balloonArch(HW, colors, { banner = null, size = 0.42 } = {}) {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RULES, rhythmStep, extraLayout, itemLayout, L, HW } from '../src/game/minigames/duckboatPedal.js';
 import { createRace, stepRace, tap, useItem, cannonTarget, STEP } from '../src/game/minigames/duckboatRace.js';
+import { itemCode } from '../src/game/minigames/duckboatCourse.js';
 
 const R = RULES.rhythm;
 const fresh = () => ({ foot: 0, last: -1, gap: 0, combo: 0 });
@@ -35,11 +36,15 @@ test('리듬: 박자가 조금(허용 범위 안) 흔들리는 건 봐줌', () =
   assert.equal(run(alt(R.combo), [0.25, 0.25 * (1 + R.tolerance * 0.6)]).boosts, 1);
 });
 
-test('소용돌이 · 물대포 상자: 같은 시드면 같은 자리, 물길 안 · 코스 안, 기존 부표 배치 뒤에 붙음', () => {
+test('소용돌이 · 아이템 상자: 같은 시드면 같은 자리, 물길 안 · 코스 안, 기존 부표 배치 뒤에 붙음 · 줄마다 가짜 상자는 많아야 하나', () => {
   const a = extraLayout(77), b = extraLayout(77);
   assert.deepEqual(a, b);
   assert.notDeepEqual(a, extraLayout(78));
-  assert.equal(a.length, RULES.whirl.count + RULES.cannon.count);
+  assert.equal(a.length, RULES.whirl.count + RULES.box.rows * RULES.box.perRow);
+  for (let s = 0; s < 30; s++) {
+    const boxes = extraLayout(s).filter((it) => it.kind === 'box' || it.kind === 'fake');
+    for (let k = 0; k < RULES.box.rows; k++) assert.ok(boxes.slice(k * RULES.box.perRow, (k + 1) * RULES.box.perRow).filter((it) => it.kind === 'fake').length <= 1);
+  }
   for (const it of a) assert.ok(Math.abs(it.x) <= HW - 1 && it.z < 0 && it.z > -L, JSON.stringify(it));
   const all = itemLayout(77);
   assert.deepEqual(all.slice(-a.length), a);
@@ -66,13 +71,9 @@ test('소용돌이: 들어가면 가운데로 끌리고 느려짐 · 들어갈 �
   assert.ok(r.boats[0].x > 0.05, '가운데(+x)로 끌림');
 });
 
-test('물대포: 상자를 지나면 한 발 · 앞 배를 맞히면 느려지고 옆으로 밀림 · 다 쓰면 다시 못 쏨', () => {
-  const r = raceWith([{ kind: 'cannon', look: 'cannon', x: 0, z: 1, r: RULES.cannon.radius, rot: 0 }]);
-  r.boats[0].v = 3;
-  for (let k = 0; k < 30; k++) stepRace(r, STEP);
-  assert.equal(r.boats[0].item, 1);
-  assert.ok(r.events.some((e) => e.type === 'pickup' && e.i === 0));
-  r.events.length = 0;
+test('물대포: 앞 배를 맞히면 느려지고 옆으로 밀림 · 다 쓰면 다시 못 쏨', () => {
+  const r = raceWith([]);
+  r.boats[0].item = itemCode('cannon');
   const me = r.boats[0], foe = r.boats[1];
   foe.x = me.x + 0.5; foe.z = me.z - 5; foe.v = 6;
   assert.equal(cannonTarget(r, me), foe);
@@ -85,7 +86,7 @@ test('물대포: 상자를 지나면 한 발 · 앞 배를 맞히면 느려지�
 test('물대포: 범위 밖 · 뒤에 있는 배는 못 맞힘 (헛방)', () => {
   const r = raceWith([]);
   const me = r.boats[0], foe = r.boats[1];
-  me.item = 1; foe.x = me.x; foe.z = me.z + 3; // 뒤
+  me.item = itemCode('cannon'); foe.x = me.x; foe.z = me.z + 3; // 뒤
   assert.equal(cannonTarget(r, me), null);
   foe.z = me.z - RULES.cannon.range - 1; // 너무 멂
   assert.equal(useItem(r, 0), true);

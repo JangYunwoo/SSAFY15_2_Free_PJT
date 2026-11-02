@@ -17,11 +17,15 @@ import '../../styles/duckboatMulti.css';
 const node = (tag, text = '', className = '') => { const el = document.createElement(tag); el.textContent = text; el.className = className; return el; };
 const SNAP = 4;       // 내 배가 서버와 이만큼(m) 넘게 벌어지면 바로 맞춤
 const PULL = 0.15;    // 그보다 작으면 상태 받을 때마다 이 비율만큼 서버 쪽으로
+// 아이템 · 충돌 소식은 서버(room.feed)가 정본 — 이 화면 계산에서 나온 같은 종류는 말풍선을 안 띄움 (DuckboatMatch.FEED_TYPES)
+const SERVER_EVENTS = new Set(['pickup', 'curse', 'splash', 'pigeon', 'squash', 'dive', 'rocket', 'banana', 'giant', 'slip', 'fake', 'ship', 'tow']);
+// 배마다 걸린 효과 (서버 값을 그대로 · 내 배도 — 남이 건 비둘기 · 물대포는 서버만 앎)
+const EFFECTS = ['dive', 'giant', 'curse', 'spin', 'peck', 'tow'];
 
 export class DuckBoatMultiGame extends DuckBoatGame {
   static meta = {
     ...DuckBoatGame.meta, id: 'duckboatmulti', title: '오리배 레이스 · 같이 하기', duration: 0,
-    hint: 'Space · W · ↑ 연타 = 페달 · A/D · ←/→ = 방향 — 최대 6명, 빈자리는 봇이 달려요',
+    hint: 'Space · W · ↑ 연타 = 페달 · A/D · ←/→ = 방향 · F = 아이템 — 최대 6명, 빈자리는 봇이 달려요',
   };
 
   // 손(웹캠)도 혼자 하기와 같은 규칙: 첨벙 = 페달(tap), 두 손 위치 = 방향. 경기 중에 바꿔도 다시 시작하지 않음 (live)
@@ -92,6 +96,7 @@ export class DuckBoatMultiGame extends DuckBoatGame {
     if (room.phase === 'waiting') { this.state = 'lobby'; this.paintLobby(); return; }
     if (this.raceSeed !== room.seed) this.setupRace(room, me);
     this.correct(room);
+    this.readFeed(room);
     if (room.phase === 'countdown') { this.state = 'countdown'; countdown(Math.max(1, Math.ceil(room.countdown))); }
     else if (room.phase === 'playing') {
       if (this.state !== 'play') { this.state = 'play'; countdown('출발!'); setTimeout(() => { if (this.state === 'play') countdown(null); }, 600); this.race.t = room.t; }
@@ -113,7 +118,18 @@ export class DuckBoatMultiGame extends DuckBoatGame {
     this.camCtl.mount(); // 오른쪽 위 '손으로 하기 / 키보드로 하기' 버튼 (켜져 있으면 카메라도)
     miniHud({ title: this.meta.title, showTimer: true, maxHearts: 0, hint: this.meta.hint });
     this.lastDir = 0; this.steerAt = 0; this.goal = null;
+    this.feedSeen = Math.max(0, ...(room.feed || []).map((f) => f.id)); // 들어오기 전 소식은 다시 안 띄움
   }
+  // 서버 소식 (물벼락 · 비둘기 · 바나나 · 아이템 획득 …) → 말풍선
+  readFeed(room) {
+    if (!room.feed || this.state !== 'play') return;
+    for (const f of room.feed) {
+      if (f.id <= (this.feedSeen || 0)) continue;
+      this.feedSeen = f.id;
+      this.raceEvent({ type: f.type, i: f.i, item: f.v, target: f.v }, 'server');
+    }
+  }
+  raceEvent(e, src) { if (src === 'local' && SERVER_EVENTS.has(e.type)) return; super.raceEvent(e); }
   get myBoat() { return this.myIndex ?? 0; }
   // 배마다 탈 사람: 내 배엔 내 아바타, 다른 사람 배엔 그 사람 모습, 나머지는 봇 (room 이 없으면 0번이 나)
   setRiders(room) {
@@ -157,11 +173,14 @@ export class DuckBoatMultiGame extends DuckBoatGame {
         if (Math.abs(sb.z - lb.z) > SNAP) { lb.z = sb.z; lb.x = sb.x; lb.v = sb.v; }
         else { lb.z += (sb.z - lb.z) * PULL; lb.x += (sb.x - lb.x) * PULL; lb.v += (sb.v - lb.v) * PULL; }
         lb.bump = Math.max(lb.bump, sb.bump);
-        if (sb.item !== undefined) lb.item = sb.item; // 물대포는 서버가 정본 (주움 · 씀)
+        if (sb.item !== undefined) lb.item = sb.item; // 아이템은 서버가 정본 (주움 · 씀)
       } else Object.assign(lb, { x: sb.x, z: sb.z, v: sb.v, steer: sb.steer, bump: sb.bump, boost: sb.boost, item: sb.item ?? lb.item });
+      for (const k of EFFECTS) if (sb[k] !== undefined) lb[k] = sb[k];
       if (sb.done && !lb.done) { lb.done = true; lb.rank = sb.rank; }
       if (sb.done) lb.rank = sb.rank;
     }
+    // 바나나 껍질도 서버 것 그대로
+    if (room.drops) this.race.drops = room.drops.map(([x, z]) => ({ x, z, t: this.race.t, by: -1 }));
   }
 
   // ---------- 진행 ----------
