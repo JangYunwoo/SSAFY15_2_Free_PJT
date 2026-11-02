@@ -3,7 +3,7 @@
 <body style="margin:0">
 <script type="module">
 // 논현 가구를 진짜 내 집 실내(Interior · 3단계 큰 집)에 놓고 찍음 (paint-furniture-pngs.mjs --room [--set 2] 가 부름)
-//  set 1 = 1차 25종 · set 2 = 2차 40종 + 사진에 같이 있던 1차 6종
+//  set 1 = 1차 25종 · set 2 = 2차 40종 + 사진에 같이 있던 1차 6종 · set 3 = 3차 29종 (소품은 받침 위)
 //  배치는 서버와 같은 판정(placementError)을 통과해야 함 · 소파에 주인이 앉고 옆에 주민 하나가 서 있음 (크기 비교)
 //  sheet(photo): 원본 사진 | 그림 PNG (사진 번호 순서)
 import * as THREE from 'three';
@@ -67,6 +67,31 @@ const SETS = {
       ['yellow_crescent_lamp', -1.0, 0.0, 0], ['white_crescent_lamp', 1.5, 0.0, 0],
     ]),
     seatOn: 'white_single_sofa', friend: [-0.6, 2.6],
+  },
+  3: {
+    // 요청서 번호 ①~㉘ (㉖ 은 레인지 · 후드 둘) · 시트는 6칸씩
+    order: ['cream_round_l_sofa', 'wood_long_console', 'sheep_mood_lamp', 'reed_diffuser', 'pressed_flower_frame', 'big_leaf_plant',
+      'white_ceramic_lantern', 'wood_lantern', 'wood_round_side_table', 'sunflower_floor_cushion', 'tea_tray_set', 'cake_box_stack',
+      'blanket_rattan_basket', 'wood_louver_partition', 'pink_panel_dining_table', 'pink_shell_chair', 'carrot_cake', 'wood_book_wall_shelf',
+      'pink_kitchen_island', 'pink_kitchen_wagon', 'white_pink_kitchen_cabinet', 'pink_rice_cooker', 'pink_electric_kettle', 'pink_microwave',
+      'white_dish_shelf', 'pink_gas_range', 'white_range_hood', 'strawberry_tart_stand', 'yellow_flower_branch_vase'],
+    cols: 6,
+    // 큰 집(3단계): 뒷벽 분홍 주방 · 가운데 아일랜드 · 다이닝 · 콘솔 뒤 L자 소파 · 소품 10개는 콘솔 · 테이블 · 수납장 · 선반 위에 (올려놓기)
+    layout: at([
+      ['white_pink_kitchen_cabinet', -1.0, -4.3, 0], ['pink_gas_range', 1.4, -4.3, 0], ['white_range_hood', 1.4, -4.3, 0],
+      ['white_dish_shelf', 3.0, -4.3, 0], ['wood_book_wall_shelf', 5.7, 0.4, 3],
+      ['pink_kitchen_island', 1.0, -2.4, 0], ['pink_kitchen_wagon', 2.6, -2.4, 0],
+      ['pink_panel_dining_table', -2.0, -2.4, 0], ['pink_shell_chair', -2.5, -1.4, 2], ['pink_shell_chair', -1.5, -1.4, 2],
+      ['wood_louver_partition', 5.6, -2.0, 3],
+      ['wood_long_console', -3.5, -0.1, 0], ['cream_round_l_sofa', -3.5, 1.5, 0], ['wood_round_side_table', -1.0, 2.0, 0],
+      ['big_leaf_plant', -5.6, -0.1, 0], ['white_ceramic_lantern', -5.6, 3.4, 0], ['sunflower_floor_cushion', -3.0, 3.4, 0],
+      ['tea_tray_set', -2.0, 3.4, 0], ['cake_box_stack', -1.0, 3.0, 0], ['blanket_rattan_basket', 3.8, 1.0, 0],
+      ['sheep_mood_lamp', -3.5, -0.1, 0], ['reed_diffuser', -2.5, -0.1, 0], ['pressed_flower_frame', -4.5, -0.1, 0],
+      ['wood_lantern', -1.0, 2.0, 0], ['carrot_cake', -2.5, -2.4, 0], ['yellow_flower_branch_vase', -1.5, -2.4, 0],
+      ['pink_rice_cooker', -1.5, -4.3, 0], ['pink_electric_kettle', -0.5, -4.3, 0], ['pink_microwave', 1.5, -2.4, 0],
+      ['strawberry_tart_stand', 3.0, -4.3, 0],
+    ]),
+    seatOn: 'cream_round_l_sofa', friend: [1.2, 0.6],
   },
 };
 
