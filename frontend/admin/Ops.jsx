@@ -4,6 +4,7 @@ import { capacityLines } from './adminApi.js';
 import { why } from './adminFormat.js';
 import { TABS } from './adminNav.js';
 import OpsOverview from './OpsOverview.jsx';
+import Term from './Term.jsx';
 
 // 운영 상태: 서버 노드 · 기능 스위치 · AI 생성 대기열
 
@@ -25,7 +26,7 @@ export default function Ops({ onOpenTab }) {
       <h3>서버 노드 · 방 소유</h3>
       {!nodes ? <p>불러오는 중…</p> : (
         <table>
-          <thead><tr><th>노드</th><th>상태</th><th>역할</th><th>색</th><th>drain</th><th>방</th><th>게임별 방 (소유)</th><th>서버 한도 (사용/한도)</th></tr></thead>
+          <thead><tr><th>노드</th><th>상태</th><th>역할</th><th>색</th><th><Term k="drain" /></th><th>방</th><th>게임별 방 (소유)</th><th>서버 한도 (사용/한도)</th></tr></thead>
           <tbody>
             {nodes.map((n) => (
               <tr key={n.url}>

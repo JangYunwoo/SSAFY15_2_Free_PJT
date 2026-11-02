@@ -120,7 +120,7 @@ test('유저 상세 메인 미션 관리 UI는 상태 · 미션 켜기 끄기 ·
   const source = readFileSync(new URL('../admin/Players.jsx', import.meta.url), 'utf8');
   assert.match(source, /메인 미션 진척도 관리/);
   assert.match(source, /현재 차수/);
-  assert.match(source, /현재 단계 코드/);
+  assert.match(source, /현재 단계<\/dt>/);
   assert.match(source, /role="switch"/);
   assert.match(source, /ON · 깸/);
   assert.doesNotMatch(source, /chapter > story\.maxReachedChapter/);

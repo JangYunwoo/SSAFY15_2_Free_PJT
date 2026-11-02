@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { generationAdminApi, metricRows } from './generationAdmin.js';
+import Term from './Term.jsx';
 
 // ============================================================
 //  AI 생성 지표 (8번 5단계) — 프로필별 걸린 시간 평균 · p95, 실패율 · 재시도율, 지금 대기열, GPU 대기열 상한 제안
@@ -34,7 +35,7 @@ export default function GenerationMetrics() {
       {data && (
         <table>
           <thead>
-            <tr><th>종류</th><th>만든 수</th><th>성공</th><th>실패율</th><th>재시도율</th><th>걸린 시간 평균 · p95</th><th>실행 평균 · p95</th><th>지금 대기 · 실행</th></tr>
+            <tr><th>종류</th><th>만든 수</th><th>성공</th><th>실패율</th><th>재시도율</th><th>걸린 시간 평균 · <Term k="p95" /></th><th>실행 평균 · p95</th><th>지금 대기 · 실행</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (

@@ -4,6 +4,7 @@ import { when, why } from './adminFormat.js';
 import { NpcSpeaker } from '../src/game/npcVoice.js';
 import { minuteOf, profileAt } from '../src/game/npcVoiceProfile.js';
 import { CONTROL_LABEL } from './Switches.jsx';
+import Term from './Term.jsx';
 
 // ---------- 주민 (NPC): 운영 화면 (docs/qa/npc-eval/stage6-*.md · 설계 14-2 11단계) ----------
 //  경고 → 운영 모드(LLM · 노트만 · 대화 끔, 사유 필수 · 감사 기록) → 숫자(거르기) → 주민별 → 릴레이 PC → 대사 신고(처리)
@@ -88,7 +89,7 @@ export default function Npc() {
         <>
           <h3>숫자{ops.filtered ? ` (${filter.mode} 만)` : ''}</h3>
           <table>
-            <thead><tr><th>말</th><th>LLM</th><th>노트</th><th>fallback</th><th>timeout</th><th>실패</th><th>성공률</th><th>실패율</th><th>첫 답변 p50</th><th>첫 답변 p95</th><th>전체 p95</th><th>LLM p95</th></tr></thead>
+            <thead><tr><th>말</th><th><Term k="LLM" /></th><th>노트</th><th><Term k="fallback" /></th><th><Term k="timeout" /></th><th>실패</th><th>성공률</th><th>실패율</th><th>첫 답변 <Term k="p50" /></th><th>첫 답변 <Term k="p95" /></th><th>전체 <Term k="p95" /></th><th><Term k="LLM" /> <Term k="p95" /></th></tr></thead>
             <tbody>
               <tr><td>{t.turns}</td><td>{t.llm}</td><td>{t.notes}</td><td>{t.fallback}</td><td>{t.timeouts}</td><td>{t.errors}</td>
                 <td>{pct(t.successRate)}</td><td>{pct(t.failRate)}</td><td>{ms(t.firstP50)}</td><td>{ms(t.firstP95)}</td><td>{ms(t.totalP95)}</td><td>{ms(t.llmP95)}</td></tr>
@@ -100,7 +101,7 @@ export default function Npc() {
             {' '}· 중복 보상 {data.duplicateRewards}건</p>
           <h3>주민별</h3>
           <table>
-            <thead><tr><th>주민</th><th>말</th><th>LLM</th><th>노트</th><th>fallback</th><th>실패율</th><th>p95</th><th>신고</th></tr></thead>
+            <thead><tr><th>주민</th><th>말</th><th><Term k="LLM" /></th><th>노트</th><th><Term k="fallback" /></th><th>실패율</th><th><Term k="p95" /></th><th>신고</th></tr></thead>
             <tbody>
               {npcs.sort((a, b) => b[1].failRate - a[1].failRate || b[1].fallbackRate - a[1].fallbackRate).map(([c, v]) => (
                 <tr key={c} className={v.failRate > 0.05 ? 'warn' : ''}>

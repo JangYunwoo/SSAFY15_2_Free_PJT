@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { moderationLabel } from './moderationLabel.js';
+import { placeName } from './adminWords.js';
 
 // ============================================================
 //  🚨 신고함 (docs/designs/server-scale-and-admin.md F-2, admin-console.md §4)
@@ -101,7 +102,7 @@ function ChatLines({ lines }) {
             <td><small>{when(l.at)}</small></td>
             <td><b>{l.name}</b>{WHO_LABEL[l.who] ? <small className="muted"> ({WHO_LABEL[l.who]})</small> : null}</td>
             <td>{l.text}</td>
-            <td><small className="muted">{l.place}</small></td>
+            <td><small className="muted">{placeName(l.place)}</small></td>
           </tr>
         ))}
       </tbody>
@@ -149,7 +150,7 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
         {ev.moderation && <><dt>자동 판정</dt><dd>{moderationLabel(ev.moderation)}</dd></>}
         <dt>신고 시각</dt><dd>{when(r.createdAt)}{r.updatedAt !== r.createdAt ? ` (마지막 ${when(r.updatedAt)})` : ''}</dd>
         {ev.channel && <><dt>채널</dt><dd>{CHANNEL_LABEL[ev.channel] || ev.channel}{ev.matchId ? <> · 경기 <code>{short(ev.matchId)}</code></> : null}</dd></>}
-        <dt>대상 (그때)</dt><dd>{t.nickname} · <code>{t.publicId}</code> · {t.place || '-'} {t.online ? '🟢' : ''}</dd>
+        <dt>대상 (그때)</dt><dd>{t.nickname} · <code>{t.publicId}</code> · {placeName(t.place)} {t.online ? '🟢' : ''}</dd>
         <dt>상태</dt><dd>{STATUS_LABEL[r.status]}{r.handledBy ? ` · ${r.handledBy} · ${when(r.handledAt)} · ${r.handleNote}` : ''}{r.sanctionId ? <> · 제재 <code>{short(r.sanctionId)}</code></> : null}</dd>
       </dl>
       <h3>대상의 최근 채팅 <small className="muted">(신고 순간 서버가 복사{ev.note === 'NO_CHAT_IN_BUFFER' ? ' · 버퍼에 채팅 없음' : ''})</small></h3>

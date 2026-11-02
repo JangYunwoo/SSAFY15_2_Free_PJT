@@ -25,6 +25,7 @@ import Switches from './Switches.jsx';
 import { adminApi, gateFromError } from './adminApi.js';
 import { when } from './adminFormat.js';
 import { MENU, parseRoute, routeHash, tabLabel } from './adminNav.js';
+import { FRESHNESS } from './adminWords.js';
 
 // ============================================================
 //  동글스울 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
@@ -98,6 +99,10 @@ export default function AdminApp() {
         </div>
       </nav>
       <main>
+        <header className="page-head">
+          <h1>{tabLabel(tab)}</h1>
+          {FRESHNESS[tab] && <span className={`fresh ${FRESHNESS[tab][0]}`}>{FRESHNESS[tab][0] === 'live' ? '● ' : '◷ '}{FRESHNESS[tab][1]}</span>}
+        </header>
         {maint && (
           <div className="maint-banner" role="alert">
             🛠️ 지금 점검 중이에요 · {when(maint.startsAt)} ~ {when(maint.endsAt)} (예상) · 관리자 말고는 섬에 못 들어와요.

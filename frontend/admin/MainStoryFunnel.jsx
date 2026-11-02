@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import Term from './Term.jsx';
 
 // 메인 스토리 이탈 퍼널: 최근 N일 시작자(관리자 제외)가 단계마다 몇 명 끝냈고, 지금 어디에 몇 명 머무는지.
 // 완료 단계 코드와 현재 단계 코드는 이름이 다를 수 있어 표를 둘로 나눈다 (docs/designs/main-story-v2.md 0-9 S0)
@@ -41,7 +42,7 @@ export default function MainStoryFunnel({ api }) {
   return (
     <section>
       <div className="player-heading">
-        <div><h2>메인 스토리 퍼널</h2><small>최근 {days}일 안에 스토리를 시작한 유저 (관리자 제외)</small></div>
+        <div><h2>어디서 그만두나요? <small className="muted">메인 스토리 <Term k="퍼널" /></small></h2><small>최근 {days}일 안에 스토리를 시작한 유저 (관리자 제외)</small></div>
         <label>기간 <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
           {[1, 7, 30, 90].map((d) => <option key={d} value={d}>{d}일</option>)}
         </select></label>

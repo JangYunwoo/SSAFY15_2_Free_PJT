@@ -27,7 +27,7 @@ export const MENU = [
   ] },
   { id: 'analytics', label: '분석', tabs: [
     ['heatmap', '섬 지도'],
-    ['story', '스토리 퍼널'],
+    ['story', '어디서 그만두나요?'],
     ['economy', '경제 지표'],
   ] },
   { id: 'dev', label: '개발용', tabs: [

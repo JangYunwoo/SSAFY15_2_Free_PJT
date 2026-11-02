@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { when, why } from './adminFormat.js';
+import { payloadLines } from './adminWords.js';
 
 // 감사 로그: 관리자가 한 일 (누가 · 언제 · 무엇을 · 왜)
 
@@ -63,7 +64,7 @@ export default function Audit() {
               <tr key={r.id}>
                 <td>{when(r.createdAt)}</td><td>{r.adminNickname}</td><td>{actionLabel(r.action)}</td>
                 <td>{r.targetNickname || <small>{r.targetType} {r.targetId}</small>}</td>
-                <td>{r.reason}</td><td><small>{JSON.stringify(r.payload)}</small></td>
+                <td>{r.reason}</td><td><dl className="payload">{payloadLines(r.payload).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></td>
                 <td>{r.requestId ? <code title={r.requestId}>{String(r.requestId).slice(0, 8)}</code> : <small className="muted">-</small>}</td>
               </tr>
             ))}

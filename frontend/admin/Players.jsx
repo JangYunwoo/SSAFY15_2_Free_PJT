@@ -5,6 +5,7 @@ import { adminApi, coinAdjustment, doneText } from './adminApi.js';
 import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
 import { when, bell, bellValue, why, shortDate, placeName, END_LABEL, minutesSince } from './adminFormat.js';
 import { useAction } from './adminActions.js';
+import { statusLabel, roleLabel, reasonTypeLabel, storyStep } from './adminWords.js';
 import StoryOps from './StoryOps.jsx';
 import StoryReviewMode from './StoryReviewMode.jsx';
 import OnlinePlayers from './OnlinePlayers.jsx';
@@ -107,7 +108,7 @@ export default function Players({ focus, initialFilter, api, onSelect }) {
               {list.map((p) => (
                 <tr key={p.id} className={selected === p.id ? 'on' : ''} onClick={() => pick(p.id)}>
                   <td>{p.nickname}{p.role === 'ADMIN' ? <span className="role-badge">관리자</span> : null}{p.betaTester ? ' 🧪' : ''}</td><td>{bell(p.coinBalance)}</td>
-                  <td>{shortDate(p.createdAt)}</td><td>{shortDate(p.lastSeenAt)}</td><td>{p.status}</td><td>{p.online ? '🟢' : ''}</td>
+                  <td>{shortDate(p.createdAt)}</td><td>{shortDate(p.lastSeenAt)}</td><td>{statusLabel(p.status)}</td><td>{p.online ? '🟢' : ''}</td>
                 </tr>
               ))}
             </tbody>
@@ -266,7 +267,7 @@ function PlayerDetail({ id, api }) {
         <dt>섬 공개 번호</dt><dd><code>{p.publicId || '-'}</code></dd>
         <dt>로그인 아이디</dt>
         <dd>{identity ? identity.map((i) => `${i.provider}: ${i.loginId}`).join(', ') : <>{p.loginProvider === 'GITLAB' ? 'GitLab ' : ''}{p.loginId} <button type="button" className="ghost" onClick={reveal}>보기</button></>}</dd>
-        <dt>상태 · 권한</dt><dd>{p.status} · {p.role}{p.betaTester ? ' · 🧪 베타 테스터' : ''}{p.f1 ? ' · 🏎️ F1' : ''}</dd>
+        <dt>상태 · 권한</dt><dd>{statusLabel(p.status)} · {roleLabel(p.role)}{p.betaTester ? ' · 🧪 베타 테스터' : ''}{p.f1 ? ' · 🏎️ F1' : ''}</dd>
         <dt>가입</dt><dd>{when(p.createdAt)}</dd>
       </dl>
 
@@ -309,7 +310,7 @@ function PlayerDetail({ id, api }) {
       <h3>지갑 · 잔액 {bell(p.coinBalance)}</h3>
       <table>
         <tbody>
-          {ledger.map((t) => <tr key={t.id}><td>{when(t.createdAt)}</td><td>{t.reasonType}</td><td className={t.amount < 0 ? 'minus' : 'plus'}>{t.amount > 0 ? '+' : ''}{bell(t.amount)}</td><td>{bell(t.balanceAfter)}</td></tr>)}
+          {ledger.map((t) => <tr key={t.id}><td>{when(t.createdAt)}</td><td>{reasonTypeLabel(t.reasonType)}</td><td className={t.amount < 0 ? 'minus' : 'plus'}>{t.amount > 0 ? '+' : ''}{bell(t.amount)}</td><td>{bell(t.balanceAfter)}</td></tr>)}
         </tbody>
       </table>
       {p.ledger.length === 0 && <p className="muted">내역이 없어요.</p>}
@@ -396,8 +397,8 @@ function MainStoryManagement({ player, api, onDone }) {
       <h3>메인 미션 진척도 관리</h3>
       <dl>
         <dt>현재 차수</dt><dd>{story.currentChapter}차</dd>
-        <dt>현재 단계 코드</dt><dd><code>{story.currentStep}</code></dd>
-        <dt>진행 상태</dt><dd><b>{story.status}</b></dd>
+        <dt>현재 단계</dt><dd>{storyStep(story.currentStep)} <small className="muted"><code>{story.currentStep}</code></small></dd>
+        <dt>진행 상태</dt><dd><b>{statusLabel(story.status)}</b></dd>
         <dt>도달한 최고 차수</dt><dd>{story.maxReachedChapter}차</dd>
       </dl>
       {story.status !== 'COMPLETED' && <button type="button" className={paused ? 'primary' : 'ghost'} disabled={busy} onClick={toggle}>

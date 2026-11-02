@@ -236,3 +236,14 @@ button.link { background: none; border: none; color: inherit; text-decoration: u
 .heat-legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted, #6b7280); }
 .heat-legend i { display: inline-block; width: 160px; height: 10px; border-radius: 999px; background: linear-gradient(90deg, rgb(59,130,246), rgb(34,197,94), rgb(250,204,21), rgb(220,38,38)); }
 .freshness { font-size: 12px; font-weight: 400; color: var(--muted, #6b7280); margin-left: 6px; }
+/* 어려운 말 풀이 · 화면 머리 (실시간 / 하루 집계) · 감사 로그 내용 */
+abbr.term { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.page-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.page-head h1 { margin: 0; font-size: 20px; }
+.fresh { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.fresh.live { color: var(--good); border-color: var(--good); }
+.fresh.daily { color: #b26a00; border-color: #e0a100; }
+dl.payload { margin: 0; display: grid; gap: 2px; font-size: 12px; }
+dl.payload div { display: flex; gap: 6px; }
+dl.payload dt { color: var(--muted); flex-shrink: 0; }
+dl.payload dd { margin: 0; overflow-wrap: anywhere; }

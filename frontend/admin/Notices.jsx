@@ -4,6 +4,7 @@ import { useOnceKey } from './useOnceKey.js';
 import { adminApi, maintenanceEndText } from './adminApi.js';
 import { when, why } from './adminFormat.js';
 import { askReason } from './adminActions.js';
+import { noticeKind } from './adminWords.js';
 
 const { callOnce } = adminApi(call, newKey);
 
@@ -33,7 +34,7 @@ export default function Notices() {
         <tbody>
           {list.map((a) => (
             <tr key={a.id}>
-              <td>{a.kind}</td><td>{a.title}<br /><small>{a.body}</small></td><td>{when(a.startsAt)} ~ {when(a.endsAt)}</td>
+              <td>{noticeKind(a.kind)}</td><td>{a.title}<br /><small>{a.body}</small></td><td>{when(a.startsAt)} ~ {when(a.endsAt)}</td>
               <td>{a.cancelledAt ? '내림' : '게시'}</td>
               <td>{!a.cancelledAt && a.kind === 'BANNER' && <button type="button" className="ghost" onClick={() => { const reason = askReason(`'${a.title}' 배너 내리기`); if (reason) act(call('POST', `/admin/announcements/${a.id}/cancel`, { reason })); }}>내리기</button>}</td>
             </tr>
