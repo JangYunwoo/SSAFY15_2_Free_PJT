@@ -1081,11 +1081,9 @@ export class World {
   // viewPos: 나무 구역 컬링 · 그림자 기준점. 타이틀 · 투어는 주인공 대신 카메라가 보는 곳을 넘김
   update(dt, t, playerPos, camera, viewPos = playerPos) {
     this.waterTex.offset.x = (t * 0.018) % 1;
-    if (playerPos && camera) {
-      U.stOn.value = 1;
-      U.stP.value.set(playerPos.x, playerPos.y + 0.9 * PERSON, playerPos.z);
-      U.stC.value.copy(camera.position);
-    } else U.stOn.value = 0;
+    // 섬에서는 주인공을 가리는 나무 · 건물을 뚫어 보이게 하지 않음 (2026-11-02: 둘레에 생기는 체크무늬 구멍이 거슬림 ·
+    //  머리 위 이름표로 위치가 보이고 시점을 돌릴 수 있음). 건물 안 가림 뚫기는 interiorCamera.js 가 따로 켬
+    U.stOn.value = 0;
     // 멀리 있는 나무 구역은 안 그림 (휘는 지평선 때문에 자동 컬링 대신 거리로)
     //  해 그림자도 그림자 상자(SHADOW_R) 근처 구역만: 나무는 컬링을 꺼 둬서 그대로 두면 125 안 나무가 전부 그림자 그리기에 들어감
     if (viewPos) for (const im of this.treeMeshes || []) {

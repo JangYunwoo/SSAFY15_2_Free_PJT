@@ -3,7 +3,7 @@ import { reviewModeSummary, reviewReasonError } from './storyReviewText.js';
 import { askConfirm } from './adminDialog.js';
 
 // 스토리 검토 모드 (문종빈/1031/2번작업-추가할일 1장): 켜진 계정은 게임 우상단 ◀ 이전 · 다음 ▶ 으로 메인 스토리를 넘긴다 (보상 없음).
-// 관리자 · 베타 테스터(QA) 계정에만 켤 수 있다. 켜고 끌 때 사유 1~500자 · 감사 로그.
+// 활성 계정이면 일반 계정에도 켤 수 있다 (정지 · 탈퇴 계정 제외). 켜고 끌 때 사유 1~500자 · 감사 로그.
 const why = (e) => e?.message || '요청에 실패했어요';
 
 export default function StoryReviewMode({ player, api }) {
