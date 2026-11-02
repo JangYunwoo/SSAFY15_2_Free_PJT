@@ -3,7 +3,7 @@
 //  - 텃밭은 농장 빌딩 층(야외 테라스, farmTowerInterior.js)에 있다. 여기는 내 텃밭 데이터(서버 /me/farms) · 칸 E · 농부
 //  - 텃밭 분양은 부동산 창 · 농장 상점, 넓히기 · 씨앗 · 작물 팔기는 농장섬 농장 상점(farmShop.js · FarmShop.jsx), 폰 농장 앱은 보기만
 //  - 작물 모형 plotModel: 빈 흙 · 새싹 · 자라는 중 · 다 자람(작물별), 물 필요 💧 · 수확 ✨
-//  - 칸 앞 E: 심기(고른 씨앗 · 한 종류뿐인 씨앗은 바로, 처음 · 다 떨어지면 고르기 창 · R 로 바꾸기) · 물주기 · 비료(자라는 중 · 비료가 있으면) · 거두기
+//  - 칸 앞 E: 심기(고른 씨앗 · 한 종류뿐인 씨앗은 바로, 처음 · 다 떨어지면 고르기 창 · R 로 바꾸기) · 물주기(심은 뒤 한 번) · 비료(물 준 뒤 · 비료가 있으면 → 바로 다 자람) · 거두기
 //  - 다시 부르기: 섬에 들어올 때 · 농부 근처에 올 때(10초에 한 번까지) · 가장 이른 다음 단계 시각에 한 번 · 폰에서 바꿨을 때
 //  밭 앞에서만 하는 것은 클라이언트 UX 다 (서버는 위치를 믿지 않음)
 // ============================================================
@@ -182,11 +182,11 @@ export class FarmField {
     if (st.kind === 'empty') { this.plant(farm, plot); return; }
     if (plot.harvestable) { this.act(() => farmApi.harvest(farm.farmId, plot.slot), (r) => this.harvested(r, plot)); return; }
     if (plot.needsWater) { this.act(() => farmApi.water(farm.farmId, plot.slot), () => sfx.click()); return; }
-    if (plot.readyAt && this.fertilizers > 0) {
-      this.act(() => farmApi.fertilize(farm.farmId, plot.slot), () => { sfx.coin(); toast(`${FERTILIZER.icon} ${josa(FERTILIZER.name, '을', '를')} 줬어요 · ${josa(st.crop?.name || '작물', '이', '가')} 쑥 자랐어요`); });
+    if (this.fertilizers > 0) {
+      this.act(() => farmApi.fertilize(farm.farmId, plot.slot), () => { sfx.coin(); toast(`${FERTILIZER.icon} ${josa(FERTILIZER.name, '을', '를')} 줬어요 · ${josa(st.crop?.name || '작물', '이', '가')} 다 자랐어요! 바로 거둘 수 있어요`); });
       return;
     }
-    if (plot.readyAt) toast(`${st.crop?.name || '작물'} 다음 단계까지 ${leftText(Date.parse(plot.readyAt) - this.now)} · 농장 상점 ${josa(FERTILIZER.name, '으로', '로')} 바로 키울 수 있어요`);
+    if (plot.harvestAt) toast(`${st.crop?.name || '작물'} 다 자라기까지 ${leftText(Date.parse(plot.harvestAt) - this.now)} · 농장 상점 ${josa(FERTILIZER.name, '을', '를')} 주면 바로 거둘 수 있어요`);
   }
 
   /** 빈 칸 앞 R: 심을 씨앗 바꾸기 (고르기 창에서 고른 씨앗으로 이 칸에 심고 다음부터 그걸로) */
