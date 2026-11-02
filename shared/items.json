@@ -68,17 +68,16 @@
   ],
   "faces": {
     "eyes": [
-      { "id": "dot", "name": "콩알 눈" }, { "id": "round", "name": "반짝 눈" }, { "id": "smile", "name": "웃는 눈" },
-      { "id": "sleepy", "name": "졸린 눈" }, { "id": "wink", "name": "윙크" }
+      { "id": "dot", "name": "콩알 눈" }
     ],
     "mouth": [
-      { "id": "small", "name": "작은 입" }, { "id": "cat", "name": "고양이 입" }, { "id": "open", "name": "활짝 웃는 입" }, { "id": "none", "name": "입 없음" }
+      { "id": "small", "name": "작은 입" }
     ],
     "brows": [
       { "id": "none", "name": "눈썹 없음" }, { "id": "round", "name": "동글 눈썹" }, { "id": "thick", "name": "진한 눈썹" }
     ],
     "cheek": [
-      { "id": "blush", "name": "발그레" }, { "id": "freckles", "name": "주근깨" }, { "id": "none", "name": "없음" }
+      { "id": "blush", "name": "발그레" }
     ]
   },
   "hairStyles": [

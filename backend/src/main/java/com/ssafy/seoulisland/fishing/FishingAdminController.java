@@ -69,6 +69,13 @@ public class FishingAdminController {
         return admin.forceRegister(me.playerId(), playerId, code, body == null ? null : body.reason());
     }
 
+    /** 계정 도감 보기 — 읽기 전용 (플레이어 도감과 같은 모양 + speciesName · player) */
+    @GetMapping("/players/{playerId}/collection")
+    public Map<String, Object> collection(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId) {
+        guard.require(me.accountId());
+        return admin.viewCollection(playerId);
+    }
+
     /** 도감 모두 켜기 — 아무 계정, 보상 없음 (운영자 QA) */
     @AdminWrite("FISH_COLLECTION_UNLOCK_ALL")
     @PostMapping("/players/{playerId}/collection/unlock-all")

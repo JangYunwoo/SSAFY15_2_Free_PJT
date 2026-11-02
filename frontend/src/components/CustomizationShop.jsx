@@ -10,7 +10,7 @@ import FurnitureTryRoom from './FurnitureTryRoom.jsx';
 
 const TITLES = { ...Object.fromEntries(EQUIPMENT), furniture: '가구' };
 const WEAR = WEAR_SLOTS.map(([slot]) => slot);
-// 성형외과: 눈썹 · 눈 · 코 · 입 · 볼을 따로 사고 장착 (기본 눈썹 · 눈 · 입 · 볼은 옷장에서 무료)
+// 성형외과: 눈썹 · 눈 · 코 · 입 · 볼을 따로 사고 장착 (기본 눈썹 · 콩알 눈 · 작은 입 · 발그레 볼은 옷장에서 무료)
 const FACE_SLOTS = CLINIC_PARTS.map(([slot]) => slot);
 const FACE_PART = Object.fromEntries(CLINIC_PARTS.map(([slot, part]) => [slot, part])); // 카드 그림: 내 얼굴에 그 부위만 (민머리 · 크게)
 const RESET_NAME = { browItem: '기본 눈썹', eyeItem: '기본 눈', noseItem: '기본 코', mouthItem: '기본 입', cheekItem: '기본 볼' };
@@ -83,7 +83,7 @@ function ItemShop({ engine, player, kind }) {
   return <>
     <p className="shop-desc">{slot === 'furniture' ? '같은 가구를 여러 개 살 수 있어요. 배치는 반 칸 이동 · 90도 회전으로 저장해요.'
       : slot === 'hairItem' ? '한 번 구매하면 계속 사용할 수 있어요. 헤어는 하나만 쓸 수 있고, 새로 고르면 지금 머리와 바꿔요. 주민 작품 거래소에서는 다른 주민이 그린 헤어를 살 수 있어요.'
-      : FACE_SLOTS.includes(slot) ? '성형외과에서만 살 수 있는 눈썹·눈·코·입·볼이에요. 탭을 넘겨 가며 여러 부위를 같이 입어 보고 한 번에 살 수 있어요. 기본 눈썹·눈·입·볼은 옷장에서 무료로 골라요.'
+      : FACE_SLOTS.includes(slot) ? '성형외과에서만 살 수 있는 눈썹·눈·코·입·볼이에요. 탭을 넘겨 가며 여러 부위를 같이 입어 보고 한 번에 살 수 있어요. 기본 눈썹·콩알 눈·작은 입·발그레 볼은 옷장에서 무료로 골라요.'
       : '한 번 구매하면 계속 사용할 수 있어요. 다른 부위끼리는 겹쳐 입고 같은 부위는 바꿔 입어요. 한벌옷을 입으면 상의·하의를 벗어요.'}</p>
     {slot === 'hairItem' && player.look.type !== 'human' ? <p>헤어 아이템은 사람 캐릭터 전용이에요. 동물도 옷과 액세서리를 착용할 수 있어요.</p> : <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
       <div className="shop-tabs">{choices.map((id) => <button key={id} className={`chip${slot === id ? ' on' : ''}`} onClick={() => { setSlot(id); if (face) setSelected(trial[id] || null); else { setSelected(null); engine.previewLook({}); } }}>{TITLES[id]}</button>)}</div>

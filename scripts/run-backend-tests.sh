@@ -4,7 +4,8 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mode="${1:-related}"
 # --shard i/n: a `full` plan runs only shard i of the test classes (scripts/backend-test-shard.sh).
-# Any other plan runs whole on shard 1, and the other shards have nothing to do.
+# A `tests` plan is also split (2026-11-02): its patterns are expanded to test classes and dealt round-robin,
+# so a big MR touching several packages uses both CI slots instead of one. `compile` runs on shard 1 only.
 shard=""
 if [[ "${2:-}" == --shard ]]; then
   shard="${3:-}"
@@ -62,7 +63,7 @@ run_gradle() {
 selected_patterns=()
 deferred=()
 
-if [[ -n "$shard" && "${plan[0]}" != full && "${shard%%/*}" != 1 ]]; then
+if [[ -n "$shard" && "${plan[0]}" == compile && "${shard%%/*}" != 1 ]]; then
   echo "Backend plan is '${plan[0]}', which runs whole on shard 1; nothing to do on shard $shard."
   write_report "plan '${plan[0]}' runs on shard 1 only" 0 0 0
   exit 0
@@ -100,7 +101,31 @@ case "${plan[0]}" in
       write_report "only @Tag(postgres) tests selected; deferred to postgresTest" 0 0 0
       exit 0
     fi
-    echo "Running affected backend tests: ${selected_patterns[*]}"
+    if [[ -n "$shard" ]]; then
+      # 패턴을 실제 테스트 클래스로 펼쳐 칸마다 나눈다 (이름순으로 하나씩 번갈아). 칸에 몫이 없으면 그냥 끝.
+      index="${shard%%/*}" total="${shard##*/}" n=0 mine=()
+      while IFS= read -r cls; do
+        for pattern in "${selected_patterns[@]}"; do
+          # shellcheck disable=SC2053  # 패턴은 글롭으로 맞춘다 (com.x.admin.* 은 하위 패키지까지)
+          if [[ "$cls" == $pattern ]]; then
+            if (( n % total == index - 1 )); then mine+=("$cls"); fi
+            n=$((n + 1))
+            break
+          fi
+        done
+      done < <(bash "$root/scripts/backend-test-shard.sh" 1/1)
+      if (( ${#mine[@]} == 0 )); then
+        echo "Affected backend tests (${selected_patterns[*]}): nothing for shard $shard (${n} classes in all)."
+        write_report "affected tests: none on shard $shard" 0 0 0
+        exit 0
+      fi
+      selected_patterns=("${mine[@]}")
+      args=(--build-cache --no-daemon --max-workers=1 "${test_task[@]}")
+      for pattern in "${mine[@]}"; do args+=(--tests "$pattern"); done
+      echo "Running affected backend tests, shard $shard: ${#mine[@]} of ${n} classes."
+    else
+      echo "Running affected backend tests: ${selected_patterns[*]}"
+    fi
     if (( ${#deferred[@]} > 0 )); then echo "Deferred to postgresTest: ${deferred[*]}"; fi
     run_gradle "changed files map to selected tests" "${args[@]}"
     ;;

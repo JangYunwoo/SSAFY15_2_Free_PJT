@@ -209,4 +209,39 @@ class FishingAdminServiceTest {
         assertThatThrownBy(() -> admin.resetCollection(me, UUID.randomUUID(), "없는 사람"))
                 .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "PLAYER_NOT_FOUND");
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void view_collection_is_read_only_and_matches_the_player_dex_shape() {
+        UUID me = player("ADMIN");
+        UUID user = player("USER");
+        db.update("""
+                INSERT INTO fish_collection(player_id,species_code,first_caught_at,first_catch_id,catch_count,best_cm,best_size_class,last_caught_at)
+                VALUES (?,'MINNOW',now(),?,4,11,'LARGE',now())
+                """, user, UUID.randomUUID());
+        Map<String, Object> mine = collection.mine(user);
+        Map<String, Object> view = admin.viewCollection(user);
+
+        assertThat(view.get("obtained")).isEqualTo(1).isEqualTo(mine.get("obtained"));
+        assertThat(view.get("total")).isEqualTo(mine.get("total"));
+        assertThat(view.get("zones")).isEqualTo(mine.get("zones"));
+        assertThat(view.get("milestones")).isEqualTo(mine.get("milestones"));
+        assertThat(((Map<String, Object>) view.get("player")).get("id")).isEqualTo(user);
+        List<Map<String, Object>> species = (List<Map<String, Object>>) view.get("species");
+        assertThat(species).hasSameSizeAs((List<?>) mine.get("species"));
+        Map<String, Object> minnow = species.stream().filter(s -> "MINNOW".equals(s.get("code"))).findFirst().orElseThrow();
+        assertThat(minnow).containsEntry("obtained", true).containsEntry("count", 4).containsEntry("bestCm", 11)
+                .containsEntry("bestSizeClass", "LARGE");
+        // 안 잡은 어종도 운영자는 이름을 본다 (플레이어 카드의 name 은 여전히 숨김)
+        Map<String, Object> goby = species.stream().filter(s -> "GOBY".equals(s.get("code"))).findFirst().orElseThrow();
+        assertThat(goby).containsEntry("obtained", false).doesNotContainKey("name")
+                .containsEntry("speciesName", rules.current().byCode("GOBY").name());
+
+        // 읽기 전용: 도감 · 보상 · 감사 기록 그대로
+        assertThat(count("SELECT count(*) FROM fish_collection WHERE player_id=?", user)).isEqualTo(1L);
+        assertThat(count("SELECT count(*) FROM fish_collection_rewards WHERE player_id=?", user)).isZero();
+        assertThat(count("SELECT count(*) FROM admin_actions WHERE admin_player_id=?", me)).isZero();
+        assertThatThrownBy(() -> admin.viewCollection(UUID.randomUUID()))
+                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "PLAYER_NOT_FOUND");
+    }
 }
