@@ -30,6 +30,7 @@ import { buildRailway } from './railway.js';
 import { buildResidences } from './residenceBuildings.js';
 import { PlacedHomes } from './placedHomes.js';
 import { HOME_RULES, HOME_SPOT_REASONS, homeLevel } from './homeSites.js';
+import { decorOf, decorPatch, preloadDecor } from './homeDecor.js';
 import { ResidenceInterior } from './residenceInterior.js';
 import { RESIDENCE_BY_CODE, residenceType, residenceUnits, elevatorFloors } from '../data/residences.js';
 import { Interior, SHOP_INFO, freeArea } from './interior.js';
@@ -2035,6 +2036,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     shopDoor ||= hereDoor();
     keys.clear(); closeDialog();
     transition(async () => {
+      await preloadDecor(decorOf(r)); // 무늬 벽지 · 바닥 · 문 · 계단 그림 (없으면 바로)
       const room = homeInterior(r, exitLabel);
       room.resize(innerWidth / innerHeight);
       await warmUp(room.scene, room.camera);
@@ -2049,7 +2051,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 회원 집 방 (r: 들어가기 · 배치 응답) — homeLevel 만큼 넓은 방 · 4단계부터 2층
   function homeInterior(r, exitLabel = null) {
     const room = new Interior('home', { look: S.look, owner: S.name, house: r.items || [], propertyId: r.propertyId,
-      canEdit:r.canEdit !== false,exteriorStyle:r.exteriorStyle,propertyName:r.name, homeLevel: r.homeLevel || 1, wallpaper: r.wallpaper, floorColor: r.floor,
+      canEdit:r.canEdit !== false,exteriorStyle:r.exteriorStyle,propertyName:r.name, homeLevel: r.homeLevel || 1, wallpaper: r.wallpaper, floorColor: r.floor, decor: decorOf(r),
       onLayout: (items) => housing.saveChecked(items) });
     room.homeInfo = { ...r, exitLabel };
     if (exitLabel) for (const sp of room.spots) if (sp.kind === 'exit') sp.label = exitLabel;
@@ -2069,14 +2071,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       toast(room.floor ? '2층이에요' : '1층이에요');
     });
   }
-  // 집을 넓혔을 때 · 벽지 · 바닥을 바꿨을 때 그 집 안에 있으면: 가구 · 층은 그대로 두고 넓어진 방 · 새 벽지 · 바닥으로 다시 지음 (patch: { wallpaper } | { floor })
+  // 집을 넓혔을 때 · 벽지 · 바닥 · 문 · 계단을 바꿨을 때 그 집 안에 있으면: 가구 · 층은 그대로 두고 넓어진 방 · 새 모습으로 다시 지음 (patch: homeDecor.decorPatch)
   function rebuildHomeRoom(propertyId, level, patch = {}) {
     const old = interior;
     if (!old || old.kind !== 'home' || !housing.active || String(old.propertyId) !== String(propertyId) || !old.homeInfo) return;
     transition(async () => {
       if (interior !== old) return;
       old.cancelPlacing(); old.setEditMode(false);
-      const room = homeInterior({ ...old.homeInfo, homeLevel: level, ...patch, items: old.layout }, old.homeInfo.exitLabel);
+      const info = { ...old.homeInfo, homeLevel: level, ...patch, items: old.layout };
+      await preloadDecor(decorOf(info));
+      if (interior !== old) return;
+      const room = homeInterior(info, old.homeInfo.exitLabel);
       room.resize(innerWidth / innerHeight);
       await warmUp(room.scene, room.camera);
       if (interior !== old) return;
@@ -2325,7 +2330,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (pick) {
         const r = await housing.api.placements(pick.spaceId);
         home = { spaceId: pick.spaceId, name: r.name || pick.name, layoutVersion: r.layoutVersion, items: r.items || [], allowance: r.furnitureAllowance || {},
-          homeLevel: r.homeLevel, wallpaper: r.wallpaper, floor: r.floor, exteriorStyle: r.exteriorStyle };
+          homeLevel: r.homeLevel, wallpaper: r.wallpaper, floor: r.floor, exteriorStyle: r.exteriorStyle,
+          wallpaperPattern: r.wallpaperPattern, floorPattern: r.floorPattern, door: r.door, stairs: r.stairs };
       } else {
         home = { spaceId: null, name: '내 집', items: S.house || [], homeLevel: 1,
           allowance: Object.fromEntries(itemsOf('furniture').map((it) => [it.id, save.owned(it.id)])) };
@@ -5775,13 +5781,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return homeResult(r, r.ok ? `집을 넓혔어요! ${info.name}이 됐어요 (-${(r.price ?? info.price).toLocaleString()}냥)${info.floors > 1 && level === 4 ? ' · 계단으로 2층에 올라가 보세요' : ''}` : null, session);
     },
     homeFloor(floor) { goHomeFloor(floor); },
-    // 논현 홈데코: 내 집 실내 벽지 · 바닥 색 (part: 'wallpaper' | 'floor' · null = 기본 · 값은 shared/home-decor.json) — 그 집 안이면 방을 다시 지음
-    async paintHome(spaceId, part, color) {
-      const session = propertySession(), r = await housing.paint(spaceId, part, color);
+    // 논현 홈데코: 내 집 실내 벽지 · 바닥 색 · 무늬, 입구 문 · 계단 모양 (part: 'wallpaper' | 'floor' | 'door' | 'stairs' · 둘 다 null = 기본
+    //  · 값은 shared/home-decor.json) — 그 집 안이면 방을 다시 지음
+    async paintHome(spaceId, part, color, pattern = null) {
+      const session = propertySession(), r = await housing.paint(spaceId, part, color, pattern);
       if (r.ok && isCurrentPropertySession(session) && interior?.kind === 'home' && String(interior.homeInfo?.spaceId) === String(spaceId))
-        rebuildHomeRoom(interior.propertyId, interior.homeLevel, { [part]: r[part] });
-      const what = part === 'floor' ? '바닥' : '벽지';
-      return homeResult(r, r.ok ? r.price > 0 ? `${what}를 새로 칠했어요! (-${r.price.toLocaleString()}냥)` : color ? `이미 그 ${what}예요` : `기본 ${what}로 되돌렸어요` : null, session);
+        rebuildHomeRoom(interior.propertyId, interior.homeLevel, decorPatch(part, r));
+      const what = { floor: '바닥', wallpaper: '벽지', door: '문', stairs: '계단' }[part], verb = color ? '칠했어요' : '바꿨어요';
+      return homeResult(r, r.ok ? r.price > 0 ? `${what}를 새로 ${verb}! (-${r.price.toLocaleString()}냥)` : color || pattern ? `이미 그 ${what}예요` : `기본 ${what}로 되돌렸어요` : null, session);
     },
     async recolorHome(propertyId, placement, look) {
       if (!placement) { toast('먼저 집 자리를 정해 주세요'); return { ok: false }; }

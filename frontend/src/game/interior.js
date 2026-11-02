@@ -24,6 +24,7 @@ import { FRONTS } from './shopFront.js';
 import { fittingBooth, BOOTH_BG } from './fittingBooth.js';
 import { homeLevel as levelOf, homeRoom, stairsRect } from './homeSites.js';
 import { pickStandSpot, seatAway, slideStep, PERSON_CLEAR } from './seatStand.js';
+import { decorMat, tileUv } from './homeDecor.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게 (넓힌 단독주택은 this.halfX · halfZ)
 const HALF_X = 4.6, HALF_Z = 3.6;
@@ -96,7 +97,7 @@ export const SHOP_INFO = {
 };
 
 export class Interior {
-  constructor(kind, { look, owner = '', house = [], onLayout, propertyId = null, canEdit = true, exteriorStyle = 'HANOK', propertyName = '', front, homeLevel = 1, wallpaper = null, floorColor = null } = {}) {
+  constructor(kind, { look, owner = '', house = [], onLayout, propertyId = null, canEdit = true, exteriorStyle = 'HANOK', propertyName = '', front, homeLevel = 1, wallpaper = null, floorColor = null, decor = null } = {}) {
     this.kind = kind;
     this.propertyId = propertyId;
     this.canEdit = canEdit;
@@ -117,7 +118,11 @@ export class Interior {
         ...(palette ? { floor:palette[0],wall:palette[1],accent:palette[2] } : {}),
         ...(wallpaper ? { wall: wallpaper } : {}), ...(floorColor ? { floor: floorColor } : {}) }; // 논현 홈데코에서 바른 벽지 · 바닥 (서버 space_instances.wallpaper_color · floor_color)
       this.customFloor = floorColor; // 2층도 같은 바닥
+      this.decor = decor || {}; // 논현 홈데코 무늬 { wallpaper, floor, door, stairs } (homeDecor.decorOf · 없으면 기본) — 2층도 같은 무늬
+      if (this.decor.wallpaper) this.info.wall = this.decor.wallpaper.swatch; // 무늬 판 뒤 벽 상자 (윗면 테두리 · 바깥) 도 무늬 대표색
     }
+    this.decor ||= {};
+    this.baseboard = this.decor.wallpaper?.baseboard ? decorMat(null, { color: this.decor.wallpaper.baseboard }) : this.info.accent; // 무늬 벽지는 걸레받이 띠 색도 같이 (빛 없이 그 색 그대로)
     this.onLayout = onLayout;
     this.front = front === undefined ? this.info.front : front; // 입구 벽 문·창 (없으면 벽을 세우지 않음 — 카메라는 그대로 열린 앞)
     const S = (this.scene = new THREE.Scene());
@@ -186,7 +191,7 @@ export class Interior {
   // ---------- 방 ----------
   buildRoom() {
     const S = this.scene, info = this.info;
-    this.buildShell(0, info.floor, info.wall, info.accent);
+    this.buildShell(0, info.floor, info.wall, this.baseboard);
     // 간판 (뒷벽 가운데) · 집 안에는 걸지 않음
     if (this.kind !== 'home') {
       const t = signTexture(info.title, { w: 160, h: 40, size: 22 });
@@ -195,17 +200,37 @@ export class Interior {
       this.signMesh = m;
     }
     // 입구 벽: 겉모습 문·창을 안에서 본 모습 (interiorEntrance.js) · 창턱 꽃 상자는 걷기 막음
-    if (this.front) this.colliders.push(...entranceWall(S, { halfX: this.halfX, halfZ: this.halfZ, wall: info.wall, accent: info.accent, front: this.front }));
+    if (this.front) {
+      this.colliders.push(...entranceWall(S, { halfX: this.halfX, halfZ: this.halfZ, wall: info.wall, accent: this.baseboard, front: this.front,
+        doorArt: this.decor.door ? decorMat(this.decor.door) : null }));
+      this.wallpaper(0, this.halfZ + 0.199, this.halfX * 2 + 0.4, Math.PI); // 입구 벽 안쪽 면 (문 · 창은 그 앞)
+    }
     if (this.floors > 1) this.buildUpstairs();
+  }
+  // 무늬 벽지 한 면: 벽 안쪽 면에 붙인 판 (x, z: 판 가운데 · w: 폭 · ry: 방 안쪽을 보게 돌리는 각) — 타일 줄은 바닥에서 시작
+  //  걸레받이(높이 0.25)는 그 앞에 그대로 · 창 · 문은 판보다 방 쪽에 있어 가려지지 않음
+  wallpaper(x, z, w, ry) {
+    const pat = this.decor.wallpaper;
+    if (!pat) return;
+    this.wallMat ||= decorMat(pat, { tiled: true });
+    const m = new THREE.Mesh(tileUv(new THREE.PlaneGeometry(w, WALL_H), { origin: [-w / 2, -WALL_H / 2] }), this.wallMat);
+    m.position.set(x, WALL_H / 2, z); m.rotation.y = ry; this.scene.add(m);
   }
   // 바닥 · 세 벽 · 걸레받이 · 뒷벽 창 (cx: 층 방 가운데 x). 벽 · 창은 장면 바로 아래에 붙임 (카메라 벽 잘라 내기가 장면 자식만 봄)
   buildShell(cx, floorColor, wallColor, accent) {
     const S = this.scene, hx = this.halfX, hz = this.halfZ;
-    const tex = plankTexture(floorColor, '#c99468', '#ffffff'); tex.repeat.set(Math.round(5 * hx / HALF_X), Math.round(4 * hz / HALF_Z));
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(hx * 2 + 0.4, hz * 2 + 0.4), toonMat({ map: tex }));
+    // 바닥: 무늬 바닥(그림 한 장 = TILE_M 미터 · 헤링본은 45° 돌려 V 자가 앞뒤로) · 없으면 나무판
+    const pat = this.decor.floor, fw = hx * 2 + 0.4, fd = hz * 2 + 0.4;
+    const geo = new THREE.PlaneGeometry(fw, fd);
+    let fm;
+    if (pat) { tileUv(geo, { rotation: Math.PI / 4 }); fm = decorMat(pat, { tiled: true }); }
+    else { const tex = plankTexture(floorColor, '#c99468', '#ffffff'); tex.repeat.set(Math.round(5 * hx / HALF_X), Math.round(4 * hz / HALF_Z)); fm = toonMat({ map: tex }); }
+    const floor = new THREE.Mesh(geo, fm);
     floor.rotation.x = -Math.PI / 2; floor.position.x = cx; S.add(floor);
     box(hx * 2 + 0.6, WALL_H, 0.3, wallColor, cx, WALL_H / 2, -hz - 0.35, S);
     for (const sx of [-1, 1]) box(0.3, WALL_H, hz * 2 + 0.6, wallColor, cx + sx * (hx + 0.35), WALL_H / 2, 0, S);
+    this.wallpaper(cx, -hz - 0.199, hx * 2 + 0.4, 0);
+    for (const sx of [-1, 1]) this.wallpaper(cx + sx * (hx + 0.199), 0, hz * 2 + 0.4, -sx * Math.PI / 2);
     box(hx * 2 + 0.6, 0.25, 0.32, accent, cx, 0.12, -hz - 0.32, S);
     for (const sx of [-1, 1]) box(0.32, 0.25, hz * 2 + 0.6, accent, cx + sx * (hx + 0.32), 0.12, 0, S);
     // 뒷벽 창문 (넓은 방은 양끝에 하나씩 더 — 2층집은 오른쪽 끝이 계단이라 왼쪽만)
@@ -216,21 +241,34 @@ export class Interior {
   buildUpstairs() {
     const S = this.scene, info = this.info, hx = this.halfX, hz = this.halfZ, st = stairsRect(hx, hz), wood = '#c99468', rail = '#a8743f';
     // 1층: 뒤로 올라가는 나무 계단 (뒷벽에 닿는 끝이 2층) · 옆 난간
-    const steps = 8, run = (st.z1 - st.z0) / steps, w = st.x1 - st.x0 - 0.1, sx = (st.x0 + st.x1) / 2 - 0.05;
-    for (let i = 0; i < steps; i++) {
-      const h = (i + 1) * (WALL_H / steps), z = st.z1 - (i + 0.5) * run;
-      box(w, h, run, i % 2 ? wood : '#d6a678', sx, h / 2, z, S);
+    const steps = 8, run = (st.z1 - st.z0) / steps, w = st.x1 - st.x0 - 0.1, sx = (st.x0 + st.x1) / 2 - 0.05, rise = WALL_H / steps, lit = this.decor.stairs;
+    if (lit) {
+      // 논현 홈데코 무늬 계단 (원목 조명 계단): 원목 디딤판 · 단마다 앞면 그림 (디딤판 모서리 아래 간접조명 띠 — 빛 없이 늘 밝게) · 양옆 흰 벽 (난간 대신)
+      //  계단 칸은 가구를 놓을 수 없는 자리 (homeSites.homeRoom) → 조명 띠가 가구에 가리지 않음
+      const tread = decorMat(null, { color: '#d8b890' }), side = decorMat(null, { color: '#f6f4f2' }), riser = decorMat(lit), rg = new THREE.PlaneGeometry(w, rise);
+      for (let i = 0; i < steps; i++) {
+        const h = (i + 1) * rise, z = st.z1 - (i + 0.5) * run;
+        box(w, h, run, tread, sx, h / 2, z, S);
+        const face = new THREE.Mesh(rg, riser); face.position.set(sx, h - rise / 2, st.z1 - i * run + 0.004); S.add(face);
+        for (const wx of [st.x0 - 0.04, st.x1 - 0.06]) box(0.08, h + 0.02, run, side, wx, (h + 0.02) / 2, z, S);
+      }
+    } else {
+      for (let i = 0; i < steps; i++) {
+        const h = (i + 1) * rise, z = st.z1 - (i + 0.5) * run;
+        box(w, h, run, i % 2 ? wood : '#d6a678', sx, h / 2, z, S);
+      }
+      const len = st.z1 - st.z0, slope = Math.atan2(WALL_H, len); // 손잡이: 계단 따라 앞(+z)이 낮게
+      box(0.07, 0.07, Math.hypot(len, WALL_H), rail, st.x0 + 0.04, WALL_H / 2 + 0.9, (st.z0 + st.z1) / 2, S).rotation.x = slope;
+      box(0.1, 1.3, 0.1, rail, st.x0 + 0.04, 0.65, st.z1 - 0.06, S);
     }
-    const len = st.z1 - st.z0, slope = Math.atan2(WALL_H, len); // 손잡이: 계단 따라 앞(+z)이 낮게
-    box(0.07, 0.07, Math.hypot(len, WALL_H), rail, st.x0 + 0.04, WALL_H / 2 + 0.9, (st.z0 + st.z1) / 2, S).rotation.x = slope;
-    box(0.1, 1.3, 0.1, rail, st.x0 + 0.04, 0.65, st.z1 - 0.06, S);
     this.rect(st.x0, st.x1, st.z0, st.z1);
     this.spots.push({ kind: 'stairs', to: 1, x: sx, z: st.z1 + 0.55, r: 1.1, label: '⬆ 2층으로 올라가기' });
     // 2층 방: 같은 크기 · 조금 더 밝은 벽 · 앞벽에 창 · 계단 구멍(난간) — 내려가기는 구멍 앞에서 E
     const cx = FLOOR2_X, wall2 = info.wall, floor2 = this.customFloor || '#e8c9a0';
-    this.buildShell(cx, floor2, wall2, info.accent);
+    this.buildShell(cx, floor2, wall2, this.baseboard);
     box(hx * 2 + 0.6, WALL_H, 0.3, wall2, cx, WALL_H / 2, hz + 0.35, S);
-    box(hx * 2 + 0.6, 0.25, 0.32, info.accent, cx, 0.12, hz + 0.32, S);
+    this.wallpaper(cx, hz + 0.199, hx * 2 + 0.4, Math.PI);
+    box(hx * 2 + 0.6, 0.25, 0.32, this.baseboard, cx, 0.12, hz + 0.32, S);
     for (const fx of [-2.2, 2.2]) { box(1.6, 1.1, 0.1, '#ffffff', cx + fx, 1.9, hz + 0.18, S); box(1.42, 0.92, 0.08, '#bfe6f7', cx + fx, 1.9, hz + 0.12, S); }
     const hole = new THREE.Mesh(new THREE.PlaneGeometry(st.x1 - st.x0, st.z1 - st.z0), toonMat('#7a5a3c'));
     hole.rotation.x = -Math.PI / 2; hole.position.set(cx + (st.x0 + st.x1) / 2, 0.01, (st.z0 + st.z1) / 2); S.add(hole);
