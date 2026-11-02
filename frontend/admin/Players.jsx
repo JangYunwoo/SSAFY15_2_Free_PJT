@@ -8,6 +8,7 @@ import { useAction } from './adminActions.js';
 import { statusLabel, roleLabel, reasonTypeLabel, storyStep } from './adminWords.js';
 import StoryOps from './StoryOps.jsx';
 import StoryReviewMode from './StoryReviewMode.jsx';
+import FishDexSwitch from './FishDexSwitch.jsx';
 import OnlinePlayers from './OnlinePlayers.jsx';
 import { DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { askText, askConfirm } from './adminDialog.js';
@@ -275,6 +276,7 @@ function PlayerDetail({ id, api }) {
       <MainStoryManagement key={p.id} player={p} api={api} onDone={load} />
       {p.mainStory && <StoryOps key={`ops-${p.id}`} player={p} api={api} onDone={load} />}
       <StoryReviewMode key={`review-${p.id}`} player={p} api={api} />
+      <FishDexSwitch key={`fishdex-${p.id}`} player={p} />
 
       <form className="nickname-form" onSubmit={renameNickname}>
         <h3>닉네임 변경</h3>

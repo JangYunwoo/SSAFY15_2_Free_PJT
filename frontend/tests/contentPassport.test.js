@@ -47,9 +47,12 @@ test('메인 미션 카드는 진행이 바뀌면 여권을 다시 불러오도�
   const card = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
   const source = await readFile(new URL('../src/components/ContentPassport.jsx', import.meta.url), 'utf8');
   assert.match(card, /progressKey = `\$\{snapshot\?\.status\}:\$\{snapshot\?\.currentStep\}/);
-  assert.match(card, /usePassport\(passportOpen, progressKey\)/);
-  // 여권 버튼은 카드 머리에 (#8: 패널을 스크롤 없이)
-  assert.match(card, /main-story-card-tools">\s*<ContentPassportButton/);
+  assert.match(card, /usePassport\(!!passportOpen, progressKey\)/);
+  // 여권은 메뉴에서 연다 (카드 머리 버튼은 뺌, QA 11-02)
+  assert.doesNotMatch(card, /<ContentPassportButton/);
+  assert.match(card, /useUi\(\(s\) => s\.passportOpen\)/);
+  const hud = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
+  assert.match(hud, /ui\.set\(\{ passportOpen: Date\.now\(\) \}\)}>📘 콘텐츠 여권/);
   assert.match(source, /\[open, refreshKey, api\]/);
   assert.match(source, /api\.passport\(\)/);
 });
