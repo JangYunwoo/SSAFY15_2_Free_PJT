@@ -24,6 +24,7 @@ function fixture(mode = 'world') {
     tour: null, firstTut: null, cab: null, subway: null, trainRide: null, navigation: null, goal: null, homePlacing: null, seaFishing: { active: false },
     interior: {}, ride: { req: null, riding: false }, car: { driving: false }, taxi: { riding: false }, seated: false,
     hideHint() {}, jump: () => actions.push('jump'), interact: () => actions.push('interact'),
+    api: { requestExit() { state.exitConfirm = true; actions.push('requestExit'); } },
     save: { member: false }, npcMic: { cancel() {} }, npcSpeaker: { stop() {} }, clearInterval() {},
   };
   vm.createContext(context);
@@ -55,6 +56,25 @@ test('actual dialogue close clears held interaction and returns focus before mov
   assert.equal(h.keys.has('KeyE'), false);
   h.down(h.event('KeyW'));assert.equal(h.keys.has('KeyW'), true);assert.equal(h.context.dialog, null);
   assert.equal(h.actions.includes('interact'), false);
+});
+test('interior Escape opens logout only when no dialogue or panel is active', () => {
+  const idle = fixture('interior');
+  const esc = idle.event('Escape'); idle.down(esc);
+  assert.equal(esc.defaultPrevented, true);
+  assert.deepEqual(idle.actions, ['requestExit']);
+  idle.down(idle.event('Escape'));
+  assert.deepEqual(idle.actions, ['requestExit']);
+
+  const dialogue = fixture('interior');
+  dialogue.context.dialog = { lines: ['안녕'], i: 0, shown: 2 };
+  dialogue.state.dialog = {};
+  dialogue.down(dialogue.event('Escape'));
+  assert.equal(dialogue.context.dialog, null);
+  assert.equal(dialogue.actions.includes('requestExit'), false);
+
+  const bag = fixture('interior'); bag.state.bag = {};
+  bag.down(bag.event('Escape'));
+  assert.equal(bag.actions.includes('requestExit'), false);
 });
 test('walking away closes a non-editing NPC dialogue without selecting an answer or reopening it', () => {
   for (const mode of ['world', 'interior']) {
