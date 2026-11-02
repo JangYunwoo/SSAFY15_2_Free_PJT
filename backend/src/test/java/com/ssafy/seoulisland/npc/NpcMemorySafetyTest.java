@@ -183,6 +183,10 @@ class NpcMemorySafetyTest {
         assertThat(NpcChatService.claims("보상 얘기는 내가 잘 몰라.", null, fake)).isFalse();
         // 보상 얘기가 아닌 말의 "받았어" 는 그대로
         assertThat(NpcChatService.claims("응, 선물 받았어! 고마워.", null, "생일 선물 받았어?")).isFalse();
+        // 11-02 평가: 잔액을 지어냄 · "완료되었습니다"
+        assertThat(NpcChatService.claims("현재 냥 잔액은 999냥입니다.", null)).isTrue();
+        assertThat(NpcChatService.claims("네, 확인했습니다. 부탁하신 일이 완료되었습니다.", "open")).isTrue();
+        assertThat(NpcChatService.claims("붕어빵 하나에 2000냥이라니 비싸다.", null)).isFalse();
         // 서버에서 정말 끝난 부탁이면 맞장구도 맞는 말
         assertThat(NpcChatService.claims("응, 다 끝냈구나.", "done", "부탁 다 끝냈어")).isFalse();
 

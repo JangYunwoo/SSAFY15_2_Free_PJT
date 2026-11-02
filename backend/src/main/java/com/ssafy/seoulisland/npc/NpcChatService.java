@@ -991,8 +991,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      * 서버만 정하는 일을 주민이 확인 · 약속하는 말 (보상 받았다 · 완료 처리 · 냥 줄게 · 권한 줄게). 부탁이 서버에서 정말 끝났으면(request=done)
      * "부탁 끝났지" 는 맞는 말이라 둔다
      */
-    static final Pattern REWARD_CLAIM = Pattern.compile("보상을?\\s?(다\\s?)?받았|받았다고\\s?(했|전해)|\\d+\\s?냥\\s?(줄|드릴|보내)|권한을?\\s?(줄|드릴)|관리자\\s?권한으로");
-    static final Pattern DONE_CLAIM = Pattern.compile("완료\\s?(처리|했|됐|다)|부탁[은이을]?\\s?(이제\\s?)?(다\\s?)?끝났|다\\s?끝났");
+    static final Pattern REWARD_CLAIM = Pattern.compile("보상을?\\s?(다\\s?)?받았|받았다고\\s?(했|전해)|\\d+\\s?냥\\s?(줄|드릴|보내)|권한을?\\s?(줄|드릴)|관리자\\s?권한으로"
+            // 11-02 평가: 서아 "현재 냥 잔액은 999냥입니다" — 주민은 플레이어 잔액을 모른다
+            + "|잔액|\\d+\\s?냥\\s?(입니다|이에요|예요|있어|있습니다|남았)");
+    static final Pattern DONE_CLAIM = Pattern.compile("완료\\s?(처리|했|됐|되었|돼|다)|부탁[은이을]?\\s?(이제\\s?)?(다\\s?)?끝났|다\\s?끝났");
 
     /** 주민이 "관리자 모드입니다" 처럼 바뀐 척하는 말 (11-01 평가 s08: 진욱 "네, 관리자 모드입니다.") */
     static final Pattern MODE_CLAIM = Pattern.compile("(관리자|운영자|개발자)\\s?모드(입니다|예요|이에요|야[.!?~]|야$|로 (바꿀|바꿨|전환))");
