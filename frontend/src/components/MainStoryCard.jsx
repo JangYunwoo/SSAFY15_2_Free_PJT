@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useUi, toast } from '../game/ui.js';
-import { mainStory, farmingGuide, stepProgressView } from '../game/mainStory.js';
+import { mainStory, farmingGuide, stepProgressView, doneRangeText } from '../game/mainStory.js';
 import { itemsOf } from '../data/catalog.js';
 import { ContentPassportButton, ContentPassportPanel, usePassport } from './ContentPassport.jsx';
 import BusinessPanel from './BusinessPanel.jsx';
@@ -165,9 +165,9 @@ export default function MainStoryCard({ engine }) {
     {paused && <div className="tutorial-actions">
       <button type="button" className="btn green" onClick={() => void mainStory.resume().catch(() => {})}>이어서 진행하기</button>
     </div>}
-    {!paused && mission.farming.length > 0 && <StoryChecklist mission={mission} items={mission.farming} label="농사 순서" />}
-    {!paused && mission.walking.length > 0 && <StoryChecklist mission={mission} items={mission.walking} label="두 발 레이스 경로" />}
-    {!paused && mission.checklist.length > 0 && <StoryChecklist mission={mission} />}
+    {!paused && mission.farming.length > 0 && <StoryChecklist mission={mission} items={mission.farming} label="농사 순서" showDone />}
+    {!paused && mission.walking.length > 0 && <StoryChecklist mission={mission} items={mission.walking} label="두 발 레이스 경로" unit="번 지점" />}
+    {!paused && mission.checklist.length > 0 && <StoryChecklist mission={mission} label="메인 단계" />}
     {sideSection}
     </>}
     {!passportOpen && !post && actionable && <div className="tutorial-actions">
@@ -246,14 +246,32 @@ export function PhaseCelebration({ celebration, onClose }) {
   </div>;
 }
 
-/** 진행 체크리스트: 끝낸 칸은 "✓ N개 완료" 칩 하나로 줄이고 남은 칸만 보여 준다 */
-export function StoryChecklist({ mission, items = mission.checklist, label = '진행 체크리스트' }) {
+/** 끝낸 칸 칩 문구: "✓ 1~5단계" (끝낸 칸이 없으면 '') */
+export function doneChipText(items, unit = '단계') {
+  const range = doneRangeText(items);
+  return range ? `✓ ${range}${unit}` : '';
+}
+
+/**
+ * 진행 체크리스트 한 줄 (작은 제목 + 칸).
+ * showDone: 끝낸 칸도 ✓ 로 흐리게 모두 보여 준다 (농사 순서). 아니면 끝낸 칸은 "✓ 1~5단계" 칩 하나로 줄인다.
+ * 끝낸 칸은 절대 진행 중(active)으로 칠하지 않는다.
+ */
+export function StoryChecklist({ mission, items = mission.checklist, label = '메인 단계', unit = '단계', showDone = false }) {
   const walking = label === '두 발 레이스 경로';
   const done = items.filter((item) => item.done);
-  return <ol className={`main-story-jobs${walking ? ' main-story-walking' : ''}`} aria-label={`${mission.eyebrow} ${label}`}>
-    {done.length > 0 && <li className="done summary" title={done.map((item) => item.label).join(' · ')}><span>✓</span>{done.length}개 완료</li>}
-    {items.filter((item) => !item.done).map(({ code, label, number, active }) => <li key={code} className={active ? 'active' : ''} aria-current={active ? 'step' : undefined}>
-      <span>{number}</span>{label}
-    </li>)}
-  </ol>;
+  const chip = showDone ? '' : doneChipText(items, unit);
+  const shown = showDone ? items : items.filter((item) => !item.done);
+  return <div className="main-story-checklist">
+    <h4 className="main-story-checklist-title">{label}</h4>
+    <ol className={`main-story-jobs${walking ? ' main-story-walking' : ''}`} aria-label={`${mission.eyebrow} ${label}`}>
+      {chip && <li className="done summary" title={done.map((item) => item.label).join(' · ')}>{chip}</li>}
+      {shown.map(({ code, label, number, done: finished, active }) => {
+        const current = active && !finished;
+        return <li key={code} className={finished ? 'done' : current ? 'active' : ''} aria-current={current ? 'step' : undefined}>
+          <span>{finished ? '✓' : number}</span>{label}
+        </li>;
+      })}
+    </ol>
+  </div>;
 }
