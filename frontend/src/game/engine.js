@@ -3292,7 +3292,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   // ---------- 미니맵 (동그란 작은 지도 / M: 큰 지도) ----------
-  const navigationCanWalk = (x, z) => world.canWalkUnder(x, z, 0.3); // 2호선 낮은 비탈 밑으로 길을 내지 않음
+  const navigationCanWalk = (x, z) => world.canWalkUnder(x, z, 0.3); // 보행·길찾기에 같은 판정 사용 (철도 아래도 통과)
   // 길 안내 화살표 경로: 선로 · 벽 옆 · 장식물 옆을 비싸게 + 지그재그 펴기 (guideCost.js · navigation.js smoothWalkingRoute)
   const guideCost = createGuideCost({
     canWalk: (x, z, rad) => world.canWalkUnder(x, z, rad),
