@@ -2466,7 +2466,7 @@ body:has(#garage) #phoneBtn { display: none; }
 #maintenancePanel .panel { max-width: min(90vw, 440px); text-align: center; }
 #maintenancePanel .hint { opacity: .75; font-size: 14px; }
 /* 🗒️ 주민 수첩 (npc-life-companion 10단계) */
-#npcBook { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(480px, calc(100vw - 32px)); max-height: min(620px, calc(100vh - 120px)); display: flex; flex-direction: column; gap: 10px; pointer-events: auto; z-index: 6; }
+#npcBook { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: min(520px, calc(var(--hud-height, 100vh) - 160px)); display: flex; flex-direction: column; gap: 10px; pointer-events: auto; z-index: 6; }
 #npcBook h2 { margin: 0; font-size: 22px; font-weight: var(--weight); }
 .npc-book-sum { margin: 0; font-size: 13px; color: var(--sub); }
 .npc-card-top { display: flex; align-items: center; gap: 10px; }
