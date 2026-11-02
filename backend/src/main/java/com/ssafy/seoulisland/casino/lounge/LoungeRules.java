@@ -12,10 +12,14 @@ public final class LoungeRules {
         if (bets == null || bets.isEmpty() || bets.size()>100) throw new IllegalArgumentException("베팅 영역을 선택해 주세요.");
         Map<String,Long> merged=new LinkedHashMap<>();
         for (Bet b:bets) {
-            if(b==null || b.amount()<100 || b.amount()>1000 || b.amount()%100!=0 || !validTarget(game,b.target())) throw new IllegalArgumentException("베팅은 허용된 영역에 100칩 단위로 추가해 주세요.");
-            merged.merge(b.target(),b.amount(),Long::sum);
+            if(b==null || b.amount()<100 || b.amount()%100!=0 || !validTarget(game,b.target())) throw new IllegalArgumentException("베팅은 허용된 영역에 100칩 단위로 추가해 주세요.");
+            try { merged.merge(b.target(),b.amount(),Math::addExact); }
+            catch(ArithmeticException e){throw new IllegalArgumentException("배당을 계산할 수 있는 정수 범위로 베팅해 주세요.");}
         }
-        if(merged.values().stream().mapToLong(Long::longValue).sum()>1000) throw new IllegalArgumentException("한 판 기본 베팅 한도는 1,000칩이에요.");
+        long total;
+        try { total=merged.values().stream().reduce(0L,Math::addExact); }
+        catch(ArithmeticException e){throw new IllegalArgumentException("배당을 계산할 수 있는 정수 범위로 베팅해 주세요.");}
+        if(total>Long.MAX_VALUE/36)throw new IllegalArgumentException("배당을 계산할 수 있는 정수 범위로 베팅해 주세요.");
         return merged.entrySet().stream().map(e->new Bet(e.getKey(),e.getValue())).toList();
     }
     public static boolean validTarget(String game,String t) {
@@ -56,7 +60,7 @@ public final class LoungeRules {
     public static long baccarat(String target,long stake,int player,int banker) {
         if(player==banker)return target.equals("tie")?stake*9:stake;
         if(player>banker)return target.equals("player")?stake*2:0;
-        return target.equals("banker")?stake+stake*95/100:0;
+        return target.equals("banker")?stake+(stake/100)*95+(stake%100)*95/100:0;
     }
     public static long blackjack(List<Integer> p,List<Integer>d,long stake){return BlackjackRules.payout(p,d,stake);}
 }

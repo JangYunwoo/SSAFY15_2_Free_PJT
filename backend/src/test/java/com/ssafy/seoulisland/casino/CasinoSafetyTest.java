@@ -31,9 +31,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** 13번 6장 카지노 안전 장치 위조 요청 테스트: 베팅 한도 · 하루 순손실 한도 · 무료 칩 현금화 · 재전송 · 동시 요청 · 오버플로. */
-@SpringBootTest(properties = {"app.casino.enabled=true", "app.casino.lounge.initial-grant=1000",
-        "app.casino.blackjack-tick-ms=3600000"})
+@SpringBootTest(properties = {"app.casino.enabled=true", "app.casino.blackjack-tick-ms=3600000"})
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class CasinoSafetyTest {
@@ -41,7 +39,6 @@ class CasinoSafetyTest {
     @Autowired BlackjackService blackjack;
     @Autowired CasinoService legacySlot;
     @Autowired LoungeService lounge;
-    @Autowired CasinoDailyLossCap lossCap;
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate db;
     @MockitoBean Island island;
@@ -51,6 +48,7 @@ class CasinoSafetyTest {
         db.update("INSERT INTO accounts(id,role,status) VALUES (?,'USER','ACTIVE')", account);
         db.update("INSERT INTO players(id,account_id,nickname,coin_balance) VALUES (?,?,?,?)",
                 player, account, "k" + player.toString().substring(0, 8), coins);
+        db.update("INSERT INTO casino_lounge_wallets(player_id,balance,last_grant_date) VALUES(?,1000,CURRENT_DATE)", player);
         when(island.atPokerCasino(account)).thenReturn(true);
         return new PlayerPrincipal(account, player, "주민");
     }
@@ -72,12 +70,12 @@ class CasinoSafetyTest {
         cashier.exchange(me, new CasinoChipService.ExchangeRequest("BUY", quantity), "buy-" + UUID.randomUUID());
     }
 
-    @Test void blackjack_bet_outside_ten_to_five_hundred_is_400_and_changes_nothing() {
+    @Test void blackjack_rejects_invalid_wagers_and_accepts_more_than_five_hundred() {
         PlayerPrincipal me = player(1000);
         blackjack.create(me, "한도 테이블", null);
         blackjack.action(me, "start", null, null);
         long before = chips(me);
-        for (long amount : new long[] {-100, 0, 9, 501, 1_000_000, Long.MAX_VALUE / 5, Long.MAX_VALUE}) {
+        for (long amount : new long[] {-100, 0, 9, Long.MAX_VALUE}) {
             assertThatThrownBy(() -> blackjack.action(me, "bet", amount, "bad-" + amount))
                     .isInstanceOfSatisfying(ApiProblem.class, e -> {
                         assertThat(e.status()).isEqualTo(400);
@@ -86,9 +84,9 @@ class CasinoSafetyTest {
         }
         assertThat(chips(me)).isEqualTo(before);
         assertThat(db.queryForObject("SELECT count(*) FROM casino_lounge_ledger WHERE player_id=? AND reason='BLACKJACK_BET'", Long.class, me.playerId())).isZero();
-        blackjack.action(me, "bet", 500L, "max-bet");
-        assertThat(chips(me)).isEqualTo(before - 500);
-        assertThat(blackjack.state(me).get("maxWager")).isEqualTo(500L);
+        blackjack.action(me, "bet", 600L, "large-bet");
+        assertThat(chips(me)).isEqualTo(before - 600);
+        assertThat(blackjack.state(me)).doesNotContainKey("maxWager");
         assertThat(blackjack.state(me).get("minWager")).isEqualTo(10L);
     }
 
@@ -118,46 +116,28 @@ class CasinoSafetyTest {
     @Test void overflowing_json_numbers_cannot_be_read_into_requests() {
         assertThatThrownBy(() -> json.readValue("{\"kind\":\"bet\",\"amount\":100000000000000000000000}", BlackjackController.Action.class))
                 .isInstanceOf(RuntimeException.class);
-        assertThatThrownBy(() -> json.readValue("{\"direction\":\"BUY\",\"quantity\":2147483648}", CasinoChipService.ExchangeRequest.class))
+        assertThatThrownBy(() -> json.readValue("{\"direction\":\"BUY\",\"quantity\":9223372036854775808}", CasinoChipService.ExchangeRequest.class))
                 .isInstanceOf(RuntimeException.class);
         PlayerPrincipal me = player(1000);
-        for (int quantity : new int[] {0, -1, 1_000_001, Integer.MAX_VALUE, Integer.MIN_VALUE})
+        for (int quantity : new int[] {0, -1, Integer.MIN_VALUE})
             assertThatThrownBy(() -> cashier.exchange(me, new CasinoChipService.ExchangeRequest("BUY", quantity), "q" + quantity))
                     .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.status()).isEqualTo(400));
         assertThat(coins(me)).isEqualTo(1000);
     }
 
-    @Test void concurrent_chip_purchases_never_exceed_the_daily_loss_cap() throws Exception {
+    @Test void concurrent_chip_purchases_have_no_daily_loss_cap() throws Exception {
         PlayerPrincipal me = player(20_000);
         List<Callable<Object>> calls = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
-            String key = "cap-" + i;
+            String key = "buy-" + i;
             calls.add(() -> cashier.exchange(me, new CasinoChipService.ExchangeRequest("BUY", 10), key));
         }
-        int ok = 0, capped = 0;
         try (var pool = Executors.newFixedThreadPool(6)) {
-            for (var future : pool.invokeAll(calls)) {
-                try { future.get(); ok++; }
-                catch (ExecutionException e) {
-                    assertThat(code(e)).isEqualTo("CASINO_DAILY_LOSS_CAP");
-                    capped++;
-                }
-            }
+            for (var future : pool.invokeAll(calls)) future.get();
         }
-        assertThat(ok).isEqualTo(3);
-        assertThat(capped).isEqualTo(3);
-        assertThat(coins(me)).isEqualTo(17_000);
-        assertThat(lossCap.netLossToday(me.playerId(), Instant.now())).isEqualTo(3_000);
-        assertThat(((Map<?, ?>) cashier.balance(me).get("dailyLoss")).get("reached")).isEqualTo(true);
-        // 되팔기는 한도에 닿아도 허용, 되판 만큼 다시 살 수 있다 (순손실 기준)
-        cashier.exchange(me, new CasinoChipService.ExchangeRequest("SELL", 5), "cap-sell");
-        assertThat(lossCap.netLossToday(me.playerId(), Instant.now())).isEqualTo(2_500);
-        assertThatThrownBy(() -> buy(me, 6)).isInstanceOfSatisfying(ApiProblem.class, e -> {
-            assertThat(e.status()).isEqualTo(422);
-            assertThat(e.code()).isEqualTo("CASINO_DAILY_LOSS_CAP");
-        });
-        buy(me, 5);
-        assertThat(lossCap.netLossToday(me.playerId(), Instant.now())).isEqualTo(3_000);
+        assertThat(coins(me)).isEqualTo(14_000);
+        assertThat(chips(me)).isEqualTo(1060);
+        assertThat(cashier.balance(me)).doesNotContainKey("dailyLoss");
     }
 
     @Test void replayed_purchase_key_debits_once_even_when_sent_concurrently() throws Exception {
@@ -170,50 +150,37 @@ class CasinoSafetyTest {
             for (var future : pool.invokeAll(same)) future.get();
         }
         assertThat(coins(me)).isEqualTo(4_000);
-        assertThat(chips(me)).isEqualTo(10);
+        assertThat(chips(me)).isEqualTo(1010);
         assertThat(db.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='CASINO_CHIP_BUY'", Long.class, me.playerId())).isEqualTo(1);
         assertThatThrownBy(() -> cashier.exchange(me, new CasinoChipService.ExchangeRequest("BUY", 20), "same-key"))
                 .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.status()).isEqualTo(409));
     }
 
-    @Test void yesterdays_losses_do_not_count_after_the_five_am_boundary() {
-        PlayerPrincipal me = player(10_000);
-        Instant start = QuestService.periodStart(Instant.now());
-        db.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,created_at) VALUES(?,?,?,?,'CASINO_CHIP_BUY',?)",
-                UUID.randomUUID(), me.playerId(), -3_000, 10_000, Timestamp.from(start.minusSeconds(60)));
-        assertThat(lossCap.netLossToday(me.playerId(), Instant.now())).isZero();
-        buy(me, 30);
-        assertThat(lossCap.netLossToday(me.playerId(), Instant.now())).isEqualTo(3_000);
-        assertThatThrownBy(() -> buy(me, 1)).isInstanceOf(ApiProblem.class).hasMessageContaining("오늘은 여기까지");
+    @Test void exchange_accepts_more_than_the_previous_million_chip_limit() {
+        PlayerPrincipal me=player(200_000_000);
+        buy(me,1_000_001);
+        assertThat(chips(me)).isEqualTo(1_001_001);
+        assertThat(coins(me)).isEqualTo(99_999_900);
+        assertThatThrownBy(()->cashier.exchange(me,new CasinoChipService.ExchangeRequest("BUY",Long.MAX_VALUE),"overflow-price"))
+            .isInstanceOfSatisfying(ApiProblem.class,e->assertThat(e.code()).isEqualTo("INVALID_QUANTITY"));
     }
 
-    @Test void legacy_coin_slot_spin_also_respects_the_daily_loss_cap() {
+    @Test void legacy_coin_slot_has_no_daily_loss_cap() {
         PlayerPrincipal me = player(10_000);
-        buy(me, 30);
-        long before = coins(me);
-        assertThatThrownBy(() -> legacySlot.spin(me.accountId(), "legacy-capped"))
-                .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("CASINO_DAILY_LOSS_CAP"));
-        assertThat(coins(me)).isEqualTo(before);
-        cashier.exchange(me, new CasinoChipService.ExchangeRequest("SELL", 1), "legacy-room");
-        legacySlot.spin(me.accountId(), "legacy-ok");
-        assertThat(lossCap.netLossToday(me.playerId(), Instant.now())).isLessThanOrEqualTo(3_000);
+        buy(me, 40);
+        legacySlot.spin(me.accountId(), "legacy-unlimited");
+        assertThat(db.queryForObject("SELECT count(*) FROM casino_spins WHERE player_id=?", Long.class, me.playerId())).isEqualTo(1);
     }
 
-    @Test void free_lounge_chips_cannot_be_cashed_out_but_bought_chips_can() {
+    @Test void existing_granted_chips_and_winnings_are_ordinary_cashable_chips() {
         PlayerPrincipal me = player(1_000);
-        lounge.enter(me, "enter-" + UUID.randomUUID());
-        assertThat(chips(me)).isEqualTo(1_000);
-        assertThatThrownBy(() -> cashier.exchange(me, new CasinoChipService.ExchangeRequest("SELL", 1), "free-sell"))
-                .isInstanceOfSatisfying(ApiProblem.class, e -> {
-                    assertThat(e.status()).isEqualTo(422);
-                    assertThat(e.code()).isEqualTo("CASINO_CASHOUT_LIMIT");
-                });
-        assertThat(coins(me)).isEqualTo(1_000);
-        buy(me, 5);
-        cashier.exchange(me, new CasinoChipService.ExchangeRequest("SELL", 5), "bought-sell");
-        assertThat(coins(me)).isEqualTo(1_000);
-        assertThatThrownBy(() -> cashier.exchange(me, new CasinoChipService.ExchangeRequest("SELL", 1), "over-sell"))
-                .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("CASINO_CASHOUT_LIMIT"));
-        assertThat(((Map<?, ?>) cashier.balance(me).get("dailyLoss")).get("cashableChips")).isEqualTo(0L);
+        lounge.enter(me, "enter");
+        long existing=(long)Integer.MAX_VALUE+10500;
+        db.update("UPDATE casino_lounge_wallets SET balance=? WHERE player_id=?",existing, me.playerId());
+        var sale=cashier.exchange(me,new CasinoChipService.ExchangeRequest("SELL",existing),"sell-existing");
+        assertThat(sale.body().path("chipBalance").asLong()).isZero();
+        assertThat(coins(me)).isEqualTo(1000+existing*100);
+        assertThatThrownBy(() -> cashier.exchange(me,new CasinoChipService.ExchangeRequest("SELL",1),"oversell"))
+            .isInstanceOfSatisfying(ApiProblem.class,e->assertThat(e.code()).isEqualTo("INSUFFICIENT_CHIP"));
     }
 }

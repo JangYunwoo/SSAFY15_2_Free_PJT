@@ -27,7 +27,7 @@ public class LoungeController {
         for(JsonNode bet:body.path("bets")) {
             JsonNode amount=bet.path("amount");
             if(!bet.path("target").isString() || !amount.isIntegralNumber()
-                    || amount.asDouble()<100 || amount.asDouble()>1000) throw invalidInput();
+                    || amount.asDouble()<100 || !amount.canConvertToLong()) throw invalidInput();
             bets.add(new LoungeRules.Bet(bet.path("target").asString(),amount.asLong()));
         }
         return new LoungeService.StartRequest(body.path("game").asString(),bets);
@@ -49,12 +49,6 @@ public class LoungeController {
     }
     @GetMapping("/state")
     public Map<String,Object> state(@CurrentPlayer PlayerPrincipal p) { return service.state(p); }
-    @PostMapping("/daily")
-    public ResponseEntity<?> daily(@CurrentPlayer PlayerPrincipal p,
-            @RequestHeader(value="Idempotency-Key",required=false) String key,
-            @RequestHeader(value="X-Lounge-Player-ID",required=false) String expectedPlayer) {
-        requireSession(p,expectedPlayer); return response(service.daily(p,key));
-    }
     @PostMapping("/rounds")
     public ResponseEntity<?> start(@CurrentPlayer PlayerPrincipal p,
             @RequestHeader(value="Idempotency-Key",required=false) String key,

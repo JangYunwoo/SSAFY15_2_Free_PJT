@@ -12,7 +12,7 @@ import { ui } from '../../src/game/ui.js';
 import '../../src/styles/style.css';
 import '../../src/styles/casino-controls.css';
 
-const snapshot = { wallet: { balance: 10000, dailyAvailable: true }, history: {}, activeRound: null, lastRound: null };
+const snapshot = { wallet: { balance: 10000 }, history: {}, activeRound: null, lastRound: null };
 const localResponses = new Map([
   ['GET /api/v1/me', { player: { id: 'fixture-player' } }],
   ['GET /api/v1/auth/csrf', { headerName: 'X-Fixture-CSRF', token: 'local-only' }],
@@ -22,7 +22,7 @@ const localResponses = new Map([
   ['GET /api/v1/casino/blackjack/me', null],
   ['GET /api/v1/casino/blackjack/rooms', { items: [{ id: 'fixture-blackjack', name: '로컬 검토 테이블', count: 2, phase: 'WAITING' }] }],
   ['POST /api/v1/casino/blackjack/window/close', null],
-  ['GET /api/v1/casino/chips', { coinBalance: 10000, chipBalance: 1000 }],
+  ['GET /api/v1/casino/chips', { coinBalance: 200000000, chipBalance: 10500 }],
 ]);
 window.casinoFixture = { requests: [], blocked: [], api: 'All API responses are local fixture data. Unknown requests are blocked. No backend writes.' };
 const originalFetch = window.fetch.bind(window);
@@ -31,6 +31,17 @@ window.fetch = async (input, init = {}) => {
   if (!url.pathname.startsWith('/api/')) return originalFetch(input, init);
   const key = `${init.method || input.method || 'GET'} ${url.pathname}`;
   window.casinoFixture.requests.push(key);
+  if (key === 'POST /api/v1/casino/chips/exchange') {
+    const { direction, quantity } = JSON.parse(init.body);
+    const wallet = localResponses.get('GET /api/v1/casino/chips');
+    if (!['BUY', 'SELL'].includes(direction) || !Number.isSafeInteger(quantity) || quantity < 1
+      || (direction === 'BUY' ? wallet.coinBalance < quantity * 100 : wallet.chipBalance < quantity)) {
+      return new Response(JSON.stringify({ code: 'INVALID_EXCHANGE', message: '교환 잔액과 수량을 확인해 주세요.' }), { status: 422 });
+    }
+    wallet.coinBalance += (direction === 'BUY' ? -1 : 1) * quantity * 100;
+    wallet.chipBalance += (direction === 'BUY' ? 1 : -1) * quantity;
+    return new Response(JSON.stringify(wallet), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
   if (!localResponses.has(key)) {
     window.casinoFixture.blocked.push(key);
     return new Response(JSON.stringify({ code: 'FIXTURE_BLOCKED', message: '로컬 검토 화면에서는 서버 변경을 차단합니다.' }), { status: 409 });
@@ -41,7 +52,7 @@ window.fetch = async (input, init = {}) => {
 const panel = new URLSearchParams(location.search).get('panel') || 'lounge';
 const now = Date.now();
 const states = {
-  floor: { floor: true, kind: 'roulette', phase: 'BETTING', roundNo: 12, receivedAt: now, serverNow: new Date(now).toISOString(), bettingClosesAt: new Date(now + 600000).toISOString(), mySeatNo: 1, chipBalance: 1000, maxWager: 1000, members: [], recentResults: [{ roundNo: 11, multiplier: 3 }] },
+  floor: { floor: true, kind: 'roulette', phase: 'BETTING', roundNo: 12, receivedAt: now, serverNow: new Date(now).toISOString(), bettingClosesAt: new Date(now + 600000).toISOString(), mySeatNo: 1, chipBalance: 1000, members: [], recentResults: [{ roundNo: 11, multiplier: 3 }] },
   slot: { kind: 'slot', phase: 'IDLE', balanceVerified: true, chipBalance: 1000, wager: 1, jackpot: 100, reels: [7, 7, 7] },
   roulette: { kind: 'roulette', lobby: true, rooms: [{ id: 'fixture-roulette', name: '로컬 친구방', count: 2, phase: 'START', roundNo: 1 }] },
 };

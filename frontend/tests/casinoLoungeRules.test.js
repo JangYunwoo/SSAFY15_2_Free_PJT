@@ -98,9 +98,12 @@ test('blackjack natural precedence, pushes and player bust precedence',()=>{
   assert.equal(blackjackPayout([5,5,5],[12,8],100),0);
   assert.equal(blackjackPayout([8,8,8],[8,8,8],100),0);
 });
-test('bet boundary rejects invalid units, limits, targets and insufficient balance',()=>{
-  for(const args of [['sicbo',[bet('small',50)]],['sicbo',[bet('small',1100)]],['roulette',[bet('number:37')]],['blackjack',[bet('hand',500)],400],['baccarat',[bet('tie',100.5)]]])assert.throws(()=>validateBets(...args));
+test('bet boundary rejects invalid units, unsafe totals, targets and insufficient balance',()=>{
+  for(const args of [['sicbo',[bet('small',50)]],['roulette',[bet('number:37')]],['blackjack',[bet('hand',500)],400],['baccarat',[bet('tie',100.5)]]])assert.throws(()=>validateBets(...args));
   assert.deepEqual(validateBets('sicbo',[bet('small'),bet('small',200)],300),[bet('small',300)]);
+  assert.deepEqual(validateBets('sicbo',[bet('small',2000),bet('small',3000)],5000),[bet('small',5000)]);
+  assert.throws(()=>validateBets('sicbo',[bet('small',9007199254740900),bet('big',100)]));
+  assert.throws(()=>validateBets('roulette',[bet('number:0',300000000000000)]));
 });
 test('random integer rejects modulo-bias tail and deck retains all cards',()=>{
   const source={getRandomValues(array){array[0]=this.first?17:0xffffffff;this.first=true;}};
@@ -155,11 +158,11 @@ test('practice leave stands active blackjack and replay cannot settle twice',asy
   const result=await service.leave('leave');assert.equal(result.wallet.balance,10100);assert.equal(result.activeRound,null);
   assert.deepEqual(await service.leave('leave'),result);assert.equal((await service.leave('again')).wallet.balance,10100);
 });
-test('practice reset is isolated and daily grant cannot be claimed',async()=>{
+test('practice reset is isolated',async()=>{
   const store=storage();store.setItem('server-wallet','untouched');
   const service=createPracticeService({storage:store,random:()=>0});
   await service.start({game:'roulette',bets:[bet('red')]},'s');
-  await assert.rejects(()=>service.daily());assert.equal((await service.reset()).wallet.balance,10000);
+  assert.equal((await service.reset()).wallet.balance,10000);
   assert.equal(store.getItem('server-wallet'),'untouched');
 });
 test('practice invalid actions and double after hit leave balance unchanged',async()=>{
@@ -174,9 +177,37 @@ test('practice invalid actions and double after hit leave balance unchanged',asy
 });
 test('practice failures never debit and history retains newest three',async()=>{
   const service=createPracticeService({storage:storage(),random:()=>0});
-  await assert.rejects(()=>service.start({game:'sicbo',bets:[bet('small',1100)]},'bad'));
+  await assert.rejects(()=>service.start({game:'sicbo',bets:[bet('small',10100)]},'bad'));
   assert.equal((await service.state()).wallet.balance,10000);
   for(let i=0;i<4;i++)await service.start({game:'roulette',bets:[bet('red')]},`s${i}`);
   const snapshot=await service.state();
   assert.equal(snapshot.wallet.balance,9600);assert.deepEqual(snapshot.history.roulette.map(r=>r.id),['practice-4','practice-3','practice-2']);
+});
+
+test('practice accepts wagers above 1000 and persists the resulting balance',async()=>{
+  const store=storage(),service=createPracticeService({storage:store,random:()=>0});
+  const result=await service.start({game:'roulette',bets:[bet('number:0',2000)]},'large');
+  assert.equal(result.lastRound.wagerTotal,2000);
+  assert.equal(result.lastRound.payoutTotal,72000);
+  assert.equal(result.wallet.balance,80000);
+  assert.equal((await createPracticeService({storage:store}).state()).wallet.balance,80000);
+});
+
+test('practice rejects unsafe payouts without changing persisted chips',async()=>{
+  const store=storage();
+  store.setItem(PRACTICE_STORAGE_KEY,JSON.stringify({balance:9007199254740900,round:null,lastRound:null,history:{sicbo:[],roulette:[],baccarat:[],blackjack:[]},commands:{},sequence:0}));
+  const service=createPracticeService({storage:store,random:()=>0});
+  await assert.rejects(()=>service.start({game:'roulette',bets:[bet('number:0',9007199254740900)]},'overflow'));
+  assert.equal((await service.state()).wallet.balance,9007199254740900);
+});
+
+test('more than 100 chip clicks serialize as one wager per target',()=>{
+  const draft=Array.from({length:101},()=>bet('red',1000));
+  assert.deepEqual(validateBets('roulette',draft,101000),[bet('red',101000)]);
+  assert.equal(draft.length,101);
+});
+
+test('large banker wagers calculate commission before multiplying',()=>{
+  const wager=4000000000000000;
+  assert.equal(settleBaccarat({playerScore:3,bankerScore:7},[bet('banker',wager)])[0].payout,7800000000000000);
 });

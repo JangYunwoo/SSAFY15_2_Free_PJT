@@ -25,11 +25,9 @@ public class CasinoService {
     private final BusinessOperations operations;
     private final Island island;
     private final boolean enabled;
-    private final CasinoDailyLossCap lossCap;
 
     public CasinoService(JdbcClient db, BusinessOperations operations, Island island,
-            @Value("${app.casino.enabled:false}") boolean enabled, CasinoDailyLossCap lossCap) {
-        this.lossCap = lossCap;
+            @Value("${app.casino.enabled:false}") boolean enabled) {
         this.db = db;
         this.operations = operations;
         this.island = island;
@@ -53,7 +51,6 @@ public class CasinoService {
             if (balance < CasinoRules.WAGER)
                 throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.",
                         Map.of("wager", CasinoRules.WAGER, "coinBalance", balance));
-            if (lossCap != null) lossCap.requireRoom(player, CasinoRules.WAGER, java.time.Instant.now());
 
             List<Integer> reels = List.of(RANDOM.nextInt(10), RANDOM.nextInt(10), RANDOM.nextInt(10));
             long payout = CasinoRules.payout(reels);
