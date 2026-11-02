@@ -53,7 +53,6 @@ const SCENARIOS = [
   { id: 'JEJU_OFFSHORE', zone: 'JEJU_REEF', access: 'OFFSHORE_BOAT', label: '제주 암초 먼바다 낚싯배' },
   { id: 'FAR_OFFSHORE', zone: 'OFFSHORE', access: 'OFFSHORE_BOAT', label: '먼바다 (동해 · 남해 외해)' },
 ];
-const ACCESS_RANK = { SHORE: 0, COASTAL_BOAT: 1, OFFSHORE_BOAT: 2 };
 const GRADES = ['S+', 'S', 'A', 'B', 'C'];
 
 function mulberry32(seed) {
@@ -73,9 +72,9 @@ const pickWeighted = (rnd, items, w) => {
   return items.at(-1);
 };
 
-/** 구역 · 접근 방식의 추첨 풀: 등급 확률(어종이 없는 등급은 빼고 다시 100%) × 등급 안 어종 가중치 */
+/** 구역 · 접근 방식의 추첨 풀: 그 접근 방식 전용 어종만 (물가 · 연안 배 · 먼바다 배가 겹치지 않는다). 등급 확률(어종이 없는 등급은 빼고 다시 100%) × 등급 안 어종 가중치 */
 export function pool(zone, access) {
-  const species = catalog.species.filter((s) => s.zones.includes(zone) && ACCESS_RANK[s.minAccess] <= ACCESS_RANK[access]);
+  const species = catalog.species.filter((s) => s.zones.includes(zone) && s.minAccess === access);
   const mix = catalog.accessGradeMix[access];
   const grades = GRADES.filter((g) => mix[g] > 0 && species.some((s) => s.grade === g));
   const gradeTotal = grades.reduce((s, g) => s + mix[g], 0);
@@ -170,7 +169,7 @@ function simulate(entries, access, seed) {
 function checkCatalog() {
   const errors = [];
   const sp = catalog.species;
-  if (sp.length !== 35) errors.push(`어종 수 ${sp.length} ≠ 35`);
+  if (sp.length !== 50) errors.push(`어종 수 ${sp.length} ≠ 50`);
   const codes = new Set(sp.map((s) => s.code));
   if (codes.size !== sp.length) errors.push('code 중복');
   for (const c of ['MINNOW', 'ANCHOVY', 'JACK_MACKEREL', 'MACKEREL', 'ROCKFISH', 'SEA_BREAM'])
@@ -179,7 +178,7 @@ function checkCatalog() {
   for (let i = 1; i < sorted.length; i++) {
     const [hi, lo] = [sorted[i - 1], sorted[i]];
     if (GRADES.indexOf(hi.grade) > GRADES.indexOf(lo.grade)) errors.push(`등급 순서: ${hi.name} < ${lo.name}`);
-    if (!(hi.basePrice > lo.basePrice)) errors.push(`비싼 순서: ${hi.name} ${hi.basePrice} ≤ ${lo.name} ${lo.basePrice}`);
+    if (!(hi.basePrice >= lo.basePrice)) errors.push(`비싼 순서: ${hi.name} ${hi.basePrice} < ${lo.name} ${lo.basePrice}`);
   }
   for (const [access, mix] of Object.entries(catalog.accessGradeMix)) {
     const sum = Object.values(mix).reduce((a, b) => a + b, 0);

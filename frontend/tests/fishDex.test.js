@@ -48,6 +48,7 @@ test('collection rate rounds down and hints never reveal the name', () => {
   assert.equal(rate(0, 0).pct, 0);
   assert.equal(cardTitle(list[1]), '???');
   assert.equal(hintText(list[1], { JEJU_REEF: { name: '제주 암초' } }), '제주 암초 · 먼바다 낚싯배');
+  assert.equal(hintText({ zones: ['HAN_RIVER'], water: 'FRESH', minAccess: 'COASTAL_BOAT' }, { HAN_RIVER: { name: '한강' } }), '한강 · 소형 보트');
 });
 
 test('fish picture shows an unknown silhouette without the name and a colored fish once caught', async () => {
