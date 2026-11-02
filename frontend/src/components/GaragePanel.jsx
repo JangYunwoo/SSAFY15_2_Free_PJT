@@ -5,7 +5,7 @@ import DrawnVehicleBuild from './DrawnVehicleBuild.jsx';
 import DrawnRideActions from './DrawnRideActions.jsx';
 import GarageVehicleList from './GarageVehicleList.jsx';
 import { ACCEPT, checkImageFile, readImage, UPLOAD_ERRORS } from '../vehicle/drawing3d/imageInput.js';
-import { DRAW_COACH, normalizeTarget, SLOT_LABEL, SMALL_TEXT, TARGET_HINT, TARGET_LABEL, TARGET_VIEWS, TARGETS, VIEW_LABEL, viewFor } from './drawGuide.js';
+import { DRAW_COACH, SLOT_LABEL, SMALL_TEXT, TARGET_VIEWS, VIEW_LABEL, viewFor } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
 import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImage, JOB_LABEL } from '../api/generationApi.js';
 import { npcOnboarding } from '../game/npcOnboarding.js';
@@ -69,12 +69,8 @@ const blobImage = (blob) => async () => { const r = await readImage(blob); if (!
 // 그린 탈것을 어느 쪽에서 본 그림인지 (앞모습 · 옆모습 = 부풀린 몸, 앞+옆 = 두 장을 합친 몸). 다음 방문에도 남김 (실패해도 기본값: 앞모습)
 //  (자동차 차체에 그림 색 입히기는 2026-10-24 피드백으로 뺐다 — 저장된 것은 불러오기만 됨)
 const PICK_KEY = 'drawn:pick:v2';
-const readPick = () => {
-  try {
-    const p = JSON.parse(localStorage.getItem(PICK_KEY)) ?? {}, target = normalizeTarget(p.target);
-    return { target, view: viewFor(target, p.view) };
-  } catch { return { target: 'car', view: 'side' }; }
-};
+// 그릴 대상 고르기는 뺐다 (자동차 · 탈것 구분 없음): 늘 자동차 옆모습
+const readPick = () => ({ target: 'car', view: viewFor('car', 'side') });
 const savePick = (pick) => { try { localStorage.setItem(PICK_KEY, JSON.stringify(pick)); } catch { /* 저장 못 해도 이번 판은 그대로 */ } };
 
 export default function GaragePanel({ engine }) {
@@ -100,7 +96,6 @@ export default function GaragePanel({ engine }) {
   const [{ target, view }, setPickState] = useState(readPick);  // { target: 'car' | 'ride', view: 'front' | 'side' | 'both' }
   const setPick = (next) => { setPickState(next); savePick(next); };
   const setView = (v) => setPick({ target, view: viewFor(target, v) });
-  const setTarget = (t) => { const nt = normalizeTarget(t); setPick({ target: nt, view: viewFor(nt, view) }); setSlot('front'); };
   const fileRef = useRef(null);
   const [toolsEl, setToolsEl] = useState(null);   // 그리기 판 도구가 들어갈 오른쪽(폰: 위) 칸
   const [aiAsk, setAiAsk] = useState(null);       // 새 화면: AI 로 보내기 전 확인 { blob, url }
@@ -331,19 +326,9 @@ export default function GaragePanel({ engine }) {
             {!jobOn && (
               <div className="garage-draw-head">
             {jobBanner}
-            {!aiAsk && (
-              <div className="garage-target" role="radiogroup" aria-label="무엇을 그릴까요">
-                <span className="garage-target-q">무엇을 그릴까요?</span>
-                {TARGETS.map((t) => (
-                  <button key={t} type="button" role="radio" aria-checked={target === t} className={`garage-target-btn${target === t ? ' sel' : ''}`} onClick={() => setTarget(t)}>
-                    <b>{TARGET_LABEL[t]}</b><small>{TARGET_HINT[t]}</small>
-                  </button>
-                ))}
-              </div>
-            )}
             {!aiAsk && coach && (
               <div className="garage-coach" role="note" aria-label="그리기 안내">
-                <ul>{DRAW_COACH.map((line) => <li key={line}>{line}</li>)}</ul>
+                <p className="garage-coach-line">{DRAW_COACH.join(' → ')}</p>
                 <button type="button" className="btn green" onClick={closeCoach}>알겠어요</button>
               </div>
             )}
@@ -377,7 +362,6 @@ export default function GaragePanel({ engine }) {
             )}
             {!jobOn && !aiAsk && (
               <div className="garage-draw-side">
-                <p className="garage-target-now" aria-live="polite">지금 그리는 것: <b>{TARGET_LABEL[target]}</b></p>
                 {views.length > 1 && (
                   <div className="vc-chips drawn-view" role="radiogroup" aria-label="어느 쪽에서 본 그림인가요">
                     <span className="drawn-view-q">어느 쪽에서 봤나요?</span>
@@ -412,7 +396,7 @@ export default function GaragePanel({ engine }) {
                   {target === 'car' && <button type="button" className="btn" disabled={aiOff} onClick={() => make()}>AI로 정교하게 만들기</button>}
                   <button type="button" className="btn green big" onClick={buildDrawn}>{target === 'car' ? '3D 자동차 만들기' : '3D 탈것 만들기'}</button>
                 </div>
-                {target === 'car' && aiOff && <p className="garage-note" role="status">지금은 AI 제작 서버가 쉬고 있어요. 3D 자동차 만들기는 할 수 있어요.</p>}
+                {target === 'car' && aiOff && <p className="garage-note" role="status">AI 쉬는 중</p>}
                 {note && <p className="garage-note">{note}</p>}
               </div>
             )}

@@ -58,6 +58,9 @@
 .garage-grade { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 13px;
   background: var(--chip); border: 2px solid var(--grade, #e6e6e6); }
 .garage-grade.full { background: #fff1f0; border-color: #e8786b; color: #b03a2e; }
+button.garage-grade { cursor: pointer; font: inherit; font-size: 13px; color: inherit; }
+.garage-grade.sel { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--grade, #bbb); font-weight: 700; }
+.garage-grade.locked { filter: grayscale(1); opacity: .55; border-color: #c8c8c8; background: #eee; color: #888; }
 .garage-grade-dot { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 50%; vertical-align: middle; border: 1px solid rgba(0, 0, 0, .2); }
 .garage-card-pics { position: relative; display: block; width: 100%; }
 .garage-card-pics > img:first-child, .garage-card-pics > .garage-noimg { display: block; }
@@ -92,6 +95,7 @@
 .garage-target-btn.sel { border-color: var(--green, #6ad28a); background: #effaf2; box-shadow: 0 0 0 3px rgba(106, 210, 138, .25); }
 .garage-target-now { margin: 0; font-size: 14px; }
 .garage-coach { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; background: #fff6dc; border: 1px dashed #f0b44c; }
+.garage-coach-line { flex: 1; margin: 0; font-size: 14px; font-weight: 700; }
 .garage-coach ul { flex: 1; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.5; }
 .garage-job-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .garage-mine { display: flex; flex-direction: column; gap: 8px; }

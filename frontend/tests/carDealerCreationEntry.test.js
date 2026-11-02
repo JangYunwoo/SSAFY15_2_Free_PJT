@@ -35,12 +35,12 @@ test('옷과 가구의 기존 작업실 진입점은 유지한다', () => {
   assert.match(shop, /kind=\{itemKind\} onNew=\{\(\) => openStudio\(itemKind\)\}/);
 });
 
-// Value: protects=1101 #18 — 그리기 tab is canvas-first with a target picker, the 5-step AI view only after 만들기, and no 꾸미기/성능 상점 UI; fails_when=an open job hijacks the canvas, removed tabs/buttons come back, or the picker disappears; why_new=garage flow changed; seam=none; no_claim=browser rendering
+// Value: protects=1101 #18 — 그리기 tab is canvas-first without a target picker (always car), the 5-step AI view only after 만들기, and no 꾸미기/성능 상점 UI; fails_when=an open job hijacks the canvas, removed tabs/buttons come back, or the car/ride picker returns; why_new=garage flow changed; seam=none; no_claim=browser rendering
 test('차고 그리기 탭은 그림판 먼저 · 대상 고르기 · AI 진행은 만들기 뒤에만, 꾸미기 · 성능 상점 없음', () => {
   assert.match(garage, /const jobOn = showJob && phase !== 'idle'/);
   assert.match(garage, /setShowJob\(true\); \/\/ 만들기를 누른 뒤에만/);
   assert.doesNotMatch(garage, /RESUME_PHASES/);
-  assert.match(garage, /role="radiogroup" aria-label="무엇을 그릴까요"/);
+  assert.doesNotMatch(garage, /aria-label="무엇을 그릴까요"/, '자동차 · 탈것 고르기 없음 (늘 자동차)');
   assert.match(garage, /subject=\{target\}/);
   assert.doesNotMatch(garage, />꾸미기<\/button>|>성능 상점<\/button>|색 바꾸기|VehicleModelShop|VehicleCustomizationPanel/);
   assert.match(garage, /<GarageVehicleList /);
