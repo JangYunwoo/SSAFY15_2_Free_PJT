@@ -1449,9 +1449,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return;
     }
     if (MOVE_KEYS.includes(e.code)) {
-      // 차 자동 운전 중에 운전 키를 누르면 직접 운전으로 바꾸고 길 안내는 계속 (걷기 자동 이동은 예전처럼 멈춤)
-      if (navigation?.automatic && navigation.mode === 'car') { navigation.automatic = false; toast('직접 운전으로 바꿨어요. 길 안내는 계속돼요'); }
-      else if (navigation?.automatic) stopNavigation();
+      // 자동 이동 중에 이동 키를 누르면 직접 조작으로 바꾸고 길 안내는 계속 (차 · 걷기 모두)
+      if (navigation?.automatic) manualTakeover();
       else if (boatGuide?.automatic) boatAutoManual(); // 배 자동 운항도 차처럼: 직접 운전으로 바꾸고 뱃길 안내는 계속
       goal = null; hideHint();
     }
@@ -3043,7 +3042,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       placeClickMovementMarker(marker, q.x, q.z, surfaceY);
       return;
     }
-    if (navigation?.automatic) stopNavigation();
+    if (navigation?.automatic) manualTakeover(); // 클릭으로 걸어도 길 안내는 계속
     goal = planClickMovement(player.position, q);
     if (!goal) { marker.visible = false; toast('그곳까지 이어지는 길을 찾지 못했어요. 다른 곳을 눌러 주세요'); return; }
     placeClickMovementMarker(marker, goal.x, goal.z, surfaceY);
@@ -3545,6 +3544,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   // 검색 장소와 지도에서 고른 자리가 함께 쓰는 길 안내 시작 · 실패하면 이전 안내는 그대로 둠
   //  섬 ↔ 본토처럼 물 건너 목적지면 (islandRoute.js) 지금 땅의 선착장까지 먼저 안내하고, 배를 타면 도착 선착장 → 목적지로 이어 간다
+  // 자동 이동 → 직접 조작: 바닥 길 안내는 그대로 두고 자동으로 가는 것만 멈춤 (1102: 걷기도 차처럼)
+  function manualTakeover() {
+    if (!navigation?.automatic) return;
+    navigation.automatic = false;
+    if (ui.get().navigation) ui.set({ navigation: { ...ui.get().navigation, automatic: false } });
+    toast(navigation.mode === 'car' ? '직접 운전으로 바꿨어요. 길 안내는 계속돼요' : '직접 걷기로 바꿨어요. 길 안내는 계속돼요');
+  }
   function startNavigationTo({ x, z, name, id, r }, automatic = false) {
     if (mode !== 'world' || !player) return { ok: false, reason: 'mode' };
     if (automatic && autoMoveLocked()) return { ok: false, reason: 'storyLocked' };
@@ -6211,11 +6217,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     padStick(x, y) {
       if (ui.get().casino) return;
       if (x == null) { stick = null; return; }
-      if (!stick && navigation?.automatic) stopNavigation();
+      if (!stick && navigation?.automatic) manualTakeover();
       if (!stick && boatGuide?.automatic) boatAutoManual();
       stick = { x, y }; goal = null; taxi.goal = null; hideHint();
     },
-    padKey(code, down) { if (ui.get().casino) return; if (down) { if (navigation?.automatic && MOVE_KEYS.includes(code)) stopNavigation(); if (boatGuide?.automatic && MOVE_KEYS.includes(code)) boatAutoManual(); keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
+    padKey(code, down) { if (ui.get().casino) return; if (down) { if (navigation?.automatic && MOVE_KEYS.includes(code)) manualTakeover(); if (boatGuide?.automatic && MOVE_KEYS.includes(code)) boatAutoManual(); keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
       closeSlotSession();
       stopFloorRoulette();
