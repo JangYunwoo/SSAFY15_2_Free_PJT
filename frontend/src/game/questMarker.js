@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { PERSON } from './seoulMap.js';
 
-export const QUEST_MARKER_SIZE = Object.freeze({ width: 0.6, height: 0.75, headGap: 0.08 });
+export const QUEST_MARKER_SIZE = Object.freeze({ width: 0.7, height: 0.875, headGap: 0.08 });
 
 // 카메라 방향을 따라가는 표식. 깊이 검사를 유지해 건물 뒤에서는 가린다.
 export function createQuestMarker() {
   const materials = Object.fromEntries(['!', '?'].map((text) => {
-    const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 320;
+    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 640;
     const ctx = canvas.getContext('2d');
-    ctx.scale(2, 2);
+    ctx.scale(4, 4);
     // 둥근 획을 직접 그려 운영체제 글꼴에 관계없이 부드러운 모양을 유지한다.
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const draw = () => {
@@ -23,7 +23,7 @@ export function createQuestMarker() {
       ctx.beginPath(); ctx.moveTo(64, 127); ctx.lineTo(64, 128); ctx.stroke();
     };
     // 배경·테두리 없이 큼직한 기호 자체를 밝게 그린다. 완료는 조금 따뜻한 금색.
-    ctx.lineWidth = 29; ctx.strokeStyle = text === '?' ? '#ffd24a' : '#ffe342'; draw();
+    ctx.lineWidth = 34; ctx.strokeStyle = text === '?' ? '#ffe94a' : '#fff15a'; draw();
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
     return [text, new THREE.SpriteMaterial({ map, depthTest: true, depthWrite: false, toneMapped: false })];
