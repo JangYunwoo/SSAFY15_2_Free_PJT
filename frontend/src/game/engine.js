@@ -21,7 +21,7 @@ import { Tour, VIEW as TOUR_VIEW } from './tour.js';
 import { U, WORLD_CURVE, basic } from './toon.js';
 import { clickMovementGoal, clickMovementStep, createClickMovementMarker, placeClickMovementMarker } from './clickMovement.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
-import { ui, toast, mailPopup } from './ui.js';
+import { ui, toast, mailPopup, questCompleted } from './ui.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
 import { openAuthShortcut } from './authShortcut.js';
 import { logoutFromWorld } from './logoutFromWorld.js';
@@ -5133,8 +5133,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         d.talk.stale = true;
         if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance);
         if (r.bond) d.talk.onBond?.(d.talk.def.code, r.bond);
-        const note = requestToast(r);
-        if (note) toast(note);
+        // 부탁을 끝내면 퀘스트 완료와 같은 큰 카드 (+N냥 · 냥 날아가기). 새 부탁 · 선물은 지금처럼 토스트
+        if (r.state === 'done') {
+          sfx.gold();
+          questCompleted({ code: `npc-request:${d.talk.def.code}`, title: `${d.baseName || d.talk.def.name}의 부탁`, coins: r.bells || 0, icon: '🙋',
+            heading: '부탁 완료!', kicker: 'NEIGHBOR REQUEST', note: r.bells > 0 ? null : '친밀도가 올랐어요 (오늘 받을 냥은 다 받았어요)' });
+        } else {
+          const note = requestToast(r);
+          if (note) toast(note);
+        }
         d.accept = r.state === 'asked'; // 새 부탁이면 [🙋 부탁 있어?] 자리에 [👍 수락하기] — 누르면 대화창을 닫음
         if (dialog === d) showNpcReply(d, r);
         return;
