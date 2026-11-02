@@ -12,6 +12,9 @@ export const LOOKS = {
   'preview-acc-marker-mustache': { view: 'face', faceDeco: 'mustache_marker', hairStyle: 'bob', hair: '#1f1d1f' },
   // 곰돌이 귀 후드 · 라벤더 스트라이프 원피스 · 크리스탈 펜던트 · 테디베어 · 화이트 니삭스 (재사용) · 베이지 앵클부츠
   teddyHood: { hat: 'hood_bear_gray', onepiece: 'dress_stripe_lavender', neckAcc: 'necklace_crystal_pendant', socks: 'socks_white_knee', shoes: 'shoes_bootie_beige', handAcc: 'doll_teddy_beige', hairStyle: 'bob', hair: '#2e2433' },
+  // 파랑 물고기 모자: 머리 · 모자 크게 (갈색 머리 + 동그란 안경 · 양갈래)
+  fishHood: { view: 'hat', hat: 'hood_fish_blue', faceAcc: 'glasses_round', hairStyle: 'short', hair: '#6b4226' },
+  fishHoodTwin: { view: 'hat', hat: 'hood_fish_blue', hairStyle: 'twintail', hair: '#6b4226' },
   // 체리 티 코디: 전체 · 아이템마다 (검은 단발 · 백팩은 긴 머리로 헤어 겹침도)
   cherry: { top: 'tee_cherry_yellow', bottom: 'skirt_denim_mini', shoes: 'shoes_canvas_black', bag: 'backpack_charcoal', hairStyle: 'bob', hair: '#1f1d1f' },
   cherryTee: { top: 'tee_cherry_yellow', hairStyle: 'bob', hair: '#1f1d1f' },

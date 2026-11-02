@@ -5,7 +5,7 @@
 //   T.X(d, y): 정면 가운데에서 겉면 따라 d 칸 · T.XA(a): 둘레 각도 a · T.Y(y): 높이 · T.dx(d, y): 겉면 d 칸의 가로 픽셀
 //   셔츠 소매는 아래 띠 (v 0 ~ 0.14 · 왼쪽 절반 = 왼팔 · 오른쪽 절반 = 오른팔 · 아래 절반 = 아래팔 · 위 절반 = 위팔)
 // ============================================================
-import { HOOD, HOOD_EDGE, TEDDY_UV as U, BACKPACK, BANDANA, SPORT_SHADES, sportShadesPath } from '../../src/game/character.js';
+import { HOOD, HOOD_EDGE, TEDDY_UV as U, FISH, BACKPACK, BANDANA, SPORT_SHADES, sportShadesPath } from '../../src/game/character.js';
 
 const TAU = Math.PI * 2;
 const hex = (h, d) => { const n = parseInt(h.slice(1), 16), c = (v) => Math.max(0, Math.min(255, v + d)); return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => c(v).toString(16).padStart(2, '0')).join('')}`; };
@@ -503,6 +503,29 @@ function bearHood(g, T, { base, shade, light }) {
     const x = rnd(i, 6) * W, y = rnd(i, 7) * H, a = rnd(i, 8) * TAU, l = 5 + rnd(i, 9) * 7;
     g.strokeStyle = rgba(rnd(i, 10) > 0.5 ? '#ffffff' : shade, 0.08); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l, y + Math.sin(a) * l * 0.4, x + Math.cos(a + 0.6) * l * 1.6, y + Math.sin(a + 0.6) * l); g.stroke();
   }
+}
+
+// ---------- 파랑 물고기 탈 (character.js FISH 달걀형 껍질: 가로 = 둘레 각도 (가운데 = 정면 · + = 보는 사람 오른쪽 · 양 끝 = 뒤) · 세로 = 높이 (아래 목 FISH.y0 → 꼭대기)) ----------
+//  앞 위 넓게 밝은 하이라이트 · 아래 · 얼굴 구멍 둘레 그늘 · 두 눈 사이 위 갈색 곡선 무늬 · 오른쪽 위 짙은 점무늬 · 뒤 가운데 등지느러미로 이어지는 짙은 줄 · 천 결 (눈 · 입술 · 지느러미는 입체)
+function fishHood(g, T, { base, shade, light, brow, spot }) {
+  const { W, H } = T, [, cy] = FISH.c, [rx, ry] = FISH.r, top = cy + ry, X = (phi) => W * (0.5 + phi / TAU), Y = (y) => H * (1 - (y - FISH.y0) / (top - FISH.y0));
+  const R = (y) => rx * Math.sqrt(Math.max(0.05, 1 - ((y - cy) / ry) ** 2));
+  const at = (phi, y, draw) => { g.save(); g.translate(X(phi), Y(y)); g.scale(W / (TAU * R(y)), H / (top - FISH.y0)); draw(); g.restore(); }; // 칸 단위 (아래가 +)
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  let gr = g.createRadialGradient(X(0), Y(5.6), 10, X(0), Y(5.6), W * 0.3); gr.addColorStop(0, rgba(light, 0.75)); gr.addColorStop(1, rgba(light, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, W, H); // 앞 위 넓은 빛
+  gr = g.createLinearGradient(0, Y(top), 0, Y(top - 2)); gr.addColorStop(0, rgba(light, 0.6)); gr.addColorStop(1, rgba(light, 0)); g.fillStyle = gr; g.fillRect(0, 0, W, Y(top - 2)); // 정수리
+  gr = g.createLinearGradient(0, Y(-1.5), 0, H); gr.addColorStop(0, rgba(shade, 0)); gr.addColorStop(1, rgba(shade, 0.7)); g.fillStyle = gr; g.fillRect(0, Y(-1.5), W, H - Y(-1.5)); // 아래 · 목 쪽 그늘
+  for (const x0 of [0, W]) { gr = g.createLinearGradient(x0, 0, x0 ? x0 - W * 0.25 : W * 0.25, 0); gr.addColorStop(0, rgba(shade, 0.55)); gr.addColorStop(1, rgba(shade, 0)); g.fillStyle = gr; g.fillRect(x0 ? x0 - W * 0.25 : 0, 0, W * 0.25, H); } // 뒤쪽
+  // 얼굴 구멍 둘레 그늘 (구멍 바깥 앞면 · 입술 테 뒤로 살짝 패인 느낌)
+  const { cy: hy, rx: hx, ry: hh } = FISH.hole;
+  at(0, hy, () => { const k = hh / hx; g.scale(1, k); const rg = g.createRadialGradient(0, 0, hx * 0.9, 0, 0, hx * 1.35); rg.addColorStop(0, rgba(shade, 0.65)); rg.addColorStop(1, rgba(shade, 0)); g.fillStyle = rg; g.beginPath(); g.arc(0, 0, hx * 1.35, 0, TAU); g.fill(); });
+  for (const o of [0, W]) { g.fillStyle = rgba(shade, 0.75); g.fillRect(o - 12, 0, 24, Y(1.5)); } // 뒤 가운데 줄
+  // 두 눈 사이 위 갈색 곡선 무늬 (눈썹처럼 살짝 휨 · 가운데 굵게)
+  at(0, 7.25, () => { g.strokeStyle = brow; g.lineCap = 'round'; g.lineWidth = 0.42; g.beginPath(); g.moveTo(-1.7, 0.35); g.quadraticCurveTo(0, -0.35, 1.7, 0.25); g.stroke(); });
+  // 오른쪽 위 짙은 점무늬 (오른쪽 눈 바깥 위)
+  for (const [phi, y, r] of [[0.8, 6.3, 0.3], [0.92, 5.3, 0.24], [0.78, 4.4, 0.2], [1.0, 6.6, 0.17], [1.02, 4.3, 0.15]]) at(phi, y, () => { g.fillStyle = spot; g.beginPath(); g.ellipse(0, 0, r * 1.25, r, 0.4, 0, TAU); g.fill(); });
+  for (let i = 0; i < 9000; i++) { g.fillStyle = rgba(rnd(i, 1) > 0.5 ? '#ffffff' : shade, 0.04); g.beginPath(); g.arc(rnd(i, 3) * W, rnd(i, 4) * H, 1 + rnd(i, 5) * 1.5, 0, TAU); g.fill(); } // 천 결
 }
 
 // ---------- ⑪ 앵클부츠 윗부분 (반구 uv · 가운데 = 앞코 · 세로 = 밑창 쪽 0 → 발등 꼭대기 1): 부드러운 스웨이드 결 · 앞코 박음질 · 옆 이음선 · 끈 없음 ----------
@@ -1045,6 +1068,7 @@ export const JOBS = [
   { file: 'face-mustache-marker', frame: 'faceLow', paint: markerMustache, opts: { ink: '#2a2a2e', bleed: '#4a4a50' } },
   { file: 'dress-stripe-lavender', frame: 'dress', paint: alineDress, opts: { base: '#ede6e1', stripe: '#b8adb8', motif: '#8f8490', white: '#f7f4f3', band: '#c4b8c2', lace: '#faf8f7', shade: '#9c919d' } },
   { file: 'hat-hood-bear-gray', paint: bearHood, opts: { base: '#aaa6c6', shade: '#8985a8', light: '#cfcde4' } },
+  { file: 'hat-hood-fish-blue', paint: fishHood, opts: { base: '#4e7398', shade: '#3a5878', light: '#6a8cb0', brow: '#7a4a2e', spot: '#34506e' } },
   { file: 'shoes-bootie-beige', paint: bootie, opts: { base: '#c4b48f', dark: '#8a7a58', stitch: '#e8dfc8' } },
   { file: 'acc-teddy-bear-beige', paint: teddy, opts: { base: '#d8c1ad', shade: '#bba08b', cream: '#f0e5da', pad: '#c6a797', eye: '#3a3036' } },
   { file: 'acc-crystal-pendant', paint: crystal, opts: { base: '#e6ecf4', shade: '#b7c3d6', violet: '#d7cde5', spark: '#ffffff' } },

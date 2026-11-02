@@ -152,7 +152,7 @@ const OVER_K = 1.08, KNIT_K = 1.13;
 const topHem = (it) => it?.len ?? -0.12;
 // 목까지 지퍼를 잠근 아우터 (숏패딩 · 크롭 집업 · 싸피 후드): 목 소품은 그 속에 가려져 그리지 않음 (깃 사이로 비치지 않게)
 const CLOSED_NECK = new Set(['puffer', 'zipcrop', 'ssafyhood', 'raincoat']);
-const COVER_HATS = new Set(['bandana', 'knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood']);
+const COVER_HATS = new Set(['fishhood', 'bandana', 'knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood']);
 
 // ---------- 공용 지오메트리 ----------
 const GC = {};
@@ -452,6 +452,7 @@ export const HAT_FIT = {
   straw: { cut: 0.26 * 11.3, r: (y) => (y > 0.57 * 11.3 ? 0 : 0.41 * 11.3 - 0.05 * 11.3 * Math.max(0, (y - 0.27 * 11.3) / (0.3 * 11.3))), cz: 0 }, // 챙 위는 모자 몸통 안
   catbeanie: FUR_BEANIE, stripecat: FUR_BEANIE, bunnybeanie: FUR_BEANIE, bearbeanie: FUR_BEANIE, knitbeanie: FUR_BEANIE,
   bearhood: { cut: -6.0, r: (y) => hoodR(y), cz: -0.3 }, // 껍질 안쪽 (HOOD.c · 얼굴 앞은 열려 있어 앞머리는 그대로)
+  fishhood: { cut: -6.0, r: (y) => fishInnerR(y), cz: -0.2 }, // 물고기 탈: 큰 달걀형 껍질 안쪽 (얼굴 구멍으로 앞머리만 보임)
   boater: { cut: 0.26 * 11.3, r: (y) => (y > 0.53 * 11.3 ? 0 : 0.4 * 11.3), cz: 0 }, // 곧은 원통 몸통 · 평평한 윗면 아래
   // 두건: 아랫선 (둘레 각도마다) 위는 몸통 속 · 그 아래 이마 쪽 (정면 ±0.7 ~ 1.3) 은 머리 속으로 (앞머리를 숨김) · 옆 · 뒤는 그대로 두건 아래로
   bandana: { cut: -0.9, r: (y, a = 0) => (y >= BANDANA.edge(a) + 0.15 ? bandanaR(y) - 0.08 : 3.5 + 4 * sstep(0.7, 1.3, Math.abs(a))), cz: -0.2 }, // 정면 → 옆으로 갈수록 덜 넣음
@@ -555,6 +556,64 @@ function hoodGeo(k = 1, nu = 72, nv = 26) {
 }
 // 얼굴 둘레 도톰한 말린 테 (얼굴 구멍 둘레만 · 양 끝은 턱 아래에서 껍질 속으로)
 const hoodRimGeo = () => (GC.hoodRim ||= new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 41 }, (_, i) => { const t = mix(-HOOD.rim, HOOD.rim, i / 40); return hoodPoint(t, HOOD_EDGE(t) + 0.03, 0.99); })), 120, 0.55, 10, false));
+// 파랑 물고기 탈 (모자 묶음 기준 칸): 머리보다 훨씬 큰 달걀형 껍질 (가운데 c · 반지름 r) · 앞 아래쪽에 큰 둥근 얼굴 구멍 (물고기 입 · 앞에서 본 타원 hole) · 아래는 목에서 열림 (y0)
+//  uv: 가로 = 둘레 (가운데 = 정면 · 양 끝 = 뒤) · 세로 = 높이 (y0 → 꼭대기) → 그림 PNG 한 장
+export const FISH = { c: [0, 0.9, -0.2], r: [6.6, 8.1, 6.4], hole: { cy: -1.6, rx: 4.6, ry: 4.4 }, y0: -6.2 };
+const fishTop = () => FISH.c[1] + FISH.r[1];
+// 껍질 겉면 점: 둘레 각도 phi (0 = 정면) · 높이 y · 배율 k
+function fishPoint(phi, y, k = 1, out = new THREE.Vector3()) {
+  const [cx, cy, cz] = FISH.c, [rx, ry, rz] = FISH.r, f = Math.sqrt(Math.max(0, 1 - ((y - cy) / ry) ** 2));
+  return out.set(cx + rx * k * f * Math.sin(phi), y, cz + rz * k * f * Math.cos(phi));
+}
+// 앞에서 본 얼굴 구멍 둘레 a (0 = 오른쪽 · π/2 = 위) → 껍질 겉면 점 (앞쪽)
+function fishHolePoint(a, grow = 0, out = new THREE.Vector3()) {
+  const { cy, rx, ry } = FISH.hole, x = (rx + grow) * Math.cos(a), y = cy + (ry + grow) * Math.sin(a), [, ccy, cz] = FISH.c, [frx, fry, frz] = FISH.r;
+  const z = cz + frz * Math.sqrt(Math.max(0.0025, 1 - (x / frx) ** 2 - ((y - ccy) / fry) ** 2));
+  return out.set(x, y, z);
+}
+const inFishHole = (x, y, z) => z > 0 && (x / FISH.hole.rx) ** 2 + ((y - FISH.hole.cy) / FISH.hole.ry) ** 2 < 1;
+// 머리카락 누르기: 그 높이 껍질 안쪽 반지름 (앞뒤 반지름 기준 · 틈)
+function fishInnerR(y) { const f = Math.sqrt(Math.max(0, 1 - ((y - FISH.c[1]) / FISH.r[1]) ** 2)); return Math.max(1.2, FISH.r[2] * f - 0.35); }
+function fishShellGeo(k = 1) {
+  return (GC[`fishShell${k}`] ||= (() => {
+    const nu = 96, nv = 64, top = fishTop(), pos = [], uv = [], idx = [], q = new THREE.Vector3();
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const phi = -Math.PI + (i / nu) * TAU, t = j / nv, y = FISH.y0 + (top - FISH.y0) * (1 - (1 - t) ** 1.15);
+      fishPoint(phi, Math.min(y, top - 1e-3), k, q); pos.push(q.x, q.y, q.z); uv.push(i / nu, (q.y - FISH.y0) / (top - FISH.y0));
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const a = j * (nu + 1) + i, b = a + nu + 1, m = [a, a + 1, b, b + 1].reduce((s, n) => [s[0] + pos[n * 3] / 4, s[1] + pos[n * 3 + 1] / 4, s[2] + pos[n * 3 + 2] / 4], [0, 0, 0]);
+      if (inFishHole(m[0] / k, m[1], m[2])) continue; // 얼굴 구멍 (가장자리는 입술 테가 덮음)
+      idx.push(a, a + 1, b, a + 1, b + 1, b); // 겉면이 바깥을 봄
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  })());
+}
+// 입술: 얼굴 구멍 둘레 테 (한 바퀴) · 위쪽 두툼한 윗입술 띠 (눈 아래를 가로지름)
+const fishRimGeo = () => (GC.fishRim ||= new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 64 }, (_, i) => fishHolePoint((i / 64) * TAU, 0.05)), true), 160, 0.42, 10, true));
+const fishUpperLipGeo = () => (GC.fishUpperLip ||= new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 25 }, (_, i) => fishHolePoint(mix(0.18, Math.PI - 0.18, i / 24), 0.6).add(new THREE.Vector3(0, 0, 0.08)))), 80, 0.62, 12, false));
+// 물고기 지느러미 (얇게 뽑은 판 · 모자 묶음 기준 칸): dorsal = 꼭대기 등지느러미 (판 가로 + = 앞 · 끝이 뒤로 휨) · pectoral = 귀 자리 부채꼴 (가장자리 물결)
+//  …Rays = 같은 판 양면에 얹는 음영 살 (조금 작고 가는 줄)
+function fishFinGeo(kind) {
+  return (GC[`fishFin_${kind}`] ||= (() => {
+    const s = new THREE.Shape(), rays = kind.endsWith('Rays'), base = kind.replace('Rays', '');
+    if (rays) {
+      const g = [];
+      const lines = base === 'dorsal' ? [[[0.4, 0.15], [-1.0, 2.0]], [[-0.4, 0.15], [-1.5, 1.7]], [[-1.1, 0.15], [-1.9, 1.2]]] : [-0.5, 0, 0.5].map((a) => [[0.3 * Math.cos(a), 0.3 * Math.sin(a)], [2.1 * Math.cos(a), 2.1 * Math.sin(a)]]);
+      for (const [[x0, y0], [x1, y1]] of lines) {
+        const l = Math.hypot(x1 - x0, y1 - y0), b = new THREE.BoxGeometry(l, 0.08, 0.36);
+        b.rotateZ(Math.atan2(y1 - y0, x1 - x0)); b.translate((x0 + x1) / 2, (y0 + y1) / 2, 0); g.push(b);
+      }
+      return mergeGeometries(g);
+    }
+    if (base === 'dorsal') { s.moveTo(1.3, 0); s.quadraticCurveTo(0.6, 1.6, -1.3, 2.7); s.quadraticCurveTo(-1.6, 1.4, -2.3, 0.6); s.lineTo(-2.1, 0); s.closePath(); }
+    else { s.moveTo(0, -0.25); for (let i = 0; i <= 40; i++) { const a = mix(-0.95, 0.95, i / 40), r = 2.55 + 0.1 * Math.cos(a * 9); s.lineTo(r * Math.cos(a), r * Math.sin(a)); } s.lineTo(0, 0.25); s.closePath(); }
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 2, curveSegments: 12 });
+    g.translate(0, 0, -0.15);
+    return g;
+  })());
+}
 // 테디베어 그림 PNG 칸 (세로 v 범위 · 아래 0 → 위 1): 조각마다 아래 끝 → 위 끝을 그 칸에 펼침 (painters.js teddy 와 같은 값)
 export const TEDDY_UV = { limb: [0, 0.12], ear: [0.12, 0.22], muzzle: [0.22, 0.32], body: [0.32, 0.55], head: [0.55, 1] };
 // 크리스탈 펜던트 (목걸이 묶음 · 고리 아래): 위가 짧고 아래로 길쭉한 6면 물방울 · 회전체 uv (둘레 0 = 정면 → 가운데로 밀어 그림 가운데 = 정면 · 세로 = 아래 끝 0 → 위 끝 1)
@@ -3416,8 +3475,9 @@ export class Avatar {
       }
     } else if (st === 'twintail') {
       // 일자뱅 양갈래: 귀보다 높은 머리 양옆에서 묶어(끈은 머리색 매듭 속) 바깥 위로 뻗었다가 아래로 떨어지는 짧은 다발 · 끝은 셋으로 갈라져 뾰족
+      //  물고기 모자 (머리 전체를 감싸는 탈) 를 쓰면 양갈래는 모자 속으로 (그리지 않음)
       const strands = hairStrandMat(h);
-      for (const sx of [-1, 1]) {
+      if (hatStyle !== 'fishhood') for (const sx of [-1, 1]) {
         add(head, sph(18, 12), strands, sx * 5.0, hc + 3.0, -0.8, 1.35, 1.3, 1.3); // 묶은 자리 (머리 겉면에서 살짝 솟은 매듭)
         [[0, 0, 1.0], [-0.6, -0.4, 0.8], [0.55, 0.45, 0.76]].forEach(([dx, dz, k], i) => add(head, taperTube(`twintail${sx}_${i}`, [
           [sx * 5.3, hc + 3.1, -0.8], [sx * 7.4, hc + 4.0, -0.9 + dz * 0.3], [sx * 9.2, hc + 3.0, -1.0 + dz * 0.6],
@@ -3658,6 +3718,30 @@ export class Avatar {
         const q = new THREE.Vector3(0, -0.08, 0.68).multiplyScalar(this.s).applyEuler(e.rotation).add(e.position), ei = add(h, sph(16, 12), c[2] || shade(c[0], -0.22), 0, 0, 0, 1.3, 1.25, 0.34); // 귀 앞면 가운데
         ei.position.copy(q);
         ei.rotation.copy(e.rotation);
+      }
+    } else if (it.style === 'fishhood') {
+      // 파랑 물고기 탈: 머리보다 큰 달걀형 껍질 (그림 PNG: 갈색 무늬 · 점무늬 · 음영 · 가운데 = 정면) + 안쪽 면 · 앞 아래 큰 얼굴 구멍 (연한 파랑 입술 테 + 두툼한 윗입술 띠)
+      //  구멍 위 넓은 앞면에 큰 물고기 눈 2개 (정면을 보는 납작한 원판 · 크림 흰자 · 테두리 음영 · 위로 치우친 눈동자 · 반사광) · 꼭대기 등지느러미 · 귀 높이 양옆 부채꼴 지느러미
+      const [body, lip = '#8fb4c8', fin = '#6a9ab8', finShade = shade(fin, -0.12), white = '#eeeacb', pupil = '#1e1e22'] = c;
+      add(h, fishShellGeo(), it.png ? pngMat(it.png, body) : body, 0, lift, 0, 1);
+      add(h, fishShellGeo(0.985), hairInside(shade(body, -0.1)), 0, lift, 0, 1);
+      add(h, fishRimGeo(), lip, 0, lift, 0, 1);
+      add(h, fishUpperLipGeo(), shade(lip, 0.03), 0, lift, 0, 1);
+      for (const sx of [-1, 1]) {
+        const p = fishPoint(sx * 0.42, 4.9), n = p.clone().sub(new THREE.Vector3(FISH.c[0], FISH.c[1], FISH.c[2])).normalize().add(new THREE.Vector3(0, 0, 1.4)).normalize();
+        const g = new THREE.Group(); g.position.set(p.x * this.s, (p.y + lift) * this.s, p.z * this.s); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); h.add(g);
+        add(g, sph(20, 12), shade(white, -0.18), 0, 0, -0.05, 2.0, 2.0, 0.3);
+        add(g, sph(20, 12), white, 0, 0, 0.04, 1.82, 1.82, 0.34);
+        add(g, sph(16, 10), pupil, sx * 0.1, 0.55, 0.26, 0.9, 0.95, 0.2);
+        add(g, sph(8, 6), '#ffffff', sx * 0.1 + 0.38, 0.95, 0.42, 0.2, 0.2, 0.06);
+      }
+      const top = fishTop();
+      const dorsal = add(h, fishFinGeo('dorsal'), fin, 0, top - 0.8 + lift, FISH.c[2] - 0.6, 1.35); dorsal.rotation.y = -Math.PI / 2;
+      const drays = add(h, fishFinGeo('dorsalRays'), finShade, 0, top - 0.8 + lift, FISH.c[2] - 0.6, 1.35); drays.rotation.y = -Math.PI / 2;
+      for (const sx of [-1, 1]) {
+        const p = fishPoint(sx * Math.PI / 2, -1.2, 0.97), rot = sx > 0 ? -0.25 : Math.PI + 0.25;
+        add(h, fishFinGeo('pectoral'), fin, p.x, p.y + lift, p.z, 1.25).rotation.y = rot;
+        add(h, fishFinGeo('pectoralRays'), finShade, p.x, p.y + lift, p.z, 1.25).rotation.y = rot;
       }
     } else if (it.style === 'bearbeanie') {
       // 곰돌이 비니 (단색 · 한 겹 접힌 밴드): 위 양쪽에 동그란 곰 귀 · 귀 안쪽은 더 연한 분홍
