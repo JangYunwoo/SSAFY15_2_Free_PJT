@@ -379,7 +379,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (car.driving) { car.place(x, z, h); car.enter(); } else { car.call(x, z, h, world.groundY(x, z)); enterCar(); }
       cam.yaw = h + Math.PI; return true;
     },
-    returnCar() { returnLicenseRentalCar(); } });
+    returnCar() { returnLicenseRentalCar(); },
+    rejoinIsland: () => net.moveLater(0) }); // 합격 신고에 서버가 위치를 모른다고 답함 (배포 전환 직후) → 섬 소켓을 새 서버로
   let licenseRental = false;
   function useLicenseRentalCar() {
     if (licenseRental) return;

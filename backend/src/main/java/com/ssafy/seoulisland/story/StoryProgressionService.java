@@ -335,6 +335,7 @@ public class StoryProgressionService {
     /**
      * 장내기능시험 합격 신고 → 면허 발급 (메인 스토리 GET_DRIVING_LICENSE 단계면 그 단계도 완료).
      * 서버 확인: 내 판 · OPEN · 최소 시간 · 유효 시간 · 지금 시험장 마당 안 · 직접 운전 중. 걸린 판은 REJECTED 로 남기고 오류로 답한다.
+     * 이 프로세스가 지금 위치를 모르면(섬 소켓이 다른 프로세스 · 다시 붙는 중) 판은 OPEN 으로 두고 details.retry=island_position 으로 답한다.
      */
     @Transactional(noRollbackFor = ApiV1Exception.class)
     public void passLicenseTest(UUID playerId, UUID attemptId) {
@@ -347,6 +348,10 @@ public class StoryProgressionService {
         if ("PASSED".equals(a.status())) return; // 응답을 못 받고 다시 보낸 합격 신고
         if (!"OPEN".equals(a.status())) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "이미 끝난 시험이에요. 출발선에서 다시 시작해 주세요.");
         double[] at = positions.outdoorPositionOf(playerId);
+        // 이 프로세스가 지금 위치를 모름 (배포 전환 직후: REST 는 새 색, 섬 소켓은 아직 옛 색 · 잠깐 끊겨 다시 붙는 중).
+        // "코스 밖" 이 아니라 "모름" 이다 → 판은 OPEN 그대로 두고, 화면이 섬에 다시 붙은 뒤 같은 판으로 다시 신고한다.
+        if (at == null && a.elapsed() <= LICENSE_TEST_TTL_SECONDS)
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION, "섬 연결을 확인하고 있어요. 잠시 뒤 다시 채점할게요.", "retry", "island_position");
         String reason = a.elapsed() > LICENSE_TEST_TTL_SECONDS ? "expired"
                 : a.elapsed() < LICENSE_TEST_MIN_SECONDS ? "too_fast"
                 : !inLicenseYard(at) ? "away"
