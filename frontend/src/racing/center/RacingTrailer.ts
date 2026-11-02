@@ -4,13 +4,15 @@ import { loadF1Model } from '../vehicle/cars/GltfF1Visual';
 import type { VehicleVisual } from '../vehicle/VehicleVisual';
 import { seatDriver, seatedAvatar } from '../core/RacingSession';
 import { CLASS_PALETTES, pickNpcs, racingLook, racingNpcRoster } from './islandNpcs';
-import { markTrailerSeen, titleOpacity, trailerCamera, trailerGrid, trailerSeen, TRAILER_SECONDS, TRAILER_SPEED } from './trailerPlan';
+import { titleOpacity, trailerCamera, trailerEnabled, trailerGrid, TRAILER_SECONDS, TRAILER_SPEED } from './trailerPlan';
 
 /**
- * 레이싱 첫 입장 트레일러 (docs/1101todo리스트.md #13): 우리 섬 주민 F1 레이서들이 해 질 녘 직선을 달리는 약 3초 장면.
- * - 처음 한 번만 (trailerPlan 저장소 표시), 건너뛰기 버튼 · 아무 키 · 화면 누르기로 바로 끝.
- * - 모델을 못 불러오거나 WebGL 이 없으면 조용히 건너뛴다 (본 것으로 치지 않음 → 다음에 다시 시도).
- * - 레이싱 센터와 따로 렌더러를 잠깐 만들고 끝나면 전부 정리한다.
+ * 레이싱 입장 트레일러 (docs/1101todo리스트.md #13): 우리 섬 주민 F1 레이서들이 해 질 녘 직선을 달리는 약 3초 장면.
+ * - 들어갈 때마다 (레이스 설정 '입장 영상' 으로 끔 · trailerPlan), 건너뛰기 버튼 · 아무 키 · 화면 누르기로 바로 끝.
+ * - 화면 누르기는 click 에서 끝낸다: pointerdown 에서 끝내면 같은 손가락의 click 이 막 뜬 레이싱 센터
+ *   '← 섬으로' 버튼에 떨어져 섬으로 튕겨 나갔다 (터치에서 첫 입장마다).
+ * - 모델을 못 불러오거나 WebGL 이 없으면 조용히 건너뛴다.
+ * - 레이싱 센터와 따로 렌더러를 잠깐 만들고 끝나면 WebGL 컨텍스트까지 전부 놓는다 (매번 틀어도 쌓이지 않게).
  */
 export interface RacingTrailer {
   /** 끝나거나 건너뛰거나 close() 되면 풀림. */
@@ -22,11 +24,11 @@ const CAR_IDS = ['f1-ferrari', 'f1-mercedes', 'f1-redbull'];
 const CAR_COLORS: [number, number][] = [[0xe5322d, 0xf2f2f2], [0x2766d6, 0xffd166], [0x1f9d55, 0xf2f2f2], [0xf2c014, 0x1c1c1c]];
 const LOAD_LIMIT_MS = 4000;
 
-/** 아직 안 봤으면 트레일러를 띄우고, 봤으면 null. */
-export function racingTrailerOnce(container: HTMLElement, opts: { look?: () => unknown }): RacingTrailer | null {
-  if (trailerSeen()) return null;
+/** 입장 영상이 켜져 있으면 트레일러를 띄우고, 꺼져 있거나 움직임 줄이기 설정이면 null. */
+export function racingTrailer(container: HTMLElement, opts: { look?: () => unknown }): RacingTrailer | null {
+  if (!trailerEnabled()) return null;
   try {
-    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { markTrailerSeen(); return null; }
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return null;
   } catch { /* 무시 */ }
   return playRacingTrailer(container, opts);
 }
@@ -53,13 +55,15 @@ export function playRacingTrailer(container: HTMLElement, opts: { look?: () => u
   skip.textContent = '건너뛰기 ▶';
   skip.style.cssText = 'position:absolute;right:16px;top:16px;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.6);'
     + 'background:rgba(0,0,0,.45);color:#fff;font-weight:700;font-size:14px;cursor:pointer;';
-  root.append(title, skip);
+  const loading = document.createElement('div');
+  loading.textContent = '출발 준비 중…';
+  loading.style.cssText = 'position:absolute;left:0;right:0;top:50%;text-align:center;color:rgba(255,255,255,.75);font-weight:700;font-size:16px;pointer-events:none;';
+  root.append(title, loading, skip);
   container.appendChild(root);
 
-  const end = (seen: boolean) => {
+  const end = () => {
     if (closed) return;
     closed = true;
-    if (seen) markTrailerSeen();
     cancelAnimationFrame(raf);
     removeEventListener('keydown', onKey, true);
     removeEventListener('resize', onResize);
@@ -69,12 +73,15 @@ export function playRacingTrailer(container: HTMLElement, opts: { look?: () => u
       if (m.isMesh && m.userData.trailerOwned) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
     });
     renderer?.dispose();
+    renderer?.forceContextLoss(); // GC 를 기다리지 않고 GPU 메모리 · 컨텍스트를 바로 놓음
+    renderer = null;
     root.remove();
     finish();
   };
-  const onKey = (e: KeyboardEvent) => { e.preventDefault(); e.stopPropagation(); end(true); };
+  const onKey = (e: KeyboardEvent) => { e.preventDefault(); e.stopPropagation(); end(); };
   addEventListener('keydown', onKey, true);
-  root.addEventListener('pointerdown', () => end(true));
+  // click (누르고 뗀 뒤) 에서 끝낸다 — 위 설명 · tests/racingTrailer.test.js
+  root.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); end(); });
 
   const camera = new THREE.PerspectiveCamera(48, innerWidth / Math.max(1, innerHeight), 0.1, 600);
   const onResize = () => {
@@ -109,16 +116,19 @@ export function playRacingTrailer(container: HTMLElement, opts: { look?: () => u
       })();
       const built = await Promise.race([load, new Promise<null>((r) => setTimeout(() => r(null), LOAD_LIMIT_MS))]);
       if (closed) { void load.then((vs) => vs.forEach((v) => (v as { dispose?: () => void }).dispose?.())).catch(() => {}); return; }
-      if (!built) { end(false); return; }
+      if (!built) { end(); return; }
+      // 바퀴 밑을 길(y=0)에 맞춤: 차 원점은 차체 가운데라 그대로 두면 바퀴 아래쪽이 길에 묻혀 차체만 떠 보였다
+      const lifts = built.map((v) => groundLift(v.root));
       for (const v of built) { cars.push(v); scene.add(v.root); }
+      loading.remove();
       const start = performance.now();
       const tick = () => {
         if (closed) return;
         const t = (performance.now() - start) / 1000;
-        if (t >= TRAILER_SECONDS) { end(true); return; }
+        if (t >= TRAILER_SECONDS) { end(); return; }
         const lead = -TRAILER_SPEED * t;
         const grid = trailerGrid(cars.length, t);
-        cars.forEach((c, i) => c.root.position.set(grid[i].x, 0, lead + grid[i].z));
+        cars.forEach((c, i) => c.root.position.set(grid[i].x, lifts[i], lead + grid[i].z));
         const cam = trailerCamera(t);
         camera.position.set(cam.pos.x, cam.pos.y, lead + cam.pos.z);
         camera.lookAt(cam.look.x, cam.look.y, lead + cam.look.z);
@@ -129,11 +139,19 @@ export function playRacingTrailer(container: HTMLElement, opts: { look?: () => u
       raf = requestAnimationFrame(tick);
     } catch (e) {
       console.warn('racing trailer failed', e);
-      end(false);
+      end();
     }
   })();
 
-  return { done, close: () => end(false) };
+  return { done, close: end };
+}
+
+/** 차를 땅에 세울 높이: 원점에 둔 차(바퀴 포함)의 맨 아래가 y=0 에 닿게 (PaddockScene.place 와 같은 방법). */
+export function groundLift(root: THREE.Object3D): number {
+  root.position.set(0, 0, 0);
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  return Number.isFinite(box.min.y) ? -box.min.y : 0;
 }
 
 /** 해 질 녘 직선: 아스팔트 · 연석(빨강/하양) · 잔디 · 양쪽 방호벽 · 가로 조명. 차가 -Z 로 약 200 m 달린다. */

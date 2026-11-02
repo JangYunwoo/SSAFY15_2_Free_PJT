@@ -1,22 +1,56 @@
+// @covers frontend/src/racing/center/RacingTrailer.ts
+// @covers frontend/src/racing/center/RacingCenter.ts
+// @covers frontend/src/game/engine.js
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { CAMERA_KEYS, markTrailerSeen, titleOpacity, trailerCamera, trailerGrid, trailerSeen, TRAILER_SECONDS, TRAILER_SEEN_KEY } from '../src/racing/center/trailerPlan.ts';
+import { CAMERA_KEYS, setTrailerEnabled, titleOpacity, trailerCamera, trailerEnabled, trailerGrid, TRAILER_SECONDS, TRAILER_SETTING_KEY } from '../src/racing/center/trailerPlan.ts';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
+const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('트레일러: 처음엔 안 봄 → 본 표시 뒤엔 다시 안 뜸', () => {
+test('트레일러: 기본 켬 · 끄면 꺼진 채로 기억 · 다시 켤 수 있음 (한 번 봤다고 꺼지지 않음)', () => {
   const s = memory();
-  assert.equal(trailerSeen(s), false);
-  markTrailerSeen(s);
-  assert.equal(s.m.get(TRAILER_SEEN_KEY), '1');
-  assert.equal(trailerSeen(s), true);
+  assert.equal(trailerEnabled(s), true);
+  setTrailerEnabled(false, s);
+  assert.equal(s.m.get(TRAILER_SETTING_KEY), '0');
+  assert.equal(trailerEnabled(s), false);
+  setTrailerEnabled(true, s);
+  assert.equal(trailerEnabled(s), true);
 });
 
-test('트레일러: 저장소가 없거나 오류면 본 것으로 (매번 뜨지 않게) · 저장 오류도 삼킴', () => {
-  assert.equal(trailerSeen(null), true);
+test('트레일러: 저장소가 없거나 오류면 기본(켬) · 저장 오류도 삼킴', () => {
+  assert.equal(trailerEnabled(null), true);
   const broken = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
-  assert.equal(trailerSeen(broken), true);
-  assert.doesNotThrow(() => markTrailerSeen(broken));
+  assert.equal(trailerEnabled(broken), true);
+  assert.doesNotThrow(() => setTrailerEnabled(false, broken));
+});
+
+test('트레일러: 화면 누르기는 click 에서 끝냄 (pointerdown 이면 같은 탭의 click 이 센터 "섬으로" 버튼에 떨어져 튕김)', () => {
+  const src = source('../src/racing/center/RacingTrailer.ts');
+  assert.match(src, /root\.addEventListener\('click'/);
+  assert.doesNotMatch(src, /addEventListener\('pointer(down|up)'/);
+  assert.doesNotMatch(src, /addEventListener\('(mouse|touch)(down|start)'/);
+});
+
+test('트레일러: 끝나면 WebGL 컨텍스트를 바로 놓음 (매번 틀어도 쌓이지 않게)', () => {
+  assert.match(source('../src/racing/center/RacingTrailer.ts'), /forceContextLoss\(\)/);
+});
+
+test('트레일러: 차는 바퀴 밑이 길(y=0)에 닿게 세움 (차체 · 바퀴 어긋남)', () => {
+  const src = source('../src/racing/center/RacingTrailer.ts');
+  assert.match(src, /groundLift\(v\.root\)/);
+  assert.match(src, /position\.set\(grid\[i\]\.x, lifts\[i\],/);
+});
+
+test('트레일러: 섬은 매번 racingTrailer 로 띄우고, 레이스 설정에 입장 영상 켬 · 끔', () => {
+  const engine = source('../src/game/engine.js');
+  assert.match(engine, /\.racingTrailer\(document\.body/);
+  assert.doesNotMatch(engine, /racingTrailerOnce/);
+  const center = source('../src/racing/center/RacingCenter.ts');
+  assert.match(center, /chip\('trailer:on'/);
+  assert.match(center, /chip\('trailer:off'/);
+  assert.match(center, /act === 'trailer'\) \{ setTrailerEnabled\(value === 'on'\)/);
 });
 
 test('트레일러: 약 3초 · 카메라는 키 자리를 지나고 끝 뒤엔 마지막 자리', () => {
