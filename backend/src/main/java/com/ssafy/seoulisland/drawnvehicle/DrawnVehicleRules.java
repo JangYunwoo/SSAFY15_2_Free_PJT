@@ -43,7 +43,7 @@ public final class DrawnVehicleRules {
     private static final Pattern HEX = Pattern.compile("^#[0-9a-f]{6}$");
     private static final Pattern REASON = Pattern.compile("^[a-z-]{1,20}$");
     private static final Set<String> MESH_KEYS = Set.of("version", "aspect", "parts", "paint", "source", "reason");
-    private static final Set<String> MESH_KEYS_V2 = Set.of("version", "aspect", "parts", "paint", "source", "reason", "view", "kind", "puff", "chassisClass", "side", "thickness", "wheels");
+    private static final Set<String> MESH_KEYS_V2 = Set.of("version", "aspect", "parts", "paint", "source", "reason", "view", "kind", "puff", "chassisClass", "side", "thickness", "wheels", "noWheels");
     private static final Set<String> SIDE_KEYS = Set.of("aspect", "parts", "paint");
     private static final Set<String> PAINT_KEYS = Set.of("width", "height", "regions", "edge", "labels", "mask");
     private static final Set<String> LOOK_KEYS = Set.of("version", "regions", "edge", "pattern", "stickers", "finish");
@@ -137,9 +137,13 @@ public final class DrawnVehicleRules {
         boolean noThick = thick == null || thick.isNull(), noWheels = wheels == null || wheels.isNull();
         if (inflate ? !(noThick || (thick.isNumber() && thick.asDouble() >= MIN_THICKNESS && thick.asDouble() <= MAX_THICKNESS)) : !noThick) e.add("mesh.thickness");
         if (inflate ? !(noWheels || wheels.isBoolean()) : !noWheels) e.add("mesh.wheels");
+        // 옆모습 몸 바퀴 빼기 (1102): 부풀린 몸만, 없으면 false
+        JsonNode bare = m.get("noWheels");
+        boolean noBare = bare == null || bare.isNull();
+        if (inflate ? !(noBare || bare.isBoolean()) : !noBare) e.add("mesh.noWheels");
     }
 
-    private static final Set<String> SHAPE_KEYS = Set.of("thickness", "wheels");
+    private static final Set<String> SHAPE_KEYS = Set.of("thickness", "wheels", "noWheels");
 
     /**
      * 꾸미기 모양 탭(두께 · 바퀴)만 바꾼 mesh. 저장된 부풀린 몸(v2 inflate)에만 되고, 윤곽 · 칠 재료는 그대로.

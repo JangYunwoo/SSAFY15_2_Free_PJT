@@ -51,3 +51,11 @@ export function lockedBattleMotion(event,locked) {
   if(!locked||event.type!=='mousemove')return null;
   return {dx:Number.isFinite(event.movementX)?event.movementX:0,dy:Number.isFinite(event.movementY)?event.movementY:0};
 }
+
+// 버튼을 겹쳐 누르면 (예: 우클릭 조준을 누른 채 좌클릭) 브라우저는 pointerdown/pointerup 대신 button 이 0·2 인 pointermove 를 보낸다.
+// 그 바뀐 버튼과 눌림/뗌을 돌려준다 (아니면 null). 조준을 누른 채 쏘기 · 쏘면서 조준하기 (1102)
+export function chordedBattleButton(event) {
+  if(event?.type!=='pointermove'||(event.button!==0&&event.button!==2))return null;
+  const mask=event.button===0?1:2;
+  return {button:event.button,down:((event.buttons|0)&mask)!==0};
+}

@@ -131,6 +131,18 @@ class DrawnVehicleRulesTest {
     }
 
     @Test
+    void 옆모습_몸의_바퀴_빼기는_부풀린_몸만_불리언으로_받는다() {
+        ObjectNode m = meshV2("inflate");
+        m.put("noWheels", true);
+        assertThat(check(m).errors()).isEmpty();
+        m.put("noWheels", "yes");
+        assertThat(check(m).errors()).contains("mesh.noWheels");
+        ObjectNode car = meshV2("chassis");
+        car.put("noWheels", true);
+        assertThat(check(car).errors()).contains("mesh.noWheels");
+    }
+
+    @Test
     void 고치기에서는_부풀린_몸의_두께와_바퀴만_바꾼다() {
         java.util.List<String> e = new java.util.ArrayList<>();
         ObjectNode shape = JSON.createObjectNode();
