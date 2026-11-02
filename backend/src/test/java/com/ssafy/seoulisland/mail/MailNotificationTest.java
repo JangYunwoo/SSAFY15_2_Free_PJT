@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,10 +17,9 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 @SpringBootTest
-@Tag("postgres")
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
-class MailNotificationPostgresTest {
+class MailNotificationTest {
     @Autowired MailService mail;
     @Autowired JdbcTemplate jdbc;
     private UUID player;
