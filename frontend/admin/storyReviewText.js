@@ -5,7 +5,7 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR') : '-');
 export function reviewModeSummary(state) {
   if (!state) return '';
   if (state.enabled) return `켜짐 · ${when(state.enabledAt)} · 사유: ${state.reason || '-'}`;
-  if (!state.allowed) return '꺼짐 · 관리자 · 베타 테스터 계정에만 켤 수 있어요';
+  if (!state.allowed) return '꺼짐 · 정지 · 탈퇴한 계정에는 켤 수 없어요';
   return state.updatedAt ? `꺼짐 · 마지막 변경 ${when(state.updatedAt)} · 사유: ${state.reason || '-'}` : '꺼짐';
 }
 
