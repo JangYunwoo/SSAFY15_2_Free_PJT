@@ -1106,9 +1106,14 @@ public class StoryProgressionService {
             )
             """).params(id, Timestamp.from(since), id, Timestamp.from(since)).query(Boolean.class).single(); }
     private UUID vehiclePurchase(UUID id, Instant since) { return db.sql("""
-            SELECT id FROM coin_transactions
-             WHERE player_id=? AND reason_type IN ('VEHICLE_MODEL_PURCHASE','VEHICLE_SAVE','DRAWN_VEHICLE_SAVE') AND amount<0 AND created_at>=?
-             ORDER BY created_at LIMIT 1
+            SELECT c.id FROM coin_transactions c
+             WHERE c.player_id=? AND c.amount<0 AND c.created_at>=?
+               AND (c.reason_type IN ('VEHICLE_MODEL_PURCHASE','VEHICLE_SAVE','DRAWN_VEHICLE_SAVE')
+                    OR (c.reason_type='MARKET_BUY' AND EXISTS (
+                        SELECT 1 FROM vehicle_trades t
+                         WHERE t.id=c.reason_id AND t.buyer_player_id=c.player_id
+                           AND t.business_operation_id=c.business_operation_id)))
+             ORDER BY c.created_at,c.id LIMIT 1
             """).params(id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
     private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
     private boolean discovered(UUID id, String placeCode) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code=?)").params(id, placeCode).query(Boolean.class).single(); }

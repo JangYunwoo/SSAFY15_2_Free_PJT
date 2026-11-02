@@ -37,7 +37,7 @@ public final class MainStoryCampaign {
             new Act("ACT2", "2막 · 내 집과 내 차를 마련하다", "면허 · 첫 레이스 · 첫 차 · 첫 집과 대출", List.of(3, 4), "ACT1", false, List.of(
                     new Step("COMPLETE_WALKING_CHALLENGE", "자동차 매장까지 두 발 레이스", "server_position_checkpoints"),
                     new Step("GET_DRIVING_LICENSE", "운전면허 시험 합격", "driving_license_tests:PASSED"),
-                    new Step("RECEIVE_FIRST_VEHICLE", "냥을 내고 첫 차 사기 (무료 차 없음)", "coin_transactions:VEHICLE_SAVE|DRAWN_VEHICLE_SAVE|VEHICLE_MODEL_PURCHASE"),
+                    new Step("RECEIVE_FIRST_VEHICLE", "냥을 내고 첫 차 사기 (무료 차 없음)", "coin_transactions:VEHICLE_SAVE|VEHICLE_MODEL_PURCHASE|DRAWN_VEHICLE_SAVE|MARKET_BUY(vehicle_trades)"),
                     new Step("COMPLETE_FIRST_RACE", "일반전 한 판 완주", "racing_results:NOT_DNF+mode<>arcade"),
                     new Step("COMPLETE_ITEM_RACE", "아이템전 한 판 완주", "racing_results:NOT_DNF+mode=arcade"),
                     new Step("CONSULT_REALTOR", "부동산 상담", "player_profiles.story"),

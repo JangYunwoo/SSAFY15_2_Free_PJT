@@ -54,7 +54,7 @@
   .poker-panel .cardroom-arena { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
   .cardroom-panel .poker-felt { position: relative; grid-column: 1; grid-row: 1; inset: auto; margin: 30px 12% 0; min-height: 0; justify-content: flex-end; padding-bottom: 14px; }
   .cardroom-panel.casino-enamel-ui .poker-seat.me { position: relative; grid-column: 1; grid-row: 2; left: auto; top: auto; bottom: auto; transform: none; justify-self: center; display: grid; grid-template-columns: minmax(110px, 1fr) auto; align-items: center; width: 340px; column-gap: 12px; }
-  .cardroom-panel .poker-seat.me > .cardroom-hand { grid-column: 2; grid-row: 1 / span 5; margin: 0; }
+  .cardroom-panel .poker-seat.me > :is(.cardroom-hand, .poker-hidden-hand) { grid-column: 2; grid-row: 1 / span 5; margin: 0; }
   .cardroom-panel .poker-seat.me > :is(.poker-seat-name, .poker-seat-result) { justify-content: flex-start; text-align: left; }
 }
 .cardroom-panel.casino-enamel-ui :is(.poker-seat, .blackjack-seat) { background: linear-gradient(145deg, #292a29, #141718); border-radius: 5px; }
