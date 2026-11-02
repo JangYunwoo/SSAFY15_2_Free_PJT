@@ -10,6 +10,9 @@ import com.ssafy.seoulisland.mvp.QuestService;
 final class LearningRules {
     static final int DAILY_CAP = 200;
     static final Map<Integer, Integer> REWARDS = Map.of(30, 20, 120, 60, 240, 100, 480, 160);
+    /** 멀티캠퍼스에서 처음 학습(30분 이상)을 마치고 보상을 받으면 한 번 주는 옷 (보상 전용 · 상점에 없음) */
+    static final String FIRST_STUDY_GIFT = "ssafy_hood_sky";
+    static final int FIRST_STUDY_GIFT_MINUTES = 30;
 
     private LearningRules() {}
 

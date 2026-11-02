@@ -5336,7 +5336,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (r.ok) { others.rename(net.me, r.nickname, r.nickname); net.renamed(); }
       return r;
     },
-    learningClaimed(xp, title) { sfx.coin(); toast(`✨ 개발 경험치 +${xp} · ${title}`); },
+    // gift: 처음 30분 학습을 마치면 받는 싸피 후드 (서버가 옷장에 넣음 → 옷장 목록 다시 받기)
+    learningClaimed(xp, title, gift) {
+      sfx.coin();
+      if (!gift) { toast(`✨ 개발 경험치 +${xp} · ${title}`); return; }
+      toast(`🎁 ${gift.name} 증정! 옷장에서 입어 보세요 · 개발 경험치 +${xp}`, 4200);
+      save.loadCustomization({ autoInit: false }).catch(() => {});
+    },
     // 💬 친구와 1:1 대화 열기 (폰 친구 앱 안)
     openDm(friend) {
       if (!ui.get().phone) api.openPhone();

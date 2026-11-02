@@ -44,7 +44,7 @@ export function LearningApp({ engine }) {
       retry.current.delete(id);
       setData({ ...value, skew: learningSkew(value.serverNow) });
       engine.studyStatus?.(value);
-      if (value.claimedXp) { invalidateDevelopmentTitles(); engine.learningClaimed?.(value.claimedXp, value.title); }
+      if (value.claimedXp) { invalidateDevelopmentTitles(); engine.learningClaimed?.(value.claimedXp, value.title, value.giftItem); }
     } catch (e) {
       if (e?.status) retry.current.delete(id);
       setError(why(e));
