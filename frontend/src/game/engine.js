@@ -170,6 +170,7 @@ import { upscaleMinimap } from './minimapUpscale.js';
 import { layoutMinimapLabels, nudgeOffRoads } from './minimapLabels.js';
 import { npcMapDots, npcMapPlaces, npcPlaceId } from './mapNpcs.js';
 import { stickKeys } from './joystick.js';
+import { vehicleCamYaw } from './vehicleCamera.js';
 import { PeopleToasts } from './peopleToasts.js';
 // 걸어서 못 건너는 섬 (id = 그 섬 선착장 id) · 섬 ↔ 본토 길 안내는 선착장 · 수상택시를 거친다 (islandRoute.js)
 const NODEUL_SITE = LANDMARKS.find((l) => l.id === 'nodeul');
@@ -1936,7 +1937,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const leg = boatLegFor({ piers: world.piers, from: pier, place: walkGuide.current?.place || null, ...pending });
       boatPending = null;
       if (leg) { stopNavigation(); startBoatGuide(leg); toast(boardMessage(pier, leg.pier)); }
-      else toast(coarsePointer() ? '수상택시 출발! 조이스틱으로 운전하거나 가고 싶은 물 위를 탭 · ⚡ 가속 · 선착장 앞에서 내리기 버튼' : '수상택시 출발! WASD 운전 · Shift 가속 · 물 위 클릭으로 자동 운항 · 지도 안 한강·바다 어디든 · 선착장 앞에서 E 내리기');
+      else toast(coarsePointer() ? '수상택시 출발! 조이스틱 위/아래 가속·브레이크/후진, 좌/우 조향 · 물 위 탭 자동 운항 · ⚡ 가속 · 선착장 앞에서 내리기' : '수상택시 출발! W/S 가속·브레이크/후진 · A/D 조향 · Shift 가속 · 물 위 클릭 자동 운항 · 선착장 앞에서 E 내리기');
     }
     if (nearest.kind === 'car') {
       enterCar();
@@ -3141,9 +3142,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     let autoStep = false, clickStep = false;
     if (taxi.riding) {
       const still = dialog || ui.get().tutorialDialogOpen || seaFishing.active; // 배낚시 중에는 배를 조종하지 않음 (A/D 는 낚싯대 방향)
-      if (boatGuide?.automatic && stick) boatAutoManual(); // 폰: 조이스틱을 잡으면 직접 운전
-      if (boatGuide?.automatic) { if (still) { taxi.goal = null; boatPilot.reset(); } else boatAutoSteer(dt); } // 대화 · 낚시 중에는 잠깐 멈춤
-      const b = taxi.update(dt, t, still ? new Set() : keys, cam.yaw, still ? null : stick);
+      if (boatGuide?.automatic && stick) boatAutoManual();
+      if (boatGuide?.automatic) { if (still) { taxi.goal = null; boatPilot.reset(); } else boatAutoSteer(dt); }
+      if (still) taxi.goal = null;
+      const b = taxi.update(dt, t, still ? new Set() : stickKeys(keys, stick));
+      cam.yaw = vehicleCamYaw(cam.yaw, b.heading, b.speed, dt, drag.on);
       yaw = b.heading;
       player.position.set(b.x - Math.sin(b.heading) * 0.55, b.y, b.z - Math.cos(b.heading) * 0.55);
       player.visible = b.sink < 0.6;
@@ -3169,7 +3172,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       player.visible = riderShown(); // 1인칭으로 걷다 탔으면 다시 보이게 · 사람 숨기기면 차만 (riderVisibility.js)
       player.position.set(c.x, c.y, c.z);
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
-      if (!drag.on && Math.abs(c.speed) > 0.5) { let d = c.heading + Math.PI - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * 2.2)); }
+      cam.yaw = vehicleCamYaw(cam.yaw, c.heading, c.speed, dt, drag.on);
       ui.set({ speed: Math.round(Math.abs(c.speed) * 9) });
     } else if (access.manual || (navigation?.automatic && access.automatic)) {
       let f = 0, r = 0;
