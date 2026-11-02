@@ -530,6 +530,23 @@
       "slot": "hat"
     },
     {
+      "id": "hood_fish_blue",
+      "kind": "hat",
+      "name": "파랑 물고기 모자",
+      "price": 900,
+      "style": "fishhood",
+      "colors": [
+        "#4e7398",
+        "#8fb4c8",
+        "#6a9ab8",
+        "#4e7e9c",
+        "#eeeacb",
+        "#1e1e22"
+      ],
+      "png": "hat-hood-fish-blue",
+      "slot": "hat"
+    },
+    {
       "id": "halo_angel",
       "kind": "hat",
       "name": "천사의 링",
