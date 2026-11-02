@@ -538,6 +538,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             NpcRequestStore.Row ask = asks.get(code);
             NpcRequests.Request req = ask == null ? null : NpcRequests.find(code, ask.requestId());
             r.put("request", req == null ? null : Map.of("label", NpcRequests.label(req), "state", ask.state()));
+            // 머리 위 부탁 표시 (1103): new 아직 안 받음 · open 받음 · ready 했음(알리면 끝) · done 오늘 끝냄 · gift (부탁이 없는 주민은 null)
+            Map<String, Object> askState = NpcRequests.of(code) == null ? null : requestStatus(me.playerId(), code, now);
+            r.put("requestState", askState == null ? null : askState.get("state"));
             java.util.Set<String> mine = learned.getOrDefault(code, java.util.Set.of());
             List<Map<String, Object>> known = new ArrayList<>();
             for (NpcKnown.Fact f : NpcKnown.of(code)) {
@@ -1782,9 +1785,14 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      * @param gift        gift: 받은 꾸미기 아이템 id
      */
     public record RequestReply(String npcCode, String state, String speech, String emotion, String label, int bells, Long coinBalance,
-            String gift, String bond, String speechId) {
+            String gift, String bond, String speechId, String told) {
         RequestReply withSpeechId(String id) {
-            return new RequestReply(npcCode, state, speech, emotion, label, bells, coinBalance, gift, bond, id);
+            return new RequestReply(npcCode, state, speech, emotion, label, bells, coinBalance, gift, bond, id, told);
+        }
+
+        /** told: 이 주민에게 전해 달라던 다른 주민 부탁을 전했다는 화면 한 줄 (없으면 null) */
+        RequestReply withTold(String line) {
+            return new RequestReply(npcCode, state, speech, emotion, label, bells, coinBalance, gift, bond, speechId, line);
         }
     }
 
@@ -1800,6 +1808,13 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      * 냥은 화면이 보내지 않는다 — 데이터와 저장소만 정한다. 같은 부탁은 한 번만 냥을 받는다.
      */
     public RequestReply request(PlayerPrincipal me, String npcCode) {
+        RequestReply reply = answer(me, npcCode);
+        // 찾아가 전하기 (1103): 이 주민에게 [부탁 있어?] 를 눌러도 말을 건 것 — 미니 놀이 입구에서도 전할 수 있게
+        String told = told(me.playerId(), npcCode);
+        return told == null ? reply : reply.withTold(told);
+    }
+
+    private RequestReply answer(PlayerPrincipal me, String npcCode) {
         if (!props.enabled()) {
             throw new ApiProblem(503, "NPC_DISABLED", "NPC 대화가 꺼져 있어요.");
         }
@@ -1822,7 +1837,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             if ("close".equals(stage) && !requests.gifted(player, npcCode) && requests.gift(player, npcCode, person.gift().item())) {
                 log.info("npc.request npc={} state=gift item={}", npcCode, person.gift().item());
                 return new RequestReply(npcCode, GIFT, person.gift().line(), emotion(person.gift().emotion()), "🎁 " + giftName(person.gift().item()),
-                        0, null, person.gift().item(), stage, null);
+                        0, null, person.gift().item(), stage, null, null);
             }
             NpcRequestStore.Row cur = requests.current(player, npcCode, day, since);
             NpcRequests.Request r = cur == null ? null : NpcRequests.find(npcCode, cur.requestId());
@@ -1836,7 +1851,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                             log.info("npc.request npc={} state=done kind={} bells={}", npcCode, r.kind(), paid.bells());
                             journal.record(npcCode, player, NpcJournalStore.REQUEST, plainLabel(NpcRequests.label(r))); // 공개 일지 (S6)
                             return new RequestReply(npcCode, DONE, r.thanks(), emotion(r.emotion()), NpcRequests.label(r), paid.bells(),
-                                    paid.balance(), null, after, null);
+                                    paid.balance(), null, after, null, null);
                         }
                     } catch (ApiProblem e) {
                         if (!"INSUFFICIENT_ITEM".equals(e.code())) {
@@ -1845,17 +1860,17 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     }
                 }
                 return new RequestReply(npcCode, WAIT, person.later(), "neutral", NpcRequests.label(r), NpcRequests.reward(r, stage), null, null,
-                        stage, null);
+                        stage, null, null);
             }
             if (cur == null) {
                 NpcRequests.Request fresh = NpcRequests.pick(npcCode, player, day, capacity(npcCode) > 0);
                 if (fresh != null && requests.open(player, npcCode, day, fresh, now)) {
                     log.info("npc.request npc={} state=asked kind={}", npcCode, fresh.kind());
-                    return new RequestReply(npcCode, ASKED, fresh.ask(), emotion(fresh.emotion()), NpcRequests.label(fresh),
-                            NpcRequests.reward(fresh, stage), null, null, stage, null);
+                    return new RequestReply(npcCode, ASKED, person.ask(fresh), emotion(fresh.emotion()), NpcRequests.label(fresh),
+                            NpcRequests.reward(fresh, stage), null, null, stage, null, null);
                 }
             }
-            return new RequestReply(npcCode, NONE, person.none(), "happy", null, 0, null, null, stage, null);
+            return new RequestReply(npcCode, NONE, person.none(), "happy", null, 0, null, null, stage, null, null);
         } catch (ApiProblem e) {
             throw e;
         } catch (RuntimeException e) {

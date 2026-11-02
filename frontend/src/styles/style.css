@@ -640,6 +640,9 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 /* 주민 부탁 받는 법 (메인 미션 카드 · 1102): 대화창 [🙋 부탁 있어?] 단추와 같은 크림 알약 모양으로 눈에 띄게 */
 .request-howto { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: #fff3d6; border: 2px dashed #e0a243; display: grid; gap: 6px; }
 .request-howto > strong { font-size: 14px; color: #8a4f12; }
+.request-howto-who { display: grid; gap: 3px; padding: 6px 9px; border-radius: 10px; background: #fffaf0; border: 1px solid #f0cf8f; }
+.request-howto-who p { margin: 0; font-size: 13px; color: #6b4a1e; line-height: 1.4; }
+.request-howto-who b { color: #8a4f12; }
 .request-howto ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
 .request-howto li { display: flex; align-items: center; gap: 8px; }
 .request-howto li > span { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #e0a243; color: #fff; font-size: 13px; font-weight: 800; }

@@ -301,7 +301,11 @@ test('request missions show how to get a request with the 부탁 있어 button',
     const html = renderToStaticMarkup(React.createElement(RequestHowTo));
     assert.match(html, /aria-label="주민 부탁 받는 법"/);
     assert.equal((html.match(/class="request-howto-chip">🙋 부탁 있어\?<\/b>/g) || []).length, 2, '받을 때 · 알릴 때 두 번');
-    assert.match(html, /주민에게 말 걸기/);
+    assert.match(html, /주민에게 <b>말 걸기<\/b>.*미니게임 입구에서도/);
+    assert.doesNotMatch(html, /부탁 받을 수 있는 주민/, '할 일 있는 주민을 모르면 목록 없음');
+    const who = renderToStaticMarkup(React.createElement(RequestHowTo, { marks: [{ code: 'karaoke', name: '레미', state: 'new' }, { code: 'claw', name: '탕탕', state: 'ready' }, { code: 'kart', name: '부릉', state: 'new' }] }));
+    assert.match(who, /부탁 받을 수 있는 주민: <b>레미 · 부릉<\/b>/);
+    assert.match(who, /알리러 가면 끝: <b>탕탕<\/b>/);
     assert.match(html, /게임만 하면 미션이 끝나지 않아요/);
     const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
     assert.match(source, /REQUEST_STEPS = new Set\(\['BUILD_NPC_AFFECTION', 'FULFILL_NPC_COMMISSION'\]\)/);

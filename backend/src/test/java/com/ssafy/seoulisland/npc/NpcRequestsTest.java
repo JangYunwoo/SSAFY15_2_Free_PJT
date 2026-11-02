@@ -69,7 +69,7 @@ class NpcRequestsTest {
         RequestReply asked = s.request(me, "rangi");
         assertThat(asked.state()).isEqualTo("asked");
         assertThat(asked.label()).isEqualTo("💬 몽실 사장에게 말 전하기");
-        assertThat(asked.speech()).contains("몽실 사장님");
+        assertThat(asked.speech()).contains("몽실 사장님").endsWith(NpcRequests.of("rangi").back()); // 1103: 다 하면 다시 와
         assertThat(asked.bells()).isEqualTo(80);
         assertThat(s.status(me, "rangi").get("request")).isEqualTo(Map.of("state", "open", "kind", "tell", "label", "💬 몽실 사장에게 말 전하기"));
 
@@ -101,6 +101,26 @@ class NpcRequestsTest {
 
         memory.now = memory.now.plus(Duration.ofMinutes(17)); // 섬 하루 ≈ 실제 16.8분
         assertThat(s.request(me, "rangi").state()).as("다음 섬 날짜엔 새 부탁").isEqualTo("asked");
+    }
+
+    // Value: protects=말 전하기는 전할 주민에게 [부탁 있어?] 만 눌러도 전한 것 (미니 놀이 입구에서도 됨) · 수첩이 주민별 부탁 상태를 준다; fails_when=대화를 보내야만 전해지거나 수첩 requestState 가 빠짐; why_new=1103 탕탕→피융 전하기가 입구에선 안 됨 · 머리 위 표시; seam=NpcChatService.request · notebook; no_claim=화면
+    @Test
+    @DisplayName("전할 주민에게 [부탁 있어?] 를 눌러도 전한 것 · 수첩 requestState: new → open → ready → done")
+    void tellByRequestButtonAndNotebookState() {
+        FakeMemory memory = new FakeMemory();
+        NpcChatService s = service(seated(3, 3), true, 1000, new FakeStage(), memory);
+        PlayerPrincipal me = whoGets("rangi", NpcRequests.TELL, NpcState.day(memory.now), true);
+        assertThat(NpcNotebookTest.card(s.notebook(me), "rangi").get("requestState")).isEqualTo("new");
+        s.request(me, "rangi");
+        assertThat(NpcNotebookTest.card(s.notebook(me), "rangi").get("requestState")).isEqualTo("open");
+
+        RequestReply atTarget = s.request(me, "mongsil");
+        assertThat(atTarget.told()).isEqualTo("📝 김싸피의 말을 전했어요 — 돌아가서 알려 주면 부탁 끝!");
+        assertThat(NpcNotebookTest.card(s.notebook(me), "rangi").get("requestState")).isEqualTo("ready");
+        assertThat(s.request(me, "mongsil").told()).as("한 번만 알림").isNull();
+
+        assertThat(s.request(me, "rangi").state()).isEqualTo("done");
+        assertThat(NpcNotebookTest.card(s.notebook(me), "rangi").get("requestState")).isEqualTo("done");
     }
 
     @Test
