@@ -694,6 +694,21 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .npc-onboarding.answer-only { padding: 0; background: none; box-shadow: none; }
 .npc-onboarding.answer-only #dialogChoice { position: static; }
 .npc-onboarding.answer-only .choice { width: 100%; padding: 10px 22px; text-align: center; }
+/* 김싸피 대답: 말풍선 오른쪽 위에 뜬 판 하나 (동물의숲 고르기처럼) · 고른 대답은 ▶ + 노란 형광펜 밑줄 */
+.dialog-answers { position: absolute; right: 0; bottom: calc(100% + 18px); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 22px 12px 14px; border-radius: 28px; background: var(--panel); box-shadow: var(--shadow-md); max-width: 100%; }
+.dialog-answer { position: relative; border: none; background: none; color: inherit; font: inherit; font-size: 19px; font-weight: var(--weight); line-height: 1.35; padding: 5px 6px 5px 30px; cursor: pointer; text-align: left; opacity: .62; transition: opacity .12s; }
+.dialog-answer span { padding: 0 3px; }
+.dialog-answer::before { content: ''; position: absolute; left: 8px; top: 50%; margin-top: -6px; border: 6px solid transparent; border-left: 10px solid var(--accent); opacity: 0; transition: opacity .12s, transform .12s; transform: translateX(-4px); }
+.dialog-answer.on { opacity: 1; }
+.dialog-answer.on::before { opacity: 1; transform: none; }
+.dialog-answer.on span { background: linear-gradient(transparent 58%, rgba(247,201,72,.75) 58%, rgba(247,201,72,.75) 92%, transparent 92%); border-radius: 3px; }
+.dialog-answer:focus-visible { outline: none; }
+.dialog-answer.on:focus-visible span { box-shadow: 0 0 0 2px var(--accent); }
+@media (max-width: 760px) {
+  .dialog-answers { max-width: 100%; padding: 10px 16px 10px 10px; }
+  .dialog-answer { font-size: 17px; padding-left: 26px; }
+  .dialog-answer::before { left: 6px; }
+}
 #dialogTalk { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 #dialogTalk .heard { align-self: flex-start; max-width: calc(100% - 20px); margin: 0 0 0 20px; padding: 6px 14px; border-radius: 14px; background: var(--panel); color: #2d251d; font-size: 16px; font-weight: 700; line-height: 1.45; opacity: 1; box-shadow: var(--shadow-md); overflow-wrap: anywhere; } /* 내가 한 말: 게임 화면 위에서도 읽히게 (4번 추가할일) */
 #dialogTalk .heard b { margin-right: 8px; padding: 1px 9px; border-radius: 999px; background: #3b6fd8; color: #fff; font-size: 13px; }
