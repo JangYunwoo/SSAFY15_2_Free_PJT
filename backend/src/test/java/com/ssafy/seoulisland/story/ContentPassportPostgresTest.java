@@ -42,11 +42,12 @@ class ContentPassportPostgresTest {
         var view = passport.get(playerId);
         assertThat(view.act()).isEqualTo("PROLOGUE");
         assertThat(view.requiredDone()).isZero();
-        assertThat(view.requiredTotal()).isEqualTo(17);
+        assertThat(view.requiredTotal()).isEqualTo(20);
         assertThat(view.complete()).isFalse();
         assertThat(view.acts()).extracting(ContentPassportService.ActView::status)
                 .containsExactly("ACTIVE", "LOCKED", "LOCKED", "LOCKED", "LOCKED", "LOCKED", "LOCKED");
-        assertThat(view.items()).extracting(ContentPassportService.Item::area).contains("CASINO", "COMBAT", "COOP");
+        assertThat(view.items()).extracting(ContentPassportService.Item::area).contains("CASINO", "COMBAT", "COOP", "STYLE");
+        assertThat(view.items()).filteredOn(i -> i.area().equals("STYLE")).extracting(ContentPassportService.Item::areaTitle).containsOnly("꾸미기");
     }
 
     @Test
@@ -117,6 +118,23 @@ class ContentPassportPostgresTest {
         assertThat(full.act()).isEqualTo("ACT4");
         assertThat(full.acts()).filteredOn(a -> a.code().equals("ACT3")).singleElement()
                 .extracting(ContentPassportService.ActView::status).isEqualTo("COMPLETED");
+    }
+
+    // Value: protects=꾸미기 칸 (미용실 · 옷가게 · 집 꾸미기) 이 서버 원장으로만 채워지고, 동물 캐릭터는 성형외과로 미용실 칸을 채울 수 있다; fails_when=공짜 · 보상 아이템이 인정되거나 사람이 성형외과로 미용실 칸을 채우거나 홈데코 원장이 빠짐; why_new=1102 꾸미기 칩 추가; seam=ContentPassportService.evidence; no_claim=가게 화면
+    @Test
+    void styleStampsNeedABoughtLookOrADecoratedHome() {
+        jdbc.update("INSERT INTO player_customization(player_id,base_look) VALUES (?,'{\"type\":\"human\"}'::jsonb) ON CONFLICT (player_id) DO UPDATE SET base_look=EXCLUDED.base_look", playerId);
+        jdbc.update("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES (?,'eyes_round',1)", playerId);
+        assertThat(done(passport.get(playerId))).doesNotContainKeys("STYLE_HAIR", "STYLE_OUTFIT", "STYLE_HOME");
+
+        jdbc.update("UPDATE player_customization SET base_look='{\"type\":\"cat\"}'::jsonb WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES (?,'hoodie_yellow',1)", playerId);
+        operation("HOME_WALLPAPER", "pass-wallpaper");
+        var style = done(passport.get(playerId));
+        assertThat(style).containsEntry("STYLE_HAIR", "CUSTOMIZATION_STOCK").containsEntry("STYLE_OUTFIT", "CUSTOMIZATION_STOCK")
+                .containsEntry("STYLE_HOME", "HOME_DECOR");
+        assertThat(jdbc.queryForObject("SELECT evidence_id FROM player_passport_entries WHERE player_id=? AND item_code='STYLE_OUTFIT'",
+                String.class, playerId)).isEqualTo("hoodie_yellow");
     }
 
     @Test
