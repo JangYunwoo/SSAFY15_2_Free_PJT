@@ -6,7 +6,7 @@ import { bloom, flowerPot, KINDS, rng } from '../src/game/flowerKit.js';
 const ys = (M) => { const out = []; for (let i = 1; i < M.pos.length; i += 3) out.push(M.pos[i]); return out; };
 
 test('꽃 키트: 광화문광장 꽃 여섯 종류를 화분 높이(y0)에 피우면 땅에 핀 꽃을 그대로 올린 모양', () => {
-  for (const kind of KINDS) {
+  for (const kind of [...KINDS, 'pansy']) {
     const ground = new Merger(), pot = new Merger();
     bloom(ground, kind, 0.3, -0.2, 0.7, rng(5));
     bloom(pot, kind, 0.3, -0.2, 0.7, rng(5), 0.4);

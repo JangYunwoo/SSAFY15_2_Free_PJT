@@ -54,13 +54,12 @@ export function benchSpot(x, z, ry, seatH = BENCH_SEAT_H, seats = BENCH_SEATS, {
 // 덤불: 나무와 같은 비늘 잎 덩어리 (city.js leafBushGeometry)
 function bushGeo(seed, lod = false) { return leafBushGeometry(seed, lod); }
 export function planterGeo(seed) {
-  const M = new Merger(), r = rng(seed);
+  const M = new Merger();
   M.box(0.7, 0.26, 0.32, '#b07a4a', 0, 0.13, 0);
   M.box(0.74, 0.04, 0.36, '#93603a', 0, 0.27, 0);  // 테두리
   M.box(0.64, 0.03, 0.26, '#6b4a33', 0, 0.28, 0);  // 흙
-  // 광화문광장과 같은 꽃 (화분마다 두 종류) + 사이사이 잎
-  const PAIRS = [['tulip', 'cosmos'], ['anemone', 'tulip'], ['cosmos', 'rose'], ['rose', 'tulip']];
-  flowerPot(M, { x0: -0.3, x1: 0.3, z0: -0.1, z1: 0.1, y: 0.295, n: 6, k: 0.75, seed, kinds: PAIRS[Math.floor(r() * PAIRS.length)] });
+  // 노랑 · 보라 팬지 (광화문광장 꽃과 같은 꽃잎 · 송이마다 얼굴 방향 다름) + 사이사이 잎
+  flowerPot(M, { x0: -0.3, x1: 0.3, z0: -0.1, z1: 0.1, y: 0.295, n: 7, k: 0.95, hk: 0.45, seed, kinds: ['pansy'] });
   return M.geometry();
 }
 

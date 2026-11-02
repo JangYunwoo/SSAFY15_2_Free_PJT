@@ -131,13 +131,14 @@ export function shopWindow(M, { x, y, z, w = 1.2, h = 1.0, frame = CREAM, glass 
     else M.box(0.24, 0.2, 0.16, c, ix, y - h / 2 + 0.17, iz);
   });
   if (flowers) {
-    // 창턱 꽃 상자: 나무 상자 · 위 테 · 흙 + 광화문광장과 같은 꽃 (튤립 · 코스모스 · 아네모네 · 장미) · 앞으로 늘어진 잎
+    // 창턱 꽃 상자: 나무 상자 · 위 테 · 흙 + 광화문광장과 같은 꽃 (튤립 · 코스모스 · 아네모네 · 장미 · 앞을 봄) · 앞으로 늘어진 잎
     const by = y - h / 2 - 0.14, top = by + 0.09;
     M.box(w + 0.1, 0.18, 0.24, WOOD, x, by, z + 0.16);
     M.box(w + 0.14, 0.035, 0.28, WOOD_DK, x, top, z + 0.16);
     M.box(w, 0.02, 0.18, '#6b4a33', x, top + 0.01, z + 0.16);
     const seed = Math.round(Math.abs(x) * 7 + 3);
-    flowerPot(M, { x0: x - w / 2 + 0.06, x1: x + w / 2 - 0.06, z0: z + 0.09, z1: z + 0.23, y: top + 0.02, n: 8, k: 0.66, seed, kinds: ['tulip', 'cosmos', 'anemone', 'rose'] });
+    // 꽃은 앞으로 기울여 꽃 얼굴이 길 쪽(보는 사람)을 봄 (위로 뻗으면 창 아래에서 줄기만 보였음)
+    flowerPot(M, { x0: x - w / 2 + 0.06, x1: x + w / 2 - 0.06, z0: z + 0.09, z1: z + 0.23, y: top + 0.02, n: 8, k: 0.66, hk: 0.45, seed, kinds: ['tulip', 'cosmos', 'anemone', 'rose'], lean: 1.0 });
     trailingLeaves(M, { x0: x - w / 2, x1: x + w / 2, y: top, z: z + 0.29, seed });
   }
 }
@@ -192,24 +193,73 @@ function trailingLeaves(M, { x0, x1, y, z, seed = 1 }) {
     M.geom(ROUND, r() < 0.5 ? LEAF : LEAF_DK, x + Math.cos(a) * len * 0.6, y - 0.02 + Math.sin(a) * len * 0.6, z + r() * 0.01, -a, len, 0.012, len * 0.6, Math.PI / 2 - 0.25);
   }
 }
-export function gumball(M, { x, z, col = '#ff6b6b' }) {
-  M.cyl(0.05, 0.08, 0.55, col, x, 0.28, z, 10);
-  M.box(0.3, 0.26, 0.3, col, x, 0.66, z);
-  M.sphere(0.2, '#e6f6ff', x, 0.98, z);
-  for (let i = 0; i < 7; i++) M.sphere(0.045, FLOWERS[i % FLOWERS.length], x + Math.cos(i * 1.7) * 0.09, 0.9 + (i % 3) * 0.05, z + Math.sin(i * 1.7) * 0.09);
-  M.sphere(0.07, col, x, 1.2, z);
+// 뽑기 기계: 넓은 발 · 기둥 · 몸통 (은색 동전판 · 동전 구멍 · 돌리는 손잡이 · 뽑기 구멍과 덮개) · 은색 테 · 유리 공(속 사탕이 비침) · 뚜껑
+//  add 가 있으면 유리를 반투명 메시로 따로 붙임 (Merger 는 한 재질이라 투명이 안 됨) · 없으면 예전처럼 불투명 공
+const SILVER = '#d5dae0', SILVER_DK = '#9aa1ab', CANDY = ['#ff6b6b', '#ffd166', '#7bc8f6', '#a5e07f', '#c3a6ff', '#ff8fa3', '#ffffff', '#ff9a5c'];
+let glassMat = null;
+export function gumball(M, { x, z, col = '#ff6b6b', add = null }) {
+  M.cyl(0.17, 0.2, 0.05, col, x, 0.025, z, 18);                  // 발
+  M.cyl(0.05, 0.06, 0.48, col, x, 0.29, z, 12);                   // 기둥
+  M.cyl(0.08, 0.1, 0.04, SILVER, x, 0.53, z, 14);                 // 기둥 위 이음새
+  M.box(0.3, 0.26, 0.3, col, x, 0.68, z);                         // 몸통
+  M.box(0.18, 0.13, 0.02, SILVER, x, 0.72, z + 0.155);            // 앞 동전판
+  M.box(0.05, 0.012, 0.01, '#3b3b44', x - 0.045, 0.765, z + 0.167); // 동전 구멍
+  M.sphere(0.045, SILVER_DK, x + 0.03, 0.71, z + 0.17, 1, 1, 0.35); // 돌리는 손잡이 (판)
+  M.box(0.075, 0.016, 0.016, SILVER, x + 0.03, 0.71, z + 0.185);   // 손잡이 막대
+  M.box(0.11, 0.07, 0.03, '#3b3b44', x, 0.6, z + 0.155);          // 뽑기 구멍
+  M.box(0.11, 0.035, 0.02, SILVER, x, 0.63, z + 0.172, 0, -0.35); // 구멍 덮개 (살짝 들림)
+  M.cyl(0.16, 0.165, 0.035, SILVER, x, 0.82, z, 20);              // 유리 받침 테
+  // 유리 공 속 사탕: 아래부터 층층이 (공 안쪽에만)
+  const R = 0.2, cy = 0.99, ball = 0.04;
+  let n = 0;
+  for (let y = 0.86; y < cy + 0.04; y += 0.065) {
+    const rr = Math.sqrt(Math.max(0, R * R - (y - cy) ** 2)) - ball - 0.012;
+    if (rr <= 0) continue;
+    const cnt = Math.max(1, Math.floor((2 * Math.PI * rr) / (ball * 2.1)));
+    for (let i = 0; i < cnt; i++) { const a = (i / cnt) * Math.PI * 2 + y * 9; M.sphere(ball, CANDY[n++ % CANDY.length], x + Math.cos(a) * rr, y, z + Math.sin(a) * rr); }
+    M.sphere(ball, CANDY[n++ % CANDY.length], x, y, z);
+  }
+  if (add) {
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), glassMat ||= toonMat({ color: '#e6f6ff', transparent: true, opacity: 0.32, depthWrite: false }));
+    glass.position.set(x, cy, z); glass.renderOrder = 2; add(glass);
+    M.sphere(0.035, '#ffffff', x - 0.09, cy + 0.08, z + 0.15, 0.7, 1.6, 0.3); // 유리 반짝임
+  } else M.sphere(R, '#e6f6ff', x, cy, z);
+  M.cyl(0.1, 0.12, 0.06, col, x, cy + R - 0.005, z, 16);          // 뚜껑
+  M.sphere(0.04, SILVER, x, cy + R + 0.045, z);                   // 뚜껑 꼭지
 }
+// 장바구니: 짠 무늬 띠 (진한 줄) · 위 테 · 둥근 손잡이 하나 (기둥 둘 + 가로대) · 속에 접은 옷 두 벌
 export function basket(M, { x, z, col = '#ffd166', y = 0 }) {
+  const dk = '#' + new THREE.Color(col).multiplyScalar(0.8).getHexString(), lt = '#' + new THREE.Color(col).lerp(new THREE.Color('#ffffff'), 0.35).getHexString();
   M.box(0.42, 0.24, 0.3, col, x, y + 0.12, z);
-  M.box(0.34, 0.03, 0.22, '#ffffff', x, y + 0.245, z);
-  for (const s of [-1, 1]) M.box(0.03, 0.18, 0.03, col, x + s * 0.12, y + 0.33, z);
+  for (const h of [0.07, 0.15]) M.box(0.424, 0.014, 0.304, dk, x, y + h, z, 0, 0, 0, true); // 짠 무늬 띠 (얇게)
+  for (let i = -2; i <= 2; i++) M.box(0.008, 0.2, 0.303, dk, x + i * 0.08, y + 0.12, z, 0, 0, 0, true); // 세로 살
+  M.box(0.44, 0.035, 0.32, lt, x, y + 0.245, z);                   // 위 테
+  M.box(0.3, 0.05, 0.2, '#fff8ec', x - 0.02, y + 0.255, z - 0.02, 0.15); // 접은 흰 옷
+  M.box(0.24, 0.045, 0.16, '#7bc8f6', x + 0.04, y + 0.28, z + 0.02, -0.2); // 접은 하늘색 옷
+  for (const s of [-1, 1]) M.box(0.03, 0.2, 0.03, lt, x + s * 0.13, y + 0.34, z);
+  M.box(0.29, 0.03, 0.035, lt, x, y + 0.445, z);                  // 손잡이 가로대
+  M.box(0.12, 0.034, 0.04, dk, x, y + 0.445, z);                  // 손잡이 감싼 부분
 }
-export function cart(M, { x, z, ry = 0 }) {
-  M.box(0.55, 0.32, 0.38, '#b9bec6', x, 0.55, z, ry);
-  M.box(0.5, 0.04, 0.34, '#8f959e', x, 0.4, z, ry);
-  M.box(0.04, 0.32, 0.38, '#8f959e', x + 0.3, 0.75, z, ry, 0, 0.3);
-  for (const [dx, dz] of [[-0.22, -0.15], [0.22, -0.15], [-0.22, 0.15], [0.22, 0.15]]) M.cyl(0.04, 0.04, 0.04, '#3b3b44', x + dx, 0.05, z + dz, 8);
-  for (const s of [-1, 1]) M.box(0.03, 0.38, 0.03, '#8f959e', x + s * 0.22, 0.22, z);
+// 쇼핑 카트: 철망 바구니 (바닥 · 모서리 기둥 · 위 테 · 가로 · 세로 살) · 빨간 손잡이 · 아래 받침 선반 · 비스듬한 다리 · 바퀴 넷 (ry 로 통째로 돌림)
+export function cart(M, { x, z, ry = 0, y = 0 }) {
+  const c = Math.cos(ry), sn = Math.sin(ry), W = '#c9ced6', WD = '#9aa1ab';
+  const P = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
+  const bar = (w, h, d, col, lx, yy, lz, rx = 0, rz = 0) => { const [px, pz] = P(lx, lz); M.box(w, h, d, col, px, y + yy, pz, ry, rx, rz, true); };
+  const L = 0.56, D2 = 0.19, y0 = 0.42, y1 = 0.74;
+  bar(L, 0.02, D2 * 2, WD, 0, y0, 0);                                                      // 바닥
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) bar(0.022, y1 - y0, 0.022, W, sx * L / 2, (y0 + y1) / 2, sz * D2); // 모서리 기둥
+  for (const sz of [-1, 1]) { bar(L, 0.024, 0.024, W, 0, y1, sz * D2); for (const yy of [0.52, 0.63]) bar(L, 0.012, 0.012, W, 0, yy, sz * D2); for (let i = -2; i <= 2; i++) bar(0.012, y1 - y0, 0.012, W, i * 0.11, (y0 + y1) / 2, sz * D2); } // 긴 옆면
+  for (const sx of [-1, 1]) { bar(0.024, 0.024, D2 * 2, W, sx * L / 2, y1, 0); for (const yy of [0.52, 0.63]) bar(0.012, 0.012, D2 * 2, W, sx * L / 2, yy, 0); for (const lz of [-0.09, 0, 0.09]) bar(0.012, y1 - y0, 0.012, W, sx * L / 2, (y0 + y1) / 2, lz); } // 앞뒤
+  for (const sz of [-1, 1]) bar(0.03, 0.26, 0.03, W, L / 2 + 0.06, y1 + 0.06, sz * (D2 - 0.02), 0, -0.45); // 손잡이 기둥
+  bar(0.04, 0.04, D2 * 2 + 0.02, '#e85a5a', L / 2 + 0.12, y1 + 0.18, 0);                  // 빨간 손잡이
+  for (const sz of [-1, 1]) bar(0.03, 0.42, 0.03, WD, 0.14, 0.24, sz * (D2 - 0.03), 0, 0.5); // 비스듬한 다리
+  for (const sz of [-1, 1]) bar(0.5, 0.025, 0.025, WD, 0.02, 0.07, sz * (D2 - 0.03));      // 아래 바퀴 틀
+  bar(0.42, 0.015, D2 * 2 - 0.08, W, 0.02, 0.16, 0);                                      // 아래 받침 선반
+  for (const lx of [-0.22, 0.24]) for (const sz of [-1, 1]) {                             // 바퀴: 포크 + 검은 바퀴 (세운 원판)
+    const [px, pz] = P(lx, sz * (D2 - 0.03));
+    M.box(0.03, 0.04, 0.03, WD, px, y + 0.065, pz, ry, 0, 0, true);
+    M.sphere(0.04, '#3b3b44', px, y + 0.04, pz, 1, 1, 0.45);
+  }
 }
 export function lantern(M, { x, y, z }) {
   M.box(0.05, 0.05, 0.2, IRON, x, y + 0.2, z - 0.1);
