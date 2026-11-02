@@ -118,15 +118,16 @@ body:has(.battle-hud) #quitMini { display: none; }
 .battle-hud[data-hud-layout] .battle-weapon-name { color: var(--fg); font-size: 18px; }
 .battle-hud[data-hud-layout] :is(.battle-first-guide,.battle-tutorial-card,.battle-aim-coach,.battle-audio-caption) {
   left: var(--hud-guide-left); right: var(--hud-guide-right); top: var(--hud-guide-top);
-  width: min(310px, 34%); max-width: none; max-height: max(100px, calc(100dvh - var(--hud-guide-top) - 240px));
+  width: min(310px, 34%); max-width: none; max-height: max(100px, calc(100dvh - var(--hud-guide-top) - var(--hud-chat-bottom) - 300px));
   padding: 12px 16px; overflow: auto; background: var(--panel); color: var(--fg);
   border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 18px; text-shadow: none;
 }
 .battle-hud[data-hud-layout] :is(.battle-tutorial-card,.battle-aim-coach) :is(small,p,[role='status']) { color: var(--fg); }
 .battle-hud[data-hud-layout] .battle-audio-caption { top: calc(var(--hud-top) + 256px); max-height: 96px; }
 .battle-hud[data-hud-layout] .battle-first-guide:empty { display: none; }
-.battle-hud[data-hud-layout] .battle-motion-status { left: var(--hud-health-left); bottom: calc(var(--hud-bottom) + 160px); }
-.battle-hud[data-hud-layout] .battle-damage-status { left: var(--hud-health-left); bottom: calc(var(--hud-bottom) + 210px); }
+/* 채팅창(왼쪽 아래, battle-chat.css)이 체력 위에 있으니 상태 알림은 채팅 위로 (1102) */
+.battle-hud[data-hud-layout] .battle-motion-status { left: var(--hud-left); bottom: calc(var(--hud-chat-bottom) + 200px); }
+.battle-hud[data-hud-layout] .battle-damage-status { left: var(--hud-left); bottom: calc(var(--hud-chat-bottom) + 250px); }
 .battle-hud[data-hud-layout].battle-help-open .battle-controls-hint {
   left: var(--hud-guide-left); right: var(--hud-guide-right); top: var(--hud-guide-top);
   bottom: auto; transform: none; width: min(390px, 40%); max-height: 38vh; overflow: auto;

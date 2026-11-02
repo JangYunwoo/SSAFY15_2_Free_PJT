@@ -11,12 +11,22 @@
 .battle-chat-form input { min-width:0; padding:7px 9px; background:#fff; color:inherit; }
 .battle-chat-form button { padding:7px 11px; background:var(--green,#b4ce9f); color:inherit; cursor:pointer; }
 .battle-chat-form :disabled { cursor:not-allowed; opacity:.58; }
-.battle-hud>.battle-chat { position:absolute; z-index:8; left:50%; bottom:calc(var(--hud-bottom) + 148px); transform:translateX(-50%); width:min(390px,36vw); box-sizing:border-box; }
+/* 1102: 가운데 → 왼쪽 아래. 왼쪽 아래 HUD(체력 · 전투 집중형은 도구) 바로 위에 쌓아 겹치지 않게 (--hud-chat-bottom) */
+.battle-hud { --hud-chat-bottom: calc(var(--hud-bottom, 18px) + 132px); }
+.battle-hud[data-hud-layout='combat'] { --hud-chat-bottom: calc(var(--hud-bottom) + 162px); }
+.battle-hud>.battle-chat { position:absolute; z-index:8; left:var(--hud-left, var(--battle-safe)); right:auto; bottom:var(--hud-chat-bottom); transform:none; width:clamp(260px,26vw,360px); box-sizing:border-box; }
 .battle-hud>.battle-chat[data-scope='off'] .battle-chat-messages { min-height:0; max-height:72px; }
 .battle-multi-lobby-aside>.battle-chat { margin:0; }
 @media (max-width:700px) {
-  .battle-hud>.battle-chat { left:var(--battle-safe); right:var(--battle-safe); bottom:calc(var(--hud-bottom) + 152px); transform:none; width:auto; }
+  .battle-hud,.battle-hud[data-hud-layout='combat'] { --hud-chat-bottom: calc(var(--hud-bottom, 14px) + 172px); }
+  .battle-hud>.battle-chat { left:var(--battle-safe); right:var(--battle-safe); width:auto; }
   .battle-chat header { align-items:flex-start; flex-direction:column; gap:2px; }
   .battle-chat header small { text-align:left; }
   .battle-chat-messages { max-height:92px; }
+}
+/* 낮은 가로 화면(폰 가로): 왼쪽 아래에 자리가 없어 위 가운데 빈 곳에 작게 (위 상태 · 도구 · 지도 사이) */
+@media (max-height:500px) and (min-width:701px) {
+  .battle-hud>.battle-chat { left:50%; right:auto; top:calc(var(--hud-top, 14px) + 52px); bottom:auto; transform:translateX(-50%); width:min(230px,28vw); padding:8px; gap:5px; }
+  .battle-hud>.battle-chat header small { display:none; }
+  .battle-hud>.battle-chat .battle-chat-messages { min-height:0; max-height:44px; }
 }
