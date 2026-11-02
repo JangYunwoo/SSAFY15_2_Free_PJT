@@ -11,6 +11,9 @@ export function goldenScenarios() {
       steers: [[120, 1, -1], [150, 1, 0], [400, 1, 1], [430, 1, 0], [900, 0, 1], [940, 0, 0]], leave: [] },
     { name: 'rhythm-whirl-cannon', seed: 2024, boats: 6, humans: 2, steps: 60 * 45, taps: { 0: every(12, 60 * 45, 12), 1: every(9, 60 * 45, 14) },
       feet: [0], uses: [[60 * 12, 0], [60 * 20, 1], [60 * 30, 0]], steers: [[200, 0, -1], [230, 0, 0], [700, 1, 1], [760, 1, 0]], leave: [] },
+    // 아이템 상자 · 물살 · 유람선 · 굽은 물길 · 막판 구조대: 0번은 아이템을 자주 씀, 1번은 아주 느리게 페달 (구조대가 끌어 줌)
+    { name: 'items-current-tow', seed: 31337, boats: 6, humans: 2, steps: 60 * 86, taps: { 0: every(10, 60 * 86, 11), 1: every(30, 60 * 86, 50) },
+      uses: every(60 * 3, 60 * 80, 45).flatMap((k) => [[k, 0], [k + 7, 1]]), steers: [[300, 0, 1], [340, 0, 0], [900, 0, -1], [960, 0, 0], [1500, 1, 1], [1600, 1, 0]], leave: [] },
     { name: 'leave-to-bot', seed: 7, boats: 4, humans: 2, steps: 60 * 40, taps: { 0: every(18, 60 * 40, 16), 1: every(18, 60 * 8, 15) }, steers: [], leave: [[60 * 8, 1]] },
   ];
 }
