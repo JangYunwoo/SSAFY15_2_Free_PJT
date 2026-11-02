@@ -168,15 +168,24 @@ test('room readiness waits until all four game assets have finished', async (t) 
   const pending = [];
   setup(t, (url) => new Promise((resolve) => pending.push({ url, resolve })));
   const room = new CasinoInterior({ design: 'palace' });
-  let ready = false;
+  let ready = false, warmed = false;
   room.ready.then(() => { ready = true; });
+  const entering = room.prepareEntry(async (scene, camera) => {
+    assert.equal(scene, room.scene);
+    assert.equal(camera, room.camera);
+    assert.equal(gameModels(room).length, 4, 'all models are present before shader preparation');
+    warmed = true;
+  });
   assert.equal(pending.length, 4);
   for (const item of pending.slice(0, 3)) item.resolve(sceneAsset(item.url));
   await Promise.resolve(); await Promise.resolve();
   assert.equal(ready, false, 'a partial scene cannot be reported ready');
+  assert.equal(warmed, false, 'entry preparation waits for all assets');
   pending[3].resolve(sceneAsset(pending[3].url));
   const result = await room.ready;
+  await entering;
   assert.equal(ready, true);
+  assert.equal(warmed, true);
   assert.deepEqual(result.failed, []);
   assert.equal(gameModels(room).length, 4);
 });
