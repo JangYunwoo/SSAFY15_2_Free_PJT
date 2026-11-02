@@ -77,7 +77,7 @@ export default function TitleScreen({ engine }) {
   if (view === 'login' || view === 'signup') return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
   return <Menu engine={engine} saved={saved} online={online} account={account} gitlabEnabled={gitlabEnabled}
     onAuth={(mode) => { sfx.unlock(); sfx.click(); setView(mode); }} onLogout={logout} onCredits={() => { sfx.click(); setView('credits'); }}
-    onNew={saved ? () => engine.startNew() : startIntro} />;
+    onNew={startIntro} />;
 }
 
 // 누적 플레이 시간 앞 작은 시계 (글자색을 따라감)
@@ -135,7 +135,8 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
             <span className="title-card-go" aria-hidden="true">▶</span>
           </button>
         )}
-        {account && <button type="button" className={`btn big ${saved ? '' : 'green'} title-start`} onClick={onNew}>회원 모습 고르기</button>}
+        {/* 아직 주민을 안 만든 회원만 (이미 만들었으면 모습은 게임 안 옷장 · 미용실 · 성형외과에서 바꿈) */}
+        {account && !saved && <button type="button" className="btn big green title-start" onClick={onNew}>회원 모습 고르기</button>}
         {!account && <p className="title-note">{gitlabEnabled === true
           ? '아이디·비밀번호 또는 GitLab 계정으로 로그인할 수 있어요.'
           : '아이디와 비밀번호로 로그인하거나 새로 가입할 수 있어요.'}</p>}
