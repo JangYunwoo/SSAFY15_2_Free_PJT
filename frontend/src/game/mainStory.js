@@ -79,6 +79,10 @@ export function farmingChecklist(snapshot) {
     .map(([code, number, label], i) => ({ code: `FARM_${code}`, number, label, done: i < guide.index, active: i === guide.index }));
 }
 
+// 끝나도 완료 카드를 띄우지 않는 단계: 바로 이어지는 미션의 시작일 뿐이라 카드가 뒤 미션 완료처럼 보임 (1102)
+//  WALK_TO_HONGDAE: 홍대 도착 반경(14) 안에 노란 원 세 곳이 있어, 들어서자마자 첫 원을 밟을 즈음까지 카드가 떠 있었음 → '홍대 도착!' 토스트만
+export const QUIET_DONE = new Set(['WALK_TO_HONGDAE']);
+
 /**
  * 방금 끝낸 미션 (임무 카드 위 '미션 완료!' 연출). 같은 주인의 이전 스냅숏과 비교한다 (setOwner 가 스냅숏을 비우므로 첫 조회는 연출 없음).
  *  - 메인 단계가 다음으로 넘어가고 이전 단계가 완료 기록에 있으면 → { title: 끝낸 단계, next: 다음 단계 }
@@ -89,7 +93,7 @@ export function stepDoneOf(prev, next) {
   if (!prev || !next || prev.status !== 'ACTIVE' || pendingCompletion(next)) return null;
   if (prev.currentStep !== next.currentStep) {
     const finished = next.completedSteps?.some((item) => item.stepCode === prev.currentStep);
-    if (!finished || !STEP_META[prev.currentStep]) return null;
+    if (!finished || !STEP_META[prev.currentStep] || QUIET_DONE.has(prev.currentStep)) return null;
     return { title: STEP_META[prev.currentStep][0], next: next.status === 'COMPLETED' ? null : STEP_META[next.currentStep]?.[0] || null };
   }
   if (next.currentStep === 'TRY_FARMING') {
