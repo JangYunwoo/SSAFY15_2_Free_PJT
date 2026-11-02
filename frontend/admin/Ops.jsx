@@ -4,8 +4,6 @@ import { capacityLines } from './adminApi.js';
 import { why } from './adminFormat.js';
 import { TABS } from './adminNav.js';
 import OpsOverview from './OpsOverview.jsx';
-import FeatureSwitches from './FeatureSwitches.jsx';
-import GenerationMetrics from './GenerationMetrics.jsx';
 
 // 운영 상태: 서버 노드 · 기능 스위치 · AI 생성 대기열
 
@@ -23,7 +21,7 @@ export default function Ops({ onOpenTab }) {
     <section>
       <OpsOverview onOpenTab={onOpenTab} battleTabReady={TABS.some(([id]) => id === 'battle')} />
       {error && <p className="error">{error}</p>}
-      <FeatureSwitches />
+      <p className="muted">기능 끄기 · 켜기는 <button type="button" className="link" onClick={() => onOpenTab?.('switches')}>기능 스위치</button> 탭에 모았어요.</p>
       <h3>서버 노드 · 방 소유</h3>
       {!nodes ? <p>불러오는 중…</p> : (
         <table>
@@ -46,7 +44,6 @@ export default function Ops({ onOpenTab }) {
       )}
       <h3>AI Worker · 생성 대기열</h3>
       <pre>{ops ? JSON.stringify(ops, null, 2) : '불러오는 중…'}</pre>
-      <GenerationMetrics />
       <h3>차량 생성 퍼널 (최근 7일)</h3>
       <pre>{funnel ? JSON.stringify(funnel.funnel, null, 2) : '불러오는 중…'}</pre>
     </section>

@@ -20,7 +20,8 @@ import Audit from './Audit.jsx';
 import Ops from './Ops.jsx';
 import Npc from './Npc.jsx';
 import { Login, Logout } from './Login.jsx';
-import { ContentReports, DesignReview } from './Content.jsx';
+import ContentAdmin from './ContentAdmin.jsx';
+import Switches from './Switches.jsx';
 import { adminApi, gateFromError } from './adminApi.js';
 import { when } from './adminFormat.js';
 import { MENU, parseRoute, routeHash, tabLabel } from './adminNav.js';
@@ -105,18 +106,18 @@ export default function AdminApp() {
         )}
         {tab === 'dashboard' && <Dashboard api={api} onOpenTab={go} />}
         {tab === 'players' && <Players focus={route.player} initialFilter={route.filter} api={api} onSelect={openPlayer} />}
-        {tab === 'story' && <><MainStoryFunnel api={api} /><IncomeBalance api={api} /></>}
-        {tab === 'economy' && <EconomyMetrics api={api} />}
+        {tab === 'story' && <MainStoryFunnel api={api} />}
+        {tab === 'economy' && <><EconomyMetrics api={api} /><IncomeBalance api={api} /></>}
         {tab === 'heatmap' && <IslandHeatmap />}
         {tab === 'chat-history' && <ChatHistory api={api} onOpenPlayer={openPlayer} />}
-        {tab === 'content' && <ContentReports api={api} />}
-        {tab === 'design' && <DesignReview api={api} />}
+        {tab === 'content' && <ContentAdmin api={api} initialView={route.filter} />}
+        {tab === 'switches' && <Switches />}
         {tab === 'generation' && <Generation />}
         {tab === 'fishing' && <FishingAdmin />}
         {tab === 'campaigns' && <Campaigns api={api} />}
         {tab === 'queries' && <Queries api={api} />}
         {tab === 'seasons' && <Seasons api={api} />}
-        {tab === 'reports' && <Reports onOpenPlayer={openPlayer} />}
+        {tab === 'reports' && <Reports onOpenPlayer={openPlayer} onOpenTab={go} />}
         {tab === 'qa' && <QaBoard focus={ticket} onFocused={clearTicket} />}
         {tab === 'checklist' && <QaChecklist onOpenTicket={(id) => { setTicket(id); go('qa'); }} />}
         {tab === 'notices' && <Notices />}

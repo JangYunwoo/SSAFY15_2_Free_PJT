@@ -6,7 +6,7 @@ import { moderationLabel } from './moderationLabel.js';
 //  🚨 신고함 (docs/designs/server-scale-and-admin.md F-2, admin-console.md §4)
 //  [주민 신고] 대상별 묶음 · 증거(서버가 복사한 최근 채팅) · 버튼 하나로 기존 제재 API (사유 · reportId 채움)
 //              처리하면 신고자에게 "처리됐어요" 폰 메일 (무슨 제재인지는 말하지 않음)
-//  [NPC 대사 신고] 기존 /admin/npc/reports 읽기 전용 목록
+//  NPC 대사 신고는 처리 버튼이 있는 주민 (NPC) 탭 하나에서만 (Npc.jsx)
 // ============================================================
 
 export const REASON_LABEL = { ABUSE: '🤬 욕설', SPAM: '🔁 도배', SCAM: '💸 사기', INAPPROPRIATE: '🖼️ 부적절한 그림/이름', OTHER: '❔ 기타',
@@ -25,15 +25,11 @@ const QUICK = [
   ['정지 1일', 'GAME_BAN', 1440], ['정지 7일', 'GAME_BAN', 10080], ['정지 영구', 'GAME_BAN', null],
 ];
 
-export default function Reports({ onOpenPlayer }) {
-  const [tab, setTab] = useState('players');
+export default function Reports({ onOpenPlayer, onOpenTab }) {
   return (
     <section>
-      <div className="row">
-        <button type="button" className={tab === 'players' ? '' : 'ghost'} onClick={() => setTab('players')}>주민 신고</button>
-        <button type="button" className={tab === 'npc' ? '' : 'ghost'} onClick={() => setTab('npc')}>NPC 대사 신고</button>
-      </div>
-      {tab === 'players' ? <PlayerReports onOpenPlayer={onOpenPlayer} /> : <NpcReports />}
+      <p className="muted">주민(유저) 신고를 처리해요. NPC 대사 신고는 <button type="button" className="link" onClick={() => onOpenTab?.('npc')}>주민 (NPC) 탭</button>에서 처리해요.</p>
+      <PlayerReports onOpenPlayer={onOpenPlayer} />
     </section>
   );
 }
@@ -183,27 +179,5 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
       )}
       {msg && <p className="muted">{msg}</p>}
     </div>
-  );
-}
-
-function NpcReports() {
-  const [reports, setReports] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => { call('GET', '/admin/npc/reports?limit=100').then((r) => setReports(r.reports)).catch((e) => setError(why(e))); }, []);
-  if (error) return <p className="error">{error}</p>;
-  if (!reports) return <p className="muted">불러오는 중…</p>;
-  if (reports.length === 0) return <p className="muted">NPC 대사 신고가 없어요.</p>;
-  return (
-    <table>
-      <thead><tr><th>시각</th><th>주민</th><th>모드</th><th>대사</th><th>노트</th><th>신고한 사람 · 까닭</th></tr></thead>
-      <tbody>
-        {reports.map((r) => (
-          <tr key={r.id}>
-            <td>{when(r.at)}</td><td>{r.name}</td><td>{r.mode === 'rest' ? '쉬는 모드' : '대화 모드'}</td><td>{r.speech}</td>
-            <td>{r.noteId ? <code>{r.noteId}</code> : '-'}</td><td>{r.nickname}{r.reason ? <><br /><small>{r.reason}</small></> : null}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   );
 }

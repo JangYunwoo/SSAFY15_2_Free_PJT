@@ -16,14 +16,14 @@ export const MENU = [
     ['notices', '공지 · 점검'],
   ] },
   { id: 'content', label: '콘텐츠 · 운영', tabs: [
-    ['content', '콘텐츠 신고'],
-    ['design', '디자인 심사'],
+    ['content', '콘텐츠 관리'],
     ['generation', 'AI 생성'],
     ['fishing', '낚시 · 도감'],
     ['seasons', '레이스 시즌'],
     ['battle', '배틀 경기'],
     ['npc', '주민 (NPC)'],
     ['ops', '운영 상태'],
+    ['switches', '기능 스위치'],
   ] },
   { id: 'analytics', label: '분석', tabs: [
     ['heatmap', '섬 지도'],
@@ -39,8 +39,8 @@ export const MENU = [
 export const TABS = MENU.flatMap((g) => g.tabs);
 export const DEFAULT_TAB = 'dashboard';
 const KNOWN = new Set(TABS.map(([id]) => id));
-/** 예전 탭 이름 → 지금 자리 ("접속 중" 은 유저 탭의 거르기가 됐다) */
-const MOVED = { online: { tab: 'players', filter: 'online' } };
+/** 예전 탭 이름 → 지금 자리 ("접속 중" 은 유저 탭의 거르기, "디자인 심사" 는 콘텐츠 관리 안) */
+const MOVED = { online: { tab: 'players', filter: 'online' }, design: { tab: 'content', filter: 'design' } };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 주소 # → { tab, player, filter }. 모르는 탭은 대시보드 */

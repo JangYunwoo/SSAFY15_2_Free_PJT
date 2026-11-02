@@ -3,6 +3,7 @@ import { call } from '../src/api/v1.js';
 import { when, why } from './adminFormat.js';
 import { NpcSpeaker } from '../src/game/npcVoice.js';
 import { minuteOf, profileAt } from '../src/game/npcVoiceProfile.js';
+import { CONTROL_LABEL } from './Switches.jsx';
 
 // ---------- 주민 (NPC): 운영 화면 (docs/qa/npc-eval/stage6-*.md · 설계 14-2 11단계) ----------
 //  경고 → 운영 모드(LLM · 노트만 · 대화 끔, 사유 필수 · 감사 기록) → 숫자(거르기) → 주민별 → 릴레이 PC → 대사 신고(처리)
@@ -10,7 +11,6 @@ import { minuteOf, profileAt } from '../src/game/npcVoiceProfile.js';
 
 const pct = (r) => `${Math.round(Number(r ?? 0) * 1000) / 10}%`;
 const ms = (v) => (v ? `${(v / 1000).toFixed(1)}초` : '-');
-const CONTROL_LABEL = { auto: '🤖 LLM 대화 (자동)', notes: '📒 노트만 (LLM 끔)', off: '⛔ 대화 끔 (고정 대사)' };
 const BREAKER_LABEL = { closed: '정상', open: '멈춤 (잇단 실패)', half_open: '시험 중' };
 const LEVEL_CLASS = { critical: 'error', warn: 'warn', info: 'muted' };
 const RESOLUTION_LABEL = { fixed: '고침', ignored: '문제 아님', watch: '지켜봄' };
@@ -21,7 +21,6 @@ export default function Npc() {
   const [reports, setReports] = useState(null);
   const [filter, setFilter] = useState({ npc: '', mode: '', hours: 24, handled: 'false' });
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
     setError('');
     const q = new URLSearchParams({ hours: String(filter.hours) });
@@ -36,12 +35,6 @@ export default function Npc() {
   }, [filter]);
   useEffect(load, [load]);
 
-  const setControl = (mode) => {
-    const reason = window.prompt(`${CONTROL_LABEL[mode]} 로 바꿔요. 사유를 적어 주세요 (감사 기록에 남아요)`);
-    if (!reason || reason.trim().length < 2) return;
-    setBusy(true);
-    call('POST', '/admin/npc/control', { mode, reason: reason.trim() }).then(load).catch((e) => setError(why(e))).finally(() => setBusy(false));
-  };
   const resolve = (id, resolution) => {
     const reason = window.prompt(`'${RESOLUTION_LABEL[resolution]}' 로 처리해요. 메모를 적어 주세요 (감사 기록)`);
     if (!reason || reason.trim().length < 2) return;
@@ -85,15 +78,7 @@ export default function Npc() {
           <p>지금: <b>{CONTROL_LABEL[status.control]}</b> · LLM 차단기 {BREAKER_LABEL[status.breaker] || status.breaker}
             {status.breakerDetail?.lastOkAt && <> · 마지막 정상 LLM {when(status.breakerDetail.lastOkAt)}</>}
             {status.breakerDetail?.lastFailAt && <> · 마지막 실패 {when(status.breakerDetail.lastFailAt)} ({status.breakerDetail.lastReason})</>}</p>
-          <div className="row">
-            {['auto', 'notes', 'off'].map((m) => (
-              <button key={m} type="button" className={m === 'off' ? 'danger' : 'ghost'} disabled={busy || status.control === m} onClick={() => setControl(m)}>
-                {CONTROL_LABEL[m]}
-              </button>
-            ))}
-          </div>
-          <p className="muted">노트만: GPU · 모델 문제가 있을 때 (대화는 그 주민 노트로 계속) · 대화 끔: 대사가 위험할 때 (화면은 고정 대사, 생활 · 부탁은 그대로).
-            서버를 다시 켜면 LLM 으로 돌아가요 — 오래 끄려면 NPC_ENABLED=false.</p>
+          <p className="muted">대화 모드 바꾸기는 '기능 스위치' 탭에 있어요.</p>
           <p className="muted">모델 <code>{status.model}</code> · 대화 자리 {status.used} / {status.capacity ?? '∞'} · 줄 {status.waiting}
             {status.relayMode && <> · 릴레이 {status.relayCount}대 · 작업 줄 {status.queue} / {status.queueMax}</>}</p>
         </>
