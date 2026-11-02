@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { basic, rbox, toonMat } from './toon.js';
 import { box } from './world.js';
-import { geo, T, WK, ZN, NX, NZ, HX, HZ, GU, W as wide, WORLD_SCALE, GANGDONG_PIER_TARGET, GANGWON_ISLAND, NODEUL_PIER } from './seoulMap.js';
+import { geo, T, WK, ZN, NX, NZ, HX, HZ, GU, W as wide, WORLD_SCALE, GANGDONG_PIER_TARGET, GANGWON_PIER, NODEUL_PIER } from './seoulMap.js';
 import { plankTexture, signTexture } from './textures.js';
 import { sfx } from './sfx.js';
 import { isNortheastSeaTile, boatWater } from './gangwonNav.js';
@@ -133,8 +133,7 @@ export function buildPiers(world) {
     world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, label: `수상택시 타기 (${P.name} 선착장)`, kind: 'watertaxi', pier: P.id });
   }
   // 새 섬은 어느 서울 구에도 속하지 않아 좌표를 명시한다.
-  const { x, z, rz } = GANGWON_ISLAND;
-  buildIslandPier(world, plank, { id: 'gangwon', name: '강원 아일랜드', x, shore: z + rz - 2.5, dir: 1 });
+  buildIslandPier(world, plank, GANGWON_PIER);
   buildIslandPier(world, plank, FARM_PIER);
   buildIslandPier(world, plank, NODEUL_PIER);
   buildDeckRails(world); // 여의도한강공원 나무 데크 물가 난간 (선착장이 붙는 자리는 비움)
@@ -146,7 +145,8 @@ function buildIslandPier(world, plank, P) {
   box(1.7, 0.14, 3.7, plank, x, -0.02, (shore + deckEnd) / 2, s);
   for (const px of [x - 0.7, x + 0.7]) for (const pz of [shore, deckEnd]) box(0.15, 0.9, 0.15, '#6b3b1c', px, -0.3, pz, s);
   const moored = makeTaxiBoat();
-  moored.position.set(x + 1.35, -0.12, deckEnd + 0.4 * dir);
+  const [mooredX, mooredZ] = P.mooredAt ?? [x + 1.35, deckEnd + 0.4 * dir];
+  moored.position.set(mooredX, -0.12, mooredZ);
   moored.rotation.y = Math.atan2(0, dir);
   s.add(moored);
   world.walkRects.push(rect);
