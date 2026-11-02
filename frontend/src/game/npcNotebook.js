@@ -21,6 +21,18 @@ export function bondLine(bond) {
   return { stage, next: `${BOND_NAMES[bond.next]}까지 ${how}`, pct };
 }
 
+// 카드 막대 옆 짧은 말 (2026-11-02 카드 정리: 단계 이름은 배지로 따로): "친구까지 50%" · 시작 전 "아는 사이까지" · 단짝은 ''
+export function bondShort(bond) {
+  if (!bond?.next || !BOND_NAMES[bond.next]) return '';
+  const pct = Math.round(Math.max(0, Math.min(1, Number(bond.progress) || 0)) * 100);
+  return `${BOND_NAMES[bond.next]}까지${pct > 0 ? ` ${pct}%` : ''}`;
+}
+
+// 경력 · 생활 한 줄을 칩으로 나눔 ("🏅 Lv 12 · 어제 …" → ['🏅 Lv 12', '어제 …'])
+export function cardChips(...lines) {
+  return lines.filter(Boolean).flatMap((l) => l.split(' · ').map((s) => s.trim()).filter(Boolean));
+}
+
 // 6인방 경력 한 줄: "Lv 12 · 어제 카트 레이싱 3등" (경력이 없는 주민은 '')
 export function careerLine(career) {
   if (!career || !Number.isFinite(Number(career.level))) return '';
@@ -52,6 +64,8 @@ export function notebookCards(book, live = {}) {
       x: here?.x, z: here?.z,
       look: here?.look || null,
       bond: bondLine(r.bond),
+      bondKey: BOND_NAMES[r.bond?.stage] ? r.bond.stage : 'new', // 배지 색
+      bondTo: bondShort(r.bond),
       met: r.bond?.met || 0,
       known: facts.filter((f) => f.known),
       unknown: facts.filter((f) => !f.known).map((f) => f.label),
