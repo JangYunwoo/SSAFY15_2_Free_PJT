@@ -62,7 +62,8 @@ done
 exit "${FAKE_STATUS:-0}"
 EOF
 chmod +x "$repo/scripts/"*.sh "$repo/backend/gradlew"
-run() { env -u CI CI_REPORT_DIR="$repo/ci-report" bash "$repo/scripts/run-backend-tests.sh" "$@"; }
+# LIGHT_TESTS 는 CI 잡 변수로 들어오므로 지우고, 가벼운 테스트 경우만 LIGHT=1 로 켠다
+run() { env -u CI -u LIGHT_TESTS ${LIGHT:+LIGHT_TESTS=1} CI_REPORT_DIR="$repo/ci-report" bash "$repo/scripts/run-backend-tests.sh" "$@"; }
 report() { cat "$repo/ci-report/backend.json"; }
 
 FAKE_PLAN="none" expect_exit 0 run related
@@ -126,7 +127,7 @@ expect_exit 2 bash "$shard" 3/2
 expect_exit 2 bash "$shard" 0/2
 expect_exit 2 bash "$shard" two
 
-# run-backend-tests.sh --shard: `full` runs only its shard; other plans run whole on shard 1, nothing on shard 2.
+# run-backend-tests.sh --shard: `full` and `tests` run only their shard (classes dealt round-robin); `compile` on shard 1.
 cp "$shard" "$repo/scripts/"
 mkdir -p "$repo/backend/src/test/java" && cp -r "$fake_tests/com" "$repo/backend/src/test/java/"
 FAKE_PLAN="full" FAKE_TESTS=1 expect_exit 0 run full --shard 2/2
@@ -134,12 +135,45 @@ grep -q -- '--max-workers=1' "$repo/gradle-args" || fail "a full shard runs with
 for class in $two; do grep -q -- "--tests $class" "$repo/gradle-args" || fail "shard 2 must pass $class"; done
 for class in $one; do ! grep -q -- "--tests $class" "$repo/gradle-args" || fail "shard 2 must not pass $class"; done
 rm -f "$repo/gradle-args"
+# tests: the patterns expand to classes (com.x.* = A, B, C) and are dealt over the shards: 1/2 gets A, C · 2/2 gets B
+FAKE_PLAN="tests com.x.*" FAKE_TESTS=1 expect_exit 0 run related --shard 2/2
+grep -q -- '--max-workers=1' "$repo/gradle-args" || fail "a related shard runs with one worker"
+grep -q -- '--tests com.x.BTest' "$repo/gradle-args" || fail "shard 2 must pass com.x.BTest: $(cat "$repo/gradle-args")"
+! grep -q -- '--tests com.x.ATest\|--tests com.x.CTest\|--tests com.y' "$repo/gradle-args" || fail "shard 2 must only pass its share: $(cat "$repo/gradle-args")"
+FAKE_PLAN="tests com.x.*" FAKE_TESTS=2 expect_exit 0 run related --shard 1/2
+grep -q -- '--tests com.x.ATest' "$repo/gradle-args" && grep -q -- '--tests com.x.CTest' "$repo/gradle-args" || fail "shard 1 must pass A and C: $(cat "$repo/gradle-args")"
+# A single class lands on shard 1; shard 2 has no share and does not call Gradle.
+rm -f "$repo/gradle-args"
 FAKE_PLAN="tests com.x.ATest" expect_exit 0 run related --shard 2/2
-[[ ! -f "$repo/gradle-args" ]] || fail "a related plan must not run on shard 2"
-grep -q '"shard":"2/2".*"reason":"plan .tests. runs on shard 1 only"' <<< "$(report)" || fail "shard 2 report: $(report)"
+[[ ! -f "$repo/gradle-args" ]] || fail "shard 2 without a share must not call gradle"
+grep -q '"shard":"2/2".*"reason":"affected tests: none on shard 2/2"' <<< "$(report)" || fail "shard 2 report: $(report)"
 FAKE_PLAN="tests com.x.ATest" FAKE_TESTS=1 expect_exit 0 run related --shard 1/2
-grep -q -- '--tests com.x.ATest' "$repo/gradle-args" || fail "a related plan runs whole on shard 1"
+grep -q -- '--tests com.x.ATest' "$repo/gradle-args" || fail "shard 1 must pass the single class"
+# compile stays on shard 1.
+rm -f "$repo/gradle-args"
+FAKE_PLAN="compile" expect_exit 0 run related --shard 2/2
+[[ ! -f "$repo/gradle-args" ]] || fail "compile must not run on shard 2"
 expect_exit 2 run related --shard bogus
+# LIGHT_TESTS=1 (MR): server + DB tests are left for the daily run; a context smoke test runs once on shard 1 instead.
+mkdir -p "$repo/backend/src/test/java/com/z"
+printf 'class H {
+  @SpringBootTest
+  @Test void t() {}
+}
+' > "$repo/backend/src/test/java/com/z/HeavyTest.java"
+printf 'class L {
+  @Test void t() {}
+}
+' > "$repo/backend/src/test/java/com/z/LightTest.java"
+rm -f "$repo/gradle-args"
+LIGHT=1 FAKE_PLAN="tests com.z.*" FAKE_TESTS=2 expect_exit 0 run related --shard 1/2
+grep -q -- '--tests com.z.LightTest' "$repo/gradle-args" || fail "light run must pass the light class: $(cat "$repo/gradle-args")"
+! grep -q -- 'HeavyTest' "$repo/gradle-args" || fail "light run must not pass the heavy class"
+grep -q -- '--tests com.ssafy.seoulisland.MigrationAndConstraintTest' "$repo/gradle-args" || fail "light run must add the context smoke test on shard 1"
+rm -f "$repo/gradle-args"
+LIGHT=1 FAKE_PLAN="tests com.z.HeavyTest" FAKE_TESTS=1 expect_exit 0 run related
+grep -q -- '--tests com.ssafy.seoulisland.MigrationAndConstraintTest' "$repo/gradle-args" || fail "only heavy classes: the smoke test still runs"
+rm -rf "$repo/backend/src/test/java/com/z"
 
 # PostgreSQL-tagged tests (기본안 #5): migration SQL -> *Migration*, full -> all, other plans -> nothing.
 pg() { env -u CI CI_REPORT_DIR="$repo/ci-report" bash "$repo/scripts/run-backend-postgres-tests.sh" "$@"; }

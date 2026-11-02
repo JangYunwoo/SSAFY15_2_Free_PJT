@@ -5,6 +5,7 @@ import { CATEGORY_LABEL, gitlabIssueText } from './gitlabIssue.js';
 import { ticketDetailNeedsCloseConfirmation } from './qaBoardUx.js';
 import { adminReason } from './adminApi.js';
 import { useOnceKey } from './useOnceKey.js';
+import { askText, askConfirm, tell } from './adminDialog.js';
 
 // ============================================================
 //  🐞 QA 보드 · ✅ QA 체크리스트 (docs/designs/server-scale-and-admin.md F-1, admin-console.md §2)
@@ -26,8 +27,8 @@ function QaTodo() {
   const [msg, setMsg] = useState('');
   const load = useCallback(() => { call('GET', '/admin/qa-todo').then(setR).catch((e) => setMsg(why(e))); }, []);
   useEffect(load, [load]);
-  const run = () => {
-    if (!window.confirm('오늘 qatodo.md 를 지금 기준으로 다시 만들까요?')) return;
+  const run = async () => {
+    if (!(await askConfirm('오늘 qatodo.md 를 지금 기준으로 다시 만들까요?'))) return;
     call('POST', '/admin/qa-todo/run').then((x) => {
       setMsg(x.committed ? `${x.branch} 브랜치에 커밋했어요.` : x.error ? `만들었지만 커밋 실패: ${x.error}` : 'GitLab 이 꺼져 있어 서버에만 저장했어요.');
       load();
@@ -69,10 +70,10 @@ export function QaBoard({ focus, onFocused }) {
     requestAnimationFrame(() => selectedCard.current?.focus());
   };
 
-  const move = (id, status) => {
+  const move = async (id, status) => {
     const body = { status };
     if (status === 'DUPLICATE') {
-      const raw = window.prompt('어느 티켓의 중복인가요? 원본 티켓 번호(앞 8자리 이상)', '');
+      const raw = await askText('어느 티켓의 중복인가요? 원본 티켓 번호(앞 8자리 이상)', '');
       if (!raw) return;
       const target = data.tickets.find((t) => t.id.startsWith(raw.trim().toLowerCase()) && t.id !== id);
       if (!target) { setError('그 번호의 티켓을 이 목록에서 못 찾았어요. 거르기를 풀고 다시 해 보세요.'); return; }
@@ -149,13 +150,13 @@ function AutoFix({ id, t, onDone, onDraftChange }) {
     onDraftChange(dirty);
     return () => onDraftChange(false);
   }, [dirty, onDraftChange]);
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     if (!reason) return;
-    if (!window.confirm('이 지시대로 자동 작업에 맡길까요? 켜 둔 팀원 PC 가 고쳐서 MR 을 만들고, 사람이 보고 머지해요.')) return;
+    if (!(await askConfirm('이 지시대로 자동 작업에 맡길까요? 켜 둔 팀원 PC 가 고쳐서 MR 을 만들고, 사람이 보고 머지해요.'))) return;
     setBusy(true); setError('');
     call('POST', `/admin/tickets/${id}/auto-fix`, { instruction: text.trim(), reason })
-      .then((r) => { setOpen(false); if (r?.changed === false) window.alert('이미 자동 작업에 맡긴 티켓이에요.'); onDone(r); })
+      .then((r) => { setOpen(false); if (r?.changed === false) tell('이미 자동 작업에 맡긴 티켓이에요.'); onDone(r); })
       .catch((err) => setError(why(err))).finally(() => setBusy(false));
   };
   if (!open) {
@@ -199,21 +200,21 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
     if (dialog && !dialog.open) dialog.showModal();
     return () => { if (dialog?.open) dialog.close(); };
   }, []);
-  const requestClose = () => {
-    if (ticketDetailNeedsCloseConfirmation(note, autoFixDirty) && !window.confirm('작성 중인 내용이 있어요. 저장하지 않고 닫을까요?')) return;
+  const requestClose = async () => {
+    if (ticketDetailNeedsCloseConfirmation(note, autoFixDirty) && !(await askConfirm('작성 중인 내용이 있어요. 저장하지 않고 닫을까요?'))) return;
     onClose();
   };
   const cancel = (e) => { e.preventDefault(); requestClose(); };
-  const openRelatedTicket = (nextId) => {
-    if (ticketDetailNeedsCloseConfirmation(note, autoFixDirty) && !window.confirm('작성 중인 내용이 있어요. 저장하지 않고 다른 티켓을 열까요?')) return;
+  const openRelatedTicket = async (nextId) => {
+    if (ticketDetailNeedsCloseConfirmation(note, autoFixDirty) && !(await askConfirm('작성 중인 내용이 있어요. 저장하지 않고 다른 티켓을 열까요?'))) return;
     onOpen(nextId);
   };
   const patch = (body) => {
     setError('');
     call('PATCH', `/admin/tickets/${id}`, body).then((r) => { setT(r); onChanged(); }).catch((e) => setError(why(e)));
   };
-  const dup = () => {
-    const raw = window.prompt('원본 티켓 id (전체 또는 앞 8자리 — 보드 카드의 번호)', '');
+  const dup = async () => {
+    const raw = await askText('원본 티켓 id (전체 또는 앞 8자리 — 보드 카드의 번호)', '');
     if (!raw) return;
     const v = raw.trim().toLowerCase();
     if (v.length === 36) { patch({ duplicateOf: v }); return; }
@@ -222,17 +223,17 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
       if (target) patch({ duplicateOf: target.id }); else setError('그 번호의 티켓을 못 찾았어요.');
     }).catch((e) => setError(why(e)));
   };
-  const addNote = (e) => {
+  const addNote = async (e) => {
     e.preventDefault();
     if (!note.trim()) return;
-    if (pub && !window.confirm('유저에게 폰 메일로 답장이 가요. 보낼까요?')) return;
+    if (pub && !(await askConfirm('유저에게 폰 메일로 답장이 가요. 보낼까요?'))) return;
     call('POST', `/admin/tickets/${id}/notes`, { isPublic: pub, body: note.trim() }, onceKey)
       .then((r) => { setT(r); setNote(''); setPub(false); nextKey(); onChanged(); })
       .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setError(why(err)); });
   };
   const copy = () => {
     navigator.clipboard?.writeText(gitlabIssueText(t)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })
-      .catch(() => window.prompt('복사해서 쓰세요', gitlabIssueText(t)));
+      .catch(() => askText('복사해서 쓰세요', gitlabIssueText(t), { rows: 6 }));
   };
   if (error && !t) return <dialog ref={panel} className="card ticket-detail" aria-label="티켓 상세" onCancel={cancel}><p className="error">{error}</p><button type="button" className="ghost ticket-detail-close" onClick={requestClose}>닫기</button></dialog>;
   if (!t) return <dialog ref={panel} className="card ticket-detail" aria-label="티켓 상세 불러오는 중" onCancel={cancel}><div className="row ticket-detail-head"><h2>티켓 상세</h2><button type="button" className="ghost ticket-detail-close" onClick={requestClose} aria-label="티켓 상세 닫기">✕</button></div><p className="muted" role="status">불러오는 중…</p></dialog>;

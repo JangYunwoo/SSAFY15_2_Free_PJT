@@ -98,6 +98,22 @@ public class GenerationMetricsService {
                     m.put("p95RunSeconds", round(row.get("p95_run")));
                 });
 
+        // AI 가 만든 모양이 검사에서 떨어져 기본 차 모양(템플릿)에 그림 색만 입혀 대신 준 작업 — 성공으로 세지만 따로 본다
+        db.sql("""
+                SELECT COALESCE(j.profile_code, '-') AS profile,
+                       count(*) FILTER (WHERE COALESCE(a.generation_metadata_json -> 'generation' ->> 'fallbackUsed', 'false') = 'true') AS fallback
+                  FROM generation_jobs j JOIN generated_assets a ON a.generation_job_id = j.id
+                 WHERE j.created_at >= ? AND j.status = 'SUCCEEDED'
+                 GROUP BY 1
+                """).param(Timestamp.from(since)).query().listOfRows().forEach(row -> {
+                    Map<String, Object> m = byProfile.computeIfAbsent((String) row.get("profile"),
+                            code -> new LinkedHashMap<>(Map.of("profile", code)));
+                    long fallback = number(row.get("fallback"));
+                    long succeeded = m.get("succeeded") instanceof Number n ? n.longValue() : 0;
+                    m.put("fallbackUsed", fallback);
+                    m.put("fallbackRate", ratio(fallback, succeeded));
+                });
+
         db.sql("""
                 SELECT COALESCE(profile_code, '-') AS profile,
                        count(*) FILTER (WHERE status = 'QUEUED') AS queued,
@@ -132,7 +148,8 @@ public class GenerationMetricsService {
         out.put("gpuMemory", null);
         out.put("notes", List.of(
                 "GPU 메모리는 worker 가 보고하지 않아 비어 있습니다.",
-                "걸린 시간은 성공한 작업만 셉니다. 실패율 = (실패 + 시간 초과) / (성공 + 실패 + 시간 초과)."));
+                "걸린 시간은 성공한 작업만 셉니다. 실패율 = (실패 + 시간 초과) / (성공 + 실패 + 시간 초과).",
+                "기본 모양으로 대신 준 비율 = AI 모양이 품질 검사에서 떨어져 기본 차 모양에 그림 색만 입힌 성공 / 성공."));
         return out;
     }
 

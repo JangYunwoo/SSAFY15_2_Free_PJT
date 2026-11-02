@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOND_NAMES, NOTEBOOK_KEY, bondLine, careerLine, notebookCards, sortCards } from '../src/game/npcNotebook.js';
+import { BOND_NAMES, NOTEBOOK_KEY, bondLine, careerLine, lifeLine, notebookCards, sortCards } from '../src/game/npcNotebook.js';
 
 const book = {
   day: 5, minute: 600, residents: [
@@ -71,4 +71,14 @@ test('crew cards show level and yesterday mission, others show nothing (4번 작
   ] });
   assert.equal(crew.career, '🏅 Lv 3 · 어제 카트 레이싱 1등');
   assert.equal(other.career, '');
+});
+
+test('life line: chapter + home progress, moved-in after buying, nothing for residents without a life', () => {
+  assert.equal(lifeLine({ level: 3, life: { home: '홍대 옥탑방', percent: 64, owned: false, chapter: 3, chapterTitle: '내 집 마련' } }), '📖 3장 내 집 마련 · 🏠 홍대 옥탑방 64%');
+  assert.equal(lifeLine({ life: { home: '한강 보이는 작은 집', percent: 100, owned: true, chapter: 4, chapterTitle: '집들이' } }), '📖 4장 집들이 · 🏠 한강 보이는 작은 집 입주');
+  assert.equal(lifeLine({ life: { home: '여의도 오피스텔', percent: 140, owned: false, chapter: 3, chapterTitle: '내 집 마련' } }), '📖 3장 내 집 마련 · 🏠 여의도 오피스텔 99%');
+  assert.equal(lifeLine({ level: 2, life: null }), '');
+  assert.equal(lifeLine(null), '');
+  const [card] = notebookCards({ residents: [{ code: 'seoa', name: '윤서아', facts: [], career: { level: 2, recent: [], life: { home: '여의도 오피스텔', percent: 10, owned: false, chapter: 1, chapterTitle: '섬 적응' } } }] });
+  assert.equal(card.life, '📖 1장 섬 적응 · 🏠 여의도 오피스텔 10%');
 });

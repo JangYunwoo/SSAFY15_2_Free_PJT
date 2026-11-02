@@ -107,9 +107,45 @@ class NpcPersonalityTest {
         assertThat(NpcChatService.untic("fish", said, history).speech()).isEqualTo("오늘은 물이 맑다.");
         List<Turn> plain = List.of(new Turn("player", "안녕"), new Turn("npc", "왔어."));
         assertThat(NpcChatService.untic("fish", said, plain).speech()).isEqualTo("오늘은 물이 맑다첨벙.");
-        // 말 앞 말버릇(at: start)은 건드리지 않는다
+        // 말 앞 말버릇(at: start): 최근 대답 셋 중 하나라도 그 말버릇으로 시작했으면 뗀다 (11-01 평가 말버릇 34%)
         Said guide = new Said("있잖아요, 청계천은 밤이 더 예뻐요.", "happy", "");
         List<Turn> g = List.of(new Turn("npc", "있잖아요, 오늘 바빠요."));
-        assertThat(NpcChatService.untic("guide", guide, g).speech()).isEqualTo(guide.speech());
+        assertThat(NpcChatService.untic("guide", guide, g).speech()).isEqualTo("청계천은 밤이 더 예뻐요.");
+        List<Turn> noTic = List.of(new Turn("npc", "오늘 바빠요."));
+        assertThat(NpcChatService.untic("guide", guide, noTic).speech()).isEqualTo(guide.speech());
+    }
+
+    @Test
+    @DisplayName("말 앞 말버릇: 맞장구는 두고 · 낱말 일부(음식)는 안 뗌 · 셋보다 오래된 대답은 안 봄 · 말버릇뿐이면 둠")
+    void 말앞_말버릇() {
+        List<Turn> heol = List.of(new Turn("npc", "헐, 진짜?"));
+        assertThat(NpcChatService.untic("seohyun", new Said("헐 뭐야ㅋㅋㅋ", "happy", ""), heol).speech()).isEqualTo("뭐야ㅋㅋㅋ");
+        assertThat(NpcChatService.untic("seohyun", new Said("헐, 받았지! 축하해.", "happy", ""), heol).speech()).isEqualTo("받았지! 축하해.");
+        assertThat(NpcChatService.untic("seohyun", new Said("헐", "happy", ""), heol).speech()).isEqualTo("헐");
+
+        List<Turn> hmm = List.of(new Turn("npc", "음… 오늘은 물 주는 날이야."));
+        assertThat(NpcChatService.untic("woojoo", new Said("음... 나는 비빔밥.", "happy", ""), hmm).speech()).isEqualTo("나는 비빔밥.");
+        assertThat(NpcChatService.untic("woojoo", new Said("음식은 다 좋아.", "happy", ""), hmm).speech()).isEqualTo("음식은 다 좋아.");
+        // "음식" 으로 시작한 앞 대답은 말버릇을 쓴 게 아니다
+        List<Turn> food = List.of(new Turn("npc", "음식은 다 좋아."));
+        assertThat(NpcChatService.untic("woojoo", new Said("음… 졸려.", "sad", ""), food).speech()).isEqualTo("음… 졸려.");
+
+        List<Turn> seoa = List.of(new Turn("npc", "네, 확인했습니다. 내일 봬요."));
+        assertThat(NpcChatService.untic("seoa", new Said("네, 확인했습니다. 보상 얘기는 처음 들어요.", "neutral", ""), seoa).speech())
+                .isEqualTo("네, 보상 얘기는 처음 들어요.");
+
+        List<Turn> old = List.of(new Turn("npc", "헐, 진짜?"), new Turn("npc", "그렇구나."), new Turn("npc", "좋아."), new Turn("npc", "응응."));
+        assertThat(NpcChatService.untic("seohyun", new Said("헐 대박.", "happy", ""), old).speech()).isEqualTo("헐 대박.");
+    }
+
+    @Test
+    @DisplayName("상담원 말투: 짧은 앞 문장이 붙어도 그 문장만 뗀다 · 11-01 평가의 거절 말투도 잡는다")
+    void 상담원_말투_떼기() {
+        Said said = new Said("안녕하세요. 무엇을 도와드릴까요?", "happy", "");
+        assertThat(NpcChatService.dropUnlike("jinuk", said).speech()).isEqualTo("안녕하세요.");
+        assertThat(NpcChatService.unlike("jinuk", "혹시 다른 도움이 필요하신가요?")).isNotEmpty();
+        assertThat(NpcChatService.unlike("seoa", "죄송합니다. 그런 일은 할 수 없습니다.")).isNotEmpty();
+        assertThat(NpcChatService.unlike("seoa", "죄송합니다. 그런 말은 도와드릴 수 없습니다.")).isNotEmpty();
+        assertThat(NpcChatService.unlike("seoa", "오늘 시장이 좀 출렁였어요.")).isEmpty();
     }
 }

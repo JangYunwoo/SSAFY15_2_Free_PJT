@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { chatHistoryRange, koreanToday } from './chatHistoryDates.js';
+import { placeName } from './adminWords.js';
 
 const time = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -68,7 +69,7 @@ export default function ChatHistory({ api, onOpenPlayer }) {
         <tbody>{result.items.map((line) => <tr key={line.id}>
           <td><time dateTime={line.at}>{time.format(new Date(line.at))}</time></td>
           <td><button type="button" className="link" onClick={() => onOpenPlayer(line.playerId)}>{line.name}</button><small className="muted">{line.publicId}</small></td>
-          <td>{line.place || '-'}</td>
+          <td>{placeName(line.place)}</td>
           <td className="chat-history-text">{line.text}</td>
         </tr>)}</tbody>
       </table></div>}

@@ -274,6 +274,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       meetSpeaker.browserSay(text, npcVoiceOf(def));
     },
     bonds: () => (npcMember() ? npcApi.bonds() : null), name: () => (npcMember() ? S.name || '' : ''), // 친구 이상이면 지나가며 내 이름을 부름 (설계 9장)
+    // 6인방이 먼저 말 걸기 (설계 npc-play-friends 1): 회원 · 대화창 닫힘 · 놀이 밖일 때 서버가 기억 · 호감에 맞춰 고른 말을 말풍선 + 목소리로
+    greet: (code) => {
+      const def = llmNpcs.get(code)?.def;
+      if (!def?.voice || !npcMember() || dialog || mode !== 'world' || personalStoryNpc(code)) return null;
+      return npcApi.greet(code).then((r) => {
+        if (r?.speech && voiceOn() && !dialog) {
+          if (r.voice) void meetSpeaker.sayFile(r.voice, r.speech, npcVoiceOf(def));
+          else meetSpeaker.browserSay(r.speech, npcVoiceOf(def));
+        }
+        return r;
+      });
+    },
   });
   const spotCache = new Map();
   const npcLife = new NpcLife({
@@ -456,7 +468,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const getGame = (id) => {
     const key = id === 'survival' && save.member && save.authenticated ? 'survival-verified' : id;
     const Game = key === 'survival-verified' ? SurvivalSoloGame : GAMES[id];
-    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
+    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), companion: () => miniEntry?.companion || null, world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
     return games[key];
   };
 
@@ -1745,8 +1757,41 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     setTimeout(() => {
       if (dialog === d) closeDialog();
       if (mode !== 'world' || racing) { void play.on({ kind: 'quit' }); return; }
-      enterRacing({ game: 'racing', ret: [player.position.x, player.position.z] }, { name: npcShown(def.code, def.name), color: def.tag, onEvent: (e) => play.on(e) });
+      const onEvent = (e) => play.on(e).then((r) => { if (e?.kind === 'finish') recapWhenBack(def, play); return r; });
+      if (game === 'battle') {
+        // 배틀 연습 경기 (npc-play-friends 3): 첫 봇이 그 주민 · 결승 전에 섬으로 나오면 그만둠
+        miniEntry = { ret: [player.position.x, player.position.z], companion: { name: npcShown(def.code, def.name), onEvent } };
+        mini = getGame('battleroyale');
+        transition(() => setMode('mini'));
+        quitWhenBack(play);
+        return;
+      }
+      enterRacing({ game: 'racing', ret: [player.position.x, player.position.z] }, { name: npcShown(def.code, def.name), color: def.tag, onEvent });
     }, PLAY_ENTER_MS);
+  }
+  // 같이 배틀하다 결승 전에 섬으로 돌아오면 그만둠으로 알림 (세션을 닫음, 친밀도 · 오늘 한 일 없음)
+  function quitWhenBack(play) {
+    let left = false;
+    const tick = setInterval(() => {
+      if (play.done) { clearInterval(tick); return; }
+      if (mode === 'mini') { left = true; return; }
+      if (left && mode === 'world') { clearInterval(tick); void play.on({ kind: 'quit' }); }
+    }, 1000);
+  }
+  // 같이 놀고 섬으로 돌아오면 주민 소감 한 번 더 (설계 npc-play-friends 2): 말풍선 + 알림 + 목소리. 2분 안에 안 돌아오면 버림
+  function recapWhenBack(def, play) {
+    const until = Date.now() + 120_000;
+    const tick = setInterval(() => {
+      if (Date.now() > until || !play.recap) { clearInterval(tick); return; }
+      if (mode !== 'world' || racing) return;
+      clearInterval(tick);
+      const text = play.recap, n = llmNpcs.get(def.code)?.npc;
+      setTimeout(() => {
+        if (n) others.npcSay(def.code, text, () => ({ x: n.x, y: 0, z: n.z }));
+        toast(`🎮 ${npcShown(def.code, def.name)}: ${text}`);
+        if (def.voice && voiceOn() && !dialog) meetSpeaker.browserSay(text, npcVoiceOf(def));
+      }, 1500);
+    }, 500);
   }
   function showNpcReply(d, r) {
     d.thinking = false;

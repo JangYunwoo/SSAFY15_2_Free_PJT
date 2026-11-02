@@ -100,8 +100,8 @@ export interface CompanionRace {
   onEvent: (e: CompanionEvent) => void;
 }
 
-/** start 초록불 · lead 선두가 바뀜 (npcAhead 주민이 선두) · finish 내가 결승 (npcWon 주민이 이김) · quit 결승 전에 나감. */
-export type CompanionEvent = { kind: 'start' } | { kind: 'lead'; npcAhead: boolean } | { kind: 'finish'; npcWon: boolean } | { kind: 'quit' };
+/** start 초록불 · lead 선두가 바뀜 (npcAhead 주민이 선두) · finish 내가 결승 (npcWon 주민이 이김, gapSec 주민과의 시간 차) · quit 결승 전에 나감. */
+export type CompanionEvent = { kind: 'start' } | { kind: 'lead'; npcAhead: boolean } | { kind: 'finish'; npcWon: boolean; gapSec?: number | null } | { kind: 'quit' };
 
 /** 이번 판 기록 상태 (결과 화면 한 줄). */
 interface RaceRecord {
@@ -312,7 +312,7 @@ export class RacingCenter {
           if (session !== this.session) return;
           this.result = r;
           this.finished = true;
-          c.onEvent({ kind: 'finish', npcWon: r.position !== 1 });
+          c.onEvent({ kind: 'finish', npcWon: r.position !== 1, gapSec: r.gapSec ?? null });
           this.show('result');
         },
       });

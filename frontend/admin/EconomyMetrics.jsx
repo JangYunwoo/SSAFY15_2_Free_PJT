@@ -4,6 +4,7 @@ import EconomyFlows from './EconomyFlows.jsx';
 import EconomyAnomalies from './EconomyAnomalies.jsx';
 import { adminReason } from './adminApi.js';
 import { ECONOMY_TABS, nyang, pct, verdictLabel } from './economyMetrics.js';
+import Term from './Term.jsx';
 
 // 경제 지표 탭 (13번 8장): 수입 밸런스 · 흐름 · 분포 · 구매 시간 · 이상 거래.
 // 모두 매일 05:10 KST 일 스냅샷(economy_daily_snapshots)을 읽는다. "다시 계산" 은 사유를 남기고 지금 바로 만든다.
@@ -20,7 +21,7 @@ function Distribution({ api }) {
     <section>
       <h2>보유 분포 <small className="muted">{d.day} 스냅샷 · 관리자 제외</small></h2>
       <div className="scroll-x"><table className="player-table">
-        <thead><tr><th></th><th>p10</th><th>p50</th><th>p90</th><th>p99</th><th>최대</th><th>상위 1%</th><th>상위 10%</th><th>지니</th><th>합계</th><th>사람</th></tr></thead>
+        <thead><tr><th></th><th><Term k="p10" /></th><th><Term k="p50" /></th><th><Term k="p90" /></th><th><Term k="p99" /></th><th>최대</th><th>상위 1%</th><th>상위 10%</th><th><Term k="지니" /></th><th>합계</th><th>사람</th></tr></thead>
         <tbody>{rows.map(([label, m]) => (
           <tr key={label}><td>{label}</td><td>{nyang(m.p10)}</td><td>{nyang(m.p50)}</td><td>{nyang(m.p90)}</td><td>{nyang(m.p99)}</td>
             <td>{nyang(m.max)}</td><td>{pct(m.top1Share)}</td><td>{pct(m.top10Share)}</td><td>{m.gini == null ? '-' : Number(m.gini).toFixed(3)}</td>

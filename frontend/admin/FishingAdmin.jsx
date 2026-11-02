@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
 import { FishPicture, Fish3D } from '../src/components/PhoneFishDex.jsx';
-import { ACCESSES, FLAG_LABEL, GRADES, dexRows, fishingAdminApi, mixSum, mixValid } from './fishingAdmin.js';
+import FishModelReview from './FishModelReview.jsx';
+import { ACCESSES, GRADES, dexRows, fishingAdminApi, mixSum, mixValid } from './fishingAdmin.js';
 import { ACCESS_LABEL, SIZE_LABEL, rate } from '../src/fishdex/fishDexView.js';
 
 // 낚시 · 도감 관리 (7번 작업 9장): 기능 플래그 · 등급 확률(합 100 검사) · 어종 수정/비공개 · 2D·3D 나란히 보기 ·
-// 계정 도감: 강제 등록(관리자 역할 계정만 · 보상 지급) · 모두 켜기(아무 계정 · 보상 없음) · 초기화(아무 계정). 모두 사유 필수 · 감사 로그. 3D 승인 · 반려는 "AI 생성" 탭.
+// 계정 도감: 강제 등록(관리자 역할 계정만 · 보상 지급) · 모두 켜기(아무 계정 · 보상 없음) · 초기화(아무 계정). 모두 사유 필수 · 감사 로그. 3D 승인 · 반려도 이 탭 아래 (FishModelReview).
 const why = (e) => e?.message || '요청에 실패했어요';
 
 export default function FishingAdmin() {
@@ -58,16 +59,7 @@ export default function FishingAdmin() {
       {data.errors?.length > 0 && <p className="error">확률표 오류: {data.errors.join(' · ')}</p>}
       {data.warnings?.length > 0 && <p className="muted">⚠️ {data.warnings.join(' · ')}</p>}
 
-      <h3>기능 플래그</h3>
-      <ul className="plain">
-        {Object.entries(data.flags || {}).map(([code, on]) => (
-          <li key={code}>
-            <label><input type="checkbox" checked={!!on}
-              onChange={(e) => run(() => api.setFlag(code, e.target.checked, reason), () => `${FLAG_LABEL[code] || code} ${e.target.checked ? '켬' : '끔'}`)} />
-              {' '}{FLAG_LABEL[code] || code} ({code})</label>
-          </li>
-        ))}
-      </ul>
+      <p className="muted">낚시 기능 켜기 · 끄기는 '기능 스위치' 탭에 있어요.</p>
 
       <h3>등급 확률 (%, 접근 방식마다 합 100)</h3>
       <div className="scroll-x"><table className="player-table">
@@ -148,6 +140,7 @@ export default function FishingAdmin() {
           onClick={() => run(() => api.forceRegister(tester.playerId, tester.code, reason), (r) => (r.newSpecies ? '강제 등록 · 보상 지급' : '이미 등록된 어종'))}>강제 등록 (관리자 역할 계정만 · 보상 지급)</button>
       </div>
       {dex && <AccountDex dex={dex} onRefresh={() => viewDex(dex.playerId)} onClose={() => setDex(null)} />}
+      <FishModelReview />
     </section>
   );
 }
