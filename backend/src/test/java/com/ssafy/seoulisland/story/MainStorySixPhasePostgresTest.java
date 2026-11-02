@@ -654,6 +654,66 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
+    void paidDrawnCarCountsAfterLicenseButEarlierPurchasesAndCreditsDoNot() {
+        prepareFirstCarStep();
+        vehiclePayment("DRAWN_VEHICLE_SAVE", -1200, "-1 hour", null, null);
+        vehiclePayment("DRAWN_VEHICLE_SAVE", 1200, "0 seconds", null, null);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RECEIVE_FIRST_VEHICLE");
+        assertThatThrownBy(() -> progression.receiveFirstVehicle(playerId)).hasMessageContaining("냥을 내고");
+
+        vehiclePayment("DRAWN_VEHICLE_SAVE", -1200, "0 seconds", null, null);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_FIRST_RACE");
+        progression.receiveFirstVehicle(playerId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_step_completions WHERE player_id=? AND step_code='RECEIVE_FIRST_VEHICLE'", Integer.class, playerId)).isEqualTo(1);
+    }
+
+    @Test
+    void vehicleMarketPaymentRequiresTheSameTradeBuyerAndOperation() {
+        prepareFirstCarStep();
+        // 옷·가구 등 다른 거래소 구매에는 차량 거래 증거가 없다.
+        vehiclePayment("MARKET_BUY", -100, "0 seconds", null, null);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RECEIVE_FIRST_VEHICLE");
+
+        UUID account = UUID.randomUUID(), seller = UUID.randomUUID(), asset = UUID.randomUUID();
+        UUID listing = UUID.randomUUID(), trade = UUID.randomUUID(), op = operation("MARKET_VEHICLE_BUY", "story-market-car");
+        jdbc.update("INSERT INTO accounts(id,role,status) VALUES (?,'USER','ACTIVE')", account);
+        jdbc.update("INSERT INTO players(id,account_id,nickname,coin_balance) VALUES (?,?,?,0)", seller, account, "seller" + seller.toString().substring(0, 6));
+        jdbc.update("INSERT INTO owned_assets(id,asset_type,owner_player_id,creator_player_id,lifecycle_status,tradable) VALUES (?,'VEHICLE',?,?,'ACTIVE',true)", asset, playerId, seller);
+        jdbc.update("INSERT INTO vehicle_listings(id,vehicle_asset_id,seller_player_id,price,status,sold_at) VALUES (?,?,?,100,'SOLD',now())", listing, asset, seller);
+        // 초기 구매자가 현재 플레이어와 다르면 인정하지 않는다.
+        jdbc.update("INSERT INTO vehicle_trades(id,listing_id,vehicle_asset_id,buyer_player_id,seller_player_id,listing_version,price,seller_earnings,platform_fee,fee_bps,business_operation_id) VALUES (?,?,?,?,?,1,100,100,0,0,?)", trade, listing, asset, accountPlayer(), seller, op);
+        vehiclePayment("MARKET_BUY", -100, "0 seconds", trade, op);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RECEIVE_FIRST_VEHICLE");
+
+        UUID unrelatedOperation = operation("MARKET_VEHICLE_BUY", "story-unrelated-market");
+        jdbc.update("UPDATE vehicle_trades SET buyer_player_id=?,business_operation_id=? WHERE id=?", playerId, unrelatedOperation, trade);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RECEIVE_FIRST_VEHICLE");
+        jdbc.update("UPDATE vehicle_trades SET business_operation_id=? WHERE id=?", op, trade);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_FIRST_RACE");
+    }
+
+    private UUID accountPlayer() {
+        UUID account = UUID.randomUUID(), other = UUID.randomUUID();
+        jdbc.update("INSERT INTO accounts(id,role,status) VALUES (?,'USER','ACTIVE')", account);
+        jdbc.update("INSERT INTO players(id,account_id,nickname,coin_balance) VALUES (?,?,?,0)", other, account, "other" + other.toString().substring(0, 6));
+        return other;
+    }
+
+    private void prepareFirstCarStep() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='RECEIVE_FIRST_VEHICLE' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,3,'GET_DRIVING_LICENSE',now()-interval '30 minutes')", playerId);
+    }
+
+    private void vehiclePayment(String reason, long amount, String age, UUID reasonId, UUID operationId) {
+        UUID op = operationId == null ? operation(reason, UUID.randomUUID().toString()) : operationId;
+        jdbc.update("""
+                INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,created_at)
+                VALUES (?,?,?,0,?,?,?,now()+(?::interval))
+                """, UUID.randomUUID(), playerId, amount, reason, reasonId == null ? op : reasonId, op, age);
+    }
+
+    @Test
     void firstCarMigrationRestartsTheOldWalkAndSendsParkedSaversToBuyACar() throws Exception {
         String sql = new String(new org.springframework.core.io.ClassPathResource(
                 "db/migration/V20261101035859__first_car_seven_spot_walk.sql").getInputStream().readAllBytes(),
