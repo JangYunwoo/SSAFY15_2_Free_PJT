@@ -2829,17 +2829,6 @@ body:has(#garage) #phoneBtn { display: none; }
 .fishdex-back { align-self: flex-start; font-size: 13px; padding: 4px 10px; border-radius: 8px; }
 .fishdex-3d { width: 100%; height: 220px; border-radius: 10px; background: rgba(127, 140, 155, 0.15); touch-action: none; }
 
-/* 🚤 낚싯배 출항권 (FishBoatCharter.jsx) */
-.fish-boat { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(127, 140, 155, 0.4); }
-.fish-boat h4 { margin: 0 0 6px; font-size: 15px; }
-.fish-boat h4 small { color: var(--sub); font-weight: normal; font-size: 12px; }
-.fish-boat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.fish-boat-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; }
-.fish-boat-list select { min-width: 0; max-width: 140px; }
-.fish-boat-name { display: flex; flex-direction: column; min-width: 0; }
-.fish-boat-name small, .fish-boat-trip small { color: var(--sub); font-size: 12px; }
-.fish-boat-trip { display: flex; flex-direction: column; gap: 4px; }
-@media (max-width: 420px) { .fish-boat-list li { grid-template-columns: 1fr 1fr; } .fish-boat-name { grid-column: 1 / -1; } }
 .fishdex-3d-wrap { display: flex; flex-direction: column; gap: 2px; }
 .fishdex-3d-wrap small { color: var(--sub); font-size: 11px; }
 

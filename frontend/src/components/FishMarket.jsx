@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { fishingApi, fishSaleLimitText } from '../api/fishingApi.js';
 import { newKey } from '../api/v1.js';
 import { sfx } from '../game/sfx.js';
-import FishBoatCharter from './FishBoatCharter.jsx';
 
 /** 13번 10장 #4: 하루 활동 수입 소프트캡으로 깎였을 때 안내 */
 const halved = (paid, face) => (paid != null && paid < face ? ' (오늘 수입이 많아 기준을 넘은 부분은 줄여서 받았어요)' : '');
@@ -100,6 +99,5 @@ export default function FishMarket({ engine, player, onTutorial }) {
             </li>)}</ul>
           </>}
     {notice && <p role="status" className="fish-market-notice">{notice}</p>}
-    <FishBoatCharter engine={engine} player={player} />
   </section>;
 }

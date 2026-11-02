@@ -27,6 +27,8 @@ final class Resident {
     long detachedAt;
     /** 탭이 뒤로 감 (자리 비움 💤, 설계 A-3). 이 시각부터 away-cleanup 이 지나면 조용히 정리 */
     boolean away;
+    /** 면허시험 노란 연습차를 타는 중 (다른 주민 화면도 노란 경차로) */
+    boolean rental;
     long awaySince;
     /** 마지막으로 WS ping 을 보낸 시각 */
     long lastPing;
