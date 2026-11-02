@@ -292,7 +292,7 @@ app:
         window: ${CHAT_SPAM_BATTLE_WINDOW:10s}
         block: ${CHAT_SPAM_BATTLE_BLOCK:10s}
         repeat-reset: ${CHAT_SPAM_BATTLE_REPEAT_RESET:30s}
-  # 동글스울 은행 로또. 기본은 매일 17:00(서울) 추첨. 개발 중 빨리 보려면 LOTTERY_ROUND_MINUTES=5 처럼 줄인다
+  # 동글서울 은행 로또. 기본은 매일 17:00(서울) 추첨. 개발 중 빨리 보려면 LOTTERY_ROUND_MINUTES=5 처럼 줄인다
   lottery:
     draw-time: ${LOTTERY_DRAW_TIME:17:00}
     zone: ${LOTTERY_ZONE:Asia/Seoul}
@@ -310,7 +310,7 @@ app:
     sell-fee-bp: ${PROPERTY_SELL_FEE_BP:}
     resale-cooldown-minutes: ${PROPERTY_RESALE_COOLDOWN_MINUTES:0}
     release-floors: ${PROPERTY_RELEASE_FLOORS:3}
-  # 동글스울 은행 대출 (LoanProperties). 하루 길이(분)로 이자·기한·압류 시각을 센다. 개발 중 빨리 보려면 LOAN_DAY_MINUTES=1 처럼 줄인다
+  # 동글서울 은행 대출 (LoanProperties). 하루 길이(분)로 이자·기한·압류 시각을 센다. 개발 중 빨리 보려면 LOAN_DAY_MINUTES=1 처럼 줄인다
   #  이자율 · 기한 · 유예는 새 대출에만 (대출 행에 저장). ltv-pct 1~99 · daily-rate-bps 0~10000 · max-cash ≥ min-cash
   loan:
     day-minutes: ${LOAN_DAY_MINUTES:1440}

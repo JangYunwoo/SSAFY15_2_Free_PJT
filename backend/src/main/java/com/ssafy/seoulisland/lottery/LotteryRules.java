@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.TreeSet;
 
 /**
- * 동글스울 로또 규칙 (v2). 숫자를 바꾸려면 여기와 V22 의 ck_lottery_ticket_numbers 를 같이 고친다.
+ * 동글서울 로또 규칙 (v2). 숫자를 바꾸려면 여기와 V22 의 ck_lottery_ticket_numbers 를 같이 고친다.
  *
  * <ul>
  *   <li>1~20 중 서로 다른 4개를 고른다. 한 장 100냥, 한 회차에 한 사람 5장까지.</li>

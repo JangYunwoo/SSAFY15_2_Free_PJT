@@ -1,6 +1,6 @@
 import {ConstructionSoloSession,needsLegacyConstructionWorkshop} from './constructionSoloSession.js';
 // ============================================================
-//  동글스울 게임 엔진 (three.js)
+//  동글서울 게임 엔진 (three.js)
 //  React(<GameView>)가 캔버스를 만들고 createEngine()을 부름.
 //  화면에 보여 줄 값(HUD·대화·택시·결과 등)은 ui.set()으로 React에 넘기고,
 //  React의 버튼은 여기서 돌려주는 함수(interact, rideCab, …)를 부름.
@@ -431,8 +431,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(r.message); }
     return r;
   };
-  const lottery = new Lottery(); // 동글스울 은행 로또 (회원 · 회차와 당첨은 서버 기준)
-  const loans = new Loans(); // 동글스울 은행 대출 (회원 · 이자·기한·압류는 서버 기준)
+  const lottery = new Lottery(); // 동글서울 은행 로또 (회원 · 회차와 당첨은 서버 기준)
+  const loans = new Loans(); // 동글서울 은행 대출 (회원 · 이자·기한·압류는 서버 기준)
   world.finishTrees();
   const resumed = await save.resume();
   void refreshPropertyBuildings();
@@ -612,7 +612,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const mk = { d: 5.2, h: 2.4, ly: 0.9, off: 1.6 };
   let makePop = 0;
 
-  // ---------- 멀티플레이: 모두가 같은 동글스울 하나에 ----------
+  // ---------- 멀티플레이: 모두가 같은 동글서울 하나에 ----------
   const others = new Others(world, tags, { where });
   const placeLabels = new PlaceLabels(world, tags);
   let sharedVehicle = null; // 다른 주민에게 보여 줄 내 AI 차 id (그린 차·기본 차면 null) · 서버가 다시 확인함
@@ -636,7 +636,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         // "환영해요" 알림 다음에 보여 줌
         setTimeout(() => {
           const n = others.list.size;
-          if (net.online) toast(n ? `동글스울에 주민 ${n}명이 같이 있어요! Enter로 인사해 보세요` : '지금은 혼자예요. 친구가 들어오면 여기서 같이 놀 수 있어요');
+          if (net.online) toast(n ? `동글서울에 주민 ${n}명이 같이 있어요! Enter로 인사해 보세요` : '지금은 혼자예요. 친구가 들어오면 여기서 같이 놀 수 있어요');
         }, 2800);
       },
       // quiet: 배포 전환 뒤 다시 붙음 · 자리 비움 정리 → 목록만 바꾸고 알림 없음 (잠깐 끊김은 서버가 아예 안 보냄)
@@ -1559,7 +1559,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   addEventListener('pointermove', onPointerMoveWin);
   addEventListener('pointerup', onPointerUpWin);
 
-  // ---------- 대화 (원래 동글스울 말풍선) ----------
+  // ---------- 대화 (원래 동글서울 말풍선) ----------
   // NPC 가 내 차에 같이 탐: 그 명소까지 길 안내를 켜고 알림 (차에 타 있으면 길 안내는 내린 뒤에)
   function rideWithMe(place, who) {
     const spot = world.interactables.find((i) => i.at === place);
@@ -2423,7 +2423,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function reportSubwayArrival(from, to) {
     if (save.authenticated) void mainStory.subwayRide(from.id, to.id).catch(() => {});
   }
-  // 초록 순환열차: 실제로 선로를 따라 타고 감 (원래 동글스울 열차처럼)
+  // 초록 순환열차: 실제로 선로를 따라 타고 감 (원래 동글서울 열차처럼)
   let trainRide = null;
   function rideTo(id) {
     if (!subway) return;
@@ -2744,7 +2744,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     backToIsland();
   }
 
-  // ---------- 카메라 (원래 동글스울: 뒤 위에서 내려다봄) ----------
+  // ---------- 카메라 (원래 동글서울: 뒤 위에서 내려다봄) ----------
   const CAM_DIST = 14 * PERSON;
   //  fp: 1인칭을 켰는지 · look: 1인칭 위아래 · fpT: 3인칭(0)↔1인칭(1) 넘어가는 정도 · push: 휠을 끝까지 당긴 뒤 더 굴린 양
   const cam = { yaw: 0, pitch: 0.55, dist: CAM_DIST, target: new THREE.Vector3(), fp: false, look: FP_LOOK.start, fpT: 0, push: 0 };
@@ -3244,11 +3244,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ touring: false });
     snapCamera();
     // 회원의 야경 보상은 서버 퀘스트(해치 안내원 '남산타워 야경')가 한 번만 지급. 손님 도장은 이번 판 메모리에만
-    if (save.member) toast(dayNight.sample(gameMinutes / 60).night > 0.5 ? '반짝반짝 동글스울 야경이에요 🌃' : '해가 진 뒤에 다시 오르면 반짝이는 야경을 볼 수 있어요! (해치 안내원의 \'남산타워 야경\' 퀘스트)');
+    if (save.member) toast(dayNight.sample(gameMinutes / 60).night > 0.5 ? '반짝반짝 동글서울 야경이에요 🌃' : '해가 진 뒤에 다시 오르면 반짝이는 야경을 볼 수 있어요! (해치 안내원의 \'남산타워 야경\' 퀘스트)');
     else if (dayNight.sample(gameMinutes / 60).night > 0.5) {
       const got = await save.stamp('nightView', 50);
-      if (got) { sfx.gold(); toast(`🌃 동글스울 야경 도장을 받았어요! +${got}냥`); }
-      else toast('반짝반짝 동글스울 야경이에요 🌃');
+      if (got) { sfx.gold(); toast(`🌃 동글서울 야경 도장을 받았어요! +${got}냥`); }
+      else toast('반짝반짝 동글서울 야경이에요 🌃');
     } else toast('해가 진 뒤에 다시 오르면 반짝이는 야경을 볼 수 있어요! (야경 도장 +50냥)');
   }
 
@@ -3266,7 +3266,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   {
     const d = new Date();
-    ui.merge('hud', { date: `${d.getMonth() + 1}월 ${d.getDate()}일 · ${'일월화수목금토'[d.getDay()]}요일 · 동글스울` });
+    ui.merge('hud', { date: `${d.getMonth() + 1}월 ${d.getDate()}일 · ${'일월화수목금토'[d.getDay()]}요일 · 동글서울` });
   }
 
   // ---------- 미니맵 (동그란 작은 지도 / M: 큰 지도) ----------
@@ -3484,7 +3484,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   //  농장섬 밖이면 농장섬 가는 수상택시 선착장으로, 농장섬 안이면 상점 · 빌딩 문 앞으로 안내한다
   function guideFarmStep(kind) {
     if (kind === 'farm_fund') { api.openPhone('mail'); toast('우편함에서 생활 정착 지원금 520냥을 받아 주세요'); return; }
-    // 텃밭 분양: 농장섬 안이면 농장 상점에서도 받으니 상점으로, 밖이면 동글스울 부동산으로
+    // 텃밭 분양: 농장섬 안이면 농장 상점에서도 받으니 상점으로, 밖이면 동글서울 부동산으로
     if (kind === 'farm_land' && !(mode === 'world' && player && onFarmIsland(player.position.x, player.position.z))) { api.openRealty(); return; }
     if (mode !== 'world' || !player) return;
     if (!onFarmIsland(player.position.x, player.position.z)) { void guideMainStoryJob('farming'); return; }
@@ -3611,7 +3611,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' || kind?.startsWith('game:') ? minigameName(target)
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? '강원 아일랜드로 가는 수상택시 선착장' : '농장섬으로 가는 수상택시 선착장';
     const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피'
-      : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글스울 부동산' : kind === 'bank' ? '동글스울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'
+      : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글서울 부동산' : kind === 'bank' ? '동글서울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'
         : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : kind === 'hongdae' ? '홍대 거리 (코인노래방 앞)'
           : kind === 'hongdae_spot' ? target.label : kind === 'subway_bori' ? (target.station ? `${target.station}역 2호선 입구` : '농부의마켓 청과상 보리') : name;
     if (startNavigationTo({ x: target.x, z: target.z, name: destinationName }).ok) {
@@ -4404,7 +4404,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (fresh) tutorial.begin(); else tutorial.resume();
     if (tutorial.active) hideHint();
-    setTimeout(() => toast(`${S.name}, ${fresh ? '동글스울에 온 걸 환영해요!' : '다시 온 걸 환영해요!'}${save.member ? '' : GUEST_NOTE}`), 500);
+    setTimeout(() => toast(`${S.name}, ${fresh ? '동글서울에 온 걸 환영해요!' : '다시 온 걸 환영해요!'}${save.member ? '' : GUEST_NOTE}`), 500);
     setTimeout(() => void startMainStoryIntro(true), 900);
   }
   function startFirstTutorial(step = 'ARRIVAL', { replay = false } = {}) {
@@ -5261,7 +5261,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 👥 섬에 있는 친구 옆으로 자동으로 걸어가기 (친구는 회원 이름으로 찾음)
     goToFriend(nickname) {
       const r = [...others.list.values()].find((o) => o.member === nickname);
-      if (!r) { toast(`${nickname}님은 지금 동글스울에 없어요`); return; }
+      if (!r) { toast(`${nickname}님은 지금 동글서울에 없어요`); return; }
       if (mode !== 'world') { toast('밖으로 나간 다음 찾아갈 수 있어요'); return; }
       if (r.place !== 'world') { toast(`${nickname}님은 지금 ${others.where(r.place, r.av.root.position.x, r.av.root.position.z)}에 있어요`); return; }
       const p = r.av.root.position;
@@ -5579,14 +5579,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         return { ok: true, farm: r.farm, message };
       } catch (e) { sfx.miss(); const message = e?.message || '텃밭을 분양받지 못했어요. 다시 시도해 주세요.'; toast(message); return { ok: false, message }; }
     },
-    // 부동산 창은 동글스울 부동산 건물 안(복덕방 너구리)에서 연다. 밖이면 건물로 길 안내
+    // 부동산 창은 동글서울 부동산 건물 안(복덕방 너구리)에서 연다. 밖이면 건물로 길 안내
     openRealty() {
       if (!save.member || !save.authenticated) { toast('부동산은 로그인이 필요해요'); return; }
       if (!mainStory.missionAllows('PROPERTY') && storyLocked('PROPERTY', '부동산')) return; // 4/4 농사: 텃밭 분양은 임무라 열림
       if (mode === 'interior' && interior?.kind === 'realty') { hideHint(); openShopPanel('realty'); return; }
       const door = world.shopDoors?.realty;
-      toast('부동산은 성북구 "동글스울 부동산" 건물 안에서 이용해요');
-      if (mode === 'world' && door) startNavigationTo({ x: door.x, z: door.z, name: '동글스울 부동산', id: 'shop-realty' });
+      toast('부동산은 성북구 "동글서울 부동산" 건물 안에서 이용해요');
+      if (mode === 'world' && door) startNavigationTo({ x: door.x, z: door.z, name: '동글서울 부동산', id: 'shop-realty' });
     },
     homeTemplates: () => housing.templates(),
     async buildHome(propertyId,templateCode) { const session=propertySession(); return homeResult(await housing.build(propertyId,templateCode),'건물이 완성됐어요',session); },
@@ -5665,7 +5665,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance);
       if (!r.ok) { sfx.miss(); toast(r.message); return r; }
       void refreshPropertyBuildings();
-      sfx.coin(); toast(`${loanAmount.toLocaleString()}냥을 빌려 단독주택을 샀어요! 14일 안에 동글스울 은행에서 갚아요 · 섬으로 나가 자리를 골라요`);
+      sfx.coin(); toast(`${loanAmount.toLocaleString()}냥을 빌려 단독주택을 샀어요! 14일 안에 동글서울 은행에서 갚아요 · 섬으로 나가 자리를 골라요`);
       api.startHomePlacement(r.propertyId, look, false);
       return r;
     },
@@ -5730,7 +5730,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const r = await loans.mortgage(parcelId, loanAmount);
       if (!isCurrentPropertySession(session)) return changedPropertySession();
       updatePropertyBuildings(r, session);
-      if (r.ok) { save.setCoins(r.coinBalance); farm.reset(); farm.refresh(true); sfx.coin(); toast(`${loanAmount.toLocaleString()}냥을 빌려 부동산을 샀어요! 14일 안에 동글스울 은행에서 갚아요`); }
+      if (r.ok) { save.setCoins(r.coinBalance); farm.reset(); farm.refresh(true); sfx.coin(); toast(`${loanAmount.toLocaleString()}냥을 빌려 부동산을 샀어요! 14일 안에 동글서울 은행에서 갚아요`); }
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
     },

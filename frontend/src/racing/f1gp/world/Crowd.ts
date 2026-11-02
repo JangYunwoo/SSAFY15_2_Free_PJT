@@ -235,7 +235,7 @@ export function buildTribune(
 export function buildCrowd(all: CrowdSeat[], material: CrowdMaterial, looks: readonly NpcLookLite[] = []): { group: THREE.Group; disposables: { dispose(): void }[] } {
   // Weaker devices fill fewer seats (evenly spread: golden-ratio sampling keeps every stand populated).
   const seats = QUALITY.crowd >= 1 ? all : all.filter((_, i) => ((i * 0.6180339887) % 1) < QUALITY.crowd);
-  // 관중 = 동글스울 주민 외형 몇 가지 (racing/world/Crowd npcPersonGeometries, 없으면 예전 관중)
+  // 관중 = 동글서울 주민 외형 몇 가지 (racing/world/Crowd npcPersonGeometries, 없으면 예전 관중)
   const kinds = looks.length ? looks.map((l) => npcPersonGeometries(l)) : [personGeometries()];
   const group = new THREE.Group();
   group.name = 'Crowd';

@@ -325,7 +325,7 @@ span.fishdex-pic { display: block; }
 .game-intro .btn[disabled] { opacity: .45; cursor: not-allowed; }
 #dialogName .cam-bonus-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-style: normal; vertical-align: middle; background: #d6336c; color: #fff; }
 /* ============================================================
-   동글스울 — 원래 동글스울의 크림색 알약 · 말풍선 · Jua 글씨
+   동글서울 — 원래 동글서울의 크림색 알약 · 말풍선 · Jua 글씨
    낮: Jua / 노을(해 질 녘~새벽): 같은 Jua 글씨 + 보랏빛 (body.dusk)
    ============================================================ */
 :root {
@@ -396,7 +396,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .chip.on { background: var(--fg); color: var(--panel); }
 .chip.face-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; } /* 성형외과(손님): 칩 앞에 그 부위 얼굴 그림 */
 
-/* ---------- 월드 HUD (원래 동글스울 배치) ---------- */
+/* ---------- 월드 HUD (원래 동글서울 배치) ---------- */
 #hud, #miniHud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 .hud-tl { position: absolute; left: 20px; top: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 /* 시간·날짜 + 현재 위치 한 카드 (왼쪽 위 맨 위) */
@@ -1073,7 +1073,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .fit-total em { color: #e8413a; font-style: normal; font-weight: 700; }
 .try-home { display: flex; align-items: center; gap: 6px; } /* 가구점 놓아 보기: 집 고르기 */
 .try-home select { flex: 1; min-width: 0; }
-/* 동글스울 부동산: 분양 목록 */
+/* 동글서울 부동산: 분양 목록 */
 .realty-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .realty-row { display: flex; align-items: center; gap: 10px; border-radius: 18px; background: var(--chip); padding: 10px 12px; box-shadow: var(--shadow-md); }
 .realty-row.mine { background: #E3F4EA; }
@@ -1090,7 +1090,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .realty-vehicle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .realty-vehicle span { flex: 1; min-width: 140px; }
 .realty-vehicle select { max-width: 200px; }
-/* 동글스울 은행 로또 */
+/* 동글서울 은행 로또 */
 .lotto { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
 .lotto-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; border-radius: 18px; background: var(--chip); padding: 10px 14px; box-shadow: var(--shadow-md, 0 3px 0 var(--shadow)); }
 .lotto-info small { opacity: 0.7; }
@@ -1117,7 +1117,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .lotto-tiers > div { display: grid; grid-template-columns: 3em 1fr 1fr auto; gap: 8px; align-items: center; padding: 4px 10px; border-radius: 12px; background: var(--chip); font-size: 14px; }
 .lotto-hash { font-size: 12px; opacity: 0.7; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; overflow-wrap: anywhere; }
 .lotto-hash .btn.small { font-size: 12px; padding: 2px 10px; min-height: 0; }
-/* 동글스울 은행 대출 */
+/* 동글서울 은행 대출 */
 .loan { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
 .loan-warn { margin: 0; padding: 8px 12px; border-radius: 14px; background: #FFE1E1; color: #B23A3A; font-size: 14px; }
 .loan-list { display: flex; flex-direction: column; gap: 6px; }

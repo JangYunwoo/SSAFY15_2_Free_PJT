@@ -35,16 +35,16 @@ export default function App() {
   }, []);
 
 
-  // 해 질 녘~새벽엔 원래 동글스울 노을 테마 (body.dusk → CSS 변수가 바뀜)
+  // 해 질 녘~새벽엔 원래 동글서울 노을 테마 (body.dusk → CSS 변수가 바뀜)
   useEffect(() => { document.body.classList.toggle('dusk', dusk); }, [dusk]);
 
   return (
     <>
-      <canvas id="view" ref={canvasRef} tabIndex={0} aria-label="동글스울 3D 화면. WASD 또는 클릭으로 이동, 드래그로 시점 회전" />
+      <canvas id="view" ref={canvasRef} tabIndex={0} aria-label="동글서울 3D 화면. WASD 또는 클릭으로 이동, 드래그로 시점 회전" />
       {/* 다른 주민 이름표 · 말풍선 (엔진이 직접 그림) */}
       <div id="nameTags" ref={tagRef} />
       <div id="fade" />
-      {(!engine || mode === 'loading') && <div id="loading">{error || '동글스울을 불러오는 중…'}</div>}
+      {(!engine || mode === 'loading') && <div id="loading">{error || '동글서울을 불러오는 중…'}</div>}
       {engine && mode === 'title' && <TitleScreen engine={engine} />}
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
       <WorldHud engine={engine} mapRef={mapRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />

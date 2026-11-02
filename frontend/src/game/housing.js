@@ -31,7 +31,7 @@ export const PROPERTY_MESSAGES = {
   INVALID_WALLPAPER: '고를 수 없는 벽지 색이에요',
   INVALID_FLOOR: '고를 수 없는 바닥 색이에요',
   SPACE_NOT_FOUND: '내 집을 찾을 수 없어요',
-  PROPERTY_COLLATERALIZED: '대출 담보로 잡힌 집이에요. 동글스울 은행에서 먼저 갚아 주세요',
+  PROPERTY_COLLATERALIZED: '대출 담보로 잡힌 집이에요. 동글서울 은행에서 먼저 갚아 주세요',
   PROPERTY_ALREADY_SOLD: '이미 팔렸거나 압류된 부동산이에요',
   PROPERTY_NOT_OWNED: '내 부동산을 찾을 수 없어요',
   PROPERTY_SUSPENDED: '지금은 쓸 수 없는 부동산이에요',

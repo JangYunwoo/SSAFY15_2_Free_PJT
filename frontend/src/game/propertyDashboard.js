@@ -8,7 +8,7 @@ export const PROPERTY_CATEGORIES = { HOME: '단독주택', APARTMENT: '아파트
 //  빈 텃밭은 한 칸씩 팔지 않고 부동산 창의 [텃밭 분양] 탭에서 분양받는다 (RealtyShop.jsx · docs/designs/farming-mvp.md §5-1)
 export const isFarmTowerLot = (p) => p?.propertyClass === 'FARM' && String(p.parcelCode || '').startsWith('FARMTOWER-');
 
-// 동글스울 지도에 실제 건물이 있는 매물: 부동산 필지 자리(propertyLots.js) 또는 주거 건물 세대(residences.js).
+// 동글서울 지도에 실제 건물이 있는 매물: 부동산 필지 자리(propertyLots.js) 또는 주거 건물 세대(residences.js).
 //  서버 카탈로그에만 있고 지도에 건물이 없는 매물은 부동산 창 매물 목록에 내지 않는다 (이미 산 것은 내 부동산에 그대로)
 export const isOnMapProperty = (p) => PROPERTY_LOT_BY_CODE.has(p?.parcelCode) || RESIDENCE_UNIT_BY_CODE.has(p?.parcelCode);
 

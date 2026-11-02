@@ -312,7 +312,7 @@ class MainStorySixPhasePostgresTest {
     void mapExplorationRequiresAnOutdoorServerPosition() {
         assertThatThrownBy(() -> discoveries.exploreCurrentArea(playerId))
                 .isInstanceOf(com.ssafy.seoulisland.global.error.ApiV1Exception.class)
-                .hasMessageContaining("동글스울 밖");
+                .hasMessageContaining("동글서울 밖");
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_map_exploration_cells WHERE player_id=?", Integer.class, playerId)).isZero();
     }

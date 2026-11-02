@@ -4,8 +4,8 @@ import { unclaimedText, verifySeed } from '../src/game/lottery.js';
 import { mergeNotices } from '../src/game/gameNotices.js';
 
 test('안 받은 당첨금 축하 알림: 한 회차면 등수, 여러 회차면 회차 수 · 없으면 null', () => {
-  assert.equal(unclaimedText({ total: 4000, tickets: [{ roundNo: 12, rank: 1, prize: 4000 }] }), '🎉 로또 12회 1등 당첨! 동글스울 은행에 가서 4,000냥을 받아 가세요');
-  assert.equal(unclaimedText({ total: 4030, tickets: [{ roundNo: 12, rank: 3, prize: 30 }, { roundNo: 13, rank: 1, prize: 4000 }] }), '🎉 로또 2개 회차 당첨! 동글스울 은행에 가서 4,030냥을 받아 가세요');
+  assert.equal(unclaimedText({ total: 4000, tickets: [{ roundNo: 12, rank: 1, prize: 4000 }] }), '🎉 로또 12회 1등 당첨! 동글서울 은행에 가서 4,000냥을 받아 가세요');
+  assert.equal(unclaimedText({ total: 4030, tickets: [{ roundNo: 12, rank: 3, prize: 30 }, { roundNo: 13, rank: 1, prize: 4000 }] }), '🎉 로또 2개 회차 당첨! 동글서울 은행에 가서 4,030냥을 받아 가세요');
   assert.equal(unclaimedText({ total: 0, tickets: [] }), null);
   assert.equal(unclaimedText(undefined), null);
 });

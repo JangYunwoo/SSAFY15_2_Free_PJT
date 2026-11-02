@@ -5,9 +5,9 @@ import { PROP_ROAD_EDGE } from './props.js';
 import { hostCode } from './npcResidents.js';
 
 // ============================================================
-//  동글스울 주민: 미니게임마다 놀이를 준비해 둔 주민이 입구 옆에 서 있어요
+//  동글서울 주민: 미니게임마다 놀이를 준비해 둔 주민이 입구 옆에 서 있어요
 //  말을 걸면 몇 마디 하고 "할래?"라고 물어봐요 (main.js의 대화창 선택지)
-//  tag: 이름표 색 (원래 동글스울 대화창처럼)
+//  tag: 이름표 색 (원래 동글서울 대화창처럼)
 // ============================================================
 const L = (type, fur, shirt, extra = {}) => npcLook({ type, fur, shirt, accent: extra.accent, pants: extra.pants || fur, hair: extra.hair, skin: extra.skin });
 export const HOSTS = {

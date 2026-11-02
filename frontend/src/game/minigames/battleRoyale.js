@@ -188,7 +188,7 @@ export class BattleRoyaleGame extends SurvivalGame {
         finally { this.saving = false; if (save?.isConnected) save.disabled = false; }
       }
     });
-    const panel = document.querySelector('.blaster-editor');panel.classList.add('battle-art-editor');panel.querySelector('.blaster-eyebrow').textContent='동글스울 · 내 그림 총'; panel.querySelector('h2').textContent = battleCategory(category).name + ' 외형 만들기';
+    const panel = document.querySelector('.blaster-editor');panel.classList.add('battle-art-editor');panel.querySelector('.blaster-eyebrow').textContent='동글서울 · 내 그림 총'; panel.querySelector('h2').textContent = battleCategory(category).name + ' 외형 만들기';
     panel.querySelector('.blaster-start-rule').textContent = '외형만 저장합니다. 피해·탄창·확대율은 카테고리 규칙이며, 경기에서는 빈손으로 출발해요.';
     panel.querySelector('[data-action="start"]').textContent = '계정에 그림 저장';
     panel.querySelector('small').textContent = '그림의 크기·총구·스코프는 전투 판정을 바꾸지 않아요. 저장은 로그인 계정에 보관돼요.';
@@ -520,7 +520,7 @@ export class BattleRoyaleGame extends SurvivalGame {
   pauseFirstPerson() {
     if (!this.firstPerson || this.localMenu) return;this.localMenu = true; this.firing = false; this.setScoped(false); this.releaseLook(); this.sendStop();
     this.menuOpenedAt=performance.now();this.lookDragging=false;this.lastPointer=null;
-    const panel=node('section','','panel battle-result battle-menu battle-menu-s1');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','개인 메뉴');panel.append(node('span','동글스울 · 함께 노는 경기장','battle-menu-eyebrow'),node('h2','게임 메뉴'),node('p',this.training?.isTutorial?'튜토리얼 일시정지 · 시간과 목표 판정이 멈춰 있어요.':this.training?'사격 연습 · 감도를 맞춘 뒤 바로 쏴보세요.':'경기는 계속됩니다. 메뉴 중에도 피해를 받습니다.','battle-menu-notice'));
+    const panel=node('section','','panel battle-result battle-menu battle-menu-s1');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','개인 메뉴');panel.append(node('span','동글서울 · 함께 노는 경기장','battle-menu-eyebrow'),node('h2','게임 메뉴'),node('p',this.training?.isTutorial?'튜토리얼 일시정지 · 시간과 목표 판정이 멈춰 있어요.':this.training?'사격 연습 · 감도를 맞춘 뒤 바로 쏴보세요.':'경기는 계속됩니다. 메뉴 중에도 피해를 받습니다.','battle-menu-notice'));
     const settingsButton=this.training?.isAimCoach?button('에임 테스트 처음부터',()=>this.startTraining('pistol',{defaultArt:true,aimCoach:true})):button('조작 · 감도 설정',()=>openBattleSettings(this,()=>settingsButton.focus()));
     this.menuResume=button('계속하기',()=>this.resumeBattleMenu());panel.append(this.menuResume,settingsButton,button('멀티플레이 메인으로',()=>this.openMain()));
     if(this.training?.isTutorial)panel.append(node('h3',this.training.step?.title||'훈련 완료'),node('p',this.training.description(this.controls.bindings,this.controls)),node('p',this.training.status(this.controls.bindings)));

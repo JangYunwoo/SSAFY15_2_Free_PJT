@@ -52,7 +52,7 @@ export class MakeStage {
     const post = (x) => mesh(rbox(0.12, 1.3, 0.12), '#b98a5a', x, 0.65, 0, S);
     const sign = new THREE.Group(); sign.position.set(2.7, 0, -2.4); sign.rotation.y = -0.45; S.add(sign);
     sign.add(post(-0.75), post(0.75));
-    const board = new THREE.Mesh(rbox(2, 0.62, 0.1), toonMat({ map: signTexture('동글스울 주민 등록소', { w: 128, h: 40, size: 13 }) }));
+    const board = new THREE.Mesh(rbox(2, 0.62, 0.1), toonMat({ map: signTexture('동글서울 주민 등록소', { w: 128, h: 40, size: 13 }) }));
     board.position.y = 1.25; sign.add(board);
     // 멀리 남산타워
     const tower = new THREE.Group(); tower.position.set(6, 0, -24); S.add(tower);

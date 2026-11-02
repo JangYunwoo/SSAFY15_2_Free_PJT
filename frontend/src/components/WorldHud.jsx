@@ -111,7 +111,7 @@ function PromptOrDialog({ engine }) {
   return <button type="button" id="prompt" className={driving ? 'driving' : undefined} onClick={() => engine?.interact()}><span className="k">E</span><span>{prompt}</span></button>;
 }
 
-// 원래 동글스울 화면 배치: 왼쪽 위 구역·냥, 오른쪽 위 동그란 지도, 왼쪽 아래 시계, 오른쪽 아래 조작법
+// 원래 동글서울 화면 배치: 왼쪽 위 구역·냥, 오른쪽 위 동그란 지도, 왼쪽 아래 시계, 오른쪽 아래 조작법
 export default function WorldHud({ engine, mapRef, visible, inside }) {
   const hud = useUi((s) => s.hud);
   const hudScale = useUi((s) => s.hudScale);
@@ -282,9 +282,9 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   return (
     <section id="hud" style={{ '--hud-scale': hudScale }} className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
       <div className="hud-tl">
-        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 한 카드 → 냥 → 메뉴 → 보이스 (위치 카드에 장소가 있어 날짜 끝의 '· 동글스울'은 뺌) */}
+        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 한 카드 → 냥 → 메뉴 → 보이스 (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌) */}
         <div id="clock" className="hud-where" aria-label="시간과 현재 위치">
-          <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.date?.replace(/ · 동글스울$/, '')}</small></div>
+          <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.date?.replace(/ · 동글서울$/, '')}</small></div>
           <span id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
         </div>
         <div className="hud-status-row" aria-label="재화와 주민">

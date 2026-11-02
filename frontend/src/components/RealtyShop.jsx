@@ -7,7 +7,7 @@ import { FARM_RULES } from '../data/catalog.js';
 import { HOME_RULES, HOUSE_STYLES, ROOF_COLORS, WALL_COLORS, MAX_HOME_LEVEL, homeLevel, houseStyle, isCustomColor, roofHex, wallHex } from '../game/homeSites.js';
 import { mainStory } from '../game/mainStory.js';
 
-// 🏘️ 동글스울 부동산 창 — 다른 가게와 같은 가게 창 (부동산 건물 안 복덕방 너구리에게 말 걸면 열림, ui.shop.kind 'realty')
+// 🏘️ 동글서울 부동산 창 — 다른 가게와 같은 가게 창 (부동산 건물 안 복덕방 너구리에게 말 걸면 열림, ui.shop.kind 'realty')
 //  매물(단독주택 사서 빈 땅에 짓기 · 아파트 · 오피스텔 사기 · 대출로 사기) · 내 부동산(들어가기 · 팔기 · 단독주택 자리 정하기 · 옮기기 · 넓히기) · 텃밭 분양(농장 빌딩)
 //  단독주택 모양 · 색은 처음 지을 때(사기 · 자리 정하기) 여기서 고르고, 지은 뒤 바꾸기는 논현 홈데코(HomeDecorShop) 에서만
 //  부동산은 사고팔기만 해요 — 가지고 있어도 수익은 쌓이지 않음 (V20261026012038). 서버가 순수익을 주면(옛 응답) 수익 받기를 보여 줌
@@ -154,7 +154,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
     engine.startHomePlacement(house.propertyId, { ...shape, level: houseLevel }, moving);
   };
   const roomText = (l) => `방 ${num(l.halfX * 2)} × ${num(l.halfZ * 2)}m${l.floors > 1 ? ' · 2층' : ''} · 가구 ${l.maxFurniture}개`;
-  // 폰 · 내 집 문(remote)에서는 가진 것만: 매물 · 단독주택 사기 · 텃밭 분양은 동글스울 부동산 건물에서만 (가진 단독주택 자리 정하기 · 옮기기는 내 부동산 탭에서)
+  // 폰 · 내 집 문(remote)에서는 가진 것만: 매물 · 단독주택 사기 · 텃밭 분양은 동글서울 부동산 건물에서만 (가진 단독주택 자리 정하기 · 옮기기는 내 부동산 탭에서)
   const tabs = [['list', '매물'], ['mine', `내 부동산${mine.length ? ` (${mine.length})` : ''}`], ['farm', '🌱 텃밭 분양']]
     .filter(([k]) => !remote || k === 'mine');
 
@@ -174,7 +174,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
         {!house && <small>가격 <i className="coin" />{num(HOME_RULES.price)} · 내 냥 {num(player.coins)} · 사면 섬으로 나가 자리를 골라요</small>}
         {!house && atLimit && <small className="realty-blocker">{BUY_BLOCKERS.PROPERTY_LIMIT_REACHED}</small>}
         {storyBuy && !house && <small><b>첫 집은 대출을 100냥 이상 끼고 사요. 몽실 사장님 권유예요.</b></small>}
-        {loanFor === 'house' && <small>내 냥 {num(player.coins)} + 대출 {num(houseLoanAmount)}. 하루 이자 1% · 14일 안에 동글스울 은행에서 갚기 · 못 갚으면 7일 뒤 압류돼 섬에서 집이 내려가요</small>}
+        {loanFor === 'house' && <small>내 냥 {num(player.coins)} + 대출 {num(houseLoanAmount)}. 하루 이자 1% · 14일 안에 동글서울 은행에서 갚기 · 못 갚으면 7일 뒤 압류돼 섬에서 집이 내려가요</small>}
         {house?.status === 'SUSPENDED' && <small className="realty-blocker">운영 중지된 집이에요</small>}
         {house && <small>🏗️ {houseLevel}단계 · {homeLevel(houseLevel).name} ({roomText(homeLevel(houseLevel))}){nextLevel
           ? <> · 다음 {nextLevel.level}단계 {nextLevel.name}: {roomText(nextLevel)}{nextLevel.floors > 1 && homeLevel(houseLevel).floors < 2 ? ' — 계단으로 오르는 2층이 생겨요' : ''}</>
@@ -219,7 +219,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
     <>
       <div className="shop-tabs">{tabs.map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} disabled={busy}
         onClick={() => { sfx.click(); setTab(k); setConfirm(null); setSelling(null); setLoanFor(null); }}>{t}</button>)}</div>
-      {remote && <p className="shop-desc">매물 보기 · 사기 · 텃밭 분양은 동글스울 부동산 건물에서 할 수 있어요.</p>}
+      {remote && <p className="shop-desc">매물 보기 · 사기 · 텃밭 분양은 동글서울 부동산 건물에서 할 수 있어요.</p>}
       {state.error && <p className="shop-empty">{state.error} <button type="button" className="btn" disabled={busy} onClick={() => act(async () => { await load(); return null; })}>다시 불러오기</button></p>}
 
       {tab === 'list' && <>
@@ -252,7 +252,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
                 <span className="item-icon">🏦</span>
                 <span className="realty-info"><b>{x.name} · 대출 끼고 사기</b>
                   {storyBuy && <small><b>첫 집은 대출을 100냥 이상 끼고 사요. 몽실 사장님 권유예요.</b></small>}
-                  <small>내 냥 {num(player.coins)} + 대출 {num(loanAmount)}. 하루 이자 1% · 14일 안에 동글스울 은행에서 갚기 · 못 갚으면 7일 뒤 압류돼요</small></span>
+                  <small>내 냥 {num(player.coins)} + 대출 {num(loanAmount)}. 하루 이자 1% · 14일 안에 동글서울 은행에서 갚기 · 못 갚으면 7일 뒤 압류돼요</small></span>
                 <input type="number" aria-label={`${x.name} 대출 금액`} min={storyBuy ? 100 : 1} max={Math.floor(x.price * LOAN_RATE)} value={loanAmount}
                   onChange={(e) => setLoanAmounts((all) => ({ ...all, [x.parcelId]: e.target.value }))} />
                 <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor(null)}>취소</button>
@@ -284,7 +284,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
       {tab === 'mine' && <>
         <p className="shop-desc">부동산 {owned.heldProperties ?? mine.length} / {owned.maxProperties ?? 5}개 · 팔면 매입 기준가에서 수수료를 뺀 만큼 받아요.</p>
         {sold && <p className="realty-sold-banner">✅ {sold.name}을(를) {num(sold.payout)}냥에 팔았어요{sold.settledIncome > 0 ? ` · 남은 수익 ${num(sold.settledIncome)}냥 정산` : ''}</p>}
-        {!mine.length && <p className="shop-empty">가진 부동산이 없어요. {remote ? '동글스울 부동산 건물에서 사 보세요.' : '매물 탭에서 사 보세요.'}</p>}
+        {!mine.length && <p className="shop-empty">가진 부동산이 없어요. {remote ? '동글서울 부동산 건물에서 사 보세요.' : '매물 탭에서 사 보세요.'}</p>}
         <div className="realty-list">
           {house && houseCard}
           {mine.map((m) => {
@@ -349,10 +349,10 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
     </>
   );
   return (
-    <div id="shopPanel" className="panel shop-realty" role="dialog" aria-label="동글스울 부동산"
+    <div id="shopPanel" className="panel shop-realty" role="dialog" aria-label="동글서울 부동산"
       onKeyDownCapture={(e) => { if (e.key === 'Escape' && !e.target.closest('dialog[open]')) { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
       <div className="shop-head">
-        <h2>🏘️ 동글스울 부동산</h2>
+        <h2>🏘️ 동글서울 부동산</h2>
         <span className="pill shop-coins"><span className="coin" /><b>{(player.coins || 0).toLocaleString()}</b> 냥</span>
         <button type="button" className="btn shop-x" onClick={onClose}>닫기</button>
       </div>

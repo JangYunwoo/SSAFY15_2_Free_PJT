@@ -36,7 +36,7 @@
   ]},
   {"id": "guide.dream.1", "reveals": ["guide.dream"], "topic": "dream", "replies": [
     {"text": "섬 스물다섯 동네를 다 걸어 보는 거요! 지금 열아홉 곳 걸었으니까 여섯 곳 남았어요.", "emotion": "happy"},
-    {"text": "있잖아요, 만약에 다 걸으면 수첩을 정리해서 '동글스울 걷기 수첩'을 만들어 나눠 줄 거예요!", "emotion": "happy"}
+    {"text": "있잖아요, 만약에 다 걸으면 수첩을 정리해서 '동글서울 걷기 수첩'을 만들어 나눠 줄 거예요!", "emotion": "happy"}
   ]},
   {"id": "guide.worry.1", "topic": "worry", "replies": [
     {"text": "보증금이 좀처럼 안 모여서요. 하숙집을 언제 나갈 수 있을지 마음이 쓰여요.", "emotion": "sad"},

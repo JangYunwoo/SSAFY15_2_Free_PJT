@@ -27,7 +27,7 @@ test('relay copy names the current guide without adding future story stages', ()
   assert.match(story, /노량진 한강 낚시터 첨벙/);
   assert.match(story, /두 발 레이스/);
   assert.match(story, /도봉 레이싱 센터에서 카트 한 판/);
-  assert.match(story, /몽실 사장.*동글스울 부동산 너구리/);
+  assert.match(story, /몽실 사장.*동글서울 부동산 너구리/);
   // AI 창작은 필수 단계가 아니라 선택 콘텐츠로만 안내한다.
   assert.match(story, /레미가 가게에 쓸 물건.*AI 창작은 하고 싶을 때.*자유롭게/);
   assert.doesNotMatch(story, /AI 3D 작품으로 완성|부릉도 완성작/);

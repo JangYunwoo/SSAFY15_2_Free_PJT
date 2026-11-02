@@ -96,7 +96,7 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   const s = props.map((c) => `${c.x},${c.z},${c.r}`).join(';');
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  // 섬을 1.5배 넓히고(WORLD_SCALE) 동글스울 은행을 여의도로 옮긴 뒤의 동일 시드 배치 기준값.
+  // 섬을 1.5배 넓히고(WORLD_SCALE) 동글서울 은행을 여의도로 옮긴 뒤의 동일 시드 배치 기준값.
   // 광화문 옆 협동 공사 현장(LANDMARKS 'coopsite') 광장이 생겨 그 자리의 장식이 바뀜.
   // 차도를 2차선(2칸)·4차선(4칸)으로 넓히고 차도 옆 덤불을 드문드문하게 한 뒤의 기준값 (잔디 칸이 줄고 길가 장식이 1653 → 1378개)
   // 한강을 약 40칸으로 넓히고(남쪽 땅이 24칸 아래로) 다리를 4차선으로 넓힌 뒤 (잔디 칸·길가가 달라짐)

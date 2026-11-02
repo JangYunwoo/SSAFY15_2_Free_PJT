@@ -24,7 +24,7 @@ export const STEPS = [
   { id: 'background', label: '배경 지우기' },
   { id: 'silhouette', label: '실루엣 찾기' },
   { id: 'mesh', label: '3D 몸통 만들기' },
-  { id: 'style', label: '동글스울 스타일 입히기' },
+  { id: 'style', label: '동글서울 스타일 입히기' },
 ];
 export const FALLBACK_TEXT = {
   empty: '그림에서 모양을 찾지 못해서 기본 3D 실루엣으로 만들었어요.',

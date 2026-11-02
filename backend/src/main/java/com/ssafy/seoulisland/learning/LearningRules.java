@@ -22,7 +22,7 @@ final class LearningRules {
     static Instant periodStart(Instant at) { return QuestService.periodStart(at); }
 
     static String title(int xp) {
-        if (xp >= 2000) return "동글스울 테크 리더";
+        if (xp >= 2000) return "동글서울 테크 리더";
         if (xp >= 1000) return "시니어 개발자";
         if (xp >= 500) return "주니어 개발자";
         if (xp >= 200) return "프로젝트 입문자";
@@ -34,7 +34,7 @@ final class LearningRules {
         if (xp < 200) { out.put("title", "프로젝트 입문자"); out.put("requiredXp", 200); }
         else if (xp < 500) { out.put("title", "주니어 개발자"); out.put("requiredXp", 500); }
         else if (xp < 1000) { out.put("title", "시니어 개발자"); out.put("requiredXp", 1000); }
-        else if (xp < 2000) { out.put("title", "동글스울 테크 리더"); out.put("requiredXp", 2000); }
+        else if (xp < 2000) { out.put("title", "동글서울 테크 리더"); out.put("requiredXp", 2000); }
         else return Map.of();
         out.put("remainingXp", ((Integer) out.get("requiredXp")) - xp);
         return out;

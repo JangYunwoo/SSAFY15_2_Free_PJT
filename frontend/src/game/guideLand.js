@@ -19,7 +19,7 @@ export function nearestLand(isLand, x, z, { maxRadius = GUIDE_LAND_RADIUS } = {}
   return null;
 }
 
-// 동글스울 지도 기준 땅 판정: 걸을 수 있고(canWalk) 그 칸이 물 · 다리가 아님
+// 동글서울 지도 기준 땅 판정: 걸을 수 있고(canWalk) 그 칸이 물 · 다리가 아님
 export function landChecker(world, { WATER, BRIDGE }) {
   return (x, z) => {
     const t = world.map?.tileAt?.(x, z);

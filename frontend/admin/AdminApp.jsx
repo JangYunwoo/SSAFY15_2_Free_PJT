@@ -29,7 +29,7 @@ import { minuteOf, profileAt } from '../src/game/npcVoiceProfile.js';
 const { callOnce } = adminApi(call, newKey);
 
 // ============================================================
-//  동글스울 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
+//  동글서울 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
 //  화면은 일단 단순하게 (디자인은 나중에). 데이터는 모두 /api/v1/admin/** 에서.
 //  로그인은 게임과 같은 세션. 관리자가 아니면(403) 로그인 화면.
 // ============================================================
@@ -108,7 +108,7 @@ export default function AdminApp() {
   return (
     <div className="admin">
       <nav>
-        <h1>동글스울 관리자</h1>
+        <h1>동글서울 관리자</h1>
         {TABS.map(([id, label]) => (
           <button key={id} type="button" className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>
         ))}
@@ -172,7 +172,7 @@ function Login({ onDone }) {
     return (
       <main className="center">
         <div className="card login">
-          <h1>동글스울 관리자</h1>
+          <h1>동글서울 관리자</h1>
           <p className="muted">팀원 GitLab(lab.ssafy.com) 계정으로 로그인해요.</p>
           {error && <p className="error">{error}</p>}
           <a className="button" href="/api/v1/admin/auth/gitlab/start">GitLab 으로 로그인</a>
@@ -183,7 +183,7 @@ function Login({ onDone }) {
   return (
     <main className="center">
       <form className="card login" onSubmit={submit}>
-        <h1>동글스울 관리자 로그인</h1>
+        <h1>동글서울 관리자 로그인</h1>
         <label>아이디<input value={loginId} onChange={(e) => setLoginId(e.target.value)} autoComplete="username" /></label>
         <label>비밀번호<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
         {error && <p className="error">{error}</p>}
@@ -427,7 +427,7 @@ function PlayerDetail({ id, api }) {
           </div>
         </div>
         {titleForm.mode === 'TITLE' && <label>칭호 문구
-          <input value={titleForm.title} maxLength={20} required onChange={(e) => setTitleForm({ ...titleForm, title: e.target.value })} placeholder="예: 동글스울 개척자" />
+          <input value={titleForm.title} maxLength={20} required onChange={(e) => setTitleForm({ ...titleForm, title: e.target.value })} placeholder="예: 동글서울 개척자" />
           <small>최대 20자 · 이름표가 짧게 보이도록 약 8자 권장</small>
         </label>}
         <fieldset className="title-colors">
@@ -878,7 +878,7 @@ function MaintenanceForm({ open, onDone, act }) {
   const [endsAt, setEndsAt] = useState('');
   const [autoEnd, setAutoEnd] = useState(true);
   const [extendTo, setExtendTo] = useState('');
-  const [message, setMessage] = useState('동글스울 점검 중이에요. 잠시 뒤에 다시 들어와 주세요.');
+  const [message, setMessage] = useState('동글서울 점검 중이에요. 잠시 뒤에 다시 들어와 주세요.');
   const [msg, setMsg] = useState('');
   if (open) {
     return (

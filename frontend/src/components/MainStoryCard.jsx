@@ -234,7 +234,7 @@ export function PhaseCelebration({ celebration, onClose }) {
       </section>
       {celebration.unlocks.length > 0 && <div className="main-story-unlock-preview">
         <button type="button" className="main-story-unlock-toggle" aria-expanded={showUnlocks} aria-controls={`story-unlocks-${celebration.chapter}`} onClick={() => setShowUnlocks((open) => !open)}>
-          <span aria-hidden="true">{showUnlocks ? '▾' : '▸'}</span> 동글스울에서 앞으로 즐길 수 있는 콘텐츠
+          <span aria-hidden="true">{showUnlocks ? '▾' : '▸'}</span> 동글서울에서 앞으로 즐길 수 있는 콘텐츠
         </button>
         {showUnlocks && <ul id={`story-unlocks-${celebration.chapter}`} aria-label="앞으로 즐길 수 있는 큰 카테고리">
           {celebration.unlocks.map((item) => <li key={item}>{item}</li>)}

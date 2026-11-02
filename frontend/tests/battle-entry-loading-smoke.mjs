@@ -32,7 +32,7 @@ try{
  for(const size of [{width:1440,height:900},{width:555,height:975},{width:320,height:640},{width:844,height:390}]){
   await page.setViewportSize(size);await loader().locator('img').evaluate(el=>el.decode());await page.waitForTimeout(250);await page.screenshot({path:resolve(output,'loading-'+size.width+'.png')});
   check(`opaque viewport cover and no horizontal overflow at ${size.width}×${size.height}`,await loader().evaluate(el=>{const r=el.getBoundingClientRect();return r.x===0&&r.y===0&&r.width>=innerWidth&&r.height>=innerHeight&&el.scrollWidth<=el.clientWidth&&getComputedStyle(el).backgroundColor==='rgb(255, 250, 234)';}));
-  await page.getByRole('button',{name:'동글스울로 돌아가기',exact:true}).focus();await page.keyboard.press('Tab');check(`keyboard focus stays inside loading at ${size.width}`,await loader().evaluate(el=>el.contains(document.activeElement)));
+  await page.getByRole('button',{name:'동글서울로 돌아가기',exact:true}).focus();await page.keyboard.press('Tab');check(`keyboard focus stays inside loading at ${size.width}`,await loader().evaluate(el=>el.contains(document.activeElement)));
  }
  await page.emulateMedia({reducedMotion:'reduce'});check('reduced motion stops progress animation',await loader().locator('.battle-entry-loading-track>span').evaluate(el=>getComputedStyle(el).animationName==='none'));await page.emulateMedia({reducedMotion:'no-preference'});
  await page.setViewportSize({width:1440,height:900});await page.waitForTimeout(12500);check('slow entry has a useful wait/exit message',/아직 준비/.test(await loader().innerText()));
@@ -40,13 +40,13 @@ try{
  check('cover remains while actual graphics are ready but the menu API is pending',await loader().isVisible());await page.screenshot({path:resolve(output,'menu-connecting.png')});
  holdRooms=false;releaseRooms();await loader().waitFor({state:'detached'});check('menu is usable after readiness and paint',await page.locator('[data-request=quick]').isEnabled());await page.screenshot({path:resolve(output,'ready-m1.png')});
  await page.getByRole('button',{name:'연습',exact:true}).click();await page.getByRole('button',{name:'대전으로',exact:true}).click();check('returning to an already prepared main does not flash startup loading',await loader().count()===0);
- await page.getByRole('button',{name:'동글스울로',exact:true}).click();await launch().waitFor();
+ await page.getByRole('button',{name:'동글서울로',exact:true}).click();await launch().waitFor();
  // A new page has a fresh game instance. Fail the account data after graphics load.
  failArt=true;await page.reload();await page.getByRole('button',{name:/이어하기/}).waitFor({timeout:120000});await page.getByRole('button',{name:/이어하기/}).click();await launch().click();
  await loader().getByRole('heading',{name:'경기장에 들어가지 못했어요'}).waitFor({timeout:90000});check('initial account data failure remains recoverable instead of enabling an empty menu',await loader().getByRole('button',{name:'다시 시도',exact:true}).isVisible());await page.screenshot({path:resolve(output,'error-retry.png')});
  failArt=false;await loader().getByRole('button',{name:'다시 시도',exact:true}).click();await loader().waitFor({state:'detached',timeout:30000});check('retry fetches fresh account data and reaches the menu',await page.locator('[data-request=quick]').isEnabled()&&artCalls>=3);
  // Leave during a pending initial asset request; a late completion must not reopen it.
- await page.getByRole('button',{name:'동글스울로',exact:true}).click();holdAsset=true;await page.reload();await page.getByRole('button',{name:/이어하기/}).waitFor({timeout:120000});await page.getByRole('button',{name:/이어하기/}).click();await launch().click();await loader().waitFor();await page.keyboard.press('Escape');await loader().waitFor({state:'detached'});await launch().waitFor();check('Escape cancels loading and returns to the actual island',await launch().isVisible());
+ await page.getByRole('button',{name:'동글서울로',exact:true}).click();holdAsset=true;await page.reload();await page.getByRole('button',{name:/이어하기/}).waitFor({timeout:120000});await page.getByRole('button',{name:/이어하기/}).click();await launch().click();await loader().waitFor();await page.keyboard.press('Escape');await loader().waitFor({state:'detached'});await launch().waitFor();check('Escape cancels loading and returns to the actual island',await launch().isVisible());
  holdAsset=false;releaseAsset?.();await page.waitForTimeout(1500);check('late loading completion never pulls the player back into battle',await loader().count()===0&&await launch().isVisible());
  check('no uncaught browser errors',report.errors.length===0);report.passed=true;
 }catch(error){report.failure=String(error.stack);await page.screenshot({path:resolve(output,'failure.png')}).catch(()=>{});process.exitCode=1;}

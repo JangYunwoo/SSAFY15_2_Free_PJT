@@ -31,9 +31,9 @@ test('내 이름표와 남의 이름표는 같은 칭호 계산 (관리자 > 대
   serve();
   try {
     server.racing = [{ nickname: '관리', title: '운영 칭호', color: '#123456', custom: true }, { nickname: '레이서', title: '🏆 시즌 챔피언' }, { nickname: '다영감', title: '🏆 시즌 챔피언' }];
-    server.development = [{ nickname: '다영감', title: '동글스울 테크 리더' }, { nickname: '관리', title: '교육생' }];
+    server.development = [{ nickname: '다영감', title: '동글서울 테크 리더' }, { nickname: '관리', title: '교육생' }];
     await load();
-    assert.deepEqual(nameTagTitle('다영감'), { text: '동글스울 테크 리더', style: null });
+    assert.deepEqual(nameTagTitle('다영감'), { text: '동글서울 테크 리더', style: null });
     assert.equal(nameTagTitle('관리').text, '운영 칭호');
     assert.equal(nameTagTitle('관리').style.custom, true);
     assert.equal(nameTagTitle('레이서').text, '🏆 시즌 챔피언');
@@ -53,12 +53,12 @@ test('서버가 { t:titles } 를 보내면 그 목록을 다시 받아 다른 �
     server.development = [{ nickname: '다영감', title: '시니어 개발자' }];
     await load();
     assert.equal(nameTagTitle('다영감').text, '시니어 개발자');
-    server.development = [{ nickname: '다영감', title: '동글스울 테크 리더' }];
+    server.development = [{ nickname: '다영감', title: '동글서울 테크 리더' }];
     assert.equal(nameTagTitle('다영감').text, '시니어 개발자', '알림 전에는 캐시');
     const before = { ...server.calls };
     now('development');
     developmentTitleOf('x'); await tick(); await tick();
-    assert.equal(nameTagTitle('다영감').text, '동글스울 테크 리더');
+    assert.equal(nameTagTitle('다영감').text, '동글서울 테크 리더');
     assert.equal(server.calls.development, before.development + 1);
     assert.equal(server.calls.racing, before.racing, 'development 알림은 레이싱 목록을 다시 받지 않음');
   } finally { globalThis.fetch = original; }

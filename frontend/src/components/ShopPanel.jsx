@@ -58,13 +58,13 @@ function MemberMarket({ engine, player, kind, openStudio, startTab }) {
     <MarketTab tab={tab} engine={engine} player={player} kind={itemKind} onNew={() => openStudio(itemKind)} /></>;
 }
 
-// 동글스울 부동산 (회원): 매물 / 내 부동산 — 가격·소유·판매는 모두 서버가 정함
+// 동글서울 부동산 (회원): 매물 / 내 부동산 — 가격·소유·판매는 모두 서버가 정함
 const num = (n) => (Number(n) || 0).toLocaleString();
 
 // 은행 대출 한도 (집값의 %) — 서버 LoanRules.LTV_PCT 와 같게. 서버가 다시 확인함
 const LOAN_LTV = 70;
 
-// 동글스울 은행 대출 탭: 내 대출 · 갚기 · 집 담보 현금 대출 — 이자·기한·압류는 서버가 정함
+// 동글서울 은행 대출 탭: 내 대출 · 갚기 · 집 담보 현금 대출 — 이자·기한·압류는 서버가 정함
 const LOAN_KIND = { MORTGAGE: '🏠 주택담보', CASH: '💵 현금' };
 const LOAN_STATUS = { ACTIVE: '갚는 중', OVERDUE: '연체', PAID: '다 갚음', FORECLOSED: '압류됨' };
 function dday(iso, now) {
@@ -128,7 +128,7 @@ function LoanTab({ engine, player }) {
       </div>
       <div className="loan-new">
         <b>💵 집 담보로 현금 빌리기</b>
-        {!collateral.length ? <p className="shop-empty">담보로 쓸 집이 없어요. 성북구 동글스울 부동산에서 집을 사면 빌릴 수 있어요. 집을 살 때도 대출로 살 수 있어요.</p> : <>
+        {!collateral.length ? <p className="shop-empty">담보로 쓸 집이 없어요. 성북구 동글서울 부동산에서 집을 사면 빌릴 수 있어요. 집을 살 때도 대출로 살 수 있어요.</p> : <>
           <div className="loan-actions">
             <select value={pick.propertyId} onChange={(e) => setHouse(e.target.value)}>
               {collateral.map((c) => <option key={c.propertyId} value={c.propertyId}>{c.name} (빚 {c.outstanding.toLocaleString()} · 한도 {c.cashLimit.toLocaleString()})</option>)}
@@ -143,7 +143,7 @@ function LoanTab({ engine, player }) {
   );
 }
 
-// 동글스울 은행 (회원): 로또 사기 · 당첨금 받기 · 지난 추첨 결과 · 대출 — 회차·가격·당첨은 서버가 정함
+// 동글서울 은행 (회원): 로또 사기 · 당첨금 받기 · 지난 추첨 결과 · 대출 — 회차·가격·당첨은 서버가 정함
 const BALL_COLORS = ['#FFD166', '#7BC8F6', '#FF8FA3', '#7FCB98']; // 1~5 · 6~10 · 11~15 · 16~20
 const Ball = ({ n, on, dim, small, onClick }) => {
   const style = { '--ball': BALL_COLORS[Math.min(3, Math.floor((n - 1) / 5))] };
@@ -298,7 +298,7 @@ function HomeFurniture({ engine, player }) {
   </>;
 }
 
-const TITLES = { boutique: '👕 성수 옷가게', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 미용실', furniture: '🛋️ 논현 가구점', homedecor: '🎨 논현 홈데코', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 동글스울 부동산', bank: '🏦 동글스울 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입', casinochips: '🎰 카지노 칩 환전' };
+const TITLES = { boutique: '👕 성수 옷가게', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 미용실', furniture: '🛋️ 논현 가구점', homedecor: '🎨 논현 홈데코', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 동글서울 부동산', bank: '🏦 동글서울 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입', casinochips: '🎰 카지노 칩 환전' };
 
 export default function ShopPanel({ engine, onMarketTutorial }) {
   const shop = useUi((s) => s.shop);

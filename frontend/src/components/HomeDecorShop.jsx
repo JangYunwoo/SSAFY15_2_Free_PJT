@@ -60,8 +60,8 @@ function LookTab({ engine, player, house, reload }) {
     : { style: HOUSE_STYLES[0].id, roof: ROOF_COLORS[0].id, wall: WALL_COLORS[0].id });
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (placement) setLook({ style: houseStyle(placement.style), roof: placement.roof, wall: placement.wall }); }, [house?.propertyId, placement?.revision]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!house) return <p className="shop-empty">꾸밀 단독주택이 없어요. 성북구 동글스울 부동산에서 단독주택을 사서 섬에 지어 보세요!</p>;
-  if (!placement) return <p className="shop-empty">{house.name}은 아직 섬에 자리를 정하지 않았어요. 동글스울 부동산의 [내 부동산]에서 자리를 먼저 정해 주세요.</p>;
+  if (!house) return <p className="shop-empty">꾸밀 단독주택이 없어요. 성북구 동글서울 부동산에서 단독주택을 사서 섬에 지어 보세요!</p>;
+  if (!placement) return <p className="shop-empty">{house.name}은 아직 섬에 자리를 정하지 않았어요. 동글서울 부동산의 [내 부동산]에서 자리를 먼저 정해 주세요.</p>;
   const fee = HOME_RULES.recolorFee, changed = look.style !== houseStyle(placement.style) || look.roof !== placement.roof || look.wall !== placement.wall;
   const apply = async () => {
     if (busy) return;
@@ -95,7 +95,7 @@ function PaintTab({ engine, player, part, homes, onPainted, reload }) {
   const [spaceId, setSpaceId] = useState(null);
   const [color, setColor] = useState(null);
   const [busy, setBusy] = useState(false);
-  if (!homes.length) return <p className="shop-empty">{P.name}를 칠할 집이 없어요. 성북구 동글스울 부동산에서 집을 먼저 마련해 주세요!</p>;
+  if (!homes.length) return <p className="shop-empty">{P.name}를 칠할 집이 없어요. 성북구 동글서울 부동산에서 집을 먼저 마련해 주세요!</p>;
   const home = homes.find((h) => h.spaceId === spaceId) || homes[0];
   const current = home[part] || null, pick = color ?? current;
   const same = pick === current, poor = player.coins < P.price;

@@ -1,4 +1,4 @@
-# 동글스울 /ws/ (섬 · 게임방 WebSocket) — 서버 다듬기 S1, docs/designs/server-scale-and-admin.md A-7
+# 동글서울 /ws/ (섬 · 게임방 WebSocket) — 서버 다듬기 S1, docs/designs/server-scale-and-admin.md A-7
 #
 # 운영 nginx 설정은 EC2 에만 있고 저장소에는 없다. 이 파일은 "있어야 하는 줄" 의 견본이다.
 # 운영의 기존 /ws/ location 에서 proxy_pass(지금 켜진 색 8081/8082 로 가는 값)는 그대로 두고,

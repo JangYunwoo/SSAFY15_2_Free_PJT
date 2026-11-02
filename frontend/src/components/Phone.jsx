@@ -102,7 +102,7 @@ function Home({ engine, inside }) {
       <header className="phone-top">
         <div className="phone-clock">
           <b>{hud.time}<span>{hud.ampm === 'AM' ? '오전' : '오후'}</span></b>
-          <small>☀️ {hud.date || '동글스울'}</small>
+          <small>☀️ {hud.date || '동글서울'}</small>
           <small className="phone-where">{inside ? '실내' : `${hud.area} · ${hud.zone}`}</small>
         </div>
       </header>
@@ -369,7 +369,7 @@ function SettingsApp({ engine }) {
       <h3 className="phone-sub">지도 데이터</h3>
       <p className="phone-credit">
         도로망: <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">{OSM_ATTRIBUTION}</a> · {OSM_LICENSE}
-        <br /><small>BBBike 서울 추출본 {ROAD_EXTRACT_DATE} 을 동글스울 모양에 맞게 고쳐 씀</small>
+        <br /><small>BBBike 서울 추출본 {ROAD_EXTRACT_DATE} 을 동글서울 모양에 맞게 고쳐 씀</small>
       </p>
       <h3 className="phone-sub">레이싱 차 모델</h3>
       {/* 투어링 · GT3 · F1 차체 (Sketchfab CC BY 4.0, 원래 제목 · 주소는 public/racing/CREDITS.md) */}

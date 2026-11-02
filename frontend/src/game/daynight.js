@@ -3,7 +3,7 @@ import { U } from './toon.js';
 
 // ============================================================
 //  하루의 흐름 (실제 7초 = 게임 10분)
-//  낮은 원래 동글스울 '낮 12:30', 해 질 녘은 원래 동글스울 '노을 6:40' 그대로:
+//  낮은 원래 동글서울 '낮 12:30', 해 질 녘은 원래 동글서울 '노을 6:40' 그대로:
 //   하늘: 보라 → 분홍 → 살구 그라데이션 + 큰 해 + 분홍 구름 줄 (화면에 고정된 그림, 원래처럼)
 //   빛: 복숭아빛 하늘광 + 낮게 깔리는 주황 햇빛 + 보랏빛 그늘, 살구색 안개
 //   땅 색: 잔디는 올리브·황금빛, 물은 연보라 (toon.js의 uDusk 색 보정)
@@ -28,7 +28,7 @@ const SUNRISE = 6, SUNSET = 19;
 // 해 방향은 섬 시각 SUN_STEP_MIN 분마다 한 번씩만 바꿈 (노을 섞임도 SUN_MIX_STEPS 단계로)
 //  매 프레임 조금씩 돌면 그림자 지도 격자가 매 프레임 돌아 그림자 모서리가 기어가며 반짝이고, 그림자 상자 한 칸 맞춤(shadowSnap)도 소용없음
 export const SUN_STEP_MIN = 4, SUN_MIX_STEPS = 40;
-// 빛 방향: 낮엔 해를 따라, 노을엔 원래 동글스울처럼 낮게 서쪽에서, 밤엔 달 (길이 1)
+// 빛 방향: 낮엔 해를 따라, 노을엔 원래 동글서울처럼 낮게 서쪽에서, 밤엔 달 (길이 1)
 export function sunDirection(hour, dusk, night, out = new THREE.Vector3()) {
   const h = Math.round(hour * (60 / SUN_STEP_MIN)) / (60 / SUN_STEP_MIN);
   const day = (h - SUNRISE) / (SUNSET - SUNRISE);
@@ -39,7 +39,7 @@ export function sunDirection(hour, dusk, night, out = new THREE.Vector3()) {
 }
 const DUSK_DIR = new THREE.Vector3(-40, 16, -30).normalize(), _sun = new THREE.Vector3();
 
-// ---------- 하늘 그림 (원래 동글스울 배경 그대로, 1024×576을 절반 크기로) ----------
+// ---------- 하늘 그림 (원래 동글서울 배경 그대로, 1024×576을 절반 크기로) ----------
 const SW = 512, SH = 288, S = 0.5;
 function skyLayer(kind) {
   const c = document.createElement('canvas'); c.width = SW; c.height = SH;

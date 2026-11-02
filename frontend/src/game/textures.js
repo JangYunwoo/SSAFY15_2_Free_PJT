@@ -1,5 +1,5 @@
 // ============================================================
-//  동글스울 텍스처: 캔버스로 그린 부드러운 무늬 (도트 X)
+//  동글서울 텍스처: 캔버스로 그린 부드러운 무늬 (도트 X)
 //  잔디 얼룩 · 깅엄 광장 · 줄무늬 천막 · 나무 판자 · Jua 글씨 표지판
 // ============================================================
 import * as THREE from 'three';
@@ -129,7 +129,7 @@ export function brickPaveTexture(base = BRICK_PAVE.base, joint = BRICK_PAVE.join
   return canvasTexture(c, true);
 }
 
-// 분홍 기와 (원래 동글스울 단독주택 지붕 색)
+// 분홍 기와 (원래 동글서울 단독주택 지붕 색)
 export function roofTexture() {
   const [c, ctx] = makeCanvas(64, 64);
   ctx.fillStyle = '#ff9fb0'; ctx.fillRect(0, 0, 64, 64);
