@@ -140,6 +140,10 @@ export const SHOP_BUILDERS = {
     basket(M, { x: 1.55, z: D / 2 + 1.25, col: '#ffd166' }); basket(M, { x: 1.95, z: D / 2 + 1.35, col: '#ff8fa3' });
     cart(M, { x: 2.0, z: D / 2 + 0.55, ry: -0.4, y: 0.145 }); // 데크 위 (데크 윗면 0.145) colC(2.0, D / 2 + 0.55, 0.3); // 데크 오른쪽 끝 (동쪽 경계는 동백 덤불 자리)
     easel(M, add, { x: 1.1, z: D / 2 + 0.5, text: '새 옷\n들어왔어요!' });
+    // 문 앞 잔디는 비움: 길가 가로등 · 꽃 없는 덤불이 가게 정면(첫 튜토리얼 '짜잔' 컷)을 가렸음 (1102) · 동쪽 동백 덤불은 그대로
+    //  그 자리 것만 빼고 다른 데로 옮기지 않음 (섬의 다른 가로등 · 덤불 자리는 그대로): lampClear → world.buildLamps · bushClear → props.js
+    const door = ctx.world.interactables.find((it) => it.shop === 'boutique');
+    if (door) { const c = { x: door.x + 0.5, z: door.z + 2.2, r: 1.6 }; (ctx.world.lampClear ||= []).push(c); (ctx.world.bushClear ||= []).push(c); }
     sign('성수 옷가게', '성수 옷가게 (성동구)', ['성수동 카페거리 옆 옷가게예요.\n옷을 사고, 안 입는 옷은 반값에 팔 수 있어요.'], -2.9, D / 2 + 0.9);
   },
   // ── 강남구: 뷰티 성형외과 (연분홍 벽 · 민트 금속 지붕 · 하트 아치 간판 · 분홍 줄무늬 차양 · 옆으로 내민 십자 간판 · 문 앞 전신 거울) ──

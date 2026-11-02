@@ -761,6 +761,8 @@ export class World {
       // 안내판 바로 앞에 서서 글씨를 가리지 않게
       if (this.signSpots.some((p) => Math.hypot(x - p.x, z - p.z) < (p.r ?? LAMP_SIGN_CLEAR))) continue;
       taken.add(ck);
+      // 랜드마크가 비운 앞마당(lampClear): 이 구역 가로등은 그냥 뺌 (다른 칸으로 옮겨 가 덤불 자리를 뺏지 않게 · 성수 옷가게)
+      if (this.lampClear?.some((p) => Math.hypot(x - p.x, z - p.z) < p.r)) continue;
       spots.push({ x, z, ry: dir[0] ? Math.PI / 2 : 0 });
       this.addCollider({ type: 'c', x, z, r: 0.14, decor: true });
     }
