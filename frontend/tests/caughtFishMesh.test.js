@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import { CAUGHT_FISH_BODIES, animateCaughtFish, buildCaughtFish, caughtFishLength, disposeCaughtFish } from '../src/game/caughtFishMesh.js';
+import { FISH_SHAPES } from '../src/fishdex/fishSilhouette.js';
+import { fishArt } from '../src/fishdex/fishArt.js';
+
+const bodySize = (pivot) => {
+  const body = pivot.getObjectByName('body');
+  body.geometry.computeBoundingBox();
+  return body.geometry.boundingBox.getSize(new THREE.Vector3()); // 몸 길이 1 기준 (x 길이 · y 높이 · z 두께)
+};
+const triangles = (pivot) => {
+  let n = 0;
+  pivot.traverse((o) => { if (o.geometry) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+  return n;
+};
+
+// Value: protects=낚아 든 3D 물고기가 어종 체형 · 2D 그림 색 · 지느러미 · 눈을 갖추고 가볍게 유지됨; fails_when=체형이 모두 같거나 등 · 배 색이 2D 와 다르거나 지느러미 · 눈 하이라이트가 빠지거나 폴리곤이 커짐; why_new=3D 물고기 신규; seam=worldSeaFishing.showHeldFish 가 서버 어획(shape · color · grade · lengthCm)으로 부름; no_claim=실제 화면에서의 보기 좋음
+test('every dex body shape builds a fish with fins, eyes with a glint and its own proportions', () => {
+  assert.deepEqual([...CAUGHT_FISH_BODIES].sort(), [...FISH_SHAPES].sort(), '3D body types follow the 2D silhouette shapes');
+  for (const shape of FISH_SHAPES) {
+    const fish = buildCaughtFish({ shape, color: '#4a7aa8', lengthCm: 30 });
+    for (const name of ['body', 'tail', 'ventral', 'pectoral', 'eye', 'glint']) assert.ok(fish.getObjectByName(name), `${shape} has ${name}`);
+    assert.ok(triangles(fish) < 900, `${shape} stays low poly (${triangles(fish)})`);
+    disposeCaughtFish(fish);
+  }
+  const eel = bodySize(buildCaughtFish({ shape: 'eel' }));
+  const round = bodySize(buildCaughtFish({ shape: 'round' }));
+  const flat = bodySize(buildCaughtFish({ shape: 'flat' }));
+  assert.ok(round.y > eel.y * 2.5, 'a round fish is much taller than an eel');
+  assert.ok(flat.y > flat.z * 4, 'a flat fish is tall and thin');
+  assert.equal(buildCaughtFish({ shape: 'unknown' }).userData.shape, 'stream');
+});
+
+test('the back is darker and the belly lighter, with the same colors as the 2D art', () => {
+  const fish = buildCaughtFish({ shape: 'stream', color: '#4a7aa8' });
+  const geo = fish.getObjectByName('body').geometry;
+  const pos = geo.attributes.position, col = geo.attributes.color;
+  let top = 0, bottom = 0;
+  for (let i = 0; i < pos.count; i++) { if (pos.getY(i) > pos.getY(top)) top = i; if (pos.getY(i) < pos.getY(bottom)) bottom = i; }
+  const art = fishArt({ color: '#4a7aa8' });
+  const at = (i) => new THREE.Color(col.getX(i), col.getY(i), col.getZ(i)).getHexString();
+  assert.equal(`#${at(top)}`, art.back, 'the back uses the 2D back color');
+  assert.equal(`#${at(bottom)}`, art.belly, 'the belly uses the 2D belly color');
+});
+
+test('only S and S+ fish sparkle, the fish flaps while held and everything is disposed', () => {
+  assert.ok(buildCaughtFish({ grade: 'S' }).userData.sparkle);
+  assert.ok(buildCaughtFish({ grade: 'S+' }).getObjectByName('sparkle'));
+  assert.equal(buildCaughtFish({ grade: 'A' }).userData.sparkle, null);
+
+  const fish = buildCaughtFish({ grade: 'S+', lengthCm: 60, shape: 'tuna' });
+  assert.equal(fish.userData.length, caughtFishLength(60));
+  animateCaughtFish(fish, 0.1);
+  const a = fish.userData.tail.rotation.y;
+  animateCaughtFish(fish, 0.3);
+  assert.notEqual(fish.userData.tail.rotation.y, a, 'the tail flaps');
+
+  const scene = new THREE.Scene();
+  scene.add(fish);
+  const disposed = new Set();
+  fish.traverse((o) => { for (const item of [o.geometry, o.material]) item?.addEventListener('dispose', () => disposed.add(item)); });
+  const owned = new Set();
+  fish.traverse((o) => { if (o.geometry) owned.add(o.geometry); if (o.material) owned.add(o.material); });
+  disposeCaughtFish(fish);
+  assert.equal(fish.parent, null);
+  assert.equal(disposed.size, owned.size, 'every geometry and material is disposed');
+});
