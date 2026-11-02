@@ -176,9 +176,9 @@ export class WaterTaxi {
     pier.moored.visible = false;
     this.update(0, 0, new Set(), 0);
   }
-  // 가까운 선착장 (내릴 수 있는 곳)
+  // 가까운 선착장: 뱃머리를 접안점에 정밀하게 맞추지 않아도 내릴 수 있게 한다.
   nearPier() {
-    let best = null, bd = 3.2;
+    let best = null, bd = 4.5;
     for (const p of this.world.piers) {
       const d = Math.hypot(p.boatAt[0] - this.pos.x, p.boatAt[1] - this.pos.z);
       if (d < bd) { bd = d; best = p; }
