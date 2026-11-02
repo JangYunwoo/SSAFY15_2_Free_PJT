@@ -259,7 +259,7 @@ class NpcRequestsTest {
         Map<String, JsonNode> items = new java.util.HashMap<>();
         custom.path("items").forEach(i -> items.put(i.path("id").asString(), i));
 
-        assertThat(NpcRequests.DATA.people().keySet()).containsExactlyInAnyOrderElementsOf(NpcNotes.NPCS).hasSize(22); // 기존 16명 + 6인방
+        assertThat(NpcRequests.DATA.people().keySet()).containsExactlyInAnyOrderElementsOf(NpcNotes.NPCS).hasSize(29); // 주민 29명 (AI 주민 16명 포함)
         assertThat(cropItems).containsAll(NpcRequests.ITEMS.keySet());
         List<String> bad = new ArrayList<>();
         NpcRequests.DATA.people().forEach((code, p) -> {

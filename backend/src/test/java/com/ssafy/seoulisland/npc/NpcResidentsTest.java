@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class NpcResidentsTest {
 
     /** AI 주민 6인방 (4번 작업 1단계 설계 2장, 3단계에 people · notes 데이터로 추가) */
-    static final List<String> SIX = List.of("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk");
+    static final List<String> SIX = NpcSixOnlyLlmTest.SIX; // AI 주민 16명
 
     /** 모든 주민이 채우는 공통 뼈대 대답 주제 (8-4 첫 층 중 핵심 — 쉬는 모드에서 흔한 말이 fallback 으로 안 가게) */
     static final List<String> CORE = List.of("greet", "long_time", "bye", "good_night", "what_doing", "busy", "where_going", "today",
@@ -36,10 +36,9 @@ class NpcResidentsTest {
                 .contains("rangi", "mongsil", "guide", "karaoke", "claw", "fashion", "fish", "bug", "stairs", "flight", "conductor",
                         "factory", "kpop", "kart", "feed", "catchball")
                 .containsAll(SIX)
-                .hasSize(22);
-        // 기존 16명이 MBTI 16가지를 하나씩 (설계 8-1, 유형 이름은 데이터에만 — 프롬프트엔 안 들어감) · 6인방도 서로 다른 6가지 (4번 작업 1단계)
-        assertThat(NpcNotes.NPCS.stream().filter(c -> !SIX.contains(c)).map(c -> NpcPeople.of(c).mbti()).distinct().count()).isEqualTo(16);
-        assertThat(SIX.stream().map(c -> NpcPeople.of(c).mbti()).distinct().count()).isEqualTo(6);
+                .hasSize(29);
+        // AI 주민 16명이 MBTI 16가지를 하나씩 (설계 ai-npc-world S4, 유형 이름은 데이터에만 — 프롬프트엔 안 들어감)
+        assertThat(SIX.stream().map(c -> NpcPeople.of(c).mbti()).distinct().count()).isEqualTo(16);
         for (String code : NpcNotes.NPCS) {
             NpcPersonas.Persona p = NpcPersonas.find(code).orElseThrow();
             assertThat(p.name()).isEqualTo(NpcPeople.of(code).name());
@@ -91,7 +90,7 @@ class NpcResidentsTest {
                 n.replies().forEach(r -> assertThat(MBTI.matcher(r.text()).find()).as(n.id() + " 유형 이름").isFalse());
             }
         }
-        // F 주민(레미)과 T 주민(탕탕)은 위로하는 법이 다르게 들어간다
+        // F 주민(레미)과 T 주민(도태훈)은 위로하는 법이 다르게 들어간다
         assertThat(NpcPersonas.find("karaoke").orElseThrow().systemPrompt()).contains("마음을 먼저 알아줘");
         assertThat(NpcPersonas.find("claw").orElseThrow().systemPrompt()).contains("해 볼 만한 방법을 먼저 말해");
     }
@@ -133,19 +132,19 @@ class NpcResidentsTest {
         }
         // 다른 주민 이름으로 물으면 그 주민 이야기 (쉬는 모드, 뼈대 키워드 = 주민 이름 · 부르는 말)
         assertThat(NpcNotes.pick("claw", "레미 알아?", NpcIntent.of("레미 알아?"), List.of()).note().topic()).isEqualTo("about_karaoke");
-        assertThat(NpcNotes.pick("karaoke", "탕탕 어때?", NpcIntent.of("탕탕 어때?"), List.of()).note().topic()).isEqualTo("about_claw");
+        assertThat(NpcNotes.pick("karaoke", "태훈 아저씨 어때?", NpcIntent.of("태훈 아저씨 어때?"), List.of()).note().topic()).isEqualTo("about_claw");
         assertThat(NpcNotes.pick("guide", "싸피 오빠 알아요?", NpcIntent.of("싸피 오빠 알아요?"), List.of()).note().topic()).isEqualTo("about_rangi");
         // 8b: 먼 친척 양 둘 · 꼭대기 얘기 사이 · 낚시터 이웃
         assertThat(NpcNotes.pick("conductor", "솜이 알아요?", NpcIntent.of("솜이 알아요?"), List.of()).note().topic()).isEqualTo("about_bug");
         assertThat(NpcNotes.pick("flight", "두식 알아요?", NpcIntent.of("두식 알아요?"), List.of()).note().topic()).isEqualTo("about_stairs");
-        assertThat(NpcNotes.pick("stairs", "첨벙 아저씨 알아요?", NpcIntent.of("첨벙 아저씨 알아요?"), List.of()).note().topic()).isEqualTo("about_fish");
+        assertThat(NpcNotes.pick("stairs", "도윤이 알아요?", NpcIntent.of("도윤이 알아요?"), List.of()).note().topic()).isEqualTo("about_fish");
         // 8c: 장부 거래처 · 카트 수리 · 말없는 낚시 · 서로 걱정 · 동물 질문
         assertThat(NpcNotes.pick("factory", "몽실 사장 알아?", NpcIntent.of("몽실 사장 알아?"), List.of()).note().topic()).isEqualTo("about_mongsil");
         assertThat(NpcNotes.pick("factory", "부릉 알아?", NpcIntent.of("부릉 알아?"), List.of()).note().topic()).isEqualTo("about_kart");
         assertThat(NpcNotes.pick("kart", "철이 공장장 알아?", NpcIntent.of("철이 공장장 알아?"), List.of()).note().topic()).isEqualTo("about_factory");
-        assertThat(NpcNotes.pick("catchball", "첨벙 아저씨 알아?", NpcIntent.of("첨벙 아저씨 알아?"), List.of()).note().topic()).isEqualTo("about_fish");
+        assertThat(NpcNotes.pick("catchball", "도윤 형 알아?", NpcIntent.of("도윤 형 알아?"), List.of()).note().topic()).isEqualTo("about_fish");
         assertThat(NpcNotes.pick("kpop", "누리 알아요?", NpcIntent.of("누리 알아요?"), List.of()).note().topic()).isEqualTo("about_feed");
-        assertThat(NpcNotes.pick("feed", "피융 알아요?", NpcIntent.of("피융 알아요?"), List.of()).note().topic()).isEqualTo("about_catchball");
+        assertThat(NpcNotes.pick("fruit", "보리 알아?", NpcIntent.of("보리 알아?"), List.of()).note().topic()).isEqualTo("about_bori"); // S4: 시장 이웃
     }
 
     @Test
@@ -175,15 +174,15 @@ class NpcResidentsTest {
     }
 
     @Test
-    @DisplayName("끝 기준: 같은 \"요즘 힘들어\" 에 F 주민(레미)은 마음 먼저, T 주민(탕탕)은 방법 먼저 — 두 대답이 겹치지 않음")
+    @DisplayName("끝 기준: 같은 \"요즘 힘들어\" 에 F 주민(레미)은 마음 먼저, T 주민(도태훈)은 방법 먼저 — 두 대답이 겹치지 않음")
     void feelingVersusThinking() {
         Set<String> f = replies("karaoke", "요즘 힘들어", Map.of());
         Set<String> t = replies("claw", "요즘 힘들어", Map.of());
-        System.out.println("요즘 힘들어 — 레미 " + f + " / 탕탕 " + t);
+        System.out.println("요즘 힘들어 — 레미 " + f + " / 도태훈 " + t);
         assertThat(f).doesNotContainAnyElementsOf(t);
         assertThat(f).as("레미: 마음 먼저").allMatch(s -> s.contains("마음") || s.contains("속상") || s.contains("힘들었"));
-        assertThat(t).as("탕탕: 방법 먼저").allMatch(s -> s.contains("해 보자") || s.contains("방법") || s.contains("뭐가"));
-        assertThat(t).as("탕탕은 달래는 말로 시작하지 않음").noneMatch(s -> s.contains("속상"));
+        assertThat(t).as("도태훈: 방법 먼저").allMatch(s -> s.contains("해 보자") || s.contains("해 봐요") || s.contains("방법") || s.contains("뭐가") || s.contains("무엇이"));
+        assertThat(t).as("도태훈은 달래는 말로 시작하지 않음").noneMatch(s -> s.contains("속상"));
         // 다른 F 주민(별이 · 찰칵)도 마음 먼저
         for (String code : List.of("guide", "fashion")) {
             assertThat(replies(code, "요즘 힘들어", Map.of())).as(code).allMatch(s -> s.contains("마음") || s.contains("속상") || s.contains("힘들었"));
@@ -201,14 +200,14 @@ class NpcResidentsTest {
         assertThat(t).as("하늘 기장: 문제 · 방법 먼저").allMatch(s -> s.contains("해 봅시다") || s.contains("해 보십시오") || s.contains("방법")
                 || s.contains("무엇이") || s.contains("뭐가"));
         assertThat(t).as("하늘 기장은 달래는 말로 시작하지 않음").noneMatch(s -> s.contains("속상") || s.contains("마음"));
-        // 대화 모드 프롬프트도 축대로: 솜이 · 마에스트로 양은 마음 먼저, 하늘 기장 · 두식 · 첨벙은 방법 먼저
+        // 대화 모드 프롬프트도 축대로: 솜이 · 마에스트로 양은 마음 먼저, 하늘 기장 · 두식 · 마도윤은 방법 먼저
         for (String code : List.of("bug", "conductor")) {
             assertThat(NpcPersonas.find(code).orElseThrow().systemPrompt()).as(code).contains("마음을 먼저 알아줘");
         }
         for (String code : List.of("flight", "stairs", "fish")) {
             assertThat(NpcPersonas.find(code).orElseThrow().systemPrompt()).as(code).contains("해 볼 만한 방법을 먼저 말해");
         }
-        // 다른 8b 주민도 같은 결: 마에스트로 양(F) 마음 먼저 · 두식 · 첨벙(T) 방법 먼저
+        // 다른 8b 주민도 같은 결: 마에스트로 양(F) 마음 먼저 · 두식 · 마도윤(T) 방법 먼저
         assertThat(replies("conductor", "요즘 힘들어", Map.of())).allMatch(s -> s.contains("마음") || s.contains("속상") || s.contains("힘들었"));
         for (String code : List.of("stairs", "fish")) {
             assertThat(replies(code, "요즘 힘들어", Map.of())).as(code)
@@ -227,7 +226,7 @@ class NpcResidentsTest {
         assertThat(f).as("누리: 마음 먼저").allMatch(s -> s.contains("마음") || s.contains("속상") || s.contains("힘들었"));
         assertThat(t).as("철이: 문제 · 방법 먼저").allMatch(s -> s.contains("방법") || s.contains("해 보자") || s.contains("해 봐") || s.contains("뭐가"));
         assertThat(t).as("철이는 달래는 말로 시작하지 않음").noneMatch(s -> s.contains("속상") || s.contains("마음"));
-        // 대화 모드 프롬프트도 축대로: 누리 · 유나는 마음 먼저, 철이 · 부릉 · 피융은 방법 먼저
+        // 대화 모드 프롬프트도 축대로: 누리 · 유나는 마음 먼저, 철이 · 부릉 · 강민은 방법 먼저
         for (String code : List.of("feed", "kpop")) {
             assertThat(NpcPersonas.find(code).orElseThrow().systemPrompt()).as(code).contains("마음을 먼저 알아줘");
             assertThat(replies(code, "요즘 힘들어", Map.of())).as(code).allMatch(s -> s.contains("마음") || s.contains("속상") || s.contains("힘들었"));

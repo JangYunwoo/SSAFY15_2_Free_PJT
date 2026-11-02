@@ -1,5 +1,5 @@
 {
-  "_about": "6인방 경험치 · 레벨 · 미션 (4번 작업 4단계). 섬 하루마다 씨앗 난수 (code, 섬 날짜) 로 미션 하나와 등수(1~8)를 정한다 — DB 없음, 재시작해도 같음. game = GameCatalog id, weight = 뽑힐 비중(클수록 자주 · 더 잘함), verb = 대화 · 수첩에 쓰는 말. skill = 바탕 실력(0~1, 성격). startDay = 경험치를 세기 시작한 섬 날짜 (섬 하루 ≈ 실제 17분). 랭킹 · 플레이어 지갑에는 쓰지 않는다. living = 섬 하루 생활비, home = 모으는 집 (주민 전용 계산: 그날 등수로 번 돈 − 생활비를 모아 price 가 되면 산다, npc-play-friends 4). 값은 첫 값이라 사용자가 보고 고친다",
+  "_about": "AI 주민(6인방 + S4 새 주민 10명) 경험치 · 레벨 · 미션 (4번 작업 4단계). 섬 하루마다 씨앗 난수 (code, 섬 날짜) 로 미션 하나와 등수(1~8)를 정한다 — DB 없음, 재시작해도 같음. game = GameCatalog id, weight = 뽑힐 비중(클수록 자주 · 더 잘함), verb = 대화 · 수첩에 쓰는 말. skill = 바탕 실력(0~1, 성격). startDay = 경험치를 세기 시작한 섬 날짜 (섬 하루 ≈ 실제 17분). 랭킹 · 플레이어 지갑에는 쓰지 않는다. living = 섬 하루 생활비, home = 모으는 집 (주민 전용 계산: 그날 등수로 번 돈 − 생활비를 모아 price 가 되면 산다, npc-play-friends 4). 값은 첫 값이라 사용자가 보고 고친다",
   "startDay": 1779100,
   "people": {
     "seohyun": { "job": "홍대 스트리머", "skill": 0.55, "living": 35, "home": { "name": "홍대 옥탑방", "price": 30000 }, "missions": [
@@ -27,6 +27,116 @@
       { "game": "homerun", "weight": 3, "verb": "홈런 더비" },
       { "game": "stairs", "weight": 2, "verb": "63빌딩 계단 오르기" },
       { "game": "factory", "weight": 1, "verb": "로봇 공장 일" }
-    ] }
+    ] },
+    "catchball": {
+      "job": "고척 투수 지망생",
+      "skill": 0.5,
+      "living": 25,
+      "home": { "name": "고척돔 옆 원룸", "price": 28000 },
+      "missions": [
+        { "game": "catchball", "weight": 3, "verb": "고척돔 캐치볼 수비" },
+        { "game": "homerun", "weight": 2, "verb": "홈런 더비" },
+        { "game": "fish", "weight": 1, "verb": "낚시" }
+      ]
+    },
+    "parade": {
+      "job": "이태원 축제 댄서 · 아이돌 지망",
+      "skill": 0.55,
+      "living": 30,
+      "home": { "name": "이태원 언덕 투룸", "price": 34000 },
+      "missions": [
+        { "game": "parade", "weight": 3, "verb": "지구촌 축제 퍼레이드" },
+        { "game": "karaoke", "weight": 2, "verb": "코인노래방 점수 대결" },
+        { "game": "fashion", "weight": 1, "verb": "스트리트 스냅" }
+      ]
+    },
+    "claw": {
+      "job": "은퇴한 카지노 딜러 · 인형뽑기 고수",
+      "skill": 0.7,
+      "living": 30,
+      "home": { "name": "강원 아일랜드 산자락 작은 집", "price": 40000 },
+      "missions": [
+        { "game": "claw", "weight": 3, "verb": "인형뽑기 정밀 뽑기" },
+        { "game": "fish", "weight": 2, "verb": "한강 낚시" },
+        { "game": "homerun", "weight": 1, "verb": "홈런 확률 계산 타격" }
+      ]
+    },
+    "locks": {
+      "job": "남산 웨딩 · 커플 사진작가",
+      "skill": 0.5,
+      "living": 30,
+      "home": { "name": "남산 아래 볕 드는 작업실", "price": 32000 },
+      "missions": [
+        { "game": "locks", "weight": 3, "verb": "사랑의 자물쇠 찾기" },
+        { "game": "fashion", "weight": 2, "verb": "커플 스냅 촬영" },
+        { "game": "duckboat", "weight": 1, "verb": "노을 오리배 촬영" }
+      ]
+    },
+    "garden": {
+      "job": "옥상 텃밭 도시농부",
+      "skill": 0.45,
+      "living": 30,
+      "home": { "name": "마곡 옥상 텃밭 딸린 빌라", "price": 28000 },
+      "missions": [
+        { "game": "garden", "weight": 3, "verb": "식물원 물 주기" },
+        { "game": "fruit", "weight": 2, "verb": "과일 받기" },
+        { "game": "karaoke", "weight": 1, "verb": "코인노래방 점수 대결" }
+      ]
+    },
+    "chicken": {
+      "job": "암사동 양계 농부",
+      "skill": 0.5,
+      "living": 30,
+      "home": { "name": "닭 100마리 암사동 농장 부지", "price": 60000 },
+      "missions": [
+        { "game": "chicken", "weight": 3, "verb": "닭 몰이" },
+        { "game": "catchball", "weight": 2, "verb": "고척돔 캐치볼" },
+        { "game": "fruit", "weight": 1, "verb": "과일 받기" }
+      ]
+    },
+    "fish": {
+      "job": "한강 낚시 유튜버",
+      "skill": 0.6,
+      "living": 25,
+      "home": { "name": "한강 보이는 낚시 작업실", "price": 34000 },
+      "missions": [
+        { "game": "fish", "weight": 3, "verb": "낚시" },
+        { "game": "duckboat", "weight": 1, "verb": "오리배 레이스" },
+        { "game": "kart", "weight": 1, "verb": "카트 레이싱" }
+      ]
+    },
+    "fruit": {
+      "job": "경동시장 과일 트럭 사장",
+      "skill": 0.55,
+      "living": 30,
+      "home": { "name": "경동시장 앞 내 가게 자리", "price": 45000 },
+      "missions": [
+        { "game": "fruit", "weight": 3, "verb": "과일 받기" },
+        { "game": "karaoke", "weight": 2, "verb": "코인노래방 점수 대결" },
+        { "game": "garden", "weight": 1, "verb": "옥상 텃밭 돕기" }
+      ]
+    },
+    "gunner": {
+      "job": "그림 총 배틀 시즌 랭커",
+      "skill": 0.7,
+      "living": 35,
+      "home": { "name": "강남역 앞 투룸 오피스텔", "price": 45000 },
+      "missions": [
+        { "game": "battleroyale", "weight": 3, "verb": "그림 총 배틀로얄" },
+        { "game": "survival", "weight": 2, "verb": "그림 총 서바이벌" },
+        { "game": "kart", "weight": 1, "verb": "카트 레이스" }
+      ]
+    },
+    "actor": {
+      "job": "무명 배우 · 예술의전당 공연 안내",
+      "skill": 0.5,
+      "living": 30,
+      "home": { "name": "여의도 한강뷰 원룸", "price": 38000 },
+      "missions": [
+        { "game": "karaoke", "weight": 3, "verb": "코인노래방 감정 연기 노래" },
+        { "game": "fashion", "weight": 2, "verb": "오디션 프로필 스냅" },
+        { "game": "stairs", "weight": 1, "verb": "63빌딩 계단 오르기" }
+      ]
+    }
   }
 }
