@@ -1,6 +1,6 @@
 // 편집샵 그림 PNG 만들기: scripts/garment-png/painters.js 의 그림을 브라우저에서 그려 public/textures/<file>.png 로 저장
-//  --preview <폴더> 를 주면 그림을 입힌 미리보기 (앞 · 뒤 · 옆) 도 <폴더>/<look>.png 로 저장
-//  실행: node scripts/paint-garment-pngs.mjs [--preview ../docs/boutique/previews] [--looks gray,navy]  (Playwright 가 없으면 PLAYWRIGHT_MODULE 로 경로 지정)
+//  --preview <폴더> 를 주면 그림을 입힌 미리보기 (앞 · 뒤 · 옆) 도 <폴더>/<look>.png 로 저장 · 미리보기는 저장소에 넣지 않음
+//  실행: node scripts/paint-garment-pngs.mjs [--preview <저장소 밖 폴더>] [--looks gray,navy]  (Playwright 가 없으면 PLAYWRIGHT_MODULE 로 경로 지정)
 import { writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
