@@ -115,6 +115,25 @@ class PlayerTitleServicePostgresTest {
     }
 
     @Test
+    void 학습으로_받은_칭호는_다른_칭호를_고른_뒤에도_선택할_수_있다() {
+        db.sql("INSERT INTO development_xp_accounts(player_id, total_xp, updated_at) VALUES (?, 500, now())").param(me).update();
+        assertThat(titles.mine(me).items()).extracting(PlayerTitleService.TitleItem::label)
+                .contains("교육생", "프로젝트 입문자", "주니어 개발자").doesNotContain("시니어 개발자");
+        assertThatThrownBy(() -> titles.choose(me, "development:1000")).isInstanceOf(ApiV1Exception.class);
+        titles.choose(me, "development:200");
+        assertThat(titles.choose(me, "development:500").representative()).isEqualTo("development:500");
+        assertThat(view().title()).isEqualTo("주니어 개발자");
+        assertThat(titles.mine(me).items()).extracting(PlayerTitleService.TitleItem::label)
+                .contains("프로젝트 입문자", "주니어 개발자");
+        db.sql("UPDATE development_xp_accounts SET total_xp=2000 WHERE player_id=?").param(me).update();
+        var afterProgress = titles.mine(me);
+        assertThat(afterProgress.representative()).isEqualTo("development:500");
+        assertThat(afterProgress.items()).extracting(PlayerTitleService.TitleItem::label)
+                .contains("교육생", "프로젝트 입문자", "주니어 개발자", "시니어 개발자", "동글스울 테크 리더");
+        assertThat(view().title()).isEqualTo("주니어 개발자");
+    }
+
+    @Test
     void 시즌_칭호는_시즌_번호와_함께_한_번만() {
         assertThat(titles.grantSeason(me, "fish", 3, "season:fish:3:champion", "S3 이번 시즌 월척왕", "#d4a017")).isTrue();
         assertThat(titles.grantSeason(me, "fish", 3, "season:fish:3:champion", "S3 이번 시즌 월척왕", "#d4a017")).isFalse();
