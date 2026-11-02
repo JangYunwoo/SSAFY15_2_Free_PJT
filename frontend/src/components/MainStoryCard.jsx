@@ -1,8 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useUi, toast } from '../game/ui.js';
+import { ui, useUi, toast } from '../game/ui.js';
 import { mainStory, farmingGuide, stepProgressView, doneRangeText } from '../game/mainStory.js';
 import { itemsOf } from '../data/catalog.js';
-import { ContentPassportButton, ContentPassportPanel, usePassport } from './ContentPassport.jsx';
+import { ContentPassportPanel, usePassport } from './ContentPassport.jsx';
 import BusinessPanel from './BusinessPanel.jsx';
 import { useFinale } from './FinalePanel.jsx';
 import { PostStoryMission, conditionDetail, postStoryView } from './PostStoryMission.jsx';
@@ -30,13 +30,16 @@ const FURNITURE_IDS = itemsOf('furniture').map((it) => it.id);
 export default function MainStoryCard({ engine }) {
   const [collapsed, setCollapsed] = useState(true);
   const [sideExpanded, setSideExpanded] = useState(false);
-  const [passportOpen, setPassportOpen] = useState(false);
+  // 여권은 메뉴에서 연다 (카드 머리 버튼은 번잡해서 뺌) — 열리면 카드를 펼친다
+  const passportOpen = useUi((s) => s.passportOpen);
+  const setPassportOpen = (open) => ui.set({ passportOpen: open ? Date.now() : 0 });
+  useEffect(() => { if (passportOpen) setCollapsed(false); }, [passportOpen]);
   const [textOpen, setTextOpen] = useState(false); // 설명은 3줄까지 · 눌러서 전체
   const [selected, setSelected] = useState(null); // 6장 이후: 고른 최종 조건 칩
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const storyDone = snapshot?.status === 'COMPLETED';
   const progressKey = `${snapshot?.status}:${snapshot?.currentStep}:${snapshot?.completedSteps?.length || 0}:${snapshot?.coinBalance}`;
-  const { passport, error: passportError } = usePassport(passportOpen, progressKey);
+  const { passport, error: passportError } = usePassport(!!passportOpen, progressKey);
   const finale = useFinale(!!snapshot?.enabled && !!snapshot?.enrolled && storyDone, `${snapshot?.status}:${snapshot?.coinBalance}`);
   const tutorial = useUi((s) => s.tutorial);
   const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig);
@@ -113,7 +116,6 @@ export default function MainStoryCard({ engine }) {
           : <button type="button" className="btn" onClick={() => { setCollapsed(true); void engine?.guideMainStoryJob?.('casino'); }}>단서 따라가기</button>}
       </div>}
     </section>;
-  const togglePassport = () => { setPassportOpen((open) => !open); setCollapsed(false); };
   return <>
     {snapshot.stepDone && <StepComplete key={snapshot.stepDone.key} done={snapshot.stepDone} />}
     {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => acknowledgeAndMaybeFinale(snapshot.celebration.chapter)} />}
@@ -124,7 +126,6 @@ export default function MainStoryCard({ engine }) {
         <strong>{post ? post.title : mission.title}</strong>
       </div>
       <div className="main-story-card-tools">
-        <ContentPassportButton open={passportOpen} passport={passport} onToggle={togglePassport} />
         <button type="button" className="main-story-card-toggle" aria-expanded={!collapsed} aria-controls="main-story-card-content" onClick={() => setCollapsed((value) => !value)}>
           {collapsed ? '자세히' : '접기'}
         </button>

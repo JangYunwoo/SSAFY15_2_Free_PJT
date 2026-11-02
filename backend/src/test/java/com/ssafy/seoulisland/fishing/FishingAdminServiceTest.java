@@ -195,6 +195,32 @@ class FishingAdminServiceTest {
         assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?", user)).isEqualTo(1L);
     }
 
+    // Value: protects=admin user-panel fish dex switch turns off only the unlock-all rows and keeps real catches; fails_when=OFF deletes real catches or leaves zero-reward markers; why_new=ON/OFF switch is new (QA 11-02); seam=none; no_claim=admin UI rendering
+    @Test
+    void lock_all_removes_only_unlocked_rows_and_their_markers() {
+        UUID me = player("ADMIN");
+        UUID user = player("USER");
+        db.update("""
+                INSERT INTO fish_collection(player_id,species_code,first_caught_at,first_catch_id,first_zone,first_access,catch_count,best_cm,last_caught_at)
+                VALUES (?,'MINNOW',now(),?,NULL,'SHORE',2,9,now())
+                """, user, UUID.randomUUID());
+        assertThat(admin.unlockAllState(user)).containsEntry("enabled", false);
+        admin.unlockAll(me, user, "켜기");
+        assertThat(admin.unlockAllState(user)).containsEntry("enabled", true);
+        // 켠 뒤 실제로 또 낚은 어종 (GOBY) 은 남는다
+        db.update("UPDATE fish_collection SET catch_count=2 WHERE player_id=? AND species_code='GOBY'", user);
+
+        Map<String, Object> off = admin.lockAll(me, user, "끄기");
+        assertThat(off.get("changed")).isEqualTo(true);
+        assertThat(admin.unlockAllState(user)).containsEntry("enabled", false);
+        assertThat(count("SELECT count(*) FROM fish_collection WHERE player_id=?", user)).isEqualTo(2L);
+        assertThat(count("SELECT count(*) FROM fish_collection WHERE player_id=? AND species_code IN ('MINNOW','GOBY')", user)).isEqualTo(2L);
+        assertThat(count("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code<>'first:GOBY'", user)).isZero();
+        assertThat(count("SELECT count(*) FROM admin_actions WHERE admin_player_id=? AND action='FISH_COLLECTION_LOCK_ALL'", me)).isEqualTo(1L);
+        assertThat(admin.lockAll(me, user, "또 끄기").get("changed")).isEqualTo(false);
+        assertThat(admin.unlockAll(me, user, "다시 켜기").get("changed")).isEqualTo(true);
+    }
+
     @Test
     void reset_works_on_a_regular_account_and_clears_unlock_all() {
         UUID me = player("ADMIN");
