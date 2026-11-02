@@ -188,9 +188,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     }
 
     /** 봇이 있어 같이 할 수 있는 놀이 (설계 12장 · 17-4: 첫 놀이는 카트 = 레이싱 센터 AI). 나머지 놀이는 주민다운 말로 미룬다 */
-    static final Set<String> PLAYABLE = Set.of("kart");
-    /** 같이 놀이 한 판의 세션 시간 (카트 2랩은 몇 분 — 화면이 끝/그만을 못 보내도 이 뒤엔 닫힘, 친밀도 없음) */
-    static final Duration PLAY_FOR = Duration.ofMinutes(10);
+    static final Set<String> PLAYABLE = Set.of("kart", "battle");
+    /** 같이 놀이 한 판의 세션 시간 (카트 2랩 몇 분 · 배틀 연습 한 판 길면 10분 남짓 — 화면이 끝/그만을 못 보내도 이 뒤엔 닫힘, 친밀도 없음) */
+    static final Duration PLAY_FOR = Duration.ofMinutes(15);
     /** 놀이 이벤트 (설계 12장 훅): start 출발 · ahead 주민이 앞질러 선두 · behind 플레이어가 앞지름 · finish 끝 (won) · quit 중간에 그만둠 */
     static final List<String> PLAY_EVENTS = List.of("start", "ahead", "behind", "finish", "quit");
     /** 앞지르기 한마디 사이 최소 간격 (서로 몇 번 엎치락뒤치락해도 말이 쏟아지지 않게) */
@@ -892,22 +892,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      */
     ChatReply rest(PlayerPrincipal me, String npcCode, String player, String message, NpcIntent.Result intent, NpcState.Snapshot now,
             String request) {
-        String pending = null; // 아직 안 물어본 중요한 일 (10단계: 다음 만남에 "시험은 어땠어?")
-        try {
-            NpcMemoryStore.Memory memory = memories.load(me.playerId(), npcCode);
-            if (!memory.facts().isEmpty()) {
-                now = now.with("memo", "has_memory");
-                String kind = NpcLifeEvents.pending(memory.facts());
-                // 같은 만남(30분 안)에 방금 들은 일을 되묻지 않는다
-                if (kind != null && memory.lastTalkedAt() != null
-                        && memory.lastTalkedAt().isBefore(clock.instant().minus(NpcMemoryStore.SAME_MEETING))) {
-                    pending = kind;
-                    now = now.with("memo", kind);
-                }
-            }
-        } catch (RuntimeException e) {
-            log.warn("NPC 기억 읽기 실패 npc={}: {}", npcCode, e.getMessage()); // 기억 없이 대답한다
-        }
+        Memo memo = memo(me.playerId(), npcCode, now);
+        now = memo.now();
+        String pending = memo.pending(); // 아직 안 물어본 중요한 일 (10단계: 다음 만남에 "시험은 어땠어?")
         NpcLifeEvents.Event life = NpcIntent.LIFE_EVENT.equals(intent.intent()) ? NpcLifeEvents.detect(NpcIntent.normalize(message)) : null;
         if (life != null) {
             now = now.with("event", life.kind()); // life_event 노트의 그 일 변형 ("시험이라고? 잘 볼 거야")
@@ -940,6 +927,91 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         String key = NpcNotes.voiceKey(pick.variant(), text);
         return reply.withNote(pick.variant()).rest(key == null ? null : npcCode + "/" + key);
+    }
+
+    /** 기억으로 정해지는 노트 조건: now 에 memo 태그를 더한 것 · 아직 안 물어본 중요한 일 (없으면 null) */
+    record Memo(NpcState.Snapshot now, String pending) {
+    }
+
+    /** 이 플레이어에 대한 기억이 있으면 {@code memo: has_memory}, 아직 안 물어본 중요한 일이 있으면 {@code memo: exam} 같은 그 일 (설계 14-2 10단계) */
+    Memo memo(UUID player, String npcCode, NpcState.Snapshot now) {
+        try {
+            NpcMemoryStore.Memory memory = memories.load(player, npcCode);
+            if (!memory.facts().isEmpty()) {
+                now = now.with("memo", "has_memory");
+                String kind = NpcLifeEvents.pending(memory.facts());
+                // 같은 만남(30분 안)에 방금 들은 일을 되묻지 않는다
+                if (kind != null && memory.lastTalkedAt() != null
+                        && memory.lastTalkedAt().isBefore(clock.instant().minus(NpcMemoryStore.SAME_MEETING))) {
+                    return new Memo(now.with("memo", kind), kind);
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("NPC 기억 읽기 실패 npc={}: {}", npcCode, e.getMessage()); // 기억 없이 대답한다
+        }
+        return new Memo(now, null);
+    }
+
+    /** 먼저 말 걸기 대답. speech 가 비면 말하지 않음 (시간 제한 · 6인방 아님 · 노트 없음) · voice 는 미리 만든 목소리 파일 키 (컨트롤러가 주소로 바꿈) */
+    public record GreetReply(String npcCode, String speech, String emotion, String voice) {
+        static GreetReply quiet(String npcCode) {
+            return new GreetReply(npcCode, "", "neutral", null);
+        }
+
+        GreetReply withVoice(String url) {
+            return new GreetReply(npcCode, speech, emotion, url);
+        }
+    }
+
+    /** 같은 주민이 같은 플레이어에게 다시 먼저 말 걸기까지 (설계 npc-play-friends 1) */
+    static final Duration GREET_SAME = Duration.ofMinutes(3);
+    /** 한 플레이어가 어느 주민에게든 먼저 말 걸림을 받는 간격 (여럿이 모인 곳에서 줄줄이 말 걸지 않게) */
+    static final Duration GREET_ANY = Duration.ofMinutes(1);
+    /** "주민:플레이어" · "*:플레이어" → 마지막으로 먼저 말 건 때 */
+    private final Map<String, Instant> greeted = new ConcurrentHashMap<>();
+
+    /**
+     * 6인방이 지나가는 플레이어에게 먼저 말 걸기 (설계 npc-play-friends 1). GPU 를 안 쓰고 노트 {@code greet} 에서 고른다 —
+     * 호감 단계(new · known · friend · close) · 지금 하는 일 · 기억(시험 어땠어?)에 맞는 변형. 자주 불려도 GPU · 대화 자리를 안 쓴다.
+     * 건 말은 서버 대화 기록에 주민 줄로 남겨, 이어서 말하면 그 말에 이어진다. 친밀도는 바꾸지 않는다 (대화를 해야 오른다)
+     */
+    public GreetReply greet(PlayerPrincipal me, String npcCode) {
+        if (!props.enabled() || !NpcBondStore.SIX.contains(npcCode)) {
+            return GreetReply.quiet(npcCode);
+        }
+        Instant at = clock.instant();
+        String one = npcCode + ":" + me.playerId(), any = "*:" + me.playerId();
+        Instant lastOne = greeted.get(one), lastAny = greeted.get(any);
+        if ((lastOne != null && at.isBefore(lastOne.plus(GREET_SAME))) || (lastAny != null && at.isBefore(lastAny.plus(GREET_ANY)))) {
+            return GreetReply.quiet(npcCode);
+        }
+        if (greeted.size() > 20_000) {
+            greeted.clear(); // 오래 켜 둔 서버에서 끝없이 늘지 않게 (시간 제한만 잠깐 풀린다)
+        }
+        Memo memo = memo(me.playerId(), npcCode, state.now(npcCode).with("bond", bond(me.playerId(), npcCode, List.of(), 0)));
+        NpcState.Snapshot now = memo.now();
+        if ("sleep".equals(now.tag("doing"))) {
+            return GreetReply.quiet(npcCode); // 자는 주민은 먼저 말 걸지 않는다 (말을 걸면 대화로 깨운다)
+        }
+        NpcNotes.Pick pick = NpcNotes.line(npcCode, "greet", recentOf(me, npcCode), now.tags());
+        if (pick == null) {
+            return GreetReply.quiet(npcCode);
+        }
+        greeted.put(one, at);
+        greeted.put(any, at);
+        used(me, npcCode, pick.variant());
+        String text = fill(pick.reply().text(), clean(me.nickname()), now, null);
+        if (memo.pending() != null && pick.reply().when() != null && pick.reply().when().getOrDefault("memo", List.of()).contains(memo.pending())) {
+            try {
+                memories.remember(me.playerId(), npcCode, NpcLifeEvents.asked(memo.pending())); // 물어봤으니 다음엔 또 안 묻는다
+            } catch (RuntimeException e) {
+                log.warn("NPC 기억 저장 실패 npc={}: {}", npcCode, e.getMessage());
+            }
+        }
+        heard(me.playerId(), npcCode, null, text);
+        remember(me.playerId(), npcCode, text);
+        String key = NpcNotes.voiceKey(pick.variant(), text);
+        return new GreetReply(npcCode, text, emotion(pick.reply().emotion()), key == null ? null : npcCode + "/" + key);
     }
 
     /**
@@ -2064,8 +2136,41 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         return n;
     }
 
-    /** 같이 놀이 이벤트 (설계 12장 훅): game 놀이 id · event {@link #PLAY_EVENTS} 중 하나 · won 주민이 이겼나 (finish 만) */
-    public record PlayRequest(String game, String event, Boolean won) {
+    /**
+     * 같이 놀이 이벤트 (설계 12장 훅): game 놀이 id · event {@link #PLAY_EVENTS} 중 하나 · won 주민이 이겼나 (finish 만) ·
+     * gap 주민과 나의 결승 시간 차(초, finish 만 · 모르면 null). 화면 값이라 꾸밈(한마디 · 소감)에만 쓴다 — 보상 · 기록에 안 씀
+     */
+    public record PlayRequest(String game, String event, Boolean won, Double gap, Integer rank, Integer npcRank, Integer kills,
+            Integer npcKills, Boolean byNpc) {
+        public PlayRequest(String game, String event, Boolean won) {
+            this(game, event, won, null);
+        }
+
+        public PlayRequest(String game, String event, Boolean won, Double gap) {
+            this(game, event, won, gap, null, null, null, null, null);
+        }
+    }
+
+    /** 배틀 결승 사실 (화면 값, 꾸밈에만): rank · npcRank 1~8 등수 (아직 살아 있으면 null) · kills · npcKills 0~7 · byNpc 주민이 나를 쓰러뜨림 */
+    static String battleWords(PlayRequest req, String player, boolean won) {
+        Integer rank = small(req.rank(), 1, 8), npcRank = small(req.npcRank(), 1, 8), kills = small(req.kills(), 0, 7), npcKills = small(req.npcKills(), 0, 7);
+        StringBuilder b = new StringBuilder("배틀이 끝났음 · ");
+        b.append(npcRank == null ? (won ? "너는 끝까지 살아남았음" : "너는 탈락했음") : "너는 " + npcRank + "등");
+        if (npcKills != null) {
+            b.append("(").append(npcKills).append("명 쓰러뜨림)");
+        }
+        b.append(" · ").append(player).append("은(는) ").append(rank == null ? (won ? "먼저 탈락했음" : "끝까지 살아남았음") : rank + "등");
+        if (kills != null) {
+            b.append("(").append(kills).append("명 쓰러뜨림)");
+        }
+        if (Boolean.TRUE.equals(req.byNpc())) {
+            b.append(" · 네가 ").append(player).append("을(를) 직접 쓰러뜨렸음");
+        }
+        return b.toString();
+    }
+
+    private static Integer small(Integer v, int min, int max) {
+        return v == null || v < min || v > max ? null : v;
     }
 
     /**
@@ -2073,8 +2178,34 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      *
      * @param speech 주민 한마디 (없으면 빈 문자열 — 앞지르기가 너무 잦음 · 놀이 세션 없음 · 그만둠 · LLM 실패)
      * @param ended  이 이벤트로 놀이 세션이 닫힘 (finish · quit · 시간 다 됨)
+     * @param recap  finish 만: 섬으로 돌아온 뒤 주민이 옆에서 한 번 더 하는 소감 (노트 {@code play.<game>.recap}, 없으면 빈 문자열)
      */
-    public record PlayReply(String npcCode, String speech, String emotion, boolean ended) {
+    public record PlayReply(String npcCode, String speech, String emotion, boolean ended, String recap) {
+        public PlayReply(String npcCode, String speech, String emotion, boolean ended) {
+            this(npcCode, speech, emotion, ended, "");
+        }
+    }
+
+    /** 결승 시간 차(초) → 노트 조건 margin: close 1초 안 · big 5초 넘게 · normal (모르면 null) */
+    static String margin(Double gap) {
+        if (gap == null || gap.isNaN() || gap < 0 || gap > 600) {
+            return null;
+        }
+        return gap < 1.0 ? "close" : gap > 5.0 ? "big" : "normal";
+    }
+
+    /** LLM 에 줄 결승 사실 한 줄: "1.2초 차이로 아슬아슬하게" (모르면 빈 문자열) */
+    static String marginWords(Double gap) {
+        String m = margin(gap);
+        if (m == null) {
+            return "";
+        }
+        String sec = String.format(java.util.Locale.ROOT, "%.1f초 차이로 ", gap);
+        return sec + switch (m) {
+            case "close" -> "아슬아슬하게 ";
+            case "big" -> "크게 ";
+            default -> "";
+        };
     }
 
     /**
@@ -2119,47 +2250,74 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             playEvents.put(s.seq(), now);
         }
         boolean won = Boolean.TRUE.equals(req.won());
+        Double gap = finish ? req.gap() : null;
         NpcState.Snapshot st = state.now(npcCode).with("bond", bond(me.playerId(), npcCode, List.of(), 0));
         if (finish) {
             st = st.with("played", won ? "won" : "lost");
+            if (margin(gap) != null) {
+                st = st.with("margin", margin(gap));
+            }
+            if (Boolean.TRUE.equals(req.byNpc())) {
+                st = st.with("ko", "npc"); // 배틀에서 주민이 나를 쓰러뜨림 → "아까 내가 잡아서 미안!"
+            }
         }
-        Said line = playLine(me.playerId(), persona, game, event, clean(me.nickname()), st, won);
+        String player = clean(me.nickname());
+        Said line = playLine(me.playerId(), persona, game, event, player, st, won, gap, finish && "battle".equals(game) ? req : null);
+        String recap = "";
         if (finish) {
             scene.record(npcCode, won ? "play_won" : "play_lost", game, now, me.playerId());
             end(s, FINISH);
+            String key = "play." + game + ".recap";
+            if (NpcNotes.line(npcCode, key, recentOf(me, npcCode), st.tags()) != null) {
+                recap = line(me.playerId(), npcCode, key, "", game, player, st).speech(); // 섬에 돌아와서 한 번 더 (놀이 화면 말과 다른 노트)
+            }
         }
-        return new PlayReply(npcCode, line.speech(), line.emotion(), finish);
+        return new PlayReply(npcCode, line.speech(), line.emotion(), finish, recap);
     }
 
-    /** 놀이 순간 한마디: 노트가 있으면 노트, 없으면 LLM 한 줄. 못 만들면 빈 대사 (놀이는 그대로) */
-    Said playLine(UUID me, NpcPersonas.Persona persona, String game, String event, String player, NpcState.Snapshot st, boolean won) {
+    /**
+     * 놀이 순간 한마디: 노트 {@code play.<game>.<event>} 가 있으면 노트, 없으면 LLM 한 줄 (결승이면 시간 차까지 알려 줌).
+     * LLM 이 실패하거나 걸러지면 대체 노트 {@code play.<game>.<event>.fallback} (6인방). 다 없으면 빈 대사 (놀이는 그대로)
+     */
+    Said playLine(UUID me, NpcPersonas.Persona persona, String game, String event, String player, NpcState.Snapshot st, boolean won, Double gap) {
+        return playLine(me, persona, game, event, player, st, won, gap, null);
+    }
+
+    /** battle: 배틀 결승이면 순위 · 킬 (아니면 null) */
+    Said playLine(UUID me, NpcPersonas.Persona persona, String game, String event, String player, NpcState.Snapshot st, boolean won, Double gap,
+            PlayRequest battle) {
         String npcCode = st.code();
-        String key = "play." + game + "." + event;
-        if (NpcNotes.line(npcCode, key, List.of(), st.tags()) != null) {
-            return line(me, npcCode, key, "", game, player, st);
+        String main = "play." + game + "." + event;
+        if (NpcNotes.line(npcCode, main, List.of(), st.tags()) != null) {
+            return line(me, npcCode, main, "", game, player, st);
         }
+        String key = main + ".fallback";
+        boolean note = NpcNotes.line(npcCode, key, List.of(), st.tags()) != null;
         if (!ai(npcCode)) {
-            return new Said("", "neutral", ""); // AI 주민이 아니면 LLM 한 줄을 만들지 않는다 (7단계)
+            return note ? line(me, npcCode, key, "", game, player, st) : new Said("", "neutral", ""); // AI 주민이 아니면 LLM 을 안 부른다 (7단계)
         }
         String gameName = NpcIntent.GAME_NAMES.getOrDefault(game, game);
+        String by = marginWords(gap);
         String what = switch (event) {
-            case "start" -> gameName + " 경주가 막 출발했음";
+            case "start" -> "battle".equals(game) ? "배틀 연습 경기가 막 시작했음" : gameName + " 경주가 막 출발했음";
             case "ahead" -> "네가 " + player + "을(를) 앞질러 앞서 나감";
             case "behind" -> player + "이(가) 너를 앞질렀음";
-            default -> won ? "경주가 끝났고 네가 이겼음" : "경주가 끝났고 " + player + "이(가) 이겼음";
+            default -> battle != null ? battleWords(battle, player, won)
+                    : won ? "경주가 끝났고 네가 " + by + "이겼음" : "경주가 끝났고 " + player + "이(가) " + by + "이겼음";
         };
+        String ask = FINISH.equals(event) ? "(결과에 대한 솔직한 소감 한두 마디: 좋았던 점이나 아쉬운 점)" : "(이 순간에 어울리는 아주 짧은 한마디)";
         try {
             List<Message> messages = List.of(new Message("system", persona.systemPrompt()),
                     new Message("user", "(지금 세상: 너는 지금 " + player + "와(과) 같이 " + gameName + " 하는 중 · 방금 " + what + ") "
-                            + NpcPersonas.userLine(player, "(이 순간에 어울리는 아주 짧은 한마디)")));
+                            + NpcPersonas.userLine(player, ask)));
             Said said = parse(npcCode, llm.complete(messages));
-            if (!NpcGuard.blocked("", said.speech()).isEmpty() || FOREIGN.matcher(said.speech()).find()) {
-                return new Said("", "neutral", "");
+            if (!NpcGuard.blocked("", said.speech()).isEmpty() || FOREIGN.matcher(said.speech()).find() || !unlike(npcCode, said.speech()).isEmpty()) {
+                return note ? line(me, npcCode, key, "", game, player, st) : new Said("", "neutral", "");
             }
             return new Said(said.speech(), said.emotion(), "");
         } catch (NpcLlmException | ApiProblem e) {
             log.warn("NPC 놀이 한마디 실패 npc={} event={}: {}", npcCode, event, e.getMessage());
-            return new Said("", "neutral", "");
+            return note ? line(me, npcCode, key, "", game, player, st) : new Said("", "neutral", "");
         }
     }
 

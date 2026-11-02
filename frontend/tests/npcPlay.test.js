@@ -43,3 +43,15 @@ test('a failed request keeps the race going silently', async () => {
     console.warn = warn;
   }
 });
+
+test('finish carries the time gap (rounded, sane values only) and keeps the recap for the island', async () => {
+  assert.deepEqual(playEvent({ kind: 'finish', npcWon: true, gapSec: 0.6372 }), { event: 'finish', won: true, gap: 0.6 });
+  assert.deepEqual(playEvent({ kind: 'finish', npcWon: false, gapSec: null }), { event: 'finish', won: false });
+  assert.deepEqual(playEvent({ kind: 'finish', npcWon: false, gapSec: -3 }), { event: 'finish', won: false });
+  assert.deepEqual(playEvent({ kind: 'finish', npcWon: false, gapSec: Infinity }), { event: 'finish', won: false });
+  const play = new NpcPlay({ code: 'dohyun', game: 'kart', send: async () => ({ speech: '아깝다!', recap: '아까 진짜 아슬아슬했지?' }), say: () => {} });
+  await play.on({ kind: 'start' });
+  assert.equal(play.recap, undefined, 'no recap before the finish');
+  await play.on({ kind: 'finish', npcWon: false, gapSec: 0.4 });
+  assert.equal(play.recap, '아까 진짜 아슬아슬했지?');
+});

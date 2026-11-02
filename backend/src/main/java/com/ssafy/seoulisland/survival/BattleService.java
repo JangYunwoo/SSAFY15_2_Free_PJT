@@ -203,13 +203,15 @@ public class BattleService {
     public synchronized Object practice(PlayerPrincipal me,JsonNode look){
         return practice(me,look,"normal");
     }
-    public synchronized Object practice(PlayerPrincipal me,JsonNode look,String difficulty){
+    public synchronized Object practice(PlayerPrincipal me,JsonNode look,String difficulty){return practice(me,look,difficulty,null);}
+    /** companion: 같이 하는 섬 주민 이름 (첫 봇 이름, npc-play-friends 3) */
+    public synchronized Object practice(PlayerPrincipal me,JsonNode look,String difficulty,String companion){
         BattleMatch.require(BattleLocomotion.RULES.path("difficulty").has(difficulty),"쉬움·보통·어려움 중 골라 주세요");
         refuseIfDraining();
         UUID existing=membership.get(me.playerId());if(existing!=null)leave(me.playerId(),existing);
         requireRoomCapacity(8);
         long now=System.currentTimeMillis();BattleMatch r=new BattleMatch(now,new Random());
-        r.difficulty=difficulty;r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);r.addPracticeBots(now);
+        r.difficulty=difficulty;r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);r.addPracticeBots(now,companion);
         rooms.put(r.id,r);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));
     }
     public Object mine(UUID player){UUID id=membership.get(player);BattleMatch r=id==null?null:rooms.get(id);return r==null?null:addressed(r,r.view(player,System.currentTimeMillis(),true));}

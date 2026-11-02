@@ -123,10 +123,12 @@ final class NpcIntent {
             "catchball", List.of("야구", "공놀이", "캐치볼"),
             "kart", List.of("카트", "레이싱"),
             "karaoke", List.of("노래방", "노래 부르"),
-            "fish", List.of("낚시"));
+            "fish", List.of("낚시"),
+            // 배틀로얄 연습 경기 (npc-play-friends 3)
+            "battle", List.of("배틀", "배그", "총싸움", "서바이벌", "배틀로얄"));
 
     /** 놀이 id → 이름 (버튼 문구) */
-    static final Map<String, String> GAME_NAMES = Map.of("catchball", "야구", "kart", "카트", "karaoke", "노래방", "fish", "낚시");
+    static final Map<String, String> GAME_NAMES = Map.of("catchball", "야구", "kart", "카트", "karaoke", "노래방", "fish", "낚시", "battle", "배틀");
 
     static Result of(String message) {
         String said = normalize(message == null ? "" : message);

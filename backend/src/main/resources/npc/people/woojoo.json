@@ -225,7 +225,9 @@
   ],
   "play": [
     "fish",
-    "karaoke"
+    "karaoke",
+    "kart",
+    "battle"
   ],
   "refuse": [
     {
