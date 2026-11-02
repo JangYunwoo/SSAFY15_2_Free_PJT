@@ -59,7 +59,7 @@ import { MulticampusInterior } from './multicampusInterior.js';
 import { towerElevatorFloors } from './farmTowerLayout.js';
 import { farmApi } from '../api/farmApi.js';
 import { onFarmIsland, FARM_SHOP_DOOR, FARM_TOWER_DOOR } from './farmIsland.js';
-import { planIslandRoute, arrivalPier, islandRouteNote } from './islandRoute.js';
+import { planIslandRoute, arrivalPier, islandRouteNote, shouldPlanIslandRoute } from './islandRoute.js';
 import { Others } from './others.js';
 import { EMOTES, emoteNow } from './emotes.js';
 import { modePlace, RACING_PLACE } from './islandPresence.js';
@@ -3552,7 +3552,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (trainRide || ride.riding) { toast('내린 다음 길 안내를 시작해 주세요'); return { ok: false, reason: 'riding' }; }
     const place = { x, z, name: name || '선택한 위치', id, ...(Number.isFinite(r) ? { r } : {}) };
     const from = car.driving ? car.pos : player.position;
-    const plan = planIslandRoute({ from: { x: from.x, z: from.z }, to: place, piers: world.piers || [], islands: GUIDE_ISLANDS });
+    const f1Straight = !shouldPlanIslandRoute({ driving: car.driving, f1: car.tpl?.realModel === 'f1', automatic: automatic && mainStory.autoMoveUnlocked() });
+    const plan = f1Straight ? null : planIslandRoute({ from: { x: from.x, z: from.z }, to: place, piers: world.piers || [], islands: GUIDE_ISLANDS }); // F1 자동 운전은 선착장 없이 바다 위로 일직선
     if (!plan) {
       // 선착장까지 가던 배 안내 사슬을 잇는 중(차에서 내림 · 도로 끝에서 걷기)이면 배 안내 예약은 그대로
       const keep = boatPending?.walkTo && Math.hypot(boatPending.walkTo.x - x, boatPending.walkTo.z - z) < 1;

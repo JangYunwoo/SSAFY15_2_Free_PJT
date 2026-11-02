@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { islandAt, gatewayPier, arrivalPier, planIslandRoute, islandRouteNote } from '../src/game/islandRoute.js';
+import { islandAt, gatewayPier, arrivalPier, planIslandRoute, islandRouteNote, shouldPlanIslandRoute } from '../src/game/islandRoute.js';
 import { boatLegFor } from '../src/game/boatGuide.js';
 
 // 본토는 x < 100 · 농장섬은 (200, 0) 반경 10 · 강원 아일랜드는 (200, -100) 반경 10 · 노들섬은 (20, 50) 반경 3
@@ -99,4 +99,14 @@ test('농사 길 안내는 지도를 열거나 가장 가까운 선착장으로 
   assert.ok(!/it\.pier !== 'farm'/.test(src), "'farming' 목적지가 '농장섬이 아닌 가장 가까운 선착장' 이 아님");
   const nav = src.slice(src.indexOf('function startNavigationTo('), src.indexOf('function startDirectNavigation('));
   assert.ok(nav.includes('planIslandRoute('), '모든 길 안내가 섬 ↔ 본토 경유 계획을 거침');
+});
+
+test('F1 자동 운전만 선착장 안내를 건너뛰고 바다 위로 일직선', () => {
+  assert.equal(shouldPlanIslandRoute({ driving: true, f1: true, automatic: true }), false);
+  assert.equal(shouldPlanIslandRoute({ driving: true, f1: true, automatic: false }), true); // 길 안내만이면 선착장
+  assert.equal(shouldPlanIslandRoute({ driving: true, f1: false, automatic: true }), true); // 다른 차
+  assert.equal(shouldPlanIslandRoute({ driving: false, f1: false, automatic: true }), true); // 걷기
+  assert.equal(shouldPlanIslandRoute(), true);
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /f1Straight \? null : planIslandRoute\(/);
 });
