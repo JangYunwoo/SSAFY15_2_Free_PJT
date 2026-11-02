@@ -50,6 +50,16 @@ export function FishPicture({ species, size = 'card' }) {
   );
 }
 
+export function FishDexMilestones({ milestones }) {
+  return <ul className="fishdex-steps" aria-label="수집 보상">
+    {(milestones || []).map((m) => (
+      <li key={m.count} className={m.reached ? 'done' : ''}>
+        {m.reached ? '✅' : '⬜'} {m.count}종 {m.title ? `· 「${m.title}」` : ''}{m.coins ? ` · ${m.coins}냥` : ''}
+      </li>
+    ))}
+  </ul>;
+}
+
 function FishDex({ engine }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -117,13 +127,7 @@ function FishDex({ engine }) {
           </button>
         ))}
       </div>
-      <ul className="fishdex-steps" aria-label="수집 보상">
-        {(data.milestones || []).map((m) => (
-          <li key={m.count} className={m.reached ? 'done' : ''}>
-            {m.reached ? '✅' : '⬜'} {m.count}종 {m.title ? `· 「${m.title}」` : ''}{m.coins ? ` · ${m.coins}냥` : ''}{m.note ? ` (${m.note})` : ''}
-          </li>
-        ))}
-      </ul>
+      <FishDexMilestones milestones={data.milestones} />
       <p className="phone-hint">그림은 임시 실루엣이에요 (최종 그림 준비 중)</p>
     </div>
   );

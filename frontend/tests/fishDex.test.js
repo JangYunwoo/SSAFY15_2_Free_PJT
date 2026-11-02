@@ -63,6 +63,20 @@ test('fish picture shows an unknown silhouette without the name and a colored fi
   } finally { await vite.close(); }
 });
 
+test('collection rewards show titles and coins without explanatory notes', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { FishDexMilestones } = await vite.ssrLoadModule('/src/components/PhoneFishDex.jsx');
+    const html = renderToStaticMarkup(React.createElement(FishDexMilestones, { milestones: [
+      { count: 5, coins: 30, note: '미끼 상자 대신 소액 냥 (미끼 무료)', reached: true },
+      { count: 25, title: '전국 어부', note: '낚싯배 이용료 할인', reached: false },
+    ] }));
+    assert.match(html, /5종.*30냥/);
+    assert.match(html, /25종.*전국 어부/);
+    assert.doesNotMatch(html, /미끼|낚싯배|\(|\)/);
+  } finally { await vite.close(); }
+});
+
 test('the catch message shows grade and a new collection entry', () => {
   assert.equal(catchText({ name: '송사리', lengthCm: 4 }, 1), '송사리 4cm 낚았다! · 지금까지 1마리');
   assert.equal(catchText({ name: '참돔', lengthCm: 40, grade: 'S', salePrice: 70, collection: { newSpecies: true } }, 3),
