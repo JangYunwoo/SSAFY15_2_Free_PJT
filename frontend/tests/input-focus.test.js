@@ -21,10 +21,12 @@ function fixture(mode = 'world') {
     movementAccess: () => navigationControls(state, { dialog: context.dialog }),
     MOVE_KEYS: ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
     PTT_KEY: 'KeyB', NOTEBOOK_KEY: 'KeyJ', voice: { active: false, setPushToTalk() {} },
-    tour: null, firstTut: null, cab: null, subway: null, trainRide: null, navigation: null, goal: null, homePlacing: null, seaFishing: { active: false },
+    tour: null, firstTut: null, cab: null, subway: null, trainRide: null, navigation: null, boatGuide: null, goal: null, homePlacing: null, seaFishing: { active: false },
     interior: {}, ride: { req: null, riding: false }, car: { driving: false }, taxi: { riding: false }, seated: false,
     hideHint() {}, jump: () => actions.push('jump'), interact: () => actions.push('interact'),
     api: { requestExit() { state.exitConfirm = true; actions.push('requestExit'); } },
+    interactInside: () => actions.push('inside'), standUp: () => actions.push('stand'),
+    placeHere: () => actions.push('place'), advanceFirstTutorial: () => actions.push('tutorial'),
     save: { member: false }, npcMic: { cancel() {} }, npcSpeaker: { stop() {} }, clearInterval() {},
   };
   vm.createContext(context);
@@ -48,6 +50,61 @@ test('native Space activation cannot reopen a menu or NPC after returning to pla
   assert.deepEqual(h.actions, ['focus', 'jump']); assert.equal(h.context.dialog, null);
   h.doc.activeElement = h.summary; const menuSpace = h.event('Space'); h.down(menuSpace);
   assert.equal(menuSpace.defaultPrevented, true); assert.equal(h.menu.open, false);
+});
+
+test('Space cannot interact indoors or advance dialogue; E still works in both modes',()=>{
+  for(const mode of ['world','interior']){
+    const h=fixture(mode);h.context.dialog={lines:['안녕'],i:0,shown:2};
+    h.down(h.event('Space'));assert.deepEqual(h.actions,[]);
+    h.down(h.event('KeyE'));assert.deepEqual(h.actions,['interact']);
+  }
+  const h=fixture('interior');h.down(h.event('Space'));assert.deepEqual(h.actions,[]);
+  h.down(h.event('KeyE'));assert.deepEqual(h.actions,['inside']);
+  for(const mode of ['world','interior']){
+    const h=fixture(mode);h.context.dialog={lines:['안녕'],i:0,shown:2};
+    const e=h.event('Space',h.prompt);h.down(e);
+    if(!e.defaultPrevented)h.context.interact();
+    assert.deepEqual(h.actions,[],'포커스가 남은 E 버튼도 Space의 기본 클릭을 막는다');
+  }
+});
+
+test('Space neither stands up nor advances tutorials/tours, while their existing confirmation keys work',()=>{
+  const seat=fixture();seat.context.seated=true;seat.down(seat.event('Space'));assert.deepEqual(seat.actions,[]);
+  const tutorial=fixture();tutorial.context.firstTut={phase:'cutscene',confirm:false};
+  tutorial.down(tutorial.event('Space'));assert.deepEqual(tutorial.actions,[]);
+  tutorial.down(tutorial.event('KeyE'));assert.deepEqual(tutorial.actions,['tutorial']);
+  const tour=fixture();tour.context.tour={skip:()=>tour.actions.push('skip')};
+  tour.down(tour.event('Space'));assert.deepEqual(tour.actions,[]);
+  tour.down(tour.event('KeyE'));assert.deepEqual(tour.actions,['skip']);
+});
+
+test('furniture placement and elevator confirmation exclude Space but preserve E and Enter',()=>{
+  const h=fixture('interior');h.context.interior.placing=true;
+  h.down(h.event('Space'));assert.deepEqual(h.actions,[]);
+  h.down(h.event('KeyE'));h.down(h.event('Enter'));assert.deepEqual(h.actions,['place','place']);
+  const elevator=source.slice(source.indexOf('  function elevatorKey(e) {'),source.indexOf('  function openShopPanel('));
+  h.context.pickFloor=floor=>h.actions.push(floor);h.state.elevator={sel:2,floors:[{floor:3}]};
+  const key=vm.runInContext(`${elevator}\nelevatorKey;`,h.context);
+  key(h.event('Space'));assert.deepEqual(h.actions,['place','place']);
+  key(h.event('KeyE'));key(h.event('Enter'));assert.deepEqual(h.actions,['place','place',2,2]);
+});
+
+test('try-room placement no longer accepts Space and its E confirmation still saves',async()=>{
+  const h=fixture('interior');let placed=0;
+  h.context.tryRoom={placing:true,confirm:async()=>{placed++;return null;}};
+  Object.assign(h.context,{sfx:{step(){},miss(){}},syncTryRoom(){},toast(){}});
+  const block=source.slice(source.indexOf('  function tryRoomKey(e) {'),source.indexOf('  let insideNearest'));
+  const key=vm.runInContext(`${block}\ntryRoomKey;`,h.context);
+  assert.equal(key(h.event('Space')),false);assert.equal(placed,0);
+  assert.equal(key(h.event('KeyE')),true);await Promise.resolve();assert.equal(placed,1);
+});
+
+test('Space keeps its dedicated jump, camera and fishing actions',()=>{
+  const walk=fixture();walk.down(walk.event('Space'));assert.deepEqual(walk.actions,['jump']);
+  const photo=fixture();photo.state.photo={};photo.context.api={snapPhoto:()=>photo.actions.push('photo')};
+  photo.down(photo.event('Space'));assert.deepEqual(photo.actions,['photo']);
+  const fish=fixture();fish.context.seaFishing={active:true,press:()=>fish.actions.push('cast')};
+  fish.down(fish.event('Space'));assert.deepEqual(fish.actions,['cast']);
 });
 test('actual dialogue close clears held interaction and returns focus before movement resumes', () => {
   const h = fixture();h.keys.add('KeyE');h.doc.activeElement = h.prompt;
@@ -120,4 +177,16 @@ test('a repeated dialogue cleanup does not clear new movement or steal a new pan
   const h = fixture();h.context.dialog = { lines: ['완료'] };h.context.closeDialog();
   h.keys.add('KeyW');const input = { tagName: 'INPUT' };h.doc.activeElement = input;
   h.context.closeDialog();assert.equal(h.keys.has('KeyW'), true);assert.equal(h.doc.activeElement, input);
+});
+
+test('a movement key on an auto-sailing water taxi switches to manual steering and keeps the boat guide', () => {
+  const h = fixture();
+  h.context.boatGuide = { automatic: true };
+  h.context.boatAutoManual = () => { h.actions.push('boatManual'); h.context.boatGuide.automatic = false; };
+  h.context.stopNavigation = () => h.actions.push('stop');
+  h.down(h.event('KeyW'));
+  assert.deepEqual(h.actions.filter((a) => a === 'boatManual' || a === 'stop'), ['boatManual']);
+  h.context.boatGuide.automatic = true;
+  h.down(h.event('Escape'));
+  assert.ok(h.actions.includes('stop'), 'Esc stops the automatic boat like the car');
 });

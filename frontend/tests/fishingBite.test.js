@@ -52,5 +52,5 @@ test('the catch card shows the fish art, grade, name, length and price in our ca
   assert.match(html, /참돔&lt;/);
   assert.match(html, /40cm · 대형 · 1,280냥/);
   assert.match(html, /2마리째/);
-  assert.match(fishSvg({ color: 'bad', shape: 'nope' }), /<svg class="fish-art"/);
+  assert.match(fishSvg({ color: 'bad', shape: 'nope' }), /<svg class="fish-art side"/);
 });

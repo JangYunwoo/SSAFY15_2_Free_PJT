@@ -38,6 +38,8 @@ export const CITY_HALL = Object.freeze({
 });
 // 건물 기준 → 부지 기준
 export const hallToSite = (bx, bz) => [bz + CITY_HALL.ox, -bx + CITY_HALL.oz];
+// 🏛️ 민원실 창구 (현관 계단 바로 앞 · 건물 기준): E 키로 생활 정착 지원금 받기 (engine claimCityHallFund · 서버 POST /me/mail/city-hall/claim)
+export const FUND_DESK = Object.freeze({ bx: 0, bz: CITY_HALL.porch.z1 + 0.7, r: 1.5 });
 export const GARDEN_SPOTS = [-1, 1].map((s) => [CITY_HALL.gardens.x, CITY_HALL.oz + s * CITY_HALL.gardens.dz]);
 
 // 부지 남쪽(+z) 2호선 선로 바닥 앞 끝: 부지 기준 x → 부지 기준 z (선로 가운데 − clear) · 남쪽 가까이에 선로가 없으면 null
@@ -240,6 +242,10 @@ export function buildCityHall({ M, col, colC, sign, add, tree, world, map, l }) 
     (world.propClear ||= []).push({ x: l.x + x, z: l.z + z, r: 1.2 });
     (world.flowerClear ||= []).push({ x: l.x + x, z: l.z + z, r: 1.1 });
   }
+
+  // 민원실 창구: 현관 앞에 서면 「정착 지원금 받기」 (받을 것이 없으면 안내만)
+  const [deskX, deskZ] = hallToSite(FUND_DESK.bx, FUND_DESK.bz);
+  world.interactables.push({ x: l.x + deskX, z: l.z + deskZ, r: FUND_DESK.r, kind: 'cityhallFund', label: '🏛️ 시청 민원실 · 정착 지원금 받기', name: '서울시청 민원실' });
 
   sign('서울시청', '서울시청 (중구)', ['광화문광장 서쪽, 시계탑이 있는 서울시청이에요.\n섬 주민들의 일을 돌보는 곳이에요.', '앞마당은 광화문광장과 같은 벽돌로 이어 깔았어요.\n앞마당 꽃밭 · 남쪽 선로 옆 작은 정원도 둘러보세요.'], 0.6, P.oz);
 }

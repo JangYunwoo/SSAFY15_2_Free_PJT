@@ -47,10 +47,11 @@ export function rate(obtained, total) {
   return { obtained, total, pct };
 }
 
-/** 미획득 카드 힌트: "남해 연안 · 연안 낚싯배" */
+/** 미획득 카드 힌트: "남해 연안 · 연안 낚싯배" (물가 · 배마다 낚이는 어종이 다르다. 민물 배 어종은 한강 소형 보트) */
 export function hintText(s, zones = {}) {
   const where = (s.zones || []).map((z) => zones[z]?.name || z).slice(0, 2).join(' · ');
-  return [where, ACCESS_LABEL[s.minAccess]].filter(Boolean).join(' · ');
+  const how = s.water === 'FRESH' && s.minAccess === 'COASTAL_BOAT' ? '소형 보트' : ACCESS_LABEL[s.minAccess];
+  return [where, how].filter(Boolean).join(' · ');
 }
 
 /** 카드 제목: 획득했으면 이름, 아니면 ??? */

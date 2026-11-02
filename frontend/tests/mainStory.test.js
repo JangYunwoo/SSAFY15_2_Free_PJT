@@ -627,7 +627,7 @@ test('first Seoul treasure is a concrete Gwanghwamun signboard fragment in the c
 test('chapter two farming stops after planting and watering', () => {
   const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
   const expected = {
-    FUND: ['main_story_job_farm_fund', '우편함 열기', /생활 정착 지원금 520냥/],
+    FUND: ['main_story_job_farm_fund', '시청으로 길 안내', /서울시청 민원실에서 생활 정착 지원금 520냥/],
     LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /② 성북구 「동글스울 부동산」/],
     SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /③ 수상택시로 농장섬/],
     PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /④ .*심고 물을 주자/],
@@ -640,7 +640,7 @@ test('chapter two farming stops after planting and watering', () => {
     assert.match(view.speech, speech);
     assert.match(view.mission.objective, speech);
     const list = view.mission.farming;
-    assert.deepEqual(list.map((item) => [item.number, item.label]), [[1, '우편함에서 지원금 520냥 받기'], [2, '부동산에서 농장 땅 사기'], [3, '농장에서 씨앗 사기'], [4, '심고 물 주기']]);
+    assert.deepEqual(list.map((item) => [item.number, item.label]), [[1, '서울시청에서 지원금 520냥 받기'], [2, '부동산에서 농장 땅 사기'], [3, '농장에서 씨앗 사기'], [4, '심고 물 주기']]);
     assert.ok(list.every((item) => !(item.done && item.active)), 'a finished farming step is never active');
     if (farmingStep === 'HARVEST') {
       assert.ok(list.every((item) => item.done && !item.active), 'after watering all four steps are done');
@@ -658,7 +658,10 @@ test('chapter two farming stops after planting and watering', () => {
   assert.match(mainStory.line('SELL_AT_BOOTH'), /농부의마켓 채소 부스/);
   assert.equal(mainStory.missionAllows('PROPERTY'), true);
   assert.match(engineSource, /mainStory\.missionAllows\('PROPERTY'\)/);
-  assert.match(engineSource, /kind === 'farm_fund'.*openPhone\('mail'\)/);
+  assert.match(engineSource, /kind === 'farm_fund'.*guideCityHallFund\(\)/);
+  // 지원금은 메일함이 아니라 서울시청 민원실(E 키)에서 받음
+  assert.match(engineSource, /nearest\.kind === 'cityhallFund'.*claimCityHallFund\(\)/);
+  assert.match(engineSource, /mailApi\.claimAtCityHall\(\)/);
   assert.match(engineSource, /kind === 'market_booth'[\s\S]*it\.kind === 'marketBooth'/);
 });
 

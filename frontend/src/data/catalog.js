@@ -25,7 +25,7 @@ export const furnitureImage = (item) => (item?.png ? `${import.meta.env?.BASE_UR
 export const FARM_RULES = CROP_CATALOG.farm;
 export const CROPS = CROP_CATALOG.crops;
 export const CROP = Object.fromEntries(CROPS.map((c) => [c.code, c]));
-// 비료 { item, name, price, icon }: 자라는 중인 칸에 주면 지금 단계가 바로 끝남 (FarmGrowth.fertilize)
+// 비료 { item, name, price, icon }: 심은 칸에 주면 남은 시간과 상관없이 바로 다 자람 (FarmGrowth.fertilize)
 export const FERTILIZER = CROP_CATALOG.fertilizer;
 // 확장 가격 = expandPriceUnit × (지금 칸 수 − basePlots + expandStep) — CropCatalog.FarmRules.expandPrice 와 같은 식 (표시용)
 export const farmExpandPrice = (plots) => (plots + FARM_RULES.expandStep > FARM_RULES.maxPlots
