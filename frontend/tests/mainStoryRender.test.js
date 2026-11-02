@@ -37,7 +37,8 @@ test('Kimssafy dialogue omits the duplicate mission panel and keeps only respons
 // Value: protects=the answer CTA appears only after every character of Kimssafy's guidance is visible; fails_when=the CTA overlays an unfinished line again; why_new=this timing is assembled in engine state, not Dialog JSX; seam=engine source contract; no_claim=frame timing
 test('Kimssafy response actions wait until the final dialogue line is fully shown', async () => {
   const source = await readFile(new URL('../src/game/engine.js', import.meta.url), 'utf8');
-  assert.match(source, /onboarding:\s*last \? dialog\.onboarding \|\| null : null/);
+  // 김싸피(rangi) 창에만 · 다른 주민 창에 붙으면 놀이 고르기 버튼을 덮었음 (1102 강남 유나)
+  assert.match(source, /onboarding:\s*last && dialog\.lookCode === 'rangi' \? dialog\.onboarding \|\| null : null/);
 });
 
 // Value: protects=the current onboarding step replaces the repeated stock greeting with actionable guidance; fails_when=mainStory speech moves back to a secondary panel; why_new=copy tests do not cover engine wiring; seam=engine source contract; no_claim=server progression
