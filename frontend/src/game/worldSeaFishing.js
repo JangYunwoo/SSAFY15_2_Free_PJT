@@ -32,9 +32,9 @@ export function showcaseHeading(dx, dz) {
  */
 export function showcaseOrbit(center, dx, dz, length, k) {
   const a = Math.atan2(-dx, -dz) + Math.PI * smooth01(k);
-  const r = 0.75 + length * 1.15;
+  const r = 0.3 + length * 1.5; // 손바닥만 한 물고기도 화면에 크게
   return {
-    pos: { x: center.x + Math.sin(a) * r, y: center.y + 0.12 + length * 0.15, z: center.z + Math.cos(a) * r },
+    pos: { x: center.x + Math.sin(a) * r, y: center.y + 0.05 + length * 0.15, z: center.z + Math.cos(a) * r },
     look: { x: center.x, y: center.y, z: center.z },
   };
 }
@@ -498,7 +498,7 @@ export class WorldSeaFishing {
       const sc = this.showcase, fish = this.heldFish;
       sc.t += dt;
       this.avatar.joints.head.getWorldPosition(sc.center);
-      sc.center.x += this.spot.dx * 0.95; sc.center.z += this.spot.dz * 0.95; sc.center.y += 0.05;
+      sc.center.x += this.spot.dx * 0.6; sc.center.z += this.spot.dz * 0.6; sc.center.y -= 0.05;
       fish.position.copy(sc.center);
       animateCaughtFish(fish, t);
       fish.rotation.set(0, showcaseHeading(this.spot.dx, this.spot.dz), 0);
