@@ -57,8 +57,7 @@ export const SHOP_INFO = {
     lines: ['뷰티 성형외과에 오신 걸 환영해요.\n눈·코·입을 하나씩 골라 보세요.', '여기서만 파는 눈·코·입이에요.\n한 번 사면 옷장에서 언제든 바꿔 낄 수 있어요.'],
   },
   salon: {
-    title: '홍대 미용실', floor: '#f2ecff', wall: '#fff8ec', accent: '#c3a6ff', panel: 'salon',
-    front: { door: '#8a6bc7', trim: '#ffffff', glass: '#e6f6ff', awnings: ['#c3a6ff', '#ffffff'] },
+    title: '홍대 미용실', floor: '#f2ecff', wall: '#fff8ec', accent: '#c3a6ff', panel: 'salon', front: FRONTS.salon,
     keeper: { name: '가위손 미미', tag: '#8A6BC7', look: npcLook({ type: 'bunny', fur: '#ffd6e0', shirt: '#c3a6ff', accent: '#ff8fa3' }) },
     lines: ['홍대 미용실이에요깡총!\n오늘은 어떤 머리로 해 드릴까깡총?', '회원은 헤어를 구매하면 무료로 다시 장착할 수 있어깡총.\n헤어 아이템은 사람 친구 전용이야깡총!'],
   },

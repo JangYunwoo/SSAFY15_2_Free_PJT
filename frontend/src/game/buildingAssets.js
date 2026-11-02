@@ -2,7 +2,6 @@
 export const BUILDING_ASSETS = {
   cafe_curve: { file: 'starbucks_curve_dt', scale: 0.24, siteOffsetX: 1.5, height: 10.52, collision: [-8.5, 8.5, -5.6, 5.6] },
   cafe_garden: { file: 'starbucks_garden_dt', scale: 0.26, siteOffsetX: 1.5, height: 4.716, collision: [-7.3, 7.3, -5, 5.75] },
-  salon: { file: 'modern_white_villa', scale: 0.21, height: 7.568, collision: [-7.4, 7.4, -4.9, 4.9] },
   cardealer: { file: 'vovol_car_showroom', scale: 0.15, siteOffsetX: 2.27, height: 18.97, collision: [-12.2, 12.2, -7.2, 7.2] }, // 0.19 는 은행보다 한참 높아서 줄임 · siteOffsetX 로 왼쪽 현관을 접근로 끝(x -1.615)에 그대로 둠
   noryangjin: { file: 'noryangjin_fish_market', scale: 0.12, height: 19.02, collision: [-25.5, 25.5, -9.25, 10.05] },
   king_sejong: { file: 'king_sejong_statue', scale: 0.27, height: 7.42, collision: [-4.25, 4.25, -3.15, 3.15] },
