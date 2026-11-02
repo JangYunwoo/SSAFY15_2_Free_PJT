@@ -9,10 +9,8 @@ export const fishingApi = {
   collection: () => call('GET', '/fishing/collection'),
   collectionDetail: (code) => call('GET', `/fishing/collection/${encodeURIComponent(code)}`),
   flags: () => call('GET', '/fishing/flags'),
-  // 배낚시 출항권 (20분 · 배 종류 · 목적지 구역)
+  // 배낚시: 출항권 없음 (수상택시를 멈추면 바로 낚기). 배 목록만
   boat: () => call('GET', '/fishing/boat'),
-  startBoatTrip: (boatType, zone, key = newKey()) => call('POST', '/fishing/boat/trips', { boatType, zone }, key),
-  endBoatTrip: () => call('POST', '/fishing/boat/trips/current/end', null, newKey()),
   // 관리자가 승인한 물고기 3D (8번 생성 플랫폼). 승인본이 없는 어종은 목록에 없음
   fishModels: () => call('GET', '/fish-models'),
   sell: (fishId, key = newKey()) => call('POST', `/fishing/catches/${encodeURIComponent(fishId)}/sell`, null, key),
