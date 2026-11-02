@@ -205,7 +205,7 @@ public class FishingAdminService {
     /**
      * 도감 모두 켜기 (운영자 QA, 아무 계정). 아직 없는 <b>공개</b> 어종을 최소 크기로 바로 넣는다 — 보상 경로
      * ({@link FishCollectionService#register}) 를 거치지 않아 냥 · 경험치 · 칭호가 없다.
-     * 대신 지금 닿은 최초 등록 · 수집 단계 · 구역 완성 보상 키를 0냥 · 0경험치 · 칭호 없음으로 미리 채워,
+     * 대신 추가한 어종의 최초 등록 · 모든 수집 단계 · 모든 구역 완성 보상 키를 0냥 · 0경험치 · 칭호 없음으로 미리 채워,
      * 나중에 새 어종을 잡을 때 그동안의 단계 · 구역 보상이 한꺼번에 소급 지급되지 않게 한다 (도감 초기화가 같이 지움).
      */
     @Transactional
@@ -233,10 +233,10 @@ public class FishingAdminService {
         }
         int markers = 0;
         for (String code : added) markers += markClaimed(target, "first:" + code);
-        int visible = (int) table.species().stream().filter(FishingRules.Species::visible).count();
-        for (FishCollectionService.Milestone m : FishCollectionService.MILESTONES)
-            if (visible >= m.count()) markers += markClaimed(target, m.code());
-        for (String zone : table.species().stream().filter(FishingRules.Species::visible).flatMap(s -> s.zones().stream())
+        // 단계 · 구역은 지금 닿았는지와 상관없이 모두 표시한다 — 숨긴 어종이 다시 공개돼 실제로 낚아도
+        // 공짜로 채운 종 수 덕분에 단계 칭호 · 냥이 나가지 않게 (도감 초기화 뒤에는 다시 정상 지급)
+        for (FishCollectionService.Milestone m : FishCollectionService.MILESTONES) markers += markClaimed(target, m.code());
+        for (String zone : table.species().stream().flatMap(s -> s.zones().stream())
                 .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new)))
             markers += markClaimed(target, "zone:" + zone);
         out.put("changed", true);
