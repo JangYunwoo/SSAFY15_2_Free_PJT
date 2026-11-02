@@ -28,6 +28,10 @@ export function fishingAdminApi(call, newKey) {
       { access, percents: Object.fromEntries(GRADES.map((g) => [g, Number(percents[g])])), reason }, newKey()),
     setFlag: (code, enabled, reason) => call('PUT', `/admin/fishing/flags/${encodeURIComponent(code)}`, { enabled, reason }, newKey()),
     forceRegister: (playerId, code, reason) => call('POST', `/admin/fishing/players/${encodeURIComponent(playerId)}/collection/${encodeURIComponent(code)}`, { reason }, newKey()),
+    // 도감 모두 켜기: 아무 계정, 아직 없는 공개 어종을 보상 없이 → { added, changed }
+    unlockAll: (playerId, reason) => call('POST', `/admin/fishing/players/${encodeURIComponent(playerId)}/collection/unlock-all`, { reason }, newKey()),
+    // 플레이어 찾기 (닉네임 · id) — 플레이어 탭과 같은 /admin/players
+    findPlayers: (q) => call('GET', `/admin/players?${new URLSearchParams({ q: q.trim() })}`).then((r) => r.players || []),
     resetCollection: (playerId, reason) => call('DELETE', `/admin/fishing/players/${encodeURIComponent(playerId)}/collection?reason=${encodeURIComponent(reason)}`, null, newKey()),
   };
 }

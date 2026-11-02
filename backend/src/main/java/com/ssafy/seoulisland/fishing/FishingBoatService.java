@@ -93,7 +93,8 @@ public class FishingBoatService implements IslandListener {
                     .param(player).query(Integer.class).single());
             if (level < boat.minLevel())
                 throw new ApiProblem(403, "FISH_BOAT_LEVEL", boat.label() + "는 낚시 숙련 Lv " + boat.minLevel() + "부터 탈 수 있어요.");
-            boolean dex25 = db.sql("SELECT EXISTS(SELECT 1 FROM fish_collection_rewards WHERE player_id=? AND reward_code='dex:25')")
+            // 진짜 25종 보상만 (칭호 fishdex:25 가 붙음). 관리자 '도감 모두 켜기' 의 0냥 표시(칭호 없음)는 할인 없음
+            boolean dex25 = db.sql("SELECT EXISTS(SELECT 1 FROM fish_collection_rewards WHERE player_id=? AND reward_code='dex:25' AND title_code IS NOT NULL)")
                     .param(player).query(Boolean.class).single();
             long fee = dex25 ? Math.max(1, Math.round(boat.fee() * (1 - DEX25_DISCOUNT))) : boat.fee();
             long before = db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();

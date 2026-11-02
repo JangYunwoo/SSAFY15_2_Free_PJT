@@ -22,7 +22,8 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  *   <li>어종: 이름 · 등급 · 기준가(v2) · 가중치 · 공개/비공개 — 바꾼 표가 {@link FishingRules#validate()} 를 통과해야 저장</li>
  *   <li>등급 확률: 접근 방식마다 5등급 합 100 (±0.001) 이어야 저장</li>
  *   <li>기능 플래그: FISHING_V2 · FISH_COLLECTION · BOAT_FISHING</li>
- *   <li>테스트 계정 도감 강제 등록 · 초기화: 별도 테스트 계정 표식이 없어 <b>관리자 역할 계정</b>에만 허용 (일반 유저 도감은 못 건드림)</li>
+ *   <li>테스트 계정 도감 강제 등록(보상 지급): 별도 테스트 계정 표식이 없어 <b>관리자 역할 계정</b>에만 허용</li>
+ *   <li>도감 모두 켜기(보상 없음) · 도감 초기화: 운영자 QA 용으로 <b>아무 계정</b>에나 쓸 수 있다</li>
  * </ul>
  */
 @Service
@@ -201,16 +202,73 @@ public class FishingAdminService {
         return result;
     }
 
-    /** 테스트(관리자 역할) 계정 도감 초기화 — 기록 · 보상 기록 · 도감 칭호를 지운다 (이미 받은 냥 · 경험치는 그대로) */
+    /**
+     * 도감 모두 켜기 (운영자 QA, 아무 계정). 아직 없는 <b>공개</b> 어종을 최소 크기로 바로 넣는다 — 보상 경로
+     * ({@link FishCollectionService#register}) 를 거치지 않아 냥 · 경험치 · 칭호가 없다.
+     * 대신 지금 닿은 최초 등록 · 수집 단계 · 구역 완성 보상 키를 0냥 · 0경험치 · 칭호 없음으로 미리 채워,
+     * 나중에 새 어종을 잡을 때 그동안의 단계 · 구역 보상이 한꺼번에 소급 지급되지 않게 한다 (도감 초기화가 같이 지움).
+     */
+    @Transactional
+    public Map<String, Object> unlockAll(UUID admin, UUID target, String reason) {
+        String why = reason(reason);
+        lockPlayer(target);
+        FishingRules table = rules.current();
+        List<String> added = new ArrayList<>();
+        for (FishingRules.Species s : table.species()) {
+            if (!s.visible()) continue;
+            int n = db.sql("""
+                    INSERT INTO fish_collection(player_id,species_code,first_caught_at,first_catch_id,first_zone,first_access,
+                                                catch_count,best_cm,best_size_class,last_caught_at)
+                    VALUES (?,?,now(),?,NULL,NULL,1,?,'NORMAL',now())
+                    ON CONFLICT (player_id,species_code) DO NOTHING
+                    """).params(target, s.code(), UUID.randomUUID(), s.minCm()).update();
+            if (n == 1) added.add(s.code());
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("added", added.size());
+        if (added.isEmpty()) {
+            AdminAuditLog.noChange();
+            out.put("changed", false);
+            return out;
+        }
+        int markers = 0;
+        for (String code : added) markers += markClaimed(target, "first:" + code);
+        int visible = (int) table.species().stream().filter(FishingRules.Species::visible).count();
+        for (FishCollectionService.Milestone m : FishCollectionService.MILESTONES)
+            if (visible >= m.count()) markers += markClaimed(target, m.code());
+        for (String zone : table.species().stream().filter(FishingRules.Species::visible).flatMap(s -> s.zones().stream())
+                .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new)))
+            markers += markClaimed(target, "zone:" + zone);
+        out.put("changed", true);
+        audit.record(admin, "FISH_COLLECTION_UNLOCK_ALL", "PLAYER", target, why,
+                Map.of("added", added.size(), "species", added, "rewardMarkers", markers));
+        return out;
+    }
+
+    /** 보상 없이 "이미 받음" 표시 (0냥 · 0경험치 · 칭호 없음). 이미 받은 진짜 보상은 그대로. */
+    private int markClaimed(UUID player, String rewardCode) {
+        return db.sql("""
+                INSERT INTO fish_collection_rewards(player_id,reward_code,coins,xp,title_code) VALUES (?,?,0,0,NULL)
+                ON CONFLICT (player_id,reward_code) DO NOTHING
+                """).params(player, rewardCode).update();
+    }
+
+    /** 도감 초기화 (운영자 QA, 아무 계정) — 기록 · 보상 기록 · 도감 칭호를 지운다 (이미 받은 냥 · 경험치는 그대로) */
     @Transactional
     public Map<String, Object> resetCollection(UUID admin, UUID target, String reason) {
         String why = reason(reason);
-        requireTestAccount(target);
+        lockPlayer(target);
         int entries = db.sql("DELETE FROM fish_collection WHERE player_id=?").param(target).update();
         int rewards = db.sql("DELETE FROM fish_collection_rewards WHERE player_id=?").param(target).update();
         int titles = db.sql("DELETE FROM player_titles WHERE player_id=? AND code LIKE 'fishdex:%'").param(target).update();
         audit.record(admin, "FISH_COLLECTION_RESET", "PLAYER", target, why, Map.of("entries", entries, "rewards", rewards, "titles", titles));
         return Map.of("entries", entries, "rewards", rewards, "titles", titles);
+    }
+
+    /** 대상 행을 잠가 두 관리자 · 두 번 누름을 줄 세운다 */
+    private void lockPlayer(UUID player) {
+        db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(player).query(UUID.class).optional()
+                .orElseThrow(() -> new ApiProblem(404, "PLAYER_NOT_FOUND", "없는 플레이어예요."));
     }
 
     private void requireTestAccount(UUID player) {
