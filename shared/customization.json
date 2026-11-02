@@ -1262,6 +1262,19 @@
       "slot": "outer"
     },
     {
+      "id": "raincoat_yellow",
+      "kind": "outer",
+      "name": "노란 우비",
+      "price": 700,
+      "style": "raincoat",
+      "colors": [
+        "#f5c518",
+        "#c9970a"
+      ],
+      "png": "outer-raincoat-yellow",
+      "slot": "outer"
+    },
+    {
       "id": "knit_cable_red",
       "kind": "top",
       "name": "레드 꽈배기 니트",
@@ -1977,6 +1990,23 @@
         "#ffffff"
       ],
       "slot": "bag"
+    },
+    {
+      "id": "umbrella_yellow",
+      "kind": "acc",
+      "name": "노란 장우산",
+      "price": 600,
+      "style": "umbrella",
+      "colors": [
+        "#f5c518",
+        "#c9970a",
+        "#b8bcc2",
+        "#8a8e96",
+        "#8a5a3a",
+        "#6a4428"
+      ],
+      "png": "acc-umbrella-yellow",
+      "slot": "handAcc"
     },
     {
       "id": "doll_teddy_beige",

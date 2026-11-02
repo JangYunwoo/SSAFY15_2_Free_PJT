@@ -151,7 +151,7 @@ const OVER_K = 1.08, KNIT_K = 1.13;
 // 상의 · 니트 · 아우터 기장 (몸 관절 기준 아랫단 높이 · 아이템 len, 없으면 기본 몸통 아랫단)
 const topHem = (it) => it?.len ?? -0.12;
 // 목까지 지퍼를 잠근 아우터 (숏패딩 · 크롭 집업 · 싸피 후드): 목 소품은 그 속에 가려져 그리지 않음 (깃 사이로 비치지 않게)
-const CLOSED_NECK = new Set(['puffer', 'zipcrop', 'ssafyhood']);
+const CLOSED_NECK = new Set(['puffer', 'zipcrop', 'ssafyhood', 'raincoat']);
 const COVER_HATS = new Set(['bandana', 'knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood']);
 
 // ---------- 공용 지오메트리 ----------
@@ -624,13 +624,13 @@ function hoodParts(add, body, col, k = 1, open = 0) {
   const gap = add(body, sph(12, 8), shade(col, -0.16), 0, 6.62, -1.72 - 0.2 * k, 1.35 * k, 0.36 * k, 0.42 * k); gap.rotation.x = -0.42;
 }
 // 아우터 아랫단 높이 (몸 관절 기준 · buildOuter 와 같은 값) · 앞이 열린 아우터 → 그 위 높이는 아우터가 덮음
-const OUTER_HEM = { bomber: 0.45, cardigan: 0.35, ziphalf: -0.3, puffer: 1.38, zipcrop: 2.2, zipopen: -1.0, tailored: -1.25, suitjacket: -1.05, jacket: -0.2, ssafyhood: -0.65, shirtjacket: -1.15, zipover: -1.0, flannel: -1.2 };
+const OUTER_HEM = { bomber: 0.45, cardigan: 0.35, ziphalf: -0.3, puffer: 1.38, zipcrop: 2.2, zipopen: -1.0, tailored: -1.25, suitjacket: -1.05, jacket: -0.2, ssafyhood: -0.65, shirtjacket: -1.15, zipover: -1.0, flannel: -1.2, raincoat: -2.3 };
 const OPEN_OUTERS = new Set(['bomber', 'cardigan', 'ziphalf', 'zipopen', 'tailored', 'suitjacket', 'jacket', 'shirtjacket', 'zipover', 'flannel']);
 // 아우터 껍질 안쪽 반지름 배율 (가장 좁은 곳) → 속에 오버핏 상의 · 멜빵 · 니트를 입으면 그 둘레보다 크게 옆으로 부풀려 입힘 (속옷이 뚫고 나오지 않게)
-const OUTER_IN = { bomber: 1.1, cardigan: 1.08, ziphalf: 1.03, puffer: 1.1, zipcrop: 1.03, zipopen: 1.13, tailored: 1.02, suitjacket: 1.07, jacket: 1.07, ssafyhood: 1.06, shirtjacket: 1.12, zipover: 1.15, flannel: 1.12 };
+const OUTER_IN = { bomber: 1.1, cardigan: 1.08, ziphalf: 1.03, puffer: 1.1, zipcrop: 1.03, zipopen: 1.13, tailored: 1.02, suitjacket: 1.07, jacket: 1.07, ssafyhood: 1.06, shirtjacket: 1.12, zipover: 1.15, flannel: 1.12, raincoat: 1.12 };
 const coveredByOuter = (outer, y) => !!outer && y >= (OUTER_HEM[outer.style] ?? -1.3) - 0.05;
 // 아우터 겉 반지름 배율 (크로스백 끈이 그 위로 지나가게)
-const OUTER_K = { bomber: 1.2, cardigan: 1.13, ziphalf: 1.08, puffer: 1.27, zipopen: 1.2, zipcrop: 1.07, ssafyhood: 1.1, tailored: 1.12, suitjacket: 1.1, jacket: 1.1, shirtjacket: 1.2, zipover: 1.23, flannel: 1.2 };
+const OUTER_K = { raincoat: 1.18, bomber: 1.2, cardigan: 1.13, ziphalf: 1.08, puffer: 1.27, zipopen: 1.2, zipcrop: 1.07, ssafyhood: 1.1, tailored: 1.12, suitjacket: 1.1, jacket: 1.1, shirtjacket: 1.2, zipover: 1.23, flannel: 1.2 };
 // 새우튀김 껍질 (몸통 묶음 기준 칸 · 바닥 0 ~ 머리 꼭대기 21.15): 머리부터 정강이까지 감싼 큰 타원 (위가 조금 더 통통) · 앞뒤는 TEMPURA_D 배
 //  발은 아래로 나옴 · 얼굴 구멍: 앞쪽(z>0)에서 가운데 (0, TEMPURA_FACE[0]) 반지름 TEMPURA_FACE[1] × [2] 타원 안쪽 면을 뺌
 const TEMPURA = [[0, 1.2], [3.4, 1.7], [5.0, 3.4], [5.6, 6.0], [5.8, 9.0], [6.4, 12.0], [6.6, 15.0], [6.2, 18.0], [4.8, 20.6], [2.6, 22.2], [0, 22.8]];
@@ -874,6 +874,8 @@ export function pngFaceAt(x, y, W = PNG_SIZE, H = PNG_SIZE, low = false) {
 }
 // 펼친 그림 좌표 (PNG 를 그리는 쪽 · scripts/garment-png): 가로 = 둘레 각도 (가운데 정면) · 세로 = 높이 [y0, y1] · 겉면 반지름 R(y) 로 칸 거리 → 각도
 export const PNG_SIZE = 1024;
+// 노란 우비: 앞을 닫은 A라인 긴 껍질 · 반지름 배율 (높이 y): 엉덩이 아래로 갈수록 퍼짐 · 그림 PNG 높이 범위 (소매 아래 띠 v < 0.14 = y < -3.03)
+const RAIN_K = (y) => 1.1 + 0.18 * sstep(0.4, -2.3, y), RAIN_PNG_Y = [-4.6, 6.6];
 const PNG_FRAMES = {
   dress: { R: paintR, y0: DRESS_PNG_Y[0], y1: DRESS_PNG_Y[1] },
   shirt: { R: (y) => bodyR(y) * 1.1, y0: PAINT_Y0, y1: PAINT_Y1 },
@@ -884,6 +886,7 @@ const PNG_FRAMES = {
   pleatLow: { R: (y) => skirtR('pleatLow')(y) * 0.98, y0: PAINT_Y0, y1: PAINT_Y1 }, // 허리 낮은 미니 (데님 미니 · 0.98 배로 입힘)
   pleatLong: { R: (y) => skirtR('pleatLong')(y), y0: PAINT_Y0, y1: PAINT_Y1 },
   maxi: { R: (y) => skirtR('maxi')(y), y0: -4.8, y1: 1.2 },
+  raincoat: { R: (y) => bodyR(y) * RAIN_K(y), y0: RAIN_PNG_Y[0], y1: RAIN_PNG_Y[1] }, // 무릎 위 기장이라 높이 범위를 아래로 늘림 (아래 띠 소매와 안 겹치게)
 };
 export function pngFrame(kind, W = PNG_SIZE, H = PNG_SIZE) {
   const { R, y0, y1 } = PNG_FRAMES[kind], XA = (a) => W * (0.5 + a / TAU), dx = (d, y) => (W * (d / R(y))) / TAU;
@@ -929,6 +932,21 @@ function backpackGeo(key, w, h, depth, rad, ox = 0, oy = 0) {
     g.translate(ox, oy, 0);
     const p = g.attributes.position, uv = g.attributes.uv, PW = BACKPACK.W + 2 * b, PH = BACKPACK.H + 2 * b;
     for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / PW, 0.5 + p.getY(i) / PH);
+    g.computeVertexNormals();
+    return g;
+  })());
+}
+// 장우산 (손 관절 기준): 대 길이 L · 천 반지름 R · 높이 H · 기울기 · 천 회전체 (아래 가장자리 → 꼭대기 · uv 가로 = 둘레 (가운데 = 정면) · 세로 = 가장자리 0 → 꼭대기 1)
+//  8쪽 살대 사이 가장자리는 안으로 살짝 들어감 (물결) · 머리가 어깨보다 넓어 대는 바깥으로 기울여 머리 옆을 지나고 넓은 천이 머리 위를 덮음
+export const UMBRELLA = { L: 17, R: 11, H: 3.8, tilt: 0.22 };
+function umbrellaGeo() {
+  return (GC.umbrella ||= (() => {
+    const { R, H } = UMBRELLA, pts = Array.from({ length: 13 }, (_, i) => { const t = 1 - i / 12; return new THREE.Vector2(R * Math.sin(t * 1.25) / Math.sin(1.25), H * (1 - Math.pow(t, 1.6))); });
+    const g = new THREE.LatheGeometry(pts, 64, Math.PI), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z), a = Math.atan2(x, z), k = 1 - 0.07 * Math.sin(4 * a) ** 2 * (r / R) ** 3;
+      p.setX(i, x * k); p.setZ(i, z * k); p.setY(i, p.getY(i) - 0.25 * Math.sin(4 * a) ** 2 * (r / R) ** 4);
+    }
     g.computeVertexNormals();
     return g;
   })());
@@ -2925,6 +2943,7 @@ export class Avatar {
   //  그림 PNG 한 장에 칸을 나눠 입힘 (TEDDY_UV · 가운데 = 정면): 머리 (단추 눈 · 털결) · 몸 · 팔다리 (끝 패드) · 귀 (안쪽 크림) · 주둥이 (코 · 입)
   //  입체는 실루엣만 (둥근 귀 · 볼록한 주둥이 · 짧은 팔다리 · 목 리본)
   buildHandAcc(hand, it) {
+    if (it.style === 'umbrella') return this.buildUmbrella(hand, it);
     const add = this.add, [c0, , , , , ribbon = '#f2eef0', ribbonShade = '#d5d0d9'] = it.colors, png = it.png ? pngMat(it.png, c0) : null;
     const part = (key, src, u) => (png ? uvShiftGeo(`teddy_${key}`, stripGeo(`teddy_${key}`, src, 0, 1, ...TEDDY_UV[u]), 0.25) : src);
     const m = png || c0, g = new THREE.Group(); g.position.set(0.4 * this.s, 0.45 * this.s, 1.85 * this.s); g.rotation.set(0.28, -0.4, -0.1); g.scale.setScalar(1.3); hand.add(g); // 치마 앞으로 비스듬히
@@ -2942,6 +2961,24 @@ export class Avatar {
       add(g, sph(10, 8), ribbon, sx * 0.34, -1.22, 0.66, 0.3, 0.2, 0.1).rotation.z = sx * 0.3;
       add(g, box(), ribbonShade, sx * 0.14, -1.55, 0.74, 0.1, 0.42, 0.04).rotation.z = sx * 0.35;
     }
+    return g;
+  }
+
+  // 노란 장우산 (손 관절 기준 · 손에 쥔 대가 위로 서고 펼친 천이 머리 위): 8쪽 천 (그림 PNG: 조각마다 밝기 번갈아 · 살대 · 하이라이트 · 가운데 = 정면)
+  //  살대 사이 가장자리가 안으로 살짝 물결 · 천 안쪽 그늘 · 살대 끝 캡 · 꼭대기 은색 꼭지 · 곧은 대 · 손 아래 J자 원목 손잡이
+  buildUmbrella(hand, it) {
+    const add = this.add, [cloth, rib = '#c9970a', metal = '#b8bcc2', shaft = '#8a8e96', wood = '#8a5a3a', woodShade = '#6a4428'] = it.colors;
+    const { L, R, H } = UMBRELLA, g = new THREE.Group(); g.rotation.set(0.12, 0, UMBRELLA.tilt); hand.add(g); // 바깥으로 기울여 대가 머리 옆을 지남
+    add(g, umbrellaGeo(), it.png ? pngMat(it.png, cloth) : cloth, 0, L, 0, 1);
+    add(g, umbrellaGeo(), hairInside(shade(cloth, -0.08)), 0, L - 0.04, 0, 0.995); // 천 안쪽 (아래에서 볼 때)
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; add(g, sph(8, 6), metal, Math.sin(a) * R, L + 0.02, Math.cos(a) * R, 0.2, 0.26, 0.2); } // 살대 끝 캡
+    add(g, cyl(1, 1, 10), metal, 0, L + H + 0.45, 0, 0.22, 0.9, 0.22); // 꼭지
+    add(g, sph(8, 6), metal, 0, L + H + 0.95, 0, 0.26);
+    add(g, cyl(1, 1, 10), shaft, 0, L / 2 + 0.3, 0, 0.16, L + 0.6, 0.16); // 대
+    add(g, cyl(1, 1, 12), rib, 0, L - 1.2, 0, 0.32, 0.5, 0.32); // 살대가 모이는 통
+    add(g, cyl(1, 1, 12), wood, 0, -0.45, 0, 0.36, 1.5, 0.36); // 손잡이 곧은 부분 (손에 쥠)
+    const hook = add(g, torus(Math.PI, 0.32), wood, 0.75, -1.2, 0, 0.75, 0.75, 0.75); hook.rotation.z = Math.PI; // J자 고리
+    add(g, sph(8, 6), woodShade, 1.5, -1.2, 0, 0.32);
     return g;
   }
 
@@ -3133,6 +3170,14 @@ export class Avatar {
       add(body, it.paint ? paintGeoOpen('cardigan', wrapGeo('cardigan', opt)) : wrapGeo('cardigan', opt), mat, 0, 0, 0, 1);
       add(body, wrapGeo('cardiganIn', { ...opt, k: (v) => k(v) - 0.006 }), hairInside(c1), 0, 0, 0, 1);
       add(body, wrapGeo('cardiganNeck', { y0: 6.1, y1: 6.58, gap: () => 0.56, k: () => 1.075, ny: 2, nu: 40 }), knitTileMat(it.colors[1] || c1, [12, 2]), 0, 0, 0, 1);
+    } else if (st === 'raincoat') {
+      // 노란 우비: 앞을 닫은 A라인 긴 껍질 (무릎 위 · 아래로 퍼짐) · 등에 접힌 넉넉한 후드
+      //  그림 PNG (frame raincoat): 똑딱단추 · 덮개 주머니 · 비닐 광택 · 주름 · 등 절개선 · 밑단 박음질 · 소매 (아래 띠)
+      const hem = OUTER_HEM.raincoat, yOf = (v) => mix(hem, 6.36, v), k = (v) => RAIN_K(yOf(v)) - 0.05 * sstep(5.8, 6.36, yOf(v));
+      const opt = { y0: hem, y1: 6.36, k, ny: 30, nu: 72 }, mat = it.png ? pngMat(it.png, c1) : c1;
+      add(body, it.png ? paintGeo('raincoat', wrapGeo('raincoat', opt), 0, ...RAIN_PNG_Y) : wrapGeo('raincoat', opt), mat, 0, 0, 0, 1);
+      add(body, wrapGeo('raincoatIn', { ...opt, k: (v) => k(v) - 0.008 }), hairInside(c1), 0, 0, 0, 1);
+      hood(1.12, c1);
     } else if (st === 'ssafyhood') {
       // 싸피 집업 후드: 지퍼 잠금 · 하늘색 후드끈 2줄(끝 은색 팁) · 왼쪽 가슴 싸피 로고 · 밑단 · 후드
       shell('ssafyhood', { y0: -0.55, y1: 6.36, k: (v) => 1.06 + 0.015 * (1 - v), ny: 16 });
@@ -3150,7 +3195,7 @@ export class Avatar {
   // 아우터 소매: 위팔 · 아래팔 소매를 윗옷 소매보다 굵게 (패딩은 퀼팅 칸 · 오버핏은 더 굵게)
   buildOuterSleeve(j, elbow, it) {
     const add = this.add, c1 = it.colors[0], st = it.style;
-    const k = { bomber: 1.22, cardigan: 1.14, ziphalf: 1.07, puffer: 1.32, zipopen: 1.2, zipcrop: 1.06, tailored: 1.1, suitjacket: 1.1, jacket: 1.1, ssafyhood: 1.12, shirtjacket: 1.2, zipover: 1.26, flannel: 1.2 }[st] || 1.1;
+    const k = { bomber: 1.22, cardigan: 1.14, ziphalf: 1.07, puffer: 1.32, zipopen: 1.2, zipcrop: 1.06, tailored: 1.1, suitjacket: 1.1, jacket: 1.1, ssafyhood: 1.12, shirtjacket: 1.2, zipover: 1.26, flannel: 1.2, raincoat: 1.24 }[st] || 1.1;
     // 블랙 오버핏 후드집업은 소매가 손등까지 덮음 (아래팔 소매를 길게)
     const ky = st === 'zipover' ? 1.13 : 1, mat = it.png ? pngMat(it.png, c1) : patternMat(it, 'sleeve') || c1;
     const up = sleeveGeo(`up${k}${st === 'puffer'}`, SLEEVE_UP, k, st === 'puffer' ? 2 : 0), fore = sleeveGeo(`fore${k}${st === 'puffer'}`, SLEEVE_FORE, k, st === 'puffer' ? 2 : 0, ky);
