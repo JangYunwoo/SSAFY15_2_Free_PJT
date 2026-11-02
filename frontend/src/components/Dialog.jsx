@@ -26,12 +26,16 @@ export default function Dialog({ engine, dialog }) {
             onMouseDown={(e) => e.preventDefault()} onClick={() => engine.openNpcLook(dialog.look)}>편집</button>
         )}
       </span>
-      <button type="button" id="dialogText" onClick={() => engine.interact()}>{dialog.text}</button>
+      <button type="button" id="dialogText" onClick={() => engine.interact()}>
+        {dialog.text}
+        {dialog.advanceHint && <small className="dialog-advance-hint">{dialog.advanceHint}</small>}
+      </button>
       {dialog.progress && (
         <div className="game-progress" aria-label="내 게임 기록과 숙련 레벨">
           <b>{dialog.progress.head}</b>
           <span>{dialog.progress.xp}</span>
           <span className="game-progress-next">{dialog.progress.next}</span>
+          {dialog.progress.season && <span className="game-progress-season">{dialog.progress.season}</span>}
         </div>
       )}
       {dialog.ask && (

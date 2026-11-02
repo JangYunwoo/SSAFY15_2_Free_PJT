@@ -4,9 +4,9 @@ export const CASINO_TUTORIAL_STEPS = Object.freeze([
   Object.freeze({
     id: 'slot', title: '777 슬롯', icon: '🎰',
     lines: Object.freeze([
-      '슬롯머신 앞에서 E를 눌러 게임창을 열고, 빨간 버튼을 눌러 숫자 세 개를 돌려요.',
-      '숫자는 차례로 멈춰요. 세 개가 모두 7이면 잭팟이에요.',
-      '한 판의 비용과 당첨금은 게임창 아래에서 확인해 주세요.',
+      '슬롯머신 앞에서 E를 눌러 게임창을 열어요. 한 번 돌릴 때 카지노 칩 1개가 필요해요.',
+      '돌리기를 누르면 서버가 확정한 숫자에서 첫째, 둘째, 셋째 릴이 차례로 멈춰요. 7·7·7이면 100칩을 받아 순이익은 99칩이에요.',
+      '결과를 받지 못했을 때는 결과 확인을 눌러요. 같은 스핀을 확인하므로 칩을 중복 차감하지 않아요. 애니메이션 끄기를 선택하면 움직임 없이 숫자를 확인할 수 있어요.',
     ]),
   }),
   Object.freeze({
@@ -18,10 +18,19 @@ export const CASINO_TUTORIAL_STEPS = Object.freeze([
       '화살표에 멈춘 결과에 따라 꽝 또는 ×1·×3·×5·×10·×20 배율이 적용돼요. 베팅하지 않고 원판이 돌면 경고를 받아요.',
     ]),
   }),
+  Object.freeze({
+    id: 'roulette-floor', title: '크림슨 룰렛', icon: '🎡',
+    lines: Object.freeze([
+      '룰렛 앞 9개 의자 중 빈 의자에 다가가 E를 누르면 앉아서 나만의 베팅창을 열어요.',
+      '카지노에 주민이 있으면 15초마다 원판이 자동으로 돌아요. 모든 주민이 같은 원판과 결과를 함께 봐요. 베팅하지 않고 구경해도 좋아요.',
+      '칩 버튼으로 입력 금액에 더하거나 직접 입력해 보유 칩 안에서 금액을 정하고 마감 전에 베팅해요. 확정한 베팅은 취소되지 않으며, 자리에서 일어나도 결과에 따라 칩이 지급돼요.',
+      '꽝 또는 ×1·×3·×5·×10·×20 배율에 따라 지급 칩이 정해져요. ×1은 베팅한 칩만 돌려받아요. Esc를 누르면 자리에서 일어나요.',
+    ]),
+  }),
 ]);
 
 export function casinoTutorialKey(player, game) {
-  return `${STORAGE_PREFIX}:${player?.member && player.id ? `member:${player.id}` : 'guest'}:${game}`;
+  return `${STORAGE_PREFIX}:${player?.member && player.id ? `member:${player.id}` : 'guest'}:${game === 'slot' ? 'slot-chips-v1' : game}`;
 }
 
 export function hasSeenCasinoTutorial(player, game, storage = globalThis) {

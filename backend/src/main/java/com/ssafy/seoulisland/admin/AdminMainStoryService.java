@@ -17,10 +17,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminMainStoryService {
     private static final Map<Integer, String> START_STEPS = Map.of(
             1, "ARRIVE_GWANGHWAMUN",
-            2, "TRY_DELIVERY",
+            2, "RIDE_TO_BORI", // 1101 #6: 2장 첫 단계는 지하철로 보리에게
             3, "FARM_HARVEST",
             4, "CONSULT_REALTOR",
-            5, "CREATE_2D_DESIGN",
+            5, "FULFILL_NPC_COMMISSION",
             6, "COMBINE_CLUES");
 
     private final JdbcClient db;
@@ -63,19 +63,41 @@ public class AdminMainStoryService {
      * 이탈 퍼널: 최근 {@code days} 일 안에 스토리를 시작한 플레이어(관리자 제외)가
      * 단계마다 몇 명 완료했고 직전 단계에서 몇 분 걸렸는지, 지금 어느 단계에 몇 명이 머물러 있는지.
      * 완료 기록과 현재 단계 코드는 이름이 다를 수 있어(ARRIVE_GWANGHWAMUN ↔ MEET_KIMSSAFY) 두 표로 따로 준다.
+     * {@code segment}: all · new(가입 하루 안에 스토리 시작) · existing(그 밖).
+     * 장별 요약과 기준선 지표는 운영 목표({@link #TARGETS})와 함께 준다 (문종빈/1031 2번 작업 1단계).
      */
     @Transactional(readOnly = true)
     public Map<String, Object> funnel(int days) {
+        return funnel(days, "all");
+    }
+
+    /** 2번작업.md "목표 플레이 구조" · "속도 조절 규칙" 의 운영 목표. */
+    static final Map<String, Object> TARGETS = Map.of(
+            "prologueMaxMinutes", 45,
+            "firstDayAct1Rate", 0.5,
+            "completionMedianDaysMin", 21,
+            "completionMedianDaysMax", 35,
+            "completedBefore14DaysMaxRate", 0.05);
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> funnel(int days, String segment) {
         if (days < 1 || days > 365) {
             throw new ApiProblem(400, "INVALID_DAYS", "기간은 1~365일로 입력해 주세요.");
         }
+        String seg = segment == null ? "all" : segment;
+        if (!List.of("all", "new", "existing").contains(seg)) {
+            throw new ApiProblem(400, "INVALID_SEGMENT", "구분은 all · new · existing 중에서 골라 주세요.");
+        }
         String cohort = """
                 WITH cohort AS (
-                    SELECT m.player_id,m.story_version,m.status,m.current_chapter,m.current_step,m.started_at
+                    SELECT m.player_id,m.story_version,m.status,m.current_chapter,m.current_step,m.started_at,
+                           m.completed_at,m.max_reached_chapter,p.coin_balance
                       FROM main_story_progress m
                       JOIN players p ON p.id=m.player_id
                       JOIN accounts a ON a.id=p.account_id
-                     WHERE a.role<>'ADMIN' AND m.started_at>=now()-make_interval(days=>?)
+                     WHERE a.role<>'ADMIN' AND m.started_at>=now()-make_interval(days=>:days)
+                       AND NOT EXISTS(SELECT 1 FROM main_story_review_modes r WHERE r.player_id=m.player_id)
+                       AND (:seg='all' OR (:seg='new')=(p.created_at>=m.started_at-interval '1 day'))
                 )
                 """;
 
@@ -85,7 +107,7 @@ public class AdminMainStoryService {
                        count(*) FILTER (WHERE status='PAUSED') paused,
                        count(*) FILTER (WHERE status='COMPLETED') completed
                   FROM cohort
-                """).param(days).query((rs, n) -> {
+                """).param("days", days).param("seg", seg).query((rs, n) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("total", rs.getInt("total"));
                     m.put("active", rs.getInt("active"));
@@ -107,7 +129,7 @@ public class AdminMainStoryService {
                 SELECT chapter,step_code,count(*) players,
                        percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM took))/60 median_minutes
                   FROM done GROUP BY chapter,step_code ORDER BY chapter,avg(pos),step_code
-                """).param(days).query((rs, n) -> {
+                """).param("days", days).param("seg", seg).query((rs, n) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("chapter", rs.getInt("chapter"));
                     m.put("stepCode", rs.getString("step_code"));
@@ -126,7 +148,7 @@ public class AdminMainStoryService {
                   FROM cohort k WHERE k.status<>'COMPLETED'
                  GROUP BY k.current_chapter,k.current_step
                  ORDER BY count(*) DESC,k.current_chapter,k.current_step
-                """).param(days).query((rs, n) -> {
+                """).param("days", days).param("seg", seg).query((rs, n) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("chapter", rs.getInt("current_chapter"));
                     m.put("stepCode", rs.getString("current_step"));
@@ -135,12 +157,94 @@ public class AdminMainStoryService {
                     return m;
                 }).list();
 
+        // 장별: 도달 · 완료 · 머묾 · 7일 넘게 멈춤, 시작부터 그 장 마지막 완료까지 걸린 시간, 머문 사람의 보유 냥
+        String perChapter = cohort + """
+                , per_ch AS (
+                    SELECT c.player_id,c.chapter,max(c.completed_at) last_at
+                      FROM main_story_step_completions c
+                      JOIN cohort k ON k.player_id=c.player_id AND k.story_version=c.story_version
+                     WHERE c.completed_at>=k.started_at
+                     GROUP BY c.player_id,c.chapter
+                ), k AS (
+                    SELECT cohort.*,(cohort.status='COMPLETED') finished,
+                           coalesce((SELECT max(p.last_at) FROM per_ch p WHERE p.player_id=cohort.player_id),
+                                    cohort.started_at) last_progress_at
+                      FROM cohort
+                )
+                """;
+        List<Map<String, Object>> chapters = db.sql(perChapter + """
+                SELECT g.ch chapter,
+                       count(*) FILTER (WHERE k.finished OR k.max_reached_chapter>=g.ch) reached,
+                       count(*) FILTER (WHERE k.finished OR k.current_chapter>g.ch) completed,
+                       count(*) FILTER (WHERE NOT k.finished AND k.current_chapter=g.ch) waiting,
+                       count(*) FILTER (WHERE NOT k.finished AND k.current_chapter=g.ch
+                                          AND k.last_progress_at<now()-interval '7 days') stalled,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM p.last_at-k.started_at))
+                           FILTER (WHERE (k.finished OR k.current_chapter>g.ch) AND p.last_at IS NOT NULL)/60 median_minutes,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY k.coin_balance)
+                           FILTER (WHERE NOT k.finished AND k.current_chapter=g.ch) median_balance
+                  FROM k CROSS JOIN generate_series(1,(SELECT greatest(6,coalesce(max(max_reached_chapter),1)) FROM cohort)) g(ch)
+                  LEFT JOIN per_ch p ON p.player_id=k.player_id AND p.chapter=g.ch
+                 GROUP BY g.ch ORDER BY g.ch
+                """).param("days", days).param("seg", seg).query((rs, n) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("chapter", rs.getInt("chapter"));
+                    m.put("reached", rs.getInt("reached"));
+                    m.put("completed", rs.getInt("completed"));
+                    m.put("waiting", rs.getInt("waiting"));
+                    m.put("stalled", rs.getInt("stalled"));
+                    m.put("medianMinutesFromStart", roundedOrNull(rs.getObject("median_minutes")));
+                    Object balance = rs.getObject("median_balance");
+                    m.put("medianBalance", balance == null ? null : Math.round(((Number) balance).doubleValue()));
+                    return m;
+                }).list();
+
+        Map<String, Object> baseline = db.sql(perChapter + """
+                SELECT count(*) total,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM p1.last_at-k.started_at))
+                           FILTER (WHERE (k.finished OR k.current_chapter>1) AND p1.last_at IS NOT NULL)/60 prologue_minutes,
+                       count(*) FILTER (WHERE k.started_at<=now()-interval '1 day'
+                                          AND (k.finished OR k.current_chapter>1) AND p1.last_at IS NOT NULL
+                                          AND p1.last_at<=k.started_at+interval '1 day') first_day_act1,
+                       count(*) FILTER (WHERE k.started_at<=now()-interval '1 day') day_old,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM k.completed_at-k.started_at))
+                           FILTER (WHERE k.finished AND k.completed_at IS NOT NULL)/86400 completion_days,
+                       count(*) FILTER (WHERE k.finished AND k.completed_at IS NOT NULL) completed,
+                       count(*) FILTER (WHERE k.finished AND k.completed_at<k.started_at+interval '1 day') within_day,
+                       count(*) FILTER (WHERE k.finished AND k.completed_at<k.started_at+interval '14 days') before14
+                  FROM k LEFT JOIN per_ch p1 ON p1.player_id=k.player_id AND p1.chapter=1
+                """).param("days", days).param("seg", seg).query((rs, n) -> {
+                    int total = rs.getInt("total");
+                    int completed = rs.getInt("completed");
+                    int dayOld = rs.getInt("day_old");
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("prologueMedianMinutes", roundedOrNull(rs.getObject("prologue_minutes")));
+                    // 시작한 지 하루가 지난 사람만 분모로 둔다 (오늘 시작한 사람은 아직 판단할 수 없음)
+                    m.put("firstDayAct1Rate", dayOld == 0 ? null : ratio(rs.getInt("first_day_act1"), dayOld));
+                    m.put("completionMedianDays", roundedOrNull(rs.getObject("completion_days")));
+                    m.put("completedWithinDayRate", total == 0 ? null : ratio(rs.getInt("within_day"), total));
+                    m.put("completedBefore14DaysRate", completed == 0 ? null : ratio(rs.getInt("before14"), completed));
+                    return m;
+                }).single();
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("days", days);
+        result.put("segment", seg);
         result.put("players", players);
         result.put("steps", steps);
         result.put("waiting", waiting);
+        result.put("chapters", chapters);
+        result.put("baseline", baseline);
+        result.put("targets", TARGETS);
         return result;
+    }
+
+    private static Double roundedOrNull(Object value) {
+        return value == null ? null : Math.round(((Number) value).doubleValue() * 10) / 10.0;
+    }
+
+    private static double ratio(int part, int whole) {
+        return Math.round(part * 1000.0 / whole) / 1000.0;
     }
 
     @Transactional
@@ -149,10 +253,7 @@ public class AdminMainStoryService {
         if (input == null || input.chapter() == null || (!START_STEPS.containsKey(input.chapter()) && input.chapter() != ALL_CLEARED)) {
             throw new ApiProblem(400, "INVALID_STORY_CHAPTER", "재시작 차수는 1~6 중에서 선택해 주세요.");
         }
-        String reason = input.reason() == null ? "" : input.reason().strip();
-        if (reason.isEmpty() || reason.length() > 500) {
-            throw new ApiProblem(400, "INVALID_REASON", "작업 사유를 1~500자로 입력해 주세요.");
-        }
+        String reason = AdminReason.require(input.reason());
 
         Progress before = db.sql("""
                 SELECT story_version,status,current_chapter,current_step,max_reached_chapter,
@@ -215,6 +316,14 @@ public class AdminMainStoryService {
         payload.put("deletedAcknowledgements", deletedAcknowledgements);
         payload.put("deletedCompletionRecords", deletedSteps + deletedAcknowledgements);
         payload.put("restartedAt", restartedAt.toString());
+        Map<String, Object> beforeView = new LinkedHashMap<>();
+        if (before != null) {
+            beforeView.put("status", before.status());
+            beforeView.put("chapter", before.currentChapter());
+            beforeView.put("step", before.currentStep());
+        }
+        payload.put("before", beforeView);
+        payload.put("after", Map.of("chapter", chapter));
         audit.record(new AdminAuditLog.Entry(adminPlayerId, "MAIN_STORY_RESTART", "PLAYER", playerId.toString(),
                 reason, payload, null, ip));
 
@@ -235,10 +344,7 @@ public class AdminMainStoryService {
         if (input == null || input.active() == null) {
             throw new ApiProblem(400, "INVALID_STORY_STATUS", "켜기 · 끄기를 선택해 주세요.");
         }
-        String reason = input.reason() == null ? "" : input.reason().strip();
-        if (reason.isEmpty() || reason.length() > 500) {
-            throw new ApiProblem(400, "INVALID_REASON", "작업 사유를 1~500자로 입력해 주세요.");
-        }
+        String reason = AdminReason.require(input.reason());
         String before = db.sql("SELECT status FROM main_story_progress WHERE player_id=? FOR UPDATE").param(playerId)
                 .query(String.class).optional()
                 .orElseThrow(() -> new ApiProblem(404, "MAIN_STORY_NOT_FOUND", "메인 스토리 진행 기록이 없습니다."));
@@ -246,6 +352,16 @@ public class AdminMainStoryService {
             throw new ApiProblem(409, "MAIN_STORY_COMPLETED", "이미 끝난 메인 스토리예요. 차수를 골라 다시 시작해 주세요.");
         }
         String next = input.active() ? "ACTIVE" : "PAUSED";
+        if (next.equals(before)) {
+            // 같은 값: 바꾸지도 기록하지도 않는다 (9번 2-c)
+            AdminAuditLog.noChange();
+            Map<String, Object> same = new LinkedHashMap<>();
+            same.put("playerId", playerId);
+            same.put("previousStatus", before);
+            same.put("changed", false);
+            same.put("mainStory", state(playerId));
+            return same;
+        }
         db.sql("UPDATE main_story_progress SET status=?,updated_at=now() WHERE player_id=?").params(next, playerId).update();
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("operation", "MAIN_STORY_STATUS");
@@ -257,6 +373,7 @@ public class AdminMainStoryService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("playerId", playerId);
         result.put("previousStatus", before);
+        result.put("changed", true);
         result.put("mainStory", state(playerId));
         return result;
     }

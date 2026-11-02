@@ -1,7 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { GANGWON_ISLAND } from './seoulMap.js';
+import { GANGWON_ISLAND, onGangwonIsland } from './seoulMap.js';
 import { stylize } from './toon.js';
+import { buildGangwonFountainShow } from './gangwonFountainShow.js';
+import { buildGangwonFireworks } from './gangwonFireworks.js';
+import { buildGangwonBeach, inBeachZone } from './gangwonBeach.js';
+import { buildGangwonClub, CLUB } from './gangwonClub.js';
+import { buildGangwonPool } from './gangwonPool.js';
+import { buildGangwonSpa } from './gangwonSpa.js';
 
 const { x, z } = GANGWON_ISLAND;
 
@@ -45,8 +51,54 @@ export function buildGangwonCasino(world) {
   world.landmarkPins?.push({ name: '강원 아일랜드 카지노', x, z,
     a: { x, z, y: 11.5, hw: 11, hd: 8 } });
 
-  // 선착장에서 카지노 입구까지 걷는 길이 좁아지지 않도록 소품을 배치하지 않는다.
+  // 선착장 도착 광장 바로 앞 음악 분수쇼 호수 (길은 호수 양옆으로 돌아 카지노 앞 산책로로 이어짐)
+  buildGangwonFountainShow(world);
+  // 밤 내내 카지노 뒤 하늘 불꽃놀이 (gangwonFireworks.js)
+  buildGangwonFireworks(world);
+  // 바닷가 꾸미기: 비치 바(남동) · 카바나 라운지(남서) · 모닥불 라운지(북쪽) · 물가 소품 (gangwonBeach.js)
+  buildGangwonBeach(world, [buildGangwonPool, buildGangwonSpa]); // 카지노 서쪽 수영장도 같은 전구 · 횃불로 (gangwonPool.js)
+  // 카지노 동쪽 야외 클럽 (무대 · 댄스 플로어 · 조명 · 들어가면 클럽 곡 — gangwonClub.js)
+  buildGangwonClub(world);
+  // 모래섬 둘레 야자수 (광장 · 카지노 · 앞으로 들어설 수영장(서) · 클럽(동) 자리는 비움)
+  for (const [px, pz, sc, ry] of gangwonPalms()) {
+    world.treeList.push({ x: px, z: pz, kind: 'palm', s: sc, ry });
+    world.addCollider({ type: 'c', x: px, z: pz, r: 0.35 * sc, decor: true });
+  }
+  // 걷는 길이 좁아지지 않도록 다른 소품은 배치하지 않는다.
   const marker = new THREE.PointLight('#e94d6b', 2.5, 8);
   marker.position.set(x, 3, z + 5.2);
   world.scene.add(marker);
+}
+
+// 야자수 자리 (순수 계산): 섬 둘레 두 겹 + 광장 양옆 줄 · 비우는 곳 — 가운데 광장(카지노 앞 · 분수 · 도착 광장),
+//  카지노 몸체 둘레, 수영장(서) · 클럽(동) 자리 (카지노와 같은 줄 x 214~244 · 266~296, z -112 ~ -84)
+export function gangwonPalms() {
+  const { rx, rz } = GANGWON_ISLAND, out = [];
+  const hash = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const free = (px, pz) => {
+    const dx = px - x, dz = pz - z;
+    if (!onGangwonIsland(px, pz) || Math.hypot(dx / rx, dz / rz) > 0.9) return false; // 물가 모래톱까지는 안 감
+    if (Math.abs(dx) < 19.5 && dz > -13.5) return false;                      // 가운데 광장
+    if (Math.abs(dx) < 12.5 && dz > -16 && dz < 6) return false;              // 카지노 몸체 둘레
+    if (Math.abs(dx) > 11 && Math.abs(dx) < 41 && dz > -19 && dz < 9) return false; // 수영장 · 클럽 자리
+    if (inBeachZone(px, pz, 1.5)) return false;                                // 바닷가 꾸민 자리 (gangwonBeach.js)
+    return out.every(([qx, qz]) => Math.hypot(qx - px, qz - pz) > 3.2);
+  };
+  let i = 0;
+  for (const [ring, n] of [[0.8, 46], [0.6, 34], [0.4, 22]]) for (let k = 0; k < n; k++, i++) {
+    const a = (k / n) * Math.PI * 2 + hash(i, 1) * 0.12, f = ring + (hash(i, 2) - 0.5) * 0.08;
+    const px = x + Math.cos(a) * rx * f, pz = z + Math.sin(a) * rz * f;
+    if (free(px, pz)) out.push([px, pz, 0.85 + hash(i, 3) * 0.35, hash(i, 4) * 6.28]);
+  }
+  // 바닷가 자리 둘레를 감싸는 야자수 (구역 바깥 테두리 · 물가 쪽은 비움)
+  for (const [zx, zz, r, a0, a1] of [[x + 24, z + 17, 13, Math.PI * 1.0, Math.PI * 2.0], [x - 24, z + 17, 13, Math.PI * 1.0, Math.PI * 2.0], [x, z - 25, 12, Math.PI * 0.05, Math.PI * 0.95]]) {
+    for (let k = 0; k <= 6; k++, i++) {
+      const a = a0 + (a1 - a0) * (k / 6), px = zx + Math.cos(a) * r, pz = zz + Math.sin(a) * r;
+      if (free(px, pz) || (onGangwonIsland(px, pz) && Math.hypot((px - x) / rx, (pz - z) / rz) < 0.9 && !inBeachZone(px, pz, 1) && Math.abs(px - x) > 19.5)) out.push([px, pz, 0.9 + hash(i, 5) * 0.3, hash(i, 6) * 6.28]);
+    }
+  }
+  // 야외 클럽 자리 (무대 · 플로어 · 입구 아치 둘레) 는 비움
+  //  (클럽은 앞이 동쪽이 되게 돌려 놓아 긴 변이 남북 · 무대가 서쪽 · 입구 아치가 동쪽)
+  const clubFree = ([px, pz]) => !(Math.abs(pz - CLUB.z) < CLUB.w / 2 + 4 && px > CLUB.x - CLUB.d / 2 - 6 && px < CLUB.x + CLUB.d / 2 + 3.5);
+  return out.filter(clubFree);
 }

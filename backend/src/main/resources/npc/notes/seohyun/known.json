@@ -1,0 +1,11 @@
+[
+  {"id": "seohyun.name.1", "reveals": ["seohyun.name"], "topic": "name", "replies": [{"text": "민서현이야! 홍대 벽에 그림 그리는 사람.", "emotion": "happy"}, {"text": "서현이라고 불러! 밤에 홍대 오면 나 바로 찾을 수 있어.", "emotion": "happy"}]},
+  {"id": "seohyun.age.1", "reveals": ["seohyun.age"], "topic": "age", "replies": [{"text": "스물다섯! 근데 밤에는 열아홉 같다는 소리 들어.", "emotion": "happy"}, {"text": "나이는 스물다섯이야, 밤낮이 바뀌어서 시간 감각은 좀 없어.", "emotion": "happy"}]},
+  {"id": "seohyun.home.1", "reveals": ["seohyun.home"], "topic": "home", "replies": [{"text": "홍대 놀이터 옆 작업실에서 살아. 소파가 침대야.", "emotion": "happy"}, {"text": "작업실이 집이야. 벽마다 스케치가 붙어 있어서 완전 작품이야.", "emotion": "happy"}]},
+  {"id": "seohyun.job.1", "reveals": ["seohyun.job"], "topic": "job", "replies": [{"text": "그래피티랑 스티커 아트 해. 홍대 놀이터 벽이 내 캔버스야.", "emotion": "happy"}, {"text": "벽에 그림 그려! 해 질 녘에 시작해서 밤까지 그려.", "emotion": "happy"}]},
+  {"id": "seohyun.like.1", "reveals": ["seohyun.like"], "topic": "like", "replies": [{"text": "밤 홍대 거리! 불빛이랑 음악이 섞이면 영감이 막 터져.", "emotion": "happy"}, {"text": "새벽 한강도 좋아해. 아무도 없을 때 강 보면 머리가 맑아져.", "emotion": "happy"}]},
+  {"id": "seohyun.fear.1", "reveals": ["seohyun.fear"], "topic": "fear", "replies": [{"text": "내 그림이 아무한테도 안 닿는 거… 그게 제일 무서워.", "emotion": "happy"}, {"text": "아침 알람 소리도 무서워. 진심이야.", "emotion": "happy"}]},
+  {"id": "seohyun.dream.1", "reveals": ["seohyun.dream"], "topic": "dream", "replies": [{"text": "섬에서 제일 큰 벽에 내 그림 남기는 거! 지나가는 사람 다 멈추게.", "emotion": "happy"}, {"text": "언젠가 전시도 해 보고 싶어. 벽 말고 진짜 전시장에서.", "emotion": "happy"}]},
+  {"id": "seohyun.about_woojoo.1", "reveals": ["seohyun.with.woojoo"], "kind": "reply", "topic": "about_woojoo", "polish": "allow", "replies": [{"text": "우주? 새벽 한강에서 만났는데, 걔 옆에 앉아 있으면 시끄러운 머리가 조용해져.", "emotion": "happy"}, {"text": "우주는 별 이름을 진짜 많이 알아. 나는 그걸 그림으로 그려 줘.", "emotion": "happy"}, {"text": "밤에 노들섬 가면 우주가 꼭 강가에 앉아 있어. 나는 그 옆에서 별 보다가 그림 생각해.", "emotion": "happy"}]},
+  {"id": "seohyun.about_dohyun.1", "reveals": ["seohyun.with.dohyun"], "kind": "reply", "topic": "about_dohyun", "polish": "allow", "replies": [{"text": "도현이? 성수 옷 가게 사장인데 놀 때 죽이 완전 잘 맞아!", "emotion": "happy"}, {"text": "도현이 가게 재킷에 내가 그림 그려 준 적 있어. 완전 작품 됐지.", "emotion": "happy"}, {"text": "오후에 가끔 도현이 가게 놀러 가. 재킷에 그림 그려 주면 걔가 바로 팔아 버려!", "emotion": "happy"}]}
+]

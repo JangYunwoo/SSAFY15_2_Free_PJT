@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
+import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.game.xp.GameXpService;
 
 /**
@@ -45,7 +46,7 @@ public class DuckboatResults {
     private long record(UUID room,int humans,Map<String,Object> row){
         Instant now=Instant.now();var at=now.atOffset(ZoneOffset.UTC);UUID player=(UUID)row.get("player"),op=UUID.randomUUID(),id=UUID.randomUUID();
         long rankCoins=((Number)row.get("coins")).longValue(),coins=0;
-        if(rankCoins>0){db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();coins=rewardCap.clamp(player,rankCoins,now);}
+        if(rankCoins>0){db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();coins=rewardCap.clamp(player,IncomeSource.DUCKBOAT,rankCoins,now);}
         boolean finished=Boolean.TRUE.equals(row.get("finished"));
         BigDecimal time=finished&&row.get("time") instanceof Number n?BigDecimal.valueOf(n.doubleValue()).setScale(3,RoundingMode.HALF_UP):null;
         db.sql("""

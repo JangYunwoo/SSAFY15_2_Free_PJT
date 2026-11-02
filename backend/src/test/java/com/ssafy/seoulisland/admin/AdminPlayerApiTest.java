@@ -202,8 +202,9 @@ class AdminPlayerApiTest {
         Who admin = fx().admin();
         Who target = fx().member();
         Res noKey = api().sendWithHeaders("POST", "/api/v1/admin/players/" + target.playerId() + "/coin-adjustments",
-                Map.of("amount", 10, "reason", "x"), fx().headers(admin));
-        assertThat(noKey.code()).isEqualTo("INVALID_IDEMPOTENCY_KEY");
+                Map.of("amount", 10, "reason", "확인"), fx().headers(admin));
+        assertThat(noKey.code()).isEqualTo("INVALID_REQUEST");
+        assertThat(noKey.details().get("field")).isEqualTo("Idempotency-Key");
         Map<String, String> headers = new HashMap<>(fx().headers(admin));
         headers.put("Idempotency-Key", key());
         Res noReason = api().sendWithHeaders("POST", "/api/v1/admin/players/" + target.playerId() + "/coin-adjustments",
@@ -280,7 +281,7 @@ class AdminPlayerApiTest {
         assertThat(fx().call(admin, "PUT", path, Map.of("title", "칭호", "color", "red", "reason", "x")).code()).isEqualTo("INVALID_TITLE_COLOR");
         assertThat(fx().call(admin, "PUT", path, Map.of("title", "칭호", "color", "#112233", "colorTarget", "ALL", "reason", "x")).code()).isEqualTo("INVALID_COLOR_TARGET");
         assertThat(fx().call(admin, "PUT", path, Map.of("title", "칭호", "color", "#112233", "effect", "FLASH", "reason", "x")).code()).isEqualTo("INVALID_TITLE_EFFECT");
-        assertThat(fx().call(admin, "PUT", path, Map.of("title", "칭호", "color", "#112233", "reason", " ")).code()).isEqualTo("INVALID_REASON");
+        assertThat(fx().call(admin, "PUT", path, Map.of("title", "칭호", "color", "#112233", "reason", " ")).code()).isEqualTo("INVALID_REQUEST");
         assertThat(fx().call(fx().member(), "PUT", path, Map.of("title", "칭호", "color", "#112233", "reason", "x")).status()).isEqualTo(403);
     }
 
@@ -313,6 +314,11 @@ class AdminPlayerApiTest {
         assertThat(on.status()).isEqualTo(200);
         assertThat(on.body().get("changed")).isEqualTo(1);
         assertThat(jdbc.queryForObject(active, Long.class, target.playerId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT vi.model_code FROM player_vehicle_selections s
+                JOIN vehicle_instances vi ON vi.owned_asset_id=s.vehicle_asset_id
+                WHERE s.player_id=?
+                """, String.class, target.playerId())).isEqualTo("racing-f1");
         assertThat(api().send("GET", "/api/v1/admin/players/" + target.playerId(), null, admin.cookie()).body().get("f1")).isEqualTo(true);
         // 이미 있으면 한 대 더 주지 않는다
         assertThat(api().sendWithHeaders("PUT", path, Map.of("f1", true, "reason", "테스트"), fx().headers(admin)).body().get("changed")).isEqualTo(0);

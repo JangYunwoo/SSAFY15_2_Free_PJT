@@ -1,0 +1,49 @@
+[
+  {"id": "seohyun.greet.1", "topic": "greet", "replies": [
+    {"text": "어, 왔어? 반가워!", "emotion": "happy"},
+    {"text": "안녕! 너 오늘 옷 색 조합 완전 작품인데?", "emotion": "happy"},
+    {"text": "왔구나! 마침 심심했는데 잘 왔다.", "emotion": "happy"},
+    {"text": "으음, 안녕. 나 아직 반쯤 자는 중이야.", "emotion": "neutral", "when": {"slot": ["brunch"]}},
+    {"text": "안녕! 손에 스프레이 묻었으니까 하이파이브는 나중에!", "emotion": "happy", "when": {"slot": ["graffiti"]}},
+    {"text": "헐 안녕! 밤 홍대에서 만나니까 텐션 두 배다!", "emotion": "happy", "when": {"slot": ["street", "club"]}},
+    {"text": "어, 이 시간에 안녕? 새벽 친구 생겼다.", "emotion": "happy", "when": {"slot": ["dawn"]}},
+    {"text": "으음, 누구야, 꿈이야? 아, 안녕…", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보지? 나 민서현, 홍대 벽에 그림 그려, 넌 이름이 뭐야?", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "{name}! 또 왔네, 얼굴 보니까 좋다.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}! 보고 싶었어, 오늘 무슨 일 있었는지 다 말해 줘!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 너 오면 영감이 막 터져. 오늘 밤 같이 놀자!", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔어? 지난번에 말한 그 일 어떻게 됐는지 계속 궁금했어.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일 잘 보냈어? 내가 축하 낙서라도 그려 줄걸.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔어? 시험 어땠어, 계속 마음 쓰였어.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "어, 안녕! 면접은 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아? 아프다고 해서 걱정했어.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사 잘 끝났어? 새 집 벽에 그림 그려 주고 싶다.", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식 아직도 내 일처럼 신나! 완전 최고야.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "seohyun.long_time.1", "topic": "long_time", "replies": [
+    {"text": "완전 오랜만이다! 그동안 뭐 하고 지냈는지 다 풀어 봐.", "emotion": "happy"},
+    {"text": "헐 오랜만! 그사이 나 놀이터 벽 하나 새로 칠했어.", "emotion": "surprised"},
+    {"text": "보고 싶었어! 오늘은 밤새 얘기해도 돼.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.bye.1", "topic": "bye", "replies": [
+    {"text": "벌써 가? 아쉽다, 또 와!", "emotion": "sad"},
+    {"text": "잘 가! 밤에 홍대 오면 나 있어.", "emotion": "happy"},
+    {"text": "응, 조심히 가. 다음엔 같이 벽 보러 가자!", "emotion": "happy"},
+    {"text": "잘 가… 나는 다시 소파로 갈래.", "emotion": "neutral", "when": {"slot": ["brunch", "sleep"]}}
+  ]},
+  {"id": "seohyun.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자! 나는 이제부터가 하루 시작이야.", "emotion": "happy"},
+    {"text": "잘 자! 나는 해 뜨면 작업실 소파에서 잘 거야.", "emotion": "happy"},
+    {"text": "벌써 자? 잘 자, 꿈에서 예쁜 색 많이 봐.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "섬에 처음 왔구나, 환영해! 밤에 홍대 놀이터 꼭 와 봐.", "emotion": "happy"},
+    {"text": "새로 왔어? 홍대 골목 전봇대마다 내 스티커 있어, 찾아봐!", "emotion": "happy"},
+    {"text": "어서 와! 해 지면 홍대 거리가 진짜 반짝거려.", "emotion": "happy"}
+  ]},
+  {"id": "seohyun.call_me.1", "kind": "reply", "topic": "call_me", "says": ["서현아", "서현 언니", "서현 누나"], "keys": ["서현아", "서현언니", "서현누나", "서현씨"], "polish": "allow", "replies": [
+    {"text": "응응, 나 불렀어? 무슨 일이야!", "emotion": "happy"},
+    {"text": "어, 왜! 나 여기 있어.", "emotion": "happy"},
+    {"text": "으음, 불렀어? 잠깐만, 눈 좀 뜨고.", "emotion": "neutral", "when": {"slot": ["brunch", "sleep"]}}
+  ]}
+]

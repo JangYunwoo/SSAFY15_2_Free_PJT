@@ -47,10 +47,10 @@ class CasinoChipServiceTest {
         var sell = chips.exchange(me, new CasinoChipService.ExchangeRequest("SELL", 2), "chip-sell-1");
         assertThat(sell.body().path("coinBalance").asLong()).isEqualTo(900);
         assertThat(sell.body().path("chipBalance").asInt()).isEqualTo(1);
-        assertThat(chips.balance(me).get("chipBalance")).isEqualTo(1);
+        assertThat(chips.balance(me).get("chipBalance")).isEqualTo(1L);
         assertThat(db.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type LIKE 'CASINO_CHIP_%'", Long.class, me.playerId()))
                 .isEqualTo(2);
-        assertThat(db.queryForObject("SELECT count(*) FROM item_transactions WHERE player_id=? AND reason_type LIKE 'CASINO_CHIP_%'", Long.class, me.playerId()))
+        assertThat(db.queryForObject("SELECT count(*) FROM casino_lounge_ledger WHERE player_id=? AND reason LIKE 'CASINO_CHIP_%'", Long.class, me.playerId()))
                 .isEqualTo(2);
     }
 

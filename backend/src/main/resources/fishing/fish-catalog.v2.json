@@ -1,0 +1,204 @@
+{
+  "ruleVersion": "fishing-rules:v2",
+  "note": "7번 작업 서버 낚시 규칙 원본 (fish_species · fishing_grade_mix 시드와 같아야 한다 — FishCatalogSeedTest). 기존 6종 code 는 바꾸지 않는다.",
+  "grades": {
+    "C": {
+      "label": "일반",
+      "dexXp": 10,
+      "firstRewardRate": 0.2
+    },
+    "B": {
+      "label": "고급",
+      "dexXp": 25,
+      "firstRewardRate": 0.25
+    },
+    "A": {
+      "label": "희귀",
+      "dexXp": 60,
+      "firstRewardRate": 0.3
+    },
+    "S": {
+      "label": "특급",
+      "dexXp": 150,
+      "firstRewardRate": 0.4
+    },
+    "S+": {
+      "label": "전설",
+      "dexXp": 400,
+      "firstRewardRate": 0.5
+    }
+  },
+  "accessGradeMix": {
+    "SHORE": {
+      "C": 72,
+      "B": 22,
+      "A": 5.5,
+      "S": 0.5,
+      "S+": 0
+    },
+    "COASTAL_BOAT": {
+      "C": 55,
+      "B": 28,
+      "A": 13,
+      "S": 3.6,
+      "S+": 0.4
+    },
+    "OFFSHORE_BOAT": {
+      "C": 45,
+      "B": 30,
+      "A": 16,
+      "S": 7,
+      "S+": 2
+    }
+  },
+  "sizeClasses": [
+    {
+      "code": "SMALL",
+      "label": "소형",
+      "share": 25,
+      "mult": 0.75,
+      "band": [
+        0,
+        0.25
+      ]
+    },
+    {
+      "code": "NORMAL",
+      "label": "보통",
+      "share": 50,
+      "mult": 1,
+      "band": [
+        0.25,
+        0.75
+      ]
+    },
+    {
+      "code": "LARGE",
+      "label": "대형",
+      "share": 20,
+      "mult": 1.5,
+      "band": [
+        0.75,
+        0.95
+      ]
+    },
+    {
+      "code": "HUGE",
+      "label": "특대",
+      "share": 4.5,
+      "mult": 2.2,
+      "band": [
+        0.95,
+        1
+      ]
+    },
+    {
+      "code": "RECORD",
+      "label": "기록급",
+      "share": 0.5,
+      "mult": 4,
+      "band": [
+        1,
+        1.2
+      ]
+    }
+  ],
+  "biteDelaySeconds": {
+    "SHORE": [
+      4,
+      10
+    ],
+    "COASTAL_BOAT": [
+      3.5,
+      9
+    ],
+    "OFFSHORE_BOAT": [
+      3.5,
+      9
+    ]
+  },
+  "baits": {
+    "BASIC": {
+      "label": "기본 미끼"
+    },
+    "SHRIMP": {
+      "label": "새우"
+    },
+    "LUGWORM": {
+      "label": "갯지렁이"
+    },
+    "SQUID": {
+      "label": "오징어 살"
+    },
+    "DOUGH": {
+      "label": "떡밥"
+    }
+  },
+  "baitBoost": 1.5,
+  "times": {
+    "NIGHT": {
+      "fromHour": 19,
+      "toHour": 6,
+      "label": "밤 (한국 시간 19~06시)"
+    }
+  },
+  "seasons": {
+    "SPRING": [
+      3,
+      4,
+      5
+    ],
+    "SUMMER": [
+      6,
+      7,
+      8
+    ],
+    "AUTUMN": [
+      9,
+      10,
+      11
+    ],
+    "WINTER": [
+      12,
+      1,
+      2
+    ]
+  },
+  "species": [
+    {"rank":1,"code":"LONGTOOTH_GROUPER","name":"자바리(제주 다금바리)","sci":"Epinephelus bruneus","grade":"S+","water":"SEA","zones":["JEJU_REEF"],"minAccess":"OFFSHORE_BOAT","cm":[40,100],"weight":10,"difficulty":0.95,"color":"#6b5440","basePrice":250,"traits":"굵은 체형, 갈색 얼룩, 큰 입","shape":"grouper","sources":["NIFS","NIBR"],"modifiers":{"baits":["SQUID"]}},
+    {"rank":2,"code":"RED_SPOTTED_GROUPER","name":"붉바리","sci":"Epinephelus akaara","grade":"S+","water":"SEA","zones":["SOUTH_COAST","JEJU_REEF"],"minAccess":"COASTAL_BOAT","cm":[25,45],"weight":15,"difficulty":0.92,"color":"#c8553d","basePrice":220,"traits":"붉은 주황색 몸과 점무늬","shape":"grouper","sources":["NIFS","NIBR"],"modifiers":{"baits":["SHRIMP"]}},
+    {"rank":3,"code":"BLUEFIN_TUNA","name":"참다랑어","sci":"Thunnus orientalis","grade":"S+","water":"SEA","zones":["OFFSHORE","EAST_COAST"],"minAccess":"OFFSHORE_BOAT","cm":[80,200],"weight":20,"difficulty":0.98,"color":"#2f4f7a","basePrice":190,"traits":"유선형 대형 몸체, 금속성 청색","shape":"tuna","sources":["NIFS","NIBR"],"modifiers":{"baits":["SQUID"]}},
+    {"rank":4,"code":"ROCK_BREAM","name":"돌돔","sci":"Oplegnathus fasciatus","grade":"S+","water":"SEA","zones":["SOUTH_COAST","JEJU_REEF"],"minAccess":"COASTAL_BOAT","cm":[25,55],"weight":25,"difficulty":0.9,"color":"#3d4148","basePrice":165,"traits":"검은 세로줄과 단단한 입","shape":"deep","sources":["NIFS","NIBR"],"modifiers":{"baits":["SHRIMP"]}},
+    {"rank":5,"code":"BROWN_CROAKER","name":"민어","sci":"Miichthys miiuy","grade":"S+","water":"SEA","zones":["WEST_TIDAL","SOUTH_COAST"],"minAccess":"COASTAL_BOAT","cm":[50,100],"weight":30,"difficulty":0.88,"color":"#9aa3a6","basePrice":140,"traits":"은회색 큰 몸체, 긴 등지느러미","shape":"stout","sources":["NIFS","NIBR"],"modifiers":{"seasons":{"SUMMER":2}}},
+    {"rank":6,"code":"SEVENBAND_GROUPER","name":"능성어","sci":"Hyporthodus septemfasciatus","grade":"S","water":"SEA","zones":["SOUTH_COAST","JEJU_REEF"],"minAccess":"COASTAL_BOAT","cm":[30,80],"weight":10,"difficulty":0.86,"color":"#5d5a52","basePrice":120,"traits":"묵직한 체형과 얼룩무늬","shape":"grouper","sources":["NIFS","NIBR"],"modifiers":{"baits":["SQUID"]}},
+    {"rank":7,"code":"BLACKTHROAT_SEAPERCH","name":"금태(눈볼대)","sci":"Doederleinia berycoides","grade":"S","water":"SEA","zones":["EAST_COAST","SOUTH_COAST","OFFSHORE"],"minAccess":"OFFSHORE_BOAT","cm":[15,35],"weight":12,"difficulty":0.8,"color":"#e0473a","basePrice":105,"traits":"선명한 붉은색과 큰 눈","shape":"deep","sources":["NIFS","NIBR"],"modifiers":{"baits":["SQUID"]}},
+    {"rank":8,"code":"TILEFISH","name":"옥돔","sci":"Branchiostegus japonicus","grade":"S","water":"SEA","zones":["JEJU_REEF"],"minAccess":"COASTAL_BOAT","cm":[25,45],"weight":14,"difficulty":0.78,"color":"#e79a96","basePrice":92,"traits":"분홍빛 몸과 노란 줄무늬","shape":"deep","sources":["NIFS","NIBR"],"modifiers":{"baits":["LUGWORM"]}},
+    {"rank":9,"code":"BLACK_SEA_BREAM","name":"감성돔","sci":"Acanthopagrus schlegelii","grade":"S","water":"SEA","zones":["WEST_TIDAL","SOUTH_COAST"],"minAccess":"SHORE","cm":[25,50],"weight":16,"difficulty":0.82,"color":"#8c939a","basePrice":80,"traits":"은회색 몸과 등지느러미","shape":"deep","sources":["NIFS","NIBR"],"modifiers":{"seasons":{"SPRING":1.3,"AUTUMN":1.3},"baits":["SHRIMP"]}},
+    {"rank":10,"code":"SEA_BREAM","name":"참돔","sci":"Pagrus major","grade":"S","water":"SEA","zones":["SOUTH_COAST","JEJU_REEF"],"minAccess":"SHORE","cm":[30,60],"weight":16,"difficulty":0.78,"color":"#d67768","basePrice":70,"existing":true,"traits":"붉은 몸과 푸른 반점","shape":"deep","sources":["NIFS","NIBR"],"modifiers":{"baits":["SHRIMP"]}},
+    {"rank":11,"code":"YELLOWTAIL","name":"대방어","sci":"Seriola quinqueradiata","grade":"S","water":"SEA","zones":["EAST_COAST","OFFSHORE"],"minAccess":"OFFSHORE_BOAT","cm":[60,100],"weight":14,"difficulty":0.88,"color":"#6f8fa8","basePrice":60,"traits":"노란 옆줄과 강한 유선형 몸체","shape":"tuna","sources":["NIFS","NIBR"],"modifiers":{"seasons":{"WINTER":2.5,"SUMMER":0.4},"baits":["SQUID"]}},
+    {"rank":12,"code":"PUFFER","name":"복어(자주복)","sci":"Takifugu rubripes","grade":"S","water":"SEA","zones":["WEST_TIDAL","SOUTH_COAST"],"minAccess":"COASTAL_BOAT","cm":[25,60],"weight":18,"difficulty":0.7,"color":"#c9b98a","basePrice":52,"toxic":true,"traits":"둥근 몸과 팽창 연출 (독성 어종: 설명만, 조리 안내 없음)","shape":"round","sources":["NIFS","NIBR","MFDS"],"modifiers":{}},
+    {"rank":13,"code":"HAIRTAIL","name":"갈치","sci":"Trichiurus japonicus","grade":"A","water":"SEA","zones":["SOUTH_COAST","JEJU_REEF","OFFSHORE"],"minAccess":"COASTAL_BOAT","cm":[60,120],"weight":10,"difficulty":0.72,"color":"#d7dde2","basePrice":46,"traits":"길고 얇은 은색 몸체","shape":"ribbon","sources":["NIFS","NIBR"],"modifiers":{"night":2,"seasons":{"AUTUMN":1.5},"baits":["SQUID"]}},
+    {"rank":14,"code":"SEA_BASS","name":"농어","sci":"Lateolabrax japonicus","grade":"A","water":"SEA","zones":["WEST_TIDAL","SOUTH_COAST","HAN_RIVER"],"minAccess":"SHORE","cm":[35,80],"weight":11,"difficulty":0.7,"color":"#a7b0b6","basePrice":42,"traits":"긴 은회색 몸과 큰 입","shape":"stout","sources":["NIFS","NIBR"],"modifiers":{}},
+    {"rank":15,"code":"OLIVE_FLOUNDER","name":"넙치(광어)","sci":"Paralichthys olivaceus","grade":"A","water":"SEA","zones":["WEST_TIDAL","SOUTH_COAST","EAST_COAST","JEJU_REEF"],"minAccess":"SHORE","cm":[30,70],"weight":12,"difficulty":0.62,"color":"#7a6a55","basePrice":38,"traits":"납작한 몸과 한쪽으로 모인 눈","shape":"flat","sources":["NIFS","NIBR"],"modifiers":{"baits":["LUGWORM"]}},
+    {"rank":16,"code":"ROCKFISH","name":"조피볼락(우럭)","sci":"Sebastes schlegelii","grade":"A","water":"SEA","zones":["WEST_TIDAL","SOUTH_COAST","EAST_COAST"],"minAccess":"SHORE","cm":[20,40],"weight":13,"difficulty":0.64,"color":"#746d62","basePrice":34,"existing":true,"traits":"가시 등지느러미와 얼룩무늬","shape":"stout","sources":["NIFS","NIBR"],"modifiers":{"baits":["SHRIMP"]}},
+    {"rank":17,"code":"LARGESCALE_BLACKFISH","name":"벵에돔","sci":"Girella punctata","grade":"A","water":"SEA","zones":["SOUTH_COAST","JEJU_REEF"],"minAccess":"SHORE","cm":[20,45],"weight":12,"difficulty":0.66,"color":"#4e5d66","basePrice":31,"traits":"둥근 청회색 몸체","shape":"deep","sources":["NIFS","NIBR"],"modifiers":{"baits":["SHRIMP"]}},
+    {"rank":18,"code":"FINESPOTTED_FLOUNDER","name":"도다리","sci":"Pleuronichthys cornutus","grade":"A","water":"SEA","zones":["WEST_TIDAL","SOUTH_COAST"],"minAccess":"SHORE","cm":[15,30],"weight":14,"difficulty":0.5,"color":"#8a7a62","basePrice":28,"traits":"광어와 반대 방향 눈","shape":"flat","sources":["NIFS","NIBR"],"modifiers":{"seasons":{"SPRING":2},"baits":["LUGWORM"]}},
+    {"rank":19,"code":"YELLOW_CROAKER","name":"참조기","sci":"Larimichthys polyactis","grade":"A","water":"SEA","zones":["WEST_TIDAL"],"minAccess":"COASTAL_BOAT","cm":[15,30],"weight":14,"difficulty":0.5,"color":"#d9b85c","basePrice":25,"traits":"금빛 몸과 부드러운 곡선","shape":"stout","sources":["NIFS","NIBR"],"modifiers":{"seasons":{"SPRING":1.5},"baits":["LUGWORM"]}},
+    {"rank":20,"code":"MANDARIN_FISH","name":"쏘가리","sci":"Siniperca scherzeri","grade":"A","water":"FRESH","zones":["HAN_RIVER"],"minAccess":"SHORE","cm":[20,45],"weight":14,"difficulty":0.68,"color":"#b08a3e","basePrice":23,"traits":"노란 갈색 호피무늬","shape":"stout","sources":["NIBR","NNIBR"],"modifiers":{}},
+    {"rank":21,"code":"SPANISH_MACKEREL","name":"삼치","sci":"Scomberomorus niphonius","grade":"B","water":"SEA","zones":["WEST_TIDAL","SOUTH_COAST","EAST_COAST"],"minAccess":"COASTAL_BOAT","cm":[40,90],"weight":12,"difficulty":0.6,"color":"#5f7f95","basePrice":21,"traits":"길고 날렵한 청회색 몸","shape":"stream","sources":["NIFS","NIBR"],"modifiers":{"seasons":{"AUTUMN":1.5,"WINTER":1.3},"baits":["SQUID"]}},
+    {"rank":22,"code":"CONGER_EEL","name":"붕장어","sci":"Conger myriaster","grade":"B","water":"SEA","zones":["WEST_TIDAL","SOUTH_COAST"],"minAccess":"SHORE","cm":[40,90],"weight":13,"difficulty":0.55,"color":"#6b5d4a","basePrice":19,"traits":"긴 원통형 몸체","shape":"eel","sources":["NIFS","NIBR"],"modifiers":{"night":2,"baits":["LUGWORM"]}},
+    {"rank":23,"code":"FLATFISH","name":"가자미(참가자미)","sci":"Pseudopleuronectes herzensteini","grade":"B","water":"SEA","zones":["EAST_COAST","WEST_TIDAL"],"minAccess":"SHORE","cm":[15,35],"weight":14,"difficulty":0.4,"color":"#8b7355","basePrice":17,"traits":"갈색 납작한 몸체","shape":"flat","sources":["NIFS","NIBR"],"modifiers":{"baits":["LUGWORM"]}},
+    {"rank":24,"code":"GIZZARD_SHAD","name":"전어","sci":"Konosirus punctatus","grade":"B","water":"SEA","zones":["WEST_TIDAL","SOUTH_COAST"],"minAccess":"SHORE","cm":[15,28],"weight":15,"difficulty":0.35,"color":"#a9b4bd","basePrice":15,"traits":"은색 몸과 등쪽 점","shape":"stream","sources":["NIFS","NIBR"],"modifiers":{"seasons":{"AUTUMN":2.5}}},
+    {"rank":25,"code":"MULLET","name":"숭어","sci":"Mugil cephalus","grade":"B","water":"SEA","zones":["WEST_TIDAL","SOUTH_COAST","HAN_RIVER"],"minAccess":"SHORE","cm":[30,70],"weight":15,"difficulty":0.5,"color":"#8f9aa3","basePrice":13,"traits":"굵은 은색 몸과 큰 비늘","shape":"stout","sources":["NIFS","NIBR"],"modifiers":{"baits":["DOUGH"]}},
+    {"rank":26,"code":"MASU_SALMON","name":"송어","sci":"Oncorhynchus masou masou","grade":"B","water":"FRESH","zones":["HAN_RIVER"],"minAccess":"SHORE","cm":[25,50],"weight":15,"difficulty":0.55,"color":"#9b8a7a","basePrice":12,"traits":"붉은 옆줄과 반점","shape":"stream","sources":["NIBR","NNIBR"],"modifiers":{"seasons":{"SPRING":1.5}}},
+    {"rank":27,"code":"MACKEREL","name":"고등어","sci":"Scomber japonicus","grade":"B","water":"SEA","zones":["WEST_TIDAL","SOUTH_COAST","EAST_COAST","JEJU_REEF","OFFSHORE"],"minAccess":"SHORE","cm":[25,45],"weight":16,"difficulty":0.48,"color":"#4a7aa8","basePrice":11,"existing":true,"traits":"푸른 등 물결무늬","shape":"stream","sources":["NIFS","NIBR"],"modifiers":{}},
+    {"rank":28,"code":"JACK_MACKEREL","name":"전갱이","sci":"Trachurus japonicus","grade":"C","water":"SEA","zones":["WEST_TIDAL","SOUTH_COAST","EAST_COAST","JEJU_REEF"],"minAccess":"SHORE","cm":[18,30],"weight":12,"difficulty":0.32,"color":"#9baab0","basePrice":9,"existing":true,"traits":"은색 몸과 노란 옆줄","shape":"stream","sources":["NIFS","NIBR"],"modifiers":{}},
+    {"rank":29,"code":"PACIFIC_SAURY","name":"꽁치","sci":"Cololabis saira","grade":"C","water":"SEA","zones":["EAST_COAST","OFFSHORE"],"minAccess":"COASTAL_BOAT","cm":[25,35],"weight":12,"difficulty":0.3,"color":"#5878a0","basePrice":8,"traits":"가늘고 긴 청색 몸체","shape":"slender","sources":["NIFS","NIBR"],"modifiers":{"seasons":{"AUTUMN":2}}},
+    {"rank":30,"code":"CATFISH","name":"메기","sci":"Silurus asotus","grade":"C","water":"FRESH","zones":["HAN_RIVER"],"minAccess":"SHORE","cm":[30,70],"weight":13,"difficulty":0.4,"color":"#5a5348","basePrice":7,"traits":"수염과 넓은 머리","shape":"catfish","sources":["NIBR","NNIBR"],"modifiers":{"night":1.5,"baits":["DOUGH"]}},
+    {"rank":31,"code":"CARP","name":"잉어","sci":"Cyprinus carpio","grade":"C","water":"FRESH","zones":["HAN_RIVER"],"minAccess":"SHORE","cm":[30,70],"weight":13,"difficulty":0.45,"color":"#a88a4a","basePrice":6,"traits":"큰 비늘과 수염","shape":"carp","sources":["NIBR","NNIBR"],"modifiers":{"baits":["DOUGH"]}},
+    {"rank":32,"code":"CRUCIAN_CARP","name":"붕어","sci":"Carassius auratus","grade":"C","water":"FRESH","zones":["HAN_RIVER"],"minAccess":"SHORE","cm":[10,30],"weight":15,"difficulty":0.25,"color":"#9a8a5a","basePrice":5,"traits":"둥근 체형과 큰 비늘","shape":"carp","sources":["NIBR","NNIBR"],"modifiers":{"baits":["DOUGH"]}},
+    {"rank":33,"code":"GOBY","name":"망둑어(문절망둑)","sci":"Acanthogobius flavimanus","grade":"C","water":"SEA","zones":["WEST_TIDAL","HAN_RIVER"],"minAccess":"SHORE","cm":[10,25],"weight":15,"difficulty":0.2,"color":"#a39a7c","basePrice":4,"traits":"큰 머리와 바닥 지느러미","shape":"goby","sources":["NIFS","NIBR"],"modifiers":{"baits":["LUGWORM"]}},
+    {"rank":34,"code":"ANCHOVY","name":"멸치","sci":"Engraulis japonicus","grade":"C","water":"SEA","zones":["SOUTH_COAST","EAST_COAST","OFFSHORE"],"minAccess":"SHORE","cm":[8,15],"weight":16,"difficulty":0.18,"color":"#b6c9d6","basePrice":3,"existing":true,"traits":"작고 반짝이는 은색 몸체","shape":"slender","sources":["NIFS","NIBR"],"modifiers":{}},
+    {"rank":35,"code":"MINNOW","name":"송사리","sci":"Oryzias sinensis","grade":"C","water":"FRESH","zones":["HAN_RIVER"],"minAccess":"SHORE","cm":[3,5],"weight":16,"difficulty":0.12,"color":"#a9c9d7","basePrice":2,"existing":true,"traits":"작고 투명한 몸","shape":"slender","sources":["NIBR","NNIBR"],"modifiers":{"baits":["DOUGH"]}}
+  ]
+}

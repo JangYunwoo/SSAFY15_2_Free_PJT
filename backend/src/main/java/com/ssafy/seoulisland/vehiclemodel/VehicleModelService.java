@@ -15,8 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.customization.ChassisFit;
 import com.ssafy.seoulisland.customization.CustomizationChassisGuard;
+import com.ssafy.seoulisland.economy.CoinLedger;
+import com.ssafy.seoulisland.economy.CoinLegType;
+import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
+import com.ssafy.seoulisland.vehicle.VehicleWear;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -40,14 +44,18 @@ public class VehicleModelService {
     private final ApplicationEventPublisher events;
     private final CustomizationChassisGuard chassis;
     private final VehicleGradeLimits limits;
+    private final CoinLedger ledger;
+    private final VehicleWear wear;
 
     /** 차에 성능 모델(차종 · 등급)이 적용됨 — 커밋 뒤 섬이 다른 주민에게 차종 외형을 다시 알린다 */
     public record ModelApplied(UUID vehicleAssetId) {
     }
 
     public VehicleModelService(JdbcClient db, BusinessOperations operations, JsonMapper json, ApplicationEventPublisher events,
-            CustomizationChassisGuard chassis, VehicleGradeLimits limits) {
+            CustomizationChassisGuard chassis, VehicleGradeLimits limits, CoinLedger ledger, VehicleWear wear) {
         this.db = db;
+        this.ledger = ledger;
+        this.wear = wear;
         this.limits = limits;
         this.chassis = chassis;
         this.operations = operations;
@@ -158,22 +166,23 @@ public class VehicleModelService {
             if (m.starter()) throw new ApiProblem(409, "VEHICLE_MODEL_STARTER", "기본 모델은 처음부터 가지고 있어요.");
             if (owns(player, m.code())) throw new ApiProblem(409, "VEHICLE_MODEL_OWNED", "이미 가진 모델이에요.");
             long price = m.price();
+            // 2대째부터 등록세 (13번 5장 · 정할 것 #7, 플래그 VEHICLE_REGISTRATION_TAX_ENABLED 기본 꺼짐). 가격과 세금 모두 서버 값
+            long tax = wear.registrationTaxFor(player, price);
             long balance = db.sql("SELECT coin_balance FROM players WHERE id = ?").param(player).query(Long.class).single();
-            if (balance < price)
-                throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
-            long after = balance - price;
-            db.sql("UPDATE players SET coin_balance = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")
-                    .params(after, player).update();
-            db.sql("""
-                INSERT INTO coin_transactions(id, player_id, amount, balance_after, reason_type, reason_id, business_operation_id)
-                VALUES (?, ?, ?, ?, 'VEHICLE_MODEL_PURCHASE', ?, ?)
-                """).params(UUID.randomUUID(), player, -price, after, operation, operation).update();
+            if (balance < price + tax)
+                throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.", Map.of("price", price + tax, "coinBalance", balance));
+            long after = price > 0
+                    ? ledger.debit(player, price, CoinReasonType.VEHICLE_MODEL_PURCHASE, operation, operation, CoinLegType.PRIMARY)
+                    : balance;
+            if (tax > 0)
+                after = ledger.debit(player, tax, CoinReasonType.VEHICLE_REGISTRATION, operation, operation, CoinLegType.PLATFORM_FEE);
             db.sql("INSERT INTO player_vehicle_models(player_id, model_code, price_paid, business_operation_id) VALUES (?, ?, ?, ?)")
                     .params(player, m.code(), price, operation).update();
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("operationId", operation);
             body.put("modelCode", m.code());
             body.put("pricePaid", price);
+            body.put("registrationTax", tax);
             body.put("coinBalance", after);
             body.put("model", view(m, true));
             return body;

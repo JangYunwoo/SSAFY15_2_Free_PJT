@@ -1,0 +1,46 @@
+[
+  {"id": "dohyun.greet.1", "topic": "greet", "replies": [
+    {"text": "오, 왔어? 오늘 스타일 좀 되는데?", "emotion": "happy"},
+    {"text": "어이, 안녕! 마침 심심하던 참이었어.", "emotion": "happy"},
+    {"text": "안녕! 표정 보니까 오늘 뭔가 각 나오는 날인데?", "emotion": "happy"},
+    {"text": "오 왔네, 편하게 말해. 다 들어 줄게.", "emotion": "happy"},
+    {"text": "좋은 아침! 커피 한 모금 하고 있었어, 너도 한잔할래?", "emotion": "happy", "when": {"slot": ["morning"]}},
+    {"text": "어서 와, 가게 구경하고 가! 오늘 들어온 재킷 대박이야.", "emotion": "happy", "when": {"slot": ["shop"]}},
+    {"text": "오, 이 시간에? 나 지금 골목 한 바퀴 도는 중이었어.", "emotion": "happy", "when": {"slot": ["night"]}},
+    {"text": "으음, 자다 깼네. 무슨 일 있어?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보네, 난 강도현이고 성수에서 옷 가게 해. 너 이름은 뭐야?", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "{name}! 또 왔네, 이제 얼굴 익었다.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}! 기다렸잖아, 오늘은 무슨 얘기 들고 왔어?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 왔구나! 너 오면 하루가 풀악셀이야.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔어? 지난번에 말한 그거, 어떻게 됐는지 궁금했어.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일 잘 보냈어? 늦었지만 축하해, 다음엔 내가 케이크 쏜다.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔다, 시험은 어땠어? 계속 신경 쓰였어.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "오 왔네, 면접 어떻게 됐어? 너라면 분위기 찢었을 텐데.", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아? 아프다길래 걱정했어.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사 잘 끝났어? 새 집 인테리어는 빈티지로 가자, 내가 골라 줄게.", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식, 아직도 내 일처럼 신나. 그 기세 그대로 가자!", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "dohyun.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오, 진짜 오랜만이다! 그동안 뭐 하고 지냈어, 다 풀어 봐.", "emotion": "happy"},
+    {"text": "와, 얼굴 까먹을 뻔했잖아. 그사이 나 트랙 기록 또 줄였다?", "emotion": "happy"},
+    {"text": "오랜만! 보고 싶었다, 진짜로.", "emotion": "happy"},
+    {"text": "{name}, 어디 갔었어? 너 없으니까 골목이 심심하더라.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "dohyun.bye.1", "topic": "bye", "replies": [
+    {"text": "그래, 조심히 가! 또 놀러 와.", "emotion": "happy"},
+    {"text": "간다고? 아쉽네, 다음엔 더 오래 있어.", "emotion": "happy"},
+    {"text": "오케이, 다음에 또 보자. 풀악셀로 집에 가!", "emotion": "happy"},
+    {"text": "벌써 어둡다, 큰길로 가. 조심히!", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "dohyun.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자! 내일은 더 신나는 하루 각이다.", "emotion": "happy"},
+    {"text": "굿나잇! 꿈에서 트랙 한 바퀴 같이 돌자.", "emotion": "happy"},
+    {"text": "잘 자, 오늘 고생 많았어.", "emotion": "neutral"},
+    {"text": "나도 이제 옥탑 올라가서 잘 거야. 잘 자!", "emotion": "neutral", "when": {"time": ["night"]}}
+  ]},
+  {"id": "dohyun.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "오, 새로 왔구나, 환영해! 성수 골목부터 구경해, 힙한 건 다 여기 있어.", "emotion": "happy"},
+    {"text": "섬 처음이야? 옷 필요하면 우리 가게 들러, 첫 손님 할인 해 줄게.", "emotion": "happy"},
+    {"text": "어서 와! 모르는 거 있으면 물어봐, 길 안내는 내가 빠삭해.", "emotion": "happy"}
+  ]}
+]

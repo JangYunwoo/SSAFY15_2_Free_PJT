@@ -27,17 +27,20 @@ import { ModelCache, RemoteCar } from './remoteCars.js';
 import { pushPose, samplePose, markFar, pushFastCar, sampleFastCar } from './remoteMotion.js';
 import { nameTagTitle } from './titleSync.js';
 import { bindReport } from './reportTarget.js';
-import { passengerSeat } from './rideAlong.js';
+import { passengerSeat, seatOf } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
+import { applyLie, lieTransform } from './lieSeat.js';
 import { MULTICAMPUS_CHAIR, STUDY_KNEE } from './multicampusLayout.js';
 import { HOME_SEAT_H } from './furnitureMount.js';
 import { friendNicknameSet, isMapFriend } from './friendMap.js';
 import { CAR_SCALE } from './car.js';
+import { BETTING_STATIONS } from './casinoRouletteInstallation.js';
+import { SEEN_ON_ISLAND } from './islandPresence.js';
+import { EMOTES, emoteSecs, emoteNow } from './emotes.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
-const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
-export const EMOTES = { wave: '👋', heart: '❤️', laugh: '😆', wow: '❗' };
-const SEEN_ON_ISLAND = new Set(['world', 'tour', 'boat']);
+const BUBBLE_SECS = 6, NPC_BUBBLE_SECS = 8; // 감정 표현 말풍선 시간은 emotes.js secs
+export { EMOTES } from './emotes.js'; // 감정 표현 목록 (ChatBox 버튼 · 서버 Island.EMOTES 와 같은 id)
 const BENCH_SEAT_R = 0.3; // 받은 자리(0.02칸 단위)에서 이만큼 안의 벤치 자리에 앉은 것으로 봄
 
 const v3 = new THREE.Vector3();
@@ -67,7 +70,7 @@ export class Others {
   }
   add(p) {
     if (this.list.has(p.id)) this.remove(p.id);
-    const r = { id: p.id, name: p.name, member: p.m || null, vk: p.vk || null, look: p.look, buf: [], anim: 'idle', place: 'world', waveUntil: 0, boat: null, away: !!p.aw };
+    const r = { id: p.id, name: p.name, member: p.m || null, vk: p.vk || null, look: p.look, buf: [], anim: 'idle', place: 'world', emote: null, boat: null, away: !!p.aw };
     r.av = this.makeAvatar(p.look);
     r.tag = this.makeTag(p.name);
     if (r.member) { // 🚨 회원의 말풍선: 오른쪽 클릭 · 길게 누르기 → 신고
@@ -130,9 +133,9 @@ export class Others {
   appearance(m) { return this.list.get(m?.residentId)?.car.setAppearance(m.vehicleAssetId, m.app) ?? false; }
   chat(id, text) { this.bubble(id, text, BUBBLE_SECS, false); }
   emote(id, e) {
-    this.bubble(id, EMOTES[e] || '❗', EMOTE_SECS, true);
+    this.bubble(id, EMOTES[e] || '❗', emoteSecs(e), true);
     const r = this.list.get(id);
-    if (r && e === 'wave') r.waveUntil = performance.now() + EMOTE_SECS * 1000;
+    if (r && EMOTES[e]) r.emote = { id: e, at: performance.now() }; // 몸 동작 (character.js emotePose · 서 있을 때만)
   }
   fishing(id, phase) {
     const r = this.list.get(id);
@@ -159,10 +162,13 @@ export class Others {
     el.className = `ntag${mine ? ' mine' : ''}`;
     const bubble = document.createElement('div'); bubble.className = 'nbubble';
     const label = document.createElement('div'); label.className = 'nname'; label.textContent = name;
-    el.append(bubble, label);
+    // 자리 비움: 머리 위로 z 가 하나씩 둥실 떠오름 (CSS .nzzz)
+    const zzz = document.createElement('div'); zzz.className = 'nzzz'; zzz.hidden = true; zzz.ariaHidden = 'true';
+    for (const z of ['z', 'z', 'Z']) { const i = document.createElement('i'); i.textContent = z; zzz.append(i); }
+    el.append(zzz, bubble, label);
     if (mine) label.hidden = true;
     this.layer?.appendChild(el);
-    return { el, bubble, label, until: 0 };
+    return { el, bubble, label, zzz, until: 0 };
   }
   // LLM NPC 대사를 그 NPC 머리 위 말풍선으로 (다른 주민이 말을 걸었을 때 근처에서 보임). pos() → 지금 NPC 자리
   npcSay(code, text, pos) {
@@ -237,7 +243,7 @@ export class Others {
       const ownDriverCar = r.on === this.me.id ? localCar : null;
       const driverCar = ownDriverCar || driver?.frameCar;
       if (driverCar) {
-        const [px, pz] = passengerSeat(driverCar);
+        const [px, pz] = passengerSeat(driverCar, r.st || 1, driver?.car?.drawn ? 1 : 3); // 서버가 정한 좌석 (그린 탈것은 1자리)
         root.position.set(px, ownDriverCar?.y ?? driver?.framePose?.y ?? driver.av.root.position.y, pz);
       }
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
@@ -250,19 +256,34 @@ export class Others {
         root.scale.setScalar(k);
       } else if (r.anim !== 'sit') hipOf(r.av, true); // 서 있을 때 엉덩이 높이를 재 둠
       if (root.visible) {
-        const moving = r.anim === 'walk' || r.anim === 'run';
+        // 자리 비움: 탭이 숨기 직전 동작이 걷기 · 점프여도 제자리 걷기 대신 그 자리에 앉아 졺
+        const moving = !r.away && (r.anim === 'walk' || r.anim === 'run');
         const study = r.anim === 'study';
-        r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: now < r.waveUntil && !moving, fidget: !study });
-        const sw = r.av.seatPose(dt, r.anim === 'bench' || r.anim === 'sit' || study, study ? STUDY_KNEE : undefined); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
+        // 감정 표현 몸 동작: 서 있을 때만 (걷기 · 점프 · 앉기 · 낚시 · 배 · 자리 비움이면 말풍선만)
+        const standing = !moving && !r.away && (r.anim === 'idle' || !r.anim) && r.place !== 'boat';
+        const em = standing ? emoteNow(r.emote, now) : null;
+        if (!em) r.emote = null;
+        r.av.animate(dt, t, { moving, run: moving && r.anim === 'run', air: !r.away && r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: em?.id === 'wave', fidget: !study && !r.away && !em });
+        const casinoSeat = r.anim === 'bench' && room === 'shop:casino'
+          && BETTING_STATIONS.find((seat) => Math.hypot(seat.x - s.x, seat.z + 1.45 - s.z) < .5);
+        const seat = r.anim === 'bench' && !room && this.benchSeatAt(s.x, s.z), lying = !!seat?.lie; // 선베드: 서버엔 bench 로 오고 자리로 눕기를 앎
+        const sw = r.av.seatPose(dt, (r.anim === 'bench' && !lying) || r.anim === 'sit' || study, study ? STUDY_KNEE : casinoSeat ? 1.4 : undefined); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
+        if (casinoSeat) { r.av.casinoSeatDrop ??= r.av.seatDrop(); root.position.y = (.89 - r.av.casinoSeatDrop) * sw; }
         // 학습 의자: 받은 y 는 0.25칸 단위라 주인 화면과 같은 계산으로 좌석 위에 · 손은 책상 위
         if (study) { r.av.studyDrop ??= r.av.seatDrop(); root.position.y = (MULTICAMPUS_CHAIR.seatTop - r.av.studyDrop) * sw; r.av.deskPose(t, sw, true); }
         // 벤치: 받은 y 는 0.25칸 단위로 뭉개져 와서(서버 state) 판보다 낮게 · 높게 앉음 → 그 자리 판 높이로 주인 화면과 같은 계산 (engine 벤치 앉기)
-        const seat = r.anim === 'bench' && !room && this.benchSeatAt(s.x, s.z);
-        if (seat) root.position.y = this.world.groundY(seat.x, seat.z) + (seat.seatH + 0.03 - hipOf(r.av) * root.scale.x) * sw;
+        if (lying) applyLie(root, lieTransform({ ...seat, groundY: this.world.groundY(seat.x, seat.z) }, sizeOf(r.av).top, root.scale.x));
+        else applyLie(root, null);
+        if (seat && !lying) root.position.y = this.world.groundY(seat.x, seat.z) + (seat.seatH + 0.03 - hipOf(r.av) * root.scale.x) * sw;
         // 내 집 소파 · 의자 · 벤치 (방 안): 받은 y 는 0.25칸 단위라 주인 화면과 같은 계산으로 좌석 위에
         //  seatHAt: 그 자리에서 가장 가까운 내 집 좌석 높이 (해바라기 방석처럼 낮은 좌석) · 모르면 소파 · 의자 높이
         else if (r.anim === 'bench' && room) { r.av.homeDrop ??= r.av.seatDrop(); root.position.y = ((seatHAt?.(s.x, s.z) ?? HOME_SEAT_H) - r.av.homeDrop) * sw; }
+        // 자리 비움 졸기: 서 있었으면 털썩 주저앉고, 이미 앉아 있으면(벤치 · 소파 · 의자 · 차 · 배 · 낚시) 고개와 눈만
+        const seated = r.anim === 'bench' || r.anim === 'sit' || study || r.anim === 'fish' || r.place === 'boat';
+        root.position.y -= r.av.dozePose(dt, t, r.away, seated ? 'seat' : 'ground') * root.scale.x;
+        root.position.y += r.av.emotePose(dt, t, em) * root.scale.x;
       }
+      r.tag.zzz.hidden = !r.away;
       this.fishFor(r, root.visible && r.anim === 'fish', s, t, now);
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !room, shownCar, me);
@@ -270,7 +291,7 @@ export class Others {
       const heart = isMapFriend(r.member, this.bestFriends) ? '💗 ' : '';
       // 이름: 회원은 서버가 준 전체 닉네임(m) — 공개 이름(name)은 8자로 잘려 와서 내 화면의 내 이름표와 달라 보였다
       const fullName = r.member || r.name;
-      const shownName = (r.away ? '💤 ' : '') + heart + (riders.has(r.id) ? `🚗 ${fullName} · ${riders.get(r.id)}` : fullName);
+      const shownName = heart + (riders.has(r.id) ? `🚗 ${fullName} · ${riders.get(r.id)}` : fullName);
       this.renderNameTag(r.tag.label, title, shownName, !!racingTitle?.custom);
       this.styleTitle(r.tag.label, racingTitle);
       // 동승자 이름은 운전자 이름표·동승 HUD에서만 보여 주고 별도 이름표는 숨긴다.
@@ -281,6 +302,7 @@ export class Others {
       this.renderNameTag(this.me.tag.label, ownTitle, this.me.name, !!ownStyle?.custom);
       this.me.tag.label.hidden = !(ownTitle || ownStyle?.custom);
       this.styleTitle(this.me.tag.label, ownStyle);
+      this.me.tag.zzz.hidden = !this.me.away; // 개발 서버 F8 졸기 미리 보기 (engine)
       this.placeTag(this.me.tag, me, camera, show && meVisible, now, me, !!room);
     }
     for (const n of this.npcTags.values()) this.placeTag(n.tag, n.pos(), camera, show && !room, now, me);
@@ -320,7 +342,7 @@ export class Others {
     let best = null, bd = BENCH_SEAT_R;
     for (const b of this.benches) {
       if (Math.abs(b.x - x) > 2 || Math.abs(b.z - z) > 2) continue;
-      for (const [sx, sz] of b.seats) { const d = Math.hypot(sx - x, sz - z); if (d < bd) { bd = d; best = { x: sx, z: sz, seatH: b.seatH }; } }
+      for (const [sx, sz] of b.seats) { const d = Math.hypot(sx - x, sz - z); if (d < bd) { bd = d; best = { x: sx, z: sz, seatH: b.seatH, lie: !!b.lie, yaw: b.ry }; } }
     }
     return best;
   }
@@ -381,6 +403,11 @@ export class Others {
     r.fastNow = { at: now, c };
     return c;
   }
+  // ride 알림 { driver, riders, seats } → 탄 주민마다 좌석 번호 (바이너리 state 에는 좌석 칸이 없어 이것으로)
+  seats(m) {
+    if (!Array.isArray(m?.riders)) return;
+    for (const id of m.riders) { const r = this.list.get(id); if (r) r.st = seatOf(m, id); }
+  }
   rideCandidates() {
     return [...this.list.values()].map((r) => ({ id: r.id, name: r.name, member: r.member, place: r.place, car: r.carNow, riding: !!r.on }));
   }
@@ -388,18 +415,6 @@ export class Others {
   // 친구 목록은 소셜 API가 정본이다. 공개 표시 이름(name)은 잘릴 수 있어 전체 회원 닉네임(member)으로 구분한다.
   setFriends(names = []) { this.friends = friendNicknameSet(names); }
   setBestFriends(names = []) { this.bestFriends = friendNicknameSet(names); }
-
-  // 🌸 꽃 주기: 섬에서 보이는(걷는) 친구 중 maxD 안의 가장 가까운 사람 → { id, member, name, x, z }
-  friendNear(pos, maxD = 2.2) {
-    let best = null, bd = maxD;
-    for (const r of this.list.values()) {
-      const root = r.av?.root;
-      if (!root?.visible || r.on || r.carNow || r.place !== 'world' || !isMapFriend(r.member, this.friends)) continue;
-      const d = Math.hypot(root.position.x - pos.x, root.position.z - pos.z);
-      if (d < bd) { bd = d; best = r; }
-    }
-    return best && { id: best.id, member: best.member, name: best.name, x: best.av.root.position.x, z: best.av.root.position.z };
-  }
 
   // 장소 라벨의 "근처 주민 수" — 섬에 보이는 주민만
   countNear(x, z, hw, hd) {

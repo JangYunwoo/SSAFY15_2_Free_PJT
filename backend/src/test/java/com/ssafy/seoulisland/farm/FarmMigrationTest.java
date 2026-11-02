@@ -157,12 +157,12 @@ class FarmMigrationTest {
             .as("빈 칸은 타이머 없음").isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO farm_plots (property_asset_id, slot_index, crop_code) VALUES (?, 4, 'LETTUCE')", asset))
             .as("심은 칸은 심은 시각이 있음").isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO farm_plots (property_asset_id, slot_index) VALUES (?, 12)", asset))
-            .as("칸 번호 0 ~ 11").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO farm_plots (property_asset_id, slot_index) VALUES (?, 16)", asset))
+            .as("칸 번호 0 ~ 15").isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO farm_plots (property_asset_id, slot_index) VALUES (?, 0)", asset))
             .as("같은 칸 두 번").isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> jdbc.update("UPDATE farm_instances SET plot_count = 13 WHERE owned_asset_id = ?", asset))
-            .as("최대 12칸").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE farm_instances SET plot_count = 17 WHERE owned_asset_id = ?", asset))
+            .as("최대 16칸").isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO farm_plots (property_asset_id, slot_index) VALUES (?, 0)", UUID.randomUUID()))
             .as("텃밭 없이 칸 없음").isInstanceOf(DataIntegrityViolationException.class);
     }

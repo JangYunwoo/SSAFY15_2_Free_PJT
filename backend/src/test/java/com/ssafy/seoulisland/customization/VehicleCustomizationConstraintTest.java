@@ -138,31 +138,45 @@ class VehicleCustomizationConstraintTest {
     }
 
     @Test
-    @DisplayName("분석 작업: 사용자당 진행 중 1개, 상태 9개, 반쪽 lease·QUEUED lease 금지, attempt 1..3, 후보 1..5")
+    @DisplayName("분석 작업(공통 대기열): 사용자당 진행 중 1개(차량 생성과는 따로), 반쪽 lease 금지, attempt 1..3, 후보 1..5, 상태 이름은 예전 그대로")
     void 분석_작업() {
         UUID car = vehicle(player, "PROCEDURAL");
         UUID source = file(player, "GENERATION_SOURCE");
         UUID job = job(car, source, "QUEUED");
-        assertThatThrownBy(() -> job(car, source, "ANALYZING"))
+        assertThatThrownBy(() -> job(car, source, "PREPROCESSING"))
                 .isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("uq_vehicle_image_job_active_requester");
-        assertThatThrownBy(() -> jdbc.update("UPDATE vehicle_image_jobs SET status = 'SUCCEEDED' WHERE id = ?", job))
+                .hasMessageContaining("uq_generation_job_active_requester");
+        assertThatThrownBy(() -> jdbc.update("UPDATE generation_jobs SET status = 'COMPLETED' WHERE id = ?", job))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> jdbc.update("UPDATE vehicle_image_jobs SET leased_by = 'w' WHERE id = ?", job))
+        assertThatThrownBy(() -> jdbc.update("UPDATE generation_jobs SET leased_by = 'w' WHERE id = ?", job))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> jdbc.update("""
-                UPDATE vehicle_image_jobs SET leased_by = 'w', lease_token_hash = repeat('a', 64),
-                    lease_expires_at = now() WHERE id = ?""", job)).isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> jdbc.update("UPDATE vehicle_image_jobs SET attempt = 4 WHERE id = ?", job))
-                .isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> jdbc.update("UPDATE vehicle_image_jobs SET status = 'FAILED', finished_at = now() WHERE id = ?",
-                job)).as("FAILED 는 error_code 가 있어야").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE generation_jobs SET user_retry_count = 3 WHERE id = ?", job))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_generation_job_photo_attempts");
 
-        jdbc.update("UPDATE vehicle_image_jobs SET status = 'COMPLETED', finished_at = now() WHERE id = ?", job);
+        jdbc.update("UPDATE generation_jobs SET status = 'STYLING' WHERE id = ?", job);
+        assertThat(jdbc.queryForObject("SELECT status FROM photo_analysis_jobs_view WHERE id = ?", String.class, job))
+                .isEqualTo("EXTRACTING_STYLE");
+        jdbc.update("UPDATE generation_jobs SET status = 'SUCCEEDED', finished_at = now() WHERE id = ?", job);
+        assertThat(jdbc.queryForObject("SELECT status FROM photo_analysis_jobs_view WHERE id = ?", String.class, job))
+                .isEqualTo("COMPLETED");
         job(car, source, "QUEUED");
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO vehicle_image_job_results (job_id, candidates_json) VALUES (?, '[]')",
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO photo_analysis_results (job_id, candidates_json) VALUES (?, '[]')",
                 job)).isInstanceOf(DataIntegrityViolationException.class);
-        jdbc.update("INSERT INTO vehicle_image_job_results (job_id, candidates_json) VALUES (?, '[{}]')", job);
+        jdbc.update("INSERT INTO photo_analysis_results (job_id, candidates_json) VALUES (?, '[{}]')", job);
+    }
+
+    @Test
+    @DisplayName("예전 사진 분석 표는 읽기 전용이다 (8번 4단계)")
+    void 예전_표_읽기_전용() {
+        UUID car = vehicle(player, "PROCEDURAL");
+        UUID source = file(player, "GENERATION_SOURCE");
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO vehicle_image_jobs (requester_player_id, vehicle_asset_id, source_file_id, template_code,
+                    template_version, status) VALUES (?, ?, ?, 'seoul-car', 1, 'QUEUED')
+                """, player, car, source))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class)
+                .hasMessageContaining("읽기 전용");
     }
 
     // --- 도움 -----------------------------------------------------------------
@@ -221,10 +235,20 @@ class VehicleCustomizationConstraintTest {
         return derivative;
     }
 
+    /** 공통 대기열에 사진 분석 작업 한 건 (status 는 공통 상태 이름) */
     private UUID job(UUID car, UUID source, String status) {
-        return jdbc.queryForObject("""
-                INSERT INTO vehicle_image_jobs (requester_player_id, vehicle_asset_id, source_file_id, template_code,
-                    template_version, status) VALUES (?, ?, ?, 'seoul-car', 1, ?) RETURNING id
-                """, UUID.class, player, car, source, status);
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO generation_jobs (id, requester_player_id, job_type, profile_code, style_profile_id,
+                    model_name, model_version, status)
+                VALUES (?, ?, 'PHOTO_STYLE_ANALYSIS', 'PHOTO_STYLE_ANALYSIS',
+                        (SELECT id FROM asset_style_profiles WHERE code = 'seoul-island' ORDER BY version DESC LIMIT 1),
+                        'photo-style-analysis', 'v1', ?)
+                """, id, player, status);
+        jdbc.update("""
+                INSERT INTO photo_analysis_jobs (job_id, vehicle_asset_id, source_file_id, template_code, template_version)
+                VALUES (?, ?, ?, 'seoul-car', 1)
+                """, id, car, source);
+        return id;
     }
 }

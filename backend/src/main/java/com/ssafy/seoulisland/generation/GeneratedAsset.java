@@ -57,6 +57,10 @@ public class GeneratedAsset {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** 관리자가 끈 시각 (8번 3단계). 있으면 게임은 GLB 대신 기본 모양. 쓰기는 관리자 서비스가 SQL 로 한다. */
+    @Column(name = "disabled_at", insertable = false, updatable = false)
+    private Instant disabledAt;
+
     protected GeneratedAsset() {
     }
 
@@ -91,4 +95,6 @@ public class GeneratedAsset {
     public GenerationArtifact getGenerationArtifact() { return generationArtifact; }
     public String getGenerationMetadataJson() { return generationMetadataJson; }
     public Instant getCreatedAt() { return createdAt; }
+    public Instant getDisabledAt() { return disabledAt; }
+    public boolean isDisabled() { return disabledAt != null; }
 }

@@ -30,12 +30,15 @@ export class BattleClient extends SurvivalClient {
     super({ ...options, request: (method, path, ...args) => request(method, path.replace(/^\/survival(?=\/)/, '/survival/battle'), ...args),
       url: options.url || ((id) => survivalSocketUrl(id).replace('/ws/survival/', '/ws/battle/')) });
     this.inputSequence = 0;
+    this.shotInputSequences = false;
   }
   accept(message) {
+    if (message.t === 'welcome') this.shotInputSequences = message.shotInputSequences === true;
     const players = message.room.players.map((p) => p.art ? { ...p, art: Object.fromEntries(Object.entries(p.art).map(([key, entry]) => [key, { ...entry, art: unpackBattleArt(entry.art) }])) } : p);
     const me = players.find((p) => p.id === message.room.you);
     this.inputSequence = Math.max(this.inputSequence, (me?.ack ?? -1) + 1);
     super.accept({ ...message, room: { ...message.room, players, resultSaved: message.resultSaved ?? message.room.resultSaved } });
+    if(message.chatMessages)this.onMessage?.({t:'chat-history',messages:message.chatMessages});
   }
   input(input) { const seq = this.inputSequence++; this.send({ t: 'input', ...input, seq }); return seq; }
   action(kind, target = -1, extra = {}) { this.send({ t: 'action', kind, target, ...extra }); }
@@ -48,5 +51,6 @@ export class BattleClient extends SurvivalClient {
   joinCode(code,{look}={}) { return this.enter('/survival/join',{code:String(code||'').normalize('NFKC').trim().toUpperCase(),look}); }
   setReady(ready) { this.send({t:'ready',ready:!!ready}); }
   setTeam(team) { this.send({t:'team',team:Number(team)}); }
+  chat(text) { const value=Array.from(String(text||'').trim()).slice(0,80).join('');if(value)this.send({t:'chat',text:value}); }
   startRound() { this.send({t:'start'}); }
 }

@@ -12,7 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 final class DuckboatRace {
     static final JsonNode RULES;
     static {try(var in=DuckboatRace.class.getResourceAsStream("/duckboat-race.json")){RULES=JsonMapper.builder().build().readTree(in);}catch(Exception e){throw new ExceptionInInitializerError(e);}}
-    static final JsonNode COURSE=RULES.path("course"), BOT=RULES.path("bot"), ITEMS=RULES.path("items"), BUMP=RULES.path("bump"), BOOST=RULES.path("boost"), STEER=RULES.path("steer");
+    static final JsonNode COURSE=RULES.path("course"), BOT=RULES.path("bot"), ITEMS=RULES.path("items"), BUMP=RULES.path("bump"), BOOST=RULES.path("boost"), STEER=RULES.path("steer"), RHYTHM=RULES.path("rhythm"), WHIRL=RULES.path("whirl"), CANNON=RULES.path("cannon");
     static final double L=COURSE.path("length").asDouble(), HW=COURSE.path("halfWidth").asDouble(), MARGIN=COURSE.path("boatMargin").asDouble();
     static final double SPEED=RULES.path("speed").asDouble(), USER_POWER=RULES.path("userPower").asDouble(), BOT_POWER=RULES.path("botPower").asDouble();
     static final double MAX_V=RULES.path("maxSpeed").asDouble()*SPEED*USER_POWER, KICK=RULES.path("kick").asDouble()*SPEED, KICK_OVER=RULES.path("kickOver").asDouble()*SPEED;
@@ -25,7 +25,7 @@ final class DuckboatRace {
 
     record Item(String kind,String look,double x,double z,double r,double rot) {}
     static final class Boat {
-        final int i; boolean human,done; double x,z=2,v,steer,finishT,bump,boost,skill,wob,aim; int rank;
+        final int i; boolean human,done,whirl; double x,z=2,v,steer,finishT,bump,boost,skill,wob,aim,itemT,rhythmLast=-1,rhythmGap; int rank,item,rhythmFoot,combo;
         final ArrayDeque<Double> taps=new ArrayDeque<>();
         Boat(int i,boolean human,double x){this.i=i;this.human=human;this.x=x;this.aim=x;}
     }
@@ -69,7 +69,31 @@ final class DuckboatRace {
             if(k<ITEMS.path("obstacleChance").asDouble()){boolean log=r.next()>=1-ITEMS.path("logChance").asDouble();out.add(new Item("buoy",log?"log":"buoy",x,z,ITEMS.path("buoyRadius").asDouble(),log?r.next()-0.5:0));}
             else out.add(new Item("boost","boost",x,z,ITEMS.path("boostRadius").asDouble(),0));
         }
+        out.addAll(extraLayout(seed));
         return out;
+    }
+    /** duckboatPedal.js extraLayout: 소용돌이 · 물대포 상자 (따로 굴리는 난수). */
+    static List<Item> extraLayout(int seed){
+        Rng r=new Rng(seed^0x2545f491);List<Item> out=new ArrayList<>();
+        spread(r,WHIRL,"whirl",out);spread(r,CANNON,"cannon",out);
+        return out;
+    }
+    static void spread(Rng r,JsonNode S,String kind,List<Item> out){
+        int n=S.path("count").asInt();double from=S.path("from").asDouble(),to=S.path("to").asDouble();
+        for(int k=0;k<n;k++){
+            double f=n>1?from+(to-from)*k/(n-1):from;
+            double z=-L*f+(r.next()*2-1)*S.path("jitter").asDouble(),x=(r.next()*2-1)*(HW-S.path("xMargin").asDouble());
+            out.add(new Item(kind,kind,x,z,S.path("radius").asDouble(),0));
+        }
+    }
+    /** duckboatPedal.js rhythmStep: 왼발(1) · 오른발(2)을 고른 박자로 번갈아 → 콤보, 다 차면 true (부스트). */
+    static boolean rhythmStep(Boat b,int foot,double now){
+        if(foot==0){b.rhythmFoot=0;b.rhythmLast=now;b.rhythmGap=0;b.combo=0;return false;}
+        double gap=now-b.rhythmLast,min=RHYTHM.path("minGap").asDouble(),max=RHYTHM.path("maxGap").asDouble();
+        boolean steady=foot!=b.rhythmFoot&&b.rhythmFoot!=0&&gap>=min&&gap<=max&&(b.rhythmGap<=0||Math.abs(gap-b.rhythmGap)<=RHYTHM.path("tolerance").asDouble()*b.rhythmGap);
+        int combo=steady?b.combo+1:1;boolean boost=combo>=RHYTHM.path("combo").asInt();
+        b.rhythmFoot=foot;b.rhythmLast=now;b.rhythmGap=gap>=min&&gap<=max?gap:0;b.combo=boost?0:combo;
+        return boost;
     }
     static double[] startLanes(int n){
         double[] lanes=new double[n];for(int i=0;i<n;i++)lanes[i]=-((n-1)*1.1)+i*2.2;
@@ -78,7 +102,29 @@ final class DuckboatRace {
     }
 
     // ---------- 조종 ----------
-    boolean tap(int i){Boat b=boat(i);if(b==null||!b.human||b.done)return false;b.taps.addLast(t);b.v=tapKick(b.v,b.taps,t);return true;}
+    boolean tap(int i){return tap(i,0);}
+    /** foot: 0 = 한 키, 1 = 왼발, 2 = 오른발 (그 밖은 0). */
+    boolean tap(int i,int foot){
+        Boat b=boat(i);if(b==null||!b.human||b.done)return false;b.taps.addLast(t);b.v=tapKick(b.v,b.taps,t);
+        if(rhythmStep(b,foot==1||foot==2?foot:0,t)){b.boost=Math.max(b.boost,RHYTHM.path("boostSeconds").asDouble());events.add(new Event("rhythm",b.i,0));}
+        return true;
+    }
+    /** 물대포 (duckboatRace.js useItem): 앞쪽 가장 가까운 배를 느리게 · 옆으로. 이벤트의 rank 칸 = 맞은 배 (-1 = 헛방). */
+    boolean useItem(int i){
+        Boat b=boat(i);if(b==null||b.done||b.item==0)return false;
+        b.item=0;b.itemT=0;Boat c=cannonTarget(b);
+        if(c!=null){c.v*=CANNON.path("speedMul").asDouble();c.bump=Math.max(c.bump,CANNON.path("bump").asDouble());c.x+=sign1(c.x-b.x)*CANNON.path("push").asDouble();c.x=Math.min(HW-MARGIN,Math.max(-HW+MARGIN,c.x));}
+        events.add(new Event("splash",b.i,c==null?-1:c.i));return true;
+    }
+    Boat cannonTarget(Boat b){
+        Boat best=null;double bestGap=Double.POSITIVE_INFINITY;
+        for(Boat c:boats){
+            if(c==b||c.done)continue;double gap=b.z-c.z;
+            if(gap<0.5||gap>CANNON.path("range").asDouble()||Math.abs(c.x-b.x)>CANNON.path("width").asDouble())continue;
+            if(gap<bestGap){bestGap=gap;best=c;}
+        }
+        return best;
+    }
     void steer(int i,int dir){Boat b=boat(i);if(b!=null&&b.human)b.steer=Integer.signum(dir);}
     void toBot(int i){Boat b=boat(i);if(b!=null){b.human=false;b.aim=b.x;b.taps.clear();}}
     Boat boat(int i){return i>=0&&i<boats.size()?boats.get(i):null;}
@@ -98,14 +144,23 @@ final class DuckboatRace {
             b.v*=StrictMath.exp(-(b.done?FINISHED_DRAG:DRAG)*dt);
             if(b.boost>0){b.boost-=dt;b.v=Math.min(MAX_V+BOOST.path("extra").asDouble()*SPEED,b.v+BOOST.path("accel").asDouble()*SPEED*dt);}
             if(b.bump>0)b.bump-=dt;
+            if(b.item!=0)b.itemT+=dt;
             b.x+=b.steer*(STEER.path("base").asDouble()+b.v*STEER.path("perSpeed").asDouble())*dt;
             b.x=Math.min(HW-MARGIN,Math.max(-HW+MARGIN,b.x));
             b.z-=b.v*dt;
+            boolean inWhirl=false;
             for(Item it:items){
+                if(it.kind().equals("whirl")){
+                    if(Math.abs(b.z-it.z())>it.r()||Math.abs(b.x-it.x())>it.r())continue;
+                    inWhirl=true;b.x+=(it.x()-b.x)*WHIRL.path("pull").asDouble()*dt;b.v*=StrictMath.exp(-WHIRL.path("drag").asDouble()*dt);continue;
+                }
                 if(Math.abs(b.z-it.z())>ITEMS.path("hitDepth").asDouble()||Math.abs(b.x-it.x())>it.r()+ITEMS.path("hitPad").asDouble())continue;
-                if(it.kind().equals("buoy")&&b.bump<=0){b.v*=BUMP.path("speedMul").asDouble();b.bump=BUMP.path("seconds").asDouble();b.x+=sign1(b.x-it.x())*BUMP.path("push").asDouble();events.add(new Event("bump",b.i,0));}
+                if(it.kind().equals("cannon")){if(b.item==0&&!b.done){b.item=1;b.itemT=0;events.add(new Event("pickup",b.i,0));}}
+                else if(it.kind().equals("buoy")&&b.bump<=0){b.v*=BUMP.path("speedMul").asDouble();b.bump=BUMP.path("seconds").asDouble();b.x+=sign1(b.x-it.x())*BUMP.path("push").asDouble();events.add(new Event("bump",b.i,0));}
                 else if(it.kind().equals("boost")&&b.boost<=0){b.boost=BOOST.path("seconds").asDouble();events.add(new Event("boost",b.i,0));}
             }
+            if(inWhirl&&!b.whirl)events.add(new Event("whirl",b.i,0));
+            b.whirl=inWhirl;
             if(!b.done&&b.z<=-L){b.done=true;b.rank=++finished;b.finishT=t;b.steer=0;events.add(new Event("finish",b.i,b.rank));}
         }
         for(int i=0;i<boats.size();i++)for(int j=i+1;j<boats.size();j++){
@@ -122,9 +177,10 @@ final class DuckboatRace {
         for(Item it:items){
             double ahead=b.z-it.z();
             if(ahead<0.5||ahead>9)continue;
-            if(it.kind().equals("buoy")&&Math.abs(it.x()-b.x)<it.r()+0.9&&!botMisses(it.z(),b.i)){aim=it.x()+(b.x>=it.x()?1:-1)*(it.r()+1.4);if(Math.abs(aim)>HW-1)aim=it.x()-Math.signum(aim)*(it.r()+1.4);break;}
+            if((it.kind().equals("buoy")||it.kind().equals("whirl"))&&Math.abs(it.x()-b.x)<it.r()+0.9&&!botMisses(it.z(),b.i)){aim=it.x()+(b.x>=it.x()?1:-1)*(it.r()+1.4);if(Math.abs(aim)>HW-1)aim=it.x()-Math.signum(aim)*(it.r()+1.4);break;}
             if(it.kind().equals("boost")&&Math.abs(it.x()-b.x)<3&&rand.next()<0.5){aim=it.x();break;}
         }
+        if(b.item!=0&&b.itemT>=CANNON.path("botDelay").asDouble()){Boat c=cannonTarget(b);if(c!=null&&b.z-c.z>=CANNON.path("botMinGap").asDouble())useItem(b.i);}
         if(rand.next()<dt*0.3)b.aim=(rand.next()*2-1)*(HW-2);
         double d=aim-b.x;
         b.steer=Math.abs(d)<0.25?0:Math.signum(d)*Math.min(1,Math.abs(d));

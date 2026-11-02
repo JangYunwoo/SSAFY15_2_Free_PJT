@@ -18,7 +18,10 @@ import static com.ssafy.seoulisland.market.MarketDtos.*;
 public class VehicleMarketController {
     private final VehicleMarketService market;
     private final jakarta.servlet.http.HttpServletRequest request;
-    public VehicleMarketController(VehicleMarketService market,jakarta.servlet.http.HttpServletRequest request) { this.market=market; this.request=request; }
+    private final com.ssafy.seoulisland.admin.AdminGuard admins;
+    public VehicleMarketController(VehicleMarketService market,jakarta.servlet.http.HttpServletRequest request,com.ssafy.seoulisland.admin.AdminGuard admins) {
+        this.market=market; this.request=request; this.admins=admins;
+    }
     private UUID account(Authentication auth) {
         var principal=(com.ssafy.seoulisland.identity.auth.PlayerPrincipal)auth.getPrincipal();
         String expected=request.getHeader("X-Player-ID");
@@ -56,5 +59,7 @@ public class VehicleMarketController {
         empty(body); return result(market.purchase(account(auth),id,match,key));
     }
     @GetMapping("/me/market/vehicles") Object mine(Authentication auth) { return market.myVehicles(account(auth)); }
-    @GetMapping("/admin/market/vehicle-metrics") Object metrics(Authentication auth) { return market.metrics(account(auth)); }
+    @GetMapping("/admin/market/vehicle-metrics") Object metrics(Authentication auth) {
+        UUID account=account(auth); admins.require(account); return market.metrics(account);
+    }
 }

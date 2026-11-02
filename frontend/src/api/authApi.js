@@ -22,8 +22,8 @@ export const authApi = {
   me: () => call('GET', '/me'),
   // OAuth 설정 전 배포에서는 기존 로컬 로그인 화면을 안전한 대체 경로로 쓴다.
   gitlabConfig: () => call('GET', '/auth/gitlab/config'),
-  // PATCH /api/v1/me/nickname → 10,000냥 차감 후 변경된 회원 정보
-  renameNickname: (nickname) => call('PATCH', '/me/nickname', { nickname }),
+  // PATCH /api/v1/me/nickname + Idempotency-Key → 10,000냥 차감 후 변경된 회원 정보 (같은 키 재전송은 한 번만 차감)
+  renameNickname: (nickname, key) => call('PATCH', '/me/nickname', { nickname }, key),
   // GET /api/v1/me/onboarding/nickname-availability → 주민 만들기에서 닉네임 중복 확인
   checkNickname: (nickname) => call('GET', `/me/onboarding/nickname-availability?nickname=${encodeURIComponent(nickname)}`),
   // PATCH /api/v1/me/password → 204 (아이디 · 비밀번호 로그인 계정만, 지금 비밀번호 확인)

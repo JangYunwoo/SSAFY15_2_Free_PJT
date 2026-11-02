@@ -1,0 +1,11 @@
+[
+  {"id": "jinuk.go_back.1", "topic": "go_back", "replies": [
+    {"text": "네, 하던 일로 돌아갈게요. 응원 고마워요.", "emotion": "happy"},
+    {"text": "알겠습니다. 다음 할 일 하러 갈게요.", "emotion": "neutral"}
+  ]},
+  {"id": "jinuk.resting.1", "topic": "resting", "replies": [
+    {"text": "가고 싶은데 오늘은 일정이 꽉 찼어요. 다음에 꼭 같이 가요.", "emotion": "sad"},
+    {"text": "지금은 회복 시간이에요. 다음엔 제가 먼저 말할게요.", "emotion": "neutral"},
+    {"text": "다리가 좀 뻐근해서 오늘은 쉴게요. 미안해요.", "emotion": "sad"}
+  ]}
+]

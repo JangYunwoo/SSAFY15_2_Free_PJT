@@ -34,16 +34,16 @@ test('the elevator door spot, the exit gate and the arrival spot are on the walk
   assert.ok(ELEVATOR.spot.z - ELEVATOR.z1 < 1.4, 'E reaches the elevator door from its spot');
 });
 
-test('twelve cells per lot sit inside it, never overlap, and the first row faces the camera', () => {
+test('every expandable cell of a lot sits inside it, never overlaps, and the first row faces the camera', () => {
   for (const s of LOT_SITES) {
-    const cells = Array.from({ length: 12 }, (_, slot) => lotCell(s.index, slot));
+    const cells = Array.from({ length: FARM_RULES.maxPlots }, (_, slot) => lotCell(s.index, slot));
     for (const c of cells) assert.ok(Math.abs(c.x - s.x) < LOT_W / 2 && Math.abs(c.z - s.z) < LOT_D / 2, `lot ${s.index} cell inside`);
-    assert.equal(new Set(cells.map((c) => `${c.x.toFixed(2)},${c.z.toFixed(2)}`)).size, 12);
+    assert.equal(new Set(cells.map((c) => `${c.x.toFixed(2)},${c.z.toFixed(2)}`)).size, FARM_RULES.maxPlots);
     assert.ok(cells[0].z > cells[8].z, 'row 0 is the front (south) row');
   }
   assert.equal(lotCell(0, 0), null);
   assert.equal(lotCell(17, 0), null);
-  assert.equal(lotCell(1, 12), null);
+  assert.equal(lotCell(1, FARM_RULES.maxPlots), null);
 });
 
 test('elevator buttons list every floor top-down and mark the floors with my lots', () => {

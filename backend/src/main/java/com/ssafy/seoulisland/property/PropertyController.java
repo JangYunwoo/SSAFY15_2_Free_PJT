@@ -23,9 +23,11 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * POST /api/v1/property-parcels/{parcelId}/purchase  Idempotency-Key, 본문 없음 → 201
  * POST /api/v1/furniture/{itemId}/purchase         Idempotency-Key, 본문 없음 → 201
  * GET  /api/v1/me/properties                       내 부동산 (판매 견적 · 차단 사유 = 대출 담보)
+ * GET  /api/v1/property-market/summary             지역별 매물 수 · 남은 수 · 최저/최고가 · 최근 7일 거래 수 (읽기 전용 · 캐시 60초 · 파라미터 없음)
  * GET  /api/v1/me/property-transfers               내 부동산 소유권 이력 (분양 · 시스템 매입)
  * POST /api/v1/me/properties/{propertyId}/claim-income  Idempotency-Key, 본문 없음 → 200 (보유 수익이 없어 늘 0 · 옛 화면 호환)
  * POST /api/v1/me/properties/{propertyId}/sell          Idempotency-Key, 본문 없음 → 200
+ *                                                  409 PROPERTY_RESALE_COOLDOWN {availableAt} (app.property.resale-cooldown-minutes > 0 일 때만)
  * GET  /api/v1/me/space-presence                   들어가 있는 공간 → 200 | 204
  * POST /api/v1/spaces/{spaceId}/enter              { returnPosition: {x,z,ry} }
  * POST /api/v1/spaces/{spaceId}/exit               → { returnPosition }
@@ -47,8 +49,10 @@ public class PropertyController {
     private final PropertyDevelopment development;
     private final PropertyVisits visits;
     private final HomeDecorService decor;
-    public PropertyController(PropertyService properties, PropertyEconomyService economy, PropertyDevelopment development, PropertyVisits visits, HomeDecorService decor) {
-        this.properties = properties; this.economy = economy; this.development = development; this.visits = visits; this.decor = decor;
+    private final PropertyMarketSummary market;
+    public PropertyController(PropertyService properties, PropertyEconomyService economy, PropertyDevelopment development, PropertyVisits visits, HomeDecorService decor,
+            PropertyMarketSummary market) {
+        this.properties = properties; this.economy = economy; this.development = development; this.visits = visits; this.decor = decor; this.market = market;
     }
     private UUID account(Authentication auth) { return ((com.ssafy.seoulisland.identity.auth.PlayerPrincipal) auth.getPrincipal()).accountId(); }
 
@@ -101,6 +105,10 @@ public class PropertyController {
         var r = economy.claim(account(auth), propertyId, key);
         return ResponseEntity.status(r.status()).body(r.body());
     }
+
+    /** 지역별 시장 요약. 요청 값은 받지 않는다 (쿼리 파라미터를 보내도 같은 고정 쿼리 · 같은 캐시). */
+    @GetMapping("/property-market/summary")
+    Map<String, Object> marketSummary() { return market.summary(); }
 
     @PostMapping("/me/properties/{propertyId}/sell")
     ResponseEntity<?> sell(Authentication auth, @PathVariable UUID propertyId, @RequestHeader("Idempotency-Key") String key,

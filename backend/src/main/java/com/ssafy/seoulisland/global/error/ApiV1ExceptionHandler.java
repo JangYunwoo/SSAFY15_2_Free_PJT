@@ -90,6 +90,11 @@ public class ApiV1ExceptionHandler {
         return respond(ErrorCode.RESOURCE_NOT_FOUND, null, null);
     }
 
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiV1ErrorResponse> handleMethod(org.springframework.web.HttpRequestMethodNotSupportedException e) {
+        return respond(ErrorCode.METHOD_NOT_ALLOWED, null, null);
+    }
+
     /**
      * 오브젝트 스토리지가 지금 없을 때.
      *

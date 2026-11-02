@@ -1,0 +1,183 @@
+{
+  "label": "cleanup-interrupted-A3",
+  "scenario": "A",
+  "local": true,
+  "cpuCores": 22,
+  "users": 0,
+  "loggedIn": 0,
+  "moving": 1,
+  "spread": "grid",
+  "proto": "v1",
+  "battle": {
+    "rooms": 3,
+    "created": 3,
+    "failed": 0,
+    "failures": {},
+    "started": 3,
+    "finished": 0,
+    "msgs": 25,
+    "bytes": 118042
+  },
+  "rooms": [],
+  "slow": 0,
+  "silentS": 0,
+  "durationS": 1,
+  "elapsedS": 5.1,
+  "steadyWindowS": 0,
+  "tick": {
+    "island": {
+      "lagP99EndMs": null,
+      "lagP99MaxMs": null,
+      "timeP99EndMs": null,
+      "timeP99MaxMs": null
+    }
+  },
+  "allTicks": {
+    "island": {
+      "count": 79328,
+      "lagMaxMs": 0,
+      "timeMeanMs": 0.04,
+      "timeMaxMs": 0.3
+    },
+    "soccer": {
+      "count": 158038,
+      "lagMaxMs": 3.5,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0
+    },
+    "survival": {
+      "count": 158039,
+      "lagMaxMs": 3.5,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0
+    },
+    "kart": {
+      "count": 79174,
+      "lagMaxMs": 2.4,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0
+    },
+    "duckboat": {
+      "count": 158040,
+      "lagMaxMs": 3.5,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.2
+    },
+    "racing": {
+      "count": 158041,
+      "lagMaxMs": 3.5,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.1
+    },
+    "coop": {
+      "count": 79329,
+      "lagMaxMs": 0,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0
+    },
+    "poker": {
+      "count": 7931,
+      "lagMaxMs": 0.9,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.1
+    },
+    "roulette": {
+      "count": 7926,
+      "lagMaxMs": 0.3,
+      "timeMeanMs": 0.56,
+      "timeMaxMs": 2.2
+    }
+  },
+  "server": {
+    "islandSentKBps": null,
+    "islandSentMsgsPerSec": null,
+    "cpuAvgPct": null,
+    "cpuMaxPct": null,
+    "systemCpuAvgPct": null,
+    "heapMaxMB": null,
+    "liveDataAfterGcMB": null,
+    "gcPauseCount": 0,
+    "gcPauseMaxMs": 6,
+    "wsOpenIslandMax": null,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 0,
+    "resumed": 0
+  },
+  "clients": {
+    "wsOpened": 0,
+    "wsFailed": 0,
+    "signupFail": 0,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 0,
+    "byProto": {},
+    "statePerBotPerSecAvg": null,
+    "statePerBotPerSecMin": null,
+    "rosterPerBotPerMin": 0,
+    "leaveSeen": 0,
+    "leaveUniqueIds": 0,
+    "joinSeenAfterStart": 0,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 0,
+      "failed": 0,
+      "failures": {},
+      "started": 0,
+      "finished": 0,
+      "bytes": 0,
+      "msgs": 0,
+      "denied": 0
+    }
+  },
+  "api": {
+    "POST /auth/login": {
+      "n": 3,
+      "fail": 0,
+      "p50": 174,
+      "p95": 174.7,
+      "p99": 174.7,
+      "max": 174.7
+    },
+    "GET /auth/csrf": {
+      "n": 3,
+      "fail": 0,
+      "p50": 36.3,
+      "p95": 37.6,
+      "p99": 37.6,
+      "max": 37.6
+    },
+    "POST /survival/battle/practice": {
+      "n": 3,
+      "fail": 0,
+      "p50": 28,
+      "p95": 28.1,
+      "p99": 28.1,
+      "max": 28.1
+    },
+    "POST /survival/battle/rooms/{id}/leave": {
+      "n": 3,
+      "fail": 0,
+      "p50": 17.2,
+      "p95": 40,
+      "p99": 40,
+      "max": 40
+    },
+    "(전체)": {
+      "n": 12,
+      "fail": 0,
+      "p50": 36.3,
+      "p95": 174.7,
+      "p99": 174.7,
+      "max": 174.7
+    }
+  },
+  "windows": [],
+  "samples": []
+}

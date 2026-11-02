@@ -8,6 +8,7 @@ import { loadHudScale, normalizeHudScale, saveHudScale } from './hudScale.js';
 
 const initial = {
   mode: 'loading',          // loading | title(시작 화면) | make(주민 만들기) | world | interior | mini
+  constructionSolo:null,
   hud: { area: '강북', zone: '광화문광장', coins: 0, time: '7:00', ampm: 'AM', date: '' },
   dusk: false,              // 해 질 녘~새벽: 노을 테마
   hint: true,               // 처음 "WASD로 걸어 보세요" 안내
@@ -17,8 +18,8 @@ const initial = {
   prompt: null,             // 가까운 상호작용 대상 이름 (E 알약)
   marketCamera: null,       // 노량진 시장 시점: close | wide | adaptive
   dialog: null,             // { name, tag, text, ask, pick }
+  coffee: 0,                // 남산 카페 커피 각성 남은 초 (0 = 없음 · coffeeBuff.js)
   reunion: null,            // 김싸피 재회 대화 창 { mode: 'story' | 'legacy', name } (StoryReunion.jsx)
-  storyDoodle: null,        // 1장 레미 첫 낙서 모달
   realtorConsultation: null,// 4장 몽실 복덕방 상담 고정 대화
   toast: null,              // { msg, id }
   cab: null,                // { query, list, sel }
@@ -32,13 +33,12 @@ const initial = {
   mapSelection: null,
   navigation: null,         // { name, steps, angle } 도보 길 안내
   mapPick: null,            // 큰 지도에서 고른 목적지 후보 { x, z, name, snapped } | { error }
-  touring: false,           // 팔각정 망원경 · 첫 튜토리얼 컷신 보는 중 (HUD 숨김)
+  touring: false,           // 남산타워 전망대 · 첫 튜토리얼 컷신 보는 중 (HUD 숨김)
   firstTutorial: null,      // 🎬 신규 가입자 첫 튜토리얼 { phase: cutscene|talk, step, replay, confirm, touch, shot: { id, n, line, badge, cut }, goal }
   mini: null,               // 미니게임 위쪽 표시줄 { title, hint, hearts, maxHearts, timer, score, combo, showTimer }
   miniTime: '',
   countdown: null,          // 카운트다운 글자
   result: null,             // 결과 창 { id, title, rows, score, best, isBest, coins, ranking, myRank }
-  ranking: null,            // 랭킹 창 { gameId, list, loading }
   survivalRanking: null,    // { mode: 'solo'|'coop', participants: 2..6 }
   garage: null,             // 내 차 만들기 창 { tab: 'draw' | 'mine' }
   propertyDemo: null,       // MVP 5 서버 집·가구 상태
@@ -59,9 +59,10 @@ const initial = {
   // 🎙️ 근접 보이스 (voice.js 가 채움 · 직렬화 가능한 값만)
   music: { on: true, volume: 0.5, track: null, resting: false }, // 🎵 배경음악 설정 · 지금 곡 · 피로 방지로 쉬는 중 (bgm.js 가 채움)
   voice: { status: 'off', mic: null, talking: false, devices: [], device: '', speaking: [], muted: [], blocked: false, error: null },
-  bouquets: 0,              // 🌸 내 꽃다발 수 (친구 옆 꽃 주기 · 폰 친구 목록)
+  bouquets: 0,              // 🌸 내 꽃다발 수 (폰 친구 목록에서 꽃 주기)
   lottoDrawn: null,         // 마지막으로 알림 받은 로또 추첨 회차 (은행 창 새로 불러오기)
   casino: null,             // 강원 아일랜드 777 { wager, jackpot, reels?, payout?, busy?, error? }
+  casinoChips: null,        // 카지노 안 HUD에 표시할 사용 가능한 칩 수
   casinoAnnouncement: null, // 같은 섬 주민의 잭팟 알림
   notices: [],              // 📢 플레이 화면에 띄울 게임 공지 (로또 추첨 · 상점 새 물건). id 오름차순, 맨 앞부터 알림(toast)으로 하나씩
   // 📱 폰

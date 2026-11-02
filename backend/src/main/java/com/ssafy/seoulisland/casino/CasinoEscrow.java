@@ -16,17 +16,19 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ssafy.seoulisland.game.room.RoomDrain;
 import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.mvp.BusinessOperations;
 
 /**
- * 카지노 칩 escrow 원장 (서버 다듬기 S8, 설계 D-3) — 표 {@code casino_escrows}.
+ * 포커 자리의 예치 원장. 기존 COIN 줄과 새 LOUNGE_CHIP 줄을 같은 상태 전이로 정산한다.
  *
  * <ul>
- *   <li>{@link #open}: 테이블에 앉을 때. 같은 트랜잭션에서 바이인 냥 차감(CASINO_BET) + OPEN 줄. 같은 키면 다시 하지 않음</li>
+ *   <li>{@link #openLounge}: 사람 좌석마다 공용 카지노 칩 예치. 지갑과 원장을 한 트랜잭션에서 기록한다.</li>
+ *   <li>{@link #open}: 이전 COIN 줄의 호환 경로.</li>
  *   <li>{@link #confirm}: 판이 끝날 때마다 확정 칩</li>
  *   <li>{@link #settle}: 일어나기 · 테이블 닫힘. 남은 칩만큼 냥(CASINO_PRIZE). OPEN → SETTLED 한 번만</li>
  *   <li>{@link #refundOpen}: 기동 때 이 프로세스 색의 OPEN 줄 = 죽기 전 테이블. 바이인 + 마지막 확정 칩 차이를 돌려줌 (REFUNDED)</li>
  * </ul>
- * 칩 → 냥은 바이인 비율 그대로 ({@code 칩 × 바이인 ÷ 바이인 칩}). 바이인이 0(지금 포커: 무료 칩 1,000)이면 냥은 움직이지 않고 줄만 남는다.
+ * 예전 COIN 줄만 바이인 비율로 환산한다. 새 카지노 칩 줄은 1 칩을 1 칩으로 돌려준다.
  */
 @Component
 public class CasinoEscrow {
@@ -36,12 +38,19 @@ public class CasinoEscrow {
     private final JdbcClient db;
     private final TransactionTemplate tx;
     private final RoomDrain drain;
+    private final BusinessOperations operations;
 
-    public CasinoEscrow(JdbcClient db, PlatformTransactionManager txManager, RoomDrain drain) {
+    public CasinoEscrow(JdbcClient db, PlatformTransactionManager txManager, RoomDrain drain, BusinessOperations operations) {
         this.db = db;
         this.tx = new TransactionTemplate(txManager);
         this.drain = drain;
+        this.operations = operations;
     }
+
+    private CasinoDailyLossCap lossCap;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void lossCap(CasinoDailyLossCap value) { lossCap = value; }
 
     /** 멱등 키: casino:{table}:{seat}:{session} (seat = 앉은 사람) */
     public static String key(UUID table, UUID seat, UUID session) {
@@ -64,6 +73,7 @@ public class CasinoEscrow {
             if (balance < buyIn) {
                 throw new ApiProblem(422, "INSUFFICIENT_COIN", "냥이 모자랍니다.", Map.of("buyIn", buyIn, "coinBalance", balance));
             }
+            if (lossCap != null) lossCap.requireRoom(player, buyIn, java.time.Instant.now());
             UUID id = UUID.randomUUID();
             db.sql("""
                     INSERT INTO casino_escrows(id,idempotency_key,game,table_id,player_id,session_id,instance,buy_in,buy_in_chips,confirmed_chips)
@@ -79,6 +89,39 @@ public class CasinoEscrow {
             }
         });
         return key;
+    }
+
+    /** Reserve one real lounge-chip stack. The escrow key remains stable across retries. */
+    public String openLounge(String game, UUID table, UUID player, UUID session, int chips) {
+        String key = key(table, player, session);
+        tx.executeWithoutResult(status -> {
+            db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
+            operations.execute(player, "POKER_BUYIN", table + ":" + session, key + ":" + chips, 200, op -> {
+                if (db.sql("SELECT 1 FROM casino_escrows WHERE idempotency_key=?").param(key).query(Integer.class).optional().isPresent()) return Map.of("key",key);
+                long after = changeLounge(player, -chips, op, "POKER_BUYIN");
+                db.sql("""
+                    INSERT INTO casino_escrows(id,idempotency_key,game,table_id,player_id,session_id,instance,buy_in,buy_in_chips,confirmed_chips,currency)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,'LOUNGE_CHIP')
+                    """).params(UUID.randomUUID(),key,game,table,player,session,drain.instance(),chips,chips,chips).update();
+                return Map.of("key",key,"balance",after);
+            });
+        });
+        return key;
+    }
+
+    private long changeLounge(UUID player, long delta, UUID op, String reason) {
+        long balance = db.sql("SELECT balance FROM casino_lounge_wallets WHERE player_id=? FOR UPDATE").param(player).query(Long.class).optional()
+            .orElseThrow(() -> new ApiProblem(409,"LOUNGE_NOT_ENTERED","먼저 카지노 로비에 입장해 주세요."));
+        long after = Math.addExact(balance,delta);
+        if (after < 0) throw new ApiProblem(422,"INSUFFICIENT_CHIPS","카지노 칩이 부족해요.");
+        db.sql("UPDATE casino_lounge_wallets SET balance=? WHERE player_id=?").params(after,player).update();
+        db.sql("INSERT INTO casino_lounge_ledger(id,player_id,operation_id,reason,amount,balance_after) VALUES(?,?,?,?,?,?)")
+            .params(UUID.randomUUID(),player,op,reason,delta,after).update();
+        return after;
+    }
+
+    public long loungeBalance(UUID player) {
+        return db.sql("SELECT balance FROM casino_lounge_wallets WHERE player_id=?").param(player).query(Long.class).single();
     }
 
     /** 판이 끝남: 확정 칩 */
@@ -118,6 +161,27 @@ public class CasinoEscrow {
 
     /** OPEN → SETTLED | REFUNDED 한 번만. 바뀌었으면 지급액, 이미 닫혔으면 null */
     private Long close(String key, String to, int chips) {
+        var kind = db.sql("SELECT currency,player_id,status FROM casino_escrows WHERE idempotency_key=?").param(key).query(new ColumnMapRowMapper()).optional();
+        if (kind.isPresent() && "LOUNGE_CHIP".equals(kind.get().get("currency"))) {
+            if (!"OPEN".equals(kind.get().get("status"))) return null;
+            UUID player = (UUID) kind.get().get("player_id");
+            db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
+            if (!db.sql("SELECT status FROM casino_escrows WHERE idempotency_key=?").param(key).query(String.class).single().equals("OPEN")) return null;
+            String operationKey = "poker-" + key.substring(key.lastIndexOf(':') + 1) + ("REFUNDED".equals(to) ? "-refund" : "-settle");
+            var result = operations.execute(player,"POKER_SETTLEMENT",operationKey,key+":"+to+":"+chips,200,op -> {
+                var row = db.sql("""
+                    UPDATE casino_escrows SET status=?,final_chips=?,payout=0,settled_at=now(),updated_at=now()
+                    WHERE idempotency_key=? AND status='OPEN' RETURNING id,buy_in,buy_in_chips
+                    """).params(to,Math.max(0,chips),key).query(new ColumnMapRowMapper()).optional();
+                if (row.isEmpty()) return Map.of("paid",0L);
+                UUID id = (UUID) row.get().get("id");
+                long payout = value(((Number)row.get().get("buy_in")).longValue(),((Number)row.get().get("buy_in_chips")).intValue(),chips);
+                db.sql("UPDATE casino_escrows SET payout=? WHERE id=?").params(payout,id).update();
+                if (payout > 0) changeLounge(player,payout,op,"POKER_SETTLEMENT");
+                return Map.of("paid",payout);
+            });
+            return result.body().get("paid").asLong();
+        }
         var row = db.sql("""
                 UPDATE casino_escrows SET status=?,final_chips=?,payout=0,settled_at=now(),updated_at=now()
                 WHERE idempotency_key=? AND status='OPEN'

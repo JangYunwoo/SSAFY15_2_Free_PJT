@@ -91,7 +91,7 @@ class KartRacePostgresTest {
         assertThat(results).filteredOn(r -> !r.replay()).hasSize(1);
         KartRaceResponse first = results.stream().filter(r -> !r.replay()).findFirst().orElseThrow();
         assertThat(results).allSatisfy(r -> assertThat(r.asReplay()).isEqualTo(first.asReplay()));
-        long reward = 120 + 59;
+        long reward = 59; // 시간 보너스만 (13번 정할 것 #10)
         assertThat(first.reward().awardedCoins()).isEqualTo(reward);
         assertThat(scalar("SELECT count(*) FROM kart_races WHERE player_id=?")).isEqualTo(1);
         assertThat(scalar("SELECT count(*) FROM coin_transactions WHERE player_id=?")).isEqualTo(1);

@@ -1,7 +1,9 @@
 package com.ssafy.seoulisland.game.room;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,17 +15,20 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <pre>
  * POST /api/internal/v1/drain          drain 시작 (여러 번 불러도 같음) → 상태
- * GET  /api/internal/v1/drain/status   { color, draining, rooms, games:{soccer:1,…}, since, deadline, ended }
+ * GET  /api/internal/v1/drain/status   { color, draining, rooms, games:{soccer:1,…}, since, deadline, ended, metrics:{…} }
  * </pre>
+ * {@code metrics} 는 운영 개요(9번 2-e)용 이 노드 숫자 묶음 ({@link com.ssafy.seoulisland.ops.OpsMetrics}, 지표 읽기만).
  */
 @RestController
 @RequestMapping({"/internal/v1/drain", "/api/internal/v1/drain"})
 public class RoomDrainController {
 
     private final RoomDrain drain;
+    private final ObjectProvider<com.ssafy.seoulisland.ops.OpsMetrics> metrics;
 
-    public RoomDrainController(RoomDrain drain) {
+    public RoomDrainController(RoomDrain drain, ObjectProvider<com.ssafy.seoulisland.ops.OpsMetrics> metrics) {
         this.drain = drain;
+        this.metrics = metrics;
     }
 
     @PostMapping
@@ -33,6 +38,11 @@ public class RoomDrainController {
 
     @GetMapping("/status")
     Map<String, Object> status() {
-        return drain.status();
+        Map<String, Object> out = new LinkedHashMap<>(drain.status());
+        com.ssafy.seoulisland.ops.OpsMetrics m = metrics.getIfAvailable();
+        if (m != null) {
+            out.put("metrics", m.snapshot());
+        }
+        return out;
     }
 }

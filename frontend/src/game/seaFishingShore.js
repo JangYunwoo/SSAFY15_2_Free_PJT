@@ -51,6 +51,8 @@ export const isSeaFishingShore = (map, x, z, piers = null) => { const s = seaFis
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 // 찌가 떨어진 곳이 낚시할 수 있는 물인지 (바다 · 한강)
 export const isSeaFishingWater = (map, x, z) => !!map && !!waterKindAt(map, ...map.t(x, z));
+// 찌가 떨어진 물 종류: 'sea' · 'han' · null (서버가 구역을 정할 때 쓰는 힌트)
+export const fishingWaterAt = (map, x, z) => (map ? waterKindAt(map, ...map.t(x, z)) : null);
 export const isFishingWater = isSeaFishingWater;
 // 플레이어에서 가장 가까운 낚시 자리 (김싸피 낚시 길 안내) — 칸 고리를 넓혀 가며 물 옆 땅 칸을 찾는다 · 선착장 둘레는 건너뜀
 export function nearestSeaFishingShore(map, x, z, canWalk = () => true, maxR = 400, piers = null) {

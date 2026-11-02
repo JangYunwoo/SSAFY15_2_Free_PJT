@@ -130,7 +130,9 @@ interface ProfileView { season: number; tier: TierId; rp: number; rpMax: number;
  * 레이싱 경험치 (서버 RacingXpService): 랭크전 · AI 레이스 = 순위 점수 (1위 10점 · 한 순위마다 1점씩), 순위 없는 혼자 완주(AI 0 · 아케이드) = 3점,
  * 혼자 하기는 하루 60점까지. unlocked = 지금 탈 수 있는 클래스 (레벨 · 랭크 · F1 성능 모델, unlocks.ts).
  */
-interface XpView { xp: number; level: number; races: number; wins: number; levelAt: number; nextLevelAt: number; unlocked?: string[] }
+interface XpView { xp: number; level: number; races: number; wins: number; levelAt: number; nextLevelAt: number; unlocked?: string[]; mastery?: Mastery | null }
+/** 레이싱 영구 숙련 (서버 게임 숙련 kart, 정상 완주만 · 최고 Lv 50) */
+interface Mastery { level: number; maxLevel: number; xp: number; levelXp: number; nextLevelXp: number | null }
 /** unlocked = 이 판으로 새로 열린 클래스, dailyLeft = 혼자 하기 오늘 남은 경험치. */
 interface XpChange { points: number; xpBefore: number; xp: number; levelBefore: number; level: number; nextLevelAt: number; unlocked?: string[]; dailyLeft?: number | null }
 /** 보상함 한 줄 (6a, GET /racing/rewards). */
@@ -1487,6 +1489,7 @@ export class RacingCenter {
       <i class="rc-bar"><b style="width:${(p.rp / p.rpMax) * 100}%"></b></i>
       <span>${p.series ? seriesText(p.series) : p.rank ? `티어 ${p.rank}위` : '첫 랭크전을 달려 보세요'} · 시즌 ${p.season}${daysLeft(p.seasonEndsAt)}</span>
       ${p.xp ? `<span class="rc-xp">레벨 ${p.xp.level} · 경험치 ${p.xp.xp} <i class="rc-bar"><b style="width:${((p.xp.xp - p.xp.levelAt) / Math.max(1, p.xp.nextLevelAt - p.xp.levelAt)) * 100}%"></b></i></span>` : ''}
+      ${p.xp?.mastery ? `<span class="rc-tile-sub">🏁 영구 숙련 Lv ${p.xp.mastery.level}/${p.xp.mastery.maxLevel}${p.xp.mastery.nextLevelXp == null ? ' · 최고 숙련 달성' : ` · 다음 레벨까지 ${p.xp.mastery.nextLevelXp - p.xp.mastery.xp}`}</span>` : ''}
       ${p.xp && nextUnlock(p.xp) ? `<span class="rc-tile-sub">🔒 레벨 ${nextUnlock(p.xp)!.level}: ${esc(nextUnlock(p.xp)!.name)}</span>` : ''}</div>`;
   }
 

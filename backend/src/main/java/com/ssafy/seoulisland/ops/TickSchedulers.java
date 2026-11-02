@@ -42,4 +42,10 @@ public class TickSchedulers {
         s.setAwaitTerminationMillis(await.toMillis());
         return s;
     }
+
+    /** tick 에서 생긴 DB 쓰기(정산 · 보상 · 칩 원장)를 넘기는 한 줄 스레드 (스레드 이름 game-db-writes) */
+    @Bean(destroyMethod = "close")
+    public OffTickWriter gameDbWrites() {
+        return OffTickWriter.single("game-db");
+    }
 }

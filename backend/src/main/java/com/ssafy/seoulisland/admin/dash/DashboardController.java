@@ -1,5 +1,7 @@
 package com.ssafy.seoulisland.admin.dash;
 
+import com.ssafy.seoulisland.admin.AdminReason;
+import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
@@ -59,14 +61,16 @@ public class DashboardController {
 
     public record Rebuild(LocalDate from, LocalDate to, String reason) {}
 
+    @AdminWrite("METRICS_REBUILD")
     @PostMapping("/api/v1/admin/metrics/daily/rebuild")
     @Transactional
     public Map<String, Object> rebuild(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) Rebuild body) {
         admins.require(me.accountId());
         LocalDate yesterday = metrics.today().minusDays(1);
-        if (body == null || body.from() == null || body.reason() == null || body.reason().isBlank()) {
+        if (body == null || body.from() == null) {
             throw new ApiProblem(400, "INVALID_REQUEST", "from · reason 을 넣어 주세요.");
         }
+        String reason = AdminReason.require(body.reason());
         LocalDate to = body.to() == null || body.to().isAfter(yesterday) ? yesterday : body.to();
         if (body.from().isAfter(to) || ChronoUnit.DAYS.between(body.from(), to) >= DailyMetricsService.BACKFILL_DAYS) {
             throw new ApiProblem(400, "INVALID_RANGE", "어제까지, 90일 안으로 골라 주세요.");
@@ -76,7 +80,7 @@ public class DashboardController {
             metrics.rebuild(d);
             n++;
         }
-        audit.record(me.playerId(), "METRICS_REBUILD", "DAILY_METRICS", body.from() + ".." + to, body.reason(),
+        audit.record(me.playerId(), "METRICS_REBUILD", "DAILY_METRICS", body.from() + ".." + to, reason,
                 Map.of("days", n));
         return Map.of("from", body.from().toString(), "to", to.toString(), "days", n);
     }

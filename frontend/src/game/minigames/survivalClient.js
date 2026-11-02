@@ -7,8 +7,8 @@ export function survivalSocketUrl(room, env = import.meta.env, loc = location) {
 
 // 서바이벌 · 축구 · 오리배 방 연결 (REST + 소켓). 소켓 · 다시 붙기 · 4009 는 공통 RoomSocket (S7)
 export class SurvivalClient {
-  constructor({ onRoom, onStatus, onError, request = call, Socket = WebSocket, url = survivalSocketUrl, epoch = sessionVersion, timers = globalThis, basePath = '/survival' }) {
-    Object.assign(this, { onRoom, onStatus, onError, request, Socket, url, epoch, timers, basePath });
+  constructor({ onRoom, onStatus, onError, onMessage, request = call, Socket = WebSocket, url = survivalSocketUrl, epoch = sessionVersion, timers = globalThis, basePath = '/survival' }) {
+    Object.assign(this, { onRoom, onStatus, onError, onMessage, request, Socket, url, epoch, timers, basePath });
     this.owner = epoch(); this.appearances = new Map(); this.room = null; this.operation = 0;
     this.net = new RoomSocket({
       url: (id) => this.url(id), Socket, timers, current: () => this.current(), reconnectMs: 30_000, backoffMs: 500,
@@ -17,6 +17,7 @@ export class SurvivalClient {
       onMessage: (m) => {
         if (m.t === 'denied') return this.onError?.(m.message);
         if (m.room) { this.net.online(); this.accept(m); }
+        else this.onMessage?.(m);
       },
     });
   }

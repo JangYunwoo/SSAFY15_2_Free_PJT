@@ -1,0 +1,25 @@
+{
+  "_comment": "섬 이동 속도 상수 (14번 T4). 프론트 movementSpeed.js 와 서버 IslandMoveGuard 가 같이 읽는다. 속도 단위는 걷기 = 월드 m/s, 차 = 차 물리 단위 (월드 m/s = 값 × carStride)",
+  "worldScale": 1.5,
+  "walkSpeed": 6,
+  "travelWalkSpeed": 4.2,
+  "sprintMultiplier": 1.6,
+  "adminSprintMultiplier": 4,
+  "qaFastMultiplier": 8,
+  "qaFastPlayerIds": ["a4285f9c-3af8-442d-9f83-5231513232e5"],
+  "carTurboMultiplier": 2.5,
+  "expressRoadMultiplier": 1.5,
+  "speedometerKmhPerUnit": 9,
+  "f1AutoTopSpeedKmh": 3000,
+  "gradeSpeed": { "COMMON": 1, "PREMIUM": 1.3, "RARE": 1.6, "ELITE": 2.2 },
+  "carStride": 0.75,
+  "maxBoostSpeed": 25,
+  "guard": {
+    "walkFactor": 2,
+    "slack": 1.5,
+    "jitterSeconds": 0.3,
+    "carNear": 3,
+    "warpGapMs": 3000,
+    "warpWindowMs": 3000
+  }
+}

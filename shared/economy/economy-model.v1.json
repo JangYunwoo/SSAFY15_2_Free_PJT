@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "about": "13번 3장 30일 경제 시뮬레이션 입력 (scripts/economy-sim.mjs). codeBound=true 인 값은 EconomyModelConsistencyTest 가 코드 상수 · 설정 기본값 · 마이그레이션 시드와 같은지 확인한다. assumption 은 코드에 없는 플레이 모델 가정이다.",
+  "dayBoundaryKst": "05:00",
+  "simulation": { "days": 30, "seeds": 100, "baseSeed": 20261101 },
+
+  "caps": {
+    "codeBound": true,
+    "GAME_REWARD": 3000,
+    "FISH_SALE": 1500,
+    "NPC_REQUEST": 800,
+    "SEASON_REWARD": 8000,
+    "FARM_SALE": 2000,
+    "DAILY_ACTIVE_SOFT": 6000
+  },
+  "softCaps": {
+    "codeBound": true,
+    "note": "10장 #4: 기준(caps.FARM_SALE · caps.DAILY_ACTIVE_SOFT)을 넘은 부분은 각자의 overBps 만 준다 (내림). 합계는 실제 지급액(원장) 기준. 작물 한도가 먼저, 그 뒤 전체 소프트캡. 10장 #10: 전체 소프트캡 비율 50% → 30% (13번 값, DAILY_ACTIVE_SOFT_CAP_OVER_BPS) · 작물 한도 비율은 50% 그대로 (고나현 값)",
+    "FARM_SALE": { "enabled": false, "overBps": 5000, "flag": "FARM_SALE_DAILY_CAP", "reasons": ["FARM_CROP_SELL"],
+      "why": "농사 값은 고나현 담당 — 장치만 넣고 기본 꺼짐. 시뮬은 --farm-cap on|off 로 둘 다 본다" },
+    "DAILY_ACTIVE_SOFT": { "enabled": true, "overBps": 3000, "flag": "DAILY_ACTIVE_SOFT_CAP", "reasons": ["GAME_REWARD", "FISH_SALE", "FARM_CROP_SELL", "QUEST_REWARD"],
+      "why": "일회성(MAIN_STORY_REWARD · FISH_COLLECTION_REWARD) · SEASON_REWARD · BUSINESS_SETTLEMENT · 마켓 · 카지노는 세지도 깎지도 않는다" }
+  },
+  "fatigue": { "codeBound": true, "freeRuns": 5, "stepBps": 800, "floorBps": 5000 },
+
+  "sources": [
+    { "key": "DELIVERY", "incomeSource": "DELIVERY", "designHourly": 600, "designHourlyCost": 0, "fatigue": false, "countsAsIncome": true,
+      "model": "fixedDaily", "amount": 580, "minutes": 30, "note": "일일 의뢰 + 모두 끝내기 보너스 (1-1 표: 약 580)" },
+    { "key": "NPC_REQUEST", "incomeSource": "NPC_REQUEST", "designHourly": 800, "designHourlyCost": 0, "fatigue": false, "countsAsIncome": true,
+      "model": "fixedDaily", "amount": 800, "minutes": 35, "cap": "NPC_REQUEST",
+      "note": "주민 부탁. 10장 #3 부터 IncomeSource.NPC_REQUEST 로 income_events 기록 (반복 감소 없음)" },
+    { "key": "MINIGAME", "incomeSource": "MINIGAME", "designHourly": 700, "designHourlyCost": 0, "fatigue": true, "countsAsIncome": true,
+      "cap": "GAME_REWARD", "runMinutes": 3, "hourly": { "p10": 350, "p50": 700, "p90": 1400 }, "note": "p90 = 카메라 ×4" },
+    { "key": "KART", "incomeSource": "KART", "designHourly": 900, "designHourlyCost": 0, "fatigue": true, "countsAsIncome": true,
+      "cap": "GAME_REWARD", "runMinutes": 4, "hourly": { "p10": 450, "p50": 900, "p90": 1200 },
+      "note": "카트 멀티 방 RANK_COINS 기준 (서버 판정). 10장 #3 부터 혼자 GP 는 순위 코인 없이 시간 보너스만 (KART_SOLO_RANK_COINS=false) — 혼자 GP 만 하면 이보다 낮다" },
+    { "key": "RACING", "incomeSource": "RACING", "designHourly": 900, "designHourlyCost": 0, "fatigue": true, "countsAsIncome": true,
+      "cap": "GAME_REWARD", "runMinutes": 5, "hourly": { "p10": 450, "p50": 900, "p90": 1200 },
+      "note": "assumption: 1장에 시간당 실측이 없어 IncomeSource 설계값 + 카트 분포. 리그 단계 보상(일회성)은 넣지 않음" },
+    { "key": "SURVIVAL", "incomeSource": "SURVIVAL", "designHourly": 800, "designHourlyCost": 0, "fatigue": true, "countsAsIncome": true,
+      "cap": "GAME_REWARD", "runMinutes": 8, "hourly": { "p10": 300, "p50": 800, "p90": 1000 } },
+    { "key": "DUCKBOAT", "incomeSource": "DUCKBOAT", "designHourly": 700, "designHourlyCost": 0, "fatigue": true, "countsAsIncome": true,
+      "cap": "GAME_REWARD", "runMinutes": 4, "hourly": { "p10": 200, "p50": 700, "p90": 900 } },
+    { "key": "COOP_BUILD", "incomeSource": "COOP_BUILD", "designHourly": 700, "designHourlyCost": 0, "fatigue": true, "countsAsIncome": true,
+      "cap": "GAME_REWARD", "runMinutes": 10, "hourly": { "p10": 300, "p50": 700, "p90": 900 } },
+    { "key": "FISHING", "incomeSource": "FISHING", "designHourly": 900, "designHourlyCost": 0, "fatigue": false, "countsAsIncome": true,
+      "cap": "FISH_SALE", "runMinutes": 1, "hourly": { "p10": 786, "p50": 931, "p90": 1280 }, "note": "7번 시뮬 (한강 786 · 육지 931 · 먼바다 배 순 1,280)" },
+    { "key": "FARMING", "incomeSource": "FARMING", "designHourly": 750, "designHourlyCost": 250, "fatigue": false, "countsAsIncome": true,
+      "model": "farm", "note": "shared/crops.json 을 그대로 읽어 칸 · 단계 · 물주기를 흉내 낸다 (작물 하루 한도 softCaps.FARM_SALE, 기본 꺼짐)" }
+  ],
+  "excludedSources": [
+    { "key": "MARKET", "incomeSource": "MARKET", "designHourly": 400, "designHourlyCost": 0, "why": "플레이어 간 이동 (생성 아님). 수수료 5% 만 소각" },
+    { "key": "PROPERTY", "incomeSource": "PROPERTY", "designHourly": 0, "designHourlyCost": 0, "why": "부동산 보유 수입 0 (V20261026012038, 11번)" },
+    { "key": "CASINO", "incomeSource": "CASINO", "designHourly": 0, "designHourlyCost": 0, "why": "countsAsIncome=false · 기대값 < 0 (6장)" },
+    { "key": "LOTTERY", "incomeSource": null, "why": "오락 (기대값 약 0.41)" },
+    { "key": "RACE_CUP_SEASON_DRAIN", "incomeSource": null, "why": "10장 #3: 리그 단계 · 시즌 · 레이스 컵 · 게임 시즌 · 점검 보상은 SEASON_REWARD (GAME_REWARD 하루 한도 밖, 28일 합계 caps.SEASON_REWARD 상한). 이벤트성 · 일회성이라 30일 시뮬 수입에는 아직 넣지 않는다 (상한 8,000 = 일반 사용자 3~4일치)" }
+  ],
+
+  "farm": {
+    "catalog": "shared/crops.json",
+    "assumption": { "visitOverheadMinutes": 1.5, "actionSeconds": 5 },
+    "note": "칸 하나 행동 = 물주기 1번 (수확 칸은 수확 + 다시 심기 + 물주기를 한 행동으로 센다)"
+  },
+
+  "oneTime": {
+    "codeBound": true,
+    "SEOUL_ARRIVAL": 1000,
+    "FARM_STARTER": 520,
+    "SIDE_CASINO": 250,
+    "FINALE": 5000,
+    "FISH_DEX_TOTAL": 830,
+    "unbound": ["SIDE_CASINO", "FISH_DEX_TOTAL"],
+    "unboundWhy": "SIDE_CASINO 는 StoryProgressionService 안 리터럴, FISH_DEX_TOTAL 은 7번 도감 합계 추정 (1-1 표)"
+  },
+  "finale": { "codeBound": true, "activeDays": 14, "settlements": 3, "profitableSettlements": 2,
+    "assumption": { "masteryPlayHours": 35, "note": "모든 게임 숙련 Lv 15 를 누적 플레이 35시간으로 대신 (2장: 5막 35~60시간)" } },
+  "fishDex": { "assumption": { "minutesToComplete": 600 } },
+
+  "sinks": {
+    "codeBound": true,
+    "cafePerDay": 45,
+    "taxiPerDay": 50,
+    "upkeep": { "STUDIO": 80, "DELUXE": 150, "PENTHOUSE": 400, "vehicleWeekly": 60, "maxBilledVehicles": 3 },
+    "note": "taxiPerDay 는 assumption (요금을 클라이언트가 보냄 · 거리 모델 없음). cafe 는 CafeService.MENU americano"
+  },
+
+  "vehicleWear": {
+    "codeBound": true,
+    "enabled": false, "registrationTaxEnabled": false,
+    "racesPerWear": 10, "wearStep": 10, "floor": 50, "slowBelow": 70, "slowPct": 3,
+    "repairBpsPerPoint": 10, "weeklyCap": 300, "registrationTaxBps": 500, "freeCars": 1,
+    "contents": ["KART", "RACING"],
+    "assumption": { "repairAtOrBelow": 80, "note": "주 끝(7일마다)에 내구도가 80% 이하면 정비소에서 고친다. 시뮬은 차 1대라 등록세(2대째부터)는 0" },
+    "note": "13번 5장 · 10장 #9 (vehicle/VehicleWear). 기본 꺼짐 = VEHICLE_WEAR_ENABLED · VEHICLE_REGISTRATION_TAX_ENABLED (고나현 합의 후 켜기). node scripts/economy-sim.mjs --vehicle-wear 로 켠 결과를 본다"
+  },
+
+  "lateSinks": {
+    "note": "10장 #10: 프리미엄 아파트 뒤 자발적 회수처 (고나현 협의 — 집 확장 · 가구 가격대). 코드에 아직 없어 기본 꺼짐. --home-expansion N 으로 켠 결과를 본다",
+    "homeExpansion": { "enabled": false, "price": 25000,
+      "assumption": { "scenarios": ["CASUAL", "SKILLED"], "reserve": 2000, "note": "프리미엄 뒤 한 번, 잔액 2,000 을 남길 수 있을 때 산다 (집중은 회수처를 안 씀)" } }
+  },
+
+  "loan": { "codeBound": true, "ltvPct": 70, "dailyRateBps": 100, "termDays": 14, "graceDays": 7, "minCash": 10, "maxCash": 500, "maxActive": 3 },
+  "property": { "codeBound": true, "sellBasis": "CURRENT", "maxHeld": 5, "storyFirstHomeRepayBps": 0, "storyPremiumRequiresNoLoan": false },
+
+  "prices": {
+    "codeBound": true,
+    "note": "카탈로그 스냅샷 (고나현 · 11번 값이 원본). 마이그레이션 시드와 비교한다",
+    "firstCar": 4800,
+    "firstHome": 5000,
+    "firstHomeType": "STUDIO",
+    "premiumApt": { "min": 8800, "max": 8800 }
+  },
+
+  "business": {
+    "codeBound": true,
+    "bonusBps": 2000, "bonusCap": 2000, "rentBps": 200, "rentCap": 3000, "penalty": 500, "taxBps": 1000, "taxV2": true,
+    "sectors": {
+      "FISHERY": { "registrationFee": 3000, "weeklyOperatingCost": 800, "contractTarget": 12, "contents": ["FISHING"] },
+      "AGRI": { "registrationFee": 3000, "weeklyOperatingCost": 800, "contractTarget": 12, "contents": ["FARMING"] },
+      "MOTORSPORT": { "registrationFee": 5000, "weeklyOperatingCost": 1200, "contractTarget": 8, "contents": ["KART", "RACING"] },
+      "REAL_ESTATE": { "registrationFee": 8000, "weeklyOperatingCost": 1000, "contractTarget": 1, "contents": ["PROPERTY"] }
+    },
+    "v2": {
+      "codeBound": true,
+      "note": "13번 #8 사업 v2 (BUSINESS_V2_ENABLED). BusinessV2Rules 와 같은 값. assumption 은 시뮬 가정",
+      "enabled": true,
+      "baseSales": 20, "equipmentPrice": [0, 0, 4000, 10000], "profitCap": [0, 1500, 2500, 3500],
+      "markupBps": 3000, "packagingPerUnit": 2, "sponsorSlotFee": 30, "stallBps": 5000, "missionsMissedBps": 5000,
+      "startReputation": 30, "repMissionsDone": 10, "repContractMet": 5, "repPenalty": -5, "repOverflowUnit": 200, "repOverflowMax": 5,
+      "flyer": { "enabled": true, "price": 100, "reputation": 2, "perWeek": 3,
+        "assumption": { "printsPerWeek": { "NEW": 0, "CASUAL": 2, "SKILLED": 3, "GRINDER": 3 }, "reserve": 500,
+          "note": "13번 5장 · 10장 #9 홍보 전단 (BusinessService.printFlyer, 사업 v2 와 같이 켜짐). 정산 전 주마다 n번 인쇄 (잔액 500 남길 때만)" } },
+      "assumption": {
+        "fishUnitValue": 40,
+        "siteBps": 5000,
+        "siteNote": "BusinessSiteProvider 기본 구현 = 노점만 (11번 사업장 규칙 전)",
+        "missionsDoneRate": { "NEW": 0.5, "CASUAL": 0.7, "SKILLED": 1.0, "GRINDER": 1.0 },
+        "equipment": { "NEW": { "maxLevel": 1 }, "CASUAL": { "maxLevel": 2, "after": "PREMIUM_APT", "reserve": 2000 },
+                       "SKILLED": { "maxLevel": 3, "after": "PREMIUM_APT", "reserve": 0 }, "GRINDER": { "maxLevel": 3, "after": "PREMIUM_APT", "reserve": 0 } },
+        "deliverNote": "생산한 만큼(판매 상한까지) 납품한다고 본다. 납품분 원가는 생산 때 이미 지급한 것으로 셈 (시점만 다름)"
+      }
+    }
+  },
+
+  "goals": ["FIRST_CAR", "FIRST_HOME", "LOAN_REPAID", "BUSINESS", "PREMIUM_APT"],
+
+  "scenarios": [
+    { "key": "NEW", "label": "신규", "minutesPerDay": [40, 70], "daysPerWeek": 5, "sessions": [1, 1], "skill": [0.1, 0.3],
+      "policy": "story", "runsPerContent": [2, 4], "npcRequests": false,
+      "storyOrder": ["MINIGAME", "FISHING", "KART", "DUCKBOAT", "SURVIVAL", "COOP_BUILD", "RACING"],
+      "sinks": { "cafe": true, "taxi": true, "upkeep": false, "decorPerWeek": 0 },
+      "farm": { "maxPlots": 4, "expandAfter": null, "reserve": 0 } },
+    { "key": "CASUAL", "label": "일반", "minutesPerDay": [90, 150], "daysPerWeek": 6, "sessions": [1, 2], "skill": [0.5, 0.5],
+      "policy": "favorites", "favorites": 3, "npcRequests": true,
+      "sinks": { "cafe": true, "taxi": true, "upkeep": true, "decorPerWeek": 300 },
+      "farm": { "maxPlots": 8, "expandAfter": "FIRST_HOME", "reserve": 500 } },
+    { "key": "SKILLED", "label": "숙련", "minutesPerDay": [180, 180], "daysPerWeek": 7, "sessions": [2, 2], "skill": [0.7, 0.9],
+      "policy": "greedy", "npcRequests": true,
+      "sinks": { "cafe": false, "taxi": true, "upkeep": true, "decorPerWeek": 0 },
+      "farm": { "maxPlots": 16, "expandAfter": "FIRST_CAR", "reserve": 0 } },
+    { "key": "GRINDER", "label": "집중", "minutesPerDay": [360, 480], "daysPerWeek": 7, "sessions": [4, 5], "skill": [0.9, 0.9],
+      "policy": "greedy", "npcRequests": true,
+      "sinks": { "cafe": false, "taxi": false, "upkeep": false, "decorPerWeek": 0 },
+      "farm": { "maxPlots": 16, "expandAfter": null, "reserve": 0 } }
+  ],
+
+  "check": {
+    "monopolyShare": 0.40,
+    "bestOverSecond": 1.5,
+    "bestOverSecondDays": 10,
+    "adminWarnMultiple": 2.0,
+    "inflation": { "window": [15, 30], "createBurnRatio": 3.0, "balanceGrowthRate": 0.60, "nothingToBuyDays": 7, "nothingToBuyMultiple": 2 },
+    "tooFast": { "CASUAL": 12, "GRINDER": 5 },
+    "tooSlow": { "NEW": 7 },
+    "gapNetWorth": 4.0,
+    "diversity": { "minSources": 5, "ofMedian": 0.70, "exclude": ["FISHING", "FARMING"] }
+  }
+}

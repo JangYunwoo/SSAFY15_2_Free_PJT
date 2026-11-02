@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rbox, toonMat, basic, blobShadow } from './toon.js';
+import { rbox, toonMat, basic, blobShadow, solidObject } from './toon.js';
 import { T, ACTOR } from './seoulMap.js';
 import { nearSmallBridge } from './terrainSurface.js';
 import { sfx } from './sfx.js';
@@ -94,7 +94,7 @@ export class Car {
     this.world = world;
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.root.visible = false;
     this.root.scale.setScalar(CAR_SCALE);
-    this.body = makeBody(color); this.root.add(this.body);
+    this.body = solidObject(makeBody(color)); this.root.add(this.body);
     this.wheels = [];
     this.shadow = blobShadow(this.root, 1); this.shadow.scale.set(0.95, 1, 1.55);
     world.scene.add(this.root);
@@ -112,10 +112,10 @@ export class Car {
     for (const w of this.wheels) this.root.remove(w);
     const a = tpl.attachment, r = a.wheelRadius;
     // hideWheels: 그린 앞모습 캐릭터처럼 바퀴 없이 달리는 몸 (조향 계산용 바퀴는 남기고 안 보이게)
-    this.wheels = a.wheels.map(([x, z]) => { const w = makeWheel(r, a.hub); w.position.set(x, r, z); w.userData.front = z > 0; w.visible = !a.hideWheels; this.root.add(w); return w; });
+    this.wheels = a.wheels.map(([x, z]) => { const w = makeWheel(r, a.hub); w.position.set(x, r, z); w.userData.front = z > 0; w.visible = !a.hideWheels; this.root.add(solidObject(w)); return w; });
   }
   // 겉모습 바꾸기 (AI 생성 GLB 의 scene). 앞이 +z, 바닥이 y=0 이어야 함
-  setBody(obj) { this.root.remove(this.body); this.body = obj; this.root.add(obj); }
+  setBody(obj) { this.root.remove(this.body); this.body = solidObject(obj); this.root.add(obj); }
 
   // 차가 (x, z)에 heading 방향으로 들어갈 수 있는지: 차 네 모서리·옆·가운데가 모두 걸을 수 있는 땅
   //  지천 작은 다리는 1~2칸 폭이고 다리 끝 둑도 물가를 둥글게 다듬느라 좁아져서, 차 폭(1.5m)이 다 올라가면 거의 못 건넘.
@@ -176,7 +176,7 @@ export class Car {
     const f1Auto = this.tpl.realModel === 'f1' && keys.has(F1_AUTO_SPEED);
     const maxV = f1Auto
       ? (F1_AUTO_TOP_SPEED_KMH / SPEEDOMETER_KMH_PER_UNIT) * surfaceMultiplier(P, surface) * Math.min(1, slope)
-      : carSpeedLimit(P, { turbo: boost, surface }) * slope; // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
+      : carSpeedLimit(P, { turbo: boost, surface, grade: this.tpl.grade }) * slope; // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게 · 등급 속도
     const accel = P.accel * (f1Auto ? F1_AUTO_ACCEL_MULTIPLIER : 1);
     const brake = P.brake * (f1Auto ? F1_AUTO_BRAKE_MULTIPLIER : 1);
     if (thr > 0) {

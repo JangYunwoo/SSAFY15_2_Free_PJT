@@ -6,7 +6,7 @@
 export const FP_EYE = 1.155;                // 눈높이 (주민 키 1.7 기준 · ACTOR 곱하기 전) · 캐릭터의 그려진 눈 높이 EYE_HEIGHT 와 같게
 export const FP_FWD = 0.2;                  // 눈을 목 축보다 앞으로 (ACTOR 곱하기 전) · 큰 머리라 목 위에 두면 내려다볼 때 어깨만 보임 → 끝까지 내려다보면 배·흔드는 손·신발이 보임
 export const FP_LOOK = { min: -1.2, max: 1.2, start: 0.12 }; // 위아래 보기 (+ 가 아래)
-export const FP_CURVE = 0.35;               // 지평선 휨 배율 (팔각정 망원경과 같음 · 눈높이에선 멀리가 덜 가라앉게)
+export const FP_CURVE = 0.35;               // 지평선 휨 배율 (눈높이에선 멀리가 덜 가라앉게 · 남산타워 전망대는 tour.js VIEW)
 export const FP_WHEEL_PUSH = 240;           // 가장 가까이 당긴 뒤 휠을 이만큼 더 굴리면 1인칭
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));

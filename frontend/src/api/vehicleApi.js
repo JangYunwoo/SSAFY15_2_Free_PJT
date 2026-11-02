@@ -4,7 +4,7 @@
 //    모양만 먼저 받아 기본 성능으로 달리는 어정쩡한 순간이 생김
 //  - 아직 차를 안 골랐으면 vehicleAssetId 가 null (오류가 아님). 그때는 기본 차로 탐
 // ============================================================
-import { call } from './v1.js';
+import { call, newKey } from './v1.js';
 
 // 월드 목록에서 동글스울 찾기. 월드 id 는 서버가 만든 UUID 라 클라이언트가 알 수 없음
 export async function findWorld(code = 'seoul-island') {
@@ -53,3 +53,10 @@ export function saveAppearance(vehicleAssetId, expectedRevision, appearance) {
 
 // 내 자동차 만들기 진입 화면 설정: 새 화면을 쓸지 · AI 제작 비용 · 예상 시간 · 지금 쓸 수 있는지 (읽기 전용)
 export const vehicleCreationOptions = () => call('GET', '/vehicle-creation/options');
+
+// 정비소 (13번 5장 · 10장 #9): 내 차 내구도 · 수리비 · 이번 주 남은 상한. 꺼져 있으면 { enabled: false, items: [] }
+export const vehicleDurability = () => call('GET', '/me/vehicles/durability');
+
+// 차 수리: 본문 없음 (금액 · 내구도는 서버가 정함). 같은 key 재전송 = 같은 응답 · 한 번만 차감
+export const repairVehicle = (vehicleAssetId, key = newKey()) =>
+  call('POST', `/me/vehicles/${encodeURIComponent(vehicleAssetId)}/repair`, null, key);

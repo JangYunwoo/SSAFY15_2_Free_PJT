@@ -1,0 +1,42 @@
+[
+  {"id": "seohyun.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음냐… 분홍색 조금만 더…", "emotion": "neutral"},
+    {"text": "알람 끄고… 오 분만…", "emotion": "neutral"},
+    {"text": "제일 큰 벽… 내 거야…", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "seohyun.mutter.brunch.1", "kind": "mutter", "topic": "mutter.brunch", "replies": [
+    {"text": "하암… 시리얼 눅눅해졌다.", "emotion": "neutral"},
+    {"text": "오늘은 뭐 그리지… 아, 눈 큰 고양이 좋다.", "emotion": "happy"},
+    {"text": "커피가 아직 안 돈다… 해는 왜 이렇게 밝아.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "seohyun.mutter.graffiti.1", "kind": "mutter", "topic": "mutter.graffiti", "replies": [
+    {"text": "여기에 노랑 한 줄… 헐, 미쳤다.", "emotion": "happy"},
+    {"text": "칙칙, 칙… 스프레이 다 떨어져 간다.", "emotion": "neutral"},
+    {"text": "캐릭터 눈은 조금 더 크게, 그렇지!", "emotion": "happy"},
+    {"text": "이 전봇대는 아직 비어 있네. 하나 붙이자.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "seohyun.mutter.street.1", "kind": "mutter", "topic": "mutter.street", "replies": [
+    {"text": "와, 저 버스킹 목소리 완전 작품인데?", "emotion": "happy"},
+    {"text": "다들 언제 와… 노래방 문 닫겠다.", "emotion": "neutral"},
+    {"text": "밤에 보니까 내 벽 더 예쁘다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "seohyun.mutter.club.1", "kind": "mutter", "topic": "mutter.club", "replies": [
+    {"text": "이 노래 미쳤다! 쿵, 쿵, 쿵!", "emotion": "happy"},
+    {"text": "한 곡만 더, 진짜 한 곡만 더!", "emotion": "happy"},
+    {"text": "목 다 쉬었다, 그래도 최고야.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "seohyun.mutter.dawn.1", "kind": "mutter", "topic": "mutter.dawn", "replies": [
+    {"text": "강물 색 지금이 제일 예쁘다…", "emotion": "neutral"},
+    {"text": "컵라면 국물 따뜻하다… 행복해.", "emotion": "happy"},
+    {"text": "꾸벅… 아, 졸았다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "seohyun.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "어, 안녕!", "emotion": "happy"},
+    {"text": "오늘 분위기 좋다!", "emotion": "happy"},
+    {"text": "하암… 안녕.", "emotion": "neutral", "when": {"time": ["morning", "noon"]}},
+    {"text": "밤 홍대 와, 신나!", "emotion": "happy", "when": {"time": ["evening", "night"]}},
+    {"text": "그리는 중이야! 이따 봐!", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "{name}! 반가워!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 이따 같이 놀자!", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

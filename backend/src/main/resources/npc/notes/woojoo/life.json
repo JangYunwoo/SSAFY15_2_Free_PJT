@@ -1,0 +1,38 @@
+[
+  {"id": "woojoo.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "polish": "allow", "replies": [
+    {"text": "음냐… 별이 하나, 둘…", "emotion": "neutral"},
+    {"text": "페달… 천천히…", "emotion": "neutral"},
+    {"text": "선인장아… 물 줄게…", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.mutter.morning.1", "kind": "mutter", "topic": "mutter.morning", "polish": "allow", "replies": [
+    {"text": "토스트가 바삭하다. 천천히 먹자.", "emotion": "happy"},
+    {"text": "몽이야, 오늘도 잎이 반짝이네.", "emotion": "happy"},
+    {"text": "호수에 오리 가족이 나왔다.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.mutter.greenhouse.1", "kind": "mutter", "topic": "mutter.greenhouse", "polish": "allow", "replies": [
+    {"text": "이 잎은 조금 목마르구나. 물 줄게.", "emotion": "neutral"},
+    {"text": "새순이 났네. 수고했어.", "emotion": "happy"},
+    {"text": "이건 극락조화예요, 새 닮았죠?", "emotion": "happy"},
+    {"text": "잠깐만… 구름이 지나간다.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.mutter.ride.1", "kind": "mutter", "topic": "mutter.ride", "polish": "allow", "replies": [
+    {"text": "바람 좋다. 조금만 더 가자.", "emotion": "happy"},
+    {"text": "강물 반짝인다… 천천히 보고 가야지.", "emotion": "happy"},
+    {"text": "노들섬까지 얼마 안 남았다.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.mutter.zoneout.1", "kind": "mutter", "topic": "mutter.zoneout", "polish": "allow", "replies": [
+    {"text": "강물은 서두르지 않네.", "emotion": "neutral"},
+    {"text": "저건 북두칠성… 아니, 비행기구나.", "emotion": "happy"},
+    {"text": "라면 국물 따뜻하다.", "emotion": "happy"},
+    {"text": "오늘도 하늘 봤으니 됐다.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.passby.1", "kind": "passby", "topic": "passby", "polish": "allow", "replies": [
+    {"text": "안녕.", "emotion": "happy"},
+    {"text": "천천히 가.", "emotion": "happy"},
+    {"text": "바람 좋다, 그치?", "emotion": "happy"},
+    {"text": "어두워, 조심히 가.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "물 주는 중이야, 이따 봐.", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "{name}, 안녕! 반가워.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 이따 강 보러 와.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ]}
+]

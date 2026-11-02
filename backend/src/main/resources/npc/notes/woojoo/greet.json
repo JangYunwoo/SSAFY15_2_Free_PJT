@@ -1,0 +1,47 @@
+[
+  {"id": "woojoo.greet.1", "topic": "greet", "replies": [
+    {"text": "음… 왔구나, 바람 좋은 날이야.", "emotion": "happy"},
+    {"text": "안녕, 천천히 와도 돼. 나 어디 안 가.", "emotion": "happy"},
+    {"text": "어, 안녕. 마침 하늘 보고 있었어, 같이 볼래?", "emotion": "happy"},
+    {"text": "좋은 아침이야. 토스트 한 입 먹다가 너 봤어.", "emotion": "happy", "when": {"slot": ["morning"]}},
+    {"text": "안녕, 지금 온실에서 물 주는 중이야. 잠깐 얘기하는 건 괜찮아.", "emotion": "happy", "when": {"slot": ["greenhouse"]}},
+    {"text": "어, 안녕! 자전거 잠깐 세울게, 얘기하자.", "emotion": "happy", "when": {"slot": ["ride"]}},
+    {"text": "안녕, 여기 앉아. 강물 소리 좋지?", "emotion": "happy", "when": {"slot": ["zoneout"]}},
+    {"text": "으음… 자다 깼어, 무슨 일 있어?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보는 얼굴이네. 나는 강서에 사는 신우주야, 반가워.", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "{name}, 또 왔네. 얼굴 보니까 마음이 편해져.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}! 보고 싶었어, 오늘 하루는 어땠어?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 기다렸어. 오늘 노들섬 노을 같이 보러 갈래?", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔구나. 지난번에 했던 얘기, 강 보면서 가끔 생각났어.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어? 그날 밤하늘에 별이 많았대.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔구나, 시험은 어땠어? 어떻게 됐든 고생 많았어.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "안녕, 면접은 잘 보고 왔어? 떨렸을 텐데 대단해.", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아? 무리하지 말고 천천히 해.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 끝났어? 새 집 창밖으론 뭐가 보여?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식, 아직도 생각하면 나까지 웃음이 나.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "woojoo.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만이야. 그동안 잘 지냈어?", "emotion": "happy"},
+    {"text": "와, 오랜만이다. 그사이 온실에 꽃이 몇 개 더 폈어.", "emotion": "happy"},
+    {"text": "음… 오랜만이네, 천천히 그동안 얘기해 줘.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.bye.1", "topic": "bye", "replies": [
+    {"text": "응, 조심히 가. 또 와.", "emotion": "happy"},
+    {"text": "잘 가. 가는 길에 하늘 한 번 봐.", "emotion": "happy"},
+    {"text": "어두우니까 천천히 가. 강바람 차다.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "woojoo.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자. 좋은 꿈 꿔.", "emotion": "happy"},
+    {"text": "응, 잘 자. 나도 별 몇 개만 더 세고 들어갈게.", "emotion": "happy"},
+    {"text": "벌써 아침인데? 그래도 푹 자.", "emotion": "surprised", "when": {"time": ["morning"]}}
+  ]},
+  {"id": "woojoo.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "처음 왔구나, 반가워. 서두르지 말고 천천히 둘러봐.", "emotion": "happy"},
+    {"text": "환영해. 저녁에 노들섬 가 봐, 강물 보면 마음이 편해져.", "emotion": "happy"},
+    {"text": "어서 와. 길 모르겠으면 나한테 물어봐, 같이 걸어 줄게.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.call_me.1", "kind": "reply", "topic": "call_me", "says": ["우주야", "우주 형", "우주 오빠"], "keys": ["우주야", "우주형", "우주오빠", "우주씨", "신우주"], "polish": "allow", "replies": [
+    {"text": "응, 불렀어? 나 여기 있어.", "emotion": "happy"},
+    {"text": "음… 왜, 천천히 말해.", "emotion": "happy"}
+  ]}
+]

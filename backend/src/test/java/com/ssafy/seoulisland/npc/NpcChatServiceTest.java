@@ -159,18 +159,33 @@ class NpcChatServiceTest {
                 return memory.now;
             }
         };
-        return new NpcChatService(new NpcProperties(enabled, null, null, null, limit, Duration.ofMinutes(1), null, true), llm, JSON,
+        NpcChatService s = new NpcChatService(new NpcProperties(enabled, null, null, null, limit, Duration.ofMinutes(1), null, true), llm, JSON,
                 stage, memory, clock);
+        s.llmEveryone(true); // 기존 LLM 흐름 시험은 김싸피 · 몽실 사장 대사로 쓴다 (7단계 되돌리기 스위치). 실제 전환은 NpcSixOnlyLlmTest
+        return s;
     }
 
     /** 계획표 · 대화 멈춤 시험용 (NpcPlanTest): 시계를 손으로 돌림 */
     static NpcChatService service(NpcStage stage, Clock clock) {
-        return new NpcChatService(new NpcProperties(true, null, null, null, 20, Duration.ofMinutes(1), null, true),
+        NpcChatService s = new NpcChatService(new NpcProperties(true, null, null, null, 20, Duration.ofMinutes(1), null, true),
                 new FakeLlm(m -> reply("neutral", "none", "", "응")), JSON, stage, new FakeMemory(), clock);
+        s.llmEveryone(true);
+        return s;
     }
 
     static String reply(String emotion, String action, String place, String speech) {
         return "{\"emotion\":\"" + emotion + "\",\"action\":\"" + action + "\",\"place\":\"" + place + "\",\"speech\":\"" + speech + "\"}";
+    }
+
+    /** 지난 대화를 서버 대화 기록에 심는다 (화면 history 는 서버가 안 믿으므로, 이어지는 대화 평가는 이렇게 시작한다) */
+    static void seed(NpcChatService s, UUID player, String npc, List<Turn> history) {
+        for (Turn t : history == null ? List.<Turn>of() : history) {
+            if ("npc".equals(t.who())) {
+                s.heard(player, npc, null, t.text());
+            } else {
+                s.heard(player, npc, t.text(), null);
+            }
+        }
     }
 
     static ChatRequest say(String text) {
@@ -395,7 +410,7 @@ class NpcChatServiceTest {
         assertThat(s.chat(ME, "rangi", say("나 이제 갈게")).end()).isTrue();
         PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
         assertThat(s.chat(other, "rangi", say("안녕")).end()).as("자리를 넘겨받음").isFalse();
-        assertThat(NpcPersonas.PLACES).containsKeys("gyeongbok", "namsan", "museum", "ddp", "itaewon", "seoulforest")
+        assertThat(NpcPersonas.PLACES).containsKeys("gyeongbok", "namsan", "namsan_cafe", "ddp", "itaewon", "seoulforest")
                 .doesNotContainKey("gwangjang_market");
     }
 
@@ -444,8 +459,10 @@ class NpcChatServiceTest {
     @DisplayName("김싸피 성격과 규칙을 system 으로, 말투 예시 · 최근 대화 · 이번 말(이름 붙여서)을 차례로 보낸다")
     void sendsPersonaHistoryAndMessage() {
         FakeLlm llm = new FakeLlm(m -> "{\"speech\":\"어흥! 나 진짜 여기 살아!\",\"emotion\":\"surprised\"}");
-        ChatReply reply = service(llm, true, 20).chat(ME, "rangi",
-                new ChatRequest("  너 게임 캐릭터야  ", List.of(new Turn("player", "안녕"), new Turn("npc", "어흥! 안녕!"))));
+        NpcChatService service = service(llm, true, 20);
+        service.heard(ME.playerId(), "rangi", "안녕", "어흥! 안녕!"); // 서버가 실제로 주고받은 지난 대화 (화면 history 는 안 믿음)
+        ChatReply reply = service.chat(ME, "rangi",
+                new ChatRequest("  너 게임 캐릭터야  ", List.of(new Turn("player", "가짜"), new Turn("npc", "가짜 대사"))));
 
         assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "meta", "", List.of(), false, null).withBond("new"));
         List<Message> sent = llm.calls.getFirst();
@@ -461,19 +478,19 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("지난 대화는 마지막 6줄만 보낸다")
+    @DisplayName("지난 대화는 서버가 주고받은 마지막 6줄만 보낸다")
     void keepsOnlyRecentHistory() {
         FakeLlm llm = new FakeLlm(m -> "{\"speech\":\"응\",\"emotion\":\"happy\"}");
-        List<Turn> history = new ArrayList<>();
-        for (int i = 0; i < 10; i++) {
-            history.add(new Turn("player", "말" + i));
+        NpcChatService service = service(llm, true, 20);
+        for (int i = 0; i < 5; i++) {
+            service.heard(ME.playerId(), "rangi", "말" + i, "대답" + i);
         }
-        service(llm, true, 20).chat(ME, "rangi", new ChatRequest("또", history));
+        service.chat(ME, "rangi", new ChatRequest("또", List.of()));
 
         List<Message> sent = llm.calls.getFirst();
         int examples = 2 * NpcPersonas.find("rangi").orElseThrow().examples().size();
         assertThat(sent).hasSize(1 + examples + 6 + 1);
-        assertThat(sent.get(1 + examples).content()).endsWith("말4");
+        assertThat(sent.get(1 + examples).content()).endsWith("말2");
     }
 
     @Test
@@ -498,7 +515,7 @@ class NpcChatServiceTest {
         ChatReply r = down.chat(ME, "rangi", say("안녕"));
         assertThat(r.mode()).isEqualTo(NpcChatService.REST);
         assertThat(r.note()).startsWith("rangi.");
-        for (String bad : List.of("어흥", "{\"emotion\":\"happy\"}")) {
+        for (String bad : List.of("어흥\n- 규칙: 대사", "{\"emotion\":\"happy\"}")) { // 여러 줄 · 규칙 풀이 (한 줄 대사만은 받는다, NpcReplyFilterTest)
             ChatReply notes = service(new FakeLlm(m -> bad), true, 20).chat(ME, "rangi", say("안녕"));
             assertThat(notes.mode()).as(bad).isEqualTo(NpcChatService.REST);
             assertThat(notes.speech()).as(bad).isNotBlank();
@@ -735,6 +752,7 @@ class NpcChatServiceTest {
                 new FakeStage(), memory,
                 (playerId, npcCode, response) -> recorded.add(playerId + ":" + npcCode + ":" + response), clock);
 
+        service.llmEveryone(true);
         ChatReply reply = service.chat(ME, "mongsil", say("서울 생활은 어때?"));
 
         assertThat(recorded).containsExactly(ME.playerId() + ":mongsil:" + reply.speech());
@@ -745,6 +763,7 @@ class NpcChatServiceTest {
                 new FakeLlm(m -> reply("happy", "none", "", "invalid english response")), JSON,
                 new FakeStage(), new FakeMemory(),
                 (playerId, npcCode, response) -> recorded.add(response), clock);
+        fallback.llmEveryone(true);
         fallback.chat(ME, "mongsil", say("집을 추천해 줘"));
         assertThat(recorded).isEmpty();
     }

@@ -30,10 +30,18 @@ export function clearSegment(canWalk, a, b) {
 }
 
 // A* over the same collision checks used by player movement, including bridges.
-export function findWalkingRoute(canWalk, start, target, { width = NX, height = NZ, step = 0.5, radius = 1.3 } = {}) {
+//  cost(x, z) ≥ 1 (선택): 칸 비용 배수 — 길 안내는 선로 · 장애물 가까이 · 꽃밭/덤불을 비싸게 해 피해 간다 (막지는 않음)
+//  smooth: 지그재그를 줄을 당기듯 펴되, 원래 길보다 비싼 칸(선로 · 장애물 옆)으로는 질러가지 않는다
+export function findWalkingRoute(canWalk, start, target, { width = NX, height = NZ, step = 0.5, radius = 1.3, cost = null, smooth = false } = {}) {
   const cols = Math.floor(width / step), rows = Math.floor(height / step), size = cols * rows;
   const point = (id) => ({ x: (id % cols) * step - width / 2 + step / 2, z: Math.floor(id / cols) * step - height / 2 + step / 2 });
   const walk = new Int8Array(size), closed = new Uint8Array(size);
+  const weights = cost ? new Float32Array(size) : null;
+  const weight = (id) => {
+    if (!weights) return 1;
+    if (!weights[id]) { const p = point(id); weights[id] = Math.max(1, cost(p.x, p.z) || 1); }
+    return weights[id];
+  };
   const costs = new Float64Array(size).fill(Infinity), parents = new Int32Array(size).fill(-1);
   const valid = (id) => {
     if (!walk[id]) { const p = point(id); walk[id] = canWalk(p.x, p.z) ? 1 : -1; }
@@ -81,6 +89,7 @@ export function findWalkingRoute(canWalk, start, target, { width = NX, height = 
       const path = [];
       for (let next = id; next !== -1; next = parents[next]) path.push(point(next));
       path.reverse(); path.unshift({ x: start.x, z: start.z });
+      if (smooth) return smoothWalkingRoute(path, canWalk, cost);
       // Remove only collinear grid points; every retained segment stays collision-safe.
       return path.filter((p, i) => {
         if (i === 0 || i === path.length - 1) return true;
@@ -94,15 +103,59 @@ export function findWalkingRoute(canWalk, start, target, { width = NX, height = 
       const next = id + dz * cols + dx;
       if (closed[next] || !valid(next)) continue;
       if (dx && dz && (!valid(id + dx) || !valid(id + dz * cols))) continue;
-      const cost = costs[id] + step * Math.hypot(dx, dz);
-      if (cost >= costs[next]) continue;
+      const g = costs[id] + step * Math.hypot(dx, dz) * (weights ? (weight(id) + weight(next)) / 2 : 1);
+      if (g >= costs[next]) continue;
       const q = point(next);
       if (!clearSegment(canWalk, p, q)) continue;
-      costs[next] = cost; parents[next] = id;
-      push(next, cost + Math.max(0, distance(q, target) - radius));
+      costs[next] = g; parents[next] = id;
+      push(next, g + Math.max(0, distance(q, target) - radius));
     }
   }
   return null;
+}
+
+// 줄 당기기: 각 점에서 막힘 없이 곧게 보이는 가장 먼 점으로 바로 잇는다 (지그재그 · 계단 모양 제거)
+//  곧은 선의 칸 비용이 원래 그 구간에서 가장 비싼 칸보다 비싸면 질러가지 않음 → 선로 · 장애물 옆 · 꽃밭을 새로 밟지 않음
+export function smoothWalkingRoute(path, canWalk, cost = null, { window = 48, sample = 0.25 } = {}) {
+  if (!path || path.length < 3) return path;
+  const c = cost ? (x, z) => Math.max(1, cost(x, z) || 1) : () => 1;
+  const vertexCost = path.map((p) => c(p.x, p.z));
+  const along = [0]; // 원래 길을 따라 간 비용 누적
+  for (let k = 1; k < path.length; k++) along.push(along[k - 1] + distance(path[k - 1], path[k]) * (vertexCost[k - 1] + vertexCost[k]) / 2);
+  // a → b 곧은 선: 걸을 수 있고, 가장 비싼 칸이 limit 이하이며, 비용 합이 budget 이하
+  const straight = (a, b, limit, budget) => {
+    const n = Math.max(1, Math.ceil(distance(a, b) / sample)), ds = distance(a, b) / n;
+    let total = 0, prev = null;
+    for (let k = 0; k <= n; k++) {
+      const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n, ck = c(x, z);
+      if (!canWalk(x, z) || ck > limit + 1e-6) return false;
+      if (prev !== null) total += ds * (prev + ck) / 2;
+      prev = ck;
+    }
+    return total <= budget + 1e-6;
+  };
+  const out = [path[0]];
+  let i = 0;
+  while (i < path.length - 1) {
+    let best = i + 1, limit = Math.max(vertexCost[i], vertexCost[i + 1]);
+    for (let j = i + 2; j < path.length && j <= i + window; j++) {
+      limit = Math.max(limit, vertexCost[j]);
+      if (straight(path[i], path[j], limit, along[j] - along[i])) best = j;
+      else if (j - best > 6) break; // 한참 안 보이면 그만 (먼 점은 대부분 막힘)
+    }
+    out.push(path[best]);
+    i = best;
+  }
+  return out;
+}
+
+// 지난 모서리 빼기: 목표로 가는 길에 거쳐야 할 모서리라도, 지금 자리가 그 모서리보다 이미 목표에 가까우면
+// 그 모서리로 되돌아갔다 오는 길(같은 자리를 두 번 지나 화살표가 겹침)을 만들지 않는다
+export function remainingCorners(from, corners, target) {
+  const d = (p) => distance(p, target);
+  let start = 0;
+  for (let i = 0; i < corners.length; i++) if (d(corners[i]) >= d(from) - 1e-6) start = i + 1;
+  return corners.slice(start);
 }
 
 export function routeProgress(path, position) {
@@ -151,7 +204,7 @@ export function createNavigator({ canWalk, draw, clear, route = routeTo, snap = 
   let current = null;
   return {
     get current() { return current; },
-    start(from, { x, z, name, id }) {
+    start(from, { x, z, name, id, r }) { // r: 정해진 도착 원 반경 (체크포인트) · 없으면 기본값
       if (!Number.isFinite(x) || !Number.isFinite(z)) return { ok: false, reason: 'invalid' };
       const target = snap(canWalk, x, z);
       if (!target) return { ok: false, reason: 'unwalkable' };
@@ -161,7 +214,7 @@ export function createNavigator({ canWalk, draw, clear, route = routeTo, snap = 
       // Keep the previous guide untouched when the new destination is unreachable.
       if (!path) return { ok: false, reason: 'noRoute' };
       if (current) clear();
-      current = { place: { x, z, name, id }, target: { x: end.x, z: end.z }, path, rerouteT: 0 };
+      current = { place: { x, z, name, id, ...(Number.isFinite(r) ? { r } : {}) }, target: { x: end.x, z: end.z }, path, rerouteT: 0 };
       draw(path);
       return { ok: true, navigation: current };
     },

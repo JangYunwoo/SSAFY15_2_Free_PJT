@@ -7,6 +7,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import com.ssafy.seoulisland.customization.CustomizationService.CustomizationChanged;
 import com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService.SelectionChanged;
 import com.ssafy.seoulisland.vehicle.VehicleAppearanceService.AppearanceChanged;
+import com.ssafy.seoulisland.vehicle.VehicleOwnershipChanged;
 import com.ssafy.seoulisland.vehiclemodel.VehicleModelService.ModelApplied;
 
 /**
@@ -38,6 +39,12 @@ class IslandAppearanceRelay {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onCustomizationChanged(CustomizationChanged event) {
         island.vehicleModelChanged(event.vehicleAssetId());
+    }
+
+    /** 차 판매(소유 바뀜)도 커밋 뒤에만: 판 차가 섬에 남지 않게 · 운전을 넘겨받아 몰던 친구는 자기 차로 (car-ride-along.md E8) */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void onOwnershipChanged(VehicleOwnershipChanged event) {
+        island.vehicleOwnershipChanged(event.vehicleAssetId());
     }
 
     /** 그린 탈것 소환 · 해제 · 꾸미기 · 지우기도 커밋 뒤에만: 섬이 DB 로 다시 확인해 모두에게 알린다 */

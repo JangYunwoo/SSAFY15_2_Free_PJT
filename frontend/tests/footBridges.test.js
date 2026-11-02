@@ -31,10 +31,10 @@ test('people walk the whole strip and not the stair-step tile corners outside it
   }
 });
 
-// 중랑천 보행 다리 넷 (STREAM_FOOTBRIDGES · 서울숲 서쪽 둘은 예전 차도 다리 자리): 사람만 건너는 나무 다리 (차도·연결로 없음) · 양쪽 강둑을 잇는 곧은 띠로 끝까지 걸어서 건넘
+// 중랑천 보행 다리 둘 (STREAM_FOOTBRIDGES · 서울숲 서쪽 하나는 예전 차도 다리 자리): 사람만 건너는 나무 다리 (차도·연결로 없음) · 양쪽 강둑을 잇는 곧은 띠로 끝까지 걸어서 건넘
 test('Jungnangcheon and Cheonggyecheon footbridges cross the stream on foot only', async () => {
   const { STREAM_FOOTBRIDGES } = await import('../src/game/seoulMap.js');
-  assert.equal(STREAM_FOOTBRIDGES.length, 5); // 중랑천 넷 · 청계광장 남쪽 청계천 하나 (광장 안내소 ↔ 남쪽) · DDP 앞 다리는 뺌 (2026-10-30 2차 지도)
+  assert.equal(STREAM_FOOTBRIDGES.length, 3); // 중랑천 둘 (동대문구 차도 다리 옆 하나는 2026-10-31 뺌) · 청계광장 남쪽 청계천 하나 (광장 안내소 ↔ 남쪽) · DDP 앞 다리는 뺌 (2026-10-30 2차 지도)
   for (const [x, z] of STREAM_FOOTBRIDGES) {
     const k = map.i(...map.t(x, z));
     assert.ok(map.tile[k] === T.BRIDGE && map.footOnly[k] === 1 && !map.roadClass[k], `footbridge at ${x}, ${z}`);

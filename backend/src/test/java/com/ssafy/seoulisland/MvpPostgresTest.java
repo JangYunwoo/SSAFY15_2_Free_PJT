@@ -107,8 +107,9 @@ class MvpPostgresTest {
         for (var destination : destinations) {
             double x = ((Number)destination.get("center_x")).doubleValue();
             double z = ((Number)destination.get("center_z")).doubleValue();
-            long fare = TaxiService.fare(Math.hypot(x, z));
-            var body = Map.of("destination", destination.get("display_name"), "fare", fare,
+            // 요금은 서버가 정한다: (거리 - 허용치 4) / 걷는 속도. 화면은 목적지만 보낸다
+            long fare = TaxiService.fare(Math.max(0, Math.hypot(x, z) - 4));
+            var body = Map.of("destination", destination.get("display_name"),
                     "x", x, "z", z, "placeCode", destination.get("place_code"));
             String key = UUID.randomUUID().toString();
             var first = user.write("/taxi-rides", key, body, 201);
@@ -180,31 +181,66 @@ class MvpPostgresTest {
         assertThat(items.get(0).path("reasonId").isNull()).isTrue();
     }
 
-    @Test void taxi_fare_debits_once_and_refuses_bad_fares() throws Exception {
+    @Test void taxi_fare_is_set_by_the_server_debits_once_and_ignores_forged_fares() throws Exception {
         User u=new User();
         u.standAt(0,0);
-        // 서버 요금: (189 - 허용치 4) / 걷는 속도 6.3 → 30냥
-        var ride=Map.of("destination","남산타워","fare",30,"x",189.0,"z",0.0);
-        assertThat(u.write("/taxi-rides","poor",ride,422).path("code").asText()).isEqualTo("INSUFFICIENT_COIN");
+        // 서버 요금: (189 - 허용치 4) / 걷는 속도 6.3 → 30냥. 화면은 목적지만 보낸다 (13번 9-3)
+        var ride=Map.of("destination","남산타워","x",189.0,"z",0.0);
+        var poor=u.write("/taxi-rides","poor",ride,422);
+        assertThat(poor.path("code").asText()).isEqualTo("INSUFFICIENT_COIN");
+        assertThat(poor.path("details").path("fare").asLong()).isEqualTo(30);
         db.sql("UPDATE players SET coin_balance=100 WHERE id=?").param(u.player).update();
         var first=u.write("/taxi-rides","ride-1",ride,201);
+        assertThat(first.path("fare").asLong()).isEqualTo(30);
         assertThat(first.path("coinBalance").asLong()).isEqualTo(70);
-        assertThat(u.write("/taxi-rides","ride-1",ride,201)).isEqualTo(first);
-        u.write("/taxi-rides","ride-1",Map.of("destination","남산타워","fare",31,"x",189.0,"z",0.0),409);
-        assertThat(u.write("/taxi-rides","cheap",Map.of("destination","남산타워","fare",1),400).path("code").asText()).isEqualTo("INVALID_FARE");
-        u.write("/taxi-rides","huge",Map.of("destination","남산타워","fare",1_000_000),400);
-        u.write("/taxi-rides","negative",Map.of("destination","남산타워","fare",-50),400);
-        u.write("/taxi-rides","blank",Map.of("destination"," ","fare",30),400);
-        u.write("/taxi-rides","extra",Map.of("destination","남산타워","fare",30,"coinBalance",9999),400);
+        assertThat(u.write("/taxi-rides","ride-1",ride,201)).as("재전송 = 같은 응답").isEqualTo(first);
+        assertThat(u.write("/taxi-rides","ride-1",Map.of("destination","남산타워","fare",1,"x",189.0,"z",0.0),201))
+                .as("예전 화면이 요금을 같이 보내도 지문은 목적지만 — 같은 응답").isEqualTo(first);
+        u.write("/taxi-rides","ride-1",Map.of("destination","남산타워","x",190.0,"z",0.0),409);
+        u.write("/taxi-rides","ride-1",Map.of("destination","광화문","x",189.0,"z",0.0),409);
+        // 위조 요금: 1 · 100만 · 음수 모두 무시하고 서버 요금 30
+        assertThat(u.write("/taxi-rides","cheap",Map.of("destination","남산타워","fare",1,"x",189.0,"z",0.0),201).path("fare").asLong()).isEqualTo(30);
+        assertThat(u.write("/taxi-rides","huge",Map.of("destination","남산타워","fare",1_000_000,"x",189.0,"z",0.0),201).path("coinBalance").asLong()).isEqualTo(10);
+        var negative=u.write("/taxi-rides","negative",Map.of("destination","남산타워","fare",-50,"x",189.0,"z",0.0),422);
+        assertThat(negative.path("code").asText()).as("잔액 부족은 422 (음수 잔액 · 500 아님)").isEqualTo("INSUFFICIENT_COIN");
+        assertThat(negative.path("details").path("coinBalance").asLong()).isEqualTo(10);
+        assertThat(u.write("/taxi-rides","no-spot",Map.of("destination","남산타워","fare",30),400).path("code").asText()).isEqualTo("INVALID_DESTINATION");
+        u.write("/taxi-rides","blank",Map.of("destination"," ","x",189.0,"z",0.0),400);
+        u.write("/taxi-rides","extra",Map.of("destination","남산타워","x",189.0,"z",0.0,"coinBalance",9999),400);
         u.write("/taxi-rides",null,ride,400);
-        assertThat(u.write("/taxi-rides","too-far",Map.of("destination","잠실","fare",71,"x",400.0,"z",0.0),422).path("details").path("coinBalance").asLong()).isEqualTo(70);
-        assertThat(u.balance()).isEqualTo(70);
+        assertThat(u.write("/taxi-rides","too-far",Map.of("destination","잠실","x",400.0,"z",0.0),422).path("details").path("coinBalance").asLong()).isEqualTo(10);
+        assertThat(u.balance()).isEqualTo(10);
         var history=u.call("GET","/me/coin-transactions",null,null,200).path("items");
-        assertThat(history.size()).isEqualTo(1);
-        assertThat(history.get(0).path("reasonType").asText()).isEqualTo("TAXI_FARE");
-        assertThat(history.get(0).path("amount").asLong()).isEqualTo(-30);
-        assertThat(history.get(0).path("balanceAfter").asLong()).isEqualTo(70);
+        assertThat(history.size()).as("성공한 탑승 3번 = 원장 3행").isEqualTo(3);
+        for (var h : history) {
+            assertThat(h.path("reasonType").asText()).isEqualTo("TAXI_FARE");
+            assertThat(h.path("amount").asLong()).isEqualTo(-30);
+        }
+        assertThat(history.get(0).path("balanceAfter").asLong()).isEqualTo(10);
         new Browser().call("POST","/taxi-rides","anon",ride,401);
+    }
+
+    @Test void cafe_coffee_debits_the_server_price_once() throws Exception {
+        User u=new User();
+        db.sql("UPDATE players SET coin_balance=40 WHERE id=?").param(u.player).update();
+        var coffee=Map.of("menu","americano");
+        assertThat(u.write("/cafe-orders","poor",coffee,422).path("code").asText()).isEqualTo("INSUFFICIENT_COIN");
+        db.sql("UPDATE players SET coin_balance=100 WHERE id=?").param(u.player).update();
+        var first=u.write("/cafe-orders","cup-1",coffee,201);
+        assertThat(first.path("price").asLong()).isEqualTo(45);
+        assertThat(first.path("coinBalance").asLong()).isEqualTo(55);
+        assertThat(u.write("/cafe-orders","cup-1",coffee,201)).isEqualTo(first);
+        assertThat(u.write("/cafe-orders","latte",Map.of("menu","latte"),400).path("code").asText()).isEqualTo("UNKNOWN_MENU");
+        u.write("/cafe-orders","extra",Map.of("menu","americano","price",1),400);
+        u.write("/cafe-orders",null,coffee,400);
+        u.write("/cafe-orders","cup-2",coffee,201);
+        assertThat(u.write("/cafe-orders","cup-3",coffee,422).path("details").path("coinBalance").asLong()).isEqualTo(10);
+        assertThat(u.balance()).isEqualTo(10);
+        var history=u.call("GET","/me/coin-transactions",null,null,200).path("items");
+        assertThat(history.size()).isEqualTo(2);
+        assertThat(history.get(0).path("reasonType").asText()).isEqualTo("CAFE_PURCHASE");
+        assertThat(history.get(0).path("amount").asLong()).isEqualTo(-45);
+        new Browser().call("POST","/cafe-orders","anon",coffee,401);
     }
 
     @Test void collection_replay_duplicate_throttle_and_owner_isolation() throws Exception {
@@ -416,28 +452,23 @@ class MvpPostgresTest {
         throw new AssertionError("섬 위치가 반영되지 않았다");
     }
 
-    @Test void taxi_fare_is_recomputed_from_the_server_island_position() throws Exception {
+    @Test void taxi_fare_is_computed_from_the_server_island_position() throws Exception {
         User u=new User();
         db.sql("UPDATE players SET coin_balance=500 WHERE id=?").param(u.player).update();
         // 630 칸 떨어진 곳: (630 - 4) / 6.3 → 100냥
         var far=new HashMap<String,Object>(Map.of("destination","롯데월드타워","x",630.0,"z",0.0));
-        far.put("fare",100);
         assertThat(u.write("/taxi-rides","offline",far,409).path("code").asText()).isEqualTo("NOT_ON_ISLAND");
         u.standAt(0,0);
-        far.put("fare",5);
-        var low=u.write("/taxi-rides","underpay",far,422);
-        assertThat(low.path("code").asText()).isEqualTo("FARE_TOO_LOW");
-        assertThat(low.path("details").path("fare").asLong()).isEqualTo(100);
-        far.put("fare",99);
-        u.write("/taxi-rides","underpay-1",far,422);
-        assertThat(u.write("/taxi-rides","no-destination",Map.of("destination","롯데월드타워","fare",100),400).path("code").asText()).isEqualTo("INVALID_DESTINATION");
-        assertThat(u.balance()).isEqualTo(500);
-        far.put("fare",100);
-        assertThat(u.write("/taxi-rides","paid",far,201).path("coinBalance").asLong()).isEqualTo(400);
+        far.put("fare",5); // 예전 화면이 적게 보낸 요금: 받기만 하고 서버 요금을 뗀다
+        var paid=u.write("/taxi-rides","paid",far,201);
+        assertThat(paid.path("fare").asLong()).isEqualTo(100);
+        assertThat(paid.path("coinBalance").asLong()).isEqualTo(400);
+        assertThat(u.write("/taxi-rides","no-destination",Map.of("destination","롯데월드타워"),400).path("code").asText()).isEqualTo("INVALID_DESTINATION");
         // 가까운 곳은 최소 요금
-        assertThat(u.write("/taxi-rides","short",Map.of("destination","광화문","fare",5,"x",10.0,"z",0.0),201).path("coinBalance").asLong()).isEqualTo(395);
+        assertThat(u.write("/taxi-rides","short",Map.of("destination","광화문","x",10.0,"z",0.0),201).path("coinBalance").asLong()).isEqualTo(395);
         assertThat(TaxiService.fare(0)).isEqualTo(5);
         assertThat(TaxiService.fare(630)).isEqualTo(100);
+        assertThat(TaxiService.fare(1e9)).as("상한").isEqualTo(TaxiService.MAX_FARE);
     }
 
     @Test void fruit_quest_has_a_daily_limit_and_cooldown() throws Exception {

@@ -36,8 +36,8 @@ class PropertyCatalogPostgresTest {
     UUID parcel(String code) {return db.sql("SELECT id FROM property_parcels WHERE parcel_code=?").param(code).query(UUID.class).single();}
     UUID buy(UUID a,String code) {return UUID.fromString(properties.purchase(a,parcel(code),UUID.randomUUID().toString()).body().get("propertyId").asText());}
     @Test void housingListingsHaveIndependentRatesAndSharedApartmentUnits() {
-        // V50 카탈로그 주택 3개 · 하늘아파트 세대는 V20261029061652 에서 없앰 (V63 송파 주거 세대 SONGPA-* 는 단지 안에서 같은 외관을 함께 쓰므로 뺌 · PropertyPostgresTest 에서 따로 검사)
-        var rows=db.sql("SELECT property_class,exterior_style,base_price,income_per_minute-maintenance_per_minute AS net FROM property_parcels WHERE property_class IN ('HOME','APARTMENT') AND parcel_code NOT LIKE 'SONGPA-%'")
+        // 재오픈한 기존 주택 3개를 검사한다. 다른 테스트가 만든 세대와 신규 카탈로그는 제외한다.
+        var rows=db.sql("SELECT property_class,exterior_style,base_price,income_per_minute-maintenance_per_minute AS net FROM property_parcels WHERE parcel_code IN ('GARDEN-HOME','BUKCHON-HOME','HANNAM-HOME')")
             .query((r,n)->java.util.List.of(r.getString(1),r.getString(2),r.getLong(3),r.getLong(4))).list();
         assertThat(rows).hasSize(3);
         assertThat(rows.stream().map(r->r.get(1)).distinct()).hasSize(3);
@@ -176,10 +176,11 @@ class PropertyCatalogPostgresTest {
         assertThat(economy.parcel(b,parcel("GANGNAM-OFFICE-602"))).containsEntry("price",5000L).containsEntry("netIncomePerMinute",0L);
         UUID space=UUID.fromString(first.body().get("spaceId").asText());
         assertThat(properties.enter(a,space,java.util.Map.of("x",0.0,"z",0.0,"ry",0.0))).containsEntry("spaceId",space);
-        assertThatThrownBy(()->properties.enter(b,space,java.util.Map.of("x",0.0,"z",0.0,"ry",0.0))).isInstanceOf(ApiProblem.class);
+        assertThat(properties.enter(b,space,java.util.Map.of("x",0.0,"z",0.0,"ry",0.0))).containsEntry("canEdit",false);
+        assertThatThrownBy(()->properties.saveLayout(b,space,1,java.util.List.of())).isInstanceOf(ApiProblem.class);
         db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 minutes 1 second' WHERE owned_asset_id=?").param(one).update();
         assertThat(economy.claim(a,one,"office-income").body().get("claimedIncome").asLong()).isZero();
         assertThat(economy.mine(a).get("items").toString()).contains("propertyClass=OFFICETEL","unitLabel=601호");
-        assertThat(economy.sell(a,one,"office-sale").body().get("payout").asLong()).isEqualTo(4420);
+        assertThat(economy.sell(a,one,"office-sale").body().get("payout").asLong()).isEqualTo(4250);
     }
 }

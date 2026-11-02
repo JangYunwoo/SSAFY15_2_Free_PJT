@@ -186,7 +186,8 @@ export class DayNight {
   update(hour, t, camPos) {
     const w = this.world, s = this.sample(hour);
     w.scene.fog.color.copy(s.hor);
-    w.scene.fog.near = 75 - 15 * s.dusk; w.scene.fog.far = 165 - 15 * s.dusk;
+    const vf = w.viewFog || 1; // 남산 전망대에서 보는 동안 안개를 멀리 (tour.js VIEW)
+    w.scene.fog.near = (75 - 15 * s.dusk) * vf; w.scene.fog.far = (165 - 15 * s.dusk) * vf;
     w.hemi.color.copy(s.hs); w.hemi.groundColor.copy(s.hg); w.hemi.intensity = s.hi;
     w.sun.color.copy(s.lc); w.sun.intensity = s.li;
     w.amb.color.copy(s.ac); w.amb.intensity = s.ai;

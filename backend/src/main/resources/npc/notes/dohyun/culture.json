@@ -1,0 +1,46 @@
+[
+  {"id": "dohyun.music.1", "topic": "music", "replies": [
+    {"text": "비트 빵빵한 노래! 가게에선 옛날 록도 많이 틀어.", "emotion": "happy"},
+    {"text": "트랙 갈 땐 신나는 거 크게 틀고 달려.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.sing.1", "topic": "sing", "replies": [
+    {"text": "좋아, 한 소절만! 두두두, 풀악셀~ 됐지?", "emotion": "happy"},
+    {"text": "노래는 서현이가 나보다 잘해. 그래도 한 번 불러 볼게, 라라라~", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.food.1", "topic": "food", "replies": [
+    {"text": "골목 국밥! 아니면 트랙 끝나고 먹는 떡볶이.", "emotion": "happy"},
+    {"text": "아이스 아메리카노는 음식 아니야? 하루에 세 잔은 마셔.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.movie.1", "topic": "movie", "replies": [
+    {"text": "레이싱 영화! 마지막 바퀴 장면에서 소름 돋아.", "emotion": "happy"},
+    {"text": "반전 있는 영화 좋아해. 예상 빗나가는 그 맛!", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 잘 안 봐. 대신 레이싱 경기 다시 보기는 매일 봐.", "emotion": "neutral"},
+    {"text": "추천해 줄 거 있어? 재밌으면 몰아 볼게.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.sport.1", "topic": "sport", "replies": [
+    {"text": "레이싱이지! 그리고 진욱이 이기려고 헬스도 좀 해.", "emotion": "happy"},
+    {"text": "카트 타는 것도 운동이야, 끝나면 팔이 후들거려.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.book.1", "topic": "book", "replies": [
+    {"text": "책은 잘 안 읽는데, 바이크 정비 책은 너덜너덜해질 때까지 봤어.", "emotion": "neutral"},
+    {"text": "옛날 레이서들 이야기 책은 좋아해. 밤새 읽었어.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.season.1", "topic": "season", "replies": [
+    {"text": "가을! 레이싱 재킷 입기 딱 좋은 계절이잖아.", "emotion": "happy"},
+    {"text": "여름은 덥지만 밤에 트랙 달리면 바람이 끝내줘.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.joke.1", "topic": "joke", "replies": [
+    {"text": "바이크가 왜 혼자 못 서는 줄 알아? 두 바퀴라 피곤해서, 하하.", "emotion": "happy"},
+    {"text": "내 개그는 출발은 느린데 갈수록 빨라져. 한 번 더 들어 볼래?", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.game_play.1", "topic": "game_play", "replies": [
+    {"text": "놀이는 당연히 좋지! 카트 한 판이면 내 진가가 나와.", "emotion": "happy"},
+    {"text": "캐치볼도 좋아. 지는 건 싫으니까 각오해.", "emotion": "happy"}
+  ]},
+  {"id": "dohyun.gift.1", "topic": "gift", "replies": [
+    {"text": "에이, 마음만으로도 충분해. 그래도 고마워!", "emotion": "happy"},
+    {"text": "굳이 고르자면 옛날 레이싱 포스터? 가게 벽에 붙일게.", "emotion": "happy"}
+  ]}
+]

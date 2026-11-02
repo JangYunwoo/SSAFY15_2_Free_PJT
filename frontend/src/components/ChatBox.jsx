@@ -1,22 +1,23 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ui, useUi } from '../game/ui.js';
 import { nearBottom } from '../game/chatScroll.js';
-import { EMOTES } from '../game/others.js';
+import { EMOTE_LIST } from '../game/emotes.js';
 import { canReport, chatLineReport } from '../api/playerReportApi.js';
 import { openReport, reportHandlers } from '../game/reportTarget.js';
 
 const FADE_MS = 60000; // 닫힌 채팅: 최근 말을 1분 동안 보여 줌
 const SHOWN_LINES = 8; // 닫힌 채팅에 보이는 줄 수
-const EMOTE_LABEL = { wave: '인사', heart: '하트', laugh: '웃음', wow: '놀람' };
+const MAIN_EMOTES = EMOTE_LIST.filter((e) => e.main), MORE_EMOTES = EMOTE_LIST.filter((e) => !e.main); // 늘 보이는 4개 · 더보기
 
 // 섬 채팅: Enter로 열고 보내기 · 최근 말은 잠깐 보였다가 사라짐 · 감정 표현 버튼
 export default function ChatBox({ engine }) {
   const chat = useUi((s) => s.chat);
   const open = useUi((s) => s.chatOpen);
   const status = useUi((s) => s.net.status);
-  const busy = useUi((s) => !!(s.dialog || s.shop || s.placing || s.cab || s.subway || s.ranking || s.touring));
+  const busy = useUi((s) => !!(s.dialog || s.shop || s.placing || s.cab || s.subway || s.touring));
   const member = useUi((s) => !!s.account);
   const [text, setText] = useState('');
+  const [more, setMore] = useState(false); // 감정 표현 더보기 펼침
   const [now, setNow] = useState(() => Date.now());
   const inputRef = useRef(null), logRef = useRef(null), stick = useRef(true);
 
@@ -49,9 +50,20 @@ export default function ChatBox({ engine }) {
   };
 
   return (
-    <div id="chatBox" className={open ? 'open' : ''}>
+    <div id="chatBox" className={open ? 'open' : ''} onKeyDown={(e) => {
+      if (!open) return;
+      e.stopPropagation();
+      if (e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) {
+        e.preventDefault(); setText(''); engine.closeChat();
+      }
+    }}>
+      {open && <div className="chat-history-heading">
+        <span>최근 채팅 · {chat.length}/30</span>
+        <button type="button" onClick={() => { setText(''); engine.closeChat(); }}>닫기 <small>Esc</small></button>
+      </div>}
+      {open && lines.length === 0 && <p className="chat-history-empty">아직 채팅이 없어요. 섬 주민에게 인사를 건네 보세요.</p>}
       {lines.length > 0 && (
-        <ul className="chat-log" ref={logRef} aria-live="polite" onScroll={(e) => { if (open) stick.current = nearBottom(e.currentTarget); }}>
+        <ul className="chat-log" ref={logRef} aria-live="polite" aria-label="최근 채팅 기록" tabIndex={open ? 0 : -1} onScroll={(e) => { if (open) stick.current = nearBottom(e.currentTarget); }}>
           {lines.map((c) => {
             // 남의 줄: 오른쪽 클릭 · 길게 누르기 → 🚨 신고. 열린 창에서는 [신고] 버튼도 (닫힌 HUD 에는 없음)
             const pick = chatLineReport(c, { open, member });
@@ -79,9 +91,19 @@ export default function ChatBox({ engine }) {
       ) : (
         <div className="chat-bar">
           <button type="button" className="pill btn-pill" onClick={() => engine.openChat()}>💬 채팅 <small>Enter</small></button>
-          {Object.entries(EMOTES).map(([id, icon]) => (
-            <button key={id} type="button" className="pill btn-pill emote" title={EMOTE_LABEL[id]} aria-label={EMOTE_LABEL[id]} onClick={() => engine.emote(id)}>{icon}</button>
+          {MAIN_EMOTES.map(({ id, icon, label }) => (
+            <button key={id} type="button" className="pill btn-pill emote" title={label} aria-label={label} onClick={() => engine.emote(id)}>{icon}</button>
           ))}
+          <button type="button" className={`pill btn-pill emote emote-toggle${more ? ' on' : ''}`} title="감정 표현 더보기" aria-label="감정 표현 더보기" aria-expanded={more} onClick={() => setMore((v) => !v)}>{more ? '✕' : '⋯'}</button>
+          {more && (
+            <div className="emote-more pill" role="group" aria-label="감정 표현 더보기">
+              {MORE_EMOTES.map(({ id, icon, label }) => (
+                <button key={id} type="button" className="emote-pick" title={label} aria-label={label} onClick={() => { engine.emote(id); setMore(false); }}>
+                  <span>{icon}</span><small>{label}</small>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

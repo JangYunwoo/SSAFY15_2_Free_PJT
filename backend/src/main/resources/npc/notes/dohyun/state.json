@@ -1,0 +1,33 @@
+[
+  {"id": "dohyun.where_here.1", "kind": "reply", "topic": "where_here", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "여기? {about}이야, 같이 있어도 돼!", "emotion": "happy"},
+    {"text": "지금은 {about}. 마침 잘 왔어!", "emotion": "happy"},
+    {"text": "성수 골목이지! 힙한 가게들이 줄줄이 있어.", "emotion": "happy"},
+    {"text": "우리 가게 앞이야. 빈티지 재킷 구경하고 가.", "emotion": "happy", "when": {"slot": ["shop"]}},
+    {"text": "골목 카페 근처야. 아침 커피는 여기가 최고야.", "emotion": "happy", "when": {"slot": ["morning"]}},
+    {"text": "성수 옥탑방 앞이야. 골목이 다 내려다보여.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "밤 골목이야. 오늘은 트랙 가는 길일 수도 있고.", "emotion": "happy", "when": {"slot": ["night"]}}
+  ], "polish": "allow"},
+  {"id": "dohyun.relation.1", "kind": "reply", "topic": "relation", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "우리 오늘 처음 봤지? 근데 벌써 말이 잘 통하는데?", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "몇 번 봤잖아! 이제 얼굴 보면 반가운 사이지.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}, 우리 친구잖아! 재밌는 거 생기면 너부터 생각나.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "{name}, 내 바이크 뒷자리는 아무나 안 태워. 그 정도 사이야.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "어떤 사이냐고? 이렇게 떠들면 벌써 좋은 사이지.", "emotion": "happy"},
+    {"text": "음, 앞으로 더 친해질 각인 사이?", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "dohyun.request_status.1", "kind": "reply", "topic": "request_status", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "오늘은 부탁할 거 없어! 생기면 제일 먼저 말할게.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}, 그거 부탁했었지. 급한 거 아니니까 천천히 해 줘.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "{request}! 해 주면 내가 커피 쏜다.", "emotion": "happy", "when": {"request": ["open"]}},
+    {"text": "오, 벌써 해 줬어? 어떻게 됐는지 말해 봐.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "오늘 부탁은 벌써 다 들어줬잖아. 진짜 고마워!", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁은 생기면 말할게. 지금은 그냥 놀자.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "dohyun.remember_ask.1", "kind": "reply", "topic": "remember_ask", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "우리 전에 얘기한 건 기억나! 근데 자세한 건 흐릿해, 다시 알려 줄래?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "얼굴은 확실히 기억해. 그 얘기만 한 번 더 말해 줘.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "미안, 기억이 안 나. 다시 알려 주면 이번엔 꼭 외울게!", "emotion": "sad"},
+    {"text": "머릿속이 랩 타임으로 꽉 찼나 봐. 다시 말해 줄래?", "emotion": "neutral"}
+  ], "polish": "allow"}
+]

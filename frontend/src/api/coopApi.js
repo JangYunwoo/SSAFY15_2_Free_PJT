@@ -11,7 +11,7 @@ export const coopApi = {
   // GET /coop/me → 참여 중인 판 | null (204)
   me: () => call('GET', '/coop/me'),
   // POST /coop/sites/{siteId}/join → 판 · NOT_AT_SITE(409) · ROOM_FULL(409) · SESSION_NOT_JOINABLE(409) · ALREADY_IN_SESSION(409)
-  join: (siteId) => call('POST', `/coop/sites/${encodeURIComponent(siteId)}/join`),
+  join: (siteId, team=false) => call('POST', `/coop/sites/${encodeURIComponent(siteId)}/join`, {team}),
   leave: () => call('POST', '/coop/leave'),
   ready: (ready) => call('POST', '/coop/ready', { ready }),
   shift: (minutes) => call('POST','/coop/shift',{minutes}),

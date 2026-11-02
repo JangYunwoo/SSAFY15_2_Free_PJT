@@ -1,7 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { basename } from 'node:path';
-import { localDependencies, relatedTests, testFiles } from '../scripts/run-tests.mjs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { changedFiles, declaredCoverage, junitTestCount, localDependencies, needsBuildOnly, relatedTests, run, testFiles } from '../scripts/run-tests.mjs';
+
+test('a fetched shallow MR base compares trees without requiring ancestor history',()=>{
+  const calls=[];
+  const selected=changedFiles({CI:'true',TEST_BASE_SHA:'base'},args=>{
+    calls.push(args);assert.equal(args.at(-1),'base..HEAD');
+    return ['frontend/src/game/coopRules.js'];
+  });
+  assert.deepEqual(selected,['frontend/src/game/coopRules.js']);assert.equal(calls.length,1);
+});
+
+test('an already merged MR selects no tests; unreadable history still fails safe',()=>{
+  assert.deepEqual(changedFiles({CI:'true',TEST_BASE_SHA:'base'},()=>[]),[]);
+  assert.equal(changedFiles({CI:'true',TEST_BASE_SHA:'missing'},()=>{throw Error('missing object');}),null);
+  assert.equal(changedFiles({CI:'true'},()=>[]),null);
+});
+
+test('local selection keeps unstaged and untracked work and resolves the default merge base',()=>{
+  const responses=[['base'],['frontend/src/a.js'],['frontend/src/b.js'],['frontend/tests/c.test.js']];
+  assert.deepEqual(changedFiles({},()=>responses.shift()),['frontend/src/a.js','frontend/src/b.js','frontend/tests/c.test.js']);
+});
 
 test('battle and core suites are disjoint and together form the full suite', () => {
   const all = testFiles('all');
@@ -18,8 +40,15 @@ test('an imported source change selects its test without selecting the full core
   assert.ok(selected.length < testFiles('core').length);
 });
 
-test('unknown production changes fail safe to the full requested suite', () => {
-  assert.equal(relatedTests(['frontend/src/game/minigames/battleNew.js'], 'battle').length, testFiles('battle').length);
+test('unknown production changes do not expand to the full requested suite', () => {
+  assert.equal(relatedTests(['frontend/src/game/minigames/battleNew.js'], 'battle').length, 0);
+});
+
+test('shared catalog changes select only tests that depend on that catalog', () => {
+  const selected = relatedTests(['shared/customization.json'], 'core');
+  assert.ok(selected.some((path) => path.endsWith('wearSlots.test.js')));
+  assert.ok(selected.length > 0);
+  assert.ok(selected.length < testFiles('core').length);
 });
 
 test('a battle-only change limits core coverage to tests that import its integration path', () => {
@@ -31,4 +60,95 @@ test('a battle-only change limits core coverage to tests that import its integra
 test('dependency scanning includes source files referenced through relative URLs', () => {
   const testPath = testFiles('core').find((path) => path.endsWith('vehicle-soft-obstacles.regression-1.test.js'));
   assert.ok([...localDependencies(testPath)].some((path) => path.endsWith('src\\game\\railway.js') || path.endsWith('src/game/railway.js')));
+});
+
+test('CI config alone selects no frontend test; the selector itself selects the full suite', () => {
+  assert.deepEqual(relatedTests(['.gitlab-ci.yml'], 'all'), []);
+  // Only tests that read the pipeline file itself follow it.
+  assert.deepEqual(relatedTests(['.gitlab/ci/pipeline.yml'], 'all').map((path) => basename(path)), ['casinoCutover.test.js']);
+  assert.equal(relatedTests(['frontend/scripts/run-tests.mjs', '.gitlab-ci.yml'], 'all').length, testFiles('all').length);
+});
+
+test('build inputs (vite config, index.html) select the full requested suite', () => {
+  for (const path of ['frontend/vite.config.js', 'frontend/vite.config.mjs', 'frontend/index.html', 'frontend/package.json']) {
+    assert.equal(relatedTests([path], 'core').length, testFiles('core').length, path);
+  }
+  assert.ok(relatedTests(['frontend/public/index.html'], 'core').length < testFiles('core').length);
+});
+
+test('a source file no test imports selects nothing but still needs the frontend build', () => {
+  const changed = ['frontend/src/game/minigames/battleNew.js'];
+  const selected = relatedTests(changed, 'all');
+  assert.equal(selected.length, 0);
+  assert.equal(needsBuildOnly(changed, selected), true);
+  assert.equal(needsBuildOnly(['docs/x.md'], []), false);
+  assert.equal(needsBuildOnly(['frontend/src/game/collision.js'], relatedTests(['frontend/src/game/collision.js'], 'core')), false);
+  assert.equal(needsBuildOnly(null, []), false);
+});
+
+test('a test that lists a quoted folder covers every file below it', () => {
+  const names = relatedTests(['backend/src/main/resources/db/migration/V20261101000000__x.sql'], 'all').map((path) => basename(path));
+  assert.ok(names.includes('landmarkQuestTargets.test.js'));
+  assert.ok(names.includes('vehicleModels.test.js'));
+  assert.ok(names.length < testFiles('all').length);
+});
+
+test('// @covers declares paths a test reads through assembled paths', () => {
+  const paddock = testFiles('core').find((path) => basename(path) === 'racingPaddock.test.js');
+  assert.deepEqual(declaredCoverage(paddock), ['frontend/src/game/npcs.js']);
+  assert.ok(relatedTests(['frontend/src/game/npcs.js'], 'core').some((path) => basename(path) === 'racingPaddock.test.js'));
+});
+
+// run() with a fake spawn that writes the JUnit report node --test would have written.
+function fakeRun(junitXml, status = 0) {
+  const dir = mkdtempSync(join(tmpdir(), 'run-tests-'));
+  const calls = [];
+  const spawn = (_node, args) => {
+    calls.push(args);
+    const destination = args.find((arg, i) => args[i - 1] === '--test-reporter=junit' && arg.startsWith('--test-reporter-destination='));
+    if (junitXml !== null) writeFileSync(destination.slice('--test-reporter-destination='.length), junitXml);
+    return { status };
+  };
+  const original = console.error; const log = console.log;
+  console.error = () => {}; console.log = () => {};
+  try {
+    const exit = run('all', 'battle', { CI_REPORT_DIR: dir }, spawn);
+    const report = JSON.parse(readFileSync(join(dir, 'frontend.json'), 'utf8'));
+    return { exit, report, calls };
+  } finally {
+    console.error = original; console.log = log;
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('selected test files that execute 0 tests fail the run instead of passing', () => {
+  const { exit, report, calls } = fakeRun('<testsuites></testsuites>');
+  assert.equal(calls.length, 1);
+  assert.equal(exit, 1);
+  assert.equal(report.reason, 'selected but 0 executed');
+  assert.ok(report.selected >= 2);
+});
+
+test('a missing JUnit report also fails; executed tests pass and are counted', () => {
+  assert.equal(fakeRun(null).exit, 1);
+  const { exit, report } = fakeRun('<testsuites><testcase name="a"/><testsuite name="s"><testcase name="b"/></testsuite></testsuites>');
+  assert.equal(exit, 0);
+  assert.equal(report.executed, 2);
+});
+
+test('a failing run keeps its own exit status', () => {
+  const { exit, report } = fakeRun('<testsuites><testcase name="a"><failure/></testcase></testsuites>', 1);
+  assert.equal(exit, 1);
+  assert.equal(report.reason, 'test run failed');
+});
+
+test('JUnit count ignores unreadable files', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'junit-'));
+  try {
+    writeFileSync(join(dir, 'broken.xml'), 'garbage');
+    assert.equal(junitTestCount(join(dir, 'broken.xml')), null);
+    assert.equal(junitTestCount(join(dir, 'missing.xml')), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

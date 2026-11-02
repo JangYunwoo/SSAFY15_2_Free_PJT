@@ -1,0 +1,44 @@
+[
+  {"id": "yujin.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음, 이 길… 와 본 적이 있는데…", "emotion": "neutral"},
+    {"text": "차가… 다 식겠어요…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "yujin.mutter.dawn.1", "kind": "mutter", "topic": "mutter.dawn", "replies": [
+    {"text": "물이 조금 덜 끓었네. 천천히 기다리자.", "emotion": "neutral"},
+    {"text": "어젯밤 꿈, 잊기 전에 적어 둬야지.", "emotion": "neutral"},
+    {"text": "기와 위로 해가 오른다. 오늘도 고운 하루겠네.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "yujin.mutter.palace.1", "kind": "mutter", "topic": "mutter.palace", "replies": [
+    {"text": "이 돌담, 어쩐지 오늘따라 더 그립다.", "emotion": "neutral"},
+    {"text": "연못에 누각 그림자가 곱게 비쳤네.", "emotion": "happy"},
+    {"text": "천천히, 천천히. 서두를 것 없어.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "yujin.mutter.heritage.1", "kind": "mutter", "topic": "mutter.heritage", "replies": [
+    {"text": "서쪽 담장 셋째 돌, 틈이 조금 벌어졌네. 적어 두자.", "emotion": "neutral"},
+    {"text": "이 이야기는 손님들이 좋아하시겠다.", "emotion": "happy"},
+    {"text": "기와 한 장, 어쩐지 오늘은 더 귀해 보이네.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "yujin.mutter.lunch.1", "kind": "mutter", "topic": "mutter.lunch", "replies": [
+    {"text": "오늘 나물이 참 정갈하네.", "emotion": "happy"},
+    {"text": "이 문헌, 한 장만 더 읽고 들어가자.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "yujin.mutter.stream.1", "kind": "mutter", "topic": "mutter.stream", "replies": [
+    {"text": "물소리가 오늘 하루를 다 씻어 주네.", "emotion": "happy"},
+    {"text": "불빛이 물 위에서 흔들린다. 옛날 등불도 이랬을까.", "emotion": "neutral"},
+    {"text": "다들 너무 바쁘게 지나가네.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "yujin.mutter.tea.1", "kind": "mutter", "topic": "mutter.tea", "replies": [
+    {"text": "작설차 향이 좋다. 한 장만 더 읽어야지.", "emotion": "happy"},
+    {"text": "서아 씨한테 편지 써야겠다. 요즘 지쳐 보였으니까.", "emotion": "neutral"},
+    {"text": "이 문장, 어쩐지 오래전에 읽은 것 같아.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "yujin.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "안녕하세요.", "emotion": "happy"},
+    {"text": "천천히 가요.", "emotion": "happy"},
+    {"text": "좋은 아침이에요.", "emotion": "happy", "when": {"time": ["dawn", "morning"]}},
+    {"text": "밤길 조심히 가요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "기록 중이에요. 이따 봐요.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "{name} 씨, 반가워요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 씨, 나중에 차 한잔해요.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

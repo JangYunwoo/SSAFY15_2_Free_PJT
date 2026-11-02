@@ -43,10 +43,43 @@ public class PropertyEconomyService {
     private final PropertyService properties;
     private final PropertyClock clock;
     private final JsonMapper json;
+    /** 판매 견적 기준 · 매입률 · 수수료 · 재판매 대기 (app.property.*, 기본값 = 예전 동작) */
+    private final PropertyEconomyProperties config;
 
     public PropertyEconomyService(JdbcClient db, BusinessOperations operations, PropertyService properties,
-            PropertyClock clock, JsonMapper json) {
-        this.db = db; this.operations = operations; this.properties = properties; this.clock = clock; this.json = json;
+            PropertyClock clock, JsonMapper json, PropertyEconomyProperties config) {
+        this.db = db; this.operations = operations; this.properties = properties; this.clock = clock; this.json = json; this.config = config;
+    }
+
+    /** 콘텐츠별 수입 원장 (없으면 건너뜀) */
+    private com.ssafy.seoulisland.economy.IncomeFatigue income;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void incomeFatigue(com.ssafy.seoulisland.economy.IncomeFatigue income) { this.income = income; }
+
+    /**
+     * 이 집의 판매 견적. 기준 가격은 {@link SellBasis} (`app.property.sell-basis`), 매입률 · 수수료는 설정이 있으면 설정값,
+     * 없으면 DB 등급값 (`property_class_configs`).
+     */
+    private PropertyIncome.Quote quote(long currentPrice, long purchasePrice, int sellRateBp, int sellFeeBp, long netPerMinute) {
+        return PropertyIncome.quote(config.sellBasis().basis(currentPrice, purchasePrice),
+                config.sellRateBp(sellRateBp), config.sellFeeBp(sellFeeBp), netPerMinute);
+    }
+
+    /** 재판매 대기가 켜져 있으면 이 집을 팔 수 있는 시각 (산 시각 = DB property_instances.created_at + N분). 꺼져 있으면 null. */
+    private Instant resaleAvailableAt(Instant purchasedAt) {
+        long minutes = config.resaleCooldownMinutes();
+        return minutes <= 0 ? null : purchasedAt.plusSeconds(minutes * 60);
+    }
+
+    /** 견적 응답 공통 필드 (내 부동산 sellQuote · 판매 응답). 기존 키(currentPrice · gross · fee · payout)는 그대로 둔다. */
+    private static void putQuote(Map<String, Object> m, PropertyIncome.Quote q, long currentPrice, long purchasePrice) {
+        m.put("currentPrice", currentPrice);
+        m.put("purchasePrice", purchasePrice);
+        m.put("basis", q.basis());
+        m.put("gross", q.gross());
+        m.put("fee", q.fee());
+        m.put("payout", q.payout());
     }
 
     // --- 조회 ----------------------------------------------------------------
@@ -72,7 +105,7 @@ public class PropertyEconomyService {
         var items = db.sql(PARCEL_SELECT + " WHERE pp.sale_status <> 'DISABLED' AND pp.property_class NOT IN ('SHOP','FARMLAND') AND pp.parcel_code NOT LIKE 'FARMISLAND-F%' AND pp.parcel_code NOT LIKE 'FARMTOWER-%' AND pp.parcel_code NOT LIKE 'HOMESITE-%' ORDER BY pp.sort_order, pp.parcel_code")
                 .query((rs, i) -> parcelView(rs, p, buyer)).list();
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("maxProperties", PropertyService.MAX_HELD);
+        body.put("maxProperties", properties.maxHeld());
         body.put("heldProperties", buyer.held);
         body.put("items", items);
         return body;
@@ -149,11 +182,11 @@ public class PropertyEconomyService {
         if (owner != null && PropertyVisits.VISITABLE.contains(rs.getString("property_class"))) m.put("spaceId", rs.getObject("space_id"));
         List<String> blockers = new ArrayList<>();
         if ("AVAILABLE".equals(status)) {
-            if (!"FARM".equals(rs.getString("property_class")) && buyer.held >= PropertyService.MAX_HELD) blockers.add("PROPERTY_LIMIT_REACHED");
+            if (!"FARM".equals(rs.getString("property_class")) && buyer.held >= properties.maxHeld()) blockers.add("PROPERTY_LIMIT_REACHED");
             if (buyer.coins < price) blockers.add("INSUFFICIENT_COIN");
         }
         Map<String, Object> req = new LinkedHashMap<>();
-        req.put("maxProperties", PropertyService.MAX_HELD);
+        req.put("maxProperties", properties.maxHeld());
         req.put("heldProperties", buyer.held);
         req.put("coinBalance", buyer.coins);
         req.put("blockers", blockers);
@@ -232,14 +265,14 @@ public class PropertyEconomyService {
                 m.put("offlineCapMinutes", rs.getInt("offline_cap_minutes"));
                 m.put("incomeCalculatedAt", cursor.toString());
                 m.put("claimableIncome", PropertyIncome.claimable(cursor, now, income, maintenance, rs.getInt("offline_cap_minutes"), active));
-                var q = PropertyIncome.quote(price, rs.getInt("sell_rate_bp"), rs.getInt("sell_fee_bp"), PropertyIncome.net(income, maintenance));
+                long purchase = rs.getLong("purchase_price");
+                var q = quote(price, purchase, rs.getInt("sell_rate_bp"), rs.getInt("sell_fee_bp"), PropertyIncome.net(income, maintenance));
                 Map<String, Object> quote = new LinkedHashMap<>();
-                quote.put("currentPrice", q.currentPrice());
-                quote.put("gross", q.gross());
-                quote.put("fee", q.fee());
-                quote.put("payout", q.payout());
+                putQuote(quote, q, price, purchase);
                 quote.put("paybackMinutes", q.paybackMinutes());
                 m.put("sellQuote", quote);
+                Instant availableAt = resaleAvailableAt(rs.getObject("created_at", OffsetDateTime.class).toInstant());
+                m.put("_resaleAvailableAt", availableAt != null && now.isBefore(availableAt) ? availableAt : null);
                 m.put("_activeLoans", rs.getLong("active_loans"));
                 m.put("_overdueLoans", rs.getLong("overdue_loans"));
                 return m;
@@ -247,16 +280,19 @@ public class PropertyEconomyService {
 
         for (var m : rows) {
             long activeLoans = (long) m.remove("_activeLoans"), overdueLoans = (long) m.remove("_overdueLoans");
+            Instant resaleAt = (Instant) m.remove("_resaleAvailableAt");
             List<Map<String, Object>> blockers = new ArrayList<>();
             if (activeLoans > 0) blockers.add(blocker("PROPERTY_COLLATERALIZED",
                     overdueLoans > 0 ? "연체 중인 대출의 담보예요. 먼저 갚아 주세요." : "대출 담보로 잡힌 집이에요. 먼저 갚아 주세요.",
                     Map.of("loanStatus", overdueLoans > 0 ? "OVERDUE" : "ACTIVE", "activeLoans", activeLoans)));
+            if (resaleAt != null) blockers.add(blocker("PROPERTY_RESALE_COOLDOWN", "산 지 얼마 안 된 집은 조금 뒤에 팔 수 있어요.",
+                    Map.of("availableAt", resaleAt.toString())));
             m.put("canSell", blockers.isEmpty());
             m.put("sellBlockers", blockers);
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("serverTime", now.toString());
-        body.put("maxProperties", PropertyService.MAX_HELD);
+        body.put("maxProperties", properties.maxHeld());
         body.put("heldProperties", rows.stream().filter(row -> !"FARM".equals(row.get("propertyClass"))).count());
         body.put("items", rows);
         return body;
@@ -334,17 +370,17 @@ public class PropertyEconomyService {
     }
 
     /** 잠긴 부동산 한 채. */
-    public record Held(UUID asset, UUID owner, String lifecycle, boolean released, String name, long basePrice,
-            long income, long maintenance, int sellRateBp, int sellFeeBp, int capMinutes, Instant cursor) {
+    public record Held(UUID asset, UUID owner, String lifecycle, boolean released, String name, long basePrice, long purchasePrice,
+            long income, long maintenance, int sellRateBp, int sellFeeBp, int capMinutes, Instant cursor, Instant purchasedAt) {
         boolean active() { return "ACTIVE".equals(lifecycle); }
     }
 
     /** 부동산 owned_assets · property_instances 행을 잠그고 읽는다. 없으면 null. 호출자가 players 행을 먼저 잠근다. */
     public Held lock(UUID asset) {
         return db.sql("""
-            SELECT oa.id, oa.owner_player_id, oa.lifecycle_status, pi.released_at IS NOT NULL AS released, pp.name, pp.base_price,
+            SELECT oa.id, oa.owner_player_id, oa.lifecycle_status, pi.released_at IS NOT NULL AS released, pp.name, pp.base_price, pi.purchase_price,
                    COALESCE(pp.income_per_minute,c.income_per_minute) AS income_per_minute, COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute) AS maintenance_per_minute, c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes,
-                   pi.income_calculated_at
+                   pi.income_calculated_at, pi.created_at AS purchased_at
             FROM owned_assets oa
             JOIN property_instances pi ON pi.owned_asset_id = oa.id
             JOIN property_parcels pp ON pp.id = pi.parcel_id
@@ -353,9 +389,10 @@ public class PropertyEconomyService {
             FOR UPDATE OF oa, pi
             """).param(asset).query((rs, i) -> new Held(rs.getObject("id", UUID.class), rs.getObject("owner_player_id", UUID.class),
                 rs.getString("lifecycle_status"), rs.getBoolean("released"), rs.getString("name"), rs.getLong("base_price"),
-                rs.getLong("income_per_minute"), rs.getLong("maintenance_per_minute"), rs.getInt("sell_rate_bp"),
+                rs.getLong("purchase_price"), rs.getLong("income_per_minute"), rs.getLong("maintenance_per_minute"), rs.getInt("sell_rate_bp"),
                 rs.getInt("sell_fee_bp"), rs.getInt("offline_cap_minutes"),
-                rs.getObject("income_calculated_at", OffsetDateTime.class).toInstant())).optional().orElse(null);
+                rs.getObject("income_calculated_at", OffsetDateTime.class).toInstant(),
+                rs.getObject("purchased_at", OffsetDateTime.class).toInstant())).optional().orElse(null);
     }
 
     private Held lockOwned(UUID p, UUID asset) {
@@ -383,6 +420,10 @@ public class PropertyEconomyService {
                 INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type)
                 VALUES(?,?,?,?,'PROPERTY_INCOME',?,?,'INCOME_CREDIT')
                 """).params(UUID.randomUUID(), p, s.amount(), after, row.asset, op).update();
+            // 부동산 수입도 수입 원장에 남긴다 (2번작업 5단계 · IncomeSource.PROPERTY)
+            if (income != null)
+                income.record(p, com.ssafy.seoulisland.economy.IncomeSource.PROPERTY, s.amount(), s.amount(),
+                        com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS, now);
         }
         db.sql("UPDATE property_instances SET income_calculated_at=? WHERE owned_asset_id=?").params(Timestamp.from(s.cursor()), row.asset).update();
         return s;
@@ -407,9 +448,14 @@ public class PropertyEconomyService {
                     "status", rs.getBoolean("overdue") ? "OVERDUE" : "ACTIVE")).list();
             if (!loans.isEmpty())
                 throw new ApiProblem(409, "PROPERTY_COLLATERALIZED", "대출 담보로 잡힌 집은 팔 수 없어요. 먼저 갚아 주세요.", Map.of("loans", loans));
+            // 재판매 대기 (기본 꺼짐): 산 시각은 잠근 DB 행에서만 읽는다 — 요청 값은 쓰지 않는다
+            Instant availableAt = resaleAvailableAt(row.purchasedAt);
+            if (availableAt != null && now.isBefore(availableAt))
+                throw new ApiProblem(409, "PROPERTY_RESALE_COOLDOWN", "산 지 얼마 안 된 집은 조금 뒤에 팔 수 있어요.",
+                        Map.of("availableAt", availableAt.toString()));
 
             var income = settle(p, row, now, op);
-            var q = PropertyIncome.quote(row.basePrice, row.sellRateBp, row.sellFeeBp, PropertyIncome.net(row.income, row.maintenance));
+            var q = quote(row.basePrice, row.purchasePrice, row.sellRateBp, row.sellFeeBp, PropertyIncome.net(row.income, row.maintenance));
             properties.terminate(propertyId);
             long balance = balance(p);
             if (q.payout() > 0) {
@@ -424,10 +470,7 @@ public class PropertyEconomyService {
             body.put("operationId", op);
             body.put("propertyId", propertyId);
             body.put("name", row.name);
-            body.put("currentPrice", q.currentPrice());
-            body.put("gross", q.gross());
-            body.put("fee", q.fee());
-            body.put("payout", q.payout());
+            putQuote(body, q, row.basePrice, row.purchasePrice);
             body.put("settledIncome", income.amount());
             body.put("coinBalance", balance);
             return body;

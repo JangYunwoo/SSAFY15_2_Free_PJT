@@ -213,6 +213,7 @@ export function lampGeometries() {
   };
   LAMPS = {
     basic: build(2.3, COPPER, COPPER_DK, [lantern(0, 2.3, COPPER, COPPER_DK)]),
+    black: build(2.3, IRON, IRON_DK, [lantern(0, 2.3, IRON, IRON_DK)]), // 검은 등 하나 (시청 현관 양옆 꽃밭 가운데 · basic 과 같은 높이)
     garden: garden(),
     rose: triple(IRON, IRON_DK, roses),
     hall: triple(COPPER, COPPER_DK, banners),

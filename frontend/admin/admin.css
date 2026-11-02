@@ -139,6 +139,16 @@ button.danger { background: var(--bad); border-color: var(--bad); }
 .report-group table { margin: 4px 0 0; }
 .report-chat td { font-size: 13px; }
 .report-chat tr.target td { background: rgba(198, 40, 40, .08); }
+.chat-history-filter { align-items: end; }
+.chat-history-error { display: flex; align-items: center; gap: 8px; }
+.chat-history-table { table-layout: fixed; min-width: 640px; }
+.chat-history-table caption { text-align: left; font-size: 13px; color: var(--muted); padding: 6px 8px; }
+.chat-history-table th:nth-child(1) { width: 180px; }
+.chat-history-table th:nth-child(2) { width: 150px; }
+.chat-history-table th:nth-child(3) { width: 120px; }
+.chat-history-table td { overflow-wrap: anywhere; }
+.chat-history-table small { display: block; }
+.chat-history-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 📊 대시보드 (S11) */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0 14px; }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; }
@@ -150,6 +160,7 @@ svg.chart { width: 100%; height: auto; color: var(--accent); background: var(--c
 .bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar { height: 12px; background: var(--accent); border-radius: 3px; }
 .bar-value { text-align: right; color: var(--muted); }
+.bar-row.target { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 3px; }
 .operator-head { display: flex; justify-content: space-between; gap: 16px; align-items: start; margin: 4px 0 10px; }
 .operator-head h2, .operator-head p { margin: 0; }
 .quick-actions, .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -192,3 +203,18 @@ button.link { background: none; border: none; color: inherit; text-decoration: u
 .story-switch-state { flex-shrink: 0; min-width: 64px; padding: 3px 8px; border-radius: 999px; background: #e5e7eb; color: #4b5563; font-size: 12px; font-weight: 700; text-align: center; }
 .story-switch.on { border-color: #22a06b; background: #ecfbf3; }
 .story-switch.on .story-switch-state { background: #22a06b; color: #fff; }
+/* 운영 개요 (9번 2-e): 등급 색은 서버가 정한 ok · warn · critical */
+.ops-overview h3 { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ops-badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.ops-warnings { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 4px; }
+.ops-warnings li { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); }
+.ops-warnings li.ops-critical { background: var(--bad); color: #fff; border-color: var(--bad); }
+.ops-warnings li.ops-warn { background: var(--warn); }
+.ops-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.ops-cell { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; overflow-wrap: anywhere; }
+.ops-cell.ops-warn, .ops-badge.ops-warn { background: var(--warn); border-color: #e0a100; }
+.ops-cell.ops-critical, .ops-badge.ops-critical { background: var(--bad); color: #fff; border-color: var(--bad); }
+.ops-cell.ops-critical .muted { color: #fde; }
+.ops-cell.ops-ok, .ops-badge.ops-ok { border-color: var(--good); }
+.ops-node.ops-critical { border-color: var(--bad); }
+.ops-node.ops-warn { border-color: #e0a100; }

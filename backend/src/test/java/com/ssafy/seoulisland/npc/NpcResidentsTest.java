@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test;
  */
 class NpcResidentsTest {
 
+    /** AI 주민 6인방 (4번 작업 1단계 설계 2장, 3단계에 people · notes 데이터로 추가) */
+    static final List<String> SIX = List.of("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk");
+
     /** 모든 주민이 채우는 공통 뼈대 대답 주제 (8-4 첫 층 중 핵심 — 쉬는 모드에서 흔한 말이 fallback 으로 안 가게) */
     static final List<String> CORE = List.of("greet", "long_time", "bye", "good_night", "what_doing", "busy", "where_going", "today",
             "tomorrow", "meal", "hungry_me", "sleepy_me", "tired_you", "bored", "weather", "rain", "cold", "hot", "name", "age", "home",
@@ -32,9 +35,11 @@ class NpcResidentsTest {
         assertThat(NpcPeople.CODES).containsExactlyInAnyOrderElementsOf(NpcNotes.NPCS)
                 .contains("rangi", "mongsil", "guide", "karaoke", "claw", "fashion", "fish", "bug", "stairs", "flight", "conductor",
                         "factory", "kpop", "kart", "feed", "catchball")
-                .hasSize(16);
-        // 16명이 MBTI 16가지를 하나씩 (설계 8-1, 유형 이름은 데이터에만 — 프롬프트엔 안 들어감)
-        assertThat(NpcNotes.NPCS.stream().map(c -> NpcPeople.of(c).mbti()).distinct().count()).isEqualTo(16);
+                .containsAll(SIX)
+                .hasSize(22);
+        // 기존 16명이 MBTI 16가지를 하나씩 (설계 8-1, 유형 이름은 데이터에만 — 프롬프트엔 안 들어감) · 6인방도 서로 다른 6가지 (4번 작업 1단계)
+        assertThat(NpcNotes.NPCS.stream().filter(c -> !SIX.contains(c)).map(c -> NpcPeople.of(c).mbti()).distinct().count()).isEqualTo(16);
+        assertThat(SIX.stream().map(c -> NpcPeople.of(c).mbti()).distinct().count()).isEqualTo(6);
         for (String code : NpcNotes.NPCS) {
             NpcPersonas.Persona p = NpcPersonas.find(code).orElseThrow();
             assertThat(p.name()).isEqualTo(NpcPeople.of(code).name());

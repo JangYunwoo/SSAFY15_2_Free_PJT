@@ -1,0 +1,4 @@
+[
+  {"id": "seoa.go_back.1", "topic": "go_back", "replies": [{"text": "네, 자리로 돌아가겠습니다. 덕분에 숨 좀 돌렸습니다.", "emotion": "neutral"}, {"text": "알겠습니다. 남은 일 처리하러 가겠습니다.", "emotion": "neutral"}]},
+  {"id": "seoa.resting.1", "topic": "resting", "replies": [{"text": "죄송합니다, 오늘은 일이 밀려서 못 갑니다. 다음에 꼭 가겠습니다.", "emotion": "sad"}, {"text": "지금은 카페인 충전이 먼저입니다. 다음엔 제가 먼저 말씀드리겠습니다.", "emotion": "neutral"}, {"text": "오늘은 방전이라 집에 있을래요. 미안해요.", "emotion": "sad"}]}
+]

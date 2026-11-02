@@ -11,9 +11,12 @@ import Overlays from './components/Overlays.jsx';
 import SessionExpired from './components/SessionExpired.jsx';
 import PhotoMode from './components/PhotoMode.jsx';
 import ConstructionHud from './components/ConstructionHud.jsx';
+import ConstructionSoloPanel from './components/ConstructionSoloPanel.jsx';
+import ConstructionEntry from './components/ConstructionEntry.jsx';
 import ServerStatus from './components/ServerStatus.jsx';
 import MailPopups from './components/MailPopups.jsx';
 import FirstTutorial from './components/FirstTutorial.jsx';
+import FinaleEnding from './components/FinaleEnding.jsx';
 
 // 화면 구성: 캔버스(three.js) 위에 React로 그린 HUD·창들을 겹쳐 놓음
 export default function App() {
@@ -46,10 +49,13 @@ export default function App() {
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
       <WorldHud engine={engine} mapRef={mapRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />
       {engine && mode === 'world' && <FirstTutorial engine={engine} />}
+      {engine && (mode === 'world' || mode === 'interior') && <FinaleEnding />}
       {/* 미니게임이 시작하자마자 #miniOverlay에 그리기 때문에 늘 붙여 두고 숨기기만 함 */}
       {engine && (mode === 'world' || mode === 'interior') && <PhotoMode engine={engine} />}
       <MiniHud engine={engine} visible={!!engine && mode === 'mini'} />
       {engine && mode === 'construction' && <ConstructionHud engine={engine}/>}
+      {engine && mode === 'constructionSolo' && <ConstructionSoloPanel engine={engine}/>}
+      {engine && mode === 'constructionEntry' && <ConstructionEntry engine={engine}/>}
       {engine && <ResultScreen engine={engine} />}
       {engine && <SurvivalRankingPanel />}
       {engine && <SessionExpired engine={engine} />}

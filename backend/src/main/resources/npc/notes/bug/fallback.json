@@ -1,9 +1,9 @@
 [
   {"id": "bug.fallback.1", "topic": "fallback", "replies": [
-    {"text": "음냐, 깜빡 졸았어. 다시 말해 줄래?", "emotion": "neutral"},
-    {"text": "그 말은 꼭 처음 보는 풀 같아… 다르게 말해 줘.", "emotion": "neutral"},
-    {"text": "물소리에 못 들었어. 한 번만 더.", "emotion": "neutral", "when": {"slot": ["water"]}},
-    {"text": "음냐… 잠결이라 못 들었어, 뭐라고?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
-    {"text": "노을 보느라 놓쳤어… 다시 말해 줘.", "emotion": "neutral", "when": {"slot": ["sunset"]}}
+    {"text": "음냐, 그건 잘 모르겠어. 풀이랑 벌레 얘기라면 해 줄 수 있는데.", "emotion": "neutral"},
+    {"text": "그 말은 꼭 처음 보는 풀 같아… 쉽게 풀어서 말해 줄래?", "emotion": "neutral"},
+    {"text": "물가에서 생각해 봤는데 잘 모르겠어. 대신 물방개 얘기 해 줄까?", "emotion": "neutral", "when": {"slot": ["water"]}},
+    {"text": "음냐, 졸려서 머리가 안 돌아가. 내일 해 뜨면 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "노을 보면서 생각해 봤는데 모르겠어… 노을 색 얘기라면 할 수 있어.", "emotion": "neutral", "when": {"slot": ["sunset"]}}
   ]}
 ]

@@ -138,7 +138,7 @@ Approach B. 아래가 1차 구현 범위다.
 
 ```json
 {
-  "farm": { "basePlots": 4, "maxPlots": 12, "expandStep": 2, "expandPriceUnit": 200 },
+  "farm": { "basePlots": 4, "maxPlots": 16, "expandStep": 2, "expandPriceUnit": 200 },
   "crops": [
     { "code": "LETTUCE", "name": "상추", "seedItem": "SEED_LETTUCE", "cropItem": "CROP_LETTUCE",
       "seedPrice": 20, "sellPrice": 45, "stageSeconds": [20, 30, 40],
@@ -152,7 +152,7 @@ Approach B. 아래가 1차 구현 범위다.
 
 - `stageSeconds` 길이(N, 1 이상)가 단계 수다. 마지막 단계를 지나면 수확할 수 있다.
 - **확장 가격** = `expandPriceUnit × (현재 칸 수 − 2)`.
-  - 4→6칸 400, 6→8칸 800, 8→10칸 1200, 10→12칸 1600
+  - 4→6칸 400, 6→8칸 800, 8→10칸 1200, 10→12칸 1600, 12→14칸 2000, 14→16칸 2400 (2026-10-30 상한 12 → 16칸)
   - `maxPlots`에서 더 확장하면 409 `FARM_MAX_PLOTS`.
 - **팔 수 있는 아이템:** 각 작물의 `cropItem`과 `rare.item`만 판다. 가격은 각각 `sellPrice`, `rare.sellPrice`다. 씨앗과 그 밖의 코드는 팔 수 없다.
 
@@ -209,7 +209,7 @@ Approach B. 아래가 1차 구현 범위다.
 | plant | 씨앗 없음 | 422 `INSUFFICIENT_ITEM` |
 | water | 빈 칸이거나 물이 필요 없음 | 409 `FARM_WATER_NOT_NEEDED` |
 | harvest | 빈 칸이거나 아직 덜 자람 | 409 `FARM_NOT_HARVESTABLE` |
-| expand | 이미 12칸 | 409 `FARM_MAX_PLOTS` |
+| expand | 이미 16칸 | 409 `FARM_MAX_PLOTS` |
 | expand · seeds | 벨 부족 | 422 `INSUFFICIENT_COIN` (기존 코드) |
 | seeds · sell | quantity < 1 또는 > 99 | 400 `INVALID_QUANTITY` |
 | sell | 팔 수 없는 코드 | 400 `FARM_ITEM_NOT_SELLABLE` |
@@ -283,7 +283,7 @@ Approach B. 아래가 1차 구현 범위다.
   - 빌딩 텃밭은 매물 목록에 한 칸씩 나오지 않는다. 산 텃밭은 '내 부동산'에 보이고 거기서 판다(무료 택시는 빌딩 출입구 앞).
 - **층 보기** `GET /api/v1/me/farm-lots?floor=N`: 층 수 · 그 층의 주인 있는 텃밭(번호 · 주인 닉네임 · 내 것인지 · 칸 상태). `/me/farms`에는 `lotNo` · `floor`가 붙는다.
 - **농장 빌딩 층 = 야외 테라스**(`farmTowerInterior.js`, 배치 `farmTowerLayout.js`)
-  - 텃밭 16개(4 × 4, 각 4 × 3 = 최대 12칸) · 사이 흙길 · 가로등 · 북쪽 엘리베이터 건물(주거 건물 버튼판 재사용).
+  - 텃밭 16개(4 × 4, 각 4 × 4 = 최대 16칸) · 사이 흙길 · 가로등 · 북쪽 엘리베이터 건물(주거 건물 버튼판 재사용).
   - 카메라는 섬과 같은 3인칭, 하늘 · 햇빛 그림자 · 잔디. 1층은 잔디 마당과 남쪽 출구, 2층부터는 난간 너머로 아래 섬 · 바다.
   - 남의 텃밭은 이름표와 작물 모형만, 내 텃밭은 칸 앞 E(심기 · 물 · 거두기). 씨앗이 여러 종류면 씨앗 고르기 창(`ui.shop.kind = 'farmseed'`).
   - 섬 위 빌딩 외관은 층 수만큼 높아진다.
@@ -317,7 +317,7 @@ Approach B. 아래가 1차 구현 범위다.
   - 심어 둔 농지는 판매가 막히고, `mine()`에 `FARM_NOT_EMPTY`가 보인다
   - 다른 사람 농지 조작은 404 `FARM_NOT_OWNED`
   - SUSPENDED 농지 변경은 409, 조회는 200
-  - 확장: 가격 공식, 12칸에서 409, 칸 범위 밖은 404
+  - 확장: 가격 공식, 16칸에서 409, 칸 범위 밖은 404
   - 에러 표의 각 줄
   - 심어 둔 농지를 압류하면 farm 행이 삭제되고, 필지가 다시 분양되고, 메일에 n칸 문장이 붙는다(n = 0이면 안 붙는다)
   - `CoinReasonType` 집합 == CHECK 허용값 집합

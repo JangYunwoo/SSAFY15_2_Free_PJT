@@ -134,9 +134,12 @@ class SanctionApiTest {
         Listener speaker = new Listener().open(member.cookie());
         speaker.await("welcome");
 
+        // 짧은 금지 위에 더 긴 금지 (연장 발급). 반대 순서는 409 SANCTION_ALREADY_ACTIVE (9번 2-c)
+        Res shortMute = sanction(admin, member, "CHAT_MUTE", 10L);
+        assertThat(shortMute.status()).isEqualTo(200);
         Res longMute = sanction(admin, member, "CHAT_MUTE", 60L);
         assertThat(longMute.status()).isEqualTo(200);
-        Res shortMute = sanction(admin, member, "CHAT_MUTE", 10L);
+        assertThat(sanction(admin, member, "CHAT_MUTE", 30L).code()).isEqualTo("SANCTION_ALREADY_ACTIVE");
         speaker.chat("안녕");
         assertThat(speaker.await("muted").path("message").asString()).contains("채팅이 제한");
 

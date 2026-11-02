@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin.report;
 
+import com.ssafy.seoulisland.admin.AdminReason;
 import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.admin.sanction.SanctionService;
 import com.ssafy.seoulisland.mail.MailService;
@@ -61,7 +62,7 @@ public class ReportAdminService {
                 SELECT r.id, r.target_player_id, t.nickname AS target_name, r.reporter_player_id, r.source,
                        COALESCE(p.nickname, CASE r.source
                            WHEN 'PROFANITY' THEN '욕설 필터 자동 신고'
-                           WHEN 'LAYA' THEN 'Laya 자동 신고'
+                           WHEN 'LAYA' THEN '자동 신고'
                            ELSE '알 수 없는 신고자' END) AS reporter_name,
                        r.type, r.description, r.status, r.place, r.repeat_count, r.created_at, r.updated_at,
                        jsonb_array_length(COALESCE(r.evidence -> 'chat', '[]'::jsonb)) AS chat_lines
@@ -127,7 +128,7 @@ public class ReportAdminService {
         return db.sql("""
                 SELECT r.*, t.nickname AS target_name, COALESCE(p.nickname, CASE r.source
                            WHEN 'PROFANITY' THEN '욕설 필터 자동 신고'
-                           WHEN 'LAYA' THEN 'Laya 자동 신고'
+                           WHEN 'LAYA' THEN '자동 신고'
                            ELSE '알 수 없는 신고자' END) AS reporter_name, h.nickname AS handler_name,
                        (SELECT count(*) FROM player_reports o WHERE o.target_player_id = r.target_player_id) AS target_total,
                        (SELECT count(*) FROM player_reports o WHERE o.target_player_id = r.target_player_id AND o.status = 'OPEN') AS target_open
@@ -171,16 +172,25 @@ public class ReportAdminService {
     @Transactional
     public Map<String, Object> resolve(UUID admin, UUID id, Resolve in, String ip) {
         String action = in == null || in.action() == null ? "" : in.action().strip().toUpperCase();
-        String reason = in == null || in.reason() == null ? "" : in.reason().strip();
-        if (!ACTIONS.contains(action) || reason.isEmpty() || reason.length() > 500) {
+        if (!ACTIONS.contains(action)) {
             throw new ApiProblem(400, "INVALID_REQUEST", "처리(WARNING · CHAT_MUTE · GAME_BAN · DISMISS)와 사유(500자)를 넣어 주세요.");
         }
+        String reason = AdminReason.require(in.reason());
         record Cur(UUID target, String status) {}
         Cur cur = db.sql("SELECT target_player_id, status FROM player_reports WHERE id = ? FOR UPDATE").param(id)
                 .query((x, i) -> new Cur(x.getObject(1, UUID.class), x.getString(2))).optional()
                 .orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "신고를 찾을 수 없어요."));
         if (!cur.status().equals("OPEN")) {
-            throw new ApiProblem(409, "ALREADY_HANDLED", "이미 처리된 신고예요.");
+            // 두 번째 요청 · 다른 관리자가 먼저 처리: 200 changed:false + 이미 처리한 결과, 감사 · 메일 · 제재 없음 (9번 2-c)
+            AdminAuditLog.noChange();
+            Map<String, Object> same = new LinkedHashMap<>();
+            same.put("changed", false);
+            same.put("status", cur.status());
+            same.put("handled", 0);
+            same.put("sanctionId", db.sql("SELECT resolution_sanction_id FROM player_reports WHERE id = ?").param(id)
+                    .query(UUID.class).optional().orElse(null));
+            same.put("report", detail(id));
+            return same;
         }
         UUID sanctionId = null;
         if (!action.equals("DISMISS")) {
@@ -222,6 +232,7 @@ public class ReportAdminService {
                     Map.of("type", "REPORT_HANDLED", "reportId", rid.toString()), "report-handled:" + rid);
         }
         Map<String, Object> out = new LinkedHashMap<>();
+        out.put("changed", true);
         out.put("status", status);
         out.put("handled", ids.size());
         out.put("sanctionId", sanctionId);

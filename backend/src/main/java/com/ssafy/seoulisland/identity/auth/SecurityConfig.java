@@ -3,16 +3,19 @@ package com.ssafy.seoulisland.identity.auth;
 import java.io.IOException;
 import java.time.Duration;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -23,10 +26,12 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.session.web.http.DefaultCookieSerializer;
 import org.springframework.session.web.http.HttpSessionIdResolver;
 
+import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.global.error.ApiV1ErrorResponse;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.global.request.RequestId;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.ObjectMapper;
 
@@ -53,9 +58,12 @@ import tools.jackson.databind.ObjectMapper;
 public class SecurityConfig {
 
     private final ObjectMapper objectMapper;
+    /** 관리자 판별 한 곳. 보안 설정이 먼저 만들어져도 되게 요청 때 꺼낸다. */
+    private final ObjectProvider<AdminGuard> admins;
 
-    public SecurityConfig(ObjectMapper objectMapper) {
+    public SecurityConfig(ObjectMapper objectMapper, ObjectProvider<AdminGuard> admins) {
         this.objectMapper = objectMapper;
+        this.admins = admins;
     }
 
     @Bean
@@ -107,7 +115,7 @@ public class SecurityConfig {
                         // 미니게임 랭킹: 손님도 봄 (로그인했으면 내 순위도)
                         .requestMatchers(HttpMethod.GET, "/api/v1/games/*/rankings").permitAll()
                         // 주민(NPC) 하루 계획표 · 혼잣말 묶음: 손님도 같은 자리의 주민을 본다 (읽기 전용, 설계 npc-life-companion 5-4)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/npcs/plan", "/api/v1/npcs/lines").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/npcs/plan", "/api/v1/npcs/lines", "/api/v1/npcs/voices").permitAll()
                         // 2. AI worker 전용 구간. 사용자 세션이 아니라 service identity 로 인증한다.
                         //    4단계에서 들어오는 worker 전용 필터가 이 경로의 인증을 직접 소유하므로
                         //    세션 기준으로는 열어 둔다 (docs/erd-api-design.md:653).
@@ -119,8 +127,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/island").permitAll()
                         .requestMatchers("/ws/**").permitAll()
                         // 5. 운영 엔드포인트. health 만 열어 두고(컨테이너·로드밸런서가 찌른다)
-                        //    메트릭처럼 내부 사정을 드러내는 것은 로그인한 사람만 본다.
+                        //    메트릭 · info 처럼 내부 사정을 드러내는 것은 관리자만 본다.
+                        //    단 서버 안 호출(프록시 헤더 없음 — EC2 스크립트 · 모니터링)은 그대로 허용 (IslandTuningGuard 와 같은 기준).
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/metrics", "/actuator/metrics/**", "/actuator/info")
+                                .access((authentication, context) -> new AuthorizationDecision(
+                                        inServer(context.getRequest()) || isAdmin(authentication.get())))
                         .requestMatchers("/actuator/**").authenticated()
                         // 6. 오류 응답 (컨트롤러 밖 예외 → /error 로 넘어감) 은 막으면 401 · 403 으로 바뀌어 원래 오류가 가려진다.
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
@@ -131,6 +143,16 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint())
                         .accessDeniedHandler(accessDeniedHandler()));
         return http.build();
+    }
+
+    /** nginx 를 거치지 않은 요청 (nginx 는 X-Forwarded-For · X-Real-IP 를 붙인다) */
+    static boolean inServer(HttpServletRequest request) {
+        return request.getHeader("X-Forwarded-For") == null && request.getHeader("X-Real-IP") == null;
+    }
+
+    private boolean isAdmin(Authentication authentication) {
+        return authentication != null && authentication.getPrincipal() instanceof PlayerPrincipal me
+                && admins.getObject().isActiveAdmin(me.accountId());
     }
 
     /** 로그인하지 않은 요청: 401 {@code AUTH_REQUIRED} 를 v1 오류 형식으로 (docs/erd-api-design.md §9.3). */

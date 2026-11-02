@@ -23,6 +23,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 /** 6단계 관리자 운영: 권한 · CSRF · 사유 · 감사 기록 · kill switch · 신고 처리 · 운영 숫자 · 경고 (실제 PostgreSQL · 서블릿) */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.npc.enabled=true",
+        "app.npc.llm-everyone=true", // 김싸피 · 몽실 등으로 LLM 흐름을 시험 (7단계 되돌리기 스위치)
         "app.npc.ollama-url=http://127.0.0.1:9",
         "app.npc.timeout=2s",
         "app.npc.chat-limit=1000",
@@ -63,13 +64,28 @@ class NpcOpsAdminDbTest {
     }
 
     @Test
+    @DisplayName("목소리 시험 (4번 작업 2단계): 회원 403 · 모르는 주민 404 · 80자 넘음 400 · 목소리 서비스가 꺼져 있으면 503")
+    void 목소리_시험() {
+        ApiClient api = new ApiClient(port);
+        AdminFixtures fx = new AdminFixtures(api, jdbc);
+        AdminFixtures.Who member = fx.member(), admin = fx.admin();
+        String path = "/api/v1/admin/npc/voice-preview";
+        assertThat(fx.call(member, "POST", path, Map.of("code", "seohyun")).status()).isEqualTo(403);
+        assertThat(fx.call(admin, "POST", path, Map.of("code", "rangi")).code()).isEqualTo("NPC_NOT_FOUND");
+        assertThat(fx.call(admin, "POST", path, Map.of("code", "seoa", "text", "가".repeat(81))).code()).isEqualTo("INVALID_MESSAGE");
+        Res down = fx.call(admin, "POST", path, Map.of("code", "seohyun"));
+        assertThat(down.status()).isEqualTo(503);
+        assertThat(down.code()).isEqualTo("NPC_VOICE_UNAVAILABLE");
+    }
+
+    @Test
     @DisplayName("kill switch: off → 대화 503 NPC_DISABLED (부탁 · 계획표는 그대로) · notes → 노트 · auto 복귀 · 사유 없으면 400 · 감사 기록")
     void 운영_모드() {
         ApiClient api = new ApiClient(port);
         AdminFixtures fx = new AdminFixtures(api, jdbc);
         AdminFixtures.Who admin = fx.admin(), member = fx.member();
 
-        assertThat(fx.call(admin, "POST", "/api/v1/admin/npc/control", Map.of("mode", "off", "reason", " ")).code()).isEqualTo("REASON_REQUIRED");
+        assertThat(fx.call(admin, "POST", "/api/v1/admin/npc/control", Map.of("mode", "off", "reason", " ")).code()).isEqualTo("INVALID_REQUEST");
         assertThat(fx.call(admin, "POST", "/api/v1/admin/npc/control", Map.of("mode", "fly", "reason", "점검")).code()).isEqualTo("INVALID_NPC_CONTROL");
 
         Res off = fx.call(admin, "POST", "/api/v1/admin/npc/control", Map.of("mode", "off", "reason", "부적절한 대사 점검"));
@@ -113,8 +129,9 @@ class NpcOpsAdminDbTest {
                 .isEqualTo("INVALID_RESOLUTION");
         assertThat(fx.call(admin, "POST", "/api/v1/admin/npc/reports/" + id + "/resolve", Map.of("resolution", "fixed", "reason", "노트 고침")).body())
                 .containsEntry("ok", true);
-        assertThat(fx.call(admin, "POST", "/api/v1/admin/npc/reports/" + id + "/resolve", Map.of("resolution", "fixed", "reason", "또 처리")).code())
-                .isEqualTo("REPORT_ALREADY_HANDLED");
+        // 이미 처리한 신고 (9번 2-c): 200 changed:false + 그때 결과, 감사 다시 안 씀
+        assertThat(fx.call(admin, "POST", "/api/v1/admin/npc/reports/" + id + "/resolve", Map.of("resolution", "fixed", "reason", "또 처리")).body())
+                .containsEntry("changed", false).containsEntry("resolution", "fixed");
         Res done = fx.call(admin, "GET", "/api/v1/admin/npc/reports?npc=kart&handled=true", null);
         assertThat((List<Map<String, Object>>) (Object) done.list("reports")).anySatisfy(r -> assertThat(r).containsEntry("resolution", "fixed"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE action = 'NPC_REPORT_RESOLVE' AND target_id = ?", Long.class, id))

@@ -94,8 +94,11 @@ final class NpcVoiceEval {
     }
 
     static Map<String, Object> of(List<Map<String, Object>> rows) {
+        return of(rows, NpcQualityEval.NPCS);
+    }
+
+    static Map<String, Object> of(List<Map<String, Object>> rows, List<String> npcs) {
         List<Map<String, Object>> spoken = spoken(rows);
-        List<String> npcs = NpcQualityEval.NPCS;
         Map<String, Map<String, Double>> profiles = new LinkedHashMap<>();
         npcs.forEach(c -> profiles.put(c, profile(c)));
         Map<String, Map<String, Double>> answers = new LinkedHashMap<>();
@@ -149,11 +152,12 @@ final class NpcVoiceEval {
             }
             b.append(" |\n");
         }
+        List<String> npcs = new ArrayList<>(((Map<String, Object>) v.get("confusion")).keySet());
         b.append("\n자동 블라인드 식별 (행: 실제 · 칸: 고른 주민)\n\n| 실제 | ")
-                .append(String.join(" | ", NpcQualityEval.NPCS)).append(" |\n|---|").append("---|".repeat(NpcQualityEval.NPCS.size())).append("\n");
+                .append(String.join(" | ", npcs)).append(" |\n|---|").append("---|".repeat(npcs.size())).append("\n");
         ((Map<String, Map<String, Object>>) v.get("confusion")).forEach((truth, row) -> {
             b.append("| ").append(truth);
-            NpcQualityEval.NPCS.forEach(g -> b.append(" | ").append(row.getOrDefault(g, 0)));
+            npcs.forEach(g -> b.append(" | ").append(row.getOrDefault(g, 0)));
             b.append(" |\n");
         });
         return b.toString();
@@ -165,13 +169,19 @@ final class NpcVoiceEval {
         String run = String.valueOf(result.get("run"));
         List<Map<String, Object>> rows = spoken((List<Map<String, Object>>) result.get("rows")).stream()
                 .filter(r -> ((Number) r.get("round")).intValue() == 1).toList();
-        List<String> npcs = new ArrayList<>(NpcQualityEval.NPCS);
+        List<String> npcs = new ArrayList<>((List<String>) result.getOrDefault("npcs", NpcQualityEval.NPCS));
+        String candidates = npcs.stream().map(c -> {
+            NpcPeople.Person p = NpcPeople.of(c);
+            String role = p.character() == null || p.character().role() == null ? "" : p.character().role() + ", ";
+            return p.name() + "(" + role + p.style() + ")";
+        }).collect(java.util.stream.Collectors.joining(" · "));
         Collections.shuffle(npcs, new Random(run.hashCode()));
         Map<String, String> key = new LinkedHashMap<>();
+        String last = String.valueOf((char) ('A' + npcs.size() - 1));
         StringBuilder b = new StringBuilder("# 블라인드 평가 — ").append(run).append("\n\n")
-                .append("이름을 가린 주민 5명(A~E)의 대화다. 각 묶음이 누구인지 고르고, 1~5점을 매긴다 (README '블라인드 평가').\n")
-                .append("후보: 김싸피(광화문 지킴이, 반말) · 연습생 유나(강남역 연습생, 해요체) · 하늘 기장(김포 기장, 합쇼체) · ")
-                .append("첨벙(노량진 낚시꾼 곰, 반말) · 탕탕(홍대 인형뽑기 고양이, 반말)\n");
+                .append("이름을 가린 주민 ").append(npcs.size()).append("명(A~").append(last)
+                .append(")의 대화다. 각 묶음이 누구인지 고르고, 1~5점을 매긴다 (README '블라인드 평가').\n")
+                .append("후보: ").append(candidates).append("\n");
         for (int i = 0; i < npcs.size(); i++) {
             String label = String.valueOf((char) ('A' + i));
             String code = npcs.get(i);

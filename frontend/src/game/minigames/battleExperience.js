@@ -10,7 +10,6 @@ export function localBodyFade(root){
     for(const [original,material] of materials){const transparent=original.transparent||opacity<.999;if(material.transparent!==transparent){material.transparent=transparent;material.needsUpdate=true;}material.opacity=original.opacity*opacity;material.depthWrite=original.depthWrite&&opacity>.98;}},
     dispose(){for(const {mesh,original} of meshes)mesh.material=original;for(const material of materials.values())material.dispose();meshes.length=0;materials.clear();cloned=false;}};
 }
-export function upgradeKeyChoice(code,choices=[]){return /^Digit[123]$/.test(code)?choices[Number(code.at(-1))-1]||null:null;}
 export function damageRecapText(recap){
   const reason={combat:'교전 중 탈락',zone:'자기장 피해로 탈락',leave:'경기에서 나갔어요',survived:'이번 판 받은 피해',unknown:'탈락'}[recap?.cause]||'최근 피격';
   const rows=(recap?.entries||[]).slice(-8).reverse().map(entry=>{

@@ -129,7 +129,10 @@ public class AdminActionService {
 
     public record RenameNickname(String nickname, String reason, String message) {}
 
-    /** 지금 섬에서 내보내기. 섬에 없으면 409 NOT_ONLINE (감사 로그도 남기지 않음) */
+    /**
+     * 지금 섬에서 내보내기 (Idempotency-Key 는 컨트롤러). 대상 players 행을 잠가 두 관리자가 동시에 눌러도 한 번만 내보낸다.
+     * 섬에 없으면 200 {@code changed:false, online:false} — 시도는 감사 로그에 남긴다 (9번 2-c).
+     */
     @Transactional
     public Map<String, Object> kick(UUID admin, UUID target, Reason in, String ip) {
         String reason = reason(in == null ? null : in.reason());
@@ -137,15 +140,28 @@ public class AdminActionService {
         if (shown != null && shown.length() > 100) {
             throw new ApiProblem(400, "INVALID_REQUEST", "유저에게 보일 말은 100자까지예요.");
         }
+        db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(target).query(UUID.class).optional()
+                .orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
         Island live = island.getIfAvailable();
-        if (live == null || live.liveOf(target) == null) {
-            throw new ApiProblem(409, "NOT_ONLINE", "지금 섬에 없는 유저예요.");
-        }
         String message = "운영팀이 섬에서 잠깐 내보냈어요" + (shown == null ? "" : " · " + shown) + ". 다시 들어올 수 있어요.";
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("playerId", target);
+        if (live == null || live.liveOf(target) == null) {
+            audit.record(new AdminAuditLog.Entry(admin, "PLAYER_KICK", "PLAYER", target.toString(), reason,
+                    Map.of("message", message, "before", Map.of("online", false), "after", Map.of("online", false),
+                            "changed", false), null, ip));
+            res.put("changed", false);
+            res.put("online", false);
+            res.put("kicked", 0);
+            return res;
+        }
         audit.record(new AdminAuditLog.Entry(admin, "PLAYER_KICK", "PLAYER", target.toString(), reason,
-                Map.of("message", message), null, ip));
+                Map.of("message", message, "before", Map.of("online", true), "after", Map.of("online", false)), null, ip));
         int n = live.kick(target, message);
-        return Map.of("playerId", target, "kicked", n);
+        res.put("changed", true);
+        res.put("online", true);
+        res.put("kicked", n);
+        return res;
     }
 
     /** 닉네임 · 비밀번호를 바꾼 뒤(커밋 후) 세션 정리 · 섬에서 내보내기 */
@@ -169,6 +185,7 @@ public class AdminActionService {
         String before = db.sql("SELECT nickname FROM players WHERE id = ? FOR UPDATE").param(target).query(String.class)
                 .optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
         if (after.equals(before)) {
+            AdminAuditLog.noChange();
             return Map.of("playerId", target, "nickname", before, "changed", false);
         }
         boolean taken = db.sql("SELECT EXISTS(SELECT 1 FROM players WHERE nickname = ? AND id <> ?)")
@@ -202,6 +219,7 @@ public class AdminActionService {
         for (int len = 6; len <= 16 && after == null; len += 2) {
             String candidate = "주민" + hex.substring(0, len);
             if (candidate.equals(before)) {
+                AdminAuditLog.noChange();
                 return Map.of("playerId", target, "nickname", before, "changed", false);
             }
             boolean taken = db.sql("SELECT EXISTS(SELECT 1 FROM players WHERE nickname = ?)").param(candidate)
@@ -318,9 +336,6 @@ public class AdminActionService {
     }
 
     private static String reason(String reason) {
-        if (reason == null || reason.isBlank() || reason.length() > 500) {
-            throw new ApiProblem(400, "INVALID_REQUEST", "사유(500자 이내)를 넣어 주세요.");
-        }
-        return reason.strip();
+        return AdminReason.require(reason);
     }
 }

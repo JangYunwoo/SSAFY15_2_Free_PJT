@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import { COURSE, PARKING, SPEED_LIMIT_KMH } from '../src/game/licenseYard.js';
 import {
   createLicenseTest, stepLicenseTest, licenseTestHud, courseProgress, parkedIn, bayAt, bayRect,
-  STOP_LINES, LANDMARKS, START_POSE, MISSIONS, RULES,
+  STOP_LINES, LANDMARKS, START_POSE, MISSIONS, RULES, RETRY_POSES, EXAMINER_LINES, licenseStars, DEDUCT,
 } from '../src/game/licenseTest.js';
+
+// 기본 구간만 보는 판 (무작위 사건 없음)
+const plain = (o = {}) => createLicenseTest({ events: [], ...o });
 
 // 진행도 a → b 구간 점들 (출발 → 종료, 종료 직전까지는 courseProgress 가 계속 늘어남)
 const segment = (a, b) => {
@@ -47,16 +50,16 @@ function parkInto(s, bay) {
   return s;
 }
 
-test('면허 시험 코스 지점: 출발 → 경사로 → 신호 → 주차 → S자 → 속도 제한 → 종료 순서', () => {
-  const order = [STOP_LINES.slope.p, STOP_LINES.light.p, courseProgress(44, PARKING.zs[0]), LANDMARKS.parkEnd, LANDMARKS.curveEnd, LANDMARKS.speedFrom, LANDMARKS.speedTo, LANDMARKS.finish];
+test('면허 시험 코스 지점: 출발 → 일시정지 → 신호 → 주차 → S자 → 속도 제한 → 종료 순서', () => {
+  const order = [STOP_LINES.stop.p, STOP_LINES.light.p, courseProgress(44, PARKING.zs[0]), LANDMARKS.parkEnd, LANDMARKS.curveEnd, LANDMARKS.speedFrom, LANDMARKS.speedTo, LANDMARKS.finish];
   for (let i = 1; i < order.length; i++) assert.ok(order[i] > order[i - 1], `${i}: ${order[i - 1]} < ${order[i]}`);
   assert.ok(Math.abs(courseProgress(START_POSE.x, START_POSE.z)) < 1.2, '출발 자리는 출발선 바로 앞');
   assert.ok(LANDMARKS.finish > 70 && LANDMARKS.finish < 87, '종료선까지 한 바퀴 거의 다');
 });
 
-test('규칙대로 달리면 합격: 경사로 · 신호에서 멈추고 지정 칸에 주차 · 제한 속도 지킴', () => {
-  const s = createLicenseTest({ bay: 1 });
-  stopAt(s, STOP_LINES.slope);
+test('규칙대로 달리면 합격: 일시정지 · 신호에서 멈추고 지정 칸에 주차 · 제한 속도 지킴', () => {
+  const s = plain({ bay: 1 });
+  stopAt(s, STOP_LINES.stop);
   assert.equal(MISSIONS[s.mission].id, 'light', s.reason);
   stopAt(s, STOP_LINES.light, 1);
   assert.equal(s.light, 'red', '멈춘 직후는 아직 빨간불');
@@ -70,22 +73,57 @@ test('규칙대로 달리면 합격: 경사로 · 신호에서 멈추고 지정 
   drive(s, LANDMARKS.speedFrom - 1, LANDMARKS.finish + 0.5, (SPEED_LIMIT_KMH - 4) / 9);
   assert.equal(s.status, 'passed', s.reason);
   assert.ok(licenseTestHud(s).missions.every((m) => m.state === 'done'));
+  assert.equal(s.stars, 3, '감점 없이 = 100점 = 별 3개');
+  assert.equal(s.score, 100);
+  assert.ok(EXAMINER_LINES.passed.includes(licenseTestHud(s).examiner));
+  assert.equal(licenseStars({ score: 70 }), 1);
+  assert.equal(licenseStars({ score: 80 }), 2);
+  assert.equal(licenseStars({ score: 90 }), 3);
 });
 
-test('경사로 정지선을 멈추지 않고 지나가면 불합격', () => {
-  const s = drive(createLicenseTest(), 0, STOP_LINES.slope.p + 2, 3);
+// Value: protects=1101 #12 a missed stop line restarts that section (twice) before failing; fails_when=the first slip fails the whole test or retries never run out; why_new=hill stop was too hard; seam=pure state; no_claim=car teleport
+test('일시정지 선을 놓치면 그 구간부터 다시 (두 번까지) · 세 번째는 불합격', () => {
+  const s = plain();
+  for (let i = 1; i <= RULES.maxRetries; i++) {
+    drive(s, 0, STOP_LINES.stop.p + 2.5, 3);
+    assert.equal(s.status, 'running');
+    assert.equal(s.retries, i);
+    assert.deepEqual(s.retry.pose, RETRY_POSES.stop);
+    assert.match(licenseTestHud(s).big, /한 번 더! 일시정지/);
+    assert.ok(EXAMINER_LINES.retry.includes(licenseTestHud(s).examiner));
+    assert.equal(s.score, 100 - DEDUCT.retry * i, '다시 하기마다 감점');
+    s.retry = null; // 화면이 차를 출발 자리로 옮김
+  }
+  drive(s, 0, STOP_LINES.stop.p + 2.5, 3);
   assert.equal(s.status, 'failed');
-  assert.match(s.reason, /경사로/);
+  assert.match(s.reason, /일시정지/);
+});
+
+test('일시정지는 정지선 조금 앞 · 조금 지나서 멈춰도 인정 (넓힌 판정)', () => {
+  for (const at of [-RULES.stopZone + 0.2, RULES.stopOver - 0.1]) {
+    const s = plain();
+    stopAt(s, { ...STOP_LINES.stop, p: STOP_LINES.stop.p + at }, 0);
+    assert.equal(s.mission, 1, `stop at ${at}`);
+    assert.ok(EXAMINER_LINES.stop.includes(licenseTestHud(s).examiner));
+  }
 });
 
 test('빨간불에 정지선을 넘으면 신호 위반 · 멈췄다가 초록불 전에 출발해도 위반', () => {
-  const run = createLicenseTest();
-  stopAt(run, STOP_LINES.slope);
-  drive(run, STOP_LINES.slope.p, STOP_LINES.light.p + 1.5, 3);
+  const run = plain();
+  run.retries = RULES.maxRetries; // 다시 하기 기회를 다 쓴 판
+  stopAt(run, STOP_LINES.stop);
+  drive(run, STOP_LINES.stop.p, STOP_LINES.light.p + 1.5, 3);
   assert.equal(run.status, 'failed'); assert.match(run.reason, /신호 위반/);
 
-  const early = createLicenseTest();
-  stopAt(early, STOP_LINES.slope);
+  const again = plain(); // 기회가 남았으면 일시정지 선 뒤부터 신호만 다시
+  stopAt(again, STOP_LINES.stop);
+  drive(again, STOP_LINES.stop.p, STOP_LINES.light.p + 1.5, 3);
+  assert.equal(again.status, 'running'); assert.equal(again.mission, 1);
+  assert.deepEqual(again.retry.pose, RETRY_POSES.light);
+
+  const early = plain();
+  early.retries = RULES.maxRetries;
+  stopAt(early, STOP_LINES.stop);
   stopAt(early, STOP_LINES.light, 1);
   assert.equal(early.light, 'red');
   drive(early, STOP_LINES.light.p - 1, STOP_LINES.light.p + 1.5, 3);
@@ -93,14 +131,14 @@ test('빨간불에 정지선을 넘으면 신호 위반 · 멈췄다가 초록�
 });
 
 test('정지 판정: 정지선 한참 앞에서 멈추면 인정 안 함 · 잠깐 서면 인정 안 함', () => {
-  const far = createLicenseTest();
-  const [x, z] = segment(0, STOP_LINES.slope.p - 3).at(-1);
-  drive(far, 0, STOP_LINES.slope.p - 3);
+  const far = plain();
+  const [x, z] = segment(0, STOP_LINES.stop.p - 3).at(-1);
+  drive(far, 0, STOP_LINES.stop.p - 3);
   hold(far, x, z, Math.PI, 2);
-  assert.equal(far.mission, 0, '정지선 앞 1.6칸 밖은 정지 구역 아님');
-  const brief = createLicenseTest();
-  const [bx, bz] = segment(0, STOP_LINES.slope.p - 0.5).at(-1);
-  drive(brief, 0, STOP_LINES.slope.p - 0.5);
+  assert.equal(far.mission, 0, '정지선 앞 2.6칸 밖은 정지 구역 아님');
+  const brief = plain();
+  const [bx, bz] = segment(0, STOP_LINES.stop.p - 0.5).at(-1);
+  drive(brief, 0, STOP_LINES.stop.p - 0.5);
   hold(brief, bx, bz, Math.PI, RULES.stopHold - 0.3);
   assert.equal(brief.mission, 0);
 });
@@ -117,8 +155,8 @@ test('주차 칸 판정: 칸 선 안에 쏙 들어가야 · 반쯤 걸치면 아
 });
 
 test('다른 칸에 세우면 안내만 · 지정 칸에 안 넣고 지나가면 불합격', () => {
-  const s = createLicenseTest({ bay: 2 });
-  stopAt(s, STOP_LINES.slope);
+  const s = plain({ bay: 2 });
+  stopAt(s, STOP_LINES.stop);
   stopAt(s, STOP_LINES.light, 1);
   const [lx, lz] = segment(STOP_LINES.light.p - 1.3, STOP_LINES.light.p - 1).at(-1);
   hold(s, lx, lz, Math.PI, RULES.greenAfter);
@@ -131,7 +169,7 @@ test('다른 칸에 세우면 안내만 · 지정 칸에 안 넣고 지나가면
 });
 
 test('속도 제한 구간에서 과속하면 불합격', () => {
-  const s = createLicenseTest();
+  const s = plain();
   Object.assign(s, { mission: MISSIONS.findIndex((m) => m.id === 'speed'), maxP: LANDMARKS.speedFrom - 2 });
   drive(s, LANDMARKS.speedFrom - 2, LANDMARKS.speedTo, (SPEED_LIMIT_KMH + 10) / 9);
   assert.equal(s.status, 'failed');
@@ -139,38 +177,38 @@ test('속도 제한 구간에서 과속하면 불합격', () => {
 });
 
 test('코스 이탈 누적 · 차에서 내림 · 역주행 · 시간 초과는 불합격 · 다시 하면 처음부터', () => {
-  const off = createLicenseTest();
+  const off = plain();
   for (let t = 0; t < RULES.offCourseMax + 0.5 && off.status === 'running'; t += 0.1) stepLicenseTest(off, car(50.5, -99, Math.PI, 1), 0.1);
   assert.equal(off.status, 'failed'); assert.match(off.reason, /벗어났/);
   assert.equal(licenseTestHud(off).missions[0].state, 'fail');
 
-  const out = stepLicenseTest(createLicenseTest(), car(START_POSE.x, START_POSE.z, Math.PI, 0, false), 0.1);
+  const out = stepLicenseTest(plain(), car(START_POSE.x, START_POSE.z, Math.PI, 0, false), 0.1);
   assert.match(out.reason, /차에서 내려/);
 
-  const back = createLicenseTest();
-  drive(back, 0, STOP_LINES.slope.p - 0.4);
-  hold(back, ...segment(0, STOP_LINES.slope.p - 0.4).at(-1).slice(0, 2), Math.PI, 1);
-  drive(back, STOP_LINES.slope.p, 9, 3);
+  const back = plain();
+  drive(back, 0, STOP_LINES.stop.p - 0.4);
+  hold(back, ...segment(0, STOP_LINES.stop.p - 0.4).at(-1).slice(0, 2), Math.PI, 1);
+  drive(back, STOP_LINES.stop.p, 9, 3);
   const [bx, bz] = segment(0, 2).at(-1);
   stepLicenseTest(back, car(bx, bz, 0, -2), 0.1);
   assert.match(back.reason ?? '', /거꾸로/);
 
-  const slow = createLicenseTest();
+  const slow = plain();
   hold(slow, START_POSE.x, START_POSE.z, Math.PI, RULES.timeLimit + 1);
   assert.match(slow.reason, /제한 시간/);
 
-  const retry = createLicenseTest({ bay: 0 });
+  const retry = plain({ bay: 0 });
   assert.deepEqual([retry.status, retry.mission, retry.off, retry.light], ['running', 0, 0, 'red']);
 });
 
 test('HUD: 지금 임무 · 큰 안내 (출발 · 멈추세요 · 주차 칸 번호)', () => {
-  const s = createLicenseTest({ bay: 0 });
+  const s = plain({ bay: 0 });
   stepLicenseTest(s, car(START_POSE.x, START_POSE.z, Math.PI, 0), 0.1);
   let hud = licenseTestHud(s, car(START_POSE.x, START_POSE.z, Math.PI, 0));
   assert.equal(hud.big, '출발! 🚦');
   assert.equal(hud.missions[0].state, 'now');
-  const [x, z] = segment(0, STOP_LINES.slope.p - 1).at(-1);
-  drive(s, 0, STOP_LINES.slope.p - 1);
+  const [x, z] = segment(0, STOP_LINES.stop.p - 1).at(-1);
+  drive(s, 0, STOP_LINES.stop.p - 1);
   hud = licenseTestHud(s, car(x, z, Math.PI, 2));
   assert.equal(hud.tone, 'stop'); assert.match(hud.big, /멈추세요/);
   Object.assign(s, { mission: 2 });

@@ -88,7 +88,7 @@ export class BattlePresentation{
   }
   for(const p of room.players){if(!p.visible&&p.id!==room.you)continue;const state=this.state(p),gun=p.weapon;
    if(state.gun!==gun?.id){state.shotAt=-Infinity;if(state.gun||gun)this.motion(p,!gun?'equip_drop':state.gun?'equip_swap':'equip_pickup');if(p.id===me.id){this.weaponAudio.stop();this.audio.stop('reload');if(gun)this.play('weapon_swap');}state.gun=gun?.id;}
-   if(p.reloadMs>0&&!state.reload){const duration=RULES.categories[gun?.category]?.reload*(1-.1*(gun?.mods?.reload||0));this.motion(p,'reload_'+gun?.category,duration);if(p.id===me.id&&gun){this.weaponAudio.stop();this.audio.stop('reload');this.play('reload_weapon',{tag:'reload'});}}
+   if(p.reloadMs>0&&!state.reload){const duration=RULES.categories[gun?.category]?.reload;this.motion(p,'reload_'+gun?.category,duration);if(p.id===me.id&&gun){this.weaponAudio.stop();this.audio.stop('reload');this.play('reload_weapon',{tag:'reload'});}}
    if(!p.reloadMs&&state.reload&&p.id===me.id)this.audio.stop('reload');state.reload=p.reloadMs>0;
    if(p.healMs>0&&!state.heal){this.motion(p,'heal',3);if(p.id===me.id)this.fx.spawn('heal_loop',point(p),{tag:'heal',loop:true,duration:3000,size:.22,follow:()=>point(this.game.me)});}
    if(!p.healMs&&state.heal){if(state.clip==='heal')state.clip=null;if(p.id===me.id)this.fx.cancel('heal');}state.heal=p.healMs>0;
@@ -120,8 +120,7 @@ export class BattlePresentation{
   if((room.events||[]).some(e=>e.type==='hit')){this.hitUntil=now+120;this.play('hit_confirm');}
   for(const e of room.events||[]){
    if(e.type==='hurt'){this.damageFrom=damageFrom;this.fx.cancel('heal');this.combat.hurt();this.play('player_hurt');}
-   if(e.type==='pickup'){this.fx.spawn('loot_collect',point(me).setY(battleHeight(me.x,me.z)+.04),{size:.6,ground:true});this.play('pickup_'+({gun:'gun',ammo:'ammo',heal:'heal',chip:'upgrade'}[e.text]||'ammo'));}
-   if(e.type==='upgrade'){this.fx.spawn('upgrade_apply',point(me),{size:.45});this.play('pickup_upgrade');}
+   if(e.type==='pickup'){this.fx.spawn('loot_collect',point(me).setY(battleHeight(me.x,me.z)+.04),{size:.6,ground:true});this.play('pickup_'+({gun:'gun',ammo:'ammo',heal:'heal'}[e.text]||'ammo'));}
    if(e.type==='healComplete'){this.fx.cancel('heal');this.fx.spawn('heal_complete',point(me),{size:.5});this.play('pickup_heal');}
   }
   this.zones.root.visible=['countdown','playing','finished'].includes(room.phase);

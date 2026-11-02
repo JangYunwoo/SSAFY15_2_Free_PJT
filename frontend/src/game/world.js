@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { spotRng } from './rng.js';
 import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
@@ -20,13 +21,12 @@ import { buildLicenseYard } from './licenseYardScene.js';
 import { onCourse } from './licenseYard.js';
 import { buildPlateau } from './licenseHillScene.js';
 import { buildBotanicPark } from './botanicParkScene.js';
-import { HAN_PARKS, hanParkAt } from './hanParks.js';
+import { HAN_PARKS, hanParkAt, bareHanPark } from './hanParks.js';
 import { onFarmIsland } from './farmIsland.js';
 import { buildVillagers } from './npcs.js';
 import { buildProps, PROP_ROAD_EDGE } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
 import { passableAt, clearOfColliders } from './collision.js';
-import { buildGrassBlock } from './minecraftGrassBlock.js';
 import { bridgePlaces } from './bridgePlaces.js';
 import { fountainJets, strayGlows, lampMapTexture } from './glowSpots.js';
 import { BanpoFountain } from './banpoFountain.js';
@@ -41,6 +41,7 @@ import { terrain, minimapShade } from './terrainHeight.js';
 import { terrainPlane, placePlane } from './terrainMesh.js';
 import ROADS from '../data/roads.json';
 import { snapShadowCenter } from './shadowSnap.js';
+import { insideArenaFlowerClearance } from './coopSiteLayout.js';
 
 // ============================================================
 //  동글스울 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -159,25 +160,28 @@ const LAMP_DIM = new THREE.Color('#ffe7a8'), LAMP_LIT = new THREE.Color('#fff4d0
 // 땅 그림의 알파에 바닥 종류를 담아 둠 (0.5 넘으면 다 보임 · 셰이더가 종류별 디테일을 고름)
 //  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255 · 선로 녹지 띠·연석 240 (셰이더 디테일 없이 매끈하게)
 //  시멘트 차도 245: 셰이더 디테일(보도블록·자갈·잔디) 없이 줄눈 무늬 그대로
-const KIND_ALPHA = { city: 200, plaza: 200, plazaDark: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255, strip: 240 };
+//  밝은 회색 벽돌 236: 길(0.84~0.92) · 무늬 없음(240) 사이 띠 → 셰이더가 벽돌 무늬 (groundDetail.brick · 반포한강공원)
+const KIND_ALPHA = { city: 200, plaza: 200, plazaDark: 200, path: 220, brickGray: 236, sand: 240, soil: 240, forest: 255, grass: 255, strip: 240 };
 const STRIP_GREEN = [0x68, 0xb9, 0x47], STRIP_CURB_RGB = [0xe3, 0xde, 0xd3]; // 녹지 띠 (잔디 바탕색) · 연석 (차도 연석과 같은 크림색)
 function groundDetailMat(m) {
   const D = groundDetail(), base = m.onBeforeCompile;
   m.onBeforeCompile = (sh) => {
     base(sh);
-    sh.uniforms.gPave = { value: D.pave }; sh.uniforms.gCobble = { value: D.cobble }; sh.uniforms.gGrass = { value: D.grass };
+    sh.uniforms.gPave = { value: D.pave }; sh.uniforms.gCobble = { value: D.cobble }; sh.uniforms.gGrass = { value: D.grass }; sh.uniforms.gBrick = { value: D.brick };
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D gPave; uniform sampler2D gCobble; uniform sampler2D gGrass;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D gPave; uniform sampler2D gCobble; uniform sampler2D gGrass; uniform sampler2D gBrick;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         {
           float gk = diffuseColor.a;
           float wPlaza = 1.0 - smoothstep(0.80, 0.84, gk);
           float wPath = smoothstep(0.80, 0.84, gk) * (1.0 - smoothstep(0.88, 0.92, gk));
           float wGrass = smoothstep(0.96, 0.99, gk);
+          float wBrick = smoothstep(0.912, 0.918, gk) * (1.0 - smoothstep(0.932, 0.938, gk));
           vec2 wp = vStW.xz;
           float pv = texture2D(gPave, wp / ${DETAIL_SPAN.pave.toFixed(1)}).r * 2.0;
           float cb = texture2D(gCobble, wp / ${DETAIL_SPAN.cobble.toFixed(1)}).r * 2.0;
-          diffuseColor.rgb *= mix(1.0, pv, wPlaza) * mix(1.0, cb, wPath);
+          float bk = texture2D(gBrick, wp / ${DETAIL_SPAN.brick.toFixed(1)}).r * 2.0;
+          diffuseColor.rgb *= mix(1.0, pv, wPlaza) * mix(1.0, cb, wPath) * mix(1.0, bk, wBrick);
           vec4 gd = texture2D(gGrass, wp / ${DETAIL_SPAN.grass.toFixed(1)});
           diffuseColor.rgb = mix(diffuseColor.rgb, gd.rgb, gd.a * wGrass);
           diffuseColor.a = gk > 0.5 ? 1.0 : 0.0;
@@ -234,7 +238,6 @@ export class World {
     this.buildLights();
     this.buildGround();
     this.buildWater();
-    buildGrassBlock(this.scene);
     buildBridges(this, this.map);
     buildPlateau(this); // 창포원 · 시험장 뒤 고지대 (licenseHill.js · 랜드마크 · 나무보다 먼저 걷는 높이를 감쌈)
     buildLandmarks(this, this.map);
@@ -461,6 +464,7 @@ export class World {
       // 보도블록: 돌 무늬는 셰이더의 바닥 디테일(groundDetail)이 그림
       plaza: pattern(GROUND.plaza),
       plazaDark: pattern(GROUND.plazaDark), // 같은 보도블록 · 조금 진하게 (운전면허시험장 앞마당 차로)
+      brickGray: pattern(GROUND.brickGray), // 밝은 회색 벽돌 (반포한강공원 · 벽돌 무늬는 셰이더)
       city: pattern('#a9aba7'),
       soil: pattern(GROUND.soil, (g) => { g.strokeStyle = GROUND.soilDk; g.lineWidth = 3; g.lineCap = 'round'; for (let y = 8; y < 64; y += 16) { g.beginPath(); g.moveTo(2, y); g.lineTo(62, y); g.stroke(); } }),
     };
@@ -491,8 +495,9 @@ export class World {
     // 막는 픽셀: 땅이 안 보이는 곳(물·다리 상판) — 땅 그림과 같은 판정이라 경계가 맞물림
     //  예전 강변도로 띠(m.express)는 칸 데이터로만 남고 땅에는 그리지 않음 (아래 바닥 그대로)
     const block = new Uint8Array(W * H);
-    // 바닥 종류 덮어 칠하기 (곧은 테두리로 까는 앞마당 · map.groundOverride: 섬 좌표 범위 + kind(x, z, 원래 종류))
-    const ov = m.groundOverride, ovX0 = ov ? (ov.x0 + HX) * P : 0, ovX1 = ov ? (ov.x1 + HX) * P : 0, ovZ0 = ov ? (ov.z0 + HZ) * P : 0, ovZ1 = ov ? (ov.z1 + HZ) * P : 0;
+    // 바닥 종류 덮어 칠하기 (곧은 테두리로 까는 앞마당 · map.groundOverride / groundOverrides: 섬 좌표 범위 + kind(x, z, 원래 종류))
+    //  groundOverrides: 여러 곳 (한강공원 pave 강변 띠처럼 1칸 폭이라 부드럽게 섞으면 묻히는 바닥)
+    const ovs = [m.groundOverride, ...(m.groundOverrides || [])].filter(Boolean).map((o) => ({ kind: o.kind, x0: (o.x0 + HX) * P, x1: (o.x1 + HX) * P, z0: (o.z0 + HZ) * P, z1: (o.z1 + HZ) * P }));
     // 차도용 작은 다리 상판 위 (roadBridges · 차도 곡선을 따라 칸 밖 물 위까지) → 차도 겉면이 끊기지 않고 이어짐
     const roadDeck = (fx, fz) => this.roadBridges.deckAt(fx - HX, fz - HZ);
     for (let py = 0; py < H; py++) {
@@ -510,7 +515,7 @@ export class World {
           kind = name; pt = PT[kind];
           break;
         }
-        if (ov && px >= ovX0 && px < ovX1 && py >= ovZ0 && py < ovZ1) { kind = ov.kind(fx - HX, fz - HZ, kind); pt = PT[kind]; }
+        for (const ov of ovs) if (px >= ov.x0 && px < ov.x1 && py >= ov.z0 && py < ov.z1) { kind = ov.kind(fx - HX, fz - HZ, kind); pt = PT[kind]; }
         const q = ((py & 63) * 64 + (px & 63)) * 4;
         d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
         if ((kind === 'city' || kind === 'plaza') && track.d[i] < 255) {
@@ -556,7 +561,7 @@ export class World {
     // 칸 모서리 4개(왼위 1, 오위 2, 오아래 4, 왼아래 8) → 경계가 지나는 변 쌍 (T 위 · R 오른쪽 · B 아래 · L 왼쪽)
     const CASES = [[], ['LT'], ['TR'], ['LR'], ['RB'], ['LT', 'RB'], ['TB'], ['LB'], ['BL'], ['BT'], ['TR', 'BL'], ['BR'], ['RL'], ['RT'], ['TL'], []];
     const MID = { T: [0.5, 0], R: [1, 0.5], B: [0.5, 1], L: [0, 0.5] };
-    const C = { grass: soft('#5aa83c'), grassDk: soft('#468f30'), dirt: soft('#dfa96e'), dirtDk: soft('#b27646') };
+    const C = { grass: soft('#5aa83c'), grassDk: soft('#468f30'), dirt: soft('#dfa96e'), dirtDk: soft('#b27646'), sand: soft('#f3cf7f'), sandDk: soft('#dcb366') };
     // 띠: [높이, 물 쪽으로 튀어나온 정도, 색]
     const BANDS = [[[-0.004, -0.2, C.grass], [-0.004, 0.05, C.grass]], [[0.0, 0.05, C.grass], [-0.08, 0.035, C.grassDk]], [[-0.07, 0.0, C.dirt], [-0.66, -0.01, C.dirtDk]]];
     // 1) 경계 조각 모으기: [ax, az, bx, bz] (a→b 순서는 앞면이 물 쪽을 보게 맞춤) + 끝점마다 물 쪽 방향을 더해 둠
@@ -581,6 +586,7 @@ export class World {
     const shadeAt = (x, z) => 0.93 + 0.07 * Math.sin(x * 1.7 + z * 0.9) + 0.04 * Math.sin(x * 5.3 - z * 4.1); // 흙 결 (자리마다 조금씩 다른 밝기)
     for (const [ax, az, bx, bz] of segs) {
       const [anx, anz] = dirAt(ax, az), [bnx, bnz] = dirAt(bx, bz), ka = shadeAt(ax, az), kb = shadeAt(bx, bz);
+      const beach = onGangwonIsland(ax - anx * 0.8, az - anz * 0.8); // 강원 아일랜드 모래섬: 물가 덮개도 잔디 대신 모래 (경계 점은 물 쪽에 걸치므로 땅 쪽으로 한 걸음)
       for (const [[y0, o0, c0], [y1, o1, c1]] of BANDS) {
         const up = y0 === y1;
         // 위 a, 위 b, 아래 a, 아래 b → (위 a, 위 b, 아래 a) · (위 b, 아래 b, 아래 a): 앞면이 물 쪽
@@ -590,7 +596,7 @@ export class World {
           const [x, y, z, cc, nx, nz, k] = v[i];
           pos.push(x, y, z);
           if (up) nor.push(0, 1, 0); else nor.push(nx, 0, nz); // 덮개는 위를 봄
-          c.copy(cc).multiplyScalar(k); col.push(c.r, c.g, c.b);
+          c.copy(beach ? (cc === C.grass ? C.sand : cc === C.grassDk ? C.sandDk : cc) : cc).multiplyScalar(k); col.push(c.r, c.g, c.b);
         }
       }
     }
@@ -629,8 +635,10 @@ export class World {
     const byHanDeck = (x, z) => [-1, 0, 1].some((dz) => [-1, 0, 1].some((dx) => { const [tx, tz] = m.t(x + dx, z + dz); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] === T.BRIDGE && m.bkind[m.i(tx, tz)] === 1; }));
     this.treeList = this.treeList.filter((t) => {
       if (byHanDeck(t.x, t.z)) { gone.add(`${t.x},${t.z}`); return false; }
+      if (onGangwonIsland(t.x, t.z)) { if (t.kind === 'palm') return true; gone.add(`${t.x},${t.z}`); return false; } // 강원 아일랜드 모래섬은 야자수만
       // 차도 위 나무도 치움 (랜드마크가 부지 안에 직접 심는 나무가 다리 진입로·차도에 걸릴 때: 서울숲)
-      if (!clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r) && !nearRoadTile(this.map, t.x, t.z, TREE_ROAD_CLEAR) && this.roadEdge(t.x, t.z) >= TREE_EDGE_CLEAR && !onCourse(t.x, t.z, TREE_ROAD_CLEAR)) return true;
+      //  garden: 정원에 자리를 정해 심은 나무 (뚝섬 생울타리 안) — 판정 칸이 아니라 그린 차도 경계로만 봄 (곡선 차도 판정 칸이 울타리 뒤까지 들어옴) · 표지판 둘레 비움도 건너뜀 (뚝섬 선착장 표지판이 옆 정원 칸에 걸림)
+      if ((t.garden || !clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r)) && (t.garden || !nearRoadTile(this.map, t.x, t.z, TREE_ROAD_CLEAR)) && this.roadEdge(t.x, t.z) >= TREE_EDGE_CLEAR && !onCourse(t.x, t.z, TREE_ROAD_CLEAR)) return true;
       gone.add(`${t.x},${t.z}`); return false;
     });
     const keep = (c) => !(c.type === 'c' && gone.has(`${c.x},${c.z}`));
@@ -739,7 +747,7 @@ export class World {
     const taken = new Set();
     for (let tz = 1; tz < NZ - 1; tz++) for (let tx = 1; tx < NX - 1; tx++) {
       const k = m.i(tx, tz), t = m.tile[k];
-      if ((t !== T.GRASS && t !== T.PLAZA) || m.zone[k] === ZN.LANDMARK || m.zone[k] === ZN.FOREST) continue;
+      if ((t !== T.GRASS && t !== T.PLAZA) || m.zone[k] === ZN.LANDMARK || m.zone[k] === ZN.FOREST || bareHanPark(m, k)) continue; // 빈 한강공원(뚝섬)엔 없음
       let dir = null;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (wideAt(tx + dx, tz + dz)) { dir = [dx, dz]; break; }
       if (!dir) continue;
@@ -770,7 +778,7 @@ export class World {
     const dummy = new THREE.Object3D();
     this.lampMeshes = [];
     this.treeMeshes ||= [];
-    for (const kind of ['basic', 'rose', 'hall', 'garden', 'hallBig']) {
+    for (const kind of ['basic', 'rose', 'hall', 'garden', 'hallBig', 'black']) {
       const list = spots.filter((p) => kindOf(p) === kind);
       if (!list.length) continue;
       // LAMP_CELL 구역별로 묶음: 먼 구역은 안 그리고 해 그림자는 주변만 (나무와 같은 update 의 treeMeshes)
@@ -860,7 +868,8 @@ export class World {
 
   // ---------- 나무 흩뿌리기 (숲은 빽빽하게, 공원·길가는 적당히, 빈 풀밭은 드문드문) ----------
   scatter() {
-    const r = this.r, m = this.map;
+    const m = this.map;
+    let r; // 칸마다 새로 (spotRng): 다른 칸이 바뀌어도 이 칸의 나무는 그대로
     const blocked = (x, z, rad) => {
       const cell = this.cgrid.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) || [];
       return cell.some((c) => (c.type === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + rad : x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad));
@@ -884,9 +893,10 @@ export class World {
     const GINKGO = new Set(['종로구', '중구', '성북구', '강남구', '서초구']);
     for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
       const k = m.i(tx, tz);
-      if (m.tile[k] !== T.GRASS || m.viaduct[k]) continue; // 한강공원 고가 밑엔 나무 없음 (상판을 뚫음)
+      if (m.tile[k] !== T.GRASS || m.viaduct[k] || bareHanPark(m, k)) continue; // 한강공원 고가 밑엔 나무 없음 (상판을 뚫음) · 빈 한강공원(뚝섬)도
       const zone = m.zone[k];
       if (zone === ZN.LANDMARK) continue;
+      r = spotRng(2026, tx, tz);
       const x = tx + 0.5 - HX + (r() - 0.5) * 0.6, z = tz + 0.5 - HZ + (r() - 0.5) * 0.6;
       const gname = m.gu[k] >= 0 ? GU[m.gu[k]].name : '';
       const pick = () => { const v = r(); if (BLOSSOM.has(gname) && v < 0.4) return 'maple'; if (GINKGO.has(gname) && v < 0.3) return 'ginkgo'; return v < 0.86 ? 'round' : v < 0.94 ? 'maple' : 'ginkgo'; };
@@ -903,29 +913,32 @@ export class World {
 
   // 꽃 (세 송이씩 모여 핌): 튤립과 코스모스 (nature.js)
   buildFlowers() {
-    const r = this.r, m = this.map;
-    const fpos = [];
+    const m = this.map;
+    const fpos = [], fpick = [];
     for (let i = 0; i < 40000 * WORLD_SCALE ** 2 && fpos.length < 6000 * WORLD_SCALE ** 2; i++) { // 넓힌 만큼 꽃도 같은 밀도로
+      const r = spotRng(4242, i); // 시도마다 따로: 앞 시도가 막혀도 뒤 꽃 자리가 안 밀림
       const x = (r() - 0.5) * (HX * 2), z = (r() - 0.5) * NZ;
       const [tx, tz] = m.t(x, z);
       if (!m.inb(tx, tz)) continue;
       const k = m.i(tx, tz);
-      if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK || m.viaduct[k]) continue;
+      if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK || m.viaduct[k] || bareHanPark(m, k)) continue;
       if (this.flowerClear?.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) continue; // 랜드마크가 비워 두는 자리 (농부의마켓 문 앞 포장 띠)
       if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k) || !clearOfResidences(x, z, 0.4) || !clearOfLots(x, z, 0.4)) continue; // 세 송이가 ±0.35 퍼짐
       // 송이마다 그린 차도 경계(연석 포함)에서 PROP_ROAD_EDGE 넘게 떨어진 자리만 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 들어옴)
-      for (let j = 0; j < 3; j++) { const fx = x + (r() - 0.5) * 0.7, fz = z + (r() - 0.5) * 0.7; if (this.roadEdge(fx, fz) >= PROP_ROAD_EDGE) fpos.push([fx, fz]); }
+      for (let j = 0; j < 3; j++) { const fx = x + (r() - 0.5) * 0.7, fz = z + (r() - 0.5) * 0.7; if (this.roadEdge(fx, fz) >= PROP_ROAD_EDGE) { fpos.push([fx, fz]); fpick.push(r()); } }
     }
-    // 꽃마다 난수 하나로 종류·색을 고름 (난수 개수는 예전과 같게 → 뒤에 오는 배치가 안 바뀜)
+    // 꽃마다 난수 하나로 종류·색을 고름 (fpick: 그 꽃의 시도 난수에서 뽑음)
     //  30%: 하얀·연분홍 코스모스 · 70%: 빨강·노랑·분홍·크림 튤립
     const TULIP = ['#ff5b4c', '#ffcf3a', '#ff9db6', '#fff1cf'].map((c) => soft(c));
     const COSMOS = ['#ffffff', '#ffe0ea'].map((c) => soft(c));
-    this.flowerSpots = fpos; // 꽃 자리 (점검용 · tests/residences.test.js 와 같은 규칙을 화면에서 확인)
-    const geo = flowerGeometries(), lo = flowerGeometries(true), pick = fpos.map(() => r());
+    this.flowerSpots = fpos.filter(([x,z])=>!insideArenaFlowerClearance(x,z));
+    const geo = flowerGeometries(), lo = flowerGeometries(true), pick = fpick;
     // 섬 전체 꽃(수만 송이 · 수백만 삼각형)을 매 프레임 다 그리지 않게 FLOWER_CELL 구역으로 나눠 가까운 구역만 그림
     //  (나무처럼 휘는 지평선 때문에 자동 컬링 대신 거리로 · update 의 treeMeshes 에서 켜고 끔)
     const cells = new Map();
     fpos.forEach((p, i) => {
+      // 이미 뽑은 난수와 원래 인덱스는 유지해 현장 밖 꽃·다른 소품의 배치를 바꾸지 않는다.
+      if(insideArenaFlowerClearance(p[0],p[1]))return;
       const key = `${Math.floor(p[0] / FLOWER_CELL)},${Math.floor(p[1] / FLOWER_CELL)}`;
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(i);
@@ -1077,7 +1090,7 @@ export class World {
     //  해 그림자도 그림자 상자(SHADOW_R) 근처 구역만: 나무는 컬링을 꺼 둬서 그대로 두면 125 안 나무가 전부 그림자 그리기에 들어감
     if (viewPos) for (const im of this.treeMeshes || []) {
       const c = im.userData.c, d = Math.hypot(c[0] - viewPos.x, c[1] - viewPos.z);
-      im.visible = d < (im.userData.far || 125);
+      im.visible = d < (im.userData.far || 125) * (this.viewRange || 1); // 전망대에서 보는 동안은 더 멀리 (tour.js VIEW)
       if (im.userData.lod) im.geometry = im.userData.lod[d < (im.userData.lodR || TREE_LOD_R) ? 0 : 1];
       if (im.userData.castable) im.castShadow = d < TREE_SHADOW_R;
     }

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,18 +22,19 @@ function git(args) {
     .split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 }
 
-export function changedFiles(env = process.env) {
+export function changedFiles(env = process.env, runGit = git) {
   const changed = new Set();
   const base = env.TEST_BASE_SHA || env.CI_MERGE_REQUEST_DIFF_BASE_SHA;
   try {
-    const diffBase = base || git(['merge-base', 'HEAD', 'origin/main'])[0];
-    for (const path of git(['diff', '--name-only', '--diff-filter=ACMRT', `${diffBase}...HEAD`])) changed.add(normalize(path));
+    const diffBase = base || runGit(['merge-base', 'HEAD', 'origin/main'])[0];
+    if (!diffBase) return null;
+    for (const path of runGit(['diff', '--name-only', '--diff-filter=ACMRT', `${diffBase}..HEAD`])) changed.add(normalize(path));
   } catch {
     return null; // shallow checkout or missing base: fail safe by running the whole requested suite
   }
   if (!env.CI) {
-    for (const path of git(['diff', '--name-only', '--diff-filter=ACMRT'])) changed.add(normalize(path));
-    for (const path of git(['ls-files', '--others', '--exclude-standard'])) changed.add(normalize(path));
+    for (const path of runGit(['diff', '--name-only', '--diff-filter=ACMRT'])) changed.add(normalize(path));
+    for (const path of runGit(['ls-files', '--others', '--exclude-standard'])) changed.add(normalize(path));
   }
   return [...changed];
 }
@@ -61,43 +62,108 @@ export function localDependencies(entry, seen = new Set()) {
   return seen;
 }
 
+// Changes that can affect every test or the build itself select the whole requested suite:
+// dependencies, the Vite build entry/config, and this selector.
+export function isGlobalInput(path) {
+  return ['frontend/package.json', 'frontend/package-lock.json', 'frontend/index.html', 'frontend/scripts/run-tests.mjs'].includes(path)
+    || /^frontend\/vite\.config\.[cm]?[jt]s$/.test(path);
+}
+
+// Paths a test reads through assembled paths the import scan cannot follow, declared as
+//   // @covers shared/racing-tracks/      (a trailing "/" covers everything below that folder)
+export function declaredCoverage(test) {
+  const source = readFileSync(test, 'utf8');
+  return [...source.matchAll(/^\s*\/\/\s*@covers\s+(\S+)/gm)].map((match) => normalize(match[1]));
+}
+
+const covers = (cover, path) => (cover.endsWith('/') ? path.startsWith(cover) : path === cover);
+
 export function relatedTests(changed, suite = 'all') {
   const candidates = testFiles(suite);
   if (changed === null) return candidates;
   const paths = new Set(changed.map(normalize));
   if (!paths.size) return [];
-  const globalInputs = ['frontend/package.json', 'frontend/package-lock.json', 'frontend/scripts/run-tests.mjs', '.gitlab-ci.yml'];
-  if ([...paths].some((path) => globalInputs.includes(path) || path.startsWith('shared/') || path.startsWith('assets/'))) return candidates;
+  if ([...paths].some(isGlobalInput)) return candidates;
 
   const selected = candidates.filter((test) => {
     if (paths.has(repoPath(test))) return true;
-    return [...localDependencies(test)].some((dependency) => paths.has(repoPath(dependency)));
+    const own = repoPath(test);
+    const reached = [...localDependencies(test)].map((dependency) => {
+      const path = repoPath(dependency);
+      if (!statSync(dependency).isDirectory()) return path;
+      // A quoted relative folder (a test that lists a directory) covers every file below it,
+      // except folders that hold the test itself (the repository or frontend root).
+      return own.startsWith(`${path}/`) || !path ? null : `${path}/`;
+    }).filter(Boolean);
+    const coverage = [...reached, ...declaredCoverage(test)];
+    return [...paths].some((path) => coverage.some((cover) => covers(cover, path)));
   });
-  const battlePath = (path) => /(^|\/)battle(?:-|\/|[A-Z])/.test(path) || path.startsWith('frontend/src/game/minigames/battle');
-  const relevantSourceChanged = [...paths].some((path) => {
-    if (!path.startsWith('frontend/src/') && !path.startsWith('frontend/public/')) return false;
-    if (suite === 'core' && battlePath(path)) return false;
-    if (suite === 'battle' && !battlePath(path)) return false;
-    return true;
-  });
-  return selected.length || !relevantSourceChanged ? selected : candidates;
+  return selected;
 }
 
-export function run(mode = 'all', suite = 'all', env = process.env) {
-  const files = mode === 'related' ? relatedTests(changedFiles(env), suite) : testFiles(suite);
+// A frontend source change that no test imports still has to build (frontend-build job, 10번 E).
+export function needsBuildOnly(changed, selected) {
+  return Array.isArray(changed) && selected.length === 0 && changed.some((path) => normalize(path).startsWith('frontend/src/'));
+}
+
+// Counts executed test cases in node's JUnit report; null when the file is missing or unreadable.
+export function junitTestCount(path) {
+  if (!existsSync(path)) return null;
+  const xml = readFileSync(path, 'utf8');
+  if (!xml.includes('<testsuites')) return null;
+  return (xml.match(/<testcase\b/g) || []).length;
+}
+
+// ci-report/frontend.json records what was selected, why, and what really ran (for the MR report job).
+function writeReport(reportDir, report) {
+  try {
+    mkdirSync(reportDir, { recursive: true });
+    writeFileSync(resolve(reportDir, 'frontend.json'), `${JSON.stringify(report)}\n`);
+  } catch (error) {
+    console.warn(`Could not write frontend test report: ${error.message}`);
+  }
+}
+
+export function run(mode = 'all', suite = 'all', env = process.env, spawn = spawnSync) {
+  const started = Date.now();
+  const changed = mode === 'related' ? changedFiles(env) : null;
+  const files = mode === 'related' ? relatedTests(changed, suite) : testFiles(suite);
+  const reportDir = env.CI_REPORT_DIR || resolve(repoRoot, 'ci-report');
+  const junitPath = resolve(reportDir, 'frontend-junit.xml');
+  const buildOnly = needsBuildOnly(changed, files);
+  const report = (reason, executed) => writeReport(reportDir, {
+    mode, suite, selected: files.length, buildOnly, reason, executed, seconds: Math.round((Date.now() - started) / 1000),
+  });
   if (!files.length) {
     console.log(`No ${suite} tests are affected.`);
+    if (buildOnly) console.log('Frontend source changed without a test importing it: only the frontend build checks it.');
+    report(changed && changed.length ? 'no frontend test imports the changed files' : 'no changed files', 0);
     return 0;
   }
   console.log(`Running ${files.length} ${suite} test files (${mode}).`);
   const concurrency = env.TEST_CONCURRENCY || '2';
   const timeout = env.TEST_TIMEOUT_MS || '60000';
-  const result = spawnSync(process.execPath, ['--test', `--test-concurrency=${concurrency}`, `--test-timeout=${timeout}`, ...files], {
+  mkdirSync(reportDir, { recursive: true });
+  rmSync(junitPath, { force: true });
+  const result = spawn(process.execPath, [
+    '--test', `--test-concurrency=${concurrency}`, `--test-timeout=${timeout}`,
+    '--test-reporter=spec', '--test-reporter-destination=stdout',
+    '--test-reporter=junit', `--test-reporter-destination=${junitPath}`,
+    ...files,
+  ], {
     cwd: frontendRoot,
     env,
     stdio: 'inherit',
   });
-  return result.status ?? 1;
+  const status = result.status ?? 1;
+  const executed = junitTestCount(junitPath);
+  if (status === 0 && !executed) {
+    console.error(`Selected ${files.length} ${suite} test files but ${executed === null ? 'no readable JUnit report was written' : '0 tests were executed'}.`);
+    report('selected but 0 executed', executed ?? 0);
+    return 1;
+  }
+  report(status === 0 ? `${mode} selection` : 'test run failed', executed ?? 0);
+  return status;
 }
 
 const direct = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);

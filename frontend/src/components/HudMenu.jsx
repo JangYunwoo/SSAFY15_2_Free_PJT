@@ -6,7 +6,7 @@ export default function HudMenu({ children, menuRef, onToggle }) {
   const localRef = useRef(null);
   const ref = menuRef || localRef;
   const mode = useUi((s) => s.mode);
-  const panelOpen = useUi((s) => !!(s.dialog || s.phone || s.bag || s.questLog || s.npcBook || s.shop || s.garage || s.storyDoodle || s.homeInvite || s.guestbook || s.mapBig || s.propertyPanel || s.npcLook || s.exitConfirm));
+  const panelOpen = useUi((s) => !!(s.dialog || s.phone || s.bag || s.questLog || s.npcBook || s.shop || s.garage || s.homeInvite || s.guestbook || s.mapBig || s.propertyPanel || s.npcLook || s.exitConfirm));
   useEffect(() => {
     if (panelOpen || !['world', 'interior'].includes(mode)) closeHudMenu(ref.current, document.getElementById('view'));
   }, [panelOpen, mode]);

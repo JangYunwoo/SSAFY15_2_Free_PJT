@@ -108,6 +108,8 @@ class DrawnVehicleApiTest {
         assertThat(item.get("grade")).isEqualTo("COMMON");
         assertThat(list.child("gradeCounts").get("COMMON")).isEqualTo(1);
         assertThat(list.body().get("perGrade")).isEqualTo(5);
+        // 그린 탈것만 따로 세던 20대 한도는 없다 (1101 #18) — 한도는 등급별 5대 하나
+        assertThat(list.body()).doesNotContainKey("limit");
         assertThat(list.body().get("saveCost")).isEqualTo(200);
     }
 
@@ -325,5 +327,33 @@ class DrawnVehicleApiTest {
 
         assertThat(fx().call(me, "DELETE", PATH + "/" + id, null, null).status()).isEqualTo(204);
         assertThat(count("SELECT count(*) FROM uploaded_files WHERE id IN (?::uuid, ?::uuid) AND expires_at IS NOT NULL", front, side)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("위조 · 동시 (13번 9-4): 본문 price · coinBalance 는 무시, 잔액 한 번 값일 때 동시 저장 2건 → 1건 201 · 1건 422, 잔액 0 · 원장 1행")
+    void 위조_금액과_동시_저장() throws Exception {
+        Player me = fx().newPlayer();
+        jdbc.update("UPDATE players SET coin_balance = ? WHERE id = ?::uuid", DrawnVehicleRules.SAVE_COST, me.id());
+        Map<String, Object> forged = body(drawing(me), "open-common");
+        forged.put("price", 1);
+        forged.put("coinBalance", 999_999);
+        String other = drawing(me);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var start = new java.util.concurrent.CountDownLatch(1);
+            var a = pool.submit(() -> { start.await(); return fx().call(me, "POST", PATH, forged, key()); });
+            var b = pool.submit(() -> { start.await(); return fx().call(me, "POST", PATH, body(other, "open-common"), key()); });
+            start.countDown();
+            List<Res> results = List.of(a.get(), b.get());
+            assertThat(results).extracting(Res::status).containsExactlyInAnyOrder(201, 422);
+            Res ok = results.stream().filter(r -> r.status() == 201).findFirst().orElseThrow();
+            assertThat(ok.body().get("pricePaid")).as("본문 price 는 쓰지 않음").isEqualTo(200);
+            assertThat(results.stream().filter(r -> r.status() == 422).findFirst().orElseThrow().code()).isEqualTo("INSUFFICIENT_COIN");
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(balance(me)).isZero();
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id = ?::uuid AND reason_type = 'DRAWN_VEHICLE_SAVE'", me.id())).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ?::uuid", me.id())).isEqualTo(1);
     }
 }

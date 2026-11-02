@@ -1,0 +1,18 @@
+{
+  "version": "fishing-zones:v1",
+  "note": "구역 좌표는 강다영 담당 월드맵과 맞춰야 한다 — 모든 shape 는 강다영 협의 전 자리표시(null)다. 다각형이 없으면 물 종류로 fallback 구역을 정한다. 배낚시 구역은 출항할 때 고른 목적지로 정한다 (FishingBoatService).",
+  "coordinateSystem": "world-xz",
+  "fallback": { "SEA": "SOUTH_COAST", "HAN": "HAN_RIVER" },
+  "zones": [
+    { "code": "HAN_RIVER",   "name": "한강 · 하천",       "water": "FRESH", "waterKinds": ["HAN"], "shape": null, "access": ["SHORE", "COASTAL_BOAT"], "depth": "SHALLOW", "priority": 0 },
+    { "code": "SOUTH_COAST", "name": "남해 연안",         "water": "SEA",   "waterKinds": ["OUT"], "shape": null, "access": ["SHORE", "COASTAL_BOAT", "OFFSHORE_BOAT"], "depth": "MID", "priority": 10, "placeholder": "강다영 협의" },
+    { "code": "WEST_TIDAL",  "name": "서해 갯벌 · 하구",  "water": "SEA",   "waterKinds": ["OUT"], "shape": null, "access": ["SHORE", "COASTAL_BOAT"], "depth": "SHALLOW", "priority": 10, "placeholder": "강다영 협의" },
+    { "code": "EAST_COAST",  "name": "동해 연안",         "water": "SEA",   "waterKinds": ["OUT"], "shape": null, "access": ["SHORE", "COASTAL_BOAT", "OFFSHORE_BOAT"], "depth": "DEEP", "priority": 10, "placeholder": "강다영 협의" },
+    { "code": "JEJU_REEF",   "name": "제주 암초",         "water": "SEA",   "waterKinds": ["OUT"], "shape": null, "access": ["COASTAL_BOAT", "OFFSHORE_BOAT"], "depth": "DEEP", "priority": 20, "placeholder": "강다영 협의" },
+    { "code": "OFFSHORE",    "name": "먼바다",            "water": "SEA",   "waterKinds": ["OUT"], "shape": null, "access": ["OFFSHORE_BOAT"], "depth": "DEEP", "priority": 30, "placeholder": "강다영 협의" }
+  ],
+  "noFishing": [],
+  "noFishingNote": "선착장 둘레 6칸(PIER_NO_FISHING_R)은 지금 화면이 막는다. 수상택시 항로 · 레이싱 수상 코스 · 항구 좌표는 강다영 협의 뒤 여기에 넣는다.",
+  "maxCastDistance": 24,
+  "boatMooring": { "maxSpeed": 0.3 }
+}

@@ -146,9 +146,31 @@ test('walking race route gives the active checkpoint a readable HUD cue', async 
 
   assert.match(source, /mission\.walking\.length > 0[\s\S]*label="두 발 레이스 경로"/);
   assert.match(source, /main-story-walking/);
-  assert.match(source, /aria-current=\{active \? 'step' : undefined\}/);
+  assert.match(source, /aria-current=\{current \? 'step' : undefined\}/);
   assert.match(css, /\.main-story-walking\s*\{[^}]*grid-template-columns:\s*repeat\(2,/);
   assert.match(css, /\.main-story-walking li\.active::after\s*\{[^}]*content:\s*'다음'/);
+});
+
+// Value: protects=QA bug A: each checklist row has a heading, finished main steps read "✓ 1~5단계", farming shows every sub-step with ✓; fails_when="N개 완료" returns, headings vanish or a finished step renders as active; why_new=two ambiguous "✓ N개 완료" chips; seam=StoryChecklist SSR; no_claim=exact pixels
+test('story checklists render headings, a numbered finished-steps chip and all farming sub-steps', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { StoryChecklist } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
+    const mission = { eyebrow: '2단계 · 먹고살기', checklist: ['A', 'B', 'C', 'D', 'E', '농사', 'G'].map((label, i) => ({ code: label, label, number: i + 1, done: i < 5, active: i === 5 })) };
+    const main = renderToStaticMarkup(React.createElement(StoryChecklist, { mission, label: '메인 단계' }));
+    assert.match(main, /<h4 class="main-story-checklist-title">메인 단계<\/h4>/);
+    assert.match(main, /✓ 1~5단계/);
+    assert.doesNotMatch(main, /개 완료/);
+    assert.match(main, /class="active" aria-current="step"><span>6<\/span>농사/);
+    const farming = [1, 2, 3, 4].map((number) => ({ code: `F${number}`, label: `칸${number}`, number, done: number < 4, active: number === 4 }));
+    const farm = renderToStaticMarkup(React.createElement(StoryChecklist, { mission, items: farming, label: '농사 순서', showDone: true }));
+    assert.match(farm, /농사 순서/);
+    assert.equal((farm.match(/class="done"><span>✓<\/span>/g) || []).length, 3);
+    assert.doesNotMatch(farm, /summary/);
+    // 끝낸 칸에 active 가 같이 와도 진행 중으로 칠하지 않는다
+    const stale = renderToStaticMarkup(React.createElement(StoryChecklist, { mission, items: [{ code: 'X', label: '두 발 레이스', number: 1, done: true, active: true }], label: '농사 순서', showDone: true }));
+    assert.doesNotMatch(stale, /aria-current/);
+  } finally { await vite.close(); }
 });
 
 // Value: protects=the first story CTA starts the local Kimssafy introduction; fails_when=the restored exploration onboarding routes back to Gangnam; why_new=chapter one now begins beside the player; seam=none; no_claim=live pathfinding
@@ -158,8 +180,23 @@ test('first story guide action starts the local Kimssafy introduction', async ()
   assert.doesNotMatch(source, /guideMainStoryToGangnamStation|ARRIVE_GANGNAM/);
 });
 
-// Value: protects=admins do not see the player progression card because their content is unrestricted; fails_when=WorldHud renders the card for ADMIN again; why_new=admin completion is synthetic and should not cover QA controls; seam=WorldHud.jsx; no_claim=server role authorization
+// Value: protects=admins do not see the player progression card because their content is unrestricted, unless story review mode is on; fails_when=WorldHud renders the card for ADMIN again outside review mode; why_new=admin completion is synthetic and should not cover QA controls; seam=WorldHud.jsx; no_claim=server role authorization
 test('admin HUD omits the main story progression card', async () => {
   const source = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
-  assert.match(source, /account\?\.role !== 'ADMIN' && <MainStoryCard/);
+  assert.match(source, /\(account\?\.role !== 'ADMIN' \|\| reviewOn\) && <MainStoryCard/);
+});
+
+// Value: protects=hidden missions keep clues secret until explicitly opened; fails_when=the objective and route CTA render immediately; why_new=hidden mission details previously occupied the story card by default; seam=MainStoryCard.jsx; no_claim=browser animation
+test('hidden side mission reveals its clue only after the player expands it', async () => {
+  const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  assert.match(source, /aria-expanded=\{sideExpanded\}/);
+  assert.match(source, /sideExpanded && <div className="main-story-side-detail">/);
+  assert.match(source, /클릭해서 단서 확인/);
+});
+
+test('realtor consultation offers a button and objective double-click route', async () => {
+  const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  assert.match(source, /CONSULT_REALTOR: '몽실 사장에게 가기'/);
+  assert.match(source, /currentStep === 'CONSULT_REALTOR'\) return engine\?\.guideMainStoryJob\?\.\('realtor'\)/);
+  assert.match(source, /onDoubleClick=\{snapshot\.currentStep === 'CONSULT_REALTOR'/);
 });

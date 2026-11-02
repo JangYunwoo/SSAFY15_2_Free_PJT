@@ -11,7 +11,7 @@
 //       한 단계씩 (level = 지금 + 1 · 값 shared/home-sites.json levels) · 409 HOME_LEVEL_CHANGED | HOME_MAX_LEVEL · 422 INSUFFICIENT_COIN
 //  📮 방명록 (집 앞 우체통 · 회원만) — backend property/HomeGuestbookController
 //  GET  /home-sites/{id}/guestbook?before= → 집주인 { mine: true, ownerName, items: [{ id, authorName, body, at }], more, maxLength }
-//                                          손님 { mine: false, ownerName, items: 내가 넣은 최근 10통, remaining, maxLength }
+//                                          손님 { mine: false, ownerName, items: 이 집이 받은 방명록 (다른 사람 것도), more, remaining, maxLength }
 //  POST /home-sites/{id}/guestbook { text } → 201 { item, remaining } · 409 GUESTBOOK_OWN_HOME | GUESTBOOK_TOO_FAR | NOT_ON_ISLAND · 429 GUESTBOOK_LIMIT
 //       받은 사람이 섬에 있으면 바로, 없으면 다음 접속 때 메일 GUESTBOOK
 // ============================================================

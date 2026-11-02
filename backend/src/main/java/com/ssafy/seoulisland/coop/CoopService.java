@@ -53,6 +53,23 @@ public class CoopService implements IslandListener {
     private final Island island;
     private final CoopRewards rewards;
     private final CoopSites sites;
+    /** 공통 숙련 경험치 (없으면 건너뜀) */
+    private CoopXp xp;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void coopXp(CoopXp xp) {
+        this.xp = xp;
+    }
+
+    /** 끝난 판 정산(DB)을 tick 밖으로 (없으면 = 테스트에서 직접 만듦: 바로 실행) */
+    private com.ssafy.seoulisland.ops.OffTickWriter settleWrites = com.ssafy.seoulisland.ops.OffTickWriter.inline();
+    /** tick 이 넘긴 정산과 5초 정리의 정산이 겹치지 않게 */
+    private final Object settleLock = new Object();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void offTickWrites(com.ssafy.seoulisland.ops.OffTickWriter writes) {
+        this.settleWrites = writes;
+    }
 
     public CoopService(CoopSettings settings, Island island, CoopRewards rewards, CoopSites sites) {
         this.settings = settings;
@@ -72,6 +89,14 @@ public class CoopService implements IslandListener {
     }
 
     public Map<String,Object> join(UUID playerId,String nickname,String siteId,int minutes){
+        return join(playerId,nickname,siteId,minutes,false);
+    }
+
+    public Map<String,Object> joinTeam(UUID playerId,String nickname,String siteId){
+        return join(playerId,nickname,siteId,0,true);
+    }
+
+    private Map<String,Object> join(UUID playerId,String nickname,String siteId,int minutes,boolean team){
         if(minutes!=0)CoopShifts.validate(minutes);
         Site site = settings.site(siteId);
         if (site == null) {
@@ -92,10 +117,11 @@ public class CoopService implements IslandListener {
             }
             session = active(siteId);
             if (session == null) {
-                session = new CoopSession(site, settings, now);
+                session = new CoopSession(site, settings, now,team);
                 sessions.add(session);
                 created = true;
             }
+            if(session.team()!=team)throw new ApiProblem(409,"SESSION_MODE_MISMATCH","다른 방식의 공사가 대기 중이에요. 해당 공사가 끝난 뒤 참여해 주세요.");
             session.join(playerId, nickname, true, at[0], at[1], now);
             if(created&&minutes!=0)session.selectShift(playerId,minutes,now);
         }
@@ -245,7 +271,7 @@ public class CoopService implements IslandListener {
             boolean finished = s.tick(now);
             flush(s, now);
             if (finished) {
-                settle(s);
+                settleWrites.run(() -> settle(s)); // tick 스레드에서 DB 를 빌리지 않는다 (TickDbGuard)
             }
         }
     }
@@ -269,6 +295,31 @@ public class CoopService implements IslandListener {
 
     /** 판 잠금 밖에서 DB 지급 · 완공도 반영. 실패하면 PENDING 으로 남아 다음 정리 때 같은 키로 다시 시도 */
     void settle(CoopSession s) {
+        synchronized (settleLock) {
+            settleNow(s);
+        }
+    }
+
+    private void settleNow(CoopSession s) {
+        List<CoopSession.Result> ledger = s.ledgerPending();
+        if (!ledger.isEmpty()) {
+            try {
+                rewards.record(s.id, s.site.id(), s.outcome().name(), ledger, s::playedSeconds);
+                s.ledgerDone();
+            } catch (RuntimeException e) {
+                log.warn("협동 기여 원장 실패 (다시 시도함): session={} {}", s.id, e.getMessage());
+            }
+        }
+        if (xp != null) {
+            for (CoopSession.Result r : s.xpPending()) {
+                try {
+                    xp.grant(CoopXp.award(s.id, r.playerId(), s.outcome(), r.left(), r.score(), s.playedSeconds(r.playerId())));
+                    s.xpDone(r.playerId());
+                } catch (RuntimeException e) {
+                    log.warn("협동 경험치 실패 (다시 시도함): session={} player={} {}", s.id, r.playerId(), e.getMessage());
+                }
+            }
+        }
         for (CoopSession.Result r : s.unpaid()) {
             try {
                 CoopRewards.Paid paid = rewards.pay(s.id, r.playerId(), r.amount());

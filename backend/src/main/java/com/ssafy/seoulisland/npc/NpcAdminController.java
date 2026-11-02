@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.npc;
 
+import com.ssafy.seoulisland.admin.AdminWrite;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -9,6 +10,9 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,6 +39,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * POST /api/v1/admin/npc/control { mode: auto|notes|off, reason } → status   (6단계, 감사 기록 NPC_CONTROL)
  * GET /api/v1/admin/npc/reports?limit=100&amp;npc=&amp;handled= → { reports: [{ id, nickname, npc, mode, noteId, speech, reason, at, handledAt, resolution }] }
  * POST /api/v1/admin/npc/reports/{id}/resolve { resolution: fixed|ignored|watch, reason } → { ok }   (6단계, 감사 기록 NPC_REPORT_RESOLVE)
+ * POST /api/v1/admin/npc/voice-preview { code, text? } → audio/wav   (4번 작업 2단계 6인방 목소리 시험, TTS 없으면 503)
  * </pre>
  * capacity 가 null 이면 제한 없음 (이 서버가 로컬 Ollama 를 직접 부름). 숫자는 서버 메모리 집계 ({@code npc.turn} 로그와 같은 값,
  * 다시 켜면 0 부터). 화면에는 시스템 프롬프트 · 비밀값 · 플레이어 대화 원문을 보내지 않는다 (신고 대사 · 사유는 저장할 때 가림, 3단계).
@@ -54,27 +59,52 @@ public class NpcAdminController {
     private final NpcChatService chat;
     private final ObjectProvider<NpcRelay> relay;
     private final AdminAuditLog audit;
+    private final NpcVoice voice;
 
-    public NpcAdminController(AdminGuard admins, NpcChatService chat, ObjectProvider<NpcRelay> relay, AdminAuditLog audit) {
+    public NpcAdminController(AdminGuard admins, NpcChatService chat, ObjectProvider<NpcRelay> relay, AdminAuditLog audit, NpcVoice voice) {
         this.admins = admins;
         this.chat = chat;
         this.relay = relay;
         this.audit = audit;
+        this.voice = voice;
+    }
+
+    /** 목소리 시험 글 최대 길이 (4번 작업 2단계) */
+    static final int PREVIEW_MAX = 80;
+
+    /** 목소리 시험 요청: code 6인방 · text 읽을 글 (없으면 프로필 sample) */
+    public record VoicePreviewRequest(String code, String text) {
     }
 
     /**
-     * 관리자 확인. 이 패키지의 오류는 {@code MvpExceptionHandler} 가 받아서 {@code AdminGuard.require} 의 ApiV1Exception 이 500 이 됐다 →
-     * 같은 403 NOT_OWNER 를 ApiProblem 으로 낸다
+     * 6인방 서버 목소리 시험 (4번 작업 2단계): 프로필 speed · pitch 로 MeloTTS wav. 관리자만 · CSRF.
+     * 모르는 주민 404 · 80자 넘음 400 · 목소리 서비스가 없거나 실패하면 503 (화면은 브라우저로 듣기만 됨)
      */
-    private void requireAdmin(PlayerPrincipal me) {
-        if (me == null || !admins.isActiveAdmin(me.accountId())) {
-            throw new ApiProblem(403, "NOT_OWNER", "관리자 권한이 필요합니다.");
+    @AdminWrite(value = "NPC_VOICE_PREVIEW", audited = false)
+    @PostMapping("/api/v1/admin/npc/voice-preview")
+    public ResponseEntity<byte[]> voicePreview(@CurrentPlayer PlayerPrincipal me, @RequestBody VoicePreviewRequest req) {
+        admins.require(me.accountId());
+        NpcVoices.Profile p = NpcVoices.find(req == null ? null : req.code())
+                .orElseThrow(() -> new ApiProblem(404, "NPC_NOT_FOUND", "목소리 프로필이 없는 주민이에요."));
+        String text = req.text() == null || req.text().isBlank() ? p.sample() : req.text().strip();
+        if (text.length() > PREVIEW_MAX) {
+            throw new ApiProblem(400, "INVALID_MESSAGE", "시험 글은 " + PREVIEW_MAX + "자까지예요.");
         }
+        byte[] wav;
+        try {
+            wav = voice.speak(text, p.server().speed(), p.server().pitch());
+        } catch (NpcVoice.NpcVoiceException e) {
+            wav = null;
+        }
+        if (wav == null) {
+            throw new ApiProblem(503, "NPC_VOICE_UNAVAILABLE", "목소리 서비스가 꺼져 있어요.");
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("audio/wav")).body(wav);
     }
 
     @GetMapping("/api/v1/admin/npc/relays")
     public Map<String, Object> relays(@CurrentPlayer PlayerPrincipal me) {
-        requireAdmin(me);
+        admins.require(me.accountId());
         Map<String, Object> m = new LinkedHashMap<>(chat.seatStatus());
         NpcRelay r = relay.getIfAvailable();
         m.put("relays", r == null ? List.of() : r.relayList());
@@ -83,7 +113,7 @@ public class NpcAdminController {
 
     @GetMapping("/api/v1/admin/npc/stats")
     public Map<String, Object> stats(@CurrentPlayer PlayerPrincipal me) {
-        requireAdmin(me);
+        admins.require(me.accountId());
         return chat.stats().snapshot();
     }
 
@@ -91,7 +121,7 @@ public class NpcAdminController {
     @GetMapping("/api/v1/admin/npc/ops")
     public Map<String, Object> ops(@CurrentPlayer PlayerPrincipal me, @RequestParam(required = false) String npc,
             @RequestParam(required = false) String mode, @RequestParam(defaultValue = "24") int hours) {
-        requireAdmin(me);
+        admins.require(me.accountId());
         if (npc != null && (npc.isBlank() || NpcPersonas.find(npc).isEmpty())) {
             npc = null;
         }
@@ -117,18 +147,7 @@ public class NpcAdminController {
 
     /** 지금 상태: 운영 모드 · 차단기 · 자리 · 릴레이 · 줄 · 모델 */
     private Map<String, Object> status() {
-        Map<String, Object> s = new LinkedHashMap<>(chat.seatStatus());
-        s.put("breakerDetail", chat.breakerStatus());
-        s.put("model", chat.model());
-        NpcRelay r = relay.getIfAvailable();
-        s.put("relayMode", r != null);
-        if (r != null) {
-            List<Map<String, Object>> list = r.relayList();
-            s.put("relayCount", list.size());
-            s.put("queue", r.pendingCount());
-            s.put("queueMax", NpcRelay.QUEUE_MAX);
-        }
-        return s;
+        return new NpcOpsStatus(chat, relay).status();
     }
 
     @SuppressWarnings("unchecked")
@@ -182,10 +201,11 @@ public class NpcAdminController {
     }
 
     /** 운영 모드 바꾸기 (6단계 kill switch). 관리자만 · CSRF (SecurityConfig /api/v1/admin/**) · 사유 필수 · admin_actions 감사 기록 */
+    @AdminWrite("NPC_CONTROL")
     @PostMapping("/api/v1/admin/npc/control")
     @Transactional
     public Map<String, Object> control(@CurrentPlayer PlayerPrincipal me, @RequestBody ControlRequest req) {
-        requireAdmin(me);
+        admins.require(me.accountId());
         String reason = reason(req == null ? null : req.reason());
         String before = chat.control(req.mode());
         audit.record(me.playerId(), "NPC_CONTROL", "npc", "control", reason, Map.of("from", before, "to", req.mode()));
@@ -195,7 +215,7 @@ public class NpcAdminController {
     @GetMapping("/api/v1/admin/npc/reports")
     public Map<String, Object> reports(@CurrentPlayer PlayerPrincipal me, @RequestParam(defaultValue = "100") int limit,
             @RequestParam(required = false) String npc, @RequestParam(required = false) Boolean handled) {
-        requireAdmin(me);
+        admins.require(me.accountId());
         List<Map<String, Object>> out = new ArrayList<>();
         for (NpcReportStore.Report r : chat.reports().recent(Math.max(1, Math.min(500, limit)), npc == null || npc.isBlank() ? null : npc, handled)) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -219,27 +239,32 @@ public class NpcAdminController {
     public record ResolveRequest(String resolution, String reason) {
     }
 
+    @AdminWrite("NPC_REPORT_RESOLVE")
     @PostMapping("/api/v1/admin/npc/reports/{id}/resolve")
     @Transactional
     public Map<String, Object> resolve(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id, @RequestBody ResolveRequest req) {
-        requireAdmin(me);
+        admins.require(me.accountId());
         String resolution = req == null ? null : req.resolution();
         if (resolution == null || !NpcReportStore.RESOLUTIONS.contains(resolution)) {
             throw new ApiProblem(400, "INVALID_RESOLUTION", "처리 결과는 fixed · ignored · watch 중 하나예요.");
         }
         String reason = reason(req.reason());
         if (!chat.reports().resolve(id, me.playerId(), resolution)) {
-            throw new ApiProblem(409, "REPORT_ALREADY_HANDLED", "이미 처리했거나 없는 신고예요.");
+            // 이미 처리된 신고: 200 changed:false + 그때 결과, 감사 없음 (9번 2-c). 없는 신고는 404
+            NpcReportStore.Report done = chat.reports().find(id)
+                    .orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "없는 신고예요."));
+            com.ssafy.seoulisland.admin.AdminAuditLog.noChange();
+            Map<String, Object> same = new java.util.LinkedHashMap<>();
+            same.put("ok", true);
+            same.put("changed", false);
+            same.put("resolution", done.resolution());
+            return same;
         }
         audit.record(me.playerId(), "NPC_REPORT_RESOLVE", "npc_report", id, reason, Map.of("resolution", resolution));
-        return Map.of("ok", true);
+        return Map.of("ok", true, "changed", true, "resolution", resolution);
     }
 
     private static String reason(String reason) {
-        String r = reason == null ? "" : reason.strip();
-        if (r.length() < 2 || r.length() > 200) {
-            throw new ApiProblem(400, "REASON_REQUIRED", "사유를 2~200자로 적어 주세요 (감사 기록).");
-        }
-        return r;
+        return com.ssafy.seoulisland.admin.AdminReason.require(reason);
     }
 }

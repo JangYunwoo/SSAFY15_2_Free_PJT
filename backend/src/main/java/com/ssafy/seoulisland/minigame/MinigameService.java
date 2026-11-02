@@ -23,6 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
+import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.game.GameCatalog;
 import com.ssafy.seoulisland.game.season.GameSeasonStandings;
 import com.ssafy.seoulisland.game.xp.GameXpService;
@@ -151,7 +152,9 @@ public class MinigameService {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "점수가 올바르지 않아요.");
         int score = req.score();
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        SubmitResult result = tx.execute(status -> submitInTx(playerId, game, req.ticketId(), score, now));
+        if("construction".equals(gameId)&&req.ticketId()==null)
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST,"공사 시작 티켓이 필요해요.");
+        SubmitResult result = tx.execute(status -> submitInTx(playerId, game, req.ticketId(), score, now,req.construction()));
         if (!result.accepted()) {
             meters.counter(REJECTED_METRIC, "game", game.id(), "reason", result.reason()).increment();
             log.info("minigame submit rejected player={} game={} ticket={} score={} reason={}", playerId, game.id(), req.ticketId(), score, result.reason());
@@ -159,7 +162,7 @@ public class MinigameService {
         return result;
     }
 
-    private SubmitResult submitInTx(UUID playerId, GameCatalog.Game game, UUID ticketId, int score, Instant now) {
+    private SubmitResult submitInTx(UUID playerId, GameCatalog.Game game, UUID ticketId, int score, Instant now,ConstructionResults.Details construction) {
         long balance = lockPlayer(playerId);
         OffsetDateTime at = now.atOffset(ZoneOffset.UTC);
         if (ticketId == null) {
@@ -196,6 +199,8 @@ public class MinigameService {
                 : elapsed < game.minSeconds() ? "too_fast"
                 : score > game.maxScore(elapsed) ? "score_rate"
                 : null;
+        if(reason==null&&"construction".equals(game.id())&&!ConstructionResults.valid(construction,score,
+                gameXp==null?0:gameXp.progress(playerId,"construction").xp()))reason="invalid_construction";
         if (reason != null) {
             db.sql("UPDATE minigame_runs SET status='REJECTED', submitted_at=?, score=?, reject_reason=? WHERE id=?")
                     .params(at, score, reason, ticketId).update();
@@ -212,7 +217,7 @@ public class MinigameService {
         // 손 · 몸 인식(MEDIAPIPE)으로 시작한 카메라 게임 판은 한 판 냥 ×4 (시작 때 서버가 적은 input_mode 기준). 하루 한도는 그대로 — ×4 뒤에 줄인다
         long formula = GameCatalog.rewardFor(game.id(), score, run.inputMode());
         boolean handBonus = formula > GameCatalog.coinsFor(game.id(), score);
-        long coins = rewardCap.clamp(playerId, formula, now);
+        long coins = rewardCap.clamp(playerId, IncomeSource.MINIGAME, formula, now);
         int previousBest = best(playerId, game.id());
         db.sql("UPDATE minigame_runs SET status='ACCEPTED', submitted_at=?, score=?, awarded_coins=? WHERE id=?")
                 .params(at, score, coins, ticketId).update();
@@ -232,7 +237,9 @@ public class MinigameService {
                     CoinLegType.PRIMARY.name(), at).update();
         }
         // 게임 경험치: 인정한 판만 (거절 · 옛 클라이언트 · 재전송은 여기까지 오지 않음)
-        if (gameXp != null) gameXp.grant(GameXpService.minigame(ticketId, playerId, game.id(), score, score > previousBest, elapsed));
+        if (gameXp != null) gameXp.grant("construction".equals(game.id())
+                ? ConstructionResults.award(ticketId,playerId,score,elapsed,construction)
+                : GameXpService.minigame(ticketId, playerId, game.id(), score, score > previousBest, elapsed));
         boolean capped = coins < formula;
         return new SubmitResult(true, null, capped ? "오늘 받을 수 있는 게임 보상을 거의 다 받았어요." : handBonus ? "🖐️ 손 인식 보상 ×" + GameCatalog.CAMERA_BONUS + "!" : null,
                 score, Math.max(previousBest, score), score > previousBest, coins, capped, total);

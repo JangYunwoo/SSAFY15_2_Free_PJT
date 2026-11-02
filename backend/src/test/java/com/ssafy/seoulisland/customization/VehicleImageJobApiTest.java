@@ -71,6 +71,76 @@ class VehicleImageJobApiTest {
         return new Setup(me, vehicle, photo);
     }
 
+    // --- 8번 4단계: 공통 대기열로 옮기기 ------------------------------------------
+
+    @Test
+    @DisplayName("예전 표에서 진행 중이던 분석은 같은 id · 같은 lease 로 옮겨져 worker 가 그대로 이어서 끝낸다")
+    void 진행_중_예전_작업_이관() {
+        Setup s = setup();
+        fx().drainImageJobs();
+        String token = "legacy-lease-token-" + UUID.randomUUID();
+        UUID jobId = UUID.randomUUID();
+        // 배포 전 예전 앱이 만든 진행 중 작업 (트리거를 이 세션에서만 끄고 넣는다)
+        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
+            try (var st = connection.createStatement()) {
+                st.execute("SET session_replication_role = replica");
+            }
+            try (var insert = connection.prepareStatement("""
+                    INSERT INTO vehicle_image_jobs (id, requester_player_id, vehicle_asset_id, source_file_id, template_code,
+                        template_version, status, progress_percent, attempt, leased_by, lease_token_hash, lease_expires_at,
+                        heartbeat_at, started_at, rights_confirmed_at, source_metadata_stripped)
+                    VALUES (?, ?::uuid, ?::uuid, ?::uuid, 'seoul-car', 1, 'REMOVING_BACKGROUND', 35, 1, ?, ?,
+                            now() + interval '5 minutes', now(), now(), now(), TRUE)
+                    """)) {
+                insert.setObject(1, jobId);
+                insert.setString(2, s.player().id());
+                insert.setString(3, s.vehicle());
+                insert.setString(4, s.photo());
+                insert.setString(5, CustomizationFixtures.WORKER_ID);
+                insert.setString(6, com.ssafy.seoulisland.generation.worker.LeaseTokens.hash(token));
+                insert.executeUpdate();
+            } finally {
+                try (var st = connection.createStatement()) {
+                    st.execute("SET session_replication_role = DEFAULT");
+                }
+            }
+            return null;
+        });
+
+        Integer moved = jdbc.queryForObject("SELECT move_legacy_photo_analysis_jobs()", Integer.class);
+        assertThat(moved).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT move_legacy_photo_analysis_jobs()", Integer.class)).as("두 번 옮기지 않음").isZero();
+        assertThat(jdbc.queryForObject("SELECT job_type || '/' || profile_code || '/' || status FROM generation_jobs WHERE id = ?",
+                String.class, jobId)).isEqualTo("PHOTO_STYLE_ANALYSIS/PHOTO_STYLE_ANALYSIS/GENERATING");
+
+        // 같은 worker · 같은 token · 같은 attempt 로 이어서 보고한다
+        Res beat = heartbeat(jobId.toString(), token, 1, "EXTRACTING_STYLE", null);
+        assertThat(beat.status()).as(String.valueOf(beat.body())).isEqualTo(200);
+        Res view = fx().get(s.player(), "/api/v1/vehicle-images/jobs/" + jobId);
+        assertThat(view.body()).containsEntry("status", "EXTRACTING_STYLE").containsEntry("attempt", 1);
+        Res failed = fail(jobId.toString(), token, 1, "WORKER_INTERNAL", true, null);
+        assertThat(failed.body()).containsEntry("status", "FAILED").containsEntry("retryable", true);
+        assertThat(retry(s.player(), jobId.toString()).body()).containsEntry("status", "QUEUED").containsEntry("attempt", 2);
+        // 예전 표는 그대로 (읽기 전용)
+        assertThat(jdbc.queryForObject("SELECT status FROM vehicle_image_jobs WHERE id = ?", String.class, jobId))
+                .isEqualTo("REMOVING_BACKGROUND");
+    }
+
+    @Test
+    @DisplayName("새 분석은 공통 대기열(generation_jobs · PHOTO_STYLE_ANALYSIS)에 들어가고 GPU worker 는 집지 않는다")
+    void 새_작업은_공통_대기열() {
+        Setup s = setup();
+        String jobId = queued(s);
+
+        assertThat(jdbc.queryForObject("SELECT job_type || '/' || profile_code || '/' || status FROM generation_jobs WHERE id = ?::uuid",
+                String.class, jobId)).isEqualTo("PHOTO_STYLE_ANALYSIS/PHOTO_STYLE_ANALYSIS/QUEUED");
+        assertThat(count("SELECT count(*) FROM vehicle_image_jobs WHERE id = ?::uuid", jobId)).as("예전 표에는 안 씀").isZero();
+        Res gpuClaim = new ApiClient(port).sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(),
+                CustomizationFixtures.workerHeaders(null));
+        assertThat(gpuClaim.body() == null ? null : gpuClaim.body().get("jobId")).isNotEqualTo(jobId);
+        assertThat(claimToken(jobId)).isNotBlank();
+    }
+
     // --- 접수 -----------------------------------------------------------------
 
     @Test
@@ -88,7 +158,7 @@ class VehicleImageJobApiTest {
         Res replay = analyze(s.player(), s.photo(), s.vehicle(), "seoul-car", 1, k);
         assertThat(replay.status()).isEqualTo(202);
         assertThat(replay.body().get("jobId")).isEqualTo(jobId);
-        assertThat(count("SELECT count(*) FROM vehicle_image_jobs WHERE requester_player_id = ?::uuid", s.player().id()))
+        assertThat(count("SELECT count(*) FROM photo_analysis_jobs_view WHERE requester_player_id = ?::uuid", s.player().id()))
                 .isEqualTo(1);
         String otherPhoto = fx().upload(s.player(), CustomizationFixtures.shared("fixtures/photos/red-car.png"), "image/png");
         assertThat(analyze(s.player(), otherPhoto, s.vehicle(), "seoul-car", 1, k).code())
@@ -126,7 +196,7 @@ class VehicleImageJobApiTest {
                 .isEqualTo("INCOMPATIBLE_TEMPLATE");
         String glb = savedGlbVehicle(s.player());
         assertThat(analyze(s.player(), s.photo(), glb, "seoul-car", 1, key()).code()).isEqualTo("INCOMPATIBLE_TEMPLATE");
-        assertThat(count("SELECT count(*) FROM vehicle_image_jobs WHERE requester_player_id = ?::uuid", s.player().id()))
+        assertThat(count("SELECT count(*) FROM photo_analysis_jobs_view WHERE requester_player_id = ?::uuid", s.player().id()))
                 .as("거부된 접수는 작업을 남기지 않는다").isZero();
 
         String webp = fx().upload(s.player(), CustomizationFixtures.shared("fixtures/photos/red-car.webp"), "image/webp");
@@ -151,7 +221,7 @@ class VehicleImageJobApiTest {
                 "checksum");
         assertThat(claim.child("limits")).containsEntry("maxBytes", 10485760).containsEntry("minSidePx", 256);
         String token = (String) claim.body().get("leaseToken");
-        assertThat(jdbc.queryForObject("SELECT lease_token_hash FROM vehicle_image_jobs WHERE id = ?::uuid", String.class,
+        assertThat(jdbc.queryForObject("SELECT lease_token_hash FROM photo_analysis_jobs_view WHERE id = ?::uuid", String.class,
                 jobId)).as("DB 에는 해시만").isNotEqualTo(token).hasSize(64);
         assertThat(status(s, jobId)).isEqualTo("ANALYZING");
         assertThat(fx().worker("/claim", Map.of(), null).status()).as("다른 QUEUED 가 없으면 204").isEqualTo(204);
@@ -191,7 +261,7 @@ class VehicleImageJobApiTest {
         assertThat(complete(jobId, token, 1, six).code()).isEqualTo("INVALID_REQUEST");
         assertThat(complete(jobId, token, 1, List.of()).code()).isEqualTo("INVALID_REQUEST");
         assertThat(status(s, jobId)).isEqualTo("GENERATING");
-        assertThat(count("SELECT count(*) FROM vehicle_image_job_results WHERE job_id = ?::uuid", jobId)).isZero();
+        assertThat(count("SELECT count(*) FROM photo_analysis_results WHERE job_id = ?::uuid", jobId)).isZero();
 
         Map<String, Object> rotated = candidate("dominant", s.vehicle());
         @SuppressWarnings("unchecked")
@@ -260,7 +330,7 @@ class VehicleImageJobApiTest {
         assertThat(heartbeat(jobId, newToken, 1, "ANALYZING", null).code()).isEqualTo("JOB_LEASE_LOST");
 
         // lease 만료 뒤에는 새 token 도 보고할 수 없다
-        jdbc.update("UPDATE vehicle_image_jobs SET lease_expires_at = now() - interval '1 second' WHERE id = ?::uuid", jobId);
+        jdbc.update("UPDATE generation_jobs SET lease_expires_at = now() - interval '1 second' WHERE id = ?::uuid", jobId);
         assertThat(heartbeat(jobId, newToken, 2, "ANALYZING", null).code()).isEqualTo("JOB_LEASE_LOST");
     }
 
@@ -304,7 +374,7 @@ class VehicleImageJobApiTest {
     void timeout과_재시도_상한() {
         Setup s = setup();
         String jobId = queued(s);
-        jdbc.update("UPDATE vehicle_image_jobs SET queued_at = now() - interval '16 minutes' WHERE id = ?::uuid", jobId);
+        jdbc.update("UPDATE photo_analysis_jobs SET queued_at = now() - interval '16 minutes' WHERE job_id = ?::uuid", jobId);
         assertThat(recovery.reclaim(Instant.now())).isGreaterThanOrEqualTo(1);
         Res job = fx().get(s.player(), "/api/v1/vehicle-images/jobs/" + jobId);
         assertThat(job.body()).containsEntry("status", "TIMEOUT").containsEntry("retryable", true);
@@ -312,13 +382,13 @@ class VehicleImageJobApiTest {
 
         assertThat(retry(s.player(), jobId).body()).containsEntry("attempt", 2);
         String token = claimToken(jobId);
-        jdbc.update("UPDATE vehicle_image_jobs SET lease_expires_at = now() - interval '1 second' WHERE id = ?::uuid", jobId);
+        jdbc.update("UPDATE generation_jobs SET lease_expires_at = now() - interval '1 second' WHERE id = ?::uuid", jobId);
         assertThat(recovery.reclaim(Instant.now())).isGreaterThanOrEqualTo(1);
         assertThat(status(s, jobId)).isEqualTo("TIMEOUT");
         assertThat(heartbeat(jobId, token, 2, "ANALYZING", null).code()).isEqualTo("JOB_LEASE_LOST");
 
         assertThat(retry(s.player(), jobId).body()).containsEntry("attempt", 3);
-        jdbc.update("UPDATE vehicle_image_jobs SET queued_at = now() - interval '16 minutes' WHERE id = ?::uuid", jobId);
+        jdbc.update("UPDATE photo_analysis_jobs SET queued_at = now() - interval '16 minutes' WHERE job_id = ?::uuid", jobId);
         recovery.reclaim(Instant.now());
         Res last = fx().get(s.player(), "/api/v1/vehicle-images/jobs/" + jobId);
         assertThat(last.body()).containsEntry("status", "TIMEOUT").containsEntry("attempt", 3)
@@ -352,7 +422,7 @@ class VehicleImageJobApiTest {
         assertThat(heartbeat(running, token, 1, "REMOVING_BACKGROUND", null).status()).isEqualTo(200);
         assertThat(cancel(s.player(), running).body()).containsEntry("status", "CANCELLED");
         assertThat(jdbc.queryForObject("SELECT cancel_requested_at IS NOT NULL AND lease_token_hash IS NULL"
-                + " FROM vehicle_image_jobs WHERE id = ?::uuid", Boolean.class, running)).isTrue();
+                + " FROM photo_analysis_jobs_view WHERE id = ?::uuid", Boolean.class, running)).isTrue();
         assertThat(heartbeat(running, token, 1, "REMOVING_BACKGROUND", null).code()).isEqualTo("JOB_LEASE_LOST");
         assertThat(fail(running, token, 1, "WORKER_INTERNAL", true, null).code()).isEqualTo("JOB_LEASE_LOST");
     }
@@ -393,7 +463,7 @@ class VehicleImageJobApiTest {
                 "vehicleAssetId", s.vehicle(), "templateCode", "seoul-car", "templateVersion", 1, "rightsConfirmed", false), key());
         assertThat(refused.status()).isEqualTo(400);
         String jobId = queued(s);
-        assertThat(jdbc.queryForObject("SELECT rights_confirmed_at IS NOT NULL FROM vehicle_image_jobs WHERE id = ?::uuid",
+        assertThat(jdbc.queryForObject("SELECT rights_confirmed_at IS NOT NULL FROM photo_analysis_jobs_view WHERE id = ?::uuid",
                 Boolean.class, jobId)).isTrue();
     }
 
@@ -428,7 +498,7 @@ class VehicleImageJobApiTest {
         java.awt.image.BufferedImage a = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(original));
         java.awt.image.BufferedImage b = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(stored));
         assertThat(RgbaImages.sha256(RgbaImages.rawRgba(b))).isEqualTo(RgbaImages.sha256(RgbaImages.rawRgba(a)));
-        assertThat(jdbc.queryForObject("SELECT source_metadata_stripped FROM vehicle_image_jobs WHERE id = ?::uuid",
+        assertThat(jdbc.queryForObject("SELECT source_metadata_stripped FROM photo_analysis_jobs_view WHERE id = ?::uuid",
                 Boolean.class, jobId)).isTrue();
         // 옛 객체는 커밋 뒤 지워짐
         assertThat(storage.head(oldKey)).isEmpty();
@@ -448,7 +518,7 @@ class VehicleImageJobApiTest {
         assertThat(res.status()).isEqualTo(400);
         assertThat(res.code()).isEqualTo("UNSUPPORTED_IMAGE");
         assertThat(res.child("details")).containsEntry("reason", "too-small").containsEntry("minSidePx", 256);
-        assertThat(count("SELECT count(*) FROM vehicle_image_jobs WHERE requester_player_id = ?::uuid", s.player().id())).isZero();
+        assertThat(count("SELECT count(*) FROM photo_analysis_jobs_view WHERE requester_player_id = ?::uuid", s.player().id())).isZero();
     }
 
     @Test

@@ -1,0 +1,46 @@
+[
+  {"id": "woojoo.music.1", "topic": "music", "replies": [
+    {"text": "잔잔한 노래 좋아해. 자전거 탈 때 바람이랑 같이 들어.", "emotion": "happy"},
+    {"text": "빗소리 같은 노래가 좋아. 듣다 보면 멍해져.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.sing.1", "topic": "sing", "replies": [
+    {"text": "음… 흥얼거리는 정도만 할게, 라라라.", "emotion": "happy"},
+    {"text": "노래는 잘 못 해. 강가에서 작게 부르는 건 좋아해.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.food.1", "topic": "food", "replies": [
+    {"text": "한강 라면! 둔치에서 강 보면서 먹으면 최고야.", "emotion": "happy"},
+    {"text": "아침 토스트도 좋아해. 천천히 씹어 먹어.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.movie.1", "topic": "movie", "replies": [
+    {"text": "별이나 바다 나오는 잔잔한 영화 좋아해.", "emotion": "happy"},
+    {"text": "보다가 자주 졸아. 그래도 그게 좋은 영화래.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 한 편씩 천천히 봐. 몰아 보면 아까워.", "emotion": "neutral"},
+    {"text": "시골 마을 나오는 따뜻한 드라마가 좋아.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.sport.1", "topic": "sport", "replies": [
+    {"text": "자전거! 빨리는 말고 오래 타.", "emotion": "happy"},
+    {"text": "운동이라기엔 느리지만, 호수 둘레 걷기도 해.", "emotion": "neutral"}
+  ]},
+  {"id": "woojoo.book.1", "topic": "book", "replies": [
+    {"text": "식물 도감이랑 별자리 책을 자주 펼쳐.", "emotion": "happy"},
+    {"text": "짧은 시집 좋아해. 한 줄 읽고 오래 멍때려.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.season.1", "topic": "season", "replies": [
+    {"text": "가을이 좋아. 한강 바람이 제일 부드러워.", "emotion": "happy"},
+    {"text": "봄도 좋아. 온실 밖에도 꽃이 피니까.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.joke.1", "topic": "joke", "replies": [
+    {"text": "음… 식물이 제일 싫어하는 노래는, 시들시들한 노래야.", "emotion": "happy"},
+    {"text": "농담? 구름한테 빨리 가라고 했더니 그냥 흘러가더라.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.game_play.1", "topic": "game_play", "replies": [
+    {"text": "낚시 좋아해. 기다리는 게 하나도 안 지루해.", "emotion": "happy"},
+    {"text": "노래방도 가끔 가. 잔잔한 노래만 불러.", "emotion": "happy"}
+  ]},
+  {"id": "woojoo.gift.1", "topic": "gift", "replies": [
+    {"text": "작은 화분 받으면 제일 좋아. 그거면 충분해.", "emotion": "happy"},
+    {"text": "선물은 마음이면 돼. 같이 강 봐 주는 것도 선물이야.", "emotion": "happy"}
+  ]}
+]

@@ -38,24 +38,24 @@ class OwnerPropertyTaxiPostgresTest {
     @Test void ownedTaxiIsFreeIdempotentAndDoesNotWriteZeroLedger() {
         UUID a=account();buy(a,"GARDEN-HOME");
         String key=UUID.randomUUID().toString();
-        var first=taxi.ride(a,"종로 하늘아파트 301호",0,key,parcel("GARDEN-HOME"));
+        var first=taxi.ride(a,"종로 하늘아파트 301호",key,parcel("GARDEN-HOME"));
         assertThat(first.body().get("fare").asLong()).isZero();
         assertThat(first.body().get("coinBalance").asLong()).isEqualTo(97500);
-        var replay=taxi.ride(a,"종로 하늘아파트 301호",0,key,parcel("GARDEN-HOME")).body();
+        var replay=taxi.ride(a,"종로 하늘아파트 301호",key,parcel("GARDEN-HOME")).body();
         assertThat(replay.get("operationId").asText()).isEqualTo(first.body().get("operationId").asText());
         assertThat(replay.get("coinBalance").asLong()).isEqualTo(97500);
         assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE reason_type='TAXI_FARE' AND player_id=(SELECT id FROM players WHERE account_id=?)").param(a).query(Long.class).single()).isZero();
-        assertThatThrownBy(()->taxi.ride(account(),"다른 집",0,"not-owned",parcel("GARDEN-HOME"))).isInstanceOf(ApiProblem.class);
+        assertThatThrownBy(()->taxi.ride(account(),"다른 집","not-owned",parcel("GARDEN-HOME"))).isInstanceOf(ApiProblem.class);
     }
     @Test void arbitraryZeroFareIsRejected() {
-        assertThatThrownBy(()->taxi.ride(account(),"남산",0,"fake")).isInstanceOf(ApiProblem.class);
+        assertThatThrownBy(()->taxi.ride(account(),"남산","fake")).isInstanceOf(ApiProblem.class);
     }
 
     @Test void activeOfficetelOwnerCanTravelFreeAndOtherPlayersCannot() {
         UUID a=account();buy(a,"GANGNAM-OFFICE-601");
-        var result=taxi.ride(a,"내 오피스텔",0,"office-free",parcel("GANGNAM-OFFICE-601"));
+        var result=taxi.ride(a,"내 오피스텔","office-free",parcel("GANGNAM-OFFICE-601"));
         assertThat(result.body().get("fare").asLong()).isZero();
-        assertThat(result.body().get("coinBalance").asLong()).isEqualTo(94800);
-        assertThatThrownBy(()->taxi.ride(account(),"다른 호실",0,"office-other",parcel("GANGNAM-OFFICE-601"))).isInstanceOf(ApiProblem.class);
+        assertThat(result.body().get("coinBalance").asLong()).isEqualTo(95000);
+        assertThatThrownBy(()->taxi.ride(account(),"다른 호실","office-other",parcel("GANGNAM-OFFICE-601"))).isInstanceOf(ApiProblem.class);
     }
 }

@@ -32,6 +32,8 @@ final class BattleOutbound implements AutoCloseable {
         long characters;
         boolean writing;
         boolean active = true;
+        /** 남은 메시지를 다 보낸 뒤 닫을 상태 (관리자 강제 종료: 마지막 state → 1000) */
+        CloseStatus closeAfter;
         Pending(WebSocketSession socket) { this.socket = socket; }
     }
 
@@ -61,7 +63,7 @@ final class BattleOutbound implements AutoCloseable {
         boolean start = false;
         boolean overflow;
         synchronized (pending) {
-            if (!pending.active || closed) return false;
+            if (!pending.active || pending.closeAfter != null || closed) return false;
             overflow = pending.messages.size() >= maxMessages || pending.characters + text.length() > maxCharacters;
             if (!overflow) {
                 pending.messages.addLast(text);
@@ -83,10 +85,21 @@ final class BattleOutbound implements AutoCloseable {
     private void drain(Pending pending) {
         while (true) {
             String text;
+            CloseStatus closing = null;
             synchronized (pending) {
                 if (!pending.active) return;
                 text = pending.messages.peekFirst();
-                if (text == null) { pending.writing = false; return; }
+                if (text == null) {
+                    pending.writing = false;
+                    if (pending.closeAfter == null) return;
+                    pending.active = false;
+                    closing = pending.closeAfter;
+                }
+            }
+            if (closing != null) {
+                sessions.remove(pending.socket.getId(), pending);
+                closeSocket(pending.socket, closing.getCode(), closing.getReason());
+                return;
             }
             try {
                 if (!pending.socket.isOpen()) throw new IOException("Battle socket is closed");
@@ -132,6 +145,25 @@ final class BattleOutbound implements AutoCloseable {
         forget(socket.getId());
         try { writers.execute(() -> closeSocket(socket, code, reason)); }
         catch (RejectedExecutionException ignored) { /* already closed by shutdown */ }
+    }
+
+    /** 이미 넣은 메시지를 순서대로 다 보낸 뒤 닫는다 ({@link #closeConnection} 은 남은 메시지를 버린다) */
+    void closeAfterSent(WebSocketSession socket, int code, String reason) {
+        Pending pending = sessions.get(socket.getId());
+        if (closed || pending == null || pending.socket != socket) { closeConnection(socket, code, reason); return; }
+        boolean start = false, accepted = false;
+        synchronized (pending) {
+            if (pending.active && pending.closeAfter == null) {
+                accepted = true;
+                pending.closeAfter = new CloseStatus(code, reason);
+                if (!pending.writing) { pending.writing = true; start = true; }
+            }
+        }
+        if (!accepted) { closeConnection(socket, code, reason); return; }
+        if (start) {
+            try { writers.execute(() -> drain(pending)); }
+            catch (RejectedExecutionException ex) { closeConnection(socket, code, reason); }
+        }
     }
 
     private static void closeSocket(WebSocketSession socket, int code, String reason) {

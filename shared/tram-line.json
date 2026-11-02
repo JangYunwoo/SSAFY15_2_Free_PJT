@@ -4,7 +4,7 @@
   "ramp": 1.5,
   "dwell": 6,
   "minGap": 14,
-  "trains": 3,
+  "trains": 1,
   "stations": [
     {
       "id": "wangsimni",
@@ -12,7 +12,7 @@
     },
     {
       "id": "cityhall",
-      "d": 193.1
+      "d": 185.6
     },
     {
       "id": "hongdae",

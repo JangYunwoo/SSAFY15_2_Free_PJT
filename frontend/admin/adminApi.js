@@ -4,6 +4,12 @@
 //  call 은 src/api/v1.js 의 call(method, path, body, key) — 테스트에서는 가짜를 넣는다
 // ============================================================
 
+/** 관리자 쓰기 사유 (서버 AdminReason 과 같은 규칙: 앞뒤 공백 빼고 2~500자). 아니면 null → 버튼을 막는다 */
+export function adminReason(raw) {
+  const reason = typeof raw === 'string' ? raw.trim() : '';
+  return reason.length >= 2 && reason.length <= 500 ? reason : null;
+}
+
 /** 관리자 확인(GET /admin/audit) 실패 → 로그인 화면 · 권한 없음 화면 */
 export function gateFromError(e) {
   return e?.status === 403 ? 'denied' : 'login';
@@ -118,19 +124,52 @@ const q = (params) => {
 };
 
 /** 버튼 → API 한 곳 */
+const SERVER_LABEL = { arena: 'arena', racing: 'racing' };
+const GAME_LABEL = { battle: '배틀로얄', soccer: '축구', survival: '서바이벌', duckboat: '오리배', kart: '카트', racing: '레이싱' };
+
+/** 노드 상태의 서버 합계 방 한도 (1번 추가할 일 1) → 줄마다 "arena 514/2190 KB/s (23%) — 배틀로얄 406 · 축구 108" */
+export function capacityLines(capacity) {
+  return Object.entries(capacity || {}).map(([server, c]) => {
+    const pct = c.budget > 0 ? ` (${Math.round((c.used / c.budget) * 100)}%)` : ' (한도 끔)';
+    const games = Object.entries(c.games || {}).map(([g, v]) => `${GAME_LABEL[g] || g} ${v}`).join(' · ');
+    const limit = c.budget > 0 ? c.budget : '∞';
+    return { server, full: c.budget > 0 && c.used >= c.budget, text: `${SERVER_LABEL[server] || server} ${c.used}/${limit}${c.unit ? ` ${c.unit}` : ''}${pct}${games ? ` — ${games}` : ''}` };
+  });
+}
+
+/** 서버 Idempotency-Key 규칙 (8~64자, 영문 · 숫자 · _ -) */
+export const ONCE_KEY = /^[A-Za-z0-9_-]{8,64}$/;
+
+/** changed:false = 이미 처리된 요청 (두 번째 요청 · 다른 관리자가 먼저). 화면은 이 문구를 보여 준다 */
+export function doneText(r, text) {
+  return r?.changed === false ? '이미 처리됐어요.' : text;
+}
+
 export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().toString(36).slice(2)}`) {
+  /**
+   * 위험 쓰기 한 번만 (9번 2-c): 대화상자(확인 창)를 열 때 newKey() 로 만든 키를 넘긴다.
+   * 그 창의 재시도 · 두 번 클릭은 같은 키 → 서버가 처음 응답을 그대로 돌려준다. 창을 닫았다 열면 새 키.
+   */
+  const callOnce = (method, path, body, key, timeout) => {
+    if (typeof key !== 'string' || !ONCE_KEY.test(key)) return Promise.reject(new Error('Idempotency-Key 가 없어요.'));
+    return timeout ? call(method, path, body, key, timeout) : call(method, path, body, key);
+  };
   return {
+    callOnce,
     check: () => call('GET', '/admin/audit?limit=1'),
     dashboard: () => call('GET', '/admin/dashboard'),
     online: () => call('GET', '/admin/online'),
+    chatHistory: (params) => call('GET', `/admin/chat-history${q(params)}`),
     daily: (from, to) => call('GET', `/admin/metrics/daily${q({ from, to })}`),
     rebuildDaily: (from, to, reason) => call('POST', '/admin/metrics/daily/rebuild', { from, to: to || null, reason }, null, 60000),
 
     campaigns: () => call('GET', '/admin/reward-campaigns'),
-    createCampaign: (body) => call('POST', '/admin/reward-campaigns', body),
+    createCampaign: (body, key) => callOnce('POST', '/admin/reward-campaigns', body, key),
     previewCampaign: (id) => call('POST', `/admin/reward-campaigns/${id}/preview`),
     // 지급은 한 사람씩이라 오래 걸릴 수 있다 (2분)
-    runCampaign: (id, expectedCount) => call('POST', `/admin/reward-campaigns/${id}/run`, { expectedCount: expectedCount ?? null }, null, 120000),
+    // 처음 실행은 미리보기가 준 인원 · 확인 토큰을 그대로 (10분). RUNNING 이어서 지급은 토큰 없이 빈 본문
+    runCampaign: (id, preview) => call('POST', `/admin/reward-campaigns/${id}/run`,
+      preview ? { expectedCount: preview.count, confirmToken: preview.confirmToken } : {}, null, 120000),
     cancelCampaign: (id, reason) => call('POST', `/admin/reward-campaigns/${id}/cancel`, { reason }),
 
     queries: () => call('GET', '/admin/queries'),
@@ -150,13 +189,66 @@ export function adminApi(call, newKey = () => `k-${Date.now()}-${Math.random().t
     setPlayerTitle: (id, body) => call('PUT', `/admin/players/${id}/title`, body),
     removePlayerTitle: (id, reason) => call('DELETE', `/admin/players/${id}/title`, { reason }),
     renamePlayer: (id, body) => call('PATCH', `/admin/players/${id}/nickname`, body),
-    restartMainStory: (id, chapter, reason) => call('POST', `/admin/players/${id}/main-story/restart`, { chapter, reason }),
+    restartMainStory: (id, chapter, reason, key) => callOnce('POST', `/admin/players/${id}/main-story/restart`, { chapter, reason }, key),
     setMainStoryActive: (id, active, reason) => call('PUT', `/admin/players/${id}/main-story/status`, { active, reason }),
-    mainStoryFunnel: (days) => call('GET', `/admin/main-story/funnel${q({ days })}`),
+    mainStoryFunnel: (days, segment) => call('GET', `/admin/main-story/funnel${q({ days, segment })}`),
+    inspectMainStory: (id) => call('GET', `/admin/players/${id}/main-story/inspect`),
+    moveMainStory: (id, target, reason) => call('POST', `/admin/players/${id}/main-story/move`, { ...target, reason }),
+    mainStoryFlags: () => call('GET', '/admin/main-story/flags'),
+    // 스토리 검토 모드 (관리자 · 베타 테스터 계정만 켬 · 사유 1~500자 · 감사 로그)
+    storyReviewMode: (id) => call('GET', `/admin/players/${id}/main-story/review-mode`),
+    setStoryReviewMode: (id, enabled, reason) => call('PUT', `/admin/players/${id}/main-story/review-mode`, { enabled, reason }),
+    economyIncome: (days) => call('GET', `/admin/economy/income${q({ days })}`),
+    // 경제 지표 (13번 8장): 일 스냅샷 표만 읽음 · 확인함 · 다시 계산은 사유 + 감사 로그
+    economyFlows: (days, source) => call('GET', `/admin/economy/flows${q({ days, source })}`),
+    economyDistribution: () => call('GET', '/admin/economy/distribution'),
+    economyPurchaseTimes: () => call('GET', '/admin/economy/purchase-times'),
+    economyAnomalies: ({ days, rule, status, limit } = {}) => call('GET', `/admin/economy/anomalies${q({ days, rule, status, limit })}`),
+    ackEconomyAnomaly: (id, reason) => call('POST', `/admin/economy/anomalies/${encodeURIComponent(id)}/ack`, { reason }),
+    economyLedgerCheck: (limit) => call('GET', `/admin/economy/ledger-check${q({ limit })}`),
+    rebuildEconomySnapshot: (day, reason) => call('POST', '/admin/economy/snapshots/rebuild', day ? { day, reason } : { reason }),
 
     seasons: () => call('GET', '/admin/race-seasons'),
-    createSeason: (body) => call('POST', '/admin/race-seasons', body),
-    activateSeason: (id) => call('POST', `/admin/race-seasons/${id}/activate`),
-    endSeason: (id) => call('POST', `/admin/race-seasons/${id}/end`),
+    createSeason: (body, key) => callOnce('POST', '/admin/race-seasons', body, key),
+    activateSeason: (id, reason) => call('POST', `/admin/race-seasons/${id}/activate`, { reason }),
+    endSeason: (id, reason) => call('POST', `/admin/race-seasons/${id}/end`, { reason }),
+    cancelAnnouncement: (id, reason) => call('POST', `/admin/announcements/${id}/cancel`, { reason }),
+    endMaintenance: (id, reason) => call('POST', `/admin/maintenance/${id}/end`, { reason }),
+    extendMaintenance: (id, endsAt, reason) => call('POST', `/admin/maintenance/${id}/extend`, { endsAt, reason }),
+
+    // 기능 스위치 (9번 2-d): 바꾸기는 확인 창 키 하나 + 화면이 본 version (다른 관리자가 먼저 바꿨으면 409 VERSION_CONFLICT)
+    featureSwitches: () => call('GET', '/admin/feature-switches'),
+    setFeatureSwitch: (code, body, key) => callOnce('PUT', `/admin/feature-switches/${encodeURIComponent(code)}`, body, key),
+    resetFeatureSwitch: (code, reason) => call('DELETE', `/admin/feature-switches/${encodeURIComponent(code)}`, { reason }),
   };
+}
+
+/** 기능 스위치 만료 최대 (기본안 D8) */
+export const SWITCH_MAX_DAYS = 7;
+
+/**
+ * 스위치 바꾸기 본문. 서버와 같은 규칙을 먼저 본다 (서버가 다시 검사한다).
+ * @returns {{ body } | { error }}
+ */
+export function featureSwitchBody(sw, { enabled, expiresAt, message, reason }, now = Date.now()) {
+  const why = adminReason(reason);
+  if (!why) return { error: '사유를 2~500자로 써 주세요.' };
+  let expires = null;
+  if (expiresAt) {
+    const at = Date.parse(expiresAt);
+    if (!Number.isFinite(at) || at <= now || at > now + SWITCH_MAX_DAYS * 86_400_000) {
+      return { error: `만료 시각은 지금 뒤 ${SWITCH_MAX_DAYS}일 이내로 골라 주세요 (비우면 무기한).` };
+    }
+    expires = new Date(at).toISOString();
+  }
+  const text = (message || '').trim();
+  if (text.length > 200) return { error: '안내 문구는 200자까지예요.' };
+  return { body: { enabled: enabled === true, expiresAt: expires, message: text || null, reason: why, expectedVersion: sw?.version ?? 0 } };
+}
+
+/** 점검 기록 상태 칸: 끝난 이유 · 끝낸 사람 */
+export function maintenanceEndText(m) {
+  if (!m?.endedAt) return m?.active ? '진행 중' : '예약';
+  if (m.endReason === 'EXPIRED') return '예상 종료에 자동으로 끝남';
+  return `끝냄${m.endedByName ? ` (${m.endedByName})` : ''}`;
 }

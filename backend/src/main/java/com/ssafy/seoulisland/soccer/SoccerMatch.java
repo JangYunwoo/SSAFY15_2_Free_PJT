@@ -11,15 +11,19 @@ final class SoccerMatch {
     static final double FX=RULES.path("pitch").path("halfLength").asDouble(), FZ=RULES.path("pitch").path("halfWidth").asDouble();
     static final double MOUTH=RULES.path("pitch").path("goalHalfWidth").asDouble(), HEIGHT=RULES.path("pitch").path("goalHeight").asDouble(), R=RULES.path("ballRadius").asDouble();
     static final String[] ROLES={"fw","df","gk"};
+    /** 이보다 적게 조작한 참가자는 잠수 (공통 경험치 0) */
+    static final int MIN_INPUTS=20;
     final UUID id=UUID.randomUUID(); final String name; final int capacity; final long created; final Random random;
     final Map<UUID,Player> players=new LinkedHashMap<>(); final List<Actor> actors=new ArrayList<>();
+    /** 결과 저장을 넘겼는가 (한 판 한 번) */
+    boolean settled;
     UUID host; String phase="waiting",goalTeam=""; int blue,red,rosterVersion,eventId;
     long startsAt,endsAt,finishedAt,lastTick,pauseUntil; Actor owner,lastTouch;
     double bx,bz,by,bvx,bvz,bvy;
     static final class Player {
         final UUID id; final String name; final JsonNode look;
         String team,slot,socket; boolean ready,left,sprint; double mx,mz; String action="";
-        long detachedAt,inputAt,seq=-1; int goals,tackles;
+        long detachedAt,inputAt,seq=-1; int goals,tackles,inputs;
         Player(UUID id,String name,JsonNode look,long now){this.id=id;this.name=name;this.look=look;detachedAt=now;}
     }
     static final class Actor {
@@ -50,11 +54,24 @@ final class SoccerMatch {
     synchronized void detach(UUID id,String socket,long now){Player p=players.get(id);if(p!=null&&Objects.equals(p.socket,socket)){p.socket=null;p.detachedAt=now;p.ready=false;p.mx=p.mz=0;p.action="";}}
     synchronized void input(UUID id,double x,double z,boolean sprint,String action,long seq,long now){
         Player p=member(id);if(p.socket==null||!phase.equals("playing")||now<pauseUntil||seq<=p.seq)return;
-        if(!Double.isFinite(x)||!Double.isFinite(z))return;double len=Math.max(1,Math.hypot(x,z));p.mx=x/len;p.mz=z/len;p.sprint=sprint;p.seq=seq;p.inputAt=now;
+        if(!Double.isFinite(x)||!Double.isFinite(z))return;double len=Math.max(1,Math.hypot(x,z));p.mx=x/len;p.mz=z/len;p.sprint=sprint;p.seq=seq;p.inputAt=now;p.inputs++;
         if(p.action.isEmpty()&&Set.of("shoot","pass","tackle").contains(action))p.action=action;
     }
     synchronized void leave(UUID id,long now){Player p=players.get(id);if(p==null||p.left)return;p.left=true;p.socket=null;p.mx=p.mz=0;p.action="";for(Actor a:actors)if(a.human==p)a.human=null;
         if(id.equals(host))host=players.values().stream().filter(q->!q.left).map(q->q.id).findFirst().orElse(null);roster();if(host==null&&!phase.equals("waiting")){phase="finished";finishedAt=now;}
+    }
+    /** 끝난 판 결과 (한 번만, 정해진 시간까지 간 판만 — 모두 나가서 끝난 판은 빈 목록). */
+    synchronized List<SoccerResults.Row> takeResults(){
+        if(settled||!phase.equals("finished"))return List.of();
+        settled=true;
+        if(finishedAt<endsAt)return List.of();
+        int humans=players.size();Double seconds=Math.max(0,(endsAt-startsAt)/1000.0);
+        List<SoccerResults.Row> out=new ArrayList<>();
+        for(Player p:players.values()){
+            int mine=p.team.equals("B")?blue:red,other=p.team.equals("B")?red:blue;
+            out.add(new SoccerResults.Row(p.id,p.team,p.goals,p.tackles,p.left,p.inputs,mine,other,humans,seconds));
+        }
+        return out;
     }
     void kickoff(String team,long now){
         owner=lastTouch=null;bx=bz=by=bvx=bvz=bvy=0;goalTeam="";

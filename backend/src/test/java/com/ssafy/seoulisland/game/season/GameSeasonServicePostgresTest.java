@@ -81,6 +81,7 @@ class GameSeasonServicePostgresTest {
             fish.add(p);
             run(p, "fish", 1000 - i * 10, "ACCEPTED", mid);
             run(p, "fish", 5, "ACCEPTED", mid.plusSeconds(10)); // 주민마다 최고 기록 하나
+            run(p, "fish", 6, "ACCEPTED", mid.plusSeconds(20)); // 최소 참가 3판
         }
         UUID cheater = player();
         run(cheater, "fish", 99_999, "REJECTED", mid); // 거절된 판 · 옛 기록 · 시즌 밖 기록은 세지 않는다
@@ -130,6 +131,8 @@ class GameSeasonServicePostgresTest {
             UUID p = player();
             players.add(p);
             run(p, "bug", 300 - i, "ACCEPTED", mid);
+            run(p, "bug", 1, "ACCEPTED", mid.plusSeconds(5));
+            run(p, "bug", 1, "ACCEPTED", mid.plusSeconds(9));
         }
         Instant now = Instant.now();
         assertThat(seasons.rollover(now)).isEqualTo(1);
@@ -164,6 +167,122 @@ class GameSeasonServicePostgresTest {
         assertThat(ranking.me().score()).isEqualTo(77);
         assertThat(minigames.ranking("garden", 10, me).me().score()).isEqualTo(9999);
         assertThat(standings.mine(standings.current(), me).get("garden").rank()).isEqualTo(ranking.me().rank());
+    }
+
+    long coins(UUID player) {
+        return db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();
+    }
+
+    @Test
+    void 최소_참가를_못_채우면_상위여도_보상이_없고_참가_보상은_한_번() {
+        Instant mid = start.plus(4, ChronoUnit.DAYS);
+        UUID lucky = player(); // 한 판 최고 점수지만 1판뿐
+        run(lucky, "catchball", 9999, "ACCEPTED", mid);
+        List<UUID> regulars = new ArrayList<>();
+        for (int i = 0; i < GameSeasonService.MIN_PARTICIPANTS; i++) {
+            UUID p = player();
+            regulars.add(p);
+            for (int k = 0; k < GameSeasonService.MIN_PLAYS; k++) run(p, "catchball", 100 - i, "ACCEPTED", mid.plusSeconds(k));
+        }
+        assertThat(seasons.rollover(Instant.now())).isEqualTo(1);
+        // 참가 조건 채운 사람 중 1위가 챔피언, 1판짜리는 순위표에는 있어도 보상 없음
+        assertThat(codes(lucky)).isEmpty();
+        assertThat(coins(lucky)).isZero();
+        assertThat(codes(regulars.getFirst())).containsExactly("season:catchball:" + season + ":champion");
+        for (UUID p : regulars) assertThat(coins(p)).isEqualTo(GameSeasonService.PARTICIPATION_COINS);
+        assertThat(db.sql("SELECT plays FROM game_season_results WHERE season=? AND player_id=?").params(season, lucky).query(Integer.class).single())
+                .isEqualTo(1);
+
+        // 이미 준 줄이 (상태만) PENDING 으로 되돌아가도 냥은 두 번 나가지 않는다 (13번 10장 #3: 멱등 행 game-season:{줄 id})
+        UUID second = regulars.get(1);
+        db.sql("UPDATE game_season_rewards SET status='PENDING' WHERE season=? AND player_id=? AND kind='PARTICIPATION'").params(season, second).update();
+        assertThat(seasons.payPending()).isEqualTo(1);
+        assertThat(coins(second)).isEqualTo(GameSeasonService.PARTICIPATION_COINS);
+        assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='SEASON_REWARD'").param(second).query(Integer.class).single())
+                .as("시즌 참가 냥은 SEASON_REWARD 한 줄").isEqualTo(1);
+        assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='GAME_REWARD'").param(second).query(Integer.class).single())
+                .as("게임 보상 하루 한도를 잡아먹지 않음").isZero();
+        assertThat(db.sql("SELECT count(*) FROM income_events WHERE player_id=? AND content_key='MINIGAME' AND fatigue_bps=10000").param(second).query(Integer.class).single())
+                .as("수입 원장 한 건 (반복 감소 없음)").isEqualTo(1);
+        assertThat(db.sql("SELECT count(*) FROM player_activity_days WHERE player_id=?").param(second).query(Integer.class).single())
+                .as("예약 작업 지급은 활동일이 아니다").isZero();
+        assertThat(coins(regulars.getFirst())).isEqualTo(GameSeasonService.PARTICIPATION_COINS);
+        assertThat(seasons.payPending()).isZero();
+        assertThat(db.sql("SELECT rewards_done_at IS NOT NULL FROM game_seasons WHERE id=?").param(season).query(Boolean.class).single()).isTrue();
+        // 영구 숙련은 시즌 정산이 건드리지 않는다
+        assertThat(db.sql("SELECT count(*) FROM player_game_xp WHERE player_id=?").param(regulars.getFirst()).query(Integer.class).single()).isZero();
+    }
+
+    void grant(UUID player, String game, int xp, String source, Instant at) {
+        db.sql("""
+                INSERT INTO game_xp_grants(id, source_type, source_id, player_id, game_id, xp, outcome, created_at)
+                VALUES (?, 'TEST', ?, ?, ?, ?, 'COMPLETE', ?)
+                """).params(UUID.randomUUID(), source, player, game, xp, utc(at)).update();
+    }
+
+    @Test
+    void 누적형_게임은_시즌_인정_경험치_합_동점은_먼저_달성한_순() {
+        UUID a = player(), b = player(), c = player();
+        Instant t = start.plus(1, ChronoUnit.DAYS);
+        grant(a, "battleroyale", 20, "m1", t);
+        grant(a, "battleroyale", 10, "m2", t.plusSeconds(60));
+        grant(b, "battleroyale", 30, "m3", t.plusSeconds(30)); // 같은 30점, 먼저 달성
+        grant(c, "battleroyale", 0, "m4", t); // 이탈 · 잠수 0 은 시즌에 안 들어감
+        grant(c, "battleroyale", 99, "old", start.minus(1, ChronoUnit.DAYS)); // 지난 시즌
+        var top = standings.top(standings.current(), "battleroyale", 10);
+        assertThat(top).extracting(GameSeasonStandings.Standing::playerId).containsExactly(b, a);
+        assertThat(top).extracting(GameSeasonStandings.Standing::score).containsExactly(30, 30);
+        assertThat(top.get(1).plays()).isEqualTo(2);
+        assertThat(top.getFirst().total()).isEqualTo(2);
+        // 기록형은 그대로 최고 점수, 판 수는 인정 판 전부
+        run(a, "garden", 50, "ACCEPTED", t);
+        run(a, "garden", 80, "ACCEPTED", t.plusSeconds(10));
+        var garden = standings.mine(standings.current(), a).get("garden");
+        assertThat(garden.score()).isEqualTo(80);
+        assertThat(garden.plays()).isEqualTo(2);
+    }
+
+    void match(UUID player, UUID matchId, String result, int seasonScore, Instant at) {
+        db.sql("""
+                INSERT INTO soccer_match_results(match_id, player_id, team, result, goals, tackles, team_score, other_score, humans, season_score, created_at)
+                VALUES (?, ?, 'B', ?, 0, 0, 1, 0, 6, ?, ?)
+                """).params(matchId, player, result, seasonScore, utc(at)).update();
+    }
+
+    @Test
+    void 축구_방_경기는_미니게임과_다른_시즌_id_로_정상_참가_점수만_누적되고_칭호를_받는다() {
+        Instant t = start.plus(2, ChronoUnit.DAYS);
+        List<UUID> team = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            UUID p = player();
+            team.add(p);
+            for (int k = 0; k < GameSeasonService.MIN_PLAYS; k++) match(p, UUID.randomUUID(), "WIN", 100 - i, t.plusSeconds(k));
+        }
+        UUID leaver = player(); // 이탈 · 잠수는 season_score 0 → 시즌에 안 들어감 (판 수에도)
+        match(leaver, UUID.randomUUID(), "LEFT", 0, t);
+        match(leaver, UUID.randomUUID(), "INACTIVE", 0, t);
+        match(leaver, UUID.randomUUID(), "LOSS", 5, start.minusSeconds(1)); // 지난 시즌
+        run(team.getFirst(), "soccer", 777, "ACCEPTED", t); // 축구 미니게임 기록형은 따로
+
+        var me = standings.mine(standings.current(), team.getFirst());
+        assertThat(me.get(GameSeasonStandings.SOCCER_MATCH).score()).isEqualTo(300);
+        assertThat(me.get(GameSeasonStandings.SOCCER_MATCH).plays()).isEqualTo(3);
+        assertThat(me.get("soccer").score()).isEqualTo(777);
+        assertThat(standings.top(standings.current(), GameSeasonStandings.SOCCER_MATCH, 20)).hasSize(10);
+        assertThat(standings.mine(standings.current(), leaver)).isEmpty();
+
+        assertThat(seasons.rollover(Instant.now())).isEqualTo(1);
+        assertThat(results(GameSeasonStandings.SOCCER_MATCH)).isEqualTo(10);
+        // 10명 → 상위 10% = 1명 (챔피언), 참가 보상은 모두
+        assertThat(titles.mine(team.getFirst()).items()).filteredOn(x -> x.code().startsWith("season:soccer_match:")).singleElement()
+                .satisfies(x -> {
+                    assertThat(x.code()).isEqualTo("season:soccer_match:" + season + ":champion");
+                    assertThat(x.label()).isEqualTo("S" + season + " 시즌 3:3 축구 챔피언");
+                });
+        assertThat(codes(team.get(1))).isEmpty();
+        for (UUID p : team) assertThat(coins(p)).isGreaterThanOrEqualTo(GameSeasonService.PARTICIPATION_COINS);
+        assertThat(codes(leaver)).isEmpty();
+        assertThat(coins(leaver)).isZero();
     }
 
     static OffsetDateTime utc(Instant t) {

@@ -1,0 +1,8 @@
+﻿case,mix,rooms,players,score,predicted,passed,reason,connections,stateHz,maxGapMs,receivedKBpsPerConnection,cpuMaxPct,systemCpuAvgPct,readiness
+"small10-large5","1v1=10,1v7=5","15","60","2565","False","True","","60","9.73","159","42.3","18.4","18.8","True"
+"large5","1v7=5","5","40","2029.6","True","True","","40","9.54","196","49.06","30.5","86.7","True"
+"large6-final","1v7=6","6","48","2435.52","False","False","stateHz=9.46","48","9.46","185","49.04","31","89.8","True"
+"small10-large4-final","1v1=10,1v7=4","14","52","2159.08","True","False","stateHz=9.46; stateGap=200ms","52","9.46","200","40.22","32.3","88.3","True"
+"small10-large5-final","1v1=10,1v7=5","15","60","2565","False","False","invalid=room 15 connection closed unexpectedly; stateHz=9.47; stateGap=309ms; transport errors","60","9.47","309","41.58","40","47.3","True"
+"all-sizes-once-final","1v1=1,1v2=1,1v3=1,1v4=1,1v5=1,1v6=1,1v7=1","7","35","1474.55","True","True","","35","9.57","181","40.83","25.1","85.8","True"
+"all-sizes-twice-final","1v1=2,1v2=2,1v3=2,1v4=2,1v5=2,1v6=2,1v7=2","14","70","2949.1","False","False","stateGap=219ms; systemCpu=98.3% safety stop","70","9.61","219","40.78","26.6","98.3","True"

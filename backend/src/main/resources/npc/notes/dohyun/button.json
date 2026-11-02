@@ -1,0 +1,11 @@
+[
+  {"id": "dohyun.go_back.1", "topic": "go_back", "replies": [
+    {"text": "오케이, 가게로 돌아갈게. 오늘 재밌었다!", "emotion": "happy"},
+    {"text": "알았어, 그럼 난 하던 거 마저 할게. 또 불러!", "emotion": "neutral"}
+  ]},
+  {"id": "dohyun.resting.1", "topic": "resting", "replies": [
+    {"text": "가고 싶은데 오늘은 좀 지쳤어. 다음에 꼭 같이 가자!", "emotion": "sad"},
+    {"text": "지금은 가게를 못 비워서. 다음엔 내가 먼저 부를게.", "emotion": "neutral"},
+    {"text": "오늘은 피트인 좀 할게. 다음에 풀악셀로 가자.", "emotion": "neutral"}
+  ]}
+]
