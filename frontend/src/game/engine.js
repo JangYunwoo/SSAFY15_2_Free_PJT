@@ -37,7 +37,7 @@ import { RESIDENCE_BY_CODE, residenceType, residenceUnits, elevatorFloors } from
 import { Interior, SHOP_INFO, freeArea } from './interior.js';
 import { NoryangjinInterior } from './noryangjinInterior.js';
 import { CasinoInterior } from './casinoInterior.js';
-import { MakeStage } from './stage.js';
+import { MakeStage, STAGE_FLOOR_Y } from './stage.js';
 import { signTexture, FONT } from './textures.js';
 import { toonMat } from './toon.js';
 import { ITEMS, itemsOf } from '../data/catalog.js';
@@ -1262,7 +1262,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } // 섬을 떠나면 같이 타기 끝 (서버도 장소로 끝냄)
     if (m === 'make' || m === 'title') { quest.stop(); story.stop(); tutorial.stop(); net.close(); voice.disable(); ui.set({ chatOpen: false, mapBig: false }); }
     else if (S.name) net.open();
-    if (m === 'make') { player?.position.set(0, 0, 0); rebuildPlayer(); makeView.spin = 0; }
+    if (m === 'make') { rebuildPlayer(); player.position.set(0, STAGE_FLOOR_Y, 0); makeView.spin = 0; } // 광장 판 위에 세움 (땅 높이면 발목이 판에 묻힘)
     if (m === 'title' && player) player.visible = false;
     if (m === 'world') {
       if (prev === 'make') player.position.copy(world.spawn); // 새 주민은 광화문광장에서 시작
