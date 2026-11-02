@@ -273,6 +273,29 @@ test('passby: only when I walk into 4m, at most 2 per NPC per island day · I re
   assert.deepEqual(said, [], 'quiet while talking / held');
 });
 
+test('greet: server-picked line replaces local passby for residents it covers · empty reply stays quiet · others keep local passby', async () => {
+  const said = [], asked = [];
+  let reply = { speech: '지수! 시험 어땠어?' };
+  const m = new NpcMutter({ load: async () => ({}), say: (code, text) => said.push([code, text]), rnd: () => 0,
+    greet: (code) => (code === 'seohyun' ? (asked.push(code), Promise.resolve(reply)) : null) });
+  m.npcs = { seohyun: { ei: 0.6, passby: [{ text: '안녕' }], mutter: {} }, rangi: { ei: 0.5, passby: [{ text: '안녕' }], mutter: {} } };
+  const pose = { entry: PLAN[2], day: 7, minute: 600, moving: true };
+  const pass = (code) => { m.update(0.1, { x: 20, z: 0 }, [{ code, x: 0, z: 0, pose }]); m.update(0.1, { x: 1, z: 0 }, [{ code, x: 0, z: 0, pose }]); };
+  pass('seohyun');
+  await flush();
+  assert.deepEqual(said, [['seohyun', '지수! 시험 어땠어?']]);
+  reply = { speech: '' };
+  pass('seohyun');
+  await flush();
+  assert.equal(said.length, 1, 'rate-limited on the server → no local fallback line');
+  assert.equal(asked.length, 2);
+  pass('rangi');
+  assert.deepEqual(said.at(-1), ['rangi', '안녕'], 'greet() null → local passby');
+  m.update(0.1, { x: 20, z: 0 }, [{ code: 'seohyun', x: 0, z: 0, pose }]);
+  m.update(0.1, { x: 1, z: 0 }, [{ code: 'seohyun', x: 0, z: 0, pose, busy: true }]);
+  assert.equal(asked.length, 2, 'never asks while talking / held');
+});
+
 test('passby by bond: friend+ calls my name ({name}), new gets the stranger line, guests never get name lines', async () => {
   const said = [];
   let name = '도윤';

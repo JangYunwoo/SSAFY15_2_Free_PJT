@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { moderationLabel } from './moderationLabel.js';
+import { placeName } from './adminWords.js';
+import { askText, askConfirm } from './adminDialog.js';
 
 // ============================================================
 //  🚨 신고함 (docs/designs/server-scale-and-admin.md F-2, admin-console.md §4)
 //  [주민 신고] 대상별 묶음 · 증거(서버가 복사한 최근 채팅) · 버튼 하나로 기존 제재 API (사유 · reportId 채움)
 //              처리하면 신고자에게 "처리됐어요" 폰 메일 (무슨 제재인지는 말하지 않음)
-//  [NPC 대사 신고] 기존 /admin/npc/reports 읽기 전용 목록
+//  NPC 대사 신고는 처리 버튼이 있는 주민 (NPC) 탭 하나에서만 (Npc.jsx)
 // ============================================================
 
 export const REASON_LABEL = { ABUSE: '🤬 욕설', SPAM: '🔁 도배', SCAM: '💸 사기', INAPPROPRIATE: '🖼️ 부적절한 그림/이름', OTHER: '❔ 기타',
@@ -25,15 +27,11 @@ const QUICK = [
   ['정지 1일', 'GAME_BAN', 1440], ['정지 7일', 'GAME_BAN', 10080], ['정지 영구', 'GAME_BAN', null],
 ];
 
-export default function Reports({ onOpenPlayer }) {
-  const [tab, setTab] = useState('players');
+export default function Reports({ onOpenPlayer, onOpenTab }) {
   return (
     <section>
-      <div className="row">
-        <button type="button" className={tab === 'players' ? '' : 'ghost'} onClick={() => setTab('players')}>주민 신고</button>
-        <button type="button" className={tab === 'npc' ? '' : 'ghost'} onClick={() => setTab('npc')}>NPC 대사 신고</button>
-      </div>
-      {tab === 'players' ? <PlayerReports onOpenPlayer={onOpenPlayer} /> : <NpcReports />}
+      <p className="muted">주민(유저) 신고를 처리해요. NPC 대사 신고는 <button type="button" className="link" onClick={() => onOpenTab?.('npc')}>주민 (NPC) 탭</button>에서 처리해요.</p>
+      <PlayerReports onOpenPlayer={onOpenPlayer} />
     </section>
   );
 }
@@ -105,7 +103,7 @@ function ChatLines({ lines }) {
             <td><small>{when(l.at)}</small></td>
             <td><b>{l.name}</b>{WHO_LABEL[l.who] ? <small className="muted"> ({WHO_LABEL[l.who]})</small> : null}</td>
             <td>{l.text}</td>
-            <td><small className="muted">{l.place}</small></td>
+            <td><small className="muted">{placeName(l.place)}</small></td>
           </tr>
         ))}
       </tbody>
@@ -125,12 +123,12 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
   }, [id]);
   useEffect(() => { setMsg(''); load(); }, [load]);
 
-  const act = (label, action, minutes) => {
-    const reason = window.prompt(`${label} — 사유 (기록용, 꼭 써 주세요)`, `신고 ${short(id)} 확인: ${REASON_LABEL[r.reason] || r.reason}`);
+  const act = async (label, action, minutes) => {
+    const reason = await askText(`${label} — 사유 (기록용, 꼭 써 주세요)`, `신고 ${short(id)} 확인: ${REASON_LABEL[r.reason] || r.reason}`);
     if (reason === null) return;
     if (!reason.trim()) { setMsg('사유를 써야 해요.'); return; }
     const many = group && r.targetOpen > 1 ? ` 이 사람의 열린 신고 ${r.targetOpen}건을 같이 닫아요.` : '';
-    if (!window.confirm(`${r.targetName} 님: ${label} 할까요?${action === 'GAME_BAN' ? ' 바로 접속이 끊겨요.' : ''}${many}`)) return;
+    if (!(await askConfirm(`${r.targetName} 님: ${label} 할까요?${action === 'GAME_BAN' ? ' 바로 접속이 끊겨요.' : ''}${many}`, { danger: action !== 'WARNING', twice: action === 'GAME_BAN', confirmText: label }))) return;
     setMsg('');
     call('POST', `/admin/player-reports/${id}/resolve`, {
       action, durationMinutes: minutes, reason: reason.trim(), publicReason: publicReason.trim() || null, group,
@@ -153,7 +151,7 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
         {ev.moderation && <><dt>자동 판정</dt><dd>{moderationLabel(ev.moderation)}</dd></>}
         <dt>신고 시각</dt><dd>{when(r.createdAt)}{r.updatedAt !== r.createdAt ? ` (마지막 ${when(r.updatedAt)})` : ''}</dd>
         {ev.channel && <><dt>채널</dt><dd>{CHANNEL_LABEL[ev.channel] || ev.channel}{ev.matchId ? <> · 경기 <code>{short(ev.matchId)}</code></> : null}</dd></>}
-        <dt>대상 (그때)</dt><dd>{t.nickname} · <code>{t.publicId}</code> · {t.place || '-'} {t.online ? '🟢' : ''}</dd>
+        <dt>대상 (그때)</dt><dd>{t.nickname} · <code>{t.publicId}</code> · {placeName(t.place)} {t.online ? '🟢' : ''}</dd>
         <dt>상태</dt><dd>{STATUS_LABEL[r.status]}{r.handledBy ? ` · ${r.handledBy} · ${when(r.handledAt)} · ${r.handleNote}` : ''}{r.sanctionId ? <> · 제재 <code>{short(r.sanctionId)}</code></> : null}</dd>
       </dl>
       <h3>대상의 최근 채팅 <small className="muted">(신고 순간 서버가 복사{ev.note === 'NO_CHAT_IN_BUFFER' ? ' · 버퍼에 채팅 없음' : ''})</small></h3>
@@ -183,27 +181,5 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
       )}
       {msg && <p className="muted">{msg}</p>}
     </div>
-  );
-}
-
-function NpcReports() {
-  const [reports, setReports] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => { call('GET', '/admin/npc/reports?limit=100').then((r) => setReports(r.reports)).catch((e) => setError(why(e))); }, []);
-  if (error) return <p className="error">{error}</p>;
-  if (!reports) return <p className="muted">불러오는 중…</p>;
-  if (reports.length === 0) return <p className="muted">NPC 대사 신고가 없어요.</p>;
-  return (
-    <table>
-      <thead><tr><th>시각</th><th>주민</th><th>모드</th><th>대사</th><th>노트</th><th>신고한 사람 · 까닭</th></tr></thead>
-      <tbody>
-        {reports.map((r) => (
-          <tr key={r.id}>
-            <td>{when(r.at)}</td><td>{r.name}</td><td>{r.mode === 'rest' ? '쉬는 모드' : '대화 모드'}</td><td>{r.speech}</td>
-            <td>{r.noteId ? <code>{r.noteId}</code> : '-'}</td><td>{r.nickname}{r.reason ? <><br /><small>{r.reason}</small></> : null}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   );
 }

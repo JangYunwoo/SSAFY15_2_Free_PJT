@@ -43,8 +43,9 @@ export class NpcMutter {
   // load() → Promise<{ version, npcs }> · say(code, text) 이 화면에서만 말풍선 · rnd 난수
   // bonds() → Promise<{ bonds: { code: stage } }> | null (회원만) · name() → 내 이름 (손님이면 '')
   // speak(code, text): 주민끼리 대화 줄을 소리로도 (4번 작업 6단계 — 화면이 6인방 목소리로 읽음, 없으면 말풍선만)
-  constructor({ load, say, speak = null, rnd = Math.random, bonds = null, name = () => '' }) {
-    Object.assign(this, { load, say, speak, rnd, loadBonds: bonds, name });
+  // greet(code) → Promise<{ speech }> | null: 서버가 고르는 먼저 말 걸기 (6인방 · 회원, 설계 npc-play-friends 1). null 이면 이 화면의 지나가며 인사
+  constructor({ load, say, speak = null, rnd = Math.random, bonds = null, name = () => '', greet = null }) {
+    Object.assign(this, { load, say, speak, rnd, loadBonds: bonds, name, greet });
     this.bonds = {};            // code → new · known · friend · close
     this.version = null; this.npcs = null; this.loading = false;
     this.clock = 0;
@@ -103,6 +104,13 @@ export class NpcMutter {
       }
       // 지나가며 인사 (5-6): 4m 안에 막 들어왔을 때
       if (near && !was && !(e?.doing === 'sleep')) {
+        // 6인방 · 회원: 서버가 호감 단계 · 기억에 맞춰 고른 말 (시간 제한은 서버, 빈 대사면 조용히)
+        const asked = this.greet?.(n.code);
+        if (asked) {
+          this.nextMutter.set(n.code, this.clock + 20);
+          asked.then((r) => { if (r?.speech) this.say(n.code, r.speech); }, () => {});
+          continue;
+        }
         const key = `${n.pose?.day ?? 0}:${n.code}`, count = this.greeted.get(key) || 0;
         if (count < PASSBY_PER_DAY && this.rnd() < passbyChance(data.ei ?? 0)) {
           this.greeted.set(key, count + 1);

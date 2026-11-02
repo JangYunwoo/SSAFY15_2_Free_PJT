@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { npcLook } from './character.js';
 import { Villager } from './npcs.js';
 import { makeFruitModel, FRUIT_KINDS } from './fruitModels.js';
-import { ui, toast } from './ui.js';
+import { ui, toast, questCompleted } from './ui.js';
 import { sfx } from './sfx.js';
 import { walletApi } from '../api/walletApi.js';
 import { authApi } from '../api/authApi.js';
@@ -220,7 +220,8 @@ export class FruitQuest {
     if (!this.run) return;
     const runId = this.run.questRunId;
     return this.action(`claim:${runId}`, (key) => questApi.claim(runId, key), (r) => {
-      this.run = null; this.onCoins?.(r.coinBalance); sfx.gold(); toast(`퀘스트 완료! +${r.grantedCoins}냥`);
+      this.run = null; this.onCoins?.(r.coinBalance); sfx.gold();
+      questCompleted({ code: FRUIT_QUEST, title: this.quest?.title || '과일 심부름', coins: r.grantedCoins, icon: '🍎' });
     });
   }
   removeFruit(f) {

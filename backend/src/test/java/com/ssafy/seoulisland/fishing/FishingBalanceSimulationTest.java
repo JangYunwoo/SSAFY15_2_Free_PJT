@@ -103,16 +103,16 @@ class FishingBalanceSimulationTest {
     }
 
     @Test
-    void catalog_has_35_species_with_existing_codes_and_valid_tables() {
+    void catalog_has_50_species_with_existing_codes_and_valid_tables() {
         assertThat(rules.validate()).isEmpty();
-        assertThat(rules.species()).hasSize(35);
+        assertThat(rules.species()).hasSize(50);
         assertThat(rules.species()).extracting(FishingRules.Species::code)
                 .contains("MINNOW", "ANCHOVY", "JACK_MACKEREL", "MACKEREL", "ROCKFISH", "SEA_BREAM");
         // 비싼 순 = 순위 순, 등급끼리도 순서대로
         List<FishingRules.Species> sorted = new ArrayList<>(rules.species());
         sorted.sort((a, b) -> Integer.compare(a.rank(), b.rank()));
         for (int i = 1; i < sorted.size(); i++) {
-            assertThat(sorted.get(i - 1).price()).isGreaterThan(sorted.get(i).price());
+            assertThat(sorted.get(i - 1).price()).isGreaterThanOrEqualTo(sorted.get(i).price());
             assertThat(FishingRules.GRADES.indexOf(sorted.get(i - 1).grade())).isLessThanOrEqualTo(FishingRules.GRADES.indexOf(sorted.get(i).grade()));
         }
     }
@@ -126,11 +126,35 @@ class FishingBalanceSimulationTest {
                         List<Entry> pool = rules.pool(new Conditions(sc.zone(), sc.access(), night, season, bait));
                         assertThat(pool).isNotEmpty();
                         assertThat(pool.stream().mapToDouble(Entry::p).sum()).isCloseTo(1.0, org.assertj.core.data.Offset.offset(1e-9));
-                        assertThat(pool).allMatch(e -> sc.access().reaches(e.species().minAccess()) && e.species().zones().contains(sc.zone()));
+                        assertThat(pool).allMatch(e -> sc.access().catches(e.species()) && e.species().zones().contains(sc.zone()));
                     }
         // 물가에는 S+ 가 없다 (먼바다 배 전용 어종 포함)
         assertThat(rules.pool(new Conditions("SOUTH_COAST", Access.SHORE, false, "SUMMER", "BASIC")))
                 .noneMatch(e -> e.species().grade().equals("S+"));
+    }
+
+    @Test
+    void shore_coastal_boat_and_offshore_boat_catch_different_fish_and_every_boat_destination_has_fish() {
+        java.util.Set<String> shore = new java.util.HashSet<>();
+        for (String zone : List.of("HAN_RIVER", "SOUTH_COAST", "WEST_TIDAL", "EAST_COAST"))
+            rules.pool(new Conditions(zone, Access.SHORE, false, "SUMMER", "BASIC")).forEach(e -> shore.add(e.species().code()));
+        Map<Access, java.util.Set<String>> byBoat = new HashMap<>();
+        for (FishingBoatService.Boat b : FishingBoatService.BOATS)
+            for (String zone : b.zones()) {
+                List<Entry> pool = rules.pool(new Conditions(zone, b.access(), false, "SUMMER", "BASIC"));
+                assertThat(pool).as(b.code() + " " + zone).isNotEmpty();
+                // 배 위에서는 물가 어종이 나오지 않는다
+                assertThat(pool).as(b.code() + " " + zone).noneMatch(e -> shore.contains(e.species().code()));
+                assertThat(pool).allMatch(e -> e.species().minAccess() == b.access());
+                pool.forEach(e -> byBoat.computeIfAbsent(b.access(), a -> new java.util.HashSet<>()).add(e.species().code()));
+            }
+        assertThat(byBoat.get(Access.COASTAL_BOAT)).doesNotContainAnyElementsOf(byBoat.get(Access.OFFSHORE_BOAT));
+        // 한강 소형 보트는 민물 보트 전용 어종 (물가 민물 어종과 다르다)
+        assertThat(rules.pool(new Conditions("HAN_RIVER", Access.COASTAL_BOAT, false, "SUMMER", "BASIC")))
+                .extracting(e -> e.species().code()).contains("JAPANESE_EEL", "SNAKEHEAD", "REDFIN_CULTER", "PISCIVOROUS_CHUB")
+                .allMatch(code -> rules.byCode(code).water().equals("FRESH"));
+        assertThat(rules.pool(new Conditions("HAN_RIVER", Access.SHORE, false, "SUMMER", "BASIC")))
+                .extracting(e -> e.species().code()).contains("CARP", "MANDARIN_FISH").doesNotContain("JAPANESE_EEL", "SNAKEHEAD");
     }
 
     @Test

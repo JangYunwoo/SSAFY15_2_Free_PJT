@@ -20,7 +20,7 @@ export function expireSession() { invalidateSession(); expired?.(); }
 export const newKey = () => randomId(); // IP 로 접속한 http 에서도 됨 (secureCrypto)
 const AUTH_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/csrf', '/me'];
 const needsCsrf = (method, path) => !['GET', 'HEAD'].includes(method)
-  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|fishing(?:\/|$)|survival(?:\/|$)|soccer(?:\/|$)|duckboat(?:\/|$)|racing\/|games\/|reports(?:\?|$)|me\/nickname(?:\?|$)|me\/onboarding(?:\/|$)|me\/main-story(?:\/|$)|me\/place-discoveries(?:\/|$)|me\/learning(?:\/|$)|me\/design-applications(?:\/|$)|admin\/|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/(?:build|home-placement)(?:\/|$)|me\/spaces\/[^/]+\/(?:wallpaper|floor)(?:\/|$)|home-sites\/purchase(?:\/|$)|home-sites\/[^/]+\/guestbook(?:\/|$))/.test(path);
+  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|fishing(?:\/|$)|survival(?:\/|$)|soccer(?:\/|$)|duckboat(?:\/|$)|racing\/|games\/|reports(?:\?|$)|me\/nickname(?:\?|$)|me\/onboarding(?:\/|$)|me\/main-story(?:\/|$)|me\/place-discoveries(?:\/|$)|me\/learning(?:\/|$)|me\/design-applications(?:\/|$)|admin\/|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/(?:build|home-placement)(?:\/|$)|me\/spaces\/[^/]+\/(?:wallpaper|floor|door|stairs)(?:\/|$)|home-sites\/purchase(?:\/|$)|home-sites\/[^/]+\/guestbook(?:\/|$))/.test(path);
 
 // 서버 오류 코드 → 화면 안내 (서버 메시지보다 우선). SERVER_ROOMS_FULL: 서버(arena · racing) 합계 방 한도 (1번 추가할 일 1)
 export const FRIENDLY = Object.freeze({ SERVER_ROOMS_FULL: '지금 방이 꽉 찼어요. 잠시 뒤 다시 시도해 주세요' });

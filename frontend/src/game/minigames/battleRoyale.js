@@ -61,6 +61,7 @@ import '../../styles/battle-menu-settings.css';
 import '../../styles/battle-round-screens.css';
 import '../../styles/battle-guidance.css';
 import '../../styles/battle-chat.css';
+import { BattleCompanion } from './battleCompanion.js';
 
 const node = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (label, action) => { const e = node('button', label, 'btn'); e.type = 'button'; e.onclick = action; return e; };
@@ -108,7 +109,13 @@ export class BattleRoyaleGame extends SurvivalGame {
     // The inherited firstPerson flag activates shooter input; cameraMode selects the actual view.
     this.cameraMode = 'third';
   }
-  start() { void this.openMain(); }
+  start() {
+    // 섬 주민과 같이 (npc-play-friends 3): 메뉴 없이 그 주민이 든 연습 경기로 바로
+    const c=this.ctx.companion?.();
+    this.companion=c?new BattleCompanion({name:c.name,onEvent:c.onEvent}):null;
+    // 에셋 · 입장 화면 준비(openMain)가 끝난 뒤 바로 연습 경기로 (준비 전 enterQueue 는 조용히 무시됨)
+    void this.openMain().then(()=>{if(this.companion&&this.presentation.ready&&this.state==='multiplayer')void this.enterQueue(true);});
+  }
   openMain() { return this.openWorkshop({main:true}); }
   onAvatar(){ super.onAvatar();this.viewmodel?.setLook(this.observerAvatarLook||this.ctx.save.look); }
   syncObserverAvatar(room=this.snapshot,me=this.me){
@@ -322,7 +329,7 @@ export class BattleRoyaleGame extends SurvivalGame {
       await previous?.leave().catch(() => {}); if (epoch !== this.epoch) return;
       const current = await this.client.mine(); if (epoch !== this.epoch) return;
       if (current && current.phase !== 'finished' && !!current.practice === practice) this.client.connect(current);
-      else if(practice) await this.client.practice({look:this.ctx.save.look,difficulty:this.practiceDifficulty});
+      else if(practice) await this.client.practice({look:this.ctx.save.look,difficulty:this.practiceDifficulty,...(this.companion?{companion:this.companion.name}:{})});
       else await this.client.create({ look: this.ctx.save.look });
     } catch (e) { if (epoch === this.epoch) { this.error = e.message; this.paintLobby(true); } }
     finally { if (epoch === this.epoch) this.busy = false; }
@@ -360,7 +367,7 @@ export class BattleRoyaleGame extends SurvivalGame {
       this.playerFeedback.reset();this.pickupSelectionId=null;this.stuckFor=0;
       this.firstPerson = true; this.localMenu = false; this.state = 'play'; this.pending = []; this.predicted = { x: this.me.x, z: this.me.z }; this.yaw = this.me.yaw || 0; this.pitch = 0; this.drawHud(); this.setScoped(false);
     }
-    this.state = room.phase === 'finished' ? 'done' : 'play';
+    this.state = room.phase === 'finished' ? 'done' : 'play';this.companion?.consume(room,this.me);
     this.presentation.consume(room,this.me);
     this.playerFeedback.consume(room,this.me,performance.now());
     this.combatFeed?.consume(room,performance.now());

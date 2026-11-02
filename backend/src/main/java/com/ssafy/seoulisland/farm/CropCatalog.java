@@ -38,7 +38,7 @@ public class CropCatalog {
         public int[] stages() { return stageSeconds.stream().mapToInt(Integer::intValue).toArray(); }
     }
 
-    /** 비료: 자라는 중인 칸에 주면 지금 단계가 바로 끝난다 (FarmGrowth.fertilize). 팔 수 없다. */
+    /** 비료: 심은 칸에 주면 남은 시간과 상관없이 바로 다 자란다 (FarmGrowth.fertilize). 팔 수 없다. */
     public record Fertilizer(String item, String name, long price) {}
 
     /**

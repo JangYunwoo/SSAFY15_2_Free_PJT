@@ -2,7 +2,7 @@
 //  한강공원 모양 (hanParks.js · seoulMap.paintHanParks 의 틀 hanParkFrames 대로)
 //  - 틀: 가운데 (cx, cz) · 강둑을 따라 u · 강 쪽 n · 깊이 D (dHan: 물가 1칸 → 강변도로 앞 D칸)
 //  - 공통: 자전거길 벤치(앉을 만한 크기)·가로등 · 지도·검색 핀 (이름 팻말은 세우지 않음)
-//  - style: terrace 물가 곡선 계단(여의도) · amphi 반원 계단 광장(반포) · pool 야외 수영장(잠실)
+//  - style: terrace 물가 나무 데크 광장(여의도) · amphi 반원 계단 광장(반포) · pool 야외 수영장(잠실)
 //           willow 버드나무·돌 강둑(양화) · meadow 억새 들판·나무 데크(강서) · poplar 탁 트인 잔디밭·미루나무 줄(광나루)
 //           nanji 잔디·캠핑장·습지 연못(난지) · ttukseom 생울타리 은행나무·벤치·가로등·꽃밭·말뚝 펜스 정원(뚝섬 · 좌우 대칭)
 //  - 계단·데크는 발목 높이(0.25 아래)라 걷는 높이는 땅 그대로 · 파라솔 기둥 등은 장식 충돌체(나무·소품이 비킴)
@@ -16,6 +16,9 @@ import { HAN_PARKS } from './hanParks.js';
 import { flower } from './changpowonScene.js';
 import { visibleTerrain } from './terrainSurface.js';
 import { cityCorner } from './hanParkCityCorner.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toonMat } from './toon.js';
+import { plankTexture } from './textures.js';
 
 const STONE = '#e3ddd1', STONE_DK = '#cfc7b8', CONC = '#d8d6d0', WOOD = '#b98a5a', WOOD_DK = '#8a5f38', POLE = '#4c5560';
 const BED = [['#f39a4c', '#d4572a'], ['#f6ad62', '#e06a30'], ['#a8232c', '#6e1018'], ['#b8312f', '#7a1a1c']]; // 뚝섬 꽃밭 아네모네 [꽃잎, 안쪽 고리] (주황 · 짙은 빨강)
@@ -26,6 +29,21 @@ export function buildHanParks(world) {
   if (!frames.length) return;
   const M = new Merger();
   for (const f of frames) buildPark(world, m, f, M);
+  if (!M.empty) world.scene.add(M.build(vcMat()));
+}
+
+// 나무 데크 물가 난간 (terrace 가 모은 물에 닿은 칸 가장자리) · 선착장(watertaxi.buildPiers)을 놓은 뒤 불러 선착장이 붙는 가장자리는 비움
+export function buildDeckRails(world) {
+  const edges = world.deckRailEdges; if (!edges?.length) return;
+  const m = world.map, M = new Merger();
+  const open = new Set((world.piers || []).map((p) => `${m.i(...m.t(p.land[0], p.land[1]))}:${p.dir[0]},${p.dir[1]}`));
+  for (const { k, x, z, dx, dz } of edges) {
+    if (open.has(`${k}:${dx},${dz}`)) continue;
+    const ex = x + dx * 0.46, ez = z + dz * 0.46;
+    M.box(dz ? 1.0 : 0.07, 0.06, dx ? 1.0 : 0.07, WOOD_DK, ex, 0.52, ez); // 손잡이
+    M.box(dz ? 1.0 : 0.05, 0.04, dx ? 1.0 : 0.05, WOOD_DK, ex, 0.3, ez);  // 가운데 살
+    for (const s of [-0.46, 0.46]) M.box(0.08, 0.5, 0.08, WOOD_DK, ex + (dz ? s : 0), 0.3, ez + (dx ? s : 0)); // 기둥
+  }
   if (!M.empty) world.scene.add(M.build(vcMat()));
 }
 
@@ -80,17 +98,27 @@ export function bench(M, x, z, ry, world) {
 }
 
 const STYLES = {
-  // 여의도: 물가 칸마다 강 쪽으로 내려가는 세 단 계단 + 광장 위 물결 모양 앉음벽 (나무 상판)
-  terrace({ f, M, tiles, ry }) {
-    for (const t of tiles.filter((q) => q.d === 1)) for (let i = 0; i < 3; i++) {
-      const o = 0.33 - i * 0.33, h = 0.05 + i * 0.06;
-      M.box(0.34, h, 1.02, i % 2 ? STONE_DK : CONC, t.x + f.nx * o, h / 2, t.z + f.nz * o, ry); // 상자 x 축 = 강 쪽 n · z 축 = 강둑 u
+  // 여의도: 물가 광장(보도블록 칸) 전체를 국회의사당 뒤 강변 데크와 같은 나무 데크로 (칸 그대로 · 물 쪽으로 튀어나오는 계단 없음)
+  //  물에 닿은 칸 가장자리엔 낮은 나무 난간 (buildDeckRails · 선착장이 붙는 자리는 비움) · 광장 위 물결 모양 앉음벽 (나무 상판)
+  terrace({ world, m, f, M, tiles, ry }) {
+    // 고가(마포대교 남단) 밑 보도블록 칸도 덮음 (tiles 는 고가 밑을 뺀 목록이라 f.tiles 에서 다시)
+    const deck = f.tiles.filter((k) => m.tile[k] === T.PLAZA).map((k) => ({ k, x: (k % NX) + 0.5 - HX, z: ((k / NX) | 0) + 0.5 - HZ }));
+    const key = new Set(deck.map((t) => t.k));
+    const parts = [];
+    for (const t of deck) {
+      const g = new THREE.BoxGeometry(1, 0.1, 1); g.translate(t.x, 0.01, t.z); parts.push(g);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (m.tile[t.k + dx + dz * NX] === T.WATER) (world.deckRailEdges ||= []).push({ k: t.k, x: t.x, z: t.z, dx, dz });
+    }
+    if (parts.length) {
+      const mesh = new THREE.Mesh(mergeGeometries(parts), toonMat({ map: plankTexture() })); // 국회의사당 뒤 강변 데크(world.buildRiverSpots)와 같은 나무색
+      mesh.receiveShadow = true; world.scene.add(mesh);
+      for (const g of parts) g.dispose();
     }
     const us = tiles.map((t) => t.u), u0 = Math.min(...us) + 1, u1 = Math.max(...us) - 1;
     for (let u = u0; u < u1; u += 0.3) {
       const n = -2.2 + 0.7 * Math.sin(u * 0.6), [x, z] = [f.cx + f.ux * u + f.nx * (n + f.D / 2), f.cz + f.uz * u + f.nz * (n + f.D / 2)];
-      if (!tiles.some((t) => Math.abs(t.x - x) < 0.5 && Math.abs(t.z - z) < 0.5 && t.d <= 3)) continue;
-      M.box(0.42, 0.2, 0.34, CONC, x, 0.1, z, ry); M.box(0.44, 0.04, 0.34, WOOD, x, 0.22, z, ry);
+      if (!key.has(m.i(...m.t(x, z)))) continue;
+      M.box(0.42, 0.2, 0.34, CONC, x, 0.16, z, ry); M.box(0.44, 0.04, 0.34, WOOD, x, 0.28, z, ry);
     }
   },
   // 반포: 강가 가운데 둥근 무대 광장 + 안쪽으로 올라가는 반원 계단 여섯 단 (강을 바라봄)

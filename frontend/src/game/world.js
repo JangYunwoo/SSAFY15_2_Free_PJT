@@ -761,12 +761,12 @@ export class World {
       if (this.signSpots.some((p) => Math.hypot(x - p.x, z - p.z) < (p.r ?? LAMP_SIGN_CLEAR))) continue;
       taken.add(ck);
       spots.push({ x, z, ry: dir[0] ? Math.PI / 2 : 0 });
-      this.addCollider({ type: 'c', x, z, r: 0.14 });
+      this.addCollider({ type: 'c', x, z, r: 0.14, decor: true });
     }
     // 주거 단지 길 가로등 (src/data/residences.js · 앞마당 밖에 직접 놓은 자리)
-    for (const p of RESIDENCE_LAMPS) { spots.push({ x: p.x, z: p.z, ry: 0 }); this.addCollider({ type: 'c', x: p.x, z: p.z, r: 0.14 }); }
+    for (const p of RESIDENCE_LAMPS) { spots.push({ x: p.x, z: p.z, ry: 0 }); this.addCollider({ type: 'c', x: p.x, z: p.z, r: 0.14, decor: true }); }
     // 중랑 장미공원 돌길 교차점 가로등 (roseGarden.js 가 정한 자리·모양 · 부지 안이라 위 길가 규칙엔 안 걸림)
-    for (const p of this.gardenLamps || []) { spots.push(p); this.addCollider({ type: 'c', x: p.x, z: p.z, r: 0.14 }); }
+    for (const p of this.gardenLamps || []) { spots.push(p); this.addCollider({ type: 'c', x: p.x, z: p.z, r: 0.14, decor: true }); }
     // 가로등 3종 (nature.js lampGeometries): 기본은 등 하나짜리 고풍스러운 가로등,
     //  중랑 장미공원 근처는 등 셋 + 빨간 장미 넝쿨 화분, 시청 근처는 등 셋 + 깃발
     //  유리 등(glass)만 따로 그려서 밤에 불빛 색이 바뀜. 노을이 지면 주황빛이 번짐
@@ -1070,22 +1070,20 @@ export class World {
 
   // 사람·차 모두 강변도로(자동차 전용)와 장식물(나무·덤불·꽃 화분·벤치)을 지나감
   canWalk(x, z, rad = 0.3) { return this.passable(x, z, rad, false); }
-  // 길찾기 · 주민 걸음: 걷기 판정 + 2호선 상판 높이 (머리가 닿는 낮은 비탈 밑은 못 지나감 · 높은 고가 밑은 지나감 · 플레이어 한 걸음은 walkStepOk 가 같은 기준)
-  canWalkUnder(x, z, rad = 0.3) { return this.canWalk(x, z, rad) && (!this.walkCeiling || this.walkCeiling(x, z) >= this.groundY(x, z) - 0.01); }
+  // 길찾기·주민 걸음도 실제 보행과 같은 판정: 철도 상판 높이로 아래 통행을 제한하지 않는다.
+  canWalkUnder(x, z, rad = 0.3) { return this.canWalk(x, z, rad); }
   canDrive(x, z, rad = 0.12) { return this.passable(x, z, rad, true); }
   passable(x, z, rad, vehicle) { return passableAt(this, x, z, rad, vehicle); }
 
-  // 건물·가로등 같은 충돌체만 본다 (땅/물 판정은 canWalk) · 장식은 섬을 짓는 동안만 막음
+  // 건물 같은 충돌체만 본다 (땅/물 판정은 canWalk) · 가로등 등 장식은 섬을 짓는 동안만 막음
   clearOfColliders(x, z, rad = 0.3) { return clearOfColliders(this.cgrid, x, z, rad, this.placing); }
 
   // viewPos: 나무 구역 컬링 · 그림자 기준점. 타이틀 · 투어는 주인공 대신 카메라가 보는 곳을 넘김
   update(dt, t, playerPos, camera, viewPos = playerPos) {
     this.waterTex.offset.x = (t * 0.018) % 1;
-    if (playerPos && camera) {
-      U.stOn.value = 1;
-      U.stP.value.set(playerPos.x, playerPos.y + 0.9 * PERSON, playerPos.z);
-      U.stC.value.copy(camera.position);
-    } else U.stOn.value = 0;
+    // 섬에서는 주인공을 가리는 나무 · 건물을 뚫어 보이게 하지 않음 (2026-11-02: 둘레에 생기는 체크무늬 구멍이 거슬림 ·
+    //  머리 위 이름표로 위치가 보이고 시점을 돌릴 수 있음). 건물 안 가림 뚫기는 interiorCamera.js 가 따로 켬
+    U.stOn.value = 0;
     // 멀리 있는 나무 구역은 안 그림 (휘는 지평선 때문에 자동 컬링 대신 거리로)
     //  해 그림자도 그림자 상자(SHADOW_R) 근처 구역만: 나무는 컬링을 꺼 둬서 그대로 두면 125 안 나무가 전부 그림자 그리기에 들어감
     if (viewPos) for (const im of this.treeMeshes || []) {

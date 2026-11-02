@@ -29,8 +29,65 @@ final class NpcCareer {
     record Mission(String game, double weight, String verb) {
     }
 
-    record Person(String job, double skill, List<Mission> missions) {
+    /** 모으는 집 (주민 전용, 유저 매물 · 시세와 무관) */
+    record Home(String name, int price) {
     }
+
+    /** living: 섬 하루 생활비 · home: 모으는 집 (npc-play-friends 4) */
+    record Person(String job, double skill, int living, Home home, List<Mission> missions) {
+    }
+
+    /**
+     * 주민 돈 · 집 · 장 (npc-play-friends 4). 하루 결과 등수로 번 돈 − 생활비를 모은다 (0 밑으로는 안 내려감).
+     * 모은 돈이 집값이 된 첫날 그 집을 산다(boughtDay) — 산 뒤엔 집들이 장. DB · 플레이어 지갑을 안 쓰는 계산값
+     *
+     * @param saved     어제까지 모은 돈 (산 뒤엔 집값을 뺀 남은 돈)
+     * @param boughtDay 집을 산 섬 날짜 (아직이면 null)
+     * @param chapter   1 섬 적응 · 2 일 자리 잡기 · 3 내 집 마련 · 4 집들이
+     */
+    record Life(int saved, Home home, Long boughtDay, int chapter) {
+        static final List<String> CHAPTERS = List.of("섬 적응", "일 자리 잡기", "내 집 마련", "집들이");
+
+        boolean owned() {
+            return boughtDay != null;
+        }
+
+        /** 집까지 모은 비율 (산 뒤엔 100) */
+        int percent() {
+            return owned() ? 100 : (int) Math.min(99, Math.floor(saved * 100.0 / Math.max(1, home.price())));
+        }
+
+        String chapterTitle() {
+            return CHAPTERS.get(chapter - 1);
+        }
+
+        /** 상황 줄: "요즘: 3장 내 집 마련 · 홍대 옥탑방 사려고 모으는 중 (64%)" · "어제 홍대 옥탑방 계약했음" */
+        String line(long today) {
+            if (owned()) {
+                return boughtDay == today - 1 ? "어제 드디어 " + home.name() + " 계약했음 (집들이 준비 중)" : home.name() + "에 살고 있음 (집 꾸미는 중)";
+            }
+            return "요즘: " + home.name() + " 사려고 돈 모으는 중 (" + percent() + "%)";
+        }
+
+        Map<String, Object> toMap() {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("saved", saved);
+            m.put("home", home.name());
+            m.put("price", home.price());
+            m.put("percent", percent());
+            m.put("owned", owned());
+            m.put("chapter", chapter);
+            m.put("chapterTitle", chapterTitle());
+            return m;
+        }
+    }
+
+    /** 등수별 하루 번 돈 (1등 120 ~ 8등 30) */
+    static final int[] PAY = {120, 100, 85, 70, 60, 50, 40, 30};
+    /** 이만큼 모으면 "내 집 마련" 장 */
+    static final double SAVING_CHAPTER = 0.3;
+    /** 이 레벨부터 "일 자리 잡기" 장 */
+    static final int SETTLED_LEVEL = 3;
 
     record File(String _about, long startDay, Map<String, Person> people) {
     }
@@ -44,7 +101,7 @@ final class NpcCareer {
     }
 
     /** 누적: 경험치 · 레벨 · 다음 레벨 경험치(최고 레벨이면 null) · 최근 결과(어제부터 3개) */
-    record Progress(String code, String job, int xp, int level, Integer next, List<Result> recent) {
+    record Progress(String code, String job, int xp, int level, Integer next, List<Result> recent, Life life) {
         Map<String, Object> toMap() {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("code", code);
@@ -63,6 +120,7 @@ final class NpcCareer {
                 x.put("line", r.line());
                 return x;
             }).toList());
+            m.put("life", life == null ? null : life.toMap());
             return m;
         }
     }
@@ -76,6 +134,8 @@ final class NpcCareer {
     static final File DATA = read();
     /** code → [마지막으로 더한 날짜, 합] */
     private static final Map<String, long[]> SUMS = new ConcurrentHashMap<>();
+    /** code → [마지막으로 더한 날짜, 모은 돈, 산 날짜(없으면 -1)] */
+    private static final Map<String, long[]> WALLETS = new ConcurrentHashMap<>();
 
     private NpcCareer() {
     }
@@ -140,7 +200,55 @@ final class NpcCareer {
             recent.add(day(code, d));
         }
         return new Progress(code, p.job(), xp, level, level >= GameMastery.MAX_LEVEL ? null : GameMastery.xpForLevel(level + 1),
-                List.copyOf(recent));
+                List.copyOf(recent), life(code, today, level));
+    }
+
+    /** 어제까지의 돈 · 집 · 장 (6인방이 아니면 null) */
+    static Life life(String code, long today, int level) {
+        Person p = DATA.people().get(code);
+        if (p == null || p.home() == null) {
+            return null;
+        }
+        long[] w = wallet(code, today - 1);
+        Long bought = w[2] < 0 ? null : w[2];
+        int saved = (int) Math.min(Integer.MAX_VALUE, w[1]);
+        int chapter = bought != null ? 4 : saved >= p.home().price() * SAVING_CHAPTER ? 3 : level >= SETTLED_LEVEL ? 2 : 1;
+        return new Life(saved, p.home(), bought, chapter);
+    }
+
+    /** 그날 번 돈 − 생활비 (모자라면 음수) */
+    static int net(String code, long day) {
+        Result r = day(code, day);
+        return PAY[r.rank() - 1] - DATA.people().get(code).living();
+    }
+
+    /** startDay ~ last 를 하루씩 모은다: [last, 모은 돈, 산 날짜 | -1]. 앞으로만 늘면 이어서, 뒤로 가면 처음부터 ({@link #total} 과 같은 캐시) */
+    static long[] wallet(String code, long last) {
+        long start = DATA.startDay();
+        if (last < start) {
+            return new long[] {last, 0, -1};
+        }
+        long[] cached = WALLETS.get(code);
+        long from = start, saved = 0, bought = -1;
+        if (cached != null && cached[0] <= last) {
+            if (cached[0] == last) {
+                return cached.clone();
+            }
+            from = cached[0] + 1;
+            saved = cached[1];
+            bought = cached[2];
+        }
+        int price = DATA.people().get(code).home().price();
+        for (long d = from; d <= last; d++) {
+            saved = Math.max(0, saved + net(code, d));
+            if (bought < 0 && saved >= price) {
+                bought = d;
+                saved -= price; // 집값을 치르고 남은 돈으로 꾸미기
+            }
+        }
+        long[] out = {last, saved, bought};
+        WALLETS.put(code, out.clone());
+        return out;
     }
 
     /** 어제 결과 (상황 줄 · 노트용), 세기 시작 전이면 null */

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { generationAdminApi, metricRows } from './generationAdmin.js';
+import Term from './Term.jsx';
 
 // ============================================================
 //  AI 생성 지표 (8번 5단계) — 프로필별 걸린 시간 평균 · p95, 실패율 · 재시도율, 지금 대기열, GPU 대기열 상한 제안
@@ -34,7 +35,7 @@ export default function GenerationMetrics() {
       {data && (
         <table>
           <thead>
-            <tr><th>종류</th><th>만든 수</th><th>성공</th><th>실패율</th><th>재시도율</th><th>걸린 시간 평균 · p95</th><th>실행 평균 · p95</th><th>지금 대기 · 실행</th></tr>
+            <tr><th>종류</th><th>만든 수</th><th>성공</th><th>실패율</th><th><abbr className="term" title="AI가 만든 모양이 품질 검사에서 떨어져, 기본 차 모양에 그림 색만 입혀 대신 준 비율이에요. 높으면 AI가 실제로는 잘 못 만들고 있다는 뜻이에요." tabIndex={0}>기본 모양으로 대신 준 비율</abbr></th><th>재시도율</th><th>걸린 시간 평균 · <Term k="p95" /></th><th>실행 평균 · p95</th><th>지금 대기 · 실행</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -43,6 +44,7 @@ export default function GenerationMetrics() {
                 <td>{r.total}</td>
                 <td>{r.succeeded}</td>
                 <td>{r.failureRate}</td>
+                <td>{r.fallbackRate}</td>
                 <td>{r.retryRate}</td>
                 <td>{r.total_}</td>
                 <td>{r.run}</td>

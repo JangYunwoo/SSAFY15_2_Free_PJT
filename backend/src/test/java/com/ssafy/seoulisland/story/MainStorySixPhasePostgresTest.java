@@ -380,7 +380,7 @@ class MainStorySixPhasePostgresTest {
         var farm = story.get(playerId);
         assertThat(farm.currentStep()).isEqualTo("TRY_FARMING");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
-        // 생활 정착 지원금은 메일함으로 온다 — 받기 전에는 지갑에 안 들어간다
+        // 생활 정착 지원금은 메일로 알리고 서울시청 민원실에서 받는다 — 받기 전에는 지갑에 안 들어간다
         assertThat(balance()).isEqualTo(230);
         assertThat(farm.farmingStep()).isEqualTo("FUND");
         story.get(playerId);
@@ -388,9 +388,17 @@ class MainStorySixPhasePostgresTest {
                 Long.class, playerId);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='STORY_REWARD'", Integer.class, playerId))
                 .as("다시 조회해도 메일은 한 통").isOne();
-        var claimed = mail.claim(playerId, fundMail);
+        // 메일 목록에는 시청에서 받는 첨부로 보이고, 메일함 [받기] 로는 못 받는다
+        assertThat(mail.list(playerId, null).toString()).contains("claimAt=cityhall");
+        assertThatThrownBy(() -> mail.claim(playerId, fundMail)).isInstanceOf(ApiProblem.class)
+                .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("CLAIM_AT_CITY_HALL"));
+        assertThat(balance()).as("메일함에서는 안 들어옴").isEqualTo(230);
+        var claimed = mail.claimAtCityHall(playerId);
+        assertThat(claimed.get("id")).isEqualTo(fundMail);
         assertThat(claimed.get("coins")).isEqualTo(520L);
         assertThat(balance()).isEqualTo(750);
+        assertThatThrownBy(() -> mail.claimAtCityHall(playerId)).isInstanceOf(ApiProblem.class)
+                .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("CITY_HALL_NOTHING"));
         assertThatThrownBy(() -> mail.claim(playerId, fundMail)).isInstanceOf(ApiProblem.class)
                 .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("MAIL_ALREADY_CLAIMED"));
         assertThat(balance()).as("두 번 받지 않음").isEqualTo(750);

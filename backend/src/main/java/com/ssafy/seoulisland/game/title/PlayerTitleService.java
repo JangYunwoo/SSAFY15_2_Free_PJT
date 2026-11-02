@@ -21,6 +21,7 @@ import com.ssafy.seoulisland.game.xp.GameXpService;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.island.Island;
+import com.ssafy.seoulisland.learning.LearningRules;
 
 /**
  * 게임 칭호 (player_titles) · 대표 칭호 (player_representative_title), 메인스토리.MD "게임별 경험치·랭킹·칭호 설계".
@@ -29,7 +30,7 @@ import com.ssafy.seoulisland.island.Island;
  *   <li>숙련 칭호: 숙련 레벨 10 · 25 · 50 에 닿으면 {@link GameLevelUpEvent} 를 받아 경험치와 같은 트랜잭션에서 준다.
  *       칭호 단계가 생기기 전에 이미 레벨을 넘긴 주민은 내 칭호를 읽을 때 ({@link #mine}) 한 번 채워 준다 (늦은 채움).</li>
  *   <li>시즌 칭호: {@link #grantSeason} (GameSeasonService 시즌 정산이 부른다). 칭호에 시즌 번호가 남는다.</li>
- *   <li>대표 칭호: 받은 칭호 하나를 골라 닉네임 아래 보인다 ({@code RacingRewardService.titles}: 관리자 칭호 &gt; 대표 칭호 &gt; 레이싱 칭호).</li>
+ *   <li>대표 칭호: 받은 칭호 하나를 골라 닉네임 앞에 보인다 ({@code RacingRewardService.titles}: 관리자 칭호 &gt; 대표 칭호 &gt; 레이싱 칭호).</li>
  * </ul>
  * 모두 (player_id, code) 유일 키로 한 번만 준다.
  */
@@ -129,11 +130,18 @@ public class PlayerTitleService {
         return added;
     }
 
+    private void backfillDevelopment(UUID playerId) {
+        db.sql("SELECT total_xp FROM development_xp_accounts WHERE player_id=?").param(playerId).query(Integer.class).optional()
+                .ifPresent(total -> LearningRules.TITLES.stream().filter(t -> total >= t.requiredXp()).forEach(t ->
+                        grantCollection(playerId, "development:" + t.requiredXp(), null, t.label())));
+    }
+
     // ------------------------------------------------------------------ 읽기 · 고르기
 
     @Transactional
     public MyTitles mine(UUID playerId) {
         backfillMastery(playerId);
+        backfillDevelopment(playerId);
         List<TitleItem> items = items(playerId);
         String representative = db.sql("SELECT code FROM player_representative_title WHERE player_id=?").param(playerId)
                 .query(String.class).optional().orElse(null);
@@ -150,6 +158,7 @@ public class PlayerTitleService {
             return mine(playerId);
         }
         backfillMastery(playerId);
+        backfillDevelopment(playerId);
         boolean owned = db.sql("SELECT EXISTS(SELECT 1 FROM player_titles WHERE player_id=? AND code=?)").params(playerId, code)
                 .query(Boolean.class).single();
         if (!owned) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "받지 않은 칭호예요.");

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminReason } from './adminApi.js';
 import { useOnceKey } from './useOnceKey.js';
+import { askText } from './adminDialog.js';
 
 // ============================================================
 //  레이스 시즌 (F-7): 목록 · 만들기 · 켜기 · 끝내기 (기존 /admin/race-seasons API, 감사 로그는 서버가)
@@ -16,8 +17,8 @@ export default function Seasons({ api }) {
   const load = useCallback(() => { api.seasons().then(setData).catch((e) => setMsg(why(e))); }, [api]);
   useEffect(load, [load]);
   // 켜기 · 끝내기는 사유(2자 이상, 감사 기록)를 받아야 보낸다
-  const act = (label, p) => {
-    const raw = window.prompt(`${label} — 사유 (기록용, 2자 이상)`, '');
+  const act = async (label, p) => {
+    const raw = await askText(`${label} — 사유 (기록용, 2자 이상)`, '');
     if (raw === null) return;
     const reason = adminReason(raw);
     if (!reason) { setMsg('사유를 2~500자로 써 주세요.'); return; }

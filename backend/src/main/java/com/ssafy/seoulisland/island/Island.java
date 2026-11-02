@@ -2621,6 +2621,14 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 }).toList();
     }
 
+    /** 관리자 섬 지도 표본: 섬 바깥(world)에서 연결된 채 있는 사람들의 {x, z} 복사본. 누구인지는 담지 않는다 */
+    public synchronized List<double[]> outdoorSamples() {
+        return residents.values().stream()
+                .filter(r -> r.joined && !r.detached() && "world".equals(r.place))
+                .map(r -> new double[] {r.x, r.z})
+                .toList();
+    }
+
     /** 공개 번호(m…) → 회원 playerId. 지금 섬에 있는 회원만 (번호에서 거꾸로는 못 구함). 없으면 null */
     public synchronized UUID playerIdByPublicId(String publicId) {
         for (Resident r : residents.values()) {

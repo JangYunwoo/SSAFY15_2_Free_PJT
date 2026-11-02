@@ -8,6 +8,7 @@ import MiniHud from './components/MiniHud.jsx';
 import ResultScreen from './components/ResultScreen.jsx';
 import SurvivalRankingPanel from './components/SurvivalRankingPanel.jsx';
 import Overlays from './components/Overlays.jsx';
+import QuestComplete from './components/QuestComplete.jsx';
 import SessionExpired from './components/SessionExpired.jsx';
 import PhotoMode from './components/PhotoMode.jsx';
 import ConstructionHud from './components/ConstructionHud.jsx';
@@ -60,6 +61,7 @@ export default function App() {
       {engine && <SurvivalRankingPanel />}
       {engine && <SessionExpired engine={engine} />}
       <Overlays />
+      {(mode === 'world' || mode === 'interior') && <QuestComplete />}
       {engine && <MailPopups engine={engine} />}
       <ServerStatus />
       <div id="floaters" ref={floatRef} />
