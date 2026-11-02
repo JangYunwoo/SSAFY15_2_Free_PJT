@@ -1243,6 +1243,8 @@ export const EYE_HEIGHT = (() => { const P = PROP.human; return (P.head + (P.hc 
 
 const _headC = new THREE.Vector3();
 const LASH = '#24150e', TAU = Math.PI * 2, PI = Math.PI;
+// 가로 타원 블러셔 볼 (같은 모양 · 자리, 색만 다름): [가운데, 가장자리] RGB · 가장자리 바깥은 투명
+const BLUSH = { softPink: ['244,166,180', '248,198,206'], apricot: ['242,160,140', '247,194,176'] };
 function drawFace(g, look, closed) {
   const ell = (x, y, rx, ry, fill) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fillStyle = fill; g.fill(); };
   const arc = (x, y, rx, ry, a0, a1, w, col = LASH) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, a0, a1); g.lineWidth = w; g.strokeStyle = col; g.stroke(); };
@@ -1497,6 +1499,33 @@ function drawFace(g, look, closed) {
     g.beginPath(); g.moveTo(sx * 0.62, 0.2); g.quadraticCurveTo(sx * 0.74, 0.34, sx * 0.86, 0.46); g.lineWidth = 0.09; g.stroke();
     g.restore();
   });
+  // 포근 반달 눈 (일곱 번째 참고 그림): 나른 블루 눈과 같은 자리 · 너비 · 가로로 길고 낮은 반달 (위는 둥글고 아래는 거의 일자 · 편안히 웃듯 살짝 감김)
+  //  눈 안을 거의 채우는 흑갈색 눈동자 (아래가 살짝 밝음 · 흰자는 양 끝에만) + 위쪽 작은 반사광 (두 눈 같은 방향)
+  //  굵은 윗라인 + 바깥 눈꼬리에서 바깥 위로 뻗는 짧은 속눈썹 셋 (양쪽 대칭) · 아랫라인은 아주 연하게
+  const HALF_LINE = '#1E1A1A', HALF_YB = 0.32;
+  const halfTop = (sx) => { g.moveTo(-sx * SLEEPY_W, HALF_YB); g.bezierCurveTo(-sx * 0.74, -0.62, sx * 0.74, -0.62, sx * SLEEPY_W, HALF_YB); };
+  const halfLashes = (pts) => { for (const [x0, y0, x1, y1] of pts) { g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x1 - Math.sign(x1) * 0.04, y0 - 0.02, x1, y1); g.lineWidth = 0.085; g.stroke(); } };
+  const cozyHalfmoon = (sx) => eyeAt(sx * 1.95, -0.5, () => {
+    g.save(); g.beginPath(); halfTop(sx); g.quadraticCurveTo(0, HALF_YB + 0.1, -sx * SLEEPY_W, HALF_YB); g.closePath(); g.fillStyle = '#FFFFFF'; g.fill(); g.clip();
+    const gr = g.createLinearGradient(0, -0.4, 0, HALF_YB + 0.05);
+    gr.addColorStop(0, '#2A2224'); gr.addColorStop(0.55, '#2A2224'); gr.addColorStop(1, '#4A3A38');
+    soft(() => ell(0, 0, 0.68, 0.62, gr));
+    g.save(); g.filter = 'blur(0.3px)'; ell(-0.18, -0.16, 0.1, 0.1, '#FFFFFF'); g.restore();
+    g.restore();
+    g.save(); g.filter = 'blur(0.35px)'; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(sx * SLEEPY_W, HALF_YB); g.quadraticCurveTo(0, HALF_YB + 0.1, -sx * SLEEPY_W, HALF_YB); g.lineWidth = 0.05; g.strokeStyle = 'rgba(30,26,26,0.22)'; g.stroke(); // 아주 연한 아랫라인
+    g.strokeStyle = HALF_LINE;
+    g.beginPath(); halfTop(sx); g.lineWidth = 0.22; g.stroke();
+    halfLashes([[0.85, 0.22, 1.14, 0.06], [0.79, 0.07, 1.08, -0.16], [0.65, -0.13, 0.9, -0.38]].map(([a, b, c, d]) => [sx * a, b, sx * c, d]));
+    g.restore();
+  });
+  // 감으면 굵은 ︶ + 바깥 눈꼬리 속눈썹 둘
+  const cozyHalfmoonShut = (sx) => eyeAt(sx * 1.95, -0.5, () => {
+    g.save(); g.lineCap = 'round'; g.strokeStyle = HALF_LINE;
+    g.beginPath(); g.moveTo(-sx * SLEEPY_W, 0.12); g.quadraticCurveTo(0, 0.48, sx * SLEEPY_W, 0.12); g.lineWidth = 0.2; g.stroke();
+    halfLashes([[0.86, 0.12, 1.12, -0.04], [0.72, 0.22, 1.0, 0.02]].map(([a, b, c, d]) => [sx * a, b, sx * c, d]));
+    g.restore();
+  });
 
   // 볼 (성형외과 cheekItem: 하트 · 별 · 수염 · 복숭아 · 말랑 핑크) · 눈보다 먼저 그려 눈과 겹치는 자리는 눈 아래로 (피부 → 볼 → 눈 → 눈썹 → 입)
   if (look.cheek === 'freckles') {
@@ -1518,10 +1547,11 @@ function drawFace(g, look, closed) {
       g.save(); g.scale(1, 0.8); ell(0, 0, 1.2, 1.2, rg); g.restore();
       soft(() => ell(sx * 0.42, -0.32, 0.13, 0.11, 'rgba(255,255,255,0.85)'));
     });
-  } else if (look.cheek === 'softPink') { // 말랑 핑크 볼 (여섯 번째 참고 그림): 눈 바로 아래 가로로 긴 타원 · 가운데 #F4A6B4 → 가장자리 #F8C6CE → 투명 (테두리 선 없음)
+  } else if (BLUSH[look.cheek]) { // 말랑 핑크 볼 · 살구 볼 (여섯 · 일곱 번째 참고 그림): 눈 바로 아래 가로로 긴 타원 · 가운데 → 가장자리 → 투명 (테두리 선 없음)
+    const [mid, edge] = BLUSH[look.cheek];
     for (const sx of [-1, 1]) faceAt(g, sx * 3.0, -2.3, () => {
       const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-      rg.addColorStop(0, 'rgba(244,166,180,0.85)'); rg.addColorStop(0.45, 'rgba(244,166,180,0.6)'); rg.addColorStop(0.75, 'rgba(248,198,206,0.35)'); rg.addColorStop(1, 'rgba(248,198,206,0)');
+      rg.addColorStop(0, `rgba(${mid},0.85)`); rg.addColorStop(0.45, `rgba(${mid},0.6)`); rg.addColorStop(0.75, `rgba(${edge},0.35)`); rg.addColorStop(1, `rgba(${edge},0)`);
       g.save(); g.scale(1.2, 0.62); ell(0, 0, 1, 1, rg); g.restore();
     });
   } else if (look.cheek !== 'none') {
@@ -1554,6 +1584,7 @@ function drawFace(g, look, closed) {
       case 'glance': (closed ? lashShut : glance)(sx); break;
       case 'mongle': (closed ? mongleShut : mongle)(sx); break;
       case 'sleepyBlue': (closed ? sleepyBlueShut : sleepyBlue)(sx); break;
+      case 'cozyHalfmoon': (closed ? cozyHalfmoonShut : cozyHalfmoon)(sx); break;
       case 'smug': (closed ? lidShut : (s) => halfLid(s, '#cd9f7a', '#b08262', '#e2bc98', [0.26, 0.1], null, 0.52))(sx); break;
       default: (closed ? dotShut : dot)(sx);
     }
@@ -3226,7 +3257,7 @@ export class Avatar {
       case 'round': case 'sparkle': case 'lash': case 'heart': case 'acorn': case 'acornGreen': case 'doe': case 'sage': case 'glance': case 'mongle': case 'sleepyBlue': dot(-1, true); dot(1, true); break;
       case 'smile': case 'beam': case 'grin': arc(-1); arc(1); break;
       case 'calm': case 'dreamy': for (const sx of [-1, 1]) arc(sx).rotation.z = Math.PI; break; // 감은 눈 ︶
-      case 'sleepy': case 'cool': case 'drowsy': case 'smug': case 'sassy': for (const sx of [-1, 1]) add(head, sph(16, 12), eyeM, sx * 1.7, hc + 0.2, 4.55, 0.85, 0.28, 0.4); break;
+      case 'sleepy': case 'cool': case 'drowsy': case 'smug': case 'sassy': case 'cozyHalfmoon': for (const sx of [-1, 1]) add(head, sph(16, 12), eyeM, sx * 1.7, hc + 0.2, 4.55, 0.85, 0.28, 0.4); break;
       case 'wink': dot(-1); arc(1); break;
       default: dot(-1); dot(1);
     }
@@ -4229,6 +4260,15 @@ export function drawPortrait(lookIn, canvas, only = null) {
         stroke(0.04, '#2A2A3A', () => { lid(); ctx.quadraticCurveTo(x + sx * r * 0.18, y, x + sx * r * 0.197, y + r * 0.03); });
         stroke(0.018, '#2A2A3A', () => { ctx.moveTo(x + sx * r * 0.148, y - r * 0.04); ctx.quadraticCurveTo(x + sx * r * 0.18, y - r * 0.05, x + sx * r * 0.205, y - r * 0.068); });
       }
+      else if (kind === 'cozyHalfmoon') { // 낮은 반달 (아래는 거의 일자) + 흑갈색 눈동자 · 위쪽 작은 반사광 + 굵은 윗라인 · 바깥 위로 뻗는 속눈썹
+        const top = () => { ctx.moveTo(x - sx * r * 0.16, y + r * 0.05); ctx.bezierCurveTo(x - sx * r * 0.14, y - r * 0.115, x + sx * r * 0.14, y - r * 0.115, x + sx * r * 0.16, y + r * 0.05); };
+        ctx.save(); ctx.beginPath(); top(); ctx.quadraticCurveTo(x, y + r * 0.068, x - sx * r * 0.16, y + r * 0.05); ctx.closePath(); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.clip();
+        const gr = ctx.createLinearGradient(0, y - r * 0.075, 0, y + r * 0.06); gr.addColorStop(0, '#2A2224'); gr.addColorStop(0.55, '#2A2224'); gr.addColorStop(1, '#4A3A38');
+        ell(x, y, r * 0.125, r * 0.115, gr); ell(x - r * 0.035, y - r * 0.035, r * 0.02, r * 0.02, '#FFFFFF');
+        ctx.restore();
+        stroke(0.04, '#1E1A1A', top);
+        for (const [a, b, c, d] of [[0.158, 0.04, 0.21, 0.01], [0.145, 0.012, 0.2, -0.03]]) stroke(0.016, '#1E1A1A', () => { ctx.moveTo(x + sx * r * a, y + r * b); ctx.lineTo(x + sx * r * c, y + r * d); });
+      }
       else {
         const big = ['round', 'sparkle', 'lash'].includes(kind);
         ell(x, y, r * (big ? 0.15 : 0.12), r * (big ? 0.19 : 0.17), ink);
@@ -4291,9 +4331,9 @@ export function drawPortrait(lookIn, canvas, only = null) {
         ctx.closePath(); ctx.fillStyle = '#ffc94a'; ctx.fill();
       } else if (look.cheek === 'whisker') for (const i of [-1, 0, 1]) stroke(0.02, '#5a3a2a', () => { ctx.moveTo(x - sx * r * 0.12, y + i * r * 0.04); ctx.lineTo(x + sx * r * 0.14, y + i * r * 0.08); });
       else if (look.cheek === 'peach') { ell(x, y, r * 0.16, r * 0.12, 'rgba(238,140,128,0.55)'); ell(x + sx * r * 0.06, y - r * 0.04, r * 0.025, r * 0.022, 'rgba(255,255,255,0.9)'); }
-      else if (look.cheek === 'softPink') { // 가운데 진하고 가장자리로 투명해지는 가로 타원
-        const rg = ctx.createRadialGradient(x, y, 0, x, y, r * 0.17);
-        rg.addColorStop(0, 'rgba(244,166,180,0.85)'); rg.addColorStop(0.6, 'rgba(248,198,206,0.45)'); rg.addColorStop(1, 'rgba(248,198,206,0)');
+      else if (BLUSH[look.cheek]) { // 가운데 진하고 가장자리로 투명해지는 가로 타원
+        const [mid, edge] = BLUSH[look.cheek], rg = ctx.createRadialGradient(x, y, 0, x, y, r * 0.17);
+        rg.addColorStop(0, `rgba(${mid},0.85)`); rg.addColorStop(0.6, `rgba(${edge},0.45)`); rg.addColorStop(1, `rgba(${edge},0)`);
         ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.6); ctx.translate(-x, -y); ell(x, y, r * 0.17, r * 0.17, rg); ctx.restore();
       }
       else if (look.cheek !== 'none') { ctx.fillStyle = 'rgba(255,143,163,0.55)'; ctx.beginPath(); ctx.ellipse(x, y, r * 0.15, r * 0.09, 0, 0, 7); ctx.fill(); }
