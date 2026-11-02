@@ -753,3 +753,10 @@ test('finished steps collapse into a numbered range, not a count', () => {
     completedSteps: ['RIDE_TO_BORI', 'TRY_DELIVERY', 'MEET_YUNA', 'TRY_MINIGAME', 'TRY_FISHING'].map((stepCode) => ({ stepCode })) };
   assert.equal(doneRangeText(mainStory.mission().checklist), '1~5');
 });
+
+test('opening the big map finishes OPEN_MAP by itself without locking the map on a Remi route', () => {
+  const branch = engineSource.match(/currentStep === 'OPEN_MAP'\) \{([\s\S]*?)\} else if/)[1];
+  assert.match(branch, /mainStory\.mapOpened\(\)/);
+  assert.doesNotMatch(branch, /focusStoryRemiOnMap|storyMapTutorial: \{/);
+  assert.doesNotMatch(readFileSync(new URL('../src/game/mainStory.js', import.meta.url), 'utf8'), /레미 위치를 찍어/);
+});
