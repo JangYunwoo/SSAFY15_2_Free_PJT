@@ -140,6 +140,7 @@ import { ACTOR, PERSON, HX, HZ, WORLD_SCALE, LANDMARKS, T as TILE, onGangwonIsla
 import { nearestLand, landChecker } from './guideLand.js';
 import { boatLegFor, boardMessage, boatGuideHud, boatGuideTarget } from './boatGuide.js';
 import { buildBoatRoute, createBoatRouteGuide, BOAT_ROUTE_Y } from './boatRoute.js';
+import { boatAutoTarget, createBoatAutoPilot, roomyBoatRoute, roomyWater } from './boatAutoSail.js';
 import { buildPropertyBuildings } from './propertyBuildings.js';
 import { Housing } from './housing.js';
 import { FurnitureTryRoom } from './furnitureTryRoom.js';
@@ -1438,9 +1439,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 차 자동 운전 중에 운전 키를 누르면 직접 운전으로 바꾸고 길 안내는 계속 (걷기 자동 이동은 예전처럼 멈춤)
       if (navigation?.automatic && navigation.mode === 'car') { navigation.automatic = false; toast('직접 운전으로 바꿨어요. 길 안내는 계속돼요'); }
       else if (navigation?.automatic) stopNavigation();
+      else if (boatGuide?.automatic) boatAutoManual(); // 배 자동 운항도 차처럼: 직접 운전으로 바꾸고 뱃길 안내는 계속
       goal = null; hideHint();
     }
-    if (stopAutoOnEscape(e.code, navigation?.automatic, movementAccess())) { stopNavigation(); return; }
+    if (stopAutoOnEscape(e.code, navigation?.automatic || boatGuide?.automatic, movementAccess())) { stopNavigation(); return; }
     if (mode === 'interior') {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (ui.get().authExpired) { if (e.code === 'Escape') ui.set({ authExpired: false }); return; } // 로그인 풀림 안내
@@ -2971,6 +2973,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     wy(hi);
     if (taxi.riding) { // 배: 탭한 물 위로 알아서 감
       if (!world.boatNav(q.x, q.z)) { toast('배는 물 위로만 갈 수 있어요'); return; }
+      if (boatGuide?.automatic) boatAutoManual();
       taxi.sailTo(q.x, q.z);
       marker.visible = true; marker.position.set(q.x, -0.4, q.z);
       return;
@@ -3029,6 +3032,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     let autoStep = false;
     if (taxi.riding) {
       const still = dialog || ui.get().tutorialDialogOpen || seaFishing.active; // 배낚시 중에는 배를 조종하지 않음 (A/D 는 낚싯대 방향)
+      if (boatGuide?.automatic && stick) boatAutoManual(); // 폰: 조이스틱을 잡으면 직접 운전
+      if (boatGuide?.automatic) { if (still) { taxi.goal = null; boatPilot.reset(); } else boatAutoSteer(dt); } // 대화 · 낚시 중에는 잠깐 멈춤
       const b = taxi.update(dt, t, still ? new Set() : keys, cam.yaw, still ? null : stick);
       yaw = b.heading;
       player.position.set(b.x - Math.sin(b.heading) * 0.55, b.y, b.z - Math.cos(b.heading) * 0.55);
@@ -3351,6 +3356,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     navigationDotsOwner = null;
   }
   function stopNavigation() {
+    if (boatGuide?.automatic) taxi.goal = null; // 자동 운항이 준 목적지는 같이 지움 (배가 혼자 가지 않게)
     walkGuide.stop(); carNav.stop(); boatRoute.stop(); navigation = null; boatGuide = null; ui.set({ navigation: null });
   }
   const NAVIGATION_CHEVRON = (() => { // -z 쪽을 가리키는 납작한 꺾쇠 (폭 0.56칸)
@@ -3458,7 +3464,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function startNavigationTo({ x, z, name, id, r }, automatic = false) {
     if (mode !== 'world' || !player) return { ok: false, reason: 'mode' };
     if (automatic && autoMoveLocked()) return { ok: false, reason: 'storyLocked' };
-    if (taxi.riding) return startBoatGuideTo({ x, z, name: name || '선택한 위치', id }); // 배 위: 목적지 쪽 선착장까지 물길 안내
+    if (taxi.riding) return startBoatGuideTo({ x, z, name: name || '선택한 위치', id }, automatic); // 배 위: 목적지 쪽 선착장까지 물길 안내 (자동이동이면 자동 운항)
     if (trainRide || ride.riding) { toast('내린 다음 길 안내를 시작해 주세요'); return { ok: false, reason: 'riding' }; }
     const place = { x, z, name: name || '선택한 위치', id, ...(Number.isFinite(r) ? { r } : {}) };
     const from = car.driving ? car.pos : player.position;
@@ -3691,8 +3697,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     navigationTick = 0;
     const progress = leg.told ? null : boatRoute.tick(taxi.pos, 0.2);
     const hud = boatGuideHud(taxi.pos, leg.pier, cam.yaw, Math.max(Math.abs(taxi.v), 6 * WORLD_SCALE), progress);
-    if (hud.arrived && !leg.told) { leg.told = true; boatRoute.stop(); sfx.gold(); toast(`${leg.pier.name} 선착장이에요. E를 눌러 내려요`); }
-    ui.set({ navigation: hud });
+    if (hud.arrived && !leg.told) {
+      // 자동 운항이면 배 대는 곳까지 천천히 붙여 세우고 자동은 끝 (sailTo 는 다 오면 저절로 멈춤)
+      if (leg.automatic) { leg.automatic = false; const at = boatGuideTarget(leg.pier); taxi.sailTo(at.x, at.z); }
+      leg.told = true; boatRoute.stop(); sfx.gold(); toast(`${leg.pier.name} 선착장이에요. E를 눌러 내려요`);
+    }
+    ui.set({ navigation: { ...hud, automatic: !!leg.automatic } });
   }
   function updateNavigation(dt) {
     animateGuideMarks(dt);
@@ -3738,13 +3748,34 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 걷기 안내 도착 원: 걸어갈 수 있게 맞춘 목적지 둘레 (체크포인트는 그 반경)
   const walkGoal = (nav) => ({ x: nav.target.x, z: nav.target.z, r: guideArriveRadius('walk', nav.place.r) });
   const walkGuide = createNavigator({ canWalk: navigationCanWalk, route: guideRouteTo, draw: (path) => drawNavigationDots(path, null, 'navigation', walkGuide.current ? walkGoal(walkGuide.current) : null), clear: clearNavigationDots });
-  // 배 위 물길 (boatRoute.js): 배 → 도착 선착장까지 물 위 반짝이는 꺾쇠
-  const boatRoute = createBoatRouteGuide({ route: (from, to) => world.boatNav ? buildBoatRoute(world.boatNav, from, to) : null, draw: (path) => drawNavigationDots(path, BOAT_ROUTE_Y), clear: clearNavigationDots });
+  // 배 위 물길 (boatRoute.js): 배 → 도착 선착장까지 물 위 반짝이는 꺾쇠 · 물가에서 여유 있게 (자동 운항이 걸리지 않게)
+  const boatRoute = createBoatRouteGuide({ route: (from, to) => world.boatNav ? roomyBoatRoute(buildBoatRoute, world.boatNav, from, to) : null, draw: (path) => drawNavigationDots(path, BOAT_ROUTE_Y), clear: clearNavigationDots });
+  // 배 자동 운항 (boatAutoSail.js): 물길 위 조금 앞의 점을 배 목적지로 · 손 운전과 같은 조종 · 충돌
+  const boatPilot = createBoatAutoPilot();
+  let boatRoomyNav = null, boatPilotPath = null;
+  const boatRoomy = (x, z) => !!world.boatNav && (boatRoomyNav ||= roomyWater(world.boatNav))(x, z);
+  function boatAutoSteer(dt) {
+    const path = boatRoute.path;
+    const target = path && boatAutoTarget(boatRoomy, path, taxi.pos);
+    if (!target) { boatAutoStop('물길을 찾지 못해 자동 운항을 멈췄어요. 직접 운전해 주세요'); return; }
+    if (path !== boatPilotPath) { boatPilotPath = path; boatPilot.reset(); } // 물길을 다시 찾으면 막힘 감시도 새로
+    const { stuck } = boatPilot.tick(routeProgress(path, taxi.pos).remaining, dt);
+    if (stuck) { boatAutoStop('물길이 막혀 자동 운항을 멈췄어요. 직접 운전하거나 목적지를 다시 골라 주세요'); return; }
+    taxi.goal = target;
+  }
+  // 자동 운항만 끄고 뱃길 안내는 계속
+  function boatAutoStop(message) {
+    if (!boatGuide?.automatic) return;
+    boatGuide.automatic = false; taxi.goal = null;
+    if (message) toast(message);
+    navigationTick = 1; // 안내 표시를 바로 '직접 운전' 으로
+  }
+  const boatAutoManual = () => boatAutoStop('직접 운전으로 바꿨어요. 길 안내는 계속돼요');
   function startBoatGuide(leg) {
     boatGuide = leg; navigationTick = 1;
     boatRoute.start({ x: taxi.pos.x, z: taxi.pos.z }, boatGuideTarget(leg.pier));
   }
-  function startBoatGuideTo(place) {
+  function startBoatGuideTo(place, automatic = false) {
     // 섬 안 목적지면 그 섬 선착장 · 본토면 목적지에서 가장 가까운 본토 선착장 (섬 선착장에 잘못 내리지 않게)
     const hint = arrivalPier(world.piers || [], GUIDE_ISLANDS, place)?.id || null;
     const leg = boatLegFor({ piers: world.piers, place, hint });
@@ -3754,7 +3785,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     cancelMapPick();
     if (ui.get().mapBig) toggleMap();
     canvas.focus({ preventScroll: true });
-    toast(boardMessage({ x: taxi.pos.x, z: taxi.pos.z }, leg.pier));
+    keys.clear(); stick = null; taxi.goal = null;
+    // 자동이동: 물길을 따라 알아서 운항 (자동 이동 잠금을 따른다 · 물길을 못 찾으면 안내만)
+    if (automatic && mainStory.autoMoveUnlocked() && boatRoute.path) {
+      leg.automatic = true; boatPilot.reset();
+      toast(`${leg.pier.name} 선착장까지 자동으로 가요. 운전 키를 누르면 직접 운전해요`);
+    } else toast(automatic && !boatRoute.path ? '물길을 찾지 못해 방향만 안내해요' : boardMessage({ x: taxi.pos.x, z: taxi.pos.z }, leg.pier));
     return { ok: true, navigation: leg };
   }
   // 차 안내 도착 원: 차 길이 끝나는 도로 위 자리 둘레 (걷기보다 넓게)
@@ -6053,9 +6089,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (ui.get().casino) return;
       if (x == null) { stick = null; return; }
       if (!stick && navigation?.automatic) stopNavigation();
+      if (!stick && boatGuide?.automatic) boatAutoManual();
       stick = { x, y }; goal = null; taxi.goal = null; hideHint();
     },
-    padKey(code, down) { if (ui.get().casino) return; if (down) { if (navigation?.automatic && MOVE_KEYS.includes(code)) stopNavigation(); keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
+    padKey(code, down) { if (ui.get().casino) return; if (down) { if (navigation?.automatic && MOVE_KEYS.includes(code)) stopNavigation(); if (boatGuide?.automatic && MOVE_KEYS.includes(code)) boatAutoManual(); keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
       closeSlotSession();
       stopFloorRoulette();
