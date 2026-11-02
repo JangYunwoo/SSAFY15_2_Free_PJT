@@ -8,7 +8,8 @@ import { mainStory } from '../game/mainStory.js';
 // ✉️ 폰 메일함 (회원만, 서버 /api/v1/me/mail)
 //  서버가 넣어 둔 알림을 보여 줌. 새 메일은 섬 WebSocket { t:mail } → ui.socialEvent 로 와서 다시 불러옴
 //  누르면 읽음 처리 + 화면 가운데 읽기 창 (전체 내용) → 관련 화면 버튼 (친구 · 냥 내역)
-//  냥이 첨부된 메일(생활 정착 지원금 …)은 읽기 창의 [받기] 로 지갑에 넣는다 (서버 POST /me/mail/{id}/claim)
+//  냥이 첨부된 메일은 읽기 창의 [받기] 로 지갑에 넣는다 (서버 POST /me/mail/{id}/claim)
+//  단 attachment.claimAt === 'cityhall' (생활 정착 지원금) 은 서울시청 민원실에서 받는다 → [받기] 대신 「시청으로 길 안내」
 
 export const MAIL_KINDS = {
   FRIEND_REQUEST: { icon: '👥', tone: 'sky' },
@@ -100,7 +101,7 @@ function Mailbox({ engine }) {
   };
   // 첨부 냥 받기: 지갑 · 메인 스토리(4/4 농사 다음 순서) 새로 고침
   const claim = async (m) => {
-    if (busy || !m.attachment || m.attachment.claimed) return;
+    if (busy || !m.attachment || m.attachment.claimed || m.attachment.claimAt === 'cityhall') return;
     setBusy(true);
     const patch = (x) => (x && x.id === m.id ? { ...x, read: true, attachment: { ...x.attachment, claimed: true } } : x);
     try {
@@ -139,7 +140,7 @@ function Mailbox({ engine }) {
             <b>{m.title}</b>
             <time dateTime={m.at}>{ago(m.at)}</time>
             <small>{m.body}</small>
-            {m.attachment && <em className={`mail-attach${m.attachment.claimed ? ' claimed' : ''}`}>🎁 {Number(m.attachment.coins).toLocaleString()}냥 {m.attachment.claimed ? '받음' : '받기 전'}</em>}
+            {m.attachment && <em className={`mail-attach${m.attachment.claimed ? ' claimed' : ''}`}>🎁 {Number(m.attachment.coins).toLocaleString()}냥 {m.attachment.claimed ? '받음' : m.attachment.claimAt === 'cityhall' ? '시청에서 받기' : '받기 전'}</em>}
           </button>
         );
       })}
@@ -163,6 +164,7 @@ function MailReader({ engine, mail, busy, onClaim, onClose }) {
   const go = mail.kind === 'FRIEND_ACCEPTED' && !mail.data?.playerId ? null : GO[mail.kind];
   const close = () => { sfx.click(); onClose(); };
   const jump = () => { sfx.click(); onClose(); go.run(engine, mail); };
+  const atCityHall = mail.attachment?.claimAt === 'cityhall';
   return createPortal(
     <dialog ref={ref} className={`panel exit-confirm mail-reader tone-${k.tone}`} aria-labelledby="mail-reader-title"
       onCancel={(e) => { e.preventDefault(); close(); }}
@@ -172,13 +174,15 @@ function MailReader({ engine, mail, busy, onClaim, onClose }) {
       <time dateTime={mail.at}>{new Date(mail.at).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })} · {ago(mail.at)}</time>
       <p className="mail-reader-body">{mail.body}</p>
       {mail.attachment && <p className={`mail-attach${mail.attachment.claimed ? ' claimed' : ''}`}>
-        🎁 첨부 <i className="coin" />{Number(mail.attachment.coins).toLocaleString()}냥{mail.attachment.claimed ? ' · 받았어요' : ''}
+        🎁 첨부 <i className="coin" />{Number(mail.attachment.coins).toLocaleString()}냥{mail.attachment.claimed ? ' · 받았어요' : atCityHall ? ' · 서울시청 민원실에서 받아요' : ''}
       </p>}
       <div className="exit-confirm-actions">
         <button ref={closeRef} type="button" className="btn" onClick={close}>닫기 <kbd>Esc</kbd></button>
-        {mail.attachment && !mail.attachment.claimed && <button type="button" className="btn green" disabled={busy} onClick={() => { sfx.click(); onClaim(); }}>
-          🎁 {Number(mail.attachment.coins).toLocaleString()}냥 받기
-        </button>}
+        {mail.attachment && !mail.attachment.claimed && (atCityHall
+          ? <button type="button" className="btn green" onClick={() => { sfx.click(); onClose(); engine.guideCityHallFund?.(); }}>🏛️ 시청으로 길 안내</button>
+          : <button type="button" className="btn green" disabled={busy} onClick={() => { sfx.click(); onClaim(); }}>
+            🎁 {Number(mail.attachment.coins).toLocaleString()}냥 받기
+          </button>)}
         {go && <button type="button" className="btn green" onClick={jump}>{go.label}</button>}
       </div>
     </dialog>,

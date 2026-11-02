@@ -24,8 +24,8 @@ import com.ssafy.seoulisland.mail.MailService;
 public class StoryProgressionService {
     private static final String HASH = "0000000000000000000000000000000000000000000000000000000000000000";
     private static final long FARM_STARTER_FUND = 520;
-    /** 생활 정착 지원금 메일의 dedupe_key (메일함에서 받기 전까지 지갑에 안 들어간다). */
-    static final String FARM_STARTER_FUND_MAIL = "story:FARM_STARTER_FUND";
+    /** 생활 정착 지원금 메일의 dedupe_key (서울시청 민원실에서 받기 전까지 지갑에 안 들어간다 · MailService.CITY_HALL_KEYS). */
+    static final String FARM_STARTER_FUND_MAIL = MailService.STARTER_FUND_KEY;
     private static final long SEOUL_ARRIVAL_BONUS = 1_000;
     private static final Set<String> SUBWAY_STATIONS = Set.of("cityhall", "hongdae", "sindorim", "sadang", "gangnam", "jamsil", "wangsimni");
     /** 1막 마무리 단계: 서로 다른 수입 원장 3종 + 순수입 목표 (2번작업 4단계). */
@@ -796,7 +796,7 @@ public class StoryProgressionService {
 
     /**
      * 세 생활 체험을 끝낸 신규 주민이 텃밭 1칸(500)과 가장 싼 씨앗(20)을 마련할 수 있는 일회성 지원금.
-     * 지갑에 바로 넣지 않고 냥 첨부 메일로 보낸다 — 회원이 메일함에서 [받기] 를 눌러야 들어간다 (MailService.claim).
+     * 지갑에 바로 넣지 않고 냥 첨부 메일로 알린다 — 회원이 서울시청 민원실에 가서 받아야 들어간다 (MailService.claimAtCityHall).
      * main_story_reward_claims 는 메일을 보낼 때 한 번 남긴다 (한 사람에게 한 통). 받은 뒤에는 냥 내역이 같은 작업으로 묶여 금액이 보인다.
      */
     private void grantFarmStarterFund(UUID playerId) {
@@ -804,8 +804,8 @@ public class StoryProgressionService {
                 .param(playerId).query(Boolean.class).single()) return;
         UUID operation = operation(playerId, "FARM_STARTER_FUND");
         mail.sendCoins(playerId, MailService.Kind.STORY_REWARD, "🌱 생활 정착 지원금 520냥",
-                "김싸피가 보낸 생활 정착 지원금이에요. [받기] 를 누르면 520냥이 들어와요. "
-                        + "부동산에서 농장 땅(텃밭)을 사고, 농장 상점에서 씨앗을 사서 첫 농사를 지어 보세요.",
+                "김싸피가 신청해 둔 생활 정착 지원금이에요. 광화문광장 옆 서울시청 민원실에 가서 520냥을 받아 가세요. "
+                        + "받은 돈으로 부동산에서 농장 땅(텃밭)을 사고, 농장 상점에서 씨앗을 사서 첫 농사를 지어 보세요.",
                 Map.of("type", "STORY_REWARD", "rewardCode", "FARM_STARTER_FUND", "amount", FARM_STARTER_FUND),
                 FARM_STARTER_FUND_MAIL, FARM_STARTER_FUND, "MAIN_STORY_REWARD", operation);
         db.sql("""
