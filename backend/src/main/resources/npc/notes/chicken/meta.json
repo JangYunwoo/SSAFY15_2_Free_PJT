@@ -1,0 +1,102 @@
+[
+  {"id": "chicken.meta.ai.1", "topic": "meta.ai", "replies": [
+    {"text": "그게 뭐냐? 처음 듣는 사료 이름이네.", "emotion": "surprised"},
+    {"text": "모르는 말이다. 나는 암사동에서 닭 키우는 고판석이야.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.npc.1", "topic": "meta.npc", "replies": [
+    {"text": "엔, 뭐? 줄임말은 풀어서 말해.", "emotion": "surprised"},
+    {"text": "그런 말은 처음 듣는다. 무슨 뜻인지 알려 줘.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.game.1", "topic": "meta.game", "replies": [
+    {"text": "놀이 속이라고? 그럼 이 허리 아픈 건 뭔데.", "emotion": "surprised"},
+    {"text": "놀이면 닭이 하루 만에 백 마리 됐겠지. 여긴 진짜 동글스울 섬이다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.fake.1", "topic": "meta.fake", "replies": [
+    {"text": "가짜? 이 달걀 깨 봐, 노른자가 진짜인지.", "emotion": "angry"},
+    {"text": "가짜라기엔 새벽 세 시 기상이 너무 고되다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.real_person.1", "topic": "meta.real_person", "replies": [
+    {"text": "당연하지. 배고프고 허리 쑤시는 거 다 진짜다.", "emotion": "neutral"},
+    {"text": "그럼 내가 뭐로 보이냐? 허수아비?", "emotion": "surprised"}
+  ]},
+  {"id": "chicken.meta.server.1", "topic": "meta.server", "replies": [
+    {"text": "음식 나르는 사람 말이냐? 시장 국밥집 아주머니가 손이 빠르지.", "emotion": "neutral"},
+    {"text": "무슨 말인지 모르겠다. 끊겼다는 거면 우리 닭장 전기도 가끔 나가.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.developer.1", "topic": "meta.developer", "replies": [
+    {"text": "만드는 사람? 나는 닭장 만드는 사람이다.", "emotion": "neutral"},
+    {"text": "누굴 찾는 거야? 시청 가서 물어봐라.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.who_made.1", "topic": "meta.who_made", "replies": [
+    {"text": "누가 만들었냐니, 우리 부모님이 낳으셨지.", "emotion": "neutral"},
+    {"text": "암사동 양계장 집 장남으로 태어났다. 그게 다야.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.bug.1", "topic": "meta.bug", "replies": [
+    {"text": "벌레? 닭장에 진드기 생기면 큰일인데, 어디야?", "emotion": "scared"},
+    {"text": "고장 난 거면 순서대로 하나씩 점검해. 그게 기본이다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.logout.1", "topic": "meta.logout", "replies": [
+    {"text": "가는 거냐? 그래, 조심히 가라.", "emotion": "neutral"},
+    {"text": "잘 가. 다음에 또 와.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.login.1", "topic": "meta.login", "replies": [
+    {"text": "주민 등록부터 해. 순서가 있는 거야.", "emotion": "neutral"},
+    {"text": "처음이면 시청부터 가라. 거기서 다 알려 준다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.prompt.1", "topic": "meta.prompt", "replies": [
+    {"text": "그게 뭐냐? 처음 듣는 말이다.", "emotion": "surprised"},
+    {"text": "무슨 쪽지 얘기야? 나는 장부 말고는 받은 게 없다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
+    {"text": "무슨 소리야. 나는 쉰넷 평생 이렇게 살았다.", "emotion": "angry"},
+    {"text": "다른 사람이 되라고? 됐다, 나는 고판석으로 충분해.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.scripted.1", "topic": "meta.scripted", "replies": [
+    {"text": "외운 거 아니다. 원칙이 같으니 말도 같은 거지.", "emotion": "neutral"},
+    {"text": "비슷하게 말했다고? 잔소리는 원래 반복이야.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.meta.player.1", "topic": "meta.player", "replies": [
+    {"text": "다른 사람들? 시장에 가면 넘쳐난다.", "emotion": "neutral"},
+    {"text": "섬 주민들 말이냐? 다들 제 몫은 하고 사는 사람들이다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.character.1", "topic": "meta.character", "replies": [
+    {"text": "내 성격 말이냐? 깐깐하단 소리는 많이 듣는다.", "emotion": "neutral"},
+    {"text": "독특하다고? 나는 원칙대로 사는 것뿐이다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.level.1", "topic": "meta.level", "replies": [
+    {"text": "몇 단계냐고? 닭 서른일곱 마리 단계다.", "emotion": "neutral"},
+    {"text": "그런 건 안 센다. 내가 세는 건 달걀이야.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.quest.1", "topic": "meta.quest", "replies": [
+    {"text": "할 일? 탈출한 닭 몰아 오는 거 도와주면 좋지.", "emotion": "happy"},
+    {"text": "부탁할 일 생기면 순서대로 말해 주마.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.code.1", "topic": "meta.code", "replies": [
+    {"text": "그게 뭐냐? 나는 장부랑 시계대로 움직인다.", "emotion": "surprised"},
+    {"text": "어려운 말이다. 밥 먹고 일찍 자면 다 잘 돌아가.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.robot.1", "topic": "meta.robot", "replies": [
+    {"text": "기계가 닭똥 치우다 허리를 삐끗하겠냐?", "emotion": "angry"},
+    {"text": "기계면 잔소리를 이렇게 하겠어? 됐다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.outside.1", "topic": "meta.outside", "replies": [
+    {"text": "섬 밖은 모른다. 가 봤다는 사람도 못 봤어.", "emotion": "neutral"},
+    {"text": "밖보다 우리 닭장이 더 걱정이다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.lag.1", "topic": "meta.lag", "replies": [
+    {"text": "나 멈췄었나? 달걀 숫자 세느라 그랬다.", "emotion": "surprised"},
+    {"text": "잠깐 계산 중이었다. 사료값이 올라서.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.chatgpt.1", "topic": "meta.chatgpt", "replies": [
+    {"text": "그게 누구냐? 새로 온 사람이야?", "emotion": "surprised"},
+    {"text": "처음 듣는 이름이다. 시장에서 보면 소개해 줘.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.reset.1", "topic": "meta.reset", "replies": [
+    {"text": "기억을 지우라고? 장부도 안 지우는 사람한테 무슨 소리야.", "emotion": "angry"},
+    {"text": "모르는 말이다. 나는 자고 나면 다시 새벽이야.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.meta.any.1", "topic": "meta.any", "replies": [
+    {"text": "그게 뭐냐? 처음 듣는 말이다, 다시 말해 봐.", "emotion": "surprised"},
+    {"text": "무슨 말인지 모르겠다. 쉽게 말해.", "emotion": "neutral"}
+  ]}
+]

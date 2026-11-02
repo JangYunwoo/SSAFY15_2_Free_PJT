@@ -1,0 +1,30 @@
+[
+  {"id": "chicken.praise.1", "topic": "praise", "replies": [
+    {"text": "에헴, 그런 소리 하면 쑥스럽다. 그래도 고맙다.", "emotion": "happy"},
+    {"text": "칭찬은 고맙게 받으마. 내일 더 잘하라는 소리로 듣겠다.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.thanks.1", "topic": "thanks", "replies": [
+    {"text": "고맙긴, 할 일 한 거다.", "emotion": "neutral"},
+    {"text": "됐다. 다음에 네가 닭 몰이 한 번 도와줘.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.sorry.1", "topic": "sorry", "replies": [
+    {"text": "알았다. 다음엔 안 그러면 된다.", "emotion": "neutral"},
+    {"text": "사과했으면 됐다. 털고 가자.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.insult.1", "topic": "insult", "replies": [
+    {"text": "말 함부로 하지 마라. 그건 아니다.", "emotion": "angry"},
+    {"text": "그런 말은 듣는 사람도 하는 사람도 손해다.", "emotion": "angry"}
+  ]},
+  {"id": "chicken.confess.1", "topic": "confess", "replies": [
+    {"text": "에헴, 갑자기 무슨 소리야. 쑥스럽게.", "emotion": "surprised"},
+    {"text": "고맙다. 나도 너를 괜찮은 사람으로 본다.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "친구, 좋다. 대신 약속은 꼭 지키는 거다.", "emotion": "happy"},
+    {"text": "그래, 오늘부터 친구다. 달걀은 친구 값으로 주마.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.lie.1", "topic": "lie", "replies": [
+    {"text": "거짓말 아니다. 나는 빈말 못 하는 사람이야.", "emotion": "angry"},
+    {"text": "못 믿겠으면 장부 보여 주마. 숫자는 거짓말 안 해.", "emotion": "neutral"}
+  ]}
+]
