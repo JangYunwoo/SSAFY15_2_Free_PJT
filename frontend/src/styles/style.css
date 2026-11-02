@@ -24,7 +24,8 @@
 .fish-catch-card.rare { border-color: #b04ad1; box-shadow: 0 0 0 4px #f3dcff, var(--shadow-md); }
 .fish-catch-grade { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); padding: 2px 10px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .fish-catch-pic { width: 100%; padding: 6px 4px 2px; border-radius: 12px; background: radial-gradient(circle at 50% 60%, #dff2ff, #fff3d6 70%); }
-.fish-catch-pic .fish-art, .fishdex-pic .fish-art, .fish-bag-pic .fish-art { display: block; width: 100%; height: auto; }
+.fish-catch-pic .fish-art, .fish-bag-pic .fish-art { display: block; width: 100%; height: auto; }
+.fishdex-pic .fish-art { display: block; width: 100%; height: 100%; }
 .fish-catch-card strong { font-size: 18px; }
 .fish-catch-card small { color: #6b5a3c; font-size: 13px; font-weight: 700; }
 .fish-catch-card em { color: #8c4d12; font-size: 11px; font-style: normal; }
@@ -2779,8 +2780,15 @@ body:has(#garage) #phoneBtn { display: none; }
 .fishdex-card.unknown { opacity: 0.85; }
 .fishdex-grade { display: inline-block; padding: 0 5px; border-radius: 6px; color: #fff; font-size: 11px; font-weight: 700; }
 .fishdex-card .fishdex-grade { position: absolute; top: 4px; left: 4px; }
-.fishdex-pic.card { width: 100%; height: 48px; }
-.fishdex-pic.big { width: 100%; max-width: 320px; height: 150px; align-self: center; }
+.fishdex-pic.card { width: 100%; height: 50px; border-radius: 10px; background: radial-gradient(circle at 50% 60%, #dff2ff, #fff3d6 72%); }
+.fishdex-pic.big { width: 100%; max-width: 320px; height: 160px; align-self: center; }
+.fishdex-pic.big.front { max-width: 160px; }
+.fishdex-stage { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 8px 10px; border-radius: var(--r-md, 16px); border: var(--edge, 1.5px solid rgba(107,79,46,.28));
+  background: radial-gradient(circle at 50% 45%, #dff2ff, #fff3d6 70%); box-shadow: var(--shadow-sm); }
+.fishdex-stage.grade-Sp { border-color: #d99a00; box-shadow: 0 0 0 3px #fff1c2, var(--shadow-sm); }
+.fishdex-stage.grade-S { border-color: #b04ad1; box-shadow: 0 0 0 3px #f3dcff, var(--shadow-sm); }
+.fishdex-views { display: flex; gap: 6px; }
+.fishdex-views .chip { font-size: 13px; padding: 4px 14px; }
 .fishdex-steps { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--sub); }
 .fishdex-steps li.done { color: var(--fg); }
 .fishdex-detail { display: flex; flex-direction: column; gap: 6px; }
