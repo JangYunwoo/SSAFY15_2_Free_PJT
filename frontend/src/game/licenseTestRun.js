@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { toonMat } from './toon.js';
 import { signTexture } from './textures.js';
-import { CROSS, ROAD_W, PARKING, LINES, YARD, slopeHeight } from './licenseYard.js';
+import { CROSS, ROAD_W, PARKING, LINES, YARD } from './licenseYard.js';
 import { storyApi } from '../api/storyApi.js';
 import { createLicenseTest, stepLicenseTest, licenseTestHud, bayRect, STOP_LINES, START_POSE, RULES } from './licenseTest.js';
 
@@ -32,7 +32,7 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
     if (key === hudKey) return;
     hudKey = key; ui.set({ licenseTest: hud });
   }
-  function clear() { run = null; car.hillAssist = false; fx.set(null); show(null); returnCar(); } // 빌린 노란 연습차 반납
+  function clear() { run = null; fx.set(null); show(null); returnCar(); } // 빌린 노란 연습차 반납
 
   // 시험 보기: 시험장 밖이면 출발선까지 길 안내, 안이면 서버 판을 열고 출발선에 차를 세움
   async function begin() {
@@ -88,8 +88,6 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
     const s = run.state;
     if (s.status === 'running') {
       const before = s.mission;
-      // 언덕 출발 보조 (1101 #12): 경사로 · 신호 구간에서는 오르막에서도 속도가 덜 줄어 밀리는 느낌 없이 출발
-      car.hillAssist = s.mission <= 1;
       stepLicenseTest(s, { x: car.pos.x, z: car.pos.z, heading: car.heading, speed: car.v, driving: car.driving }, Math.min(dt, 0.1));
       // 구간 다시 하기: 차를 그 구간 처음으로 옮긴다
       if (s.retry) {
@@ -157,9 +155,9 @@ function buildEffects(scene) {
       if (!s) return;
       const on = s.mission === 1 && s.light === 'green' ? 'green' : 'red';
       for (const [k, m] of Object.entries(lamps)) m.material.color.copy(k === on ? colors[k] : dark);
-      const stop = s.mission === 0 ? STOP_LINES.slope : s.mission === 1 && s.light === 'red' ? STOP_LINES.light : null;
+      const stop = s.mission === 0 ? STOP_LINES.stop : s.mission === 1 && s.light === 'red' ? STOP_LINES.light : null;
       line.visible = !!stop;
-      if (stop) line.position.set(stop.x, (slopeHeight(stop.x, stop.z) ?? 0) + 0.06, stop.z);
+      if (stop) line.position.set(stop.x, 0.06, stop.z);
       const r = bayRect(s.bay), parking = s.mission === 2;
       bayFloor.visible = star.visible = parking;
       bayFloor.position.set((r.x0 + r.x1) / 2, 0.06, (r.z0 + r.z1) / 2);
