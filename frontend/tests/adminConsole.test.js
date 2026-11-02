@@ -117,7 +117,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
 });
 
 test('유저 상세 메인 미션 관리 UI는 상태 · 미션 켜기 끄기 · 아무 차수나 켜기를 제공한다', () => {
-  const source = readFileSync(new URL('../admin/AdminApp.jsx', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../admin/Players.jsx', import.meta.url), 'utf8');
   assert.match(source, /메인 미션 진척도 관리/);
   assert.match(source, /현재 차수/);
   assert.match(source, /현재 단계 코드/);
@@ -226,9 +226,10 @@ test('사유를 받게 바뀐 버튼: 시즌 켜기 · 끝내기 · 공지 내�
 });
 
 test('사유 입력칸 · 감사 탭 요청 ID 열이 화면에 있다', () => {
-  const app = readFileSync(new URL('../admin/AdminApp.jsx', import.meta.url), 'utf8');
-  assert.match(app, /<th>요청 ID<\/th>/);
-  assert.match(app, /r\.requestId/);
+  const audit = readFileSync(new URL('../admin/Audit.jsx', import.meta.url), 'utf8');
+  assert.match(audit, /<th>요청 ID<\/th>/);
+  assert.match(audit, /r\.requestId/);
+  const app = readFileSync(new URL('../admin/Notices.jsx', import.meta.url), 'utf8');
   assert.match(app, /announcements\/\$\{a\.id\}\/cancel`, \{ reason \}/);
   assert.match(app, /maintenance\/\$\{open\.id\}\/end`, \{ reason \}/);
   const seasons = readFileSync(new URL('../admin/Seasons.jsx', import.meta.url), 'utf8');

@@ -4,11 +4,23 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
 .admin { display: flex; min-height: 100vh; }
-nav { width: 180px; padding: 16px 12px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; background: var(--card); }
-nav h1 { font-size: 16px; margin: 0 0 12px; }
-nav button { text-align: left; background: none; color: var(--ink); border: 0; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
-nav button.on { background: var(--accent); color: #fff; }
-nav a { margin-top: auto; color: var(--muted); font-size: 13px; padding: 8px 10px; }
+/* 왼쪽 메뉴: 묶음 제목 + 탭 (주소 # 링크라 새 탭으로 열기 · 뒤로가기가 된다) */
+nav.side { width: 200px; flex-shrink: 0; padding: 16px 10px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; background: var(--card); position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+nav.side h1 { font-size: 16px; margin: 0 6px 8px; }
+.side-group { display: flex; flex-direction: column; gap: 1px; margin-bottom: 8px; }
+.side-group h2 { margin: 6px 8px 2px; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
+.side-group a { display: block; padding: 6px 10px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 14px; }
+.side-group a:hover { background: var(--bg); }
+.side-group a.on { background: var(--accent); color: #fff; font-weight: 600; }
+.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.side-foot a { color: var(--muted); font-size: 13px; padding: 6px 10px; }
+.side-foot button { text-align: left; }
+@media (max-width: 760px) {
+  .admin { flex-direction: column; }
+  nav.side { width: auto; height: auto; position: static; border-right: 0; border-bottom: 1px solid var(--line); }
+  .side-group { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .side-group h2 { width: 100%; }
+}
 main { flex: 1; padding: 20px; min-width: 0; }
 main.center { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
