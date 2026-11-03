@@ -288,7 +288,7 @@ test('actual train arrival reports the idempotent subway story event', () => {
   assert.match(engineSource, /currentStep === 'RIDE_TO_BORI'\) void mainStory\.boriMet\(\)/);
   assert.match(engineSource, /lookCode === 'kpop'[\s\S]{0,160}currentStep === 'MEET_YUNA'[\s\S]{0,300}mainStory\.yunaMet\(\)/);
   assert.match(engineSource, /kind === 'subway'[\s\S]*s\.id === 'cityhall'/);
-  assert.match(engineSource, /kind === 'gangnam'[\s\S]*p\.id === 'gangnamstn'/);
+  assert.match(engineSource, /kind === 'gangnam'\) \{\s*const yuna = storyMinigameEntry\(world\.interactables\)\?\.villager;\s*target = yuna \? \{ x: yuna\.x, z: yuna\.z \} : null/);
 });
 
 test('late refresh and mutation responses from a previous owner never leak story progress', async () => {
