@@ -18,6 +18,61 @@ globalThis.speechSynthesis = {
 globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
 const notFound = () => Object.assign(new Error('없음'), { code: 'SPEECH_PART_NOT_FOUND' });
 
+test('unplayable server audio falls back to browser speech without requesting a GPU', async () => {
+  const originalAudio = globalThis.Audio;
+  globalThis.Audio = class {
+    play() { setTimeout(() => this.onerror?.(new Error('decode failed')), 0); return Promise.resolve(); }
+    pause() {}
+  };
+  try {
+    log.length = 0;
+    npcApi.speech = async (_code, _id, part) => { if (part > 0) throw notFound(); return { name: 'invalid-wav' }; };
+    await new NpcSpeaker().say('seohyun', 'broken', '오늘도 만나서 반가워.', 1);
+    assert.deepEqual(log, ['browser 오늘도 만나서 반가워.']);
+  } finally { globalThis.Audio = originalAudio; }
+});
+
+test('rejected prebaked audio playback falls back to browser speech', async () => {
+  const originalAudio = globalThis.Audio;
+  globalThis.Audio = class {
+    play() { return Promise.reject(new Error('playback blocked')); }
+    pause() {}
+  };
+  try {
+    log.length = 0;
+    npcApi.prebaked = async () => ({ name: 'blocked-wav' });
+    await new NpcSpeaker().sayFile('/voice.wav', '천천히 같이 걸어요.', 1);
+    assert.deepEqual(log, ['browser 천천히 같이 걸어요.']);
+  } finally { globalThis.Audio = originalAudio; }
+});
+
+test('a late playback rejection from a cancelled line does not stop the newest audio', async () => {
+  const originalAudio = globalThis.Audio;
+  let count = 0, rejectOld;
+  const paused = [];
+  globalThis.Audio = class {
+    constructor() { this.id = ++count; }
+    play() {
+      if (this.id === 1) return new Promise((_resolve, reject) => { rejectOld = reject; });
+      setTimeout(() => this.onended?.(), 10);
+      return Promise.resolve();
+    }
+    pause() { paused.push(this.id); }
+  };
+  try {
+    npcApi.speech = async (_code, _id, part) => { if (part > 0) throw notFound(); return { name: 'voice' }; };
+    const speaker = new NpcSpeaker();
+    const old = speaker.say('seohyun', 'old', '예전 대사야.');
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    const current = speaker.say('seohyun', 'new', '새로운 대사야.');
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    rejectOld(new Error('cancelled'));
+    await Promise.all([old, current]);
+    assert.equal(count, 2);
+    assert.deepEqual(paused, [1]);
+  } finally { globalThis.Audio = originalAudio; }
+});
+
 test('plays sentence by sentence and asks for the next one while the current one plays', async () => {
   log.length = 0;
   const asked = [];
