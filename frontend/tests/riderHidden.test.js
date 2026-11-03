@@ -352,3 +352,23 @@ test('remote: near LOD keeps a positive animation delta on every frame', () => {
   assert.equal(deltas.length, 2);
   assert.ok(deltas.every((dt) => dt > 0));
 });
+
+test('remote: mid-distance render transforms are throttled while every network pose is retained', () => {
+  const { others, step, pose, r } = setup();
+  const sample = others.sample.bind(others);
+  let samples = 0;
+  others.sample = (...args) => { samples++; return sample(...args); };
+  const at = (x, advanceMs, anim = 'idle') => step({ ...pose(null, anim), x, z: 0 }, { advanceMs });
+
+  at(40, 1000); // Move from the near bootstrap position.
+  at(41, 1010); // Establish the mid-distance deadline.
+  const baseline = samples;
+  at(42, 1020);
+  assert.equal(samples, baseline, 'a mid-distance transform is not sampled again before 50 ms');
+  assert.equal(r().buf.at(-1).x, 42, 'the newest server pose is still buffered');
+
+  at(43, 1080);
+  assert.equal(samples, baseline + 1, 'the render transform catches up at the mid-distance cadence');
+  at(44, 1090, 'run');
+  assert.equal(samples, baseline + 2, 'an animation state change applies immediately');
+});

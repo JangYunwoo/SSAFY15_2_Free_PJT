@@ -16,6 +16,10 @@ export function remoteAnimationInterval(lod) {
   return 0;
 }
 
+// Network snapshots keep arriving at their normal cadence. Only applying the
+// interpolated pose to render transforms is reduced outside the near tier.
+export const remoteTransformInterval = remoteAnimationInterval;
+
 export function remoteCrowdPlan(entries, fps = 60) {
   const measured = Number.isFinite(fps) && fps > 0 ? fps : 60;
   const detailBudget = measured < 35 ? 3 : measured < 45 ? 4 : 6;
