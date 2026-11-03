@@ -21,12 +21,14 @@ reject_rule() {
   fi
 }
 
-# develop-target MRs stay local; only the develop -> main integration MR runs tests.
-require_rule "'\$CI_PIPELINE_SOURCE == \"merge_request_event\" && \$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"main\"'"
+# develop-target MRs stay local; only the develop -> master release MR runs tests.
+require_rule "'\$CI_PIPELINE_SOURCE == \"merge_request_event\" && \$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"master\"'"
 reject_rule '\$CI_PIPELINE_SOURCE == "merge_request_event"'
 reject_rule "'\$CI_COMMIT_BRANCH == \"develop\" && \$CI_PIPELINE_SOURCE == \"schedule\"'"
+reject_rule "'\$CI_PIPELINE_SOURCE == \"merge_request_event\" && \$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"main\"'"
 
-# A main push still creates the production deployment pipeline.
-require_rule "'\$CI_COMMIT_BRANCH == \"main\" && \$CI_PIPELINE_SOURCE == \"push\"'"
+# Only a master push creates the production deployment pipeline. main is retained without deployment.
+require_rule "'\$CI_COMMIT_BRANCH == \"master\" && \$CI_PIPELINE_SOURCE == \"push\"'"
+reject_rule "'\$CI_COMMIT_BRANCH == \"main\" && \$CI_PIPELINE_SOURCE == \"push\"'"
 
 echo "CI workflow rules check passed"
