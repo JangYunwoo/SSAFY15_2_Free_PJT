@@ -1,0 +1,31 @@
+✔ generated skins preserve geometry, source materials, game marks and transforms (7.7497ms)
+✔ roulette decoration keeps outcome meshes and hides only duplicate cabinet title (3.3144ms)
+✔ all four original files load as visual-only studies and invalid or missing assets fail (4.6398ms)
+✖ casino loads bounded runtime textures while retaining the source artwork (4.4795ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 204.122
+
+✖ failing tests:
+
+test at frontend\tests\casinoAssetStudy.test.js:58:1
+✖ casino loads bounded runtime textures while retaining the source artwork (4.4795ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^\/textures\/casino\/runtime\/[^/]+\.webp$/. Input:
+
+  '/textures/casino/roulette-cabinet-v1.png'
+
+      at TestContext.<anonymous> (file:///C:/Users/SSAFY/.codex/worktrees/0907/S15P31B206/frontend/tests/casinoAssetStudy.test.js:64:34)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '/textures/casino/roulette-cabinet-v1.png',
+    expected: /^\/textures\/casino\/runtime\/[^/]+\.webp$/,
+    operator: 'match',
+    diff: 'simple'
+  }
