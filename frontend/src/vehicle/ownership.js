@@ -32,6 +32,15 @@ export const filterByGrade = (items, grade) => (grade ? (items ?? []).filter((it
  */
 export const isFreeBaseCar = (v) => !!v && v.appearanceKind === 'PROCEDURAL' && v.grade !== 'ELITE' && v.modelCode !== 'racing-f1';
 
+/** 차가 없을 때 V · 폰 '내 차 부르기' 안내 */
+export const NO_CAR_MESSAGE = '아직 내 차가 없어요. 운전면허를 딴 뒤 부릉부릉 자동차 매장에서 차를 사 주세요';
+
+/**
+ * 내 차를 부를 수 있는지. 기본 차는 없다 — 매장에서 산 차(서버가 인정한 차, 예전 무료 기본 차는 서버가 뺌) ·
+ * 저장해 소환한 그린 탈것 · 면허 시험장 노란 연습차만. 손님은 차가 없다
+ */
+export const canCallCar = ({ ownCarId = null, drawnRide = false, licenseRental = false } = {}) => !!ownCarId || !!drawnRide || !!licenseRental;
+
 /** 그 등급에 한 대 더 가질 수 있는지 (모르면 막지 않는다 — 서버가 다시 확인) */
 export function hasRoom(counts, grade = 'COMMON', limit = PER_GRADE) {
   if (!counts) return true;

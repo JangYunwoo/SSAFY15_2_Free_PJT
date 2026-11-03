@@ -137,7 +137,8 @@ import { CUSTOM_ITEMS } from '../data/customization.js';
 import { prefs } from './prefs.js';
 import { riderShown } from './riderVisibility.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
-import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
+import { activeVehicle, chooseVehicle, findWorld } from '../api/vehicleApi.js';
+import { canCallCar, NO_CAR_MESSAGE } from '../vehicle/ownership.js';
 import { saveJob } from '../api/generationApi.js';
 import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
@@ -2654,6 +2655,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (taxi.riding) { toast('수상택시에서 내린 다음 내 차를 탈 수 있어요'); return; }
     if (car.driving) { leaveCar(); return; }
     if (ride.riding) { toast('친구 차에서 내린 다음 내 차를 탈 수 있어요'); return; }
+    // 기본 차는 없다: 매장에서 산 차(서버 차) · 저장한 그린 탈것 · 면허 시험 연습차만 부를 수 있다
+    if (!canCallCar({ ownCarId, drawnRide: !!drawnRide, licenseRental })) { sfx.miss(); toast(NO_CAR_MESSAGE); return; }
     if (car.call(player.position.x, player.position.z, yaw, player.position.y)) enterCar();
     else { sfx.miss(); toast('여기는 차를 탈 공간이 없어요. 넓은 길에서 타 주세요'); }
   }
@@ -2661,6 +2664,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let drawnBase = null;
   let myWorldId = null, myAssetId = null; // 지금 서버에서 고른 내 차 (그린 판 차를 탈 때는 안 씀)
   let myVehicleAssetId = null; // 지금 실제로 끼운 AI 차 (기본 차·그린 판 차면 null) · 베타 분석용
+  // 서버가 인정한 내 차 (매장에서 산 차 · F1 보상). 모양을 못 받아도 차는 내 것. 예전 무료 기본 차는 서버가 빼고 준다
+  let ownCarId = null;
   let myVehicleDetail = null; // 그 차의 서버 상세 (카트 레이스 외형 snapshot 재료)
 
   // 🎨 그린 탈것 (그림 → 3D 실루엣): 몸통을 공통 섀시(chassisFor · mountBody)에 얹어 내 차로 쓴다
@@ -2719,6 +2724,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (fresh !== true) drawn = null;
     let r = null;
     if (drawn) {
+      if (owner) ownCarId = await findWorld().then((w) => (w ? activeVehicle(w.id) : null)).then((d) => d?.vehicleAssetId ?? null).catch(() => ownCarId);
       try { const base = { body: car.body, wheels: car.wheels.map((w) => w.visible) }; await equipDrawnCar(car, marketApi.previewUrl(drawn), () => epoch === sessionVersion() && owner === save.playerId && prefs.get(CAR_DESIGN) === drawn); drawnBase = base; r = { applied: true, drawn }; }
       catch { /* 그림을 못 받으면 서버에 저장해 둔 차로 */ }
     }
@@ -2729,6 +2735,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!r.applied && (r.reason === 'no-world' || r.reason === 'not-chosen') && epoch === sessionVersion()) useLocalChassis();
       if (r.world) myWorldId = r.world.id;
       myAssetId = r.detail?.vehicleAssetId ?? null;
+      // 서버가 답했을 때만 (차 있음 · 안 고름) 바꾼다. 네트워크 오류면 이전 값 그대로
+      if (r.detail || r.reason === 'not-chosen' || r.reason === 'no-world') ownCarId = owner ? myAssetId : null;
     }
     sharedVehicle = r.drawn ? null : myAssetId;
     net.vehicleChanged(sharedVehicle);
