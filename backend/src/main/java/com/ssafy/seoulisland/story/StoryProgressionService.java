@@ -1089,6 +1089,21 @@ public class StoryProgressionService {
                     new StoryLoan(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3))).optional().orElse(null);
             if (purchased != null) return purchased;
         }
+        StoryLoan preowned = db.sql("""
+                SELECT l.id,l.collateral_asset_id,'PREOWNED_HOME_MORTGAGE'
+                  FROM loans l
+                  JOIN coin_transactions disburse ON disburse.player_id=l.player_id AND disburse.reason_type='LOAN_DISBURSE'
+                       AND disburse.reason_id=l.id AND disburse.business_operation_id=l.business_operation_id
+                  JOIN coin_transactions bought ON bought.player_id=l.player_id AND bought.reason_type='PROPERTY_BUY'
+                       AND bought.business_operation_id=l.business_operation_id AND bought.reason_id=l.collateral_asset_id
+                  JOIN owned_assets oa ON oa.id=l.collateral_asset_id AND oa.owner_player_id=l.player_id
+                       AND oa.asset_type='PROPERTY' AND oa.lifecycle_status IN ('ACTIVE','SUSPENDED')
+                  JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
+                 WHERE l.player_id=? AND l.kind='MORTGAGE' AND l.principal>=?
+                 ORDER BY (l.status='PAID') DESC,l.created_at DESC LIMIT 1
+                """).params(id, pacing.firstHomeMinLoan()).query((rs, n) ->
+                new StoryLoan(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3))).optional().orElse(null);
+        if (preowned != null) return preowned;
         if (!legacy) return null;
         return db.sql("""
                 SELECT l.id,l.collateral_asset_id,'EXISTING_HOME_MORTGAGE'
