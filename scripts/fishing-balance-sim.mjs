@@ -18,7 +18,7 @@ const catalog = JSON.parse(readFileSync(join(ROOT, 'backend/src/main/resources/f
 const SEED = 20261031;
 const DRAWS = 10_000;
 const DAILY_CAP = 1_500; // DailyFishSaleCap 기본값
-const TARGET_LAND_HOURLY = 900; // IncomeSource.FISHING.hourlyIncome
+const TARGET_LAND_HOURLY = 9000; // IncomeSource.FISHING.hourlyIncome
 
 // ---- 한 번 던지기 시간 모델 (초) ----
 // 힘 모으기 · 날아감 · 입질 대기 · 반응 · 릴 감기 · 끌어올림 · 회수 · 결과 표시
@@ -293,7 +293,7 @@ for (const s of [...catalog.species].sort((a, b) => a.rank - b.rank))
   out.push(`| ${s.rank} | ${s.grade} | \`${s.code}\` | ${s.name} | ${s.basePrice} | ${catalog.sizeClasses.map((c) => price(s, c)).join(' | ')} |`);
 out.push('');
 
-if (landAvg < TARGET_LAND_HOURLY * 0.9 || landAvg > TARGET_LAND_HOURLY * 1.1) errors.push(`육지 평균 ${fmt(landAvg)} 이 900±10% 밖`);
+if (landAvg < TARGET_LAND_HOURLY * 0.9 || landAvg > TARGET_LAND_HOURLY * 1.1) errors.push(`육지 평균 ${fmt(landAvg)} 이 ${TARGET_LAND_HOURLY}±10% 밖`);
 if (!(avgNet(coastal) > landAvg && avgNet(offshore) > avgNet(coastal))) errors.push('배 순수입이 육지 < 연안 < 먼바다 순서가 아님');
 
 console.log(out.join('\n'));

@@ -7,7 +7,7 @@
   "caps": {
     "codeBound": true,
     "GAME_REWARD": 3000,
-    "FISH_SALE": 1500,
+    "FISH_SALE": 2000,
     "NPC_REQUEST": 800,
     "SEASON_REWARD": 8000,
     "FARM_SALE": 2000,
@@ -43,8 +43,8 @@
       "cap": "GAME_REWARD", "runMinutes": 4, "hourly": { "p10": 200, "p50": 700, "p90": 900 } },
     { "key": "COOP_BUILD", "incomeSource": "COOP_BUILD", "designHourly": 700, "designHourlyCost": 0, "fatigue": true, "countsAsIncome": true,
       "cap": "GAME_REWARD", "runMinutes": 10, "hourly": { "p10": 300, "p50": 700, "p90": 900 } },
-    { "key": "FISHING", "incomeSource": "FISHING", "designHourly": 900, "designHourlyCost": 0, "fatigue": false, "countsAsIncome": true,
-      "cap": "FISH_SALE", "runMinutes": 1, "hourly": { "p10": 786, "p50": 931, "p90": 1280 }, "note": "7번 시뮬 (한강 786 · 육지 931 · 먼바다 배 순 1,280)" },
+    { "key": "FISHING", "incomeSource": "FISHING", "designHourly": 9000, "designHourlyCost": 0, "fatigue": false, "countsAsIncome": true,
+      "cap": "FISH_SALE", "runMinutes": 1, "hourly": { "p10": 7860, "p50": 9310, "p90": 12800 }, "note": "7번 시뮬 × 생선 값 10배 (2026-11-03, 한강 7,860 · 육지 9,310 · 먼바다 배 순 12,800)" },
     { "key": "FARMING", "incomeSource": "FARMING", "designHourly": 750, "designHourlyCost": 250, "fatigue": false, "countsAsIncome": true,
       "model": "farm", "note": "shared/crops.json 을 그대로 읽어 칸 · 단계 · 물주기를 흉내 낸다 (작물 하루 한도 softCaps.FARM_SALE, 기본 꺼짐)" }
   ],
@@ -68,7 +68,7 @@
     "FARM_STARTER": 520,
     "SIDE_CASINO": 250,
     "FINALE": 5000,
-    "FISH_DEX_TOTAL": 830,
+    "FISH_DEX_TOTAL": 9530,
     "unbound": ["SIDE_CASINO", "FISH_DEX_TOTAL"],
     "unboundWhy": "SIDE_CASINO 는 StoryProgressionService 안 리터럴, FISH_DEX_TOTAL 은 7번 도감 합계 추정 (1-1 표)"
   },
@@ -132,7 +132,7 @@
         "assumption": { "printsPerWeek": { "NEW": 0, "CASUAL": 2, "SKILLED": 3, "GRINDER": 3 }, "reserve": 500,
           "note": "13번 5장 · 10장 #9 홍보 전단 (BusinessService.printFlyer, 사업 v2 와 같이 켜짐). 정산 전 주마다 n번 인쇄 (잔액 500 남길 때만)" } },
       "assumption": {
-        "fishUnitValue": 40,
+        "fishUnitValue": 400,
         "siteBps": 5000,
         "siteNote": "BusinessSiteProvider 기본 구현 = 노점만 (11번 사업장 규칙 전)",
         "missionsDoneRate": { "NEW": 0.5, "CASUAL": 0.7, "SKILLED": 1.0, "GRINDER": 1.0 },

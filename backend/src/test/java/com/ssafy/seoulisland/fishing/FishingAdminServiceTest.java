@@ -80,14 +80,14 @@ class FishingAdminServiceTest {
         assertThatThrownBy(() -> admin.updateSpecies(me, "NOPE", new SpeciesUpdate(null, null, 5L, null, null, "없는 어종")))
                 .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_SPECIES_NOT_FOUND");
         try {
-            var r = admin.updateSpecies(me, "GOBY", new SpeciesUpdate(null, null, 6L, null, false, "숨기기 테스트"));
+            var r = admin.updateSpecies(me, "GOBY", new SpeciesUpdate(null, null, 60L, null, false, "숨기기 테스트"));
             assertThat(r.get("warnings").toString()).contains("기준가");
             assertThat(rules.current().byCode("GOBY").visible()).isFalse();
-            assertThat(rules.current().byCode("GOBY").price()).isEqualTo(6L);
+            assertThat(rules.current().byCode("GOBY").price()).isEqualTo(60L);
             assertThat(rules.current().pool(new FishingRules.Conditions("HAN_RIVER", FishingRules.Access.SHORE, false, "SPRING", "BASIC")))
                     .noneMatch(e -> e.species().code().equals("GOBY"));
         } finally {
-            admin.updateSpecies(me, "GOBY", new SpeciesUpdate(null, null, 4L, null, true, "되돌림"));
+            admin.updateSpecies(me, "GOBY", new SpeciesUpdate(null, null, 40L, null, true, "되돌림"));
         }
         assertThat(rules.current().byCode("GOBY").visible()).isTrue();
     }

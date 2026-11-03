@@ -18,7 +18,7 @@ import com.ssafy.seoulisland.fishing.FishingRules.Entry;
  * 서버 추첨 엔진({@link FishingRules#draw})으로 1만 회씩 던져 경제 기준 안인지 본다 (scripts/fishing-balance-sim.mjs 와 같은 시간 모델).
  *
  * <ul>
- *   <li>육지(물가 4구역) 평균 시간당 순수입 900냥 ±10% (IncomeSource.FISHING), 모든 시간대 · 계절 · 미끼 조합에서</li>
+ *   <li>육지(물가 4구역) 평균 시간당 순수입 9,000냥 ±10% (IncomeSource.FISHING), 모든 시간대 · 계절 · 미끼 조합에서</li>
  *   <li>순수입 순서: 육지 &lt; 연안 배 &lt; 먼바다 배 (배 · 미끼 비용을 뺀 뒤)</li>
  *   <li>등급 · 크기 분포가 설정값의 4σ 안</li>
  * </ul>
@@ -26,7 +26,7 @@ import com.ssafy.seoulisland.fishing.FishingRules.Entry;
 class FishingBalanceSimulationTest {
     static final int DRAWS = 10_000;
     static final long SEED = 20261031L;
-    static final double TARGET = 900;
+    static final double TARGET = 9000;
 
     record Scenario(String zone, Access access) {}
 
@@ -201,8 +201,8 @@ class FishingBalanceSimulationTest {
     void sale_price_is_base_times_size_multiplier_and_never_zero() {
         FishingRules.Species minnow = rules.byCode("MINNOW");
         FishingRules.Species grouper = rules.byCode("LONGTOOTH_GROUPER");
-        assertThat(FishingRules.salePrice(minnow.price(), FishingRules.SIZES.getFirst())).isEqualTo(2); // 2 × 0.75 = 1.5 → 2
-        assertThat(FishingRules.salePrice(grouper.price(), FishingRules.SIZES.getLast())).isEqualTo(1000);
+        assertThat(FishingRules.salePrice(minnow.price(), FishingRules.SIZES.getFirst())).isEqualTo(15); // 20 × 0.75 = 15
+        assertThat(FishingRules.salePrice(grouper.price(), FishingRules.SIZES.getLast())).isEqualTo(10000);
         assertThat(FishingRules.salePrice(1, FishingRules.SIZES.getFirst())).isEqualTo(1);
     }
 
