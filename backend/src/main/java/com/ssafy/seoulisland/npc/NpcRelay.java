@@ -56,7 +56,7 @@ class NpcRelay implements NpcLlm {
     static final int QUEUE_MAX = 32;
     /**
      * 상태를 안 보내는 예전 릴레이의 자리 수. 데스크탑 RTX 4060 부하 테스트(docs/ops/npc-capacity-desk.md): 글 대답은 10명까지
-     * 느린 10%도 3초 안 → 자리 8 (80%). 노트북 등은 모르니 보수적으로 4, 데스크탑은 NPC_RELAY_SLOTS=8
+     * 빠른 대답은 동시 3~4명이고 5명부터 느린 5%가 5초를 넘음 → 데스크탑도 NPC_RELAY_SLOTS=4
      */
     static final int DEFAULT_SLOTS = 4;
     /** 서버 목소리 자리 (CPU MeloTTS 는 한 문장씩이라 3명부터 첫 목소리가 4초를 넘었다 → 2) */
