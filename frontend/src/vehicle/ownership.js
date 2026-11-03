@@ -2,19 +2,44 @@
 //  탈것 보유 규칙 (화면용 · 정본은 서버 VehicleGradeLimits)
 //  - 등급마다 5대: 차(AI · 기본 차)와 그린 탈것을 합쳐 센다. 모델이 없거나 안 가진 모델이면 일반
 //  - 매장 · G 키 · 폰은 같은 차고 관리 화면. 진행 중이던 제작 작업은 결과 확인만 허용
-//  - 처음 받은 기본 차는 다시 받을 수 없어 지우지 않는다. 지워도 냥은 돌려주지 않는다
+//  - 기본 차는 무료로 주지 않는다 (자동차 매장에서 산다). 예전에 받은 무료 기본 차는 목록에서 뺀다. 지워도 냥은 돌려주지 않는다
 // ============================================================
 import { GRADE_ORDER, GRADES } from '../game/vehicleModels.js';
 
 export const PER_GRADE = 5;
+/** F1 보상은 레이싱 리그를 모두 끝내면 한 대만 받는다 (서버 racing_reward_vehicles 가 정본) */
+export const ELITE_LIMIT = 1;
+export const gradeLimit = (code, limit = PER_GRADE) => (code === 'ELITE' ? ELITE_LIMIT : limit);
 
-/** 등급별 보유 줄: [{ code, name, color, count, limit, full }] — counts 는 서버 목록 응답 gradeCounts */
+/**
+ * 등급별 보유 줄: [{ code, name, color, count, limit, full, locked }] — counts 는 서버 목록 응답 gradeCounts
+ *  F1 보상은 1/1, 아직 못 받았으면 locked (회색)
+ */
 export function gradeSummary(counts, limit = PER_GRADE) {
   return GRADE_ORDER.map((code) => {
-    const count = Math.max(0, Number(counts?.[code]) || 0);
-    return { code, name: GRADES[code].name, color: GRADES[code].color, count, limit, full: count >= limit };
+    const count = Math.max(0, Number(counts?.[code]) || 0), max = gradeLimit(code, limit);
+    return { code, name: GRADES[code].name, color: GRADES[code].color, count, limit: max, full: count >= max, locked: code === 'ELITE' && count === 0 };
   });
 }
+
+/** 등급 칩 필터: 같은 칩을 다시 누르면 전체 */
+export const toggleGradeFilter = (current, code) => (current === code ? null : code);
+export const filterByGrade = (items, grade) => (grade ? (items ?? []).filter((it) => it.grade === grade) : items);
+
+/**
+ * 예전에 무료로 받은 기본 차(절차형 seoul-car). 이제 기본 차는 주지 않고 자동차 매장에서만 산다 —
+ * 목록 · 등급 집계에서 뺀다. F1 보상도 절차형이지만 보상 차라 남긴다
+ */
+export const isFreeBaseCar = (v) => !!v && v.appearanceKind === 'PROCEDURAL' && v.grade !== 'ELITE' && v.modelCode !== 'racing-f1';
+
+/** 차가 없을 때 V · 폰 '내 차 부르기' 안내 */
+export const NO_CAR_MESSAGE = '아직 내 차가 없어요. 운전면허를 딴 뒤 부릉부릉 자동차 매장에서 차를 사 주세요';
+
+/**
+ * 내 차를 부를 수 있는지. 기본 차는 없다 — 매장에서 산 차(서버가 인정한 차, 예전 무료 기본 차는 서버가 뺌) ·
+ * 저장해 소환한 그린 탈것 · 면허 시험장 노란 연습차만. 손님은 차가 없다
+ */
+export const canCallCar = ({ ownCarId = null, drawnRide = false, licenseRental = false } = {}) => !!ownCarId || !!drawnRide || !!licenseRental;
 
 /** 그 등급에 한 대 더 가질 수 있는지 (모르면 막지 않는다 — 서버가 다시 확인) */
 export function hasRoom(counts, grade = 'COMMON', limit = PER_GRADE) {
@@ -59,7 +84,7 @@ export const canSellVehicle = (v) => !!v && v.appearanceKind === 'GLB' && v.grad
 export function garageItems(cars = [], drawn = [], activeCar = null) {
   const rank = (g) => { const i = GRADE_ORDER.indexOf(g); return i < 0 ? 0 : i; };
   const out = [
-    ...(cars ?? []).map((v) => ({ key: `car:${v.assetId}`, kind: 'car', id: v.assetId, grade: GRADES[v.grade] ? v.grade : 'COMMON',
+    ...(cars ?? []).filter((v) => !isFreeBaseCar(v)).map((v) => ({ key: `car:${v.assetId}`, kind: 'car', id: v.assetId, grade: GRADES[v.grade] ? v.grade : 'COMMON',
       createdAt: v.createdAt, active: v.assetId === activeCar, sellable: canSellVehicle(v), deletable: canDeleteVehicle(v), raw: v })),
     ...(drawn ?? []).map((v) => ({ key: `drawn:${v.id}`, kind: 'drawn', id: v.id, grade: GRADES[v.grade] ? v.grade : 'COMMON',
       createdAt: v.createdAt, active: !!v.active, sellable: false, deletable: true, raw: v })),

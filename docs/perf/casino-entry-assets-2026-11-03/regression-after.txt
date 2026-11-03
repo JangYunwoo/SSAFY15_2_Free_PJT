@@ -1,0 +1,15 @@
+✔ generated skins preserve geometry, source materials, game marks and transforms (7.4406ms)
+✔ roulette decoration keeps outcome meshes and hides only duplicate cabinet title (2.6583ms)
+✔ all four original files load as visual-only studies and invalid or missing assets fail (2.9049ms)
+✔ casino loads bounded runtime textures while retaining the source artwork (20.2674ms)
+✔ preview places the original wheel and nine paired terminals/seats without game interactions (139.8322ms)
+✔ a failed original model load leaves no partial installation in the scene (105.7223ms)
+✔ failed generated art loading does not silently show incomplete furniture (0.4071ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 689.7056

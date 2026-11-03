@@ -61,8 +61,8 @@ public class PropertyController {
     record Enter(@NotNull Map<String, Object> returnPosition) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
-    /** floor: 2층집의 층 (0 = 1층 · 1 = 2층, 안 보내면 1층) */
-    record Item(@NotNull String itemId, @NotNull Double x, @NotNull Double z, @NotNull Integer rot, Integer floor) {
+    /** floor: 2층집의 층 (0 = 1층 · 1 = 2층, 안 보내면 1층) · shelf: 받침 가구의 몇 번째 단 (0 = 윗면 · 1, 2 = 위 선반, 안 보내면 0) */
+    record Item(@NotNull String itemId, @NotNull Double x, @NotNull Double z, @NotNull Integer rot, Integer floor, Integer shelf) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
     record Layout(@NotNull Long layoutVersion, @NotNull @Size(max = PropertyService.MAX_PLACEMENTS, message = "가구를 너무 많이 놓았어요") List<@Valid @NotNull Item> items) {
@@ -158,7 +158,7 @@ public class PropertyController {
 
     @PutMapping("/spaces/{spaceId}/placements")
     Object save(Authentication auth, @PathVariable UUID spaceId, @Valid @RequestBody Layout body) {
-        var items = body.items().stream().map(i -> new PropertyService.Placement(i.itemId(), i.x(), i.z(), i.rot(), i.floor() == null ? 0 : i.floor())).toList();
+        var items = body.items().stream().map(i -> new PropertyService.Placement(i.itemId(), i.x(), i.z(), i.rot(), i.floor() == null ? 0 : i.floor(), i.shelf() == null ? 0 : i.shelf())).toList();
         return properties.saveLayout(account(auth), spaceId, body.layoutVersion(), items);
     }
 

@@ -1,0 +1,29 @@
+[
+  {"id": "chicken.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "여기는 {about}이다.", "emotion": "neutral"},
+    {"text": "지금은 {about}이야. 볼일 있으면 말해.", "emotion": "neutral"},
+    {"text": "암사동이다. 선사 유적지 바로 옆 양계장이야.", "emotion": "neutral"},
+    {"text": "닭장 앞이다. 문 열어 두지 마라.", "emotion": "neutral", "when": {"slot": ["coop", "farm"]}},
+    {"text": "경동시장이다. 달걀 대러 왔어.", "emotion": "neutral", "when": {"slot": ["market", "lunch"]}},
+    {"text": "우리 집 마루다. 장부 맞추던 중이야.", "emotion": "neutral", "when": {"slot": ["ledger"]}}
+  ]},
+  {"id": "chicken.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "오늘 처음 봤지. 앞으로 하는 거 봐서 정하자.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "몇 번 봤다. 얼굴은 확실히 안다.", "emotion": "neutral", "when": {"bond": ["known"]}},
+    {"text": "{name}, 우리 친구지. 달걀 챙겨 주는 사이다.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "{name}은 백 마리 되는 날 첫 달걀 받을 사람이다. 그 정도 사이야.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "어떤 사이냐니, 이렇게 얘기하면 아는 사이지.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "오늘은 부탁할 거 없다. 생기면 바로 말하마.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}, 그거 부탁했지. 약속한 거니 꼭 부탁한다.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "벌써 해 왔나? 잘했다, 어떻게 됐는지 보고해 봐.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "오늘 부탁은 다 끝냈다. 수고했어.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "지금은 따로 없다. 생기면 순서대로 말하마.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "전에 얘기한 건 기억난다. 자세한 건 다시 말해 줘, 이번엔 적어 둔다.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "미안하다, 깜빡했다. 다시 말해 주면 장부에 적어 두마.", "emotion": "sad"},
+    {"text": "잘 모르겠다. 다시 말해 주면 기억하마.", "emotion": "neutral"}
+  ]}
+]

@@ -34,7 +34,7 @@ export const PROPERTY_MESSAGES = {
   INVALID_STAIRS: '고를 수 없는 계단이에요',
   NO_STAIRS: '계단은 2층집부터 꾸밀 수 있어요',
   SPACE_NOT_FOUND: '내 집을 찾을 수 없어요',
-  PROPERTY_COLLATERALIZED: '대출 담보로 잡힌 집이에요. 동글스울 은행에서 먼저 갚아 주세요',
+  PROPERTY_COLLATERALIZED: '대출 담보로 잡힌 집이에요. 동글서울 은행에서 먼저 갚아 주세요',
   PROPERTY_ALREADY_SOLD: '이미 팔렸거나 압류된 부동산이에요',
   PROPERTY_NOT_OWNED: '내 부동산을 찾을 수 없어요',
   PROPERTY_SUSPENDED: '지금은 쓸 수 없는 부동산이에요',
@@ -54,8 +54,8 @@ const failure = (e, fallback) => ({ ok: false, code: e.code, status: e.status, d
 
 const DEFAULT_SOURCES = { wallet: () => walletApi.wallet() };
 
-// floor: 2층집의 2층 가구만 보냄 (1층은 생략 — 옛 서버도 받게)
-const plain = (items) => items.map(({ itemId, x, z, rot, floor }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}) }));
+// floor: 2층집의 2층 가구만 보냄 (1층은 생략 — 옛 서버도 받게) · shelf: 선반장 위 선반 단에 올린 소품만
+const plain = (items) => items.map(({ itemId, x, z, rot, floor, shelf }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}), ...(shelf ? { shelf } : {}) }));
 
 export class Housing {
   constructor(api = propertyApi, sources = DEFAULT_SOURCES) {

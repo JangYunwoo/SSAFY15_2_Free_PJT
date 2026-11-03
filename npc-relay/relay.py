@@ -26,7 +26,7 @@
   NPC_RELAY_EMBED_WORKERS  말 벡터(embed)를 동시에 몇 개 받을지 (기본 1, 0 이면 안 받음)
   NPC_RELAY_BACKUP         true 면 보조 PC (다른 PC 가 NPC_RELAY_BACKUP_DELAY_MS 안에 안 가져간 작업만, 기본 500)
   NPC_RELAY_NAME           서버 로그에 보일 이 PC 이름 (기본 컴퓨터 이름)
-  NPC_RELAY_SLOTS          이 PC 가 감당하는 동시 대화 수 (부하 테스트로 정함, tools/npc-load-test.py · 기본 4, 데스크탑 RTX 4060 은 8)
+  NPC_RELAY_SLOTS          이 PC 가 감당하는 동시 대화 수 (부하 테스트로 정함, tools/npc-load-test.py · 기본 4, 데스크탑 RTX 4060 도 4)
   NPC_RELAY_VOICE_SLOTS    서버 목소리를 붙일 동시 대화 수 (CPU 목소리는 2, 넘으면 브라우저 목소리)
   NPC_RELAY_LOCK_PORT      한 PC 에 릴레이 하나만 (이 로컬 포트를 잡는다, 기본 8792). 이미 켜져 있으면 새로 켠 것은 바로 끝난다
   NPC_RELAY_MODEL          이 PC 의 Ollama 에서 부를 대화 모델 (같은 계열의 다른 판, 예: 노트북 6GB 는 작은 양자화 판).

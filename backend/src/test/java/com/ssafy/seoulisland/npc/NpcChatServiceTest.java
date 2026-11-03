@@ -162,6 +162,7 @@ class NpcChatServiceTest {
         NpcChatService s = new NpcChatService(new NpcProperties(enabled, null, null, null, limit, Duration.ofMinutes(1), null, true), llm, JSON,
                 stage, memory, clock);
         s.llmEveryone(true); // 기존 LLM 흐름 시험은 김싸피 · 몽실 사장 대사로 쓴다 (7단계 되돌리기 스위치). 실제 전환은 NpcSixOnlyLlmTest
+        s.busyAvoid(false); // 쉬는 모드 노트 흐름 시험 — 바쁨 첫마디는 busyAvoidsByMbti 가 켜고 본다
         return s;
     }
 
@@ -242,6 +243,25 @@ class NpcChatServiceTest {
                 return voice;
             }
         };
+    }
+
+    @Test
+    @DisplayName("바쁨 (ai-npc-world 6장): AI 자리가 없으면 만남의 첫마디는 MBTI · 말씨대로 피하는 말, 그 뒤로는 노트 · 부탁 말은 바로 노트")
+    void busyAvoidsByMbti() {
+        NpcChatService off = service(seated(0, 0), true, 20);
+        off.busyAvoid(true);
+        ChatReply first = off.chat(ME, "rangi", say("안녕"));
+        assertThat(first.mode()).isEqualTo("rest");
+        assertThat(NpcMbti.busyLines("ISFJ", "반말")).as("김싸피 ISFJ 반말").contains(first.speech());
+        ChatReply second = off.chat(ME, "rangi", say("안녕"));
+        assertThat(NpcMbti.busyLines("ISFJ", "반말")).as("같은 만남엔 한 번만").doesNotContain(second.speech());
+        ChatReply polite = off.chat(ME, "mongsil", say("안녕하세요"));
+        assertThat(NpcMbti.busyLines("ESTJ", "존댓말(해요체)")).as("몽실 사장 ESTJ 존댓말").contains(polite.speech());
+        PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
+        assertThat(NpcMbti.busyLines("ISFJ", "반말")).as("부탁 이야기는 피하지 않는다").doesNotContain(off.chat(other, "rangi", say("부탁 있어?")).speech());
+        NpcChatService seat = service(seated(1, 1), true, 20);
+        seat.busyAvoid(true);
+        assertThat(seat.chat(ME, "rangi", say("안녕")).mode()).as("자리가 있으면 바쁨 아님").isEqualTo("talk");
     }
 
     @Test
@@ -595,7 +615,7 @@ class NpcChatServiceTest {
         service(llm, true, 20).chat(ME, "mongsil", say("안녕하세요"));
         String system = llm.calls.getFirst().getFirst().content();
         assertThat(system).contains("몽실 사장", "존댓말(해요체)", "부동산 창").doesNotContain("파란 셔츠의 스무 살 청년");
-        assertThat(NpcPersonas.find("rangi").orElseThrow().systemPrompt()).contains("반말로", "경복궁", "동글스울 이야기", "로그인 → 주민 등록")
+        assertThat(NpcPersonas.find("rangi").orElseThrow().systemPrompt()).contains("반말로", "경복궁", "동글서울 이야기", "로그인 → 주민 등록")
                 .doesNotContain("action", "go_to", "place");
         for (String code : List.of("rangi", "mongsil")) {
             for (NpcPersonas.Example ex : NpcPersonas.find(code).orElseThrow().examples()) {

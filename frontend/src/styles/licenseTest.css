@@ -53,6 +53,8 @@
 .license-test .lt-scorecard li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px; border-radius: 8px; background: rgba(47, 127, 216, 0.06); }
 .license-test .lt-scorecard li.lost { background: rgba(232, 65, 58, 0.1); }
 .license-test .lt-scorecard li.lost b { color: #e8413a; }
+.license-test .lt-scorecard li.out { background: rgba(232, 65, 58, 0.18); font-weight: 700; }
+.license-test .lt-scorecard .lt-out { margin-left: 6px; padding: 0 6px; border-radius: 6px; background: #e8413a; color: #fff; font-size: 11px; font-style: normal; }
 .license-test .lt-scorecard p { margin: 6px 0 0; text-align: center; font-size: 16px; }
 .license-test .lt-scorecard p.ok b { color: #3faa4f; }
 .license-test .lt-scorecard p.low b { color: #e8413a; }

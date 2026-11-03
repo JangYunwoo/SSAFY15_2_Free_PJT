@@ -55,7 +55,7 @@ export default function ServerStatus() {
       {maintenance && (
         <div id="maintenancePanel" role="alertdialog" aria-labelledby="maintenanceTitle">
           <div className="panel">
-            <h2 id="maintenanceTitle">🛠️ 동글스울 점검 중이에요</h2>
+            <h2 id="maintenanceTitle">🛠️ 동글서울 점검 중이에요</h2>
             <p>{maintenance.message}</p>
             {maintenance.endsAt && (
               <p className="hint">예상 종료 {new Date(maintenance.endsAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>

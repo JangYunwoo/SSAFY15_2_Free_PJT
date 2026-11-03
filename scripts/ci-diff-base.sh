@@ -10,7 +10,7 @@ if [[ -n "$base" ]]; then
   fi
   git rev-parse --verify "$base^{commit}"
 else
-  target="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-main}"
+  target="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-develop}"
   git check-ref-format "refs/heads/$target" >/dev/null
   git fetch --quiet --no-tags --depth=1 origin "+refs/heads/$target:refs/remotes/origin/$target"
   git rev-parse --verify "refs/remotes/origin/$target^{commit}"

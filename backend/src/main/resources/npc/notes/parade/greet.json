@@ -1,0 +1,48 @@
+[
+  {"id": "parade.greet.1", "topic": "greet", "replies": [
+    {"text": "꺄, 왔어? 반가워!", "emotion": "happy"},
+    {"text": "안녕! 너 오늘 분위기 완전 무대 체질인데?", "emotion": "happy"},
+    {"text": "왔구나! 마침 같이 흔들 사람이 필요했어!", "emotion": "happy"},
+    {"text": "안녕! 아직 스트레칭 중이라 몸이 반쯤 꼬여 있어.", "emotion": "happy", "when": {"slot": ["morning"]}},
+    {"text": "안녕! 퍼레이드 연습 중인데, 같이 한 바퀴 돌래?", "emotion": "happy", "when": {"slot": ["parade"]}},
+    {"text": "꺄 안녕! 밤거리에서 만나니까 텐션 두 배다!", "emotion": "happy", "when": {"slot": ["street", "night"]}},
+    {"text": "으음, 누구야, 꿈이야? 아, 안녕…", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보지? 나 라온, 이태원 퍼레이드 댄서인데 넌 이름이 뭐야?", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "{name}! 또 왔네, 얼굴 보니까 좋다!", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}! 보고 싶었어, 오늘 무슨 일 있었는지 다 말해 줘!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 너 오면 무대 조명 켜진 기분이야! 오늘 같이 놀자!", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔어? 지난번에 말한 그 일 어떻게 됐는지 계속 궁금했어!", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일 잘 보냈어? 내가 축하 춤이라도 춰 줄걸!", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔어? 시험 어땠어, 계속 마음 쓰였어.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "안녕, 면접은 어떻게 됐어? 떨렸지?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아? 아프다고 해서 걱정했어.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사 잘 끝났어? 집들이 때 춤 공연 해 줄게!", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식 아직도 내 일처럼 신나! 완전 최고야.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "parade.long_time.1", "topic": "long_time", "replies": [
+    {"text": "완전 오랜만이다! 그동안 뭐 하고 지냈는지 다 풀어 봐!", "emotion": "happy"},
+    {"text": "꺄, 오랜만! 그사이 나 새 안무 세 개나 만들었어.", "emotion": "surprised"},
+    {"text": "보고 싶었어! 오늘은 늦게까지 얘기해도 돼.", "emotion": "happy"}
+  ]},
+  {"id": "parade.bye.1", "topic": "bye", "replies": [
+    {"text": "벌써 가? 아쉽다, 또 와!", "emotion": "sad"},
+    {"text": "잘 가! 낮에 이태원 오면 나 있어!", "emotion": "happy"},
+    {"text": "응, 조심히 가! 다음엔 같이 춤추자!", "emotion": "happy"},
+    {"text": "잘 가… 나는 다시 잠깐 누울래.", "emotion": "neutral", "when": {"slot": ["morning", "sleep"]}}
+  ]},
+  {"id": "parade.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자! 나는 한 곡만 더 추고 잘게.", "emotion": "happy"},
+    {"text": "벌써 자? 잘 자, 꿈에서 퍼레이드 보러 와!", "emotion": "happy"},
+    {"text": "잘 자! 내일 또 신나게 놀자.", "emotion": "happy"}
+  ]},
+  {"id": "parade.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "섬에 처음 왔구나, 환영해! 낮에 이태원 퍼레이드 꼭 보러 와!", "emotion": "happy"},
+    {"text": "새로 왔어? 축제 좋아하면 이 섬 완전 네 거야!", "emotion": "happy"},
+    {"text": "어서 와! 이태원 가면 반짝이 의상 입은 사람 있을 거야, 그게 나야!", "emotion": "happy"}
+  ]},
+  {"id": "parade.call_me.1", "kind": "reply", "topic": "call_me", "says": ["라온아", "라온 언니", "라온 누나"], "keys": ["라온아", "라온언니", "라온누나", "라온씨"], "polish": "allow", "replies": [
+    {"text": "응응, 나 불렀어? 무슨 일이야!", "emotion": "happy"},
+    {"text": "어, 왜! 나 여기 있어!", "emotion": "happy"},
+    {"text": "으음, 불렀어? 잠깐만, 눈 좀 뜨고.", "emotion": "neutral", "when": {"slot": ["sleep"]}}
+  ]}
+]

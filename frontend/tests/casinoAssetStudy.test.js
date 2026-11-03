@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -50,4 +51,27 @@ test('all four original files load as visual-only studies and invalid or missing
   await assert.rejects(buildCasinoAssetStudy('invalid'),/Unknown/);
   loader.mock.mockImplementation(async()=>{throw new Error('missing model');});
   await assert.rejects(buildCasinoAssetStudy('slots'),/missing model/);
+});
+
+// @covers frontend/public/textures/casino/
+// @covers frontend/scripts/optimize-casino-textures.py
+test('casino loads bounded runtime textures while retaining the source artwork', async(t) => {
+  const urls = [];
+  t.mock.method(THREE.TextureLoader.prototype, 'loadAsync', async(url) => { urls.push(url); return new THREE.Texture(); });
+  t.mock.method(GLTFLoader.prototype, 'loadAsync', async() => ({ scene: new THREE.Group() }));
+  for (const id of Object.keys(CASINO_ASSET_STUDIES)) await buildCasinoAssetStudy(id);
+  assert.ok(urls.length > 0);
+  for (const url of urls) assert.match(url, /^\/textures\/casino\/runtime\/[^/]+\.webp$/);
+  const directory = new URL('../public/textures/casino/', import.meta.url);
+  for (const name of readdirSync(directory).filter(name => name.endsWith('.png'))) {
+    const source = readFileSync(new URL(name, directory));
+    const image = readFileSync(new URL('runtime/' + name.replace('.png', '.webp'), directory));
+    assert.equal(image.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(image.toString('ascii', 8, 16), 'WEBPVP8 ');
+    const width = image.readUInt16LE(26) & 0x3fff, height = image.readUInt16LE(28) & 0x3fff;
+    const sourceWidth = source.readUInt32BE(16), sourceHeight = source.readUInt32BE(20);
+    assert.ok(width > 0 && height > 0 && width <= 768 && height <= 768, name + ' fits the upload budget');
+    assert.ok(Math.abs(height - width * sourceHeight / sourceWidth) <= 1, name + ' preserves aspect ratio');
+    assert.ok(image.length < source.length / 4, name + ' reduces download bytes');
+  }
 });

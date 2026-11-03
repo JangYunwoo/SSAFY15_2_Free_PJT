@@ -1,10 +1,10 @@
+import { playCasinoSound } from '../game/casinoSounds.js';
 import '../styles/casino-controls.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { ROULETTE_MULTIPLIERS } from '../game/rouletteRules.js';
 import { visibleRouletteResults } from '../game/roulettePresentation.js';
 import { visibleRouletteRooms } from '../game/rouletteLobby.js';
-import { sfx } from '../game/sfx.js';
 import '../styles/roulette.css';
 
 const STEP = 360 / ROULETTE_MULTIPLIERS.length;
@@ -41,7 +41,7 @@ function RouletteWheel({ phase, segment, spunAt, spinKey, revealed, onSettled })
     const from = angle.current;
     const delta = ((from - target) % 360 + 360) % 360;
     const to = from - 360 * 6 - delta;
-    sfx.rouletteStart();
+    const stopSound = playCasinoSound('roulette');
     let frame;
     let pointerAngle = 0;
     let pointerVelocity = 0;
@@ -56,7 +56,6 @@ function RouletteWheel({ phase, segment, spunAt, spinKey, revealed, onSettled })
       const pegs = Math.max(0, Math.floor(-next / STEP) - Math.floor(-angle.current / STEP));
       // Spring–damper pointer: every passing rim peg gives it a small impulse.
       pointerVelocity += Math.min(pegs, 4) * Math.min(95, Math.abs(next - angle.current) * 3.2);
-      if (pegs > 0) sfx.roulettePeg(Math.min(1, Math.abs(next - angle.current) / STEP));
       pointerVelocity += (-145 * pointerAngle - 20 * pointerVelocity) * dt;
       pointerAngle = Math.max(-17, Math.min(17, pointerAngle + pointerVelocity * dt));
       angle.current = next;
@@ -65,12 +64,12 @@ function RouletteWheel({ phase, segment, spunAt, spinKey, revealed, onSettled })
       if (now - begin < 6100) frame = requestAnimationFrame(move);
       else {
         if (pointer.current) pointer.current.style.transform = 'rotate(0deg)';
-        sfx.rouletteStop(ROULETTE_MULTIPLIERS[segment] ?? 0);
+        stopSound();
         onSettled(spinKey);
       }
     };
     frame = requestAnimationFrame(move);
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); stopSound(); };
   }, [phase, segment, spunAt, spinKey, onSettled]);
 
   return <div className="roulette-wheel-shell" role="img"

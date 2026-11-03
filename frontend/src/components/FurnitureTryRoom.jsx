@@ -29,7 +29,7 @@ export default function FurnitureTryRoom({ engine, player }) {
         {st.homes.map((h) => <option key={h.spaceId} value={h.spaceId}>{h.name}</option>)}
       </select></label>}
     <p className="shop-hint">{st.placing
-      ? `${st.placing} 놓는 중 · WASD 또는 바닥 클릭으로 옮기기 · R 돌리기 · E 놓기 · Esc 그만 · Delete 빼기`
+      ? `${st.placing} 놓는 중 · WASD 또는 바닥 클릭으로 옮기기 · R 돌리기${st.tabletop ? ' · T 선반 단' : ''} · E 놓기 · Esc 그만 · Delete 빼기`
       : '아래에서 가구를 누르면 방에 나타나요. 놓인 가구를 클릭하면 다시 옮길 수 있어요. WASD 로 방을 둘러봐요.'}</p>
     <section className="fit-tried" aria-label="방에 놓인 가구">
       <div className="fit-tried-head"><b>{st.name} · 놓인 가구 {st.rows.reduce((s, r) => s + r.count, 0)}개</b>

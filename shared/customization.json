@@ -4749,6 +4749,474 @@
       "slot": "furniture"
     },
     {
+      "id": "log_bed_sage_floral",
+      "kind": "furniture",
+      "name": "원목 통나무 침대",
+      "price": 2400,
+      "style": "log_bed_sage_floral",
+      "colors": [
+        "#e8d6b4",
+        "#cdb48e",
+        "#d8c29c",
+        "#f2e4c8",
+        "#8e9a8e",
+        "#727e72",
+        "#d8a890",
+        "#b88a74",
+        "#6e7e68",
+        "#f6f2ea"
+      ],
+      "size": [
+        2.0,
+        3.0
+      ],
+      "png": "furn-log-bed-sage-floral",
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_wall_hutch",
+      "kind": "furniture",
+      "name": "원목 벽 선반장",
+      "price": 1500,
+      "style": "wood_wall_hutch",
+      "colors": [
+        "#e6d2b0",
+        "#c9b08a",
+        "#f2e4c8"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-wood-wall-hutch",
+      "surface": 0.75,
+      "shelves": [
+        1.3,
+        1.8
+      ],
+      "slot": "furniture"
+    },
+    {
+      "id": "antique_chest",
+      "kind": "furniture",
+      "name": "원목 앤티크 서랍장",
+      "price": 1400,
+      "style": "antique_chest",
+      "colors": [
+        "#e2cca6",
+        "#c4ac84",
+        "#8a6a48",
+        "#e6eeea"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-antique-chest",
+      "surface": 0.82,
+      "slot": "furniture"
+    },
+    {
+      "id": "wood_writing_desk",
+      "kind": "furniture",
+      "name": "원목 라이팅 데스크",
+      "price": 1100,
+      "style": "wood_writing_desk",
+      "colors": [
+        "#e6d2b0",
+        "#c9b08a"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "furn-wood-writing-desk",
+      "surface": 0.62,
+      "slot": "furniture"
+    },
+    {
+      "id": "rattan_round_side_table",
+      "kind": "furniture",
+      "name": "라탄 원형 사이드 테이블",
+      "price": 450,
+      "style": "rattan_round_side_table",
+      "colors": [
+        "#d8c49a",
+        "#b8a276",
+        "#c4ae82"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-rattan-round-side-table",
+      "surface": 0.55,
+      "slot": "furniture"
+    },
+    {
+      "id": "green_button_stool",
+      "kind": "furniture",
+      "name": "그린 버튼 스툴",
+      "price": 420,
+      "style": "green_button_stool",
+      "colors": [
+        "#a8b898",
+        "#8a9a7a",
+        "#7a8a6a",
+        "#e6d2b0"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-green-button-stool",
+      "seats": [
+        [
+          0,
+          0
+        ]
+      ],
+      "seatH": 0.4,
+      "surface": 0.4,
+      "slot": "furniture"
+    },
+    {
+      "id": "wall_sconce_frill",
+      "kind": "furniture",
+      "name": "벽등",
+      "price": 480,
+      "style": "wall_sconce_frill",
+      "colors": [
+        "#b8934a",
+        "#8e7034",
+        "#f4ece2",
+        "#fff0d8"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wall-sconce-frill",
+      "mount": "wall",
+      "slot": "furniture"
+    },
+    {
+      "id": "classic_alarm_clock",
+      "kind": "furniture",
+      "name": "클래식 알람시계",
+      "price": 220,
+      "style": "classic_alarm_clock",
+      "colors": [
+        "#f6f2ea",
+        "#c8ccd2",
+        "#3a3a3e"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-classic-alarm-clock",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "daisy_mini_vase",
+      "kind": "furniture",
+      "name": "데이지 미니 화병",
+      "price": 160,
+      "style": "daisy_mini_vase",
+      "colors": [
+        "#ffffff",
+        "#e8c04a",
+        "#7a9a6a",
+        "#eef2ee"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-daisy-mini-vase",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "white_bird_figurine",
+      "kind": "furniture",
+      "name": "화이트 새 오브제",
+      "price": 180,
+      "style": "white_bird_figurine",
+      "colors": [
+        "#f6f2ea",
+        "#dcd4c8",
+        "#3a3a3e"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-white-bird-figurine",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "mini_wood_trees",
+      "kind": "furniture",
+      "name": "미니 나무 오브제",
+      "price": 150,
+      "style": "mini_wood_trees",
+      "colors": [
+        "#e8d6b4",
+        "#cdb48e"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-mini-wood-trees",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "open_picture_book",
+      "kind": "furniture",
+      "name": "펼친 그림책",
+      "price": 200,
+      "style": "open_picture_book",
+      "colors": [
+        "#f6f2e6",
+        "#a8b898",
+        "#d8a890",
+        "#8a8e96",
+        "#8e9a8e"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-open-picture-book",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "gingham_cushion_stack",
+      "kind": "furniture",
+      "name": "깅엄 방석 탑",
+      "price": 360,
+      "style": "gingham_cushion_stack",
+      "colors": [
+        "#c8bca4",
+        "#f2ece0",
+        "#a89c84"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-gingham-cushion-stack",
+      "seats": [
+        [
+          0,
+          0
+        ]
+      ],
+      "seatH": 0.38,
+      "surface": 0.38,
+      "slot": "furniture"
+    },
+    {
+      "id": "coffee_cup",
+      "kind": "furniture",
+      "name": "커피잔",
+      "price": 120,
+      "style": "coffee_cup",
+      "colors": [
+        "#fbf8f2",
+        "#5a3a28"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-coffee-cup",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "lily_vase",
+      "kind": "furniture",
+      "name": "백합 화병",
+      "price": 300,
+      "style": "lily_vase",
+      "colors": [
+        "#fafaf2",
+        "#e8c04a",
+        "#7a9a6a",
+        "#f2eee6"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-lily-vase",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "wall_straw_hat",
+      "kind": "furniture",
+      "name": "벽걸이 밀짚모자",
+      "price": 260,
+      "style": "wall_straw_hat",
+      "colors": [
+        "#e8d6ae",
+        "#cdb88c",
+        "#f2eee6"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-wall-straw-hat",
+      "mount": "wall",
+      "slot": "furniture"
+    },
+    {
+      "id": "cream_teddy_bear",
+      "kind": "furniture",
+      "name": "크림 테디베어",
+      "price": 380,
+      "style": "cream_teddy_bear",
+      "colors": [
+        "#ede2ce",
+        "#d2c2a6",
+        "#6a4a3a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-cream-teddy-bear",
+      "slot": "furniture"
+    },
+    {
+      "id": "ink_and_letter",
+      "kind": "furniture",
+      "name": "잉크와 편지지",
+      "price": 180,
+      "style": "ink_and_letter",
+      "colors": [
+        "#fbf8f2",
+        "#2a2a2e",
+        "#2a2a2e",
+        "#d9b25a"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-ink-and-letter",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "gingham_cushion",
+      "kind": "furniture",
+      "name": "깅엄 방석",
+      "price": 200,
+      "style": "gingham_cushion",
+      "colors": [
+        "#c8bca4",
+        "#f2ece0",
+        "#a89c84"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-gingham-cushion",
+      "seats": [
+        [
+          0,
+          0
+        ]
+      ],
+      "seatH": 0.15,
+      "slot": "furniture"
+    },
+    {
+      "id": "rattan_handbag",
+      "kind": "furniture",
+      "name": "라탄 손가방",
+      "price": 260,
+      "style": "rattan_handbag",
+      "colors": [
+        "#e2d2ae",
+        "#c4b088"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-rattan-handbag",
+      "tabletop": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "knit_blanket_pile",
+      "kind": "furniture",
+      "name": "니트 담요 더미",
+      "price": 320,
+      "style": "knit_blanket_pile",
+      "colors": [
+        "#e2d2be",
+        "#c8b49c"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-knit-blanket-pile",
+      "slot": "furniture"
+    },
+    {
+      "id": "leather_slippers",
+      "kind": "furniture",
+      "name": "가죽 슬리퍼",
+      "price": 180,
+      "style": "leather_slippers",
+      "colors": [
+        "#c89a6a",
+        "#a87c4e"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-leather-slippers",
+      "flat": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "benjamin_tree",
+      "kind": "furniture",
+      "name": "벤자민 화분",
+      "price": 650,
+      "style": "benjamin_tree",
+      "colors": [
+        "#6e8a5e",
+        "#4e6a42",
+        "#8a6a48",
+        "#d8c49a",
+        "#6a4a32"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "furn-benjamin-tree",
+      "slot": "furniture"
+    },
+    {
       "id": "racing_trophy",
       "kind": "furniture",
       "name": "플래티넘 승급 트로피",
@@ -4780,6 +5248,65 @@
         0.8
       ],
       "reward": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "sage_gingham_window",
+      "kind": "furniture",
+      "name": "세이지 깅엄 커튼 원목 창문",
+      "price": 600,
+      "style": "sage_gingham_window",
+      "colors": [
+        "#e6d2b0",
+        "#c9b08a",
+        "#dce8ec",
+        "#b8c0ae",
+        "#e8ece2",
+        "#98a08e"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "window-sage-gingham",
+      "mount": "wall",
+      "slot": "furniture"
+    },
+    {
+      "id": "cream_crochet_rug",
+      "kind": "furniture",
+      "name": "크림 크로셰 원형 러그",
+      "price": 380,
+      "style": "cream_crochet_rug",
+      "colors": [
+        "#f2ece0",
+        "#e2daca",
+        "#b89a78"
+      ],
+      "size": [
+        3.0,
+        3.0
+      ],
+      "png": "rug-cream-crochet-round",
+      "mount": "rug",
+      "slot": "furniture"
+    },
+    {
+      "id": "white_lace_rug",
+      "kind": "furniture",
+      "name": "화이트 레이스 러그",
+      "price": 450,
+      "style": "white_lace_rug",
+      "colors": [
+        "#fbf8f2",
+        "#e8e2d6"
+      ],
+      "size": [
+        3.0,
+        2.0
+      ],
+      "png": "rug-white-lace",
+      "mount": "rug",
       "slot": "furniture"
     }
   ]

@@ -1,0 +1,28 @@
+[
+  {"id": "fruit.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "여기? {about}이야, 얘!", "emotion": "happy"},
+    {"text": "지금은 {about}이야. 마침 잘 왔다!", "emotion": "happy"},
+    {"text": "경동시장이야! 이모 과일 트럭은 입구 바로 옆에 있어.", "emotion": "happy"},
+    {"text": "청계천 골목 하숙집 앞이야. 이모 사는 데지.", "emotion": "neutral", "when": {"slot": ["sleep", "dawn"]}},
+    {"text": "청계천 골목이야. 저녁마다 이웃 가게 들르는 길이지.", "emotion": "happy", "when": {"slot": ["stroll"]}}
+  ]},
+  {"id": "fruit.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "오늘 처음 봤지? 그래도 이모 눈엔 벌써 단골감이야!", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "몇 번 봤잖아! 이제 얼굴 보면 반가운 손님이지.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "우리 {name}은 이모 단골이자 친구지!", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "우리 {name}은 이모 식구야. 기록 깨는 날 잔치 제일 앞자리!", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "어떤 사이냐고? 이렇게 수다 떨면 벌써 좋은 사이지!", "emotion": "happy"}
+  ]},
+  {"id": "fruit.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "오늘은 부탁할 거 없어! 생기면 이모가 제일 먼저 말할게.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}, 그거 부탁했었지! 천천히 해 줘도 돼.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "어머, 벌써 해 줬어? 어떻게 됐는지 얘기해 봐!", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "오늘 부탁은 벌써 다 들어줬잖아. 정말 고마워!", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁은 지금은 딱히 없어. 생기면 꼭 말할게!", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "그럼, 전에 얘기한 건 기억나! 자세한 건 가물가물하니까 다시 알려 줄래?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "아이고 미안해, 이모가 깜빡했네. 다시 말해 주면 장부에 적어 둘게!", "emotion": "sad"},
+    {"text": "음, 잘 모르겠어. 다시 알려 주면 운전석 수첩에 꼭 적을게.", "emotion": "neutral"}
+  ]}
+]

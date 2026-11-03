@@ -205,7 +205,7 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
               <label className="btn studio-file">🖼️ 사진·이미지 넣기
                 <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { importTopImage(event.target.files?.[0]); event.target.value = ''; }} />
               </label>
-              <small>배경을 지우고 동글스울 그림체에 맞는 3가지 후보를 만들어요. 원본은 서버에 저장하지 않아요.</small>
+              <small>배경을 지우고 동글서울 그림체에 맞는 3가지 후보를 만들어요. 원본은 서버에 저장하지 않아요.</small>
               {photo && <>
                 <div className="studio-photo-name"><b>{photo.name}</b>{photoAnalysis && <span>분리 확신 {photoAnalysis.confidence}%</span>}</div>
                 <div className="studio-photo-candidates" role="radiogroup" aria-label="이미지 스타일 후보">

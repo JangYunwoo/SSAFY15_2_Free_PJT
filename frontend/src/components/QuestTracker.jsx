@@ -10,10 +10,11 @@ const READY_FLASH_MS = 2400;
 export default function QuestTracker({ engine }) {
   const fruit = useUi((s) => s.quest);
   const stories = useUi((s) => s.storyQuests || []);
+  const requests = useUi((s) => s.npcRequests || []); // 받은 주민 부탁 (수락한 [부탁 있어?])
   const account = useUi((s) => s.account);
   const done = useUi((s) => s.questDone);
   const quests = [fruit && { ...fruit, code: FRUIT_QUEST, icon: '🍎', next: fruit.status === 'READY_TO_CLAIM' ? '보리에게 돌아가 보상 받기' : '과일을 모아 보리에게 가져가기' },
-    ...stories.map((quest) => ({ ...quest, icon: '🧭' }))].filter(Boolean)
+    ...stories.map((quest) => ({ ...quest, icon: '🧭' })), ...requests].filter(Boolean)
     .sort((a, b) => Number(b.status === 'READY_TO_CLAIM') - Number(a.status === 'READY_TO_CLAIM'));
 
   // 진행 중 → 보상 대기로 바뀐 순간을 잡아 반짝임
@@ -52,8 +53,8 @@ export default function QuestTracker({ engine }) {
         const target = Math.max(1, Number(quest.target) || 1), current = Math.max(0, Number(quest.current) || 0);
         return <li key={quest.code}>
           <button type="button" className={`quest-tracker-item${ready ? ' ready' : ''}${flash.has(quest.code) ? ' just-ready' : ''}`} onClick={() => engine?.openQuestLog('active', quest.code)}>
-            <span className={`quest-kind ${(quest.repeatType || 'ONCE').toLowerCase()}`}>{quest.repeatType === 'DAILY' ? '일일' : quest.repeatType === 'UNLIMITED' ? '반복' : '일반'}</span>
-            <span className="quest-tracker-title"><b title={quest.title}>{quest.icon} {quest.title}</b><strong>{ready ? '🎁 보상 받기' : `${current}/${target}`}</strong></span>
+            <span className={`quest-kind ${(quest.repeatType || 'ONCE').toLowerCase()}`}>{quest.npc ? '부탁' : quest.repeatType === 'DAILY' ? '일일' : quest.repeatType === 'UNLIMITED' ? '반복' : '일반'}</span>
+            <span className="quest-tracker-title"><b title={quest.title}>{quest.icon} {quest.title}</b><strong>{ready ? (quest.npc ? '✅ 알려 주기' : '🎁 보상 받기') : `${current}/${target}`}</strong></span>
             <span className="quest-tracker-goal" title={quest.next}>{quest.next || '목표를 완료해 주세요'}</span>
             <progress value={Math.min(current, target)} max={target} aria-label={`${quest.title} 진행도`} />
           </button>

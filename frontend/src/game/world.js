@@ -45,7 +45,7 @@ import { snapShadowCenter } from './shadowSnap.js';
 import { insideArenaFlowerClearance } from './coopSiteLayout.js';
 
 // ============================================================
-//  동글스울 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
+//  동글서울 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
 //  땅은 둥글둥글한 잔디·모래·흙길, 빈 땅은 동글 나무와 꽃 (쓸모없는 건물은 없음)
 // ============================================================
 
@@ -117,7 +117,7 @@ export function makePigeon() {
   return g;
 }
 
-// 원래 동글스울 표지판: 나무 기둥 두 개 + 크림색 판
+// 원래 동글서울 표지판: 나무 기둥 두 개 + 크림색 판
 export function makeSign(text) {
   const g = new THREE.Group();
   for (const sx of [-0.6, 0.6]) { const p = new THREE.Mesh(GS.post ||= new THREE.CylinderGeometry(0.06, 0.06, 1.1, 8), mat('#c99468')); p.position.set(sx, 0.55, 0); g.add(p); }
@@ -145,6 +145,11 @@ function starGeometry() {
 const SIGN_CLEAR = 3.5;
 const LAMP_SIGN_CLEAR = 2.5;
 const SPAWN_CLEAR = 10;
+// 흩뿌린 나무 손질 (scatter 자리는 spotRng 고정이라 늘 같은 자리 · 섬 좌표 소수 셋째 자리까지): remove 지우기 · dx/dz 옮기기 (화면 기본 시점 왼쪽 = −x)
+export const TREE_FIX = [
+  { x: 9.697, z: 10.552, remove: true }, // 2026-11-02: 시청역 출구 앞 은행나무
+  { x: 4.219, z: 14.301, dx: -1.5 }, // 2026-11-02: 그 왼쪽 초록나무를 조금 더 왼쪽으로
+];
 const SHADOW_R = 30;     // 해 그림자를 그리는 반경 (내 주변)
 const TREE_SHADOW_R = SHADOW_R * 1.5 + 17; // 나무 구역(24칸) 가운데까지 거리: 그림자 상자 대각선 + 구역 반 대각선
 const TREE_LOD_R = 60;   // 이보다 먼 나무 구역은 잎을 줄인 나무로 (city.js treeGeometry lod)
@@ -233,7 +238,7 @@ export class World {
     this.glowSpots = []; // [x, y, z, 크기, 색, 실물 자리 [x, z]] 노을에 켜지는 불빛 (glowSpots.js)
     this.map = new SeoulMap();
     this.terrain = terrain(this.map, LANDMARKS); // 언덕 높이 (terrainHeight.js) — 땅·차도 판 · 걷는 높이(groundY) · 나무·가로등 자리가 같이 씀
-    this.occ = new Uint8Array(NX * NZ); // 건물 칸 (동글스울엔 없음)
+    this.occ = new Uint8Array(NX * NZ); // 건물 칸 (동글서울엔 없음)
     this.spawn = new THREE.Vector3(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', 0.5, 1))); // 광화문광장 (섬 좌표 (1, −5.5) · 남쪽 벽돌 광장 · 랜드마크 기준이라 광장을 옮기면 같이 옮겨짐)
 
     this.buildLights();
@@ -245,7 +250,7 @@ export class World {
     buildMulticampus(this);
     buildGangwonCasino(this);
     buildFarmIsland(this);
-    buildRealtyOffice(this); // 🏘️ 동글스울 부동산 건물 (realtyOffice.js)
+    buildRealtyOffice(this); // 🏘️ 동글서울 부동산 건물 (realtyOffice.js)
     buildDowntown(this); // 강남 도심 빌딩 (gangnamCity.js · 나무·소품보다 먼저 자리를 잡음)
     buildIndustrial(this); // 가산디지털단지 산업단지 건물 (gasanIndustrial.js · 같은 까닭으로 먼저)
     buildLicenseYard(this); // 운전면허시험장 연습 코스 마당 (licenseYard.js)
@@ -338,7 +343,7 @@ export class World {
     if (m.wk[k] === WK.HAN) return '한강';
     if (m.wk[k] === WK.OUT) return '바다';
     const gi = m.gu[k];
-    return gi >= 0 ? GU[gi].name : '동글스울';
+    return gi >= 0 ? GU[gi].name : '동글서울';
   }
   // 강북 / 강남 / 한강 (HUD 작은 딱지)
   areaName(x, z) {
@@ -349,7 +354,7 @@ export class World {
     const k = m.i(tx, tz);
     if (m.wk[k] === WK.HAN || m.tile[k] === T.BRIDGE) return '한강';
     const gi = m.gu[k];
-    return gi >= 0 ? (GU[gi].north ? '강북' : '강남') : '동글스울';
+    return gi >= 0 ? (GU[gi].north ? '강북' : '강남') : '동글서울';
   }
 
   // 충돌체 빼기 (미니 놀이 주인이 걸어 다니는 주민이 되면 제자리 충돌체를 치움, llmNpc.js adoptHostResident)
@@ -634,6 +639,16 @@ export class World {
     const gone = new Set(), m = this.map;
     // 한강 다리 상판 바로 옆 땅 (잎이 난간·상판을 덮음 · 성수대교 북단과 중랑천 하구 사이)
     const byHanDeck = (x, z) => [-1, 0, 1].some((dz) => [-1, 0, 1].some((dx) => { const [tx, tz] = m.t(x + dx, z + dz); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] === T.BRIDGE && m.bkind[m.i(tx, tz)] === 1; }));
+    // 흩뿌린 나무를 한 그루씩 손으로 고침 (TREE_FIX): 지우기 · 옮기기 (옮긴 나무도 아래 길 · 표지판 비움 검사를 그대로 받음)
+    const moved = [];
+    this.treeList = this.treeList.filter((t) => {
+      const fix = TREE_FIX.find((f) => Math.abs(f.x - t.x) < 0.02 && Math.abs(f.z - t.z) < 0.02);
+      if (!fix) return true;
+      gone.add(`${t.x},${t.z}`); // 원래 자리 충돌 원도 치움
+      if (fix.remove) return false;
+      t.x += fix.dx || 0; t.z += fix.dz || 0; moved.push(t);
+      return true;
+    });
     this.treeList = this.treeList.filter((t) => {
       if (byHanDeck(t.x, t.z)) { gone.add(`${t.x},${t.z}`); return false; }
       if (onGangwonIsland(t.x, t.z)) { if (t.kind === 'palm') return true; gone.add(`${t.x},${t.z}`); return false; } // 강원 아일랜드 모래섬은 야자수만
@@ -645,6 +660,7 @@ export class World {
     const keep = (c) => !(c.type === 'c' && gone.has(`${c.x},${c.z}`));
     this.colliders = this.colliders.filter(keep);
     for (const [k, list] of this.cgrid) this.cgrid.set(k, list.filter(keep));
+    for (const t of moved) if (this.treeList.includes(t)) this.addCollider({ type: 'c', x: t.x, z: t.z, r: 0.42 * t.s, decor: true }); // 옮긴 자리 충돌 원 (scatter plant 와 같은 크기)
     // 가까운 곳만 그리도록 24칸 구역으로 나눠서 인스턴싱
     const cells = new Map();
     for (const t of this.treeList) {
@@ -724,7 +740,7 @@ export class World {
     sign.banner.material.map = sign.maps.get(text); sign.banner.material.needsUpdate = true;
   }
 
-  // ---------- 반포한강공원 달빛무지개분수 (원래 동글스울 반포 무지개다리) ----------
+  // ---------- 반포한강공원 달빛무지개분수 (원래 동글서울 반포 무지개다리) ----------
   // 다리 양옆에서 강으로 떨어지는 물줄기: 낮엔 하얀 물, 노을이 지면 무지개색으로 빛남
   buildFountain() {
     const b = this.map.bridgeInfo.find((x) => x.name === '반포대교');
@@ -761,6 +777,8 @@ export class World {
       // 안내판 바로 앞에 서서 글씨를 가리지 않게
       if (this.signSpots.some((p) => Math.hypot(x - p.x, z - p.z) < (p.r ?? LAMP_SIGN_CLEAR))) continue;
       taken.add(ck);
+      // 랜드마크가 비운 앞마당(lampClear): 이 구역 가로등은 그냥 뺌 (다른 칸으로 옮겨 가 덤불 자리를 뺏지 않게 · 성수 옷가게)
+      if (this.lampClear?.some((p) => Math.hypot(x - p.x, z - p.z) < p.r)) continue;
       spots.push({ x, z, ry: dir[0] ? Math.PI / 2 : 0 });
       this.addCollider({ type: 'c', x, z, r: 0.14, decor: true });
     }
@@ -802,7 +820,7 @@ export class World {
       }
     }
   }
-  // 불빛 번짐 (원래 동글스울 glow 스프라이트를 한꺼번에 그리는 점들로)
+  // 불빛 번짐 (원래 동글서울 glow 스프라이트를 한꺼번에 그리는 점들로)
   buildGlows() {
     // 실물 없이 빛만 남은 자리는 그리지 않음 (빛 번짐·빛 고임 둘 다 · tests/glowSpots.test.js)
     const stray = strayGlows(this.glowSpots);
@@ -1006,8 +1024,8 @@ export class World {
     this.catInteract = {
       x: cat.position.x, z: cat.position.z, r: 1.8, label: '냥시장에게 말 걸기', kind: 'dialog', name: '냥시장', tag: '#E08E1F',
       lines: [
-        '어서 오라냥! 나는 동글스울의 시장, 냥시장이다냥.\n여기는 동글스울 한가운데, 광화문광장이다냥.',
-        '동글스울은 한강을 사이에 두고 강북과 강남으로 나뉜다냥.\n다리를 건너거나 지하철·수상택시를 타 보라냥.',
+        '어서 오라냥! 나는 동글서울의 시장, 냥시장이다냥.\n여기는 동글서울 한가운데, 광화문광장이다냥.',
+        '동글서울은 한강을 사이에 두고 강북과 강남으로 나뉜다냥.\n다리를 건너거나 지하철·수상택시를 타 보라냥.',
         '노란 별이 떠 있는 곳엔 주민들이 놀이를 준비해 뒀다냥!\n말을 걸면 같이 놀 수 있다냥. 이기면 냥을 준다냥~',
         'M을 누르면 지도를 크게 볼 수 있고, T를 누르면 택시를 부른다냥.',
       ],
@@ -1030,7 +1048,7 @@ export class World {
     }
   }
 
-  // 미니맵용 그림 (1px = 1타일, 동글스울 지도 색)
+  // 미니맵용 그림 (1px = 1타일, 동글서울 지도 색)
   buildMinimap() {
     const m = this.map, c = document.createElement('canvas');
     c.width = NX; c.height = NZ;
@@ -1185,7 +1203,7 @@ export class World {
       const f = Math.sin(t * 22 + u.phase) * 1.1;
       u.lw.rotation.y = f; u.rw.rotation.y = -f;
     }
-    // 동글스울 하늘을 도는 비행기
+    // 동글서울 하늘을 도는 비행기
     if (this.flyPlane) {
       const a = t * 0.045, R = wide(70);
       this.flyPlane.position.set(Math.cos(a) * R * 1.3, 24 + Math.sin(t * 0.3) * 1.5, Math.sin(a) * R);

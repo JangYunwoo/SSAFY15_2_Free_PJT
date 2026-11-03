@@ -11,7 +11,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * 동글스울 은행 로또 (회원만).
+ * 동글서울 은행 로또 (회원만).
  *
  * <pre>
  * GET  /api/v1/lottery           지금 회차 · 지난 추첨 결과 · 내 표 · 규칙

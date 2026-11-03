@@ -4,7 +4,7 @@
 #   ci-pass-cache.sh mark  <job> <path>...   record a pass (call as the job's last step)
 # The key covers: PASS_CACHE_VERSION, job, test mode, MR diff base, job image (CI_JOB_IMAGE), the java/node runtime
 # actually on PATH, PASS_CACHE_EXTRA (the job's command line), the hash of the pipeline definition on
-# PASS_CACHE_PIPELINE_REF (main's .gitlab/ci/pipeline.yml in CI) and the Git tree of every listed path.
+# PASS_CACHE_PIPELINE_REF (develop's .gitlab/ci/pipeline.yml in CI) and the Git tree of every listed path.
 # A hit is trusted only when the recorded commit is HEAD or its ancestor, has the same tree for the listed paths,
 # and (PASS_CACHE_API_CHECK=1) the GitLab API shows that commit's job succeeded. Any doubt reruns the tests.
 set -euo pipefail

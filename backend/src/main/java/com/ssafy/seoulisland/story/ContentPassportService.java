@@ -4,6 +4,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -12,9 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.game.ContentTier;
 import com.ssafy.seoulisland.game.GameCatalog;
+import com.ssafy.seoulisland.mvp.CustomizationCatalog;
+
+import tools.jackson.databind.JsonNode;
 
 /**
- * 3막 '서울 시민'의 콘텐츠 여권. 칸마다 서버 원장 한 줄(증빙 id)이 있어야 채워진다.
+ * 3막 '서울 시민'의 콘텐츠 스탬프. 칸마다 서버 원장 한 줄(증빙 id)이 있어야 채워진다.
  *
  * <ul>
  *   <li>소급 인정: 여권이 생기기 전의 원장도 인정한다 (보상이 없는 기록이라 중복 지급이 생기지 않는다).</li>
@@ -45,9 +49,10 @@ public class ContentPassportService {
             SELECT 'practice:'||match_id, placement, participants, finished_at FROM battle_practice_results
              WHERE player_id=:p AND difficulty IN ('normal','hard') AND engaged AND NOT left_match
             """.formatted(BATTLE_MIN_SURVIVED_SECONDS);
-    static final Map<String, String> AREA_TITLES = Map.of(
-            "MOVE", "이동", "LIFE", "생활", "MINIGAME", "미니게임", "DRIVE", "운전", "SOCIAL", "소셜 경기",
-            "COMBAT", "전투", "COOP", "협동", "CASINO", "카지노", "ECONOMY", "경제", "EXPLORE", "탐험");
+    static final Map<String, String> AREA_TITLES = Map.ofEntries(
+            Map.entry("MOVE", "이동"), Map.entry("LIFE", "생활"), Map.entry("MINIGAME", "미니게임"), Map.entry("DRIVE", "운전"),
+            Map.entry("SOCIAL", "소셜 경기"), Map.entry("COMBAT", "전투"), Map.entry("COOP", "협동"), Map.entry("CASINO", "카지노"),
+            Map.entry("ECONOMY", "경제"), Map.entry("EXPLORE", "탐험"), Map.entry("STYLE", "꾸미기"));
     /**
      * 3막 현재 목표: 칸마다 길 안내(프론트 guideMainStoryJob 종류)와 혼자 할 때의 경로.
      * 승패 · 수익은 어떤 칸도 요구하지 않는다 — 정상으로 끝까지 마친 판이면 된다.
@@ -71,13 +76,21 @@ public class ContentPassportService {
             Map.entry("CASINO_TRY", new Guide("casino", "한 판만 해 보면 돼요. 잃어도 인정되고, 이기거나 돈을 벌 필요는 없어요.")),
             Map.entry("ECONOMY_MARKET", new Guide(null, "장터에 물건을 올려 두면 다른 주민이 사 갈 때 인정돼요.")),
             Map.entry("ECONOMY_PROPERTY", new Guide("realty", "내 부동산의 수익을 한 번 수령해 보세요.")),
-            Map.entry("EXPLORE_LANDMARKS", new Guide(null, "큰 지도에서 아직 안 가 본 명소를 찾아가 보세요.")));
+            Map.entry("EXPLORE_LANDMARKS", new Guide(null, "큰 지도에서 아직 안 가 본 명소를 찾아가 보세요.")),
+            Map.entry("STYLE_HAIR", new Guide("salon", "동물 캐릭터는 헤어를 못 하니 뷰티 성형외과에서 눈 · 코 · 입 하나를 사도 인정돼요.")),
+            Map.entry("STYLE_OUTFIT", new Guide("boutique", "옷 · 모자 · 신발 · 액세서리 무엇이든 하나 사면 돼요.")),
+            Map.entry("STYLE_HOME", new Guide("homedecor", "집에 가구를 하나 놓아도 인정돼요.")));
+    /** 꾸미기 칸: 돈 주고 사는 치장 아이템 (보상 전용 · 공짜 제외). customization.json kind → 가게 (NewShopItemsNotice.outfitShop 와 같음) */
+    static final Set<String> NOT_OUTFIT_KINDS = Set.of("hair", "face", "furniture");
+    static final List<String> HOME_DECOR_OPERATIONS = List.of("HOME_WALLPAPER", "HOME_FLOOR", "HOME_DOOR", "HOME_STAIRS");
     private static final String C_GAMES_SQL = String.join(",", GameCatalog.all().values().stream()
             .filter(g -> g.solo() && g.tier() == ContentTier.C).map(g -> "'" + g.id() + "'").toList());
 
     private final JdbcClient db;
 
     private StoryActGates gates;
+
+    private CustomizationCatalog outfits;
 
     public ContentPassportService(JdbcClient db) {
         this.db = db;
@@ -86,6 +99,11 @@ public class ContentPassportService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void gates(StoryActGates gates) {
         this.gates = gates;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void outfits(CustomizationCatalog outfits) {
+        this.outfits = outfits;
     }
 
     /** guide: 길 안내 종류 (GUIDES · 지도에 아직 안 한 칸 표시용, 없으면 null) */
@@ -254,8 +272,43 @@ public class ContentPassportService {
                      WHERE d.player_id=?
                     HAVING count(*)>=LEAST(?, (SELECT count(*) FROM story_discoverable_places)) AND count(*)>0
                     """, id, LANDMARK_TARGET);
+            case "STYLE_HAIR" -> stock(id, i -> "hair".equals(i.path("kind").asText())) instanceof Evidence hair ? hair
+                    : animal(id) ? stock(id, i -> "face".equals(i.path("kind").asText())) : null;
+            case "STYLE_OUTFIT" -> stock(id, i -> !NOT_OUTFIT_KINDS.contains(i.path("kind").asText()));
+            case "STYLE_HOME" -> first("HOME_DECOR", """
+                    SELECT ref FROM (
+                      SELECT 'furniture:'||pa.id AS ref,pa.created_at AS at FROM placed_assets pa
+                        JOIN space_instances si ON si.id=pa.space_id JOIN owned_assets oa ON oa.id=si.property_asset_id
+                       WHERE oa.owner_player_id=:p
+                      UNION ALL SELECT 'decor:'||o.id,o.created_at FROM business_operations o
+                       WHERE o.actor_player_id=:p AND o.operation_type IN (:ops) AND o.status='COMMITTED') d
+                     ORDER BY at LIMIT 1
+                    """, Map.of("p", id, "ops", HOME_DECOR_OPERATIONS));
             default -> null;
         };
+    }
+
+    /** 내가 산 치장 아이템 중 filter 에 맞는 첫 칸 (가격 > 0 · 보상 전용 아님). customization_stock 에는 산 시각이 없어 아이템 id 로 남긴다 */
+    private Evidence stock(UUID id, java.util.function.Predicate<JsonNode> filter) {
+        if (outfits == null) return null;
+        List<String> codes = outfits.all().stream()
+                .filter(i -> i.path("price").asLong(0) > 0 && !i.path("reward").asBoolean(false) && filter.test(i))
+                .map(i -> i.path("id").asText()).toList();
+        if (codes.isEmpty()) return null;
+        return db.sql("SELECT item_code FROM customization_stock WHERE player_id=:p AND item_code IN (:codes) ORDER BY item_code LIMIT 1")
+                .param("p", id).param("codes", codes).query(String.class).optional()
+                .map(code -> new Evidence("CUSTOMIZATION_STOCK", code)).orElse(null);
+    }
+
+    /** 사람이 아닌 캐릭터 (헤어 아이템을 못 씀) */
+    private boolean animal(UUID id) {
+        return db.sql("SELECT COALESCE(base_look->>'type','human')<>'human' FROM player_customization WHERE player_id=?").param(id)
+                .query(Boolean.class).optional().orElse(false);
+    }
+
+    private Evidence first(String type, String sql, Map<String, Object> params) {
+        return db.sql(sql).params(params).query(String.class).optional()
+                .filter(value -> !value.isBlank()).map(value -> new Evidence(type, value)).orElse(null);
     }
 
     private Evidence reason(UUID id, String reason) {

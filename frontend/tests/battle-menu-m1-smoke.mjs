@@ -29,7 +29,7 @@ try{
   await page.mouse.move(0,0);
   await page.evaluate(()=>{multiplayerUI.view.callbacks.onTutorial=()=>multiplayerUI.events.push(['tutorial']);multiplayerUI.view.callbacks.onAimCoach=()=>multiplayerUI.events.push(['aim-coach']);multiplayerUI.view.mount('refresh','refresh');multiplayerUI.entry();});
   for(const key of ['tutorial','aim-coach']){await page.locator(`[data-request="${key}"]`).click();check(key+' entry invokes current callback',await page.evaluate(key=>multiplayerUI.events.filter(e=>e[0]===key).length===1,key));}
-  for(const [name,event,scope] of [['총 제작','back','게임 화면'],['연습','training','게임 화면'],['경기 기록','history','게임 화면'],['설정','settings','게임 설정과 나가기'],['동글스울으로','exit','게임 설정과 나가기']]){
+  for(const [name,event,scope] of [['총 제작','back','게임 화면'],['연습','training','게임 화면'],['경기 기록','history','게임 화면'],['설정','settings','게임 설정과 나가기'],['동글서울으로','exit','게임 설정과 나가기']]){
     await page.getByRole('navigation',{name:scope,exact:true}).getByRole('button',{name,exact:true}).click();
     check(name+' invokes existing action once',await page.evaluate(event=>multiplayerUI.events.filter(e=>e[0]===event).length===1,event));
   }

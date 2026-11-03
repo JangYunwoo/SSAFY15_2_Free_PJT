@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,6 +13,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -151,6 +153,20 @@ public class NpcController {
     @GetMapping("/notebook")
     public ResponseEntity<Map<String, Object>> notebook(@CurrentPlayer PlayerPrincipal me) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(chat.notebook(me));
+    }
+
+    /** S10 notebook control: remove one story residents may repeat. */
+    @DeleteMapping("/notebook/shared-stories/{id}")
+    public ResponseEntity<Map<String, Object>> deleteSharedStory(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        if (!chat.deleteSharedStory(me, id)) throw new ApiProblem(404, "NPC_SHARED_STORY_NOT_FOUND", "그 이야기는 없어요.");
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("ok", true));
+    }
+
+    /** S10 notebook control: stop sharing every stored light-story category. */
+    @PostMapping("/notebook/shared-stories/off")
+    public ResponseEntity<Map<String, Object>> disableSharedStories(@CurrentPlayer PlayerPrincipal me) {
+        chat.disableSharedStories(me);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("ok", true));
     }
 
     /** 대화창을 열 때: 모든 화면에서 주민을 멈춤 (설계 5-5) */

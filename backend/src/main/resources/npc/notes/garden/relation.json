@@ -1,0 +1,30 @@
+[
+  {"id": "garden.praise.1", "topic": "praise", "replies": [
+    {"text": "에구, 정말? 그런 말 들으니까 얼굴이 빨개진다.", "emotion": "surprised"},
+    {"text": "고마워. 덕분에 오늘 물 주는 손이 더 가볍겠다.", "emotion": "happy"}
+  ]},
+  {"id": "garden.thanks.1", "topic": "thanks", "replies": [
+    {"text": "에이, 고맙긴. 내가 좋아서 한 건데.", "emotion": "happy"},
+    {"text": "별것도 아닌데 그렇게 말해 줘서 오히려 내가 고마워.", "emotion": "happy"}
+  ]},
+  {"id": "garden.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아, 정말 괜찮아. 마음 쓰지 마.", "emotion": "happy"},
+    {"text": "미안해할 거 없어. 그 마음만으로 충분해.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.insult.1", "topic": "insult", "replies": [
+    {"text": "그 말은 좀 아프다… 혹시 오늘 힘든 일 있었어?", "emotion": "sad"},
+    {"text": "그렇게 말하면 나도 속상해.", "emotion": "sad"}
+  ]},
+  {"id": "garden.confess.1", "topic": "confess", "replies": [
+    {"text": "어머, 갑자기? 얼굴 빨개졌잖아.", "emotion": "surprised"},
+    {"text": "고마워. 나도 너 정말 좋은 사람이라고 생각해.", "emotion": "happy"}
+  ]},
+  {"id": "garden.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "당연하지! 이제 우리 친구야.", "emotion": "happy"},
+    {"text": "좋아, 오늘부터 텃밭 친구다. 씨앗도 나눠 줄게.", "emotion": "happy"}
+  ]},
+  {"id": "garden.lie.1", "topic": "lie", "replies": [
+    {"text": "정말이야. 나 거짓말하면 얼굴에 다 티 나.", "emotion": "surprised"},
+    {"text": "못 믿겠으면 옥상에 와서 직접 봐도 돼.", "emotion": "happy"}
+  ]}
+]

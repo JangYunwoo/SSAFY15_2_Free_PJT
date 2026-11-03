@@ -1,4 +1,4 @@
-/* 레이싱 센터 메뉴: 동글스울 × F1 콜라보.
+/* 레이싱 센터 메뉴: 동글서울 × F1 콜라보.
    섬(styles/style.css)의 크림 패널 · 갈색 글씨 · Jua · 부드러운 그림자에 F1 의 빨강 · 체커기 · 속도선을 얹는다.
    섬 CSS 와 안 섞이게 모든 규칙을 .racing-center 안으로 한정. */
 .racing-root.racing-center {
@@ -107,6 +107,12 @@
 .racing-center .rc-back { padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--rc-line); background: var(--rc-panel); cursor: pointer; white-space: nowrap; box-shadow: 0 1px 3px rgba(107, 79, 46, 0.12); }
 .racing-center .rc-back:hover { border-color: var(--rc-orange); }
 .racing-center .rc-back small { opacity: 0.6; font-size: 11px; }
+/* 입장 영상 켜기/끄기 (오른쪽 위 고정) */
+.racing-center .rc-video-toggle { position: fixed; top: 14px; right: 16px; z-index: 5; padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--rc-line);
+  background: var(--rc-panel); color: inherit; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 3px rgba(107, 79, 46, 0.12); }
+.racing-center .rc-video-toggle b { margin-left: 4px; color: #9a8a76; }
+.racing-center .rc-video-toggle.on b { color: var(--rc-orange); }
+.racing-center .rc-video-toggle:hover { border-color: var(--rc-orange); }
 .racing-center .rc-loading { font-size: 18px; text-align: center; padding: 40px 0; }
 .racing-center .rc-loading.error { color: var(--rc-red2); white-space: pre-wrap; }
 .racing-center .rc-place { font-size: 36px; margin: 6px 0 12px; color: var(--rc-red); }

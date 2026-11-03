@@ -30,7 +30,7 @@ import { MENU, parseRoute, routeHash, tabLabel } from './adminNav.js';
 import { FRESHNESS } from './adminWords.js';
 
 // ============================================================
-//  동글스울 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
+//  동글서울 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
 //  왼쪽 메뉴는 묶음(오늘 할 일 · 유저 · 콘텐츠·운영 · 분석 · 개발용), 보던 탭은 주소 # 에 남는다 (adminNav.js).
 //  화면마다 파일 하나 (Players · Notices · Audit · Ops · Npc …). 데이터는 모두 /api/v1/admin/** 에서.
 //  로그인은 게임과 같은 세션. 관리자가 아니면(403) 로그인 화면.
@@ -67,7 +67,7 @@ export default function AdminApp() {
       .catch((e) => setGate(gateFromError(e)));
   }, [api]);
   useEffect(check, [check]);
-  useEffect(() => { document.title = `${tabLabel(tab)} · 동글스울 관리자`; }, [tab]);
+  useEffect(() => { document.title = `${tabLabel(tab)} · 동글서울 관리자`; }, [tab]);
 
   // 점검 중이면 모든 관리자 화면 위에 빨간 띠 (30초마다 확인)
   const [maint, setMaint] = useState(null);
@@ -86,7 +86,7 @@ export default function AdminApp() {
   return (
     <div className="admin">
       <nav className="side" aria-label="관리자 메뉴">
-        <h1>동글스울 관리자</h1>
+        <h1>동글서울 관리자</h1>
         {MENU.map((group) => (
           <div key={group.id} className="side-group">
             <h2>{group.label}</h2>

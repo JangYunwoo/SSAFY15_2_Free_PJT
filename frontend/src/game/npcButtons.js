@@ -53,8 +53,8 @@ export function npcHint(status, now = Date.now()) {
 export const statusStale = (status, now = Date.now()) => !!status
   && (Object.values(status.buttons || {}).some((b) => b?.state === 'soon' && b.until <= now) || (status.promise && status.promise.at <= now));
 
-// 이름 옆 작은 상태 점 (설계 14-2 9단계): talk 수다(대화 모드) · rest 조용(쉬는 모드)
-export const MODE_DOT = { talk: { label: '수다', title: '수다 — 이야기를 길게 나눠요' }, rest: { label: '조용', title: '조용 — 오늘은 짧게만 대답해요' } };
+// 이름 옆 작은 상태 점 (설계 14-2 9단계): talk 수다(대화 모드) · rest 바쁨(쉬는 모드 — AI 자리 없음, 설계 ai-npc-world D1)
+export const MODE_DOT = { talk: { label: '수다', title: '수다 — 이야기를 길게 나눠요' }, rest: { label: '바쁨', title: '바쁨 — 지금은 짧게만 대답해요' } };
 
 // ---- 다시 올 이유 · 품질 보기 (설계 14-2 11단계) ----
 
@@ -83,22 +83,7 @@ export function requestToast(r) {
   return '';
 }
 
-// 캐릭터 밖 AI 고지 (설계 7-2 · 17장 6번 — 최종 문구 미정, 초안). 대화창 안이 아니라 토스트 · 설정에만 둔다
-export const AI_NOTICE = '섬 주민의 대사는 생성형 AI 로 만들어져요. 사실과 다를 수 있어요.';
-export const AI_NOTICE_KEY = 'seoulisland.npcAiNotice.v1';
-
-// 처음 LLM 주민 대화창을 열 때 한 번만 (브라우저에 남김, 저장이 막히면 탭마다 한 번). storage 는 시험용
-let shownThisTab = false;
-export function firstAiNotice(storage = globalThis.localStorage) {
-  if (shownThisTab) return false;
-  shownThisTab = true;
-  try {
-    if (storage?.getItem(AI_NOTICE_KEY)) return false;
-    storage?.setItem(AI_NOTICE_KEY, '1');
-  } catch { /* 저장이 막힌 브라우저: 이번 탭에서 한 번 */ }
-  return true;
-}
-export const resetAiNoticeForTest = () => { shownThisTab = false; };
+// 캐릭터 밖 AI 고지는 없앴다 (설계 ai-npc-world D2, 2026-11-02 사용자 결정) — 대화창 이름표엔 MBTI 칩
 
 // ---- 주민 제안 고르기 두 버튼 (1025 #8) ----
 // 주민 대답에 부탁(퀘스트) · 같이 가기 제안이 있으면 서버가 close 버튼 두 개를 준다:

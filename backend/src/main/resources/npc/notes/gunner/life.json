@@ -1,0 +1,60 @@
+[
+  {"id": "gunner.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음냐… 오른쪽, 오른쪽에 있다…", "emotion": "neutral"},
+    {"text": "한판만… 진짜 한판만 더…", "emotion": "neutral"},
+    {"text": "1등… 내가 1등이야…", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "gunner.mutter.commute.1", "kind": "mutter", "topic": "mutter.commute", "replies": [
+    {"text": "셰이크 흔들고, 쭉! 오늘도 가 보자.", "emotion": "happy"},
+    {"text": "어젯밤 마지막 판, 그때 왼쪽으로 갔어야 했는데.", "emotion": "neutral"},
+    {"text": "하암… 그래도 손은 벌써 깨어 있다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "gunner.mutter.lunch.1", "kind": "mutter", "topic": "mutter.lunch", "replies": [
+    {"text": "닭가슴살 또야… 그래도 1등 하려면 먹는다.", "emotion": "neutral"},
+    {"text": "든든하게 먹어야 오후 연습 버티지.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "gunner.mutter.gym.1", "kind": "mutter", "topic": "mutter.gym", "replies": [
+    {"text": "하나, 둘… 반응은 다리에서 나온다!", "emotion": "happy"},
+    {"text": "오늘은 어제보다 하나 더.", "emotion": "happy"},
+    {"text": "와, 땀 미쳤다. 좋아, 이 느낌!", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "gunner.mutter.stroll.1", "kind": "mutter", "topic": "mutter.stroll", "replies": [
+    {"text": "불빛 좋다… 오늘 밤은 이길 것 같아.", "emotion": "happy"},
+    {"text": "신호 바뀌는 거 맞히기, 지금!", "emotion": "happy"},
+    {"text": "걷는 동안 오늘 판 다시 떠올려 보자.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "gunner.mutter.claw.1", "kind": "mutter", "topic": "mutter.claw", "replies": [
+    {"text": "거기 너! 한판 붙을래?", "emotion": "happy"},
+    {"text": "오늘은 몇 명이나 이겨 보나.", "emotion": "happy"},
+    {"text": "졌다고? 인정, 근데 한판 더 하자.", "emotion": "surprised"}
+  ], "polish": "allow"},
+  {"id": "gunner.mutter.wander.1", "kind": "mutter", "topic": "mutter.wander", "replies": [
+    {"text": "이 골목은 숨기 좋겠다, 기억해 둬야지.", "emotion": "happy"},
+    {"text": "저 벽 모서리 각 좋다.", "emotion": "neutral"},
+    {"text": "어디 연습 상대 없나…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "gunner.mutter.alley.1", "kind": "mutter", "topic": "mutter.alley", "replies": [
+    {"text": "와, 저 버스킹 박자 빠르다, 좋아!", "emotion": "happy"},
+    {"text": "사람 많은 데 오니까 기운 난다.", "emotion": "happy"},
+    {"text": "조용한 골목은 좀 심심해.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "gunner.mutter.dawn.1", "kind": "mutter", "topic": "mutter.dawn", "replies": [
+    {"text": "핫바 하나 더 먹을까… 아니야, 참자.", "emotion": "neutral"},
+    {"text": "오늘 순위 두 칸 올랐다, 크크.", "emotion": "happy"},
+    {"text": "새벽 공기 시원하다… 한판만 더 하고 자자.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "gunner.mutter.club.1", "kind": "mutter", "topic": "mutter.club", "replies": [
+    {"text": "노래로 목 풀고, 다음 판 간다!", "emotion": "happy"},
+    {"text": "이 노래 들으면 손이 저절로 빨라져.", "emotion": "happy"},
+    {"text": "목 쉬었다, 그래도 최고야.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "gunner.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "어, 안녕!", "emotion": "happy"},
+    {"text": "오늘 컨디션 좋아 보인다!", "emotion": "happy"},
+    {"text": "하암… 안녕.", "emotion": "neutral", "when": {"time": ["morning"]}},
+    {"text": "밤 강남 좋지? 안녕!", "emotion": "happy", "when": {"time": ["evening", "night"]}},
+    {"text": "연습 중이야! 이따 봐!", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "{name}! 반가워!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 이따 한판 하자!", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

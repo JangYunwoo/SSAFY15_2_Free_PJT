@@ -1,0 +1,42 @@
+[
+  {"id": "locks.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음… 조금만 더 왼쪽으로요…", "emotion": "neutral"},
+    {"text": "사진전… 백 장…", "emotion": "happy"},
+    {"text": "빛이… 예쁘다…", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "locks.mutter.light.1", "kind": "mutter", "topic": "mutter.light", "replies": [
+    {"text": "지금 이 빛, 딱 삼 분이면 사라지겠다.", "emotion": "happy"},
+    {"text": "창문에 비친 그림자가 꽃 같네.", "emotion": "happy"},
+    {"text": "음, 오늘 아침은 공기가 조금 파랗다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "locks.mutter.snap.1", "kind": "mutter", "topic": "mutter.snap", "replies": [
+    {"text": "조금만 기다리면 저 구름이 비켜 줄 거야.", "emotion": "neutral"},
+    {"text": "찰칵… 아, 이거다.", "emotion": "happy"},
+    {"text": "필름 몇 장 남았지… 아껴 써야지.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "locks.mutter.explore.1", "kind": "mutter", "topic": "mutter.explore", "replies": [
+    {"text": "오늘은 어떤 연인들이 올까.", "emotion": "happy"},
+    {"text": "남산 계단, 오늘도 길다…", "emotion": "neutral"},
+    {"text": "저 자물쇠 색 너무 곱다. 한 장만.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "locks.mutter.sunset.1", "kind": "mutter", "topic": "mutter.sunset", "replies": [
+    {"text": "주황이 분홍으로 넘어간다… 지금이야.", "emotion": "happy"},
+    {"text": "노을은 매일 다른데 왜 매일 처음 보는 것 같지.", "emotion": "happy"},
+    {"text": "음, 오늘은 구름이 많아서 더 예쁘다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "locks.mutter.sort.1", "kind": "mutter", "topic": "mutter.sort", "replies": [
+    {"text": "이 사진은 사진전 벽에 걸어도 되겠다.", "emotion": "happy"},
+    {"text": "예순한 장째… 아직 멀었네.", "emotion": "neutral"},
+    {"text": "렌즈에 먼지가 또 앉았네. 살살 닦아 주자.", "emotion": "neutral"},
+    {"text": "전시 첫날 인사말은… 생각만 해도 떨린다.", "emotion": "scared"}
+  ], "polish": "allow"},
+  {"id": "locks.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "안녕하세요.", "emotion": "happy"},
+    {"text": "오늘 빛 좋네요.", "emotion": "happy"},
+    {"text": "좋은 아침이에요.", "emotion": "happy", "when": {"time": ["morning", "noon"]}},
+    {"text": "노을 예쁘죠?", "emotion": "happy", "when": {"time": ["evening", "night"]}},
+    {"text": "촬영 중이에요, 이따 봐요.", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "{name}, 반가워요!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 이따 사진 찍어 줄게요.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

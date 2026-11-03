@@ -129,7 +129,7 @@ class PlayerTitleServicePostgresTest {
         var afterProgress = titles.mine(me);
         assertThat(afterProgress.representative()).isEqualTo("development:500");
         assertThat(afterProgress.items()).extracting(PlayerTitleService.TitleItem::label)
-                .contains("교육생", "프로젝트 입문자", "주니어 개발자", "시니어 개발자", "동글스울 테크 리더");
+                .contains("교육생", "프로젝트 입문자", "주니어 개발자", "시니어 개발자", "동글서울 테크 리더");
         assertThat(view().title()).isEqualTo("주니어 개발자");
     }
 

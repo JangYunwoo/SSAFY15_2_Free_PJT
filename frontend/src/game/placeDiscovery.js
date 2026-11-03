@@ -37,7 +37,7 @@ export class PlaceDiscovery {
       return { cellX, cellZ, x: (cellX + 0.5) * EXPLORATION_CELL_SIZE, z: (cellZ + 0.5) * EXPLORATION_CELL_SIZE };
     });
   }
-  observe(position, landmarks) {
+  observe(position, landmarks, confirmKnown = false) {
     if (!this.owner || !this.restricted || performance.now() - this.lastProbe < 1500) return;
     this.lastProbe = performance.now();
     const cellKey = `${Math.floor(position.x / EXPLORATION_CELL_SIZE)}:${Math.floor(position.z / EXPLORATION_CELL_SIZE)}`;
@@ -50,15 +50,16 @@ export class PlaceDiscovery {
         if (generation === this.generation && this.pendingCell === cellKey) this.pendingCell = null;
       });
     }
-    const near = landmarks.find((l) => !this.allows(l.id) && !this.pending.has(l.id)
+    const near = landmarks.find((l) => (!this.allows(l.id) || (confirmKnown && l.id !== 'gwanghwamun')) && !this.pending.has(l.id)
       && Math.hypot(position.x - l.x, position.z - l.z) <= Math.max(l.hw || 0, l.hd || 0) + 4);
     if (!near) return;
     const generation = this.generation;
     this.pending.add(near.id);
-    this.api.discoverVisit(near.id).then(() => {
-      if (generation === this.generation) return this.refresh();
-      return undefined;
-    }).catch(() => {}).finally(() => { if (generation === this.generation) this.pending.delete(near.id); });
+    return this.api.discoverVisit(near.id).then(async () => {
+      if (generation !== this.generation) return false;
+      await this.refresh();
+      return generation === this.generation && confirmKnown;
+    }).catch(() => false).finally(() => { if (generation === this.generation) this.pending.delete(near.id); });
   }
 }
 

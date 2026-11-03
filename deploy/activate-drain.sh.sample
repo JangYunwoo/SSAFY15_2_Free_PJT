@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-#  동글스울 blue/green 활성화 + 게임방 drain 견본 — 서버 다듬기 S8, docs/designs/server-scale-and-admin.md D-2
+#  동글서울 blue/green 활성화 + 게임방 drain 견본 — 서버 다듬기 S8, docs/designs/server-scale-and-admin.md D-2
 #
 #  운영 /usr/local/bin/seoulisland-activate.sh 는 저장소에 없다. 이 파일은 "바뀐 흐름" 의 견본이다.
 #  기존 스크립트의 컨테이너 띄우기 · 이미지 이름 · env 파일 줄은 운영 값 그대로 두고,

@@ -1,5 +1,5 @@
 // ============================================================
-//  길가 · 광장 소품: 벤치 · 덤불 · 꽃 화분 (원래 동글스울 둥근 상자 그림체)
+//  길가 · 광장 소품: 벤치 · 덤불 · 꽃 화분 (원래 동글서울 둥근 상자 그림체)
 //  - 큰길 옆 잔디엔 벤치와 덤불, 광장 가장자리엔 꽃 화분, 공원엔 덤불을 드문드문
 //  - 종류마다 한 번 합친 모양을 24칸 구역별 인스턴싱으로 (멀리 있는 구역은 안 그림)
 //  - 안내판·미니게임 입구·선로·시작 지점 근처는 비워 둠
@@ -93,7 +93,8 @@ export function buildProps(world) {
 
   // kind → [{x, z, ry, s}]
   const spots = { bench: [], bush: [], planter: [] };
-  const put = (kind, x, z, ry, s, rad) => { spots[kind].push({ x, z, ry, s }); world.addCollider({ type: 'c', x, z, r: rad, decor: true }); }; // 장식: 걸을 땐 지나감
+  // bushClear (랜드마크가 비운 앞마당 · 성수 옷가게): 그 자리 덤불만 빼고 그림 · 난수는 이미 썼으므로 다른 소품 자리는 그대로 (propClear 는 난수 순서를 바꿔 섬 전체 덤불이 바뀜)
+  const put = (kind, x, z, ry, s, rad) => { if (kind === 'bush' && world.bushClear?.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) return; spots[kind].push({ x, z, ry, s }); world.addCollider({ type: 'c', x, z, r: rad, decor: true }); }; // 장식: 걸을 땐 지나감
   const benchTaken = new Set();
   for (let tz = 1; tz < NZ - 1; tz++) for (let tx = 1; tx < NX - 1; tx++) {
     const k = m.i(tx, tz), t = m.tile[k], zone = m.zone[k];

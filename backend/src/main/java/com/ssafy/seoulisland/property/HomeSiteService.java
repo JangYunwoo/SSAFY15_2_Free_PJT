@@ -92,7 +92,7 @@ public class HomeSiteService {
         db.sql("""
             INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,
                                          development_stage,exterior_style,furniture_allowance)
-            VALUES(?,?,?,'동글스울','STUDIO','HOME',?,900,'BUILT','COTTAGE','{}'::jsonb)
+            VALUES(?,?,?,'동글서울','STUDIO','HOME',?,900,'BUILT','COTTAGE','{}'::jsonb)
             """).params(id, PREFIX + id.toString().replace("-", "").substring(0, 12), nickname + "의 집", rules.price).update();
         return id;
     }

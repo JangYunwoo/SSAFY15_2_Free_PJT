@@ -56,7 +56,7 @@ class NpcRelay implements NpcLlm {
     static final int QUEUE_MAX = 32;
     /**
      * 상태를 안 보내는 예전 릴레이의 자리 수. 데스크탑 RTX 4060 부하 테스트(docs/ops/npc-capacity-desk.md): 글 대답은 10명까지
-     * 느린 10%도 3초 안 → 자리 8 (80%). 노트북 등은 모르니 보수적으로 4, 데스크탑은 NPC_RELAY_SLOTS=8
+     * 빠른 대답은 동시 3~4명이고 5명부터 느린 5%가 5초를 넘음 → 데스크탑도 NPC_RELAY_SLOTS=4
      */
     static final int DEFAULT_SLOTS = 4;
     /** 서버 목소리 자리 (CPU MeloTTS 는 한 문장씩이라 3명부터 첫 목소리가 4초를 넘었다 → 2) */
@@ -108,8 +108,15 @@ class NpcRelay implements NpcLlm {
 
     /** 릴레이에게 넘길 작업. kind 에 따라 릴레이가 Ollama 또는 npc-voice 를 부르고 결과를 돌려준다. failedBy: 실패한 PC */
     record Job(String id, String kind, Map<String, Object> body, CompletableFuture<Map<String, Object>> result, Instant at,
-            Set<String> failedBy) {
+            Set<String> failedBy, boolean low) {
+        Job(String id, String kind, Map<String, Object> body, CompletableFuture<Map<String, Object>> result, Instant at, Set<String> failedBy) {
+            this(id, kind, body, result, at, failedBy, false);
+        }
     }
+
+    /** 한가할 때 하는 생각 (S7): 이만큼만 기다린다 · 줄에 이보다 많으면 안 넣는다 */
+    static final Duration THINK_TIMEOUT = Duration.ofSeconds(12);
+    static final int THINK_MAX = 2;
 
 
     private final NpcProperties props;
@@ -228,6 +235,21 @@ class NpcRelay implements NpcLlm {
         return content instanceof String s ? s : "";
     }
 
+    /** 한가할 때 하는 생각 (설계 ai-npc-world 8-3): 낮은 줄 — 플레이어 대화가 줄에 있으면 릴레이가 그걸 먼저 가져간다 */
+    @Override
+    public String think(List<Message> messages) {
+        lock.lock();
+        try {
+            if (pending.stream().filter(Job::low).count() >= THINK_MAX) {
+                throw new NpcLlmException("생각 줄이 꽉 참", null);
+            }
+        } finally {
+            lock.unlock();
+        }
+        Object content = submit("chat", Map.of("messages", List.copyOf(messages)), THINK_TIMEOUT, true).get("content");
+        return content instanceof String s ? s : "";
+    }
+
     /** 말 벡터 작업 (embed: { text, model } → { vector }). 하는 릴레이가 없거나 실패하면 빈 값 → 모범 대답 없이 대답 */
     @Override
     public Optional<float[]> embed(String text) {
@@ -255,11 +277,15 @@ class NpcRelay implements NpcLlm {
     }
 
     private Map<String, Object> submit(String kind, Map<String, Object> body, Duration timeout) {
+        return submit(kind, body, timeout, false);
+    }
+
+    private Map<String, Object> submit(String kind, Map<String, Object> body, Duration timeout, boolean low) {
         if (!online(kind, null)) {
             throw new NpcLlmException("NPC 릴레이 PC 가 연결돼 있지 않음 (" + kind + ")", null);
         }
         Job job = new Job(UUID.randomUUID().toString(), kind, body, new CompletableFuture<>(), clock.instant(),
-                ConcurrentHashMap.newKeySet());
+                ConcurrentHashMap.newKeySet(), low);
         open.put(job.id(), job);
         try {
             enqueue(job, false);
@@ -326,13 +352,16 @@ class NpcRelay implements NpcLlm {
             while (true) {
                 Instant now = clock.instant();
                 Duration soonest = null; // 아직 어려서 못 가져간 작업이 자랄 때까지
+                // 낮은 줄 (S7): 이 릴레이가 가져갈 수 있는 보통 작업이 하나라도 있으면 생각 작업은 건너뛴다 (플레이어 대화 먼저)
+                boolean urgent = pending.stream().anyMatch(j -> !j.low() && can.contains(j.kind()) && !j.failedBy().contains(id)
+                        && open.containsKey(j.id()) && !j.result().isDone());
                 for (var it = pending.iterator(); it.hasNext(); ) {
                     Job job = it.next();
                     if (!open.containsKey(job.id()) || job.result().isDone()) {
                         it.remove();
                         continue;
                     }
-                    if (!can.contains(job.kind()) || job.failedBy().contains(id)) {
+                    if (!can.contains(job.kind()) || job.failedBy().contains(id) || (job.low() && urgent)) {
                         continue;
                     }
                     Duration age = Duration.between(job.at(), now);

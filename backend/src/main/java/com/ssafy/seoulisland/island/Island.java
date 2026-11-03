@@ -54,7 +54,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 모두가 같이 있는 동글스울 하나.
+ * 모두가 같이 있는 동글서울 하나.
  * 주민들이 보낸 위치를 모아 두었다가 0.1초마다 바뀐 것만 모두에게 보내고,
  * 채팅 · 감정 표현 · 모습 바뀜 · 들어옴/나감 · 내 AI 차를 알려 줌.
  * 메시지 모양은 README 의 "멀티플레이" 참고.
@@ -766,7 +766,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             same = null;
         }
         if (joinedCount() >= maxPlayers) {
-            kick(r, "full", "동글스울이 꽉 찼어요 (최대 " + maxPlayers + "명). 잠시 후 다시 들어와 주세요");
+            kick(r, "full", "동글서울이 꽉 찼어요 (최대 " + maxPlayers + "명). 잠시 후 다시 들어와 주세요");
             return;
         }
         // 같은 주민이 다른 창에서 또 들어오면 예전 창을 내보냄
@@ -1527,7 +1527,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /**
      * 내 AI 차 바꿈: { t:vehicle, id: 차 자산 id | null(기본 차) }
      *
-     * <p>차 id 는 서버가 다시 확인한다 — 로그인한 그 회원 것이고, 동글스울에서 지금 고른 차이고, 탈 수 있는 상태여야 함.
+     * <p>차 id 는 서버가 다시 확인한다 — 로그인한 그 회원 것이고, 동글서울에서 지금 고른 차이고, 탈 수 있는 상태여야 함.
      * 아니면 보낸 사람에게만 { t:denied, what:vehicle } 를 보내고 예전 차를 그대로 둔다 (남의 차를 내 것처럼 못 띄움).
      * 이미 같은 차면 아무것도 안 함 (같은 메시지가 여러 번 와도 한 번만 알림).
      */

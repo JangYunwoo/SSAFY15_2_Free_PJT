@@ -102,7 +102,7 @@ export class Tutorial {
 
   go(i) {
     clearTimeout(this.doneT);
-    if (i >= STEPS.length) { this.finish(); toast('첫 산책 안내 끝! 이웃에게 말을 걸고 퀘스트를 받아 동글스울을 둘러보세요'); return; }
+    if (i >= STEPS.length) { this.finish(); toast('첫 산책 안내 끝! 이웃에게 말을 걸고 퀘스트를 받아 동글서울을 둘러보세요'); return; }
     this.step = i; this.from = null; this.walked = 0;
     prefs.set(KEY, i);
     this.publish(false);

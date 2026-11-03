@@ -75,7 +75,7 @@ class TitleSyncSocketTest {
         assertThat(bad.status()).isEqualTo(400);
         assertThat(other.next("titles", 600)).isNull();
 
-        Res set = fx().call(admin, "PUT", path, Map.of("title", "동글스울 개척자", "color", "#8b5cf6", "reason", "이벤트 우승"));
+        Res set = fx().call(admin, "PUT", path, Map.of("title", "동글서울 개척자", "color", "#8b5cf6", "reason", "이벤트 우승"));
         assertThat(set.status()).isEqualTo(200);
         assertThat(other.next("titles", 5_000).path("list").asString()).isEqualTo("racing");
 

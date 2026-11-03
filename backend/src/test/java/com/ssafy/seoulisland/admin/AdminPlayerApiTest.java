@@ -220,19 +220,19 @@ class AdminPlayerApiTest {
         Who target = fx().member();
         String path = "/api/v1/admin/players/" + target.playerId() + "/title";
 
-        Res set = fx().call(admin, "PUT", path, Map.of("title", "동글스울 개척자", "color", "#8b5cf6", "colorTarget", "NAME", "effect", "SHINE", "reason", "이벤트 우승"));
+        Res set = fx().call(admin, "PUT", path, Map.of("title", "동글서울 개척자", "color", "#8b5cf6", "colorTarget", "NAME", "effect", "SHINE", "reason", "이벤트 우승"));
         assertThat(set.status()).as(set.body().toString()).isEqualTo(200);
-        assertThat(set.body()).containsEntry("title", "동글스울 개척자").containsEntry("color", "#8B5CF6").containsEntry("colorTarget", "NAME").containsEntry("effect", "SHINE");
+        assertThat(set.body()).containsEntry("title", "동글서울 개척자").containsEntry("color", "#8B5CF6").containsEntry("colorTarget", "NAME").containsEntry("effect", "SHINE");
 
         Res detail = api().send("GET", "/api/v1/admin/players/" + target.playerId(), null, admin.cookie());
         Map<?, ?> customTitle = (Map<?, ?>) detail.body().get("customTitle");
-        assertThat(customTitle.get("title")).isEqualTo("동글스울 개척자");
+        assertThat(customTitle.get("title")).isEqualTo("동글서울 개척자");
         assertThat(customTitle.get("color")).isEqualTo("#8B5CF6");
         assertThat(customTitle.get("colorTarget")).isEqualTo("NAME");
         assertThat(customTitle.get("effect")).isEqualTo("SHINE");
         assertThat(racingRewards.titles(java.time.Instant.now())).anySatisfy(row -> {
             assertThat(row.playerId()).isEqualTo(target.playerId());
-            assertThat(row.title()).isEqualTo("동글스울 개척자");
+            assertThat(row.title()).isEqualTo("동글서울 개척자");
             assertThat(row.color()).isEqualTo("#8B5CF6");
             assertThat(row.colorTarget()).isEqualTo("NAME");
             assertThat(row.effect()).isEqualTo("SHINE");

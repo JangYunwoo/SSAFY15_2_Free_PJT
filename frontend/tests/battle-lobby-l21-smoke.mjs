@@ -25,7 +25,7 @@ try{
     multiplayerUI.lobby();
   });
   await page.waitForFunction(()=>multiplayerUI.view.root.contains(document.activeElement));
-  check('header uses the actual room name and private metadata',await page.getByRole('heading',{name:'친구와 가볍게 한 판',exact:true}).isVisible()&&await page.locator('.battle-multi-lobby-meta').innerText()==='동글스울 레인저 · 초대 전용 대기실 · 개인전 · 4~8명');
+  check('header uses the actual room name and private metadata',await page.getByRole('heading',{name:'친구와 가볍게 한 판',exact:true}).isVisible()&&await page.locator('.battle-multi-lobby-meta').innerText()==='동글서울 레인저 · 초대 전용 대기실 · 개인전 · 4~8명');
   check('header shows actual connection count',await page.locator('.battle-multi-connection-chip').innerText()==='연결됨 · 4/8명');
   check('approved invitation illustration loads',await page.locator('.battle-multi-invite-head img').evaluate(img=>img.complete&&img.naturalWidth>0&&img.getAttribute('src')==='/battle-assets/ui/ranger-invite-icon-v1.png'));
   check('lobby chat starts empty and explains its room scope',await page.locator('.battle-multi-chat').getByText('같은 방 친구에게만 보여요',{exact:true}).isVisible()&&await page.locator('.battle-multi-chat-empty').isVisible());

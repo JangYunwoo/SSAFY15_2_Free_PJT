@@ -11,7 +11,7 @@ import com.ssafy.seoulisland.mvp.QuestService;
 public final class LearningRules {
     public record Title(int requiredXp, String label) {}
     public static final List<Title> TITLES = List.of(new Title(0, "교육생"), new Title(200, "프로젝트 입문자"),
-            new Title(500, "주니어 개발자"), new Title(1000, "시니어 개발자"), new Title(2000, "동글스울 테크 리더"));
+            new Title(500, "주니어 개발자"), new Title(1000, "시니어 개발자"), new Title(2000, "동글서울 테크 리더"));
     static final int DAILY_CAP = 200;
     static final Map<Integer, Integer> REWARDS = Map.of(30, 20, 120, 60, 240, 100, 480, 160);
     /** 멀티캠퍼스에서 처음 학습(30분 이상)을 마치고 보상을 받으면 한 번 주는 옷 (옷가게에서도 파는 싸피 후드 블루 · 이미 있으면 안 줌) */

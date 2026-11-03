@@ -1,0 +1,50 @@
+[
+  {"id": "locks.family.1", "topic": "family", "replies": [
+    {"text": "부모님은 바닷가 작은 동네에 계세요. 아빠가 옛날에 사진관을 하셨어요.", "emotion": "happy"},
+    {"text": "가족사진은 늘 내가 찍어요. 그래서 내가 나온 사진은 별로 없어요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.dislike.1", "topic": "dislike", "replies": [
+    {"text": "날 선 말이요. 듣고 나면 오래 마음에 남아요.", "emotion": "sad"},
+    {"text": "억지로 짓는 웃음이요. 사진에 다 보이거든요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.worry.1", "topic": "worry", "replies": [
+    {"text": "내 사진이 너무 평범할까 봐 걱정이에요. 사진전에 아무도 안 오면 어쩌죠.", "emotion": "sad"},
+    {"text": "전시 첫날 인사말을 해야 하는데… 생각만 해도 떨려요.", "emotion": "scared"}
+  ]},
+  {"id": "locks.origin.1", "topic": "origin", "replies": [
+    {"text": "바닷가 작은 동네에서 왔어요. 아빠 사진관 창가에서 자랐죠.", "emotion": "happy"},
+    {"text": "어릴 때 아빠 사진기를 몰래 들고 나가서 바다만 찍었어요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.friend.1", "topic": "friend", "replies": [
+    {"text": "홍대 서현 씨, 배우 은재 씨, 춤추는 라온 씨요. 다들 빛이 나는 사람들이에요.", "emotion": "happy"},
+    {"text": "친구는 많지 않아도 괜찮아요. 오래 보는 사람이 좋아요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.love.1", "topic": "love", "replies": [
+    {"text": "연애요? 남의 사랑은 매일 찍는데 내 건 아직이에요.", "emotion": "happy"},
+    {"text": "음, 그런 거 물어보면 얼굴 빨개져요.", "emotion": "surprised"}
+  ]},
+  {"id": "locks.secret.1", "topic": "secret", "replies": [
+    {"text": "비밀이요? 사실 남산 울타리에 내 자물쇠도 하나 걸려 있어요.", "emotion": "happy"},
+    {"text": "사진전 첫 장은 이미 정해 뒀어요. 누군지는 비밀이에요.", "emotion": "happy"},
+    {"text": "당신한테만 말할게요, 나는 내 얼굴이 찍힌 사진을 한 장도 안 걸어 뒀어요. 아직 나를 보는 게 어색해서요.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}},
+    {"text": "진짜 비밀인데, 사진전 마지막 벽엔 당신 사진을 걸고 싶어요.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "locks.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아요?", "혼자 살아요?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "가끔은요. 그럴 땐 남산에 올라 연인들 웃음을 찍어요, 그럼 마음이 채워져요.", "emotion": "sad"},
+    {"text": "혼자 있는 시간도 좋아해요. 사진 고를 땐 조용한 게 좋거든요.", "emotion": "neutral"}
+  ]},
+  {"id": "locks.strong.1", "topic": "strong", "replies": [
+    {"text": "남산 계단은 하루에 세 번도 올라요. 다리는 자신 있어요.", "emotion": "happy"},
+    {"text": "무거운 삼각대를 들고 다녀서 팔 힘은 꽤 있어요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.phototip.1", "kind": "reply", "topic": "phototip", "says": ["사진 잘 찍는 법", "사진 어떻게 찍어?", "나 사진 못 찍어"], "keys": ["사진잘", "잘찍", "찍는법", "구도", "셔터", "필름"], "polish": "allow", "replies": [
+    {"text": "빛을 먼저 봐요. 빛이 얼굴 옆에서 오면 사진이 부드러워져요.", "emotion": "happy"},
+    {"text": "잘 찍으려 하지 말고 오래 봐요. 좋은 순간은 늘 기다리면 와요.", "emotion": "happy"},
+    {"text": "이 필름 사진기는 아빠가 쓰던 거예요. 삼십 년 넘었는데 아직 잘 찍혀요.", "emotion": "happy"}
+  ]},
+  {"id": "locks.exhibition.1", "kind": "reply", "topic": "exhibition", "says": ["사진전 언제 해?", "사진전 도와줄까?", "커플 사진 찍어 줘"], "keys": ["사진전", "전시", "커플사진", "웨딩", "결혼사진"], "polish": "allow", "replies": [
+    {"text": "섬 커플 사진전이요? 사진 백 장이 모이면 열 거예요, 지금 예순 장쯤이에요.", "emotion": "happy"},
+    {"text": "커플 사진은 오후 남산이 제일 예뻐요. 같이 올 사람이 있으면 데려와요.", "emotion": "happy"},
+    {"text": "연인만이 아니에요. 친구, 가족, 오래된 이웃도 다 사랑이니까요.", "emotion": "happy"}
+  ]}
+]

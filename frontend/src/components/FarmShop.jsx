@@ -73,7 +73,7 @@ export default function FarmShop({ engine, player, kind, pick, onClose }) {
   );
 }
 
-// 내 텃밭: 분양받기(동글스울 부동산과 같은 engine.claimFarmLot) · 넓히기 (심기 · 물 · 거두기는 농장 빌딩 칸 앞에서)
+// 내 텃밭: 분양받기(동글서울 부동산과 같은 engine.claimFarmLot) · 넓히기 (심기 · 물 · 거두기는 농장 빌딩 칸 앞에서)
 function Lots({ data, setData, busy, run, coins, engine, player }) {
   const [confirm, setConfirm] = useState(null); // 넓히기 확인 중인 farmId
   const claim = () => run(() => engine.claimFarmLot(), (r) => { if (r?.ok) setFarm(r.farm); }); // 성공 · 실패 알림은 engine 이 띄움
@@ -116,7 +116,7 @@ function Lots({ data, setData, busy, run, coins, engine, player }) {
         ? <p className="farm-note">🌱 텃밭은 한 사람당 하나예요. 위에서 칸을 넓혀 {FARM_RULES.maxPlots}칸까지 키워 보세요.</p>
         : <button type="button" className="phone-row" disabled={busy || player.coins < FARM_RULES.lotPrice} onClick={() => { sfx.click(); claim(); }}>
           <span aria-hidden="true">🏠</span><b>텃밭 분양받기</b><em>{FARM_RULES.lotPrice.toLocaleString()}냥{player.coins < FARM_RULES.lotPrice ? ' · 냥 부족' : ''}</em>
-          <small>농장 빌딩 밭 {FARM_RULES.basePlots}칸 · 한 사람당 하나 · 동글스울 성북구 부동산에서도 받을 수 있어요</small>
+          <small>농장 빌딩 밭 {FARM_RULES.basePlots}칸 · 한 사람당 하나 · 동글서울 성북구 부동산에서도 받을 수 있어요</small>
         </button>}
     </div>
   );

@@ -63,7 +63,7 @@ export const EXAMINER_LINES = Object.freeze({
   cwStart: ['보행자예요! 횡단보도 앞에서 멈춰요.', '저기 건너는 친구 보이죠? 기다려요!'],
   cwPass: ['보행자 보호 완벽해요! 👏', '기다려 준 거 아주 잘했어요.', '친구가 손 흔들고 가네요~'],
   cwFail: ['앗, 보행자가 건너는 중이었어요! 감점…', '횡단보도에서는 꼭 기다려 줘요!'],
-  hazard: ['앗, 앞에 뭐가 튀어나왔어요! 브레이크!', '조심! 급정지!'],
+  hazard: ['앗, 동물이 길을 건너요! 브레이크!', '조심! 급정지! 친구가 건너가요.'],
   hazardPass: ['반응 속도 최고! 잘 멈췄어요.', '휴, 안전하게 멈췄네요. 훌륭해요!', '그렇지! 돌발 상황엔 바로 브레이크.'],
   hazardLate: ['조금 늦었지만 멈췄네요. 다음엔 더 빨리!'],
   hazardFail: ['아이고, 못 멈췄어요! 감점이에요.', '돌발 상황엔 바로 브레이크예요!'],
@@ -106,7 +106,8 @@ export const RULES = Object.freeze({
 });
 
 export const PASS_SCORE = 60;
-export const DEDUCT = Object.freeze({ retry: 5, off: 5, event: 10, late: 5 });
+export const DEDUCT = Object.freeze({ retry: 5, off: 5, event: 10, late: 5, fail: 100 });
+// 1103: 실격(시험 중단)은 그 구간 줄에 -100 '실격' · 총점 = 100 - 줄마다 보인 감점 합 (0점 아래로는 안 내려감)
 
 // 무작위 사건 (판마다 2~3개)
 export const EVENT_LABELS = Object.freeze({ crosswalk: '횡단보도 양보', hazard: '돌발 정지', turn: '갈림길 방향' });
@@ -115,10 +116,11 @@ export const PEDESTRIANS = Object.freeze([
   Object.freeze({ id: 'rabbit', name: '토끼', subj: '토끼가', emoji: '🐰' }),
   Object.freeze({ id: 'bear', name: '곰', subj: '곰이', emoji: '🐻' }),
 ]);
+// 1103: 돌발 정지 = 길을 건너는 동물 (차 앞을 가로질러 걸어감 · 다 건널 때까지 멈춰야 함)
 export const HAZARDS = Object.freeze([
-  Object.freeze({ id: 'ball', name: '공', emoji: '⚽' }),
-  Object.freeze({ id: 'cat', name: '고양이', emoji: '🐱' }),
-  Object.freeze({ id: 'duckling', name: '아기 오리', emoji: '🐥' }),
+  Object.freeze({ id: 'dog', name: '강아지', subj: '강아지가', emoji: '🐶' }),
+  Object.freeze({ id: 'cat', name: '고양이', subj: '고양이가', emoji: '🐱' }),
+  Object.freeze({ id: 'duckling', name: '아기 오리', subj: '아기 오리가', emoji: '🐥' }),
 ]);
 export const EVENT_SPOTS = Object.freeze({
   crosswalk: Object.freeze({ north: along(CROSSWALKS.north.x, CROSSWALKS.north.z), school: along(CROSSWALKS.school.x, CROSSWALKS.school.z) }),
@@ -212,7 +214,12 @@ export function createLicenseTest({ bay = 1, seed = 1, events = null } = {}) {
 
 const react = (s, key) => { s.reaction = { key, at: s.t, n: s.rs == null ? 0 : Math.floor(rngNext(s) * 6) }; };
 const deduct = (s, id, pts, why) => { s.marks.push({ id, pts, why }); s.score = Math.max(0, s.score - pts); };
-const fail = (s, reason) => { s.status = 'failed'; s.reason = reason; react(s, 'failed'); return s; };
+/** 실격: 그 구간(id · 없으면 지금 구간) 줄에 실격 감점 -100 → 총점 0점 (불합격인데 합격 점수처럼 보이지 않게) */
+const fail = (s, reason, id = MISSIONS[s.mission]?.id ?? 'finish') => {
+  s.status = 'failed'; s.reason = reason;
+  s.marks.push({ id, pts: DEDUCT.fail, why: reason, fail: true }); s.score = Math.max(0, s.score - DEDUCT.fail);
+  react(s, 'failed'); return s;
+};
 
 /** 별 3개 등급 (점수): 90점부터 ★★★ · 75점부터 ★★ · 그 밖 ★ */
 export const licenseStars = (s) => (s.score >= 90 ? 3 : s.score >= 75 ? 2 : 1);
@@ -248,7 +255,7 @@ export function stepLicenseTest(s, car, dt) {
     if (s.off === 0 || s.reaction.key !== 'off') react(s, 'off');
     s.off += dt; s.offTotal += dt;
     if (s.offTotal > RULES.offPenaltyAt && !s.marks.some((m) => m.id === 'off')) deduct(s, 'off', DEDUCT.off, '코스 이탈');
-    if (s.off > RULES.offCourseMax) return fail(s, '코스를 너무 많이 벗어났어요. (연석 밖 3초)');
+    if (s.off > RULES.offCourseMax) return fail(s, '코스를 너무 많이 벗어났어요. (연석 밖 3초)', 'off');
   }
   s.held = v < RULES.stopSpeed ? s.held + dt : 0;
   stepEvents(s, car, p, v, dt);
@@ -296,7 +303,7 @@ export function stepLicenseTest(s, car, dt) {
   if (id === 'finish' && p >= LANDMARKS.finish) {
     s.mission = MISSIONS.length;
     for (const e of s.events) if (e.state === 'todo' || e.state === 'now') e.state = 'done'; // 끝까지 안 걸린 사건은 감점 없음
-    if (s.score < PASS_SCORE) { fail(s, `점수 ${s.score}점 — 합격은 ${PASS_SCORE}점부터예요.`); react(s, 'lowScore'); return s; }
+    if (s.score < PASS_SCORE) { s.status = 'failed'; s.reason = `점수 ${s.score}점 — 합격은 ${PASS_SCORE}점부터예요.`; react(s, 'lowScore'); return s; } // 감점만으로 모자람 (실격 줄 없음)
     s.status = 'passed'; s.stars = licenseStars(s); react(s, 'passed');
   }
   return s;
@@ -341,8 +348,9 @@ function stepEvents(s, car, p, v, dt) {
 const MISSION_AT = { stop: () => STOP_LINES.stop.p, light: () => STOP_LINES.light.p, park: () => LANDMARKS.parkEnd - 4, curve: () => LANDMARKS.curveEnd - 6, speed: () => LANDMARKS.speedFrom, finish: () => LANDMARKS.finish };
 export function licenseSections(s) {
   const lost = (id) => s.marks.filter((m) => m.id === id).reduce((a, m) => a + m.pts, 0);
+  const out = (id) => s.marks.some((m) => m.id === id && m.fail);
   const core = MISSIONS.map((m, i) => ({
-    id: m.id, label: m.label, at: MISSION_AT[m.id](), lost: lost(m.id), event: false,
+    id: m.id, label: m.label, at: MISSION_AT[m.id](), lost: lost(m.id), event: false, ...(out(m.id) ? { fail: true } : {}),
     state: i < s.mission ? 'done' : i === s.mission && s.status === 'running' ? 'now' : s.status === 'failed' && i === s.mission ? 'fail' : 'todo',
   }));
   const ev = s.events.map((e) => ({
@@ -351,12 +359,16 @@ export function licenseSections(s) {
   }));
   return [...core, ...ev].sort((a, b) => a.at - b.at).map(({ at, ...rest }) => rest);
 }
-/** 점수표: 구간별 감점 · 코스 이탈 · 합계 */
-export function licenseScorecard(s) {
-  const rows = licenseSections(s).map(({ id, label, lost, event }) => ({ id, label, lost, event }));
+/**
+ * 점수표: 구간별 감점 · 코스 이탈 · 합계. 총점 = 100 - 줄마다 보인 감점 합 (0점 아래로는 안 내려감) · HUD 💯 와 같은 값.
+ * 실격한 줄은 fail (화면에 '실격'). failed: 판은 통과했지만 서버가 불합격으로 답함 (그때도 합격 색이 아님)
+ */
+export function licenseScorecard(s, { failed = s.status === 'failed' } = {}) {
+  const rows = licenseSections(s).map(({ id, label, lost, event, fail }) => ({ id, label, lost, event, ...(fail ? { fail } : {}) }));
   const off = s.marks.filter((m) => m.id === 'off').reduce((a, m) => a + m.pts, 0);
-  if (off) rows.push({ id: 'off', label: '코스 이탈', lost: off, event: false });
-  return { rows, score: s.score, pass: PASS_SCORE };
+  if (off) rows.push({ id: 'off', label: '코스 이탈', lost: off, event: false, ...(s.marks.some((m) => m.id === 'off' && m.fail) ? { fail: true } : {}) });
+  const score = Math.max(0, 100 - rows.reduce((a, r) => a + r.lost, 0));
+  return { rows, score, pass: PASS_SCORE, passed: !failed && score >= PASS_SCORE };
 }
 
 // HUD 에 보일 글: 지금 임무 · 큰 안내 (tone: go | stop | warn | ok) · 임무 목록
@@ -400,8 +412,8 @@ export function licenseTestHud(s, car = {}) {
     big = ev.bad ? `${who.emoji} 보행자 보호! 감점 -${DEDUCT.event}` : `${who.emoji} ${who.subj} 건너요! 멈추세요 ✋`; tone = ev.bad ? 'warn' : 'stop';
   } else if (ev?.id === 'hazard') {
     const it = HAZARDS.find((h) => h.id === ev.thing) ?? HAZARDS[0];
-    prompt = `${it.emoji} ${it.name}! 바로 브레이크 (S) 로 멈추세요`;
-    big = `${it.emoji} 앗! 급정지! (S)`; tone = 'stop';
+    prompt = `${it.emoji} ${it.subj} 길을 건너요! 바로 브레이크 (S) 로 멈추세요`;
+    big = `${it.emoji} 앗! ${it.subj} 건너요! 급정지! (S)`; tone = 'stop';
   } else if (ev?.id === 'turn') {
     const left = ev.dir === 'left';
     prompt = `감독관 지시: 갈림길에서 ${left ? '왼쪽' : '오른쪽'} 길로 가세요 (가운데 섬을 ${left ? '오른쪽' : '왼쪽'}에 두고)`;

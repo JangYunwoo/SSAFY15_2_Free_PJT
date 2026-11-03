@@ -101,12 +101,12 @@ class NpcPersonalityTest {
     @Test
     @DisplayName("말버릇 몰아 쓰기: 바로 앞 대답에 말끝 말버릇을 썼으면 이번 말끝 말버릇은 뗀다 · 처음이면 둔다")
     void 말버릇() {
-        Said said = new Said("오늘은 물이 맑다첨벙.", "neutral", "");
-        assertThat(NpcChatService.untic("fish", said, List.of()).speech()).isEqualTo("오늘은 물이 맑다첨벙.");
-        List<Turn> history = List.of(new Turn("player", "안녕"), new Turn("npc", "왔어첨벙."));
-        assertThat(NpcChatService.untic("fish", said, history).speech()).isEqualTo("오늘은 물이 맑다.");
+        Said said = new Said("오늘은 풀이 맑다음매.", "neutral", "");
+        assertThat(NpcChatService.untic("bug", said, List.of()).speech()).isEqualTo("오늘은 풀이 맑다음매.");
+        List<Turn> history = List.of(new Turn("player", "안녕"), new Turn("npc", "왔어음매."));
+        assertThat(NpcChatService.untic("bug", said, history).speech()).isEqualTo("오늘은 풀이 맑다.");
         List<Turn> plain = List.of(new Turn("player", "안녕"), new Turn("npc", "왔어."));
-        assertThat(NpcChatService.untic("fish", said, plain).speech()).isEqualTo("오늘은 물이 맑다첨벙.");
+        assertThat(NpcChatService.untic("bug", said, plain).speech()).isEqualTo("오늘은 풀이 맑다음매."); // S4: 첨벙(곰)이 사람이 되어 말끝 말버릇이 없어 솜이(음매)로 본다
         // 말 앞 말버릇(at: start): 최근 대답 셋 중 하나라도 그 말버릇으로 시작했으면 뗀다 (11-01 평가 말버릇 34%)
         Said guide = new Said("있잖아요, 청계천은 밤이 더 예뻐요.", "happy", "");
         List<Turn> g = List.of(new Turn("npc", "있잖아요, 오늘 바빠요."));

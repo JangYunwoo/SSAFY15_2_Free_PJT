@@ -1,0 +1,80 @@
+[
+  {"id": "gunner.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "지금? {about}이야, 같이 있어도 돼!", "emotion": "happy"},
+    {"text": "그냥 이것저것! 너 오니까 재밌어졌다.", "emotion": "happy"},
+    {"text": "으음, 자고 있었어. 밤새 랭크 돌렸거든.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "셰이크 마시면서 어젯밤 판 다시 떠올리는 중이야.", "emotion": "neutral", "when": {"slot": ["wake"]}},
+    {"text": "아무것도 하기 싫다… 그냥 멍하니 있어.", "emotion": "sad", "when": {"slot": ["wake"], "mood": ["down"]}},
+    {"text": "헬스장에서 땀 빼는 중! 반응 속도는 다리에서 나와.", "emotion": "happy", "when": {"slot": ["gym"]}},
+    {"text": "운동은 하는데 오늘은 몸이 무겁다.", "emotion": "sad", "when": {"slot": ["gym"], "mood": ["down"]}},
+    {"text": "배틀 입구에서 연습 상대 찾는 중! 너 한판 할래?", "emotion": "happy", "when": {"slot": ["scrim"]}},
+    {"text": "연습 중인데 오늘은 손이 잘 안 풀려.", "emotion": "sad", "when": {"slot": ["scrim"], "mood": ["down"]}},
+    {"text": "강남역 불빛 보면서 걷는 중! 머리 식히는 시간이야.", "emotion": "happy", "when": {"slot": ["street"]}},
+    {"text": "걷고는 있는데 오늘은 좀 기운이 없어.", "emotion": "sad", "when": {"slot": ["street"], "mood": ["down"]}},
+    {"text": "밤샘 랭크전 쉬는 시간이야! 핫바 하나 먹고 다시 간다.", "emotion": "happy", "when": {"slot": ["rank"]}},
+    {"text": "랭크전 연패 중이라 잠깐 바람 쐬는 중이야.", "emotion": "sad", "when": {"slot": ["rank"], "mood": ["down"]}}
+  ]},
+  {"id": "gunner.busy.1", "topic": "busy", "replies": [
+    {"text": "바쁘긴! 너랑 얘기할 시간은 늘 있어.", "emotion": "happy"},
+    {"text": "연습 중이긴 한데 입은 비어 있어, 말해!", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "바쁜 게 아니라 졸려. 그래도 얘기는 해!", "emotion": "neutral", "when": {"slot": ["wake"]}}
+  ]},
+  {"id": "gunner.where_going.1", "topic": "where_going", "replies": [
+    {"text": "몰라, 재밌는 쪽으로! 그게 내 길이야.", "emotion": "happy"},
+    {"text": "이따 헬스장 가.", "emotion": "neutral", "when": {"slot": ["wake"]}},
+    {"text": "운동 끝나면 홍대 놀이터 배틀 입구로 간다!", "emotion": "happy", "when": {"slot": ["gym"]}},
+    {"text": "연습 끝나면 강남역 쪽 걸으러 갈 거야.", "emotion": "happy", "when": {"slot": ["scrim"]}},
+    {"text": "이제 랭크전 하러 간다, 밤은 지금부터지!", "emotion": "happy", "when": {"slot": ["street"]}},
+    {"text": "편의점 들렀다가 집 가서 잘 거야.", "emotion": "neutral", "when": {"slot": ["rank"]}}
+  ]},
+  {"id": "gunner.today.1", "topic": "today", "replies": [
+    {"text": "오늘 연습 경기 다섯 판 이겼어! 두 판은 졌지만, 인정!", "emotion": "happy"},
+    {"text": "아침엔 하체 운동, 오후엔 연습 경기. 꽉 찬 하루야.", "emotion": "happy"},
+    {"text": "아직 하루 시작도 안 했어. 방금 일어났거든.", "emotion": "neutral", "when": {"slot": ["wake"]}},
+    {"text": "너랑 한판 해서 오늘 하루 완전 신났다!", "emotion": "happy", "when": {"played": ["won", "lost"]}}
+  ]},
+  {"id": "gunner.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일? 그때 봐서, 재밌는 거 하겠지!", "emotion": "happy"},
+    {"text": "아마 또 운동하고 연습하고 랭크전 돌리겠지?", "emotion": "happy"}
+  ]},
+  {"id": "gunner.meal.1", "topic": "meal", "replies": [
+    {"text": "닭가슴살 먹었어. 1등 하려면 참아야지.", "emotion": "neutral"},
+    {"text": "새벽에 편의점 핫바 먹을 거야, 그게 제일 맛있어!", "emotion": "happy"},
+    {"text": "아직 아무것도 안 먹었다… 이제 일어났거든.", "emotion": "neutral", "when": {"slot": ["wake"]}}
+  ]},
+  {"id": "gunner.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "배고파? 강남역 국밥집 진짜 든든해, 가 봐!", "emotion": "happy"},
+    {"text": "배고프면 집중 안 돼! 편의점이라도 얼른 가.", "emotion": "surprised"}
+  ]},
+  {"id": "gunner.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 자야지! 잠도 실력이야.", "emotion": "neutral"},
+    {"text": "나도 아직 눈이 반쯤 감겼어… 같이 졸자.", "emotion": "neutral", "when": {"slot": ["wake"]}},
+    {"text": "벌써 졸려? 밤은 이제 시작인데, 그래도 쉬어!", "emotion": "happy", "when": {"slot": ["street", "rank"]}}
+  ]},
+  {"id": "gunner.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "티 나? 아침엔 원래 좀 이래, 밤 되면 살아나.", "emotion": "neutral"},
+    {"text": "응, 지금 좀 방전이야. 조금만 쉬면 돌아와.", "emotion": "neutral", "when": {"energy": ["tired"]}},
+    {"text": "피곤? 나 지금 손 완전 풀렸어, 걱정 마!", "emotion": "happy", "when": {"energy": ["lively"]}}
+  ]},
+  {"id": "gunner.bored.1", "topic": "bored", "replies": [
+    {"text": "심심해? 그럼 나랑 한판 하자!", "emotion": "happy"},
+    {"text": "홍대 놀이터 배틀 입구 가 봐. 구경만 해도 심장 뛰어.", "emotion": "happy"},
+    {"text": "누가 먼저 저기까지 가나 내기할래?", "emotion": "happy"}
+  ]},
+  {"id": "gunner.weather.1", "topic": "weather", "replies": [
+    {"text": "날씨 좋다! 이런 날은 손이 잘 풀려.", "emotion": "happy"},
+    {"text": "해가 너무 세다… 눈부시면 조준이 흔들려.", "emotion": "neutral", "when": {"time": ["morning", "noon"]}}
+  ]},
+  {"id": "gunner.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 실내 헬스장에서 반응 훈련해.", "emotion": "neutral"},
+    {"text": "비 오는 날 배틀은 발소리가 안 들려서 더 짜릿해!", "emotion": "happy"}
+  ]},
+  {"id": "gunner.cold.1", "topic": "cold", "replies": [
+    {"text": "추워? 장갑 꼭 껴, 손 굳으면 아무것도 못 해.", "emotion": "neutral"},
+    {"text": "따뜻하게 입어. 나도 겨울엔 트레이닝 재킷 두 겹이야.", "emotion": "neutral"}
+  ]},
+  {"id": "gunner.hot.1", "topic": "hot", "replies": [
+    {"text": "더우면 물 많이 마셔! 나도 연습 중엔 물 달고 살아.", "emotion": "neutral"},
+    {"text": "덥지! 해 지면 좀 시원해지니까 그때 나와.", "emotion": "happy"}
+  ]}
+]

@@ -1,4 +1,4 @@
-/* 동글스울 관리자 콘솔 — 한 벌의 색 · 간격 · 모서리 (토큰만 바꾸면 전체가 바뀐다) */
+/* 동글서울 관리자 콘솔 — 한 벌의 색 · 간격 · 모서리 (토큰만 바꾸면 전체가 바뀐다) */
 :root {
   --bg: #f4f6f9; --card: #fff; --ink: #1d2330; --muted: #667085; --line: #e1e5ec; --line-strong: #c9d0da;
   --accent: #2f6fde; --accent-ink: #fff; --accent-soft: #eaf1fd; --accent-line: var(--accent-line);

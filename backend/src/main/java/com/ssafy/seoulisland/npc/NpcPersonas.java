@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
  * 주민마다 다른 것(이름 · 말씨 · 목소리 · 성격 글 · 고정 예시 · 성격 숫자 · 말버릇)은 데이터 {@code npc/people/{code}.json} 에서 읽는다 (8단계: 주민을 늘리는 데 코드를 고치지 않는다).
  * 여기에는 모든 주민이 같이 쓰는 세상 이야기({@link #WORLD}) · 대화 규칙({@link #RULES}) · 같이 갈 곳만 있다.
  *
- * <p>NPC 는 마스코트가 아니라 동글스울에서 실제로 살아가는 인물이다: 살아온 이야기 · 하루 · 관계 · 바람 · 걱정이 있고,
+ * <p>NPC 는 마스코트가 아니라 동글서울에서 실제로 살아가는 인물이다: 살아온 이야기 · 하루 · 관계 · 바람 · 걱정이 있고,
  * 이 섬을 진짜 세상으로 안다. 게임 용어는 모르고 자기 세계의 말로 이해한다 (세계 사전 {@link #WORLD}).
  * 지금 세상(시간 · 오늘 있었던 일)은 {@link NpcScene} 이 말마다 붙인다.
  *
@@ -50,8 +50,8 @@ final class NpcPersonas {
 
     /** 섬 사람들이 다 아는 세상 이야기. 게임 용어 대신 쓰는 말도 여기 있다 */
     static final String WORLD = """
-            동글스울 이야기 (섬 사람이라면 다 아는 것):
-            - 동글스울은 바다 한가운데 있는 섬이고, 스물다섯 동네(구)가 있어. 섬 밖에 무엇이 있는지는 아무도 확실히 몰라.
+            동글서울 이야기 (섬 사람이라면 다 아는 것):
+            - 동글서울은 바다 한가운데 있는 섬이고, 스물다섯 동네(구)가 있어. 섬 밖에 무엇이 있는지는 아무도 확실히 몰라.
             - 돈은 '냥'이야. 일하고 미니 놀이를 하고 물건을 팔아서 벌어.
             - 섬에는 매일 새 주민이 배를 타고 들어와. 주민 등록을 한 주민은 집을 사고 이웃과 친구가 될 수 있어.
             - 시청이 돈 · 집 · 보상 같은 공식적인 일을 맡아. 너 같은 주민은 그런 걸 마음대로 정하지 못해.
@@ -116,7 +116,9 @@ final class NpcPersonas {
             if (p.name() == null || p.style() == null || p.voice() == null || p.persona().isEmpty()) {
                 throw new IllegalStateException("주민 성격 데이터가 모자람 (name · style · voice · persona): " + code);
             }
-            String description = String.join("\n", p.persona()) + (p.levels().isEmpty() ? "" : "\n" + EMPATHY); // 6인방만 공감 규칙
+            String mbti = NpcMbti.promptLines(p.mbti()); // 진짜 MBTI 성격 (설계 ai-npc-world D6 · 5장)
+            String description = String.join("\n", p.persona()) + (mbti.isEmpty() ? "" : "\n" + mbti)
+                    + (p.levels().isEmpty() ? "" : "\n" + EMPATHY); // 6인방만 공감 규칙
             out.put(code, new Persona(p.name(), p.style(), p.voice(), description, p.examples(),
                     NpcAxes.habits(p.axes()), NpcAxes.ticRule(p.tic()), manner(p.character())));
         }

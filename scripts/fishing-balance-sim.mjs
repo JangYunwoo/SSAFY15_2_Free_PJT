@@ -41,7 +41,7 @@ const CYCLE = {
 // 판매 · 이동 · 배 출항 등 낚시 밖 시간 (한 시간 중 비율)
 const OVERHEAD = { SHORE: 0.10, COASTAL_BOAT: 0.15, OFFSHORE_BOAT: 0.20 };
 // 배 이용료 + 미끼 (냥/시간) — 4장 배 운영안
-const BOAT_COST = { SHORE: 0, COASTAL_BOAT: 150, OFFSHORE_BOAT: 300 };
+const BOAT_COST = { SHORE: 0, COASTAL_BOAT: 0, OFFSHORE_BOAT: 0 }; // 출항권을 없애 배 비용 0 (FishingBalanceSimulationTest 와 같음)
 
 const SCENARIOS = [
   { id: 'HAN_SHORE', zone: 'HAN_RIVER', access: 'SHORE', label: '한강 물가 (민물)' },
@@ -73,16 +73,27 @@ const pickWeighted = (rnd, items, w) => {
 };
 
 /** 구역 · 접근 방식의 추첨 풀: 그 접근 방식 전용 어종만 (물가 · 연안 배 · 먼바다 배가 겹치지 않는다). 등급 확률(어종이 없는 등급은 빼고 다시 100%) × 등급 안 어종 가중치 */
+// 서버 FishingRules.pool 과 같은 규칙: 물가 · 배 구분 없이 그 구역(강 · 바다) 어종 모두.
+// 고급(S+ · S · A) · 저급(B · C) 등급대 합은 그대로, 등급대 안에서는 등급 비율대로 — 그 물에 없는 등급 몫은 같은 등급대가 나눠 가진다.
+const TIERS = [['S+', 'S', 'A'], ['B', 'C']];
 export function pool(zone, access) {
-  const species = catalog.species.filter((s) => s.zones.includes(zone) && s.minAccess === access);
+  const species = catalog.species.filter((s) => s.zones.includes(zone) && s.visible !== false && s.weight > 0);
   const mix = catalog.accessGradeMix[access];
-  const grades = GRADES.filter((g) => mix[g] > 0 && species.some((s) => s.grade === g));
-  const gradeTotal = grades.reduce((s, g) => s + mix[g], 0);
+  const parts = [];
+  for (const tier of TIERS) {
+    const tierPct = tier.reduce((sum, g) => sum + (mix[g] || 0), 0);
+    const present = tier.filter((g) => species.some((s) => s.grade === g));
+    const presentPct = present.reduce((sum, g) => sum + (mix[g] || 0), 0);
+    for (const g of present) {
+      const pct = presentPct > 0 ? (tierPct * (mix[g] || 0)) / presentPct : 0;
+      if (pct > 0) parts.push({ pct, members: species.filter((s) => s.grade === g) });
+    }
+  }
+  const total = parts.reduce((sum, x) => sum + x.pct, 0);
   const entries = [];
-  for (const g of grades) {
-    const inGrade = species.filter((s) => s.grade === g);
-    const wTotal = inGrade.reduce((s, x) => s + x.weight, 0);
-    for (const s of inGrade) entries.push({ ...s, p: (mix[g] / gradeTotal) * (s.weight / wTotal) });
+  for (const { pct, members } of parts) {
+    const wTotal = members.reduce((sum, x) => sum + x.weight, 0);
+    for (const s of members) entries.push({ ...s, p: (pct / total) * (s.weight / wTotal) });
   }
   return entries;
 }
@@ -169,7 +180,7 @@ function simulate(entries, access, seed) {
 function checkCatalog() {
   const errors = [];
   const sp = catalog.species;
-  if (sp.length !== 50) errors.push(`어종 수 ${sp.length} ≠ 50`);
+  if (sp.length !== 51) errors.push(`어종 수 ${sp.length} ≠ 51`);
   const codes = new Set(sp.map((s) => s.code));
   if (codes.size !== sp.length) errors.push('code 중복');
   for (const c of ['MINNOW', 'ANCHOVY', 'JACK_MACKEREL', 'MACKEREL', 'ROCKFISH', 'SEA_BREAM'])
@@ -294,7 +305,8 @@ for (const s of [...catalog.species].sort((a, b) => a.rank - b.rank))
 out.push('');
 
 if (landAvg < TARGET_LAND_HOURLY * 0.9 || landAvg > TARGET_LAND_HOURLY * 1.1) errors.push(`육지 평균 ${fmt(landAvg)} 이 900±10% 밖`);
-if (!(avgNet(coastal) > landAvg && avgNet(offshore) > avgNet(coastal))) errors.push('배 순수입이 육지 < 연안 < 먼바다 순서가 아님');
+// 배도 물가와 같은 어종 · 같은 등급표라 더 벌지 않는다. 그래도 비용을 빼고 남아야 한다
+if (!(avgNet(coastal) > TARGET_LAND_HOURLY * 0.5 && avgNet(offshore) > TARGET_LAND_HOURLY * 0.5)) errors.push('배 순수입이 목표의 절반도 안 됨');
 
 console.log(out.join('\n'));
 if (errors.length) {

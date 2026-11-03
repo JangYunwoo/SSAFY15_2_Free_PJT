@@ -73,6 +73,67 @@ final class NpcPlan {
     private static final JsonMapper JSON = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
     static final Map<String, Activity> ACTIVITIES = read();
     private static final Map<String, List<Entry>> CACHE = new ConcurrentHashMap<>();
+    /**
+     * AI 가 고른 다음 행동 (설계 ai-npc-world 8-2, S7): "주민:날짜:시작 분" → 행동 id. 계획표 한 줄의 행동만 바꾼다 (시각 · 칸은 그대로).
+     * 서버 메모리 (백엔드 한 대 전제) — 다시 켜면 알고리즘 계획표로 돌아간다. AI 가 꺼져 있으면 아무것도 안 들어가 계획표 그대로
+     */
+    private static final Map<String, String> OVERRIDES = new ConcurrentHashMap<>();
+    /** 지난 날짜 덮어쓰기는 이만큼만 남긴다 */
+    static final int OVERRIDE_DAYS = 2;
+
+    /** AI 가 고른 행동으로 그 줄을 바꾼다. 계획표 캐시(그날 · 다음 날 — 다음 날 첫 줄의 from 이 바뀔 수 있음)를 비운다 */
+    static void override(String code, long day, int start, String activityId) {
+        activity(activityId); // 모르는 행동이면 여기서 막힌다
+        OVERRIDES.keySet().removeIf(k -> Long.parseLong(k.split(":")[1]) < day - OVERRIDE_DAYS);
+        OVERRIDES.put(code + ":" + day + ":" + start, activityId);
+        CACHE.remove(code + ":" + day);
+        CACHE.remove(code + ":" + (day + 1));
+    }
+
+    /** 그 줄을 AI 가 바꿨나 */
+    static boolean overridden(String code, long day, int start) {
+        return OVERRIDES.containsKey(code + ":" + day + ":" + start);
+    }
+
+    /** 시험용: 덮어쓰기를 모두 지운다 */
+    static void clearOverrides() {
+        OVERRIDES.clear();
+        CACHE.clear();
+    }
+
+    /** 같은 날 · 겹치는 시각에 다른 주민이 AI 로 고른 같은 행동 수 (모두가 같은 일을 하지 않게) */
+    static long crowd(String code, long day, int start, int end, String activityId) {
+        long n = 0;
+        for (var e : OVERRIDES.entrySet()) {
+            String[] k = e.getKey().split(":");
+            if (k[0].equals(code) || Long.parseLong(k[1]) != day || !e.getValue().equals(activityId)) {
+                continue;
+            }
+            Entry other = of(k[0], day).stream().filter(x -> x.start() == Integer.parseInt(k[2])).findFirst().orElse(null);
+            if (other != null && other.start() < end && start < other.end()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** AI 가 고른 행동을 그 날 줄에 입힌다 (만남 줄은 그대로) */
+    private static List<Entry> withOverrides(String code, long day, List<Entry> list) {
+        if (OVERRIDES.isEmpty()) {
+            return list;
+        }
+        List<Entry> out = new ArrayList<>(list.size());
+        for (Entry e : list) {
+            String id = e.meet() == null ? OVERRIDES.get(code + ":" + day + ":" + e.start()) : null;
+            if (id == null) {
+                out.add(e);
+                continue;
+            }
+            Activity a = activity(id);
+            out.add(new Entry(a.id(), a.at(), e.from(), a.anim(), e.start(), e.end(), e.slot(), e.doing(), a.about(), a.mutter(), null, null));
+        }
+        return out;
+    }
 
     private static Map<String, Activity> read() {
         try (InputStream in = NpcPlan.class.getResourceAsStream("/npc/activities.json")) {
@@ -107,8 +168,8 @@ final class NpcPlan {
             CACHE.clear(); // 섬 하루가 17분이라 오래된 날짜는 금방 안 쓴다
         }
         return CACHE.computeIfAbsent(code + ":" + day, k -> {
-            List<Entry> today = withMeets(code, day);
-            List<Entry> yesterday = withMeets(code, day - 1);
+            List<Entry> today = withOverrides(code, day, withMeets(code, day));
+            List<Entry> yesterday = withOverrides(code, day - 1, withMeets(code, day - 1));
             List<Entry> out = new ArrayList<>(today.size());
             String prev = yesterday.getLast().at();
             for (Entry e : today) {
