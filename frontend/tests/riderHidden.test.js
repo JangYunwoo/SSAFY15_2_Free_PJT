@@ -55,7 +55,7 @@ const allShown = (av) => av.root.children.every((c) => c.visible);
 const visibleMeshCount = (root) => {
   let count = 0;
   root.traverse((o) => {
-    if (!o.isMesh || !o.visible) return;
+    if (!o.isMesh || !o.visible || !o.layers.isEnabled(0)) return;
     for (let p = o.parent; p && p !== root; p = p.parent) if (!p.visible) return;
     count++;
   });
