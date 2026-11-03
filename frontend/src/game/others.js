@@ -16,7 +16,7 @@
 //    내 화면의 그 차 모습이 같은 값을 쓰게 한 프레임 안에서는 한 번 잰 값을 같이 씀. 다른 주민 화면은 예전 tick 길 그대로
 // ============================================================
 import * as THREE from 'three';
-import { Avatar } from './character.js';
+import { Avatar, normalizeLook } from './character.js';
 import { makeTaxiBoat } from './watertaxi.js';
 import { fishingGear, WATER_Y } from './worldSeaFishing.js';
 import { remoteFishingPose } from './remoteFishingMotion.js';
@@ -37,7 +37,7 @@ import { CAR_SCALE } from './car.js';
 import { BETTING_STATIONS } from './casinoRouletteInstallation.js';
 import { SEEN_ON_ISLAND } from './islandPresence.js';
 import { EMOTES, emoteSecs, emoteNow } from './emotes.js';
-import { REMOTE_LOD, remoteAnimationInterval, remoteLodAt } from './remoteLod.js';
+import { REMOTE_LOD, remoteAnimationInterval, remoteCrowdPlan, remoteLodAt } from './remoteLod.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, NPC_BUBBLE_SECS = 8; // 감정 표현 말풍선 시간은 emotes.js secs
@@ -46,8 +46,26 @@ const BENCH_SEAT_R = 0.3; // 받은 자리(0.02칸 단위)에서 이만큼 안�
 
 const v3 = new THREE.Vector3();
 const disposeTree = (o) => o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
-const REMOTE_PROXY_GEO = new THREE.CapsuleGeometry(0.28, 1.05, 2, 6).translate(0, 0.8, 0);
-const REMOTE_PROXY_MAT = new THREE.MeshBasicMaterial({ color: '#7698b8' });
+const REMOTE_PROXY_BASE = new THREE.CapsuleGeometry(0.28, 1.05, 2, 6).translate(0, 0.8, 0);
+const REMOTE_PROXY_MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
+const REMOTE_PROXY_GEO = new Map();
+const proxyColor = (value, fallback) => new THREE.Color(typeof value === 'string' ? value : fallback);
+function remoteProxyGeometry(lookIn) {
+  const look = normalizeLook(lookIn), skin = look.type === 'human' ? look.skin : look.fur;
+  const colors = [look.hair || skin, skin, look.topColors?.[0] || look.shirt, look.bottomColors?.[0] || look.pants || look.fur]
+    .map((value, i) => proxyColor(value, ['#6b4226', '#ffdcbf', '#ffffff', '#4a6fa5'][i]));
+  const key = colors.map((c) => c.getHexString()).join('|');
+  if (REMOTE_PROXY_GEO.has(key)) return REMOTE_PROXY_GEO.get(key);
+  const geometry = REMOTE_PROXY_BASE.clone(), position = geometry.attributes.position;
+  const color = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i), c = y > 1.46 ? colors[0] : y > 1.16 ? colors[1] : y > 0.55 ? colors[2] : colors[3];
+    color.set([c.r, c.g, c.b], i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  REMOTE_PROXY_GEO.set(key, geometry);
+  return geometry;
+}
 
 export class Others {
   // where(place, x, z): 주민 목록에 보여 줄 "어디에 있는지" 글자
@@ -85,6 +103,7 @@ export class Others {
     r.car.setDrawn(p.dv ?? null);
     r.car.setRental(!!p.rt);
     this.list.set(p.id, r);
+    this.crowdPlanAt = 0;
     this.push(r, p);
     this.publish(true);
   }
@@ -97,6 +116,7 @@ export class Others {
     if (r.boat) this.world.scene.remove(r.boat);
     if (r.fish) { this.world.scene.remove(r.fish.bobber, r.fish.line); disposeTree(r.fish.rod); disposeTree(r.fish.bobber); disposeTree(r.fish.line); }
     this.list.delete(id);
+    this.crowdPlanAt = 0;
     this.publish(true);
   }
   state(ps) { for (const p of ps) { const r = this.list.get(p.id); if (r) this.push(r, p); } }
@@ -164,7 +184,7 @@ export class Others {
     av.root.scale.setScalar(PERSON); // 내 캐릭터와 같은 크기
     av.lodParts = [...av.root.children];
     av.lodPartVisibility = av.lodParts.map((part) => part.visible);
-    av.lodProxy = new THREE.Mesh(REMOTE_PROXY_GEO, REMOTE_PROXY_MAT);
+    av.lodProxy = new THREE.Mesh(remoteProxyGeometry(look), REMOTE_PROXY_MAT);
     av.lodProxy.castShadow = false;
     av.lodProxy.receiveShadow = false;
     av.lodProxy.visible = false;
@@ -248,6 +268,16 @@ export class Others {
     riders.clear();
     for (const r of this.list.values()) if (r.on) riders.set(r.on, riders.has(r.on) ? `${riders.get(r.on)}, ${r.name}` : r.name);
     const hasRiders = riders.size > 0;
+    let crowdPlan = null;
+    if (!room && me) {
+      if (!this.crowdPlan || now >= (this.crowdPlanAt || 0)) {
+        this.crowdPlan = remoteCrowdPlan([...this.list.values()]
+          .filter((r) => SEEN_ON_ISLAND.has(r.place) && !r.far)
+          .map((r) => ({ id: r.id, distance: Math.hypot(r.av.root.position.x - me.x, r.av.root.position.z - me.z) })), fps);
+        this.crowdPlanAt = now + 1000;
+      }
+      crowdPlan = this.crowdPlan;
+    }
     // 동승자가 있을 때만 모든 차를 먼저 같은 시각으로 샘플링한다. 주민별 임시 객체/Map은 만들지 않는다.
     if (hasRiders) {
       for (const r of this.list.values()) {
@@ -284,7 +314,8 @@ export class Others {
       const distance = me ? Math.hypot(root.position.x - me.x, root.position.z - me.z) : Infinity;
       const far = distance > HIDE_FAR;
       root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
-      const lod = room ? REMOTE_LOD.NEAR : remoteLodAt(distance, fps);
+      let lod = room ? REMOTE_LOD.NEAR : remoteLodAt(distance, fps);
+      if (crowdPlan?.get(r.id)?.detailed === false) lod = REMOTE_LOD.FAR;
       const animationInterval = remoteAnimationInterval(lod);
       const animateNow = root.visible && (!animationInterval || !r.lodAnimateAt || now >= r.lodAnimateAt);
       const animationDt = animateNow ? Math.min(0.15, animationInterval && r.lodAnimateAt ? animationInterval : dt) : 0;

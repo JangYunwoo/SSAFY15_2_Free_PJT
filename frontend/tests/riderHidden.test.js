@@ -303,6 +303,7 @@ test('remote: distant residents use one low-poly proxy and restore their full av
 
   step({ ...pose(null), x: 70, z: 0 });
   assert.equal(r().av.lodProxy.visible, true);
+  assert.ok(r().av.lodProxy.geometry.attributes.color, 'proxy keeps hair, skin, shirt and pants colors in one draw');
   assert.ok(r().av.lodParts.every((part) => !part.visible));
   assert.equal(visibleMeshCount(r().av.root) + visibleMeshCount(r().av.lodProxy), 1);
 
@@ -313,6 +314,24 @@ test('remote: distant residents use one low-poly proxy and restore their full av
   const proxy = r().av.lodProxy;
   others.remove('p2');
   assert.equal(proxy.parent, null, 'proxy is removed with its resident');
+});
+
+test('remote: a 15-resident crowd keeps only the nearest detail budget as full avatars', () => {
+  const { others, step, pose } = setup();
+  const poses = [{ ...pose(null), x: 4, z: 0 }];
+  others.list.get('p2').av.root.position.set(4, 0, 0);
+  for (let i = 3; i <= 16; i++) {
+    const x = i + 2;
+    others.add({ id: `p${i}`, name: `resident ${i}`, look: { type: 'human', shirt: '#ff0000', pants: '#0000ff', skin: '#ffdcbf', hair: '#222222' }, x, y: 0, z: 0, yaw: 0 });
+    others.list.get(`p${i}`).av.root.position.set(x, 0, 0);
+    poses.push({ id: `p${i}`, x, y: 0, z: 0, yaw: 0, a: 'idle', pl: 'world', car: null });
+  }
+  step(poses, { fps: 60 });
+  const residents = [...others.list.values()];
+  assert.equal(residents.length, 15);
+  assert.equal(residents.filter((resident) => !resident.av.lodProxy.visible).length, 6);
+  assert.equal(residents.filter((resident) => resident.av.lodProxy.visible).length, 9);
+  assert.equal(residents.reduce((sum, resident) => sum + visibleMeshCount(resident.av.root) + visibleMeshCount(resident.av.lodProxy), 0) < 260, true);
 });
 
 test('remote: low FPS switches a mid-distance resident to the proxy sooner', () => {

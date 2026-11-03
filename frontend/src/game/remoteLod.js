@@ -15,3 +15,16 @@ export function remoteAnimationInterval(lod) {
   if (lod === REMOTE_LOD.MID) return 1 / 20;
   return 0;
 }
+
+export function remoteCrowdPlan(entries, fps = 60) {
+  const measured = Number.isFinite(fps) && fps > 0 ? fps : 60;
+  const detailBudget = measured < 35 ? 3 : measured < 45 ? 4 : 6;
+  const sorted = entries
+    .filter((entry) => entry && entry.id != null && Number.isFinite(entry.distance))
+    .sort((a, b) => a.distance - b.distance || String(a.id).localeCompare(String(b.id)));
+  const crowded = sorted.length > detailBudget;
+  return new Map(sorted.map((entry, index) => [entry.id, {
+    detailed: !crowded || index < detailBudget || (entry.distance <= 3 && index < detailBudget + 2),
+    detailBudget,
+  }]));
+}
