@@ -9,6 +9,7 @@ import { basic, rbox, toonMat, U } from './toon.js';
 import { gardenShapes } from './roseGarden.js';
 import { signTexture } from './textures.js';
 import { ddpClear, DDP_ROSE_BEDS } from './ddpBuilding.js';
+import { createWavingFlagGeometry } from './wavingFlag.js';
 
 const WIN = '#b9e2f5';
 // 글씨판 (판 크기 w×h · 글씨 크기는 판 높이에 맞춤)
@@ -294,7 +295,7 @@ export function b63Building({ M }) {
 
 // ── 국회의사당: 두 단 기단 · 정면 큰 계단 · 네 면을 두른 네모 열주 24개(주춧돌 · 머리 받침) · 안쪽 벽 창 두 줄(밤 야경)
 //    · 두꺼운 처마 지붕 · 계단식 돔 받침 · 열주 두른 드럼 · 청동 녹색 돔(갈빗살 · 꼭대기 탑) · 해태상 둘 · 태극기 · 국회 깃발 ──
-export function assemblyHall({ M, add }) {
+export function assemblyHall({ M, add, world, l }) {
   const STONE = '#ece7dc', STONE_LT = '#f6f3ec', STONE_DK = '#d6cfc0', BASE = '#c9c1b2', DOME = '#73b59a', DOME_DK = '#5b9c82';
   // 기단 두 단 + 정면 큰 계단 (기단 높이까지)
   M.box(5.4, 0.2, 4.0, BASE, 0, 0.1, 0);
@@ -353,12 +354,31 @@ export function assemblyHall({ M, add }) {
   M.cyl(0.18, 0.24, 0.16, STONE_LT, 0, yo + 0.98, 0, 12); // 돔 꼭대기 탑
   M.cyl(0.12, 0.12, 0.14, DOME_DK, 0, yo + 1.13, 0, 10);
   M.sphere(0.06, '#e8c45a', 0, yo + 1.24, 0);
-  // 태극기 (앞마당 오른쪽) · 국회 깃발 (왼쪽)
-  for (const s of [-1, 1]) M.cyl(0.03, 0.03, 2.2, '#e8e8e8', s * 2.45, 1.1, 2.3, 6);
-  board(add, '', 0.5, 0.33, 2.72, 2.0, 2.3, { bg: '#ffffff' });
-  const taeguk = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16), toonMat('#d84a4a')); taeguk.position.set(2.72, 2.0, 2.33); add(taeguk);
-  const half = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16, Math.PI, Math.PI), toonMat('#3a5bb8')); half.position.set(2.72, 2.0, 2.335); add(half);
-  board(add, '국회', 0.5, 0.33, -2.18, 2.0, 2.3, { bg: '#2f5d9e', fg: '#ffffff' });
+  // 실제 정면 기준 왼쪽 태극기 · 오른쪽 국회기
+  for (const side of [-1, 1]) M.cyl(0.03, 0.03, 2.2, '#e8e8e8', side * 2.45, 1.1, 2.3, 6);
+  const textureLoader = new THREE.TextureLoader();
+  const flags = [
+    { x: -2.2, file: 'taegeukgi-assembly.png', phase: 0 },
+    { x: 2.7, file: 'assembly-flag.svg', phase: 0.7 },
+  ];
+  const updates = [];
+  for (const { x, file, phase } of flags) {
+    // 국회기 원본: https://commons.wikimedia.org/wiki/File:Flag_of_the_National_Assembly_of_Korea.svg
+    const map = textureLoader.load((import.meta.env?.BASE_URL || '/') + 'textures/' + file);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    const { geometry, update } = createWavingFlagGeometry();
+    const flag = new THREE.Mesh(geometry, toonMat({ map, side: THREE.DoubleSide }));
+    flag.position.set(x, 2.0, 2.3); // 각 깃발의 왼쪽 끝이 깃대에 붙는다
+    flag.receiveShadow = true;
+    flag.userData.shadowSet = true;
+    add(flag);
+    updates.push((t) => update(t + phase));
+  }
+  (world.landmarkTicks ||= []).push((dt, t, player) => {
+    if (player && Math.hypot(player.x - l.x, player.z - l.z) > 80) return;
+    for (const update of updates) update(t);
+  });
 }
 
 // ── 목동 아파트: 동마다 베란다 줄 · 창 · 옥상 기계실 · 동 번호 + 앞 놀이터 ──
