@@ -1281,12 +1281,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     U.stR.value = m === 'interior' ? 1 : PERSON; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
-    // 섬에서 건물 안으로 들어가면 카지노를 포함해 1인칭으로 시작한다.
     // 건물 안에서 옮겨 갈 땐(로비 → 복도) 현재 시점을 이어받는다.
     //  건물에서 나오면 섬 위는 들어가기 전 시점으로 (ui.firstPerson = 지금 보고 있는 곳의 1인칭)
     //  건물 안 카메라는 캐릭터 뒤에서 시작 · 섬 카메라 각도·거리는 들어가기 전 그대로
     if (m === 'interior') {
-      const fp = prev === 'interior' ? !!ui.get().firstPerson : true;
+      const fp = prev === 'interior' ? !!ui.get().firstPerson : interior?.kind !== 'casino';
       interior?.view?.start({ fp });
       ui.set({ firstPerson: !!interior?.view && fp, roomView: interior?.view ? { overview: false } : null }); // roomView: 모바일 시점 버튼
       showViewTip();
