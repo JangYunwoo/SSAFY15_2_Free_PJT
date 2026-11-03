@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { batchStaticAvatarMeshes } from './avatarMeshBatch.js';
 import { charMat, basic, blobShadow } from './toon.js';
 import CATALOG, { ITEMS } from '../data/catalog.js';
 import { CUSTOM_ITEMS } from '../data/customization.js';
@@ -2351,6 +2352,7 @@ export class Avatar {
     // 손 소품 (인형 등): 그림 쪽 기준 왼손 (handL) 에 쥐고 몸 앞 옆으로 늘어뜨림 · 미니게임은 제 소품을 쥐므로 handProp 을 숨김
     if (fitting.handAcc) { this.part = 'handAcc'; this.handProp = this.buildHandAcc(this.joints.handL, fitting.handAcc); }
     this.part = 'body';
+    this.meshBatch = batchStaticAvatarMeshes(this);
     blobShadow(this.root, 4.3 * s);
 
     this.height = height;
