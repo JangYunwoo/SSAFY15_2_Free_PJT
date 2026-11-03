@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { Avatar, npcLook } from './character.js';
+import { createAvatarLodProxy } from './avatarLodProxy.js';
 import { PERSON } from './seoulMap.js';
 import { PROP_ROAD_EDGE } from './props.js';
 import { hostCode } from './npcResidents.js';
+import { villagerUsesDetail } from './villagerLod.js';
 
 // ============================================================
 //  동글서울 주민: 미니게임마다 놀이를 준비해 둔 주민이 입구 옆에 서 있어요
@@ -52,10 +54,31 @@ export class Villager {
     this.face = face; this.ph = Math.random() * 6;
     world.scene.add(this.av.root);
     dress?.(this.av);
+    this.lodParts = [...this.av.root.children];
+    this.lodPartVisibility = this.lodParts.map((part) => part.visible);
+    this.lodProxy = createAvatarLodProxy(def.look);
+    this.lodProxy.position.copy(this.av.root.position);
+    this.lodProxy.rotation.y = this.av.root.rotation.y;
+    this.lodProxy.scale.copy(this.av.root.scale);
+    world.scene.add(this.lodProxy);
+    this.detailed = true;
     this.collider = solid ? { type: 'c', x, z, r: 0.45 * PERSON } : null;
     if (solid) world.addCollider(this.collider);
   }
-  update(dt, t, p) {
+  setDetailed(detailed) {
+    if (detailed === this.detailed) return;
+    this.detailed = detailed;
+    this.lodProxy.visible = !detailed;
+    this.lodParts.forEach((part, i) => { part.visible = detailed && this.lodPartVisibility[i]; });
+  }
+  update(dt, t, p, viewPos = p) {
+    const focus = p || viewPos;
+    const distance = focus ? Math.hypot(focus.x - this.av.root.position.x, focus.z - this.av.root.position.z) : Infinity;
+    this.setDetailed(villagerUsesDetail(distance, this.detailed));
+    this.lodProxy.position.copy(this.av.root.position);
+    this.lodProxy.rotation.y = this.av.root.rotation.y;
+    this.lodProxy.scale.copy(this.av.root.scale);
+    if (!this.detailed) return;
     if (this.dance) { this.dance(this.av, dt, t + this.ph, this); return; }
     const near = p && Math.hypot(p.x - this.x, p.z - this.z) < 6;
     const yaw = near ? Math.atan2(p.x - this.x, p.z - this.z) : this.face;

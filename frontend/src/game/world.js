@@ -1198,7 +1198,7 @@ export class World {
     cu.avatar.animate(dt, t, { moving: catMoving, yaw, wave: near && Math.sin(t * 0.8) > 0.4 });
     this.catInteract.x = cat.position.x; this.catInteract.z = cat.position.z + 0.4;
     // 주민들
-    for (const v of this.villagers) v.update(dt, t, playerPos);
+    for (const v of this.villagers) v.update(dt, t, playerPos, viewPos);
     // 나비
     for (const b of this.butterflies) {
       const u = b.userData, ph = t * 0.5 + u.phase;
