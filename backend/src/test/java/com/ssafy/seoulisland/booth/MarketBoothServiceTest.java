@@ -189,7 +189,7 @@ class MarketBoothServiceTest {
         PlayerPrincipal me = player(0);
         give(me, "CROP_STRAWBERRY", "딸기", 3);
         give(me, "CROP_LETTUCE", "상추", 2);
-        UUID minnow = fish(me, "MINNOW", 6); // 5 + 6/0.5 = 17
+        UUID minnow = fish(me, "MINNOW", 6); // 15 + 6/0.2 = 45
 
         // 청과는 딸기만 · 채소는 상추만 · 건어물은 생선만 · 떡은 아무것도 안 삼
         assertThatThrownBy(() -> booths.sell(me, "vegetable", crops("CROP_STRAWBERRY", 1), "k1"))
@@ -215,8 +215,8 @@ class MarketBoothServiceTest {
         assertThat(held(me, "CROP_LETTUCE")).isZero();
 
         var dry = booths.sell(me, "dry", new MarketBoothService.SellRequest(List.of(), List.of(minnow), false), "dry-1");
-        assertThat(dry.body().path("total").asLong()).isEqualTo(17);
-        assertThat(coins(me)).isEqualTo(300 + 90 + 17);
+        assertThat(dry.body().path("total").asLong()).isEqualTo(45);
+        assertThat(coins(me)).isEqualTo(300 + 90 + 45);
         assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, minnow)).isEqualTo("SOLD");
         // 원장: 작물 판매 · 생선 판매로 남음
         assertThat(db.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type IN ('FARM_CROP_SELL','FISH_SALE')", Integer.class, me.playerId())).isEqualTo(3);
