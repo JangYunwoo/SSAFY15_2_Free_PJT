@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fishingAdminApi, mixSum, mixValid } from '../admin/fishingAdmin.js';
+import { dexRows, fishingAdminApi, mixSum, mixValid } from '../admin/fishingAdmin.js';
 
 test('grade mix is saveable only with five grades in range summing to 100', () => {
   const ok = { 'S+': 0, S: 0.5, A: 5.5, B: 22, C: 72 };
@@ -44,4 +44,27 @@ test('unlock-all posts a reason with a key and player search reuses /admin/playe
 test('player search tolerates a response without players', async () => {
   const api = fishingAdminApi(async () => ({}), () => 'k');
   assert.deepEqual(await api.findPlayers('x'), []);
+});
+
+test('view collection is a plain GET without a key or reason', async () => {
+  const calls = [];
+  const api = fishingAdminApi(async (...args) => { calls.push(args); return { obtained: 0 }; }, () => 'k');
+  assert.deepEqual(await api.viewCollection('p 1'), { obtained: 0 });
+  assert.deepEqual(calls[0], ['GET', '/admin/fishing/players/p%201/collection']);
+});
+
+test('dex rows sort by rank and name unobtained species from speciesName', () => {
+  const rows = dexRows({ species: [
+    { code: 'GOBY', rank: 2, grade: 'C', obtained: false, speciesName: '망둥어', zones: ['HAN'] },
+    { code: 'MINNOW', rank: 1, grade: 'C', obtained: true, name: '송사리', speciesName: '송사리', count: 4, bestCm: 11, bestSizeClass: 'LARGE', firstCaughtAt: '2026-11-01T00:00:00Z' },
+  ] });
+  assert.deepEqual(rows.map((r) => r.code), ['MINNOW', 'GOBY']);
+  assert.equal(rows[0].name, '송사리');
+  assert.equal(rows[0].count, 4);
+  assert.equal(rows[0].bestCm, 11);
+  assert.equal(rows[1].name, '망둥어');
+  assert.equal(rows[1].obtained, false);
+  assert.equal(rows[1].count, 0);
+  assert.equal(rows[1].bestCm, null);
+  assert.deepEqual(dexRows(null), []);
 });

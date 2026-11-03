@@ -156,12 +156,10 @@ class FarmApiTest {
         return id;
     }
 
-    /** 칸 하나를 물 → 시간 → 물 … 로 다 키운다. */
+    /** 칸 하나를 물 한 번 → 단계 시간의 합만큼 기다려 다 키운다. */
     void grow(User u, UUID farm, int slot, int... stageSeconds) throws Exception {
-        for (int s : stageSeconds) {
-            u.water(farm, slot, 200);
-            clock.fixed = clock.fixed.plusSeconds(s);
-        }
+        u.water(farm, slot, 200);
+        for (int s : stageSeconds) clock.fixed = clock.fixed.plusSeconds(s);
     }
 
     long ledger(UUID player) {
@@ -196,10 +194,14 @@ class FarmApiTest {
         u.water(farm, 0, 200);
         var growing = u.plot(farm, 0);
         assertThat(growing.path("needsWater").asBoolean()).isFalse();
-        assertThat(growing.path("readyAt").asString()).isEqualTo("2026-10-22T03:02:00Z");
+        assertThat(growing.path("readyAt").asString()).as("다음 단계").isEqualTo("2026-10-22T03:02:00Z");
+        assertThat(growing.path("harvestAt").asString()).as("물 한 번으로 다 자라는 시각").isEqualTo("2026-10-22T03:09:00Z");
         clock.fixed = clock.fixed.plusSeconds(120);
-        assertThat(u.plot(farm, 0).path("stage").asInt()).isEqualTo(1);
-        grow(u, farm, 0, 180, 240);
+        var second = u.plot(farm, 0);
+        assertThat(second.path("stage").asInt()).isEqualTo(1);
+        assertThat(second.path("needsWater").asBoolean()).as("다음 단계도 물 없이 자람").isFalse();
+        u.fails("POST", "/me/farms/" + farm + "/plots/0/water", null, 409, "FARM_WATER_NOT_NEEDED");
+        clock.fixed = clock.fixed.plusSeconds(180 + 240);
         var ripe = u.plot(farm, 0);
         assertThat(ripe.path("stage").asInt()).isEqualTo(3);
         assertThat(ripe.path("harvestable").asBoolean()).isTrue();
@@ -252,30 +254,40 @@ class FarmApiTest {
     }
 
     @Test
-    void fertilizer_is_bought_in_the_shop_and_ends_a_growing_stage_at_once() throws Exception {
+    void fertilizer_is_bought_in_the_shop_and_ripens_a_planted_crop_at_once() throws Exception {
         var u = new User();
         u.veteran();
         u.coins(1000);
         UUID farm = u.buyFarm();
-        u.seeds("LETTUCE", 1, 200);
+        u.seeds("STRAWBERRY", 2, 200);
         var bought = u.call("POST", "/me/farm-shop/fertilizer", key(), Map.of("quantity", 2), 200);
         assertThat(bought.path("itemCode").asString()).isEqualTo("FERTILIZER");
-        assertThat(bought.path("price").asLong()).isEqualTo(100);
-        assertThat(bought.path("coinBalance").asLong()).isEqualTo(380);
+        assertThat(bought.path("price").asLong()).isEqualTo(40);
+        assertThat(bought.path("coinBalance").asLong()).isEqualTo(340);
         assertThat(u.held("FERTILIZER")).isEqualTo(2);
 
         clock.fixed = Instant.parse("2026-10-22T09:00:00Z");
-        u.plant(farm, 0, "LETTUCE", 200);
         u.fails("POST", "/me/farms/" + farm + "/plots/0/fertilize", null, 409, "FARM_FERTILIZER_NOT_NEEDED");
-        assertThat(u.held("FERTILIZER")).as("거절되면 비료는 그대로").isEqualTo(2);
+        assertThat(u.held("FERTILIZER")).as("빈 칸이면 비료는 그대로").isEqualTo(2);
 
+        // 물을 준 칸: 45분이 남아 있어도 바로 다 자람
+        u.plant(farm, 0, "STRAWBERRY", 200);
         u.water(farm, 0, 200);
         var used = u.call("POST", "/me/farms/" + farm + "/plots/0/fertilize", key(), null, 200);
         assertThat(used.path("inventory").path("FERTILIZER").asInt()).isEqualTo(1);
         var plot = u.plot(farm, 0);
-        assertThat(plot.path("stage").asInt()).as("타이머를 기다리지 않고 다음 단계").isEqualTo(1);
-        assertThat(plot.path("needsWater").asBoolean()).isTrue();
+        assertThat(plot.path("harvestable").asBoolean()).as("남은 시간과 상관없이 바로 수확").isTrue();
         assertThat(plot.path("readyAt").isNull()).isTrue();
+        u.fails("POST", "/me/farms/" + farm + "/plots/0/fertilize", null, 409, "FARM_FERTILIZER_NOT_NEEDED");
+        assertThat(u.held("FERTILIZER")).as("다 자란 칸이면 비료는 그대로").isEqualTo(1);
+        u.harvest(farm, 0, key(), 200);
+        assertThat(u.held("CROP_STRAWBERRY")).isEqualTo(1);
+
+        // 물 주기 전에 줘도 바로 다 자람
+        u.plant(farm, 1, "STRAWBERRY", 200);
+        u.call("POST", "/me/farms/" + farm + "/plots/1/fertilize", key(), null, 200);
+        assertThat(u.plot(farm, 1).path("harvestable").asBoolean()).isTrue();
+        assertThat(u.held("FERTILIZER")).isZero();
 
         u.fails("POST", "/me/farm-shop/crops/sell", Map.of("itemCode", "FERTILIZER", "quantity", 1), 400, "FARM_ITEM_NOT_SELLABLE");
         u.fails("POST", "/me/farm-shop/fertilizer", Map.of("quantity", 0), 400, "INVALID_QUANTITY");
@@ -547,5 +559,70 @@ class FarmApiTest {
         assertThat(rich.balance()).isEqualTo(10_000 - 500);
         assertThat(rich.farms().path("farms")).hasSize(1);
         assertThat(lotCount()).as("거절된 두 번째 분양은 새 칸을 만들지 않음").isEqualTo(after);
+    }
+
+    @Autowired javax.sql.DataSource dataSource;
+
+    /** V20261102144631: 규칙(한 사람당 하나) 전에 여러 개 받은 텃밭은 칸 많은 것만 남기고 환불 · 농장 빌딩 번호는 빈자리 없이 당김 */
+    @Test
+    void duplicate_farms_keep_the_biggest_refund_the_rest_and_lots_close_up() throws Exception {
+        var a = new User();
+        a.coins(10_000);
+        UUID first = UUID.fromString(a.claim(key(), 201).path("farm").path("farmId").asString());
+        a.call("POST", "/me/farms/" + first + "/expand", key(), null, 200); // 6칸 · 400냥
+        var b = new User();
+        b.coins(10_000);
+        UUID second = UUID.fromString(b.claim(key(), 201).path("farm").path("farmId").asString());
+        b.call("POST", "/me/farms/" + second + "/expand", key(), null, 200);
+        b.call("POST", "/me/farms/" + second + "/expand", key(), null, 200); // 8칸
+        var sold = new User();
+        sold.coins(10_000);
+        UUID soldFarm = UUID.fromString(sold.claim(key(), 201).path("farm").path("farmId").asString());
+        var d = new User();
+        d.coins(10_000);
+        UUID dFarm = UUID.fromString(d.claim(key(), 201).path("farm").path("farmId").asString());
+        // 규칙 전에 두 개 받은 주민처럼 (b 의 텃밭을 a 에게) · 판 텃밭처럼 빈 번호 하나
+        db.sql("UPDATE owned_assets SET owner_player_id=? WHERE id=?").params(a.player, second).update();
+        db.sql("UPDATE property_instances SET released_at=now() WHERE owned_asset_id=?").param(soldFarm).update();
+        db.sql("UPDATE owned_assets SET lifecycle_status='BURNED' WHERE id=?").param(soldFarm).update();
+        UUID firstParcel = db.sql("SELECT parcel_id FROM property_instances WHERE owned_asset_id=?").param(first).query(UUID.class).single();
+        UUID soldParcel = db.sql("SELECT parcel_id FROM property_instances WHERE owned_asset_id=?").param(soldFarm).query(UUID.class).single();
+        long before = a.balance();
+
+        String sql = new String(new org.springframework.core.io.ClassPathResource("db/migration/V20261102144631__farm_lots_one_per_player_compact.sql")
+                .getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        try (var c = dataSource.getConnection(); var s = c.createStatement()) { s.execute(sql); }
+
+        // 칸 많은 텃밭(8칸)만 남고, 6칸 텃밭은 분양가 500 + 넓히기 400 환불 · 메일
+        assertThat(a.farms().path("farms")).hasSize(1);
+        assertThat(a.farms().path("farms").get(0).path("farmId").asString()).isEqualTo(second.toString());
+        assertThat(a.balance()).isEqualTo(before + 900);
+        assertThat(db.sql("SELECT amount FROM coin_transactions WHERE player_id=? AND reason_type='REFUND' AND reason_id=?").params(a.player, first)
+                .query(Long.class).single()).isEqualTo(900);
+        assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id=? AND dedupe_key=?").params(a.player, "farm-dedupe:" + first)
+                .query(Long.class).single()).isOne();
+        // 번호: 1부터 빈자리 없이 · 모두 주인 있음 · 이름이 새 번호와 맞음
+        List<Integer> lots = db.sql("SELECT lot_no FROM farm_lots ORDER BY lot_no").query(Integer.class).list();
+        for (int i = 0; i < lots.size(); i++) assertThat(lots.get(i)).isEqualTo(i + 1);
+        assertThat(db.sql("""
+                SELECT count(*) FROM farm_lots fl WHERE NOT EXISTS (SELECT 1 FROM property_instances pi JOIN owned_assets oa ON oa.id=pi.owned_asset_id
+                  WHERE pi.parcel_id=fl.parcel_id AND pi.released_at IS NULL AND oa.lifecycle_status IN ('ACTIVE','SUSPENDED'))
+                """).query(Long.class).single()).isZero();
+        assertThat(db.sql("""
+                SELECT count(*) FROM farm_lots fl JOIN property_parcels pp ON pp.id=fl.parcel_id
+                WHERE pp.parcel_code LIKE 'FARMTOWER-%' AND pp.name <> '농장 빌딩 ' || ((fl.lot_no-1)/16+1) || '층 ' || ((fl.lot_no-1)%16+1) || '번 텃밭'
+                """).query(Long.class).single()).isZero();
+        int dLot = d.farms().path("farms").get(0).path("lotNo").asInt();
+        assertThat(dLot).isBetween(1, lots.size());
+        assertThat(d.farms().path("farms").get(0).path("farmId").asString()).isEqualTo(dFarm.toString());
+        // 정리한 텃밭 · 빈 번호의 필지는 번호에서 빠지고 판매 중지
+        for (UUID parcel : List.of(firstParcel, soldParcel)) {
+            assertThat(db.sql("SELECT count(*) FROM farm_lots WHERE parcel_id=?").param(parcel).query(Long.class).single()).isZero();
+            assertThat(db.sql("SELECT sale_status FROM property_parcels WHERE id=?").param(parcel).query(String.class).single()).isEqualTo("DISABLED");
+        }
+        // 다음 분양은 맨 뒤 번호
+        var next = new User();
+        next.coins(10_000);
+        assertThat(next.claim(key(), 201).path("farm").path("lotNo").asInt()).isEqualTo(lots.size() + 1);
     }
 }

@@ -87,3 +87,52 @@ test('도착 컷신 동안 섬 열차는 숨기고(컷신 열차와 겹치지 �
     await vite.close();
   }
 });
+
+test('낚시 컷: 낚싯대를 비스듬히 들고 기다리다 챔질로 들어 올리고 · 물고기는 물에서 포물선으로 올라와 줄 끝에 매달림 · 하얀 줄이 낚싯대 끝과 이어짐', async () => {
+  const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {}, width: 1 })), set: (o, k, v) => { o[k] = v; return true; } });
+  globalThis.document ??= { createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => ctx2d }) };
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { TutorialDirector } = await vite.ssrLoadModule('/src/game/firstTutorial.js');
+    const { fishingGear } = await vite.ssrLoadModule('/src/game/worldSeaFishing.js');
+    const dir = Object.create(TutorialDirector.prototype);
+    const root = new THREE.Object3D(), armR = new THREE.Object3D(), handR = new THREE.Object3D();
+    root.add(armR); armR.add(handR); armR.position.set(0.3, 1, 0); handR.position.y = -0.4;
+    dir.actor = { root, s: 0.3, joints: { armR, handR }, animate() {} };
+    dir.guide = { root: new THREE.Object3D() }; dir.guide.root.visible = false; dir.guideAnim = {}; dir.bang = { visible: false };
+    dir.props = new THREE.Group(); dir.world = {}; dir.actor.root.scale.setScalar(1);
+    dir.rod = fishingGear(); dir.holdInHand(dir.rod.rod);
+    dir.bobber = new THREE.Mesh(new THREE.SphereGeometry(0.07), new THREE.MeshBasicMaterial()); dir.bobber.position.set(0, -0.42, 3.2);
+    dir.bobberHome = dir.bobber.position.clone(); dir.props.add(dir.bobber);
+    dir.fishLine = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+    const tip = () => dir.rod.tip.getWorldPosition(new THREE.Vector3());
+    const lineEnds = () => { const L = dir.fishLine, h = new THREE.Vector3(0, 0.5 * L.scale.y, 0).applyQuaternion(L.quaternion); return [L.position.clone().sub(h), L.position.clone().add(h)]; }; // 원기둥 +y 쪽이 줄 끝
+    const step = (u, t) => { dir.tick_fish(u, t); dir.animate(1, t); };
+
+    step(0.2, 1);
+    assert.equal(dir.fishArm, -0.9, '기다릴 때는 낚싯대를 앞으로 비스듬히');
+    assert.equal(dir.actor.joints.armR.rotation.x, -0.9);
+    assert.equal(dir.fishLine.material.color.getHexString(), 'ffffff', '하얀 줄');
+    let [a, b] = lineEnds();
+    assert.ok(a.distanceTo(tip()) < 1e-4 && b.distanceTo(dir.bobber.position) < 1e-4, '줄: 낚싯대 끝 → 찌');
+    assert.equal(dir.fishProp, undefined);
+
+    step(0.7, 2);
+    assert.ok(dir.fishProp, '챔질하면 물고기가 나옴');
+    assert.equal(dir.bobber.visible, false);
+    assert.ok(dir.fishProp.position.y > dir.bobberHome.y + 0.3, '물 위로 포물선');
+    assert.ok(dir.fishArm < -1.3, '낚싯대를 들어 올리는 중');
+
+    for (let t = 3; t < 5; t += 0.1) step(1, t);
+    assert.ok(dir.actor.joints.armR.rotation.x < -1.8, '다 낚으면 낚싯대를 높이 든 채');
+    const hang = tip(); hang.y -= 0.75;
+    assert.ok(dir.fishProp.position.distanceTo(hang) < 0.12, '줄 끝(낚싯대 끝 0.75 아래)에 매달림');
+    [a, b] = lineEnds();
+    assert.ok(a.distanceTo(tip()) < 1e-4 && b.distanceTo(dir.fishProp.position) < 1e-4, '줄: 낚싯대 끝 → 물고기 입');
+
+    dir.clearProps();
+    assert.equal(dir.fishArm, null); assert.equal(dir.fishLine, null);
+  } finally {
+    await vite.close();
+  }
+});

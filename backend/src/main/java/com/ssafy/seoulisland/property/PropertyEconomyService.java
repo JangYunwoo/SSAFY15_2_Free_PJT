@@ -177,7 +177,7 @@ public class PropertyEconomyService {
         m.put("paybackMinutes", PropertyIncome.payback(price, net));
         m.put("offlineCapMinutes", rs.getInt("offline_cap_minutes"));
         m.put("status", status);
-        m.put("ownerName", owner == null ? "동글스울 분양소" : rs.getString("owner_name"));
+        m.put("ownerName", owner == null ? "동글서울 분양소" : rs.getString("owner_name"));
         // 남의 집(단독주택 · 주거 단지 세대)은 누구나 들어가 구경 (PropertyVisits.VISITABLE)
         if (owner != null && PropertyVisits.VISITABLE.contains(rs.getString("property_class"))) m.put("spaceId", rs.getObject("space_id"));
         List<String> blockers = new ArrayList<>();
@@ -207,7 +207,7 @@ public class PropertyEconomyService {
             SELECT oa.id AS property_id, oa.lifecycle_status, pp.id AS parcel_id, pp.parcel_code, pp.name, pp.district,
                    pi.property_type, pp.property_class, pp.base_price, pi.purchase_price, pi.created_at, pi.income_calculated_at, pp.development_stage, pp.exterior_style, pp.building_code, pp.unit_label, pp.description, pp.area_m2, pp.soil_type, pp.water_supply,
                    c.display_name, COALESCE(pp.income_per_minute,c.income_per_minute) AS income_per_minute, COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute) AS maintenance_per_minute, c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes,
-                   si.id AS space_id, si.layout_version, si.home_level, si.wallpaper_color, si.floor_color,
+                   si.id AS space_id, si.layout_version, si.home_level, si.wallpaper_color, si.floor_color, si.wallpaper_pattern, si.floor_pattern, si.door_style, si.stairs_style,
                    COALESCE(l.active, 0) AS active_loans, COALESCE(l.overdue, 0) AS overdue_loans,
                    hp.x AS home_x, hp.z AS home_z, hp.rot AS home_rot, hp.house_style, hp.roof_color, hp.wall_color, hp.revision AS home_revision
             FROM owned_assets oa
@@ -259,6 +259,10 @@ public class PropertyEconomyService {
                 m.put("homeLevel", rs.getInt("home_level")); // 집 넓히기 단계 (배치형 단독주택만 2단계 이상 · shared/home-sites.json levels)
                 m.put("wallpaper", rs.getString("wallpaper_color")); // 실내 벽지 · 바닥 색 · null 이면 기본 (HomeDecorService · 논현 홈데코)
                 m.put("floor", rs.getString("floor_color"));
+                m.put("wallpaperPattern", rs.getString("wallpaper_pattern")); // 무늬 벽지 · 바닥 · 입구 문 · 계단 모양 id · null 이면 기본
+                m.put("floorPattern", rs.getString("floor_pattern"));
+                m.put("door", rs.getString("door_style"));
+                m.put("stairs", rs.getString("stairs_style"));
                 m.put("incomePerMinute", income);
                 m.put("maintenancePerMinute", maintenance);
                 m.put("netIncomePerMinute", PropertyIncome.net(income, maintenance));

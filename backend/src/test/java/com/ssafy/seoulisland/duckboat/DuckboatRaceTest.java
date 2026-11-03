@@ -44,6 +44,23 @@ class DuckboatRaceTest {
             }
         }
     }
+    @Test void courseIsStraightAtBothEndsAndCurvyInTheMiddle(){
+        assertThat(DuckboatRace.centerX(0)).isZero();assertThat(DuckboatRace.centerX(-DuckboatRace.L)).isZero();
+        double max=0;for(int s=1;s<DuckboatRace.L;s++)max=Math.max(max,Math.abs(DuckboatRace.centerX(-s)));
+        assertThat(max).isGreaterThan(6);
+    }
+    @Test void upstreamCurrentPushesBackLessOnTheCalmSide(){
+        DuckboatRace r=new DuckboatRace(42,1,1);
+        DuckboatRace.Current up=r.currents.stream().filter(c->c.push()>0).findFirst().orElseThrow();
+        double mid=(up.z0()+up.z1())/2,calm=r.currentAt(up.side()*DuckboatRace.HW,mid),strong=r.currentAt(-up.side()*DuckboatRace.HW,mid);
+        assertThat(calm).isPositive();assertThat(strong).isGreaterThan(calm*2);assertThat(r.currentAt(0,0)).isZero();
+    }
+    @Test void itemRollsFavourTheBackOfThePack(){
+        int pigeon=DuckboatRace.ITEM_NAMES.indexOf("pigeon")+1,rocket=DuckboatRace.ITEM_NAMES.indexOf("rocket")+1;
+        int frontPigeon=0,frontRocket=0,backRocket=0;
+        for(int k=0;k<1000;k++){double roll=k/1000.0;if(DuckboatRace.rollItem(roll,0,6)==pigeon)frontPigeon++;if(DuckboatRace.rollItem(roll,0,6)==rocket)frontRocket++;if(DuckboatRace.rollItem(roll,5,6)==rocket)backRocket++;}
+        assertThat(frontPigeon).isZero();assertThat(backRocket).isGreaterThan(frontRocket*2);
+    }
     @Test void rngMatchesMulberry32FromRngJs(){
         // rng.js: rng(1) 의 처음 세 값 (node -e "import('./src/game/rng.js').then(m=>{const r=m.rng(1);console.log(r(),r(),r())})")
         DuckboatRace.Rng r=new DuckboatRace.Rng(1);

@@ -24,7 +24,7 @@ import com.ssafy.seoulisland.game.xp.GameXpService;
  *   <li>모든 게임 최고 숙련 (5막 최종 조건): {@link FinaleProperties#masteryGames()} 의 게임(비우면 kart 를 뺀 GameCatalog 전체)이
  *       모두 {@link FinaleProperties#masteryLevel()} 이상. 레이싱(kart)은 위 레이싱 숙련으로 따로 본다</li>
  *   <li>순자산: 대출을 뺀 값 ({@link NetWorthService}). 최종 조건이 아니라 기록으로만 쓴다</li>
- *   <li>배틀로얄 (6단계): 정상 경기 {@value #BATTLE_MATCHES_REQUIRED}회 + 상위권 1회. 정상 경기 기준은 콘텐츠 여권과 같다
+ *   <li>배틀로얄 (6단계): 정상 경기 {@value #BATTLE_MATCHES_REQUIRED}회 + 상위권 1회. 정상 경기 기준은 콘텐츠 스탬프과 같다
  *       ({@link ContentPassportService#NORMAL_BATTLES_SQL}: 잠수 · 이탈 제외, 혼자면 봇 연습 경기 보통 이상).
  *       방이 최대 8명이라 문서의 '상위 10위'는 그대로 두면 모든 판이 되므로, 참가자의 상위 절반(최대 10위)으로 본다. 1위는 요구하지 않는다</li>
  *   <li>사업 (7단계): 지금 사업의 정산 수 · 흑자 수 · 누적 순이익 ({@link BusinessService#summary}). 누적 순이익은 기록으로만 쓴다</li>

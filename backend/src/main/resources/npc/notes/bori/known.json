@@ -1,0 +1,5 @@
+[
+  {"id": "bori.about_chicken.1", "kind": "reply", "topic": "about_chicken", "polish": "allow", "replies": [{"text": "판석 아저씨는 사료용 곡식을 우리 부스에서 사 가세요. 셈이 정확해서 믿음이 가요.", "emotion": "happy"}, {"text": "어머, 아저씨 장부 보셨어요? 달걀 하나까지 다 적혀 있어요.", "emotion": "surprised"}]},
+  {"id": "bori.about_fruit.1", "kind": "reply", "topic": "about_fruit", "polish": "allow", "replies": [{"text": "복순 이모는 시장에서 엄마처럼 챙겨 주는 분이에요. 채소는 제가, 과일은 이모가 팔아요.", "emotion": "happy"}, {"text": "이모가 반찬 싸 주시면 저는 제철 채소를 드려요. 그렇게 서로 나눠 먹어요.", "emotion": "happy"}]},
+  {"id": "bori.about_garden.1", "kind": "reply", "topic": "about_garden", "polish": "allow", "replies": [{"text": "새봄 씨는 씨앗을 나누는 농사 동무예요. 옥상 텃밭 얘기만 나오면 눈이 반짝여요.", "emotion": "happy"}, {"text": "새봄 씨 방울토마토는 정말 달아요. 저도 그 씨앗 얻어서 심어 봤어요.", "emotion": "happy"}]}
+]

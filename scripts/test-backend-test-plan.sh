@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Snapshot of what scripts/backend-test-plan.sh selects for representative changes (10번 2-A table).
+# Snapshot of what scripts/backend-test-plan.sh selects for representative changes.
+# 간단 규칙 (2026-11-02): MR 은 바뀐 폴더 테스트만. 공통 패키지 · 역참조 승격 없음 (전체는 main 하루 한 번 스케줄).
 # Run from anywhere; the planner reads paths relative to the repository root.
 set -euo pipefail
 
@@ -24,42 +25,38 @@ check() {
 # 1. docs / frontend only
 check none frontend/src/game/main.js docs/testing.md
 check none docs/x.md
-# 2. a domain class: its package plus one level of reverse references
+# 2. a domain class: only its own package (no reverse references)
 check $'tests\ncom.ssafy.seoulisland.survival.*' $app/survival/BattleMatch.java
-check $'tests\ncom.ssafy.seoulisland.booth.*\ncom.ssafy.seoulisland.business.*\ncom.ssafy.seoulisland.casino.*\ncom.ssafy.seoulisland.economy.IncomeEconomyPostgresTest\ncom.ssafy.seoulisland.farm.*\ncom.ssafy.seoulisland.npc.*\ncom.ssafy.seoulisland.social.*' \
-  $app/farm/FarmInventory.java
+check $'tests\ncom.ssafy.seoulisland.farm.*' $app/farm/FarmInventory.java
 check $'tests\ncom.ssafy.seoulisland.survival.BattleMatchTest' backend/src/test/java/com/ssafy/seoulisland/survival/BattleMatchTest.java
 check $'tests\ncom.ssafy.seoulisland.kart.*\ncom.ssafy.seoulisland.survival.*' $app/survival/BattleMatch.java $app/kart/KartGhostService.java
-# 3, 4. hub packages (scripts/backend-test-hubs.txt), with or without their own tests
-check full $app/identity/User.java
-check full $app/mail/MailService.java
-check full $app/global/AnyGlobalClass.java
-# reverse references reaching BACKEND_FULL_THRESHOLD domain packages
-actual="$(BACKEND_FULL_THRESHOLD=3 "$planner" --files $app/farm/FarmInventory.java 2>/dev/null)"
-[[ "$actual" == full ]] || { echo "reverse references over the threshold must select full, got $actual" >&2; exit 1; }
+# 3, 4. formerly "hub" packages: also only their own tests (or compile when they have none)
+check $'tests\ncom.ssafy.seoulisland.identity.*' $app/identity/User.java
+check $'tests\ncom.ssafy.seoulisland.admin.*' $app/admin/AdminGuard.java
+check $'tests\ncom.ssafy.seoulisland.island.*' $app/island/Island.java
+check $'tests\ncom.ssafy.seoulisland.mail.*' $app/mail/MailService.java
 # 5. backend code no test covers: compile + context smoke, not a silent pass
 check compile $app/world/NoTestsYet.java
 check compile backend/src/main/resources/logback-spring.xml
-# 6. application configuration and entry point
-check full backend/src/main/resources/application.yml
-check full backend/src/main/resources/application-prod.properties
-check full backend/src/test/resources/application-test.yml
-check full $app/SeoulIslandApplication.java
+# 6. application configuration and entry point: compile + context smoke
+check compile backend/src/main/resources/application.yml
+check compile backend/src/main/resources/application-prod.properties
+check compile backend/src/test/resources/application-test.yml
+check compile $app/SeoulIslandApplication.java
 # 7. Flyway SQL: migration tests plus the `migration` signal
 check $'tests\ncom.ssafy.seoulisland.*Migration*Test\nmigration' backend/src/main/resources/db/migration/V20261030000000__example.sql
 # 8. test helper: tests that reference it
 check $'tests\ncom.ssafy.seoulisland.kart.KartRaceApiTest\ncom.ssafy.seoulisland.kart.KartRacePostgresTest\ncom.ssafy.seoulisland.racing.RaceBoardApiTest\ncom.ssafy.seoulisland.racing.events.RaceEventApiTest' backend/src/test/java/com/ssafy/seoulisland/support/KartTickets.java
 # 9. shared catalogs (classes already inside a selected package are folded into it)
-check $'tests\ncom.ssafy.seoulisland.mvp.*\ncom.ssafy.seoulisland.notice.*\ncom.ssafy.seoulisland.npc.*' shared/customization.json
+check $'tests\ncom.ssafy.seoulisland.mvp.*\ncom.ssafy.seoulisland.notice.*\ncom.ssafy.seoulisland.npc.*\ncom.ssafy.seoulisland.story.*' shared/customization.json
 check $'tests\ncom.ssafy.seoulisland.racing.*' shared/racing-tracks/example.json
 check none shared/frontend-only.json
-# 10. the selector itself
-check full scripts/backend-test-plan.sh
-check full scripts/run-backend-tests.sh
-check full scripts/backend-test-hubs.txt
+# 10. the selector itself: this self-test covers it
+check none scripts/backend-test-plan.sh
+check none scripts/run-backend-tests.sh
 # 11. CI config and cache scripts: self-tests only
 check none .gitlab-ci.yml .gitlab/ci/pipeline.yml scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/ci-test-count.sh
-# 12. build dependencies
+# 12. build dependencies: still everything
 check full backend/build.gradle
 check full backend/gradle/wrapper/gradle-wrapper.properties
 # 13. Python services: no backend test, a signal for the python-test job

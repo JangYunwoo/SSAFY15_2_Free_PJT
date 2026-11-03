@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { reviewModeSummary, reviewReasonError } from './storyReviewText.js';
+import { askConfirm } from './adminDialog.js';
 
 // 스토리 검토 모드 (문종빈/1031/2번작업-추가할일 1장): 켜진 계정은 게임 우상단 ◀ 이전 · 다음 ▶ 으로 메인 스토리를 넘긴다 (보상 없음).
-// 관리자 · 베타 테스터(QA) 계정에만 켤 수 있다. 켜고 끌 때 사유 1~500자 · 감사 로그.
+// 활성 계정이면 일반 계정에도 켤 수 있다 (정지 · 탈퇴 계정 제외). 켜고 끌 때 사유 1~500자 · 감사 로그.
 const why = (e) => e?.message || '요청에 실패했어요';
 
 export default function StoryReviewMode({ player, api }) {
@@ -17,12 +18,12 @@ export default function StoryReviewMode({ player, api }) {
   if (!state) return msg ? <section className="story-admin"><h3>스토리 검토 모드</h3><p className="muted">{msg}</p></section> : null;
 
   const enabled = !!state.enabled;
-  const toggle = () => {
+  const toggle = async () => {
     const error = reviewReasonError(reason);
     if (error) { setMsg(error); return; }
     const ask = enabled ? `${player.nickname} 님의 스토리 검토 모드를 끌까요?`
       : `${player.nickname} 님의 스토리 검토 모드를 켤까요?\n게임 우상단 ◀ 이전 · 다음 ▶ 으로 메인 스토리를 넘길 수 있어요 (보상 없음 · 넘길 때마다 감사 로그).`;
-    if (!window.confirm(ask)) return;
+    if (!(await askConfirm(ask))) return;
     setBusy(true); setMsg('');
     api.setStoryReviewMode(player.id, !enabled, reason.trim())
       .then((r) => { setState(r); setReason(''); setMsg(r.enabled ? '검토 모드를 켰어요.' : '검토 모드를 껐어요.'); })

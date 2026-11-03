@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useUi, toast } from '../game/ui.js';
 import { prefs } from '../game/prefs.js';
+import { riderShown, toggleRider } from '../game/riderVisibility.js';
 import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL, ROAD_EXTRACT_DATE } from '../data/mapAttribution.js';
 import { sfx, SOUND_OFF } from '../game/sfx.js';
 import { FriendsApp } from './PhoneSocial.jsx';
@@ -12,7 +13,6 @@ import { FishDexApp } from './PhoneFishDex.jsx';
 import { FeedbackApp } from './PhoneFeedback.jsx';
 import { LearningApp } from './PhoneLearning.jsx';
 import { GameTitlesSection } from './PhoneTitles.jsx';
-import { AI_NOTICE } from '../game/npcButtons.js';
 import { authApi, checkPasswordChange } from '../api/authApi.js';
 import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 import Credits from './Credits.jsx';
@@ -102,7 +102,7 @@ function Home({ engine, inside }) {
       <header className="phone-top">
         <div className="phone-clock">
           <b>{hud.time}<span>{hud.ampm === 'AM' ? '오전' : '오후'}</span></b>
-          <small>☀️ {hud.date || '동글스울'}</small>
+          <small>☀️ {hud.date || '동글서울'}</small>
           <small className="phone-where">{inside ? '실내' : `${hud.area} · ${hud.zone}`}</small>
         </div>
       </header>
@@ -333,6 +333,8 @@ function SettingsApp({ engine }) {
   const [soundOff, setSoundOff] = useState(() => !!prefs.get(SOUND_OFF));
   const firstPerson = useUi((s) => s.firstPerson);
   const music = useUi((s) => s.music);
+  useUi((s) => s.riderShown); // 차에 탄 사람 보이기 스위치
+  const rider = riderShown();
   const toggleSound = () => {
     const off = !soundOff;
     prefs.set(SOUND_OFF, off || undefined);
@@ -355,6 +357,9 @@ function SettingsApp({ engine }) {
       <button type="button" className="phone-row" role="switch" aria-checked={!!firstPerson} onClick={() => engine.toggleFirstPerson()}>
         <span>👁️</span><b>1인칭 시점</b><em className={`phone-switch${firstPerson ? ' on' : ''}`} aria-hidden="true"><i /></em><small>F · 휠 끝까지 당기기</small>
       </button>
+      <button type="button" className="phone-row" role="switch" aria-checked={rider} onClick={toggleRider}>
+        <span>{rider ? '🙂' : '🙈'}</span><b>차에 탄 내 캐릭터 보이기</b><em className={`phone-switch${rider ? ' on' : ''}`} aria-hidden="true"><i /></em><small>끄면 운전 · 동승 중 차만 보여요</small>
+      </button>
       <button type="button" className="phone-row" onClick={() => engine.resetView()}>
         <span>🎥</span><b>시점 처음대로</b><small>R</small>
       </button>
@@ -364,12 +369,11 @@ function SettingsApp({ engine }) {
         {KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
       <h3 className="phone-sub">섬 주민 대화</h3>
-      {/* 캐릭터 밖 AI 고지 (설계 npc-life-companion 7-2 · 14-2 11단계) — 최종 문구는 17장 6번에서 정함, 지금은 초안 */}
-      <p className="phone-credit">🤖 {AI_NOTICE}<br /><small>이상한 대사는 대화창의 🚩 신고로 알려 주세요.</small></p>
+      <p className="phone-credit"><small>이상한 대사는 대화창의 🚩 신고로 알려 주세요.</small></p>
       <h3 className="phone-sub">지도 데이터</h3>
       <p className="phone-credit">
         도로망: <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">{OSM_ATTRIBUTION}</a> · {OSM_LICENSE}
-        <br /><small>BBBike 서울 추출본 {ROAD_EXTRACT_DATE} 을 동글스울 모양에 맞게 고쳐 씀</small>
+        <br /><small>BBBike 서울 추출본 {ROAD_EXTRACT_DATE} 을 동글서울 모양에 맞게 고쳐 씀</small>
       </p>
       <h3 className="phone-sub">레이싱 차 모델</h3>
       {/* 투어링 · GT3 · F1 차체 (Sketchfab CC BY 4.0, 원래 제목 · 주소는 public/racing/CREDITS.md) */}

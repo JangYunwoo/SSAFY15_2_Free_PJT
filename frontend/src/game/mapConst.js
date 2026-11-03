@@ -1,4 +1,4 @@
-// 동글스울 타일 상수 · 좌표 도우미 (seoulMap · railPlan · roadPlan · transportPlan 이 같이 씀)
+// 동글서울 타일 상수 · 좌표 도우미 (seoulMap · railPlan · roadPlan · transportPlan 이 같이 씀)
 // 순환 import 없이 교통 계획 모듈이 타일 종류를 읽을 수 있게 따로 둠
 import { NX as NX0, NZ as NZ0, LONC, LATC, KX as KX0, KZ as KZ0, ROWS, GU as GU0 } from './seoulData.js';
 

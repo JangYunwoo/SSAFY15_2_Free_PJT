@@ -1,37 +1,83 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { createServer } from 'vite';
-import { BOAT_ANCHOR_SPEED, boatFishingSpot } from '../src/game/boatFishing.js';
+import * as THREE from 'three';
+import { BOAT_ANCHOR_SPEED, boatFishingBlockedText, boatFishingSpot } from '../src/game/boatFishing.js';
+import { HX, HZ, NX, NZ, SeoulMap, T, WK } from '../src/game/seoulMap.js';
+import { boatWater } from '../src/game/gangwonNav.js';
+import { fishingWaterAt } from '../src/game/seaFishingShore.js';
+import { WorldSeaFishing } from '../src/game/worldSeaFishing.js';
 
-const trip = { id: 't1', boatType: 'FISHING_BOAT', zone: 'SOUTH_COAST', baitLeft: 120 };
-
-test('boat fishing starts only with a trip, on water, away from piers and when the boat is stopped', () => {
-  assert.equal(boatFishingSpot({ trip: null, riding: true, v: 0, heading: 0, water: 'sea' }), null);
-  assert.equal(boatFishingSpot({ trip, riding: false, v: 0, heading: 0, water: 'sea' }), null);
-  assert.equal(boatFishingSpot({ trip, riding: true, v: 0, heading: 0, water: 'sea', nearPier: true }), null);
-  assert.equal(boatFishingSpot({ trip, riding: true, v: 0, heading: 0, water: null }), null);
-  assert.deepEqual(boatFishingSpot({ trip, riding: true, v: BOAT_ANCHOR_SPEED + 0.5, heading: 0, water: 'sea' }), { blocked: 'moving' });
-  const spot = boatFishingSpot({ trip, riding: true, v: 0.1, heading: Math.PI / 2, water: 'han' });
+// 출항권은 없앴다: 배를 타고 멈추면 누구나 한강 · 바다에서 낚시한다
+test('boat fishing starts without a ticket, on water, away from piers and when the boat is stopped', () => {
+  assert.equal(boatFishingSpot({ riding: false, v: 0, heading: 0, water: 'sea' }), null);
+  assert.equal(boatFishingSpot({ riding: true, v: 0, heading: 0, water: 'sea', nearPier: true }), null);
+  assert.deepEqual(boatFishingSpot({ riding: true, v: BOAT_ANCHOR_SPEED + 0.5, heading: 0, water: 'sea' }), { blocked: 'moving' });
+  const spot = boatFishingSpot({ riding: true, v: 0.1, heading: Math.PI / 2, water: 'sea' });
   assert.ok(Math.abs(spot.dx - 1) < 1e-9 && Math.abs(spot.dz) < 1e-9);
-  assert.equal(spot.water, 'han');
+  assert.equal(spot.water, 'sea');
+  assert.equal(boatFishingSpot({ riding: true, v: 0, heading: 0, water: 'han' }).water, 'han');
+  assert.deepEqual(boatFishingSpot({ riding: true, v: 0, heading: 0, water: null }), { blocked: 'noWater' }, 'streams · under bridges');
+  assert.equal(boatFishingSpot({ riding: true, v: 3, heading: 0, water: null }), null, 'quiet while sailing past');
+  assert.match(boatFishingBlockedText('noWater').message, /하천/);
+  assert.match(boatFishingBlockedText('moving').label, /멈추면/);
 });
 
-test('charter panel lists boats with destinations or shows the active trip', async () => {
-  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
-  try {
-    const { BoatCharterView } = await vite.ssrLoadModule('/src/components/FishBoatCharter.jsx');
-    const boats = [{ code: 'SMALL_BOAT', label: '소형 보트', minLevel: 0, fee: 20, zones: [{ code: 'HAN_RIVER', name: '한강 · 하천' }] },
-      { code: 'OFFSHORE_BOAT', label: '먼바다 낚싯배', minLevel: 15, fee: 100, zones: [{ code: 'JEJU_REEF', name: '제주 암초' }] }];
-    const list = renderToStaticMarkup(React.createElement(BoatCharterView, { data: { enabled: true, trip: null, boats } }));
-    assert.match(list, /소형 보트/);
-    assert.match(list, /Lv 15/);
-    assert.match(list, /제주 암초/);
-    const active = renderToStaticMarkup(React.createElement(BoatCharterView,
-      { data: { enabled: true, trip: { ...trip, boatType: 'OFFSHORE_BOAT', zone: 'JEJU_REEF' }, boats } }));
-    assert.match(active, /먼바다 낚싯배 출항 중 · 제주 암초 · 미끼 120개/);
-    const off = renderToStaticMarkup(React.createElement(BoatCharterView, { data: { enabled: false } }));
-    assert.match(off, /쉬고 있어요/);
-  } finally { await vite.close(); }
+test('the sea named in the hint is reachable by water taxi from the Han, west and east', () => {
+  const map = new SeoulMap();
+  let start = -1;
+  for (let k = 0; k < NX * NZ && start < 0; k++) if (map.tile[k] === T.WATER && map.wk[k] === WK.HAN) start = k;
+  const seen = new Uint8Array(NX * NZ), q = [start];
+  seen[start] = 1;
+  let west = false, east = false;
+  for (let h = 0; h < q.length && !(west && east); h++) {
+    const k = q[h], tx = k % NX, tz = (k / NX) | 0, x = tx + 0.5 - HX, z = tz + 0.5 - HZ;
+    if (fishingWaterAt(map, x, z) === 'sea') { if (x < 0) west = true; else east = true; }
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = tx + dx, nz = tz + dz;
+      if (!map.inb(nx, nz) || seen[map.i(nx, nz)] || !boatWater(map, nx + 0.5 - HX, nz + 0.5 - HZ)) continue;
+      seen[map.i(nx, nz)] = 1; q.push(map.i(nx, nz));
+    }
+  }
+  assert.ok(west && east, 'sea fishing water is reachable west (Gangseo) and east (Gangdong) of the Han');
+});
+
+test('a cast the server rejects keeps its reason on screen after the bobber comes back', async () => {
+  const tiles = new Uint8Array(100).fill(T.WATER), kinds = new Uint8Array(100).fill(WK.OUT);
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  fishing.map = { tile: tiles, wk: kinds, t: (x, z) => [Math.floor(x), Math.floor(z)], inb: (x, z) => x >= 0 && z >= 0 && x < 10 && z < 10, i: (x, z) => z * 10 + x };
+  fishing.player = new THREE.Group(); fishing.spot = { dx: 1, dz: 0 };
+  fishing.tip = new THREE.Object3D(); fishing.tmp = new THREE.Vector3();
+  fishing.from = new THREE.Vector3(); fishing.to = new THREE.Vector3();
+  fishing.bobber = { position: new THREE.Vector3() };
+  fishing.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]));
+  fishing.avatar = { joints: { armR: { rotation: { x: 0, z: 0 } } } };
+  fishing.arm = fishing.armX = 0; fishing.reelEl = { hidden: true };
+  let shown = '';
+  fishing.message = (text) => { shown = text; }; fishing.meter = () => {};
+  fishing.piers = () => [];
+  const reason = '배를 멈춘 뒤 낚시해 주세요.';
+  fishing.onCast = () => Promise.reject(new Error(reason));
+  fishing.phase = 'charge'; fishing.held = true; fishing.power = 0;
+  fishing.release();
+  fishing.update(0.6, 0);
+  assert.equal(fishing.phase, 'wait');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(fishing.phase, 'retrieve');
+  fishing.update(0.5, 0);
+  assert.equal(fishing.phase, 'caught', 'the rejection is shown like a missed cast');
+  assert.equal(shown, reason, 'not replaced by the ready text');
+});
+
+// Value: protects=배낚시 중에는 선실 안에 앉지 않고 앞갑판에 서서 보임; fails_when=낚시 중에도 선실(지붕 아래)에 숨거나 앉은 자세; why_new=배 위 서기 신규; seam=engine 이 taxi.update 결과로 boatFishingDeck 을 부름; no_claim=실제 화면 구도
+test('boat fishing stands on the open front deck, not inside the cabin', async () => {
+  const { boatFishingDeck } = await import('../src/game/boatFishing.js');
+  const b = { x: 10, z: 5, y: -0.72, heading: 0 };
+  const deck = boatFishingDeck(b);
+  assert.ok(deck.z - b.z > 0.3 && deck.z - b.z < 1.15, 'in front of the cabin (cabin spans z -0.75..0.25)');
+  assert.ok(deck.y > b.y + 0.4, 'standing on the deck, above the seated cabin height');
+  const turned = boatFishingDeck({ ...b, heading: Math.PI / 2 });
+  assert.ok(turned.x - b.x > 0.3 && Math.abs(turned.z - b.z) < 1e-9, 'follows the boat heading');
+  const { readFileSync } = await import('node:fs');
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /const a = seaFishing\.active \? 'fish' : taxi\.riding/, 'fishing pose wins over the seated boat pose');
 });

@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { box } from './world.js';
 import { Merger, vcMat } from './city.js';
-import { doubleDoor, shopWindow } from './shopFront.js';
+import { doubleDoor, shopWindow, SCALLOP } from './shopFront.js';
 
 export const ENTRANCE_DOOR = { w: 1.3, h: 2.1 };
 const WIN = { y: 1.45, h: 1.2, grow: 1.3 }; // 창 가운데 높이 · 높이 · 겉모습보다 키우는 배율
@@ -31,7 +31,7 @@ function awningEdge(M, { x, top, z, w, colors }) {
   for (let i = 0; i < n; i++) {
     const cx = x - w / 2 + (i + 0.5) * sw, c = colors[i % 2];
     M.box(sw, 0.1, 0.02, c, cx, top - 0.05, z, 0, 0, 0, true);
-    M.sphere(1, c, cx, top - 0.1, z, sw / 2, 0.07, 0.01);
+    M.geom(SCALLOP, c, cx, top - 0.1, z, 0, sw / 2, 0.07, 0.01); // 물결 테 (반원 판 · 겉모습 차양과 같은 모양)
   }
 }
 
@@ -44,8 +44,9 @@ function singleDoor(M, { w, h, color, frame, knob = '#ffd166' }) {
 }
 
 // 입구 벽 한 채. front: { door(색, null 이면 문 없음), doorStyle, single, trim, glass, awnings, flowers, windows, facade, wx, ww }
+//  doorArt: 문 그림 재질 (논현 홈데코 무늬 문 · homeDecor.decorMat) — 있으면 외문 대신 문틀 크기 그림 한 장 (출입은 문 앞 발판 그대로)
 //  반환: 걷기 막는 상자 [{ x0, x1, z0, z1 }] (창턱 꽃 상자)
-export function entranceWall(S, { halfX, halfZ, wallH = 3.4, wall, accent, front }) {
+export function entranceWall(S, { halfX, halfZ, wallH = 3.4, wall, accent, front, doorArt = null }) {
   const z = halfZ + 0.35, hasDoor = !!front.door, dw = ENTRANCE_DOOR.w / 2 + 0.1;
   box(halfX * 2 + 0.6, wallH, 0.3, wall, 0, wallH / 2, z, S);
   // 걸레받이: 문 자리는 비움
@@ -61,7 +62,13 @@ export function entranceWall(S, { halfX, halfZ, wallH = 3.4, wall, accent, front
     bright.box(w, h, 0.004, sky, x, y, z + d / 2 + 0.003, 0, 0, 0, true);
     return pane(w, h, d, color, x, y, z, ry);
   };
-  if (hasDoor && front.single) {
+  if (hasDoor && doorArt) {
+    // 그림 문: 문틀 두께만큼 얇은 판 + 그 앞에 그림 (문틀 1.5 × 2.24 m)
+    const fw = ENTRANCE_DOOR.w + 0.2, fh = ENTRANCE_DOOR.h + 0.14;
+    M.box(fw - 0.04, fh - 0.02, 0.1, '#edeae6', 0, (fh - 0.02) / 2, 0);
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), doorArt);
+    art.position.set(0, fh / 2, 0.052); g.add(art);
+  } else if (hasDoor && front.single) {
     singleDoor(M, { ...ENTRANCE_DOOR, color: front.door, frame: '#fff8ec' });
   } else if (hasDoor) {
     doubleDoor(M, { z: 0, ...ENTRANCE_DOOR, y0: 0, color: front.door, frame, style: front.doorStyle, glass });

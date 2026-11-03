@@ -71,7 +71,7 @@ class MarketPostgresTest {
         }
         void fund(long amount) { db.sql("UPDATE players SET coin_balance=? WHERE id=?").params(amount,player).update(); }
         long balance() throws Exception { return get("/me/wallet").path("coinBalance").asLong(); }
-        UUID design(String title) throws Exception { return uuid(post("/designs",Map.of("title",title,"description","동글스울 제작 디자인"),201),"id"); }
+        UUID design(String title) throws Exception { return uuid(post("/designs",Map.of("title",title,"description","동글서울 제작 디자인"),201),"id"); }
         JsonNode upload(UUID design,String template,byte[] bytes,int expected) throws Exception {
             String boundary="market-boundary";
             byte[] head=("--"+boundary+"\r\nContent-Disposition: form-data; name=\"templateId\"\r\n\r\n"+template+

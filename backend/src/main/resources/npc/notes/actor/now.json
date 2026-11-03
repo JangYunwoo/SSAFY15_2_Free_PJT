@@ -1,0 +1,80 @@
+[
+  {"id": "actor.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "지금이요? {about}이에요, 같이 있어도 돼요!", "emotion": "happy"},
+    {"text": "그냥 이것저것요! 와 줘서 더 즐거워졌어요.", "emotion": "happy"},
+    {"text": "으음, 자고 있었어요. 아직 깜깜하죠?", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "한강공원에서 아침 발성 중이에요! 아, 에, 이, 오, 우!", "emotion": "happy", "when": {"slot": ["voice"]}},
+    {"text": "나오긴 했는데 오늘은 목소리가 잘 안 나와요.", "emotion": "sad", "when": {"slot": ["voice"], "mood": ["down"]}},
+    {"text": "예술의전당에서 공연 안내하는 중이에요. 관객분들 표정 보는 게 좋아요.", "emotion": "happy", "when": {"slot": ["usher"]}},
+    {"text": "안내는 하는데 오늘은 웃는 게 좀 힘드네요.", "emotion": "sad", "when": {"slot": ["usher"], "mood": ["down"]}},
+    {"text": "강남역 무대 옆에서 연기 연습 중이에요! 한 장면 봐 줄래요?", "emotion": "happy", "when": {"slot": ["audition"]}},
+    {"text": "연습은 하는데 오늘은 감정이 잘 안 잡혀요.", "emotion": "sad", "when": {"slot": ["audition"], "mood": ["down"]}},
+    {"text": "63빌딩 불빛 보면서 대사 외우는 중이에요. 이 시간이 제일 좋아요.", "emotion": "happy", "when": {"slot": ["river"]}},
+    {"text": "걷고는 있는데 오늘 오디션 결과가 자꾸 생각나요.", "emotion": "sad", "when": {"slot": ["river"], "mood": ["down"]}},
+    {"text": "집에서 드라마 보면서 연기 공부 중이에요. 배우들 눈빛이 정말 좋아요.", "emotion": "happy", "when": {"slot": ["script"]}},
+    {"text": "대본을 펴 놓긴 했는데 글자가 눈에 안 들어와요.", "emotion": "sad", "when": {"slot": ["script"], "mood": ["down"]}}
+  ]},
+  {"id": "actor.busy.1", "topic": "busy", "replies": [
+    {"text": "바쁘긴 해도 이야기 들을 시간은 늘 있어요!", "emotion": "happy"},
+    {"text": "일하는 중이지만 잠깐은 괜찮아요. 말해 줘요!", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "바쁘다기보다 졸려요. 그래도 이야기는 해요!", "emotion": "neutral", "when": {"slot": ["sleep"]}}
+  ]},
+  {"id": "actor.where_going.1", "topic": "where_going", "replies": [
+    {"text": "다음 일정은 다 정해 뒀어요! 궁금하면 같이 가요.", "emotion": "happy"},
+    {"text": "이따 예술의전당으로 일하러 가요.", "emotion": "neutral", "when": {"slot": ["voice"]}},
+    {"text": "안내 일 끝나면 강남역 연기 스터디 가요!", "emotion": "happy", "when": {"slot": ["usher"]}},
+    {"text": "연습 끝나면 여의도로 돌아가서 63빌딩 쪽 걸을 거예요.", "emotion": "happy", "when": {"slot": ["audition"]}},
+    {"text": "이제 집에 가서 대본 볼 거예요.", "emotion": "neutral", "when": {"slot": ["river"]}},
+    {"text": "이제 자러 가요, 내일 아침 발성이 있거든요.", "emotion": "neutral", "when": {"slot": ["script"]}}
+  ]},
+  {"id": "actor.today.1", "topic": "today", "replies": [
+    {"text": "아침엔 발성, 낮엔 공연 안내, 지금은 연습이에요. 꽉 찬 하루예요!", "emotion": "happy"},
+    {"text": "오늘 스터디에서 한 친구가 처음으로 울음 연기에 성공했어요. 제가 다 뿌듯해요!", "emotion": "happy"},
+    {"text": "아직 하루가 막 시작됐어요. 발성부터 하고 있어요.", "emotion": "neutral", "when": {"slot": ["voice"]}},
+    {"text": "같이 놀아서 오늘 하루가 영화 한 편 같았어요!", "emotion": "happy", "when": {"played": ["won", "lost"]}}
+  ]},
+  {"id": "actor.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일은 오디션이 하나 있어요. 아침 발성부터 꼼꼼히 할 거예요.", "emotion": "neutral"},
+    {"text": "내일도 발성, 공연 안내, 스터디 순서예요. 시간 나면 같이 걸어요!", "emotion": "happy"}
+  ]},
+  {"id": "actor.meal.1", "topic": "meal", "replies": [
+    {"text": "점심은 공연장 앞에서 김밥 먹었어요. 오디션 날엔 늘 김밥이에요.", "emotion": "neutral"},
+    {"text": "저녁엔 따뜻한 국물 먹을 거예요, 목을 아껴야 하거든요.", "emotion": "happy"},
+    {"text": "아직 아무것도 못 먹었어요… 발성부터 하느라고요.", "emotion": "neutral", "when": {"slot": ["voice"]}}
+  ]},
+  {"id": "actor.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "배고파요? 여의도 은행 옆 카페 샌드위치 맛있어요, 가 봐요!", "emotion": "happy"},
+    {"text": "배고프면 안 돼요! 뭐라도 꼭 챙겨 먹어요.", "emotion": "surprised"}
+  ]},
+  {"id": "actor.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 자야죠! 잘 자야 다음 날 표정이 살아나요.", "emotion": "neutral"},
+    {"text": "저도 아직 눈이 반쯤 감겼어요… 같이 기지개 켜요.", "emotion": "neutral", "when": {"slot": ["voice"]}},
+    {"text": "벌써 졸려요? 오늘 많이 애썼나 봐요, 푹 쉬어요.", "emotion": "happy", "when": {"slot": ["script"]}}
+  ]},
+  {"id": "actor.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "티 나요? 괜찮아요, 조금 쉬면 금방 돌아와요.", "emotion": "neutral"},
+    {"text": "네, 오늘은 좀 지쳤어요. 그래도 이야기는 듣고 싶어요.", "emotion": "neutral", "when": {"energy": ["tired"]}},
+    {"text": "피곤이요? 지금 힘이 넘쳐요, 걱정 마요!", "emotion": "happy", "when": {"energy": ["lively"]}}
+  ]},
+  {"id": "actor.bored.1", "topic": "bored", "replies": [
+    {"text": "심심해요? 그럼 우리 즉석 연기 해 볼래요, 제가 상대역 할게요!", "emotion": "happy"},
+    {"text": "예술의전당 공연 보러 가 봐요. 두 시간이 순식간이에요.", "emotion": "happy"},
+    {"text": "노래방 같이 가요! 감정 넣어 부르면 심심할 틈 없어요.", "emotion": "happy"}
+  ]},
+  {"id": "actor.weather.1", "topic": "weather", "replies": [
+    {"text": "날씨 좋네요! 이런 날은 목소리도 맑게 나와요.", "emotion": "happy"},
+    {"text": "햇살이 무대 조명 같아요. 오늘 좋은 장면 나오겠다.", "emotion": "happy", "when": {"time": ["morning", "noon"]}}
+  ]},
+  {"id": "actor.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 한강 대신 집에서 발성해요. 이웃한테 조금 미안하지만요.", "emotion": "neutral"},
+    {"text": "비 오는 날엔 슬픈 장면이 더 잘 돼요. 하늘이 도와주는 것 같아요.", "emotion": "happy"}
+  ]},
+  {"id": "actor.cold.1", "topic": "cold", "replies": [
+    {"text": "추워요? 목도리 꼭 해요, 목이 따뜻해야 해요.", "emotion": "neutral"},
+    {"text": "따뜻하게 입어요. 저도 트렌치코트 안에 두 겹 껴입었어요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.hot.1", "topic": "hot", "replies": [
+    {"text": "더우면 그늘에서 쉬어요! 물도 자주 마시고요.", "emotion": "neutral"},
+    {"text": "덥죠! 해 지면 시원해지니까 그때 63빌딩 쪽 걸어요.", "emotion": "happy"}
+  ]}
+]

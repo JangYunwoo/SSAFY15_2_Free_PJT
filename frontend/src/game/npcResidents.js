@@ -22,9 +22,16 @@ export const UI_DEFAULT = {
 export const HOST_OF_GAME = { racing: 'kart' };
 export const hostCode = (it) => HOST_OF_GAME[it.game] || it.game;
 
-// 미니 놀이 주인 말 걸기 창의 고르기: 놀이 입장 · 이야기하기(주민일 때만) · 다음에
-export const HOST_CHOICES = ['할래!', '이야기하기', '다음에'];
-export const HOST_KEYS = ['yes', 'talk', 'no'];
+// 미니 놀이 입구 고르기 (김싸피 말고 모든 주인 · 주민이 된 주인도 같게): 놀이 입장 · 다음에 (1102 · 예전 주민 주인은 [할래! · 이야기하기 · 다음에])
+//  주민과 수다는 섬을 걸어 다니는 그 주민에게 직접 말을 걸어서 함
+export const PLAY_CHOICES = ['나도 해볼래!', '다음에 할래'];
+export const HOST_CHOICES = PLAY_CHOICES;
+export const HOST_KEYS = ['yes', 'no'];
+// 회원이면 입구에서도 [🙋 부탁 있어?] (1103): 누르면 걸어 다니는 그 주민 대화창이 열리며 바로 부탁을 묻는다
+//  (입구 캐릭터는 놀이 입장용이라 부탁 단추가 없어서 "레미한테 말 걸었는데 부탁이 안 떠" 가 됐다)
+export const ASK_LABEL = '🙋 부탁 있어?';
+export const MEMBER_HOST_CHOICES = [PLAY_CHOICES[0], ASK_LABEL, PLAY_CHOICES[1]];
+export const MEMBER_HOST_KEYS = ['yes', 'ask', 'no'];
 
 // 대화 상대 정의 (llmNpc.js 의 RANGI · MONGSIL 과 같은 모양): 생김새 · 이름표는 미니 놀이 주인(HOSTS), 문구는 서버 데이터
 export function residentDef(code, host, person = {}) {

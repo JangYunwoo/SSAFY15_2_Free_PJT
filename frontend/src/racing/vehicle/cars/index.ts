@@ -33,7 +33,7 @@ export interface CarDefinition extends CarInfo {
 const boxKart = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).get('kart') === 'box';
 
 function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver = 0, accent = spec.accent, f1?: F1Livery, seated = false): VehicleVisual {
-  // GT4 · GT3 · F1 은 동글스울 그림체 맵에서도 원래 모델 (Sketchfab CC-BY GLB, 출처는 HUD 출처 줄 · public/racing/CREDITS.md)
+  // GT4 · GT3 · F1 은 동글서울 그림체 맵에서도 원래 모델 (Sketchfab CC-BY GLB, 출처는 HUD 출처 줄 · public/racing/CREDITS.md)
   if (spec.body === 'f1' && f1ModelReady()) return new GltfF1Visual(physics, f1 ?? liveryFor(spec.id, color ?? spec.color, accent ?? 0xf2f2f2), driver);
   if (spec.cls === 'formula') {
     const [, width, , wheelbase] = spec.dims;

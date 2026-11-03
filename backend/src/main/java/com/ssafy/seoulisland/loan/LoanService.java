@@ -26,7 +26,7 @@ import com.ssafy.seoulisland.property.PropertyEconomyService;
 import com.ssafy.seoulisland.property.PropertyService;
 
 /**
- * 동글스울 은행 대출. 규칙은 {@link LoanRules}.
+ * 동글서울 은행 대출. 규칙은 {@link LoanRules}.
  *
  * <p>잠금 순서: players 행 → (주택담보) parcel 행 → 새 loan / (현금 대출) 담보 집 → 새 loan / (상환) loans 행.
  * 압류도 같은 방향이다: 후보를 잠금 없이 고른 뒤 players → 담보 집(owned_assets · property_instances)

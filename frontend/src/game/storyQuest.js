@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { npcLook } from './character.js';
 import { Villager } from './npcs.js';
 import { toonMat } from './toon.js';
-import { ui, toast } from './ui.js';
+import { ui, toast, questCompleted } from './ui.js';
 import { sfx } from './sfx.js';
 import { authApi } from '../api/authApi.js';
 import { expireSession } from '../api/v1.js';
@@ -260,14 +260,15 @@ export class StoryQuests {
   claim(run, quest) {
     return this.action(`claim:${run.questRunId}`, (key) => questApi.claim(run.questRunId, key), (r) => {
       this.runs = this.runs.map((x) => (x.questRunId === run.questRunId ? { ...x, status: 'CLAIMED' } : x));
-      this.onCoins?.(r.coinBalance); sfx.gold(); toast(`퀘스트 완료! ${quest.title} +${r.grantedCoins}냥`);
+      this.onCoins?.(r.coinBalance); sfx.gold();
+      questCompleted({ code: quest.code, title: quest.title, coins: r.grantedCoins, icon: '🧭' });
     });
   }
 
   // NPC에게 말 걸었을 때 대화 (engine 의 openDialog 모양)
   talk(it) {
     const base = { name: it.giver, tag: it.tag };
-    if (!this.owner) return { ...base, lines: ['동글스울 이야기 퀘스트는 회원에게 맡기고 있어.', '시작 화면에서 로그인한 뒤 다시 와 줘!'] };
+    if (!this.owner) return { ...base, lines: ['동글서울 이야기 퀘스트는 회원에게 맡기고 있어.', '시작 화면에서 로그인한 뒤 다시 와 줘!'] };
     if (!this.ready) return { ...base, lines: ['미안, 지금은 안내 수첩을 못 찾겠어.\n조금 있다 다시 와 줄래?'] };
     // 받기·보상 요청이 끝나기 전에 다시 말을 걸면 이전 대화를 되풀이하지 않게
     if (this.busy) return { ...base, lines: ['잠깐만, 수첩에 적고 있어!'] };
@@ -288,7 +289,7 @@ export class StoryQuests {
       const who = pre?.npc?.name && pre.npc.code !== it.npcCode ? `${pre.npc.name}의 ` : '';
       return { ...base, lines: [`다음 이야기는 아직 잠겨 있어 🔒`, `먼저 ${who}'${pre?.title || topic.prerequisite}' 퀘스트를 끝내고 와 줘!`] };
     }
-    return { ...base, lines: ['내가 준 부탁은 모두 끝냈구나! 정말 고마워.', '동글스울 구석구석 즐겁게 다녀 줘!'] };
+    return { ...base, lines: ['내가 준 부탁은 모두 끝냈구나! 정말 고마워.', '동글서울 구석구석 즐겁게 다녀 줘!'] };
   }
 
   dispose() {

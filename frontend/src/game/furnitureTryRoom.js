@@ -5,6 +5,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { Interior } from './interior.js';
+import { decorOf } from './homeDecor.js';
 import { ITEMS } from '../data/catalog.js';
 import { clampPlacementCenter, fitShelf } from './propertyDemo.js';
 
@@ -12,12 +13,12 @@ const plain = (items) => items.map(({ itemId, x, z, rot, floor, shelf }) => ({ i
 const _ray = new THREE.Raycaster(), _floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _hit = new THREE.Vector3();
 
 export class FurnitureTryRoom {
-  // home: { spaceId (없으면 예전 내 집), name, layoutVersion, items, allowance, homeLevel, wallpaper, floor, exteriorStyle }
+  // home: { spaceId (없으면 예전 내 집), name, layoutVersion, items, allowance, homeLevel, wallpaper, floor, wallpaperPattern, floorPattern, door, stairs, exteriorStyle }
   constructor(look, home) {
     this.home = { ...home, allowance: { ...(home.allowance || {}) } };
     this.saved = plain(home.items || []); // 서버에 있는 배치 (처음으로 · 바뀌었나)
     this.room = new Interior('home', { look, house: this.saved, propertyId: 'try-room', canEdit: true, homeLevel: home.homeLevel || 1,
-      wallpaper: home.wallpaper || null, floorColor: home.floor || null, exteriorStyle: home.exteriorStyle,
+      wallpaper: home.wallpaper || null, floorColor: home.floor || null, decor: decorOf(home), exteriorStyle: home.exteriorStyle,
       propertyName: `${home.name} · 놓아 보기`, front: null, onLayout: async () => ({ ok: true }) }); // front: null = 입구 벽 없이 (앞 가구가 가리지 않게)
     this.room.setEditMode(true);
     this.room.editAngle = 0.72; // 위에서가 아니라 앞 위에서 비스듬히 (방 미리보기처럼 가구 앞모습이 보이게)

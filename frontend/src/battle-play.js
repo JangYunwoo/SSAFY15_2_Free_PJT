@@ -14,9 +14,9 @@ let game,previous=performance.now();
 function paintRoundStatus(room,me){const el=document.getElementById('round-status'),value=battleRoundStatus(room,me);if(el.textContent!==value)el.textContent=value;}
 function resize(){renderer.setSize(innerWidth,innerHeight);game?.resize(innerWidth/innerHeight);}addEventListener('resize',resize);resize();
 ui.subscribe(()=>{const state=ui.get();document.getElementById('round-countdown').textContent=state.countdown??'';document.getElementById('round-toast').textContent=state.toast?.msg||'';});
-function loginForm(message='동글스울 계정으로 로그인하고 친구들과 멀티플레이를 시작해 보세요.'){
- const panel=document.createElement('form');panel.className='panel battle-login';panel.setAttribute('aria-label','동글스울 로그인');
- panel.innerHTML='<h2>새 경기장에 입장하기</h2><p></p><label>아이디<input name="loginId" autocomplete="username" required maxlength="20"></label><label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label><button class="btn" type="submit">로그인하고 경기 준비</button><small>동글스울 계정과 같은 로그인입니다. 연습 경기는 대전 기록과 보상을 남기지 않습니다.</small>';
+function loginForm(message='동글서울 계정으로 로그인하고 친구들과 멀티플레이를 시작해 보세요.'){
+ const panel=document.createElement('form');panel.className='panel battle-login';panel.setAttribute('aria-label','동글서울 로그인');
+ panel.innerHTML='<h2>새 경기장에 입장하기</h2><p></p><label>아이디<input name="loginId" autocomplete="username" required maxlength="20"></label><label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label><button class="btn" type="submit">로그인하고 경기 준비</button><small>동글서울 계정과 같은 로그인입니다. 연습 경기는 대전 기록과 보상을 남기지 않습니다.</small>';
  panel.querySelector('p').textContent=message;
  panel.onsubmit=async event=>{event.preventDefault();const button=panel.querySelector('button');button.disabled=true;try{await call('POST','/auth/login',{loginId:panel.elements.loginId.value,password:panel.elements.password.value});await boot();}catch(e){panel.querySelector('p').textContent=e.message;button.disabled=false;}};
  host.replaceChildren(panel);document.getElementById('round-status').textContent='로그인 필요';

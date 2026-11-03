@@ -4,7 +4,7 @@
     {"text": "순서 지켜라, 천천히 해라, 잔소리 대장이야. 그래도 섬에서 제일 믿어.", "emotion": "neutral"}
   ]},
   {"id": "kart.about_fish.1", "reveals": ["kart.with.fish"], "kind": "reply", "topic": "about_fish", "polish": "allow", "replies": [
-    {"text": "첨벙 아저씨는 내가 가면 오두막으로 쏙 들어가. 왜 그러지멍?", "emotion": "surprised"},
+    {"text": "노량진 도윤 형은 내가 가면 오두막으로 쏙 들어가. 왜 그러지멍?", "emotion": "surprised"},
     {"text": "인사하려고 뛰어가면 물고기 도망간대. 나 그렇게 시끄러워?", "emotion": "sad"}
   ]},
   {"id": "kart.about_stairs.1", "reveals": ["kart.with.stairs"], "kind": "reply", "topic": "about_stairs", "polish": "allow", "replies": [
@@ -35,7 +35,7 @@
   ]},
   {"id": "kart.bell.1", "topic": "bell", "replies": [
     {"text": "레이싱 센터 안내하고 코스 관리해서 벌어. 번개 수리비로 다 나가지만멍.", "emotion": "neutral"},
-    {"text": "일해서 벌지! 큰돈 얘기는 관리소에 물어봐.", "emotion": "neutral"}
+    {"text": "일해서 벌지! 큰돈 얘기는 시청에 물어봐.", "emotion": "neutral"}
   ]},
   {"id": "kart.lights.1", "topic": "lights", "replies": [
     {"text": "밤 코스 불빛 봤어? 달리면 줄처럼 길게 늘어나 보여!", "emotion": "happy"},

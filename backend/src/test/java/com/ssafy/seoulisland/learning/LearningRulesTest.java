@@ -23,7 +23,10 @@ class LearningRulesTest {
         assertThat(LearningRules.title(200)).isEqualTo("프로젝트 입문자");
         assertThat(LearningRules.title(500)).isEqualTo("주니어 개발자");
         assertThat(LearningRules.title(1000)).isEqualTo("시니어 개발자");
-        assertThat(LearningRules.title(2000)).isEqualTo("동글스울 테크 리더");
+        assertThat(LearningRules.title(2000)).isEqualTo("동글서울 테크 리더");
+        assertThat(LearningRules.nextTitle(499)).containsEntry("title", "주니어 개발자")
+                .containsEntry("requiredXp", 500).containsEntry("remainingXp", 1);
+        assertThat(LearningRules.nextTitle(2000)).isEmpty();
     }
 
     @Test void daily_period_resets_at_five_in_korea() {

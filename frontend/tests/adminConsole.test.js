@@ -68,7 +68,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   await api.drawnVehicles({ playerId: 'p1', q: '', hidden: 'true' });
   await api.activateSeason('s1', '시즌 시작');
   await api.dashboard();
-  await api.setPlayerTitle('p1', { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
+  await api.setPlayerTitle('p1', { title: '동글서울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
   await api.removePlayerTitle('p1', '기간 종료');
   await api.renamePlayer('p1', { nickname: '한주민', reason: 'CS 요청', message: null });
   await api.restartMainStory('p1', 3, '3차 자동차 QA', 'dialog-key-1');
@@ -109,7 +109,7 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
   assert.deepEqual(calls[5].body, { reason: '부적절한 그림', message: null });
   assert.deepEqual(calls[7].body, { status: 'SUSPENDED', reason: '신고 확인', reportId: 'r1' });
   assert.equal(calls[7].key, 'key-1', '디자인 심사는 Idempotency-Key 필수');
-  assert.deepEqual(calls.at(-10).body, { title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
+  assert.deepEqual(calls.at(-10).body, { title: '동글서울 개척자', color: '#8B5CF6', colorTarget: 'NAME', reason: '우승' });
   assert.deepEqual(calls.at(-9).body, { reason: '기간 종료' });
   assert.deepEqual(calls.at(-8).body, { nickname: '한주민', reason: 'CS 요청', message: null });
   assert.deepEqual(calls.at(-7).body, { chapter: 3, reason: '3차 자동차 QA' });
@@ -117,15 +117,15 @@ test('버튼 → API: 캠페인 · DB 조회 · SQL 창 · 그린 차 숨기기 
 });
 
 test('유저 상세 메인 미션 관리 UI는 상태 · 미션 켜기 끄기 · 아무 차수나 켜기를 제공한다', () => {
-  const source = readFileSync(new URL('../admin/AdminApp.jsx', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../admin/Players.jsx', import.meta.url), 'utf8');
   assert.match(source, /메인 미션 진척도 관리/);
   assert.match(source, /현재 차수/);
-  assert.match(source, /현재 단계 코드/);
+  assert.match(source, /현재 단계<\/dt>/);
   assert.match(source, /role="switch"/);
   assert.match(source, /ON · 깸/);
   assert.doesNotMatch(source, /chapter > story\.maxReachedChapter/);
   assert.match(source, /메인 미션 끄기/);
-  assert.match(source, /window\.confirm/);
+  assert.match(source, /await askConfirm\(/);
   assert.match(source, /작업 사유 \(감사 로그 기록 필수\)/);
   assert.match(source, /<MainStoryManagement key=\{p\.id\}/, '플레이어 변경 시 입력·결과 상태를 초기화한다');
   assert.match(source, /return onDone\?\.\(\)/, '상세 새로고침이 끝날 때까지 재실행을 막는다');
@@ -226,9 +226,10 @@ test('사유를 받게 바뀐 버튼: 시즌 켜기 · 끝내기 · 공지 내�
 });
 
 test('사유 입력칸 · 감사 탭 요청 ID 열이 화면에 있다', () => {
-  const app = readFileSync(new URL('../admin/AdminApp.jsx', import.meta.url), 'utf8');
-  assert.match(app, /<th>요청 ID<\/th>/);
-  assert.match(app, /r\.requestId/);
+  const audit = readFileSync(new URL('../admin/Audit.jsx', import.meta.url), 'utf8');
+  assert.match(audit, /<th>요청 ID<\/th>/);
+  assert.match(audit, /r\.requestId/);
+  const app = readFileSync(new URL('../admin/Notices.jsx', import.meta.url), 'utf8');
   assert.match(app, /announcements\/\$\{a\.id\}\/cancel`, \{ reason \}/);
   assert.match(app, /maintenance\/\$\{open\.id\}\/end`, \{ reason \}/);
   const seasons = readFileSync(new URL('../admin/Seasons.jsx', import.meta.url), 'utf8');

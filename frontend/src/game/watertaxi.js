@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { basic, rbox, toonMat } from './toon.js';
 import { box } from './world.js';
-import { geo, T, WK, ZN, NX, NZ, HX, HZ, GU, W as wide, WORLD_SCALE, GANGDONG_PIER_TARGET, GANGWON_ISLAND, NODEUL_PIER } from './seoulMap.js';
+import { geo, T, WK, ZN, NX, NZ, HX, HZ, GU, W as wide, WORLD_SCALE, GANGDONG_PIER_TARGET, GANGWON_PIER, NODEUL_PIER } from './seoulMap.js';
 import { plankTexture, signTexture } from './textures.js';
 import { sfx } from './sfx.js';
 import { isNortheastSeaTile, boatWater } from './gangwonNav.js';
 import { FARM_PIER, isFarmSeaTile } from './farmIsland.js';
 import { islandPierLayout } from './islandPier.js';
 import { sailStep } from './boatSail.js';
+import { buildDeckRails } from './hanParkScene.js';
 
 // ============================================================
 //  수상택시: 선착장에서 타고 → WASD로 지도 안 한강·바다 어디든 직접 운전 → 다른 선착장에서 E로 내리기
@@ -17,6 +18,9 @@ export const PIERS = [
   { id: 'ichon', name: '이촌', gu: '용산구', lon: 126.973, lat: 37.518 },
   { id: 'ttukseom', name: '뚝섬', gu: '광진구', lon: 127.067, lat: 37.529 },
   { id: 'gangdong', name: '강동', gu: '강동구', target: GANGDONG_PIER_TARGET },
+  { id: 'yeouido', name: '여의도', gu: '영등포구', target: [-38.5, 61.2], bridgeGap: 1 }, // 여의도한강공원 나무 데크 광장 앞 (마포대교 남단 동쪽 · 다리와 2칸 띄우면 공원 앞에 자리가 없어 1칸)
+  { id: 'jamwon', name: '잠원', gu: '서초구', target: [33, 77] },            // 반포대교 동쪽 잠원 강가 (논현 가구점 북서쪽)
+  { id: 'jamsil', name: '잠실', gu: '송파구', target: [118, 68.5] },         // 롯데월드 뒤(북쪽) 강가 · 잠실대교 남단 동쪽
 ];
 const DOCK_LEN = 3;          // 선착장이 물 쪽으로 나간 길이 (칸)
 const BAND = Math.round(wide(9));              // 서울 밖 물(강서 앞 한강 하류)은 강서구 물가에서 이만큼까지만 다닐 수 있음
@@ -86,11 +90,12 @@ export function buildPiers(world) {
       if (!world.canWalk(x, z, 0.4)) continue;
       for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
         let ok = true;
-        // 데크·배 자리(앞으로 DOCK_LEN+2칸, 양옆 1칸)는 진짜 물이어야 하고, 다리에서 2칸 이상 떨어져야 함
+        // 데크·배 자리(앞으로 DOCK_LEN+2칸, 양옆 1칸)는 진짜 물이어야 하고, 다리에서 2칸(bridgeGap) 이상 떨어져야 함
         for (let i = 1; i <= DOCK_LEN + 2 && ok; i++) for (const side of [-1, 0, 1]) {
           const ax = tx + dx * i + (dz ? side : 0), az = tz + dz * i + (dx ? side : 0);
           if (!m.inb(ax, az) || !routeK(m.i(ax, az)) || m.tile[m.i(ax, az)] !== T.WATER) { ok = false; break; }
-          for (let bz = -2; bz <= 2 && ok; bz++) for (let bx = -2; bx <= 2; bx++) if (m.inb(ax + bx, az + bz) && m.tile[m.i(ax + bx, az + bz)] === T.BRIDGE) { ok = false; break; }
+          const gap = P.bridgeGap ?? 2;
+          for (let bz = -gap; bz <= gap && ok; bz++) for (let bx = -gap; bx <= gap; bx++) if (m.inb(ax + bx, az + bz) && m.tile[m.i(ax + bx, az + bz)] === T.BRIDGE) { ok = false; break; }
         }
         if (ok) { best = { d, x, z, dx, dz }; break; }
       }
@@ -128,10 +133,10 @@ export function buildPiers(world) {
     world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, label: `수상택시 타기 (${P.name} 선착장)`, kind: 'watertaxi', pier: P.id });
   }
   // 새 섬은 어느 서울 구에도 속하지 않아 좌표를 명시한다.
-  const { x, z, rz } = GANGWON_ISLAND;
-  buildIslandPier(world, plank, { id: 'gangwon', name: '강원 아일랜드', x, shore: z + rz - 2.5, dir: 1 });
+  buildIslandPier(world, plank, GANGWON_PIER);
   buildIslandPier(world, plank, FARM_PIER);
   buildIslandPier(world, plank, NODEUL_PIER);
+  buildDeckRails(world); // 여의도한강공원 나무 데크 물가 난간 (선착장이 붙는 자리는 비움)
 }
 
 function buildIslandPier(world, plank, P) {
@@ -140,7 +145,8 @@ function buildIslandPier(world, plank, P) {
   box(1.7, 0.14, 3.7, plank, x, -0.02, (shore + deckEnd) / 2, s);
   for (const px of [x - 0.7, x + 0.7]) for (const pz of [shore, deckEnd]) box(0.15, 0.9, 0.15, '#6b3b1c', px, -0.3, pz, s);
   const moored = makeTaxiBoat();
-  moored.position.set(x + 1.35, -0.12, deckEnd + 0.4 * dir);
+  const [mooredX, mooredZ] = P.mooredAt ?? [x + 1.35, deckEnd + 0.4 * dir];
+  moored.position.set(mooredX, -0.12, mooredZ);
   moored.rotation.y = Math.atan2(0, dir);
   s.add(moored);
   world.walkRects.push(rect);
@@ -168,11 +174,11 @@ export class WaterTaxi {
     this.heading = Math.atan2(pier.dir[0], pier.dir[1]);
     this.v = 0; this.riding = true; this.boat.visible = true; this.from = pier; this.goal = null;
     pier.moored.visible = false;
-    this.update(0, 0, new Set(), 0);
+    this.update(0, 0, new Set());
   }
-  // 가까운 선착장 (내릴 수 있는 곳)
+  // 가까운 선착장: 뱃머리를 접안점에 정밀하게 맞추지 않아도 내릴 수 있게 한다.
   nearPier() {
-    let best = null, bd = 3.2;
+    let best = null, bd = 4.5;
     for (const p of this.world.piers) {
       const d = Math.hypot(p.boatAt[0] - this.pos.x, p.boatAt[1] - this.pos.z);
       if (d < bd) { bd = d; best = p; }
@@ -192,43 +198,46 @@ export class WaterTaxi {
   }
   // 모바일: 물 위를 탭한 곳으로 알아서 감 (키·조이스틱을 쓰면 그만둠)
   sailTo(x, z) { this.goal = { x, z }; }
-  // 카메라 기준 WASD (모바일은 조이스틱 stick {x 오른쪽, y 앞, 0~1} 또는 탭한 목적지): 가고 싶은 방향으로 뱃머리를 돌리며 나아감
-  update(dt, t, keys, camYaw, stick = null) {
-    let f = 0, r = 0;
-    if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
-    if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
-    if (keys.has('KeyA') || keys.has('ArrowLeft')) r -= 1;
-    if (keys.has('KeyD') || keys.has('ArrowRight')) r += 1;
-    if (!f && !r && stick) { f = stick.y; r = stick.x; }
+  update(dt, t, keys) {
+    const forward = keys.has('KeyW') || keys.has('ArrowUp');
+    const back = keys.has('KeyS') || keys.has('ArrowDown');
+    const left = keys.has('KeyA') || keys.has('ArrowLeft');
+    const right = keys.has('KeyD') || keys.has('ArrowRight');
+    const thr = Number(forward) - Number(back), r = Number(right) - Number(left);
     const boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    const sy = Math.sin(camYaw), cy = Math.cos(camYaw);
-    let wx = -sy * f + cy * r, wz = -cy * f - sy * r, power = Math.min(1, Math.hypot(f, r));
-    if (power > 0) this.goal = null;
-    else if (this.goal) {
-      wx = this.goal.x - this.pos.x; wz = this.goal.z - this.pos.z;
+    if (forward || back || left || right) this.goal = null;
+    let want = false;
+    if (this.goal) {
+      const wx = this.goal.x - this.pos.x, wz = this.goal.z - this.pos.z;
       const d = Math.hypot(wx, wz);
-      if (d < 1.2) { this.goal = null; wx = wz = 0; } else power = Math.min(1, d / 6); // 다 와 가면 천천히
+      if (d < 1.2) this.goal = null;
+      else {
+        want = true;
+        const target = Math.atan2(wx, wz);
+        let angle = target - this.heading; angle = Math.atan2(Math.sin(angle), Math.cos(angle));
+        this.heading += Math.sign(angle) * Math.min(Math.abs(angle), dt * (2.6 - Math.min(1.2, Math.max(0, this.v) * 0.08)));
+        const align = Math.max(0, Math.cos(angle));
+        this.v += ((boost ? BOOST_V : MAX_V) * align * Math.min(1, d / 6) - this.v) * Math.min(1, dt * 1.3);
+      }
     }
-    const want = power > 0;
-    if (want) {
-      const target = Math.atan2(wx, wz);
-      let d = target - this.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.heading += Math.sign(d) * Math.min(Math.abs(d), dt * (2.6 - Math.min(1.2, this.v * 0.08)));
-      // 뱃머리가 원하는 방향을 어느 정도 보고 있을 때만 힘을 줌
-      const align = Math.max(0, Math.cos(d));
-      this.v += ((boost ? BOOST_V : MAX_V) * align * power - this.v) * Math.min(1, dt * 1.3);
-    } else this.v *= Math.exp(-dt * 0.9);
+    if (!want) {
+      if (thr > 0) this.v += ((boost ? BOOST_V : MAX_V) - this.v) * Math.min(1, dt * 1.3);
+      else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * 20) : Math.max(-4 * WORLD_SCALE, this.v - dt * 6 * WORLD_SCALE);
+      else this.v *= Math.exp(-dt * 0.9);
+      const grip = Math.min(1, Math.abs(this.v) / 3) * Math.sign(this.v || 1);
+      this.heading -= r * dt * 1.9 * grip;
+    }
     const hx = Math.sin(this.heading), hz = Math.cos(this.heading);
     const st = { x: this.pos.x, z: this.pos.z, heading: this.heading, v: this.v }, prev = this.v;
     const { bump } = sailStep(this.world.boatNav, this.world.bridgePiers, st, dt);
     this.pos.x = st.x; this.pos.z = st.z; this.v = st.v;
-    if (st.v < 0 && prev >= 0) { if (bump) sfx.hurt(); this.goal = null; } // 막히면 탭 목적지도 그만둠
+    if (st.v * prev < 0) { if (bump) sfx.hurt(); this.goal = null; }
     // 작은 다리 밑을 지날 때는 살짝 잠기듯 낮춰서 아래로 지나가는 것처럼 보이게
     const under = this.underLow(this.pos.x, this.pos.z) || this.underLow(this.pos.x + hx * 0.8, this.pos.z + hz * 0.8);
     this.sink += ((under ? 1 : 0) - this.sink) * Math.min(1, dt * 8);
     const bob = Math.sin(t * 3) * 0.04;
     this.boat.position.set(this.pos.x, -0.12 + bob - this.sink * 1.3, this.pos.z);
-    this.boat.rotation.set(Math.min(0.12, this.v * 0.012) * -1, this.heading, Math.sin(t * 2.2) * 0.03 + (want ? r * 0.04 : 0));
+    this.boat.rotation.set(Math.max(-0.12, Math.min(0.12, this.v * 0.012)) * -1, this.heading, Math.sin(t * 2.2) * 0.03 + r * 0.04 * Math.min(1, Math.abs(this.v) / 3));
     // 물보라
     this.wakeT -= dt;
     if (this.v > 2 && this.wakeT <= 0 && this.sink < 0.5) {
@@ -238,6 +247,6 @@ export class WaterTaxi {
       w.m.position.set(this.pos.x - hx * 1.3 + (Math.random() - 0.5) * 0.6, -0.17, this.pos.z - hz * 1.3 + (Math.random() - 0.5) * 0.6);
     }
     for (const w of this.wake) if (w.t > 0) { w.t -= dt; const k = Math.max(0, w.t / 0.9); w.m.scale.setScalar(1 + (1 - k) * 2.5); w.m.material.opacity = 0.8 * k; if (w.t <= 0) w.m.visible = false; }
-    return { x: this.pos.x, z: this.pos.z, y: this.boat.position.y - 0.3, heading: this.heading, sink: this.sink }; // 캐릭터는 배 안에 앉은 높이
+    return { x: this.pos.x, z: this.pos.z, y: this.boat.position.y - 0.3, heading: this.heading, speed: this.v, sink: this.sink }; // 캐릭터는 배 안에 앉은 높이
   }
 }

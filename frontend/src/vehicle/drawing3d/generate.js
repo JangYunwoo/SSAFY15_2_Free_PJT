@@ -24,7 +24,7 @@ export const STEPS = [
   { id: 'background', label: '배경 지우기' },
   { id: 'silhouette', label: '실루엣 찾기' },
   { id: 'mesh', label: '3D 몸통 만들기' },
-  { id: 'style', label: '동글스울 스타일 입히기' },
+  { id: 'style', label: '동글서울 스타일 입히기' },
 ];
 export const FALLBACK_TEXT = {
   empty: '그림에서 모양을 찾지 못해서 기본 3D 실루엣으로 만들었어요.',
@@ -65,8 +65,8 @@ function fallbackPaint(color) {
 /** model 조립 (메시 + 텍스처). 겉모습은 look(꾸미기 문서) 하나로: 꾸미기는 applyLook 으로 텍스처·재질만 바꾼다
  *  kind 'inflate' = 부풀린 몸 (2판 · 앞모습은 받침 위), 'extrude' = 1판 압출 (저장된 v1 · 기본 3D 실루엣 폴백)
  *  부풀린 몸만: thickness = 두께 배율 (thickness.js) · wheels = 앞모습 · 앞+옆 몸 아래 바퀴 보이기 (없으면 숨김) */
-export function assemble({ parts, aspect, paint, source, reason = null, kind = 'extrude', view = 'side', puff = 'normal', chassisClass = 'OPEN', side = null, thickness = 1, wheels = false }) {
-  const shape = { thickness: thicknessOf(thickness), wheels: wheels === true };
+export function assemble({ parts, aspect, paint, source, reason = null, kind = 'extrude', view = 'side', puff = 'normal', chassisClass = 'OPEN', side = null, thickness = 1, wheels = false, noWheels = false }) {
+  const shape = { thickness: thicknessOf(thickness), wheels: wheels === true, noWheels: noWheels === true };
   if (kind === 'inflate' && view === 'both' && side) return assembleTwoView({ parts, aspect, paint, source, reason, puff, side, ...shape });
   if (kind === 'chassis') return assembleCar({ parts, aspect, paint, source, reason, view: view === 'front' ? 'front' : 'side', chassisClass });
   if (kind === 'inflate') return assembleInflate({ parts, aspect, paint, source, reason, view: view === 'front' ? 'front' : 'side', puff, ...shape });
@@ -83,7 +83,7 @@ export function assemble({ parts, aspect, paint, source, reason = null, kind = '
   return model;
 }
 
-function assembleInflate({ parts, aspect, paint, source, reason, view, puff, thickness, wheels }) {
+function assembleInflate({ parts, aspect, paint, source, reason, view, puff, thickness, wheels, noWheels }) {
   const look = defaultLook(paint);
   const texture = makeTexture(composeLook(paint, look), paint.width, paint.height);
   let body;
@@ -95,7 +95,7 @@ function assembleInflate({ parts, aspect, paint, source, reason, view, puff, thi
     throw new Error('mesh-invalid');
   }
   const model = {
-    version: INFLATE_VERSION, kind: 'inflate', view, puff, thickness, wheels, source, reason, fallback: false, parts, aspect, paint, back,
+    version: INFLATE_VERSION, kind: 'inflate', view, puff, thickness, wheels, noWheels: view === 'side' && noWheels, source, reason, fallback: false, parts, aspect, paint, back,
     look, initialLook: look, texture, backTexture, mesh, size,
   };
   applyLook(model, look);

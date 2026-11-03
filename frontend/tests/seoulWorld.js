@@ -1,4 +1,4 @@
-// 실제 동글스울 지도 + 가짜 world (지도 땅 판정 surfacePassable + 선로 기둥 충돌) — 실제 Car.update 로 달려 보는 테스트가 씀
+// 실제 동글서울 지도 + 가짜 world (지도 땅 판정 surfacePassable + 선로 기둥 충돌) — 실제 Car.update 로 달려 보는 테스트가 씀
 import { SeoulMap } from '../src/game/seoulMap.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
 import { railSupports } from '../src/game/railPlan.js';

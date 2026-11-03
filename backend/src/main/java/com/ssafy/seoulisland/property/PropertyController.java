@@ -33,10 +33,12 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * POST /api/v1/spaces/{spaceId}/exit               → { returnPosition }
  * GET  /api/v1/spaces/{spaceId}/placements
  * PUT  /api/v1/spaces/{spaceId}/placements         { layoutVersion, items: [{itemId,x,z,rot}] }
- * PUT  /api/v1/me/spaces/{spaceId}/wallpaper       Idempotency-Key, { color: '#rrggbb' | null } → 200 { spaceId, wallpaper, price, coinBalance }
- * PUT  /api/v1/me/spaces/{spaceId}/floor           Idempotency-Key, { color: '#rrggbb' | null } → 200 { spaceId, floor, price, coinBalance }
- *                                                  논현 홈데코 벽지 · 바닥 (shared/home-decor.json price) · 같은 색 · null(기본) 은 무료
- *                                                  400 INVALID_WALLPAPER | INVALID_FLOOR · 404 SPACE_NOT_FOUND · 422 INSUFFICIENT_COIN
+ * PUT  /api/v1/me/spaces/{spaceId}/wallpaper       Idempotency-Key, { color: '#rrggbb' | null, pattern?: id } → 200 { spaceId, wallpaper, wallpaperPattern, price, coinBalance }
+ * PUT  /api/v1/me/spaces/{spaceId}/floor           Idempotency-Key, { color: '#rrggbb' | null, pattern?: id } → 200 { spaceId, floor, floorPattern, price, coinBalance }
+ * PUT  /api/v1/me/spaces/{spaceId}/door            Idempotency-Key, { pattern: id | null } → 200 { spaceId, door, price, coinBalance }
+ * PUT  /api/v1/me/spaces/{spaceId}/stairs          Idempotency-Key, { pattern: id | null } → 200 { spaceId, stairs, price, coinBalance } (2층집부터 · 409 NO_STAIRS)
+ *                                                  논현 홈데코 벽지 · 바닥 · 문 · 계단 (shared/home-decor.json price · patterns) · 지금과 같거나 둘 다 null(기본) 이면 무료
+ *                                                  400 INVALID_WALLPAPER | INVALID_FLOOR | INVALID_DOOR | INVALID_STAIRS · 404 SPACE_NOT_FOUND · 422 INSUFFICIENT_COIN
  * </pre>
  *
  * 구매 요청은 가격·소유자를 받지 않는다. 본문이 오면 400 이다.
@@ -73,8 +75,8 @@ public class PropertyController {
     record Visit(@NotNull @Size(max=32) String code) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key,Object value) { throw new IllegalArgumentException("알 수 없는 필드: "+key); }
     }
-    /** color: '#rrggbb' (소문자) · null 이면 기본으로 */
-    record Paint(@Size(max = 7) String color) {
+    /** color: '#rrggbb' (소문자) · pattern: home-decor.json 무늬 id · 둘 다 null 이면 기본으로 */
+    record Paint(@Size(max = 7) String color, @Size(max = 40) String pattern) {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
     @GetMapping("/property-building-templates") Object templates() { return Map.of("items",development.templates()); }
@@ -162,13 +164,26 @@ public class PropertyController {
 
     @PutMapping("/me/spaces/{spaceId}/wallpaper")
     ResponseEntity<?> wallpaper(Authentication auth, @PathVariable UUID spaceId, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Paint body) {
-        var r = decor.paint(account(auth), spaceId, HomeDecorService.Part.WALLPAPER, body.color(), key);
-        return ResponseEntity.status(r.status()).body(r.body());
+        return paint(auth, spaceId, HomeDecorService.Part.WALLPAPER, body, key);
     }
 
     @PutMapping("/me/spaces/{spaceId}/floor")
     ResponseEntity<?> floor(Authentication auth, @PathVariable UUID spaceId, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Paint body) {
-        var r = decor.paint(account(auth), spaceId, HomeDecorService.Part.FLOOR, body.color(), key);
+        return paint(auth, spaceId, HomeDecorService.Part.FLOOR, body, key);
+    }
+
+    @PutMapping("/me/spaces/{spaceId}/door")
+    ResponseEntity<?> door(Authentication auth, @PathVariable UUID spaceId, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Paint body) {
+        return paint(auth, spaceId, HomeDecorService.Part.DOOR, body, key);
+    }
+
+    @PutMapping("/me/spaces/{spaceId}/stairs")
+    ResponseEntity<?> stairs(Authentication auth, @PathVariable UUID spaceId, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Paint body) {
+        return paint(auth, spaceId, HomeDecorService.Part.STAIRS, body, key);
+    }
+
+    private ResponseEntity<?> paint(Authentication auth, UUID spaceId, HomeDecorService.Part part, Paint body, String key) {
+        var r = decor.paint(account(auth), spaceId, part, body.color(), body.pattern(), key);
         return ResponseEntity.status(r.status()).body(r.body());
     }
 }

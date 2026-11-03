@@ -59,7 +59,7 @@ import type { NetRace } from '../net/NetRace';
 import { playerLabel } from './playerName';
 
 /**
- * 레이싱 리그 화면 한 판: F1 레포 `core/Game.ts` 를 동글스울용으로 줄인 것.
+ * 레이싱 리그 화면 한 판: F1 레포 `core/Game.ts` 를 동글서울용으로 줄인 것.
  *
  * - 렌더러 · 캔버스 · HUD · 입력 · 소리를 스스로 만들고 `dispose()` 에서 전부 정리한다
  *   (전역 키 리스너는 세션이 살아 있을 때만, `location.href` 이동 없음 — 나가기는 `onExit`).
@@ -90,11 +90,11 @@ export interface RacingSessionOptions {
   drawnBody?: (() => THREE.Object3D) | null;
   /** AI 상대 수 (0 = 혼자 연습). */
   ai?: number;
-  /** AI 선수 = 동글스울 주민 (racing/center/islandNpcs): 이름 · 레이싱 차림 외형. 카트는 그 주민이 자리에 앉는다. */
+  /** AI 선수 = 동글서울 주민 (racing/center/islandNpcs): 이름 · 레이싱 차림 외형. 카트는 그 주민이 자리에 앉는다. */
   aiDrivers?: { name: string; look?: unknown }[];
   /** create() 가 aiDrivers 로 만든 앉은 주민 (밖에서 넘기지 않음). */
   aiAvatars?: (THREE.Object3D | null)[];
-  /** 관중 = 동글스울 주민 외형 몇 가지. */
+  /** 관중 = 동글서울 주민 외형 몇 가지. */
   crowdLooks?: NpcLookLite[];
   laps?: number;
   /** 그래픽 수준 (없으면 `?quality=` · 저장한 값). */
@@ -138,6 +138,8 @@ export interface RaceResult {
   finished: boolean;
   finishTime: number | null;
   sectorTimes: number[];
+  /** 바로 앞 (1등이면 바로 뒤) 차와의 시간 차(s): 둘 다 완주면 기록 차, 아니면 마지막 계측 지점 차. 모르면 null (같이 달린 주민 소감용). */
+  gapSec?: number | null;
 }
 
 /** Input used while cars wait on the grid. */
@@ -174,7 +176,7 @@ export class RacingSession {
   readonly input = new InputManager();
   readonly followCamera: FollowCamera;
   readonly environment: Environment;
-  /** 맵 재질을 동글스울 툰 재질로 바꾼 것 (world/islandStyle) — 세션을 닫을 때 정리 */
+  /** 맵 재질을 동글서울 툰 재질로 바꾼 것 (world/islandStyle) — 세션을 닫을 때 정리 */
   private readonly islandStyle: { dispose(): void };
   readonly player: Vehicle;
   readonly vehicles: Vehicle[] = [];
@@ -268,7 +270,7 @@ export class RacingSession {
     // --- world --------------------------------------------------------
     this.environment = new Environment(this.scene, { shadows: gfx.shadows, shadowMapSize: gfx.shadowMapSize, theme });
     this.scene.add(this.track.root);
-    this.islandStyle = applyIslandStyle(this.track.root); // 서킷 · 주변을 동글스울 그림체로 (차는 그대로)
+    this.islandStyle = applyIslandStyle(this.track.root); // 서킷 · 주변을 동글서울 그림체로 (차는 그대로)
     const linePath = layout.minTimeLine ?? racingLineFor(track);
     this.racingLine = this.lineFor(car, linePath);
     this.racingLine.mesh.visible = false;
@@ -438,8 +440,8 @@ export class RacingSession {
   static async create(container: HTMLElement, opts: RacingSessionOptions): Promise<RacingSession> {
     const entry = findTrack(opts.trackId);
     const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery, opts.drawnBody);
-    islandLook.on = islandLookFor(car.spec.body); // 동글스울 그림체 레이스인지 = Z 카트 (서킷 조각 · HUD 가 읽음 · dispose 에서 끔)
-    islandLook.theme = islandThemeFor(entry.id); // 맵마다 동글스울 장소 테마 (거리 · 벚꽃길 · 한강공원 · 서울숲 · 농장섬 · 남산 단풍길)
+    islandLook.on = islandLookFor(car.spec.body); // 동글서울 그림체 레이스인지 = Z 카트 (서킷 조각 · HUD 가 읽음 · dispose 에서 끔)
+    islandLook.theme = islandThemeFor(entry.id); // 맵마다 동글서울 장소 테마 (거리 · 벚꽃길 · 한강공원 · 서울숲 · 농장섬 · 남산 단풍길)
     const openSeat = car.spec.body === 'kart';
     const seatH = 1.15;
     // 내 캐릭터는 자리가 있는 차(카트 · 그린 차)에만: 닫힌 차체(GT4 · GT3) · F1 조종석은 원래 운전자
@@ -578,6 +580,7 @@ export class RacingSession {
       finished: me.finished,
       finishTime: me.finished ? me.finishTime : null,
       sectorTimes: [...(me.sectorTimes ?? [])],
+      gapSec: rivalGap(race, standings, me),
     };
   }
 
@@ -903,6 +906,15 @@ export class RacingSession {
     this.postFx?.setSize(w, h);
     this.followCamera.setAspect(w / h);
   };
+}
+
+/** 나와 바로 붙은 차(내가 1등이면 2등, 아니면 바로 앞 차)와의 시간 차(s). 모르면 null. */
+function rivalGap(race: RaceManager, standings: Racer[], me: Racer): number | null {
+  const i = standings.indexOf(me);
+  const rival = standings[i === 0 ? 1 : i - 1];
+  if (!rival) return null;
+  if (race.isDone(me) && race.isDone(rival)) return Math.abs(race.resultTime(me) - race.resultTime(rival));
+  return i === 0 ? race.gap(me, rival) : race.gap(rival, me);
 }
 
 function racer(name: string, vehicle: Vehicle, ai: AIDriver | null, isPlayer: boolean, color: number): Racer {

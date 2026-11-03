@@ -18,7 +18,7 @@
     {"text": "광화문 복덕방 사장님은 이름만 압니다. 별이가 보증금 상담을 받는다고 들었습니다.", "emotion": "neutral"}
   ]},
   {"id": "flight.about_claw.1", "kind": "reply", "topic": "about_claw", "polish": "allow", "replies": [
-    {"text": "홍대 탕탕 말입니까. 별이를 계획 없이 데리고 다니는 친구라 조금 신경이 쓰입니다.", "emotion": "neutral"}
+    {"text": "홍대 인형뽑기 가게 도태훈 씨 말입니까. 별이랑 가끔 걷는다는데, 계획을 세우는 분이라 안심입니다.", "emotion": "neutral"}
   ]},
   {"id": "flight.famous.1", "topic": "famous", "replies": [
     {"text": "남산서울타워입니다. 전망대에 오르면 섬이 지도처럼 보입니다.", "emotion": "neutral"},
@@ -38,7 +38,7 @@
   ], "polish": "allow"},
   {"id": "flight.bell.1", "topic": "bell", "replies": [
     {"text": "비행 일로 법니다. 쓰는 곳은 정해 두고, 남는 건 모읍니다.", "emotion": "neutral"},
-    {"text": "냥은 계획적으로 쓰면 모입니다. 큰돈 일은 섬 관리소에 물어보십시오.", "emotion": "neutral"}
+    {"text": "냥은 계획적으로 쓰면 모입니다. 큰돈 일은 시청에 물어보십시오.", "emotion": "neutral"}
   ]},
   {"id": "flight.lights.1", "topic": "lights", "replies": [
     {"text": "위에서 보는 섬 밤 불빛은 길을 그린 지도 같습니다.", "emotion": "happy"},

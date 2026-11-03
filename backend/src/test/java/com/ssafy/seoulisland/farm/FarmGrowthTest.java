@@ -51,52 +51,52 @@ class FarmGrowthTest {
         assertThat(v.empty()).isFalse();
     }
 
-    @Test void watering_runs_one_stage_timer_and_flips_exactly_at_ready_time() {
+    @Test void one_watering_grows_every_stage_and_flips_exactly_at_each_boundary() {
         var p = FarmGrowth.water(FarmGrowth.plant(Plot.EMPTY, "LETTUCE"), LETTUCE, 1, T0);
-        assertThat(p.stageReadyAt()).isEqualTo(T0.plusSeconds(120));
+        assertThat(p.stageReadyAt()).as("다 자라는 시각 = 단계 시간의 합").isEqualTo(T0.plusSeconds(540));
 
         var before = FarmGrowth.view(p, LETTUCE, T0.plusSeconds(119));
         assertThat(before.stage()).isZero();
         assertThat(before.needsWater()).isFalse();
-        assertThat(before.readyAt()).isEqualTo(T0.plusSeconds(120));
+        assertThat(before.readyAt()).as("다음 단계").isEqualTo(T0.plusSeconds(120));
+        assertThat(before.harvestAt()).isEqualTo(T0.plusSeconds(540));
         assertProblem(() -> FarmGrowth.water(p, LETTUCE, 1, T0.plusSeconds(119)), "FARM_WATER_NOT_NEEDED");
 
-        var at = FarmGrowth.view(p, LETTUCE, T0.plusSeconds(120));
-        assertThat(at.stage()).as("now == readyAt 이면 다음 단계").isEqualTo(1);
-        assertThat(at.needsWater()).isTrue();
-        assertThat(at.readyAt()).isNull();
+        var second = FarmGrowth.view(p, LETTUCE, T0.plusSeconds(120));
+        assertThat(second.stage()).as("now == 경계 이면 다음 단계").isEqualTo(1);
+        assertThat(second.needsWater()).as("다음 단계도 물 없이").isFalse();
+        assertThat(second.readyAt()).isEqualTo(T0.plusSeconds(300));
+        assertProblem(() -> FarmGrowth.water(p, LETTUCE, 1, T0.plusSeconds(120)), "FARM_WATER_NOT_NEEDED");
+
+        var third = FarmGrowth.view(p, LETTUCE, T0.plusSeconds(300));
+        assertThat(third.stage()).isEqualTo(2);
+        assertThat(third.readyAt()).isEqualTo(T0.plusSeconds(540));
+        assertThat(FarmGrowth.view(p, LETTUCE, T0.plusSeconds(539)).harvestable()).isFalse();
     }
 
-    @Test void a_long_absence_after_one_watering_grows_only_one_stage() {
+    @Test void a_long_absence_after_one_watering_leaves_a_ripe_crop() {
         var p = FarmGrowth.water(FarmGrowth.plant(Plot.EMPTY, "LETTUCE"), LETTUCE, 1, T0);
         var v = FarmGrowth.view(p, LETTUCE, T0.plusSeconds(7L * 24 * 3600));
-        assertThat(v.stage()).isEqualTo(1);
-        assertThat(v.harvestable()).isFalse();
-        assertThat(v.needsWater()).isTrue();
+        assertThat(v.stage()).isEqualTo(3);
+        assertThat(v.harvestable()).as("다 자라도 시들지 않음").isTrue();
+        assertThat(v.needsWater()).isFalse();
+        assertThat(v.readyAt()).isNull();
+        assertThat(v.harvestAt()).isNull();
     }
 
-    @Test void three_waterings_make_lettuce_harvestable_and_harvest_empties_the_plot() {
-        Instant now = T0;
-        var p = FarmGrowth.plant(Plot.EMPTY, "LETTUCE");
-        for (int stage = 0; stage < LETTUCE.length; stage++) {
-            var v = FarmGrowth.view(p, LETTUCE, now);
-            assertThat(v.stage()).isEqualTo(stage);
-            assertThat(v.harvestable()).isFalse();
-            p = FarmGrowth.water(p, LETTUCE, 1, now);
-            now = now.plusSeconds(LETTUCE[stage]);
-        }
+    @Test void one_watering_makes_lettuce_harvestable_and_harvest_empties_the_plot() {
+        var p = FarmGrowth.water(FarmGrowth.plant(Plot.EMPTY, "LETTUCE"), LETTUCE, 1, T0);
+        Instant now = T0.plusSeconds(120 + 180 + 240);
         var ripe = FarmGrowth.view(p, LETTUCE, now);
         assertThat(ripe.stage()).isEqualTo(3);
         assertThat(ripe.harvestable()).isTrue();
         assertThat(ripe.needsWater()).as("다 자라면 물 필요 없음").isFalse();
-        final var ripePlot = p;
-        final Instant ripeAt = now;
-        assertProblem(() -> FarmGrowth.water(ripePlot, LETTUCE, 1, ripeAt), "FARM_WATER_NOT_NEEDED");
+        assertProblem(() -> FarmGrowth.water(p, LETTUCE, 1, now), "FARM_WATER_NOT_NEEDED");
         assertThat(FarmGrowth.harvest(p, LETTUCE, now)).isEqualTo(Plot.EMPTY);
     }
 
     @Test void harvesting_one_second_early_is_refused() {
-        var p = new Plot("LETTUCE", 2, T0.plusSeconds(240));
+        var p = new Plot("LETTUCE", 0, T0.plusSeconds(240));
         assertProblem(() -> FarmGrowth.harvest(p, LETTUCE, T0.plusSeconds(239)), "FARM_NOT_HARVESTABLE");
         assertThat(FarmGrowth.harvest(p, LETTUCE, T0.plusSeconds(240))).isEqualTo(Plot.EMPTY);
     }
@@ -124,21 +124,20 @@ class FarmGrowthTest {
         assertProblem(() -> FarmGrowth.quickStart(Plot.EMPTY, LETTUCE, 30, T0), "FARM_WATER_NOT_NEEDED");
     }
 
-    @Test void fertilizer_ends_the_running_stage_now_and_is_refused_when_nothing_is_growing() {
-        var planted = FarmGrowth.plant(Plot.EMPTY, "LETTUCE");
-        assertProblem(() -> FarmGrowth.fertilize(planted, LETTUCE, T0), "FARM_FERTILIZER_NOT_NEEDED");
+    @Test void fertilizer_ripens_a_planted_crop_at_once_whatever_time_is_left() {
         assertProblem(() -> FarmGrowth.fertilize(Plot.EMPTY, LETTUCE, T0), "FARM_FERTILIZER_NOT_NEEDED");
+
+        var planted = FarmGrowth.plant(Plot.EMPTY, "LETTUCE");
+        var dry = FarmGrowth.fertilize(planted, LETTUCE, T0);
+        assertThat(FarmGrowth.view(dry, LETTUCE, T0).harvestable()).as("물 주기 전에도 바로 다 자람").isTrue();
 
         var p = FarmGrowth.fertilize(FarmGrowth.water(planted, LETTUCE, 1, T0), LETTUCE, T0.plusSeconds(10));
         var v = FarmGrowth.view(p, LETTUCE, T0.plusSeconds(10));
-        assertThat(v.stage()).isEqualTo(1);
-        assertThat(v.needsWater()).isTrue();
+        assertThat(v.harvestable()).as("530초가 남아 있어도 바로 수확").isTrue();
+        assertThat(v.needsWater()).isFalse();
         assertThat(v.readyAt()).isNull();
         assertProblem(() -> FarmGrowth.fertilize(p, LETTUCE, T0.plusSeconds(10)), "FARM_FERTILIZER_NOT_NEEDED");
-
-        // 마지막 단계에 주면 바로 수확
-        var last = new Plot("LETTUCE", 2, T0.plusSeconds(240));
-        assertThat(FarmGrowth.view(FarmGrowth.fertilize(last, LETTUCE, T0), LETTUCE, T0).harvestable()).isTrue();
+        assertThat(FarmGrowth.harvest(p, LETTUCE, T0.plusSeconds(10))).isEqualTo(Plot.EMPTY);
     }
 
     @Test void time_scale_shortens_new_timers_rounding_up_to_at_least_one_second() {
@@ -148,13 +147,15 @@ class FarmGrowthTest {
         assertThat(FarmGrowth.duration(1, 1000)).as("최소 1초").isEqualTo(1);
         assertThat(FarmGrowth.duration(240, 1)).isEqualTo(240);
         var p = FarmGrowth.water(FarmGrowth.plant(Plot.EMPTY, "LETTUCE"), LETTUCE, 6, T0);
-        assertThat(p.stageReadyAt()).isEqualTo(T0.plusSeconds(20));
+        assertThat(p.stageReadyAt()).as("20 + 30 + 40").isEqualTo(T0.plusSeconds(90));
+        assertThat(FarmGrowth.view(p, LETTUCE, 6, T0).readyAt()).isEqualTo(T0.plusSeconds(20));
+        assertThat(FarmGrowth.view(p, LETTUCE, 6, T0.plusSeconds(50)).stage()).isEqualTo(2);
     }
 
     @Test void a_running_timer_keeps_its_end_time_when_the_scale_changes() {
         var p = FarmGrowth.water(FarmGrowth.plant(Plot.EMPTY, "LETTUCE"), LETTUCE, 1, T0);
-        // 배속은 물을 줄 때만 쓰므로, 조회는 저장된 readyAt 그대로
-        assertThat(FarmGrowth.view(p, LETTUCE, T0.plusSeconds(60)).readyAt()).isEqualTo(T0.plusSeconds(120));
+        // 배속은 물을 줄 때 다 자라는 시각에 쓰므로, 배속을 바꿔 조회해도 다 자라는 시각은 그대로
+        assertThat(FarmGrowth.view(p, LETTUCE, 6, T0.plusSeconds(60)).harvestAt()).isEqualTo(T0.plusSeconds(540));
     }
 
     @Test void bad_catalog_or_config_values_fail_loudly() {

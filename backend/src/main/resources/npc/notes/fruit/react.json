@@ -1,0 +1,77 @@
+[
+  {"id": "fruit.sad_me.1", "topic": "sad_me", "replies": [
+    {"text": "아이고, 많이 속상했구나. 이모가 옆에 있을게.", "emotion": "sad"},
+    {"text": "우울한 날엔 단 거 하나 먹어. 이모가 제일 단 귤 골라 줄게.", "emotion": "sad"}
+  ]},
+  {"id": "fruit.hard_day.1", "topic": "hard_day", "replies": [
+    {"text": "아이고, 오늘 많이 힘들었구나. 얼마나 속상했어.", "emotion": "sad"},
+    {"text": "그 마음 이모가 다 알아. 오늘은 그냥 여기 앉아서 쉬어.", "emotion": "sad"},
+    {"text": "그렇게 힘들었는데 잘 버텼네, 우리 손님 참 대견하다.", "emotion": "sad"}
+  ]},
+  {"id": "fruit.exam_bad.1", "topic": "exam_bad", "replies": [
+    {"text": "아이고, 속상하겠다. 그래도 애쓴 거 이모는 다 알아.", "emotion": "sad"},
+    {"text": "시험 한 번이 너를 다 말해 주진 않아. 오늘은 맛있는 거 먹고 푹 자.", "emotion": "sad"}
+  ]},
+  {"id": "fruit.good_news.1", "topic": "good_news", "replies": [
+    {"text": "어머 어머, 정말이니? 너무 축하해!", "emotion": "surprised"},
+    {"text": "아이고 장하다! 이모가 시장에 소문 다 낼 거야.", "emotion": "happy"},
+    {"text": "축하해, 얘! 오늘은 이모가 제일 좋은 사과로 한턱낸다.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.work_bad.1", "topic": "work_bad", "replies": [
+    {"text": "혼났어? 아이고, 얼마나 속상했니, 너 잘못 아닐 거야.", "emotion": "sad"},
+    {"text": "그런 날은 이모 트럭 와서 실컷 털어놔. 다 들어 줄게.", "emotion": "sad"}
+  ]},
+  {"id": "fruit.birthday_me.1", "topic": "birthday_me", "replies": [
+    {"text": "어머, 오늘 생일이니? 축하해, 얘!", "emotion": "surprised"},
+    {"text": "생일 축하해! 이모가 과일 바구니 예쁘게 하나 싸 줄게.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.life_event.1", "topic": "life_event", "replies": [
+    {"text": "아이고, 큰일 앞두고 있구나. 이모가 매일 응원할게!", "emotion": "happy"},
+    {"text": "잘될 거야, 우리 손님이니까. 끝나면 꼭 이모한테 말해 줘.", "emotion": "happy"},
+    {"text": "시험이구나! 공부할 땐 귤 하나씩 까 먹어, 머리가 맑아져.", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이야? 웃는 얼굴이 예뻐서 다들 반할 거야.", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아프구나, 아이고. 따뜻한 죽 먹고 배 즙도 한 잔 마셔.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가? 새 동네 이웃들한테 과일 한 봉지씩 돌려, 그럼 금방 친해져.", "emotion": "happy", "when": {"event": ["moving"]}}
+  ]},
+  {"id": "fruit.listen.1", "topic": "listen", "replies": [
+    {"text": "그럼, 말해 봐. 이모가 다 들어 줄게.", "emotion": "neutral"},
+    {"text": "여기 앉아, 얘. 천천히 하나씩 말해.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.study.1", "topic": "study", "replies": [
+    {"text": "공부 싫지, 이모도 그랬어. 그래도 하루 한 장씩 꾸준히 하면 돼.", "emotion": "neutral"},
+    {"text": "시간표 딱 짜 놓고 해 봐. 이모도 장사 시간 정해 놓으니까 덜 힘들어.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "어머, 키우는 애 있니? 이름이 뭐야, 이모가 꼭 외울게.", "emotion": "surprised"},
+    {"text": "아이고 귀엽겠다! 사진 있으면 이모 좀 보여 줘.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.praise_me.1", "topic": "praise_me", "replies": [
+    {"text": "너는 말을 참 예쁘게 해. 그거 아무나 못 하는 거야.", "emotion": "happy"},
+    {"text": "우리 손님은 남 마음을 잘 알아줘. 이모가 다 보여.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.remember_me.1", "topic": "remember_me", "replies": [
+    {"text": "얼굴은 알지! 근데 이름을 한 번만 더 말해 줄래?", "emotion": "neutral"},
+    {"text": "그럼, 우리 {name}을 어떻게 잊어!", "emotion": "happy", "when": {"bond": ["known", "friend", "close"]}},
+    {"text": "우리 처음 보는 거 맞지? 이름 알려 주면 이모가 꼭 외울게.", "emotion": "neutral", "when": {"bond": ["new"]}}
+  ]},
+  {"id": "fruit.laugh.1", "topic": "laugh", "replies": [
+    {"text": "호호호, 너 웃으니까 이모도 웃음이 나네!", "emotion": "happy"},
+    {"text": "아이고 배야, 진짜 웃기다!", "emotion": "happy"}
+  ]},
+  {"id": "fruit.agree.1", "topic": "agree", "replies": [
+    {"text": "그치, 그치! 역시 뭘 좀 아네.", "emotion": "happy"},
+    {"text": "맞아, 이모 생각도 그래!", "emotion": "happy"}
+  ]},
+  {"id": "fruit.disagree.1", "topic": "disagree", "replies": [
+    {"text": "어머, 아니야? 이모가 잘못 알아들었나 보다.", "emotion": "surprised"},
+    {"text": "그래? 네 말이 맞을 거야, 미안해.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.really.1", "topic": "really", "replies": [
+    {"text": "그럼, 진짜지! 이모가 왜 거짓말을 해.", "emotion": "happy"},
+    {"text": "정말이야! 시장 사람들한테 물어봐.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.pardon.1", "topic": "pardon", "replies": [
+    {"text": "아, 혼잣말이었어! 오늘 매상 세느라.", "emotion": "neutral"},
+    {"text": "별거 아니야, 노래 흥얼거린 거야.", "emotion": "neutral"}
+  ]}
+]

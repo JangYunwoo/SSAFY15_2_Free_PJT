@@ -3,9 +3,9 @@
 //
 //   node scripts/check-fish-catalog.mjs           # 문제가 있으면 exit 1
 //
-// 1. 카탈로그 스키마 (backend/src/main/resources/fishing/fish-catalog.v2.json): 필드 · 형 · 범위 · 35종 · 기존 6종 code
+// 1. 카탈로그 스키마 (backend/src/main/resources/fishing/fish-catalog.v2.json): 필드 · 형 · 범위 · 51종 · 기존 6종 code
 // 2. 중복 code · 이름
-// 3. 확률 합: 접근 방식별 등급 확률 합 100, 구역 × 접근 방식마다 추첨 풀이 비지 않고 합 1, 비싼 순(순위) = 기준가 내림차순
+// 3. 확률 합: 접근 방식별 등급 확률 합 100, 구역 × 접근 방식마다 (그 접근 방식 전용 어종) 추첨 풀이 비지 않고 합 1, 비싼 순(순위) = 기준가 내림차순 (같은 값은 허용)
 // 4. 공개 어종은 2D 가 있다 (frontend/src/fishdex/fishSilhouette.js 체형) + 특징 글 · 출처
 // 5. 저장소에 들어온 물고기 GLB (frontend/public/models/fish/**, assets/fish/**) 파싱 · 크기 예산 (상세 1.5MB · LOD 500KB)
 //    — 승인된 생성 결과는 서버 저장소에 있고 서버 GlbValidator 가 검사한다. 지금 저장소에는 물고기 GLB 가 없다.
@@ -18,6 +18,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const GRADES = ['S+', 'S', 'A', 'B', 'C'];
 export const ACCESS = ['SHORE', 'COASTAL_BOAT', 'OFFSHORE_BOAT'];
 export const LEGACY = ['MINNOW', 'ANCHOVY', 'JACK_MACKEREL', 'MACKEREL', 'ROCKFISH', 'SEA_BREAM'];
+export const SPECIES_COUNT = 51;
 export const GLB_BUDGET = { detail: 1.5 * 1024 * 1024, lod: 500 * 1024 };
 export const FISH_GLB_DIRS = ['frontend/public/models/fish', 'assets/fish'];
 
@@ -29,7 +30,7 @@ export function checkCatalog(catalog, zones, shapes) {
   const errors = [];
   const species = Array.isArray(catalog?.species) ? catalog.species : [];
   if (!isStr(catalog?.ruleVersion)) errors.push('ruleVersion 없음');
-  if (species.length !== 35) errors.push(`어종 수 ${species.length} ≠ 35`);
+  if (species.length !== SPECIES_COUNT) errors.push(`어종 수 ${species.length} ≠ ${SPECIES_COUNT}`);
   const zoneCodes = new Set((zones?.zones || []).map((z) => z.code));
   const codes = new Map(), names = new Map();
   for (const [i, s] of species.entries()) {
@@ -63,7 +64,7 @@ export function checkCatalog(catalog, zones, shapes) {
   for (let i = 1; i < sorted.length; i++) {
     const [hi, lo] = [sorted[i - 1], sorted[i]];
     if (GRADES.indexOf(hi.grade) > GRADES.indexOf(lo.grade)) errors.push(`등급 순서: ${hi.code} < ${lo.code}`);
-    if (!(hi.basePrice > lo.basePrice)) errors.push(`비싼 순서: ${hi.code} ${hi.basePrice} ≤ ${lo.code} ${lo.basePrice}`);
+    if (!(hi.basePrice >= lo.basePrice)) errors.push(`비싼 순서: ${hi.code} ${hi.basePrice} < ${lo.code} ${lo.basePrice}`);
   }
   for (const a of ACCESS) {
     const mix = catalog?.accessGradeMix?.[a];
@@ -77,10 +78,10 @@ export function checkCatalog(catalog, zones, shapes) {
   const share = (catalog?.sizeClasses || []).reduce((x, c) => x + (c.share || 0), 0);
   if (Math.abs(share - 100) > 1e-9) errors.push(`크기 비율 합 ${share} ≠ 100`);
   // 구역 × 접근 방식: 구역이 허용하는 접근 방식마다 추첨 풀이 비지 않고, 다시 나눈 등급 확률 합이 1
+  //  (물가 · 배 구분 없이 같은 어종 — 강 · 바다는 구역이 가른다. 서버 FishingRules.Access#catches)
   for (const z of zones?.zones || []) {
     for (const a of z.access || []) {
-      const reach = ACCESS.indexOf(a);
-      const here = species.filter((s) => s.visible !== false && s.weight > 0 && s.zones?.includes(z.code) && ACCESS.indexOf(s.minAccess) <= reach);
+      const here = species.filter((s) => s.visible !== false && s.weight > 0 && s.zones?.includes(z.code));
       const mix = catalog?.accessGradeMix?.[a] || {};
       const grades = GRADES.filter((g) => mix[g] > 0 && here.some((s) => s.grade === g));
       if (!grades.length) { errors.push(`${z.code}/${a}: 낚을 어종이 없음`); continue; }

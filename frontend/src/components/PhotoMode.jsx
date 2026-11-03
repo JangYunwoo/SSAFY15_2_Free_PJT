@@ -5,7 +5,7 @@ import { sfx } from '../game/sfx.js';
 //  ui.photo = { shot: null | dataURL }
 const fileName = () => {
   const d = new Date(), p = (n) => String(n).padStart(2, '0');
-  return `동글스울_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
+  return `동글서울_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
 };
 
 export default function PhotoMode({ engine }) {

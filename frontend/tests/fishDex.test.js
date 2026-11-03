@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { FISH_SHAPES, fishSilhouette } from '../src/fishdex/fishSilhouette.js';
+import { FISH_SHAPES, fishFront, fishSilhouette } from '../src/fishdex/fishSilhouette.js';
+import { fishSilhouetteSvg, fishSvg } from '../src/fishdex/fishArt.js';
 import { catchText } from '../src/game/worldSeaFishing.js';
 import { cardTitle, filterSpecies, hintText, rate, sortSpecies } from '../src/fishdex/fishDexView.js';
 
@@ -48,19 +49,60 @@ test('collection rate rounds down and hints never reveal the name', () => {
   assert.equal(rate(0, 0).pct, 0);
   assert.equal(cardTitle(list[1]), '???');
   assert.equal(hintText(list[1], { JEJU_REEF: { name: '제주 암초' } }), '제주 암초 · 먼바다 낚싯배');
+  assert.equal(hintText({ zones: ['HAN_RIVER'], water: 'FRESH', minAccess: 'COASTAL_BOAT' }, { HAN_RIVER: { name: '한강' } }), '한강 · 소형 보트');
+});
+
+// Value: protects=도감 2D 그림이 모든 어종 · 새 어종에서 옆모습 · 앞모습 둘 다 그려지고 등급 반짝이가 UI 등급색을 따름; fails_when=어떤 shape 가 NaN · 빈 그림이 되거나 모르는 shape 가 깨지거나 등급 강조가 섞임; why_new=2D 그림 다시 그림; seam=PhoneFishDex · BagPanel · 포획 카드가 fishSvg 를 부름; no_claim=보기 좋음(스크린샷으로 확인)
+test('every shape draws a side and a front view tinted by the species color, unknown shapes fall back', () => {
+  for (const shape of [...FISH_SHAPES, 'brand-new-shape', undefined]) {
+    const front = fishFront(shape);
+    assert.ok(!/NaN|undefined/.test(JSON.stringify(front) + JSON.stringify(fishSilhouette(shape))), `${shape} paths are finite`);
+    const side = fishSvg({ shape, color: '#3a8f5c', name: '테스트' }, `t-${shape}`);
+    const head = fishSvg({ shape, color: '#3a8f5c', name: '테스트' }, `t-${shape}`, 'front');
+    assert.match(side, /viewBox="0 0 120 60"[^>]*aria-label="테스트 옆모습 그림"/);
+    assert.match(head, /viewBox="0 0 60 60"[^>]*aria-label="테스트 앞모습 그림"/);
+    assert.match(side + head, /#3a8f5c/, 'species color fills the body');
+    assert.ok(head.includes(`clip-path="url(#t-${shape}-front)"`), `${shape} front clip id`);
+  }
+  assert.equal(fishFront('brand-new-shape').body, fishFront('stream').body);
+  assert.match(fishSvg({ color: 'nope' }), /#7a8b99/, 'bad color falls back to a neutral grey');
+  assert.match(fishSvg({ shape: 'deep' }, 'a"b<'), /^<svg class="fish-art side"/, 'id is sanitised');
+});
+
+test('grade sparkles use the UI grade colors: S+ three, S two, A one, B and C none', () => {
+  const count = (grade) => (fishSvg({ shape: 'tuna', color: '#2f4f7a', grade }).match(/fish-sparkle/g) || []).length;
+  assert.deepEqual(['S+', 'S', 'A', 'B', 'C', undefined].map(count), [3, 2, 1, 0, 0, 0]);
+  assert.match(fishSvg({ grade: 'S+' }, 'g', 'front'), /fill="#d99a00"/);
 });
 
 test('fish picture shows an unknown silhouette without the name and a colored fish once caught', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
     const mod = await vite.ssrLoadModule('/src/components/PhoneFishDex.jsx');
-    const unknown = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { shape: 'deep', obtained: false } }));
+    const unknown = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { shape: 'deep', obtained: false, color: '#d67768', name: '참돔' } }));
     assert.match(unknown, /아직 낚지 않은 물고기 실루엣/);
-    assert.match(unknown, /#2b3440/);
+    assert.doesNotMatch(unknown, /참돔|#d67768/, 'no name or color before it is caught');
+    assert.equal(unknown, renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { shape: 'deep', obtained: false } })));
     const known = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { shape: 'deep', obtained: true, name: '참돔', color: '#d67768' } }));
-    assert.match(known, /참돔 그림/);
+    assert.match(known, /참돔 옆모습 그림/);
     assert.match(known, /#d67768/);
+    const front = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { shape: 'deep', obtained: true, name: '참돔', color: '#d67768' }, view: 'front' }));
+    assert.match(front, /참돔 앞모습 그림/);
+    const views = renderToStaticMarkup(React.createElement(mod.FishViews, { species: { code: 'SEA_BREAM', shape: 'deep', obtained: true, name: '참돔', color: '#d67768', grade: 'S' } }));
+    assert.match(views, /aria-selected="true"[^>]*>옆모습</);
+    assert.match(views, />앞모습</);
+    assert.match(views, /fishdex-stage grade-S/);
+    assert.match(fishSilhouetteSvg('flat', 'front'), /viewBox="0 0 60 60"/);
   } finally { await vite.close(); }
+});
+
+// Value: protects=도감은 2D 만, 3D 는 낚는 순간 필드에서; fails_when=도감이 다시 3D 뷰어를 불러오거나 필드 포획이 3D 물고기를 띄우지 않음; why_new=도감 3D 제거; seam=PhoneFishDex · worldSeaFishing; no_claim=WebGL 렌더
+test('the dex shows 2D art only and the catch moment holds the 3D fish', () => {
+  const dex = readFileSync(new URL('../src/components/PhoneFishDex.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(dex.slice(dex.indexOf('function FishDex(')), /FishModelView|GLTFLoader|fishModels|Fish3D/);
+  const field = readFileSync(new URL('../src/game/worldSeaFishing.js', import.meta.url), 'utf8');
+  assert.match(field, /this\.showHeldFish\(result\.fish\); this\.startShowcase\(result\.fish, result\.text\)/);
+  assert.match(field, /buildCaughtFish\(caught\)/);
 });
 
 test('the catch message shows grade and a new collection entry', () => {

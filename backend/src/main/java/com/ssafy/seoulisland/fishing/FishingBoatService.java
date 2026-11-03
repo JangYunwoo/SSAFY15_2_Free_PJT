@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ssafy.seoulisland.fishing.FishingRules.Access;
-import com.ssafy.seoulisland.game.xp.GameMastery;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.island.IslandListener;
@@ -25,13 +25,13 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 
 /**
- * 배낚시 (7번 작업 4장). 출항권(fishing_boat_trips)을 사서 수상택시(섬 place = boat)를 몰고 나가 멈춘 뒤 낚는다.
+ * 배낚시 (7번 작업 4장). 출항권 없이 수상택시(섬 place = boat)를 몰고 나가 멈춘 뒤 낚는다. fishing_boat_trips 는 예전 출항권 기록 (새로 만들지 않음).
  *
  * <p>서버가 다시 검증한다: 탑승 중(place boat) · 출항권 유효 · 배 종류가 닿는 구역 · 정박(속도 ≤ maxSpeed) ·
  * 금지 구역(선착장 · 항로 — 좌표는 강다영 협의) · 미니게임(레이싱) 중 불가 · 동승자는 운전자 출항권으로 각자 결과 · 쿨다운 ·
  * 연결이 끊기면 진행 중인 판 무효 + 미끼 1개 되돌림(한 번만).
  *
- * <p>구역 좌표가 아직 없어(강다영 협의) 바다 구역은 출항할 때 고른 목적지로 정한다. 한강 물 위면 한강 구역.
+ * <p>구역 좌표가 아직 없어(강다영 협의) 구역은 출항할 때 고른 목적지로 정한다. 찌가 떨어진 물(한강 · 바다)은 그 목적지와 맞아야 한다.
  */
 @Service
 public class FishingBoatService implements IslandListener {
@@ -40,8 +40,6 @@ public class FishingBoatService implements IslandListener {
     /** 한 번 출항 = 20분 (설계 결정 7: 연안 150 · 먼바다 300냥/시간 → 50 · 100냥) */
     static final int TRIP_MINUTES = 20;
     static final int BAIT_PER_TRIP = 120;
-    /** 도감 25종 단계 보상: 낚싯배 이용료 할인 */
-    static final double DEX25_DISCOUNT = 0.2;
 
     public record Boat(String code, String label, Access access, List<String> zones, int minLevel, long fee) {}
 
@@ -76,45 +74,12 @@ public class FishingBoatService implements IslandListener {
 
     public record StartRequest(String boatType, String zone) {}
 
-    /** 출항권 사기 (냥 차감, 멱등). 한 사람에 하나만, 끝나기 전엔 새로 못 산다. */
-    @Transactional
+    /**
+     * 예전 출항권 사기 — 이제 출항권은 없다 (2026-11-02: 노량진 시장 출항권 없앰). 수상택시를 멈추면 누구나 배 위에서 낚는다
+     * ({@link #boatSpot}). 예전 화면 · 직접 호출이 냥을 내지 않도록 항상 410 으로 거절한다.
+     */
     public BusinessOperations.Result start(PlayerPrincipal me, String key, StartRequest req) {
-        if (!flags.on(FishingFlags.BOAT_FISHING)) throw new ApiProblem(403, "FISH_BOAT_OFF", "배낚시가 잠시 꺼져 있어요.");
-        Boat boat = boat(req == null ? null : req.boatType()).orElseThrow(() -> new ApiProblem(400, "FISH_BOAT_UNKNOWN", "모르는 배예요."));
-        String zone = req.zone() == null || req.zone().isBlank() ? boat.zones().getFirst() : req.zone();
-        if (!boat.zones().contains(zone) || zones.byCode(zone).map(z -> !z.allows(boat.access())).orElse(true))
-            throw new ApiProblem(400, "FISH_ACCESS_DENIED", "이 배로는 갈 수 없는 구역이에요.");
-        UUID player = db.sql("SELECT id FROM players WHERE id=? AND account_id=? FOR UPDATE").params(me.playerId(), me.accountId())
-                .query(UUID.class).optional().orElseThrow(() -> new ApiProblem(401, "AUTH_REQUIRED", "플레이어를 찾을 수 없습니다."));
-        return operations.execute(player, "FISH_BOAT_TRIP", key, "trip:v1:" + boat.code() + ":" + zone, 201, operation -> {
-            expireOld(player);
-            if (activeTrip(player).isPresent()) throw new ApiProblem(409, "FISH_BOAT_TRIP_ACTIVE", "이미 출항 중이에요. 끝낸 뒤 다시 사 주세요.");
-            int level = GameMastery.level(db.sql("SELECT COALESCE((SELECT xp FROM player_game_xp WHERE player_id=? AND game_id='fish'),0)")
-                    .param(player).query(Integer.class).single());
-            if (level < boat.minLevel())
-                throw new ApiProblem(403, "FISH_BOAT_LEVEL", boat.label() + "는 낚시 숙련 Lv " + boat.minLevel() + "부터 탈 수 있어요.");
-            // 진짜 25종 보상만 (칭호 fishdex:25 가 붙음). 관리자 '도감 모두 켜기' 의 0냥 표시(칭호 없음)는 할인 없음
-            boolean dex25 = db.sql("SELECT EXISTS(SELECT 1 FROM fish_collection_rewards WHERE player_id=? AND reward_code='dex:25' AND title_code IS NOT NULL)")
-                    .param(player).query(Boolean.class).single();
-            long fee = dex25 ? Math.max(1, Math.round(boat.fee() * (1 - DEX25_DISCOUNT))) : boat.fee();
-            long before = db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();
-            if (before < fee) throw new ApiProblem(409, "INSUFFICIENT_COINS", "냥이 모자라요. (" + fee + "냥 필요)");
-            long balance = before - fee;
-            db.sql("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?").params(balance, player).update();
-            UUID id = UUID.randomUUID();
-            db.sql("""
-                    INSERT INTO fishing_boat_trips(id,player_id,boat_type,access,zone_code,fee,bait_left,expires_at)
-                    VALUES (?,?,?,?,?,?,?,now() + make_interval(mins => ?))
-                    """).params(id, player, boat.code(), boat.access().name(), zone, fee, BAIT_PER_TRIP, TRIP_MINUTES).update();
-            db.sql("""
-                    INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id)
-                    VALUES (?,?,?,?,'FISHING_BOAT_FEE',?,?)
-                    """).params(UUID.randomUUID(), player, -fee, balance, id, operation).update();
-            Map<String, Object> out = view(activeTrip(player).orElseThrow());
-            out.put("fee", fee);
-            out.put("coinBalance", balance);
-            return out;
-        });
+        throw new ApiProblem(410, "FISH_BOAT_TICKET_GONE", "출항권은 없어졌어요. 수상택시를 멈추고 바로 낚시하면 돼요.");
     }
 
     /** 출항 끝내기 (멱등): 진행 중인 판은 무효, 미끼 되돌림 */
@@ -207,25 +172,22 @@ public class FishingBoatService implements IslandListener {
         });
     }
 
-    /** 배 위 낚시 자리 검증 (FishingMarketService.cast 안, 같은 트랜잭션). */
+    /** 출항권 없이 배에서 낚는 바다 구역 (던질 때마다 하나를 고른다) */
+    static final List<String> SEA_ZONES = List.of("SOUTH_COAST", "WEST_TIDAL", "EAST_COAST", "JEJU_REEF", "OFFSHORE");
+    static final String HAN_ZONE = "HAN_RIVER";
+
+    /**
+     * 배 위 낚시 자리 검증 (FishingMarketService.cast 안, 같은 트랜잭션). 출항권은 없앴다: 배를 타고 멈추면 누구나 낚는다.
+     * 한강이면 한강 구역, 바다면 바다 구역 중 하나를 골라 그 구역이 허락하는 가장 먼 배 접근으로 낚는다.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public FishingMarketService.Spot boatSpot(UUID player, Island.FishingPose pose, String water) {
         if (!flags.on(FishingFlags.BOAT_FISHING)) throw new ApiProblem(403, "FISH_BOAT_OFF", "배낚시가 잠시 꺼져 있어요.");
-        UUID owner = pose.driverPlayer() != null ? pose.driverPlayer() : player; // 동승자는 운전자 출항권
-        Trip trip = activeTrip(owner).orElseThrow(() -> new ApiProblem(403, "FISH_BOAT_NO_TRIP", "낚싯배 출항권이 없어요. 노량진 수산시장에서 사 주세요."));
-        if (trip.expired()) {
-            close(trip.id(), "ENDED", "expired");
-            throw new ApiProblem(403, "FISH_BOAT_TRIP_EXPIRED", "출항 시간이 끝났어요.");
-        }
         if (pose.speed() > zones.maxMooringSpeed()) throw new ApiProblem(409, "FISH_BOAT_MOVING", "배를 멈춘 뒤 낚시해 주세요.");
-        if (trip.baitLeft() <= 0) throw new ApiProblem(409, "FISH_BAIT_EMPTY", "미끼를 다 썼어요.");
-        String zoneCode = "han".equalsIgnoreCase(water) ? "HAN_RIVER" : trip.zone();
-        Boat boat = boat(trip.boatType()).orElseThrow();
-        FishingZones.Zone zone = zones.byCode(zoneCode).orElseThrow();
-        if (!boat.zones().contains(zoneCode) || !zone.allows(trip.access()))
-            throw new ApiProblem(403, "FISH_ACCESS_DENIED", "이 배로는 여기서 낚시할 수 없어요.");
-        db.sql("UPDATE fishing_boat_trips SET bait_left=bait_left-1 WHERE id=? AND bait_left > 0").param(trip.id()).update();
-        return new FishingMarketService.Spot(zone, trip.access(), trip.id());
+        String code = "han".equalsIgnoreCase(water) ? HAN_ZONE : SEA_ZONES.get(ThreadLocalRandom.current().nextInt(SEA_ZONES.size()));
+        FishingZones.Zone zone = zones.byCode(code).orElseThrow();
+        Access access = zone.allows(Access.OFFSHORE_BOAT) ? Access.OFFSHORE_BOAT : Access.COASTAL_BOAT;
+        return new FishingMarketService.Spot(zone, access, null);
     }
 
     /** 배낚시 판을 낚아 올릴 때: 아직 배 위인지 (내렸으면 무효 + 미끼 되돌림). */

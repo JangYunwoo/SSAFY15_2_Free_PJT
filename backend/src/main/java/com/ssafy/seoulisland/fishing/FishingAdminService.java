@@ -219,9 +219,9 @@ public class FishingAdminService {
             int n = db.sql("""
                     INSERT INTO fish_collection(player_id,species_code,first_caught_at,first_catch_id,first_zone,first_access,
                                                 catch_count,best_cm,best_size_class,last_caught_at)
-                    VALUES (?,?,now(),?,NULL,NULL,1,?,'NORMAL',now())
+                    VALUES (?,?,now(),?,NULL,?,1,?,'NORMAL',now())
                     ON CONFLICT (player_id,species_code) DO NOTHING
-                    """).params(target, s.code(), UUID.randomUUID(), s.minCm()).update();
+                    """).params(target, s.code(), UUID.randomUUID(), UNLOCK_ACCESS, s.minCm()).update();
             if (n == 1) added.add(s.code());
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -242,6 +242,86 @@ public class FishingAdminService {
         out.put("changed", true);
         audit.record(admin, "FISH_COLLECTION_UNLOCK_ALL", "PLAYER", target, why,
                 Map.of("added", added.size(), "species", added, "rewardMarkers", markers));
+        return out;
+    }
+
+    /** 「모두 켜기」로 넣은 칸 표시 (first_access). 도감 모두 끄기가 이 칸만 지운다. */
+    static final String UNLOCK_ACCESS = "ADMIN_ALL";
+
+    /** 유저 상세 창 「물고기 도감 전부 보기」 스위치: 모두 켜기로 넣은 칸이 하나라도 있으면 켜짐 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> unlockAllState(UUID target) {
+        long n = db.sql("SELECT count(*) FROM fish_collection WHERE player_id=? AND first_access=?")
+                .params(target, UNLOCK_ACCESS).query(Long.class).single();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("enabled", n > 0);
+        out.put("unlocked", n);
+        return out;
+    }
+
+    /**
+     * 도감 모두 끄기 (운영자 QA, 아무 계정) — 「모두 켜기」로 넣고 그 뒤 실제로 낚지 않은 칸만 지운다. 직접 낚은 기록은 그대로.
+     * 모두 켜기가 미리 채운 0냥 보상 표시(최초 등록 · 단계 · 구역)도 지워, 이후 실제로 낚으면 원래대로 보상을 받는다.
+     */
+    @Transactional
+    public Map<String, Object> lockAll(UUID admin, UUID target, String reason) {
+        String why = reason(reason);
+        lockPlayer(target);
+        List<String> removed = db.sql("""
+                DELETE FROM fish_collection WHERE player_id=? AND first_access=? AND catch_count=1 RETURNING species_code
+                """).params(target, UNLOCK_ACCESS).query(String.class).list();
+        // 켠 뒤 실제로 또 낚은 어종은 진짜 기록으로 남긴다 (표시만 지움)
+        int kept = db.sql("UPDATE fish_collection SET first_access=NULL WHERE player_id=? AND first_access=?")
+                .params(target, UNLOCK_ACCESS).update();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("removed", removed.size());
+        if (removed.isEmpty() && kept == 0) {
+            AdminAuditLog.noChange();
+            out.put("changed", false);
+            return out;
+        }
+        int markers = 0;
+        for (String code : removed)
+            markers += db.sql("""
+                    DELETE FROM fish_collection_rewards
+                     WHERE player_id=? AND reward_code=? AND coins=0 AND xp=0 AND title_code IS NULL
+                    """).params(target, "first:" + code).update();
+        markers += db.sql("""
+                DELETE FROM fish_collection_rewards
+                 WHERE player_id=? AND (reward_code LIKE 'dex:%' OR reward_code LIKE 'zone:%') AND coins=0 AND xp=0 AND title_code IS NULL
+                """).param(target).update();
+        out.put("changed", true);
+        audit.record(admin, "FISH_COLLECTION_LOCK_ALL", "PLAYER", target, why,
+                Map.of("removed", removed.size(), "species", removed, "kept", kept, "rewardMarkers", markers));
+        return out;
+    }
+
+    /**
+     * 계정 도감 보기 (운영자 QA, 읽기 전용 · 감사 기록 없음). 플레이어 화면 도감({@link FishCollectionService#mine})과 같은 모양에
+     * 대상 플레이어 정보와, 아직 안 잡은 어종도 운영자가 알아보도록 어종마다 {@code speciesName} 을 더한다.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> viewCollection(UUID target) {
+        Map<String, Object> player = db.sql("SELECT id,nickname FROM players WHERE id=?").param(target).query((rs, i) -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", rs.getObject("id", UUID.class));
+            m.put("nickname", rs.getString("nickname"));
+            return m;
+        }).optional().orElseThrow(() -> new ApiProblem(404, "PLAYER_NOT_FOUND", "없는 플레이어예요."));
+        FishingRules table = rules.current();
+        Map<String, Object> out = new LinkedHashMap<>(collection.mine(target));
+        if (out.get("species") instanceof List<?> list) {
+            List<Map<String, Object>> named = new ArrayList<>();
+            for (Object o : list) {
+                Map<String, Object> card = new LinkedHashMap<>();
+                ((Map<?, ?>) o).forEach((k, v) -> card.put(String.valueOf(k), v));
+                FishingRules.Species s = table.byCode(String.valueOf(card.get("code")));
+                card.put("speciesName", s == null ? card.get("code") : s.name());
+                named.add(card);
+            }
+            out.put("species", named);
+        }
+        out.put("player", player);
         return out;
     }
 

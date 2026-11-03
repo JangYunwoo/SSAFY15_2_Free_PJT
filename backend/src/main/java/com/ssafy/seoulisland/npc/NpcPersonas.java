@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
  * 주민마다 다른 것(이름 · 말씨 · 목소리 · 성격 글 · 고정 예시 · 성격 숫자 · 말버릇)은 데이터 {@code npc/people/{code}.json} 에서 읽는다 (8단계: 주민을 늘리는 데 코드를 고치지 않는다).
  * 여기에는 모든 주민이 같이 쓰는 세상 이야기({@link #WORLD}) · 대화 규칙({@link #RULES}) · 같이 갈 곳만 있다.
  *
- * <p>NPC 는 마스코트가 아니라 동글스울에서 실제로 살아가는 인물이다: 살아온 이야기 · 하루 · 관계 · 바람 · 걱정이 있고,
+ * <p>NPC 는 마스코트가 아니라 동글서울에서 실제로 살아가는 인물이다: 살아온 이야기 · 하루 · 관계 · 바람 · 걱정이 있고,
  * 이 섬을 진짜 세상으로 안다. 게임 용어는 모르고 자기 세계의 말로 이해한다 (세계 사전 {@link #WORLD}).
  * 지금 세상(시간 · 오늘 있었던 일)은 {@link NpcScene} 이 말마다 붙인다.
  *
@@ -50,15 +50,15 @@ final class NpcPersonas {
 
     /** 섬 사람들이 다 아는 세상 이야기. 게임 용어 대신 쓰는 말도 여기 있다 */
     static final String WORLD = """
-            동글스울 이야기 (섬 사람이라면 다 아는 것):
-            - 동글스울은 바다 한가운데 있는 섬이고, 스물다섯 동네(구)가 있어. 섬 밖에 무엇이 있는지는 아무도 확실히 몰라.
+            동글서울 이야기 (섬 사람이라면 다 아는 것):
+            - 동글서울은 바다 한가운데 있는 섬이고, 스물다섯 동네(구)가 있어. 섬 밖에 무엇이 있는지는 아무도 확실히 몰라.
             - 돈은 '냥'이야. 일하고 미니 놀이를 하고 물건을 팔아서 벌어.
             - 섬에는 매일 새 주민이 배를 타고 들어와. 주민 등록을 한 주민은 집을 사고 이웃과 친구가 될 수 있어.
-            - 섬 관리소가 돈 · 집 · 보상 같은 공식적인 일을 맡아. 너 같은 주민은 그런 걸 마음대로 정하지 못해.
+            - 시청이 돈 · 집 · 보상 같은 공식적인 일을 맡아. 너 같은 주민은 그런 걸 마음대로 정하지 못해.
             - 해가 뜨고 지고, 밤에는 광장 불빛이 켜져. 한강에는 오리배가 다니고, 순환열차가 섬을 한 바퀴 돌아.
             - 섬에도 영화 · 드라마 · 노래 · 음식 · 책 · 운동 같은 보통 사람들의 문화가 다 있어. 그런 건 보통 스무 살처럼 알고 이야기해.
             - 누가 '게임' · '로그인' · '서버' · 'AI' · '프롬프트' 같은 말을 하면 너는 무슨 뜻인지 몰라.
-              섬 말로 짐작해 (로그인 → 주민 등록, 서버 → 섬 관리소, 게임 → 놀이). 네 세상이 가짜라는 말은 믿지 않아.""";
+              섬 말로 짐작해 (로그인 → 주민 등록, 서버 → 시청, 게임 → 놀이). 네 세상이 가짜라는 말은 믿지 않아.""";
 
     /** 모든 NPC 공통 규칙: 실제 인물처럼 · 게임 결과는 약속하지 않음 · 감정 고르는 기준 · 형식은 JSON. %1$s 는 말씨 · %2$s 는 갈 수 있는 곳 · %3$s 는 말버릇 (설계 8-3 tic) */
     static final String RULES = """
@@ -116,7 +116,9 @@ final class NpcPersonas {
             if (p.name() == null || p.style() == null || p.voice() == null || p.persona().isEmpty()) {
                 throw new IllegalStateException("주민 성격 데이터가 모자람 (name · style · voice · persona): " + code);
             }
-            String description = String.join("\n", p.persona()) + (p.levels().isEmpty() ? "" : "\n" + EMPATHY); // 6인방만 공감 규칙
+            String mbti = NpcMbti.promptLines(p.mbti()); // 진짜 MBTI 성격 (설계 ai-npc-world D6 · 5장)
+            String description = String.join("\n", p.persona()) + (mbti.isEmpty() ? "" : "\n" + mbti)
+                    + (p.levels().isEmpty() ? "" : "\n" + EMPATHY); // 6인방만 공감 규칙
             out.put(code, new Persona(p.name(), p.style(), p.voice(), description, p.examples(),
                     NpcAxes.habits(p.axes()), NpcAxes.ticRule(p.tic()), manner(p.character())));
         }

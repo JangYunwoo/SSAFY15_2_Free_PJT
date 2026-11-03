@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { campaignBody } from './adminApi.js';
 import { useOnceKey } from './useOnceKey.js';
+import { askText, askConfirm } from './adminDialog.js';
 
 // ============================================================
 //  보상 캠페인 (F-5, admin-console.md §3)
@@ -34,14 +35,14 @@ export default function Campaigns({ api }) {
     setMsg('');
     try {
       if (c.status === 'RUNNING') {
-        if (!window.confirm(`'${c.title}' 남은 ${c.pending}명에게 이어서 줄까요? (이미 받은 사람은 다시 안 받아요)`)) return;
+        if (!(await askConfirm(`'${c.title}' 남은 ${c.pending}명에게 이어서 줄까요? (이미 받은 사람은 다시 안 받아요)`))) return;
         setBusy(true);
         const r = await api.runCampaign(c.id);
         setMsg(`이어서 줬어요: ${progressText(r)}${r.progress?.pending ? ' — [이어서 지급] 을 다시 눌러 주세요' : ''}`);
         return;
       }
       const p = await api.previewCampaign(c.id);
-      const ok = window.confirm(`'${c.title}' — ${p.count}명 · 총 ${bell(p.total)}\n(1인 ${bell(c.amount)}, 오늘 남은 예산 ${bell(p.budgetLeft)})\n\n지금 명단을 고정하고 지급할까요?`);
+      const ok = await askConfirm(`'${c.title}' — ${p.count}명 · 총 ${bell(p.total)}\n(1인 ${bell(c.amount)}, 오늘 남은 예산 ${bell(p.budgetLeft)})\n\n지금 명단을 고정하고 지급할까요?`, { danger: true, twice: true, confirmText: '지급' });
       if (!ok) return;
       setBusy(true);
       const r = await api.runCampaign(c.id, p);
@@ -55,8 +56,8 @@ export default function Campaigns({ api }) {
       load();
     }
   };
-  const cancel = (c) => {
-    const reason = window.prompt(`'${c.title}' 취소 사유`, '');
+  const cancel = async (c) => {
+    const reason = await askText(`'${c.title}' 취소 사유`, '');
     if (!reason?.trim()) return;
     api.cancelCampaign(c.id, reason.trim()).then(() => { setMsg('취소했어요'); load(); }).catch((e) => setMsg(why(e)));
   };

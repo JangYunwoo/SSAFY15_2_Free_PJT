@@ -69,12 +69,34 @@ public class FishingAdminController {
         return admin.forceRegister(me.playerId(), playerId, code, body == null ? null : body.reason());
     }
 
+    /** 계정 도감 보기 — 읽기 전용 (플레이어 도감과 같은 모양 + speciesName · player) */
+    @GetMapping("/players/{playerId}/collection")
+    public Map<String, Object> collection(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId) {
+        guard.require(me.accountId());
+        return admin.viewCollection(playerId);
+    }
+
     /** 도감 모두 켜기 — 아무 계정, 보상 없음 (운영자 QA) */
     @AdminWrite("FISH_COLLECTION_UNLOCK_ALL")
     @PostMapping("/players/{playerId}/collection/unlock-all")
     public Map<String, Object> unlockAll(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId, @RequestBody ReasonBody body) {
         guard.require(me.accountId());
         return admin.unlockAll(me.playerId(), playerId, body == null ? null : body.reason());
+    }
+
+    /** 유저 상세 창 「물고기 도감 전부 보기」 스위치 상태 */
+    @GetMapping("/players/{playerId}/collection/unlock-all")
+    public Map<String, Object> unlockAllState(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId) {
+        guard.require(me.accountId());
+        return admin.unlockAllState(playerId);
+    }
+
+    /** 도감 모두 끄기 — 모두 켜기로 넣은 칸만 지움 (직접 낚은 기록은 그대로) */
+    @AdminWrite("FISH_COLLECTION_LOCK_ALL")
+    @DeleteMapping("/players/{playerId}/collection/unlock-all")
+    public Map<String, Object> lockAll(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId, @RequestParam String reason) {
+        guard.require(me.accountId());
+        return admin.lockAll(me.playerId(), playerId, reason);
     }
 
     @AdminWrite("FISH_COLLECTION_RESET")

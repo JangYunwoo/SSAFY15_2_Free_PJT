@@ -1,0 +1,9 @@
+[
+  {"id": "actor.fallback.1", "topic": "fallback", "replies": [
+    {"text": "음, 그건 제가 잘 모르는 이야기예요. 연기나 영화 이야기면 자신 있는데!", "emotion": "neutral"},
+    {"text": "어떤 뜻인지 쉽게 풀어서 말해 줄래요? 제대로 이해하고 싶어요.", "emotion": "neutral"},
+    {"text": "그건 잘 모르겠어요. 대신 오늘 공연장에서 본 관객 이야기 해 줄까요?", "emotion": "neutral", "when": {"slot": ["usher"]}},
+    {"text": "으음, 졸려서 머리가 안 돌아가요. 내일 아침에 이야기해요.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "대사 외우는 데 정신이 팔렸네요. 무슨 이야기였는지 쉽게 알려 줘요, 연기 이야기도 좋고요!", "emotion": "neutral", "when": {"slot": ["audition"]}}
+  ]}
+]

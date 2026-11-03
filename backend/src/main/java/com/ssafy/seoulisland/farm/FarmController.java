@@ -26,7 +26,7 @@ import jakarta.validation.constraints.Size;
  * GET  /api/v1/me/farms                                   내 농지 · 칸 상태 · 텃밭 아이템 수량
  * POST /api/v1/me/farms/{farmId}/plots/{slot}/plant       {cropCode}
  * POST /api/v1/me/farms/{farmId}/plots/{slot}/water
- * POST /api/v1/me/farms/{farmId}/plots/{slot}/fertilize   비료 1개로 지금 단계 바로 끝내기
+ * POST /api/v1/me/farms/{farmId}/plots/{slot}/fertilize   비료 1개로 바로 다 자라게 하기
  * POST /api/v1/me/farms/{farmId}/plots/{slot}/harvest
  * POST /api/v1/me/farms/{farmId}/expand
  * POST /api/v1/me/farm-shop/seeds                         {cropCode, quantity}

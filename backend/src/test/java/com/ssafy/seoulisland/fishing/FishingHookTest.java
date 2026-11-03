@@ -27,14 +27,14 @@ class FishingHookTest {
 
     @Test
     void impossible_mash_results_are_rejected() {
-        var hook = FishingRules.hook("A", 0.6); // 9번 · 2.6초
-        assertThat(hook.accepts(9, 1200)).isTrue();
-        assertThat(hook.accepts(8, 1200)).as("too few presses").isFalse();
-        assertThat(hook.accepts(9, 100)).as("faster than a human").isFalse();
+        var hook = FishingRules.hook("A", 0.6); // 12번 · 2.6초
+        assertThat(hook.accepts(12, 1200)).isTrue();
+        assertThat(hook.accepts(11, 1200)).as("too few presses").isFalse();
+        assertThat(hook.accepts(12, 100)).as("faster than a human").isFalse();
         assertThat(hook.accepts(60, 1200)).as("more presses than possible in that time").isFalse();
-        assertThat(hook.accepts(9, 4000)).as("after the window").isFalse();
+        assertThat(hook.accepts(12, 4000)).as("after the window").isFalse();
         assertThat(hook.accepts(null, 1200)).isFalse();
-        assertThat(hook.accepts(9, null)).isFalse();
-        assertThat(hook.accepts(9, (int) hook.fastestMs())).isTrue();
+        assertThat(hook.accepts(12, null)).isFalse();
+        assertThat(hook.accepts(12, (int) hook.fastestMs())).isTrue();
     }
 }

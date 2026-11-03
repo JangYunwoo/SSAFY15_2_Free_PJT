@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 2번작업 추가 1장 — 스토리 검토 모드.
  *
- * <p>관리자가 관리자 · QA(베타 테스터) 계정에 켜 두면, 그 계정은 게임 안에서 메인 스토리를 한 칸씩 앞 · 뒤로 넘길 수 있다.
+ * <p>관리자가 어떤 활성 계정에든 켜 두면 (QA 를 일반 계정으로도 하려고), 그 계정은 게임 안에서 메인 스토리를 한 칸씩 앞 · 뒤로 넘길 수 있다.
  * 순서는 1~6장의 단계({@link AdminStoryOpsService#CHAPTER_STEPS}) → 캠페인 막(ACT3 → ACT4 → ACT5 → FINALE). 막 안의 여권 칸 ·
  * 사업 정산은 원장 데이터라 한 칸씩 만들지 않고 막 단위로만 넘긴다 (관리자 단계 이동과 같은 단위).
  *
@@ -74,7 +74,7 @@ public class StoryReviewService {
         return m;
     }
 
-    /** 관리자: 검토 모드 켜기 · 끄기 (사유 1~500자 · 감사 로그). 켜기는 관리자 · 베타 테스터 계정만. */
+    /** 관리자: 검토 모드 켜기 · 끄기 (사유 1~500자 · 감사 로그). 켜기는 활성 계정이면 누구나 (정지 · 탈퇴 계정 제외). */
     @Transactional
     public Map<String, Object> set(UUID adminPlayerId, UUID playerId, Toggle in, String ip) {
         if (in == null || in.enabled() == null)
@@ -83,7 +83,7 @@ public class StoryReviewService {
         db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(playerId).query(UUID.class).optional()
                 .orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
         if (in.enabled() && !allowedAccount(playerId))
-            throw new ApiProblem(409, "REVIEW_MODE_NOT_ALLOWED", "스토리 검토 모드는 관리자 · 베타 테스터(QA) 계정에만 켤 수 있어요.");
+            throw new ApiProblem(409, "REVIEW_MODE_NOT_ALLOWED", "정지 · 탈퇴한 계정에는 스토리 검토 모드를 켤 수 없어요.");
         boolean before = enabled(playerId);
         if (before != in.enabled()) {
             db.sql(in.enabled() ? """
@@ -177,7 +177,7 @@ public class StoryReviewService {
     }
 
     /**
-     * 지금 자리. exact=false 는 순서표에 없는 옛 단계(예: 3장 FARM_HARVEST)에 머문 경우로, 그 장 첫 단계 바로 앞으로 본다.
+     * 지금 자리. exact=false 는 순서표에 없는 옛 단계(예: 운영 도구로 옮긴 옛 단계 코드)에 머문 경우로, 그 장 첫 단계 바로 앞으로 본다.
      */
     record Cursor(Pos pos, int index, boolean exact) {
         String key() { return pos.key(); }
@@ -232,7 +232,7 @@ public class StoryReviewService {
                 .param(playerId).query(Boolean.class).single();
     }
 
-    /** 검토 모드를 쓸 수 있는 계정: 켜져 있고, 지금도 관리자 · 베타 테스터다 (권한을 내리면 바로 막힘). */
+    /** 검토 모드를 쓸 수 있는 계정: 켜져 있고, 지금도 활성 계정이다 (정지하면 바로 막힘). */
     private boolean usable(UUID playerId) {
         return enabled(playerId) && allowedAccount(playerId);
     }
@@ -240,7 +240,7 @@ public class StoryReviewService {
     private boolean allowedAccount(UUID playerId) {
         return db.sql("""
                 SELECT EXISTS(SELECT 1 FROM players p JOIN accounts a ON a.id=p.account_id
-                               WHERE p.id=? AND a.status='ACTIVE' AND (a.role='ADMIN' OR p.beta_tester))
+                               WHERE p.id=? AND a.status='ACTIVE')
                 """).param(playerId).query(Boolean.class).single();
     }
 

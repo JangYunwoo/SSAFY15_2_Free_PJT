@@ -22,7 +22,7 @@ import {BATTLE_OBSTACLES} from './battleObstacles.js';
 import {createBattleDaylight} from './battleLighting.js';
 import {loadBattleControls,saveBattleControls,battleLook,battleRadiansPerCount,battleAction,battleMoveInput,battleKeyLabel,battleAimState} from './battleControls.js';
 import {openBattleSettings} from './battleSettings.js';
-import {BattlePointerLock,lockedBattleMotion} from './battlePointerLock.js';
+import {BattlePointerLock,lockedBattleMotion,chordedBattleButton} from './battlePointerLock.js';
 import {battleObserverPresentation,battleObserverSubject} from './battleObserver.js';
 import {audioCaption} from './battleSpatialAudio.js';
 import {BattleViewmodel} from './battleViewmodel.js';
@@ -61,6 +61,7 @@ import '../../styles/battle-menu-settings.css';
 import '../../styles/battle-round-screens.css';
 import '../../styles/battle-guidance.css';
 import '../../styles/battle-chat.css';
+import { BattleCompanion } from './battleCompanion.js';
 
 const node = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (label, action) => { const e = node('button', label, 'btn'); e.type = 'button'; e.onclick = action; return e; };
@@ -108,7 +109,13 @@ export class BattleRoyaleGame extends SurvivalGame {
     // The inherited firstPerson flag activates shooter input; cameraMode selects the actual view.
     this.cameraMode = 'third';
   }
-  start() { void this.openMain(); }
+  start() {
+    // 섬 주민과 같이 (npc-play-friends 3): 메뉴 없이 그 주민이 든 연습 경기로 바로
+    const c=this.ctx.companion?.();
+    this.companion=c?new BattleCompanion({name:c.name,onEvent:c.onEvent}):null;
+    // 에셋 · 입장 화면 준비(openMain)가 끝난 뒤 바로 연습 경기로 (준비 전 enterQueue 는 조용히 무시됨)
+    void this.openMain().then(()=>{if(this.companion&&this.presentation.ready&&this.state==='multiplayer')void this.enterQueue(true);});
+  }
   openMain() { return this.openWorkshop({main:true}); }
   onAvatar(){ super.onAvatar();this.viewmodel?.setLook(this.observerAvatarLook||this.ctx.save.look); }
   syncObserverAvatar(room=this.snapshot,me=this.me){
@@ -188,7 +195,7 @@ export class BattleRoyaleGame extends SurvivalGame {
         finally { this.saving = false; if (save?.isConnected) save.disabled = false; }
       }
     });
-    const panel = document.querySelector('.blaster-editor');panel.classList.add('battle-art-editor');panel.querySelector('.blaster-eyebrow').textContent='동글스울 · 내 그림 총'; panel.querySelector('h2').textContent = battleCategory(category).name + ' 외형 만들기';
+    const panel = document.querySelector('.blaster-editor');panel.classList.add('battle-art-editor');panel.querySelector('.blaster-eyebrow').textContent='동글서울 · 내 그림 총'; panel.querySelector('h2').textContent = battleCategory(category).name + ' 외형 만들기';
     panel.querySelector('.blaster-start-rule').textContent = '외형만 저장합니다. 피해·탄창·확대율은 카테고리 규칙이며, 경기에서는 빈손으로 출발해요.';
     panel.querySelector('[data-action="start"]').textContent = '계정에 그림 저장';
     panel.querySelector('small').textContent = '그림의 크기·총구·스코프는 전투 판정을 바꾸지 않아요. 저장은 로그인 계정에 보관돼요.';
@@ -322,7 +329,7 @@ export class BattleRoyaleGame extends SurvivalGame {
       await previous?.leave().catch(() => {}); if (epoch !== this.epoch) return;
       const current = await this.client.mine(); if (epoch !== this.epoch) return;
       if (current && current.phase !== 'finished' && !!current.practice === practice) this.client.connect(current);
-      else if(practice) await this.client.practice({look:this.ctx.save.look,difficulty:this.practiceDifficulty});
+      else if(practice) await this.client.practice({look:this.ctx.save.look,difficulty:this.practiceDifficulty,...(this.companion?{companion:this.companion.name}:{})});
       else await this.client.create({ look: this.ctx.save.look });
     } catch (e) { if (epoch === this.epoch) { this.error = e.message; this.paintLobby(true); } }
     finally { if (epoch === this.epoch) this.busy = false; }
@@ -360,7 +367,7 @@ export class BattleRoyaleGame extends SurvivalGame {
       this.playerFeedback.reset();this.pickupSelectionId=null;this.stuckFor=0;
       this.firstPerson = true; this.localMenu = false; this.state = 'play'; this.pending = []; this.predicted = { x: this.me.x, z: this.me.z }; this.yaw = this.me.yaw || 0; this.pitch = 0; this.drawHud(); this.setScoped(false);
     }
-    this.state = room.phase === 'finished' ? 'done' : 'play';
+    this.state = room.phase === 'finished' ? 'done' : 'play';this.companion?.consume(room,this.me);
     this.presentation.consume(room,this.me);
     this.playerFeedback.consume(room,this.me,performance.now());
     this.combatFeed?.consume(room,performance.now());
@@ -520,7 +527,7 @@ export class BattleRoyaleGame extends SurvivalGame {
   pauseFirstPerson() {
     if (!this.firstPerson || this.localMenu) return;this.localMenu = true; this.firing = false; this.setScoped(false); this.releaseLook(); this.sendStop();
     this.menuOpenedAt=performance.now();this.lookDragging=false;this.lastPointer=null;
-    const panel=node('section','','panel battle-result battle-menu battle-menu-s1');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','개인 메뉴');panel.append(node('span','동글스울 · 함께 노는 경기장','battle-menu-eyebrow'),node('h2','게임 메뉴'),node('p',this.training?.isTutorial?'튜토리얼 일시정지 · 시간과 목표 판정이 멈춰 있어요.':this.training?'사격 연습 · 감도를 맞춘 뒤 바로 쏴보세요.':'경기는 계속됩니다. 메뉴 중에도 피해를 받습니다.','battle-menu-notice'));
+    const panel=node('section','','panel battle-result battle-menu battle-menu-s1');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','개인 메뉴');panel.append(node('span','동글서울 · 함께 노는 경기장','battle-menu-eyebrow'),node('h2','게임 메뉴'),node('p',this.training?.isTutorial?'튜토리얼 일시정지 · 시간과 목표 판정이 멈춰 있어요.':this.training?'사격 연습 · 감도를 맞춘 뒤 바로 쏴보세요.':'경기는 계속됩니다. 메뉴 중에도 피해를 받습니다.','battle-menu-notice'));
     const settingsButton=this.training?.isAimCoach?button('에임 테스트 처음부터',()=>this.startTraining('pistol',{defaultArt:true,aimCoach:true})):button('조작 · 감도 설정',()=>openBattleSettings(this,()=>settingsButton.focus()));
     this.menuResume=button('계속하기',()=>this.resumeBattleMenu());panel.append(this.menuResume,settingsButton,button('멀티플레이 메인으로',()=>this.openMain()));
     if(this.training?.isTutorial)panel.append(node('h3',this.training.step?.title||'훈련 완료'),node('p',this.training.description(this.controls.bindings,this.controls)),node('p',this.training.status(this.controls.bindings)));
@@ -573,6 +580,8 @@ export class BattleRoyaleGame extends SurvivalGame {
     if(action==='shoulder'){this.shoulder=-(this.shoulder||1);this.hudPaintAt=0;this.paintHud();}
   }
   pointer(e) {
+    const chord=chordedBattleButton(e);
+    if(chord){if(chord.button===2){if(chord.down)this.secondaryDown(e);else this.pointerUp(e);}else if(chord.down)this.pointerDown(e);else this.pointerUp(e);return;}
     if(!this.firstPerson||!this.me?.alive||this.localMenu||this.settingsDialog?.open)return;
     const motion=lockedBattleMotion(e,this.lookControl.locked);if(!motion)return;
     const lookControls=this.training?.isAimCoach?this.training.coach.controls:this.controls;

@@ -1,91 +1,59 @@
 [
-  {"id": "fish.name.1", "reveals": ["fish.name"], "topic": "name", "replies": [
-    {"text": "첨벙. 다들 첨벙 아저씨라고 해.", "emotion": "neutral"},
-    {"text": "첨벙이야. 물에 뛰어드는 소리라서.", "emotion": "happy"},
-    {"text": "첨벙. 오리배 탈 때 붙은 이름이야.", "emotion": "neutral"},
-    {"text": "낚시꾼 첨벙. 노량진 물가에서 사십 년.", "emotion": "neutral"},
-    {"text": "이름 몰라도 돼. 낚시터 곰이면 다 알아첨벙.", "emotion": "neutral"}
-  ]},
-  {"id": "fish.age.1", "reveals": ["fish.age"], "topic": "age", "replies": [
-    {"text": "쉰여덟. 강가에서만 사십 년이야.", "emotion": "neutral"},
-    {"text": "많아. 쉰여덟이다첨벙.", "emotion": "neutral"}
-  ]},
-  {"id": "fish.home.1", "reveals": ["fish.home"], "topic": "home", "replies": [
-    {"text": "수산시장 옆 강가 오두막.", "emotion": "neutral"},
-    {"text": "오두막. 문 열면 바로 강이야첨벙.", "emotion": "happy"}
-  ]},
   {"id": "fish.family.1", "reveals": ["fish.family"], "topic": "family", "replies": [
-    {"text": "혼자 살아. 낚싯대 일곱 자루가 식구야.", "emotion": "neutral"},
-    {"text": "식구는… 낚싯대랑 이 강이지.", "emotion": "neutral"}
-  ]},
-  {"id": "fish.job.1", "reveals": ["fish.job"], "topic": "job", "replies": [
-    {"text": "낚시터 지켜. 손님 오면 줄 묶어 주고.", "emotion": "neutral"},
-    {"text": "낚시하고 그물 꿰매. 그게 다야첨벙.", "emotion": "neutral"}
-  ]},
-  {"id": "fish.like.1", "reveals": ["fish.like"], "topic": "like", "replies": [
-    {"text": "새벽 물안개. 찌가 쏙 들어가는 순간.", "emotion": "happy"},
-    {"text": "조용한 거. 고장 난 거 고치는 거첨벙.", "emotion": "neutral"}
+    {"text": "아빠는 노량진 수산시장 경매사야. 난 강가에서 혼자 살아.", "emotion": "neutral"},
+    {"text": "아빠는 내가 낚시로 먹고사는 거 아직 반신반의해. 그래도 영상은 다 봐.", "emotion": "neutral"}
   ]},
   {"id": "fish.dislike.1", "topic": "dislike", "replies": [
-    {"text": "시끄러운 거. 물고기가 다 도망가.", "emotion": "angry"},
-    {"text": "강에 쓰레기 버리는 거. 그건 못 참아.", "emotion": "angry"}
-  ]},
-  {"id": "fish.fear.1", "reveals": ["fish.fear"], "topic": "fear", "replies": [
-    {"text": "천둥. 물 위에서 번개 치면 끝이야.", "emotion": "scared"},
-    {"text": "큰 소리. 귀가 울리고 물고기도 놀라첨벙.", "emotion": "scared"}
-  ]},
-  {"id": "fish.dream.1", "reveals": ["fish.dream"], "topic": "dream", "replies": [
-    {"text": "한강 대장 다시 잡는 거. 그거 하나야.", "emotion": "happy"},
-    {"text": "그놈 한 번만 다시 걸리면 돼. 이번엔 줄 안 끊겨첨벙.", "emotion": "happy"}
+    {"text": "북적이는 데. 그리고 말만 하고 안 해 보는 거.", "emotion": "neutral"},
+    {"text": "낚싯줄 아무 데나 버리는 사람. 그건 진짜 싫어.", "emotion": "angry"}
   ]},
   {"id": "fish.worry.1", "topic": "worry", "replies": [
-    {"text": "무릎. 비 오기 전날마다 쑤셔.", "emotion": "sad"},
-    {"text": "새벽 낚시, 언제까지 할 수 있으려나.", "emotion": "sad"}
+    {"text": "구독자가 자꾸 줄어. 영상 길이를 줄여 볼까 고민 중이야.", "emotion": "sad"},
+    {"text": "메기가 진짜 있는지 가끔 나도 헷갈려. 그래서 더 던지고.", "emotion": "neutral"}
   ]},
   {"id": "fish.origin.1", "reveals": ["fish.origin"], "topic": "origin", "replies": [
-    {"text": "노량진 나루터 집. 여기서 태어났어.", "emotion": "neutral"},
-    {"text": "이 강가 토박이야첨벙.", "emotion": "neutral"}
+    {"text": "노량진 토박이야. 수산시장 뒷골목에서 컸어.", "emotion": "neutral"},
+    {"text": "스물셋까지 자동차 정비소 다녔어. 그래서 고치는 건 자신 있어.", "emotion": "neutral"}
   ]},
-  {"id": "fish.friend.1", "reveals": ["fish.with.rangi", "fish.with.catchball"], "topic": "friend", "replies": [
-    {"text": "고척 피융. 말 안 하고 같이 낚시해.", "emotion": "happy"},
-    {"text": "광장 김싸피. 물 얘기 하면 얼굴이 하얘져, 재밌어첨벙.", "emotion": "happy"}
+  {"id": "fish.friend.1", "topic": "friend", "replies": [
+    {"text": "강서 우주랑 투수 강민. 둘 다 말없이 옆에 앉는 타입이야.", "emotion": "neutral"},
+    {"text": "경동시장 복순 이모도. 과일 주면서 잔소리하는 친구.", "emotion": "happy"}
   ]},
   {"id": "fish.love.1", "topic": "love", "replies": [
-    {"text": "없어. 강이면 충분해.", "emotion": "neutral"},
-    {"text": "그런 거 물어서 뭐 해.", "emotion": "neutral"}
+    {"text": "연애? 새벽 네 시에 일어나는 사람 만나기 어려워.", "emotion": "neutral"},
+    {"text": "…그런 건 왜 물어. 지금은 메기랑 밀당 중이야.", "emotion": "surprised"}
   ]},
   {"id": "fish.secret.1", "topic": "secret", "replies": [
-    {"text": "저기 다리 셋째 기둥 밑. 잉어 자리야, 쉿.", "emotion": "happy"},
-    {"text": "한강 대장 놓친 날, 사실 좀 울었다.", "emotion": "sad", "when": {"bond": ["friend", "close"]}},
-    {"text": "김싸피 놀리는 거, 사실 걱정돼서 그래. 물가 조심하라고첨벙.", "emotion": "neutral", "when": {"bond": ["close"]}}
+    {"text": "비밀? 내 영상 배경 물소리, 반은 따로 녹음한 거야.", "emotion": "neutral"},
+    {"text": "왜가리한테 잡은 거 몰래 하나씩 줘.", "emotion": "happy"},
+    {"text": "너한테만 말할게. 사실 천둥 치는 날엔 오두막에서 이불 뒤집어써.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}},
+    {"text": "진짜 비밀인데, 메기 나온 그날 영상 원본은 아무한테도 안 보여 줬어. 너한텐 보여 줄게.", "emotion": "happy", "when": {"bond": ["close"]}}
   ]},
   {"id": "fish.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아?", "혼자야?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
-    {"text": "아니. 강이 있잖아.", "emotion": "neutral"},
-    {"text": "가끔 피융 와. 말은 안 해도 둘이면 돼첨벙.", "emotion": "happy"}
+    {"text": "혼자가 편해. 근데 가끔 우주나 강민이 오면 좋긴 해.", "emotion": "neutral"},
+    {"text": "물 보고 있으면 외로울 틈이 없어.", "emotion": "neutral"}
   ]},
   {"id": "fish.strong.1", "topic": "strong", "replies": [
-    {"text": "팔심은 아직 있어. 잉어는 버텨.", "emotion": "happy"},
-    {"text": "무릎만 빼면 세다.", "emotion": "neutral"}
+    {"text": "팔힘은 좀 돼. 잉어랑 이십 분 버틴 적 있어.", "emotion": "happy"},
+    {"text": "강한 건 모르겠고, 끝까지 기다리는 건 잘해.", "emotion": "neutral"}
   ]},
-  {"id": "fish.fishing_tip.1", "kind": "reply", "topic": "fishing_tip", "says": ["낚시 잘하는 법 알려 줘", "어떻게 하면 잘 잡혀?"], "keys": ["낚시잘", "잘잡", "잘하는법", "요령", "비법", "찌"], "polish": "allow", "replies": [
-    {"text": "찌 보지 말고 손끝으로 느껴. 툭 하고 두 번 오면 당겨.", "emotion": "happy"},
-    {"text": "큰 놈은 멀리 던져. 그리고 기다려, 그게 다야첨벙.", "emotion": "neutral"},
-    {"text": "새벽에 와. 물안개 낄 때 제일 잘 물어.", "emotion": "neutral"}
+  {"id": "fish.big_fish.1", "kind": "reply", "topic": "big_fish", "says": ["괴물 메기가 뭐야?", "메기 진짜 있어?", "전설의 메기"], "keys": ["메기", "괴물", "전설", "대물"], "polish": "allow", "replies": [
+    {"text": "삼 년 전 새벽에 카메라에 찍혔어. 팔 길이 두 배였는데 줄이 끊겼지.", "emotion": "neutral"},
+    {"text": "다들 가짜래. 그래서 잡아서 보여 주려고.", "emotion": "neutral"},
+    {"text": "요즘 다리 밑 깊은 데서 큰 물결이 자주 일어. 가까워지고 있어.", "emotion": "happy", "when": {"time": ["dawn", "morning"]}}
   ]},
-  {"id": "fish.big_fish.1", "kind": "reply", "topic": "big_fish", "says": ["한강 대장이 뭐야?", "한강 대장 잡았어?"], "keys": ["한강대장", "대장", "잉어", "큰물고기"], "polish": "allow", "replies": [
-    {"text": "팔뚝 두 개만 한 잉어. 열두 해 전에 걸었다가 줄이 끊겼어.", "emotion": "sad"},
-    {"text": "아직 이 강에 있어. 가끔 물결로 알지첨벙.", "emotion": "neutral"}
+  {"id": "fish.fishing_tip.1", "kind": "reply", "topic": "fishing_tip", "says": ["낚시 어떻게 해?", "낚시 알려 줘", "나 낚시 못 해"], "keys": ["낚시", "미끼", "찌가", "낚싯대", "매듭"], "polish": "allow", "replies": [
+    {"text": "말로 하면 길어. 이리 와, 한 번 던져 볼게.", "emotion": "happy"},
+    {"text": "찌가 쏙 들어가면 그때 당겨. 떴다고 당기면 놓쳐.", "emotion": "neutral"},
+    {"text": "매듭은 여덟 번 감고 고리로 빼. 그게 제일 안 풀려.", "emotion": "neutral"}
   ]},
-  {"id": "fish.champion.1", "kind": "reply", "topic": "champion", "says": ["오리배 챔피언이었어?", "옛날에 뭐 했어?"], "keys": ["챔피언", "오리배경주", "경주", "옛날", "왕년"], "polish": "allow", "replies": [
-    {"text": "스물부터 서른다섯까지. 오리배 경주는 내가 다 이겼어.", "emotion": "happy"},
-    {"text": "무릎 다치고 그만뒀어. 지금은 낚싯대가 더 좋아.", "emotion": "neutral"}
+  {"id": "fish.channel.1", "kind": "reply", "topic": "channel", "says": ["유튜버야?", "채널 이름 뭐야?", "영상 찍어?"], "keys": ["유튜", "채널", "영상", "구독", "촬영", "카메라"], "polish": "allow", "replies": [
+    {"text": "채널 이름은 한강 입질. 말은 거의 없고 물소리만 나와.", "emotion": "neutral"},
+    {"text": "찍는 건 쉬워. 기다리는 장면 자르는 게 어렵지.", "emotion": "neutral"},
+    {"text": "구독은 안 해도 돼. 새벽에 직접 와서 보는 게 더 좋아.", "emotion": "happy"}
   ]},
-  {"id": "fish.knee.1", "kind": "reply", "topic": "knee", "says": ["무릎 괜찮아?", "다리 아파?"], "keys": ["무릎", "다리아파", "다쳤"], "polish": "allow", "replies": [
-    {"text": "서른다섯에 다쳤어. 비 오기 전날만 쑤셔.", "emotion": "neutral"},
-    {"text": "괜찮아. 앉아서 하는 일이라 다행이지첨벙.", "emotion": "neutral"}
-  ]},
-  {"id": "fish.rod.1", "kind": "reply", "topic": "rod", "says": ["낚싯대 몇 개야?", "그 낚싯대 뭐야?"], "keys": ["낚싯대", "낚시대", "릴", "매듭", "줄묶"], "polish": "allow", "replies": [
-    {"text": "일곱 자루. 다 내가 고쳐 쓴 거야.", "emotion": "happy"},
-    {"text": "줄은 이렇게 두 번 감고 고리로 빼. 그럼 안 풀려첨벙.", "emotion": "happy"}
+  {"id": "fish.repair.1", "kind": "reply", "topic": "repair", "says": ["이거 고칠 수 있어?", "고장 났어"], "keys": ["고장", "고쳐", "수리", "엔진", "정비"], "polish": "allow", "replies": [
+    {"text": "줘 봐. 흠, 여기 나사 하나 풀렸네.", "emotion": "neutral"},
+    {"text": "정비소 다닐 때 배운 거야. 웬만한 건 뜯으면 다 보여.", "emotion": "neutral"}
   ]}
 ]

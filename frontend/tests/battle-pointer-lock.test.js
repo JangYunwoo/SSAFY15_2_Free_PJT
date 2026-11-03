@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BattlePointerLock,lockedBattleMotion} from '../src/game/minigames/battlePointerLock.js';
+import {BattlePointerLock,lockedBattleMotion,chordedBattleButton} from '../src/game/minigames/battlePointerLock.js';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 function setup(request=()=>Promise.resolve()) {
   const doc=new EventTarget(),calls=[],changes=[],errors=[];let allowed=true;
@@ -55,4 +55,13 @@ test('a browser that never acknowledges capture times out without pretending loc
 test('a fulfilled request without a capture event also expires; release and disposal cancel its deadline',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});const h=setup();h.control.request();await flush();t.mock.timers.tick(2000);assert.equal(h.errors.length,1);assert.equal(h.control.locked,false);
   h.control.request();h.control.release();t.mock.timers.tick(3000);assert.equal(h.errors.length,1);h.control.request();h.control.dispose();t.mock.timers.tick(3000);assert.equal(h.errors.length,1);
+});
+
+test('chorded buttons (aim held, then fire) arrive as pointermove and are turned into press/release',()=>{
+  assert.deepEqual(chordedBattleButton({type:'pointermove',button:0,buttons:3}),{button:0,down:true});
+  assert.deepEqual(chordedBattleButton({type:'pointermove',button:0,buttons:2}),{button:0,down:false});
+  assert.deepEqual(chordedBattleButton({type:'pointermove',button:2,buttons:3}),{button:2,down:true});
+  assert.deepEqual(chordedBattleButton({type:'pointermove',button:2,buttons:1}),{button:2,down:false});
+  assert.equal(chordedBattleButton({type:'pointermove',button:-1,buttons:3}),null);
+  assert.equal(chordedBattleButton({type:'mousemove',button:0,buttons:1}),null);
 });

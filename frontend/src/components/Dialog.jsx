@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { MODE_DOT, AI_NOTICE } from '../game/npcButtons.js';
+import { MODE_DOT } from '../game/npcButtons.js';
+import { PLAY_CHOICES, choiceKey } from '../game/npcResidents.js';
 
-// 원래 동글스울 말풍선 + 이름표, 미니게임 주민은 마지막에 "할래? / 다음에" 고르기 (퀘스트는 choices 로 문구를 바꿈)
-// 주민이 된 미니게임 주인은 [할래! · 이야기하기 · 다음에] (keys 로 무엇을 골랐는지 알림, 설계 npc-life-companion 8단계)
+// 원래 동글서울 말풍선 + 이름표, 미니게임 주인은 마지막에 김싸피 대답 목록과 같은 판으로 [나도 해볼래! · 다음에 할래] (퀘스트 · 가게는 choices 로 문구를 바꿈)
 // LLM NPC(talk)는 마지막 줄에서 입력칸이 열려 아무 말이나 걸 수 있음 (Enter 보내기 · Esc 닫기)
 // 🎤 를 누르면 말로 걸기 (다시 누르면 보냄) · 🔊 는 NPC 목소리 켜고 끄기
 // LLM NPC 행동은 버튼뿐 (말로는 안 움직임): 대답 위에 뜨는 제안 버튼 + 입력칸 위 늘 있는 버튼 줄 (▸ 는 목록을 펼침)
-// 늘 있는 버튼은 자리가 그대로: 지금 안 되면 회색 + 줄 아래 이유 한 줄 · 이름 옆 작은 점은 수다(대화 모드) · 조용(쉬는 모드) (설계 npc-life-companion 14-2 9단계)
-// 11단계: [🙋 부탁 있어?] 단추 · 받은 부탁 한 줄 · 주민 대답 [🚩 신고] · 이름표 오른쪽 회색 `AI 대사` (캐릭터 밖 고지, 문구 초안)
+// 늘 있는 버튼은 자리가 그대로: 지금 안 되면 회색 + 줄 아래 이유 한 줄 · 이름 옆 작은 점은 수다(대화 모드) · 바쁨(쉬는 모드) (설계 npc-life-companion 14-2 9단계)
+// 11단계: [🙋 부탁 있어?] 단추 · 받은 부탁 한 줄 · 주민 대답 [🚩 신고] · 이름표 오른쪽 MBTI 칩 (설계 ai-npc-world D2 — AI 고지 · 편집 버튼은 없앰)
 // 1025 #8: 주민이 부탁 · 같이 가기를 제안하면 [수락하기 | 같이 가기] [다음에 하기] 두 버튼 (누르면 대화를 맺음) · 그동안 입력칸은 흐리게
 // 게임 입구: 내 기록 · 숙련 레벨(브론즈~다이아) · 경험치 · 다음 숙련 칭호까지 (회원, progress)
-// 14-3: 이름표 끝 작은 "편집" 칩 = 내 화면에서만 주민 꾸미기 (버튼 줄 4칸은 그대로) · 별명이면 이름표에 작은 (원래 이름)
+// 14-3: 별명이면 이름표에 작은 (원래 이름) — 플레이어 "편집" 칩은 없앰 (설계 ai-npc-world D3)
+// 김싸피 대답 (메인 스토리 안내를 대사로 말한 뒤): 말풍선 오른쪽 위에 뜬 판 하나에 목록으로 (동물의숲 고르기처럼)
 export default function Dialog({ engine, dialog }) {
+  const answers = dialog.onboarding && !dialog.onboarding.speech && dialog.onboarding.buttons?.length ? dialog.onboarding.buttons : null;
   return (
     <div id="dialog">
       <span id="dialogName" style={{ background: dialog.tag }}>{dialog.name}
@@ -19,17 +21,14 @@ export default function Dialog({ engine, dialog }) {
         {dialog.npcMode && MODE_DOT[dialog.npcMode] && (
           <i className={`mode-dot ${dialog.npcMode}`} title={MODE_DOT[dialog.npcMode].title}>{MODE_DOT[dialog.npcMode].label}</i>
         )}
-        {dialog.ai && <i className="ai-tag" title={AI_NOTICE}>AI 대사</i>}
+        {dialog.mbti && <i className="mbti-tag" title={`성격 ${dialog.mbti}`}>{dialog.mbti}</i>}
         {dialog.bonus && <i className="cam-bonus-tag" title="카메라를 켜고 손(몸) 인식으로 하면 이 게임 냥이 4배예요">{dialog.bonus}</i>}
-        {dialog.look && (
-          <button type="button" className="npc-look-btn" title="꾸미기 — 내 화면에서만 몸 · 별명 바꾸기" aria-label="주민 꾸미기"
-            onMouseDown={(e) => e.preventDefault()} onClick={() => engine.openNpcLook(dialog.look)}>편집</button>
-        )}
       </span>
       <button type="button" id="dialogText" onClick={() => engine.interact()}>
         {dialog.text}
         {dialog.advanceHint && <small className="dialog-advance-hint">{dialog.advanceHint}</small>}
       </button>
+      {answers && <AnswerMenu key={answers.map((b) => b.action).join('|')} engine={engine} answers={answers} />}
       {dialog.progress && (
         <div className="game-progress" aria-label="내 게임 기록과 숙련 레벨">
           <b>{dialog.progress.head}</b>
@@ -38,14 +37,7 @@ export default function Dialog({ engine, dialog }) {
           {dialog.progress.season && <span className="game-progress-season">{dialog.progress.season}</span>}
         </div>
       )}
-      {dialog.ask && (
-        <div id="dialogChoice">
-          {(dialog.choices || ['할래!', '다음에']).map((t, i) => (
-            <button key={t} type="button" className={`choice${dialog.pick === i ? ' on' : ''}`}
-              onMouseEnter={() => engine.pickChoice(i)} onClick={() => engine.choose(dialog.keys ? dialog.keys[i] : i ? 'no' : 'yes')}>{t}</button>
-          ))}
-        </div>
-      )}
+      {dialog.ask && <ChoiceMenu engine={engine} dialog={dialog} />}
       {dialog.npc?.suggest.length > 0 && (
         <div id="dialogChoice" className="trip-choice">
           {dialog.npc.suggest.map((b) => (
@@ -53,7 +45,7 @@ export default function Dialog({ engine, dialog }) {
           ))}
         </div>
       )}
-      {dialog.onboarding && (
+      {dialog.onboarding && !answers && (
         <div className={`npc-onboarding${dialog.onboarding.speech ? '' : ' answer-only'}`} aria-label="김싸피 메인 스토리 안내">
           {dialog.onboarding.speech && <p className="npc-onboarding-speech">{dialog.onboarding.speech}</p>}
           <div id="dialogChoice" className="trip-choice">
@@ -62,6 +54,42 @@ export default function Dialog({ engine, dialog }) {
         </div>
       )}
       {dialog.talk && <TalkInput engine={engine} dialog={dialog} />}
+    </div>
+  );
+}
+
+// 주민 · 미니게임 주인 고르기 (김싸피 대답 목록과 같은 모양 · 말풍선 오른쪽 위 판 하나에 ▶ 목록)
+//  미니게임 입구는 [나도 해볼래! · 다음에 할래] · 퀘스트 · 가게는 choices 문구 그대로 · 고른 칸은 엔진(dialog.pick, ← → ↑ ↓ · 숫자 · Esc)이 정함
+function ChoiceMenu({ engine, dialog }) {
+  const labels = dialog.choices || PLAY_CHOICES;
+  return (
+    <div className="dialog-answers" role="group" aria-label="고르기">
+      {labels.map((t, i) => (
+        <button key={t} type="button" className={`dialog-answer${dialog.pick === i ? ' on' : ''}`} aria-current={dialog.pick === i || undefined}
+          onMouseEnter={() => engine.pickChoice(i)} onClick={() => engine.choose(choiceKey(dialog.keys, i))}>
+          <span>{t}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// 대답 목록: 처음엔 첫 대답에 ▶ + 형광펜 밑줄 · 마우스를 올리거나 ↑↓ 로 다른 대답을 고름 · 누르거나 Enter 로 결정
+function AnswerMenu({ engine, answers }) {
+  const [pick, setPick] = useState(0);
+  const refs = useRef([]);
+  const move = (i) => { const n = (i + answers.length) % answers.length; setPick(n); refs.current[n]?.focus(); };
+  const onKey = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); move(pick + (e.key === 'ArrowDown' ? 1 : -1)); }
+  };
+  return (
+    <div className="dialog-answers" role="group" aria-label="대답 고르기" onKeyDown={onKey}>
+      {answers.map((b, i) => (
+        <button key={b.action} ref={(el) => { refs.current[i] = el; }} type="button" className={`dialog-answer${pick === i ? ' on' : ''}`}
+          aria-current={pick === i || undefined} onMouseEnter={() => setPick(i)} onFocus={() => setPick(i)} onClick={() => engine.npcButton(b)}>
+          <span>{b.label}</span>
+        </button>
+      ))}
     </div>
   );
 }

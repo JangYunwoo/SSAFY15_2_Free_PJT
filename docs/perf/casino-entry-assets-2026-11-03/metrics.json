@@ -1,0 +1,26 @@
+{
+  "baseline": {
+    "totalMs": 19221.69999998808,
+    "constructMs": 161.10000002384186,
+    "loadMs": 17533.299999952316,
+    "compileMs": 192.9000000357628,
+    "firstFrameMs": 1334.3999999761581,
+    "cpuMeanRange": [
+      34.85,
+      86.57272727272726
+    ],
+    "assetTransferBytes": 38912430
+  },
+  "candidate": {
+    "totalMs": 5119.900000035763,
+    "constructMs": 135.19999998807907,
+    "loadMs": 3722.199999988079,
+    "compileMs": 195.69999998807907,
+    "firstFrameMs": 1071.7000000476837,
+    "cpuMeanRange": [
+      35.83181818181818,
+      69.22727272727273
+    ],
+    "assetTransferBytes": 7153906
+  }
+}

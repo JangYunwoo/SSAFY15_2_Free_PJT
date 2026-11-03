@@ -1,0 +1,90 @@
+[
+  {"id": "garden.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place} 좋아, 같이 가자! 가는 길에 화단 있으면 잠깐 구경해도 돼?", "emotion": "happy"},
+    {"text": "{place}라니 좋다. 물 한 병 챙겨서 갈게!", "emotion": "happy"},
+    {"text": "물뿌리개만 내려놓고 갈게. {place} 가자!", "emotion": "happy", "when": {"doing": ["work"]}}
+  ]},
+  {"id": "garden.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}까지? 고마워, 흙 묻은 신발은 털고 탈게.", "emotion": "happy"},
+    {"text": "{place}까지 태워 주는 거야? 창밖으로 가로수 구경해야지.", "emotion": "happy"}
+  ]},
+  {"id": "garden.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "응, 따라갈게. 너무 빨리 가지만 말아 줘.", "emotion": "happy"},
+    {"text": "좋아, 앞장서 줘. 어디 가는지 궁금하다.", "emotion": "happy"}
+  ]},
+  {"id": "garden.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "응, 이제 텃밭으로 돌아갈게. 같이 다녀서 정말 좋았어.", "emotion": "happy"},
+    {"text": "고마워. 덕분에 오늘 하루가 한결 따뜻했어.", "emotion": "happy"}
+  ]},
+  {"id": "garden.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "응, 조심히 가. 밥 꼭 챙겨 먹고!", "emotion": "happy"},
+    {"text": "잘 가, 오늘 고마웠어. 밤엔 따뜻하게 자.", "emotion": "happy", "when": {"time": ["evening", "night"]}},
+    {"text": "잘 가! 나는 마저 물 주러 갈게.", "emotion": "neutral", "when": {"time": ["morning", "noon"]}}
+  ]},
+  {"id": "garden.accept.play.1", "topic": "accept.play", "replies": [
+    {"text": "{game}, 잘은 못 해도 같이 하면 재밌겠다. 살살 해 줘!", "emotion": "happy"},
+    {"text": "좋아, {game} 한 판 하자. 끝나면 방울토마토 나눠 먹자.", "emotion": "happy"}
+  ]},
+  {"id": "garden.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "미안, 눈이 감겨서… 새벽에 물 주려면 지금 자야 해.", "emotion": "sad"},
+    {"text": "{name}, 정말 미안. 오늘은 너무 졸려서 내일 꼭 같이 가자.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "미안, 지금은 너무 졸려. {until}쯤 일어나니까 그때 다시 불러 줄래?", "emotion": "sad", "when": {"until": ["set"]}}
+  ]},
+  {"id": "garden.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가는 바람이 세서 좀 무서워. 미안, 다른 데 가면 안 될까?", "emotion": "neutral"}
+  ]},
+  {"id": "garden.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "미안, 오늘은 기운이 좀 없어서. 다음에 꼭 같이 하자.", "emotion": "sad"},
+    {"text": "오늘은 마음이 좀 가라앉아서… 그냥 화분 옆에 조용히 있고 싶어.", "emotion": "sad"}
+  ]},
+  {"id": "garden.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
+    {"text": "미안, 지금 물 주는 순서가 반쯤 남았어. 이거 끝내고 같이 가자.", "emotion": "neutral"},
+    {"text": "가고 싶은데 지금 손을 놓으면 화분들이 목말라해. 조금만 기다려 줄래?", "emotion": "sad"},
+    {"text": "{name}, 정말 미안해. 일 끝나면 내가 먼저 찾아갈게.", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금 하던 일이 있어서. {until}쯤 끝나니까 그때 같이 가자.", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "하던 건 끝까지 해야 마음이 편해서. 조금 더 친해지면 중간에 쉬어 갈지도 몰라.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ], "polish": "never"},
+  {"id": "garden.refuse.shy.1", "kind": "refuse", "topic": "refuse.shy", "replies": [
+    {"text": "우리 아직 서로 잘 모르잖아. 조금 더 얘기하고 따라갈게.", "emotion": "neutral"},
+    {"text": "미안, 처음 보는 사람을 따라가는 건 좀 조심스러워. 조금 더 친해지면 같이 가자.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ], "polish": "never"},
+  {"id": "garden.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}은 지금 같이 할 사람이 모자라네. 다음에 꼭 하자.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "미안, {game}은 내가 잘 몰라서. 노래방이나 카트는 어때?", "emotion": "neutral"}
+  ]},
+  {"id": "garden.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "우리 지금 같이 다니고 있잖아. 여기서 헤어지고 다시 하자.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "미안, 오늘은 약속이 벌써 다 찼어. 다음에 꼭 같이 가자.", "emotion": "sad"}
+  ]},
+  {"id": "garden.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 있어? 조금 더 가까이 와 줘야 같이 가지.", "emotion": "surprised"}
+  ]},
+  {"id": "garden.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "거기는 처음 듣는 곳이야. 내가 아는 데로 가면 안 될까?", "emotion": "surprised"}
+  ]},
+  {"id": "garden.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "나 계속 여기 있었는데? 후후.", "emotion": "happy"}
+  ]},
+  {"id": "garden.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 나는 텃밭으로 돌아갈게. 오늘 정말 고마웠어!", "emotion": "happy"},
+    {"text": "여기까지 하자. 또 보자, 밥 잘 챙겨 먹고!", "emotion": "happy"},
+    {"text": "집에 가서 좀 쉬어야겠다. 오늘 고마웠어.", "emotion": "neutral", "when": {"doing": ["rest", "sleep"]}}
+  ]},
+  {"id": "garden.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}, 약속! 수첩에 적어 둘게.", "emotion": "happy"},
+    {"text": "좋아, {until}에 {place}에서 보자. 늦지 않게 갈게.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "garden.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이야. {place} 같이 가자!", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "garden.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "미안, 오늘은 좀 쉬는 날이라 짧게만 얘기할게. 같이 다니는 건 다음에 하자.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "garden.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 나를 그렇게 불러 주는 거야? 새싹 돋은 것처럼 기분 좋다.", "emotion": "happy"}
+  ], "polish": "never"}
+]

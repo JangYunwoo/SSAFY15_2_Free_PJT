@@ -45,6 +45,10 @@ export const npcApi = {
   //  🗒️ 주민 수첩 (회원만, 설계 14-2 10단계): 있는 곳은 계획표 칸 · 알게 된 것은 대화에서 주민이 말해 준 사실만 text 가 옴
   notebook: () => call('GET', '/npcs/notebook', null, undefined, 10000),
 
+  // POST /api/v1/npcs/{code}/greet → 200 { npcCode, speech, emotion, voice } (6인방이 먼저 말 걸기, 설계 npc-play-friends 1)
+  //  speech 가 비면 조용히 (시간 제한: 같은 주민 3분 · 아무 주민 1분, 자는 중, 6인방 아님). voice: 미리 만든 목소리 주소 | null
+  greet: (code) => call('POST', `${npc(code)}/greet`, null, undefined, 5000),
+
   // POST /api/v1/npcs/{code}/hold → 200 { held, until } (대화창을 열면 모든 화면에서 주민이 멈춤, 설계 5-5). 한 사람 몫 3분 · 그 뒤 5분은 held=false
   hold: (code) => call('POST', `${npc(code)}/hold`, null, undefined, 5000),
 

@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 테스트 · CI 는 {@code fishing/fish-catalog.v2.json} 에서 같은 모양으로 만든다.
  *
  * <ol>
- *   <li>풀: 구역에 살고 · 접근 방식으로 닿고 · 공개된 어종. 어종이 없는 등급은 빼고 나머지 등급 확률을 100% 로 다시 나눈다.</li>
+ *   <li>풀: 구역에 살고 · 그 접근 방식 전용이고 · 공개된 어종. 물가 · 연안 배 · 먼바다 배는 서로 다른 어종만 낚는다 (minAccess = 그 어종을 낚는 접근 방식). 어종이 없는 등급은 빼고 나머지 등급 확률을 100% 로 다시 나눈다.</li>
  *   <li>등급 안에서는 어종 가중치 × 시간대 · 계절 · 미끼 배율. 배율은 등급 안 비율만 바꾼다 — 등급 확률(= 기대 수익)은 그대로, 전설 확정 없음.</li>
  *   <li>크기 구간(소형 25% … 기록급 0.5%) → 길이 → 판매가 = max(1, round(기준가 × 크기 배율)).</li>
  * </ol>
@@ -36,13 +36,16 @@ import tools.jackson.databind.json.JsonMapper;
 public final class FishingRules {
     public static final String RULE_VERSION = "fishing-rules:v2";
     public static final List<String> GRADES = List.of("S+", "S", "A", "B", "C");
+    /** 등급대: 고급(S+ · S · A) · 저급(B · C). 확률은 등급대 합(fishing_grade_mix)으로 나누고, 등급대 안에서는 어종 무게대로 */
+    public static final List<List<String>> TIERS = List.of(List.of("S+", "S", "A"), List.of("B", "C"));
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     public enum Access {
         SHORE, COASTAL_BOAT, OFFSHORE_BOAT;
 
-        public boolean reaches(Access needed) {
-            return ordinal() >= needed.ordinal();
+        /** 이 접근 방식으로 낚는 어종인지 — 이제 물가 · 배 구분 없이 모두 (강 · 바다는 구역(zones)이 가른다) */
+        public boolean catches(Species s) {
+            return true;
         }
     }
 
@@ -58,13 +61,13 @@ public final class FishingRules {
 
     public record Grade(String code, String label, int dexXp, double firstRewardRate) {}
 
-    /** 3장 등급 표: 도감 등록 경험치 · 최초 등록 보상 비율 */
+    /** 3장 등급 표: 도감 등록 경험치 · 최초 등록 보상 비율 (2026-11-03 판매가 0.46배에 맞춰 올림 — 도감 51종 합계 약 990냥 유지) */
     public static final Map<String, Grade> GRADE_INFO = Map.of(
-            "C", new Grade("C", "일반", 10, 0.20),
-            "B", new Grade("B", "고급", 25, 0.25),
-            "A", new Grade("A", "희귀", 60, 0.30),
-            "S", new Grade("S", "특급", 150, 0.40),
-            "S+", new Grade("S+", "전설", 400, 0.50));
+            "C", new Grade("C", "일반", 10, 0.45),
+            "B", new Grade("B", "고급", 25, 0.55),
+            "A", new Grade("A", "희귀", 60, 0.65),
+            "S", new Grade("S", "특급", 150, 0.85),
+            "S+", new Grade("S+", "전설", 400, 1.10));
 
     /** 미끼 코드 (기본 미끼는 배율 없음). 미끼 값은 배 이용료에 들어 있다 (설계 결정 7). */
     public static final Map<String, String> BAITS = mapOf("BASIC", "기본 미끼", "SHRIMP", "새우", "LUGWORM", "갯지렁이",
@@ -81,7 +84,7 @@ public final class FishingRules {
     public static final double MAX_MASH_PER_SECOND = 16;
 
     /**
-     * 필드 낚시 "!" 연타 (1101 #9): 진짜 입질 뒤 windowMs 안에 presses 번 눌러야 낚인다. 등급이 높을수록 많이 · 조금 길게.
+     * 필드 낚시 "!" 연타 (1101 #9): 진짜 입질 뒤 windowMs 안에 presses 번 눌러야 낚인다. 등급이 높을수록 훨씬 많이 · 조금 길게 (어려운 물고기는 잡기 힘들게).
      * 화면(frontend/src/game/fishingBite.js HOOK_BY_GRADE)과 같은 표여야 한다.
      */
     public record Hook(int presses, int windowMs) {
@@ -100,10 +103,10 @@ public final class FishingRules {
     public static Hook hook(String grade, double difficulty) {
         if (grade == null) return new Hook(4 + (int) Math.round(Math.max(0, Math.min(1, difficulty)) * 5), 2400);
         return switch (grade) {
-            case "S+" -> new Hook(16, 3000);
-            case "S" -> new Hook(12, 2800);
-            case "A" -> new Hook(9, 2600);
-            case "B" -> new Hook(6, 2400);
+            case "S+" -> new Hook(22, 3000);
+            case "S" -> new Hook(17, 2800);
+            case "A" -> new Hook(12, 2600);
+            case "B" -> new Hook(7, 2400);
             default -> new Hook(4, 2200);
         };
     }
@@ -181,16 +184,27 @@ public final class FishingRules {
     /** 구역 · 접근 방식 · 조건의 추첨 풀. 확률 합은 1 (풀이 비면 빈 목록). */
     public List<Entry> pool(Conditions c) {
         List<Species> here = species.stream().filter(s -> s.visible() && s.weight() > 0 && s.zones().contains(c.zone())
-                && c.access().reaches(s.minAccess())).toList();
+                && c.access().catches(s)).toList();
         Map<String, Double> gradeMix = mix.getOrDefault(c.access(), Map.of());
-        List<String> grades = GRADES.stream().filter(g -> gradeMix.getOrDefault(g, 0.0) > 0
-                && here.stream().anyMatch(s -> s.grade().equals(g))).toList();
-        double total = grades.stream().mapToDouble(gradeMix::get).sum();
+        // 강 · 바다 모두 고급 45 · 저급 55 (등급대 합). 등급대 안에서는 등급 비율(fishing_grade_mix)대로 — S+ 는 드물게.
+        // 이 물에 없는 등급의 몫은 같은 등급대의 다른 등급이 나눠 가진다 (한강에는 S+ 가 없어도 고급 합은 45).
+        // 같은 등급 안에서는 어종마다 거의 같은 확률 (무게 · 조건 배율)
+        List<double[]> pcts = new ArrayList<>();
+        List<List<Species>> members = new ArrayList<>();
+        for (List<String> tier : TIERS) {
+            double tierPct = tier.stream().mapToDouble(g -> gradeMix.getOrDefault(g, 0.0)).sum();
+            List<String> present = tier.stream().filter(g -> here.stream().anyMatch(s -> s.grade().equals(g))).toList();
+            double presentPct = present.stream().mapToDouble(g -> gradeMix.getOrDefault(g, 0.0)).sum();
+            for (String g : present) {
+                double pct = presentPct > 0 ? tierPct * gradeMix.getOrDefault(g, 0.0) / presentPct : 0;
+                if (pct > 0) { pcts.add(new double[] {pct}); members.add(here.stream().filter(s -> s.grade().equals(g)).toList()); }
+            }
+        }
+        double total = pcts.stream().mapToDouble(p -> p[0]).sum();
         List<Entry> out = new ArrayList<>();
-        for (String g : grades) {
-            List<Species> inGrade = here.stream().filter(s -> s.grade().equals(g)).toList();
-            double w = inGrade.stream().mapToDouble(s -> s.weight() * s.modifier(c)).sum();
-            for (Species s : inGrade) out.add(new Entry(s, gradeMix.get(g) / total * (s.weight() * s.modifier(c) / w)));
+        for (int i = 0; i < members.size(); i++) {
+            double w = members.get(i).stream().mapToDouble(s -> s.weight() * s.modifier(c)).sum();
+            for (Species s : members.get(i)) out.add(new Entry(s, pcts.get(i)[0] / total * (s.weight() * s.modifier(c) / w)));
         }
         return out;
     }

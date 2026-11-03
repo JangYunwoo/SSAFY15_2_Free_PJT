@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CUSTOM_ITEMS, slotItems, EQUIPMENT, WEAR_SLOTS, BARE, CLINIC_PARTS, SLOT_ICON as icons, wearPatch } from '../data/customization.js';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ItemIcon from './ItemIcon.jsx';
@@ -10,7 +10,7 @@ import FurnitureTryRoom from './FurnitureTryRoom.jsx';
 
 const TITLES = { ...Object.fromEntries(EQUIPMENT), furniture: '가구' };
 const WEAR = WEAR_SLOTS.map(([slot]) => slot);
-// 성형외과: 눈썹 · 눈 · 코 · 입 · 볼을 따로 사고 장착 (기본 눈썹 · 눈 · 입 · 볼은 옷장에서 무료)
+// 성형외과: 눈썹 · 눈 · 코 · 입 · 볼을 따로 사고 장착 (기본 눈썹 · 콩알 눈 · 작은 입 · 발그레 볼은 옷장에서 무료)
 const FACE_SLOTS = CLINIC_PARTS.map(([slot]) => slot);
 const FACE_PART = Object.fromEntries(CLINIC_PARTS.map(([slot, part]) => [slot, part])); // 카드 그림: 내 얼굴에 그 부위만 (민머리 · 크게)
 const RESET_NAME = { browItem: '기본 눈썹', eyeItem: '기본 눈', noseItem: '기본 코', mouthItem: '기본 입', cheekItem: '기본 볼' };
@@ -20,6 +20,7 @@ const trialPatch = (trial) => Object.assign({}, ...Object.values(trial).map((id)
 // 성수 옷가게 (회원): 상점(하나씩 입어 보고 사기) · 피팅룸(여러 벌 겹쳐 입어 보고 한 번에 사기) · 화면을 끌어 캐릭터 돌려 보기
 export default function CustomizationShop({ engine, player, kind }) {
   const [room, setRoom] = useState(false);
+  const [privateRoom, setPrivateRoom] = useState(true);
   if (kind === 'boutique' && player.customReady) return <>
     <div className="shop-tabs fit-mode">
       <button type="button" className={`chip${room ? '' : ' on'}`} onClick={() => setRoom(false)}>상점</button>
@@ -37,15 +38,26 @@ export default function CustomizationShop({ engine, player, kind }) {
     </div>
     {room ? <FurnitureTryRoom engine={engine} player={player} /> : <ItemShop engine={engine} player={player} kind={kind} />}
   </>;
-  // 미용실: 옷가게처럼 거울 앞에서 돌려 보기 (피팅룸은 옷 전용)
-  if (kind === 'salon' && player.customReady) return <>
+  // 미용실 · 성형외과: 옷가게 피팅룸처럼 따로 된 방(프라이빗 룸 · 상담실)에서 다른 주민에 가리지 않고 거울 보며 고르기 (처음부터 방 · 상점 탭은 가게 그대로)
+  //  고르는 목록은 같은 ItemShop 이라 탭을 바꿔도 입어 보던 얼굴 · 머리가 그대로
+  if (PRIVATE[kind] && player.customReady) return <>
     <div className="shop-tabs fit-mode">
+      <button type="button" className={`chip${privateRoom ? '' : ' on'}`} onClick={() => setPrivateRoom(false)}>상점</button>
+      <button type="button" className={`chip${privateRoom ? ' on' : ''}`} onClick={() => setPrivateRoom(true)}>{PRIVATE[kind]}</button>
       <button type="button" className="btn fit-front" title="화면을 끌면 캐릭터를 돌려 볼 수 있어요" onClick={() => engine.faceFront()}>↺ 정면</button>
     </div>
-    <p className="shop-hint">게임 화면을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 돌려 뒷머리도 볼 수 있어요.</p>
+    <p className="shop-hint">게임 화면을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 돌려 {kind === 'salon' ? '뒷머리' : '옆얼굴'}도 볼 수 있어요.</p>
+    {privateRoom && <BoothScene engine={engine} />}
     <ItemShop engine={engine} player={player} kind={kind} />
   </>;
   return <ItemShop engine={engine} player={player} kind={kind} />;
+}
+
+const PRIVATE = { salon: '💇 프라이빗 룸', clinic: '💬 상담실' };
+// 켜져 있는 동안 게임 화면을 따로 된 방으로 (가게 · 다른 주민 숨김 · interior.setFitting) · 상점 탭이나 가게를 나가면 되돌림
+function BoothScene({ engine }) {
+  useEffect(() => { engine.fittingRoom?.(true); return () => engine.fittingRoom?.(false); }, [engine]);
+  return null;
 }
 
 function ItemShop({ engine, player, kind }) {
@@ -83,7 +95,7 @@ function ItemShop({ engine, player, kind }) {
   return <>
     <p className="shop-desc">{slot === 'furniture' ? '같은 가구를 여러 개 살 수 있어요. 배치는 반 칸 이동 · 90도 회전으로 저장해요.'
       : slot === 'hairItem' ? '한 번 구매하면 계속 사용할 수 있어요. 헤어는 하나만 쓸 수 있고, 새로 고르면 지금 머리와 바꿔요. 주민 작품 거래소에서는 다른 주민이 그린 헤어를 살 수 있어요.'
-      : FACE_SLOTS.includes(slot) ? '성형외과에서만 살 수 있는 눈썹·눈·코·입·볼이에요. 탭을 넘겨 가며 여러 부위를 같이 입어 보고 한 번에 살 수 있어요. 기본 눈썹·눈·입·볼은 옷장에서 무료로 골라요.'
+      : FACE_SLOTS.includes(slot) ? '성형외과에서만 살 수 있는 눈썹·눈·코·입·볼이에요. 탭을 넘겨 가며 여러 부위를 같이 입어 보고 한 번에 살 수 있어요. 기본 눈썹·콩알 눈·작은 입·발그레 볼은 옷장에서 무료로 골라요.'
       : '한 번 구매하면 계속 사용할 수 있어요. 다른 부위끼리는 겹쳐 입고 같은 부위는 바꿔 입어요. 한벌옷을 입으면 상의·하의를 벗어요.'}</p>
     {slot === 'hairItem' && player.look.type !== 'human' ? <p>헤어 아이템은 사람 캐릭터 전용이에요. 동물도 옷과 액세서리를 착용할 수 있어요.</p> : <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
       <div className="shop-tabs">{choices.map((id) => <button key={id} className={`chip${slot === id ? ' on' : ''}`} onClick={() => { setSlot(id); if (face) setSelected(trial[id] || null); else { setSelected(null); engine.previewLook({}); } }}>{TITLES[id]}</button>)}</div>
@@ -115,7 +127,12 @@ function ItemShop({ engine, player, kind }) {
           {trialDone ? '모두 장착 중' : player.coins < trialCost ? '냥 부족' : trialCost ? `모두 구매·장착 · ${trialCost}냥` : '모두 장착'}
         </button>
       </div>}
-      {slot !== 'furniture' && <button className="btn" onClick={() => {
+      {/* 성형외과에서 이 부위를 입어 보는 중이면 입어 보기만 그만둠 (원래 끼던 부위로, 서버는 그대로) */}
+      {face && trial[slot] ? <button className="btn" onClick={() => {
+        const { [slot]: _, ...rest } = trial;
+        setSelected(null); tryOn(rest);
+      }}>원래대로 · {CUSTOM_ITEMS[player.look[slot]]?.name || RESET_NAME[slot]}</button>
+      : slot !== 'furniture' && <button className="btn" onClick={() => {
         const { [slot]: _, ...rest } = trial;
         if (face) { setSelected(null); tryOn(rest); }
         action(() => engine.changeLook({ [slot]: reset }, 'wear'), rest);

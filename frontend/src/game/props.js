@@ -1,5 +1,5 @@
 // ============================================================
-//  길가 · 광장 소품: 벤치 · 덤불 · 꽃 화분 (원래 동글스울 둥근 상자 그림체)
+//  길가 · 광장 소품: 벤치 · 덤불 · 꽃 화분 (원래 동글서울 둥근 상자 그림체)
 //  - 큰길 옆 잔디엔 벤치와 덤불, 광장 가장자리엔 꽃 화분, 공원엔 덤불을 드문드문
 //  - 종류마다 한 번 합친 모양을 24칸 구역별 인스턴싱으로 (멀리 있는 구역은 안 그림)
 //  - 안내판·미니게임 입구·선로·시작 지점 근처는 비워 둠
@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { T, ZN, NX, NZ, HX, HZ } from './seoulMap.js';
 import { Merger, vcMat, leafBushGeometry } from './city.js';
+import { flowerPot } from './flowerKit.js';
 import { rng } from './rng.js';
 import { clearOfResidences } from '../data/residences.js';
 import { clearOfLots } from '../data/propertyLots.js';
@@ -52,18 +53,13 @@ export function benchSpot(x, z, ry, seatH = BENCH_SEAT_H, seats = BENCH_SEATS, {
 }
 // 덤불: 나무와 같은 비늘 잎 덩어리 (city.js leafBushGeometry)
 function bushGeo(seed, lod = false) { return leafBushGeometry(seed, lod); }
-function planterGeo(seed) {
-  const M = new Merger(), r = rng(seed);
+export function planterGeo(seed) {
+  const M = new Merger();
   M.box(0.7, 0.26, 0.32, '#b07a4a', 0, 0.13, 0);
   M.box(0.74, 0.04, 0.36, '#93603a', 0, 0.27, 0);  // 테두리
   M.box(0.64, 0.03, 0.26, '#6b4a33', 0, 0.28, 0);  // 흙
-  const FL = ['#ff8fa3', '#ffd166', '#ffffff', '#c3a6ff', '#ff9a5c'];
-  const pick = [FL[(r() * FL.length) | 0], FL[(r() * FL.length) | 0]];
-  for (let i = 0; i < 7; i++) {
-    const x = -0.26 + i * 0.087, z = (r() - 0.5) * 0.14;
-    M.sphere(0.06, '#5aad78', x, 0.33, z, 1, 0.7, 1);
-    M.sphere(0.055, pick[i % 2], x, 0.4 + r() * 0.04, z);
-  }
+  // 노랑 · 보라 팬지 (광화문광장 꽃과 같은 꽃잎 · 송이마다 얼굴 방향 다름) + 사이사이 잎
+  flowerPot(M, { x0: -0.3, x1: 0.3, z0: -0.1, z1: 0.1, y: 0.295, n: 7, k: 0.95, hk: 0.45, seed, kinds: ['pansy'] });
   return M.geometry();
 }
 
@@ -97,7 +93,8 @@ export function buildProps(world) {
 
   // kind → [{x, z, ry, s}]
   const spots = { bench: [], bush: [], planter: [] };
-  const put = (kind, x, z, ry, s, rad) => { spots[kind].push({ x, z, ry, s }); world.addCollider({ type: 'c', x, z, r: rad, decor: true }); }; // 장식: 걸을 땐 지나감
+  // bushClear (랜드마크가 비운 앞마당 · 성수 옷가게): 그 자리 덤불만 빼고 그림 · 난수는 이미 썼으므로 다른 소품 자리는 그대로 (propClear 는 난수 순서를 바꿔 섬 전체 덤불이 바뀜)
+  const put = (kind, x, z, ry, s, rad) => { if (kind === 'bush' && world.bushClear?.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) return; spots[kind].push({ x, z, ry, s }); world.addCollider({ type: 'c', x, z, r: rad, decor: true }); }; // 장식: 걸을 땐 지나감
   const benchTaken = new Set();
   for (let tz = 1; tz < NZ - 1; tz++) for (let tx = 1; tx < NX - 1; tx++) {
     const k = m.i(tx, tz), t = m.tile[k], zone = m.zone[k];

@@ -258,7 +258,7 @@ export class Game {
     private readonly realTerrain: RealTerrain | null = null,
     /** Multiplayer race (grid from the room, remote cars, host clock); null = single player. */
     private readonly net: NetRace | null = null,
-    /** 관중 · 피트 크루 = 동글스울 주민 외형 (create 가 받아 둠, 못 받으면 빈 배열 → 예전 모습). */
+    /** 관중 · 피트 크루 = 동글서울 주민 외형 (create 가 받아 둠, 못 받으면 빈 배열 → 예전 모습). */
     private readonly residents: NpcLookLite[] = [],
   ) {
     // --- renderer -----------------------------------------------------
@@ -587,7 +587,7 @@ export class Game {
       loadRealTerrain(base, layout.id),
       // Real F1 bodies; primitives if the model fails.
       car.cls === 'formula' ? loadF1Model(base).catch((e) => console.warn('F1 model failed', e)) : null,
-      // 관중 6가지 · 피트 크루 4가지 = 동글스울 주민 (섬 코드는 쓸 때만 받음)
+      // 관중 6가지 · 피트 크루 4가지 = 동글서울 주민 (섬 코드는 쓸 때만 받음)
       racingNpcRoster().then((list) => pickNpcs(list, 10, layout.id.length * 31).map((n) => n.look as NpcLookLite)).catch(() => [] as NpcLookLite[]),
     ]);
     return new Game(container, config, physics, car, layout, realTerrain, net, residents);

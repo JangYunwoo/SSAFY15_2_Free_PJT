@@ -1,59 +1,38 @@
 [
-  {"id": "catchball.about_fish.1", "reveals": ["catchball.with.fish"], "kind": "reply", "topic": "about_fish", "polish": "allow", "replies": [
-    {"text": "첨벙 아저씨? 가끔 옆에 앉아서 말없이 낚시해, 그게 좋아.", "emotion": "happy"},
-    {"text": "아저씨가 물결 얘기를 해 줬어. 공이 튀는 것도 물결이랑 닮았나 생각 중이야.", "emotion": "neutral"}
-  ]},
-  {"id": "catchball.about_feed.1", "reveals": ["catchball.with.feed"], "kind": "reply", "topic": "about_feed", "polish": "allow", "replies": [
-    {"text": "누리? 펭귄이 왜 줄 서서 걷는지 물어보러 가, 다 알려 줘사슴.", "emotion": "happy"},
-    {"text": "갈 때마다 밥은 먹었냐고 먼저 물어봐. 음, 그래서 질문을 잊어버려.", "emotion": "neutral"}
-  ]},
-  {"id": "catchball.about_claw.1", "reveals": ["catchball.with.claw"], "kind": "reply", "topic": "about_claw", "polish": "allow", "replies": [
-    {"text": "탕탕? 집게 이론으로 한 시간씩 말싸움해, 걔 이론엔 구멍이 있어사슴.", "emotion": "happy"},
-    {"text": "음, 탕탕이 틀렸다고는 안 해. 근데 증명을 안 해.", "emotion": "neutral"}
-  ]},
-  {"id": "catchball.about_factory.1", "kind": "reply", "topic": "about_factory", "polish": "allow", "replies": [
-    {"text": "가산 공장장? 얼굴만 알아, 공장 기계 소리가 왜 일정한지는 궁금하더라.", "emotion": "neutral"}
-  ]},
-  {"id": "catchball.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [
-    {"text": "광장 지킴이? 이름은 들어 봤어, 첨벙 아저씨가 가끔 얘기해.", "emotion": "neutral"}
-  ]},
   {"id": "catchball.famous.1", "topic": "famous", "replies": [
-    {"text": "고척스카이돔. 지붕이 있어서 공이 바람을 안 타.", "emotion": "happy"},
-    {"text": "음, 남산 아래 숲속 카페. 소나무가 빽빽해서 공 던지기엔 별로지만 쉬기엔 최고야.", "emotion": "happy"},
-    {"text": "구로디지털단지. 밤에 불빛이 일정하게 켜져사슴.", "emotion": "neutral"},
-    {"text": "안양천 둑길. 걸으면서 물결 보면 공 튀는 거랑 닮았어.", "emotion": "neutral"},
-    {"text": "개화산. 내가 자란 숲이 거기 있어, 조용해서 좋아.", "emotion": "happy"},
-    {"text": "항동 철길. 음…그러니까 철길이 왜 곧은지 생각하게 돼.", "emotion": "neutral"}
-  ]},
-  {"id": "catchball.gocheok.1", "kind": "reply", "topic": "gocheok", "says": ["고척돔 어때?", "고척스카이돔 가 봤어?"], "keys": ["고척", "스카이돔", "돔구장", "돔", "구로"], "polish": "allow", "replies": [
-    {"text": "둥근 지붕이라 공이 바람을 안 타. 그래서 튀는 것만 볼 수 있어.", "emotion": "happy"},
-    {"text": "앞마당이 내 연습장이야. 아침엔 조용하고 좋아.", "emotion": "neutral"}
+    {"text": "고척스카이돔. 지붕이 있어서 바람 없이 공을 볼 수 있는 유일한 곳이야.", "emotion": "happy"},
+    {"text": "노량진 낚시터도 좋아. 물살 보고 있으면 공 회전이 떠올라.", "emotion": "neutral"}
   ]},
   {"id": "catchball.bell.1", "topic": "bell", "replies": [
-    {"text": "캐치볼 손님 받고 조금씩. 공책 살 만큼은 돼.", "emotion": "neutral"},
-    {"text": "음, 큰돈은 몰라. 그건 섬 관리소 일이야.", "emotion": "neutral"}
-  ]},
-  {"id": "catchball.lights.1", "topic": "lights", "replies": [
-    {"text": "밤엔 돔 지붕에 불빛이 둥글게 비쳐. 그 곡선 보는 게 좋아.", "emotion": "happy"},
-    {"text": "불빛도 그래. 물에 비치면 흔들리면서 튀어사슴.", "emotion": "neutral"}
+    {"text": "냥은 캐치볼 손님 받으면서 조금씩 벌어. 공값이랑 공책값이면 충분해.", "emotion": "neutral"},
+    {"text": "냥 필요하면 시청 가 봐. 일거리 알려 줄 거야.", "emotion": "neutral"}
   ]},
   {"id": "catchball.train.1", "topic": "train", "replies": [
-    {"text": "순환열차? 몇 번 탔어, 커브 돌 때 몸이 왜 쏠리는지 재 봤어.", "emotion": "neutral"},
-    {"text": "음, 사람 많은 칸은 피해. 맨 끝 칸이 조용해사슴.", "emotion": "neutral"}
+    {"text": "순환열차는 시간이 정확해서 좋아. 한 바퀴 몇 분인지 재 봤어.", "emotion": "happy"},
+    {"text": "열차에서 공책 쓰다가 내릴 역을 두 번 지나친 적 있어.", "emotion": "neutral"}
   ]},
   {"id": "catchball.duckboat.1", "topic": "duckboat", "replies": [
-    {"text": "오리배? 물결 보려고 한 번 탔어, 페달 밟는 건 잊어버렸어.", "emotion": "neutral"},
-    {"text": "첨벙 아저씨가 옛날 챔피언이래. 음, 그때 얘기 더 듣고 싶어.", "emotion": "happy"}
+    {"text": "오리배? 페달 힘이랑 속도 관계가 궁금하긴 해.", "emotion": "neutral"},
+    {"text": "흠, 바람 부는 날 타면 오리배가 옆으로 밀리는 거 재밌겠다.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.lights.1", "topic": "lights", "replies": [
+    {"text": "밤에 돔 불빛 켜지면 공 그림자가 두 개로 갈라져. 그거 보는 게 좋아.", "emotion": "happy"},
+    {"text": "야경? 사람 적은 데서 보는 거면 좋아.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
   ]},
   {"id": "catchball.animal.1", "topic": "animal", "replies": [
-    {"text": "다 좋아. 왜 그렇게 움직이는지 궁금해서.", "emotion": "happy"},
-    {"text": "어린이대공원 펭귄. 누리한테 물어보러 자주 가.", "emotion": "happy"},
-    {"text": "물고기. 첨벙 아저씨 옆에서 보면 물결 따라 움직여.", "emotion": "neutral"},
-    {"text": "토끼는 왜 갑자기 방향을 바꾸는지 궁금해. 튀는 공이랑 비슷해.", "emotion": "happy"},
-    {"text": "음…그러니까 조용한 애들이 좋아. 큰 소리 나면 몸이 굳거든.", "emotion": "neutral"}
+    {"text": "새들이 왜 브이 모양으로 나는지 알아? 바람 덕분에 덜 힘들대.", "emotion": "happy"},
+    {"text": "고양이가 떨어질 때 몸 돌리는 거 신기하지 않아? 회전 얘기라 궁금해.", "emotion": "happy"}
   ]},
   {"id": "catchball.photo.1", "topic": "photo", "replies": [
-    {"text": "사진? 음, 공이 날아가는 순간이면 찍고 싶어.", "emotion": "neutral"},
-    {"text": "찍어. 근데 나는 가만히 있는 게 어색해.", "emotion": "neutral"}
+    {"text": "사진? 흠, 투구 폼 찍어 주면 고마울 것 같아.", "emotion": "neutral"},
+    {"text": "찍는 건 좋은데 나 사진 찍히면 표정이 굳어.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.gocheok.1", "kind": "reply", "topic": "gocheok", "says": ["고척돔 어때?", "고척 가도 돼?"], "keys": ["고척", "돔", "스카이돔", "야구장"], "polish": "allow", "replies": [
+    {"text": "고척돔 앞 벽이 내 연습장이야. 공 튀는 각도가 일정해서 실험하기 좋아.", "emotion": "happy"},
+    {"text": "오후에 오면 캐치볼 받아 줄게. 손님 오면 나도 감이 좋아져.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.hangang.1", "kind": "reply", "topic": "hangang", "says": ["한강 좋아해?", "낚시 좋아해?"], "keys": ["한강", "강물", "물살", "노량진"], "polish": "allow", "replies": [
+    {"text": "아침에 노량진 가서 도윤 형 옆에 앉아 있어. 말은 거의 안 해, 그게 좋아.", "emotion": "happy"},
+    {"text": "물살 보면 공 회전이 떠올라. 둘 다 흐름이거든.", "emotion": "neutral"}
   ]}
 ]

@@ -1,6 +1,5 @@
 package com.ssafy.seoulisland.casino;
 
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -20,26 +19,22 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
 public class CasinoChipService {
     public static final String ITEM_CODE = "CASINO_CHIP";
     public static final int NYANG_PER_CHIP = 100;
-    private static final int MAX_PER_EXCHANGE = 1_000_000;
 
     private final JdbcClient db;
     private final BusinessOperations operations;
     private final FarmInventory inventory;
     private final Island island;
     private final CasinoWallet wallet;
-    private final CasinoDailyLossCap lossCap;
 
-    public CasinoChipService(JdbcClient db, BusinessOperations operations, FarmInventory inventory, Island island,
-            CasinoDailyLossCap lossCap) {
+    public CasinoChipService(JdbcClient db, BusinessOperations operations, FarmInventory inventory, Island island) {
         this.db = db;
-        this.lossCap = lossCap;
         this.wallet = new CasinoWallet(db);
         this.operations = operations;
         this.inventory = inventory;
         this.island = island;
     }
 
-    public record ExchangeRequest(String direction, int quantity) {}
+    public record ExchangeRequest(String direction, long quantity) {}
 
     @Transactional(readOnly = true)
     public Map<String, Object> balance(PlayerPrincipal me) {
@@ -49,7 +44,6 @@ public class CasinoChipService {
         out.put("coinBalance", coins(player));
         out.put("chipBalance", chips(player));
         out.put("nyangPerChip", NYANG_PER_CHIP);
-        out.put("dailyLoss", lossCap.view(player, Instant.now()));
         return out;
     }
 
@@ -58,9 +52,9 @@ public class CasinoChipService {
         requireCasino(me);
         if (request == null || !("BUY".equals(request.direction()) || "SELL".equals(request.direction())))
             throw new ApiProblem(400, "INVALID_DIRECTION", "환전 방향을 선택해 주세요.");
-        int quantity = request.quantity();
-        if (quantity < 1 || quantity > MAX_PER_EXCHANGE)
-            throw new ApiProblem(400, "INVALID_QUANTITY", "칩은 한 번에 1~1,000,000개 환전할 수 있어요.");
+        long quantity = request.quantity();
+        if (quantity < 1 || quantity > Long.MAX_VALUE / NYANG_PER_CHIP)
+            throw new ApiProblem(400, "INVALID_QUANTITY", "칩 수량은 1개 이상이며 교환 금액을 계산할 수 있는 정수 범위여야 해요.");
         UUID player = player(me, true);
         String direction = request.direction();
         return operations.execute(player, "CASINO_CHIP_EXCHANGE", key,
@@ -72,14 +66,12 @@ public class CasinoChipService {
                     if ("BUY".equals(direction)) {
                         long pendingPayout = db.sql("SELECT coalesce(sum(amount::bigint*20),0) FROM casino_roulette_wheel_bets WHERE player_id=? AND payout IS NULL")
                                 .param(player).query(Long.class).single();
-                        if ((long) held + quantity + pendingPayout > Integer.MAX_VALUE)
+                        if (held > Integer.MAX_VALUE - pendingPayout - quantity)
                             throw new ApiProblem(422, "CHIP_LIMIT", "가방에 더 많은 칩을 보관할 수 없어요.");
-                        lossCap.requireRoom(player, amount, Instant.now());
                         balance = inventory.debit(player, amount, "CASINO_CHIP_BUY", operation, operation);
                         after = wallet.change(player, quantity, "CASINO_CHIP_BUY", operation);
                     } else {
                         if (held < quantity) throw new ApiProblem(422, "INSUFFICIENT_CHIP", "카지노 칩이 모자라요.");
-                        lossCap.requireCashable(player, quantity);
                         after = wallet.change(player, -quantity, "CASINO_CHIP_SELL", operation);
                         balance = inventory.credit(player, amount, "CASINO_CHIP_SELL", operation, operation);
                     }

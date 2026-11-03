@@ -75,6 +75,6 @@ test('admin review mode text and reason check', () => {
   assert.equal(reviewReasonError('x'.repeat(501)), '사유는 500자 이내로 써 주세요.');
   assert.equal(reviewReasonError('대사 검토'), null);
   assert.match(reviewModeSummary({ enabled: true, enabledAt: '2026-10-31T00:00:00Z', reason: '대사 검토' }), /^켜짐 · .* · 사유: 대사 검토$/);
-  assert.equal(reviewModeSummary({ enabled: false, allowed: false }), '꺼짐 · 관리자 · 베타 테스터 계정에만 켤 수 있어요');
+  assert.equal(reviewModeSummary({ enabled: false, allowed: false }), '꺼짐 · 정지 · 탈퇴한 계정에는 켤 수 없어요');
   assert.equal(reviewModeSummary({ enabled: false, allowed: true }), '꺼짐');
 });

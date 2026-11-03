@@ -143,6 +143,15 @@ final class NpcScene {
         NpcCareer.Result career = full ? NpcCareer.yesterday(npcCode, state.day()) : null;
         if (career != null) {
             parts.add("어제 한 일: " + career.line());
+            // 돈 · 집 (npc-play-friends 4): 서버 계산 사실 — 액수는 안 알려 줘서 지어내지 않게 비율만
+            NpcCareer.Progress p = NpcCareer.progress(npcCode, state.day());
+            if (p != null && p.life() != null) {
+                parts.add(p.life().line(state.day()));
+            }
+            // 인생 목표 (설계 ai-npc-world 8-1, S5): 서버 계산 사실 — LLM 이 진행을 지어내지 않게 그대로
+            if (p != null && p.quest() != null) {
+                parts.add(p.quest().line());
+            }
         }
         // 6인방 오늘 만남 (4번 작업 6단계): 계획표에 있는 사실만 — LLM 이 약속을 지어내지 않게
         String meets = full ? meetLine(npcCode, state.day(), state.minute()) : null;

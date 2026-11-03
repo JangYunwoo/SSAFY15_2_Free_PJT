@@ -2,6 +2,13 @@
 //  칸 상태는 서버(GET /me/farms)가 정하고, 여기서는 표시만 정한다. 남은 시간은 서버 시각 차이를 보정해 센다.
 import { CROP, CROPS, FERTILIZER } from '../data/catalog.js';
 
+// 칸(slot) → 폰 표의 [줄, 열]: 농장 빌딩 텃밭을 지금 보는 쪽(facing 'N' | 'E' | 'S' | 'W')에서 본 모양 그대로
+//  빌딩 배치(farmTowerLayout.lotCell)는 0번 줄이 남쪽 · 한 줄 안 서 → 동. 폰 위쪽 = 보는 쪽(먼 쪽) · 왼쪽 = 보는 쪽 기준 왼손
+export function plotCell(slot, facing = 'N') {
+  const r = Math.floor(slot / 4), c = slot % 4;
+  return facing === 'S' ? [r, 3 - c] : facing === 'E' ? [3 - c, 3 - r] : facing === 'W' ? [c, r] : [3 - r, c];
+}
+
 // 아이템 코드 → { name, icon, sellPrice, cropCode, role } (씨앗 · 작물 · 희귀 작물 · 비료)
 export const FARM_ITEMS = Object.fromEntries([
   ...CROPS.flatMap((c) => [
@@ -30,15 +37,16 @@ export function plotState(plot) {
 /** 서버 시각 − 내 시각 (ms). 남은 시간을 내 시계로 셀 때 더한다. */
 export const clockSkew = (serverTime, localNow = Date.now()) => (serverTime ? Date.parse(serverTime) - localNow : 0);
 
-/** 농지 하나 요약: 물 필요 칸 수 · 수확 가능 칸 수 · 가장 이른 다음 단계 시각(ms, 서버 기준) */
+/** 농지 하나 요약: 물 필요 칸 수 · 수확 가능 칸 수 · 가장 이른 다음 단계 시각 · 가장 이른 다 자라는 시각(ms, 서버 기준) */
 export function farmSummary(farm) {
-  let water = 0, ripe = 0, next = null;
+  let water = 0, ripe = 0, next = null, harvest = null;
   for (const p of farm?.plots || []) {
     if (p.harvestable) ripe++;
     else if (p.needsWater) water++;
     if (p.readyAt) { const t = Date.parse(p.readyAt); if (next == null || t < next) next = t; }
+    if (p.harvestAt) { const t = Date.parse(p.harvestAt); if (harvest == null || t < harvest) harvest = t; }
   }
-  return { water, ripe, next };
+  return { water, ripe, next, harvest };
 }
 
 /** 여러 농지 중 가장 이른 다음 단계 시각 (그때 한 번만 다시 불러온다). */
@@ -55,7 +63,7 @@ export function leftText(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** 작물이 다 자라기까지 (물을 바로바로 줄 때, 서버 배속 반영, 초) */
+/** 작물이 다 자라기까지 (물 한 번 준 뒤, 서버 배속 반영, 초) */
 export const growSeconds = (crop, timeScale = 1) => crop.stageSeconds.reduce((sum, s) => sum + Math.max(1, Math.ceil(s / (timeScale > 0 ? timeScale : 1))), 0);
 
 /** 초 → "9분" · "1시간 30분" · "45초" */
@@ -84,7 +92,7 @@ export function plantingSeed(inventory = {}, remembered = null) {
 }
 
 /**
- * 밭 칸 앞 E 알약 문구. hints: { fertilizers: 가진 비료 수(있으면 자라는 칸 E = 비료 주기),
+ * 밭 칸 앞 E 알약 문구. hints: { fertilizers: 가진 비료 수(있으면 물을 준 칸 E = 비료 주기 → 바로 수확),
  *  inventory · seed: 가방 · 마지막으로 고른 작물 코드 (빈 칸 E 로 무엇을 심는지, 여러 종류면 R 로 바꾸기) }
  */
 export function plotPrompt(plot, now, { fertilizers = 0, inventory = null, seed = null } = {}) {
@@ -99,9 +107,9 @@ export function plotPrompt(plot, now, { fertilizers = 0, inventory = null, seed 
   if (st.kind === 'unknown') return `${n} · 알 수 없는 작물`;
   if (plot.harvestable) return `🧺 ${st.crop.name} 거두기`;
   if (plot.needsWater) return `💧 ${st.crop.name}에 물 주기`;
-  const left = plot.readyAt ? leftText(Date.parse(plot.readyAt) - now) : '';
-  if (plot.readyAt && fertilizers > 0) return `${FERTILIZER.icon} ${st.crop.name}에 ${FERTILIZER.name} 주기 · ${left}`;
-  return `${st.crop.name} 자라는 중 · ${left}`;
+  if (fertilizers > 0) return `${FERTILIZER.icon} ${st.crop.name}에 ${FERTILIZER.name} 주기 · 바로 수확`;
+  const left = plot.harvestAt ? leftText(Date.parse(plot.harvestAt) - now) : '';
+  return `${st.crop.name} 자라는 중 · 다 자라기까지 ${left}`;
 }
 
 /**
@@ -116,11 +124,11 @@ export function farmerLine({ member, loaded, farms = [], inventory = {}, now = D
   for (const f of farms) for (const p of f.plots) {
     if (p.cropCode) planted++;
     if (p.harvestable) ripe++; else if (p.needsWater) water++;
-    if (p.readyAt) { const t = Date.parse(p.readyAt); if (next == null || t < next) next = t; }
+    if (p.harvestAt) { const t = Date.parse(p.harvestAt); if (next == null || t < next) next = t; }
   }
   if (ripe) return { line: `다 익었어! 얼른 거둬.\n수확할 칸이 ${ripe}개 있구먼.`, action: 'farm' };
   if (water) return { line: `물 줘야 하는 칸이 ${water}개 있구먼.\n칸 앞에서 E를 누르면 물을 줄 수 있어.`, action: 'farm' };
-  if (planted && next != null) return { line: `다음 단계까지 ${leftText(next - now)} 남았구먼.\n조금만 기다려 봐.`, action: 'farm' };
+  if (planted && next != null) return { line: `다 자라기까지 ${leftText(next - now)} 남았구먼.\n급하면 비료를 줘 봐. 바로 거둘 수 있어.`, action: 'farm' };
   const seeds = CROPS.reduce((n, c) => n + (inventory[c.seedItem] || 0), 0);
   if (!seeds) return { line: '씨앗이 없구먼.\n광장 옆 농장 상점에서 살 수 있어.', action: null };
   return { line: '씨앗을 심어 볼까?\n빈 칸 앞에서 E를 누르면 돼.', action: 'farm' };

@@ -13,7 +13,7 @@ import { shopFront, easel, wateringCan, planterBox, gumball, basket, cart, bunti
 
 const W = 4.4, D = 3.4;
 
-// 동글스울 은행 모델: seoul-building-kit-v1 의 한국은행 구 본관 (Blender 제작 · 1m 단위 · 정면 +z · 바닥 y=0)
+// 동글서울 은행 모델: seoul-building-kit-v1 의 한국은행 구 본관 (Blender 제작 · 1m 단위 · 정면 +z · 바닥 y=0)
 //  원본은 폭 30.8m 라 섬 크기로 줄임. 부지·나무·가로등(GEO-SITE*)과 실제 은행 이름 글자(GEO-BRANDING)는 빼고
 //  건물(GEO-BUILDING*)만 씀 — 바닥 광장과 간판은 게임이 그림
 const BANK_GLB = `${import.meta.env.BASE_URL}models/bank_of_korea.glb`;
@@ -135,11 +135,15 @@ export const SHOP_BUILDERS = {
     // 창 안의 마네킹 (머리 + 원피스)
     for (const sx of [-1.45, 1.45]) { M.sphere(0.13, '#fff8ec', sx, 1.72, D / 2 - 0.2); M.cyl(0.16, 0.26, 0.55, sx < 0 ? '#ffd166' : '#c3a6ff', sx, 1.35, D / 2 - 0.2, 10); }
     // 문 앞: 뽑기 기계 · 물뿌리개 튤립 · 노란·분홍 장바구니 · 카트 · 칠판
-    gumball(M, { x: -2.55, z: D / 2 + 0.55, col: '#ff8fa3' }); colC(-2.55, D / 2 + 0.55, 0.25);
+    gumball(M, { x: -2.55, z: D / 2 + 0.55, col: '#ff8fa3', add }); colC(-2.55, D / 2 + 0.55, 0.25);
     wateringCan(M, { x: -1.0, z: D / 2 + 0.6 });
     basket(M, { x: 1.55, z: D / 2 + 1.25, col: '#ffd166' }); basket(M, { x: 1.95, z: D / 2 + 1.35, col: '#ff8fa3' });
-    cart(M, { x: 2.0, z: D / 2 + 0.55, ry: -0.4 }); colC(2.0, D / 2 + 0.55, 0.3); // 데크 오른쪽 끝 (동쪽 경계는 동백 덤불 자리)
+    cart(M, { x: 2.0, z: D / 2 + 0.55, ry: -0.4, y: 0.145 }); // 데크 위 (데크 윗면 0.145) colC(2.0, D / 2 + 0.55, 0.3); // 데크 오른쪽 끝 (동쪽 경계는 동백 덤불 자리)
     easel(M, add, { x: 1.1, z: D / 2 + 0.5, text: '새 옷\n들어왔어요!' });
+    // 문 앞 잔디는 비움: 길가 가로등 · 꽃 없는 덤불이 가게 정면(첫 튜토리얼 '짜잔' 컷)을 가렸음 (1102) · 동쪽 동백 덤불은 그대로
+    //  그 자리 것만 빼고 다른 데로 옮기지 않음 (섬의 다른 가로등 · 덤불 자리는 그대로): lampClear → world.buildLamps · bushClear → props.js
+    const door = ctx.world.interactables.find((it) => it.shop === 'boutique');
+    if (door) { const c = { x: door.x + 0.5, z: door.z + 2.2, r: 1.6 }; (ctx.world.lampClear ||= []).push(c); (ctx.world.bushClear ||= []).push(c); }
     sign('성수 옷가게', '성수 옷가게 (성동구)', ['성수동 카페거리 옆 옷가게예요.\n옷을 사고, 안 입는 옷은 반값에 팔 수 있어요.'], -2.9, D / 2 + 0.9);
   },
   // ── 강남구: 뷰티 성형외과 (연분홍 벽 · 민트 금속 지붕 · 하트 아치 간판 · 분홍 줄무늬 차양 · 옆으로 내민 십자 간판 · 문 앞 전신 거울) ──
@@ -259,14 +263,14 @@ export const SHOP_BUILDERS = {
     registerDoor(world, l, 'cardealer', '자동차 매장 들어가기', -1.615, 1.53); // 모델 왼쪽 로비 계단 앞
     sign('자동차 매장', '부릉부릉 자동차 매장 (노원구)', ['운전면허시험장 옆 VOVOL 전시장이에요.\n주민들이 직접 그린 자동차 디자인을 사고팔 수 있어요.'], -3.6, D / 2 + 0.9);
   },
-  // ── 영등포구 여의도: 동글스울 은행 (한국은행 구 본관 모델 · 네 모서리 돔 · 가운데 현관) ──
+  // ── 영등포구 여의도: 동글서울 은행 (한국은행 구 본관 모델 · 네 모서리 돔 · 가운데 현관) ──
   bank(ctx) {
     const { add, sign, col, world, l } = ctx;
     const k = BANK_SCALE, hw = 15.4 * k, back = 8.9 * k, face = 8.6 * k, porch = 11 * k;
     col(-hw, hw, -back, face);
     // 문 앞에서 E → 은행 안 (모델에 문 동작은 없어서 현관 앞 자리로 둠)
     const s = l.scale || 1;
-    const it = { x: l.x, z: l.z + (porch + 0.7) * s, r: 1.5, label: '동글스울 은행 들어가기', kind: 'shop', shop: 'bank', ret: [l.x, l.z + (porch + 0.7) * s + 0.8] };
+    const it = { x: l.x, z: l.z + (porch + 0.7) * s, r: 1.5, label: '동글서울 은행 들어가기', kind: 'shop', shop: 'bank', ret: [l.x, l.z + (porch + 0.7) * s + 0.8] };
     world.interactables.push(it);
     // 첫 튜토리얼 로또 장면: 현관을 비스듬히 바라보는 카메라 앞의 벚나무를 비움.
     (world.viewClear ||= []).push(
@@ -285,7 +289,7 @@ export const SHOP_BUILDERS = {
     loadBankModel().then((model) => { stand.removeFromParent(); add(model.clone()); })
       .catch((e) => console.warn('은행 모델을 불러오지 못해 자리 건물로 둡니다', e));
     // 현관 위 간판 (모델의 실제 은행 이름 글자는 빼고 섬 이름으로)
-    signboard(add, '동글스울 은행', { w: 1.5, h: 0.34, bg: '#3b4a6b', fg: '#ffe9a8', y: 4.4 * k, z: porch + 0.04 });
-    sign('동글스울 은행', '동글스울 은행 (영등포구)', ['여의도 한가운데, 한국은행 구 본관을 닮은 동글스울 은행이에요.\n매일 오후 5시에 로또를 추첨하고, 당첨금은 은행 창구에서 받아요. 집을 살 때 모자란 냥은 대출도 돼요.'], -1.7, porch + 0.9);
+    signboard(add, '동글서울 은행', { w: 1.5, h: 0.34, bg: '#3b4a6b', fg: '#ffe9a8', y: 4.4 * k, z: porch + 0.04 });
+    sign('동글서울 은행', '동글서울 은행 (영등포구)', ['여의도 한가운데, 한국은행 구 본관을 닮은 동글서울 은행이에요.\n매일 오후 5시에 로또를 추첨하고, 당첨금은 은행 창구에서 받아요. 집을 살 때 모자란 냥은 대출도 돼요.'], -1.7, porch + 0.9);
   },
 };

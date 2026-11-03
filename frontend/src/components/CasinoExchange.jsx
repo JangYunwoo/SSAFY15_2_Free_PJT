@@ -4,8 +4,8 @@ import { casinoChipApi } from '../api/casinoChipApi.js';
 import { newKey } from '../api/v1.js';
 import { sfx } from '../game/sfx.js';
 import { ui } from '../game/ui.js';
-import { casinoExchangeQuantity } from './casinoExchangeQuantity.js';
-import { casinoLossSummary } from './casinoSafety.js';
+import { casinoExchangeQuantity, clampCasinoExchangeInput } from './casinoExchangeQuantity.js';
+import { CASINO_RTP_NOTICE } from './casinoSafety.js';
 
 const RATE = 100;
 const CHIP_IMAGE = `${import.meta.env.BASE_URL || '/'}assets/casino-chip-red-45deg.png`;
@@ -27,15 +27,18 @@ export default function CasinoExchange({ engine, player }) {
     return () => { alive = false; };
   }, []);
 
-  // 오늘 순손익 · 한도는 서버가 센다. 교환이 끝날 때마다 다시 받아 온다.
-  function refreshLoss() {
-    casinoChipApi.balance().then((data) => setState((old) => ({ ...old, dailyLoss: data.dailyLoss }))).catch(() => {});
-  }
-  const loss = casinoLossSummary(state.dailyLoss);
+  const maximums = { BUY: Math.floor(state.coinBalance / RATE), SELL: state.chipBalance };
+  useEffect(() => {
+    if (state.loading) return;
+    setQuantities((old) => ({
+      BUY: clampCasinoExchangeInput(old.BUY, Math.floor(state.coinBalance / RATE)),
+      SELL: clampCasinoExchangeInput(old.SELL, state.chipBalance),
+    }));
+  }, [state.loading, state.coinBalance, state.chipBalance]);
 
   async function exchange(direction) {
     if (busy || state.loading) return;
-    const { count, error: quantityError } = casinoExchangeQuantity(quantities[direction]);
+    const { count, error: quantityError } = casinoExchangeQuantity(clampCasinoExchangeInput(quantities[direction], maximums[direction]));
     if (quantityError) {
       setNotice({ direction, error: true, text: quantityError });
       return;
@@ -59,14 +62,12 @@ export default function CasinoExchange({ engine, player }) {
       setNotice({ direction, text: direction === 'BUY'
         ? `${count.toLocaleString()}칩을 받았어요.` : `${cost.toLocaleString()}냥을 받았어요.` });
       sfx.coin();
-      refreshLoss();
     } catch (error) {
       if (error.status) pending.current.delete(request);
       const shortage = error.code === 'INSUFFICIENT_COIN' || error.code === 'INSUFFICIENT_ITEM';
       setNotice({ direction, error: true, text: shortage
         ? (direction === 'BUY' ? '냥이 부족해요.' : '칩이 부족해요.')
         : error.message || '환전에 실패했어요. 다시 시도해 주세요.' });
-      if (error.code === 'CASINO_DAILY_LOSS_CAP') refreshLoss();
       sfx.miss();
     } finally { setBusy(null); }
   }
@@ -81,9 +82,7 @@ export default function CasinoExchange({ engine, player }) {
       : state.error ? <p role="alert" className="make-error">{state.error}</p>
         : <>
         <div className="casino-exchange-safety" role="note">
-          <p>{loss.notice}</p>
-          {loss.today && <p><b>{loss.today}</b></p>}
-          {loss.alert && <p className={loss.reached ? 'error' : ''} role="status">{loss.alert}</p>}
+          <p>{CASINO_RTP_NOTICE}</p>
         </div>
         <div className="casino-exchange-list">
           {products.map((product) => {
@@ -101,15 +100,23 @@ export default function CasinoExchange({ engine, player }) {
                 <b>{total == null ? '—' : total.toLocaleString()}{product.ownedUnit}</b>
                 <small>보유 {product.owned.toLocaleString()}{product.ownedUnit}</small>
               </div>
-              <label className="casino-exchange-count">수량
-                <input type="number" min="1" max="1000000" step="1" inputMode="numeric"
-                  aria-label={`${product.name} 교환 수량`} value={quantities[product.direction]} disabled={!!busy}
-                  onChange={(event) => {
-                    setQuantities((old) => ({ ...old, [product.direction]: event.target.value }));
+              <div className="casino-exchange-count">
+                <label>수량
+                  <input type="number" min="1" max={maximums[product.direction]} step="1" inputMode="numeric"
+                    aria-label={`${product.name} 교환 수량`} value={quantities[product.direction]} disabled={!!busy}
+                    onChange={(event) => {
+                      setQuantities((old) => ({ ...old, [product.direction]: clampCasinoExchangeInput(event.target.value, maximums[product.direction]) }));
+                      setNotice(null);
+                    }} />
+                </label>
+                <button type="button" className="casino-exchange-max" aria-label={`${product.name} 최대 수량`}
+                  disabled={!!busy || maximums[product.direction] < 1}
+                  onClick={() => {
+                    setQuantities((old) => ({ ...old, [product.direction]: String(maximums[product.direction]) }));
                     setNotice(null);
-                  }} />
-              </label>
-              <button type="button" className="btn casino-exchange-button" disabled={!!busy || (product.direction === 'BUY' && loss.reached)}
+                  }}>최대</button>
+              </div>
+              <button type="button" className="btn casino-exchange-button" disabled={!!busy || maximums[product.direction] < 1}
                 onClick={() => exchange(product.direction)}>{busy === product.direction ? '교환 중…' : '교환'}</button>
               {notice?.direction === product.direction && <p className={`casino-exchange-message${notice.error ? ' error' : ''}`} role="status">{notice.text}</p>}
             </div>;

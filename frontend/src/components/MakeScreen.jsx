@@ -8,11 +8,11 @@ import { canContinueFromName } from './makeNameValidation.js';
 
 // 주민 만들기: 이름 → 기본(성별·피부) → 옷 색 → 완성 (한 단계씩) · 주민은 사람만
 // 처음 고를 수 있는 건 성별·피부색·윗옷 색·바지 색뿐. 얼굴은 콩알 눈, 머리는 남자 짧은 머리 · 여자 단발
-// 다른 눈·입은 옷장(무료), 특별한 눈·코·입은 압구정 성형외과, 다른 머리는 홍대 미용실에서 바꿈
+// 다른 눈·코·입·볼은 압구정 성형외과(옷장 무료는 콩알 눈·작은 입·발그레·눈썹뿐), 다른 머리는 홍대 미용실에서 바꿈
 // 고를 때마다 오른쪽(좁은 화면은 위) 3D 캐릭터가 바로 바뀜 · 드래그로 돌려 볼 수 있음
 const STEPS = [
   { id: 'name', label: '이름', title: '이름이 뭐예요?', desc: '섬 주민들이 부를 이름이에요. 8글자까지 쓸 수 있어요.' },
-  { id: 'base', label: '나', title: '어떤 주민인가요?', desc: '눈·입은 옷장에서, 특별한 눈·코·입은 압구정 성형외과, 머리 모양·색은 홍대 미용실에서 바꿀 수 있어요.', zoom: 'face' },
+  { id: 'base', label: '나', title: '어떤 주민인가요?', desc: '눈·코·입·볼은 압구정 성형외과, 머리 모양·색은 홍대 미용실에서 바꿀 수 있어요.', zoom: 'face' },
   { id: 'outfit', label: '옷', title: '처음 입을 옷 색', desc: '다른 옷은 성수 옷가게에서 살 수 있어요.' },
   { id: 'done', label: '완성', title: '이 모습으로 할까요?', desc: '' },
 ];
@@ -177,7 +177,6 @@ export default function MakeScreen({ engine }) {
               <div>
                 <b>{name.trim()}</b>
                 <span>광화문광장에서 시작해요</span>
-                <p className="make-note">{account ? `지금 ${engine.saved()?.coins ?? 0}냥이에요. 농부의마켓 보리의 과일 퀘스트를 해 보세요!` : '처음 냥은 0개예요. 손님 체험의 냥은 이 브라우저에 저장돼요.'}</p>
               </div>
             </div>
           )}
@@ -186,7 +185,7 @@ export default function MakeScreen({ engine }) {
         <div className="make-foot">
           <button type="button" className="btn" onClick={() => go(step - 1)} disabled={busy}>{step === 0 ? '처음으로' : '이전'}</button>
           {cur.id === 'done'
-            ? <button type="button" className="btn big green" onClick={start} disabled={busy}>{busy ? '이사 가는 중…' : '동글스울로 출발!'}</button>
+            ? <button type="button" className="btn big green" onClick={start} disabled={busy}>{busy ? '이사 가는 중…' : '동글서울로 출발!'}</button>
             : <div className="make-foot-actions">
               {cur.id === 'name' && account && !nicknameLocked && <button type="button" className="btn" disabled={checking || !name.trim()} onClick={checkNickname}>{checking ? '확인 중…' : '중복 확인'}</button>}
               <button type="button" className="btn green" disabled={busy || (cur.id === 'name' && !nameCanContinue)} onClick={() => go(step + 1)}>다음 ▶</button>

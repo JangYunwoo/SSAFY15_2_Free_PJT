@@ -111,8 +111,7 @@ public final class ContentTiers {
     public static List<String> missionContent(int chapter, String step, String status) {
         if (!"ACTIVE".equals(status) || step == null) return List.of();
         Mission mission = MISSIONS.get(step);
-        boolean legacyFarmChapter = chapter == 3 && List.of("FARM_HARVEST", "SELL_AT_BOOTH").contains(step);
-        return mission == null || mission.chapter() != chapter && !legacyFarmChapter ? List.of() : mission.content();
+        return mission == null || mission.chapter() != chapter ? List.of() : mission.content();
     }
 
     /** 맛보기를 지원하는 콘텐츠인가 ({@link #TASTE_CONTENT}). 열려 있는지는 따로 본다. */

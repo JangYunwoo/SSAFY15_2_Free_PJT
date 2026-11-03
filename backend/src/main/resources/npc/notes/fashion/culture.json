@@ -40,7 +40,7 @@
   ]},
   {"id": "fashion.joke.1", "topic": "joke", "replies": [
     {"text": "사진기가 제일 좋아하는 말은 '찰칵'. …안 웃기지?", "emotion": "neutral"},
-    {"text": "농담은 못 해. 탕탕 같은 애가 잘하지.", "emotion": "neutral"}
+    {"text": "농담은 못 해. 레미 같은 애가 잘하지.", "emotion": "neutral"}
   ]},
   {"id": "fashion.game_play.1", "topic": "game_play", "replies": [
     {"text": "스트리트 스냅 놀이는 해 봤어? 내가 내는 놀이야.", "emotion": "happy"},

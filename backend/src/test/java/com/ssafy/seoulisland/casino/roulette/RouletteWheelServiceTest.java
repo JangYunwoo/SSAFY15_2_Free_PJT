@@ -64,7 +64,7 @@ class RouletteWheelServiceTest {
                 seconds,seconds,seconds,seconds,round);
     }
 
-    @Test void spectators_start_clock_first_spin_after_fifteen_seconds_and_following_spin_cadence_is_fifteen() {
+    @Test void spectators_start_clock_and_every_round_has_fifteen_seconds_to_bet() {
         PlayerPrincipal me=player(0);
         Map<String,Object> first=wheel.presence(me);
         Instant now=Instant.parse((String)first.get("serverNow"));
@@ -77,7 +77,9 @@ class RouletteWheelServiceTest {
         wheel.tick();
         Map<String,Object> second=wheel.state(me);
         assertThat(second.get("roundNo")).isEqualTo(2L);
-        assertThat(Instant.parse((String)second.get("bettingClosesAt"))).isEqualTo(previousSpin.plusSeconds(15));
+        Instant secondStart=db.queryForObject("SELECT started_at FROM casino_roulette_wheel_rounds WHERE id=?", java.sql.Timestamp.class,second.get("roundId")).toInstant();
+        assertThat(secondStart).isEqualTo(previousSpin.plusSeconds(6));
+        assertThat(Instant.parse((String)second.get("bettingClosesAt"))).isEqualTo(secondStart.plusSeconds(15));
         assertThat(second.get("chipBalance")).isEqualTo(0L);
     }
 

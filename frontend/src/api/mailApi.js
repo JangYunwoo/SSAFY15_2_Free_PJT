@@ -13,4 +13,9 @@ export const mailApi = {
   readAll: () => call('POST', '/me/mail/read-all'),
   // 첨부 냥 받기 → { id, coins, coinBalance, unread } (이미 받음 409 MAIL_ALREADY_CLAIMED)
   claim: (id) => call('POST', `/me/mail/${encodeURIComponent(id)}/claim`),
+  // 🏛️ 서울시청 민원실에서 받을 지원금 (안 받은 것만 · 온 순서) → { items: [{ id, code, title, coins, at }] }
+  cityHall: () => call('GET', '/me/mail/city-hall'),
+  // 🏛️ 민원실에서 지원금 받기 → { id, code, coins, coinBalance, unread } (mailId 없으면 가장 먼저 온 것 · 받을 것 없음 404 CITY_HALL_NOTHING)
+  //  attachment.claimAt === 'cityhall' 인 메일은 claim 대신 이것으로만 받는다 (메일함 [받기] 는 409 CLAIM_AT_CITY_HALL)
+  claimAtCityHall: (mailId) => call('POST', `/me/mail/city-hall/claim${mailId != null ? `?mailId=${encodeURIComponent(mailId)}` : ''}`),
 };

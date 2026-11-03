@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { CROP } from '../src/data/catalog.js';
 import { FARM_ITEMS, SELLABLE, plotState, clockSkew, farmSummary, earliestReady, leftText, growSeconds, durationText, josa } from '../src/game/farmView.js';
 
-const plot = (o) => ({ slot: 0, cropCode: null, stage: 0, stages: null, needsWater: false, harvestable: false, readyAt: null, ...o });
+const plot = (o) => ({ slot: 0, cropCode: null, stage: 0, stages: null, needsWater: false, harvestable: false, readyAt: null, harvestAt: null, ...o });
 
 test('plot state follows the server flags for any number of stages', () => {
   assert.equal(plotState(plot({})).kind, 'empty');
@@ -22,11 +22,11 @@ test('summary counts thirsty and ripe plots and finds the earliest timer', () =>
   const farm = { plots: [
     plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true }),
     plot({ cropCode: 'LETTUCE', stage: 3, stages: 3, harvestable: true }),
-    plot({ cropCode: 'TOMATO', stage: 1, stages: 3, readyAt: '2026-10-22T00:05:00Z' }),
-    plot({ cropCode: 'TOMATO', stage: 2, stages: 3, readyAt: '2026-10-22T00:02:00Z' }),
+    plot({ cropCode: 'TOMATO', stage: 1, stages: 3, readyAt: '2026-10-22T00:05:00Z', harvestAt: '2026-10-22T00:15:00Z' }),
+    plot({ cropCode: 'TOMATO', stage: 2, stages: 3, readyAt: '2026-10-22T00:02:00Z', harvestAt: '2026-10-22T00:02:00Z' }),
     plot({}),
   ] };
-  assert.deepEqual(farmSummary(farm), { water: 1, ripe: 1, next: Date.parse('2026-10-22T00:02:00Z') });
+  assert.deepEqual(farmSummary(farm), { water: 1, ripe: 1, next: Date.parse('2026-10-22T00:02:00Z'), harvest: Date.parse('2026-10-22T00:02:00Z') });
   assert.equal(earliestReady([farm, { plots: [] }]), Date.parse('2026-10-22T00:02:00Z'));
   assert.equal(earliestReady([{ plots: [plot({})] }]), null);
 });
@@ -65,9 +65,10 @@ test('E prompts tell the player what pressing E will do on each plot', async () 
   assert.equal(plotPrompt(plot({ slot: 2 }), now), '🌱 씨앗 심기 (3번 칸)');
   assert.equal(plotPrompt(plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true }), now), '💧 상추에 물 주기');
   assert.equal(plotPrompt(plot({ cropCode: 'TOMATO', stage: 3, stages: 3, harvestable: true }), now), '🧺 토마토 거두기');
-  assert.equal(plotPrompt(plot({ cropCode: 'LETTUCE', stage: 1, stages: 3, readyAt: '2026-10-22T00:01:05Z' }), now), '상추 자라는 중 · 1:05');
+  const growing = plot({ cropCode: 'LETTUCE', stage: 1, stages: 3, readyAt: '2026-10-22T00:01:05Z', harvestAt: '2026-10-22T00:05:05Z' });
+  assert.equal(plotPrompt(growing, now), '상추 자라는 중 · 다 자라기까지 5:05');
   const fz = { fertilizers: 2 };
-  assert.equal(plotPrompt(plot({ cropCode: 'LETTUCE', stage: 1, stages: 3, readyAt: '2026-10-22T00:01:05Z' }), now, fz), '🧪 상추에 비료 주기 · 1:05');
+  assert.equal(plotPrompt(growing, now, fz), '🧪 상추에 비료 주기 · 바로 수확');
   assert.equal(plotPrompt(plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true }), now, fz), '💧 상추에 물 주기', '물이 먼저');
   // 빈 칸: 고른 씨앗이면 E 한 번에 심기, 여러 종류면 R 로 바꾸기
   const bag = { SEED_LETTUCE: 2, SEED_TOMATO: 1 };
@@ -95,7 +96,21 @@ test('farmer Bori picks one line from the farm state, ripe first, then water, th
   const farm = (plots) => [{ plots }];
   assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({ cropCode: 'LETTUCE', stage: 3, stages: 3, harvestable: true }), plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true })]) }).line, /다 익었어/);
   assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true }), plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true })]) }).line, /물 줘야 하는 칸이 2개/);
-  assert.match(farmerLine({ member: true, loaded: true, now, farms: farm([plot({ cropCode: 'LETTUCE', stage: 1, stages: 3, readyAt: '2026-10-22T00:00:30Z' })]) }).line, /0:30 남았구먼/);
+  assert.match(farmerLine({ member: true, loaded: true, now, farms: farm([plot({ cropCode: 'LETTUCE', stage: 1, stages: 3, readyAt: '2026-10-22T00:00:10Z', harvestAt: '2026-10-22T00:00:30Z' })]) }).line, /다 자라기까지 0:30 남았구먼.*\n.*비료/s);
   assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({})]), inventory: {} }).line, /씨앗이 없구먼.*\n.*농장 상점/s);
   assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({})]), inventory: { SEED_TOMATO: 2 } }).line, /빈 칸 앞에서 E/);
+});
+
+test('phone farm grid matches the farm tower plot as seen from the camera facing', async () => {
+  const { plotCell } = await import('../src/game/farmView.js');
+  // 빌딩: 0번 줄 남쪽 · 서 → 동. 북쪽을 보면 지도처럼 12~15번 줄이 맨 위
+  assert.deepEqual(plotCell(12, 'N'), [0, 0]);
+  assert.deepEqual(plotCell(0, 'N'), [3, 0]);
+  // 엘리베이터 쪽에서 남쪽을 보면 180도: 14번(북쪽 줄 서쪽에서 3번째)이 맨 아래 줄 2번째 (1102 QA 스크린샷)
+  assert.deepEqual(plotCell(14, 'S'), [3, 1]);
+  assert.deepEqual(plotCell(3, 'S'), [0, 0]);
+  // 동쪽을 보면 위 = 동쪽 열 · 왼쪽 = 북쪽 줄
+  assert.deepEqual(plotCell(15, 'E'), [0, 0]);
+  assert.deepEqual(plotCell(0, 'W'), [0, 0]);
+  for (const f of ['N', 'E', 'S', 'W']) assert.equal(new Set(Array.from({ length: 16 }, (_, s) => plotCell(s, f).join())).size, 16);
 });

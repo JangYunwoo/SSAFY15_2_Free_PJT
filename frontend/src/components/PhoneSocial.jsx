@@ -105,7 +105,7 @@ function Friends({ engine }) {
           <span className={`bond-gauge${f.bestFriend ? ' best' : ''}`} title={`친한 친구 ${Math.min(f.bond || 0, target)}/${target}`} aria-label={`친한 친구 점수 ${Math.min(f.bond || 0, target)}/${target}`}>
             <i style={{ width: `${Math.min(100, ((f.bond || 0) / target) * 100)}%` }} /><em>{f.bestFriend ? '베프' : `${Math.min(f.bond || 0, target)}/${target}`}</em>
           </span>
-          <small className="friend-last">{f.last ? `${f.last.mine ? '나: ' : ''}${f.last.text}` : f.online ? '동글스울에 있어요' : '접속 안 함'}</small>
+          <small className="friend-last">{f.last ? `${f.last.mine ? '나: ' : ''}${f.last.text}` : f.online ? '동글서울에 있어요' : '접속 안 함'}</small>
           <div className="friend-acts">
             {f.online && <button type="button" className="btn" title="친구 옆으로 자동으로 걸어가요" onClick={() => engine.goToFriend(f.nickname)}>🚶</button>}
             {engine.friendHome(f.nickname) && <button type="button" className="btn" title="친구 집 앞으로 바로 놀러 가요" aria-label={`${f.nickname}님 집에 놀러 가기`} onClick={() => engine.visitFriendHome(f.nickname)}>🏠</button>}

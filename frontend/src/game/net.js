@@ -1,5 +1,5 @@
 // ============================================================
-//  멀티플레이: 동글스울 하나에 모두 같이 (Spring Boot /ws/island WebSocket)
+//  멀티플레이: 동글서울 하나에 모두 같이 (Spring Boot /ws/island WebSocket)
 //  - 들어가면 hello → welcome(먼저 와 있던 주민들 · 최근 채팅 · 서버 시각)
 //  - 0.1초마다 내 위치(바뀌었을 때만, 아니면 2초마다 한 번) 보내기
 //  - 서버가 0.1초마다 움직인 주민 위치를 모아서 보내 줌 (state)
@@ -309,6 +309,7 @@ export class IslandNet {
       }
       case 'titles': titlesChanged(m.list); break; // 누군가의 칭호가 바뀜 (서버가 커밋 뒤 모두에게) → 이름표 칭호 목록 다시
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
+      case 'rental': this.on.rental?.(m.id, !!m.on); break; // 🚕 면허시험 노란 연습차
       case 'drawn': this.on.drawn?.(m.id, m.dv); break; // 그린 탈것 소환 · 내림 · 꾸밈 (서버가 소환 선택으로 확인)
       case 'vehicle-appearance': this.on.vehicleAppearance?.(m); break;
       case 'denied': this.on.denied?.(m); break;
@@ -368,6 +369,8 @@ export class IslandNet {
   lookChanged(look) { this.send({ t: 'look', look }); }
   // 내가 탈 AI 차 (서버에 저장·선택한 차 id, 기본 차·그린 차면 null). 끊겨 있으면 다시 들어갈 때 hello 로 보냄
   vehicleChanged(id) { this.send({ t: 'vehicle', id: id ?? null }); }
+  /** 면허시험 노란 연습차를 타는 중 (다른 주민 화면도 노란 차로) */
+  rentalChanged(on) { this.rental = !!on; this.send({ t: 'rental', on: !!on }); }
 
   // 모두 같은 섬 시계: 실제 7초 = 게임 10분, 서버 시각 기준 (서버와 연결 전엔 null)
   islandMinutes() {

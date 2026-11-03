@@ -1,0 +1,11 @@
+[
+  {"id": "actor.go_back.1", "topic": "go_back", "replies": [
+    {"text": "네, 다시 연습하러 갈게요. 응원해 줘서 고마워요!", "emotion": "happy"},
+    {"text": "알았어요! 하던 거 마저 할게요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.resting.1", "topic": "resting", "replies": [
+    {"text": "가고 싶은데 오늘은 오디션 준비가 있어요. 다음에 꼭 같이 가요!", "emotion": "sad"},
+    {"text": "지금은 대본 마저 봐야 해서요. 다음엔 제가 먼저 부를게요.", "emotion": "neutral"},
+    {"text": "오늘 공연 안내가 길어서 좀 지쳤어요. 미안해요!", "emotion": "sad"}
+  ]}
+]

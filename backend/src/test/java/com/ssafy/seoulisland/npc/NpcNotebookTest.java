@@ -67,7 +67,7 @@ class NpcNotebookTest {
             Map<String, Object> plan = s.plan(null);
             int minute = (int) book.get("minute");
             Map<String, Object> today = (Map<String, Object>) ((Map<String, Object>) plan.get("days")).get(String.valueOf(book.get("day")));
-            assertThat(residents(book)).hasSize(NpcNotes.NPCS.size()).hasSize(22); // 기존 16명 + 6인방 (4번 작업 3단계)
+            assertThat(residents(book)).hasSize(NpcNotes.NPCS.size()).hasSize(29); // 주민 29명 (AI 주민 16명 포함, 보리 제외)
             for (Map<String, Object> r : residents(book)) {
                 String code = (String) r.get("code");
                 Map<String, Object> entry = ((List<Map<String, Object>>) today.get(code)).stream()
@@ -90,11 +90,11 @@ class NpcNotebookTest {
         NpcChatService s = service(seated(3, 3), true, 1000, new FakeStage(), new FakeMemory());
         var rows = ((NpcBondStore.Local) s.bonds()).rows;
         rows.put(ME.playerId() + ":kart", new NpcBondStore.Bond(25, 3, NpcChatServiceTest.island(19 * 60), -1, null, 0, 0));
-        rows.put(ME.playerId() + ":fish", new NpcBondStore.Bond(130, 40, NpcChatServiceTest.island(19 * 60), -1, null, 0, 2));
+        rows.put(ME.playerId() + ":bug", new NpcBondStore.Bond(130, 40, NpcChatServiceTest.island(19 * 60), -1, null, 0, 2));
         Map<String, Object> book = s.notebook(ME);
         assertThat((Map<String, Object>) card(book, "kart").get("bond")).containsEntry("stage", "known").containsEntry("next", "friend")
                 .containsEntry("progress", 0.5).containsEntry("met", 3);
-        assertThat((Map<String, Object>) card(book, "fish").get("bond")).containsEntry("stage", "close").containsEntry("next", null)
+        assertThat((Map<String, Object>) card(book, "bug").get("bond")).containsEntry("stage", "close").containsEntry("next", null)
                 .containsEntry("progress", 1.0);
     }
 

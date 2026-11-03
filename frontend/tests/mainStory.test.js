@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MainStory, mainStory, farmingGuide, stepProgressView, doneRangeText } from '../src/game/mainStory.js';
 import { WALKING_CHALLENGE_ROUTE, insideWalkingCheckpoint } from '../src/game/walkingChallenge.js';
+import { LICENSE_RENTAL_COLOR } from '../src/game/licenseTest.js';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 const storyCardSource = readFileSync(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
@@ -49,8 +50,31 @@ test('the first car is bought by drawing and paying in the garage, never handed 
   assert.doesNotMatch(engineSource, /mainStory\.receiveFirstVehicle\(\)|첫 중고차를 받았어요/);
 });
 
+test('paid car wallet updates refresh the first-car mission without polling or crossing account owners', async () => {
+  let refreshed = 0; const balances = [];
+  const save = { member: true, authenticated: true, playerId: 'buyer', setCoins: (balance) => balances.push(balance) };
+  const story = { snapshot: { currentStep: 'RECEIVE_FIRST_VEHICLE' }, refresh: async () => { refreshed++; throw new Error('offline'); } };
+  // Run the actual engine callbacks, without constructing a WebGL world.
+  const callbacks = ['coinsChanged', 'marketWallet'].map((name) => engineSource.match(new RegExp(`    ${name}\\([^]*?\\n    \\},`))[0]).join('\n');
+  const engine = new Function('save', 'mainStory', `return {${callbacks}}`)(save, story);
+  engine.coinsChanged(800); engine.marketWallet(700, 'buyer');
+  assert.equal(refreshed, 2); assert.deepEqual(balances, [800, 700]);
+  engine.marketWallet(600, 'other'); engine.coinsChanged(undefined);
+  assert.equal(refreshed, 2); assert.deepEqual(balances, [800, 700]);
+  save.authenticated = false; engine.coinsChanged(500); engine.marketWallet(400, 'buyer');
+  assert.equal(refreshed, 2);
+  save.authenticated = true; story.snapshot.currentStep = 'COMPLETE_FIRST_RACE';
+  engine.coinsChanged(300); engine.marketWallet(200, 'buyer');
+  assert.equal(refreshed, 2); assert.deepEqual(balances, [800, 700, 500, 300, 200]);
+  // Refresh failure must not turn a successful purchase into an unhandled rejection.
+  await new Promise((resolve) => setImmediate(resolve));
+});
+
 test('the license test lends a yellow practice car and returns it afterwards', () => {
-  assert.match(engineSource, /LICENSE_RENTAL_COLOR = '#ffd21f'/);
+  assert.equal(LICENSE_RENTAL_COLOR, '#ffd21f');
+  assert.match(engineSource, /color: LICENSE_RENTAL_COLOR/);
+  assert.match(engineSource, /net\.rentalChanged\(true\)/, 'other players see the yellow car too');
+  assert.match(engineSource, /net\.rentalChanged\(false\)/);
   assert.match(engineSource, /useLicenseRentalCar\(\);\s*\n\s*if \(car\.driving\)/);
   assert.match(engineSource, /returnCar\(\) \{ returnLicenseRentalCar\(\); \}/);
 });
@@ -207,22 +231,17 @@ test('livelihood mission names the active job and its four-part progress', () =>
   ]);
 });
 
-test('livelihood minigame names the recommended camera game, recommends the camera and accepts keyboard', () => {
+test("livelihood minigame is Yuna's K-pop dance game, with 4x coins for playing with the body camera", () => {
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_MINIGAME', completedSteps: [] };
-  mainStory.setMinigamePick(null);
-  assert.doesNotMatch(mainStory.mission().objective, /K-팝/);
-  assert.match(mainStory.mission().objective, /카메라를 켜고 손\(몸\) 인식으로 하는 걸 추천해 — 냥이 4배야/);
+  assert.match(mainStory.mission().objective, /유나의 「K-팝 포즈 챌린지」/);
+  assert.match(mainStory.mission().objective, /직접 몸으로 따라 추면 냥을 4배로/);
   assert.match(mainStory.mission().objective, /키보드로 해도 인정돼/);
-  assert.doesNotMatch(mainStory.mission().objective, /플레이해야 인정돼/);
-  mainStory.setMinigamePick('홍대 인형뽑기');
-  assert.match(mainStory.mission().objective, /「홍대 인형뽑기」/);
-  assert.match(mainStory.presentation().speech, /홍대 인형뽑기/);
-  // 미션 판: 카메라 게임 · 아직 안 해 본 게임만
-  assert.equal(mainStory.minigameMission('claw', new Set()), true);
-  assert.equal(mainStory.minigameMission('claw', new Set(['claw'])), false);
-  assert.equal(mainStory.minigameMission('bug', new Set()), false);
-  mainStory.setMinigamePick(null);
-  assert.match(engineSource, /pickStoryMinigame\(world\.interactables/);
+  assert.match(mainStory.presentation().speech, /K-팝 포즈 챌린지/);
+  // 미션 판: 유나의 K-팝만 (전에 해 봤어도 인정)
+  assert.equal(mainStory.minigameMission('kpop'), true);
+  assert.equal(mainStory.minigameMission('claw'), false);
+  assert.equal(mainStory.minigameMission('bug'), false);
+  assert.match(engineSource, /storyMinigameEntry\(world\.interactables\)/);
 });
 
 test('livelihood onboarding explains and routes every job before vehicle creation', () => {
@@ -368,6 +387,16 @@ test('a phase transition produces one explicit reward celebration and syncable w
   assert.equal(story.get().celebration, null);
 });
 
+// Value: protects=the 1,000 arrival fund is collected at City Hall; fails_when=the phase-one card claims the money already arrived or drops the reward line; why_new=SEOUL_ARRIVAL_BONUS moved from the wallet to a City Hall mail; seam=none; no_claim=server claim (MainStorySixPhasePostgresTest)
+test('phase one card tells the newcomer to collect the 1,000 arrival fund at City Hall before it is claimed', async () => {
+  const story = new MainStory({ progress: async () => ({ ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'RIDE_TO_BORI', coinBalance: 0,
+    pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_ARRIVAL_BONUS', type: 'COIN', amount: null }, { code: 'SEOUL_TREASURE_1', type: 'TREASURE' }] }) });
+  story.setOwner('newcomer');
+  const loaded = await story.refresh();
+  assert.ok(loaded.celebration.rewards.includes('🏛️ 서울 정착 지원금 1,000냥 · 서울시청 민원실에서 받기'));
+  assert.match(loaded.celebration.phone.join(' '), /서울시청 민원실/);
+});
+
 test('a pending server acknowledgement restores a missed celebration after reload', async () => {
   const story = new MainStory({ progress: async () => ({ ...snapshot, currentChapter: 4, currentStep: 'BUY_FIRST_HOME',
     pendingCompletionChapters: [3], claimedRewards: [{ code: 'FIRST_USED_CAR', type: 'VEHICLE' }] }) });
@@ -425,11 +454,11 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '홍대 둘러보기', '레미와 대화', '첫 장소 발견', '김싸피에게 폰으로 보고'],
+    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '홍대 둘러보기', '레미와 대화', '김싸피에게 폰으로 보고'],
     2: ['지하철로 보리에게', '배달', '강남 유나 만나기', '미니게임', '낚시', '농사', '보리와 첫 수확', '농부의마켓 판매', '첫 생활비 모으기'],
     3: ['두 발 레이스', '면허 취득', '냥 내고 첫 차 사기', '일반전 완주', '아이템전 완주'],
-    4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '주민 부탁 완료', '오리배 한 판'],
-    5: ['레미 전달 부탁 완료'],
+    4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '오리배 한 판'],
+    5: ['주민 부탁 완료'],
     6: ['다섯 단서 조합', '석촌호수 러버덕 보기', '비밀 작업실 해금'],
   };
   for (const [chapter, labels] of Object.entries(expected)) {
@@ -474,10 +503,10 @@ test('walking checkpoints are circles: anywhere inside the radius counts, outsid
 });
 
 test('chapter checklist marks only the first unfinished task active', () => {
-  mainStory.snapshot = { ...snapshot, currentChapter: 4, currentStep: 'BUILD_NPC_AFFECTION',
+  mainStory.snapshot = { ...snapshot, currentChapter: 4, currentStep: 'SETTLE_UPKEEP',
     completedSteps: [{ stepCode: 'CONSULT_REALTOR' }, { stepCode: 'BUY_FIRST_HOME' }, { stepCode: 'PLACE_FIRST_FURNITURE' }, { stepCode: 'REPAY_STORY_LOAN' }] };
   assert.deepEqual(mainStory.mission().checklist.map(({ done, active }) => ({ done, active })), [
-    { done: true, active: false }, { done: true, active: false }, { done: true, active: false }, { done: true, active: false },
+    { done: true, active: false }, { done: true, active: false }, { done: true, active: false },
     { done: false, active: true }, { done: false, active: false },
   ]);
 });
@@ -559,6 +588,7 @@ test('fishing step teaches casting first, then routes to Noryangjin once a fish 
   assert.equal(await story.syncFishCatch(async () => ({ items: [{ caughtAt: '2026-10-28T02:00:00Z' }] })), true);
   view = story.presentation();
   assert.match(view.speech, /잡았구나! 이제 노량진 수산시장 매입상에게 팔아 보자/);
+  assert.match(view.speech, /수상택시를 타고 바다로 나가 봐\. 출항권 없이 배를 멈추기만 하면 배 위에서 낚을 수 있어/, '첫 물고기 뒤 배낚시 팁');
   assert.deepEqual(view.buttons[0], { action: 'main_story_job_fishing', label: '노량진으로 길 안내' });
 
   story.adopt({ ...base, currentStep: 'TRY_FARMING' });
@@ -607,8 +637,8 @@ test('first Seoul treasure is a concrete Gwanghwamun signboard fragment in the c
 test('chapter two farming stops after planting and watering', () => {
   const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
   const expected = {
-    FUND: ['main_story_job_farm_fund', '우편함 열기', /생활 정착 지원금 520냥/],
-    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /② 성북구 「동글스울 부동산」/],
+    FUND: ['main_story_job_farm_fund', '시청으로 길 안내', /서울시청 민원실에서 생활 정착 지원금 520냥/],
+    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /② 성북구 「동글서울 부동산」/],
     SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /③ 수상택시로 농장섬/],
     PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /④ .*심고 물을 주자/],
     HARVEST: ['main_story_job_farm_harvest', '농장 빌딩으로 길 안내', /오늘은 여기까지.*다 자라면 다음 장/],
@@ -620,7 +650,7 @@ test('chapter two farming stops after planting and watering', () => {
     assert.match(view.speech, speech);
     assert.match(view.mission.objective, speech);
     const list = view.mission.farming;
-    assert.deepEqual(list.map((item) => [item.number, item.label]), [[1, '우편함에서 지원금 520냥 받기'], [2, '부동산에서 농장 땅 사기'], [3, '농장에서 씨앗 사기'], [4, '심고 물 주기']]);
+    assert.deepEqual(list.map((item) => [item.number, item.label]), [[1, '서울시청에서 지원금 520냥 받기'], [2, '부동산에서 농장 땅 사기'], [3, '농장에서 씨앗 사기'], [4, '심고 물 주기']]);
     assert.ok(list.every((item) => !(item.done && item.active)), 'a finished farming step is never active');
     if (farmingStep === 'HARVEST') {
       assert.ok(list.every((item) => item.done && !item.active), 'after watering all four steps are done');
@@ -632,20 +662,26 @@ test('chapter two farming stops after planting and watering', () => {
   }
   assert.equal(farmingGuide({ ...farming, farmingStep: undefined }), null);
   mainStory.snapshot = farming;
-  assert.match(mainStory.presentation().speech, /성북 동글스울 부동산 너구리.*농장섬.*보리.*씨앗을 사서 심고 물/);
+  assert.match(mainStory.presentation().speech, /성북 동글서울 부동산 너구리.*농장섬.*보리.*씨앗을 사서 심고 물/);
   assert.doesNotMatch(mainStory.line('TRY_FARMING'), /수확해서 팔기 순서/);
   assert.match(mainStory.line('FARM_HARVEST'), /다 자란 작물을 하나 수확/);
   assert.match(mainStory.line('SELL_AT_BOOTH'), /농부의마켓 채소 부스/);
   assert.equal(mainStory.missionAllows('PROPERTY'), true);
   assert.match(engineSource, /mainStory\.missionAllows\('PROPERTY'\)/);
-  assert.match(engineSource, /kind === 'farm_fund'.*openPhone\('mail'\)/);
+  assert.match(engineSource, /kind === 'farm_fund'.*guideCityHallFund\(\)/);
+  // 지원금은 메일함이 아니라 서울시청 민원실(E 키)에서 받음 · 하나면 바로 받고 여러 개면 종류별 슬롯 창
+  assert.match(engineSource, /nearest\.kind === 'cityhallFund'.*openCityHallDesk\(\)/);
+  assert.match(engineSource, /mailApi\.cityHall\(\)/);
+  assert.match(engineSource, /items\.length === 1\) \{ await claimCityHallFund\(items\[0\]\.id\)/);
+  assert.match(engineSource, /openShopPanel\('cityhall', \{ items \}\)/);
+  assert.match(engineSource, /mailApi\.claimAtCityHall\(mailId\)/);
   assert.match(engineSource, /kind === 'market_booth'[\s\S]*it\.kind === 'marketBooth'/);
 });
 
 // Value: protects=AI-free required story (2번작업 2단계); fails_when=a removed AI/doodle step returns to the checklist or the copy asks for AI chat/3D; why_new=TALK_WITH_AI_NPC, AI_3D_TRANSFORM, USE_CREATION, FIRST_DOODLE were removed; seam=none; no_claim=server transitions (MainStorySixPhasePostgresTest)
 test('required story runs on fixed Kimssafy lines without AI chat, AI 3D or the wall doodle', () => {
   const removed = ['FIRST_DOODLE', 'TALK_WITH_AI_NPC', 'AI_3D_TRANSFORM', 'USE_CREATION'];
-  for (const [chapter, currentStep] of [[1, 'TALK_TO_LOCAL'], [4, 'BUILD_NPC_AFFECTION'], [5, 'FULFILL_NPC_COMMISSION']]) {
+  for (const [chapter, currentStep] of [[1, 'TALK_TO_LOCAL'], [4, 'TRY_TEAM_SPORT'], [5, 'FULFILL_NPC_COMMISSION']]) {
     mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: chapter, currentStep, completedSteps: [] };
     const mission = mainStory.mission();
     const view = mainStory.presentation();
@@ -667,9 +703,24 @@ test('2막 성장: 첫 차 저축 · 유지비 진행률을 서버 숫자 그대
     stepProgress: { step: 'SETTLE_UPKEEP', current: 500, target: 440, sources: null, sourcesTarget: null, bill: 140, settled: false } };
   assert.equal(stepProgressView(upkeep).ratio, 1);
   assert.equal(stepProgressView(upkeep).note, '이번 주 유지비 140냥');
+  // 먼저 냈으면 남길 잔액만 모으면 완료 (1102: 예전엔 "다음 주에 다시 내도 돼요"로 막혔다)
+  const paidFirst = { ...upkeep, stepProgress: { ...upkeep.stepProgress, current: 120, target: 300, settled: true } };
+  assert.deepEqual(stepProgressView(paidFirst), { label: '지갑 / 남길 잔액', current: '120', target: '300', ratio: 0.4,
+    note: '이번 주 유지비는 냈어요. 지갑에 300냥 이상 모이면 완료돼요.' });
   // 다른 단계의 진행률 · 진행률 없는 단계는 그리지 않는다
   assert.equal(stepProgressView({ ...upkeep, currentStep: 'BUILD_NPC_AFFECTION' }), null);
   assert.equal(stepProgressView({ ...snapshot, currentStep: 'TRY_DELIVERY' }), null);
+});
+
+test('경복궁 한 바퀴: 서버가 시계방향 순서로 인정한 체크포인트만큼 HUD 진행이 찬다 (QA story1.gyeongbok)', () => {
+  const lap = (completedSteps) => stepProgressView({ ...snapshot, currentChapter: 1, currentStep: 'TOUR_GWANGHWAMUN', completedSteps, stepProgress: null });
+  assert.deepEqual(lap([]), { label: '경복궁 한 바퀴', current: '0', target: '6', unit: '곳', ratio: 0, note: '다음: 광화문 왼쪽 (시계방향)' });
+  const two = lap([{ stepCode: 'REUNION_TALK' }, { stepCode: 'GYEONGBOK_LAP_GATE_WEST' }, { stepCode: 'GYEONGBOK_LAP_WEST_WALL' }]);
+  assert.equal(two.current, '2');
+  assert.equal(two.ratio, 2 / 6);
+  assert.equal(two.note, '다음: 경복궁 북서쪽 모서리 (시계방향)');
+  // 반대로 돌면 서버가 다음 칸이 아닌 체크포인트를 인정하지 않아 completedSteps 에 없다 → 그대로
+  assert.equal(lap([{ stepCode: 'GYEONGBOK_LAP_GATE_WEST' }]).current, '1');
 });
 
 test('새 단계를 건너 온 예전 계정도 체크리스트가 되돌아가지 않는다', () => {
@@ -729,4 +780,11 @@ test('finished steps collapse into a numbered range, not a count', () => {
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', farmingStep: 'HARVEST',
     completedSteps: ['RIDE_TO_BORI', 'TRY_DELIVERY', 'MEET_YUNA', 'TRY_MINIGAME', 'TRY_FISHING'].map((stepCode) => ({ stepCode })) };
   assert.equal(doneRangeText(mainStory.mission().checklist), '1~5');
+});
+
+test('opening the big map finishes OPEN_MAP by itself without locking the map on a Remi route', () => {
+  const branch = engineSource.match(/currentStep === 'OPEN_MAP'\) \{([\s\S]*?)\} else if/)[1];
+  assert.match(branch, /mainStory\.mapOpened\(\)/);
+  assert.doesNotMatch(branch, /focusStoryRemiOnMap|storyMapTutorial: \{/);
+  assert.doesNotMatch(readFileSync(new URL('../src/game/mainStory.js', import.meta.url), 'utf8'), /레미 위치를 찍어/);
 });

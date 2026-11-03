@@ -7,14 +7,18 @@
 //  - Interior(주민 · 이동 · E 대상 고르기 · 카메라)를 그대로 쓰고, 방(buildRoom) · 문 발판(buildEntrance) · 카메라 범위 · 걷는 범위만 바꾼다
 // ============================================================
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Interior, SHOP_INFO } from './interior.js';
 import { ResidenceInterior } from './residenceInterior.js';
 import { box } from './world.js';
-import { toonMat } from './toon.js';
+import { toonMat, basic } from './toon.js';
+import { treeGeometry, vcMat, vcMatFor } from './city.js';
 import { signTexture } from './textures.js';
 import { plotModel, animateMarkers } from './farm.js';
 import { plotPrompt } from './farmView.js';
 import { FARM_TOWER } from './farmIsland.js';
+import { scarecrowModel } from './farmScarecrow.js';
+import { fenceParts } from './farmFence.js';
 import { LOT_SITES, LOT_W, LOT_D, LOT_GAP, TERRACE, ELEVATOR, EXIT_GATE, lotCell, indexOnFloor } from './farmTowerLayout.js';
 
 const ACCENT = '#6E9E3A', WOOD = '#8a5a32', GRASS = '#86c95f', PATH = '#e3c995', SOIL = '#a5774c', SKY = '#a9dcf5', SEA = '#5bb8e8';
@@ -26,8 +30,8 @@ const FLOOR_DROP = FARM_TOWER.floorHeight * 2; // 한 층 높이 (실내 단위 
 // 실내 색 · 제목 (가게 목록 SHOP_INFO 에 한 줄 — 공용 파일을 고치지 않고 여기서 등록)
 SHOP_INFO.farmtower ||= { title: '농장 빌딩', floor: '#e2d3b0', wall: '#f4f8ec', accent: ACCENT, panel: null };
 
-const G = { trunk: new THREE.CylinderGeometry(0.22, 0.3, 1, 7), crown: new THREE.IcosahedronGeometry(1, 1), lamp: new THREE.SphereGeometry(0.22, 10, 8) };
-for (const g of Object.values(G)) g.userData.shared = true;
+const TREE_KINDS = ['round', 'pine', 'round', 'maple', 'poplar', 'round', 'pine']; // 섬 나무 (city.js treeGeometry) 를 번갈아
+const TREE_SCALE = 1.35; // 섬 나무(키 약 3.5)를 실내 단위에 맞춰 (주민 키 1.7)
 
 function plane(w, d, color, x, y, z, S) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), toonMat(color));
@@ -35,9 +39,29 @@ function plane(w, d, color, x, y, z, S) {
   return m;
 }
 
-function tree(S, x, z, s = 1, y = 0) {
-  const t = new THREE.Mesh(G.trunk, toonMat('#8a5a36')); t.scale.set(s, 1.4 * s, s); t.position.set(x, y + 0.7 * s, z); t.castShadow = true; S.add(t);
-  const c = new THREE.Mesh(G.crown, toonMat((x * 7 + z * 3) % 2 > 0 ? '#5fae45' : '#74c255')); c.scale.setScalar(1.3 * s); c.position.set(x, y + 2.2 * s, z); c.castShadow = true; S.add(c);
+// 텃밭 울타리 조각(farmFence.js)을 층마다 메시 하나로 합침
+function fenceMesh(parts, S) {
+  if (!parts.length) return null;
+  const m = new THREE.Mesh(mergeGeometries(parts), toonMat(WOOD));
+  parts.forEach((g) => g.dispose());
+  m.castShadow = true; m.receiveShadow = true; S.add(m);
+  return m;
+}
+
+// 섬과 같은 나무: [x, z, 크기, 바닥 높이] 목록 → 종류마다 InstancedMesh 하나 (lod: 멀리 아래로 보이는 섬 숲)
+function plantTrees(S, list, { lod = false, shadow = true } = {}) {
+  const byKind = new Map(), o = new THREE.Object3D();
+  list.forEach(([x, z, s = 1, y = 0], i) => {
+    const kind = TREE_KINDS[(i * 5 + Math.round(Math.abs(x * 3 + z))) % TREE_KINDS.length];
+    if (!byKind.has(kind)) byKind.set(kind, []);
+    byKind.get(kind).push([x, z, s, y, (x * 7 + z * 3) % 6.28]);
+  });
+  for (const [kind, items] of byKind) {
+    const im = new THREE.InstancedMesh(treeGeometry(kind, lod), vcMat(), items.length);
+    items.forEach(([x, z, s, y, ry], i) => { o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.setScalar(s * TREE_SCALE); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+    im.material = vcMatFor(im); im.castShadow = shadow; im.receiveShadow = true; im.computeBoundingSphere();
+    S.add(im);
+  }
 }
 
 export class FarmTowerInterior extends Interior {
@@ -85,16 +109,14 @@ export class FarmTowerInterior extends Interior {
     const f0 = LOT_SITES[0], f1 = LOT_SITES.at(-1);
     const fx = f1.x + LOT_W / 2 + LOT_GAP, fz0 = f0.z - LOT_D / 2 - LOT_GAP, fz1 = f1.z + LOT_D / 2 + LOT_GAP;
     plane(fx * 2, fz1 - fz0, PATH, 0, 0.01, (fz0 + fz1) / 2, S);                      // 흙길 (밭 사이 전체)
-    plane(3, ELEVATOR.spot.z - fz0 + 1.5, PATH, 0, 0.012, (ELEVATOR.spot.z + fz0) / 2 - 0.5, S); // 엘리베이터 앞으로 이어지는 길
-    plane(3, T.z1 - fz1 + 0.5, PATH, 0, 0.012, (T.z1 + fz1) / 2, S);                 // 남쪽 출입문 쪽 길
+    // 엘리베이터 문 앞 · 남쪽 출입문 쪽 흙 띠는 없앰 (1102: 문 앞에 끊긴 흙 띠 · 2층부터 난간 앞으로 튀어나온 흙). 출입문 쪽 길은 1층만 (groundFloor)
     // 텃밭 자리: 흙 · 낮은 나무 울타리(넘어 다닐 수 있게 충돌 없음) · 북쪽 모서리 이름표
     this.plates = new Map();
+    const fence = [];
     for (const site of LOT_SITES) {
       const hw = LOT_W / 2 + 0.1, hd = LOT_D / 2 + 0.1;
       box(LOT_W, 0.1, LOT_D, SOIL, site.x, 0.05, site.z, S);
-      for (const sz of [-1, 1]) box(LOT_W + 0.2, 0.08, 0.08, WOOD, site.x, 0.32, site.z + sz * hd, S);
-      for (const sx of [-1, 1]) box(0.08, 0.08, LOT_D + 0.2, WOOD, site.x + sx * hw, 0.32, site.z, S);
-      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.14, 0.5, 0.14, WOOD, site.x + sx * hw, 0.25, site.z + sz * hd, S);
+      fence.push(...fenceParts(site.x, site.z, hw, hd));
       box(0.1, 1.0, 0.1, WOOD, site.x - LOT_W / 2 + 0.6, 0.5, site.z - hd, S);
       // 이름표는 양면: 남쪽 길 · 북쪽 엘리베이터 쪽 어디서 봐도 글자가 바로 읽히게 기둥 앞뒤로 한 장씩
       const meshes = [1, -1].map((side) => {
@@ -106,13 +128,7 @@ export class FarmTowerInterior extends Interior {
       });
       this.plates.set(site.index, { meshes, text: null });
     }
-    // 흙길 갈림길 가로등 (밭 사이 세로 길 x = ±8 과 1 · 2줄, 3 · 4줄 사이 가로 길이 만나는 곳)
-    const crossZ = [(LOT_SITES[0].z + LOT_SITES[4].z) / 2, (LOT_SITES[8].z + LOT_SITES[12].z) / 2];
-    for (const [x, z] of crossZ.flatMap((z) => [[-8, z], [8, z]])) {
-      box(0.12, 2.6, 0.12, '#4a4f55', x, 1.3, z, S);
-      const l = new THREE.Mesh(G.lamp, toonMat('#ffe08a')); l.position.set(x, 2.7, z); S.add(l);
-      this.rect(x - 0.1, x + 0.1, z - 0.1, z + 0.1);
-    }
+    fenceMesh(fence, S); // 텃밭 울타리 전부 한 메시
     // 엘리베이터 건물: 크림색 벽 + 초록 지붕 + 엘리베이터 문(남쪽)
     const E = ELEVATOR, ew = E.x1 - E.x0, ed = E.z1 - E.z0;
     box(ew, 4.2, ed, '#f4efe2', 0, 2.1, (E.z0 + E.z1) / 2, S);
@@ -120,12 +136,9 @@ export class FarmTowerInterior extends Interior {
     ResidenceInterior.prototype.elevator.call(this, S, 0, E.z1 + 0.02, 0, ACCENT);
     this.rect(E.x0, E.x1, E.z0, E.z1);
     this.spots.push({ kind: 'elevator', x: E.spot.x, z: E.spot.z, r: 1.4, label: '엘리베이터 타기' });
-    // 엘리베이터 옆: 물뿌리개 · 나무 상자 · 허수아비
-    for (const [x, c] of [[-4.2, '#c98a5b'], [-5.2, '#b17d46'], [4.4, '#c98a5b']]) { box(0.8, 0.7, 0.8, c, x, 0.35, E.z1 + 0.8, S); this.rect(x - 0.4, x + 0.4, E.z1 + 0.4, E.z1 + 1.2); }
-    box(0.5, 0.35, 0.3, '#7cc6f2', 4.4, 0.88, E.z1 + 0.8, S);
-    const sx = T.x1 - 1.2, sz = T.z0 + 1.2;
-    box(0.12, 2.2, 0.12, WOOD, sx, 1.1, sz, S); box(1.6, 0.12, 0.12, WOOD, sx, 1.7, sz, S);
-    box(0.7, 0.8, 0.4, '#d9534f', sx, 1.5, sz, S); box(0.5, 0.5, 0.5, '#f2d48a', sx, 2.25, sz, S); box(0.9, 0.12, 0.9, '#e0b84f', sx, 2.55, sz, S);
+    // 엘리베이터 양옆 상자 · 물뿌리개는 없앰 (1102) · 북동쪽 구석 허수아비 (밀짚모자 · 기운 옷 · 단추 눈 · 바느질 입, farmScarecrow.js)
+    const sx = T.x1 - 1.2, sz = T.z0 + 1.2, crow = scarecrowModel();
+    crow.position.set(sx, 0, sz); S.add(crow);
     this.rect(sx - 0.3, sx + 0.3, sz - 0.3, sz + 0.3);
   }
 
@@ -134,33 +147,65 @@ export class FarmTowerInterior extends Interior {
 
   // 1층: 잔디가 멀리까지 · 둘레 나무 · 남쪽 출입문
   groundFloor(S) {
-    const T = TERRACE;
+    const T = TERRACE, fz1 = LOT_SITES.at(-1).z + LOT_D / 2 + LOT_GAP;
+    plane(3, T.z1 - fz1 + 0.5, PATH, 0, 0.012, (T.z1 + fz1) / 2, S);                 // 남쪽 출입문 쪽 길 (출입문은 1층만)
     plane(400, 400, '#79bd55', 0, -0.02, 0, S);
+    const trees = [];
     for (let i = 0; i < 28; i++) {
       const a = (i / 28) * Math.PI * 2, r = 32 + (i % 3) * 6;
-      tree(S, Math.cos(a) * r * 1.1, Math.sin(a) * r, 1.1 + (i % 2) * 0.3);
+      trees.push([Math.cos(a) * r * 1.1, Math.sin(a) * r, 1.0 + (i % 2) * 0.25]);
     }
     // 남쪽(카메라 쪽) 나무는 주민을 가리지 않게 멀리
-    for (let x = T.x0 + 1; x <= T.x1 - 1; x += 4.5) if (Math.abs(x) > 3) tree(S, x, T.z1 + 7, 0.9);
-    for (const sx of [-1, 1]) for (let z = T.z0 + 3; z <= T.z1; z += 5) tree(S, sx * (T.x1 + 2.2), z, 0.9);
-    // 출입문: 낮은 문기둥 두 개 + 바닥 발판 + 옆 표지판 (카메라가 남쪽 뒤에 있어 머리 위 아치는 주민을 가림)
-    const g = EXIT_GATE;
-    for (const sx of [-1.8, 1.8]) { box(0.3, 1.1, 0.3, WOOD, g.x + sx, 0.55, T.z1 + 0.2, S); box(0.4, 0.12, 0.4, ACCENT, g.x + sx, 1.16, T.z1 + 0.2, S); this.rect(g.x + sx - 0.15, g.x + sx + 0.15, T.z1 + 0.05, T.z1 + 0.35); }
-    box(3, 0.04, 1.2, ACCENT, g.x, 0.02, g.z, S);
-    box(0.1, 1.4, 0.1, WOOD, g.x + 2.8, 0.7, T.z1 - 0.3, S);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), toonMat({ map: signTexture('출구 · 농장섬', { w: 150, h: 34, size: 17, bg: '#fff6dc', fg: '#4f7a2a' }) }));
-    sign.position.set(g.x + 2.8, 1.45, T.z1 - 0.24); S.add(sign);
-    this.rect(g.x + 2.7, g.x + 2.9, T.z1 - 0.4, T.z1 - 0.2);
+    for (let x = T.x0 + 1; x <= T.x1 - 1; x += 4.5) if (Math.abs(x) > 3) trees.push([x, T.z1 + 7, 0.8]);
+    for (const sx of [-1, 1]) for (let z = T.z0 + 3; z <= T.z1; z += 5) trees.push([sx * (T.x1 + 2.2), z, 0.8]);
+    plantTrees(S, trees);
+    this.gate(S);
+  }
+
+  // 1층 정문: 크림색 문틀 + 초록 차양 · "출구 · 농장섬" 간판 · 유리 자동문 두 짝 (다가가면 양옆으로 열림) · 양옆 화분
+  //  카메라가 보통 남쪽(문 바깥)에 있어 문틀이 주민을 가릴 때는 섬과 같은 셰이더 뚫기(toon.js stOn)로 비쳐 보임
+  gate(S) {
+    const T = TERRACE, g = EXIT_GATE, z = T.z1 + 0.25, W = 3.4, H = 2.7, CREAM = '#f4efe2';
+    for (const sx of [-1, 1]) {
+      const px = g.x + sx * (W / 2 + 0.3);
+      box(0.6, H + 0.1, 0.6, CREAM, px, (H + 0.1) / 2, z, S);                 // 문기둥
+      box(0.7, 0.18, 0.7, ACCENT, px, 0.09, z, S);                             // 기둥 받침
+      this.rect(px - 0.3, px + 0.3, z - 0.3, z + 0.3);
+      box(0.9, 0.55, 0.6, '#c98a5b', px + sx * 0.95, 0.28, z - 0.25, S);       // 화분
+      box(0.8, 0.4, 0.5, '#6fbf4a', px + sx * 0.95, 0.72, z - 0.25, S);
+      for (let k = 0; k < 3; k++) box(0.14, 0.14, 0.14, ['#ff8fa3', '#ffd166', '#ffffff'][k], px + sx * 0.95 + (k - 1) * 0.24, 0.97, z - 0.3, S);
+      this.rect(px + sx * 0.95 - 0.45, px + sx * 0.95 + 0.45, z - 0.55, z + 0.05);
+    }
+    box(W + 1.8, 0.5, 0.7, CREAM, g.x, H + 0.3, z, S);                         // 문 위 보
+    const awning = box(W + 2.2, 0.12, 1.3, ACCENT, g.x, H + 0.62, z - 0.35, S); awning.rotation.x = -0.12; // 초록 차양 (안쪽으로)
+    const signTex = signTexture('출구 · 농장섬', { w: 200, h: 28, size: 17, bg: '#fff6dc', fg: '#4f7a2a' });
+    for (const side of [-1, 1]) { // 안(북쪽) · 바깥(남쪽 · 카메라 쪽) 양면
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.42), toonMat({ map: signTex }));
+      sign.position.set(g.x, H + 0.3, z + side * 0.36); sign.rotation.y = side < 0 ? Math.PI : 0; S.add(sign);
+    }
+    // 유리 자동문: 문틀(짙은 회색) 안 연하늘 유리 · 손잡이
+    this.doors = [-1, 1].map((sx) => {
+      const d = new THREE.Group(); d.position.set(g.x + sx * W / 4, 0, z); S.add(d);
+      const fw = W / 2 - 0.04, fh = H - 0.05; // 문틀: 테두리 막대 넷 (가운데는 유리만)
+      for (const sx2 of [-1, 1]) box(0.1, fh, 0.12, '#5b6670', sx2 * (fw / 2 - 0.05), fh / 2, 0, d);
+      for (const y of [0.05, fh - 0.05]) box(fw, 0.1, 0.12, '#5b6670', 0, y, 0, d);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.26, H - 0.3, 0.1), basic({ color: '#cfeefa', transparent: true, opacity: 0.6, depthWrite: false }));
+      glass.position.y = (H - 0.05) / 2; d.add(glass);
+      box(0.05, 0.7, 0.14, '#dfe6ea', -sx * (W / 4 - 0.22), 1.1, 0, d);
+      return { d, sx, x0: d.position.x };
+    });
+    this.doorOpen = 0;
+    box(W, 0.04, 1.4, '#e9dcc4', g.x, 0.02, z - 0.75, S);                     // 문 앞 매트
+    box(W - 0.6, 0.045, 1.0, ACCENT, g.x, 0.03, z - 0.75, S);
     this.spots.push({ kind: 'exit', x: g.x, z: g.z, r: 1.4, label: '밖으로 나가기' });
   }
 
-  // 2층부터: 난간 · 아래로 섬 마당과 바다
+  // 2층부터: 난간 · 아래로 섬 마당과 바다 (섬 나무는 심지 않음: 한 층 높이보다 키가 커서 꼭대기가 테라스 바닥을 뚫고 덤불처럼 보였음, 1102)
   upperFloor(S, floor) {
     const T = TERRACE, drop = (floor - 1) * FLOOR_DROP;
     plane(600, 600, SEA, 0, -drop - 6, 0, S);
     const island = new THREE.Mesh(new THREE.CylinderGeometry(70, 76, 6, 40), toonMat('#7fc45c'));
     island.position.set(0, -drop - 3.2, 20); island.receiveShadow = true; S.add(island);
-    for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2; tree(S, Math.cos(a) * 45, 20 + Math.sin(a) * 40, 1.4, -drop - 0.2); }
     // 난간: 기둥 + 난간대 (테라스 둘레, 엘리베이터 건물 쪽 빼고)
     const rail = (x0, z0, x1, z1) => {
       const len = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(len / 2);
@@ -172,9 +217,7 @@ export class FarmTowerInterior extends Interior {
     rail(T.x1 + 0.3, T.z0 - 0.3, T.x1 + 0.3, T.z1 + 0.3);
     rail(T.x0 - 0.3, T.z0 - 0.3, ELEVATOR.x0, T.z0 - 0.3);
     rail(ELEVATOR.x1, T.z0 - 0.3, T.x1 + 0.3, T.z0 - 0.3);
-    // 난간 안쪽 화분 줄
-    for (let x = T.x0 + 1; x <= T.x1 - 1; x += 3) { box(0.8, 0.5, 0.6, '#c98a5b', x, 0.25, T.z1 - 0.2, S); box(0.7, 0.35, 0.5, '#6fbf4a', x, 0.65, T.z1 - 0.2, S); }
-    this.rect(T.x0, T.x1, T.z1 - 0.5, T.z1 + 0.5);
+    // 난간 앞 화분은 두지 않음 (주황 라벤더가 섬 풍경을 어수선하게 해서 뺌, 1102)
   }
 
   /** 엘리베이터에서 내린 자리 (문 앞, 남쪽을 봄) */
@@ -255,6 +298,11 @@ export class FarmTowerInterior extends Interior {
 
   update(dt, t, keys, busy, mirror, stick) {
     animateMarkers(this.markers, t);
+    if (this.doors) { // 정문 자동문: 가까이 오면 양옆으로 열림
+      const p = this.player.position, near = Math.hypot(p.x - EXIT_GATE.x, p.z - EXIT_GATE.z) < 3.2 ? 1 : 0;
+      this.doorOpen += (near - this.doorOpen) * (1 - Math.exp(-dt * 6));
+      for (const d of this.doors) d.d.position.x = d.x0 + d.sx * this.doorOpen * 0.75;
+    }
     if ((this.labelT += dt) > 0.5) {
       this.labelT = 0;
       const now = this.now(), hints = this.hints();

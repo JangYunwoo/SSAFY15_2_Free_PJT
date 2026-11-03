@@ -1,54 +1,39 @@
 [
-  {"id": "claw.about_guide.1", "reveals": ["claw.with.guide"], "kind": "reply", "topic": "about_guide", "polish": "allow", "replies": [
-    {"text": "별이? 계획 없이 놀러 다니는 짝꿍이야, 수첩은 꼼꼼한데 계획은 맨날 바뀐다냥.", "emotion": "happy"},
-    {"text": "별이가 '지금 가자!' 하면 나는 '왜 안 돼?' 하고 따라가. 그게 우리 방식이야.", "emotion": "happy"}
-  ]},
-  {"id": "claw.about_karaoke.1", "reveals": ["claw.with.karaoke"], "kind": "reply", "topic": "about_karaoke", "polish": "allow", "replies": [
-    {"text": "레미? 옆집 노래방 고양이, 만나기만 하면 투닥거리지.", "emotion": "neutral"},
-    {"text": "레미 노래 고음이 반 박자 늦어. …그래도 매일 들으러 가긴 해, 이론 확인하려고.", "emotion": "happy"}
-  ]},
-  {"id": "claw.about_catchball.1", "reveals": ["claw.with.catchball"], "kind": "reply", "topic": "about_catchball", "says": ["피융 알아?"], "keys": ["피융", "고척"], "replies": [
-    {"text": "피융은 고척 사슴인데, 공이 왜 튀는지로 나랑 한 시간씩 말싸움해. 최고의 맞수다냥.", "emotion": "happy"}
-  ], "polish": "allow"},
-  {"id": "claw.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [
-    {"text": "광장 지킴이? 이름은 들어 봤어, 레미가 첫 관객이라고 맨날 자랑하더라.", "emotion": "neutral"}
-  ]},
-  {"id": "claw.about_mongsil.1", "kind": "reply", "topic": "about_mongsil", "polish": "allow", "replies": [
-    {"text": "광화문 복덕방 사장님? 이름은 들어 봤어, 별이가 보증금 상담하러 간대.", "emotion": "neutral"}
-  ]},
-  {"id": "claw.about_fashion.1", "kind": "reply", "topic": "about_fashion", "polish": "allow", "replies": [
-    {"text": "성수동 찰칵? 레미 공연 사진 찍어 준다던데, 이름만 들어 봤어.", "emotion": "neutral"}
-  ]},
   {"id": "claw.famous.1", "topic": "famous", "replies": [
-    {"text": "홍대 골목이지! 노래방, 미용실, 그리고 내 인형뽑기 가게.", "emotion": "happy"},
-    {"text": "안 가 본 데 가 봐. 별이 말로는 DDP 쪽 골목이 그렇게 재밌대냥.", "emotion": "happy"},
-    {"text": "연남동 경의선숲길! 걷다 보면 새 이론이 막 떠올라.", "emotion": "happy"},
-    {"text": "망원한강공원 가 봐. 근데 반대로 생각해 보면 물가라서 난 별로다냥.", "emotion": "neutral"},
-    {"text": "홍대 놀이터 거리 공연. 레미 노래도 거기서 들을 수 있어.", "emotion": "happy"}
+    {"text": "홍대 인형뽑기 가게요. 기계 여섯 대, 다 내가 손봐요.", "emotion": "happy"},
+    {"text": "강원 아일랜드도 가 봐요. 산 위 불빛이 꽤 볼 만해요.", "emotion": "neutral"}
   ]},
   {"id": "claw.bell.1", "topic": "bell", "replies": [
-    {"text": "인형뽑기 가게로 벌지. 반대로 내가 뽑느라 쓰는 냥도 꽤 돼.", "emotion": "neutral"},
-    {"text": "미니 놀이 해서 모아 봐. 큰돈은 섬 관리소 일이고 나는 잘 몰라.", "emotion": "neutral"}
-  ]},
-  {"id": "claw.lights.1", "topic": "lights", "replies": [
-    {"text": "홍대는 밤에 진짜 밝아. 간판 불빛 세는 것도 내 취미다냥.", "emotion": "happy"},
-    {"text": "밤엔 기계 불빛이 제일 예뻐. 여섯 대가 다 반짝이거든.", "emotion": "happy"}
+    {"text": "냥은 꾸준히 모으는 게 이겨요. 한 번에 불리려다 다 잃어요.", "emotion": "neutral"},
+    {"text": "냥이 필요하면 시청 일거리부터 봐요. 확실한 수입이 제일이에요.", "emotion": "neutral"}
   ]},
   {"id": "claw.train.1", "topic": "train", "replies": [
-    {"text": "순환열차? 별이랑 즉흥으로 한 바퀴 탔어, 목적지 없이 타는 게 제맛이다냥.", "emotion": "happy"}
+    {"text": "순환열차는 시간이 정확해서 좋아요. 몇 분에 오는지 다 외웠어요.", "emotion": "happy"},
+    {"text": "열차에서는 창밖 보며 확률 문제 하나씩 풀어요.", "emotion": "neutral"}
   ]},
   {"id": "claw.duckboat.1", "topic": "duckboat", "replies": [
-    {"text": "오리배? 물 위잖아, 이론상 안 빠져도 나는 사양할래.", "emotion": "scared"}
+    {"text": "오리배는 한 번 타 봤어요. 페달 수랑 속도를 세다 끝났죠.", "emotion": "happy"},
+    {"text": "물 위는 내 자리가 아니에요. 구경은 좋아해요.", "emotion": "neutral"}
+  ]},
+  {"id": "claw.lights.1", "topic": "lights", "replies": [
+    {"text": "밤 홍대 간판 불빛이 카지노 조명이랑 닮았어요. 그래서 가끔 멍하니 봐요.", "emotion": "neutral"},
+    {"text": "야경이라면 지금이 딱이에요. 가게 앞에서도 잘 보여요.", "emotion": "happy", "when": {"time": ["evening", "night"]}}
   ]},
   {"id": "claw.animal.1", "topic": "animal", "replies": [
-    {"text": "동물? 나도 고양이인데 뭘, 강아지는 시끄러워서 반반이다냥.", "emotion": "happy"},
-    {"text": "좋아해. 특히 왜 그렇게 움직이는지 궁금한 애들.", "emotion": "neutral"},
-    {"text": "새가 제일 궁금해. 날개 각도가 집게 각도랑 닮았거든.", "emotion": "happy"},
-    {"text": "물고기는 별로야. 보러 가면 물 냄새 나서다냥.", "emotion": "neutral"},
-    {"text": "다람쥐 두식이 봐. 걔 움직임은 계산이 안 돼서 재밌어.", "emotion": "happy"}
+    {"text": "골목 고양이 한 마리가 매일 가게 앞에 와요. 시간이 정확해서 마음에 들어요.", "emotion": "happy"},
+    {"text": "동물은 거짓말을 안 해서 좋아요. 표정에 패가 다 보이거든요.", "emotion": "neutral"}
   ]},
   {"id": "claw.photo.1", "topic": "photo", "replies": [
-    {"text": "사진? 인형뽑기 기계 앞에서 찍어, 그게 이 동네 명당이야.", "emotion": "happy"},
-    {"text": "좋아, 대신 각도는 내가 정한다냥.", "emotion": "happy"}
+    {"text": "사진은 잘 안 찍혀요. 표정 관리가 직업병이라 늘 무표정이거든요.", "emotion": "neutral"},
+    {"text": "찍고 싶으면 인형뽑기 기계 앞에서 찍어요. 그게 내 자리예요.", "emotion": "happy"}
+  ]},
+  {"id": "claw.hongdae.1", "kind": "reply", "topic": "hongdae", "says": ["홍대 어때요?", "홍대 놀러 가도 돼요?"], "keys": ["홍대", "골목", "인형뽑기가게", "노래방옆"], "polish": "allow", "replies": [
+    {"text": "홍대는 밤이 시끄럽고 낮이 조용해요. 나는 그 틈에 걷는 걸 좋아해요.", "emotion": "neutral"},
+    {"text": "노래방 옆 인형뽑기 가게로 와요. 요령은 공짜예요.", "emotion": "happy"}
+  ]},
+  {"id": "claw.casino.1", "kind": "reply", "topic": "casino", "says": ["카지노 가 봤어?", "도박 좋아해?", "포커 대회가 뭐야?"], "keys": ["카지노", "강원아일랜드", "포커", "도박", "블랙잭", "베팅", "내기"], "polish": "allow", "replies": [
+    {"text": "하우스는 늘 이겨요. 그래서 나는 돈을 거는 판엔 앉지 않아요.", "emotion": "neutral"},
+    {"text": "강원 아일랜드에서 칩만 쓰는 포커 대회를 열려고 해요. 돈 대신 머리로 겨루는 판이죠.", "emotion": "happy"},
+    {"text": "삼십 년 카드를 돌리며 배운 건 하나예요, 멈출 줄 아는 사람이 이긴다는 거.", "emotion": "neutral"}
   ]}
 ]

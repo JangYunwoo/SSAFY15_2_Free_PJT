@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useUi } from '../game/ui.js';
+import { useUi, questCompleted } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { questApi, newKey } from '../api/questApi.js';
 import { questState, remaining } from '../game/storyQuest.js';
@@ -28,6 +28,7 @@ function Log({ engine, tab, code }) {
   const alive = useRef(true);
   const keys = useRef(new Map());
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
+  const requests = useUi((s) => s.npcRequests || []); // 받은 주민 부탁 (engine 이 주민 수첩으로 채움)
   useEffect(() => {
     if (!code || data.state !== 'ok') return;
     const item = [...document.querySelectorAll('[data-quest-code]')].find((el) => el.dataset.questCode === code);
@@ -61,7 +62,7 @@ function Log({ engine, tab, code }) {
       const result = run ? await questApi.claim(run.questRunId, keys.current.get(action)) : await questApi.acceptQuest(quest.code, keys.current.get(action));
       if (!alive.current) return;
       keys.current.delete(action);
-      if (run) engine.coinsChanged(result.coinBalance);
+      if (run) { engine.coinsChanged(result.coinBalance); sfx.gold(); questCompleted({ code: quest.code, title: quest.title, coins: result.grantedCoins, icon: '📖' }); }
       await engine.refreshQuests();
       const [quests, runs, bonus] = await Promise.all([questApi.listQuests(), questApi.myQuestRuns(), questApi.dailyBonus()]);
       if (!alive.current) return;
@@ -83,6 +84,7 @@ function Log({ engine, tab, code }) {
       const result = await questApi.claimDailyBonus(keys.current.get(action));
       if (!alive.current) return;
       keys.current.delete(action); engine.coinsChanged(result.coinBalance);
+      sfx.gold(); questCompleted({ title: '일일 퀘스트 모두 완료', coins: result.grantedCoins, icon: '🎁' });
       const bonus = await questApi.dailyBonus();
       if (!alive.current) return;
       setData((old) => ({ ...old, bonus }));
@@ -105,7 +107,8 @@ function Log({ engine, tab, code }) {
     const states = data.quests.map((q) => ({ quest: q, ...questState(q, data.runs) }));
     const order = { open: 0, locked: 1 };
     const lists = {
-      active: active.map((r) => <Active key={r.questRunId} run={r} quest={byCode[r.questCode]} engine={engine} />),
+      active: [...requests.map((q) => <NpcRequest key={q.code} quest={q} />),
+        ...active.map((r) => <Active key={r.questRunId} run={r} quest={byCode[r.questCode]} engine={engine} />)],
       open: states.filter((s) => s.state in order).sort((a, b) => order[a.state] - order[b.state])
         .map((s) => <Open key={s.quest.code} quest={s.quest} locked={s.state === 'locked' ? byCode[s.prerequisite] || { title: s.prerequisite } : null} engine={engine} />),
       done: data.runs.filter((r) => r.status === 'CLAIMED').sort((a, b) => String(b.claimedAt).localeCompare(String(a.claimedAt)))
@@ -239,6 +242,19 @@ function Active({ run, quest, engine }) {
       {visit(quest) && !ready ? <Checkpoints quest={quest} run={run} engine={engine} /> : null}
       {!visit(quest) && !ready && <CollectionLocations code={run.questCode} engine={engine} />}
       <Giver code={run.questCode} engine={engine} stage={ready ? '완료·보상 장소' : '수락·완료 장소'} />
+    </li>
+  );
+}
+
+// 받은 주민 부탁 한 줄 (수락한 [🙋 부탁 있어?]): 했으면 그 주민에게 다시 말 걸어 알리면 끝 (냥은 서버가 정함)
+function NpcRequest({ quest }) {
+  const ready = quest.status === 'READY_TO_CLAIM';
+  return (
+    <li data-quest-code={quest.code} tabIndex={-1} className={ready ? 'ready' : ''}>
+      <span className="quest-kind daily">부탁</span>
+      <div className="quest-row"><b>{quest.icon} {quest.title}</b></div>
+      <div className="quest-progress"><i style={{ width: `${ready ? 100 : 0}%` }} /></div>
+      <p className="quest-state">{quest.next}</p>
     </li>
   );
 }

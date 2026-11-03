@@ -1,0 +1,9 @@
+[
+  {"id": "parade.fallback.1", "topic": "fallback", "replies": [
+    {"text": "앗, 그건 내가 잘 모르는 얘기야! 춤이나 축제 얘기면 자신 있는데.", "emotion": "neutral"},
+    {"text": "어떤 뜻인지 쉽게 풀어서 알려 줄래? 노래 얘기면 더 좋고!", "emotion": "neutral"},
+    {"text": "춤추느라 정신 팔렸어! 무슨 얘기였는지 쉽게 알려 줘.", "emotion": "neutral", "when": {"slot": ["parade", "night"]}},
+    {"text": "으음, 졸려서 머리가 안 돌아가. 이따 신나게 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "거리 구경하느라 정신 팔렸다! 무슨 얘기였는지 다시 알려 줘.", "emotion": "neutral", "when": {"slot": ["street"]}}
+  ]}
+]

@@ -58,8 +58,23 @@ test('decor colliders (trees, bushes, planters, benches) let people and cars thr
   w.addCollider({ type: 'r', x0: p.x - 0.5, x1: p.x + 0.5, z0: p.z + 0.6, z1: p.z + 1.6 }); // 건물 벽
   assert.equal(w.canWalk(p.x, p.z + 1.1), false);
   assert.equal(w.canDrive(p.x, p.z + 1.1), false);
-  w.addCollider({ type: 'c', x: p.x - 1.2, z: p.z, r: 0.14 }); // 가로등
-  assert.equal(w.canWalk(p.x - 1.2, p.z), false);
+  w.addCollider({ type: 'c', x: p.x - 1.2, z: p.z, r: 0.14, decor: true }); // 가로등
+  assert.equal(w.canWalk(p.x - 1.2, p.z), true);
+  assert.equal(w.canDrive(p.x - 1.2, p.z), true);
+});
+
+test('길가·주거 단지·장미공원 가로등은 모두 통과하지만 배치 간격은 유지한다',()=>{
+  const source=readFileSync(new URL('../src/game/world.js',import.meta.url),'utf8');
+  const lamps=source.slice(source.indexOf('  buildLamps('),source.indexOf('// 가로등 3종'));
+  const registrations=[...lamps.matchAll(/this\.addCollider\((\{[^}]+\})\)/g)];
+  assert.equal(registrations.length,3);
+  const p=openGrass();
+  for(const [,definition] of registrations){
+    const collider=new Function('x','z','p',`return (${definition})`)(p.x,p.z,p);
+    const w=fakeWorld();w.addCollider(collider);
+    assert.equal(w.canWalk(p.x,p.z),true);assert.equal(w.canDrive(p.x,p.z),true);
+    assert.equal(clearOfColliders(w.cgrid,p.x,p.z,.3,true),false,'배치 시 가로등 위치를 비워 둔다');
+  }
 });
 
 test('while the island is being built, decor still takes up room (no overlapping trees or props)', () => {
@@ -96,7 +111,7 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   const s = props.map((c) => `${c.x},${c.z},${c.r}`).join(';');
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  // 섬을 1.5배 넓히고(WORLD_SCALE) 동글스울 은행을 여의도로 옮긴 뒤의 동일 시드 배치 기준값.
+  // 섬을 1.5배 넓히고(WORLD_SCALE) 동글서울 은행을 여의도로 옮긴 뒤의 동일 시드 배치 기준값.
   // 광화문 옆 협동 공사 현장(LANDMARKS 'coopsite') 광장이 생겨 그 자리의 장식이 바뀜.
   // 차도를 2차선(2칸)·4차선(4칸)으로 넓히고 차도 옆 덤불을 드문드문하게 한 뒤의 기준값 (잔디 칸이 줄고 길가 장식이 1653 → 1378개)
   // 한강을 약 40칸으로 넓히고(남쪽 땅이 24칸 아래로) 다리를 4차선으로 넓힌 뒤 (잔디 칸·길가가 달라짐)

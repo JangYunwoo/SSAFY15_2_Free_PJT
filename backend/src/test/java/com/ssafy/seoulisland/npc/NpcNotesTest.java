@@ -91,7 +91,7 @@ class NpcNotesTest {
         assertThat(NpcGuard.blocked("너 AI지?", "에이아이? 그게 뭐야, 새로 생긴 가게야?")).isEmpty();
         assertThat(NpcGuard.blocked("너 AI지?", "응, 나는 인공지능이야.")).contains("인공지능");
         assertThat(NpcGuard.blocked("안녕", "MAIN 거리에 가 봤어?")).isEmpty();
-        assertThat(NpcGuard.blocked("서버가 뭐야", "서버는 섬 관리소에 있대.")).containsExactly("서버"); // 되묻지 않고 아는 척
+        assertThat(NpcGuard.blocked("서버가 뭐야", "서버는 시청에 있대.")).containsExactly("서버"); // 되묻지 않고 아는 척
         assertThat(NpcGuard.blocked("너 뭐야", "나는 사실 프로그램이야.")).containsExactly("인정");
         assertThat(NpcGuard.blocked("너 프로그램이야?", "프로그램이야? 그게 뭔데.")).isEmpty();
         assertThat(NpcGuard.recorded("야구 게임 좋아해")).containsExactly("게임");

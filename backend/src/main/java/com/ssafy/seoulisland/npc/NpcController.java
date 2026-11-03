@@ -244,6 +244,20 @@ public class NpcController {
     }
 
     /**
+     * 6인방이 지나가는 플레이어에게 먼저 말 걸기 (설계 npc-play-friends 1). 노트에서 고르므로 GPU 를 안 쓴다. 시간 제한에 걸리면 빈 대사.
+     * 운영 기록 한 줄: {@code npc.turn npc=seohyun mode=greet ...}
+     */
+    @PostMapping("/{code}/greet")
+    public ResponseEntity<NpcChatService.GreetReply> greet(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
+        long started = System.nanoTime();
+        NpcChatService.GreetReply reply = chat.greet(me, code);
+        if (!reply.speech().isEmpty()) {
+            logTurn(me, code, "greet", started, null, "greet");
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withVoice(voiceFiles.url(reply.voice())));
+    }
+
+    /**
      * 같이 놀이 한 판의 순간 (설계 12장 훅: start · ahead · behind · finish · quit). 주민 한마디는 놀이 화면에 띄운다 (목소리 없음).
      * 운영 기록 한 줄: {@code npc.turn npc=rangi mode=play ... action=kart.finish}
      */

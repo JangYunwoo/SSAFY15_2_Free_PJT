@@ -1,0 +1,50 @@
+[
+  {
+    "function": "texSubImage2D",
+    "sampledMs": 698.115
+  },
+  {
+    "function": "getProgramInfoLog",
+    "sampledMs": 680.69
+  },
+  {
+    "function": "(idle)",
+    "sampledMs": 190.894
+  },
+  {
+    "function": "(program)",
+    "sampledMs": 160.937
+  },
+  {
+    "function": "(garbage collector)",
+    "sampledMs": 96.638
+  },
+  {
+    "function": "",
+    "sampledMs": 73.858
+  },
+  {
+    "function": "angleTo",
+    "sampledMs": 66.173
+  },
+  {
+    "function": "ra",
+    "sampledMs": 50.096
+  },
+  {
+    "function": "_",
+    "sampledMs": 49.091
+  },
+  {
+    "function": "e",
+    "sampledMs": 34.872
+  },
+  {
+    "function": "bufferData",
+    "sampledMs": 33.743
+  },
+  {
+    "function": "Ku",
+    "sampledMs": 28.723
+  }
+]

@@ -54,7 +54,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 모두가 같이 있는 동글스울 하나.
+ * 모두가 같이 있는 동글서울 하나.
  * 주민들이 보낸 위치를 모아 두었다가 0.1초마다 바뀐 것만 모두에게 보내고,
  * 채팅 · 감정 표현 · 모습 바뀜 · 들어옴/나감 · 내 AI 차를 알려 줌.
  * 메시지 모양은 README 의 "멀티플레이" 참고.
@@ -659,6 +659,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             case "look" -> look(r, m);
             case "name" -> refreshName(r);
             case "vehicle" -> vehicle(r, m.path("id"), true);
+            case "rental" -> rental(r, m.path("on").asBoolean(false));
             case "ride.cancel" -> rides.cancel(r); // ride.ask · ride.answer 는 receive → receiveRide (친구 확인을 잠금 밖에서)
             case "ride.leave" -> rides.leave(r);
             case "stat" -> stat(r, m); // 동승자 화면 지연 p95 (14번 T8): 검사한 값만 지표로
@@ -765,7 +766,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             same = null;
         }
         if (joinedCount() >= maxPlayers) {
-            kick(r, "full", "동글스울이 꽉 찼어요 (최대 " + maxPlayers + "명). 잠시 후 다시 들어와 주세요");
+            kick(r, "full", "동글서울이 꽉 찼어요 (최대 " + maxPlayers + "명). 잠시 후 다시 들어와 주세요");
             return;
         }
         // 같은 주민이 다른 창에서 또 들어오면 예전 창을 내보냄
@@ -783,6 +784,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (m.has("vehicle")) {
             vehicle(r, m.path("vehicle"), false); // 다시 접속: 타던 차 그대로 (들어오기 전이라 따로 알리지 않음)
         }
+        r.rental = m.path("rental").asBoolean(false); // 다시 접속: 면허시험 노란 연습차 그대로
         r.drawn = sharedDrawn(r); // 소환 중인 그린 탈것은 보낸 값이 아니라 DB 의 소환 선택 기준
         r.joined = true;
         r.joinedAt = now;
@@ -899,6 +901,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (m.has("vehicle")) {
             vehicle(old, m.path("vehicle"), true);
         }
+        rental(old, m.path("rental").asBoolean(false));
         net.resumed();
         welcome(old); // welcome.ride = 유예 동안 그대로 남은 동승 상태 (14번 T3)
         rides.moved(old); // hello 의 장소 · 차로 이미 내렸거나 섬을 떠났으면 같이 타기 끝 (welcome 다음 ride 알림)
@@ -1524,7 +1527,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /**
      * 내 AI 차 바꿈: { t:vehicle, id: 차 자산 id | null(기본 차) }
      *
-     * <p>차 id 는 서버가 다시 확인한다 — 로그인한 그 회원 것이고, 동글스울에서 지금 고른 차이고, 탈 수 있는 상태여야 함.
+     * <p>차 id 는 서버가 다시 확인한다 — 로그인한 그 회원 것이고, 동글서울에서 지금 고른 차이고, 탈 수 있는 상태여야 함.
      * 아니면 보낸 사람에게만 { t:denied, what:vehicle } 를 보내고 예전 차를 그대로 둔다 (남의 차를 내 것처럼 못 띄움).
      * 이미 같은 차면 아무것도 안 함 (같은 메시지가 여러 번 와도 한 번만 알림).
      */
@@ -1570,6 +1573,15 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
     }
 
+    /** 면허시험 노란 연습차 타기 · 반납: { t:rental, on } → 모두에게 { t:rental, id, on } (보는 쪽은 노란 경차로 그림) */
+    private void rental(Resident r, boolean on) {
+        if (r.rental == on) {
+            return;
+        }
+        r.rental = on;
+        broadcast(Map.of("t", "rental", "id", r.id, "on", on), r);
+    }
+
     private void deny(Resident r, String reason) {
         send(r, Map.of("t", "denied", "what", "vehicle", "reason", reason));
     }
@@ -1580,6 +1592,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         p.put("s", r.sid); // 섬 안 짧은 번호 (바이너리 v2 state 가 이 번호로 가리킴, S6). 옛 클라이언트는 무시
         p.put("v", view(r.vehicle));
         p.put("dv", drawnView(r.drawn));
+        if (r.rental) {
+            p.put("rt", true); // 면허시험 노란 연습차
+        }
         return p;
     }
 
@@ -2619,6 +2634,14 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                     m.put("reconnecting", r.detached());
                     return m;
                 }).toList();
+    }
+
+    /** 관리자 섬 지도 표본: 섬 바깥(world)에서 연결된 채 있는 사람들의 {x, z} 복사본. 누구인지는 담지 않는다 */
+    public synchronized List<double[]> outdoorSamples() {
+        return residents.values().stream()
+                .filter(r -> r.joined && !r.detached() && "world".equals(r.place))
+                .map(r -> new double[] {r.x, r.z})
+                .toList();
     }
 
     /** 공개 번호(m…) → 회원 playerId. 지금 섬에 있는 회원만 (번호에서 거꾸로는 못 구함). 없으면 null */

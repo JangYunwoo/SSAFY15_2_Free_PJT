@@ -31,6 +31,12 @@ export const PERSON = 0.8;
 export const GANGDONG_PIER_TARGET = Object.freeze(WXZ([119.5, -10.5]));
 // 강원 아일랜드는 출발지(강동 선착장)를 따라 한강 넓히기(RIVER_D)만큼 남쪽으로 — 항로 길이·방향은 그대로
 export const GANGWON_ISLAND = Object.freeze({ x: W(170), z: W(-78) + RIVER_D, rx: W(27), rz: W(24) });
+// 데크는 남쪽 해안에서 바다로 뻗고, 정박한 택시는 기존 자리에 둔다.
+export const GANGWON_PIER = Object.freeze({
+  id: 'gangwon', name: '강원 아일랜드', x: GANGWON_ISLAND.x,
+  shore: GANGWON_ISLAND.z + GANGWON_ISLAND.rz - 0.5, dir: 1,
+  mooredAt: [GANGWON_ISLAND.x + 1.35, GANGWON_ISLAND.z + GANGWON_ISLAND.rz + 0.9],
+});
 export function onGangwonIsland(x, z) {
   const { x: cx, z: cz, rx, rz } = GANGWON_ISLAND;
   return ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1;
@@ -52,7 +58,7 @@ const STREAMS = [
 ];
 
 // 한강 다리 (이름, lon, 다리 중심 위도, 동서 타일 보정, 기울기°)
-// 동글스울엔 간격을 넉넉히 두고 꼭 필요한 다리만 (서→동): 서쪽 · 여의도 · 노들섬 · 반포(무지개분수) · 성수 · 잠실
+// 동글서울엔 간격을 넉넉히 두고 꼭 필요한 다리만 (서→동): 서쪽 · 여의도 · 노들섬 · 반포(무지개분수) · 성수 · 잠실
 //  기울기: 남북선 기준 (+ 남쪽 끝이 동쪽) · 실제 방향(OSM, shared/seoul-han-bridges.src.json)을 강둑에 직각 ±15° 안으로 (src/game/bridgeAngles.js · tests/bridgeAngles.test.js)
 //  가운데는 예전 남북 다리 자리 그대로 (동서 타일 보정 열 · 그 열의 강 가운데)
 export const BRIDGES = [
@@ -99,7 +105,7 @@ export const LANDMARKS = [
   { id: 'boutique', gu: '성동구', x: 55.5, z: 11.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },  // 성수동 옷가게
   { id: 'salon', gu: '마포구', x: -31.8, z: 2.2, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 홍대 미용실 (2호선 철길 북쪽 · 자리는 landmarkSites.js)
   { id: 'cardealer', gu: '노원구', x: 60, z: -65, hw: 4.8, hd: 2.4, zone: 1, ground: 'plaza', door: [-1.615, 2.6] },   // VOVOL 자동차 매장 (기존 위치 · 모델 왼쪽 현관에 접근로 연결)
-  { id: 'bank', gu: '영등포구', x: -29.2, z: 27.5, hw: 3.3, hd: 2.5, zone: 1, ground: 'plaza', door: [0, 3.0] },   // 동글스울 은행 (한국은행 구 본관 모델 · 여의도 국회의사당과 63빌딩 사이 · 로또 · 대출)
+  { id: 'bank', gu: '영등포구', x: -29.2, z: 27.5, hw: 3.3, hd: 2.5, zone: 1, ground: 'plaza', door: [0, 3.0] },   // 동글서울 은행 (한국은행 구 본관 모델 · 여의도 국회의사당과 63빌딩 사이 · 로또 · 대출)
   // 강남
   { id: 'botanic', gu: '강서구', x: -84.7, z: -5.6, hw: 3, hd: 2.4, zone: 1, ground: 'plaza', door: [3.3, 0] },     // 마곡 서울식물원 (물 주기)
   { id: 'gimpo', gu: '강서구', x: -104, z: 4, hw: 7, hd: 3.5, zone: 1, ground: 'road', door: [7.5, 0] },

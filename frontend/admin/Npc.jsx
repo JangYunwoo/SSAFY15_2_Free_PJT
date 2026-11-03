@@ -1,0 +1,286 @@
+import { useCallback, useEffect, useState } from 'react';
+import { call } from '../src/api/v1.js';
+import { when, why } from './adminFormat.js';
+import { NpcSpeaker } from '../src/game/npcVoice.js';
+import { minuteOf, profileAt } from '../src/game/npcVoiceProfile.js';
+import { CONTROL_LABEL } from './Switches.jsx';
+import Term from './Term.jsx';
+import { askText } from './adminDialog.js';
+
+// ---------- 주민 (NPC): 운영 화면 (docs/qa/npc-eval/stage6-*.md · 설계 14-2 11단계) ----------
+//  경고 → 운영 모드(LLM · 노트만 · 대화 끔, 사유 필수 · 감사 기록) → 숫자(거르기) → 주민별 → 릴레이 PC → 대사 신고(처리)
+//  시스템 프롬프트 · 비밀값 · 플레이어 대화 원문은 서버가 보내지 않는다 (신고 대사 · 사유는 저장할 때 가림)
+
+const pct = (r) => `${Math.round(Number(r ?? 0) * 1000) / 10}%`;
+const ms = (v) => (v ? `${(v / 1000).toFixed(1)}초` : '-');
+const BREAKER_LABEL = { closed: '정상', open: '멈춤 (잇단 실패)', half_open: '시험 중' };
+const LEVEL_CLASS = { critical: 'error', warn: 'warn', info: 'muted' };
+const RESOLUTION_LABEL = { fixed: '고침', ignored: '문제 아님', watch: '지켜봄' };
+
+export default function Npc() {
+  const [data, setData] = useState(null);
+  const [relays, setRelays] = useState(null);
+  const [reports, setReports] = useState(null);
+  const [filter, setFilter] = useState({ npc: '', mode: '', hours: 24, handled: 'false' });
+  const [reportLimit, setReportLimit] = useState(100);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    setError('');
+    const q = new URLSearchParams({ hours: String(filter.hours) });
+    if (filter.npc) q.set('npc', filter.npc);
+    if (filter.mode) q.set('mode', filter.mode);
+    call('GET', `/admin/npc/ops?${q}`).then(setData).catch((e) => setError(why(e)));
+    call('GET', '/admin/npc/relays').then(setRelays).catch(() => setRelays(null));
+    const r = new URLSearchParams({ limit: String(reportLimit) });
+    if (filter.npc) r.set('npc', filter.npc);
+    if (filter.handled) r.set('handled', filter.handled);
+    call('GET', `/admin/npc/reports?${r}`).then((x) => setReports(x.reports)).catch((e) => setError(why(e)));
+  }, [filter, reportLimit]);
+  useEffect(load, [load]);
+
+  const resolve = async (id, resolution) => {
+    const reason = await askText(`'${RESOLUTION_LABEL[resolution]}' 로 처리해요. 메모를 적어 주세요 (감사 기록)`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/npc/reports/${id}/resolve`, { resolution, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+  };
+
+  const ops = data?.ops;
+  const t = ops?.filtered || ops?.total;
+  const status = data?.status;
+  const npcs = ops ? Object.entries(ops.npcs) : [];
+  return (
+    <section>
+      {error && <p className="error">{error}</p>}
+      <div className="row">
+        <button type="button" className="ghost" onClick={load}>새로고침</button>
+        <select value={filter.npc} onChange={(e) => setFilter({ ...filter, npc: e.target.value })}>
+          <option value="">모든 주민</option>
+          {npcs.map(([c]) => <option key={c} value={c}>{c}</option>)}
+          {filter.npc && !npcs.some(([c]) => c === filter.npc) && <option value={filter.npc}>{filter.npc}</option>}
+        </select>
+        <select value={filter.mode} onChange={(e) => setFilter({ ...filter, mode: e.target.value })}>
+          <option value="">모든 모드</option><option value="llm">LLM</option><option value="notes">노트</option>
+          <option value="fallback">fallback</option><option value="error">실패</option>
+        </select>
+        <select value={filter.hours} onChange={(e) => setFilter({ ...filter, hours: Number(e.target.value) })}>
+          {[1, 6, 24].map((h) => <option key={h} value={h}>최근 {h}시간</option>)}
+        </select>
+        <span className="muted">서버 메모리 집계 (다시 켜면 0 부터) · 첫 답변 = 전체 응답 (스트리밍 없음)</span>
+      </div>
+
+      {data?.alerts?.length > 0 && (
+        <>
+          <h3>경고</h3>
+          <ul>{data.alerts.map((a) => <li key={a.code} className={LEVEL_CLASS[a.level]}><b>{a.code}</b> {a.message}</li>)}</ul>
+        </>
+      )}
+
+      {status && (
+        <>
+          <h3>운영 모드</h3>
+          <p>지금: <b>{CONTROL_LABEL[status.control]}</b> · LLM 차단기 {BREAKER_LABEL[status.breaker] || status.breaker}
+            {status.breakerDetail?.lastOkAt && <> · 마지막 정상 LLM {when(status.breakerDetail.lastOkAt)}</>}
+            {status.breakerDetail?.lastFailAt && <> · 마지막 실패 {when(status.breakerDetail.lastFailAt)} ({status.breakerDetail.lastReason})</>}</p>
+          <p className="muted">대화 모드 바꾸기는 '기능 스위치' 탭에 있어요.</p>
+          <p className="muted">모델 <code>{status.model}</code> · 대화 자리 {status.used} / {status.capacity ?? '∞'} · 줄 {status.waiting}
+            {status.relayMode && <> · 릴레이 {status.relayCount}대 · 작업 줄 {status.queue} / {status.queueMax}</>}</p>
+        </>
+      )}
+
+      {!t ? <p className="muted">불러오는 중…</p> : (
+        <>
+          <h3>숫자{ops.filtered ? ` (${filter.mode} 만)` : ''}</h3>
+          <table>
+            <thead><tr><th>말</th><th><Term k="LLM" /></th><th>노트</th><th><Term k="fallback" /></th><th><Term k="timeout" /></th><th>실패</th><th>성공률</th><th>실패율</th><th>첫 답변 <Term k="p50" /></th><th>첫 답변 <Term k="p95" /></th><th>전체 <Term k="p95" /></th><th><Term k="LLM" /> <Term k="p95" /></th></tr></thead>
+            <tbody>
+              <tr><td>{t.turns}</td><td>{t.llm}</td><td>{t.notes}</td><td>{t.fallback}</td><td>{t.timeouts}</td><td>{t.errors}</td>
+                <td>{pct(t.successRate)}</td><td>{pct(t.failRate)}</td><td>{ms(t.firstP50)}</td><td>{ms(t.firstP95)}</td><td>{ms(t.totalP95)}</td><td>{ms(t.llmP95)}</td></tr>
+            </tbody>
+          </table>
+          <p className="muted">LLM 대신 노트: {Object.entries(t.llmFallback).map(([k, v]) => `${k} ${v}`).join(' · ') || '없음'}
+            {' '}· 실패 코드: {Object.entries(ops.errorCodes).map(([k, v]) => `${k} ${v}`).join(' · ') || '없음'}
+            {' '}· 최근 1시간 fallback {pct(ops.lastHour.fallbackRate)} · 마지막 LLM 대답 {when(ops.lastLlmAt)}
+            {' '}· 중복 보상 {data.duplicateRewards}건</p>
+          <h3>주민별</h3>
+          <table>
+            <thead><tr><th>주민</th><th>말</th><th><Term k="LLM" /></th><th>노트</th><th><Term k="fallback" /></th><th>실패율</th><th><Term k="p95" /></th><th>신고</th></tr></thead>
+            <tbody>
+              {npcs.sort((a, b) => b[1].failRate - a[1].failRate || b[1].fallbackRate - a[1].fallbackRate).map(([c, v]) => (
+                <tr key={c} className={v.failRate > 0.05 ? 'warn' : ''}>
+                  <td><button type="button" className="link" onClick={() => setFilter({ ...filter, npc: c })}>{c}</button></td>
+                  <td>{v.turns}</td><td>{v.llm}</td><td>{v.notes}</td><td>{v.fallback}</td><td>{pct(v.failRate)}</td><td>{ms(v.firstP95)}</td>
+                  <td>{data.reports?.[c] ?? 0}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      {relays?.relays?.length > 0 && (
+        <>
+          <h3>릴레이 PC</h3>
+          <table>
+            <thead><tr><th>PC</th><th>하는 일</th><th>모델 (실제 판)</th><th>GPU · 메모리</th><th>자리 (대화 · 목소리)</th><th>최근 대답 · 목소리</th><th>상태</th></tr></thead>
+            <tbody>
+              {relays.relays.map((r) => (
+                <tr key={r.name}>
+                  <td><code>{r.name}</code></td><td>{r.kinds.join(' · ')}</td>
+                  <td>{r.model ? <code title={r.model}>{r.model.split(':').pop()}</code> : <span className="muted">서버 기본</span>}</td>
+                  <td>{r.gpu || '-'}{r.vramTotalMb ? ` · ${r.vramUsedMb}/${r.vramTotalMb}MB` : ''}</td>
+                  <td>{r.slots} · {r.voiceSlots}</td>
+                  <td>{r.chatMs != null ? `${(r.chatMs / 1000).toFixed(1)}초` : '-'} · {r.voiceMs != null ? `${(r.voiceMs / 1000).toFixed(1)}초` : '-'}</td>
+                  <td>{r.healthy ? '좋음' : '버거움'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      <h3>대사 신고 (최근 {reportLimit})</h3>
+      <div className="row">
+        <select value={filter.handled} onChange={(e) => setFilter({ ...filter, handled: e.target.value })}>
+          <option value="false">안 본 것</option><option value="true">처리한 것</option><option value="">모두</option>
+        </select>
+      </div>
+      {!reports ? <p className="muted">불러오는 중…</p> : reports.length === 0 ? <p className="muted">신고가 없어요.</p> : (
+        <table>
+          <thead><tr><th>시각</th><th>주민</th><th>모드</th><th>대사</th><th>노트</th><th>신고한 사람 · 까닭</th><th>처리</th></tr></thead>
+          <tbody>
+            {reports.map((r) => (
+              <tr key={r.id}>
+                <td>{when(r.at)}</td><td>{r.name}</td><td>{r.mode === 'rest' ? '쉬는 모드' : '대화 모드'}</td><td>{r.speech}</td>
+                <td>{r.noteId ? <code>{r.noteId}</code> : '-'}</td><td>{r.nickname}{r.reason ? <><br /><small>{r.reason}</small></> : null}</td>
+                <td>{r.handledAt ? `${RESOLUTION_LABEL[r.resolution] || r.resolution} · ${when(r.handledAt)}` : (
+                  <span className="row">{Object.entries(RESOLUTION_LABEL).map(([k, v]) => (
+                    <button key={k} type="button" className="ghost" onClick={() => resolve(r.id, k)}>{v}</button>
+                  ))}</span>
+                )}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {reports && reports.length >= reportLimit && reportLimit < 500 && (
+        <button type="button" className="ghost more" onClick={() => setReportLimit((l) => Math.min(500, l + 100))}>더 보기</button>
+      )}
+
+      <NpcBrainLog />
+      <NpcVoiceLab />
+    </section>
+  );
+}
+
+// 주민 생각 일지 (설계 ai-npc-world 8-5, S8): AI 가 주민마다 다음 할 일을 고른 기록 — 후보 · 고른 것 · 이유 · 서버 심판 결과
+//  applied 계획표에 들어감 · kept 원래 것 그대로 고름 · rejected:* 심판이 막음 (후보 밖 · 같은 일 몰림) · error:* AI 실패 → 모두 알고리즘 계획표 그대로
+const BRAIN_LABEL = { applied: '바꿈', kept: '그대로 고름', 'rejected:not_a_candidate': '막음 · 후보 밖', 'rejected:crowd': '막음 · 같은 일 몰림' };
+function NpcBrainLog() {
+  const [brain, setBrain] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    call('GET', '/admin/npc/brain').then(setBrain).catch((e) => setError(why(e)));
+  }, []);
+  useEffect(load, [load]);
+  const toggle = async () => {
+    const next = !brain?.enabled;
+    const reason = await askText(`주민 생각을 ${next ? '켜요' : '꺼요 (알고리즘 계획표만)'}. 사유를 적어 주세요 (감사 기록)`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', '/admin/npc/brain', { enabled: next, reason: reason.trim() }).then(setBrain).catch((e) => setError(why(e)));
+  };
+  return (
+    <>
+      <h3>주민 생각 일지</h3>
+      {error && <p className="error">{error}</p>}
+      <div className="row">
+        <button type="button" className="ghost" onClick={load}>새로고침</button>
+        {brain && <button type="button" className="ghost" onClick={toggle}>{brain.enabled ? '주민 생각 끄기' : '주민 생각 켜기'}</button>}
+        {brain && <span className="muted">{brain.enabled ? '켜짐' : '꺼짐'} · {brain.idle ? 'AI 한가함 (생각함)' : 'AI 없음 · 바쁨 (생각 안 함)'}</span>}
+      </div>
+      {!brain ? <p className="muted">불러오는 중…</p> : brain.log.length === 0 ? <p className="muted">아직 기록이 없어요.</p> : (
+        <table>
+          <thead><tr><th>시각</th><th>주민</th><th>섬 시각</th><th>원래</th><th>고른 것</th><th>이유</th><th>결과</th><th>후보</th></tr></thead>
+          <tbody>
+            {brain.log.map((r, i) => (
+              <tr key={`${r.at}:${r.npc}:${i}`}>
+                <td>{when(r.at)}</td><td>{r.npc}</td>
+                <td>{String(Math.floor(r.start / 60)).padStart(2, '0')}:{String(r.start % 60).padStart(2, '0')}</td>
+                <td><code>{r.was}</code></td><td>{r.pick ? <code>{r.pick}</code> : '-'}</td><td>{r.why || '-'}</td>
+                <td className={r.result === 'applied' ? '' : 'muted'}>{BRAIN_LABEL[r.result] || r.result}</td>
+                <td><small>{(r.candidates || []).join(' · ')}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
+// 6인방 목소리 시험 (4번 작업 2단계): 프로필은 GET /npcs/voices, 서버 목소리는 POST /admin/npc/voice-preview (wav)
+const VOICE_SPEAKER = new NpcSpeaker();
+function NpcVoiceLab() {
+  const [profiles, setProfiles] = useState(null);
+  const [text, setText] = useState('');
+  const [clock, setClock] = useState('12:00');
+  const [voices, setVoices] = useState([]);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    call('GET', '/npcs/voices').then((x) => setProfiles(x.voices)).catch((e) => setMsg(why(e)));
+    const synth = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
+    if (!synth) return undefined;
+    const update = () => setVoices(synth.getVoices());
+    update();
+    synth.addEventListener?.('voiceschanged', update);
+    return () => synth.removeEventListener?.('voiceschanged', update);
+  }, []);
+  const minute = minuteOf(clock || '12:00');
+  const browser = (code) => {
+    VOICE_SPEAKER.stop();
+    VOICE_SPEAKER.browserSay(text.trim() || profiles[code].sample, profileAt(profiles[code], minute, voices));
+  };
+  const server = (code) => {
+    setMsg('');
+    call('POST', '/admin/npc/voice-preview', { code, text: text.trim() || null }, undefined, 20000, { responseType: 'blob' })
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.onended = audio.onerror = () => URL.revokeObjectURL(url);
+        return audio.play();
+      })
+      .catch((e) => setMsg(e?.status === 503 ? '서버 목소리(TTS)가 꺼져 있어요 — 브라우저로 듣기만 돼요.' : why(e)));
+  };
+  return (
+    <>
+      <h3>6인방 목소리 시험</h3>
+      <p className="muted">값은 backend/src/main/resources/npc/voices.json — 듣고 거기서 고쳐요. 섬 시각을 바꾸면 서현 · 서아 브라우저 목소리가 바뀌어요.</p>
+      {msg && <p className="error">{msg}</p>}
+      <div className="row">
+        <input value={text} maxLength={80} placeholder="읽을 문장 (비우면 주민 기본 문장)" onChange={(e) => setText(e.target.value)} style={{ minWidth: 320 }} />
+        <label>섬 시각 <input type="time" value={clock} onChange={(e) => setClock(e.target.value)} /></label>
+      </div>
+      {!profiles ? <p className="muted">불러오는 중…</p> : (
+        <table>
+          <thead><tr><th>주민</th><th>서버 speed / pitch</th><th>브라우저 목소리 (지금 고른 것)</th><th>pitch / rate</th><th>듣기</th></tr></thead>
+          <tbody>
+            {Object.entries(profiles).map(([code, p]) => {
+              const now = profileAt(p, minute, voices);
+              return (
+                <tr key={code}>
+                  <td><code>{code}</code></td>
+                  <td>{p.server.speed} / {p.server.pitch}</td>
+                  <td>{now.voice ? now.voice.name : <span className="muted">못 찾음 → 첫 한국어 목소리 (원하는 것: {p.browser.prefer.join(' · ')})</span>}</td>
+                  <td>{now.pitch} / {now.rate}</td>
+                  <td className="row">
+                    <button type="button" className="ghost" onClick={() => browser(code)}>브라우저로 듣기</button>
+                    <button type="button" className="ghost" onClick={() => server(code)}>서버로 듣기</button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}

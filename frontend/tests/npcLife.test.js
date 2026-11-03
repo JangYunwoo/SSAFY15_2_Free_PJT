@@ -156,7 +156,7 @@ test('NpcLife: people · spots that come with the plan are handed over (resident
   assert.ok(l.spots['cheonggye.shops']);
 });
 
-test('residentDef: look · name tag from the minigame host, words from server data (defaults when missing) · [할래 · 이야기하기 · 다음에]', () => {
+test('residentDef: look · name tag from the minigame host, words from server data (defaults when missing) · [나도 해볼래! · 다음에 할래]', () => {
   const host = { name: '레미', tag: '#9B5DE5', look: { type: 'cat' }, lines: ['홍대 코인노래방!'] };
   const d = residentDef('karaoke', host, { name: '레미', ui: { open: '어서 와, 레미야!', queue: '기다려 줘냥 (대기 {n}번째)' } });
   assert.equal(d.code, 'karaoke');
@@ -165,7 +165,8 @@ test('residentDef: look · name tag from the minigame host, words from server da
   assert.equal(d.queue(3), '기다려 줘냥 (대기 3번째)');
   assert.equal(d.guest, UI_DEFAULT.guest);
   assert.equal(HOST_CHOICES.length, HOST_KEYS.length);
-  assert.equal(choiceKey(HOST_KEYS, 1), 'talk');
+  assert.deepEqual(HOST_CHOICES, ['나도 해볼래!', '다음에 할래']);
+  assert.equal(choiceKey(HOST_KEYS, 1), 'no');
   assert.equal(choiceKey(null, 0), 'yes');
   assert.equal(choiceKey(null, 1), 'no');
   // 서버 주민 데이터의 화면 문구는 섬 안의 말 (금칙어 0)
@@ -273,6 +274,29 @@ test('passby: only when I walk into 4m, at most 2 per NPC per island day · I re
   assert.deepEqual(said, [], 'quiet while talking / held');
 });
 
+test('greet: server-picked line replaces local passby for residents it covers · empty reply stays quiet · others keep local passby', async () => {
+  const said = [], asked = [];
+  let reply = { speech: '지수! 시험 어땠어?' };
+  const m = new NpcMutter({ load: async () => ({}), say: (code, text) => said.push([code, text]), rnd: () => 0,
+    greet: (code) => (code === 'seohyun' ? (asked.push(code), Promise.resolve(reply)) : null) });
+  m.npcs = { seohyun: { ei: 0.6, passby: [{ text: '안녕' }], mutter: {} }, rangi: { ei: 0.5, passby: [{ text: '안녕' }], mutter: {} } };
+  const pose = { entry: PLAN[2], day: 7, minute: 600, moving: true };
+  const pass = (code) => { m.update(0.1, { x: 20, z: 0 }, [{ code, x: 0, z: 0, pose }]); m.update(0.1, { x: 1, z: 0 }, [{ code, x: 0, z: 0, pose }]); };
+  pass('seohyun');
+  await flush();
+  assert.deepEqual(said, [['seohyun', '지수! 시험 어땠어?']]);
+  reply = { speech: '' };
+  pass('seohyun');
+  await flush();
+  assert.equal(said.length, 1, 'rate-limited on the server → no local fallback line');
+  assert.equal(asked.length, 2);
+  pass('rangi');
+  assert.deepEqual(said.at(-1), ['rangi', '안녕'], 'greet() null → local passby');
+  m.update(0.1, { x: 20, z: 0 }, [{ code: 'seohyun', x: 0, z: 0, pose }]);
+  m.update(0.1, { x: 1, z: 0 }, [{ code: 'seohyun', x: 0, z: 0, pose, busy: true }]);
+  assert.equal(asked.length, 2, 'never asks while talking / held');
+});
+
 test('passby by bond: friend+ calls my name ({name}), new gets the stranger line, guests never get name lines', async () => {
   const said = [];
   let name = '도윤';
@@ -329,4 +353,20 @@ test('stage 6: meet talk lines are also handed to speak (voice) in order · mutt
   const quiet = new NpcMutter({ load: async () => ({}), say: () => {}, rnd: () => 0.99 });
   quiet.npcs = m.npcs;
   for (let i = 0; i < 20; i++) quiet.update(0.5, { x: 8, z: 0 }, both);
+});
+
+test('refresh(day): AI 가 계획표를 바꿨다는 알림이면 그 날을 다시 받는다 (설계 ai-npc-world S7)', async () => {
+  const { l, loads } = life({ now: () => msAt(5, 600) });
+  l.ensure(5);
+  await flush();
+  assert.deepEqual(loads, [5]);
+  l.ensure(5);
+  await flush();
+  assert.deepEqual(loads, [5], '이미 있으면 다시 안 받음');
+  l.refresh(5);
+  await flush();
+  assert.deepEqual(loads, [5, 5], '알림 뒤엔 다시 받음');
+  l.refresh('x');
+  await flush();
+  assert.deepEqual(loads, [5, 5], '이상한 값은 무시');
 });

@@ -1,0 +1,88 @@
+[
+  {"id": "parade.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}? 좋아좋아, 가자가자!", "emotion": "happy"},
+    {"text": "꺄, {place} 완전 좋다! 가는 길에 노래 틀자!", "emotion": "happy"},
+    {"text": "의상 깃털만 정리하고 갈게! {place} 가자!", "emotion": "happy", "when": {"doing": ["work"]}}
+  ]},
+  {"id": "parade.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}? 꺄, 창문 열고 노래 크게 틀자!", "emotion": "happy"},
+    {"text": "{place}까지 태워 주는 거야? 최고야, 고마워!", "emotion": "happy"}
+  ]},
+  {"id": "parade.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "응응, 따라갈게! 어디든 신나겠다!", "emotion": "happy"},
+    {"text": "좋아, 앞장서! 나는 뒤에서 박자 맞춰 걸을게.", "emotion": "happy"}
+  ]},
+  {"id": "parade.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "응, 다시 연습하러 갈게! 오늘 같이 다녀서 힘 엄청 났어!", "emotion": "happy"},
+    {"text": "고마워! 덕분에 오늘 춤이 더 잘 나올 것 같아.", "emotion": "happy"}
+  ]},
+  {"id": "parade.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "응, 잘 가! 또 놀자!", "emotion": "happy"},
+    {"text": "잘 가! 오늘 밤 꿈에서 같이 춤추자.", "emotion": "happy", "when": {"time": ["evening", "night"]}},
+    {"text": "잘 가! 나는 연습하러 간다!", "emotion": "happy", "when": {"time": ["morning", "noon"]}}
+  ]},
+  {"id": "parade.accept.play.1", "topic": "accept.play", "replies": [
+    {"text": "{game} 콜! 지는 사람이 퍼레이드 맨 뒤에서 깃발 드는 거다!", "emotion": "happy"},
+    {"text": "꺄, {game} 좋아! 한 판 신나게 가자!", "emotion": "happy"}
+  ]},
+  {"id": "parade.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "으음, 지금은 몸이 안 움직여. 이따 다시 불러 줘.", "emotion": "sad"},
+    {"text": "{name}, 미안, 너무 졸려. 일어나면 바로 달려갈게!", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "지금은 꿈나라야. {until}쯤 일어나면 다시 불러 줘!", "emotion": "sad", "when": {"until": ["set"]}}
+  ]},
+  {"id": "parade.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가는 의상 반짝이가 젖어서 좀 그래. 다른 데 가면 안 될까?", "emotion": "neutral"}
+  ]},
+  {"id": "parade.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은 놀 기분이 아니야… 그냥 조용히 노래만 듣고 싶어.", "emotion": "sad"},
+    {"text": "미안, 오늘은 텐션이 바닥이야. 다음에 두 배로 놀자.", "emotion": "sad"}
+  ]},
+  {"id": "parade.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "polish": "never", "replies": [
+    {"text": "지금 퍼레이드 동선 맞추는 중이라 못 빠져! 끝나고 같이 가자!", "emotion": "neutral"},
+    {"text": "앗, 가고 싶은데 팀원들이 기다려. 조금만 기다려 줘!", "emotion": "sad"},
+    {"text": "지금 연습 중이야! {until}쯤 끝나니까 그때 가자!", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "연습 빠지면 팀장 언니한테 혼나! 조금 더 친해지면 몰래 빠져나와 볼게.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ]},
+  {"id": "parade.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "우리 방금 만났잖아! 얘기 조금만 더 하고 따라갈게.", "emotion": "neutral"}
+  ]},
+  {"id": "parade.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}, 지금은 같이 할 사람이 없네. 다음에 꼭 하자!", "emotion": "neutral"}
+  ]},
+  {"id": "parade.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 나랑 안 맞아! 노래방이나 카트 어때?", "emotion": "neutral"}
+  ]},
+  {"id": "parade.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "우리 이미 같이 다니고 있잖아! 여기서 한 번 헤어지고 다시 하자.", "emotion": "neutral"}
+  ]},
+  {"id": "parade.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘은 약속이 꽉 찼어! 다음에 꼭 같이 가자!", "emotion": "sad"}
+  ]},
+  {"id": "parade.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 있어? 가까이 와야 같이 가지!", "emotion": "surprised"}
+  ]},
+  {"id": "parade.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "거기는 처음 듣는데? 내가 아는 신나는 데로 가자!", "emotion": "surprised"}
+  ]},
+  {"id": "parade.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "나 계속 여기 있었는데? 히히.", "emotion": "happy"}
+  ]},
+  {"id": "parade.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 나는 연습하러 갈게! 오늘 재밌었어!", "emotion": "happy"},
+    {"text": "여기까지! 또 놀자, 안녕!", "emotion": "happy"},
+    {"text": "숙소 가서 좀 쉴게. 오늘 고마웠어!", "emotion": "neutral", "when": {"doing": ["rest", "sleep"]}}
+  ]},
+  {"id": "parade.accept.promise.1", "kind": "accept", "topic": "accept.promise", "polish": "allow", "replies": [
+    {"text": "{until}에 {place}, 약속! 그때 제일 신나는 옷 입고 갈게!", "emotion": "happy"},
+    {"text": "좋아, {until}에 {place}에서 보자! 완전 기대돼!", "emotion": "happy"}
+  ]},
+  {"id": "parade.button.promise.1", "kind": "button", "topic": "button.promise", "polish": "never", "replies": [
+    {"text": "약속한 시간이다! {place} 같이 가자!", "emotion": "happy"}
+  ]},
+  {"id": "parade.button.resting.1", "kind": "button", "topic": "button.resting", "polish": "never", "replies": [
+    {"text": "오늘은 무대 준비 중이라 짧게만 얘기할게! 같이 다니는 건 다음에!", "emotion": "neutral"}
+  ]},
+  {"id": "parade.button.nickname.1", "kind": "button", "topic": "button.nickname", "polish": "never", "replies": [
+    {"text": "‘{nick}’? 꺄, 그렇게 불러 주는 거 무대 이름으로 써도 되겠다!", "emotion": "happy"}
+  ]}
+]

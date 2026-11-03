@@ -107,7 +107,8 @@ class MarketBoothServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"2,false", "2,true", "3,false", "3,true"})
+    // 첫 수확 · 판매는 2장 (3장에 남았던 옛 진행자는 V20261102151248 로 2장에 · S15P31B206-379)
+    @CsvSource({"2,false", "2,true"})
     void selling_harvested_lettuce_at_the_market_unlocks_the_walking_race(int chapter, boolean all) {
         PlayerPrincipal me = farmingPlayer(chapter);
         give(me, "CROP_LETTUCE", "상추", 1);
@@ -144,7 +145,7 @@ class MarketBoothServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {2, 3})
+    @ValueSource(ints = {2})
     void market_sales_require_an_earlier_harvest_of_the_same_crop(int chapter) {
         PlayerPrincipal me = farmingPlayer(chapter);
         give(me, "CROP_LETTUCE", "상추", 2);

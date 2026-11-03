@@ -182,3 +182,16 @@ test('F1 is always white · black · red regardless of the chosen paint', async 
   assert.deepEqual(paints('body'), [hex(F1_LIVERY.body)]);
   assert.deepEqual(paints('secondary'), [hex(F1_LIVERY.secondary)]);
 });
+
+// 면허시험 노란 연습차: 시험 보는 사람의 차는 다른 주민 화면에도 노란색, 반납하면 원래 차로
+test('a remote car shows the yellow license rental car while renting and goes back after', () => {
+  const scene = new THREE.Scene();
+  const remote = new RemoteCar(scene, new ModelCache());
+  const before = primaryPaints(remote.body);
+  remote.setRental(true);
+  assert.deepEqual(primaryPaints(remote.body), ['#ffd21f']);
+  remote.setVehicle(null); // 연습차를 타는 동안 온 차 알림은 기억만
+  assert.deepEqual(primaryPaints(remote.body), ['#ffd21f']);
+  remote.setRental(false);
+  assert.deepEqual(primaryPaints(remote.body), before);
+});

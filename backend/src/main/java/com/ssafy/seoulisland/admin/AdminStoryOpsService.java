@@ -32,13 +32,12 @@ public class AdminStoryOpsService {
     /** 1~6장의 지금 유효한 단계 순서 (StoryProgressionService 전이와 같다). */
     static final Map<Integer, List<String>> CHAPTER_STEPS = Map.of(
             1, List.of("ARRIVE_GWANGHWAMUN", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "WALK_TO_HONGDAE",
-                    "EXPLORE_HONGDAE", "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE"),
+                    "EXPLORE_HONGDAE", "TALK_TO_LOCAL"),
             2, List.of("RIDE_TO_BORI", "TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "FARM_HARVEST",
                     "SELL_AT_BOOTH", "EARN_ACT1_INCOME"),
             3, List.of("WALKING_CHALLENGE", "GET_DRIVING_LICENSE", "RECEIVE_FIRST_VEHICLE", "COMPLETE_FIRST_RACE",
                     "COMPLETE_ITEM_RACE"),
-            4, List.of("CONSULT_REALTOR", "BUY_FIRST_HOME", "REPAY_STORY_LOAN", "SETTLE_UPKEEP", "BUILD_NPC_AFFECTION",
-                    "TRY_TEAM_SPORT"),
+            4, List.of("CONSULT_REALTOR", "BUY_FIRST_HOME", "REPAY_STORY_LOAN", "SETTLE_UPKEEP", "TRY_TEAM_SPORT"),
             5, List.of("FULFILL_NPC_COMMISSION"),
             6, List.of("COMBINE_CLUES", "CLUE_JAMSIL"));
 
@@ -248,7 +247,7 @@ public class AdminStoryOpsService {
         if ("PAUSED".equals(p.status())) return "관리자가 메인 미션을 다시 켜야 진행할 수 있어요.";
         if (!"COMPLETED".equals(p.status())) return p.chapter() + "장 " + p.step() + " 단계를 서버 기록으로 채우기";
         return switch (act) {
-            case "ACT3" -> next == null ? "여권 완성 — 다음 접속 때 4막으로" : "여권 칸 채우기: " + next.title();
+            case "ACT3" -> next == null ? "스탬프 완성 — 다음 접속 때 4막으로" : "스탬프 칸 채우기: " + next.title();
             case "ACT4" -> biz.sector() == null ? "업종을 골라 사업 등록하기" : "이번 주 계약을 채우고 주간 정산하기";
             case "ACT5" -> q.conditions().stream().filter(c -> !c.met()).findFirst()
                     .map(c -> c.title() + ": " + c.blocker()).orElse("최종 자격 다시 판정하기");

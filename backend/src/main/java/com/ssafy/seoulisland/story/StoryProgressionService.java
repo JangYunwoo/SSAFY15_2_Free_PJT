@@ -24,8 +24,8 @@ import com.ssafy.seoulisland.mail.MailService;
 public class StoryProgressionService {
     private static final String HASH = "0000000000000000000000000000000000000000000000000000000000000000";
     private static final long FARM_STARTER_FUND = 520;
-    /** 생활 정착 지원금 메일의 dedupe_key (메일함에서 받기 전까지 지갑에 안 들어간다). */
-    static final String FARM_STARTER_FUND_MAIL = "story:FARM_STARTER_FUND";
+    /** 생활 정착 지원금 메일의 dedupe_key (서울시청 민원실에서 받기 전까지 지갑에 안 들어간다 · MailService.CITY_HALL_KEYS). */
+    static final String FARM_STARTER_FUND_MAIL = MailService.STARTER_FUND_KEY;
     private static final long SEOUL_ARRIVAL_BONUS = 1_000;
     private static final Set<String> SUBWAY_STATIONS = Set.of("cityhall", "hongdae", "sindorim", "sadang", "gangnam", "jamsil", "wangsimni");
     /** 1막 마무리 단계: 서로 다른 수입 원장 3종 + 순수입 목표 (2번작업 4단계). */
@@ -78,6 +78,11 @@ public class StoryProgressionService {
             new WalkingCheckpoint("WALKING_WORLDCUP", -47, -32, 8, "서울월드컵경기장 · 은평 체크포인트까지 직접 달려가 주세요.", "worldcup"),
             new WalkingCheckpoint("WALKING_NORTH_GREEN", 1, -48, 8, "강북 남쪽 녹지(경복궁 북쪽 잔디) 체크포인트까지 직접 달려가 주세요.", "gyeongbok"),
             new WalkingCheckpoint("COMPLETE_WALKING_CHALLENGE", 57.6, -86.3, 6, "부릉부릉 자동차 매장 길음점 결승점까지 직접 달려가 주세요.", "car-dealer"));
+    /**
+     * 두 발 레이스 원 가장자리 여유: 프런트는 노란 큰 원(반경 r)에 발이 닿는 순간 체크인을 부르는데
+     * 서버 위치는 0.1초 단위로 늦게 오므로, 원에 막 들어온 순간도 통과로 보도록 서버만 조금 넓게 본다.
+     */
+    static final double WALKING_EDGE_SLACK = 3;
     /** 예전 · 지금 두 발 레이스 체크포인트 코드 (다시 시작할 때 지우는 대상) */
     static final List<String> WALKING_CODES = List.of("WALKING_START", "WALKING_WORLDCUP", "WALKING_EUNPYEONG", "WALKING_GYEONGBOK",
             "WALKING_GYEONGDONG", "WALKING_ROSEPARK", "WALKING_GWANGJIN", "WALKING_SEONGSU", "WALKING_YONGSAN", "WALKING_MAPO",
@@ -245,12 +250,8 @@ public class StoryProgressionService {
         if ("WALK_TO_HONGDAE".equals(step(playerId))) { arriveHongdae(playerId, "npc_dialog"); return; }
         if (!"TALK_TO_LOCAL".equals(step(playerId))) return;
         completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "NPC_DIALOG"));
-        setStepIf(playerId, "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE");
-        // 홍대를 둘러보며 이미 새 장소를 찾았으면 바로 1장 마무리 (폰 보고)
-        if (discoveredBeyondStart(playerId)) {
-            completeStep(playerId, 1, "DISCOVER_FIRST_PLACE", Map.of("source", "VISIT"));
-            finishChapterOne(playerId, "DISCOVER_FIRST_PLACE");
-        }
+        // '첫 장소 발견'(DISCOVER_FIRST_PLACE) 단계는 없앴다 (1102): 홍대 노란 원 세 곳을 이미 둘러봤으니 레미와 이야기하면 바로 1장 마무리 (폰 보고)
+        finishChapterOne(playerId, "TALK_TO_LOCAL");
     }
 
     /** 2장 보리에게 가는 길: 지하철이 아니어도 보리와 이야기하면 도착으로 친다 (1101 #6). */
@@ -330,6 +331,7 @@ public class StoryProgressionService {
     /**
      * 장내기능시험 합격 신고 → 면허 발급 (메인 스토리 GET_DRIVING_LICENSE 단계면 그 단계도 완료).
      * 서버 확인: 내 판 · OPEN · 최소 시간 · 유효 시간 · 지금 시험장 마당 안 · 직접 운전 중. 걸린 판은 REJECTED 로 남기고 오류로 답한다.
+     * 이 프로세스가 지금 위치를 모르면(섬 소켓이 다른 프로세스 · 다시 붙는 중) 판은 OPEN 으로 두고 details.retry=island_position 으로 답한다.
      */
     @Transactional(noRollbackFor = ApiV1Exception.class)
     public void passLicenseTest(UUID playerId, UUID attemptId) {
@@ -342,6 +344,10 @@ public class StoryProgressionService {
         if ("PASSED".equals(a.status())) return; // 응답을 못 받고 다시 보낸 합격 신고
         if (!"OPEN".equals(a.status())) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "이미 끝난 시험이에요. 출발선에서 다시 시작해 주세요.");
         double[] at = positions.outdoorPositionOf(playerId);
+        // 이 프로세스가 지금 위치를 모름 (배포 전환 직후: REST 는 새 색, 섬 소켓은 아직 옛 색 · 잠깐 끊겨 다시 붙는 중).
+        // "코스 밖" 이 아니라 "모름" 이다 → 판은 OPEN 그대로 두고, 화면이 섬에 다시 붙은 뒤 같은 판으로 다시 신고한다.
+        if (at == null && a.elapsed() <= LICENSE_TEST_TTL_SECONDS)
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION, "섬 연결을 확인하고 있어요. 잠시 뒤 다시 채점할게요.", "retry", "island_position");
         String reason = a.elapsed() > LICENSE_TEST_TTL_SECONDS ? "expired"
                 : a.elapsed() < LICENSE_TEST_MIN_SECONDS ? "too_fast"
                 : !inLicenseYard(at) ? "away"
@@ -432,7 +438,7 @@ public class StoryProgressionService {
                 resetWalkingChallenge(playerId);
                 return;
             }
-            requireNear(playerId, checkpoint.x(), checkpoint.z(), checkpoint.radius(), checkpoint.message());
+            requireNear(playerId, checkpoint.x(), checkpoint.z(), checkpoint.radius() + WALKING_EDGE_SLACK, checkpoint.message());
             if ("COMPLETE_WALKING_CHALLENGE".equals(checkpoint.code())) {
                 completeStep(playerId, 3, checkpoint.code(), Map.of("finish", checkpoint.place()));
                 setStepIf(playerId, 3, "WALKING_CHALLENGE", "GET_DRIVING_LICENSE");
@@ -555,9 +561,13 @@ public class StoryProgressionService {
             finishChapterOne(playerId, "RETURN_WITH_DISCOVERY");
             p = progress(playerId);
         }
-        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step()) && discoveredBeyondStart(playerId)) {
-            completeStep(playerId, 1, "DISCOVER_FIRST_PLACE", Map.of("source", "VISIT"));
+        // 없어진 '첫 장소 발견' 단계에 머문 계정 · 레미와 이야기했는데 1막 진입이 막혀 머문 계정은 다음 조회 때 1장을 마친다
+        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step())) {
             finishChapterOne(playerId, "DISCOVER_FIRST_PLACE");
+            p = progress(playerId);
+        }
+        if (p != null && p.chapter() == 1 && "TALK_TO_LOCAL".equals(p.step()) && hasStep(playerId, "TALK_TO_LOCAL")) {
+            finishChapterOne(playerId, "TALK_TO_LOCAL");
             p = progress(playerId);
         }
         if (p != null && p.chapter() == 2) {
@@ -578,11 +588,7 @@ public class StoryProgressionService {
                 setStepIf(playerId, 2, "TRY_DELIVERY", "MEET_YUNA");
                 p = progress(playerId);
             }
-            if ("MEET_YUNA".equals(p.step()) && discovered(playerId, "gangnamstn")) {
-                completeStep(playerId, 2, "MEET_YUNA", Map.of("verifiedBy", "player_place_discoveries"));
-                setStepIf(playerId, 2, "MEET_YUNA", "TRY_MINIGAME");
-                p = progress(playerId);
-            }
+            // MEET_YUNA 는 유나와 이야기해야만 통과 (metYuna). 강남역 장소 발견(지나가기)으로는 넘기지 않는다 (1102)
             if ("TRY_MINIGAME".equals(p.step()) && earnedMinigameBell(playerId, stepCompletedAt(playerId, "TRY_DELIVERY", since))) {
                 completeStep(playerId, 2, "TRY_MINIGAME", Map.of("verifiedBy", "camera_game_reward"));
                 setStepIf(playerId, 2, "TRY_MINIGAME", "TRY_FISHING");
@@ -595,7 +601,7 @@ public class StoryProgressionService {
                 setStepIf(playerId, 2, "TRY_FISHING", "TRY_FARMING");
                 p = progress(playerId);
             }
-            if ("TRY_FARMING".equals(p.step()) && performedOperation(playerId, "FARM_WATER", stepCompletedAt(playerId, "TRY_FISHING", since))) {
+            if ("TRY_FARMING".equals(p.step()) && farmWatered(playerId, stepCompletedAt(playerId, "TRY_FISHING", since))) {
                 boolean priorHarvest = harvestedCrop(playerId, stepCompletedAt(playerId, "TRY_FISHING", since));
                 completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "planted_and_watered", "priorHarvest", priorHarvest));
                 setStepIf(playerId, 2, "TRY_FARMING", "FARM_HARVEST");
@@ -630,20 +636,6 @@ public class StoryProgressionService {
         }
         if (p != null && p.chapter() == 3) {
             Instant since = phaseStartedAt(playerId, 2, p.startedAt());
-            // S8 배포 직전 2장에서 이미 수확한 진행자는 그 수확을 재사용하고 판매부터 이어 간다.
-            // 새 진행자는 2장 완료 이후의 수확과 같은 작물 판매만 인정한다.
-            Instant farmSince = "true".equals(stepEvidence(playerId, "TRY_FARMING"))
-                    ? stepCompletedAt(playerId, "TRY_FISHING", since) : since;
-            if ("FARM_HARVEST".equals(p.step()) && harvestedCrop(playerId, farmSince)) {
-                completeStep(playerId, 3, "FARM_HARVEST", Map.of("verifiedBy", "farm_harvest"));
-                setStepIf(playerId, 3, "FARM_HARVEST", "SELL_AT_BOOTH");
-                p = progress(playerId);
-            }
-            if ("SELL_AT_BOOTH".equals(p.step()) && completedFarmLoop(playerId, farmSince)) {
-                completeStep(playerId, 3, "SELL_AT_BOOTH", Map.of("verifiedBy", "harvest_then_same_crop_sale"));
-                setStepIf(playerId, 3, "SELL_AT_BOOTH", "WALKING_CHALLENGE");
-                p = progress(playerId);
-            }
             // 첫 차 그리기 · 장착은 필수에서 뺐음: 머물던 계정은 면허 시험부터 (완료 기록 · 보상은 그대로).
             if (REMOVED_PHASE_THREE_STEPS.contains(p.step())) {
                 setStepIf(playerId, 3, p.step(), "GET_DRIVING_LICENSE");
@@ -680,7 +672,7 @@ public class StoryProgressionService {
             // 집 초대 · 김싸피 AI 대화는 필수에서 뺐음: 그 단계에 머물던 계정은 주민 부탁으로 넘긴다 (보상은 그대로).
             // 상환 전에 그 단계로 온 예전 계정은 대출 상환부터 한다.
             if (REMOVED_PHASE_FOUR_STEPS.contains(p.step())) {
-                setStepIf(playerId, 4, p.step(), hasStep(playerId, "REPAY_STORY_LOAN") ? "BUILD_NPC_AFFECTION" : "REPAY_STORY_LOAN");
+                setStepIf(playerId, 4, p.step(), hasStep(playerId, "REPAY_STORY_LOAN") ? "TRY_TEAM_SPORT" : "REPAY_STORY_LOAN");
                 p = progress(playerId);
             }
             // 가구 배치도 필수에서 뺐음 (집 꾸미기는 완료 조건이 아니다, 2번작업 5단계): 상환 전이면 상환, 끝났으면 유지비 정산으로.
@@ -704,28 +696,28 @@ public class StoryProgressionService {
                 setStepIf(playerId, 4, "REPAY_STORY_LOAN", afterRepay());
                 p = progress(playerId);
             }
-            // 유지비 정산 (2번작업 5단계): 4장 시작 뒤 주간 유지비를 한 번 내고, 낸 뒤 잔액이 목표 이상이어야 한다. 음수면 관문을 끈다(롤백).
+            // 유지비 정산 (2번작업 5단계): 4장 시작 뒤 주간 유지비를 한 번 내고, 지갑에 목표 잔액 이상을 남긴다. 음수면 관문을 끈다(롤백).
+            //  순서는 묻지 않는다 (1102): 낸 순간 잔액이 모자랐어도 그 뒤 지갑이 목표 이상이 되면 완료 — 예전엔 다음 주까지 막혔다
             if (SETTLE_UPKEEP.equals(p.step())) {
                 UpkeepPaid paid = upkeepPaid(playerId, since);
-                if (upkeepKeepBalance < 0 || paid != null) {
-                    completeStep(playerId, 4, SETTLE_UPKEEP, paid == null ? Map.of("gateDisabled", true)
-                            : Map.of("verifiedBy", "upkeep_settlements", "settlementId", paid.id().toString(), "balanceAfter", paid.balanceAfter()));
-                    setStepIf(playerId, 4, SETTLE_UPKEEP, "BUILD_NPC_AFFECTION");
+                UpkeepPaid later = paid == null && upkeepKeepBalance >= 0 ? upkeepThenBalance(playerId, since) : null;
+                if (upkeepKeepBalance < 0 || paid != null || later != null) {
+                    completeStep(playerId, 4, SETTLE_UPKEEP, paid != null
+                            ? Map.of("verifiedBy", "upkeep_settlements", "settlementId", paid.id().toString(), "balanceAfter", paid.balanceAfter())
+                            : later != null ? Map.of("verifiedBy", "upkeep_then_balance", "settlementId", later.id().toString(), "balanceNow", later.balanceAfter())
+                            : Map.of("gateDisabled", true));
+                    setStepIf(playerId, 4, SETTLE_UPKEEP, "TRY_TEAM_SPORT");
                     p = progress(playerId);
                 }
             }
-            if ("BUILD_NPC_AFFECTION".equals(p.step()) && completedNpcRequest(playerId, stepCompletedAt(playerId, "REPAY_STORY_LOAN", since))) {
-                completeStep(playerId, 4, "BUILD_NPC_AFFECTION", Map.of("verifiedBy", "npc_requests"));
+            // 4장 주민 부탁은 뺐음 (5장 '주민이랑 친해지기'와 같은 일, 1102): 그 단계에 머물던 계정은 오리배로 넘긴다.
+            if ("BUILD_NPC_AFFECTION".equals(p.step())) {
                 setStepIf(playerId, 4, "BUILD_NPC_AFFECTION", "TRY_TEAM_SPORT");
                 p = progress(playerId);
             }
-            // S9 이전에 주민 부탁까지 끝낸 4장 진행자도 이미 끝낸 일을 반복하지 않고 오리배부터 이어 간다.
-            if (hasStep(playerId, "BUILD_NPC_AFFECTION")) {
-                setStepIf(playerId, 4, "BUILD_NPC_AFFECTION", "TRY_TEAM_SPORT");
-                p = progress(playerId);
-            }
+            // 오리배는 4장에서 마지막으로 끝낸 단계 뒤부터 센다
             if ("TRY_TEAM_SPORT".equals(p.step())
-                    && completedDuckboat(playerId, stepCompletedAt(playerId, "BUILD_NPC_AFFECTION", since))) {
+                    && completedDuckboat(playerId, phaseStartedAt(playerId, 4, since))) {
                 completeStep(playerId, 4, "TRY_TEAM_SPORT", Map.of("verifiedBy", "duckboat_result"));
             }
             if (hasStep(playerId, "TRY_TEAM_SPORT") && gates.allowsEntry("ACT3")) {
@@ -744,7 +736,8 @@ public class StoryProgressionService {
                 setStepIf(playerId, 5, p.step(), "FULFILL_NPC_COMMISSION");
                 p = progress(playerId);
             }
-            if ("FULFILL_NPC_COMMISSION".equals(p.step()) && completedNpcDelivery(playerId, since)) {
+            // 주민이랑 친해지기: 오리배 뒤 아무 주민 부탁이나 하나 (종류 상관없음, 4장 주민 부탁을 여기로 옮김 1102)
+            if ("FULFILL_NPC_COMMISSION".equals(p.step()) && completedNpcRequest(playerId, since)) {
                 completeStep(playerId, 5, "FULFILL_NPC_COMMISSION", Map.of("verifiedBy", "npc_requests"));
             }
             if (hasStep(playerId, "FULFILL_NPC_COMMISSION")) {
@@ -770,7 +763,9 @@ public class StoryProgressionService {
     private void finishChapterOne(UUID playerId, String fromStep) {
         if (!gates.allowsEntry("ACT1")) return; // 1막 신규 진입을 껐으면 지금 단계에 머문다 (켜면 다음 정리에서 이어 감)
         completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("via", "phone"));
-        rewardCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS);
+        cityHallCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS, "🏛️ 서울 정착 지원금 1,000냥",
+                "서울섬 첫날을 무사히 마친 주민에게 주는 정착 지원금이에요. 김싸피가 시청에 말해 두었어요. "
+                        + "광화문광장 옆 서울시청 민원실에 가서 1,000냥을 받아 가세요.");
         rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
         db.sql("""
                 UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='RIDE_TO_BORI',
@@ -794,25 +789,30 @@ public class StoryProgressionService {
         rewardCoins(playerId, "SIDE_CASINO_BONUS", 250);
     }
 
+    /** 세 생활 체험을 끝낸 신규 주민이 텃밭 1칸(500)과 가장 싼 씨앗(20)을 마련할 수 있는 일회성 지원금 (서울시청 민원실에서 받음). */
+    private void grantFarmStarterFund(UUID playerId) {
+        cityHallCoins(playerId, "FARM_STARTER_FUND", FARM_STARTER_FUND, "🌱 생활 정착 지원금 520냥",
+                "김싸피가 신청해 둔 생활 정착 지원금이에요. 광화문광장 옆 서울시청 민원실에 가서 520냥을 받아 가세요. "
+                        + "받은 돈으로 부동산에서 농장 땅(텃밭)을 사고, 농장 상점에서 씨앗을 사서 첫 농사를 지어 보세요.");
+    }
+
     /**
-     * 세 생활 체험을 끝낸 신규 주민이 텃밭 1칸(500)과 가장 싼 씨앗(20)을 마련할 수 있는 일회성 지원금.
-     * 지갑에 바로 넣지 않고 냥 첨부 메일로 보낸다 — 회원이 메일함에서 [받기] 를 눌러야 들어간다 (MailService.claim).
+     * 서울시청 민원실에서 받는 일회성 스토리 지원금. 지갑에 바로 넣지 않고 냥 첨부 메일(dedupe_key "story:" + rewardCode,
+     * MailService.CITY_HALL_KEYS)로 알린다 — 회원이 민원실에 가서 받아야 들어간다 (MailService.claimAtCityHall).
      * main_story_reward_claims 는 메일을 보낼 때 한 번 남긴다 (한 사람에게 한 통). 받은 뒤에는 냥 내역이 같은 작업으로 묶여 금액이 보인다.
      */
-    private void grantFarmStarterFund(UUID playerId) {
-        if (db.sql("SELECT EXISTS(SELECT 1 FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND')")
-                .param(playerId).query(Boolean.class).single()) return;
-        UUID operation = operation(playerId, "FARM_STARTER_FUND");
-        mail.sendCoins(playerId, MailService.Kind.STORY_REWARD, "🌱 생활 정착 지원금 520냥",
-                "김싸피가 보낸 생활 정착 지원금이에요. [받기] 를 누르면 520냥이 들어와요. "
-                        + "부동산에서 농장 땅(텃밭)을 사고, 농장 상점에서 씨앗을 사서 첫 농사를 지어 보세요.",
-                Map.of("type", "STORY_REWARD", "rewardCode", "FARM_STARTER_FUND", "amount", FARM_STARTER_FUND),
-                FARM_STARTER_FUND_MAIL, FARM_STARTER_FUND, "MAIN_STORY_REWARD", operation);
+    private void cityHallCoins(UUID playerId, String rewardCode, long amount, String title, String body) {
+        if (db.sql("SELECT EXISTS(SELECT 1 FROM main_story_reward_claims WHERE player_id=? AND reward_code=?)")
+                .params(playerId, rewardCode).query(Boolean.class).single()) return;
+        UUID operation = operation(playerId, rewardCode);
+        mail.sendCoins(playerId, MailService.Kind.STORY_REWARD, title, body,
+                Map.of("type", "STORY_REWARD", "rewardCode", rewardCode, "amount", amount),
+                "story:" + rewardCode, amount, "MAIN_STORY_REWARD", operation);
         db.sql("""
                 INSERT INTO main_story_reward_claims(player_id,reward_code,reward_type,business_operation_id)
-                VALUES (?,'FARM_STARTER_FUND','COIN',?)
-                """).params(playerId, operation).update();
-        commit(operation, Map.of("coins", FARM_STARTER_FUND, "delivery", "MAIL"));
+                VALUES (?,?,'COIN',?)
+                """).params(playerId, rewardCode, operation).update();
+        commit(operation, Map.of("coins", amount, "delivery", "MAIL"));
     }
 
     private void rewardCoins(UUID playerId, String rewardCode, long amount) {
@@ -928,9 +928,9 @@ public class StoryProgressionService {
         return new Act1Income(((Number) row.get("sources")).intValue(), ((Number) row.get("net")).longValue());
     }
 
-    /** 상환 다음 단계: 유지비 관문이 켜져 있으면 유지비 정산, 아니면 주민 부탁. */
+    /** 상환 다음 단계: 유지비 관문이 켜져 있으면 유지비 정산, 아니면 오리배. */
     private String afterRepay() {
-        return upkeepKeepBalance < 0 ? "BUILD_NPC_AFFECTION" : SETTLE_UPKEEP;
+        return upkeepKeepBalance < 0 ? "TRY_TEAM_SPORT" : SETTLE_UPKEEP;
     }
 
     public record UpkeepPaid(UUID id, long balanceAfter) {}
@@ -941,6 +941,16 @@ public class StoryProgressionService {
                 SELECT id,balance_after FROM upkeep_settlements WHERE player_id=? AND created_at>=? AND balance_after>=?
                  ORDER BY created_at LIMIT 1
                 """).params(playerId, Timestamp.from(since), Math.max(0, upkeepKeepBalance))
+                .query((rs, i) -> new UpkeepPaid(rs.getObject(1, UUID.class), rs.getLong(2))).optional().orElse(null);
+    }
+
+    /** since 뒤 유지비를 한 번이라도 냈고 지금 지갑이 목표 이상이면 그 첫 정산 + 지금 잔액 (없으면 null). */
+    private UpkeepPaid upkeepThenBalance(UUID playerId, Instant since) {
+        return db.sql("""
+                SELECT s.id, p.coin_balance FROM upkeep_settlements s JOIN players p ON p.id=s.player_id
+                 WHERE s.player_id=? AND s.created_at>=? AND p.coin_balance>=?
+                 ORDER BY s.created_at LIMIT 1
+                """).params(playerId, Timestamp.from(since), upkeepKeepBalance)
                 .query((rs, i) -> new UpkeepPaid(rs.getObject(1, UUID.class), rs.getLong(2))).optional().orElse(null);
     }
 
@@ -978,13 +988,15 @@ public class StoryProgressionService {
               JOIN minigame_runs mr ON mr.id=ct.reason_id AND mr.player_id=ct.player_id
              WHERE ct.player_id=? AND ct.amount>0 AND ct.reason_type='GAME_REWARD' AND ct.created_at>=?
                AND bo.operation_type='MINIGAME_RUN' AND mr.status='ACCEPTED'
-               AND mr.game_id IN (%s)
-               AND NOT EXISTS(SELECT 1 FROM minigame_runs prev
-                 WHERE prev.player_id=mr.player_id AND prev.game_id=mr.game_id AND prev.id<>mr.id
-                   AND prev.status<>'ABANDONED' AND prev.started_at<mr.started_at))
-            """.formatted(CAMERA_GAME_SQL)).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    /** 미니게임 미션(TRY_MINIGAME): 처음 해 보는 카메라 게임을 끝내고 보상 냥(GAME_REWARD)을 받은 판. 입력 방식은 묻지 않는다 (키보드 판도 인정 · 손 인식 ×4 는 GameCatalog 가 MEDIAPIPE 판에만 준다). 다시 시작으로 닫힌(ABANDONED) 판은 '해 본 판'으로 치지 않는다 */
-    private static final String CAMERA_GAME_SQL = String.join(",", com.ssafy.seoulisland.game.GameCatalog.CAMERA_GAMES.stream().map(g -> "'" + g + "'").toList());
+               AND mr.game_id=?)
+            """).params(id, Timestamp.from(since), STORY_MINIGAME).query(Boolean.class).single(); }
+    /**
+     * 미니게임 미션(TRY_MINIGAME): 강남역 무대 연습생 유나의 K-팝 포즈 챌린지를 끝내고 보상 냥(GAME_REWARD)을 받은 판 (배달 이후).
+     * 입력 방식은 묻지 않는다 (키보드 판도 인정 · 카메라 몸 인식 ×4 는 GameCatalog 가 MEDIAPIPE 판에만 준다).
+     * 2026-11-02: '처음 해 보는 아무 카메라 게임' → 유나 춤 게임으로 바꿈 (전에 해 봤어도 이 단계에서 다시 끝내면 인정).
+     * 프론트 cameraGames.js STORY_MINIGAME 과 같아야 한다.
+     */
+    static final String STORY_MINIGAME = "kpop";
     private boolean earnedReason(UUID id, String reason, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions
              WHERE player_id=? AND amount>0 AND reason_type=? AND created_at>=?)
@@ -993,6 +1005,23 @@ public class StoryProgressionService {
             SELECT EXISTS(SELECT 1 FROM business_operations
              WHERE actor_player_id=? AND operation_type=? AND status='COMMITTED' AND created_at>=?)
             """).params(id, operationType, Timestamp.from(since)).query(Boolean.class).single(); }
+    /**
+     * 4/4 농사 '심고 물 주기' 완료: 이 단계에서 물을 줬거나, 지금 내 텃밭에 물을 줘서 자라는 칸이 있다.
+     * 낚시를 끝내기 전에 미리 심고 물을 준 계정(검토 모드로 건너뛴 계정 포함)도 텃밭에 왔을 때 막히지 않게 지금 상태도 본다.
+     * 임무 카드의 농사 체크리스트(MainStoryService.farmingStep)도 같은 기준을 쓴다.
+     */
+    public boolean farmWatered(UUID id, Instant since) {
+        return performedOperation(id, "FARM_WATER", since) || db.sql("""
+                SELECT EXISTS(SELECT 1 FROM farm_plots fp JOIN owned_assets oa ON oa.id=fp.property_asset_id
+                  JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
+                 WHERE oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE' AND fp.crop_code IS NOT NULL
+                   AND (fp.stage>0 OR fp.stage_ready_at IS NOT NULL))
+                """).param(id).query(Boolean.class).single();
+    }
+    /** 농사 체크리스트용: 낚시를 끝낸 뒤(없으면 장 시작 뒤) 물을 줬는가 */
+    public boolean farmWateredThisStep(UUID id, Instant chapterStartedAt) {
+        return farmWatered(id, stepCompletedAt(id, "TRY_FISHING", phaseStartedAt(id, 1, chapterStartedAt)));
+    }
     private boolean harvestedCrop(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM item_transactions
              WHERE player_id=? AND reason_type='FARM_HARVEST' AND quantity_delta>0 AND created_at>=?)
@@ -1014,8 +1043,6 @@ public class StoryProgressionService {
             """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private Instant stepCompletedAt(UUID id, String code, Instant fallback) { return db.sql("SELECT completed_at FROM main_story_step_completions WHERE player_id=? AND step_code=?")
             .params(id, code).query((rs, n) -> rs.getTimestamp(1).toInstant()).optional().orElse(fallback); }
-    private String stepEvidence(UUID id, String code) { return db.sql("SELECT evidence_json->>'priorHarvest' FROM main_story_step_completions WHERE player_id=? AND step_code=?")
-            .params(id, code).query(String.class).optional().orElse(null); }
     private Instant phaseStartedAt(UUID id, int previousChapter, Instant fallback) {
         return db.sql("SELECT max(completed_at) FROM main_story_step_completions WHERE player_id=? AND chapter=?")
                 .params(id, previousChapter).query((rs, n) -> {
@@ -1093,8 +1120,6 @@ public class StoryProgressionService {
     }
     private boolean completedNpcRequest(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND state='done' AND done_at>=?)")
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    private boolean completedNpcDelivery(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND kind='deliver' AND state='done' AND done_at>=?)")
-            .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedDuckboat(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(
                 SELECT 1 FROM minigame_runs
@@ -1106,12 +1131,15 @@ public class StoryProgressionService {
             )
             """).params(id, Timestamp.from(since), id, Timestamp.from(since)).query(Boolean.class).single(); }
     private UUID vehiclePurchase(UUID id, Instant since) { return db.sql("""
-            SELECT id FROM coin_transactions
-             WHERE player_id=? AND reason_type IN ('VEHICLE_MODEL_PURCHASE','VEHICLE_SAVE') AND amount<0 AND created_at>=?
-             ORDER BY created_at LIMIT 1
+            SELECT c.id FROM coin_transactions c
+             WHERE c.player_id=? AND c.amount<0 AND c.created_at>=?
+               AND (c.reason_type IN ('VEHICLE_MODEL_PURCHASE','VEHICLE_SAVE','DRAWN_VEHICLE_SAVE')
+                    OR (c.reason_type='MARKET_BUY' AND EXISTS (
+                        SELECT 1 FROM vehicle_trades t
+                         WHERE t.id=c.reason_id AND t.buyer_player_id=c.player_id
+                           AND t.business_operation_id=c.business_operation_id)))
+             ORDER BY c.created_at,c.id LIMIT 1
             """).params(id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
-    private boolean discoveredBeyondStart(UUID id) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code<>'gwanghwamun')").param(id).query(Boolean.class).single(); }
-    private boolean discovered(UUID id, String placeCode) { return db.sql("SELECT EXISTS(SELECT 1 FROM player_place_discoveries WHERE player_id=? AND place_code=?)").params(id, placeCode).query(Boolean.class).single(); }
     private static String safeEvidence(String value) {
         if (value == null) return "";
         String shortened = value.substring(0, Math.min(value.length(), 80));
