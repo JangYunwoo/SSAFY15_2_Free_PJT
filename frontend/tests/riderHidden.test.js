@@ -52,6 +52,15 @@ test('name-only decoration colors the local name without showing a title separat
 
 const bodyShown = (av) => av.root.children.some((c) => c.visible);
 const allShown = (av) => av.root.children.every((c) => c.visible);
+const visibleMeshCount = (root) => {
+  let count = 0;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.visible) return;
+    for (let p = o.parent; p && p !== root; p = p.parent) if (!p.visible) return;
+    count++;
+  });
+  return count;
+};
 
 test('local: riding hides the whole character body but keeps the root (tags, minimap) visible', () => {
   const av = new Avatar(undefined);
@@ -284,4 +293,42 @@ test('remote: disconnecting removes the avatar from the scene (no hidden leftove
   others.remove('p2');
   assert.equal(av.root.parent, null);
   assert.equal(others.list.has('p2'), false);
+});
+
+test('remote: distant residents use one low-poly proxy and restore their full avatar nearby', () => {
+  const { others, step, pose, r } = setup();
+  step({ ...pose(null), x: 10, z: 0 });
+  const nearMeshes = visibleMeshCount(r().av.root);
+  assert.ok(nearMeshes > 10, `near avatar should keep its full mesh set (${nearMeshes})`);
+
+  step({ ...pose(null), x: 70, z: 0 });
+  assert.equal(r().av.lodProxy.visible, true);
+  assert.ok(r().av.lodParts.every((part) => !part.visible));
+  assert.equal(visibleMeshCount(r().av.root) + visibleMeshCount(r().av.lodProxy), 1);
+
+  step({ ...pose(null), x: 10, z: 0 });
+  assert.equal(r().av.lodProxy.visible, false);
+  assert.ok(r().av.lodParts.some((part) => part.visible));
+
+  const proxy = r().av.lodProxy;
+  others.remove('p2');
+  assert.equal(proxy.parent, null, 'proxy is removed with its resident');
+});
+
+test('remote: low FPS switches a mid-distance resident to the proxy sooner', () => {
+  const { step, pose, r } = setup();
+  step({ ...pose(null), x: 35, z: 0 }, { fps: 60 });
+  assert.equal(r().av.lodProxy.visible, false);
+  step({ ...pose(null), x: 35, z: 0 }, { fps: 30 });
+  assert.equal(r().av.lodProxy.visible, true);
+});
+
+test('remote: near LOD keeps a positive animation delta on every frame', () => {
+  const { step, pose, r } = setup();
+  const deltas = [];
+  r().av.animate = (dt) => deltas.push(dt);
+  step({ ...pose(null), x: 5, z: 0 });
+  step({ ...pose(null), x: 5, z: 0 });
+  assert.equal(deltas.length, 2);
+  assert.ok(deltas.every((dt) => dt > 0));
 });

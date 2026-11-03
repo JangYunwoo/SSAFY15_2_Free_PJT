@@ -37,6 +37,7 @@ import { CAR_SCALE } from './car.js';
 import { BETTING_STATIONS } from './casinoRouletteInstallation.js';
 import { SEEN_ON_ISLAND } from './islandPresence.js';
 import { EMOTES, emoteSecs, emoteNow } from './emotes.js';
+import { REMOTE_LOD, remoteAnimationInterval, remoteLodAt } from './remoteLod.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, NPC_BUBBLE_SECS = 8; // 감정 표현 말풍선 시간은 emotes.js secs
@@ -45,6 +46,8 @@ const BENCH_SEAT_R = 0.3; // 받은 자리(0.02칸 단위)에서 이만큼 안�
 
 const v3 = new THREE.Vector3();
 const disposeTree = (o) => o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
+const REMOTE_PROXY_GEO = new THREE.CapsuleGeometry(0.28, 1.05, 2, 6).translate(0, 0.8, 0);
+const REMOTE_PROXY_MAT = new THREE.MeshBasicMaterial({ color: '#7698b8' });
 
 export class Others {
   // where(place, x, z): 주민 목록에 보여 줄 "어디에 있는지" 글자
@@ -89,6 +92,7 @@ export class Others {
     const r = this.list.get(id);
     if (!r) return;
     this.dropRod(r);
+    r.av.lodProxy?.removeFromParent();
     r.av.dispose(); r.tag.el.remove(); r.car.dispose();
     if (r.boat) this.world.scene.remove(r.boat);
     if (r.fish) { this.world.scene.remove(r.fish.bobber, r.fish.line); disposeTree(r.fish.rod); disposeTree(r.fish.bobber); disposeTree(r.fish.line); }
@@ -111,6 +115,7 @@ export class Others {
     const { position, rotation } = r.av.root;
     const pos = position.clone(), ry = rotation.y;
     this.dropRod(r); // 낚싯대는 옛 몸과 같이 버리지 않음 (다음 프레임에 새 손에 다시 쥠)
+    r.av.lodProxy?.removeFromParent();
     r.av.dispose();
     r.look = look; r.av = this.makeAvatar(look);
     r.av.root.position.copy(pos); r.av.root.rotation.y = ry;
@@ -157,8 +162,34 @@ export class Others {
     const av = new Avatar(look, { height: 1.7 });
     av.root.visible = false;
     av.root.scale.setScalar(PERSON); // 내 캐릭터와 같은 크기
-    this.world.scene.add(av.root);
+    av.lodParts = [...av.root.children];
+    av.lodPartVisibility = av.lodParts.map((part) => part.visible);
+    av.lodProxy = new THREE.Mesh(REMOTE_PROXY_GEO, REMOTE_PROXY_MAT);
+    av.lodProxy.castShadow = false;
+    av.lodProxy.receiveShadow = false;
+    av.lodProxy.visible = false;
+    this.world.scene.add(av.root, av.lodProxy);
     return av;
+  }
+
+  setAvatarLod(r, lod) {
+    const av = r.av, proxy = av.lodProxy;
+    if (!proxy) return;
+    const far = lod === REMOTE_LOD.FAR && !r.on && av.root.visible;
+    proxy.visible = far;
+    proxy.position.copy(av.root.position);
+    proxy.rotation.y = av.root.rotation.y;
+    proxy.scale.copy(av.root.scale);
+    av.lodParts.forEach((part, i) => { part.visible = far ? false : (!r.on && av.lodPartVisibility[i]); });
+    const shadows = lod === REMOTE_LOD.NEAR;
+    if (r.lodShadow === shadows) return;
+    r.lodShadow = shadows;
+    av.lodParts.forEach((part) => part.traverse((o) => {
+      if (!o.isMesh) return;
+      o.userData.lodCastShadow ??= o.castShadow;
+      o.userData.shadowSet = true;
+      o.castShadow = shadows && o.userData.lodCastShadow;
+    }));
   }
   makeTag(name, mine = false) {
     const el = document.createElement('div');
@@ -209,7 +240,7 @@ export class Others {
 
   // show: 섬 화면일 때만 true · me: 내 위치(내 말풍선용)
   //  room: 같이 들어가는 방 안 (그 장소 주민만 방 좌표 그대로 · 몸 크기 1) — 부동산 방문 space:<id> · 카지노 shop:casino
-  update(dt, t, camera, { show, me, meVisible = true, localCar = null, space = null, room = space ? `space:${space}` : null, scene = this.world.scene, seatHAt = null }) {
+  update(dt, t, camera, { show, me, meVisible = true, localCar = null, fps = 60, space = null, room = space ? `space:${space}` : null, scene = this.world.scene, seatHAt = null }) {
     const now = performance.now();
     this.layer?.classList.toggle('hidden', !show);
     camera.updateMatrixWorld();
@@ -230,6 +261,7 @@ export class Others {
       if (!hasRiders) r.carNow = s?.c ?? null;
       const shownCar = hasRiders ? r.frameCar : (r.fast && this.fastCar(r, now)) || s?.c;
       if (root.parent !== scene) scene.add(root);
+      if (r.av.lodProxy.parent !== scene) scene.add(r.av.lodProxy);
       root.scale.setScalar(room ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
       const onIsland = room ? r.place === room : SEEN_ON_ISLAND.has(r.place);
       if (s) root.position.set(s.x, s.y, s.z);
@@ -249,8 +281,14 @@ export class Others {
         const [px, pz] = passengerSeat(driverCar, r.st || 1, driver?.car?.drawn ? 1 : 3); // 서버가 정한 좌석 (그린 탈것은 1자리)
         root.position.set(px, ownDriverCar?.y ?? driver?.framePose?.y ?? driver.av.root.position.y, pz);
       }
-      const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
+      const distance = me ? Math.hypot(root.position.x - me.x, root.position.z - me.z) : Infinity;
+      const far = distance > HIDE_FAR;
       root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
+      const lod = room ? REMOTE_LOD.NEAR : remoteLodAt(distance, fps);
+      const animationInterval = remoteAnimationInterval(lod);
+      const animateNow = root.visible && (!animationInterval || !r.lodAnimateAt || now >= r.lodAnimateAt);
+      const animationDt = animateNow ? Math.min(0.15, animationInterval && r.lodAnimateAt ? animationInterval : dt) : 0;
+      if (animateNow) r.lodAnimateAt = animationInterval ? now + animationInterval * 1000 : now;
       // 차에 탄 주민은 그 차 지붕에 맞춰 줄임 (주인 화면과 같은 계산 · 자리 높이는 보내 온 값)
       const seatCar = s?.c?.d ? r.car : ownDriverCar || driver?.car;
       if (r.anim === 'sit' && seatCar?.body) {
@@ -258,7 +296,8 @@ export class Others {
         const k = seatScale({ headTop: top, hip, carTop: bodyTop(seatCar.body), seatY: (seatCar.tpl?.attachment?.seat?.[1] ?? 0.3) * CAR_SCALE, base: PERSON }); // 주인 화면과 같은 좌석 높이 (차 템플릿)
         root.scale.setScalar(k);
       } else if (r.anim !== 'sit') hipOf(r.av, true); // 서 있을 때 엉덩이 높이를 재 둠
-      if (root.visible) {
+      this.setAvatarLod(r, lod);
+      if (root.visible && lod !== REMOTE_LOD.FAR) {
         // 자리 비움: 탭이 숨기 직전 동작이 걷기 · 점프여도 제자리 걷기 대신 그 자리에 앉아 졺
         const moving = !r.away && (r.anim === 'walk' || r.anim === 'run');
         const study = r.anim === 'study';
@@ -266,7 +305,7 @@ export class Others {
         const standing = !moving && !r.away && (r.anim === 'idle' || !r.anim) && r.place !== 'boat';
         const em = standing ? emoteNow(r.emote, now) : null;
         if (!em) r.emote = null;
-        r.av.animate(dt, t, { moving, run: moving && r.anim === 'run', air: !r.away && r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: em?.id === 'wave', fidget: !study && !r.away && !em });
+        if (animateNow) r.av.animate(animationDt, t, { moving, run: moving && r.anim === 'run', air: !r.away && r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: em?.id === 'wave', fidget: !study && !r.away && !em });
         const casinoSeat = r.anim === 'bench' && room === 'shop:casino'
           && BETTING_STATIONS.find((seat) => Math.hypot(seat.x - s.x, seat.z + 1.45 - s.z) < .5);
         const seat = r.anim === 'bench' && !room && this.benchSeatAt(s.x, s.z), lying = !!seat?.lie; // 선베드: 서버엔 bench 로 오고 자리로 눕기를 앎
