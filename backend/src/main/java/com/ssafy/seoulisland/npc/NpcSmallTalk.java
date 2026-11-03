@@ -43,11 +43,11 @@ final class NpcSmallTalk {
             new TypeReference<LinkedHashMap<String, PersonFact>>() { });
 
     private static final Map<String, Pattern> QUESTIONS = Map.of(
-            "name", Pattern.compile("이름|누구(야|세요|예요|냐)|소개(해|해줘|해요)"),
+            "name", Pattern.compile("(네|너|주민)?\\s*이름(이|은)?\\s*(뭐|무엇|알려|말해)|누구(야|세요|예요|냐)|자기\\s*소개(해|해줘|해요)"),
             "age", Pattern.compile("몇\s*살|나이|연세"),
             "hobby", Pattern.compile("취미|뭐\s*좋아|무엇을\s*좋아|좋아하는\s*(거|것)|쉴\s*때"),
-            "weather", Pattern.compile("날씨|덥|추워|춥|비\s*(와|오|올)|눈\s*(와|오|올)|바람"),
-            "meal", Pattern.compile("밥|식사|먹었|배고|끼니"),
+            "weather", Pattern.compile("날씨\\s*(어때|어떠|어떤|알려|좋아\\?|좋니|좋냐)|덥니|더워\\?|추워\\?|춥니|비\\s*(와\\?|오니|오냐)|눈\\s*(와\\?|오니|오냐)|바람\\s*(불어\\?|부니)"),
+            "meal", Pattern.compile("밥\\s*(먹었|먹니|먹었어|뭐|어때)|식사\\s*(했|뭐)|뭐\\s*(먹|먹었)|배고프니|배고파\\?"),
             "current", Pattern.compile("요즘\s*(뭐|무엇)|뭐\s*(해|하니|하세요|합니까)|무엇을\s*(해|하세요)|근황"));
 
     static Pick pick(String code, String message, List<String> recent, NpcState.Snapshot now) {
