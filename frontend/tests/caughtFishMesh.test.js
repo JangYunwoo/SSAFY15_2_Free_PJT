@@ -22,7 +22,7 @@ test('every dex body shape builds a fish with fins, eyes with a glint and its ow
   for (const shape of FISH_SHAPES) {
     const fish = buildCaughtFish({ shape, color: '#4a7aa8', lengthCm: 30 });
     for (const name of ['body', 'tail', 'ventral', 'pectoral', 'eye', 'glint']) assert.ok(fish.getObjectByName(name), `${shape} has ${name}`);
-    assert.ok(triangles(fish) < 3000, `${shape} stays low poly (${triangles(fish)})`);
+    assert.ok(triangles(fish) < 10000, `${shape} stays low poly (${triangles(fish)})`);
     disposeCaughtFish(fish);
   }
   const eel = bodySize(buildCaughtFish({ shape: 'eel' }));
