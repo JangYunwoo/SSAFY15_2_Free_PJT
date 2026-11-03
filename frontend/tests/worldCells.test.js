@@ -44,6 +44,7 @@ test('activation index updates only nearby render cells and reports cells that l
   const sameCell = index.select(WORLD_DECOR_CELL - 0.01, 0);
   assert.equal(sameCell.changed, false);
   assert.equal(sameCell.active, first.active);
+  assert.equal(index.select(1, 1), sameCell, 'steady frames reuse the selection result');
 
   const moved = index.select(WORLD_DECOR_CELL * 10, 0);
   assert.ok(moved.active.includes(distant));
