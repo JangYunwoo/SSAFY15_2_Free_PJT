@@ -175,7 +175,6 @@ export class Others {
     const far = lod === REMOTE_LOD.FAR && !r.on && av.root.visible;
     proxy.visible = far;
     proxy.position.copy(av.root.position);
-    proxy.rotation.y = av.root.rotation.y;
     proxy.scale.copy(av.root.scale);
     av.lodParts.forEach((part, i) => { part.visible = far ? false : (!r.on && av.lodPartVisibility[i]); });
     const shadows = lod === REMOTE_LOD.NEAR;
