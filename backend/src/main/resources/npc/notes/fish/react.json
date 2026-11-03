@@ -1,75 +1,77 @@
 [
   {"id": "fish.sad_me.1", "topic": "sad_me", "replies": [
-    {"text": "뭐가 걸려. 하나만 말해 봐, 그거부터 풀자.", "emotion": "neutral"},
-    {"text": "그럼 오늘은 여기 앉아서 찌만 봐. 머리가 좀 비워져첨벙.", "emotion": "neutral"}
+    {"text": "무슨 일 있었어? 뭐 때문인지 하나만 말해 봐.", "emotion": "neutral"},
+    {"text": "우울할 땐 물 보는 게 도움 돼. 옆에 앉아, 말 안 해도 돼.", "emotion": "sad"}
   ]},
   {"id": "fish.hard_day.1", "topic": "hard_day", "replies": [
-    {"text": "뭐가 제일 걸려. 하나만 말해 봐, 그거부터 풀자첨벙.", "emotion": "neutral"},
-    {"text": "엉킨 줄은 한 가닥씩 풀어. 제일 큰 매듭 하나만 먼저 해 봐.", "emotion": "neutral"},
-    {"text": "그럼 이렇게 해 보자. 오늘은 일찍 자고, 내일 새벽에 다시 던지는 거야.", "emotion": "neutral"}
+    {"text": "뭐가 제일 걸려? 그거 하나만 풀자.", "emotion": "neutral"},
+    {"text": "그럼 오늘은 딱 하나만 해 봐. 나머진 내일 다시 던지면 돼.", "emotion": "neutral"},
+    {"text": "일단 앉아서 찌 하나만 같이 봐. 머리 비우는 데는 그게 제일 빠른 방법이야.", "emotion": "neutral"}
   ]},
   {"id": "fish.exam_bad.1", "topic": "exam_bad", "replies": [
-    {"text": "어디서 틀렸는지 봐. 그다음엔 거기만 고치면 돼.", "emotion": "neutral"},
-    {"text": "한 번 놓친 걸로 너무 마음 쓰지 마. 난 대장을 놓쳤어.", "emotion": "neutral"}
+    {"text": "어디서 틀렸는지부터 봐. 낚시도 놓친 이유를 알아야 다음에 잡아.", "emotion": "neutral"},
+    {"text": "한 번 놓친 거야. 나도 메기 놓쳤어, 아직 던지는 중이고.", "emotion": "sad"}
   ]},
   {"id": "fish.good_news.1", "topic": "good_news", "replies": [
-    {"text": "잘했네. 큰 거 낚았다.", "emotion": "happy"},
-    {"text": "축하해. 오늘 잡은 붕어라도 줄까첨벙.", "emotion": "happy"}
+    {"text": "오, 잘됐네. 축하해.", "emotion": "happy"},
+    {"text": "진짜? 대물 낚았네, 축하해.", "emotion": "happy"},
+    {"text": "좋다. 그거 영상으로 남겼어야 했는데.", "emotion": "happy"}
   ]},
   {"id": "fish.work_bad.1", "topic": "work_bad", "replies": [
-    {"text": "왜 혼났는데. 고칠 거면 고치고, 아니면 털어.", "emotion": "neutral"},
-    {"text": "내일 그거 하나만 제대로 해. 그럼 돼첨벙.", "emotion": "neutral"}
+    {"text": "혼났어? 뭐 때문인지 말해 봐, 고칠 수 있는 거면 같이 보자.", "emotion": "neutral"},
+    {"text": "그런 날 있지. 오늘은 잊고 강바람 좀 쐬.", "emotion": "sad"}
   ]},
   {"id": "fish.birthday_me.1", "topic": "birthday_me", "replies": [
-    {"text": "축하해. 오늘 낚싯대 하나 빌려줄게.", "emotion": "happy"},
-    {"text": "생일이야? 잘 컸네.", "emotion": "happy"}
-  ]},
-  {"id": "fish.listen.1", "topic": "listen", "replies": [
-    {"text": "말해. 듣고 있어.", "emotion": "neutral"},
-    {"text": "앉아. 찌 보면서 들을게첨벙.", "emotion": "neutral"}
-  ]},
-  {"id": "fish.study.1", "topic": "study", "replies": [
-    {"text": "하기 싫으면 조금만 해. 한 장만.", "emotion": "neutral"},
-    {"text": "낚시도 처음엔 지루해. 해 보면 손이 알아첨벙.", "emotion": "neutral"}
-  ]},
-  {"id": "fish.pet_me.1", "topic": "pet_me", "replies": [
-    {"text": "잘 챙겨 줘. 물 자주 갈아 주고.", "emotion": "neutral"},
-    {"text": "조용한 애야? 그럼 데려와도 돼.", "emotion": "happy"}
-  ]},
-  {"id": "fish.praise_me.1", "topic": "praise_me", "replies": [
-    {"text": "줄 묶는 손이 빨라졌네.", "emotion": "happy"},
-    {"text": "여기 조용히 앉아 있을 줄 아는 거. 그거 아무나 못 해첨벙.", "emotion": "happy"}
-  ]},
-  {"id": "fish.remember_me.1", "topic": "remember_me", "replies": [
-    {"text": "얼굴은 알아. 이름은 다시 말해 줘.", "emotion": "neutral"},
-    {"text": "{name}. 당연히 기억하지첨벙.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
-    {"text": "{name} 맞지. 지난번에 왔었잖아.", "emotion": "neutral", "when": {"bond": ["known"]}}
-  ]},
-  {"id": "fish.laugh.1", "topic": "laugh", "replies": [
-    {"text": "뭐가 웃겨.", "emotion": "neutral"},
-    {"text": "…허허. 작게 웃어, 물고기 놀라.", "emotion": "happy"}
-  ]},
-  {"id": "fish.agree.1", "topic": "agree", "replies": [
-    {"text": "그래.", "emotion": "neutral"},
-    {"text": "응. 그렇지첨벙.", "emotion": "neutral"}
-  ]},
-  {"id": "fish.disagree.1", "topic": "disagree", "replies": [
-    {"text": "아니면 말고.", "emotion": "neutral"},
-    {"text": "그래? 네 생각도 맞을 수 있지첨벙.", "emotion": "neutral"}
-  ]},
-  {"id": "fish.really.1", "topic": "really", "replies": [
-    {"text": "진짜야. 거짓말은 안 해.", "emotion": "neutral"},
-    {"text": "진짜. 못 믿겠으면 새벽에 와 봐.", "emotion": "neutral"}
-  ]},
-  {"id": "fish.pardon.1", "topic": "pardon", "replies": [
-    {"text": "혼잣말이야.", "emotion": "neutral"},
-    {"text": "물때 세던 거야. 신경 쓰지 마첨벙.", "emotion": "neutral"}
+    {"text": "오늘 생일이야? 축하해.", "emotion": "happy"},
+    {"text": "생일 축하해. 다음에 제일 좋은 자리 내줄게.", "emotion": "happy"}
   ]},
   {"id": "fish.life_event.1", "topic": "life_event", "replies": [
-    {"text": "그래. 기억해 두지.", "emotion": "neutral"},
-    {"text": "시험이라. 찌 볼 때처럼 서두르지 마첨벙.", "emotion": "neutral", "when": {"event": ["exam"]}},
-    {"text": "면접이면 천천히 말해. 급하면 놓쳐첨벙.", "emotion": "neutral", "when": {"event": ["interview"]}},
-    {"text": "아프면 쉬어. 강은 기다려 준다.", "emotion": "sad", "when": {"event": ["sick"]}},
-    {"text": "이사라. 새 동네도 물은 흐르지첨벙.", "emotion": "neutral", "when": {"event": ["moving"]}}
+    {"text": "큰일이네. 준비할 거 있으면 하나씩 해.", "emotion": "neutral"},
+    {"text": "잘될 거야. 끝나면 말해 줘.", "emotion": "neutral"},
+    {"text": "시험이구나. 오늘은 딱 한 시간만 집중해 봐, 그게 쌓여.", "emotion": "neutral", "when": {"event": ["exam"]}},
+    {"text": "면접이야? 떨리면 손을 바쁘게 해, 그럼 머리가 조용해져.", "emotion": "neutral", "when": {"event": ["interview"]}},
+    {"text": "아프면 쉬어. 따뜻한 국물 먹고 일찍 자.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가? 무거운 거 있으면 불러, 들어 줄게.", "emotion": "neutral", "when": {"event": ["moving"]}}
+  ]},
+  {"id": "fish.listen.1", "topic": "listen", "replies": [
+    {"text": "말해. 찌 보면서 들을게.", "emotion": "neutral"},
+    {"text": "응. 뭐가 문제야?", "emotion": "neutral"}
+  ]},
+  {"id": "fish.study.1", "topic": "study", "replies": [
+    {"text": "싫으면 짧게 해. 삼십 분 하고 쉬고, 그게 오래 가.", "emotion": "neutral"},
+    {"text": "나도 공부는 별로였어. 손으로 해 보는 게 더 빨랐지.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "키우는 애 있어? 이름이 뭐야.", "emotion": "neutral"},
+    {"text": "좋네. 이름 알려 줘, 기억해 둘게.", "emotion": "happy"}
+  ]},
+  {"id": "fish.praise_me.1", "topic": "praise_me", "replies": [
+    {"text": "넌 끝까지 듣는 사람이야. 그거 쉬운 거 아니야.", "emotion": "happy"},
+    {"text": "손 감이 좋아. 줄 묶는 거 한 번에 따라 했잖아.", "emotion": "happy"}
+  ]},
+  {"id": "fish.remember_me.1", "topic": "remember_me", "replies": [
+    {"text": "얼굴은 알아. 이름 한 번만 더.", "emotion": "neutral"},
+    {"text": "{name}. 기억하지.", "emotion": "happy", "when": {"bond": ["known", "friend", "close"]}},
+    {"text": "처음 보는 거 맞지? 이름 알려 주면 외울게.", "emotion": "neutral", "when": {"bond": ["new"]}}
+  ]},
+  {"id": "fish.laugh.1", "topic": "laugh", "replies": [
+    {"text": "흐흐. 웃기네.", "emotion": "happy"},
+    {"text": "쉿, 웃는 소리에 물고기 도망가. 근데 웃기긴 하다.", "emotion": "happy"}
+  ]},
+  {"id": "fish.agree.1", "topic": "agree", "replies": [
+    {"text": "그치.", "emotion": "neutral"},
+    {"text": "응, 맞아.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.disagree.1", "topic": "disagree", "replies": [
+    {"text": "아니야? 내가 잘못 들었나 보다.", "emotion": "surprised"},
+    {"text": "그래? 그럼 네 말이 맞겠지.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.really.1", "topic": "really", "replies": [
+    {"text": "진짜야. 거짓말할 이유 없어.", "emotion": "neutral"},
+    {"text": "응. 영상도 있어.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.pardon.1", "topic": "pardon", "replies": [
+    {"text": "혼잣말이야. 찌 보고 한 말.", "emotion": "neutral"},
+    {"text": "별거 아니야. 채비 생각.", "emotion": "neutral"}
   ]}
 ]

@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * 동글스울 은행 대출 조건 (`app.loan.*`, 11번 4-b). 기본값은 모두 예전 상수와 같다.
+ * 동글서울 은행 대출 조건 (`app.loan.*`, 11번 4-b). 기본값은 모두 예전 상수와 같다.
  * 이자율 · 기한 · 유예는 새 대출에만 쓰인다 — 빌릴 때 대출 행(daily_rate_bps · due_at · foreclose_at)에 저장한다.
  * 범위를 벗어나면 서버가 뜨지 않는다.
  *

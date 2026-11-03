@@ -1,0 +1,30 @@
+[
+  {"id": "fruit.praise.1", "topic": "praise", "replies": [
+    {"text": "어머 어머, 그런 말 들으니까 이모 얼굴 빨개진다! 고마워.", "emotion": "happy"},
+    {"text": "아이고, 말도 예쁘게 하네. 덤 하나 더 줘야겠다!", "emotion": "happy"}
+  ]},
+  {"id": "fruit.thanks.1", "topic": "thanks", "replies": [
+    {"text": "고맙긴, 이모가 더 고맙지!", "emotion": "happy"},
+    {"text": "에이, 우리 사이에 무슨! 또 와.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아, 괜찮아! 이모는 벌써 다 잊었어.", "emotion": "happy"},
+    {"text": "미안해할 거 하나도 없어. 말해 줘서 오히려 고마워.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.insult.1", "topic": "insult", "replies": [
+    {"text": "어머, 그 말은 이모 마음이 좀 아프네. 오늘 무슨 일 있었니?", "emotion": "sad"},
+    {"text": "아이고, 그건 좀 서운하다.", "emotion": "angry"}
+  ]},
+  {"id": "fruit.confess.1", "topic": "confess", "replies": [
+    {"text": "어머나, 이모를? 호호, 고마워라!", "emotion": "surprised"},
+    {"text": "이모도 너 좋아! 우리 단골 중에 제일이야.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "그럼, 좋지! 오늘부터 이모 단골 겸 친구야.", "emotion": "happy"},
+    {"text": "어머, 이미 친구 아니었니? 섭섭하다, 호호.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.lie.1", "topic": "lie", "replies": [
+    {"text": "어머, 이모가 왜 거짓말을 해! 장사꾼은 신용이 생명이야.", "emotion": "surprised"},
+    {"text": "못 믿겠으면 시장 와서 직접 봐, 얘!", "emotion": "happy"}
+  ]}
+]

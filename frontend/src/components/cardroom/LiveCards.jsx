@@ -1,3 +1,4 @@
+import { playCasinoSound } from '../../game/casinoSounds.js';
 import { useEffect, useRef, useState } from 'react';
 import { ObsidianCard } from '../casinoLounge/ObsidianArt.jsx';
 import { cardPose, cardSlots, cardTransition, chipDelta } from './motion.js';
@@ -25,19 +26,26 @@ function LiveCard({ value, index, best }) {
   useEffect(() => {
     const mode = cardTransition(previous.current, value);
     previous.current = value;
-    if (mode === 'none' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (mode === 'none') {
       setPose(cardPose('none', value, 500));
       return;
     }
+    const delay = mode === 'deal' ? index * 80 : 0;
+    let stopSound = () => {};
+    const soundTimer = setTimeout(() => { stopSound = playCasinoSound('card'); }, delay);
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setPose(cardPose('none', value, 500));
+      return () => { clearTimeout(soundTimer); stopSound(); };
+    }
     let frame;
-    const start = performance.now(), delay = mode === 'deal' ? index * 80 : 0;
+    const start = performance.now();
     setPose(cardPose(mode, value, 0, delay));
     const tick = now => {
       setPose(cardPose(mode, value, now - start, delay));
       if (now - start < 500 + delay) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); clearTimeout(soundTimer); stopSound(); };
   }, [value, index]);
   return <span className={`cardroom-card${best ? ' best' : ''}`}><ObsidianCard value={value ?? undefined} hidden={value === null} pose={pose} index={index} /></span>;
 }

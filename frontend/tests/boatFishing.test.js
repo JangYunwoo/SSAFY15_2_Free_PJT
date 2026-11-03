@@ -67,3 +67,17 @@ test('a cast the server rejects keeps its reason on screen after the bobber come
   assert.equal(fishing.phase, 'caught', 'the rejection is shown like a missed cast');
   assert.equal(shown, reason, 'not replaced by the ready text');
 });
+
+// Value: protects=배낚시 중에는 선실 안에 앉지 않고 앞갑판에 서서 보임; fails_when=낚시 중에도 선실(지붕 아래)에 숨거나 앉은 자세; why_new=배 위 서기 신규; seam=engine 이 taxi.update 결과로 boatFishingDeck 을 부름; no_claim=실제 화면 구도
+test('boat fishing stands on the open front deck, not inside the cabin', async () => {
+  const { boatFishingDeck } = await import('../src/game/boatFishing.js');
+  const b = { x: 10, z: 5, y: -0.72, heading: 0 };
+  const deck = boatFishingDeck(b);
+  assert.ok(deck.z - b.z > 0.3 && deck.z - b.z < 1.15, 'in front of the cabin (cabin spans z -0.75..0.25)');
+  assert.ok(deck.y > b.y + 0.4, 'standing on the deck, above the seated cabin height');
+  const turned = boatFishingDeck({ ...b, heading: Math.PI / 2 });
+  assert.ok(turned.x - b.x > 0.3 && Math.abs(turned.z - b.z) < 1e-9, 'follows the boat heading');
+  const { readFileSync } = await import('node:fs');
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /const a = seaFishing\.active \? 'fish' : taxi\.riding/, 'fishing pose wins over the seated boat pose');
+});

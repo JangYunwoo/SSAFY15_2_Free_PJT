@@ -1,5 +1,5 @@
 // ============================================================
-//  손 · 몸 인식(MediaPipe)으로 할 수 있는 섬 미니게임 · 손 인식 보상 ×4 · 메인 스토리 미니게임 추천
+//  손 · 몸 인식(MediaPipe)으로 할 수 있는 섬 미니게임 · 손 인식 보상 ×4 · 메인 스토리 미니게임(유나 K-팝)
 //  - CAMERA_GAMES 는 서버 GameCatalog.CAMERA_GAMES 와 같아야 함 (서버가 MEDIAPIPE 판에만 냥 ×4 · 스토리 미션은 키보드 판도 인정)
 //  - 냥은 서버가 판 시작 때 적은 inputMode 로 계산한다 (화면은 표시만)
 //  - playedGames: 한 번이라도 끝까지 해 본 게임 (서버 GET /games/played · 다시 시작으로 닫힌 판은 빼고)
@@ -15,6 +15,9 @@ export const STORY_KEYBOARD_OK = `키보드로 해도 괜찮아요! 미션은 �
 
 export const isCameraGame = (id) => CAMERA_GAMES.has(id);
 
+/** 메인 스토리 2/4 미니게임 미션 게임: 강남역 무대 연습생 유나의 K-팝 포즈 챌린지 (서버 StoryProgressionService.STORY_MINIGAME 과 같아야 함) */
+export const STORY_MINIGAME = 'kpop';
+
 /** 카메라를 못 켰을 때 안내 (미션 판이면 키보드로 해도 인정된다는 말로) */
 export function cameraErrorText(e, mission = false) {
   if (mission) return STORY_KEYBOARD_OK;
@@ -26,23 +29,9 @@ export function cameraSupported() {
   return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 }
 
-/**
- * 메인 스토리 '가까운 미니게임 찾기': 아직 안 해 본 카메라 게임 중 가장 가까운 입구.
- * @param {Array} interactables world.interactables
- * @param {{x:number,z:number}} pos 플레이어 위치
- * @param {Set<string>|string[]} played 해 본 게임 id
- * @param {(game:string)=>boolean} [locked] 등급 잠금 등으로 지금 못 하는 게임
- * @returns 입구(interactable) 또는 null (다 해 봤거나 입구가 없음)
- */
-export function pickStoryMinigame(interactables, pos, played, locked = () => false) {
-  const done = played instanceof Set ? played : new Set(played || []);
-  let best = null, bestD = Infinity;
-  for (const it of interactables || []) {
-    if (it.kind !== 'minigame' || it.hidden || !isCameraGame(it.game) || done.has(it.game) || locked(it.game)) continue;
-    const d = Math.hypot(it.x - pos.x, it.z - pos.z);
-    if (d < bestD) { bestD = d; best = it; }
-  }
-  return best;
+/** 메인 스토리 '미니게임 찾기': 유나의 K-팝 포즈 챌린지 입구 (없으면 null) */
+export function storyMinigameEntry(interactables) {
+  return (interactables || []).find((it) => it.kind === 'minigame' && !it.hidden && it.game === STORY_MINIGAME) || null;
 }
 
 /** 입구 이름 ("강남 K-팝 포즈 챌린지 하기" → "강남 K-팝 포즈 챌린지") */

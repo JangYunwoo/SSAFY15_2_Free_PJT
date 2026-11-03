@@ -33,8 +33,55 @@ final class NpcCareer {
     record Home(String name, int price) {
     }
 
-    /** living: 섬 하루 생활비 · home: 모으는 집 (npc-play-friends 4) */
-    record Person(String job, double skill, int living, Home home, List<Mission> missions) {
+    /**
+     * 인생 목표 · 메인 퀘스트 (설계 ai-npc-world 8-1, S5). 하루 미션 결과로 쌓인다 — 목표 놀이({@code games})를 한 날은 등수만큼(1등 8 ~ 8등 1),
+     * 다른 놀이를 한 날은 1. {@code points} 가 모이면 이룸. 보여 주는 수 = target × 진행 비율 (예: 닭 37마리 / 100).
+     * stages 는 진행 0 · 25 · 50 · 75% 부터 하는 단계 이름 (4개). DB · AI 없이 계산 — AI 가 꺼져도 주민은 자기 퀘스트를 한다
+     */
+    record Goal(String title, String unit, int target, int points, List<String> games, List<String> stages) {
+    }
+
+    /** living: 섬 하루 생활비 · home: 모으는 집 (npc-play-friends 4) · goal: 인생 목표 (없으면 null) */
+    record Person(String job, double skill, int living, Home home, List<Mission> missions, Goal goal) {
+    }
+
+    /** 목표 진행 (어제까지): points 모은 점수 · count 보여 주는 수 · stage 지금 단계 번호(0~3, 이루면 4) · doneDay 이룬 섬 날짜 */
+    record Quest(Goal goal, int points, int count, int stage, Long doneDay) {
+        boolean done() {
+            return doneDay != null;
+        }
+
+        int percent() {
+            return done() ? 100 : (int) Math.min(99, Math.floor(points * 100.0 / Math.max(1, goal.points())));
+        }
+
+        /** 지금 하는 단계 이름 (이뤘으면 마지막 단계) */
+        String stageTitle() {
+            return goal.stages().get(Math.min(goal.stages().size() - 1, stage));
+        }
+
+        /** 상황 줄: "인생 목표: 닭 100마리 농장 — 지금 37마리 / 100마리, 병아리 들이기 중" · 이룬 뒤엔 "인생 목표 … 를 이뤘음" */
+        String line() {
+            if (done()) {
+                return "인생 목표 \"" + goal.title() + "\" 를 이뤘음 (뿌듯해함)";
+            }
+            return "인생 목표: " + goal.title() + " — 지금 " + count + goal.unit() + " / " + goal.target() + goal.unit() + ", "
+                    + stageTitle() + " 중";
+        }
+
+        Map<String, Object> toMap() {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("title", goal.title());
+            m.put("unit", goal.unit());
+            m.put("target", goal.target());
+            m.put("count", count);
+            m.put("percent", percent());
+            m.put("stage", stage);
+            m.put("stageTitle", stageTitle());
+            m.put("stages", goal.stages());
+            m.put("done", done());
+            return m;
+        }
     }
 
     /**
@@ -100,8 +147,8 @@ final class NpcCareer {
         }
     }
 
-    /** 누적: 경험치 · 레벨 · 다음 레벨 경험치(최고 레벨이면 null) · 최근 결과(어제부터 3개) */
-    record Progress(String code, String job, int xp, int level, Integer next, List<Result> recent, Life life) {
+    /** 누적: 경험치 · 레벨 · 다음 레벨 경험치(최고 레벨이면 null) · 최근 결과(어제부터 3개) · 집 · 인생 목표(없으면 null) */
+    record Progress(String code, String job, int xp, int level, Integer next, List<Result> recent, Life life, Quest quest) {
         Map<String, Object> toMap() {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("code", code);
@@ -121,6 +168,7 @@ final class NpcCareer {
                 return x;
             }).toList());
             m.put("life", life == null ? null : life.toMap());
+            m.put("quest", quest == null ? null : quest.toMap());
             return m;
         }
     }
@@ -136,6 +184,8 @@ final class NpcCareer {
     private static final Map<String, long[]> SUMS = new ConcurrentHashMap<>();
     /** code → [마지막으로 더한 날짜, 모은 돈, 산 날짜(없으면 -1)] */
     private static final Map<String, long[]> WALLETS = new ConcurrentHashMap<>();
+    /** code → [마지막으로 더한 날짜, 목표 점수, 이룬 날짜(없으면 -1)] */
+    private static final Map<String, long[]> QUESTS = new ConcurrentHashMap<>();
 
     private NpcCareer() {
     }
@@ -151,6 +201,14 @@ final class NpcCareer {
                     throw new IllegalStateException("careers.json 의 모르는 놀이: " + code + " " + m.game());
                 }
             }));
+            f.people().forEach((code, p) -> {
+                Goal g = p.goal();
+                if (g != null && (g.title() == null || g.unit() == null || g.target() <= 0 || g.points() <= 0 || g.stages() == null
+                        || g.stages().size() != 4 || g.games() == null || g.games().isEmpty()
+                        || !g.games().stream().allMatch(x -> p.missions().stream().anyMatch(m -> m.game().equals(x))))) {
+                    throw new IllegalStateException("careers.json 인생 목표 칸이 틀림 (단계 4개 · 목표 놀이는 미션 중에서): " + code);
+                }
+            });
             return f;
         } catch (IOException e) {
             throw new IllegalStateException("npc/careers.json 을 읽지 못함", e);
@@ -200,7 +258,59 @@ final class NpcCareer {
             recent.add(day(code, d));
         }
         return new Progress(code, p.job(), xp, level, level >= GameMastery.MAX_LEVEL ? null : GameMastery.xpForLevel(level + 1),
-                List.copyOf(recent), life(code, today, level));
+                List.copyOf(recent), life(code, today, level), quest(code, today));
+    }
+
+    /** 어제까지의 인생 목표 진행 (목표가 없으면 null) */
+    static Quest quest(String code, long today) {
+        Person p = DATA.people().get(code);
+        if (p == null || p.goal() == null) {
+            return null;
+        }
+        Goal g = p.goal();
+        long[] q = questSum(code, today - 1);
+        Long done = q[2] < 0 ? null : q[2];
+        int points = (int) Math.min(g.points(), q[1]);
+        int count = done != null ? g.target() : (int) Math.min(g.target() - 1, Math.floor(g.target() * (double) points / g.points()));
+        int stage = done != null ? 4 : Math.min(3, points * 4 / g.points());
+        return new Quest(g, points, count, stage, done);
+    }
+
+    /** 그날 목표 점수: 목표 놀이를 한 날은 등수만큼 (1등 8 ~ 8등 1), 아니면 1 */
+    static int gain(String code, long day) {
+        Result r = day(code, day);
+        Goal g = DATA.people().get(code).goal();
+        return g.games().contains(r.game()) ? RANKS + 1 - r.rank() : 1;
+    }
+
+    /** startDay ~ last 목표 점수 합 · 이룬 날 [last, 점수, 이룬 날 | -1] ({@link #total} 과 같은 캐시) */
+    static long[] questSum(String code, long last) {
+        long start = DATA.startDay();
+        if (last < start) {
+            return new long[] {last, 0, -1};
+        }
+        long[] cached = QUESTS.get(code);
+        long from = start, acc = 0, done = -1;
+        if (cached != null && cached[0] <= last) {
+            if (cached[0] == last) {
+                return cached.clone();
+            }
+            from = cached[0] + 1;
+            acc = cached[1];
+            done = cached[2];
+        }
+        int need = DATA.people().get(code).goal().points();
+        for (long d = from; d <= last; d++) {
+            if (done < 0) {
+                acc += gain(code, d);
+                if (acc >= need) {
+                    done = d;
+                }
+            }
+        }
+        long[] out = {last, acc, done};
+        QUESTS.put(code, out.clone());
+        return out;
     }
 
     /** 어제까지의 돈 · 집 · 장 (6인방이 아니면 null) */

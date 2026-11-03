@@ -19,7 +19,7 @@ import com.ssafy.seoulisland.fishing.FishingRules.Entry;
  *
  * <ul>
  *   <li>육지(물가 4구역) 평균 시간당 순수입 900냥 ±10% (IncomeSource.FISHING), 모든 시간대 · 계절 · 미끼 조합에서</li>
- *   <li>순수입 순서: 육지 &lt; 연안 배 &lt; 먼바다 배 (배 · 미끼 비용을 뺀 뒤)</li>
+ *   <li>배도 물가와 같은 어종 · 같은 등급 표 — 배는 수입이 아니라 바다로 나가는 재미 (배 · 미끼 비용을 뺀 뒤에도 0 보다 크다)</li>
  *   <li>등급 · 크기 분포가 설정값의 4σ 안</li>
  * </ul>
  */
@@ -37,7 +37,8 @@ class FishingBalanceSimulationTest {
             new Scenario("JEJU_REEF", Access.OFFSHORE_BOAT), new Scenario("OFFSHORE", Access.OFFSHORE_BOAT));
 
     static final Map<Access, Double> OVERHEAD = Map.of(Access.SHORE, 0.10, Access.COASTAL_BOAT, 0.15, Access.OFFSHORE_BOAT, 0.20);
-    static final Map<Access, Double> BOAT_COST = Map.of(Access.SHORE, 0.0, Access.COASTAL_BOAT, 150.0, Access.OFFSHORE_BOAT, 300.0);
+    // 출항권을 없애 배 비용은 0 (2026-11-02)
+    static final Map<Access, Double> BOAT_COST = Map.of(Access.SHORE, 0.0, Access.COASTAL_BOAT, 0.0, Access.OFFSHORE_BOAT, 0.0);
 
     // 사람 조작 시간 모델 (worldSeaFishing.js 단계 시간, 중간 숙련)
     static final double[] CHARGE = {0.5, 1.2}, REACT = {0.3, 0.7}, IN_BAR = {0.45, 0.85};
@@ -105,7 +106,7 @@ class FishingBalanceSimulationTest {
     @Test
     void catalog_has_50_species_with_existing_codes_and_valid_tables() {
         assertThat(rules.validate()).isEmpty();
-        assertThat(rules.species()).hasSize(50);
+        assertThat(rules.species()).hasSize(51);
         assertThat(rules.species()).extracting(FishingRules.Species::code)
                 .contains("MINNOW", "ANCHOVY", "JACK_MACKEREL", "MACKEREL", "ROCKFISH", "SEA_BREAM");
         // 비싼 순 = 순위 순, 등급끼리도 순서대로
@@ -128,33 +129,36 @@ class FishingBalanceSimulationTest {
                         assertThat(pool.stream().mapToDouble(Entry::p).sum()).isCloseTo(1.0, org.assertj.core.data.Offset.offset(1e-9));
                         assertThat(pool).allMatch(e -> sc.access().catches(e.species()) && e.species().zones().contains(sc.zone()));
                     }
-        // 물가에는 S+ 가 없다 (먼바다 배 전용 어종 포함)
-        assertThat(rules.pool(new Conditions("SOUTH_COAST", Access.SHORE, false, "SUMMER", "BASIC")))
-                .noneMatch(e -> e.species().grade().equals("S+"));
+        // S+ 는 바다에서만, 아주 드물게 (2%). 고급(S+ · S · A) 합은 강 · 바다 모두 45%
+        for (String zone : List.of("HAN_RIVER", "SOUTH_COAST", "JEJU_REEF")) {
+            List<Entry> pool = rules.pool(new Conditions(zone, Access.SHORE, false, "SUMMER", "BASIC"));
+            double high = pool.stream().filter(e -> List.of("S+", "S", "A").contains(e.species().grade())).mapToDouble(Entry::p).sum();
+            double legend = pool.stream().filter(e -> e.species().grade().equals("S+")).mapToDouble(Entry::p).sum();
+            assertThat(high).as(zone + " 고급").isCloseTo(0.45, org.assertj.core.data.Offset.offset(1e-9));
+            assertThat(legend).as(zone + " S+").isLessThanOrEqualTo(0.02 + 1e-9);
+        }
+        assertThat(rules.pool(new Conditions("HAN_RIVER", Access.SHORE, false, "SUMMER", "BASIC"))).noneMatch(e -> e.species().grade().equals("S+"));
     }
 
     @Test
-    void shore_coastal_boat_and_offshore_boat_catch_different_fish_and_every_boat_destination_has_fish() {
-        java.util.Set<String> shore = new java.util.HashSet<>();
-        for (String zone : List.of("HAN_RIVER", "SOUTH_COAST", "WEST_TIDAL", "EAST_COAST"))
-            rules.pool(new Conditions(zone, Access.SHORE, false, "SUMMER", "BASIC")).forEach(e -> shore.add(e.species().code()));
-        Map<Access, java.util.Set<String>> byBoat = new HashMap<>();
+    void only_river_and_sea_catch_different_fish_and_every_boat_destination_has_fish() {
+        // 강(한강)은 민물 어종만, 바다는 바다 어종만. 물가 · 연안 배 · 먼바다 배는 같은 물이면 같은 어종
+        java.util.Set<String> river = codes("HAN_RIVER", Access.SHORE), sea = codes("SOUTH_COAST", Access.SHORE);
+        assertThat(river).allMatch(code -> rules.byCode(code).water().equals("FRESH")).contains("CARP", "JAPANESE_EEL", "SNAKEHEAD");
+        assertThat(sea).allMatch(code -> rules.byCode(code).water().equals("SEA")).contains("BUKHANG_SHARK", "LONGTOOTH_GROUPER");
+        assertThat(river).doesNotContainAnyElementsOf(sea);
         for (FishingBoatService.Boat b : FishingBoatService.BOATS)
             for (String zone : b.zones()) {
-                List<Entry> pool = rules.pool(new Conditions(zone, b.access(), false, "SUMMER", "BASIC"));
-                assertThat(pool).as(b.code() + " " + zone).isNotEmpty();
-                // 배 위에서는 물가 어종이 나오지 않는다
-                assertThat(pool).as(b.code() + " " + zone).noneMatch(e -> shore.contains(e.species().code()));
-                assertThat(pool).allMatch(e -> e.species().minAccess() == b.access());
-                pool.forEach(e -> byBoat.computeIfAbsent(b.access(), a -> new java.util.HashSet<>()).add(e.species().code()));
+                assertThat(rules.pool(new Conditions(zone, b.access(), false, "SUMMER", "BASIC"))).as(b.code() + " " + zone).isNotEmpty();
+                assertThat(codes(zone, b.access())).as(b.code() + " " + zone).isEqualTo(codes(zone, Access.SHORE));
             }
-        assertThat(byBoat.get(Access.COASTAL_BOAT)).doesNotContainAnyElementsOf(byBoat.get(Access.OFFSHORE_BOAT));
-        // 한강 소형 보트는 민물 보트 전용 어종 (물가 민물 어종과 다르다)
-        assertThat(rules.pool(new Conditions("HAN_RIVER", Access.COASTAL_BOAT, false, "SUMMER", "BASIC")))
-                .extracting(e -> e.species().code()).contains("JAPANESE_EEL", "SNAKEHEAD", "REDFIN_CULTER", "PISCIVOROUS_CHUB")
-                .allMatch(code -> rules.byCode(code).water().equals("FRESH"));
-        assertThat(rules.pool(new Conditions("HAN_RIVER", Access.SHORE, false, "SUMMER", "BASIC")))
-                .extracting(e -> e.species().code()).contains("CARP", "MANDARIN_FISH").doesNotContain("JAPANESE_EEL", "SNAKEHEAD");
+        for (String zone : List.of("WEST_TIDAL", "EAST_COAST", "JEJU_REEF", "OFFSHORE")) assertThat(codes(zone, Access.SHORE)).isEqualTo(sea);
+    }
+
+    java.util.Set<String> codes(String zone, Access access) {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        rules.pool(new Conditions(zone, access, false, "SUMMER", "BASIC")).forEach(e -> out.add(e.species().code()));
+        return out;
     }
 
     @Test
@@ -171,8 +175,9 @@ class FishingBalanceSimulationTest {
                     double land = avg(nets.get(Access.SHORE)), coastal = avg(nets.get(Access.COASTAL_BOAT)), offshore = avg(nets.get(Access.OFFSHORE_BOAT));
                     String label = season + "/" + bait + "/" + (night ? "night" : "day");
                     assertThat(land).as("육지 평균 " + label).isBetween(TARGET * 0.9, TARGET * 1.1);
-                    assertThat(coastal).as("연안 배 > 육지 " + label).isGreaterThan(land);
-                    assertThat(offshore).as("먼바다 배 > 연안 배 " + label).isGreaterThan(coastal);
+                    // 배는 같은 어종 · 같은 등급 표라 수입이 더 많지 않다 (이동 시간만큼 조금 적다). 그래도 비용을 빼고 남는다
+                    assertThat(coastal).as("연안 배 " + label).isGreaterThan(TARGET * 0.5);
+                    assertThat(offshore).as("먼바다 배 " + label).isGreaterThan(TARGET * 0.5);
                 }
     }
 
@@ -201,8 +206,8 @@ class FishingBalanceSimulationTest {
     void sale_price_is_base_times_size_multiplier_and_never_zero() {
         FishingRules.Species minnow = rules.byCode("MINNOW");
         FishingRules.Species grouper = rules.byCode("LONGTOOTH_GROUPER");
-        assertThat(FishingRules.salePrice(minnow.price(), FishingRules.SIZES.getFirst())).isEqualTo(2); // 2 × 0.75 = 1.5 → 2
-        assertThat(FishingRules.salePrice(grouper.price(), FishingRules.SIZES.getLast())).isEqualTo(1000);
+        assertThat(FishingRules.salePrice(minnow.price(), FishingRules.SIZES.getFirst())).isEqualTo(1); // 1 × 0.75 = 0.75 → 최소 1냥
+        assertThat(FishingRules.salePrice(grouper.price(), FishingRules.SIZES.getLast())).isEqualTo(460); // 115 × 4.0 (기록급)
         assertThat(FishingRules.salePrice(1, FishingRules.SIZES.getFirst())).isEqualTo(1);
     }
 

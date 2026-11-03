@@ -1,41 +1,46 @@
 [
   {"id": "claw.music.1", "topic": "music", "replies": [
-    {"text": "빠른 노래. 박자가 딱딱 떨어지는 거 들으면 머리가 맑아져.", "emotion": "happy"},
-    {"text": "레미 노래? …음, 나쁘진 않다냥, 레미한텐 비밀.", "emotion": "happy"}
+    {"text": "옛날 재즈를 들어요. 카지노 라운지에서 밤새 흐르던 거요.", "emotion": "neutral"},
+    {"text": "음악은 조용한 게 좋아요. 기계 소리랑 섞여도 거슬리지 않게.", "emotion": "neutral"}
   ]},
   {"id": "claw.sing.1", "topic": "sing", "replies": [
-    {"text": "노래는 옆집 레미 담당이야. 나는 박자 틀린 데 짚어 주는 담당.", "emotion": "happy"},
-    {"text": "내가? 이론상 음정은 아는데 목이 안 따라와냥.", "emotion": "neutral"}
+    {"text": "노래는 레미한테 맡기죠. 나는 박자만 세는 쪽이에요.", "emotion": "neutral"},
+    {"text": "흠, 노래요? 확률이 너무 낮은 부탁이네요.", "emotion": "happy"}
   ]},
   {"id": "claw.food.1", "topic": "food", "replies": [
-    {"text": "골목 꼬치랑 생선 과자. 한 손으로 먹을 수 있어야 공책을 쓰지.", "emotion": "happy"},
-    {"text": "새로 생긴 가게 메뉴. 처음 먹어 보는 거면 뭐든 좋다냥.", "emotion": "happy"}
+    {"text": "칼국수 좋아해요. 딜러 교대 끝나고 새벽에 먹던 맛이죠.", "emotion": "happy"},
+    {"text": "음식은 늘 먹던 걸로 해요. 고르는 데 머리 쓰기 싫어서요.", "emotion": "neutral"}
   ]},
   {"id": "claw.movie.1", "topic": "movie", "replies": [
-    {"text": "반전 있는 영화. 결말을 먼저 맞히는 게 재미야.", "emotion": "happy"},
-    {"text": "만약에 내가 영화 만들면 집게가 주인공이다냥.", "emotion": "happy"}
+    {"text": "머리 쓰는 영화가 좋아요. 마지막 반전을 먼저 맞히면 더 좋고요.", "emotion": "happy"},
+    {"text": "도박 영화는 잘 안 봐요. 현실은 영화처럼 안 끝나거든요.", "emotion": "neutral"}
   ]},
   {"id": "claw.drama.1", "topic": "drama", "replies": [
-    {"text": "드라마는 다음 화 예상하려고 봐. 맞히면 레미한테 자랑하지.", "emotion": "happy"}
+    {"text": "드라마는 다음 화 전개를 맞히는 재미로 봐요. 적중률이 꽤 높아요.", "emotion": "happy"},
+    {"text": "긴 드라마는 잘 안 봐요. 끝이 안 보이는 건 계산이 안 되니까요.", "emotion": "neutral"}
   ]},
   {"id": "claw.sport.1", "topic": "sport", "replies": [
-    {"text": "운동은 골목 걷기 정도. 대신 공 튀는 원리는 피융이랑 맨날 따져.", "emotion": "neutral"},
-    {"text": "야구 공 궤적 얘기라면 밤새 할 수 있다냥.", "emotion": "happy"}
+    {"text": "야구는 확률의 경기라 좋아해요. 강민이 공 던지는 것도 가끔 봐요.", "emotion": "happy"},
+    {"text": "운동은 매일 골목 걷기 한 시간이에요. 꾸준한 게 제일 남는 장사죠.", "emotion": "neutral"}
   ]},
   {"id": "claw.book.1", "topic": "book", "replies": [
-    {"text": "책보다 내 공책을 더 많이 읽어. 세 권째야.", "emotion": "happy"},
-    {"text": "수수께끼 책 좋아해. 답을 보기 전에 꼭 반대로 생각해 봐.", "emotion": "neutral"}
+    {"text": "확률 책이랑 체스 기보를 읽어요. 몇 번을 읽어도 새로운 수가 보여요.", "emotion": "happy"},
+    {"text": "요즘은 대회 규칙집을 내가 쓰고 있어요. 그게 제일 어려운 책이네요.", "emotion": "neutral"}
   ]},
   {"id": "claw.season.1", "topic": "season", "replies": [
-    {"text": "겨울. 다들 실내로 들어와서 가게가 북적이거든냥.", "emotion": "happy"},
-    {"text": "장마는 싫어. 털이 마를 날이 없잖아.", "emotion": "angry"}
+    {"text": "겨울이 좋아요. 강원도 눈 내리던 카지노 창밖이 생각나서요.", "emotion": "neutral"},
+    {"text": "가을도 괜찮아요. 골목이 조용해져서 생각하기 좋죠.", "emotion": "neutral"}
   ]},
   {"id": "claw.joke.1", "topic": "joke", "replies": [
-    {"text": "집게가 맨날 지는 이유? 손에 힘을 못 주거든, 웃어 줘.", "emotion": "happy"},
-    {"text": "인형한테 물었어, 왜 안 올라오냐고. 대답이 없더라, 인형이라서냥.", "emotion": "happy"}
+    {"text": "카드가 왜 늘 침착한지 알아요? 언제나 패를 쥐고 있거든요.", "emotion": "happy"},
+    {"text": "흠, 농담이요? 인형이 집게를 왜 싫어하게요, 늘 끌려가니까요.", "emotion": "happy"}
   ]},
   {"id": "claw.game_play.1", "topic": "game_play", "replies": [
-    {"text": "놀이? 당연히 좋아하지, 이기는 방법 따지는 게 제일 재밌어.", "emotion": "happy"},
-    {"text": "오락실 집 막내한테 그걸 묻냐냥. 기계란 기계는 다 해 봤어.", "emotion": "happy"}
+    {"text": "놀이라면 배틀이나 카트, 낚시도 좋아요. 다 머리 쓸 데가 있죠.", "emotion": "happy"},
+    {"text": "인형뽑기는 언제든 환영이에요. 대신 내 요령을 듣고 해요.", "emotion": "happy"}
+  ]},
+  {"id": "claw.gift.1", "topic": "gift", "replies": [
+    {"text": "선물은 괜찮아요. 마음만 받아 두죠.", "emotion": "neutral"},
+    {"text": "굳이 준다면 새 공책이 제일 좋아요. 칸이 많은 걸로요.", "emotion": "happy"}
   ]}
 ]

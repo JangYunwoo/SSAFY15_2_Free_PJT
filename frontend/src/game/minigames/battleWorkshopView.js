@@ -13,21 +13,21 @@ const launch=(game,label,run,key,primary=false)=>{const node=button(label,run,ke
 function header(game,panel){
   const node=el('header',null,'battle-workbench-header'),copy=el('div');
   if(game.workshopTab!=='practice'){
-    copy.append(el('span','동글스울 레인저 · 그림 총 배틀로얄','battle-multi-eyebrow'),el('h2','내 그림 총 작업실'));
+    copy.append(el('span','동글서울 레인저 · 그림 총 배틀로얄','battle-multi-eyebrow'),el('h2','내 그림 총 작업실'));
     const utilities=el('nav',null,'battle-craft-utilities');utilities.setAttribute('aria-label','작업실 설정과 나가기');
-    utilities.append(button('설정',()=>openBattleSettings(game),'nav-settings'),button('동글스울으로',exitIsland,'nav-exit'));node.append(copy,utilities);
+    utilities.append(button('설정',()=>openBattleSettings(game),'nav-settings'),button('동글서울으로',exitIsland,'nav-exit'));node.append(copy,utilities);
     const nav=el('nav',null,'battle-craft-navigation');nav.setAttribute('aria-label','게임 화면');
     nav.append(launch(game,'플레이',()=>game.openMultiplayer(),'nav-match'));
     for(const [tab,label]of [['craft','총 제작'],['practice','연습']]){const entry=button(label,()=>game.paintWorkshop(tab),'nav-'+tab);if(game.workshopTab===tab)entry.setAttribute('aria-current','page');nav.append(entry);}
     nav.append(button('경기 기록',()=>game.showHistory(),'nav-history'));panel.append(node,nav);return;
   }
-  copy.append(el('span','동글스울 · 함께 노는 경기장','battle-multi-eyebrow'),el('h2',game.workshopTab==='practice'?'연습하기':'그림 총 작업실'));
+  copy.append(el('span','동글서울 · 함께 노는 경기장','battle-multi-eyebrow'),el('h2',game.workshopTab==='practice'?'연습하기':'그림 총 작업실'));
   const nav=el('nav');nav.setAttribute('aria-label','작업실 화면 이동');
   nav.append(launch(game,'대전으로',()=>game.openMultiplayer(),'nav-match'));
   for(const [tab,label]of [['craft','총 제작'],['practice','연습']]){
     const entry=button(label,()=>game.paintWorkshop(tab),'nav-'+tab);if(game.workshopTab===tab)entry.setAttribute('aria-current','page');nav.append(entry);
   }
-  nav.append(button('기록',()=>game.showHistory(),'nav-history'),button('설정',()=>openBattleSettings(game),'nav-settings'),button('동글스울로',exitIsland,'nav-exit'));
+  nav.append(button('기록',()=>game.showHistory(),'nav-history'),button('설정',()=>openBattleSettings(game),'nav-settings'),button('동글서울로',exitIsland,'nav-exit'));
   node.append(copy,nav);panel.append(node);
 }
 

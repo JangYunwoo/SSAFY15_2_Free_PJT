@@ -63,7 +63,7 @@ class FishingAdminServiceTest {
             assertThat(db.queryForObject("SELECT count(*) FROM admin_actions WHERE admin_player_id=? AND action='FISH_GRADE_MIX_UPDATE'",
                     Long.class, me)).isEqualTo(1L);
         } finally {
-            admin.updateMix(me, new MixUpdate("SHORE", Map.of("S+", 0.0, "S", 0.5, "A", 5.5, "B", 22.0, "C", 72.0), "되돌림"));
+            admin.updateMix(me, new MixUpdate("SHORE", beforeMix.get(FishingRules.Access.SHORE), "되돌림"));
         }
         assertThat(rules.current().mix()).as("mix restored").isEqualTo(beforeMix);
         assertThat(rules.current().species()).as("species").isEqualTo(beforeSpecies);
@@ -73,6 +73,7 @@ class FishingAdminServiceTest {
     @Test
     void species_can_be_edited_and_hidden_but_not_broken() {
         UUID me = player("ADMIN");
+        long gobyPrice = rules.current().byCode("GOBY").price();
         assertThatThrownBy(() -> admin.updateSpecies(me, "GOBY", new SpeciesUpdate(null, "X", null, null, null, "등급 테스트")))
                 .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_GRADE_INVALID");
         assertThatThrownBy(() -> admin.updateSpecies(me, "GOBY", new SpeciesUpdate("송사리", null, null, null, null, "이름 중복")))
@@ -87,7 +88,7 @@ class FishingAdminServiceTest {
             assertThat(rules.current().pool(new FishingRules.Conditions("HAN_RIVER", FishingRules.Access.SHORE, false, "SPRING", "BASIC")))
                     .noneMatch(e -> e.species().code().equals("GOBY"));
         } finally {
-            admin.updateSpecies(me, "GOBY", new SpeciesUpdate(null, null, 4L, null, true, "되돌림"));
+            admin.updateSpecies(me, "GOBY", new SpeciesUpdate(null, null, gobyPrice, null, true, "되돌림"));
         }
         assertThat(rules.current().byCode("GOBY").visible()).isTrue();
     }
@@ -193,6 +194,32 @@ class FishingAdminServiceTest {
         assertThat(rewards).isNotEmpty().allSatisfy(x -> assertThat(x.get("kind")).isEqualTo("first"));
         assertThat(count("SELECT count(*) FROM player_titles WHERE player_id=?", user)).isZero();
         assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?", user)).isEqualTo(1L);
+    }
+
+    // Value: protects=admin user-panel fish dex switch turns off only the unlock-all rows and keeps real catches; fails_when=OFF deletes real catches or leaves zero-reward markers; why_new=ON/OFF switch is new (QA 11-02); seam=none; no_claim=admin UI rendering
+    @Test
+    void lock_all_removes_only_unlocked_rows_and_their_markers() {
+        UUID me = player("ADMIN");
+        UUID user = player("USER");
+        db.update("""
+                INSERT INTO fish_collection(player_id,species_code,first_caught_at,first_catch_id,first_zone,first_access,catch_count,best_cm,last_caught_at)
+                VALUES (?,'MINNOW',now(),?,NULL,'SHORE',2,9,now())
+                """, user, UUID.randomUUID());
+        assertThat(admin.unlockAllState(user)).containsEntry("enabled", false);
+        admin.unlockAll(me, user, "켜기");
+        assertThat(admin.unlockAllState(user)).containsEntry("enabled", true);
+        // 켠 뒤 실제로 또 낚은 어종 (GOBY) 은 남는다
+        db.update("UPDATE fish_collection SET catch_count=2 WHERE player_id=? AND species_code='GOBY'", user);
+
+        Map<String, Object> off = admin.lockAll(me, user, "끄기");
+        assertThat(off.get("changed")).isEqualTo(true);
+        assertThat(admin.unlockAllState(user)).containsEntry("enabled", false);
+        assertThat(count("SELECT count(*) FROM fish_collection WHERE player_id=?", user)).isEqualTo(2L);
+        assertThat(count("SELECT count(*) FROM fish_collection WHERE player_id=? AND species_code IN ('MINNOW','GOBY')", user)).isEqualTo(2L);
+        assertThat(count("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code<>'first:GOBY'", user)).isZero();
+        assertThat(count("SELECT count(*) FROM admin_actions WHERE admin_player_id=? AND action='FISH_COLLECTION_LOCK_ALL'", me)).isEqualTo(1L);
+        assertThat(admin.lockAll(me, user, "또 끄기").get("changed")).isEqualTo(false);
+        assertThat(admin.unlockAll(me, user, "다시 켜기").get("changed")).isEqualTo(true);
     }
 
     @Test

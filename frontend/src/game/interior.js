@@ -21,7 +21,7 @@ import { spinMirror, releaseMirror, faceFront, stepMirror } from './mirrorSpin.j
 import { moveDir } from './followCamera.js';
 import { entranceWall } from './interiorEntrance.js';
 import { FRONTS } from './shopFront.js';
-import { fittingBooth, BOOTH_BG } from './fittingBooth.js';
+import { fittingBooth, boothBackground } from './fittingBooth.js';
 import { homeLevel as levelOf, homeRoom, stairsRect } from './homeSites.js';
 import { pickStandSpot, seatAway, slideStep, PERSON_CLEAR } from './seatStand.js';
 import { decorMat, tileUv, TILE_M } from './homeDecor.js';
@@ -80,15 +80,15 @@ export const SHOP_INFO = {
     lines: ['어서 오세요멍! 부릉부릉 자동차 매장이에요.\n내 차를 고르고 꾸밀 수 있어요멍.', '성능 상점에서 더 빠른 차를 골라 보세요멍.\n밖에서도 G 키를 누르면 같은 차고가 열려요멍!'],
   },
   realty: {
-    title: '동글스울 부동산', floor: '#e8dcc8', wall: '#fff8ec', accent: '#8fc0a9', panel: 'realty', front: FRONTS.realty,
+    title: '동글서울 부동산', floor: '#e8dcc8', wall: '#fff8ec', accent: '#8fc0a9', panel: 'realty', front: FRONTS.realty,
     keeper: { name: '복덕방 너구리', tag: '#5B8C6F', look: npcLook({ type: 'bear', fur: '#8a7a6a', shirt: '#8fc0a9', pants: '#4a5a6a' }) },
-    lines: ['어서 오세요, 동글스울 부동산이에요.\n집 · 아파트 · 오피스텔 매물과 농장 빌딩 텃밭을 분양하고 있어요.', '집은 빈 집으로 넘겨 드려요. 가구는 직접 골라 꾸며 주세요.\n산 부동산을 팔 때도 여기로 오세요.'],
+    lines: ['어서 오세요, 동글서울 부동산이에요.\n집 · 아파트 · 오피스텔 매물과 농장 빌딩 텃밭을 분양하고 있어요.', '집은 빈 집으로 넘겨 드려요. 가구는 직접 골라 꾸며 주세요.\n산 부동산을 팔 때도 여기로 오세요.'],
   },
   bank: {
-    title: '동글스울 은행', floor: '#ece3d0', wall: '#fffaf0', accent: '#3b4a6b', panel: 'bank',
+    title: '동글서울 은행', floor: '#ece3d0', wall: '#fffaf0', accent: '#3b4a6b', panel: 'bank',
     front: { door: '#3b4a6b', trim: '#efe6d2', glass: '#e6f6ff' },
     keeper: { name: '창구 직원 금비', tag: '#3B4A6B', look: npcLook({ shirt: '#3b4a6b', pants: '#3b3b44', hair: '#2b1d14', skin: '#ffdcbf', hairStyle: 'bob' }) },
-    lines: ['어서 오세요, 동글스울 은행이에요.\n오늘은 어떤 일로 오셨어요?', '로또는 1~20 중 번호 4개를 고르면 돼요. 한 장에 500냥이에요.\n매일 오후 5시에 추첨해요. 산 사람이 있으면 1등이 꼭 나와요!\n당첨금은 여기 창구에서 받아 가세요.'],
+    lines: ['어서 오세요, 동글서울 은행이에요.\n오늘은 어떤 일로 오셨어요?', '로또는 1~20 중 번호 4개를 고르면 돼요. 한 장에 500냥이에요.\n매일 오후 5시에 추첨해요. 산 사람이 있으면 1등이 꼭 나와요!\n당첨금은 여기 창구에서 받아 가세요.'],
   },
   casino: { title: '크림슨 카지노', panel: null },
   home: { title: '내 집', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3', panel: null, front: FRONTS.home },
@@ -618,17 +618,17 @@ export class Interior {
     this.player.visible = !this.editMode;
     this.scene.add(this.player);
   }
-  // 👗 피팅룸 (성수 옷가게): 천막 친 탈의실로 바꿈 — 가게 · 다른 주민 · 가게 주인은 숨기고 내 캐릭터 · 탈의실 · 빛만 (카메라는 거울 시점 그대로)
+  // 👗 피팅룸 (성수 옷가게) · 💇 프라이빗 룸 (미용실) · 💬 상담실 (성형외과): 따로 된 방으로 바꿈 (fittingBooth.js · 가게마다 다른 방) — 가게 · 다른 주민 · 가게 주인은 숨기고 내 캐릭터 · 방 · 빛만 (카메라는 거울 시점 그대로)
   //  입어 볼 때마다 setLook 이 새 캐릭터를 장면에 붙여도 그대로 보임 · 끄면 숨겼던 것을 되돌림 (다른 주민은 engine 이 다음 프레임에 다시 보임)
   setFitting(on) {
     if (!!on === !!this.fitting) return;
     if (on) {
-      this.booth ||= fittingBooth();
+      this.booth ||= fittingBooth(this.kind);
       this.booth.position.set(this.player.position.x, 0, this.player.position.z);
       const hidden = this.scene.children.filter((o) => o.visible && !o.isLight && o !== this.player);
       for (const o of hidden) o.visible = false;
       this.fitting = { hidden, background: this.scene.background };
-      this.scene.background = new THREE.Color(BOOTH_BG);
+      this.scene.background = new THREE.Color(boothBackground(this.kind));
       this.scene.add(this.booth);
     } else {
       for (const o of this.fitting.hidden) if (o.parent === this.scene) o.visible = true;

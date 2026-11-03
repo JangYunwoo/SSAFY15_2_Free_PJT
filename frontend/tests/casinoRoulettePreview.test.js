@@ -18,7 +18,7 @@ test('preview places the original wheel and nine paired terminals/seats without 
   assert.deepEqual(wheel.position.toArray(), [ROULETTE_PREVIEW.x, 0, ROULETTE_PREVIEW.z]);
   assert.equal(wheel.scale.x, 2.1);
   assert.equal(root.userData.visualOnly, true);
-  assert.deepEqual(textures, [...STATION_ART, ...ROULETTE_ART].map((file) => `/textures/casino/${file}`));
+  assert.deepEqual(textures, [...STATION_ART, ...ROULETTE_ART].map((file) => `/textures/casino/runtime/${file}`));
   const art = [];
   root.traverse((part) => { if (part.name === 'casino-generated-station-panel') art.push(part); });
   assert.equal(art.length, 63);

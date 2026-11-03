@@ -1,0 +1,13 @@
+[
+  {"id": "actor.name.1", "reveals": ["actor.name"], "topic": "name", "replies": [{"text": "나은재예요! 오디션 준비하는 배우예요.", "emotion": "happy"}, {"text": "은재라고 불러 줘요. 언젠가 영화관에서 이 이름 보게 될 거예요.", "emotion": "happy"}]},
+  {"id": "actor.age.1", "reveals": ["actor.age"], "topic": "age", "replies": [{"text": "스물일곱이에요. 늦었다는 사람도 있지만, 저는 지금이 딱 좋아요.", "emotion": "happy"}, {"text": "나이는 스물일곱, 무대에선 열 살도 되고 여든 살도 돼요.", "emotion": "happy"}]},
+  {"id": "actor.home.1", "reveals": ["actor.home"], "topic": "home", "replies": [{"text": "여의도 원룸에 살아요. 창문으로 한강이 조금 보여요.", "emotion": "happy"}, {"text": "작은 원룸인데 벽마다 대본이 붙어 있어요.", "emotion": "happy"}]},
+  {"id": "actor.job.1", "reveals": ["actor.job"], "topic": "job", "replies": [{"text": "배우예요, 아직 이름은 없지만요. 낮엔 예술의전당에서 공연 안내 일을 해요.", "emotion": "happy"}, {"text": "오디션 준비하면서 강남역 무대 옆에서 연기 스터디를 이끌어요.", "emotion": "happy"}]},
+  {"id": "actor.like.1", "reveals": ["actor.like"], "topic": "like", "replies": [{"text": "관객 얼굴이요! 공연 끝나고 웃으며 나오는 얼굴이 제일 좋아요.", "emotion": "happy"}, {"text": "사람들 꿈 이야기 듣는 거 좋아해요. 들으면 저도 힘이 나요.", "emotion": "happy"}]},
+  {"id": "actor.fear.1", "reveals": ["actor.fear"], "topic": "fear", "replies": [{"text": "무대 위에서 대사를 까먹는 거… 그게 제일 무서워요.", "emotion": "sad"}, {"text": "끝내 아무도 저를 안 불러 주면 어쩌나, 그런 생각이 가끔 들어요.", "emotion": "sad"}]},
+  {"id": "actor.dream.1", "reveals": ["actor.dream"], "topic": "dream", "replies": [{"text": "섬 영화 주연을 따는 거예요! 첫 장면에서 관객 숨이 멈추게요.", "emotion": "happy"}, {"text": "언젠가 제가 나온 영화를 오늘 만난 사람들이랑 같이 보고 싶어요.", "emotion": "happy"}]},
+  {"id": "actor.about_seoa.1", "reveals": ["actor.with.seoa"], "kind": "reply", "topic": "about_seoa", "polish": "allow", "replies": [{"text": "서아 씨요? 같은 원룸 건물 이웃인데, 퇴근하고 지친 얼굴로도 제 대사를 맞춰 줘요.", "emotion": "happy"}, {"text": "서아 씨는 뭐든 정확해요. 그래서 제가 대사 틀린 데도 딱 잡아 줘요, 하하.", "emotion": "happy"}, {"text": "서아 씨 야근하는 날엔 제가 김밥 사다 줘요. 서로 버팀목이에요.", "emotion": "happy"}]},
+  {"id": "actor.about_parade.1", "reveals": ["actor.with.parade"], "kind": "reply", "topic": "about_parade", "polish": "allow", "replies": [{"text": "라온이요? 오디션장에서 늘 마주치는 단골인데, 대기실에서 서로 등 두드려 줘요.", "emotion": "happy"}, {"text": "라온이는 춤출 때 온몸이 반짝여요. 언젠가 같은 무대에 서는 날을 꿈꿔요.", "emotion": "happy"}]},
+  {"id": "actor.about_locks.1", "reveals": ["actor.with.locks"], "kind": "reply", "topic": "about_locks", "polish": "allow", "replies": [{"text": "하늘 씨요? 남산에서 사진 찍는 분인데, 제 프로필 사진을 찍어 줬어요.", "emotion": "happy"}, {"text": "하늘 씨는 말이 적어도 사진에 마음이 다 담겨요. 제 표정 중 제일 좋은 걸 찾아 줬어요.", "emotion": "happy"}]},
+  {"id": "actor.about_gunner.1", "reveals": ["actor.with.gunner"], "kind": "reply", "topic": "about_gunner", "polish": "allow", "replies": [{"text": "태풍 씨요? 악역 오디션 준비할 때 말투를 배웠어요, 한판 붙자는 말이 진짜 실감 나요.", "emotion": "happy"}, {"text": "태풍 씨는 지고 나서도 바로 인정해요. 그 씩씩함이 참 멋있어요.", "emotion": "happy"}]}
+]

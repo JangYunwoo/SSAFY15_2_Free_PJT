@@ -76,7 +76,7 @@ print(c[0] if c else '')")"
   fi
 
   local prompt
-  prompt="너는 동글스울 저장소의 QA 수정 일꾼이다. 지금 폴더는 main 에서 새로 만든 작업 브랜치($branch)다.
+  prompt="너는 동글서울 저장소의 QA 수정 일꾼이다. 지금 폴더는 main 에서 새로 만든 작업 브랜치($branch)다.
 
 ## 따를 것 — 관리자 작업 지시 (GitLab 이슈 #$iid)
 $instruction

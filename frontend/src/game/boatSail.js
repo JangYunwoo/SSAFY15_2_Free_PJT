@@ -37,6 +37,6 @@ export function sailStep(nav, piers, b, dt) {
   }
   if (free(nx, b.z)) { b.x = nx; b.v *= 0.85; return { bump: false }; }
   if (free(b.x, nz)) { b.z = nz; b.v *= 0.85; return { bump: false }; }
-  const bump = b.v > 3; b.v *= -0.25;
+  const bump = Math.abs(b.v) > 3; b.v *= -0.25;
   return { bump };
 }

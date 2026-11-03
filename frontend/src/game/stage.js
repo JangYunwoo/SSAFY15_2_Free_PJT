@@ -216,7 +216,7 @@ export class MakeStage {
     const S = this.scene, sign = new THREE.Group(); sign.position.set(2.7, 0, -2.4); sign.rotation.y = -0.45; S.add(sign);
     // 기둥은 판 뒤에 (앞으로 나와 글자를 가리지 않게 · 판 두께 0.1 뒤로 붙임)
     for (const x of [-0.75, 0.75]) { const p = mesh(rbox(0.12, 1.55, 0.12), '#b98a5a', x, 0.775, -0.11, sign); p.castShadow = true; }
-    const board = new THREE.Mesh(rbox(2, 0.62, 0.1), toonMat({ map: signTexture('동글스울 주민 등록소', { w: 128, h: 40, size: 13 }) }));
+    const board = new THREE.Mesh(rbox(2, 0.62, 0.1), toonMat({ map: signTexture('동글서울 주민 등록소', { w: 128, h: 40, size: 13 }) }));
     board.position.y = 1.25; board.castShadow = true; sign.add(board);
     const roof = mesh(rbox(2.3, 0.08, 0.42), '#e07a5f', 0, 1.66, 0, sign); roof.rotation.x = 0.12; roof.castShadow = true;
     mesh(rbox(2.36, 0.05, 0.46), '#ffffff', 0, 1.61, 0.01, sign).rotation.x = 0.12;

@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
  */
 class NpcSixNotesTest {
 
-    static final List<String> SIX = List.of("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk");
+    static final List<String> SIX = NpcSixOnlyLlmTest.SIX; // AI 주민 16명 (설계 ai-npc-world S4)
     /** 얼버무림 (NpcQualityEval.DODGE 와 같은 뜻) */
     static final Pattern DODGE = Pattern.compile("못 ?들었|놓쳤|다시 (한 ?번 )?말(해|씀)|한 ?번만 더|소리 때문|소리에|잘 안 ?들|못 알아들|묻혔");
 

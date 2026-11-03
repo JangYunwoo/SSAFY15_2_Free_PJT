@@ -27,7 +27,7 @@ export class BattleMultiplayerView{
   }
   header(title,description,onBack,backLabel=COPY.back){
     const header=el('header',null,'battle-multi-header'),copy=el('div');
-    copy.append(el('span','동글스울 · 함께 노는 경기장','battle-multi-eyebrow'),el('h2',title),el('p',description));
+    copy.append(el('span','동글서울 · 함께 노는 경기장','battle-multi-eyebrow'),el('h2',title),el('p',description));
     const navigation=el('nav',null,'battle-multi-navigation');navigation.setAttribute('aria-label','배틀로얄 화면 이동');
     navigation.append(button(backLabel,onBack,'battle-multi-back'));
     header.append(copy,navigation);this.root.append(header);
@@ -62,9 +62,9 @@ export class BattleMultiplayerView{
     this.externalBusy=busy;this.error=error;
     if(this.mount('entry',COPY.title)){
       const header=el('header',null,'battle-multi-header'),brand=el('div'),utilities=el('nav',null,'battle-multi-navigation');
-      brand.append(el('span','동글스울 레인저 · 그림 총 배틀로얄','battle-multi-eyebrow'),el('h2','함께 모여, 한 판.'));
+      brand.append(el('span','동글서울 레인저 · 그림 총 배틀로얄','battle-multi-eyebrow'),el('h2','함께 모여, 한 판.'));
       utilities.setAttribute('aria-label','게임 설정과 나가기');
-      for(const [label,key]of [['설정','onSettings'],['동글스울으로','onExit']])if(this.callbacks[key])utilities.append(button(label,()=>this.callbacks[key]()));
+      for(const [label,key]of [['설정','onSettings'],['동글서울으로','onExit']])if(this.callbacks[key])utilities.append(button(label,()=>this.callbacks[key]()));
       header.append(brand,utilities);this.root.append(header);
       const navigation=el('nav',null,'battle-multi-entry-navigation');navigation.setAttribute('aria-label','게임 화면');
       for(const destination of entryDestinations){const control=button(destination.label,()=>this.callbacks[destination.callback]?.());if(!destination.callback)control.setAttribute('aria-current','page');navigation.append(control);}this.root.append(navigation);
@@ -123,7 +123,7 @@ export class BattleMultiplayerView{
       this.readyButton=this.requestButton(COPY.ready,'ready',()=>this.callbacks.onReady?.(!this.model.me?.ready));
       this.startButton=this.requestButton(COPY.start,'start',this.callbacks.onStart);this.startButton.classList.add('is-primary');actionNav.append(this.leaveButton,this.readyButton,this.startButton);actions.append(waitCopy,actionNav);this.root.append(actions);this.focusFirst();
     }
-    text(this.roomName,m.name);text(this.roomMeta,`동글스울 레인저 · ${m.custom?(m.visibility==='private'?'초대 전용 대기실':'공개 대기실'):'빠른 매칭 대기실'} · ${m.gameMode==='team'?'2팀전':'개인전'} · ${m.minPlayers}~${m.capacity}명`);this.syncAimMode();
+    text(this.roomName,m.name);text(this.roomMeta,`동글서울 레인저 · ${m.custom?(m.visibility==='private'?'초대 전용 대기실':'공개 대기실'):'빠른 매칭 대기실'} · ${m.gameMode==='team'?'2팀전':'개인전'} · ${m.minPlayers}~${m.capacity}명`);this.syncAimMode();
     this.codeRegion.hidden=!m.code;if(this.codeInput.value!==m.code)this.codeInput.value=m.code;
     const status=battleConnectionCopy(connection,m.graceSeconds);this.connectionNode.dataset.connection=status.kind;this.connectionLabel.dataset.connection=status.kind;this.connectionNode.hidden=status.kind==='online';text(this.connectionLabel,`${status.label} · ${m.connected}/${m.capacity}명`);text(this.connectionDetail,status.detail);this.reconnectButton.hidden=status.kind!=='offline';
     this.roster.dataset.mode=m.gameMode;this.roster.setAttribute('aria-label',m.gameMode==='team'?'레드팀과 블루팀 참가자':'함께할 레인저');
@@ -167,7 +167,7 @@ export class BattleMultiplayerView{
   closeDialogs(){for(const entry of [...this.dialogs].reverse())this.closeDialog(entry,{force:true});}
   handleEscape(){if(!this.dialogs.length)return false;this.closeDialog();return true;}
   openCreate(){
-    if(this.pending.size||this.externalBusy)return;const d=this.openDialog(COPY.create,'방장이 모두의 준비를 확인하고 시작합니다.'),nameLabel=el('label','방 이름'),name=el('input');name.name='roomName';name.maxLength=32;name.value='동글스울 한 판';name.autocomplete='off';nameLabel.append(name);
+    if(this.pending.size||this.externalBusy)return;const d=this.openDialog(COPY.create,'방장이 모두의 준비를 확인하고 시작합니다.'),nameLabel=el('label','방 이름'),name=el('input');name.name='roomName';name.maxLength=32;name.value='동글서울 한 판';name.autocomplete='off';nameLabel.append(name);
     const modeLabel=el('label','경기 방식'),mode=el('select');for(const [value,label]of [['team','2팀전 · 같은 팀 공격 없음'],['solo','개인전 · 마지막 한 명']]){const option=el('option',label);option.value=value;mode.append(option);}modeLabel.append(mode);
     const privacy=el('label',null,'battle-multi-check'),privateInput=el('input');privateInput.type='checkbox';privacy.append(privateInput,el('span','초대 코드로만 참가'));d.body.append(nameLabel,modeLabel,privacy);
     const create=this.requestButton(COPY.create,'create',async()=>{const value=name.value.trim();if(!value){text(d.message,'방 이름을 입력해 주세요.');return;}const ok=await this.callbacks.onCreateRoom?.({name:value,visibility:privateInput.checked?'private':'public',gameMode:mode.value});if(ok!==false)this.closeDialog(d,{force:true});});

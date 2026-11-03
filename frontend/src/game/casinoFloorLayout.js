@@ -126,7 +126,7 @@ export async function buildCasinoFloorLayout(scene) {
     model.rotation.y=spec.turn ?? 0;
     model.name=`casino-floor-${spec.id}-${spec.x}`;return model;
   }));
-  const wood=await new THREE.TextureLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}textures/casino/roulette-walnut-v1.png`);
+  const wood=await new THREE.TextureLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}textures/casino/runtime/roulette-walnut-v1.webp`);
   wood.colorSpace=THREE.SRGBColorSpace;wood.anisotropy=4;
   const decor=buildCasinoAccents(wood,createRouletteCloth(document.createElement('canvas')));
   const root=new THREE.Group();root.name='casino-complete-floor';root.userData.visualOnly=true;

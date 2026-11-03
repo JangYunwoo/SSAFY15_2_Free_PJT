@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOND_NAMES, NOTEBOOK_KEY, bondLine, careerLine, lifeLine, notebookCards, sortCards } from '../src/game/npcNotebook.js';
+import { BOND_NAMES, NOTEBOOK_KEY, bondLine, careerLine, lifeLine, questLine, notebookCards, sortCards } from '../src/game/npcNotebook.js';
 
 const book = {
   day: 5, minute: 600, residents: [
@@ -76,9 +76,28 @@ test('crew cards show level and yesterday mission, others show nothing (4번 작
 test('life line: chapter + home progress, moved-in after buying, nothing for residents without a life', () => {
   assert.equal(lifeLine({ level: 3, life: { home: '홍대 옥탑방', percent: 64, owned: false, chapter: 3, chapterTitle: '내 집 마련' } }), '📖 3장 내 집 마련 · 🏠 홍대 옥탑방 64%');
   assert.equal(lifeLine({ life: { home: '한강 보이는 작은 집', percent: 100, owned: true, chapter: 4, chapterTitle: '집들이' } }), '📖 4장 집들이 · 🏠 한강 보이는 작은 집 입주');
+  // 인생 목표 (설계 ai-npc-world S5)
+  assert.equal(questLine({ quest: { title: '닭 100마리 농장', unit: '마리', target: 100, count: 37, stageTitle: '병아리 들이기', done: false } }), '🎯 닭 100마리 농장 37/100마리 · 병아리 들이기');
+  assert.equal(questLine({ quest: { title: '닭 100마리 농장', unit: '마리', target: 100, count: 100, done: true } }), '🎯 닭 100마리 농장 이룸!');
+  assert.equal(questLine({ level: 3 }), '');
+  assert.equal(questLine(null), '');
   assert.equal(lifeLine({ life: { home: '여의도 오피스텔', percent: 140, owned: false, chapter: 3, chapterTitle: '내 집 마련' } }), '📖 3장 내 집 마련 · 🏠 여의도 오피스텔 99%');
   assert.equal(lifeLine({ level: 2, life: null }), '');
   assert.equal(lifeLine(null), '');
   const [card] = notebookCards({ residents: [{ code: 'seoa', name: '윤서아', facts: [], career: { level: 2, recent: [], life: { home: '여의도 오피스텔', percent: 10, owned: false, chapter: 1, chapterTitle: '섬 적응' } } }] });
   assert.equal(card.life, '📖 1장 섬 적응 · 🏠 여의도 오피스텔 10%');
+});
+
+test('card layout helpers: bond badge key, short bar label, career chips (2026-11-02 card cleanup)', async () => {
+  const { bondShort, cardChips } = await import('../src/game/npcNotebook.js');
+  assert.equal(bondShort({ stage: 'new', next: 'known', progress: 0 }), '아는 사이까지');
+  assert.equal(bondShort({ stage: 'known', next: 'friend', progress: 0.5 }), '친구까지 50%');
+  assert.equal(bondShort({ stage: 'close', next: null, progress: 1 }), '', '단짝은 막대 옆 말 없음');
+  assert.equal(bondShort(null), '');
+  assert.deepEqual(cardChips('🏅 Lv 12 · 어제 카트 레이싱 3등', '📖 3장 내 집 마련 · 🏠 홍대 옥탑방 64%'),
+    ['🏅 Lv 12', '어제 카트 레이싱 3등', '📖 3장 내 집 마련', '🏠 홍대 옥탑방 64%']);
+  assert.deepEqual(cardChips('', ''), []);
+  const [rangi] = notebookCards(book);
+  assert.ok(['new', 'known', 'friend', 'close'].includes(rangi.bondKey));
+  assert.equal(notebookCards({ residents: [{ code: 'x', bond: { stage: 'weird' } }] })[0].bondKey, 'new', '모르는 단계는 처음 본 사이 색');
 });

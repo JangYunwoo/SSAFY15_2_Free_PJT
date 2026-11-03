@@ -218,8 +218,8 @@ final class NpcStory {
         put(m, 2, "RIDE_TO_BORI", "지하철로 보리에게", null, "가까운 역에서 2호선을 타고 왕십리역에서 내려 보리에게 가기");
         put(m, 2, "TRY_DELIVERY", "보리 배달", "음식", "농부의마켓 보리의 과일 심부름하기");
         put(m, 2, "MEET_YUNA", "유나 만나기", "꿈", "강남역 무대에서 유나 만나기");
-        put(m, 2, "TRY_MINIGAME", "유나 손 게임", "꿈", "강남역 무대에서 손 게임 한 판 하기");
-        put(m, 2, "TRY_FISHING", "첨벙 낚시", null, "노량진 한강 낚시터에서 물고기 잡아 팔기");
+        put(m, 2, "TRY_MINIGAME", "유나 춤 게임", "꿈", "강남역 무대에서 유나의 K-팝 포즈 챌린지 한 판 하기");
+        put(m, 2, "TRY_FISHING", "도윤이랑 낚시", null, "노량진 한강 낚시터에서 물고기 잡아 팔기");
         put(m, 2, "FARM_STARTER_FUND", "텃밭 지원금", null, "서울시청 민원실에서 생활 정착 지원금 받기");
         put(m, 2, "TRY_FARMING", "보리 농사", null, "농장섬 텃밭에 씨앗을 심고 물 주기");
         put(m, 2, "EARN_FIRST_BELL", "먹고살기 보고", "MBTI", "김싸피에게 폰으로 보고하기");
@@ -233,13 +233,12 @@ final class NpcStory {
         put(m, 3, "SAVE_FOR_FIRST_CAR", "첫 차 저축", null, "첫 레이스 뒤 일거리로 순수입 2,000냥 모으기");
         put(m, 3, "RECEIVE_FIRST_VEHICLE", "첫 차 마련", null, "차고 그리기에서 차를 만들어 냥을 내고 첫 차 사기");
         put(m, 4, "CONSULT_REALTOR", "몽실 집 상담", "서울 온 이유", "광화문 복덕방 몽실 사장과 상담하기");
-        put(m, 4, "BUY_FIRST_HOME", "첫 집 마련", "서울 온 이유", "성북 동글스울 부동산에서 대출 100냥 이상 끼고 집 사기");
+        put(m, 4, "BUY_FIRST_HOME", "첫 집 마련", "서울 온 이유", "성북 동글서울 부동산에서 대출 100냥 이상 끼고 집 사기");
         put(m, 4, "REPAY_STORY_LOAN", "첫 대출 상환", "서울 온 이유", "은행에서 집 대출을 한 번 갚기");
         put(m, 4, "PLACE_FIRST_FURNITURE", "첫 가구", null, "내 집에 가구 하나 배치하기");
         put(m, 4, "SETTLE_UPKEEP", "첫 유지비", "서울 온 이유", "집 · 차 주간 유지비를 내고 300냥 이상 남기기");
-        put(m, 4, "BUILD_NPC_AFFECTION", "주민 부탁", null, "주민 부탁 하나 완료하기");
         put(m, 4, "TRY_TEAM_SPORT", "한강 오리배", null, "한강 오리배 선착장에서 오리배 한 판 완주하기");
-        put(m, 5, "FULFILL_NPC_COMMISSION", "창작 의뢰", null, "주민 창작 의뢰 하나 완료하기");
+        put(m, 5, "FULFILL_NPC_COMMISSION", "주민이랑 친해지기", null, "주민 부탁 하나 완료하기");
         put(m, 6, "COMBINE_CLUES", "보물 단서 조합", null, "다섯 보물의 단서 조합하기");
         put(m, 6, "CLUE_JAMSIL", "마지막 구경", null, "석촌호수 러버덕 한 번 보고 오기");
         put(m, 6, "EXPLORE_FINAL_LANDMARK", "마지막 명소", null, "석촌호수 러버덕 바라보기");

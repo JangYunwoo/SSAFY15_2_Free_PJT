@@ -1,0 +1,101 @@
+[
+  {"id": "fruit.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}에 가자고? 어머 좋아라, 가는 길에 귤 하나씩 까 먹자!", "emotion": "happy"},
+    {"text": "그래, {place} 가자! 이모가 길은 훤해.", "emotion": "happy"},
+    {"text": "트럭 덮개만 씌우고 갈게. {place} 가자!", "emotion": "happy", "when": {"doing": ["work"]}}
+  ]},
+  {"id": "fruit.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "{place}까지 태워 준다고? 아이고 고마워라, 복덩이도 오늘은 쉬겠네.", "emotion": "happy"},
+    {"text": "차로 {place} 가자! 이모가 사과 하나 깎아 줄게.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "그래, 따라갈게! 어디 가는지 이모 궁금해 죽겠다.", "emotion": "happy"},
+    {"text": "앞장서, 얘. 이모가 뒤에서 잘 따라갈게.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "그래, 이모는 트럭으로 갈게. 오늘 같이 다녀서 참 좋았다!", "emotion": "happy"},
+    {"text": "고마워, 얘! 덕분에 오늘 장사도 잘될 것 같아.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "그래, 잘 가! 또 와, 이모가 덤 챙겨 둘게.", "emotion": "happy"},
+    {"text": "어두우니까 큰길로 가, 얘. 집에 가면 꼭 밥 먹고!", "emotion": "happy", "when": {"time": ["evening", "night"]}},
+    {"text": "잘 가! 이모는 장사 마저 할게.", "emotion": "happy", "when": {"time": ["morning", "noon", "afternoon"]}}
+  ]},
+  {"id": "fruit.accept.play.1", "kind": "accept", "topic": "accept.play", "replies": [
+    {"text": "{game} 하자고? 어머, 이모 이래 봬도 잘한다!", "emotion": "happy"},
+    {"text": "좋아, {game} 한 판! 지면 이모가 귤 한 봉지 쏜다.", "emotion": "happy"},
+    {"text": "우리 {name}이랑 {game}이면 열 판도 하지!", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ], "polish": "never"},
+  {"id": "fruit.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "아이고, 이모 지금 자야 새벽 장 보러 가. 내일 트럭으로 와!", "emotion": "sad"},
+    {"text": "{name}, 미안해. 지금은 눈이 안 떠져, 내일 꼭 가자.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "이모 지금은 자야 돼. {until}에 일어나니까 그때 다시 불러 줘!", "emotion": "sad", "when": {"until": ["set"]}}
+  ]},
+  {"id": "fruit.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가는 과일 상자가 젖어서 안 돼, 얘. 다른 데 가면 안 될까?", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.refuse.not_in_mood.1", "kind": "refuse", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "미안해, 얘. 오늘은 이모가 기운이 하나도 없네.", "emotion": "sad"},
+    {"text": "오늘은 장사가 영 안 돼서 마음이 무거워. 다음에 신나게 하자.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "fruit.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
+    {"text": "아이고, 지금 손님이 줄 섰어. 장 끝나고 가자, 응?", "emotion": "neutral"},
+    {"text": "트럭을 비우면 단골들이 헛걸음해. 미안해, 조금만 기다려 줘.", "emotion": "sad"},
+    {"text": "{name}, 너무 아쉽다. 장사 끝나면 이모가 먼저 찾아갈게!", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금 장사하는 중이야. {until}에 끝나니까 그때 꼭 가자!", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "장사 중엔 트럭을 못 떠나, 얘. 조금 더 친해지면 옆집에 맡기고 따라갈게.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ], "polish": "never"},
+  {"id": "fruit.refuse.far.1", "kind": "refuse", "topic": "refuse.far", "replies": [
+    {"text": "{place}까지 걸어서는 이모 무릎이 못 버텨. 가까운 데로 가자!", "emotion": "neutral"},
+    {"text": "그렇게 멀리 가면 트럭이 걱정돼서 안 돼. 시장 근처면 갈게.", "emotion": "neutral"},
+    {"text": "거긴 너무 멀어, 얘. 조금 더 친해지면 이모가 도시락 싸서 따라갈게.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  ], "polish": "never"},
+  {"id": "fruit.refuse.shy.1", "kind": "refuse", "topic": "refuse.shy", "replies": [
+    {"text": "어머, 우리 이제 막 인사했잖아! 얘기 좀 더 하고 따라갈게.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "fruit.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}은 지금 같이 할 사람이 없네. 다음에 꼭 하자, 얘!", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 이모가 할 줄 몰라. 노래방이면 한 곡 뽑아 줄게!", "emotion": "neutral"},
+    {"text": "아이고, 그건 이모한텐 어려워. 대신 과일 받기 구경시켜 줄게.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "우리 벌써 같이 다니잖아! 여기서 한 번 헤어지고 다시 하자.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "어머, 오늘은 약속이 벌써 꽉 찼네. 다음에 꼭 가자!", "emotion": "sad"}
+  ]},
+  {"id": "fruit.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "얘, 어디 있니? 가까이 와야 같이 가지!", "emotion": "surprised"}
+  ]},
+  {"id": "fruit.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "거긴 이모도 처음 듣는 데야. 아는 데로 가자!", "emotion": "surprised"}
+  ]},
+  {"id": "fruit.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "이모 계속 여기 있었는데? 호호.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 이모는 트럭으로 갈게. 오늘 참 고마웠다!", "emotion": "happy"},
+    {"text": "여기까지! 또 와, 덤 챙겨 둘게.", "emotion": "happy"},
+    {"text": "이모 가서 좀 누워 있을게. 오늘 고마웠어.", "emotion": "neutral", "when": {"doing": ["rest", "sleep"]}}
+  ]},
+  {"id": "fruit.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}, 약속! 이모가 먼저 가서 기다릴게.", "emotion": "happy"},
+    {"text": "그래, {until}에 {place}에서 보자! 간식은 이모가 챙길게.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "fruit.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이다, 얘! {place} 같이 가자.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "fruit.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목이 쉬어서 짧게만 얘기할게. 같이 다니는 건 다음에 하자!", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "fruit.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 이모를 그렇게 불러 주는 거야? 어머, 너무 좋다!", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "fruit.avoid.busy.1", "kind": "button", "topic": "avoid.busy", "replies": [
+    {"text": "어머, 왔구나! 근데 지금 손님이 줄 서서 이따 꼭 와야 돼.", "emotion": "happy"},
+    {"text": "미안해, 얘! 지금 정신이 하나도 없어, 조금만 기다려 줘.", "emotion": "neutral"},
+    {"text": "아이고, 지금은 바빠서 제대로 못 챙기겠다. 이따 보자!", "emotion": "neutral"}
+  ], "polish": "never"}
+]

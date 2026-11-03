@@ -6,6 +6,7 @@ import { RideAlong } from '../src/game/rideAlong.js';
 import { ui } from '../src/game/ui.js';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { canCallCar, NO_CAR_MESSAGE } from '../src/vehicle/ownership.js';
 
 const makeWorld = () => ({ scene: new THREE.Scene(), interactables: [], canDrive: () => true, clearOfColliders: () => true, map: { tileAt: () => 1, roadSpeedAt: () => 1, t: () => [0, 0], inb: () => false }, groundY: () => 0, canWalk: () => true });
 
@@ -53,7 +54,7 @@ test('getting off prefers the car centre and still checks for a walkable exit', 
 // Run the engine's actual entry points with the real Car, without booting WebGL and networking.
 const source = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 const actions = source.slice(source.indexOf('  function enterCar() {'), source.indexOf('  // 서버에 저장해 둔 내 차(그려서 만든 GLB)'));
-function fixture() {
+function fixture({ ownCarId = 'my-car' } = {}) {
   const world = makeWorld(), car = new Car(world);
   const player = new THREE.Group(); player.position.set(5, 0, -3);
   const state = {};
@@ -69,7 +70,10 @@ function fixture() {
     // 1101 #14: 걷기 안내 → 차 길 안내 전환 · 도로 끝에서 내리면 걷기로 이어 감 (여기서는 안내 없음)
     walkGuide: { current: null, stop() {} }, navigation: null, walkAfterCar: null,
     startCarNavigation: () => ({ ok: false }), startNavigationTo: () => ({ ok: false }),
+    // 기본 차는 없다: 산 차가 있어야 부른다 (기본은 산 차가 있는 회원)
+    canCallCar, NO_CAR_MESSAGE, ownCarId, drawnRide: null, licenseRentalCar: { active: false }, toasts: [],
   });
+  context.toast = (m) => context.toasts.push(m);
   vm.runInContext(actions, context);
   return { world, car, player, state, context, ride, sent, poses, toggle: () => context.callCar() };
 }
@@ -182,4 +186,12 @@ test('vehicle toggles are ignored in other modes, activities, and passenger ride
     assert.equal(h.car.driving, false, JSON.stringify(patch));
     assert.equal(h.car.root.visible, false);
   }
+});
+
+test('no car of my own: V does not summon a default car and points to the car dealer', () => {
+  const h = fixture({ ownCarId: null });
+  h.toggle();
+  assert.equal(h.car.driving, false);
+  assert.equal(h.car.root.visible, false, 'no pink default car appears');
+  assert.match(h.context.toasts.at(-1), /자동차 매장/);
 });

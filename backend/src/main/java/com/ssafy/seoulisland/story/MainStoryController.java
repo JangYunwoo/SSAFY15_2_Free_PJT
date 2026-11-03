@@ -31,7 +31,7 @@ public class MainStoryController {
     @GetMapping
     Snapshot get(@CurrentPlayer PlayerPrincipal me) { return service.get(me.playerId()); }
 
-    /** 막 구조와 콘텐츠 여권 (서버 원장으로 소급 채움) */
+    /** 막 구조와 콘텐츠 스탬프 (서버 원장으로 소급 채움) */
     @GetMapping("/passport")
     ContentPassportService.Passport passport(@CurrentPlayer PlayerPrincipal me) { return passport.get(me.playerId()); }
 

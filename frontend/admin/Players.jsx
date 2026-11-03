@@ -8,6 +8,7 @@ import { useAction } from './adminActions.js';
 import { statusLabel, roleLabel, reasonTypeLabel, storyStep } from './adminWords.js';
 import StoryOps from './StoryOps.jsx';
 import StoryReviewMode from './StoryReviewMode.jsx';
+import FishDexSwitch from './FishDexSwitch.jsx';
 import OnlinePlayers from './OnlinePlayers.jsx';
 import { DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { askText, askConfirm } from './adminDialog.js';
@@ -224,7 +225,7 @@ function PlayerDetail({ id, api }) {
           </div>
         </div>
         {titleForm.mode === 'TITLE' && <label>칭호 문구
-          <input value={titleForm.title} maxLength={20} required onChange={(e) => setTitleForm({ ...titleForm, title: e.target.value })} placeholder="예: 동글스울 개척자" />
+          <input value={titleForm.title} maxLength={20} required onChange={(e) => setTitleForm({ ...titleForm, title: e.target.value })} placeholder="예: 동글서울 개척자" />
           <small>최대 20자 · 이름표가 짧게 보이도록 약 8자 권장</small>
         </label>}
         <fieldset className="title-colors">
@@ -275,6 +276,7 @@ function PlayerDetail({ id, api }) {
       <MainStoryManagement key={p.id} player={p} api={api} onDone={load} />
       {p.mainStory && <StoryOps key={`ops-${p.id}`} player={p} api={api} onDone={load} />}
       <StoryReviewMode key={`review-${p.id}`} player={p} api={api} />
+      <FishDexSwitch key={`fishdex-${p.id}`} player={p} />
 
       <form className="nickname-form" onSubmit={renameNickname}>
         <h3>닉네임 변경</h3>

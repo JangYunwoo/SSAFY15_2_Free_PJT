@@ -127,7 +127,9 @@ public class MainStoryService {
             var bill = upkeep.bill(playerId, now);
             boolean settled = db.sql("SELECT EXISTS(SELECT 1 FROM upkeep_settlements WHERE player_id=? AND week_start=?)")
                     .params(playerId, java.sql.Date.valueOf(bill.weekStart())).query(Boolean.class).single();
-            return new StepProgress(step, coinBalance, bill.total() + progression.upkeepKeepBalance(), null, null, bill.total(), settled);
+            // 이번 주에 이미 냈으면 남길 잔액만 목표 (먼저 내고 나중에 모아도 완료, 1102)
+            long target = settled ? progression.upkeepKeepBalance() : bill.total() + progression.upkeepKeepBalance();
+            return new StepProgress(step, coinBalance, target, null, null, bill.total(), settled);
         }
         // 첫 집 대출 상환 (11번 4-c): current = 갚은 원금, target = 갚아야 할 원금. 예전 규칙(비율 0)이면 숫자 없음
         if ("REPAY_STORY_LOAN".equals(step)) {

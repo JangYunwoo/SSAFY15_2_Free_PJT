@@ -6,6 +6,7 @@ import { useUi } from '../game/ui.js';
 //  - 받은 냥만큼 동전 몇 개가 카드에서 HUD 냥 칸(#bell)으로 날아가고, 닿을 즈음 냥 칸이 통통 튐
 const COIN_N = 7;
 const FLY_DELAY_MS = 650, FLY_MS = 900;
+const BULB_N = 22; // 잭팟 카드 테두리 전구 수
 
 export default function QuestComplete() {
   const done = useUi((s) => s.questDone);
@@ -30,11 +31,15 @@ export function Card({ done }) {
     const off = setTimeout(() => bell?.classList.remove('coin-bump'), FLY_DELAY_MS + FLY_MS + 520);
     return () => { clearTimeout(on); clearTimeout(off); bell?.classList.remove('coin-bump'); };
   }, [fly]);
+  const jackpot = done.theme === 'jackpot'; // 🎰 숨은 미션: 보라 · 금빛 잭팟 카드 (전구 테두리 · 777 · 더 큰 반짝이)
+  const burstN = jackpot ? 18 : 10;
   return <>
     <div className="quest-complete" role="status" aria-live="polite">
-      <div className="quest-complete-card" ref={card}>
-        <span className="quest-complete-burst" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} style={{ '--a': `${i * 36}deg` }} />)}</span>
+      <div className={`quest-complete-card${jackpot ? ' jackpot' : ''}`} ref={card}>
+        {jackpot && <span className="quest-jackpot-bulbs" aria-hidden="true">{Array.from({ length: BULB_N }, (_, i) => <i key={i} style={{ '--i': i }} />)}</span>}
+        <span className="quest-complete-burst" aria-hidden="true">{Array.from({ length: burstN }, (_, i) => <i key={i} style={{ '--a': `${i * (360 / burstN)}deg` }} />)}</span>
         <span className="quest-complete-icon" aria-hidden="true">{done.icon}</span>
+        {jackpot && <span className="quest-jackpot-reels" aria-hidden="true"><b>7</b><b>7</b><b>7</b></span>}
         <small className="quest-complete-kicker">{done.kicker || 'QUEST CLEAR'}</small>
         <h2>{done.heading || '퀘스트 완료!'}</h2>
         <p className="quest-complete-title">{done.title}</p>

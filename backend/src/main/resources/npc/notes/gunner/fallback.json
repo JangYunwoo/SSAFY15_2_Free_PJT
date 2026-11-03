@@ -1,0 +1,9 @@
+[
+  {"id": "gunner.fallback.1", "topic": "fallback", "replies": [
+    {"text": "어, 그건 내가 잘 모르는 얘기야. 배틀이나 운동 얘기면 자신 있는데!", "emotion": "neutral"},
+    {"text": "무슨 뜻인지 쉽게 풀어 줄래? 나 어려운 말은 약해.", "emotion": "neutral"},
+    {"text": "그건 잘 모르겠어. 대신 오늘 연습 경기 얘기 해 줄까?", "emotion": "neutral", "when": {"slot": ["scrim"]}},
+    {"text": "으음, 졸려서 머리가 안 돌아가. 이따 깨면 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "랭크전에 정신 팔렸네. 무슨 얘기였는지 쉽게 알려 줘, 배틀 얘기도 좋고!", "emotion": "neutral", "when": {"slot": ["rank"]}}
+  ]}
+]

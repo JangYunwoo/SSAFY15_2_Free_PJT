@@ -207,7 +207,7 @@ public class BusinessService implements NetWorthContributor {
                 throw new ApiProblem(409, "BUSINESS_DISABLED", "지금은 새 사업 등록을 잠시 멈췄어요.");
             String act = act(playerId);
             if (act == null || !OPEN_ACTS.contains(act))
-                throw new ApiProblem(409, "BUSINESS_LOCKED", "사업은 콘텐츠 여권을 완성한 뒤(4막) 시작할 수 있어요.");
+                throw new ApiProblem(409, "BUSINESS_LOCKED", "사업은 콘텐츠 스탬프을 완성한 뒤(4막) 시작할 수 있어요.");
             var current = active(playerId);
             if (current.isPresent() && current.get().sector() == sector)
                 throw new ApiProblem(409, "BUSINESS_ALREADY_REGISTERED", "이미 이 업종으로 사업을 운영 중이에요.");

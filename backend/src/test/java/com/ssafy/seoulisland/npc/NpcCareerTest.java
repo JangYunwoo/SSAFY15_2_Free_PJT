@@ -20,11 +20,11 @@ import com.ssafy.seoulisland.game.xp.GameMastery;
  */
 class NpcCareerTest {
 
-    static final List<String> CREW = List.of("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk");
+    static final List<String> CREW = NpcSixOnlyLlmTest.SIX;
     static final long START = NpcCareer.DATA.startDay();
 
     @Test
-    @DisplayName("6인방만 경력이 있고, 미션은 GameCatalog 놀이 · 같은 (주민, 날짜) 는 늘 같은 결과")
+    @DisplayName("AI 주민 16명만 경력이 있고, 미션은 GameCatalog 놀이 · 같은 (주민, 날짜) 는 늘 같은 결과")
     void deterministic() {
         assertThat(NpcCareer.DATA.people().keySet()).containsExactlyInAnyOrderElementsOf(CREW);
         assertThat(NpcCareer.has("rangi")).isFalse();
@@ -93,5 +93,54 @@ class NpcCareerTest {
         assertThat(y).isNotNull();
         assertThat(line).contains("어제 한 일: " + y.line());
         assertThat(new NpcScene().describe(state.now("rangi"), 3, now)).doesNotContain("어제 한 일");
+    }
+
+    @Test
+    @DisplayName("인생 목표 (설계 ai-npc-world S5): AI 없이 하루 결과로 쌓임 — 같은 날은 늘 같음 · 날이 갈수록 줄지 않음 · 단계 4개 · 상황 줄에 사실로")
+    void questGrowsWithoutAi() {
+        long start = NpcCareer.DATA.startDay();
+        for (String code : NpcCareer.DATA.people().keySet()) {
+            NpcCareer.Goal g = NpcCareer.DATA.people().get(code).goal();
+            assertThat(g).as(code + " 인생 목표").isNotNull();
+            assertThat(g.stages()).as(code).hasSize(4);
+            NpcCareer.Quest before = NpcCareer.quest(code, start);
+            assertThat(before.points()).as(code + " 세기 전").isZero();
+            assertThat(before.stage()).isZero();
+            int last = -1;
+            for (long d = start + 1; d <= start + 400; d += 37) {
+                NpcCareer.Quest q = NpcCareer.quest(code, d);
+                assertThat(q.points()).as(code + " " + d).isGreaterThanOrEqualTo(last);
+                assertThat(q.count()).isBetween(0, g.target());
+                assertThat(q.stage()).isBetween(0, 4);
+                assertThat(NpcCareer.quest(code, d).points()).as("같은 날은 같은 진행").isEqualTo(q.points());
+                last = q.points();
+            }
+            // 하루 점수: 목표 놀이를 한 날은 등수만큼(1~8), 아니면 1
+            for (long d = start; d < start + 30; d++) {
+                NpcCareer.Result r = NpcCareer.day(code, d);
+                int gain = NpcCareer.gain(code, d);
+                assertThat(gain).isEqualTo(g.games().contains(r.game()) ? NpcCareer.RANKS + 1 - r.rank() : 1);
+            }
+        }
+        // 충분히 지나면 이룬다 (이룬 뒤엔 목표 수 그대로 · 마지막 단계)
+        String code = NpcCareer.DATA.people().keySet().iterator().next();
+        NpcCareer.Quest done = NpcCareer.quest(code, start + NpcCareer.DATA.people().get(code).goal().points() + 1);
+        assertThat(done.done()).isTrue();
+        assertThat(done.count()).isEqualTo(done.goal().target());
+        assertThat(done.stage()).isEqualTo(4);
+        assertThat(done.line()).contains("이뤘음");
+        assertThat(done.toMap()).containsEntry("done", true).containsEntry("percent", 100);
+    }
+
+    @Test
+    @DisplayName("인생 목표가 대화 상황 줄 · 수첩 경력 카드에 서버 사실로 들어감 (LLM 이 진행을 지어내지 않게)")
+    void questInSceneAndCard() {
+        NpcState state = new NpcState(java.time.Clock.fixed(Instant.parse("2026-10-31T03:00:00Z"), java.time.ZoneOffset.UTC));
+        Instant now = Instant.parse("2026-10-31T03:00:00Z");
+        NpcState.Snapshot dohyun = state.now("dohyun");
+        NpcCareer.Quest q = NpcCareer.quest("dohyun", dohyun.day());
+        assertThat(new NpcScene().describe(dohyun, 3, now)).contains(q.line());
+        assertThat(NpcCareer.progress("dohyun", dohyun.day()).toMap()).containsKey("quest");
+        assertThat(q.line()).startsWith("인생 목표: 레이싱 리그 우승 — 지금 ");
     }
 }

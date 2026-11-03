@@ -1,44 +1,49 @@
 [
   {"id": "claw.greet.1", "topic": "greet", "replies": [
-    {"text": "어, 왔냥? 인형뽑기 한 판 할래, 아니면 내 이론부터 들을래?", "emotion": "happy"},
-    {"text": "안녕! 마침 심심했는데 잘 왔다, 말싸움 상대가 필요했거든.", "emotion": "happy"},
-    {"text": "오, 손님이다. 오늘 집게 상태 괜찮으니까 구경하고 가.", "emotion": "happy"},
-    {"text": "으아암… 안녕, 아직 잠이 덜 깼으니까 천천히 말해 줘.", "emotion": "neutral", "when": {"slot": ["stretch"]}},
-    {"text": "이 새벽에 누구야? …뭐, 공책 쓰던 중이니까 같이 떠들자냥.", "emotion": "surprised", "when": {"slot": ["theory"]}},
-    {"text": "으음… 자다 깼잖아, 무슨 일인데?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
-    {"text": "처음 보는 얼굴이네? 나는 홍대 인형뽑기 탕탕이다냥.", "emotion": "happy", "when": {"bond": ["new"]}},
-    {"text": "어, {name}! 또 왔네, 이번엔 무슨 얘기로 붙어 볼까?", "emotion": "happy", "when": {"bond": ["known"]}},
-    {"text": "{name} 왔냥? 마침 새 이론 생겼는데 너한테 제일 먼저 말해 주려고 했어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
-    {"text": "{name}, 오늘은 내가 말싸움 져 줄 수도 있어. 아마도.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "어, 왔네! 지난번에 한 얘기, 그거 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
-    {"text": "생일은 잘 보냈어? 케이크는 몇 조각이었는지 궁금하다냥.", "emotion": "happy", "when": {"memo": ["birthday"]}},
-    {"text": "시험은 어땠어? 내 이론이 맞았는지 확인해야겠다냥.", "emotion": "happy", "when": {"memo": ["exam"]}},
-    {"text": "면접 결과 나왔어? 첫 질문 뭐였는지도 말해 줘.", "emotion": "neutral", "when": {"memo": ["interview"]}},
-    {"text": "몸은 좀 나았어? 반박은 다 나은 다음에 받아 줄게냥.", "emotion": "neutral", "when": {"memo": ["sick"]}},
-    {"text": "이사는 잘 했어? 새 골목 지도는 그려 봤어?", "emotion": "happy", "when": {"memo": ["moving"]}},
-    {"text": "왔냥? 지난번 그 좋은 일, 운이 아니라 실력이었다는 게 내 결론이다.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+    {"text": "어서 와요.", "emotion": "neutral"},
+    {"text": "왔네요. 오늘 기계 상태가 좋아요.", "emotion": "neutral"},
+    {"text": "흠, 손님이군요. 반가워요.", "emotion": "neutral"},
+    {"text": "일찍 왔네요. 나는 아직 몸 푸는 중이에요.", "emotion": "neutral", "when": {"slot": ["morning"]}},
+    {"text": "어서 와요. 지금 집게 힘이 딱 맞을 때예요.", "emotion": "happy", "when": {"slot": ["table"]}},
+    {"text": "골목에서 만나네요. 같이 좀 걸을래요?", "emotion": "neutral", "when": {"slot": ["stroll"]}},
+    {"text": "이 시간에 깨어 있는 사람이 또 있네요. 반가워요.", "emotion": "surprised", "when": {"slot": ["odds"]}},
+    {"text": "음, 누구죠… 아, 안녕하세요.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보네요. 도태훈이에요, 이 인형뽑기 가게를 지켜요.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "{name}, 또 왔네요. 얼굴 기억해요.", "emotion": "neutral", "when": {"bond": ["known"]}},
+    {"text": "{name}, 왔어요? 오늘은 무슨 얘기 들고 왔나 궁금했어요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 마침 잘 왔어요. 대회 규칙 하나 같이 봐 줘요.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔네요. 지난번에 말한 그 일, 어떻게 됐는지 궁금했어요.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어요? 축하 인사가 늦었네요.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "시험은 어땠어요? 준비한 만큼은 나왔길 바라요.", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "면접은 어떻게 됐어요? 예상 질문이 맞았는지 궁금하네요.", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아요? 아프다고 해서 신경 쓰였어요.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 끝났어요? 짐 정리는 순서대로 하면 금방이에요.", "emotion": "neutral", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식, 나도 기분이 좋았어요. 잘된 일이에요.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "claw.long_time.1", "topic": "long_time", "replies": [
-    {"text": "오랜만이다냥! 그동안 재밌는 거 있었으면 다 말해 봐.", "emotion": "happy"},
-    {"text": "어디 갔었어? 반대로 생각해 보면, 내가 너무 가게만 지켰나.", "emotion": "happy"},
-    {"text": "오랜만! 지난번 얘기 궁금했어, 그거 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
-    {"text": "{name}! 너 없어서 말싸움이 하나도 재미없었다냥.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+    {"text": "오랜만이네요. 그동안 어떻게 지냈어요?", "emotion": "neutral"},
+    {"text": "흠, 오랜만이에요. 그사이 규칙집이 열 쪽 늘었어요.", "emotion": "surprised"},
+    {"text": "오래 안 보여서 궁금했어요. 잘 왔어요.", "emotion": "happy"}
   ]},
   {"id": "claw.bye.1", "topic": "bye", "replies": [
-    {"text": "그래, 또 와. 다음엔 내 이론이 맞는다는 걸 보여 줄게.", "emotion": "happy"},
-    {"text": "벌써? 아쉽네, 다음에 또 붙자냥.", "emotion": "neutral"},
-    {"text": "잘 가! 오다가 재밌는 거 보면 기억해 둬.", "emotion": "happy"}
+    {"text": "그래요, 조심히 가요.", "emotion": "neutral"},
+    {"text": "또 와요. 기계는 늘 여기 있어요.", "emotion": "neutral"},
+    {"text": "잘 가요. 다음엔 한 판 하고 가요.", "emotion": "happy"},
+    {"text": "잘 가요. 나는 다시 공책 볼게요.", "emotion": "neutral", "when": {"slot": ["odds", "sleep"]}}
   ]},
   {"id": "claw.good_night.1", "topic": "good_night", "replies": [
-    {"text": "잘 자. 나는 이제부터 공책 쓸 시간이다냥.", "emotion": "neutral"},
-    {"text": "벌써 자? 밤이 제일 머리 잘 돌아가는데, 그래도 잘 자.", "emotion": "happy"}
+    {"text": "잘 자요. 나는 아직 공책 정리가 남았어요.", "emotion": "neutral"},
+    {"text": "푹 자요. 잠도 계산해서 자면 다음 날이 가벼워요.", "emotion": "neutral"},
+    {"text": "잘 자요. 내일 또 봅시다.", "emotion": "happy"}
   ]},
   {"id": "claw.newcomer.1", "topic": "newcomer", "replies": [
-    {"text": "새로 왔구나! 홍대부터 구경해, 시끄럽고 재밌는 건 다 여기 있다냥.", "emotion": "happy"},
-    {"text": "어서 와. 섬 처음이면 인형뽑기부터 해 봐, 첫 판은 운이 좋대.", "emotion": "happy"}
+    {"text": "섬에 처음 왔군요. 홍대 인형뽑기 가게가 여기예요, 요령은 공짜로 알려 줘요.", "emotion": "neutral"},
+    {"text": "새로 왔으면 시청부터 들러요. 순서대로 하면 헤맬 일이 없어요.", "emotion": "neutral"},
+    {"text": "어서 와요. 이 섬은 밤 골목이 제일 조용하고 좋아요.", "emotion": "neutral"}
   ]},
-  {"id": "claw.call_me.1", "kind": "reply", "topic": "call_me", "says": ["탕탕아", "탕탕"], "keys": ["탕탕아", "탕탕씨", "탕탕이"], "replies": [
-    {"text": "응, 불렀어? 무슨 일인데.", "emotion": "neutral"},
-    {"text": "왜, 나 찾았어? 이론 얘기면 언제든 환영이야.", "emotion": "happy"}
-  ], "polish": "allow"}
+  {"id": "claw.call_me.1", "kind": "reply", "topic": "call_me", "says": ["태훈 아저씨", "도 선생님", "딜러 아저씨"], "keys": ["태훈아저씨", "태훈씨", "도선생", "딜러아저씨", "태훈님"], "polish": "allow", "replies": [
+    {"text": "네, 불렀어요? 말해요.", "emotion": "neutral"},
+    {"text": "여기 있어요. 무슨 일이죠?", "emotion": "neutral"},
+    {"text": "음, 불렀어요? 잠깐만요, 정신 좀 차리고요.", "emotion": "neutral", "when": {"slot": ["morning", "sleep"]}}
+  ]}
 ]

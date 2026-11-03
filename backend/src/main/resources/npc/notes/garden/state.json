@@ -1,0 +1,29 @@
+[
+  {"id": "garden.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
+    {"text": "여기는 {about}이야. 같이 있자.", "emotion": "happy"},
+    {"text": "지금은 {about}이야. 마침 잘 왔어.", "emotion": "happy"},
+    {"text": "강서 마곡이야. 서울식물원이 있는 초록 동네.", "emotion": "happy"},
+    {"text": "마곡 빌라 옥상이야. 화분 사이로 조심히 다녀.", "emotion": "neutral", "when": {"slot": ["rooftop", "notebook"]}},
+    {"text": "서울식물원 온실이야. 안은 늘 따뜻해.", "emotion": "happy", "when": {"slot": ["greenhouse", "class"]}},
+    {"text": "식물원 호숫가야. 저녁 바람이 참 좋지?", "emotion": "neutral", "when": {"slot": ["lake", "lunch"]}}
+  ]},
+  {"id": "garden.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
+    {"text": "우리 오늘 처음 봤지? 그래도 벌써 반가운걸.", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "몇 번 봤잖아. 이제 얼굴 보면 안부 묻는 사이야.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}, 우리 친구잖아. 맛있는 거 생기면 네 생각부터 나.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "{name}은 내 수첩 마지막 칸을 같이 채울 사이야. 그만큼 소중해.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "어떤 사이냐고? 이렇게 얘기 나누면 벌써 좋은 사이지.", "emotion": "happy"}
+  ]},
+  {"id": "garden.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
+    {"text": "오늘은 부탁할 거 없어. 생기면 미안하지만 말할게.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}, 그거 부탁했었지. 천천히 해 줘도 돼, 무리하지 마.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "벌써 해 준 거야? 정말 고마워, 어떻게 됐는지 들려줘.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "오늘 부탁은 벌써 다 들어줬잖아. 정말 고마워.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "음, 지금은 부탁할 거 없어. 신경 써 줘서 고마워.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
+    {"text": "우리 전에 얘기한 건 기억나. 근데 자세한 건 흐릿해, 다시 알려 줄래?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "미안해, 깜빡했나 봐. 다시 말해 주면 이번엔 수첩에 꼭 적을게.", "emotion": "sad"},
+    {"text": "음, 잘 모르겠어. 다시 알려 주면 꼭 기억할게.", "emotion": "neutral"}
+  ]}
+]

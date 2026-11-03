@@ -195,7 +195,7 @@ def build_candidates(
         out.append(candidate("pattern", "줄무늬", body_hex, secondary_hex, style.finish, decals, 1.0,
                              {"style": "analysis", **hint.metrics()}))
 
-    # 동글스울풍 디자인 3종 (차종 템플릿 위 · 색과 단순 무늬만 · 기본 스티커만)
+    # 동글서울풍 디자인 3종 (차종 템플릿 위 · 색과 단순 무늬만 · 기본 스티커만)
     try:
         made = [candidate(d.design_id, d.label, d.body, d.secondary, d.finish, d.decals, d.factor,
                           {"style": d.design_id, "designVersion": DESIGN_VERSION, **hint.metrics()})

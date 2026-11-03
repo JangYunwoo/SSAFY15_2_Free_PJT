@@ -38,7 +38,7 @@ export const CITY_HALL = Object.freeze({
 });
 // 건물 기준 → 부지 기준
 export const hallToSite = (bx, bz) => [bz + CITY_HALL.ox, -bx + CITY_HALL.oz];
-// 🏛️ 민원실 창구 (현관 계단 바로 앞 · 건물 기준): E 키로 생활 정착 지원금 받기 (engine claimCityHallFund · 서버 POST /me/mail/city-hall/claim)
+// 🏛️ 민원실 창구 (현관 계단 바로 앞 · 건물 기준): E 키로 정착 지원금 받기 (engine openCityHallDesk · 여러 개면 종류별 슬롯 창 · 서버 GET /me/mail/city-hall · POST …/claim)
 export const FUND_DESK = Object.freeze({ bx: 0, bz: CITY_HALL.porch.z1 + 0.7, r: 1.5 });
 export const GARDEN_SPOTS = [-1, 1].map((s) => [CITY_HALL.gardens.x, CITY_HALL.oz + s * CITY_HALL.gardens.dz]);
 

@@ -19,6 +19,7 @@ const FAMILY = {
   flat: { h: 0.6, len: 70, tail: 12, tailKind: 'round', nose: 0.25, peak: 0.5, belly: 0, dorsal: 4, fin: 'frill', pattern: 'freckles', eyes: 'flat', aspect: 0.2, mouth: 0.6 },
   catfish: { h: 0.3, len: 84, tail: 12, tailKind: 'round', nose: 0.1, peak: 0.75, belly: 0.08, dorsal: 5, fin: 'small', pattern: 'none', aspect: 1.25, mouth: 0.75, whiskers: 'long' },
   carp: { h: 0.42, len: 76, tail: 15, tailKind: 'fork', nose: 0.3, peak: 0.55, belly: 0.08, dorsal: 7, fin: 'tall', pattern: 'scales', aspect: 0.63, mouth: 0.28, whiskers: 'short' },
+  shark: { h: 0.3, len: 86, tail: 18, tailKind: 'crescent', nose: 0.85, peak: 0.55, belly: 0.05, dorsal: 10, fin: 'sickle', pattern: 'spots', aspect: 0.85, mouth: 0.45 },
   goby: { h: 0.3, len: 76, tail: 11, tailKind: 'round', nose: 0.1, peak: 0.75, belly: 0.12, dorsal: 6, fin: 'double', pattern: 'freckles', eyes: 'top', aspect: 0.86, mouth: 0.5 },
 };
 
@@ -53,6 +54,24 @@ function profile(u, f) {
 }
 
 const range = (n, a = 0, b = 1, ease = 1) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * (1 - Math.pow(1 - i / n, ease)));
+
+/**
+ * 입체 물고기용 옆모습 윤곽 (viewBox 0 0 120 60 좌표, 머리 = 오른쪽): 꼬리(u=0) → 주둥이(u=1) 마디마다 등 · 배 높이.
+ * 3D(caughtFishMesh.js)가 이 윤곽을 앞모습 너비 비율(aspect)로 부풀려 몸을 만든다 — 2D 옆모습 · 앞모습과 같은 체형.
+ * { samples: [{ u, x, top, bot }], base, head, len, cy, aspect, eyes }
+ */
+export function fishSideOutline(shape, steps = 16) {
+  const f = familyOf(shape);
+  const half = f.h * 30;
+  const cy = 31 - half * f.belly * 0.6;
+  const head = 113, base = head - f.len;
+  const mid = (u) => cy + half * 0.12 * u * u;
+  const samples = range(steps, 0, 1, 1.5).map((u) => {
+    const r = profile(u, f);
+    return { u, x: base + u * f.len, top: mid(u) - half * r, bot: mid(u) + half * r * (1 + f.belly) };
+  });
+  return { samples, base, head, len: f.len, cy, aspect: f.aspect, eyes: fishSilhouette(shape).eyes };
+}
 
 /**
  * 옆모습 경로들 (viewBox 0 0 120 60, 머리 = 오른쪽).

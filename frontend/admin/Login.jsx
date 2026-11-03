@@ -26,7 +26,7 @@ export function Login({ onDone }) {
     return (
       <main className="center">
         <div className="card login">
-          <h1>동글스울 관리자</h1>
+          <h1>동글서울 관리자</h1>
           <p className="muted">팀원 GitLab(lab.ssafy.com) 계정으로 로그인해요.</p>
           {error && <p className="error">{error}</p>}
           <a className="button" href="/api/v1/admin/auth/gitlab/start">GitLab 으로 로그인</a>
@@ -37,7 +37,7 @@ export function Login({ onDone }) {
   return (
     <main className="center">
       <form className="card login" onSubmit={submit}>
-        <h1>동글스울 관리자 로그인</h1>
+        <h1>동글서울 관리자 로그인</h1>
         <label>아이디<input value={loginId} onChange={(e) => setLoginId(e.target.value)} autoComplete="username" /></label>
         <label>비밀번호<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
         {error && <p className="error">{error}</p>}

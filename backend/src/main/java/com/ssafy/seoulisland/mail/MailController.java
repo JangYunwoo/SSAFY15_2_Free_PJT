@@ -17,7 +17,9 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
  * POST /api/v1/me/mail/{id}/read     → { unread }
  * POST /api/v1/me/mail/read-all      → { unread: 0 }
  * POST /api/v1/me/mail/{id}/claim    첨부 냥 받기 → { id, coins, coinBalance, unread } (첨부 없음 · 이미 받음 · 시청에서 받는 메일 409)
- * POST /api/v1/me/mail/city-hall/claim  🏛️ 서울시청 민원실에서 생활 정착 지원금 받기 → { id, coins, coinBalance, unread } (받을 것 없음 404)
+ * GET  /api/v1/me/mail/city-hall     🏛️ 서울시청 민원실에서 받을 지원금 → { items: [{ id, code, title, coins, at }] } (안 받은 것만)
+ * POST /api/v1/me/mail/city-hall/claim?mailId=  🏛️ 민원실에서 지원금 받기 → { id, coins, coinBalance, unread }
+ *                                    (mailId 없으면 가장 먼저 온 것 · 받을 것 없음 404 CITY_HALL_NOTHING)
  * </pre>
  */
 @RestController
@@ -31,6 +33,9 @@ public class MailController {
     @GetMapping("/unread") Object unread(Authentication auth) { return java.util.Map.of("unread", mail.unread(me(auth))); }
     @PostMapping("/{id}/read") Object read(Authentication auth, @PathVariable long id) { return mail.read(me(auth), id); }
     @PostMapping("/{id}/claim") Object claim(Authentication auth, @PathVariable long id) { return mail.claim(me(auth), id); }
-    @PostMapping("/city-hall/claim") Object claimAtCityHall(Authentication auth) { return mail.claimAtCityHall(me(auth)); }
+    @GetMapping("/city-hall") Object cityHall(Authentication auth) { return mail.cityHallPending(me(auth)); }
+    @PostMapping("/city-hall/claim") Object claimAtCityHall(Authentication auth, @RequestParam(required = false) Long mailId) {
+        return mail.claimAtCityHall(me(auth), mailId);
+    }
     @PostMapping("/read-all") Object readAll(Authentication auth) { return mail.readAll(me(auth)); }
 }

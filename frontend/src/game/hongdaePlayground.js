@@ -1,5 +1,5 @@
 // 홍대 놀이터 (마포구 · 홍대 거리 서쪽 끝): 그래피티 벽 · 지붕 있는 놀이 타워 둘과 출렁다리 · 미끄럼틀 · 휘어진 나무 계단 · 가로등
-//  부지는 seoulMap LANDMARKS hongdaePark (7×6칸 · 앞은 남쪽) · 모양은 부지 가운데 기준 칸 · 귀여운 동글스울 그림체 (둥근 상자 · 파스텔)
+//  부지는 seoulMap LANDMARKS hongdaePark (7×6칸 · 앞은 남쪽) · 모양은 부지 가운데 기준 칸 · 귀여운 동글서울 그림체 (둥근 상자 · 파스텔)
 import * as THREE from 'three';
 import { toonMat } from './toon.js';
 import { graffitiTexture } from './textures.js';
@@ -72,7 +72,7 @@ export function buildHongdaePlayground({ M, col, colC, sign, mini, marker, add, 
   if (mini) {
     // Keep the existing place/map label, and make E at the entrance launch battle royale.
     for (const it of world.interactables || []) if (it.at === l.id && it.kind === 'dialog') it.hidden = true;
-    mini('battleroyale', '그림 총 배틀로얄 · 4~8인', 0, 3.1, 0, 3.8, 1.5);
+    mini('battleroyale', '배틀로얄', 0, 3.1, 0, 3.8, 1.5);
     marker?.(0, 3.7, 0);
     M.box(1.5,.025,.55,'#a8cdda',0,.065,2.5);
     if (typeof document !== 'undefined') {

@@ -50,8 +50,8 @@ class ContentTiersTest {
         assertThat(ContentTiers.playable("FARMING", 2, "TRY_FARMING", "ACTIVE", false)).isTrue();
         assertThat(ContentTiers.playable("FARMING", 2, "FARM_HARVEST", "ACTIVE", false)).isTrue();
         assertThat(ContentTiers.playable("FARMING", 2, "SELL_AT_BOOTH", "ACTIVE", false)).isTrue();
-        assertThat(ContentTiers.playable("FARMING", 3, "FARM_HARVEST", "ACTIVE", false)).isTrue();
-        assertThat(ContentTiers.playable("FARMING", 3, "SELL_AT_BOOTH", "ACTIVE", false)).isTrue();
+        // 첫 수확 · 판매는 2장 임무다: 3장 진행 위치로는 농사를 열지 않는다 (옛 3장 진행자는 V20261102151248 로 2장에)
+        assertThat(ContentTiers.missionContent(3, "FARM_HARVEST", "ACTIVE")).isEmpty();
         assertThat(ContentTiers.playable("RACING", 3, "COMPLETE_FIRST_RACE", "ACTIVE", false)).isTrue();
         assertThat(ContentTiers.playable("RACING", 4, "BUY_FIRST_HOME", "ACTIVE", false)).isFalse();
         // 멈춘 스토리의 임무는 잠긴 콘텐츠를 열지 않는다.

@@ -154,7 +154,7 @@ function crewGeometry(pose: 'stand' | 'kneel', look: NpcLookLite | null = null):
     for (const x of [-0.2, 0.2]) add(new THREE.BoxGeometry(0.03, h * 0.9, 0.2).rotateX(tiltX).translate(at[0] + x, at[1], at[2]), 0.06);
   };
   const shoe = (at: Vec3) => add(new THREE.CapsuleGeometry(0.05, 0.18, 2, 6).rotateX(Math.PI / 2).scale(1.15, 1, 1).translate(...at), 1, 0x151515);
-  /** Helmet (team colour) with a dark visor band and a white stripe over the top — 동글스울 주민 크루면 그 주민 머리(귀 · 눈 · 주둥이). */
+  /** Helmet (team colour) with a dark visor band and a white stripe over the top — 동글서울 주민 크루면 그 주민 머리(귀 · 눈 · 주둥이). */
   const helmet = (at: Vec3, tiltX: number) => {
     if (look) {
       for (const p of npcHeadParts(look, 0.17)) add(p.geometry.translate(0, 0.02, 0).rotateX(tiltX).translate(...at), 1, p.color);
@@ -263,7 +263,7 @@ export class PitCrew {
   /** Called once per stop when the car is released, with the stationary time (s). */
   onRelease: ((v: Vehicle, seconds: number) => void) | null = null;
 
-  /** 크루 = 동글스울 주민 외형 몇 가지 (없으면 헬멧 크루). 팀 색 슈트는 하나, 머리(고정 색)는 주민마다 한 묶음. */
+  /** 크루 = 동글서울 주민 외형 몇 가지 (없으면 헬멧 크루). 팀 색 슈트는 하나, 머리(고정 색)는 주민마다 한 묶음. */
   private readonly heads: number;
 
   constructor(

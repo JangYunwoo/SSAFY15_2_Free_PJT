@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component;
  * 등급별 보유 한도: 차 (AI · 기본 차) 와 그린 탈것을 합쳐 등급마다 {@link #PER_GRADE} 대까지.
  *
  * <p>차의 등급 = 적용된 성능 모델의 등급. 모델이 없거나 주인이 그 모델을 가지고 있지 않으면 일반 (성능 계산과 같은 규칙).
- * 지운 차(BURNED) · 지운 그린 탈것은 세지 않는다. 이미 한도를 넘게 가진 사람의 차는 그대로 두고 새로 늘리는 것만 막는다.
+ * 지운 차(BURNED) · 지운 그린 탈것 · 예전에 무료로 받은 기본 차(procedural_creator_player_id)는 세지 않는다
+ * (기본 차는 이제 주지 않고 자동차 매장에서 산다 — 차고 목록에서도 뺀다). 이미 한도를 넘게 가진 사람의 차는 그대로 두고 새로 늘리는 것만 막는다.
  * 부르는 쪽이 플레이어 행을 먼저 잠가야 동시 요청이 한도를 함께 넘지 못한다.
  */
 @Component
@@ -83,6 +84,7 @@ public class VehicleGradeLimits {
               FROM owned_assets a JOIN vehicle_instances v ON v.owned_asset_id = a.id
                    LEFT JOIN vehicle_models m ON m.model_code = v.model_code
               WHERE a.owner_player_id = ? AND a.asset_type = 'VEHICLE' AND a.lifecycle_status <> 'BURNED'
+                AND v.procedural_creator_player_id IS NULL
                 AND a.id IS DISTINCT FROM CAST(? AS uuid)
               UNION ALL
               SELECT %s AS grade

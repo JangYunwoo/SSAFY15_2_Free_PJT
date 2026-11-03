@@ -1,0 +1,66 @@
+[
+  {"id": "actor.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음냐… 다음 대사가 뭐였더라…", "emotion": "neutral"},
+    {"text": "감독님… 저 할 수 있어요…", "emotion": "happy"},
+    {"text": "커튼콜… 한 번만 더…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "actor.mutter.run.1", "kind": "mutter", "topic": "mutter.run", "replies": [
+    {"text": "아, 에, 이, 오, 우! 아침 발성 좋아.", "emotion": "happy"},
+    {"text": "숨 길게… 대사 한 줄을 한 숨에.", "emotion": "neutral"},
+    {"text": "오늘은 어제보다 한 바퀴 더.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "actor.mutter.lunch.1", "kind": "mutter", "topic": "mutter.lunch", "replies": [
+    {"text": "벤치에 앉으니까 잠이 솔솔… 안 돼, 대사 외워야지.", "emotion": "neutral"},
+    {"text": "커피 한 모금이면 오후까지 버틸 수 있어.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "actor.mutter.commute.1", "kind": "mutter", "topic": "mutter.commute", "replies": [
+    {"text": "커피 한 잔 들고, 오늘도 시작!", "emotion": "happy"},
+    {"text": "카페 사장님 웃는 얼굴, 좋은 표정이다, 기억해 둬야지.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "actor.mutter.concert.1", "kind": "mutter", "topic": "mutter.concert", "replies": [
+    {"text": "즐거우셨어요? 조심히 들어가세요!", "emotion": "happy"},
+    {"text": "저 관객분 눈이 빨개졌네… 좋은 공연이었나 봐.", "emotion": "happy"},
+    {"text": "언젠가 저 무대 위에서 인사하고 싶다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "actor.mutter.rehearsal.1", "kind": "mutter", "topic": "mutter.rehearsal", "replies": [
+    {"text": "쉬는 틈에 차 한 모금… 다음 안내 순서 확인.", "emotion": "neutral"},
+    {"text": "무대 뒤에서 들리는 배우들 목소리, 너무 좋다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "actor.mutter.garden.1", "kind": "mutter", "topic": "mutter.garden", "replies": [
+    {"text": "정원 걸으면서 대사 한 번 더 읊어 보자.", "emotion": "neutral"},
+    {"text": "꽃이 피는 것처럼 천천히… 연기도 그래.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "actor.mutter.practice.1", "kind": "mutter", "topic": "mutter.practice", "replies": [
+    {"text": "아, 아, 목 풀고… 첫 대사는 조금 더 낮게.", "emotion": "neutral"},
+    {"text": "이 장면에서 웃어야 할까, 울어야 할까.", "emotion": "neutral"},
+    {"text": "좋았어, 이번엔 마음이 담겼다!", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "actor.mutter.team.1", "kind": "mutter", "topic": "mutter.team", "replies": [
+    {"text": "괜찮아, 너는 충분히 잘하고 있어.", "emotion": "happy"},
+    {"text": "다들 오늘 고생 많았어요, 다음에도 같이 해요!", "emotion": "happy"},
+    {"text": "저 친구 표정이 어둡네… 이따 말 걸어 봐야지.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "actor.mutter.stroll.1", "kind": "mutter", "topic": "mutter.stroll", "replies": [
+    {"text": "강남역 불빛… 영화 엔딩 장면 같다.", "emotion": "happy"},
+    {"text": "지나가는 사람들 걸음걸이, 다 다른 인물이네.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "actor.mutter.after.1", "kind": "mutter", "topic": "mutter.after", "replies": [
+    {"text": "63빌딩 불빛 아래서, 대사 한 번 더.", "emotion": "neutral"},
+    {"text": "오늘 결과는 아쉽지만… 괜찮아, 다음이 있어.", "emotion": "sad"},
+    {"text": "불빛이 꼭 무대 조명 같아.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "actor.mutter.home.1", "kind": "mutter", "topic": "mutter.home", "replies": [
+    {"text": "이 배우 눈빛 봐… 멈추고 따라 해 보자.", "emotion": "happy"},
+    {"text": "내일은 발성, 공연 안내, 스터디 순서.", "emotion": "neutral"},
+    {"text": "형광펜 다 떨어졌다… 내일 사야지.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "actor.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "어, 안녕하세요!", "emotion": "happy"},
+    {"text": "오늘 표정 좋아요!", "emotion": "happy"},
+    {"text": "좋은 아침이에요!", "emotion": "happy", "when": {"time": ["morning"]}},
+    {"text": "저녁 불빛 예쁘죠? 안녕하세요!", "emotion": "happy", "when": {"time": ["evening", "night"]}},
+    {"text": "지금 일하는 중이에요! 이따 봐요!", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "{name} 씨! 반가워요!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 씨, 이따 이야기해요!", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

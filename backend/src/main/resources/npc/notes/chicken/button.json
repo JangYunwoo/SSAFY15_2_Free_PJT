@@ -1,0 +1,11 @@
+[
+  {"id": "chicken.go_back.1", "topic": "go_back", "replies": [
+    {"text": "그래, 닭장으로 돌아간다. 챙겨 줘서 고맙다.", "emotion": "happy"},
+    {"text": "알았다. 하던 일 마저 한다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.resting.1", "topic": "resting", "replies": [
+    {"text": "오늘은 쉬는 날이다. 다음에 순서 잡아서 같이 가자.", "emotion": "neutral"},
+    {"text": "지금은 닭장 고치던 걸 마저 해야 해. 끝나면 내가 부를게.", "emotion": "neutral"},
+    {"text": "어제 닭 몰다 허리를 삐끗했다. 오늘은 여기 있을란다.", "emotion": "sad"}
+  ]}
+]

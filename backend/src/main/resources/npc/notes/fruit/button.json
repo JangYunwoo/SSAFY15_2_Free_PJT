@@ -1,0 +1,11 @@
+[
+  {"id": "fruit.go_back.1", "topic": "go_back", "replies": [
+    {"text": "그래, 이모 트럭으로 갈게. 챙겨 줘서 고마워!", "emotion": "happy"},
+    {"text": "알았어! 손님 기다리겠다, 얼른 가 볼게.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.resting.1", "topic": "resting", "replies": [
+    {"text": "가고는 싶은데 오늘은 트럭을 못 비워. 다음에 꼭 같이 가자!", "emotion": "sad"},
+    {"text": "지금은 과일 상자 정리해야 해서. 다음엔 이모가 먼저 부를게.", "emotion": "neutral"},
+    {"text": "새벽 장 보느라 오늘은 다리가 천근이야. 미안해, 얘.", "emotion": "sad"}
+  ]}
+]

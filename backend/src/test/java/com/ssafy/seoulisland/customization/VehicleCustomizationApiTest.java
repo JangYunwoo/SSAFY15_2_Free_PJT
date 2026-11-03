@@ -284,6 +284,36 @@ class VehicleCustomizationApiTest {
         assertThat(glbDriving.body().get("glbUrl")).isNotNull();
     }
 
+    @Autowired
+    private com.ssafy.seoulisland.generation.save.SaveService saveService;
+
+    @Test
+    @DisplayName("기본 차 지급이 꺼진 운영: 예전 무료 기본 차는 고른 차가 아니고 다시 고를 수도 없다. 산 차(GLB)는 그대로")
+    void 예전_기본_차는_탈_수_없다() {
+        Player me = fx().newPlayer();
+        String base = fx().baseVehicle(me); // 지급이 켜져 있던 예전에 받은 차
+        String world = jdbc.queryForObject("SELECT id::text FROM worlds WHERE code='seoul-island'", String.class);
+        assertThat(api.send("PUT", "/api/v1/me/worlds/" + world + "/active-vehicle", Map.of("vehicleAssetId", base),
+                me.session()).status()).isEqualTo(200);
+        String glb = savedGlbVehicle(me);
+        org.springframework.test.util.ReflectionTestUtils.setField(saveService, "baseGrantEnabled", false); // 운영과 같게
+        try {
+            // 골라 둔 채로 들어와도 "아직 안 고름" → 게임은 차를 내주지 않고 매장으로 안내
+            Res driving = fx().get(me, "/api/v1/me/worlds/" + world + "/active-vehicle");
+            assertThat(driving.status()).isEqualTo(200);
+            assertThat(driving.body().get("vehicleAssetId")).isNull();
+            Res again = api.send("PUT", "/api/v1/me/worlds/" + world + "/active-vehicle", Map.of("vehicleAssetId", base),
+                    me.session());
+            assertThat(again.code()).as(again.body().toString()).isEqualTo("INVALID_STATE_TRANSITION");
+            // 산 차는 고르고 탈 수 있다
+            assertThat(api.send("PUT", "/api/v1/me/worlds/" + world + "/active-vehicle", Map.of("vehicleAssetId", glb),
+                    me.session()).status()).isEqualTo(200);
+            assertThat(fx().get(me, "/api/v1/me/worlds/" + world + "/active-vehicle").body().get("vehicleAssetId")).isEqualTo(glb);
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(saveService, "baseGrantEnabled", true);
+        }
+    }
+
     @Test
     @DisplayName("마지막 preset 은 지울 수 없고 오래된 version 은 VERSION_CONFLICT (currentVersion)")
     void 삭제_가드와_버전() {

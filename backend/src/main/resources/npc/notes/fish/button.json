@@ -1,11 +1,11 @@
 [
   {"id": "fish.go_back.1", "topic": "go_back", "replies": [
-    {"text": "그래. 낚시터로 간다첨벙.", "emotion": "neutral"},
-    {"text": "알았어. 찌 보러 갈게.", "emotion": "neutral"}
+    {"text": "그래, 낚싯대 보러 간다.", "emotion": "neutral"},
+    {"text": "응. 찌 놓치기 전에 가야지.", "emotion": "neutral"}
   ]},
   {"id": "fish.resting.1", "topic": "resting", "replies": [
-    {"text": "오늘은 강가에 있을래. 다음에 가자.", "emotion": "neutral"},
-    {"text": "지금은 낚시터를 못 비워. 다음에.", "emotion": "neutral"},
-    {"text": "무릎이 쑤셔서 오늘은 좀 쉬어야겠어.", "emotion": "sad"}
+    {"text": "오늘은 물때가 좋아서 자리 못 비워. 다음에 가자.", "emotion": "neutral"},
+    {"text": "지금은 채비 시험 중이라. 다음엔 내가 먼저 부를게.", "emotion": "neutral"},
+    {"text": "어젯밤 편집하느라 못 자서 오늘은 여기 있을래. 미안.", "emotion": "sad"}
   ]}
 ]

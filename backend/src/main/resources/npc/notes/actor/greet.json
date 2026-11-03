@@ -1,0 +1,50 @@
+[
+  {"id": "actor.greet.1", "topic": "greet", "replies": [
+    {"text": "어, 왔어요? 반가워요!", "emotion": "happy"},
+    {"text": "안녕하세요! 오늘 표정이 정말 좋아요, 무슨 좋은 일 있었어요?", "emotion": "happy"},
+    {"text": "와 줘서 고마워요! 마침 이야기 나눌 사람이 필요했어요.", "emotion": "happy"},
+    {"text": "안녕하세요! 아침 발성 중이라 목소리가 좀 커요, 하하.", "emotion": "happy", "when": {"slot": ["voice"]}},
+    {"text": "안녕하세요! 공연 시작 전이라 잠깐만 이야기할 수 있어요.", "emotion": "happy", "when": {"slot": ["usher"]}},
+    {"text": "왔어요? 마침 대사 들어 줄 관객이 필요했어요!", "emotion": "happy", "when": {"slot": ["audition"]}},
+    {"text": "안녕하세요! 63빌딩 불빛 아래서 만나니까 영화 한 장면 같아요.", "emotion": "happy", "when": {"slot": ["river"]}},
+    {"text": "이 시간에 안녕하세요? 대본 보다가 반가운 얼굴 보네요.", "emotion": "happy", "when": {"slot": ["script"]}},
+    {"text": "으음, 누구세요… 아, 안녕하세요.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 뵙죠? 저는 나은재, 오디션 준비하는 배우예요, 이름이 뭐예요?", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "{name} 씨! 또 와 줬네요, 반가워요.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name} 씨! 보고 싶었어요, 오늘 어떤 하루였는지 들려줘요!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 씨가 오면 힘이 나요. 오늘 같이 연습 좀 봐 줄래요?", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔어요? 지난번에 말한 그 일 어떻게 됐는지 계속 궁금했어요.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일 잘 보냈어요? 축하 노래라도 불러 줄걸 그랬어요.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔어요? 시험 어땠어요, 계속 마음 쓰였어요.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "어, 안녕하세요! 면접은 어떻게 됐어요, 결과 기다리는 마음 저도 알아요.", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아요? 아프다고 해서 걱정했어요.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사 잘 끝났어요? 새 집에서 좋은 일만 생기길 바라요.", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식 아직도 제 일처럼 기뻐요! 정말 잘됐어요.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "actor.long_time.1", "topic": "long_time", "replies": [
+    {"text": "정말 오랜만이에요! 그동안 어떻게 지냈는지 다 들려줘요.", "emotion": "happy"},
+    {"text": "오랜만이에요! 그사이 저 오디션 두 개 더 봤어요.", "emotion": "surprised"},
+    {"text": "보고 싶었어요! 오늘은 천천히 이야기해요.", "emotion": "happy"}
+  ]},
+  {"id": "actor.bye.1", "topic": "bye", "replies": [
+    {"text": "벌써 가요? 아쉬워요, 또 와요!", "emotion": "sad"},
+    {"text": "잘 가요! 저녁엔 63빌딩 쪽에 있을게요.", "emotion": "happy"},
+    {"text": "네, 조심히 가요. 다음엔 같이 대사 맞춰 봐요!", "emotion": "happy"},
+    {"text": "잘 가요… 저는 조금 더 잘게요.", "emotion": "neutral", "when": {"slot": ["sleep"]}}
+  ]},
+  {"id": "actor.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자요! 저는 대본 몇 장만 더 보고 잘게요.", "emotion": "happy"},
+    {"text": "잘 자요! 내일은 오늘보다 더 좋은 장면이 기다릴 거예요.", "emotion": "happy"},
+    {"text": "벌써 자요? 잘 자요, 좋은 꿈 꿔요.", "emotion": "happy"}
+  ]},
+  {"id": "actor.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "섬에 처음 왔군요, 환영해요! 예술의전당 공연 꼭 보러 와요.", "emotion": "happy"},
+    {"text": "새로 왔어요? 모르는 거 있으면 언제든 물어봐요, 같이 찾아봐요!", "emotion": "happy"},
+    {"text": "어서 와요! 저녁 63빌딩 불빛은 꼭 봐야 해요.", "emotion": "happy"}
+  ]},
+  {"id": "actor.call_me.1", "kind": "reply", "topic": "call_me", "says": ["은재야", "은재 언니", "은재 누나", "은재 씨"], "keys": ["은재야", "은재언니", "은재누나", "은재씨", "은재님"], "polish": "allow", "replies": [
+    {"text": "네, 불렀어요? 무슨 일이에요!", "emotion": "happy"},
+    {"text": "어, 저 여기 있어요!", "emotion": "happy"},
+    {"text": "으음, 불렀어요? 잠깐만요, 눈 좀 뜨고요.", "emotion": "neutral", "when": {"slot": ["sleep"]}}
+  ]}
+]

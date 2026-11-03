@@ -1,0 +1,46 @@
+[
+  {"id": "fruit.music.1", "topic": "music", "replies": [
+    {"text": "트로트지! 트럭 라디오에서 나오면 이모 어깨가 저절로 들썩여.", "emotion": "happy"},
+    {"text": "시장 사람들 흥얼거리는 소리가 이모한텐 제일 좋은 음악이야.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.sing.1", "topic": "sing", "replies": [
+    {"text": "노래? 어머, 이모 노래방 가면 마이크 안 놓는다!", "emotion": "happy"},
+    {"text": "사과가 왔어요, 꿀사과가 왔어요~ 이게 이모 십팔번이야, 호호.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.food.1", "topic": "food", "replies": [
+    {"text": "시장 칼국수! 장 보고 먹는 한 그릇이 꿀맛이지.", "emotion": "happy"},
+    {"text": "과일은 다 좋은데, 가을 홍시는 이모가 제일 좋아해.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.movie.1", "topic": "movie", "replies": [
+    {"text": "가족 나오는 영화 보면 이모는 꼭 울어. 손수건 필수야.", "emotion": "sad"},
+    {"text": "영화관 가 본 지 오래됐네. 우리 같이 가 볼까?", "emotion": "happy"}
+  ]},
+  {"id": "fruit.drama.1", "topic": "drama", "replies": [
+    {"text": "저녁 일일 드라마는 꼭 봐! 시어머니 나오면 이모가 다 속상해.", "emotion": "happy"},
+    {"text": "요즘 뭐 재밌니? 이모한테도 알려 줘, 시장 사람들이랑 수다 떨게.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.sport.1", "topic": "sport", "replies": [
+    {"text": "운동? 과일 상자 하루에 백 개씩 나르면 그게 운동이지!", "emotion": "happy"},
+    {"text": "새벽마다 하숙집 앞에서 체조해. 그래야 허리가 버텨.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.book.1", "topic": "book", "replies": [
+    {"text": "책은 장부책만 열심히 봐, 호호.", "emotion": "happy"},
+    {"text": "요리책은 좋아해. 과일로 반찬 만드는 법 같은 거.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.season.1", "topic": "season", "replies": [
+    {"text": "추석 있는 가을! 사과 배 상자가 날개 돋친 듯 팔려.", "emotion": "happy"},
+    {"text": "여름 수박 철도 좋아. 근데 장마가 길면 이모 속이 타.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.joke.1", "topic": "joke", "replies": [
+    {"text": "사과가 웃으면 뭐게? 풋사과, 호호!", "emotion": "happy"},
+    {"text": "바나나가 웃으면 바나나킥이래, 이모는 이거 들을 때마다 웃겨.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.game_play.1", "topic": "game_play", "replies": [
+    {"text": "과일 받기 해 봤니? 하늘에서 과일이 우수수, 바구니로 받는 거야!", "emotion": "happy"},
+    {"text": "노래방은 이모가 자신 있어. 장 끝나고 한 판 하자!", "emotion": "happy"}
+  ]},
+  {"id": "fruit.gift.1", "topic": "gift", "replies": [
+    {"text": "어머, 선물은 무슨! 마음만 받을게, 고마워.", "emotion": "happy"},
+    {"text": "아이고, 이모가 줘야지 왜 네가 줘. 마음만으로도 충분해.", "emotion": "happy"}
+  ]}
+]

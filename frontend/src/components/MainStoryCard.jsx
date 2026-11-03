@@ -1,14 +1,15 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useUi, toast, questCompleted } from '../game/ui.js';
+import { ui, useUi, toast, questCompleted } from '../game/ui.js';
 import { mainStory, farmingGuide, stepProgressView, doneRangeText } from '../game/mainStory.js';
 import { itemsOf } from '../data/catalog.js';
-import { ContentPassportButton, ContentPassportPanel, usePassport } from './ContentPassport.jsx';
+import { ContentPassportPanel, usePassport } from './ContentPassport.jsx';
 import BusinessPanel from './BusinessPanel.jsx';
 import { useFinale } from './FinalePanel.jsx';
 import { PostStoryMission, conditionDetail, postStoryView } from './PostStoryMission.jsx';
 import { finaleEnding } from '../game/finaleEnding.js';
 import { playsFinaleAfter } from '../game/finaleReel.js';
 import { sfx } from '../game/sfx.js';
+import { requestMarkNames } from '../game/requestMarks.js';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '경복궁 한 바퀴 안내 보기',
@@ -22,7 +23,7 @@ const GUIDE_LABEL = {
   SETTLE_UPKEEP: '이번 주 유지비 내기',
   CONSULT_REALTOR: '몽실 사장에게 가기', BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '논현 가구점 길 안내',
   BUILD_NPC_AFFECTION: '주민 부탁 확인', TRY_TEAM_SPORT: '오리배 선착장 길 안내',
-  FULFILL_NPC_COMMISSION: '주민 의뢰 확인', COMBINE_CLUES: '단서 조합', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
+  FULFILL_NPC_COMMISSION: '주민 부탁 확인', COMBINE_CLUES: '단서 조합', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
 };
 
 const FURNITURE_IDS = itemsOf('furniture').map((it) => it.id);
@@ -30,16 +31,22 @@ const FURNITURE_IDS = itemsOf('furniture').map((it) => it.id);
 export default function MainStoryCard({ engine }) {
   const [collapsed, setCollapsed] = useState(true);
   const [sideExpanded, setSideExpanded] = useState(false);
-  const [passportOpen, setPassportOpen] = useState(false);
+  // 여권은 메뉴에서 연다 (카드 머리 버튼은 번잡해서 뺌) — 열리면 카드를 펼친다
+  const passportOpen = useUi((s) => s.passportOpen);
+  const setPassportOpen = (open) => ui.set({ passportOpen: open ? Date.now() : 0 });
+  useEffect(() => { if (passportOpen) setCollapsed(false); }, [passportOpen]);
   const [textOpen, setTextOpen] = useState(false); // 설명은 3줄까지 · 눌러서 전체
   const [selected, setSelected] = useState(null); // 6장 이후: 고른 최종 조건 칩
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const storyDone = snapshot?.status === 'COMPLETED';
   const progressKey = `${snapshot?.status}:${snapshot?.currentStep}:${snapshot?.completedSteps?.length || 0}:${snapshot?.coinBalance}`;
-  const { passport, error: passportError } = usePassport(passportOpen, progressKey);
+  const { passport, error: passportError } = usePassport(!!passportOpen, progressKey);
   const finale = useFinale(!!snapshot?.enabled && !!snapshot?.enrolled && storyDone, `${snapshot?.status}:${snapshot?.coinBalance}`);
   const tutorial = useUi((s) => s.tutorial);
-  const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig);
+  const requestMarks = useUi((s) => s.requestMarks); // 부탁 미션 중 할 일 있는 주민 (engine refreshRequestMarks, 1103)
+  // 폰 · 폰에서 여는 창(주민 수첩 · 퀘스트 수첩 · 가방 · 부동산 · 방명록 …)이 열려 있으면 미션 카드를 숨겨 그 창이 맨 위에 보이게
+  const covered = useUi((s) => !!s.dialog || !!s.garage || !!s.phone || !!s.shop || !!s.mapBig
+    || !!s.npcBook || !!s.questLog || !!s.bag || !!s.propertyPanel || !!s.homeInvite || !!s.guestbook || !!s.photo || !!s.npcLook);
   const atHome = useUi((s) => !!s.home);
   const hasFurniture = useUi((s) => FURNITURE_IDS.some((id) => (s.player?.inventory?.[id] || 0) > 0)); // 가구점에서 산 가구가 있으면 집으로 안내
   useEffect(() => {
@@ -114,17 +121,16 @@ export default function MainStoryCard({ engine }) {
           : <button type="button" className="btn" onClick={() => { setCollapsed(true); void engine?.guideMainStoryJob?.('casino'); }}>단서 따라가기</button>}
       </div>}
     </section>;
-  const togglePassport = () => { setPassportOpen((open) => !open); setCollapsed(false); };
   return <>
     {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => acknowledgeAndMaybeFinale(snapshot.celebration.chapter)} />}
     {!covered && <aside className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
     <div className="main-story-card-head">
       <div className="main-story-card-summary">
-        <span>메인 미션 · {post ? post.act : `${Math.min(snapshot.currentChapter - 1, 5)}/6`}</span>
+        {/* 지금 하고 있는 단계 번호 (아래 'N단계' · 진행 막대 주황 칸과 같은 수, 1102: 예전엔 끝낸 수라 1씩 어긋나 보였다) */}
+        <span>메인 미션 · {post ? post.act : `${Math.min(Math.max(snapshot.currentChapter || 1, 1), 6)}/6`}</span>
         <strong>{post ? post.title : mission.title}</strong>
       </div>
       <div className="main-story-card-tools">
-        <ContentPassportButton open={passportOpen} passport={passport} onToggle={togglePassport} />
         <button type="button" className="main-story-card-toggle" aria-expanded={!collapsed} aria-controls="main-story-card-content" onClick={() => setCollapsed((value) => !value)}>
           {collapsed ? '자세히' : '접기'}
         </button>
@@ -159,10 +165,11 @@ export default function MainStoryCard({ engine }) {
       <p className={`main-story-objective-text${textOpen ? ' open' : ''}`} title={textOpen ? undefined : mission.objective} onClick={() => setTextOpen((open) => !open)}>{mission.objective}</p>
       <small>{mission.reminder}</small>
       {progress && <div className="main-story-progress" role="group" aria-label={progress.label}>
-        <span>{progress.label} <b>{progress.current} / {progress.target}냥</b></span>
-        <progress max={1} value={progress.ratio} aria-valuetext={`${progress.current} / ${progress.target}냥`} />
+        <span>{progress.label} <b>{progress.current} / {progress.target}{progress.unit || '냥'}</b></span>
+        <progress max={1} value={progress.ratio} aria-valuetext={`${progress.current} / ${progress.target}${progress.unit || '냥'}`} />
         {progress.note && <small>{progress.note}</small>}
       </div>}
+      {!paused && REQUEST_STEPS.has(snapshot.currentStep) && <RequestHowTo marks={requestMarks} />}
     </section>
     {paused && <div className="tutorial-actions">
       <button type="button" className="btn green" onClick={() => void mainStory.resume().catch(() => {})}>이어서 진행하기</button>
@@ -191,6 +198,17 @@ export function announceStepDone(done, show = questCompleted, play = () => sfx.g
   play();
   show({ code: `main-story:${done.key}`, title: done.title, coins: done.coins || 0, icon: done.sub ? '🌱' : '🗺️',
     heading: done.sub ? '한 걸음 완료!' : '미션 완료!', kicker: 'MAIN MISSION', next: done.next || null });
+  return true;
+}
+
+/** 숨은 미션을 끝냈을 때: 같은 완료 카드를 보라색 잭팟 모양으로 (🎰 · 777 · +N냥 · 냥이 HUD 로 날아감). 카지노 창 위에도 뜨게 WorldHud 가 부른다 */
+const shownSideDone = new Set();
+export function announceSideDone(done, show = questCompleted, play = () => sfx.end?.()) {
+  if (!done || shownSideDone.has(done.key)) return false;
+  shownSideDone.add(done.key);
+  play();
+  show({ code: `side-mission:${done.code}:${done.key}`, title: String(done.title || '').replace(/^숨은 미션\s*·\s*/, ''), coins: done.coins || 0,
+    icon: '🎰', heading: '숨은 미션 잭팟!', kicker: '777 · HIDDEN MISSION', theme: 'jackpot' });
   return true;
 }
 
@@ -247,7 +265,7 @@ export function PhaseCelebration({ celebration, onClose }) {
       </section>
       {celebration.unlocks.length > 0 && <div className="main-story-unlock-preview">
         <button type="button" className="main-story-unlock-toggle" aria-expanded={showUnlocks} aria-controls={`story-unlocks-${celebration.chapter}`} onClick={() => setShowUnlocks((open) => !open)}>
-          <span aria-hidden="true">{showUnlocks ? '▾' : '▸'}</span> 동글스울에서 앞으로 즐길 수 있는 콘텐츠
+          <span aria-hidden="true">{showUnlocks ? '▾' : '▸'}</span> 동글서울에서 앞으로 즐길 수 있는 콘텐츠
         </button>
         {showUnlocks && <ul id={`story-unlocks-${celebration.chapter}`} aria-label="앞으로 즐길 수 있는 큰 카테고리">
           {celebration.unlocks.map((item) => <li key={item}>{item}</li>)}
@@ -270,6 +288,28 @@ export function doneChipText(items, unit = '단계') {
  * showDone: 끝낸 칸도 ✓ 로 흐리게 모두 보여 준다 (농사 순서). 아니면 끝낸 칸은 "✓ 1~5단계" 칩 하나로 줄인다.
  * 끝낸 칸은 절대 진행 중(active)으로 칠하지 않는다.
  */
+// 주민 부탁 미션: 게임만 하고 끝난 줄 아는 일이 없게, 대화창 [🙋 부탁 있어?] 단추로 받고 · 하고 · 다시 눌러 알리는 순서를 카드에 (1102)
+const REQUEST_STEPS = new Set(['BUILD_NPC_AFFECTION', 'FULFILL_NPC_COMMISSION']);
+const ASK_CHIP = <b className="request-howto-chip">🙋 부탁 있어?</b>;
+// marks: 할 일 있는 주민 [{ code, name, state: new | ready }] — 머리 위 🙋 · ✅ 와 같은 목록 (1103)
+export function RequestHowTo({ marks = [] }) {
+  const fresh = requestMarkNames(marks, 'new'), ready = requestMarkNames(marks, 'ready');
+  return <div className="request-howto" role="group" aria-label="주민 부탁 받는 법">
+    <strong>이렇게 하면 돼요</strong>
+    {(fresh || ready) && <div className="request-howto-who" aria-label="부탁 받을 수 있는 주민">
+      {ready && <p>✅ 알리러 가면 끝: <b>{ready}</b></p>}
+      {fresh && <p>🙋 부탁 받을 수 있는 주민: <b>{fresh}</b></p>}
+    </div>}
+    <ol>
+      <li><span>1</span><p>머리 위 🙋 주민에게 <b>말 걸기</b> <small>(미니게임 입구에서도 돼요)</small></p></li>
+      <li><span>2</span><p>대화창 아래 {ASK_CHIP} 누르고 <b>👍 수락하기</b></p></li>
+      <li><span>3</span><p>부탁 들어주기 <small>(말 전하기 · 작물 가져다주기 · 같이 가기)</small></p></li>
+      <li><span>4</span><p>그 주민에게 돌아가 {ASK_CHIP} <b>한 번 더</b> → 완료!</p></li>
+    </ol>
+    <small className="request-howto-note">부탁을 받지 않고 게임만 하면 미션이 끝나지 않아요.</small>
+  </div>;
+}
+
 export function StoryChecklist({ mission, items = mission.checklist, label = '메인 단계', unit = '단계', showDone = false }) {
   const walking = label === '두 발 레이스 경로';
   const done = items.filter((item) => item.done);

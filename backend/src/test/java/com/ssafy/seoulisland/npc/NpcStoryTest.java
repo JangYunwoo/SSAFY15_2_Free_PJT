@@ -67,7 +67,7 @@ class NpcStoryTest {
 
         assertThat(out.system().codePointCount(0, out.system().length()) + 2).isLessThanOrEqualTo(NpcStory.SYSTEM_BUDGET);
         assertThat(out.user().codePointCount(0, out.user().length()) + 3).isLessThanOrEqualTo(NpcStory.USER_BUDGET);
-        assertThat(out.user()).contains("장면: 2장 유나 손 게임", "강남역 무대");
+        assertThat(out.user()).contains("장면: 2장 유나 춤 게임", "강남역 무대");
         assertThat(out.user()).doesNotContain(longText);
     }
 

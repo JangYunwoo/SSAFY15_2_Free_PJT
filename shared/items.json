@@ -1,5 +1,5 @@
 {
-  "_comment": "동글스울 상점 목록 — 프론트(React)와 백엔드(Spring Boot)가 같이 읽음. 가격을 바꾸면 양쪽에 그대로 반영돼요.",
+  "_comment": "동글서울 상점 목록 — 프론트(React)와 백엔드(Spring Boot)가 같이 읽음. 가격을 바꾸면 양쪽에 그대로 반영돼요.",
   "sellRate": 0.5,
   "services": {
     "face": { "name": "얼굴 바꾸기", "price": 300 },
