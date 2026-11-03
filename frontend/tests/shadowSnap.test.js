@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { snapShadowCenter } from '../src/game/shadowSnap.js';
+import { SHADOW_SNAP_TEXELS, snapShadowCenter } from '../src/game/shadowSnap.js';
 
 // 그림자 카메라와 같은 축 (해에서 상자 가운데를 봄 · 위쪽 +y)
 function lightAxes(dir) {
@@ -12,6 +12,18 @@ function lightAxes(dir) {
 }
 const TEXEL = 60 / 2048; // 섬 해 그림자: 상자 60칸 · 지도 2048
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
+
+test('world shadow center uses a coarse texel-aligned movement step', () => {
+  const step = TEXEL * SHADOW_SNAP_TEXELS;
+  assert.equal(SHADOW_SNAP_TEXELS, 32);
+  assert.ok(step > 0.9 && step < 1);
+  const dir = new THREE.Vector3(30, 50, 25), seen = new Set();
+  for (let i = 0; i < 100; i++) {
+    const c = snapShadowCenter(new THREE.Vector3(i * 0.01, 0, i * 0.006), dir, step);
+    seen.add(`${c.x.toFixed(5)},${c.y.toFixed(5)},${c.z.toFixed(5)}`);
+  }
+  assert.ok(seen.size <= 8, `one metre of small moves used ${seen.size} shadow centers`);
+});
 
 test('그림자 상자 가운데는 해에서 본 가로 · 세로가 그림자 지도 한 칸의 정수배', () => {
   for (const dir of [new THREE.Vector3(30, 50, 25), new THREE.Vector3(-40, 16, -30), new THREE.Vector3(0.9, 0.5, 0.3)]) {
