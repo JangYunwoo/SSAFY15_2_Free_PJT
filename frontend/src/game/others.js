@@ -16,7 +16,8 @@
 //    내 화면의 그 차 모습이 같은 값을 쓰게 한 프레임 안에서는 한 번 잰 값을 같이 씀. 다른 주민 화면은 예전 tick 길 그대로
 // ============================================================
 import * as THREE from 'three';
-import { Avatar, normalizeLook } from './character.js';
+import { Avatar } from './character.js';
+import { createAvatarLodProxy } from './avatarLodProxy.js';
 import { makeTaxiBoat } from './watertaxi.js';
 import { fishingGear, WATER_Y } from './worldSeaFishing.js';
 import { remoteFishingPose } from './remoteFishingMotion.js';
@@ -46,27 +47,6 @@ const BENCH_SEAT_R = 0.3; // 받은 자리(0.02칸 단위)에서 이만큼 안�
 
 const v3 = new THREE.Vector3();
 const disposeTree = (o) => o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
-const REMOTE_PROXY_BASE = new THREE.CapsuleGeometry(0.28, 1.05, 2, 6).translate(0, 0.8, 0);
-const REMOTE_PROXY_MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
-const REMOTE_PROXY_GEO = new Map();
-const proxyColor = (value, fallback) => new THREE.Color(typeof value === 'string' ? value : fallback);
-function remoteProxyGeometry(lookIn) {
-  const look = normalizeLook(lookIn), skin = look.type === 'human' ? look.skin : look.fur;
-  const colors = [look.hair || skin, skin, look.topColors?.[0] || look.shirt, look.bottomColors?.[0] || look.pants || look.fur]
-    .map((value, i) => proxyColor(value, ['#6b4226', '#ffdcbf', '#ffffff', '#4a6fa5'][i]));
-  const key = colors.map((c) => c.getHexString()).join('|');
-  if (REMOTE_PROXY_GEO.has(key)) return REMOTE_PROXY_GEO.get(key);
-  const geometry = REMOTE_PROXY_BASE.clone(), position = geometry.attributes.position;
-  const color = new Float32Array(position.count * 3);
-  for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i), c = y > 1.46 ? colors[0] : y > 1.16 ? colors[1] : y > 0.55 ? colors[2] : colors[3];
-    color.set([c.r, c.g, c.b], i * 3);
-  }
-  geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
-  REMOTE_PROXY_GEO.set(key, geometry);
-  return geometry;
-}
-
 export class Others {
   // where(place, x, z): 주민 목록에 보여 줄 "어디에 있는지" 글자
   constructor(world, layer, { where }) {
@@ -184,10 +164,7 @@ export class Others {
     av.root.scale.setScalar(PERSON); // 내 캐릭터와 같은 크기
     av.lodParts = [...av.root.children];
     av.lodPartVisibility = av.lodParts.map((part) => part.visible);
-    av.lodProxy = new THREE.Mesh(remoteProxyGeometry(look), REMOTE_PROXY_MAT);
-    av.lodProxy.castShadow = false;
-    av.lodProxy.receiveShadow = false;
-    av.lodProxy.visible = false;
+    av.lodProxy = createAvatarLodProxy(look);
     this.world.scene.add(av.root, av.lodProxy);
     return av;
   }
