@@ -85,6 +85,7 @@ public class HomeDecorService {
     static boolean validColor(String c) { return c == null || c.matches("#[0-9a-f]{6}"); }
 
     /** 색만 칠하기 (무늬는 지움) — 예전 요청 모양 */
+    @Transactional
     public BusinessOperations.Result paint(UUID account, UUID spaceId, Part part, String color, String key) {
         return paint(account, spaceId, part, color, null, key);
     }
