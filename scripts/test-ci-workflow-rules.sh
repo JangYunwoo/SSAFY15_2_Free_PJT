@@ -31,7 +31,7 @@ reject_rule "'\$CI_PIPELINE_SOURCE == \"merge_request_event\" && \$CI_MERGE_REQU
 require_rule "'\$CI_COMMIT_BRANCH == \"master\" && \$CI_PIPELINE_SOURCE == \"push\"'"
 reject_rule "'\$CI_COMMIT_BRANCH == \"main\" && \$CI_PIPELINE_SOURCE == \"push\"'"
 
-# The promotion schedule itself only creates a guarded MR. Its MR pipeline owns the full test gate.
+# The promotion schedule itself only creates a guarded MR. Its MR pipeline owns the affected-test gate.
 promotion="$(sed -n '/^nightly-master-promotion:/,/^[A-Za-z0-9_.-]\+:/p' "$pipeline" | tr -d '\r')"
 grep -Fq 'node scripts/nightly-master-promotion.mjs' <<<"$promotion" || { echo "nightly promotion job missing" >&2; exit 1; }
 [[ "$(grep -Fxc "    - if: '\$CI_PIPELINE_SOURCE == \"schedule\" && \$NIGHTLY_MASTER_PROMOTION == \"true\"'" "$pipeline")" -ge 5 ]] || {
