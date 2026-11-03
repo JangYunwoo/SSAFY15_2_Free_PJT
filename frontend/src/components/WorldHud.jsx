@@ -30,6 +30,7 @@ import ChatBox from './ChatBox.jsx';
 import ReportDialog from './ReportDialog.jsx';
 import { MARKET_CAMERAS } from '../game/marketCamera.js';
 import Phone from './Phone.jsx';
+import CoachMarks from './CoachMarks.jsx';
 import CoopPanel from './CoopPanel.jsx';
 import CarRidePanel from './CarRidePanel.jsx';
 import { stickFrom } from '../game/joystick.js';
@@ -342,7 +343,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <img src={`${import.meta.env.BASE_URL || '/'}assets/casino-chip-red-45deg.png`} alt="" />
         <span>{casinoChips == null ? '—' : casinoChips.toLocaleString()} <small>칩</small></span>
       </div>}
-      <div className={`mapWrap${mapBig ? ' big' : ''}`}>
+      <div className={`mapWrap${mapBig ? ' big' : ''}`} data-coach="minimap">
         {mapBig && <MapSearch engine={engine} />}
         <canvas ref={mapRef} title={mapBig ? '클릭: 목적지 고르기 · 드래그: 이동 · 휠: 확대/축소 · M·Esc: 닫기' : 'M·클릭: 큰 지도 열기 · 휠: 확대/축소'} />
         {mapBig && <a className="map-attrib" href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">도로 {OSM_ATTRIBUTION} · {OSM_LICENSE}</a>}
@@ -393,6 +394,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <span className="phone-mini-label">{phone ? '닫기' : '휴대폰'}</span>
       </button>
       <ExitConfirm engine={engine} />
+      {show && !inside && <CoachMarks engine={engine} />}
       {show && tutorialOpen && <CasinoTutorial initialGame={tutorial.game} onClose={closeTutorial} />}
       {show && marketTutorialOpen && <CasinoTutorial content={MARKET_TUTORIAL} onClose={closeMarketTutorial} />}
       <ReportDialog />

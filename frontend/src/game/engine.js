@@ -4946,7 +4946,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     player.rotation.y = yaw; player.visible = true;
     resetView(); cam.yaw = yaw + Math.PI; snapCamera();
     ui.set({ touring: false, firstTutorial: null, prompt: null });
-    if (ft.replay) { tutorial.resume(); toast('튜토리얼 다시 보기 끝!'); return; }
+    if (ft.replay) { tutorial.resume(); ui.set({ coachMarksReplay: Date.now() }); return; }
     tutorialApi.finish(skipped).catch(() => { /* 다음 접속 때 다시 물어봄 */ });
     tutorial.finish(false); // 예전 첫 산책 안내는 끝낸 것으로 (메인 스토리 1장이 이어서 안내)
     toast(skipped ? '튜토리얼을 건너뛰었어요. 메뉴의 ‘튜토리얼 다시 보기’에서 언제든 다시 볼 수 있어요' : '서울섬 생활 시작! 즐거운 하루 보내요');
