@@ -39,7 +39,7 @@ function wearing(item) {
   let shown = 0;
   // 헤어는 머리째로 (머리카락만 찍으면 속이 빈 껍질이라) · 그 밖에는 그 부위 메시만
   const head = item.slot === 'hairItem' || item.slot === 'faceDeco' ? av.joints.head : null, onHead = (m) => { for (let o = m.parent; o; o = o.parent) if (o === head) return true; return false; };
-  for (const m of av.meshes) { m.visible = head ? onHead(m) : m.userData.part === item.slot; shown += m.visible; }
+  for (const m of av.meshes) { m.layers.set(0); m.visible = head ? onHead(m) : m.userData.part === item.slot; shown += m.visible; }
   av.root.traverse((o) => { if (o.isMesh && !av.meshes.includes(o)) o.visible = false; }); // 발밑 그림자
   return shown ? av : null;
 }
