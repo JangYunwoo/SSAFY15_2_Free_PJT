@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 
-export const ROULETTE_ART = Object.freeze(['roulette-cabinet-v1.png', 'chair-crest-v1.png', 'chip-face-v1.png']);
+export const ROULETTE_ART = Object.freeze(['roulette-cabinet-v1.webp', 'chair-crest-v1.webp', 'chip-face-v1.webp']);
 
 export async function decorateRoulettePreview(model) {
   const maps = await Promise.all(ROULETTE_ART.map(async (file) => {
-    const texture = await new THREE.TextureLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}textures/casino/${file}`);
+    const texture = await new THREE.TextureLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}textures/casino/runtime/${file}`);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
     return texture;
