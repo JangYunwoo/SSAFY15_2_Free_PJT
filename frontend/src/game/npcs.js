@@ -58,7 +58,6 @@ export class Villager {
     this.lodPartVisibility = this.lodParts.map((part) => part.visible);
     this.lodProxy = createAvatarLodProxy(def.look);
     this.lodProxy.position.copy(this.av.root.position);
-    this.lodProxy.rotation.y = this.av.root.rotation.y;
     this.lodProxy.scale.copy(this.av.root.scale);
     world.scene.add(this.lodProxy);
     this.detailed = true;
@@ -76,7 +75,6 @@ export class Villager {
     const distance = focus ? Math.hypot(focus.x - this.av.root.position.x, focus.z - this.av.root.position.z) : Infinity;
     this.setDetailed(villagerUsesDetail(distance, this.detailed));
     this.lodProxy.position.copy(this.av.root.position);
-    this.lodProxy.rotation.y = this.av.root.rotation.y;
     this.lodProxy.scale.copy(this.av.root.scale);
     if (!this.detailed) return;
     if (this.dance) { this.dance(this.av, dt, t + this.ph, this); return; }

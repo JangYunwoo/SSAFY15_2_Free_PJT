@@ -28,10 +28,12 @@ test('distant villagers use one proxy and restore their full avatar nearby', () 
   }, 0, 0, 0);
   let animations = 0;
   villager.av.animate = () => { animations++; };
+  villager.av.root.rotation.y = 1.2;
 
   villager.update(1 / 60, 1, { x: 30, z: 0 });
   assert.equal(villager.lodProxy.visible, true);
   assert.equal(villager.lodProxy.material.customProgramCacheKey(), 'seoulisland-toon', 'proxy follows the curved world shader');
+  assert.equal(villager.lodProxy.rotation.y, 0, 'faceted proxy stays fixed instead of appearing to spin');
   assert.ok(villager.lodParts.every((part) => !part.visible));
   assert.equal(animations, 0, 'hidden full avatar does no animation work');
 

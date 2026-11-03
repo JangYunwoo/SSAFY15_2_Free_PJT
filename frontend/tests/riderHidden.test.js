@@ -303,6 +303,7 @@ test('remote: distant residents use one low-poly proxy and restore their full av
 
   step({ ...pose(null), x: 70, z: 0 });
   assert.equal(r().av.lodProxy.visible, true);
+  assert.equal(r().av.lodProxy.rotation.y, 0, 'faceted proxy stays fixed while the resident turns');
   assert.ok(r().av.lodProxy.geometry.attributes.color, 'proxy keeps hair, skin, shirt and pants colors in one draw');
   assert.ok(r().av.lodParts.every((part) => !part.visible));
   assert.equal(visibleMeshCount(r().av.root) + visibleMeshCount(r().av.lodProxy), 1);
