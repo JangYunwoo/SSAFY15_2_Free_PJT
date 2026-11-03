@@ -159,7 +159,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.syncObserverAvatar({players:[{id:'local',look:this.ctx.save.look}],observer:'local'},{id:'local',look:this.ctx.save.look});this.player.visible = true; this.player.position.set(0,battleHeight(0,0),0); this.camera.fov = 46; this.camera.position.set(2.8, 2.5, 4.8); this.camera.lookAt(-1.1,.9,0); this.camera.updateProjectionMatrix();
     miniHud({ title: this.meta.title, maxHearts: 0, score: 0, combo: '', showTimer: false, hint: '그림은 외형만 변경 · 카테고리가 성능 결정 · 경기 시작은 빈손' });
     this.workshopLoading = true;this.workshopTab=tab;
-    const loading=main&&!this.entryPrepared?new BattleEntryLoading({onExit:()=>{const quit=document.getElementById('quitMini');if(quit)quit.click();else this.leave();},onRetry:()=>{if(this.presentation.ready)void this.openMain();else location.reload();},reload:!this.presentation.ready}):null;
+    const loading=main&&!this.entryPrepared?new BattleEntryLoading({onExit:()=>{const quit=document.getElementById('quitMini');if(quit)quit.click();else location.href='/';},onRetry:()=>{if(this.presentation.ready)void this.openMain();else location.reload();},reload:!this.presentation.ready}):null;
     this.entryLoading=loading;loading?.setProgress(this.assetProgress);
     if(main){this.workshopView='multiplayer';this.state='multiplayer';this.multiplayerScreen='entry';this.ensureMultiplayerView().showEntry({rooms:[],loading:true,busy:true});}
     else this.paintWorkshop();

@@ -13,6 +13,7 @@ import { buildSubway, STATIONS, LINE2 } from './subway.js';
 import { buildPiers, WaterTaxi } from './watertaxi.js';
 import { SurvivalSoloGame } from './minigames/survivalSolo.js';
 import { GAMES } from './minigames/index.js';
+import { enterDedicatedBattle } from './battleEntryRoute.js';
 import {renderMinigameScene} from './minigameRendering.js';
 import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
 import { sfx } from './sfx.js';
@@ -485,6 +486,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), companion: () => miniEntry?.companion || null, world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
     return games[key];
   };
+  const openBattlePage = () => enterDedicatedBattle({
+    remember: () => rememberPos(0, true),
+    flush: () => save.flush(true),
+  });
 
   let mode = 'make';
   let avatar = null, player = null;
@@ -3793,6 +3798,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   // 이번 판이 메인 스토리 미니게임 미션 판인가 (미션 중 · 유나의 K-팝 포즈 챌린지) → 게임 소개 창에서 카메라를 먼저 권한다 (키보드도 인정)
   function enterMinigame(it) {
+    if (it.game === 'battleroyale') { openBattlePage(); return; }
     miniEntry = it; mini = getGame(it.game);
     mini.storyMission = mainStory.minigameMission(it.game);
     transition(() => setMode('mini'));
@@ -5589,8 +5595,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (car.driving || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear(); coop.release();
       ui.set({ bag: null, questLog: null, garage: null, phone: null, photo: null });
-      miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('battleroyale');
-      transition(() => setMode('mini'));
+      openBattlePage();
     },
     // 📱 폰: app = null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail' — 다른 창을 여는 앱은 폰을 닫고 그 창을 엶
     openPhone(app = null, extra = {}) {
