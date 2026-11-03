@@ -14,8 +14,8 @@ workflow:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_DRAFT == "true"
       when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE =~ /^(push|pipeline|trigger)$/'
-    # develop 전체 테스트 뒤 master 승격 (GitLab 파이프라인 스케줄).
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"'
+    # develop 스케줄은 전체 테스트만 실행하며 운영 브랜치를 자동 변경하지 않는다.
     - if: '$CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "schedule"'
 
 stages:
@@ -110,7 +110,7 @@ backend-test:
   parallel: 2
   timeout: 30m
   variables:
-    PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-test-count.sh scripts/backend-test-shard.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/run-backend-postgres-tests.sh scripts/migration-upgrade-check.sh scripts/check-migration-immutable.sh scripts/test-check-migration-immutable.sh scripts/check-deploy-scripts.sh scripts/test-check-deploy-scripts.sh scripts/check-ci-report-secrets.sh scripts/test-check-ci-report-secrets.sh scripts/promote-develop-to-master.sh scripts/test-promote-develop-to-master.sh"
+    PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-test-count.sh scripts/backend-test-shard.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/run-backend-postgres-tests.sh scripts/migration-upgrade-check.sh scripts/check-migration-immutable.sh scripts/test-check-migration-immutable.sh scripts/check-deploy-scripts.sh scripts/test-check-deploy-scripts.sh scripts/check-ci-report-secrets.sh scripts/test-check-ci-report-secrets.sh"
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   cache:
     - key:
@@ -163,8 +163,6 @@ backend-test:
         - scripts/test-check-migration-immutable.sh
         - scripts/check-deploy-scripts.sh
         - scripts/test-check-deploy-scripts.sh
-        - scripts/promote-develop-to-master.sh
-        - scripts/test-promote-develop-to-master.sh
         - scripts/check-ci-report-secrets.sh
         - scripts/test-check-ci-report-secrets.sh
         - .gitlab-ci.yml
@@ -196,7 +194,6 @@ backend-test:
     - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-selection-audit.sh ]; then bash scripts/test-selection-audit.sh; fi
     - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-check-migration-immutable.sh ]; then bash scripts/test-check-migration-immutable.sh; fi
     - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-check-deploy-scripts.sh ]; then bash scripts/test-check-deploy-scripts.sh; fi
-    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-promote-develop-to-master.sh ]; then bash scripts/test-promote-develop-to-master.sh; fi
     - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-check-ci-report-secrets.sh ]; then bash scripts/test-check-ci-report-secrets.sh; fi
     # MR 보고(ci-report 잡)에 선택 이유 줄(어느 규칙 · 어느 파일)을 남긴다. 몇 초.
     - if [ "$CI_NODE_INDEX" = 1 ] && [ "$TEST_MODE" = related ]; then mkdir -p ci-report; timeout 120 bash scripts/backend-test-plan.sh > /dev/null 2> ci-report/backend-plan.txt || true; fi
@@ -399,28 +396,14 @@ checks:
       - ci-report/
       - economy-sim.md
 
-# develop 스케줄은 전체 테스트가 끝난 뒤 master 를 fast-forward 한다.
-promote-master:
-  stage: deploy
-  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
-  tags:
-    - ec2-test
-  interruptible: false
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "schedule" && $SYNC_MASTER == "1"'
-  resource_group: production-promotion
-  cache: []
-  script:
-    - bash scripts/promote-develop-to-master.sh
-
-# master 갱신은 검증된 develop 승격 또는 hotfix merge 이므로 바로 배포한다.
+# main 갱신은 검증된 develop → main MR 또는 main hotfix merge 이므로 바로 배포한다.
 deploy-ec2:
   stage: deploy
   interruptible: false
   tags:
     - ec2-deploy
   rules:
-    - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE =~ /^(push|pipeline|trigger)$/'
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"'
   resource_group: production
   variables:
     GIT_STRATEGY: fetch

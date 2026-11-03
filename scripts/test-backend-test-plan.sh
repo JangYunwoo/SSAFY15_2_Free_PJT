@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Snapshot of what scripts/backend-test-plan.sh selects for representative changes.
-# 간단 규칙 (2026-11-02): MR 은 바뀐 폴더 테스트만. 공통 패키지 · 역참조 승격 없음 (전체는 main 하루 한 번 스케줄).
+# 간단 규칙 (2026-11-02): MR 은 바뀐 폴더 테스트만. 공통 패키지 · 역참조 승격 없음 (전체는 develop 스케줄).
 # Run from anywhere; the planner reads paths relative to the repository root.
 set -euo pipefail
 
