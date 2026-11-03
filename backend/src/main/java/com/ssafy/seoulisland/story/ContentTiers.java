@@ -47,15 +47,15 @@ public final class ContentTiers {
      * (C급은 처음부터 열려 있어 C급 콘텐츠는 여기에 둘 필요가 없다. 예전 줄은 게이트 규칙이 바뀌어도 그대로 둔다.)
      */
     private static final Map<String, Mission> MISSIONS = Map.ofEntries(
-            // 2장: C급 미니게임 아무거나 한 판 (C급이 처음부터 열려 지금은 확인용)
-            Map.entry("TRY_MINIGAME", new Mission(2, soloGamesOf(ContentTier.C))),
-            // 2장: 물가 낚시 (낚시 미니게임 포함) → 수산시장 판매
-            Map.entry("TRY_FISHING", Mission.of(2, "FISHING", "fish")),
-            // 2장: 정착 지원금(메일) → 부동산에서 텃밭 분양 → 씨앗 · 심기 · 물 · 수확 → 작물 판매
-            Map.entry("TRY_FARMING", Mission.of(2, "FARMING", "PROPERTY")),
-            // 2장 먹고살기는 첫 수확과 농부의마켓 판매까지 농사 기능을 이어서 연다.
-            Map.entry("FARM_HARVEST", Mission.of(2, "FARMING")),
-            Map.entry("SELL_AT_BOOTH", Mission.of(2, "FARMING")),
+            // 3장: C급 미니게임 아무거나 한 판 (C급이 처음부터 열려 지금은 확인용)
+            Map.entry("TRY_MINIGAME", new Mission(3, soloGamesOf(ContentTier.C))),
+            // 3장: 물가 낚시 (낚시 미니게임 포함) → 수산시장 판매
+            Map.entry("TRY_FISHING", Mission.of(3, "FISHING", "fish")),
+            // 3장: 정착 지원금(메일) → 부동산에서 텃밭 분양 → 씨앗 · 심기 · 물 · 수확 → 작물 판매
+            Map.entry("TRY_FARMING", Mission.of(3, "FARMING", "PROPERTY")),
+            // 3장 먹고살기는 첫 수확과 농부의마켓 판매까지 농사 기능을 이어서 연다.
+            Map.entry("FARM_HARVEST", Mission.of(3, "FARMING")),
+            Map.entry("SELL_AT_BOOTH", Mission.of(3, "FARMING")),
             // 3장: 면허 → 서버 판정 첫 레이스
             Map.entry("GET_DRIVING_LICENSE", Mission.of(3, "RACING")),
             Map.entry("COMPLETE_FIRST_RACE", Mission.of(3, "RACING")),

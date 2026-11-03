@@ -58,7 +58,7 @@ class ContentTierGatePostgresTest {
 
     @Test
     void theMinigameMissionStillOpensCButNotBTier() {
-        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='TRY_MINIGAME' WHERE player_id=?", playerId);
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='TRY_MINIGAME' WHERE player_id=?", playerId);
 
         assertThat(minigames.start(playerId, "fruit").gameId()).isEqualTo("fruit");
         assertThatThrownBy(() -> minigames.start(playerId, "soccer"))

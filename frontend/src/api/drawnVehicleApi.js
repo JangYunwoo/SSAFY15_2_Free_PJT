@@ -35,5 +35,6 @@ export const SAVE_ERROR = {
   VEHICLE_MODEL_NOT_OWNED: '고른 성능 모델을 가지고 있지 않아요.',
   SOURCE_FILE_NOT_FOUND: '원본 그림을 다시 올려야 해요.',
   INVALID_DRAWN_VEHICLE: '저장할 수 없는 탈것 정보예요.',
+  STORY_TWO_VIEW_REQUIRED: '2단계 첫 자동차는 정면과 측면을 모두 그리거나 올려야 해요.',
   AUTH_REQUIRED: '로그인하면 저장할 수 있어요.',
 };

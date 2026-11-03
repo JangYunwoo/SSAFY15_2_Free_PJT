@@ -97,6 +97,9 @@ test('확인창은 두 그림을 보여 주고 AI 실패 시 두 그림으로 �
   assert.match(panel, /loadSide: blobImage\(side\), sideBlob: side/);
   assert.match(panel, /view: lastAiView/);
   assert.match(panel, /URL.revokeObjectURL\(aiAsk.sideUrl\)/);
+  assert.match(panel, /currentChapter === 2 && story\.currentStep === 'CREATE_STARTER_VEHICLE'/);
+  assert.match(panel, /starterRequired \? \['both'\] : TARGET_VIEWS\[target\]/);
+  assert.match(panel, /정면과 측면을 모두 그리거나 이미지로 올려야 해요/);
 });
 
 test('그림 업로드 중 계정이 바뀌면 다음 그림 전송과 유료 접수를 중단한다', async () => {
