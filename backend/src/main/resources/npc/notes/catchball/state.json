@@ -1,32 +1,28 @@
 [
   {"id": "catchball.where_here.1", "kind": "reply", "topic": "where_here", "polish": "allow", "says": ["여기가 어디야?", "여기 어디야?", "지금 어디야?", "어디에 있어?"], "keys": ["여기어디", "여기가어디", "어디야", "어디에있", "어디있어", "여기는어디"], "replies": [
-    {"text": "음…여기? {about}이야.", "emotion": "neutral"},
-    {"text": "그러니까, 지금 {about}이야. 공 날아오면 피해사슴.", "emotion": "neutral"},
-    {"text": "고척스카이돔 앞이야. 공이 제일 이상하게 튀는 데.", "emotion": "neutral"},
-    {"text": "고척돔 옆 숙소 근처야. 창문 열면 돔 지붕이 보여.", "emotion": "neutral", "when": {"slot": ["sleep", "notebook"]}},
-    {"text": "음…벽 앞이야. 공이 왜 저기로 튀는지 재고 있었어.", "emotion": "neutral", "when": {"slot": ["toss"]}}
+    {"text": "여기? {about}이야.", "emotion": "neutral"},
+    {"text": "지금은 {about}이야. 마침 잘 왔어.", "emotion": "happy"},
+    {"text": "고척스카이돔 근처야. 섬에서 공 던지기 제일 좋은 데.", "emotion": "happy"},
+    {"text": "돔 옆 내 숙소 앞이야. 공책이 여기저기 있지?", "emotion": "neutral", "when": {"slot": ["sleep", "notebook"]}},
+    {"text": "돔 앞 연습장이야. 내 마운드.", "emotion": "happy", "when": {"slot": ["pitching", "lab"]}}
   ]},
   {"id": "catchball.relation.1", "kind": "reply", "topic": "relation", "polish": "allow", "says": ["우리 어떤 사이야?", "우리 무슨 사이야?", "나 알아?", "우리 친해?"], "keys": ["어떤사이", "무슨사이", "우리사이", "나알아", "우리친해", "나누군지"], "replies": [
-    {"text": "음…처음 보는 얼굴이야. 아직은 궁금한 사람.", "emotion": "neutral", "when": {"bond": ["new"]}},
-    {"text": "몇 번 봤지. 올 때마다 뭘 물어볼지 생각해 둬.", "emotion": "happy", "when": {"bond": ["known"]}},
-    {"text": "{name}…그러니까, 친구야. 궁금한 거 같이 따져 주는.", "emotion": "happy", "when": {"bond": ["friend"]}},
-    {"text": "{name}, 답 찾으면 공책 첫 장 너한테 제일 먼저 보여 줄게사슴.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "음…어떤 사이냐고? 그거 생각보다 어려운 질문이네.", "emotion": "neutral"},
-    {"text": "그러니까… 그건 좀 더 보고 정해도 돼?", "emotion": "neutral"}
+    {"text": "오늘 처음 봤지? 아직 데이터가 부족하지만 느낌은 괜찮아.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "몇 번 봤잖아. 얼굴 보면 반가운 사이야.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}, 우리 친구잖아. 공 던지다가 네 생각 날 때도 있어.", "emotion": "happy", "when": {"bond": ["friend"]}},
+    {"text": "{name}은 물음표 공 처음 받아 줄 사람이야. 그 정도야.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "어떤 사이냐고? 이렇게 얘기하면 벌써 꽤 괜찮은 사이지.", "emotion": "neutral"}
   ]},
   {"id": "catchball.request_status.1", "kind": "reply", "topic": "request_status", "polish": "allow", "says": ["네가 부탁한 거 어떻게 하면 돼?", "부탁한 거 뭐였지?", "부탁 뭐였어?", "부탁할 거 있어?"], "keys": ["부탁"], "replies": [
-    {"text": "음…지금은 부탁할 거 없어. 생기면 말할게.", "emotion": "neutral", "when": {"request": ["new"]}},
-    {"text": "{request}, 음… 그거면 돼, 급한 건 아니야.", "emotion": "neutral", "when": {"request": ["open"]}},
-    {"text": "그러니까, {request}. 끝나면 어땠는지도 알려 줘사슴.", "emotion": "neutral", "when": {"request": ["open"]}},
-    {"text": "벌써 했어? 음…어떻게 했는지 궁금하네, 얘기해 줘.", "emotion": "surprised", "when": {"request": ["ready"]}},
-    {"text": "오늘 건 벌써 끝났잖아. 고마워, 공책에 적어 둘게.", "emotion": "happy", "when": {"request": ["done"]}},
-    {"text": "부탁? 음…공이 왜 튀는지 알게 되면 그거 알려 줘.", "emotion": "neutral"}
+    {"text": "오늘은 부탁할 거 없어. 생기면 먼저 말할게.", "emotion": "neutral", "when": {"request": ["new"]}},
+    {"text": "{request}, 그거 부탁했었지. 급한 거 아니니까 천천히 해 줘.", "emotion": "neutral", "when": {"request": ["open"]}},
+    {"text": "벌써 해 줬어? 어떻게 했는지 과정이 궁금하다.", "emotion": "surprised", "when": {"request": ["ready"]}},
+    {"text": "오늘 부탁은 벌써 다 들어줬잖아. 진짜 고마워.", "emotion": "happy", "when": {"request": ["done"]}},
+    {"text": "부탁? 흠, 지금은 딱히 없어, 생기면 말할게.", "emotion": "neutral"}
   ]},
   {"id": "catchball.remember_ask.1", "kind": "reply", "topic": "remember_ask", "polish": "allow", "says": ["내 이름 기억나?", "내가 한 말 기억해?", "나 기억나?", "내 강아지 이름 기억나?"], "keys": ["기억나", "기억해", "기억하", "잊었", "까먹"], "replies": [
-    {"text": "음…얘기한 건 기억나. 근데 자세한 건 흐릿해, 다시 말해 줄래?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
-    {"text": "너랑 말한 건 맞는데 정확히는 모르겠어. 공책에 적게 한 번 더 알려 줘.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
-    {"text": "미안, 기억 안 나. 다시 말해 주면 공책에 적어 둘게.", "emotion": "sad"},
-    {"text": "음…그러니까 왜 잊었는지 궁금하네. 일단 다시 알려 줘.", "emotion": "neutral"},
-    {"text": "생각해 봤는데 모르겠어. 천천히 다시 말해 줘사슴.", "emotion": "neutral"}
+    {"text": "우리 전에 얘기한 건 기억나. 근데 자세한 건 흐릿해, 다시 알려 줄래?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "미안, 공책을 어디 뒀는지 몰라서 확인을 못 하겠어. 다시 말해 주면 꼭 적을게.", "emotion": "sad"},
+    {"text": "흠, 확실하지 않아. 다시 알려 주면 이번엔 공책에 적어 둘게.", "emotion": "neutral"}
   ]}
 ]

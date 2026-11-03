@@ -1,90 +1,91 @@
 [
   {"id": "claw.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
-    {"text": "{place}? 좋아, 가는 길에 재밌는 거 있으면 다 들르자냥.", "emotion": "happy"},
-    {"text": "{place}까지 걸어서? 오, 마침 걸으면서 생각할 게 있었어.", "emotion": "happy"},
-    {"text": "가게는 잠깐 문 닫지 뭐. {place} 가자!", "emotion": "happy", "when": {"doing": ["work"]}}
+    {"text": "{place}요? 좋아요, 걸으면서 생각 정리도 되고요.", "emotion": "neutral"},
+    {"text": "가죠. {place}까지 가는 길은 내가 계산해 둘게요.", "emotion": "happy"},
+    {"text": "기계 잠가 두고 갈게요. {place}, 가죠.", "emotion": "neutral", "when": {"doing": ["work"]}}
   ]},
   {"id": "claw.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
-    {"text": "차로 {place}? 좋아, 창밖으로 간판 세면서 갈래.", "emotion": "happy"},
-    {"text": "{place}까지 태워 준다고? 굽은 길에서 몸이 어느 쪽으로 쏠리나 재 볼 거다냥.", "emotion": "happy"}
+    {"text": "{place}까지 태워 준다니 고맙네요. 안전띠부터 매죠.", "emotion": "happy"},
+    {"text": "차로 가면 시간이 반으로 줄죠. {place}로 가요.", "emotion": "neutral"}
   ]},
   {"id": "claw.accept.follow.1", "topic": "accept.follow", "replies": [
-    {"text": "어디 가는데? 몰라도 돼, 재밌어 보이니까 따라간다냥.", "emotion": "happy"},
-    {"text": "좋아, 앞장서. 길 잘못 들면 내가 반박할게.", "emotion": "happy"}
+    {"text": "앞장서요. 어디로 가는지는 가면서 맞혀 볼게요.", "emotion": "neutral"},
+    {"text": "따라가죠. 길 고르는 솜씨 좀 봅시다.", "emotion": "happy"}
   ]},
   {"id": "claw.accept.go_back.1", "topic": "accept.go_back", "replies": [
-    {"text": "그럼 난 가게로 돌아갈게. 오늘 얘기 공책에 적어 둬야지.", "emotion": "happy"},
-    {"text": "알았어. 재밌었다냥, 또 데리고 다녀.", "emotion": "happy"}
+    {"text": "그럼 가게로 돌아갈게요. 오늘 동선은 나쁘지 않았어요.", "emotion": "happy"},
+    {"text": "고마웠어요. 기계들이 기다리니 이만 가 볼게요.", "emotion": "neutral"}
   ]},
   {"id": "claw.accept.end.1", "topic": "accept.end", "replies": [
-    {"text": "그래, 또 와. 다음엔 내가 이긴다냥.", "emotion": "happy"},
-    {"text": "잘 가! 밤길엔 간판 불빛 따라가면 안 헤매.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+    {"text": "그래요, 조심히 가요.", "emotion": "neutral"},
+    {"text": "잘 가요. 밤길은 밝은 쪽으로 다니고요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "잘 가요. 나는 가게 문 열 준비나 해야겠네요.", "emotion": "neutral", "when": {"time": ["morning", "noon"]}}
   ]},
   {"id": "claw.accept.play.1", "topic": "accept.play", "replies": [
-    {"text": "{game} 좋아! 대신 지면 깨끗이 인정하기다냥.", "emotion": "happy"},
-    {"text": "{game} 한 판? 이길 방법 벌써 세 개 떠올랐어.", "emotion": "happy"}
+    {"text": "{game}, 좋아요. 이길 확률부터 따져 보고 시작하죠.", "emotion": "happy"},
+    {"text": "한 판 하죠. 대신 봐주는 건 없어요.", "emotion": "neutral"},
+    {"text": "흠, {game}이라. 해 봅시다.", "emotion": "neutral"}
   ]},
   {"id": "claw.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
-    {"text": "으음… 지금은 자는 시간이야, 이론상 아무것도 못 해.", "emotion": "sad"},
-    {"text": "{name}, 미안, 눈이 안 떠져. 일어나면 꼭 가자냥.", "emotion": "sad", "when": {"bond": ["friend"]}},
-    {"text": "이론상 지금은 자는 시간이야. {until}쯤 일어나면 가자냥.", "emotion": "sad", "when": {"until": ["set"]}}
+    {"text": "지금은 잘 시간이에요. 해 뜨고 한참 뒤에 다시 와요.", "emotion": "neutral"},
+    {"text": "{name}, 미안해요. 눈이 안 떠져서 다음에 가죠.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "지금은 자는 시간이에요. {until}쯤 일어나니 그때 불러요.", "emotion": "neutral", "when": {"until": ["set"]}}
   ]},
   {"id": "claw.refuse.water.1", "topic": "refuse.water", "replies": [
-    {"text": "물가? 털 젖는 건 절대 안 돼, 다른 데로 가자냥.", "emotion": "angry"},
-    {"text": "물 근처는 사양할게. 이건 반대로 생각해 봐도 싫어.", "emotion": "scared"}
+    {"text": "물가는 오늘은 사양할게요. 무릎이 축축한 걸 싫어해서요.", "emotion": "neutral"}
   ]},
   {"id": "claw.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
-    {"text": "오늘은 그럴 기분이 아니야. 다음에 하자.", "emotion": "sad"}
+    {"text": "오늘은 판을 벌일 기분이 아니에요. 다음에 하죠.", "emotion": "sad"},
+    {"text": "흠, 오늘은 조용히 있고 싶네요.", "emotion": "sad"}
   ]},
-  {"id": "claw.refuse.reason.1", "kind": "refuse", "topic": "refuse.reason", "replies": [
-    {"text": "왜 가야 되는데? 재밌는 이유 하나만 대 봐, 그럼 다음엔 바로 간다냥.", "emotion": "neutral"},
-    {"text": "이유가 없잖아. 재밌는 이유 하나 들고 다시 와.", "emotion": "happy"},
-    {"text": "이유가 아직 약해. 조금 더 친해지면 이유 없이도 따라간다냥.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+  {"id": "claw.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
+    {"text": "지금은 가게를 지켜야 해서요. 끝나고 가죠.", "emotion": "neutral"},
+    {"text": "집게 힘을 맞추는 중이라 손을 못 떼요.", "emotion": "neutral"},
+    {"text": "{name}, 아쉽네요. 일 끝나면 내가 먼저 찾을게요.", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금은 가게를 봐야 해요. {until}쯤 끝나니 그때 가죠.", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "일하는 중엔 자리를 안 비워요. 조금 더 친해지면 예외를 둘지도 모르죠.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ], "polish": "never"},
   {"id": "claw.refuse.shy.1", "topic": "refuse.shy", "replies": [
-    {"text": "처음 본 사이에 졸졸 따라가는 건 좀 그렇다. 얘기 좀 더 하고 가자.", "emotion": "neutral"},
-    {"text": "처음 본 사이엔 좀 그래. 조금 더 친해지면 졸졸 따라간다.", "emotion": "neutral", "when": {"refused": ["chance"]}}
+    {"text": "우리 아직 서로 패를 다 못 봤잖아요. 조금 더 얘기하고 가죠.", "emotion": "neutral"},
+    {"text": "처음 보는 사람을 바로 따라가진 않아요. 조금 더 친해지면 그때 가죠.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ]},
   {"id": "claw.refuse.play.1", "topic": "refuse.play", "replies": [
-    {"text": "{game}? 하고는 싶은데 지금은 준비가 안 돼, 다음에 꼭 붙자냥.", "emotion": "sad"},
-    {"text": "{game}은 이론부터 세우고 할래. 다음에 하자.", "emotion": "neutral"}
+    {"text": "{game}은 지금 같이 할 사람이 모자라요. 다음에 하죠.", "emotion": "neutral"}
   ]},
   {"id": "claw.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
-    {"text": "{game}은 내 분야가 아니야. 그건 사양할게.", "emotion": "neutral"},
-    {"text": "그건 계산이 안 서서 안 해. 다른 놀이 하자냥.", "emotion": "neutral"}
+    {"text": "{game}은 내 판이 아니에요. 낚시나 카트라면 해 보죠.", "emotion": "neutral"}
   ]},
   {"id": "claw.refuse.together.1", "topic": "refuse.together", "replies": [
-    {"text": "우리 지금 같이 다니는 중이잖아. 여기서 먼저 헤어지고 말해.", "emotion": "neutral"}
+    {"text": "이미 같이 다니고 있잖아요. 여기서 한 번 끊고 다시 하죠.", "emotion": "neutral"}
   ]},
   {"id": "claw.refuse.busy.1", "topic": "refuse.busy", "replies": [
-    {"text": "오늘은 벌써 약속이 꽉 찼다냥. 다음에 가자.", "emotion": "sad"},
-    {"text": "먼저 약속한 손님들이 있어. 그거 끝나면 갈게.", "emotion": "neutral"}
+    {"text": "오늘 일정은 이미 다 찼어요. 다음에 하죠.", "emotion": "neutral"}
   ]},
   {"id": "claw.refuse.away.1", "topic": "refuse.away", "replies": [
-    {"text": "어디 있어? 옆에 와야 같이 가지.", "emotion": "neutral"}
+    {"text": "너무 멀리 있어요. 가까이 와야 같이 가죠.", "emotion": "neutral"}
   ]},
   {"id": "claw.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
-    {"text": "거긴 처음 듣는 데야. 내가 아는 데로 가자냥.", "emotion": "surprised"}
+    {"text": "그런 곳은 처음 들어요. 아는 데로 가죠.", "emotion": "surprised"}
   ]},
   {"id": "claw.refuse.here.1", "topic": "refuse.here", "replies": [
-    {"text": "나 계속 여기 있었는데? 가게 잘 지키고 있어.", "emotion": "neutral"}
+    {"text": "나는 계속 여기 있었어요.", "emotion": "neutral"}
   ]},
   {"id": "claw.button.leave.1", "topic": "button.leave", "replies": [
-    {"text": "그럼 난 다시 가게로 갈게. 오늘 재밌었다냥.", "emotion": "happy"},
-    {"text": "여기까지! 새 이론 떠올랐으니 공책 쓰러 가야겠다.", "emotion": "happy"},
-    {"text": "이제 골목 마저 구경할게. 또 불러.", "emotion": "happy", "when": {"doing": ["walk"]}},
-    {"text": "으아암, 이제 진짜 자야겠다. 잘 가.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+    {"text": "그럼 가게로 돌아갈게요. 오늘 고마웠어요.", "emotion": "happy"},
+    {"text": "여기까지 하죠. 또 봐요.", "emotion": "neutral"},
+    {"text": "뒷방 가서 좀 쉬어야겠네요. 수고했어요.", "emotion": "neutral", "when": {"doing": ["rest", "sleep"]}}
   ]},
   {"id": "claw.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
-    {"text": "좋아, {until}에 {place}! 시간 되면 내가 먼저 부를게냥.", "emotion": "happy"}
+    {"text": "{until}에 {place}, 적어 둘게요. 늦지 않을 거예요.", "emotion": "happy"},
+    {"text": "좋아요, {until}에 {place}에서 봅시다.", "emotion": "neutral"}
   ], "polish": "allow"},
   {"id": "claw.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
-    {"text": "약속 시간이다! {place} 가자, 가는 길에 재밌는 얘기 해 줄게.", "emotion": "happy"}
+    {"text": "약속한 시간이에요. {place}로 가죠.", "emotion": "happy"}
   ], "polish": "never"},
   {"id": "claw.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
-    {"text": "오늘은 목이 좀 잠겼어. 짧게만 떠들자냥.", "emotion": "neutral"}
+    {"text": "오늘은 쉬는 날이라 짧게만 얘기할게요. 같이 다니는 건 다음에요.", "emotion": "neutral"}
   ], "polish": "never"},
   {"id": "claw.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
-    {"text": "‘{nick}’, 나 말하는 거냥? 좋다냥, 앞으로 그렇게 불러 줘!", "emotion": "happy"}
+    {"text": "‘{nick}’이라. 나쁘지 않네요, 그렇게 불러요.", "emotion": "happy"}
   ], "polish": "never"}
 ]

@@ -63,7 +63,7 @@ class FishingAdminServiceTest {
             assertThat(db.queryForObject("SELECT count(*) FROM admin_actions WHERE admin_player_id=? AND action='FISH_GRADE_MIX_UPDATE'",
                     Long.class, me)).isEqualTo(1L);
         } finally {
-            admin.updateMix(me, new MixUpdate("SHORE", Map.of("S+", 0.0, "S", 0.5, "A", 5.5, "B", 22.0, "C", 72.0), "되돌림"));
+            admin.updateMix(me, new MixUpdate("SHORE", beforeMix.get(FishingRules.Access.SHORE), "되돌림"));
         }
         assertThat(rules.current().mix()).as("mix restored").isEqualTo(beforeMix);
         assertThat(rules.current().species()).as("species").isEqualTo(beforeSpecies);
@@ -73,6 +73,7 @@ class FishingAdminServiceTest {
     @Test
     void species_can_be_edited_and_hidden_but_not_broken() {
         UUID me = player("ADMIN");
+        long gobyPrice = rules.current().byCode("GOBY").price();
         assertThatThrownBy(() -> admin.updateSpecies(me, "GOBY", new SpeciesUpdate(null, "X", null, null, null, "등급 테스트")))
                 .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_GRADE_INVALID");
         assertThatThrownBy(() -> admin.updateSpecies(me, "GOBY", new SpeciesUpdate("송사리", null, null, null, null, "이름 중복")))
@@ -87,7 +88,7 @@ class FishingAdminServiceTest {
             assertThat(rules.current().pool(new FishingRules.Conditions("HAN_RIVER", FishingRules.Access.SHORE, false, "SPRING", "BASIC")))
                     .noneMatch(e -> e.species().code().equals("GOBY"));
         } finally {
-            admin.updateSpecies(me, "GOBY", new SpeciesUpdate(null, null, 4L, null, true, "되돌림"));
+            admin.updateSpecies(me, "GOBY", new SpeciesUpdate(null, null, gobyPrice, null, true, "되돌림"));
         }
         assertThat(rules.current().byCode("GOBY").visible()).isTrue();
     }

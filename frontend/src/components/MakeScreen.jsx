@@ -185,7 +185,7 @@ export default function MakeScreen({ engine }) {
         <div className="make-foot">
           <button type="button" className="btn" onClick={() => go(step - 1)} disabled={busy}>{step === 0 ? '처음으로' : '이전'}</button>
           {cur.id === 'done'
-            ? <button type="button" className="btn big green" onClick={start} disabled={busy}>{busy ? '이사 가는 중…' : '동글스울로 출발!'}</button>
+            ? <button type="button" className="btn big green" onClick={start} disabled={busy}>{busy ? '이사 가는 중…' : '동글서울로 출발!'}</button>
             : <div className="make-foot-actions">
               {cur.id === 'name' && account && !nicknameLocked && <button type="button" className="btn" disabled={checking || !name.trim()} onClick={checkNickname}>{checking ? '확인 중…' : '중복 확인'}</button>}
               <button type="button" className="btn green" disabled={busy || (cur.id === 'name' && !nameCanContinue)} onClick={() => go(step + 1)}>다음 ▶</button>

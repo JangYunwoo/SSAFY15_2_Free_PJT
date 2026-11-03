@@ -27,7 +27,9 @@ import com.ssafy.seoulisland.npc.NpcLlm.NpcLlmException;
  */
 class NpcSixOnlyLlmTest {
 
-    static final List<String> SIX = List.of("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk");
+    /** AI 주민 16명 (6인방 + 설계 ai-npc-world S4 새 주민 10명) — MBTI 16가지 하나씩 · 여자 8 남자 8 */
+    static final List<String> SIX = List.of("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk",
+            "garden", "chicken", "fish", "fruit", "claw", "locks", "catchball", "parade", "gunner", "actor");
 
     /** 스위치를 켜지 않은 실제 기본 서비스 (자리 넉넉한 GPU) */
     static NpcChatService service(NpcLlm llm) {
@@ -41,10 +43,10 @@ class NpcSixOnlyLlmTest {
     }
 
     @Test
-    @DisplayName("데이터: llm 칸은 6인방만 true, 기존 주민은 17명 (김싸피 · 몽실 · 보리 · 스토리 주민 포함)")
+    @DisplayName("데이터: llm 칸은 AI 주민 16명만 true, 나머지 주민은 14명 (김싸피 · 몽실 · 보리 · 스토리 주민 포함)")
     void onlySixAreAi() {
         assertThat(NpcPeople.PERSONA_CODES.stream().filter(NpcPeople::llm).toList()).containsExactlyInAnyOrderElementsOf(SIX);
-        assertThat(others()).hasSize(17).contains("rangi", "mongsil", "bori");
+        assertThat(others()).hasSize(14).contains("rangi", "mongsil", "bori");
         assertThat(others().stream().filter(c -> NpcPeople.of(c).story() != null).toList()).as("스토리 주민도 알고리즘 쪽").isNotEmpty();
     }
 

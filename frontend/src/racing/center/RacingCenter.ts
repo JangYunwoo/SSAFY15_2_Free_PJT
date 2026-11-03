@@ -630,7 +630,7 @@ export class RacingCenter {
   }
 
   /** 맵 고르기 (실제 맵 · 랜덤 · 오늘의 서킷). 예전 맵 화면 · 공통 흐름 혼자 맵 화면이 같이 쓴다. */
-  /** 맵 고르기: 탭(동글스울 코스 · 랜덤 맵 · 오늘의 서킷) + 그 탭 내용. 예전 맵 화면 · 공통 흐름 혼자 맵 화면이 같이 쓴다. */
+  /** 맵 고르기: 탭(동글서울 코스 · 랜덤 맵 · 오늘의 서킷) + 그 탭 내용. 예전 맵 화면 · 공통 흐름 혼자 맵 화면이 같이 쓴다. */
   private mapChoices(): string {
     const s = this.selection;
     const tab = (to: RaceSelection['map'], label: string) => chip(`map:${to}`, label, s.map === to);
@@ -638,7 +638,7 @@ export class RacingCenter {
       : s.map === 'random' ? `<div class="rc-chips rc-seedrow"><span class="rc-note">시드</span><input class="rc-seed" type="number" inputmode="numeric" min="1" max="999999999" value="${s.seed}" aria-label="시드"><button type="button" class="rc-chip" data-act="reroll">🎲 다시 뽑기</button></div>
           <p class="rc-note">같은 시드 = 같은 맵. 친구에게 시드를 알려 주면 같은 맵에서 달릴 수 있어요.</p>`
       : `<p class="rc-note">📅 ${kstDate()} · 오늘 하루 동안 모두 같은 맵이에요.</p>`;
-    return `<div class="rc-tabs" role="tablist">${tab('track', '🏝️ 동글스울 코스')}${tab('random', '🎲 랜덤 맵')}${tab('daily', '📅 오늘의 서킷')}</div>${body}`;
+    return `<div class="rc-tabs" role="tablist">${tab('track', '🏝️ 동글서울 코스')}${tab('random', '🎲 랜덤 맵')}${tab('daily', '📅 오늘의 서킷')}</div>${body}`;
   }
 
   /**
@@ -798,7 +798,7 @@ export class RacingCenter {
   }
 
   /**
-   * 혼자 맵 화면 (4단계): 레이스 설정 한 줄씩 + 탭(동글스울 코스 · 랜덤 맵 · 오늘의 서킷) + 그 탭 내용 + 출발.
+   * 혼자 맵 화면 (4단계): 레이스 설정 한 줄씩 + 탭(동글서울 코스 · 랜덤 맵 · 오늘의 서킷) + 그 탭 내용 + 출발.
    * 고른 맵의 모양 · 거리 · 코너 · 예상 랩 · 특징은 오른쪽(mapFocus)에 한 번만. 랭크전은 서버가 고름 / 코스 고르기.
    */
   private soloMapBody(): string {
@@ -865,7 +865,7 @@ export class RacingCenter {
   }
 
   /**
-   * 이번 판 사람들 = 동글스울 주민: AI 선수(이름 · 레이싱 슈트 · 헬멧, 카트는 자리에 앉음)와 관중 외형 6가지.
+   * 이번 판 사람들 = 동글서울 주민: AI 선수(이름 · 레이싱 슈트 · 헬멧, 카트는 자리에 앉음)와 관중 외형 6가지.
    * names 가 있으면(랭크전 서버 AI · 같이 달리는 주민) 그 이름의 주민을, 없으면 시드로 고른다. 주민을 못 불러오면 예전 그대로.
    */
   private async raceNpcs(tier: TierId, count: number, seed: number, names?: string[]): Promise<{ aiDrivers?: { name: string; look?: unknown }[]; crowdLooks?: NpcLookLite[] }> {
@@ -982,7 +982,7 @@ export class RacingCenter {
     const s = this.selection;
     const m = this.member();
     const login = (what: string) => `<span class="rc-tile-sub">로그인하면 ${what}</span>`;
-    return `<p class="rc-collab"><span>동글 <em>스울</em></span><i aria-hidden="true">♥</i><b>×</b><strong>F1 RACING</strong></p>
+    return `<p class="rc-collab"><span>동글 <em>서울</em></span><i aria-hidden="true">♥</i><b>×</b><strong>F1 RACING</strong></p>
       <p class="rc-lead">카트에서 F1까지, 티어로 올라가는 섬 레이싱 리그</p>
       <div class="rc-home">
         <section class="rc-play">
@@ -1998,7 +1998,7 @@ function trackCard(t: { id: string; name: string; location: string; lengthKm: nu
   return `<button type="button" class="rc-card rc-track ${selected ? 'selected' : ''}" data-act="${act}">
     <svg class="rc-minimap" viewBox="0 0 60 60" aria-hidden="true"><polygon points="${pts}"/><circle cx="${(4 + i.outline[0][0] * 52).toFixed(1)}" cy="${(4 + i.outline[0][1] * 52).toFixed(1)}" r="3"/></svg>
     <strong>${icon}${esc(t.name)}</strong>
-    <span>${esc(t.location)}${island ? ' · 동글스울 지도' : ''}</span>
+    <span>${esc(t.location)}${island ? ' · 동글서울 지도' : ''}</span>
     <span>${i.km} km · 코너 ${i.corners} · ${lap ? `예상 랩 ${formatTime(lap)}` : ''}</span>
     <span>난이도 ${'★'.repeat(i.difficulty)}${'☆'.repeat(5 - i.difficulty)} · ${CHARACTER[i.character]} · ${OVERTAKE[i.overtaking]}</span></button>`;
 }

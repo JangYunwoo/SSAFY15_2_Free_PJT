@@ -347,6 +347,7 @@ export function QaChecklist({ onOpenTicket }) {
   const items = CHECKLIST.sections.flatMap((s) => s.items);
   const done = items.filter((i) => results[i.id]);
   const failed = items.filter((i) => results[i.id]?.status === 'FAIL');
+  const mustLeft = items.filter((i) => i.must && results[i.id]?.status !== 'PASS');
   return (
     <section>
       <div className="row">
@@ -354,20 +355,20 @@ export function QaChecklist({ onOpenTicket }) {
           <input list="qa-releases" value={release} onChange={(e) => setRelease(e.target.value.replace(/[^\w.:-]/g, ''))} maxLength={40} />
           <datalist id="qa-releases">{releases.map((r) => <option key={r} value={r} />)}</datalist>
         </label>
-        <span className="muted">{done.length}/{items.length} 확인 · 실패 {failed.length}</span>
+        <span className="muted">{done.length}/{items.length} 확인 · 실패 {failed.length} · 필수 남음 {mustLeft.length}</span>
       </div>
-      <p className="muted">항목은 <code>docs/qa/checklist.json</code> 에서 고쳐요. 실패한 항목은 [티켓 만들기] 한 번이면 QA 보드에 올라가요.</p>
+      <p className="muted">[필수] 항목이 하나라도 통과가 아니면 배포하지 마세요. 항목은 <code>docs/qa/checklist.json</code> 에서 고쳐요. 실패한 항목은 [티켓 만들기] 한 번이면 QA 보드에 올라가요.</p>
       {error && <p className="error">{error}</p>}
       {release && CHECKLIST.sections.map((s) => (
         <div key={s.id} className="card inner">
-          <h3>{s.title}</h3>
+          <h3>{s.title} <small className="muted">{s.items.filter((i) => results[i.id]).length}/{s.items.length}</small></h3>
           <table>
             <tbody>
               {s.items.map((it) => {
                 const r = results[it.id];
                 return (
                   <tr key={it.id} className={r ? `qa-${r.status.toLowerCase()}` : ''}>
-                    <td>{it.text}<br /><small className="muted">{it.id}{r ? ` · ${r.by} ${when(r.updatedAt)}` : ''}</small></td>
+                    <td>{it.must && <strong>[필수] </strong>}{it.text}{it.how && <><br /><small>확인 방법: {it.how}</small></>}<br /><small className="muted">{it.id}{r ? ` · ${r.by} ${when(r.updatedAt)}` : ''}</small></td>
                     <td className="qa-buttons">
                       {Object.entries(QA_LABEL).map(([v, l]) => (
                         <button key={v} type="button" className={r?.status === v ? '' : 'ghost'} onClick={() => mark(it.id, v)}>{l}</button>

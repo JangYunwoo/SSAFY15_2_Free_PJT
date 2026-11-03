@@ -1,0 +1,9 @@
+[
+  {"id": "fruit.fallback.1", "topic": "fallback", "replies": [
+    {"text": "아이고, 그건 이모가 잘 모르는 얘기다. 과일이나 시장 얘기면 자신 있는데!", "emotion": "neutral"},
+    {"text": "무슨 뜻인지 쉽게 풀어서 말해 줄래, 얘?", "emotion": "neutral"},
+    {"text": "아이고, 손님 받느라 정신이 없네. 무슨 얘기였는지 천천히 알려 줄래?", "emotion": "neutral", "when": {"slot": ["market", "sale"]}},
+    {"text": "으음, 이모 자는 중이었어. 내일 트럭으로 오면 그때 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "골목 이웃들이랑 수다 떠느라 정신 팔렸다. 무슨 얘기였는지 다시 알려 줄래?", "emotion": "neutral", "when": {"slot": ["stroll"]}}
+  ]}
+]

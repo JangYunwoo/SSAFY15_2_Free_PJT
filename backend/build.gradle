@@ -6,7 +6,7 @@ plugins {
 
 group = 'com.ssafy'
 version = '1.0.0'
-description = '동글스울 백엔드 (세션 인증 · 과일 퀘스트 · 코인 원장)'
+description = '동글서울 백엔드 (세션 인증 · 과일 퀘스트 · 코인 원장)'
 
 java {
     toolchain {

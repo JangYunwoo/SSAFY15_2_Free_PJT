@@ -1,5 +1,5 @@
 // ============================================================
-//  동글스울 지도로 만든 레이싱 코스 (레이싱 경험 5단계): 우리 섬 지도(game/seoulMap.js)의 실제 도로로 닫힌 코스를 굽는다.
+//  동글서울 지도로 만든 레이싱 코스 (레이싱 경험 5단계): 우리 섬 지도(game/seoulMap.js)의 실제 도로로 닫힌 코스를 굽는다.
 //   1. 도로가 아닌 땅 덩어리(블록) 찾기 → 2. 이웃 블록을 사이 도로째 합쳐 키우기 → 3. 둘레가 전부 섬 도로이고 구멍이 없으면
 //   그 둘레 도로 한가운데를 중심선으로 → 4. 코너를 클래스 최소 반경으로 둥글게 · 클래스마다 크기(칸 → m) →
 //   5. 구마다 · 모양마다 다양하게 골라 shared/racing-tracks/seoul-isl-*.json (서울 코스와 같은 형식) + maps.json 에 등록.
@@ -279,7 +279,7 @@ function scenery(path, scale, width, seed) {
       buildings.push([h, 0, ...ring(0.14)]);
     }
   }
-  return { attribution: '경치: 동글스울 지도 (자체 제작)', buildings, forests, water, parking: [], roads: [] };
+  return { attribution: '경치: 동글서울 지도 (자체 제작)', buildings, forests, water, parking: [], roads: [] };
 }
 
 // 4. 클래스마다 고르기: 길이 범위 안, 코너 많고 구가 다양하게 (같은 블록 겹침 적게)
@@ -335,8 +335,8 @@ for (const [tier, picks] of Object.entries(chosen)) {
     km = Math.round(km / 10) / 100;
     const name = `${x.gu.name.replace(/구$/, '')} ${c.label === '카트' ? '카트 블록' : '시가지'} 서킷`;
     const doc = {
-      id, name, location: `동글스울 ${x.gu.name}`, roads: [], km, roadWidth: c.width, runoff: 3, theme: 'parkland',
-      points, scenery: scenery(x.path, x.scale, c.width, made + 7), attribution: '코스: 동글스울 지도 도로 (자체 제작)',
+      id, name, location: `동글서울 ${x.gu.name}`, roads: [], km, roadWidth: c.width, runoff: 3, theme: 'parkland',
+      points, scenery: scenery(x.path, x.scale, c.width, made + 7), attribution: '코스: 동글서울 지도 도로 (자체 제작)',
     };
     // 같은 길을 거꾸로 도는 코스 (출발점은 그대로): 코너 순서 · 오르막 내리막이 달라 다른 서킷
     const rev = { ...doc, id: `${id}-rev`, name: `${name} 역방향`, points: [points[0], ...points.slice(1).reverse()] };

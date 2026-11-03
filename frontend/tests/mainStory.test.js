@@ -457,8 +457,8 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
     1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '홍대 둘러보기', '레미와 대화', '김싸피에게 폰으로 보고'],
     2: ['지하철로 보리에게', '배달', '강남 유나 만나기', '미니게임', '낚시', '농사', '보리와 첫 수확', '농부의마켓 판매', '첫 생활비 모으기'],
     3: ['두 발 레이스', '면허 취득', '냥 내고 첫 차 사기', '일반전 완주', '아이템전 완주'],
-    4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '주민 부탁 완료', '오리배 한 판'],
-    5: ['레미 전달 부탁 완료'],
+    4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '오리배 한 판'],
+    5: ['주민 부탁 완료'],
     6: ['다섯 단서 조합', '석촌호수 러버덕 보기', '비밀 작업실 해금'],
   };
   for (const [chapter, labels] of Object.entries(expected)) {
@@ -503,10 +503,10 @@ test('walking checkpoints are circles: anywhere inside the radius counts, outsid
 });
 
 test('chapter checklist marks only the first unfinished task active', () => {
-  mainStory.snapshot = { ...snapshot, currentChapter: 4, currentStep: 'BUILD_NPC_AFFECTION',
+  mainStory.snapshot = { ...snapshot, currentChapter: 4, currentStep: 'SETTLE_UPKEEP',
     completedSteps: [{ stepCode: 'CONSULT_REALTOR' }, { stepCode: 'BUY_FIRST_HOME' }, { stepCode: 'PLACE_FIRST_FURNITURE' }, { stepCode: 'REPAY_STORY_LOAN' }] };
   assert.deepEqual(mainStory.mission().checklist.map(({ done, active }) => ({ done, active })), [
-    { done: true, active: false }, { done: true, active: false }, { done: true, active: false }, { done: true, active: false },
+    { done: true, active: false }, { done: true, active: false }, { done: true, active: false },
     { done: false, active: true }, { done: false, active: false },
   ]);
 });
@@ -588,6 +588,7 @@ test('fishing step teaches casting first, then routes to Noryangjin once a fish 
   assert.equal(await story.syncFishCatch(async () => ({ items: [{ caughtAt: '2026-10-28T02:00:00Z' }] })), true);
   view = story.presentation();
   assert.match(view.speech, /잡았구나! 이제 노량진 수산시장 매입상에게 팔아 보자/);
+  assert.match(view.speech, /수상택시를 타고 바다로 나가 봐\. 출항권 없이 배를 멈추기만 하면 배 위에서 낚을 수 있어/, '첫 물고기 뒤 배낚시 팁');
   assert.deepEqual(view.buttons[0], { action: 'main_story_job_fishing', label: '노량진으로 길 안내' });
 
   story.adopt({ ...base, currentStep: 'TRY_FARMING' });
@@ -637,7 +638,7 @@ test('chapter two farming stops after planting and watering', () => {
   const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
   const expected = {
     FUND: ['main_story_job_farm_fund', '시청으로 길 안내', /서울시청 민원실에서 생활 정착 지원금 520냥/],
-    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /② 성북구 「동글스울 부동산」/],
+    LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /② 성북구 「동글서울 부동산」/],
     SEEDS: ['main_story_job_farm_seeds', '농장 상점으로 길 안내', /③ 수상택시로 농장섬/],
     PLANT: ['main_story_job_farm_plant', '농장 빌딩으로 길 안내', /④ .*심고 물을 주자/],
     HARVEST: ['main_story_job_farm_harvest', '농장 빌딩으로 길 안내', /오늘은 여기까지.*다 자라면 다음 장/],
@@ -661,7 +662,7 @@ test('chapter two farming stops after planting and watering', () => {
   }
   assert.equal(farmingGuide({ ...farming, farmingStep: undefined }), null);
   mainStory.snapshot = farming;
-  assert.match(mainStory.presentation().speech, /성북 동글스울 부동산 너구리.*농장섬.*보리.*씨앗을 사서 심고 물/);
+  assert.match(mainStory.presentation().speech, /성북 동글서울 부동산 너구리.*농장섬.*보리.*씨앗을 사서 심고 물/);
   assert.doesNotMatch(mainStory.line('TRY_FARMING'), /수확해서 팔기 순서/);
   assert.match(mainStory.line('FARM_HARVEST'), /다 자란 작물을 하나 수확/);
   assert.match(mainStory.line('SELL_AT_BOOTH'), /농부의마켓 채소 부스/);
@@ -680,7 +681,7 @@ test('chapter two farming stops after planting and watering', () => {
 // Value: protects=AI-free required story (2번작업 2단계); fails_when=a removed AI/doodle step returns to the checklist or the copy asks for AI chat/3D; why_new=TALK_WITH_AI_NPC, AI_3D_TRANSFORM, USE_CREATION, FIRST_DOODLE were removed; seam=none; no_claim=server transitions (MainStorySixPhasePostgresTest)
 test('required story runs on fixed Kimssafy lines without AI chat, AI 3D or the wall doodle', () => {
   const removed = ['FIRST_DOODLE', 'TALK_WITH_AI_NPC', 'AI_3D_TRANSFORM', 'USE_CREATION'];
-  for (const [chapter, currentStep] of [[1, 'TALK_TO_LOCAL'], [4, 'BUILD_NPC_AFFECTION'], [5, 'FULFILL_NPC_COMMISSION']]) {
+  for (const [chapter, currentStep] of [[1, 'TALK_TO_LOCAL'], [4, 'TRY_TEAM_SPORT'], [5, 'FULFILL_NPC_COMMISSION']]) {
     mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: chapter, currentStep, completedSteps: [] };
     const mission = mainStory.mission();
     const view = mainStory.presentation();
@@ -702,9 +703,24 @@ test('2막 성장: 첫 차 저축 · 유지비 진행률을 서버 숫자 그대
     stepProgress: { step: 'SETTLE_UPKEEP', current: 500, target: 440, sources: null, sourcesTarget: null, bill: 140, settled: false } };
   assert.equal(stepProgressView(upkeep).ratio, 1);
   assert.equal(stepProgressView(upkeep).note, '이번 주 유지비 140냥');
+  // 먼저 냈으면 남길 잔액만 모으면 완료 (1102: 예전엔 "다음 주에 다시 내도 돼요"로 막혔다)
+  const paidFirst = { ...upkeep, stepProgress: { ...upkeep.stepProgress, current: 120, target: 300, settled: true } };
+  assert.deepEqual(stepProgressView(paidFirst), { label: '지갑 / 남길 잔액', current: '120', target: '300', ratio: 0.4,
+    note: '이번 주 유지비는 냈어요. 지갑에 300냥 이상 모이면 완료돼요.' });
   // 다른 단계의 진행률 · 진행률 없는 단계는 그리지 않는다
   assert.equal(stepProgressView({ ...upkeep, currentStep: 'BUILD_NPC_AFFECTION' }), null);
   assert.equal(stepProgressView({ ...snapshot, currentStep: 'TRY_DELIVERY' }), null);
+});
+
+test('경복궁 한 바퀴: 서버가 시계방향 순서로 인정한 체크포인트만큼 HUD 진행이 찬다 (QA story1.gyeongbok)', () => {
+  const lap = (completedSteps) => stepProgressView({ ...snapshot, currentChapter: 1, currentStep: 'TOUR_GWANGHWAMUN', completedSteps, stepProgress: null });
+  assert.deepEqual(lap([]), { label: '경복궁 한 바퀴', current: '0', target: '6', unit: '곳', ratio: 0, note: '다음: 광화문 왼쪽 (시계방향)' });
+  const two = lap([{ stepCode: 'REUNION_TALK' }, { stepCode: 'GYEONGBOK_LAP_GATE_WEST' }, { stepCode: 'GYEONGBOK_LAP_WEST_WALL' }]);
+  assert.equal(two.current, '2');
+  assert.equal(two.ratio, 2 / 6);
+  assert.equal(two.note, '다음: 경복궁 북서쪽 모서리 (시계방향)');
+  // 반대로 돌면 서버가 다음 칸이 아닌 체크포인트를 인정하지 않아 completedSteps 에 없다 → 그대로
+  assert.equal(lap([{ stepCode: 'GYEONGBOK_LAP_GATE_WEST' }]).current, '1');
 });
 
 test('새 단계를 건너 온 예전 계정도 체크리스트가 되돌아가지 않는다', () => {

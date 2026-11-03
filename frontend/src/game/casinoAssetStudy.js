@@ -54,9 +54,9 @@ export async function buildCasinoAssetStudy(id) {
   const { scene: model } = await new GLTFLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}models/${spec.file}.glb`);
   if (id === 'roulette') await decorateRoulettePreview(model);
   else {
-    const entries = [['felt', 'casino-jacquard-v1.png'], ['velvet', 'chair-velvet-v1.png'], ['crest', 'chair-crest-v1.png'], ['fascia', 'terminal-filigree-v1.png']];
+    const entries = [['felt', 'casino-jacquard-v1.webp'], ['velvet', 'chair-velvet-v1.webp'], ['crest', 'chair-crest-v1.webp'], ['fascia', 'terminal-filigree-v1.webp']];
     const art = Object.fromEntries(await Promise.all(entries.map(async ([key, file]) => {
-      const texture = await new THREE.TextureLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}textures/casino/${file}`);
+      const texture = await new THREE.TextureLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}textures/casino/runtime/${file}`);
       texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
       return [key, texture];
     })));

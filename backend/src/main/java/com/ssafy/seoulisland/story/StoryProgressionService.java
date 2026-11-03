@@ -636,20 +636,6 @@ public class StoryProgressionService {
         }
         if (p != null && p.chapter() == 3) {
             Instant since = phaseStartedAt(playerId, 2, p.startedAt());
-            // S8 배포 직전 2장에서 이미 수확한 진행자는 그 수확을 재사용하고 판매부터 이어 간다.
-            // 새 진행자는 2장 완료 이후의 수확과 같은 작물 판매만 인정한다.
-            Instant farmSince = "true".equals(stepEvidence(playerId, "TRY_FARMING"))
-                    ? stepCompletedAt(playerId, "TRY_FISHING", since) : since;
-            if ("FARM_HARVEST".equals(p.step()) && harvestedCrop(playerId, farmSince)) {
-                completeStep(playerId, 3, "FARM_HARVEST", Map.of("verifiedBy", "farm_harvest"));
-                setStepIf(playerId, 3, "FARM_HARVEST", "SELL_AT_BOOTH");
-                p = progress(playerId);
-            }
-            if ("SELL_AT_BOOTH".equals(p.step()) && completedFarmLoop(playerId, farmSince)) {
-                completeStep(playerId, 3, "SELL_AT_BOOTH", Map.of("verifiedBy", "harvest_then_same_crop_sale"));
-                setStepIf(playerId, 3, "SELL_AT_BOOTH", "WALKING_CHALLENGE");
-                p = progress(playerId);
-            }
             // 첫 차 그리기 · 장착은 필수에서 뺐음: 머물던 계정은 면허 시험부터 (완료 기록 · 보상은 그대로).
             if (REMOVED_PHASE_THREE_STEPS.contains(p.step())) {
                 setStepIf(playerId, 3, p.step(), "GET_DRIVING_LICENSE");
@@ -686,7 +672,7 @@ public class StoryProgressionService {
             // 집 초대 · 김싸피 AI 대화는 필수에서 뺐음: 그 단계에 머물던 계정은 주민 부탁으로 넘긴다 (보상은 그대로).
             // 상환 전에 그 단계로 온 예전 계정은 대출 상환부터 한다.
             if (REMOVED_PHASE_FOUR_STEPS.contains(p.step())) {
-                setStepIf(playerId, 4, p.step(), hasStep(playerId, "REPAY_STORY_LOAN") ? "BUILD_NPC_AFFECTION" : "REPAY_STORY_LOAN");
+                setStepIf(playerId, 4, p.step(), hasStep(playerId, "REPAY_STORY_LOAN") ? "TRY_TEAM_SPORT" : "REPAY_STORY_LOAN");
                 p = progress(playerId);
             }
             // 가구 배치도 필수에서 뺐음 (집 꾸미기는 완료 조건이 아니다, 2번작업 5단계): 상환 전이면 상환, 끝났으면 유지비 정산으로.
@@ -710,28 +696,28 @@ public class StoryProgressionService {
                 setStepIf(playerId, 4, "REPAY_STORY_LOAN", afterRepay());
                 p = progress(playerId);
             }
-            // 유지비 정산 (2번작업 5단계): 4장 시작 뒤 주간 유지비를 한 번 내고, 낸 뒤 잔액이 목표 이상이어야 한다. 음수면 관문을 끈다(롤백).
+            // 유지비 정산 (2번작업 5단계): 4장 시작 뒤 주간 유지비를 한 번 내고, 지갑에 목표 잔액 이상을 남긴다. 음수면 관문을 끈다(롤백).
+            //  순서는 묻지 않는다 (1102): 낸 순간 잔액이 모자랐어도 그 뒤 지갑이 목표 이상이 되면 완료 — 예전엔 다음 주까지 막혔다
             if (SETTLE_UPKEEP.equals(p.step())) {
                 UpkeepPaid paid = upkeepPaid(playerId, since);
-                if (upkeepKeepBalance < 0 || paid != null) {
-                    completeStep(playerId, 4, SETTLE_UPKEEP, paid == null ? Map.of("gateDisabled", true)
-                            : Map.of("verifiedBy", "upkeep_settlements", "settlementId", paid.id().toString(), "balanceAfter", paid.balanceAfter()));
-                    setStepIf(playerId, 4, SETTLE_UPKEEP, "BUILD_NPC_AFFECTION");
+                UpkeepPaid later = paid == null && upkeepKeepBalance >= 0 ? upkeepThenBalance(playerId, since) : null;
+                if (upkeepKeepBalance < 0 || paid != null || later != null) {
+                    completeStep(playerId, 4, SETTLE_UPKEEP, paid != null
+                            ? Map.of("verifiedBy", "upkeep_settlements", "settlementId", paid.id().toString(), "balanceAfter", paid.balanceAfter())
+                            : later != null ? Map.of("verifiedBy", "upkeep_then_balance", "settlementId", later.id().toString(), "balanceNow", later.balanceAfter())
+                            : Map.of("gateDisabled", true));
+                    setStepIf(playerId, 4, SETTLE_UPKEEP, "TRY_TEAM_SPORT");
                     p = progress(playerId);
                 }
             }
-            if ("BUILD_NPC_AFFECTION".equals(p.step()) && completedNpcRequest(playerId, stepCompletedAt(playerId, "REPAY_STORY_LOAN", since))) {
-                completeStep(playerId, 4, "BUILD_NPC_AFFECTION", Map.of("verifiedBy", "npc_requests"));
+            // 4장 주민 부탁은 뺐음 (5장 '주민이랑 친해지기'와 같은 일, 1102): 그 단계에 머물던 계정은 오리배로 넘긴다.
+            if ("BUILD_NPC_AFFECTION".equals(p.step())) {
                 setStepIf(playerId, 4, "BUILD_NPC_AFFECTION", "TRY_TEAM_SPORT");
                 p = progress(playerId);
             }
-            // S9 이전에 주민 부탁까지 끝낸 4장 진행자도 이미 끝낸 일을 반복하지 않고 오리배부터 이어 간다.
-            if (hasStep(playerId, "BUILD_NPC_AFFECTION")) {
-                setStepIf(playerId, 4, "BUILD_NPC_AFFECTION", "TRY_TEAM_SPORT");
-                p = progress(playerId);
-            }
+            // 오리배는 4장에서 마지막으로 끝낸 단계 뒤부터 센다
             if ("TRY_TEAM_SPORT".equals(p.step())
-                    && completedDuckboat(playerId, stepCompletedAt(playerId, "BUILD_NPC_AFFECTION", since))) {
+                    && completedDuckboat(playerId, phaseStartedAt(playerId, 4, since))) {
                 completeStep(playerId, 4, "TRY_TEAM_SPORT", Map.of("verifiedBy", "duckboat_result"));
             }
             if (hasStep(playerId, "TRY_TEAM_SPORT") && gates.allowsEntry("ACT3")) {
@@ -750,7 +736,8 @@ public class StoryProgressionService {
                 setStepIf(playerId, 5, p.step(), "FULFILL_NPC_COMMISSION");
                 p = progress(playerId);
             }
-            if ("FULFILL_NPC_COMMISSION".equals(p.step()) && completedNpcDelivery(playerId, since)) {
+            // 주민이랑 친해지기: 오리배 뒤 아무 주민 부탁이나 하나 (종류 상관없음, 4장 주민 부탁을 여기로 옮김 1102)
+            if ("FULFILL_NPC_COMMISSION".equals(p.step()) && completedNpcRequest(playerId, since)) {
                 completeStep(playerId, 5, "FULFILL_NPC_COMMISSION", Map.of("verifiedBy", "npc_requests"));
             }
             if (hasStep(playerId, "FULFILL_NPC_COMMISSION")) {
@@ -941,9 +928,9 @@ public class StoryProgressionService {
         return new Act1Income(((Number) row.get("sources")).intValue(), ((Number) row.get("net")).longValue());
     }
 
-    /** 상환 다음 단계: 유지비 관문이 켜져 있으면 유지비 정산, 아니면 주민 부탁. */
+    /** 상환 다음 단계: 유지비 관문이 켜져 있으면 유지비 정산, 아니면 오리배. */
     private String afterRepay() {
-        return upkeepKeepBalance < 0 ? "BUILD_NPC_AFFECTION" : SETTLE_UPKEEP;
+        return upkeepKeepBalance < 0 ? "TRY_TEAM_SPORT" : SETTLE_UPKEEP;
     }
 
     public record UpkeepPaid(UUID id, long balanceAfter) {}
@@ -954,6 +941,16 @@ public class StoryProgressionService {
                 SELECT id,balance_after FROM upkeep_settlements WHERE player_id=? AND created_at>=? AND balance_after>=?
                  ORDER BY created_at LIMIT 1
                 """).params(playerId, Timestamp.from(since), Math.max(0, upkeepKeepBalance))
+                .query((rs, i) -> new UpkeepPaid(rs.getObject(1, UUID.class), rs.getLong(2))).optional().orElse(null);
+    }
+
+    /** since 뒤 유지비를 한 번이라도 냈고 지금 지갑이 목표 이상이면 그 첫 정산 + 지금 잔액 (없으면 null). */
+    private UpkeepPaid upkeepThenBalance(UUID playerId, Instant since) {
+        return db.sql("""
+                SELECT s.id, p.coin_balance FROM upkeep_settlements s JOIN players p ON p.id=s.player_id
+                 WHERE s.player_id=? AND s.created_at>=? AND p.coin_balance>=?
+                 ORDER BY s.created_at LIMIT 1
+                """).params(playerId, Timestamp.from(since), upkeepKeepBalance)
                 .query((rs, i) -> new UpkeepPaid(rs.getObject(1, UUID.class), rs.getLong(2))).optional().orElse(null);
     }
 
@@ -1046,8 +1043,6 @@ public class StoryProgressionService {
             """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private Instant stepCompletedAt(UUID id, String code, Instant fallback) { return db.sql("SELECT completed_at FROM main_story_step_completions WHERE player_id=? AND step_code=?")
             .params(id, code).query((rs, n) -> rs.getTimestamp(1).toInstant()).optional().orElse(fallback); }
-    private String stepEvidence(UUID id, String code) { return db.sql("SELECT evidence_json->>'priorHarvest' FROM main_story_step_completions WHERE player_id=? AND step_code=?")
-            .params(id, code).query(String.class).optional().orElse(null); }
     private Instant phaseStartedAt(UUID id, int previousChapter, Instant fallback) {
         return db.sql("SELECT max(completed_at) FROM main_story_step_completions WHERE player_id=? AND chapter=?")
                 .params(id, previousChapter).query((rs, n) -> {
@@ -1124,8 +1119,6 @@ public class StoryProgressionService {
         return loan == null ? null : repayment(playerId, loan.loanId());
     }
     private boolean completedNpcRequest(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND state='done' AND done_at>=?)")
-            .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    private boolean completedNpcDelivery(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND kind='deliver' AND state='done' AND done_at>=?)")
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean completedDuckboat(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(

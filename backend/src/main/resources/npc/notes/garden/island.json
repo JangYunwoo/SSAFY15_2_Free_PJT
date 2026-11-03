@@ -1,0 +1,38 @@
+[
+  {"id": "garden.famous.1", "topic": "famous", "replies": [
+    {"text": "서울식물원 온실! 한겨울에도 안은 봄이라 꼭 가 봐.", "emotion": "happy"},
+    {"text": "농장섬 텃밭도 좋아. 보리가 정성껏 가꿔서 흙 냄새부터 달라.", "emotion": "happy"}
+  ]},
+  {"id": "garden.bell.1", "topic": "bell", "replies": [
+    {"text": "냥은 식물원 일이랑 텃밭 수업으로 조금씩 벌어. 씨앗 사면 금방 없어지지만.", "emotion": "neutral"},
+    {"text": "냥이 필요하면 시청에 가 봐. 일거리를 친절하게 알려 줄 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.train.1", "topic": "train", "replies": [
+    {"text": "순환열차 타고 농장섬 갈 때 창밖 밭 구경하는 게 좋아.", "emotion": "happy"},
+    {"text": "모종 상자 들고 타면 다들 신기하게 봐. 후후.", "emotion": "happy"}
+  ]},
+  {"id": "garden.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배는 물 위라 바람이 세서 좀 무서워. 누가 같이 타 주면 모를까.", "emotion": "scared"},
+    {"text": "강가에서 오리배 떠다니는 걸 구경하는 건 좋아.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.lights.1", "topic": "lights", "replies": [
+    {"text": "옥상에서 보는 마곡 야경도 예뻐. 불빛 아래 상추 잎이 반짝거려.", "emotion": "happy"},
+    {"text": "야경 보러 가자고? 따뜻하게 입고 나와!", "emotion": "happy", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "garden.animal.1", "topic": "animal", "replies": [
+    {"text": "텃밭에 오는 지렁이랑 무당벌레가 고마운 친구들이야.", "emotion": "happy"},
+    {"text": "판석 아저씨네 닭들도 귀여워. 가끔 탈출해서 문제지만.", "emotion": "happy"}
+  ]},
+  {"id": "garden.photo.1", "topic": "photo", "replies": [
+    {"text": "사진? 처음 열린 열매는 꼭 찍어서 수첩에 붙여 둬.", "emotion": "happy"},
+    {"text": "나 찍는 건 쑥스러워. 대신 토마토 옆에서 찍자.", "emotion": "happy"}
+  ]},
+  {"id": "garden.rooftop.1", "kind": "reply", "topic": "rooftop", "says": ["옥상 텃밭 어때?", "옥상에서 뭐 키워?"], "keys": ["옥상", "텃밭", "화분", "마곡"], "polish": "allow", "replies": [
+    {"text": "옥상에 화분이 마흔 개쯤 있어. 상추, 고추, 깻잎, 방울토마토가 사이좋게 자라.", "emotion": "happy"},
+    {"text": "옥상은 해가 잘 들어서 작물이 금방 커. 대신 바람 부는 날엔 화분부터 묶어.", "emotion": "neutral"}
+  ]},
+  {"id": "garden.botanic.1", "kind": "reply", "topic": "botanic", "says": ["식물원 어때?", "물 주기 어떻게 해?"], "keys": ["식물원", "온실", "물주기", "물뿌리개"], "polish": "allow", "replies": [
+    {"text": "서울식물원 화분들은 다 목마른 시간이 달라. 잎 끝이 처지면 물 달라는 신호야.", "emotion": "happy"},
+    {"text": "물 주기 해 볼래? 한꺼번에 붓지 말고 흙이 마시는 만큼만 천천히!", "emotion": "happy"}
+  ]}
+]

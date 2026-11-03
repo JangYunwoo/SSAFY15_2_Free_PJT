@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-#  동글스울 역할별 blue/green 활성화 견본 — 1번 작업 5 · 7단계 (docs/ops/server-roles.md)
+#  동글서울 역할별 blue/green 활성화 견본 — 1번 작업 5 · 7단계 (docs/ops/server-roles.md)
 #
 #  deploy/activate-drain.sh.sample (main 하나) 을 역할마다 쓸 수 있게 넓힌 것.
 #  운영 /usr/local/bin/seoulisland-activate.sh 의 이미지 이름 · env 파일 줄은 운영 값 그대로 둔다.

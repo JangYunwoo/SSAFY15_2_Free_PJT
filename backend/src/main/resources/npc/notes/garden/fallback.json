@@ -1,0 +1,9 @@
+[
+  {"id": "garden.fallback.1", "topic": "fallback", "replies": [
+    {"text": "미안, 그건 내가 잘 모르는 얘기야. 작물이나 텃밭 얘기면 자신 있는데.", "emotion": "neutral"},
+    {"text": "어떤 뜻인지 조금 쉽게 말해 줄래? 천천히 들을게.", "emotion": "neutral"},
+    {"text": "물 주느라 정신이 없었네. 미안, 무슨 얘기였는지 천천히 알려 줘.", "emotion": "neutral", "when": {"slot": ["rooftop", "greenhouse"]}},
+    {"text": "음, 졸려서 머리가 잘 안 돌아가. 내일 아침에 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "그건 잘 모르겠어. 대신 오늘 수첩에 적은 작물 얘기 해 줄까?", "emotion": "neutral", "when": {"slot": ["notebook"]}}
+  ]}
+]

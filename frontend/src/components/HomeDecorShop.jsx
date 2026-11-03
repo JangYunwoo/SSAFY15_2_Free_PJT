@@ -68,8 +68,8 @@ function LookTab({ engine, player, house, reload }) {
     : { style: HOUSE_STYLES[0].id, roof: ROOF_COLORS[0].id, wall: WALL_COLORS[0].id });
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (placement) setLook({ style: houseStyle(placement.style), roof: placement.roof, wall: placement.wall }); }, [house?.propertyId, placement?.revision]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!house) return <p className="shop-empty">꾸밀 단독주택이 없어요. 성북구 동글스울 부동산에서 단독주택을 사서 섬에 지어 보세요!</p>;
-  if (!placement) return <p className="shop-empty">{house.name}은 아직 섬에 자리를 정하지 않았어요. 동글스울 부동산의 [내 부동산]에서 자리를 먼저 정해 주세요.</p>;
+  if (!house) return <p className="shop-empty">꾸밀 단독주택이 없어요. 성북구 동글서울 부동산에서 단독주택을 사서 섬에 지어 보세요!</p>;
+  if (!placement) return <p className="shop-empty">{house.name}은 아직 섬에 자리를 정하지 않았어요. 동글서울 부동산의 [내 부동산]에서 자리를 먼저 정해 주세요.</p>;
   const fee = HOME_RULES.recolorFee, changed = look.style !== houseStyle(placement.style) || look.roof !== placement.roof || look.wall !== placement.wall;
   const apply = async () => {
     if (busy) return;
@@ -115,7 +115,7 @@ function PaintTab({ engine, player, part, homes, onPainted, reload }) {
     void engine.decorRoom({ spaceId: home.spaceId, look: JSON.parse(lookKey), part }).then((r) => { if (live) setRoomError(r?.ok === false && r.message ? r.message : ''); });
     return () => { live = false; };
   }, [engine, home?.spaceId, lookKey, part]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!homes.length) return <p className="shop-empty">{P.name}를 꾸밀 집이 없어요. 성북구 동글스울 부동산에서 집을 먼저 마련해 주세요!</p>;
+  if (!homes.length) return <p className="shop-empty">{P.name}를 꾸밀 집이 없어요. 성북구 동글서울 부동산에서 집을 먼저 마련해 주세요!</p>;
   const pat = patternOf(part, sel.pattern), noStairs = part === 'stairs' && !hasStairs(home);
   const same = sel.color === current.color && sel.pattern === current.pattern, plain = !sel.color && !sel.pattern;
   const price = pat ? pat.price : sel.color ? P.price : 0, poor = player.coins < price;
@@ -149,7 +149,7 @@ function PaintTab({ engine, player, part, homes, onPainted, reload }) {
     <p className="decor-now"><b>{nameOf(sel)}</b>{same ? ` · 지금 ${P.name}` : ' · 칠해 보는 중'}</p>
     <p className="shop-hint">게임 화면에 {home.name}이 보여요. 화면을 끌면 방 안을 둘러볼 수 있어요. 사기 전에는 저장되지 않아요.</p>
     {roomError && <p role="alert">{roomError}</p>}
-    {noStairs && <p className="shop-empty">{home.name}에는 계단이 없어요. 계단은 {STAIRS_MIN_LEVEL}단계 2층집부터 있어요 (동글스울 부동산에서 집 넓히기).</p>}
+    {noStairs && <p className="shop-empty">{home.name}에는 계단이 없어요. 계단은 {STAIRS_MIN_LEVEL}단계 2층집부터 있어요 (동글서울 부동산에서 집 넓히기).</p>}
     {withColor && <div className="shop-tabs decor-colors" role="radiogroup" aria-label={`${P.name} 색`}>
       {P.colors.map((c) => <button key={c.id} type="button" role="radio" aria-checked={sel.color === c.hex} title={c.name} aria-label={c.name}
         className={`chip${sel.color === c.hex ? ' on' : ''}`} disabled={busy} onClick={() => { sfx.click(); setPick({ color: c.hex, pattern: null }); }}><i style={{ background: c.hex }} /></button>)}

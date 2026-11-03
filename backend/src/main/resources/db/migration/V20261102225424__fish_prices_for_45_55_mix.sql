@@ -1,0 +1,55 @@
+-- fish_prices_for_45_55_mix — 고급 45% (S+ 2 · S 8 · A 35) · 저급 55% 에서도 물가 시간당 순수입이 900냥 ±10% 이 되도록
+-- 모든 어종 판매가를 0.46 배 (반올림, 최소 1냥). 등급 비율도 같이 맞춘다.
+-- 원본: backend/src/main/resources/fishing/fish-catalog.v2.json · 확인: FishingBalanceSimulationTest, FishingV2ServiceTest.db_seed_matches_the_catalog_file
+UPDATE fishing_grade_mix SET percent = CASE grade WHEN 'S+' THEN 2 WHEN 'S' THEN 8 WHEN 'A' THEN 35 WHEN 'B' THEN 27.5 ELSE 27.5 END;
+UPDATE fish_species SET v2_price = 115, updated_at = now() WHERE code = 'LONGTOOTH_GROUPER'; -- 250 -> 115
+UPDATE fish_species SET v2_price = 101, updated_at = now() WHERE code = 'RED_SPOTTED_GROUPER'; -- 220 -> 101
+UPDATE fish_species SET v2_price = 87, updated_at = now() WHERE code = 'BLUEFIN_TUNA'; -- 190 -> 87
+UPDATE fish_species SET v2_price = 76, updated_at = now() WHERE code = 'ROCK_BREAM'; -- 165 -> 76
+UPDATE fish_species SET v2_price = 64, updated_at = now() WHERE code = 'BROWN_CROAKER'; -- 140 -> 64
+UPDATE fish_species SET v2_price = 55, updated_at = now() WHERE code = 'SEVENBAND_GROUPER'; -- 120 -> 55
+UPDATE fish_species SET v2_price = 48, updated_at = now() WHERE code = 'BLACKTHROAT_SEAPERCH'; -- 105 -> 48
+UPDATE fish_species SET v2_price = 42, updated_at = now() WHERE code = 'TILEFISH'; -- 92 -> 42
+UPDATE fish_species SET v2_price = 37, updated_at = now() WHERE code = 'BLACK_SEA_BREAM'; -- 80 -> 37
+UPDATE fish_species SET v2_price = 34, updated_at = now() WHERE code = 'GREATER_AMBERJACK'; -- 75 -> 34
+UPDATE fish_species SET v2_price = 32, updated_at = now() WHERE code = 'SEA_BREAM'; -- 70 -> 32
+UPDATE fish_species SET v2_price = 30, updated_at = now() WHERE code = 'JAPANESE_EEL'; -- 65 -> 30
+UPDATE fish_species SET v2_price = 28, updated_at = now() WHERE code = 'YELLOWTAIL'; -- 60 -> 28
+UPDATE fish_species SET v2_price = 24, updated_at = now() WHERE code = 'PUFFER'; -- 52 -> 24
+UPDATE fish_species SET v2_price = 21, updated_at = now() WHERE code = 'HAIRTAIL'; -- 46 -> 21
+UPDATE fish_species SET v2_price = 20, updated_at = now() WHERE code = 'YELLOWTAIL_AMBERJACK'; -- 44 -> 20
+UPDATE fish_species SET v2_price = 19, updated_at = now() WHERE code = 'SEA_BASS'; -- 42 -> 19
+UPDATE fish_species SET v2_price = 17, updated_at = now() WHERE code = 'OLIVE_FLOUNDER'; -- 38 -> 17
+UPDATE fish_species SET v2_price = 17, updated_at = now() WHERE code = 'PACIFIC_COD'; -- 36 -> 17
+UPDATE fish_species SET v2_price = 16, updated_at = now() WHERE code = 'BUKHANG_SHARK'; -- 35 -> 16
+UPDATE fish_species SET v2_price = 16, updated_at = now() WHERE code = 'ROCKFISH'; -- 34 -> 16
+UPDATE fish_species SET v2_price = 14, updated_at = now() WHERE code = 'LARGESCALE_BLACKFISH'; -- 31 -> 14
+UPDATE fish_species SET v2_price = 14, updated_at = now() WHERE code = 'SNAKEHEAD'; -- 30 -> 14
+UPDATE fish_species SET v2_price = 13, updated_at = now() WHERE code = 'FINESPOTTED_FLOUNDER'; -- 28 -> 13
+UPDATE fish_species SET v2_price = 12, updated_at = now() WHERE code = 'YELLOW_CROAKER'; -- 25 -> 12
+UPDATE fish_species SET v2_price = 11, updated_at = now() WHERE code = 'DARKBANDED_ROCKFISH'; -- 24 -> 11
+UPDATE fish_species SET v2_price = 11, updated_at = now() WHERE code = 'MANDARIN_FISH'; -- 23 -> 11
+UPDATE fish_species SET v2_price = 10, updated_at = now() WHERE code = 'SPANISH_MACKEREL'; -- 21 -> 10
+UPDATE fish_species SET v2_price = 9, updated_at = now() WHERE code = 'SKIPJACK_TUNA'; -- 20 -> 9
+UPDATE fish_species SET v2_price = 9, updated_at = now() WHERE code = 'CONGER_EEL'; -- 19 -> 9
+UPDATE fish_species SET v2_price = 8, updated_at = now() WHERE code = 'FAT_GREENLING'; -- 18 -> 8
+UPDATE fish_species SET v2_price = 8, updated_at = now() WHERE code = 'FLATFISH'; -- 17 -> 8
+UPDATE fish_species SET v2_price = 7, updated_at = now() WHERE code = 'REDFIN_CULTER'; -- 16 -> 7
+UPDATE fish_species SET v2_price = 7, updated_at = now() WHERE code = 'GIZZARD_SHAD'; -- 15 -> 7
+UPDATE fish_species SET v2_price = 6, updated_at = now() WHERE code = 'YELLOWHEAD_CATFISH'; -- 14 -> 6
+UPDATE fish_species SET v2_price = 6, updated_at = now() WHERE code = 'MULLET'; -- 13 -> 6
+UPDATE fish_species SET v2_price = 6, updated_at = now() WHERE code = 'MASU_SALMON'; -- 12 -> 6
+UPDATE fish_species SET v2_price = 5, updated_at = now() WHERE code = 'MACKEREL'; -- 11 -> 5
+UPDATE fish_species SET v2_price = 4, updated_at = now() WHERE code = 'JACK_MACKEREL'; -- 9 -> 4
+UPDATE fish_species SET v2_price = 4, updated_at = now() WHERE code = 'FLYING_FISH'; -- 9 -> 4
+UPDATE fish_species SET v2_price = 4, updated_at = now() WHERE code = 'PACIFIC_SAURY'; -- 8 -> 4
+UPDATE fish_species SET v2_price = 3, updated_at = now() WHERE code = 'CATFISH'; -- 7 -> 3
+UPDATE fish_species SET v2_price = 3, updated_at = now() WHERE code = 'GOLDEYE_ROCKFISH'; -- 7 -> 3
+UPDATE fish_species SET v2_price = 3, updated_at = now() WHERE code = 'CARP'; -- 6 -> 3
+UPDATE fish_species SET v2_price = 3, updated_at = now() WHERE code = 'PISCIVOROUS_CHUB'; -- 6 -> 3
+UPDATE fish_species SET v2_price = 3, updated_at = now() WHERE code = 'RED_GURNARD'; -- 6 -> 3
+UPDATE fish_species SET v2_price = 2, updated_at = now() WHERE code = 'CRUCIAN_CARP'; -- 5 -> 2
+UPDATE fish_species SET v2_price = 2, updated_at = now() WHERE code = 'STEED_BARBEL'; -- 5 -> 2
+UPDATE fish_species SET v2_price = 2, updated_at = now() WHERE code = 'GOBY'; -- 4 -> 2
+UPDATE fish_species SET v2_price = 1, updated_at = now() WHERE code = 'ANCHOVY'; -- 3 -> 1
+UPDATE fish_species SET v2_price = 1, updated_at = now() WHERE code = 'MINNOW'; -- 2 -> 1

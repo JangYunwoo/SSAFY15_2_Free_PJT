@@ -1,0 +1,37 @@
+[
+  {"id": "chicken.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음… 서른여덟, 서른아홉…", "emotion": "neutral"},
+    {"text": "족제비 이놈… 저리 가…", "emotion": "angry"},
+    {"text": "백 마리… 드디어…", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "chicken.mutter.coop.1", "kind": "mutter", "topic": "mutter.coop", "replies": [
+    {"text": "하나, 둘, 셋… 오늘은 서른한 개, 좋다.", "emotion": "happy"},
+    {"text": "모이는 순서대로, 물은 그다음.", "emotion": "neutral"},
+    {"text": "이 녀석, 또 혼자 구석에 있네. 어디 아픈가.", "emotion": "neutral"},
+    {"text": "닭장 문 경첩이 헐거워졌다. 오늘 안에 고친다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "chicken.mutter.market.1", "kind": "mutter", "topic": "mutter.market", "replies": [
+    {"text": "달걀 다섯 판, 깨진 거 없음. 됐다.", "emotion": "happy"},
+    {"text": "오늘 값은 어제랑 같게. 원칙이다.", "emotion": "neutral"},
+    {"text": "복순 사장 또 늦네. 장사는 시간이 생명인데.", "emotion": "angry"}
+  ], "polish": "allow"},
+  {"id": "chicken.mutter.chase.1", "kind": "mutter", "topic": "mutter.chase", "replies": [
+    {"text": "거기 서! 아니, 뒤로 돌아서 몰아야지.", "emotion": "surprised"},
+    {"text": "또 울타리 밑으로 빠졌어. 구멍부터 막자.", "emotion": "angry"},
+    {"text": "휴, 다 들어갔다. 숫자 맞나 다시 세 보자.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "chicken.mutter.ledger.1", "kind": "mutter", "topic": "mutter.ledger", "replies": [
+    {"text": "오늘 달걀 서른한 개, 판 거 스물여섯. 맞다.", "emotion": "happy"},
+    {"text": "백 마리까지 예순세 마리 남았다.", "emotion": "neutral"},
+    {"text": "내일 할 일 셋: 경첩, 모이, 시장.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "chicken.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "그래, 안녕.", "emotion": "neutral"},
+    {"text": "길 조심해라.", "emotion": "neutral"},
+    {"text": "일찍 일어났네, 좋다.", "emotion": "happy", "when": {"time": ["dawn", "morning"]}},
+    {"text": "늦었다, 얼른 들어가.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "일하는 중이다, 이따 보자.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "{name}, 왔나!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 달걀 챙겨 놨다!", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

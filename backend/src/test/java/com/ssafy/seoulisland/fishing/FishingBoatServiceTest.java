@@ -23,7 +23,7 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
-/** 배낚시: 출항권 · 탑승 · 정박 · 구역 · 동승자 · 연결 끊김 정리를 서버가 다시 검증 */
+/** 배낚시: 출항권 없음 · 탑승 · 정박 · 구역 · 동승자 · 연결 끊김 정리를 서버가 다시 검증 */
 @SpringBootTest
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
@@ -65,37 +65,15 @@ class FishingBoatServiceTest {
     }
 
     @Test
-    void buying_a_trip_charges_once_needs_level_and_allows_one_at_a_time() {
-        PlayerPrincipal novice = player(500, 0);
-        assertThatThrownBy(() -> boats.start(novice, "t-" + UUID.randomUUID(), new StartRequest("FISHING_BOAT", "SOUTH_COAST")))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_BOAT_LEVEL");
+    void buying_a_ticket_is_gone_and_never_charges() {
         PlayerPrincipal me = player(500, 100_000);
-        String key = "t-" + UUID.randomUUID();
-        var a = boats.start(me, key, new StartRequest("FISHING_BOAT", "SOUTH_COAST"));
-        var b = boats.start(me, key, new StartRequest("FISHING_BOAT", "SOUTH_COAST"));
-        assertThat(b.body().path("id").asString()).isEqualTo(a.body().path("id").asString());
-        assertThat(coins(me)).isEqualTo(450L);
+        for (StartRequest req : java.util.List.of(new StartRequest("FISHING_BOAT", "SOUTH_COAST"), new StartRequest("SMALL_BOAT", "HAN_RIVER")))
+            assertThatThrownBy(() -> boats.start(me, "t-" + UUID.randomUUID(), req))
+                    .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_BOAT_TICKET_GONE");
+        assertThat(coins(me)).isEqualTo(500L);
         assertThat(db.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='FISHING_BOAT_FEE'",
-                Long.class, me.playerId())).isEqualTo(1L);
-        assertThatThrownBy(() -> boats.start(me, "t2-" + UUID.randomUUID(), new StartRequest("SMALL_BOAT", "HAN_RIVER")))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_BOAT_TRIP_ACTIVE");
-        assertThatThrownBy(() -> boats.start(player(500, 100_000), "t3-" + UUID.randomUUID(), new StartRequest("SMALL_BOAT", "JEJU_REEF")))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_ACCESS_DENIED");
-        PlayerPrincipal poor = player(10, 0);
-        assertThatThrownBy(() -> boats.start(poor, "t4-" + UUID.randomUUID(), new StartRequest("SMALL_BOAT", "HAN_RIVER")))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "INSUFFICIENT_COINS");
-    }
-
-    @Test
-    void dex25_discount_needs_the_real_reward_not_an_admin_unlock_marker() {
-        PlayerPrincipal real = player(500, 100_000);
-        db.update("INSERT INTO fish_collection_rewards(player_id,reward_code,coins,xp,title_code) VALUES (?,'dex:25',0,0,'fishdex:25')", real.playerId());
-        boats.start(real, "d-" + UUID.randomUUID(), new StartRequest("FISHING_BOAT", "SOUTH_COAST"));
-        assertThat(coins(real)).isEqualTo(460L);
-        PlayerPrincipal marked = player(500, 100_000);
-        db.update("INSERT INTO fish_collection_rewards(player_id,reward_code,coins,xp,title_code) VALUES (?,'dex:25',0,0,NULL)", marked.playerId());
-        boats.start(marked, "d-" + UUID.randomUUID(), new StartRequest("FISHING_BOAT", "SOUTH_COAST"));
-        assertThat(coins(marked)).isEqualTo(450L);
+                Long.class, me.playerId())).isZero();
+        assertThat(db.queryForObject("SELECT count(*) FROM fishing_boat_trips WHERE player_id=?", Long.class, me.playerId())).isZero();
     }
 
     @Test
@@ -153,7 +131,11 @@ class FishingBoatServiceTest {
     @Test
     void ending_a_trip_is_idempotent_and_shore_casts_stay_shore() {
         PlayerPrincipal me = player(500, 0);
-        boats.start(me, "t-" + UUID.randomUUID(), new StartRequest("SMALL_BOAT", "HAN_RIVER"));
+        // 출항권을 없애기 전에 산 예전 기록도 끝낼 수 있다
+        db.update("""
+                INSERT INTO fishing_boat_trips(id,player_id,boat_type,access,zone_code,fee,bait_left,expires_at)
+                VALUES (?,?,'SMALL_BOAT','COASTAL_BOAT','HAN_RIVER',20,120,now() + interval '20 minutes')
+                """, UUID.randomUUID(), me.playerId());
         assertThat(boats.end(me).get("ended")).isEqualTo(true);
         assertThat(boats.end(me).get("ended")).isEqualTo(false);
         when(island.fishingPose(me.accountId())).thenReturn(Optional.of(new Island.FishingPose("world", 10, 10)));

@@ -778,8 +778,8 @@ const B = {
     sign('가산디지털단지', 'G밸리 가산디지털단지 (금천구)', ['옛 구로공단이 IT 회사들이 모인\n가산디지털단지로 바뀌었어요.'], 1.4, 2.2);
   },
   // ── 영등포구: 국회의사당 · 63빌딩 ──
-  assembly({ M, col, sign, add }) {
-    assemblyHall({ M, add }); // 계단 · 열주 · 청동 돔 · 태극기 (landmarkDetails.js)
+  assembly({ M, col, sign, add, world, l }) {
+    assemblyHall({ M, add, world, l }); // 계단 · 열주 · 청동 돔 · 태극기 (landmarkDetails.js)
     col(-2.6, 2.6, -1.9, 2.0);
     sign('국회의사당', '국회의사당 (영등포구)', ['초록 돔 지붕의 국회의사당이에요.\n여의도는 한강 한가운데 있는 섬이에요.', '봄이면 윤중로에 벚꽃이 가득!'], 1.8, 2.4);
   },

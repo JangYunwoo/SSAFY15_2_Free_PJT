@@ -87,7 +87,7 @@ class StoryHomeCarGrowthPostgresTest {
         assertThatThrownBy(() -> settle(p, "u3", now)).isInstanceOf(ApiProblem.class).hasMessageContaining("이번 주");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='UPKEEP_PAYMENT'",
                 Integer.class, p)).isOne();
-        assertThat(story.get(p).currentStep()).isEqualTo("BUILD_NPC_AFFECTION");
+        assertThat(story.get(p).currentStep()).isEqualTo("TRY_TEAM_SPORT");
 
         // 다음 주에는 다시 낼 수 있다
         settle(p, "u4", now.plus(Duration.ofDays(7)));
@@ -101,8 +101,29 @@ class StoryHomeCarGrowthPostgresTest {
         complete(p, 4, "REPAY_STORY_LOAN", "1 hour");
         own(p, null, "STUDIO");
         settle(p, "low", Instant.now()); // 200 → 120 (< 300)
-        assertThat(story.get(p).currentStep()).isEqualTo("SETTLE_UPKEEP");
+        var parked = story.get(p);
+        assertThat(parked.currentStep()).isEqualTo("SETTLE_UPKEEP");
+        assertThat(parked.stepProgress().settled()).isTrue();
+        assertThat(parked.stepProgress().target()).as("이미 냈으면 남길 잔액만 목표").isEqualTo(300);
         assertThatThrownBy(() -> settle(player(10), "none", Instant.now())).isInstanceOf(ApiProblem.class);
+
+        // 먼저 내고 나중에 벌어도 된다 (1102): 120 + 170 = 290 (< 300) 아직, + 10 = 300 이면 완료 — 다음 주까지 기다리지 않음
+        coins(p, "QUEST_REWARD", 170, "0 seconds");
+        assertThat(story.get(p).currentStep()).isEqualTo("SETTLE_UPKEEP");
+        coins(p, "QUEST_REWARD", 10, "0 seconds");
+        assertThat(story.get(p).currentStep()).isEqualTo("TRY_TEAM_SPORT");
+        assertThat(jdbc.queryForObject("SELECT evidence_json->>'verifiedBy' FROM main_story_step_completions WHERE player_id=? AND step_code='SETTLE_UPKEEP'",
+                String.class, p)).isEqualTo("upkeep_then_balance");
+    }
+
+    @Test
+    void earningFirstWithoutPayingUpkeepDoesNotAdvance() {
+        UUID p = player(1000);
+        park(p, 4, "SETTLE_UPKEEP");
+        complete(p, 4, "REPAY_STORY_LOAN", "1 hour");
+        own(p, null, "STUDIO");
+        assertThat(story.get(p).currentStep()).as("유지비를 안 냈으면 잔액이 많아도 그대로").isEqualTo("SETTLE_UPKEEP");
+        assertThat(story.get(p).stepProgress().target()).isEqualTo(80 + 300);
     }
 
     @Test

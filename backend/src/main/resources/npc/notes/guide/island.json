@@ -7,9 +7,9 @@
     {"text": "몽실 사장님은 제 보증금 상담해 주시는 분이에요. 언젠가 제 집 구해 주신댔어요!", "emotion": "happy"},
     {"text": "있잖아요, 사장님 보리차가 진짜 구수해요. 상담 갔다가 수다만 떨고 올 때가 많아요.", "emotion": "happy"}
   ], "polish": "allow"},
-  {"id": "guide.about_claw.1", "reveals": ["guide.with.claw"], "kind": "reply", "topic": "about_claw", "says": ["탕탕 알아?"], "keys": ["탕탕", "인형뽑기"], "replies": [
-    {"text": "탕탕은 같이 놀러 다니는 친구예요! 둘 다 계획이 없어서 늘 엉뚱한 데 도착해요.", "emotion": "happy"},
-    {"text": "탕탕은 말끝마다 이론을 붙여요. 그래도 같이 걸으면 하나도 안 심심해요!", "emotion": "happy"}
+  {"id": "guide.about_claw.1", "reveals": ["guide.with.claw"], "kind": "reply", "topic": "about_claw", "says": ["태훈 아저씨 알아?"], "keys": ["태훈", "도태훈", "인형뽑기"], "replies": [
+    {"text": "태훈 아저씨랑은 가끔 같이 걸어요! 제가 즉흥으로 골목을 꺾으면 아저씨가 확률로 말려요.", "emotion": "happy"},
+    {"text": "아저씨는 말끝마다 숫자를 붙여요. 그래도 같이 걸으면 하나도 안 심심해요!", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "guide.about_fashion.1", "kind": "reply", "topic": "about_fashion", "says": ["찰칵 알아요?"], "keys": ["찰칵", "사진"], "replies": [
     {"text": "찰칵은 사진 찍을 명소를 물어보러 와요! 수첩에 적어 둔 노을 자리를 알려 주면 다음 날 사진을 슬쩍 보여 줘요.", "emotion": "happy"},

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 /** 4번 작업 2단계: 6인방 목소리 프로필 (npc/voices.json) */
 class NpcVoicesTest {
 
-    static final java.util.List<String> SIX = java.util.List.of("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk");
+    static final java.util.List<String> SIX = NpcSixOnlyLlmTest.SIX; // AI 주민 16명 (설계 ai-npc-world S4)
 
     @Test
     @DisplayName("6명 모두 프로필이 있고 서버 pitch 는 0.88~1.12 (멀면 기계음) · 브라우저 값 범위 · sample 은 80자 안")

@@ -12,7 +12,7 @@
     {"text": "아저씨 음악 들으면 텃밭 바람 소리가 생각나음매.", "emotion": "happy"}
   ]},
   {"id": "bug.about_fish.1", "kind": "reply", "topic": "about_fish", "polish": "allow", "replies": [
-    {"text": "첨벙 아저씨는 바로 옆 노량진 강가 곰이야. 말은 없는데 조용해서 좋아.", "emotion": "neutral"},
+    {"text": "노량진 강가에서 낚시 영상 찍는 도윤 씨? 말은 없는데 조용해서 좋아.", "emotion": "neutral"},
     {"text": "새벽에 강 건너 보면 아저씨 낚싯대가 꼭 갈대처럼 서 있어.", "emotion": "happy"}
   ]},
   {"id": "bug.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [

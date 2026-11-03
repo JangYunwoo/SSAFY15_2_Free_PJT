@@ -292,3 +292,29 @@ test('finishing the hidden casino mission shows a purple jackpot card once with 
     assert.match(hud, /announceSideDone\(storySnapshot\?\.sideDone\)/, '카지노 창이 열려 있어도 WorldHud 가 띄움');
   } finally { await vite.close(); }
 });
+
+// Value: protects=the request missions spell out talk → [🙋 부탁 있어?] → do it → press again, so players do not just play a game and wait; fails_when=the how-to box or the button chip disappears; why_new=1102 QA (피융 게임만 하고 미션이 안 끝남); seam=RequestHowTo SSR + MainStoryCard source; no_claim=layout pixels
+test('request missions show how to get a request with the 부탁 있어 button', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { RequestHowTo } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
+    const html = renderToStaticMarkup(React.createElement(RequestHowTo));
+    assert.match(html, /aria-label="주민 부탁 받는 법"/);
+    assert.equal((html.match(/class="request-howto-chip">🙋 부탁 있어\?<\/b>/g) || []).length, 2, '받을 때 · 알릴 때 두 번');
+    assert.match(html, /주민에게 <b>말 걸기<\/b>.*미니게임 입구에서도/);
+    assert.doesNotMatch(html, /부탁 받을 수 있는 주민/, '할 일 있는 주민을 모르면 목록 없음');
+    const who = renderToStaticMarkup(React.createElement(RequestHowTo, { marks: [{ code: 'karaoke', name: '레미', state: 'new' }, { code: 'claw', name: '탕탕', state: 'ready' }, { code: 'kart', name: '부릉', state: 'new' }] }));
+    assert.match(who, /부탁 받을 수 있는 주민: <b>레미 · 부릉<\/b>/);
+    assert.match(who, /알리러 가면 끝: <b>탕탕<\/b>/);
+    assert.match(html, /게임만 하면 미션이 끝나지 않아요/);
+    const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+    assert.match(source, /REQUEST_STEPS = new Set\(\['BUILD_NPC_AFFECTION', 'FULFILL_NPC_COMMISSION'\]\)/);
+  } finally { await vite.close(); }
+});
+
+// Value: protects=the card header counts the phase being played (5단계 → 5/6), matching the 'N단계' eyebrow and the active bar; fails_when=it falls back to completed phases (4/6) again; why_new=1102 QA; seam=MainStoryCard source; no_claim=layout
+test('main story card header shows the current phase number', async () => {
+  const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  assert.match(source, /메인 미션 · \{post \? post\.act : `\$\{Math\.min\(Math\.max\(snapshot\.currentChapter \|\| 1, 1\), 6\)\}\/6`\}/);
+  assert.doesNotMatch(source, /currentChapter - 1, 5/);
+});

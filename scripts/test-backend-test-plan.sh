@@ -34,7 +34,7 @@ check $'tests\ncom.ssafy.seoulisland.kart.*\ncom.ssafy.seoulisland.survival.*' $
 check $'tests\ncom.ssafy.seoulisland.identity.*' $app/identity/User.java
 check $'tests\ncom.ssafy.seoulisland.admin.*' $app/admin/AdminGuard.java
 check $'tests\ncom.ssafy.seoulisland.island.*' $app/island/Island.java
-check compile $app/mail/MailService.java
+check $'tests\ncom.ssafy.seoulisland.mail.*' $app/mail/MailService.java
 # 5. backend code no test covers: compile + context smoke, not a silent pass
 check compile $app/world/NoTestsYet.java
 check compile backend/src/main/resources/logback-spring.xml
@@ -48,7 +48,7 @@ check $'tests\ncom.ssafy.seoulisland.*Migration*Test\nmigration' backend/src/mai
 # 8. test helper: tests that reference it
 check $'tests\ncom.ssafy.seoulisland.kart.KartRaceApiTest\ncom.ssafy.seoulisland.kart.KartRacePostgresTest\ncom.ssafy.seoulisland.racing.RaceBoardApiTest\ncom.ssafy.seoulisland.racing.events.RaceEventApiTest' backend/src/test/java/com/ssafy/seoulisland/support/KartTickets.java
 # 9. shared catalogs (classes already inside a selected package are folded into it)
-check $'tests\ncom.ssafy.seoulisland.mvp.*\ncom.ssafy.seoulisland.notice.*\ncom.ssafy.seoulisland.npc.*' shared/customization.json
+check $'tests\ncom.ssafy.seoulisland.mvp.*\ncom.ssafy.seoulisland.notice.*\ncom.ssafy.seoulisland.npc.*\ncom.ssafy.seoulisland.story.*' shared/customization.json
 check $'tests\ncom.ssafy.seoulisland.racing.*' shared/racing-tracks/example.json
 check none shared/frontend-only.json
 # 10. the selector itself: this self-test covers it

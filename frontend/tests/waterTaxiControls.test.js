@@ -1,3 +1,4 @@
+import { boatFishingDeck } from '../src/game/boatFishing.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -116,7 +117,7 @@ function engineStep(b, { yaw = 0, keys = [], stick = null, dialog = null, tutori
     taxi: b, cam: { yaw }, dt: 1 / 60, t: 0, keys: new Set(keys), stick, dialog,
     ui: { get: () => ({ tutorialDialogOpen: tutorial }) }, seaFishing: { active: fishing },
     drag: { on: dragging }, player: { position: new THREE.Vector3(), visible: false },
-    stickKeys, vehicleCamYaw,
+    stickKeys, vehicleCamYaw, boatFishingDeck,
     boatGuide: automatic ? { automatic: true } : null,
     boatAutoManual: () => { context.boatGuide.automatic = false; onManual(); },
     boatAutoSteer: (dt) => { b.sailTo(0, 30); onAuto(dt); },

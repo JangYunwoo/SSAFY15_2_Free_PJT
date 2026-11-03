@@ -7,12 +7,12 @@
 export const MAX_MASH_PER_SECOND = 16;
 const MIN_PRESS_GAP_MS = 1000 / MAX_MASH_PER_SECOND;
 
-/** 등급별 연타 수 · 제한 시간 (서버 FishingRules.hook 와 같은 표) */
+/** 등급별 연타 수 · 제한 시간 (서버 FishingRules.hook 와 같은 표). 어려운 물고기일수록 훨씬 많이 눌러야 한다 */
 export const HOOK_BY_GRADE = {
-  'S+': { presses: 16, windowMs: 3000 },
-  S: { presses: 12, windowMs: 2800 },
-  A: { presses: 9, windowMs: 2600 },
-  B: { presses: 6, windowMs: 2400 },
+  'S+': { presses: 22, windowMs: 3000 },
+  S: { presses: 17, windowMs: 2800 },
+  A: { presses: 12, windowMs: 2600 },
+  B: { presses: 7, windowMs: 2400 },
   C: { presses: 4, windowMs: 2200 },
 };
 

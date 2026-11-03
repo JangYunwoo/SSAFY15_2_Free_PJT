@@ -97,6 +97,36 @@ export const SIX_NPCS = [
       resting: '잠깐 휴식 루틴이에요. 이따 다시 와요.', missed: '방금 못 들었어요. 다시 말해 줄래요?', stuck: '어, 다리에 쥐가 났네요. 조금 있다 다시 해요.',
     }),
   },
+  {
+    // 권태풍 (ESTP, 설계 ai-npc-world S4): 그림 총 배틀 랭커 · 진욱과 같은 강남 오피스텔
+    code: 'gunner', name: '권태풍', tag: '#E8662A', pitch: 0.6,
+    home: 'gangnam.home', near: ['gangnamstn', 33.6, 44.6],
+    // 형광 주황 포인트 트레이닝 · 거꾸로 쓴 모자 · 흰 운동화 · 구릿빛
+    look: human({ shirt: '#1c1c22', pants: '#1c1c22', hair: '#141414', skin: '#c68a5e', hairStyle: 'short', shoe: '#ffffff' },
+      { gender: 'm', top: 'tee_charcoal', outer: 'zipup_hotpink_half', bottom: 'wide_jeans_black', hat: 'cap_red', faceAcc: 'sunglasses_orange_mirror', shoes: 'shoes_sneaker_white', faceDeco: 'bandage_cheek', eyes: 'smug', mouth: 'smile', brows: 'thick' }),
+    ...ui({
+      lines: ['오 왔어? 한판 붙을래, 아니면 얘기할래?'],
+      fallback: ['어, 잠깐 머리가 하얘졌다. 조금 있다 다시 말해 줘!', '그건 잘 모르겠는데? 배틀이나 운동 얘기면 자신 있어!'],
+      guest: '주민 등록부터 하고 와! 그다음에 한판 하자.', busy: '워워, 천천히! 한 번에 하나씩!',
+      queue: '지금 다른 사람이랑 얘기 중이야. 조금만 기다려! (대기 {n}번째)',
+      resting: '잠깐 숨 좀 고르고 올게. 이따 봐!', missed: '어? 못 들었어. 한 번 더!', stuck: '어, 발이 꼬였다. 조금 있다 다시 하자!',
+    }),
+  },
+  {
+    // 나은재 (ENFJ, 설계 ai-npc-world S4): 오디션 준비하는 무명 배우 · 서아와 같은 여의도 원룸 건물
+    code: 'actor', name: '나은재', tag: '#C2547A', pitch: 1.25,
+    home: 'yeouido.home', near: ['b63', -21.0, 27.2],
+    // 베이지 트렌치 느낌 재킷 · 흰 블라우스 · 진주 · 낮게 묶은 웨이브
+    look: human({ shirt: '#ffffff', pants: '#3a3340', hair: '#5a3a24', skin: '#f6d8bf', hairStyle: 'long', shoe: '#a0805a' },
+      { gender: 'f', top: 'blouse_babydoll_white', outer: 'jacket_beige_shirt', bottom: 'skirt_h_black', neckAcc: 'necklace_crystal_pendant', faceAcc: 'earring_silver_ring', shoes: 'shoes_bootie_beige', eyes: 'doe', mouth: 'smile' }),
+    ...ui({
+      lines: ['어서 와요! 오늘 얼굴 좋아 보이네요. 무슨 이야기 할까요?'],
+      fallback: ['어, 대사가 날아갔어요. 조금 있다 다시 이야기해요!', '그건 제가 잘 모르는 이야기예요. 연기나 공연 이야기라면 자신 있어요.'],
+      guest: '주민 등록부터 하고 와요. 그다음에 천천히 이야기해요.', busy: '잠깐만요, 하나씩 들을게요.',
+      queue: '지금 다른 분이랑 이야기 중이에요. 조금만 기다려 줄래요? (대기 {n}번째)',
+      resting: '대본 좀 보고 올게요. 이따 꼭 다시 와요!', missed: '미안해요, 못 들었어요. 한 번만 더 말해 줄래요?', stuck: '어, 구두 굽이 걸렸어요. 조금 있다 다시 해요.',
+    }),
+  },
 ];
 
 export const SIX_CODES = SIX_NPCS.map((d) => d.code);

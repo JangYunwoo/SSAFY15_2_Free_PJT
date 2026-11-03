@@ -1,0 +1,43 @@
+[
+  {"id": "actor.famous.1", "topic": "famous", "replies": [
+    {"text": "예술의전당이요! 공연 끝나고 나오는 관객 얼굴 보면 저까지 행복해져요.", "emotion": "happy"},
+    {"text": "저녁 63빌딩 불빛이랑 여의도 한강공원, 둘 다 꼭 가 봐요!", "emotion": "happy"}
+  ]},
+  {"id": "actor.bell.1", "topic": "bell", "replies": [
+    {"text": "냥은 공연장 안내 일로 벌어요. 많진 않아도 꿈 키우기엔 충분해요.", "emotion": "neutral"},
+    {"text": "냥 필요하면 시청에 가 봐요. 일거리 알려 줄 거예요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.train.1", "topic": "train", "replies": [
+    {"text": "순환열차 타면 창밖 보면서 대사 외워요. 한 바퀴면 한 장면이에요.", "emotion": "happy"},
+    {"text": "열차 안 사람들 표정 보는 거 좋아해요, 연기 공부가 되거든요.", "emotion": "happy"}
+  ]},
+  {"id": "actor.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배요? 영화 속 고백 장면 찍기 딱 좋겠어요!", "emotion": "happy"},
+    {"text": "한강에서 오리배 타면서 대사 연습하면 재밌겠다.", "emotion": "happy"}
+  ]},
+  {"id": "actor.lights.1", "topic": "lights", "replies": [
+    {"text": "63빌딩 불빛 아래서 대사 외우면 꼭 무대에 선 것 같아요.", "emotion": "happy"},
+    {"text": "야경 이야기요? 오늘 밤 같이 보러 가요!", "emotion": "surprised", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "actor.animal.1", "topic": "animal", "replies": [
+    {"text": "강아지 좋아해요! 눈빛 연기는 강아지한테 배워야 해요.", "emotion": "happy"},
+    {"text": "공원 비둘기들이 제 첫 관객이었어요, 하하.", "emotion": "happy"}
+  ]},
+  {"id": "actor.photo.1", "topic": "photo", "replies": [
+    {"text": "사진이요? 좋아요, 제 프로필 사진은 하늘 씨가 찍어 줬어요!", "emotion": "happy"},
+    {"text": "찍어 줄래요? 대본 들고 찍으면 진짜 배우 같아 보여요!", "emotion": "happy"}
+  ]},
+  {"id": "actor.acting.1", "kind": "reply", "topic": "acting", "says": ["연기 어떻게 해?", "배우 하려면 어떻게 해?", "나 연기 못해"], "keys": ["연기", "배우", "오디션", "대본", "대사", "무대"], "polish": "allow", "replies": [
+    {"text": "연기는 잘하는 게 아니라 진심으로 하는 거예요. 우리 같이 한 줄 읽어 볼래요?", "emotion": "happy"},
+    {"text": "오디션은 떨어져도 괜찮아요, 그때마다 한 뼘씩 자라요. 저도 그렇게 왔어요.", "emotion": "happy"},
+    {"text": "대사는 외우는 게 아니라 이해하는 거예요. 그 마음을 알면 저절로 나와요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.film.1", "kind": "reply", "topic": "film", "says": ["영화 주연 할 수 있어?", "섬 영화 나와?"], "keys": ["영화", "주연", "촬영", "감독", "캐스팅", "배역"], "polish": "allow", "replies": [
+    {"text": "섬 영화 주연이 제 꿈이에요! 언젠가 그 화면에 제 얼굴이 나오는 날을 상상해요.", "emotion": "happy"},
+    {"text": "아직 단역뿐이지만 괜찮아요. 작은 역할에도 제 전부를 담고 있으니까요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.yeouido.1", "kind": "reply", "topic": "yeouido", "says": ["여의도 어때?", "여의도 살아?"], "keys": ["여의도", "63빌딩", "한강공원", "여의도공원"], "polish": "allow", "replies": [
+    {"text": "여의도 원룸에 살아요! 아침엔 한강공원에서 발성, 저녁엔 63빌딩 불빛 아래서 대사 외워요.", "emotion": "happy"},
+    {"text": "여의도엔 바쁜 사람이 많아요. 그래서 제가 더 웃으며 인사해요.", "emotion": "happy"}
+  ]}
+]

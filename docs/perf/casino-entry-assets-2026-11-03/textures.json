@@ -1,0 +1,158 @@
+[
+  {
+    "name": "burgundy-gilded-panel-v1.png",
+    "sourceSize": [
+      1402,
+      1122
+    ],
+    "runtimeSize": [
+      768,
+      615
+    ],
+    "sourceBytes": 2944875,
+    "runtimeBytes": 135744
+  },
+  {
+    "name": "cashier-relief-v1.png",
+    "sourceSize": [
+      2172,
+      724
+    ],
+    "runtimeSize": [
+      768,
+      256
+    ],
+    "sourceBytes": 2412495,
+    "runtimeBytes": 57704
+  },
+  {
+    "name": "cashier-sign-v1.png",
+    "sourceSize": [
+      1983,
+      793
+    ],
+    "runtimeSize": [
+      768,
+      307
+    ],
+    "sourceBytes": 2323959,
+    "runtimeBytes": 80646
+  },
+  {
+    "name": "casino-jacquard-v1.png",
+    "sourceSize": [
+      1254,
+      1254
+    ],
+    "runtimeSize": [
+      768,
+      768
+    ],
+    "sourceBytes": 3353943,
+    "runtimeBytes": 135430
+  },
+  {
+    "name": "chair-crest-v1.png",
+    "sourceSize": [
+      1254,
+      1254
+    ],
+    "runtimeSize": [
+      768,
+      768
+    ],
+    "sourceBytes": 2883837,
+    "runtimeBytes": 159786
+  },
+  {
+    "name": "chair-velvet-v1.png",
+    "sourceSize": [
+      1254,
+      1254
+    ],
+    "runtimeSize": [
+      768,
+      768
+    ],
+    "sourceBytes": 2838095,
+    "runtimeBytes": 154590
+  },
+  {
+    "name": "chip-face-v1.png",
+    "sourceSize": [
+      1254,
+      1254
+    ],
+    "runtimeSize": [
+      768,
+      768
+    ],
+    "sourceBytes": 3081485,
+    "runtimeBytes": 189124
+  },
+  {
+    "name": "lounge-marble-v1.png",
+    "sourceSize": [
+      1254,
+      1254
+    ],
+    "runtimeSize": [
+      768,
+      768
+    ],
+    "sourceBytes": 2700972,
+    "runtimeBytes": 185356
+  },
+  {
+    "name": "roulette-cabinet-v1.png",
+    "sourceSize": [
+      1903,
+      826
+    ],
+    "runtimeSize": [
+      768,
+      333
+    ],
+    "sourceBytes": 2855993,
+    "runtimeBytes": 93362
+  },
+  {
+    "name": "roulette-walnut-v1.png",
+    "sourceSize": [
+      1254,
+      1254
+    ],
+    "runtimeSize": [
+      768,
+      768
+    ],
+    "sourceBytes": 2543241,
+    "runtimeBytes": 146006
+  },
+  {
+    "name": "sofa-velvet-v1.png",
+    "sourceSize": [
+      2172,
+      724
+    ],
+    "runtimeSize": [
+      768,
+      256
+    ],
+    "sourceBytes": 2580332,
+    "runtimeBytes": 42680
+  },
+  {
+    "name": "terminal-filigree-v1.png",
+    "sourceSize": [
+      1086,
+      1448
+    ],
+    "runtimeSize": [
+      576,
+      768
+    ],
+    "sourceBytes": 2744675,
+    "runtimeBytes": 124950
+  }
+]

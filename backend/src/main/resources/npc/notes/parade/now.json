@@ -1,0 +1,77 @@
+[
+  {"id": "parade.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "지금? {about}이야, 같이 있어도 돼!", "emotion": "happy"},
+    {"text": "그냥 이것저것! 너 오니까 더 신나졌어.", "emotion": "happy"},
+    {"text": "으음, 자고 있었어. 아직 밤이지?", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "스트레칭하면서 잠 깨는 중! 다리 찢기 보여 줄까?", "emotion": "happy", "when": {"slot": ["morning"]}},
+    {"text": "몸이 무거워서 그냥 누워 있고 싶다… 멍하니 있는 중이야.", "emotion": "sad", "when": {"slot": ["morning"], "mood": ["down"]}},
+    {"text": "퍼레이드 연습 중! 이 동작 어때, 완전 신나지?", "emotion": "happy", "when": {"slot": ["parade"]}},
+    {"text": "연습은 하는데 오늘은 박자가 자꾸 어긋나. 좀 속상해.", "emotion": "sad", "when": {"slot": ["parade"], "mood": ["down"]}},
+    {"text": "밤거리 구경 중이야! 음악 들리는 데마다 멈춰 서.", "emotion": "happy", "when": {"slot": ["street"]}},
+    {"text": "걷고는 있는데 오늘은 노래가 귀에 잘 안 들어와.", "emotion": "sad", "when": {"slot": ["street"], "mood": ["down"]}},
+    {"text": "꺄, 골목에서 친구들이랑 춤추는 중! 같이 흔들자!", "emotion": "happy", "when": {"slot": ["night"]}},
+    {"text": "골목에 있긴 한데 오늘은 구석에서 노래만 듣고 있어.", "emotion": "sad", "when": {"slot": ["night"], "mood": ["down"]}}
+  ]},
+  {"id": "parade.busy.1", "topic": "busy", "replies": [
+    {"text": "바쁘긴 한데 너랑 놀 시간은 늘 있지!", "emotion": "happy"},
+    {"text": "연습 중이긴 한데 숨 고르는 동안은 얘기할 수 있어!", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "아직 잠 덜 깼어. 그래도 얘기는 해!", "emotion": "neutral", "when": {"slot": ["morning"]}}
+  ]},
+  {"id": "parade.where_going.1", "topic": "where_going", "replies": [
+    {"text": "몰라, 음악 들리는 데로! 그게 제일 재밌어.", "emotion": "happy"},
+    {"text": "이따 이태원 가서 퍼레이드 연습할 거야.", "emotion": "neutral", "when": {"slot": ["morning"]}},
+    {"text": "연습 끝나면 밤거리 구경하러 갈 거야!", "emotion": "happy", "when": {"slot": ["parade"]}},
+    {"text": "이제 홍대 골목 갈 거야, 밤은 지금부터지!", "emotion": "happy", "when": {"slot": ["street"]}},
+    {"text": "한 곡만 더 추고 숙소 가서 잘 거야.", "emotion": "neutral", "when": {"slot": ["night"]}}
+  ]},
+  {"id": "parade.today.1", "topic": "today", "replies": [
+    {"text": "오늘 퍼레이드 연습에서 새 동작 성공했어! 완전 뿌듯해.", "emotion": "happy"},
+    {"text": "오늘 구경 온 꼬마들이 내 춤 따라 했어. 귀여워 죽는 줄!", "emotion": "happy"},
+    {"text": "아직 하루 시작도 안 했어. 방금 일어났거든.", "emotion": "neutral", "when": {"slot": ["morning"]}},
+    {"text": "너랑 놀아서 오늘 하루 완전 무대 같았어!", "emotion": "happy", "when": {"played": ["won", "lost"]}}
+  ]},
+  {"id": "parade.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일? 그때 가서 생각할래, 오늘 즐기기도 바빠!", "emotion": "happy"},
+    {"text": "아마 또 연습하고 춤추고 놀겠지? 완전 좋아!", "emotion": "happy"}
+  ]},
+  {"id": "parade.meal.1", "topic": "meal", "replies": [
+    {"text": "아침엔 엄마가 보내 준 떡 먹었어. 든든해!", "emotion": "happy"},
+    {"text": "연습 끝나고 축제 꼬치 먹을 거야, 그게 제일 맛있어!", "emotion": "happy"},
+    {"text": "아직 아무것도 안 먹었다… 이제 일어났거든.", "emotion": "neutral", "when": {"slot": ["morning"]}}
+  ]},
+  {"id": "parade.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "배고파? 이태원 축제 거리 꼬치 진짜 맛있어, 가 봐!", "emotion": "happy"},
+    {"text": "꺄, 배고프면 안 되지! 떡볶이 먹으러 가자.", "emotion": "surprised"}
+  ]},
+  {"id": "parade.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 자야지! 푹 자야 내일 또 신나게 놀지.", "emotion": "neutral"},
+    {"text": "나도 아직 졸려… 같이 하품하자.", "emotion": "neutral", "when": {"slot": ["morning"]}},
+    {"text": "벌써 졸려? 밤은 이제 시작인데, 그래도 쉬어!", "emotion": "happy", "when": {"slot": ["street", "night"]}}
+  ]},
+  {"id": "parade.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "티 나? 오늘 많이 뛰었거든!", "emotion": "neutral"},
+    {"text": "응, 나 지금 완전 방전이야. 노래 한 곡 들으면 충전될 거야.", "emotion": "neutral", "when": {"energy": ["tired"]}},
+    {"text": "피곤? 나 지금 텐션 최고야, 걱정 마!", "emotion": "happy", "when": {"energy": ["lively"]}}
+  ]},
+  {"id": "parade.bored.1", "topic": "bored", "replies": [
+    {"text": "심심해? 그럼 나랑 춤 배우자, 다섯 박자면 돼!", "emotion": "happy"},
+    {"text": "이태원 축제 거리 가 봐. 심심할 틈이 없어!", "emotion": "happy"},
+    {"text": "코인노래방 가자! 노래하고 춤추면 시간 순삭이야.", "emotion": "happy"}
+  ]},
+  {"id": "parade.weather.1", "topic": "weather", "replies": [
+    {"text": "그치, 날씨 좋다! 이런 날은 퍼레이드 하기 딱이야.", "emotion": "happy"},
+    {"text": "구름 끼면 괜히 하늘만 보게 돼. 비 오면 안 되는데.", "emotion": "neutral"}
+  ]},
+  {"id": "parade.rain.1", "topic": "rain", "replies": [
+    {"text": "비는 싫어… 축제가 취소될까 봐 조마조마해.", "emotion": "sad"},
+    {"text": "비 오면 숙소 거울 앞에서 안무 연습해. 그래도 아쉬워!", "emotion": "neutral"}
+  ]},
+  {"id": "parade.cold.1", "topic": "cold", "replies": [
+    {"text": "추워? 몸 흔들면 금방 따뜻해져, 같이 해 보자!", "emotion": "happy"},
+    {"text": "따뜻하게 입어. 나도 의상 위에 담요 두르고 다녀.", "emotion": "neutral"}
+  ]},
+  {"id": "parade.hot.1", "topic": "hot", "replies": [
+    {"text": "덥지! 물 많이 마셔, 나도 연습할 때 두 병씩 마셔.", "emotion": "neutral"},
+    {"text": "더울 땐 그늘에서 쉬다가 해 지면 나와. 밤이 더 신나!", "emotion": "happy"}
+  ]}
+]

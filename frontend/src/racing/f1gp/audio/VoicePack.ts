@@ -41,7 +41,7 @@ export const VOICE_ENGINE = { file: 'audio/b206/engine.mp3', rate: 0.75, baseHz:
 
 const KEY = 'f1:b206';
 
-// 동글스울: b206 녹음(public/audio/b206)은 재배포하지 않아 늘 꺼 둔다 (메뉴 버튼도 숨김, f1/index.html).
+// 동글서울: b206 녹음(public/audio/b206)은 재배포하지 않아 늘 꺼 둔다 (메뉴 버튼도 숨김, f1/index.html).
 let enabled = false;
 
 export function voicePackOn(): boolean {

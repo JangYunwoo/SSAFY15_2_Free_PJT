@@ -55,5 +55,7 @@
   ], "polish": "allow"},
   {"id": "mongsil.photo.1", "kind": "reply", "topic": "photo", "says": ["사진 찍어요"], "keys": ["사진"], "replies": [
     {"text": "사진이요? 안경 고쳐 쓰고 올게요, 잠깐만요.", "emotion": "happy"}
-  ], "polish": "allow"}
+  ], "polish": "allow"},
+  {"id": "mongsil.about_chicken.1", "kind": "reply", "topic": "about_chicken", "polish": "allow", "replies": [{"text": "판석 사장님이랑은 농장 늘릴 땅 셈을 자주 맞춰요. 숫자에 엄청 꼼꼼하세요.", "emotion": "happy"}, {"text": "닭 백 마리 농장이 꿈이시래요. 좋은 땅 나오면 바로 연락드리기로 했어요.", "emotion": "happy"}]},
+  {"id": "mongsil.about_fruit.1", "kind": "reply", "topic": "about_fruit", "polish": "allow", "replies": [{"text": "복순 씨요? 복덕방에서 보리차 마시며 시장 소식을 나누는 사이예요.", "emotion": "happy"}, {"text": "복순 씨 장부를 제가 가끔 봐 드려요. 덤을 너무 많이 줘서 늘 걱정이에요.", "emotion": "neutral"}]}
 ]

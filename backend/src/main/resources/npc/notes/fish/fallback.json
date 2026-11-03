@@ -1,9 +1,9 @@
 [
   {"id": "fish.fallback.1", "topic": "fallback", "replies": [
-    {"text": "응, 그건 잘 모르겠다. 낚시 얘기라면 자신 있어.", "emotion": "neutral"},
-    {"text": "그건 잘 모르겠다. 쉽게 말해 봐첨벙.", "emotion": "neutral"},
-    {"text": "물가에서 생각해 봤는데 모르겠어. 오늘 입질 얘기라면 해 주지.", "emotion": "neutral", "when": {"slot": ["dawn", "fish"]}},
-    {"text": "으음, 졸려서 머리가 안 돌아가. 내일 새벽에 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
-    {"text": "그건 라디오에서도 못 들어 본 얘기다첨벙. 바다 날씨 얘기라면 해 주지.", "emotion": "neutral", "when": {"slot": ["hut"]}}
+    {"text": "흠, 그건 잘 몰라. 낚시 얘기면 알려 줄 수 있는데.", "emotion": "neutral"},
+    {"text": "무슨 뜻이야? 쉽게 풀어서 알려 줘.", "emotion": "neutral"},
+    {"text": "찌 보느라 정신 팔렸어. 무슨 얘기였는지 짧게 알려 줘.", "emotion": "neutral", "when": {"slot": ["dawn", "fish"]}},
+    {"text": "…자는 중이었어. 새벽에 다시 얘기하자.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "편집하느라 정신 팔렸네. 무슨 얘기였는지 짧게 알려 줘, 낚시 얘기면 더 좋고.", "emotion": "neutral", "when": {"slot": ["edit"]}}
   ]}
 ]

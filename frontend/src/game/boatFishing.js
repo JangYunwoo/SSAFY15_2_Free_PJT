@@ -23,3 +23,11 @@ export function boatFishingSpot({ riding, v, heading, nearPier, water }) {
   if (moving) return { blocked: 'moving' };
   return { dx: Math.sin(heading), dz: Math.cos(heading), water };
 }
+
+// 배낚시 자리: 수상택시 앞갑판 (선실은 배 가운데보다 뒤 z -0.75~0.25, 뱃머리 쪽 z 0.3~1.15 는 지붕이 없다).
+//  b = taxi.update 결과 { x, z, y(선실 안 앉은 높이 = 배 - 0.3), heading }. 갑판 윗면은 배 + 0.24
+export const BOAT_DECK_FORWARD = 0.72;
+export const BOAT_DECK_RISE = 0.3 + 0.24;
+export function boatFishingDeck(b) {
+  return { x: b.x + Math.sin(b.heading) * BOAT_DECK_FORWARD, y: b.y + BOAT_DECK_RISE, z: b.z + Math.cos(b.heading) * BOAT_DECK_FORWARD };
+}

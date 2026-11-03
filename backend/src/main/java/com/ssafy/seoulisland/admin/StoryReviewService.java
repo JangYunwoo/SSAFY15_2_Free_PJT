@@ -177,7 +177,7 @@ public class StoryReviewService {
     }
 
     /**
-     * 지금 자리. exact=false 는 순서표에 없는 옛 단계(예: 3장 FARM_HARVEST)에 머문 경우로, 그 장 첫 단계 바로 앞으로 본다.
+     * 지금 자리. exact=false 는 순서표에 없는 옛 단계(예: 운영 도구로 옮긴 옛 단계 코드)에 머문 경우로, 그 장 첫 단계 바로 앞으로 본다.
      */
     record Cursor(Pos pos, int index, boolean exact) {
         String key() { return pos.key(); }

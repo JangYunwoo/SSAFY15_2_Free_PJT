@@ -342,7 +342,7 @@ class MainStorySixPhasePostgresTest {
     void mapExplorationRequiresAnOutdoorServerPosition() {
         assertThatThrownBy(() -> discoveries.exploreCurrentArea(playerId))
                 .isInstanceOf(com.ssafy.seoulisland.global.error.ApiV1Exception.class)
-                .hasMessageContaining("동글스울 밖");
+                .hasMessageContaining("동글서울 밖");
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_map_exploration_cells WHERE player_id=?", Integer.class, playerId)).isZero();
     }
@@ -482,8 +482,9 @@ class MainStorySixPhasePostgresTest {
         jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='BUILD_NPC_AFFECTION' WHERE player_id=?", playerId);
         assertThat(story.get(playerId).currentChapter()).isEqualTo(4);
         assertThat(claims("ACT2_B_EXPERIENCE")).isZero();
-        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,4,'BUILD_NPC_AFFECTION',now()-interval '1 second')", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,4,'SETTLE_UPKEEP',now()-interval '1 second')", playerId);
 
+        // 4장 주민 부탁은 뺐음 (1102): 그 단계에 머물던 계정은 오리배로
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_TEAM_SPORT");
         assertThat(claims("ACT2_B_EXPERIENCE")).isZero();
         jdbc.update("""
@@ -543,12 +544,12 @@ class MainStorySixPhasePostgresTest {
 
     @Test
     void teamSportRequiresANewDuckboatRunAndAcceptsABotRoomResult() {
-        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='BUILD_NPC_AFFECTION' WHERE player_id=?", playerId);
+        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='TRY_TEAM_SPORT' WHERE player_id=?", playerId);
         jdbc.update("""
                 INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,submitted_at,score,awarded_coins,input_mode)
                 VALUES (?,?, 'duckboat',1,now()-interval '10 minutes','ACCEPTED',now()-interval '10 minutes',100,0,'KEYBOARD')
                 """, UUID.randomUUID(), playerId);
-        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,4,'BUILD_NPC_AFFECTION',now()-interval '1 minute')", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,4,'SETTLE_UPKEEP',now()-interval '1 minute')", playerId);
 
         var mission = story.get(playerId);
         assertThat(mission.currentChapter()).isEqualTo(4);
@@ -564,7 +565,13 @@ class MainStorySixPhasePostgresTest {
         assertThat(completed.currentChapter()).isEqualTo(5);
         assertThat(completed.currentStep()).isEqualTo("FULFILL_NPC_COMMISSION");
         assertThat(completed.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("BUILD_NPC_AFFECTION", "TRY_TEAM_SPORT");
+                .contains("SETTLE_UPKEEP", "TRY_TEAM_SPORT");
+
+        // 5장 주민이랑 친해지기: 오리배 전에 끝낸 부탁은 안 치고, 그 뒤 아무 종류 부탁 하나면 6장으로
+        jdbc.update("INSERT INTO npc_requests(player_id,npc_code,island_day,request_id,kind,goal,state,done_at) VALUES (?,'remi',1,'old-tell','tell','kpop','done',now()-interval '5 minutes')", playerId);
+        assertThat(story.get(playerId).currentChapter()).isEqualTo(5);
+        jdbc.update("INSERT INTO npc_requests(player_id,npc_code,island_day,request_id,kind,goal,state,done_at) VALUES (?,'remi',2,'new-tell','tell','kpop','done',now()+interval '1 second')", playerId);
+        assertThat(story.get(playerId).currentChapter()).isEqualTo(6);
     }
 
     @Test
@@ -788,6 +795,44 @@ class MainStorySixPhasePostgresTest {
         }
     }
 
+    // Value: protects=accounts parked on the 10-29 chapter-3 farm steps resume them in chapter 2 and still reach the walking race; fails_when=the migration leaves them in chapter 3 or touches other chapter-3 players; why_new=the chapter-3 farm handling in reconcile was removed; seam=migration SQL + reconcile; no_claim=reward amounts
+    @Test
+    void legacyFarmMigrationMovesChapterThreeHarvestAndSaleBackToChapterTwo() throws Exception {
+        String sql = new String(new org.springframework.core.io.ClassPathResource(
+                "db/migration/V20261102151248__legacy_farm_steps_back_to_chapter_two.sql").getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='FARM_HARVEST' WHERE player_id=?", playerId);
+        jdbc.execute(sql);
+        assertThat(jdbc.queryForObject("SELECT current_chapter FROM main_story_progress WHERE player_id=?", Integer.class, playerId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?", String.class, playerId)).isEqualTo("FARM_HARVEST");
+
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='SELL_AT_BOOTH',started_at=now()-interval '1 hour' WHERE player_id=?", playerId);
+        jdbc.update("""
+                INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at)
+                VALUES (?,1,2,'TRY_FISHING',now()-interval '10 minutes'),(?,1,3,'FARM_HARVEST',now()-interval '1 minute')
+                """, playerId, playerId);
+        jdbc.execute(sql);
+        var sale = story.get(playerId);
+        assertThat(sale.currentChapter()).isEqualTo(2);
+        assertThat(sale.currentStep()).isEqualTo("SELL_AT_BOOTH");
+        assertThat(jdbc.queryForObject("SELECT chapter FROM main_story_step_completions WHERE player_id=? AND step_code='FARM_HARVEST'",
+                Integer.class, playerId)).isEqualTo(2);
+
+        UUID crop = jdbc.queryForObject("SELECT id FROM item_definitions ORDER BY code LIMIT 1", UUID.class);
+        UUID harvest = operation("FARM_HARVEST", "legacy-ch3-harvest");
+        itemTransaction(crop, 1, "FARM_HARVEST", harvest, "-30 seconds");
+        UUID sold = operation("FARM_CROP_SELL", "legacy-ch3-sale");
+        itemTransaction(crop, -1, "FARM_CROP_SELL", sold, "1 second");
+        reward("FARM_CROP_SELL", sold, sold, 45);
+        var walking = story.get(playerId);
+        assertThat(walking.currentChapter()).isEqualTo(3);
+        assertThat(walking.currentStep()).isEqualTo("WALKING_CHALLENGE");
+
+        // 이미 3장 다른 단계에 있는 진행자는 그대로
+        jdbc.execute(sql);
+        assertThat(story.get(playerId).currentChapter()).isEqualTo(3);
+    }
+
     @Test
     void drivingLicenseNeedsAServerIssuedTestFinishedInTheYardWhileDriving() {
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='GET_DRIVING_LICENSE' WHERE player_id=?", playerId);
@@ -862,7 +907,7 @@ class MainStorySixPhasePostgresTest {
         UUID repay = operation("LOAN_REPAY", "story-repay-" + storyLoan);
         jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES (?,?, -1,0,'LOAN_REPAY',?,?)",
                 UUID.randomUUID(), playerId, storyLoan, repay);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("BUILD_NPC_AFFECTION");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_TEAM_SPORT");
     }
 
     @Test
@@ -881,22 +926,23 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
-    void phaseFourNeedsNoAiConversationAndMovesParkedAccountsToTheResidentRequest() {
-        // 김싸피 AI 대화 · 집 초대는 필수에서 뺐다: 그 단계에 머물던 계정은 AI 답변 없이 주민 부탁으로 넘어간다.
+    void phaseFourNeedsNoAiConversationAndMovesParkedAccountsToTheDuckboat() {
+        // 김싸피 AI 대화 · 집 초대 · 주민 부탁은 4장 필수에서 뺐다: 그 단계에 머물던 계정은 오리배로 넘어간다.
         for (String parked : new String[] { "INVITE_NPC_HOME", "TALK_WITH_AI_NPC" }) {
             jdbc.update("DELETE FROM main_story_step_completions WHERE player_id=?", playerId);
             jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step=? WHERE player_id=?", parked, playerId);
             jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,4,'CONSULT_REALTOR',now()-interval '1 hour'),(?,1,4,'BUY_FIRST_HOME',now()-interval '1 hour'),(?,1,4,'PLACE_FIRST_FURNITURE',now()-interval '1 hour'),(?,1,4,'REPAY_STORY_LOAN',now()-interval '1 hour')", playerId, playerId, playerId, playerId);
-            assertThat(story.get(playerId).currentStep()).as(parked).isEqualTo("BUILD_NPC_AFFECTION");
+            assertThat(story.get(playerId).currentStep()).as(parked).isEqualTo("TRY_TEAM_SPORT");
         }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM npc_ai_turns WHERE player_id=?", Integer.class, playerId)).isZero();
         long coinsBefore = jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId);
+        // 주민 부탁은 4장을 넘기지 않는다 (오리배가 필요)
         jdbc.update("INSERT INTO npc_requests(player_id,npc_code,island_day,request_id,kind,goal,state,done_at) VALUES (?,'haechi',1,'story-go','go','gwanghwamun','done',now())", playerId);
 
         var afterRequest = story.get(playerId);
         assertThat(afterRequest.currentStep()).isEqualTo("TRY_TEAM_SPORT");
         assertThat(afterRequest.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("BUILD_NPC_AFFECTION").doesNotContain("TALK_WITH_AI_NPC");
+                .doesNotContain("BUILD_NPC_AFFECTION", "TALK_WITH_AI_NPC");
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(coinsBefore);
     }
 

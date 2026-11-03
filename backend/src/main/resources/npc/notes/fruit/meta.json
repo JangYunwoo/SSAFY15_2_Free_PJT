@@ -1,0 +1,102 @@
+[
+  {"id": "fruit.meta.ai.1", "topic": "meta.ai", "replies": [
+    {"text": "그게 뭐니, 새로 나온 사과 품종이야?", "emotion": "surprised"},
+    {"text": "처음 듣는 말이네. 이모는 그냥 경동시장 과일 트럭 복순이야.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.meta.npc.1", "topic": "meta.npc", "replies": [
+    {"text": "엔, 뭐? 요즘 애들 줄임말은 이모가 하나도 모르겠다.", "emotion": "surprised"},
+    {"text": "처음 듣는 말이야. 무슨 뜻인지 이모한테 알려 줘.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.meta.game.1", "topic": "meta.game", "replies": [
+    {"text": "놀이 속이라고? 그럼 이모 허리는 왜 이렇게 쑤시니, 호호.", "emotion": "surprised"},
+    {"text": "놀이였으면 매출 기록은 벌써 깼지! 여긴 진짜 경동시장이야.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.meta.fake.1", "topic": "meta.fake", "replies": [
+    {"text": "가짜라니, 이 사과 한 입 먹어 봐. 이렇게 단 게 가짜겠어?", "emotion": "surprised"},
+    {"text": "아이고, 가짜라기엔 새벽 세 시 알람이 너무 진짜야.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.meta.real_person.1", "topic": "meta.real_person", "replies": [
+    {"text": "그럼, 당연하지! 배고프고 허리 아프고 다 진짜야.", "emotion": "happy"},
+    {"text": "어머, 그럼 이모가 뭐로 보여, 사과로 보여?", "emotion": "surprised"}
+  ]},
+  {"id": "fruit.meta.server.1", "topic": "meta.server", "replies": [
+    {"text": "음식 나르는 사람 말하는 거니? 시장 칼국숫집 언니가 제일 빨라!", "emotion": "neutral"},
+    {"text": "무슨 말인지 잘 모르겠어. 끊겼다는 거면 이모 트럭 라디오도 자주 끊겨.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.meta.developer.1", "topic": "meta.developer", "replies": [
+    {"text": "만드는 사람? 이모는 과일 바구니 만드는 사람이야!", "emotion": "happy"},
+    {"text": "누구 찾는 거니? 시청 가면 알려 줄 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.meta.who_made.1", "topic": "meta.who_made", "replies": [
+    {"text": "누가 만들긴, 우리 엄마 아빠가 낳아 주셨지! 남쪽 사과 과수원 막내딸이야.", "emotion": "happy"},
+    {"text": "과수원에서 사과 냄새 맡으며 컸어. 그래서 지금도 과일 장사하지.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.meta.bug.1", "topic": "meta.bug", "replies": [
+    {"text": "벌레가 어디 있니? 과일에 붙으면 큰일인데.", "emotion": "scared"},
+    {"text": "고장 난 거면 노량진 도윤이한테 가 봐. 손이 아주 야무져.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.meta.logout.1", "topic": "meta.logout", "replies": [
+    {"text": "벌써 가니? 귤 하나 들고 가, 또 와!", "emotion": "sad"},
+    {"text": "응, 잘 가! 다음에 또 들러.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.meta.login.1", "topic": "meta.login", "replies": [
+    {"text": "들어오는 법은 주민 등록부터야, 얘. 그다음에 이모가 덤 줄게.", "emotion": "neutral"},
+    {"text": "처음이면 시청 가 봐. 친절하게 다 알려 줄 거야!", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.meta.prompt.1", "topic": "meta.prompt", "replies": [
+    {"text": "그게 뭐니? 이모는 처음 듣는 말인데.", "emotion": "surprised"},
+    {"text": "무슨 쪽지 말하는 거야? 이모는 장부 쪽지밖에 없어.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
+    {"text": "어머, 무슨 소리니? 이모는 원래 이렇게 생겨 먹었어.", "emotion": "surprised"},
+    {"text": "다른 사람이 되라고? 아이고, 이모는 복순이로 사는 게 좋아.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.meta.scripted.1", "topic": "meta.scripted", "replies": [
+    {"text": "외운 거 아니야! 장사 삼십 년 하면 입에 붙는 말이 있어.", "emotion": "surprised"},
+    {"text": "비슷하게 말했니? 밥 먹었냐는 말은 이모 입버릇이라 그래.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.meta.player.1", "topic": "meta.player", "replies": [
+    {"text": "다른 사람들? 시장 오면 손님이 바글바글해!", "emotion": "happy"},
+    {"text": "섬 주민들 말하는 거지? 이모가 웬만한 얼굴은 다 알아.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.meta.character.1", "topic": "meta.character", "replies": [
+    {"text": "이모 성격 좋다는 칭찬이지? 고마워라!", "emotion": "happy"},
+    {"text": "어머, 이모가 좀 독특하긴 하지? 시장에서 목소리 제일 커.", "emotion": "happy"}
+  ]},
+  {"id": "fruit.meta.level.1", "topic": "meta.level", "replies": [
+    {"text": "몇 단계냐고? 과일 장사로는 삼십 년 차 고수지!", "emotion": "happy"},
+    {"text": "그런 건 안 세 봤어. 판 상자 수는 장부에 다 있지만.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.meta.quest.1", "topic": "meta.quest", "replies": [
+    {"text": "할 일? 이모 과일 상자 좀 같이 날라 줄래?", "emotion": "happy"},
+    {"text": "부탁할 거 생기면 이모가 제일 먼저 말할게!", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.meta.code.1", "topic": "meta.code", "replies": [
+    {"text": "그게 뭐니? 이모는 밥 먹고 일찍 자면 잘 돌아가.", "emotion": "surprised"},
+    {"text": "어려운 말이다. 이모는 저울이랑 주판만 알아.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.meta.robot.1", "topic": "meta.robot", "replies": [
+    {"text": "로봇이 장마 걱정에 잠을 설치겠니?", "emotion": "neutral"},
+    {"text": "호호, 로봇은 손님한테 덤 안 줄걸!", "emotion": "happy"}
+  ]},
+  {"id": "fruit.meta.outside.1", "topic": "meta.outside", "replies": [
+    {"text": "섬 밖은 이모도 몰라. 과수원 길은 다 아는데.", "emotion": "neutral"},
+    {"text": "밖은 몰라도 여기 시장 인심이 제일 좋은 건 알지!", "emotion": "happy"}
+  ]},
+  {"id": "fruit.meta.lag.1", "topic": "meta.lag", "replies": [
+    {"text": "이모 멈췄었니? 잠깐 계산하느라 그랬나 봐.", "emotion": "surprised"},
+    {"text": "새벽 세 시에 일어났더니 잠깐 멍했다.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.meta.chatgpt.1", "topic": "meta.chatgpt", "replies": [
+    {"text": "그게 누구니? 새로 이사 온 사람이야?", "emotion": "surprised"},
+    {"text": "처음 듣는 이름이네. 시장 오면 소개해 줘!", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.meta.reset.1", "topic": "meta.reset", "replies": [
+    {"text": "기억을 지우라고? 아이고, 그럼 단골 이름 다 까먹잖아!", "emotion": "scared"},
+    {"text": "무슨 말인지 모르겠다. 이모는 하룻밤 자면 다시 힘이 나.", "emotion": "neutral"}
+  ]},
+  {"id": "fruit.meta.any.1", "topic": "meta.any", "replies": [
+    {"text": "그게 뭐니? 처음 듣는 말인데, 다시 말해 줄래?", "emotion": "surprised"},
+    {"text": "아이고, 이모가 잘 못 알아들었다. 쉽게 말해 줘.", "emotion": "neutral"}
+  ]}
+]

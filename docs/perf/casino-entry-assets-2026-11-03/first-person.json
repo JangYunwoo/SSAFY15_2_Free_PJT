@@ -1,0 +1,191 @@
+{
+  "firstPerson": true,
+  "totalMs": 1093.199999988079,
+  "constructMs": 126.69999998807907,
+  "loadMs": 303.10000002384186,
+  "compileMs": 130.19999998807907,
+  "firstFrameMs": 533.1999999880791,
+  "failures": [],
+  "missingTextures": [],
+  "counts": {
+    "meshes": 2779,
+    "vertices": 1039779,
+    "triangles": 624766,
+    "texturedMeshes": 248,
+    "lights": 3,
+    "textures": 37,
+    "colliders": 42,
+    "spots": 23
+  },
+  "floorModels": [
+    "casino-floor-slots-8",
+    "casino-floor-slots-15.5",
+    "casino-floor-holdem-14.8",
+    "casino-floor-holdem-7.2",
+    "casino-floor-blackjack-14.5",
+    "casino-new-decor"
+  ],
+  "warmedPrograms": 15,
+  "renderedPrograms": 18,
+  "frame": {
+    "frame": 1,
+    "calls": 2241,
+    "triangles": 493344,
+    "points": 0,
+    "lines": 0
+  },
+  "resources": [
+    {
+      "name": "/textures/casino/runtime/burgundy-gilded-panel-v1.webp",
+      "start": 126.80000001192093,
+      "duration": 20.899999976158142,
+      "bytes": 135744,
+      "transferBytes": 136044
+    },
+    {
+      "name": "/textures/casino/runtime/cashier-relief-v1.webp",
+      "start": 127,
+      "duration": 8.199999988079071,
+      "bytes": 57704,
+      "transferBytes": 58004
+    },
+    {
+      "name": "/textures/casino/runtime/chip-face-v1.webp",
+      "start": 127,
+      "duration": 12.5,
+      "bytes": 189124,
+      "transferBytes": 189424
+    },
+    {
+      "name": "/textures/casino/runtime/cashier-sign-v1.webp",
+      "start": 127,
+      "duration": 12.899999976158142,
+      "bytes": 80646,
+      "transferBytes": 80946
+    },
+    {
+      "name": "/textures/casino/runtime/sofa-velvet-v1.webp",
+      "start": 127,
+      "duration": 12.699999988079071,
+      "bytes": 42680,
+      "transferBytes": 42980
+    },
+    {
+      "name": "/textures/casino/runtime/lounge-marble-v1.webp",
+      "start": 127,
+      "duration": 24.399999976158142,
+      "bytes": 185356,
+      "transferBytes": 185656
+    },
+    {
+      "name": "/textures/casino/runtime/terminal-filigree-v1.webp",
+      "start": 127.09999996423721,
+      "duration": 24.200000047683716,
+      "bytes": 124950,
+      "transferBytes": 125250
+    },
+    {
+      "name": "/textures/casino/runtime/chair-velvet-v1.webp",
+      "start": 127.19999998807907,
+      "duration": 26.899999976158142,
+      "bytes": 154590,
+      "transferBytes": 154890
+    },
+    {
+      "name": "/textures/casino/runtime/chair-crest-v1.webp",
+      "start": 127.19999998807907,
+      "duration": 29.899999976158142,
+      "bytes": 159786,
+      "transferBytes": 160086
+    },
+    {
+      "name": "/models/crimson_roulette.glb",
+      "start": 271.80000001192093,
+      "duration": 4.899999976158142,
+      "bytes": 965452,
+      "transferBytes": 965752
+    },
+    {
+      "name": "/textures/casino/runtime/roulette-cabinet-v1.webp",
+      "start": 299.5999999642372,
+      "duration": 3.100000023841858,
+      "bytes": 93362,
+      "transferBytes": 93662
+    },
+    {
+      "name": "/models/triple_slot_machine.glb",
+      "start": 304.5999999642372,
+      "duration": 18.200000047683716,
+      "bytes": 2602688,
+      "transferBytes": 2602988
+    },
+    {
+      "name": "/models/crimson_holdem_table.glb",
+      "start": 304.80000001192093,
+      "duration": 15.5,
+      "bytes": 1259372,
+      "transferBytes": 1259672
+    },
+    {
+      "name": "/models/crimson_blackjack_table.glb",
+      "start": 304.89999997615814,
+      "duration": 12.100000023841858,
+      "bytes": 816216,
+      "transferBytes": 816516
+    },
+    {
+      "name": "/textures/casino/runtime/casino-jacquard-v1.webp",
+      "start": 325.5999999642372,
+      "duration": 2.900000035762787,
+      "bytes": 135430,
+      "transferBytes": 135730
+    },
+    {
+      "name": "/textures/casino/runtime/roulette-walnut-v1.webp",
+      "start": 376.0999999642372,
+      "duration": 2.800000011920929,
+      "bytes": 146006,
+      "transferBytes": 146306
+    }
+  ],
+  "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "cpuLoadPerCore": [
+    46.5,
+    16.9,
+    77.5,
+    70.4,
+    66.2,
+    80.3,
+    54.3,
+    52.1,
+    54.9,
+    37.2,
+    62.8,
+    26.7,
+    70.8,
+    24,
+    44.2,
+    21.2,
+    45.7,
+    33.8,
+    47.9,
+    29.6,
+    0,
+    2.9
+  ],
+  "errors": [],
+  "completedCancellations": [],
+  "failedRequests": [],
+  "network": {
+    "downloadMbps": 0,
+    "latencyMs": 0,
+    "freshProfile": true,
+    "httpCache": "normal"
+  },
+  "assetTransferBytes": 7153906,
+  "cdpFinishedBytes": 8172707,
+  "browserProcessId": 17536,
+  "side": "candidate",
+  "index": "single",
+  "profile": false
+}

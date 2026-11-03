@@ -225,7 +225,7 @@ function PlayerDetail({ id, api }) {
           </div>
         </div>
         {titleForm.mode === 'TITLE' && <label>칭호 문구
-          <input value={titleForm.title} maxLength={20} required onChange={(e) => setTitleForm({ ...titleForm, title: e.target.value })} placeholder="예: 동글스울 개척자" />
+          <input value={titleForm.title} maxLength={20} required onChange={(e) => setTitleForm({ ...titleForm, title: e.target.value })} placeholder="예: 동글서울 개척자" />
           <small>최대 20자 · 이름표가 짧게 보이도록 약 8자 권장</small>
         </label>}
         <fieldset className="title-colors">

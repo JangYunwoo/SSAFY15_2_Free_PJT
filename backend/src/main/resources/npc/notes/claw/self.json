@@ -1,83 +1,55 @@
 [
-  {"id": "claw.name.1", "reveals": ["claw.name"], "topic": "name", "replies": [
-    {"text": "탕탕이야. 홍대 인형뽑기 가게 주인이다냥.", "emotion": "happy"},
-    {"text": "나? 집게 각도 이론의 주인공 탕탕, 아직 증명은 덜 됐지만.", "emotion": "happy"},
-    {"text": "탕탕, 기계 여섯 대 주인! 집게 내려가는 소리가 탕탕이라서.", "emotion": "happy"},
-    {"text": "오락실 집 막내 탕탕이야. 열아홉에 가게 물려받았지.", "emotion": "happy"},
-    {"text": "사람들은 공책 고양이라고도 해. 진짜 이름은 탕탕이다냥.", "emotion": "happy"}
-  ]},
-  {"id": "claw.age.1", "reveals": ["claw.age"], "topic": "age", "replies": [
-    {"text": "스물셋. 가게 물려받은 지는 사 년째야.", "emotion": "neutral"},
-    {"text": "스물세 살. 반대로 물어볼게, 너는 몇 살 같아 보이는데?", "emotion": "happy"}
-  ]},
-  {"id": "claw.home.1", "reveals": ["claw.home"], "topic": "home", "replies": [
-    {"text": "인형뽑기 가게 뒷방에서 살아. 기계 소리 들으면서 자야 잠이 와.", "emotion": "neutral"},
-    {"text": "홍대 골목, 인형뽑기 가게 뒤. 출근이 세 걸음이라 편하다냥.", "emotion": "happy"}
-  ]},
-  {"id": "claw.family.1", "reveals": ["claw.family"], "topic": "family", "replies": [
-    {"text": "홍대 오락실 집 막내야. 형이 둘인데 둘 다 나보다 말싸움을 못 해.", "emotion": "happy"},
-    {"text": "가족은 오락실 하고, 나는 그중 가게 하나를 물려받았지.", "emotion": "neutral"}
-  ]},
-  {"id": "claw.job.1", "reveals": ["claw.job"], "topic": "job", "replies": [
-    {"text": "인형뽑기 가게 해. 기계 여섯 대를 내가 다 손봐.", "emotion": "happy"},
-    {"text": "가게 지키고, 집게 각도 연구하고, 손님한테 이론 설명하는 게 일이다냥.", "emotion": "happy"}
-  ]},
-  {"id": "claw.like.1", "reveals": ["claw.like"], "topic": "like", "replies": [
-    {"text": "말싸움, 새 이론, 처음 가 보는 골목. 다 머리를 굴리게 하는 거지.", "emotion": "happy"},
-    {"text": "누가 내 이론을 반박할 때가 제일 좋아. 그래야 더 단단해지거든냥.", "emotion": "happy"}
+  {"id": "claw.family.1", "topic": "family", "replies": [
+    {"text": "딸 하나가 섬 반대편에 살아요. 한 달에 두 번 전화해요.", "emotion": "neutral"},
+    {"text": "가족들은 내가 딜러를 그만둔 걸 제일 반가워했어요.", "emotion": "happy"}
   ]},
   {"id": "claw.dislike.1", "topic": "dislike", "replies": [
-    {"text": "물이랑 지루한 거. 매일 똑같은 하루는 생각만 해도 하품 나와.", "emotion": "angry"},
-    {"text": "말도 안 해 보고 '원래 그래' 하는 거. 왜 그런지 따져 봐야지.", "emotion": "neutral"}
-  ]},
-  {"id": "claw.fear.1", "reveals": ["claw.fear"], "topic": "fear", "replies": [
-    {"text": "물. 털 젖는 건 이론으로도 못 견뎌.", "emotion": "scared"},
-    {"text": "아무 일도 없는 하루. 그런 날이 계속되면 진짜 무서울 것 같아.", "emotion": "scared"}
-  ]},
-  {"id": "claw.dream.1", "reveals": ["claw.dream"], "topic": "dream", "replies": [
-    {"text": "내 이론으로 황금 해치를 뽑는 거. 그럼 공책 세 권이 다 증명되는 거다냥.", "emotion": "happy"},
-    {"text": "만약에 '탕탕 이론'이 섬에 퍼지면, 다들 인형을 쉽게 뽑겠지? 그것도 좀 아쉽다.", "emotion": "happy"}
+    {"text": "돈 거는 내기요. 그건 처음부터 지는 판이에요.", "emotion": "angry"},
+    {"text": "근거 없는 장담이요. '이번엔 된다'는 말이 제일 위험해요.", "emotion": "neutral"}
   ]},
   {"id": "claw.worry.1", "topic": "worry", "replies": [
-    {"text": "이것저것 벌이기만 하고 끝까지 해 본 게 없다는 거. 그래서 황금 해치만큼은 끝낼 거야.", "emotion": "sad"},
-    {"text": "걱정? 정리해 보면 하나야, 내 이론이 틀렸으면 어떡하지.", "emotion": "neutral"}
+    {"text": "대회가 내기판으로 변할까 봐 걱정이에요. 그래서 규칙을 몇 번이고 고쳐요.", "emotion": "sad"},
+    {"text": "참가자가 모자랄까 봐요. 테이블 하나 채우려면 최소 여섯은 있어야 해요.", "emotion": "neutral"}
   ]},
-  {"id": "claw.origin.1", "reveals": ["claw.origin"], "topic": "origin", "replies": [
-    {"text": "홍대 토박이야. 오락실 기계 소리 들으면서 자랐어.", "emotion": "neutral"},
-    {"text": "홍대 골목 오락실 집에서 태어났지. 그러니 집게랑 친할 수밖에.", "emotion": "happy"}
+  {"id": "claw.origin.1", "topic": "origin", "replies": [
+    {"text": "강원도 산골 출신이에요. 스무 살에 카지노에 들어가서 삼십 년 있었죠.", "emotion": "neutral"},
+    {"text": "어릴 때부터 숫자 세는 걸 좋아했어요. 그게 직업이 됐고요.", "emotion": "happy"}
   ]},
-  {"id": "claw.friend.1", "reveals": ["claw.with.guide", "claw.with.karaoke", "claw.with.catchball"], "topic": "friend", "replies": [
-    {"text": "청계광장 별이랑은 계획 없이 놀러 다니고, 옆집 레미랑은 매일 투닥거려.", "emotion": "happy"},
-    {"text": "고척 피융이 있지. 공이 왜 튀는지로 한 시간씩 싸운다냥.", "emotion": "happy"}
+  {"id": "claw.friend.1", "topic": "friend", "replies": [
+    {"text": "여의도 서아 씨, 옆 노래방 레미, 고척 강민이. 많진 않아도 다 믿을 만해요.", "emotion": "neutral"},
+    {"text": "친구는 적은 게 좋아요. 대신 오래 가죠.", "emotion": "neutral"}
   ]},
   {"id": "claw.love.1", "topic": "love", "replies": [
-    {"text": "연애? 그건 확률 계산이 안 돼서 아직 연구 중이야.", "emotion": "happy"},
-    {"text": "없어. 반대로 생각해 보면, 집게가 내 애인인가.", "emotion": "happy"}
+    {"text": "연애요? 그건 내가 계산 못 하는 유일한 판이에요.", "emotion": "happy"},
+    {"text": "흠, 그런 얘기는 넘어가죠.", "emotion": "neutral"}
   ]},
   {"id": "claw.secret.1", "topic": "secret", "replies": [
-    {"text": "비밀? 세 번째 기계 집게가 살짝 왼쪽으로 기울어 있어, 쉿.", "emotion": "happy"},
-    {"text": "사실 레미 노래, 내가 제일 오래 들었어. 레미한텐 절대 말하지 마.", "emotion": "neutral", "when": {"bond": ["close"]}},
-    {"text": "실은 황금 해치 한 번도 못 뽑았어. 이건 너니까 말하는 거다냥.", "emotion": "sad", "when": {"bond": ["friend", "close"]}}
+    {"text": "비밀이요? 인형뽑기 기계 하나는 일부러 집게를 세게 맞춰 놨는데, 어느 건지는 비밀이에요.", "emotion": "happy"},
+    {"text": "공책 마지막 장엔 대회 우승 트로피 그림이 있어요.", "emotion": "neutral"},
+    {"text": "딜러 시절, 크게 잃는 손님을 말리지 못한 적이 있어요. 그래서 대회는 칩만 쓰게 하려는 거예요.", "emotion": "sad", "when": {"bond": ["friend", "close"]}},
+    {"text": "대회 첫 판 딜러석 옆자리는 당신 몫으로 비워 둘게요. 아무한테도 말하지 마요.", "emotion": "happy", "when": {"bond": ["close"]}}
   ]},
-  {"id": "claw.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아?", "혼자야?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
-    {"text": "외롭진 않아. 옆집 레미가 시끄러워서 외로울 틈이 없다냥.", "emotion": "happy"},
-    {"text": "새벽에 혼자 공책 쓸 땐 가끔. 그래도 그 시간이 제일 머리가 맑아.", "emotion": "neutral"}
+  {"id": "claw.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아요?", "혼자 살아요?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "혼자 있는 시간이 필요해요. 그래야 계산이 맑아지죠.", "emotion": "neutral"},
+    {"text": "가끔은요. 그럴 땐 레미 노래를 들으러 옆집에 가요.", "emotion": "sad"}
   ]},
   {"id": "claw.strong.1", "topic": "strong", "replies": [
-    {"text": "힘은 별로. 대신 말싸움은 홍대에서 내가 제일 세다냥.", "emotion": "happy"},
-    {"text": "강하냐고? 반대로, 강한 게 뭔지부터 정의해 보자.", "emotion": "neutral"}
+    {"text": "힘은 없어도 손은 정확해요. 카드 쉰두 장을 일 초에 섞었으니까요.", "emotion": "happy"},
+    {"text": "체력보다 집중력이 자신 있어요. 여덟 시간은 끄떡없죠.", "emotion": "neutral"}
   ]},
-  {"id": "claw.claw_tip.1", "kind": "reply", "topic": "claw_tip", "says": ["인형 잘 뽑는 법 알려 줘", "인형뽑기 비법 있어?"], "keys": ["잘뽑", "뽑는법", "비법", "요령", "집게"], "replies": [
-    {"text": "인형 가운데 말고 무게중심을 노려. 머리 쪽이 무거우면 목 아래를 잡아야 해.", "emotion": "happy"},
-    {"text": "집게가 내려가는 각도를 봐. 왼쪽으로 기울면 살짝 오른쪽에 대는 거다냥.", "emotion": "happy"},
-    {"text": "이론은 완벽해. 문제는 내가 그대로 해도 잘 안 뽑힌다는 거지.", "emotion": "neutral"}
-  ], "polish": "allow"},
-  {"id": "claw.golden_haechi.1", "kind": "reply", "topic": "golden_haechi", "says": ["황금 해치 뽑아 봤어?", "황금 해치 있어?"], "keys": ["황금해치", "황금", "해치"], "replies": [
-    {"text": "황금 해치? 아직 한 번도 못 뽑았어, 그래도 이론은 거의 다 왔다냥.", "emotion": "sad"},
-    {"text": "그거 뽑는 날 홍대에 잔치 열 거야. 공책 네 권째 들어가기 전엔 뽑는다.", "emotion": "happy"}
-  ], "polish": "allow"},
-  {"id": "claw.notebook.1", "kind": "reply", "topic": "notebook", "says": ["공책엔 뭐 적어?", "이론 공책 보여 줘"], "keys": ["공책", "이론", "각도"], "replies": [
-    {"text": "집게 각도, 인형 무게, 몇 번째에 뽑혔는지. 세 권째 거의 다 찼어.", "emotion": "happy"},
-    {"text": "보여 줄 수는 있는데, 반박 하나쯤은 준비해 와야 한다냥.", "emotion": "happy"}
-  ], "polish": "allow"}
+  {"id": "claw.odds.1", "kind": "reply", "topic": "odds", "says": ["확률이 뭐야?", "운 좋아?", "운이 좋아야지"], "keys": ["확률", "운좋", "행운", "운빨", "계산"], "polish": "allow", "replies": [
+    {"text": "운이 아니라 확률이에요. 오래 보면 결국 숫자대로 흘러가요.", "emotion": "neutral"},
+    {"text": "행운은 계산할 수 없지만, 실수는 줄일 수 있어요. 나는 그쪽에 걸어요.", "emotion": "neutral"},
+    {"text": "흠, 확률 얘기요? 오늘 밤새 할 수 있어요.", "emotion": "happy", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "claw.clawtip.1", "kind": "reply", "topic": "clawtip", "says": ["인형뽑기 어떻게 해?", "인형뽑기 잘해?", "인형 잘 뽑는 법"], "keys": ["인형뽑기", "인형", "집게", "뽑기", "요령"], "polish": "allow", "replies": [
+    {"text": "인형 머리 쪽 무게중심을 노려요. 집게는 가운데가 아니라 무거운 쪽으로요.", "emotion": "happy"},
+    {"text": "세 번 해서 안 되면 멈춰요. 그게 인형뽑기 첫 번째 규칙이에요.", "emotion": "neutral"},
+    {"text": "인형이 구석에 기대 있으면 기회예요. 벽이 집게를 도와주거든요.", "emotion": "happy"}
+  ]},
+  {"id": "claw.dealer.1", "kind": "reply", "topic": "dealer", "says": ["딜러가 뭐야?", "조끼 멋있다", "카드 섞어 줘"], "keys": ["딜러", "조끼", "카드", "트럼프", "섞어"], "polish": "allow", "replies": [
+    {"text": "딜러는 판을 공정하게 돌리는 사람이에요. 누구 편도 들지 않죠.", "emotion": "neutral"},
+    {"text": "이 조끼는 은퇴하던 날 입던 거예요. 버리기엔 정이 들었죠.", "emotion": "happy"},
+    {"text": "카드 섞는 건 지금도 손이 기억해요. 구경만 해요, 걸지는 말고요.", "emotion": "happy"}
+  ]}
 ]

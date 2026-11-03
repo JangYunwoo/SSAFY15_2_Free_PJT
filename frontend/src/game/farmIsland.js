@@ -1,4 +1,4 @@
-// 농장섬: 동글스울 동쪽 외해 남동쪽의 농사 전용 섬 (순수 데이터 — DOM/three 없이 동작)
+// 농장섬: 동글서울 동쪽 외해 남동쪽의 농사 전용 섬 (순수 데이터 — DOM/three 없이 동작)
 //  강원 아일랜드와 같은 방식으로 외해(WK.OUT) 위에 칠한다. 강동 선착장에서 수상택시로 북쪽 선착장에 닿는다.
 //  설계: docs/designs/farming-mvp.md (O2 해결: 농장섬)
 import { NX, HX, HZ, T, WK, ZN, W, RIVER_D } from './mapConst.js';
@@ -13,7 +13,7 @@ export function onFarmIsland(x, z) {
   return ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1;
 }
 
-// 배가 다니는 농장섬 바다: 동글스울 동쪽 해안(강원 항로와 같은 x ≥ W(75))부터 섬 둘레 SEA_MARGIN 칸까지.
+// 배가 다니는 농장섬 바다: 동글서울 동쪽 해안(강원 항로와 같은 x ≥ W(75))부터 섬 둘레 SEA_MARGIN 칸까지.
 //  서울 해안에서 섬으로 곧장 건너갈 수 있고, 북쪽 끝이 강원 항로(z ≤ W(15)+RIVER_D)와 겹쳐 이어진다.
 const SEA_MARGIN = 12;
 export function isFarmSeaTile(m, k) {

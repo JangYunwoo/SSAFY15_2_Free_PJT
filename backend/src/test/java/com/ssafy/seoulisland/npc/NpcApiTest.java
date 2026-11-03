@@ -65,11 +65,11 @@ class NpcApiTest {
     }
 
     @Test
-    @DisplayName("6인방 목소리 프로필은 손님도 받는다 (4번 작업 2단계)")
+    @DisplayName("AI 주민 16명 목소리 프로필은 손님도 받는다 (4번 작업 2단계)")
     void 목소리_프로필() {
         Res res = new ApiClient(port).send("GET", "/api/v1/npcs/voices", null, null);
         assertThat(res.status()).isEqualTo(200);
-        assertThat(res.body().get("voices")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP).containsOnlyKeys("seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk");
+        assertThat(res.body().get("voices")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP).containsOnlyKeys(NpcSixOnlyLlmTest.SIX.toArray());
     }
 
     @Test

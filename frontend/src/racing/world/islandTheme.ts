@@ -1,7 +1,7 @@
 /**
- * 동글스울 그림체 레이스의 맵별 분위기: 동글스울 장소 하나를 테마로 (거리 · 벚꽃길 · 한강공원 · 서울숲 · 농장섬 · 남산 단풍길 · 바다 방파제 도로).
+ * 동글서울 그림체 레이스의 맵별 분위기: 동글서울 장소 하나를 테마로 (거리 · 벚꽃길 · 한강공원 · 서울숲 · 농장섬 · 남산 단풍길 · 바다 방파제 도로).
  * 테마가 정하는 것: 잔디색 · 나무 종류와 색 · 길가 소품 · 관중 셔츠 · 출발 아치 풍선 색 (+ 바다 테마는 하늘 · 해 · 바다 꾸미기, world/seaCoast).
- * 동글스울 코스는 구(용산 · 강남 …)로, 서울 시가지 · 실제 서킷은 장소 성격으로, 랜덤 · 오늘의 서킷은 시드로 고른다.
+ * 동글서울 코스는 구(용산 · 강남 …)로, 서울 시가지 · 실제 서킷은 장소 성격으로, 랜덤 · 오늘의 서킷은 시드로 고른다.
  */
 export type DecorKind = 'lamp' | 'bench' | 'planter' | 'stall' | 'cart' | 'gumball' | 'flowers' | 'lantern' | 'petals' | 'pond' | 'crops' | 'hay' | 'fence' | 'can' | 'leaves' | 'bush';
 
@@ -89,7 +89,7 @@ export const ISLAND_THEMES: Record<string, IslandTheme> = {
 
 const ORDER = ['street', 'blossom', 'river', 'park', 'farm', 'autumn'];
 
-/** 동글스울 코스 구 · 서울 시가지 코스 · 실제 서킷 → 테마. 없으면 id 해시. */
+/** 동글서울 코스 구 · 서울 시가지 코스 · 실제 서킷 → 테마. 없으면 id 해시. */
 const BY_KEY: [RegExp, string][] = [
   [/kart-nowon/, 'sea'], // 노원 카트 블록 서킷 = 바다 위 방파제 해안 도로 (노원 F1 · GT3 코스는 아래 농장섬)
   [/yongsan|cityhall|madrid/, 'street'],

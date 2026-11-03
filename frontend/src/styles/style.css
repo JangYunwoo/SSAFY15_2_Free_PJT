@@ -1,6 +1,8 @@
 /* 낚시 */
 .sea-fishing-hud { position: fixed; left: 50%; bottom: 11%; transform: translateX(-50%); z-index: 21; width: min(480px, 88vw); text-align: center; pointer-events: none; }
 .sea-fishing-hud[hidden], .sea-fishing-meter[hidden] { display: none; }
+/* 낚시 중 E 칩(낚시 그만하기)은 낚시 안내 위로 14px 띄움: 안내 아래 끝(화면 11%) + 안내 높이(--sea-fishing-h · worldSeaFishing.js 가 잼) · #hud 는 zoom 이라 배율로 나눔 */
+body:has(.sea-fishing-hud:not([hidden])) #hud #prompt { bottom: calc((11vh + var(--sea-fishing-h, 60px)) / var(--hud-scale, 1) + 14px); }
 .sea-fishing-message { display: inline-block; max-width: 100%; padding: 9px 15px; background: var(--panel); border: var(--edge); border-radius: var(--r-md); box-shadow: var(--shadow-md); font-weight: var(--weight); }
 .sea-fishing-meter { width: 220px; height: 14px; margin: 8px auto 0; background: #6b3a1a; border: var(--edge); border-radius: 999px; overflow: hidden; }
 .sea-fishing-meter i { display: block; height: 100%; background: linear-gradient(90deg, #7fd14f, #ffd23f 70%, #e8413a); }
@@ -326,7 +328,7 @@ span.fishdex-pic { display: block; }
 .game-intro .btn[disabled] { opacity: .45; cursor: not-allowed; }
 #dialogName .cam-bonus-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-style: normal; vertical-align: middle; background: #d6336c; color: #fff; }
 /* ============================================================
-   동글스울 — 원래 동글스울의 크림색 알약 · 말풍선 · Jua 글씨
+   동글서울 — 원래 동글서울의 크림색 알약 · 말풍선 · Jua 글씨
    낮: Jua / 노을(해 질 녘~새벽): 같은 Jua 글씨 + 보랏빛 (body.dusk)
    ============================================================ */
 :root {
@@ -397,7 +399,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .chip.on { background: var(--fg); color: var(--panel); }
 .chip.face-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; } /* 성형외과(손님): 칩 앞에 그 부위 얼굴 그림 */
 
-/* ---------- 월드 HUD (원래 동글스울 배치) ---------- */
+/* ---------- 월드 HUD (원래 동글서울 배치) ---------- */
 #hud, #miniHud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 .hud-tl { position: absolute; left: 20px; top: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 /* 시간·날짜 + 현재 위치 한 카드 (왼쪽 위 맨 위) */
@@ -635,6 +637,19 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .main-story-objective strong { display: block; margin-top: 3px; color: #241b12; font-size: 17px; line-height: 1.35; }
 /* 숫자 진행률 (1막 순수입 · 첫 차 저축 · 유지비, 2번작업 5단계) */
 .main-story-progress { margin-top: 8px; display: grid; gap: 4px; }
+/* 주민 부탁 받는 법 (메인 미션 카드 · 1102): 대화창 [🙋 부탁 있어?] 단추와 같은 크림 알약 모양으로 눈에 띄게 */
+.request-howto { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: #fff3d6; border: 2px dashed #e0a243; display: grid; gap: 6px; }
+.request-howto > strong { font-size: 14px; color: #8a4f12; }
+.request-howto-who { display: grid; gap: 3px; padding: 6px 9px; border-radius: 10px; background: #fffaf0; border: 1px solid #f0cf8f; }
+.request-howto-who p { margin: 0; font-size: 13px; color: #6b4a1e; line-height: 1.4; }
+.request-howto-who b { color: #8a4f12; }
+.request-howto ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.request-howto li { display: flex; align-items: center; gap: 8px; }
+.request-howto li > span { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #e0a243; color: #fff; font-size: 13px; font-weight: 800; }
+.request-howto li p { margin: 0; font-size: 14px; line-height: 1.45; color: #2d251d; }
+.request-howto li p small { color: #7a6a58; font-size: 12px; }
+.request-howto-chip { display: inline-block; margin: 0 2px; padding: 2px 10px; border-radius: 999px; background: #fffaea; border: 2px solid #e0a243; color: #2d251d; font-size: 14px; white-space: nowrap; box-shadow: 0 2px 0 rgba(224, 162, 67, .45); }
+.request-howto-note { color: #b0302a; font-size: 12px; font-weight: 700; }
 .main-story-progress span { font-size: 12px; font-weight: 700; color: #6b3d10; }
 .main-story-progress span b { color: #241b12; }
 .main-story-progress progress { width: 100%; height: 8px; accent-color: #d77b23; }
@@ -723,7 +738,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 #dialogName .mode-dot::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; vertical-align: middle; background: #7fe08a; }
 #dialogName .mode-dot.rest::before { background: #b9c2d0; }
 /* 11단계: 캐릭터 밖 AI 고지 (이름표 오른쪽 회색) · [🙋 부탁 있어?] · [🚩 신고] */
-#dialogName .ai-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px; font-size: 10px; font-style: normal; vertical-align: middle; background: #00000033; color: #ffffffcc; }
+#dialogName .mbti-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px; font-size: 10px; font-style: normal; vertical-align: middle; background: #00000033; color: #ffffffcc; }
 #dialogTalk .npc-row .chip.npc-ask { background: #fff4d6; border-color: #e5b94a; }
 #dialogTalk .npc-ask-line { font-size: 12px; }
 #dialogTalk .chat-input.offer-dim { opacity: .45; filter: grayscale(.5); } /* 주민 제안 고르기 버튼이 떠 있는 동안 (1025 #8) */
@@ -1062,6 +1077,8 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .casino-exchange-item-icon .coin { width: 34px; height: 34px; box-shadow: inset 0 0 0 4px #D9A23B; }
 .casino-exchange-price b { font-size: 17px; font-variant-numeric: tabular-nums; }
 .casino-exchange-count { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #826457; }
+.casino-exchange-count label { display: flex; flex-direction: column; gap: 3px; }
+.casino-exchange-max { min-height: 30px; border: 1px solid #b99266; border-radius: 8px; background: #fffdf7; color: #4b2524; cursor: pointer; }
 .casino-exchange-count input { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px; border: 1px solid #b99266; border-radius: 8px; background: #fffdf7; color: #4b2524; font: inherit; font-size: 16px; text-align: right; }
 .casino-exchange-button { align-self: center; min-height: 42px; }
 .casino-exchange-message { grid-column: 1 / -1; margin: 0; font-size: 13px; color: #245f58; }
@@ -1104,7 +1121,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .fit-total em { color: #e8413a; font-style: normal; font-weight: 700; }
 .try-home { display: flex; align-items: center; gap: 6px; } /* 가구점 놓아 보기: 집 고르기 */
 .try-home select { flex: 1; min-width: 0; }
-/* 동글스울 부동산: 분양 목록 */
+/* 동글서울 부동산: 분양 목록 */
 .realty-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .realty-row { display: flex; align-items: center; gap: 10px; border-radius: 18px; background: var(--chip); padding: 10px 12px; box-shadow: var(--shadow-md); }
 .realty-row.mine { background: #E3F4EA; }
@@ -1121,7 +1138,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .realty-vehicle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .realty-vehicle span { flex: 1; min-width: 140px; }
 .realty-vehicle select { max-width: 200px; }
-/* 동글스울 은행 로또 */
+/* 동글서울 은행 로또 */
 .lotto { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
 .lotto-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; border-radius: 18px; background: var(--chip); padding: 10px 14px; box-shadow: var(--shadow-md, 0 3px 0 var(--shadow)); }
 .lotto-info small { opacity: 0.7; }
@@ -1148,7 +1165,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .lotto-tiers > div { display: grid; grid-template-columns: 3em 1fr 1fr auto; gap: 8px; align-items: center; padding: 4px 10px; border-radius: 12px; background: var(--chip); font-size: 14px; }
 .lotto-hash { font-size: 12px; opacity: 0.7; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; overflow-wrap: anywhere; }
 .lotto-hash .btn.small { font-size: 12px; padding: 2px 10px; min-height: 0; }
-/* 동글스울 은행 대출 */
+/* 동글서울 은행 대출 */
 .loan { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
 .loan-warn { margin: 0; padding: 8px 12px; border-radius: 14px; background: #FFE1E1; color: #B23A3A; font-size: 14px; }
 .loan-list { display: flex; flex-direction: column; gap: 6px; }
@@ -1441,8 +1458,6 @@ button.lotto-ball:hover { opacity: 0.85; }
 .link-btn { background: none; border: none; padding: 0 0 0 4px; font: inherit; font-size: 13px; color: var(--sub); text-decoration: underline; cursor: pointer; pointer-events: auto; }
 /* 메인 스토리로 열리는 단추(자동 이동 · 내 차고): 잠긴 동안 회색, 누르면 해금 조건 토스트 */
 [data-story-locked] { opacity: .5; filter: grayscale(1); cursor: not-allowed; }
-.npc-edit-chip { margin-left: 4px; padding: 0 8px; border: 1px solid var(--sub); border-radius: 999px; background: none; font: inherit; font-size: 12px; line-height: 20px; color: var(--sub); cursor: pointer; pointer-events: auto; }
-.npc-edit-chip:hover { background: #00000014; }
 #authScreen { padding: 16px; }
 .auth-panel { width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; pointer-events: auto; }
 .auth-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
@@ -2477,22 +2492,35 @@ body:has(#garage) #phoneBtn { display: none; }
 #npcBook { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: min(520px, calc(var(--hud-height, 100vh) - 160px)); display: flex; flex-direction: column; gap: 10px; pointer-events: auto; z-index: 6; }
 #npcBook h2 { margin: 0; font-size: 22px; font-weight: var(--weight); }
 .npc-book-sum { margin: 0; font-size: 13px; color: var(--sub); }
+/*  카드 (2026-11-02 가독성 정리): 흰 카드 · 이름 옆 친밀도 배지 · 진한 막대 바탕 · 경력 칩 · 둥근 행동 버튼 (길 안내만 주황) */
+.quest-list.npc-book li.npc-card { background: #fff; border: var(--edge); gap: 9px; padding: 12px 14px; }
 .npc-card-top { display: flex; align-items: center; gap: 10px; }
-.npc-card-top .portrait { flex: none; border-radius: 50%; background: var(--panel); }
-.npc-card-face { flex: none; width: 44px; height: 44px; display: grid; place-items: center; font-size: 26px; border-radius: 50%; background: var(--panel); }
-.npc-card-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.npc-card-who b { font-weight: var(--weight); font-size: 17px; }
-.npc-card-who small { font-size: 13px; color: var(--sub); }
-.npc-card-bond { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-.npc-card-bond small { color: var(--sub); font-size: 12px; }
-.npc-card-facts { align-self: flex-start; padding-left: 0; }
-.npc-card-ask { font-size: 13px; color: var(--sub); }
+.npc-card-top .portrait { flex: none; border-radius: 50%; background: var(--chip); }
+.npc-card-face { flex: none; width: 44px; height: 44px; display: grid; place-items: center; font-size: 26px; border-radius: 50%; background: var(--chip); }
+.npc-card-who { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.npc-card-who b { font-weight: var(--weight); font-size: 18px; }
+.npc-card-who small { font-family: 'Gowun Dodum', var(--font); font-size: 12.5px; color: var(--sub); }
+.npc-bond-badge { flex: none; align-self: flex-start; font-size: 12px; padding: 3px 9px; border-radius: 999px; background: #EFE6D2; color: var(--fg); white-space: nowrap; }
+.npc-bond-badge.known { background: #FFE3B3; }
+.npc-bond-badge.friend { background: #D9F1E1; color: #2f7a4b; }
+.npc-bond-badge.close { background: #FFD9E0; color: #b23a55; }
+.npc-card-bond { display: flex; align-items: center; gap: 8px; }
+.npc-card-bond .quest-progress { flex: 1; background: #EADFC6; }
+.npc-card-bond small { flex: none; color: var(--sub); font-size: 12px; }
+.npc-card-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.npc-chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--chip); color: var(--fg); }
+.npc-card-note { font-size: 13px; color: var(--fg); background: var(--chip); border-radius: 10px; padding: 5px 9px; }
+.npc-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.npc-act { font: inherit; font-size: 13px; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--chip); color: var(--fg); cursor: pointer; pointer-events: auto; }
+.npc-act.primary { background: var(--accent); color: var(--accentFg); }
+.npc-act:hover { filter: brightness(.96); }
+.npc-act[aria-disabled="true"], .npc-act:disabled { opacity: .6; }
+.npc-card-away { font-size: 12.5px; color: var(--sub); }
+.npc-card-facts { margin-left: auto; font: inherit; font-size: 12.5px; color: var(--sub); background: none; border: 0; padding: 4px 2px; cursor: pointer; pointer-events: auto; }
 .npc-facts li span { text-align: left; }
 .npc-facts li b { font-weight: var(--weight); margin-right: 4px; }
 /* 🎨 내 화면에서만 주민 꾸미기 (설계 npc-life-companion 14-3) */
 .npc-orig { font-size: 0.68em; font-weight: normal; opacity: 0.85; }
-#dialogName .npc-look-btn { margin-left: 6px; padding: 0 6px; border: 0; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 20px; color: inherit; vertical-align: middle; background: #ffffff33; cursor: pointer; }
-#dialogName .npc-look-btn:hover { background: #ffffff66; }
 #npcLook { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 32px)); max-height: min(600px, calc(100vh - 100px)); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; z-index: 8; }
 #npcLook h2 { margin: 0; font-size: 20px; font-weight: var(--weight); }
 #npcLook h3 { margin: 4px 0 0; font-size: 15px; font-weight: var(--weight); }

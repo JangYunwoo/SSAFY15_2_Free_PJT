@@ -1,6 +1,6 @@
 import {ConstructionSoloSession,needsLegacyConstructionWorkshop} from './constructionSoloSession.js';
 // ============================================================
-//  동글스울 게임 엔진 (three.js)
+//  동글서울 게임 엔진 (three.js)
 //  React(<GameView>)가 캔버스를 만들고 createEngine()을 부름.
 //  화면에 보여 줄 값(HUD·대화·택시·결과 등)은 ui.set()으로 React에 넘기고,
 //  React의 버튼은 여기서 돌려주는 함수(interact, rideCab, …)를 부름.
@@ -84,14 +84,14 @@ import { rouletteWheelApi } from '../api/rouletteWheelApi.js';
 import { createRouletteWheelSession } from './rouletteWheelSession.js';
 import { interactionProximity } from './interactionZone.js';
 import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
-import { boatFishingBlockedText, boatFishingSpot } from './boatFishing.js';
+import { boatFishingBlockedText, boatFishingDeck, boatFishingSpot } from './boatFishing.js';
 import { WorldSeaFishing, fishingTurnInput } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
-import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, BORI, EMOTION_ICON, npcRow, npcHint, statusStale, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, AI_NOTICE, firstAiNotice, hasOffer, pressOffer } from './llmNpc.js';
+import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, BORI, EMOTION_ICON, npcRow, npcHint, statusStale, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, hasOffer, pressOffer } from './llmNpc.js';
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
@@ -106,7 +106,7 @@ import { RUBBER_DUCK_SPOT, insideRubberDuckSpot, rubberDuckStep } from './rubber
 import { playedGames, storyMinigameEntry, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
 import { gameApi } from '../api/gameApi.js';
 import { retryJob as retryGenerationJob } from '../api/generationApi.js';
-import { HOST_CHOICES, HOST_KEYS, choiceKey } from './npcResidents.js';
+import { HOST_CHOICES, HOST_KEYS, MEMBER_HOST_CHOICES, MEMBER_HOST_KEYS, ASK_LABEL, choiceKey } from './npcResidents.js';
 import { NpcLife, lifeSpot } from './npcLife.js';
 import { NOTEBOOK_KEY } from './npcNotebook.js';
 import { NpcMutter } from './npcMutter.js';
@@ -114,6 +114,8 @@ import { Tutorial } from './tutorial.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
 import { adoptVoices, speakingVoice } from './npcVoiceProfile.js';
 import { npcApi } from '../api/npcApi.js';
+import { createRequestMarks, requestMarksActive, requestMarkSymbol, requestMarkList, npcRequestQuests, npcRequestQuestCode, REQUEST_MARK_RANGE, REQUEST_MARK_REFRESH_MS } from './requestMarks.js';
+import { questMarkerHeight } from './questMarker.js';
 import { gameProgressApi } from '../api/gameProgressApi.js';
 import { gameSeasonApi } from '../api/gameSeasonApi.js';
 import { progressLines, seasonLine, soccerMatchSeasonLine, xpGameId } from './gameProgress.js';
@@ -135,7 +137,8 @@ import { CUSTOM_ITEMS } from '../data/customization.js';
 import { prefs } from './prefs.js';
 import { riderShown } from './riderVisibility.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
-import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
+import { activeVehicle, chooseVehicle, findWorld } from '../api/vehicleApi.js';
+import { canCallCar, NO_CAR_MESSAGE } from '../vehicle/ownership.js';
 import { saveJob } from '../api/generationApi.js';
 import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
@@ -173,6 +176,9 @@ import { npcMapDots, npcMapPlaces, npcPlaceId } from './mapNpcs.js';
 import { stickKeys } from './joystick.js';
 import { vehicleCamYaw } from './vehicleCamera.js';
 import { PeopleToasts } from './peopleToasts.js';
+
+// 콘텐츠 스탬프 꾸미기 칸 길 안내 (ContentPassportService.GUIDES) → 가게 이름
+const STYLE_SHOPS = { salon: '홍대 미용실', boutique: '성수 옷가게', homedecor: '논현 홈데코' };
 // 걸어서 못 건너는 섬 (id = 그 섬 선착장 id) · 섬 ↔ 본토 길 안내는 선착장 · 수상택시를 거친다 (islandRoute.js)
 const NODEUL_SITE = LANDMARKS.find((l) => l.id === 'nodeul');
 const GUIDE_ISLANDS = [
@@ -308,8 +314,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
     },
     onLines: (v) => npcMutter.setVersion(v),
-    onPeople: (people) => { adoptVoices(LLM_NPCS, people); adoptResidents(people); }, // 8단계: 주민 목록에 있는 미니 놀이 주인 → 걸어 다니는 주민 · 6단계: 6인방 목소리 프로필
+    onPeople: (people) => { adoptVoices(LLM_NPCS, people); adoptResidents(people); for (const [c, p] of Object.entries(people || {})) if (p?.mbti) npcMbti.set(c, p.mbti); }, // 8단계: 주민 목록에 있는 미니 놀이 주인 → 걸어 다니는 주민 · 6단계: 6인방 목소리 프로필
   });
+  const npcMbti = new Map(); // 주민 code → MBTI (서버 people, 대화창 이름표 칩)
   const llmNpcs = buildLlmNpcs(world, { whereIs: npcWhereIs, life: (code) => npcLife.pose(code) });
   const npcTalks = Object.fromEntries(LLM_NPCS.map((def) => [def.code, new NpcTalk(def, { member: npcMember, onBond: (code, stage) => npcMutter.setBond(code, stage) })]));
   // 보리는 시장 청과상과 농장섬 농부가 같은 사람이다. 고정 NPC 두 몸은 유지하고 대화 회로만 하나를 공유한다.
@@ -461,8 +468,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(r.message); }
     return r;
   };
-  const lottery = new Lottery(); // 동글스울 은행 로또 (회원 · 회차와 당첨은 서버 기준)
-  const loans = new Loans(); // 동글스울 은행 대출 (회원 · 이자·기한·압류는 서버 기준)
+  const lottery = new Lottery(); // 동글서울 은행 로또 (회원 · 회차와 당첨은 서버 기준)
+  const loans = new Loans(); // 동글서울 은행 대출 (회원 · 이자·기한·압류는 서버 기준)
   world.finishTrees();
   const resumed = await save.resume();
   void refreshPropertyBuildings();
@@ -637,7 +644,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const mk = { d: 5.2, h: 2.4, ly: 0.9, off: 1.6 };
   let makePop = 0;
 
-  // ---------- 멀티플레이: 모두가 같은 동글스울 하나에 ----------
+  // ---------- 멀티플레이: 모두가 같은 동글서울 하나에 ----------
   const others = new Others(world, tags, { where });
   const placeLabels = new PlaceLabels(world, tags);
   let sharedVehicle = null; // 다른 주민에게 보여 줄 내 AI 차 id (그린 차·기본 차면 null) · 서버가 다시 확인함
@@ -661,7 +668,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         // "환영해요" 알림 다음에 보여 줌
         setTimeout(() => {
           const n = others.list.size;
-          if (net.online) toast(n ? `동글스울에 주민 ${n}명이 같이 있어요! Enter로 인사해 보세요` : '지금은 혼자예요. 친구가 들어오면 여기서 같이 놀 수 있어요');
+          if (net.online) toast(n ? `동글서울에 주민 ${n}명이 같이 있어요! Enter로 인사해 보세요` : '지금은 혼자예요. 친구가 들어오면 여기서 같이 놀 수 있어요');
         }, 2800);
       },
       // quiet: 배포 전환 뒤 다시 붙음 · 자리 비움 정리 → 목록만 바꾸고 알림 없음 (잠깐 끊김은 서버가 아예 안 보냄)
@@ -701,6 +708,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       npc: (m) => {
         // 플레이어가 주민에게 한 말 (S5, 서버가 일반 채팅과 같은 검열을 거침) → 말한 주민 머리 위 말풍선. 말한 본인은 대화창으로 봄
         if (m.ask) { if (m.from && m.from !== net.me) { others.chat(m.from, m.ask); sfx.talk(); } return; }
+        // 주민 생각 (설계 ai-npc-world S7): AI 가 계획표 한 줄을 바꿈 → 그 날 계획표를 다시 받는다
+        if (m.plan != null) { npcLife.refresh(m.plan); return; }
         const n = llmNpcs.get(m.code);
         if (!n) return;
         const w = n.npc.walker;
@@ -1107,7 +1116,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return { x:p.x,y:p.y,z:p.z,yaw:interior.yaw,a,pl:myPlace(),car:parked };
     }
     const p = player.position;
-    const a = taxi.riding || car.driving || ride.riding ? 'sit' : seated ? 'bench' : seaFishing.active ? 'fish' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
+    const a = seaFishing.active ? 'fish' : taxi.riding || car.driving || ride.riding ? 'sit' : seated ? 'bench' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
     const c = car.root.visible && (car.parked || car.driving) ? { x: car.pos.x, z: car.pos.z, h: car.heading, d: car.driving } : null;
     if (seated?.lie) return { x: seated.x, y: world.groundY(seated.x, seated.z), z: seated.z, yaw, a, pl: myPlace(), car: c }; // 선베드: 몸은 발끝 기준으로 눕혔으니 자리 가운데를 보냄 (다른 화면이 선베드를 찾음)
     return { x: p.x, y: p.y, z: p.z, yaw, a, pl: myPlace(), car: c };
@@ -1151,6 +1160,42 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         others.npcTalk(code, by ? npcTalkLabel(name) : null, () => ({ x: npc.x, y: 0, z: npc.z }));
       }
       npcMutter.update(dt, p, [...llmNpcs.values()].map(({ def, npc }) => ({ code: def.code, x: npc.x, z: npc.z, pose: npc.walker.mode === 'life' ? npc.walker.pose : null, busy: talking === def.code || npc.walker.held || npc.walker.companion })));
+      updateRequestMarks(p, t);
+    } else requestMarks.hideAll();
+  }
+  // 🙋 주민 부탁 머리 위 표시 (1103, requestMarks.js): 부탁 미션 중 · 할 일 있는 가까운 걸어 다니는 주민만
+  const requestMarks = createRequestMarks(world.scene);
+  // 같은 수첩으로 📖 받은 퀘스트 칸의 주민 부탁도 채움 (ui.npcRequests): 받은 부탁 · 했음 → 끝내면 빠짐 (회원이면 미션 단계와 상관없이)
+  let requestMarkStates = new Map(), requestMarkAt = 0, requestMarkLoading = false, requestMarkAgain = false;
+  function refreshRequestMarks(force = false) {
+    const member = save.member && save.authenticated;
+    if (!requestMarksActive(mainStory.snapshot, member) && requestMarkStates.size) { requestMarkStates = new Map(); ui.set({ requestMarks: [] }); }
+    if (!member) {
+      if (ui.get().npcRequests?.length) ui.set({ npcRequests: [] });
+      return;
+    }
+    const now = performance.now();
+    if (requestMarkLoading) { if (force) requestMarkAgain = true; return; }
+    if (!force && now - requestMarkAt < REQUEST_MARK_REFRESH_MS) return;
+    requestMarkLoading = true; requestMarkAt = now;
+    npcApi.notebook().then((n) => {
+      if (!(save.member && save.authenticated)) return;
+      ui.set({ npcRequests: npcRequestQuests(n?.residents) });
+      if (!requestMarksActive(mainStory.snapshot, true)) return;
+      const list = requestMarkList(n?.residents);
+      requestMarkStates = new Map(list.map((r) => [r.code, r.state]));
+      ui.set({ requestMarks: list });
+    }).catch(() => {}).finally(() => {
+      requestMarkLoading = false;
+      if (requestMarkAgain) { requestMarkAgain = false; refreshRequestMarks(true); }
+    });
+  }
+  function updateRequestMarks(p, t) {
+    refreshRequestMarks();
+    for (const [code, { npc }] of llmNpcs) {
+      const symbol = requestMarkSymbol(requestMarkStates.get(code));
+      const near = symbol && npc.av?.root.visible !== false && Math.hypot(npc.x - p.x, npc.z - p.z) <= REQUEST_MARK_RANGE;
+      requestMarks.set(code, near ? symbol : null, npc.x, questMarkerHeight(npc, t) + 0.15, npc.z);
     }
   }
   function openChat() {
@@ -1246,12 +1291,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     U.stR.value = m === 'interior' ? 1 : PERSON; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
-    // 섬에서 건물 안으로 들어가면 카지노를 포함해 1인칭으로 시작한다.
     // 건물 안에서 옮겨 갈 땐(로비 → 복도) 현재 시점을 이어받는다.
     //  건물에서 나오면 섬 위는 들어가기 전 시점으로 (ui.firstPerson = 지금 보고 있는 곳의 1인칭)
     //  건물 안 카메라는 캐릭터 뒤에서 시작 · 섬 카메라 각도·거리는 들어가기 전 그대로
     if (m === 'interior') {
-      const fp = prev === 'interior' ? !!ui.get().firstPerson : true;
+      const fp = prev === 'interior' ? !!ui.get().firstPerson : interior?.kind !== 'casino';
       interior?.view?.start({ fp });
       ui.set({ firstPerson: !!interior?.view && fp, roomView: interior?.view ? { overview: false } : null }); // roomView: 모바일 시점 버튼
       showViewTip();
@@ -1589,7 +1633,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   addEventListener('pointermove', onPointerMoveWin);
   addEventListener('pointerup', onPointerUpWin);
 
-  // ---------- 대화 (원래 동글스울 말풍선) ----------
+  // ---------- 대화 (원래 동글서울 말풍선) ----------
   // NPC 가 내 차에 같이 탐: 그 명소까지 길 안내를 켜고 알림 (차에 타 있으면 길 안내는 내린 뒤에)
   function rideWithMe(place, who) {
     const spot = world.interactables.find((i) => i.at === place);
@@ -1620,7 +1664,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ dialog: { name: dialog.name, sub: dialog.sub || '', look: dialog.lookCode || null, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), advanceHint, ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choices || dialog.choice?.choices, keys: dialog.keys || null, npc: npcButtons(dialog, last),
       talk: !!dialog.talk && !dialog.personalStory && (last || dialog.thinking), thinking: !!dialog.thinking, heard: dialog.heard || '',
       listening: !!dialog.listening, mic: !!dialog.talk && !dialog.personalStory && micSupported() && save.member && save.authenticated, voice: voiceOn(),
-      npcMode: dialog.personalStory ? null : dialog.talk?.mode || null, ai: !!dialog.talk && !dialog.personalStory,
+      npcMode: dialog.personalStory ? null : dialog.talk?.mode || null, mbti: dialog.talk && !dialog.personalStory ? npcMbti.get(dialog.lookCode) || null : null, // 이름표 MBTI 칩 (설계 ai-npc-world D2)
       // 주민 제안 고르기 두 버튼이 떠 있으면 입력칸을 흐리게 (1025 #8)
       offer: !!dialog.talk && !dialog.personalStory && last && !dialog.thinking && dialog.talk.mode === 'talk' && hasOffer(dialog.buttons),
       // [🚩 신고] (설계 14-2 11단계): 서버가 준 주민 대답에만 · 한 대답에 한 번
@@ -1692,12 +1736,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     dialog.personalStory = rangiMember && (!mainStory.snapshot || personalStoryNpc('rangi'));
     dialog.personalStorySession = dialog.personalStory;
     dialog.baseName = dialog.name;
-    if (it.kind === 'minigame' && it.resident && llmNpcs.has(it.resident)) { dialog.choices = HOST_CHOICES; dialog.keys = HOST_KEYS; } // 주민이 된 미니 놀이 주인 (8단계)
+    if (it.kind === 'minigame' && it.resident && llmNpcs.has(it.resident)) { // 주민이 된 미니 놀이 주인 (8단계) · 회원이면 [🙋 부탁 있어?] 도 (1103)
+      const member = save.member && save.authenticated;
+      dialog.choices = member ? MEMBER_HOST_CHOICES : HOST_CHOICES; dialog.keys = member ? MEMBER_HOST_KEYS : HOST_KEYS;
+    }
     const opened = dialog;
     // 게임 입구: 내 기록 · 숙련 레벨 · 경험치 · 다음 칭호 조건 (회원, 메인스토리.MD 게임별 경험치)
     if (it.kind === 'minigame' && save.member && save.authenticated) loadGameProgress(opened, it.game);
-    // 캐릭터 밖 AI 고지 (설계 7-2, 문구는 17장 6번 초안): 처음 LLM 주민 대화창을 열 때 한 번, 대화창 밖 토스트
-    if (dialog.talk && !dialog.personalStory && firstAiNotice()) toast(`🤖 ${AI_NOTICE}`);
     dialog.talk?.begin(() => { if (dialog === opened) pushDialog(); });
     if (it.llm === 'rangi' && save.member && save.authenticated) {
       npcOnboarding.setOwner(save.playerId);
@@ -1745,6 +1790,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const personalGuide = !!dialog?.personalStorySession;
     if (dialog?.tick) clearInterval(dialog.tick);
     dialog = null; ui.set({ dialog: null }); npcMic.cancel(); npcSpeaker.stop();
+    if (code) refreshRequestMarks(true); // 주민과 대화 · 부탁 뒤 머리 위 표시를 바로 다시
     if (wasOpen) { keys.clear(); focusGame(canvas); }
     if (code && !personalGuide) npcApi.leave(code).catch(() => {}); // 대화 자리를 다음 사람에게
   }
@@ -1867,6 +1913,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const it = dialog?.choice;
     closeDialog();
     // 고정 위치 보리처럼 걸어 다니는 llmNpcs 몸이 없는 주민도 기존 상호작용의 [이야기하기]에서 같은 LLM 대화를 연다.
+    // 입구 [🙋 부탁 있어?] (1103): 그 주민 대화창을 열고 바로 부탁을 묻는다 (부탁 · 말 전하기 · 끝내기 모두 걸어 다니는 주민과 같은 길)
+    if (c === 'ask' && it?.resident && llmNpcs.has(it.resident)) {
+      openDialog(llmNpcs.get(it.resident).it);
+      void api.npcButton({ action: 'request', label: ASK_LABEL });
+      return;
+    }
     if (c === 'talk' && it?.resident) {
       const r = llmNpcs.get(it.resident);
       if (r) { sfx.click(); openDialog(r.it); return; }
@@ -2535,7 +2587,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function reportSubwayArrival(from, to) {
     if (save.authenticated) void mainStory.subwayRide(from.id, to.id).catch(() => {});
   }
-  // 초록 순환열차: 실제로 선로를 따라 타고 감 (원래 동글스울 열차처럼)
+  // 초록 순환열차: 실제로 선로를 따라 타고 감 (원래 동글서울 열차처럼)
   let trainRide = null;
   function rideTo(id) {
     if (!subway) return;
@@ -2612,6 +2664,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (taxi.riding) { toast('수상택시에서 내린 다음 내 차를 탈 수 있어요'); return; }
     if (car.driving) { leaveCar(); return; }
     if (ride.riding) { toast('친구 차에서 내린 다음 내 차를 탈 수 있어요'); return; }
+    // 기본 차는 없다: 매장에서 산 차(서버 차) · 저장한 그린 탈것 · 면허 시험 연습차만 부를 수 있다
+    if (!canCallCar({ ownCarId, drawnRide: !!drawnRide, licenseRental })) { sfx.miss(); toast(NO_CAR_MESSAGE); return; }
     if (car.call(player.position.x, player.position.z, yaw, player.position.y)) enterCar();
     else { sfx.miss(); toast('여기는 차를 탈 공간이 없어요. 넓은 길에서 타 주세요'); }
   }
@@ -2619,6 +2673,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let drawnBase = null;
   let myWorldId = null, myAssetId = null; // 지금 서버에서 고른 내 차 (그린 판 차를 탈 때는 안 씀)
   let myVehicleAssetId = null; // 지금 실제로 끼운 AI 차 (기본 차·그린 판 차면 null) · 베타 분석용
+  // 서버가 인정한 내 차 (매장에서 산 차 · F1 보상). 모양을 못 받아도 차는 내 것. 예전 무료 기본 차는 서버가 빼고 준다
+  let ownCarId = null;
   let myVehicleDetail = null; // 그 차의 서버 상세 (카트 레이스 외형 snapshot 재료)
 
   // 🎨 그린 탈것 (그림 → 3D 실루엣): 몸통을 공통 섀시(chassisFor · mountBody)에 얹어 내 차로 쓴다
@@ -2677,6 +2733,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (fresh !== true) drawn = null;
     let r = null;
     if (drawn) {
+      if (owner) ownCarId = await findWorld().then((w) => (w ? activeVehicle(w.id) : null)).then((d) => d?.vehicleAssetId ?? null).catch(() => ownCarId);
       try { const base = { body: car.body, wheels: car.wheels.map((w) => w.visible) }; await equipDrawnCar(car, marketApi.previewUrl(drawn), () => epoch === sessionVersion() && owner === save.playerId && prefs.get(CAR_DESIGN) === drawn); drawnBase = base; r = { applied: true, drawn }; }
       catch { /* 그림을 못 받으면 서버에 저장해 둔 차로 */ }
     }
@@ -2687,6 +2744,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!r.applied && (r.reason === 'no-world' || r.reason === 'not-chosen') && epoch === sessionVersion()) useLocalChassis();
       if (r.world) myWorldId = r.world.id;
       myAssetId = r.detail?.vehicleAssetId ?? null;
+      // 서버가 답했을 때만 (차 있음 · 안 고름) 바꾼다. 네트워크 오류면 이전 값 그대로
+      if (r.detail || r.reason === 'not-chosen' || r.reason === 'no-world') ownCarId = owner ? myAssetId : null;
     }
     sharedVehicle = r.drawn ? null : myAssetId;
     net.vehicleChanged(sharedVehicle);
@@ -2856,7 +2915,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     backToIsland();
   }
 
-  // ---------- 카메라 (원래 동글스울: 뒤 위에서 내려다봄) ----------
+  // ---------- 카메라 (원래 동글서울: 뒤 위에서 내려다봄) ----------
   const CAM_DIST = 14 * PERSON;
   //  fp: 1인칭을 켰는지 · look: 1인칭 위아래 · fpT: 3인칭(0)↔1인칭(1) 넘어가는 정도 · push: 휠을 끝까지 당긴 뒤 더 굴린 양
   const cam = { yaw: 0, pitch: 0.55, dist: CAM_DIST, target: new THREE.Vector3(), fp: false, look: FP_LOOK.start, fpT: 0, push: 0 };
@@ -3149,8 +3208,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const b = taxi.update(dt, t, still ? new Set() : stickKeys(keys, stick));
       cam.yaw = vehicleCamYaw(cam.yaw, b.heading, b.speed, dt, drag.on);
       yaw = b.heading;
-      player.position.set(b.x - Math.sin(b.heading) * 0.55, b.y, b.z - Math.cos(b.heading) * 0.55);
-      player.visible = b.sink < 0.6;
+      if (seaFishing.active) {
+        // 배낚시: 선실 안이 아니라 앞갑판(뱃머리 쪽, 지붕 없는 곳)에 서서 낚는다 — 남도 내 모습이 보이게
+        const deck = boatFishingDeck(b);
+        player.position.set(deck.x, deck.y, deck.z);
+        player.visible = true;
+      } else {
+        player.position.set(b.x - Math.sin(b.heading) * 0.55, b.y, b.z - Math.cos(b.heading) * 0.55);
+        player.visible = b.sink < 0.6;
+      }
     } else if (ride.riding) {
       // 친구 차 조수석: 친구 차를 그대로 따라감 (조작 없음 · E 내리기). 서버도 내 자리를 친구 차 자리로 정함
       const c = others.carOf(ride.driver);
@@ -3384,11 +3450,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ touring: false });
     snapCamera();
     // 회원의 야경 보상은 서버 퀘스트(해치 안내원 '남산타워 야경')가 한 번만 지급. 손님 도장은 이번 판 메모리에만
-    if (save.member) toast(dayNight.sample(gameMinutes / 60).night > 0.5 ? '반짝반짝 동글스울 야경이에요 🌃' : '해가 진 뒤에 다시 오르면 반짝이는 야경을 볼 수 있어요! (해치 안내원의 \'남산타워 야경\' 퀘스트)');
+    if (save.member) toast(dayNight.sample(gameMinutes / 60).night > 0.5 ? '반짝반짝 동글서울 야경이에요 🌃' : '해가 진 뒤에 다시 오르면 반짝이는 야경을 볼 수 있어요! (해치 안내원의 \'남산타워 야경\' 퀘스트)');
     else if (dayNight.sample(gameMinutes / 60).night > 0.5) {
       const got = await save.stamp('nightView', 50);
-      if (got) { sfx.gold(); toast(`🌃 동글스울 야경 도장을 받았어요! +${got}냥`); }
-      else toast('반짝반짝 동글스울 야경이에요 🌃');
+      if (got) { sfx.gold(); toast(`🌃 동글서울 야경 도장을 받았어요! +${got}냥`); }
+      else toast('반짝반짝 동글서울 야경이에요 🌃');
     } else toast('해가 진 뒤에 다시 오르면 반짝이는 야경을 볼 수 있어요! (야경 도장 +50냥)');
   }
 
@@ -3406,7 +3472,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   {
     const d = new Date();
-    ui.merge('hud', { date: `${d.getMonth() + 1}월 ${d.getDate()}일 · ${'일월화수목금토'[d.getDay()]}요일 · 동글스울` });
+    ui.merge('hud', { date: `${d.getMonth() + 1}월 ${d.getDate()}일 · ${'일월화수목금토'[d.getDay()]}요일 · 동글서울` });
   }
 
   // ---------- 미니맵 (동그란 작은 지도 / M: 큰 지도) ----------
@@ -3698,7 +3764,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   //  목적지는 늘 농장섬 안 상점 · 빌딩 문 앞 — 농장섬 밖이면 startNavigationTo 가 강동 선착장 → 수상택시 → 농장섬 선착장 → 목적지로 잇는다
   function guideFarmStep(kind) {
     if (kind === 'farm_fund') { guideCityHallFund(); return; }
-    // 텃밭 분양: 농장섬 안이면 농장 상점에서도 받으니 상점으로, 밖이면 동글스울 부동산으로
+    // 텃밭 분양: 농장섬 안이면 농장 상점에서도 받으니 상점으로, 밖이면 동글서울 부동산으로
     if (kind === 'farm_land' && !(mode === 'world' && player && onFarmIsland(player.position.x, player.position.z))) { api.openRealty(); return; }
     if (mode !== 'world' || !player) return;
     const { place, tip } = farmStepTarget(kind);
@@ -3785,6 +3851,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       target = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'cardealer');
     } else if (kind === 'furniture_shop') {
       target = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'furniture');
+    } else if (STYLE_SHOPS[kind]) { // 콘텐츠 스탬프 꾸미기 칸: 미용실 · 옷가게 · 홈데코 문 앞
+      target = world.interactables.find((it) => it.kind === 'shop' && it.shop === kind);
     } else if (kind === 'kimssafy') {
       const rangi = llmNpcs.get('rangi')?.npc;
       target = rangi ? { x: rangi.x, z: rangi.z } : null;
@@ -3810,8 +3878,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const name = kind === 'delivery' ? '농부의마켓 청과상 보리' : kind === 'minigame' || kind?.startsWith('game:') ? minigameName(target)
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? (target.shop === 'casino' ? '크림슨 카지노' : '강원 아일랜드 선착장')
         : kind === 'farming' ? (target.kind === 'farmNpc' ? target.label?.replace(/에게 말 걸기$/, '') || '농장섬 농부' : '농장섬 선착장') : '목적지';
-    const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : kind === 'kimssafy' ? '김싸피'
-      : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글스울 부동산' : kind === 'bank' ? '동글스울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'
+    const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : STYLE_SHOPS[kind] ? STYLE_SHOPS[kind] : kind === 'kimssafy' ? '김싸피'
+      : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글서울 부동산' : kind === 'bank' ? '동글서울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'
         : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : kind === 'hongdae' ? '홍대 거리 (코인노래방 앞)'
           : kind === 'hongdae_spot' ? target.label : kind === 'subway_bori' ? (target.station ? `${target.station}역 2호선 입구` : '농부의마켓 청과상 보리') : name;
     const guided = startNavigationTo({ x: target.x, z: target.z, name: destinationName });
@@ -4618,6 +4686,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           : `${checkpoint.label} 체크 완료 · 화살표를 계속 따라가세요.`))
         .catch(() => {})
         .finally(() => { mainStoryTour.sending = false; });
+    } else if (!mainStoryTour.sending) {
+      // 반대로 돌았다: 다음 칸이 아닌 뒤 체크포인트는 인정하지 않고 (HUD 진행도 그대로) 자리마다 한 번 알려 준다
+      const ahead = GYEONGBOK_LAP_CHECKPOINTS.find((c, i) => i > checkpointIndex && insideGyeongbokLapCheckpoint(c, player.position.x, player.position.z));
+      const key = ahead && `${checkpointIndex}:${ahead.code}`;
+      if (key && mainStoryTour.wrongWay !== key) {
+        mainStoryTour.wrongWay = key;
+        toast(`반대 방향이에요! 시계방향으로 ${checkpoint.label}부터 들러 주세요. 화살표를 따라가면 돼요.`);
+      }
     }
   }
 
@@ -4644,7 +4720,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (fresh) tutorial.begin(); else tutorial.resume();
     if (tutorial.active) hideHint();
-    setTimeout(() => toast(`${S.name}, ${fresh ? '동글스울에 온 걸 환영해요!' : '다시 온 걸 환영해요!'}${save.member ? '' : GUEST_NOTE}`), 500);
+    setTimeout(() => toast(`${S.name}, ${fresh ? '동글서울에 온 걸 환영해요!' : '다시 온 걸 환영해요!'}${save.member ? '' : GUEST_NOTE}`), 500);
     setTimeout(() => void startMainStoryIntro(true), 900);
   }
   function startFirstTutorial(step = 'ARRIVAL', { replay = false } = {}) {
@@ -5202,12 +5278,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         // 부탁을 끝내면 퀘스트 완료와 같은 큰 카드 (+N냥 · 냥 날아가기). 새 부탁 · 선물은 지금처럼 토스트
         if (r.state === 'done') {
           sfx.gold();
-          questCompleted({ code: `npc-request:${d.talk.def.code}`, title: `${d.baseName || d.talk.def.name}의 부탁`, coins: r.bells || 0, icon: '🙋',
+          questCompleted({ code: npcRequestQuestCode(d.talk.def.code), title: `${d.baseName || d.talk.def.name}의 부탁`, coins: r.bells || 0, icon: '🙋',
             heading: '부탁 완료!', kicker: 'NEIGHBOR REQUEST', note: r.bells > 0 ? null : '친밀도가 올랐어요 (오늘 받을 냥은 다 받았어요)' });
         } else {
           const note = requestToast(r);
           if (note) toast(note);
         }
+        if (r.told) toast(r.told, 4200); // 다른 주민이 이 주민에게 전해 달라던 말을 전함 (1103: [부탁 있어?] 만 눌러도) → 돌아가서 알리기
+        if (r.state === 'asked' || r.state === 'done' || r.told) refreshRequestMarks(true); // 📖 받은 퀘스트 칸에 바로 넣기 · 빼기
         d.accept = r.state === 'asked'; // 새 부탁이면 [🙋 부탁 있어?] 자리에 [👍 수락하기] — 누르면 대화창을 닫음
         if (dialog === d) showNpcReply(d, r);
         return;
@@ -5532,7 +5610,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 👥 섬에 있는 친구 옆으로 자동으로 걸어가기 (친구는 회원 이름으로 찾음)
     goToFriend(nickname) {
       const r = [...others.list.values()].find((o) => o.member === nickname);
-      if (!r) { toast(`${nickname}님은 지금 동글스울에 없어요`); return; }
+      if (!r) { toast(`${nickname}님은 지금 동글서울에 없어요`); return; }
       if (mode !== 'world') { toast('밖으로 나간 다음 찾아갈 수 있어요'); return; }
       if (r.place !== 'world') { toast(`${nickname}님은 지금 ${others.where(r.place, r.av.root.position.x, r.av.root.position.z)}에 있어요`); return; }
       const p = r.av.root.position;
@@ -5850,14 +5928,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         return { ok: true, farm: r.farm, message };
       } catch (e) { sfx.miss(); const message = e?.message || '텃밭을 분양받지 못했어요. 다시 시도해 주세요.'; toast(message); return { ok: false, message }; }
     },
-    // 부동산 창은 동글스울 부동산 건물 안(복덕방 너구리)에서 연다. 밖이면 건물로 길 안내
+    // 부동산 창은 동글서울 부동산 건물 안(복덕방 너구리)에서 연다. 밖이면 건물로 길 안내
     openRealty() {
       if (!save.member || !save.authenticated) { toast('부동산은 로그인이 필요해요'); return; }
       if (!mainStory.missionAllows('PROPERTY') && storyLocked('PROPERTY', '부동산')) return; // 4/4 농사: 텃밭 분양은 임무라 열림
       if (mode === 'interior' && interior?.kind === 'realty') { hideHint(); openShopPanel('realty'); return; }
       const door = world.shopDoors?.realty;
-      toast('부동산은 성북구 "동글스울 부동산" 건물 안에서 이용해요');
-      if (mode === 'world' && door) startNavigationTo({ x: door.x, z: door.z, name: '동글스울 부동산', id: 'shop-realty' });
+      toast('부동산은 성북구 "동글서울 부동산" 건물 안에서 이용해요');
+      if (mode === 'world' && door) startNavigationTo({ x: door.x, z: door.z, name: '동글서울 부동산', id: 'shop-realty' });
     },
     homeTemplates: () => housing.templates(),
     async buildHome(propertyId,templateCode) { const session=propertySession(); return homeResult(await housing.build(propertyId,templateCode),'건물이 완성됐어요',session); },
@@ -5936,7 +6014,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance);
       if (!r.ok) { sfx.miss(); toast(r.message); return r; }
       void refreshPropertyBuildings();
-      sfx.coin(); toast(`${loanAmount.toLocaleString()}냥을 빌려 단독주택을 샀어요! 14일 안에 동글스울 은행에서 갚아요 · 섬으로 나가 자리를 골라요`);
+      sfx.coin(); toast(`${loanAmount.toLocaleString()}냥을 빌려 단독주택을 샀어요! 14일 안에 동글서울 은행에서 갚아요 · 섬으로 나가 자리를 골라요`);
       api.startHomePlacement(r.propertyId, look, false);
       return r;
     },
@@ -6002,7 +6080,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const r = await loans.mortgage(parcelId, loanAmount);
       if (!isCurrentPropertySession(session)) return changedPropertySession();
       updatePropertyBuildings(r, session);
-      if (r.ok) { save.setCoins(r.coinBalance); farm.reset(); farm.refresh(true); sfx.coin(); toast(`${loanAmount.toLocaleString()}냥을 빌려 부동산을 샀어요! 14일 안에 동글스울 은행에서 갚아요`); }
+      if (r.ok) { save.setCoins(r.coinBalance); farm.reset(); farm.refresh(true); sfx.coin(); toast(`${loanAmount.toLocaleString()}냥을 빌려 부동산을 샀어요! 14일 안에 동글서울 은행에서 갚아요`); }
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
     },

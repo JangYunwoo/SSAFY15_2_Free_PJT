@@ -37,8 +37,11 @@ public class MailService {
     public static final String STARTER_FUND_KEY = "story:FARM_STARTER_FUND";
     /** 첨부 냥을 메일함이 아니라 서울시청 민원실에 가서 받는 메일 (dedupe_key) — 이미 보낸 메일에도 그대로 적용된다 */
     static final Set<String> CITY_HALL_KEYS = Set.of(ARRIVAL_BONUS_KEY, STARTER_FUND_KEY);
-    /** 서울시청 민원실에서 받는 메일인지. dedupeKey 가 없는 메일(관리자 안내 등)도 있다 — Set.of(..).contains(null) 은 NPE */
-    static boolean cityHall(String dedupeKey) { return dedupeKey != null && CITY_HALL_KEYS.contains(dedupeKey); }
+
+    /** 민원실에서 받는 메일인가. dedupe_key 가 없는(null) 메일도 많다 — Set.of 의 contains(null) 은 NPE 라 먼저 거른다 (2026-11-03: 비번 초기화 알림 등 500) */
+    static boolean cityHall(String dedupeKey) {
+        return dedupeKey != null && CITY_HALL_KEYS.contains(dedupeKey);
+    }
 
     /** 메일 종류 (V34 ck_mail_kind 와 같다) */
     public enum Kind { FRIEND_REQUEST, FRIEND_ACCEPTED, MARKET_SOLD, VEHICLE_SOLD, LOTTERY_RESULT, LOAN_FORECLOSED, PROPERTY_INCOME_FULL, DESIGN_REVIEWED, ADMIN_NOTICE, TICKET_REPLY, STORY_REWARD, FLOWER_GIFT, BEST_FRIEND, GUESTBOOK, LOAN_REMINDER }

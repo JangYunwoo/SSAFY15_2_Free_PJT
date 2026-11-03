@@ -1,5 +1,5 @@
 // ============================================================
-//  동글스울 은행 로또 (회원) — 회차·표·추첨 결과는 서버가 정본
+//  동글서울 은행 로또 (회원) — 회차·표·추첨 결과는 서버가 정본
 //  - 구매는 응답을 못 받으면 같은 키로 다시 보내 두 번 빠지지 않게 (택시·집 구매와 같은 방식)
 //  - 공정성: 추첨 전에 seed 의 SHA-256 만 공개 → 추첨 뒤 seed 로 1등 표(팔린 표 중 몇 번째)를 다시 계산해 볼 수 있음
 //  - 당첨금은 추첨 때 바로 들어오지 않고 은행 창구에서 받기 (claim)
@@ -68,12 +68,12 @@ export async function verifySeed(seed, n = 4, max = 20, ticketCount = 0) {
   return { hash, numbers: [...set].sort((a, b) => a - b) };
 }
 
-// 안 받은 당첨금 축하 알림 한 줄: "🎉 로또 12회 1등 당첨! 동글스울 은행에 가서 4,000냥을 받아 가세요"
+// 안 받은 당첨금 축하 알림 한 줄: "🎉 로또 12회 1등 당첨! 동글서울 은행에 가서 4,000냥을 받아 가세요"
 export function unclaimedText(unclaimed) {
   const t = unclaimed?.tickets || [];
   if (!t.length || !(unclaimed.total > 0)) return null;
   const rounds = [...new Set(t.map((x) => x.roundNo))];
   const best = Math.min(...t.map((x) => x.rank || 9));
   const what = rounds.length === 1 ? `로또 ${rounds[0]}회 ${best}등 당첨!` : `로또 ${rounds.length}개 회차 당첨!`;
-  return `🎉 ${what} 동글스울 은행에 가서 ${unclaimed.total.toLocaleString()}냥을 받아 가세요`;
+  return `🎉 ${what} 동글서울 은행에 가서 ${unclaimed.total.toLocaleString()}냥을 받아 가세요`;
 }

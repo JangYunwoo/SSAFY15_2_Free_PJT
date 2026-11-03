@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 
-/** 배낚시 출항권: 지금 출항 · 배 목록, 출항권 사기, 출항 끝내기 */
+/** 배낚시: 배 목록 · 예전 출항 끝내기. 출항권 사기는 없앴다 (POST /trips → 410) */
 @RestController
 @RequestMapping("/api/v1/fishing/boat")
 public class FishingBoatController {
