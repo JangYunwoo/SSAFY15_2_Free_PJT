@@ -198,7 +198,7 @@ try {
     assert.equal(entry.requests.blocked.length, 0, `${panel.id} no unexpected API calls`);
     report.panels.push(entry);
   }
-  for (const scenario of ['connectionError', 'lowBalance', 'retry']) {
+  for (const scenario of ['connectionError', 'lowBalance', 'retry', 'chips']) {
     await send('Page.navigate', { url: new URL(`tests/fixtures/casino-panels-live.html?panel=lounge&${scenario}`, base).href });
     await waitFor('window.casinoFixture && document.querySelector(".cl-top")');
     if (scenario === 'connectionError') {
@@ -211,8 +211,24 @@ try {
       await click('.cl-dialog [aria-label="닫기"]');
       await click('[data-testid=game-roulette]');
       if (scenario === 'lowBalance') {
-        assert.ok(await evaluate('document.querySelector(".cl-insufficient").textContent.includes("최소 100칩")'));
+        assert.ok(await evaluate('document.querySelector(".cl-insufficient").textContent.includes("최소 10칩")'));
         assert.equal(await evaluate('document.querySelector(".cl-insufficient").textContent.includes("연습")'), false);
+      } else if (scenario === 'chips') {
+        assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".cl-chip span"), e => e.textContent)'), ['10', '50', '100', '1,000']);
+        for (const value of [10, 50, 100, 1000]) {
+          await click(`[data-testid=chip-${value}]`);
+          await click('[data-testid=bet-red]');
+          assert.equal(await evaluate('document.querySelector(".cl-draft strong").textContent'), value.toLocaleString('ko-KR'));
+          await click('[data-testid=bet-clear]');
+        }
+        await screenshot('lounge-chip-values.png');
+        await click('[data-testid=chip-10]');
+        await click('[data-testid=bet-red]');
+        await click('[data-testid=chip-50]');
+        await click('[data-testid=bet-red]');
+        await click('[data-testid=bet-start]');
+        await waitFor('document.querySelector("[data-testid=round-result]")');
+        assert.ok(await evaluate('document.querySelector("[data-testid=lounge-wallet]").textContent.includes("9,940")'));
       } else {
         await click('[data-testid=bet-red]'); await click('[data-testid=bet-start]');
         await waitFor('document.querySelector(".cl-error button")');

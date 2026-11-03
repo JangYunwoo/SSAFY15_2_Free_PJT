@@ -1066,7 +1066,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .cityhall-desk-notice { margin: 0; color: #245f58; font-weight: var(--weight); }
 #shopPanel.shop-casinochips { width: min(720px, calc(100vw - 32px)); }
 .casino-exchange-list { display: grid; gap: 10px; }
-.casino-exchange-row { display: grid; grid-template-columns: minmax(150px, 1.45fr) minmax(105px, 1fr) 92px 88px; align-items: center; gap: 12px; padding: 12px; border: 2px solid #d3ae71; border-radius: 16px; background: #fff4da; color: #4b2524; }
+.casino-exchange-row { display: grid; grid-template-columns: minmax(150px, 1.45fr) minmax(105px, 1fr) 158px 88px; align-items: center; gap: 12px; padding: 12px; border: 2px solid #d3ae71; border-radius: 16px; background: #fff4da; color: #4b2524; }
 .casino-exchange-product { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .casino-exchange-product > div, .casino-exchange-price { display: flex; flex-direction: column; min-width: 0; }
 .casino-exchange-product b { font-size: 18px; line-height: 1.2; }
@@ -1075,19 +1075,20 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .casino-exchange-item-icon img { display: block; width: 52px; height: 52px; object-fit: contain; }
 .casino-exchange-item-icon .coin { width: 34px; height: 34px; box-shadow: inset 0 0 0 4px #D9A23B; }
 .casino-exchange-price b { font-size: 17px; font-variant-numeric: tabular-nums; }
-.casino-exchange-count { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #826457; }
-.casino-exchange-count label { display: flex; flex-direction: column; gap: 3px; }
-.casino-exchange-max { min-height: 30px; border: 1px solid #b99266; border-radius: 8px; background: #fffdf7; color: #4b2524; cursor: pointer; }
+.casino-exchange-count { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 3px 6px; font-size: 12px; color: #826457; }
+.casino-exchange-count label { display: contents; }
+.casino-exchange-max { grid-column: 1; grid-row: 2; min-height: 44px; border: 1px solid #b99266; border-radius: 8px; background: #fffdf7; color: #4b2524; cursor: pointer; }
+.casino-exchange-count input { grid-column: 2; grid-row: 2; }
 .casino-exchange-count input { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px; border: 1px solid #b99266; border-radius: 8px; background: #fffdf7; color: #4b2524; font: inherit; font-size: 16px; text-align: right; }
 .casino-exchange-button { align-self: center; min-height: 42px; }
 .casino-exchange-message { grid-column: 1 / -1; margin: 0; font-size: 13px; color: #245f58; }
 .casino-exchange-message.error { color: #a33c3c; }
 @media (max-width: 620px) {
-  .casino-exchange-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 78px; gap: 8px; }
+  .casino-exchange-row { grid-template-columns: minmax(0, 1fr) 78px; gap: 8px; }
   .casino-exchange-product { grid-column: 1 / -1; }
-  .casino-exchange-button { grid-column: 3; grid-row: 2; }
-  .casino-exchange-count { grid-column: 2; grid-row: 2; }
-  .casino-exchange-price { grid-column: 1; grid-row: 2; }
+  .casino-exchange-button { grid-column: 2; grid-row: 3; }
+  .casino-exchange-count { grid-column: 1; grid-row: 3; }
+  .casino-exchange-price { grid-column: 1 / -1; grid-row: 2; }
 }
 .shop-x { padding: 6px 14px; font-size: 14px; }
 .shop-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -1467,6 +1468,9 @@ button.lotto-ball:hover { opacity: 0.85; }
 .auth-field input:focus { box-shadow: inset 0 2px 0 var(--shadow), 0 0 0 3px var(--accent); }
 .auth-field input[aria-invalid="true"] { box-shadow: inset 0 2px 0 var(--shadow), 0 0 0 3px var(--pink); }
 .auth-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.auth-foot-end { display: flex; align-items: center; gap: 14px; }
+.auth-find-link { padding: 0; font-size: 15px; }
+.auth-note { margin: 10px 0 0; font-size: 14px; color: var(--sub); text-align: center; }
 .title-online { align-self: center; padding: 5px 16px; font-size: 15px; }
 .title-online b { color: var(--accent); font-weight: var(--weight); }
 .title-online .dot { width: 9px; height: 9px; border-radius: 50%; background: #5FCB7A; box-shadow: 0 0 0 3px rgba(95,203,122,.25); }

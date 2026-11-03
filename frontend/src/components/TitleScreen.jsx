@@ -74,7 +74,7 @@ export default function TitleScreen({ engine }) {
 
   if (view === 'intro') return <Intro engine={engine} onBack={() => { engine.titleShot('home'); setView('menu'); }} />;
   if (view === 'credits') return <CreditsView onBack={() => { sfx.click(); setView('menu'); }} />;
-  if (view === 'login' || view === 'signup') return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
+  if (['login', 'signup', 'find'].includes(view)) return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
   return <Menu engine={engine} saved={saved} online={online} account={account} gitlabEnabled={gitlabEnabled}
     onAuth={(mode) => { sfx.unlock(); sfx.click(); setView(mode); }} onLogout={logout} onCredits={() => { sfx.click(); setView('credits'); }}
     onNew={startIntro} />;

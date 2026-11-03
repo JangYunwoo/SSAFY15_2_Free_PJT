@@ -1,5 +1,5 @@
-# MR은 변경 영향 테스트를 backend / frontend(core+battle) 두 갈래로 병렬 실행한다.
-# 간단 규칙 (2026-11-02): 백엔드는 바뀐 폴더 테스트만 (scripts/backend-test-plan.sh). 전체 테스트는 develop 에서 하루 한 번(파이프라인 스케줄).
+# main 대상 MR만 변경 영향 테스트를 backend / frontend(core+battle) 두 갈래로 병렬 실행한다.
+# feature → develop 은 팀 로컬 검증만 사용하고 GitLab 파이프라인을 만들지 않는다.
 # 러너 칸을 아끼려고 몇 초짜리 검사는 `checks` 잡 하나, 프론트 빌드는 frontend-test 안, postgres · 업그레이드 DB 검사는 backend-test 2/2 안에서 돈다.
 # 최종 통합 MR에 `full-tests` 라벨을 붙이면 변경 파일과 무관하게 두 전체 묶음을 한 번 실행한다.
 # 새 push가 오면 이전 MR 테스트는 취소되므로 완료되는 전체 실행은 최신 커밋 기준 한 번뿐이다.
@@ -13,10 +13,8 @@ workflow:
     # Draft MR 은 러너를 잡지 않는다. Ready 로 바꾼 뒤 scripts/Enable-MrAutoMerge.ps1 이 파이프라인을 만든다.
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_DRAFT == "true"
       when: never
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"'
-    # develop 스케줄은 전체 테스트만 실행하며 운영 브랜치를 자동 변경하지 않는다.
-    - if: '$CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "master"'
+    - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
 
 stages:
   - test
@@ -48,7 +46,7 @@ stages:
     # 10: postgres · 업그레이드 DB 검사를 MR 에서 뺌 (스케줄에서만).
     # 11: MR 은 가벼운 테스트만 (LIGHT_TESTS, run-backend-tests.sh).
     # 12: 테스트 선택 스크립트는 develop 사본 (오래된 브랜치도 새 규칙).
-    PASS_CACHE_VERSION: "12"
+    PASS_CACHE_VERSION: "13"
     # develop 의 pipeline 정의가 바뀌면 통과 기록을 다시 쓰지 않는다. 읽지 못하면 캐시를 쓰지 않는다.
     PASS_CACHE_PIPELINE_REF: develop
     # 기록된 커밋에서 같은 잡이 실제로 성공했는지 GitLab API(CI_JOB_TOKEN)로 확인한다. 확인 못 하면 테스트를 돌린다.
@@ -356,6 +354,7 @@ checks:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
+    - if [ -f scripts/test-ci-workflow-rules.sh ]; then bash scripts/test-ci-workflow-rules.sh; fi
     - warn() { echo "⚠️ $1 실패 (경고 단계, 머지는 막지 않음)"; }
     - changed="$(if [ -n "${TEST_BASE_SHA:-}" ]; then git diff --name-only "$TEST_BASE_SHA" HEAD; fi)"
     - git fetch -q --no-tags --depth=1 origin develop || true
@@ -403,7 +402,7 @@ deploy-ec2:
   tags:
     - ec2-deploy
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"'
+    - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
   resource_group: production
   variables:
     GIT_STRATEGY: fetch

@@ -71,18 +71,21 @@ class NpcVoice {
     }
 
     /** 대사 → wav (speed 빠르기 · pitch 높이). 목소리 서비스에 TTS 가 없으면(503) null → 브라우저 목소리로 대신 */
-    byte[] speak(String text, double speed, double pitch) {
+    byte[] speak(String npcCode, String text, double speed, double pitch, NpcVoiceSettings.Settings voiceDesign) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>(Map.of("npcCode", npcCode, "text", text, "speed", speed, "pitch", pitch));
+        if (voiceDesign != null) body.put("voiceDesign", voiceDesign);
         NpcRelay r = relay.getIfAvailable();
         if (r != null) {
-            Map<String, Object> res = viaRelay(r, "tts", Map.of("text", text, "speed", speed, "pitch", pitch));
+            Map<String, Object> res = viaRelay(r, NpcVoiceSettings.supports(npcCode) ? NpcRelay.OMNIVOICE_KIND : "tts", body);
+            if (voiceDesign != null && !Boolean.TRUE.equals(res.get("voiceDesignApplied"))) return null;
             return res.get("audio") instanceof String b64 ? Base64.getDecoder().decode(b64) : null;
         }
         HttpResponse<byte[]> res = send(HttpRequest.newBuilder(URI.create(props.url() + "/tts"))
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("text", text, "speed", speed, "pitch", pitch)),
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body),
                         StandardCharsets.UTF_8)),
                 HttpResponse.BodyHandlers.ofByteArray());
-        return res.statusCode() == 503 ? null : res.body();
+        return res.statusCode() == 503 || (voiceDesign != null && !"true".equalsIgnoreCase(res.headers().firstValue("X-NPC-Voice-Design-Applied").orElse(""))) ? null : res.body();
     }
 
     /** 200 · 503(준비 안 됨) 은 돌려주고, 나머지 · 연결 실패는 NpcVoiceException */

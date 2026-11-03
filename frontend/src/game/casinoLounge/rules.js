@@ -10,7 +10,7 @@ export function validateBets(game, bets, balance = Number.MAX_SAFE_INTEGER) {
   if (!GAMES.includes(game) || !Array.isArray(bets) || !bets.length) throw new Error('베팅 영역을 선택해 주세요.');
   const merged = new Map();
   for (const bet of bets) {
-    if (!bet || !targets[game].includes(bet.target) || !Number.isSafeInteger(bet.amount) || bet.amount < 100 || bet.amount % 100) throw new Error('베팅은 유효한 영역에 100칩 단위로 추가해 주세요.');
+    if (!bet || !targets[game].includes(bet.target) || !Number.isSafeInteger(bet.amount) || bet.amount < 10 || bet.amount % 10) throw new Error('베팅은 유효한 영역에 10칩 단위로 추가해 주세요.');
     merged.set(bet.target, (merged.get(bet.target) || 0) + bet.amount);
   }
   const total = [...merged.values()].reduce((a,b)=>a+b,0);

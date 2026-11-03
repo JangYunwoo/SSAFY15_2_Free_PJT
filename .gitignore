@@ -7,6 +7,11 @@ backend/.local-backups/
 
 # 미리 만든 NPC 노트 목소리 (tools/npc-voice-prebake.py, 용량이 커서 저장소에 안 올림)
 npc-voice/prebaked/
+npc-voice/.venv-omni/
+npc-voice/models/
+npc-voice/reference-voices/
+tmp/omnivoice-runtime/
+tmp/omnivoice-uv-cache/
 references/
 
 # CI pass records (scripts/ci-pass-cache.sh)

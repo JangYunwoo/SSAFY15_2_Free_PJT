@@ -11,7 +11,9 @@ test('European wheel contains each number once and canonical colors',()=>{
   assert.equal(rouletteColor(17),'black');assert.equal(rouletteColor(32),'red');
 });
 test('bet boundary rejects invalid units, unsafe totals, targets and insufficient balance',()=>{
-  for(const args of [['sicbo',[bet('small',50)]],['roulette',[bet('number:37')]],['blackjack',[bet('hand',500)],400],['baccarat',[bet('tie',100.5)]]])assert.throws(()=>validateBets(...args));
+  for(const args of [['sicbo',[bet('small',15)]],['roulette',[bet('number:37')]],['blackjack',[bet('hand',500)],400],['baccarat',[bet('tie',100.5)]]])assert.throws(()=>validateBets(...args));
+  assert.deepEqual(validateBets('sicbo',[bet('small',10),bet('small',50)],60),[bet('small',60)]);
+  assert.throws(()=>validateBets('sicbo',[bet('small',0)]));
   assert.deepEqual(validateBets('sicbo',[bet('small'),bet('small',200)],300),[bet('small',300)]);
   assert.deepEqual(validateBets('sicbo',[bet('small',2000),bet('small',3000)],5000),[bet('small',5000)]);
   assert.throws(()=>validateBets('sicbo',[bet('small',9007199254740900),bet('big',100)]));
