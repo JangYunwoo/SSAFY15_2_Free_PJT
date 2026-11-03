@@ -17,6 +17,8 @@ import ConstructionEntry from './components/ConstructionEntry.jsx';
 import ServerStatus from './components/ServerStatus.jsx';
 import MailPopups from './components/MailPopups.jsx';
 import FirstTutorial from './components/FirstTutorial.jsx';
+import LanguageSelector from './components/LanguageSelector.jsx';
+import { useI18n } from './i18n.js';
 import FinaleEnding from './components/FinaleEnding.jsx';
 
 // 화면 구성: 캔버스(three.js) 위에 React로 그린 HUD·창들을 겹쳐 놓음
@@ -26,6 +28,7 @@ export default function App() {
   const [error, setError] = useState('');
   const mode = useUi((s) => s.mode);
   const dusk = useUi((s) => s.dusk);
+  const { t } = useI18n();
 
   useEffect(() => {
     let alive = true, eng = null;
@@ -41,11 +44,12 @@ export default function App() {
 
   return (
     <>
-      <canvas id="view" ref={canvasRef} tabIndex={0} aria-label="동글서울 3D 화면. WASD 또는 클릭으로 이동, 드래그로 시점 회전" />
+      <LanguageSelector />
+      <canvas id="view" ref={canvasRef} tabIndex={0} aria-label={t('canvas')} />
       {/* 다른 주민 이름표 · 말풍선 (엔진이 직접 그림) */}
       <div id="nameTags" ref={tagRef} />
       <div id="fade" />
-      {(!engine || mode === 'loading') && <div id="loading">{error || '동글서울을 불러오는 중…'}</div>}
+      {(!engine || mode === 'loading') && <div id="loading">{error || t('loading')}</div>}
       {engine && mode === 'title' && <TitleScreen engine={engine} />}
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
       <WorldHud engine={engine} mapRef={mapRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />
