@@ -1716,6 +1716,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!secs) { coffeeUntil = 0; toast('☕ 커피 각성이 끝났어요'); }
   }
   function openDialog(it) {
+    if (it.llm === 'karaoke' && save.member && save.authenticated
+        && mainStory.snapshot?.kimssafyTutorialEnabled && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentChapter === 1
+        && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
+      focusGame(canvas);
+      void storyProfile.load(save.playerId).catch(() => {});
+      ui.set({ remiConversation: { owner: save.playerId }, tutorialDialogOpen: true });
+      return;
+    }
     if (it.llm === 'mongsil' && save.member && save.authenticated
         && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentChapter === 4
         && mainStory.snapshot.currentStep === 'CONSULT_REALTOR') {
@@ -1771,7 +1779,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'EXPLORE_HONGDAE') {
       // 홍대 세 곳을 덜 둘러보고 레미에게 오면 대화는 되지만 미션은 안 넘어감 → 왜 안 넘어가는지 알려 줌 (1102 QA)
       toast('레미 미션은 홍대 노란 원 세 곳을 먼저 둘러본 뒤에 완료돼요.');
-    } else if (lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && ['TALK_TO_LOCAL', 'WALK_TO_HONGDAE'].includes(mainStory.snapshot.currentStep)) {
+    } else if (lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'WALK_TO_HONGDAE') {
       // 레미 창에도 김싸피 안내를 붙이지 않음 (놀이 고르기 버튼을 덮음 · 유나와 같은 이유)
       void mainStory.localNpcTalked()
         .catch((e) => toast(e?.message || '주민 대화 상태를 갱신하지 못했어요. 잠시 후 다시 말해 주세요.'));
@@ -4535,7 +4543,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null, tour.focus); tickClock(dt); if (tour.update(dt)) endTour(); }
       else if (firstTut?.phase === 'cutscene') frameFirstTutorial(dt, t);
       else {
-        updateWorld(dt, t); rememberPos(dt); quest.update(dt, t); story.update(dt, t, player.position, dayNight.sample(gameMinutes / 60).night > 0.5); placeDiscovery.observe(player.position, LANDMARKS);
+        updateWorld(dt, t); rememberPos(dt); quest.update(dt, t); story.update(dt, t, player.position, dayNight.sample(gameMinutes / 60).night > 0.5); if (!ui.get().remiConversation) placeDiscovery.observe(player.position, LANDMARKS, mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot?.currentStep === 'DISCOVER_FIRST_PLACE')?.then((confirmed) => { if (confirmed) void mainStory.refresh().catch(() => {}); });
         if (firstTut) firstTut.dir.tickTalk(dt, t, player.position); else updateMainStoryJourney(dt);
       }
       if (firstTut) hideSharedGuide();
@@ -5064,6 +5072,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     startMainStory: () => startMainStoryIntro(false),
     openReunion,
     closeReunion: () => ui.set({ reunion: null }),
+    closeRemiConversation: () => { ui.set({ remiConversation: null, tutorialDialogOpen: false }); canvas.focus({ preventScroll: true }); },
     closeRealtorConsultation: () => { ui.set({ realtorConsultation: null, tutorialDialogOpen: false }); canvas.focus({ preventScroll: true }); },
     // 🎬 첫 튜토리얼: 건너뛰기(확인창) · 메뉴의 '튜토리얼 다시 보기'
     firstTutorialNext: advanceFirstTutorial,

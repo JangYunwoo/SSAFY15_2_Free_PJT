@@ -19,6 +19,7 @@ const initial = {
   marketCamera: null,       // 노량진 시장 시점: close | wide
   dialog: null,             // { name, tag, text, ask, pick }
   coffee: 0,                // 남산 카페 커피 각성 남은 초 (0 = 없음 · coffeeBuff.js)
+  remiConversation: null,
   reunion: null,            // 김싸피 재회 대화 창 { mode: 'story' | 'legacy', name } (StoryReunion.jsx)
   realtorConsultation: null,// 4장 몽실 복덕방 상담 고정 대화
   toast: null,              // { msg, id }

@@ -14,6 +14,7 @@ import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.story.MainStoryDtos.Snapshot;
 import com.ssafy.seoulisland.story.StoryProfileService.ReunionRequest;
+import com.ssafy.seoulisland.story.StoryProfileService.RemiRequest;
 import com.ssafy.seoulisland.story.StoryProfileService.RealtorRequest;
 
 import tools.jackson.databind.JsonNode;
@@ -55,6 +56,12 @@ public class StoryProfileController {
     @PostMapping("/api/v1/story/reunion")
     ReunionResponse reunion(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) ReunionRequest body) {
         Map<String, Object> profile = profiles.reunion(me.playerId(), body);
+        return new ReunionResponse(profile, story.get(me.playerId()));
+    }
+
+    @PostMapping("/api/v1/story/remi-conversation")
+    ReunionResponse remiConversation(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) RemiRequest body) {
+        Map<String, Object> profile = profiles.remiConversation(me.playerId(), body);
         return new ReunionResponse(profile, story.get(me.playerId()));
     }
 

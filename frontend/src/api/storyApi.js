@@ -58,5 +58,6 @@ export const storyApi = {
   updateStoryProfile: (fields) => call('PUT', '/me/story-profile', fields),
   deleteStoryProfileField: (field) => call('DELETE', `/me/story-profile/${encodeURIComponent(field)}`),
   reunion: (body) => call('POST', '/story/reunion', body),
+  remiConversation: (body) => call('POST', '/story/remi-conversation', body),
   consultRealtor: (body) => call('POST', '/story/realtor-consultation', body),
 };

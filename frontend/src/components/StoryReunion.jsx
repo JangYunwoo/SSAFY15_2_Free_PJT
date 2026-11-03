@@ -12,7 +12,7 @@ import {
 export default function StoryReunion({ engine }) {
   const reunion = useUi((s) => s.reunion);
   const playerName = useUi((s) => s.player?.nickname || '');
-  const covered = useUi((s) => !!s.dialog || !!s.phone || !!s.shop || !!s.garage || !!s.mapBig || !!s.tutorial || !!s.realtorConsultation || s.mode !== 'world');
+  const covered = useUi((s) => !!s.dialog || !!s.phone || !!s.shop || !!s.garage || !!s.mapBig || !!s.tutorial || !!s.realtorConsultation || !!s.remiConversation || s.mode !== 'world');
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const profile = useSyncExternalStore((fn) => storyProfile.subscribe(fn), storyProfile.get, storyProfile.get);
   const offered = useRef(null); // 이번 접속에서 옛 계정 모달을 띄운 회원

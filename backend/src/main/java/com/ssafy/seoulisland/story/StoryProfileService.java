@@ -63,6 +63,7 @@ public class StoryProfileService {
     }
 
     public record ReunionRequest(String nickname, String memoryChoice, String memoryText, Boolean skip) {}
+    public record RemiRequest(String hobby, String rest) {}
     public record RealtorRequest(String reasonChoice, String reasonText) {}
 
     private static final Map<String, String> REASON_CHOICES = Map.of(
@@ -120,6 +121,7 @@ public class StoryProfileService {
      */
     @Transactional
     public Map<String, Object> reunion(UUID playerId, ReunionRequest req) {
+        progression.lockProgress(playerId);
         ObjectNode current = lockedRead(playerId);
         boolean skip = req != null && Boolean.TRUE.equals(req.skip());
         if (!current.path(REUNION_DONE).asBoolean(false)) {
@@ -140,10 +142,25 @@ public class StoryProfileService {
         return get(playerId);
     }
 
+    @Transactional
+    public Map<String, Object> remiConversation(UUID playerId, RemiRequest req) {
+        if (req == null || blank(req.hobby()) || blank(req.rest())) throw invalid(null, "취미와 쉬는 방법을 모두 답해 주세요.");
+        String hobby = clean("hobby", req.hobby());
+        String rest = clean("rest", req.rest());
+        if (progression.completedRemiConversation(playerId)) {
+            ObjectNode set = json.createObjectNode();
+            set.put("hobby", hobby);
+            set.put("rest", rest);
+            write(playerId, set, List.of());
+        }
+        return get(playerId);
+    }
+
     /** 4장 몽실 상담: 고정 선택지 또는 직접 입력한 서울 온 이유를 저장하고 단계를 함께 끝낸다. */
     @Transactional
     public Map<String, Object> consultRealtor(UUID playerId, RealtorRequest req) {
         if (req == null) throw invalid("reason", "서울에 온 이유를 골라 주세요.");
+        progression.lockProgress(playerId);
         String reason;
         if (!blank(req.reasonText())) {
             reason = clean("reason", req.reasonText());
