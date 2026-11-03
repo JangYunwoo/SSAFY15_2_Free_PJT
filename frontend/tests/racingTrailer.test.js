@@ -9,6 +9,13 @@ import { CAMERA_KEYS, setTrailerEnabled, titleOpacity, trailerCamera, trailerEna
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
+test('racing releases the paddock WebGL context before loading and recreates it after the race', () => {
+  const center = source('../src/racing/center/RacingCenter.ts');
+  assert.match(center, /if \(screen === 'loading' \|\| screen === 'race' \|\| screen === 'result'\) this\.releasePaddock\(\)/);
+  assert.match(center, /else this\.ensurePaddock\(\)/);
+  assert.match(center, /private releasePaddock\(\): void \{[\s\S]*?this\.paddock\?\.dispose\(\);[\s\S]*?this\.paddock = null;/);
+});
+
 test('트레일러: 기본 켬 · 끄면 꺼진 채로 기억 · 다시 켤 수 있음 (한 번 봤다고 꺼지지 않음)', () => {
   const s = memory();
   assert.equal(trailerEnabled(s), true);

@@ -261,11 +261,7 @@ export class RacingCenter {
     root.addEventListener('change', this.onChange);
     this.view.className = 'rc-view';
     root.append(this.backdrop.el, this.view);
-    if (this.flow === 'unified') {
-      this.paddock = new PaddockScene();
-      this.paddock.frameOf = () => this.paddockFrame();
-      root.insertBefore(this.paddock.el, this.view);
-    }
+    if (this.flow === 'unified') this.ensurePaddock();
     container.append(root);
     if (this.flow === 'unified') this.restoreLast();
     this.fitLocked();
@@ -457,6 +453,19 @@ export class RacingCenter {
   }
 
   /** 화면 하나로 바꿈. */
+  private ensurePaddock(): void {
+    if (this.paddock || this.closed || this.flow !== 'unified') return;
+    const paddock = new PaddockScene();
+    paddock.frameOf = () => this.paddockFrame();
+    this.paddock = paddock;
+    this.root.insertBefore(paddock.el, this.view);
+  }
+
+  private releasePaddock(): void {
+    this.paddock?.dispose();
+    this.paddock = null;
+  }
+
   show(screen: Screen): void {
     const previousScreen = this.screen;
     const previousScrollTop = previousScreen === screen
@@ -467,6 +476,10 @@ export class RacingCenter {
     this.root.dataset.class = this.selection.tier; // 섬 → F1 분위기 (center.css data-class)
     this.root.dataset.flow = this.flow;
     if (this.flow === 'unified') this.markSetup();
+    if (this.flow === 'unified') {
+      if (screen === 'loading' || screen === 'race' || screen === 'result') this.releasePaddock();
+      else this.ensurePaddock();
+    }
     this.root.hidden = screen === 'race';
     if (screen === 'race') { this.paddock?.show(null); return; } // 레이스 중에는 준비 공간을 그리지 않는다
     const back = BACK[screen] || screen === 'home' || screen === 'class' || screen === 'design' ? `<button type="button" class="rc-back" data-act="back">← ${screen === 'home' ? '섬으로' : '뒤로'} <small>Esc</small></button>` : '';
@@ -580,7 +593,7 @@ export class RacingCenter {
     this.dropDrawnModel();
     this.preview?.dispose();
     this.thumbs?.dispose();
-    this.paddock?.dispose();
+    this.releasePaddock();
     window.removeEventListener('keydown', this.onKeyDown);
     this.root.remove();
   }
