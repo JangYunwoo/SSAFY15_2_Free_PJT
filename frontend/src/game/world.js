@@ -9,7 +9,7 @@ import { warpZ } from './mapConst.js';
 import { duckDockZ } from './duckDock.js';
 import { buildTrees, buildBridges, vcMat, vcMatFor, treeGeometry } from './city.js';
 import { flowerGeometries, lampGeometries, lampBannerMaterial } from './nature.js';
-import { FLOWER_DETAIL_DISTANCE, TREE_DETAIL_DISTANCE, selectWorldDetailGeometry } from './worldDetail.js';
+import { FLOWER_DETAIL_DISTANCE, TREE_DETAIL_DISTANCE, WorldTransitionBudget, selectWorldCellVisibility, selectWorldDetailGeometry } from './worldDetail.js';
 import { duckBoatGeometry } from './animalModels.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildGangwonCasino } from './gangwonCasino.js';
@@ -1117,13 +1117,22 @@ export class World {
     if (viewPos) {
       const selection = this.treeCellActivation?.select(viewPos.x, viewPos.z, this.viewRange || 1);
       for (const im of selection?.inactive || []) im.visible = false;
+      this.worldTransitionBudget ||= new WorldTransitionBudget();
+      this.worldTransitionBudget.beginFrame();
       for (const im of selection?.active || this.treeMeshes || []) {
         const c = im.userData.c;
         if (!c) { im.visible = true; continue; }
         const centerDistance = Math.hypot(c[0] - viewPos.x, c[1] - viewPos.z);
         const d = worldCellEdgeDistance(centerDistance, im.userData.radius);
-        im.visible = d < (im.userData.far || 125) * (this.viewRange || 1); // 전망대에서 보는 동안은 더 멀리 (tour.js VIEW)
-        if (im.userData.lod) im.geometry = selectWorldDetailGeometry(im.userData.lod, d, im.userData.lodR || TREE_LOD_R);
+        const far = (im.userData.far || 125) * (this.viewRange || 1);
+        const visible = selectWorldCellVisibility(im.visible, d, far);
+        if (!visible) { im.visible = false; continue; }
+        if (im.userData.lod) {
+          const geometry = selectWorldDetailGeometry(im.userData.lod, d, im.userData.lodR || TREE_LOD_R, im.geometry);
+          const geometryReady = this.worldTransitionBudget.apply(im, 'geometry', geometry, d);
+          if (!geometryReady && !im.visible) continue;
+        }
+        this.worldTransitionBudget.apply(im, 'visible', true, d); // 전망대에서 보는 동안은 더 멀리 (tour.js VIEW)
         if (im.userData.castable) im.castShadow = d < TREE_SHADOW_R;
       }
     }

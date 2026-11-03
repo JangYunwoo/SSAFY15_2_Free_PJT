@@ -4,6 +4,9 @@ import { treeGeometry } from '../src/game/city.js';
 import {
   FLOWER_DETAIL_DISTANCE,
   TREE_DETAIL_DISTANCE,
+  WORLD_DETAIL_HYSTERESIS,
+  WorldTransitionBudget,
+  selectWorldCellVisibility,
   selectWorldDetailGeometry,
 } from '../src/game/worldDetail.js';
 
@@ -19,6 +22,34 @@ test('distant world detail starts earlier while preserving the near geometry', (
   assert.equal(selectWorldDetailGeometry([near, far], TREE_DETAIL_DISTANCE), far);
   assert.equal(selectWorldDetailGeometry([near, far], FLOWER_DETAIL_DISTANCE - 0.01, FLOWER_DETAIL_DISTANCE), near);
   assert.equal(selectWorldDetailGeometry([near, far], FLOWER_DETAIL_DISTANCE, FLOWER_DETAIL_DISTANCE), far);
+});
+
+test('world detail uses separate enter and exit distances at LOD boundaries', () => {
+  const near = { name: 'near' };
+  const far = { name: 'far' };
+  const levels = [near, far];
+
+  assert.equal(selectWorldDetailGeometry(levels, TREE_DETAIL_DISTANCE + WORLD_DETAIL_HYSTERESIS - 0.01, TREE_DETAIL_DISTANCE, near), near);
+  assert.equal(selectWorldDetailGeometry(levels, TREE_DETAIL_DISTANCE + WORLD_DETAIL_HYSTERESIS, TREE_DETAIL_DISTANCE, near), far);
+  assert.equal(selectWorldDetailGeometry(levels, TREE_DETAIL_DISTANCE - WORLD_DETAIL_HYSTERESIS, TREE_DETAIL_DISTANCE, far), far);
+  assert.equal(selectWorldDetailGeometry(levels, TREE_DETAIL_DISTANCE - WORLD_DETAIL_HYSTERESIS - 0.01, TREE_DETAIL_DISTANCE, far), near);
+  assert.equal(selectWorldCellVisibility(true, 103.9, 100), true);
+  assert.equal(selectWorldCellVisibility(false, 96, 100), false);
+  assert.equal(selectWorldCellVisibility(false, 95.9, 100), true);
+});
+
+test('world transitions are spread across frames except directly beside the player', () => {
+  const budget = new WorldTransitionBudget(2, 8);
+  const objects = Array.from({ length: 4 }, () => ({ visible: false }));
+
+  assert.equal(budget.apply(objects[0], 'visible', true, 20), true);
+  assert.equal(budget.apply(objects[1], 'visible', true, 20), true);
+  assert.equal(budget.apply(objects[2], 'visible', true, 20), false);
+  assert.equal(budget.apply(objects[3], 'visible', true, 4), true);
+  assert.deepEqual(objects.map((object) => object.visible), [true, true, false, true]);
+
+  budget.beginFrame();
+  assert.equal(budget.apply(objects[2], 'visible', true, 20), true);
 });
 
 test('near tree geometry remains more detailed than distant geometry', () => {
