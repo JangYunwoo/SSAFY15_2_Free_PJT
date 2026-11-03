@@ -54,8 +54,8 @@ const failure = (e, fallback) => ({ ok: false, code: e.code, status: e.status, d
 
 const DEFAULT_SOURCES = { wallet: () => walletApi.wallet() };
 
-// floor: 2층집의 2층 가구만 보냄 (1층은 생략 — 옛 서버도 받게)
-const plain = (items) => items.map(({ itemId, x, z, rot, floor }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}) }));
+// floor: 2층집의 2층 가구만 보냄 (1층은 생략 — 옛 서버도 받게) · shelf: 선반장 위 선반 단에 올린 소품만
+const plain = (items) => items.map(({ itemId, x, z, rot, floor, shelf }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}), ...(shelf ? { shelf } : {}) }));
 
 export class Housing {
   constructor(api = propertyApi, sources = DEFAULT_SOURCES) {

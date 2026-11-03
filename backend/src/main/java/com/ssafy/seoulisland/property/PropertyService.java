@@ -69,9 +69,10 @@ public class PropertyService {
     /** 한 플레이어가 동시에 보유할 수 있는 부동산 수 (ACTIVE · SUSPENDED, 아직 풀리지 않은 것 · 텃밭 · 상점 제외). `app.property.max-held` */
     public int maxHeld() { return config.maxHeld(); }
 
-    /** floor: 0 = 1층, 1 = 2층 (2층집만) */
-    public record Placement(String itemId, double x, double z, int rot, int floor) {
-        public Placement(String itemId, double x, double z, int rot) { this(itemId, x, z, rot, 0); }
+    /** floor: 0 = 1층, 1 = 2층 (2층집만) · shelf: 받침 가구의 몇 번째 단에 올린 소품인지 (0 = 윗면 · 1, 2 = 위 선반) */
+    public record Placement(String itemId, double x, double z, int rot, int floor, int shelf) {
+        public Placement(String itemId, double x, double z, int rot) { this(itemId, x, z, rot, 0, 0); }
+        public Placement(String itemId, double x, double z, int rot, int floor) { this(itemId, x, z, rot, floor, 0); }
     }
 
     // --- 구매 ----------------------------------------------------------------
@@ -401,8 +402,8 @@ public class PropertyService {
         db.sql("DELETE FROM placed_assets WHERE space_id=?").param(spaceId).update();
         for (int i = 0; i < items.size(); i++) {
             Placement it = items.get(i);
-            db.sql("INSERT INTO placed_assets(id,space_id,item_code,position_x,position_z,rotation_quarter,sort_order,floor) VALUES(?,?,?,?,?,?,?,?)")
-                    .params(UUID.randomUUID(), spaceId, it.itemId(), round(it.x()), round(it.z()), it.rot(), i, it.floor()).update();
+            db.sql("INSERT INTO placed_assets(id,space_id,item_code,position_x,position_z,rotation_quarter,sort_order,floor,shelf) VALUES(?,?,?,?,?,?,?,?,?)")
+                    .params(UUID.randomUUID(), spaceId, it.itemId(), round(it.x()), round(it.z()), it.rot(), i, it.floor(), it.shelf()).update();
         }
         db.sql("UPDATE space_instances SET layout_version=layout_version+1,updated_at=now() WHERE id=?").param(spaceId).update();
         return layout(ownedSpace(p, spaceId, false));
@@ -418,7 +419,7 @@ public class PropertyService {
         Map<String, ItemCatalog.Item> known = new HashMap<>();
         for (var c : catalog.all()) if (c.furnitureKind()) known.put(c.id(), c);
         List<ItemCatalog.Placed> placed = items.stream().filter(p -> p.itemId() != null && known.containsKey(p.itemId()))
-                .map(p -> new ItemCatalog.Placed(known.get(p.itemId()), p.x(), p.z(), Math.floorMod(p.rot(), 4), p.floor())).toList();
+                .map(p -> new ItemCatalog.Placed(known.get(p.itemId()), p.x(), p.z(), Math.floorMod(p.rot(), 4), p.floor(), p.shelf())).toList();
         Map<Placement, String> layers = new java.util.IdentityHashMap<>();
         for (int i = 0, k = 0; i < items.size(); i++)
             if (items.get(i).itemId() != null && known.containsKey(items.get(i).itemId())) layers.put(items.get(i), ItemCatalog.placedLayer(placed, k++));
@@ -432,6 +433,8 @@ public class PropertyService {
                 throw new ApiProblem(400, "INVALID_PLACEMENT", "방 밖에는 놓을 수 없습니다.", Map.of("itemId", it.itemId()));
             if (it.rot() < 0 || it.rot() > 3)
                 throw new ApiProblem(400, "INVALID_PLACEMENT", "회전은 0~3(90도 단위)입니다.", Map.of("itemId", it.itemId()));
+            if (it.shelf() < 0 || it.shelf() > 2)
+                throw new ApiProblem(400, "INVALID_PLACEMENT", "선반 단은 0~2입니다.", Map.of("itemId", it.itemId()));
             var furniture = catalog.item(it.itemId());
             double hw = (it.rot() % 2 == 0 ? furniture.width() : furniture.depth()) / 2;
             double hd = (it.rot() % 2 == 0 ? furniture.depth() : furniture.width()) / 2;
@@ -546,7 +549,7 @@ public class PropertyService {
 
     private Map<String, Object> layout(Space s) {
         var items = db.sql("""
-            SELECT id, item_code, position_x, position_z, rotation_quarter, floor FROM placed_assets
+            SELECT id, item_code, position_x, position_z, rotation_quarter, floor, shelf FROM placed_assets
             WHERE space_id=? ORDER BY sort_order, id
             """).param(s.id).query((rs, i) -> {
                 Map<String, Object> m = new LinkedHashMap<>();
@@ -556,6 +559,7 @@ public class PropertyService {
                 m.put("z", rs.getBigDecimal("position_z").doubleValue());
                 m.put("rot", rs.getInt("rotation_quarter"));
                 m.put("floor", rs.getInt("floor"));
+                if (rs.getInt("shelf") > 0) m.put("shelf", rs.getInt("shelf"));
                 return m;
             }).list();
         Map<String, Object> body = new LinkedHashMap<>();

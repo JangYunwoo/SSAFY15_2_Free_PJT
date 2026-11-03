@@ -15,7 +15,7 @@ import { makeFurniture, ghostOf } from './furniture.js';
 import { wallGap, seatsOf, surfaceUnder, WALL_REACH } from './furnitureMount.js';
 import { ITEMS } from '../data/catalog.js';
 import { layoutError } from './placementRules.js';
-import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
+import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, fitShelf, movePlacement, placementError } from './propertyDemo.js';
 import { InteriorView } from './interiorCamera.js';
 import { spinMirror, releaseMirror, faceFront, stepMirror } from './mirrorSpin.js';
 import { moveDir } from './followCamera.js';
@@ -454,16 +454,16 @@ export class Interior {
     this.furnRoot.clear();
     this.furn = this.layout.map((h) => {
       const it = ITEMS[h.itemId]; if (!it) return null;
-      const on = this.surfaceOf(it, h); // 테이블 · 선반 위 소품: 받침 윗면 높이에
-      const g = makeFurniture(it); this.placeModel(g, it, h.x, h.z, h.rot || 0, h.floor, on ? on.it.surface : 0);
+      const on = this.surfaceOf(it, h); // 테이블 · 선반 위 소품: 받침 윗면 (선반장은 고른 단) 높이에
+      const g = makeFurniture(it); this.placeModel(g, it, h.x, h.z, h.rot || 0, h.floor, on ? on.y : 0);
       this.furnRoot.add(g);
       return { h, g, it, on };
     }).filter(Boolean);
   }
-  // 소품 h 를 받치는 가구 (같은 층 · 칸이 받침 칸 안에 다 들어감 · furnitureMount.surfaceUnder) 또는 null
+  // 소품 h 를 받치는 가구 { h, it, shelf, y, shelves } (같은 층 · 칸이 받침 칸 안에 다 들어감 · furnitureMount.surfaceUnder) 또는 null
   surfaceOf(it, h, layout = this.layout) {
     const floor = h.floor || 0;
-    return surfaceUnder(it, h.x, h.z, h.rot || 0, layout.filter((o) => o !== h && (o.floor || 0) === floor), (id) => ITEMS[id]);
+    return surfaceUnder(it, h.x, h.z, h.rot || 0, layout.filter((o) => o !== h && (o.floor || 0) === floor), (id) => ITEMS[id], h.shelf);
   }
   // 가구 모형 놓기: 칸 가운데 · 방향 · 벽걸이는 등 뒤 벽까지 밀어 붙임 (반 칸 격자라 저장 자리는 벽에서 조금 떨어짐)
   placeModel(g, it, x, z, rot, floor = 0, y = 0) {
@@ -492,8 +492,8 @@ export class Interior {
     if (this.placing) this.cancelPlacing();
     const rot = from?.rot || 0;
     const center = this.propertyId
-      ? findFreePlacement(itemId, from?.x ?? 0, from?.z ?? (it.mount === 'wall' ? -this.halfZ : 0), rot, this.floorLayout(), this.placementLimits) // 벽걸이는 뒷벽에서 시작
-      : { x: 0, z: 0 };
+      ? findFreePlacement(itemId, from?.x ?? 0, from?.z ?? (it.mount === 'wall' ? -this.halfZ : 0), rot, this.floorLayout(), this.placementLimits, from?.shelf) // 벽걸이는 뒷벽에서 시작
+      : { x: 0, z: 0, shelf: from?.shelf || 0 };
     if (!center) return false;
     const real = makeFurniture(it), ghost = ghostOf(real);
     this.scene.add(ghost);
@@ -506,9 +506,23 @@ export class Interior {
     const placing = this.placing;
     const nextRot = (placing.rot + 1) % 4;
     const next = this.propertyId ? clampPlacementCenter(placing.it.id, placing.x, placing.z, nextRot, this.placementLimits) : null;
-    if (this.propertyId && placementError(placing.it.id, next.x, next.z, nextRot, this.floorLayout(), this.placementLimits)) return;
-    placing.rot = nextRot;
+    const shelf = next ? fitShelf(placing.it.id, next.x, next.z, nextRot, this.floorLayout(), this.placementLimits, placing.shelf) : placing.shelf;
+    if (shelf < 0) return;
+    placing.rot = nextRot; placing.shelf = shelf;
     if (next) Object.assign(placing, next);
+  }
+  // 선반장처럼 단이 여럿인 받침 위: 다음 빈 단으로 (T) → { shelf, shelves } · 단이 하나뿐이면 null
+  shelfPlacing() {
+    const p = this.placing; if (!p || this.placementSaving) return null;
+    const on = this.surfaceOf(p.it, { x: p.x, z: p.z, rot: p.rot, floor: this.floor, shelf: p.shelf });
+    if (!on || on.shelves < 2) return null;
+    for (let k = 1; k < on.shelves; k++) {
+      const s = (on.shelf + k) % on.shelves;
+      if (this.propertyId && placementError(p.it.id, p.x, p.z, p.rot, this.floorLayout(), this.placementLimits, s)) continue;
+      p.shelf = s;
+      return { shelf: s, shelves: on.shelves };
+    }
+    return { shelf: on.shelf, shelves: on.shelves };
   }
   cancelPlacing() {
     if (this.placementSaving) return;
@@ -543,10 +557,12 @@ export class Interior {
     const x = p.x, z = p.z;
     const grid = this.propertyId ? 100 : 2;
     const next = { itemId: p.it.id, x: Math.round(x * grid) / grid, z: Math.round(z * grid) / grid, rot: p.rot, ...(this.floor ? { floor: this.floor } : {}) };
+    const shelf = this.surfaceOf(p.it, { ...next, shelf: p.shelf })?.shelf; // 받침 위 소품만 단을 저장 (윗면 0 은 생략)
+    if (shelf) next.shelf = shelf;
     {
       const max = this.placementLimits?.maxFurniture;
       this.lastPlacementError = max && this.layout.length >= max ? `이 집에는 가구를 ${max}개까지 놓을 수 있어요`
-        : this.propertyId ? placementError(next.itemId, next.x, next.z, next.rot, this.floorLayout(), this.placementLimits) : layoutError([...this.layout, next]);
+        : this.propertyId ? placementError(next.itemId, next.x, next.z, next.rot, this.floorLayout(), this.placementLimits, next.shelf) : layoutError([...this.layout, next]);
       if (this.lastPlacementError) return false;
       this.placementSaving = true;
       try {
@@ -592,7 +608,7 @@ export class Interior {
   setLayout(items) {
     if (this.kind !== 'home') return;
     if (this.placing) { this.scene.remove(this.placing.ghost); this.placing = null; }
-    this.layout = items.map(({ itemId, x, z, rot, floor }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}) }));
+    this.layout = items.map(({ itemId, x, z, rot, floor, shelf }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}), ...(shelf ? { shelf } : {}) }));
     this.rebuildFurniture();
   }
   // 가구를 더 놓을 수 있는지: 가진 개수 - 놓인 개수
@@ -704,7 +720,7 @@ export class Interior {
     if (moving && this.editMode && this.propertyId && this.placing) {
       const step = 3.8 * dt / Math.hypot(f, r);
       Object.assign(this.placing, movePlacement(this.placing.it.id, this.placing.x, this.placing.z,
-        this.placing.rot, r * step, -f * step, this.floorLayout(), this.placementLimits));
+        this.placing.rot, r * step, -f * step, this.floorLayout(), this.placementLimits, this.placing.shelf));
     } else if (moving && this.editMode && this.propertyId) {
       const step = 4.8 * dt / Math.hypot(f, r);
       this.editFocus.x = THREE.MathUtils.clamp(this.editFocus.x + r * step, -this.halfX, this.halfX);
@@ -731,8 +747,8 @@ export class Interior {
       const gx = this.editMode && this.propertyId ? this.placing.x + this.ox : THREE.MathUtils.clamp(Math.round((p.x + Math.sin(this.yaw) * 1.4) * 2) / 2, this.ox - this.halfX + 0.5, this.ox + this.halfX - 0.5);
       const gz = this.editMode && this.propertyId ? this.placing.z : THREE.MathUtils.clamp(Math.round((p.z + Math.cos(this.yaw) * 1.4) * 2) / 2, -this.halfZ + 0.5, this.halfZ - 0.6);
       if (!(this.editMode && this.propertyId)) { this.placing.x = gx - this.ox; this.placing.z = gz; } // 기존 내 집: 캐릭터 앞 칸
-      const on = this.surfaceOf(this.placing.it, { x: gx - this.ox, z: gz, rot: this.placing.rot, floor: this.floor }); // 테이블 위로 옮기면 윗면에 떠 보임
-      this.placeModel(g, this.placing.it, gx - this.ox, gz, this.placing.rot, this.floor, (on ? on.it.surface : 0) + 0.02 + Math.sin(t * 5) * 0.03);
+      const on = this.surfaceOf(this.placing.it, { x: gx - this.ox, z: gz, rot: this.placing.rot, floor: this.floor, shelf: this.placing.shelf }); // 테이블 위로 옮기면 윗면 (선반장은 고른 단) 에 떠 보임
+      this.placeModel(g, this.placing.it, gx - this.ox, gz, this.placing.rot, this.floor, (on ? on.y : 0) + 0.02 + Math.sin(t * 5) * 0.03);
     }
     // 카메라: 방 앞 위에서, 플레이어를 살짝 따라감
     //  거울 보기: 앞에서 가까이. 판이 덮지 않는 빈 곳 가운데에 얼굴(또는 온몸)이 빈 곳의 65% 크기로 오게

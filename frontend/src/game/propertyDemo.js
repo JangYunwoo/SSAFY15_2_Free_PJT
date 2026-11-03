@@ -1,6 +1,6 @@
 // MVP 5 집 목록과 가구 배치 판정. 거래·소유권은 서버를 기준으로 한다.
 import { ITEMS, shopItemsOf } from '../data/catalog.js';
-import { placedLayer, wallError } from './furnitureMount.js';
+import { placedLayer, surfaceUnder, wallError } from './furnitureMount.js';
 export const DEMO_PROPERTIES = [
   { id: 'sunny', name: '북촌 햇살집', price: 1200, description: '따뜻한 목재 바닥의 작은 집', icon: '🏡', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3' },
   { id: 'garden', name: '북촌 정원집', price: 1900, description: '민트색 벽과 밝은 바닥의 집', icon: '🏠', floor: '#d9d4b3', wall: '#eaffed', accent: '#7fcb98' },
@@ -44,8 +44,8 @@ export function clampPlacementCenter(itemId, x, z, rot, centerLimits = null) {
   };
 }
 
-// 집 내부 실제 크기 및 고정 옷장·출입구와 같은 기준으로 배치 가능 여부를 검사한다.
-export function placementError(itemId, x, z, rot, layout = [], centerLimits = null) {
+// 집 내부 실제 크기 및 고정 옷장·출입구와 같은 기준으로 배치 가능 여부를 검사한다. shelf = 받침의 몇 번째 단에 올리는지 (선반장)
+export function placementError(itemId, x, z, rot, layout = [], centerLimits = null, shelf = 0) {
   const item = furniture(itemId);
   if (!item) return '배치할 수 없는 가구예요';
   if (![x, z, rot].every(Number.isFinite) || !Number.isInteger(rot) || rot < 0 || rot > 3) return '배치 좌표가 올바르지 않아요';
@@ -61,10 +61,10 @@ export function placementError(itemId, x, z, rot, layout = [], centerLimits = nu
   const wall = wallError(item, x, z, rot, centerLimits?.floor || FLOOR_LIMITS); if (wall) return wall;
   for (const b of centerLimits?.blocks || BASE_BLOCKS) if (overlaps(x - hw, x + hw, z - hd, z + hd, b.x0, b.x1, b.z0, b.z1)) return b.why;
   // 층: 바닥 · 벽걸이 · 천장걸이 · 받침 위(소품이 테이블 칸 안에 다 들어감) — 서로 다른 층은 겹쳐도 됨 · 놓인 소품의 층도 새 가구까지 넣고 다시 봄
-  const self = { itemId, x, z, rot }, layer = placedLayer(item, x, z, rot, layout, furniture);
+  const self = { itemId, x, z, rot, shelf }, layer = placedLayer(item, x, z, rot, layout, furniture, shelf);
   for (const placed of layout) {
     const other = furniture(placed.itemId);
-    if (!other || placedLayer(other, placed.x, placed.z, placed.rot, [...layout.filter((o) => o !== placed), self], furniture) !== layer) continue;
+    if (!other || placedLayer(other, placed.x, placed.z, placed.rot, [...layout.filter((o) => o !== placed), self], furniture, placed.shelf) !== layer) continue;
     const [ow, od] = other.size;
     const ohw = (placed.rot % 2 ? od : ow) / 2;
     const ohd = (placed.rot % 2 ? ow : od) / 2;
@@ -74,9 +74,20 @@ export function placementError(itemId, x, z, rot, layout = [], centerLimits = nu
   return null;
 }
 
-export function findFreePlacement(itemId, x, z, rot, layout = [], centerLimits = null) {
+// 놓을 단: prefer 단에 놓을 수 있으면 그대로 · 아니면 빈 단 중 가장 낮은 단 (받침 위가 아니면 0) · 어디에도 못 놓으면 -1
+export function fitShelf(itemId, x, z, rot, layout = [], centerLimits = null, prefer = 0) {
+  const n = surfaceUnder(furniture(itemId), x, z, rot, layout, furniture)?.shelves || 1;
+  for (const s of [Math.min(prefer || 0, n - 1), ...Array.from({ length: n }, (_, i) => i)]) {
+    if (!placementError(itemId, x, z, rot, layout, centerLimits, s)) return s;
+  }
+  return -1;
+}
+
+// 빈자리 찾기 → { x, z, shelf } (shelf: 받침 위면 놓을 단)
+export function findFreePlacement(itemId, x, z, rot, layout = [], centerLimits = null, shelf = 0) {
   const start = clampPlacementCenter(itemId, x, z, rot, centerLimits);
-  if (!placementError(itemId, start.x, start.z, rot, layout, centerLimits)) return start;
+  const s0 = fitShelf(itemId, start.x, start.z, rot, layout, centerLimits, shelf);
+  if (s0 >= 0) return { ...start, shelf: s0 };
   const bounds = placementBounds(itemId, rot, centerLimits);
   if (!bounds) return null;
   const candidates = [];
@@ -87,21 +98,41 @@ export function findFreePlacement(itemId, x, z, rot, layout = [], centerLimits =
   }
   candidates.sort((a, b) => a.distance - b.distance);
   for (const candidate of candidates) {
-    if (!placementError(itemId, candidate.x, candidate.z, rot, layout, centerLimits)) return { x: candidate.x, z: candidate.z };
+    const s = fitShelf(itemId, candidate.x, candidate.z, rot, layout, centerLimits, shelf);
+    if (s >= 0) return { x: candidate.x, z: candidate.z, shelf: s };
   }
   return null;
 }
 
-export function movePlacement(itemId, x, z, rot, dx, dz, layout = [], centerLimits = null) {
-  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.05));
+// 옮기기 → { x, z, shelf }: 막히는 쪽으로는 안 감 · 받침 위에서는 고른 단을 지키고, 그 단이 차면 빈 단으로
+export function movePlacement(itemId, x, z, rot, dx, dz, layout = [], centerLimits = null, shelf = 0) {
+  const x0 = x, z0 = z, steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.05));
   const round = (value) => Math.round(value * 100) / 100;
   for (let i = 0; i < steps; i++) {
     const nextX = round(clampPlacementCenter(itemId, x + dx / steps, z, rot, centerLimits).x);
-    if (!placementError(itemId, nextX, z, rot, layout, centerLimits)) x = nextX;
+    let s = fitShelf(itemId, nextX, z, rot, layout, centerLimits, shelf);
+    if (s >= 0) { x = nextX; shelf = s; }
     const nextZ = round(clampPlacementCenter(itemId, x, z + dz / steps, rot, centerLimits).z);
-    if (!placementError(itemId, x, nextZ, rot, layout, centerLimits)) z = nextZ;
+    s = fitShelf(itemId, x, nextZ, rot, layout, centerLimits, shelf);
+    if (s >= 0) { z = nextZ; shelf = s; }
   }
-  return { x, z };
+  // 소품: 받침 가장자리에서 막히면 받침 위 · 밖의 첫 빈자리로 건너뜀 (조금씩 가면 반쯤 걸친 자리가 늘 받침과 겹쳐 못 지나감)
+  const item = furniture(itemId);
+  if (item?.tabletop) {
+    const under = (px, pz) => !!surfaceUnder(item, px, pz, rot, layout, furniture);
+    const hop = (ux, uz) => { // 막힌 쪽으로 0.05 씩 1.5 칸까지 · 받침에서 내려가거나 받침으로 올라갈 때만
+      for (let k = 1; k <= 30; k++) {
+        const c = clampPlacementCenter(itemId, round(x + ux * k * 0.05), round(z + uz * k * 0.05), rot, centerLimits);
+        if (c.x === x && c.z === z) return null; // 방 끝
+        const s = fitShelf(itemId, c.x, c.z, rot, layout, centerLimits, shelf);
+        if (s >= 0) return under(x, z) || under(c.x, c.z) ? { x: c.x, z: c.z, shelf: s } : null;
+      }
+      return null;
+    };
+    const blocked = dx && x === x0 ? hop(Math.sign(dx), 0) : dz && z === z0 ? hop(0, Math.sign(dz)) : null;
+    if (blocked) ({ x, z, shelf } = blocked);
+  }
+  return { x, z, shelf };
 }
 
 export class PropertyDemo {
