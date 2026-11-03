@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import Term from './Term.jsx';
+import { placeName, storyStep } from './adminWords.js';
 
 // 메인 스토리 이탈 퍼널: 최근 N일 시작자(관리자 제외)가 단계마다 몇 명 끝냈고, 지금 어디에 몇 명 머무는지.
 // 완료 단계 코드와 현재 단계 코드는 이름이 다를 수 있어 표를 둘로 나눈다 (docs/designs/main-story-v2.md 0-9 S0)
@@ -23,6 +24,37 @@ function baselineRows(b, t) {
       within(b.completedBefore14DaysRate, (v) => v <= t.completedBefore14DaysMaxRate)],
     ['하루 안에 완료한 비율 (시작자 중)', pct(b.completedWithinDayRate), '0%', within(b.completedWithinDayRate, (v) => v === 0)],
   ];
+}
+
+// 첫 세션 이탈: 스토리 시작 뒤 첫 접속이 끝날 때 마지막으로 끝낸 단계 · 마지막 장소 · 다시 왔는지
+function FirstSessionExit({ fs }) {
+  const back = (r) => (r.players ? `${Math.round((r.returned / r.players) * 100)}%` : '-');
+  return <>
+    <h3>첫 접속에서 어디까지 하고 나갔나요?</h3>
+    <p className="muted">스토리를 시작한 뒤 처음 끝난 접속 {fs.players}명 · 접속 시간 중앙값 {minutes(fs.medianMinutes)} · 다시 접속 {back(fs)}</p>
+    {fs.byLastStep.length === 0 ? <p>끝난 첫 접속이 아직 없어요.</p> : (
+      <div className="scroll-x"><table className="player-table">
+        <thead><tr><th>마지막으로 끝낸 단계</th><th>인원</th><th>비율</th><th>첫 접속 시간 (중앙값)</th><th>다시 접속</th></tr></thead>
+        <tbody>
+          {fs.byLastStep.map((s) => (
+            <tr key={`${s.chapter}-${s.stepCode}`}>
+              <td>{s.stepCode ? <>{s.chapter}장 · {storyStep(s.stepCode)} <code>{s.stepCode}</code></> : '첫 단계도 못 끝냄'}</td>
+              <td>{s.players}</td><td>{fs.players ? `${Math.round((s.players / fs.players) * 100)}%` : '-'}</td>
+              <td>{minutes(s.medianMinutes)}</td><td>{back(s)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    )}
+    {fs.byLastPlace.length > 0 && <div className="scroll-x"><table className="player-table">
+      <thead><tr><th>나가기 직전 장소</th><th>인원</th><th>다시 접속</th></tr></thead>
+      <tbody>
+        {fs.byLastPlace.map((p) => (
+          <tr key={p.place || '-'}><td>{p.place ? placeName(p.place) : '기록 없음'}</td><td>{p.players}</td><td>{back(p)}</td></tr>
+        ))}
+      </tbody>
+    </table></div>}
+  </>;
 }
 
 export default function MainStoryFunnel({ api }) {
@@ -69,6 +101,7 @@ export default function MainStoryFunnel({ api }) {
             ))}
           </tbody>
         </table></div>
+        {data.firstSession && <FirstSessionExit fs={data.firstSession} />}
         <h3>장별 요약</h3>
         <div className="scroll-x"><table className="player-table">
           <thead><tr><th>장</th><th>도달</th><th>완료</th><th>완료율</th><th>시작→장 완료 (중앙값)</th><th>머묾</th><th>7일+ 멈춤</th><th>머문 사람 보유 냥 (중앙값)</th></tr></thead>

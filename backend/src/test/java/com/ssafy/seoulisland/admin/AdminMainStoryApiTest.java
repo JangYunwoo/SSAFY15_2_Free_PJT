@@ -342,6 +342,66 @@ class AdminMainStoryApiTest {
         assertThat(api().send("GET", "/api/v1/admin/main-story/funnel", null, a.cookie()).status()).isEqualTo(403);
     }
 
+    // Value: protects=First-session exit groups players by the last step done and last place before their first session ended; fails_when=session pick, step cut-off at session end, returned flag or place join breaks; why_new=firstSession section is new; seam=none; no_claim=guest sessions
+    @Test
+    void funnelGroupsFirstSessionExitByLastStepAndPlace() {
+        Who admin = fx().admin();
+        Who quit = fx().member();       // 첫 단계도 못 끝내고 나감 · 다시 안 옴
+        Who progressed = fx().member(); // 첫 세션에 한 단계 끝냄 · 다음 단계는 두 번째 세션 · 다시 옴
+        for (Who w : List.of(quit, progressed)) {
+            jdbc.update("""
+                    UPDATE main_story_progress SET status='ACTIVE',current_chapter=1,current_step='QA_FS_WAIT',
+                           started_at=now()-interval '3 hours',completed_at=NULL WHERE player_id=?
+                    """, w.playerId());
+        }
+        UUID quitSession = session(quit, "3 hours", "170 minutes");
+        visit(quitSession, quit, "WORLD", null, "175 minutes");
+        UUID firstSession = session(progressed, "3 hours", "150 minutes");
+        visit(firstSession, progressed, "WORLD", null, "178 minutes");
+        visit(firstSession, progressed, "SHOP", "qa_fs_shop", "160 minutes");
+        session(progressed, "1 hour", "30 minutes");
+        jdbc.update("""
+                INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at)
+                VALUES (?,1,1,'QA_FS_FIRST',now()-interval '155 minutes'),(?,1,1,'QA_FS_LATER',now()-interval '40 minutes')
+                """, progressed.playerId(), progressed.playerId());
+
+        Res res = api().send("GET", "/api/v1/admin/main-story/funnel?days=30", null, admin.cookie());
+        assertThat(res.status()).isEqualTo(200);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> fs = (Map<String, Object>) res.body().get("firstSession");
+        assertThat(((Number) fs.get("players")).intValue()).isGreaterThanOrEqualTo(2);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> bySteps = (List<Map<String, Object>>) fs.get("byLastStep");
+        assertThat(bySteps).filteredOn(s -> "QA_FS_FIRST".equals(s.get("stepCode"))).singleElement()
+                .satisfies(s -> {
+                    assertThat(s).containsEntry("chapter", 1).containsEntry("players", 1).containsEntry("returned", 1);
+                    assertThat(((Number) s.get("medianMinutes")).doubleValue()).isBetween(29.0, 31.0);
+                });
+        assertThat(bySteps).noneMatch(s -> "QA_FS_LATER".equals(s.get("stepCode")));
+        assertThat(bySteps).filteredOn(s -> s.get("stepCode") == null).singleElement()
+                .satisfies(s -> assertThat(((Number) s.get("players")).intValue()).isGreaterThanOrEqualTo(1));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> byPlace = (List<Map<String, Object>>) fs.get("byLastPlace");
+        assertThat(byPlace).filteredOn(p -> "SHOP:qa_fs_shop".equals(p.get("place"))).singleElement()
+                .satisfies(p -> assertThat(p).containsEntry("players", 1).containsEntry("returned", 1));
+    }
+
+    private UUID session(Who who, String startedAgo, String endedAgo) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO play_sessions(id,instance_id,player_id,started_at,last_seen_at,ended_at,end_reason)
+                VALUES (?,?,?,now()-CAST(? AS interval),now()-CAST(? AS interval),now()-CAST(? AS interval),'CLOSE')
+                """, id, UUID.randomUUID(), who.playerId(), startedAgo, endedAgo, endedAgo);
+        return id;
+    }
+
+    private void visit(UUID session, Who who, String kind, String ref, String enteredAgo) {
+        jdbc.update("""
+                INSERT INTO place_visits(session_id,player_id,place_kind,place_ref,entered_at)
+                VALUES (?,?,?,?,now()-CAST(? AS interval))
+                """, session, who.playerId(), kind, ref, enteredAgo);
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void inspectShowsBlockersEvidenceAndNextActionAndMoveIsRewardFreeIdempotentAndAudited() {

@@ -236,6 +236,86 @@ public class AdminMainStoryService {
         result.put("chapters", chapters);
         result.put("baseline", baseline);
         result.put("targets", TARGETS);
+        result.put("firstSession", firstSession(cohort, days, seg));
+        return result;
+    }
+
+    /**
+     * 첫 세션 이탈: 스토리를 시작한 뒤 처음 끝난 접속(3초 미만 제외) 하나만 본다.
+     * 그 접속이 끝날 때까지 마지막으로 완료한 단계 · 마지막으로 머문 장소 · 이후 다시 접속했는지.
+     * 마지막 완료 단계가 없으면 첫 단계도 못 끝내고 나간 것 (stepCode=null).
+     */
+    private Map<String, Object> firstSession(String cohort, int days, String seg) {
+        String ended = cohort + """
+                , fs AS (
+                    SELECT DISTINCT ON (k.player_id) k.player_id,k.story_version,k.started_at story_started,
+                           s.id session_id,s.started_at,s.ended_at
+                      FROM cohort k JOIN play_sessions s ON s.player_id=k.player_id
+                     WHERE s.ended_at IS NOT NULL AND s.ended_at>=k.started_at
+                       AND s.ended_at-s.started_at>=interval '3 seconds'
+                     ORDER BY k.player_id,s.started_at
+                ), last_place AS (
+                    SELECT DISTINCT ON (v.session_id) v.session_id,v.place_kind,v.place_ref
+                      FROM place_visits v JOIN fs ON fs.session_id=v.session_id
+                     WHERE v.entered_at>=now()-make_interval(days=>:days)-interval '1 day'
+                     ORDER BY v.session_id,v.entered_at DESC
+                ), ended AS (
+                    SELECT fs.player_id,extract(epoch FROM fs.ended_at-fs.started_at)/60 minutes,
+                           EXISTS(SELECT 1 FROM play_sessions s2
+                                   WHERE s2.player_id=fs.player_id AND s2.started_at>fs.ended_at) returned,
+                           lc.chapter last_chapter,lc.step_code last_step,
+                           lp.place_kind || coalesce(':' || lp.place_ref,'') place
+                      FROM fs
+                      LEFT JOIN LATERAL (
+                          SELECT c.chapter,c.step_code FROM main_story_step_completions c
+                           WHERE c.player_id=fs.player_id AND c.story_version=fs.story_version
+                             AND c.completed_at>=fs.story_started AND c.completed_at<=fs.ended_at
+                           ORDER BY c.completed_at DESC LIMIT 1) lc ON true
+                      LEFT JOIN last_place lp ON lp.session_id=fs.session_id
+                )
+                """;
+
+        Map<String, Object> summary = db.sql(ended + """
+                SELECT count(*) players,count(*) FILTER (WHERE returned) returned,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY minutes) median_minutes
+                  FROM ended
+                """).param("days", days).param("seg", seg).query((rs, n) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("players", rs.getInt("players"));
+                    m.put("returned", rs.getInt("returned"));
+                    m.put("medianMinutes", roundedOrNull(rs.getObject("median_minutes")));
+                    return m;
+                }).single();
+
+        List<Map<String, Object>> byLastStep = db.sql(ended + """
+                SELECT last_chapter,last_step,count(*) players,count(*) FILTER (WHERE returned) returned,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY minutes) median_minutes
+                  FROM ended GROUP BY last_chapter,last_step
+                 ORDER BY count(*) DESC,last_chapter NULLS FIRST,last_step NULLS FIRST
+                """).param("days", days).param("seg", seg).query((rs, n) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("chapter", rs.getObject("last_chapter") == null ? null : rs.getInt("last_chapter"));
+                    m.put("stepCode", rs.getString("last_step"));
+                    m.put("players", rs.getInt("players"));
+                    m.put("returned", rs.getInt("returned"));
+                    m.put("medianMinutes", roundedOrNull(rs.getObject("median_minutes")));
+                    return m;
+                }).list();
+
+        List<Map<String, Object>> byLastPlace = db.sql(ended + """
+                SELECT place,count(*) players,count(*) FILTER (WHERE returned) returned
+                  FROM ended GROUP BY place ORDER BY count(*) DESC,place NULLS LAST LIMIT 10
+                """).param("days", days).param("seg", seg).query((rs, n) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("place", rs.getString("place"));
+                    m.put("players", rs.getInt("players"));
+                    m.put("returned", rs.getInt("returned"));
+                    return m;
+                }).list();
+
+        Map<String, Object> result = new LinkedHashMap<>(summary);
+        result.put("byLastStep", byLastStep);
+        result.put("byLastPlace", byLastPlace);
         return result;
     }
 
