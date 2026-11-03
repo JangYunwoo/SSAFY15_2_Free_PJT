@@ -9,6 +9,7 @@ import { warpZ } from './mapConst.js';
 import { duckDockZ } from './duckDock.js';
 import { buildTrees, buildBridges, vcMat, vcMatFor, treeGeometry } from './city.js';
 import { flowerGeometries, lampGeometries, lampBannerMaterial } from './nature.js';
+import { FLOWER_DETAIL_DISTANCE, TREE_DETAIL_DISTANCE, selectWorldDetailGeometry } from './worldDetail.js';
 import { duckBoatGeometry } from './animalModels.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildGangwonCasino } from './gangwonCasino.js';
@@ -154,14 +155,14 @@ export const TREE_FIX = [
 ];
 const SHADOW_R = 30;     // 해 그림자를 그리는 반경 (내 주변)
 const TREE_SHADOW_R = SHADOW_R * 1.5;
-const TREE_LOD_R = 60;   // 이보다 먼 나무 구역은 잎을 줄인 나무로 (city.js treeGeometry lod)
+const TREE_LOD_R = TREE_DETAIL_DISTANCE; // 이보다 먼 나무 구역은 잎을 줄인 나무로 (city.js treeGeometry lod)
 const LAMP_CELL = WORLD_DECOR_CELL;
 const CHUNK = 32;        // 섬 전체에 걸친 큰 합본 메시(강둑 · 다리)를 쪼개는 구역 크기 (splitBigMeshes)
 const CHUNK_MIN_TRIS = 50000;
 const _ident = new THREE.Matrix4(), _bend = new THREE.Vector3(), _sunAt = new THREE.Vector3();
 const FLOWER_CELL = WORLD_DECOR_CELL;
 const FLOWER_FAR = 70;   // 이보다 먼 구역의 꽃은 안 그림 (멀면 점보다 작음)
-const FLOWER_LOD_R = 40; // 이보다 먼 구역의 꽃은 성긴 꽃으로 (nature.js flowerGeometries lod)
+const FLOWER_LOD_R = FLOWER_DETAIL_DISTANCE; // 이보다 먼 구역의 꽃은 성긴 꽃으로 (nature.js flowerGeometries lod)
 const SHADOW_SCAN = 8;
 const LAMP_DIM = new THREE.Color('#ffe7a8'), LAMP_LIT = new THREE.Color('#fff4d0');   // 그림자 표시를 확인할 씬 자식 수 (프레임마다)
 
@@ -1115,7 +1116,7 @@ export class World {
       const c = im.userData.c, centerDistance = Math.hypot(c[0] - viewPos.x, c[1] - viewPos.z);
       const d = worldCellEdgeDistance(centerDistance, im.userData.radius);
       im.visible = d < (im.userData.far || 125) * (this.viewRange || 1); // 전망대에서 보는 동안은 더 멀리 (tour.js VIEW)
-      if (im.userData.lod) im.geometry = im.userData.lod[d < (im.userData.lodR || TREE_LOD_R) ? 0 : 1];
+      if (im.userData.lod) im.geometry = selectWorldDetailGeometry(im.userData.lod, d, im.userData.lodR || TREE_LOD_R);
       if (im.userData.castable) im.castShadow = d < TREE_SHADOW_R;
     }
     this.railway?.update(dt);
