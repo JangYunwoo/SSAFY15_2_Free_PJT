@@ -666,7 +666,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             }
         }
         // 7단계: AI 대화는 6인방만. 나머지 17명은 GPU 가 있어도 늘 쉬는 모드 (자리 · GPU 를 안 잡는다)
-        if (!ai(npcCode) || !talkMode(me)) {
+        boolean talking = ai(npcCode) && talkMode(me);
+        if (!talking) {
             // 바쁨 (설계 ai-npc-world D5 · 6장): AI 주민인데 AI 자리가 없으면(꺼짐 · 꽉 참 · 차단기) 만남의 첫마디는 성격대로 대화를 피하는 말
             ChatReply avoid = busyAvoid && ai(npcCode) && !message.contains("부탁") ? busy(me, npcCode, player, intent) : null;
             if (avoid != null) {
@@ -677,7 +678,16 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             if (heard != null) {
                 return heard.withBond(bond).withRequest(told);
             }
+            ChatReply smallTalk = smallTalk(me, npcCode, player, message, intent, now, true);
+            if (smallTalk != null) {
+                return smallTalk.withBond(bond).withRequest(told);
+            }
             return rest(me, npcCode, player, message, intent, now, request).withBond(bond).withRequest(told);
+        }
+        // S11: 자주 묻는 스몰토크는 GPU 자리가 있어도 서버 조각으로 답한다. 모드는 수다로 유지하되 LLM 호출은 하지 않는다.
+        ChatReply smallTalk = smallTalk(me, npcCode, player, message, intent, now, false);
+        if (smallTalk != null) {
+            return smallTalk.withBond(bond).withRequest(told);
         }
         // 비밀 이야기 (11단계 단계 보상): 친구가 되면 들려주는 노트 — LLM 이 지어내지 않게 대화 모드에서도 노트 그대로
         NpcNotes.Pick secret = NpcNotes.pick(npcCode, message, intent, recentOf(me, npcCode), now.tags());
@@ -960,6 +970,26 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         String key = NpcNotes.voiceKey(pick.variant(), text);
         return reply.withNote(pick.variant()).rest(key == null ? null : npcCode + "/" + key);
+    }
+
+    /** S11 공통 스몰토크. null이면 기존 노트/LLM 흐름이 계속 처리한다. */
+    ChatReply smallTalk(PlayerPrincipal me, String npcCode, String player, String message, NpcIntent.Result intent,
+            NpcState.Snapshot now, boolean restMode) {
+        NpcSmallTalk.Pick pick = NpcSmallTalk.pick(npcCode, message, recentOf(me, npcCode), now);
+        if (pick == null) {
+            return null;
+        }
+        used(me, npcCode, pick.variant());
+        remember(me.playerId(), npcCode, pick.text());
+        ChatReply reply = say(me, npcCode, player, new Said(pick.text(), "neutral", ""), intent).withNote(pick.variant());
+        if (reply.end()) {
+            seats.release(me.playerId());
+        }
+        if (!restMode) {
+            return reply;
+        }
+        String key = NpcNotes.voiceKey(pick.variant(), pick.text());
+        return reply.rest(key == null ? null : npcCode + "/" + key);
     }
 
     /** 놀이 id → 이름 (모르면 id) */
