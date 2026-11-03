@@ -92,3 +92,19 @@ test('the body faces outward so the eyes sit on it', () => {
     assert.ok(out / total > 0.9, `${shape} body triangles face outward (${out}/${total})`);
   }
 });
+
+// Value: protects=서버 어종마다 3D 생김새가 따로 있음 (새 어종이 체형 기본값으로 조용히 빠지지 않음); fails_when=fish-catalog 에 어종을 더하고 caughtFishSpecies.js 에 안 넣음 · 눈이 2개가 아님; why_new=어종별 생김새 표; seam=buildCaughtFish(speciesCode); no_claim=보기 좋음
+test('every catalog species has its own 3D look with exactly two eyes', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { FISH_SPECIES } = await import('../src/game/caughtFishSpecies.js');
+  const catalog = JSON.parse(readFileSync(new URL('../../backend/src/main/resources/fishing/fish-catalog.v2.json', import.meta.url), 'utf8'));
+  for (const s of catalog.species) {
+    assert.ok(s.code in FISH_SPECIES, `${s.code} has a 3D look`);
+    const fish = buildCaughtFish({ ...s, speciesCode: s.code, lengthCm: s.cm[1] });
+    let eyes = 0;
+    fish.traverse((o) => { if (o.name === 'eye') eyes++; });
+    assert.equal(eyes, 2, `${s.code} has two eyes`);
+    disposeCaughtFish(fish);
+  }
+  assert.deepEqual(Object.keys(FISH_SPECIES).filter((k) => !catalog.species.some((s) => s.code === k)), [], 'no stale species');
+});
