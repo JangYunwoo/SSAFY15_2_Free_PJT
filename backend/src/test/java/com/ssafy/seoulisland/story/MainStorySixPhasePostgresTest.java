@@ -952,6 +952,36 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
+    void phaseFourAcceptsQualifiedMortgageForAHomeBoughtBeforeTheChapter() {
+        UUID home = ownedHome();
+        UUID loan = mortgage(home, 100, true);
+        jdbc.update("UPDATE loans SET created_at=now()-interval '1 day' WHERE id=?", loan);
+        jdbc.update("UPDATE coin_transactions SET created_at=now()-interval '1 day' WHERE business_operation_id=(SELECT business_operation_id FROM loans WHERE id=?)", loan);
+        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='BUY_FIRST_HOME',started_at=now() WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'CONSULT_REALTOR')", playerId);
+
+        assertThat(story.get(playerId).currentStep()).isEqualTo("REPAY_STORY_LOAN");
+
+        UUID repay = operation("LOAN_REPAY", "preowned-home-repay-" + loan);
+        jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES (?,?, -1,0,'LOAN_REPAY',?,?)",
+                UUID.randomUUID(), playerId, loan, repay);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_TEAM_SPORT");
+    }
+
+    @Test
+    void phaseFourDoesNotAcceptAnOldMortgageAfterTheHomeWasReleased() {
+        UUID home = ownedHome();
+        UUID loan = mortgage(home, 100, true);
+        jdbc.update("UPDATE loans SET created_at=now()-interval '1 day' WHERE id=?", loan);
+        jdbc.update("UPDATE property_instances SET released_at=now() WHERE owned_asset_id=?", home);
+        jdbc.update("UPDATE owned_assets SET lifecycle_status='BURNED' WHERE id=?", home);
+        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='BUY_FIRST_HOME',started_at=now() WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'CONSULT_REALTOR')", playerId);
+
+        assertThat(story.get(playerId).currentStep()).isEqualTo("BUY_FIRST_HOME");
+    }
+
+    @Test
     void phaseFourLegacyHomeUsesCashMortgageAndDoesNotMoveLaterChaptersBack() {
         UUID home = ownedHome();
         jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='TALK_WITH_AI_NPC' WHERE player_id=?", playerId);
