@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterByGrade, isFreeBaseCar, toggleGradeFilter, canDeleteVehicle, canSellVehicle, countByGrade, deleteConfirmText, firstGarageTab, garageItems, garageTabs, gradeSummary, hasRoom, PER_GRADE, tierSpeed } from '../src/vehicle/ownership.js';
+import { canCallCar, NO_CAR_MESSAGE, filterByGrade, isFreeBaseCar, toggleGradeFilter, canDeleteVehicle, canSellVehicle, countByGrade, deleteConfirmText, firstGarageTab, garageItems, garageTabs, gradeSummary, hasRoom, PER_GRADE, tierSpeed } from '../src/vehicle/ownership.js';
 
 test('등급별 보유 줄: 세 등급 · 5대면 가득', () => {
   const rows = gradeSummary({ COMMON: 5, ELITE: 2 });
@@ -79,4 +79,13 @@ test('등급 칩을 누르면 그 등급만, 다시 누르면 전체', () => {
   assert.equal(toggleGradeFilter('ELITE', 'ELITE'), null);
   assert.deepEqual(filterByGrade(items, 'ELITE'), [{ grade: 'ELITE' }]);
   assert.equal(filterByGrade(items, null), items);
+});
+
+test('기본 차는 없다: 산 차 · 그린 탈것 · 면허 연습차가 있어야 내 차를 부른다', () => {
+  assert.equal(canCallCar({}), false, '차 없음 (손님 · 예전 무료 기본 차만 있는 회원)');
+  assert.equal(canCallCar({ ownCarId: null, drawnRide: false, licenseRental: false }), false);
+  assert.equal(canCallCar({ ownCarId: 'a1' }), true, '매장에서 산 차');
+  assert.equal(canCallCar({ drawnRide: true }), true, '저장해 소환한 그린 탈것');
+  assert.equal(canCallCar({ licenseRental: true }), true, '면허 시험장 노란 연습차');
+  assert.match(NO_CAR_MESSAGE, /자동차 매장/);
 });
