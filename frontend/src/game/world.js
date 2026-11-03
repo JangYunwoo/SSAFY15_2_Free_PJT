@@ -159,7 +159,7 @@ const TREE_LOD_R = TREE_DETAIL_DISTANCE; // 이보다 먼 나무 구역은 잎�
 const LAMP_CELL = WORLD_DECOR_CELL;
 const CHUNK = 32;        // 섬 전체에 걸친 큰 합본 메시(강둑 · 다리)를 쪼개는 구역 크기 (splitBigMeshes)
 const CHUNK_MIN_TRIS = 50000;
-const _ident = new THREE.Matrix4(), _bend = new THREE.Vector3(), _sunAt = new THREE.Vector3();
+const _ident = new THREE.Matrix4(), _bend = new THREE.Vector3(), _sunAt = new THREE.Vector3(), _animalDir = new THREE.Vector3();
 const FLOWER_CELL = WORLD_DECOR_CELL;
 const FLOWER_FAR = 70;   // 이보다 먼 구역의 꽃은 안 그림 (멀면 점보다 작음)
 const FLOWER_LOD_R = FLOWER_DETAIL_DISTANCE; // 이보다 먼 구역의 꽃은 성긴 꽃으로 (nature.js flowerGeometries lod)
@@ -1161,13 +1161,13 @@ export class World {
         }
       } else {
         ud.body.rotation.x = 0;
-        const dir = ud.target.clone().sub(a.position).normalize();
+        const dir = _animalDir.copy(ud.target).sub(a.position).normalize();
         a.position.addScaledVector(dir, Math.min(d, dt * 1.6));
         a.rotation.y = Math.atan2(dir.x, dir.z);
         a.position.y = Math.abs(Math.sin(t * 16)) * 0.06;
       }
       if (playerPos && a.position.distanceTo(playerPos) < 1.4) {
-        const away = a.position.clone().sub(playerPos).setY(0).normalize().multiplyScalar(2.5).add(a.position);
+        const away = _animalDir.copy(a.position).sub(playerPos).setY(0).normalize().multiplyScalar(2.5).add(a.position);
         if (this.canWalk(away.x, away.z, 0.3)) ud.target.copy(away);
       }
     }
@@ -1176,7 +1176,7 @@ export class World {
       const ud = p.userData;
       if (ud.fly > 0) {
         ud.fly -= dt;
-        const dir = ud.target.clone().sub(p.position).setY(0);
+        const dir = _animalDir.copy(ud.target).sub(p.position).setY(0);
         const d = dir.length();
         if (d > 0.05) { p.position.addScaledVector(dir.normalize(), Math.min(d, dt * 4)); p.rotation.y = Math.atan2(dir.x, dir.z); }
         p.position.y = Math.max(0, Math.sin(Math.min(1, 1 - ud.fly / 1.4) * Math.PI) * 1.6);
@@ -1212,7 +1212,7 @@ export class World {
         if (this.canWalk(nx, nz, 0.4)) cu.target.set(nx, 0, nz);
       }
     } else {
-      const dir = cu.target.clone().sub(cat.position).normalize();
+      const dir = _animalDir.copy(cu.target).sub(cat.position).normalize();
       cat.position.addScaledVector(dir, Math.min(cd, dt * 1.2));
       catMoving = true; yaw = Math.atan2(dir.x, dir.z);
     }

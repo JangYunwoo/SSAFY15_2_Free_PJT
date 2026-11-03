@@ -28,7 +28,10 @@ export class WorldCellActivationIndex {
     this.buckets = new Map();
     this.always = [];
     this.active = [...meshes];
-    this.selectionKey = null;
+    this.selectionX = NaN;
+    this.selectionZ = NaN;
+    this.selectionViewRange = NaN;
+    this.steadySelection = { changed: false, active: this.active, inactive: [] };
     this.maxFar = this.defaultFar;
     this.maxRadius = this.size / Math.SQRT2;
     for (const mesh of meshes) {
@@ -44,8 +47,7 @@ export class WorldCellActivationIndex {
 
   select(x, z, viewRange = 1) {
     const ix = Math.floor(x / this.size), iz = Math.floor(z / this.size);
-    const selectionKey = `${ix},${iz}:${viewRange}`;
-    if (selectionKey === this.selectionKey) return { changed: false, active: this.active, inactive: [] };
+    if (ix === this.selectionX && iz === this.selectionZ && viewRange === this.selectionViewRange) return this.steadySelection;
 
     const reach = this.maxFar * viewRange + this.maxRadius + this.size / 2;
     const cells = Math.ceil(reach / this.size);
@@ -57,7 +59,10 @@ export class WorldCellActivationIndex {
     const next = new Set(active);
     const inactive = this.active.filter((mesh) => !next.has(mesh));
     this.active = active;
-    this.selectionKey = selectionKey;
+    this.selectionX = ix;
+    this.selectionZ = iz;
+    this.selectionViewRange = viewRange;
+    this.steadySelection.active = active;
     return { changed: true, active, inactive };
   }
 }
