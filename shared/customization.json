@@ -5249,6 +5249,65 @@
       ],
       "reward": true,
       "slot": "furniture"
+    },
+    {
+      "id": "sage_gingham_window",
+      "kind": "furniture",
+      "name": "세이지 깅엄 커튼 원목 창문",
+      "price": 600,
+      "style": "sage_gingham_window",
+      "colors": [
+        "#e6d2b0",
+        "#c9b08a",
+        "#dce8ec",
+        "#b8c0ae",
+        "#e8ece2",
+        "#98a08e"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "window-sage-gingham",
+      "mount": "wall",
+      "slot": "furniture"
+    },
+    {
+      "id": "cream_crochet_rug",
+      "kind": "furniture",
+      "name": "크림 크로셰 원형 러그",
+      "price": 380,
+      "style": "cream_crochet_rug",
+      "colors": [
+        "#f2ece0",
+        "#e2daca",
+        "#b89a78"
+      ],
+      "size": [
+        3.0,
+        3.0
+      ],
+      "png": "rug-cream-crochet-round",
+      "mount": "rug",
+      "slot": "furniture"
+    },
+    {
+      "id": "white_lace_rug",
+      "kind": "furniture",
+      "name": "화이트 레이스 러그",
+      "price": 450,
+      "style": "white_lace_rug",
+      "colors": [
+        "#fbf8f2",
+        "#e8e2d6"
+      ],
+      "size": [
+        3.0,
+        2.0
+      ],
+      "png": "rug-white-lace",
+      "mount": "rug",
+      "slot": "furniture"
     }
   ]
 }

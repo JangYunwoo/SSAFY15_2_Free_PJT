@@ -1,5 +1,5 @@
-// 가구가 놓이는 층 (바닥 · 벽걸이 · 천장걸이 · 받침 위) 과 앉는 자리 — 배치 판정(placementRules · propertyDemo) · 실내(interior) 가 같이 씀
-//  같은 층 가구끼리만 겹침을 봄: 벽걸이는 바닥 가구 위 벽에, 천장걸이는 바닥 가구 위에, 소품은 테이블 윗면에 놓을 수 있음
+// 가구가 놓이는 층 (바닥 · 벽걸이 · 천장걸이 · 받침 위 · 러그) 과 앉는 자리 — 배치 판정(placementRules · propertyDemo) · 실내(interior) 가 같이 씀
+//  같은 층 가구끼리만 겹침을 봄: 벽걸이는 바닥 가구 위 벽에, 천장걸이는 바닥 가구 위에, 소품은 테이블 윗면에 놓을 수 있음 · 러그는 러그끼리도 겹쳐 깔 수 있음
 //  서버 CustomizationService.validateLayout · PropertyService.validate 와 같은 규칙
 
 // 벽걸이는 등이 벽에서 이만큼 안 (반 칸 격자라 딱 붙여 저장할 수 없음 · 그림은 벽까지 밀어 붙임)
@@ -9,6 +9,9 @@ export const WALL_REACH = 0.6;
 export const HOME_SEAT_H = 0.4;
 
 export const layerOf = (item) => item?.mount || 'floor';
+// 두 층 가구가 서로 겹치면 안 되는지: 같은 층끼리만 · 러그(mount 'rug')는 바닥 가구 아래에도, 러그끼리도 겹쳐 깔 수 있음 (나중에 깐 것이 위)
+export const RUG = 'rug';
+export const clashes = (a, b) => a === b && a !== RUG;
 
 // 놓인 칸 (축 정렬 사각형): 가로 · 깊이는 rot 홀수면 바뀜
 export function rectOf(item, x, z, rot) {

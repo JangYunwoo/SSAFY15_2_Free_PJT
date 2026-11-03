@@ -24,6 +24,12 @@ class ItemCatalogTest {
         assertThat(CATALOG.item("hanging_macrame_planter").wallMount()).isFalse();
         assertThat(CATALOG.item("darkwood_wardrobe").width()).isEqualTo(2.0);
         assertThat(CATALOG.item("darkwood_wardrobe").depth()).isEqualTo(1.0);
+        // 러그는 바닥 가구 아래 · 러그끼리도 겹쳐 깔 수 있음 · 창문은 벽걸이
+        assertThat(CATALOG.item("cream_crochet_rug").mount()).isEqualTo("rug");
+        assertThat(ItemCatalog.clashes("rug", "rug")).isFalse();
+        assertThat(ItemCatalog.clashes("rug", "floor")).isFalse();
+        assertThat(ItemCatalog.clashes("floor", "floor")).isTrue();
+        assertThat(CATALOG.item("sage_gingham_window").wallMount()).isTrue();
     }
 
     @Test
@@ -31,7 +37,7 @@ class ItemCatalogTest {
         for (String id : List.of("sofa_mint", "table_round", "chair_wood", "bed_pink", "lamp_floor", "shelf_book", "plant_pot", "rug_round",
                 "tv_retro", "piano", "fridge", "cushion"))
             assertThat(CATALOG.all()).as(id).noneMatch(i -> i.id().equals(id));
-        assertThat(CATALOG.all().stream().filter(i -> i.furnitureKind() && !i.reward()).count()).isEqualTo(117); // 1차 25 · 2차 40 · 3차 29 · 4차 23
+        assertThat(CATALOG.all().stream().filter(i -> i.furnitureKind() && !i.reward()).count()).isEqualTo(120); // 1차 25 · 2차 40 · 3차 29 · 4차 23 · 창문 · 러그 3
     }
 
     @Test

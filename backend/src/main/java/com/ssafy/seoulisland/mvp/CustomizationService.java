@@ -444,7 +444,7 @@ public class CustomizationService {
     public void validateLayout(JsonNode items,Map<String,Integer> stock) {
         if(!items.isArray() || items.size()>100) throw new ApiProblem(400,"INVALID_LAYOUT","가구는 최대 100개까지 배치할 수 있습니다.");
         Map<String,Integer> used=new HashMap<>(); List<double[]> boxes=new ArrayList<>(); List<String> layers=new ArrayList<>();
-        // Built-in wardrobe and entrance must remain accessible (모든 층). 가구끼리는 같은 층(floor · wall · ceiling · 받침 위 top)만 겹침을 본다.
+        // Built-in wardrobe and entrance must remain accessible (모든 층). 가구끼리는 같은 층(floor · wall · ceiling · 받침 위 top)만 겹침을 본다 · 러그(rug)는 러그끼리도 겹쳐 깔 수 있다.
         boxes.add(new double[]{-4.25,-2.75,-3.6,-2.7}); boxes.add(new double[]{-0.9,0.9,2.5,3.6}); layers.add("*"); layers.add("*");
         // 받침 위 소품인지는 배치 전체로 정한다 (놓는 순서와 상관없음) · 모르는 가구는 아래 고리에서 걸러짐
         Map<String,com.ssafy.seoulisland.shop.ItemCatalog.Item> known=new HashMap<>(); for(var c:shapes.all()) if(c.furnitureKind()) known.put(c.id(),c);
@@ -463,7 +463,7 @@ public class CustomizationService {
             if(b[0]<-4.6||b[1]>4.6||b[2]<-3.6||b[3]>3.6) throw new ApiProblem(422,"OUTSIDE_ROOM","가구가 방 밖으로 나갑니다.");
             String layer=idx<0?item.path("mount").asText("floor"):com.ssafy.seoulisland.shop.ItemCatalog.placedLayer(placed,idx);
             if(shapes.item(id).wallGap(x,z,rot,4.6,3.6)>com.ssafy.seoulisland.shop.ItemCatalog.Item.WALL_REACH+1e-6) throw new ApiProblem(422,"NOT_ON_WALL","벽걸이 가구는 벽에 붙여 걸어 주세요.");
-            for(int i=0;i<boxes.size();i++) { var other=boxes.get(i); if((layers.get(i).equals("*")||layers.get(i).equals(layer))&&b[0]<other[1]-0.001&&b[1]>other[0]+0.001&&b[2]<other[3]-0.001&&b[3]>other[2]+0.001) throw new ApiProblem(422,"FURNITURE_OVERLAP","가구가 겹치거나 출입구를 막습니다."); }
+            for(int i=0;i<boxes.size();i++) { var other=boxes.get(i); if((layers.get(i).equals("*")||com.ssafy.seoulisland.shop.ItemCatalog.clashes(layers.get(i),layer))&&b[0]<other[1]-0.001&&b[1]>other[0]+0.001&&b[2]<other[3]-0.001&&b[3]>other[2]+0.001) throw new ApiProblem(422,"FURNITURE_OVERLAP","가구가 겹치거나 출입구를 막습니다."); }
             boxes.add(b); layers.add(layer);
         }
     }

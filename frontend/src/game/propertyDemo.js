@@ -1,6 +1,6 @@
 // MVP 5 집 목록과 가구 배치 판정. 거래·소유권은 서버를 기준으로 한다.
 import { ITEMS, shopItemsOf } from '../data/catalog.js';
-import { placedLayer, surfaceUnder, wallError } from './furnitureMount.js';
+import { clashes, placedLayer, surfaceUnder, wallError } from './furnitureMount.js';
 export const DEMO_PROPERTIES = [
   { id: 'sunny', name: '북촌 햇살집', price: 1200, description: '따뜻한 목재 바닥의 작은 집', icon: '🏡', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3' },
   { id: 'garden', name: '북촌 정원집', price: 1900, description: '민트색 벽과 밝은 바닥의 집', icon: '🏠', floor: '#d9d4b3', wall: '#eaffed', accent: '#7fcb98' },
@@ -64,7 +64,7 @@ export function placementError(itemId, x, z, rot, layout = [], centerLimits = nu
   const self = { itemId, x, z, rot, shelf }, layer = placedLayer(item, x, z, rot, layout, furniture, shelf);
   for (const placed of layout) {
     const other = furniture(placed.itemId);
-    if (!other || placedLayer(other, placed.x, placed.z, placed.rot, [...layout.filter((o) => o !== placed), self], furniture, placed.shelf) !== layer) continue;
+    if (!other || !clashes(placedLayer(other, placed.x, placed.z, placed.rot, [...layout.filter((o) => o !== placed), self], furniture, placed.shelf), layer)) continue; // 러그는 러그끼리도 겹쳐도 됨
     const [ow, od] = other.size;
     const ohw = (placed.rot % 2 ? od : ow) / 2;
     const ohd = (placed.rot % 2 ? ow : od) / 2;

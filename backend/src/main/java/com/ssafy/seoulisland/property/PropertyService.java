@@ -448,7 +448,7 @@ public class PropertyService {
             for (Placement other : accepted) {
                 if (other.floor() != it.floor()) continue;
                 var otherFurniture = catalog.item(other.itemId());
-                if (!layers.get(other).equals(layers.get(it))) continue; // 바닥 · 벽걸이 · 천장걸이 · 받침 위는 서로 겹쳐도 됨
+                if (!ItemCatalog.clashes(layers.get(other), layers.get(it))) continue; // 바닥 · 벽걸이 · 천장걸이 · 받침 위는 서로 겹쳐도 됨 · 러그는 러그끼리도
                 double ow = (other.rot() % 2 == 0 ? otherFurniture.width() : otherFurniture.depth()) / 2;
                 double od = (other.rot() % 2 == 0 ? otherFurniture.depth() : otherFurniture.width()) / 2;
                 if (overlaps(it.x(), it.z(), hw, hd, other.x() - ow, other.x() + ow, other.z() - od, other.z() + od))

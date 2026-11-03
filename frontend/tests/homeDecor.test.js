@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-const { DECOR, PARTS, STAIRS_MIN_LEVEL, decorOf, decorPatch, patternKey, patternsOf } = await import('../src/game/homeDecor.js');
+const { DECOR, PARTS, STAIRS_MIN_LEVEL, TILE_M, decorOf, decorPatch, patternKey, patternOf, patternsOf } = await import('../src/game/homeDecor.js');
 
 const png = (name) => new URL(`../public/textures/homedecor/${name}.png`, import.meta.url);
 // PNG 머리에서 가로 · 세로 (IHDR)
@@ -23,6 +23,20 @@ test('home-decor patterns: one item per part, sold alone, with a painted png of 
   assert.equal(DECOR.wallpaper.patterns[0].baseboard, '#d98a90');
   assert.equal(STAIRS_MIN_LEVEL, 4); // 2층집 (home-sites.json levels: 4단계부터 floors 2)
   assert.ok(!('sets' in DECOR) && !('bundles' in DECOR)); // 세트 묶음 판매 없음
+});
+
+test('sage floral wallpaper carries a wainscot strip a third of the wall high, natural wood floor is laid straight', () => {
+  const wall = patternOf('wallpaper', 'sage_floral'), floor = patternOf('floor', 'natural_wood');
+  assert.equal(wall.name, '세이지 플로럴 벽지');
+  assert.equal(floor.name, '내추럴 원목 바닥');
+  const [w, h] = size(wall.wainscot.png);
+  assert.deepEqual([w, h], [512, 480]);
+  assert.ok(Math.abs(wall.wainscot.height - h / w * TILE_M) < 1e-9); // 그림 비율 그대로 (가로 512px = TILE_M)
+  assert.ok(Math.abs(wall.wainscot.height - 3.4 / 3) < 0.05); // 벽(3.4 m) 아래 3분의 1
+  assert.equal(floor.angle, undefined); // 판이 방 좌우로
+  assert.equal(patternOf('floor', 'lavender_herringbone').angle, 45);
+  // 따로 팔기: 무늬마다 값이 있고 같은 부분 안에서 id 가 겹치지 않음
+  for (const part of PARTS) assert.equal(new Set(patternsOf(part).map((p) => p.id)).size, patternsOf(part).length, part);
 });
 
 test('decorOf maps server ids to patterns and ignores unknown ids', () => {
