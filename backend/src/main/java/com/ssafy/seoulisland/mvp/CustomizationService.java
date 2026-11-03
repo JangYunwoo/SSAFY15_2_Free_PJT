@@ -449,7 +449,7 @@ public class CustomizationService {
         // 받침 위 소품인지는 배치 전체로 정한다 (놓는 순서와 상관없음) · 모르는 가구는 아래 고리에서 걸러짐
         Map<String,com.ssafy.seoulisland.shop.ItemCatalog.Item> known=new HashMap<>(); for(var c:shapes.all()) if(c.furnitureKind()) known.put(c.id(),c);
         List<com.ssafy.seoulisland.shop.ItemCatalog.Placed> placed=new ArrayList<>(); List<Integer> at=new ArrayList<>();
-        for(var h:items) { var k=known.get(h.path("itemId").asText()); at.add(k==null?-1:placed.size()); if(k!=null) placed.add(new com.ssafy.seoulisland.shop.ItemCatalog.Placed(k,h.path("x").asDouble(),h.path("z").asDouble(),Math.floorMod(h.path("rot").asInt(),4),0)); }
+        for(var h:items) { var k=known.get(h.path("itemId").asText()); at.add(k==null?-1:placed.size()); if(k!=null) placed.add(new com.ssafy.seoulisland.shop.ItemCatalog.Placed(k,h.path("x").asDouble(),h.path("z").asDouble(),Math.floorMod(h.path("rot").asInt(),4),0,h.path("shelf").asInt(0))); }
         int n=0;
         for(var h:items) {
             int idx=at.get(n++);

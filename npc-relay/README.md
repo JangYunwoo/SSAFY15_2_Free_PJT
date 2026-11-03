@@ -87,7 +87,7 @@
 ## 대화 자리 (GPU 가 감당하는 만큼만)
 
 - PC 마다 동시에 받을 대화 수를 `.env` 에 적어요: `NPC_RELAY_SLOTS` (글 대답) · `NPC_RELAY_VOICE_SLOTS` (서버 목소리). 기본 4 · 2,
-  데스크탑 RTX 4060 은 8 · 2 ([부하 테스트 결과](../docs/ops/npc-capacity-desk.md)). 새 PC 는 `tools/npc-load-test.py` 로 재서 정해요
+  데스크탑 RTX 4060 도 4 · 2 ([부하 테스트 결과](../docs/ops/npc-capacity-desk.md)). 새 PC 는 `tools/npc-load-test.py` 로 재서 정해요
 - 서버는 붙어 있는 PC 들의 자리를 더해서 그만큼만 동시에 대화를 받고, 꽉 차면 "지금 다른 주민이랑 얘기 중이야 (대기 N번째)"로 줄을 세워요.
   이미 대화 중인 사람은 끝까지 대화해요. 목소리 자리를 넘으면 새 대화는 브라우저 목소리로
 - PC 가 버거우면(최근 대답 4초 넘음 · GPU 남은 메모리 500MB 미만 · 메모리 부족 오류) 그 PC 는 새 대화를 안 받고,

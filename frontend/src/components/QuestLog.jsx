@@ -3,12 +3,12 @@ import { useUi, questCompleted } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { questApi, newKey } from '../api/questApi.js';
 import { questState, remaining } from '../game/storyQuest.js';
+import { QUEST_LOG_TABS } from '../game/questLogTabs.js';
 import { useStoryGates, autoMoveLockedProps } from './useStoryGates.js';
 
 // 📖 퀘스트 수첩: 수락·진행·완료 장소 확인과 지도·길 안내·자동이동
 //  HUD 📖 퀘스트 버튼·진행 표시를 누르거나 Q 키로 열고 Esc·Q 로 닫음 · ui.questLog = { tab }
 //  잠김(선행 퀘스트)·완료(한 번만 하는 퀘스트)·남은 목표 장소는 서버의 퀘스트 정의와 실행 기록으로 계산
-const TABS = [['active', '진행 중'], ['routines', '반복 퀘스트'], ['open', '받을 수 있음'], ['done', '완료']];
 const ACTIVE = ['ACCEPTED', 'IN_PROGRESS', 'READY_TO_CLAIM'];
 
 export default function QuestLog({ engine }) {
@@ -22,8 +22,7 @@ const why = (e) => (e?.status === 401 ? '로그인하면 볼 수 있어요. 시�
 const day = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
 
 function Log({ engine, tab, code }) {
-  const [routineType, setRoutineType] = useState('daily');
-  const routineTab = tab === 'routines' ? routineType : ['daily', 'repeat'].includes(tab) ? tab : null;
+  const routineTab = ['daily', 'repeat'].includes(tab) ? tab : null;
   const [data, setData] = useState({ state: 'loading' }); // { state: loading | ok | error, quests, runs, error }
   const alive = useRef(true);
   const keys = useRef(new Map());
@@ -114,7 +113,7 @@ function Log({ engine, tab, code }) {
       done: data.runs.filter((r) => r.status === 'CLAIMED').sort((a, b) => String(b.claimedAt).localeCompare(String(a.claimedAt)))
         .map((r) => <Done key={r.questRunId} run={r} quest={byCode[r.questCode]} />),
     };
-    const empty = { active: '진행 중인 퀘스트가 없어요. "받을 수 있음"에서 골라 보세요!', open: '지금 받을 수 있는 퀘스트를 모두 받았거나 끝냈어요.', done: '아직 끝낸 퀘스트가 없어요.' };
+    const empty = { active: '진행 중인 퀘스트가 없어요. "시작 가능"에서 골라 보세요!', open: '지금 시작할 수 있는 퀘스트를 모두 시작했거나 끝냈어요.', done: '아직 끝낸 퀘스트가 없어요.' };
     if (routineTab) {
       const priority = (q) => ({ ready: 1, done: 2 }[questState(q, data.runs).state] || 0);
       const quests = data.quests.filter((q) => q.repeatType === (routineTab === 'daily' ? 'DAILY' : 'UNLIMITED') && (routineTab !== 'daily' || q.dailyAvailable !== false))
@@ -135,11 +134,8 @@ function Log({ engine, tab, code }) {
         <button type="button" className="btn shop-x" onClick={() => { sfx.click(); engine.closeQuestLog(); }}>닫기</button>
       </div>
       <div className="auth-tabs quest-tabs" role="tablist" aria-label="퀘스트 종류">
-        {TABS.map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={tab === k || (k === 'routines' && !!routineTab)} className={`chip${tab === k || (k === 'routines' && routineTab) ? ' on' : ''}`} onClick={() => go(k)}>{t}</button>)}
+        {QUEST_LOG_TABS.map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`chip${tab === k ? ' on' : ''}`} onClick={() => go(k)}>{t}</button>)}
       </div>
-      {routineTab && <div className="auth-tabs quest-subtabs" role="tablist" aria-label="반복 퀘스트 종류">
-        {[['daily','일일 퀘스트'],['repeat','반복 퀘스트']].map(([value,label]) => <button type="button" role="tab" key={value} aria-selected={routineTab === value} className={`chip${routineTab === value ? ' on' : ''}`} onClick={() => { setRoutineType(value); if(tab !== 'routines') engine.openQuestLog('routines'); }}>{label}</button>)}
-      </div>}
       {message && <p className="quest-state" role="status">{message}</p>}
       {body}
     </div>

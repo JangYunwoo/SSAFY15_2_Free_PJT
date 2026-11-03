@@ -14,7 +14,7 @@ import { placementError } from '/src/game/propertyDemo.js';
 import { homeRoom } from '/src/game/homeSites.js';
 import { furnitureImage } from '/src/data/catalog.js';
 
-const at = (rows) => rows.map(([itemId, x, z, rot]) => ({ itemId, x, z, rot }));
+const at = (rows) => rows.map(([itemId, x, z, rot, shelf]) => ({ itemId, x, z, rot, ...(shelf ? { shelf } : {}) })); // shelf: 선반장 몇 번째 단
 const SETS = {
   1: {
     // 사진 순서 (왼쪽 위 → 오른쪽 · 윗줄 → 아랫줄): 1~25 · 시트는 사진처럼 줄마다 4 · 4 · 4 · 4 · 4 · 5
@@ -93,11 +93,34 @@ const SETS = {
     ]),
     seatOn: 'cream_round_l_sofa', friend: [1.2, 0.6],
   },
+  4: {
+    // 요청서 번호 ①~㉔ · ⑳ 수건 라탄 바구니는 1차 라탄 바구니 재사용 (끝 회색 칸) · 시트는 6칸씩
+    order: ['log_bed_sage_floral', 'wood_wall_hutch', 'antique_chest', 'wood_writing_desk', 'rattan_round_side_table', 'green_button_stool',
+      'wall_sconce_frill', 'classic_alarm_clock', 'daisy_mini_vase', 'white_bird_figurine', 'mini_wood_trees', 'open_picture_book',
+      'gingham_cushion_stack', 'coffee_cup', 'lily_vase', 'wall_straw_hat', 'cream_teddy_bear', 'ink_and_letter',
+      'gingham_cushion', 'rattan_handbag', 'knit_blanket_pile', 'leather_slippers', 'benjamin_tree', 'rattan_basket'],
+    nums: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24],
+    reused: 1,
+    cols: 6,
+    // 큰 집(3단계): 사진처럼 왼쪽 뒤 선반장 앞에 침대 · 가운데 뒤 서랍장 · 오른쪽 창가 데스크 · 벽에 벽등 둘 · 밀짚모자
+    //  소품은 선반장 세 단 · 사이드 테이블 · 서랍장 · 방석 탑 · 데스크 · 스툴 위에 (올려놓기)
+    layout: at([
+      ['wood_wall_hutch', -3.0, -4.3, 0], ['log_bed_sage_floral', -3.0, -2.3, 0], ['rattan_round_side_table', -5.0, -2.0, 0],
+      ['antique_chest', 0.5, -4.3, 0], ['wood_writing_desk', 4.5, -4.3, 0], ['benjamin_tree', 5.7, -1.6, 0],
+      ['wall_sconce_frill', -1.5, -4.3, 0], ['wall_sconce_frill', 3.2, -4.3, 0], ['wall_straw_hat', 2.2, -4.3, 0],
+      ['cream_teddy_bear', 2.2, -3.6, 0], ['gingham_cushion_stack', 1.0, -2.4, 0], ['green_button_stool', 4.5, -2.8, 0],
+      ['rattan_basket', -2.0, 0.4, 0], ['knit_blanket_pile', -5.5, 1.2, 0], ['leather_slippers', -0.6, -1.4, 0], ['gingham_cushion', 1.0, 0.6, 0],
+      ['classic_alarm_clock', -3.5, -4.3, 0, 0], ['daisy_mini_vase', -2.5, -4.3, 0, 0], ['white_bird_figurine', -2.5, -4.3, 0, 1],
+      ['mini_wood_trees', -3.5, -4.3, 0, 2], ['open_picture_book', -5.0, -2.0, 0], ['lily_vase', 0.0, -4.3, 0],
+      ['coffee_cup', 1.0, -2.4, 0], ['ink_and_letter', 4.0, -4.3, 0], ['rattan_handbag', 4.5, -2.8, 0],
+    ]),
+    seatOn: 'gingham_cushion', friend: [2.6, 1.0],
+  },
 };
 
 window.checkLayout = (set = 1) => {
   const { layout, order } = SETS[set], room = homeRoom(3, 0), errs = [];
-  layout.forEach((h, i) => { const e = placementError(h.itemId, h.x, h.z, h.rot, layout.slice(0, i), room); if (e) errs.push(`${h.itemId}: ${e}`); });
+  layout.forEach((h, i) => { const e = placementError(h.itemId, h.x, h.z, h.rot, layout.slice(0, i), room, h.shelf); if (e) errs.push(`${h.itemId}: ${e}`); });
   const missing = order.filter((id) => !layout.some((h) => h.itemId === id));
   return { errs, missing };
 };
@@ -127,7 +150,7 @@ window.shootRoom = (W, H, view, set = 1) => {
 
 const load = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
 window.sheet = async (photo, set = 1) => {
-  const { order, rows, cols = 5, reused = 0 } = SETS[set];
+  const { order, rows, cols = 5, reused = 0, nums } = SETS[set];
   const lines = rows || Array.from({ length: Math.ceil(order.length / cols) }, (_, r) => Math.min(cols, order.length - r * cols));
   const span = Math.max(...lines), ph = await load(photo), H = 1400, pw = Math.round(ph.width * H / ph.height);
   const cell = Math.min(230, Math.floor(H / lines.length)), W = pw + span * cell + 100;
@@ -143,7 +166,7 @@ window.sheet = async (photo, set = 1) => {
     const x = pw + 60 + i * cell + (span - n) * cell / 2, y = 80 + r * cell;
     g.fillStyle = old ? '#ececec' : '#fbf8f0'; g.fillRect(x + 4, y + 4, cell - 8, cell - 8);
     g.drawImage(im, x + 10, y + 10, cell - 20, cell - 20);
-    g.fillStyle = '#a9473a'; g.font = `bold ${Math.round(cell / 9.5)}px sans-serif`; g.fillText(old ? '재사용' : String(k + 1), x + 12, y + cell / 6.5);
+    g.fillStyle = '#a9473a'; g.font = `bold ${Math.round(cell / 9.5)}px sans-serif`; g.fillText(old ? '재사용' : String(nums?.[k] ?? k + 1), x + 12, y + cell / 6.5);
     g.fillStyle = '#3a2e26'; g.font = `${Math.round(cell / 13.5)}px sans-serif`; g.fillText(item.name, x + 12, y + cell - 12);
   }
   return c.toDataURL('image/png');

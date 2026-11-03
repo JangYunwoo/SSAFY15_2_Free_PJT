@@ -205,6 +205,7 @@ if (-not $secret) {
     "WORKER_CREDENTIALS=$Name`:$secret"
     "NPC_RELAY_NAME=$Name"
     "NPC_RELAY_MODEL=$Model"
+    "NPC_RELAY_SLOTS=4"
     "NPC_RELAY_BACKUP=" + $(if ($verdict -eq "fast") { "false" } else { "true" })
 ) | Set-Content -Encoding ASCII $EnvFile
 icacls $EnvFile /inheritance:r /grant:r "$(whoami):F" | Out-Null

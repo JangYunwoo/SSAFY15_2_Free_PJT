@@ -6,6 +6,15 @@
 export const HONGDAE = Object.freeze({ x: -38, z: 12, radius: 13.5 });
 /** 걸어서 홍대: 길 안내 목적지 (코인노래방 앞 잔디) */
 export const HONGDAE_WALK_TARGET = Object.freeze({ x: -37.5, z: 17.2 });
+export const HONGDAE_WALK_NAME = '홍대 거리 (코인노래방 앞)';
+
+/**
+ * 걸어서 홍대 길 안내를 저절로 (다시) 켤까 (QA story1.hongdae-walk): 단계에 들어올 때 · 새로고침 뒤 · 탈것 등으로 안내가 꺼진 뒤.
+ * 다른 안내가 켜져 있거나, 지도 · 대화 · 탈것 중이거나, 직접 「안내 종료」를 눌렀으면 켜지 않는다.
+ */
+export function shouldAutoGuideHongdae({ step, inside, declined, guiding, busy }) {
+  return step === 'WALK_TO_HONGDAE' && !inside && !declined && !guiding && !busy;
+}
 
 export const HONGDAE_SPOTS = Object.freeze([
   Object.freeze({ code: 'HONGDAE_SPOT_PARK', label: '홍대 놀이터', x: -44.5, z: 17.3, radius: 2.6 }),

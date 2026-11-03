@@ -3,7 +3,7 @@
 //  --models <폴더> : 3D 모형 사진도 <폴더>/<id>.png 로 (옆에 실내 주민 키 1.7 · 앉는 가구는 앉은 주민)
 //  --no-png        : 그림 PNG 는 건너뜀 (모형 사진만)
 //  --room <폴더>   : 가구를 내 집(3단계)에 놓은 미리보기 room-front.png · room-top.png · 원본 비교 시트 compare.png (--photo <원본 사진>)
-//  --set 2 · 3     : --room 에 2차 40종 (+ 사진에 같이 있던 1차 6종) · 3차 29종 · 없으면 1차 25종
+//  --set 2 · 3 · 4 : --room 에 2차 40종 (+ 사진에 같이 있던 1차 6종) · 3차 29종 · 4차 23종 (+ 1차 라탄 바구니) · 없으면 1차 25종
 //  모형 사진 · 미리보기 · 비교 시트는 게임이 쓰지 않음 → 저장소 밖 폴더에 두고 커밋하지 않음 (참고 사진도)
 //  실행: node scripts/paint-furniture-pngs.mjs [--only cream_sofa] [--models <저장소 밖 폴더>]  (Playwright 가 없으면 PLAYWRIGHT_MODULE · 브라우저는 CHROMIUM_PATH 로 경로 지정)
 import { writeFile, mkdir, readFile } from 'node:fs/promises';

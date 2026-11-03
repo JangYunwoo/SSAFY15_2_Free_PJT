@@ -70,7 +70,7 @@ import { ownedPropertyMapPlaces, mapPlacesWithOwnedHomes, drawOwnedPropertyMapMa
 import {navigationControls,stopAutoOnEscape,setTutorialInputBlock} from './navigationControls.js';
 import { createNavigator, nearestWalkable, routeProgress, walkingStep, pickMapPlace, routeTo, clearSegment } from './navigation.js';
 import { createGuideCost } from './guideCost.js';
-import { BORI_STATION, HONGDAE_WALK_TARGET, inHongdae, insideHongdaeSpot, nearestStation, nextHongdaeSpot } from './hongdaeTour.js';
+import { BORI_STATION, HONGDAE_WALK_NAME, HONGDAE_WALK_TARGET, inHongdae, insideHongdaeSpot, nearestStation, nextHongdaeSpot, shouldAutoGuideHongdae } from './hongdaeTour.js';
 import { nearDecorProp } from './collision.js';
 import { guideArrowLook, guideArriveRadius, insideGuideCircle, trimPathToCircle } from './guideStyle.js';
 import { buildDriveRoute, createCarNavigator, driveSeconds, routeOn, CAR_NAV, CAR_GUIDE_ARROWS } from './carNavigation.js';
@@ -116,6 +116,7 @@ import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } 
 import { adoptVoices, speakingVoice } from './npcVoiceProfile.js';
 import { npcApi } from '../api/npcApi.js';
 import { createRequestMarks, requestMarksActive, requestMarkSymbol, requestMarkList, npcRequestQuests, npcRequestQuestCode, REQUEST_MARK_RANGE, REQUEST_MARK_REFRESH_MS } from './requestMarks.js';
+import { DEFAULT_QUEST_LOG_TAB } from './questLogTabs.js';
 import { questMarkerHeight } from './questMarker.js';
 import { gameProgressApi } from '../api/gameProgressApi.js';
 import { gameSeasonApi } from '../api/gameSeasonApi.js';
@@ -1516,6 +1517,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'KeyP' && !e.repeat && !dialog && !interior?.placing && !ui.get().propertyEditing) { api.openPhone(); return; }
       if (interior?.placing) {
         if (e.code === 'KeyR' && !e.repeat) { interior.rotatePlacing(); sfx.click(); }
+        else if (e.code === 'KeyT' && !e.repeat && interior.placing.it.tabletop) shelfToast(interior.shelfPlacing());
         else if (['KeyE', 'Enter'].includes(e.code) && !e.repeat) placeHere();
         else if (e.code === 'Escape') { interior.cancelPlacing(); ui.set({ placing: null }); }
         return;
@@ -2452,10 +2454,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (r.width < innerWidth * 0.8) return { left: r.right / innerWidth, bottom: 0 };
     return { left: 0, bottom: Math.max(0, innerHeight - r.top) / innerHeight };
   }
-  // 놓아 보기 키: R 돌리기 · E/Enter 놓기 · Esc 놓는 중 그만 · Delete 방에서 빼기 (WASD 는 keys 로 update 가 받음)
+  // 놓아 보기 키: R 돌리기 · T 선반 단 · E/Enter 놓기 · Esc 놓는 중 그만 · Delete 방에서 빼기 (WASD 는 keys 로 update 가 받음)
   function tryRoomKey(e) {
     if (!tryRoom?.placing || e.repeat) return false;
     if (e.code === 'KeyR') { tryRoom.rotate(); sfx.click(); }
+    else if (e.code === 'KeyT' && tryRoom.placing.it.tabletop) shelfToast(tryRoom.shelf());
     else if (['KeyE', 'Enter'].includes(e.code)) {
       e.preventDefault();
       void tryRoom.confirm().then((err) => { if (err) { sfx.miss(); toast(err); } else sfx.step(); syncTryRoom(); });
@@ -2543,7 +2546,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.click();
       interior.standSeat([...others.list.values()].filter((r) => r.av.root.visible).map((r) => [r.av.root.position.x, r.av.root.position.z]));
     }
-    else if (n.kind === 'furn') { sfx.click(); interior.pickUp(n.f); ui.set({ placing: { name: n.f.it.name, from: true } }); }
+    else if (n.kind === 'furn') { sfx.click(); interior.pickUp(n.f); ui.set({ placing: { name: n.f.it.name, from: true, tabletop: !!n.f.it.tabletop } }); }
   }
   async function placeHere() {
     if (await interior.confirmPlacing()) { sfx.step(); ui.set({ placing: null }); toast('가구를 놓았어요'); }
@@ -2561,7 +2564,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (have - interior.placedCount(itemId) <= 0) { toast(housing.active ? '이 집에서 놓을 수 있는 개수를 다 놓았어요' : '놓을 수 있는 가구가 없어요. 가구점에서 사 오세요'); return; }
     ui.set({ shop: null });
     if (!interior.startPlacing(itemId)) { toast('이 가구를 놓을 빈자리가 없어요'); return; }
-    ui.set({ placing: { name: it.name } });
+    ui.set({ placing: { name: it.name, tabletop: !!it.tabletop } });
+  }
+  // T: 선반장처럼 단이 여럿인 받침 위 소품을 다음 단으로 (r = interior.shelfPlacing · tryRoom.shelf)
+  function shelfToast(r) {
+    if (r) { sfx.click(); toast(`${r.shelves}단 중 ${r.shelf + 1}단에 올려요`); }
+    else { sfx.miss(); toast('단이 여럿인 선반장 위에서만 단을 바꿀 수 있어요'); }
   }
 
   // ---------- 지하철 2호선 ----------
@@ -3079,7 +3087,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const rect = canvas.getBoundingClientRect();
       const selected = interior.pickFurnitureAt((e.clientX - rect.left) / rect.width * 2 - 1,
         1 - (e.clientY - rect.top) / rect.height * 2);
-      if (selected) { sfx.click(); interior.pickUp(selected); ui.set({ placing: { name: selected.it.name, from: true } }); }
+      if (selected) { sfx.click(); interior.pickUp(selected); ui.set({ placing: { name: selected.it.name, from: true, tabletop: !!selected.it.tabletop } }); }
       return;
     }
     // 거울 보는 중: 상점 판 밖(게임 화면)을 마우스로 끌거나 손가락으로 쓸면 캐릭터를 좌우로 돌림 (판 안 목록 스크롤 · 버튼은 판이 받음)
@@ -3875,6 +3883,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (kind === 'garage_draw') { openGarage('draw'); toast('타고 싶은 차를 그려 「만들기」 → 냥을 내고 저장하면 첫 차가 돼요'); return; } // 1101 #11: 공짜 차 없음
     if (mode !== 'world' || !player) return;
     if (kind === 'farming') await walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
+    if (kind === 'hongdae') hongdaeWalkDeclined = false;
     const target = mainStoryJobTarget(kind);
     if (!target && kind === 'minigame') { toggleMap(); toast('지도에서 강남역 무대를 찾아 유나의 K-팝 포즈 챌린지를 해 주세요'); return; }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
@@ -3883,7 +3892,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         : kind === 'farming' ? (target.kind === 'farmNpc' ? target.label?.replace(/에게 말 걸기$/, '') || '농장섬 농부' : '농장섬 선착장') : '목적지';
     const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : STYLE_SHOPS[kind] ? STYLE_SHOPS[kind] : kind === 'kimssafy' ? '김싸피'
       : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글서울 부동산' : kind === 'bank' ? '동글서울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'
-        : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : kind === 'hongdae' ? '홍대 거리 (코인노래방 앞)'
+        : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : kind === 'hongdae' ? HONGDAE_WALK_NAME
           : kind === 'hongdae_spot' ? target.label : kind === 'subway_bori' ? (target.station ? `${target.station}역 2호선 입구` : '농부의마켓 청과상 보리') : name;
     const guided = startNavigationTo({ x: target.x, z: target.z, name: destinationName });
     if (guided.ok && guided.via) { toast(`${destinationName}까지 · ${islandRouteNote(guided.via)}`, 4200); return; } // 물 건너: 선착장 → 수상택시 → 섬 선착장 → 목적지
@@ -4598,6 +4607,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   // 1장 걸어서 홍대 · 홍대 둘러보기 (hongdaeTour.js · 1101 #5): 도착 · 원 안에 들어가면 서버에 알림 (서버가 위치로 다시 확인)
   let mainStoryHongdae = { owner: null, step: null, spot: null, sending: false, retryAt: 0 };
+  let hongdaeWalkDeclined = false; // 홍대 길 안내를 「안내 종료」로 직접 껐다 → 미션 카드 버튼을 다시 누를 때까지 저절로 켜지 않음
   function showHongdaeSpotGuide(spot) {
     const from = { x: player.position.x, z: player.position.z };
     const target = nearestWalkable(navigationCanWalk, spot.x, spot.z, { maxRadius: spot.radius }) || spot;
@@ -4609,6 +4619,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mainStoryHongdae.owner !== save.playerId || mainStoryHongdae.step !== step) {
       if (navigationDotsOwner === 'main-story-hongdae') clearNavigationDots();
       mainStoryHongdae = { owner: save.playerId, step, spot: null, sending: false, retryAt: 0 };
+      hongdaeWalkDeclined = false;
     }
     const now = performance.now();
     if (mainStoryHongdae.sending || now < mainStoryHongdae.retryAt) return;
@@ -4618,6 +4629,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mainStory.hongdaeArrived().then(() => toast('홍대 도착! 이제 홍대 거리를 둘러보자.'))
         .catch((e) => { mainStoryHongdae.retryAt = performance.now() + 4000; hongdaeRejected('arrive', e); })
         .finally(() => { mainStoryHongdae.sending = false; });
+    } else if (step === 'WALK_TO_HONGDAE' && now >= (mainStoryHongdae.walkGuideAt || 0) && shouldAutoGuideHongdae({ step, inside: false,
+      declined: hongdaeWalkDeclined, guiding: !!(walkGuide.current || carNav.current || boatGuide || navigationDotsOwner),
+      busy: mode !== 'world' || !!dialog || !!firstTut || !!trainRide || taxi.riding || ride.riding || !!ui.get().mapBig })) {
+      // 걸어서 홍대: 미션 카드 버튼을 안 눌러도 화살표가 바로 깔리고, 탈것 등으로 꺼지면 다시 깔린다 (QA story1.hongdae-walk)
+      const guided = startNavigationTo({ ...HONGDAE_WALK_TARGET, name: HONGDAE_WALK_NAME });
+      mainStoryHongdae.walkGuideAt = now + (guided.ok ? 1000 : 15000); // 길을 못 찾으면 실패 안내가 쌓이지 않게 천천히 다시
+      if (guided.ok && !guided.via) toast('바닥의 반짝이는 화살표를 따라 홍대 거리까지 걸어가 보자.');
     } else if (step === 'EXPLORE_HONGDAE') {
       const spot = nextHongdaeSpot(snapshot.completedSteps, { x, z });
       if (!spot) return;
@@ -5074,7 +5092,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     startNavigation,
     startAutoWalk,
     startNavigationTo,
-    stopNavigation,
+    stopNavigation() { // HUD 「안내 종료」: 홍대 길 안내를 직접 껐으면 저절로 다시 켜지 않는다
+      if (walkGuide.current?.place.name === HONGDAE_WALK_NAME || carNav.current?.place.name === HONGDAE_WALK_NAME) hongdaeWalkDeclined = true;
+      stopNavigation();
+    },
     confirmMapPick,
     cancelMapPick,
     toggleMap,
@@ -5347,8 +5368,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     retry, exitMini, quitMini, toggleMap,
     // 🎒 가방·냥 내역 (MVP 2): tab = 'items' | 'coins'
     openBag(tab = 'items') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ bag: { tab }, questLog: null, npcBook: null }); },
-    // 📖 퀘스트 수첩 (MVP 2): tab = 'active' | 'open' | 'done'
-    openQuestLog(tab = 'active', code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ questLog: { tab, code }, bag: null, npcBook: null }); },
+    // 📖 퀘스트 수첩: tab = 'daily' | 'repeat' | 'open' | 'active' | 'done'
+    openQuestLog(tab = DEFAULT_QUEST_LOG_TAB, code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ questLog: { tab, code }, bag: null, npcBook: null }); },
     closeQuestLog() { ui.set({ questLog: null }); focusGame(canvas); },
     // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J · 폰 [주민]. code: 펼 때 그 주민 카드로
     openNpcNotebook(code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ npcBook: { code }, bag: null, questLog: null }); },
@@ -6318,6 +6339,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return r;
     },
     rotatePlacing() { interior?.rotatePlacing(); },
+    shelfPlacing() { if (interior?.placing) shelfToast(interior.shelfPlacing()); },
     placeHere() { if (interior?.placing) placeHere(); },
     cancelPlacing() { interior?.cancelPlacing(); ui.set({ placing: null }); },
     homeEdit() {

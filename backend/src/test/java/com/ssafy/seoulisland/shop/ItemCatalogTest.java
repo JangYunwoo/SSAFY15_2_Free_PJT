@@ -37,7 +37,7 @@ class ItemCatalogTest {
         for (String id : List.of("sofa_mint", "table_round", "chair_wood", "bed_pink", "lamp_floor", "shelf_book", "plant_pot", "rug_round",
                 "tv_retro", "piano", "fridge", "cushion"))
             assertThat(CATALOG.all()).as(id).noneMatch(i -> i.id().equals(id));
-        assertThat(CATALOG.all().stream().filter(i -> i.furnitureKind() && !i.reward()).count()).isEqualTo(97); // 1차 25 · 2차 40 · 3차 29 · 창문 · 러그 3
+        assertThat(CATALOG.all().stream().filter(i -> i.furnitureKind() && !i.reward()).count()).isEqualTo(120); // 1차 25 · 2차 40 · 3차 29 · 4차 23 · 창문 · 러그 3
     }
 
     @Test
@@ -81,5 +81,27 @@ class ItemCatalogTest {
         assertThat(ItemCatalog.placedLayer(all, 4)).isEqualTo("floor");
         assertThat(ItemCatalog.placedLayer(all, 5)).isEqualTo("top");
         assertThat(ItemCatalog.placedLayer(all, 7)).isEqualTo("floor");
+    }
+
+    @Test
+    void 선반장은_단마다_층이_따로() {
+        var hutch = CATALOG.item("wood_wall_hutch");
+        var clock = CATALOG.item("classic_alarm_clock");
+        assertThat(hutch.surface()).isEqualTo(0.75);
+        assertThat(hutch.shelves()).isEqualTo(2); // 윗면 0.75 + 선반 1.3 · 1.8
+        assertThat(CATALOG.item("wood_long_console").shelves()).isZero();
+        var all = List.of(
+                new ItemCatalog.Placed(hutch, 0, -3.1, 0, 0),                 // 칸 -1..1 × -3.6..-2.6
+                new ItemCatalog.Placed(clock, 0.5, -3.1, 0, 0, 0),
+                new ItemCatalog.Placed(clock, 0.5, -3.1, 0, 0, 1),
+                new ItemCatalog.Placed(clock, 0.5, -3.1, 0, 0, 2),
+                new ItemCatalog.Placed(clock, -0.5, -3.1, 0, 0, 5),           // 없는 단 → 가장 위 단
+                new ItemCatalog.Placed(CATALOG.item("wood_long_console"), 4, 0, 0, 0),
+                new ItemCatalog.Placed(clock, 4, 0, 0, 0, 2));                // 선반 없는 받침 → 윗면
+        assertThat(ItemCatalog.placedLayer(all, 1)).isEqualTo("top");
+        assertThat(ItemCatalog.placedLayer(all, 2)).isEqualTo("top1");
+        assertThat(ItemCatalog.placedLayer(all, 3)).isEqualTo("top2");
+        assertThat(ItemCatalog.placedLayer(all, 4)).isEqualTo("top2");
+        assertThat(ItemCatalog.placedLayer(all, 6)).isEqualTo("top");
     }
 }
