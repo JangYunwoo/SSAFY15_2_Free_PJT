@@ -1,3 +1,4 @@
+import { playCasinoSound } from '../game/casinoSounds.js';
 import '../styles/casino-controls.css';
 import { useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
@@ -54,6 +55,13 @@ export default function RouletteFloorPanel({ engine, onTutorial }) {
   const [amount, setAmount] = useState('100');
   const dialog = useRef(null);
   const amountInput = useRef(null);
+  useEffect(() => {
+    if (!state?.floor || state.phase !== 'SPINNING') return undefined;
+    const stopSound = playCasinoSound('roulette');
+    const remaining = Math.max(0, Date.parse(state.resultAt) - wheelServerNow(state, state.receivedAt));
+    const timer = setTimeout(stopSound, remaining);
+    return () => { clearTimeout(timer); stopSound(); };
+  }, [state?.floor, state?.phase, state?.roundNo]);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(timer);

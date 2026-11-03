@@ -165,8 +165,8 @@ export default function MainStoryCard({ engine }) {
       <p className={`main-story-objective-text${textOpen ? ' open' : ''}`} title={textOpen ? undefined : mission.objective} onClick={() => setTextOpen((open) => !open)}>{mission.objective}</p>
       <small>{mission.reminder}</small>
       {progress && <div className="main-story-progress" role="group" aria-label={progress.label}>
-        <span>{progress.label} <b>{progress.current} / {progress.target}냥</b></span>
-        <progress max={1} value={progress.ratio} aria-valuetext={`${progress.current} / ${progress.target}냥`} />
+        <span>{progress.label} <b>{progress.current} / {progress.target}{progress.unit || '냥'}</b></span>
+        <progress max={1} value={progress.ratio} aria-valuetext={`${progress.current} / ${progress.target}${progress.unit || '냥'}`} />
         {progress.note && <small>{progress.note}</small>}
       </div>}
       {!paused && REQUEST_STEPS.has(snapshot.currentStep) && <RequestHowTo marks={requestMarks} />}

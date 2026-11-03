@@ -260,16 +260,17 @@ test('casino exit prompt covers the full doorway carpet without reaching the res
   assert.match(interior, /const d = casinoSpotDistance\(spot, p\.x, p\.z\)/);
 });
 
-test('casino entrance starts in first person regardless of the outdoor camera view', () => {
+test('casino entrance starts in third person and preserves interior view choices', () => {
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   const expression = engine.match(/const fp = ([^;]+);\s*interior\?\.view\?\.start\(\{ fp \}\)/)?.[1];
   assert.ok(expression, 'interior entry chooses a camera mode before starting its view');
   const entryView = new Function('prev', 'ui', 'interior', 'cam', `return ${expression};`);
-  const ui = { get: () => ({ firstPerson: false }) };
-  assert.equal(entryView('world', ui, { kind: 'casino' }, { fp: false }), true);
-  assert.equal(entryView('world', ui, { kind: 'casino' }, { fp: true }), true);
-  assert.equal(entryView('world', ui, { kind: 'shop' }, { fp: false }), true);
-  assert.equal(entryView('interior', ui, { kind: 'casino' }, { fp: true }), false);
+  for (const firstPerson of [false, true]) {
+    const ui = { get: () => ({ firstPerson }) };
+    assert.equal(entryView('world', ui, { kind: 'casino' }, { fp: firstPerson }), false);
+    assert.equal(entryView('world', ui, { kind: 'shop' }, { fp: firstPerson }), true);
+    for (const kind of ['casino', 'shop']) assert.equal(entryView('interior', ui, { kind }, { fp: !firstPerson }), firstPerson);
+  }
 });
 
 test('casino exit has a visible door behind the carpet without blocking its interaction area', () => {

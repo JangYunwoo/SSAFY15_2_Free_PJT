@@ -52,12 +52,12 @@ test('roulette start, pointer pegs, and stopped result have distinct sounds and 
   }
 });
 
-test('roulette clicks follow actual peg crossings and stops before revealing the result', () => {
+test('roulette sample starts with the spin and stops before revealing the result', () => {
   const source = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
   const animation = source.slice(source.indexOf('const from = angle.current;'), source.indexOf('frame = requestAnimationFrame(move);\n    return'));
-  assert.match(animation, /sfx\.rouletteStart\(\)/);
-  assert.match(animation, /if \(pegs > 0\) sfx\.roulettePeg\(/);
-  assert.match(animation, /sfx\.rouletteStop\(ROULETTE_MULTIPLIERS\[segment\] \?\? 0\);\s*onSettled\(spinKey\)/);
+  assert.match(animation, /playCasinoSound\('roulette'\)/);
+  assert.doesNotMatch(animation, /sfx\.roulettePeg\(/);
+  assert.match(animation, /stopSound\(\);\s*onSettled\(spinKey\)/);
   const initialResult = source.slice(source.indexOf('if (!animate) {'), source.indexOf('const from = angle.current;'));
-  assert.doesNotMatch(initialResult, /sfx\.roulette/, 'opening an already completed round does not replay its sound');
+  assert.doesNotMatch(initialResult, /playCasinoSound/, 'opening an already completed round does not replay its sound');
 });

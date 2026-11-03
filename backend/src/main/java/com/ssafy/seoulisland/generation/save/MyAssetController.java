@@ -25,6 +25,7 @@ import com.ssafy.seoulisland.generation.save.SaveDtos.ActiveVehicleResponse;
 import com.ssafy.seoulisland.generation.save.SaveDtos.AssetListResponse;
 import com.ssafy.seoulisland.generation.save.SaveDtos.VehicleTemplateRef;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
+import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.storage.ObjectStorage;
@@ -102,6 +103,8 @@ public class MyAssetController {
         // 거래로 차가 다른 주민에게 넘어갔으면 이전 소유자의 선택은 무시한다 (6/12 차량 거래).
         return ResponseEntity.ok(selections.findByPlayerIdAndWorldId(me.playerId(), worldId)
                 .filter(selection -> selection.getVehicleAsset().isOwnedBy(me.playerId()))
+                // 예전 무료 기본 차를 골라 둔 채면 "아직 안 골랐다" 와 같다 (기본 차는 이제 없다 — 매장에서 산 차만)
+                .filter(selection -> !save.isFreeBaseVehicle(selection.getVehicleAsset().getId()))
                 .map(selection -> save.describeActiveVehicle(
                         selection, storage, storageProperties.previewUrlTtl()))
                 .orElseGet(() -> ActiveVehicleDetail.none(worldId)));
@@ -121,6 +124,9 @@ public class MyAssetController {
             @Valid @RequestBody ActiveVehicleRequest request) {
         worlds.findById(worldId).orElseThrow(ApiV1Exception::notFound);
         OwnedAsset vehicle = save.requireUsableVehicle(me.playerId(), request.vehicleAssetId());
+        if (save.isFreeBaseVehicle(vehicle.getId()))
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION,
+                    "기본 차는 이제 탈 수 없어요. 자동차 매장에서 차를 사 주세요.", "reason", "BASE_VEHICLE_RETIRED");
 
         Instant now = Instant.now();
         // 동시에 두 번 골라도(더블 클릭·창 두 개) 한 줄만 남고 500 이 나지 않게 upsert 한다.

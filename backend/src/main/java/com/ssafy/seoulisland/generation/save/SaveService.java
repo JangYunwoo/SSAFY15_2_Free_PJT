@@ -113,6 +113,14 @@ public class SaveService {
     /** 13번 10장 #9: 차 내구도 감속 (없으면 감속 없음) */
     private com.ssafy.seoulisland.vehicle.VehicleWear wear;
 
+    /** 무료 기본 차 지급이 켜져 있으면(예전 테스트 픽스처만) 예전 기본 차도 탄다. 운영은 꺼짐 → 기본 차는 고른 차로 인정하지 않는다 */
+    boolean baseGrantEnabled;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void baseGrantEnabled(@org.springframework.beans.factory.annotation.Value("${app.vehicle.base-grant-enabled:false}") boolean enabled) {
+        this.baseGrantEnabled = enabled;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void vehicleWear(com.ssafy.seoulisland.vehicle.VehicleWear wear) {
         this.wear = wear;
@@ -517,6 +525,17 @@ public class SaveService {
     public String appearanceKind(UUID vehicleAssetId) {
         return vehicleInstances.findByOwnedAssetId(vehicleAssetId)
                 .map(VehicleInstance::getAppearanceKind).orElse(CustomizationStore.GLB);
+    }
+
+    /**
+     * 예전에 무료로 받은 기본 차인지 (vehicle_instances.procedural_creator_player_id). 기본 차는 이제 없다 —
+     * 자동차 매장에서 산 차만 탄다. 그래서 고른 차로 인정하지 않는다 (차고 목록 · 등급 집계에서도 이미 뺀다).
+     */
+    @Transactional(readOnly = true)
+    public boolean isFreeBaseVehicle(UUID vehicleAssetId) {
+        if (baseGrantEnabled) return false;
+        return db.sql("SELECT EXISTS(SELECT 1 FROM vehicle_instances WHERE owned_asset_id = ? AND procedural_creator_player_id IS NOT NULL)")
+                .param(vehicleAssetId).query(Boolean.class).single();
     }
 
     /** 템플릿 설정은 저장된 JSON 을 그대로 통과시킨다. 서버가 모양을 정의하지 않는다. */
