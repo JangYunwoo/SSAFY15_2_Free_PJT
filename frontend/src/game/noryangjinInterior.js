@@ -18,7 +18,7 @@ import { MARKET_CAMERAS, marketCameraPose } from './marketCamera.js';
 import { Avatar, npcLook } from './character.js';
 import { makeSeaFishModel } from './seaFishModel.js';
 import { Merger } from './city.js';
-import { iceDisplayDetails, tankDetails, cashierDetails, buyerBackDetails, filletDetails } from './noryangjinDetails.js';
+import { iceDisplayDetails, cashierDetails, buyerBackDetails, filletDetails, seeded } from './noryangjinDetails.js';
 import { marketDisplaySpeciesForTub } from './seaFishCatalog.js';
 import { MarketNpcVisitors, MARKET_CROWD_LOOKS } from './marketNpcVisitors.js';
 import { MarketBuyerGuide } from './marketBuyerGuide.js';
@@ -173,7 +173,6 @@ export class NoryangjinInterior extends Interior {
     // 테두리 (스테인리스) · 앞 모서리 기둥
     box(0.08, 0.08, d, C.rim, face + side * 0.03, h, z, S);
     for (const sz of [-1, 1]) box(0.08, glassH, 0.08, C.rim, face + side * 0.03, baseH + glassH / 2, z + sz * (d / 2 - 0.04), S);
-    tankDetails(this.detail, { x, z, w, d, bottom: baseH + 0.03, top: h - 0.18, side, seed: 11 + index });
     // 물고기 3마리: 통로 쪽을 보며 헤엄
     for (const [i, dz] of [-0.75, 0.1, 0.8].entries()) {
       const fish = makeSeaFishModel(species.code);
@@ -208,21 +207,30 @@ export class NoryangjinInterior extends Interior {
     // 얼음 바닥: 가운데가 조금 높은 두 단
     box(w - 0.3, 0.1, d - 0.3, C.ice, x, h + 0.02, z, S);
     box(w * 0.36, 0.14, d - 0.5, '#ffffff', x, h + 0.1, z, S);
-    // 생선: 양쪽 손님 쪽으로 머리를 두고 비스듬히 줄지어 누움
-    const rows = 6, step = (d - 1) / (rows - 1), fishSpots = [];
-    for (const side of [-1, 1]) for (let i = 0; i < rows; i++) {
+    // 생선: 진열대 양쪽 반을 어종 구역 여섯 칸으로 나눠, 칸마다 여러 마리를 제각각 방향 · 크기로 흩어 쌓음
+    //  (겹치는 자리는 먼저 놓인 생선 위로 조금씩 올라가 포개짐 · 비늘 없는 가벼운 'pile' 모델)
+    const r = seeded(91 + index), sections = 6, len = (d - 0.8) / sections, leafSpots = [], tagSpots = [], placed = [];
+    for (const side of [-1, 1]) for (let i = 0; i < sections; i++) {
       const species = marketDisplaySpeciesForTub(index * 3 + i + (side > 0 ? 1 : 0));
-      const holder = new THREE.Group();
-      const fish = makeSeaFishModel(species.code);
-      fish.rotation.x = -Math.PI / 2;
-      holder.add(fish);
-      holder.scale.setScalar((FISH_SCALE[species.code] ?? 0.6) * 0.8);
-      holder.position.set(x + side * w * 0.27, h + 0.13, z - d / 2 + 0.5 + i * step);
-      holder.rotation.y = (side > 0 ? 0 : Math.PI) + side * 0.45;
-      S.add(holder); this.fishModels.push(fish);
-      fishSpots.push({ x: holder.position.x, z: holder.position.z, yaw: holder.rotation.y });
+      const z0 = z - d / 2 + 0.4 + i * len, xin = x + side * w * 0.1, xout = x + side * (w / 2 - 0.28);
+      const count = species.code === 'MINNOW' || species.code === 'ANCHOVY' ? 9 : species.code === 'SEA_BREAM' ? 4 : 6;
+      for (let k = 0; k < count; k++) {
+        const fx = xin + (xout - xin) * r(), fz = z0 + 0.08 + (len - 0.16) * r();
+        const near = placed.filter((p) => Math.hypot(p.x - fx, p.z - fz) < 0.22).length; // 겹치면 위로 포갬
+        const holder = new THREE.Group();
+        const fish = makeSeaFishModel(species.code, { detail: 'pile' });
+        fish.rotation.x = -Math.PI / 2 + (r() - 0.5) * 0.35 * Math.min(1, near); // 위에 얹힌 생선은 살짝 기울어짐
+        holder.add(fish);
+        holder.scale.setScalar((FISH_SCALE[species.code] ?? 0.6) * 0.8 * (0.85 + r() * 0.3));
+        holder.position.set(fx, h + 0.13 + Math.min(near, 3) * 0.045, fz);
+        holder.rotation.y = (side > 0 ? 0 : Math.PI) + side * (r() - 0.5) * 2.2; // 대체로 손님 쪽, 제각각
+        S.add(holder); this.fishModels.push(fish);
+        placed.push({ x: fx, z: fz });
+      }
+      leafSpots.push({ x: x + side * w * 0.3, z: z0 + len * 0.5, yaw: side * 0.4 + r() });
+      tagSpots.push({ x: x + side * (w / 2 - 0.18), z: z0 + len * 0.5, yaw: side > 0 ? 0 : Math.PI });
     }
-    iceDisplayDetails(this.detail, { x, z, w, h, d, fishSpots, seed: 31 + index });
+    iceDisplayDetails(this.detail, { x, z, w, h, d, leafSpots, tagSpots, seed: 31 + index });
     // 가격표 (긴 면마다 3개)
     for (const side of [-1, 1]) for (const dz of [-d / 3, 0, d / 3]) {
       box(0.04, 0.22, 0.4, '#ffffff', x + side * (w / 2 + 0.01), h - 0.22, z + dz, S);

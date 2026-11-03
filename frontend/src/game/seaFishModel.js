@@ -10,26 +10,28 @@ import { buildCaughtFish } from './caughtFishMesh.js';
 const MODEL_LENGTH = 1.2; // caughtFishMesh 몸 길이 1 + 꼬리 → 약 1.44
 const protos = new Map();
 
-function proto(code) {
-  let p = protos.get(code);
+function proto(code, detail) {
+  const key = `${code}:${detail}`;
+  let p = protos.get(key);
   if (p) return p;
   const fish = seaFishByCode(code);
   if (!fish) throw new Error(`알 수 없는 생선: ${code}`);
   // 얼음 위에 눕히면 옆면이 위 빛을 정면으로 받아 툰 명암의 가장 밝은 단만 보임 → 바탕색을 조금 진하게 넘겨 색이 날아가지 않게
   const color = `#${new THREE.Color(fish.color).offsetHSL(0, 0.08, -0.14).getHexString()}`;
-  const pivot = buildCaughtFish({ speciesCode: code, shape: fish.shape, color }, { lite: true });
+  const pivot = buildCaughtFish({ speciesCode: code, shape: fish.shape, color }, { lite: detail === 'pile' ? 'pile' : true });
   p = pivot.userData.inner;
   p.removeFromParent();
   p.rotation.set(0, 0, 0);
   p.position.set(0, 0, 0);
   p.scale.setScalar(MODEL_LENGTH);
-  protos.set(code, p);
+  protos.set(key, p);
   return p;
 }
 
-export function makeSeaFishModel(code) {
+// detail: 'display'(수조 · 손질대 · 손에 든 생선) | 'pile'(얼음 진열대에 수십 마리 쌓는 생선 — 비늘 없이 가볍게)
+export function makeSeaFishModel(code, { detail = 'display' } = {}) {
   const group = new THREE.Group();
-  group.add(proto(code).clone());
+  group.add(proto(code, detail).clone());
   group.userData.speciesCode = code;
   return group;
 }
