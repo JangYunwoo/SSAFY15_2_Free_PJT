@@ -45,7 +45,7 @@ import ROADS from '../data/roads.json';
 import { SHADOW_SNAP_TEXELS, snapShadowCenter } from './shadowSnap.js';
 import { configureWorldShadow } from './worldShadow.js';
 import { insideArenaFlowerClearance } from './coopSiteLayout.js';
-import { WORLD_DECOR_CELL, worldCellBounds, worldCellEdgeDistance, worldCellKey } from './worldCells.js';
+import { WORLD_DECOR_CELL, WorldCellActivationIndex, worldCellBounds, worldCellEdgeDistance, worldCellKey } from './worldCells.js';
 
 // ============================================================
 //  동글서울 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -280,6 +280,8 @@ export class World {
       im.frustumCulled = true;
       this.chunks.push(im);
     }
+    this.treeCellActivation ||= new WorldCellActivationIndex();
+    this.treeCellActivation.rebuild(this.treeMeshes || []);
   }
 
   // 섬 전체에 걸친 큰 합본 메시(강둑 · 다리)를 CHUNK 구역으로 쪼갬
@@ -1112,12 +1114,18 @@ export class World {
     U.stOn.value = 0;
     // 멀리 있는 나무 구역은 안 그림 (휘는 지평선 때문에 자동 컬링 대신 거리로)
     //  해 그림자도 그림자 상자(SHADOW_R) 근처 구역만: 나무는 컬링을 꺼 둬서 그대로 두면 125 안 나무가 전부 그림자 그리기에 들어감
-    if (viewPos) for (const im of this.treeMeshes || []) {
-      const c = im.userData.c, centerDistance = Math.hypot(c[0] - viewPos.x, c[1] - viewPos.z);
-      const d = worldCellEdgeDistance(centerDistance, im.userData.radius);
-      im.visible = d < (im.userData.far || 125) * (this.viewRange || 1); // 전망대에서 보는 동안은 더 멀리 (tour.js VIEW)
-      if (im.userData.lod) im.geometry = selectWorldDetailGeometry(im.userData.lod, d, im.userData.lodR || TREE_LOD_R);
-      if (im.userData.castable) im.castShadow = d < TREE_SHADOW_R;
+    if (viewPos) {
+      const selection = this.treeCellActivation?.select(viewPos.x, viewPos.z, this.viewRange || 1);
+      for (const im of selection?.inactive || []) im.visible = false;
+      for (const im of selection?.active || this.treeMeshes || []) {
+        const c = im.userData.c;
+        if (!c) { im.visible = true; continue; }
+        const centerDistance = Math.hypot(c[0] - viewPos.x, c[1] - viewPos.z);
+        const d = worldCellEdgeDistance(centerDistance, im.userData.radius);
+        im.visible = d < (im.userData.far || 125) * (this.viewRange || 1); // 전망대에서 보는 동안은 더 멀리 (tour.js VIEW)
+        if (im.userData.lod) im.geometry = selectWorldDetailGeometry(im.userData.lod, d, im.userData.lodR || TREE_LOD_R);
+        if (im.userData.castable) im.castShadow = d < TREE_SHADOW_R;
+      }
     }
     this.railway?.update(dt);
     for (const tex of this.spinners || []) tex.offset.y = (tex.offset.y - dt * 0.6) % 1; // 미용실 기둥
