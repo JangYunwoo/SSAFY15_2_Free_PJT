@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PERSON } from './seoulMap.js';
+import { U } from './toon.js';
 
 export const QUEST_MARKER_SIZE = Object.freeze({ width: 0.7, height: 0.875, headGap: 0.08 });
 
@@ -22,11 +23,22 @@ export function createQuestMarker() {
       ctx.stroke();
       ctx.beginPath(); ctx.moveTo(64, 127); ctx.lineTo(64, 128); ctx.stroke();
     };
-    // 배경·테두리 없이 큼직한 기호 자체를 밝게 그린다. 완료는 조금 따뜻한 금색.
+    // 어두운 외곽선 뒤에 노란 획을 얹어 밝은 잔디·하늘에서도 구분한다.
+    ctx.lineWidth = 44; ctx.strokeStyle = '#624421'; draw();
     ctx.lineWidth = 34; ctx.strokeStyle = text === '?' ? '#ffe94a' : '#fff15a'; draw();
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
-    return [text, new THREE.SpriteMaterial({ map, depthTest: true, depthWrite: false, toneMapped: false })];
+    const material = new THREE.SpriteMaterial({ map, depthTest: true, depthWrite: false, toneMapped: false });
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uCurve = U.uCurve;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uCurve;')
+        .replace('gl_Position = projectionMatrix * mvPosition;', `
+          mvPosition.y -= mvPosition.z * mvPosition.z * uCurve;
+          gl_Position = projectionMatrix * mvPosition;`);
+    };
+    material.customProgramCacheKey = () => 'quest-marker-world-curve';
+    return [text, material];
   }));
   const sprite = new THREE.Sprite(materials['!']);
   sprite.scale.set(QUEST_MARKER_SIZE.width, QUEST_MARKER_SIZE.height, 1); sprite.visible = false;
@@ -41,10 +53,10 @@ export function createQuestMarker() {
   };
 }
 
-export function questMarkerHeight(villager, time) {
+export function questMarkerHeight(villager) {
   const avatar = villager.av;
   const headTop = (avatar?.root.position.y || 0) + (avatar?.height || 1.5) * (avatar?.root.scale.y ?? PERSON);
-  return headTop + QUEST_MARKER_SIZE.height / 2 + QUEST_MARKER_SIZE.headGap + Math.sin(time * 3) * 0.025;
+  return headTop + QUEST_MARKER_SIZE.height / 2 + QUEST_MARKER_SIZE.headGap;
 }
 
 export function questMarkerSymbol(states) {
