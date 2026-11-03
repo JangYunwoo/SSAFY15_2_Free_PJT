@@ -44,7 +44,6 @@ class NoDirectCoinBalanceWriteTest {
             "economy/UpkeepService.java",
             "farm/FarmInventory.java",
             "fishing/FishCollectionService.java",
-            "fishing/FishingBoatService.java",
             "kart/KartRaceService.java",
             "loan/LoanService.java",
             "lottery/LotteryService.java",
@@ -77,6 +76,7 @@ class NoDirectCoinBalanceWriteTest {
             "game/room/RoomDrainRewards.java",
             // 10장 #4 (하루 전체 활동 수입 소프트캡)
             "fishing/FishingMarketService.java",
+            "fishing/FishingBoatService.java",
             // 10장 #9 (차 등록세 · 수리, vehicle/VehicleWear)
             "vehiclemodel/VehicleModelService.java",
             "vehicle/VehicleWear.java");
