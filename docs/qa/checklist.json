@@ -1,69 +1,208 @@
 {
-  "about": "배포 버전마다 사람이 눌러 보는 QA 확인 목록. 관리자 콘솔 [QA 체크리스트] 탭이 이 파일을 읽는다 (docs/designs/server-scale-and-admin.md F-1). 항목 id 는 결과가 DB 에 이 id 로 남으니 바꾸지 말고, 없앨 땐 지우고 새 id 로 추가한다.",
+  "about": "배포 버전마다 사람이 눌러 보는 QA 확인 목록. 관리자 콘솔 [QA 체크리스트] 탭이 이 파일을 읽는다 (docs/designs/server-scale-and-admin.md F-1). 항목 id 는 결과가 DB 에 이 id 로 남으니 바꾸지 말고, 없앨 땐 지우고 새 id 로 추가한다. must=true 는 실패하면 배포를 멈출 항목. how 는 확인 방법(선택).",
   "sections": [
     {
       "id": "entry",
-      "title": "들어가기",
+      "title": "0. 들어가기 · 계정",
       "items": [
-        { "id": "entry.signup", "text": "새 계정으로 가입하고 캐릭터를 만들어 섬에 들어간다" },
-        { "id": "entry.login", "text": "로그아웃 → 다시 로그인하면 벨 · 옷 · 위치가 그대로다" },
-        { "id": "entry.guest", "text": "손님(게스트)으로 섬에 들어가 걸어 다닐 수 있다" },
-        { "id": "entry.reconnect", "text": "와이파이를 10초 껐다 켜도 같은 자리로 조용히 다시 이어진다" }
+        { "id": "entry.signup", "must": true, "text": "새 계정으로 가입 → 닉네임 · 얼굴 · 머리 · 옷 고르고 → 튜토리얼 컷신 뒤 광화문에 선다", "how": "시크릿 창에서 새 이메일. 닉네임 중복 · 한글 닉네임도 한 번씩" },
+        { "id": "entry.login", "must": true, "text": "로그아웃 → 다시 로그인하면 냥 · 옷 · 마지막 위치 · 스토리 단계가 그대로다" },
+        { "id": "entry.guest", "text": "손님(게스트)으로 섬에 들어가 걸어 다닐 수 있고, 돈 쓰는 기능은 막힌다" },
+        { "id": "entry.reconnect", "must": true, "text": "와이파이를 10초 껐다 켜도 같은 자리로 조용히 다시 이어진다 (중복 캐릭터 안 생김)" },
+        { "id": "entry.two-tabs", "text": "같은 계정으로 탭 두 개를 열면 한쪽이 정리되고 냥이 두 번 늘거나 줄지 않는다" },
+        { "id": "entry.session-expired", "text": "오래 켜 둬서 세션이 끝나면 '다시 로그인' 안내가 뜨고 무한 로딩이 없다" },
+        { "id": "entry.password-reset", "text": "비밀번호 재설정 메일 → 새 비밀번호로 로그인된다" },
+        { "id": "entry.first-load", "text": "처음 들어갈 때 로딩이 30초 안에 끝나고 콘솔에 빨간 오류가 없다", "how": "캐시 비우고 새로고침 (Ctrl+Shift+R), F12 콘솔 확인" }
+      ]
+    },
+    {
+      "id": "story1",
+      "title": "1. 메인 스토리 1단계 · 서울 상경",
+      "items": [
+        { "id": "story1.meet", "must": true, "text": "광화문광장에서 김싸피에게 말 걸기 → 재회 대화(어릴 적 추억 질문)가 끝까지 이어진다" },
+        { "id": "story1.gyeongbok", "text": "경복궁 한 바퀴: 화살표를 따라 시계방향으로 돌면 HUD 진행이 차고, 반대로 돌면 안 찬다" },
+        { "id": "story1.map", "text": "M 으로 큰 지도 열기 단계가 바로 완료된다" },
+        { "id": "story1.hongdae-walk", "text": "광화문 → 홍대 걸어가기: 길 안내 선이 끊기지 않고, 직접 걸어도 안내가 유지된다" },
+        { "id": "story1.hongdae-tour", "text": "홍대 놀이터 · 인형뽑기 · 홍대입구역 출구 노란 원 3곳을 밟으면 하나씩 체크된다" },
+        { "id": "story1.remi", "text": "홍대 코인노래방 레미와 대화(취미 · 쉴 때) → 첫 장소 발견 → 폰으로 김싸피에게 보고" },
+        { "id": "story1.reward", "must": true, "text": "1단계 완료 화면이 뜨고 서울 상경 보너스 냥이 한 번만 들어온다 (새로고침해도 두 번 안 들어옴)" }
+      ]
+    },
+    {
+      "id": "story2",
+      "title": "2. 메인 스토리 2단계 · 먹고살기",
+      "items": [
+        { "id": "story2.subway", "text": "가까운 역에서 2호선 타고 왕십리역에서 내리면 보리에게 가기가 완료된다" },
+        { "id": "story2.delivery", "text": "농부의마켓 보리 과일 배달 심부름을 끝내면 냥을 받는다" },
+        { "id": "story2.yuna", "text": "강남역 무대에서 유나를 만나고 손 게임(카메라 손 인식) 한 판을 끝낸다", "how": "카메라 권한 거부했을 때도 키보드로 진행되는지" },
+        { "id": "story2.fishing", "text": "노량진 한강 낚시터에서 물고기를 잡아 판다" },
+        { "id": "story2.fund", "text": "서울시청 민원실에서 생활 정착 지원금을 받는다 (메일 → 시청에서 수령, 한 번만)" },
+        { "id": "story2.farm", "must": true, "text": "농장섬 텃밭: 씨앗 사기 → 심기 → 물 주기 → 다 자라면 수확 → 농부의마켓 부스에서 판매" },
+        { "id": "story2.income", "text": "배달 · 미니게임 · 낚시 · 농사 중 세 가지로 순수입 1,500냥 → 진행 막대가 맞게 차고 2단계 완료" }
+      ]
+    },
+    {
+      "id": "story3",
+      "title": "3. 메인 스토리 3단계 · 첫 자동차",
+      "items": [
+        { "id": "story3.walking-race", "must": true, "text": "두 발 레이스: 7개 스팟을 시계방향으로 돌아 길음 자동차 매장 결승까지. 다음 스팟 표시가 맞다" },
+        { "id": "story3.license", "must": true, "text": "도봉 운전면허시험장 장내기능시험 합격 (떨어지면 다시 볼 수 있다)" },
+        { "id": "story3.first-car", "must": true, "text": "차고에서 차를 그려 냥을 내고 첫 차를 산다 → V 로 불러 탈 수 있다" },
+        { "id": "story3.first-race", "text": "도봉 레이싱 센터에서 카트 한 판 · 아이템전 한 판 완주 → 3단계 완료" }
+      ]
+    },
+    {
+      "id": "story4",
+      "title": "4. 메인 스토리 4단계 · 서울 정착",
+      "items": [
+        { "id": "story4.realtor", "text": "광화문 복덕방 몽실 사장 상담 대화가 끝까지 된다" },
+        { "id": "story4.home", "must": true, "text": "성북 부동산에서 대출 100냥 이상 끼고 집 사기 → 은행에서 대출 한 번 갚기" },
+        { "id": "story4.furniture", "text": "내 집에 가구 하나 놓기 → 나갔다 들어와도 그 자리에 있다" },
+        { "id": "story4.upkeep", "text": "집 · 차 주간 유지비를 내고 300냥 이상 남기기 단계가 맞게 판정된다" },
+        { "id": "story4.npc-request", "text": "주민 부탁 하나 완료하기" },
+        { "id": "story4.duckboat", "must": true, "text": "한강 오리배 선착장이 보이고 오리배 한 판 완주 → 4단계 완료" }
+      ]
+    },
+    {
+      "id": "story5",
+      "title": "5~6. 메인 스토리 마지막",
+      "items": [
+        { "id": "story5.commission", "text": "주민 창작 의뢰 하나 완료 → 5단계 완료" },
+        { "id": "story6.clues", "text": "다섯 보물 단서 조합하기 화면이 열리고 정답이면 넘어간다" },
+        { "id": "story6.rubberduck", "must": true, "text": "석촌호수 러버덕을 보면 엔딩 연출 → 완료 보상 1,000냥 한 번 · 비밀 작업실 열림" },
+        { "id": "story.pause", "text": "[나중에 진행할게] → [이어서 진행할게] 가 되고, 김싸피 따라오기 켜고 끄기가 된다" },
+        { "id": "story.panel", "text": "미션 패널 접기/펴기 · 다음 할 일 하나만 강조 · 길 안내 버튼이 맞는 곳으로 간다" },
+        { "id": "story.locked", "text": "아직 안 연 콘텐츠(예: 1단계에서 부동산 · 레이스)는 막히고 이유가 쉽게 뜬다" },
+        { "id": "story.admin-move", "text": "관리자 [유저] 에서 테스트 계정 스토리 단계를 옮기면 게임에 바로 반영된다" }
       ]
     },
     {
       "id": "world",
       "title": "섬 · 이동",
       "items": [
-        { "id": "world.walk", "text": "WASD · 클릭 이동 · 점프 · 초고속 달리기가 된다" },
-        { "id": "world.car", "text": "V 로 내 차를 불러 타고 내릴 수 있다" },
-        { "id": "world.cab", "text": "폰 택시로 다른 구에 가고 벨이 빠진다" },
-        { "id": "world.map", "text": "M 지도에서 장소를 찾아 길 안내가 된다" }
+        { "id": "world.walk", "must": true, "text": "WASD · 클릭 이동 · 점프 · 초고속 달리기가 되고 벽 · 물에 끼지 않는다" },
+        { "id": "world.car", "must": true, "text": "V 로 내 차를 불러 타고 내릴 수 있다 · 다리 · 좁은 길에서도 안 끼인다" },
+        { "id": "world.cab", "text": "폰 택시로 다른 구에 가고 냥이 빠진다 (내 집 · 땅이 있는 곳은 무료)" },
+        { "id": "world.map", "must": true, "text": "M 지도에서 장소를 찾아 길 안내 · 자동 걷기 · 자동 운전이 된다" },
+        { "id": "world.subway", "text": "2호선 역에서 타고 다른 역에 내린다 · 시간표 표시가 맞다" },
+        { "id": "world.watertaxi", "text": "여의도 수상택시 · 바다 배 타기가 된다" },
+        { "id": "world.ride-along", "text": "친구 차 옆자리에 타고 같이 움직인다 · 운전자가 내리면 정리된다" },
+        { "id": "world.camera", "text": "1인칭 보기 · 실내 따라오는 카메라 · 건물 안 들어가기/나오기가 된다" },
+        { "id": "world.night", "text": "밤이 되면 창문 불 · 야경이 켜지고 너무 어둡지 않다" },
+        { "id": "world.bgm", "text": "장소마다 배경음악이 바뀌고, 음악 끄기 · 볼륨 · HUD 크기 설정이 저장된다" },
+        { "id": "world.afk", "text": "오래 가만히 있으면 조는 모션 → 움직이면 바로 풀린다" }
       ]
     },
     {
       "id": "social",
       "title": "같이 놀기",
       "items": [
-        { "id": "social.see", "text": "두 브라우저로 들어가 서로 움직임이 보인다" },
-        { "id": "social.chat", "text": "섬 채팅 · 친구 1:1 메시지가 오간다" },
-        { "id": "social.mail", "text": "폰 메일에 새 메일 알림이 뜨고 읽음 처리가 된다" }
+        { "id": "social.see", "must": true, "text": "두 브라우저로 들어가 서로 움직임 · 옷 · 차가 보인다" },
+        { "id": "social.chat", "must": true, "text": "섬 채팅 · 친구 1:1 메시지가 오간다 · 지난 대화가 보인다" },
+        { "id": "social.chat-filter", "text": "욕설은 가려지고 일반 말은 안 가려진다 · 도배하면 잠깐 막힌다" },
+        { "id": "social.report", "text": "채팅 신고 버튼 → 관리자 [신고함] 에 뜬다" },
+        { "id": "social.mail", "text": "폰 메일에 새 메일 알림이 뜨고 읽음 처리가 된다" },
+        { "id": "social.friend", "text": "친구 추가 → 지도에 친구 위치가 보인다" },
+        { "id": "social.voice", "text": "가까이 있는 사람 음성 대화가 들리고, 마이크 끄기가 된다" },
+        { "id": "social.emote", "text": "감정표현 · 춤 모션이 다른 사람에게도 보인다" },
+        { "id": "social.title", "text": "프로필 칭호를 고르면 이름 위에 뜬다" }
       ]
     },
     {
       "id": "economy",
-      "title": "벨 · 가게",
+      "title": "냥 · 가게 · 집",
       "items": [
-        { "id": "economy.quest", "text": "오늘의 퀘스트를 끝내고 보상을 받는다" },
-        { "id": "economy.shop", "text": "옷 가게에서 옷을 사고 옷장에서 갈아입는다" },
-        { "id": "economy.house", "text": "부동산에서 집을 보고 내 집에 들어간다" }
+        { "id": "economy.quest", "text": "오늘의 퀘스트를 끝내고 보상을 받는다 · 하루 지나면 새로 바뀐다" },
+        { "id": "economy.shop", "must": true, "text": "옷 가게(부티크)에서 입어 보기 → 사기 → 옷장에서 갈아입기 · 냥이 맞게 빠진다" },
+        { "id": "economy.salon", "text": "미용실 머리 · 성형외과 얼굴 바꾸기 → 저장되고 다른 사람에게도 보인다" },
+        { "id": "economy.house", "text": "부동산에서 집을 보고 내 집에 들어간다" },
+        { "id": "economy.deco", "text": "가구점에서 가구 사기 · 벽지 · 바닥 색 바꾸기 → 저장된다" },
+        { "id": "economy.bank", "text": "은행 대출 받기 · 갚기 · 상환 알림 메일 · 복권 사기가 된다" },
+        { "id": "economy.flower", "text": "꽃집에서 꽃 사기 · 선물하기 (하루 한도 지켜짐)" },
+        { "id": "economy.bag", "text": "가방 · 지갑에 가진 물건과 냥이 맞게 보이고, 냥 기록이 남는다" },
+        { "id": "economy.double", "must": true, "text": "사기 버튼을 빠르게 여러 번 눌러도 한 번만 사진다 (냥 두 번 안 빠짐)" }
+      ]
+    },
+    {
+      "id": "life",
+      "title": "낚시 · 농사 · 오리배",
+      "items": [
+        { "id": "life.fishing", "text": "한강 · 바다 낚시: 찌 던지기 → 입질 → 잡기 → 3D 물고기가 보인다" },
+        { "id": "life.boat-fishing", "text": "배 자동 이동 → 낚시 구역마다 다른 물고기가 나온다" },
+        { "id": "life.fishdex", "text": "물고기 도감에 새로 잡은 물고기가 등록되고 보상이 들어온다" },
+        { "id": "life.fish-market", "text": "노량진 수산시장에서 물고기 팔기 (하루 판매 한도 지켜짐)" },
+        { "id": "life.farm", "text": "농장섬 텃밭 물 · 비료 주기 → 시간 지나면 자라고 수확된다 · 나갔다 와도 유지" },
+        { "id": "life.duckboat-multi", "text": "오리배에 둘이 같이 타고 한 판 끝낸다" }
       ]
     },
     {
       "id": "games",
-      "title": "미니게임 · 레이스",
+      "title": "미니게임 · 레이스 · 배틀",
       "items": [
-        { "id": "games.kart", "text": "카트 레이스를 한 판 끝내고 기록이 랭킹에 오른다" },
-        { "id": "games.casino", "text": "카지노 룰렛 한 판 → 벨이 맞게 늘거나 준다" },
-        { "id": "games.soccer", "text": "축구 방에 둘이 들어가 한 판 끝낸다" }
+        { "id": "games.kart", "must": true, "text": "카트 레이스 한 판 끝내고 기록이 랭킹에 오른다 (고스트 · 시즌 랭킹 표시)" },
+        { "id": "games.kart-multi", "text": "레이스 방에 둘이 들어가 같이 달리고 순위가 맞다 · 아이템전 아이템이 된다" },
+        { "id": "games.f1", "text": "F1 섬 그랑프리 한 판 · 결과가 서버에 저장된다" },
+        { "id": "games.casino", "text": "카지노 칩 바꾸기 → 룰렛 · 슬롯 · 블랙잭 한 판 → 냥(칩)이 맞게 늘거나 준다" },
+        { "id": "games.poker", "text": "카지노 포커에 둘이 앉아 한 판 끝낸다 · 한 명이 나가도 판이 안 멈춘다" },
+        { "id": "games.soccer", "text": "축구 방에 둘이 들어가 한 판 끝낸다" },
+        { "id": "games.battle", "must": true, "text": "그린 총 배틀: 빠른 매칭 → 대기실 팀 고르기 → 한 판 끝 → 결과 · 경험치 화면" },
+        { "id": "games.battle-leave", "text": "배틀 중 창을 닫았다 와도 방이 꼬이지 않고 다음 판 들어갈 수 있다" },
+        { "id": "games.minigame", "text": "벌레 잡기 · 손 게임 등 미니게임 한 판 · 연습 모드가 된다" },
+        { "id": "games.coop", "text": "같이 짓기(공사) 퀘스트에 둘이 참여해 단계가 올라간다" },
+        { "id": "games.xp", "text": "게임 끝나면 경험치 · 레벨 · 시즌 보상이 맞게 오른다" }
       ]
     },
     {
       "id": "create",
-      "title": "만들기",
+      "title": "만들기 · AI",
       "items": [
-        { "id": "create.draw", "text": "차 그리기 → 3D 차로 저장하고 타 본다" },
-        { "id": "create.npc", "text": "주민에게 말을 걸어 대답을 듣는다" }
+        { "id": "create.draw", "must": true, "text": "차 그리기 (옆 · 앞) → 3D 차로 저장하고 타 본다 · 다른 사람에게도 보인다" },
+        { "id": "create.ai-fail", "text": "AI 생성이 실패하면 냥이 돌아오고 '다시 해 보기' 안내가 뜬다" },
+        { "id": "create.paint", "text": "차 색칠 · 옷 · 머리 직접 그리기가 저장된다" },
+        { "id": "create.market", "text": "창작 마켓에 올리기 → 다른 계정이 사기 → 판 사람에게 냥이 들어온다" },
+        { "id": "create.npc", "must": true, "text": "주민에게 말을 걸어 대답을 듣는다 (10초 안 · 이상한 말 · 반복 없음)" },
+        { "id": "create.npc-follow", "text": "주민 따라오기 · 부탁 받기 · 친해지기 수치가 오른다" },
+        { "id": "create.studio", "text": "스토리 완료 계정에서 비밀 작업실 · 데모데이가 열린다" },
+        { "id": "create.learning", "text": "멀티캠퍼스 학습 건물에서 수업 듣기 → 칭호 고르기" }
+      ]
+    },
+    {
+      "id": "mobile",
+      "title": "휴대폰 · 다른 브라우저",
+      "items": [
+        { "id": "ops.mobile", "must": true, "text": "휴대폰 브라우저에서 조이스틱으로 움직이고 폰 메뉴가 열린다" },
+        { "id": "mobile.buttons", "text": "휴대폰에서 실내 버튼 · 차 타기 · 채팅 입력 · 대화 버튼이 손가락으로 눌린다" },
+        { "id": "mobile.rotate", "text": "휴대폰을 가로 · 세로로 돌려도 화면이 깨지지 않는다" },
+        { "id": "mobile.safari", "text": "아이폰 사파리 · 갤럭시 삼성 인터넷에서 로그인하고 섬에 들어간다" },
+        { "id": "mobile.lowend", "text": "오래된 노트북 · 폰에서 끊기지 않고 움직일 만하다 (프레임 20 이상)" }
       ]
     },
     {
       "id": "ops",
-      "title": "운영",
+      "title": "운영 · 관리자",
       "items": [
         { "id": "ops.feedback", "text": "폰 [버그 · 의견] 으로 스크린샷과 함께 보내면 관리자 QA 보드에 뜬다" },
         { "id": "ops.reply", "text": "QA 보드에서 공개 답장을 쓰면 유저 폰 메일로 간다" },
-        { "id": "ops.maintenance", "text": "점검을 켜면 일반 유저는 점검 화면, 관리자는 그대로 들어온다" },
-        { "id": "ops.mobile", "text": "휴대폰 브라우저에서 조이스틱으로 움직이고 폰 메뉴가 열린다" }
+        { "id": "ops.maintenance", "must": true, "text": "점검을 켜면 일반 유저는 점검 화면, 관리자는 그대로 들어온다 · 끄면 바로 풀린다" },
+        { "id": "ops.notice", "text": "공지를 쓰면 접속 중인 유저 폰에 뜬다" },
+        { "id": "ops.coins", "text": "관리자가 테스트 계정에 냥을 주고 빼면 바로 반영되고 감사 로그에 남는다" },
+        { "id": "ops.sanction", "text": "채팅 금지 · 접속 금지 제재가 걸리고 풀린다" },
+        { "id": "ops.switches", "text": "기능 스위치로 기능(예: 카지노)을 끄면 게임에서 막히고 켜면 돌아온다" },
+        { "id": "ops.dashboard", "text": "대시보드 접속자 수 · 운영 상태(서버 · 워커 · NPC 릴레이)가 초록이다" },
+        { "id": "ops.admin-login", "text": "일반 계정으로 /admin 에 들어가면 막힌다" }
+      ]
+    },
+    {
+      "id": "release",
+      "title": "배포 직전 · 직후",
+      "items": [
+        { "id": "release.ci", "must": true, "text": "main 파이프라인 테스트가 전부 초록이고 마이그레이션이 운영 DB 에 오류 없이 적용됐다" },
+        { "id": "release.backup", "must": true, "text": "배포 전 DB 백업을 떴다" },
+        { "id": "release.health", "must": true, "text": "배포 뒤 서버 · 워커 · 프런트가 살아 있고 5분 동안 500 오류가 늘지 않는다", "how": "관리자 [운영 상태] · 서버 로그" },
+        { "id": "release.old-account", "must": true, "text": "배포 전에 쓰던 옛 계정으로 들어가도 냥 · 집 · 차 · 스토리 단계가 그대로다" },
+        { "id": "release.cache", "text": "새 버전이 캐시 없이 바로 보인다 (옛 화면 · 흰 화면 없음)" },
+        { "id": "release.load", "text": "10명 이상 동시에 들어가도 렉 · 끊김이 심하지 않다" },
+        { "id": "release.qa-board", "text": "QA 보드에 '높음' 우선순위로 열린 티켓이 없다" }
       ]
     }
   ]
