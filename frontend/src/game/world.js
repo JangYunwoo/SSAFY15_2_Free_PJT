@@ -9,6 +9,7 @@ import { warpZ } from './mapConst.js';
 import { duckDockZ } from './duckDock.js';
 import { buildTrees, buildBridges, vcMat, vcMatFor, treeGeometry } from './city.js';
 import { flowerGeometries, lampGeometries, lampBannerMaterial } from './nature.js';
+import { FLOWER_DETAIL_DISTANCE, TREE_DETAIL_DISTANCE, WorldTransitionBudget, selectWorldCellVisibility, selectWorldDetailGeometry } from './worldDetail.js';
 import { duckBoatGeometry } from './animalModels.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildGangwonCasino } from './gangwonCasino.js';
@@ -44,6 +45,7 @@ import ROADS from '../data/roads.json';
 import { SHADOW_SNAP_TEXELS, snapShadowCenter } from './shadowSnap.js';
 import { configureWorldShadow } from './worldShadow.js';
 import { insideArenaFlowerClearance } from './coopSiteLayout.js';
+import { WORLD_DECOR_CELL, WorldCellActivationIndex, worldCellBounds, worldCellEdgeDistance, worldCellKey } from './worldCells.js';
 
 // ============================================================
 //  동글서울 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -152,15 +154,15 @@ export const TREE_FIX = [
   { x: 4.219, z: 14.301, dx: -1.5 }, // 2026-11-02: 그 왼쪽 초록나무를 조금 더 왼쪽으로
 ];
 const SHADOW_R = 30;     // 해 그림자를 그리는 반경 (내 주변)
-const TREE_SHADOW_R = SHADOW_R * 1.5 + 17; // 나무 구역(24칸) 가운데까지 거리: 그림자 상자 대각선 + 구역 반 대각선
-const TREE_LOD_R = 60;   // 이보다 먼 나무 구역은 잎을 줄인 나무로 (city.js treeGeometry lod)
-const LAMP_CELL = 24;    // 가로등을 묶어 그리는 구역 크기 (나무 구역과 같게 → TREE_SHADOW_R 그대로)
+const TREE_SHADOW_R = SHADOW_R * 1.5;
+const TREE_LOD_R = TREE_DETAIL_DISTANCE; // 이보다 먼 나무 구역은 잎을 줄인 나무로 (city.js treeGeometry lod)
+const LAMP_CELL = WORLD_DECOR_CELL;
 const CHUNK = 32;        // 섬 전체에 걸친 큰 합본 메시(강둑 · 다리)를 쪼개는 구역 크기 (splitBigMeshes)
 const CHUNK_MIN_TRIS = 50000;
-const _ident = new THREE.Matrix4(), _bend = new THREE.Vector3(), _sunAt = new THREE.Vector3();
-const FLOWER_CELL = 32;  // 꽃을 묶어 그리는 구역 크기
+const _ident = new THREE.Matrix4(), _bend = new THREE.Vector3(), _sunAt = new THREE.Vector3(), _animalDir = new THREE.Vector3();
+const FLOWER_CELL = WORLD_DECOR_CELL;
 const FLOWER_FAR = 70;   // 이보다 먼 구역의 꽃은 안 그림 (멀면 점보다 작음)
-const FLOWER_LOD_R = 40; // 이보다 먼 구역의 꽃은 성긴 꽃으로 (nature.js flowerGeometries lod)
+const FLOWER_LOD_R = FLOWER_DETAIL_DISTANCE; // 이보다 먼 구역의 꽃은 성긴 꽃으로 (nature.js flowerGeometries lod)
 const SHADOW_SCAN = 8;
 const LAMP_DIM = new THREE.Color('#ffe7a8'), LAMP_LIT = new THREE.Color('#fff4d0');   // 그림자 표시를 확인할 씬 자식 수 (프레임마다)
 
@@ -278,6 +280,8 @@ export class World {
       im.frustumCulled = true;
       this.chunks.push(im);
     }
+    this.treeCellActivation ||= new WorldCellActivationIndex();
+    this.treeCellActivation.rebuild(this.treeMeshes || []);
   }
 
   // 섬 전체에 걸친 큰 합본 메시(강둑 · 다리)를 CHUNK 구역으로 쪼갬
@@ -665,10 +669,10 @@ export class World {
     this.colliders = this.colliders.filter(keep);
     for (const [k, list] of this.cgrid) this.cgrid.set(k, list.filter(keep));
     for (const t of moved) if (this.treeList.includes(t)) this.addCollider({ type: 'c', x: t.x, z: t.z, r: 0.42 * t.s, decor: true }); // 옮긴 자리 충돌 원 (scatter plant 와 같은 크기)
-    // 가까운 곳만 그리도록 24칸 구역으로 나눠서 인스턴싱
+    // 가까운 곳만 그리도록 장식 구역으로 나눠서 인스턴싱
     const cells = new Map();
     for (const t of this.treeList) {
-      const key = `${Math.floor(t.x / 24)},${Math.floor(t.z / 24)}`;
+      const key = worldCellKey(t.x, t.z);
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(t);
     }
@@ -806,15 +810,15 @@ export class World {
       if (!list.length) continue;
       // LAMP_CELL 구역별로 묶음: 먼 구역은 안 그리고 해 그림자는 주변만 (나무와 같은 update 의 treeMeshes)
       const cells = new Map();
-      for (const p of list) { const key = `${Math.floor(p.x / LAMP_CELL)},${Math.floor(p.z / LAMP_CELL)}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push(p); }
-      for (const [key, cell] of cells) {
-        const [ix, iz] = key.split(',').map(Number);
+      for (const p of list) { const key = worldCellKey(p.x, p.z, LAMP_CELL); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(p); }
+      for (const cell of cells.values()) {
+        const bounds = worldCellBounds(cell);
         // 큰 깃발 가로등(hallBig)은 깃발 천을 따로 (lampBannerMaterial · 무늬 텍스처를 나중에 갈아 끼움)
         for (const [g, mt] of [[L[kind].body, vcMat()], [L[kind].glass, this.lampBulb], ...(L[kind].banner ? [[L[kind].banner, lampBannerMaterial()]] : [])]) {
           const im = new THREE.InstancedMesh(g, mt, cell.length);
           // 등이 길 쪽을 보게 (팔이 길과 나란히)
           cell.forEach((p, i) => { dummy.position.set(p.x, this.groundY(p.x, p.z), p.z); dummy.rotation.set(0, p.ry || 0, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); // 언덕 위면 땅 높이에
-          im.frustumCulled = false; im.userData.c = [(ix + 0.5) * LAMP_CELL, (iz + 0.5) * LAMP_CELL];
+          im.frustumCulled = false; im.userData.c = bounds.center; im.userData.radius = bounds.radius;
           this.scene.add(im); this.lampMeshes.push(im); this.treeMeshes.push(im);
         }
       }
@@ -962,7 +966,7 @@ export class World {
     fpos.forEach((p, i) => {
       // 이미 뽑은 난수와 원래 인덱스는 유지해 현장 밖 꽃·다른 소품의 배치를 바꾸지 않는다.
       if(insideArenaFlowerClearance(p[0],p[1]))return;
-      const key = `${Math.floor(p[0] / FLOWER_CELL)},${Math.floor(p[1] / FLOWER_CELL)}`;
+      const key = worldCellKey(p[0], p[1], FLOWER_CELL);
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(i);
     });
@@ -985,12 +989,13 @@ export class World {
         cx += p[0]; cz += p[1];
       });
       cx /= list.length; cz /= list.length;
+      const radius = list.reduce((max, i) => Math.max(max, Math.hypot(fpos[i][0] - cx, fpos[i][1] - cz)), 0);
       for (const [fm, k] of [[sm, 'stem'], [tm, 'tulip'], [cm, 'cosmos']]) {
         if (!fm.count) continue;
         fm.frustumCulled = false;
         // 꽃 그림자는 작아서 안 보임: 그림자 그리기에서 빼고 받기만
         fm.castShadow = false; fm.receiveShadow = true; fm.userData.shadowSet = true;
-        fm.userData.c = [cx, cz]; fm.userData.far = FLOWER_FAR;
+        fm.userData.c = [cx, cz]; fm.userData.radius = radius; fm.userData.far = FLOWER_FAR;
         fm.userData.lod = [geo[k], lo[k]]; fm.userData.lodR = FLOWER_LOD_R;
         this.scene.add(fm); this.treeMeshes.push(fm);
       }
@@ -1109,11 +1114,27 @@ export class World {
     U.stOn.value = 0;
     // 멀리 있는 나무 구역은 안 그림 (휘는 지평선 때문에 자동 컬링 대신 거리로)
     //  해 그림자도 그림자 상자(SHADOW_R) 근처 구역만: 나무는 컬링을 꺼 둬서 그대로 두면 125 안 나무가 전부 그림자 그리기에 들어감
-    if (viewPos) for (const im of this.treeMeshes || []) {
-      const c = im.userData.c, d = Math.hypot(c[0] - viewPos.x, c[1] - viewPos.z);
-      im.visible = d < (im.userData.far || 125) * (this.viewRange || 1); // 전망대에서 보는 동안은 더 멀리 (tour.js VIEW)
-      if (im.userData.lod) im.geometry = im.userData.lod[d < (im.userData.lodR || TREE_LOD_R) ? 0 : 1];
-      if (im.userData.castable) im.castShadow = d < TREE_SHADOW_R;
+    if (viewPos) {
+      const selection = this.treeCellActivation?.select(viewPos.x, viewPos.z, this.viewRange || 1);
+      for (const im of selection?.inactive || []) im.visible = false;
+      this.worldTransitionBudget ||= new WorldTransitionBudget();
+      this.worldTransitionBudget.beginFrame();
+      for (const im of selection?.active || this.treeMeshes || []) {
+        const c = im.userData.c;
+        if (!c) { im.visible = true; continue; }
+        const centerDistance = Math.hypot(c[0] - viewPos.x, c[1] - viewPos.z);
+        const d = worldCellEdgeDistance(centerDistance, im.userData.radius);
+        const far = (im.userData.far || 125) * (this.viewRange || 1);
+        const visible = selectWorldCellVisibility(im.visible, d, far);
+        if (!visible) { im.visible = false; continue; }
+        if (im.userData.lod) {
+          const geometry = selectWorldDetailGeometry(im.userData.lod, d, im.userData.lodR || TREE_LOD_R, im.geometry);
+          const geometryReady = this.worldTransitionBudget.apply(im, 'geometry', geometry, d);
+          if (!geometryReady && !im.visible) continue;
+        }
+        this.worldTransitionBudget.apply(im, 'visible', true, d); // 전망대에서 보는 동안은 더 멀리 (tour.js VIEW)
+        if (im.userData.castable) im.castShadow = d < TREE_SHADOW_R;
+      }
     }
     this.railway?.update(dt);
     for (const tex of this.spinners || []) tex.offset.y = (tex.offset.y - dt * 0.6) % 1; // 미용실 기둥
@@ -1140,13 +1161,13 @@ export class World {
         }
       } else {
         ud.body.rotation.x = 0;
-        const dir = ud.target.clone().sub(a.position).normalize();
+        const dir = _animalDir.copy(ud.target).sub(a.position).normalize();
         a.position.addScaledVector(dir, Math.min(d, dt * 1.6));
         a.rotation.y = Math.atan2(dir.x, dir.z);
         a.position.y = Math.abs(Math.sin(t * 16)) * 0.06;
       }
       if (playerPos && a.position.distanceTo(playerPos) < 1.4) {
-        const away = a.position.clone().sub(playerPos).setY(0).normalize().multiplyScalar(2.5).add(a.position);
+        const away = _animalDir.copy(a.position).sub(playerPos).setY(0).normalize().multiplyScalar(2.5).add(a.position);
         if (this.canWalk(away.x, away.z, 0.3)) ud.target.copy(away);
       }
     }
@@ -1155,7 +1176,7 @@ export class World {
       const ud = p.userData;
       if (ud.fly > 0) {
         ud.fly -= dt;
-        const dir = ud.target.clone().sub(p.position).setY(0);
+        const dir = _animalDir.copy(ud.target).sub(p.position).setY(0);
         const d = dir.length();
         if (d > 0.05) { p.position.addScaledVector(dir.normalize(), Math.min(d, dt * 4)); p.rotation.y = Math.atan2(dir.x, dir.z); }
         p.position.y = Math.max(0, Math.sin(Math.min(1, 1 - ud.fly / 1.4) * Math.PI) * 1.6);
@@ -1191,7 +1212,7 @@ export class World {
         if (this.canWalk(nx, nz, 0.4)) cu.target.set(nx, 0, nz);
       }
     } else {
-      const dir = cu.target.clone().sub(cat.position).normalize();
+      const dir = _animalDir.copy(cu.target).sub(cat.position).normalize();
       cat.position.addScaledVector(dir, Math.min(cd, dt * 1.2));
       catMoving = true; yaw = Math.atan2(dir.x, dir.z);
     }
