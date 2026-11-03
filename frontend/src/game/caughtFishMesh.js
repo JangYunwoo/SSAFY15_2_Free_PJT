@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { fishArt, fishSvg } from '../fishdex/fishArt.js';
+import { fishArt } from '../fishdex/fishArt.js';
+import { basic, toonMat } from './toon.js';
 import { fishSideOutline } from '../fishdex/fishSilhouette.js';
 
 // 낚아 올린 물고기 (필드 낚시): 줄 끝에 입이 걸려 매달린 모습. 머리 = +X 로 만들고 매달 때 세운다.
-//  입체는 2D 도감 그림에서 만든다: 옆모습 윤곽(fishSideOutline)의 등 · 배 높이를 앞모습 너비 비율(aspect)로 부풀린 몸통.
-//  그 위에 2D 옆모습 그림(fishSvg)을 옆에서 비춰 입힌다 → 도감 · 카드와 같은 무늬 · 볼터치 · 지느러미 (우리 게임 그림 결).
-//  지느러미 · 꼬리는 같은 그림을 오린 얇은 판 (꼬리판은 따로 퍼덕임). 그림을 못 그리는 곳(테스트 · 오래된 브라우저)은
-//  등 · 옆 · 배 색(fishArt 와 같은 값) + 단순 지느러미로 보인다.
+//  섬 그림체(toon.js)로 그린다: 3단 툰 재질 · 파스텔 색 · 외곽선 없음 · 콩알 눈 + 발그레 볼 (주민 기본 얼굴과 같은 결).
+//  입체는 2D 도감 옆모습 윤곽(fishSideOutline)의 등 · 배 높이를 앞모습 너비 비율(aspect)로 부풀린 몸통.
+//  등 · 옆 · 배 색은 fishArt 와 같은 값 (정점색), 지느러미 · 꼬리는 살짝 두께가 있는 둥근 판 (꼬리판은 따로 살랑).
 //  저폴리(몸 16×12 + 판 몇 장)라 한 마리만 띄우는 필드 낚시에서 가볍다.
 
 // 길이(m)는 실제 길이(cm)를 보기 좋게 줄인 값.
@@ -55,7 +55,6 @@ function shade(y, colors, out) {
 }
 
 const RING = 12;
-const SVG_W = 120, SVG_H = 60;
 
 /** 2D 옆모습 윤곽 → 모델 좌표 (몸 길이 1, 몸 가운데 = 0, 머리 = +X, 위 = +Y) */
 function outlineFrame(shape) {
@@ -64,17 +63,15 @@ function outlineFrame(shape) {
   return { o, S, mx: (x) => (x - cx) * S, my: (y) => -(y - o.cy) * S };
 }
 
-// 옆모습 등 · 배 높이를 앞모습 너비 비율로 부풀린 몸통. UV 는 옆모습 그림 좌표 (옆에서 비춘 그림)
+// 옆모습 등 · 배 높이를 앞모습 너비 비율로 부풀린 몸통 (정점색: 등 → 옆 → 배)
 function bodyGeometry(shape, colors) {
   const { o, mx, my } = outlineFrame(shape);
-  const pos = [], uv = [], col = [], index = [], color = new THREE.Color();
+  const pos = [], col = [], index = [], color = new THREE.Color();
   for (const s of o.samples) {
     const yc = (s.top + s.bot) / 2, ry = ((s.bot - s.top) / 2) * CHUBBY_H, rz = ry * Math.min(1, o.aspect * CHUBBY_W);
     for (let j = 0; j <= RING; j++) {
       const a = (j / RING) * Math.PI * 2, c = Math.cos(a);
-      const ySvg = yc - ry * c;
-      pos.push(mx(s.x), my(ySvg), (Math.sin(a) * rz) / o.len);
-      uv.push(s.x / SVG_W, 1 - ySvg / SVG_H);
+      pos.push(mx(s.x), my(yc - ry * c), (Math.sin(a) * rz) / o.len);
       shade(c, colors, color);
       col.push(color.r, color.g, color.b);
     }
@@ -87,46 +84,21 @@ function bodyGeometry(shape, colors) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(index);
   g.computeVertexNormals();
   return g;
 }
 
-// 옆모습 그림을 오린 판: SVG x 구간 [x0, x1] 만 (꼬리판 · 지느러미판)
-function cardGeometry(shape, x0, x1) {
-  const { mx, my } = outlineFrame(shape);
-  const g = new THREE.PlaneGeometry(mx(x1) - mx(x0), my(0) - my(SVG_H));
-  g.translate((mx(x0) + mx(x1)) / 2, (my(0) + my(SVG_H)) / 2, 0);
-  const uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setX(i, (x0 + uv.getX(i) * (x1 - x0)) / SVG_W);
-  return g;
-}
-
-/** 옆모습 그림을 텍스처로 (브라우저만 · 다 그리면 onReady(texture)). 그릴 수 없으면 아무것도 안 함 */
-export function loadFishSideTexture(fish, onReady) {
-  if (typeof document === 'undefined' || typeof Image === 'undefined') return;
-  const svg = fishSvg(fish, 'fish3d', 'side').replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${SVG_W * 4}" height="${SVG_H * 4}" `);
-  const img = new Image();
-  img.onload = () => {
-    const c = document.createElement('canvas');
-    c.width = SVG_W * 4; c.height = SVG_H * 4;
-    c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    onReady(tex);
-  };
-  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
-function flatPart(points, material) {
+// 지느러미 · 꼬리: 살짝 두께가 있고 모서리가 둥근 판 (섬 소품처럼 말랑한 장난감 결)
+function finPart(points, material, thick = 0.018) {
   const shape = new THREE.Shape();
   shape.moveTo(...points[0]);
   for (const point of points.slice(1)) shape.lineTo(...point);
   shape.closePath();
-  return new THREE.Mesh(new THREE.ShapeGeometry(shape), material);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: true, bevelThickness: thick * 0.5, bevelSize: thick * 0.45, bevelSegments: 1, curveSegments: 1 });
+  g.translate(0, 0, -thick / 2);
+  return new THREE.Mesh(g, material);
 }
 
 // 등급 S · S+ : 몸 둘레를 맴도는 반짝이
@@ -152,20 +124,21 @@ export function buildCaughtFish(fish) {
   const pivot = new THREE.Group();
   const group = new THREE.Group();
 
-  const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }); // 번들거리지 않게 (말랑한 인형 느낌)
-  const finMat = new THREE.MeshStandardMaterial({ color: art.back, roughness: 0.7, side: THREE.DoubleSide });
-  const softFinMat = new THREE.MeshStandardMaterial({ color: art.base, roughness: 0.7, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+  // 섬 재질 (3단 툰 · 지평선 휨 · 낮/노을 색 보정). 이 물고기만 쓰는 재질이라 dispose 해도 다른 것에 영향 없음
+  const bodyMat = toonMat({ vertexColors: true });
+  const finMat = toonMat({ color: art.fin, side: THREE.DoubleSide });
+  const tailMat = toonMat({ color: art.back, side: THREE.DoubleSide });
   const shape = BODY[fish?.shape] ? fish.shape : 'stream';
   const frame = outlineFrame(shape);
   const body = new THREE.Mesh(bodyGeometry(shape, colors), bodyMat);
   body.name = 'body';
   group.add(body);
 
-  // 꼬리: 꼬리자루에서 퍼덕이도록 따로 돈다
+  // 꼬리: 꼬리자루에서 살랑이도록 따로 돈다
   const tailPivot = new THREE.Group();
   tailPivot.position.x = -0.47;
   const t = p.tail;
-  const tail = flatPart([[0.03, 0], [-t, t * 0.95], [-t * 0.55, 0], [-t, -t * 0.95]], finMat);
+  const tail = finPart([[0.03, 0], [-t, t * 0.95], [-t * 0.55, 0], [-t, -t * 0.95]], tailMat, 0.022);
   tail.name = 'tail';
   tailPivot.add(tail);
   group.add(tailPivot);
@@ -174,19 +147,19 @@ export function buildCaughtFish(fish) {
   const bottom = (u) => top(u) * (1 + p.belly);
   // 등지느러미 · 배지느러미 · 뒷지느러미
   if (p.dorsal > 0) {
-    const d = flatPart([[-0.2, top(0.3) - 0.02], [-0.06, top(0.45) + p.dorsal], [0.12, top(0.62) - 0.02]], finMat);
+    const d = finPart([[-0.2, top(0.3) - 0.02], [-0.06, top(0.45) + p.dorsal], [0.12, top(0.62) - 0.02]], finMat);
     d.name = 'dorsal';
     group.add(d);
   }
-  const ventral = flatPart([[0.02, -bottom(0.52) + 0.02], [-0.06, -bottom(0.5) - p.dorsal * 0.55], [0.1, -bottom(0.6) + 0.02]], finMat);
+  const ventral = finPart([[0.02, -bottom(0.52) + 0.02], [-0.06, -bottom(0.5) - p.dorsal * 0.55], [0.1, -bottom(0.6) + 0.02]], finMat);
   ventral.name = 'ventral';
-  const anal = flatPart([[-0.28, -bottom(0.22) + 0.01], [-0.3, -bottom(0.2) - p.dorsal * 0.45], [-0.16, -bottom(0.32) + 0.01]], finMat);
+  const anal = finPart([[-0.28, -bottom(0.22) + 0.01], [-0.3, -bottom(0.2) - p.dorsal * 0.45], [-0.16, -bottom(0.32) + 0.01]], finMat);
   group.add(ventral, anal);
 
   // 가슴지느러미 (양옆, 아가미 뒤)
   const pectorals = [];
   for (const side of [-1, 1]) {
-    const fin = flatPart([[0, 0], [-0.13, 0.03], [-0.11, -0.05]], softFinMat);
+    const fin = finPart([[0, 0], [-0.13, 0.03], [-0.11, -0.05]], finMat, 0.012);
     fin.position.set(0.24, -p.h * 0.08, side * 0.5 * profile(0.74, p) * p.w * 0.95);
     fin.rotation.y = side * 0.5;
     fin.userData.side = side;
@@ -195,66 +168,51 @@ export function buildCaughtFish(fish) {
     group.add(fin);
   }
 
-  // 눈: 2D 옆모습 눈 자리에 흰자 · 눈동자 · 하이라이트 (그림의 눈과 겹쳐 튀어나온 눈)
+  // 얼굴: 주민 기본 얼굴처럼 콩알 눈(반사광 하나) + 발그레 볼
   const [ex, ey, er] = frame.o.eyes[0];
-  const eyeR = THREE.MathUtils.clamp(er * frame.S * 1.6, 0.04, 0.09); // 큰 눈 (그림의 눈보다 크게 덮어 또렷하게)
+  const eyeR = THREE.MathUtils.clamp(er * frame.S * 0.95, 0.028, 0.055);
   const near = frame.o.samples.reduce((m, q) => (Math.abs(q.x - ex) < Math.abs(m.x - ex) ? q : m));
-  const ry = (near.bot - near.top) / 2, k = THREE.MathUtils.clamp((ey - (near.top + near.bot) / 2) / Math.max(1e-6, ry), -0.95, 0.95);
-  const eyeZ = Math.sqrt(1 - k * k) * ry * frame.o.aspect * frame.S;
-  const scleraGeo = new THREE.SphereGeometry(eyeR, 8, 6);
-  const pupilGeo = new THREE.SphereGeometry(eyeR * 0.7, 8, 6);
-  const glintGeo = new THREE.SphereGeometry(eyeR * 0.3, 6, 4);
-  const glint2Geo = new THREE.SphereGeometry(eyeR * 0.14, 6, 4);
-  const scleraMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 });
-  const pupilMat = new THREE.MeshStandardMaterial({ color: '#241b12', roughness: 0.2 });
-  const glintMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  const ry = ((near.bot - near.top) / 2) * CHUBBY_H;
+  const k = THREE.MathUtils.clamp((ey - (near.top + near.bot) / 2) / Math.max(1e-6, ry), -0.95, 0.95);
+  const eyeZ = Math.sqrt(1 - k * k) * ry * Math.min(1, frame.o.aspect * CHUBBY_W) * frame.S;
+  const beadGeo = new THREE.SphereGeometry(eyeR, 8, 6);
+  const glintGeo = new THREE.SphereGeometry(eyeR * 0.32, 6, 4);
+  const blushGeo = new THREE.CircleGeometry(eyeR * 1.15, 10);
+  const beadMat = toonMat({ color: '#1f2226' });
+  const glintMat = basic({ color: '#ffffff' });
+  const blushMat = basic({ color: '#ff8fa3', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   for (const side of [-1, 1]) {
     const eye = new THREE.Group();
     eye.name = 'eye';
-    eye.position.set(frame.mx(ex), frame.my(ey), side * Math.max(eyeZ - eyeR * 0.35, eyeR * 0.5));
-    eye.add(new THREE.Mesh(scleraGeo, scleraMat));
-    const pupil = new THREE.Mesh(pupilGeo, pupilMat);
-    pupil.position.set(eyeR * 0.1, 0, side * eyeR * 0.5);
+    eye.position.set(frame.mx(ex), frame.my(ey), side * Math.max(eyeZ - eyeR * 0.45, eyeR * 0.5));
+    const bead = new THREE.Mesh(beadGeo, beadMat);
+    bead.scale.set(0.9, 1.15, 0.7); // 세로로 살짝 긴 콩알
     const glint = new THREE.Mesh(glintGeo, glintMat);
-    glint.position.set(eyeR * 0.3, eyeR * 0.3, side * eyeR * 0.9);
+    glint.position.set(eyeR * 0.3, eyeR * 0.42, side * eyeR * 0.55);
     glint.name = 'glint';
-    const glint2 = new THREE.Mesh(glint2Geo, glintMat); // 아래쪽 작은 반짝 (만화 눈)
-    glint2.position.set(-eyeR * 0.15, -eyeR * 0.3, side * eyeR * 0.95);
-    eye.add(pupil, glint, glint2);
+    eye.add(bead, glint);
     group.add(eye);
+    const blush = new THREE.Mesh(blushGeo, blushMat);
+    blush.name = 'blush';
+    blush.scale.set(1, 0.6, 1);
+    blush.position.set(frame.mx(ex) - eyeR * 0.6, frame.my(ey) - eyeR * 2.2, side * eyeZ * 0.94);
+    blush.rotation.y = side > 0 ? 0 : Math.PI;
+    group.add(blush);
   }
-
-  // 2D 그림 판 (텍스처가 오면 켜고 단순 지느러미 · 꼬리는 끈다)
-  const cut = frame.o.base + 3;
-  const cardMat = new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide, transparent: true, alphaTest: 0.45 });
-  const finCard = new THREE.Mesh(cardGeometry(shape, cut, SVG_W), cardMat);
-  finCard.name = 'finCard';
-  const tailCard = new THREE.Mesh(cardGeometry(shape, 0, cut), cardMat);
-  tailCard.name = 'tailCard';
-  tailCard.position.x = -tailPivot.position.x; // 꼬리 축(tailPivot) 기준으로 되돌려 같은 자리에
-  finCard.visible = tailCard.visible = false;
-  group.add(finCard);
-  tailPivot.add(tailCard);
-  const simple = [tail, ventral, anal, group.getObjectByName('dorsal')].filter(Boolean);
-  const applyTexture = (tex) => {
-    if (!tex) return;
-    if (pivot.userData.disposed) { tex.dispose(); return; }
-    bodyMat.map = tex; bodyMat.vertexColors = false; bodyMat.needsUpdate = true;
-    cardMat.map = tex; cardMat.needsUpdate = true;
-    finCard.visible = tailCard.visible = true;
-    for (const m of simple) m.visible = false;
-    pivot.userData.texture = tex;
-  };
 
   if (p.whiskers) {
     const nose = 0.5, y = -top(0.95) * 0.3;
-    const pts = [];
-    for (const side of [-1, 1]) pts.push(nose - 0.03, y, side * 0.02, nose - 0.1, y - 0.1, side * 0.09);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    const w = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: art.line }));
-    w.name = 'whiskers';
-    group.add(w);
+    const whiskerMat = toonMat({ color: art.back });
+    const whiskers = new THREE.Group();
+    whiskers.name = 'whiskers';
+    for (const side of [-1, 1]) {
+      const from = new THREE.Vector3(nose - 0.03, y, side * 0.02), to = new THREE.Vector3(nose - 0.1, y - 0.1, side * 0.09);
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, from.distanceTo(to), 5), whiskerMat);
+      w.position.copy(from).add(to).multiplyScalar(0.5);
+      w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
+      whiskers.add(w);
+    }
+    group.add(whiskers);
   }
 
   const sparkle = RARE.has(fish?.grade) ? sparkles(p) : null;
@@ -265,8 +223,7 @@ export function buildCaughtFish(fish) {
   group.rotation.z = Math.PI / 2;
   group.position.y = -0.5 * length;
   pivot.add(group);
-  pivot.userData = { length, shape, inner: group, tail: tailPivot, pectorals, sparkle, applyTexture };
-  loadFishSideTexture(fish, applyTexture);
+  pivot.userData = { length, shape, inner: group, tail: tailPivot, pectorals, sparkle };
   return pivot;
 }
 
@@ -286,7 +243,7 @@ export function animateCaughtFish(pivot, t) {
 
 export function disposeCaughtFish(pivot) {
   pivot?.removeFromParent();
-  if (pivot?.userData) { pivot.userData.disposed = true; pivot.userData.texture?.dispose(); }
+  if (pivot?.userData) pivot.userData.disposed = true;
   const done = new Set();
   pivot?.traverse((obj) => {
     for (const item of [obj.geometry, obj.material]) if (item && !done.has(item)) { done.add(item); item.dispose(); }
