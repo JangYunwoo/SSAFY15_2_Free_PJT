@@ -24,11 +24,19 @@ reject_rule() {
 # develop-target MRs stay local; only the develop -> master release MR runs tests.
 require_rule "'\$CI_PIPELINE_SOURCE == \"merge_request_event\" && \$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"master\"'"
 reject_rule '\$CI_PIPELINE_SOURCE == "merge_request_event"'
-reject_rule "'\$CI_COMMIT_BRANCH == \"develop\" && \$CI_PIPELINE_SOURCE == \"schedule\"'"
+require_rule "'\$CI_PIPELINE_SOURCE == \"schedule\" && \$NIGHTLY_MASTER_PROMOTION == \"true\"'"
 reject_rule "'\$CI_PIPELINE_SOURCE == \"merge_request_event\" && \$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"main\"'"
 
 # Only a master push creates the production deployment pipeline. main is retained without deployment.
 require_rule "'\$CI_COMMIT_BRANCH == \"master\" && \$CI_PIPELINE_SOURCE == \"push\"'"
 reject_rule "'\$CI_COMMIT_BRANCH == \"main\" && \$CI_PIPELINE_SOURCE == \"push\"'"
+
+# The promotion schedule itself only creates a guarded MR. Its MR pipeline owns the full test gate.
+promotion="$(sed -n '/^nightly-master-promotion:/,/^[A-Za-z0-9_.-]\+:/p' "$pipeline" | tr -d '\r')"
+grep -Fq 'node scripts/nightly-master-promotion.mjs' <<<"$promotion" || { echo "nightly promotion job missing" >&2; exit 1; }
+[[ "$(grep -Fxc "    - if: '\$CI_PIPELINE_SOURCE == \"schedule\" && \$NIGHTLY_MASTER_PROMOTION == \"true\"'" "$pipeline")" -ge 5 ]] || {
+  echo "nightly schedule must be isolated from the three direct test jobs" >&2
+  exit 1
+}
 
 echo "CI workflow rules check passed"
