@@ -29,6 +29,7 @@ const initial = {
   passportOpen: 0,          // 콘텐츠 스탬프: 연 시각(0 = 닫힘) · 메뉴에서 다시 누르면 접힌 카드도 다시 펼침
   storyMapTutorial: null,   // 1장 레미 찾기: { placeId, ready } · 목적지와 길 안내 버튼 외 조작 잠금
   storyQuests: [],          // 받은 이야기 퀘스트 전체의 간단한 진행 정보
+  npcRequests: [],          // 받은 주민 부탁 (engine refreshRequestMarks · requestMarks.npcRequestQuests) → 📖 받은 퀘스트 칸 · 수첩 진행 중
   questDone: null,          // 퀘스트 완료 연출 { id, code, title, coins, icon } (QuestComplete.jsx · QuestTracker 의 ✓ 줄)
   exitConfirm: false,       // 탐색 화면에서 시작 화면으로 돌아가기 전 확인
   hudScale: loadHudScale(), // 이 브라우저의 탐색 UI 크기 (기본 110%)
