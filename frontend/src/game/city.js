@@ -8,6 +8,7 @@ import { footBridges, FOOT_EXT } from './footBridges.js';
 import { DECK_PAD, RAIL_OUT } from './roadBridges.js';
 import { bridgeDeckSpans, bridgePierRows, pierColumns, deckHeight, deckPoint, viaductLevels, PIER_R, PIER_COL_R } from './bridgePiers.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { worldCellBounds } from './worldCells.js';
 
 // 동글서울엔 쓸모없는 빌딩·주택을 채우지 않아요. 여기엔 합친 지오메트리 도우미·나무·다리만 있어요.
 export const ST = U;
@@ -409,7 +410,7 @@ export function buildTrees(world, map, list) {
   let si = 0;
   world.treeMeshes ||= [];
   world.treeSlots ||= []; // 나무 하나 = 인스턴스 자리 (배치형 단독주택이 집 자리 나무를 숨겼다 되살림 — placedHomes.js)
-  const cx = list.reduce((a, t) => a + t.x, 0) / list.length, cz = list.reduce((a, t) => a + t.z, 0) / list.length;
+  const bounds = worldCellBounds(list);
   for (const kind of kinds) {
     const items = list.filter((t) => t.kind === kind);
     if (!items.length) continue;
@@ -425,10 +426,10 @@ export function buildTrees(world, map, list) {
       world.treeSlots.push({ x: t.x, z: t.z, im, i, shadow, si, tree, shade: dummy.matrix.clone() });
       shadow.setMatrixAt(si++, dummy.matrix);
     });
-    im.frustumCulled = false; im.userData.c = [cx, cz]; im.userData.lod = [near, far]; // 멀면 far 로 바꿔 그림 (world.update)
+    im.frustumCulled = false; im.userData.c = bounds.center; im.userData.radius = bounds.radius; im.userData.lod = [near, far]; // 멀면 far 로 바꿔 그림 (world.update)
     world.scene.add(im); world.treeMeshes.push(im);
   }
-  shadow.count = si; shadow.userData.c = [cx, cz];
+  shadow.count = si; shadow.userData.c = bounds.center; shadow.userData.radius = bounds.radius;
   world.scene.add(shadow); world.treeMeshes.push(shadow);
 }
 
