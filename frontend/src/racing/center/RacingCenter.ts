@@ -458,6 +458,10 @@ export class RacingCenter {
 
   /** 화면 하나로 바꿈. */
   show(screen: Screen): void {
+    const previousScreen = this.screen;
+    const previousScrollTop = previousScreen === screen
+      ? this.view.querySelector<HTMLElement>('.rc-body')?.scrollTop ?? 0
+      : 0;
     this.screen = screen;
     this.root.dataset.screen = screen;
     this.root.dataset.class = this.selection.tier; // 섬 → F1 분위기 (center.css data-class)
@@ -477,6 +481,7 @@ export class RacingCenter {
       ${steps ? this.pickedLine(screen) : ''}
       <div class="rc-body">${this.body(screen)}</div>
     </div>`;
+    if (previousScreen === screen) this.view.querySelector<HTMLElement>('.rc-body')!.scrollTop = previousScrollTop;
     // 입장 영상 켜고 끄기: 센터 어디서나 오른쪽 위 (끄는 곳은 이 센터 안뿐 — 섬에서는 늘 재생)
     const video = trailerEnabled();
     this.view.insertAdjacentHTML('beforeend', `<button type="button" class="rc-video-toggle${video ? ' on' : ''}" data-act="videoToggle" aria-pressed="${video}" title="레이싱 센터에 들어올 때 나오는 약 3초 영상">🎬 입장 영상 <b>${video ? '켜짐' : '꺼짐'}</b></button>`);
