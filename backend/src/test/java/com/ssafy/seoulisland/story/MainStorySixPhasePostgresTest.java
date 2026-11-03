@@ -46,7 +46,7 @@ class MainStorySixPhasePostgresTest {
     void exposesAllSixPhasesAndProgressiveUnlocks() {
         var first = story.get(playerId);
         assertThat(first.phases()).extracting(MainStoryDtos.Phase::title)
-                .containsExactly("서울 상경", "먹고살기", "첫 자동차", "서울 정착", "이웃의 부탁", "마지막 보물");
+                .containsExactly("서울 상경", "첫 자동차", "먹고살기와 운전", "서울 정착", "이웃의 부탁", "마지막 보물");
         assertThat(first.phases()).extracting(MainStoryDtos.Phase::status)
                 .containsExactly("ACTIVE", "LOCKED", "LOCKED", "LOCKED", "LOCKED", "LOCKED");
         assertThat(first.unlockedContent()).contains("MAIN_STORY", "KIMSSAFY", "MAP")
@@ -140,7 +140,7 @@ class MainStorySixPhasePostgresTest {
         discoveries.discoverVisit(playerId, "gyeongbok");
         var secondPhase = story.get(playerId);
         assertThat(secondPhase.currentChapter()).isEqualTo(2);
-        assertThat(secondPhase.currentStep()).isEqualTo("RIDE_TO_BORI");
+        assertThat(secondPhase.currentStep()).isEqualTo("CREATE_STARTER_VEHICLE");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isOne();
         // 서울 정착 지원금 1,000냥은 메일로 알리고 서울시청 민원실에서 받는다 — 받기 전에는 지갑에 안 들어간다
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isZero();
@@ -175,7 +175,9 @@ class MainStorySixPhasePostgresTest {
                         "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE", "REPORT_FIRST_DISCOVERY")
                 .doesNotContain("FIRST_DOODLE", "SUBWAY_RIDE");
 
-        // 1101 #6: 2장 첫 이동은 지하철 — 왕십리역에서 내려야 도착 (어느 역에서 타든)
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CREATE_STARTER_VEHICLE");
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='RIDE_TO_BORI' WHERE player_id=?", playerId);
+        // 3장 첫 이동은 지하철 — 왕십리역에서 내려야 도착 (어느 역에서 타든)
         progression.completedSubwayRide(playerId, "cityhall", "gangnam");
         assertThat(story.get(playerId).currentStep()).isEqualTo("RIDE_TO_BORI");
         progression.completedSubwayRide(playerId, "hongdae", "wangsimni");
@@ -198,7 +200,7 @@ class MainStorySixPhasePostgresTest {
                 SELECT evidence_json->>'verifiedBy' FROM main_story_step_completions WHERE player_id=? AND step_code='WALK_TO_HONGDAE'
                 """, String.class, playerId)).isEqualTo("already_there");
 
-        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='RIDE_TO_BORI' WHERE player_id=?", playerId);
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='RIDE_TO_BORI' WHERE player_id=?", playerId);
         progression.metBori(playerId); // 지하철을 안 타고 와서 보리와 이야기해도 통과
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_DELIVERY");
 
@@ -270,7 +272,7 @@ class MainStorySixPhasePostgresTest {
         progression.reconcile(playerId);
         var second = story.get(playerId);
         assertThat(second.currentChapter()).isEqualTo(2);
-        assertThat(second.currentStep()).isEqualTo("RIDE_TO_BORI"); // 1101 #6: 2장 첫 단계
+        assertThat(second.currentStep()).isEqualTo("CREATE_STARTER_VEHICLE");
         assertThat(second.pendingCompletionChapters()).containsExactly(1);
         assertThat(claims("SEOUL_ARRIVAL_BONUS")).isOne();
         assertThat(balance()).as("1,000냥은 시청 민원실에서 받는다").isZero();
@@ -290,7 +292,7 @@ class MainStorySixPhasePostgresTest {
         progression.reconcile(playerId);
         assertThat(story.get(playerId).currentChapter()).isEqualTo(2);
         // 1장 정착 지원금을 안 받은 채 2장 생활 정착 지원금 메일도 온 경우 (민원실에 한 번에 감)
-        jdbc.update("UPDATE main_story_progress SET current_step='TRY_FISHING' WHERE player_id=?", playerId);
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='TRY_FISHING' WHERE player_id=?", playerId);
         reward("FISH_SALE", UUID.randomUUID(), null, 10);
         progression.reconcile(playerId);
         long fish = balance();
@@ -315,9 +317,9 @@ class MainStorySixPhasePostgresTest {
         jdbc.update("UPDATE main_story_progress SET current_chapter=1,current_step='DISCOVER_FIRST_PLACE' WHERE player_id=?", playerId);
         progression.reconcile(playerId);
         assertThat(story.get(playerId).currentChapter()).isEqualTo(2);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("RIDE_TO_BORI");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("CREATE_STARTER_VEHICLE");
 
-        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='TRY_MINIGAME' WHERE player_id=?", playerId);
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='TRY_MINIGAME' WHERE player_id=?", playerId);
         progression.reconcile(playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_MINIGAME");
     }
@@ -401,8 +403,8 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
-    void phaseTwoRequiresAllFourLivelihoodsAndFundsTheFarmOnce() {
-        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='TRY_DELIVERY' WHERE player_id=?", playerId);
+    void phaseThreeRequiresAllFourLivelihoodsAndFundsTheFarmOnce() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='TRY_DELIVERY' WHERE player_id=?", playerId);
 
         UUID run = UUID.randomUUID();
         jdbc.update("""
@@ -484,7 +486,7 @@ class MainStorySixPhasePostgresTest {
         UUID crop = jdbc.queryForObject("SELECT id FROM item_definitions ORDER BY code LIMIT 1", UUID.class);
         operation("FARM_WATER", "story-farm-water");
         var harvestMission = story.get(playerId);
-        assertThat(harvestMission.currentChapter()).isEqualTo(2);
+        assertThat(harvestMission.currentChapter()).isEqualTo(3);
         assertThat(harvestMission.currentStep()).isEqualTo("FARM_HARVEST");
         assertThat(harvestMission.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("TRY_FARMING").doesNotContain("EARN_FIRST_BELL");
@@ -617,8 +619,8 @@ class MainStorySixPhasePostgresTest {
 
     @Test
     void farmingPlayerWhoHarvestedBeforeWaterReconciliationContinuesAtTheSaleStep() {
-        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='TRY_FARMING',started_at=now()-interval '1 hour' WHERE player_id=?", playerId);
-        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,2,'TRY_FISHING',now()-interval '10 minutes')",
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='TRY_FARMING',started_at=now()-interval '1 hour' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,3,'TRY_FISHING',now()-interval '10 minutes')",
                 playerId);
         operation("FARM_WATER", "legacy-farm-water");
         UUID crop = jdbc.queryForObject("SELECT id FROM item_definitions ORDER BY code LIMIT 1", UUID.class);
@@ -626,7 +628,7 @@ class MainStorySixPhasePostgresTest {
         itemTransaction(crop, 1, "FARM_HARVEST", harvest, "1 second");
 
         var saleMission = story.get(playerId);
-        assertThat(saleMission.currentChapter()).isEqualTo(2);
+        assertThat(saleMission.currentChapter()).isEqualTo(3);
         assertThat(saleMission.currentStep()).isEqualTo("SELL_AT_BOOTH");
         assertThat(saleMission.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("TRY_FARMING", "FARM_HARVEST");
@@ -838,14 +840,19 @@ class MainStorySixPhasePostgresTest {
 
     // Value: protects=accounts parked on the 10-29 chapter-3 farm steps resume them in chapter 2 and still reach the walking race; fails_when=the migration leaves them in chapter 3 or touches other chapter-3 players; why_new=the chapter-3 farm handling in reconcile was removed; seam=migration SQL + reconcile; no_claim=reward amounts
     @Test
-    void legacyFarmMigrationMovesChapterThreeHarvestAndSaleBackToChapterTwo() throws Exception {
+    void legacyFarmMigrationsFinishByReturningHarvestAndSaleToChapterThree() throws Exception {
         String sql = new String(new org.springframework.core.io.ClassPathResource(
                 "db/migration/V20261102151248__legacy_farm_steps_back_to_chapter_two.sql").getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        String reordered = new String(new org.springframework.core.io.ClassPathResource(
+                "db/migration/V20261103134425__preserve_legacy_auto_move_unlock.sql").getInputStream().readAllBytes(),
                 java.nio.charset.StandardCharsets.UTF_8);
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='FARM_HARVEST' WHERE player_id=?", playerId);
         jdbc.execute(sql);
         assertThat(jdbc.queryForObject("SELECT current_chapter FROM main_story_progress WHERE player_id=?", Integer.class, playerId)).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?", String.class, playerId)).isEqualTo("FARM_HARVEST");
+        jdbc.execute(reordered);
+        assertThat(jdbc.queryForObject("SELECT current_chapter FROM main_story_progress WHERE player_id=?", Integer.class, playerId)).isEqualTo(3);
 
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='SELL_AT_BOOTH',started_at=now()-interval '1 hour' WHERE player_id=?", playerId);
         jdbc.update("""
@@ -853,8 +860,9 @@ class MainStorySixPhasePostgresTest {
                 VALUES (?,1,2,'TRY_FISHING',now()-interval '10 minutes'),(?,1,3,'FARM_HARVEST',now()-interval '1 minute')
                 """, playerId, playerId);
         jdbc.execute(sql);
+        jdbc.execute(reordered);
         var sale = story.get(playerId);
-        assertThat(sale.currentChapter()).isEqualTo(2);
+        assertThat(sale.currentChapter()).isEqualTo(3);
         assertThat(sale.currentStep()).isEqualTo("SELL_AT_BOOTH");
         assertThat(jdbc.queryForObject("SELECT chapter FROM main_story_step_completions WHERE player_id=? AND step_code='FARM_HARVEST'",
                 Integer.class, playerId)).isEqualTo(2);
@@ -924,7 +932,7 @@ class MainStorySixPhasePostgresTest {
         progression.passLicenseTest(playerId, second.attemptId()); // 응답을 못 받고 다시 보낸 신고
 
         var after = story.get(playerId);
-        assertThat(after.currentStep()).isEqualTo("RECEIVE_FIRST_VEHICLE"); // 1101 #11: 면허 다음은 냥을 내고 첫 차
+        assertThat(after.currentStep()).isEqualTo("COMPLETE_FIRST_RACE");
         assertThat(after.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("GET_DRIVING_LICENSE");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_driving_licenses WHERE player_id=?", Integer.class, playerId)).isEqualTo(1);
         positions.putDriving(playerId, false);
@@ -988,7 +996,7 @@ class MainStorySixPhasePostgresTest {
         jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,4,'BUY_FIRST_HOME')", playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("BUY_FIRST_HOME");
         mortgage(home, 100, true);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("BUY_FIRST_HOME");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("REPAY_STORY_LOAN");
         mortgage(home, 100, false);
         assertThat(story.get(playerId).currentStep()).isEqualTo("REPAY_STORY_LOAN");
 

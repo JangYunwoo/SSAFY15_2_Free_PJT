@@ -33,14 +33,14 @@ class StoryAct1IncomePostgresTest {
         jdbc.update("INSERT INTO accounts(id,role,status) VALUES (?,'USER','ACTIVE')", account);
         jdbc.update("INSERT INTO players(id,account_id,nickname,coin_balance) VALUES (?,?,?,0)", playerId, account, "act1" + playerId.toString().substring(0, 6));
         story.enrollNewAccount(playerId);
-        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='EARN_ACT1_INCOME',started_at=now()-interval '3 hours' WHERE player_id=?", playerId);
-        // 1막 시작 = 1장 마지막 완료 시각 (1시간 전)
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='EARN_ACT1_INCOME',started_at=now()-interval '3 hours' WHERE player_id=?", playerId);
+        // 생활 단계 시작 = 2장 첫 자동차 완료 시각 (1시간 전)
         jdbc.update("""
                 INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at)
-                SELECT player_id,story_version,1,'DISCOVER_FIRST_PLACE',now()-interval '1 hour' FROM main_story_progress WHERE player_id=?
+                SELECT player_id,story_version,2,'CREATE_STARTER_VEHICLE',now()-interval '1 hour' FROM main_story_progress WHERE player_id=?
                 ON CONFLICT DO NOTHING
                 """, playerId);
-        jdbc.update("UPDATE main_story_step_completions SET completed_at=now()-interval '1 hour' WHERE player_id=? AND chapter=1", playerId);
+        jdbc.update("UPDATE main_story_step_completions SET completed_at=now()-interval '1 hour' WHERE player_id=? AND chapter=2", playerId);
     }
 
     @Test
@@ -56,7 +56,7 @@ class StoryAct1IncomePostgresTest {
         coins("FISH_SALE", 600, "0 seconds");
         coins("FARM_SEED_BUY", -200, "0 seconds");     // 농사 비용은 뺀다 → 순수입 1,400
         var waiting = story.get(playerId);
-        assertThat(waiting.currentChapter()).isEqualTo(2);
+        assertThat(waiting.currentChapter()).isEqualTo(3);
         assertThat(waiting.currentStep()).isEqualTo("EARN_ACT1_INCOME");
 
         coins("FARM_CROP_SELL", 100, "0 seconds");     // 순수입 1,500 · 4종

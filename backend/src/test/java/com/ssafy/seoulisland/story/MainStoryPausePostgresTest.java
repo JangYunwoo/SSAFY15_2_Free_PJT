@@ -38,11 +38,11 @@ class MainStoryPausePostgresTest {
 
     @Test
     void pauseKeepsTheStepAndResumeContinuesFromIt() {
-        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='TRY_MINIGAME' WHERE player_id=?", playerId);
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='TRY_MINIGAME' WHERE player_id=?", playerId);
 
         var paused = story.pause(playerId);
         assertThat(paused.status()).isEqualTo("PAUSED");
-        assertThat(paused.currentChapter()).isEqualTo(2);
+        assertThat(paused.currentChapter()).isEqualTo(3);
         assertThat(paused.currentStep()).isEqualTo("TRY_MINIGAME");
         // 멈춘 임무로는 잠긴 콘텐츠를 열지 않는다.
         assertThat(paused.missionContent()).isEmpty();
@@ -53,7 +53,7 @@ class MainStoryPausePostgresTest {
 
         var resumed = story.resume(playerId);
         assertThat(resumed.status()).isEqualTo("ACTIVE");
-        assertThat(resumed.currentChapter()).isEqualTo(2);
+        assertThat(resumed.currentChapter()).isEqualTo(3);
         assertThat(resumed.currentStep()).isEqualTo("TRY_MINIGAME");
         assertThat(resumed.missionContent()).contains("fruit");
         assertThat(story.resume(playerId).status()).isEqualTo("ACTIVE");

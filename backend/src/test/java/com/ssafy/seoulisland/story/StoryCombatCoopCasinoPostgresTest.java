@@ -45,8 +45,8 @@ class StoryCombatCoopCasinoPostgresTest {
     }
 
     @Test
-    void subwayPassportPreservesTheSecondChapterArrival() {
-        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='RIDE_TO_BORI' WHERE player_id=?", playerId);
+    void subwayPassportPreservesTheThirdChapterArrival() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='RIDE_TO_BORI' WHERE player_id=?", playerId);
         progression.completedSubwayRide(playerId, "gangnam", "jamsil");
         assertThat(story.get(playerId).currentStep()).isEqualTo("RIDE_TO_BORI");
         assertThat(done()).containsEntry("MOVE_SUBWAY", "SUBWAY_RIDE");

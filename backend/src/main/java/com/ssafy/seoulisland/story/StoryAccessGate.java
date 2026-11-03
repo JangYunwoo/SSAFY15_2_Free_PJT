@@ -13,8 +13,8 @@ import com.ssafy.seoulisland.global.error.ErrorCode;
  * 메인 스토리 진행으로 여는 이동 · 차고 잠금 (스냅샷 {@code unlockedContent} 의 AUTO_MOVE · GARAGE).
  *
  * <ul>
- *   <li>자동 이동(AUTO_MOVE): 1단계 '서울 상경'을 마치면 (2단계 진입)</li>
- *   <li>차고 · 기본 차(GARAGE): 3단계 '첫 자동차'의 두 발 레이스를 마친 뒤부터 (걷기 챌린지 동안은 잠김)</li>
+ *   <li>차고 · 기본 차(GARAGE): 1단계를 마치고 2단계 '첫 자동차'에 진입하면</li>
+ *   <li>자동 이동(AUTO_MOVE): 2단계에서 정면 · 측면으로 첫 자동차를 완성하면 (3단계 진입)</li>
  * </ul>
  * 모두 열림: 메인 스토리 꺼짐 · 참가하지 않은 계정 · 관리자 · 메인 스토리 전 계정({@link ContentTierGate#everythingUnlocked}).
  */
@@ -22,7 +22,7 @@ import com.ssafy.seoulisland.global.error.ErrorCode;
 public class StoryAccessGate {
     public static final String AUTO_MOVE = "AUTO_MOVE";
     public static final String GARAGE = "GARAGE";
-    public static final String GARAGE_LOCK_MESSAGE = "3단계 '첫 자동차'에서 두 발 레이스를 마치면 차고가 열려요.";
+    public static final String GARAGE_LOCK_MESSAGE = "1단계 '서울 상경'을 마치면 첫 자동차를 만들 수 있어요.";
 
     private final JdbcClient db;
     private final StoryFeatureProperties features;
@@ -38,15 +38,22 @@ public class StoryAccessGate {
     }
 
     public static boolean autoMoveOpen(int chapter, String status) {
-        return "COMPLETED".equals(status) || chapter >= 2;
+        return "COMPLETED".equals(status) || chapter >= 3;
     }
 
     public static boolean garageOpen(int chapter, String step, String status) {
-        if ("COMPLETED".equals(status) || chapter > 3) return true;
-        return chapter == 3 && !"WALKING_CHALLENGE".equals(step);
+        return "COMPLETED".equals(status) || chapter >= 2;
     }
 
-    /** 기본 차 받기 등 차고 기능: 진행이 두 발 레이스 완료 전이면 거절한다. */
+    public boolean requiresStarterVehicleTwoViews(UUID playerId) {
+        if (!features.mainStory()) return false;
+        return db.sql("""
+                SELECT EXISTS(SELECT 1 FROM main_story_progress
+                 WHERE player_id=? AND status='ACTIVE' AND current_chapter=2 AND current_step='CREATE_STARTER_VEHICLE')
+                """).param(playerId).query(Boolean.class).single();
+    }
+
+    /** 기본 차 받기 등 차고 기능: 2단계 진입 전이면 거절한다. */
     public void requireGarage(UUID playerId) {
         if (!garageEnforced || !features.mainStory()) return;
         Progress p = db.sql("SELECT current_chapter,current_step,status FROM main_story_progress WHERE player_id=?")

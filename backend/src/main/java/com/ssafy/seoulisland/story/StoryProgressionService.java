@@ -9,6 +9,7 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +31,10 @@ public class StoryProgressionService {
     private static final Set<String> SUBWAY_STATIONS = Set.of("cityhall", "hongdae", "sindorim", "sadang", "gangnam", "jamsil", "wangsimni");
     /** 1막 마무리 단계: 서로 다른 수입 원장 3종 + 순수입 목표 (2번작업 4단계). */
     static final String ACT1_INCOME_STEP = "EARN_ACT1_INCOME";
+    /** 2단계: 정면 · 측면 두 자료로 첫 자동차를 저장한다. */
+    public static final String CREATE_STARTER_VEHICLE = "CREATE_STARTER_VEHICLE";
+    private static final Set<String> LIVELIHOOD_STEPS = Set.of("RIDE_TO_BORI", "EARN_FIRST_BELL", "TRY_DELIVERY", "MEET_YUNA",
+            "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "FARM_HARVEST", "SELL_AT_BOOTH", ACT1_INCOME_STEP);
     static final int ACT1_INCOME_SOURCES = 3;
     /** 2막 첫 차 저축: 첫 레이스 뒤 직접 번 순수입 목표 (2번작업 5단계). 차값 일부를 직접 벌어야 첫 차로 넘어간다. */
     static final String SAVE_FOR_FIRST_CAR = "SAVE_FOR_FIRST_CAR";
@@ -276,13 +281,30 @@ public class StoryProgressionService {
     @Transactional
     public void metBori(UUID playerId) {
         requireActive(playerId);
-        if (chapter(playerId) != 2 || !"RIDE_TO_BORI".equals(step(playerId))) return;
+        if (chapter(playerId) != 3 || !"RIDE_TO_BORI".equals(step(playerId))) return;
         arriveBori(playerId, Map.of("verifiedBy", "npc_dialog"));
     }
 
     private void arriveBori(UUID playerId, Map<String, ?> evidence) {
-        completeStep(playerId, 2, "RIDE_TO_BORI", evidence);
-        setStepIf(playerId, 2, "RIDE_TO_BORI", "TRY_DELIVERY");
+        completeStep(playerId, 3, "RIDE_TO_BORI", evidence);
+        setStepIf(playerId, 3, "RIDE_TO_BORI", "TRY_DELIVERY");
+    }
+
+    /** 2단계 첫 자동차는 정면 · 측면 원본을 모두 저장해야 한다. */
+    public boolean requiresStarterVehicleTwoViews(UUID playerId) {
+        if (!features.mainStory()) return false;
+        Progress p = progress(playerId);
+        return p != null && "ACTIVE".equals(p.status()) && p.chapter() == 2 && CREATE_STARTER_VEHICLE.equals(p.step());
+    }
+
+    /** 두 시점으로 저장된 첫 자동차를 서버 증빙으로 남기고 3단계와 자동 길안내를 연다. */
+    @EventListener
+    @Transactional
+    public void completedStarterVehicle(StarterVehicleCreated event) {
+        if (!requiresStarterVehicleTwoViews(event.playerId())) return;
+        completeStep(event.playerId(), 2, CREATE_STARTER_VEHICLE,
+                Map.of("verifiedBy", "drawn_vehicle_two_view", "drawnVehicleId", event.drawnVehicleId()));
+        finishChapterTwo(event.playerId());
     }
 
     /**
@@ -292,9 +314,9 @@ public class StoryProgressionService {
     @Transactional
     public void metYuna(UUID playerId) {
         requireActive(playerId);
-        if (chapter(playerId) != 2 || !"MEET_YUNA".equals(step(playerId))) return;
-        completeStep(playerId, 2, "MEET_YUNA", Map.of("verifiedBy", "npc_dialog"));
-        setStepIf(playerId, 2, "MEET_YUNA", "TRY_MINIGAME");
+        if (chapter(playerId) != 3 || !"MEET_YUNA".equals(step(playerId))) return;
+        completeStep(playerId, 3, "MEET_YUNA", Map.of("verifiedBy", "npc_dialog"));
+        setStepIf(playerId, 3, "MEET_YUNA", "TRY_MINIGAME");
     }
 
     /** 실제 순환 열차의 도착 이벤트. 중복·늦은 전송은 아무 효과가 없다. */
@@ -308,8 +330,8 @@ public class StoryProgressionService {
         Progress p = features.mainStory() ? progress(playerId) : null;
         if (p == null || !"ACTIVE".equals(p.status())) return;
         if (!features.kimssafyTutorial()) return;
-        // 2장 보리에게: 어느 역에서 타든 왕십리역에서 내리면 도착 (1101 #6)
-        if (chapter(playerId) == 2 && "RIDE_TO_BORI".equals(step(playerId))) {
+        // 3장 보리에게: 어느 역에서 타든 왕십리역에서 내리면 도착 (1101 #6)
+        if (chapter(playerId) == 3 && "RIDE_TO_BORI".equals(step(playerId))) {
             if (BORI_STATION.equals(to)) arriveBori(playerId, Map.of("source", "subway", "from", safeEvidence(from), "to", safeEvidence(to)));
             return;
         }
@@ -588,13 +610,17 @@ public class StoryProgressionService {
             finishChapterOne(playerId, "TALK_TO_LOCAL");
             p = progress(playerId);
         }
-        if (p != null && p.chapter() == 2) {
+        if (p != null && p.chapter() == 2 && CREATE_STARTER_VEHICLE.equals(p.step()) && hasStep(playerId, CREATE_STARTER_VEHICLE)) {
+            finishChapterTwo(playerId);
+            p = progress(playerId);
+        }
+        if (p != null && p.chapter() == 3 && LIVELIHOOD_STEPS.contains(p.step())) {
             // 배포 중 EARN_FIRST_BELL에 머문 계정도 새 순차 체험의 첫 단계부터 이어 간다.
             if ("EARN_FIRST_BELL".equals(p.step())) {
-                setStepIf(playerId, 2, "EARN_FIRST_BELL", "TRY_DELIVERY");
+                setStepIf(playerId, 3, "EARN_FIRST_BELL", "TRY_DELIVERY");
                 p = progress(playerId);
             }
-            Instant since = phaseStartedAt(playerId, 1, p.startedAt());
+            Instant since = phaseStartedAt(playerId, 2, p.startedAt());
             // 보리에게 가는 길: 이번 장에서 이미 배달까지 했으면 도착으로 친다 (보리와 대화 · 왕십리 하차는 이벤트로).
             // 장소 발견은 시각을 보지 않아 다시 시작한 장에서 예전 발견이 통과시키므로 쓰지 않는다.
             if ("RIDE_TO_BORI".equals(p.step()) && earnedDeliveryBell(playerId, since)) {
@@ -602,42 +628,42 @@ public class StoryProgressionService {
                 p = progress(playerId);
             }
             if ("TRY_DELIVERY".equals(p.step()) && earnedDeliveryBell(playerId, since)) {
-                completeStep(playerId, 2, "TRY_DELIVERY", Map.of("verifiedBy", "fruit_delivery_reward"));
-                setStepIf(playerId, 2, "TRY_DELIVERY", "MEET_YUNA");
+                completeStep(playerId, 3, "TRY_DELIVERY", Map.of("verifiedBy", "fruit_delivery_reward"));
+                setStepIf(playerId, 3, "TRY_DELIVERY", "MEET_YUNA");
                 p = progress(playerId);
             }
             // MEET_YUNA 는 유나와 이야기해야만 통과 (metYuna). 강남역 장소 발견(지나가기)으로는 넘기지 않는다 (1102)
             if ("TRY_MINIGAME".equals(p.step()) && earnedMinigameBell(playerId, stepCompletedAt(playerId, "TRY_DELIVERY", since))) {
-                completeStep(playerId, 2, "TRY_MINIGAME", Map.of("verifiedBy", "camera_game_reward"));
-                setStepIf(playerId, 2, "TRY_MINIGAME", "TRY_FISHING");
+                completeStep(playerId, 3, "TRY_MINIGAME", Map.of("verifiedBy", "camera_game_reward"));
+                setStepIf(playerId, 3, "TRY_MINIGAME", "TRY_FISHING");
                 p = progress(playerId);
             }
             if ("TRY_FISHING".equals(p.step()) && earnedReason(playerId, "FISH_SALE", stepCompletedAt(playerId, "TRY_MINIGAME", since))) {
-                completeStep(playerId, 2, "TRY_FISHING", Map.of("verifiedBy", "fish_sale"));
+                completeStep(playerId, 3, "TRY_FISHING", Map.of("verifiedBy", "fish_sale"));
                 grantFarmStarterFund(playerId);
-                completeStep(playerId, 2, "FARM_STARTER_FUND", Map.of("coins", FARM_STARTER_FUND));
-                setStepIf(playerId, 2, "TRY_FISHING", "TRY_FARMING");
+                completeStep(playerId, 3, "FARM_STARTER_FUND", Map.of("coins", FARM_STARTER_FUND));
+                setStepIf(playerId, 3, "TRY_FISHING", "TRY_FARMING");
                 p = progress(playerId);
             }
             if ("TRY_FARMING".equals(p.step()) && farmWatered(playerId, stepCompletedAt(playerId, "TRY_FISHING", since))) {
                 boolean priorHarvest = harvestedCrop(playerId, stepCompletedAt(playerId, "TRY_FISHING", since));
-                completeStep(playerId, 2, "TRY_FARMING", Map.of("verifiedBy", "planted_and_watered", "priorHarvest", priorHarvest));
-                setStepIf(playerId, 2, "TRY_FARMING", "FARM_HARVEST");
+                completeStep(playerId, 3, "TRY_FARMING", Map.of("verifiedBy", "planted_and_watered", "priorHarvest", priorHarvest));
+                setStepIf(playerId, 3, "TRY_FARMING", "FARM_HARVEST");
                 p = progress(playerId);
             }
             Instant farmSince = stepCompletedAt(playerId, "TRY_FISHING", since);
             if ("FARM_HARVEST".equals(p.step()) && harvestedCrop(playerId, farmSince)) {
-                completeStep(playerId, 2, "FARM_HARVEST", Map.of("verifiedBy", "farm_harvest"));
-                setStepIf(playerId, 2, "FARM_HARVEST", "SELL_AT_BOOTH");
+                completeStep(playerId, 3, "FARM_HARVEST", Map.of("verifiedBy", "farm_harvest"));
+                setStepIf(playerId, 3, "FARM_HARVEST", "SELL_AT_BOOTH");
                 p = progress(playerId);
             }
             if ("SELL_AT_BOOTH".equals(p.step()) && completedFarmLoop(playerId, farmSince)) {
-                completeStep(playerId, 2, "SELL_AT_BOOTH", Map.of("verifiedBy", "harvest_then_same_crop_sale"));
-                completeStep(playerId, 2, "EARN_FIRST_BELL", Map.of("verifiedBy", "four_livelihoods"));
+                completeStep(playerId, 3, "SELL_AT_BOOTH", Map.of("verifiedBy", "harvest_then_same_crop_sale"));
+                completeStep(playerId, 3, "EARN_FIRST_BELL", Map.of("verifiedBy", "four_livelihoods"));
                 if (act1NetIncomeTarget <= 0) {
-                    finishChapterTwo(playerId);
+                    finishLivelihoodOnboarding(playerId);
                 } else {
-                    setStepIf(playerId, 2, "SELL_AT_BOOTH", ACT1_INCOME_STEP);
+                    setStepIf(playerId, 3, "SELL_AT_BOOTH", ACT1_INCOME_STEP);
                 }
                 p = progress(playerId);
             }
@@ -645,9 +671,9 @@ public class StoryProgressionService {
             if (ACT1_INCOME_STEP.equals(p.step())) {
                 Act1Income income = act1Income(playerId, since);
                 if (act1NetIncomeTarget <= 0 || income.met(act1NetIncomeTarget)) {
-                    completeStep(playerId, 2, ACT1_INCOME_STEP, Map.of("verifiedBy", "income_ledgers",
+                    completeStep(playerId, 3, ACT1_INCOME_STEP, Map.of("verifiedBy", "income_ledgers",
                             "netIncome", income.net(), "sources", income.sources()));
-                    finishChapterTwo(playerId);
+                    finishLivelihoodOnboarding(playerId);
                     p = progress(playerId);
                 }
             }
@@ -662,7 +688,7 @@ public class StoryProgressionService {
             // 장내기능시험 미니게임에 합격해야 면허 단계 완료 (단계 전에 미리 합격한 판도 인정 · 시험 없이 받은 예전 면허는 불인정)
             if ("GET_DRIVING_LICENSE".equals(p.step()) && passedLicenseTest(playerId)) {
                 completeStep(playerId, 3, "GET_DRIVING_LICENSE", Map.of("licenseType", "SEOUL_BASIC", "verifiedBy", "driving_license_test"));
-                setStepIf(playerId, 3, "GET_DRIVING_LICENSE", "RECEIVE_FIRST_VEHICLE");
+                setStepIf(playerId, 3, "GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE");
                 p = progress(playerId);
             }
             // 1101 #11: 첫 차 저축 단계는 없어졌다 (1막 목표를 2,000냥으로 올려 그 돈으로 산다) → 차 사기로
@@ -786,7 +812,7 @@ public class StoryProgressionService {
                         + "광화문광장 옆 서울시청 민원실에 가서 1,000냥을 받아 가세요.");
         rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
         db.sql("""
-                UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='RIDE_TO_BORI',
+                UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='CREATE_STARTER_VEHICLE',
                   consecutive_failures=0,assist_level=0,updated_at=now()
                  WHERE player_id=? AND current_chapter=1 AND current_step=?
                 """).params(playerId, fromStep).update();
@@ -924,11 +950,17 @@ public class StoryProgressionService {
         boolean met(long target) { return sources >= ACT1_INCOME_SOURCES && net >= target; }
     }
 
-    /** 1막 완료: 보물 · 3장 이동 · 1차 체험 보상을 한 번에. */
+    /** 2단계 완료: 정면 · 측면 첫 자동차를 증명한 뒤 3단계로 이동한다. */
     private void finishChapterTwo(UUID playerId) {
         if (!gates.allowsEntry("ACT2")) return;
         rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
-        db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='WALKING_CHALLENGE',updated_at=now() WHERE player_id=? AND current_chapter=2")
+        db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='RIDE_TO_BORI',updated_at=now() WHERE player_id=? AND current_chapter=2 AND current_step=?")
+                .params(playerId, CREATE_STARTER_VEHICLE).update();
+    }
+
+    /** 3단계 생활 적응을 마치면 기존 두 발 레이스와 면허 흐름으로 이어 간다. */
+    private void finishLivelihoodOnboarding(UUID playerId) {
+        db.sql("UPDATE main_story_progress SET current_step='WALKING_CHALLENGE',updated_at=now() WHERE player_id=? AND current_chapter=3 AND current_step IN ('SELL_AT_BOOTH','EARN_ACT1_INCOME')")
                 .param(playerId).update();
         rewardCoins(playerId, ACT1_C_EXPERIENCE, ACT1_C_EXPERIENCE_BELLS);
     }
@@ -1038,7 +1070,7 @@ public class StoryProgressionService {
     }
     /** 농사 체크리스트용: 낚시를 끝낸 뒤(없으면 장 시작 뒤) 물을 줬는가 */
     public boolean farmWateredThisStep(UUID id, Instant chapterStartedAt) {
-        return farmWatered(id, stepCompletedAt(id, "TRY_FISHING", phaseStartedAt(id, 1, chapterStartedAt)));
+        return farmWatered(id, stepCompletedAt(id, "TRY_FISHING", phaseStartedAt(id, 2, chapterStartedAt)));
     }
     private boolean harvestedCrop(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM item_transactions

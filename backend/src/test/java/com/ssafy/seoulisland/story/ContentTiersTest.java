@@ -43,20 +43,19 @@ class ContentTiersTest {
 
     @Test
     void theCurrentMissionOpensOnlyTheContentItRequires() {
-        assertThat(ContentTiers.playable("fruit", 2, "TRY_MINIGAME", "ACTIVE", false)).isTrue();
-        assertThat(ContentTiers.playable("soccer", 2, "TRY_MINIGAME", "ACTIVE", false)).isFalse();
-        assertThat(ContentTiers.playable("duckboat", 2, "TRY_FISHING", "ACTIVE", false)).isFalse();
-        assertThat(ContentTiers.playable("FISHING", 2, "TRY_FISHING", "ACTIVE", false)).isTrue();
-        assertThat(ContentTiers.playable("FARMING", 2, "TRY_FARMING", "ACTIVE", false)).isTrue();
-        assertThat(ContentTiers.playable("FARMING", 2, "FARM_HARVEST", "ACTIVE", false)).isTrue();
-        assertThat(ContentTiers.playable("FARMING", 2, "SELL_AT_BOOTH", "ACTIVE", false)).isTrue();
-        // 첫 수확 · 판매는 2장 임무다: 3장 진행 위치로는 농사를 열지 않는다 (옛 3장 진행자는 V20261102151248 로 2장에)
-        assertThat(ContentTiers.missionContent(3, "FARM_HARVEST", "ACTIVE")).isEmpty();
+        assertThat(ContentTiers.playable("fruit", 3, "TRY_MINIGAME", "ACTIVE", false)).isTrue();
+        assertThat(ContentTiers.playable("soccer", 3, "TRY_MINIGAME", "ACTIVE", false)).isFalse();
+        assertThat(ContentTiers.playable("duckboat", 3, "TRY_FISHING", "ACTIVE", false)).isFalse();
+        assertThat(ContentTiers.playable("FISHING", 3, "TRY_FISHING", "ACTIVE", false)).isTrue();
+        assertThat(ContentTiers.playable("FARMING", 3, "TRY_FARMING", "ACTIVE", false)).isTrue();
+        assertThat(ContentTiers.playable("FARMING", 3, "FARM_HARVEST", "ACTIVE", false)).isTrue();
+        assertThat(ContentTiers.playable("FARMING", 3, "SELL_AT_BOOTH", "ACTIVE", false)).isTrue();
+        assertThat(ContentTiers.missionContent(2, "FARM_HARVEST", "ACTIVE")).isEmpty();
         assertThat(ContentTiers.playable("RACING", 3, "COMPLETE_FIRST_RACE", "ACTIVE", false)).isTrue();
         assertThat(ContentTiers.playable("RACING", 4, "BUY_FIRST_HOME", "ACTIVE", false)).isFalse();
         // 멈춘 스토리의 임무는 잠긴 콘텐츠를 열지 않는다.
-        assertThat(ContentTiers.playable("FARMING", 2, "TRY_FARMING", "PAUSED", false)).isFalse();
-        assertThat(ContentTiers.missionContent(2, "TRY_MINIGAME", "PAUSED")).isEmpty();
+        assertThat(ContentTiers.playable("FARMING", 3, "TRY_FARMING", "PAUSED", false)).isFalse();
+        assertThat(ContentTiers.missionContent(3, "TRY_MINIGAME", "PAUSED")).isEmpty();
         assertThat(ContentTiers.playable("battleroyale", 1, "ARRIVE_GWANGHWAMUN", "ACTIVE", true)).isTrue();
         assertThat(ContentTiers.playable("DELIVERY", 1, "ARRIVE_GWANGHWAMUN", "ACTIVE", false)).isTrue();
     }
@@ -66,7 +65,7 @@ class ContentTiersTest {
         assertThat(ContentTiers.playable("duckboat", 4, "TRY_TEAM_SPORT", "ACTIVE", false)).isTrue();
         assertThat(ContentTiers.playable("duckboatmulti", 4, "TRY_TEAM_SPORT", "ACTIVE", false)).isTrue();
         assertThat(ContentTiers.playable("soccer", 4, "TRY_TEAM_SPORT", "ACTIVE", false)).isFalse();
-        assertThat(ContentTiers.missionContent(2, "TRY_MINIGAME", "ACTIVE")).contains("fruit", "kpop").doesNotContain("soccer");
+        assertThat(ContentTiers.missionContent(3, "TRY_MINIGAME", "ACTIVE")).contains("fruit", "kpop").doesNotContain("soccer");
         assertThat(ContentTiers.missionContent(4, "UNKNOWN_STEP", "ACTIVE")).isEmpty();
     }
 

@@ -330,6 +330,41 @@ class DrawnVehicleApiTest {
     }
 
     @Test
+    @DisplayName("2단계 첫 자동차: 한 면 저장은 거절하고 정면·측면 저장 성공 때 3단계와 길안내를 연다")
+    void 스토리_첫_자동차는_두_면이_필수() {
+        Player me = fx().newPlayer();
+        jdbc.update("""
+                UPDATE main_story_progress
+                SET story_version=1, enrollment_type='NEW_ACCOUNT', status='ACTIVE',
+                    current_chapter=2, max_reached_chapter=2, current_step='CREATE_STARTER_VEHICLE'
+                WHERE player_id=?::uuid
+                """, me.id());
+
+        Res oneView = create(me, body(drawing(me), "open-common"), key());
+        assertThat(oneView.status()).isEqualTo(400);
+        assertThat(oneView.code()).isEqualTo("STORY_TWO_VIEW_REQUIRED");
+        assertThat(count("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id=?::uuid", me.id())).isZero();
+
+        String front = drawing(me), side = drawing(me);
+        Map<String, Object> twoView = body(front, "open-common");
+        tools.jackson.databind.node.ObjectNode mesh = DrawnVehicleRulesTest.meshV2("inflate");
+        mesh.put("view", "both");
+        tools.jackson.databind.node.ObjectNode sideShape = JSON.createObjectNode();
+        sideShape.put("aspect", 1.8);
+        sideShape.set("parts", DrawnVehicleRulesTest.mesh().get("parts").deepCopy());
+        sideShape.set("paint", DrawnVehicleRulesTest.mesh().get("paint").deepCopy());
+        mesh.set("side", sideShape);
+        twoView.put("mesh", asMap(mesh));
+        twoView.put("sideSourceFileId", side);
+
+        Res made = create(me, twoView, key());
+        assertThat(made.status()).as(made.body().toString()).isEqualTo(201);
+        assertThat(jdbc.queryForMap("SELECT current_chapter,current_step FROM main_story_progress WHERE player_id=?::uuid", me.id()))
+                .containsEntry("current_chapter", 3).containsEntry("current_step", "RIDE_TO_BORI");
+        assertThat(count("SELECT count(*) FROM main_story_step_completions WHERE player_id=?::uuid AND step_code='CREATE_STARTER_VEHICLE'", me.id())).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("위조 · 동시 (13번 9-4): 본문 price · coinBalance 는 무시, 잔액 한 번 값일 때 동시 저장 2건 → 1건 201 · 1건 422, 잔액 0 · 원장 1행")
     void 위조_금액과_동시_저장() throws Exception {
         Player me = fx().newPlayer();

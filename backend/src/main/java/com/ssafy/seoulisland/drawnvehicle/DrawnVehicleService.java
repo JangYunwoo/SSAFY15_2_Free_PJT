@@ -19,6 +19,8 @@ import com.ssafy.seoulisland.customization.CustomizationContract;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.storage.ObjectStorage;
+import com.ssafy.seoulisland.story.StarterVehicleCreated;
+import com.ssafy.seoulisland.story.StoryAccessGate;
 import com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits;
 import com.ssafy.seoulisland.vehiclemodel.VehicleModelService;
 
@@ -50,11 +52,13 @@ public class DrawnVehicleService {
     private final ApplicationEventPublisher events;
     private final VehicleGradeLimits limits;
     private final com.ssafy.seoulisland.economy.CoinLedger ledger;
+    private final StoryAccessGate storyGate;
 
     public DrawnVehicleService(JdbcClient db, BusinessOperations operations, JsonMapper json, VehicleModelService models,
             CustomizationContract contract, ObjectStorage storage,
             @Value("${app.storage.preview-url-ttl:5m}") Duration previewTtl, ApplicationEventPublisher events,
-            VehicleGradeLimits limits, com.ssafy.seoulisland.economy.CoinLedger ledger) {
+            VehicleGradeLimits limits, com.ssafy.seoulisland.economy.CoinLedger ledger, StoryAccessGate storyGate) {
+        this.storyGate = storyGate;
         this.ledger = ledger;
         this.events = events;
         this.limits = limits;
@@ -96,6 +100,10 @@ public class DrawnVehicleService {
             if (body.sourceFileId() == null) throw invalid(List.of("sourceFileId"));
             requireSource(player, body.sourceFileId());
             boolean twoView = "both".equals(body.mesh().path("view").asString(""));
+            boolean starterVehicle = storyGate.requiresStarterVehicleTwoViews(player);
+            if (starterVehicle && (!twoView || body.sideSourceFileId() == null)) {
+                throw new ApiProblem(400, "STORY_TWO_VIEW_REQUIRED", "첫 자동차는 정면과 측면을 모두 그리거나 올려서 만들어 주세요.");
+            }
             if (body.sideSourceFileId() != null) {
                 if (!twoView || body.sideSourceFileId().equals(body.sourceFileId())) throw invalid(List.of("sideSourceFileId"));
                 requireSource(player, body.sideSourceFileId());
@@ -108,6 +116,7 @@ public class DrawnVehicleService {
                     VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?)
                     """).params(id, player, name, body.sourceFileId(), body.sideSourceFileId(), body.mesh().path("version").asInt(),
                         json.writeValueAsString(body.mesh()), json.writeValueAsString(body.look()), model.code(), operation).update();
+                if (starterVehicle) events.publishEvent(new StarterVehicleCreated(player, id));
             } catch (org.springframework.dao.DuplicateKeyException e) {
                 throw new ApiProblem(409, "DRAWN_VEHICLE_SOURCE_USED", "이 그림은 이미 다른 탈것으로 저장했어요.");
             }

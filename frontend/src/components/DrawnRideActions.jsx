@@ -12,7 +12,7 @@ import { toMeshDoc } from '../vehicle/drawing3d/meshDoc.js';
 // 겉모습과 성능은 따로다 — 같은 몸통에 어떤 차종 모델이든 입힐 수 있다. 목록·보유·저장 검증은 서버가 한다
 // 저장 실패 복구: 올린 원본 그림(fileId)과 저장 키를 기억해 두고, 결과를 모르는 실패(네트워크·5xx)는 같은 키로 다시 → 두 대가 생기지 않음
 // 저장은 유료(DRAWN_SAVE_COST 냥 · 환불 없음) — 처음 저장할 때 한 번 묻는다. 같은 키 재시도는 다시 묻지 않음(서버도 한 번만 뺌)
-export default function DrawnRideActions({ model, blob, sideBlob = null, member, onRide, onCoins }) {
+export default function DrawnRideActions({ model, blob, sideBlob = null, member, onRide, onCoins, onSaved }) {
   const [owned, setOwned] = useState(null);
   const [code, setCode] = useState(STARTER);
   const [name, setName] = useState('');
@@ -51,6 +51,7 @@ export default function DrawnRideActions({ model, blob, sideBlob = null, member,
       if (res.coinBalance != null) onCoins?.(res.coinBalance);
       model.saved = res;
       setSaved(res);
+      onSaved?.(res);
       setNote({ kind: 'success', text: `'${res.name}'을(를) 저장했어요. 내 차 탭에서 언제든 다시 불러 탈 수 있어요.` });
       return res;
     } catch (e) {
