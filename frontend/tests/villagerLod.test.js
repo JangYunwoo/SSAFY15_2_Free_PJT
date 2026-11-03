@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { Villager } from '../src/game/npcs.js';
+import { Villager, buildVillagers } from '../src/game/npcs.js';
+import { adoptHostResident } from '../src/game/llmNpc.js';
+import { interactionProximity } from '../src/game/interactionZone.js';
 import { villagerUsesDetail } from '../src/game/villagerLod.js';
 
 const context = new Proxy({}, {
@@ -62,4 +64,37 @@ test('disposing a distant villager removes its visible LOD proxy', () => {
   villager.dispose();
   assert.equal(villager.av.root.parent, null);
   assert.equal(villager.lodProxy.parent, null, 'the replaced host must not leave an orphan proxy in the scene');
+});
+
+test('minigame interaction follows the visible host instead of the entrance marker', () => {
+  const item = { kind: 'minigame', game: 'bug', x: 0, z: 0, r: 1.6, label: 'start' };
+  const world = {
+    scene: new THREE.Scene(), villagers: [], interactables: [item], map: {},
+    groundY: () => 0, canWalkUnder: () => true, addCollider() {},
+  };
+
+  buildVillagers(world);
+
+  assert.equal(item.interactionAlsoAtHost, true);
+  assert.equal(interactionProximity(item, item.hostSpot), 0);
+  assert.equal(interactionProximity(item, { x: item.x, z: item.z }), 0, 'the existing minigame marker remains usable');
+});
+
+test('adopted minigame hosts ignore roaming schedules and remain at their entrance post', () => {
+  const item = { kind: 'minigame', game: 'locks', x: 0, z: 0, r: 1.7, label: 'start' };
+  const world = {
+    scene: new THREE.Scene(), villagers: [], interactables: [item], map: {}, spawn: { x: 0, z: 0 },
+    groundY: () => 0, canWalkUnder: () => true, addCollider() {}, removeCollider() {},
+  };
+  buildVillagers(world);
+  const home = { ...item.hostSpot };
+  const adopted = adoptHostResident(world, 'locks', {}, {
+    life: () => ({ x: 50, z: 50, heading: 0, moving: false, anim: 'stand' }),
+  });
+
+  adopted.npc.update(1, 1, { x: 0, z: 0 });
+
+  assert.equal(adopted.npc.x, home.x);
+  assert.equal(adopted.npc.z, home.z);
+  assert.equal(adopted.npc.av.root.visible, true);
 });
