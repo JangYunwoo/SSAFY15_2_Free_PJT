@@ -63,14 +63,14 @@ test('시작 화면 계정 새로고침은 관리자 닉네임 변경을 반영�
 test('시작 화면은 아이디 로그인·회원가입을 항상 보이고 GitLab도 함께 제공한다', async () => {
   const title = await readFile(new URL('../src/components/TitleScreen.jsx', import.meta.url), 'utf8');
   assert.match(title, /authEntryTarget\(\)/);
-  assert.match(title, />아이디 로그인<\/button>/);
-  assert.match(title, />회원가입<\/button>/);
+  assert.match(title, />\{t\('login'\)\}<\/button>/);
+  assert.match(title, />\{t\('signup'\)\}<\/button>/);
   assert.match(title, /location\.assign\('\/api\/v1\/auth\/gitlab\/start'\)/);
 });
 
 test('회원 모습 고르기는 아직 주민을 안 만든 회원에게만 보인다', async () => {
   const title = await readFile(new URL('../src/components/TitleScreen.jsx', import.meta.url), 'utf8');
-  assert.match(title, /\{account && !saved && <button[^>]*>회원 모습 고르기<\/button>\}/);
+  assert.match(title, /\{account && !saved && <button[^>]*>\{t\('choose'\)\}<\/button>\}/);
   assert.match(title, /onNew=\{startIntro\}/);
 });
 
