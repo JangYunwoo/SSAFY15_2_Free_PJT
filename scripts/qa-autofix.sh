@@ -65,7 +65,7 @@ print(c[0] if c else '')")"
   report="$(glab api "projects/$PROJECT/issues/$iid" | json "print('제목: ' + d['title'] + '\n\n' + (d['description'] or ''))")"
 
   git -C "$ROOT" worktree remove --force "$wt" 2>/dev/null || true
-  git -C "$ROOT" worktree add -q -B "$branch" "$wt" origin/main || return 1
+  git -C "$ROOT" worktree add -q -B "$branch" "$wt" origin/develop || return 1
   # 프론트 의존성은 원래 checkout 것을 같이 쓴다 (Windows 는 디렉터리 연결, 맥 · 리눅스는 심볼릭 링크)
   if [ -d "$ROOT/frontend/node_modules" ] && [ ! -e "$wt/frontend/node_modules" ]; then
     if command -v cygpath >/dev/null; then
@@ -121,7 +121,7 @@ Closes #$iid
 Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>" || return 1
   git -C "$wt" push -q -f -u origin "$branch" 2>>"$log" || return 1
   local mr
-  mr="$(cd "$wt" && glab mr create --yes --target-branch main --source-branch "$branch" --remove-source-branch \
+  mr="$(cd "$wt" && glab mr create --yes --target-branch develop --source-branch "$branch" --remove-source-branch \
       --title "fix(qa): QA 이슈 #$iid 자동 수정" --label auto-fix \
       --description "Closes #$iid
 

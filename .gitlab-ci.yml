@@ -1,5 +1,5 @@
 # 실제 파이프라인은 .gitlab/ci/pipeline.yml 이다.
-# 오래된 브랜치도 최신 테스트 방식으로 돌도록 MR 은 main 의 파이프라인을 쓴다.
+# 오래된 브랜치도 최신 테스트 방식으로 돌도록 MR 은 develop 의 파이프라인을 쓴다.
 # CI 설정 자체를 바꾸는 MR 만 자기 브랜치의 파이프라인으로 돌아 변경을 검증한다.
 include:
   - local: .gitlab/ci/pipeline.yml
@@ -8,7 +8,7 @@ include:
           - .gitlab-ci.yml
           - .gitlab/ci/**/*
   - project: $CI_PROJECT_PATH
-    ref: main
+    ref: develop
     file: .gitlab/ci/pipeline.yml
     rules:
       - changes:

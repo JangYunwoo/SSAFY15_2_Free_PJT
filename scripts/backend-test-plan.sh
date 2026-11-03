@@ -10,7 +10,7 @@
 # The reason for `full` goes to stderr.
 #
 # 간단 규칙 (2026-11-02): MR 에서는 **바뀐 폴더(도메인 패키지)의 테스트만** 돈다. 공통 패키지 목록 · 역참조 · "많이 쓰이면 전체"
-# 승격은 없앴다. 공통 코드가 다른 폴더를 깨뜨리는 것은 main 에서 하루 한 번 도는 전체 테스트(파이프라인 스케줄)가 잡는다.
+# 승격은 없앴다. 공통 코드가 다른 폴더를 깨뜨리는 것은 develop 에서 하루 한 번 도는 전체 테스트(파이프라인 스케줄)가 잡는다.
 #   full     = 빌드 의존성(build.gradle · wrapper) 변경, MR `full-tests` 라벨, 하루 한 번 스케줄
 #   compile  = 설정(application*.yml) · 진입점 · 테스트 없는 폴더: 컴파일 + 앱 기동 확인
 set -euo pipefail
@@ -27,7 +27,7 @@ if [[ "$mode" == "files" ]]; then
 else
   base="${TEST_BASE_SHA:-${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}}"
   if [[ -z "$base" ]]; then
-    base="$(git merge-base HEAD origin/main 2>/dev/null || true)"
+    base="$(git merge-base HEAD origin/develop 2>/dev/null || true)"
   fi
   if [[ -z "$base" ]]; then
     echo "backend-test-plan: no diff base, running full suite" >&2
