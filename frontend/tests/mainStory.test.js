@@ -712,6 +712,17 @@ test('2막 성장: 첫 차 저축 · 유지비 진행률을 서버 숫자 그대
   assert.equal(stepProgressView({ ...snapshot, currentStep: 'TRY_DELIVERY' }), null);
 });
 
+test('경복궁 한 바퀴: 서버가 시계방향 순서로 인정한 체크포인트만큼 HUD 진행이 찬다 (QA story1.gyeongbok)', () => {
+  const lap = (completedSteps) => stepProgressView({ ...snapshot, currentChapter: 1, currentStep: 'TOUR_GWANGHWAMUN', completedSteps, stepProgress: null });
+  assert.deepEqual(lap([]), { label: '경복궁 한 바퀴', current: '0', target: '6', unit: '곳', ratio: 0, note: '다음: 광화문 왼쪽 (시계방향)' });
+  const two = lap([{ stepCode: 'REUNION_TALK' }, { stepCode: 'GYEONGBOK_LAP_GATE_WEST' }, { stepCode: 'GYEONGBOK_LAP_WEST_WALL' }]);
+  assert.equal(two.current, '2');
+  assert.equal(two.ratio, 2 / 6);
+  assert.equal(two.note, '다음: 경복궁 북서쪽 모서리 (시계방향)');
+  // 반대로 돌면 서버가 다음 칸이 아닌 체크포인트를 인정하지 않아 completedSteps 에 없다 → 그대로
+  assert.equal(lap([{ stepCode: 'GYEONGBOK_LAP_GATE_WEST' }]).current, '1');
+});
+
 test('새 단계를 건너 온 예전 계정도 체크리스트가 되돌아가지 않는다', () => {
   // 예전 순서로 첫 레이스를 먼저 달린 계정: 차를 사는 칸이 지금 할 일, 이미 달린 일반전은 완료로 남는다
   mainStory.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'RECEIVE_FIRST_VEHICLE',

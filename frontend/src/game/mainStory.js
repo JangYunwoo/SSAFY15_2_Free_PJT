@@ -2,6 +2,7 @@ import { storyApi } from '../api/storyApi.js';
 import { tasteAccess, tierLock, tierUnlocked } from './contentTiers.js';
 import { STORY_MINIGAME } from './cameraGames.js';
 import { walkingChallengeChecklist } from './walkingChallenge.js';
+import { GYEONGBOK_LAP_CHECKPOINTS, gyeongbokLapIndex } from './gyeongbokLap.js';
 
 export const AUTO_MOVE_LOCK_MESSAGE = '서울 상경(1단계)을 마치면 자동 이동이 열려요. 지금은 길 안내를 따라 걸어 보세요.';
 export const GARAGE_LOCK_MESSAGE = "3단계 '첫 자동차'에서 두 발 레이스를 마치면 차고가 열려요.";
@@ -176,6 +177,7 @@ export function stepTitle(step) { return STEP_META[step]?.[0] || step || ''; }
  * 1막 순수입 · 첫 차 저축: 순수입 / 목표 (1막은 수입 원장 종류도), 유지비: 지금 잔액 / (이번 주 유지비 + 남길 잔액).
  */
 export function stepProgressView(snapshot) {
+  if (snapshot?.currentStep === 'TOUR_GWANGHWAMUN') return gyeongbokLapProgress(snapshot.completedSteps);
   const p = snapshot?.stepProgress;
   if (!p || !(p.target > 0) || p.step !== snapshot.currentStep) return null;
   const n = (v) => Math.max(0, Number(v) || 0).toLocaleString();
@@ -188,6 +190,19 @@ export function stepProgressView(snapshot) {
   }
   const note = p.sourcesTarget ? `수입 종류 ${Math.min(p.sources || 0, p.sourcesTarget)}/${p.sourcesTarget}` : null;
   return { label: p.step === 'SAVE_FOR_FIRST_CAR' ? '첫 레이스 뒤 순수입' : '1막 순수입', current: n(p.current), target: n(p.target), ratio, note };
+}
+
+/**
+ * 경복궁 한 바퀴: 서버가 순서대로(시계방향) 인정한 체크포인트 수 / 6. 반대로 돌면 다음 칸이 인정되지 않아 차지 않는다.
+ * 숫자는 서버 completedSteps 그대로 (체크포인트를 밟을 때마다 서버 스냅숏이 새로 와서 바로 찬다).
+ */
+function gyeongbokLapProgress(completedSteps = []) {
+  const total = GYEONGBOK_LAP_CHECKPOINTS.length;
+  const index = gyeongbokLapIndex(completedSteps);
+  const done = index < 0 ? total : index;
+  const next = GYEONGBOK_LAP_CHECKPOINTS[index];
+  return { label: '경복궁 한 바퀴', current: `${done}`, target: `${total}`, unit: '곳', ratio: done / total,
+    note: next ? `다음: ${next.label} (시계방향)` : null };
 }
 
 /** 서버 지금 단계 코드 → 체크리스트 칸 코드 (두 발 레이스: 단계는 WALKING_CHALLENGE, 완료 기록은 결승점 COMPLETE_WALKING_CHALLENGE) */
