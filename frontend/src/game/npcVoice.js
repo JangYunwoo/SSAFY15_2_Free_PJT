@@ -138,7 +138,11 @@ export class NpcSpeaker {
     try { blob = await npcApi.prebaked(url); } catch { /* 없으면 브라우저 목소리 */ }
     if (token !== this.token) return;
     if (!blob) { await this.browserSay(text, pitch, () => show(text.length, text.length / SPOKEN_CPS)); return; }
-    await this.play(blob, token, (seconds) => show(text.length, seconds ?? text.length / SPOKEN_CPS));
+    try {
+      await this.play(blob, token, (seconds) => show(text.length, seconds ?? text.length / SPOKEN_CPS));
+    } catch {
+      if (token === this.token) await this.browserSay(text, pitch, () => show(text.length, text.length / SPOKEN_CPS));
+    }
   }
 
   // part 번째 문장 목소리 (없는 문장이면 null = 다 읽음)
@@ -154,7 +158,7 @@ export class NpcSpeaker {
 
   // 한 문장 재생, 끝나거나 멈추면 돌아옴. onStart(초 | null): 소리가 나기 시작할 때 한 번 (길이를 모르면 null)
   play(blob, token, onStart) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       if (token !== this.token) { resolve(); return; }
       this.release();
       this.url = URL.createObjectURL(blob);
@@ -167,9 +171,16 @@ export class NpcSpeaker {
       };
       this.done = resolve;
       audio.onplaying = start;
-      audio.onended = audio.onerror = () => { start(); this.done = null; resolve(); };
+      const failed = (error) => {
+        if (token !== this.token) { resolve(); return; }
+        this.done = null;
+        this.release();
+        reject(error instanceof Error ? error : new Error('NPC audio playback failed'));
+      };
+      audio.onended = () => { start(); this.done = null; resolve(); };
+      audio.onerror = failed;
       const playing = audio.play();
-      (playing?.then ? playing : Promise.resolve()).then(start, () => { start(); this.done = null; resolve(); });
+      (playing?.then ? playing : Promise.resolve()).then(start, failed);
     });
   }
 

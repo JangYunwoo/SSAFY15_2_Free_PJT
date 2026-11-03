@@ -271,7 +271,7 @@ class NpcChatServiceTest {
         NpcChatService s = service(llm, true, 20);
         PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
         assertThat(s.chat(ME, "rangi", say("안녕")).mode()).isEqualTo("talk");
-        assertThat(s.voiceOk()).isTrue();
+        assertThat(s.voiceOk("rangi")).isTrue();
         assertThat(s.mode(other)).isEqualTo("rest");
         ChatReply waiting = s.chat(other, "rangi", say("안녕"));
         assertThat(waiting.mode()).as("줄에 선 사람은 기다리지 않고 노트로 대답").isEqualTo("rest");
@@ -290,7 +290,7 @@ class NpcChatServiceTest {
         NpcChatService two = service(seated(5, 1), true, 20);
         two.chat(ME, "rangi", say("안녕"));
         two.chat(other, "rangi", say("안녕"));
-        assertThat(two.voiceOk()).as("목소리 자리 1 < 대화 2 → 브라우저 목소리").isFalse();
+        assertThat(two.voiceOk("rangi")).as("목소리 자리 1 < 대화 2 → 브라우저 목소리").isFalse();
     }
 
     @Test

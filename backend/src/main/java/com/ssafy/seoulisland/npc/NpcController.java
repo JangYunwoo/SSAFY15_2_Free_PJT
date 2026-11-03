@@ -106,14 +106,14 @@ public class NpcController {
         }
         if (reply.resting()) {
             // 쉬는 모드: 목소리 서비스(GPU PC 릴레이)를 안 쓰고 미리 만든 파일을 튼다. 없으면 브라우저 목소리
-            String url = voiceFiles.url(reply.voice());
+            String url = voice.customized(code) ? null : voiceFiles.url(reply.voice());
             long ms = (System.nanoTime() - started) / 1_000_000;
             turnLog.info("npc.turn npc={} mode=notes ms={} voice={} action={}", code, ms, url == null ? "browser" : "prebaked", reply.intent());
             chat.stats().turn(me.playerId(), code, "notes", ms);
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withVoice(url));
         }
         // 붐비거나 목소리가 밀리면 서버 목소리를 안 붙인다 → 화면은 브라우저 목소리로 읽는다
-        boolean serverVoice = chat.voiceOk();
+        boolean serverVoice = chat.voiceOk(code);
         String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
         logTurn(me, code, "llm", started, serverVoice, reply.intent());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId).withVoice(null));
@@ -199,7 +199,7 @@ public class NpcController {
     public ResponseEntity<NpcChatService.RequestReply> request(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
         long started = System.nanoTime();
         NpcChatService.RequestReply reply = chat.request(me, code);
-        boolean serverVoice = chat.voiceOk();
+        boolean serverVoice = chat.voiceOk(code);
         String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
         logTurn(me, code, "request", started, serverVoice, reply.state());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId));
@@ -253,7 +253,7 @@ public class NpcController {
             countError(code, e.code());
             throw e;
         }
-        boolean serverVoice = chat.voiceOk();
+        boolean serverVoice = chat.voiceOk(code);
         String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
         logTurn(me, code, reply.ok() ? "act" : "refused", started, serverVoice, reply.action());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId));

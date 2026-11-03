@@ -28,11 +28,13 @@ public class NpcVoiceService {
     private final NpcChatService chat;
     private final NpcVoice voice;
     private final NpcSpeeches speeches;
+    private final NpcVoiceSettings settings;
 
-    public NpcVoiceService(NpcChatService chat, NpcVoice voice, NpcSpeeches speeches) {
+    public NpcVoiceService(NpcChatService chat, NpcVoice voice, NpcSpeeches speeches, NpcVoiceSettings settings) {
         this.chat = chat;
         this.voice = voice;
         this.speeches = speeches;
+        this.settings = settings;
     }
 
     public record Heard(String text) {
@@ -79,7 +81,7 @@ public class NpcVoiceService {
         NpcPersonas.Voice v = NpcPersonas.find(speech.npcCode()).map(NpcPersonas.Persona::voice).orElse(new NpcPersonas.Voice(1.2, 1.0));
         try {
             long started = System.nanoTime();
-            byte[] wav = voice.speak(text, v.speed(), v.pitch());
+            byte[] wav = voice.speak(speech.npcCode(), text, speech.settings() == null ? v.speed() : speech.settings().speed(), v.pitch(), speech.settings());
             if (wav == null) {
                 throw unavailable();
             }
@@ -93,9 +95,11 @@ public class NpcVoiceService {
         }
     }
 
+    boolean customized(String npcCode) { return settings.customized(npcCode) != null; }
+
     /** 대답에 목소리 id 를 붙인다 */
     public String remember(PlayerPrincipal me, String npcCode, String speech) {
-        return speeches.put(me.playerId(), npcCode, speech);
+        return speeches.put(me.playerId(), npcCode, speech, settings.customized(npcCode));
     }
 
     /** 대사를 문장으로 나눈다. 너무 짧은 조각(감탄사 등)은 다음 문장에 붙여 목소리 만들기 횟수를 줄인다 (MeloTTS 는 부를 때마다 고정 비용이 큼) */
