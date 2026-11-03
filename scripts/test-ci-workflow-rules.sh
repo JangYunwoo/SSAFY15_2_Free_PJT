@@ -21,7 +21,8 @@ reject_rule() {
   fi
 }
 
-# develop-target MRs stay local; only the develop -> master release MR runs tests.
+# Both feature -> develop and develop -> master MRs run the affected-test pipeline.
+require_rule "'\$CI_PIPELINE_SOURCE == \"merge_request_event\" && \$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"develop\"'"
 require_rule "'\$CI_PIPELINE_SOURCE == \"merge_request_event\" && \$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"master\"'"
 reject_rule '\$CI_PIPELINE_SOURCE == "merge_request_event"'
 require_rule "'\$CI_PIPELINE_SOURCE == \"schedule\" && \$NIGHTLY_MASTER_PROMOTION == \"true\"'"
