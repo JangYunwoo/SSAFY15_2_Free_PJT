@@ -31,6 +31,7 @@ test('distant villagers use one proxy and restore their full avatar nearby', () 
 
   villager.update(1 / 60, 1, { x: 30, z: 0 });
   assert.equal(villager.lodProxy.visible, true);
+  assert.equal(villager.lodProxy.material.customProgramCacheKey(), 'seoulisland-toon', 'proxy follows the curved world shader');
   assert.ok(villager.lodParts.every((part) => !part.visible));
   assert.equal(animations, 0, 'hidden full avatar does no animation work');
 

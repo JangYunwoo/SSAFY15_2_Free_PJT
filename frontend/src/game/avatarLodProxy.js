@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { normalizeLook } from './character.js';
+import { basic } from './toon.js';
 
 const BASE = new THREE.CapsuleGeometry(0.28, 1.05, 2, 6).translate(0, 0.8, 0);
-const MATERIAL = new THREE.MeshBasicMaterial({ vertexColors: true });
+const MATERIAL = basic({ vertexColors: true });
 const GEOMETRIES = new Map();
 
 const color = (value, fallback) => new THREE.Color(typeof value === 'string' ? value : fallback);
