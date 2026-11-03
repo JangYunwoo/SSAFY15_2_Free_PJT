@@ -58,6 +58,7 @@ function Book({ engine, focus }) {
     const heard = cards.reduce((n, c) => n + c.known.length, 0), all = cards.reduce((n, c) => n + c.total, 0);
     body = <>
       <p className="npc-book-sum">주민 {cards.length}명 · 알게 된 것 {heard}/{all}</p>
+      <SharedStories stories={data.book.sharedStories || []} onChange={(sharedStories) => setData((old) => ({ ...old, book: { ...old.book, sharedStories } }))} />
       <ul className="quest-list npc-book">{cards.map((c) => <Card key={c.code} card={c} engine={engine} />)}</ul>
     </>;
   }
@@ -70,6 +71,26 @@ function Book({ engine, focus }) {
       {body}
     </div>
   );
+}
+
+function SharedStories({ stories, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const visible = stories.filter((x) => x.consent !== 'OFF');
+  const remove = (id) => {
+    setBusy(true);
+    npcApi.deleteSharedStory(id).then(() => onChange(stories.filter((x) => x.id !== id))).finally(() => setBusy(false));
+  };
+  const off = () => {
+    setBusy(true);
+    npcApi.disableSharedStories().then(() => onChange(stories.map((x) => ({ ...x, consent: 'OFF' })))).finally(() => setBusy(false));
+  };
+  return <section className="npc-shared-stories" aria-label="주민이 남에게 말하는 내 이야기">
+    <div className="npc-shared-head"><b>주민이 남에게 말하는 내 이야기</b>{visible.length > 0 && <button type="button" className="npc-act" disabled={busy} onClick={off}>모두 끄기</button>}</div>
+    {visible.length === 0 ? <small>허락한 이야기가 없어요.</small> : <ul>
+      {visible.map((x) => <li key={x.id}><span>{x.npcName} · {x.label}: {x.subject || '허락 확인 중'} {x.consent === 'PENDING' ? '(확인 중)' : x.consent === 'DENIED' ? '(공유 안 함)' : ''}</span>
+        <button type="button" className="npc-act" disabled={busy} onClick={() => remove(x.id)}>지우기</button></li>)}
+    </ul>}
+  </section>;
 }
 
 function Card({ card, engine }) {
