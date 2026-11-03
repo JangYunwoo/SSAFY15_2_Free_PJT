@@ -132,8 +132,8 @@ function bodyTint(s, colors, u, c, sn, out) {
   return out.multiplyScalar(1 + w * (0.06 * u - 0.03));
 }
 
-function bodyGeometry(s, colors) {
-  const NU = 40, NA = 28, pos = [], col = [], index = [], c = new THREE.Color(), p = new V();
+function bodyGeometry(s, colors, lite = false) {
+  const NU = lite ? 26 : 40, NA = lite ? 18 : 28, pos = [], col = [], index = [], c = new THREE.Color(), p = new V();
   const us = [];
   for (let i = 0; i <= NU; i++) us.push(0.5 - 0.5 * Math.cos((i / NU) * Math.PI)); // 양 끝(꼬리자루 · 주둥이)을 촘촘히
   for (const u of us) {
@@ -188,8 +188,9 @@ function basis(at, n, along, sx, sy, sz) {
 }
 
 // 비늘: 나무 잎처럼 줄줄이 엇갈려 덮음. 뒤쪽 끝이 살짝 들려 앞 비늘이 뒤 비늘을 덮고, 뿌리 어둡게 · 끝 밝게
-function scales(s, colors, parts) {
-  const du = s.bigScales ? 0.055 : 0.042, around = s.bigScales ? 15 : 19, c0 = new THREE.Color(), back = new V(-1, 0, 0);
+function scales(s, colors, parts, lite = false) {
+  const k = lite ? 1.45 : 1; // 가벼운 진열용: 비늘을 크고 적게
+  const du = (s.bigScales ? 0.055 : 0.042) * k, around = Math.round((s.bigScales ? 15 : 19) / k), c0 = new THREE.Color(), back = new V(-1, 0, 0);
   let row = 0;
   for (let u = GILL_U - du * 0.6; u > 0.09; u -= du * 0.62, row++) {
     for (let j = 0; j < around; j++) {
@@ -361,8 +362,9 @@ const merged = (parts) => mergeGeometries(parts.map((g) => {
   return g;
 }));
 
-/** 원점 = 입(줄이 걸린 곳). 몸은 그 아래로 머리를 위로 한 채 매달린다 */
-export function buildCaughtFish(fish) {
+/** 원점 = 입(줄이 걸린 곳). 몸은 그 아래로 머리를 위로 한 채 매달린다
+ *  lite: 여러 마리를 한꺼번에 놓는 곳(수산시장 진열)용 — 몸통 해상도와 비늘 수를 줄임 */
+export function buildCaughtFish(fish, { lite = false } = {}) {
   const shape = SPEC[fish?.shape] ? fish.shape : 'stream';
   // 체형 위에 어종별 생김새를 덮어씀 (서버 어획은 speciesCode, 도감은 code)
   const s = { ...SPEC[shape], ...(FISH_SPECIES[fish?.speciesCode ?? fish?.code] || {}) };
@@ -379,13 +381,13 @@ export function buildCaughtFish(fish) {
   const bodyMat = toonMat({ vertexColors: true });
   const finMat = toonMat({ vertexColors: true });
 
-  const body = new THREE.Mesh(bodyGeometry(s, colors), bodyMat);
+  const body = new THREE.Mesh(bodyGeometry(s, colors, lite), bodyMat);
   body.name = 'body';
   group.add(body);
 
   // 비늘 · 얼굴 조각 (몸과 같은 재질)
   const skin = [], eyes = [];
-  if (s.scales) scales(s, colors, skin);
+  if (s.scales) scales(s, colors, skin, lite);
   face(s, colors, skin, eyes);
   if (s.whiskers || s.barbel) whiskers(s, colors, skin);
   if (skin.length) {
