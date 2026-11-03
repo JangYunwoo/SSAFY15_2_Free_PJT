@@ -13,7 +13,7 @@ import '../../src/styles/style.css';
 import '../../src/styles/casino-controls.css';
 
 const fixtureParams = new URLSearchParams(location.search);
-const snapshot = { wallet: { balance: fixtureParams.has('lowBalance') ? 50 : 10000 }, history: {}, activeRound: null, lastRound: null };
+const snapshot = { wallet: { balance: fixtureParams.has('lowBalance') ? 5 : 10000 }, history: {}, activeRound: null, lastRound: null };
 const localResponses = new Map([
   ['GET /api/v1/me', { player: { id: 'fixture-player' } }],
   ['GET /api/v1/auth/csrf', { headerName: 'X-Fixture-CSRF', token: 'local-only' }],

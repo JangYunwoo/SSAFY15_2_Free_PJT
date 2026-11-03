@@ -104,3 +104,13 @@ test('settlement actions share a footer with the optional per-area breakdown', (
   assert.deepEqual(calls,['repeat','new','other','exit']);
   assert.match(textOf(panel),/순손실/);
 });
+const ChipSelector = new Function('React', 'ObsidianCard', `${code}; return ChipSelector;`)(React, null);
+test('chip selector offers the requested denominations and reports the selected amount', () => {
+  const chosen=[];
+  const buttons=descendants(ChipSelector({selected:100,onSelect:value=>chosen.push(value),disabled:false})).filter(e=>e.type==='button');
+  assert.deepEqual(buttons.map(button=>textOf(button).replace(' ✓','')),['10','50','100','1,000']);
+  assert.deepEqual(buttons.map(button=>button.props['aria-pressed']),[false,false,true,false]);
+  buttons.forEach(button=>button.props.onClick());
+  assert.deepEqual(chosen,[10,50,100,1000]);
+  assert.ok(descendants(ChipSelector({selected:10,onSelect(){},disabled:true})).filter(e=>e.type==='button').every(button=>button.props.disabled));
+});
