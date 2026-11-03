@@ -111,9 +111,10 @@ function bodyGeometry(s, colors) {
       bodyTint(s, colors, u, cc, sn, c); col.push(c.r, c.g, c.b);
     }
   }
+  // 면이 바깥을 보게 (둘레각은 등 → 옆(+z) 방향, 길이는 꼬리 → 머리(+x) 방향)
   for (let i = 0; i < NU; i++) for (let j = 0; j < NA; j++) {
     const a = i * (NA + 1) + j, b = a + NA + 1;
-    index.push(a, b, a + 1, b, b + 1, a + 1);
+    index.push(a, a + 1, b, b, a + 1, b + 1);
   }
   // 양 끝 마개
   for (const [ring, u, flip] of [[0, 0, true], [NU, 1, false]]) {
@@ -122,7 +123,7 @@ function bodyGeometry(s, colors) {
     bodyTint(s, colors, u, 0, 1, c); col.push(c.r, c.g, c.b);
     for (let j = 0; j < NA; j++) {
       const a = ring * (NA + 1) + j;
-      if (flip) index.push(ci, a + 1, a); else index.push(ci, a, a + 1);
+      if (flip) index.push(ci, a, a + 1); else index.push(ci, a + 1, a);
     }
   }
   const g = new THREE.BufferGeometry();
