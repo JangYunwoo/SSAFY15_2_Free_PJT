@@ -133,7 +133,7 @@ function bodyTint(s, colors, u, c, sn, out) {
 }
 
 function bodyGeometry(s, colors, lite = false) {
-  const NU = lite ? 26 : 40, NA = lite ? 18 : 28, pos = [], col = [], index = [], c = new THREE.Color(), p = new V();
+  const NU = lite === 'pile' ? 18 : lite ? 26 : 40, NA = lite === 'pile' ? 12 : lite ? 18 : 28, pos = [], col = [], index = [], c = new THREE.Color(), p = new V();
   const us = [];
   for (let i = 0; i <= NU; i++) us.push(0.5 - 0.5 * Math.cos((i / NU) * Math.PI)); // 양 끝(꼬리자루 · 주둥이)을 촘촘히
   for (const u of us) {
@@ -363,7 +363,8 @@ const merged = (parts) => mergeGeometries(parts.map((g) => {
 }));
 
 /** 원점 = 입(줄이 걸린 곳). 몸은 그 아래로 머리를 위로 한 채 매달린다
- *  lite: 여러 마리를 한꺼번에 놓는 곳(수산시장 진열)용 — 몸통 해상도와 비늘 수를 줄임 */
+ *  lite: 여러 마리를 한꺼번에 놓는 곳(수산시장 진열)용 — 몸통 해상도와 비늘 수를 줄임
+ *   lite = 'pile': 수십 마리를 쌓아 두는 얼음 진열대용 — 비늘 없이 더 성기게 (한 마리 약 1천 삼각형) */
 export function buildCaughtFish(fish, { lite = false } = {}) {
   const shape = SPEC[fish?.shape] ? fish.shape : 'stream';
   // 체형 위에 어종별 생김새를 덮어씀 (서버 어획은 speciesCode, 도감은 code)
@@ -387,7 +388,7 @@ export function buildCaughtFish(fish, { lite = false } = {}) {
 
   // 비늘 · 얼굴 조각 (몸과 같은 재질)
   const skin = [], eyes = [];
-  if (s.scales) scales(s, colors, skin, lite);
+  if (s.scales && lite !== 'pile') scales(s, colors, skin, lite);
   face(s, colors, skin, eyes);
   if (s.whiskers || s.barbel) whiskers(s, colors, skin);
   if (skin.length) {
@@ -439,7 +440,7 @@ export function buildCaughtFish(fish, { lite = false } = {}) {
   // 콩알 눈: 밝은 눈두덩에 반쯤 박힌 까만 알 + 반사광 하나
   const beadMat = toonMat({ color: '#1f2226' });
   const glintMat = basic({ color: '#ffffff' });
-  const beadGeo = new THREE.SphereGeometry(1, 12, 9), glintGeo = new THREE.SphereGeometry(1, 6, 4);
+  const beadGeo = lite === 'pile' ? new THREE.SphereGeometry(1, 8, 6) : new THREE.SphereGeometry(1, 12, 9), glintGeo = new THREE.SphereGeometry(1, 6, 4);
   for (const e of eyes) {
     const eye = new THREE.Group();
     eye.name = 'eye';

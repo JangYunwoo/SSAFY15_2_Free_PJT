@@ -1,7 +1,6 @@
 // ============================================================
 //  🐟 노량진 수산시장 안 소품 디테일 (noryangjinInterior.js 가 부름)
-//   얼음 진열대: 잘게 부순 얼음 둔덕 · 생선 밑 잎 장식 · 꽂아 둔 가격 팻말 · 얼음 삽
-//   활어 수조: 바닥 자갈 · 바위 · 해초 · 공기돌 거품줄 · 뜰채
+//   얼음 진열대: 잘게 부순 얼음 둔덕 · 구역마다 잎 장식 · 꽂아 둔 가격 팻말 · 얼음 삽 (생선은 interior 가 불규칙하게 쌓음)
 //   매입 카운터(캐셔): 금전등록기 · 카드 단말기 · 저울 숫자판 · 영수증 · 비닐봉지 걸이 · 동전 접시
 //   매입상 뒤: 얼음통 얼음 둔덕 · 어상자 위 얼음과 생선
 //   회 뜨는 곳: 도마 위 생선 · 칼 · 무채 깐 회 접시(부채꼴 회 · 깻잎 · 고추냉이 · 레몬) · 간장 종지 · 개수대 · 수건 · 포장 용기
@@ -17,7 +16,6 @@ export function seeded(seed) {
 }
 
 const ICE = new THREE.OctahedronGeometry(1, 0);            // 부순 얼음 한 조각 (각진 덩어리 · 면 8개라 수천 개를 깔아도 가벼움)
-const PEBBLE = new THREE.IcosahedronGeometry(1, 1);        // 자갈 · 바위 (조금 둥글게)
 const LEAF = new THREE.OctahedronGeometry(1, 0);           // 잎 (납작하게 눌러 씀 · 꽃 키트 잎과 같은 결)
 const ICE_COLORS = ['#f4fbfd', '#e3f3f8', '#ffffff', '#d4ecf3', '#eaf6f9'];
 const P = true; // Merger.box plain: 하늘색 얇은 판을 창문으로 바꾸지 않음
@@ -34,64 +32,24 @@ export function iceBed(M, r, { x0, x1, z0, z1, y, size = 0.075, hump = 0.05, den
 }
 
 // ---------- 얼음 진열대 ----------
-//  생선 자리(fishSpots: [{ x, z, yaw }])마다 밑에 잎 두 장, 옆에 가격 팻말
-export function iceDisplayDetails(M, { x, z, w, h, d, fishSpots, seed = 1 }) {
+//  leafSpots: 잎 장식 자리 [{ x, z, yaw }] · tagSpots: 가격 팻말 자리 [{ x, z, yaw }] (어종 구역마다)
+export function iceDisplayDetails(M, { x, z, w, h, d, leafSpots = [], tagSpots = [], seed = 1 }) {
   const r = seeded(seed);
-  // 얼음판 위 전체를 부순 얼음으로 (가운데 흰 둔덕 줄은 더 높게)
-  // 생선(높이 h + 0.13)이 얼음 위에 얹혀 보이게 낮고 잘게
+  // 얼음판 위 전체를 부순 얼음으로 (가운데 흰 둔덕 줄은 더 높게) · 생선(높이 h + 0.13 부터)이 얼음 위에 얹혀 보이게 낮게
   iceBed(M, r, { x0: x - w / 2 + 0.2, x1: x + w / 2 - 0.2, z0: z - d / 2 + 0.2, z1: z + d / 2 - 0.2, y: h + 0.04, size: 0.075, hump: 0.02, density: 0.6 });
   iceBed(M, r, { x0: x - w * 0.16, x1: x + w * 0.16, z0: z - d / 2 + 0.3, z1: z + d / 2 - 0.3, y: h + 0.16, size: 0.075, hump: 0.04, density: 0.65 });
-  for (const { x: fx, z: fz, yaw } of fishSpots) {
-    // 생선 밑 잎 장식 (머리 쪽으로 두 장 · 조릿대 잎처럼)
-    for (const k of [-1, 1]) M.geom(LEAF, k > 0 ? '#5f9f45' : '#4f8d3a', fx + Math.cos(yaw) * 0.12, h + 0.105, fz - Math.sin(yaw) * 0.12, yaw + k * 0.35, 0.2, 0.012, 0.06);
-    // 가격 팻말: 얼음에 꽂은 막대 + 흰 판 (빨간 띠)
-    const px = fx - Math.sin(yaw) * 0.22, pz = fz - Math.cos(yaw) * 0.22;
-    M.box(0.012, 0.16, 0.012, '#d8c7a3', px, h + 0.16, pz, 0, 0, 0, P);
-    M.box(0.17, 0.1, 0.012, '#ffffff', px, h + 0.27, pz, yaw, 0, 0, P);
-    M.box(0.17, 0.022, 0.014, '#e0523f', px, h + 0.31, pz, yaw, 0, 0, P);
+  // 생선 밑 잎 장식 (조릿대 잎처럼 두 장씩)
+  for (const { x: fx, z: fz, yaw } of leafSpots) for (const k of [-1, 1]) M.geom(LEAF, k > 0 ? '#5f9f45' : '#4f8d3a', fx, h + 0.105, fz, yaw + k * 0.35, 0.22, 0.012, 0.065);
+  // 가격 팻말: 얼음에 꽂은 막대 + 흰 판 (빨간 띠)
+  for (const { x: px, z: pz, yaw } of tagSpots) {
+    M.box(0.012, 0.2, 0.012, '#d8c7a3', px, h + 0.18, pz, 0, 0, 0, P);
+    M.box(0.2, 0.12, 0.012, '#ffffff', px, h + 0.31, pz, yaw, 0, 0, P);
+    M.box(0.2, 0.026, 0.014, '#e0523f', px, h + 0.36, pz, yaw, 0, 0, P);
   }
   // 얼음 삽 (한쪽 끝에 꽂혀 있음)
   const sx = x + w * 0.3, sz = z + d / 2 - 0.35;
   M.box(0.16, 0.02, 0.2, '#c9d4d8', sx, h + 0.17, sz, 0.3, 0.5, 0, P);
   M.cyl(0.014, 0.014, 0.34, '#3f8cb5', sx + 0.02, h + 0.33, sz + 0.12, 8);
-}
-
-// ---------- 활어 수조 ----------
-//  x · z 수조 가운데, w · d 수조 크기, bottom 물 바닥 높이, top 물 위 높이, side 수조가 붙은 벽 쪽 (-1 왼벽 · 1 오른벽 · 통로는 -side 쪽)
-export function tankDetails(M, { x, z, w, d, bottom, top, side, seed = 1 }) {
-  const r = seeded(seed), iw = w - 0.2, id = d - 0.2;
-  // 바닥 자갈 (작고 둥근 돌 여러 색)
-  const gravel = ['#d9cbb0', '#c8b996', '#b8ab90', '#e6dcc6', '#a99d86'];
-  const n = Math.round(iw * id * 80); // 잔자갈 (각진 조각을 납작하게 · 가볍게)
-  for (let i = 0; i < n; i++) {
-    const s = 0.014 + r() * 0.016;
-    M.geom(ICE, gravel[(r() * gravel.length) | 0], x - iw / 2 + r() * iw, bottom + s * 0.4, z - id / 2 + r() * id, r() * 6, s, s * 0.55, s, r() * 6, r() * 6);
-  }
-  // 바위 두세 개 (벽 쪽에 기대어)
-  for (let i = 0; i < 3; i++) {
-    const s = 0.13 + r() * 0.1, bz = z - id / 2 + 0.3 + i * (id - 0.6) / 2 + (r() - 0.5) * 0.3;
-    M.geom(PEBBLE, i % 2 ? '#7f8a8c' : '#6c7779', x + side * (iw / 2 - s * 0.9), bottom + s * 0.55, bz, r() * 6, s * 1.2, s, s);
-  }
-  // 해초: 바위 옆에서 위로 흔들리듯 휘어 오르는 잎 몇 줄기
-  for (let i = 0; i < 4; i++) {
-    const bx = x + side * (iw / 2 - 0.22 - r() * 0.15), bz = z - id / 2 + 0.25 + r() * (id - 0.5);
-    let yy = bottom + 0.02;
-    for (let k = 0; k < 5; k++) {
-      const len = 0.12, sway = Math.sin(k * 1.3 + i) * 0.04;
-      M.geom(LEAF, k % 2 ? '#3f8f4a' : '#4ea257', bx + sway, yy + len / 2, bz, i, 0.035, len * 0.6, 0.012, 0, sway * 4);
-      yy += len * 0.9;
-      if (yy > top - 0.2) break;
-    }
-  }
-  // 공기돌 + 거품 줄 (뒤쪽 모서리에서 위로)
-  const ax = x + side * (iw / 2 - 0.12), az = z + id / 2 - 0.15;
-  M.cyl(0.03, 0.035, 0.05, '#8a8f93', ax, bottom + 0.03, az, 8);
-  for (let y = bottom + 0.1, i = 0; y < top - 0.05; y += 0.07 + r() * 0.05, i++) M.sphere(0.012 + r() * 0.012, '#ffffff', ax + Math.sin(i * 1.7) * 0.02, y, az + Math.cos(i * 1.3) * 0.02);
-  M.cyl(0.006, 0.006, top - bottom, '#cfd8da', ax + 0.03, (top + bottom) / 2, az + 0.03, 6);
-  // 뜰채: 수조 테두리에 걸쳐 둔 자루 + 둥근 그물 테
-  const nx = x + side * (w / 2 - 0.2), nz = z - d / 2 + 0.45;
-  M.box(0.025, 0.025, 0.7, '#e8b84a', nx, top + 0.14, nz + 0.2, 0, -0.35, 0, P);
-  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; M.box(0.02, 0.02, 0.06, '#2f5d7a', nx + Math.cos(a) * 0.1, top + 0.03, nz - 0.2 + Math.sin(a) * 0.1, -a, 0, 0, P); }
 }
 
 // ---------- 매입 카운터 (캐셔) ----------
