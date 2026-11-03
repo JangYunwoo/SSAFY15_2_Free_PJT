@@ -70,6 +70,10 @@ export class Villager {
     this.lodProxy.visible = !detailed;
     this.lodParts.forEach((part, i) => { part.visible = detailed && this.lodPartVisibility[i]; });
   }
+  dispose() {
+    this.av.dispose();
+    this.lodProxy.removeFromParent();
+  }
   update(dt, t, p, viewPos = p) {
     const focus = p || viewPos;
     const distance = focus ? Math.hypot(focus.x - this.av.root.position.x, focus.z - this.av.root.position.z) : Infinity;

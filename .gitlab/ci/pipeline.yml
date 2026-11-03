@@ -13,6 +13,7 @@ workflow:
     # Draft MR 은 러너를 잡지 않는다. Ready 로 바꾼 뒤 scripts/Enable-MrAutoMerge.ps1 이 파이프라인을 만든다.
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_DRAFT == "true"
       when: never
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $NIGHTLY_MASTER_PROMOTION == "true"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "master"'
     - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
 
@@ -128,6 +129,8 @@ backend-test:
         - .ci-passed
   rules:
     - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $NIGHTLY_MASTER_PROMOTION == "true"'
       when: never
     - if: $CI_PIPELINE_SOURCE == "schedule"
       variables:
@@ -249,6 +252,8 @@ python-test:
   rules:
     - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
       when: never
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $NIGHTLY_MASTER_PROMOTION == "true"'
+      when: never
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
@@ -263,6 +268,8 @@ frontend-test:
   extends: .frontend-test
   rules:
     - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $NIGHTLY_MASTER_PROMOTION == "true"'
       when: never
     - if: $CI_PIPELINE_SOURCE == "schedule"
       variables:
@@ -355,6 +362,7 @@ checks:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
     - if [ -f scripts/test-ci-workflow-rules.sh ]; then bash scripts/test-ci-workflow-rules.sh; fi
+    - if [ -f scripts/test-nightly-master-promotion.mjs ]; then node --test scripts/test-nightly-master-promotion.mjs; fi
     - warn() { echo "⚠️ $1 실패 (경고 단계, 머지는 막지 않음)"; }
     - changed="$(if [ -n "${TEST_BASE_SHA:-}" ]; then git diff --name-only "$TEST_BASE_SHA" HEAD; fi)"
     - git fetch -q --no-tags --depth=1 origin develop || true
@@ -395,7 +403,19 @@ checks:
       - ci-report/
       - economy-sim.md
 
-# main 갱신은 검증된 develop → main MR 또는 main hotfix merge 이므로 바로 배포한다.
+nightly-master-promotion:
+  stage: test
+  tags:
+    - ec2-test
+  interruptible: false
+  timeout: 5m
+  cache: []
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $NIGHTLY_MASTER_PROMOTION == "true"'
+  script:
+    - node scripts/nightly-master-promotion.mjs
+
+# master push is the only production deployment trigger.
 deploy-ec2:
   stage: deploy
   interruptible: false
