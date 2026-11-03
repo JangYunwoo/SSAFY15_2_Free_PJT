@@ -116,6 +116,7 @@ import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } 
 import { adoptVoices, speakingVoice } from './npcVoiceProfile.js';
 import { npcApi } from '../api/npcApi.js';
 import { createRequestMarks, requestMarksActive, requestMarkSymbol, requestMarkList, npcRequestQuests, npcRequestQuestCode, REQUEST_MARK_RANGE, REQUEST_MARK_REFRESH_MS } from './requestMarks.js';
+import { DEFAULT_QUEST_LOG_TAB } from './questLogTabs.js';
 import { questMarkerHeight } from './questMarker.js';
 import { gameProgressApi } from '../api/gameProgressApi.js';
 import { gameSeasonApi } from '../api/gameSeasonApi.js';
@@ -5367,8 +5368,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     retry, exitMini, quitMini, toggleMap,
     // 🎒 가방·냥 내역 (MVP 2): tab = 'items' | 'coins'
     openBag(tab = 'items') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ bag: { tab }, questLog: null, npcBook: null }); },
-    // 📖 퀘스트 수첩 (MVP 2): tab = 'active' | 'open' | 'done'
-    openQuestLog(tab = 'active', code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ questLog: { tab, code }, bag: null, npcBook: null }); },
+    // 📖 퀘스트 수첩: tab = 'daily' | 'repeat' | 'open' | 'active' | 'done'
+    openQuestLog(tab = DEFAULT_QUEST_LOG_TAB, code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ questLog: { tab, code }, bag: null, npcBook: null }); },
     closeQuestLog() { ui.set({ questLog: null }); focusGame(canvas); },
     // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J · 폰 [주민]. code: 펼 때 그 주민 카드로
     openNpcNotebook(code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ npcBook: { code }, bag: null, questLog: null }); },
