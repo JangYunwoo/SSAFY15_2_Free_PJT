@@ -6,7 +6,11 @@ import { call, invalidateSession } from './v1.js';
 
 export const authApi = {
   // POST /api/v1/auth/signup → 201 { player: { id, nickname, coinBalance } }
-  signup: ({ loginId, password }) => call('POST', '/auth/signup', { loginId, password }),
+  signup: ({ loginId, password, email }) => call('POST', '/auth/signup', { loginId, password, email }),
+  // POST /api/v1/auth/password-reset → 202 (가입한 이메일이면 재설정 링크 메일. 있는지 없는지는 알려 주지 않음)
+  requestPasswordReset: (email) => call('POST', '/auth/password-reset', { email }),
+  // POST /api/v1/auth/password-reset/confirm → 204 (메일 링크의 토큰으로 새 비밀번호)
+  resetPassword: ({ token, password }) => call('POST', '/auth/password-reset/confirm', { token, password }),
   // POST /api/v1/auth/login → 세션 쿠키 발급
   login: ({ loginId, password }) => call('POST', '/auth/login', { loginId, password }),
   // POST /api/v1/auth/logout → 204
@@ -32,8 +36,10 @@ export const authApi = {
 
 // 입력 확인 (서버도 다시 확인함). 문제가 없으면 null
 export const LIMITS = { loginId: [4, 20], password: [8, 64], nickname: [1, 8] };
-export function checkSignup({ loginId, password, password2 }) {
+export const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && v.length <= 254;
+export function checkSignup({ loginId, email, password, password2 }) {
   if (!/^[a-zA-Z0-9_]+$/.test(loginId) || loginId.length < LIMITS.loginId[0] || loginId.length > LIMITS.loginId[1]) return { field: 'loginId', message: `아이디는 영문·숫자·_ ${LIMITS.loginId[0]}~${LIMITS.loginId[1]}자로 써 주세요` };
+  if (!isEmail(email.trim())) return { field: 'email', message: '이메일 주소를 확인해 주세요' };
   if (password.length < LIMITS.password[0] || password.length > LIMITS.password[1]) return { field: 'password', message: `비밀번호는 ${LIMITS.password[0]}자 이상으로 써 주세요` };
   if (new TextEncoder().encode(password).length > 72) return { field: 'password', message: '비밀번호는 UTF-8 기준 72바이트까지 쓸 수 있어요 (한글은 보통 1글자당 3바이트).' };
   if (password !== password2) return { field: 'password2', message: '비밀번호가 서로 달라요' };

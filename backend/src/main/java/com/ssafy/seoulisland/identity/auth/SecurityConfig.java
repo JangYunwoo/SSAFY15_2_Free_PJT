@@ -89,8 +89,9 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
-                        // 1. 로그인 전에 부를 수 있어야 하는 두 곳
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
+                        // 1. 로그인 전에 부를 수 있어야 하는 곳 (가입 · 로그인 · 비밀번호 찾기)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login",
+                                "/api/v1/auth/password-reset", "/api/v1/auth/password-reset/confirm").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/gitlab/**").permitAll()
                         // 협동 퀘스트 공사 현장 완공도: 손님도 섬 건물 모습을 같이 본다 (읽기 전용)

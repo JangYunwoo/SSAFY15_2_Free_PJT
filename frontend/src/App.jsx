@@ -20,8 +20,9 @@ import FirstTutorial from './components/FirstTutorial.jsx';
 import FinaleEnding from './components/FinaleEnding.jsx';
 
 // 화면 구성: 캔버스(three.js) 위에 React로 그린 HUD·창들을 겹쳐 놓음
-export default function App() {
+export default function App({ resetToken: initialResetToken }) {
   const canvasRef = useRef(null), mapRef = useRef(null), floatRef = useRef(null), tagRef = useRef(null);
+  const [resetToken, setResetToken] = useState(initialResetToken);
   const [engine, setEngine] = useState(null);
   const [error, setError] = useState('');
   const mode = useUi((s) => s.mode);
@@ -46,7 +47,7 @@ export default function App() {
       <div id="nameTags" ref={tagRef} />
       <div id="fade" />
       {(!engine || mode === 'loading') && <div id="loading">{error || '동글스울을 불러오는 중…'}</div>}
-      {engine && mode === 'title' && <TitleScreen engine={engine} />}
+      {engine && mode === 'title' && <TitleScreen engine={engine} resetToken={resetToken} onResetCompleted={() => setResetToken(null)} />}
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
       <WorldHud engine={engine} mapRef={mapRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />
       {engine && mode === 'world' && <FirstTutorial engine={engine} />}

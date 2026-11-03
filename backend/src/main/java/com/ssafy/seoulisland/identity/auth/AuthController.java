@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.admin.AdminProgressFill;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.LoginRequest;
+import com.ssafy.seoulisland.identity.auth.AuthDtos.PasswordResetConfirm;
+import com.ssafy.seoulisland.identity.auth.AuthDtos.PasswordResetRequest;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.PlayerEnvelope;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.PlayerSummary;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.SignupRequest;
@@ -38,13 +40,18 @@ public class AuthController {
 
     private final AuthService authService;
     private final AdminProgressFill progressFill;
+    private final PasswordResetService passwordReset;
+    private final LoginSessionTransactions loginSessions;
     private final SecurityContextHolderStrategy holderStrategy = SecurityContextHolder.getContextHolderStrategy();
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-    public AuthController(AuthService authService, AdminProgressFill progressFill) {
+    public AuthController(AuthService authService, AdminProgressFill progressFill, PasswordResetService passwordReset,
+            LoginSessionTransactions loginSessions) {
         this.authService = authService;
         this.progressFill = progressFill;
+        this.passwordReset = passwordReset;
+        this.loginSessions = loginSessions;
     }
 
     @org.springframework.web.bind.annotation.GetMapping("/csrf")
@@ -56,8 +63,22 @@ public class AuthController {
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
     public PlayerEnvelope signup(@Valid @RequestBody SignupRequest request) {
-        PlayerSummary player = authService.signup(request.loginId(), request.password(), request.nickname());
+        PlayerSummary player = authService.signup(request.loginId(), request.password(), request.nickname(), request.email());
         return new PlayerEnvelope(player);
+    }
+
+    /** {@code POST /api/v1/auth/password-reset} -> 202. 가입한 이메일인지는 응답으로 알려 주지 않는다. */
+    @PostMapping("/password-reset")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+        passwordReset.request(request.email());
+    }
+
+    /** {@code POST /api/v1/auth/password-reset/confirm} -> 204. 메일 링크의 토큰으로 비밀번호를 바꾼다. */
+    @PostMapping("/password-reset/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmPasswordReset(@Valid @RequestBody PasswordResetConfirm request) {
+        passwordReset.confirm(request.token(), request.password());
     }
 
     /**
@@ -69,7 +90,7 @@ public class AuthController {
     public PlayerEnvelope login(@Valid @RequestBody LoginRequest request,
             HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
         PlayerPrincipal principal = authService.login(request.loginId(), request.password());
-        progressFill.afterLogin(principal.playerId()); // 관리자면 미션 · F1 · 경험치를 다 깬 상태로
+        loginSessions.afterCommit(() -> progressFill.afterLogin(principal.playerId()));
         Authentication authentication = authService.authenticationFor(principal);
 
         if (servletRequest.getSession(false) != null) {

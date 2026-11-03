@@ -20,8 +20,8 @@ const INTRO = [
 ];
 const TYPE_SPEED = 38; // 초당 글자 수
 
-export default function TitleScreen({ engine }) {
-  const [view, setView] = useState('menu'); // menu | intro | login | signup | credits
+export default function TitleScreen({ engine, resetToken, onResetCompleted }) {
+  const [view, setView] = useState(resetToken ? 'reset' : 'menu'); // menu | intro | login | signup | find | reset | credits
   const [gitlabEnabled, setGitlabEnabled] = useState(null);
   useUi((s) => s.player);
   const saved = engine.saved();
@@ -74,7 +74,7 @@ export default function TitleScreen({ engine }) {
 
   if (view === 'intro') return <Intro engine={engine} onBack={() => { engine.titleShot('home'); setView('menu'); }} />;
   if (view === 'credits') return <CreditsView onBack={() => { sfx.click(); setView('menu'); }} />;
-  if (view === 'login' || view === 'signup') return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
+  if (['login', 'signup', 'find', 'reset'].includes(view)) return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} resetToken={resetToken} onResetCompleted={onResetCompleted} />;
   return <Menu engine={engine} saved={saved} online={online} account={account} gitlabEnabled={gitlabEnabled}
     onAuth={(mode) => { sfx.unlock(); sfx.click(); setView(mode); }} onLogout={logout} onCredits={() => { sfx.click(); setView('credits'); }}
     onNew={startIntro} />;
