@@ -42,7 +42,7 @@ public class FishCollectionService {
             new Milestone(1, "dex:1", "초보 낚시꾼", 0, null),
             new Milestone(5, "dex:5", null, 30, "미끼 상자 대신 소액 냥 (미끼 무료)"),
             new Milestone(15, "dex:15", "한강 탐험가", 0, "낚싯대 외형은 치장 담당과 협의"),
-            new Milestone(25, "dex:25", "전국 어부", 0, "낚싯배 이용료 할인"),
+            new Milestone(25, "dex:25", "전국 어부", 0, null),
             new Milestone(35, "dex:35", "한국 어류 박사", 0, "전용 수족관 가구는 고나현 협의"));
 
     private final JdbcClient db;

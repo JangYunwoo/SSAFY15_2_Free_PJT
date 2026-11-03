@@ -37,7 +37,8 @@ class FishingBalanceSimulationTest {
             new Scenario("JEJU_REEF", Access.OFFSHORE_BOAT), new Scenario("OFFSHORE", Access.OFFSHORE_BOAT));
 
     static final Map<Access, Double> OVERHEAD = Map.of(Access.SHORE, 0.10, Access.COASTAL_BOAT, 0.15, Access.OFFSHORE_BOAT, 0.20);
-    static final Map<Access, Double> BOAT_COST = Map.of(Access.SHORE, 0.0, Access.COASTAL_BOAT, 150.0, Access.OFFSHORE_BOAT, 300.0);
+    // 출항권을 없애 배 비용은 0 (2026-11-02)
+    static final Map<Access, Double> BOAT_COST = Map.of(Access.SHORE, 0.0, Access.COASTAL_BOAT, 0.0, Access.OFFSHORE_BOAT, 0.0);
 
     // 사람 조작 시간 모델 (worldSeaFishing.js 단계 시간, 중간 숙련)
     static final double[] CHARGE = {0.5, 1.2}, REACT = {0.3, 0.7}, IN_BAR = {0.45, 0.85};

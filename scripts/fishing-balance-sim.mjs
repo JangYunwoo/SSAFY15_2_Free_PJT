@@ -41,7 +41,7 @@ const CYCLE = {
 // 판매 · 이동 · 배 출항 등 낚시 밖 시간 (한 시간 중 비율)
 const OVERHEAD = { SHORE: 0.10, COASTAL_BOAT: 0.15, OFFSHORE_BOAT: 0.20 };
 // 배 이용료 + 미끼 (냥/시간) — 4장 배 운영안
-const BOAT_COST = { SHORE: 0, COASTAL_BOAT: 150, OFFSHORE_BOAT: 300 };
+const BOAT_COST = { SHORE: 0, COASTAL_BOAT: 0, OFFSHORE_BOAT: 0 }; // 출항권을 없애 배 비용 0 (FishingBalanceSimulationTest 와 같음)
 
 const SCENARIOS = [
   { id: 'HAN_SHORE', zone: 'HAN_RIVER', access: 'SHORE', label: '한강 물가 (민물)' },
