@@ -70,7 +70,7 @@ import { ownedPropertyMapPlaces, mapPlacesWithOwnedHomes, drawOwnedPropertyMapMa
 import {navigationControls,stopAutoOnEscape,setTutorialInputBlock} from './navigationControls.js';
 import { createNavigator, nearestWalkable, routeProgress, walkingStep, pickMapPlace, routeTo, clearSegment } from './navigation.js';
 import { createGuideCost } from './guideCost.js';
-import { BORI_STATION, HONGDAE_WALK_TARGET, inHongdae, insideHongdaeSpot, nearestStation, nextHongdaeSpot } from './hongdaeTour.js';
+import { BORI_STATION, HONGDAE_WALK_NAME, HONGDAE_WALK_TARGET, inHongdae, insideHongdaeSpot, nearestStation, nextHongdaeSpot, shouldAutoGuideHongdae } from './hongdaeTour.js';
 import { nearDecorProp } from './collision.js';
 import { guideArrowLook, guideArriveRadius, insideGuideCircle, trimPathToCircle } from './guideStyle.js';
 import { buildDriveRoute, createCarNavigator, driveSeconds, routeOn, CAR_NAV, CAR_GUIDE_ARROWS } from './carNavigation.js';
@@ -3882,6 +3882,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (kind === 'garage_draw') { openGarage('draw'); toast('타고 싶은 차를 그려 「만들기」 → 냥을 내고 저장하면 첫 차가 돼요'); return; } // 1101 #11: 공짜 차 없음
     if (mode !== 'world' || !player) return;
     if (kind === 'farming') await walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
+    if (kind === 'hongdae') hongdaeWalkDeclined = false;
     const target = mainStoryJobTarget(kind);
     if (!target && kind === 'minigame') { toggleMap(); toast('지도에서 강남역 무대를 찾아 유나의 K-팝 포즈 챌린지를 해 주세요'); return; }
     if (!target) { toggleMap(); toast('지도에서 목적지를 확인해 주세요'); return; }
@@ -3890,7 +3891,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         : kind === 'farming' ? (target.kind === 'farmNpc' ? target.label?.replace(/에게 말 걸기$/, '') || '농장섬 농부' : '농장섬 선착장') : '목적지';
     const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : STYLE_SHOPS[kind] ? STYLE_SHOPS[kind] : kind === 'kimssafy' ? '김싸피'
       : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글서울 부동산' : kind === 'bank' ? '동글서울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'
-        : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : kind === 'hongdae' ? '홍대 거리 (코인노래방 앞)'
+        : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : kind === 'hongdae' ? HONGDAE_WALK_NAME
           : kind === 'hongdae_spot' ? target.label : kind === 'subway_bori' ? (target.station ? `${target.station}역 2호선 입구` : '농부의마켓 청과상 보리') : name;
     const guided = startNavigationTo({ x: target.x, z: target.z, name: destinationName });
     if (guided.ok && guided.via) { toast(`${destinationName}까지 · ${islandRouteNote(guided.via)}`, 4200); return; } // 물 건너: 선착장 → 수상택시 → 섬 선착장 → 목적지
@@ -4605,6 +4606,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   // 1장 걸어서 홍대 · 홍대 둘러보기 (hongdaeTour.js · 1101 #5): 도착 · 원 안에 들어가면 서버에 알림 (서버가 위치로 다시 확인)
   let mainStoryHongdae = { owner: null, step: null, spot: null, sending: false, retryAt: 0 };
+  let hongdaeWalkDeclined = false; // 홍대 길 안내를 「안내 종료」로 직접 껐다 → 미션 카드 버튼을 다시 누를 때까지 저절로 켜지 않음
   function showHongdaeSpotGuide(spot) {
     const from = { x: player.position.x, z: player.position.z };
     const target = nearestWalkable(navigationCanWalk, spot.x, spot.z, { maxRadius: spot.radius }) || spot;
@@ -4616,6 +4618,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mainStoryHongdae.owner !== save.playerId || mainStoryHongdae.step !== step) {
       if (navigationDotsOwner === 'main-story-hongdae') clearNavigationDots();
       mainStoryHongdae = { owner: save.playerId, step, spot: null, sending: false, retryAt: 0 };
+      hongdaeWalkDeclined = false;
     }
     const now = performance.now();
     if (mainStoryHongdae.sending || now < mainStoryHongdae.retryAt) return;
@@ -4625,6 +4628,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mainStory.hongdaeArrived().then(() => toast('홍대 도착! 이제 홍대 거리를 둘러보자.'))
         .catch((e) => { mainStoryHongdae.retryAt = performance.now() + 4000; hongdaeRejected('arrive', e); })
         .finally(() => { mainStoryHongdae.sending = false; });
+    } else if (step === 'WALK_TO_HONGDAE' && now >= (mainStoryHongdae.walkGuideAt || 0) && shouldAutoGuideHongdae({ step, inside: false,
+      declined: hongdaeWalkDeclined, guiding: !!(walkGuide.current || carNav.current || boatGuide || navigationDotsOwner),
+      busy: mode !== 'world' || !!dialog || !!firstTut || !!trainRide || taxi.riding || ride.riding || !!ui.get().mapBig })) {
+      // 걸어서 홍대: 미션 카드 버튼을 안 눌러도 화살표가 바로 깔리고, 탈것 등으로 꺼지면 다시 깔린다 (QA story1.hongdae-walk)
+      const guided = startNavigationTo({ ...HONGDAE_WALK_TARGET, name: HONGDAE_WALK_NAME });
+      mainStoryHongdae.walkGuideAt = now + (guided.ok ? 1000 : 15000); // 길을 못 찾으면 실패 안내가 쌓이지 않게 천천히 다시
+      if (guided.ok && !guided.via) toast('바닥의 반짝이는 화살표를 따라 홍대 거리까지 걸어가 보자.');
     } else if (step === 'EXPLORE_HONGDAE') {
       const spot = nextHongdaeSpot(snapshot.completedSteps, { x, z });
       if (!spot) return;
@@ -5081,7 +5091,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     startNavigation,
     startAutoWalk,
     startNavigationTo,
-    stopNavigation,
+    stopNavigation() { // HUD 「안내 종료」: 홍대 길 안내를 직접 껐으면 저절로 다시 켜지 않는다
+      if (walkGuide.current?.place.name === HONGDAE_WALK_NAME || carNav.current?.place.name === HONGDAE_WALK_NAME) hongdaeWalkDeclined = true;
+      stopNavigation();
+    },
     confirmMapPick,
     cancelMapPick,
     toggleMap,
