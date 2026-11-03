@@ -3499,9 +3499,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     nearDecor: (x, z) => nearDecorProp(world.cgrid, x, z, 0.5),
   });
-  const guideRouteTo = (canWalk, from, to) => routeTo(canWalk, from, to, { cost: guideCost, smooth: true });
+  // 밟는 높이 (플레이어 걸음과 같은 층 판정): 길 안내가 한강공원 바닥에서 난간 너머 다리 상판으로 곧장 오르지 않고 비탈 · 계단으로 감
+  const walkSurfaceY = (x, z, y) => (world.walkY ? world.walkY(x, z, y) : world.levelY ? world.levelY(x, z, y) : world.groundY(x, z));
+  const guideRouteTo = (canWalk, from, to) => routeTo(canWalk, from, to, { cost: guideCost, smooth: true, heightAt: walkSurfaceY });
   const planClickMovement = (from, to) => clickMovementGoal(navigationCanWalk, from, to, {
-    cost: guideCost,
+    cost: guideCost, heightAt: walkSurfaceY,
     isPath: (x, z) => {
       const m = world.map, [tx, tz] = m.t(x, z);
       return m.inb(tx, tz) && [TILE.PATH, TILE.ROAD, TILE.PLAZA, TILE.BRIDGE].includes(m.tile[m.i(tx, tz)]);
@@ -3588,6 +3590,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       for (let j = 0; j < n; j++) points.push({ x: a.x + (b.x - a.x) * j / n, z: a.z + (b.z - a.z) * j / n });
     }
     points.push(path[path.length - 1]);
+    // 높이가 붙은 걷는 길(guideRouteTo): 화살표도 그 층 위 (고가 상판을 건너는 길이 밑 공원 땅에 그려지지 않게)
+    if (y === null && Number.isFinite(path[0].y)) { let h = path[0].y; for (const p of points) p.y = h = walkSurfaceY(p.x, p.z, h); }
     // 모든 길 안내 공통: 무지개색이 돌며 깜빡이는 빛나는 화살표 (색 · 밝기는 animateGuideMarks 가 매 프레임)
     navigationDots = new THREE.InstancedMesh(NAVIGATION_CHEVRON, guideGlowMaterial({ color: '#ff7a1a', opacity: 0.98 }), points.length);
     navigationDots.renderOrder = 2;
@@ -3596,7 +3600,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const q = points[Math.min(points.length - 1, i + 1)], o = points[Math.max(0, i - 1)];
       const dx = q.x - o.x, dz = q.z - o.z;
       turn.setFromAxisAngle(up, Math.atan2(-dx, -dz));
-      matrix.compose(at.set(p.x, y ?? world.groundY(p.x, p.z) + 0.12, p.z), turn, one);
+      matrix.compose(at.set(p.x, y ?? (p.y ?? world.groundY(p.x, p.z)) + 0.12, p.z), turn, one);
       navigationDots.setMatrixAt(i, matrix);
     });
     navigationDots.frustumCulled = false; navigationDotsOwner = owner; world.scene.add(navigationDots);
