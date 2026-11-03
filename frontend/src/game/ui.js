@@ -57,6 +57,7 @@ const initial = {
   residents: [],            // 같은 섬 주민 목록 [{ id, name, where, me }]
   chat: [],                 // 채팅 [{ key, id, name, text, mine, old }]
   chatOpen: false,          // 채팅 입력 중
+  chatHidden: false,        // 공개 채팅 전체 숨김
   homeInvite: null,         // 🔑 집 초대 창 { mode: 'make' } (HomeInvitePanel · 메인 스토리 '집 초대 준비하기')
   guestbook: null,          // 📮 집 앞 우체통 · 방명록 창 { propertyId, ownerName, mine } (GuestbookPanel)
   report: null,             // 🚨 신고 창 { id(섬 공개 번호), name, guest? }
