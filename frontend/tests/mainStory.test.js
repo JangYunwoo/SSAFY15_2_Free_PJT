@@ -404,13 +404,14 @@ test('a pending server acknowledgement restores a missed celebration after reloa
   story.setOwner('returning-player');
   const loaded = await story.refresh();
   assert.equal(loaded.celebration.chapter, 3);
-  assert.deepEqual(loaded.celebration.rewards, ['🚗 거래 불가 중고차']);
+  assert.deepEqual(loaded.celebration.rewards, [], '없어진 3단계 중고차 보상을 다시 노출하지 않음');
 });
 
 test('act completion screens announce the newly unlocked tier with its one-time bell bonus', async () => {
   const claimed = [
     { code: 'FARM_STARTER_FUND', type: 'COIN', amount: 520 },
     { code: 'SEOUL_TREASURE_2', type: 'TREASURE' },
+    { code: 'SEOUL_TREASURE_3', type: 'TREASURE' },
     { code: 'ACT1_C_EXPERIENCE', type: 'COIN', amount: 100 },
     { code: 'ACT2_B_EXPERIENCE', type: 'COIN', amount: 300 },
     { code: 'ACT3_A_CORE_LOOP', type: 'COIN', amount: 1_000 },
@@ -420,10 +421,10 @@ test('act completion screens announce the newly unlocked tier with its one-time 
     story.setOwner(`act-${chapter}`);
     return (await story.refresh()).celebration.rewards;
   };
-  assert.deepEqual(await celebration(2), ['🗝️ 두 번째 서울 보물 · 농부의마켓 놋쇠 저울추', '🔓 C급 전체 해금 · +100냥']);
+  assert.deepEqual(await celebration(2), ['🗝️ 두 번째 서울 보물 · 청계광장 결승 깃발']);
+  assert.deepEqual(await celebration(3), ['🗝️ 세 번째 서울 보물 · 농부의마켓 놋쇠 저울추', '🔓 C급 전체 해금 · +100냥']);
   assert.deepEqual(await celebration(4), ['🔓 B급 전체 해금 · +300냥']);
   assert.deepEqual(await celebration(6), ['🪙 메인 스토리 완료 보상 +1,000냥 · 🔓 A급 전체 해금']);
-  assert.deepEqual(await celebration(3), []);
   // 지도 미니게임 별은 등급 잠금 동안 회색, 해금되면 노랗게 켜진다
   assert.match(engineSource, /mainStory\.tierLock\(it\.game\) \? '#9aa0a6' : '#ffd166'/);
 });
