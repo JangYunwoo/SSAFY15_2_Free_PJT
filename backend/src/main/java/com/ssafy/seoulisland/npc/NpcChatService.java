@@ -70,10 +70,17 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     /** 이 주민이 AI(LLM) 대화를 하나 */
     /** 주민 공개 일지 (설계 ai-npc-world 7장 · S6). 스프링에선 DB({@link NpcJournal}), 테스트 · DB 없는 실행은 메모리 */
     private NpcJournalStore journal = new NpcJournalStore.Local();
+    /** S10: the only cross-player conversational memory; consented and allow-listed. */
+    private NpcSharedStoryStore sharedStories = new NpcSharedStoryStore.Local();
 
     @Autowired(required = false)
     void journal(NpcJournalStore journal) {
         this.journal = journal;
+    }
+
+    @Autowired(required = false)
+    void sharedStories(NpcSharedStoryStore sharedStories) {
+        this.sharedStories = sharedStories;
     }
 
     /** 바쁨 첫마디 (설계 ai-npc-world 6장). 시험에서 모든 주민을 AI 로 돌릴 때({@link #llmEveryone}) 노트 흐름을 그대로 보려고 끌 수 있다 */
@@ -564,7 +571,28 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         out.put("minute", minute);
         out.put("now", now.toEpochMilli());
         out.put("residents", residents);
+        out.put("sharedStories", sharedStories.mine(me.playerId()).stream().map(this::sharedStoryCard).toList());
         return out;
+    }
+
+    private Map<String, Object> sharedStoryCard(NpcSharedStoryStore.Story story) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", story.id());
+        out.put("npc", story.npc());
+        out.put("npcName", NpcPeople.find(story.npc()).map(NpcPeople.Person::name).orElse(story.npc()));
+        out.put("topic", story.topic());
+        out.put("label", NpcSharedStory.label(story.topic()));
+        out.put("subject", story.subject());
+        out.put("consent", story.consent());
+        return out;
+    }
+
+    public boolean deleteSharedStory(PlayerPrincipal me, UUID id) {
+        return sharedStories.delete(me.playerId(), id);
+    }
+
+    public void disableSharedStories(PlayerPrincipal me) {
+        sharedStories.allOff(me.playerId());
     }
 
     /** 수첩의 친밀도 칸: 단계 · 다음 단계 · 다음 단계까지 얼마나 왔나 (0~1, 단짝이면 1). 점수 숫자는 보이지 않는다 */
@@ -667,6 +695,11 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         // 7단계: AI 대화는 6인방만. 나머지 17명은 GPU 가 있어도 늘 쉬는 모드 (자리 · GPU 를 안 잡는다)
         boolean talking = ai(npcCode) && talkMode(me);
+        // S10 consent and privacy are deterministic in both modes. Player prose never reaches another player's prompt.
+        ChatReply sharing = sharedStoryReply(me, npcCode, player, message, intent);
+        if (sharing != null) {
+            return sharing.withBond(bond).withRequest(told);
+        }
         if (!talking) {
             // 바쁨 (설계 ai-npc-world D5 · 6장): AI 주민인데 AI 자리가 없으면(꺼짐 · 꽉 참 · 차단기) 만남의 첫마디는 성격대로 대화를 피하는 말
             ChatReply avoid = busyAvoid && ai(npcCode) && !message.contains("부탁") ? busy(me, npcCode, player, intent) : null;
@@ -701,6 +734,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         NpcStory.Augment storyPrompt = story.forChat(me.playerId(), npcCode);
         List<Message> messages = new ArrayList<>();
         messages.add(new Message("system", persona.systemPrompt()
+                + "\n\n다른 손님의 건강·연애·가족·학교·직장·사는 곳·돈·고민은 말하지 말고, 본인에게 직접 물어보라고 부드럽게 넘겨."
                 + (storyPrompt.system().isBlank() ? "" : "\n\n" + storyPrompt.system())));
         // 고정 예시 뒤에 이번 말과 비슷한 모범 대답 (고정 앞부분은 모든 플레이어가 같아서 Ollama 캐시가 그대로 산다)
         List<NpcPersonas.Example> examples = new ArrayList<>(persona.examples());
@@ -1000,6 +1034,66 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     /** 말 속 다른 손님 하나에 대해 말할 일 수 */
     static final int GOSSIP_PEOPLE = 2;
+
+    /** S10 permission prompt, consent decision, privacy refusal, and consented light-story gossip. */
+    ChatReply sharedStoryReply(PlayerPrincipal me, String npcCode, String player, String message, NpcIntent.Result intent) {
+        NpcPeople.Person person = NpcPeople.find(npcCode).orElse(null);
+        boolean polite = person != null && NpcMbti.polite(person.style());
+        NpcSharedStoryStore.Story pending = sharedStories.pending(npcCode, me.playerId());
+        if (pending != null && (NpcSharedStory.yes(message) || NpcSharedStory.no(message))) {
+            boolean allow = NpcSharedStory.yes(message);
+            sharedStories.decide(pending.id(), me.playerId(), allow);
+            String line = allow
+                    ? (polite ? "네, 그 이야기는 다른 분에게도 전해도 된다고 기억해 둘게요." : "좋아, 그 이야기는 다른 사람한테도 해도 된다고 기억할게.")
+                    : (polite ? "알겠어요. 그 이야기는 다른 분에게 하지 않을게요." : "알겠어. 그 이야기는 다른 사람한테 안 할게.");
+            return say(me, npcCode, player, new Said(line, "neutral", ""), intent).withNote("consent." + (allow ? "allow" : "deny"));
+        }
+
+        List<NpcSharedStoryStore.Story> about = sharedStories.mentioned(npcCode, me.playerId(), message, 1);
+        if (NpcSharedStory.privateQuestion(message) && !about.isEmpty()) {
+            String line = privacyRefusal(person == null ? "ISFJ" : person.mbti(), about.getFirst().nickname(), polite, message);
+            return say(me, npcCode, player, new Said(line, "neutral", ""), intent).withNote("refuse.privacy");
+        }
+        if (!about.isEmpty()) {
+            NpcSharedStoryStore.Story story = about.getFirst();
+            String line = polite
+                    ? story.nickname() + " 님이요? 전에 이야기해 보니 " + story.subject() + "을 좋아하신대요. 말씀드려도 된다고 하셨어요."
+                    : story.nickname() + "? 전에 얘기해 보니까 " + story.subject() + "을 좋아하더라. 말해도 된다고 했어.";
+            return say(me, npcCode, player, new Said(line, "happy", ""), intent).withNote("share." + story.topic());
+        }
+
+        NpcSharedStory.Found found = NpcSharedStory.find(message);
+        if (found == null) return null;
+        NpcSharedStoryStore.Story existing = sharedStories.find(npcCode, me.playerId(), found.topic());
+        NpcSharedStoryStore.Story row = sharedStories.ask(npcCode, me.playerId(), found.topic(), found.subject());
+        if (existing != null || row == null || !NpcSharedStoryStore.PENDING.equals(row.consent())) return null;
+        String line = polite
+                ? NpcSharedStory.label(found.topic()) + " 이야기를 다른 분에게 말해도 될까요?"
+                : "그 " + NpcSharedStory.label(found.topic()) + " 이야기, 다른 사람한테 말해도 돼?";
+        return say(me, npcCode, player, new Said(line, "neutral", ""), intent).withNote("consent.ask." + found.topic());
+    }
+
+    /** 16 MBTI voices × three deterministic variants; all keep the same privacy boundary. */
+    static String privacyRefusal(String mbti, String name, boolean polite, String seed) {
+        String cue = switch (mbti == null ? "" : mbti) {
+            case "ISTJ" -> "원칙상"; case "ISFJ" -> "조심스럽지만"; case "INFJ" -> "그 사람 마음을 생각하면"; case "INTJ" -> "그건 선을 넘는 질문이라";
+            case "ISTP" -> "그건 내가 끼어들 일이 아니라"; case "ISFP" -> "그 이야기는 소중한 거라"; case "INFP" -> "그 사람 마음을 지켜 주고 싶어서"; case "INTP" -> "그건 내가 판단할 정보가 아니라";
+            case "ESTP" -> "그건 본인한테 바로 묻는 게 낫겠어서"; case "ESFP" -> "재밌는 얘기라도 그건 사적인 거라"; case "ENFP" -> "궁금한 건 알겠지만 그건 개인 이야기라"; case "ENTP" -> "그 질문은 내가 답할 차례가 아니라";
+            case "ESTJ" -> "그건 당사자가 말해야 하는 일이라"; case "ESFJ" -> "서로 편하려면 그 이야기는 아껴야 해서"; case "ENFJ" -> "그 사람을 배려해서"; case "ENTJ" -> "그건 분명한 사생활 경계라";
+            default -> "사적인 이야기라";
+        };
+        int variant = Math.floorMod((seed == null ? "" : seed).hashCode(), 3);
+        if (polite) return switch (variant) {
+            case 0 -> cue + " 제가 말씀드리기 어려워요. " + name + " 님께 직접 물어보세요.";
+            case 1 -> cue + " 그 이야기는 옮기지 않을게요. 본인께 여쭤보시는 게 좋겠어요.";
+            default -> cue + " 남의 사생활은 말씀드리지 않아요. 이해해 주세요.";
+        };
+        return switch (variant) {
+            case 0 -> cue + " 내가 말하긴 좀 그래. " + name + "한테 직접 물어봐!";
+            case 1 -> cue + " 그 이야기는 옮기지 않을래. 본인한테 물어봐.";
+            default -> cue + " 남의 사생활은 말하지 않아. 이해해 줘.";
+        };
+    }
 
     /**
      * 다른 손님 이야기 (설계 ai-npc-world 7장 · S6, 쉬는 모드): B 의 말에 A 의 닉네임이 나오고 이 주민이 A 와 게임 안에서 한 일이 있으면

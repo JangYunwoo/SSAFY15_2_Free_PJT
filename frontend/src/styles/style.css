@@ -2516,6 +2516,10 @@ body:has(#garage) #phoneBtn { display: none; }
 .npc-act[aria-disabled="true"], .npc-act:disabled { opacity: .6; }
 .npc-card-away { font-size: 12.5px; color: var(--sub); }
 .npc-card-facts { margin-left: auto; font: inherit; font-size: 12.5px; color: var(--sub); background: none; border: 0; padding: 4px 2px; cursor: pointer; pointer-events: auto; }
+.npc-shared-stories { margin: 8px 0 12px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.npc-shared-head, .npc-shared-stories li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.npc-shared-stories ul { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.npc-shared-stories li span { min-width: 0; overflow-wrap: anywhere; }
 .npc-facts li span { text-align: left; }
 .npc-facts li b { font-weight: var(--weight); margin-right: 4px; }
 /* 🎨 내 화면에서만 주민 꾸미기 (설계 npc-life-companion 14-3) */
