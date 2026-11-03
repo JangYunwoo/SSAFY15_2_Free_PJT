@@ -248,10 +248,28 @@ public class StoryProgressionService {
         if (chapter(playerId) != 1) return;
         // 이동 단계는 방법을 따지지 않는다: 걸어오는 중에 레미와 이야기하면 도착으로 친다 (1101 #7 원칙)
         if ("WALK_TO_HONGDAE".equals(step(playerId))) { arriveHongdae(playerId, "npc_dialog"); return; }
-        if (!"TALK_TO_LOCAL".equals(step(playerId))) return;
-        completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "NPC_DIALOG"));
-        // '첫 장소 발견'(DISCOVER_FIRST_PLACE) 단계는 없앴다 (1102): 홍대 노란 원 세 곳을 이미 둘러봤으니 레미와 이야기하면 바로 1장 마무리 (폰 보고)
-        finishChapterOne(playerId, "TALK_TO_LOCAL");
+    }
+
+    @Transactional
+    public boolean completedRemiConversation(UUID playerId) {
+        if (!features.mainStory()) return false;
+        requireKimssafyTutorial();
+        Progress p = progress(playerId);
+        if (p == null || !"ACTIVE".equals(p.status()) || p.chapter() != 1 || !"TALK_TO_LOCAL".equals(p.step())) return false;
+        completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "REMI_CONVERSATION"));
+        setStepIf(playerId, "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE");
+        return true;
+    }
+
+    public void lockProgress(UUID playerId) { progress(playerId); }
+
+    @Transactional
+    public void discoveredPlace(UUID playerId, String code) {
+        if (!features.mainStory() || "gwanghwamun".equals(code)) return;
+        Progress p = progress(playerId);
+        if (p == null || !"ACTIVE".equals(p.status()) || p.chapter() != 1 || !"DISCOVER_FIRST_PLACE".equals(p.step())) return;
+        completeStep(playerId, 1, "DISCOVER_FIRST_PLACE", Map.of("source", "VISIT", "verifiedBy", "server_position", "place", code));
+        finishChapterOne(playerId, "DISCOVER_FIRST_PLACE");
     }
 
     /** 2장 보리에게 가는 길: 지하철이 아니어도 보리와 이야기하면 도착으로 친다 (1101 #6). */
@@ -561,8 +579,8 @@ public class StoryProgressionService {
             finishChapterOne(playerId, "RETURN_WITH_DISCOVERY");
             p = progress(playerId);
         }
-        // 없어진 '첫 장소 발견' 단계에 머문 계정 · 레미와 이야기했는데 1막 진입이 막혀 머문 계정은 다음 조회 때 1장을 마친다
-        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step())) {
+        // 이전 진행 기록은 그대로 이어 주고, 새 레미 대화는 장소 방문을 기다린다.
+        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step()) && (hasStep(playerId, "DISCOVER_FIRST_PLACE") || !remiConversationRecorded(playerId))) {
             finishChapterOne(playerId, "DISCOVER_FIRST_PLACE");
             p = progress(playerId);
         }
@@ -1140,6 +1158,9 @@ public class StoryProgressionService {
                            AND t.business_operation_id=c.business_operation_id)))
              ORDER BY c.created_at,c.id LIMIT 1
             """).params(id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
+    private boolean remiConversationRecorded(UUID id) {
+        return db.sql("SELECT EXISTS(SELECT 1 FROM main_story_step_completions WHERE player_id=? AND step_code='TALK_TO_LOCAL' AND evidence_json->>'source'='REMI_CONVERSATION')").param(id).query(Boolean.class).single();
+    }
     private static String safeEvidence(String value) {
         if (value == null) return "";
         String shortened = value.substring(0, Math.min(value.length(), 80));

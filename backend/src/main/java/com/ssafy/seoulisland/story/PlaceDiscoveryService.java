@@ -19,12 +19,14 @@ public class PlaceDiscoveryService {
     private final IslandPositions positions;
     private final StoryFeatureProperties features;
     private final AdminGuard admins;
+    private final StoryProgressionService progression;
 
-    public PlaceDiscoveryService(JdbcClient db, IslandPositions positions, StoryFeatureProperties features, AdminGuard admins) {
+    public PlaceDiscoveryService(JdbcClient db, IslandPositions positions, StoryFeatureProperties features, AdminGuard admins, StoryProgressionService progression) {
         this.db = db;
         this.positions = positions;
         this.features = features;
         this.admins = admins;
+        this.progression = progression;
     }
 
     public record Discovery(String placeCode, String displayName, String source) {}
@@ -68,6 +70,7 @@ public class PlaceDiscoveryService {
     @Transactional
     public Discovery discoverVisit(UUID playerId, String rawCode) {
         requireEnabled();
+        progression.lockProgress(playerId);
         String code = normalize(rawCode);
         Place place = db.sql("SELECT display_name,center_x,center_z,discovery_radius FROM story_discoverable_places WHERE place_code=?")
                 .param(code).query((rs, n) -> new Place(rs.getString(1), rs.getDouble(2), rs.getDouble(3), rs.getDouble(4)))
@@ -77,6 +80,7 @@ public class PlaceDiscoveryService {
             throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "해당 장소를 직접 방문해야 발견할 수 있습니다.");
         }
         insert(playerId, code, "VISIT", null);
+        progression.discoveredPlace(playerId, code);
         return new Discovery(code, place.name(), "VISIT");
     }
 

@@ -44,6 +44,7 @@ import MainStoryCard, { announceSideDone } from './MainStoryCard.jsx';
 import StoryReviewBar from './StoryReviewBar.jsx';
 import { storyReview, reviewBarVisible } from '../game/storyReview.js';
 import StoryReunion from './StoryReunion.jsx';
+import StoryRemiConversation from './StoryRemiConversation.jsx';
 import StoryRealtorConsultation from './StoryRealtorConsultation.jsx';
 import LicenseTestHud from './LicenseTestHud.jsx';
 import '../styles/world-battle-entry.css';
@@ -332,6 +333,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         {!firstTutorial && <TutorialCard engine={engine} />}
         {!casino && !firstTutorial && (account?.role !== 'ADMIN' || reviewOn) && <MainStoryCard engine={engine} />}
         {!firstTutorial && <StoryReunion engine={engine} />}
+        {!firstTutorial && <StoryRemiConversation engine={engine} />}
         {!firstTutorial && <StoryRealtorConsultation engine={engine} />}
         {!firstTutorial && <OnboardingCard engine={engine} />}
       </div>

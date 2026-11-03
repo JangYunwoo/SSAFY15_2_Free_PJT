@@ -69,6 +69,44 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
+    void openingRemiWithSavedProfileAndPlacesDoesNotCompleteHerConversation() {
+        jdbc.update("UPDATE main_story_progress SET current_step='TALK_TO_LOCAL' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO player_profiles(player_id,story) VALUES (?,CAST(? AS jsonb))",
+                playerId, "{\"hobby\":\"음악\",\"rest\":\"산책\"}");
+        jdbc.update("INSERT INTO player_place_discoveries(player_id,place_code,discovery_source) VALUES (?,'karaoke','VISIT')", playerId);
+
+        progression.talkedToLocalNpc(playerId);
+
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_LOCAL");
+        assertThat(balance()).isZero();
+        assertThat(claims("SEOUL_ARRIVAL_BONUS")).isZero();
+    }
+
+    @Test
+    void remiAnswersAndVerifiedVisitAreRequiredAndIdempotent() {
+        jdbc.update("UPDATE main_story_progress SET current_step='TALK_TO_LOCAL' WHERE player_id=?", playerId);
+        var center = jdbc.queryForMap("SELECT center_x,center_z FROM story_discoverable_places WHERE place_code='karaoke'");
+        positions.put(playerId, ((Number) center.get("center_x")).doubleValue(), ((Number) center.get("center_z")).doubleValue());
+        discoveries.discoverVisit(playerId, "karaoke");
+        assertThatThrownBy(() -> profiles.remiConversation(playerId, new StoryProfileService.RemiRequest("노래", " "))).isInstanceOf(RuntimeException.class);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_LOCAL");
+        profiles.remiConversation(playerId, new StoryProfileService.RemiRequest("노래", "산책"));
+        profiles.remiConversation(playerId, new StoryProfileService.RemiRequest("게임", "낮잠"));
+        assertThat(profiles.get(playerId)).containsEntry("hobby", "노래").containsEntry("rest", "산책");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("DISCOVER_FIRST_PLACE");
+        positions.put(playerId, 10000, 10000);
+        assertThatThrownBy(() -> discoveries.discoverVisit(playerId, "karaoke")).isInstanceOf(RuntimeException.class);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("DISCOVER_FIRST_PLACE");
+        positions.put(playerId, ((Number) center.get("center_x")).doubleValue(), ((Number) center.get("center_z")).doubleValue());
+        discoveries.discoverVisit(playerId, "karaoke");
+        discoveries.discoverVisit(playerId, "karaoke");
+        assertThat(story.get(playerId).currentChapter()).isEqualTo(2);
+        assertThat(balance()).isZero();
+        assertThat(claims("SEOUL_ARRIVAL_BONUS")).isOne();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_mail WHERE player_id=? AND dedupe_key='story:SEOUL_ARRIVAL_BONUS'", Integer.class, playerId)).isOne();
+    }
+
+    @Test
     void phaseOneRunsWithoutRoundTripsAndFinishesWithAPhoneReport() {
         progression.talkedToKimssafy(playerId);
         progression.talkedToKimssafy(playerId);
@@ -95,8 +133,11 @@ class MainStorySixPhasePostgresTest {
         }
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_LOCAL");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isZero();
-        // '첫 장소 발견' 단계는 없앴다 (1102): 레미와 이야기하면 김싸피에게 돌아가지 않고 폰 보고로 바로 1장이 끝난다.
-        progression.talkedToLocalNpc(playerId);
+        profiles.remiConversation(playerId, new StoryProfileService.RemiRequest("노래", "산책"));
+        assertThat(story.get(playerId).currentStep()).isEqualTo("DISCOVER_FIRST_PLACE");
+        var center = jdbc.queryForMap("SELECT center_x,center_z FROM story_discoverable_places WHERE place_code='gyeongbok'");
+        positions.put(playerId, ((Number) center.get("center_x")).doubleValue(), ((Number) center.get("center_z")).doubleValue());
+        discoveries.discoverVisit(playerId, "gyeongbok");
         var secondPhase = story.get(playerId);
         assertThat(secondPhase.currentChapter()).isEqualTo(2);
         assertThat(secondPhase.currentStep()).isEqualTo("RIDE_TO_BORI");
@@ -131,8 +172,8 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("SELECT COALESCE(sum(amount),0) FROM coin_transactions WHERE player_id=? AND reason_type='MAIN_STORY_REWARD'", Long.class, playerId)).isEqualTo(1_000);
         assertThat(secondPhase.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("MEET_KIMSSAFY", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "WALK_TO_HONGDAE", "EXPLORE_HONGDAE",
-                        "TALK_TO_LOCAL", "REPORT_FIRST_DISCOVERY")
-                .doesNotContain("FIRST_DOODLE", "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE");
+                        "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE", "REPORT_FIRST_DISCOVERY")
+                .doesNotContain("FIRST_DOODLE", "SUBWAY_RIDE");
 
         // 1101 #6: 2장 첫 이동은 지하철 — 왕십리역에서 내려야 도착 (어느 역에서 타든)
         progression.completedSubwayRide(playerId, "cityhall", "gangnam");

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
+// @covers frontend/src/components/StoryRemiConversation.jsx
 import { MainStory } from '../src/game/mainStory.js';
 import { storyApi } from '../src/api/storyApi.js';
 import {
@@ -148,6 +149,12 @@ test('reunion dialog renders the greeting, nickname choices and skip; settings l
     assert.doesNotMatch(html, /story-reunion-x/);
     const legacy = renderToStaticMarkup(React.createElement(ReunionDialog, { mode: 'legacy', name: '민수' }));
     assert.match(legacy, /aria-label="닫기 \(다시 묻지 않아요\)"/);
+
+    const { RemiDialog } = await vite.ssrLoadModule('/src/components/StoryRemiConversation.jsx');
+    const remi = renderToStaticMarkup(React.createElement(RemiDialog, { owner: 'p1' }));
+    assert.match(remi, /평소에 어떤 취미/);
+    assert.match(remi, />노래하기</);
+    assert.match(remi, />나중에</);
 
     const { ConsultationDialog, REASONS } = await vite.ssrLoadModule('/src/components/StoryRealtorConsultation.jsx');
     const consultation = renderToStaticMarkup(React.createElement(ConsultationDialog));
