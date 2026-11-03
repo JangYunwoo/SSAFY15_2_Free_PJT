@@ -1,5 +1,7 @@
 # Git 작업 안내
 
+> 2026-11-03 이후 브랜치 운영은 [release-branch-workflow.md](../release-branch-workflow.md)가 우선합니다. 아래 `main` 중심 절차는 이전 기록입니다.
+
 - 기준일: 2026-10-19
 - 저장소: `https://lab.ssafy.com/s15-final/S15P31B206`
 - 개발 기준 브랜치 및 MR 대상: `main`

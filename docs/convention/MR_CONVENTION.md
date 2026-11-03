@@ -1,5 +1,7 @@
 # Merge Request 작성 규칙
 
+> 2026-11-03 이후 일반 MR 대상은 `develop`, 핫픽스 MR 대상은 `master`입니다. 상세: [release-branch-workflow.md](../release-branch-workflow.md).
+
 기존 `GIT_CONVENTION.md`를 보완하는 MR 작성 안내입니다. 모든 MR 대상은 `main`입니다.
 작업 브랜치는 최신 `main`에서 분기하며 별도 개발 통합 브랜치는 사용하지 않습니다.
 

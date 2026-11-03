@@ -1,5 +1,7 @@
 # Jira 작업 및 GitLab 연동 규칙
 
+> 2026-11-03 이후 브랜치·MR 대상은 [release-branch-workflow.md](../release-branch-workflow.md)가 우선합니다. 아래 `main` 중심 절차는 이전 기록입니다.
+
 - 프로젝트: S15P31B206 / 두근두근 서울섬
 - Jira: https://ssafy.atlassian.net/browse/S15P31B206-1
 - GitLab: https://lab.ssafy.com/s15-final/S15P31B206
