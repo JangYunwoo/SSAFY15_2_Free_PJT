@@ -41,7 +41,8 @@ import { roadBridges } from './roadBridges.js';
 import { terrain, minimapShade } from './terrainHeight.js';
 import { terrainPlane, placePlane } from './terrainMesh.js';
 import ROADS from '../data/roads.json';
-import { snapShadowCenter } from './shadowSnap.js';
+import { SHADOW_SNAP_TEXELS, snapShadowCenter } from './shadowSnap.js';
+import { configureWorldShadow } from './worldShadow.js';
 import { insideArenaFlowerClearance } from './coopSiteLayout.js';
 
 // ============================================================
@@ -395,7 +396,9 @@ export class World {
   }
   followSun(p) {
     // 그림자 지도 한 칸 단위로 맞춰 따라감 (해에서 본 좌표 · shadowSnap.js) → 걷거나 타고 갈 때 그림자 모서리가 깜빡이지 않게
-    const sc = this.sun.shadow.camera, c = snapShadowCenter(_sunAt.set(p.x, 0, p.z), this.sunOffset, (sc.right - sc.left) / this.sun.shadow.mapSize.x, _sunAt);
+    const sc = this.sun.shadow.camera;
+    const texel = (sc.right - sc.left) / this.sun.shadow.mapSize.x;
+    const c = snapShadowCenter(_sunAt.set(p.x, 0, p.z), this.sunOffset, texel * SHADOW_SNAP_TEXELS, _sunAt);
     this.sun.position.copy(c).add(this.sunOffset);
     this.sun.target.position.copy(c);
     // 가게·집·차처럼 나중에 붙는 것도 그림자를 드리우게
@@ -415,8 +418,9 @@ export class World {
       if (!m || m.transparent || m.isMeshBasicMaterial) return;
       const bb = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox);
       const flat = Math.min(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) < 0.02; // 땅·물·길 같은 판
-      o.receiveShadow = true;
-      if (!flat) o.castShadow = o.userData.castable = true;
+      // Builders explicitly select important casters. Auto-casting every decorative mesh
+      // duplicates hundreds of draw calls and millions of triangles in the shadow pass.
+      configureWorldShadow(o, flat);
     });
   }
 
