@@ -111,6 +111,7 @@ export function buildVillagers(world) {
       const v = new Villager(world, def, x, z, face, { y, dance, dress });
       world.villagers.push(v);
       v.game = it.game; it.villager = v; it.hostSpot = { x, z };
+      it.interactionAlsoAtHost = true;
       it.host = def; it.title = it.label; it.label = `${def.name}에게 말 걸기 · ${it.title}`;
       continue;
     }
@@ -136,6 +137,7 @@ export function buildVillagers(world) {
     world.villagers.push(v);
     // 주민으로 올릴 때(8단계, llmNpc.js adoptHostResident) 이 자리 · 그림을 걸어 다니는 주민으로 바꾼다. 생활 지점 host.<code> = 이 자리
     v.game = it.game; it.villager = v; it.hostSpot = { x: spot[0], z: spot[1] };
+    it.interactionAlsoAtHost = true;
     it.host = def;
     it.title = it.label;
     it.label = `${def.name}에게 말 걸기 · ${it.title}`;

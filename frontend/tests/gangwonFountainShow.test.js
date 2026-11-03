@@ -29,7 +29,8 @@ test('the show choreography stays in range and calms down between shows', () => 
 });
 
 test('fireworks are big showy bursts only (no cute shapes) with unit directions', async () => {
-  const { burstDirs, FIREWORK_TYPES } = await import('../src/game/gangwonFireworks.js');
+  const THREE = await import('three');
+  const { buildGangwonFireworks, burstDirs, FIREWORK_TYPES } = await import('../src/game/gangwonFireworks.js');
   assert.deepEqual([...new Set(FIREWORK_TYPES)].sort(), ['chrys', 'palm', 'peony', 'willow']);
   for (const type of new Set(FIREWORK_TYPES)) {
     const d = burstDirs(type, 60, () => 0.5);
@@ -37,4 +38,9 @@ test('fireworks are big showy bursts only (no cute shapes) with unit directions'
     assert.ok(d.every((v) => Math.abs(v.length() - 1) < 1e-6), type);
   }
   assert.ok(burstDirs('palm', 30, () => 0.5).every((v) => v.y > 0), 'palm arms shoot upward first');
+
+  const world = { scene: new THREE.Scene() };
+  buildGangwonFireworks(world);
+  assert.equal(world.distanceCullExempt.length, 2, 'dynamic sparks and cores bypass the static 80-unit horizon cache');
+  assert.ok(world.distanceCullExempt.every((object) => object.isInstancedMesh && object.parent === world.scene));
 });

@@ -187,7 +187,7 @@ export function buildLlmNpcs(world, { whereIs = () => null, life = null } = {}) 
 
 // 미니 놀이 주인 → 걸어 다니는 주민 (8단계): 서버 주민 목록(계획표의 people)에 있는 code 만. 서 있던 그림 · 충돌체를 치우고 같은 자리에 걷는 주민을 세움.
 // 미니 놀이 입구는 그대로 (입구 말 걸기 창에 [이야기하기] 가 붙음, engine openDialog). 반환 { def, npc, it } | null (그런 주인이 없음)
-export function adoptHostResident(world, code, person, { whereIs = () => null, life = null } = {}) {
+export function adoptHostResident(world, code, person, { whereIs = () => null } = {}) {
   const post = world.interactables.find((i) => i.kind === 'minigame' && hostCode(i) === code && i.villager);
   if (!post?.host || post.resident) return null;
   const v = post.villager, def = residentDef(code, post.host, person);
@@ -195,7 +195,9 @@ export function adoptHostResident(world, code, person, { whereIs = () => null, l
   const at = world.villagers.indexOf(v);
   if (at >= 0) world.villagers.splice(at, 1);
   if (v.collider) world.removeCollider(v.collider);
-  const npc = new WalkingNpc(world, def, v.x, v.z, v.face, { whereIs, life });
+  // A minigame host is a required entrance affordance. Keep it at its host spot
+  // instead of letting the daily-life schedule leave the game entrance empty.
+  const npc = new WalkingNpc(world, def, v.x, v.z, v.face, { whereIs, life: null });
   npc.post = post;
   world.villagers.push(npc);
   const it = { x: v.x, z: v.z, r: 1.8, label: `${def.name}에게 말 걸기`, kind: 'dialog', name: def.name, tag: def.tag, lines: def.lines, llm: code, hidden: true };
