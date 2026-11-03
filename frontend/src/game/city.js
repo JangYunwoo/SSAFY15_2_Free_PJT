@@ -6,7 +6,7 @@ import { rng } from './rng.js';
 import { LANE_OFFSET, LINE_HW, YELLOW, DASH, GAP } from './roadNetwork.js';
 import { footBridges, FOOT_EXT } from './footBridges.js';
 import { DECK_PAD, RAIL_OUT } from './roadBridges.js';
-import { bridgeDeckSpans, bridgePierRows, pierColumns, deckHeight, deckPoint, alongOf, acrossOf, PIER_R, PIER_COL_R } from './bridgePiers.js';
+import { bridgeDeckSpans, bridgePierRows, pierColumns, deckHeight, deckPoint, viaductLevels, PIER_R, PIER_COL_R } from './bridgePiers.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // 동글서울엔 쓸모없는 빌딩·주택을 채우지 않아요. 여기엔 합친 지오메트리 도우미·나무·다리만 있어요.
@@ -438,7 +438,6 @@ export function buildTrees(world, map, list) {
 // 작은 다리: 나무 판자 보행 다리 (궁궐 근처는 빨간 난간) · 지천을 건너는 차도는 벽돌 다리
 export { BRIDGE_H, BRIDGE_RAMP } from './bridgePiers.js';
 const APPROACH_UP = 0.02; // 진입로를 땅 위로 띄우는 높이
-const VIADUCT_STEP = 0.6; // 한강공원 고가 진입로: 이보다 낮은 비탈은 늘 상판 (world.levelY)
 const STONE = '#f1dcbc', STONE_DK = '#e2c6a0', BRICK = '#d9946a', BRICK_DK = '#c47f57';
 const WOOD = '#c99464', WOOD_DK = '#a87448', RED = '#d8423a', RED_DK = '#a8302c';
 const ASPHALT = '#6f737c', LANE_YELLOW = '#f2c14e', LANE_WHITE = '#f6f3ec'; // 땅 위 차도(roadSurface.js)와 같은 색
@@ -485,21 +484,10 @@ export function buildBridges(world, map) {
   };
   // 한강공원 고가 진입로 (땅 위 상판 · bridgeInfo h0 < s0 · h1 > s1): 밑은 땅 (걷는 사람 · 밑으로 지나는 강변도로) · 위는 상판
   //  groundY 는 땅 (나무·소품·카메라) · levelY(x, z, y) 는 지금 높이 y 에 가까운 층 (사람·차)
-  //  비탈 낮은 곳(VIADUCT_STEP 아래)은 늘 상판 → 땅에서 비탈로 올라타 그대로 상판을 따라감
-  const elevated = decks.filter((d) => d.h0 < d.s0 - 0.01 || d.h1 > d.s1 + 0.01);
-  world.viaductY = (x, z) => {
-    for (const d of elevated) {
-      if (Math.abs(acrossOf(d, x, z)) > d.hw) continue;
-      const s = alongOf(d, x, z);
-      if ((s >= d.h0 - 0.25 && s < d.s0) || (s > d.s1 && s <= d.h1 + 0.25)) return deckHeight(d.h0, d.h1, s);
-    }
-    return null;
-  };
-  world.levelY = (x, z, y) => {
-    const g = world.groundY(x, z), v = elevated.length ? world.viaductY(x, z) : null;
-    if (v === null || v <= g) return g;
-    return v <= VIADUCT_STEP || y > (g + v) / 2 ? v : g;
-  };
+  //  비탈 낮은 곳(VIADUCT_STEP 아래)은 늘 상판 → 땅에서 비탈로 올라타 그대로 상판을 따라감 (bridgePiers.viaductLevels)
+  const { elevated, viaductY, levelY } = viaductLevels(decks, (x, z) => world.groundY(x, z));
+  world.viaductY = viaductY;
+  world.levelY = levelY;
   // 교각: 다리마다 줄 몇 개만 (bridgePiers.js — 줄 사이 빈 물 PIER_CLEAR 칸 이상, 모든 다리 같은 규칙)
   //  한 줄 = 상판 양끝 아래 굵은 둥근 벽돌 기둥 2개 + 물에 닿는 돌 받침 + 상판 폭 전체 머리 보 (크림색 갓돌)
   //  world.bridgePiers: 배 충돌용 기둥 자리 { x, z, r } (철교 기둥도 railway.js 가 같이 넣음)

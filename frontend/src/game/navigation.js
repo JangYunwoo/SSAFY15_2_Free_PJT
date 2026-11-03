@@ -29,23 +29,55 @@ export function clearSegment(canWalk, a, b) {
   return true;
 }
 
+// 높이를 따라 a → b 를 0.2 마다 걸어 봄: 걸을 수 없거나 한 걸음 높이차가 maxStep 을 넘으면 null · 아니면 b 에서의 높이
+//  heightAt(x, z, y): 지금 높이 y 에서 밟는 바닥 높이 (world.walkY · 한강공원 고가 밑/위 · 승강장 계단)
+//  → 공원 바닥에서 난간 너머 다리 상판으로 뛰어오르거나 상판에서 밑으로 떨어지는 길을 막고, 비탈·계단으로만 오르내림
+//  0.2 칸마다 0.25: 언덕(기울기 ≤ 0.65) · 계단 · 다리 비탈(≤ 0.85)은 지나고, 비탈 옆 난간을 넘어 0.6 아래 상판에 올라서는 건 막음
+export const WALK_MAX_STEP = 0.25;
+const LOW = -1e6;
+export function walkHeights(canWalk, heightAt, maxStep, a, ay, b) {
+  const count = Math.max(1, Math.ceil(distance(a, b) / 0.2));
+  let y = ay;
+  for (let i = 1; i <= count; i++) {
+    const t = i / count, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+    if (!canWalk(x, z)) return null;
+    const ny = heightAt(x, z, y);
+    if (Math.abs(ny - y) > maxStep) return null;
+    y = ny;
+  }
+  return y;
+}
+
 // A* over the same collision checks used by player movement, including bridges.
 //  cost(x, z) ≥ 1 (선택): 칸 비용 배수 — 길 안내는 선로 · 장애물 가까이 · 꽃밭/덤불을 비싸게 해 피해 간다 (막지는 않음)
 //  smooth: 지그재그를 줄을 당기듯 펴되, 원래 길보다 비싼 칸(선로 · 장애물 옆)으로는 질러가지 않는다
-export function findWalkingRoute(canWalk, start, target, { width = NX, height = NZ, step = 0.5, radius = 1.3, cost = null, smooth = false } = {}) {
+//  heightAt (선택): 칸마다 층(땅 0 · 그보다 높은 바닥 1)을 따로 두고 높이차가 maxStep 넘는 칸 사이는 잇지 않음 · 길의 점마다 y
+export function findWalkingRoute(canWalk, start, target, { width = NX, height = NZ, step = 0.5, radius = 1.3, cost = null, smooth = false, heightAt = null, maxStep = WALK_MAX_STEP } = {}) {
   const cols = Math.floor(width / step), rows = Math.floor(height / step), size = cols * rows;
-  const point = (id) => ({ x: (id % cols) * step - width / 2 + step / 2, z: Math.floor(id / cols) * step - height / 2 + step / 2 });
-  const walk = new Int8Array(size), closed = new Uint8Array(size);
+  const cell = (c) => ({ x: (c % cols) * step - width / 2 + step / 2, z: Math.floor(c / cols) * step - height / 2 + step / 2 });
+  // 상태 번호 = 칸 + 층 × size · ys: 상태마다 밟는 높이
+  const layers = heightAt ? 2 : 1, ys = heightAt ? new Float32Array(size * layers) : null;
+  const point = (id) => { const p = cell(id % size); if (ys) p.y = ys[id]; return p; };
+  const walk = new Int8Array(size), closed = new Uint8Array(size * layers);
   const weights = cost ? new Float32Array(size) : null;
-  const weight = (id) => {
+  const weight = (c) => {
     if (!weights) return 1;
-    if (!weights[id]) { const p = point(id); weights[id] = Math.max(1, cost(p.x, p.z) || 1); }
-    return weights[id];
+    if (!weights[c]) { const p = cell(c); weights[c] = Math.max(1, cost(p.x, p.z) || 1); }
+    return weights[c];
   };
-  const costs = new Float64Array(size).fill(Infinity), parents = new Int32Array(size).fill(-1);
-  const valid = (id) => {
-    if (!walk[id]) { const p = point(id); walk[id] = canWalk(p.x, p.z) ? 1 : -1; }
-    return walk[id] === 1;
+  const costs = new Float64Array(size * layers).fill(Infinity), parents = new Int32Array(size * layers).fill(-1);
+  const valid = (c) => {
+    if (!walk[c]) { const p = cell(c); walk[c] = canWalk(p.x, p.z) ? 1 : -1; }
+    return walk[c] === 1;
+  };
+  const y0 = heightAt ? heightAt(start.x, start.z, Number.isFinite(start.y) ? start.y : LOW) : 0;
+  // a(높이 ay) → 칸 c 로 막힘 없이 (높이차 없이) 가면 [상태 번호, 높이] · 아니면 null
+  const enter = (a, ay, c) => {
+    const q = cell(c);
+    if (!heightAt) return clearSegment(canWalk, a, q) ? [c, 0] : null;
+    const y = walkHeights(canWalk, heightAt, maxStep, a, ay, q);
+    if (y === null) return null;
+    return [c + (y > heightAt(q.x, q.z, LOW) + 0.3 ? size : 0), y];
   };
   // Connect the actual player position to a nearby grid cell without crossing a wall.
   const anchors = [];
@@ -53,8 +85,8 @@ export function findWalkingRoute(canWalk, start, target, { width = NX, height = 
   for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
     const x = cx + dx, z = cz + dz;
     if (x < 0 || z < 0 || x >= cols || z >= rows) continue;
-    const id = z * cols + x;
-    if (valid(id) && clearSegment(canWalk, start, point(id))) anchors.push(id);
+    const c = z * cols + x, e = valid(c) ? enter(start, y0, c) : null;
+    if (e) { anchors.push(e[0]); if (ys) ys[e[0]] = e[1]; }
   }
   anchors.sort((a, b) => distance(start, point(a)) - distance(start, point(b)));
   if (!anchors.length) return null;
@@ -88,8 +120,8 @@ export function findWalkingRoute(canWalk, start, target, { width = NX, height = 
     if (distance(p, target) <= radius) {
       const path = [];
       for (let next = id; next !== -1; next = parents[next]) path.push(point(next));
-      path.reverse(); path.unshift({ x: start.x, z: start.z });
-      if (smooth) return smoothWalkingRoute(path, canWalk, cost);
+      path.reverse(); path.unshift(heightAt ? { x: start.x, z: start.z, y: y0 } : { x: start.x, z: start.z });
+      if (smooth) return smoothWalkingRoute(path, canWalk, cost, { heightAt, maxStep });
       // Remove only collinear grid points; every retained segment stays collision-safe.
       return path.filter((p, i) => {
         if (i === 0 || i === path.length - 1) return true;
@@ -97,18 +129,20 @@ export function findWalkingRoute(canWalk, start, target, { width = NX, height = 
         return Math.abs((p.x - a.x) * (b.z - p.z) - (p.z - a.z) * (b.x - p.x)) > 1e-6;
       });
     }
-    const x = id % cols, z = Math.floor(id / cols);
+    const c = id % size, x = c % cols, z = Math.floor(c / cols);
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       if ((!dx && !dz) || x + dx < 0 || x + dx >= cols || z + dz < 0 || z + dz >= rows) continue;
-      const next = id + dz * cols + dx;
-      if (closed[next] || !valid(next)) continue;
-      if (dx && dz && (!valid(id + dx) || !valid(id + dz * cols))) continue;
-      const g = costs[id] + step * Math.hypot(dx, dz) * (weights ? (weight(id) + weight(next)) / 2 : 1);
-      if (g >= costs[next]) continue;
-      const q = point(next);
-      if (!clearSegment(canWalk, p, q)) continue;
-      costs[next] = g; parents[next] = id;
-      push(next, g + Math.max(0, distance(q, target) - radius));
+      const nc = c + dz * cols + dx;
+      if ((!heightAt && closed[nc]) || !valid(nc)) continue;
+      if (dx && dz && (!valid(c + dx) || !valid(c + dz * cols))) continue;
+      const g = costs[id] + step * Math.hypot(dx, dz) * (weights ? (weight(c) + weight(nc)) / 2 : 1);
+      if (!heightAt && g >= costs[nc]) continue;
+      const e = enter(p, p.y ?? 0, nc);
+      if (!e) continue;
+      const next = e[0];
+      if (closed[next] || g >= costs[next]) continue;
+      costs[next] = g; parents[next] = id; if (ys) ys[next] = e[1];
+      push(next, g + Math.max(0, distance(cell(nc), target) - radius));
     }
   }
   return null;
@@ -116,14 +150,16 @@ export function findWalkingRoute(canWalk, start, target, { width = NX, height = 
 
 // 줄 당기기: 각 점에서 막힘 없이 곧게 보이는 가장 먼 점으로 바로 잇는다 (지그재그 · 계단 모양 제거)
 //  곧은 선의 칸 비용이 원래 그 구간에서 가장 비싼 칸보다 비싸면 질러가지 않음 → 선로 · 장애물 옆 · 꽃밭을 새로 밟지 않음
-export function smoothWalkingRoute(path, canWalk, cost = null, { window = 48, sample = 0.25 } = {}) {
+//  heightAt (선택): 점의 y 부터 높이를 따라 걸어 보고, 높이차가 maxStep 넘거나 b 와 다른 층에 닿는 곧은 선은 쓰지 않음
+export function smoothWalkingRoute(path, canWalk, cost = null, { window = 48, sample = 0.25, heightAt = null, maxStep = WALK_MAX_STEP } = {}) {
   if (!path || path.length < 3) return path;
   const c = cost ? (x, z) => Math.max(1, cost(x, z) || 1) : () => 1;
   const vertexCost = path.map((p) => c(p.x, p.z));
   const along = [0]; // 원래 길을 따라 간 비용 누적
   for (let k = 1; k < path.length; k++) along.push(along[k - 1] + distance(path[k - 1], path[k]) * (vertexCost[k - 1] + vertexCost[k]) / 2);
-  // a → b 곧은 선: 걸을 수 있고, 가장 비싼 칸이 limit 이하이며, 비용 합이 budget 이하
+  // a → b 곧은 선: 걸을 수 있고, 가장 비싼 칸이 limit 이하이며, 비용 합이 budget 이하 (높이를 보면 같은 층으로 이어짐)
   const straight = (a, b, limit, budget) => {
+    if (heightAt) { const y = walkHeights(canWalk, heightAt, maxStep, a, a.y, b); if (y === null || Math.abs(y - b.y) > 0.3) return false; }
     const n = Math.max(1, Math.ceil(distance(a, b) / sample)), ds = distance(a, b) / n;
     let total = 0, prev = null;
     for (let k = 0; k <= n; k++) {
@@ -194,8 +230,12 @@ export function nearestWalkable(canWalk, x, z, { maxRadius = 8, step = 0.25 } = 
 // Route to the destination; when it is walkable and visible from the last grid point, end exactly on it.
 export function routeTo(canWalk, start, target, options) {
   const path = findWalkingRoute(canWalk, start, target, options);
-  if (path && canWalk(target.x, target.z) && clearSegment(canWalk, path.at(-1), target)
-    && Math.hypot(path.at(-1).x - target.x, path.at(-1).z - target.z) > 1e-6) path.push({ x: target.x, z: target.z });
+  if (!path || !canWalk(target.x, target.z) || Math.hypot(path.at(-1).x - target.x, path.at(-1).z - target.z) <= 1e-6) return path;
+  const { heightAt, maxStep = WALK_MAX_STEP } = options || {};
+  if (heightAt) {
+    const y = walkHeights(canWalk, heightAt, maxStep, path.at(-1), path.at(-1).y, target);
+    if (y !== null) path.push({ x: target.x, z: target.z, y });
+  } else if (clearSegment(canWalk, path.at(-1), target)) path.push({ x: target.x, z: target.z });
   return path;
 }
 
