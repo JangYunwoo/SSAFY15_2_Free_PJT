@@ -12,6 +12,7 @@ const option = (name, fallback) => {
 const base = option('url', 'http://127.0.0.1:5183/');
 const output = resolve(option('output', '../docs/evidence/casino-panels'));
 const gameOnly = args.includes('--game-only');
+const loungeRegression = args.includes('--lounge-regression');
 const reportFile = 'production-panels-report.json';
 const port = Number(option('port', '9416'));
 const chromePath = process.env.CHROME || [
@@ -33,7 +34,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const pending = new Map();
 const errors = [];
 let socket, sequence = 0, sessionId, pausedResponse = null;
-const report = { capturedAt: new Date().toISOString(), base, viewport: [1600, 1100], designs: [], limitation: 'Real production components with fixture-only API responses. Lounge settlement uses the production local practice service. No backend requests.' };
+const report = { capturedAt: new Date().toISOString(), base, viewport: [1600, 1100], designs: [], limitation: 'Real production components with fixture-only API responses. Lounge settlement uses explicit fixture API responses. No backend requests.' };
 
 async function connect() {
   for (let retry = 0; retry < 60; retry++) {
@@ -139,14 +140,12 @@ try {
   sessionId = (await send('Target.attachToTarget', { targetId: target.targetId, flatten: true }, null)).sessionId;
   await send('Runtime.enable'); await send('Page.enable');
   report.panels = [];
-  for (const panel of panels) {
+  for (const panel of loungeRegression ? [] : panels) {
     await viewport(1440, 1000);
     await open(panel);
     if (panel.id === 'lounge') {
-      await waitFor('!document.querySelector("[data-testid=practice-toggle]").disabled');
       await evaluate('localStorage.setItem("casino-lounge-settings", JSON.stringify({sound:false,fast:true,reduced:true}))');
-      await click('[data-testid=practice-toggle]');
-      await waitFor('document.querySelector("[data-testid=lounge-wallet]").textContent.includes("연습용")');
+      await waitFor('document.querySelector("[data-testid=lounge-wallet]").textContent.includes("10,000")');
     }
     if (['poker','blackjack'].includes(panel.id)) await waitFor(`!document.querySelector(${JSON.stringify(panel.root + ' .primary')}).disabled`);
     if (panel.id === 'exchange') await waitFor('document.querySelectorAll(".casino-exchange-row").length===2');
@@ -181,7 +180,7 @@ try {
       entry.settings = await capturePopup('lounge-settings-mobile', '.cl-dialog');
       await click('.cl-dialog [aria-label="닫기"]');
       await click('[data-testid=game-roulette]');
-      await click('.cl-table-heading button');
+      await click('.cl-header-game-controls button');
       entry.rules = await capturePopup('lounge-rules-mobile', '.cl-dialog');
       await click('.cl-dialog [aria-label="닫기"]');
       await click('[data-testid=bet-red]');
@@ -198,6 +197,34 @@ try {
     entry.requests = await evaluate('window.casinoFixture');
     assert.equal(entry.requests.blocked.length, 0, `${panel.id} no unexpected API calls`);
     report.panels.push(entry);
+  }
+  for (const scenario of ['connectionError', 'lowBalance', 'retry']) {
+    await send('Page.navigate', { url: new URL(`tests/fixtures/casino-panels-live.html?panel=lounge&${scenario}`, base).href });
+    await waitFor('window.casinoFixture && document.querySelector(".cl-top")');
+    if (scenario === 'connectionError') {
+      await waitFor('document.querySelector(".cl-empty")');
+      assert.equal(await evaluate('document.querySelector(".cl-empty").textContent.includes("연습")'), false);
+    } else {
+      await waitFor('document.querySelector("[data-testid=game-roulette]").getAttribute("aria-disabled") === "false"');
+      await click('[aria-label="사운드 및 모션 설정"]');
+      assert.equal(await evaluate('document.querySelector(".cl-dialog").textContent.includes("연습")'), false);
+      await click('.cl-dialog [aria-label="닫기"]');
+      await click('[data-testid=game-roulette]');
+      if (scenario === 'lowBalance') {
+        assert.ok(await evaluate('document.querySelector(".cl-insufficient").textContent.includes("최소 100칩")'));
+        assert.equal(await evaluate('document.querySelector(".cl-insufficient").textContent.includes("연습")'), false);
+      } else {
+        await click('[data-testid=bet-red]'); await click('[data-testid=bet-start]');
+        await waitFor('document.querySelector(".cl-error button")');
+        await click('.cl-error button');
+        await waitFor('document.querySelector("[data-testid=round-result]")');
+        const commands = await evaluate('window.casinoFixture.commands');
+        assert.equal(commands.length, 2); assert.equal(commands[0].key, commands[1].key);
+        assert.equal(commands[0].player, 'fixture-player');
+        assert.ok(await evaluate('document.querySelector("[data-testid=lounge-wallet]").textContent.includes("9,900")'));
+      }
+    }
+    assert.deepEqual(await evaluate('window.casinoFixture.blocked'), []);
   }
   await viewport(390, 844);
   await open({ id: 'market', root: '.market-tutorial' });
