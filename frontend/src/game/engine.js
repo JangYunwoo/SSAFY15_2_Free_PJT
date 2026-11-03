@@ -101,6 +101,7 @@ import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapPath, 
 import { storyProfile } from './storyReunion.js';
 import { createLicenseTestRun } from './licenseTestRun.js';
 import { LICENSE_RENTAL_COLOR } from './licenseTest.js';
+import { createLicenseRental } from './licenseRental.js';
 import { walkingChallengeTarget, insideWalkingCheckpoint, WALKING_CHALLENGE_ROUTE } from './walkingChallenge.js';
 import { RUBBER_DUCK_SPOT, insideRubberDuckSpot, rubberDuckStep } from './rubberDuckSpot.js';
 import { playedGames, storyMinigameEntry, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
@@ -391,20 +392,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     returnCar() { returnLicenseRentalCar(); },
     rejoinIsland: () => net.moveLater(0) }); // 합격 신고에 서버가 위치를 모른다고 답함 (배포 전환 직후) → 섬 소켓을 새 서버로
-  let licenseRental = false;
+  // 1103: 반납 때 시작한 내 차 끼우기(equipMyCar)가 [다시 도전]으로 다시 빌린 뒤에 끝나도 노란 차 그대로 (licenseRental.js keep)
+  const licenseRentalCar = createLicenseRental({
+    wear: () => equipChassis(car, { bodyClass: 'KEI', grade: 'COMMON', color: LICENSE_RENTAL_COLOR, physics: { ...DEFAULT_TEMPLATE.physics } }),
+    restore: () => { void equipMyCar().catch(() => useLocalChassis()); },
+    announce: (on) => net.rentalChanged(on), // 다른 주민 화면에도 노란 연습차
+  });
   function useLicenseRentalCar() {
-    if (licenseRental) return;
-    licenseRental = true;
-    equipChassis(car, { bodyClass: 'KEI', grade: 'COMMON', color: LICENSE_RENTAL_COLOR, physics: { ...DEFAULT_TEMPLATE.physics } });
-    net.rentalChanged(true); // 다른 주민 화면에도 노란 연습차
-    toast('🚕 시험장 노란 연습차를 빌렸어요. 시험이 끝나면 반납돼요');
+    if (licenseRentalCar.use()) toast('🚕 시험장 노란 연습차를 빌렸어요. 시험이 끝나면 반납돼요');
   }
-  function returnLicenseRentalCar() {
-    if (!licenseRental) return;
-    licenseRental = false;
-    net.rentalChanged(false);
-    void equipMyCar().catch(() => useLocalChassis());
-  }
+  function returnLicenseRentalCar() { licenseRentalCar.giveBack(); }
   const housing = new Housing(); // MVP 5 회원 집 (분양·입장·가구 배치는 서버 기준)
   let propertyRefresh = 0;
   let ownedMapHomes=[];
@@ -651,7 +648,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const peopleToasts = new PeopleToasts(toast); // 입장 · 퇴장 알림: 3초 안에 여럿이면 "○○님 외 N명" (S1, 설계 A-4)
   const net = new IslandNet({
     // ride: 끊기기 전에 동승 · 운전 중 동승자가 있었음 → 새 서버가 "서버가 바뀌어 동승이 끝남" 수를 셈 (14번 T8 지표만)
-    hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose(), vehicle: sharedVehicle, rental: licenseRental || undefined, ride: rideHint() }),
+    hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose(), vehicle: sharedVehicle, rental: licenseRentalCar.active || undefined, ride: rideHint() }),
     pose: () => (mode === 'make' ? null : myPose()),
     on: {
       welcome: (m, moved) => {
@@ -2665,7 +2662,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (car.driving) { leaveCar(); return; }
     if (ride.riding) { toast('친구 차에서 내린 다음 내 차를 탈 수 있어요'); return; }
     // 기본 차는 없다: 매장에서 산 차(서버 차) · 저장한 그린 탈것 · 면허 시험 연습차만 부를 수 있다
-    if (!canCallCar({ ownCarId, drawnRide: !!drawnRide, licenseRental })) { sfx.miss(); toast(NO_CAR_MESSAGE); return; }
+    if (!canCallCar({ ownCarId, drawnRide: !!drawnRide, licenseRental: licenseRentalCar.active })) { sfx.miss(); toast(NO_CAR_MESSAGE); return; }
     if (car.call(player.position.x, player.position.z, yaw, player.position.y)) enterCar();
     else { sfx.miss(); toast('여기는 차를 탈 공간이 없어요. 넓은 길에서 타 주세요'); }
   }
@@ -2700,6 +2697,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 시스템 기본 차(서버 차 없음 · 손님): 이번 판 모델의 차종 차체 + 성능 (없으면 OPEN 기본).
   //  거래소 그림 작품을 입혔으면(drawnBase) 그 겉모습은 그대로 두고 성능만. 차체를 바꿨으면 true
   function useLocalChassis() {
+    if (licenseRentalCar.keep()) return true; // 시험 중: 노란 연습차 그대로
     const physics = { ...(localModel?.physics ?? DEFAULT_TEMPLATE.physics) };
     if (drawnBase) { car.setTemplate({ ...car.tpl, physics }); return false; }
     equipChassis(car, { bodyClass: localModel?.bodyClass, grade: localModel?.grade, realModel: localModel?.realModel, color: DEFAULT_BODY_COLOR, physics });
@@ -2716,7 +2714,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (drawnRide.model) { drawnRide.model.kept = false; disposeModel(drawnRide.model); }
     drawnRide = null;
   }
+  // 내 차 다시 끼우기: 끝났을 때 아직 면허 시험 연습차를 빌린 중이면 노란 연습차로 되돌림 (늦게 끝난 끼우기가 덮어쓰지 않게)
   async function equipMyCar(announce = false) {
+    try { return await equipMyCarNow(announce); }
+    finally { licenseRentalCar.keep(); }
+  }
+  async function equipMyCarNow(announce) {
     const owner = save.member && save.authenticated ? save.playerId : null, epoch = sessionVersion();
     const fresh = await market.refresh(owner ? { key: `p${owner}` } : null);
     if (epoch !== sessionVersion() || owner !== (save.member && save.authenticated ? save.playerId : null)) return { applied: false };

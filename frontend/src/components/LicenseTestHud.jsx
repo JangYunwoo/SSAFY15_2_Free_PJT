@@ -3,15 +3,16 @@ import '../styles/licenseTest.css';
 
 // 🚦 운전면허 장내기능시험 HUD (licenseTestRun.js 가 ui.licenseTest 를 채움): 임무 목록 · 지금 할 일 · 큰 안내 · 결과 창
 // 1102: 점수 (100점에서 감점) · 무작위 사건 구간 · 결과 점수표
+// 1103: 총점 = 100 - 줄마다 보인 감점 합 (0점 아래 없음) · 실격한 줄은 '실격' 표시 · 불합격이면 총점을 합격 색으로 칠하지 않음
 const MARK = { done: '✅', fail: '❌', miss: '⚠️', now: '▶', todo: '·' };
 
 function Scorecard({ card }) {
   return (
     <div className="lt-scorecard" aria-label="구간별 점수">
       <ul>
-        {card.rows.map((row) => <li key={row.id} className={row.lost ? 'lost' : ''}><span>{row.event ? '🎲 ' : ''}{row.label}</span><b>{row.lost ? `-${row.lost}` : '0'}</b></li>)}
+        {card.rows.map((row) => <li key={row.id} className={`${row.lost ? 'lost' : ''}${row.fail ? ' out' : ''}`}><span>{row.event ? '🎲 ' : ''}{row.label}{row.fail ? <em className="lt-out">실격</em> : null}</span><b>{row.lost ? `-${row.lost}` : '0'}</b></li>)}
       </ul>
-      <p className={card.score >= card.pass ? 'ok' : 'low'}>총점 <b>{card.score}</b>점 <small>(합격 {card.pass}점)</small></p>
+      <p className={card.passed ? 'ok' : 'low'}>총점 <b>{card.score}</b>점 <small>(합격 {card.pass}점{card.passed ? '' : ' · 불합격'})</small></p>
     </div>
   );
 }

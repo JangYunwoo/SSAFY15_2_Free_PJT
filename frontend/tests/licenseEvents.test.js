@@ -96,7 +96,7 @@ test('돌발 정지: 튀어나오면 바로 멈추면 만점 · 늦게 멈추면
   const ok = eventRun(hz, 'curve', 27);
   driveSide(ok, 27, hz.p, 2, undefined, (s) => s.events[0].state === 'now');
   assert.equal(ok.events[0].state, 'now');
-  assert.match(licenseTestHud(ok).big, /🐱 앗! 급정지/);
+  assert.match(licenseTestHud(ok).big, /🐱 앗! 고양이가 건너요! 급정지/);
   holdAt(ok, 0.3);
   assert.equal(ok.events[0].state, 'done');
   assert.equal(ok.score, 100);
@@ -153,7 +153,7 @@ test('점수: 합격선 아래면 종료선에서 불합격 · 점수표는 코�
   assert.ok(licenseTestHud(low).scorecard, '끝나면 점수표');
 
   const s = createLicenseTest({ events: [
-    { id: 'hazard', spot: 'north', p: 33.5, thing: 'ball', state: 'miss', at: 0, end: 0 },
+    { id: 'hazard', spot: 'north', p: 33.5, thing: 'dog', state: 'miss', at: 0, end: 0 },
     { id: 'turn', dir: 'left', from: EVENT_SPOTS.turn.from, p: EVENT_SPOTS.turn.p, state: 'done' },
   ] });
   s.marks.push({ id: 'hazard', pts: 10, why: 'x' }, { id: 'off', pts: 5, why: '코스 이탈' });
@@ -181,4 +181,18 @@ test('감독관 한마디: 사건마다 여러 가지 · 같은 seed 면 같은 
   assert.equal(lines(7)[0], 'stop');
   const many = new Set(Array.from({ length: 12 }, (_, i) => lines(i + 1)[2]));
   assert.ok(many.size >= 2, '판마다 다른 말이 나옴');
+});
+
+// Value: protects=1103 the sudden-stop event is always an animal crossing the road (no ball) with a built critter; fails_when=a hazard kind has no model, or the HUD stops saying the animal crosses; why_new=animals crossing request; seam=HAZARDS + buildCritter; no_claim=walk animation timing
+test('돌발 정지는 길을 건너는 동물 (강아지 · 고양이 · 아기 오리)', async () => {
+  const { HAZARDS } = await import('../src/game/licenseTest.js');
+  const { buildCritter } = await import('../src/game/licenseCritters.js');
+  assert.deepEqual(HAZARDS.map((h) => h.id), ['dog', 'cat', 'duckling']);
+  for (const h of HAZARDS) {
+    const g = buildCritter(h.id);
+    assert.equal(g.userData.kind, h.id);
+    assert.ok(g.userData.body.children.length >= 4, `${h.id} 모양`);
+    const s = eventRun({ id: 'hazard', spot: 'north', p: 33.5, thing: h.id, at: 0, end: 0, state: 'now' }, 'curve', 30);
+    assert.match(licenseTestHud(s).prompt, new RegExp(`${h.subj} 길을 건너요`));
+  }
 });

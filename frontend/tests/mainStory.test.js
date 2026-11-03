@@ -73,8 +73,10 @@ test('paid car wallet updates refresh the first-car mission without polling or c
 test('the license test lends a yellow practice car and returns it afterwards', () => {
   assert.equal(LICENSE_RENTAL_COLOR, '#ffd21f');
   assert.match(engineSource, /color: LICENSE_RENTAL_COLOR/);
-  assert.match(engineSource, /net\.rentalChanged\(true\)/, 'other players see the yellow car too');
-  assert.match(engineSource, /net\.rentalChanged\(false\)/);
+  assert.match(engineSource, /announce: \(on\) => net\.rentalChanged\(on\)/, 'other players see the yellow car too');
+  // 1103: 늦게 끝난 내 차 끼우기 · 기본 차가 노란 연습차를 덮어쓰지 않게 (licenseRental.test.js)
+  assert.match(engineSource, /finally \{ licenseRentalCar\.keep\(\); \}/);
+  assert.match(engineSource, /function useLocalChassis\(\) \{\s*if \(licenseRentalCar\.keep\(\)\) return true;/);
   assert.match(engineSource, /useLicenseRentalCar\(\);\s*\n\s*if \(car\.driving\)/);
   assert.match(engineSource, /returnCar\(\) \{ returnLicenseRentalCar\(\); \}/);
 });
