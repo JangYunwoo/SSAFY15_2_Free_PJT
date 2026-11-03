@@ -25,15 +25,23 @@ import tools.jackson.databind.json.JsonMapper;
  * 새 메일은 커밋된 뒤 섬 WebSocket 으로 { t:mail, mail } 을 보낸다 ({@link IslandNotice}).
  *
  * <p>{@link #sendCoins} 는 냥을 첨부한다. 보낼 때는 지갑에 넣지 않고, 회원이 {@link #claim} 으로 받을 때 한 번만 넣는다.
- * {@link #CITY_HALL_KEYS} 메일(생활 정착 지원금)은 메일함에서 못 받고 서울시청 민원실에서 {@link #claimAtCityHall} 로 받는다.
+ * {@link #CITY_HALL_KEYS} 메일(서울 정착 지원금 · 생활 정착 지원금)은 메일함에서 못 받고 서울시청 민원실에서 {@link #claimAtCityHall} 로 받는다.
+ * 여러 통이 쌓였으면 {@link #cityHallPending} 으로 종류별 슬롯을 보여 주고 하나씩 골라 받는다.
  */
 @Service
 public class MailService {
     static final int PAGE = 30;
+    /** 1장을 마친 신규 주민의 서울 정착 지원금 1,000냥 메일의 dedupe_key (StoryProgressionService 가 보냄) */
+    public static final String ARRIVAL_BONUS_KEY = "story:SEOUL_ARRIVAL_BONUS";
     /** 생활 정착 지원금 메일의 dedupe_key (StoryProgressionService 가 보냄) */
     public static final String STARTER_FUND_KEY = "story:FARM_STARTER_FUND";
     /** 첨부 냥을 메일함이 아니라 서울시청 민원실에 가서 받는 메일 (dedupe_key) — 이미 보낸 메일에도 그대로 적용된다 */
-    static final Set<String> CITY_HALL_KEYS = Set.of(STARTER_FUND_KEY);
+    static final Set<String> CITY_HALL_KEYS = Set.of(ARRIVAL_BONUS_KEY, STARTER_FUND_KEY);
+
+    /** 민원실에서 받는 메일인가. dedupe_key 가 없는(null) 메일도 많다 — Set.of 의 contains(null) 은 NPE 라 먼저 거른다 (2026-11-03: 비번 초기화 알림 등 500) */
+    static boolean cityHall(String dedupeKey) {
+        return dedupeKey != null && CITY_HALL_KEYS.contains(dedupeKey);
+    }
 
     /** 메일 종류 (V34 ck_mail_kind 와 같다) */
     public enum Kind { FRIEND_REQUEST, FRIEND_ACCEPTED, MARKET_SOLD, VEHICLE_SOLD, LOTTERY_RESULT, LOAN_FORECLOSED, PROPERTY_INCOME_FULL, DESIGN_REVIEWED, ADMIN_NOTICE, TICKET_REPLY, STORY_REWARD, FLOWER_GIFT, BEST_FRIEND, GUESTBOOK, LOAN_REMINDER }
@@ -71,7 +79,7 @@ public class MailService {
             """).params(player, kind.name(), cut(title, 80), cut(body, 300), json.writeValueAsString(data == null ? Map.of() : data), dedupeKey,
                         coins, reasonType, operation)
                 .query((rs, i) -> view(rs.getLong("id"), kind.name(), cut(title, 80), cut(body, 300), data, rs.getTimestamp("created_at").toInstant(), false,
-                        coins, false, CITY_HALL_KEYS.contains(dedupeKey)))
+                        coins, false, cityHall(dedupeKey)))
                 .optional();
         if (row.isEmpty()) return false;
         Map<String, Object> msg = new LinkedHashMap<>();
@@ -95,23 +103,51 @@ public class MailService {
             """).params(id, me).query(ATTACHMENT).optional().orElseThrow(() -> new ApiProblem(404, "MAIL_NOT_FOUND", "메일을 찾지 못했어요."));
         if (a.coins() == null) throw new ApiProblem(409, "MAIL_NO_ATTACHMENT", "받을 냥이 없는 메일이에요.");
         if (a.claimed()) throw new ApiProblem(409, "MAIL_ALREADY_CLAIMED", "이미 받은 냥이에요.");
-        if (CITY_HALL_KEYS.contains(a.dedupeKey()))
+        if (cityHall(a.dedupeKey()))
             throw new ApiProblem(409, "CLAIM_AT_CITY_HALL", "서울시청 민원실에 가서 받을 수 있어요.");
         return credit(me, a);
     }
 
     /**
-     * 🏛️ 서울시청 민원실: 시청에서 받는 첨부 냥(생활 정착 지원금)을 받기 → { id, coins, coinBalance, unread }.
-     * 받을 것이 없으면 (안 왔거나 이미 받음) 404 CITY_HALL_NOTHING.
+     * 🏛️ 서울시청 민원실에서 받을 지원금 (안 받은 것만 · 온 순서) → { items: [{ id, code, title, coins, at }] }.
+     * code 는 dedupe_key 의 "story:" 뒤 (SEOUL_ARRIVAL_BONUS · FARM_STARTER_FUND) — 민원실 창구가 종류별 슬롯으로 보여 준다.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> cityHallPending(UUID me) {
+        List<Map<String, Object>> items = db.sql("""
+            SELECT id, dedupe_key, title, attachment_coins, created_at FROM player_mail
+            WHERE player_id = ? AND dedupe_key = ANY(?) AND attachment_coins IS NOT NULL AND claimed_at IS NULL
+            ORDER BY id
+            """).params(me, CITY_HALL_KEYS.toArray(String[]::new)).query((rs, i) -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", rs.getLong("id"));
+                m.put("code", rs.getString("dedupe_key").replaceFirst("^story:", ""));
+                m.put("title", rs.getString("title"));
+                m.put("coins", rs.getLong("attachment_coins"));
+                m.put("at", rs.getTimestamp("created_at").toInstant());
+                return m;
+            }).list();
+        return Map.of("items", items);
+    }
+
+    /** 이전 클라이언트 호환: 가장 먼저 온 지원금 하나를 받는다. */
+    @Transactional
+    public Map<String, Object> claimAtCityHall(UUID me) { return claimAtCityHall(me, null); }
+
+    /**
+     * 🏛️ 서울시청 민원실: 시청에서 받는 첨부 냥(지원금)을 받기 → { id, code, coins, coinBalance, unread }.
+     * mailId 를 주면 그 지원금만 (민원실 슬롯의 [받기]), 없으면 가장 먼저 온 것 하나.
+     * 받을 것이 없으면 (안 왔거나 이미 받음 · 남의 메일 · 시청 지원금이 아닌 메일) 404 CITY_HALL_NOTHING.
      */
     @Transactional
-    public Map<String, Object> claimAtCityHall(UUID me) {
+    public Map<String, Object> claimAtCityHall(UUID me, Long mailId) {
         lockPlayer(me);
         Attachment a = db.sql("""
             SELECT id, attachment_coins, attachment_reason, attachment_operation_id, claimed_at IS NOT NULL, dedupe_key
-            FROM player_mail WHERE player_id = ? AND dedupe_key = ANY(?) AND attachment_coins IS NOT NULL AND claimed_at IS NULL
+            FROM player_mail WHERE player_id = :me AND dedupe_key = ANY(:keys) AND attachment_coins IS NOT NULL AND claimed_at IS NULL
+              AND (CAST(:id AS BIGINT) IS NULL OR id = :id)
             ORDER BY id LIMIT 1 FOR UPDATE
-            """).params(me, CITY_HALL_KEYS.toArray(String[]::new)).query(ATTACHMENT).optional()
+            """).param("me", me).param("keys", CITY_HALL_KEYS.toArray(String[]::new)).param("id", mailId).query(ATTACHMENT).optional()
                 .orElseThrow(() -> new ApiProblem(404, "CITY_HALL_NOTHING", "시청에서 받을 지원금이 없어요."));
         return credit(me, a);
     }
@@ -134,6 +170,7 @@ public class MailService {
             """).params(UUID.randomUUID(), me, a.coins(), balance, a.reason(), a.operation(), a.operation()).update();
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("id", a.id());
+        if (cityHall(a.dedupeKey())) r.put("code", a.dedupeKey().replaceFirst("^story:", "")); // 민원실 토스트 · 슬롯 이름
         r.put("coins", a.coins());
         r.put("coinBalance", balance);
         r.put("unread", unread(me));
@@ -151,7 +188,7 @@ public class MailService {
             """).param("me", me).param("before", before).param("limit", PAGE + 1)
                 .query((rs, i) -> view(rs.getLong("id"), rs.getString("kind"), rs.getString("title"), rs.getString("body"),
                         json.readValue(rs.getString("data"), Map.class), rs.getTimestamp("created_at").toInstant(), rs.getBoolean("read"),
-                        (Long) rs.getObject("attachment_coins"), rs.getBoolean("claimed"), CITY_HALL_KEYS.contains(rs.getString("dedupe_key"))))
+                        (Long) rs.getObject("attachment_coins"), rs.getBoolean("claimed"), cityHall(rs.getString("dedupe_key"))))
                 .list());
         boolean more = items.size() > PAGE;
         if (more) items = new ArrayList<>(items.subList(0, PAGE));

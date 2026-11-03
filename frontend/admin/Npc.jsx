@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { when, why } from './adminFormat.js';
-import { NpcSpeaker } from '../src/game/npcVoice.js';
-import { minuteOf, profileAt } from '../src/game/npcVoiceProfile.js';
+import NpcVoiceLab from './NpcVoiceLab.jsx';
 import { CONTROL_LABEL } from './Switches.jsx';
 import Term from './Term.jsx';
 import { askText } from './adminDialog.js';
@@ -166,72 +165,50 @@ export default function Npc() {
         <button type="button" className="ghost more" onClick={() => setReportLimit((l) => Math.min(500, l + 100))}>더 보기</button>
       )}
 
+      <NpcBrainLog />
       <NpcVoiceLab />
     </section>
   );
 }
 
-// 6인방 목소리 시험 (4번 작업 2단계): 프로필은 GET /npcs/voices, 서버 목소리는 POST /admin/npc/voice-preview (wav)
-const VOICE_SPEAKER = new NpcSpeaker();
-function NpcVoiceLab() {
-  const [profiles, setProfiles] = useState(null);
-  const [text, setText] = useState('');
-  const [clock, setClock] = useState('12:00');
-  const [voices, setVoices] = useState([]);
-  const [msg, setMsg] = useState('');
-  useEffect(() => {
-    call('GET', '/npcs/voices').then((x) => setProfiles(x.voices)).catch((e) => setMsg(why(e)));
-    const synth = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
-    if (!synth) return undefined;
-    const update = () => setVoices(synth.getVoices());
-    update();
-    synth.addEventListener?.('voiceschanged', update);
-    return () => synth.removeEventListener?.('voiceschanged', update);
+// 주민 생각 일지 (설계 ai-npc-world 8-5, S8): AI 가 주민마다 다음 할 일을 고른 기록 — 후보 · 고른 것 · 이유 · 서버 심판 결과
+//  applied 계획표에 들어감 · kept 원래 것 그대로 고름 · rejected:* 심판이 막음 (후보 밖 · 같은 일 몰림) · error:* AI 실패 → 모두 알고리즘 계획표 그대로
+const BRAIN_LABEL = { applied: '바꿈', kept: '그대로 고름', 'rejected:not_a_candidate': '막음 · 후보 밖', 'rejected:crowd': '막음 · 같은 일 몰림' };
+function NpcBrainLog() {
+  const [brain, setBrain] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    call('GET', '/admin/npc/brain').then(setBrain).catch((e) => setError(why(e)));
   }, []);
-  const minute = minuteOf(clock || '12:00');
-  const browser = (code) => {
-    VOICE_SPEAKER.stop();
-    VOICE_SPEAKER.browserSay(text.trim() || profiles[code].sample, profileAt(profiles[code], minute, voices));
-  };
-  const server = (code) => {
-    setMsg('');
-    call('POST', '/admin/npc/voice-preview', { code, text: text.trim() || null }, undefined, 20000, { responseType: 'blob' })
-      .then((blob) => {
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audio.onended = audio.onerror = () => URL.revokeObjectURL(url);
-        return audio.play();
-      })
-      .catch((e) => setMsg(e?.status === 503 ? '서버 목소리(TTS)가 꺼져 있어요 — 브라우저로 듣기만 돼요.' : why(e)));
+  useEffect(load, [load]);
+  const toggle = async () => {
+    const next = !brain?.enabled;
+    const reason = await askText(`주민 생각을 ${next ? '켜요' : '꺼요 (알고리즘 계획표만)'}. 사유를 적어 주세요 (감사 기록)`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', '/admin/npc/brain', { enabled: next, reason: reason.trim() }).then(setBrain).catch((e) => setError(why(e)));
   };
   return (
     <>
-      <h3>6인방 목소리 시험</h3>
-      <p className="muted">값은 backend/src/main/resources/npc/voices.json — 듣고 거기서 고쳐요. 섬 시각을 바꾸면 서현 · 서아 브라우저 목소리가 바뀌어요.</p>
-      {msg && <p className="error">{msg}</p>}
+      <h3>주민 생각 일지</h3>
+      {error && <p className="error">{error}</p>}
       <div className="row">
-        <input value={text} maxLength={80} placeholder="읽을 문장 (비우면 주민 기본 문장)" onChange={(e) => setText(e.target.value)} style={{ minWidth: 320 }} />
-        <label>섬 시각 <input type="time" value={clock} onChange={(e) => setClock(e.target.value)} /></label>
+        <button type="button" className="ghost" onClick={load}>새로고침</button>
+        {brain && <button type="button" className="ghost" onClick={toggle}>{brain.enabled ? '주민 생각 끄기' : '주민 생각 켜기'}</button>}
+        {brain && <span className="muted">{brain.enabled ? '켜짐' : '꺼짐'} · {brain.idle ? 'AI 한가함 (생각함)' : 'AI 없음 · 바쁨 (생각 안 함)'}</span>}
       </div>
-      {!profiles ? <p className="muted">불러오는 중…</p> : (
+      {!brain ? <p className="muted">불러오는 중…</p> : brain.log.length === 0 ? <p className="muted">아직 기록이 없어요.</p> : (
         <table>
-          <thead><tr><th>주민</th><th>서버 speed / pitch</th><th>브라우저 목소리 (지금 고른 것)</th><th>pitch / rate</th><th>듣기</th></tr></thead>
+          <thead><tr><th>시각</th><th>주민</th><th>섬 시각</th><th>원래</th><th>고른 것</th><th>이유</th><th>결과</th><th>후보</th></tr></thead>
           <tbody>
-            {Object.entries(profiles).map(([code, p]) => {
-              const now = profileAt(p, minute, voices);
-              return (
-                <tr key={code}>
-                  <td><code>{code}</code></td>
-                  <td>{p.server.speed} / {p.server.pitch}</td>
-                  <td>{now.voice ? now.voice.name : <span className="muted">못 찾음 → 첫 한국어 목소리 (원하는 것: {p.browser.prefer.join(' · ')})</span>}</td>
-                  <td>{now.pitch} / {now.rate}</td>
-                  <td className="row">
-                    <button type="button" className="ghost" onClick={() => browser(code)}>브라우저로 듣기</button>
-                    <button type="button" className="ghost" onClick={() => server(code)}>서버로 듣기</button>
-                  </td>
-                </tr>
-              );
-            })}
+            {brain.log.map((r, i) => (
+              <tr key={`${r.at}:${r.npc}:${i}`}>
+                <td>{when(r.at)}</td><td>{r.npc}</td>
+                <td>{String(Math.floor(r.start / 60)).padStart(2, '0')}:{String(r.start % 60).padStart(2, '0')}</td>
+                <td><code>{r.was}</code></td><td>{r.pick ? <code>{r.pick}</code> : '-'}</td><td>{r.why || '-'}</td>
+                <td className={r.result === 'applied' ? '' : 'muted'}>{BRAIN_LABEL[r.result] || r.result}</td>
+                <td><small>{(r.candidates || []).join(' · ')}</small></td>
+              </tr>
+            ))}
           </tbody>
         </table>
       )}

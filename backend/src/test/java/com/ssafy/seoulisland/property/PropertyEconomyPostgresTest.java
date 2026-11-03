@@ -194,7 +194,7 @@ class PropertyEconomyPostgresTest {
         UUID id = parcel("APARTMENT", 1500);
         String route = "/properties/" + id + "/market";
         var initial = u.call("GET", route, null, null, 200);
-        assertThat(initial.path("ownerName").asText()).isEqualTo("동글스울 분양소");
+        assertThat(initial.path("ownerName").asText()).isEqualTo("동글서울 분양소");
         assertThat(initial.path("history").size()).isEqualTo(1);
         assertThat(initial.path("history").get(0).path("price").asLong()).isEqualTo(1500);
         db.sql("UPDATE property_parcels SET name=name, base_price=base_price WHERE id=?").param(id).update();

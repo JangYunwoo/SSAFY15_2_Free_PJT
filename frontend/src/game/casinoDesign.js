@@ -133,7 +133,7 @@ export function buildCasinoDesign(scene, theme, { halfX, halfZ }) {
   const mats = new Map(), geos = new Map();
   const wallArtwork = theme.id === 'deco' ? new THREE.Texture() : null;
   if (wallArtwork && typeof window !== 'undefined') {
-    new THREE.ImageLoader().load(`${import.meta.env?.BASE_URL ?? '/'}textures/casino/burgundy-gilded-panel-v1.png`, (image) => {
+    new THREE.ImageLoader().load(`${import.meta.env?.BASE_URL ?? '/'}textures/casino/runtime/burgundy-gilded-panel-v1.webp`, (image) => {
       wallArtwork.image = image;
       wallArtwork.needsUpdate = true;
     });
@@ -141,10 +141,10 @@ export function buildCasinoDesign(scene, theme, { halfX, halfZ }) {
   if (wallArtwork) { wallArtwork.colorSpace = THREE.SRGBColorSpace; wallArtwork.anisotropy = 4; }
   const wallArtworkMaterial = wallArtwork ? toonMat({ map: wallArtwork }) : null;
   const deskArt = new Map();
-  if (theme.id === 'deco') for (const file of ['cashier-relief-v1.png', 'cashier-sign-v1.png', 'chip-face-v1.png', 'sofa-velvet-v1.png', 'lounge-marble-v1.png']) {
+  if (theme.id === 'deco') for (const file of ['cashier-relief-v1.webp', 'cashier-sign-v1.webp', 'chip-face-v1.webp', 'sofa-velvet-v1.webp', 'lounge-marble-v1.webp']) {
     const texture = new THREE.Texture();
     texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
-    if (typeof window !== 'undefined') new THREE.ImageLoader().load(`${import.meta.env?.BASE_URL ?? '/'}textures/casino/${file}`, (image) => {
+    if (typeof window !== 'undefined') new THREE.ImageLoader().load(`${import.meta.env?.BASE_URL ?? '/'}textures/casino/runtime/${file}`, (image) => {
       texture.image = image; texture.needsUpdate = true;
     });
     deskArt.set(file, toonMat({ map: texture }));
@@ -259,7 +259,7 @@ export function buildCasinoDesign(scene, theme, { halfX, halfZ }) {
     box(2.12, 0.6, 0.035, theme.gold, x, 0.47, -13.205);
     box(1.98, 0.48, 0.05, theme.panel, x, 0.47, -13.17);
     if (theme.id === 'deco') {
-      const panel = mesh(new THREE.PlaneGeometry(1.98, 0.48), deskArt.get('cashier-relief-v1.png'), x, 0.47, -13.13);
+      const panel = mesh(new THREE.PlaneGeometry(1.98, 0.48), deskArt.get('cashier-relief-v1.webp'), x, 0.47, -13.13);
       panel.name = 'casino-generated-desk-panel';
       box(1.65, 0.045, 0.65, theme.gold, x, 1.005, -13.75);
       box(1.58, 0.045, 0.58, '#291d2b', x, 1.03, -13.75);
@@ -275,7 +275,7 @@ export function buildCasinoDesign(scene, theme, { halfX, halfZ }) {
             insert.rotation.y = a;
           }
         }
-        const face = mesh(new THREE.CircleGeometry(0.14, 48), deskArt.get('chip-face-v1.png'), cx, 1.07 + (count - 1) * 0.045 + 0.021, cz);
+        const face = mesh(new THREE.CircleGeometry(0.14, 48), deskArt.get('chip-face-v1.webp'), cx, 1.07 + (count - 1) * 0.045 + 0.021, cz);
         face.rotation.x = -Math.PI / 2;
         face.name = 'casino-generated-chip-face';
       }
@@ -283,7 +283,7 @@ export function buildCasinoDesign(scene, theme, { halfX, halfZ }) {
   }
   if (theme.id === 'deco') {
     box(7.55, 2.85, 0.16, theme.gold, 0, 4.35, -15.65, 'back');
-    const plaque = mesh(new THREE.PlaneGeometry(7.4, 2.7), deskArt.get('cashier-sign-v1.png'), 0, 4.35, -15.55, 'back');
+    const plaque = mesh(new THREE.PlaneGeometry(7.4, 2.7), deskArt.get('cashier-sign-v1.webp'), 0, 4.35, -15.55, 'back');
     plaque.name = 'casino-generated-cashier-sign';
   } else {
     sign(['CRIMSON CASINO', 'C H I P   E X C H A N G E'], 7.4, 1.85, 0, 4.55, -15.59, 'back');
@@ -316,20 +316,20 @@ export function buildCasinoDesign(scene, theme, { halfX, halfZ }) {
         return m;
       };
       cushion(5.65, 0.19, 1.6, mat(theme.gold), 0, 0.31, 0);
-      cushion(5.35, 0.95, 0.34, deskArt.get('sofa-velvet-v1.png'), 0, 1.06, 0.62);
+      cushion(5.35, 0.95, 0.34, deskArt.get('sofa-velvet-v1.webp'), 0, 1.06, 0.62);
       for (const x of [-1.72, 0, 1.72]) {
         cushion(1.67, 0.27, 1.18, mat(theme.gold), x, 0.5, -0.09);
-        cushion(1.62, 0.29, 1.13, deskArt.get('sofa-velvet-v1.png'), x, 0.55, -0.09);
+        cushion(1.62, 0.29, 1.13, deskArt.get('sofa-velvet-v1.webp'), x, 0.55, -0.09);
       }
       for (const x of [-2.65, 2.65]) {
         cushion(0.38, 0.66, 1.55, mat(theme.gold), x, 0.7, 0);
-        cushion(0.32, 0.35, 1.45, deskArt.get('sofa-velvet-v1.png'), x, 1.04, 0);
+        cushion(0.32, 0.35, 1.45, deskArt.get('sofa-velvet-v1.webp'), x, 1.04, 0);
         for (const localZ of [-0.57, 0.57]) {
           const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.24, 12), mat(theme.gold));
           foot.position.set(x, 0.12, localZ); sofa.add(foot);
         }
       }
-      const trim = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.19), deskArt.get('cashier-relief-v1.png'));
+      const trim = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.19), deskArt.get('cashier-relief-v1.webp'));
       trim.position.set(0, 0.31, -0.81); trim.rotation.y = Math.PI; sofa.add(trim);
       scene.add(sofa);
       continue;
@@ -344,7 +344,7 @@ export function buildCasinoDesign(scene, theme, { halfX, halfZ }) {
   cylinder(0.9, 0.12, theme.stone, loungeX, 0.76, 7.8);
   cylinder(0.3, 0.7, theme.gold, loungeX, 0.35, 7.8);
   if (theme.id === 'deco') {
-    const top = mesh(new THREE.CircleGeometry(0.89, 64), deskArt.get('lounge-marble-v1.png'), loungeX, 0.825, 7.8);
+    const top = mesh(new THREE.CircleGeometry(0.89, 64), deskArt.get('lounge-marble-v1.webp'), loungeX, 0.825, 7.8);
     top.rotation.x = -Math.PI / 2; top.name = 'casino-generated-lounge-table';
     for (const y of [0.7, 0.81]) ring(0.9, 0.025, theme.gold, loungeX, y, 7.8);
     cylinder(0.53, 0.09, theme.dark, loungeX, 0.045, 7.8);

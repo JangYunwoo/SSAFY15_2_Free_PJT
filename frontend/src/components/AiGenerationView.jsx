@@ -11,13 +11,16 @@ import { formatDuration } from '../vehicle/creationFlow.js';
 // ============================================================
 
 /** 만들기 전 확인: 그림 · 비용 · 예상 시간 · 지원 형식 · 권장/피할 그림 · 환불 규칙 */
-export function AiConfirm({ preview, cost, seconds, coins, busy, onCancel, onConfirm }) {
+export function AiConfirm({ preview, sidePreview, cost, seconds, coins, busy, onCancel, onConfirm }) {
   const short = cost > 0 && coins < cost;
   return (
     <div className="ai-confirm" role="group" aria-labelledby="ai-confirm-title">
       <h3 id="ai-confirm-title">이 그림으로 AI 자동차를 만들까요?</h3>
       <div className="ai-confirm-body">
-        {preview ? <img className="ai-original" src={preview} alt="AI 로 만들 그림" /> : <p className="garage-note">그림 미리보기를 준비하는 중…</p>}
+        {sidePreview ? <div className="ai-input-pair">
+          <figure><img className="ai-original" src={preview} alt="AI로 만들 자동차 앞모습" /><figcaption>앞모습</figcaption></figure>
+          <figure><img className="ai-original" src={sidePreview} alt="AI로 만들 자동차 옆모습" /><figcaption>옆모습</figcaption></figure>
+        </div> : preview ? <img className="ai-original" src={preview} alt="AI 로 만들 그림" /> : <p className="garage-note">그림 미리보기를 준비하는 중…</p>}
         <div className="ai-facts">
           <p><b>💰 {cost > 0 ? `${cost.toLocaleString()} 냥` : '무료'}</b> · ⏱ {formatDuration(seconds) ?? '약 1분'} 걸려요</p>
           <p className="garage-note">{refundRule(cost)}</p>

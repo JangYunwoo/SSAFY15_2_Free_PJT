@@ -101,7 +101,7 @@ test('the dex shows 2D art only and the catch moment holds the 3D fish', () => {
   const dex = readFileSync(new URL('../src/components/PhoneFishDex.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(dex.slice(dex.indexOf('function FishDex(')), /FishModelView|GLTFLoader|fishModels|Fish3D/);
   const field = readFileSync(new URL('../src/game/worldSeaFishing.js', import.meta.url), 'utf8');
-  assert.match(field, /this\.showCard\(result\.fish\); this\.showHeldFish\(result\.fish\)/);
+  assert.match(field, /this\.showHeldFish\(result\.fish\); this\.startShowcase\(result\.fish, result\.text\)/);
   assert.match(field, /buildCaughtFish\(caught\)/);
 });
 

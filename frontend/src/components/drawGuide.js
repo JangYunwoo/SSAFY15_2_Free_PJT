@@ -16,11 +16,11 @@ export const SLOT_LABEL = { front: '앞모습 판', side: '옆모습 판' };   /
 export const FRONT_LABEL = '◀ 앞';
 export const BACK_LABEL = '뒤 ▶';
 // 그릴 대상 (1101 #18): 먼저 고르고 판 위 실루엣 · 안내 · 고를 수 있는 보는 방향이 대상에 따라 바뀐다
-//  자동차: 옆모습 차 실루엣 (AI 로 정교하게 만들기 가능) · 탈것: 동물 · 캐릭터 실루엣 (앞 · 옆 · 앞+옆)
+//  자동차·탈것 모두 앞 · 옆 · 앞+옆. AI 자동차 생성은 옆 한 장 또는 앞+옆 두 장.
 export const TARGETS = ['car', 'ride'];
 export const TARGET_LABEL = { car: '🚗 자동차', ride: '🐴 탈것' };
-export const TARGET_HINT = { car: '바퀴 달린 자동차를 옆에서 본 모습으로 그려요.', ride: '말 · 동물 · 캐릭터처럼 올라타는 탈것을 그려요.' };
-export const TARGET_VIEWS = { car: ['side'], ride: ['front', 'side', 'both'] };
+export const TARGET_HINT = { car: '자동차의 앞모습 · 옆모습을 그려요. 앞+옆을 고르면 두 그림을 합쳐요.', ride: '말 · 동물 · 캐릭터처럼 올라타는 탈것을 그려요.' };
+export const TARGET_VIEWS = { car: ['side', 'front', 'both'], ride: ['front', 'side', 'both'] };
 export const RIDE_GUIDE_TEXT = '머리가 왼쪽을 보게, 점선 영역을 채우도록 옆모습을 크게 그려 주세요.';
 export const normalizeTarget = (t) => (TARGETS.includes(t) ? t : 'car');
 /** 대상에 맞는 보는 방향: 고를 수 없는 방향이면 그 대상의 첫 방향 */
@@ -30,12 +30,8 @@ export function guideText(target, view) {
   if (view === 'front') return FRONT_GUIDE_TEXT;
   return normalizeTarget(target) === 'ride' ? RIDE_GUIDE_TEXT : GUIDE_TEXT;
 }
-// 처음 그리기 탭을 열 때 한 번만 보여 주는 짧은 안내 (3줄)
-export const DRAW_COACH = [
-  '① 위에서 그릴 대상(🚗 자동차 · 🐴 탈것)을 골라요.',
-  '② 점선 상자를 꽉 채우게 크게 그려요. 왼쪽이 앞이에요.',
-  '③ "만들기"를 누르면 3D 로 만들어져요. 내 차에서 타요.',
-];
+// 처음 그리기 탭을 열 때 한 번만 보여 주는 짧은 안내 (한 단어씩 · 한 줄)
+export const DRAW_COACH = ['크게', '왼쪽이 앞', '만들기'];
 
 export const SMALL_TEXT = '그림이 너무 작아요. 자동차를 점선 영역에 맞춰 더 크게 그려 주세요.';
 

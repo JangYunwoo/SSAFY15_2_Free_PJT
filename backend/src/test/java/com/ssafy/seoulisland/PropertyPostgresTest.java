@@ -500,6 +500,25 @@ class PropertyPostgresTest {
                 .path("items").size()).isEqualTo(3);
     }
 
+    @Test void shelf_items_keep_their_shelf_and_only_collide_on_the_same_shelf() throws Exception {
+        User u=new User(); u.coins(5000);
+        UUID space=UUID.fromString(u.buy(parcel(1000),"shelf-home",201).path("spaceId").asText());
+        u.call("POST","/me/customization/purchases","shelf-hutch",Map.of("itemId","wood_wall_hutch","count",1),200);
+        u.call("POST","/me/customization/purchases","shelf-clocks",Map.of("itemId","classic_alarm_clock","count",2),200);
+        String path="/spaces/"+space+"/placements";
+        var hutch=Map.of("itemId","wood_wall_hutch","x",0,"z",-3.1,"rot",0); // 칸 -1..1 × -3.6..-2.6 · 단 0.75 · 1.3 · 1.8
+        var low=Map.of("itemId","classic_alarm_clock","x",0.5,"z",-3.1,"rot",0);
+        var top=Map.of("itemId","classic_alarm_clock","x",0.5,"z",-3.1,"rot",0,"shelf",2);
+        var saved=u.call("PUT",path,null,Map.of("layoutVersion",0,"items",List.of(hutch,low,top)),200).path("items");
+        assertThat(saved.get(1).has("shelf")).isFalse(); // 윗면 (0) 은 보내지 않음
+        assertThat(saved.get(2).path("shelf").asInt()).isEqualTo(2);
+        assertThat(u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(hutch,low,low)),400).path("code").asText()).isEqualTo("INVALID_PLACEMENT");
+        assertThat(u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(hutch,low,Map.of("itemId","classic_alarm_clock","x",0.5,"z",-3.1,"rot",0,"shelf",3))),400)
+                .path("code").asText()).isEqualTo("INVALID_PLACEMENT");
+        u.reconnect();
+        assertThat(u.call("GET",path,null,null,200).path("items").get(2).path("shelf").asInt()).isEqualTo(2);
+    }
+
     @Test void purchased_furniture_is_paid_once_and_shared_between_owned_homes() throws Exception {
         User u=new User(); u.coins(5000);
         UUID first=UUID.fromString(u.buy(parcel(1000),"first-home",201).path("spaceId").asText());

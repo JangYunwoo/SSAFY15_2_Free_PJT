@@ -31,6 +31,7 @@ function shoot(look) {
   const { renderer, scene, camera } = s;
   const av = new Avatar(look, { height: 1.7 });
   av.animate(0.016, 0, {});
+  for (const mesh of av.meshes) mesh.layers.set(0);
   av.root.traverse((o) => { if (o.isMesh && !av.meshes.includes(o)) o.visible = false; }); // 발밑 그림자
   scene.add(av.root); av.root.updateMatrixWorld(true);
   // 머리통(사람은 얼굴 그림을 입힌 구 · 동물은 머리 구)에 맞춤 · 늘어진 머리카락 · 높은 모자는 조금 잘려도 얼굴이 크게
@@ -71,6 +72,7 @@ function shootBody(look) {
   const { renderer, scene, camera } = s;
   const av = new Avatar(look, { height: 1.7 });
   for (let i = 0; i < 8; i += 1) av.animate(0.2, 0, { armsUp: true }); // 만세 자세까지 (animate 는 조금씩 다가감)
+  for (const mesh of av.meshes) mesh.layers.set(0);
   av.root.traverse((o) => { if (o.isMesh && !av.meshes.includes(o)) o.visible = false; }); // 발밑 그림자
   scene.add(av.root); av.root.updateMatrixWorld(true);
   const box = new THREE.Box3();

@@ -12,19 +12,19 @@ import { box } from './world.js';
 import { toonMat, basic, blobShadow } from './toon.js';
 import { plankTexture, signTexture } from './textures.js';
 import { makeFurniture, ghostOf } from './furniture.js';
-import { wallGap, seatsOf, surfaceUnder, WALL_REACH } from './furnitureMount.js';
+import { wallGap, seatsOf, surfaceUnder, WALL_REACH, RUG } from './furnitureMount.js';
 import { ITEMS } from '../data/catalog.js';
 import { layoutError } from './placementRules.js';
-import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
+import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, fitShelf, movePlacement, placementError } from './propertyDemo.js';
 import { InteriorView } from './interiorCamera.js';
 import { spinMirror, releaseMirror, faceFront, stepMirror } from './mirrorSpin.js';
 import { moveDir } from './followCamera.js';
 import { entranceWall } from './interiorEntrance.js';
 import { FRONTS } from './shopFront.js';
-import { fittingBooth, BOOTH_BG } from './fittingBooth.js';
+import { fittingBooth, boothBackground } from './fittingBooth.js';
 import { homeLevel as levelOf, homeRoom, stairsRect } from './homeSites.js';
 import { pickStandSpot, seatAway, slideStep, PERSON_CLEAR } from './seatStand.js';
-import { decorMat, tileUv } from './homeDecor.js';
+import { decorMat, tileUv, TILE_M } from './homeDecor.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게 (넓힌 단독주택은 this.halfX · halfZ)
 const HALF_X = 4.6, HALF_Z = 3.6;
@@ -80,15 +80,15 @@ export const SHOP_INFO = {
     lines: ['어서 오세요멍! 부릉부릉 자동차 매장이에요.\n내 차를 고르고 꾸밀 수 있어요멍.', '성능 상점에서 더 빠른 차를 골라 보세요멍.\n밖에서도 G 키를 누르면 같은 차고가 열려요멍!'],
   },
   realty: {
-    title: '동글스울 부동산', floor: '#e8dcc8', wall: '#fff8ec', accent: '#8fc0a9', panel: 'realty', front: FRONTS.realty,
+    title: '동글서울 부동산', floor: '#e8dcc8', wall: '#fff8ec', accent: '#8fc0a9', panel: 'realty', front: FRONTS.realty,
     keeper: { name: '복덕방 너구리', tag: '#5B8C6F', look: npcLook({ type: 'bear', fur: '#8a7a6a', shirt: '#8fc0a9', pants: '#4a5a6a' }) },
-    lines: ['어서 오세요, 동글스울 부동산이에요.\n집 · 아파트 · 오피스텔 매물과 농장 빌딩 텃밭을 분양하고 있어요.', '집은 빈 집으로 넘겨 드려요. 가구는 직접 골라 꾸며 주세요.\n산 부동산을 팔 때도 여기로 오세요.'],
+    lines: ['어서 오세요, 동글서울 부동산이에요.\n집 · 아파트 · 오피스텔 매물과 농장 빌딩 텃밭을 분양하고 있어요.', '집은 빈 집으로 넘겨 드려요. 가구는 직접 골라 꾸며 주세요.\n산 부동산을 팔 때도 여기로 오세요.'],
   },
   bank: {
-    title: '동글스울 은행', floor: '#ece3d0', wall: '#fffaf0', accent: '#3b4a6b', panel: 'bank',
+    title: '동글서울 은행', floor: '#ece3d0', wall: '#fffaf0', accent: '#3b4a6b', panel: 'bank',
     front: { door: '#3b4a6b', trim: '#efe6d2', glass: '#e6f6ff' },
     keeper: { name: '창구 직원 금비', tag: '#3B4A6B', look: npcLook({ shirt: '#3b4a6b', pants: '#3b3b44', hair: '#2b1d14', skin: '#ffdcbf', hairStyle: 'bob' }) },
-    lines: ['어서 오세요, 동글스울 은행이에요.\n오늘은 어떤 일로 오셨어요?', '로또는 1~20 중 번호 4개를 고르면 돼요. 한 장에 500냥이에요.\n매일 오후 5시에 추첨해요. 산 사람이 있으면 1등이 꼭 나와요!\n당첨금은 여기 창구에서 받아 가세요.'],
+    lines: ['어서 오세요, 동글서울 은행이에요.\n오늘은 어떤 일로 오셨어요?', '로또는 1~20 중 번호 4개를 고르면 돼요. 한 장에 500냥이에요.\n매일 오후 5시에 추첨해요. 산 사람이 있으면 1등이 꼭 나와요!\n당첨금은 여기 창구에서 받아 가세요.'],
   },
   casino: { title: '크림슨 카지노', panel: null },
   home: { title: '내 집', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3', panel: null, front: FRONTS.home },
@@ -215,15 +215,23 @@ export class Interior {
     this.wallMat ||= decorMat(pat, { tiled: true });
     const m = new THREE.Mesh(tileUv(new THREE.PlaneGeometry(w, WALL_H), { origin: [-w / 2, -WALL_H / 2] }), this.wallMat);
     m.position.set(x, WALL_H / 2, z); m.rotation.y = ry; this.scene.add(m);
+    // 벽판 (세이지 플로럴 벽지 등): 벽 아래 height m · 가로로만 반복 (그림 세로 한 장 = height) · 무늬 판 바로 앞
+    const ws = pat.wainscot;
+    if (!ws) return;
+    this.wainscotMat ||= decorMat(ws, { tiled: 'x' });
+    const geo = tileUv(new THREE.PlaneGeometry(w, ws.height), { origin: [-w / 2, -ws.height / 2] }), uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * TILE_M / ws.height);
+    const b = new THREE.Mesh(geo, this.wainscotMat);
+    b.position.set(x + Math.sin(ry) * 0.003, ws.height / 2, z + Math.cos(ry) * 0.003); b.rotation.y = ry; this.scene.add(b);
   }
   // 바닥 · 세 벽 · 걸레받이 · 뒷벽 창 (cx: 층 방 가운데 x). 벽 · 창은 장면 바로 아래에 붙임 (카메라 벽 잘라 내기가 장면 자식만 봄)
   buildShell(cx, floorColor, wallColor, accent) {
     const S = this.scene, hx = this.halfX, hz = this.halfZ;
-    // 바닥: 무늬 바닥(그림 한 장 = TILE_M 미터 · 헤링본은 45° 돌려 V 자가 앞뒤로) · 없으면 나무판
+    // 바닥: 무늬 바닥(그림 한 장 = TILE_M 미터 · angle 만큼 돌려 깜 — 헤링본은 45° 로 V 자가 앞뒤로) · 없으면 나무판
     const pat = this.decor.floor, fw = hx * 2 + 0.4, fd = hz * 2 + 0.4;
     const geo = new THREE.PlaneGeometry(fw, fd);
     let fm;
-    if (pat) { tileUv(geo, { rotation: Math.PI / 4 }); fm = decorMat(pat, { tiled: true }); }
+    if (pat) { tileUv(geo, { rotation: (pat.angle || 0) * Math.PI / 180 }); fm = decorMat(pat, { tiled: true }); }
     else { const tex = plankTexture(floorColor, '#c99468', '#ffffff'); tex.repeat.set(Math.round(5 * hx / HALF_X), Math.round(4 * hz / HALF_Z)); fm = toonMat({ map: tex }); }
     const floor = new THREE.Mesh(geo, fm);
     floor.rotation.x = -Math.PI / 2; floor.position.x = cx; S.add(floor);
@@ -452,18 +460,19 @@ export class Interior {
   // ---------- 내 집 가구 ----------
   rebuildFurniture() {
     this.furnRoot.clear();
-    this.furn = this.layout.map((h) => {
+    this.furn = this.layout.map((h, i) => {
       const it = ITEMS[h.itemId]; if (!it) return null;
-      const on = this.surfaceOf(it, h); // 테이블 · 선반 위 소품: 받침 윗면 높이에
-      const g = makeFurniture(it); this.placeModel(g, it, h.x, h.z, h.rot || 0, h.floor, on ? on.it.surface : 0);
+      const on = this.surfaceOf(it, h); // 테이블 · 선반 위 소품: 받침 윗면 (선반장은 고른 단) 높이에
+      // 러그는 나중에 깐 것(배치 순서)이 조금 위 — 겹쳐 깐 러그끼리 깜빡이지 않게
+      const g = makeFurniture(it); this.placeModel(g, it, h.x, h.z, h.rot || 0, h.floor, on ? on.y : it.mount === RUG ? i * 0.002 : 0);
       this.furnRoot.add(g);
       return { h, g, it, on };
     }).filter(Boolean);
   }
-  // 소품 h 를 받치는 가구 (같은 층 · 칸이 받침 칸 안에 다 들어감 · furnitureMount.surfaceUnder) 또는 null
+  // 소품 h 를 받치는 가구 { h, it, shelf, y, shelves } (같은 층 · 칸이 받침 칸 안에 다 들어감 · furnitureMount.surfaceUnder) 또는 null
   surfaceOf(it, h, layout = this.layout) {
     const floor = h.floor || 0;
-    return surfaceUnder(it, h.x, h.z, h.rot || 0, layout.filter((o) => o !== h && (o.floor || 0) === floor), (id) => ITEMS[id]);
+    return surfaceUnder(it, h.x, h.z, h.rot || 0, layout.filter((o) => o !== h && (o.floor || 0) === floor), (id) => ITEMS[id], h.shelf);
   }
   // 가구 모형 놓기: 칸 가운데 · 방향 · 벽걸이는 등 뒤 벽까지 밀어 붙임 (반 칸 격자라 저장 자리는 벽에서 조금 떨어짐)
   placeModel(g, it, x, z, rot, floor = 0, y = 0) {
@@ -492,8 +501,8 @@ export class Interior {
     if (this.placing) this.cancelPlacing();
     const rot = from?.rot || 0;
     const center = this.propertyId
-      ? findFreePlacement(itemId, from?.x ?? 0, from?.z ?? (it.mount === 'wall' ? -this.halfZ : 0), rot, this.floorLayout(), this.placementLimits) // 벽걸이는 뒷벽에서 시작
-      : { x: 0, z: 0 };
+      ? findFreePlacement(itemId, from?.x ?? 0, from?.z ?? (it.mount === 'wall' ? -this.halfZ : 0), rot, this.floorLayout(), this.placementLimits, from?.shelf) // 벽걸이는 뒷벽에서 시작
+      : { x: 0, z: 0, shelf: from?.shelf || 0 };
     if (!center) return false;
     const real = makeFurniture(it), ghost = ghostOf(real);
     this.scene.add(ghost);
@@ -506,9 +515,23 @@ export class Interior {
     const placing = this.placing;
     const nextRot = (placing.rot + 1) % 4;
     const next = this.propertyId ? clampPlacementCenter(placing.it.id, placing.x, placing.z, nextRot, this.placementLimits) : null;
-    if (this.propertyId && placementError(placing.it.id, next.x, next.z, nextRot, this.floorLayout(), this.placementLimits)) return;
-    placing.rot = nextRot;
+    const shelf = next ? fitShelf(placing.it.id, next.x, next.z, nextRot, this.floorLayout(), this.placementLimits, placing.shelf) : placing.shelf;
+    if (shelf < 0) return;
+    placing.rot = nextRot; placing.shelf = shelf;
     if (next) Object.assign(placing, next);
+  }
+  // 선반장처럼 단이 여럿인 받침 위: 다음 빈 단으로 (T) → { shelf, shelves } · 단이 하나뿐이면 null
+  shelfPlacing() {
+    const p = this.placing; if (!p || this.placementSaving) return null;
+    const on = this.surfaceOf(p.it, { x: p.x, z: p.z, rot: p.rot, floor: this.floor, shelf: p.shelf });
+    if (!on || on.shelves < 2) return null;
+    for (let k = 1; k < on.shelves; k++) {
+      const s = (on.shelf + k) % on.shelves;
+      if (this.propertyId && placementError(p.it.id, p.x, p.z, p.rot, this.floorLayout(), this.placementLimits, s)) continue;
+      p.shelf = s;
+      return { shelf: s, shelves: on.shelves };
+    }
+    return { shelf: on.shelf, shelves: on.shelves };
   }
   cancelPlacing() {
     if (this.placementSaving) return;
@@ -543,10 +566,12 @@ export class Interior {
     const x = p.x, z = p.z;
     const grid = this.propertyId ? 100 : 2;
     const next = { itemId: p.it.id, x: Math.round(x * grid) / grid, z: Math.round(z * grid) / grid, rot: p.rot, ...(this.floor ? { floor: this.floor } : {}) };
+    const shelf = this.surfaceOf(p.it, { ...next, shelf: p.shelf })?.shelf; // 받침 위 소품만 단을 저장 (윗면 0 은 생략)
+    if (shelf) next.shelf = shelf;
     {
       const max = this.placementLimits?.maxFurniture;
       this.lastPlacementError = max && this.layout.length >= max ? `이 집에는 가구를 ${max}개까지 놓을 수 있어요`
-        : this.propertyId ? placementError(next.itemId, next.x, next.z, next.rot, this.floorLayout(), this.placementLimits) : layoutError([...this.layout, next]);
+        : this.propertyId ? placementError(next.itemId, next.x, next.z, next.rot, this.floorLayout(), this.placementLimits, next.shelf) : layoutError([...this.layout, next]);
       if (this.lastPlacementError) return false;
       this.placementSaving = true;
       try {
@@ -592,7 +617,7 @@ export class Interior {
   setLayout(items) {
     if (this.kind !== 'home') return;
     if (this.placing) { this.scene.remove(this.placing.ghost); this.placing = null; }
-    this.layout = items.map(({ itemId, x, z, rot, floor }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}) }));
+    this.layout = items.map(({ itemId, x, z, rot, floor, shelf }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}), ...(shelf ? { shelf } : {}) }));
     this.rebuildFurniture();
   }
   // 가구를 더 놓을 수 있는지: 가진 개수 - 놓인 개수
@@ -609,17 +634,17 @@ export class Interior {
     this.player.visible = !this.editMode;
     this.scene.add(this.player);
   }
-  // 👗 피팅룸 (성수 옷가게): 천막 친 탈의실로 바꿈 — 가게 · 다른 주민 · 가게 주인은 숨기고 내 캐릭터 · 탈의실 · 빛만 (카메라는 거울 시점 그대로)
+  // 👗 피팅룸 (성수 옷가게) · 💇 프라이빗 룸 (미용실) · 💬 상담실 (성형외과): 따로 된 방으로 바꿈 (fittingBooth.js · 가게마다 다른 방) — 가게 · 다른 주민 · 가게 주인은 숨기고 내 캐릭터 · 방 · 빛만 (카메라는 거울 시점 그대로)
   //  입어 볼 때마다 setLook 이 새 캐릭터를 장면에 붙여도 그대로 보임 · 끄면 숨겼던 것을 되돌림 (다른 주민은 engine 이 다음 프레임에 다시 보임)
   setFitting(on) {
     if (!!on === !!this.fitting) return;
     if (on) {
-      this.booth ||= fittingBooth();
+      this.booth ||= fittingBooth(this.kind);
       this.booth.position.set(this.player.position.x, 0, this.player.position.z);
       const hidden = this.scene.children.filter((o) => o.visible && !o.isLight && o !== this.player);
       for (const o of hidden) o.visible = false;
       this.fitting = { hidden, background: this.scene.background };
-      this.scene.background = new THREE.Color(BOOTH_BG);
+      this.scene.background = new THREE.Color(boothBackground(this.kind));
       this.scene.add(this.booth);
     } else {
       for (const o of this.fitting.hidden) if (o.parent === this.scene) o.visible = true;
@@ -704,7 +729,7 @@ export class Interior {
     if (moving && this.editMode && this.propertyId && this.placing) {
       const step = 3.8 * dt / Math.hypot(f, r);
       Object.assign(this.placing, movePlacement(this.placing.it.id, this.placing.x, this.placing.z,
-        this.placing.rot, r * step, -f * step, this.floorLayout(), this.placementLimits));
+        this.placing.rot, r * step, -f * step, this.floorLayout(), this.placementLimits, this.placing.shelf));
     } else if (moving && this.editMode && this.propertyId) {
       const step = 4.8 * dt / Math.hypot(f, r);
       this.editFocus.x = THREE.MathUtils.clamp(this.editFocus.x + r * step, -this.halfX, this.halfX);
@@ -731,8 +756,8 @@ export class Interior {
       const gx = this.editMode && this.propertyId ? this.placing.x + this.ox : THREE.MathUtils.clamp(Math.round((p.x + Math.sin(this.yaw) * 1.4) * 2) / 2, this.ox - this.halfX + 0.5, this.ox + this.halfX - 0.5);
       const gz = this.editMode && this.propertyId ? this.placing.z : THREE.MathUtils.clamp(Math.round((p.z + Math.cos(this.yaw) * 1.4) * 2) / 2, -this.halfZ + 0.5, this.halfZ - 0.6);
       if (!(this.editMode && this.propertyId)) { this.placing.x = gx - this.ox; this.placing.z = gz; } // 기존 내 집: 캐릭터 앞 칸
-      const on = this.surfaceOf(this.placing.it, { x: gx - this.ox, z: gz, rot: this.placing.rot, floor: this.floor }); // 테이블 위로 옮기면 윗면에 떠 보임
-      this.placeModel(g, this.placing.it, gx - this.ox, gz, this.placing.rot, this.floor, (on ? on.it.surface : 0) + 0.02 + Math.sin(t * 5) * 0.03);
+      const on = this.surfaceOf(this.placing.it, { x: gx - this.ox, z: gz, rot: this.placing.rot, floor: this.floor, shelf: this.placing.shelf }); // 테이블 위로 옮기면 윗면 (선반장은 고른 단) 에 떠 보임
+      this.placeModel(g, this.placing.it, gx - this.ox, gz, this.placing.rot, this.floor, (on ? on.y : 0) + 0.02 + Math.sin(t * 5) * 0.03);
     }
     // 카메라: 방 앞 위에서, 플레이어를 살짝 따라감
     //  거울 보기: 앞에서 가까이. 판이 덮지 않는 빈 곳 가운데에 얼굴(또는 온몸)이 빈 곳의 65% 크기로 오게

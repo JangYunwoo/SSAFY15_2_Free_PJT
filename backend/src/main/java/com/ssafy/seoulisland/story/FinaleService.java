@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <ul>
  *   <li>자격: 서버 한 번의 판정으로 7개 조건을 모두 본다 — 프리미엄 아파트 · 레이싱 최고 숙련 · 모든 게임 최고 숙련
- *       · 사업(정산 3회 · 흑자 2회) · 콘텐츠 여권 · 배틀로얄 · 활동일. 목표 값은 {@link FinaleProperties} 한 곳.
+ *       · 사업(정산 3회 · 흑자 2회) · 콘텐츠 스탬프 · 배틀로얄 · 활동일. 목표 값은 {@link FinaleProperties} 한 곳.
  *       순자산 · 사업 누적 순이익은 금액 조건이 아니라 엔딩 기록(스냅샷)으로만 남는다.</li>
  *   <li>5막에서 모두 채우면 캠페인이 FINALE 로 바로 바뀐다 (최종 자격 즉시 갱신). 완료 확정은 FINALE → FREE_PLAY 한 번뿐이고,
  *       보상(main_story_reward_claims 'FINALE_ENDING') · 개인 기록 스냅샷 · 완료 행을 같은 거래에서 만든다.</li>
@@ -98,8 +98,8 @@ public class FinaleService {
                 biz.storyGoalMet() ? null : "한 업종에서 주간 정산 3회(흑자 2회 이상)를 마쳐 주세요. 지금 " + biz.settlements()
                         + "회 · 흑자 " + biz.profitable() + "회."));
         var pp = passport.get(playerId);
-        c.add(new Condition("PASSPORT", "콘텐츠 여권", pp.complete(), pp.requiredDone(), pp.requiredTotal(), "칸",
-                pp.complete() ? null : "콘텐츠 여권의 빈 칸을 채워 주세요."));
+        c.add(new Condition("PASSPORT", "콘텐츠 스탬프", pp.complete(), pp.requiredDone(), pp.requiredTotal(), "칸",
+                pp.complete() ? null : "콘텐츠 스탬프의 빈 칸을 채워 주세요."));
         var br = goals.battleRoyale();
         c.add(new Condition("BATTLE_ROYALE", "배틀로얄 정상 경기 · 상위권", br.met(), br.matches(), br.requiredMatches(), "판",
                 br.met() ? null : br.matches() < br.requiredMatches() ? "배틀로얄을 잠수 없이 " + br.requiredMatches() + "판 끝까지 해 주세요."

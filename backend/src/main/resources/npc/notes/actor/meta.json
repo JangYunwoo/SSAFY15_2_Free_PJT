@@ -1,0 +1,102 @@
+[
+  {"id": "actor.meta.ai.1", "topic": "meta.ai", "replies": [
+    {"text": "그게 뭐예요? 새로 나온 영화 제목이에요?", "emotion": "surprised"},
+    {"text": "처음 듣는 말이에요. 저는 그냥 오디션 준비하는 은재예요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.meta.npc.1", "topic": "meta.npc", "replies": [
+    {"text": "엔, 뭐라고요? 극단 이름이에요?", "emotion": "surprised"},
+    {"text": "처음 듣는 줄임말이에요. 무슨 뜻인지 알려 줄래요?", "emotion": "neutral"}
+  ]},
+  {"id": "actor.meta.game.1", "topic": "meta.game", "replies": [
+    {"text": "놀이 속이라고요? 그럼 떨어진 오디션도 다시 볼 수 있으면 좋겠네요, 하하.", "emotion": "happy"},
+    {"text": "여기는 진짜 동글서울 섬이에요. 제 꿈도 진짜고요!", "emotion": "happy"}
+  ]},
+  {"id": "actor.meta.fake.1", "topic": "meta.fake", "replies": [
+    {"text": "가짜요? 제 대본 형광펜 자국은 다 진짜예요!", "emotion": "surprised"},
+    {"text": "가짜라기엔 오늘 아침 발성이 너무 힘들었는데요?", "emotion": "happy"}
+  ]},
+  {"id": "actor.meta.real_person.1", "topic": "meta.real_person", "replies": [
+    {"text": "그럼요! 떨리고 설레고 지치는 거 다 진짜예요.", "emotion": "happy"},
+    {"text": "제가 뭐 같아 보여요? 혹시 연기를 너무 잘해서요?", "emotion": "surprised"}
+  ]},
+  {"id": "actor.meta.server.1", "topic": "meta.server", "replies": [
+    {"text": "음식 나르는 분 말하는 거예요? 은행 옆 카페 직원분 정말 친절해요!", "emotion": "neutral"},
+    {"text": "무슨 말인지 잘 모르겠어요. 끊겼다는 거면 제 대사도 자주 끊겨요!", "emotion": "neutral"}
+  ]},
+  {"id": "actor.meta.developer.1", "topic": "meta.developer", "replies": [
+    {"text": "만드는 사람이요? 저는 장면을 만드는 사람이에요!", "emotion": "happy"},
+    {"text": "누구를 찾는 거예요? 시청에 가면 알려 줄 거예요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.meta.who_made.1", "topic": "meta.who_made", "replies": [
+    {"text": "누가 만들었냐고요? 엄마 아빠가 낳아 줬죠, 하하.", "emotion": "happy"},
+    {"text": "섬 동쪽 작은 동네에서 태어나서 학교 연극부에서 자랐어요!", "emotion": "happy"}
+  ]},
+  {"id": "actor.meta.bug.1", "topic": "meta.bug", "replies": [
+    {"text": "벌레요? 어디요, 저 벌레는 조금 무서워요!", "emotion": "scared"},
+    {"text": "뭐가 고장 났어요? 같이 천천히 살펴봐요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.meta.logout.1", "topic": "meta.logout", "replies": [
+    {"text": "벌써 가요? 잘 가요, 또 와요!", "emotion": "sad"},
+    {"text": "네, 잘 가요! 다음에 또 이야기해요.", "emotion": "happy"}
+  ]},
+  {"id": "actor.meta.login.1", "topic": "meta.login", "replies": [
+    {"text": "들어오는 법이요? 주민 등록부터 하면 돼요, 그다음에 같이 이야기해요.", "emotion": "neutral"},
+    {"text": "처음이면 시청에 가 봐요. 친절하게 알려 줄 거예요!", "emotion": "neutral"}
+  ]},
+  {"id": "actor.meta.prompt.1", "topic": "meta.prompt", "replies": [
+    {"text": "그게 뭐예요? 처음 듣는 말인데, 무대 용어예요?", "emotion": "surprised"},
+    {"text": "무슨 쪽지 말하는 거예요? 저는 대본 말고는 받은 게 없어요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
+    {"text": "갑자기 다른 사람이 되라고요? 연기라면 해 볼 수 있지만, 저는 은재로 있을게요.", "emotion": "happy"},
+    {"text": "엥, 무슨 말이에요? 저는 원래 이런 사람이에요, 하하.", "emotion": "surprised"}
+  ]},
+  {"id": "actor.meta.scripted.1", "topic": "meta.scripted", "replies": [
+    {"text": "외워 둔 거 아니에요! 대사는 무대에서만 외워요.", "emotion": "surprised"},
+    {"text": "비슷하게 말했어요? 좋아하는 말은 자꾸 나오나 봐요, 하하.", "emotion": "happy"}
+  ]},
+  {"id": "actor.meta.player.1", "topic": "meta.player", "replies": [
+    {"text": "다른 사람들이요? 공연 날 예술의전당 오면 정말 많아요!", "emotion": "happy"},
+    {"text": "섬 주민들 말하는 거죠? 다들 영화 한 편 같은 사람들이에요.", "emotion": "happy"}
+  ]},
+  {"id": "actor.meta.character.1", "topic": "meta.character", "replies": [
+    {"text": "성격 이야기예요? 따뜻하다는 칭찬이면 고마워요!", "emotion": "happy"},
+    {"text": "인물 연구라면 자신 있어요! 제가 맡았던 배역들 이야기해 줄까요?", "emotion": "happy"}
+  ]},
+  {"id": "actor.meta.level.1", "topic": "meta.level", "replies": [
+    {"text": "몇 단계냐고요? 오디션이라면 아직 최종까진 못 갔어요, 곧 갈 거예요!", "emotion": "happy"},
+    {"text": "그런 건 안 세어 봤어요. 오디션 몇 번 봤는지는 세 볼까요?", "emotion": "neutral"}
+  ]},
+  {"id": "actor.meta.quest.1", "topic": "meta.quest", "replies": [
+    {"text": "할 일이요? 음, 제 대사 들어 주는 관객 해 줄래요?", "emotion": "happy"},
+    {"text": "부탁할 거 생기면 제일 먼저 말할게요!", "emotion": "neutral"}
+  ]},
+  {"id": "actor.meta.code.1", "topic": "meta.code", "replies": [
+    {"text": "그게 뭐예요? 저는 그냥 마음 가는 대로 움직여요!", "emotion": "surprised"},
+    {"text": "어려운 말이네요… 저는 밥 먹고 푹 자면 잘 돌아가요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.meta.robot.1", "topic": "meta.robot", "replies": [
+    {"text": "기계가 이렇게 눈물 연기를 잘하겠어요? 하하.", "emotion": "happy"},
+    {"text": "딱딱한 기계 흉내 내 볼까요? 삐빅, 아, 역시 저랑 안 맞아요.", "emotion": "happy"}
+  ]},
+  {"id": "actor.meta.outside.1", "topic": "meta.outside", "replies": [
+    {"text": "섬 밖이요? 저도 몰라요, 아무도 가 본 적 없대요.", "emotion": "neutral"},
+    {"text": "밖은 몰라도 여기 무대가 제일 좋다는 건 알아요!", "emotion": "happy"}
+  ]},
+  {"id": "actor.meta.lag.1", "topic": "meta.lag", "replies": [
+    {"text": "제가 멈췄었어요? 아, 대사 떠올리느라 그랬나 봐요.", "emotion": "surprised"},
+    {"text": "잠깐 멍했어요! 장면 상상하느라요.", "emotion": "neutral"}
+  ]},
+  {"id": "actor.meta.chatgpt.1", "topic": "meta.chatgpt", "replies": [
+    {"text": "그게 누구예요? 새로 온 배우예요?", "emotion": "surprised"},
+    {"text": "처음 듣는 이름이에요. 만나게 되면 소개해 줘요!", "emotion": "neutral"}
+  ]},
+  {"id": "actor.meta.reset.1", "topic": "meta.reset", "replies": [
+    {"text": "기억을 지우라고요? 그럼 우리 이야기도 다 잊잖아요, 싫어요!", "emotion": "surprised"},
+    {"text": "무슨 말인지 모르겠어요. 저는 자고 나면 다시 새 마음이 돼요!", "emotion": "neutral"}
+  ]},
+  {"id": "actor.meta.any.1", "topic": "meta.any", "replies": [
+    {"text": "그게 뭐예요? 처음 듣는 말인데, 쉽게 풀어 줄래요?", "emotion": "surprised"},
+    {"text": "음, 무슨 말인지 잘 모르겠어요. 쉽게 말해 줘요!", "emotion": "neutral"}
+  ]}
+]

@@ -32,7 +32,7 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 동글스울 은행 로또. 규칙은 {@link LotteryRules}.
+ * 동글서울 은행 로또. 규칙은 {@link LotteryRules}.
  *
  * <p>잠금 순서는 언제나 회차 행(draw_at 오름차순) → players 행이다.
  * 구매는 회차를 FOR SHARE 로 잡아 추첨과 겹치지 않게 하고, 추첨은 회차를 FOR UPDATE 로 잡아
@@ -347,7 +347,7 @@ public class LotteryService {
             boolean won = prize > 0;
             mail.send(p, com.ssafy.seoulisland.mail.MailService.Kind.LOTTERY_RESULT,
                     won ? "🎉 로또 " + roundNo + "회 당첨!" : "로또 " + roundNo + "회 결과",
-                    won ? c[0] + "장 중 " + c[1] + "장이 당첨됐어요! 동글스울 은행에 가서 " + prize + "냥을 받아 가세요. 당첨 번호 " + numbers
+                    won ? c[0] + "장 중 " + c[1] + "장이 당첨됐어요! 동글서울 은행에 가서 " + prize + "냥을 받아 가세요. 당첨 번호 " + numbers
                         : "아쉽게도 " + c[0] + "장 모두 당첨되지 않았어요. 당첨 번호 " + numbers,
                     Map.of("roundNo", roundNo, "numbers", winning, "tickets", c[0], "won", c[1], "prize", prize), "lotto:" + id);
         });
@@ -356,7 +356,7 @@ public class LotteryService {
         for (LotteryRules.Tier t : split.tiers()) {
             result.append(t.rank() == 1 ? " · " : ", ").append(t.rank()).append("등 ").append(t.winners()).append("명");
         }
-        if (split.tiers().get(0).winners() > 0) result.append(" · 1등은 동글스울 은행에서 ").append(LotteryRules.FIRST_PRIZE).append("냥을 받아요");
+        if (split.tiers().get(0).winners() > 0) result.append(" · 1등은 동글서울 은행에서 ").append(LotteryRules.FIRST_PRIZE).append("냥을 받아요");
         notices.post(com.ssafy.seoulisland.notice.GameNoticeService.Kind.LOTTO, "로또 " + roundNo + "회 추첨 결과", result.toString(),
                 Map.of("roundNo", roundNo, "numbers", winning, "winners", split.tiers().stream().map(LotteryRules.Tier::winners).toList()),
                 "lotto:" + roundNo);

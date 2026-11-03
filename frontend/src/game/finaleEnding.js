@@ -50,7 +50,7 @@ export function buildEndingScenes(snapshot = {}) {
   const records = join([
     has(s.totalEarned) && `번 돈 ${n(s.totalEarned)}냥`, has(s.netWorth) && `순자산 ${n(s.netWorth)}냥`,
     has(s.racingLevel) && `레이싱 Lv ${s.racingLevel}`, has(s.bestLapSeconds) && `최고 랩 ${Number(s.bestLapSeconds).toFixed(3)}초`,
-    has(s.activeDays) && `${n(s.activeDays)}일의 서울살이`, has(s.passportTotal) && `콘텐츠 여권 ${n(s.passportDone)}/${n(s.passportTotal)}`]);
+    has(s.activeDays) && `${n(s.activeDays)}일의 서울살이`, has(s.passportTotal) && `콘텐츠 스탬프 ${n(s.passportDone)}/${n(s.passportTotal)}`]);
   add('records', '나의 기록', records, '📜');
   scenes.push({ id: 'closing', title: FINALE_TITLE, caption: ENDING_CLOSING, badge: '✨' });
   return scenes;
@@ -58,6 +58,23 @@ export function buildEndingScenes(snapshot = {}) {
 
 /** 정적 요약 (애니메이션 뒤 · 불러오기 실패 대체 화면) */
 export const endingSummary = (snapshot) => buildEndingScenes(snapshot);
+
+/**
+ * 피날레 창이 떠 있는 동안 Esc 를 창이 먼저 받는다 (window capture → 섬 엔진의 keydown 보다 먼저).
+ * preventDefault 로 엔진(e.defaultPrevented 면 무시)이 "시작 화면으로 돌아갈까요?" 창을 열지 않게 하고, 다른 창으로도 퍼지지 않게 막는다.
+ * @return 해제 함수
+ */
+export function bindFinaleEscape(target, onEscape) {
+  if (!target?.addEventListener) return () => {};
+  const onKey = (e) => {
+    if (e.key !== 'Escape' && e.code !== 'Escape') return;
+    e.preventDefault();
+    e.stopImmediatePropagation?.();
+    if (!e.repeat) onEscape();
+  };
+  target.addEventListener('keydown', onKey, { capture: true });
+  return () => target.removeEventListener('keydown', onKey, { capture: true });
+}
 
 const CLOSED = { open: false, ending: null, completed: false, loaded: false, mode: null, stats: null, playId: 0 };
 

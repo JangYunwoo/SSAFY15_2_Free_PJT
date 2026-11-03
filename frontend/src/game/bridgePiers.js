@@ -51,6 +51,27 @@ export function bridgeDeckSpans(map) {
   return { onDeck, decks, isB, deckOf, heightAt };
 }
 
+// 한강공원 고가 진입로 (땅 위 상판 · h0 < s0 · h1 > s1): 밑은 땅 · 위는 상판 (city.js 가 world.viaductY · levelY 로 씀 · 테스트도 같은 규칙)
+//  levelY(x, z, y): 지금 높이 y 에 가까운 층 · 비탈 낮은 곳(VIADUCT_STEP 아래)은 늘 상판 → 땅에서 비탈로 올라타 그대로 상판을 따라감
+export const VIADUCT_STEP = 0.6;
+export function viaductLevels(decks, groundY) {
+  const elevated = decks.filter((d) => d.h0 < d.s0 - 0.01 || d.h1 > d.s1 + 0.01);
+  const viaductY = (x, z) => {
+    for (const d of elevated) {
+      if (Math.abs(acrossOf(d, x, z)) > d.hw) continue;
+      const s = alongOf(d, x, z);
+      if ((s >= d.h0 - 0.25 && s < d.s0) || (s > d.s1 && s <= d.h1 + 0.25)) return deckHeight(d.h0, d.h1, s);
+    }
+    return null;
+  };
+  const levelY = (x, z, y) => {
+    const g = groundY(x, z), v = elevated.length ? viaductY(x, z) : null;
+    if (v === null || v <= g) return g;
+    return v <= VIADUCT_STEP || y > (g + v) / 2 ? v : g;
+  };
+  return { elevated, viaductY, levelY };
+}
+
 // 진입로 끝: 강둑을 따라 비스듬히 자름 (다리가 강둑에 비스듬하면 sA·sB 네모 끝의 한쪽 모서리가 땅 위로 몇 칸 튀어나옴)
 //  줄마다 강둑 자리(lines 의 sN·sS)를 옆 방향 a 에 대한 직선 하나로 맞추고, 모든 줄의 강둑보다 APPROACH_OUT 칸 바깥으로 민 선
 //  wet: 다리 칸(물 위) 안 점 [s, a] — 진입로 밑 물(바로 앞 지천 등)도 상판이 덮게 선을 그만큼 더 밀어냄

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { COURSE, PARKING, SPEED_LIMIT_KMH } from '../src/game/licenseYard.js';
 import {
   createLicenseTest, stepLicenseTest, licenseTestHud, courseProgress, parkedIn, bayAt, bayRect,
-  STOP_LINES, LANDMARKS, START_POSE, MISSIONS, RULES, RETRY_POSES, EXAMINER_LINES, licenseStars, DEDUCT,
+  STOP_LINES, LANDMARKS, START_POSE, MISSIONS, RULES, RETRY_POSES, EXAMINER_LINES, licenseStars, DEDUCT, licenseScorecard, PASS_SCORE,
 } from '../src/game/licenseTest.js';
 
 // 기본 구간만 보는 판 (무작위 사건 없음)
@@ -166,6 +166,45 @@ test('다른 칸에 세우면 안내만 · 지정 칸에 안 넣고 지나가면
   drive(s, courseProgress(44, PARKING.zs[0]), LANDMARKS.parkEnd + 3, 3);
   assert.equal(s.status, 'failed');
   assert.match(s.reason, /3번 주차 칸/);
+});
+
+// Value: protects=1103 result dialog total matches the rows and a failed run never shows a passing total; fails_when=the failing row shows 0 / no 실격, the total ignores rows, goes negative, or is green on 불합격; why_new=bug report (일시정지 -10 · 총점 90 green, 직각주차 0 · 총점 100); seam=pure scorecard; no_claim=CSS colours
+test('불합격 점수표: 실격한 줄에 실격 감점 · 총점 = 줄 감점 합 (0점 아래 없음) · 합격 색 아님', () => {
+  const total = (card) => Math.max(0, 100 - card.rows.reduce((a, r) => a + r.lost, 0));
+  // A: 일시정지 두 번 다시 하기(-10) 뒤 세 번째도 놓침
+  const a = plain();
+  for (let i = 0; i < RULES.maxRetries; i++) { drive(a, 0, STOP_LINES.stop.p + 2.5, 3); a.retry = null; }
+  drive(a, 0, STOP_LINES.stop.p + 2.5, 3);
+  assert.equal(a.status, 'failed');
+  const ca = licenseScorecard(a), stop = ca.rows.find((r) => r.id === 'stop');
+  assert.ok(stop.fail, '일시정지 줄에 실격');
+  assert.equal(stop.lost, DEDUCT.retry * 2 + DEDUCT.fail);
+  assert.equal(ca.score, 0); assert.equal(ca.score, total(ca)); assert.equal(ca.passed, false);
+  assert.equal(licenseTestHud(a).score, ca.score, 'HUD 💯 와 같은 점수');
+  // B: 3번 칸에 주차하지 않고 지나감 → 직각주차 줄
+  const b = plain({ bay: 2 });
+  stopAt(b, STOP_LINES.stop); stopAt(b, STOP_LINES.light, 1);
+  const [lx, lz] = segment(STOP_LINES.light.p - 1.3, STOP_LINES.light.p - 1).at(-1);
+  hold(b, lx, lz, Math.PI, RULES.greenAfter);
+  drive(b, STOP_LINES.light.p, LANDMARKS.parkEnd + 3, 3);
+  assert.match(b.reason, /3번 주차 칸/);
+  const cb = licenseScorecard(b), park = cb.rows.find((r) => r.id === 'park');
+  assert.ok(park.fail); assert.equal(park.lost, DEDUCT.fail);
+  assert.deepEqual(cb.rows.filter((r) => r.fail).map((r) => r.id), ['park'], '실격 줄은 하나');
+  assert.equal(cb.score, total(cb)); assert.equal(cb.passed, false);
+  // 끝까지 왔지만 감점만으로 모자람: 실격 줄 없이 총점 그대로 · 불합격
+  const low = plain();
+  low.marks.push({ id: 'off', pts: 45, why: 'x' }); low.score = 55;
+  Object.assign(low, { mission: MISSIONS.length - 1, maxP: LANDMARKS.finish - 2 });
+  drive(low, LANDMARKS.finish - 2, LANDMARKS.finish + 0.5, 2);
+  const cl = licenseScorecard(low);
+  assert.equal(low.status, 'failed');
+  assert.deepEqual([cl.score, cl.passed, cl.rows.some((r) => r.fail)], [55, false, false]);
+  // 판은 통과했지만 서버가 불합격 → 합격 색 아님
+  const ok = plain(); ok.status = 'passed';
+  assert.equal(licenseScorecard(ok).passed, true);
+  assert.equal(licenseScorecard(ok, { failed: true }).passed, false);
+  assert.ok(PASS_SCORE > 0);
 });
 
 test('속도 제한 구간에서 과속하면 불합격', () => {

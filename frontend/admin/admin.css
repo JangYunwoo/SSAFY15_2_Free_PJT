@@ -1,4 +1,4 @@
-/* 동글스울 관리자 콘솔 — 한 벌의 색 · 간격 · 모서리 (토큰만 바꾸면 전체가 바뀐다) */
+/* 동글서울 관리자 콘솔 — 한 벌의 색 · 간격 · 모서리 (토큰만 바꾸면 전체가 바뀐다) */
 :root {
   --bg: #f4f6f9; --card: #fff; --ink: #1d2330; --muted: #667085; --line: #e1e5ec; --line-strong: #c9d0da;
   --accent: #2f6fde; --accent-ink: #fff; --accent-soft: #eaf1fd; --accent-line: var(--accent-line);
@@ -284,3 +284,11 @@ dialog.admin-dialog .dialog-actions { justify-content: flex-end; margin-top: 14p
 .tile.good { border-color: var(--good); } .tile.good b { color: var(--good); }
 .tile.warn { border-color: var(--warn-line); background: var(--warn); }
 .tile.bad { border-color: var(--bad); } .tile.bad b { color: var(--bad); }
+
+.npc-voice-lab > label { display: inline-block; margin: 0 1rem 1rem 0; }
+.npc-voice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
+.npc-voice-card { border: 1px solid #d4d4d4; border-radius: 8px; padding: 1rem; min-width: 0; }
+.npc-voice-card h4 { margin: 0; }
+.npc-voice-card fieldset { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
+.npc-voice-card label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.npc-voice-card select, .npc-voice-card input { max-width: 60%; }

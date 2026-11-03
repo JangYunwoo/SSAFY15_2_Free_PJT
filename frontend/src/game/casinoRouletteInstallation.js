@@ -7,12 +7,12 @@ export const ROULETTE_PREVIEW = Object.freeze({ x: -10, z: -11.3, scale: 2.1 });
 export const BETTING_STATIONS = Object.freeze(Array.from({ length: 9 }, (_, i) => Object.freeze({
   id: i + 1, x: -14 + (i % 3) * 4, z: -6.6 + Math.floor(i / 3) * 3.8,
 })));
-export const STATION_ART = Object.freeze(['terminal-filigree-v1.png', 'chair-velvet-v1.png', 'chair-crest-v1.png']);
+export const STATION_ART = Object.freeze(['terminal-filigree-v1.webp', 'chair-velvet-v1.webp', 'chair-crest-v1.webp']);
 
 // Shared furniture geometry for the live casino and its design preview.
 export async function buildRoulettePreview(scene) {
   const [fascia, fabric, crest] = await Promise.all(STATION_ART.map(async (file) => {
-    const texture = await new THREE.TextureLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}textures/casino/${file}`);
+    const texture = await new THREE.TextureLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}textures/casino/runtime/${file}`);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
     return texture;

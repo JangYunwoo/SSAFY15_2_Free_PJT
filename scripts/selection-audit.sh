@@ -2,7 +2,7 @@
 # Selection audit: finds backend main Java and shared/ files for which the backend selector picks no test
 # (plan `none` or `compile`). The known list lives in scripts/selection-none-baseline.txt; a file that newly lands
 # there (for example a new package added without tests) fails the audit.
-#   selection-audit.sh --changed   (default) audit only files this branch adds (TEST_BASE_SHA / MR diff base / origin/main)
+#   selection-audit.sh --changed   (default) audit only files this branch adds (TEST_BASE_SHA / MR diff base / origin/develop)
 #   selection-audit.sh --all       audit every file and compare with the baseline (slow: one selector run per file)
 #   selection-audit.sh --update    rewrite the baseline from --all
 # Run from anywhere; exits 1 when an uncovered file is not in the baseline.
@@ -42,7 +42,7 @@ case "$mode" in
     ;;
   --changed)
     base="${TEST_BASE_SHA:-${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}}"
-    [[ -n "$base" ]] || base="$(git merge-base HEAD origin/main 2>/dev/null || true)"
+    [[ -n "$base" ]] || base="$(git merge-base HEAD origin/develop 2>/dev/null || true)"
     if [[ -z "$base" ]] || ! added="$(git diff --name-only --diff-filter=A "$base" HEAD 2>/dev/null)"; then
       echo "selection-audit: no diff base; run --all instead." >&2
       exit 0

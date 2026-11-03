@@ -73,10 +73,10 @@ class FishCollectionServiceTest {
         UUID cast = readyCast(me, "SEA_BREAM", 40);
         var claimed = fishing.claim(me, cast, "dex-" + cast);
         assertThat(claimed.body().path("collection").path("newSpecies").asBoolean()).isTrue();
-        // 참돔 S 70냥 × 40% = 28냥 + 1종 단계(칭호만)
-        assertThat(coins(me)).isEqualTo(28L);
+        // 참돔 S 320냥 × 85% = 272냥 + 1종 단계(칭호만)
+        assertThat(coins(me)).isEqualTo(272L);
         fishing.claim(me, cast, "dex-" + cast); // 같은 키 재전송
-        assertThat(coins(me)).isEqualTo(28L);
+        assertThat(coins(me)).isEqualTo(272L);
         assertThat(db.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='FISH_COLLECTION_REWARD'",
                 Long.class, me.playerId())).isEqualTo(1L);
         assertThat(db.queryForList("SELECT xp FROM game_xp_grants WHERE player_id=? AND source_type='FISH_DEX'", Integer.class, me.playerId()))
@@ -86,7 +86,7 @@ class FishCollectionServiceTest {
         UUID again = readyCast(me, "SEA_BREAM", 55);
         var second = fishing.claim(me, again, "dex2-" + again);
         assertThat(second.body().path("collection").path("newSpecies").asBoolean()).isFalse();
-        assertThat(coins(me)).isEqualTo(28L);
+        assertThat(coins(me)).isEqualTo(272L);
         var row = db.queryForMap("SELECT catch_count,best_cm FROM fish_collection WHERE player_id=? AND species_code='SEA_BREAM'", me.playerId());
         assertThat(row.get("catch_count")).isEqualTo(2);
         assertThat(((Number) row.get("best_cm")).intValue()).isEqualTo(55);
@@ -99,7 +99,7 @@ class FishCollectionServiceTest {
         fishing.claim(me, cast, "m-" + cast);
         Map<String, Object> mine = collection.mine(me.playerId());
         assertThat(mine.get("obtained")).isEqualTo(1);
-        assertThat(mine.get("total")).isEqualTo(50);
+        assertThat(mine.get("total")).isEqualTo(51);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> species = (List<Map<String, Object>>) mine.get("species");
         Map<String, Object> minnow = species.stream().filter(s -> s.get("code").equals("MINNOW")).findFirst().orElseThrow();
@@ -122,7 +122,7 @@ class FishCollectionServiceTest {
         try {
             rules.reload();
             Map<String, Object> mine = collection.mine(me.playerId());
-            assertThat(mine.get("total")).isEqualTo(49);
+            assertThat(mine.get("total")).isEqualTo(50);
             assertThatThrownBy(() -> collection.detail(me.playerId(), "GOBY")).isInstanceOf(ApiProblem.class);
         } finally {
             db.update("UPDATE fish_species SET visible=true WHERE code='GOBY'");
@@ -142,11 +142,11 @@ class FishCollectionServiceTest {
         List<String> titles = db.queryForList("SELECT label FROM player_titles WHERE player_id=?", String.class, me.playerId());
         assertThat(titles).contains("초보 낚시꾼", "한강 탐험가", "전국 어부", "한국 어류 박사", "한강 · 하천 도감 완성", "제주 암초 도감 완성");
         assertThat(db.queryForObject("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code LIKE 'first:%'",
-                Long.class, me.playerId())).isEqualTo(50L);
+                Long.class, me.playerId())).isEqualTo(51L);
         long expected = rules.current().species().stream()
                 .mapToLong(s -> Math.max(1, Math.round(s.price() * FishingRules.GRADE_INFO.get(s.grade()).firstRewardRate()))).sum() + 30;
         assertThat(coins(me)).isEqualTo(expected);
-        assertThat(expected).isBetween(900L, 1100L); // 50종 합계 약 980냥 (35종 약 830냥 + 배 전용 15종)
+        assertThat(expected).isBetween(9000L, 11000L); // 51종 가격을 모두 10배로 올린 합계
     }
 
     @Test

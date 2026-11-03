@@ -21,6 +21,18 @@ export function bondLine(bond) {
   return { stage, next: `${BOND_NAMES[bond.next]}까지 ${how}`, pct };
 }
 
+// 카드 막대 옆 짧은 말 (2026-11-02 카드 정리: 단계 이름은 배지로 따로): "친구까지 50%" · 시작 전 "아는 사이까지" · 단짝은 ''
+export function bondShort(bond) {
+  if (!bond?.next || !BOND_NAMES[bond.next]) return '';
+  const pct = Math.round(Math.max(0, Math.min(1, Number(bond.progress) || 0)) * 100);
+  return `${BOND_NAMES[bond.next]}까지${pct > 0 ? ` ${pct}%` : ''}`;
+}
+
+// 경력 · 생활 한 줄을 칩으로 나눔 ("🏅 Lv 12 · 어제 …" → ['🏅 Lv 12', '어제 …'])
+export function cardChips(...lines) {
+  return lines.filter(Boolean).flatMap((l) => l.split(' · ').map((s) => s.trim()).filter(Boolean));
+}
+
 // 6인방 경력 한 줄: "Lv 12 · 어제 카트 레이싱 3등" (경력이 없는 주민은 '')
 export function careerLine(career) {
   if (!career || !Number.isFinite(Number(career.level))) return '';
@@ -34,6 +46,15 @@ export function lifeLine(career) {
   if (!l || !l.home || !Number.isFinite(Number(l.chapter))) return '';
   const home = l.owned ? `🏠 ${l.home} 입주` : `🏠 ${l.home} ${Math.max(0, Math.min(99, Number(l.percent) || 0))}%`;
   return `📖 ${l.chapter}장 ${l.chapterTitle || ''} · ${home}`.replace('장  ·', '장 ·');
+}
+
+// AI 주민 인생 목표 한 줄 (설계 ai-npc-world 8-1, S5): "🎯 닭 100마리 농장 37/100마리 · 병아리 들이기" · 이룬 뒤엔 "🎯 닭 100마리 농장 이룸!"
+export function questLine(career) {
+  const q = career?.quest;
+  if (!q || !q.title || !Number.isFinite(Number(q.target))) return '';
+  if (q.done) return `🎯 ${q.title} 이룸!`;
+  const count = Math.max(0, Math.min(Number(q.target), Number(q.count) || 0));
+  return `🎯 ${q.title} ${count}/${q.target}${q.unit || ''}${q.stageTitle ? ` · ${q.stageTitle}` : ''}`;
 }
 
 // 서버 카드 + 지금 서 있는 자리(live: { [code]: { x, z, area, look, name, nick } }) → 화면 카드
@@ -52,6 +73,8 @@ export function notebookCards(book, live = {}) {
       x: here?.x, z: here?.z,
       look: here?.look || null,
       bond: bondLine(r.bond),
+      bondKey: BOND_NAMES[r.bond?.stage] ? r.bond.stage : 'new', // 배지 색
+      bondTo: bondShort(r.bond),
       met: r.bond?.met || 0,
       known: facts.filter((f) => f.known),
       unknown: facts.filter((f) => !f.known).map((f) => f.label),
@@ -62,6 +85,7 @@ export function notebookCards(book, live = {}) {
       secret: !!r.secret,
       career: careerLine(r.career),
       life: lifeLine(r.career),
+      quest: questLine(r.career),
       request: r.request?.label ? `${r.request.state === 'ready' ? '✅' : '📝'} ${r.request.label.replace(/^\P{L}+/u, '')}${r.request.state === 'ready' ? ' — 했어요! 알려 주세요' : ''}` : '',
     };
   });

@@ -28,7 +28,7 @@ class NpcSpeeches {
     static final int KEEP = 5;
     static final Duration TTL = Duration.ofMinutes(10);
 
-    record Speech(String id, String npcCode, String text, Instant at) {
+    record Speech(String id, String npcCode, String text, Instant at, NpcVoiceSettings.Settings settings) {
     }
 
     private final Map<UUID, Deque<Speech>> byPlayer = new ConcurrentHashMap<>();
@@ -42,8 +42,8 @@ class NpcSpeeches {
         this.clock = clock;
     }
 
-    String put(UUID playerId, String npcCode, String text) {
-        Speech s = new Speech(UUID.randomUUID().toString(), npcCode, text, clock.instant());
+    String put(UUID playerId, String npcCode, String text, NpcVoiceSettings.Settings settings) {
+        Speech s = new Speech(UUID.randomUUID().toString(), npcCode, text, clock.instant(), settings);
         Deque<Speech> q = byPlayer.computeIfAbsent(playerId, k -> new ArrayDeque<>());
         synchronized (q) {
             q.addLast(s);

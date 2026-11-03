@@ -6,10 +6,11 @@ import { rng } from './rng.js';
 import { LANE_OFFSET, LINE_HW, YELLOW, DASH, GAP } from './roadNetwork.js';
 import { footBridges, FOOT_EXT } from './footBridges.js';
 import { DECK_PAD, RAIL_OUT } from './roadBridges.js';
-import { bridgeDeckSpans, bridgePierRows, pierColumns, deckHeight, deckPoint, alongOf, acrossOf, PIER_R, PIER_COL_R } from './bridgePiers.js';
+import { bridgeDeckSpans, bridgePierRows, pierColumns, deckHeight, deckPoint, viaductLevels, PIER_R, PIER_COL_R } from './bridgePiers.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { worldCellBounds } from './worldCells.js';
 
-// 동글스울엔 쓸모없는 빌딩·주택을 채우지 않아요. 여기엔 합친 지오메트리 도우미·나무·다리만 있어요.
+// 동글서울엔 쓸모없는 빌딩·주택을 채우지 않아요. 여기엔 합친 지오메트리 도우미·나무·다리만 있어요.
 export const ST = U;
 export function seeThrough(m) { return stylize(m); }
 
@@ -30,7 +31,7 @@ export const FLAT_H = 0.2, FLAT_SPLIT = 1, FLAT_GROUND = 0.3;
 const niCache = new WeakMap();
 const nonIndexed = (g) => { if (!g.index) return g; let n = niCache.get(g); if (!n) { n = g.toNonIndexed(); niCache.set(g, n); } return n; };
 export class Merger {
-  // round: 상자 모서리를 둥글게 (동글스울 그림체). 아주 많은 작은 조각(다리 상판)은 false
+  // round: 상자 모서리를 둥글게 (동글서울 그림체). 아주 많은 작은 조각(다리 상판)은 false
   constructor({ round = true } = {}) { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.lit = []; this.round = round; this.litNow = 0; }
   add(geom, color, matrix) {
     const g = nonIndexed(geom);
@@ -327,7 +328,7 @@ function palmTree(K, lod) {
 }
 
 // lod: 멀리 있는 나무 구역용 (world.update 가 거리로 바꿔 끼움) · 잎을 크고 적게, 줄기 · 고깔은 성기게, 뿌리 혹은 뺌
-const TREE_LOD_LEAF = 1.45; // 먼 나무 잎 크기 배율 (잎 수는 이 제곱만큼 줄어듦)
+const TREE_LOD_LEAF = 1.7; // 먼 나무 잎 크기 배율 (잎 수는 이 제곱만큼 줄어듦)
 const treeCache = {};
 export function treeGeometry(kind, lod = false) {
   const key = lod ? `${kind}:lod` : kind;
@@ -409,7 +410,7 @@ export function buildTrees(world, map, list) {
   let si = 0;
   world.treeMeshes ||= [];
   world.treeSlots ||= []; // 나무 하나 = 인스턴스 자리 (배치형 단독주택이 집 자리 나무를 숨겼다 되살림 — placedHomes.js)
-  const cx = list.reduce((a, t) => a + t.x, 0) / list.length, cz = list.reduce((a, t) => a + t.z, 0) / list.length;
+  const bounds = worldCellBounds(list);
   for (const kind of kinds) {
     const items = list.filter((t) => t.kind === kind);
     if (!items.length) continue;
@@ -425,10 +426,10 @@ export function buildTrees(world, map, list) {
       world.treeSlots.push({ x: t.x, z: t.z, im, i, shadow, si, tree, shade: dummy.matrix.clone() });
       shadow.setMatrixAt(si++, dummy.matrix);
     });
-    im.frustumCulled = false; im.userData.c = [cx, cz]; im.userData.lod = [near, far]; // 멀면 far 로 바꿔 그림 (world.update)
+    im.frustumCulled = false; im.userData.c = bounds.center; im.userData.radius = bounds.radius; im.userData.lod = [near, far]; // 멀면 far 로 바꿔 그림 (world.update)
     world.scene.add(im); world.treeMeshes.push(im);
   }
-  shadow.count = si; shadow.userData.c = [cx, cz];
+  shadow.count = si; shadow.userData.c = bounds.center; shadow.userData.radius = bounds.radius;
   world.scene.add(shadow); world.treeMeshes.push(shadow);
 }
 
@@ -438,13 +439,12 @@ export function buildTrees(world, map, list) {
 // 작은 다리: 나무 판자 보행 다리 (궁궐 근처는 빨간 난간) · 지천을 건너는 차도는 벽돌 다리
 export { BRIDGE_H, BRIDGE_RAMP } from './bridgePiers.js';
 const APPROACH_UP = 0.02; // 진입로를 땅 위로 띄우는 높이
-const VIADUCT_STEP = 0.6; // 한강공원 고가 진입로: 이보다 낮은 비탈은 늘 상판 (world.levelY)
 const STONE = '#f1dcbc', STONE_DK = '#e2c6a0', BRICK = '#d9946a', BRICK_DK = '#c47f57';
 const WOOD = '#c99464', WOOD_DK = '#a87448', RED = '#d8423a', RED_DK = '#a8302c';
 const ASPHALT = '#6f737c', LANE_YELLOW = '#f2c14e', LANE_WHITE = '#f6f3ec'; // 땅 위 차도(roadSurface.js)와 같은 색
 // 빨간 다리를 놓을 궁궐·성문 근처 (중심 x, z, 반경)
 const RED_NEAR = [[0.5, -15, 12], [21, -5.5, 6], [-2.5, 6, 6]].map(([x, z, r]) => [W(x), warpZ(W(x), W(z)), W(r)]); // 한강 남쪽이면 warpZ // 넓히기 전 좌표 → W()
-// 한강 대교마다 모양 (실제 다리 사진 참고 · 동글스울 색감): 상판 옆판·바닥·난간·교각 색 + 위·아래 구조물
+// 한강 대교마다 모양 (실제 다리 사진 참고 · 동글서울 색감): 상판 옆판·바닥·난간·교각 색 + 위·아래 구조물
 //  rail: 'brick' 벽돌 벽 + 갓돌 (반포대교 · 기본) | 'metal' 흰 금속 난간 (기둥 + 손잡이 두 줄)
 //  lamp: 'brick' 난간 위 벽돌 기둥 등 | 'pole' 긴 금속 가로등
 //  extra: 'whiteArch' 가운데 흰 격자 아치 (양화대교) · 'blueArches' 교각 사이마다 파란 아치 트러스 (한강대교 = 동작대교식)
@@ -485,21 +485,10 @@ export function buildBridges(world, map) {
   };
   // 한강공원 고가 진입로 (땅 위 상판 · bridgeInfo h0 < s0 · h1 > s1): 밑은 땅 (걷는 사람 · 밑으로 지나는 강변도로) · 위는 상판
   //  groundY 는 땅 (나무·소품·카메라) · levelY(x, z, y) 는 지금 높이 y 에 가까운 층 (사람·차)
-  //  비탈 낮은 곳(VIADUCT_STEP 아래)은 늘 상판 → 땅에서 비탈로 올라타 그대로 상판을 따라감
-  const elevated = decks.filter((d) => d.h0 < d.s0 - 0.01 || d.h1 > d.s1 + 0.01);
-  world.viaductY = (x, z) => {
-    for (const d of elevated) {
-      if (Math.abs(acrossOf(d, x, z)) > d.hw) continue;
-      const s = alongOf(d, x, z);
-      if ((s >= d.h0 - 0.25 && s < d.s0) || (s > d.s1 && s <= d.h1 + 0.25)) return deckHeight(d.h0, d.h1, s);
-    }
-    return null;
-  };
-  world.levelY = (x, z, y) => {
-    const g = world.groundY(x, z), v = elevated.length ? world.viaductY(x, z) : null;
-    if (v === null || v <= g) return g;
-    return v <= VIADUCT_STEP || y > (g + v) / 2 ? v : g;
-  };
+  //  비탈 낮은 곳(VIADUCT_STEP 아래)은 늘 상판 → 땅에서 비탈로 올라타 그대로 상판을 따라감 (bridgePiers.viaductLevels)
+  const { elevated, viaductY, levelY } = viaductLevels(decks, (x, z) => world.groundY(x, z));
+  world.viaductY = viaductY;
+  world.levelY = levelY;
   // 교각: 다리마다 줄 몇 개만 (bridgePiers.js — 줄 사이 빈 물 PIER_CLEAR 칸 이상, 모든 다리 같은 규칙)
   //  한 줄 = 상판 양끝 아래 굵은 둥근 벽돌 기둥 2개 + 물에 닿는 돌 받침 + 상판 폭 전체 머리 보 (크림색 갓돌)
   //  world.bridgePiers: 배 충돌용 기둥 자리 { x, z, r } (철교 기둥도 railway.js 가 같이 넣음)

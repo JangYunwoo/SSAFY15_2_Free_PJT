@@ -1,0 +1,33 @@
+[
+  {"id": "fruit.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음냐… 삼백 열셋, 삼백 열넷…", "emotion": "happy"},
+    {"text": "덤이야… 하나 더 가져가…", "emotion": "happy"},
+    {"text": "비 그만 와라… 사과 무른다…", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "fruit.mutter.notebook.1", "kind": "mutter", "topic": "mutter.notebook", "replies": [
+    {"text": "하나, 둘, 허리 쭉! 오늘도 장사 잘되게 해 주세요.", "emotion": "happy"},
+    {"text": "사과 열 상자, 귤 여덟 상자… 오늘은 배도 좀 더 실을까.", "emotion": "neutral"},
+    {"text": "아이고 허리야. 그래도 새벽 공기는 참 좋다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "fruit.mutter.street.1", "kind": "mutter", "topic": "mutter.street", "replies": [
+    {"text": "어머, 떡집 사장님! 오늘 사과 남은 거 좀 드릴게요.", "emotion": "happy"},
+    {"text": "저 가게 새로 생겼네? 내일 귤 한 봉지 들고 인사 가야지.", "emotion": "happy"},
+    {"text": "오늘 매상이 기록엔 한참 모자라네… 내일은 더 잘되겠지.", "emotion": "sad"},
+    {"text": "청계천 물소리 들으니까 다리가 좀 풀린다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "fruit.mutter.truck.1", "kind": "mutter", "topic": "mutter.truck", "replies": [
+    {"text": "아이고, 오늘 사과 빛깔 좀 봐. 덤 하나 더 얹어 줘야지.", "emotion": "happy"},
+    {"text": "귤 한 봉지 나가고… 기록까지 몇 상자 남았나.", "emotion": "neutral"},
+    {"text": "복덩이야, 오늘도 시동 잘 걸려 줘서 고맙다.", "emotion": "happy"},
+    {"text": "무른 건 따로 빼 두자. 이웃들 나눠 줄 거.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "fruit.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "어머, 안녕!", "emotion": "happy"},
+    {"text": "밥은 먹었니?", "emotion": "happy"},
+    {"text": "새벽부터 웬일이야, 얘!", "emotion": "surprised", "when": {"time": ["dawn"]}},
+    {"text": "귤 하나 줄까?", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "조심히 들어가!", "emotion": "happy", "when": {"time": ["evening", "night"]}},
+    {"text": "우리 {name}! 반가워!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "우리 {name}, 이따 트럭 들러!", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

@@ -1,5 +1,5 @@
 import { ITEMS } from '../data/catalog.js';
-import { placedLayer, wallError } from './furnitureMount.js';
+import { clashes, placedLayer, wallError } from './furnitureMount.js';
 
 // 예전 내 집 방 (서버 CustomizationService.validateLayout 과 같은 숫자)
 const ROOM = { minX: -4.6, maxX: 4.6, minZ: -3.6, maxZ: 3.6 };
@@ -18,8 +18,8 @@ export function layoutError(layout) {
     if (b[0] < ROOM.minX || b[1] > ROOM.maxX || b[2] < ROOM.minZ || b[3] > ROOM.maxZ) return '가구가 방 밖으로 나가요.';
     const wall = wallError(item, h.x, h.z, h.rot, ROOM); if (wall) return wall;
     const hit = (o) => b[0] < o[1] - 0.001 && b[1] > o[0] + 0.001 && b[2] < o[3] - 0.001 && b[3] > o[2] + 0.001;
-    const layer = placedLayer(item, h.x, h.z, h.rot, layout.filter((_, j) => j !== i), itemOf);
-    if (fixed.some(hit) || boxes.some((o) => o.layer === layer && hit(o))) return '다른 가구나 옷장·출입구와 겹쳐요.';
+    const layer = placedLayer(item, h.x, h.z, h.rot, layout.filter((_, j) => j !== i), itemOf, h.shelf);
+    if (fixed.some(hit) || boxes.some((o) => clashes(o.layer, layer) && hit(o))) return '다른 가구나 옷장·출입구와 겹쳐요.';
     boxes.push(Object.assign(b, { layer }));
   }
   return null;

@@ -124,3 +124,29 @@ test('a delayed refresh preserves cells explored while the request was in flight
 
   assert.deepEqual(discovery.explored(), [{ cellX: 1, cellZ: 1, x: 18, z: 18 }]);
 });
+
+test('known places are confirmed only during the discovery objective and stale owners are ignored', async () => {
+  let resolveVisit;
+  let calls = 0;
+  const discovery = new PlaceDiscovery({
+    discoverVisit: () => { calls++; return new Promise((resolve) => { resolveVisit = resolve; }); },
+    discoveries: async () => ({ restricted: true, places: [{ placeCode: 'karaoke' }], exploredCells: [] }),
+    exploreCurrentArea: async () => ({ cellX: 0, cellZ: 0 }),
+  });
+  discovery.setOwner('first');
+  discovery.restricted = true;
+  discovery.codes.add('karaoke');
+  const landmark = [{ id: 'karaoke', x: 0, z: 0 }];
+  assert.equal(discovery.observe({ x: 0, z: 0 }, landmark), undefined);
+  discovery.lastProbe = -Infinity;
+  const pending = discovery.observe({ x: 0, z: 0 }, landmark, true);
+  assert.equal(calls, 1);
+  discovery.setOwner('second');
+  resolveVisit();
+  assert.equal(await pending, false);
+  discovery.restricted = true;
+  discovery.codes.add('karaoke');
+  const next = discovery.observe({ x: 0, z: 0 }, landmark, true);
+  resolveVisit();
+  assert.equal(await next, true);
+});

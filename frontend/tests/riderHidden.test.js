@@ -20,14 +20,14 @@ const { invalidateRacingTitles, racingTitleOf } = await import('../src/game/raci
 
 test('own custom title is shown above the local character with its admin-selected color and effect', async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify([{ nickname: '나', title: '동글스울 개척자', color: '#8B5CF6', colorTarget: 'NAME', effect: 'SHINE', custom: true }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  globalThis.fetch = async () => new Response(JSON.stringify([{ nickname: '나', title: '동글서울 개척자', color: '#8B5CF6', colorTarget: 'NAME', effect: 'SHINE', custom: true }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
   invalidateRacingTitles(); racingTitleOf('나');
   await new Promise((resolve) => setTimeout(resolve, 0));
   try {
     const { others, step, pose } = setup();
     step(pose(null));
     assert.equal(others.me.tag.label.hidden, false);
-    assert.equal(others.me.tag.label.textContent, '동글스울 개척자 · 나');
+    assert.equal(others.me.tag.label.textContent, '동글서울 개척자 · 나');
     assert.equal(others.me.tag.label.style['--title-color'], '#8B5CF6');
     assert.equal(others.me.tag.label.dataset.colorTarget, 'NAME');
     assert.equal(others.me.tag.label.dataset.effect, 'SHINE');
@@ -52,6 +52,15 @@ test('name-only decoration colors the local name without showing a title separat
 
 const bodyShown = (av) => av.root.children.some((c) => c.visible);
 const allShown = (av) => av.root.children.every((c) => c.visible);
+const visibleMeshCount = (root) => {
+  let count = 0;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.visible || !o.layers.isEnabled(0)) return;
+    for (let p = o.parent; p && p !== root; p = p.parent) if (!p.visible) return;
+    count++;
+  });
+  return count;
+};
 
 test('local: riding hides the whole character body but keeps the root (tags, minimap) visible', () => {
   const av = new Avatar(undefined);
@@ -284,4 +293,82 @@ test('remote: disconnecting removes the avatar from the scene (no hidden leftove
   others.remove('p2');
   assert.equal(av.root.parent, null);
   assert.equal(others.list.has('p2'), false);
+});
+
+test('remote: distant residents use one low-poly proxy and restore their full avatar nearby', () => {
+  const { others, step, pose, r } = setup();
+  step({ ...pose(null), x: 10, z: 0 });
+  const nearMeshes = visibleMeshCount(r().av.root);
+  assert.ok(nearMeshes > 10, `near avatar should keep its full mesh set (${nearMeshes})`);
+
+  step({ ...pose(null), x: 70, z: 0 });
+  assert.equal(r().av.lodProxy.visible, true);
+  assert.equal(r().av.lodProxy.rotation.y, 0, 'faceted proxy stays fixed while the resident turns');
+  assert.ok(r().av.lodProxy.geometry.attributes.color, 'proxy keeps hair, skin, shirt and pants colors in one draw');
+  assert.ok(r().av.lodParts.every((part) => !part.visible));
+  assert.equal(visibleMeshCount(r().av.root) + visibleMeshCount(r().av.lodProxy), 1);
+
+  step({ ...pose(null), x: 10, z: 0 });
+  assert.equal(r().av.lodProxy.visible, false);
+  assert.ok(r().av.lodParts.some((part) => part.visible));
+
+  const proxy = r().av.lodProxy;
+  others.remove('p2');
+  assert.equal(proxy.parent, null, 'proxy is removed with its resident');
+});
+
+test('remote: a 15-resident crowd keeps only the nearest detail budget as full avatars', () => {
+  const { others, step, pose } = setup();
+  const poses = [{ ...pose(null), x: 4, z: 0 }];
+  others.list.get('p2').av.root.position.set(4, 0, 0);
+  for (let i = 3; i <= 16; i++) {
+    const x = i + 2;
+    others.add({ id: `p${i}`, name: `resident ${i}`, look: { type: 'human', shirt: '#ff0000', pants: '#0000ff', skin: '#ffdcbf', hair: '#222222' }, x, y: 0, z: 0, yaw: 0 });
+    others.list.get(`p${i}`).av.root.position.set(x, 0, 0);
+    poses.push({ id: `p${i}`, x, y: 0, z: 0, yaw: 0, a: 'idle', pl: 'world', car: null });
+  }
+  step(poses, { fps: 60 });
+  const residents = [...others.list.values()];
+  assert.equal(residents.length, 15);
+  assert.equal(residents.filter((resident) => !resident.av.lodProxy.visible).length, 6);
+  assert.equal(residents.filter((resident) => resident.av.lodProxy.visible).length, 9);
+  assert.equal(residents.reduce((sum, resident) => sum + visibleMeshCount(resident.av.root) + visibleMeshCount(resident.av.lodProxy), 0) < 260, true);
+});
+
+test('remote: low FPS switches a mid-distance resident to the proxy sooner', () => {
+  const { step, pose, r } = setup();
+  step({ ...pose(null), x: 35, z: 0 }, { fps: 60 });
+  assert.equal(r().av.lodProxy.visible, false);
+  step({ ...pose(null), x: 35, z: 0 }, { fps: 30 });
+  assert.equal(r().av.lodProxy.visible, true);
+});
+
+test('remote: near LOD keeps a positive animation delta on every frame', () => {
+  const { step, pose, r } = setup();
+  const deltas = [];
+  r().av.animate = (dt) => deltas.push(dt);
+  step({ ...pose(null), x: 5, z: 0 });
+  step({ ...pose(null), x: 5, z: 0 });
+  assert.equal(deltas.length, 2);
+  assert.ok(deltas.every((dt) => dt > 0));
+});
+
+test('remote: mid-distance render transforms are throttled while every network pose is retained', () => {
+  const { others, step, pose, r } = setup();
+  const sample = others.sample.bind(others);
+  let samples = 0;
+  others.sample = (...args) => { samples++; return sample(...args); };
+  const at = (x, advanceMs, anim = 'idle') => step({ ...pose(null, anim), x, z: 0 }, { advanceMs });
+
+  at(40, 1000); // Move from the near bootstrap position.
+  at(41, 1010); // Establish the mid-distance deadline.
+  const baseline = samples;
+  at(42, 1020);
+  assert.equal(samples, baseline, 'a mid-distance transform is not sampled again before 50 ms');
+  assert.equal(r().buf.at(-1).x, 42, 'the newest server pose is still buffered');
+
+  at(43, 1080);
+  assert.equal(samples, baseline + 1, 'the render transform catches up at the mid-distance cadence');
+  at(44, 1090, 'run');
+  assert.equal(samples, baseline + 2, 'an animation state change applies immediately');
 });

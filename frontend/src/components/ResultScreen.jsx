@@ -21,7 +21,7 @@ export default function ResultScreen({ engine }) {
         </div>}
         <div className="btn-row">
           {!r.taste && <button type="button" className="btn" onClick={() => engine.retry()}>다시 하기</button>}
-          <button type="button" className="btn big green" onClick={() => engine.exitMini()}>동글스울로 돌아가기</button>
+          <button type="button" className="btn big green" onClick={() => engine.exitMini()}>동글서울로 돌아가기</button>
         </div>
       </div>
     </section>

@@ -71,7 +71,7 @@ export function botMisses(itemZ, boatIndex) {
 }
 
 // 부표·통나무(감속)·물살(가속) 배치: 시드 하나면 어디서나 같은 배치 (멀티에서는 서버가 시드만 내려줌)
-//  kind: 'buoy'(부딪히면 감속) | 'boost' · look: 'buoy' | 'log' | 'boost' · rot: 통나무 기울기
+//  kind: 'buoy'(부딪히면 감속) | 'boost' · look: 'buoy' | 'log' | 'boost' · rot: 통나무 기울기 (통나무는 좌우로 둥실둥실 떠다님 · duckboatCourse.itemX)
 export function itemLayout(seed) {
   const I = RULES.items, r = rng(seed), out = [];
   for (let z = I.start; z > -L + I.endMargin; z -= I.gapMin + r() * I.gapRange) {
@@ -85,19 +85,26 @@ export function itemLayout(seed) {
   return [...out, ...extraLayout(seed)];
 }
 
-// 소용돌이(빨려 들며 느려짐) · 물대포 상자(주우면 물대포 한 발): 위 배치와 따로 굴리는 난수 (기존 부표 자리는 그대로)
-//  코스를 from~to 비율 구간에 고르게 나눠 하나씩 + jitter 만큼 흔듦
+// 소용돌이(빨려 들며 느려짐) · 아이템 상자(주우면 랜덤 아이템 · 가짜 상자는 꽥!): 위 배치와 따로 굴리는 난수
+//  소용돌이는 코스를 from~to 비율 구간에 고르게 나눠 하나씩 + jitter 만큼 흔듦
+//  아이템 상자는 rows 줄 · 줄마다 perRow 개를 가로로 (누구나 하나는 주울 수 있게) · 줄마다 하나쯤 가짜 상자
 export function extraLayout(seed) {
-  const W = RULES.whirl, K = RULES.cannon, r = rng((seed ^ 0x2545f491) >>> 0), out = [];
-  const spread = (S, kind, radius) => {
-    for (let k = 0; k < S.count; k++) {
-      const f = S.count > 1 ? S.from + (S.to - S.from) * k / (S.count - 1) : S.from;
-      const z = -L * f + (r() * 2 - 1) * S.jitter, x = (r() * 2 - 1) * (HW - S.xMargin);
-      out.push({ kind, look: kind, x, z, r: radius, rot: 0 });
+  const W = RULES.whirl, B = RULES.box, r = rng((seed ^ 0x2545f491) >>> 0), out = [];
+  for (let k = 0; k < W.count; k++) {
+    const f = W.count > 1 ? W.from + (W.to - W.from) * k / (W.count - 1) : W.from;
+    const z = -L * f + (r() * 2 - 1) * W.jitter, x = (r() * 2 - 1) * (HW - W.xMargin);
+    out.push({ kind: 'whirl', look: 'whirl', x, z, r: W.radius, rot: 0 });
+  }
+  for (let k = 0; k < B.rows; k++) {
+    const f = B.rows > 1 ? B.from + (B.to - B.from) * k / (B.rows - 1) : B.from;
+    const z = -L * f + (r() * 2 - 1) * B.jitter;
+    const fake = r() < B.fakeChance ? Math.floor(r() * B.perRow) : -1;
+    for (let j = 0; j < B.perRow; j++) {
+      const x = (j - (B.perRow - 1) / 2) * B.spread + (r() * 2 - 1) * B.wobble;
+      const kind = j === fake ? 'fake' : 'box';
+      out.push({ kind, look: kind, x, z, r: B.radius, rot: 0 });
     }
-  };
-  spread(W, 'whirl', W.radius);
-  spread(K, 'cannon', K.radius);
+  }
   return out;
 }
 

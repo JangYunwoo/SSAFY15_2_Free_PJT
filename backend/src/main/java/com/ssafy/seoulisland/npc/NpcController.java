@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,6 +13,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -104,14 +106,14 @@ public class NpcController {
         }
         if (reply.resting()) {
             // 쉬는 모드: 목소리 서비스(GPU PC 릴레이)를 안 쓰고 미리 만든 파일을 튼다. 없으면 브라우저 목소리
-            String url = voiceFiles.url(reply.voice());
+            String url = voice.customized(code) ? null : voiceFiles.url(reply.voice());
             long ms = (System.nanoTime() - started) / 1_000_000;
             turnLog.info("npc.turn npc={} mode=notes ms={} voice={} action={}", code, ms, url == null ? "browser" : "prebaked", reply.intent());
             chat.stats().turn(me.playerId(), code, "notes", ms);
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withVoice(url));
         }
         // 붐비거나 목소리가 밀리면 서버 목소리를 안 붙인다 → 화면은 브라우저 목소리로 읽는다
-        boolean serverVoice = chat.voiceOk();
+        boolean serverVoice = chat.voiceOk(code);
         String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
         logTurn(me, code, "llm", started, serverVoice, reply.intent());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId).withVoice(null));
@@ -153,6 +155,20 @@ public class NpcController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(chat.notebook(me));
     }
 
+    /** S10 notebook control: remove one story residents may repeat. */
+    @DeleteMapping("/notebook/shared-stories/{id}")
+    public ResponseEntity<Map<String, Object>> deleteSharedStory(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        if (!chat.deleteSharedStory(me, id)) throw new ApiProblem(404, "NPC_SHARED_STORY_NOT_FOUND", "그 이야기는 없어요.");
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("ok", true));
+    }
+
+    /** S10 notebook control: stop sharing every stored light-story category. */
+    @PostMapping("/notebook/shared-stories/off")
+    public ResponseEntity<Map<String, Object>> disableSharedStories(@CurrentPlayer PlayerPrincipal me) {
+        chat.disableSharedStories(me);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("ok", true));
+    }
+
     /** 대화창을 열 때: 모든 화면에서 주민을 멈춤 (설계 5-5) */
     @PostMapping("/{code}/hold")
     public ResponseEntity<NpcChatService.HoldReply> hold(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
@@ -183,7 +199,7 @@ public class NpcController {
     public ResponseEntity<NpcChatService.RequestReply> request(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
         long started = System.nanoTime();
         NpcChatService.RequestReply reply = chat.request(me, code);
-        boolean serverVoice = chat.voiceOk();
+        boolean serverVoice = chat.voiceOk(code);
         String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
         logTurn(me, code, "request", started, serverVoice, reply.state());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId));
@@ -237,7 +253,7 @@ public class NpcController {
             countError(code, e.code());
             throw e;
         }
-        boolean serverVoice = chat.voiceOk();
+        boolean serverVoice = chat.voiceOk(code);
         String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
         logTurn(me, code, reply.ok() ? "act" : "refused", started, serverVoice, reply.action());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId));

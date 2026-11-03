@@ -4,7 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * 동글스울 은행 대출 규칙 (v1). 진짜 은행처럼: 이자 · 기한 · 연체 · 압류.
+ * 동글서울 은행 대출 규칙 (v1). 진짜 은행처럼: 이자 · 기한 · 연체 · 압류.
  * 아래 숫자는 기본값이다 — 값은 {@link LoanProperties} (`app.loan.*`) 에서 오고, 여기 계산 함수는 값을 인자로 받는 순수 함수다.
  *
  * <ul>

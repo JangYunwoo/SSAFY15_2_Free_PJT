@@ -85,11 +85,14 @@ test('the board says the front is on the left, always visible, and the silhouett
   assert.match(css, /\.draw-heading \{[^}]*pointer-events: none/);
 });
 
-// Value: protects=1101 #18 — the guide/views depend on the chosen target; fails_when=ride targets still get the car silhouette or cars offer front/both views; why_new=new target helpers; seam=none; no_claim=SVG rendering
-test('그릴 대상: 자동차는 옆모습만, 탈것은 앞 · 옆 · 앞+옆 · 안내 글도 대상마다', async () => {
+// Value: protects=car and ride view selection; fails_when=front/both car inputs become unreachable; seam=none; no_claim=SVG rendering
+test('자동차와 탈것 모두 앞 · 옆 · 앞+옆을 지원하고 기본 자동차 방향은 옆모습이다', async () => {
   const g = await import('../src/components/drawGuide.js');
   assert.deepEqual(g.TARGETS, ['car', 'ride']);
-  assert.equal(g.viewFor('car', 'front'), 'side');
+  assert.deepEqual(g.TARGET_VIEWS.car, ['side', 'front', 'both']);
+  assert.equal(g.viewFor('car', 'front'), 'front');
+  assert.equal(g.viewFor('car', 'both'), 'both');
+  assert.equal(g.viewFor('car', 'nope'), 'side');
   assert.equal(g.viewFor('ride', 'both'), 'both');
   assert.equal(g.viewFor('ride', 'nope'), 'front');
   assert.equal(g.normalizeTarget('boat'), 'car');

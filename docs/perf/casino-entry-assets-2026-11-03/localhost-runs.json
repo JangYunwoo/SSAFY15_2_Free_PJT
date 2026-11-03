@@ -1,0 +1,1705 @@
+{
+  "capturedAt": "2026-11-02T23:53:24.376Z",
+  "cores": 22,
+  "cpu": "Intel(R) Core(TM) Ultra 9 185H",
+  "results": [
+    {
+      "firstPerson": false,
+      "totalMs": 1704.5999999642372,
+      "constructMs": 234.5,
+      "loadMs": 476.80000001192093,
+      "compileMs": 148.29999995231628,
+      "firstFrameMs": 845,
+      "failures": [],
+      "missingTextures": [],
+      "counts": {
+        "meshes": 2779,
+        "vertices": 1039779,
+        "triangles": 624766,
+        "texturedMeshes": 248,
+        "lights": 3,
+        "textures": 37,
+        "colliders": 42,
+        "spots": 23
+      },
+      "floorModels": [
+        "casino-floor-slots-8",
+        "casino-floor-slots-15.5",
+        "casino-floor-holdem-14.8",
+        "casino-floor-holdem-7.2",
+        "casino-floor-blackjack-14.5",
+        "casino-new-decor"
+      ],
+      "warmedPrograms": 15,
+      "renderedPrograms": 17,
+      "frame": {
+        "frame": 1,
+        "calls": 2362,
+        "triangles": 580818,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": [
+        {
+          "name": "/textures/casino/burgundy-gilded-panel-v1.png",
+          "start": 234.69999998807907,
+          "duration": 18.100000023841858,
+          "bytes": 2944875
+        },
+        {
+          "name": "/textures/casino/cashier-relief-v1.png",
+          "start": 234.89999997615814,
+          "duration": 35.5,
+          "bytes": 2412495
+        },
+        {
+          "name": "/textures/casino/cashier-sign-v1.png",
+          "start": 235,
+          "duration": 39.69999998807907,
+          "bytes": 2323959
+        },
+        {
+          "name": "/textures/casino/chip-face-v1.png",
+          "start": 235,
+          "duration": 47,
+          "bytes": 3081485
+        },
+        {
+          "name": "/textures/casino/sofa-velvet-v1.png",
+          "start": 235,
+          "duration": 52.09999996423721,
+          "bytes": 2580332
+        },
+        {
+          "name": "/textures/casino/lounge-marble-v1.png",
+          "start": 235,
+          "duration": 52.5,
+          "bytes": 2700972
+        },
+        {
+          "name": "/textures/casino/terminal-filigree-v1.png",
+          "start": 235.0999999642372,
+          "duration": 56.5,
+          "bytes": 2744675
+        },
+        {
+          "name": "/textures/casino/chair-velvet-v1.png",
+          "start": 235.19999998807907,
+          "duration": 61.5,
+          "bytes": 2838095
+        },
+        {
+          "name": "/textures/casino/chair-crest-v1.png",
+          "start": 235.19999998807907,
+          "duration": 66.19999998807907,
+          "bytes": 2883837
+        },
+        {
+          "name": "/models/crimson_roulette.glb",
+          "start": 472.5999999642372,
+          "duration": 6.400000035762787,
+          "bytes": 965452
+        },
+        {
+          "name": "/textures/casino/roulette-cabinet-v1.png",
+          "start": 532.1999999880791,
+          "duration": 8.899999976158142,
+          "bytes": 2855993
+        },
+        {
+          "name": "/models/triple_slot_machine.glb",
+          "start": 545.6999999880791,
+          "duration": 15,
+          "bytes": 2602688
+        },
+        {
+          "name": "/models/crimson_holdem_table.glb",
+          "start": 546,
+          "duration": 9.599999964237213,
+          "bytes": 1259372
+        },
+        {
+          "name": "/models/crimson_blackjack_table.glb",
+          "start": 546.1999999880791,
+          "duration": 9.800000011920929,
+          "bytes": 816216
+        },
+        {
+          "name": "/textures/casino/casino-jacquard-v1.png",
+          "start": 586.6999999880791,
+          "duration": 36.69999998807907,
+          "bytes": 3353943
+        },
+        {
+          "name": "/textures/casino/roulette-walnut-v1.png",
+          "start": 632,
+          "duration": 9.300000011920929,
+          "bytes": 2543241
+        }
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "cpuLoadPerCore": [
+        65.2,
+        38.7,
+        74.1,
+        82.7,
+        83.9,
+        82.7,
+        78.4,
+        56.3,
+        63.6,
+        68.5,
+        56.3,
+        67.3,
+        51.8,
+        64.5,
+        67,
+        33.3,
+        62.7,
+        41.8,
+        58.2,
+        43.2,
+        0,
+        0
+      ],
+      "errors": [],
+      "completedCancellations": [],
+      "failedRequests": [],
+      "browserProcessId": 79052,
+      "side": "baseline",
+      "index": 1,
+      "profile": false
+    },
+    {
+      "firstPerson": false,
+      "totalMs": 1601.5999999642372,
+      "constructMs": 227.5,
+      "loadMs": 428.0999999642372,
+      "compileMs": 142.4000000357628,
+      "firstFrameMs": 803.5999999642372,
+      "failures": [],
+      "missingTextures": [],
+      "counts": {
+        "meshes": 2779,
+        "vertices": 1039779,
+        "triangles": 624766,
+        "texturedMeshes": 248,
+        "lights": 3,
+        "textures": 37,
+        "colliders": 42,
+        "spots": 23
+      },
+      "floorModels": [
+        "casino-floor-slots-8",
+        "casino-floor-slots-15.5",
+        "casino-floor-holdem-14.8",
+        "casino-floor-holdem-7.2",
+        "casino-floor-blackjack-14.5",
+        "casino-new-decor"
+      ],
+      "warmedPrograms": 15,
+      "renderedPrograms": 17,
+      "frame": {
+        "frame": 1,
+        "calls": 2362,
+        "triangles": 580818,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": [
+        {
+          "name": "/textures/casino/runtime/burgundy-gilded-panel-v1.webp",
+          "start": 227.80000001192093,
+          "duration": 15.5,
+          "bytes": 135744
+        },
+        {
+          "name": "/textures/casino/runtime/cashier-relief-v1.webp",
+          "start": 227.80000001192093,
+          "duration": 15.699999988079071,
+          "bytes": 57704
+        },
+        {
+          "name": "/textures/casino/runtime/cashier-sign-v1.webp",
+          "start": 227.89999997615814,
+          "duration": 17.600000023841858,
+          "bytes": 80646
+        },
+        {
+          "name": "/textures/casino/runtime/sofa-velvet-v1.webp",
+          "start": 228,
+          "duration": 21.80000001192093,
+          "bytes": 42680
+        },
+        {
+          "name": "/textures/casino/runtime/chip-face-v1.webp",
+          "start": 228,
+          "duration": 38.59999996423721,
+          "bytes": 189124
+        },
+        {
+          "name": "/textures/casino/runtime/lounge-marble-v1.webp",
+          "start": 228.0999999642372,
+          "duration": 24.600000023841858,
+          "bytes": 185356
+        },
+        {
+          "name": "/textures/casino/runtime/terminal-filigree-v1.webp",
+          "start": 228.0999999642372,
+          "duration": 26.900000035762787,
+          "bytes": 124950
+        },
+        {
+          "name": "/textures/casino/runtime/chair-velvet-v1.webp",
+          "start": 228.0999999642372,
+          "duration": 31.200000047683716,
+          "bytes": 154590
+        },
+        {
+          "name": "/textures/casino/runtime/chair-crest-v1.webp",
+          "start": 228.19999998807907,
+          "duration": 38.60000002384186,
+          "bytes": 159786
+        },
+        {
+          "name": "/models/crimson_roulette.glb",
+          "start": 418.80000001192093,
+          "duration": 4.899999976158142,
+          "bytes": 965452
+        },
+        {
+          "name": "/textures/casino/runtime/roulette-cabinet-v1.webp",
+          "start": 465.30000001192093,
+          "duration": 3.899999976158142,
+          "bytes": 93362
+        },
+        {
+          "name": "/models/triple_slot_machine.glb",
+          "start": 471.80000001192093,
+          "duration": 15.799999952316284,
+          "bytes": 2602688
+        },
+        {
+          "name": "/models/crimson_holdem_table.glb",
+          "start": 472,
+          "duration": 14.099999964237213,
+          "bytes": 1259372
+        },
+        {
+          "name": "/models/crimson_blackjack_table.glb",
+          "start": 472.19999998807907,
+          "duration": 28.19999998807907,
+          "bytes": 816216
+        },
+        {
+          "name": "/textures/casino/runtime/casino-jacquard-v1.webp",
+          "start": 515,
+          "duration": 4.599999964237213,
+          "bytes": 135430
+        },
+        {
+          "name": "/textures/casino/runtime/roulette-walnut-v1.webp",
+          "start": 573.0999999642372,
+          "duration": 3.700000047683716,
+          "bytes": 146006
+        }
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "cpuLoadPerCore": [
+        66.7,
+        29.8,
+        80,
+        79.6,
+        80.6,
+        88.5,
+        78.6,
+        64.8,
+        66.6,
+        63.3,
+        62.1,
+        57.5,
+        61.2,
+        47.6,
+        68.9,
+        24.8,
+        54.8,
+        46.2,
+        64.1,
+        42.8,
+        0,
+        1.9
+      ],
+      "errors": [],
+      "completedCancellations": [],
+      "failedRequests": [],
+      "browserProcessId": 76156,
+      "side": "candidate",
+      "index": 1,
+      "profile": false
+    },
+    {
+      "firstPerson": false,
+      "totalMs": 1676.300000011921,
+      "constructMs": 247.10000002384186,
+      "loadMs": 476.89999997615814,
+      "compileMs": 137.10000002384186,
+      "firstFrameMs": 815.1999999880791,
+      "failures": [],
+      "missingTextures": [],
+      "counts": {
+        "meshes": 2779,
+        "vertices": 1039779,
+        "triangles": 624766,
+        "texturedMeshes": 248,
+        "lights": 3,
+        "textures": 37,
+        "colliders": 42,
+        "spots": 23
+      },
+      "floorModels": [
+        "casino-floor-slots-8",
+        "casino-floor-slots-15.5",
+        "casino-floor-holdem-14.8",
+        "casino-floor-holdem-7.2",
+        "casino-floor-blackjack-14.5",
+        "casino-new-decor"
+      ],
+      "warmedPrograms": 15,
+      "renderedPrograms": 17,
+      "frame": {
+        "frame": 1,
+        "calls": 2362,
+        "triangles": 580818,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": [
+        {
+          "name": "/textures/casino/burgundy-gilded-panel-v1.png",
+          "start": 247.30000001192093,
+          "duration": 25.69999998807907,
+          "bytes": 2944875
+        },
+        {
+          "name": "/textures/casino/cashier-relief-v1.png",
+          "start": 247.60000002384186,
+          "duration": 38.59999996423721,
+          "bytes": 2412495
+        },
+        {
+          "name": "/textures/casino/cashier-sign-v1.png",
+          "start": 247.80000001192093,
+          "duration": 55,
+          "bytes": 2323959
+        },
+        {
+          "name": "/textures/casino/chip-face-v1.png",
+          "start": 247.89999997615814,
+          "duration": 53.80000001192093,
+          "bytes": 3081485
+        },
+        {
+          "name": "/textures/casino/sofa-velvet-v1.png",
+          "start": 247.89999997615814,
+          "duration": 58.30000001192093,
+          "bytes": 2580332
+        },
+        {
+          "name": "/textures/casino/lounge-marble-v1.png",
+          "start": 248,
+          "duration": 62.60000002384186,
+          "bytes": 2700972
+        },
+        {
+          "name": "/textures/casino/terminal-filigree-v1.png",
+          "start": 248.10000002384186,
+          "duration": 64.59999996423721,
+          "bytes": 2744675
+        },
+        {
+          "name": "/textures/casino/chair-velvet-v1.png",
+          "start": 248.19999998807907,
+          "duration": 76.60000002384186,
+          "bytes": 2838095
+        },
+        {
+          "name": "/textures/casino/chair-crest-v1.png",
+          "start": 248.30000001192093,
+          "duration": 82.19999998807907,
+          "bytes": 2883837
+        },
+        {
+          "name": "/models/crimson_roulette.glb",
+          "start": 500,
+          "duration": 5.399999976158142,
+          "bytes": 965452
+        },
+        {
+          "name": "/textures/casino/roulette-cabinet-v1.png",
+          "start": 555.1000000238419,
+          "duration": 28,
+          "bytes": 2855993
+        },
+        {
+          "name": "/models/triple_slot_machine.glb",
+          "start": 587.3000000119209,
+          "duration": 18.19999998807907,
+          "bytes": 2602688
+        },
+        {
+          "name": "/models/crimson_holdem_table.glb",
+          "start": 587.5,
+          "duration": 10.699999988079071,
+          "bytes": 1259372
+        },
+        {
+          "name": "/models/crimson_blackjack_table.glb",
+          "start": 587.6999999880791,
+          "duration": 22.100000023841858,
+          "bytes": 816216
+        },
+        {
+          "name": "/textures/casino/casino-jacquard-v1.png",
+          "start": 624.6000000238419,
+          "duration": 24,
+          "bytes": 3353943
+        },
+        {
+          "name": "/textures/casino/roulette-walnut-v1.png",
+          "start": 660.5,
+          "duration": 7.199999988079071,
+          "bytes": 2543241
+        }
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "cpuLoadPerCore": [
+        64.9,
+        26.2,
+        70,
+        69.1,
+        73.6,
+        76.4,
+        58.7,
+        48.2,
+        58.5,
+        56.9,
+        72,
+        44.6,
+        81.7,
+        46.8,
+        55.4,
+        23.6,
+        58.6,
+        36.4,
+        47.7,
+        31.2,
+        0,
+        0
+      ],
+      "errors": [],
+      "completedCancellations": [],
+      "failedRequests": [],
+      "browserProcessId": 18912,
+      "side": "baseline",
+      "index": 2,
+      "profile": false
+    },
+    {
+      "firstPerson": false,
+      "totalMs": 1281.800000011921,
+      "constructMs": 216.89999997615814,
+      "loadMs": 406.19999998807907,
+      "compileMs": 126.5,
+      "firstFrameMs": 532.2000000476837,
+      "failures": [],
+      "missingTextures": [],
+      "counts": {
+        "meshes": 2779,
+        "vertices": 1039779,
+        "triangles": 624766,
+        "texturedMeshes": 248,
+        "lights": 3,
+        "textures": 37,
+        "colliders": 42,
+        "spots": 23
+      },
+      "floorModels": [
+        "casino-floor-slots-8",
+        "casino-floor-slots-15.5",
+        "casino-floor-holdem-14.8",
+        "casino-floor-holdem-7.2",
+        "casino-floor-blackjack-14.5",
+        "casino-new-decor"
+      ],
+      "warmedPrograms": 15,
+      "renderedPrograms": 17,
+      "frame": {
+        "frame": 1,
+        "calls": 2362,
+        "triangles": 580818,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": [
+        {
+          "name": "/textures/casino/runtime/burgundy-gilded-panel-v1.webp",
+          "start": 217.19999998807907,
+          "duration": 10.300000011920929,
+          "bytes": 135744
+        },
+        {
+          "name": "/textures/casino/runtime/cashier-relief-v1.webp",
+          "start": 217.30000001192093,
+          "duration": 13.699999988079071,
+          "bytes": 57704
+        },
+        {
+          "name": "/textures/casino/runtime/cashier-sign-v1.webp",
+          "start": 217.39999997615814,
+          "duration": 15.100000023841858,
+          "bytes": 80646
+        },
+        {
+          "name": "/textures/casino/runtime/chip-face-v1.webp",
+          "start": 217.5,
+          "duration": 18.899999976158142,
+          "bytes": 189124
+        },
+        {
+          "name": "/textures/casino/runtime/sofa-velvet-v1.webp",
+          "start": 217.5,
+          "duration": 19.099999964237213,
+          "bytes": 42680
+        },
+        {
+          "name": "/textures/casino/runtime/lounge-marble-v1.webp",
+          "start": 217.5999999642372,
+          "duration": 21.5,
+          "bytes": 185356
+        },
+        {
+          "name": "/textures/casino/runtime/terminal-filigree-v1.webp",
+          "start": 217.5999999642372,
+          "duration": 27.600000023841858,
+          "bytes": 124950
+        },
+        {
+          "name": "/textures/casino/runtime/chair-velvet-v1.webp",
+          "start": 217.80000001192093,
+          "duration": 23.19999998807907,
+          "bytes": 154590
+        },
+        {
+          "name": "/textures/casino/runtime/chair-crest-v1.webp",
+          "start": 217.89999997615814,
+          "duration": 25.19999998807907,
+          "bytes": 159786
+        },
+        {
+          "name": "/models/crimson_roulette.glb",
+          "start": 405.5999999642372,
+          "duration": 5.200000047683716,
+          "bytes": 965452
+        },
+        {
+          "name": "/textures/casino/runtime/roulette-cabinet-v1.webp",
+          "start": 450.39999997615814,
+          "duration": 2.900000035762787,
+          "bytes": 93362
+        },
+        {
+          "name": "/models/triple_slot_machine.glb",
+          "start": 455.89999997615814,
+          "duration": 14.800000011920929,
+          "bytes": 2602688
+        },
+        {
+          "name": "/models/crimson_holdem_table.glb",
+          "start": 456.19999998807907,
+          "duration": 11.800000011920929,
+          "bytes": 1259372
+        },
+        {
+          "name": "/models/crimson_blackjack_table.glb",
+          "start": 456.19999998807907,
+          "duration": 12.899999976158142,
+          "bytes": 816216
+        },
+        {
+          "name": "/textures/casino/runtime/casino-jacquard-v1.webp",
+          "start": 501.5,
+          "duration": 3.300000011920929,
+          "bytes": 135430
+        },
+        {
+          "name": "/textures/casino/runtime/roulette-walnut-v1.webp",
+          "start": 557.8000000119209,
+          "duration": 3.799999952316284,
+          "bytes": 146006
+        }
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "cpuLoadPerCore": [
+        52.4,
+        26.5,
+        59.1,
+        60.2,
+        73.5,
+        63.9,
+        53,
+        39.3,
+        48.2,
+        48.8,
+        66.3,
+        42.5,
+        49.4,
+        38.2,
+        57.8,
+        20.6,
+        47,
+        30.1,
+        52.3,
+        31.3,
+        0,
+        0
+      ],
+      "errors": [],
+      "completedCancellations": [],
+      "failedRequests": [],
+      "browserProcessId": 74380,
+      "side": "candidate",
+      "index": 2,
+      "profile": false
+    },
+    {
+      "firstPerson": false,
+      "totalMs": 1612.199999988079,
+      "constructMs": 241,
+      "loadMs": 456.5,
+      "compileMs": 137.39999997615814,
+      "firstFrameMs": 777.3000000119209,
+      "failures": [],
+      "missingTextures": [],
+      "counts": {
+        "meshes": 2779,
+        "vertices": 1039779,
+        "triangles": 624766,
+        "texturedMeshes": 248,
+        "lights": 3,
+        "textures": 37,
+        "colliders": 42,
+        "spots": 23
+      },
+      "floorModels": [
+        "casino-floor-slots-8",
+        "casino-floor-slots-15.5",
+        "casino-floor-holdem-14.8",
+        "casino-floor-holdem-7.2",
+        "casino-floor-blackjack-14.5",
+        "casino-new-decor"
+      ],
+      "warmedPrograms": 15,
+      "renderedPrograms": 17,
+      "frame": {
+        "frame": 1,
+        "calls": 2362,
+        "triangles": 580818,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": [
+        {
+          "name": "/textures/casino/burgundy-gilded-panel-v1.png",
+          "start": 241.30000001192093,
+          "duration": 26,
+          "bytes": 2944875
+        },
+        {
+          "name": "/textures/casino/cashier-relief-v1.png",
+          "start": 241.39999997615814,
+          "duration": 27.5,
+          "bytes": 2412495
+        },
+        {
+          "name": "/textures/casino/cashier-sign-v1.png",
+          "start": 241.5,
+          "duration": 50,
+          "bytes": 2323959
+        },
+        {
+          "name": "/textures/casino/sofa-velvet-v1.png",
+          "start": 241.60000002384186,
+          "duration": 48.69999998807907,
+          "bytes": 2580332
+        },
+        {
+          "name": "/textures/casino/chip-face-v1.png",
+          "start": 241.60000002384186,
+          "duration": 54.09999996423721,
+          "bytes": 3081485
+        },
+        {
+          "name": "/textures/casino/terminal-filigree-v1.png",
+          "start": 241.69999998807907,
+          "duration": 51.40000003576279,
+          "bytes": 2744675
+        },
+        {
+          "name": "/textures/casino/lounge-marble-v1.png",
+          "start": 241.69999998807907,
+          "duration": 68.90000003576279,
+          "bytes": 2700972
+        },
+        {
+          "name": "/textures/casino/chair-velvet-v1.png",
+          "start": 241.80000001192093,
+          "duration": 57.30000001192093,
+          "bytes": 2838095
+        },
+        {
+          "name": "/textures/casino/chair-crest-v1.png",
+          "start": 241.80000001192093,
+          "duration": 70.39999997615814,
+          "bytes": 2883837
+        },
+        {
+          "name": "/models/crimson_roulette.glb",
+          "start": 479.30000001192093,
+          "duration": 4.5,
+          "bytes": 965452
+        },
+        {
+          "name": "/textures/casino/roulette-cabinet-v1.png",
+          "start": 533.8000000119209,
+          "duration": 22.5,
+          "bytes": 2855993
+        },
+        {
+          "name": "/models/triple_slot_machine.glb",
+          "start": 560.1999999880791,
+          "duration": 12.400000035762787,
+          "bytes": 2602688
+        },
+        {
+          "name": "/models/crimson_holdem_table.glb",
+          "start": 560.5,
+          "duration": 8.800000011920929,
+          "bytes": 1259372
+        },
+        {
+          "name": "/models/crimson_blackjack_table.glb",
+          "start": 560.6999999880791,
+          "duration": 10.300000011920929,
+          "bytes": 816216
+        },
+        {
+          "name": "/textures/casino/casino-jacquard-v1.png",
+          "start": 598.6000000238419,
+          "duration": 11.099999964237213,
+          "bytes": 3353943
+        },
+        {
+          "name": "/textures/casino/roulette-walnut-v1.png",
+          "start": 637.8999999761581,
+          "duration": 7.100000023841858,
+          "bytes": 2543241
+        }
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "cpuLoadPerCore": [
+        59.4,
+        18.3,
+        69.5,
+        73.8,
+        75,
+        75,
+        49,
+        50.4,
+        47.6,
+        42.8,
+        59.6,
+        41.4,
+        57.5,
+        29.8,
+        55.2,
+        8.7,
+        47.1,
+        25,
+        52.4,
+        21.2,
+        0,
+        0
+      ],
+      "errors": [],
+      "completedCancellations": [],
+      "failedRequests": [],
+      "browserProcessId": 71816,
+      "side": "baseline",
+      "index": 3,
+      "profile": false
+    },
+    {
+      "firstPerson": false,
+      "totalMs": 2082.300000011921,
+      "constructMs": 287.19999998807907,
+      "loadMs": 544,
+      "compileMs": 149.5,
+      "firstFrameMs": 1101.6000000238419,
+      "failures": [],
+      "missingTextures": [],
+      "counts": {
+        "meshes": 2779,
+        "vertices": 1039779,
+        "triangles": 624766,
+        "texturedMeshes": 248,
+        "lights": 3,
+        "textures": 37,
+        "colliders": 42,
+        "spots": 23
+      },
+      "floorModels": [
+        "casino-floor-slots-8",
+        "casino-floor-slots-15.5",
+        "casino-floor-holdem-14.8",
+        "casino-floor-holdem-7.2",
+        "casino-floor-blackjack-14.5",
+        "casino-new-decor"
+      ],
+      "warmedPrograms": 15,
+      "renderedPrograms": 17,
+      "frame": {
+        "frame": 1,
+        "calls": 2362,
+        "triangles": 580818,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": [
+        {
+          "name": "/textures/casino/runtime/burgundy-gilded-panel-v1.webp",
+          "start": 287.5,
+          "duration": 10.100000023841858,
+          "bytes": 135744
+        },
+        {
+          "name": "/textures/casino/runtime/cashier-relief-v1.webp",
+          "start": 287.60000002384186,
+          "duration": 13.300000011920929,
+          "bytes": 57704
+        },
+        {
+          "name": "/textures/casino/runtime/cashier-sign-v1.webp",
+          "start": 287.69999998807907,
+          "duration": 14.5,
+          "bytes": 80646
+        },
+        {
+          "name": "/textures/casino/runtime/chip-face-v1.webp",
+          "start": 287.80000001192093,
+          "duration": 28.600000023841858,
+          "bytes": 189124
+        },
+        {
+          "name": "/textures/casino/runtime/sofa-velvet-v1.webp",
+          "start": 287.9000000357628,
+          "duration": 19.899999976158142,
+          "bytes": 42680
+        },
+        {
+          "name": "/textures/casino/runtime/lounge-marble-v1.webp",
+          "start": 288,
+          "duration": 22.19999998807907,
+          "bytes": 185356
+        },
+        {
+          "name": "/textures/casino/runtime/terminal-filigree-v1.webp",
+          "start": 288.10000002384186,
+          "duration": 26.599999964237213,
+          "bytes": 124950
+        },
+        {
+          "name": "/textures/casino/runtime/chair-velvet-v1.webp",
+          "start": 288.10000002384186,
+          "duration": 31.399999976158142,
+          "bytes": 154590
+        },
+        {
+          "name": "/textures/casino/runtime/chair-crest-v1.webp",
+          "start": 288.19999998807907,
+          "duration": 37.90000003576279,
+          "bytes": 159786
+        },
+        {
+          "name": "/models/crimson_roulette.glb",
+          "start": 528.3000000119209,
+          "duration": 7.300000011920929,
+          "bytes": 965452
+        },
+        {
+          "name": "/textures/casino/runtime/roulette-cabinet-v1.webp",
+          "start": 583.9000000357628,
+          "duration": 3.799999952316284,
+          "bytes": 93362
+        },
+        {
+          "name": "/models/triple_slot_machine.glb",
+          "start": 591.3000000119209,
+          "duration": 20.5,
+          "bytes": 2602688
+        },
+        {
+          "name": "/models/crimson_holdem_table.glb",
+          "start": 591.6999999880791,
+          "duration": 14.800000011920929,
+          "bytes": 1259372
+        },
+        {
+          "name": "/models/crimson_blackjack_table.glb",
+          "start": 591.9000000357628,
+          "duration": 14.299999952316284,
+          "bytes": 816216
+        },
+        {
+          "name": "/textures/casino/runtime/casino-jacquard-v1.webp",
+          "start": 658.1000000238419,
+          "duration": 3.800000011920929,
+          "bytes": 135430
+        },
+        {
+          "name": "/textures/casino/runtime/roulette-walnut-v1.webp",
+          "start": 734.3000000119209,
+          "duration": 3.699999988079071,
+          "bytes": 146006
+        }
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "cpuLoadPerCore": [
+        87.9,
+        89.1,
+        92.6,
+        94.8,
+        94.9,
+        91.3,
+        94.8,
+        92.8,
+        90.8,
+        92.6,
+        80.4,
+        80.9,
+        82.2,
+        79.1,
+        91.3,
+        83.1,
+        89.6,
+        89.7,
+        91.3,
+        87.7,
+        0,
+        3.7
+      ],
+      "errors": [],
+      "completedCancellations": [],
+      "failedRequests": [],
+      "browserProcessId": 78076,
+      "side": "candidate",
+      "index": 3,
+      "profile": false
+    },
+    {
+      "firstPerson": false,
+      "totalMs": 1945.8999999761581,
+      "constructMs": 244.19999998807907,
+      "loadMs": 505.10000002384186,
+      "compileMs": 136.69999998807907,
+      "firstFrameMs": 1059.8999999761581,
+      "failures": [],
+      "missingTextures": [],
+      "counts": {
+        "meshes": 2779,
+        "vertices": 1039779,
+        "triangles": 624766,
+        "texturedMeshes": 248,
+        "lights": 3,
+        "textures": 37,
+        "colliders": 42,
+        "spots": 23
+      },
+      "floorModels": [
+        "casino-floor-slots-8",
+        "casino-floor-slots-15.5",
+        "casino-floor-holdem-14.8",
+        "casino-floor-holdem-7.2",
+        "casino-floor-blackjack-14.5",
+        "casino-new-decor"
+      ],
+      "warmedPrograms": 15,
+      "renderedPrograms": 17,
+      "frame": {
+        "frame": 1,
+        "calls": 2362,
+        "triangles": 580818,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": [
+        {
+          "name": "/textures/casino/burgundy-gilded-panel-v1.png",
+          "start": 244.39999997615814,
+          "duration": 50,
+          "bytes": 2944875
+        },
+        {
+          "name": "/textures/casino/cashier-sign-v1.png",
+          "start": 244.69999998807907,
+          "duration": 46.19999998807907,
+          "bytes": 2323959
+        },
+        {
+          "name": "/textures/casino/cashier-relief-v1.png",
+          "start": 244.69999998807907,
+          "duration": 48.10000002384186,
+          "bytes": 2412495
+        },
+        {
+          "name": "/textures/casino/chip-face-v1.png",
+          "start": 244.80000001192093,
+          "duration": 51.09999996423721,
+          "bytes": 3081485
+        },
+        {
+          "name": "/textures/casino/sofa-velvet-v1.png",
+          "start": 244.89999997615814,
+          "duration": 54.90000003576279,
+          "bytes": 2580332
+        },
+        {
+          "name": "/textures/casino/lounge-marble-v1.png",
+          "start": 244.89999997615814,
+          "duration": 56.40000003576279,
+          "bytes": 2700972
+        },
+        {
+          "name": "/textures/casino/terminal-filigree-v1.png",
+          "start": 245,
+          "duration": 71.89999997615814,
+          "bytes": 2744675
+        },
+        {
+          "name": "/textures/casino/chair-velvet-v1.png",
+          "start": 245.0999999642372,
+          "duration": 74.10000002384186,
+          "bytes": 2838095
+        },
+        {
+          "name": "/textures/casino/chair-crest-v1.png",
+          "start": 245.19999998807907,
+          "duration": 77.89999997615814,
+          "bytes": 2883837
+        },
+        {
+          "name": "/models/crimson_roulette.glb",
+          "start": 490.30000001192093,
+          "duration": 11.199999988079071,
+          "bytes": 965452
+        },
+        {
+          "name": "/textures/casino/roulette-cabinet-v1.png",
+          "start": 563.5999999642372,
+          "duration": 32.90000003576279,
+          "bytes": 2855993
+        },
+        {
+          "name": "/models/triple_slot_machine.glb",
+          "start": 600.3999999761581,
+          "duration": 14.5,
+          "bytes": 2602688
+        },
+        {
+          "name": "/models/crimson_holdem_table.glb",
+          "start": 600.6999999880791,
+          "duration": 10.5,
+          "bytes": 1259372
+        },
+        {
+          "name": "/models/crimson_blackjack_table.glb",
+          "start": 600.8000000119209,
+          "duration": 23.19999998807907,
+          "bytes": 816216
+        },
+        {
+          "name": "/textures/casino/casino-jacquard-v1.png",
+          "start": 640.6999999880791,
+          "duration": 34.30000001192093,
+          "bytes": 3353943
+        },
+        {
+          "name": "/textures/casino/roulette-walnut-v1.png",
+          "start": 682.8000000119209,
+          "duration": 7,
+          "bytes": 2543241
+        }
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "cpuLoadPerCore": [
+        69.2,
+        61.4,
+        81.9,
+        76.4,
+        83.3,
+        87.2,
+        66.7,
+        70.4,
+        75,
+        79.7,
+        65.1,
+        60.8,
+        71.4,
+        50.8,
+        68.5,
+        38.4,
+        73.8,
+        56.4,
+        64.3,
+        52.4,
+        0,
+        0.8
+      ],
+      "errors": [],
+      "completedCancellations": [
+        {
+          "url": "http://127.0.0.1:5193/models/crimson_roulette.glb",
+          "error": "net::ERR_ABORTED",
+          "canceled": true,
+          "type": "Fetch"
+        }
+      ],
+      "failedRequests": [],
+      "browserProcessId": 67496,
+      "side": "baseline",
+      "index": 4,
+      "profile": false
+    },
+    {
+      "firstPerson": false,
+      "totalMs": 1567.5,
+      "constructMs": 228.80000001192093,
+      "loadMs": 439.5,
+      "compileMs": 140.89999997615814,
+      "firstFrameMs": 758.3000000119209,
+      "failures": [],
+      "missingTextures": [],
+      "counts": {
+        "meshes": 2779,
+        "vertices": 1039779,
+        "triangles": 624766,
+        "texturedMeshes": 248,
+        "lights": 3,
+        "textures": 37,
+        "colliders": 42,
+        "spots": 23
+      },
+      "floorModels": [
+        "casino-floor-slots-8",
+        "casino-floor-slots-15.5",
+        "casino-floor-holdem-14.8",
+        "casino-floor-holdem-7.2",
+        "casino-floor-blackjack-14.5",
+        "casino-new-decor"
+      ],
+      "warmedPrograms": 15,
+      "renderedPrograms": 17,
+      "frame": {
+        "frame": 1,
+        "calls": 2362,
+        "triangles": 580818,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": [
+        {
+          "name": "/textures/casino/runtime/burgundy-gilded-panel-v1.webp",
+          "start": 229.10000002384186,
+          "duration": 25.599999964237213,
+          "bytes": 135744
+        },
+        {
+          "name": "/textures/casino/runtime/cashier-relief-v1.webp",
+          "start": 229.30000001192093,
+          "duration": 12.199999988079071,
+          "bytes": 57704
+        },
+        {
+          "name": "/textures/casino/runtime/cashier-sign-v1.webp",
+          "start": 229.39999997615814,
+          "duration": 13.900000035762787,
+          "bytes": 80646
+        },
+        {
+          "name": "/textures/casino/runtime/chip-face-v1.webp",
+          "start": 229.5,
+          "duration": 14.399999976158142,
+          "bytes": 189124
+        },
+        {
+          "name": "/textures/casino/runtime/sofa-velvet-v1.webp",
+          "start": 229.5,
+          "duration": 18.80000001192093,
+          "bytes": 42680
+        },
+        {
+          "name": "/textures/casino/runtime/lounge-marble-v1.webp",
+          "start": 229.60000002384186,
+          "duration": 25.299999952316284,
+          "bytes": 185356
+        },
+        {
+          "name": "/textures/casino/runtime/terminal-filigree-v1.webp",
+          "start": 229.69999998807907,
+          "duration": 20.900000035762787,
+          "bytes": 124950
+        },
+        {
+          "name": "/textures/casino/runtime/chair-velvet-v1.webp",
+          "start": 229.69999998807907,
+          "duration": 23,
+          "bytes": 154590
+        },
+        {
+          "name": "/textures/casino/runtime/chair-crest-v1.webp",
+          "start": 229.80000001192093,
+          "duration": 25.30000001192093,
+          "bytes": 159786
+        },
+        {
+          "name": "/models/crimson_roulette.glb",
+          "start": 411.39999997615814,
+          "duration": 27.200000047683716,
+          "bytes": 965452
+        },
+        {
+          "name": "/textures/casino/runtime/roulette-cabinet-v1.webp",
+          "start": 474.30000001192093,
+          "duration": 3.399999976158142,
+          "bytes": 93362
+        },
+        {
+          "name": "/models/triple_slot_machine.glb",
+          "start": 480.30000001192093,
+          "duration": 50,
+          "bytes": 2602688
+        },
+        {
+          "name": "/models/crimson_holdem_table.glb",
+          "start": 480.5,
+          "duration": 11.100000023841858,
+          "bytes": 1259372
+        },
+        {
+          "name": "/models/crimson_blackjack_table.glb",
+          "start": 480.60000002384186,
+          "duration": 19.399999976158142,
+          "bytes": 816216
+        },
+        {
+          "name": "/textures/casino/runtime/casino-jacquard-v1.webp",
+          "start": 525.3999999761581,
+          "duration": 4.5,
+          "bytes": 135430
+        },
+        {
+          "name": "/textures/casino/runtime/roulette-walnut-v1.webp",
+          "start": 589.8999999761581,
+          "duration": 3.200000047683716,
+          "bytes": 146006
+        }
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "cpuLoadPerCore": [
+        61.3,
+        56.2,
+        84.5,
+        82.4,
+        73.4,
+        81.6,
+        67,
+        62.1,
+        63.7,
+        61.8,
+        54.8,
+        68.3,
+        49,
+        64.4,
+        55.2,
+        30.1,
+        67.7,
+        37.8,
+        55.4,
+        36.9,
+        0,
+        1
+      ],
+      "errors": [],
+      "completedCancellations": [
+        {
+          "url": "http://127.0.0.1:5193/models/triple_slot_machine.glb",
+          "error": "net::ERR_ABORTED",
+          "canceled": true,
+          "type": "Fetch"
+        }
+      ],
+      "failedRequests": [],
+      "browserProcessId": 67436,
+      "side": "candidate",
+      "index": 4,
+      "profile": false
+    },
+    {
+      "firstPerson": false,
+      "totalMs": 1745.7999999523163,
+      "constructMs": 160.39999997615814,
+      "loadMs": 447.60000002384186,
+      "compileMs": 148.39999997615814,
+      "firstFrameMs": 989.3999999761581,
+      "failures": [],
+      "missingTextures": [],
+      "counts": {
+        "meshes": 2779,
+        "vertices": 1039779,
+        "triangles": 624766,
+        "texturedMeshes": 248,
+        "lights": 3,
+        "textures": 37,
+        "colliders": 42,
+        "spots": 23
+      },
+      "floorModels": [
+        "casino-floor-slots-8",
+        "casino-floor-slots-15.5",
+        "casino-floor-holdem-14.8",
+        "casino-floor-holdem-7.2",
+        "casino-floor-blackjack-14.5",
+        "casino-new-decor"
+      ],
+      "warmedPrograms": 15,
+      "renderedPrograms": 17,
+      "frame": {
+        "frame": 1,
+        "calls": 2362,
+        "triangles": 580818,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": [
+        {
+          "name": "/textures/casino/burgundy-gilded-panel-v1.png",
+          "start": 160.5999999642372,
+          "duration": 36.60000002384186,
+          "bytes": 2944875
+        },
+        {
+          "name": "/textures/casino/cashier-relief-v1.png",
+          "start": 160.79999995231628,
+          "duration": 44.30000001192093,
+          "bytes": 2412495
+        },
+        {
+          "name": "/textures/casino/cashier-sign-v1.png",
+          "start": 160.79999995231628,
+          "duration": 37.60000002384186,
+          "bytes": 2323959
+        },
+        {
+          "name": "/textures/casino/sofa-velvet-v1.png",
+          "start": 160.79999995231628,
+          "duration": 50.60000002384186,
+          "bytes": 2580332
+        },
+        {
+          "name": "/textures/casino/chip-face-v1.png",
+          "start": 160.79999995231628,
+          "duration": 60.80000001192093,
+          "bytes": 3081485
+        },
+        {
+          "name": "/textures/casino/lounge-marble-v1.png",
+          "start": 161,
+          "duration": 55.19999998807907,
+          "bytes": 2700972
+        },
+        {
+          "name": "/textures/casino/terminal-filigree-v1.png",
+          "start": 161,
+          "duration": 61.299999952316284,
+          "bytes": 2744675
+        },
+        {
+          "name": "/textures/casino/chair-velvet-v1.png",
+          "start": 161,
+          "duration": 62.59999996423721,
+          "bytes": 2838095
+        },
+        {
+          "name": "/textures/casino/chair-crest-v1.png",
+          "start": 161,
+          "duration": 74.39999997615814,
+          "bytes": 2883837
+        },
+        {
+          "name": "/models/crimson_roulette.glb",
+          "start": 359.39999997615814,
+          "duration": 28.19999998807907,
+          "bytes": 965452
+        },
+        {
+          "name": "/textures/casino/roulette-cabinet-v1.png",
+          "start": 428.5999999642372,
+          "duration": 22.30000001192093,
+          "bytes": 2855993
+        },
+        {
+          "name": "/models/triple_slot_machine.glb",
+          "start": 454.0999999642372,
+          "duration": 13.100000023841858,
+          "bytes": 2602688
+        },
+        {
+          "name": "/models/crimson_holdem_table.glb",
+          "start": 454.2999999523163,
+          "duration": 11.300000011920929,
+          "bytes": 1259372
+        },
+        {
+          "name": "/models/crimson_blackjack_table.glb",
+          "start": 454.39999997615814,
+          "duration": 24.100000023841858,
+          "bytes": 816216
+        },
+        {
+          "name": "/textures/casino/casino-jacquard-v1.png",
+          "start": 491,
+          "duration": 22.899999976158142,
+          "bytes": 3353943
+        },
+        {
+          "name": "/textures/casino/roulette-walnut-v1.png",
+          "start": 529.8999999761581,
+          "duration": 9.100000023841858,
+          "bytes": 2543241
+        }
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "cpuLoadPerCore": [
+        62.3,
+        35.7,
+        73.7,
+        75.9,
+        72.3,
+        78.8,
+        72.6,
+        64.6,
+        63.2,
+        56.7,
+        67.5,
+        40.7,
+        50,
+        49.5,
+        20.5,
+        49.6,
+        43.3,
+        63.2,
+        29.2,
+        62,
+        0,
+        0.8
+      ],
+      "errors": [],
+      "completedCancellations": [
+        {
+          "url": "http://127.0.0.1:5193/models/crimson_roulette.glb",
+          "error": "net::ERR_ABORTED",
+          "canceled": true,
+          "type": "Fetch"
+        }
+      ],
+      "failedRequests": [],
+      "browserProcessId": 49032,
+      "side": "baseline",
+      "index": 5,
+      "profile": false
+    },
+    {
+      "firstPerson": false,
+      "totalMs": 1383.5999999642372,
+      "constructMs": 224.19999998807907,
+      "loadMs": 395.60000002384186,
+      "compileMs": 138.29999995231628,
+      "firstFrameMs": 625.5,
+      "failures": [],
+      "missingTextures": [],
+      "counts": {
+        "meshes": 2779,
+        "vertices": 1039779,
+        "triangles": 624766,
+        "texturedMeshes": 248,
+        "lights": 3,
+        "textures": 37,
+        "colliders": 42,
+        "spots": 23
+      },
+      "floorModels": [
+        "casino-floor-slots-8",
+        "casino-floor-slots-15.5",
+        "casino-floor-holdem-14.8",
+        "casino-floor-holdem-7.2",
+        "casino-floor-blackjack-14.5",
+        "casino-new-decor"
+      ],
+      "warmedPrograms": 15,
+      "renderedPrograms": 17,
+      "frame": {
+        "frame": 1,
+        "calls": 2362,
+        "triangles": 580818,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": [
+        {
+          "name": "/textures/casino/runtime/burgundy-gilded-panel-v1.webp",
+          "start": 224.39999997615814,
+          "duration": 9.100000023841858,
+          "bytes": 135744
+        },
+        {
+          "name": "/textures/casino/runtime/cashier-relief-v1.webp",
+          "start": 224.5,
+          "duration": 11.599999964237213,
+          "bytes": 57704
+        },
+        {
+          "name": "/textures/casino/runtime/chip-face-v1.webp",
+          "start": 224.69999998807907,
+          "duration": 15,
+          "bytes": 189124
+        },
+        {
+          "name": "/textures/casino/runtime/cashier-sign-v1.webp",
+          "start": 224.69999998807907,
+          "duration": 23.69999998807907,
+          "bytes": 80646
+        },
+        {
+          "name": "/textures/casino/runtime/sofa-velvet-v1.webp",
+          "start": 224.80000001192093,
+          "duration": 16.899999976158142,
+          "bytes": 42680
+        },
+        {
+          "name": "/textures/casino/runtime/lounge-marble-v1.webp",
+          "start": 224.89999997615814,
+          "duration": 20.5,
+          "bytes": 185356
+        },
+        {
+          "name": "/textures/casino/runtime/terminal-filigree-v1.webp",
+          "start": 224.89999997615814,
+          "duration": 37.60000002384186,
+          "bytes": 124950
+        },
+        {
+          "name": "/textures/casino/runtime/chair-velvet-v1.webp",
+          "start": 225,
+          "duration": 37.89999997615814,
+          "bytes": 154590
+        },
+        {
+          "name": "/textures/casino/runtime/chair-crest-v1.webp",
+          "start": 225.0999999642372,
+          "duration": 23.900000035762787,
+          "bytes": 159786
+        },
+        {
+          "name": "/models/crimson_roulette.glb",
+          "start": 416.0999999642372,
+          "duration": 5.700000047683716,
+          "bytes": 965452
+        },
+        {
+          "name": "/textures/casino/runtime/roulette-cabinet-v1.webp",
+          "start": 457.89999997615814,
+          "duration": 2.900000035762787,
+          "bytes": 93362
+        },
+        {
+          "name": "/models/triple_slot_machine.glb",
+          "start": 463,
+          "duration": 9.599999964237213,
+          "bytes": 2602688
+        },
+        {
+          "name": "/models/crimson_holdem_table.glb",
+          "start": 463.19999998807907,
+          "duration": 13.399999976158142,
+          "bytes": 1259372
+        },
+        {
+          "name": "/models/crimson_blackjack_table.glb",
+          "start": 463.30000001192093,
+          "duration": 33.19999998807907,
+          "bytes": 816216
+        },
+        {
+          "name": "/textures/casino/runtime/casino-jacquard-v1.webp",
+          "start": 520.3999999761581,
+          "duration": 3.600000023841858,
+          "bytes": 135430
+        },
+        {
+          "name": "/textures/casino/runtime/roulette-walnut-v1.webp",
+          "start": 551.5,
+          "duration": 3.300000011920929,
+          "bytes": 146006
+        }
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "cpuLoadPerCore": [
+        57.7,
+        23.8,
+        62,
+        68.1,
+        78.2,
+        78.2,
+        50.5,
+        44.6,
+        39.8,
+        56,
+        53.3,
+        25.2,
+        35.8,
+        51.6,
+        20.5,
+        44.1,
+        31.9,
+        58.6,
+        22.6,
+        54.4,
+        0,
+        2.3
+      ],
+      "errors": [],
+      "completedCancellations": [
+        {
+          "url": "http://127.0.0.1:5193/models/crimson_blackjack_table.glb",
+          "error": "net::ERR_ABORTED",
+          "canceled": true,
+          "type": "Fetch"
+        }
+      ],
+      "failedRequests": [],
+      "browserProcessId": 78344,
+      "side": "candidate",
+      "index": 5,
+      "profile": false
+    }
+  ]
+}

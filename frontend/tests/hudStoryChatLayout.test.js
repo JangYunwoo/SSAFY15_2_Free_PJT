@@ -38,12 +38,11 @@ test('open chat send controls stay above the phone launcher on narrow screens', 
 });
 
 
-test('battle royale is available inside the island menu without a standalone launcher', () => {
+test('battle royale is not in the island menu (enter from the Hongdae playground)', () => {
   const menu = hud.indexOf('<HudMenu ');
   const nav = hud.indexOf('<nav className="hud-menu-items"', menu);
   const end = hud.indexOf('</nav>', nav);
-  const battle = hud.indexOf('onClick={() => engine?.openBattleRoyale()}', nav);
-  assert.ok(menu >= 0 && nav > menu && battle > nav && battle < end);
+  assert.ok(menu >= 0 && nav > menu && end > nav);
+  assert.doesNotMatch(hud.slice(nav, end), /openBattleRoyale|배틀로얄/);
   assert.doesNotMatch(hud, /hud-battle-launch/);
-  assert.match(hud.slice(nav, end), /!inside[^\n]+그림 총 배틀로얄/);
 });

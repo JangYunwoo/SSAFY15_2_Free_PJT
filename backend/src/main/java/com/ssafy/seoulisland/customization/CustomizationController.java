@@ -2,6 +2,7 @@ package com.ssafy.seoulisland.customization;
 
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -60,18 +61,25 @@ public class CustomizationController {
     private final CustomizationService customizations;
     private final CustomizationFileService files;
     private final StoryAccessGate storyGate;
+    /** 무료 기본 차 지급. 기본 차는 주지 않는다 (자동차 매장에서 산다) — 운영 기본 꺼짐, 예전 테스트 픽스처용으로만 켠다 */
+    private final boolean baseGrantEnabled;
 
     public CustomizationController(CustomizationService customizations, CustomizationFileService files,
-            StoryAccessGate storyGate) {
+            StoryAccessGate storyGate, @Value("${app.vehicle.base-grant-enabled:false}") boolean baseGrantEnabled) {
         this.customizations = customizations;
         this.files = files;
         this.storyGate = storyGate;
+        this.baseGrantEnabled = baseGrantEnabled;
     }
 
     @PostMapping("/api/v1/me/base-vehicle")
     public ResponseEntity<JsonNode> baseVehicle(
             @CurrentPlayer PlayerPrincipal me,
             @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
+        if (!baseGrantEnabled) {
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION,
+                    "기본 차는 주지 않아요. 자동차 매장에서 사 주세요.", "reason", "BASE_VEHICLE_DISCONTINUED");
+        }
         storyGate.requireGarage(me.playerId()); // 메인 스토리 3단계 '첫 자동차' 전에는 기본 차를 주지 않는다
         return respond(customizations.grantBaseVehicle(me.playerId(), idempotencyKey));
     }

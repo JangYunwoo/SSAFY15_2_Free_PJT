@@ -1,6 +1,6 @@
 // 논현 홈데코 무늬 그림 (shared/home-decor.json patterns 의 png) — paint.html 이 canvas 에 그림
 //  바닥 · 벽지: 512 × 512 반복 무늬 (가장자리가 맞붙게 — 넘친 판 · 타일은 반대편에 같은 색으로 다시 그림)
-//  문: 512 × 768 (문틀 1.5 × 2.24 m) · 계단: 512 × 256 (계단 한 단 앞면 — 디딤판 모서리 · 조명 띠 · 빛 번짐)
+//  벽판(웨인스코팅): 512 × 480 가로로만 반복 (벽 아래 1.125 m) · 문: 512 × 768 (문틀 1.5 × 2.24 m) · 계단: 512 × 256 (계단 한 단 앞면 — 디딤판 모서리 · 조명 띠 · 빛 번짐)
 //  색은 참고 사진에서 뽑은 값 그대로 (글씨 · 그림자 · 사진 조명 번짐은 넣지 않음)
 
 // 같은 그림이 늘 나오게 정해진 난수
@@ -134,9 +134,128 @@ function woodLightStep(ctx, W, H) {
   ctx.fillStyle = C.shade; ctx.fillRect(0, nose - 8, W, 8);
 }
 
+// ⑤ 세이지 플로럴 벽지: 세이지 바탕 · 은은한 세로 줄무늬 (64px = 15 cm 마다) · 크림 장미 + 잎 송이를 반 칸씩 엇갈려 (한 장에 두 송이 + 사이 작은 가지 둘)
+//  송이 가운데 (128, 132) · (384, 388) · 가지 (384, 120) · (128, 376) — 넘친 꽃잎 · 잎은 wrap 으로 반대편에 이어짐
+function sageFloral(ctx, S) {
+  const C = { base: '#A8B0A0', stripe: '#9EA696', flower: '#E2E4DA', fshade: '#C8CCC0', leaf: '#8E9888' };
+  ctx.fillStyle = C.base; ctx.fillRect(0, 0, S, S);
+  // 세로 줄무늬: 넓은 띠 하나 + 양옆 가는 선 (칸 경계에 걸치지 않게 칸 안에서만)
+  for (let x = 0; x < S; x += 64) {
+    ctx.fillStyle = C.stripe; ctx.fillRect(x + 22, 0, 20, S);
+    ctx.globalAlpha = 0.6; ctx.fillRect(x + 16, 0, 2, S); ctx.fillRect(x + 46, 0, 2, S); ctx.globalAlpha = 1;
+  }
+  const leaf = (x, y, len, wid, a) => {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    ctx.fillStyle = C.leaf; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.5, -wid, len, 0); ctx.quadraticCurveTo(len * 0.5, wid, 0, 0); ctx.fill();
+    ctx.strokeStyle = shade(C.leaf, 0.25); ctx.globalAlpha = 0.7; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(len * 0.85, 0); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.restore();
+  };
+  const stem = (pts) => { ctx.strokeStyle = C.leaf; ctx.lineWidth = 2; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
+  // 장미: 바깥 꽃잎 다섯 장 (둥근 혹) · 안쪽 소용돌이 꽃잎 선 · 음영은 아래쪽 반
+  const rose = (x, y, R, turn) => {
+    ctx.fillStyle = C.fshade;
+    for (let i = 0; i < 5; i++) { const a = turn + i * Math.PI * 2 / 5; ctx.beginPath(); ctx.arc(x + Math.cos(a) * R * 0.55, y + Math.sin(a) * R * 0.55 + 1.5, R * 0.55, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = C.flower;
+    for (let i = 0; i < 5; i++) { const a = turn + i * Math.PI * 2 / 5; ctx.beginPath(); ctx.arc(x + Math.cos(a) * R * 0.52, y + Math.sin(a) * R * 0.52, R * 0.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(x, y, R * 0.62, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = C.fshade; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    for (let k = 0; k < 3; k++) { const r0 = R * (0.18 + k * 0.15); ctx.beginPath(); ctx.arc(x + (k % 2 ? 1 : -1), y - k * 0.6, r0, turn + k * 1.9, turn + k * 1.9 + Math.PI * 1.25); ctx.stroke(); }
+    ctx.fillStyle = C.fshade; ctx.beginPath(); ctx.arc(x, y, R * 0.12, 0, Math.PI * 2); ctx.fill();
+  };
+  const bud = (x, y, r) => { ctx.fillStyle = C.leaf; ctx.beginPath(); ctx.arc(x, y + r * 0.5, r * 0.75, 0, Math.PI); ctx.fill(); ctx.fillStyle = C.flower; ctx.beginPath(); ctx.ellipse(x, y, r * 0.65, r, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = C.fshade; ctx.fillRect(x - 0.8, y - r * 0.6, 1.6, r * 1.1); };
+  // 송이 한 개 (가운데 cx, cy): 큰 장미 · 작은 장미 · 봉오리 둘 · 잎 여섯 · 줄기
+  const spray = (cx, cy, flip) => {
+    const f = flip ? -1 : 1;
+    stem([[cx - 46 * f, cy + 58], [cx - 20 * f, cy + 28], [cx, cy]]);
+    stem([[cx + 14 * f, cy + 6], [cx + 40 * f, cy - 30], [cx + 52 * f, cy - 52]]);
+    stem([[cx - 8 * f, cy - 4], [cx - 34 * f, cy - 36]]);
+    leaf(cx - 18 * f, cy + 26, 34, 11, flip ? -0.2 : Math.PI + 0.2);
+    leaf(cx - 30 * f, cy + 44, 30, 10, flip ? Math.PI - 0.5 : 0.5);
+    leaf(cx + 24 * f, cy + 20, 32, 11, flip ? Math.PI - 0.35 : 0.35);
+    leaf(cx + 36 * f, cy - 24, 28, 9, flip ? Math.PI * 0.75 : Math.PI * 0.25);
+    leaf(cx - 26 * f, cy - 30, 26, 9, flip ? -Math.PI * 0.2 : -Math.PI * 0.8);
+    leaf(cx + 10 * f, cy - 34, 24, 8, -Math.PI / 2 + 0.3 * f);
+    rose(cx, cy, 26, flip ? 0.4 : 0);
+    rose(cx + 50 * f, cy - 52, 15, 1.1);
+    bud(cx - 36 * f, cy - 40, 8);
+    bud(cx - 48 * f, cy + 60, 7);
+  };
+  // 작은 가지 (송이 사이 빈자리): 잎 넷 · 봉오리 둘
+  const sprig = (cx, cy, flip) => {
+    const f = flip ? -1 : 1;
+    stem([[cx - 22 * f, cy + 26], [cx, cy], [cx + 18 * f, cy - 24]]);
+    leaf(cx - 4 * f, cy + 6, 24, 8, flip ? Math.PI - 0.6 : 0.6); leaf(cx - 10 * f, cy + 14, 22, 8, flip ? -0.4 : Math.PI + 0.4);
+    leaf(cx + 8 * f, cy - 10, 22, 7, flip ? -Math.PI * 0.15 : -Math.PI * 0.85); leaf(cx + 12 * f, cy - 16, 20, 7, flip ? Math.PI + 0.9 : -0.9);
+    bud(cx + 18 * f, cy - 28, 7); bud(cx - 24 * f, cy + 30, 6);
+  };
+  const at = (x, y, k, draw) => { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); draw(); ctx.restore(); };
+  wrap(S, (dx, dy) => {
+    at(128 + dx, 132 + dy, 1.55, () => spray(0, 0, false)); at(384 + dx, 388 + dy, 1.55, () => spray(0, 0, true));
+    at(384 + dx, 120 + dy, 1.3, () => sprig(0, 0, false)); at(128 + dx, 376 + dy, 1.3, () => sprig(0, 0, true));
+  });
+}
+
+// ⑥ 세이지 플로럴 벽판 (웨인스코팅): 연한 원목 세로 판 8장 (64px = 15 cm) · 판 사이 얇은 홈 · 맨 위 가로 몰딩 (512 × 480 = 1.2 × 1.125 m)
+//  가로로만 반복 (홈은 판 가장자리에 반씩) · 맨 아래는 벽 아래 걸레받이 띠(home-decor.json baseboard)가 덮음
+function sageWainscot(ctx, W, H) {
+  const C = { board: '#E6D2B0', groove: '#C9B08A', molding: '#F2E4C8' }, r = rng(20261105), mold = 34, n = 8, bw = W / n;
+  for (let i = 0; i < n; i++) {
+    const x = i * bw;
+    ctx.fillStyle = shade(C.board, (r() - 0.5) * 0.05); ctx.fillRect(x, mold, bw, H - mold);
+    // 은은한 세로 결
+    for (let k = 0; k < 3; k++) {
+      const gx = x + 10 + r() * (bw - 20);
+      ctx.globalAlpha = 0.12 + r() * 0.1; ctx.strokeStyle = C.groove; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(gx, mold); for (let y = mold; y <= H; y += 24) ctx.lineTo(gx + Math.sin(y / 60 + k + i) * 1.4, y); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // 홈: 판 왼쪽 끝 · 오른쪽 끝에 반씩 (이어 붙이면 한 줄) · 홈 오른쪽 판 가장자리 살짝 밝게
+    ctx.fillStyle = C.groove; ctx.fillRect(x, mold, 2, H - mold); ctx.fillRect(x + bw - 2, mold, 2, H - mold);
+    ctx.globalAlpha = 0.5; ctx.fillStyle = C.molding; ctx.fillRect(x + 2, mold, 2, H - mold); ctx.globalAlpha = 1;
+  }
+  // 가로 몰딩: 위 둥근 턱 (밝은 선) · 몸통 · 아래 그늘 홈
+  ctx.fillStyle = C.molding; ctx.fillRect(0, 0, W, mold);
+  ctx.fillStyle = '#FFFFFF'; ctx.globalAlpha = 0.6; ctx.fillRect(0, 2, W, 4); ctx.globalAlpha = 1;
+  ctx.fillStyle = shade(C.molding, -0.05); ctx.fillRect(0, 14, W, 3);
+  ctx.fillStyle = C.groove; ctx.fillRect(0, 0, W, 2); ctx.fillRect(0, mold - 4, W, 4);
+}
+
+// ⑦ 내추럴 원목 바닥: 가로로 긴 판 (폭 64px = 0.15 m · 길이 0.4 ~ 0.8 m) 을 줄마다 엇갈려 깔기 · 판마다 밝기 조금씩 · 얇은 줄눈 · 은은한 나뭇결
+//  한 줄 = 판 두 장 (cut: 첫 판 길이 · 둘째 판은 512 - cut) · 줄마다 시작점을 달리 (offs) — 한 줄이 512 라 가로로 이어지고, 8줄 = 512px 로 세로도 이어짐 · 방에서는 판이 좌우(x)로
+function naturalWood(ctx, S) {
+  const C = { base: '#D8C4A4', dark: '#CDB696', light: '#E2D0B2', joint: '#B8A07E' };
+  const rows = 8, h = S / rows, gap = 3, offs = [0, 160, 64, 208, 112, 16, 176, 88], cut = [288, 224, 320, 192, 256, 336, 208, 272], r = rng(20261106);
+  ctx.fillStyle = C.joint; ctx.fillRect(0, 0, S, S);
+  for (let j = 0; j < rows; j++) for (let k = 0; k < 2; k++) {
+    const len = k ? S - cut[j] : cut[j];
+    const fill = shade(pickOf(r, [[0.6, C.base], [0.2, C.dark], [0.2, C.light]]), (r() - 0.5) * 0.05);
+    const grain = Array.from({ length: 4 + Math.floor(r() * 3) }, () => ({ at: 0.15 + r() * 0.7, a: 0.12 + r() * 0.12, wave: r() * 6, from: r() * 0.3, len: 0.4 + r() * 0.6, knot: r() < 0.25 ? r() : -1 }));
+    for (const dx of [-S, 0]) {
+      const x = offs[j] + k * cut[j] + dx + gap / 2, y = j * h + gap / 2, pw = len - gap, ph = h - gap;
+      if (x > S || x + pw < 0) continue;
+      ctx.save(); ctx.beginPath(); ctx.rect(x, y, pw, ph); ctx.clip();
+      ctx.fillStyle = fill; ctx.fillRect(x, y, pw, ph);
+      ctx.strokeStyle = C.joint; ctx.lineWidth = 1.3;
+      for (const g of grain) {
+        ctx.globalAlpha = g.a; ctx.beginPath();
+        for (let t = 0; t <= 1.0001; t += 0.04) { const px = x + (g.from + t * g.len) * pw, py = y + g.at * ph + Math.sin(g.wave + t * 6) * 1.8; t ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+        ctx.stroke();
+        if (g.knot >= 0) { ctx.beginPath(); ctx.ellipse(x + (0.15 + g.knot * 0.7) * pw, y + g.at * ph, 7, 2.6, 0, 0, Math.PI * 2); ctx.stroke(); }
+      }
+      // 판 모서리: 위 밝게 · 아래 살짝 어둡게
+      ctx.globalAlpha = 0.5; ctx.fillStyle = C.light; ctx.fillRect(x, y, pw, 1.5);
+      ctx.globalAlpha = 0.25; ctx.fillStyle = C.joint; ctx.fillRect(x, y + ph - 1.5, pw, 1.5);
+      ctx.restore();
+    }
+  }
+}
+
 export const PAINTERS = {
   'floor-lavender-herringbone': { w: 512, h: 512, paint: herringbone },
   'wall-pink-tile': { w: 512, h: 512, paint: pinkTile },
   'door-white-panel': { w: 512, h: 768, paint: whitePanelDoor },
   'stairs-wood-light': { w: 512, h: 256, paint: woodLightStep },
+  'wall-sage-floral': { w: 512, h: 512, paint: sageFloral },
+  'wall-sage-floral-wainscot': { w: 512, h: 480, paint: sageWainscot },
+  'floor-natural-wood': { w: 512, h: 512, paint: naturalWood },
 };

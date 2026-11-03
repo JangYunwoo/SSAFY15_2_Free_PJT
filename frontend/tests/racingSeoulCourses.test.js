@@ -12,11 +12,11 @@ const refs = read('refs.json');
 const offered = new Set(Object.values(maps.offer ?? {}).flat());
 const length = (p) => p.reduce((s, a, i) => s + Math.hypot(a[0] - p[(i + 1) % p.length][0], a[1] - p[(i + 1) % p.length][1]), 0);
 
-// 서울 실제 코스(OSM) + 동글스울 지도 코스(seoul-isl-*, scripts/racing-island-courses.mjs, 레이싱 경험 5단계) + F1 서킷
+// 서울 실제 코스(OSM) + 동글서울 지도 코스(seoul-isl-*, scripts/racing-island-courses.mjs, 레이싱 경험 5단계) + F1 서킷
 const island = (id) => id.startsWith('seoul-isl-');
 // 실제 서킷 모양 카트 블록 서킷 (scripts/racing-kart-circuits.mjs): 코너를 살리느라 1~1.4 km, 한 바퀴 1분 안팎
 const kartCircuit = (id) => /^seoul-isl-kart-.+-v2$/.test(id);
-test('티어별 실제 맵: 서울 코스 · 동글스울 지도 코스 · F1 서킷 — 모두 데이터 파일 있음, 클래스마다 섬 코스 4곳 이상', () => {
+test('티어별 실제 맵: 서울 코스 · 동글서울 지도 코스 · F1 서킷 — 모두 데이터 파일 있음, 클래스마다 섬 코스 4곳 이상', () => {
   assert.ok(maps.tiers.silver.length >= 5 + 4 && maps.tiers.gold.length >= 5 + 4);
   assert.ok(maps.tiers.platinum.length >= 8 + 4);
   assert.ok(maps.tiers.diamond.length >= Object.keys(CIRCUIT_FILES).length + 4);
@@ -33,7 +33,7 @@ test('서울 코스: 닫힌 실제 도로 · 반경 · 겹침 검사 통과, 메
     const layout = seoulLayout(c);
     assert.equal(layout.street, true);
     const km = length(c.points) / 1000;
-    // 동글스울 클래스 코스는 한 바퀴 30초 목표라 클래스 속도에 맞춰 짧다. 외부 OSM 코스는 기존 장거리.
+    // 동글서울 클래스 코스는 한 바퀴 30초 목표라 클래스 속도에 맞춰 짧다. 외부 OSM 코스는 기존 장거리.
     const ranges = { kart: [0.3, 0.6], gt4: [0.5, 0.95], gt3: [0.65, 1.15], f1: [0.9, 1.55] };
     const kind = Object.keys(ranges).find((x) => meta.id.startsWith(`seoul-isl-${x}-`) && (x === 'kart' || offered.has(meta.id)));
     const [lo, hi] = kartCircuit(meta.id) ? [0.9, 1.5] : kind ? ranges[kind] : [1.5, 8];
@@ -44,7 +44,7 @@ test('서울 코스: 닫힌 실제 도로 · 반경 · 겹침 검사 통과, 메
     const check = checkTrack(p, { ...TRACK_RULES.gold, roadWidth: c.roadWidth, runoff: c.runoff, minRadius: kind === 'kart' ? 9 : 13, straight: [0, 1e9], corners: [0, 1e9] }, c.heights?.filter((_, i) => i % 2 === 0));
     assert.ok(check.ok, `${meta.id}: ${check.reason}`);
     // 자체 지도 (실제 서킷 모양 카트 코스는 그 중심선 출처도 함께)
-    if (island(meta.id)) assert.ok(c.attribution.includes('동글스울') && (kartCircuit(meta.id) ? /TUMFTM|OpenStreetMap/.test(c.attribution) : !c.attribution.includes('OpenStreetMap')), meta.id);
+    if (island(meta.id)) assert.ok(c.attribution.includes('동글서울') && (kartCircuit(meta.id) ? /TUMFTM|OpenStreetMap/.test(c.attribution) : !c.attribution.includes('OpenStreetMap')), meta.id);
     else assert.ok(c.roads.length >= 2 && c.attribution.includes('OpenStreetMap'), meta.id);
   }
 });

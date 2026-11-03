@@ -1,0 +1,49 @@
+[
+  {"id": "chicken.greet.1", "topic": "greet", "replies": [
+    {"text": "그래, 왔나. 반갑다.", "emotion": "neutral"},
+    {"text": "왔구나. 밥은 제때 먹고 다니냐?", "emotion": "neutral"},
+    {"text": "마침 잘 왔다. 달걀 한 알 줄 테니 들고 가.", "emotion": "happy"},
+    {"text": "새벽부터 부지런하네. 좋다, 그게 기본이다.", "emotion": "happy", "when": {"slot": ["coop"]}},
+    {"text": "시장에서 보니 반갑네. 나는 달걀 대는 중이다.", "emotion": "happy", "when": {"slot": ["market"]}},
+    {"text": "왔나. 마침 닭 한 마리가 또 탈출했다, 잘 왔어.", "emotion": "surprised", "when": {"slot": ["farm"]}},
+    {"text": "늦은 시간이네. 나는 장부 맞추던 참이다.", "emotion": "neutral", "when": {"slot": ["ledger"]}},
+    {"text": "음, 누구야? 이 시간엔 다들 자야지.", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보는 얼굴이네. 나는 고판석, 암사동에서 닭 키운다.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "{name}, 또 왔나. 그래, 반갑다.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name} 왔구나. 요즘 하는 일은 잘 돼 가?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}! 기다렸다, 오늘 달걀이 서른 개 넘게 나왔어.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔나. 지난번 그 일은 마무리했는지 궁금했다.", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈나? 미리 알았으면 달걀 한 판 챙겼을 텐데.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔구나, 시험은 어떻게 됐어? 결과부터 말해 봐.", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "면접은 어땠어? 준비한 만큼은 했겠지.", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 나았나? 아프다더니 걱정했다.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 다 끝냈나? 짐 정리는 순서대로 해야 빨라.", "emotion": "neutral", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식, 생각할수록 잘됐다. 고생한 보람이 있지.", "emotion": "happy", "when": {"memo": ["good_news"]}}
+  ]},
+  {"id": "chicken.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만이네. 그사이 닭이 세 마리 늘었다.", "emotion": "happy"},
+    {"text": "얼굴 잊어버리는 줄 알았다. 그동안 뭐 했는지 말해 봐.", "emotion": "neutral"},
+    {"text": "왔구나, 오랜만이다. 잘 지냈으면 됐다.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.bye.1", "topic": "bye", "replies": [
+    {"text": "그래, 조심히 가라.", "emotion": "neutral"},
+    {"text": "가는 길에 닭 보이면 닭장 쪽으로 좀 몰아 줘.", "emotion": "happy"},
+    {"text": "잘 가. 다음엔 일 좀 거들어 주고 가라.", "emotion": "neutral"},
+    {"text": "잘 가라. 나도 이제 자야겠다.", "emotion": "neutral", "when": {"slot": ["ledger", "sleep"]}}
+  ]},
+  {"id": "chicken.good_night.1", "topic": "good_night", "replies": [
+    {"text": "그래, 잘 자라. 일찍 자야 일찍 일어나.", "emotion": "neutral"},
+    {"text": "잘 자. 나는 벌써 잘 시간 지났다.", "emotion": "neutral"},
+    {"text": "푹 자라. 내일 할 일은 자기 전에 세 개만 정해 두고.", "emotion": "happy"}
+  ]},
+  {"id": "chicken.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "새로 왔나. 주민 등록부터 하고, 시청 가서 일거리 받아라.", "emotion": "neutral"},
+    {"text": "섬에 왔으면 암사동 선사 유적지는 한번 봐라. 우리 닭장도 바로 옆이다.", "emotion": "happy"},
+    {"text": "처음엔 다 헤매. 할 일을 순서대로 적어 두면 금방 자리 잡는다.", "emotion": "neutral"}
+  ]},
+  {"id": "chicken.call_me.1", "kind": "reply", "topic": "call_me", "says": ["판석 아저씨", "고 사장님", "아저씨"], "keys": ["판석아저씨", "고사장", "고사장님", "닭아저씨", "판석씨"], "polish": "allow", "replies": [
+    {"text": "그래, 불렀나? 용건 말해.", "emotion": "neutral"},
+    {"text": "여기 있다. 무슨 일이야?", "emotion": "neutral"},
+    {"text": "음, 이 시간에 누가 불러. 무슨 일이냐?", "emotion": "neutral", "when": {"slot": ["sleep"]}}
+  ]}
+]

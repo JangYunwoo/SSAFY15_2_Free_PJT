@@ -15,7 +15,7 @@ test('사업 패널은 서버 정산 미리보기 · 목표 · 지금 할 일 ·
   try {
     const mod = await vite.ssrLoadModule('/src/components/BusinessPanel.jsx');
     const locked = renderToStaticMarkup(React.createElement(mod.BusinessPanelView, { data: { available: false } }));
-    assert.match(locked, /콘텐츠 여권을 완성하면/);
+    assert.match(locked, /콘텐츠 스탬프을 완성하면/);
 
     const data = {
       available: true, enabled: true, sectors,

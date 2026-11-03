@@ -76,7 +76,7 @@ class HomeDecorPostgresTest {
     }
 
     long pattern(Who w, UUID space, HomeDecorService.Part part, String id, String key) { return decor.paint(w.account, space, part, null, id, key).body().get("price").asLong(); }
-    String column(UUID space, String col) { return db.sql("SELECT " + col + " FROM space_instances WHERE id=?").param(space).query(String.class).single(); }
+    String column(UUID space, String col) { return db.sql("SELECT " + col + " FROM space_instances WHERE id=?").param(space).query(String.class).list().getFirst(); }
 
     @Test void patternsChargeTheirOwnPriceAndReplaceTheColor() {
         Who w = member(20_000);

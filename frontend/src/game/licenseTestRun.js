@@ -4,7 +4,7 @@
 //  - 매 프레임 판정 → 신호등 빨강/초록 · 지금 정지선 빨간 띠 · 지정 주차 칸 노란 ★ · HUD
 //  - 합격하면 판 번호로 서버에 신고 → 면허 발급 (서버가 최소 시간 · 시험장 위치 · 운전 중인지 확인) · 불합격은 [다시 도전]
 //  engine.js 는 이 모듈을 만들고 tick · 상호작용 · api 만 이어 줌
-//  1102: 판마다 무작위 사건 (seed) — 횡단보도를 건너는 동물 · 튀어나오는 공/고양이/아기 오리 · 갈림길 방향 표지 (licenseCritters.js) · 결과 점수표
+//  1102: 판마다 무작위 사건 (seed) — 횡단보도를 건너는 동물 · 돌발 정지로 길을 건너는 강아지/고양이/아기 오리 · 갈림길 방향 표지 (licenseCritters.js) · 결과 점수표
 // ============================================================
 import * as THREE from 'three';
 import { toonMat } from './toon.js';
@@ -18,7 +18,27 @@ import { createLicenseTest, stepLicenseTest, licenseTestHud, licenseScorecard, b
 export const LICENSE_KIOSK = Object.freeze({ x: LINES.start.x + ROAD_W / 2 + 1.5, z: LINES.start.z - 0.4 });
 export const inLicenseYard = (x, z) => x >= YARD.x0 - 1 && x <= CROSS.entryX + 1 && z >= YARD.z0 - 1 && z <= YARD.z1 + 1;
 
-export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, placeCar, returnCar = () => {}, navigateTo, playerPos, member }) {
+// 서버가 지금 위치를 모른다고 답함 (배포 전환 직후 섬 소켓이 옛 서버 · 다시 붙는 중): 섬에 다시 붙고 같은 판으로 다시 신고
+export const POSITION_RETRY = 'island_position';
+export const SUBMIT_RETRIES = 8, SUBMIT_RETRY_MS = 2000;
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+/**
+ * 합격 신고 (send) · 서버가 위치를 모른다(details.retry=island_position)고 하면 섬에 다시 붙고(rejoin) 같은 판으로 다시.
+ * 다른 오류 · 횟수를 넘김 · stale()(그 사이 판을 그만둠) 이면 그 오류를 그대로 던진다. stale 이면 false.
+ */
+export async function submitLicensePass(send, { rejoin = () => {}, retries = SUBMIT_RETRIES, delay = SUBMIT_RETRY_MS, sleep = wait, stale = () => false } = {}) {
+  for (let tries = 0; ; tries++) {
+    try { await send(); return true; }
+    catch (e) {
+      if (e?.details?.retry !== POSITION_RETRY || tries >= retries || stale()) throw e;
+      if (tries % 3 === 0) rejoin(); // 새 서버에 다시 붙어 지금 위치를 알림 → 같은 판으로 다시 채점
+      await sleep(delay);
+      if (stale()) return false;
+    }
+  }
+}
+
+export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, placeCar, returnCar = () => {}, navigateTo, playerPos, member, rejoinIsland = () => {} }) {
   const scene = world.scene;
   const kiosk = { kind: 'licenseTest', x: LICENSE_KIOSK.x, z: LICENSE_KIOSK.z, r: 1.4, label: '🚦 운전면허 시험 보기' };
   world.interactables.push(kiosk);
@@ -61,8 +81,8 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
     run.result = { status: 'checking', title: '채점 중…', message: '감독관이 결과를 확인하고 있어요' };
     const id = run.attemptId, mine = run;
     try {
-      await mainStory.license(id);
-      if (run !== mine) return;
+      const done = await submitLicensePass(() => mainStory.license(id), { rejoin: rejoinIsland, stale: () => run !== mine });
+      if (!done || run !== mine) return;
       sfx.gold();
       const stars = run.state.stars || 1;
       run.result = { status: 'passed', title: '합격! 🎉', message: '운전면허를 발급받았어요. 연습차는 반납했어요. 이제 냥을 내고 첫 차를 사 봐요!',
@@ -70,7 +90,8 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
     } catch (e) {
       if (run !== mine) return;
       sfx.miss();
-      run.result = { status: 'failed', title: '불합격', message: e?.message || '결과를 확인하지 못했어요. 다시 도전해 주세요', scorecard: licenseScorecard(run.state) };
+      const lost = e?.details?.retry === POSITION_RETRY; // 끝까지 섬 위치를 못 받음 (코스 밖이라서가 아님)
+      run.result = { status: 'failed', title: '불합격', message: lost ? '섬 연결을 확인하지 못했어요. 인터넷 연결을 확인하고 다시 도전해 주세요' : e?.message || '결과를 확인하지 못했어요. 다시 도전해 주세요', scorecard: licenseScorecard(run.state, { failed: true }) };
     }
     render();
   }
@@ -128,6 +149,9 @@ function buildKiosk(scene) {
   scene.add(g);
 }
 
+// 돌발 정지 동물: 길가 → 도로 가운데 (초) · 멈춘 뒤 반대쪽 길가까지 (초). 판정 시간(RULES.hazardAhead · hazardSecs)보다 짧게
+const HAZARD_WALK_IN = 0.6, HAZARD_WALK_OUT = 1.6;
+
 // ---------- 시험 중에만 보이는 표시: 신호등 불 · 정지선 빨간 띠 · 주차 칸 ★ ----------
 function buildEffects(scene) {
   const group = new THREE.Group(); group.visible = false; scene.add(group);
@@ -178,14 +202,19 @@ function buildEffects(scene) {
         obj.rotation.y = e.side > 0 ? 0 : Math.PI;
         obj.userData.moving = e.state === 'now' && e.ped < 1;
       } else if (e.id === 'hazard') {
-        const c = coursePoint(e.p), lx = c.dz, lz = -c.dx; // 운전자 왼쪽에서 튀어나와 오른쪽으로 달아남
+        // 1103: 동물이 운전자 왼쪽 길가에서 차 앞 도로로 걸어 들어와 가운데에서 차를 보고 기다림 → 차가 멈추면 오른쪽 길가로 마저 건너감
+        const c = coursePoint(e.p), lx = c.dz, lz = -c.dx, edge = ROAD_W / 2 + 0.5;
         const since = e.state === 'now' ? s.t - e.at : e.end ? s.t - e.end : 0;
         let off = null;
-        if (e.state === 'now') off = 1.7 - Math.min(1, since / 0.35) * 1.7;
-        else if ((e.state === 'done' || e.state === 'miss') && since < 1.2) off = -since * 2.2;
+        if (e.state === 'now') off = edge * (1 - Math.min(1, since / HAZARD_WALK_IN));
+        else if ((e.state === 'done' || e.state === 'miss') && since < HAZARD_WALK_OUT) off = -edge * (since / HAZARD_WALK_OUT);
         obj.visible = off !== null;
-        if (off !== null) { obj.position.set(c.x + lx * off, 0.04, c.z + lz * off); obj.rotation.y = Math.atan2(-lx, -lz); }
-        obj.userData.moving = off !== null && (e.state !== 'now' || since < 0.35);
+        const walking = off !== null && (e.state !== 'now' || since < HAZARD_WALK_IN);
+        if (off !== null) {
+          obj.position.set(c.x + lx * off, 0.04, c.z + lz * off);
+          obj.rotation.y = walking ? Math.atan2(-lx, -lz) : Math.atan2(-c.dx, -c.dz); // 걸을 땐 건너는 쪽 · 서 있을 땐 다가오는 차 쪽
+        }
+        obj.userData.moving = walking;
       } else if (e.id === 'turn') {
         obj.visible = e.state === 'now';
         obj.position.set(ISLAND.x, 1.25 + Math.sin(t * 3) * 0.06, ISLAND.z0 - 0.2);

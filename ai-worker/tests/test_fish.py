@@ -6,6 +6,7 @@ import io
 import json
 import struct
 import unittest
+from unittest import mock
 
 import conftest  # noqa: F401  (puts the worker package on sys.path)
 import numpy as np
@@ -83,6 +84,19 @@ class NormalizeTest(unittest.TestCase):
         _, info = normalize_fish(backwards, 0.4, head_hint="+X")
         self.assertFalse(info["headFlipped"])
         _, info = normalize_fish(backwards, 0.4)
+        self.assertTrue(info["headFlipped"])
+
+    def test_pca_eigenvector_sign_does_not_change_head_decision(self) -> None:
+        original_eigh = np.linalg.eigh
+
+        def opposite_main_axis(covariance: np.ndarray):
+            values, vectors = original_eigh(covariance)
+            vectors[:, int(np.argmax(values))] *= -1
+            return values, vectors
+
+        with mock.patch("seoulisland_worker.fish.np.linalg.eigh", side_effect=opposite_main_axis):
+            _, info = normalize_fish(synthetic_fish(head_positive_x=False), 0.4)
+
         self.assertTrue(info["headFlipped"])
 
     def test_rejects_empty_and_bad_meshes(self) -> None:

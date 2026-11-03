@@ -1,11 +1,11 @@
 [
   {"id": "catchball.go_back.1", "topic": "go_back", "replies": [
-    {"text": "그래. 돔 앞으로 갈게.", "emotion": "neutral"},
-    {"text": "알았어. 공 기다리고 있을 거야.", "emotion": "neutral"}
+    {"text": "응, 돔으로 돌아갈게. 얘기 고마웠어.", "emotion": "happy"},
+    {"text": "알았어. 하던 실험 마저 할게.", "emotion": "neutral"}
   ]},
   {"id": "catchball.resting.1", "topic": "resting", "replies": [
-    {"text": "음, 오늘은 돔 근처에 있을래. 다음에 가자.", "emotion": "neutral"},
-    {"text": "지금은 공책 정리가 먼저야. 다음에사슴.", "emotion": "neutral"},
-    {"text": "머리가 좀 꽉 찼어. 오늘은 쉬어야겠어.", "emotion": "sad"}
+    {"text": "가고 싶은데 오늘은 머리가 꽉 찼어. 다음에 같이 가자.", "emotion": "sad"},
+    {"text": "지금 계산하던 게 거의 풀릴 것 같아서. 다음엔 내가 먼저 부를게.", "emotion": "neutral"},
+    {"text": "어젯밤 공책 쓰다 늦게 자서 오늘은 여기 있을래. 미안.", "emotion": "sad"}
   ]}
 ]

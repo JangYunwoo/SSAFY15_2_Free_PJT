@@ -1,0 +1,46 @@
+[
+  {"id": "parade.music.1", "topic": "music", "replies": [
+    {"text": "삼바 북소리! 둥둥 울리면 발이 저절로 움직여.", "emotion": "happy"},
+    {"text": "신나는 아이돌 노래도 좋아해. 안무는 한 번 보면 다 외워!", "emotion": "happy"}
+  ]},
+  {"id": "parade.sing.1", "topic": "sing", "replies": [
+    {"text": "노래? 코인노래방 가자, 춤까지 풀버전으로 보여 줄게!", "emotion": "happy"},
+    {"text": "라라라~ 여기서 부르면 사람들 모일 텐데, 괜찮아?", "emotion": "happy"}
+  ]},
+  {"id": "parade.food.1", "topic": "food", "replies": [
+    {"text": "엄마 떡볶이! 그거 먹고 자라서 내가 이렇게 매운맛 텐션이야.", "emotion": "happy"},
+    {"text": "축제 거리 꼬치구이도 좋아! 춤추다 하나씩 먹는 맛이 있어.", "emotion": "happy"}
+  ]},
+  {"id": "parade.movie.1", "topic": "movie", "replies": [
+    {"text": "춤 나오는 영화 좋아해! 보다가 일어나서 따라 춰.", "emotion": "happy"},
+    {"text": "무서운 영화는 못 봐. 소리 지르다가 옆 사람 놀래켜.", "emotion": "surprised"}
+  ]},
+  {"id": "parade.drama.1", "topic": "drama", "replies": [
+    {"text": "아이돌 성장 드라마 완전 좋아해! 볼 때마다 울어.", "emotion": "happy"},
+    {"text": "요즘 뭐 재밌어? 추천해 줘, 스트레칭하면서 볼게!", "emotion": "happy"}
+  ]},
+  {"id": "parade.sport.1", "topic": "sport", "replies": [
+    {"text": "운동은 춤이지! 퍼레이드 한 번 돌면 땀이 비 오듯 해.", "emotion": "happy"},
+    {"text": "줄넘기도 잘해! 박자 타는 건 다 자신 있어.", "emotion": "happy"}
+  ]},
+  {"id": "parade.book.1", "topic": "book", "replies": [
+    {"text": "책은 좀 졸려… 대신 무대 의상 잡지는 끝까지 봐!", "emotion": "neutral"},
+    {"text": "만화책은 좋아! 주인공이 무대에 서는 거면 더 좋고.", "emotion": "happy"}
+  ]},
+  {"id": "parade.season.1", "topic": "season", "replies": [
+    {"text": "가을! 축제가 제일 많은 계절이잖아.", "emotion": "happy"},
+    {"text": "장마철은 싫어. 축제가 취소될까 봐 하늘만 보게 돼.", "emotion": "sad"}
+  ]},
+  {"id": "parade.joke.1", "topic": "joke", "replies": [
+    {"text": "춤추는 사람이 제일 싫어하는 날씨는? 박자가 안 맞는 날, 히히!", "emotion": "happy"},
+    {"text": "북은 왜 맨날 신나 있을까? 맞으면서도 둥둥 웃잖아!", "emotion": "happy"}
+  ]},
+  {"id": "parade.game_play.1", "topic": "game_play", "replies": [
+    {"text": "놀이 좋아! 노래방이랑 카트는 언제든 콜이야.", "emotion": "happy"},
+    {"text": "배틀도 해 봤는데 숨어 있는 게 제일 어려워. 자꾸 튀어나가!", "emotion": "happy"}
+  ]},
+  {"id": "parade.gift.1", "topic": "gift", "replies": [
+    {"text": "선물? 꺄, 감동이야, 무대 설 때 꼭 챙길게!", "emotion": "happy"},
+    {"text": "안 줘도 되는데! 너랑 노는 게 제일 큰 선물이야.", "emotion": "happy"}
+  ]}
+]

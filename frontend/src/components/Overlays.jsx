@@ -50,7 +50,8 @@ export function CabRoad() {
 
 // 알림 말풍선 · 지하철/택시 이동 화면
 export default function Overlays() {
-  const t = useUi((s) => s.toast);
+  // 완료 카드(QuestComplete · 미션 완료!)가 떠 있는 동안은 네이비 한 줄 알림을 숨김 (같은 소식을 두 번 · 카드 위에 겹쳐 보였음)
+  const t = useUi((s) => (s.questDone ? null : s.toast));
   const tv = useUi((s) => s.travel);
   const casino = useUi((s) => s.casinoAnnouncement);
   return (

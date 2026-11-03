@@ -560,4 +560,69 @@ class FarmApiTest {
         assertThat(rich.farms().path("farms")).hasSize(1);
         assertThat(lotCount()).as("거절된 두 번째 분양은 새 칸을 만들지 않음").isEqualTo(after);
     }
+
+    @Autowired javax.sql.DataSource dataSource;
+
+    /** V20261102144631: 규칙(한 사람당 하나) 전에 여러 개 받은 텃밭은 칸 많은 것만 남기고 환불 · 농장 빌딩 번호는 빈자리 없이 당김 */
+    @Test
+    void duplicate_farms_keep_the_biggest_refund_the_rest_and_lots_close_up() throws Exception {
+        var a = new User();
+        a.coins(10_000);
+        UUID first = UUID.fromString(a.claim(key(), 201).path("farm").path("farmId").asString());
+        a.call("POST", "/me/farms/" + first + "/expand", key(), null, 200); // 6칸 · 400냥
+        var b = new User();
+        b.coins(10_000);
+        UUID second = UUID.fromString(b.claim(key(), 201).path("farm").path("farmId").asString());
+        b.call("POST", "/me/farms/" + second + "/expand", key(), null, 200);
+        b.call("POST", "/me/farms/" + second + "/expand", key(), null, 200); // 8칸
+        var sold = new User();
+        sold.coins(10_000);
+        UUID soldFarm = UUID.fromString(sold.claim(key(), 201).path("farm").path("farmId").asString());
+        var d = new User();
+        d.coins(10_000);
+        UUID dFarm = UUID.fromString(d.claim(key(), 201).path("farm").path("farmId").asString());
+        // 규칙 전에 두 개 받은 주민처럼 (b 의 텃밭을 a 에게) · 판 텃밭처럼 빈 번호 하나
+        db.sql("UPDATE owned_assets SET owner_player_id=? WHERE id=?").params(a.player, second).update();
+        db.sql("UPDATE property_instances SET released_at=now() WHERE owned_asset_id=?").param(soldFarm).update();
+        db.sql("UPDATE owned_assets SET lifecycle_status='BURNED' WHERE id=?").param(soldFarm).update();
+        UUID firstParcel = db.sql("SELECT parcel_id FROM property_instances WHERE owned_asset_id=?").param(first).query(UUID.class).single();
+        UUID soldParcel = db.sql("SELECT parcel_id FROM property_instances WHERE owned_asset_id=?").param(soldFarm).query(UUID.class).single();
+        long before = a.balance();
+
+        String sql = new String(new org.springframework.core.io.ClassPathResource("db/migration/V20261102144631__farm_lots_one_per_player_compact.sql")
+                .getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        try (var c = dataSource.getConnection(); var s = c.createStatement()) { s.execute(sql); }
+
+        // 칸 많은 텃밭(8칸)만 남고, 6칸 텃밭은 분양가 500 + 넓히기 400 환불 · 메일
+        assertThat(a.farms().path("farms")).hasSize(1);
+        assertThat(a.farms().path("farms").get(0).path("farmId").asString()).isEqualTo(second.toString());
+        assertThat(a.balance()).isEqualTo(before + 900);
+        assertThat(db.sql("SELECT amount FROM coin_transactions WHERE player_id=? AND reason_type='REFUND' AND reason_id=?").params(a.player, first)
+                .query(Long.class).single()).isEqualTo(900);
+        assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id=? AND dedupe_key=?").params(a.player, "farm-dedupe:" + first)
+                .query(Long.class).single()).isOne();
+        // 번호: 1부터 빈자리 없이 · 모두 주인 있음 · 이름이 새 번호와 맞음
+        List<Integer> lots = db.sql("SELECT lot_no FROM farm_lots ORDER BY lot_no").query(Integer.class).list();
+        for (int i = 0; i < lots.size(); i++) assertThat(lots.get(i)).isEqualTo(i + 1);
+        assertThat(db.sql("""
+                SELECT count(*) FROM farm_lots fl WHERE NOT EXISTS (SELECT 1 FROM property_instances pi JOIN owned_assets oa ON oa.id=pi.owned_asset_id
+                  WHERE pi.parcel_id=fl.parcel_id AND pi.released_at IS NULL AND oa.lifecycle_status IN ('ACTIVE','SUSPENDED'))
+                """).query(Long.class).single()).isZero();
+        assertThat(db.sql("""
+                SELECT count(*) FROM farm_lots fl JOIN property_parcels pp ON pp.id=fl.parcel_id
+                WHERE pp.parcel_code LIKE 'FARMTOWER-%' AND pp.name <> '농장 빌딩 ' || ((fl.lot_no-1)/16+1) || '층 ' || ((fl.lot_no-1)%16+1) || '번 텃밭'
+                """).query(Long.class).single()).isZero();
+        int dLot = d.farms().path("farms").get(0).path("lotNo").asInt();
+        assertThat(dLot).isBetween(1, lots.size());
+        assertThat(d.farms().path("farms").get(0).path("farmId").asString()).isEqualTo(dFarm.toString());
+        // 정리한 텃밭 · 빈 번호의 필지는 번호에서 빠지고 판매 중지
+        for (UUID parcel : List.of(firstParcel, soldParcel)) {
+            assertThat(db.sql("SELECT count(*) FROM farm_lots WHERE parcel_id=?").param(parcel).query(Long.class).single()).isZero();
+            assertThat(db.sql("SELECT sale_status FROM property_parcels WHERE id=?").param(parcel).query(String.class).single()).isEqualTo("DISABLED");
+        }
+        // 다음 분양은 맨 뒤 번호
+        var next = new User();
+        next.coins(10_000);
+        assertThat(next.claim(key(), 201).path("farm").path("lotNo").asInt()).isEqualTo(lots.size() + 1);
+    }
 }

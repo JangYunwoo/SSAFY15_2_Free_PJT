@@ -97,6 +97,7 @@ export function buildLandmarks(world, map) {
     };
     fn(ctx, L);
     if (!M.empty) g.add(M.build(VC));
+    if (l.id === 'namsan' || l.id === 'b63') (world.distanceCullExempt ||= []).push(g);
     world.scene.add(g);
     tops[l.id] = new THREE.Box3().setFromObject(g).max.y; // 장소 라벨을 건물 꼭대기 위에 띄우려고
     // 설명 안내판이 없는 랜드마크(홍대 인형뽑기 등)는 landmarkSites.js 한글 이름 ('동네 (이름)' 이면 괄호 안) · 없으면 id
@@ -421,7 +422,7 @@ const B = {
       (world.landmarkTicks ||= []).push((dt, t) => {
         const k = THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9);
         band.visible = k > 0.01; if (!band.visible) return;
-        m.color.setHSL(0.6 + 0.32 * (0.5 - 0.5 * Math.cos(t * 0.3)), 0.85, 0.68); m.opacity = k * 0.85;
+        band.material.color.setHSL(0.6 + 0.32 * (0.5 - 0.5 * Math.cos(t * 0.3)), 0.85, 0.68); band.material.opacity = k * 0.85;
       });
     }
     // 전망대 창 띠 밤 불빛 (멀리서도 타워가 반짝이게 · 빛 번짐 점은 거리로 숨기지 않음)
@@ -778,8 +779,8 @@ const B = {
     sign('가산디지털단지', 'G밸리 가산디지털단지 (금천구)', ['옛 구로공단이 IT 회사들이 모인\n가산디지털단지로 바뀌었어요.'], 1.4, 2.2);
   },
   // ── 영등포구: 국회의사당 · 63빌딩 ──
-  assembly({ M, col, sign, add }) {
-    assemblyHall({ M, add }); // 계단 · 열주 · 청동 돔 · 태극기 (landmarkDetails.js)
+  assembly({ M, col, sign, add, world, l }) {
+    assemblyHall({ M, add, world, l }); // 계단 · 열주 · 청동 돔 · 태극기 (landmarkDetails.js)
     col(-2.6, 2.6, -1.9, 2.0);
     sign('국회의사당', '국회의사당 (영등포구)', ['초록 돔 지붕의 국회의사당이에요.\n여의도는 한강 한가운데 있는 섬이에요.', '봄이면 윤중로에 벚꽃이 가득!'], 1.8, 2.4);
   },
@@ -889,10 +890,10 @@ const B = {
   },
   // ── 송파구: 롯데월드타워 · 석촌호수 ──
   //  롯데월드 (부지 12×11칸 · 배율 1.5 → 모델 ±4 × ±3.67): 동쪽 롯데월드타워·몰 · 서쪽 롯데월드 어드벤처 유리 돔 · 남쪽 앞마당 (석촌호수와 사이 길)
-  lotte({ M, col, sign, add, tree }) {
+  lotte({ M, col, sign, add, tree, world }) {
     const tg = new THREE.Group(), TM = new Merger(); tg.position.set(1.85, 0, -1.25); // 타워는 가운데 기준 모델이라 따로 옮겨 그림
     lotteTower({ M: TM, add: (o) => tg.add(o) });
-    tg.add(TM.build(VC)); add(tg);
+    tg.add(TM.build(VC)); add(tg); (world.distanceCullExempt ||= []).push(tg);
     col(1.85 - 2.1, 1.85 + 2.1, -1.25 - 2.1, -1.25 + 2.1);
     lotteAdventure({ M, add }, -2.0, -0.95, 3.6, 4.3);
     col(-3.85, -0.15, -3.15, 1.2); col(-2.95, -1.05, 1.2, 1.45);

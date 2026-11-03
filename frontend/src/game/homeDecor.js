@@ -1,7 +1,7 @@
 // ============================================================
 //  🎨 논현 홈데코 무늬 (shared/home-decor.json patterns) — 실내 무늬 벽지 · 바닥 · 입구 문 · 계단
 //  - 그림: public/textures/homedecor/<png>.png (scripts/paint-homedecor-pngs.mjs 로 그림)
-//    바닥 · 벽지는 512px 반복 무늬 한 장 = 방에서 TILE_M 미터 · 문 · 계단은 투명 배경 한 장
+//    바닥 · 벽지는 512px 반복 무늬 한 장 = 방에서 TILE_M 미터 · 벽판(wainscot)은 가로로만 반복 · 문 · 계단은 투명 배경 한 장
 //  - 서버 응답 (들어가기 · 내 부동산): wallpaperPattern · floorPattern · door · stairs (id · null 이면 기본)
 //  - 무늬 판은 빛을 받지 않는 재질 (decorMat): 실내 햇살 · 노을 보정이 연보라를 복숭아색으로 바꾸지 않게 그림 색 그대로
 //  - 그림은 처음 쓸 때 한 번 불러옴. 다 오기 전에는 무늬 대표색(swatch) 한 칸으로 칠해 두었다가 바꿔 끼움
@@ -41,12 +41,12 @@ function imageOf(png) {
   return images.get(png);
 }
 
-/** 무늬 그림 텍스처. tiled: 반복 무늬 (판의 UV 는 tileUv 로 미터 단위) · 아니면 한 장 그대로 */
+/** 무늬 그림 텍스처. tiled: 반복 무늬 (판의 UV 는 tileUv 로 미터 단위) · 'x' 면 가로로만 반복 (벽판) · 아니면 한 장 그대로 */
 export function decorTexture(p, { tiled = false } = {}) {
   const e = imageOf(p.png), tex = new THREE.Texture();
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  if (tiled) tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  if (tiled) { tex.wrapS = THREE.RepeatWrapping; tex.wrapT = tiled === 'x' ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; }
   if (e.img) { tex.image = e.img; tex.needsUpdate = true; return tex; }
   // 오기 전: 대표색 한 칸 (투명 그림은 빈 칸) → 오면 바꿔 끼움 (크기가 달라서 GPU 쪽은 버리고 새로 올림)
   const c = document.createElement('canvas'); c.width = c.height = 1;
@@ -78,5 +78,5 @@ export function tileUv(geo, { origin = [0, 0], rotation = 0 } = {}) {
 
 /** 방을 짓기 전에 그 집 무늬 그림을 미리 불러 둠 (없으면 바로 끝남) */
 export function preloadDecor(decor) {
-  return Promise.all(Object.values(decor || {}).filter(Boolean).map((p) => imageOf(p.png).wait));
+  return Promise.all(Object.values(decor || {}).filter(Boolean).flatMap((p) => [p, p.wainscot].filter(Boolean)).map((p) => imageOf(p.png).wait));
 }

@@ -12,7 +12,7 @@ public final class LoungeRules {
         if (bets == null || bets.isEmpty() || bets.size()>100) throw new IllegalArgumentException("베팅 영역을 선택해 주세요.");
         Map<String,Long> merged=new LinkedHashMap<>();
         for (Bet b:bets) {
-            if(b==null || b.amount()<100 || b.amount()%100!=0 || !validTarget(game,b.target())) throw new IllegalArgumentException("베팅은 허용된 영역에 100칩 단위로 추가해 주세요.");
+            if(b==null || b.amount()<10 || b.amount()%10!=0 || !validTarget(game,b.target())) throw new IllegalArgumentException("베팅은 허용된 영역에 10칩 단위로 추가해 주세요.");
             try { merged.merge(b.target(),b.amount(),Math::addExact); }
             catch(ArithmeticException e){throw new IllegalArgumentException("배당을 계산할 수 있는 정수 범위로 베팅해 주세요.");}
         }

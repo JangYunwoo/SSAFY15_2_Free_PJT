@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { batchStaticAvatarMeshes } from './avatarMeshBatch.js';
 import { charMat, basic, blobShadow } from './toon.js';
 import CATALOG, { ITEMS } from '../data/catalog.js';
 import { CUSTOM_ITEMS } from '../data/customization.js';
@@ -7,7 +8,7 @@ import { DRESS_PAINTERS, PAINT_Y0, PAINT_Y1 } from './dressPaint.js';
 import { GARMENT_PAINTERS, paintBeret } from './garmentPaint.js';
 
 // ============================================================
-//  동글스울 캐릭터: 동글동글한 사람·동물 주민
+//  동글서울 캐릭터: 동글동글한 사람·동물 주민
 //  단위 "칸": 전체 키 22칸. 실제 크기 = 칸 × s (s = 키 / 22)
 //   사람·동물 같은 몸: 2등신 (다리 0~4.4, 몸 4.4~10, 머리 10~21.15) · 머리가 어깨보다 훨씬 넓음
 //   사람 얼굴은 머리 앞쪽에 그린 그림, 동물은 입체 눈·코·귀
@@ -2351,6 +2352,7 @@ export class Avatar {
     // 손 소품 (인형 등): 그림 쪽 기준 왼손 (handL) 에 쥐고 몸 앞 옆으로 늘어뜨림 · 미니게임은 제 소품을 쥐므로 handProp 을 숨김
     if (fitting.handAcc) { this.part = 'handAcc'; this.handProp = this.buildHandAcc(this.joints.handL, fitting.handAcc); }
     this.part = 'body';
+    this.meshBatch = batchStaticAvatarMeshes(this);
     blobShadow(this.root, 4.3 * s);
 
     this.height = height;

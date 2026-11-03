@@ -142,7 +142,7 @@ $schema = @{
     }
     required = @("emotion", "action", "place", "speech", "memory")
 }
-$persona = "너는 동글스울의 카페 사장 몽실이야. 친절하고 말이 짧아. 손님에게 반말로 다정하게 대답해. " * 40
+$persona = "너는 동글서울의 카페 사장 몽실이야. 친절하고 말이 짧아. 손님에게 반말로 다정하게 대답해. " * 40
 function Ask($q) {
     $body = @{
         model = $Model; stream = $false; think = $false; keep_alive = "24h"; format = $schema
@@ -205,6 +205,7 @@ if (-not $secret) {
     "WORKER_CREDENTIALS=$Name`:$secret"
     "NPC_RELAY_NAME=$Name"
     "NPC_RELAY_MODEL=$Model"
+    "NPC_RELAY_SLOTS=4"
     "NPC_RELAY_BACKUP=" + $(if ($verdict -eq "fast") { "false" } else { "true" })
 ) | Set-Content -Encoding ASCII $EnvFile
 icacls $EnvFile /inheritance:r /grant:r "$(whoami):F" | Out-Null

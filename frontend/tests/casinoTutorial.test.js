@@ -5,8 +5,8 @@ import { CASINO_TUTORIAL_STEPS, casinoTutorialKey, hasSeenCasinoTutorial, markCa
 
 test('slot and roulette have their own dialogue lines', () => {
   assert.deepEqual(CASINO_TUTORIAL_STEPS.map((step) => step.id), ['slot', 'roulette', 'roulette-floor']);
-  assert.match(CASINO_TUTORIAL_STEPS[0].lines.join(' '), /E.*칩 1개/);
-  assert.match(CASINO_TUTORIAL_STEPS[0].lines.join(' '), /100칩.*99칩/);
+  assert.match(CASINO_TUTORIAL_STEPS[0].lines.join(' '), /E.*칩 10개/);
+  assert.match(CASINO_TUTORIAL_STEPS[0].lines.join(' '), /1,000칩.*100배.*990칩/);
   assert.match(CASINO_TUTORIAL_STEPS[0].lines.join(' '), /결과 확인.*중복 차감하지/);
   assert.match(CASINO_TUTORIAL_STEPS[1].lines.join(' '), /8명/);
   assert.match(CASINO_TUTORIAL_STEPS[1].lines.join(' '), /베팅.*1분/);

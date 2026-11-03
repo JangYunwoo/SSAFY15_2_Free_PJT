@@ -90,7 +90,7 @@ function MaintenanceForm({ open, onDone, act }) {
   const [endsAt, setEndsAt] = useState('');
   const [autoEnd, setAutoEnd] = useState(true);
   const [extendTo, setExtendTo] = useState('');
-  const [message, setMessage] = useState('동글스울 점검 중이에요. 잠시 뒤에 다시 들어와 주세요.');
+  const [message, setMessage] = useState('동글서울 점검 중이에요. 잠시 뒤에 다시 들어와 주세요.');
   const [msg, setMsg] = useState('');
   if (open) {
     return (

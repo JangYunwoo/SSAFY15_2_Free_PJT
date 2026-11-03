@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,7 +40,9 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * POST /api/v1/admin/npc/control { mode: auto|notes|off, reason } → status   (6단계, 감사 기록 NPC_CONTROL)
  * GET /api/v1/admin/npc/reports?limit=100&amp;npc=&amp;handled= → { reports: [{ id, nickname, npc, mode, noteId, speech, reason, at, handledAt, resolution }] }
  * POST /api/v1/admin/npc/reports/{id}/resolve { resolution: fixed|ignored|watch, reason } → { ok }   (6단계, 감사 기록 NPC_REPORT_RESOLVE)
- * POST /api/v1/admin/npc/voice-preview { code, text? } → audio/wav   (4번 작업 2단계 6인방 목소리 시험, TTS 없으면 503)
+ * GET /api/v1/admin/npc/voices → { voices: { code: { sample, settings, revision, customized } } }
+ * PUT /api/v1/admin/npc/voices/{code} { settings, revision, reason } → 저장값 (revision 충돌은 409)
+ * POST /api/v1/admin/npc/voice-preview { code, text?, settings? } → audio/wav (TTS 없으면 503)
  * </pre>
  * capacity 가 null 이면 제한 없음 (이 서버가 로컬 Ollama 를 직접 부름). 숫자는 서버 메모리 집계 ({@code npc.turn} 로그와 같은 값,
  * 다시 켜면 0 부터). 화면에는 시스템 프롬프트 · 비밀값 · 플레이어 대화 원문을 보내지 않는다 (신고 대사 · 사유는 저장할 때 가림, 3단계).
@@ -60,25 +63,67 @@ public class NpcAdminController {
     private final ObjectProvider<NpcRelay> relay;
     private final AdminAuditLog audit;
     private final NpcVoice voice;
+    private final NpcVoiceSettings voiceSettings;
 
-    public NpcAdminController(AdminGuard admins, NpcChatService chat, ObjectProvider<NpcRelay> relay, AdminAuditLog audit, NpcVoice voice) {
+    public NpcAdminController(AdminGuard admins, NpcChatService chat, ObjectProvider<NpcRelay> relay, AdminAuditLog audit, NpcVoice voice, NpcVoiceSettings voiceSettings) {
         this.admins = admins;
         this.chat = chat;
         this.relay = relay;
         this.audit = audit;
         this.voice = voice;
+        this.voiceSettings = voiceSettings;
+    }
+
+    /** 주민 생각 (설계 ai-npc-world S7 · S8) — 없으면(시험) 일지 빈 목록 */
+    private NpcBrain brain;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void brain(NpcBrain brain) {
+        this.brain = brain;
+    }
+
+    /**
+     * 주민 생각 일지 (설계 ai-npc-world 8-5, S8): AI 가 주민마다 다음 할 일을 고른 기록 — 본 후보 · 고른 것 · 이유 · 심판 결과(applied · kept ·
+     * rejected:* · error:*). 최신 먼저 · 서버 메모리 200줄. 관리자만
+     */
+    @GetMapping("/api/v1/admin/npc/brain")
+    public Map<String, Object> brain(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("enabled", brain != null && brain.enabled());
+        out.put("idle", chat.idle());
+        out.put("log", brain == null ? List.of() : brain.log());
+        return out;
+    }
+
+    public record BrainRequest(Boolean enabled, String reason) {
+    }
+
+    /** 주민 생각 켜고 끄기 (끄면 알고리즘 계획표만). 관리자만 · CSRF · 사유 · 감사 기록 */
+    @AdminWrite("NPC_BRAIN")
+    @PostMapping("/api/v1/admin/npc/brain")
+    @Transactional
+    public Map<String, Object> brainSwitch(@CurrentPlayer PlayerPrincipal me, @RequestBody BrainRequest req) {
+        admins.require(me.accountId());
+        String reason = reason(req == null ? null : req.reason());
+        boolean on = req != null && Boolean.TRUE.equals(req.enabled());
+        if (brain != null) {
+            brain.enabled(on);
+        }
+        audit.record(me.playerId(), "NPC_BRAIN", "npc", "brain", reason, Map.of("enabled", on));
+        return brain(me);
     }
 
     /** 목소리 시험 글 최대 길이 (4번 작업 2단계) */
     static final int PREVIEW_MAX = 80;
 
-    /** 목소리 시험 요청: code 6인방 · text 읽을 글 (없으면 프로필 sample) */
-    public record VoicePreviewRequest(String code, String text) {
+    /** 목소리 시험 요청. text가 없으면 기본 문장, settings가 없으면 저장된 설정을 사용한다. */
+    public record VoicePreviewRequest(String code, String text, tools.jackson.databind.JsonNode settings) {
     }
 
     /**
-     * 6인방 서버 목소리 시험 (4번 작업 2단계): 프로필 speed · pitch 로 MeloTTS wav. 관리자만 · CSRF.
-     * 모르는 주민 404 · 80자 넘음 400 · 목소리 서비스가 없거나 실패하면 503 (화면은 브라우저로 듣기만 됨)
+     * 관리자 전용 서버 음성 미리 듣기. 초안 디자인을 전달하면 저장하지 않고 합성한다.
+     * 모르는 주민은 404, 80자 초과 또는 잘못된 설정은 400, 음성 사용 불가는 503이다.
      */
     @AdminWrite(value = "NPC_VOICE_PREVIEW", audited = false)
     @PostMapping("/api/v1/admin/npc/voice-preview")
@@ -90,9 +135,14 @@ public class NpcAdminController {
         if (text.length() > PREVIEW_MAX) {
             throw new ApiProblem(400, "INVALID_MESSAGE", "시험 글은 " + PREVIEW_MAX + "자까지예요.");
         }
+        if (req.settings() != null && !req.settings().isNull() && !NpcVoiceSettings.supports(req.code())) {
+            throw new ApiProblem(404, "NPC_NOT_FOUND", "목소리 설정을 지원하지 않는 주민이에요.");
+        }
+        NpcVoiceSettings.Settings design = req.settings() == null || req.settings().isNull() ? voiceSettings.customized(req.code()) : NpcVoiceSettings.parse(req.settings());
+        if (design != null) design.validate();
         byte[] wav;
         try {
-            wav = voice.speak(text, p.server().speed(), p.server().pitch());
+            wav = voice.speak(req.code(), text, design == null ? p.server().speed() : design.speed(), p.server().pitch(), design);
         } catch (NpcVoice.NpcVoiceException e) {
             wav = null;
         }
@@ -100,6 +150,31 @@ public class NpcAdminController {
             throw new ApiProblem(503, "NPC_VOICE_UNAVAILABLE", "목소리 서비스가 꺼져 있어요.");
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("audio/wav")).body(wav);
+    }
+
+    public record VoiceSaveRequest(tools.jackson.databind.JsonNode settings, tools.jackson.databind.JsonNode revision, String reason) { }
+
+    @GetMapping("/api/v1/admin/npc/voices")
+    public Map<String, Object> voices(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        Map<String, NpcVoiceSettings.Entry> voices = new LinkedHashMap<>();
+        NpcVoiceSettings.supportedCodes().forEach(code -> voices.put(code, voiceSettings.get(code)));
+        return Map.of("voices", voices);
+    }
+
+    @AdminWrite("NPC_VOICE_SETTINGS")
+    @PutMapping("/api/v1/admin/npc/voices/{code}")
+    @Transactional
+    public NpcVoiceSettings.Entry saveVoice(@CurrentPlayer PlayerPrincipal me, @PathVariable String code, @RequestBody VoiceSaveRequest req) {
+        admins.require(me.accountId());
+        String reason = com.ssafy.seoulisland.admin.AdminReason.require(req == null ? null : req.reason());
+        var settings = NpcVoiceSettings.parse(req.settings());
+        long revision = NpcVoiceSettings.integer(req.revision(), Long.MAX_VALUE);
+        var before = voiceSettings.get(code);
+        if (before.revision() != revision) throw new ApiProblem(409, "VOICE_SETTINGS_CONFLICT", "목소리 설정이 변경되었어요. 다시 불러와 주세요.");
+        var entry = voiceSettings.save(code, settings, revision);
+        audit.record(me.playerId(), "NPC_VOICE_SETTINGS", "npc", code, reason, Map.of("before", before, "after", entry));
+        return entry;
     }
 
     @GetMapping("/api/v1/admin/npc/relays")

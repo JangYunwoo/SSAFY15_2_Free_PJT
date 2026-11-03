@@ -100,14 +100,22 @@ export default function CasinoExchange({ engine, player }) {
                 <b>{total == null ? '—' : total.toLocaleString()}{product.ownedUnit}</b>
                 <small>보유 {product.owned.toLocaleString()}{product.ownedUnit}</small>
               </div>
-              <label className="casino-exchange-count">수량
-                <input type="number" min="1" max={maximums[product.direction]} step="1" inputMode="numeric"
-                  aria-label={`${product.name} 교환 수량`} value={quantities[product.direction]} disabled={!!busy}
-                  onChange={(event) => {
-                    setQuantities((old) => ({ ...old, [product.direction]: clampCasinoExchangeInput(event.target.value, maximums[product.direction]) }));
+              <div className="casino-exchange-count">
+                <label>수량
+                  <input type="number" min="1" max={maximums[product.direction]} step="1" inputMode="numeric"
+                    aria-label={`${product.name} 교환 수량`} value={quantities[product.direction]} disabled={!!busy}
+                    onChange={(event) => {
+                      setQuantities((old) => ({ ...old, [product.direction]: clampCasinoExchangeInput(event.target.value, maximums[product.direction]) }));
+                      setNotice(null);
+                    }} />
+                </label>
+                <button type="button" className="casino-exchange-max" aria-label={`${product.name} 최대 수량`}
+                  disabled={!!busy || maximums[product.direction] < 1}
+                  onClick={() => {
+                    setQuantities((old) => ({ ...old, [product.direction]: String(maximums[product.direction]) }));
                     setNotice(null);
-                  }} />
-              </label>
+                  }}>최대</button>
+              </div>
               <button type="button" className="btn casino-exchange-button" disabled={!!busy || maximums[product.direction] < 1}
                 onClick={() => exchange(product.direction)}>{busy === product.direction ? '교환 중…' : '교환'}</button>
               {notice?.direction === product.direction && <p className={`casino-exchange-message${notice.error ? ' error' : ''}`} role="status">{notice.text}</p>}

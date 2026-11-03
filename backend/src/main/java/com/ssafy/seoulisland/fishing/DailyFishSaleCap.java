@@ -37,7 +37,7 @@ public class DailyFishSaleCap {
     private final JdbcClient db;
     private final long cap;
 
-    public DailyFishSaleCap(JdbcClient db, @Value("${app.fishing.daily-sale-cap:1500}") long cap) {
+    public DailyFishSaleCap(JdbcClient db, @Value("${app.fishing.daily-sale-cap:2000}") long cap) {
         this.db = db;
         this.cap = cap;
     }

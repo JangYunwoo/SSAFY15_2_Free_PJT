@@ -1,5 +1,5 @@
 // ============================================================
-//  동글스울 그림체: 3단 툰 셰이딩 · 파스텔 색 · 둥근 상자 · 둥글게 휘는 지평선
+//  동글서울 그림체: 3단 툰 셰이딩 · 파스텔 색 · 둥근 상자 · 둥글게 휘는 지평선
 //  모든 재질·상자는 여기서 만들어요 (월드·랜드마크·미니게임 공통)
 // ============================================================
 import * as THREE from 'three';
@@ -11,9 +11,10 @@ import { PERSON } from './seoulMap.js';
 //  stOn/stP/stC: 캐릭터를 가리는 랜드마크·나무를 살짝 뚫어 보이게 · stR: 뚫는 크기 배율 (섬 PERSON, 건물 안 1)
 export const U = {
   uCurve: { value: 0 },
+  uRenderCenter: { value: new THREE.Vector2() }, uRenderRadius: { value: 0 },
   stP: { value: new THREE.Vector3() }, stC: { value: new THREE.Vector3() }, stOn: { value: 0 }, stR: { value: PERSON },
   night: { value: 0 },
-  // 노을 색 보정 (원래 동글스울 '노을' 팔레트 쪽으로): 0 낮 ~ 1 노을·밤
+  // 노을 색 보정 (원래 동글서울 '노을' 팔레트 쪽으로): 0 낮 ~ 1 노을·밤
   uDusk: { value: 0 }, uNight: { value: 0 },
   // 낮 색 보정 세기 (0 = 그대로, 1 = 따뜻하고 또렷하게). 노을·밤에는 영향 없음
   uDaySoft: { value: 1 },
@@ -22,7 +23,7 @@ export const U = {
 };
 export const WORLD_CURVE = 0.0016;
 
-// 3단 그라데이션 (원래 동글스울과 같은 값)
+// 3단 그라데이션 (원래 동글서울과 같은 값)
 let GRAD = null;
 export function gradientMap() {
   if (GRAD) return GRAD;
@@ -31,7 +32,7 @@ export function gradientMap() {
   return GRAD;
 }
 
-// ---------- 색: 진한 원색을 동글스울 파스텔 쪽으로 ----------
+// ---------- 색: 진한 원색을 동글서울 파스텔 쪽으로 ----------
 const _hsl = {}, _c = new THREE.Color();
 export function soft(c, out = new THREE.Color()) {
   _c.set(c);
@@ -63,7 +64,7 @@ function patch(sh) {
       gl_Position = projectionMatrix * mvPosition;`);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
-      uniform vec3 stP; uniform vec3 stC; uniform float stOn; uniform float stR; uniform float uDusk; uniform float uNight; uniform float uDaySoft; uniform float uLampOn; uniform sampler2D uLampMap; uniform vec4 uLampBox; varying vec3 vStW;
+      uniform vec3 stP; uniform vec3 stC; uniform float stOn; uniform float stR; uniform float uDusk; uniform float uNight; uniform float uDaySoft; uniform float uLampOn; uniform sampler2D uLampMap; uniform vec4 uLampBox; varying vec3 vStW; uniform vec2 uRenderCenter; uniform float uRenderRadius;
       vec3 si_hsv(vec3 c) { vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x); }
       vec3 si_rgb(vec3 c) { vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0); vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www); return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y); }`)
     .replace('#include <fog_fragment>', `
@@ -94,6 +95,9 @@ function patch(sh) {
       #endif
       #include <fog_fragment>`)
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      #ifndef NO_DISTANCE_CULL
+      if (uRenderRadius > 0.0) { vec2 d = vStW.xz - uRenderCenter; if (dot(d, d) >= uRenderRadius * uRenderRadius) discard; }
+      #endif
       #ifndef NO_SEETHROUGH
       if (stOn > 0.5 && vStW.y > 0.35) {
         vec3 dd = stP - stC; float L = length(dd); vec3 n = dd / L;
@@ -112,6 +116,14 @@ export function stylize(m) {
   m.clone = cloneWithPatch;
   return m;
 }
+// 월드 거리 숨김에서 원거리 랜드마크만 예외로 둔다.
+// 공유 재질에 define을 붙이면 같은 재질을 쓰는 다른 건물도 예외가 되므로 복사본을 만든다.
+export function distanceCullExemptMaterial(material) {
+  const copy = material.clone();
+  copy.defines = { ...copy.defines, NO_DISTANCE_CULL: '' };
+  copy.needsUpdate = true;
+  return copy;
+}
 // three 의 material.clone() 은 onBeforeCompile · customProgramCacheKey 를 안 옮김 → 복사본은 지평선이 안 휨
 //  멀리서 보면 땅은 휘어 내려가고 복사본만 그 자리 높이에 남아 하늘에 뜬 신기루처럼 보임 (농부의마켓 분수 물막)
 //  → 복사할 때 그 순간의 패치(이어 붙인 패치 포함)와 패치가 보는 defines(NO_GRADE 등 · 이것도 안 옮겨짐)를 같이 옮김
@@ -124,7 +136,7 @@ function cloneWithPatch() {
 // 패널 미리보기(차고 · 꾸미기 같은 작은 따로 그리는 장면): 툰 재질은 섬 · 건물 안과 셰이더 값(U)을 같이 쓴다.
 //  그대로 그리면 건물 안 "가림 뚫기"(stOn: 카메라 ~ 주인공 사이, 높이 0.35 위를 버림)가 원점 근처 미리보기 몸을 잘라
 //  아래 테두리만 남은 그릇 모양이 되고, 휘는 지평선 · 노을 · 가로등 빛도 섞인다 → 그리는 동안만 끄고 되돌린다
-export const WORLD_ONLY = ['uCurve', 'stOn', 'uDusk', 'uNight', 'uLampOn'];
+export const WORLD_ONLY = ['uCurve', 'uRenderRadius', 'stOn', 'uDusk', 'uNight', 'uLampOn'];
 export function renderOffWorld(renderer, scene, camera) {
   const saved = WORLD_ONLY.map((k) => U[k].value);
   for (const k of WORLD_ONLY) U[k].value = 0;
@@ -230,7 +242,7 @@ export function rbox(w, h, d) {
   return g;
 }
 
-// 바닥에 깔리는 동그란 그림자 (원래 동글스울 방식: 그림자 맵 대신 부드러운 원)
+// 바닥에 깔리는 동그란 그림자 (원래 동글서울 방식: 그림자 맵 대신 부드러운 원)
 let blobGeo = null, blobMat = null;
 export function blobShadow(parent, r = 0.5, y = 0.03) {
   blobGeo ||= (() => { const g = new THREE.CircleGeometry(1, 20); g.rotateX(-Math.PI / 2); return g; })();

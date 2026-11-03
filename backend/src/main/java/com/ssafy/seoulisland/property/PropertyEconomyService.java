@@ -177,7 +177,7 @@ public class PropertyEconomyService {
         m.put("paybackMinutes", PropertyIncome.payback(price, net));
         m.put("offlineCapMinutes", rs.getInt("offline_cap_minutes"));
         m.put("status", status);
-        m.put("ownerName", owner == null ? "동글스울 분양소" : rs.getString("owner_name"));
+        m.put("ownerName", owner == null ? "동글서울 분양소" : rs.getString("owner_name"));
         // 남의 집(단독주택 · 주거 단지 세대)은 누구나 들어가 구경 (PropertyVisits.VISITABLE)
         if (owner != null && PropertyVisits.VISITABLE.contains(rs.getString("property_class"))) m.put("spaceId", rs.getObject("space_id"));
         List<String> blockers = new ArrayList<>();

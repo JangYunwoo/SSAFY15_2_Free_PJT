@@ -46,7 +46,7 @@
   {"id": "fashion.about_rangi.1", "kind": "reply", "topic": "about_rangi", "says": ["김싸피 알아?"], "keys": ["김싸피", "싸피", "지킴이"], "replies": [
     {"text": "광장 지킴이 말이지, 이름은 들어 봤어. 덩치 크다던데.", "emotion": "neutral"}
   ], "polish": "allow"},
-  {"id": "fashion.about_claw.1", "kind": "reply", "topic": "about_claw", "says": ["탕탕 알아?"], "keys": ["탕탕", "인형뽑기"], "replies": [
-    {"text": "레미 옆 가게 고양이? 말이 많다는 건 들었어.", "emotion": "neutral"}
+  {"id": "fashion.about_claw.1", "kind": "reply", "topic": "about_claw", "says": ["태훈 아저씨 알아?"], "keys": ["태훈", "도태훈", "인형뽑기"], "replies": [
+    {"text": "레미 옆 인형뽑기 가게 아저씨? 말수는 적고 계산이 빠르다고 들었어.", "emotion": "neutral"}
   ], "polish": "allow"}
 ]

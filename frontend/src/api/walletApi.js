@@ -27,7 +27,7 @@ export const walletApi = {
 //  찾는 순서: 여기 따로 둔 것 → 텃밭 씨앗 · 작물(shared/crops.json) → 옷 · 소품 · 가구 · 얼굴(shared/customization.json · items.json)
 export const ITEMS = {
   FRUIT: { name: '과일', icon: '🍎' },
-  VEHICLE_TEMPLATE_SEOUL_CAR: { name: '동글스울 자동차', icon: '🚗' },
+  VEHICLE_TEMPLATE_SEOUL_CAR: { name: '동글서울 자동차', icon: '🚗' },
   FLOWER_BOUQUET: { name: '꽃다발', icon: '💐' },
   CASINO_CHIP: { name: '카지노 칩', image: `${import.meta.env?.BASE_URL || '/'}assets/casino-chip-red-45deg.png` },
 };

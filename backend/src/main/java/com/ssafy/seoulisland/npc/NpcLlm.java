@@ -22,6 +22,14 @@ interface NpcLlm {
         return Optional.empty();
     }
 
+    /**
+     * 한가할 때 하는 생각 (설계 ai-npc-world 8-3, S7): 주민이 다음에 할 일 고르기처럼 급하지 않은 일. 플레이어 대화가 줄에 있으면 뒤로 밀리고,
+     * 짧게 기다린다. 기본은 보통 대답과 같다 (이 서버 PC 의 Ollama 직접)
+     */
+    default String think(List<Message> messages) {
+        return complete(messages);
+    }
+
     /** 지금 동시에 대화를 받을 수 있는 자리 수 ({@link NpcSeats}). 기본은 제한 없음 (이 서버가 직접 부르는 로컬 Ollama) */
     default int capacity() {
         return Integer.MAX_VALUE;
@@ -35,6 +43,14 @@ interface NpcLlm {
     /** 목소리가 밀리고 있나 (그러면 새 대화는 브라우저 목소리로) */
     default boolean voiceSlow() {
         return false;
+    }
+
+    default int voiceCapacity(String kind) {
+        return voiceCapacity();
+    }
+
+    default boolean voiceSlow(String kind) {
+        return voiceSlow();
     }
 
     /** 모델을 미리 메모리에 올려 둔다 (첫 대답이 늦지 않게). 기본은 아무것도 안 함 */
