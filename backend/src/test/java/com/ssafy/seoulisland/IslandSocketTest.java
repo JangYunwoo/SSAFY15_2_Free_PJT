@@ -127,10 +127,17 @@ class IslandSocketTest {
     @AfterEach
     void closeAll() throws Exception {
         for (Client c : clients) {
-            if (c.session.isOpen()) {
-                c.send(Map.of("t", "bye")); // 직접 나감: 퇴장 유예 없이 바로 (다음 테스트의 인원 수에 남지 않게)
-                c.session.close();
-            }
+            closeSession(c.session);
+        }
+    }
+
+    static void closeSession(WebSocketSession session) throws Exception {
+        try {
+            if (session.isOpen()) session.sendMessage(new TextMessage("{\"t\":\"bye\"}"));
+        } catch (IllegalStateException error) {
+            if (session.isOpen()) throw error;
+        } finally {
+            session.close();
         }
     }
 

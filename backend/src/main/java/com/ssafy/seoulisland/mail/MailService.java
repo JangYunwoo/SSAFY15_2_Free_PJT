@@ -71,7 +71,7 @@ public class MailService {
             """).params(player, kind.name(), cut(title, 80), cut(body, 300), json.writeValueAsString(data == null ? Map.of() : data), dedupeKey,
                         coins, reasonType, operation)
                 .query((rs, i) -> view(rs.getLong("id"), kind.name(), cut(title, 80), cut(body, 300), data, rs.getTimestamp("created_at").toInstant(), false,
-                        coins, false, CITY_HALL_KEYS.contains(dedupeKey)))
+                        coins, false, isCityHallMail(dedupeKey)))
                 .optional();
         if (row.isEmpty()) return false;
         Map<String, Object> msg = new LinkedHashMap<>();
@@ -95,7 +95,7 @@ public class MailService {
             """).params(id, me).query(ATTACHMENT).optional().orElseThrow(() -> new ApiProblem(404, "MAIL_NOT_FOUND", "메일을 찾지 못했어요."));
         if (a.coins() == null) throw new ApiProblem(409, "MAIL_NO_ATTACHMENT", "받을 냥이 없는 메일이에요.");
         if (a.claimed()) throw new ApiProblem(409, "MAIL_ALREADY_CLAIMED", "이미 받은 냥이에요.");
-        if (CITY_HALL_KEYS.contains(a.dedupeKey()))
+        if (isCityHallMail(a.dedupeKey()))
             throw new ApiProblem(409, "CLAIM_AT_CITY_HALL", "서울시청 민원실에 가서 받을 수 있어요.");
         return credit(me, a);
     }
@@ -151,7 +151,7 @@ public class MailService {
             """).param("me", me).param("before", before).param("limit", PAGE + 1)
                 .query((rs, i) -> view(rs.getLong("id"), rs.getString("kind"), rs.getString("title"), rs.getString("body"),
                         json.readValue(rs.getString("data"), Map.class), rs.getTimestamp("created_at").toInstant(), rs.getBoolean("read"),
-                        (Long) rs.getObject("attachment_coins"), rs.getBoolean("claimed"), CITY_HALL_KEYS.contains(rs.getString("dedupe_key"))))
+                        (Long) rs.getObject("attachment_coins"), rs.getBoolean("claimed"), isCityHallMail(rs.getString("dedupe_key"))))
                 .list());
         boolean more = items.size() > PAGE;
         if (more) items = new ArrayList<>(items.subList(0, PAGE));
@@ -195,6 +195,10 @@ public class MailService {
         // 첨부 냥 (없으면 키 없음) · claimAt=cityhall 이면 메일함 [받기] 대신 서울시청 민원실에서 받음
         if (coins != null) m.put("attachment", cityHall ? Map.of("coins", coins, "claimed", claimed, "claimAt", "cityhall") : Map.of("coins", coins, "claimed", claimed));
         return m;
+    }
+
+    private static boolean isCityHallMail(String key) {
+        return key != null && CITY_HALL_KEYS.contains(key);
     }
 
     private static String cut(String s, int max) {
