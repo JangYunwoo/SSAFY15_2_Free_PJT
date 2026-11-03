@@ -9,6 +9,7 @@ import { NpcWalker } from './npcWalker.js';
 import { residentDef, hostCode } from './npcResidents.js';
 import { lifeSpot } from './npcLife.js';
 import { SIX_NPCS } from './sixNpcs.js';
+import { shouldRenderAiNpc } from './aiNpcVisibility.js';
 
 // ============================================================
 //  🤖 로컬 LLM NPC: 광화문광장 시작 지점 양옆의 김싸피(파란 셔츠 청년) · 몽실 사장(복덕방 양)
@@ -58,7 +59,7 @@ export const BORI = {
   stuck: '어머, 바구니가 무거워서… 조금 있다 다시 해요.',
 };
 // AI 주민 6인방 (4번 작업 3단계, sixNpcs.js): offset 대신 자기 집 지점(home · near)에서 시작해 계획표대로 자기 동네를 오감
-export const LLM_NPCS = [RANGI, MONGSIL, ...SIX_NPCS];
+export const LLM_NPCS = [RANGI, MONGSIL, ...SIX_NPCS.filter(({ code }) => shouldRenderAiNpc(code))];
 
 // 대화창 늘 있는 버튼 줄 · 버튼 미리 상태 (회색 · 풀리는 시각 · 약속 잡기) — npcButtons.js (설계 14-2 9단계)
 export { NPC_ROW, npcRow, npcHint, statusStale, MODE_DOT, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, hasOffer, pressOffer } from './npcButtons.js';
