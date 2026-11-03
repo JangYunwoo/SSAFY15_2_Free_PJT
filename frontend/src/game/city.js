@@ -328,7 +328,7 @@ function palmTree(K, lod) {
 }
 
 // lod: 멀리 있는 나무 구역용 (world.update 가 거리로 바꿔 끼움) · 잎을 크고 적게, 줄기 · 고깔은 성기게, 뿌리 혹은 뺌
-const TREE_LOD_LEAF = 1.45; // 먼 나무 잎 크기 배율 (잎 수는 이 제곱만큼 줄어듦)
+const TREE_LOD_LEAF = 1.7; // 먼 나무 잎 크기 배율 (잎 수는 이 제곱만큼 줄어듦)
 const treeCache = {};
 export function treeGeometry(kind, lod = false) {
   const key = lod ? `${kind}:lod` : kind;
