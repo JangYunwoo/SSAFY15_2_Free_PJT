@@ -12,7 +12,8 @@ import { ui } from '../../src/game/ui.js';
 import '../../src/styles/style.css';
 import '../../src/styles/casino-controls.css';
 
-const snapshot = { wallet: { balance: 10000 }, history: {}, activeRound: null, lastRound: null };
+const fixtureParams = new URLSearchParams(location.search);
+const snapshot = { wallet: { balance: fixtureParams.has('lowBalance') ? 50 : 10000 }, history: {}, activeRound: null, lastRound: null };
 const localResponses = new Map([
   ['GET /api/v1/me', { player: { id: 'fixture-player' } }],
   ['GET /api/v1/auth/csrf', { headerName: 'X-Fixture-CSRF', token: 'local-only' }],
@@ -24,13 +25,27 @@ const localResponses = new Map([
   ['POST /api/v1/casino/blackjack/window/close', null],
   ['GET /api/v1/casino/chips', { coinBalance: 200000000, chipBalance: 10500 }],
 ]);
-window.casinoFixture = { requests: [], blocked: [], api: 'All API responses are local fixture data. Unknown requests are blocked. No backend writes.' };
+const settledCommands = new Map();
+window.casinoFixture = { requests: [], commands: [], blocked: [], api: 'All API responses are local fixture data. Unknown requests are blocked. No backend writes.' };
 const originalFetch = window.fetch.bind(window);
 window.fetch = async (input, init = {}) => {
   const url = new URL(typeof input === 'string' ? input : input.url, location.href);
   if (!url.pathname.startsWith('/api/')) return originalFetch(input, init);
   const key = `${init.method || input.method || 'GET'} ${url.pathname}`;
   window.casinoFixture.requests.push(key);
+  if (key === 'POST /api/v1/casino/lounge/enter' && fixtureParams.has('connectionError')) return new Response(JSON.stringify({ message: '서버에 연결할 수 없어요.' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+  if (key === 'POST /api/v1/casino/lounge/rounds') {
+    const requestKey = new Headers(init.headers).get('Idempotency-Key');
+    window.casinoFixture.commands.push({ key: requestKey, player: new Headers(init.headers).get('X-Lounge-Player-ID') });
+    if (settledCommands.has(requestKey)) return new Response(JSON.stringify(settledCommands.get(requestKey)), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    const { game, bets } = JSON.parse(init.body);
+    const wagerTotal = bets.reduce((sum, bet) => sum + bet.amount, 0);
+    snapshot.wallet.balance -= wagerTotal;
+    snapshot.lastRound = { id: 'fixture-round', game, state: 'SETTLED', bets, wagerTotal, payoutTotal: 0, net: -wagerTotal, balanceAfter: snapshot.wallet.balance, visible: { number: 0 }, settlement: bets.map(bet => ({ target: bet.target, wager: bet.amount, payout: 0, net: -bet.amount })) };
+    settledCommands.set(requestKey, structuredClone(snapshot));
+    if (fixtureParams.has('retry') && window.casinoFixture.commands.length === 1) return new Response(JSON.stringify({ message: '응답을 다시 확인해 주세요.' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify(snapshot), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
   if (key === 'POST /api/v1/casino/chips/exchange') {
     const { direction, quantity } = JSON.parse(init.body);
     const wallet = localResponses.get('GET /api/v1/casino/chips');
