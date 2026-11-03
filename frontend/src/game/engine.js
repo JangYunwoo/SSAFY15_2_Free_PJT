@@ -17,6 +17,7 @@ import { enterDedicatedBattle } from './battleEntryRoute.js';
 import {renderMinigameScene} from './minigameRendering.js';
 import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
 import { sfx } from './sfx.js';
+import { sampleWorldResolution } from './worldResolution.js';
 import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
 import { Tour, VIEW as TOUR_VIEW } from './tour.js';
 import { U, WORLD_CURVE, basic } from './toon.js';
@@ -4489,16 +4490,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   // 🐞 버그 신고에 붙일 FPS (1초 평균)
   let fps = 0, fpsN = 0, fpsT0 = 0;
-  // 섬이 3초 내리 40fps 아래면 그리는 해상도를 0.25 씩 내림 (1배까지) · 다시 올리진 않음: 오르내릴 때마다 화면 버퍼를 새로 잡아 그 프레임이 끊김
+  // 섬이 2초 내리 55fps 아래면 그리는 해상도를 0.25 씩 내림 (1배까지) · 다시 올리진 않음: 오르내릴 때마다 화면 버퍼를 새로 잡아 그 프레임이 끊김
   //  모드가 막 바뀐 뒤 · 탭을 가렸다 돌아온 1초는 셈에서 뺌 (불러오기 · 멈춤이라 느린 게 아님)
   let slowSecs = 0, fpsMode = '';
   function adaptResolution(span) {
-    if (mode !== 'world' || fpsMode !== mode || span > 1500) { slowSecs = 0; fpsMode = mode; return; }
-    slowSecs = fps < 40 ? slowSecs + 1 : 0;
     const pr = renderer.getPixelRatio();
-    if (slowSecs < 3 || pr <= 1) return;
-    renderer.setPixelRatio(Math.max(1, pr - 0.25));
-    slowSecs = 0;
+    const sample = sampleWorldResolution({ fps, span, pixelRatio: pr, slowSamples: slowSecs, active: mode === 'world' && fpsMode === mode });
+    fpsMode = mode;
+    slowSecs = sample.slowSamples;
+    if (sample.changed) renderer.setPixelRatio(sample.pixelRatio);
   }
   function frame(ts) {
     timer.update(ts);
