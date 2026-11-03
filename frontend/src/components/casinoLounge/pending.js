@@ -1,5 +1,4 @@
-export function pendingStorageKey(mode, playerId) {
-  if (mode === 'practice') return 'casino-lounge-pending:practice';
+export function pendingStorageKey(playerId) {
   if (!playerId || typeof playerId !== 'string') throw new Error('로그인한 플레이어 확인이 필요해요.');
   return `casino-lounge-pending:server:${playerId}`;
 }
@@ -11,7 +10,7 @@ export function requireSamePlayer(expected, actual) {
   }
   return actual;
 }
-export function loadOwnedPending(storage, mode, playerId) {
-  const key = pendingStorageKey(mode, playerId);
+export function loadOwnedPending(storage, playerId) {
+  const key = pendingStorageKey(playerId);
   try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; }
 }
