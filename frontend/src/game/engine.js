@@ -114,7 +114,7 @@ import { Tutorial } from './tutorial.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
 import { adoptVoices, speakingVoice } from './npcVoiceProfile.js';
 import { npcApi } from '../api/npcApi.js';
-import { createRequestMarks, requestMarksActive, requestMarkSymbol, requestMarkList, REQUEST_MARK_RANGE, REQUEST_MARK_REFRESH_MS } from './requestMarks.js';
+import { createRequestMarks, requestMarksActive, requestMarkSymbol, requestMarkList, npcRequestQuests, npcRequestQuestCode, REQUEST_MARK_RANGE, REQUEST_MARK_REFRESH_MS } from './requestMarks.js';
 import { questMarkerHeight } from './questMarker.js';
 import { gameProgressApi } from '../api/gameProgressApi.js';
 import { gameSeasonApi } from '../api/gameSeasonApi.js';
@@ -1165,20 +1165,30 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   // 🙋 주민 부탁 머리 위 표시 (1103, requestMarks.js): 부탁 미션 중 · 할 일 있는 가까운 걸어 다니는 주민만
   const requestMarks = createRequestMarks(world.scene);
-  let requestMarkStates = new Map(), requestMarkAt = 0, requestMarkLoading = false;
+  // 같은 수첩으로 📖 받은 퀘스트 칸의 주민 부탁도 채움 (ui.npcRequests): 받은 부탁 · 했음 → 끝내면 빠짐 (회원이면 미션 단계와 상관없이)
+  let requestMarkStates = new Map(), requestMarkAt = 0, requestMarkLoading = false, requestMarkAgain = false;
   function refreshRequestMarks(force = false) {
-    if (!requestMarksActive(mainStory.snapshot, save.member && save.authenticated)) {
-      if (requestMarkStates.size) { requestMarkStates = new Map(); ui.set({ requestMarks: [] }); }
+    const member = save.member && save.authenticated;
+    if (!requestMarksActive(mainStory.snapshot, member) && requestMarkStates.size) { requestMarkStates = new Map(); ui.set({ requestMarks: [] }); }
+    if (!member) {
+      if (ui.get().npcRequests?.length) ui.set({ npcRequests: [] });
       return;
     }
     const now = performance.now();
-    if (requestMarkLoading || (!force && now - requestMarkAt < REQUEST_MARK_REFRESH_MS)) return;
+    if (requestMarkLoading) { if (force) requestMarkAgain = true; return; }
+    if (!force && now - requestMarkAt < REQUEST_MARK_REFRESH_MS) return;
     requestMarkLoading = true; requestMarkAt = now;
     npcApi.notebook().then((n) => {
+      if (!(save.member && save.authenticated)) return;
+      ui.set({ npcRequests: npcRequestQuests(n?.residents) });
+      if (!requestMarksActive(mainStory.snapshot, true)) return;
       const list = requestMarkList(n?.residents);
       requestMarkStates = new Map(list.map((r) => [r.code, r.state]));
       ui.set({ requestMarks: list });
-    }).catch(() => {}).finally(() => { requestMarkLoading = false; });
+    }).catch(() => {}).finally(() => {
+      requestMarkLoading = false;
+      if (requestMarkAgain) { requestMarkAgain = false; refreshRequestMarks(true); }
+    });
   }
   function updateRequestMarks(p, t) {
     refreshRequestMarks();
@@ -5268,13 +5278,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         // 부탁을 끝내면 퀘스트 완료와 같은 큰 카드 (+N냥 · 냥 날아가기). 새 부탁 · 선물은 지금처럼 토스트
         if (r.state === 'done') {
           sfx.gold();
-          questCompleted({ code: `npc-request:${d.talk.def.code}`, title: `${d.baseName || d.talk.def.name}의 부탁`, coins: r.bells || 0, icon: '🙋',
+          questCompleted({ code: npcRequestQuestCode(d.talk.def.code), title: `${d.baseName || d.talk.def.name}의 부탁`, coins: r.bells || 0, icon: '🙋',
             heading: '부탁 완료!', kicker: 'NEIGHBOR REQUEST', note: r.bells > 0 ? null : '친밀도가 올랐어요 (오늘 받을 냥은 다 받았어요)' });
         } else {
           const note = requestToast(r);
           if (note) toast(note);
         }
         if (r.told) toast(r.told, 4200); // 다른 주민이 이 주민에게 전해 달라던 말을 전함 (1103: [부탁 있어?] 만 눌러도) → 돌아가서 알리기
+        if (r.state === 'asked' || r.state === 'done' || r.told) refreshRequestMarks(true); // 📖 받은 퀘스트 칸에 바로 넣기 · 빼기
         d.accept = r.state === 'asked'; // 새 부탁이면 [🙋 부탁 있어?] 자리에 [👍 수락하기] — 누르면 대화창을 닫음
         if (dialog === d) showNpcReply(d, r);
         return;
