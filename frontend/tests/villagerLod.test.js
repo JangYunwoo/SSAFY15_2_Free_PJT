@@ -42,3 +42,24 @@ test('distant villagers use one proxy and restore their full avatar nearby', () 
   assert.ok(villager.lodParts.some((part) => part.visible));
   assert.equal(animations, 1);
 });
+
+test('disposing a distant villager removes its visible LOD proxy', () => {
+  const world = {
+    scene: new THREE.Scene(),
+    groundY: () => 0,
+    addCollider() {},
+  };
+  const host = {
+    name: 'test host',
+    tag: '#ffffff',
+    look: { type: 'human', shirt: '#8b6b52', pants: '#15151b', skin: '#d9a36f', hair: '#c8bea3' },
+  };
+  const villager = new Villager(world, host, 4, 6, 0);
+
+  villager.update(1 / 60, 1, { x: 40, z: 6 });
+  assert.equal(villager.lodProxy.visible, true, 'precondition: the old host is using its distant proxy');
+
+  villager.dispose();
+  assert.equal(villager.av.root.parent, null);
+  assert.equal(villager.lodProxy.parent, null, 'the replaced host must not leave an orphan proxy in the scene');
+});

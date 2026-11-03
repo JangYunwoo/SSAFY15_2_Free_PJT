@@ -191,7 +191,7 @@ export function adoptHostResident(world, code, person, { whereIs = () => null, l
   const post = world.interactables.find((i) => i.kind === 'minigame' && hostCode(i) === code && i.villager);
   if (!post?.host || post.resident) return null;
   const v = post.villager, def = residentDef(code, post.host, person);
-  world.scene.remove(v.av.root);
+  v.dispose();
   const at = world.villagers.indexOf(v);
   if (at >= 0) world.villagers.splice(at, 1);
   if (v.collider) world.removeCollider(v.collider);
