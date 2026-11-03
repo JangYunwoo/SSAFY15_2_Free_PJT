@@ -75,3 +75,20 @@ test('fish size follows a 160cm resident: small fish palm-sized, big fish up to 
   assert.ok(Math.abs(caughtFishLength(40) - 40 * CM) < 1e-9, 'a 40cm fish is 40cm next to a 160cm person');
   assert.ok(Math.abs(caughtFishLength(250) - PERSON_HEIGHT) < 1e-9, 'the biggest fish is as long as a person is tall');
 });
+
+// Value: protects=몸통 면이 바깥을 봐서 눈알이 몸에 붙어 보이고 반대편 눈이 비치지 않음; fails_when=몸통 삼각형 감는 순서가 뒤집혀 안쪽 면이 그려짐(눈이 떠 보임); why_new=섬 방식으로 다시 만든 몸통; seam=buildCaughtFish 의 body; no_claim=보기 좋음
+test('the body faces outward so the eyes sit on it', () => {
+  for (const shape of CAUGHT_FISH_BODIES) {
+    const geo = buildCaughtFish({ shape }).getObjectByName('body').geometry;
+    const pos = geo.attributes.position, idx = geo.index, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    let out = 0, total = 0;
+    for (let i = 0; i < idx.count; i += 3) {
+      a.fromBufferAttribute(pos, idx.getX(i)); b.fromBufferAttribute(pos, idx.getX(i + 1)); c.fromBufferAttribute(pos, idx.getX(i + 2));
+      const n = new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a));
+      if (n.lengthSq() < 1e-14) continue;
+      const mid = a.clone().add(b).add(c).divideScalar(3);
+      total++; if (n.y * mid.y + n.z * mid.z > 0) out++;
+    }
+    assert.ok(out / total > 0.9, `${shape} body triangles face outward (${out}/${total})`);
+  }
+});
