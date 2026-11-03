@@ -5,7 +5,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import { FISH_SHAPES, fishFront, fishSilhouette } from '../src/fishdex/fishSilhouette.js';
-import { fishSilhouetteSvg, fishSvg } from '../src/fishdex/fishArt.js';
+import { fishArt, fishSilhouetteSvg, fishSvg } from '../src/fishdex/fishArt.js';
 import { catchText } from '../src/game/worldSeaFishing.js';
 import { cardTitle, filterSpecies, hintText, rate, sortSpecies } from '../src/fishdex/fishDexView.js';
 
@@ -61,11 +61,11 @@ test('every shape draws a side and a front view tinted by the species color, unk
     const head = fishSvg({ shape, color: '#3a8f5c', name: '테스트' }, `t-${shape}`, 'front');
     assert.match(side, /viewBox="0 0 120 60"[^>]*aria-label="테스트 옆모습 그림"/);
     assert.match(head, /viewBox="0 0 60 60"[^>]*aria-label="테스트 앞모습 그림"/);
-    assert.match(side + head, /#3a8f5c/, 'species color fills the body');
+    assert.ok((side + head).includes(fishArt({ color: '#3a8f5c' }).base), 'species color (island-softened) fills the body');
     assert.ok(head.includes(`clip-path="url(#t-${shape}-front)"`), `${shape} front clip id`);
   }
   assert.equal(fishFront('brand-new-shape').body, fishFront('stream').body);
-  assert.match(fishSvg({ color: 'nope' }), /#7a8b99/, 'bad color falls back to a neutral grey');
+  assert.equal(fishArt({ color: 'nope' }).base, fishArt({ color: '#7a8b99' }).base, 'bad color falls back to a neutral grey');
   assert.match(fishSvg({ shape: 'deep' }, 'a"b<'), /^<svg class="fish-art side"/, 'id is sanitised');
 });
 
@@ -85,7 +85,7 @@ test('fish picture shows an unknown silhouette without the name and a colored fi
     assert.equal(unknown, renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { shape: 'deep', obtained: false } })));
     const known = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { shape: 'deep', obtained: true, name: '참돔', color: '#d67768' } }));
     assert.match(known, /참돔 옆모습 그림/);
-    assert.match(known, /#d67768/);
+    assert.ok(known.includes(fishArt({ color: '#d67768' }).base), 'caught fish shows its (island-softened) color');
     const front = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { shape: 'deep', obtained: true, name: '참돔', color: '#d67768' }, view: 'front' }));
     assert.match(front, /참돔 앞모습 그림/);
     const views = renderToStaticMarkup(React.createElement(mod.FishViews, { species: { code: 'SEA_BREAM', shape: 'deep', obtained: true, name: '참돔', color: '#d67768', grade: 'S' } }));
