@@ -27,7 +27,7 @@ public class LoungeController {
         for(JsonNode bet:body.path("bets")) {
             JsonNode amount=bet.path("amount");
             if(!bet.path("target").isString() || !amount.isIntegralNumber()
-                    || amount.asDouble()<100 || !amount.canConvertToLong()) throw invalidInput();
+                    || amount.asDouble()<10 || !amount.canConvertToLong()) throw invalidInput();
             bets.add(new LoungeRules.Bet(bet.path("target").asString(),amount.asLong()));
         }
         return new LoungeService.StartRequest(body.path("game").asString(),bets);
