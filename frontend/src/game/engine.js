@@ -4677,6 +4677,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           : `${checkpoint.label} 체크 완료 · 화살표를 계속 따라가세요.`))
         .catch(() => {})
         .finally(() => { mainStoryTour.sending = false; });
+    } else if (!mainStoryTour.sending) {
+      // 반대로 돌았다: 다음 칸이 아닌 뒤 체크포인트는 인정하지 않고 (HUD 진행도 그대로) 자리마다 한 번 알려 준다
+      const ahead = GYEONGBOK_LAP_CHECKPOINTS.find((c, i) => i > checkpointIndex && insideGyeongbokLapCheckpoint(c, player.position.x, player.position.z));
+      const key = ahead && `${checkpointIndex}:${ahead.code}`;
+      if (key && mainStoryTour.wrongWay !== key) {
+        mainStoryTour.wrongWay = key;
+        toast(`반대 방향이에요! 시계방향으로 ${checkpoint.label}부터 들러 주세요. 화살표를 따라가면 돼요.`);
+      }
     }
   }
 
