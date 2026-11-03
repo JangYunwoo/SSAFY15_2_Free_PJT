@@ -16,3 +16,48 @@ export function worldCellBounds(points) {
 export function worldCellEdgeDistance(centerDistance, radius = 0) {
   return Math.max(0, centerDistance - radius);
 }
+
+export class WorldCellActivationIndex {
+  constructor(size = WORLD_DECOR_CELL, defaultFar = 125) {
+    this.size = size;
+    this.defaultFar = defaultFar;
+    this.rebuild([]);
+  }
+
+  rebuild(meshes) {
+    this.buckets = new Map();
+    this.always = [];
+    this.active = [...meshes];
+    this.selectionKey = null;
+    this.maxFar = this.defaultFar;
+    this.maxRadius = this.size / Math.SQRT2;
+    for (const mesh of meshes) {
+      const center = mesh.userData?.c;
+      if (!center) { this.always.push(mesh); continue; }
+      const key = worldCellKey(center[0], center[1], this.size);
+      if (!this.buckets.has(key)) this.buckets.set(key, []);
+      this.buckets.get(key).push(mesh);
+      this.maxFar = Math.max(this.maxFar, mesh.userData.far || this.defaultFar);
+      this.maxRadius = Math.max(this.maxRadius, mesh.userData.radius || 0);
+    }
+  }
+
+  select(x, z, viewRange = 1) {
+    const ix = Math.floor(x / this.size), iz = Math.floor(z / this.size);
+    const selectionKey = `${ix},${iz}:${viewRange}`;
+    if (selectionKey === this.selectionKey) return { changed: false, active: this.active, inactive: [] };
+
+    const reach = this.maxFar * viewRange + this.maxRadius + this.size / 2;
+    const cells = Math.ceil(reach / this.size);
+    const active = [...this.always];
+    for (let dz = -cells; dz <= cells; dz++) for (let dx = -cells; dx <= cells; dx++) {
+      const bucket = this.buckets.get(`${ix + dx},${iz + dz}`);
+      if (bucket) active.push(...bucket);
+    }
+    const next = new Set(active);
+    const inactive = this.active.filter((mesh) => !next.has(mesh));
+    this.active = active;
+    this.selectionKey = selectionKey;
+    return { changed: true, active, inactive };
+  }
+}
