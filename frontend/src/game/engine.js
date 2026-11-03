@@ -19,7 +19,8 @@ import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
 import { sfx } from './sfx.js';
 import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
 import { Tour, VIEW as TOUR_VIEW } from './tour.js';
-import { U, WORLD_CURVE, basic } from './toon.js';
+import { U, WORLD_CURVE, basic, distanceCullExemptMaterial } from './toon.js';
+import { WORLD_RENDER_DISTANCE, beyondDistance } from './worldHorizon.js';
 import { clickMovementGoal, clickMovementStep, createClickMovementMarker, placeClickMovementMarker } from './clickMovement.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast, mailPopup, questCompleted } from './ui.js';
@@ -230,6 +231,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   await Promise.all([document.fonts.load('20px Jua', JUA_TEXT), FALLBACK_TEXT && document.fonts.load('20px "Gothic A1"', FALLBACK_TEXT)]).catch(() => {});
   await new Promise((r) => setTimeout(r, 50));
   const world = new World();
+  const distanceCullExemptMeshes = new WeakSet();
+  {
+    const exemptMaterials = new Map();
+    const materialForExempt = (material) => {
+      if (!material) return material;
+      if (!exemptMaterials.has(material)) exemptMaterials.set(material, distanceCullExemptMaterial(material));
+      return exemptMaterials.get(material);
+    };
+    for (const root of world.distanceCullExempt || []) root.traverse((object) => {
+      if (!object.isMesh && !object.isLine && !object.isPoints) return;
+      distanceCullExemptMeshes.add(object);
+      object.material = Array.isArray(object.material)
+        ? object.material.map(materialForExempt) : materialForExempt(object.material);
+    });
+  }
   // 나무 위치를 뽑은 뒤 필지를 예약한다. 시드는 유지하고 필지 안 장식만 finishTrees에서 비운다.
   const propertyBuildings = buildPropertyBuildings(world);
   const residences = buildResidences(world); // 송파 주거 단지 (src/data/residences.js) · 세대 상태는 부동산 목록과 같이 갱신
@@ -4473,8 +4489,35 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   timer.connect(document);
   let raf = 0, shadowKey = NaN, shadowFrame = 0;
   const titleFocus = new THREE.Vector3();
-  // 섬 그리기 (타이틀 · 월드): 해 그림자 패스(그림자 드리우는 것 전부를 한 번 더 그림)는 4프레임에 한 번 · 그림자 상자가 옮겨 가면 바로
-  //  이동 중 그림자 상자는 약 1m 격자로만 옮겨 매 프레임 전체 shadow pass를 반복하지 않음
+  const horizonSphere = new THREE.Sphere(), horizonCandidates = [], horizonHidden = [];
+  let horizonAt = -Infinity, horizonX = NaN, horizonZ = NaN;
+  function refreshHorizonCandidates() {
+    const focus = player?.position;
+    if (mode !== 'world' || !focus) {
+      horizonCandidates.length = 0;
+      horizonAt = -Infinity;
+      return;
+    }
+    const now = performance.now();
+    if (now - horizonAt < 500 && Math.hypot(focus.x - horizonX, focus.z - horizonZ) < 5) return;
+    horizonAt = now; horizonX = focus.x; horizonZ = focus.z;
+    horizonCandidates.length = 0;
+    world.scene.updateMatrixWorld(true);
+    world.scene.traverse((object) => {
+      if (!object.isMesh && !object.isLine && !object.isPoints) return;
+      if (distanceCullExemptMeshes.has(object)) return;
+      const sphere = object.isInstancedMesh
+        ? (object.boundingSphere || (object.computeBoundingSphere(), object.boundingSphere))
+        : (object.geometry.boundingSphere || (object.geometry.computeBoundingSphere(), object.geometry.boundingSphere));
+      if (!sphere) return;
+      horizonSphere.copy(sphere).applyMatrix4(object.matrixWorld);
+      if (beyondDistance(horizonSphere.center.x, horizonSphere.center.z, horizonSphere.radius, focus.x, focus.z, WORLD_RENDER_DISTANCE)) {
+        horizonCandidates.push(object);
+      }
+    });
+  }
+  // 섬 그리기 (타이틀 · 월드): 해 그림자 패스는 4프레임에 한 번 · 그림자 상자가 옮겨 가면 바로
+  // 이동 중 그림자 상자는 약 1m 격자로만 옮겨 매 프레임 전체 shadow pass를 반복하지 않음
   //  지하철이 그림자 상자 근처를 지나가는 동안도 매 프레임: 빠른 열차 몸 · 땅 그림자가 한 프레임씩 옛 자리라 번쩍였음 (역에 들어올 때)
   function renderIsland() {
     const sk = world.sun.target.position.x * 7919 + world.sun.target.position.z; // 해 방향은 하루 동안 천천히 돌아서 빼고, 상자 자리만 봄
@@ -4484,7 +4527,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     shadowKey = sk;
     camera.updateMatrixWorld();
     world.bendChunks(camera); // 쪼갠 큰 메시(강둑 · 다리) · 나무 구역의 경계 구를 휘는 지평선만큼 늘림 (world.js splitBigMeshes · cullTreeCells)
-    renderer.render(world.scene, camera);
+    refreshHorizonCandidates();
+    U.uRenderCenter.value.set(player?.position.x || 0, player?.position.z || 0);
+    U.uRenderRadius.value = mode === 'world' ? WORLD_RENDER_DISTANCE : 0;
+    for (const object of horizonCandidates) if (object.visible) { object.visible = false; horizonHidden.push(object); }
+    try { renderer.render(world.scene, camera); }
+    finally {
+      U.uRenderRadius.value = 0;
+      for (const object of horizonHidden) object.visible = true;
+      horizonHidden.length = 0;
+    }
     renderer.shadowMap.autoUpdate = true; // 가게 안 · 미니게임은 매 프레임 그대로
   }
   // 🐞 버그 신고에 붙일 FPS (1초 평균)
