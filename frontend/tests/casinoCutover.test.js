@@ -194,6 +194,10 @@ test('CI executes the checked-out privileged wrapper instead of relying on an un
   assert.doesNotMatch(ci, /^    - \/usr\/local\/bin\/seoulisland-deploy\.sh$/m);
   assert.match(wrapper, /git_server fetch origin master/);
   assert.doesNotMatch(wrapper, /git_server fetch origin main/);
+  assert.match(wrapper, /DEPLOYER="\$\{CASINO_DEPLOYER:-\$SCRIPT_DIR\/seoulisland-deploy\.sh\}"/);
+  const deployer = readFileSync(new URL('../../deploy/roles/ec2/seoulisland-deploy.sh', import.meta.url), 'utf8');
+  assert.match(deployer, /git pull --ff-only origin master/);
+  assert.doesNotMatch(deployer, /git pull --ff-only origin main/);
 });
 
 
