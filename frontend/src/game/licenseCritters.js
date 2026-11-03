@@ -1,4 +1,4 @@
-// 운전면허 시험 무작위 사건 소품 (licenseTestRun.js): 횡단보도를 건너는 동물 · 갑자기 튀어나오는 공 / 고양이 / 아기 오리
+// 운전면허 시험 무작위 사건 소품 (licenseTestRun.js): 횡단보도를 건너는 동물 · 돌발 정지로 길을 건너는 강아지 / 고양이 / 아기 오리
 //  기본 도형 몇 개로만 (싸게) · 앞 = +z · 발 = y 0
 import * as THREE from 'three';
 import { toonMat } from './toon.js';
@@ -41,12 +41,23 @@ function cat(g) {
   eyes(g, 0.24, 0.225, 0.035, 0.013);
   const tail = box(0.03, 0.03, 0.18, '#e08a3c', 0, 0.2, -0.2); tail.rotation.x = -0.7; g.add(tail);
 }
+function dog(g) {
+  g.add(ball(0.12, '#c98b4f', 0, 0.14, 0, 0.9, 0.85, 1.35));
+  g.add(ball(0.09, '#c98b4f', 0, 0.27, 0.15));
+  g.add(ball(0.045, '#f3e2c7', 0, 0.25, 0.23, 1, 0.8, 1)); // 주둥이
+  g.add(ball(0.016, '#2b1d10', 0, 0.27, 0.27));
+  for (const s of [-1, 1]) { const e = box(0.04, 0.09, 0.025, '#7c5430', s * 0.08, 0.27, 0.13); e.rotation.z = s * 0.35; g.add(e); }
+  eyes(g, 0.3, 0.215, 0.035, 0.014);
+  for (const [x, z] of [[-0.05, 0.08], [0.05, 0.08], [-0.05, -0.08], [0.05, -0.08]]) g.add(box(0.035, 0.08, 0.035, '#a0703f', x, 0.04, z));
+  const tail = box(0.025, 0.025, 0.12, '#a0703f', 0, 0.22, -0.17); tail.rotation.x = 0.8; g.add(tail);
+  g.add(box(0.15, 0.025, 0.02, '#3a7bd5', 0, 0.22, 0.09)); // 파란 목줄
+}
 function soccer(g) {
   g.add(ball(0.12, '#ffffff', 0, 0, 0)); // 가운데 = 원점 (굴러가게) · 높이는 animateCritter 가 올림
   for (const [x, y, z] of [[0, 0.12, 0], [0.11, 0.02, 0.03], [-0.07, -0.02, 0.09], [0.02, -0.04, -0.11], [-0.09, 0.05, -0.05]]) g.add(ball(0.035, '#1f2226', x, y, z));
 }
 
-const BUILD = { duck: (g) => duck(g), rabbit, bear, cat, ball: soccer, duckling: (g) => duck(g, 0.75, '#ffd84a') };
+const BUILD = { duck: (g) => duck(g), rabbit, bear, cat, dog, ball: soccer, duckling: (g) => duck(g, 0.75, '#ffd84a') };
 
 /** 소품 하나 (THREE.Group · userData.kind) — 모르는 kind 는 오리 */
 export function buildCritter(kind) {

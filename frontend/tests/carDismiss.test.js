@@ -71,7 +71,7 @@ function fixture({ ownCarId = 'my-car' } = {}) {
     walkGuide: { current: null, stop() {} }, navigation: null, walkAfterCar: null,
     startCarNavigation: () => ({ ok: false }), startNavigationTo: () => ({ ok: false }),
     // 기본 차는 없다: 산 차가 있어야 부른다 (기본은 산 차가 있는 회원)
-    canCallCar, NO_CAR_MESSAGE, ownCarId, drawnRide: null, licenseRental: false, toasts: [],
+    canCallCar, NO_CAR_MESSAGE, ownCarId, drawnRide: null, licenseRentalCar: { active: false }, toasts: [],
   });
   context.toast = (m) => context.toasts.push(m);
   vm.runInContext(actions, context);
