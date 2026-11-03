@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { REMOTE_LOD, remoteAnimationInterval, remoteCrowdPlan, remoteLodAt } from '../src/game/remoteLod.js';
+import { REMOTE_LOD, remoteAnimationInterval, remoteCrowdPlan, remoteLodAt, remoteTransformInterval } from '../src/game/remoteLod.js';
 
 test('remote LOD keeps nearby residents detailed and replaces distant residents', () => {
   assert.equal(remoteLodAt(20, 60), REMOTE_LOD.NEAR);
@@ -19,6 +19,12 @@ test('animation cadence drops by LOD tier', () => {
   assert.equal(remoteAnimationInterval(REMOTE_LOD.NEAR), 0);
   assert.equal(remoteAnimationInterval(REMOTE_LOD.MID), 1 / 20);
   assert.equal(remoteAnimationInterval(REMOTE_LOD.FAR), 1 / 8);
+});
+
+test('render transforms use the same near, mid, and far cadence without changing network intake', () => {
+  assert.equal(remoteTransformInterval(REMOTE_LOD.NEAR), 0);
+  assert.equal(remoteTransformInterval(REMOTE_LOD.MID), 1 / 20);
+  assert.equal(remoteTransformInterval(REMOTE_LOD.FAR), 1 / 8);
 });
 
 test('crowds cap detailed residents by FPS while preserving immediate neighbours', () => {
