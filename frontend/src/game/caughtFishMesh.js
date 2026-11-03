@@ -1,139 +1,128 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fishArt } from '../fishdex/fishArt.js';
 import { basic, toonMat } from './toon.js';
-import { familyOf, fishSideOutline, fishSilhouette } from '../fishdex/fishSilhouette.js';
 
-// 낚아 올린 물고기 (필드 낚시): 줄 끝에 입이 걸려 매달린 모습. 머리 = +X 로 만들고 매달 때 세운다.
-//  섬 그림체(toon.js)로 그린다: 3단 툰 재질 · 파스텔 색 · 외곽선 없음 · 콩알 눈 (주민 기본 얼굴과 같은 결).
-//  몸통: 2D 도감 옆모습 윤곽(fishSideOutline)의 등 · 배 높이를 앞모습 너비 비율(aspect)로 부풀린 회전체.
-//   무늬 · 아가미 · 눈두덩 · 입 · 볼은 몸 정점색으로 칠한다 (판을 따로 붙이지 않아 이음새가 없음).
-//  지느러미 · 꼬리: 2D 도감 옆모습의 지느러미 경로를 그대로 두께 있는 판으로 뽑는다 → 어종마다 모양이 도감과 같고
-//   뿌리는 몸 안에 묻혀 자연스럽게 이어진다. 뿌리 쪽은 진하고 끝으로 갈수록 밝으며 살(줄기) 무늬가 있다.
-//  정점 몇천 개 수준이라 한 마리만 띄우는 필드 낚시에서 가볍다.
+// ============================================================
+//  낚아 올린 물고기 (필드 낚시): 줄 끝에 입이 걸려 매달린 모습. 머리 = +X 로 만들고 매달 때 세운다.
+//  섬 나무 · 꽃과 같은 방법으로 만든다 (city.js leafKit · palmTree, flowerKit.js):
+//   몸통   = 줄기처럼 선반으로 깎은 회전체 + 자리마다 정한 정점색 (등 → 옆 → 배, 무늬, 옆줄, 아가미 선, 입)
+//   비늘   = 나무 잎처럼 작은 렌즈 조각을 몸 겉면에 줄줄이 엇갈려 덮음 (앞 비늘이 뒤 비늘을 덮고, 뿌리 어둡게 · 끝 밝게)
+//   지느러미 = 야자잎처럼 살(줄기) 사이에 홈이 진 막 · 뿌리 짙게 · 끝 밝게 · 앞뒤 두 장
+//   얼굴   = 꽃 가운데처럼 납작한 렌즈 조각 (밝은 눈두덩 위에 콩알 눈 · 입술 · 볼)
+//  모두 정점색 툰 재질 (toonMat vertexColors) · 이 물고기만 쓰는 재질 · 도형이라 dispose 해도 다른 것에 영향 없음
+// ============================================================
 
 // 길이(m)는 실제 길이(cm)를 보기 좋게 줄인 값.
 // 사람 비율: 섬 주민 키 1.36(월드) = 160cm → 1cm ≈ 0.0085. 작은 물고기는 손바닥(약 17cm), 큰 물고기는 사람 몸(160cm)까지
 export const PERSON_HEIGHT = 1.36;
 export const CM = PERSON_HEIGHT / 160;
 export const caughtFishLength = (lengthCm) => THREE.MathUtils.clamp((Number(lengthCm) || 20) * CM, 17 * CM, 160 * CM);
-// 귀엽게: 몸을 조금 통통하게 (높이 · 두께)
-const CHUBBY_H = 1.12, CHUBBY_W = 1.15;
 
-// 몸 길이 1 기준. h: 몸 높이 · w: 몸 두께 · tail: 꼬리 크기 · dorsal: 등지느러미 높이 · nose: 주둥이 뾰족함(0 둥금 ~ 1 뾰족)
-// belly: 배 처짐 · peak: 가장 두꺼운 곳(0 꼬리 ~ 1 머리) · whiskers: 수염
-const BODY = {
-  stream: { h: 0.3, w: 0.2, tail: 0.17, dorsal: 0.09, nose: 0.6, belly: 0, peak: 0.6 },
-  slender: { h: 0.2, w: 0.15, tail: 0.13, dorsal: 0.06, nose: 0.7, belly: 0, peak: 0.6 },
-  deep: { h: 0.48, w: 0.17, tail: 0.18, dorsal: 0.13, nose: 0.4, belly: 0.1, peak: 0.55 },
-  stout: { h: 0.36, w: 0.26, tail: 0.16, dorsal: 0.11, nose: 0.45, belly: 0.1, peak: 0.6 },
-  grouper: { h: 0.42, w: 0.3, tail: 0.15, dorsal: 0.12, nose: 0.3, belly: 0.15, peak: 0.6 },
-  tuna: { h: 0.36, w: 0.3, tail: 0.24, dorsal: 0.1, nose: 0.75, belly: 0.05, peak: 0.55 },
-  round: { h: 0.56, w: 0.5, tail: 0.13, dorsal: 0.06, nose: 0.2, belly: 0.25, peak: 0.55 },
-  ribbon: { h: 0.11, w: 0.05, tail: 0.05, dorsal: 0.04, nose: 0.9, belly: 0, peak: 0.7 },
-  eel: { h: 0.14, w: 0.13, tail: 0.07, dorsal: 0.03, nose: 0.5, belly: 0, peak: 0.6 },
-  flat: { h: 0.54, w: 0.09, tail: 0.14, dorsal: 0.05, nose: 0.25, belly: 0, peak: 0.5 },
-  catfish: { h: 0.28, w: 0.28, tail: 0.14, dorsal: 0.06, nose: 0.15, belly: 0.1, peak: 0.7, whiskers: true },
-  carp: { h: 0.38, w: 0.24, tail: 0.17, dorsal: 0.11, nose: 0.3, belly: 0.1, peak: 0.6, whiskers: true },
-  shark: { h: 0.3, w: 0.26, tail: 0.24, dorsal: 0.17, nose: 0.85, belly: 0.05, peak: 0.55 },
-  goby: { h: 0.28, w: 0.24, tail: 0.13, dorsal: 0.09, nose: 0.1, belly: 0.15, peak: 0.7 },
+// 체형 (몸 길이 1 기준)
+//  h 몸 높이 · w 두께/높이 · peak 가장 굵은 곳(0 꼬리 ~ 1 주둥이) · nose 주둥이 뾰족함 · ped 꼬리자루 굵기 · belly 배 처짐
+//  tail 꼬리 모양 · tl 꼬리 길이 · dorsal / anal: [앞뒤 구간 u0 ~ u1, 높이, 종류 soft | spiny | sickle | band]
+//  pelvic 배지느러미 · pec 가슴지느러미 크기 · scales 비늘 · pattern 무늬 · eye side | top | flat · mouth 입 크기 · whiskers 수염 쌍
+const SPEC = {
+  stream: { h: 0.28, w: 0.62, peak: 0.58, nose: 0.6, ped: 0.1, belly: 0.05, tail: 'fork', tl: 0.2, dorsal: [[0.44, 0.62, 0.1, 'soft'], [0.2, 0.3, 0.05, 'soft']], anal: [[0.2, 0.32, 0.05, 'soft']], pelvic: true, pec: 0.1, scales: true, pattern: 'wavy' },
+  slender: { h: 0.18, w: 0.7, peak: 0.58, nose: 0.75, ped: 0.12, belly: 0, tail: 'fork', tl: 0.16, dorsal: [[0.4, 0.56, 0.07, 'soft']], anal: [[0.22, 0.34, 0.05, 'soft']], pelvic: true, pec: 0.08, scales: true, pattern: 'stripe' },
+  deep: { h: 0.46, w: 0.4, peak: 0.55, nose: 0.45, ped: 0.1, belly: 0.08, tail: 'fork', tl: 0.2, dorsal: [[0.24, 0.72, 0.12, 'spiny']], anal: [[0.2, 0.38, 0.08, 'soft']], pelvic: true, pec: 0.12, scales: true, pattern: 'speckle' },
+  stout: { h: 0.34, w: 0.7, peak: 0.6, nose: 0.4, ped: 0.13, belly: 0.1, tail: 'square', tl: 0.17, dorsal: [[0.24, 0.72, 0.11, 'spiny']], anal: [[0.2, 0.34, 0.07, 'soft']], pelvic: true, pec: 0.13, scales: true, pattern: 'blotch' },
+  grouper: { h: 0.4, w: 0.75, peak: 0.6, nose: 0.3, ped: 0.14, belly: 0.14, tail: 'round', tl: 0.16, dorsal: [[0.22, 0.74, 0.11, 'spiny']], anal: [[0.18, 0.32, 0.08, 'soft']], pelvic: true, pec: 0.14, scales: true, pattern: 'blotch', mouth: 0.9, lips: true },
+  tuna: { h: 0.34, w: 0.82, peak: 0.55, nose: 0.75, ped: 0.07, belly: 0.04, tail: 'crescent', tl: 0.26, dorsal: [[0.52, 0.64, 0.14, 'sickle'], [0.3, 0.37, 0.12, 'sickle']], anal: [[0.3, 0.37, 0.1, 'sickle']], finlets: true, pelvic: true, pec: 0.12, pattern: 'wavy' },
+  round: { h: 0.56, w: 0.92, peak: 0.55, nose: 0.15, ped: 0.16, belly: 0.25, tail: 'round', tl: 0.13, dorsal: [[0.18, 0.3, 0.07, 'soft']], anal: [[0.18, 0.3, 0.06, 'soft']], pec: 0.1, pattern: 'spots', mouth: 0.3 },
+  ribbon: { h: 0.1, w: 0.35, peak: 0.7, nose: 0.9, ped: 0.15, belly: 0, tail: 'point', tl: 0.1, dorsal: [[0.04, 0.9, 0.035, 'band']], anal: [[0.3, 0.6, 0.012, 'band']], pec: 0.05, pattern: 'metal' },
+  eel: { h: 0.13, w: 0.9, peak: 0.65, nose: 0.5, ped: 0.35, belly: 0, tail: 'point', tl: 0.08, dorsal: [[0.02, 0.62, 0.04, 'band']], anal: [[0.02, 0.45, 0.035, 'band']], pec: 0.06 },
+  flat: { h: 0.52, w: 0.18, peak: 0.5, nose: 0.3, ped: 0.12, belly: 0, tail: 'round', tl: 0.15, dorsal: [[0.06, 0.86, 0.07, 'band']], anal: [[0.06, 0.7, 0.07, 'band']], pec: 0.08, scales: true, pattern: 'freckle', eye: 'flat' },
+  catfish: { h: 0.26, w: 1, peak: 0.72, nose: 0.12, ped: 0.14, belly: 0.1, tail: 'round', tl: 0.15, dorsal: [[0.55, 0.66, 0.07, 'soft']], anal: [[0.08, 0.4, 0.05, 'band']], pelvic: true, pec: 0.12, mouth: 1, whiskers: 2 },
+  carp: { h: 0.38, w: 0.62, peak: 0.58, nose: 0.3, ped: 0.12, belly: 0.08, tail: 'fork', tl: 0.2, dorsal: [[0.32, 0.68, 0.1, 'soft']], anal: [[0.2, 0.3, 0.07, 'soft']], pelvic: true, pec: 0.12, scales: true, bigScales: true, whiskers: 1 },
+  shark: { h: 0.28, w: 0.85, peak: 0.55, nose: 0.85, ped: 0.09, belly: 0.04, tail: 'shark', tl: 0.28, dorsal: [[0.5, 0.64, 0.17, 'sickle'], [0.18, 0.24, 0.06, 'sickle']], anal: [[0.2, 0.26, 0.05, 'sickle']], pelvic: true, pec: 0.2, pattern: 'spots', gills: 5 },
+  goby: { h: 0.26, w: 0.9, peak: 0.72, nose: 0.1, ped: 0.14, belly: 0.14, tail: 'round', tl: 0.14, dorsal: [[0.5, 0.64, 0.08, 'soft'], [0.28, 0.46, 0.07, 'soft']], anal: [[0.25, 0.42, 0.05, 'soft']], pelvic: true, pec: 0.13, scales: true, pattern: 'freckle', eye: 'top', mouth: 0.7 },
 };
-export const CAUGHT_FISH_BODIES = Object.keys(BODY);
-export const bodyOf = (shape) => BODY[shape] || BODY.stream;
+export const CAUGHT_FISH_BODIES = Object.keys(SPEC);
+export const bodyOf = (shape) => SPEC[shape] || SPEC.stream;
 const RARE = new Set(['S', 'S+']);
-
-// 꼬리(u=0)부터 주둥이(u=1)까지 몸 반지름 (0~1) — 수염 자리 계산용
-function profile(u, p) {
-  const tailEnd = 0.16;
-  if (u <= p.peak) return tailEnd + (1 - tailEnd) * Math.sin((u / p.peak) * Math.PI / 2);
-  const k = (u - p.peak) / (1 - p.peak);
-  return Math.max(0.02, Math.pow(Math.cos(k * Math.PI / 2), 0.35 + p.nose * 0.9));
-}
-
-// 높이에 따라 등 → 옆 → 배 색 (c: 1 등 꼭대기 ~ -1 배 바닥)
-function shade(c, colors, out) {
-  if (c >= 0.1) return out.copy(colors.base).lerp(colors.back, Math.min(1, (c - 0.1) / 0.8));
-  if (c <= -0.15) return out.copy(colors.base).lerp(colors.belly, Math.min(1, (-0.15 - c) / 0.6));
-  return out.copy(colors.base);
-}
-
-const STEPS = 30, RING = 20;
+const GILL_U = 0.74; // 아가미 뚜껑 자리 (이 앞이 머리)
+const V = THREE.Vector3;
 const smooth = (a, b, x) => { const k = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+const SHADE = new THREE.Color('#2e2218');
 
-/** 2D 옆모습 윤곽 → 모델 좌표 (몸 길이 1, 몸 가운데 = 0, 머리 = +X, 위 = +Y) */
-function outlineFrame(shape) {
-  const o = fishSideOutline(shape, STEPS);
-  const S = 1 / o.len, cx = (o.base + o.head) / 2;
-  const mx = (x) => (x - cx) * S, my = (y) => -(y - o.cy) * S;
-  // 모델 x 에서 몸 단면 (가운데 높이 yc · 반높이 ry · 반두께 rz) — 지느러미 뿌리 · 눈 자리 계산용
-  const at = (x) => {
-    const s = o.samples, sx = (q) => mx(q.x);
-    if (x <= sx(s[0])) return section(s[0]);
-    for (let i = 1; i < s.length; i++) {
-      if (x <= sx(s[i])) {
-        const a = section(s[i - 1]), b = section(s[i]), k = (x - sx(s[i - 1])) / Math.max(1e-6, sx(s[i]) - sx(s[i - 1]));
-        return { yc: a.yc + (b.yc - a.yc) * k, ry: a.ry + (b.ry - a.ry) * k, rz: a.rz + (b.rz - a.rz) * k, u: a.u + (b.u - a.u) * k };
-      }
-    }
-    return section(s[s.length - 1]);
-  };
-  function section(q) {
-    const ry = ((q.bot - q.top) / 2) * CHUBBY_H * S;
-    return { yc: my((q.top + q.bot) / 2), ry, rz: ry * Math.min(1, o.aspect * CHUBBY_W), u: q.u };
-  }
-  return { o, S, mx, my, at };
+// ---------- 몸 모양 ----------
+// 꼬리(u=0) ~ 주둥이(u=1) 몸 반지름 0~1
+function radius(u, s) {
+  let r;
+  if (u <= s.peak) r = s.ped + (1 - s.ped) * Math.pow(Math.sin((u / s.peak) * Math.PI / 2), 0.9);
+  else r = 0.03 + 0.97 * Math.pow(Math.cos(((u - s.peak) / (1 - s.peak)) * Math.PI / 2), 0.3 + s.nose * 0.9);
+  return r * (1 + 0.03 * smooth(GILL_U - 0.004, GILL_U + 0.012, u) * (u < 0.97 ? 1 : 0)); // 아가미 뚜껑이 살짝 도드라짐
+}
+// 몸 겉면 한 점: u 길이, c = cos(둘레각) 1 등 ~ -1 배, sn = sin(둘레각) 옆
+function surface(s, u, c, sn, out = new V()) {
+  const R = radius(u, s) * s.h / 2;
+  const cc = Math.sign(c) * Math.pow(Math.abs(c), 0.92); // 살짝 통통한 단면
+  return out.set(u - 0.5, -0.04 * s.h * u * u * u + R * (cc > 0 ? cc : cc * (1 + s.belly)), R * s.w * sn);
+}
+const surfNormal = (s, u, c, sn) => {
+  const e = 0.004, p = surface(s, u, c, sn), a = Math.atan2(sn, c);
+  const pu = surface(s, Math.min(1, u + e), c, sn).sub(surface(s, Math.max(0, u - e), c, sn));
+  const pa = surface(s, u, Math.cos(a + e), Math.sin(a + e)).sub(surface(s, u, Math.cos(a - e), Math.sin(a - e)));
+  const n = new V().crossVectors(pu, pa).normalize();
+  if (n.dot(new V(0, p.y, p.z)) < 0) n.negate();
+  return n;
+};
+
+// ---------- 몸 색 (줄기 tint 처럼 자리마다) ----------
+function bodyTint(s, colors, u, c, sn, out) {
+  // 등 → 옆 → 배 (등 꼭대기 · 배 바닥은 2D 와 같은 등 · 배 색 그대로)
+  if (c >= 0.1) out.copy(colors.base).lerp(colors.back, Math.min(1, (c - 0.1) / 0.8));
+  else if (c <= -0.15) out.copy(colors.base).lerp(colors.belly, Math.min(1, (-0.15 - c) / 0.6));
+  else out.copy(colors.base);
+  const w = 1 - Math.pow(Math.abs(c), 6);
+  if (w <= 0) return out;
+  const dark = colors.dark, k = s.pattern;
+  if (k === 'wavy' && c > 0.25 && Math.sin(u * 44 + Math.sin(c * 9 + u * 6) * 2.2) > 0.4) out.lerp(dark, 0.36 * w);
+  if (k === 'blotch' && Math.sin(u * 19 + sn * 2.5) * Math.sin(c * 5.5 + u * 9) + 0.35 * Math.sin(u * 41 + c * 13) > 0.5) out.lerp(dark, 0.3 * w);
+  if (k === 'spots' && c > -0.2 && Math.sin(u * 58) * Math.sin(c * 24 + sn * 7) > 0.8) out.lerp(dark, 0.42 * w);
+  if (k === 'speckle' && c > 0 && Math.sin(u * 63 + c * 9) * Math.sin(c * 27 + sn * 11) > 0.84) out.lerp(colors.speck, 0.35 * w);
+  if (k === 'freckle' && Math.sin(u * 77 + c * 5) * Math.sin(c * 23 + sn * 9 + u * 7) > 0.8) out.lerp(dark, 0.26 * w);
+  if (k === 'stripe' && Math.abs(c - 0.02) < 0.09 && u > 0.06 && u < 0.8) out.lerp(colors.belly, 0.55 * w);
+  if (k === 'metal') out.lerp(colors.white, 0.28 * (0.5 + 0.5 * Math.cos(Math.atan2(sn, c) * 2)) * w);
+  // 옆줄 (비늘 있는 물고기)
+  if (s.scales && Math.abs(c - 0.12 - 0.05 * Math.sin(u * 3)) < 0.022 && u > 0.08 && u < GILL_U) out.lerp(dark, 0.18 * w);
+  // 아가미: 뚜껑 선 + 앞쪽 뺨은 조금 밝게 (상어는 아가미구멍 다섯 줄)
+  if (s.gills) {
+    for (let i = 0; i < s.gills; i++) if (Math.abs(u - (0.69 + i * 0.018)) < 0.004 && c > -0.35 && c < 0.45) out.lerp(dark, 0.45 * w);
+  } else if (Math.abs(u - GILL_U - 0.02 * c * c) < 0.007 && Math.abs(c) < 0.86) out.lerp(dark, 0.34 * w);
+  else if (u > GILL_U + 0.01 && u < 0.97) out.lerp(colors.belly, 0.08 * w);
+  // 입: 주둥이 끝에서 뒤로 (입이 큰 물고기는 길게)
+  const m = s.mouth ?? 0.4, mc = -0.08 - 0.12 * m;
+  if (u > 0.975 - 0.05 * m && Math.abs(c - mc) < 0.05 && Math.abs(sn) > 0.3) out.lerp(dark, 0.62);
+  // 줄기처럼 꼬리 쪽이 조금 어둡고 머리 쪽이 밝게
+  return out.multiplyScalar(1 + w * (0.06 * u - 0.03));
 }
 
-// ---------- 몸 무늬 (정점색) ----------
-//  pattern 은 2D 도감과 같은 종류: spots 얼룩 · freckles 주근깨 · wavy 물결 · stripe 은빛 띠 · line 옆줄 · scales 비늘 · spines 가시점
-function patternMix(kind, u, c, sn) {
-  const w = 1 - Math.pow(Math.abs(c), 6); // 등 꼭대기 · 배 바닥은 무늬 없이 (등 · 배 색 그대로)
-  if (kind === 'spots') return Math.sin(u * 26 + sn * 3) * Math.sin(c * 6 + u * 13) > 0.42 ? 0.42 * w : 0;
-  if (kind === 'freckles') return Math.sin(u * 70 + c * 5) * Math.sin(c * 21 + sn * 9 + u * 7) > 0.78 ? 0.3 * w : 0;
-  if (kind === 'wavy') return c > 0.2 && Math.sin(u * 46 + Math.sin(c * 10) * 2.4) > 0.45 ? 0.38 * w : 0;
-  if (kind === 'line') return Math.abs(c - 0.06) < 0.05 && u > 0.08 && u < 0.76 ? 0.28 * w : 0;
-  if (kind === 'scales') { const row = Math.floor(c * 7); return ((u * 34 + row * 0.5) % 1) > 0.84 && Math.abs(c) < 0.8 ? 0.14 * w : 0; }
-  if (kind === 'spines') return c < 0.1 && Math.sin(u * 52) * Math.sin(c * 30 + sn * 6) > 0.8 ? 0.35 * w : 0;
-  return 0;
-}
-
-function bodyGeometry(frame, colors, kind, face) {
-  const { o, mx, my } = frame;
-  const pos = [], col = [], index = [], color = new THREE.Color(), dark = colors.back.clone().lerp(new THREE.Color('#2e2218'), 0.35);
-  const p = new THREE.Vector3();
-  for (const s of o.samples) {
-    const yc = (s.top + s.bot) / 2, ry = ((s.bot - s.top) / 2) * CHUBBY_H, rz = ry * Math.min(1, o.aspect * CHUBBY_W);
-    for (let j = 0; j <= RING; j++) {
-      const a = (j / RING) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
-      p.set(mx(s.x), my(yc - ry * c), (sn * rz) / o.len);
-      pos.push(p.x, p.y, p.z);
-      shade(c, colors, color);
-      // 무늬
-      const pm = patternMix(kind, s.u, c, sn);
-      if (pm) color.lerp(kind === 'stripe' ? colors.belly : dark, pm);
-      if (kind === 'stripe' && Math.abs(c - 0.02) < 0.1 && s.u > 0.06 && s.u < 0.78) color.lerp(colors.belly, 0.5);
-      // 아가미 뚜껑 선: 눈 뒤로 살짝 휜 띠, 그 앞(뺨)은 조금 밝게
-      const gu = 0.74 + 0.03 * c * c;
-      if (Math.abs(s.u - gu) < 0.011 && Math.abs(c) < 0.82) color.lerp(dark, 0.32);
-      else if (s.u > gu && s.u < gu + 0.08 && Math.abs(c) < 0.7) color.lerp(colors.belly, 0.12);
-      // 눈두덩: 눈 둘레는 밝은 테 (콩알 눈이 몸에 박혀 보이게)
-      for (const e of face.eyes) {
-        const d = Math.hypot(p.x - e.x, p.y - e.y, Math.abs(p.z) - e.z);
-        if (d < e.r * 1.75) color.lerp(colors.belly, 0.45 * (1 - smooth(e.r * 1.1, e.r * 1.75, d)));
-      }
-      // 볼: 눈 아래 앞쪽이 발그레 (정점색이라 판이 뜨지 않음)
-      if (face.blush) {
-        const b = face.blush, d = Math.hypot((p.x - b.x) / b.r, (p.y - b.y) / (b.r * 0.62), (Math.abs(p.z) - b.z) / b.r);
-        if (d < 1) color.lerp(face.pink, 0.55 * (1 - smooth(0.45, 1, d)));
-      }
-      // 입: 주둥이 끝 가운데보다 조금 아래, 가는 진한 선
-      if (s.u > 0.955 && Math.abs(c + face.mouthC) < 0.13 && Math.abs(sn) > 0.25) color.lerp(dark, 0.6);
-      col.push(color.r, color.g, color.b);
+function bodyGeometry(s, colors) {
+  const NU = 40, NA = 28, pos = [], col = [], index = [], c = new THREE.Color(), p = new V();
+  const us = [];
+  for (let i = 0; i <= NU; i++) us.push(0.5 - 0.5 * Math.cos((i / NU) * Math.PI)); // 양 끝(꼬리자루 · 주둥이)을 촘촘히
+  for (const u of us) {
+    for (let j = 0; j <= NA; j++) {
+      const a = (j / NA) * Math.PI * 2, cc = Math.cos(a), sn = Math.sin(a);
+      surface(s, u, cc, sn, p); pos.push(p.x, p.y, p.z);
+      bodyTint(s, colors, u, cc, sn, c); col.push(c.r, c.g, c.b);
     }
   }
-  for (let i = 0; i < o.samples.length - 1; i++) {
-    for (let j = 0; j < RING; j++) {
-      const a = i * (RING + 1) + j, b = a + RING + 1;
-      index.push(a, b, a + 1, b, b + 1, a + 1);
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NA; j++) {
+    const a = i * (NA + 1) + j, b = a + NA + 1;
+    index.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  // 양 끝 마개
+  for (const [ring, u, flip] of [[0, 0, true], [NU, 1, false]]) {
+    const ci = pos.length / 3, q = surface(s, u, 1, 0);
+    pos.push(q.x, (q.y + surface(s, u, -1, 0).y) / 2, 0);
+    bodyTint(s, colors, u, 0, 1, c); col.push(c.r, c.g, c.b);
+    for (let j = 0; j < NA; j++) {
+      const a = ring * (NA + 1) + j;
+      if (flip) index.push(ci, a + 1, a); else index.push(ci, a, a + 1);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -144,65 +133,175 @@ function bodyGeometry(frame, colors, kind, face) {
   return g;
 }
 
-// ---------- 지느러미: 2D 경로(M L C Q Z, 절대 좌표) → 두께 있는 판 ----------
-function pathShapes(d, mx, my) {
-  const tokens = String(d).match(/[MLCQZ]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || [];
-  const shapes = [];
-  let shape = null, i = 0, cmd = null;
-  const num = () => Number(tokens[i++]);
-  const P = () => { const x = num(), y = num(); return [mx(x), my(y)]; };
-  while (i < tokens.length) {
-    if (/[MLCQZ]/i.test(tokens[i])) cmd = tokens[i++].toUpperCase();
-    if (cmd === 'M') { shape = new THREE.Shape(); shapes.push(shape); shape.moveTo(...P()); cmd = 'L'; }
-    else if (cmd === 'L') shape.lineTo(...P());
-    else if (cmd === 'C') { const a = P(), b = P(), c = P(); shape.bezierCurveTo(...a, ...b, ...c); }
-    else if (cmd === 'Q') { const a = P(), b = P(); shape.quadraticCurveTo(...a, ...b); }
-    else if (cmd === 'Z') { shape?.closePath(); cmd = null; }
-    else i++;
-  }
-  return shapes;
-}
-
-// 지느러미 정점색: 뿌리(몸에 붙은 쪽) 진하게 → 끝 밝게, 그 위에 살(줄기) 무늬
-function finColors(g, frame, colors, tail) {
-  const pos = g.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
-  const root = colors.back, tip = colors.fin, ray = colors.back.clone().lerp(new THREE.Color('#2e2218'), 0.25);
-  let size = 0;
-  const dist = [];
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), s = frame.at(x);
-    const d = tail ? Math.max(0, frame.tailX - x) : Math.max(0, Math.abs(y - s.yc) - s.ry * 0.85);
-    dist.push(d); size = Math.max(size, d);
-  }
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), k = smooth(0, 1, dist[i] / Math.max(1e-6, size));
-    c.copy(root).lerp(tip, 0.25 + k * 0.75);
-    const stripe = tail ? Math.cos(Math.atan2(y - frame.tailY, frame.tailX - x) * 14) : Math.cos(x * 150);
-    if (stripe > 0.55) c.lerp(ray, 0.28 * k);
-    col.set([c.r, c.g, c.b], i * 3);
-  }
+// ---------- 조각 붙이기 (leafKit 의 tint · flat 과 같은 결) ----------
+const LENS = new THREE.SphereGeometry(1, 8, 2).toNonIndexed(); // 납작하게 눌러 쓰는 둥근 조각 (꽃잎 ROUND 와 같음 · 입술)
+const DISC = new THREE.CircleGeometry(1, 18).toNonIndexed(); // 몸에 붙는 둥근 판 (눈두덩 · 볼)
+const SCALE = new THREE.CircleGeometry(1, 8, -Math.PI / 2, Math.PI).toNonIndexed(); // 비늘: 반원 (곧은 앞쪽은 앞 비늘 밑, 둥근 뒤끝이 보임)
+// normal 을 주면 조각 전체가 그 방향 빛을 받음 (몸에 붙은 비늘 · 눈두덩이 몸과 같은 명암 → 마름모 얼룩 없이 색만 보임)
+function piece(parts, geom, matrix, fn, normal = null) {
+  const g = geom.clone();
+  if (g.attributes.uv) g.deleteAttribute('uv');
+  g.applyMatrix4(matrix);
+  if (normal) { const nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) nm.setXYZ(i, normal.x, normal.y, normal.z); }
+  const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { fn(c, p.getX(i), p.getY(i), p.getZ(i)); col.set([c.r, c.g, c.b], i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return g;
+  parts.push(g);
+}
+// 면이 n 쪽을 보고, 지역 x 가 along 쪽인 조각 자리
+function basis(at, n, along, sx, sy, sz) {
+  const x = along.clone().addScaledVector(n, -along.dot(n)).normalize(), y = new V().crossVectors(n, x);
+  return new THREE.Matrix4().makeBasis(x.multiplyScalar(sx), y.multiplyScalar(sy), n.clone().multiplyScalar(sz)).setPosition(at);
 }
 
-function finMesh(d, frame, colors, material, { thick = 0.014, tail = false } = {}) {
-  const shapes = pathShapes(d, frame.mx, frame.my);
-  if (!shapes.length) return null;
-  const curves = shapes.reduce((n, sh) => n + sh.curves.length, 0); // 띠 지느러미(장어 · 넙치)는 곡선이 많아 덜 잘게
-  const g = new THREE.ExtrudeGeometry(shapes, { depth: thick, bevelEnabled: true, bevelThickness: thick * 0.6, bevelSize: thick * 0.5, bevelSegments: 1, curveSegments: curves > 20 ? 1 : curves > 12 ? 2 : 5 });
-  g.deleteAttribute('uv');
-  g.translate(0, 0, -thick / 2);
-  finColors(g, frame, colors, tail);
-  g.computeVertexNormals();
-  return new THREE.Mesh(g, material);
+// 비늘: 나무 잎처럼 줄줄이 엇갈려 덮음. 뒤쪽 끝이 살짝 들려 앞 비늘이 뒤 비늘을 덮고, 뿌리 어둡게 · 끝 밝게
+function scales(s, colors, parts) {
+  const du = s.bigScales ? 0.055 : 0.042, around = s.bigScales ? 15 : 19, c0 = new THREE.Color(), back = new V(-1, 0, 0);
+  let row = 0;
+  for (let u = GILL_U - du * 0.6; u > 0.09; u -= du * 0.62, row++) {
+    for (let j = 0; j < around; j++) {
+      const a = ((j + (row % 2) * 0.5) / around) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+      if (c < -0.86 || Math.abs(sn) < 0.12) continue; // 배 바닥 · 등줄기(지느러미 자리)는 비움
+      const at = surface(s, u, c, sn), n = surfNormal(s, u, c, sn);
+      const R = radius(u, s) * s.h / 2, arc = (2 * Math.PI * R * (1 + s.w) / 2) / around;
+      const lift = back.clone().addScaledVector(n, 0.22).normalize(); // 뒤끝이 바깥으로 살짝
+      const len = du * 0.95, wid = arc * 0.62;
+      const m = basis(at.clone().addScaledVector(n, 0.0008), n, lift, len, wid, 1);
+      bodyTint(s, colors, u, c, sn, c0);
+      const base = c0.clone();
+      // 잎처럼 뿌리(앞) 어둡게 → 둥근 끝(뒤) 밝게
+      piece(parts, SCALE, m, (cc, x, y, z) => { const v = THREE.MathUtils.clamp(Math.hypot(x - at.x, y - at.y, z - at.z) / Math.max(len, wid), 0, 1); cc.copy(base).multiplyScalar(0.93 + 0.13 * v); }, n);
+    }
+  }
+}
+
+// ---------- 지느러미: 야자잎처럼 살 사이에 홈이 진 막 (앞뒤 두 장) ----------
+//  base[i] → tip[i] 가 살 하나. 살 끝은 조금 진하게(줄기), 살 사이 가장자리는 홈(scallop)이 지고 밝게
+function membrane(base, tips, colors, { scallop = 0.18, light = colors.fin } = {}) {
+  const pos = [], col = [];
+  const dark = colors.back, rayC = light.clone().lerp(colors.back, 0.18);
+  const push = (p, c) => { pos.push(p.x, p.y, p.z); col.push(c.r, c.g, c.b); };
+  for (let i = 0; i < base.length - 1; i++) {
+    const b0 = base[i], b1 = base[i + 1], t0 = tips[i], t1 = tips[i + 1];
+    const mb = b0.clone().lerp(b1, 0.5), mt = t0.clone().lerp(t1, 0.5).lerp(mb, scallop);
+    const midC = dark.clone().lerp(light, 0.95);
+    for (const [p, c] of [[b0, dark], [t0, rayC], [mt, midC], [b0, dark], [mt, midC], [b1, dark], [b1, dark], [mt, midC], [t1, rayC]]) push(p, c);
+  }
+  const sides = [];
+  for (const flip of [false, true]) {
+    const P = pos.slice(), C = col.slice();
+    if (flip) for (let i = 0; i < P.length; i += 9) for (let j = 0; j < 3; j++) { [P[i + 3 + j], P[i + 6 + j]] = [P[i + 6 + j], P[i + 3 + j]]; [C[i + 3 + j], C[i + 6 + j]] = [C[i + 6 + j], C[i + 3 + j]]; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.computeVertexNormals();
+    sides.push(g);
+  }
+  return mergeGeometries(sides);
+}
+
+// 등 · 뒷지느러미 하나: 몸 등줄기(sign 1) · 배줄기(sign -1) 의 u0 ~ u1 에 뿌리를 묻고 살을 세움
+function edgeFin(s, colors, [u0, u1, height, kind], sign) {
+  const n = kind === 'band' ? Math.max(6, Math.round((u1 - u0) * 70)) : kind === 'spiny' ? 11 : kind === 'sickle' ? 6 : 8;
+  const sweep = { soft: 0.55, spiny: 0.3, sickle: 1.15, band: 0.35 }[kind];
+  const base = [], tips = [];
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), u = u1 - t * (u1 - u0);
+    let hh;
+    if (kind === 'spiny') hh = t < 0.62 ? 0.78 + 0.28 * Math.sin((t / 0.62) * Math.PI * 0.9) : 0.95 * Math.sin(Math.PI * (0.18 + 0.82 * (t - 0.62) / 0.38) * 0.95) + 0.08;
+    else if (kind === 'sickle') hh = Math.pow(1 - t, 1.5) * 0.92 + 0.08;
+    else if (kind === 'band') hh = 0.45 + 0.55 * Math.pow(Math.sin(Math.PI * t), 0.5);
+    else hh = Math.pow(Math.sin(Math.PI * (0.12 + 0.8 * t)), 0.7);
+    hh *= height * (i === 0 || i === n - 1 ? (kind === 'sickle' && i === 0 ? 1 : 0.25) : 1);
+    const b = surface(s, u, sign, 0);
+    b.y -= sign * Math.min(0.012, radius(u, s) * s.h * 0.15); // 뿌리는 몸 안으로
+    base.push(b);
+    tips.push(new V(b.x - sweep * hh, b.y + sign * hh, 0.004 * Math.sin(i * 1.7)));
+  }
+  return membrane(base, tips, colors, { scallop: kind === 'spiny' ? 0.42 : kind === 'band' ? 0.1 : 0.2 });
+}
+
+// 부채 (꼬리 · 가슴 · 배지느러미): 짧은 뿌리 선 위에서 살이 퍼짐. dir(k) 방향 · len(k) 길이, k = -1 ~ 1
+function fan(colors, { n, baseFrom, baseTo, dir, len, scallop = 0.16 }) {
+  const base = [], tips = [];
+  for (let i = 0; i < n; i++) {
+    const k = (i / (n - 1)) * 2 - 1, b = baseFrom.clone().lerp(baseTo, i / (n - 1));
+    base.push(b);
+    tips.push(b.clone().addScaledVector(dir(k), len(k)));
+  }
+  return membrane(base, tips, colors, { scallop });
+}
+
+function tailFin(s, colors) {
+  const bh = radius(0, s) * s.h / 2 * 0.85, tl = s.tl, kind = s.tail;
+  const A = kind === 'point' ? 0.45 : kind === 'shark' ? 0.85 : 0.95;
+  const len = {
+    fork: (k) => tl * (0.5 + 0.5 * Math.pow(Math.abs(k), 1.3)),
+    crescent: (k) => tl * (0.3 + 0.85 * Math.pow(Math.abs(k), 2.2)),
+    round: (k) => tl * (1 - 0.28 * k * k),
+    square: (k) => tl * (0.9 + 0.12 * Math.abs(k)),
+    point: (k) => tl * (1 - 0.55 * Math.abs(k)),
+    shark: (k) => tl * (k > 0 ? 0.45 + 0.75 * Math.pow(k, 1.4) : 0.4 + 0.3 * Math.pow(-k, 1.4)),
+  }[kind] || (() => tl);
+  const tilt = kind === 'shark' ? 0.25 : 0;
+  return fan(colors, {
+    n: kind === 'point' ? 6 : 11, baseFrom: new V(0.012, -bh, 0), baseTo: new V(0.012, bh, 0), scallop: kind === 'point' ? 0.05 : 0.14,
+    dir: (k) => new V(-Math.cos(k * A + tilt), Math.sin(k * A + tilt), 0), len,
+  });
+}
+
+// ---------- 얼굴: 꽃 가운데처럼 납작한 조각 ----------
+function face(s, colors, parts, eyes) {
+  const pink = new THREE.Color('#ff8fa3');
+  const at = (u, c, side) => { const sn = side * Math.sqrt(Math.max(0, 1 - c * c)); return { p: surface(s, u, c, sn), n: surfNormal(s, u, c, sn) }; };
+  const solid = (col) => (c) => c.copy(col);
+  // 눈 자리: 한쪽에 하나씩 (넙치는 한쪽 면에 둘 · 반대쪽은 없음)
+  const spots = s.eye === 'flat' ? [[0.86, 0.42, 1], [0.79, 0.12, 1]] : s.eye === 'top' ? [[0.85, 0.72, 1], [0.85, 0.72, -1]] : [[0.86, 0.24, 1], [0.86, 0.24, -1]];
+  for (const [u, c, side] of spots) {
+    const { p, n } = at(u, c, side);
+    // 눈 크기: 머리 높이에 맞추되 몸 두께를 넘지 않게 (얇은 넙치는 반대쪽으로 뚫고 나오지 않음)
+    const half = radius(u, s) * s.h / 2, r = Math.min(THREE.MathUtils.clamp(half * 0.34, 0.022, 0.05), half * s.w * 0.75);
+    // 밝은 눈두덩 (몸에 반쯤 묻힌 렌즈 · 몸과 같은 명암)
+    piece(parts, DISC, basis(p.clone().addScaledVector(n, 0.0012), n, new V(1, 0, 0), r * 1.32, r * 1.32, 1), solid(colors.base.clone().lerp(colors.belly, 0.28)), n);
+    eyes.push({ p, n, r, side });
+  }
+  // 볼 (눈 아래 앞) · 입술
+  if (s.eye !== 'flat') for (const side of [-1, 1]) {
+    const { p, n } = at(0.9, -0.05, side), r = THREE.MathUtils.clamp(radius(0.9, s) * s.h * 0.16, 0.018, 0.045);
+    piece(parts, DISC, basis(p.clone().addScaledVector(n, 0.0012), n, new V(1, 0, 0), r * 1.2, r * 0.72, 1), solid(colors.base.clone().lerp(pink, 0.45)), n);
+  }
+  if (s.lips) {
+    const lip = colors.base.clone().lerp(pink, 0.3).multiplyScalar(0.92), m = s.mouth ?? 0.4;
+    for (const [c, k] of [[-0.02, 1], [-0.32, 0.9]]) {
+      const p = surface(s, 0.985, c, 0), n = new V(1, c * 0.4, 0).normalize();
+      piece(parts, LENS, basis(p, n, new V(0, 0, 1), 0.035 * m, 0.012 * k, 0.012), solid(lip));
+    }
+  }
+}
+
+// 수염: 주둥이 아래에서 늘어지는 가는 관 (끝으로 갈수록 가늘게 · 마디 셋)
+function whiskers(s, colors, parts) {
+  const col = colors.back.clone().lerp(SHADE, 0.2);
+  const pairs = s.whiskers === 2 ? [[0.12, 0.16, -0.06], [0.09, 0.08, -0.12]] : [[0.06, 0.05, -0.08]];
+  for (const [len, out, drop] of pairs) for (const side of [-1, 1]) {
+    const o = surface(s, 0.985, -0.15, 0);
+    let a = o.clone().add(new V(-0.005, 0, side * 0.01));
+    for (let k = 0; k < 3; k++) {
+      const b = a.clone().add(new V(-len * 0.33, drop * (0.5 + k * 0.4) * 0.33, side * out * 0.33));
+      const g = new THREE.CylinderGeometry(0.0035 * (1 - (k + 1) * 0.28) + 0.0012, 0.0035 * (1 - k * 0.28), a.distanceTo(b), 5, 1, true).toNonIndexed();
+      const m = new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new V(0, -1, 0), b.clone().sub(a).normalize()), new V(1, 1, 1));
+      piece(parts, g, m, (c) => c.copy(col));
+      a = b;
+    }
+  }
 }
 
 // 등급 S · S+ : 몸 둘레를 맴도는 반짝이
-function sparkles(p) {
+function sparkles(s) {
   const n = 14, pts = [];
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
-    pts.push(Math.cos(a) * 0.62, Math.sin(a * 2) * (p.h * 0.5 + 0.1), Math.sin(a) * (p.w * 0.5 + 0.18));
+    pts.push(Math.cos(a) * 0.62, Math.sin(a * 2) * (s.h * 0.5 + 0.1), Math.sin(a) * (s.h * s.w * 0.5 + 0.18));
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -212,125 +311,100 @@ function sparkles(p) {
   return points;
 }
 
+const merged = (parts) => mergeGeometries(parts.map((g) => {
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k);
+  if (!g.attributes.normal) g.computeVertexNormals();
+  return g;
+}));
+
 /** 원점 = 입(줄이 걸린 곳). 몸은 그 아래로 머리를 위로 한 채 매달린다 */
 export function buildCaughtFish(fish) {
-  const p = bodyOf(fish?.shape);
+  const shape = SPEC[fish?.shape] ? fish.shape : 'stream';
+  const s = SPEC[shape];
   const art = fishArt(fish);
-  const colors = { base: new THREE.Color(art.base), back: new THREE.Color(art.back), belly: new THREE.Color(art.belly), fin: new THREE.Color(art.fin) };
+  const colors = {
+    base: new THREE.Color(art.base), back: new THREE.Color(art.back), belly: new THREE.Color(art.belly), fin: new THREE.Color(art.fin),
+    white: new THREE.Color('#ffffff'), speck: new THREE.Color('#8fd3ff'),
+  };
+  colors.dark = colors.back.clone().lerp(SHADE, 0.35);
   const pivot = new THREE.Group();
   const group = new THREE.Group();
-  const shape = BODY[fish?.shape] ? fish.shape : 'stream';
-  const fam = familyOf(shape);
-  const sil = fishSilhouette(shape);
-  const frame = outlineFrame(shape);
-  const { mx, my, at } = frame;
-
-  // 얼굴 자리 (2D 옆모습의 눈 · 볼 자리를 몸 겉면으로)
-  const surfaceZ = (x, y) => { const s = at(x); const k = THREE.MathUtils.clamp((y - s.yc) / Math.max(1e-6, s.ry), -0.97, 0.97); return Math.sqrt(1 - k * k) * s.rz; };
-  const eyes = sil.eyes.slice(0, fam.eyes === 'flat' ? 2 : 1).map(([x, y, r]) => {
-    const ex = mx(x), ey = my(y);
-    return { x: ex, y: ey, z: surfaceZ(ex, ey), r: THREE.MathUtils.clamp(r * frame.S * 0.78, 0.024, 0.05) };
-  });
-  const blush = sil.blush[0] ? (() => { const [x, y, r] = sil.blush[0]; const bx = mx(x), by = my(y); return { x: bx, y: by, z: surfaceZ(bx, by), r: r * frame.S * 1.25 }; })() : null;
-  const face = { eyes, blush, pink: new THREE.Color('#ff8fa3'), mouthC: fam.mouth > 0.5 ? 0.12 : 0.06 };
-
-  // 섬 재질 (3단 툰 · 지평선 휨 · 낮/노을 색 보정). 이 물고기만 쓰는 재질이라 dispose 해도 다른 것에 영향 없음
   const bodyMat = toonMat({ vertexColors: true });
-  const finMat = toonMat({ vertexColors: true, side: THREE.DoubleSide });
-  const body = new THREE.Mesh(bodyGeometry(frame, colors, fam.pattern, face), bodyMat);
+  const finMat = toonMat({ vertexColors: true });
+
+  const body = new THREE.Mesh(bodyGeometry(s, colors), bodyMat);
   body.name = 'body';
   group.add(body);
 
-  // 꼬리: 꼬리자루(2D 꼬리 경로 시작점)에서 살랑이도록 따로 돈다
-  frame.tailX = mx(frame.o.base + 2);
-  frame.tailY = at(frame.tailX).yc;
+  // 비늘 · 얼굴 조각 (몸과 같은 재질)
+  const skin = [], eyes = [];
+  if (s.scales) scales(s, colors, skin);
+  face(s, colors, skin, eyes);
+  if (s.whiskers) whiskers(s, colors, skin);
+  if (skin.length) {
+    const m = new THREE.Mesh(merged(skin), bodyMat);
+    m.name = 'skin';
+    group.add(m);
+  }
+
+  // 등지느러미 · 배쪽 지느러미 (뒷지느러미 · 배지느러미 · 참치 토막지느러미)
+  const top = s.dorsal.map((f) => edgeFin(s, colors, f, 1));
+  const bottom = s.anal.map((f) => edgeFin(s, colors, f, -1));
+  if (s.finlets) for (let i = 0; i < 4; i++) for (const sign of [-1, 1]) (sign > 0 ? top : bottom).push(edgeFin(s, colors, [0.08 + i * 0.045, 0.11 + i * 0.045, 0.025, 'sickle'], sign));
+  if (s.pelvic) for (const side of [-1, 1]) {
+    const b = surface(s, 0.6, -0.92, side * 0.39);
+    bottom.push(fan(colors, { n: 5, baseFrom: b, baseTo: b.clone().add(new V(0.02, 0.003, 0)), dir: (k) => new V(-0.75, -0.6, side * 0.25).normalize().applyAxisAngle(new V(0, 0, 1), k * 0.18), len: (k) => s.pec * 0.6 * (1 - 0.25 * Math.abs(k)) }));
+  }
+  if (top.length) { const m = new THREE.Mesh(mergeGeometries(top), finMat); m.name = 'dorsal'; group.add(m); }
+  const ventral = new THREE.Mesh(mergeGeometries(bottom), finMat);
+  ventral.name = 'ventral';
+  group.add(ventral);
+
+  // 꼬리: 꼬리자루에서 살랑이도록 따로 돈다
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(frame.tailX, frame.tailY, 0);
-  const tail = finMesh(sil.tail, frame, colors, finMat, { thick: 0.016, tail: true });
-  tail.geometry.translate(-frame.tailX, -frame.tailY, 0);
+  tailPivot.position.set(-0.5, (surface(s, 0, 1, 0).y + surface(s, 0, -1, 0).y) / 2, 0);
+  const tail = new THREE.Mesh(tailFin(s, colors), finMat);
   tail.name = 'tail';
   tailPivot.add(tail);
   group.add(tailPivot);
 
-  // 등 · 배 · 뒷지느러미 (도감 경로 그대로). 뿌리는 몸 안으로 묻힌다
-  for (const d of [...sil.fins, ...sil.anal]) {
-    const fin = finMesh(d, frame, colors, finMat);
-    if (!fin) continue;
-    fin.geometry.computeBoundingBox();
-    const bb = fin.geometry.boundingBox, cx = (bb.min.x + bb.max.x) / 2, cy = (bb.min.y + bb.max.y) / 2;
-    fin.name = cy > at(cx).yc ? 'dorsal' : 'ventral';
+  // 가슴지느러미 (양옆 아가미 뒤): 몸 겉면에서 뒤로 퍼지는 작은 부채
+  const pecGeo = fan(colors, {
+    n: 7, baseFrom: new V(0, -s.pec * 0.12, 0), baseTo: new V(0, s.pec * 0.12, 0), scallop: 0.12,
+    dir: (k) => new V(-Math.cos(k * 0.55 - 0.25), Math.sin(k * 0.55 - 0.25), 0), len: (k) => s.pec * (0.75 + 0.25 * Math.cos(k * 1.2)),
+  });
+  const pectorals = [];
+  for (const side of [-1, 1]) {
+    const at = surface(s, GILL_U - 0.035, -0.25, side * 0.97);
+    const fin = new THREE.Mesh(pecGeo, finMat);
+    fin.position.copy(at).addScaledVector(new V(0, 0, side), -0.004);
+    fin.rotation.y = side * 0.5;
+    fin.userData.side = side;
+    fin.name = 'pectoral';
+    pectorals.push(fin);
     group.add(fin);
   }
 
-  // 가슴지느러미 (양옆 아가미 뒤): 도감 가슴지느러미 모양을 몸 겉면에 붙이고 뒤쪽 끝을 바깥으로 벌린다
-  const pecShapes = pathShapes(sil.pectoral, mx, my);
-  const pectorals = [];
-  if (pecShapes.length) {
-    const start = pecShapes[0].getPoint(0);
-    const g = new THREE.ExtrudeGeometry(pecShapes, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.004, bevelSegments: 1, curveSegments: 5 });
-    g.deleteAttribute('uv');
-    g.translate(-start.x, -start.y, -0.004);
-    const pc = new Float32Array(g.attributes.position.count * 3), c = new THREE.Color();
-    let far = 0;
-    for (let i = 0; i < g.attributes.position.count; i++) far = Math.max(far, Math.hypot(g.attributes.position.getX(i), g.attributes.position.getY(i)));
-    for (let i = 0; i < g.attributes.position.count; i++) {
-      const x = g.attributes.position.getX(i), y = g.attributes.position.getY(i), k = Math.hypot(x, y) / Math.max(1e-6, far);
-      c.copy(colors.back).lerp(colors.fin, 0.3 + k * 0.7);
-      if (Math.cos(Math.atan2(y, -x) * 12) > 0.6) c.lerp(colors.back, 0.22 * k);
-      pc.set([c.r, c.g, c.b], i * 3);
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(pc, 3));
-    g.computeVertexNormals();
-    for (const side of [-1, 1]) {
-      const fin = new THREE.Mesh(g, finMat);
-      fin.position.set(start.x, start.y, side * surfaceZ(start.x, start.y) * 0.96);
-      if (side < 0) fin.scale.z = -1;
-      fin.rotation.y = side * 0.5;
-      fin.userData.side = side;
-      fin.name = 'pectoral';
-      pectorals.push(fin);
-      group.add(fin);
-    }
-  }
-
-  // 콩알 눈: 몸 겉면에 반쯤 박힌 까만 알 + 반사광 하나 (둘레의 밝은 눈두덩은 몸 정점색)
+  // 콩알 눈: 밝은 눈두덩에 반쯤 박힌 까만 알 + 반사광 하나
   const beadMat = toonMat({ color: '#1f2226' });
   const glintMat = basic({ color: '#ffffff' });
+  const beadGeo = new THREE.SphereGeometry(1, 12, 9), glintGeo = new THREE.SphereGeometry(1, 6, 4);
   for (const e of eyes) {
-    const beadGeo = new THREE.SphereGeometry(e.r, 12, 9);
-    const glintGeo = new THREE.SphereGeometry(e.r * 0.3, 6, 4);
-    for (const side of [-1, 1]) {
-      const eye = new THREE.Group();
-      eye.name = 'eye';
-      const n = new THREE.Vector3(0, (e.y - at(e.x).yc) / Math.max(1e-6, at(e.x).ry) * 0.6, side).normalize(); // 겉면 쪽
-      eye.position.set(e.x, e.y, side * e.z).addScaledVector(n, -e.r * 0.3);
-      eye.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, side), n);
-      const bead = new THREE.Mesh(beadGeo, beadMat);
-      bead.scale.set(0.88, 1.12, 0.62); // 세로로 살짝 긴 콩알 · 납작하게 박힘
-      const glint = new THREE.Mesh(glintGeo, glintMat);
-      glint.position.set(e.r * 0.28, e.r * 0.4, side * e.r * 0.42);
-      glint.name = 'glint';
-      eye.add(bead, glint);
-      group.add(eye);
-    }
+    const eye = new THREE.Group();
+    eye.name = 'eye';
+    eye.position.copy(e.p).addScaledVector(e.n, -e.r * 0.36); // 콩알이 반쯤 묻힘
+    eye.quaternion.setFromUnitVectors(new V(0, 0, 1), e.n);
+    const bead = new THREE.Mesh(beadGeo, beadMat);
+    bead.scale.set(e.r * 0.88, e.r * 1.1, e.r * 0.62);
+    const glint = new THREE.Mesh(glintGeo, glintMat);
+    glint.scale.setScalar(e.r * 0.3);
+    glint.position.set(e.r * 0.28 * e.side, e.r * 0.42, e.r * 0.42);
+    glint.name = 'glint';
+    eye.add(bead, glint);
+    group.add(eye);
   }
 
-  if (p.whiskers) {
-    const nose = 0.5, y = -0.5 * profile(0.95, p) * p.h * 0.3;
-    const whiskerMat = toonMat({ color: art.back });
-    const whiskers = new THREE.Group();
-    whiskers.name = 'whiskers';
-    for (const side of [-1, 1]) {
-      const from = new THREE.Vector3(nose - 0.03, y, side * 0.02), to = new THREE.Vector3(nose - 0.1, y - 0.1, side * 0.09);
-      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.009, from.distanceTo(to), 5), whiskerMat);
-      w.position.copy(from).add(to).multiplyScalar(0.5);
-      w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
-      whiskers.add(w);
-    }
-    group.add(whiskers);
-  }
-
-  const sparkle = RARE.has(fish?.grade) ? sparkles(p) : null;
+  const sparkle = RARE.has(fish?.grade) ? sparkles(s) : null;
   if (sparkle) group.add(sparkle);
 
   const length = caughtFishLength(fish?.lengthCm);
