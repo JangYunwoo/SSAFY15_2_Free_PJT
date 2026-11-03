@@ -2,7 +2,7 @@ import '../styles/casino-controls.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { slotReelFrame, slotNetPayout } from '../game/casinoSlotMotion.js';
-import { CASINO_RTP_NOTICE, slotResultTitle } from './casinoSafety.js';
+import { slotResultTitle } from './casinoSafety.js';
 import '../styles/casinoSlot.css';
 
 const DIGITS = Array.from({ length: 10 }, (_, digit) => digit);
@@ -89,20 +89,20 @@ export function SlotMachineView({ state, engine, onTutorial, variant = 'A', embe
           {[0, 1, 2].map((index) => <SlotReel key={index} state={state} index={index} variant={variant} reducedMotion={reducedMotion} onSettled={settled} />)}
           <i className="slot-payline" aria-hidden="true" /><span className="slot-payline-tip left" aria-hidden="true">▸</span><span className="slot-payline-tip right" aria-hidden="true">◂</span>
         </div>
-        <div className="slot-cabinet-bottom"><span aria-hidden="true">◈</span><span>7 · 7 · 7 <b>{number(state.jackpot ?? 200)} 칩</b></span><span aria-hidden="true">◈</span></div>
+        <div className="slot-cabinet-bottom"><span aria-hidden="true">◈</span><span>7 · 7 · 7 <b>{number(state.jackpot ?? 1000)} 칩</b></span><span aria-hidden="true">◈</span></div>
         <div className="slot-coin-slot" aria-hidden="true" />
       </div>
       <div className="slot-controls">
         <div className="slot-balance"><span>보유 칩</span><strong>{!spinning && state.balanceVerified ? number(state.chipBalance) : '확인 중'} <small>칩</small></strong></div>
-        <div className="slot-cost"><span>한 번 돌릴 때</span><strong>{number(state.wager ?? 1)} <small>칩</small></strong></div>
+        <div className="slot-cost"><span>한 번 돌릴 때</span><strong>{number(state.wager ?? 10)} <small>칩</small></strong></div>
         <div className={`slot-result${result?.payout > 0 ? ' is-win' : ''}`} role="status" aria-live="polite" aria-atomic="true">
           <strong>{state.loading ? '슬롯을 준비하고 있어요' : spinning ? reducedMotion ? '결과 확인 중' : '릴 회전 중' : state.phase === 'ERROR' ? '확인이 필요해요' : result ? slotResultTitle(result, state.jackpot) : '행운을 돌려 보세요'}</strong>
-          <span>{spinning ? '서버가 확정한 숫자에서 차례로 멈춰요.' : result ? `${number(result.wager)}칩 사용 · ${number(result.payout)}칩 지급` : `7·7·7 ${number(state.jackpot ?? 200)}칩 · 같은 숫자 셋 ${number(state.paytable?.triple ?? 38)}칩 · 7 둘 ${number(state.paytable?.twoSevens ?? 5)}칩 · 7 하나 ${number(state.paytable?.oneSeven ?? 1)}칩`}</span>
-          {!result && !spinning && <small>{CASINO_RTP_NOTICE}</small>}
+          <span>{spinning ? '서버가 확정한 숫자에서 차례로 멈춰요.' : result ? `${number(result.wager)}칩 사용 · ${number(result.payout)}칩 지급` : `7·7·7 ${number(state.jackpot ?? 1000)}칩 · 같은 숫자 셋 ${number(state.paytable?.triple ?? 380)}칩 · 7 둘 ${number(state.paytable?.twoSevens ?? 50)}칩 · 7 하나 ${number(state.paytable?.oneSeven ?? 10)}칩`}</span>
+          {!result && !spinning && <small>카지노는 평균적으로 칩을 잃는 오락이에요 (10칩 걸면 평균 8.2칩이 돌아와요).</small>}
           {result && <small>순이익 {net > 0 ? '+' : ''}{number(net)}칩</small>}
         </div>
         <button type="button" className="slot-spin" ref={start} disabled={!canSpin} onClick={() => engine?.spinCasino()}
-          aria-label={state.recoverable ? '같은 스핀 결과 다시 확인' : `${number(state.wager ?? 1)}칩으로 슬롯 돌리기`}>{state.loading ? '준비 중…' : spinning ? '돌아가는 중…' : state.recoverable ? '결과 확인' : `${number(state.wager ?? 1)}칩으로 돌리기`}</button>
+          aria-label={state.recoverable ? '같은 스핀 결과 다시 확인' : `${number(state.wager ?? 10)}칩으로 슬롯 돌리기`}>{state.loading ? '준비 중…' : spinning ? '돌아가는 중…' : state.recoverable ? '결과 확인' : `${number(state.wager ?? 10)}칩으로 돌리기`}</button>
         {state.error && <p className="slot-error" role="alert">{state.error}</p>}
         {state.balanceError && <p className="slot-error" role="alert">{state.balanceError}</p>}
         {(!state.balanceVerified || state.phase === 'ERROR' && !state.recoverable) && !spinning && !state.loading && <button type="button" className="slot-reload" onClick={() => engine?.refreshCasinoSlot()}>잔액과 규칙 다시 확인</button>}

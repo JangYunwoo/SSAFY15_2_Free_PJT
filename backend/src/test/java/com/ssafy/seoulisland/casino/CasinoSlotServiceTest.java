@@ -41,8 +41,18 @@ class CasinoSlotServiceTest {
         return new PlayerPrincipal(account,player,"슬롯주민");
     }
 
+    @Test void ten_chip_paytable_and_rtp_are_exact() {
+        assertThat(CasinoSlotService.WAGER).isEqualTo(10);
+        assertThat(CasinoSlotService.payout(List.of(7,7,7))).isEqualTo(1000);
+        assertThat(CasinoSlotService.payout(List.of(0,0,0))).isEqualTo(380);
+        assertThat(CasinoSlotService.payout(List.of(7,7,0))).isEqualTo(50);
+        assertThat(CasinoSlotService.payout(List.of(7,0,0))).isEqualTo(10);
+        assertThat(CasinoSlotService.payout(List.of(1,2,3))).isZero();
+        assertThat(CasinoSlotService.expectedReturn()).isEqualTo(0.82);
+    }
+
     @Test void jackpot_and_replay_credit_exactly_once_without_changing_nyang() throws Exception {
-        var me=player(1);
+        var me=player(10);
         when(draw.next()).thenReturn(List.of(7,7,7));
         try(var pool=Executors.newFixedThreadPool(2)) {
             var results=pool.invokeAll(List.<Callable<com.ssafy.seoulisland.mvp.BusinessOperations.Result>>of(
@@ -62,25 +72,34 @@ class CasinoSlotServiceTest {
         verify(island,never()).announceGangwonJackpot(any(),anyLong());
     }
 
-    @Test void loss_debits_one_chip_and_status_recovers_last_spin_with_current_balance() {
-        var me=player(4);
+    @Test void status_keeps_the_recorded_wager_for_historical_spins() {
+        var me=player(10);
+        slots.spin(me,"historical-spin");
+        db.update("UPDATE casino_chip_spins SET wager=1 WHERE player_id=?",me.playerId());
+        var last=(java.util.Map<?,?>)slots.status(me).get("lastSpin");
+        assertThat(last.get("wager")).isEqualTo(1);
+        assertThat(slots.status(me).get("wager")).isEqualTo(10);
+    }
+
+    @Test void loss_debits_ten_chips_and_status_recovers_last_spin_with_current_balance() {
+        var me=player(40);
         assertThat(slots.status(me).get("lastSpin")).isNull();
         var loss=slots.spin(me,"lost-spin").body();
-        assertThat(loss.path("wager").asInt()).isEqualTo(1);
+        assertThat(loss.path("wager").asInt()).isEqualTo(10);
         assertThat(loss.path("payout").asInt()).isZero();
-        assertThat(loss.path("chipBalance").asInt()).isEqualTo(3);
+        assertThat(loss.path("chipBalance").asInt()).isEqualTo(30);
         cashier.exchange(me,new CasinoChipService.ExchangeRequest("BUY",1),"post-spin-buy");
         var status=slots.status(me);
-        assertThat(status.get("chipBalance")).isEqualTo(4L);
+        assertThat(status.get("chipBalance")).isEqualTo(31L);
         var last=(java.util.Map<?,?>)status.get("lastSpin");
         assertThat(last.get("idempotencyKey")).isEqualTo("lost-spin");
-        assertThat(last.get("chipBalance")).isEqualTo(3L);
+        assertThat(last.get("chipBalance")).isEqualTo(30L);
         assertThat(tools.jackson.databind.json.JsonMapper.builder().build().readTree(slots.spin(me,"lost-spin").body().toString())).isEqualTo(tools.jackson.databind.json.JsonMapper.builder().build().readTree(loss.toString()));
         assertThat(db.queryForObject("SELECT count(*) FROM casino_lounge_ledger WHERE player_id=? AND reason='CASINO_CHIP_SLOT_PRIZE'",Long.class,me.playerId())).isZero();
     }
 
     @Test void insufficient_reserved_outside_and_missing_key_requests_do_not_draw_or_debit() {
-        var me=player(0);
+        var me=player(9);
         assertThatThrownBy(()->slots.spin(me,"empty")).isInstanceOf(ApiProblem.class);
         db.update("INSERT INTO inventory_stacks(player_id,item_definition_id,quantity,reserved_quantity) SELECT ?,id,1,1 FROM item_definitions WHERE code='CASINO_CHIP'",me.playerId());
         assertThatThrownBy(()->slots.spin(me,"reserved")).isInstanceOf(ApiProblem.class);
@@ -93,8 +112,8 @@ class CasinoSlotServiceTest {
         assertThat(db.queryForObject("SELECT count(*) FROM casino_chip_spins WHERE player_id=?",Long.class,me.playerId())).isZero();
     }
 
-    @Test void two_distinct_simultaneous_spins_cannot_spend_the_same_last_chip() throws Exception {
-        var me=player(1);
+    @Test void two_distinct_simultaneous_spins_cannot_spend_the_same_last_ten_chips() throws Exception {
+        var me=player(10);
         try(var pool=Executors.newFixedThreadPool(2)) {
             var results=pool.invokeAll(List.<Callable<Boolean>>of(
                     ()->{try{slots.spin(me,"spin-a");return true;}catch(ApiProblem e){return false;}},
@@ -106,12 +125,12 @@ class CasinoSlotServiceTest {
     }
 
     @Test void stale_inventory_does_not_create_a_second_spendable_balance() {
-        var me=player(4);
+        var me=player(40);
         db.update("INSERT INTO inventory_stacks(player_id,item_definition_id,quantity,reserved_quantity) SELECT ?,id,100,2 FROM item_definitions WHERE code='CASINO_CHIP'",me.playerId());
-        assertThat(slots.status(me).get("chipBalance")).isEqualTo(4L);
+        assertThat(slots.status(me).get("chipBalance")).isEqualTo(40L);
         slots.spin(me,"shared-wallet");
-        assertThat(slots.status(me).get("chipBalance")).isEqualTo(3L);
-        assertThat(cashier.balance(me).get("chipBalance")).isEqualTo(3L);
+        assertThat(slots.status(me).get("chipBalance")).isEqualTo(30L);
+        assertThat(cashier.balance(me).get("chipBalance")).isEqualTo(30L);
         assertThat(db.queryForObject("SELECT quantity FROM inventory_stacks WHERE player_id=?",Integer.class,me.playerId())).isEqualTo(100);
     }
 
@@ -132,20 +151,20 @@ class CasinoSlotServiceTest {
             assertThat(wheel.state(me).get("chipBalance")).isEqualTo(expected);
         }
         slots.spin(me,"shared-slot-loss");
-        assertThat(((java.util.Map<?,?>)lounge.state(me).get("wallet")).get("balance")).isEqualTo(expected-1);
+        assertThat(((java.util.Map<?,?>)lounge.state(me).get("wallet")).get("balance")).isEqualTo(expected-10);
     }
 
     @Test void jackpot_capacity_is_checked_before_drawing_and_uses_total_stack_quantity() {
-        var me=player(Integer.MAX_VALUE-CasinoSlotService.JACKPOT+2);
+        var me=player(Integer.MAX_VALUE-CasinoSlotService.JACKPOT+11);
         assertThatThrownBy(()->slots.spin(me,"overflow")).isInstanceOf(ApiProblem.class);
         verify(draw,never()).next();
-        db.update("UPDATE casino_lounge_wallets SET balance=? WHERE player_id=?",Integer.MAX_VALUE-CasinoSlotService.JACKPOT+1,me.playerId());
+        db.update("UPDATE casino_lounge_wallets SET balance=? WHERE player_id=?",Integer.MAX_VALUE-CasinoSlotService.JACKPOT+10,me.playerId());
         when(draw.next()).thenReturn(List.of(7,7,7));
         assertThat(slots.spin(me,"exact-limit").body().path("chipBalance").asInt()).isEqualTo(Integer.MAX_VALUE);
     }
 
     @Test void pending_roulette_prize_capacity_cannot_be_spent_by_a_slot_spin() {
-        var me=player(Integer.MAX_VALUE-CasinoSlotService.JACKPOT+1);
+        var me=player(Integer.MAX_VALUE-CasinoSlotService.JACKPOT+10);
         var state=wheel.presence(me);
         wheel.seat(me,1);
         wheel.bet(me,(UUID)state.get("roundId"),1L,"capacity-roulette");
@@ -155,7 +174,7 @@ class CasinoSlotServiceTest {
     }
 
     @Test void concurrent_slot_roulette_and_cashier_updates_keep_the_chip_ledger_consistent() throws Exception {
-        var me=player(2);
+        var me=player(11);
         var state=wheel.presence(me);
         wheel.seat(me,2);
         when(draw.next()).thenReturn(List.of(7,7,7));
@@ -167,7 +186,7 @@ class CasinoSlotServiceTest {
                 assertThat(result.get()).isTrue();
         }
         assertThat(slots.status(me).get("chipBalance")).isEqualTo(CasinoSlotService.JACKPOT+1L);
-        assertThat(db.queryForObject("SELECT sum(amount) FROM casino_lounge_ledger WHERE player_id=?",Long.class,me.playerId())).isEqualTo(CasinoSlotService.JACKPOT-1L);
+        assertThat(db.queryForObject("SELECT sum(amount) FROM casino_lounge_ledger WHERE player_id=?",Long.class,me.playerId())).isEqualTo(CasinoSlotService.JACKPOT-10L);
         wheel.leave(me);
     }
 }

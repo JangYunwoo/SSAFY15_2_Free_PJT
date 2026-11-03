@@ -68,7 +68,7 @@ const panel = new URLSearchParams(location.search).get('panel') || 'lounge';
 const now = Date.now();
 const states = {
   floor: { floor: true, kind: 'roulette', phase: 'BETTING', roundNo: 12, receivedAt: now, serverNow: new Date(now).toISOString(), bettingClosesAt: new Date(now + 600000).toISOString(), mySeatNo: 1, chipBalance: 1000, members: [], recentResults: [{ roundNo: 11, multiplier: 3 }] },
-  slot: { kind: 'slot', phase: 'IDLE', balanceVerified: true, chipBalance: 1000, wager: 1, jackpot: 100, reels: [7, 7, 7] },
+  slot: { kind: 'slot', phase: 'IDLE', balanceVerified: true, chipBalance: 1000, wager: 10, jackpot: 1000, reels: [7, 7, 7] },
   roulette: { kind: 'roulette', lobby: true, rooms: [{ id: 'fixture-roulette', name: '로컬 친구방', count: 2, phase: 'START', roundNo: 1 }] },
 };
 ui.set({ casino: states[panel] || null, shop: panel === 'exchange' ? { kind: 'casinochips' } : null, player: { id: 'fixture-player', coins: 10000 } });
