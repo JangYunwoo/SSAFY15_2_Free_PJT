@@ -3862,8 +3862,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (kind === 'rubber_duck') {
       target = RUBBER_DUCK_SPOT;
     } else if (kind === 'gangnam') {
-      const place = currentMapPlaces().find((p) => p.id === 'gangnamstn');
-      target = place ? { ...place, label: '강남역 무대' } : null;
+      const yuna = storyMinigameEntry(world.interactables)?.villager;
+      target = yuna ? { x: yuna.x, z: yuna.z } : null;
     } else if (kind === 'fishing_spot') {
       target = nearestSeaFishingShore(world.map, player.position.x, player.position.z, navigationCanWalk, 400, world.piers);
     } else if (kind === 'fishing') {
@@ -3910,7 +3910,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         : kind === 'farming' ? (target.kind === 'farmNpc' ? target.label?.replace(/에게 말 걸기$/, '') || '농장섬 농부' : '농장섬 선착장') : '목적지';
     const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : STYLE_SHOPS[kind] ? STYLE_SHOPS[kind] : kind === 'kimssafy' ? '김싸피'
       : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글서울 부동산' : kind === 'bank' ? '동글서울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'
-        : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '강남역 무대' : kind === 'hongdae' ? HONGDAE_WALK_NAME
+        : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '연습생 유나' : kind === 'hongdae' ? HONGDAE_WALK_NAME
           : kind === 'hongdae_spot' ? target.label : kind === 'subway_bori' ? (target.station ? `${target.station}역 2호선 입구` : '농부의마켓 청과상 보리') : name;
     const guided = startNavigationTo({ x: target.x, z: target.z, name: destinationName });
     if (guided.ok && guided.via) { toast(`${destinationName}까지 · ${islandRouteNote(guided.via)}`, 4200); return; } // 물 건너: 선착장 → 수상택시 → 섬 선착장 → 목적지
