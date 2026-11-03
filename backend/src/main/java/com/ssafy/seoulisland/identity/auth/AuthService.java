@@ -165,7 +165,11 @@ public class AuthService {
         // 비밀번호가 맞을 때만 정지 사실을 알려 준다 (아이디 존재 여부를 흘리지 않게)
         restrictions.orderedStream().forEach(r -> r.check(player.getId()));
 
-        identity.markLoggedIn(Instant.now());
+        int recorded = db.sql("UPDATE auth_identities SET last_login_at = ? WHERE id = ? AND password_hash = ?")
+                .params(java.sql.Timestamp.from(Instant.now()), identity.getId(), hash).update();
+        if (recorded != 1) {
+            throw invalidCredentials();
+        }
         return new PlayerPrincipal(account.getId(), player.getId(), player.getNickname());
     }
 
@@ -300,7 +304,11 @@ public class AuthService {
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, identity.getPasswordHash())) {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "지금 비밀번호가 맞지 않아요.");
         }
-        identity.changePasswordHash(passwordEncoder.encode(next));
+        int changed = db.sql("UPDATE auth_identities SET password_hash = ? WHERE id = ? AND password_hash = ?")
+                .params(passwordEncoder.encode(next), identity.getId(), identity.getPasswordHash()).update();
+        if (changed != 1) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "지금 비밀번호가 맞지 않아요.");
+        }
     }
 
     /** 새 비밀번호 길이 확인 (마이페이지 변경 · 비밀번호 찾기 공통). BCrypt 는 72바이트 뒤를 버린다. */

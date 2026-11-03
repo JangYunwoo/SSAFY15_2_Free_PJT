@@ -34,7 +34,7 @@ import com.ssafy.seoulisland.global.error.ErrorCode;
  * 비밀번호 찾기: 가입 이메일로 재설정 링크를 보내고, 그 링크의 토큰으로 새 비밀번호를 정한다.
  *
  * <p>토큰 원문은 메일에만 실린다. DB 에는 SHA-256 만 두고 30분 뒤 만료, 한 번 쓰면 지운다.
- * 가입한 이메일인지는 응답 · 응답 시간으로 알려 주지 않는다 (메일은 커밋 뒤 따로 보낸다).
+ * 가입한 이메일인지와 관계없이 같은 HTTP 응답을 반환한다. 메일은 커밋 뒤 따로 보낸다.
  */
 @Service
 public class PasswordResetService {
@@ -54,6 +54,8 @@ public class PasswordResetService {
     private final SecureRandom random = new SecureRandom();
 
     record ResetMail(String to, String loginId, String link) {}
+
+    record ResetCompleted(UUID playerId) {}
 
     private record Target(UUID accountId, String loginId) {}
 
@@ -97,7 +99,7 @@ public class PasswordResetService {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         db.sql("UPDATE accounts SET password_reset_hash = ?, password_reset_expires_at = ?, updated_at = now() WHERE id = ?")
                 .params(sha256(token), Timestamp.from(now.plus(TTL)), target.get().accountId()).update();
-        events.publishEvent(new ResetMail(normalizeEmail(rawEmail), target.get().loginId(), linkBase + "/?resetToken=" + token));
+        events.publishEvent(new ResetMail(normalizeEmail(rawEmail), target.get().loginId(), linkBase + "/#resetToken=" + token));
     }
 
     /** 새 비밀번호로 바꾸고, 토큰을 지우고, 이 계정의 로그인 세션을 모두 끊는다. */
@@ -119,6 +121,8 @@ public class PasswordResetService {
                 .param(account).update();
         db.sql("DELETE FROM spring_session WHERE principal_name IN (SELECT id::text FROM players WHERE account_id = ?)")
                 .param(account).update();
+        db.sql("SELECT id FROM players WHERE account_id = ?").param(account).query(UUID.class).list()
+                .forEach(playerId -> events.publishEvent(new ResetCompleted(playerId)));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

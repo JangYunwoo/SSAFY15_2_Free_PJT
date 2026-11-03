@@ -41,14 +41,17 @@ public class AuthController {
     private final AuthService authService;
     private final AdminProgressFill progressFill;
     private final PasswordResetService passwordReset;
+    private final LoginSessionTransactions loginSessions;
     private final SecurityContextHolderStrategy holderStrategy = SecurityContextHolder.getContextHolderStrategy();
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-    public AuthController(AuthService authService, AdminProgressFill progressFill, PasswordResetService passwordReset) {
+    public AuthController(AuthService authService, AdminProgressFill progressFill, PasswordResetService passwordReset,
+            LoginSessionTransactions loginSessions) {
         this.authService = authService;
         this.progressFill = progressFill;
         this.passwordReset = passwordReset;
+        this.loginSessions = loginSessions;
     }
 
     @org.springframework.web.bind.annotation.GetMapping("/csrf")
@@ -87,7 +90,7 @@ public class AuthController {
     public PlayerEnvelope login(@Valid @RequestBody LoginRequest request,
             HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
         PlayerPrincipal principal = authService.login(request.loginId(), request.password());
-        progressFill.afterLogin(principal.playerId()); // 관리자면 미션 · F1 · 경험치를 다 깬 상태로
+        loginSessions.afterCommit(() -> progressFill.afterLogin(principal.playerId()));
         Authentication authentication = authService.authenticationFor(principal);
 
         if (servletRequest.getSession(false) != null) {

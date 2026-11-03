@@ -84,7 +84,7 @@ class PasswordResetFlowTest {
         assertThat(mail.getFrom()).extracting(Object::toString).containsExactly("noreply@dongle.test");
         assertThat(mail.getSubject()).isEqualTo("[동글스울] 비밀번호 재설정 안내");
         String body = (String) mail.getContent();
-        assertThat(body).contains(loginId).contains("http://localhost:5173/?resetToken=");
+        assertThat(body).contains(loginId).contains("http://localhost:5173/#resetToken=");
         assertThat(SMTP.received).as("없는 이메일로는 메일이 나가지 않음").isEmpty();
         String token = body.replaceAll("(?s).*resetToken=([A-Za-z0-9_-]+).*", "$1");
 

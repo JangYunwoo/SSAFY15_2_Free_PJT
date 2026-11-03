@@ -9,7 +9,7 @@ export const authApi = {
   signup: ({ loginId, password, email }) => call('POST', '/auth/signup', { loginId, password, email }),
   // POST /api/v1/auth/password-reset → 202 (가입한 이메일이면 재설정 링크 메일. 있는지 없는지는 알려 주지 않음)
   requestPasswordReset: (email) => call('POST', '/auth/password-reset', { email }),
-  // POST /api/v1/auth/password-reset/confirm → 204 (메일 링크의 ?resetToken= 으로 새 비밀번호)
+  // POST /api/v1/auth/password-reset/confirm → 204 (메일 링크의 토큰으로 새 비밀번호)
   resetPassword: ({ token, password }) => call('POST', '/auth/password-reset/confirm', { token, password }),
   // POST /api/v1/auth/login → 세션 쿠키 발급
   login: ({ loginId, password }) => call('POST', '/auth/login', { loginId, password }),

@@ -70,16 +70,6 @@ public class AuthIdentity {
         }
     }
 
-    /** 로그인 성공 시각을 기록한다. */
-    public void markLoggedIn(Instant at) {
-        this.lastLoginAt = at;
-    }
-
-    /** 비밀번호 변경 (해시만 받는다). */
-    public void changePasswordHash(String passwordHash) {
-        this.passwordHash = passwordHash;
-    }
-
     public UUID getId() {
         return id;
     }

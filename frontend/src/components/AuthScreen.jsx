@@ -6,7 +6,7 @@ import { reloadIfStaleBuild } from '../chunkReload.js';
 // 로그인·회원가입 (MVP 2, /api/v1/auth): 시작 화면에서 열림
 //  회원가입이 되면 바로 로그인까지 하고 onDone(나, true), 로그인이 되면 onDone(나, false)
 //  서버가 준 오류 문구(중복 아이디 등)는 그대로 보여 줌
-//  비밀번호 찾기(find): 가입 이메일로 링크 메일 → 링크(?resetToken=)로 열리면 새 비밀번호(reset)
+//  비밀번호 찾기(find): 가입 이메일로 링크 메일 → 링크로 열리면 새 비밀번호(reset)
 const COPY = {
   login: { title: '다시 왔군요!', lead: '아이디와 비밀번호로 로그인해요.', submit: '로그인', busy: '로그인하는 중…' },
   signup: { title: '동글서울 주민 등록', lead: '퀘스트·과일·냥은 계정에 저장돼요. 모습·위치는 이 브라우저에 저장돼요.', submit: '가입하고 이사 가기', busy: '등록하는 중…' },
@@ -22,7 +22,7 @@ const CHECK = {
     : f.password !== f.password2 ? { field: 'password2', message: '비밀번호가 서로 달라요' } : null),
 };
 
-export default function AuthScreen({ mode, onMode, onBack, onDone, resetToken }) {
+export default function AuthScreen({ mode, onMode, onBack, onDone, resetToken, onResetCompleted }) {
   const signup = mode === 'signup', copy = COPY[mode];
   const [f, setF] = useState({ loginId: '', email: '', password: '', password2: '' });
   const [err, setErr] = useState(null); // { field?, message }
@@ -58,6 +58,7 @@ export default function AuthScreen({ mode, onMode, onBack, onDone, resetToken })
       }
       if (mode === 'reset') {
         await authApi.resetPassword({ token: resetToken, password: f.password });
+        onResetCompleted?.();
         sfx.gold(); setF((s) => ({ ...s, password: '', password2: '' })); onMode('login');
         setNote('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.');
         return;
