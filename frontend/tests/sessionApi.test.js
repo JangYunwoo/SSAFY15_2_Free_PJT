@@ -37,6 +37,19 @@ test('signup sends credentials and email, and nickname availability encodes the 
   assert.equal(requests[1].url, '/api/v1/me/onboarding/nickname-availability?nickname=%EC%83%88%20%EC%9D%B4%EB%A6%84');
 });
 
+test('session probe reads login state through the public endpoint', async () => {
+  const { authApi } = await import('../src/api/authApi.js');
+  invalidateSession(); const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, ...options });
+    return response({ authenticated: false });
+  };
+  assert.deepEqual(await authApi.session(), { authenticated: false });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, '/api/v1/auth/session');
+  assert.equal(requests[0].credentials, 'include');
+});
+
 test('password reset returns the issued password and preserves a mismatch error', async () => {
   const { authApi } = await import('../src/api/authApi.js');
   invalidateSession(); const requests = [];
