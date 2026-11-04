@@ -20,6 +20,7 @@ import FirstTutorial from './components/FirstTutorial.jsx';
 import LanguageSelector from './components/LanguageSelector.jsx';
 import { useI18n } from './i18n.js';
 import FinaleEnding from './components/FinaleEnding.jsx';
+import ChromeGraphicsGuide from './components/ChromeGraphicsGuide.jsx';
 
 // 화면 구성: 캔버스(three.js) 위에 React로 그린 HUD·창들을 겹쳐 놓음
 export default function App() {
@@ -45,6 +46,7 @@ export default function App() {
   return (
     <>
       <LanguageSelector mode={mode} />
+      <ChromeGraphicsGuide />
       <canvas id="view" ref={canvasRef} tabIndex={0} aria-label={t('canvas')} />
       {/* 다른 주민 이름표 · 말풍선 (엔진이 직접 그림) */}
       <div id="nameTags" ref={tagRef} />
