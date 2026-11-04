@@ -22,8 +22,8 @@ test('market and farm Bori keep their existing actions and offer one shared LLM 
 
 test('relay copy names the current guide without adding future story stages', () => {
   assert.match(story, /홍대 코인노래방 앞 레미/);
-  assert.match(story, /농부의마켓 보리/);
-  assert.match(story, /강남 유나의 춤 게임/);
+  assert.match(story, /농부의 마켓 청과부스 보리/);
+  assert.match(story, /유나의 댄스 \[k-팝 포즈 챌린지\]/);
   assert.match(story, /노량진 한강 낚시터 마도윤/); // 설계 ai-npc-world S4: 첨벙(곰) → 마도윤
   assert.match(story, /두 발 레이스/);
   assert.match(story, /도봉 레이싱 센터에서 카트 한 판/);

@@ -240,7 +240,7 @@ test('livelihood mission names the active job and its two-part progress after th
     phases: [{ chapter: 3, title: '먹고살기', status: 'ACTIVE' }] };
   const mission = mainStory.mission();
   assert.equal(mission.eyebrow, '3단계 · 먹고살기');
-  assert.equal(mission.title, '먹고살기 2/2 · 미니게임');
+  assert.equal(mission.title, '먹고살기 2/2 미니게임');
   assert.deepEqual(mission.jobs.map(({ label, done, active }) => ({ label, done, active })), [
     { label: '배달', done: true, active: false },
     { label: '미니게임', done: false, active: true },
@@ -249,10 +249,10 @@ test('livelihood mission names the active job and its two-part progress after th
 
 test("livelihood minigame is Yuna's K-pop dance game, with 4x coins for playing with the body camera", () => {
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'TRY_MINIGAME', completedSteps: [] };
-  assert.match(mainStory.mission().objective, /유나의 「K-팝 포즈 챌린지」/);
-  assert.match(mainStory.mission().objective, /직접 몸으로 따라 추면 냥을 4배로/);
-  assert.match(mainStory.mission().objective, /키보드로 해도 인정돼/);
-  assert.match(mainStory.presentation().speech, /K-팝 포즈 챌린지/);
+  assert.match(mainStory.mission().objective, /유나의 댄스 \[k-팝 포즈 챌린지\]/);
+  assert.match(mainStory.mission().objective, /카메라를 켜고 직접 따라추면 4배의 냥/);
+  assert.match(mainStory.mission().objective, /키보드로 플레이 할 수도/);
+  assert.match(mainStory.presentation().speech, /k-팝 포즈 챌린지/);
   // 미션 판: 유나의 K-팝만 (전에 해 봤어도 인정)
   assert.equal(mainStory.minigameMission('kpop'), true);
   assert.equal(mainStory.minigameMission('claw'), false);
@@ -473,7 +473,7 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
   const expected = {
     1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '홍대 둘러보기', '레미와 대화'],
     2: ['면허 발급받기', '첫 자동차 만들기', '일반전 완주'],
-    3: ['지하철로 보리에게', '배달', '강남 유나 만나기', '미니게임', '첫 생활비 모으기'],
+    3: ['지하철 타고 보리에게 가기', '먹고살기 1/2 과일배달', '강남역 무대 유나 만나기', '먹고살기 2/2 미니게임', '첫 생활비 2000냥 모으기'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '오리배 한 판'],
     5: ['주민 부탁 완료'],
     6: ['다섯 단서 조합', '석촌호수 러버덕 보기', '비밀 작업실 해금'],
@@ -623,8 +623,8 @@ test('livelihood is delivery and minigame then first living money, without fishi
   const codes = mainStory.mission().checklist.map(({ code }) => code);
   for (const removed of ['TRY_FISHING', 'TRY_FARMING', 'FARM_HARVEST', 'SELL_AT_BOOTH']) assert.ok(!codes.includes(removed), removed);
   assert.deepEqual(mainStory.mission().jobs.map(({ code }) => code), ['TRY_DELIVERY', 'TRY_MINIGAME']);
-  // 서로 다른 수입 2종 + 순수입 2,000냥, 반복하면 보상이 줄어든다는 안내
-  assert.match(mainStory.presentation().speech, /두 가지 이상 일로 순수입 2,000냥/);
+  // 첫 생활비 2,000냥 · 카지노 수입은 인정 안 됨 안내
+  assert.match(mainStory.presentation().speech, /2000냥을 벌어보자.*카지노에서 번 돈은 인정 안 되니까/);
   // 2단계는 두 발 레이스 없이 면허부터
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'GET_DRIVING_LICENSE', completedSteps: [] };
   const firstCar = mainStory.mission().checklist;

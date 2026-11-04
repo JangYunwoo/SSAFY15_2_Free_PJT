@@ -23,7 +23,7 @@ test('review bar shows only when review mode is on and the main story is in prog
 });
 
 test('review label shows chapter and step title or act title', () => {
-  assert.equal(reviewLabel(on), '2장 · 먹고살기 1/2 · 배달');
+  assert.equal(reviewLabel(on), '2장 · 먹고살기 1/2 과일배달');
   assert.equal(reviewLabel({ enabled: true, act: 'ACT4', actTitle: '4막 · 사업' }), '4막 · 사업');
   assert.equal(reviewLabel({ enabled: true, chapter: 3, step: 'UNKNOWN_STEP' }), '3장 · UNKNOWN_STEP');
   assert.equal(reviewLabel(null), '');
