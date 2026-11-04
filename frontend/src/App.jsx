@@ -28,6 +28,7 @@ export default function App() {
   const [engine, setEngine] = useState(null);
   const [error, setError] = useState('');
   const mode = useUi((s) => s.mode);
+  const firstTutorialActive = useUi((s) => s.mode === 'world' && !!s.firstTutorial);
   const dusk = useUi((s) => s.dusk);
   const { t } = useI18n();
 
@@ -45,7 +46,7 @@ export default function App() {
 
   return (
     <>
-      <LanguageSelector mode={mode} />
+      {!firstTutorialActive && <LanguageSelector mode={mode} />}
       <ChromeGraphicsGuide />
       <canvas id="view" ref={canvasRef} tabIndex={0} aria-label={t('canvas')} />
       {/* 다른 주민 이름표 · 말풍선 (엔진이 직접 그림) */}
