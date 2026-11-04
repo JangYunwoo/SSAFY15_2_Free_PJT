@@ -51,7 +51,11 @@ export async function runMasterBackmerge({
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const text = await response.text();
-    if (!response.ok) throw new Error(`GitLab API ${method} ${path} failed (${response.status}): ${text.slice(0, 300)}`);
+    if (!response.ok) {
+      const error = new Error(`GitLab API ${method} ${path} failed (${response.status}): ${text.slice(0, 300)}`);
+      error.status = response.status;
+      throw error;
+    }
     return text ? JSON.parse(text) : null;
   };
 
@@ -82,8 +86,13 @@ export async function runMasterBackmerge({
   mr = await request(`/merge_requests/${mr.iid}`);
   const pipelineStatus = mr.head_pipeline?.status;
   if (!ACTIVE_PIPELINES.has(pipelineStatus)) {
-    const pipeline = await request(`/merge_requests/${mr.iid}/pipelines`, { method: 'POST' });
-    log(`Master backmerge: started affected-test pipeline ${pipeline.id}.`);
+    try {
+      const pipeline = await request(`/merge_requests/${mr.iid}/pipelines`, { method: 'POST' });
+      log(`Master backmerge: started affected-test pipeline ${pipeline.id}.`);
+    } catch (error) {
+      if (error.status !== 405) throw error;
+      log('Master backmerge: GitLab already started the merge-request pipeline.');
+    }
   }
 
   await request(`/merge_requests/${mr.iid}/merge`, {
