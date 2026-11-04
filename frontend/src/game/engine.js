@@ -177,7 +177,7 @@ import { COFFEE_PRICE, drinkCoffee, coffeeSpeed, coffeeSecondsLeft } from './cof
 import { walkSlopeFactor } from './terrainHeight.js';
 import { upscaleMinimap } from './minimapUpscale.js';
 import { layoutMinimapLabels, nudgeOffRoads } from './minimapLabels.js';
-import { npcMapDots, npcMapPlaces, npcPlaceId } from './mapNpcs.js';
+import { npcMapDots, stationaryMapDots, npcMapPlaces, npcPlaceId } from './mapNpcs.js';
 import { stickKeys } from './joystick.js';
 import { vehicleCamYaw } from './vehicleCamera.js';
 import { PeopleToasts } from './peopleToasts.js';
@@ -4080,7 +4080,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const mmv = { small: 2.2 * WORLD_SCALE, big: 1, // 작은 지도는 넓히기 전과 같은 넓이를 보여 줌
     cx: 0, cz: 0, freeCenter: false, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
   const searchablePlaces = mapPlaces(world);
-  const mapNpcDots = () => npcMapDots(llmNpcs, npcNick); // 지도의 주민 (걸어 다니니 부를 때마다 지금 자리)
+  // 지도의 주민 (걸어 다니니 부를 때마다 지금 자리) + 제자리에 서 있는 주민 (미니 놀이 주인 · 퀘스트 주민 · 농부 등)
+  const mapNpcDots = () => [...npcMapDots(llmNpcs, npcNick), ...stationaryMapDots(world.interactables, { skip: new Set(llmNpcs.keys()), nickOf: npcNick })];
   const currentMapPlaces=()=>[...mapPlacesWithOwnedHomes(searchablePlaces,ownedMapHomes),...npcMapPlaces(mapNpcDots())];
   const remiMapPlace = () => {
     const places = currentMapPlaces();
