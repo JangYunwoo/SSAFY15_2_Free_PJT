@@ -16,22 +16,22 @@ export const READY_TEXT = 'A/D 방향 · Space/클릭 길게 눌렀다 떼어 �
 export const DISMISS_GRACE_SECONDS = 0.5;
 export const CATCH_DISMISS_HINT = 'Space · 클릭으로 내려놓기 · E 낚시 그만하기';
 const RESULT_SECONDS = 1.8;
-// 낚은 직후 물고기 보여 주기: 얼굴 앞에 띄운 물고기를 카메라가 옆 → 앞(얼굴) → 반대 옆으로 반 바퀴. Space · 클릭으로 건너뜀
+// 낚은 직후 물고기 보여 주기: 얼굴 앞에 띄운 물고기를 카메라가 오른쪽 → 정면 → 왼쪽으로 반 바퀴. Space · 클릭으로 건너뜀
 export const SHOWCASE_SECONDS = 3.2;
 export const SHOWCASE_HINT = 'Space · 클릭으로 건너뛰기';
 const smooth01 = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
-/** 물고기 머리 방향(y 회전): 던진 방향(dir)과 직각 — 처음 카메라(사람 쪽)에서 옆모습이 보이게 */
-//  반 바퀴 가운데(k=0.5)의 카메라 쪽을 머리가 본다 → 그때 앞모습. y 회전 θ 는 +X 를 (cos θ, 0, -sin θ) 로 돌린다
+/** 물고기 머리 방향(y 회전): 던진 방향(dir)과 직각 — 오른쪽의 시작 카메라를 보게 */
+//  시작점(k=0)의 카메라 쪽을 머리가 본다. y 회전 θ 는 +X 를 (cos θ, 0, -sin θ) 로 돌린다
 export function showcaseHeading(dx, dz) {
   const a = Math.atan2(-dx, -dz) + Math.PI / 2;
   return Math.atan2(-Math.cos(a), Math.sin(a));
 }
 /**
- * k(0~1) 때 카메라 자리 · 보는 곳. 사람 쪽(-dir)에서 시작해 머리 앞(앞모습)을 지나 물 쪽(+dir)까지 반 바퀴.
+ * k(0~1) 때 카메라 자리 · 보는 곳. 오른쪽에서 시작해 정면(+dir)을 지나 왼쪽까지 반 바퀴.
  * center: 물고기 자리 · length: 물고기 길이(m)
  */
 export function showcaseOrbit(center, dx, dz, length, k) {
-  const a = Math.atan2(-dx, -dz) + Math.PI * smooth01(k);
+  const a = Math.atan2(-dx, -dz) + Math.PI / 2 + Math.PI * smooth01(k);
   const r = 0.3 + length * 1.5; // 손바닥만 한 물고기도 화면에 크게
   return {
     pos: { x: center.x + Math.sin(a) * r, y: center.y + 0.05 + length * 0.15, z: center.z + Math.cos(a) * r },
