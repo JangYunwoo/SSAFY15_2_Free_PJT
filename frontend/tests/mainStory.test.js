@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MainStory, mainStory, farmingGuide, stepProgressView, doneRangeText } from '../src/game/mainStory.js';
+import { MainStory, mainStory, farmingGuide, stepProgressView, doneRangeText, shouldOpenRemiConversation } from '../src/game/mainStory.js';
 import { WALKING_CHALLENGE_ROUTE, insideWalkingCheckpoint } from '../src/game/walkingChallenge.js';
 import { LICENSE_RENTAL_COLOR } from '../src/game/licenseTest.js';
 
@@ -166,7 +166,7 @@ test('each exploration departure uses a natural reply without a forced route', (
 test('personal Kimssafy gives distinct actionable guidance for each first-day onboarding step', () => {
   const expected = {
     TOUR_GWANGHWAMUN: /경복궁을 시계방향으로 한 바퀴/,
-    OPEN_MAP: /가 보지 않은 곳은 회색.*직접 방문하면 선명/,
+    OPEN_MAP: /^이제 큰 지도를 열어 봐\. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼\.$/,
     WALK_TO_HONGDAE: /홍대로 걸어가자.*지하철은 다음 장/,
     EXPLORE_HONGDAE: /홍대 놀이터 · 인형뽑기 가게 · 홍대입구역 출구/,
     TALK_TO_LOCAL: /홍대 코인노래방 레미|다른 주민.*인정/,
@@ -180,14 +180,32 @@ test('personal Kimssafy gives distinct actionable guidance for each first-day on
   }
 });
 
-test('Remi greeting starts with a forced highlighted map route', () => {
+test('Remi greeting offers direct guidance and keeps the highlighted route on the map', () => {
+  const story = new MainStory({});
+  story.adopt({ ...snapshot, status: 'ACTIVE', currentChapter: 1, currentStep: 'TALK_TO_LOCAL' });
+  assert.ok(story.presentation().buttons.some(({ action, label }) => action === 'main_story_job_remi' && label === '레미에게 길 안내'));
+  assert.match(storyCardSource, /TALK_TO_LOCAL: '레미에게 길 안내'/);
+  assert.match(storyCardSource, /currentStep === 'TALK_TO_LOCAL'\) return engine\?\.guideMainStoryJob\?\.\('remi'\)/);
+  assert.match(engineSource, /kind === 'remi'\) \{\s*target = mapNpcDots\(\)\.find\(\(npc\) => npc\.code === 'karaoke'\) \|\| remiMapPlace\(\)/);
   assert.match(engineSource, /focusStoryRemiOnMap/);
   assert.match(engineSource, /storyMapTutorial:\s*\{ placeId: place\.id, ready \}/);
-  assert.match(engineSource, /openStoryRemiGuide/);
   assert.match(engineSource, /lookCode === 'karaoke'/);
   const map = readFileSync(new URL('../src/components/MapSearch.jsx', import.meta.url), 'utf8');
   assert.match(map, /story-map-guide-button/);
   assert.match(map, /!storyTutorial && <button[\s\S]*?여기로 자동 이동/);
+});
+
+test('talking to either Remi interaction starts the story dialogue only during the active quest', () => {
+  const active = { ...snapshot, status: 'ACTIVE', currentChapter: 1, currentStep: 'TALK_TO_LOCAL' };
+  const entrance = { kind: 'minigame', game: 'karaoke' };
+  assert.equal(shouldOpenRemiConversation(entrance, active), true);
+  assert.equal(shouldOpenRemiConversation({ kind: 'minigame', resident: 'karaoke' }, active), true);
+  assert.equal(shouldOpenRemiConversation({ llm: 'karaoke' }, active), true);
+  assert.equal(shouldOpenRemiConversation({ kind: 'minigame', game: 'kpop' }, active), false);
+  assert.equal(shouldOpenRemiConversation(entrance, { ...active, currentStep: 'DISCOVER_FIRST_PLACE' }), false);
+  assert.equal(shouldOpenRemiConversation(entrance, { ...active, status: 'PAUSED' }), false);
+  assert.equal(shouldOpenRemiConversation(entrance, { ...active, kimssafyTutorialEnabled: false }), false);
+  assert.match(engineSource, /function openDialog\(it\) \{\s*if \(save\.member && save\.authenticated && shouldOpenRemiConversation\(it, mainStory\.snapshot\)\)/);
 });
 
 test('personal Kimssafy ignores shared speech and leave events and has no follow API', () => {
