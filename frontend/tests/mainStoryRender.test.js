@@ -79,7 +79,7 @@ test('Kimssafy story answers float as one top-right menu with the first answer s
 });
 
 // Value: protects=phase completion is an unmistakable reward presentation with the next mission and future-content explanation; fails_when=the modal/rewards/next-step copy is removed; why_new=data tests cannot prove the player sees it; seam=none; no_claim=browser animation and focus trapping
-test('phase completion renders the treasure, Bell reward, next phase, and content preview', async () => {
+test('phase completion renders the Bell reward, next phase, and content preview without a treasure', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
     const { PhaseCelebration } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
@@ -87,7 +87,7 @@ test('phase completion renders the treasure, Bell reward, next phase, and conten
       onClose() {},
       celebration: {
         title: '1단계 · 서울 상경 완료!', phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ', '정착 지원금 1,000냥은 내가 시청에 말해 놨어.'],
-        rewards: ['🗝️ 첫 번째 서울 보물', '🪙 정착 지원금 1,000냥'],
+        rewards: ['🪙 정착 지원금 1,000냥'],
         next: '2단계 · 먹고살기', nextDescription: '배달, 미니게임, 낚시, 농사를 체험하자.',
         unlocks: ['이동·레이싱', '주거·꾸미기'],
       },
@@ -99,7 +99,7 @@ test('phase completion renders the treasure, Bell reward, next phase, and conten
     assert.match(html, /<strong>김싸피<\/strong>/);
     assert.match(html, /aria-label="김싸피 메시지"/);
     assert.match(html, /서울섬 첫날 완전 잘했다/);
-    assert.match(html, /첫 번째 서울 보물/);
+    assert.doesNotMatch(html, /보물|main-story-treasure-note/);
     assert.match(html, /1,000냥/);
     assert.match(html, /2단계 · 먹고살기/);
     assert.match(html, /aria-expanded="false"/);
