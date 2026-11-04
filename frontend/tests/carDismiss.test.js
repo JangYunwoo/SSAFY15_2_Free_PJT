@@ -64,7 +64,7 @@ function fixture({ ownCarId = 'my-car' } = {}) {
   const context = vm.createContext({
     world, car, player, mode: 'world', dialog: null, tour: null, trainRide: null,
     seaFishing: { active: false }, taxi: { riding: false }, ride, net,
-    yaw: 1.2, seated: null, goal: {}, airborne: true, vy: 3, avatar: {}, myVehicleAssetId: null,
+    yaw: 1.2, seated: null, airborne: true, vy: 3, avatar: {}, myVehicleAssetId: null,
     hipOf() {}, canvas: { focus() {} }, sfx: { open() {}, miss() {} }, toast() {},
     tutorial: { near() {} }, ui: { set: (patch) => Object.assign(state, patch) },
     // 1101 #14: 걷기 안내 → 차 길 안내 전환 · 도로 끝에서 내리면 걷기로 이어 감 (여기서는 안내 없음)
@@ -144,7 +144,6 @@ test('one call immediately boards; a second call gets off in place and removes t
     assert.equal(h.state.driving, true);
     assert.equal(h.context.airborne, false);
     assert.equal(h.context.vy, 0);
-    assert.equal(h.context.goal, null);
     h.toggle(); // no animation frame or E interaction required
     assert.equal(h.car.driving, false);
     assert.equal(h.car.parked, false);

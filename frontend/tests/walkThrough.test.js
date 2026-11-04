@@ -6,8 +6,7 @@ import { groundMasks } from '../src/game/terrainSurface.js';
 import { passableAt, clearOfColliders } from '../src/game/collision.js';
 import { buildProps, PROP_ROAD_EDGE } from '../src/game/props.js';
 import { readFileSync } from 'node:fs';
-import { findWalkingRoute } from '../src/game/navigation.js';
-import { clickMovementGoal, clickMovementStep } from '../src/game/clickMovement.js';
+import { findWalkingRoute, routeTo, walkingStep } from '../src/game/navigation.js';
 import { smoothRoads, bakeRoads } from '../src/game/roadNetwork.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
 import { RESIDENCE_CLEAR, clearOfResidences } from '../src/data/residences.js';
@@ -281,24 +280,24 @@ test('click-to-walk routes along the riverside expressway', () => {
   assert.ok(route.some((r) => map.carOnly(r.x, r.z)), 'route uses the expressway');
 });
 
-test('click-to-walk reaches the eastern side of Gangwon Island and detours around a wall', () => {
+test('map navigation reaches the eastern side of Gangwon Island and detours around a wall', () => {
   const { x, z, rz } = GANGWON_ISLAND, w = fakeWorld();
   const start = { x: x + 8, z: z + rz * 0.5 }, target = { x: x + 20, z: start.z };
   assert.ok(start.x > NX / 2, 'regression: this area lay outside the old centered navigation grid');
   assert.ok(w.canWalk(start.x, start.z) && w.canWalk(target.x, target.z));
   w.addCollider({ type: 'r', x0: x + 13.5, x1: x + 14.5, z0: start.z - 1, z1: start.z + 1 });
   const canWalk = (x, z) => w.canWalk(x, z);
-  const goal = clickMovementGoal(canWalk, start, target, { heightAt: () => 0 });
-  assert.ok(goal, 'the island must produce a walking route');
+  const path = routeTo(canWalk, start, target, { heightAt: () => 0, smooth: true });
+  assert.ok(path, 'the island must produce a walking route');
   const position = { ...start };
-  let done = false;
-  for (let frame = 0; frame < 600 && !done; frame++) {
-    const step = clickMovementStep(goal, position, frame % 7 === 0 ? 1.2 : 0.1);
+  let index = 1;
+  for (let frame = 0; frame < 600 && index < path.length; frame++) {
+    const step = walkingStep(path, position, index, frame % 7 === 0 ? 1.2 : 0.1);
     const next = { x: position.x + step.x, z: position.z + step.z };
     assert.ok(w.canWalk(next.x, next.z), 'walking must not cross the wall or enter the sea');
-    Object.assign(position, next); done = step.done;
+    Object.assign(position, next); index = step.index;
   }
-  assert.ok(done);
+  assert.equal(index, path.length);
   assert.ok(Math.hypot(position.x - target.x, position.z - target.z) < 0.01);
-  assert.equal(clickMovementGoal(canWalk, position, { x: NX - HX + 5, z: position.z }), null);
+  assert.equal(routeTo(canWalk, position, { x: NX - HX + 5, z: position.z }), null);
 });
