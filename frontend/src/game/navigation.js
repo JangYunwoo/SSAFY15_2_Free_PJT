@@ -1,4 +1,4 @@
-import { NX, NZ } from './mapConst.js';
+import { NX, NZ, HX, HZ } from './mapConst.js';
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 // Follow corners in order and cap each step so slow frames cannot overshoot.
@@ -52,9 +52,14 @@ export function walkHeights(canWalk, heightAt, maxStep, a, ay, b) {
 //  cost(x, z) ≥ 1 (선택): 칸 비용 배수 — 길 안내는 선로 · 장애물 가까이 · 꽃밭/덤불을 비싸게 해 피해 간다 (막지는 않음)
 //  smooth: 지그재그를 줄을 당기듯 펴되, 원래 길보다 비싼 칸(선로 · 장애물 옆)으로는 질러가지 않는다
 //  heightAt (선택): 칸마다 층(땅 0 · 그보다 높은 바닥 1)을 따로 두고 높이차가 maxStep 넘는 칸 사이는 잇지 않음 · 길의 점마다 y
-export function findWalkingRoute(canWalk, start, target, { width = NX, height = NZ, step = 0.5, radius = 1.3, cost = null, smooth = false, heightAt = null, maxStep = WALK_MAX_STEP } = {}) {
+export function findWalkingRoute(canWalk, start, target, options = {}) {
+  // 월드는 동쪽·남쪽으로만 확장되어 원점이 정중앙이 아니다 (SeoulMap.t 와 같은 범위).
+  // 별도 크기를 지정한 격자는 기존의 가운데 원점을 유지하고, minX/minZ 로 위치도 지정할 수 있다.
+  const { width = NX, height = NZ, minX = options.width === undefined ? -HX : -width / 2,
+    minZ = options.height === undefined ? -HZ : -height / 2,
+    step = 0.5, radius = 1.3, cost = null, smooth = false, heightAt = null, maxStep = WALK_MAX_STEP } = options;
   const cols = Math.floor(width / step), rows = Math.floor(height / step), size = cols * rows;
-  const cell = (c) => ({ x: (c % cols) * step - width / 2 + step / 2, z: Math.floor(c / cols) * step - height / 2 + step / 2 });
+  const cell = (c) => ({ x: minX + (c % cols) * step + step / 2, z: minZ + Math.floor(c / cols) * step + step / 2 });
   // 상태 번호 = 칸 + 층 × size · ys: 상태마다 밟는 높이
   const layers = heightAt ? 2 : 1, ys = heightAt ? new Float32Array(size * layers) : null;
   const point = (id) => { const p = cell(id % size); if (ys) p.y = ys[id]; return p; };
@@ -81,7 +86,7 @@ export function findWalkingRoute(canWalk, start, target, { width = NX, height = 
   };
   // Connect the actual player position to a nearby grid cell without crossing a wall.
   const anchors = [];
-  const cx = Math.floor((start.x + width / 2) / step), cz = Math.floor((start.z + height / 2) / step);
+  const cx = Math.floor((start.x - minX) / step), cz = Math.floor((start.z - minZ) / step);
   for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
     const x = cx + dx, z = cz + dz;
     if (x < 0 || z < 0 || x >= cols || z >= rows) continue;
