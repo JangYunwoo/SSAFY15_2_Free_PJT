@@ -108,7 +108,7 @@ class AdminMainStoryApiTest {
                 target.playerId())).containsEntry("current_chapter", 6).containsEntry("status", "COMPLETED").containsEntry("max_reached_chapter", 6);
         assertThat(fx().call(admin, "POST", path, Map.of("chapter", 2, "reason", "2차 끄기")).status()).isEqualTo(200);
         assertThat(jdbc.queryForMap("SELECT current_chapter,current_step,status FROM main_story_progress WHERE player_id=?",
-                target.playerId())).containsEntry("current_chapter", 2).containsEntry("current_step", "WALKING_CHALLENGE").containsEntry("status", "ACTIVE");
+                target.playerId())).containsEntry("current_chapter", 2).containsEntry("current_step", "GET_DRIVING_LICENSE").containsEntry("status", "ACTIVE");
         assertThat(fx().call(admin, "POST", path, Map.of("chapter", 8, "reason", "범위 밖")).status()).isEqualTo(400);
 
         // 메인 미션 끄기 · 켜기
@@ -176,7 +176,7 @@ class AdminMainStoryApiTest {
         prepareAtChapterSix(target.playerId());
         Map<Integer, String> expected = Map.of(
                 1, "ARRIVE_GWANGHWAMUN",
-                2, "WALKING_CHALLENGE",
+                2, "GET_DRIVING_LICENSE",
                 3, "RIDE_TO_BORI",
                 4, "CONSULT_REALTOR",
                 5, "FULFILL_NPC_COMMISSION",

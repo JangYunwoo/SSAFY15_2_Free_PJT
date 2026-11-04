@@ -215,7 +215,6 @@ final class NpcStory {
         put(m, 1, "SUBWAY_RIDE", "2호선 타기", null, "시청역에서 2호선을 타고 홍대입구역에서 내리기");
         put(m, 1, "DISCOVER_FIRST_PLACE", "첫 장소 발견", null, "홍대에서 새 장소 찾아보기");
         put(m, 1, "REPORT_FIRST_DISCOVERY", "첫 발견 보고", null, "김싸피에게 폰으로 보고하기");
-        put(m, 2, "WALKING_CHALLENGE", "두 발 레이스", null, "서울 7개 스팟을 시계방향으로 돌아 자동차 매장 길음점까지 두 발로 달리기");
         put(m, 2, "GET_DRIVING_LICENSE", "장내기능시험", null, "도봉 운전면허시험장에서 합격하기");
         put(m, 2, "CREATE_STARTER_VEHICLE", "첫 자동차 만들기", null, "차고에서 정면과 측면을 모두 입력해 첫 자동차 저장하기");
         put(m, 2, "COMPLETE_FIRST_RACE", "첫 레이스", null, "도봉 레이싱 센터에서 카트 한 판 완주하기");

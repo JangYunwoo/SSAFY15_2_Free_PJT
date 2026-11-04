@@ -472,7 +472,7 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
     1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '홍대 둘러보기', '레미와 대화'],
-    2: ['두 발 레이스', '면허 취득', '정면·측면으로 첫 자동차 만들기', '일반전 완주', '아이템전 완주'],
+    2: ['면허 취득', '정면·측면으로 첫 자동차 만들기', '일반전 완주', '아이템전 완주'],
     3: ['지하철로 보리에게', '배달', '강남 유나 만나기', '미니게임', '첫 생활비 모으기'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '오리배 한 판'],
     5: ['주민 부탁 완료'],
@@ -625,8 +625,11 @@ test('livelihood is delivery and minigame then first living money, without fishi
   assert.deepEqual(mainStory.mission().jobs.map(({ code }) => code), ['TRY_DELIVERY', 'TRY_MINIGAME']);
   // 서로 다른 수입 2종 + 순수입 2,000냥, 반복하면 보상이 줄어든다는 안내
   assert.match(mainStory.presentation().speech, /두 가지 이상 일로 순수입 2,000냥/);
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'WALKING_CHALLENGE', completedSteps: [] };
-  assert.equal(mainStory.mission().checklist.find(({ active }) => active).code, 'COMPLETE_WALKING_CHALLENGE');
+  // 2단계는 두 발 레이스 없이 면허부터
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'GET_DRIVING_LICENSE', completedSteps: [] };
+  const firstCar = mainStory.mission().checklist;
+  assert.equal(firstCar.find(({ active }) => active).code, 'GET_DRIVING_LICENSE');
+  assert.ok(!firstCar.some(({ code }) => code === 'COMPLETE_WALKING_CHALLENGE'));
 });
 
 test('first-car completion sends the player to Bori for livelihood', () => {
@@ -742,7 +745,7 @@ test('새 단계를 건너 온 예전 계정도 체크리스트가 되돌아가�
     completedSteps: ['COMPLETE_WALKING_CHALLENGE', 'GET_DRIVING_LICENSE', 'COMPLETE_FIRST_RACE'].map((stepCode) => ({ stepCode })) };
   const checklist = mainStory.mission().checklist;
   assert.ok(checklist.slice(0, -1).every(({ done, active }) => done && !active));
-  assert.deepEqual(checklist.at(-1), { number: 5, code: 'COMPLETE_ITEM_RACE', label: '아이템전 완주', done: false, active: true });
+  assert.deepEqual(checklist.at(-1), { number: 4, code: 'COMPLETE_ITEM_RACE', label: '아이템전 완주', done: false, active: true });
 });
 
 // Value: protects=QA bug B: the finished walking race never shows as the active step; fails_when=a step before the current one without a completion record is marked not-done/active again; why_new=accounts moved past the race without a COMPLETE_WALKING_CHALLENGE record showed "1 두 발 레이스" highlighted while buying the first car; seam=MainStory.mission; no_claim=server step records
@@ -750,8 +753,7 @@ test('a licensing account without old livelihood records sees earlier work done 
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'GET_DRIVING_LICENSE', completedSteps: [] };
   const mission = mainStory.mission();
   const license = mission.checklist.find(({ code }) => code === 'GET_DRIVING_LICENSE');
-  assert.deepEqual(license, { number: 2, code: 'GET_DRIVING_LICENSE', label: '면허 취득', done: false, active: true });
-  assert.ok(mission.checklist.slice(0, 1).every(({ done, active }) => done && !active));
+  assert.deepEqual(license, { number: 1, code: 'GET_DRIVING_LICENSE', label: '면허 취득', done: false, active: true });
   assert.deepEqual(mission.walking, [], 'the walking route is gone once the race is over');
 });
 
@@ -760,7 +762,7 @@ test('main checklist never marks a finished step active and has at most one acti
   const cases = [
     [3, 'EARN_ACT1_INCOME', ['RIDE_TO_BORI', 'TRY_DELIVERY', 'MEET_YUNA', 'TRY_MINIGAME']],
     [3, 'TRY_MINIGAME', ['TRY_DELIVERY']],
-    [2, 'WALKING_CHALLENGE', []],
+    [2, 'GET_DRIVING_LICENSE', []],
     [2, 'COMPLETE_ITEM_RACE', ['COMPLETE_FIRST_RACE']],
     [4, 'SETTLE_UPKEEP', ['CONSULT_REALTOR', 'BUY_FIRST_HOME', 'REPAY_STORY_LOAN']],
   ];
@@ -772,13 +774,6 @@ test('main checklist never marks a finished step active and has at most one acti
     assert.equal(active.length, 1, `${currentStep}: exactly one active step`);
     assert.ok(list.slice(0, list.indexOf(active[0])).every((item) => item.done), `${currentStep}: every step before the active one is done`);
   }
-  // 두 발 레이스 중: 서버 단계 WALKING_CHALLENGE 는 체크리스트 1번 칸
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'WALKING_CHALLENGE', completedSteps: [] };
-  assert.equal(mainStory.mission().checklist.find((item) => item.active).code, 'COMPLETE_WALKING_CHALLENGE');
-  assert.equal(mainStory.mission().walking.length, 8);
-  // 결승점 기록이 먼저 오면 (단계가 아직 안 넘어갔어도) 경로 줄은 숨긴다
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'WALKING_CHALLENGE', completedSteps: [{ stepCode: 'COMPLETE_WALKING_CHALLENGE' }] };
-  assert.deepEqual(mainStory.mission().walking, []);
 });
 
 // Value: protects=the finished-steps chip says which steps finished; fails_when="N개 완료" returns or ranges are wrong; why_new=QA bug A showed two ambiguous "✓ N개 완료" chips; seam=doneRangeText; no_claim=rendered pixels

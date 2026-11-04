@@ -16,7 +16,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 
 class NpcVoiceAdmissionTest {
     @ParameterizedTest
-    @ValueSource(strings = {"seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk", "actor", "catchball", "chicken", "claw", "fish", "fruit", "garden", "gunner", "locks", "parade", "rangi"})
+    @ValueSource(strings = {"seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk", "actor", "catchball", "chicken", "claw", "fish", "fruit", "garden", "gunner", "locks", "parade"})
     void fastLegacyWorkerCannotMaskSlowOmnivoice(String code) throws Exception {
         var relay = NpcRelayTest.relay(Duration.ofSeconds(5));
         claim(relay, "legacy", "tts", 2, 1000);
@@ -32,7 +32,7 @@ class NpcVoiceAdmissionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"seohyun", "catchball", "actor", "parade", "rangi"})
+    @ValueSource(strings = {"seohyun", "catchball", "actor", "parade"})
     void missingOmnivoiceCannotBorrowLegacyWorker(String code) throws Exception {
         var relay = NpcRelayTest.relay(Duration.ofSeconds(5));
         claim(relay, "legacy", "tts", 2, 1000);
@@ -53,12 +53,11 @@ class NpcVoiceAdmissionTest {
 
         occupySeat(chat);
         assertThat(chat.voiceOk("seohyun")).isTrue();
-        assertThat(chat.voiceOk("rangi")).isTrue();
         occupySeat(chat);
         assertThat(chat.seatStatus()).containsEntry("used", 2).containsEntry("voiceCapacity", 3);
         assertThat(chat.voiceOk("seohyun")).isFalse();
         assertThat(chat.voiceOk("catchball")).isFalse();
-        assertThat(chat.voiceOk("rangi")).as("full OmniVoice pool uses browser voice").isFalse();
+        assertThat(chat.voiceOk("rangi")).as("non-AI NPC uses browser voice").isFalse();
     }
 
     @Test void expiredVoiceCapabilityDoesNotStayOnlineThroughAnotherQueue() throws Exception {
