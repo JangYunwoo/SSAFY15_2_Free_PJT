@@ -21,4 +21,13 @@ export default Object.freeze({
   currency: '냥',
   'residents.one': '주민 {count}명',
   'residents.other': '주민 {count}명',
+  graphicsGuideTitle: '크롬 그래픽 가속을 확인해 주세요',
+  graphicsGuideDescription: '현재 환경에서는 동글서울의 3D 화면이 느리거나 열리지 않을 수 있어요.',
+  graphicsGuideOpen: '크롬 오른쪽 위 ⋮ → 설정 → 시스템을 열어요.',
+  graphicsGuideEnable: '‘가능한 경우 그래픽 가속 사용’을 켜요.',
+  graphicsGuideRestart: '‘다시 시작’을 누르고 동글서울에 접속해요.',
+  graphicsGuideClose: '닫기',
+  graphicsGuideCopy: '설정 주소 복사',
+  graphicsGuideCopied: '복사했어요. 크롬 주소창에 붙여넣어 주세요.',
+  graphicsGuideCopyFailed: '위 주소를 직접 선택해 복사해 주세요.',
 });
