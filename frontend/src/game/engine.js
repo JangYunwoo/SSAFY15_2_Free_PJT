@@ -1353,7 +1353,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     toast(`${label}은(는) 메인 스토리를 진행하면 열려요.`);
     return true;
   }
-  // 메인 스토리 진행 잠금: 자동 이동(1단계 '서울 상경' 뒤) · 차고(3단계 '첫 자동차' 두 발 레이스 뒤)
+  // 메인 스토리 진행 잠금: 차고(2단계 '첫 자동차' 진입) · 자동 이동(첫 자동차 완료 뒤)
   //  참가 전 · 게스트 · 스토리 꺼짐은 mainStory.unlocked 가 열림으로 본다. 길 안내(점선)는 언제나 쓸 수 있다.
   function autoMoveLocked() {
     if (mainStory.autoMoveUnlocked()) return false;

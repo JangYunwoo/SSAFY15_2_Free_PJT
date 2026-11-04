@@ -102,7 +102,7 @@ class StoryReviewApiTest {
             at = r.body();
             moves++;
             if (moves == 7) {  // 1장 마지막 → 2장 첫 단계 (1장 7단계: 1102 첫 장소 발견 단계 없앰)
-                assertThat(at).containsEntry("chapter", 2).containsEntry("step", "RIDE_TO_BORI");
+                assertThat(at).containsEntry("chapter", 2).containsEntry("step", "CREATE_STARTER_VEHICLE");
                 assertThat(jdbc.queryForObject("""
                         SELECT evidence_json->>'reviewSkip' FROM main_story_step_completions WHERE player_id=? AND step_code='TALK_TO_LOCAL'
                         """, String.class, id)).isEqualTo("true");
@@ -158,17 +158,17 @@ class StoryReviewApiTest {
         assertThat(api().send("GET", MINE, null, reviewer.cookie()).body()).containsEntry("canNext", false).containsEntry("canPrev", false);
     }
 
-    // Value: protects=a legacy step outside the move table steps to its chapter's first step or the previous chapter's last; fails_when=cursor falls back to index 0 or throws; why_new=legacy chapter-3 farm steps still exist; seam=none; no_claim=other legacy codes
+    // Value: protects=a legacy step outside the move table steps to its chapter's first step or the previous chapter's last; fails_when=cursor falls back to index 0 or throws; seam=none; no_claim=other legacy codes
     @Test
     void legacyStepMovesToChapterEdges() {
         Who admin = fx().admin();
         Who reviewer = fx().admin();
         UUID id = reviewer.playerId();
-        jdbc.update("UPDATE main_story_progress SET status='ACTIVE',current_chapter=3,max_reached_chapter=3,current_step='FARM_HARVEST',completed_at=NULL WHERE player_id=?", id);
+        jdbc.update("UPDATE main_story_progress SET status='ACTIVE',current_chapter=3,max_reached_chapter=3,current_step='RECEIVE_FIRST_VEHICLE',completed_at=NULL WHERE player_id=?", id);
         assertThat(fx().call(admin, "PUT", modePath(id), Map.of("enabled", true, "reason", "옛 단계")).status()).isEqualTo(200);
-        assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "next")).body()).containsEntry("position", "3:WALKING_CHALLENGE");
-        jdbc.update("UPDATE main_story_progress SET current_step='FARM_HARVEST' WHERE player_id=?", id);
-        assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "prev")).body()).containsEntry("position", "2:EARN_ACT1_INCOME");
+        assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "next")).body()).containsEntry("position", "3:RIDE_TO_BORI");
+        jdbc.update("UPDATE main_story_progress SET current_step='RECEIVE_FIRST_VEHICLE' WHERE player_id=?", id);
+        assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "prev")).body()).containsEntry("position", "2:CREATE_STARTER_VEHICLE");
     }
 
     private Map<String, Object> ledger(UUID id) {

@@ -17,8 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminMainStoryService {
     private static final Map<Integer, String> START_STEPS = Map.of(
             1, "ARRIVE_GWANGHWAMUN",
-            2, "RIDE_TO_BORI", // 1101 #6: 2장 첫 단계는 지하철로 보리에게
-            3, "WALKING_CHALLENGE", // 첫 수확 · 판매는 2장 (V20261102151248)
+            2, "CREATE_STARTER_VEHICLE",
+            3, "RIDE_TO_BORI",
             4, "CONSULT_REALTOR",
             5, "FULFILL_NPC_COMMISSION",
             6, "COMBINE_CLUES");

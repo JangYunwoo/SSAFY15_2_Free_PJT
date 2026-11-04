@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { MainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from '../src/game/mainStory.js';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+const phoneSource = readFileSync(new URL('../src/components/Phone.jsx', import.meta.url), 'utf8');
 const story = (snapshot) => { const s = new MainStory({}); s.snapshot = snapshot; return s; };
 
 test('auto move and the garage follow the server unlock codes; guests and non-enrolled players stay open', () => {
@@ -11,19 +12,22 @@ test('auto move and the garage follow the server unlock codes; guests and non-en
   assert.equal(arriving.autoMoveUnlocked(), false);
   assert.equal(arriving.garageUnlocked(), false);
 
-  const walking = story({ enrolled: true, currentChapter: 3, currentStep: 'WALKING_CHALLENGE', unlockedContent: ['AUTO_MOVE', 'AI_CREATION'] });
-  assert.equal(walking.autoMoveUnlocked(), true);
-  assert.equal(walking.garageUnlocked(), false);
-
-  const firstCar = story({ enrolled: true, currentChapter: 3, currentStep: 'GET_DRIVING_LICENSE', unlockedContent: ['AUTO_MOVE', 'GARAGE'] });
+  const firstCar = story({ enrolled: true, currentChapter: 2, currentStep: 'CREATE_STARTER_VEHICLE', unlockedContent: ['GARAGE', 'AI_CREATION'] });
+  assert.equal(firstCar.autoMoveUnlocked(), false);
   assert.equal(firstCar.garageUnlocked(), true);
+
+  const living = story({ enrolled: true, currentChapter: 3, currentStep: 'RIDE_TO_BORI', unlockedContent: ['AUTO_MOVE', 'GARAGE'] });
+  assert.equal(living.autoMoveUnlocked(), true);
+  assert.equal(living.garageUnlocked(), true);
 
   for (const open of [story(null), story({ enabled: false, enrolled: false })]) {
     assert.equal(open.autoMoveUnlocked(), true);
     assert.equal(open.garageUnlocked(), true);
   }
-  assert.match(AUTO_MOVE_LOCK_MESSAGE, /서울 상경\(1단계\)을 마치면 자동 이동이 열려요/);
-  assert.match(GARAGE_LOCK_MESSAGE, /3단계 '첫 자동차'/);
+  assert.match(AUTO_MOVE_LOCK_MESSAGE, /2단계.*첫 자동차.*자동 길안내/);
+  assert.match(GARAGE_LOCK_MESSAGE, /1단계 '서울 상경'/);
+  assert.match(phoneSource, /2단계 '첫 자동차'에서 열려요/);
+  assert.doesNotMatch(phoneSource, /3단계 '첫 자동차'에서 열려요/);
 });
 
 test('the engine enforces both locks itself, not only the buttons', () => {
