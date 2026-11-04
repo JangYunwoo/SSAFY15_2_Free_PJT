@@ -7,6 +7,9 @@ folder. The GPU must be reserved exclusively; the worker marker is not a lock.
 from __future__ import annotations
 
 import io
+import base64
+import binascii
+from collections import OrderedDict
 import json
 import math
 import os
@@ -51,7 +54,8 @@ def voice_instruction(code, design=None):
 
 
 PROFILES = {code: voice_instruction(code) for code in DEFAULT_DESIGNS}
-MAX_BODY = 4096
+MAX_REFERENCE_BYTES = 480044
+MAX_BODY = 4 * ((MAX_REFERENCE_BYTES + 2) // 3) + 4096
 PORT = 8794
 MARKER = Path(tempfile.gettempdir()) / "seoulisland-gpu-busy"
 
@@ -115,16 +119,30 @@ class OmniEngine:
         self.torch = torch
         self.model = OmniVoice.from_pretrained(str(model_path), device_map="cuda", dtype=torch.float16, local_files_only=True)
         self.prompts = {}
+        self.reference_prompts = OrderedDict()
         with torch.inference_mode():
             for code, (audio, transcript) in refs.items():
                 self.prompts[code] = self.model.create_voice_clone_prompt(ref_audio=audio, ref_text=transcript)
             self.synthesize("seohyun", "준비됐어.", 1.0)
 
-    def synthesize(self, code, text, speed, voice_design=None):
+    def synthesize(self, code, text, speed, voice_design=None, voice_reference=None):
         with self.torch.inference_mode():
             self.torch.manual_seed(voice_design["seed"] if voice_design is not None else SEEDS[code])
             args = {"text": text, "language": "ko", "speed": voice_design["speed"] if voice_design is not None else speed, "num_step": 16}
-            if voice_design is not None:
+            if voice_reference is not None:
+                audio_bytes, transcript = voice_reference
+                key = (audio_bytes, transcript)
+                if key not in self.reference_prompts:
+                    with wave.open(io.BytesIO(audio_bytes), "rb") as source:
+                        pcm = source.readframes(source.getnframes())
+                    samples = struct.unpack(f"<{len(pcm) // 2}h", pcm)
+                    waveform = self.torch.tensor([sample / 32768.0 for sample in samples], dtype=self.torch.float32).unsqueeze(0)
+                    self.reference_prompts[key] = self.model.create_voice_clone_prompt(ref_audio=(waveform, 24000), ref_text=transcript)
+                    if len(self.reference_prompts) > 12:
+                        self.reference_prompts.popitem(last=False)
+                self.reference_prompts.move_to_end(key)
+                args["voice_clone_prompt"] = self.reference_prompts[key]
+            elif voice_design is not None:
                 args["instruct"] = voice_instruction(code, voice_design)
             elif code in self.prompts:
                 args["voice_clone_prompt"] = self.prompts[code]
@@ -156,7 +174,7 @@ class Service:
 
 
 def validate(data):
-    if not isinstance(data, dict) or set(data) - {"npcCode", "text", "speed", "pitch", "voiceDesign"}:
+    if not isinstance(data, dict) or set(data) - {"npcCode", "text", "speed", "pitch", "voiceDesign", "voiceReference"}:
         raise ValueError()
     code, text = data.get("npcCode"), data.get("text")
     if not isinstance(code, str) or code not in PROFILES or not isinstance(text, str) or not text.strip() or len(text) > 160:
@@ -178,7 +196,29 @@ def validate(data):
         seed = design["seed"]
         if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed <= 2147483647:
             raise ValueError()
-    return code, text, speed, design
+    reference = None
+    if "voiceReference" in data:
+        if "voiceDesign" in data:
+            raise ValueError()
+        entry = data["voiceReference"]
+        if not isinstance(entry, dict) or set(entry) != {"audio", "text"}:
+            raise ValueError()
+        encoded, transcript = entry["audio"], entry["text"]
+        if not isinstance(encoded, str) or len(encoded) > 4 * ((MAX_REFERENCE_BYTES + 2) // 3) or not isinstance(transcript, str) or not transcript.strip() or len(transcript) > 80:
+            raise ValueError()
+        try:
+            audio = base64.b64decode(encoded, validate=True)
+            if len(audio) > MAX_REFERENCE_BYTES or len(audio) < 46 or audio[:4] != b"RIFF" or audio[8:12] != b"WAVE" or struct.unpack_from("<I", audio, 4)[0] != len(audio) - 8:
+                raise ValueError()
+            with wave.open(io.BytesIO(audio), "rb") as source:
+                if (source.getnchannels(), source.getsampwidth(), source.getframerate(), source.getcomptype()) != (1, 2, 24000, "NONE") or not 0 < source.getnframes() <= 240000:
+                    raise ValueError()
+                if len(source.readframes(source.getnframes())) != source.getnframes() * 2:
+                    raise ValueError()
+        except (binascii.Error, wave.Error, EOFError, UnicodeError, struct.error) as exc:
+            raise ValueError() from exc
+        reference = (audio, transcript)
+    return code, text, speed, design, reference
 
 
 def handler_for(service):
@@ -190,11 +230,13 @@ def handler_for(service):
         def log_message(self, format, *args):
             pass
 
-        def respond(self, status, payload, content_type="application/json", design_applied=False):
+        def respond(self, status, payload, content_type="application/json", design_applied=False, reference_applied=False):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             if design_applied:
                 self.send_header("X-NPC-Voice-Design-Applied", "true")
+            if reference_applied:
+                self.send_header("X-NPC-Voice-Reference-Applied", "true")
             self.send_header("Content-Length", str(len(payload)))
             self.send_header("Connection", "close")
             self.end_headers()
@@ -221,7 +263,7 @@ def handler_for(service):
                 body = self.rfile.read(length)
                 if len(body) != length:
                     raise ValueError()
-                code, text, speed, design = validate(json.loads(body.decode("utf-8")))
+                code, text, speed, design, reference = validate(json.loads(body.decode("utf-8")))
             except (ValueError, UnicodeError, RecursionError, TimeoutError):
                 return self.error_json(400, "invalid request")
             if service.state != "ready" or gpu_busy():
@@ -231,9 +273,10 @@ def handler_for(service):
             try:
                 if gpu_busy():
                     return self.error_json(503, "unavailable")
-                audio = (service.engine.synthesize(code, text, speed, design) if design is not None
+                audio = (service.engine.synthesize(code, text, speed, voice_reference=reference) if reference is not None
+                         else service.engine.synthesize(code, text, speed, design) if design is not None
                          else service.engine.synthesize(code, text, speed))
-                self.respond(200, audio, "audio/wav", design_applied=design is not None)
+                self.respond(200, audio, "audio/wav", design_applied=design is not None, reference_applied=reference is not None)
             except Exception:
                 self.error_json(503, "synthesis failed")
             finally:

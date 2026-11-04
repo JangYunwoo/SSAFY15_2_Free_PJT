@@ -34,6 +34,7 @@ class NpcVoiceServiceTest {
         final List<String> spoken = new ArrayList<>();
         final List<String> voices = new ArrayList<>();
         final List<String> codes = new ArrayList<>();
+        final List<NpcVoiceSettings.Reference> references = new ArrayList<>();
 
         FakeVoice() {
             super(new NpcVoiceProperties(null, null, null), JSON, null);
@@ -56,6 +57,12 @@ class NpcVoiceServiceTest {
             codes.add(npcCode);
             voices.add(speed + "/" + pitch);
             return tts ? new byte[] {'R', 'I', 'F', 'F'} : null;
+        }
+
+        @Override
+        byte[] speakReference(String npcCode, String text, double speed, double pitch, NpcVoiceSettings.Reference reference) {
+            references.add(reference);
+            return speak(npcCode, text, speed, pitch, null);
         }
     }
 
@@ -88,12 +95,28 @@ class NpcVoiceServiceTest {
     void settingsAreSnapshottedWhenSpeechIsRemembered() {
         var first = new NpcVoiceSettings.Settings("female", "young_adult", "high", "normal", 1.3, 101L);
         var next = new NpcVoiceSettings.Settings("female", "young_adult", "low", "normal", 0.8, 102L);
-        org.mockito.Mockito.when(settings.customized("seohyun")).thenReturn(first, next);
+        org.mockito.Mockito.when(settings.customized("seohyun")).thenReturn(
+                new NpcVoiceSettings.Voice(first, null), new NpcVoiceSettings.Voice(next, null));
         String id = service.remember(ME, "seohyun", "첫 문장입니다. 두 번째 문장입니다.");
         service.remember(ME, "seohyun", "다른 대사입니다.");
         service.speak(ME, id, 0);
         service.speak(ME, id, 1);
         assertThat(voice.voices).containsExactly("1.3/1.1", "1.3/1.1");
+    }
+
+    @Test
+    void changingReferenceKeepsTheVoiceOfAlreadyIssuedSpeech() {
+        var design = NpcVoiceSettings.defaults("seohyun", 1.0);
+        var first = new NpcVoiceSettings.Reference(NpcVoiceCandidatesTest.wav(), "첫 기준 음성");
+        var next = new NpcVoiceSettings.Reference(NpcVoiceCandidatesTest.wav(), "새 기준 음성");
+        org.mockito.Mockito.when(settings.customized("seohyun")).thenReturn(
+                new NpcVoiceSettings.Voice(design, first), new NpcVoiceSettings.Voice(design, next));
+        String firstId = service.remember(ME, "seohyun", "첫 문장입니다. 두 번째 문장입니다.");
+        String nextId = service.remember(ME, "seohyun", "다른 대사입니다.");
+        service.speak(ME, firstId, 0);
+        service.speak(ME, nextId, 0);
+        service.speak(ME, firstId, 1);
+        assertThat(voice.references).containsExactly(first, next, first);
     }
 
     @Test

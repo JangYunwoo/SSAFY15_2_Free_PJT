@@ -223,13 +223,19 @@ class Relay:
 
     def tts(self, job: dict) -> dict:
         body = {"npcCode": job.get("npcCode"), "text": job["text"], "speed": job.get("speed", 1.2), "pitch": job.get("pitch", 1.0)}
-        if "voiceDesign" in job:
+        if "voiceDesign" in job and "voiceReference" in job:
+            return {"unavailable": True}
+        if "voiceReference" in job:
+            body["voiceReference"] = job["voiceReference"]
+            status, raw = request(f"{self.tts_url}/tts", json.dumps(body).encode("utf-8"), {"Content-Type": "application/json"}, VOICE_TIMEOUT,
+                                  expected_header=("X-NPC-Voice-Reference-Applied", "true"))
+        elif "voiceDesign" in job:
             body["voiceDesign"] = job["voiceDesign"]
             status, raw = request(f"{self.tts_url}/tts", json.dumps(body).encode("utf-8"), {"Content-Type": "application/json"}, VOICE_TIMEOUT,
                                   expected_header=("X-NPC-Voice-Design-Applied", "true"))
         else:
             status, raw = request(f"{self.tts_url}/tts", json.dumps(body).encode("utf-8"), {"Content-Type": "application/json"}, VOICE_TIMEOUT)
-        if status == 503:
+        if status == 503 or (status == 400 and "voiceReference" in job):
             return {"unavailable": True}  # TTS 가 없으면 게임은 브라우저 목소리로 읽는다
         if status != 200:
             raise RuntimeError(f"npc-voice /tts 응답 코드 {status}")
@@ -238,6 +244,8 @@ class Relay:
         result = {"audio": base64.b64encode(raw).decode("ascii")}
         if "voiceDesign" in job:
             result["voiceDesignApplied"] = True
+        if "voiceReference" in job:
+            result["voiceReferenceApplied"] = True
         return result
 
     # ---------- 상태 (서버에 claim 때마다) ----------

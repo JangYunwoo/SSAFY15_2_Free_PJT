@@ -103,6 +103,22 @@ class NpcVoiceHttpPostgresTest {
         assertThat(preview.body()).containsExactly(1,2,3);
         assertThat(admin.call("POST", "/admin/npc/voice-preview", Map.of("code", "seohyun", "settings", Map.of("gender", "female")), 400).path("code").asString()).isEqualTo("INVALID_VOICE_SETTINGS");
         assertThat(admin.call("GET", "/admin/npc/voices", null, 200).path("voices").path("seohyun").path("revision").asLong()).isEqualTo(1);
+
+        var candidateWav = NpcVoiceCandidatesTest.wav();
+        when(voice.speak(eq("seohyun"), eq(NpcVoiceCandidates.TEXT), eq(1.0), anyDouble(), any())).thenReturn(candidateWav);
+        var candidate = admin.call("POST", "/admin/npc/voices/seohyun/candidates", Map.of("variant", 0), 200);
+        assertThat(java.util.Base64.getDecoder().decode(candidate.path("audio").asString())).isEqualTo(candidateWav);
+        var selection = Map.of("candidateId", candidate.path("id").asString(), "revision", 1, "reason", "candidate chosen");
+        assertThat(admin.call("PUT", "/admin/npc/voices/yujin", Map.of(
+                "candidateId", candidate.path("id").asString(),
+                "revision", allVoices.path("yujin").path("revision").asLong(), "reason", "wrong NPC"), 410)
+                .path("code").asString()).isEqualTo("VOICE_CANDIDATE_EXPIRED");
+        assertThat(admin.call("PUT", "/admin/npc/voices/seohyun", selection, 200).path("referenceSaved").asBoolean()).isTrue();
+        when(voice.speakReference(eq("seohyun"), eq("새 대사"), eq(1.0), anyDouble(), argThat(ref ->
+                java.util.Arrays.equals(ref.wav(), candidateWav) && ref.text().equals(candidate.path("text").asString()))))
+                .thenReturn(new byte[]{4, 5, 6});
+        assertThat(admin.send("POST", "/admin/npc/voice-preview", Map.of("code", "seohyun", "text", "새 대사")).body())
+                .containsExactly(4, 5, 6);
     }
 
     @Test void anonymousAndNonAdminAreDeniedAndWritesRequireCsrf() throws Exception {
@@ -113,9 +129,11 @@ class NpcVoiceHttpPostgresTest {
         user.call("GET", "/admin/npc/voices", null, 403);
         user.call("PUT", "/admin/npc/voices/seohyun", Map.of("settings", DESIGN, "revision", 0, "reason", "voice tuning"), 403);
         user.call("POST", "/admin/npc/voice-preview", Map.of("code", "seohyun"), 403);
+        user.call("POST", "/admin/npc/voices/seohyun/candidates", Map.of("variant", 0), 403);
         jdbc.update("UPDATE accounts SET role='ADMIN' WHERE id=?", account);
         user.token = null;
         user.call("PUT", "/admin/npc/voices/seohyun", Map.of("settings", DESIGN, "revision", 0, "reason", "voice tuning"), 403);
         user.call("POST", "/admin/npc/voice-preview", Map.of("code", "seohyun"), 403);
+        user.call("POST", "/admin/npc/voices/seohyun/candidates", Map.of("variant", 0), 403);
     }
 }
