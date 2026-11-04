@@ -431,7 +431,7 @@ public class StoryProgressionService {
         if (active) incrementFailure(playerId);
     }
 
-    /** 6-1 석촌호수 산책: 러버덕을 직접 보면 6-2 홈런 더비로. */
+    /** 6-1 러버덕 구경: 러버덕을 직접 보면 6-2 홈런 더비로. */
     @Transactional
     public void viewedRubberDuck(UUID playerId) {
         requireActive(playerId);

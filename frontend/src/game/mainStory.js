@@ -176,7 +176,7 @@ const STEP_META = {
   BUILD_NPC_AFFECTION: ['주민 부탁을 완료해 친밀도 쌓기', COPY.BUILD_NPC_AFFECTION],
   TRY_TEAM_SPORT: ['한강에서 오리배 한 판 완주하기', COPY.TRY_TEAM_SPORT],
   FULFILL_NPC_COMMISSION: ['주민이랑 친해지기', COPY.FULFILL_NPC_COMMISSION],
-  CLUE_JAMSIL: ['석촌호수 산책', COPY.CLUE_JAMSIL],
+  CLUE_JAMSIL: ['러버덕 구경', COPY.CLUE_JAMSIL],
   PLAY_HOMERUN_DERBY: ['잠실야구장 홈런 더비', COPY.PLAY_HOMERUN_DERBY],
   RETURN_HOME: ['내 집으로 돌아가기', COPY.RETURN_HOME],
   EXPLORE_FINAL_LANDMARK: ['석촌호수 러버덕 바라보기', COPY.EXPLORE_FINAL_LANDMARK],
@@ -237,7 +237,7 @@ const CHAPTER_TASKS = {
   3: [['RIDE_TO_BORI', '지하철 타고 보리에게 가기'], ['TRY_DELIVERY', '먹고살기 1/2 과일배달'], ['MEET_YUNA', '강남역 무대 유나 만나기'], ['TRY_MINIGAME', '먹고살기 2/2 미니게임'], ['EARN_ACT1_INCOME', '첫 생활비 2000냥 모으기']],
   4: [['CONSULT_REALTOR', '몽실 사장과 집 상담'], ['BUY_FIRST_HOME', '첫 집 구매하기'], ['REPAY_STORY_LOAN', '집 대출 상환하기'], ['DECORATE_FIRST_HOME', '집 꾸미기']],
   5: [['FULFILL_NPC_COMMISSION', '주민 부탁 완료']],
-  6: [['CLUE_JAMSIL', '석촌호수 산책'], ['PLAY_HOMERUN_DERBY', '잠실야구장 홈런 더비'], ['RETURN_HOME', '내 집으로 돌아가기']],
+  6: [['CLUE_JAMSIL', '러버덕 구경'], ['PLAY_HOMERUN_DERBY', '잠실야구장 홈런 더비'], ['RETURN_HOME', '내 집으로 돌아가기']],
 };
 
 // 장 끝 폰 보고: 김싸피가 폰으로 보내는 메시지 (main-story-v2-script.md 각 장 "폰 보고", 지금 있는 기능에 맞춘 고정 문구)
@@ -252,7 +252,7 @@ const PHASE_COMPLETION = {
   2: { title: '2단계 · 첫 자동차 완료!', phone: ['면허 따고 네가 만든 차로 레이스까지 완주했다며? 진짜 네 차 같다 ㅋㅋ', '이제 돈 벌어야지? 왕십리 농부의마켓 청과상 보리가 일손 구한대! 이번엔 2호선 타고 가 보자.'], next: '3단계 · 먹고살기', nextDescription: '보리 배달 · 유나 미니게임으로 직접 냥을 벌고 첫 생활비를 모으자.', unlocks: ['배달 · 미니게임', '낚시 · 농사 (자유 콘텐츠)'] },
   3: { title: '3단계 · 먹고살기 완료!', phone: ['배달하고 미니게임까지, 첫 생활비를 직접 벌었네! 너 서울 체질이다 ㅋㅋ', '이제 차도 돈도 있겠다… 서울섬에 네 집 하나 있어야 하지 않겠어?'], next: '4단계 · 서울 정착', nextDescription: '대출 끼고 첫 집을 마련하고, 집들이 전에 꾸미기 아이템으로 집을 꾸며 보자.', unlocks: [] },
   4: { title: '4단계 · 서울 정착 완료!', phone: ['너 진짜 서울섬 사람 다 됐다. 네 집이 생겼다니 ㅋㅋ', '이제 동네 주민들이랑 친해질 차례야. 부탁 하나 들어줘 봐!'], next: '5단계 · 주민이랑 친해지기', nextDescription: '주민의 부탁을 하나 들어주고 친해지자. 창작 기능은 원할 때 자유롭게 써 봐도 돼.', unlocks: [] },
-  5: { title: '5단계 · 주민이랑 친해지기 완료!', phone: ['부탁 들어준 주민이 엄청 고마워하더라 ㅋㅋ 이제 동네에서 너 모르는 사람 없겠다!', '마지막으로 잠실 석촌호수에 커다란 러버덕 보러 가자!'], next: '6단계 · 석촌호수 산책', nextDescription: '석촌호수 산책 → 잠실야구장 홈런 더비 → 내 집으로 돌아가기.', unlocks: [] },
+  5: { title: '5단계 · 주민이랑 친해지기 완료!', phone: ['부탁 들어준 주민이 엄청 고마워하더라 ㅋㅋ 이제 동네에서 너 모르는 사람 없겠다!', '마지막으로 잠실 석촌호수에 커다란 러버덕 보러 가자!'], next: '6단계 · 석촌호수 산책', nextDescription: '러버덕 구경 → 잠실야구장 홈런 더비 → 내 집으로 돌아가기.', unlocks: [] },
   6: { title: '메인 스토리 완료!', emptyReward: '🪙 메인 스토리 완료 보상 1,000냥은 내 집으로 돌아가 끝냈을 때 한 번 지급돼요. (검토 모드 · 운영 도구로 넘긴 완료는 지급하지 않아요)', phone: ['러버덕 보고 홈런까지 날렸지? 제대로 쉬었네 ㅋㅋ', '서울섬에 온 거 환영해, 진짜로! 이제 네 집에서 푹 쉬어.'], next: '새로운 서울 생활', nextDescription: '이제 동글서울을 자유롭게 즐겨 보자.', unlocks: [],
   },
 };
