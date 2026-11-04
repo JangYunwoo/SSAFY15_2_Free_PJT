@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LANGUAGES, useI18n } from '../i18n.js';
+import { chooseLanguageSelectorPosition } from './languageSelectorPosition.js';
 
 export default function LanguageSelector({ mode }) {
   const { language, setLanguage } = useI18n();
@@ -15,27 +16,49 @@ export default function LanguageSelector({ mode }) {
     const clock = document.querySelector('#clock');
     if (!clock) return undefined;
     let frame;
+    const observed = new Set();
+    const visibleRect = (selector) => {
+      const bounds = document.querySelector(selector)?.getBoundingClientRect();
+      return bounds?.width > 0 && bounds?.height > 0 ? bounds : undefined;
+    };
     const placeBesideClock = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const bounds = clock.getBoundingClientRect();
-        const fitsBeside = bounds.right + 110 <= window.innerWidth;
-        setGamePosition({
-          left: `${Math.round(fitsBeside ? bounds.right + 14 : bounds.left)}px`,
-          top: `${Math.round(fitsBeside ? bounds.top + 8 : bounds.bottom + 8)}px`,
-        });
+        const leftHudItems = document.querySelectorAll('#hud .hud-tl > :not(.main-story-card)');
+        const leftHudBottom = [...leftHudItems].reduce((bottom, item) => Math.max(bottom, item.getBoundingClientRect().bottom), 0);
+        setGamePosition(chooseLanguageSelectorPosition({
+          clock: clock.getBoundingClientRect(),
+          mission: visibleRect('.main-story-card'),
+          minimap: visibleRect('.mapWrap'),
+          selectorWidth: root.current?.getBoundingClientRect().width,
+          viewportWidth: window.innerWidth,
+          leftHudBottom,
+        }));
       });
     };
     const observer = new ResizeObserver(placeBesideClock);
-    observer.observe(clock);
+    const observeLayout = () => {
+      [clock, root.current, ...document.querySelectorAll('.main-story-card, .mapWrap, #hud .hud-tl > *')]
+        .filter(Boolean)
+        .forEach((item) => {
+          if (observed.has(item)) return;
+          observed.add(item);
+          observer.observe(item);
+        });
+      placeBesideClock();
+    };
+    const mutationObserver = new MutationObserver(observeLayout);
+    document.querySelectorAll('#hud .hud-tl, #hud .hud-map-column')
+      .forEach((item) => mutationObserver.observe(item, { childList: true }));
     window.addEventListener('resize', placeBesideClock);
-    placeBesideClock();
+    observeLayout();
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      mutationObserver.disconnect();
       window.removeEventListener('resize', placeBesideClock);
     };
-  }, [inGame]);
+  }, [inGame, open]);
   useEffect(() => {
     if (!inGame || !open) return undefined;
     const onPointerDown = (event) => { if (!root.current?.contains(event.target)) setOpen(false); };
