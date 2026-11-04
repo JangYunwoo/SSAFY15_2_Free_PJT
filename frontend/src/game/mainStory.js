@@ -311,8 +311,18 @@ export class MainStory {
     this.generation += 1; this.requestVersion += 1;
     this.owner = owner; this.snapshot = null; this.stepDone = null; this.sideDone = null; this.flight = null; this.fishCaught = false; this.nick = null; this.emit();
   }
+  setCardExpanded(expanded) {
+    if (!this.snapshot || this.snapshot.cardExpanded === expanded) return;
+    this.snapshot = { ...this.snapshot, cardExpanded: expanded };
+    this.emit();
+  }
   adopt(snapshot) {
     const done = stepDoneOf(this.snapshot, snapshot);
+    const previousStep = this.snapshot?.currentStep;
+    const advanced = snapshot?.status === 'ACTIVE' && this.snapshot?.status === 'ACTIVE'
+      && ((previousStep !== snapshot.currentStep && snapshot.completedSteps?.some((step) => step.stepCode === previousStep))
+        || (done?.sub && done.next));
+    const cardExpanded = !!(advanced || this.snapshot?.cardExpanded);
     const knownCoins = new Set(this.snapshot?.claimedRewards?.filter((reward) => reward.type === 'COIN').map((reward) => reward.code) || []);
     // 단계를 끝내며 바로 받은 냥 (완료 카드의 +N냥 · 냥 날아가기). 메일로 오는 지원금은 메일에서 받을 때 따로
     const coins = (snapshot?.claimedRewards || []).filter((reward) => reward.type === 'COIN' && !knownCoins.has(reward.code) && !SIDE_COIN_CODES.has(reward.code))
@@ -323,7 +333,7 @@ export class MainStory {
     const receivedCoin = snapshot?.claimedRewards?.some((reward) => reward.type === 'COIN' && !knownCoins.has(reward.code));
     if (receivedCoin) this.walletRefreshVersion += 1;
     if (snapshot?.currentStep !== 'TRY_FISHING') this.fishCaught = false;
-    this.snapshot = snapshot ? { ...snapshot, celebration: pendingCompletion(snapshot), walletRefreshVersion: this.walletRefreshVersion, stepDone: this.stepDone || null, sideDone: this.sideDone || null } : snapshot;
+    this.snapshot = snapshot ? { ...snapshot, cardExpanded, celebration: pendingCompletion(snapshot), walletRefreshVersion: this.walletRefreshVersion, stepDone: this.stepDone || null, sideDone: this.sideDone || null } : snapshot;
     this.emit(); return this.snapshot;
   }
   async acknowledgeCompletion() {

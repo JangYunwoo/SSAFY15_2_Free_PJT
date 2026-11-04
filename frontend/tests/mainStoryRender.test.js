@@ -137,10 +137,11 @@ test('expanded story panel does not clip the independent chat controls', async (
 test('main story panel exposes an accessible collapse and reopen control', async () => {
   const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
-  assert.match(source, /useState\(true\)/);
+  assert.match(source, /const collapsed = !snapshot\?\.cardExpanded/);
   assert.match(source, /aria-expanded=\{!collapsed\}/);
   assert.match(source, /aria-controls="main-story-card-content"/);
-  assert.match(source, /collapsed \? '자세히' : '접기'/);
+  assert.match(source, /onClick=\{\(\) => setCollapsed\(!collapsed\)\}/);
+  assert.match(source, /collapsed \? '자세히' : '닫기'/);
   assert.match(source, /main-story-card-summary[\s\S]*mission\.title/);
   assert.match(source, /!collapsed && <div id="main-story-card-content">/);
   assert.match(css, /\.main-story-card\s*\{[^}]*position:\s*fixed;[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\)/);

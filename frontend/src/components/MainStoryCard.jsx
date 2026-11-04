@@ -30,15 +30,17 @@ const GUIDE_LABEL = {
 const FURNITURE_IDS = itemsOf('furniture').map((it) => it.id);
 
 export default function MainStoryCard({ engine }) {
-  const [collapsed, setCollapsed] = useState(true);
   const [sideExpanded, setSideExpanded] = useState(false);
   // 여권은 메뉴에서 연다 (카드 머리 버튼은 번잡해서 뺌) — 열리면 카드를 펼친다
   const passportOpen = useUi((s) => s.passportOpen);
   const setPassportOpen = (open) => ui.set({ passportOpen: open ? Date.now() : 0 });
-  useEffect(() => { if (passportOpen) setCollapsed(false); }, [passportOpen]);
   const [textOpen, setTextOpen] = useState(false); // 설명은 3줄까지 · 눌러서 전체
   const [selected, setSelected] = useState(null); // 6장 이후: 고른 최종 조건 칩
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
+  const collapsed = !snapshot?.cardExpanded;
+  const setCollapsed = (value) => mainStory.setCardExpanded(!value);
+  const storyLoaded = !!snapshot;
+  useEffect(() => { if (passportOpen && storyLoaded) mainStory.setCardExpanded(true); }, [passportOpen, storyLoaded]);
   const storyDone = snapshot?.status === 'COMPLETED';
   const progressKey = `${snapshot?.status}:${snapshot?.currentStep}:${snapshot?.completedSteps?.length || 0}:${snapshot?.coinBalance}`;
   const { passport, error: passportError } = usePassport(!!passportOpen, progressKey);
@@ -133,8 +135,8 @@ export default function MainStoryCard({ engine }) {
         <strong>{post ? post.title : mission.title}</strong>
       </div>
       <div className="main-story-card-tools">
-        <button type="button" className="main-story-card-toggle" aria-expanded={!collapsed} aria-controls="main-story-card-content" onClick={() => setCollapsed((value) => !value)}>
-          {collapsed ? '자세히' : '접기'}
+        <button type="button" className="main-story-card-toggle" aria-expanded={!collapsed} aria-controls="main-story-card-content" onClick={() => setCollapsed(!collapsed)}>
+          {collapsed ? '자세히' : '닫기'}
         </button>
       </div>
     </div>
@@ -182,7 +184,7 @@ export default function MainStoryCard({ engine }) {
     {sideSection}
     </>}
     {!passportOpen && !post && actionable && <div className="tutorial-actions">
-      {actionable && <button type="button" className="btn green" onClick={() => { setCollapsed(true); void act(); }}>{farm?.label || label}</button>}
+      {actionable && <button type="button" className="btn green" onClick={() => void act()}>{farm?.label || label}</button>}
     </div>}
     {!passportOpen && postAction && <div className="tutorial-actions">
       <button type="button" className="btn green" disabled={finale.busy} onClick={() => runPostAction(postAction)}>{postAction.label}</button>

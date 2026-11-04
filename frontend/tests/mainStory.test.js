@@ -19,6 +19,33 @@ const snapshot = {
   unlockedContent: ['MAP', 'RACING', 'PROPERTY', 'AI_CREATION', 'CLUE_HUNT'],
 };
 
+test('completing a main story task opens the next task until dismissed', () => {
+  const story = new MainStory({});
+  story.setOwner('player-1');
+  const first = { ...snapshot, status: 'ACTIVE', currentStep: 'WALK_TO_HONGDAE', completedSteps: [] };
+  assert.equal(story.adopt(first).cardExpanded, false);
+  const next = { ...first, currentStep: 'EXPLORE_HONGDAE', completedSteps: [{ stepCode: first.currentStep }] };
+  assert.equal(story.adopt(next).cardExpanded, true);
+  story.setCardExpanded(false);
+  assert.equal(story.adopt({ ...next, coinBalance: 5 }).cardExpanded, false);
+  const chapterTransition = { ...next, currentStep: 'CREATE_STARTER_VEHICLE', pendingCompletionChapters: [1],
+    completedSteps: [...next.completedSteps, { stepCode: next.currentStep }] };
+  assert.equal(story.adopt(chapterTransition).cardExpanded, true);
+  story.setOwner('player-2');
+  assert.equal(story.adopt(chapterTransition).cardExpanded, false);
+  assert.equal(story.adopt({ ...chapterTransition, status: 'COMPLETED', currentStep: 'COMPLETED' }).cardExpanded, false);
+});
+
+test('the mission card opens for farming progress but stays closed for pause and resume', () => {
+  const story = new MainStory({});
+  const farming = { ...snapshot, status: 'ACTIVE', currentStep: 'TRY_FARMING', farmingStep: 'FUND' };
+  story.adopt(farming);
+  assert.equal(story.adopt({ ...farming, farmingStep: 'LAND' }).cardExpanded, true);
+  story.setCardExpanded(false);
+  assert.equal(story.adopt({ ...farming, farmingStep: 'LAND', status: 'PAUSED' }).cardExpanded, false);
+  assert.equal(story.adopt({ ...farming, farmingStep: 'LAND' }).cardExpanded, false);
+});
+
 test('main story exposes six phases, unlocks, and the clue action from server state', async () => {
   const api = {
     progress: async () => snapshot,
