@@ -22,7 +22,6 @@ public final class MainStoryCampaign {
                     new Step("TOUR_GWANGHWAMUN", "경복궁 한 바퀴 걷기", "server_position_checkpoints"),
                     new Step("OPEN_MAP", "큰 지도 열기", "client_ui_event"),
                     new Step("WALK_TO_HONGDAE", "걸어서 홍대 가기", "server_position|npc_dialog"),
-                    new Step("EXPLORE_HONGDAE", "홍대 세 곳 둘러보기", "server_position_checkpoints"),
                     new Step("TALK_TO_LOCAL", "첫 주민과 고정 대화", "npc_dialog"))),
             new Act("ACT1", "1막 · 내 첫 자동차를 만들다", "면허 · 첫 자동차 · 일반전", List.of(2), "PROLOGUE", false, List.of(
                     new Step("GET_DRIVING_LICENSE", "운전면허 시험 합격", "driving_license_tests:PASSED"),
@@ -36,11 +35,9 @@ public final class MainStoryCampaign {
                     new Step("CONSULT_REALTOR", "부동산 상담", "player_profiles.story"),
                     new Step("BUY_FIRST_HOME", "대출 끼고 첫 집 구매", "loans+coin_transactions:PROPERTY_BUY"),
                     new Step("REPAY_STORY_LOAN", "대출 한 번 상환", "coin_transactions:LOAN_REPAY"),
-                    new Step("SETTLE_UPKEEP", "집 · 차 유지비 내고 잔액 남기기", "upkeep_settlements:balance_after"),
-                    new Step("TRY_TEAM_SPORT", "오리배 한 판", "duckboat_room_results|minigame_runs"))),
+                    new Step("DECORATE_FIRST_HOME", "집 꾸미기 아이템 하나 구매", "HomeDecorBought|business_operations:HOME_*"))),
             new Act("ACT3", "3막 · 서울섬의 모든 삶을 경험하다", "콘텐츠 스탬프의 필수 칸을 모두 채운다 (전투 · 협동 · 카지노 체험 포함, 혼자서도 가능)", List.of(5, 6), "ACT2", false, List.of(
                     new Step("FULFILL_NPC_COMMISSION", "주민이랑 친해지기", "npc_requests:done"),
-                    new Step("COMBINE_CLUES", "다섯 보물 단서 조합", "player_treasures"),
                     new Step("CLUE_JAMSIL", "석촌호수 러버덕", "rubber_duck_interaction"),
                     new Step("CONTENT_PASSPORT", "콘텐츠 스탬프 완성", "player_passport_entries"))),
             new Act("ACT4", "4막 · 나만의 사업을 운영하다", "한 업종에서 주간 정산 3회 (2회 이상 흑자)", List.of(), "ACT3", false, List.of(

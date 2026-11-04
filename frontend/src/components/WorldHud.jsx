@@ -313,14 +313,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             {!inside && !firstTutorial && <button type="button" className="pill btn-pill" onClick={() => engine?.replayFirstTutorial()}>🎬 튜토리얼 다시 보기</button>}
             {!inside && !firstTutorial && storySnapshot?.enrolled && <button type="button" className="pill btn-pill" onClick={() => ui.set({ passportOpen: Date.now() })}>📘 콘텐츠 스탬프</button>}
             {inside && account && !shop && ['car', 'furniture', 'top', 'hair'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
-            {inside && propertyActive && home?.canEdit !== false && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
-              <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeFurniture()}>🛒 가구 구매</button>
-              {propertyEditing
-                ? <><button type="button" className="pill btn-pill" onClick={() => engine?.showHomeFurnitureList()}>🛋️ 가구 목록</button>
-                  {home?.floors > 1 && <button type="button" className="pill btn-pill" onClick={() => engine?.homeFloor(home.floor ? 0 : 1)}>{home.floor ? '⬇ 1층 꾸미기' : '⬆ 2층 꾸미기'}</button>}
-                  <button type="button" className="pill btn-pill" onClick={() => engine?.finishHomeEdit()}>✅ 배치 완료</button></>
-                : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
-            </>}
             {inside && <button type="button" className="pill btn-pill" onClick={() => engine?.leaveShop()}>🚪 나가기</button>}
             {inside && marketCamera && <div className="market-camera" role="group" aria-label="수산시장 카메라">
               <span>시점</span>
@@ -329,6 +321,14 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             </div>}
           </nav>
         </HudMenu>
+        {/* 내 집에 들어오면 메뉴 밖에 바로 보이는 가구 배치 단추 (가구는 논현 가구점에서 사요) */}
+        {inside && propertyActive && home?.canEdit !== false && !placing && (!shop || shop.kind === 'homeEdit') && <div className="hud-home-edit" role="group" aria-label="가구 배치">
+          {propertyEditing
+            ? <><button type="button" className="pill btn-pill" onClick={() => engine?.showHomeFurnitureList()}>🛋️ 가구 목록</button>
+              {home?.floors > 1 && <button type="button" className="pill btn-pill" onClick={() => engine?.homeFloor(home.floor ? 0 : 1)}>{home.floor ? '⬇ 1층 꾸미기' : '⬆ 2층 꾸미기'}</button>}
+              <button type="button" className="pill btn-pill" onClick={() => engine?.finishHomeEdit()}>✅ 배치 완료</button></>
+            : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
+        </div>}
         <VoiceControls engine={engine} />
         <MusicToggle engine={engine} />
         {!firstTutorial && <TutorialCard engine={engine} />}
@@ -409,7 +409,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       )}
       {placing && placing.kind !== 'home' && (
         <div id="placingBar" className="pill">
-          <b>{placing.name}</b> 놓을 자리를 골라요
+          <b>{placing.name}</b> 놓을 자리를 골라요{propertyActive && <small> · 바닥 클릭 · WASD</small>}
           <button type="button" className="btn" onClick={() => engine.rotatePlacing()}>R 돌리기</button>
           {placing.tabletop && <button type="button" className="btn" onClick={() => engine.shelfPlacing()}>T 선반 단</button>}
           <button type="button" className="btn green" onClick={() => engine.placeHere()}>E 놓기</button>

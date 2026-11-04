@@ -25,7 +25,7 @@ class StoryFirstHomePacingDefaultsPostgresTest extends StoryPacingFixture {
         assertThat(u.snapshot().path("stepProgress").isNull()).as("예전 규칙엔 숫자 카드 없음").isTrue();
         u.coins(100);
         u.repay(loan, 1, "one", 201);
-        assertThat(u.step()).isEqualTo("SETTLE_UPKEEP");
+        assertThat(u.step()).isEqualTo("DECORATE_FIRST_HOME");
         assertThat(u.completions("REPAY_STORY_LOAN")).isOne();
         u.noDuplicateRewardsAndLedgerHolds();
     }
@@ -37,7 +37,7 @@ class StoryFirstHomePacingDefaultsPostgresTest extends StoryPacingFixture {
         accrueDays(loan, 1);
         u.coins(100);
         assertThat(u.repay(loan, 10, "interest", 201).path("principalPaid").asLong()).isZero();
-        assertThat(u.step()).isEqualTo("SETTLE_UPKEEP");
+        assertThat(u.step()).isEqualTo("DECORATE_FIRST_HOME");
     }
 
     @Test

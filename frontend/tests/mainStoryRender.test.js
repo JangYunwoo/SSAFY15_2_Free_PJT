@@ -79,7 +79,7 @@ test('Kimssafy story answers float as one top-right menu with the first answer s
 });
 
 // Value: protects=phase completion is an unmistakable reward presentation with the next mission and future-content explanation; fails_when=the modal/rewards/next-step copy is removed; why_new=data tests cannot prove the player sees it; seam=none; no_claim=browser animation and focus trapping
-test('phase completion renders the treasure, Bell reward, next phase, and content preview', async () => {
+test('phase completion renders the Bell reward, next phase, and content preview without a treasure', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
     const { PhaseCelebration } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
@@ -87,7 +87,7 @@ test('phase completion renders the treasure, Bell reward, next phase, and conten
       onClose() {},
       celebration: {
         title: '1단계 · 서울 상경 완료!', phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ', '정착 지원금 1,000냥은 내가 시청에 말해 놨어.'],
-        rewards: ['🗝️ 첫 번째 서울 보물', '🪙 정착 지원금 1,000냥'],
+        rewards: ['🪙 정착 지원금 1,000냥'],
         next: '2단계 · 먹고살기', nextDescription: '배달, 미니게임, 낚시, 농사를 체험하자.',
         unlocks: ['이동·레이싱', '주거·꾸미기'],
       },
@@ -99,7 +99,7 @@ test('phase completion renders the treasure, Bell reward, next phase, and conten
     assert.match(html, /<strong>김싸피<\/strong>/);
     assert.match(html, /aria-label="김싸피 메시지"/);
     assert.match(html, /서울섬 첫날 완전 잘했다/);
-    assert.match(html, /첫 번째 서울 보물/);
+    assert.doesNotMatch(html, /보물|main-story-treasure-note/);
     assert.match(html, /1,000냥/);
     assert.match(html, /2단계 · 먹고살기/);
     assert.match(html, /aria-expanded="false"/);
@@ -232,12 +232,8 @@ test('finishing a main mission shows a mission-complete card with the next missi
       { title: '부동산에서 농장 땅 사기', next: '농장에서 씨앗 사기', sub: true });
     assert.equal(stepDoneOf(null, harvest), null, '처음 불러온 스냅숏은 연출 없음');
     const walk = { ...base, currentChapter: 1, currentStep: 'WALK_TO_HONGDAE' };
-    const explore = { ...walk, currentStep: 'EXPLORE_HONGDAE', completedSteps: [{ stepCode: 'WALK_TO_HONGDAE' }] };
-    assert.equal(stepDoneOf(walk, explore), null, '홍대 도착은 카드 없이 (첫 노란 원 완료처럼 보이지 않게)');
-    const spot = { ...explore, completedSteps: [...explore.completedSteps, { stepCode: 'HONGDAE_SPOT_PARK' }] };
-    assert.equal(stepDoneOf(explore, spot), null, '노란 원 하나로는 카드 없음');
-    assert.deepEqual(stepDoneOf(spot, { ...spot, currentStep: 'TALK_TO_LOCAL', completedSteps: [...spot.completedSteps, { stepCode: 'EXPLORE_HONGDAE' }] }),
-      { title: '홍대 거리 세 곳 둘러보기', next: '홍대 레미와 대화하기' }, '세 곳을 다 돌면 카드');
+    const remi = { ...walk, currentStep: 'TALK_TO_LOCAL', completedSteps: [{ stepCode: 'WALK_TO_HONGDAE' }] };
+    assert.equal(stepDoneOf(walk, remi), null, '홍대 도착은 카드 없이 토스트만 (바로 레미 단계)');
     assert.equal(stepDoneOf(farming, { ...harvest, pendingCompletionChapters: [2] }), null, '장 끝은 축하 창이 맡음');
     assert.equal(stepDoneOf(farming, { ...harvest, completedSteps: [] }), null, '완료 기록 없이 옮겨진 단계(검토 모드)는 연출 없음');
 

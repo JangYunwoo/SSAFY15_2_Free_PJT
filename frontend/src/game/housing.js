@@ -42,6 +42,9 @@ export const PROPERTY_MESSAGES = {
 };
 
 // 판매 차단 사유 한 줄. 담보는 연체 여부를 구분해 보여 줌
+// 꾸밀 수 있는 내 집 (홈데코 벽지 · 바닥 · 가구점 놓아 보기 공통): 내 부동산 목록(/me/properties)에는 텃밭 · 짓는 중인 땅 · 파는 중인 매물도 섞여 있음
+export const isDecoratableHome = (m) => !!m.spaceId && m.status === 'ACTIVE' && m.propertyClass !== 'FARM' && (!m.developmentStage || m.developmentStage === 'BUILT');
+
 export function blockerText(blocker) {
   if (!blocker) return '';
   if (blocker.code === 'PROPERTY_COLLATERALIZED' && blocker.details?.loanStatus === 'OVERDUE')

@@ -104,12 +104,6 @@ public class MainStoryController {
         progression.arrivedHongdae(me.playerId()); return service.get(me.playerId());
     }
 
-    /** 1장 홍대 둘러보기 한 자리 (서버 위치로 확인) */
-    @PostMapping("/events/hongdae-spot")
-    Snapshot hongdaeSpot(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) GyeongbokLapRequest body) {
-        progression.visitHongdaeSpot(me.playerId(), body == null ? null : body.checkpoint()); return service.get(me.playerId());
-    }
-
     /** 2장 보리와 이야기 (지하철이 아니어도 보리에게 가는 단계 통과 · 1101 #6) */
     @PostMapping("/events/bori-met")
     Snapshot boriMet(@CurrentPlayer PlayerPrincipal me) {
@@ -153,11 +147,6 @@ public class MainStoryController {
     }
 
     record LicenseRequest(java.util.UUID attemptId) {}
-
-    @PostMapping("/events/combine-clues")
-    Snapshot combineClues(@CurrentPlayer PlayerPrincipal me) {
-        progression.combineClues(me.playerId()); return service.get(me.playerId());
-    }
 
     @PostMapping("/events/rubber-duck-viewed")
     Snapshot rubberDuckViewed(@CurrentPlayer PlayerPrincipal me) {

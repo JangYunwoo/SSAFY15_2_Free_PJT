@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { CUSTOM_ITEMS, slotItems, EQUIPMENT, WEAR_SLOTS, BARE, CLINIC_PARTS, SLOT_ICON as icons, wearPatch } from '../data/customization.js';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ItemIcon from './ItemIcon.jsx';
-import { furnitureImage } from '../data/catalog.js';
+import { furnitureImage, inFurnitureCategory } from '../data/catalog.js';
+import FurnitureCategoryTabs, { useFurnitureCategory } from './FurnitureCategoryTabs.jsx';
 import Portrait from './Portrait.jsx';
 import { normalizeLook, baseHair } from '../game/character.js';
 import FittingRoom from './FittingRoom.jsx';
@@ -21,6 +22,7 @@ const trialPatch = (trial) => Object.assign({}, ...Object.values(trial).map((id)
 export default function CustomizationShop({ engine, player, kind }) {
   const [room, setRoom] = useState(false);
   const [privateRoom, setPrivateRoom] = useState(true);
+  const [tryItem, setTryItem] = useState(null); // 상점에서 '내 집에 놓아 보기' 를 누른 가구 → 놓아 보기 탭에서 바로 띄움
   if (kind === 'boutique' && player.customReady) return <>
     <div className="shop-tabs fit-mode">
       <button type="button" className={`chip${room ? '' : ' on'}`} onClick={() => setRoom(false)}>상점</button>
@@ -36,7 +38,8 @@ export default function CustomizationShop({ engine, player, kind }) {
       <button type="button" className={`chip${room ? '' : ' on'}`} onClick={() => setRoom(false)}>상점</button>
       <button type="button" className={`chip${room ? ' on' : ''}`} onClick={() => setRoom(true)}>🏠 내 집에 놓아 보기</button>
     </div>
-    {room ? <FurnitureTryRoom engine={engine} player={player} /> : <ItemShop engine={engine} player={player} kind={kind} />}
+    {room ? <FurnitureTryRoom engine={engine} player={player} startItem={tryItem} onStarted={() => setTryItem(null)} />
+      : <ItemShop engine={engine} player={player} kind={kind} onTry={(id) => { setTryItem(id); setRoom(true); }} />}
   </>;
   // 미용실 · 성형외과: 옷가게 피팅룸처럼 따로 된 방(프라이빗 룸 · 상담실)에서 다른 주민에 가리지 않고 거울 보며 고르기 (처음부터 방 · 상점 탭은 가게 그대로)
   //  고르는 목록은 같은 ItemShop 이라 탭을 바꿔도 입어 보던 얼굴 · 머리가 그대로
@@ -60,11 +63,12 @@ function BoothScene({ engine }) {
   return null;
 }
 
-function ItemShop({ engine, player, kind }) {
+function ItemShop({ engine, player, kind, onTry }) {
   const [slot, setSlot] = useState(kind === 'salon' ? 'hairItem' : kind === 'clinic' ? FACE_SLOTS[0] : kind === 'furniture' || kind === 'homeEdit' ? 'furniture' : 'top');
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState(null);
   const [trial, setTrial] = useState({});
+  const [category, setCategory] = useFurnitureCategory(); // 가구: 소파·의자 · 조명 … 카테고리 탭
   const busy = player.customBusy;
   const face = FACE_SLOTS.includes(slot);
   const choices = FACE_SLOTS.includes(slot) ? FACE_SLOTS : ['furniture', 'hairItem'].includes(slot) ? [slot] : WEAR;
@@ -93,14 +97,17 @@ function ItemShop({ engine, player, kind }) {
   if (!player.customReady) return <div><p>꾸미기 정보를 불러와야 구매할 수 있어요.</p><button className="btn" onClick={() => action(() => engine.refreshCustomization())}>다시 불러오기</button><p role="alert">{message}</p></div>;
   const reset = BARE[slot] || 'none';
   const ownedOnly = kind === 'wardrobe' || kind === 'homeEdit';
+  // 받기만 하는 보상 (레이싱 트로피 · 헬멧 …) 은 팔지 않음: 가진 것만 보여 줌 (옷은 장착용)
+  const shown = list.filter((it) => player.inventory[it.id] || (!ownedOnly && !it.reward));
   return <>
-    <p className="shop-desc">{slot === 'furniture' ? '같은 가구를 여러 개 살 수 있어요. 배치는 반 칸 이동 · 90도 회전으로 저장해요.'
+    <p className="shop-desc">{slot === 'furniture' ? (onTry ? '같은 가구를 여러 개 살 수 있어요. 내 집에 놓아 보고 사면 그 자리에 바로 놓을 수 있어요.' : '같은 가구를 여러 개 살 수 있어요. 배치는 반 칸 이동 · 90도 회전으로 저장해요.')
       : slot === 'hairItem' ? '한 번 구매하면 계속 사용할 수 있어요. 헤어는 하나만 쓸 수 있고, 새로 고르면 지금 머리와 바꿔요. 주민 작품 거래소에서는 다른 주민이 그린 헤어를 살 수 있어요.'
       : FACE_SLOTS.includes(slot) ? '성형외과에서만 살 수 있는 눈썹·눈·코·입·볼이에요. 탭을 넘겨 가며 여러 부위를 같이 입어 보고 한 번에 살 수 있어요. 기본 눈썹·콩알 눈·작은 입·발그레 볼은 옷장에서 무료로 골라요.'
       : '한 번 구매하면 계속 사용할 수 있어요. 다른 부위끼리는 겹쳐 입고 같은 부위는 바꿔 입어요. 한벌옷을 입으면 상의·하의를 벗어요.'}</p>
     {slot === 'hairItem' && player.look.type !== 'human' ? <p>헤어 아이템은 사람 캐릭터 전용이에요. 동물도 옷과 액세서리를 착용할 수 있어요.</p> : <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
-      <div className="shop-tabs">{choices.map((id) => <button key={id} className={`chip${slot === id ? ' on' : ''}`} onClick={() => { setSlot(id); if (face) setSelected(trial[id] || null); else { setSelected(null); engine.previewLook({}); } }}>{TITLES[id]}</button>)}</div>
-      <div className="item-grid">{list.filter((it) => !ownedOnly || player.inventory[it.id]).map((item) => {
+      {slot === 'furniture' ? <FurnitureCategoryTabs items={shown} value={category} onChange={setCategory} />
+      : <div className="shop-tabs">{choices.map((id) => <button key={id} className={`chip${slot === id ? ' on' : ''}`} onClick={() => { setSlot(id); if (face) setSelected(trial[id] || null); else { setSelected(null); engine.previewLook({}); } }}>{TITLES[id]}</button>)}</div>}
+      <div className="item-grid">{shown.filter(slot === 'furniture' ? inFurnitureCategory(category) : Boolean).map((item) => {
         const count = player.inventory[item.id] || 0, wearing = player.look[item.slot] === item.id;
         // 카드 그림: 가구는 그린 PNG (논현 가구점) · 그림이 없는 가구(트로피 등)는 3D 모형을 찍은 아이콘
         return <button key={item.id} className={`item-card${selected === item.id ? ' sel' : ''}`} onClick={(event) => {
@@ -116,8 +123,9 @@ function ItemShop({ engine, player, kind }) {
         const item = CUSTOM_ITEMS[selected], count = player.inventory[selected] || 0;
         const placed = player.house.filter((h) => h.itemId === selected).length;
         return <div className="shop-foot"><b>{item.name}</b>
-          {!ownedOnly && (slot === 'furniture' || !count) && <button className="btn green" disabled={player.coins < item.price} onClick={() => action(() => engine.buy(item.id))}>{player.coins < item.price ? '냥 부족' : count ? '하나 더 구매' : '구매'} · {item.price}냥</button>}
+          {!ownedOnly && !item.reward && (slot === 'furniture' || !count) && <button className="btn green" disabled={player.coins < item.price} onClick={() => action(() => engine.buy(item.id))}>{player.coins < item.price ? '냥 부족' : count ? '하나 더 구매' : '구매'} · {item.price}냥</button>}
           {count > 0 && slot !== 'furniture' && <button className="btn green" disabled={player.look[slot] === item.id} onClick={() => action(() => engine.changeLook({ [slot]: item.id }, 'wear'))}>장착</button>}
+          {slot === 'furniture' && onTry && <button className="btn" onClick={() => onTry(item.id)}>🏠 내 집에 놓아 보기</button>}
           {kind === 'homeEdit' && <button className="btn green" disabled={count <= placed} onClick={() => engine.startPlacing(item.id)}>배치 · 남은 {count - placed}개</button>}
         </div>;
       })()}
