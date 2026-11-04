@@ -90,6 +90,9 @@ export function farmingChecklist(snapshot) {
 // 끝나도 완료 카드를 띄우지 않는 단계: 바로 이어지는 미션의 시작일 뿐이라 카드가 뒤 미션 완료처럼 보임 (1102)
 //  WALK_TO_HONGDAE: 홍대 도착 반경(14) 안에 노란 원 세 곳이 있어, 들어서자마자 첫 원을 밟을 즈음까지 카드가 떠 있었음 → '홍대 도착!' 토스트만
 export const QUIET_DONE = new Set(['WALK_TO_HONGDAE']);
+// 완료 카드에 '다음 · …' 줄을 붙이지 않는 단계: '미션 완료!' 바로 밑에 다음 미션 이름이 있어 그 미션까지 끝난 것처럼 읽힘
+//  TRY_DELIVERY: 배달 완료 카드의 '다음 · 강남역 무대 유나 만나기'가 유나 만나기 완료로 보였음 (다음 할 일은 미션 카드가 보여 줌)
+export const NO_NEXT_DONE = new Set(['TRY_DELIVERY']);
 
 /**
  * 방금 끝낸 미션 (임무 카드 위 '미션 완료!' 연출). 같은 주인의 이전 스냅숏과 비교한다 (setOwner 가 스냅숏을 비우므로 첫 조회는 연출 없음).
@@ -102,7 +105,8 @@ export function stepDoneOf(prev, next) {
   if (prev.currentStep !== next.currentStep) {
     const finished = next.completedSteps?.some((item) => item.stepCode === prev.currentStep);
     if (!finished || !STEP_META[prev.currentStep] || QUIET_DONE.has(prev.currentStep)) return null;
-    return { title: STEP_META[prev.currentStep][0], next: next.status === 'COMPLETED' ? null : STEP_META[next.currentStep]?.[0] || null };
+    const hideNext = next.status === 'COMPLETED' || NO_NEXT_DONE.has(prev.currentStep);
+    return { title: STEP_META[prev.currentStep][0], next: hideNext ? null : STEP_META[next.currentStep]?.[0] || null };
   }
   if (next.currentStep === 'TRY_FARMING') {
     const from = FARMING_STEPS.findIndex(([code]) => code === prev.farmingStep);
