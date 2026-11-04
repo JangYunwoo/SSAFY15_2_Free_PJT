@@ -120,7 +120,7 @@ import { adoptVoices, speakingVoice } from './npcVoiceProfile.js';
 import { npcApi } from '../api/npcApi.js';
 import { createRequestMarks, requestMarksActive, requestMarkSymbol, requestMarkList, npcRequestQuests, npcRequestQuestCode, REQUEST_MARK_RANGE, REQUEST_MARK_REFRESH_MS } from './requestMarks.js';
 import { DEFAULT_QUEST_LOG_TAB } from './questLogTabs.js';
-import { questMarkerHeight } from './questMarker.js';
+import { createQuestMarker, questMarkerHeight } from './questMarker.js';
 import { gameProgressApi } from '../api/gameProgressApi.js';
 import { gameSeasonApi } from '../api/gameSeasonApi.js';
 import { progressLines, seasonLine, soccerMatchSeasonLine, xpGameId } from './gameProgress.js';
@@ -1173,6 +1173,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace() }, meVisible: player.visible && !ride.riding && cam.fpT < 0.5, localCar, fps });
     placeLabels.update(camera, { show, me: p, others });
+    updateRemiStoryMarker(p, show);
     if (mode === 'world') {
       const talking = dialog?.talk?.def.code;
       // NPC 대화 중 표시 (S5): 대화 멈춤(hold) 의 by = 말 건 주민 → "💬 철수와 이야기 중", 멈춤이 풀리면 지움
@@ -1187,6 +1188,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   // 🙋 주민 부탁 머리 위 표시 (1103, requestMarks.js): 부탁 미션 중 · 할 일 있는 가까운 걸어 다니는 주민만
   const requestMarks = createRequestMarks(world.scene);
+  const remiStoryMarker = createQuestMarker({ throughWalls: true });
+  world.scene.add(remiStoryMarker.sprite);
+  const remiEntrance = world.interactables.find((it) => it.kind === 'minigame' && it.game === 'karaoke');
+  function updateRemiStoryMarker(position, show) {
+    const snapshot = mainStory.snapshot;
+    const remi = llmNpcs.get('karaoke')?.npc || remiEntrance?.villager;
+    if (!show || mode !== 'world' || !save.authenticated || snapshot?.status !== 'ACTIVE' || snapshot.currentStep !== 'TALK_TO_LOCAL'
+        || !remi || remi.av?.root.visible === false || Math.hypot(remi.x - position.x, remi.z - position.z) > 45) {
+      remiStoryMarker.update(null);
+      return;
+    }
+    remiStoryMarker.update('!', remi.x, questMarkerHeight(remi), remi.z);
+  }
   // 같은 수첩으로 📖 받은 퀘스트 칸의 주민 부탁도 채움 (ui.npcRequests): 받은 부탁 · 했음 → 끝내면 빠짐 (회원이면 미션 단계와 상관없이)
   let requestMarkStates = new Map(), requestMarkAt = 0, requestMarkLoading = false, requestMarkAgain = false;
   function refreshRequestMarks(force = false) {
@@ -6518,7 +6532,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (ui.get().casino?.kind === 'roulette') stopRoulette();
       if (interior?.kind === 'noryangjin') interior.dispose();
       marketAppearance.clear();
-      quest.dispose(); story.dispose(); offExpired();
+      quest.dispose(); story.dispose(); remiStoryMarker.dispose(); offExpired();
       stopNavigation(); cancelMapPick(); mmTap.cancel();
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onHiddenSteps); stopHiddenSteps();
