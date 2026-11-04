@@ -177,7 +177,7 @@ import { COFFEE_PRICE, drinkCoffee, coffeeSpeed, coffeeSecondsLeft } from './cof
 import { walkSlopeFactor } from './terrainHeight.js';
 import { upscaleMinimap } from './minimapUpscale.js';
 import { layoutMinimapLabels, nudgeOffRoads } from './minimapLabels.js';
-import { npcMapDots, npcMapPlaces, npcPlaceId } from './mapNpcs.js';
+import { npcMapDots, npcMapPlaces, npcPlaceId, questNpcMapPlace, mainStoryMapNpc, mainStoryNpcMapPlace } from './mapNpcs.js';
 import { stickKeys } from './joystick.js';
 import { vehicleCamYaw } from './vehicleCamera.js';
 import { PeopleToasts } from './peopleToasts.js';
@@ -4086,13 +4086,36 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     cx: 0, cz: 0, freeCenter: false, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
   const searchablePlaces = mapPlaces(world);
   const mapNpcDots = () => npcMapDots(llmNpcs, npcNick); // 지도의 주민 (걸어 다니니 부를 때마다 지금 자리)
-  const currentMapPlaces=()=>[...mapPlacesWithOwnedHomes(searchablePlaces,ownedMapHomes),...npcMapPlaces(mapNpcDots())];
-  const remiMapPlace = () => {
-    const places = currentMapPlaces();
+  function mapQuestGivers() {
+    const mainNpc = mainStoryMapNpc(mainStory.snapshot);
+    const place = (id, it, symbol) => questNpcMapPlace({ id, name: it.giver, x: it.x, z: it.z, aliases: [it.place] }, symbol);
+    const fruit = quest.giverIt, fruitSymbol = quest.giverSymbol();
+    const yuna = mainNpc === 'yuna' ? mainStoryJobTarget('gangnam') : null;
+    const remi = mainNpc === 'karaoke' && !llmNpcs.has('karaoke') ? remiMapPlace() : null;
+    return [
+      mainNpc === 'fruit'
+        ? mainStoryNpcMapPlace({ id: 'quest-giver:fruit', name: fruit.giver, x: fruit.x, z: fruit.z, aliases: [fruit.place] }, fruitSymbol || '!')
+        : place('quest-giver:fruit', fruit, fruitSymbol),
+      yuna && mainStoryNpcMapPlace({ id: 'main-story:yuna', name: '유나', ...yuna, aliases: ['강남역 무대'] }),
+      remi && mainStoryNpcMapPlace({ ...remi, id: 'main-story:remi' }),
+      ...[...story.npcs].map(([code, { it }]) => place(`quest-giver:${code}`, it, story.giverSymbol(code))),
+    ].filter(Boolean);
+  }
+  const mapResidents = (dots) => {
+    const mainNpc = mainStoryMapNpc(mainStory.snapshot);
+    return npcMapPlaces(dots).map((place) => {
+      if (place.npc === mainNpc) return mainStoryNpcMapPlace(place);
+      const state = requestMarkStates.get(place.npc);
+      return questNpcMapPlace(place, state === 'new' ? '!' : state === 'ready' ? '?' : null) || place;
+    });
+  };
+  const currentMapPlaces = () => [...mapPlacesWithOwnedHomes(searchablePlaces, ownedMapHomes), ...mapResidents(mapNpcDots()), ...mapQuestGivers()];
+  function remiMapPlace() {
+    const places = searchablePlaces;
     const place = places.find((p) => p.cat === '미니게임' && /코인노래방/.test(p.name))
       || places.find((p) => /코인노래방/.test(p.name));
     return place ? { ...place, name: '레미 · 홍대 코인노래방', aliases: [...(place.aliases || []), '레미'] } : null;
-  };
+  }
   function focusStoryRemiOnMap(ready = true) {
     if (!ui.get().mapBig) return false;
     const place = remiMapPlace();
@@ -4171,7 +4194,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ui.get().storyMapTutorial) return;
     const at = mapToWorld(mmView(), mm, mm.getBoundingClientRect(), clientX, clientY);
     const rect = mm.getBoundingClientRect();
-    const place = pickMapPlace(currentMapPlaces(), at, 18 * mm.width / rect.width / mmView().k);
+    const places = currentMapPlaces(), unitsPerPixel = mm.width / rect.width / mmView().k;
+    const place = pickMapPlace(places.filter((p) => p.symbol), at, 10 * unitsPerPixel)
+      || pickMapPlace(places, at, 18 * unitsPerPixel);
     if (place) { api.focusMapPlace(place.id); return; }
     const spot = nearestWalkable(navigationCanWalk, at.x, at.z);
     mmv.target = null; mapFocus = null;
@@ -4358,14 +4383,29 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         o.friend ? '#087F74' : '#6E4A99', { priority: o.friend ? 5 : 0 });
     }
     // 섬 주민(NPC): 초록 사람 모양 (다른 플레이어 보라 점과 구별) · 이름은 큰 지도에서만
-    for (const d of npcDots) {
+    const residents = mapResidents(npcDots);
+    const questGivers = [...mapQuestGivers(), ...residents.filter((place) => place.symbol)];
+    for (const d of residents) {
+      if (d.symbol) continue;
       const x = sx(d.x), y = sy(d.z), r = (big ? 3 : 2.3) * dpr;
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
       mctx.fillStyle = '#2E9E5B'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y - r * 0.9, r, 0, 7); mctx.fill(); mctx.stroke(); // 머리
       mctx.beginPath(); mctx.ellipse(x, y + r * 1.3, r * 1.25, r * 1.1, 0, Math.PI, 0); mctx.closePath(); mctx.fill(); mctx.stroke(); // 어깨
-      if (big && mmv.target?.npc !== d.code) label(d.label, x, y - r * 2.4 - 4 * labelUnit, '#1F6E3F', { priority: 1, offRoad: true });
+      if (big && mmv.target?.npc !== d.npc) label(d.name, x, y - r * 2.4 - 4 * labelUnit, '#1F6E3F', { priority: 1, offRoad: true });
     }
+    mctx.save();
+    mctx.textBaseline = 'middle';
+    for (const giver of questGivers) {
+      const x = sx(giver.x), y = sy(giver.z), r = (big ? 10 : 7) * dpr;
+      if (x < -r || y < -r || x > W + r || y > H + r) continue;
+      mctx.fillStyle = '#FFD54F'; mctx.strokeStyle = '#623D15'; mctx.lineWidth = 2 * dpr;
+      mctx.beginPath(); mctx.arc(x, y, r, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+      mctx.font = `bold ${r * 1.65}px ${FONT}`; mctx.fillStyle = '#50300D';
+      mctx.fillText(giver.symbol, x, y + dpr);
+      if (big && mmv.target?.id !== giver.id) label(giver.name, x, y - r - 6 * labelUnit, '#623D15', { priority: 5 });
+    }
+    mctx.restore();
     // 지도에서 보기: 콕 찍은 핀 + 이름 (살짝 콩콩)
     if (mapFocus) {
       const x = sx(mapFocus.x), y = sy(mapFocus.z), bob = Math.sin(performance.now() / 180) * 2 * dpr, r = 7 * dpr;

@@ -23,3 +23,29 @@ export function npcMapDots(residents, nickOf = () => null) {
 export const npcMapPlaces = (dots) => dots.map((d) => ({
   id: npcPlaceId(d.code), cat: NPC_PLACE_CAT, name: d.label, x: d.x, z: d.z, npc: d.code, aliases: d.nick ? [d.name, d.nick] : [d.name],
 }));
+
+export function questNpcMapPlace(place, symbol) {
+  if (!place.name || !Number.isFinite(place.x) || !Number.isFinite(place.z) || !['!', '?'].includes(symbol)) return null;
+  return { ...place, symbol, cat: symbol === '!' ? '퀘스트 시작' : '퀘스트 완료', aliases: [...(place.aliases || []), '주민', 'NPC'] };
+}
+
+const MAIN_STORY_NPC = {
+  ARRIVE_GWANGHWAMUN: 'rangi',
+  MEET_KIMSSAFY: 'rangi',
+  REUNION_TALK: 'rangi',
+  TOUR_GWANGHWAMUN: 'rangi',
+  TALK_TO_LOCAL: 'karaoke',
+  RIDE_TO_BORI: 'fruit',
+  TRY_DELIVERY: 'fruit',
+  MEET_YUNA: 'yuna',
+  TRY_MINIGAME: 'yuna',
+  CONSULT_REALTOR: 'mongsil',
+};
+
+export function mainStoryMapNpc(snapshot) {
+  return snapshot?.status === 'ACTIVE' ? MAIN_STORY_NPC[snapshot.currentStep] ?? null : null;
+}
+
+export function mainStoryNpcMapPlace(place, symbol = '!') {
+  return questNpcMapPlace({ ...place, aliases: [...(place.aliases || []), '메인 스토리'] }, symbol);
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { npcMapDots, npcMapPlaces, npcPlaceId } from '../src/game/mapNpcs.js';
+import { npcMapDots, npcMapPlaces, npcPlaceId, questNpcMapPlace } from '../src/game/mapNpcs.js';
 import { mapPlaces, searchMapPlaces } from '../src/game/mapSearch.js';
 
 const residents = new Map([
@@ -37,4 +37,18 @@ test('map search finds residents by name and nickname', () => {
   assert.equal(kim.id, npcPlaceId('rangi'));
   assert.deepEqual([kim.x, kim.z, kim.npc], [3, -4, 'rangi']);
   assert.equal(searchMapPlaces(places, '첨벙').length, 0);
+});
+
+test('quest givers are searchable by status while retaining their navigation identity', () => {
+  const [resident] = npcMapPlaces(dots);
+  const start = questNpcMapPlace(resident, '!');
+  const complete = questNpcMapPlace({ id: 'quest-giver:fruit', name: '청과상', x: 1, z: 2 }, '?');
+  assert.deepEqual(searchMapPlaces([start, complete], '퀘스트 시작'), [start]);
+  assert.deepEqual(searchMapPlaces([start, complete], '퀘스트 완료'), [complete]);
+  assert.deepEqual(searchMapPlaces([start, complete], '주민 콩이'), [start]);
+  assert.equal(start.id, resident.id);
+  assert.equal(start.npc, resident.npc);
+  assert.deepEqual([start.x, start.z], [resident.x, resident.z]);
+  assert.equal(questNpcMapPlace(resident, null), null);
+  assert.equal(questNpcMapPlace({ ...resident, x: NaN }, '!'), null);
 });

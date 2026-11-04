@@ -33,7 +33,7 @@ export default function MapSearch({ engine }) {
   return (
     <div className={`map-search${storyTutorial ? ' story-map-tutorial' : ''}`} onKeyDown={keyDown}>
       <div className="map-search-bar">
-        <input aria-label="지도 요소 검색" type="search" placeholder="명소·상점·주민 검색 (예: DDP, 미용실, 김싸피)"
+        <input aria-label="지도 요소 검색" type="search" placeholder="명소·상점·주민·퀘스트 검색"
           autoComplete="off" spellCheck={false} value={query} disabled={!!storyTutorial}
           aria-controls={searching ? 'map-search-results' : undefined}
           onFocus={() => engine.stopMapMovement()}
@@ -49,7 +49,7 @@ export default function MapSearch({ engine }) {
         <button type="button" className="btn" disabled={!!storyTutorial} onClick={() => engine.toggleMap()}>닫기</button>
       </div>
       {storyTutorial && <p className="story-map-instruction" role="status">김싸피가 레미 위치를 골랐어요. 아래 강조된 버튼을 눌러 길 안내를 시작하세요.</p>}
-      {!selected && !mapPick && !searching && <p className="shop-desc">지도의 장소를 누르거나 검색한 뒤 길 안내 또는 자동 이동을 선택하세요.</p>}
+      {!selected && !mapPick && !searching && <p className="shop-desc">노란 <b>!</b> 퀘스트 시작 · <b>?</b> 완료 보고. 표식을 누르거나 ‘퀘스트’를 검색해 위치를 확인하세요.</p>}
       {searching && <div className="map-search-results" id="map-search-results" aria-label="지도 검색 결과">
         <p role="status">{results.length ? `${results.length}곳 · 선택하면 지도에 표시해요` : '찾는 곳이 없어요. 다른 이름으로 검색해 보세요.'}</p>
         {results.map((place, index) => <button type="button" id={`map-result-${index}`} key={place.id}

@@ -135,10 +135,13 @@ export class FruitQuest {
     });
   }
 
+  giverSymbol() {
+    return this.owner && this.ready ? this.run?.status === 'READY_TO_CLAIM' ? '?' : !this.run ? '!' : null : null;
+  }
+
   // 매 프레임: 모으는 중일 때만 과일이 보임 · 다시 생길 시각이 되면 다시 보임
   update(dt, t) {
-    const symbol = this.owner && this.ready ? this.run?.status === 'READY_TO_CLAIM' ? '?' : !this.run ? '!' : null : null;
-    this.marker.update(symbol, this.giver.x, questMarkerHeight(this.giver, t), this.giver.z);
+    this.marker.update(this.giverSymbol(), this.giver.x, questMarkerHeight(this.giver, t), this.giver.z);
     const collecting = !!this.owner && !!this.run && COLLECTING.includes(this.run.status);
     for (const f of this.fruits) {
       const show = collecting && f.available === true;

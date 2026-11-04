@@ -186,6 +186,12 @@ export class StoryQuests {
     ui.set({ storyQuest: summaries[0] || null, storyQuests: summaries });
   }
 
+  giverSymbol(code) {
+    if (!this.owner || !this.ready) return null;
+    const states = this.quests.filter((q) => q.npc?.code === code).map((q) => questState(q, this.runs).state);
+    return questMarkerSymbol(states);
+  }
+
   // 매 프레임: 목표 장소 반짝이기 · 가까이 가면 서버에 도착 알리기 · 받을 거리가 있는 NPC 머리 위 표시
   update(dt, t, pos, night) {
     const resetAt = this.quests[0]?.resetAt;
@@ -195,8 +201,7 @@ export class StoryQuests {
     }
     for (const b of this.beacons) { b.position.y = 2.4 + Math.sin(t * 2.6) * 0.18; b.rotation.y = t * 1.8; }
     for (const [code, n] of this.npcs) {
-      const states = this.owner && this.ready ? this.quests.filter((q) => q.npc?.code === code).map((q) => questState(q, this.runs).state) : [];
-      n.marker.update(questMarkerSymbol(states), n.villager.x, questMarkerHeight(n.villager, t), n.villager.z);
+      n.marker.update(this.giverSymbol(code), n.villager.x, questMarkerHeight(n.villager, t), n.villager.z);
     }
     if (!pos || !this.owner || this.busy) return;
     for (const s of this.activeRuns()) {
