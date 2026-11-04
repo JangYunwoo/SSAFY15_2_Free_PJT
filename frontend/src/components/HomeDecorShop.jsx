@@ -4,18 +4,22 @@ import { sfx } from '../game/sfx.js';
 import { HOME_RULES, HOUSE_STYLES, ROOF_COLORS, WALL_COLORS, houseStyle } from '../game/homeSites.js';
 import { HouseSwatch, StyleChips, ColorChips, customSwatch } from './RealtyShop.jsx';
 import { DECOR, STAIRS_MIN_LEVEL, colored, decorImage, decorPatch, patternKey, patternOf } from '../game/homeDecor.js';
+import { ITEMS, furnitureImage, soldAt } from '../data/catalog.js';
+import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 
 // 🎨 논현 홈데코 (논현 가구점 서쪽 길 건너 · 페인트공 코코에게 말 걸면 열림, ui.shop.kind 'homedecor')
 //  외관: 내 단독주택 모양 · 지붕 · 벽 색 (색칠비 shared/home-sites.json recolorFee · engine.recolorHome) — 지은 뒤 외관 바꾸기는 여기서만 (부동산은 처음 지을 때 고르기 · 옮기기)
 //  벽지 · 바닥: 내 집을 고르고 → 추천 색 · 직접 고른 색 · 무늬 → 냥을 내고 칠하기 (shared/home-decor.json · engine.paintHome) — 기본으로 되돌리기는 무료
 //  문 · 계단: 실내 입구 문 · 계단 모양 (무늬만 · 하나씩 따로 팖 · 계단은 2층집부터) — 무늬 그림은 public/textures/homedecor (homeDecor.js)
+//  창문: 벽에 거는 가구 (shared/items.json shop 'homedecor') — 사면 가구 보관함에 들어가고 내 집 [가구 배치]에서 원하는 벽에 검 (engine.buy · 가구점에서는 안 팖)
 //  내 방 미리보기: 벽지 · 바닥 · 문 · 계단 탭에서는 게임 화면이 고른 집을 본뜬 방으로 바뀌고 고른 색 · 무늬가 바로 칠해짐 (engine.decorRoom · decorTryRoom.js)
 //  값 · 소유는 서버가 정함. 결과 안내(토스트) · 냥 잔액은 engine(homeResult) 이 맞춤
 const num = (n) => (Number(n) || 0).toLocaleString();
 const hexOk = (c) => /^#[0-9a-f]{6}$/.test(c || '');
 // 실내를 칠할 수 있는 집: 실내 공간이 있는 · 쓸 수 있는 · 다 지은 집 (텃밭 제외 — 서버와 같은 조건)
 const paintable = (m) => m.spaceId && m.status === 'ACTIVE' && m.propertyClass !== 'FARM' && (!m.developmentStage || m.developmentStage === 'BUILT');
-const TABS = [['look', '🏠 외관'], ['wallpaper', '🎨 벽지'], ['floor', '🪵 바닥'], ['door', '🚪 문'], ['stairs', '🪜 계단']];
+const TABS = [['look', '🏠 외관'], ['wallpaper', '🎨 벽지'], ['floor', '🪵 바닥'], ['door', '🚪 문'], ['stairs', '🪜 계단'], ['window', '🪟 창문']];
+const WINDOWS = soldAt('homedecor');
 const PART = {
   wallpaper: { name: '벽지', base: '기본 벽', colors: [], ...DECOR.wallpaper },
   floor: { name: '바닥', base: '기본 바닥', colors: [], ...DECOR.floor },
@@ -40,12 +44,13 @@ function Decor({ engine, player }) {
     } catch (e) { setState((s) => ({ ...s, loading: false, error: e.message || '내 집 목록을 불러오지 못했어요' })); }
   };
   useEffect(() => { load(); }, []);
-  // 내 방 미리보기는 외관 탭 · 가게 판을 닫을 때 끔 (벽지 ↔ 바닥 탭을 오갈 때는 방을 그대로 두고 칠만 바꿈)
-  useEffect(() => { if (tab === 'look') void engine.decorRoom(null); }, [engine, tab]);
+  // 내 방 미리보기는 외관 · 창문 탭 · 가게 판을 닫을 때 끔 (벽지 ↔ 바닥 탭을 오갈 때는 방을 그대로 두고 칠만 바꿈)
+  useEffect(() => { if (tab === 'look' || tab === 'window') void engine.decorRoom(null); }, [engine, tab]);
   useEffect(() => () => void engine.decorRoom(null), [engine]);
   let body;
   if (state.loading) body = <p className="shop-empty">내 집 목록을 불러오는 중이에요…</p>;
   else if (state.error) body = <p className="shop-empty">{state.error} <button type="button" className="btn" onClick={load}>다시 불러오기</button></p>;
+  else if (tab === 'window') body = <WindowTab engine={engine} player={player} />;
   else if (tab === 'look') body = <LookTab engine={engine} player={player} house={state.mine.find((m) => m.homeSite)} reload={load} />;
   else body = <PaintTab key={tab} engine={engine} player={player} part={tab} homes={state.mine.filter(paintable)}
     onPainted={(spaceId, patch) => setState((s) => ({ ...s, mine: s.mine.map((h) => h.spaceId === spaceId ? { ...h, ...patch } : h) }))} reload={load} />;
@@ -173,5 +178,36 @@ function PaintTab({ engine, player, part, homes, onPainted, reload }) {
         {busy ? '바꾸는 중…' : same ? `지금 ${P.name}예요` : plain ? `${P.name}를 골라 주세요` : poor ? '냥이 모자라요' : <><i className="coin" />{num(price)} · {P.name} {sel.color ? '칠하기' : '바꾸기'}</>}
       </button>
     </div>
+  </>;
+}
+
+// 창문: 벽에 거는 가구 — 고르면 아래 미리보기에서 돌려 보고, 사면 가구 보관함으로 (같은 창문 여러 개 가능 · 걸기는 내 집 [가구 배치])
+function WindowTab({ engine, player }) {
+  const [selected, setSelected] = useState(WINDOWS[0]?.id || null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  if (!player.customReady) return <p className="shop-empty">꾸미기 정보를 불러와야 살 수 있어요. <button type="button" className="btn" onClick={() => engine.refreshCustomization()}>다시 불러오기</button></p>;
+  const item = ITEMS[selected], count = player.inventory[selected] || 0, poor = !!item && player.coins < item.price;
+  const buy = async () => {
+    if (busy) return;
+    setBusy(true); setMessage('');
+    try { const r = await engine.buy(selected); if (r?.ok === false) setMessage(r.message); }
+    catch (e) { setMessage(e.message); }
+    finally { setBusy(false); }
+  };
+  return <>
+    <p className="shop-desc">벽에 거는 창문이에요. 사면 가구 보관함에 들어가고, 내 집 [가구 배치]에서 네 벽 중 원하는 곳에 걸어요. 같은 창문을 여러 개 살 수 있어요.</p>
+    <div className="item-grid">{WINDOWS.map((it) => <button key={it.id} type="button" className={`item-card${selected === it.id ? ' sel' : ''}`}
+      onClick={(event) => { keepFurniturePanelSize(event); sfx.click(); setSelected(it.id); }}>
+      <span className="item-icon"><img src={furnitureImage(it)} alt="" draggable={false} /></span><b>{it.name}</b><span>{num(it.price)}냥</span>
+      <em>{player.inventory[it.id] ? `${player.inventory[it.id]}개 보유` : '미보유'}</em>
+    </button>)}</div>
+    {item && <FurniturePreview itemId={selected} />}
+    {item && <div className="shop-foot"><b>{item.name}</b>
+      <button type="button" className="btn big green" disabled={busy || poor} onClick={buy}>
+        {busy ? '사는 중…' : poor ? '냥이 모자라요' : <><i className="coin" />{num(item.price)} · {count ? '하나 더 사기' : '사기'}</>}
+      </button>
+    </div>}
+    {message && <p role="alert">{message}</p>}
   </>;
 }
