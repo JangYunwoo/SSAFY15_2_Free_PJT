@@ -4282,8 +4282,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if(ownedMapHomes.some(home=>home.placed&&(l.id===`property-${home.parcelCode}`||(home.buildingCode&&l.id===`residence-${home.buildingCode}`)))) continue;
       const x = sx(l.x), y = sy(l.z);
       if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
-      mctx.fillStyle = '#ff8fa3'; mctx.beginPath(); mctx.arc(x, y, 2.6 * dpr, 0, 7); mctx.fill();
-      if (showNames) label(l.name, x, y - 6 * labelUnit, '#6b4f2e');
+      const strong = !!l.mapPriority; // 지도에서 꼭 보여야 하는 곳은 점도 조금 크게 · 테두리
+      mctx.fillStyle = '#ff8fa3'; mctx.beginPath(); mctx.arc(x, y, (strong ? 4 : 2.6) * dpr, 0, 7); mctx.fill();
+      if (strong) { mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr; mctx.stroke(); }
+      if (showNames) label(l.mapLabel || l.name, x, y - 6 * labelUnit, '#6b4f2e', strong ? { priority: l.mapPriority } : {});
     }
     // 초록 순환열차 선로
     const rail = world.railway;
