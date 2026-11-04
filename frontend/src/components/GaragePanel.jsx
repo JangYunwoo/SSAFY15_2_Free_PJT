@@ -327,6 +327,7 @@ export default function GaragePanel({ engine }) {
           <h2>🚗 내 차고</h2>
           <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 냥</span>
           {showroom && <button type="button" className="btn vct-open" onClick={() => setTour(true)}>❔ 매장 안내</button>}
+          {engine.canTrade('car') && <button type="button" className="btn" onClick={() => { close(); engine.openMarket(); }}>자동차 거래소</button>}
           <button type="button" className="btn shop-x" onClick={close}>닫기</button>
         </div>
 

@@ -62,7 +62,7 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
   function sell() {
     if (!engine?.canTrade?.('car')) { setNote({ kind: 'warn', text: '자동차 매장 직원에게 말을 건 뒤 팔 수 있어요.' }); return; }
     engine?.closeGarage?.();
-    engine?.openMarket?.();
+    engine?.openMarket?.(undefined, 'mine');
   }
 
   async function remove(it, name) {

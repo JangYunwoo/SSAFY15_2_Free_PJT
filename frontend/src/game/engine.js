@@ -6284,10 +6284,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     async enterHome(spaceId) { ui.set({ shop: null }); return enterHome(spaceId); },
     canTrade(kind) { return save.member && save.authenticated && canTradeHere(mode, interior?.kind, kind); },
-    openMarket(shop = interior?.kind) {
+    openMarket(shop = interior?.kind, tab) {
       const kind = Object.keys(MARKET_SHOPS).find((key) => MARKET_SHOPS[key].shop === shop);
       if (!api.canTrade(kind)) { toast('해당 상점의 직원에게 말을 걸어 거래해 주세요.'); return false; }
-      keys.clear(); ui.set({ shop: { kind: shop, market: true } }); return true;
+      keys.clear(); ui.set({ shop: { kind: shop, market: true, tab } }); return true;
     },
     previewLook(patch) { showLook({ ...S.look, ...patch }); marketAppearance.render(); },
     // 거울 보며 돌려 본 캐릭터를 다시 앞모습으로 (상점 · 피팅룸 '정면' 버튼)
