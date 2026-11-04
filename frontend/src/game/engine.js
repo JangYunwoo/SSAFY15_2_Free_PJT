@@ -4556,7 +4556,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     timer.update(ts);
     fpsN++;
     if (ts - fpsT0 >= 1000) { const span = ts - fpsT0; fps = fpsT0 ? fpsN * 1000 / span : 0; fpsN = 0; fpsT0 = ts; adaptResolution(span); }
-    const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
+    stepFrame(Math.min(timer.getDelta(), 0.05), timer.getElapsed(), true);
+    raf = requestAnimationFrame(frame);
+  }
+  // 한 박자: draw=false 면 섬을 그리지 않음 (숨은 탭 자동이동, hiddenStep)
+  function stepFrame(dt, t, draw) {
     if(mode==='world' && coop.session && !workshop)syncWorkshop(coop.session);
     // 친구 차 동승자는 숨기고 운전자만 보인다. 내리기·모드 변경 시 바로 복원한다.
     avatar?.setRiderHidden(mode === 'world' && ride.riding);
@@ -4607,7 +4611,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       tickBgm();
       dayNight.update(gameMinutes / 60, t, camera.position);
       world.followSun(tour ? tour.focus : firstTut?.phase === 'cutscene' ? firstTut.dir.focus : player.position);
-      renderIsland();
+      if (draw) renderIsland();
     } else if(mode==='construction' && workshop) {
       const blocked=ui.get().coopExitPrompt;
       const near=workshop.update(dt,t,blocked?new Set():keys,net.online&&!blocked);
@@ -4650,8 +4654,40 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     net.pump(); // 내 자세 보내기: 이번 프레임에 움직인 자리로, 0.1초마다 (보낸 시각 ts 는 그 순간)
     pumpNpcPoses(); // 내가 같이 다니는 동행 주민 자세 (S6)
-    raf = requestAnimationFrame(frame);
   }
+
+  // 숨은 탭에서도 자동이동은 계속: requestAnimationFrame 이 멈추므로 워커 박자(30Hz, racing tick.worker)로 섬만 움직이고 그리지 않음
+  //  섬 시계(timer)는 숨은 동안 0 을 주므로 지난 시각을 직접 잼 · 박자가 늦게 와도(최대 1초) 0.05초씩 나눠 따라잡음
+  //  내 자세는 계속 보내고 자리 비움은 끝난 뒤부터 잼 (net.setBackground)
+  let hiddenTick = null, hiddenAt = 0;
+  const autoMoving = () => mode === 'world' && !tour && !firstTut && !!(navigation?.automatic || carNav.current?.automatic || boatGuide?.automatic);
+  function hiddenStep() {
+    if (!document.hidden || !autoMoving()) { stopHiddenSteps(); return; }
+    const now = performance.now(), t = timer.getElapsed();
+    let left = Math.min((now - hiddenAt) / 1000, 1);
+    hiddenAt = now;
+    while (left > 0.001 && autoMoving()) { const dt = Math.min(left, 0.05); left -= dt; stepFrame(dt, t, false); }
+  }
+  function startHiddenSteps() {
+    if (hiddenTick) return;
+    hiddenAt = performance.now();
+    try {
+      const w = new Worker(new URL('../racing/core/tick.worker.ts', import.meta.url), { type: 'module' });
+      w.onmessage = hiddenStep;
+      hiddenTick = { stop: () => { w.postMessage('stop'); w.terminate(); } };
+    } catch {
+      const id = setInterval(hiddenStep, 100); // 워커를 못 만들면 타이머로 (숨은 탭은 1초에 한 번쯤)
+      hiddenTick = { stop: () => clearInterval(id) };
+    }
+    net.setBackground(true);
+  }
+  function stopHiddenSteps() {
+    if (!hiddenTick) return;
+    hiddenTick.stop(); hiddenTick = null;
+    net.setBackground(false);
+  }
+  const onHiddenSteps = () => { if (document.hidden && autoMoving()) startHiddenSteps(); else stopHiddenSteps(); };
+  document.addEventListener('visibilitychange', onHiddenSteps);
 
 
   // 김싸피는 늘 땅 위에: 다리 · 물가에서 불러도 강 · 바다 · 다리 한가운데가 아닌 가장 가까운 땅에 선다 (guideLand.js)
@@ -6474,6 +6510,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       quest.dispose(); story.dispose(); offExpired();
       stopNavigation(); cancelMapPick(); mmTap.cancel();
       cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', onHiddenSteps); stopHiddenSteps();
       net.close(); voice.dispose(); offVoiceGate(); others.clear(); placeLabels.dispose(); offReviewed();
       removeEventListener('keydown', onKeyDown); removeEventListener('keydown', onDozeKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); removeEventListener('focus', onFocus);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
