@@ -113,9 +113,9 @@ import { retryJob as retryGenerationJob } from '../api/generationApi.js';
 import { HOST_CHOICES, HOST_KEYS, MEMBER_HOST_CHOICES, MEMBER_HOST_KEYS, ASK_LABEL, choiceKey } from './npcResidents.js';
 import { NpcLife, lifeSpot } from './npcLife.js';
 import { NOTEBOOK_KEY } from './npcNotebook.js';
-import { NpcMutter } from './npcMutter.js';
+import { MEET_NEAR, NpcMutter } from './npcMutter.js';
 import { Tutorial } from './tutorial.js';
-import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
+import { NpcMic, NpcSpeaker, micSupported, npcVoiceInRange, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
 import { adoptVoices, speakingVoice } from './npcVoiceProfile.js';
 import { npcApi } from '../api/npcApi.js';
 import { createRequestMarks, requestMarksActive, requestMarkSymbol, requestMarkList, npcRequestQuests, npcRequestQuestCode, REQUEST_MARK_RANGE, REQUEST_MARK_REFRESH_MS } from './requestMarks.js';
@@ -303,8 +303,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 주민끼리 대화 (4번 작업 6단계): 6인방(목소리 프로필이 있는 주민)만 브라우저 목소리로 읽음 · 목소리 끔 · 대화창 열림이면 말풍선만
     speak: (code, text) => {
       const def = llmNpcs.get(code)?.def;
-      if (!def?.voice || !voiceOn() || dialog) return;
-      meetSpeaker.browserSay(text, npcVoiceOf(def));
+      if (def?.voice) speakNearbyNpc(def, text);
     },
     bonds: () => (npcMember() ? npcApi.bonds() : null), name: () => (npcMember() ? S.name || '' : ''), // 친구 이상이면 지나가며 내 이름을 부름 (설계 9장)
     // 6인방이 먼저 말 걸기 (설계 npc-play-friends 1): 회원 · 대화창 닫힘 · 놀이 밖일 때 서버가 기억 · 호감에 맞춰 고른 말을 말풍선 + 목소리로
@@ -312,10 +311,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const def = llmNpcs.get(code)?.def;
       if (!def?.voice || !npcMember() || dialog || mode !== 'world' || personalStoryNpc(code)) return null;
       return npcApi.greet(code).then((r) => {
-        if (r?.speech && voiceOn() && !dialog) {
-          if (r.voice) void meetSpeaker.sayFile(r.voice, r.speech, npcVoiceOf(def));
-          else meetSpeaker.browserSay(r.speech, npcVoiceOf(def));
-        }
+        if (r?.speech) speakNearbyNpc(def, r.speech, r.voice);
         return r;
       });
     },
@@ -394,6 +390,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function clearNpcLooks() { for (const code of npcLookBook.clear()) applyNpcLook(code); }
   // 말로 대화 (🎤 녹음 → 글 → 대답 → 목소리). 마이크는 🎤 를 누를 때만 열림
   const npcMic = new NpcMic({ onTimeout: () => api.npcMic() }), npcSpeaker = new NpcSpeaker(), meetSpeaker = new NpcSpeaker();
+  let nearbyVoiceSource = null;
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 냥 잔액
   await realCars;
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
@@ -1329,6 +1326,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (m !== 'world') { stopNavigation(); cancelMapPick(); cancelHomePlacement(); }
     const prev = mode;
     mode = m;
+    if (m !== 'world') stopNearbyNpcVoice();
     if (m === 'world' && prev !== 'world') void progressWatch?.settle(); // 판 뒤 경험치 · 레벨 · 칭호 · 시즌 순위 변화 (3번 작업 6단계)
     if (m !== 'racing' && racing) closeRacing();
     closeDialog();
@@ -1770,6 +1768,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function openDialog(it) {
     if (save.member && save.authenticated && shouldOpenRemiConversation(it, mainStory.snapshot)) {
+      stopNearbyNpcVoice();
       focusGame(canvas);
       void storyProfile.load(save.playerId).catch(() => {});
       ui.set({ remiConversation: { owner: save.playerId }, tutorialDialogOpen: true });
@@ -1778,10 +1777,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (it.llm === 'mongsil' && save.member && save.authenticated
         && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentChapter === 4
         && mainStory.snapshot.currentStep === 'CONSULT_REALTOR') {
+      stopNearbyNpcVoice();
       focusGame(canvas);
       ui.set({ realtorConsultation: { name: S.name || '' }, tutorialDialogOpen: true });
       return;
     }
+    stopNearbyNpcVoice();
     focusGame(canvas);
     dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
     // 내 화면 주민 별명 (설계 14-3): 제목은 별명 + 작은 원래 이름 (말 걸기 창 · 주민이 된 미니 놀이 주인의 입구 창)
@@ -1791,6 +1792,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (rangiMember) mainStory.setOwner(save.playerId);
     if (lookCode && npcNick(lookCode) && dialog.name === llmNpcs.get(lookCode)?.def.name) { dialog.sub = dialog.name; dialog.name = npcNick(lookCode); }
     dialog.lookCode = it.llm || null;
+    if (mode === 'world' && dialog.talk && Number.isFinite(it.x) && Number.isFinite(it.z)) dialog.voiceSource = it;
     dialog.personalStory = rangiMember && (!mainStory.snapshot || personalStoryNpc('rangi'));
     dialog.personalStorySession = dialog.personalStory;
     dialog.baseName = dialog.name;
@@ -1856,6 +1858,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const list = typeof speechSynthesis !== 'undefined' ? speechSynthesis.getVoices() : null;
     return speakingVoice(def, gameMinutes, list);
   }
+  function speakNearbyNpc(def, text, file) {
+    const source = llmNpcs.get(def.code)?.npc;
+    if (mode !== 'world' || dialog || !voiceOn() || !npcVoiceInRange(player.position, source, MEET_NEAR)) return;
+    stopNearbyNpcVoice();
+    nearbyVoiceSource = source;
+    if (file) void meetSpeaker.sayFile(file, text, npcVoiceOf(def));
+    else void meetSpeaker.browserSay(text, npcVoiceOf(def));
+  }
+  function stopNearbyNpcVoice() {
+    if (!nearbyVoiceSource) return;
+    nearbyVoiceSource = null;
+    meetSpeaker.stop();
+  }
   function islandClock() {
     return `${String(Math.floor(gameMinutes / 60)).padStart(2, '0')}:${String(Math.floor(gameMinutes % 60)).padStart(2, '0')}`;
   }
@@ -1901,7 +1916,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       setTimeout(() => {
         if (n) others.npcSay(def.code, text, () => ({ x: n.x, y: 0, z: n.z }));
         toast(`🎮 ${npcShown(def.code, def.name)}: ${text}`);
-        if (def.voice && voiceOn() && !dialog) meetSpeaker.browserSay(text, npcVoiceOf(def));
+        if (def.voice) speakNearbyNpc(def, text);
       }, 1500);
     }, 500);
   }
@@ -1912,7 +1927,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     d.name = `${d.baseName} ${EMOTION_ICON[r?.emotion] || ''}`.trim();
     d.lines = [r?.speech || '…']; d.i = 0; d.shown = 0;
     d.buttons = r?.buttons?.length ? r.buttons : null;
-    if (r?.speech && voiceOn()) {
+    d.voicePlaying = !!(r?.speech && voiceOn() && (!d.voiceSource || npcVoiceInRange(player.position, d.voiceSource, MEET_NEAR)));
+    if (d.voicePlaying) {
       // 글자를 목소리와 같이: 첫 문장 목소리가 나올 때까지 붙잡았다가, 문장마다 그 목소리 길이만큼에 걸쳐 드러낸다 (타자 소리 없이)
       d.revealTo = 0; d.quiet = true; pushDialog();
       setTimeout(() => { if (dialog === d && d.revealTo === 0) d.revealTo = undefined; }, VOICE_WAIT_MS); // 목소리가 늦으면 글자 먼저
@@ -1980,7 +1996,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (c === 'talk' && it?.resident) {
       const r = llmNpcs.get(it.resident);
       if (r) { sfx.click(); openDialog(r.it); return; }
-      if (it.resident === BORI.code) { sfx.click(); openDialog({ ...BORI, llm: BORI.code }); return; }
+      if (it.resident === BORI.code) { sfx.click(); openDialog({ ...BORI, ...(it.hostSpot || { x: it.x, z: it.z }), llm: BORI.code }); return; }
     }
     if (it?.onChoose) { sfx.click(); it.onChoose(c); return; }
     if (c === 'yes' && it?.game === 'racing') { sfx.open(); enterRacing(it); } // 레이싱 센터는 전체 화면 (주인 부릉이 입구 창을 받음)
@@ -3497,6 +3513,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if ((nearest?.kind ?? null) !== nearKind) { nearKind = nearest?.kind ?? null; tutorial.near(nearKind); } // 농장 · 내 차 · 바다낚시 앞에 처음 서면 사용법
     if (tutorial.active) tutorial.tick(player.position);
 
+    if (nearbyVoiceSource && !npcVoiceInRange(player.position, nearbyVoiceSource, MEET_NEAR)) stopNearbyNpcVoice();
+    if (dialog?.voicePlaying && dialog.voiceSource && !npcVoiceInRange(player.position, dialog.voiceSource, MEET_NEAR)) {
+      dialog.voicePlaying = false;
+      dialog.revealTo = undefined;
+      npcSpeaker.stop();
+    }
     if (dialog) typeDialog(dt);
     licenseRun.tick(dt);
 
@@ -5516,7 +5538,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     musicToggle() { toggleMusic(); },
     toggleMusic,
     setMusicVolume(v) { bgm.setVolume(v); },
-    npcVoiceToggle() { setVoiceOn(!voiceOn()); if (!voiceOn()) npcSpeaker.stop(); pushDialog(); },
+    npcVoiceToggle() { setVoiceOn(!voiceOn()); if (!voiceOn()) { stopNearbyNpcVoice(); npcSpeaker.stop(); } pushDialog(); },
     pickChoice(i) { if (dialog) { dialog.pick = i; pushDialog(); } },
     openCab, closeCab,
     cabQuery(q) { if (!cab) return; cab.query = q; cab.sel = 0; renderCab(); },
@@ -6563,6 +6585,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     padKey(code, down) { if (ui.get().casino) return; if (down) { if (navigation?.automatic && MOVE_KEYS.includes(code)) manualTakeover(); if (boatGuide?.automatic && MOVE_KEYS.includes(code)) boatAutoManual(); keys.add(code); hideHint(); } else keys.delete(code); },
     dispose() {
       closeSlotSession();
+      stopNearbyNpcVoice(); npcSpeaker.stop();
       stopFloorRoulette();
       offBgmDuck(); bgm.play(null, null); // 배경음악 플레이어는 페이지에 남김 (다음 엔진이 이어서 씀) · 이 엔진의 곡만 내림
       workshop?.dispose();constructionSolo?.invalidate();

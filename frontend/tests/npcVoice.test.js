@@ -1,7 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { npcApi } from '../src/api/npcApi.js';
-import { NpcSpeaker, sentences, sentenceEnds, BROWSER_START_MS } from '../src/game/npcVoice.js';
+import { NpcSpeaker, npcVoiceInRange, sentences, sentenceEnds, BROWSER_START_MS } from '../src/game/npcVoice.js';
+import { MEET_NEAR } from '../src/game/npcMutter.js';
+
+test('NPC voice is audible up to the existing nearby conversation radius', () => {
+  const listener = { x: 10, z: 20 };
+  const source = { x: 10, z: 20 + MEET_NEAR };
+  assert.equal(npcVoiceInRange(listener, source, MEET_NEAR), true);
+  source.x += 1;
+  assert.equal(npcVoiceInRange(listener, source, MEET_NEAR), false);
+  assert.equal(npcVoiceInRange(listener, null, MEET_NEAR), false);
+});
 
 // 재생은 바로 끝나는 가짜 Audio, 브라우저 목소리는 읽은 글만 모아 둠
 const log = [];
