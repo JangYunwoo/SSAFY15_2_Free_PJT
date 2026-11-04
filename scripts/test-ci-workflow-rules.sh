@@ -40,4 +40,22 @@ grep -Fq 'node scripts/nightly-master-promotion.mjs' <<<"$promotion" || { echo "
   exit 1
 }
 
+# A successful master deployment is followed by a guarded master -> develop backmerge.
+deploy_stage_line="$(grep -n '^  - deploy$' "$pipeline" | cut -d: -f1)"
+sync_stage_line="$(grep -n '^  - sync$' "$pipeline" | cut -d: -f1)"
+[[ -n "$deploy_stage_line" && -n "$sync_stage_line" && "$deploy_stage_line" -lt "$sync_stage_line" ]] || {
+  echo "sync stage must run after deploy" >&2
+  exit 1
+}
+backmerge="$(sed -n '/^master-develop-backmerge:/,$p' "$pipeline" | tr -d '\r')"
+grep -Fq '  stage: sync' <<<"$backmerge" || { echo "master backmerge must use the sync stage" >&2; exit 1; }
+grep -Fq "    - if: '\$CI_COMMIT_BRANCH == \"master\" && \$CI_PIPELINE_SOURCE == \"push\"'" <<<"$backmerge" || {
+  echo "master backmerge push rule missing" >&2
+  exit 1
+}
+grep -Fq 'node scripts/master-develop-backmerge.mjs' <<<"$backmerge" || {
+  echo "master backmerge must run the script from the deployed master commit" >&2
+  exit 1
+}
+
 echo "CI workflow rules check passed"

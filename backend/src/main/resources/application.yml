@@ -350,7 +350,7 @@ app:
     # 10장 #10 시뮬 게이트: 50% → 30% (집중 ÷ 일반 순자산 격차 5.2 → 2.8, 일반 · 신규 사용자는 기준에 닿지 않아 그대로)
     # 일회성(스토리 · 도감) · SEASON_REWARD · 사업 정산 · 마켓 · 카지노는 세지도 깎지도 않는다. DAILY_ACTIVE_SOFT_CAP=false 면 끔 (롤백)
     daily-active-soft-cap:
-      enabled: ${DAILY_ACTIVE_SOFT_CAP:true}
+      enabled: ${DAILY_ACTIVE_SOFT_CAP:false}
       threshold: ${DAILY_ACTIVE_SOFT_CAP_AMOUNT:6000}
       over-bps: ${DAILY_ACTIVE_SOFT_CAP_OVER_BPS:3000}
   # 🔧 차 내구도 · 정비소 · 2대째 등록세 (13번 5장 · 10장 #9, vehicle/VehicleWear). 차 값(수리비가 차 가격 비례 · 등록세 5%)은
@@ -380,8 +380,10 @@ app:
   # 🎣 바다 생선 판매(FISH_SALE) 하루 한도. 노량진 매입상 · 농부의마켓 건어물 부스가 같이 쓴다 (한국시간 오전 5시에 초기화)
   # 2026-11-03 생선 값 10배 (한 마리가 다른 물건 값보다 너무 쌌다) → 한도는 1500 → 2000 만 올림 (2500 부터 경제 시뮬 게이트 — 집중 사용자 프리미엄 5일차 이상 — 실패). 한도가 없으면 하루 종일 낚시가 다른 벌이를 다 밀어낸다.
   # 남은 한도가 있으면 그 생선은 제값에 사므로 마지막 한 마리만큼 넘을 수 있다. 못 판 생선은 가방에 남는다
+  # 2026-11-04 기본 꺼짐: 하루 몇 마리만 팔아도 한도가 차서 판매 제한을 없앰 (FISH_SALE_DAILY_CAP_ENABLED=true 로 다시 켬)
   fishing:
     daily-sale-cap: ${FISH_SALE_DAILY_CAP:2000}
+    daily-sale-cap-enabled: ${FISH_SALE_DAILY_CAP_ENABLED:false}
   # 🎮 섬 미니게임 판 티켓 (S9). 티켓 없이 내는 옛 클라이언트는 이 날(한국 시간)까지 코인 0 · 점수만 기록, 그 뒤 거절
   games:
     legacy-submit-until: ${GAMES_LEGACY_SUBMIT_UNTIL:2026-11-01}

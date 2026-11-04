@@ -21,6 +21,7 @@ workflow:
 stages:
   - test
   - deploy
+  - sync
 
 .test:
   stage: test
@@ -364,6 +365,7 @@ checks:
   script:
     - if [ -f scripts/test-ci-workflow-rules.sh ]; then bash scripts/test-ci-workflow-rules.sh; fi
     - if [ -f scripts/test-nightly-master-promotion.mjs ]; then node --test scripts/test-nightly-master-promotion.mjs; fi
+    - if [ -f scripts/test-master-develop-backmerge.mjs ]; then node --test scripts/test-master-develop-backmerge.mjs; fi
     - warn() { echo "⚠️ $1 실패 (경고 단계, 머지는 막지 않음)"; }
     - changed="$(if [ -n "${TEST_BASE_SHA:-}" ]; then git diff --name-only "$TEST_BASE_SHA" HEAD; fi)"
     - git fetch -q --no-tags --depth=1 origin develop || true
@@ -431,3 +433,18 @@ deploy-ec2:
   cache: []
   script:
     - sudo bash "$CI_PROJECT_DIR/deploy/roles/ec2/casino-cutover.sh" "$CI_COMMIT_SHA"
+
+# A successful production deployment is immediately merged back into develop.
+# The merged master commit owns the script so automation fixes take effect on the same deployment.
+master-develop-backmerge:
+  stage: sync
+  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
+  tags:
+    - ec2-test
+  interruptible: false
+  timeout: 5m
+  cache: []
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
+  script:
+    - node scripts/master-develop-backmerge.mjs

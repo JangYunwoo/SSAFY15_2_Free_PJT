@@ -1,5 +1,5 @@
 import { useUi } from '../game/ui.js';
-import { DEMO_PROPERTIES, DEMO_FURNITURE } from '../game/propertyDemo.js';
+import { DEMO_PROPERTIES, DEMO_FURNITURE, PLACEABLE_FURNITURE } from '../game/propertyDemo.js';
 import { furnitureImage } from '../data/catalog.js';
 
 export default function PropertyPanel({ engine, inside }) {
@@ -13,7 +13,7 @@ export default function PropertyPanel({ engine, inside }) {
   const placed = [...Object.values(demo?.layouts || {}).flat(), ...(demo?.legacyHouse || [])];
   const available = (id) => (demo?.inventory[id] || 0) - placed.filter((entry) => entry.itemId === id).length;
   const visibleFurniture = tab === 'decorate'
-    ? DEMO_FURNITURE.filter((item) => available(item.id) > 0)
+    ? PLACEABLE_FURNITURE.filter((item) => available(item.id) > 0)
     : DEMO_FURNITURE;
   const title = tab === 'homes' ? '집 고르기' : tab === 'furniture' ? '가구 구매' : '가구 배치';
 
