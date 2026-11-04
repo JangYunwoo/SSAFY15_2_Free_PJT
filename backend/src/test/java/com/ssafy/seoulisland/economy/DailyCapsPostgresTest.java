@@ -124,7 +124,7 @@ class DailyCapsPostgresTest {
         assertThat(DailyActiveIncomeSoftCap.soft(200, 5_900, 6_000, DailyCropSaleCap.OVER_BPS)).as("작물 한도는 50% (고나현 값)").isEqualTo(150);
         assertThat(DailyActiveIncomeSoftCap.soft(1, 9_000, 6_000, 3_000)).isZero();
         assertThat(DailyActiveIncomeSoftCap.soft(-5, 0, 6_000, 3_000)).as("음수는 0").isZero();
-        assertThat(softCap.enabled()).as("DAILY_ACTIVE_SOFT_CAP 기본 켜짐").isTrue();
+        assertThat(softCap.enabled()).as("DAILY_ACTIVE_SOFT_CAP 기본 꺼짐").isFalse();
         assertThat(softCap.threshold()).isEqualTo(6_000);
         assertThat(softCap.overBps()).as("DAILY_ACTIVE_SOFT_CAP_OVER_BPS 기본 30%").isEqualTo(DailyActiveIncomeSoftCap.DEFAULT_OVER_BPS).isEqualTo(3_000);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> new DailyActiveIncomeSoftCap(db, true, 6_000, 10_001))
