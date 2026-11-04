@@ -76,7 +76,7 @@ export function conditionDetail(data, code) {
  * 6장 이후 메인 미션 본문: 지금 할 일 카드(최대 3줄 + 진행 바) + 조건 칩(누르면 그 조건 설명).
  * 채운 조건은 "✓ N개 완료" 칩 하나로 줄인다.
  */
-export function PostStoryMission({ view, data, selected = null, onSelect = () => {}, textOpen = false, onText = () => {} }) {
+export function PostStoryMission({ view, data, selected = null, onSelect = () => {} }) {
   const detail = selected ? conditionDetail(data, selected) : null;
   const card = detail
     ? { eyebrow: `${view.act} · 최종 조건`, title: detail.title, objective: detail.objective, progress: { label: detail.title, value: detail.value, ratio: detail.ratio } }
@@ -88,7 +88,7 @@ export function PostStoryMission({ view, data, selected = null, onSelect = () =>
     <section className="main-story-objective" aria-label="현재 메인 미션 목표">
       <span>{card.eyebrow}</span>
       <strong>{card.title}</strong>
-      <p className={`main-story-objective-text${textOpen ? ' open' : ''}`} title={card.objective} onClick={onText}>{card.objective}</p>
+      <p className="main-story-objective-text">{card.objective}</p>
       {card.progress && <div className="main-story-progress" role="group" aria-label={card.progress.label}>
         <span>{card.progress.label} <b>{card.progress.value}</b></span>
         <progress max={1} value={card.progress.ratio} aria-valuetext={card.progress.value} />
