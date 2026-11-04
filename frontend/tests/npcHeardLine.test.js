@@ -29,5 +29,5 @@ test('"나" 표시는 색 배지 · 모바일 폭에서도 줄이 화면 밖으�
 });
 
 test('대화창은 내가 한 말을 "나" 와 함께 보여 준다', () => {
-  assert.match(dialog, /className="heard"><b>나<\/b>\{dialog\.heard\}/);
+  assert.match(dialog, /className="heard"><b>\{t\('dialogMe'\)\}<\/b>\{dialog\.heard\}/);
 });

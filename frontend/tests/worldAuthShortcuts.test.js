@@ -7,7 +7,7 @@ test('게스트는 게임 메뉴에서 로그인·회원가입 진입점을 바�
   const hud = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
   assert.match(hud, /!account\?\.authenticated/);
   assert.match(hud, /engine\?\.openAuth\(\)/);
-  assert.match(hud, /로그인·회원가입/);
+  assert.match(hud, /t\('hudAuth'\)/);
 });
 
 test('실내에서 인증 화면을 열면 기존 퇴장 정리를 먼저 수행한다', async () => {
