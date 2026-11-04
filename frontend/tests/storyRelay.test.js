@@ -17,7 +17,7 @@ test('market and farm Bori keep their existing actions and offer one shared LLM 
   assert.match(farm, /텃밭 분양받기.*폰으로 내 텃밭 보기.*이야기하기/s);
   assert.match(llm, /export const BORI = \{[\s\S]*code: 'bori'/);
   assert.match(engine, /npcTalks\.bori = new NpcTalk\(BORI/);
-  assert.match(engine, /it\.resident === BORI\.code[\s\S]*openDialog\(\{ \.\.\.BORI, llm: BORI\.code \}\)/);
+  assert.match(engine, /it\.resident === BORI\.code[\s\S]*openDialog\(\{ \.\.\.BORI, \.\.\.\(it\.hostSpot \|\| \{ x: it\.x, z: it\.z \}\), llm: BORI\.code \}\)/);
 });
 
 test('relay copy names the current guide without adding future story stages', () => {

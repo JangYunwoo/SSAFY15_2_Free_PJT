@@ -92,6 +92,10 @@ export class NpcMic {
 
 // NPC 목소리 재생기: 한 번에 한 대사만 (새 대사가 오면 앞 대사는 멈춤)
 //  문장 단위로 받아 첫 문장을 바로 틀고, 트는 동안 다음 문장을 미리 받음 (part 가 404 면 다 읽음)
+export function npcVoiceInRange(listener, source, range) {
+  return !!source && Math.hypot(listener.x - source.x, listener.z - source.z) <= range;
+}
+
 export class NpcSpeaker {
   constructor() { this.audio = null; this.url = null; this.token = 0; this.done = null; }
 
