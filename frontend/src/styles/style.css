@@ -621,8 +621,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .main-story-card-tools .content-passport-toggle[aria-expanded="true"] { background: #3f6fd8; color: #fff; }
 .main-story-card-tools .content-passport-toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* 설명은 최대 3줄 (눌러서 전체) */
-.main-story-objective p.main-story-objective-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; cursor: pointer; }
-.main-story-objective p.main-story-objective-text.open { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+.main-story-objective-text { white-space: pre-line; overflow-wrap: anywhere; }
 .main-story-jobs li.summary { color: var(--greenDk); }
 .main-story-jobs li > button { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .main-story-conditions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
