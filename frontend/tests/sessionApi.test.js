@@ -85,6 +85,59 @@ test('late old-session CSRF and 401 responses cannot affect the next account', a
   await assert.rejects(read); assert.equal(expired, 0); off();
 });
 
+test('logout cancels an in-flight finale read and blocks new reads until it finishes', async () => {
+  invalidateSession();
+  const readStarted = deferred(), logoutResponse = deferred();
+  const requests = [];
+  let reauthenticated = false;
+  let expired = 0;
+  const off = onSessionExpired(() => expired++);
+  globalThis.fetch = (url, options) => {
+    requests.push(url);
+    if (url.endsWith('/me/main-story/finale')) {
+      if (reauthenticated) return response({ completed: false });
+      readStarted.resolve(options.signal);
+      return new Promise((_, reject) => {
+        options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+      });
+    }
+    if (url.endsWith('/auth/logout')) return logoutResponse.promise;
+    if (url.endsWith('/auth/login')) { reauthenticated = true; return response({ player: { id: 'member' } }); }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+
+  try {
+    const read = call('GET', '/me/main-story/finale');
+    const signal = await readStarted.promise;
+    const logout = call('POST', '/auth/logout');
+    assert.equal(signal.aborted, true);
+    await assert.rejects(read, { code: 'SESSION_CHANGED' });
+    await assert.rejects(call('GET', '/me/main-story/finale'), { code: 'SESSION_CHANGED' });
+    assert.deepEqual(requests, ['/api/v1/me/main-story/finale', '/api/v1/auth/logout']);
+    logoutResponse.resolve(new Response(null, { status: 204 }));
+    await logout;
+    // 서버 로그아웃 응답 뒤에도 이전 화면의 effect가 잠깐 살아 있을 수 있다.
+    await assert.rejects(call('GET', '/me/main-story/finale'), { code: 'SESSION_CHANGED' });
+    assert.deepEqual(requests, ['/api/v1/me/main-story/finale', '/api/v1/auth/logout']);
+    await call('POST', '/auth/login', { loginId: 'member', password: 'password123' });
+    assert.deepEqual(await call('GET', '/me/main-story/finale'), { completed: false });
+    assert.equal(expired, 0);
+  } finally {
+    off();
+  }
+});
+
+test('failed logout allows later story reads again', async () => {
+  invalidateSession();
+  globalThis.fetch = async (url) => {
+    if (url.endsWith('/auth/logout')) throw new TypeError('connection lost');
+    if (url.endsWith('/me/main-story/finale')) return response({ completed: false });
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  await assert.rejects(call('POST', '/auth/logout'), { code: 'NETWORK' });
+  assert.deepEqual(await call('GET', '/me/main-story/finale'), { completed: false });
+});
+
 test('a displaced tab cannot read, spend, or log out the shared cookie until it logs in again', async () => {
   const requests = [];
   globalThis.fetch = async (url, options) => {
@@ -134,6 +187,7 @@ test('logout accepts an already expired session but preserves network failure', 
     ? response({ headerName: 'X-CSRF-TOKEN', token: 'expired-session-token' })
     : response({ code: 'UNAUTHENTICATED' }, 401);
   await assert.doesNotReject(authApi.logout());
+  await assert.rejects(call('GET', '/me/main-story/finale'), { code: 'SESSION_CHANGED' });
   globalThis.fetch = async () => { throw new TypeError('connection lost'); };
   await assert.rejects(authApi.logout(), { code: 'NETWORK' });
   const oldLogout = deferred(), sent = deferred();
