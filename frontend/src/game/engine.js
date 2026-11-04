@@ -154,6 +154,7 @@ import { buildBoatRoute, createBoatRouteGuide, BOAT_ROUTE_Y } from './boatRoute.
 import { boatAutoTarget, createBoatAutoPilot, roomyBoatRoute, roomyWater } from './boatAutoSail.js';
 import { buildPropertyBuildings } from './propertyBuildings.js';
 import { Housing } from './housing.js';
+import { renameActiveHome } from './renameHome.js';
 import { FurnitureTryRoom } from './furnitureTryRoom.js';
 import { DecorTryRoom } from './decorTryRoom.js';
 import { Lottery, unclaimedText } from './lottery.js';
@@ -257,7 +258,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const refreshHomeSites = async () => {
     if (homeSitesPending) return;
     homeSitesPending = true; homeSitesAt = performance.now() + 60000;
-    try { const r = await housing.homeSites(); placedHomes.setAll(r?.items || []); }
+    try { const r = await housing.homeSites(); placedHomes.setAll(r?.items || []); placedHomes.renameMine(S.name); }
     catch (error) { console.warn('섬에 선 집 목록을 불러오지 못했습니다.', error); homeSitesAt = performance.now() + 15000; }
     finally { homeSitesPending = false; }
   };
@@ -5689,8 +5690,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     studyStatus(state) { interior?.setStudyStatus?.(state); },
     // 바꾼 뒤 내 섬 접속으로도 알림: 닉네임 저장을 받은 서버와 섬 서버가 다를 수 있음 (blue/green 전환 중)
     async renameNickname(nickname) {
+      const session = propertySession();
       const r = await save.renameNickname(nickname);
-      if (r.ok) { others.rename(net.me, r.nickname, r.nickname); net.renamed(); }
+      if (r.ok && isCurrentPropertySession(session)) {
+        others.rename(net.me, r.nickname, r.nickname); net.renamed();
+        renameActiveHome(r.nickname, housing, interior, ui, placedHomes);
+        placedHomes.renameMine(r.nickname);
+        void refreshPropertyBuildings();
+      }
       return r;
     },
     // gift: 처음 30분 학습을 마치면 받는 싸피 후드 (서버가 옷장에 넣음 → 옷장 목록 다시 받기)
