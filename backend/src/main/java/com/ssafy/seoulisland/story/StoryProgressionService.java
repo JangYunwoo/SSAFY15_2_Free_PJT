@@ -269,7 +269,8 @@ public class StoryProgressionService {
         Progress p = progress(playerId);
         if (p == null || !"ACTIVE".equals(p.status()) || p.chapter() != 1 || !"TALK_TO_LOCAL".equals(p.step())) return false;
         completeStep(playerId, 1, "TALK_TO_LOCAL", Map.of("source", "REMI_CONVERSATION"));
-        setStepIf(playerId, "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE");
+        // 홍대는 이미 걸어서 둘러봤으니 '첫 장소 발견' 단계 없이 레미 대화로 1단계를 끝낸다.
+        finishChapterOne(playerId, "TALK_TO_LOCAL");
         return true;
     }
 
@@ -617,8 +618,8 @@ public class StoryProgressionService {
             finishChapterOne(playerId, "RETURN_WITH_DISCOVERY");
             p = progress(playerId);
         }
-        // 이전 진행 기록은 그대로 이어 주고, 새 레미 대화는 장소 방문을 기다린다.
-        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step()) && (hasStep(playerId, "DISCOVER_FIRST_PLACE") || !remiConversationRecorded(playerId))) {
+        // '첫 장소 발견' 단계는 없어졌다. 그 단계에 머문 계정은 바로 1단계를 끝낸다.
+        if (p != null && p.chapter() == 1 && "DISCOVER_FIRST_PLACE".equals(p.step())) {
             finishChapterOne(playerId, "DISCOVER_FIRST_PLACE");
             p = progress(playerId);
         }
@@ -1208,9 +1209,6 @@ public class StoryProgressionService {
                            AND t.business_operation_id=c.business_operation_id)))
              ORDER BY c.created_at,c.id LIMIT 1
             """).params(id, Timestamp.from(since)).query(UUID.class).optional().orElse(null); }
-    private boolean remiConversationRecorded(UUID id) {
-        return db.sql("SELECT EXISTS(SELECT 1 FROM main_story_step_completions WHERE player_id=? AND step_code='TALK_TO_LOCAL' AND evidence_json->>'source'='REMI_CONVERSATION')").param(id).query(Boolean.class).single();
-    }
     private static String safeEvidence(String value) {
         if (value == null) return "";
         String shortened = value.substring(0, Math.min(value.length(), 80));
