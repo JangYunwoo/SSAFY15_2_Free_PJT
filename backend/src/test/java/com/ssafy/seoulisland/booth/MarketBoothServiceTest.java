@@ -9,7 +9,6 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -80,10 +79,6 @@ class MarketBoothServiceTest {
         PlayerPrincipal me = player(0);
         story.enrollNewAccount(me.playerId());
         db.update("UPDATE main_story_progress SET current_chapter=?,max_reached_chapter=?,current_step='FARM_HARVEST' WHERE player_id=?", chapter, chapter, me.playerId());
-        if (chapter == 2) {
-            income(me, "QUEST_REWARD", 750);
-            income(me, "GAME_REWARD", 750);
-        }
         return me;
     }
 
@@ -106,82 +101,44 @@ class MarketBoothServiceTest {
                 """, me.playerId(), operation, operation, code);
     }
 
+    // 낚시 · 농사는 메인 스토리에서 뺐다 (3단계 먹고살기 = 보리 · 배달 · 유나 · 미니게임 · 첫 생활비).
+    // 농사 단계에 머물던 진행자는 첫 생활비로 넘어가고, 작물 판매는 수입으로만 센다.
     @ParameterizedTest
-    // 첫 수확 · 판매는 2장 (3장에 남았던 옛 진행자는 V20261102151248 로 2장에 · S15P31B206-379)
-    @CsvSource({"2,false", "2,true"})
-    void selling_harvested_lettuce_at_the_market_unlocks_the_walking_race(int chapter, boolean all) {
-        PlayerPrincipal me = farmingPlayer(chapter);
+    @CsvSource({"false", "true"})
+    void a_player_left_on_farm_harvest_moves_to_first_living_money_and_crop_sales_still_pay(boolean all) {
+        PlayerPrincipal me = farmingPlayer(3);
+        assertThat(story.get(me.playerId()).currentStep()).isEqualTo("EARN_ACT1_INCOME");
+
         give(me, "CROP_LETTUCE", "상추", 1);
         harvest(me, "CROP_LETTUCE");
-        assertThat(story.get(me.playerId()).currentStep()).isEqualTo("SELL_AT_BOOTH");
-
         var request = all ? new MarketBoothService.SellRequest(null, null, true) : crops("CROP_LETTUCE", 1);
         var sold = booths.sell(me, "vegetable", request, "story-lettuce");
         assertThat(sold.body().path("total").asLong()).isEqualTo(45);
+        assertThat(held(me, "CROP_LETTUCE")).isZero();
 
         var next = story.get(me.playerId());
         assertThat(next.currentChapter()).isEqualTo(3);
-        assertThat(next.currentStep()).isEqualTo("WALKING_CHALLENGE");
+        assertThat(next.currentStep()).isEqualTo("EARN_ACT1_INCOME");
         assertThat(next.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("FARM_HARVEST", "SELL_AT_BOOTH");
-        assertThat(held(me, "CROP_LETTUCE")).isZero();
-        long expectedBalance = chapter == 2 ? 1645 : 45;
-        assertThat(coins(me)).isEqualTo(expectedBalance);
-
-        booths.sell(me, "vegetable", request, "story-lettuce");
-        story.get(me.playerId());
-        assertThat(coins(me)).isEqualTo(expectedBalance);
-        assertThat(db.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='ACT1_C_EXPERIENCE'",
-                Integer.class, me.playerId())).isEqualTo(chapter == 2 ? 1 : 0);
-
-        // 1101 #11: 서울 7개 스팟 시계방향 → 자동차 매장 길음점 (StoryProgressionService.WALKING_CHALLENGE 와 같은 자리)
-        for (double[] checkpoint : new double[][] {{101, -50}, {94.5, 25}, {74, 25}, {22.5, 29}, {-44.5, 18}, {-47, -32}, {1, -48}, {57.6, -86.3}}) {
-            positions.put(me.playerId(), checkpoint[0], checkpoint[1]);
-            progression.advanceWalkingChallenge(me.playerId());
-        }
-        assertThat(story.get(me.playerId()).currentStep()).isEqualTo("GET_DRIVING_LICENSE");
-        assertThat(story.get(me.playerId()).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("COMPLETE_WALKING_CHALLENGE");
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {2})
-    void market_sales_require_an_earlier_harvest_of_the_same_crop(int chapter) {
-        PlayerPrincipal me = farmingPlayer(chapter);
-        give(me, "CROP_LETTUCE", "상추", 2);
-        give(me, "CROP_TOMATO", "토마토", 1);
-
-        booths.sell(me, "vegetable", crops("CROP_LETTUCE", 1), "before-harvest");
-        assertThat(story.get(me.playerId()).currentStep()).isEqualTo("FARM_HARVEST");
-
-        harvest(me, "CROP_LETTUCE");
-        assertThat(story.get(me.playerId()).currentStep()).isEqualTo("SELL_AT_BOOTH");
-
-        booths.sell(me, "vegetable", crops("CROP_TOMATO", 1), "different-crop");
-        assertThat(story.get(me.playerId()).currentStep()).isEqualTo("SELL_AT_BOOTH");
-
-        booths.sell(me, "vegetable", crops("CROP_LETTUCE", 1), "after-harvest");
-        assertThat(story.get(me.playerId()).currentStep()).isEqualTo("WALKING_CHALLENGE");
+                .doesNotContain("FARM_HARVEST", "SELL_AT_BOOTH");
     }
 
     @Test
-    void crop_sale_completes_the_task_without_bypassing_the_current_main_income_goal() {
-        PlayerPrincipal me = farmingPlayer(2);
+    void first_living_money_needs_two_income_sources_and_then_opens_chapter_four_once() {
+        PlayerPrincipal me = farmingPlayer(3);
         db.update("DELETE FROM coin_transactions WHERE player_id=?", me.playerId());
         db.update("UPDATE players SET coin_balance=0 WHERE id=?", me.playerId());
-        give(me, "CROP_LETTUCE", "상추", 1);
-        harvest(me, "CROP_LETTUCE");
 
-        booths.sell(me, "vegetable", crops("CROP_LETTUCE", 1), "income-goal-sale");
-        var waiting = story.get(me.playerId());
-        assertThat(waiting.currentChapter()).isEqualTo(2);
-        assertThat(waiting.currentStep()).isEqualTo("EARN_ACT1_INCOME");
-        assertThat(waiting.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("SELL_AT_BOOTH");
+        income(me, "QUEST_REWARD", 2_000);
+        assertThat(story.get(me.playerId()).currentStep()).as("수입 1종만으로는 끝나지 않는다").isEqualTo("EARN_ACT1_INCOME");
 
-        income(me, "QUEST_REWARD", 750);
-        income(me, "GAME_REWARD", 750);
-        assertThat(story.get(me.playerId()).currentStep()).isEqualTo("WALKING_CHALLENGE");
+        income(me, "GAME_REWARD", 100);
+        var done = story.get(me.playerId());
+        assertThat(done.currentChapter()).isEqualTo(4);
+        assertThat(done.currentStep()).isEqualTo("CONSULT_REALTOR");
+        story.get(me.playerId());
+        assertThat(db.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='ACT1_C_EXPERIENCE'",
+                Integer.class, me.playerId())).isEqualTo(1);
     }
 
     @Test

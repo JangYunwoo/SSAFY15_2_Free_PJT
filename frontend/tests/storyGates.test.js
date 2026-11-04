@@ -12,6 +12,10 @@ test('auto move and the garage follow the server unlock codes; guests and non-en
   assert.equal(arriving.autoMoveUnlocked(), false);
   assert.equal(arriving.garageUnlocked(), false);
 
+  const walking = story({ enrolled: true, currentChapter: 2, currentStep: 'WALKING_CHALLENGE', unlockedContent: ['AI_CREATION'] });
+  assert.equal(walking.autoMoveUnlocked(), false);
+  assert.equal(walking.garageUnlocked(), false);
+
   const firstCar = story({ enrolled: true, currentChapter: 2, currentStep: 'CREATE_STARTER_VEHICLE', unlockedContent: ['GARAGE', 'AI_CREATION'] });
   assert.equal(firstCar.autoMoveUnlocked(), false);
   assert.equal(firstCar.garageUnlocked(), true);
@@ -25,7 +29,7 @@ test('auto move and the garage follow the server unlock codes; guests and non-en
     assert.equal(open.garageUnlocked(), true);
   }
   assert.match(AUTO_MOVE_LOCK_MESSAGE, /2단계.*첫 자동차.*자동 길안내/);
-  assert.match(GARAGE_LOCK_MESSAGE, /1단계 '서울 상경'/);
+  assert.match(GARAGE_LOCK_MESSAGE, /2단계 '첫 자동차'에서 두 발 레이스/);
   assert.match(phoneSource, /2단계 '첫 자동차'에서 열려요/);
   assert.doesNotMatch(phoneSource, /3단계 '첫 자동차'에서 열려요/);
 });

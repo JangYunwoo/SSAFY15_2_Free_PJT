@@ -85,7 +85,7 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
       if (!done || run !== mine) return;
       sfx.gold();
       const stars = run.state.stars || 1;
-      run.result = { status: 'passed', title: '합격! 🎉', message: '운전면허를 발급받았어요. 연습차는 반납했어요. 이제 냥을 내고 첫 차를 사 봐요!',
+      run.result = { status: 'passed', title: '합격! 🎉', message: '운전면허를 발급받았어요. 연습차는 반납했어요. 이제 차고에서 정면·측면으로 첫 자동차를 만들어 봐요!',
         stars, scorecard: licenseScorecard(run.state), card: { kind: '서울섬 1종 보통', issued: new Date().toLocaleDateString('ko-KR'), time: Math.round(run.state.t), retries: run.state.retries } };
     } catch (e) {
       if (run !== mine) return;
