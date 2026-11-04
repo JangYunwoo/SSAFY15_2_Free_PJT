@@ -74,6 +74,10 @@ public class StoryProgressionService {
     static final String ACT1_C_EXPERIENCE = "ACT1_C_EXPERIENCE";
     static final String ACT2_B_EXPERIENCE = "ACT2_B_EXPERIENCE";
     static final String ACT3_A_CORE_LOOP = "ACT3_A_CORE_LOOP";
+    /** 6단계 '석촌호수 산책': 러버덕 → 잠실 홈런 더비 한 판 → 내 집으로 돌아가기 → 메인 스토리 완료 */
+    static final String PLAY_HOMERUN_DERBY = "PLAY_HOMERUN_DERBY";
+    static final String RETURN_HOME = "RETURN_HOME";
+    static final String FINALE_MINIGAME = "homerun";
     static final long ACT1_C_EXPERIENCE_BELLS = 100;
     static final long ACT2_B_EXPERIENCE_BELLS = 300;
     static final long ACT3_A_CORE_LOOP_BELLS = 1_000;
@@ -427,15 +431,32 @@ public class StoryProgressionService {
         if (active) incrementFailure(playerId);
     }
 
-    /** 마지막 단서는 복잡한 수집 루프 없이 석촌호수의 러버덕을 직접 보고 끝낸다. */
+    /** 6-1 석촌호수 산책: 러버덕을 직접 보면 6-2 홈런 더비로. */
     @Transactional
     public void viewedRubberDuck(UUID playerId) {
         requireActive(playerId);
         if (chapter(playerId) != 6 || !List.of("CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK").contains(step(playerId))) return;
         completeStep(playerId, 6, "CLUE_JAMSIL", Map.of("verifiedBy", "RUBBER_DUCK_INTERACTION", "place", "seokchon"));
         completeStep(playerId, 6, "EXPLORE_FINAL_LANDMARK", Map.of("verifiedBy", "RUBBER_DUCK_INTERACTION"));
-        db.sql("UPDATE main_story_progress SET status='COMPLETED',current_step='COMPLETED',completed_at=now(),updated_at=now() WHERE player_id=? AND current_chapter=6 AND current_step IN ('CLUE_JAMSIL','EXPLORE_FINAL_LANDMARK') AND status='ACTIVE'")
-                .param(playerId).update();
+        db.sql("UPDATE main_story_progress SET current_step=?,updated_at=now() WHERE player_id=? AND current_chapter=6 AND current_step IN ('CLUE_JAMSIL','EXPLORE_FINAL_LANDMARK') AND status='ACTIVE'")
+                .params(PLAY_HOMERUN_DERBY, playerId).update();
+    }
+
+    /** 6-3 내 집으로 돌아가기: 내 집 공간에 들어가면 메인 스토리 완료. */
+    @EventListener
+    @Transactional
+    public void homeEntered(HomeEntered event) {
+        if (!features.mainStory()) return;
+        Progress p = progress(event.playerId());
+        if (p == null || !"ACTIVE".equals(p.status()) || p.chapter() != 6 || !RETURN_HOME.equals(p.step())) return;
+        completeStep(event.playerId(), 6, RETURN_HOME, Map.of("verifiedBy", "own_home_enter", "spaceId", String.valueOf(event.spaceId())));
+        finishStory(event.playerId());
+    }
+
+    /** 메인 스토리 완료: 마지막 단계(6-3) 뒤 한 번 · 완료 보상 1,000냥. */
+    private void finishStory(UUID playerId) {
+        db.sql("UPDATE main_story_progress SET status='COMPLETED',current_step='COMPLETED',completed_at=now(),updated_at=now() WHERE player_id=? AND current_chapter=6 AND current_step=? AND status='ACTIVE'")
+                .params(playerId, RETURN_HOME).update();
         rewardCoins(playerId, ACT3_A_CORE_LOOP, ACT3_A_CORE_LOOP_BELLS);
     }
 
@@ -750,6 +771,13 @@ public class StoryProgressionService {
                 p = progress(playerId);
             }
         }
+        // 6-2 홈런 더비: 러버덕을 본 뒤 잠실 홈런 더비를 한 판 끝내면 (점수 · 보상 상관없이 인정된 판) 6-3 내 집으로
+        if (p != null && p.chapter() == 6 && PLAY_HOMERUN_DERBY.equals(p.step())
+                && playedMinigame(playerId, FINALE_MINIGAME, stepCompletedAt(playerId, "CLUE_JAMSIL", p.startedAt()))) {
+            completeStep(playerId, 6, PLAY_HOMERUN_DERBY, Map.of("verifiedBy", "minigame_runs", "game", FINALE_MINIGAME));
+            setStepIf(playerId, 6, PLAY_HOMERUN_DERBY, RETURN_HOME);
+            p = progress(playerId);
+        }
     }
 
     /** 몽실 고정 상담 선택을 서버 프로필에 저장한 트랜잭션에서만 4장 첫 단계를 끝낸다. */
@@ -991,6 +1019,9 @@ public class StoryProgressionService {
              WHERE ct.player_id=? AND ct.amount>0 AND ct.reason_type='QUEST_REWARD'
                AND q.code='FRUIT_DELIVERY_001' AND ct.created_at>=?)
             """).params(id, Timestamp.from(since)).query(Boolean.class).single(); }
+    private boolean playedMinigame(UUID id, String game, Instant since) { return db.sql("""
+            SELECT EXISTS(SELECT 1 FROM minigame_runs WHERE player_id=? AND game_id=? AND status='ACCEPTED' AND submitted_at>=?)
+            """).params(id, game, Timestamp.from(since)).query(Boolean.class).single(); }
     private boolean earnedMinigameBell(UUID id, Instant since) { return db.sql("""
             SELECT EXISTS(SELECT 1 FROM coin_transactions ct
               JOIN business_operations bo ON bo.id=ct.business_operation_id

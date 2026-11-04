@@ -123,7 +123,7 @@ class StoryReviewApiTest {
         assertThat(stale.body()).containsEntry("changed", false).containsEntry("position", "FINALE");
 
         // 막 경계 → 6장으로 되돌리기
-        for (String expected : List.of("ACT5", "ACT4", "ACT3", "6:CLUE_JAMSIL", "5:FULFILL_NPC_COMMISSION")) {
+        for (String expected : List.of("ACT5", "ACT4", "ACT3", "6:RETURN_HOME", "6:PLAY_HOMERUN_DERBY", "6:CLUE_JAMSIL", "5:FULFILL_NPC_COMMISSION")) {
             Res r = fx().call(reviewer, "POST", STEP, Map.of("direction", "prev"));
             assertThat(r.body()).containsEntry("position", expected);
             moves++;

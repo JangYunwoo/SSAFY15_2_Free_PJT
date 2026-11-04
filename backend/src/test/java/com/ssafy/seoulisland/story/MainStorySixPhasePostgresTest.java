@@ -479,9 +479,10 @@ class MainStorySixPhasePostgresTest {
         }
         assertThat(story.get(playerId).status()).isEqualTo("ACTIVE");
         progression.viewedRubberDuck(playerId);
+        finishChapterSixAfterDuck();
         assertThat(story.get(playerId).status()).isEqualTo("COMPLETED");
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK").doesNotContain("UNLOCK_SECRET_STUDIO");
+                .contains("CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK", "PLAY_HOMERUN_DERBY", "RETURN_HOME").doesNotContain("UNLOCK_SECRET_STUDIO");
         story.get(playerId);
         progression.reconcile(playerId);
         assertThat(claims("ACT3_A_CORE_LOOP")).isOne();
@@ -498,6 +499,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(story.get(playerId).status()).isEqualTo("ACTIVE");
 
         progression.viewedRubberDuck(playerId);
+        finishChapterSixAfterDuck();
         var completed = story.get(playerId);
         assertThat(completed.status()).isEqualTo("COMPLETED");
         assertThat(completed.currentStep()).isEqualTo("COMPLETED");
@@ -506,6 +508,46 @@ class MainStorySixPhasePostgresTest {
         assertThat(claims("SEOUL_TREASURE_6")).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isZero();
         assertThat(claims("ACT3_A_CORE_LOOP")).isOne();
+    }
+
+    // Value: protects=6단계는 러버덕 → 홈런 더비 한 판 → 내 집 들어가기 순서이고 완료 보상은 마지막에 한 번; fails_when=러버덕만으로 끝나거나, 러버덕 전 홈런 · 남의 단계의 집 입장이 인정되거나, 보상이 일찍 나감; seam=viewedRubberDuck + reconcile + homeEntered
+    @Test
+    void chapterSixWalksFromTheDuckToTheDerbyAndHome() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=6,current_step='CLUE_JAMSIL' WHERE player_id=?", playerId);
+        insertHomerunRun(java.time.Instant.now().minusSeconds(3600));
+        progression.homeEntered(new HomeEntered(playerId, UUID.randomUUID()));
+        assertThat(story.get(playerId).currentStep()).as("러버덕 전 집 입장은 무시").isEqualTo("CLUE_JAMSIL");
+
+        progression.viewedRubberDuck(playerId);
+        var derby = story.get(playerId);
+        assertThat(derby.status()).isEqualTo("ACTIVE");
+        assertThat(derby.currentStep()).as("러버덕 전에 한 홈런 더비는 세지 않음").isEqualTo("PLAY_HOMERUN_DERBY");
+        assertThat(claims("ACT3_A_CORE_LOOP")).isZero();
+
+        insertHomerunRun(java.time.Instant.now().plusSeconds(1));
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_HOME");
+        assertThat(claims("ACT3_A_CORE_LOOP")).isZero();
+
+        progression.homeEntered(new HomeEntered(playerId, UUID.randomUUID()));
+        var done = story.get(playerId);
+        assertThat(done.status()).isEqualTo("COMPLETED");
+        assertThat(done.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("PLAY_HOMERUN_DERBY", "RETURN_HOME");
+        assertThat(claims("ACT3_A_CORE_LOOP")).isOne();
+        progression.homeEntered(new HomeEntered(playerId, UUID.randomUUID()));
+        assertThat(claims("ACT3_A_CORE_LOOP")).as("완료 보상은 한 번").isOne();
+    }
+
+    private void finishChapterSixAfterDuck() {
+        assertThat(story.get(playerId).currentStep()).isEqualTo("PLAY_HOMERUN_DERBY");
+        assertThat(claims("ACT3_A_CORE_LOOP")).isZero();
+        insertHomerunRun(java.time.Instant.now().plusSeconds(1));
+        assertThat(story.get(playerId).currentStep()).isEqualTo("RETURN_HOME");
+        progression.homeEntered(new HomeEntered(playerId, UUID.randomUUID()));
+    }
+
+    private void insertHomerunRun(java.time.Instant at) {
+        jdbc.update("INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,submitted_at,score) VALUES (?,?,'homerun',1,?,'ACCEPTED',?,10)",
+                UUID.randomUUID(), playerId, java.sql.Timestamp.from(at.minusSeconds(60)), java.sql.Timestamp.from(at));
     }
 
     // Value: protects=4-4 집 꾸미기는 상환 뒤 냥을 내고 산 홈데코 · 가구만 인정하고, 끝나면 5장 · 보물 4; fails_when=상환 전 구매 · 무료 꾸미기가 통과하거나 다른 단계의 구매 이벤트가 단계를 건너뜀; seam=reconcile + homeDecorBought

@@ -38,7 +38,9 @@ public final class MainStoryCampaign {
                     new Step("DECORATE_FIRST_HOME", "집 꾸미기 아이템 하나 구매", "HomeDecorBought|business_operations:HOME_*"))),
             new Act("ACT3", "3막 · 서울섬의 모든 삶을 경험하다", "콘텐츠 스탬프의 필수 칸을 모두 채운다 (전투 · 협동 · 카지노 체험 포함, 혼자서도 가능)", List.of(5, 6), "ACT2", false, List.of(
                     new Step("FULFILL_NPC_COMMISSION", "주민이랑 친해지기", "npc_requests:done"),
-                    new Step("CLUE_JAMSIL", "석촌호수 러버덕", "rubber_duck_interaction"),
+                    new Step("CLUE_JAMSIL", "석촌호수 산책 (러버덕)", "rubber_duck_interaction"),
+                    new Step("PLAY_HOMERUN_DERBY", "잠실야구장 홈런 더비 한 판", "minigame_runs:homerun"),
+                    new Step("RETURN_HOME", "내 집으로 돌아가기", "HomeEntered"),
                     new Step("CONTENT_PASSPORT", "콘텐츠 스탬프 완성", "player_passport_entries"))),
             new Act("ACT4", "4막 · 나만의 사업을 운영하다", "한 업종에서 주간 정산 3회 (2회 이상 흑자)", List.of(), "ACT3", false, List.of(
                     new Step("REGISTER_BUSINESS", "업종 선택과 사업자 등록", "business_profiles+coin_transactions:BUSINESS_REGISTRATION"),

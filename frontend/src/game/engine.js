@@ -2189,6 +2189,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ place: r.name, home: homeUi(r, room), propertyActive: r.propertyId, propertyEditing: false });
       setTimeout(() => toast(r.canEdit === false ? `${r.name}에 놀러 왔어요. 공간을 둘러보세요` : `${r.name}이에요. 가구를 배치해 나만의 공간으로 꾸며 보세요`), 400);
     });
+    if (r.canEdit !== false && mainStory.snapshot?.currentStep === 'RETURN_HOME') void mainStory.refresh().catch(() => {}); // 6-3 내 집으로 돌아가기 (서버가 들어가기에서 완료)
     return true;
   }
   // 회원 집 방 (r: 들어가기 · 배치 응답) — homeLevel 만큼 넓은 방 · 4단계부터 2층
