@@ -58,4 +58,12 @@ grep -Fq 'node scripts/master-develop-backmerge.mjs' <<<"$backmerge" || {
   exit 1
 }
 
+# Oracle staging only runs for explicitly enabled, protected develop pushes.
+read -r oracle_rule <<'RULE'
+    - if: &oracle_test_push '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "develop" && $CI_COMMIT_REF_PROTECTED == "true" && $ORACLE_TEST_DEPLOY_ENABLED == "true"'
+RULE
+grep -Fqx -- "$oracle_rule" <<<"$workflow" || { echo "Oracle staging workflow rule missing" >&2; exit 1; }
+oracle_template="$(sed -n '/^\.oracle-test:/,/^oracle-test-frontend:/p' "$pipeline")"
+grep -Fqx '    - if: *oracle_test_push' <<<"$oracle_template" || { echo "Oracle staging jobs need the same push guard" >&2; exit 1; }
+
 echo "CI workflow rules check passed"
