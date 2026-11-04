@@ -550,12 +550,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     casinoSlot = session;
     return session;
   }
+  let pendingFishMarketGuide = false;
+  const isStoryFishing = () => mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TRY_FISHING';
   const seaFishing = new WorldSeaFishing(world.scene, floaters, async (fish, hook) => {
+    const owner = save.playerId, castToken = seaFishing.castToken;
+    const storyCatch = isStoryFishing();
     const caught = save.member ? await fishingApi.claim(fish.castId, hook) : fish; // hook: "!" 연타 결과 (서버가 다시 검증)
     const dex = (S.dex ||= {});
     dex[caught.name] = Math.max(dex[caught.name] || 0, caught.lengthCm);
     save.persist();
     mainStory.noteFishCaught(); // 메인 스토리 낚시 단계: 잡은 뒤에는 노량진 판매 안내로
+    if (storyCatch && isStoryFishing() && save.authenticated && save.playerId === owner && seaFishing.castToken === castToken
+        && caught?.name && Number.isInteger(caught.lengthCm)) pendingFishMarketGuide = true;
     return caught;
   }, (spot) => {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
@@ -2978,6 +2984,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     sfx.open();
   }
   function endSeaFishing() {
+    pendingFishMarketGuide = false;
     if (!seaFishing.active) return;
     seaFishing.stop(); keys.clear();
     if (seaFishingView) {
@@ -3378,6 +3385,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     avatar.animate(dt, t, { moving, run: running, fast: coffeeSpeed(coffeeUntil, performance.now()), air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: em?.id === 'wave', fidget: !devDoze && !em });
     if (seaFishing.active) seaFishing.setNight(dayNight.sample(gameMinutes / 60).night); // 밤엔 찌 케미가 형광
     seaFishing.update(dt, t);
+    if (pendingFishMarketGuide && seaFishing.phase === 'caught' && !seaFishing.showcase) {
+      pendingFishMarketGuide = false;
+      if (isStoryFishing()) {
+        endSeaFishing();
+        void guideMainStoryJob('fishing');
+      }
+    }
     const inCar = mode === 'world' && (car.driving || ride.riding);
     const sw = avatar.seatPose(dt, (!!seated && !seated.lie) || inCar); // 누울 땐 다리를 굽히지 않음
     if (!seated?.lie) applyLie(player, null);
