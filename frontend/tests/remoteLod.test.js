@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { REMOTE_LOD, remoteAnimationInterval, remoteCrowdPlan, remoteLodAt, remoteTransformInterval } from '../src/game/remoteLod.js';
+import { REMOTE_LOD, REMOTE_PROXY_DISTANCE, remoteAnimationInterval, remoteCrowdLod, remoteCrowdPlan, remoteLodAt, remoteTransformInterval } from '../src/game/remoteLod.js';
 
 test('remote LOD keeps nearby residents detailed and replaces distant residents', () => {
   assert.equal(remoteLodAt(20, 60), REMOTE_LOD.NEAR);
@@ -8,11 +8,20 @@ test('remote LOD keeps nearby residents detailed and replaces distant residents'
   assert.equal(remoteLodAt(70, 60), REMOTE_LOD.FAR);
 });
 
-test('low FPS tightens detail distances for crowded scenes', () => {
+test('low FPS tightens animation detail without showing the proxy nearby', () => {
   assert.equal(remoteLodAt(15, 60), REMOTE_LOD.NEAR);
   assert.equal(remoteLodAt(15, 30), REMOTE_LOD.MID);
-  assert.equal(remoteLodAt(35, 30), REMOTE_LOD.FAR);
+  assert.equal(remoteLodAt(35, 30), REMOTE_LOD.MID);
+  assert.equal(remoteLodAt(REMOTE_PROXY_DISTANCE + 1, 60), REMOTE_LOD.FAR);
+  assert.equal(remoteLodAt(REMOTE_PROXY_DISTANCE + 1, 30), REMOTE_LOD.FAR);
   assert.equal(remoteLodAt(15, 0), REMOTE_LOD.NEAR);
+});
+
+test('crowd budgets demote nearby avatars only to mid detail', () => {
+  assert.equal(remoteCrowdLod(REMOTE_LOD.NEAR, false), REMOTE_LOD.MID);
+  assert.equal(remoteCrowdLod(REMOTE_LOD.MID, false), REMOTE_LOD.MID);
+  assert.equal(remoteCrowdLod(REMOTE_LOD.FAR, false), REMOTE_LOD.FAR);
+  assert.equal(remoteCrowdLod(REMOTE_LOD.NEAR, true), REMOTE_LOD.NEAR);
 });
 
 test('animation cadence drops by LOD tier', () => {
