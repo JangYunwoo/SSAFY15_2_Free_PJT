@@ -28,4 +28,7 @@ test('language selector shows flags only and collapses inside the game', async (
   assert.match(selector, /aria-pressed=\{language === item\.code\}/);
   const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
   assert.match(app, /<LanguageSelector mode=\{mode\} \/>/);
+  const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.language-selector\.in-game \{[^}]*right: max\(126px[^}]*bottom: max\(26px/);
+  assert.doesNotMatch(css, /\.language-selector\.in-game \{[^}]*top: 50%/);
 });
