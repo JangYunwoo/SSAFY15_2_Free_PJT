@@ -30,6 +30,12 @@ class NpcVoiceSettingsTest {
         assertThat(entry.customized()).isFalse();
         assertThat(entry.settings()).isEqualTo(new NpcVoiceSettings.Settings("female", "young_adult", "high", "normal", 1.05, 101L));
     }
+    @Test void defaultsCoverEveryAiNpcAndKeepCharacterAge() {
+        var settings = new NpcVoiceSettings(mock(JdbcTemplate.class));
+        assertThat(NpcVoiceSettings.supportedCodes()).containsExactlyInAnyOrderElementsOf(NpcSixOnlyLlmTest.SIX);
+        assertThat(settings.get("chicken").settings()).isEqualTo(new NpcVoiceSettings.Settings("male", "middle_aged", "low", "normal", 1.0, 109L));
+        assertThat(settings.get("claw").settings()).isEqualTo(new NpcVoiceSettings.Settings("male", "elderly", "low", "normal", 0.92, 110L));
+    }
     @Test void jsonBoundaryRejectsCoercionAndUnknownFields() {
         var json = tools.jackson.databind.json.JsonMapper.builder().build();
         String valid = "{\"gender\":\"female\",\"age\":\"young_adult\",\"tone\":\"high\",\"style\":\"normal\",\"speed\":1.0,\"seed\":101}";

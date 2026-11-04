@@ -30,8 +30,8 @@ class NpcVoiceTransportTest {
         try {
             @SuppressWarnings("unchecked") ObjectProvider<NpcRelay> provider = mock(ObjectProvider.class);
             NpcVoice voice = new NpcVoice(new NpcVoiceProperties("http://127.0.0.1:" + server.getAddress().getPort(), null, null), json, provider);
-            assertThat(voice.speak("rangi", "hello", 1.2, 1.0, null)).isNull();
-            assertThat(json.readTree(body.get()).path("npcCode").asString()).isEqualTo("rangi");
+            assertThat(voice.speak("catchball", "hello", 1.2, 1.0, null)).isNull();
+            assertThat(json.readTree(body.get()).path("npcCode").asString()).isEqualTo("catchball");
         } finally {
             server.stop(0);
         }
@@ -42,10 +42,10 @@ class NpcVoiceTransportTest {
         @SuppressWarnings("unchecked") ObjectProvider<NpcRelay> provider = mock(ObjectProvider.class);
         NpcRelay relay = mock(NpcRelay.class);
         when(provider.getIfAvailable()).thenReturn(relay);
-        Map<String, Object> payload = Map.of("npcCode", "seoa", "text", "hello", "speed", 1.2, "pitch", 1.0);
+        Map<String, Object> payload = Map.of("npcCode", "catchball", "text", "hello", "speed", 1.2, "pitch", 1.0);
         when(relay.voice("tts-omnivoice", payload, Duration.ofSeconds(20))).thenReturn(Map.of("unavailable", true));
         NpcVoice voice = new NpcVoice(new NpcVoiceProperties(null, null, null), json, provider);
-        assertThat(voice.speak("seoa", "hello", 1.2, 1.0, null)).isNull();
+        assertThat(voice.speak("catchball", "hello", 1.2, 1.0, null)).isNull();
         verify(relay).voice("tts-omnivoice", payload, Duration.ofSeconds(20));
     }
     @Test
