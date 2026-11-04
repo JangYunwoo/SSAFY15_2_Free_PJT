@@ -81,6 +81,13 @@ class HttpTests(unittest.TestCase):
         for invalid in (None, {}, {key: value for key, value in design.items() if key != "seed"}):
             self.assertEqual(self.post({**body, "voiceDesign": invalid})[0], 400)
 
+    def test_all_sixteen_ai_npcs_are_supported(self):
+        expected = {"seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk", "actor", "catchball", "chicken", "claw", "fish", "fruit", "garden", "gunner", "locks", "parade"}
+        self.assertEqual(set(voice.PROFILES), expected)
+        for code in expected:
+            with self.subTest(code=code):
+                self.assertEqual(self.post({"npcCode": code, "text": "안녕"})[0], 200)
+
     def test_invalid_requests(self):
         for body in ({"npcCode": "unknown", "text": "x"}, {"npcCode": "seohyun", "text": "x", "path": "a"}, {"npcCode": "seohyun", "text": ""}, {"npcCode": "seohyun", "text": "x" * 161}, {"npcCode": "seohyun", "text": "x", "speed": True}, {"npcCode": "seohyun", "text": "x", "pitch": 1.5}):
             with self.subTest(body=body):
@@ -172,12 +179,23 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(len(model.clone_calls), 1)
         self.assertEqual(model.calls[0]["instruct"], voice.PROFILES["seohyun"])
         self.assertEqual(model.calls[1], {"text": "hello", "language": "ko", "speed": 1.5, "num_step": 16, "voice_clone_prompt": "cached-prompt"})
-        self.assertEqual(model.calls[-1], {"text": "custom", "language": "ko", "speed": 2.0, "num_step": 16, "instruct": "male, middle-aged, very high pitch, whisper"})
+        self.assertEqual(model.calls[-1], {"text": "custom", "language": "ko", "speed": 2.0, "num_step": 16, "instruct": voice.voice_instruction("yujin", design)})
+        self.assertEqual(model.calls[-1]["instruct"], "male, middle-aged, very high pitch, whisper")
         self.assertEqual(seeds[-1], 42)
         for key, values in voice.DESIGN_TAGS.items():
             self.assertTrue(all(tag in {"", "male", "female", "child", "teenager", "young adult", "middle-aged", "elderly", "very low pitch", "low pitch", "moderate pitch", "high pitch", "very high pitch", "whisper"} for tag in values.values()))
         with wave.open(io.BytesIO(wav)) as result:
             self.assertEqual(result.getframerate(), 24000)
+
+    def test_profiles_have_supported_controls_and_stable_distinct_seeds(self):
+        self.assertEqual(list(voice.SEEDS.values()), list(range(101, 117)))
+        self.assertEqual(set(voice.PROFILES), set(voice.DEFAULT_DESIGNS))
+        supported = {tag for values in voice.DESIGN_TAGS.values() for tag in values.values() if tag}
+        for profile in voice.PROFILES.values():
+            self.assertTrue(set(profile.split(", ")) <= supported)
+        self.assertIn("middle-aged", voice.PROFILES["chicken"])
+        self.assertIn("elderly", voice.PROFILES["claw"])
+        self.assertIn("very high pitch", voice.PROFILES["parade"])
 
     def test_load_failure_and_exclusive_gate(self):
         service = voice.Service()

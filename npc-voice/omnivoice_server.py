@@ -18,21 +18,39 @@ import time
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PROFILES = {
-    "seohyun": "female, young adult, high pitch",
-    "yujin": "female, young adult, moderate pitch",
-    "dohyun": "male, young adult, low pitch",
-    "woojoo": "male, young adult, very low pitch",
-    "seoa": "female, young adult, moderate pitch",
-    "jinuk": "male, young adult, low pitch",
-}
 DESIGN_TAGS = {
     "gender": {"male": "male", "female": "female"},
     "age": {"child": "child", "teenager": "teenager", "young_adult": "young adult", "middle_aged": "middle-aged", "elderly": "elderly"},
     "tone": {"very_low": "very low pitch", "low": "low pitch", "moderate": "moderate pitch", "high": "high pitch", "very_high": "very high pitch"},
     "style": {"normal": "", "whisper": "whisper"},
 }
-SEEDS = {code: 101 + index for index, code in enumerate(PROFILES)}
+DEFAULT_DESIGNS = {
+    "seohyun": {"gender": "female", "age": "young_adult", "tone": "high", "style": "normal"},
+    "yujin": {"gender": "female", "age": "young_adult", "tone": "moderate", "style": "normal"},
+    "dohyun": {"gender": "male", "age": "young_adult", "tone": "low", "style": "normal"},
+    "woojoo": {"gender": "male", "age": "young_adult", "tone": "very_low", "style": "normal"},
+    "seoa": {"gender": "female", "age": "young_adult", "tone": "moderate", "style": "normal"},
+    "jinuk": {"gender": "male", "age": "young_adult", "tone": "low", "style": "normal"},
+    "actor": {"gender": "female", "age": "young_adult", "tone": "high", "style": "normal"},
+    "catchball": {"gender": "male", "age": "young_adult", "tone": "low", "style": "normal"},
+    "chicken": {"gender": "male", "age": "middle_aged", "tone": "low", "style": "normal"},
+    "claw": {"gender": "male", "age": "elderly", "tone": "low", "style": "normal"},
+    "fish": {"gender": "male", "age": "young_adult", "tone": "low", "style": "normal"},
+    "fruit": {"gender": "female", "age": "middle_aged", "tone": "moderate", "style": "normal"},
+    "garden": {"gender": "female", "age": "young_adult", "tone": "moderate", "style": "normal"},
+    "gunner": {"gender": "male", "age": "young_adult", "tone": "low", "style": "normal"},
+    "locks": {"gender": "female", "age": "young_adult", "tone": "high", "style": "normal"},
+    "parade": {"gender": "female", "age": "young_adult", "tone": "very_high", "style": "normal"},
+}
+SEEDS = {code: 101 + index for index, code in enumerate(DEFAULT_DESIGNS)}
+
+
+def voice_instruction(code, design=None):
+    values = design or DEFAULT_DESIGNS[code]
+    return ", ".join(tag for key, tags in DESIGN_TAGS.items() if (tag := tags[values[key]]))
+
+
+PROFILES = {code: voice_instruction(code) for code in DEFAULT_DESIGNS}
 MAX_BODY = 4096
 PORT = 8794
 MARKER = Path(tempfile.gettempdir()) / "seoulisland-gpu-busy"
@@ -107,7 +125,7 @@ class OmniEngine:
             self.torch.manual_seed(voice_design["seed"] if voice_design is not None else SEEDS[code])
             args = {"text": text, "language": "ko", "speed": voice_design["speed"] if voice_design is not None else speed, "num_step": 16}
             if voice_design is not None:
-                args["instruct"] = ", ".join(tag for key, values in DESIGN_TAGS.items() if (tag := values[voice_design[key]]))
+                args["instruct"] = voice_instruction(code, voice_design)
             elif code in self.prompts:
                 args["voice_clone_prompt"] = self.prompts[code]
             else:
