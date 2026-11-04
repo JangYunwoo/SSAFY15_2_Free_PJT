@@ -453,6 +453,8 @@ master-develop-backmerge:
   script:
     - node scripts/master-develop-backmerge.mjs
 
+# 빌드 결과(dist · jar)는 GitLab artifact 로 올리지 않는다. SSAFY GitLab 이 크기 초과(413)로 거절한다.
+# 빌드 잡이 deploy/oracle-test/stage.sh 로 서버의 파이프라인 전용 폴더에 바로 보내고, deploy 잡은 그 폴더를 켠다.
 .oracle-test:
   tags: [ec2-test]
   rules:
@@ -467,9 +469,10 @@ oracle-test-frontend:
     - cd frontend
     - npm ci --prefer-offline --no-audit --no-fund
     - VITE_API_BASE="" VITE_WS_BASE="" VITE_GA_MEASUREMENT_ID="" npm run build
-  artifacts:
-    paths: [frontend/dist/]
-    expire_in: 1 day
+    - cd ..
+    - mkdir -p oracle-test
+    - tar -C frontend -czf oracle-test/dist.tar.gz dist
+    - bash deploy/oracle-test/stage.sh oracle-test/dist.tar.gz
 
 oracle-test-backend:
   extends: .oracle-test
@@ -481,26 +484,22 @@ oracle-test-backend:
     - bash ./gradlew clean bootJar --no-daemon
     - mkdir -p ../oracle-test
     - cp build/libs/*.jar ../oracle-test/app.jar
-  artifacts:
-    paths: [oracle-test/app.jar]
-    expire_in: 1 day
+    - cd ..
+    - bash deploy/oracle-test/stage.sh oracle-test/app.jar
 
 deploy-oracle-test:
   extends: .oracle-test
   stage: deploy
   image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
-  needs: [oracle-test-frontend, oracle-test-backend]
+  needs:
+    - job: oracle-test-frontend
+      artifacts: false
+    - job: oracle-test-backend
+      artifacts: false
   resource_group: oracle-test
   environment:
     name: oracle-test
     url: http://161.33.196.255
     deployment_tier: staging
   script:
-    - |
-      set -eu
-      test -s "${ORACLE_TEST_SSH_KEY:?Set the SSH private key file variable}"
-      test -s "${ORACLE_TEST_KNOWN_HOSTS:?Set the known hosts file variable}"
-      command -v ssh >/dev/null || (apt-get update && apt-get install -y openssh-client)
-      chmod 600 "$ORACLE_TEST_SSH_KEY"
-      tar -C frontend -czf oracle-test/dist.tar.gz dist
-      bash deploy/oracle-test/upload.sh
+    - bash deploy/oracle-test/upload.sh

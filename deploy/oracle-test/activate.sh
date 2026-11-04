@@ -4,7 +4,7 @@ set -euo pipefail
 root=/srv/seoulisland-test
 incoming="$1"
 pipeline_id="$2"
-[[ "$incoming" =~ ^/srv/seoulisland-test/\.incoming\.[[:alnum:]]{8}$ ]]
+[[ "$incoming" =~ ^/srv/seoulisland-test/\.incoming\.pipeline-[1-9][0-9]*$ ]]
 [[ "$pipeline_id" =~ ^[1-9][0-9]*$ ]]
 cd "$root"
 

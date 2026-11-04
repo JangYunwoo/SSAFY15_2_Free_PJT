@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
+# deploy 잡: 빌드 잡들이 보내 둔 이 파이프라인 폴더(app.jar · dist.tar.gz)를 켠다.
 set -euo pipefail
+source "$(dirname "$0")/remote.sh"
 
-host=ubuntu@161.33.196.255
-options=(-i "$ORACLE_TEST_SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes
-         -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ORACLE_TEST_KNOWN_HOSTS"
-         -o ConnectTimeout=15)
-incoming="$(ssh "${options[@]}" "$host" 'mktemp -d /srv/seoulisland-test/.incoming.XXXXXXXX')"
-[[ "$incoming" =~ ^/srv/seoulisland-test/\.incoming\.[[:alnum:]]{8}$ ]]
 trap 'ssh "${options[@]}" "$host" "rm -rf -- $incoming" || true' EXIT
-scp "${options[@]}" oracle-test/{app.jar,dist.tar.gz} "$host:$incoming/"
+# 실패해서 deploy 까지 못 온 예전 파이프라인 폴더는 하루 지나면 지운다.
+ssh "${options[@]}" "$host" "find /srv/seoulisland-test -maxdepth 1 -name '.incoming.pipeline-*' -mmin +1440 -exec rm -rf -- {} +" || true
 ssh "${options[@]}" "$host" bash -s -- "$incoming" "$CI_PIPELINE_ID" < deploy/oracle-test/activate.sh
