@@ -14,6 +14,12 @@ import { RESIDENCE_CLEAR } from '../data/residences.js';
 import { REALTY_OFFICE, REALTY_DOOR } from './realtyOfficeSite.js';
 
 export const HOME_RULES = RULES;
+
+export function moveHomePlacementFocus(focus, x, z, distance, bounds) {
+  const scale = distance / Math.max(1, Math.hypot(x, z));
+  focus.x = Math.max(bounds.minX, Math.min(bounds.maxX, focus.x + x * scale));
+  focus.z = Math.max(bounds.minZ, Math.min(bounds.maxZ, focus.z + z * scale));
+}
 export const ROOF_COLORS = RULES.roofColors, WALL_COLORS = RULES.wallColors;
 export const HOUSE_STYLES = RULES.styles; // 집 모양 (박공집 · 둥근 오두막 · 비늘 지붕집) — 첫째가 기본 (서버 house_style 기본값과 같음)
 export const houseStyle = (id) => (HOUSE_STYLES.find((s) => s.id === id) || HOUSE_STYLES[0]).id;

@@ -116,15 +116,13 @@ class HomeSitePostgresTest {
         assertThat(rules.validLook("#ff00aa", "#0a0b0c")).as("아무 색이나").isTrue();
     }
 
-    @Test void placingChecksIslandPresenceDistanceBuildableLandAndGrid() {
+    @Test void placingFromFarAwayStillChecksIslandPresenceBuildableLandAndGrid() {
         Who w = member(20_000);
         UUID home = buy(w);
         double[] s = spot(148.9);
         positions.clear(w.player);
         assertThat(code(() -> place(w, home, s[0], s[1], 0, "pink"))).isEqualTo("NOT_ON_ISLAND");
         positions.put(w.player, s[0] + 40, s[1]);
-        assertThat(code(() -> place(w, home, s[0], s[1], 0, "pink"))).isEqualTo("HOME_TOO_FAR");
-        positions.put(w.player, s[0], s[1] + 3);
         assertThat(code(() -> place(w, home, s[0] + 0.3, s[1], 0, "pink"))).isEqualTo("INVALID_HOME_SPOT");
         assertThat(code(() -> place(w, home, s[0], 120, 0, "pink"))).as("단지 길(차도) 위").isEqualTo("HOME_SPOT_BLOCKED");
         var placed = place(w, home, s[0], s[1], 0, "pink");
