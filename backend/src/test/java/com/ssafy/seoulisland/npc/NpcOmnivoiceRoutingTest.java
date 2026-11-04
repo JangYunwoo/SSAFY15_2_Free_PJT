@@ -16,7 +16,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
-import com.ssafy.seoulisland.mvp.ApiProblem;
 import tools.jackson.databind.json.JsonMapper;
 
 class NpcOmnivoiceRoutingTest {
@@ -24,42 +23,19 @@ class NpcOmnivoiceRoutingTest {
     static final List<String> OMNI = List.of("tts-omnivoice");
     static final NpcVoiceSettings.Settings DESIGN = new NpcVoiceSettings.Settings("female", "young_adult", "high", "normal", 1.0, 101L);
 
-    @Test void settingsListContainsOnlySixSupportedDesigns() {
+    @Test void settingsListContainsAllSixteenAiNpcDesigns() {
         var settings = new NpcVoiceSettings(mock(JdbcTemplate.class));
         @SuppressWarnings("unchecked") ObjectProvider<NpcRelay> provider = mock(ObjectProvider.class);
         var controller = new NpcAdminController(mock(AdminGuard.class), mock(NpcChatService.class), provider,
             mock(AdminAuditLog.class), mock(NpcVoice.class), settings);
         var me = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "admin");
         assertThat(NpcVoices.ALL).hasSize(16);
-        assertThat((Map<?, ?>) controller.voices(me).get("voices")).hasSize(6);
+        assertThat((Map<?, ?>) controller.voices(me).get("voices")).hasSize(16);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"catchball", "parade", "claw", "locks", "garden", "chicken", "fish", "fruit", "gunner", "actor"})
-    void unsupportedDesignLeavesLegacyVoiceAvailable(String code) throws Exception {
-        var jdbc = mock(JdbcTemplate.class);
-        var settings = new NpcVoiceSettings(jdbc);
-        assertThat(settings.customized(code)).isNull();
-        assertThatThrownBy(() -> settings.get(code)).isInstanceOfSatisfying(ApiProblem.class,
-            e -> assertThat(e.code()).isEqualTo("NPC_NOT_FOUND"));
-        assertThatThrownBy(() -> settings.save(code, DESIGN, 0L)).isInstanceOf(ApiProblem.class);
-        verifyNoInteractions(jdbc);
-        var relay = NpcRelayTest.relay(WAIT);
-        relay.claim("legacy", List.of("tts"), Duration.ZERO, Duration.ZERO);
-        relay.claim("omni", OMNI, Duration.ZERO, Duration.ZERO);
-        var voice = voice(relay);
-        var spoken = NpcRelayTest.async(() -> voice.speak(code, "hello", 1.0, 1.0, null));
-        awaitPending(relay);
-        assertThat(relay.claim("omni", OMNI, Duration.ZERO, Duration.ZERO)).isEmpty();
-        var job = relay.claim("legacy", List.of("tts"), Duration.ZERO, WAIT).orElseThrow();
-        assertThat(job.kind()).isEqualTo("tts");
-        relay.finish(job.id(), Map.of("audio", "Bw=="));
-        assertThat(spoken.get(5, TimeUnit.SECONDS)).containsExactly((byte) 7);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk"})
-    void defaultAndCustomizedSupportedVoicesRequireOmniCapability(String code) throws Exception {
+    @ValueSource(strings = {"seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk", "actor", "catchball", "chicken", "claw", "fish", "fruit", "garden", "gunner", "locks", "parade"})
+    void everyAiNpcDefaultAndCustomizedVoiceRequiresOmniCapability(String code) throws Exception {
         for (boolean customized : List.of(false, true)) {
             var relay = NpcRelayTest.relay(WAIT);
             relay.claim("legacy", List.of("tts"), Duration.ZERO, Duration.ZERO);
@@ -79,6 +55,14 @@ class NpcOmnivoiceRoutingTest {
             relay.finish(job.id(), Map.of("audio", "Bw==", "voiceDesignApplied", true));
             assertThat(spoken.get(5, TimeUnit.SECONDS)).containsExactly((byte) 7);
         }
+    }
+
+    @Test void unknownNpcFallsBackToBrowserWithoutCreatingLegacyJob() throws Exception {
+        var relay = NpcRelayTest.relay(WAIT);
+        relay.claim("legacy", List.of("tts"), Duration.ZERO, Duration.ZERO);
+        assertThat(voice(relay).speak("rangi", "hello", 1.0, 1.0, null)).isNull();
+        assertThat(relay.pendingCount()).isZero();
+        assertThat(relay.claim("legacy", List.of("tts"), Duration.ZERO, Duration.ZERO)).isEmpty();
     }
 
     @Test void omniCapacityLatencyAndAdminStatusCountOneWorkerOnce() throws Exception {

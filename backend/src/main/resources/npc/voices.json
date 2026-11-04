@@ -1,5 +1,5 @@
 {
-  "_about": "AI 주민 목소리 (6인방 + 설계 ai-npc-world S4 새 주민 10명) (4번 작업 2단계). Claude 가 성격에 맞게 정한 첫 값 — 사용자가 듣고 고친다. server: MeloTTS (speed · pitch, pitch 는 0.88~1.12) · browser: speechSynthesis (prefer 이름 일부 순서대로, 못 찾으면 첫 한국어 목소리 + pitchIfNoMatch) · moods: 섬 시각 구간별 브라우저 값 덮어쓰기 (from 이 to 보다 늦으면 자정을 넘음)",
+  "_about": "AI 주민 목소리 16명. server: OmniVoice (speed · pitch, pitch 는 0.88~1.12) · browser: speechSynthesis (OmniVoice를 쓸 수 없을 때 대체, prefer 이름 일부 순서대로, 못 찾으면 첫 한국어 목소리 + pitchIfNoMatch) · moods: 섬 시각 구간별 브라우저 값 덮어쓰기 (from 이 to 보다 늦으면 자정을 넘음)",
   "voices": {
     "seohyun": {
       "sample": "헐 미쳤다, 그거 완전 작품인데? 오늘 밤에 같이 홍대 갈래?",

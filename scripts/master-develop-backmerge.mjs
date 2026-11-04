@@ -19,14 +19,20 @@ export async function runMasterBackmerge({
   fetchImpl = globalThis.fetch,
   git = defaultGit,
   log = console.log,
+  sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
 } = {}) {
   const apiBase = required(env, 'CI_API_V4_URL');
   const projectId = required(env, 'CI_PROJECT_ID');
   const masterSha = required(env, 'CI_COMMIT_SHA');
   const token = required(env, 'NIGHTLY_RELEASE_TOKEN');
 
-  git(['fetch', '--quiet', '--no-tags', 'origin', 'develop']);
-  const developSha = git(['rev-parse', 'FETCH_HEAD']);
+  const isShallow = git(['rev-parse', '--is-shallow-repository']) === 'true';
+  if (isShallow) {
+    git(['fetch', '--quiet', '--no-tags', '--unshallow', 'origin', 'master', 'develop']);
+  } else {
+    git(['fetch', '--quiet', '--no-tags', 'origin', 'develop']);
+  }
+  const developSha = git(['rev-parse', 'origin/develop']);
   const diffStatus = git(['diff', '--quiet', developSha, masterSha], { statusOnly: true });
   if (diffStatus === 0) {
     log('Master backmerge: develop and master have identical content; nothing to sync.');
@@ -51,7 +57,11 @@ export async function runMasterBackmerge({
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const text = await response.text();
-    if (!response.ok) throw new Error(`GitLab API ${method} ${path} failed (${response.status}): ${text.slice(0, 300)}`);
+    if (!response.ok) {
+      const error = new Error(`GitLab API ${method} ${path} failed (${response.status}): ${text.slice(0, 300)}`);
+      error.status = response.status;
+      throw error;
+    }
     return text ? JSON.parse(text) : null;
   };
 
@@ -82,18 +92,36 @@ export async function runMasterBackmerge({
   mr = await request(`/merge_requests/${mr.iid}`);
   const pipelineStatus = mr.head_pipeline?.status;
   if (!ACTIVE_PIPELINES.has(pipelineStatus)) {
-    const pipeline = await request(`/merge_requests/${mr.iid}/pipelines`, { method: 'POST' });
-    log(`Master backmerge: started affected-test pipeline ${pipeline.id}.`);
+    try {
+      const pipeline = await request(`/merge_requests/${mr.iid}/pipelines`, { method: 'POST' });
+      log(`Master backmerge: started affected-test pipeline ${pipeline.id}.`);
+    } catch (error) {
+      if (error.status !== 405) throw error;
+      log('Master backmerge: GitLab already started the merge-request pipeline.');
+    }
   }
 
-  await request(`/merge_requests/${mr.iid}/merge`, {
-    method: 'PUT',
-    body: {
-      merge_when_pipeline_succeeds: true,
-      sha: mr.sha,
-      should_remove_source_branch: false,
-    },
-  });
+  for (let attempt = 1; attempt <= 10; attempt += 1) {
+    try {
+      await request(`/merge_requests/${mr.iid}/merge`, {
+        method: 'PUT',
+        body: {
+          merge_when_pipeline_succeeds: true,
+          sha: mr.sha,
+          should_remove_source_branch: false,
+        },
+      });
+      break;
+    } catch (error) {
+      if (error.status !== 405 || attempt === 10) throw error;
+      log(`Master backmerge: MR !${mr.iid} is still being prepared; retrying auto-merge.`);
+      await sleep(1_000);
+      mr = await request(`/merge_requests/${mr.iid}`);
+      if (mr.has_conflicts || mr.detailed_merge_status === 'conflict') {
+        throw new Error(`Master backmerge: MR !${mr.iid} has conflicts and requires manual resolution.`);
+      }
+    }
+  }
   log(`Master backmerge: MR !${mr.iid} will merge after pipeline success.`);
   return { action: 'auto-merge', iid: mr.iid };
 }

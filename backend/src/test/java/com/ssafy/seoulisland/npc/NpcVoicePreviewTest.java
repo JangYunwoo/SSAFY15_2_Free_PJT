@@ -76,15 +76,16 @@ class NpcVoicePreviewTest {
         org.mockito.Mockito.verifyNoInteractions(settings);
     }
     @Test
-    void unsupportedNpcAllowsLegacyPreviewButRejectsDesign() {
+    void newlySupportedNpcAllowsDefaultAndDesignPreview() {
         var json = tools.jackson.databind.json.JsonMapper.builder().build();
         var design = new NpcVoiceSettings.Settings("female", "young_adult", "high", "normal", 1.0, 101L);
         var profile = NpcVoices.find("catchball").orElseThrow();
         when(voice.speak("catchball", "hello", profile.server().speed(), profile.server().pitch(), null)).thenReturn(new byte[]{3});
+        when(voice.speak("catchball", "hello", design.speed(), profile.server().pitch(), design)).thenReturn(new byte[]{4});
         assertThat(controller.voicePreview(me, new NpcAdminController.VoicePreviewRequest("catchball", "hello", null)).getBody()).containsExactly((byte) 3);
-        assertThatThrownBy(() -> controller.voicePreview(me, new NpcAdminController.VoicePreviewRequest("catchball", "hello", json.valueToTree(design))))
-            .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("NPC_NOT_FOUND"));
+        assertThat(controller.voicePreview(me, new NpcAdminController.VoicePreviewRequest("catchball", "hello", json.valueToTree(design))).getBody()).containsExactly((byte) 4);
         verify(voice).speak("catchball", "hello", profile.server().speed(), profile.server().pitch(), null);
+        verify(voice).speak("catchball", "hello", design.speed(), profile.server().pitch(), design);
         org.mockito.Mockito.verifyNoMoreInteractions(voice);
     }
 

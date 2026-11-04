@@ -69,7 +69,8 @@ function ItemShop({ engine, player, kind }) {
   const face = FACE_SLOTS.includes(slot);
   const choices = FACE_SLOTS.includes(slot) ? FACE_SLOTS : ['furniture', 'hairItem'].includes(slot) ? [slot] : WEAR;
   // 미용실: 자기 성별 기본 머리는 옷장에서 무료라 팔지 않음
-  const list = slotItems(slot).filter((it) => slot !== 'hairItem' || it.patch?.hairStyle !== baseHair(player.look?.gender));
+  // 가구점: 다른 가게에서 파는 가구(창문 = 논현 홈데코)는 빼고 · 내 가구 배치(homeEdit)에는 산 것 모두
+  const list = slotItems(slot).filter((it) => (slot !== 'hairItem' || it.patch?.hairStyle !== baseHair(player.look?.gender)) && (kind !== 'furniture' || !it.shop));
   // 장착하면 엔진이 미리보기를 지우므로 입어 보던 얼굴을 다시 씌움
   const action = async (fn, keep = trial) => {
     setMessage('');

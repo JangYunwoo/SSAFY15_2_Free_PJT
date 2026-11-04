@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { createQuestMarker, questMarkerHeight, questMarkerSymbol, QUEST_MARKER_SIZE } from '../src/game/questMarker.js';
 import { PERSON } from '../src/game/seoulMap.js';
 import { U, WORLD_CURVE } from '../src/game/toon.js';
@@ -56,7 +58,32 @@ test('outlined yellow symbols follow world curvature, switch states and release 
     let textures=0,materials=0;
     for(const material of [offer,reward]){material.map.addEventListener('dispose',()=>textures++);material.addEventListener('dispose',()=>materials++);}
     marker.dispose();assert.equal(textures,2);assert.equal(materials,2);
+    const highlighted = createQuestMarker({ throughWalls: true });
+    highlighted.update('!', 1, 2, 3);
+    assert.equal(highlighted.sprite.material.depthTest, false);
+    assert.equal(highlighted.sprite.material.depthWrite, false);
+    assert.ok(highlighted.sprite.renderOrder > sprite.renderOrder);
+    highlighted.dispose();
   }finally{if(oldDocument===undefined)delete globalThis.document;else globalThis.document=oldDocument;}
+});
+
+test('Remi marker follows the quest NPC only during the nearby active story step', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const source = engine.slice(engine.indexOf('  function updateRemiStoryMarker('), engine.indexOf('  // 같은 수첩으로'));
+  const mainStory = { snapshot: { status: 'ACTIVE', currentStep: 'TALK_TO_LOCAL' } };
+  const calls = [], llmNpcs = new Map();
+  const update = runInNewContext(`${source}\nupdateRemiStoryMarker;`, {
+    mainStory, mode: 'world', save: { authenticated: true }, llmNpcs,
+    remiEntrance: { villager: { x: 4, z: 8 } }, questMarkerHeight: () => 2,
+    remiStoryMarker: { update: (...args) => calls.push(args) },
+  });
+  update({ x: 0, z: 0 }, true);
+  llmNpcs.set('karaoke', { npc: { x: 9, z: 5 } });
+  update({ x: 0, z: 0 }, true);
+  update({ x: 100, z: 0 }, true);
+  mainStory.snapshot.currentStep = 'DISCOVER_FIRST_PLACE';
+  update({ x: 0, z: 0 }, true);
+  assert.deepEqual(calls, [['!', 4, 2, 8], ['!', 9, 2, 5], [null], [null]]);
 });
 
 test('near and distant quest anchors receive the same vertical bend as the NPC head',()=>{

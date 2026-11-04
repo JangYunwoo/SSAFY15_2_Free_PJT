@@ -5,8 +5,8 @@ export const DEFAULT_LOCALE = 'ko';
 export const BROWSER_FALLBACK_LOCALE = 'en';
 
 export const LOCALES = Object.freeze({
-  ko: Object.freeze({ code: 'ko', tag: 'ko-KR', dir: 'ltr', label: '한국어', flag: '🇰🇷', messages: ko }),
-  en: Object.freeze({ code: 'en', tag: 'en-US', dir: 'ltr', label: 'English', flag: '🇺🇸', messages: en }),
+  ko: Object.freeze({ code: 'ko', tag: 'ko-KR', dir: 'ltr', label: '한국어', flag: '/flags/kr.svg', messages: ko }),
+  en: Object.freeze({ code: 'en', tag: 'en-US', dir: 'ltr', label: 'English', flag: '/flags/us.svg', messages: en }),
 });
 
 export const LANGUAGES = Object.freeze(Object.values(LOCALES).map(({ code, tag, dir, label, flag }) => Object.freeze({ code, tag, dir, label, flag })));

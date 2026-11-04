@@ -1,4 +1,8 @@
-export const NAMES = { seohyun: '민서현', yujin: '한유진', dohyun: '강도현', woojoo: '신우주', seoa: '윤서아', jinuk: '하진욱' };
+export const NAMES = {
+  seohyun: '민서현', yujin: '한유진', dohyun: '강도현', woojoo: '신우주', seoa: '윤서아', jinuk: '하진욱',
+  actor: '나은재', catchball: '강민', chicken: '고판석', claw: '도태훈', fish: '마도윤',
+  fruit: '오복순', garden: '한새봄', gunner: '권태풍', locks: '서하늘', parade: '라온',
+};
 export const OPTIONS = {
   gender: [['male', '남성'], ['female', '여성']],
   age: [['child', '어린이'], ['teenager', '청소년'], ['young_adult', '청년'], ['middle_aged', '중년'], ['elderly', '노년']],

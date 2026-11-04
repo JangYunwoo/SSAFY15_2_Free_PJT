@@ -53,8 +53,8 @@ grep -Fq "    - if: '\$CI_COMMIT_BRANCH == \"master\" && \$CI_PIPELINE_SOURCE ==
   echo "master backmerge push rule missing" >&2
   exit 1
 }
-grep -Fq 'git show FETCH_HEAD:scripts/master-develop-backmerge.mjs' <<<"$backmerge" || {
-  echo "master backmerge must load the current develop script" >&2
+grep -Fq 'node scripts/master-develop-backmerge.mjs' <<<"$backmerge" || {
+  echo "master backmerge must run the script from the deployed master commit" >&2
   exit 1
 }
 

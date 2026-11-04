@@ -5270,6 +5270,7 @@
       ],
       "png": "window-sage-gingham",
       "mount": "wall",
+      "shop": "homedecor",
       "slot": "furniture"
     },
     {
@@ -5306,6 +5307,71 @@
         2.0
       ],
       "png": "rug-white-lace",
+      "mount": "rug",
+      "slot": "furniture"
+    },
+    {
+      "id": "red_gingham_window",
+      "kind": "furniture",
+      "name": "레드 깅엄 커튼 원목 창문",
+      "price": 600,
+      "style": "red_gingham_window",
+      "colors": [
+        "#8a5a3a",
+        "#6a4428",
+        "#a8d0e8",
+        "#c85a50",
+        "#f2d8d0",
+        "#a8443c"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "window-red-gingham",
+      "mount": "wall",
+      "shop": "homedecor",
+      "slot": "furniture"
+    },
+    {
+      "id": "autumn_leaf_rug",
+      "kind": "furniture",
+      "name": "낙엽 무늬 러그",
+      "price": 600,
+      "style": "autumn_leaf_rug",
+      "colors": [
+        "#f6f0e2",
+        "#e6dcc8",
+        "#8ea878",
+        "#a8b898",
+        "#e8d07a",
+        "#e8a060",
+        "#7e9a6a"
+      ],
+      "size": [
+        4.0,
+        3.0
+      ],
+      "png": "rug-autumn-leaf",
+      "mount": "rug",
+      "slot": "furniture"
+    },
+    {
+      "id": "cream_plain_rug",
+      "kind": "furniture",
+      "name": "크림 무지 러그",
+      "price": 420,
+      "style": "cream_plain_rug",
+      "colors": [
+        "#f2eada",
+        "#e6dcc8",
+        "#d8ccb4"
+      ],
+      "size": [
+        4.0,
+        3.0
+      ],
+      "png": "rug-cream-plain",
       "mount": "rug",
       "slot": "furniture"
     }

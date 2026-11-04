@@ -4,8 +4,8 @@ import { U } from './toon.js';
 
 export const QUEST_MARKER_SIZE = Object.freeze({ width: 0.7, height: 0.875, headGap: 0.08 });
 
-// 카메라 방향을 따라가는 표식. 깊이 검사를 유지해 건물 뒤에서는 가린다.
-export function createQuestMarker() {
+// 일반 퀘스트 표식은 건물에 가린다. 꼭 찾아야 하는 스토리 주민만 깊이 검사를 생략한다.
+export function createQuestMarker({ throughWalls = false } = {}) {
   const materials = Object.fromEntries(['!', '?'].map((text) => {
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 640;
     const ctx = canvas.getContext('2d');
@@ -28,7 +28,7 @@ export function createQuestMarker() {
     ctx.lineWidth = 34; ctx.strokeStyle = text === '?' ? '#ffe94a' : '#fff15a'; draw();
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
-    const material = new THREE.SpriteMaterial({ map, depthTest: true, depthWrite: false, toneMapped: false });
+    const material = new THREE.SpriteMaterial({ map, depthTest: !throughWalls, depthWrite: false, toneMapped: false });
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uCurve = U.uCurve;
       shader.vertexShader = shader.vertexShader
@@ -43,6 +43,7 @@ export function createQuestMarker() {
   const sprite = new THREE.Sprite(materials['!']);
   sprite.scale.set(QUEST_MARKER_SIZE.width, QUEST_MARKER_SIZE.height, 1); sprite.visible = false;
   sprite.name = 'npc-quest-marker';
+  if (throughWalls) sprite.renderOrder = 10;
   return {
     sprite,
     update(symbol, x, y, z) {

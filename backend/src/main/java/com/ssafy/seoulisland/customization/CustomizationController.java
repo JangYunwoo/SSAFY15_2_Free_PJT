@@ -80,7 +80,7 @@ public class CustomizationController {
             throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION,
                     "기본 차는 주지 않아요. 자동차 매장에서 사 주세요.", "reason", "BASE_VEHICLE_DISCONTINUED");
         }
-        storyGate.requireGarage(me.playerId()); // 메인 스토리 3단계 '첫 자동차' 전에는 기본 차를 주지 않는다
+        storyGate.requireGarage(me.playerId()); // 메인 스토리 2단계 '첫 자동차' 두 발 레이스 전에는 기본 차를 주지 않는다
         return respond(customizations.grantBaseVehicle(me.playerId(), idempotencyKey));
     }
 

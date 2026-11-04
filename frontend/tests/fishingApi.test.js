@@ -37,4 +37,5 @@ test('daily fish sale limit text shows what is left and when it resets', async (
   assert.equal(fishSaleLimitText(null), '');
   assert.match(fishSaleLimitText({ cap: 1500, sold: 300, remaining: 1200 }), /1,200 \/ 1,500냥 남음/);
   assert.match(fishSaleLimitText({ cap: 1500, sold: 1600, remaining: 0 }), /다 채웠어요/);
+  assert.equal(fishSaleLimitText({ enabled: false, cap: 2000, sold: 5000, remaining: 0 }), '', '한도를 끄면 문구 없음');
 });

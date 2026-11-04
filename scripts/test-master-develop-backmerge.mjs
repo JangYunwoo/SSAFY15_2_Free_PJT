@@ -13,9 +13,13 @@ function response(status, body) {
   return { ok: status >= 200 && status < 300, status, text: async () => body == null ? '' : JSON.stringify(body) };
 }
 
-function gitState({ diffStatus = 1, ancestorStatus = 1 } = {}) {
+function gitState({ diffStatus = 1, ancestorStatus = 1, shallow = false, calls } = {}) {
   return (args, options = {}) => {
-    if (!options.statusOnly) return args[0] === 'rev-parse' ? 'develop-sha' : '';
+    calls?.push(args);
+    if (!options.statusOnly && args[0] === 'rev-parse') {
+      return args[1] === '--is-shallow-repository' ? String(shallow) : 'develop-sha';
+    }
+    if (!options.statusOnly) return '';
     return args[0] === 'diff' ? diffStatus : ancestorStatus;
   };
 }
@@ -40,6 +44,18 @@ test('a master commit already contained by develop is a no-op', async () => {
   });
   assert.deepEqual(result, { action: 'noop' });
   assert.equal(calls, 0);
+});
+
+test('unshallows CI history before checking whether develop contains master', async () => {
+  const gitCalls = [];
+  const result = await runMasterBackmerge({
+    env,
+    git: gitState({ ancestorStatus: 0, shallow: true, calls: gitCalls }),
+    fetchImpl: async () => { throw new Error('GitLab should not be called'); },
+    log: () => {},
+  });
+  assert.deepEqual(result, { action: 'noop' });
+  assert.deepEqual(gitCalls[1], ['fetch', '--quiet', '--no-tags', '--unshallow', 'origin', 'master', 'develop']);
 });
 
 test('creates a master-to-develop MR and enables SHA-pinned auto-merge', async () => {
@@ -88,6 +104,51 @@ test('reuses an open MR and replaces a failed pipeline', async () => {
     log: () => {},
   });
   assert.match(calls[2].url, /merge_requests\/32\/pipelines$/);
+});
+
+test('continues when GitLab already started the merge-request pipeline', async () => {
+  const calls = [];
+  const replies = [
+    response(200, []),
+    response(201, { iid: 33, sha: 'master-sha' }),
+    response(200, { iid: 33, sha: 'master-sha', head_pipeline: null }),
+    response(405, { message: 'Method Not Allowed' }),
+    response(200, { iid: 33 }),
+  ];
+  const result = await runMasterBackmerge({
+    env,
+    git: gitState(),
+    fetchImpl: async (url, options) => { calls.push({ url, options }); return replies.shift(); },
+    log: () => {},
+  });
+  assert.deepEqual(result, { action: 'auto-merge', iid: 33 });
+  assert.match(calls[3].url, /merge_requests\/33\/pipelines$/);
+  assert.match(calls[4].url, /merge_requests\/33\/merge$/);
+});
+
+test('retries auto-merge while a new merge request is still being prepared', async () => {
+  const calls = [];
+  const replies = [
+    response(200, []),
+    response(201, { iid: 34, sha: 'master-sha' }),
+    response(200, { iid: 34, sha: 'master-sha', head_pipeline: { status: 'pending' } }),
+    response(405, { message: 'Method Not Allowed' }),
+    response(200, { iid: 34, sha: 'master-sha', detailed_merge_status: 'ci_still_running' }),
+    response(200, { iid: 34 }),
+  ];
+  let sleeps = 0;
+  const result = await runMasterBackmerge({
+    env,
+    git: gitState(),
+    fetchImpl: async (url, options) => { calls.push({ url, options }); return replies.shift(); },
+    log: () => {},
+    sleep: async () => { sleeps += 1; },
+  });
+  assert.deepEqual(result, { action: 'auto-merge', iid: 34 });
+  assert.equal(sleeps, 1);
+  assert.match(calls[3].url, /merge_requests\/34\/merge$/);
+  assert.match(calls[4].url, /merge_requests\/34$/);
+  assert.match(calls[5].url, /merge_requests\/34\/merge$/);
 });
 
 test('errors never include the release token', async () => {
