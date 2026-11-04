@@ -21,7 +21,7 @@ public class AdminMainStoryService {
             3, "RIDE_TO_BORI",
             4, "CONSULT_REALTOR",
             5, "FULFILL_NPC_COMMISSION",
-            6, "COMBINE_CLUES");
+            6, "CLUE_JAMSIL");
 
     private final JdbcClient db;
     private final AdminAuditLog audit;
@@ -303,8 +303,6 @@ public class AdminMainStoryService {
                  WHERE player_id=? RETURNING started_at
                 """).params(chapter, START_STEPS.get(chapter), chapter, playerId)
                 .query((rs, n) -> rs.getTimestamp(1).toInstant()).single();
-
-        story.grantStoryTreasuresThrough(playerId, chapter - 1); // 깬 차수 보물 (건너뛰어 켠 경우) · 냥은 주지 않음
 
         Map<String, Object> previousState = previousState(before);
         Map<String, Object> payload = new LinkedHashMap<>();

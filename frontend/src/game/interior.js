@@ -25,6 +25,9 @@ import { fittingBooth, boothBackground } from './fittingBooth.js';
 import { homeLevel as levelOf, homeRoom, stairsRect } from './homeSites.js';
 import { pickStandSpot, seatAway, slideStep, PERSON_CLEAR } from './seatStand.js';
 import { decorMat, tileUv, TILE_M } from './homeDecor.js';
+import { angledEditFit } from './editCamera.js';
+
+const _clickRay = new THREE.Raycaster(), _clickAt = new THREE.Vector2(), _floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _clickHit = new THREE.Vector3();
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게 (넓힌 단독주택은 this.halfX · halfZ)
 const HALF_X = 4.6, HALF_Z = 3.6;
@@ -133,6 +136,8 @@ export class Interior {
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
     this.editMode = false;
     this.editBlend = 0;
+    this.editAngle = Math.PI / 4; // 집 꾸미기 시점: 바로 위가 아니라 앞 위 45도에서 비스듬히 (가구 앞모습이 보이게) · 0 이면 위에서
+    this.editInset = 0; // 비스듬한 꾸미기 시점에서 화면 왼쪽을 가린 판의 몫 (0..1 · 가구점 놓아 보기) → 남은 곳에 방이 꽉 차게
     this.editFocus = { x: 0, z: 0 };
     this.colliders = [];
     this.spots = [];
@@ -200,11 +205,13 @@ export class Interior {
       this.signMesh = m;
     }
     // 입구 벽: 겉모습 문·창을 안에서 본 모습 (interiorEntrance.js) · 창턱 꽃 상자는 걷기 막음
+    const frontFrom = S.children.length;
     if (this.front) {
       this.colliders.push(...entranceWall(S, { halfX: this.halfX, halfZ: this.halfZ, wall: info.wall, accent: this.baseboard, front: this.front,
         doorArt: this.decor.door ? decorMat(this.decor.door) : null }));
       this.wallpaper(0, this.halfZ + 0.199, this.halfX * 2 + 0.4, Math.PI); // 입구 벽 안쪽 면 (문 · 창은 그 앞)
     }
+    this.frontParts = S.children.slice(frontFrom); // 꾸미기(앞 위 45도 시점) 중에는 숨김 — 앞 벽이 방 앞쪽 바닥 · 가구를 가림
     if (this.floors > 1) this.buildUpstairs();
   }
   // 무늬 벽지 한 면: 벽 안쪽 면에 붙인 판 (x, z: 판 가운데 · w: 폭 · ry: 방 안쪽을 보게 돌리는 각) — 타일 줄은 바닥에서 시작
@@ -279,10 +286,12 @@ export class Interior {
     // 2층 방: 같은 크기 · 조금 더 밝은 벽 · 앞벽에 창 · 계단 구멍(난간) — 내려가기는 구멍 앞에서 E
     const cx = FLOOR2_X, wall2 = info.wall, floor2 = this.customFloor || '#e8c9a0';
     this.buildShell(cx, floor2, wall2, this.baseboard);
+    const frontFrom = S.children.length; // 2층 앞 벽 · 걸레받이 · 창 (꾸미기 중에는 숨김)
     box(hx * 2 + 0.6, WALL_H, 0.3, wall2, cx, WALL_H / 2, hz + 0.35, S);
     this.wallpaper(cx, hz + 0.199, hx * 2 + 0.4, Math.PI);
     box(hx * 2 + 0.6, 0.25, 0.32, this.baseboard, cx, 0.12, hz + 0.32, S);
     for (const fx of [-2.2, 2.2]) { box(1.6, 1.1, 0.1, '#ffffff', cx + fx, 1.9, hz + 0.18, S); box(1.42, 0.92, 0.08, '#bfe6f7', cx + fx, 1.9, hz + 0.12, S); }
+    this.frontParts.push(...S.children.slice(frontFrom));
     const hole = new THREE.Mesh(new THREE.PlaneGeometry(st.x1 - st.x0, st.z1 - st.z0), toonMat('#7a5a3c'));
     hole.rotation.x = -Math.PI / 2; hole.position.set(cx + (st.x0 + st.x1) / 2, 0.01, (st.z0 + st.z1) / 2); S.add(hole);
     box(0.08, 0.9, st.z1 - st.z0, rail, cx + st.x0, 0.45, (st.z0 + st.z1) / 2, S);
@@ -605,6 +614,26 @@ export class Interior {
     this.rebuildFurniture();
     this.startPlacing(f.h.itemId, f.h);
   }
+  // 비스듬한 꾸미기 시점의 카메라 거리 · 바라보는 곳 (editCamera.angledEditFit) — 화면 비율 · 방 크기가 같으면 다시 셈하지 않음
+  angledEditFit() {
+    const cam = this.camera, key = `${cam.aspect}|${cam.fov}|${this.editAngle}|${this.halfX}|${this.halfZ}|${this.editInset}`;
+    if (this.editFitKey !== key) {
+      this.editFitKey = key;
+      this.editFit = angledEditFit({ aspect: cam.aspect, fov: cam.fov, angle: this.editAngle, halfX: this.halfX, halfZ: this.halfZ, wallH: WALL_H, inset: this.editInset || 0 });
+    }
+    return this.editFit;
+  }
+  // 꾸미기 중 화면 클릭 (x, y: -1..1): 놓는 중인 가구를 그 바닥으로 (비스듬한 시점이라 바닥 평면과 만나는 곳) · 선반장 위면 빈 단
+  movePlacingTo(x, y) {
+    const p = this.placing;
+    if (!this.editMode || !p || !this.propertyId) return false;
+    this.camera.updateMatrixWorld();
+    _clickRay.setFromCamera(_clickAt.set(x, y), this.camera);
+    if (!_clickRay.ray.intersectPlane(_floorPlane, _clickHit)) return false;
+    Object.assign(p, clampPlacementCenter(p.it.id, Math.round((_clickHit.x - this.ox) * 4) / 4, Math.round(_clickHit.z * 4) / 4, p.rot, this.placementLimits));
+    p.shelf = Math.max(0, fitShelf(p.it.id, p.x, p.z, p.rot, this.floorLayout(), this.placementLimits, p.shelf));
+    return true;
+  }
   pickFurnitureAt(x, y) {
     if (!this.editMode || this.placing) return null;
     this.camera.updateMatrixWorld();
@@ -774,10 +803,10 @@ export class Interior {
       const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
       const height = Math.max(9, (this.halfZ * 2 + 0.5) / (2 * Math.tan(halfFov)),
         (this.halfX * 2 + 0.5) / (2 * this.camera.aspect * Math.tan(halfFov))) * 1.35 * 1.5 * (this.editZoom || 1); // editZoom: 가구점 놓아 보기는 더 가까이
-      if (this.editAngle) { // editAngle: 위가 아니라 앞 위에서 비스듬히 (가구점 놓아 보기 · 내려다보는 각도 rad) · 뒷벽 가구가 보이게 조금 안쪽을 봄
-        const a = this.editAngle, aim = -this.halfZ * 0.15;
-        wantPos = _camPos.set(this.editFocus.x + this.ox, height * Math.sin(a), this.editFocus.z + aim + height * Math.cos(a));
-        wantLook = _camLook.set(this.editFocus.x + this.ox, 0.4, this.editFocus.z + aim);
+      if (this.editAngle) { // editAngle: 위가 아니라 앞 위에서 비스듬히 (내려다보는 각도 rad) · 방(바닥 + 벽)이 화면에 꽉 차는 거리 · 위아래 가운데
+        const a = this.editAngle, { d, aim } = this.angledEditFit(), dist = d * (this.editZoom || 1);
+        wantPos = _camPos.set(this.editFocus.x + this.ox, dist * Math.sin(a), this.editFocus.z + aim + dist * Math.cos(a));
+        wantLook = _camLook.set(this.editFocus.x + this.ox, 0, this.editFocus.z + aim);
       } else {
         wantPos = _camPos.set(this.editFocus.x + this.ox, height, this.editFocus.z);
         wantLook = _camLook.set(this.editFocus.x + this.ox, 0, this.editFocus.z);
@@ -839,6 +868,8 @@ export class Interior {
     }
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
+    const hideFront = topDown && !!this.editAngle; // 비스듬히 꾸미는 중: 앞 벽을 숨겨 방 앞쪽까지 보이게
+    if (this.frontHidden !== hideFront) { this.frontHidden = hideFront; for (const m of this.frontParts || []) m.visible = !hideFront; }
     // 1인칭: 머리만 숨김 (몸·손은 보임) · 눈앞 가구가 잘리지 않게 near 를 당김 · 좁은 방이 답답하지 않게 시야를 넓힘
     const fpT = camMode === 'follow' ? this.view.fpT : 0, fpSeen = (this.fpSeen = fpT >= 0.5);
     this.player.visible = !this.editMode;

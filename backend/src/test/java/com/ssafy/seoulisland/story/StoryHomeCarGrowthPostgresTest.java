@@ -21,7 +21,8 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
  * 2번작업 5단계 집 · 차 · 레이싱 성장:
- * 첫 레이스 뒤 직접 번 순수입으로 첫 차 저축, 가구 배치 없이 상환 → 주간 유지비 정산(잔액 유지), 프리미엄 아파트 · 레이싱 숙련 현황.
+ * 첫 레이스 뒤 직접 번 순수입으로 첫 차 저축, 가구 배치 없이 상환 → 집 꾸미기 (유지비 · 오리배는 4단계에서 뺐다),
+ * 주간 유지비 정산 자체(서버 금액 · 주 1회), 프리미엄 아파트 · 레이싱 숙련 현황.
  */
 @SpringBootTest(properties = { "app.story.first-car-savings=2000", "app.story.upkeep-keep-balance=300" })
 @ActiveProfiles("test")
@@ -56,15 +57,12 @@ class StoryHomeCarGrowthPostgresTest {
         park(q, 4, "PLACE_FIRST_FURNITURE");
         complete(q, 3, "RECEIVE_FIRST_VEHICLE", "2 hours");
         complete(q, 4, "REPAY_STORY_LOAN", "1 hour");
-        assertThat(story.get(q).currentStep()).isEqualTo("SETTLE_UPKEEP");
+        assertThat(story.get(q).currentStep()).isEqualTo("DECORATE_FIRST_HOME");
     }
 
     @Test
-    void upkeepIsServerPricedOncePerWeekAndStoryNeedsRemainingBalance() {
+    void upkeepIsServerPricedOncePerWeek() {
         UUID p = player(500);
-        park(p, 4, "SETTLE_UPKEEP");
-        complete(p, 3, "RECEIVE_FIRST_VEHICLE", "2 hours");
-        complete(p, 4, "REPAY_STORY_LOAN", "1 hour");
         Instant now = Instant.now();
 
         assertThatThrownBy(() -> settle(p, "u1", now)).isInstanceOf(ApiProblem.class).hasMessageContaining("유지비를 낼");
@@ -74,9 +72,8 @@ class StoryHomeCarGrowthPostgresTest {
         var bill = upkeep.bill(p, now);
         assertThat(bill.homeAmount()).isEqualTo(80);
         assertThat(bill.vehicleAmount()).isEqualTo(60);
-        assertThat(story.get(p).stepProgress().target()).isEqualTo(140 + 300);
 
-        // 잔액 500 → 낸 뒤 360 (300 이상) → 다음 단계
+        // 잔액 500 → 낸 뒤 360
         var first = settle(p, "u2", now);
         assertThat(first.body().get("total").longValue()).isEqualTo(140);
         assertThat(balance(p)).isEqualTo(360);
@@ -87,43 +84,26 @@ class StoryHomeCarGrowthPostgresTest {
         assertThatThrownBy(() -> settle(p, "u3", now)).isInstanceOf(ApiProblem.class).hasMessageContaining("이번 주");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='UPKEEP_PAYMENT'",
                 Integer.class, p)).isOne();
-        assertThat(story.get(p).currentStep()).isEqualTo("TRY_TEAM_SPORT");
 
         // 다음 주에는 다시 낼 수 있다
         settle(p, "u4", now.plus(Duration.ofDays(7)));
         assertThat(balance(p)).isEqualTo(220);
     }
 
+    // Value: protects=4단계에서 뺀 유지비 · 오리배 단계에 머문 계정이 집 꾸미기로 넘어간다 (상환 전이면 상환부터); fails_when=SETTLE_UPKEEP · TRY_TEAM_SPORT 에 갇힘; seam=reconcile
     @Test
-    void upkeepLeavingTooLittleBalanceDoesNotAdvance() {
-        UUID p = player(200);
-        park(p, 4, "SETTLE_UPKEEP");
-        complete(p, 4, "REPAY_STORY_LOAN", "1 hour");
-        own(p, null, "STUDIO");
-        settle(p, "low", Instant.now()); // 200 → 120 (< 300)
-        var parked = story.get(p);
-        assertThat(parked.currentStep()).isEqualTo("SETTLE_UPKEEP");
-        assertThat(parked.stepProgress().settled()).isTrue();
-        assertThat(parked.stepProgress().target()).as("이미 냈으면 남길 잔액만 목표").isEqualTo(300);
-        assertThatThrownBy(() -> settle(player(10), "none", Instant.now())).isInstanceOf(ApiProblem.class);
+    void playersParkedOnRemovedUpkeepOrDuckboatStepsMoveToDecorating() {
+        for (String parked : new String[] { "SETTLE_UPKEEP", "TRY_TEAM_SPORT" }) {
+            UUID p = player(0);
+            park(p, 4, parked);
+            complete(p, 4, "REPAY_STORY_LOAN", "1 hour");
+            assertThat(story.get(p).currentStep()).as(parked).isEqualTo("DECORATE_FIRST_HOME");
 
-        // 먼저 내고 나중에 벌어도 된다 (1102): 120 + 170 = 290 (< 300) 아직, + 10 = 300 이면 완료 — 다음 주까지 기다리지 않음
-        coins(p, "QUEST_REWARD", 170, "0 seconds");
-        assertThat(story.get(p).currentStep()).isEqualTo("SETTLE_UPKEEP");
-        coins(p, "QUEST_REWARD", 10, "0 seconds");
-        assertThat(story.get(p).currentStep()).isEqualTo("TRY_TEAM_SPORT");
-        assertThat(jdbc.queryForObject("SELECT evidence_json->>'verifiedBy' FROM main_story_step_completions WHERE player_id=? AND step_code='SETTLE_UPKEEP'",
-                String.class, p)).isEqualTo("upkeep_then_balance");
-    }
-
-    @Test
-    void earningFirstWithoutPayingUpkeepDoesNotAdvance() {
-        UUID p = player(1000);
-        park(p, 4, "SETTLE_UPKEEP");
-        complete(p, 4, "REPAY_STORY_LOAN", "1 hour");
-        own(p, null, "STUDIO");
-        assertThat(story.get(p).currentStep()).as("유지비를 안 냈으면 잔액이 많아도 그대로").isEqualTo("SETTLE_UPKEEP");
-        assertThat(story.get(p).stepProgress().target()).isEqualTo(80 + 300);
+            UUID q = player(0);
+            park(q, 4, parked);
+            complete(q, 4, "BUY_FIRST_HOME", "1 hour");
+            assertThat(story.get(q).currentStep()).as(parked + " 상환 전").isEqualTo("REPAY_STORY_LOAN");
+        }
     }
 
     @Test

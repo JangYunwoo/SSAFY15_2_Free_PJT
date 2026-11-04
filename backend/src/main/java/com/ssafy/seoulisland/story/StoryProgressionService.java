@@ -47,21 +47,21 @@ public class StoryProgressionService {
     static final String SAVE_FOR_FIRST_CAR = "SAVE_FOR_FIRST_CAR";
     /** 2막 마무리: 집 · 차 주간 유지비를 내고도 잔액을 남긴다 (2번작업 5단계, UpkeepService). */
     static final String SETTLE_UPKEEP = "SETTLE_UPKEEP";
+    /** 4단계 마지막: 상환 뒤 집 꾸미기 아이템(가구점 가구 · 논현 홈데코) 하나 사기. 유지비 · 오리배 단계를 대신한다. */
+    static final String DECORATE_FIRST_HOME = "DECORATE_FIRST_HOME";
     /** 없어진 1장 왕복 단계 → 이어 갈 단계 (RETURN_WITH_DISCOVERY 는 finishChapterOne 이 끝낸다). */
     private static final Map<String, String> LEGACY_RETURN_STEPS = Map.of(
             "RETURN_AFTER_TOUR", "OPEN_MAP", "RETURN_AFTER_MAP", "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE",
             "FIRST_DOODLE", "DISCOVER_FIRST_PLACE",
             // 1101 #5: 레미를 만난 뒤 시청 → 홍대 2호선 단계는 없어졌다 (지하철은 2장 보리에게 갈 때)
-            "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE");
+            "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE",
+            // 2026-11-04: 홍대 세 곳 둘러보기 단계를 없앴다 (홍대 도착 → 바로 레미)
+            "EXPLORE_HONGDAE", "TALK_TO_LOCAL");
     /**
-     * 1장 걸어서 홍대 · 홍대 둘러보기 (docs/1101todo리스트.md #5). 프런트 hongdaeTour.js 와 코드 · 자리가 같다.
+     * 1장 걸어서 홍대 (docs/1101todo리스트.md #5). 프런트 hongdaeTour.js 와 자리가 같다. 도착하면 바로 레미 단계.
      * 홍대 거리 = 놀이터 · 코인노래방 · 인형뽑기가 한 줄 (z 12~15), 앞 잔디 z 16~17 · 홍대입구역 출구 (-39.5, 4.3).
      */
     static final double HONGDAE_X = -38, HONGDAE_Z = 12, HONGDAE_RADIUS = 14;
-    static final List<WalkingCheckpoint> HONGDAE_SPOTS = List.of(
-            new WalkingCheckpoint("HONGDAE_SPOT_PARK", -44.5, 17.3, 3.4, "홍대 놀이터 앞 노란 원에 들어가 주세요.", "hongdaePark"),
-            new WalkingCheckpoint("HONGDAE_SPOT_CLAW", -31.5, 17.3, 3.4, "홍대 인형뽑기 가게 앞 노란 원에 들어가 주세요.", "clawshop"),
-            new WalkingCheckpoint("HONGDAE_SPOT_STATION", -39.5, 4.5, 3.4, "홍대입구역 출구 앞 노란 원에 들어가 주세요.", "hongdae"));
     /** 2장 첫 이동 (1101 #6): 보리(경동시장 농부의마켓)와 가장 가까운 2호선 역 */
     static final String BORI_STATION = "wangsimni";
     /** 필수에서 뺀 4장 단계(집 초대 · 김싸피 AI 대화) → 주민 부탁. AI 장애가 스토리를 막지 않는다. */
@@ -232,25 +232,7 @@ public class StoryProgressionService {
 
     private void arriveHongdae(UUID playerId, String verifiedBy) {
         completeStep(playerId, 1, "WALK_TO_HONGDAE", Map.of("verifiedBy", verifiedBy));
-        setStepIf(playerId, "WALK_TO_HONGDAE", "EXPLORE_HONGDAE");
-    }
-
-    /** 1장 홍대 둘러보기: 세 자리를 아무 순서로 밟으면 레미에게 (서버 위치로 확인). */
-    @Transactional
-    public void visitHongdaeSpot(UUID playerId, String spotCode) {
-        requireActive(playerId);
-        requireKimssafyTutorial();
-        if (chapter(playerId) != 1 || !"EXPLORE_HONGDAE".equals(step(playerId))) return;
-        WalkingCheckpoint spot = HONGDAE_SPOTS.stream().filter(s -> s.code().equals(spotCode)).findFirst()
-                .orElseThrow(() -> ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "홍대 둘러보기 자리가 아니에요."));
-        if (!hasStep(playerId, spot.code())) {
-            requireNear(playerId, spot.x(), spot.z(), spot.radius(), spot.message());
-            completeStep(playerId, 1, spot.code(), Map.of("verifiedBy", "server_position", "place", spot.place()));
-        }
-        if (HONGDAE_SPOTS.stream().allMatch(s -> hasStep(playerId, s.code()))) {
-            completeStep(playerId, 1, "EXPLORE_HONGDAE", Map.of("verifiedBy", "server_checkpoints"));
-            setStepIf(playerId, "EXPLORE_HONGDAE", "TALK_TO_LOCAL");
-        }
+        setStepIf(playerId, "WALK_TO_HONGDAE", "TALK_TO_LOCAL");
     }
 
     @Transactional
@@ -445,22 +427,6 @@ public class StoryProgressionService {
         if (active) incrementFailure(playerId);
     }
 
-    @Transactional
-    public void combineClues(UUID playerId) {
-        requireActive(playerId);
-        reconcile(playerId);
-        if (chapter(playerId) != 6) {
-            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "다섯 개의 보물을 먼저 모아야 합니다.");
-        }
-        long treasures = db.sql("SELECT count(*) FROM player_treasures WHERE player_id=? AND story_chapter BETWEEN 1 AND 5")
-                .param(playerId).query(Long.class).single();
-        if (treasures < 5) {
-            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "다섯 개의 보물을 먼저 모아야 합니다.");
-        }
-        completeStep(playerId, 6, "COMBINE_CLUES", Map.of("treasureCount", treasures));
-        setStep(playerId, 6, "CLUE_JAMSIL");
-    }
-
     /** 마지막 단서는 복잡한 수집 루프 없이 석촌호수의 러버덕을 직접 보고 끝낸다. */
     @Transactional
     public void viewedRubberDuck(UUID playerId) {
@@ -468,8 +434,6 @@ public class StoryProgressionService {
         if (chapter(playerId) != 6 || !List.of("CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK").contains(step(playerId))) return;
         completeStep(playerId, 6, "CLUE_JAMSIL", Map.of("verifiedBy", "RUBBER_DUCK_INTERACTION", "place", "seokchon"));
         completeStep(playerId, 6, "EXPLORE_FINAL_LANDMARK", Map.of("verifiedBy", "RUBBER_DUCK_INTERACTION"));
-        rewardTreasure(playerId, 6, "SEOUL_TREASURE_6");
-        completeStep(playerId, 6, "UNLOCK_SECRET_STUDIO", Map.of("unlocks", "SECRET_STUDIO,DEMO_DAY"));
         db.sql("UPDATE main_story_progress SET status='COMPLETED',current_step='COMPLETED',completed_at=now(),updated_at=now() WHERE player_id=? AND current_chapter=6 AND current_step IN ('CLUE_JAMSIL','EXPLORE_FINAL_LANDMARK') AND status='ACTIVE'")
                 .param(playerId).update();
         rewardCoins(playerId, ACT3_A_CORE_LOOP, ACT3_A_CORE_LOOP_BELLS);
@@ -583,7 +547,6 @@ public class StoryProgressionService {
 
     /** 첫 차 + 일반전 + 아이템전까지 마치면 3장을 끝낸다. */
     private void finishChapterThree(UUID playerId) {
-        rewardTreasure(playerId, 3, "SEOUL_TREASURE_3");
         db.sql("""
                 UPDATE main_story_progress SET current_chapter=4,max_reached_chapter=GREATEST(max_reached_chapter,4),current_step='CONSULT_REALTOR',
                   consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter=3
@@ -595,6 +558,11 @@ public class StoryProgressionService {
         if (!features.mainStory()) return;
         Progress p = progress(playerId);
         if (p == null || !"ACTIVE".equals(p.status())) return;
+        // 2026-11-04: 보물 · 6장 단서 조합 단계를 없앴다. 그 단계에 머문 계정은 바로 러버덕 보기로.
+        if (p.chapter() == 6 && "COMBINE_CLUES".equals(p.step())) {
+            setStepIf(playerId, 6, "COMBINE_CLUES", "CLUE_JAMSIL");
+            p = progress(playerId);
+        }
         // 초기 베타에서 조작 연습에 머문 계정도 자유 탐험의 첫 단계부터 이어 간다.
         if (p.chapter() == 1 && "LEARN_CONTROLS".equals(p.step())) {
             setStepIf(playerId, "LEARN_CONTROLS", "TOUR_GWANGHWAMUN");
@@ -726,13 +694,13 @@ public class StoryProgressionService {
                 setStep(playerId, 4, "BUY_FIRST_HOME");
                 p = progress(playerId);
             }
-            // 집 초대 · 김싸피 AI 대화는 필수에서 뺐음: 그 단계에 머물던 계정은 주민 부탁으로 넘긴다 (보상은 그대로).
-            // 상환 전에 그 단계로 온 예전 계정은 대출 상환부터 한다.
-            if (REMOVED_PHASE_FOUR_STEPS.contains(p.step())) {
-                setStepIf(playerId, 4, p.step(), hasStep(playerId, "REPAY_STORY_LOAN") ? "TRY_TEAM_SPORT" : "REPAY_STORY_LOAN");
+            // 집 초대 · 김싸피 AI 대화 · 주민 부탁 · 유지비 · 오리배는 4단계에서 뺐음: 그 단계에 머물던 계정은
+            // 상환을 마쳤으면 집 꾸미기로, 아니면 대출 상환부터 한다 (완료 기록 · 보상은 그대로).
+            if (REMOVED_PHASE_FOUR_STEPS.contains(p.step()) || List.of("BUILD_NPC_AFFECTION", SETTLE_UPKEEP, "TRY_TEAM_SPORT").contains(p.step())) {
+                setStepIf(playerId, 4, p.step(), hasStep(playerId, "REPAY_STORY_LOAN") ? DECORATE_FIRST_HOME : "REPAY_STORY_LOAN");
                 p = progress(playerId);
             }
-            // 가구 배치도 필수에서 뺐음 (집 꾸미기는 완료 조건이 아니다, 2번작업 5단계): 상환 전이면 상환, 끝났으면 유지비 정산으로.
+            // 예전 가구 배치 단계: 상환 전이면 상환, 끝났으면 집 꾸미기(구매)로.
             if ("PLACE_FIRST_FURNITURE".equals(p.step())) {
                 setStepIf(playerId, 4, p.step(), hasStep(playerId, "REPAY_STORY_LOAN") ? afterRepay() : "REPAY_STORY_LOAN");
                 p = progress(playerId);
@@ -753,36 +721,15 @@ public class StoryProgressionService {
                 setStepIf(playerId, 4, "REPAY_STORY_LOAN", afterRepay());
                 p = progress(playerId);
             }
-            // 유지비 정산 (2번작업 5단계): 4장 시작 뒤 주간 유지비를 한 번 내고, 지갑에 목표 잔액 이상을 남긴다. 음수면 관문을 끈다(롤백).
-            //  순서는 묻지 않는다 (1102): 낸 순간 잔액이 모자랐어도 그 뒤 지갑이 목표 이상이 되면 완료 — 예전엔 다음 주까지 막혔다
-            if (SETTLE_UPKEEP.equals(p.step())) {
-                UpkeepPaid paid = upkeepPaid(playerId, since);
-                UpkeepPaid later = paid == null && upkeepKeepBalance >= 0 ? upkeepThenBalance(playerId, since) : null;
-                if (upkeepKeepBalance < 0 || paid != null || later != null) {
-                    completeStep(playerId, 4, SETTLE_UPKEEP, paid != null
-                            ? Map.of("verifiedBy", "upkeep_settlements", "settlementId", paid.id().toString(), "balanceAfter", paid.balanceAfter())
-                            : later != null ? Map.of("verifiedBy", "upkeep_then_balance", "settlementId", later.id().toString(), "balanceNow", later.balanceAfter())
-                            : Map.of("gateDisabled", true));
-                    setStepIf(playerId, 4, SETTLE_UPKEEP, "TRY_TEAM_SPORT");
-                    p = progress(playerId);
-                }
+            // 집 꾸미기: 상환 뒤 가구 · 홈데코를 사면 HomeDecorBought 이벤트로 바로 끝난다 (homeDecorBought).
+            // 이벤트를 놓친 홈데코 구매는 원장으로 한 번 더 본다 (상환 전에 산 것은 세지 않는다).
+            if (DECORATE_FIRST_HOME.equals(p.step())) {
+                UUID decor = homeDecorSince(playerId, phaseStartedAt(playerId, 4, since));
+                if (decor != null) completeStep(playerId, 4, DECORATE_FIRST_HOME, Map.of("verifiedBy", "home_decor", "operationId", decor.toString()));
             }
-            // 4장 주민 부탁은 뺐음 (5장 '주민이랑 친해지기'와 같은 일, 1102): 그 단계에 머물던 계정은 오리배로 넘긴다.
-            if ("BUILD_NPC_AFFECTION".equals(p.step())) {
-                setStepIf(playerId, 4, "BUILD_NPC_AFFECTION", "TRY_TEAM_SPORT");
-                p = progress(playerId);
-            }
-            // 오리배는 4장에서 마지막으로 끝낸 단계 뒤부터 센다
-            if ("TRY_TEAM_SPORT".equals(p.step())
-                    && completedDuckboat(playerId, phaseStartedAt(playerId, 4, since))) {
-                completeStep(playerId, 4, "TRY_TEAM_SPORT", Map.of("verifiedBy", "duckboat_result"));
-            }
-            if (hasStep(playerId, "TRY_TEAM_SPORT") && gates.allowsEntry("ACT3")) {
-                rewardTreasure(playerId, 4, "SEOUL_TREASURE_4");
-                db.sql("UPDATE main_story_progress SET current_chapter=5,max_reached_chapter=GREATEST(max_reached_chapter,5),current_step='FULFILL_NPC_COMMISSION',updated_at=now() WHERE player_id=? AND current_chapter=4")
-                        .param(playerId).update();
-                // 2차 메인 완료: B급 전체 해금 + 스토리 체험 보상
-                rewardCoins(playerId, ACT2_B_EXPERIENCE, ACT2_B_EXPERIENCE_BELLS);
+            // 오리배를 이미 끝냈는데 3막 관문에 막혀 4장에 남은 예전 계정도 같이 넘긴다
+            if (hasStep(playerId, DECORATE_FIRST_HOME) || hasStep(playerId, "TRY_TEAM_SPORT")) {
+                finishChapterFour(playerId);
                 p = progress(playerId);
             }
         }
@@ -798,8 +745,7 @@ public class StoryProgressionService {
                 completeStep(playerId, 5, "FULFILL_NPC_COMMISSION", Map.of("verifiedBy", "npc_requests"));
             }
             if (hasStep(playerId, "FULFILL_NPC_COMMISSION")) {
-                rewardTreasure(playerId, 5, "SEOUL_TREASURE_5");
-                db.sql("UPDATE main_story_progress SET current_chapter=6,max_reached_chapter=GREATEST(max_reached_chapter,6),current_step='COMBINE_CLUES',updated_at=now() WHERE player_id=? AND current_chapter=5")
+                db.sql("UPDATE main_story_progress SET current_chapter=6,max_reached_chapter=GREATEST(max_reached_chapter,6),current_step='CLUE_JAMSIL',updated_at=now() WHERE player_id=? AND current_chapter=5")
                         .param(playerId).update();
                 p = progress(playerId);
             }
@@ -816,14 +762,13 @@ public class StoryProgressionService {
         setStepIf(playerId, 4, "CONSULT_REALTOR", "BUY_FIRST_HOME");
     }
 
-    /** 1장 끝 폰 보고: 김싸피에게 돌아가지 않아도 발견하자마자 정착 보상 · 첫 보물을 주고 2장으로 넘긴다. */
+    /** 1장 끝 폰 보고: 김싸피에게 돌아가지 않아도 발견하자마자 정착 보상을 주고 2장으로 넘긴다. */
     private void finishChapterOne(UUID playerId, String fromStep) {
         if (!gates.allowsEntry("ACT1")) return; // 1막 신규 진입을 껐으면 지금 단계에 머문다 (켜면 다음 정리에서 이어 감)
         completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("via", "phone"));
         cityHallCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS, "🏛️ 서울 정착 지원금 1,000냥",
                 "서울섬 첫날을 무사히 마친 주민에게 주는 정착 지원금이에요. 김싸피가 시청에 말해 두었어요. "
                         + "광화문광장 옆 서울시청 민원실에 가서 1,000냥을 받아 가세요.");
-        rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
         db.sql("""
                 UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='GET_DRIVING_LICENSE',
                   consecutive_failures=0,assist_level=0,updated_at=now()
@@ -889,24 +834,6 @@ public class StoryProgressionService {
         commit(operation, Map.of("coins", amount, "coinBalance", balance));
     }
 
-    /** 관리자가 차수를 건너뛰어 켰을 때: 깬 차수(1..cleared)의 보물만 채움 (냥 보상은 없음 · 이미 있으면 그대로) → 6장 단서 조합이 막히지 않게 */
-    @Transactional
-    public void grantStoryTreasuresThrough(UUID playerId, int cleared) {
-        for (int c = 1; c <= Math.min(cleared, 6); c++) rewardTreasure(playerId, c, "SEOUL_TREASURE_" + c);
-    }
-
-    private void rewardTreasure(UUID playerId, int chapter, String code) {
-        if (!features.treasureCollection()) return;
-        if (db.sql("SELECT EXISTS(SELECT 1 FROM player_treasures WHERE player_id=? AND treasure_code=?)")
-                .params(playerId, code).query(Boolean.class).single()) return;
-        UUID operation = operation(playerId, code);
-        db.sql("INSERT INTO player_treasures(player_id,treasure_code,story_chapter,business_operation_id) VALUES (?,?,?,?) ON CONFLICT DO NOTHING")
-                .params(playerId, code, chapter, operation).update();
-        db.sql("INSERT INTO main_story_reward_claims(player_id,reward_code,reward_type,business_operation_id) VALUES (?,?,'TREASURE',?) ON CONFLICT(player_id,reward_code) DO NOTHING")
-                .params(playerId, code, operation).update();
-        commit(operation, Map.of("treasureCode", code));
-    }
-
     private UUID operation(UUID playerId, String key) {
         UUID existing = db.sql("SELECT id FROM business_operations WHERE actor_player_id=? AND operation_type='MAIN_STORY_REWARD' AND idempotency_key=?")
                 .params(playerId, key).query(UUID.class).optional().orElse(null);
@@ -966,7 +893,6 @@ public class StoryProgressionService {
     /** 2단계 완료: 면허 · 첫 자동차 · 일반전을 마치면 3단계 먹고살기로. */
     private void finishChapterTwo(UUID playerId) {
         if (!gates.allowsEntry("ACT2")) return;
-        rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
         db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='RIDE_TO_BORI',updated_at=now() WHERE player_id=? AND current_chapter=2 AND current_step IN ('COMPLETE_FIRST_RACE',?)")
                 .params(playerId, COMPLETE_ITEM_RACE).update();
     }
@@ -990,9 +916,40 @@ public class StoryProgressionService {
         return new Act1Income(((Number) row.get("sources")).intValue(), ((Number) row.get("net")).longValue());
     }
 
-    /** 상환 다음 단계: 유지비 관문이 켜져 있으면 유지비 정산, 아니면 오리배. */
+    /** 상환 다음 단계: 집 꾸미기 (유지비 · 오리배 단계는 4단계에서 뺐다). */
     private String afterRepay() {
-        return upkeepKeepBalance < 0 ? "TRY_TEAM_SPORT" : SETTLE_UPKEEP;
+        return DECORATE_FIRST_HOME;
+    }
+
+    /** 4단계 집 꾸미기: 상환 뒤 냥을 내고 산 가구 · 홈데코면 바로 완료하고 5단계로. 그 전 단계에서 산 것은 세지 않는다. */
+    @EventListener
+    @Transactional
+    public void homeDecorBought(HomeDecorBought event) {
+        if (!features.mainStory()) return;
+        Progress p = progress(event.playerId());
+        if (p == null || !"ACTIVE".equals(p.status()) || p.chapter() != 4 || !DECORATE_FIRST_HOME.equals(p.step())) return;
+        completeStep(event.playerId(), 4, DECORATE_FIRST_HOME, Map.of("verifiedBy", event.source(), "operationId", String.valueOf(event.operationId())));
+        finishChapterFour(event.playerId());
+    }
+
+    /** 4단계 완료: 2막 B 체험 보상과 함께 5단계 주민이랑 친해지기로 (3막 관문이 닫혀 있으면 머문다). */
+    private void finishChapterFour(UUID playerId) {
+        if (!gates.allowsEntry("ACT3")) return;
+        int moved = db.sql("UPDATE main_story_progress SET current_chapter=5,max_reached_chapter=GREATEST(max_reached_chapter,5),current_step='FULFILL_NPC_COMMISSION',updated_at=now() WHERE player_id=? AND current_chapter=4")
+                .param(playerId).update();
+        // 2차 메인 완료: B급 전체 해금 + 스토리 체험 보상
+        if (moved > 0) rewardCoins(playerId, ACT2_B_EXPERIENCE, ACT2_B_EXPERIENCE_BELLS);
+    }
+
+    /** since 뒤 냥을 내고 한 논현 홈데코 꾸미기 작업 (없으면 null). 가구 구매는 이벤트로만 센다 (customization_stock 에 산 시각이 없다). */
+    private UUID homeDecorSince(UUID playerId, Instant since) {
+        return db.sql("""
+                SELECT o.id FROM business_operations o
+                 WHERE o.actor_player_id=? AND o.status='COMMITTED' AND o.created_at>=?
+                   AND o.operation_type IN ('HOME_WALLPAPER','HOME_FLOOR','HOME_DOOR','HOME_STAIRS')
+                   AND EXISTS (SELECT 1 FROM coin_transactions t WHERE t.business_operation_id=o.id AND t.amount<0)
+                 ORDER BY o.created_at LIMIT 1
+                """).params(playerId, Timestamp.from(since)).query(UUID.class).optional().orElse(null);
     }
 
     public record UpkeepPaid(UUID id, long balanceAfter) {}
@@ -1003,16 +960,6 @@ public class StoryProgressionService {
                 SELECT id,balance_after FROM upkeep_settlements WHERE player_id=? AND created_at>=? AND balance_after>=?
                  ORDER BY created_at LIMIT 1
                 """).params(playerId, Timestamp.from(since), Math.max(0, upkeepKeepBalance))
-                .query((rs, i) -> new UpkeepPaid(rs.getObject(1, UUID.class), rs.getLong(2))).optional().orElse(null);
-    }
-
-    /** since 뒤 유지비를 한 번이라도 냈고 지금 지갑이 목표 이상이면 그 첫 정산 + 지금 잔액 (없으면 null). */
-    private UpkeepPaid upkeepThenBalance(UUID playerId, Instant since) {
-        return db.sql("""
-                SELECT s.id, p.coin_balance FROM upkeep_settlements s JOIN players p ON p.id=s.player_id
-                 WHERE s.player_id=? AND s.created_at>=? AND p.coin_balance>=?
-                 ORDER BY s.created_at LIMIT 1
-                """).params(playerId, Timestamp.from(since), upkeepKeepBalance)
                 .query((rs, i) -> new UpkeepPaid(rs.getObject(1, UUID.class), rs.getLong(2))).optional().orElse(null);
     }
 
@@ -1197,16 +1144,6 @@ public class StoryProgressionService {
     }
     private boolean completedNpcRequest(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND state='done' AND done_at>=?)")
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    private boolean completedDuckboat(UUID id, Instant since) { return db.sql("""
-            SELECT EXISTS(
-                SELECT 1 FROM minigame_runs
-                 WHERE player_id=? AND game_id='duckboat'
-                   AND status NOT IN ('OPEN','ABANDONED') AND started_at>=?
-                UNION ALL
-                SELECT 1 FROM duckboat_room_results
-                 WHERE player_id=? AND created_at>=?
-            )
-            """).params(id, Timestamp.from(since), id, Timestamp.from(since)).query(Boolean.class).single(); }
     private UUID vehiclePurchase(UUID id, Instant since) { return db.sql("""
             SELECT c.id FROM coin_transactions c
              WHERE c.player_id=? AND c.amount<0 AND c.created_at>=?

@@ -754,7 +754,6 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .main-story-celebration-card p { line-height: 1.55; }
 .main-story-reward-list { display: grid; gap: 8px; margin: 18px 0; }
 .main-story-reward-list strong { padding: 12px; border: 2px solid #e7b43f; border-radius: 14px; background: #fff; font-size: 18px; }
-.main-story-treasure-note { margin: -8px 0 16px; font-size: 14px; color: #6b5317; line-height: 1.5; }
 .main-story-celebration-card section { padding: 14px; border-radius: 16px; background: #efe9ff; }
 .main-story-celebration-card section span { color: #66519c; font-size: 12px; font-weight: 900; }
 .main-story-celebration-card section h3 { margin: 4px 0; }
@@ -1092,6 +1091,12 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .shop-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .shop-tabs .chip { font-size: 15px; padding: 5px 14px; }
 .shop-tabs.small .chip { font-size: 13px; padding: 3px 11px; min-height: 26px; }
+/* 내 집 가구 배치 단추 (메뉴 밖 · 집에 들어오면 보임) */
+.hud-home-edit { display: flex; flex-wrap: wrap; gap: 8px; }
+/* 가구 카테고리 탭 (FurnitureCategoryTabs): 열한 개라 조금 작게 · 옆에 가구 수 */
+.furniture-cats { gap: 5px; }
+.furniture-cats .chip { font-size: 13px; padding: 4px 10px; }
+.furniture-cats .chip small { font-size: 11px; opacity: 0.6; }
 .shop-desc { margin: 0; font-size: 13px; color: var(--sub); }
 .furniture-preview { min-width: 0; flex-shrink: 0; }
 .furniture-preview-canvas { height: 140px; background: #e6eee6; border-radius: 16px; overflow: hidden; touch-action: none; }

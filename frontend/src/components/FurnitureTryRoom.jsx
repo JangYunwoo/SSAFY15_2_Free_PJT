@@ -1,33 +1,40 @@
 import { useEffect, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { CUSTOM_ITEMS, slotItems } from '../data/customization.js';
-import { furnitureImage } from '../data/catalog.js';
+import { furnitureImage, inFurnitureCategory } from '../data/catalog.js';
+import FurnitureCategoryTabs, { useFurnitureCategory } from './FurnitureCategoryTabs.jsx';
 
 // 🏠 가구점 '내 집에 놓아 보기' (옷가게 피팅룸처럼): 게임 화면이 내 집을 본뜬 방으로 바뀌고, 여기서 고른 가구를 놓아 봄
 //  저장하지 않음 · 모자란 가구만 한 번에 사기 · 이대로 내 집에 놓기 (회원 집) · 탭을 닫거나 가게를 나가면 가게 화면으로
 const icon = (it) => <span className="item-icon">{furnitureImage(it) ? <img src={furnitureImage(it)} alt="" draggable={false} /> : '🪑'}</span>;
 
-export default function FurnitureTryRoom({ engine, player }) {
+export default function FurnitureTryRoom({ engine, player, startItem, onStarted }) {
   const st = useUi((s) => s.tryRoom);
   const [message, setMessage] = useState('');
   const [working, setWorking] = useState(false);
+  const [category, setCategory] = useFurnitureCategory();
   useEffect(() => { void engine.tryRoomOpen(); return () => engine.tryRoomClose(); }, [engine]);
+  // 상점에서 고른 가구: 방을 다 불러온 뒤 바로 띄움 (한 번)
+  useEffect(() => { if (startItem && st && !st.loading && !st.error) { engine.tryRoomPlace(startItem); onStarted?.(); } }, [startItem, st?.loading, st?.error]);
   const busy = working || player.customBusy;
   const run = async (fn) => {
     setMessage(''); setWorking(true);
     try { const r = await fn(); if (r?.ok === false && r.message) setMessage(r.message); } finally { setWorking(false); }
   };
   if (!st || st.loading) return <p className="shop-desc">내 집을 불러오는 중…</p>;
-  if (st.error) return <div><p role="alert">{st.error}</p><button type="button" className="btn" onClick={() => engine.tryRoomOpen()}>다시 불러오기</button></div>;
+  const pickHome = st.homes.length > 1 && <label className="try-home">놓아 볼 집{' '}
+    <select value={st.spaceId || ''} disabled={busy} onChange={(e) => void engine.tryRoomOpen(e.target.value)}>
+      {st.homes.map((h) => <option key={h.spaceId} value={h.spaceId}>{h.name}</option>)}
+    </select></label>;
+  if (st.error) return <div>{pickHome}<p role="alert">{st.error}</p><button type="button" className="btn" onClick={() => engine.tryRoomOpen(st.spaceId)}>다시 불러오기</button></div>;
   const short = Math.max(0, st.cost - player.coins);
   const placed = Object.fromEntries(st.rows.map((r) => [r.id, r]));
+  // 보상 · 다른 가게 물건(창문 = 논현 홈데코)은 가진 것만
+  const items = slotItems('furniture').filter((it) => (!it.reward && !it.shop) || player.inventory[it.id]);
 
   return <div className="fitting">
     <p className="shop-desc">내 집에 가구를 놓아 보고, 모자란 가구만 한 번에 살 수 있어요. 놓아 본 배치는 저장되지 않아요.</p>
-    {st.homes.length > 1 && <label className="try-home">놓아 볼 집{' '}
-      <select value={st.spaceId || ''} disabled={busy} onChange={(e) => void engine.tryRoomOpen(e.target.value)}>
-        {st.homes.map((h) => <option key={h.spaceId} value={h.spaceId}>{h.name}</option>)}
-      </select></label>}
+    {pickHome}
     <p className="shop-hint">{st.placing
       ? `${st.placing} 놓는 중 · WASD 또는 바닥 클릭으로 옮기기 · R 돌리기${st.tabletop ? ' · T 선반 단' : ''} · E 놓기 · Esc 그만 · Delete 빼기`
       : '아래에서 가구를 누르면 방에 나타나요. 놓인 가구를 클릭하면 다시 옮길 수 있어요. WASD 로 방을 둘러봐요.'}</p>
@@ -46,8 +53,8 @@ export default function FurnitureTryRoom({ engine, player }) {
       </div>
       {message && <p role="alert">{message}</p>}
     </section>
-    {/* 보상 · 다른 가게 물건(창문 = 논현 홈데코)은 가진 것만 */}
-    <div className="item-grid">{slotItems('furniture').filter((it) => (!it.reward && !it.shop) || player.inventory[it.id]).map((it) => {
+    <FurnitureCategoryTabs items={items} value={category} onChange={setCategory} />
+    <div className="item-grid">{items.filter(inFurnitureCategory(category)).map((it) => {
       const r = placed[it.id];
       return <button key={it.id} type="button" className={`item-card${st.placing === it.name ? ' sel' : ''}`} disabled={busy} onClick={() => { setMessage(''); engine.tryRoomPlace(it.id); }}>
         {icon(it)}<b>{it.name}</b><span>{it.price}냥</span><em>{r ? `놓인 ${r.count}개` : ''}</em>

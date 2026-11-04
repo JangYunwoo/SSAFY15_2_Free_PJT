@@ -179,7 +179,6 @@ app:
       map-fog: ${MAP_FOG_ENABLED:true}
       place-discovery: ${PLACE_DISCOVERY_ENABLED:true}
       first-vehicle-reward: ${FIRST_VEHICLE_REWARD_ENABLED:true}
-      treasure-collection: ${TREASURE_COLLECTION_ENABLED:true}
       # 콘텐츠 등급(C/B/A) 잠금 — 기본 꺼짐. 켜면 메인 차수를 끝내야 그 등급을 자유 이용 (임무가 요구하는 한 판은 예외).
       content-tier-gates: ${CONTENT_TIER_GATES_ENABLED:false}
     # 이 시각 전에 만든 계정은 메인 스토리 이전부터 모든 콘텐츠를 쓰던 주민이라 등급 잠금을 받지 않는다.
