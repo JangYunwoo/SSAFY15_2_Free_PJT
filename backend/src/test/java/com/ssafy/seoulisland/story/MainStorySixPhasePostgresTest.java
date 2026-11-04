@@ -46,7 +46,7 @@ class MainStorySixPhasePostgresTest {
     void exposesAllSixPhasesAndProgressiveUnlocks() {
         var first = story.get(playerId);
         assertThat(first.phases()).extracting(MainStoryDtos.Phase::title)
-                .containsExactly("서울 상경", "첫 자동차", "먹고살기", "서울 정착", "이웃의 부탁", "마지막 구경");
+                .containsExactly("서울 상경", "첫 자동차", "먹고살기", "서울 정착", "이웃의 부탁", "석촌호수 산책");
         assertThat(first.phases()).extracting(MainStoryDtos.Phase::status)
                 .containsExactly("ACTIVE", "LOCKED", "LOCKED", "LOCKED", "LOCKED", "LOCKED");
         assertThat(first.unlockedContent()).contains("MAIN_STORY", "KIMSSAFY", "MAP")
