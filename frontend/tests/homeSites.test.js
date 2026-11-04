@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { SeoulMap, HX, HZ, NX, nearLandmark } from '../src/game/seoulMap.js';
 import { buildableMask, encodeMask, decodeMask, homeRect, homeDoor, homeSpotError, HOME_RULES, isCustomColor, roofHex, wallHex, moveHomePlacementFocus } from '../src/game/homeSites.js';
 import { RETIRED_HOUSE_SITES } from '../src/data/residences.js';
@@ -15,6 +16,67 @@ test('world placement camera imports the map dimensions used on its first frame'
   for (const name of ['HX', 'HZ', 'NX', 'NZ']) {
     assert.ok(mapImport?.split(',').some((item) => item.trim() === name), name);
   }
+});
+
+test('distant home placement renders around the preview and returns to the player after leaving', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const start = engine.indexOf('    const focus = homePlacing?.focus || player?.position;');
+  const source = engine.slice(start, engine.indexOf('    try { renderer.render(world.scene, camera); }', start));
+  const player = { position: { x: 0, z: 0 } }, preview = { x: 300, z: 120 };
+  const cull = [], centers = [];
+  const context = {
+    homePlacing: { focus: preview }, player, horizonEnabled: true, horizonCandidates: [], WORLD_RENDER_DISTANCE: 80,
+    refreshHorizonCandidates: (focus) => cull.push(focus),
+    U: { uRenderCenter: { value: { set: (...xy) => centers.push(xy) } }, uRenderRadius: {} },
+  };
+  runInNewContext(`{ ${source} }`, context);
+  context.homePlacing = null;
+  runInNewContext(`{ ${source} }`, context);
+  assert.deepEqual(cull, [preview, player.position]);
+  assert.deepEqual(centers, [[300, 120], [0, 0]]);
+  assert.match(engine, /function refreshHorizonCandidates\(focus\)/);
+  assert.match(engine, /world\.followSun\([^\n]+homePlacing\?\.focus \|\| player\.position\)/);
+});
+
+test('only cancelling placement reopens the previous property screen', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const source = engine.slice(engine.indexOf('  function cancelHomePlacement('), engine.indexOf('  function rotateHomePlacement('));
+  for (const say of [false, true]) {
+    const room = {}, door = {}, shop = { kind: 'realty', tab: 'mine' }, calls = [];
+    const context = {
+      homePlacing: { view: { yaw: 1 }, returnView: { room, door, shop } }, cam: {}, keys: new Set(), stick: null,
+      ui: { get: () => ({ mapBig: true }), set: (state) => calls.push(state.shop) },
+      toggleMap: () => calls.push('map'), placedHomes: { hideGhost() {}, land: () => null }, pushHomePlacing() {},
+      player: { position: {} }, snapCamera() {}, transition: (fn) => fn(), interior: null, shopDoor: null,
+      setMode: (mode) => calls.push(mode), SHOP_INFO: { realty: { title: '부동산' } },
+    };
+    runInNewContext(`${source}\ncancelHomePlacement(${say});`, context);
+    assert.equal(context.cam.yaw, 1);
+    assert.deepEqual(calls, say ? ['map', 'interior', shop] : ['map']);
+    if (say) assert.equal(context.interior, room);
+  }
+});
+
+test('home placement stays locked until the first island frame renders successfully', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const start = engine.indexOf('  function renderWorldFrame()');
+  const source = engine.slice(start, engine.indexOf('  // 🐞', start));
+  const placement = { preparing: true }, calls = [];
+  const context = {
+    homePlacing: placement, keys: new Set(['KeyW']), stick: {},
+    renderIsland() { throw new Error('render failed'); },
+    pushHomePlacing() { calls.push('ready'); },
+  };
+  const renderFrame = runInNewContext(`${source}\nrenderWorldFrame;`, context);
+  assert.throws(renderFrame, /render failed/);
+  assert.equal(placement.preparing, true);
+  context.renderIsland = () => calls.push('render');
+  renderFrame();
+  renderFrame();
+  assert.deepEqual(calls, ['render', 'ready', 'render']);
+  assert.equal(placement.preparing, false);
+  assert.equal(context.keys.size, 0);
+  assert.equal(context.stick, null);
 });
 
 test('placement camera pans independently, normalizes diagonals and stays inside island map bounds', () => {

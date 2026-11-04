@@ -1663,6 +1663,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ui.get().authExpired) return;
     if (e.target !== canvas) return;
     if (mode === 'world') {
+      if (homePlacing?.preparing) return;
       const on = fpOn(); // 탈것에선 1인칭을 켜 둔 채라도 휠은 3인칭 확대·축소
       const v = wheelView({ fp: on, dist: cam.dist, push: cam.push }, e.deltaY, { min: 7 * PERSON, max: 28, step: 0.01 * PERSON });
       cam.dist = v.dist; cam.push = v.push;
@@ -2234,9 +2235,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const hp = homePlacing;
     if (!hp) { ui.set({ placing: null }); return; }
     const reason = hp.err === 'PLAYER' ? '캐릭터가 서 있는 자리에는 지을 수 없어요' : hp.err ? HOME_SPOT_REASONS[hp.err] || '여기에는 지을 수 없어요' : null;
-    ui.set({ placing: { kind: 'home', name: hp.moving ? '집 옮기기' : '내 집 짓기', ok: !hp.err, reason, fee: hp.moving ? HOME_RULES.moveFee : 0, saving: hp.saving } });
+    ui.set({ placing: { kind: 'home', name: hp.moving ? '집 옮기기' : '내 집 짓기', ok: !hp.preparing && !hp.err, reason, fee: hp.moving ? HOME_RULES.moveFee : 0, saving: hp.saving, preparing: hp.preparing } });
   }
-  function startHomePlacement(propertyId, look, moving = false) {
+  function startHomePlacement(propertyId, look, moving = false, returnView = null) {
     if (!save.member || !save.authenticated) { toast('로그인한 주민만 집을 지을 수 있어요'); return false; }
     if (mode !== 'world') { toast('섬 위에서 집 자리를 정할 수 있어요'); return false; }
     if (car.driving || taxi.riding || ride.riding || trainRide || subway || seaFishing.active || tour || seated || airborne || standSlide || ride.asking) {
@@ -2251,7 +2252,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     homePlacing = { propertyId, style: look.style, roof: look.roof, wall: look.wall, level: look.level || 1, moving, turn: 0, x: NaN, z: NaN, rot: 0, err: undefined, checkT: 0, saving: false,
       focus: { x: p.x + Math.sin(yaw) * 5, z: p.z + Math.cos(yaw) * 5 },
       baseRotation: Math.round((yaw + Math.PI) / (Math.PI / 2)),
-      view: { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, push: cam.push } };
+      view: { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, push: cam.push }, returnView, preparing: true };
+    cancelCanvasDrag();
     cam.pitch = 0.85; cam.dist = Math.max(cam.dist, CAM_DIST);
     updateHomePlacement(0);
     toast(coarsePointer() ? '조이스틱으로 시점을 옮겨 빈 땅을 골라요' : 'WASD 또는 방향키로 시점 이동 · 드래그로 회전 · R 집 돌리기 · E 짓기 · Esc 그만');
@@ -2260,6 +2262,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function cancelHomePlacement(say = false) {
     if (!homePlacing) return;
     const id = homePlacing.propertyId;
+    const { returnView } = homePlacing;
+    if (ui.get().mapBig) toggleMap();
     Object.assign(cam, homePlacing.view);
     homePlacing = null; placedHomes.hideGhost(); pushHomePlacing();
     keys.clear(); stick = null; snapCamera();
@@ -2269,10 +2273,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const [x, z] = door.ret;
       p.set(x, world.groundY(x, z), z); yaw = door.retYaw || 0; player.rotation.y = yaw; snapCamera();
     }
-    if (say) toast('집 자리 정하기를 그만뒀어요. 부동산 → 내 부동산에서 다시 정할 수 있어요');
+    if (say && returnView) {
+      const { room, door, shop } = returnView;
+      if (room) {
+        transition(() => {
+          interior = room; shopDoor = door;
+          setMode('interior');
+          ui.set({ place: SHOP_INFO.realty.title, shop });
+        });
+      } else ui.set({ shop });
+    } else if (say) toast('집 자리 정하기를 그만뒀어요');
   }
   function rotateHomePlacement() {
-    if (!homePlacing || homePlacing.saving) return;
+    if (!homePlacing || homePlacing.preparing || homePlacing.saving) return;
     homePlacing.turn = (homePlacing.turn + 1) % 4; homePlacing.checkT = 0; sfx.click();
   }
   function updateHomePlacement(dt) {
@@ -2293,7 +2306,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   async function confirmHomePlacement() {
     const hp = homePlacing;
-    if (!hp || hp.saving) return;
+    if (!hp || hp.preparing || hp.saving) return;
     if (hp.err) { sfx.miss(); toast(ui.get().placing.reason); return; }
     hp.saving = true; pushHomePlacing();
     const session = propertySession(), spot = { x: hp.x, z: hp.z, rot: hp.rot, style: hp.style, roof: hp.roof, wall: hp.wall };
@@ -3136,6 +3149,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const firstTutorialBlocksPointer = () => firstTut?.phase === 'cutscene' || !!firstTut?.confirm;
   const onDown = (e) => {
     if (ui.get().authExpired || ui.get().exitConfirm || ui.get().casino || firstTutorialBlocksPointer()) return;
+    if (mode === 'world' && homePlacing?.preparing) return;
     canvas.focus({ preventScroll: true });
     if (mode === 'interior' && decorRoom) { // 홈데코 내 방 미리보기: 끌면 방 안을 빙 돌아봄
       Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, spin: false, pointerId: e.pointerId });
@@ -3335,7 +3349,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
       mv.set(-sy * f + cy * r, 0, -cy * f - sy * r);
       if (homePlacing) {
-        if (!homePlacing.saving) moveHomePlacementFocus(homePlacing.focus, mv.x, mv.z, 24 * dt,
+        if (!homePlacing.preparing && !homePlacing.saving) moveHomePlacementFocus(homePlacing.focus, mv.x, mv.z, 24 * dt,
           { minX: -HX, maxX: NX - HX, minZ: -HZ, maxZ: NZ - HZ });
         mv.set(0, 0, 0);
       }
@@ -4184,13 +4198,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     keys.clear(); goal = null; mmv.target = null; mmv.freeCenter = false; mmTap.cancel(); cancelMapPick();
     ui.set({ mapBig: big, mapSelection: null });
     if (big) { mmv.cx = player?.position.x || 0; mmv.cz = player?.position.z || 0; } else mapFocus = null;
-    if (big && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'OPEN_MAP') {
+    if (big && !homePlacing && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'OPEN_MAP') {
       // 지도 열기 미션은 여는 것만으로 끝 (레미 위치 강조 · 「여기로 길 안내」 강제 없음 · 지도도 바로 닫을 수 있음)
       //  예전엔 서버가 다음 단계 WALK_TO_HONGDAE 로 넘기는데 TALK_TO_LOCAL 을 기다려 "레미 위치 확인 중…" 에서 멈췄음
       void mainStory.mapOpened().then((snapshot) => {
         ui.set({ storyMapTutorial: null }); // 잠금은 늘 푼다 (버튼이 멈추지 않게)
       }).catch(() => { ui.set({ storyMapTutorial: null }); toast('지도 진행 상태를 저장하지 못했어요. 다시 열어 주세요.'); });
-    } else if (big && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
+    } else if (big && !homePlacing && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
       focusStoryRemiOnMap();
     }
     sizeMinimap();
@@ -4555,8 +4569,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const titleFocus = new THREE.Vector3();
   const horizonSphere = new THREE.Sphere(), horizonCandidates = [], horizonHidden = [];
   let horizonAt = -Infinity, horizonX = NaN, horizonZ = NaN;
-  function refreshHorizonCandidates() {
-    const focus = player?.position;
+  function refreshHorizonCandidates(focus) {
     if (mode !== 'world' || !focus) {
       horizonCandidates.length = 0;
       horizonAt = -Infinity;
@@ -4592,8 +4605,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     camera.updateMatrixWorld();
     world.bendChunks(camera); // 쪼갠 큰 메시(강둑 · 다리) · 나무 구역의 경계 구를 휘는 지평선만큼 늘림 (world.js splitBigMeshes · cullTreeCells)
     const horizonEnabled = usesWorldHorizon(mode, firstTut?.phase);
-    if (horizonEnabled) refreshHorizonCandidates();
-    U.uRenderCenter.value.set(player?.position.x || 0, player?.position.z || 0);
+    const focus = homePlacing?.focus || player?.position;
+    if (horizonEnabled) refreshHorizonCandidates(focus);
+    U.uRenderCenter.value.set(focus?.x || 0, focus?.z || 0);
     U.uRenderRadius.value = horizonEnabled ? WORLD_RENDER_DISTANCE : 0;
     if (horizonEnabled) for (const object of horizonCandidates) if (object.visible) { object.visible = false; horizonHidden.push(object); }
     try { renderer.render(world.scene, camera); }
@@ -4603,6 +4617,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       horizonHidden.length = 0;
     }
     renderer.shadowMap.autoUpdate = true; // 가게 안 · 미니게임은 매 프레임 그대로
+  }
+  function renderWorldFrame() {
+    renderIsland();
+    // 렌더러가 집 미리보기 주변을 그린 첫 프레임이 끝난 뒤에만 배치를 연다.
+    if (!homePlacing?.preparing) return;
+    homePlacing.preparing = false;
+    keys.clear(); stick = null;
+    pushHomePlacing();
   }
   // 🐞 버그 신고에 붙일 FPS (1초 평균)
   let fps = 0, fpsN = 0, fpsT0 = 0;
@@ -4674,8 +4696,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       syncOthers(dt, t, !tour && !firstTut); // 첫 튜토리얼: 다른 주민 · 이름표 · 말풍선 숨김 (나도 남에게 안 보임 · myPlace)
       tickBgm();
       dayNight.update(gameMinutes / 60, t, camera.position);
-      world.followSun(tour ? tour.focus : firstTut?.phase === 'cutscene' ? firstTut.dir.focus : player.position);
-      if (draw) renderIsland();
+      world.followSun(tour ? tour.focus : firstTut?.phase === 'cutscene' ? firstTut.dir.focus : homePlacing?.focus || player.position);
+      if (draw) renderWorldFrame();
     } else if(mode==='construction' && workshop) {
       const blocked=ui.get().coopExitPrompt;
       const near=workshop.update(dt,t,blocked?new Set():keys,net.online&&!blocked);
@@ -6216,9 +6238,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     // 부동산 창 [자리 정하기] · [옮기기]: 건물 안이면 먼저 섬으로 나감
     startHomePlacement(propertyId, look, moving = false) {
-      ui.set({ shop: null });
-      if (mode === 'interior') { void leaveShop(() => startHomePlacement(propertyId, look, moving)); return true; }
-      return startHomePlacement(propertyId, look, moving);
+      const currentShop = ui.get().shop;
+      const returnView = currentShop?.kind === 'realty'
+        ? { shop: { ...currentShop, tab: 'mine' }, room: interior?.kind === 'realty' ? interior : null, door: shopDoor }
+        : null;
+      if (mode === 'interior') { void leaveShop(() => startHomePlacement(propertyId, look, moving, returnView)); return true; }
+      return startHomePlacement(propertyId, look, moving, returnView);
     },
     rotateHomePlacement: () => rotateHomePlacement(),
     confirmHomePlacement: () => confirmHomePlacement(),
