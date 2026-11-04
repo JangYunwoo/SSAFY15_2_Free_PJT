@@ -156,7 +156,7 @@ test('each exploration departure uses a natural reply without a forced route', (
     assert.equal(view.buttons[0].action, 'main_story_accept');
     assert.equal(view.buttons[0].label, label);
     assert.equal(view.mission.eyebrow, '1단계 · 서울 상경');
-    assert.match(view.mission.reminder, /완료할 때까지/);
+    assert.equal(view.mission.reminder, '');
   }
   mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL',
     phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
