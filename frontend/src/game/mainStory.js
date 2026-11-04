@@ -251,25 +251,23 @@ const TREASURE_NAMES = ['첫', '두', '세', '네', '다섯', '여섯'];
 // 서울 보물 여섯 개 (서버 보상 코드 SEOUL_TREASURE_1~6 순서). 1~5 는 남산을 가리키는 단서, 6 은 남산의 마지막 보물
 export const SEOUL_TREASURES = Object.freeze([
   { name: '광화문 현판 조각', description: '광화문 현판에서 떨어진 작은 나무 조각 · 서울 생활을 시작한 광화문에서 받은 첫 단서' },
-  { name: '농부의마켓 놋쇠 저울추', description: '처음 번 냥을 달아 본 시장 저울추 · 서울에서 먹고사는 법을 익힌 두 번째 단서' },
-  { name: '청계광장 결승 깃발', description: '두 발과 첫 자동차로 서울을 달린 기록 · 길을 넓혀 준 세 번째 단서' },
+  { name: '청계광장 결승 깃발', description: '정면과 측면으로 첫 자동차를 완성한 기록 · 길을 넓혀 준 두 번째 단서' },
+  { name: '농부의마켓 놋쇠 저울추', description: '처음 번 냥을 달아 본 시장 저울추 · 서울에서 먹고살고 운전하는 법을 익힌 세 번째 단서' },
   { name: '북촌 한옥 열쇠', description: '서울에 내 집을 마련하고 이웃을 맞은 증표 · 정착을 알리는 네 번째 단서' },
   { name: '을지로 공방 붓', description: '직접 그린 작품을 완성해 낸 창작자의 붓 · 마지막 길을 그려 줄 다섯 번째 단서' },
   { name: '석촌호수 러버덕 사진', description: '다섯 단서 끝에서 만난 커다란 노란 오리 · 복잡한 수수께끼 대신 남긴 서울 구경 사진' },
 ]);
 // 차수 완료 스토리 체험 보상 (서버 StoryProgressionService ACT*_ 코드와 같아야 한다). 단계 → [보상 코드, 해금 등급]
-export const ACT_REWARDS = Object.freeze({ 2: ['ACT1_C_EXPERIENCE', 'C'], 4: ['ACT2_B_EXPERIENCE', 'B'], 6: ['ACT3_A_CORE_LOOP', 'A'] });
+export const ACT_REWARDS = Object.freeze({ 3: ['ACT1_C_EXPERIENCE', 'C'], 4: ['ACT2_B_EXPERIENCE', 'B'], 6: ['ACT3_A_CORE_LOOP', 'A'] });
 /** 1장 서울 정착 지원금 (서버 StoryProgressionService.SEOUL_ARRIVAL_BONUS · 서울시청 민원실에서 받음) */
 export const SEOUL_ARRIVAL_BONUS = 1_000;
 function rewardsForPhase(chapter, rewards = []) {
   const codes = new Set([`SEOUL_TREASURE_${chapter}`]);
   if (chapter === 1) codes.add('SEOUL_ARRIVAL_BONUS');
-  if (chapter === 3) codes.add('FIRST_USED_CAR');
   const [actCode, actTier] = ACT_REWARDS[chapter] || [];
   if (actCode) codes.add(actCode);
   return rewards.filter((reward) => codes.has(reward.code)).map((reward) => {
     if (reward.code.startsWith('SEOUL_TREASURE_')) return `🗝️ ${TREASURE_NAMES[chapter - 1]} 번째 서울 보물 · ${SEOUL_TREASURES[chapter - 1].name}`;
-    if (reward.code === 'FIRST_USED_CAR') return '🚗 거래 불가 중고차';
     if (reward.code === actCode && chapter === 6) return `🪙 메인 스토리 완료 보상${Number.isFinite(reward.amount) ? ` +${reward.amount.toLocaleString()}냥` : ''} · 🔓 ${actTier}급 전체 해금`;
     if (reward.code === actCode) return `🔓 ${actTier}급 전체 해금${Number.isFinite(reward.amount) ? ` · +${reward.amount.toLocaleString()}냥` : ''}`;
     // 서울 정착 지원금은 메일로 와서 서울시청 민원실에서 받는다 — 받기 전에는 금액(냥 내역)이 없다
