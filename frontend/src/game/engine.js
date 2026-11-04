@@ -21,7 +21,7 @@ import { sampleWorldResolution } from './worldResolution.js';
 import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
 import { Tour, VIEW as TOUR_VIEW } from './tour.js';
 import { U, WORLD_CURVE, basic, distanceCullExemptMaterial } from './toon.js';
-import { WORLD_RENDER_DISTANCE, beyondDistance } from './worldHorizon.js';
+import { WORLD_RENDER_DISTANCE, beyondDistance, usesWorldHorizon } from './worldHorizon.js';
 import { clickMovementGoal, clickMovementStep, createClickMovementMarker, placeClickMovementMarker } from './clickMovement.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast, mailPopup, questCompleted } from './ui.js';
@@ -4570,10 +4570,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     shadowKey = sk;
     camera.updateMatrixWorld();
     world.bendChunks(camera); // 쪼갠 큰 메시(강둑 · 다리) · 나무 구역의 경계 구를 휘는 지평선만큼 늘림 (world.js splitBigMeshes · cullTreeCells)
-    refreshHorizonCandidates();
+    const horizonEnabled = usesWorldHorizon(mode, firstTut?.phase);
+    if (horizonEnabled) refreshHorizonCandidates();
     U.uRenderCenter.value.set(player?.position.x || 0, player?.position.z || 0);
-    U.uRenderRadius.value = mode === 'world' ? WORLD_RENDER_DISTANCE : 0;
-    for (const object of horizonCandidates) if (object.visible) { object.visible = false; horizonHidden.push(object); }
+    U.uRenderRadius.value = horizonEnabled ? WORLD_RENDER_DISTANCE : 0;
+    if (horizonEnabled) for (const object of horizonCandidates) if (object.visible) { object.visible = false; horizonHidden.push(object); }
     try { renderer.render(world.scene, camera); }
     finally {
       U.uRenderRadius.value = 0;
