@@ -2933,9 +2933,13 @@ body:has(#garage) #phoneBtn { display: none; }
 .coach-skip { background: transparent; color: var(--ink); opacity: .65; }
 .coach-next { background: #ffd23f; color: var(--ink); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .coach-hole, .coach-bubble { transition: none; animation: none; } }
-.language-selector { position: fixed; top: 16px; right: 16px; z-index: 10050; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid rgba(255,255,255,.7); border-radius: 999px; background: rgba(34,32,47,.78); color: #fff; font-size: 12px; backdrop-filter: blur(8px); }
+.language-selector { position: fixed; z-index: 10050; pointer-events: auto; }
+.language-selector.before-game { top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
+.language-selector.in-game { right: max(126px, calc(env(safe-area-inset-right) + 126px)); bottom: max(26px, calc(env(safe-area-inset-bottom) + 26px)); }
 .language-options { display: flex; gap: 4px; }
-.language-options button { width: 32px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 999px; background: rgba(255,255,255,.15); font-size: 18px; line-height: 1; cursor: pointer; }
-.language-options button:hover { background: rgba(255,255,255,.3); }
-.language-options button.active { border-color: #fff; background: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+.language-options button { display: grid; place-items: center; width: 38px; height: 34px; padding: 0; border: 2px solid transparent; border-radius: 10px; background: transparent; font-size: 24px; line-height: 1; cursor: pointer; filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)); }
+.language-options button:hover { transform: translateY(-1px) scale(1.08); }
+.language-options button.active { border-color: rgba(255,255,255,.9); background: rgba(34,32,47,.4); }
 .language-options button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.language-selector.in-game.open .language-options { padding: 4px; border-radius: 12px; background: rgba(34,32,47,.72); backdrop-filter: blur(8px); }
+@media (prefers-reduced-motion: reduce) { .language-options button { transition: none; } }
