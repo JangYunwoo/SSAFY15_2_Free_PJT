@@ -474,7 +474,7 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
     3: ['지하철 타고 보리에게 가기', '먹고살기 1/2 과일배달', '강남역 무대 유나 만나기', '먹고살기 2/2 미니게임', '첫 생활비 2000냥 모으기'],
     4: ['몽실 사장과 집 상담', '첫 집 구매하기', '집 대출 상환하기', '집 꾸미기'],
     5: ['주민 부탁 완료'],
-    6: ['석촌호수 산책', '잠실야구장 홈런 더비', '내 집으로 돌아가기'],
+    6: ['러버덕 구경', '잠실야구장 홈런 더비', '내 집으로 돌아가기'],
   };
   for (const [chapter, labels] of Object.entries(expected)) {
     mainStory.snapshot = { ...snapshot, currentChapter: Number(chapter), currentStep: 'ANY', completedSteps: [] };
@@ -797,7 +797,7 @@ test('opening the big map finishes OPEN_MAP by itself without locking the map on
 // Value: protects=6단계 하위 단계(6-1 → 6-2 → 6-3)마다 '미션 완료!' 카드가 뜨고 마지막은 완료 축하 창이 맡음; fails_when=새 단계에 STEP_META 가 없어 조용히 넘어가거나 마지막 단계가 카드와 축하 창을 둘 다 띄움; seam=stepDoneOf
 test('chapter six shows a done card for each sub-step and leaves the finale to the celebration', () => {
   const at = (step, done) => ({ status: 'ACTIVE', currentChapter: 6, currentStep: step, completedSteps: done.map((stepCode) => ({ stepCode })), pendingCompletionChapters: [] });
-  assert.deepEqual(stepDoneOf(at('CLUE_JAMSIL', []), at('PLAY_HOMERUN_DERBY', ['CLUE_JAMSIL'])), { title: '석촌호수 산책', next: '잠실야구장 홈런 더비' });
+  assert.deepEqual(stepDoneOf(at('CLUE_JAMSIL', []), at('PLAY_HOMERUN_DERBY', ['CLUE_JAMSIL'])), { title: '러버덕 구경', next: '잠실야구장 홈런 더비' });
   assert.deepEqual(stepDoneOf(at('PLAY_HOMERUN_DERBY', ['CLUE_JAMSIL']), at('RETURN_HOME', ['CLUE_JAMSIL', 'PLAY_HOMERUN_DERBY'])), { title: '잠실야구장 홈런 더비', next: '내 집으로 돌아가기' });
   const finished = { ...at('COMPLETED', ['CLUE_JAMSIL', 'PLAY_HOMERUN_DERBY', 'RETURN_HOME']), status: 'COMPLETED', pendingCompletionChapters: [6] };
   assert.equal(stepDoneOf(at('RETURN_HOME', ['CLUE_JAMSIL', 'PLAY_HOMERUN_DERBY']), finished), null, '마지막은 메인 스토리 완료 창');
