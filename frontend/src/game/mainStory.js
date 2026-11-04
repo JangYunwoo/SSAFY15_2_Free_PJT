@@ -226,7 +226,7 @@ const LIVELIHOOD_CHAPTER_STEPS = new Set([
 ]);
 
 const CHAPTER_TASKS = {
-  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['WALK_TO_HONGDAE', '걸어서 홍대'], ['EXPLORE_HONGDAE', '홍대 둘러보기'], ['TALK_TO_LOCAL', '레미와 대화'], ['REPORT_FIRST_DISCOVERY', '김싸피에게 폰으로 보고']],
+  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['WALK_TO_HONGDAE', '걸어서 홍대'], ['EXPLORE_HONGDAE', '홍대 둘러보기'], ['TALK_TO_LOCAL', '레미와 대화']],
   2: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['GET_DRIVING_LICENSE', '면허 취득'], ['CREATE_STARTER_VEHICLE', '정면·측면으로 첫 자동차 만들기'], ['COMPLETE_FIRST_RACE', '일반전 완주'], ['COMPLETE_ITEM_RACE', '아이템전 완주']],
   3: [['RIDE_TO_BORI', '지하철로 보리에게'], ['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['EARN_ACT1_INCOME', '첫 생활비 모으기']],
   4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['SETTLE_UPKEEP', '유지비 내고 잔액 남기기'], ['TRY_TEAM_SPORT', '오리배 한 판']],

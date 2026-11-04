@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { call, invalidateSession, onSessionExpired } from '../src/api/v1.js';
+import { call, expireSession, invalidateSession, onSessionExpired } from '../src/api/v1.js';
 import { PendingActions } from '../src/game/questActions.js';
 const response = (data, status = 200) => new Response(JSON.stringify(data), { status });
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
@@ -35,6 +35,19 @@ test('signup sends credentials and email, and nickname availability encodes the 
   assert.deepEqual(JSON.parse(requests[0].body), { loginId: 'demo', password: 'password123', email: 'demo@example.com' });
   assert.deepEqual(await authApi.checkNickname('새 이름'), { available: true });
   assert.equal(requests[1].url, '/api/v1/me/onboarding/nickname-availability?nickname=%EC%83%88%20%EC%9D%B4%EB%A6%84');
+});
+
+test('session probe reads login state through the public endpoint', async () => {
+  const { authApi } = await import('../src/api/authApi.js');
+  invalidateSession(); const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, ...options });
+    return response({ authenticated: false });
+  };
+  assert.deepEqual(await authApi.session(), { authenticated: false });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, '/api/v1/auth/session');
+  assert.equal(requests[0].credentials, 'include');
 });
 
 test('password reset returns the issued password and preserves a mismatch error', async () => {
@@ -83,6 +96,22 @@ test('late old-session CSRF and 401 responses cannot affect the next account', a
   const read = call('GET', '/me/wallet'); invalidateSession();
   oldGet.resolve(response({ code: 'UNAUTHENTICATED' }, 401));
   await assert.rejects(read); assert.equal(expired, 0); off();
+});
+
+test('a displaced tab cannot read, spend, or log out the shared cookie until it logs in again', async () => {
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, method: options.method });
+    return response({ ok: true });
+  };
+  expireSession('duplicate');
+  for (const [method, path] of [['GET', '/me/wallet'], ['POST', '/casino/chips/exchange'], ['POST', '/auth/logout']]) {
+    await assert.rejects(call(method, path), { code: 'DUPLICATE_TAB' });
+  }
+  assert.equal(requests.length, 0);
+  await call('POST', '/auth/login', { loginId: 'same', password: 'password123' });
+  await call('GET', '/me/wallet');
+  assert.deepEqual(requests.map((r) => r.method), ['POST', 'GET']);
 });
 
 test('pending write key is reused for the same member and action, isolated otherwise, without browser storage', () => {

@@ -729,6 +729,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         boolean resume = m.path("resume").asBoolean(false);
         if (r.member != null) {
+            r.tabId = tabKey(m);
+        }
+        if (r.member != null) {
             // 로그인한 회원: 이름은 세션 기준 (보낸 이름은 안 믿음)
             r.name = clean(r.member.nickname() == null ? "" : r.member.nickname(), 8);
             r.look = authoritativeLook(r,m.path("look"));
@@ -753,7 +756,13 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         String id = r.member != null ? ids.member(r.member.playerId()) : ids.verifyGuest(text(m, "rt"), r.guestKey, now);
         Resident same = id == null ? null : joinedById(id, r);
-        if (same != null && (same.detached() || resume)) {
+        // 이미 새 탭이 자리를 차지했다면 옛 탭의 늦은 resume 이 새 탭을 밀어내지 못한다.
+        if (same != null && resume && r.member != null && !same.tabId.isEmpty() && !same.tabId.equals(r.tabId)) {
+            kick(r, "duplicate", "다른 창에서 같은 주민으로 들어와서 여기는 연결을 끊었어요");
+            return;
+        }
+        if (same != null && (same.detached() || resume)
+                && (r.member == null || same.tabId.isEmpty() || resume && same.tabId.equals(r.tabId))) {
             resumeInto(same, r, m);
             return;
         }
@@ -868,6 +877,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             old.outbox.closeNow(new CloseStatus(4001, "resumed"));
         }
         old.session = fresh.session;
+        old.tabId = fresh.tabId;
         old.outbox = fresh.outbox;
         old.lastSeen = fresh.lastSeen;
         old.lastPing = 0;
@@ -2936,6 +2946,17 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private static String text(JsonNode m, String key) {
         JsonNode v = m.path(key);
         return v.isString() ? v.stringValue() : "";
+    }
+
+    private static String tabKey(JsonNode m) {
+        String raw = text(m, "tab");
+        if (raw.length() != 36) return "";
+        try {
+            String canonical = UUID.fromString(raw).toString();
+            return canonical.equalsIgnoreCase(raw) ? canonical : "";
+        } catch (IllegalArgumentException ignored) {
+            return "";
+        }
     }
 
     private static double num(JsonNode m, String key, double fallback, double limit) {

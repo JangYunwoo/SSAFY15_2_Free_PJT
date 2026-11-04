@@ -15,7 +15,7 @@ import org.springframework.test.context.ContextConfiguration;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
- * 1막 마무리 관문 (2번작업 4단계): 1막 시작 뒤 서로 다른 수입 원장 3종 + 순수입 1,500냥.
+ * 3단계 첫 생활비 관문: 단계 시작 뒤 서로 다른 수입 원장 2종 + 순수입 1,500냥 (낚시 · 농사가 빠져 3종 → 2종).
  * 1막 시작 전 기록 · 지원금 · 카지노 · 관리자 지급은 세지 않고, 농사 비용은 뺀다. 1차 체험 보상은 한 번만.
  */
 @SpringBootTest(properties = "app.story.act1-net-income=1500")
@@ -44,11 +44,12 @@ class StoryAct1IncomePostgresTest {
     }
 
     @Test
-    void needsThreeIncomeLedgersAndNetTargetAfterActStart() {
+    void needsTwoIncomeLedgersAndNetTargetAfterActStart() {
         coins("QUEST_REWARD", 5_000, "2 hours");      // 1막 시작 전 → 안 셈
         coins("QUEST_REWARD", 500, "0 seconds");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("EARN_ACT1_INCOME"); // 1종
         coins("GAME_REWARD", 500, "0 seconds");
-        assertThat(story.get(playerId).currentStep()).isEqualTo("EARN_ACT1_INCOME"); // 2종
+        assertThat(story.get(playerId).currentStep()).isEqualTo("EARN_ACT1_INCOME"); // 2종이지만 순수입 1,000
 
         coins("CASINO_PRIZE", 5_000, "0 seconds");     // 카지노 · 지원금 · 관리자 지급은 수입이 아니다
         coins("MAIN_STORY_REWARD", 5_000, "0 seconds");
@@ -59,10 +60,10 @@ class StoryAct1IncomePostgresTest {
         assertThat(waiting.currentChapter()).isEqualTo(3);
         assertThat(waiting.currentStep()).isEqualTo("EARN_ACT1_INCOME");
 
-        coins("FARM_CROP_SELL", 100, "0 seconds");     // 순수입 1,500 · 4종
+        coins("FARM_CROP_SELL", 100, "0 seconds");     // 순수입 1,500
         var done = story.get(playerId);
-        assertThat(done.currentChapter()).isEqualTo(3);
-        assertThat(done.currentStep()).isEqualTo("WALKING_CHALLENGE");
+        assertThat(done.currentChapter()).isEqualTo(4);
+        assertThat(done.currentStep()).isEqualTo("CONSULT_REALTOR");
         story.get(playerId);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='ACT1_C_EXPERIENCE'",
                 Integer.class, playerId)).isOne();

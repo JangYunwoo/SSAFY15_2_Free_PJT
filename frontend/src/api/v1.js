@@ -5,20 +5,23 @@ const BASE = `${import.meta.env?.VITE_API_BASE || ''}/api/v1`;
 export class V1Error extends ApiError {
   constructor(status, code, message, details) { super(status, message); this.code = code; this.details = details; }
 }
-let expired = null, epoch = 0, csrf = null, csrfFlight = null;
+let expired = null, epoch = 0, csrf = null, csrfFlight = null, superseded = false;
 export const onSessionExpired = (fn) => { expired = fn; return () => { if (expired === fn) expired = null; }; };
 // 로그인 경계를 넘은 응답은 새 계정의 세션 상태를 덮어쓸 수 없다.
 export function invalidateSession() { epoch++; csrf = null; csrfFlight = null; }
 export const sessionVersion = () => epoch;
 // 최신 main은 회원 정보를 브라우저 저장소에 두지 않는다. 탭 알림과 서버의 X-Player-ID 대조를 함께 사용한다.
 const authChannel = typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('seoul-island-auth') : null;
-if (authChannel) authChannel.onmessage = () => { if (!consoleHeaders) expireSession(); };
+if (authChannel) authChannel.onmessage = (event) => { if (!consoleHeaders) expireSession(event.data === 'login' ? 'duplicate' : 'expired'); };
 // 관리자 콘솔은 게임과 다른 세션 쿠키를 쓴다 (백엔드 ConsoleSessionIdResolver). 콘솔 로그인 · 로그아웃은 게임 탭에 알리지 않는다
 let consoleHeaders = null;
 export function enableAdminConsoleSession() { consoleHeaders = { 'X-Seoulisland-Console': 'admin' }; }
-export function expireSession() { invalidateSession(); expired?.(); }
+export function expireSession(reason = 'expired') {
+  if (reason === 'duplicate') superseded = true;
+  invalidateSession(); expired?.(reason);
+}
 export const newKey = () => randomId(); // IP 로 접속한 http 에서도 됨 (secureCrypto)
-const AUTH_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/csrf', '/me'];
+const AUTH_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/csrf', '/auth/session', '/me'];
 const needsCsrf = (method, path) => !['GET', 'HEAD'].includes(method)
   && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|fishing(?:\/|$)|survival(?:\/|$)|soccer(?:\/|$)|duckboat(?:\/|$)|racing\/|games\/|reports(?:\?|$)|me\/nickname(?:\?|$)|me\/onboarding(?:\/|$)|me\/main-story(?:\/|$)|me\/place-discoveries(?:\/|$)|me\/learning(?:\/|$)|me\/design-applications(?:\/|$)|admin\/|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/(?:build|home-placement)(?:\/|$)|me\/spaces\/[^/]+\/(?:wallpaper|floor|door|stairs)(?:\/|$)|home-sites\/purchase(?:\/|$)|home-sites\/[^/]+\/guestbook(?:\/|$))/.test(path);
 
@@ -76,6 +79,9 @@ async function csrfToken(timeout) {
 }
 
 export async function call(method, path, body, key, timeout = 5000, options = {}) {
+  // 같은 계정의 새 탭이 입장한 뒤에는 공유 쿠키가 살아 있어도 이 탭에서 거래하거나 로그아웃하지 않는다.
+  if (superseded && !['/auth/login', '/auth/signup', '/auth/password-reset'].includes(path))
+    throw new V1Error(409, 'DUPLICATE_TAB', '다른 창에서 같은 계정으로 접속했어요. 다시 로그인해 주세요.');
   const owner = epoch;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -83,7 +89,10 @@ export async function call(method, path, body, key, timeout = 5000, options = {}
       if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
       const data = await request(method, path, body, key, timeout, token, options);
       if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
-      if (['/auth/login', '/auth/logout'].includes(path)) { invalidateSession(); if (!consoleHeaders) authChannel?.postMessage('changed'); }
+      if (['/auth/login', '/auth/logout'].includes(path)) {
+        if (path === '/auth/login') superseded = false;
+        invalidateSession(); if (!consoleHeaders) authChannel?.postMessage(path === '/auth/login' ? 'login' : 'logout');
+      }
       return data;
     } catch (e) {
       if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
