@@ -471,7 +471,7 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '홍대 둘러보기', '레미와 대화', '김싸피에게 폰으로 보고'],
+    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '홍대 둘러보기', '레미와 대화'],
     2: ['두 발 레이스', '면허 취득', '정면·측면으로 첫 자동차 만들기', '일반전 완주', '아이템전 완주'],
     3: ['지하철로 보리에게', '배달', '강남 유나 만나기', '미니게임', '첫 생활비 모으기'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '오리배 한 판'],

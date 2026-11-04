@@ -38,7 +38,7 @@ export function RemiDialog({ owner, onClose }) {
       <ul className="main-story-phone-chat" aria-live="polite">
         <li>반가워! 평소에 어떤 취미를 좋아해?</li>
         {hobby && <><li className="story-reunion-me">{hobby}</li><li>오, 그렇구나! 쉬는 날에는 주로 뭘 해?</li></>}
-        {rest && <><li className="story-reunion-me">{rest}</li><li>이야기해 줘서 고마워! 이제 마음에 드는 장소에도 가 봐.</li></>}
+        {rest && <><li className="story-reunion-me">{rest}</li><li>이야기해 줘서 고마워! 홍대 자주 놀러 와.</li></>}
       </ul>
       {error && <p className="main-story-celebration-error" role="alert">{error}</p>}
       <div className="story-reunion-choices">
