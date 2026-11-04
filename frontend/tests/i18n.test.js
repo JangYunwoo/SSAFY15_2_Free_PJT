@@ -1,5 +1,8 @@
+// @covers frontend/src/components/LanguageSelector.jsx
+// @covers frontend/src/styles/style.css
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { i18n, LANGUAGES } from '../src/i18n.js';
 
 test('Korean and English can be selected', () => {
@@ -11,4 +14,12 @@ test('Korean and English can be selected', () => {
   assert.equal(i18n.t('signup'), '회원가입');
   assert.equal(i18n.t('choose'), '회원 모습 고르기');
   assert.equal(i18n.t('missing-key'), 'missing-key');
+});
+
+test('language selector shows a bilingual label and visible country flags', async () => {
+  assert.deepEqual(LANGUAGES.map(({ code, flag }) => [code, flag]), [['ko', '🇰🇷'], ['en', '🇺🇸']]);
+  const selector = await readFile(new URL('../src/components/LanguageSelector.jsx', import.meta.url), 'utf8');
+  assert.match(selector, />언어\(Language\)<\/span>/);
+  assert.doesNotMatch(selector, /<select/);
+  assert.match(selector, /aria-pressed=\{language === item\.code\}/);
 });
