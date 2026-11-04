@@ -38,6 +38,7 @@ const initial = {
   navigation: null,         // { name, steps, angle } 도보 길 안내
   mapPick: null,            // 큰 지도에서 고른 목적지 후보 { x, z, name, snapped } | { error }
   touring: false,           // 남산타워 전망대 · 첫 튜토리얼 컷신 보는 중 (HUD 숨김)
+  coachMarksReplay: 0,      // '튜토리얼 다시 보기'를 끝낸 시각 → 첫 화면 HUD 짚어 주기(CoachMarks.jsx)를 한 번 더
   firstTutorial: null,      // 🎬 신규 가입자 첫 튜토리얼 { phase: cutscene|talk, step, replay, confirm, touch, shot: { id, n, line, badge, cut }, goal }
   mini: null,               // 미니게임 위쪽 표시줄 { title, hint, hearts, maxHearts, timer, score, combo, showTimer }
   miniTime: '',
@@ -57,6 +58,7 @@ const initial = {
   residents: [],            // 같은 섬 주민 목록 [{ id, name, where, me }]
   chat: [],                 // 채팅 [{ key, id, name, text, mine, old }]
   chatOpen: false,          // 채팅 입력 중
+  chatHidden: false,        // 공개 채팅 전체 숨김
   homeInvite: null,         // 🔑 집 초대 창 { mode: 'make' } (HomeInvitePanel · 메인 스토리 '집 초대 준비하기')
   guestbook: null,          // 📮 집 앞 우체통 · 방명록 창 { propertyId, ownerName, mine } (GuestbookPanel)
   report: null,             // 🚨 신고 창 { id(섬 공개 번호), name, guest? }

@@ -56,8 +56,6 @@ export async function runNightlyPromotion({
   });
   const opened = await request(`/merge_requests?${query}`);
   let mr = opened[0];
-  let addedFullTests = false;
-
   if (!mr) {
     mr = await request('/merge_requests', {
       method: 'POST',
@@ -65,29 +63,20 @@ export async function runNightlyPromotion({
         source_branch: 'develop',
         target_branch: 'master',
         title: `release: nightly develop to master (${new Date().toISOString().slice(0, 10)})`,
-        description: '매일 01:00(Asia/Seoul) 예약 릴리스입니다. 전체 테스트가 성공할 때만 자동 병합·배포됩니다.',
-        labels: 'full-tests',
+        description: '매일 01:00(Asia/Seoul) 예약 릴리스입니다. 변경 영향 테스트와 필수 빌드가 성공할 때만 자동 병합·배포됩니다. 전체 검증이 필요하면 full-tests 라벨을 수동으로 추가합니다.',
         remove_source_branch: false,
       },
     });
-    addedFullTests = true;
     log(`Nightly promotion: created MR !${mr.iid}.`);
-  } else if (!mr.labels?.includes('full-tests')) {
-    mr = await request(`/merge_requests/${mr.iid}`, {
-      method: 'PUT',
-      body: { add_labels: 'full-tests' },
-    });
-    addedFullTests = true;
-    log(`Nightly promotion: reused MR !${mr.iid} and added full-tests.`);
   } else {
     log(`Nightly promotion: reusing open MR !${mr.iid}.`);
   }
 
   mr = await request(`/merge_requests/${mr.iid}`);
   const pipelineStatus = mr.head_pipeline?.status;
-  if (addedFullTests || !ACTIVE_PIPELINES.has(pipelineStatus)) {
+  if (!ACTIVE_PIPELINES.has(pipelineStatus)) {
     const pipeline = await request(`/merge_requests/${mr.iid}/pipelines`, { method: 'POST' });
-    log(`Nightly promotion: started full pipeline ${pipeline.id}.`);
+    log(`Nightly promotion: started affected-test pipeline ${pipeline.id}.`);
   }
 
   await request(`/merge_requests/${mr.iid}/merge`, {
