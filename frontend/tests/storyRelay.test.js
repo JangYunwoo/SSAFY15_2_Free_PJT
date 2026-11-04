@@ -27,7 +27,8 @@ test('relay copy names the current guide without adding future story stages', ()
   assert.match(story, /노량진 한강 낚시터 마도윤/); // 설계 ai-npc-world S4: 첨벙(곰) → 마도윤
   assert.match(story, /두 발 레이스/);
   assert.match(story, /도봉 레이싱 센터에서 카트 한 판/);
-  assert.match(story, /몽실 사장.*동글서울 부동산 너구리/);
+  assert.match(story, /몽실 사장은 광화문 근처에 있어/);
+  assert.match(story, /동글서울 부동산 너구리에게 대출을 100냥 이상/);
   // AI 창작은 필수 단계가 아니라 선택 콘텐츠로만 안내한다.
   assert.match(story, /부탁을 하나 받아 완료해 보자.*AI 창작은 하고 싶을 때.*자유롭게/);
   assert.doesNotMatch(story, /AI 3D 작품으로 완성|부릉도 완성작/);

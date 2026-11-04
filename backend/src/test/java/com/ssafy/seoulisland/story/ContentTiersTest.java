@@ -62,9 +62,9 @@ class ContentTiersTest {
 
     @Test
     void newV2StepsOpenTheirContentOnlyInTheirChapter() {
-        assertThat(ContentTiers.playable("duckboat", 4, "TRY_TEAM_SPORT", "ACTIVE", false)).isTrue();
-        assertThat(ContentTiers.playable("duckboatmulti", 4, "TRY_TEAM_SPORT", "ACTIVE", false)).isTrue();
-        assertThat(ContentTiers.playable("soccer", 4, "TRY_TEAM_SPORT", "ACTIVE", false)).isFalse();
+        // 4장 오리배 단계는 메인에서 뺐다: 예전 단계 코드가 와도 오리배를 미리 열지 않는다
+        assertThat(ContentTiers.missionContent(4, "TRY_TEAM_SPORT", "ACTIVE")).isEmpty();
+        assertThat(ContentTiers.missionContent(4, "DECORATE_FIRST_HOME", "ACTIVE")).isEmpty();
         assertThat(ContentTiers.missionContent(3, "TRY_MINIGAME", "ACTIVE")).contains("fruit", "kpop").doesNotContain("soccer");
         assertThat(ContentTiers.missionContent(4, "UNKNOWN_STEP", "ACTIVE")).isEmpty();
     }

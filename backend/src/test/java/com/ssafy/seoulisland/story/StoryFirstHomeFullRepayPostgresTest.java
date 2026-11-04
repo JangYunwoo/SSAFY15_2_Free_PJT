@@ -34,7 +34,7 @@ class StoryFirstHomeFullRepayPostgresTest extends StoryPacingFixture {
         var last = u.repay(loan, 10_000, "rest", 201); // 갚을 돈까지만 빠진다
         assertThat(last.path("paid").asLong()).isEqualTo(10);
         assertThat(last.path("loan").path("status").asText()).isEqualTo("PAID");
-        assertThat(u.step()).isEqualTo("SETTLE_UPKEEP");
+        assertThat(u.step()).isEqualTo("DECORATE_FIRST_HOME");
         assertThat(u.completions("REPAY_STORY_LOAN")).isOne();
         u.noDuplicateRewardsAndLedgerHolds();
     }
