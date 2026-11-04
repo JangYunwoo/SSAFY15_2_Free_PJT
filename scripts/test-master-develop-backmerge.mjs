@@ -90,6 +90,26 @@ test('reuses an open MR and replaces a failed pipeline', async () => {
   assert.match(calls[2].url, /merge_requests\/32\/pipelines$/);
 });
 
+test('continues when GitLab already started the merge-request pipeline', async () => {
+  const calls = [];
+  const replies = [
+    response(200, []),
+    response(201, { iid: 33, sha: 'master-sha' }),
+    response(200, { iid: 33, sha: 'master-sha', head_pipeline: null }),
+    response(405, { message: 'Method Not Allowed' }),
+    response(200, { iid: 33 }),
+  ];
+  const result = await runMasterBackmerge({
+    env,
+    git: gitState(),
+    fetchImpl: async (url, options) => { calls.push({ url, options }); return replies.shift(); },
+    log: () => {},
+  });
+  assert.deepEqual(result, { action: 'auto-merge', iid: 33 });
+  assert.match(calls[3].url, /merge_requests\/33\/pipelines$/);
+  assert.match(calls[4].url, /merge_requests\/33\/merge$/);
+});
+
 test('errors never include the release token', async () => {
   await assert.rejects(
     runMasterBackmerge({
