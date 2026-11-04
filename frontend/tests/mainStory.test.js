@@ -706,7 +706,7 @@ test('required story runs on fixed Kimssafy lines without AI chat, AI 3D or the 
     for (const code of removed) assert.ok(!mission.checklist.some((task) => task.code === code), `${currentStep} lists ${code}`);
   }
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 5, currentStep: 'FULFILL_NPC_COMMISSION', completedSteps: [] };
-  assert.match(mainStory.presentation().speech, /자유롭게/);
+  assert.match(mainStory.presentation().speech, /주민에게 말을 걸고 \[🙋 부탁 있어\?\]를 눌러 부탁을 하나 받아 완료해 보자/);
 });
 
 test('2막 성장: 첫 차 저축 · 유지비 진행률을 서버 숫자 그대로 보여 준다 (2번작업 5단계)', () => {
