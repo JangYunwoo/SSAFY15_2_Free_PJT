@@ -1797,6 +1797,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .market-detail { background: #fffef9; border: 1px solid #d9ddcf; padding: 18px; border-radius: 14px; }
 .market-detail > b { font-size: 18px; flex-basis: 100%; }
 .market-detail > span { font-size: 15px; color: #586e61; }
+.vehicle-market-preview { flex-basis: 100%; min-width: 0; }
 .market-admin { margin-top: 18px; background: #f0f1e8; }
 .market-admin > summary { font-size: 16px; padding: 5px 0; }
 .market-admin[open] { display: block; }
