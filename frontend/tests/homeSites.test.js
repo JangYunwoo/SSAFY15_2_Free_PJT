@@ -9,6 +9,14 @@ const map = new SeoulMap();
 const mask = buildableMask(map);
 const at = (x, z) => mask[Math.floor(z + HZ) * NX + Math.floor(x + HX)];
 
+test('world placement camera imports the map dimensions used on its first frame', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const mapImport = engine.match(/import \{([^}]+)\} from '\.\/seoulMap\.js'/)?.[1];
+  for (const name of ['HX', 'HZ', 'NX', 'NZ']) {
+    assert.ok(mapImport?.split(',').some((item) => item.trim() === name), name);
+  }
+});
+
 test('placement camera pans independently, normalizes diagonals and stays inside island map bounds', () => {
   const player = { x: 0, z: 0 }, focus = { ...player };
   const bounds = { minX: -4, maxX: 8, minZ: -3, maxZ: 6 };
