@@ -468,6 +468,7 @@ export class Interior {
       this.furnRoot.add(g);
       return { h, g, it, on };
     }).filter(Boolean);
+    this.ticking = this.furn.filter((f) => f.g.userData.tick); // 움직이는 가구 (벽난로 불꽃 …): 모형이 userData.tick(t) 를 달아 둠
   }
   // 소품 h 를 받치는 가구 { h, it, shelf, y, shelves } (같은 층 · 칸이 받침 칸 안에 다 들어감 · furnitureMount.surfaceUnder) 또는 null
   surfaceOf(it, h, layout = this.layout) {
@@ -706,6 +707,7 @@ export class Interior {
   //  stick: 모바일 조이스틱 { x: 오른쪽, y: 앞 } (키를 안 누를 때만)
   update(dt, t, keys, busy, mirror = null, stick = null) {
     if (this.drum) this.drum.rotation.y = t * 0.9;
+    if (this.ticking) for (const f of this.ticking) f.g.userData.tick(t);
     const seat = this.homeSeat, slide = !seat && this.seatSlide;
     if (seat) this.player.position.set(seat.x, (seat.seatH - this.seatDrop) * (this.avatar.seatW || 0), seat.z); // 엉덩이가 좌석 윗면에
     if (slide) { // 일어서는 중: 짧게 미끄러져 선 곳으로 (그 사이엔 걷지 않음)
