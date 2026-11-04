@@ -38,7 +38,7 @@ public class DailyActiveIncomeSoftCap {
     private final int overBps;
 
     public DailyActiveIncomeSoftCap(JdbcClient db,
-            @Value("${app.economy.daily-active-soft-cap.enabled:true}") boolean enabled,
+            @Value("${app.economy.daily-active-soft-cap.enabled:false}") boolean enabled,
             @Value("${app.economy.daily-active-soft-cap.threshold:6000}") long threshold,
             @Value("${app.economy.daily-active-soft-cap.over-bps:3000}") int overBps) {
         if (threshold < 0) throw new IllegalArgumentException("daily-active-soft-cap.threshold 는 0 이상: " + threshold);

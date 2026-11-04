@@ -36,7 +36,6 @@ export default function MainStoryCard({ engine }) {
   const passportOpen = useUi((s) => s.passportOpen);
   const setPassportOpen = (open) => ui.set({ passportOpen: open ? Date.now() : 0 });
   useEffect(() => { if (passportOpen) setCollapsed(false); }, [passportOpen]);
-  const [textOpen, setTextOpen] = useState(false); // 설명은 3줄까지 · 눌러서 전체
   const [selected, setSelected] = useState(null); // 6장 이후: 고른 최종 조건 칩
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const storyDone = snapshot?.status === 'COMPLETED';
@@ -54,7 +53,7 @@ export default function MainStoryCard({ engine }) {
     if (snapshot?.walletRefreshVersion) void engine?.refreshWallet?.().catch(() => {});
   }, [engine, snapshot?.walletRefreshVersion]);
   useEffect(() => { setSideExpanded(false); }, [snapshot?.currentStep, snapshot?.sideMissions?.[0]?.code]);
-  useEffect(() => { setTextOpen(false); setSelected(null); }, [snapshot?.currentStep, finale.data?.qualification?.act]);
+  useEffect(() => { setSelected(null); }, [snapshot?.currentStep, finale.data?.qualification?.act]);
   useEffect(() => { announceStepDone(snapshot?.stepDone); }, [snapshot?.stepDone]);
   if (!snapshot?.enabled || tutorial) return null;
   if (!snapshot.enrolled) return null;
@@ -143,7 +142,7 @@ export default function MainStoryCard({ engine }) {
       <ContentPassportPanel passport={passport} error={passportError} onGuide={guide} storyCompleted={storyDone} />
       <button type="button" className="main-story-detail-back" onClick={() => setPassportOpen(false)}>← 메인 미션으로</button>
     </div> : post ? <>
-      <PostStoryMission view={post} data={finale.data} selected={selected} onSelect={setSelected} textOpen={textOpen} onText={() => setTextOpen((open) => !open)} />
+      <PostStoryMission view={post} data={finale.data} selected={selected} onSelect={setSelected} />
       {showBusiness && <BusinessPanel refreshKey={`${snapshot.status}:${snapshot.coinBalance}`} onGuide={guide} />}
       {finale.message && <p role="status">{finale.message}</p>}
       {mission.sideMission?.status !== 'COMPLETED' && sideSection}
@@ -164,7 +163,7 @@ export default function MainStoryCard({ engine }) {
       onDoubleClick={snapshot.currentStep === 'CONSULT_REALTOR' ? () => void act() : undefined}>
       <span>{paused ? `⏸ 잠시 멈춤 · ${mission.eyebrow}` : mission.eyebrow}</span>
       <strong>{mission.title}</strong>
-      <p className={`main-story-objective-text${textOpen ? ' open' : ''}`} title={textOpen ? undefined : mission.objective} onClick={() => setTextOpen((open) => !open)}>{mission.objective}</p>
+      <p className="main-story-objective-text">{mission.objective}</p>
       <small>{mission.reminder}</small>
       {progress && <div className="main-story-progress" role="group" aria-label={progress.label}>
         <span>{progress.label} <b>{progress.current} / {progress.target}{progress.unit || '냥'}</b></span>
