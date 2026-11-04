@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { Villager, buildVillagers } from '../src/game/npcs.js';
+import { Villager, buildVillagers, footGroundY } from '../src/game/npcs.js';
 import { adoptHostResident } from '../src/game/llmNpc.js';
 import { interactionProximity } from '../src/game/interactionZone.js';
 import { villagerUsesDetail } from '../src/game/villagerLod.js';
@@ -97,4 +97,25 @@ test('adopted minigame hosts ignore roaming schedules and remain at their entran
   assert.equal(adopted.npc.x, home.x);
   assert.equal(adopted.npc.z, home.z);
   assert.equal(adopted.npc.av.root.visible, true);
+});
+
+test('adopted stage host keeps its stage height and dance instead of sinking to the ground', () => {
+  const dance = (av, dt, t, base) => { av.root.position.y = base.y + 0.01; };
+  const item = { kind: 'minigame', game: 'parade', x: 0, z: 3, r: 1.7, label: 'start', hostAt: { x: 0, z: 0, y: 0.5, face: 0, dance } };
+  const world = {
+    scene: new THREE.Scene(), villagers: [], interactables: [item], map: {}, spawn: { x: 0, z: 0 },
+    groundY: () => 0, canWalkUnder: () => true, addCollider() {}, removeCollider() {},
+  };
+  buildVillagers(world);
+  const adopted = adoptHostResident(world, 'parade', {});
+
+  adopted.npc.update(0.016, 1, { x: 0, z: 2 });
+
+  assert.ok(adopted.npc.av.root.position.y >= 0.5, `stage host stands on the stage (y=${adopted.npc.av.root.position.y})`);
+});
+
+test('villagers on a slope stand on the highest ground under their feet', () => {
+  const world = { groundY: (x) => x * 0.5 };
+  assert.ok(footGroundY(world, 0, 0) > 0, 'uphill side of the feet decides the height');
+  assert.equal(footGroundY({}, 0, 0), 0);
 });

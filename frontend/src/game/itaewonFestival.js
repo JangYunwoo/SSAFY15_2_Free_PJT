@@ -481,6 +481,16 @@ function buildCrowd(ctx) {
     return { av, face, ph: hash(i, 9) * 4, clap: i % 2 === 0, y: av.root.position.y };
   });
 }
+// 무대 위 춤추는 다람쥐 삼바 (예전 퍼레이드 주인 모습 그대로 · 깃털 왕관)
+function buildStageDancer(ctx) {
+  const { world, l, s } = ctx;
+  const av = new Avatar(npcLook({ type: 'squirrel', fur: '#e8a868', shirt: '#3fd0b0', pants: '#e8a868', accent: '#fff0d8' }), { height: 1.7 });
+  const base = { x: l.x + P.samba.x * s, z: l.z + P.samba.z * s, y: (world.groundY?.(l.x, l.z) || 0) + (P.stage.h + 0.02) * s, face: 0 };
+  av.root.position.set(base.x, base.y, base.z); av.root.scale.setScalar(PERSON); av.root.rotation.y = base.face;
+  featherCrown(av);
+  world.scene.add(av.root);
+  return { av, base };
+}
 function animateCrowd(crowd, dt, t) {
   for (const c of crowd) {
     const tt = t + c.ph, beat = tt * Math.PI * 2 * 1.6;
@@ -521,7 +531,7 @@ export function buildItaewonFestival(ctx) {
   const setGlow = nightLights(ctx, [[lights, lensGeo], [bulbs, () => new THREE.IcosahedronGeometry(0.026, 1)]]);
   for (const [x, z, c] of [[-2, -1.2, PASTEL.pink], [0, -1.0, PASTEL.mint], [2, -1.2, PASTEL.lilac], [0, P.arch.z, '#ffe9a8']]) world.glowSpots?.push([l.x + x * s, 0.5 * s, l.z + z * s, 1.6, c, [l.x + x * s, l.z + z * s]]);
   const confetti = buildConfetti(ctx, cannons);
-  const crowd = buildCrowd(ctx);
+  const crowd = buildCrowd(ctx), dancer = buildStageDancer(ctx);
   (world.landmarkTicks ||= []).push((dt, t, player) => {
     const glow = THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9);
     setGlow(glow);
@@ -529,12 +539,15 @@ export function buildItaewonFestival(ctx) {
     confetti(Math.min(dt, 0.1), near);
     for (const c of crowd) c.av.root.visible = d < 35; // 관객은 가까이 올 때만 그림 (아바타 하나가 메시 수십 개)
     if (d < 35) animateCrowd(crowd, dt, t);
+    dancer.av.root.visible = d < 35;
+    if (d < 35) sambaDance(dancer.av, dt, t, dancer.base);
   });
-  // 삼바: 러그 한가운데에서 춤 (npcs.js buildVillagers 가 hostAt 자리에 세움) · 말 걸기는 무대 앞
+  // 다람쥐 삼바: 무대 위 러그 한가운데에서 늘 춤추는 축제 댄서 (꾸밈 · 말 걸기 없음)
+  // 퍼레이드 주인 라온(사람 AI 주민)은 npcs.js buildVillagers 가 무대 앞 땅 위 입구 옆에 세움
   const { talk, ret, samba } = P;
   mini('parade', '지구촌 축제 퍼레이드', talk.x, talk.z, ret[0], ret[1], talk.r);
   const it = world.interactables.at(-1);
-  it.hostAt = { x: l.x + samba.x * s, z: l.z + samba.z * s, y: (world.groundY?.(l.x, l.z) || 0) + (P.stage.h + 0.02) * s, face: 0, dance: sambaDance, dress: featherCrown };
+  it.stageDancer = dancer;
   marker(samba.x, 3.25, samba.z);
-  sign('이태원', '이태원 (용산구)', ['세계 여러 나라 음식점과 사람들이 모이는 이태원이에요.\n해마다 지구촌 축제가 열려요!', '무대 위 삼바에게 말을 걸면 퍼레이드에 함께할 수 있어요.\n부스에서 세계 음식도 구경해 봐요!'], 0, P.half[1]);
+  sign('이태원', '이태원 (용산구)', ['세계 여러 나라 음식점과 사람들이 모이는 이태원이에요.\n해마다 지구촌 축제가 열려요!', '무대 앞 라온에게 말을 걸면 퍼레이드에 함께할 수 있어요.\n부스에서 세계 음식도 구경해 봐요!'], 0, P.half[1]);
 }
