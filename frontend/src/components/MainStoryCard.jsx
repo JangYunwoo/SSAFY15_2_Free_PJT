@@ -25,6 +25,7 @@ const GUIDE_LABEL = {
   CONSULT_REALTOR: '몽실 사장에게 가기', BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '논현 가구점 길 안내', DECORATE_FIRST_HOME: '논현 가구점 길 안내',
   BUILD_NPC_AFFECTION: '주민 부탁 확인', TRY_TEAM_SPORT: '오리배 선착장 길 안내',
   FULFILL_NPC_COMMISSION: '주민 부탁 확인', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
+  PLAY_HOMERUN_DERBY: '잠실야구장 길 안내', RETURN_HOME: '내 집으로 가기',
 };
 
 const FURNITURE_IDS = itemsOf('furniture').map((it) => it.id);
@@ -77,6 +78,8 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'RECEIVE_FIRST_VEHICLE') return engine?.guideMainStoryJob?.('garage_draw');
     if (snapshot.currentStep === 'GET_DRIVING_LICENSE') return engine?.licenseTest?.();
     if (['CLUE_JAMSIL', 'EXPLORE_FINAL_LANDMARK'].includes(snapshot.currentStep)) return engine?.guideMainStoryJob?.('rubber_duck');
+    if (snapshot.currentStep === 'PLAY_HOMERUN_DERBY') return engine?.guideMainStoryJob?.('game:homerun');
+    if (snapshot.currentStep === 'RETURN_HOME') return engine?.openHome?.();
     if (['COMPLETE_FIRST_RACE', 'COMPLETE_ITEM_RACE'].includes(snapshot.currentStep)) return engine?.openRacingCenter?.();
     if (['DISCOVER_FIRST_PLACE', 'EARN_FIRST_BELL', 'SAVE_FOR_FIRST_CAR'].includes(snapshot.currentStep)) return engine?.toggleMap?.();
     if (snapshot.currentStep === 'SETTLE_UPKEEP') return payUpkeep();
