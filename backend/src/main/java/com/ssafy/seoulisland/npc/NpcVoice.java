@@ -18,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code npc-voice/server.py} 호출: 녹음 → 글 (faster-whisper), 대사 → wav (MeloTTS). 녹음과 글은 로그에 남기지 않는다.
+ * 음성 서버 호출: 녹음 → 글 (faster-whisper), AI 주민 대사 → wav (OmniVoice). 녹음과 글은 로그에 남기지 않는다.
  * relay 모드(EC2)면 직접 부르지 않고 GPU PC 의 릴레이에게 맡긴다 ({@link NpcRelay}).
  */
 @Component
@@ -72,11 +72,13 @@ class NpcVoice {
 
     /** 대사 → wav (speed 빠르기 · pitch 높이). 목소리 서비스에 TTS 가 없으면(503) null → 브라우저 목소리로 대신 */
     byte[] speak(String npcCode, String text, double speed, double pitch, NpcVoiceSettings.Settings voiceDesign) {
+        // AI 주민 목록 밖의 목소리는 기존 TTS로 보내지 않고 브라우저 음성으로 대체한다.
+        if (!NpcVoiceSettings.supports(npcCode)) return null;
         Map<String, Object> body = new java.util.LinkedHashMap<>(Map.of("npcCode", npcCode, "text", text, "speed", speed, "pitch", pitch));
         if (voiceDesign != null) body.put("voiceDesign", voiceDesign);
         NpcRelay r = relay.getIfAvailable();
         if (r != null) {
-            Map<String, Object> res = viaRelay(r, NpcVoiceSettings.supports(npcCode) ? NpcRelay.OMNIVOICE_KIND : "tts", body);
+            Map<String, Object> res = viaRelay(r, NpcRelay.OMNIVOICE_KIND, body);
             if (voiceDesign != null && !Boolean.TRUE.equals(res.get("voiceDesignApplied"))) return null;
             return res.get("audio") instanceof String b64 ? Base64.getDecoder().decode(b64) : null;
         }

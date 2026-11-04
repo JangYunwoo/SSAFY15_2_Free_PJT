@@ -37,11 +37,24 @@ class NpcVoiceSettings {
         } catch (NumberFormatException e) { throw invalid(); }
     }
     private static ApiProblem invalid() { return new ApiProblem(400, "INVALID_VOICE_SETTINGS", "목소리 설정이 올바르지 않아요."); }
-    private record DefaultVoice(String gender, String tone, long seed) { }
-    private static final Map<String, DefaultVoice> DEFAULTS = Map.of(
-        "seohyun", new DefaultVoice("female", "high", 101), "yujin", new DefaultVoice("female", "moderate", 102),
-        "dohyun", new DefaultVoice("male", "low", 103), "woojoo", new DefaultVoice("male", "very_low", 104),
-        "seoa", new DefaultVoice("female", "moderate", 105), "jinuk", new DefaultVoice("male", "low", 106));
+    private record DefaultVoice(String gender, String age, String tone, long seed) { }
+    private static final Map<String, DefaultVoice> DEFAULTS = Map.ofEntries(
+        Map.entry("seohyun", new DefaultVoice("female", "young_adult", "high", 101)),
+        Map.entry("yujin", new DefaultVoice("female", "young_adult", "moderate", 102)),
+        Map.entry("dohyun", new DefaultVoice("male", "young_adult", "low", 103)),
+        Map.entry("woojoo", new DefaultVoice("male", "young_adult", "very_low", 104)),
+        Map.entry("seoa", new DefaultVoice("female", "young_adult", "moderate", 105)),
+        Map.entry("jinuk", new DefaultVoice("male", "young_adult", "low", 106)),
+        Map.entry("actor", new DefaultVoice("female", "young_adult", "high", 107)),
+        Map.entry("catchball", new DefaultVoice("male", "young_adult", "low", 108)),
+        Map.entry("chicken", new DefaultVoice("male", "middle_aged", "low", 109)),
+        Map.entry("claw", new DefaultVoice("male", "elderly", "low", 110)),
+        Map.entry("fish", new DefaultVoice("male", "young_adult", "low", 111)),
+        Map.entry("fruit", new DefaultVoice("female", "middle_aged", "moderate", 112)),
+        Map.entry("garden", new DefaultVoice("female", "young_adult", "moderate", 113)),
+        Map.entry("gunner", new DefaultVoice("male", "young_adult", "low", 114)),
+        Map.entry("locks", new DefaultVoice("female", "young_adult", "high", 115)),
+        Map.entry("parade", new DefaultVoice("female", "young_adult", "very_high", 116)));
     static Set<String> supportedCodes() { return DEFAULTS.keySet(); }
     static boolean supports(String code) { return code != null && DEFAULTS.containsKey(code); }
     record Entry(String sample, Settings settings, long revision, boolean customized) { }
@@ -74,6 +87,6 @@ class NpcVoiceSettings {
     }
     private static Settings defaults(String code, double speed) {
         var values = DEFAULTS.get(code);
-        return new Settings(values.gender(), "young_adult", values.tone(), "normal", speed, values.seed());
+        return new Settings(values.gender(), values.age(), values.tone(), "normal", speed, values.seed());
     }
 }

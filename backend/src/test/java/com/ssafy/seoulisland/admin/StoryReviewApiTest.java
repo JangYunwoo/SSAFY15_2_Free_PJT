@@ -102,7 +102,7 @@ class StoryReviewApiTest {
             at = r.body();
             moves++;
             if (moves == 7) {  // 1장 마지막 → 2장 첫 단계 (1장 7단계: 1102 첫 장소 발견 단계 없앰)
-                assertThat(at).containsEntry("chapter", 2).containsEntry("step", "CREATE_STARTER_VEHICLE");
+                assertThat(at).containsEntry("chapter", 2).containsEntry("step", "WALKING_CHALLENGE");
                 assertThat(jdbc.queryForObject("""
                         SELECT evidence_json->>'reviewSkip' FROM main_story_step_completions WHERE player_id=? AND step_code='TALK_TO_LOCAL'
                         """, String.class, id)).isEqualTo("true");
@@ -168,7 +168,7 @@ class StoryReviewApiTest {
         assertThat(fx().call(admin, "PUT", modePath(id), Map.of("enabled", true, "reason", "옛 단계")).status()).isEqualTo(200);
         assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "next")).body()).containsEntry("position", "3:RIDE_TO_BORI");
         jdbc.update("UPDATE main_story_progress SET current_step='RECEIVE_FIRST_VEHICLE' WHERE player_id=?", id);
-        assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "prev")).body()).containsEntry("position", "2:CREATE_STARTER_VEHICLE");
+        assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "prev")).body()).containsEntry("position", "2:COMPLETE_ITEM_RACE");
     }
 
     private Map<String, Object> ledger(UUID id) {
