@@ -406,6 +406,8 @@ checks:
 
 nightly-master-promotion:
   stage: test
+  # 러너 기본 이미지(alpine)에는 node 가 없어 11/4 01:00 첫 실행이 'node: not found' 로 실패함 → 다른 node 작업과 같은 이미지 (git 포함)
+  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
   tags:
     - ec2-test
   interruptible: false
