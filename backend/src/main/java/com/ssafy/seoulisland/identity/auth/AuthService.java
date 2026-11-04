@@ -235,6 +235,7 @@ public class AuthService {
         } catch (DataIntegrityViolationException e) {
             throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "'" + nickname + "'은(는) 이미 다른 주민이 쓰는 이름이에요. 다른 이름을 입력해 주세요.");
         }
+        renameDefaultHome(principal.playerId(), nickname);
         events.publishEvent(new NicknameChanged(principal.playerId(), nickname));
         return new PlayerPrincipal(principal.accountId(), principal.playerId(), nickname);
     }
@@ -270,6 +271,7 @@ public class AuthService {
                 } catch (DataIntegrityViolationException e) {
                     throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 사용 중인 닉네임입니다.");
                 }
+                renameDefaultHome(player, nickname);
                 return java.util.Map.of("nickname", nickname, "charged", true, "coinBalance", after);
             });
         } catch (ApiProblem e) {
@@ -286,6 +288,16 @@ public class AuthService {
             events.publishEvent(new NicknameChanged(principal.playerId(), renamed));
         }
         return new PlayerPrincipal(principal.accountId(), principal.playerId(), renamed);
+    }
+
+    private void renameDefaultHome(UUID player, String newName) {
+        db.sql("""
+                UPDATE property_parcels SET name = ?
+                 WHERE parcel_code LIKE 'HOMESITE-%'
+                   AND id IN (SELECT pi.parcel_id FROM property_instances pi
+                              JOIN owned_assets oa ON oa.id = pi.owned_asset_id
+                             WHERE oa.owner_player_id = ? AND pi.released_at IS NULL)
+                """).params(newName + "의 집", player).update();
     }
 
     /**

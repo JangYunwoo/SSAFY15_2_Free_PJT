@@ -186,7 +186,7 @@ export class FarmField {
       this.act(() => farmApi.fertilize(farm.farmId, plot.slot), () => { sfx.coin(); toast(`${FERTILIZER.icon} ${josa(FERTILIZER.name, '을', '를')} 줬어요 · ${josa(st.crop?.name || '작물', '이', '가')} 다 자랐어요! 바로 거둘 수 있어요`); });
       return;
     }
-    if (plot.harvestAt) toast(`${st.crop?.name || '작물'} 다 자라기까지 ${leftText(Date.parse(plot.harvestAt) - this.now)} · 농장 상점 ${josa(FERTILIZER.name, '을', '를')} 주면 바로 거둘 수 있어요`);
+    if (plot.harvestAt) toast(`${st.crop?.name || '작물'} 다 자라기까지 ${leftText(Date.parse(plot.harvestAt) - this.now)}`);
   }
 
   /** 빈 칸 앞 R: 심을 씨앗 바꾸기 (고르기 창에서 고른 씨앗으로 이 칸에 심고 다음부터 그걸로) */
