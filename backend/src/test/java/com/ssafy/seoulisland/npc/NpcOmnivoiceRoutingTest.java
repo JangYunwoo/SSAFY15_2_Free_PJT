@@ -57,23 +57,10 @@ class NpcOmnivoiceRoutingTest {
         }
     }
 
-    @Test void rangiUsesOmniWithoutAdminVoiceDesign() throws Exception {
-        var relay = NpcRelayTest.relay(WAIT);
-        relay.claim("legacy", List.of("tts"), Duration.ZERO, Duration.ZERO);
-        relay.claim("omni", OMNI, Duration.ZERO, Duration.ZERO);
-        var spoken = NpcRelayTest.async(() -> voice(relay).speak("rangi", "hello", 1.0, 1.0, null));
-        awaitPending(relay);
-        assertThat(relay.claim("legacy", List.of("tts"), Duration.ZERO, Duration.ZERO)).isEmpty();
-        var job = relay.claim("omni", OMNI, Duration.ZERO, WAIT).orElseThrow();
-        assertThat(job.body()).containsEntry("npcCode", "rangi").doesNotContainKey("voiceDesign");
-        relay.finish(job.id(), Map.of("audio", "Bw=="));
-        assertThat(spoken.get(5, TimeUnit.SECONDS)).containsExactly((byte) 7);
-    }
-
     @Test void unknownNpcFallsBackToBrowserWithoutCreatingLegacyJob() throws Exception {
         var relay = NpcRelayTest.relay(WAIT);
         relay.claim("legacy", List.of("tts"), Duration.ZERO, Duration.ZERO);
-        assertThat(voice(relay).speak("unknown", "hello", 1.0, 1.0, null)).isNull();
+        assertThat(voice(relay).speak("rangi", "hello", 1.0, 1.0, null)).isNull();
         assertThat(relay.pendingCount()).isZero();
         assertThat(relay.claim("legacy", List.of("tts"), Duration.ZERO, Duration.ZERO)).isEmpty();
     }

@@ -57,7 +57,6 @@ class NpcVoiceSettings {
         Map.entry("parade", new DefaultVoice("female", "young_adult", "very_high", 116)));
     static Set<String> supportedCodes() { return DEFAULTS.keySet(); }
     static boolean supports(String code) { return code != null && DEFAULTS.containsKey(code); }
-    static boolean routesToOmniVoice(String code) { return supports(code) || "rangi".equals(code); }
     record Entry(String sample, Settings settings, long revision, boolean customized) { }
     private final JdbcTemplate jdbc;
     NpcVoiceSettings(JdbcTemplate jdbc) { this.jdbc = jdbc; }

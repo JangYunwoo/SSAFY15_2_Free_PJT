@@ -1656,7 +1656,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     /** 이번 대답에 서버 목소리를 붙여도 되나: 대화 중인 사람이 목소리 자리 안이고 목소리가 밀리지 않을 때 (목소리가 병목) */
     public boolean voiceOk(String npcCode) {
-        return NpcVoiceSettings.routesToOmniVoice(npcCode)
+        return NpcVoiceSettings.supports(npcCode)
                 && !llm.voiceSlow(NpcRelay.OMNIVOICE_KIND)
                 && seats.used() <= llm.voiceCapacity(NpcRelay.OMNIVOICE_KIND);
     }
