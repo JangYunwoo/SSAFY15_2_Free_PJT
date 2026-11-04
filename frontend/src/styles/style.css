@@ -997,7 +997,8 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .bag-coins b.minus { color: #E0628A; }
 #bell small { font-size: 11px; opacity: .6; }
 /* 로그인 풀림 안내 */
-#expiredPanel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 32px)); z-index: 30; text-align: center; pointer-events: auto; }
+#expiredOverlay { position: fixed; inset: 0; z-index: 11000; display: grid; place-items: center; pointer-events: auto; touch-action: none; }
+#expiredPanel { position: relative; width: min(380px, calc(100vw - 32px)); text-align: center; pointer-events: auto; }
 #expiredPanel h2 { margin: 0 0 6px; font-size: 22px; font-weight: var(--weight); }
 #expiredPanel p { margin: 0 0 16px; color: var(--sub); line-height: 1.6; }
 .rank-select { width: 100%; font: inherit; font-size: 16px; color: var(--fg); background: var(--chip); border: none; border-radius: 999px; padding: 8px 14px; margin-bottom: 10px; outline: none; }

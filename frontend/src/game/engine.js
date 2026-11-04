@@ -78,7 +78,7 @@ import { nearDecorProp } from './collision.js';
 import { guideArrowLook, guideArriveRadius, insideGuideCircle, trimPathToCircle } from './guideStyle.js';
 import { buildDriveRoute, createCarNavigator, driveSeconds, routeOn, CAR_NAV, CAR_GUIDE_ARROWS } from './carNavigation.js';
 import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
-import { call, onSessionExpired, invalidateSession, sessionVersion, newKey } from '../api/v1.js';
+import { call, onSessionExpired, expireSession, invalidateSession, sessionVersion, newKey } from '../api/v1.js';
 import { casinoSlotApi } from '../api/casinoSlotApi.js';
 import { createCasinoSlotSession, slotPendingStorage } from './casinoSlotSession.js';
 import { gaEvent } from '../lib/ga.js';
@@ -843,6 +843,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         else { const lent = !!ride.lent; if (ride.riding) getOffRide(); ride.clear(); if (lent) dropLentCar(); }
         others.clear();
       },
+      duplicate: () => expireSession('duplicate'),
     },
   });
   if (world.railway) { world.railway.send = (m) => net.send(m); world.railway.online = () => net.online; } // 트램은 서버가 움직임 (못 붙었으면 이 화면 혼자)
@@ -1552,7 +1553,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (stopAutoOnEscape(e.code, navigation?.automatic || boatGuide?.automatic, movementAccess())) { stopNavigation(); return; }
     if (mode === 'interior') {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-      if (ui.get().authExpired) { if (e.code === 'Escape') ui.set({ authExpired: false }); return; } // 로그인 풀림 안내
+      if (ui.get().authExpired) { if (e.code === 'Escape' && ui.get().authExpired !== 'duplicate') ui.set({ authExpired: false }); return; } // 중복 접속은 닫고 계속 플레이할 수 없음
       if (ui.get().elevator) { elevatorKey(e); return; } // 엘리베이터 버튼판: 숫자키·↑↓·Enter·Esc
       if (ui.get().propertyPanel) { if (e.code === 'Escape') ui.set({ propertyPanel: null }); return; }
       // 폰 [내 차고]는 건물 안에서도 열림: 섬과 같이 Esc 로 닫고, 열린 동안 E·Space 가 뒤의 방으로 새지 않게
@@ -1591,7 +1592,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode === 'world' && tour) {
       if (['Escape', 'KeyE', 'Enter'].includes(e.code) && !e.repeat) { e.preventDefault(); tour.skip(); }
     } else if (mode === 'world' && ui.get().authExpired) {
-      if (e.code === 'Escape') ui.set({ authExpired: false }); // 로그인 풀림 안내: Esc = 나중에
+      if (e.code === 'Escape' && ui.get().authExpired !== 'duplicate') ui.set({ authExpired: false }); // 로그인 풀림 안내: Esc = 나중에
     } else if (mode === 'world' && ui.get().shop) {
       if (e.code === 'Escape') closeShop();
     } else if (mode === 'world' && ui.get().garage) {
@@ -1654,10 +1655,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code);
     }
   }
-  const onKeyUp = (e) => { if (e.code === PTT_KEY) voice.setPushToTalk(false); keys.delete(e.code); if (mode === 'world' && seaFishing.active && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
+  const onKeyUp = (e) => { if (e.code === PTT_KEY) voice.setPushToTalk(false); keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
   const onBlur = () => { worldFocused=false; keys.clear(); stick=null; goal=null; cancelCanvasDrag(); voice.setPushToTalk(false); coop.release(); if (seaFishing.active) endSeaFishing(); if (mode === 'mini') mini?.cancelInput?.(); };
   const onFocus = () => { worldFocused=true; };
   const onWheel = (e) => {
+    if (ui.get().authExpired) return;
     if (e.target !== canvas) return;
     if (mode === 'world') {
       const on = fpOn(); // 탈것에선 1인칭을 켜 둔 채라도 휠은 3인칭 확대·축소
@@ -1668,8 +1670,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else if (mode === 'construction' && workshop) workshop.zoom=Math.max(.65,Math.min(1.45,workshop.zoom+e.deltaY*.001));
     else if (mode === 'interior' && interior?.view && interior.view.wheel(e.deltaY)) ui.set({ firstPerson: interior.view.fp });
   };
-  const onPointerMoveWin = (e) => { if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
-  const onPointerUpWin = (e) => { if (mode === 'world' && seaFishing.active && e.button === 0) seaFishing.release(); if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
+  const onPointerMoveWin = (e) => { if (ui.get().authExpired) return; if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
+  const onPointerUpWin = (e) => { if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && e.button === 0) seaFishing.release(); if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
   // 개발 서버 전용 F8 졸기 미리 보기: 다시 F8 · 아무 키나 누르면 깸 (onKeyDown 은 tests/input-focus 가 소스만 떼어 돌려서 밖에 둠)
   const onDozeKey = (e) => { if (e.code !== 'F8') { devDoze = false; return; } e.preventDefault(); if (!e.repeat) devDoze = !devDoze; };
   if (import.meta.env.DEV) addEventListener('keydown', onDozeKey);
@@ -3121,7 +3123,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   });
   const firstTutorialBlocksPointer = () => firstTut?.phase === 'cutscene' || !!firstTut?.confirm;
   const onDown = (e) => {
-    if (ui.get().exitConfirm || ui.get().casino || firstTutorialBlocksPointer()) return;
+    if (ui.get().authExpired || ui.get().exitConfirm || ui.get().casino || firstTutorialBlocksPointer()) return;
     canvas.focus({ preventScroll: true });
     if (mode === 'interior' && decorRoom) { // 홈데코 내 방 미리보기: 끌면 방 안을 빙 돌아봄
       Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, spin: false, pointerId: e.pointerId });
@@ -3155,6 +3157,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     hideHint();
   };
   const onMove = (e) => {
+    if (ui.get().authExpired) { cancelCanvasDrag(); return; }
     if (ui.get().casino) { cancelCanvasDrag(); return; }
     if (!drag.on || firstTutorialBlocksPointer()) return;
     if (mode === 'make') { makeView.spin += (e.clientX - drag.x) * 0.012; drag.x = e.clientX; return; }
@@ -3174,6 +3177,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     drag.x = e.clientX; drag.y = e.clientY;
   };
   const onUp = (e) => {
+    if (ui.get().authExpired) { cancelCanvasDrag(); return; }
     if (firstTutorialBlocksPointer()) { cancelCanvasDrag(); return; }
     if (mode === 'world' && seaFishing.active) { if (e.button === 0) seaFishing.release(); return; }
     if (!drag.on) return;
@@ -5263,6 +5267,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     name: () => S.name,
     // 시작 화면 · 주민 만들기
     async adoptAccount(me) {
+      net.resetDuplicate(); // 이 탭에서 명시적으로 다시 로그인한 경우에만 섬 재입장을 허용
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); clearNpcLooks(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능 · 주민 꾸미기를 내려놓음
       quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset();
@@ -6565,14 +6570,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       for (const game of Object.values(games)) game.dispose?.();
     },
   };
-  const offExpired = onSessionExpired(() => {
+  const offExpired = onSessionExpired((reason) => {
     if (!save.member) return;
     closeSlotSession();
+    cancelCanvasDrag();
     stopFloorRoulette();
     if (ui.get().casino?.kind === 'roulette') stopRoulette();
     marketAppearance.clear(); quest.stop(); story.stop(); save.expire(); net.close(); voice.disable(); others.clear(); market.refresh(null);
     clearPropertyBuildings(); clearNpcLooks();
-    ui.set({ authExpired: true, npcLook: null, bag: null, questLog: null, npcBook: null, result: null, casino: null });
+    ui.set({ authExpired: reason === 'duplicate' ? 'duplicate' : true, npcLook: null, bag: null, questLog: null, npcBook: null, result: null, casino: null });
   });
   // 내가 올린 작품의 검수 결과 알림
   const offReviewed = onReviewed((l) => {
