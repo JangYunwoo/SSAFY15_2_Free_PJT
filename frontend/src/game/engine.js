@@ -153,7 +153,7 @@ import { boatLegFor, boardMessage, boatGuideHud, boatGuideTarget } from './boatG
 import { buildBoatRoute, createBoatRouteGuide, BOAT_ROUTE_Y } from './boatRoute.js';
 import { boatAutoTarget, createBoatAutoPilot, roomyBoatRoute, roomyWater } from './boatAutoSail.js';
 import { buildPropertyBuildings } from './propertyBuildings.js';
-import { Housing } from './housing.js';
+import { Housing, isDecoratableHome } from './housing.js';
 import { renameActiveHome } from './renameHome.js';
 import { FurnitureTryRoom } from './furnitureTryRoom.js';
 import { DecorTryRoom } from './decorTryRoom.js';
@@ -2439,11 +2439,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode !== 'interior' || interior?.kind !== 'furniture') return { ok: false, message: '가구점 안에서만 놓아 볼 수 있어요' };
     const ticket = ++tryRoomLoading;
     ui.set({ tryRoom: { loading: true, homes: tryRoomHomes } });
-    let home;
+    let home, picked = spaceId;
     try {
       const mine = save.member && save.authenticated ? await housing.api.mine() : { items: [] };
-      tryRoomHomes = (mine.items || []).filter((m) => m.spaceId).map((m) => ({ spaceId: m.spaceId, name: m.name }));
+      tryRoomHomes = (mine.items || []).filter(isDecoratableHome).map((m) => ({ spaceId: m.spaceId, name: m.name })); // 홈데코와 같은 집만 (텃밭 · 짓는 중 · 파는 중 빼고)
       const pick = tryRoomHomes.find((h) => h.spaceId === spaceId) || tryRoomHomes[0];
+      picked = pick?.spaceId || null;
       if (pick) {
         const r = await housing.api.placements(pick.spaceId);
         home = { spaceId: pick.spaceId, name: r.name || pick.name, layoutVersion: r.layoutVersion, items: r.items || [], allowance: r.furnitureAllowance || {},
@@ -2453,13 +2454,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         home = { spaceId: null, name: '내 집', items: S.house || [], homeLevel: 1,
           allowance: Object.fromEntries(itemsOf('furniture').map((it) => [it.id, save.owned(it.id)])) };
       }
-    } catch (error) {
-      if (ticket === tryRoomLoading) ui.set({ tryRoom: { error: error?.message || '내 집 정보를 불러오지 못했어요', homes: tryRoomHomes } });
+      if (ticket !== tryRoomLoading || mode !== 'interior' || !ui.get().shop) return { ok: false };
+      tryRoom?.dispose(); tryRoom = null;
+      tryRoom = new FurnitureTryRoom(S.look, home);
+    } catch (error) { // 못 불러오거나 방을 못 지으면: 오류 + 다른 집 고르기 (계속 '불러오는 중' 으로 멈추지 않게)
+      if (ticket === tryRoomLoading) {
+        tryRoom?.dispose(); tryRoom = null;
+        ui.set({ tryRoom: { error: error?.message || '내 집 정보를 불러오지 못했어요', homes: tryRoomHomes, spaceId: picked } });
+      }
       return { ok: false };
     }
-    if (ticket !== tryRoomLoading || mode !== 'interior' || !ui.get().shop) return { ok: false };
-    tryRoom?.dispose();
-    tryRoom = new FurnitureTryRoom(S.look, home);
     tryRoom.resize(innerWidth / innerHeight);
     const panel = document.getElementById('shopPanel')?.getBoundingClientRect();
     tryRoom.aim(panel && panel.width < innerWidth * 0.8 ? panel.right / innerWidth : 0); // 왼쪽 판에 가리지 않게 (판이 화면을 거의 덮는 폰은 그대로)
@@ -3139,9 +3143,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode === 'mini' && e.button === 0) { mini.pointerDown(e, innerWidth, innerHeight); return; }
     if (mode === 'make') { Object.assign(drag, { on: true, x: e.clientX, y: e.clientY }); makeView.dragging = true; canvas.classList.add('grabbing'); return; }
     if (mode === 'interior' && interior?.editMode && e.button === 0 && !ui.get().propertyPanel) {
-      const rect = canvas.getBoundingClientRect();
-      const selected = interior.pickFurnitureAt((e.clientX - rect.left) / rect.width * 2 - 1,
-        1 - (e.clientY - rect.top) / rect.height * 2);
+      const rect = canvas.getBoundingClientRect(), nx = (e.clientX - rect.left) / rect.width * 2 - 1, ny = 1 - (e.clientY - rect.top) / rect.height * 2;
+      if (interior.placing) { if (interior.movePlacingTo(nx, ny)) sfx.click(); return; } // 놓는 중: 바닥 클릭 = 그 자리로 옮김
+      const selected = interior.pickFurnitureAt(nx, ny);
       if (selected) { sfx.click(); interior.pickUp(selected); ui.set({ placing: { name: selected.it.name, from: true, tabletop: !!selected.it.tabletop } }); }
       return;
     }
@@ -6225,22 +6229,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
       return homeResult(r, r.fee > 0 ? `집 외관을 바꿨어요 (-${r.fee.toLocaleString()}냥)` : '집 외관은 그대로예요', session);
     },
-    async buyHomeFurniture(itemId) {
-      if (!housing.active || !save.member || !save.authenticated) {
-        toast('내 집에 입장한 주민만 가구를 살 수 있어요');
-        return { ok: false };
-      }
-      const result = await housing.buyFurniture(itemId);
-      if (result.ok) {
-        save.setCoins(result.coinBalance);
-        ui.set({ home: { ...ui.get().home, allowance: result.allowance } });
-        sfx.coin(); toast(`${ITEMS[itemId].name}을(를) 샀어요!`);
-      } else {
-        if (Number.isFinite(result.coinBalance)) save.setCoins(result.coinBalance);
-        sfx.miss(); toast(result.message);
-      }
-      return result;
-    },
     // 대출로 집 사기: 모자란 만큼 은행이 빌려줘서 그 자리에서 집값으로 나감
     async buyHomeWithLoan(parcelId, loanAmount) {
       const session = propertySession();
@@ -6492,10 +6480,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       interior?.setEditMode(true);
       ui.set({ propertyEditing: true });
       openShopPanel('homeEdit');
-    },
-    openHomeFurniture() {
-      if (!housing.canEdit || interior?.placing) return;
-      openShopPanel('homeFurniture');
     },
     showHomeFurnitureList() { if (interior?.editMode) openShopPanel('homeEdit'); },
     finishHomeEdit() {

@@ -2853,6 +2853,7 @@
       "id": "darkwood_wardrobe",
       "kind": "furniture",
       "name": "다크우드 옷장",
+      "category": "storage",
       "price": 1600,
       "style": "darkwood_wardrobe",
       "colors": [
@@ -2872,6 +2873,7 @@
       "id": "darkwood_bureau",
       "kind": "furniture",
       "name": "다크우드 뷰로 책상",
+      "category": "table",
       "price": 1100,
       "style": "darkwood_bureau",
       "colors": [
@@ -2891,6 +2893,7 @@
       "id": "wood_iron_drawers",
       "kind": "furniture",
       "name": "원목 철제 서랍장",
+      "category": "storage",
       "price": 650,
       "style": "wood_iron_drawers",
       "colors": [
@@ -2910,6 +2913,7 @@
       "id": "wood_iron_wagon",
       "kind": "furniture",
       "name": "원목 철제 왜건",
+      "category": "storage",
       "price": 700,
       "style": "wood_iron_wagon",
       "colors": [
@@ -2932,6 +2936,7 @@
       "id": "birch_stump_stool",
       "kind": "furniture",
       "name": "자작나무 그루터기 스툴",
+      "category": "seat",
       "price": 280,
       "style": "birch_stump_stool",
       "colors": [
@@ -2958,6 +2963,7 @@
       "id": "cream_sofa",
       "kind": "furniture",
       "name": "크림 2인 소파",
+      "category": "seat",
       "price": 1300,
       "style": "cream_sofa",
       "colors": [
@@ -2987,6 +2993,7 @@
       "id": "log_armchair",
       "kind": "furniture",
       "name": "통나무 암체어",
+      "category": "seat",
       "price": 750,
       "style": "log_armchair",
       "colors": [
@@ -3014,6 +3021,7 @@
       "id": "iron_wood_bench",
       "kind": "furniture",
       "name": "철제 원목 벤치",
+      "category": "seat",
       "price": 900,
       "style": "iron_wood_bench",
       "colors": [
@@ -3043,6 +3051,7 @@
       "id": "white_button_bench",
       "kind": "furniture",
       "name": "화이트 버튼 벤치",
+      "category": "seat",
       "price": 420,
       "style": "white_button_bench",
       "colors": [
@@ -3068,6 +3077,7 @@
       "id": "white_system_kitchen",
       "kind": "furniture",
       "name": "화이트 시스템 키친",
+      "category": "kitchen",
       "price": 1800,
       "style": "white_system_kitchen",
       "colors": [
@@ -3088,6 +3098,7 @@
       "id": "white_toilet",
       "kind": "furniture",
       "name": "화이트 변기",
+      "category": "appliance",
       "price": 600,
       "style": "white_toilet",
       "colors": [
@@ -3106,6 +3117,7 @@
       "id": "white_office_desk",
       "kind": "furniture",
       "name": "화이트 사무용 책상",
+      "category": "table",
       "price": 1200,
       "style": "white_office_desk",
       "colors": [
@@ -3126,6 +3138,7 @@
       "id": "wood_full_mirror",
       "kind": "furniture",
       "name": "원목 전신거울",
+      "category": "appliance",
       "price": 480,
       "style": "wood_full_mirror",
       "colors": [
@@ -3144,6 +3157,7 @@
       "id": "lily_flower_stand",
       "kind": "furniture",
       "name": "백합 플라워 스탠드",
+      "category": "plant",
       "price": 520,
       "style": "lily_flower_stand",
       "colors": [
@@ -3165,6 +3179,7 @@
       "id": "cherry_blossom_vase",
       "kind": "furniture",
       "name": "벚꽃 가지 화병",
+      "category": "plant",
       "price": 380,
       "style": "cherry_blossom_vase",
       "colors": [
@@ -3184,6 +3199,7 @@
       "id": "mushroom_stump",
       "kind": "furniture",
       "name": "버섯 그루터기",
+      "category": "deco",
       "price": 450,
       "style": "mushroom_stump",
       "colors": [
@@ -3204,6 +3220,7 @@
       "id": "hanging_macrame_planter",
       "kind": "furniture",
       "name": "행잉 마크라메 화분",
+      "category": "plant",
       "price": 320,
       "style": "hanging_macrame_planter",
       "colors": [
@@ -3225,6 +3242,7 @@
       "id": "rattan_basket",
       "kind": "furniture",
       "name": "라탄 바구니",
+      "category": "storage",
       "price": 260,
       "style": "rattan_basket",
       "colors": [
@@ -3244,6 +3262,7 @@
       "id": "glass_terrarium",
       "kind": "furniture",
       "name": "유리 테라리움",
+      "category": "plant",
       "price": 680,
       "style": "glass_terrarium",
       "colors": [
@@ -3265,6 +3284,7 @@
       "id": "hanging_terrarium",
       "kind": "furniture",
       "name": "행잉 테라리움",
+      "category": "plant",
       "price": 420,
       "style": "hanging_terrarium",
       "colors": [
@@ -3287,6 +3307,7 @@
       "id": "tourist_binoculars",
       "kind": "furniture",
       "name": "관광 쌍안경",
+      "category": "deco",
       "price": 850,
       "style": "tourist_binoculars",
       "colors": [
@@ -3306,6 +3327,7 @@
       "id": "oak_barrel",
       "kind": "furniture",
       "name": "오크통",
+      "category": "deco",
       "price": 400,
       "style": "oak_barrel",
       "colors": [
@@ -3325,6 +3347,7 @@
       "id": "shell_fountain",
       "kind": "furniture",
       "name": "조개 분수",
+      "category": "deco",
       "price": 1400,
       "style": "shell_fountain",
       "colors": [
@@ -3344,6 +3367,7 @@
       "id": "birdcage_stand",
       "kind": "furniture",
       "name": "새장 스탠드",
+      "category": "deco",
       "price": 560,
       "style": "birdcage_stand",
       "colors": [
@@ -3362,6 +3386,7 @@
       "id": "fruit_drink_jar",
       "kind": "furniture",
       "name": "과일 음료 유리병",
+      "category": "kitchen",
       "price": 340,
       "style": "fruit_drink_jar",
       "colors": [
@@ -3384,6 +3409,7 @@
       "id": "yellow_crescent_lamp",
       "kind": "furniture",
       "name": "옐로 초승달 조명",
+      "category": "light",
       "price": 680,
       "style": "yellow_crescent_lamp",
       "colors": [
@@ -3404,6 +3430,7 @@
       "id": "white_crescent_lamp",
       "kind": "furniture",
       "name": "화이트 초승달 조명",
+      "category": "light",
       "price": 680,
       "style": "white_crescent_lamp",
       "colors": [
@@ -3424,6 +3451,7 @@
       "id": "full_moon_lamp",
       "kind": "furniture",
       "name": "보름달 조명",
+      "category": "light",
       "price": 900,
       "style": "full_moon_lamp",
       "colors": [
@@ -3442,6 +3470,7 @@
       "id": "star_garland",
       "kind": "furniture",
       "name": "별 가랜드",
+      "category": "wall",
       "price": 320,
       "style": "star_garland",
       "colors": [
@@ -3461,6 +3490,7 @@
       "id": "dried_flower_swag",
       "kind": "furniture",
       "name": "드라이플라워 스웨그",
+      "category": "wall",
       "price": 360,
       "style": "dried_flower_swag",
       "colors": [
@@ -3482,6 +3512,7 @@
       "id": "bonsai_display_table",
       "kind": "furniture",
       "name": "분재 진열대",
+      "category": "table",
       "price": 1200,
       "style": "bonsai_display_table",
       "colors": [
@@ -3504,6 +3535,7 @@
       "id": "pine_bonsai",
       "kind": "furniture",
       "name": "소나무 분재",
+      "category": "plant",
       "price": 650,
       "style": "pine_bonsai",
       "colors": [
@@ -3524,6 +3556,7 @@
       "id": "cherry_blossom_bonsai",
       "kind": "furniture",
       "name": "벚꽃 분재",
+      "category": "plant",
       "price": 600,
       "style": "cherry_blossom_bonsai",
       "colors": [
@@ -3543,6 +3576,7 @@
       "id": "wheatgrass_pot",
       "kind": "furniture",
       "name": "밀싹 화분",
+      "category": "plant",
       "price": 220,
       "style": "wheatgrass_pot",
       "colors": [
@@ -3562,6 +3596,7 @@
       "id": "drum_washer",
       "kind": "furniture",
       "name": "드럼 세탁기",
+      "category": "appliance",
       "price": 1300,
       "style": "drum_washer",
       "colors": [
@@ -3582,6 +3617,7 @@
       "id": "shower_booth",
       "kind": "furniture",
       "name": "샤워 부스",
+      "category": "appliance",
       "price": 1500,
       "style": "shower_booth",
       "colors": [
@@ -3600,6 +3636,7 @@
       "id": "wall_shower",
       "kind": "furniture",
       "name": "벽걸이 샤워기",
+      "category": "appliance",
       "price": 380,
       "style": "wall_shower",
       "colors": [
@@ -3618,6 +3655,7 @@
       "id": "towel_rack",
       "kind": "furniture",
       "name": "수건걸이",
+      "category": "appliance",
       "price": 300,
       "style": "towel_rack",
       "colors": [
@@ -3637,6 +3675,7 @@
       "id": "kitchen_wall_rail",
       "kind": "furniture",
       "name": "벽걸이 주방 레일",
+      "category": "kitchen",
       "price": 420,
       "style": "kitchen_wall_rail",
       "colors": [
@@ -3658,6 +3697,7 @@
       "id": "dish_rack",
       "kind": "furniture",
       "name": "식기 건조대",
+      "category": "kitchen",
       "price": 260,
       "style": "dish_rack",
       "colors": [
@@ -3676,6 +3716,7 @@
       "id": "knife_block",
       "kind": "furniture",
       "name": "칼 블록",
+      "category": "kitchen",
       "price": 220,
       "style": "knife_block",
       "colors": [
@@ -3694,6 +3735,7 @@
       "id": "spice_carousel",
       "kind": "furniture",
       "name": "양념 회전대",
+      "category": "kitchen",
       "price": 240,
       "style": "spice_carousel",
       "colors": [
@@ -3713,6 +3755,7 @@
       "id": "espresso_machine",
       "kind": "furniture",
       "name": "에스프레소 머신",
+      "category": "kitchen",
       "price": 900,
       "style": "espresso_machine",
       "colors": [
@@ -3732,6 +3775,7 @@
       "id": "side_by_side_fridge",
       "kind": "furniture",
       "name": "양문형 냉장고",
+      "category": "kitchen",
       "price": 1800,
       "style": "side_by_side_fridge",
       "colors": [
@@ -3751,6 +3795,7 @@
       "id": "gas_oven_range",
       "kind": "furniture",
       "name": "가스 오븐레인지",
+      "category": "kitchen",
       "price": 1200,
       "style": "gas_oven_range",
       "colors": [
@@ -3770,6 +3815,7 @@
       "id": "microwave",
       "kind": "furniture",
       "name": "전자레인지",
+      "category": "kitchen",
       "price": 520,
       "style": "microwave",
       "colors": [
@@ -3788,6 +3834,7 @@
       "id": "kitchen_scale",
       "kind": "furniture",
       "name": "주방 저울",
+      "category": "kitchen",
       "price": 280,
       "style": "kitchen_scale",
       "colors": [
@@ -3807,6 +3854,7 @@
       "id": "wood_iron_side_stool",
       "kind": "furniture",
       "name": "원목 철제 사이드 스툴",
+      "category": "seat",
       "price": 350,
       "style": "wood_iron_side_stool",
       "colors": [
@@ -3832,6 +3880,7 @@
       "id": "wood_iron_low_table",
       "kind": "furniture",
       "name": "원목 철제 좌식 테이블",
+      "category": "table",
       "price": 800,
       "style": "wood_iron_low_table",
       "colors": [
@@ -3851,6 +3900,7 @@
       "id": "wood_iron_tv_stand",
       "kind": "furniture",
       "name": "원목 철제 TV 장식장",
+      "category": "storage",
       "price": 1400,
       "style": "wood_iron_tv_stand",
       "colors": [
@@ -3869,6 +3919,7 @@
       "id": "wood_oval_low_table",
       "kind": "furniture",
       "name": "원목 타원 좌탁",
+      "category": "table",
       "price": 700,
       "style": "wood_oval_low_table",
       "colors": [
@@ -3887,6 +3938,7 @@
       "id": "wood_round_stool",
       "kind": "furniture",
       "name": "원목 동그라미 스툴",
+      "category": "seat",
       "price": 300,
       "style": "wood_round_stool",
       "colors": [
@@ -3911,6 +3963,7 @@
       "id": "log_wall_shelf",
       "kind": "furniture",
       "name": "통나무 받침 벽선반",
+      "category": "storage",
       "price": 850,
       "style": "log_wall_shelf",
       "colors": [
@@ -3931,6 +3984,7 @@
       "id": "white_wire_wall_shelf",
       "kind": "furniture",
       "name": "화이트 철망 벽선반",
+      "category": "storage",
       "price": 420,
       "style": "white_wire_wall_shelf",
       "colors": [
@@ -3951,6 +4005,7 @@
       "id": "black_iron_mini_stand",
       "kind": "furniture",
       "name": "블랙 철제 미니 진열대",
+      "category": "storage",
       "price": 380,
       "style": "black_iron_mini_stand",
       "colors": [
@@ -3970,6 +4025,7 @@
       "id": "flat_tv",
       "kind": "furniture",
       "name": "평면 TV",
+      "category": "appliance",
       "price": 1100,
       "style": "flat_tv",
       "colors": [
@@ -3988,6 +4044,7 @@
       "id": "wood_sunbed",
       "kind": "furniture",
       "name": "원목 선베드",
+      "category": "bed",
       "price": 1000,
       "style": "wood_sunbed",
       "colors": [
@@ -4006,6 +4063,7 @@
       "id": "white_corner_sofa",
       "kind": "furniture",
       "name": "화이트 코너 소파",
+      "category": "seat",
       "price": 650,
       "style": "white_corner_sofa",
       "colors": [
@@ -4031,6 +4089,7 @@
       "id": "white_single_sofa",
       "kind": "furniture",
       "name": "화이트 1인 소파",
+      "category": "seat",
       "price": 600,
       "style": "white_single_sofa",
       "colors": [
@@ -4056,6 +4115,7 @@
       "id": "white_partition",
       "kind": "furniture",
       "name": "화이트 파티션",
+      "category": "deco",
       "price": 450,
       "style": "white_partition",
       "colors": [
@@ -4073,6 +4133,7 @@
       "id": "wood_music_stand",
       "kind": "furniture",
       "name": "원목 악보대",
+      "category": "deco",
       "price": 480,
       "style": "wood_music_stand",
       "colors": [
@@ -4092,6 +4153,7 @@
       "id": "scattered_papers",
       "kind": "furniture",
       "name": "흩어진 종이",
+      "category": "deco",
       "price": 120,
       "style": "scattered_papers",
       "colors": [
@@ -4110,6 +4172,7 @@
       "id": "book_pile",
       "kind": "furniture",
       "name": "책 더미",
+      "category": "deco",
       "price": 300,
       "style": "book_pile",
       "colors": [
@@ -4131,6 +4194,7 @@
       "id": "pet_basket_bed",
       "kind": "furniture",
       "name": "반려동물 바구니 침대",
+      "category": "bed",
       "price": 450,
       "style": "pet_basket_bed",
       "colors": [
@@ -4152,6 +4216,7 @@
       "id": "cat_litter_box",
       "kind": "furniture",
       "name": "고양이 화장실",
+      "category": "deco",
       "price": 380,
       "style": "cat_litter_box",
       "colors": [
@@ -4170,6 +4235,7 @@
       "id": "cream_round_l_sofa",
       "kind": "furniture",
       "name": "크림 라운드 L자 소파",
+      "category": "seat",
       "price": 2200,
       "style": "cream_round_l_sofa",
       "colors": [
@@ -4210,6 +4276,7 @@
       "id": "wood_long_console",
       "kind": "furniture",
       "name": "원목 롱 콘솔",
+      "category": "table",
       "price": 1100,
       "style": "wood_long_console",
       "colors": [
@@ -4229,6 +4296,7 @@
       "id": "sheep_mood_lamp",
       "kind": "furniture",
       "name": "양 무드등",
+      "category": "light",
       "price": 450,
       "style": "sheep_mood_lamp",
       "colors": [
@@ -4249,6 +4317,7 @@
       "id": "reed_diffuser",
       "kind": "furniture",
       "name": "리드 디퓨저",
+      "category": "deco",
       "price": 180,
       "style": "reed_diffuser",
       "colors": [
@@ -4267,6 +4336,7 @@
       "id": "pressed_flower_frame",
       "kind": "furniture",
       "name": "압화 액자",
+      "category": "deco",
       "price": 320,
       "style": "pressed_flower_frame",
       "colors": [
@@ -4288,6 +4358,7 @@
       "id": "big_leaf_plant",
       "kind": "furniture",
       "name": "큰 잎 화분",
+      "category": "plant",
       "price": 520,
       "style": "big_leaf_plant",
       "colors": [
@@ -4306,6 +4377,7 @@
       "id": "white_ceramic_lantern",
       "kind": "furniture",
       "name": "화이트 도자기 랜턴",
+      "category": "light",
       "price": 420,
       "style": "white_ceramic_lantern",
       "colors": [
@@ -4324,6 +4396,7 @@
       "id": "wood_lantern",
       "kind": "furniture",
       "name": "원목 랜턴",
+      "category": "light",
       "price": 380,
       "style": "wood_lantern",
       "colors": [
@@ -4343,6 +4416,7 @@
       "id": "wood_round_side_table",
       "kind": "furniture",
       "name": "원목 원형 사이드 테이블",
+      "category": "table",
       "price": 400,
       "style": "wood_round_side_table",
       "colors": [
@@ -4361,6 +4435,7 @@
       "id": "sunflower_floor_cushion",
       "kind": "furniture",
       "name": "해바라기 방석",
+      "category": "seat",
       "price": 260,
       "style": "sunflower_floor_cushion",
       "colors": [
@@ -4387,6 +4462,7 @@
       "id": "tea_tray_set",
       "kind": "furniture",
       "name": "티 트레이 세트",
+      "category": "deco",
       "price": 420,
       "style": "tea_tray_set",
       "colors": [
@@ -4408,6 +4484,7 @@
       "id": "cake_box_stack",
       "kind": "furniture",
       "name": "케이크 상자 더미",
+      "category": "deco",
       "price": 240,
       "style": "cake_box_stack",
       "colors": [
@@ -4426,6 +4503,7 @@
       "id": "blanket_rattan_basket",
       "kind": "furniture",
       "name": "담요 라탄 바구니",
+      "category": "storage",
       "price": 380,
       "style": "blanket_rattan_basket",
       "colors": [
@@ -4444,6 +4522,7 @@
       "id": "wood_louver_partition",
       "kind": "furniture",
       "name": "원목 루버 파티션",
+      "category": "deco",
       "price": 520,
       "style": "wood_louver_partition",
       "colors": [
@@ -4461,6 +4540,7 @@
       "id": "pink_panel_dining_table",
       "kind": "furniture",
       "name": "핑크 패널 다이닝 테이블",
+      "category": "table",
       "price": 1100,
       "style": "pink_panel_dining_table",
       "colors": [
@@ -4480,6 +4560,7 @@
       "id": "pink_shell_chair",
       "kind": "furniture",
       "name": "핑크 셸 체어",
+      "category": "seat",
       "price": 420,
       "style": "pink_shell_chair",
       "colors": [
@@ -4505,6 +4586,7 @@
       "id": "carrot_cake",
       "kind": "furniture",
       "name": "당근 케이크",
+      "category": "deco",
       "price": 300,
       "style": "carrot_cake",
       "colors": [
@@ -4525,6 +4607,7 @@
       "id": "wood_book_wall_shelf",
       "kind": "furniture",
       "name": "원목 책 벽선반",
+      "category": "storage",
       "price": 560,
       "style": "wood_book_wall_shelf",
       "colors": [
@@ -4547,6 +4630,7 @@
       "id": "pink_kitchen_island",
       "kind": "furniture",
       "name": "핑크 키친 아일랜드",
+      "category": "kitchen",
       "price": 1700,
       "style": "pink_kitchen_island",
       "colors": [
@@ -4568,6 +4652,7 @@
       "id": "pink_kitchen_wagon",
       "kind": "furniture",
       "name": "핑크 키친 왜건",
+      "category": "kitchen",
       "price": 650,
       "style": "pink_kitchen_wagon",
       "colors": [
@@ -4587,6 +4672,7 @@
       "id": "white_pink_kitchen_cabinet",
       "kind": "furniture",
       "name": "화이트 핑크 주방 수납장",
+      "category": "kitchen",
       "price": 1300,
       "style": "white_pink_kitchen_cabinet",
       "colors": [
@@ -4606,6 +4692,7 @@
       "id": "pink_rice_cooker",
       "kind": "furniture",
       "name": "핑크 전기밥솥",
+      "category": "kitchen",
       "price": 380,
       "style": "pink_rice_cooker",
       "colors": [
@@ -4624,6 +4711,7 @@
       "id": "pink_electric_kettle",
       "kind": "furniture",
       "name": "핑크 전기 주전자",
+      "category": "kitchen",
       "price": 260,
       "style": "pink_electric_kettle",
       "colors": [
@@ -4642,6 +4730,7 @@
       "id": "pink_microwave",
       "kind": "furniture",
       "name": "핑크 전자레인지",
+      "category": "kitchen",
       "price": 520,
       "style": "pink_microwave",
       "colors": [
@@ -4660,6 +4749,7 @@
       "id": "white_dish_shelf",
       "kind": "furniture",
       "name": "화이트 식기 선반",
+      "category": "kitchen",
       "price": 600,
       "style": "white_dish_shelf",
       "colors": [
@@ -4679,6 +4769,7 @@
       "id": "pink_gas_range",
       "kind": "furniture",
       "name": "핑크 가스레인지",
+      "category": "kitchen",
       "price": 1200,
       "style": "pink_gas_range",
       "colors": [
@@ -4696,6 +4787,7 @@
       "id": "white_range_hood",
       "kind": "furniture",
       "name": "화이트 레인지 후드",
+      "category": "kitchen",
       "price": 480,
       "style": "white_range_hood",
       "colors": [
@@ -4713,6 +4805,7 @@
       "id": "strawberry_tart_stand",
       "kind": "furniture",
       "name": "딸기 타르트 스탠드",
+      "category": "deco",
       "price": 340,
       "style": "strawberry_tart_stand",
       "colors": [
@@ -4732,6 +4825,7 @@
       "id": "yellow_flower_branch_vase",
       "kind": "furniture",
       "name": "노란 꽃 가지 화병",
+      "category": "plant",
       "price": 300,
       "style": "yellow_flower_branch_vase",
       "colors": [
@@ -4752,6 +4846,7 @@
       "id": "log_bed_sage_floral",
       "kind": "furniture",
       "name": "원목 통나무 침대",
+      "category": "bed",
       "price": 2400,
       "style": "log_bed_sage_floral",
       "colors": [
@@ -4777,6 +4872,7 @@
       "id": "wood_wall_hutch",
       "kind": "furniture",
       "name": "원목 벽 선반장",
+      "category": "storage",
       "price": 1500,
       "style": "wood_wall_hutch",
       "colors": [
@@ -4800,6 +4896,7 @@
       "id": "antique_chest",
       "kind": "furniture",
       "name": "원목 앤티크 서랍장",
+      "category": "storage",
       "price": 1400,
       "style": "antique_chest",
       "colors": [
@@ -4820,6 +4917,7 @@
       "id": "wood_writing_desk",
       "kind": "furniture",
       "name": "원목 라이팅 데스크",
+      "category": "table",
       "price": 1100,
       "style": "wood_writing_desk",
       "colors": [
@@ -4838,6 +4936,7 @@
       "id": "rattan_round_side_table",
       "kind": "furniture",
       "name": "라탄 원형 사이드 테이블",
+      "category": "table",
       "price": 450,
       "style": "rattan_round_side_table",
       "colors": [
@@ -4857,6 +4956,7 @@
       "id": "green_button_stool",
       "kind": "furniture",
       "name": "그린 버튼 스툴",
+      "category": "seat",
       "price": 420,
       "style": "green_button_stool",
       "colors": [
@@ -4884,6 +4984,7 @@
       "id": "wall_sconce_frill",
       "kind": "furniture",
       "name": "벽등",
+      "category": "light",
       "price": 480,
       "style": "wall_sconce_frill",
       "colors": [
@@ -4904,6 +5005,7 @@
       "id": "classic_alarm_clock",
       "kind": "furniture",
       "name": "클래식 알람시계",
+      "category": "deco",
       "price": 220,
       "style": "classic_alarm_clock",
       "colors": [
@@ -4923,6 +5025,7 @@
       "id": "daisy_mini_vase",
       "kind": "furniture",
       "name": "데이지 미니 화병",
+      "category": "plant",
       "price": 160,
       "style": "daisy_mini_vase",
       "colors": [
@@ -4943,6 +5046,7 @@
       "id": "white_bird_figurine",
       "kind": "furniture",
       "name": "화이트 새 오브제",
+      "category": "deco",
       "price": 180,
       "style": "white_bird_figurine",
       "colors": [
@@ -4962,6 +5066,7 @@
       "id": "mini_wood_trees",
       "kind": "furniture",
       "name": "미니 나무 오브제",
+      "category": "deco",
       "price": 150,
       "style": "mini_wood_trees",
       "colors": [
@@ -4980,6 +5085,7 @@
       "id": "open_picture_book",
       "kind": "furniture",
       "name": "펼친 그림책",
+      "category": "deco",
       "price": 200,
       "style": "open_picture_book",
       "colors": [
@@ -5001,6 +5107,7 @@
       "id": "gingham_cushion_stack",
       "kind": "furniture",
       "name": "깅엄 방석 탑",
+      "category": "seat",
       "price": 360,
       "style": "gingham_cushion_stack",
       "colors": [
@@ -5027,6 +5134,7 @@
       "id": "coffee_cup",
       "kind": "furniture",
       "name": "커피잔",
+      "category": "deco",
       "price": 120,
       "style": "coffee_cup",
       "colors": [
@@ -5045,6 +5153,7 @@
       "id": "lily_vase",
       "kind": "furniture",
       "name": "백합 화병",
+      "category": "plant",
       "price": 300,
       "style": "lily_vase",
       "colors": [
@@ -5065,6 +5174,7 @@
       "id": "wall_straw_hat",
       "kind": "furniture",
       "name": "벽걸이 밀짚모자",
+      "category": "wall",
       "price": 260,
       "style": "wall_straw_hat",
       "colors": [
@@ -5084,6 +5194,7 @@
       "id": "cream_teddy_bear",
       "kind": "furniture",
       "name": "크림 테디베어",
+      "category": "deco",
       "price": 380,
       "style": "cream_teddy_bear",
       "colors": [
@@ -5102,6 +5213,7 @@
       "id": "ink_and_letter",
       "kind": "furniture",
       "name": "잉크와 편지지",
+      "category": "deco",
       "price": 180,
       "style": "ink_and_letter",
       "colors": [
@@ -5122,6 +5234,7 @@
       "id": "gingham_cushion",
       "kind": "furniture",
       "name": "깅엄 방석",
+      "category": "seat",
       "price": 200,
       "style": "gingham_cushion",
       "colors": [
@@ -5147,6 +5260,7 @@
       "id": "rattan_handbag",
       "kind": "furniture",
       "name": "라탄 손가방",
+      "category": "deco",
       "price": 260,
       "style": "rattan_handbag",
       "colors": [
@@ -5165,6 +5279,7 @@
       "id": "knit_blanket_pile",
       "kind": "furniture",
       "name": "니트 담요 더미",
+      "category": "bed",
       "price": 320,
       "style": "knit_blanket_pile",
       "colors": [
@@ -5182,6 +5297,7 @@
       "id": "leather_slippers",
       "kind": "furniture",
       "name": "가죽 슬리퍼",
+      "category": "deco",
       "price": 180,
       "style": "leather_slippers",
       "colors": [
@@ -5200,6 +5316,7 @@
       "id": "benjamin_tree",
       "kind": "furniture",
       "name": "벤자민 화분",
+      "category": "plant",
       "price": 650,
       "style": "benjamin_tree",
       "colors": [
@@ -5220,6 +5337,7 @@
       "id": "beige_fabric_sofa_2",
       "kind": "furniture",
       "name": "베이지 패브릭 2인 소파",
+      "category": "seat",
       "price": 1300,
       "style": "beige_fabric_sofa_2",
       "colors": [
@@ -5250,6 +5368,7 @@
       "id": "beige_fabric_sofa_1",
       "kind": "furniture",
       "name": "베이지 패브릭 1인 소파",
+      "category": "seat",
       "price": 800,
       "style": "beige_fabric_sofa_1",
       "colors": [
@@ -5276,6 +5395,7 @@
       "id": "white_coffee_table",
       "kind": "furniture",
       "name": "화이트 커피테이블",
+      "category": "table",
       "price": 600,
       "style": "white_coffee_table",
       "colors": [
@@ -5295,6 +5415,7 @@
       "id": "white_drawer_nightstand",
       "kind": "furniture",
       "name": "화이트 서랍 협탁",
+      "category": "storage",
       "price": 450,
       "style": "white_drawer_nightstand",
       "colors": [
@@ -5314,6 +5435,7 @@
       "id": "pink_brick_fireplace",
       "kind": "furniture",
       "name": "핑크 벽돌 벽난로",
+      "category": "appliance",
       "price": 2200,
       "style": "pink_brick_fireplace",
       "colors": [
@@ -5339,6 +5461,7 @@
       "id": "white_cloth_tv_stand",
       "kind": "furniture",
       "name": "화이트 천 TV 받침",
+      "category": "storage",
       "price": 700,
       "style": "white_cloth_tv_stand",
       "colors": [
@@ -5358,6 +5481,7 @@
       "id": "white_floor_stand_lamp",
       "kind": "furniture",
       "name": "화이트 플로어 스탠드",
+      "category": "light",
       "price": 520,
       "style": "white_floor_stand_lamp",
       "colors": [
@@ -5377,6 +5501,7 @@
       "id": "cream_cat_tower",
       "kind": "furniture",
       "name": "크림 캣타워",
+      "category": "deco",
       "price": 900,
       "style": "cream_cat_tower",
       "colors": [
@@ -5396,6 +5521,7 @@
       "id": "fruit_tree_pot",
       "kind": "furniture",
       "name": "열매 나무 화분",
+      "category": "plant",
       "price": 520,
       "style": "fruit_tree_pot",
       "colors": [
@@ -5415,6 +5541,7 @@
       "id": "cream_mushroom_stool",
       "kind": "furniture",
       "name": "크림 버섯 스툴",
+      "category": "seat",
       "price": 380,
       "style": "cream_mushroom_stool",
       "colors": [
@@ -5440,6 +5567,7 @@
       "id": "white_flat_tv",
       "kind": "furniture",
       "name": "화이트 평면 TV",
+      "category": "appliance",
       "price": 1100,
       "style": "white_flat_tv",
       "colors": [
@@ -5459,6 +5587,7 @@
       "id": "wood_table_lamp",
       "kind": "furniture",
       "name": "원목 테이블 램프",
+      "category": "light",
       "price": 380,
       "style": "wood_table_lamp",
       "colors": [
@@ -5478,6 +5607,7 @@
       "id": "white_dining_table",
       "kind": "furniture",
       "name": "화이트 다이닝 테이블",
+      "category": "table",
       "price": 1000,
       "style": "white_dining_table",
       "colors": [
@@ -5496,6 +5626,7 @@
       "id": "white_deco_cupboard",
       "kind": "furniture",
       "name": "화이트 장식 식기장",
+      "category": "storage",
       "price": 900,
       "style": "white_deco_cupboard",
       "colors": [
@@ -5516,6 +5647,7 @@
       "id": "white_dining_chair",
       "kind": "furniture",
       "name": "화이트 다이닝 의자",
+      "category": "seat",
       "price": 420,
       "style": "white_dining_chair",
       "colors": [
@@ -5540,6 +5672,7 @@
       "id": "picnic_basket",
       "kind": "furniture",
       "name": "피크닉 바구니",
+      "category": "deco",
       "price": 420,
       "style": "picnic_basket",
       "colors": [
@@ -5561,6 +5694,7 @@
       "id": "glass_storage_jar",
       "kind": "furniture",
       "name": "유리 저장병",
+      "category": "kitchen",
       "price": 260,
       "style": "glass_storage_jar",
       "colors": [
@@ -5580,6 +5714,7 @@
       "id": "pudding_cake_stand",
       "kind": "furniture",
       "name": "푸딩 케이크 스탠드",
+      "category": "deco",
       "price": 340,
       "style": "pudding_cake_stand",
       "colors": [
@@ -5600,6 +5735,7 @@
       "id": "cookie_bowl",
       "kind": "furniture",
       "name": "쿠키 그릇",
+      "category": "deco",
       "price": 180,
       "style": "cookie_bowl",
       "colors": [
@@ -5619,6 +5755,7 @@
       "id": "milk_tea_glass",
       "kind": "furniture",
       "name": "밀크티 잔",
+      "category": "deco",
       "price": 150,
       "style": "milk_tea_glass",
       "colors": [
@@ -5638,6 +5775,7 @@
       "id": "beige_book_pile",
       "kind": "furniture",
       "name": "베이지 책 더미",
+      "category": "deco",
       "price": 300,
       "style": "book_pile",
       "colors": [
@@ -5660,6 +5798,7 @@
       "id": "wood_ring_pendant",
       "kind": "furniture",
       "name": "원목 링 펜던트 조명",
+      "category": "light",
       "price": 680,
       "style": "wood_ring_pendant",
       "colors": [
@@ -5680,6 +5819,7 @@
       "id": "silver_pendant_lamp",
       "kind": "furniture",
       "name": "실버 펜던트 조명",
+      "category": "light",
       "price": 620,
       "style": "silver_pendant_lamp",
       "colors": [
@@ -5699,6 +5839,7 @@
       "id": "wood_bird_mobile",
       "kind": "furniture",
       "name": "나무 새 모빌",
+      "category": "deco",
       "price": 400,
       "style": "wood_bird_mobile",
       "colors": [
@@ -5718,6 +5859,7 @@
       "id": "macrame_tapestry",
       "kind": "furniture",
       "name": "마크라메 태피스트리",
+      "category": "wall",
       "price": 420,
       "style": "macrame_tapestry",
       "colors": [
@@ -5737,6 +5879,7 @@
       "id": "dried_flower_clip_garland",
       "kind": "furniture",
       "name": "드라이플라워 집게 가랜드",
+      "category": "wall",
       "price": 360,
       "style": "dried_flower_clip_garland",
       "colors": [
@@ -5758,6 +5901,7 @@
       "id": "cuckoo_clock",
       "kind": "furniture",
       "name": "뻐꾸기 시계",
+      "category": "wall",
       "price": 580,
       "style": "cuckoo_clock",
       "colors": [
@@ -5778,6 +5922,7 @@
       "id": "watercolor_frame",
       "kind": "furniture",
       "name": "수채화 풍경 액자",
+      "category": "wall",
       "price": 380,
       "style": "watercolor_frame",
       "colors": [
@@ -5799,6 +5944,7 @@
       "id": "white_rose_swag",
       "kind": "furniture",
       "name": "화이트 로즈 드라이 스웨그",
+      "category": "wall",
       "price": 360,
       "style": "white_rose_swag",
       "colors": [
@@ -5819,6 +5965,7 @@
       "id": "pinecone_garland",
       "kind": "furniture",
       "name": "솔방울 가랜드",
+      "category": "wall",
       "price": 320,
       "style": "pinecone_garland",
       "colors": [
@@ -5839,6 +5986,7 @@
       "id": "wall_cleaning_rack",
       "kind": "furniture",
       "name": "벽걸이 청소도구 걸이",
+      "category": "appliance",
       "price": 240,
       "style": "wall_cleaning_rack",
       "colors": [
@@ -5858,6 +6006,7 @@
       "id": "white_wall_switch",
       "kind": "furniture",
       "name": "화이트 벽 스위치",
+      "category": "wall",
       "price": 80,
       "style": "white_wall_switch",
       "colors": [
@@ -5876,6 +6025,7 @@
       "id": "photo_frame",
       "kind": "furniture",
       "name": "사진 액자",
+      "category": "deco",
       "price": 150,
       "style": "photo_frame",
       "colors": [
@@ -5894,6 +6044,7 @@
       "id": "racing_trophy",
       "kind": "furniture",
       "name": "플래티넘 승급 트로피",
+      "category": "deco",
       "price": 0,
       "style": "trophy",
       "colors": [
@@ -5911,6 +6062,7 @@
       "id": "racing_trophy_season",
       "kind": "furniture",
       "name": "시즌 다이아 트로피",
+      "category": "deco",
       "price": 0,
       "style": "trophy",
       "colors": [
@@ -5928,6 +6080,7 @@
       "id": "sage_gingham_window",
       "kind": "furniture",
       "name": "세이지 깅엄 커튼 원목 창문",
+      "category": "wall",
       "price": 600,
       "style": "sage_gingham_window",
       "colors": [
@@ -5951,6 +6104,7 @@
       "id": "cream_crochet_rug",
       "kind": "furniture",
       "name": "크림 크로셰 원형 러그",
+      "category": "bed",
       "price": 380,
       "style": "cream_crochet_rug",
       "colors": [
@@ -5970,6 +6124,7 @@
       "id": "white_lace_rug",
       "kind": "furniture",
       "name": "화이트 레이스 러그",
+      "category": "bed",
       "price": 450,
       "style": "white_lace_rug",
       "colors": [
@@ -5988,6 +6143,7 @@
       "id": "red_gingham_window",
       "kind": "furniture",
       "name": "레드 깅엄 커튼 원목 창문",
+      "category": "wall",
       "price": 600,
       "style": "red_gingham_window",
       "colors": [
@@ -6011,6 +6167,7 @@
       "id": "autumn_leaf_rug",
       "kind": "furniture",
       "name": "낙엽 무늬 러그",
+      "category": "bed",
       "price": 600,
       "style": "autumn_leaf_rug",
       "colors": [
@@ -6034,6 +6191,7 @@
       "id": "cream_plain_rug",
       "kind": "furniture",
       "name": "크림 무지 러그",
+      "category": "bed",
       "price": 420,
       "style": "cream_plain_rug",
       "colors": [

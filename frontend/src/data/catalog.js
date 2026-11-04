@@ -22,6 +22,14 @@ export const ITEM_ICON = {
 };
 // 가구 그림 (논현 가구점 · 가구 카드 썸네일): public/textures/furniture/<png>.png · scripts/paint-furniture-pngs.mjs 로 그림
 export const furnitureImage = (item) => (item?.png ? `${import.meta.env?.BASE_URL || '/'}textures/furniture/${item.png}.png` : null);
+// 가구 카테고리 (가구점 · 놓아 보기 · 가구 구매 · 배치 목록의 탭): 가구마다 shared/items.json · customization.json 의 "category" 하나
+//  새 가구를 넣으면 이 중 하나를 꼭 달기 (tests/furnitureCategories.test.js 가 확인)
+export const FURNITURE_CATEGORIES = [
+  ['seat', '🛋️ 소파·의자'], ['table', '🍽️ 테이블·책상'], ['storage', '🗄️ 수납'], ['bed', '🛏️ 침대·러그'],
+  ['light', '💡 조명'], ['plant', '🪴 식물'], ['kitchen', '🍳 주방'], ['appliance', '📺 가전·욕실'],
+  ['wall', '🖼️ 벽 장식'], ['deco', '🧸 소품'],
+];
+export const inFurnitureCategory = (category) => (item) => category === 'all' || item.category === category;
 
 // 텃밭 작물 · 규칙: 저장소 맨 위 shared/crops.json (백엔드 CropCatalog 와 같은 파일, 가격 기준은 서버)
 export const FARM_RULES = CROP_CATALOG.farm;
