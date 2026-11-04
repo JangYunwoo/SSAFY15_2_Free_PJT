@@ -536,7 +536,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(completed.currentChapter()).isEqualTo(5);
         assertThat(completed.currentStep()).isEqualTo("FULFILL_NPC_COMMISSION");
         assertThat(completed.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("DECORATE_FIRST_HOME");
-        assertThat(claims("SEOUL_TREASURE_4")).isOne();
+        assertThat(claims("SEOUL_TREASURE_4")).as("보물은 없앴다").isZero();
         assertThat(claims("ACT2_B_EXPERIENCE")).isOne();
 
         // 5장 주민이랑 친해지기: 집 꾸미기 전에 끝낸 부탁은 안 치고, 그 뒤 아무 종류 부탁 하나면 6장으로
