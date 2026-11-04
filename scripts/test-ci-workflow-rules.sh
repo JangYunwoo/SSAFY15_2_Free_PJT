@@ -65,5 +65,11 @@ RULE
 grep -Fqx -- "$oracle_rule" <<<"$workflow" || { echo "Oracle staging workflow rule missing" >&2; exit 1; }
 oracle_template="$(sed -n '/^\.oracle-test:/,/^oracle-test-frontend:/p' "$pipeline")"
 grep -Fqx '    - if: *oracle_test_push' <<<"$oracle_template" || { echo "Oracle staging jobs need the same push guard" >&2; exit 1; }
+# dist · jar 는 GitLab artifact 로 올리면 413 (too large) 으로 잡이 실패한다. 빌드 잡이 서버로 바로 보낸다.
+oracle_jobs="$(sed -n '/^\.oracle-test:/,/^deploy-oracle-test:/p' "$pipeline")"
+if grep -Eq '^  artifacts:' <<<"$oracle_jobs"; then
+  echo "Oracle build jobs must stage files with deploy/oracle-test/stage.sh, not GitLab artifacts" >&2
+  exit 1
+fi
 
 echo "CI workflow rules check passed"
