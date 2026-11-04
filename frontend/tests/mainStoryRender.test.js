@@ -9,7 +9,11 @@ import { createServer } from 'vite';
 test('Kimssafy dialogue omits the duplicate mission panel and keeps only response actions', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
-    const { default: Dialog } = await vite.ssrLoadModule('/src/components/Dialog.jsx');
+    const [{ default: Dialog }, { i18n }] = await Promise.all([
+      vite.ssrLoadModule('/src/components/Dialog.jsx'),
+      vite.ssrLoadModule('/src/i18n.js'),
+    ]);
+    i18n.set('ko');
     const jobs = ['배달', '미니게임', '낚시', '농사'].map((label, index) => ({
       code: `JOB_${index}`, label, number: index + 1, done: index === 0, active: index === 1,
     }));
