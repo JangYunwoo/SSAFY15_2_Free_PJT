@@ -18,7 +18,7 @@ import ServerStatus from './components/ServerStatus.jsx';
 import MailPopups from './components/MailPopups.jsx';
 import FirstTutorial from './components/FirstTutorial.jsx';
 import LanguageSelector from './components/LanguageSelector.jsx';
-import { useI18n } from './i18n.js';
+import { localizedErrorMessage, useI18n } from './i18n.js';
 import FinaleEnding from './components/FinaleEnding.jsx';
 import ChromeGraphicsGuide from './components/ChromeGraphicsGuide.jsx';
 
@@ -36,7 +36,11 @@ export default function App() {
     let alive = true, eng = null;
     createEngine({ canvas: canvasRef.current, minimap: mapRef.current, floaters: floatRef.current, tags: tagRef.current })
       .then((e) => { if (alive) { eng = e; setEngine(e); } else e.dispose(); })
-      .catch((err) => { console.error(err); setError(err?.message?.includes('WebGL') ? '이 브라우저에서는 3D(WebGL)를 켤 수 없어요' : `불러오지 못했어요: ${err?.message || err}`); });
+      .catch((err) => {
+        console.error(err);
+        const message = localizedErrorMessage(err, t);
+        setError(err?.message?.includes('WebGL') ? t('appWebglError') : t('appLoadError', { message }));
+      });
     return () => { alive = false; eng?.dispose(); };
   }, []);
 

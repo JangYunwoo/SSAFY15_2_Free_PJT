@@ -64,6 +64,21 @@ export function createI18n({
 
 export const i18n = createI18n();
 
+const ERROR_KEYS = Object.freeze({
+  NETWORK: 'errorNetwork',
+  INVALID_RESPONSE: 'errorInvalidResponse',
+  SESSION_CHANGED: 'errorSessionChanged',
+  DUPLICATE_TAB: 'errorDuplicateTab',
+  SERVER_ROOMS_FULL: 'errorServerRoomsFull',
+});
+
+export function localizedErrorMessage(error, t, fallbackKey = 'errorGeneric') {
+  const key = ERROR_KEYS[error?.code];
+  if (key) return t(key);
+  if (i18n.get() === DEFAULT_LOCALE && error?.message) return error.message;
+  return t(fallbackKey);
+}
+
 export function useI18n() {
   const current = useSyncExternalStore(i18n.subscribe, i18n.get, i18n.get);
   return { language: current, setLanguage: i18n.set, t: i18n.t, tn: i18n.tn, formatNumber: i18n.formatNumber, formatDate: i18n.formatDate };

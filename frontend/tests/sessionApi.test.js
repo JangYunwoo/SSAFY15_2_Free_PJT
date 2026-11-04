@@ -76,9 +76,11 @@ test('password reset requires a nickname of up to eight characters and a valid e
   const input = { nickname: '가'.repeat(8), email: 'me@example.com' };
   assert.equal(checkPasswordReset(input), null);
   assert.equal(checkPasswordReset({ ...input, nickname: '' }).field, 'nickname');
+  assert.equal(checkPasswordReset({ ...input, nickname: '' }).code, 'validationNickname');
   assert.equal(checkPasswordReset({ ...input, nickname: ' ' }).field, 'nickname');
   assert.equal(checkPasswordReset({ ...input, nickname: '가'.repeat(9) }).field, 'nickname');
   assert.equal(checkPasswordReset({ ...input, email: '' }).field, 'email');
+  assert.equal(checkPasswordReset({ ...input, email: '' }).code, 'validationEmail');
   assert.equal(checkPasswordReset({ ...input, email: 'me@example' }).field, 'email');
   assert.equal(checkPasswordReset({ ...input, email: 'a'.repeat(243) + '@example.com' }).field, 'email');
 });
@@ -183,9 +185,12 @@ test('signup requires an email but no nickname; nickname is chosen in customizat
   const input = { loginId: 'a'.repeat(20), email: 'me@example.com', password: 'password123', password2: 'password123' };
   assert.equal(checkSignup(input), null);
   assert.equal(checkSignup({ ...input, loginId: 'a'.repeat(21) }).field, 'loginId');
+  assert.equal(checkSignup({ ...input, loginId: 'a'.repeat(21) }).code, 'validationLoginId');
   assert.equal(checkSignup({ ...input, password: 'p'.repeat(65) }).field, 'password');
-  assert.equal(checkSignup({ ...input, password: '한'.repeat(25), password2: '한'.repeat(25) }).field, 'password');
-  assert.equal(checkSignup({ ...input, email: '' }).field, 'email');
+  assert.equal(checkSignup({ ...input, password: 'p'.repeat(65) }).code, 'validationPasswordLength');
+  assert.equal(checkSignup({ ...input, password: '한'.repeat(25), password2: '한'.repeat(25) }).code, 'validationPasswordBytes');
+  assert.equal(checkSignup({ ...input, email: '' }).code, 'validationEmail');
+  assert.equal(checkSignup({ ...input, password2: 'different' }).code, 'validationPasswordMismatch');
   assert.equal(checkSignup({ ...input, email: 'me@example' }).field, 'email');
 });
 
