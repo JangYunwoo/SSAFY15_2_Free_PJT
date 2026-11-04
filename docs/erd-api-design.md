@@ -496,9 +496,15 @@ WHERE status IN ('ACCEPTED', 'IN_PROGRESS', 'READY_TO_CLAIM');
 
 현재 세션을 만료한다. 성공: `204 No Content`.
 
+#### `GET /api/v1/auth/session`
+
+로그인 화면에서 현재 세션 유무를 확인한다. 로그인 여부와 관계없이 `200 OK`를 반환한다.
+미로그인이면 `{ "authenticated": false }`, 로그인 중이면 `{ "authenticated": true }`다.
+응답은 캐시하지 않는다. 로그인 중일 때만 `/api/v1/me`에서 회원 정보를 조회한다.
+
 #### `GET /api/v1/me`
 
-현재 로그인 사용자와 플레이어 정보를 조회한다.
+현재 로그인 사용자와 플레이어 정보를 조회한다. 미로그인이면 `401 AUTH_REQUIRED`를 반환한다.
 
 ### 8.2 퀘스트
 
