@@ -22,6 +22,8 @@ export const authApi = {
   },
   // GET /api/v1/me → 지금 로그인한 사용자와 플레이어 (로그인 안 했으면 401)
   me: () => call('GET', '/me'),
+  // GET /api/v1/auth/session → 로그인 상태 확인 (미로그인도 200)
+  session: () => call('GET', '/auth/session'),
   // OAuth 설정 전 배포에서는 기존 로컬 로그인 화면을 안전한 대체 경로로 쓴다.
   gitlabConfig: () => call('GET', '/auth/gitlab/config'),
   // PATCH /api/v1/me/nickname + Idempotency-Key → 10,000냥 차감 후 변경된 회원 정보 (같은 키 재전송은 한 번만 차감)

@@ -3,6 +3,7 @@ package com.ssafy.seoulisland.identity.auth;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -11,6 +12,7 @@ import org.springframework.security.web.authentication.logout.SecurityContextLog
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -51,6 +53,17 @@ public class AuthController {
         this.authService = authService;
         this.progressFill = progressFill;
         this.passwordReset = passwordReset;
+    }
+
+    /** 로그인 화면의 세션 확인. 미로그인은 오류가 아닌 정상 상태로 응답한다. */
+    @GetMapping("/session")
+    public ResponseEntity<java.util.Map<String, Boolean>> session() {
+        Authentication authentication = holderStrategy.getContext().getAuthentication();
+        boolean authenticated = authentication != null
+                && !(authentication instanceof AnonymousAuthenticationToken)
+                && authentication.getPrincipal() instanceof PlayerPrincipal;
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(java.util.Map.of("authenticated", authenticated));
     }
 
     @org.springframework.web.bind.annotation.GetMapping("/csrf")
