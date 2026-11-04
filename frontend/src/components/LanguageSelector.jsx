@@ -1,12 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { LANGUAGES, useI18n } from '../i18n.js';
 import { chooseLanguageSelectorPosition } from './languageSelectorPosition.js';
 
-export default function LanguageSelector({ mode }) {
-  const { language, setLanguage } = useI18n();
+export default function LanguageSelector({ mode, canvasRef }) {
+  const { language, setLanguage, t } = useI18n();
   const [open, setOpen] = useState(false);
   const [gamePosition, setGamePosition] = useState(undefined);
   const root = useRef(null);
+  const trigger = useRef(null);
+  const panelId = useId();
+  const titleId = useId();
   const inGame = mode !== 'loading' && mode !== 'title';
   const active = LANGUAGES.find((item) => item.code === language) || LANGUAGES[0];
 
@@ -58,34 +61,47 @@ export default function LanguageSelector({ mode }) {
       mutationObserver.disconnect();
       window.removeEventListener('resize', placeBesideClock);
     };
-  }, [inGame, open]);
+  }, [inGame]);
   useEffect(() => {
-    if (!inGame || !open) return undefined;
+    if (!open) return undefined;
     const onPointerDown = (event) => { if (!root.current?.contains(event.target)) setOpen(false); };
-    const onKeyDown = (event) => { if (event.key === 'Escape') setOpen(false); };
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      if (root.current?.contains(document.activeElement)) trigger.current?.focus();
+    };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [inGame, open]);
-
-  const flagButton = (item, collapsed = false) => (
-    <button type="button" key={item.code} className={language === item.code ? 'active' : ''} aria-label={item.label} aria-pressed={language === item.code} aria-expanded={collapsed ? open : undefined} title={item.label} onClick={() => {
-      if (collapsed) { setOpen(true); return; }
-      setLanguage(item.code);
-      if (inGame) setOpen(false);
-    }}>
-      <img src={item.flag} alt="" aria-hidden="true" />
-    </button>
-  );
+  }, [open]);
 
   return (
-    <div ref={root} style={inGame ? gamePosition : undefined} className={`language-selector ${inGame ? 'in-game' : 'before-game'}${open ? ' open' : ''}`} role="group" aria-label="언어(Language)">
-      <span className="language-options">
-        {inGame && !open ? flagButton(active, true) : LANGUAGES.map((item) => flagButton(item))}
-      </span>
+    <div ref={root} style={gamePosition && inGame ? { ...gamePosition, '--language-left': gamePosition.left } : undefined}
+      className={`language-selector ${inGame ? 'in-game' : 'before-game'}`}>
+      <button ref={trigger} type="button" className="language-trigger" aria-label={t('languageSettings')} title={t('languageSettings')}
+        aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+        <img src={active.flag} alt="" />
+      </button>
+      <section id={panelId} className="language-picker" aria-labelledby={titleId} hidden={!open}>
+        <h2 id={titleId}>{t('languageSettings')}</h2>
+        <div className="language-options">
+          {LANGUAGES.map((item) => (
+            <button type="button" key={item.code} lang={item.tag} aria-pressed={language === item.code} onClick={() => {
+              setLanguage(item.code);
+              setOpen(false);
+              const focusTarget = inGame ? canvasRef.current : trigger.current;
+              focusTarget?.focus({ preventScroll: true });
+            }}>
+              <img src={item.flag} alt="" />
+              <span>{item.label}</span>
+              {language === item.code && <span className="language-check" aria-hidden="true">✓</span>}
+            </button>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

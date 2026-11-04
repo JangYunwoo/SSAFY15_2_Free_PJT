@@ -2935,19 +2935,23 @@ body:has(#garage) #phoneBtn { display: none; }
 .coach-skip { background: transparent; color: var(--ink); opacity: .65; }
 .coach-next { background: #ffd23f; color: var(--ink); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .coach-hole, .coach-bubble { transition: none; animation: none; } }
-.language-selector { position: fixed; z-index: 10050; pointer-events: auto; }
+.language-selector { position: fixed; z-index: 10050; pointer-events: auto; --language-panel-width: min(190px, calc(100vw - 16px)); }
 .language-selector.before-game { top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
-.language-selector.in-game { top: 26px; left: min(390px, calc(100vw - 96px)); }
-.language-options { display: flex; gap: 4px; }
-.language-options button { display: grid; place-items: center; width: 42px; height: 34px; padding: 3px; border: 2px solid transparent; border-radius: 9px; background: rgba(34,32,47,.3); line-height: 1; cursor: pointer; filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)); }
-.language-options img { display: block; width: 32px; height: 22px; border-radius: 3px; object-fit: cover; box-shadow: 0 0 0 1px rgba(0,0,0,.18); }
-.language-options button:hover { transform: translateY(-1px) scale(1.08); }
-.language-options button.active { border-color: rgba(255,255,255,.9); background: rgba(34,32,47,.4); }
-.language-options button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
-.language-selector.in-game.open .language-options { padding: 4px; border-radius: 12px; background: rgba(34,32,47,.72); backdrop-filter: blur(8px); }
+.language-selector.in-game { top: 26px; --language-left: min(390px, calc(100vw - 48px)); left: var(--language-left); }
+.language-trigger { display: grid; place-items: center; width: 42px; height: 34px; padding: 3px; border: 1px solid var(--chip); border-radius: 10px; background: var(--panel); box-shadow: var(--shadow-md); cursor: pointer; }
+.language-selector img { display: block; width: 30px; height: 20px; object-fit: contain; border-radius: 2px; box-shadow: 0 0 0 1px #0002; }
+.language-selector button:focus-visible { outline: 3px solid #e9a529; outline-offset: 2px; }
+.language-trigger:hover, .language-trigger[aria-expanded="true"] { border-color: #e9a529; }
+.language-picker { position: absolute; top: calc(100% + 8px); right: 0; box-sizing: border-box; width: var(--language-panel-width); padding: 12px; border: 1px solid var(--chip); border-radius: 14px; background: var(--panel); color: var(--fg); box-shadow: var(--shadow-lg); }
+.language-selector.in-game .language-picker { right: auto; left: min(0px, calc(100vw - var(--language-left) - var(--language-panel-width) - 8px)); }
+.language-picker h2 { margin: 0 0 8px; font-size: 16px; }
+.language-options { display: grid; gap: 4px; }
+.language-options button { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.language-options button:hover, .language-options button[aria-pressed="true"] { background: var(--chip); }
+.language-options img { width: 27px; height: 18px; }
+.language-check { margin-inline-start: auto; }
 @media (max-width: 760px) {
-  .language-selector.in-game { top: 20px; left: min(300px, calc(100vw - 52px)); }
-  .language-selector.in-game .language-options button { width: 36px; height: 30px; padding: 2px; }
-  .language-selector.in-game .language-options img { width: 28px; height: 19px; }
+  .language-selector.in-game { top: 20px; --language-left: min(300px, calc(100vw - 44px)); }
+  .language-selector.in-game .language-trigger { width: 36px; height: 30px; }
+  .language-selector.in-game .language-trigger img { width: 27px; height: 18px; }
 }
-@media (prefers-reduced-motion: reduce) { .language-options button { transition: none; } }
