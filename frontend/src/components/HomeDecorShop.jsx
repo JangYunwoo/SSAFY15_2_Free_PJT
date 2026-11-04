@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useUi } from '../game/ui.js';
+import { isDecoratableHome } from '../game/housing.js';
 import { sfx } from '../game/sfx.js';
 import { HOME_RULES, HOUSE_STYLES, ROOF_COLORS, WALL_COLORS, houseStyle } from '../game/homeSites.js';
 import { HouseSwatch, StyleChips, ColorChips, customSwatch } from './RealtyShop.jsx';
@@ -17,7 +18,7 @@ import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx
 const num = (n) => (Number(n) || 0).toLocaleString();
 const hexOk = (c) => /^#[0-9a-f]{6}$/.test(c || '');
 // 실내를 칠할 수 있는 집: 실내 공간이 있는 · 쓸 수 있는 · 다 지은 집 (텃밭 제외 — 서버와 같은 조건)
-const paintable = (m) => m.spaceId && m.status === 'ACTIVE' && m.propertyClass !== 'FARM' && (!m.developmentStage || m.developmentStage === 'BUILT');
+const paintable = isDecoratableHome;
 const TABS = [['look', '🏠 외관'], ['wallpaper', '🎨 벽지'], ['floor', '🪵 바닥'], ['door', '🚪 문'], ['stairs', '🪜 계단'], ['window', '🪟 창문']];
 const WINDOWS = soldAt('homedecor');
 const PART = {

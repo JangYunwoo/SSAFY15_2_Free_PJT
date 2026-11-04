@@ -7,10 +7,8 @@ import * as THREE from 'three';
 import { Interior } from './interior.js';
 import { decorOf } from './homeDecor.js';
 import { ITEMS } from '../data/catalog.js';
-import { clampPlacementCenter, fitShelf } from './propertyDemo.js';
 
 const plain = (items) => items.map(({ itemId, x, z, rot, floor, shelf }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}), ...(shelf ? { shelf } : {}) }));
-const _ray = new THREE.Raycaster(), _floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _hit = new THREE.Vector3();
 
 export class FurnitureTryRoom {
   // home: { spaceId (없으면 예전 내 집), name, layoutVersion, items, allowance, homeLevel, wallpaper, floor, wallpaperPattern, floorPattern, door, stairs, exteriorStyle }
@@ -21,12 +19,10 @@ export class FurnitureTryRoom {
       wallpaper: home.wallpaper || null, floorColor: home.floor || null, decor: decorOf(home), exteriorStyle: home.exteriorStyle,
       propertyName: `${home.name} · 놓아 보기`, front: null, onLayout: async () => ({ ok: true }) }); // front: null = 입구 벽 없이 (앞 가구가 가리지 않게)
     this.room.setEditMode(true);
-    this.room.editAngle = 0.72; // 위에서가 아니라 앞 위에서 비스듬히 (방 미리보기처럼 가구 앞모습이 보이게)
-    this.room.editZoom = 0.88; // 꾸미기 시점보다 가까이 (방이 화면 오른쪽 빈 곳을 채우게)
     this.inset = 0; this.aimed = false;
   }
   // inset: 화면 왼쪽을 가린 가구 목록 판의 몫 (0..1) → 방을 남은 곳 가운데로 (카메라 높이가 잡힌 뒤 한 번 · WASD 로 둘러보면 그대로)
-  aim(inset) { this.inset = inset; this.aimed = false; }
+  aim(inset) { this.inset = inset; this.room.editInset = inset; this.aimed = false; } // 방이 판 옆 남은 곳에 꽉 차게 (interior.angledEditFit)
 
   get placing() { return this.room.placing; }
   // 가구마다 놓인 개수 (놓는 중인 것 포함)
@@ -66,15 +62,7 @@ export class FurnitureTryRoom {
   // 화면 클릭 (nx, ny: -1..1): 놓는 중이면 그 바닥으로 옮김 · 아니면 놓인 가구를 집어 듦
   click(nx, ny) {
     const room = this.room;
-    if (room.placing) {
-      room.camera.updateMatrixWorld();
-      _ray.setFromCamera(new THREE.Vector2(nx, ny), room.camera);
-      if (!_ray.ray.intersectPlane(_floor, _hit)) return false;
-      const p = room.placing;
-      Object.assign(p, clampPlacementCenter(p.it.id, Math.round((_hit.x - room.ox) * 4) / 4, Math.round(_hit.z * 4) / 4, p.rot, room.placementLimits));
-      p.shelf = Math.max(0, fitShelf(p.it.id, p.x, p.z, p.rot, room.floorLayout(), room.placementLimits, p.shelf)); // 선반장 위면 빈 단으로
-      return true;
-    }
+    if (room.placing) return room.movePlacingTo(nx, ny);
     const f = room.pickFurnitureAt(nx, ny);
     if (!f) return false;
     room.pickUp(f);
