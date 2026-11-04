@@ -318,6 +318,7 @@ export class IslandNet {
       case 'leave': this.table.forget(m.id); this.on.leave?.(m.id, !!m.q); break; // q: 자리 비움 정리 → 알림 없이
       case 'pl': this.table.places(m.ps); break;         // v2: 장소 · 동승 바뀜 (같은 tick 의 바이너리 state 보다 먼저 옴)
       case 'away': this.on.away?.(m.id, !!m.on); break;  // 💤 자리 비움
+      case 'rider.visibility': this.on.riderVisibility?.(m.id, !!m.hidden); break;
       case 'reconnect': this.handoff = true; this.moveLater(m.in); break; // 배포 전환: 조용히 새 서버로
       case 'state': this.on.state?.(m.ps); break;
       case 'tram': this.on.tram?.(m.tr); break;               // 2호선 트램 자리 (0.2초마다, 서버가 움직임)

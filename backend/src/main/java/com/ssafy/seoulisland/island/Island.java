@@ -650,6 +650,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 leave(r, false);
             }
             case "away" -> away(r, m.path("on").asBoolean(false));
+            case "rider.visibility" -> riderVisibility(r, m);
             case "move" -> move(r, m, authorization);
             case "warp" -> warp(r, m); // 정상 순간이동 알림 (택시 · 지하철 · 다시 태어남 · 실내, 14번 T4)
             case "chat" -> chat(r, m);
@@ -699,6 +700,22 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             net.away();
         }
         broadcast(Map.of("t", "away", "id", r.id, "on", on), r);
+    }
+
+    /** 운전자 몸 숨김은 차량 외형·이름표와 독립적으로 중계한다. */
+    private void riderVisibility(Resident r, JsonNode m) {
+        if (!m.path("hidden").isBoolean()) {
+            return;
+        }
+        riderVisibility(r, m.path("hidden").asBoolean());
+    }
+
+    private void riderVisibility(Resident r, boolean hidden) {
+        if (r.riderHidden == hidden) {
+            return;
+        }
+        r.riderHidden = hidden;
+        broadcast(Map.of("t", "rider.visibility", "id", r.id, "hidden", hidden), r);
     }
 
     // ---------- 메시지 ----------
@@ -789,6 +806,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         r.v4 = wantsV4(m);
         r.swaps = m.path("swap").asBoolean(false); // 운전 바꾸기(ride.car · ride.own)를 아는 화면 (14번 T2)
         r.sid = newSid();
+        r.riderHidden = m.path("riderHidden").asBoolean(false);
         helloPose(r, m);
         if (m.has("vehicle")) {
             vehicle(r, m.path("vehicle"), false); // 다시 접속: 타던 차 그대로 (들어오기 전이라 따로 알리지 않음)
@@ -899,6 +917,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         old.v3 = wantsV3(m);
         old.v4 = wantsV4(m);
         old.swaps = m.path("swap").asBoolean(false);
+        riderVisibility(old, m.path("riderHidden").asBoolean(false));
         helloPose(old, m);
         old.dirty = true;
         if (!fresh.look.equals(old.look)) {

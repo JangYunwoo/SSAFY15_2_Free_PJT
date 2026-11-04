@@ -91,7 +91,7 @@ test('local: a part that was already hidden stays hidden after getting off (orig
 });
 
 // ---------- 다른 주민 ----------
-function setup({ interactables = [] } = {}) {
+function setup({ interactables = [], remote = {} } = {}) {
   const world = { scene: new THREE.Scene(), groundY: () => 0, interactables };
   const others = new Others(world, null, { where: () => '' });
   others.welcome({ you: 'me', players: [] }, '나');
@@ -106,7 +106,7 @@ function setup({ interactables = [] } = {}) {
     const now = performance.now; performance.now = () => now.call(performance) + advanceMs;
     try { others.update(0.016, 0, camera, { show: true, me, ...view }); } finally { performance.now = now; }
   };
-  others.add({ id: 'p2', name: '친구', look: undefined, x: 1, y: 0, z: 1, yaw: 0 });
+  others.add({ id: 'p2', name: '친구', look: undefined, x: 1, y: 0, z: 1, yaw: 0, ...remote });
   return { others, step, pose, r: () => others.list.get('p2') };
 }
 
@@ -147,6 +147,66 @@ test('remote: a resident driving a car sits visibly in the driver seat, shrunk t
   assert.ok(allShown(r().av));
   assert.equal(r().av.root.scale.x, PERSON, 'normal size again');
   assert.equal(r().car.root.visible, false, 'car removed from the map');
+});
+
+test('remote: hidden driver keeps the car and vehicle-anchored name/chat, then reappears on foot', () => {
+  const { others, step, pose, r } = setup({ remote: { rh: true } });
+  const car = { x: 1, z: 1, h: 0, d: true };
+  let tagAnchor;
+  const placeTag = others.placeTag.bind(others);
+  others.placeTag = (tag, pos, ...rest) => {
+    if (tag === r().tag) tagAnchor = { pos, height: rest[rest.length - 1] };
+    return placeTag(tag, pos, ...rest);
+  };
+  step(pose(car, 'sit'));
+  assert.equal(bodyShown(r().av), false);
+  assert.equal(r().av.lodProxy.visible, false);
+  assert.equal(r().av.root.visible, true);
+  assert.equal(r().car.root.visible, true);
+  assert.equal(tagAnchor.pos, r().car.root.position);
+  assert.ok(tagAnchor.height >= 1.5);
+  assert.notEqual(r().tag.el.style.display, 'none');
+  others.chat('p2', '안녕');
+  step(pose(car, 'sit'));
+  assert.equal(r().tag.bubble.textContent, '안녕');
+  assert.notEqual(r().tag.bubble.style.display, 'none');
+
+  step(pose(null, 'idle'));
+  assert.equal(bodyShown(r().av), true, 'walking is visible even when the preference stays hidden');
+  assert.equal(r().car.root.visible, false);
+});
+
+test('remote: changing visibility while driving updates immediately and passenger chat appears on the driver car', () => {
+  const { others, step, pose, r } = setup();
+  const car = { x: 1, z: 1, h: 0, d: true };
+  step(pose(car, 'sit'));
+  assert.equal(bodyShown(r().av), true);
+  others.riderVisibility('p2', true);
+  step(pose(car, 'sit'));
+  assert.equal(bodyShown(r().av), false);
+  others.riderVisibility('p2', false);
+  step(pose(car, 'sit'));
+  assert.equal(bodyShown(r().av), true);
+
+  others.add({ id: 'p3', name: '동승자', x: 1, y: 0, z: 1, yaw: 0 });
+  step([{ ...pose(car, 'sit') }, { id: 'p3', x: 1, y: 0, z: 1, yaw: 0, a: 'sit', pl: 'world', car: null, on: 'p2' }]);
+  others.chat('p3', '차 안에서 안녕');
+  step([{ ...pose(car, 'sit') }, { id: 'p3', x: 1, y: 0, z: 1, yaw: 0, a: 'sit', pl: 'world', car: null, on: 'p2' }]);
+  assert.match(r().tag.label.textContent, /동승자/);
+  assert.equal(r().tag.bubble.textContent, '차 안에서 안녕');
+  assert.notEqual(r().tag.bubble.style.display, 'none');
+});
+
+test('local: hiding the driver places their name and chat above their own car', () => {
+  const { others, step, pose } = setup();
+  const localCar = { x: 2, y: 0, z: 2, body: others.list.get('p2').car.body };
+  others.chat('me', '내 차에서 안녕');
+  step(pose(null), { meVisible: false, localCar, localRiderHidden: true });
+  assert.equal(others.me.tag.label.hidden, false);
+  assert.notEqual(others.me.tag.el.style.display, 'none');
+  assert.notEqual(others.me.tag.bubble.style.display, 'none');
+  step(pose(null), { meVisible: false, localCar: null, localRiderHidden: false });
+  assert.equal(others.me.tag.el.style.display, 'none');
 });
 
 test('remote: my passenger follows my current local car pose but stays hidden', () => {
