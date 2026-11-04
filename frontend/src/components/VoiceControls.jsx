@@ -1,6 +1,21 @@
 import { useUi } from '../game/ui.js';
 import { VOICE_STATUS, voiceStatusKey } from '../game/voiceRules.js';
 
+function VoiceMicIcon({ muted = false }) {
+  return (
+    <span className="hud-ico" aria-hidden="true">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {muted ? (
+          <path d="M2 2l20 20M9 9v3a3 3 0 0 0 5.1 2.1M9 5a3 3 0 0 1 6 0v6M5 10v2a7 7 0 0 0 12 4.9M19 10v2c0 .8-.1 1.5-.4 2.2" />
+        ) : (
+          <path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 10v2a7 7 0 0 0 14 0v-2" />
+        )}
+        <path d="M12 19v3" />
+      </svg>
+    </span>
+  );
+}
+
 // 🎙️ 근접 보이스: 켜기 · 끄기 · 누르고 말하기(B) · 입력 장치 · 상태
 // 켜기 전에는 마이크 권한을 묻지 않음. 손님은 로그인 안내만
 export default function VoiceControls({ engine }) {
@@ -16,7 +31,7 @@ export default function VoiceControls({ engine }) {
     return (
       <div className="voice-controls">
         <button type="button" className="pill btn-pill muted" aria-disabled="true" title="로그인한 주민만 보이스를 쓸 수 있어요"
-          onClick={() => engine?.voiceEnable()}><span className="hud-ico" aria-hidden="true">🎙️</span>보이스<small>로그인 필요</small></button>
+          onClick={() => engine?.voiceEnable()}><VoiceMicIcon />보이스<small>로그인 필요</small></button>
       </div>
     );
   }
@@ -37,7 +52,7 @@ export default function VoiceControls({ engine }) {
           aria-label={on ? `보이스 끄기 (지금 ${label})` : failed ? '보이스 다시 켜기 (연결 실패)' : '보이스 켜기'}
           title={on ? '보이스 끄기' : failed ? '다시 켜기' : '보이스 켜기 · 가까운 주민과 B 를 누르고 대화'}
           onClick={() => (on ? engine?.voiceDisable() : engine?.voiceEnable())}>
-          <span className="hud-ico" aria-hidden="true">{on ? '🎙️' : '🔇'}</span>보이스<span className={`voice-status s-${key}`} role="status" aria-live="polite">{label}</span>
+          <VoiceMicIcon muted={!on} />보이스<span className={`voice-status s-${key}`} role="status" aria-live="polite">{label}</span>
         </button>
         {live && voice.mic === 'ok' && (
           <button type="button" className={`pill btn-pill voice-ptt${voice.talking ? ' talking' : ''}`} aria-pressed={voice.talking}

@@ -1,5 +1,6 @@
 export default Object.freeze({
   language: 'Language',
+  languageSettings: 'Language settings',
   loading: 'Loading Donggle Seoul…',
   canvas: 'Donggle Seoul 3D view. Move with WASD or the arrow keys, drag to rotate the camera.',
   kicker: 'A round little life we share together',

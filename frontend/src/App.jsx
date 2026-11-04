@@ -46,7 +46,7 @@ export default function App() {
 
   return (
     <>
-      {!firstTutorialActive && <LanguageSelector mode={mode} />}
+      {!firstTutorialActive && <LanguageSelector mode={mode} canvasRef={canvasRef} />}
       <ChromeGraphicsGuide />
       <canvas id="view" ref={canvasRef} tabIndex={0} aria-label={t('canvas')} />
       {/* 다른 주민 이름표 · 말풍선 (엔진이 직접 그림) */}
