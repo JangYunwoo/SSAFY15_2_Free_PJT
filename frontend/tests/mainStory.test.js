@@ -45,7 +45,7 @@ test('stage two creates the first car from front and side input in the garage', 
   const story = new MainStory({});
   story.snapshot = { ...snapshot, currentChapter: 2, currentStep: 'CREATE_STARTER_VEHICLE', completedSteps: [] };
   assert.deepEqual(story.presentation().buttons[0], { action: 'main_story_job_garage_draw', label: '차고에서 첫 차 만들기' });
-  assert.match(story.mission().objective, /정면과 측면.*그리거나 이미지를 올려/);
+  assert.equal(story.mission().objective, '면허 합격! 이제 내 첫 자동차를 만들어보자');
   assert.match(engineSource, /kind === 'garage_draw'\) \{ openGarage\('draw'\)/);
 });
 
@@ -394,7 +394,7 @@ test('a phase transition produces one explicit reward celebration and syncable w
   const advanced = await story.meet();
   assert.equal(advanced.celebration.title, '1단계 · 서울 상경 완료!');
   assert.match(advanced.celebration.rewards.join(' '), /1,000냥/);
-  assert.match(advanced.celebration.nextDescription, /정면.*측면.*자동차/);
+  assert.equal(advanced.celebration.nextDescription, '면허 발급 → 첫 자동차 만들기 → 일반전 완주.');
   assert.match(advanced.celebration.phone.join(' '), /정착 지원금/);
   assert.equal(advanced.coinBalance, 1_000);
   assert.equal(advanced.walletRefreshVersion, 1);
@@ -472,7 +472,7 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
     1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '홍대 둘러보기', '레미와 대화'],
-    2: ['면허 취득', '정면·측면으로 첫 자동차 만들기', '일반전 완주', '아이템전 완주'],
+    2: ['면허 발급받기', '첫 자동차 만들기', '일반전 완주'],
     3: ['지하철로 보리에게', '배달', '강남 유나 만나기', '미니게임', '첫 생활비 모으기'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '오리배 한 판'],
     5: ['주민 부탁 완료'],
@@ -740,12 +740,12 @@ test('경복궁 한 바퀴: 서버가 시계방향 순서로 인정한 체크포
 });
 
 test('새 단계를 건너 온 예전 계정도 체크리스트가 되돌아가지 않는다', () => {
-  // 예전 순서로 일반전을 먼저 달린 계정도 마지막 아이템전만 지금 할 일로 남는다.
-  mainStory.snapshot = { ...snapshot, currentChapter: 2, currentStep: 'COMPLETE_ITEM_RACE',
-    completedSteps: ['COMPLETE_WALKING_CHALLENGE', 'GET_DRIVING_LICENSE', 'COMPLETE_FIRST_RACE'].map((stepCode) => ({ stepCode })) };
+  // 예전 순서로 면허를 먼저 딴 계정도 마지막 일반전만 지금 할 일로 남는다.
+  mainStory.snapshot = { ...snapshot, currentChapter: 2, currentStep: 'COMPLETE_FIRST_RACE',
+    completedSteps: ['COMPLETE_WALKING_CHALLENGE', 'GET_DRIVING_LICENSE'].map((stepCode) => ({ stepCode })) };
   const checklist = mainStory.mission().checklist;
   assert.ok(checklist.slice(0, -1).every(({ done, active }) => done && !active));
-  assert.deepEqual(checklist.at(-1), { number: 4, code: 'COMPLETE_ITEM_RACE', label: '아이템전 완주', done: false, active: true });
+  assert.deepEqual(checklist.at(-1), { number: 3, code: 'COMPLETE_FIRST_RACE', label: '일반전 완주', done: false, active: true });
 });
 
 // Value: protects=QA bug B: the finished walking race never shows as the active step; fails_when=a step before the current one without a completion record is marked not-done/active again; why_new=accounts moved past the race without a COMPLETE_WALKING_CHALLENGE record showed "1 두 발 레이스" highlighted while buying the first car; seam=MainStory.mission; no_claim=server step records
@@ -753,7 +753,7 @@ test('a licensing account without old livelihood records sees earlier work done 
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'GET_DRIVING_LICENSE', completedSteps: [] };
   const mission = mainStory.mission();
   const license = mission.checklist.find(({ code }) => code === 'GET_DRIVING_LICENSE');
-  assert.deepEqual(license, { number: 1, code: 'GET_DRIVING_LICENSE', label: '면허 취득', done: false, active: true });
+  assert.deepEqual(license, { number: 1, code: 'GET_DRIVING_LICENSE', label: '면허 발급받기', done: false, active: true });
   assert.deepEqual(mission.walking, [], 'the walking route is gone once the race is over');
 });
 

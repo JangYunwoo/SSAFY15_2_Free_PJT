@@ -31,7 +31,7 @@ public class StoryProgressionService {
     private static final Set<String> SUBWAY_STATIONS = Set.of("cityhall", "hongdae", "sindorim", "sadang", "gangnam", "jamsil", "wangsimni");
     /** 1막 마무리 단계: 서로 다른 수입 원장 3종 + 순수입 목표 (2번작업 4단계). */
     static final String ACT1_INCOME_STEP = "EARN_ACT1_INCOME";
-    /** 2단계 첫 자동차: 면허 → 정면 · 측면 첫 자동차 → 일반전 → 아이템전 (두 발 레이스는 뺐다 · 머문 계정은 면허로). */
+    /** 2단계 첫 자동차: 면허 → 정면 · 측면 첫 자동차 → 일반전 (두 발 레이스 · 아이템전은 뺐다 · 머문 계정은 다음 단계로). */
     public static final String CREATE_STARTER_VEHICLE = "CREATE_STARTER_VEHICLE";
     /** 2단계(예전 순서로 3단계 운전에 있던 진행자는 3단계)의 운전 단계. 같은 전이 코드를 쓴다. */
     private static final Set<String> DRIVING_STEPS = Set.of("WALKING_CHALLENGE", "GET_DRIVING_LICENSE", CREATE_STARTER_VEHICLE,
@@ -305,7 +305,7 @@ public class StoryProgressionService {
         return p != null && "ACTIVE".equals(p.status()) && p.chapter() == 2 && CREATE_STARTER_VEHICLE.equals(p.step());
     }
 
-    /** 두 시점으로 저장된 첫 자동차를 서버 증빙으로 남기고 자동 길안내를 연 뒤 일반전으로 (이미 달렸으면 아이템전). */
+    /** 두 시점으로 저장된 첫 자동차를 서버 증빙으로 남기고 자동 길안내를 연 뒤 일반전으로 (이미 달렸으면 2단계 끝). */
     @EventListener
     @Transactional
     public void completedStarterVehicle(StarterVehicleCreated event) {
@@ -316,7 +316,8 @@ public class StoryProgressionService {
     }
 
     private void afterStarterVehicle(UUID playerId) {
-        setStepIf(playerId, 2, CREATE_STARTER_VEHICLE, hasStep(playerId, "COMPLETE_FIRST_RACE") ? COMPLETE_ITEM_RACE : "COMPLETE_FIRST_RACE");
+        setStepIf(playerId, 2, CREATE_STARTER_VEHICLE, "COMPLETE_FIRST_RACE");
+        if (hasStep(playerId, "COMPLETE_FIRST_RACE")) finishChapterTwo(playerId);
     }
 
     /**
@@ -531,7 +532,8 @@ public class StoryProgressionService {
 
     /**
      * Called only after the racing service has persisted a server-validated non-DNF result.
-     * 1101 #11 #13: 차를 산 뒤 일반전(기록 · 랭크) 한 판 → 아이템전(아케이드) 한 판을 완주하면 3장이 끝난다.
+     * 일반전(기록 · 랭크) 한 판을 완주하면 2단계 첫 자동차가 끝난다 (아이템전 단계는 뺐다).
+     * 예전 순서로 아이템전 단계에 머문 계정은 아이템전 완주로도 끝낸다.
      */
     @Transactional
     public void completedValidatedRace(UUID playerId, UUID raceId) {
@@ -550,10 +552,9 @@ public class StoryProgressionService {
         int chapter = at.chapter();
         if ("COMPLETE_FIRST_RACE".equals(at.step())) {
             completeStep(playerId, chapter, "COMPLETE_FIRST_RACE", Map.of("raceId", raceId.toString(), "kind", "normal"));
-            setStepIf(playerId, chapter, "COMPLETE_FIRST_RACE", COMPLETE_ITEM_RACE);
-            return;
+        } else {
+            completeStep(playerId, chapter, COMPLETE_ITEM_RACE, Map.of("raceId", raceId.toString(), "kind", "item"));
         }
-        completeStep(playerId, chapter, COMPLETE_ITEM_RACE, Map.of("raceId", raceId.toString(), "kind", "item"));
         // 2단계 첫 자동차를 마치면 3단계 먹고살기로. 예전 순서로 3단계 운전에 있던 진행자는 4단계로.
         if (chapter == 2) finishChapterTwo(playerId);
         else finishChapterThree(playerId);
@@ -695,6 +696,12 @@ public class StoryProgressionService {
                 // 2단계: 면허 → 정면 · 측면 첫 자동차. 예전 3단계 진행자는 차를 이미 만들었으니 바로 일반전.
                 setStepIf(playerId, chapter, "GET_DRIVING_LICENSE",
                         chapter == 2 && !hasStep(playerId, CREATE_STARTER_VEHICLE) ? CREATE_STARTER_VEHICLE : "COMPLETE_FIRST_RACE");
+                p = progress(playerId);
+            }
+            // 아이템전 단계는 뺐다: 거기 머문 계정(일반전은 이미 완주)은 바로 단계를 끝낸다
+            if (COMPLETE_ITEM_RACE.equals(p.step()) || "COMPLETE_FIRST_RACE".equals(p.step()) && hasStep(playerId, "COMPLETE_FIRST_RACE")) {
+                if (chapter == 2) finishChapterTwo(playerId);
+                else finishChapterThree(playerId);
                 p = progress(playerId);
             }
             // 1101 #11: 첫 차 저축 단계는 없어졌다 (1막 목표를 2,000냥으로 올려 그 돈으로 산다) → 차 사기로
@@ -956,11 +963,11 @@ public class StoryProgressionService {
         boolean met(long target) { return sources >= ACT1_INCOME_SOURCES && net >= target; }
     }
 
-    /** 2단계 완료: 면허 · 첫 자동차 · 일반전 · 아이템전을 마치면 3단계 먹고살기로. */
+    /** 2단계 완료: 면허 · 첫 자동차 · 일반전을 마치면 3단계 먹고살기로. */
     private void finishChapterTwo(UUID playerId) {
         if (!gates.allowsEntry("ACT2")) return;
         rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
-        db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='RIDE_TO_BORI',updated_at=now() WHERE player_id=? AND current_chapter=2 AND current_step=?")
+        db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='RIDE_TO_BORI',updated_at=now() WHERE player_id=? AND current_chapter=2 AND current_step IN ('COMPLETE_FIRST_RACE',?)")
                 .params(playerId, COMPLETE_ITEM_RACE).update();
     }
 

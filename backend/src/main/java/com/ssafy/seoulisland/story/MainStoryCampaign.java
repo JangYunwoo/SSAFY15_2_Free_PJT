@@ -24,11 +24,10 @@ public final class MainStoryCampaign {
                     new Step("WALK_TO_HONGDAE", "걸어서 홍대 가기", "server_position|npc_dialog"),
                     new Step("EXPLORE_HONGDAE", "홍대 세 곳 둘러보기", "server_position_checkpoints"),
                     new Step("TALK_TO_LOCAL", "첫 주민과 고정 대화", "npc_dialog"))),
-            new Act("ACT1", "1막 · 내 첫 자동차를 만들다", "면허 · 정면 · 측면 첫 자동차 · 첫 레이스", List.of(2), "PROLOGUE", false, List.of(
+            new Act("ACT1", "1막 · 내 첫 자동차를 만들다", "면허 · 첫 자동차 · 일반전", List.of(2), "PROLOGUE", false, List.of(
                     new Step("GET_DRIVING_LICENSE", "운전면허 시험 합격", "driving_license_tests:PASSED"),
                     new Step("CREATE_STARTER_VEHICLE", "정면 · 측면으로 첫 자동차 제작", "drawn_vehicles:mesh_json.view=both+side_source_file_id"),
-                    new Step("COMPLETE_FIRST_RACE", "일반전 한 판 완주", "racing_results:NOT_DNF+mode<>arcade"),
-                    new Step("COMPLETE_ITEM_RACE", "아이템전 한 판 완주", "racing_results:NOT_DNF+mode=arcade"))),
+                    new Step("COMPLETE_FIRST_RACE", "일반전 한 판 완주", "racing_results:NOT_DNF+mode<>arcade"))),
             new Act("ACT2", "2막 · 먹고살며 서울에 정착하다", "배달 · 미니게임으로 돈을 벌고 첫 집과 대출을 경험한다", List.of(3, 4), "ACT1", false, List.of(
                     new Step("RIDE_TO_BORI", "지하철로 보리에게 (다른 방법도 인정)", "subway_arrival|npc_dialog|player_place_discoveries"),
                     new Step("TRY_DELIVERY", "과일 배달 급여", "coin_transactions:QUEST_REWARD"),
