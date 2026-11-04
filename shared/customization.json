@@ -6167,6 +6167,7 @@
       "id": "lace_cafe_window",
       "kind": "furniture",
       "name": "레이스 카페 커튼 원목 창문",
+      "category": "wall",
       "price": 600,
       "style": "lace_cafe_window",
       "colors": [
@@ -6191,6 +6192,7 @@
       "id": "white_frame_window",
       "kind": "furniture",
       "name": "화이트 프레임 창문",
+      "category": "wall",
       "price": 450,
       "style": "white_frame_window",
       "colors": [
