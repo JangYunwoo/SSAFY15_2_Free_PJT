@@ -131,7 +131,8 @@ test('language selector shows flags only and collapses inside the game', async (
   assert.match(selector, /!root\.current\?\.contains\(event\.target\)/);
   assert.match(selector, /aria-pressed=\{language === item\.code\}/);
   const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
-  assert.match(app, /<LanguageSelector mode=\{mode\} \/>/);
+  assert.match(app, /const firstTutorialActive = useUi\(\(s\) => s\.mode === 'world' && !!s\.firstTutorial\)/);
+  assert.match(app, /\{!firstTutorialActive && <LanguageSelector mode=\{mode\} \/>\}/);
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.language-selector\.in-game \{[^}]*top: 26px;[^}]*left:/);
   assert.doesNotMatch(css, /\.language-selector\.in-game \{[^}]*bottom:/);
