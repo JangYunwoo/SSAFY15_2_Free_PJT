@@ -46,7 +46,8 @@ export default function FurnitureTryRoom({ engine, player }) {
       </div>
       {message && <p role="alert">{message}</p>}
     </section>
-    <div className="item-grid">{slotItems('furniture').filter((it) => !it.reward || player.inventory[it.id]).map((it) => {
+    {/* 보상 · 다른 가게 물건(창문 = 논현 홈데코)은 가진 것만 */}
+    <div className="item-grid">{slotItems('furniture').filter((it) => (!it.reward && !it.shop) || player.inventory[it.id]).map((it) => {
       const r = placed[it.id];
       return <button key={it.id} type="button" className={`item-card${st.placing === it.name ? ' sel' : ''}`} disabled={busy} onClick={() => { setMessage(''); engine.tryRoomPlace(it.id); }}>
         {icon(it)}<b>{it.name}</b><span>{it.price}냥</span><em>{r ? `놓인 ${r.count}개` : ''}</em>

@@ -19,7 +19,9 @@
     "patterns": [
       { "id": "pink_tile", "name": "핑크 타일 벽지", "price": 400, "png": "wall-pink-tile", "swatch": "#f2c4c4", "baseboard": "#d98a90" },
       { "id": "sage_floral", "name": "세이지 플로럴 벽지", "price": 400, "png": "wall-sage-floral", "swatch": "#a8b0a0", "baseboard": "#c9b08a",
-        "wainscot": { "png": "wall-sage-floral-wainscot", "height": 1.125, "swatch": "#e6d2b0" } }
+        "wainscot": { "png": "wall-sage-floral-wainscot", "height": 1.125, "swatch": "#e6d2b0" } },
+      { "id": "cream_floral", "name": "크림 플로럴 벽지", "price": 400, "png": "wall-cream-floral", "swatch": "#ead8c0", "baseboard": "#a87040",
+        "wainscot": { "png": "wall-cream-floral-wainscot", "height": 0.85078125, "swatch": "#c98e58" } }
     ]
   },
   "floor": {
@@ -38,7 +40,8 @@
     ],
     "patterns": [
       { "id": "lavender_herringbone", "name": "라벤더 헤링본 바닥", "price": 400, "png": "floor-lavender-herringbone", "swatch": "#d4ccd6", "angle": 45 },
-      { "id": "natural_wood", "name": "내추럴 원목 바닥", "price": 400, "png": "floor-natural-wood", "swatch": "#d8c4a4" }
+      { "id": "natural_wood", "name": "내추럴 원목 바닥", "price": 400, "png": "floor-natural-wood", "swatch": "#d8c4a4" },
+      { "id": "warm_wood", "name": "웜 원목 바닥", "price": 400, "png": "floor-warm-wood", "swatch": "#d49a60" }
     ]
   },
   "door": {
