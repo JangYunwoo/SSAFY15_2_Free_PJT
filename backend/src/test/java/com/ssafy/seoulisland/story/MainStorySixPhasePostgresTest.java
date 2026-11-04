@@ -92,7 +92,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(profiles.get(playerId)).containsEntry("hobby", "노래").containsEntry("rest", "산책");
         // '첫 장소 발견' 단계 없이 레미 대화로 1단계가 끝난다
         assertThat(story.get(playerId).currentChapter()).isEqualTo(2);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("WALKING_CHALLENGE");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("GET_DRIVING_LICENSE");
         assertThat(balance()).isZero();
         assertThat(claims("SEOUL_ARRIVAL_BONUS")).isOne();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_mail WHERE player_id=? AND dedupe_key='story:SEOUL_ARRIVAL_BONUS'", Integer.class, playerId)).isOne();
@@ -128,7 +128,7 @@ class MainStorySixPhasePostgresTest {
         profiles.remiConversation(playerId, new StoryProfileService.RemiRequest("노래", "산책"));
         var secondPhase = story.get(playerId);
         assertThat(secondPhase.currentChapter()).isEqualTo(2);
-        assertThat(secondPhase.currentStep()).isEqualTo("WALKING_CHALLENGE");
+        assertThat(secondPhase.currentStep()).isEqualTo("GET_DRIVING_LICENSE");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isOne();
         // 서울 정착 지원금 1,000냥은 메일로 알리고 서울시청 민원실에서 받는다 — 받기 전에는 지갑에 안 들어간다
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isZero();
@@ -163,7 +163,7 @@ class MainStorySixPhasePostgresTest {
                         "TALK_TO_LOCAL", "REPORT_FIRST_DISCOVERY")
                 .doesNotContain("FIRST_DOODLE", "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE");
 
-        assertThat(story.get(playerId).currentStep()).isEqualTo("WALKING_CHALLENGE");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("GET_DRIVING_LICENSE");
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='RIDE_TO_BORI' WHERE player_id=?", playerId);
         // 3장 첫 이동은 지하철 — 왕십리역에서 내려야 도착 (어느 역에서 타든)
         progression.completedSubwayRide(playerId, "cityhall", "gangnam");
@@ -260,7 +260,7 @@ class MainStorySixPhasePostgresTest {
         progression.reconcile(playerId);
         var second = story.get(playerId);
         assertThat(second.currentChapter()).isEqualTo(2);
-        assertThat(second.currentStep()).isEqualTo("WALKING_CHALLENGE");
+        assertThat(second.currentStep()).isEqualTo("GET_DRIVING_LICENSE");
         assertThat(second.pendingCompletionChapters()).containsExactly(1);
         assertThat(claims("SEOUL_ARRIVAL_BONUS")).isOne();
         assertThat(balance()).as("1,000냥은 시청 민원실에서 받는다").isZero();
@@ -305,7 +305,7 @@ class MainStorySixPhasePostgresTest {
         jdbc.update("UPDATE main_story_progress SET current_chapter=1,current_step='DISCOVER_FIRST_PLACE' WHERE player_id=?", playerId);
         progression.reconcile(playerId);
         assertThat(story.get(playerId).currentChapter()).isEqualTo(2);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("WALKING_CHALLENGE");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("GET_DRIVING_LICENSE");
 
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='TRY_MINIGAME' WHERE player_id=?", playerId);
         progression.reconcile(playerId);
@@ -590,44 +590,20 @@ class MainStorySixPhasePostgresTest {
         return jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId);
     }
 
-    // Value: protects=1101 #11 seven-spot clockwise walking race ending at the dealer; a vehicle movement after any stop clears the attempt; fails_when=spots drift from the client table, order is not enforced, or reset misses the new codes; why_new=route moved to 7 Seoul spots; seam=none; no_claim=live client auto check-in
+    // Value: protects=두 발 레이스를 메인에서 뺀 뒤 그 단계에 머문 계정이 면허 시험으로 넘어간다 (체크포인트 기록은 유지); fails_when=WALKING_CHALLENGE 에 갇히거나 기록이 지워짐; seam=reconcile
     @Test
-    void phaseThreeWalksSevenSpotsClockwiseThenTheDealer() {
-        jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='WALKING_CHALLENGE' WHERE player_id=?", playerId);
-        var route = StoryProgressionService.WALKING_CHALLENGE;
-        assertThat(route).extracting(StoryProgressionService.WalkingCheckpoint::code).containsExactly(
-                "WALKING_ROSEPARK", "WALKING_GWANGJIN", "WALKING_SEONGSU", "WALKING_YONGSAN", "WALKING_MAPO",
-                "WALKING_WORLDCUP", "WALKING_NORTH_GREEN", "COMPLETE_WALKING_CHALLENGE");
-
-        positions.put(playerId, 1, -10.5);
-        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("중랑장미공원");
-        // 큰 원 가장자리를 막 넘은 순간 (서버 위치가 조금 늦어도) 통과 · 여유보다 더 멀면 안 됨
-        positions.put(playerId, route.get(0).x() + route.get(0).radius() + StoryProgressionService.WALKING_EDGE_SLACK + 0.5, route.get(0).z());
-        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("중랑장미공원");
-        positions.put(playerId, route.get(0).x() + route.get(0).radius() + 2, route.get(0).z());
-        positions.putDriving(playerId, true);
-        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("자동차에서 내린 뒤");
-        positions.putDriving(playerId, false);
-        progression.advanceWalkingChallenge(playerId);
-        // 순서를 건너뛰면 안 된다
-        positions.put(playerId, route.get(2).x(), route.get(2).z());
-        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("광진");
-        // 중간에 차를 타면 처음부터
-        positions.putDriving(playerId, true);
-        positions.putDriving(playerId, false);
-        positions.put(playerId, route.get(1).x(), route.get(1).z());
-        progression.advanceWalkingChallenge(playerId);
-        assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .doesNotContain("WALKING_ROSEPARK", "WALKING_GWANGJIN");
-
-        for (var checkpoint : route) {
-            positions.put(playerId, checkpoint.x(), checkpoint.z());
-            progression.advanceWalkingChallenge(playerId);
+    void playersParkedOnTheRemovedWalkingRaceMoveToTheLicenseTest() {
+        for (int chapter : new int[] { 2, 3 }) {
+            jdbc.update("UPDATE main_story_progress SET current_chapter=?,current_step='WALKING_CHALLENGE' WHERE player_id=?", chapter, playerId);
+            jdbc.update("""
+                    INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code)
+                    SELECT player_id,story_version,?,'WALKING_ROSEPARK' FROM main_story_progress WHERE player_id=? ON CONFLICT DO NOTHING
+                    """, chapter, playerId);
+            var moved = story.get(playerId);
+            assertThat(moved.currentChapter()).as("chapter %d", chapter).isEqualTo(chapter);
+            assertThat(moved.currentStep()).as("chapter %d", chapter).isEqualTo("GET_DRIVING_LICENSE");
+            assertThat(moved.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("WALKING_ROSEPARK");
         }
-        var license = story.get(playerId);
-        assertThat(license.currentStep()).isEqualTo("GET_DRIVING_LICENSE");
-        assertThat(license.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("COMPLETE_WALKING_CHALLENGE");
-        assertThatThrownBy(() -> progression.advanceWalkingChallenge(playerId)).hasMessageContaining("도보 레이스 단계");
     }
 
     @Test

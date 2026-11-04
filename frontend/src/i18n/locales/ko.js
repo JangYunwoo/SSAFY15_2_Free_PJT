@@ -1,7 +1,7 @@
 export default Object.freeze({
   language: '언어',
   loading: '동글서울을 불러오는 중…',
-  canvas: '동글서울 3D 화면. WASD 또는 클릭으로 이동, 드래그로 시점 회전',
+  canvas: '동글서울 3D 화면. WASD 또는 방향키로 이동, 드래그로 시점 회전',
   kicker: '함께 사는 동글동글 주민 생활',
   continue: '이어하기',
   choose: '회원 모습 고르기',
@@ -21,4 +21,13 @@ export default Object.freeze({
   currency: '냥',
   'residents.one': '주민 {count}명',
   'residents.other': '주민 {count}명',
+  graphicsGuideTitle: '크롬 그래픽 가속을 확인해 주세요',
+  graphicsGuideDescription: '현재 환경에서는 동글서울의 3D 화면이 느리거나 열리지 않을 수 있어요.',
+  graphicsGuideOpen: '크롬 오른쪽 위 ⋮ → 설정 → 시스템을 열어요.',
+  graphicsGuideEnable: '‘가능한 경우 그래픽 가속 사용’을 켜요.',
+  graphicsGuideRestart: '‘다시 시작’을 누르고 동글서울에 접속해요.',
+  graphicsGuideClose: '닫기',
+  graphicsGuideCopy: '설정 주소 복사',
+  graphicsGuideCopied: '복사했어요. 크롬 주소창에 붙여넣어 주세요.',
+  graphicsGuideCopyFailed: '위 주소를 직접 선택해 복사해 주세요.',
 });

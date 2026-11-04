@@ -1,19 +1,31 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { SeoulMap, LANDMARKS, T, EX, NX, NZ, HX, HZ, GANGWON_ISLAND, nearLandmark } from '../src/game/seoulMap.js';
-import { groundMasks } from '../src/game/terrainSurface.js';
+import { SeoulMap, LANDMARKS, T, WK, EX, NX, NZ, HX, HZ, GANGWON_ISLAND, nearLandmark } from '../src/game/seoulMap.js';
+import { groundMasks, visibleTerrain, walkableSurface } from '../src/game/terrainSurface.js';
 import { passableAt, clearOfColliders } from '../src/game/collision.js';
 import { buildProps, PROP_ROAD_EDGE } from '../src/game/props.js';
 import { readFileSync } from 'node:fs';
-import { findWalkingRoute } from '../src/game/navigation.js';
-import { clickMovementGoal, clickMovementStep } from '../src/game/clickMovement.js';
+import { findWalkingRoute, routeTo, walkingStep } from '../src/game/navigation.js';
 import { smoothRoads, bakeRoads } from '../src/game/roadNetwork.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
 import { RESIDENCE_CLEAR, clearOfResidences } from '../src/data/residences.js';
 
 const map = new SeoulMap();
 const { land, stream } = groundMasks(map);
+
+test('the 63 Building bank cut is water while the adjacent road bridge stays open', () => {
+  for (const [x, z] of [[-25.5, 75.5], [-26.5, 76.5], [-27.5, 77.5]]) {
+    const tile = map.i(...map.t(x, z));
+    assert.equal(map.tile[tile], T.WATER);
+    assert.equal(map.wk[tile], WK.STREAM);
+    assert.equal(visibleTerrain(map, land, stream, x, z), false);
+    assert.equal(walkableSurface(map, land, stream, x, z), false);
+  }
+  assert.equal(map.tileAt(-28.6, 77), T.BRIDGE);
+  assert.equal(walkableSurface(map, land, stream, -28.6, 77), true);
+  assert.equal(visibleTerrain(map, land, stream, -33.5, 75.5), true);
+});
 const center = (k) => ({ x: (k % NX) + 0.5 - HX, z: ((k / NX) | 0) + 0.5 - HZ });
 // World.roadEdge 와 같은 그린 차도 경계 거리 (1칸 4px 거리장, 랜드마크 앞마당 칸 포함)
 const RQ = 4, apron = [];
@@ -200,7 +212,7 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 뚝섬 정원 둘레 옛 강둑 모래 · 지천 끝 웅덩이를 잔디로: 잔디 칸 1941 → 1945 · 길가 장식 932 → 934개
   // 빈 땅(구역 없음)의 한강 · 지천 강둑 모래를 잔디로 (집 지을 땅 · seoulMap.grassEmptySand) · 성수대교 남단 고리 도로 뺌: 잔디 칸 1941 → 2024
   // DDP 바닥을 보도블럭 대신 잔디로 (부지 78칸 중 광장이던 칸): 잔디 칸 2024 → 2028
-  assert.equal(seeded, 2028);
+  assert.equal(seeded, 2027); // 63빌딩 옆 샛강 둑을 잘라 길가 잔디 후보 한 칸 감소
   // 시청 정류장을 광장 다리 앞 예전 자리로 · N서울타워를 남쪽으로 5칸 (main 기준 948 → 936개) + 서울시청: 길가 장식 940개
   // 서울시청을 90° 돌려 광화문광장을 보게 · 광장과 사이 한 칸 잔디 띠까지 부지를 넓혀 벽돌로 이음 (부지 10 → 11칸 · 같은 시드 차례가 밀려 다시 섞임): 남산 카페와 합쳐 길가 장식 938 → 957개
   // 성수 옷가게 부지를 서쪽으로 한 칸 (카페거리 건물에 맞붙임 · 사이 잔디 줄이 벽돌로 · 옷가게 동쪽 한 줄이 잔디로): 길가 장식 957 → 932개
@@ -208,7 +220,7 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 반포한강공원 양 끝 다리(동작대교 · 반포대교) 쪽 남던 잔디 귀퉁이도 보도블록으로: 길가 장식 912 → 909개
   // 공원 밖 길가 벤치를 모두 뺌 (벤치 하나 = 충돌체 셋 · 주민이 나중에 직접 배치) · 빈 땅 모래를 잔디로: 길가 장식 909 → 476개
   // DDP 바닥 잔디 (잔디 칸이 늘어 같은 시드 차례가 밀림): 길가 장식 476 → 472개
-  assert.equal(props.length, 472); // DDP 잔디 472개 · 공원 밖 벤치 뺌 476개 · 반포 다리 끝 909개 · 반포 보도블록 912개 · 팔각정을 지우며 940 → 937개 · 남산 카페 938개 · 시청 돌림 957개 · 성수 옷가게 932개 · 뚝섬 정원 905개 · 잠실야구장 이동 · 뚝섬 모래 정리 934개 932개
+  assert.equal(props.length, 472);
   assert.equal((h >>> 0).toString(16), '86d8823f');
 });
 
@@ -281,24 +293,24 @@ test('click-to-walk routes along the riverside expressway', () => {
   assert.ok(route.some((r) => map.carOnly(r.x, r.z)), 'route uses the expressway');
 });
 
-test('click-to-walk reaches the eastern side of Gangwon Island and detours around a wall', () => {
+test('map navigation reaches the eastern side of Gangwon Island and detours around a wall', () => {
   const { x, z, rz } = GANGWON_ISLAND, w = fakeWorld();
   const start = { x: x + 8, z: z + rz * 0.5 }, target = { x: x + 20, z: start.z };
   assert.ok(start.x > NX / 2, 'regression: this area lay outside the old centered navigation grid');
   assert.ok(w.canWalk(start.x, start.z) && w.canWalk(target.x, target.z));
   w.addCollider({ type: 'r', x0: x + 13.5, x1: x + 14.5, z0: start.z - 1, z1: start.z + 1 });
   const canWalk = (x, z) => w.canWalk(x, z);
-  const goal = clickMovementGoal(canWalk, start, target, { heightAt: () => 0 });
-  assert.ok(goal, 'the island must produce a walking route');
+  const path = routeTo(canWalk, start, target, { heightAt: () => 0, smooth: true });
+  assert.ok(path, 'the island must produce a walking route');
   const position = { ...start };
-  let done = false;
-  for (let frame = 0; frame < 600 && !done; frame++) {
-    const step = clickMovementStep(goal, position, frame % 7 === 0 ? 1.2 : 0.1);
+  let index = 1;
+  for (let frame = 0; frame < 600 && index < path.length; frame++) {
+    const step = walkingStep(path, position, index, frame % 7 === 0 ? 1.2 : 0.1);
     const next = { x: position.x + step.x, z: position.z + step.z };
     assert.ok(w.canWalk(next.x, next.z), 'walking must not cross the wall or enter the sea');
-    Object.assign(position, next); done = step.done;
+    Object.assign(position, next); index = step.index;
   }
-  assert.ok(done);
+  assert.equal(index, path.length);
   assert.ok(Math.hypot(position.x - target.x, position.z - target.z) < 0.01);
-  assert.equal(clickMovementGoal(canWalk, position, { x: NX - HX + 5, z: position.z }), null);
+  assert.equal(routeTo(canWalk, position, { x: NX - HX + 5, z: position.z }), null);
 });

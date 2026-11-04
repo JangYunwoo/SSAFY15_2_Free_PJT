@@ -149,7 +149,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
   const houseLevel = house?.homeLevel || 1, nextLevel = houseLevel < MAX_HOME_LEVEL ? homeLevel(houseLevel + 1) : null;
   // 옮기기는 지금 모양 · 색 그대로 (외관 바꾸기는 논현 홈데코)
   const placeHouse = (moving) => {
-    sfx.click(); onClose();
+    sfx.click();
     const shape = moving && housePlacement ? { style: houseStyle(housePlacement.style), roof: housePlacement.roof, wall: housePlacement.wall } : look;
     engine.startHomePlacement(house.propertyId, { ...shape, level: houseLevel }, moving);
   };

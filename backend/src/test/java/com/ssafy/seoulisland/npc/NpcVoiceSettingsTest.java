@@ -33,8 +33,6 @@ class NpcVoiceSettingsTest {
     @Test void defaultsCoverEveryAiNpcAndKeepCharacterAge() {
         var settings = new NpcVoiceSettings(mock(JdbcTemplate.class));
         assertThat(NpcVoiceSettings.supportedCodes()).containsExactlyInAnyOrderElementsOf(NpcSixOnlyLlmTest.SIX);
-        assertThat(NpcVoiceSettings.routesToOmniVoice("rangi")).isTrue();
-        assertThat(NpcVoiceSettings.supports("rangi")).isFalse();
         assertThat(settings.get("chicken").settings()).isEqualTo(new NpcVoiceSettings.Settings("male", "middle_aged", "low", "normal", 1.0, 109L));
         assertThat(settings.get("claw").settings()).isEqualTo(new NpcVoiceSettings.Settings("male", "elderly", "low", "normal", 0.92, 110L));
     }

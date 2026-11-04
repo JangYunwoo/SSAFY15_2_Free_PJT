@@ -29,7 +29,7 @@ test('auto move and the garage follow the server unlock codes; guests and non-en
     assert.equal(open.garageUnlocked(), true);
   }
   assert.match(AUTO_MOVE_LOCK_MESSAGE, /2단계.*첫 자동차.*자동 길안내/);
-  assert.match(GARAGE_LOCK_MESSAGE, /2단계 '첫 자동차'에서 두 발 레이스/);
+  assert.match(GARAGE_LOCK_MESSAGE, /1단계 '서울 상경'을 마치면 차고가 열려요/);
   assert.match(phoneSource, /2단계 '첫 자동차'에서 열려요/);
   assert.doesNotMatch(phoneSource, /3단계 '첫 자동차'에서 열려요/);
 });
