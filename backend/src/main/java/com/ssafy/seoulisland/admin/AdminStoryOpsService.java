@@ -37,7 +37,7 @@ public class AdminStoryOpsService {
             3, List.of("RIDE_TO_BORI", "TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "EARN_ACT1_INCOME"),
             4, List.of("CONSULT_REALTOR", "BUY_FIRST_HOME", "REPAY_STORY_LOAN", "DECORATE_FIRST_HOME"),
             5, List.of("FULFILL_NPC_COMMISSION"),
-            6, List.of("COMBINE_CLUES", "CLUE_JAMSIL"));
+            6, List.of("CLUE_JAMSIL"));
 
     /** 6장을 끝낸 뒤 옮길 수 있는 캠페인 막. */
     static final List<String> CAMPAIGN_ACTS = List.of("ACT3", "ACT4", "ACT5", "FINALE");

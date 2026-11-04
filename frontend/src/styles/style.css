@@ -754,7 +754,6 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .main-story-celebration-card p { line-height: 1.55; }
 .main-story-reward-list { display: grid; gap: 8px; margin: 18px 0; }
 .main-story-reward-list strong { padding: 12px; border: 2px solid #e7b43f; border-radius: 14px; background: #fff; font-size: 18px; }
-.main-story-treasure-note { margin: -8px 0 16px; font-size: 14px; color: #6b5317; line-height: 1.5; }
 .main-story-celebration-card section { padding: 14px; border-radius: 16px; background: #efe9ff; }
 .main-story-celebration-card section span { color: #66519c; font-size: 12px; font-weight: 900; }
 .main-story-celebration-card section h3 { margin: 4px 0; }

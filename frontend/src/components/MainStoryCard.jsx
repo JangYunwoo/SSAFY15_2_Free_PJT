@@ -24,7 +24,7 @@ const GUIDE_LABEL = {
   SETTLE_UPKEEP: '이번 주 유지비 내기',
   CONSULT_REALTOR: '몽실 사장에게 가기', BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '논현 가구점 길 안내', DECORATE_FIRST_HOME: '논현 가구점 길 안내',
   BUILD_NPC_AFFECTION: '주민 부탁 확인', TRY_TEAM_SPORT: '오리배 선착장 길 안내',
-  FULFILL_NPC_COMMISSION: '주민 부탁 확인', COMBINE_CLUES: '단서 조합', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
+  FULFILL_NPC_COMMISSION: '주민 부탁 확인', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
 };
 
 const FURNITURE_IDS = itemsOf('furniture').map((it) => it.id);
@@ -76,7 +76,6 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'WALKING_CHALLENGE') return engine?.mainStoryWalkingChallenge?.();
     if (snapshot.currentStep === 'RECEIVE_FIRST_VEHICLE') return engine?.guideMainStoryJob?.('garage_draw');
     if (snapshot.currentStep === 'GET_DRIVING_LICENSE') return engine?.licenseTest?.();
-    if (snapshot.currentStep === 'COMBINE_CLUES') return mainStory.combineClues().catch((e) => toast(e?.message || '단서를 조합하지 못했어요. 잠시 뒤 다시 해 주세요.'));
     if (['CLUE_JAMSIL', 'EXPLORE_FINAL_LANDMARK'].includes(snapshot.currentStep)) return engine?.guideMainStoryJob?.('rubber_duck');
     if (['COMPLETE_FIRST_RACE', 'COMPLETE_ITEM_RACE'].includes(snapshot.currentStep)) return engine?.openRacingCenter?.();
     if (['DISCOVER_FIRST_PLACE', 'EARN_FIRST_BELL', 'SAVE_FOR_FIRST_CAR'].includes(snapshot.currentStep)) return engine?.toggleMap?.();
@@ -150,8 +149,7 @@ export default function MainStoryCard({ engine }) {
         <ul>{snapshot.phases.map((phase) => <li key={phase.code}>✓ {phase.chapter}단계 · {phase.title}</li>)}</ul>
         {mission.sideMission?.status === 'COMPLETED' && sideSection}
         <div className="main-story-unlocks">
-          <span>🔓 비밀 창작 작업실</span><span>🎤 데모데이 참가 가능</span>
-          <button type="button" className="btn green" onClick={() => engine?.openGarage?.('create')}>작업실 열기</button>
+          <button type="button" className="btn green" onClick={() => engine?.openGarage?.('create')}>차고에서 만들기</button>
           <button type="button" className="btn" onClick={() => { setCollapsed(true); void finaleEnding.replay(); }}>🎬 피날레 다시 보기</button>
         </div>
       </details>
@@ -257,7 +255,6 @@ export function PhaseCelebration({ celebration, onClose }) {
           ? celebration.rewards.map((reward) => <strong key={reward}>{reward}</strong>)
           : <strong>{celebration.emptyReward || '별도로 지급되는 아이템 보상은 없어요.'}</strong>}
       </div>
-      {celebration.treasure && <p className="main-story-treasure-note">🗝️ {celebration.treasure.name} — {celebration.treasure.description}</p>}
       <section>
         <span>다음 메인 미션</span>
         <h3>{celebration.next}</h3>

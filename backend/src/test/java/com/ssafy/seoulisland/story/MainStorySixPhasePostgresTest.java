@@ -46,7 +46,7 @@ class MainStorySixPhasePostgresTest {
     void exposesAllSixPhasesAndProgressiveUnlocks() {
         var first = story.get(playerId);
         assertThat(first.phases()).extracting(MainStoryDtos.Phase::title)
-                .containsExactly("서울 상경", "첫 자동차", "먹고살기", "서울 정착", "이웃의 부탁", "마지막 보물");
+                .containsExactly("서울 상경", "첫 자동차", "먹고살기", "서울 정착", "이웃의 부탁", "마지막 구경");
         assertThat(first.phases()).extracting(MainStoryDtos.Phase::status)
                 .containsExactly("ACTIVE", "LOCKED", "LOCKED", "LOCKED", "LOCKED", "LOCKED");
         assertThat(first.unlockedContent()).contains("MAIN_STORY", "KIMSSAFY", "MAP")
@@ -116,16 +116,15 @@ class MainStorySixPhasePostgresTest {
         positions.put(playerId, -38, 16);
         progression.arrivedHongdae(playerId);
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_LOCAL");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isZero();
         profiles.remiConversation(playerId, new StoryProfileService.RemiRequest("노래", "산책"));
         var secondPhase = story.get(playerId);
         assertThat(secondPhase.currentChapter()).isEqualTo(2);
         assertThat(secondPhase.currentStep()).isEqualTo("GET_DRIVING_LICENSE");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isOne();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).as("보물은 없앴다").isZero();
         // 서울 정착 지원금 1,000냥은 메일로 알리고 서울시청 민원실에서 받는다 — 받기 전에는 지갑에 안 들어간다
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isZero();
         assertThat(secondPhase.claimedRewards()).extracting(MainStoryDtos.Reward::code)
-                .contains("SEOUL_ARRIVAL_BONUS", "SEOUL_TREASURE_1");
+                .contains("SEOUL_ARRIVAL_BONUS").doesNotContain("SEOUL_TREASURE_1");
         Long arrivalMail = jdbc.queryForObject("SELECT id FROM player_mail WHERE player_id=? AND dedupe_key='story:SEOUL_ARRIVAL_BONUS' AND attachment_coins=1000 AND claimed_at IS NULL",
                 Long.class, playerId);
         assertThatThrownBy(() -> mail.claim(playerId, arrivalMail)).isInstanceOf(ApiProblem.class)
@@ -261,7 +260,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(balance()).as("1,000냥은 시청 민원실에서 받는다").isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_mail WHERE player_id=? AND dedupe_key='story:SEOUL_ARRIVAL_BONUS'", Integer.class, playerId))
                 .as("다시 정리해도 메일은 한 통").isOne();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isOne();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isZero();
         progression.talkedToKimssafy(playerId);
         assertThat(balance()).isZero();
         mail.claimAtCityHall(playerId);
@@ -475,7 +474,6 @@ class MainStorySixPhasePostgresTest {
         assertThat(balance()).isEqualTo(300);
 
         jdbc.update("UPDATE main_story_progress SET current_chapter=6,current_step='CLUE_JAMSIL' WHERE player_id=?", playerId);
-        jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code) VALUES (?,1,6,'COMBINE_CLUES')", playerId);
         for (String place : new String[] { "gwanghwamun", "namsan", "jamsil", "hongdae", "yeouido", "seongsu" }) {
             jdbc.update("INSERT INTO player_place_discoveries(player_id,place_code,discovery_source) VALUES (?,?,'VISIT') ON CONFLICT DO NOTHING", playerId, place);
         }
@@ -483,7 +481,7 @@ class MainStorySixPhasePostgresTest {
         progression.viewedRubberDuck(playerId);
         assertThat(story.get(playerId).status()).isEqualTo("COMPLETED");
         assertThat(story.get(playerId).completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK", "UNLOCK_SECRET_STUDIO");
+                .contains("CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK").doesNotContain("UNLOCK_SECRET_STUDIO");
         story.get(playerId);
         progression.reconcile(playerId);
         assertThat(claims("ACT3_A_CORE_LOOP")).isOne();
@@ -492,19 +490,11 @@ class MainStorySixPhasePostgresTest {
                 Integer.class, playerId)).isEqualTo(2);
     }
 
+    // Value: protects=2026-11-04 treasures and the clue-combination step are gone; fails_when=chapter 5 still lands on COMBINE_CLUES, parked accounts stay stuck, or a treasure is granted; seam=reconcile + viewedRubberDuck
     @Test
-    void chapterSixEndsOnlyAfterViewingTheRubberDuck() {
+    void chapterSixIsOnlyTheRubberDuckWithoutTreasures() {
         jdbc.update("UPDATE main_story_progress SET current_chapter=6,current_step='COMBINE_CLUES' WHERE player_id=?", playerId);
-        for (int chapter = 1; chapter <= 5; chapter++) {
-            jdbc.update("INSERT INTO player_treasures(player_id,treasure_code,story_chapter) VALUES (?,?,?)",
-                    playerId, "SEOUL_TREASURE_" + chapter, chapter);
-        }
-
-        progression.viewedRubberDuck(playerId);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("COMBINE_CLUES");
-
-        progression.combineClues(playerId);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("CLUE_JAMSIL");
+        assertThat(story.get(playerId).currentStep()).as("단서 조합에 머물던 계정은 바로 러버덕으로").isEqualTo("CLUE_JAMSIL");
         assertThat(story.get(playerId).status()).isEqualTo("ACTIVE");
 
         progression.viewedRubberDuck(playerId);
@@ -512,8 +502,9 @@ class MainStorySixPhasePostgresTest {
         assertThat(completed.status()).isEqualTo("COMPLETED");
         assertThat(completed.currentStep()).isEqualTo("COMPLETED");
         assertThat(completed.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("COMBINE_CLUES", "CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK", "UNLOCK_SECRET_STUDIO");
-        assertThat(claims("SEOUL_TREASURE_6")).isOne();
+                .contains("CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK").doesNotContain("COMBINE_CLUES", "UNLOCK_SECRET_STUDIO");
+        assertThat(claims("SEOUL_TREASURE_6")).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isZero();
         assertThat(claims("ACT3_A_CORE_LOOP")).isOne();
     }
 
@@ -545,7 +536,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(completed.currentChapter()).isEqualTo(5);
         assertThat(completed.currentStep()).isEqualTo("FULFILL_NPC_COMMISSION");
         assertThat(completed.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode).contains("DECORATE_FIRST_HOME");
-        assertThat(claims("SEOUL_TREASURE_4")).isOne();
+        assertThat(claims("SEOUL_TREASURE_4")).as("보물은 없앴다").isZero();
         assertThat(claims("ACT2_B_EXPERIENCE")).isOne();
 
         // 5장 주민이랑 친해지기: 집 꾸미기 전에 끝낸 부탁은 안 치고, 그 뒤 아무 종류 부탁 하나면 6장으로
@@ -660,7 +651,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(settled.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("RECEIVE_FIRST_VEHICLE", "COMPLETE_FIRST_RACE").doesNotContain("COMPLETE_ITEM_RACE");
         assertThat(settled.claimedRewards()).extracting(MainStoryDtos.Reward::code)
-                .contains("SEOUL_TREASURE_3").doesNotContain("FIRST_USED_CAR");
+                .doesNotContain("SEOUL_TREASURE_3", "FIRST_USED_CAR");
     }
 
     // Value: protects=2단계 첫 자동차가 일반전 한 판으로 끝나고, 없어진 아이템전 단계에 머문 계정도 3단계로 넘어간다; fails_when=아이템전을 기다리거나 머문 계정이 갇힘; seam=completedValidatedRace + reconcile
@@ -674,7 +665,7 @@ class MainStorySixPhasePostgresTest {
         var third = story.get(playerId);
         assertThat(third.currentChapter()).isEqualTo(3);
         assertThat(third.currentStep()).isEqualTo("RIDE_TO_BORI");
-        assertThat(third.claimedRewards()).extracting(MainStoryDtos.Reward::code).contains("SEOUL_TREASURE_2");
+        assertThat(third.claimedRewards()).extracting(MainStoryDtos.Reward::code).doesNotContain("SEOUL_TREASURE_2");
 
         jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='COMPLETE_ITEM_RACE' WHERE player_id=?", playerId);
         var moved = story.get(playerId);

@@ -56,10 +56,9 @@ const COPY = {
   BUILD_NPC_AFFECTION: '대출까지 갚았구나, 이제 진짜 동네 사람이네! 주민에게 말을 걸고 [🙋 부탁 있어?]를 눌러 부탁을 하나 받아 완료해 보자.',
   TRY_TEAM_SPORT: '집들이 전에 한강 오리배 한 판 어때? 혼자 타거나 방에 참가해 완주하면 돼. 사람이 없으면 봇과 달려도 인정!',
   FULFILL_NPC_COMMISSION: '이제 완전 동글서울 사람이네! 주민에게 말을 걸고 [🙋 부탁 있어?]를 눌러 부탁을 하나 받아 완료해 보자.',
-  COMBINE_CLUES: '다섯 보물의 단서를 조합하면 마지막 명소가 드러나.',
   CLUE_JAMSIL: '마지막은 거창한 수수께끼가 아니야. 잠실 석촌호수로 가서 러버덕 정면 호숫가 가로등 옆 노란 원 안에 들어가 러버덕을 한 번 보고 오자.',
   EXPLORE_FINAL_LANDMARK: '석촌호수 러버덕 정면 호숫가의 노란 원 안에 들어가 러버덕을 바라보자.',
-  COMPLETED: '러버덕까지 봤어! 비밀 창작 작업실과 데모데이가 열렸어.',
+  COMPLETED: '러버덕까지 봤어! 메인 스토리 완료!',
 };
 
 // 4/4 농사 세부 순서 (서버 snapshot.farmingStep: FUND → LAND → SEEDS → PLANT → HARVEST[물 주기 완료])
@@ -171,7 +170,6 @@ const STEP_META = {
   BUILD_NPC_AFFECTION: ['주민 부탁을 완료해 친밀도 쌓기', COPY.BUILD_NPC_AFFECTION],
   TRY_TEAM_SPORT: ['한강에서 오리배 한 판 완주하기', COPY.TRY_TEAM_SPORT],
   FULFILL_NPC_COMMISSION: ['주민이랑 친해지기', COPY.FULFILL_NPC_COMMISSION],
-  COMBINE_CLUES: ['다섯 보물 단서 조합하기', COPY.COMBINE_CLUES],
   CLUE_JAMSIL: ['석촌호수 러버덕 한 번 보기', COPY.CLUE_JAMSIL],
   EXPLORE_FINAL_LANDMARK: ['석촌호수 러버덕 바라보기', COPY.EXPLORE_FINAL_LANDMARK],
   COMPLETED: ['서울쥐 메인 스토리 완료', COPY.COMPLETED],
@@ -231,7 +229,7 @@ const CHAPTER_TASKS = {
   3: [['RIDE_TO_BORI', '지하철 타고 보리에게 가기'], ['TRY_DELIVERY', '먹고살기 1/2 과일배달'], ['MEET_YUNA', '강남역 무대 유나 만나기'], ['TRY_MINIGAME', '먹고살기 2/2 미니게임'], ['EARN_ACT1_INCOME', '첫 생활비 2000냥 모으기']],
   4: [['CONSULT_REALTOR', '몽실 사장과 집 상담'], ['BUY_FIRST_HOME', '첫 집 구매하기'], ['REPAY_STORY_LOAN', '집 대출 상환하기'], ['DECORATE_FIRST_HOME', '집 꾸미기']],
   5: [['FULFILL_NPC_COMMISSION', '주민 부탁 완료']],
-  6: [['COMBINE_CLUES', '다섯 단서 조합'], ['CLUE_JAMSIL', '석촌호수 러버덕 보기'], ['UNLOCK_SECRET_STUDIO', '비밀 작업실 해금']],
+  6: [['CLUE_JAMSIL', '석촌호수 러버덕 보기']],
 };
 
 // 장 끝 폰 보고: 김싸피가 폰으로 보내는 메시지 (main-story-v2-script.md 각 장 "폰 보고", 지금 있는 기능에 맞춘 고정 문구)
@@ -246,32 +244,21 @@ const PHASE_COMPLETION = {
   2: { title: '2단계 · 첫 자동차 완료!', phone: ['면허 따고 네가 만든 차로 레이스까지 완주했다며? 진짜 네 차 같다 ㅋㅋ', '이제 돈 벌어야지? 왕십리 농부의마켓 청과상 보리가 일손 구한대! 이번엔 2호선 타고 가 보자.'], next: '3단계 · 먹고살기', nextDescription: '보리 배달 · 유나 미니게임으로 직접 냥을 벌고 첫 생활비를 모으자.', unlocks: ['배달 · 미니게임', '낚시 · 농사 (자유 콘텐츠)'] },
   3: { title: '3단계 · 먹고살기 완료!', phone: ['배달하고 미니게임까지, 첫 생활비를 직접 벌었네! 너 서울 체질이다 ㅋㅋ', '이제 차도 돈도 있겠다… 서울섬에 네 집 하나 있어야 하지 않겠어?'], next: '4단계 · 서울 정착', nextDescription: '대출 끼고 첫 집을 마련하고, 집들이 전에 꾸미기 아이템으로 집을 꾸며 보자.', unlocks: [] },
   4: { title: '4단계 · 서울 정착 완료!', phone: ['너 진짜 서울섬 사람 다 됐다. 네 집이 생겼다니 ㅋㅋ', '이제 동네 주민들이랑 친해질 차례야. 부탁 하나 들어줘 봐!'], next: '5단계 · 주민이랑 친해지기', nextDescription: '주민의 부탁을 하나 들어주고 친해지자. 창작 기능은 원할 때 자유롭게 써 봐도 돼.', unlocks: [] },
-  5: { title: '5단계 · 주민이랑 친해지기 완료!', phone: ['부탁 들어준 주민이 엄청 고마워하더라 ㅋㅋ 이제 동네에서 너 모르는 사람 없겠다!', '보물 다섯 개 모았지? 보물마다 뭔가 적혀 있는 거… 한번 맞춰 봐.'], next: '6단계 · 마지막 구경', nextDescription: '모은 단서를 조합하고 석촌호수의 러버덕을 한 번 보자.', unlocks: [] },
-  6: { title: '메인 스토리 완료!', emptyReward: '🪙 메인 스토리 완료 보상 1,000냥은 러버덕을 직접 보고 끝냈을 때 한 번 지급돼요. (검토 모드 · 운영 도구로 넘긴 완료는 지급하지 않아요)', phone: ['러버덕 봤지? 서울 구경은 이 정도면 충분해 ㅋㅋ', '서울섬에 온 거 환영해, 진짜로. 비밀 작업실도 열렸어!'], next: '새로운 서울 생활', nextDescription: '비밀 창작 작업실과 데모데이를 자유롭게 즐겨 보자.', unlocks: ['창작·AI 제작', '커뮤니티·데모데이'],
+  5: { title: '5단계 · 주민이랑 친해지기 완료!', phone: ['부탁 들어준 주민이 엄청 고마워하더라 ㅋㅋ 이제 동네에서 너 모르는 사람 없겠다!', '마지막으로 잠실 석촌호수에 커다란 러버덕 보러 가자!'], next: '6단계 · 마지막 구경', nextDescription: '석촌호수의 러버덕을 한 번 보자.', unlocks: [] },
+  6: { title: '메인 스토리 완료!', emptyReward: '🪙 메인 스토리 완료 보상 1,000냥은 러버덕을 직접 보고 끝냈을 때 한 번 지급돼요. (검토 모드 · 운영 도구로 넘긴 완료는 지급하지 않아요)', phone: ['러버덕 봤지? 서울 구경은 이 정도면 충분해 ㅋㅋ', '서울섬에 온 거 환영해, 진짜로!'], next: '새로운 서울 생활', nextDescription: '이제 동글서울을 자유롭게 즐겨 보자.', unlocks: [],
   },
 };
 
-const TREASURE_NAMES = ['첫', '두', '세', '네', '다섯', '여섯'];
-// 서울 보물 여섯 개 (서버 보상 코드 SEOUL_TREASURE_1~6 순서). 1~5 는 남산을 가리키는 단서, 6 은 남산의 마지막 보물
-export const SEOUL_TREASURES = Object.freeze([
-  { name: '광화문 현판 조각', description: '광화문 현판에서 떨어진 작은 나무 조각 · 서울 생활을 시작한 광화문에서 받은 첫 단서' },
-  { name: '청계광장 결승 깃발', description: '정면과 측면으로 첫 자동차를 완성한 기록 · 길을 넓혀 준 두 번째 단서' },
-  { name: '농부의마켓 놋쇠 저울추', description: '처음 번 냥을 달아 본 시장 저울추 · 서울에서 먹고사는 법을 익힌 세 번째 단서' },
-  { name: '북촌 한옥 열쇠', description: '서울에 내 집을 마련하고 이웃을 맞은 증표 · 정착을 알리는 네 번째 단서' },
-  { name: '을지로 공방 붓', description: '직접 그린 작품을 완성해 낸 창작자의 붓 · 마지막 길을 그려 줄 다섯 번째 단서' },
-  { name: '석촌호수 러버덕 사진', description: '다섯 단서 끝에서 만난 커다란 노란 오리 · 복잡한 수수께끼 대신 남긴 서울 구경 사진' },
-]);
 // 차수 완료 스토리 체험 보상 (서버 StoryProgressionService ACT*_ 코드와 같아야 한다). 단계 → [보상 코드, 해금 등급]
 export const ACT_REWARDS = Object.freeze({ 3: ['ACT1_C_EXPERIENCE', 'C'], 4: ['ACT2_B_EXPERIENCE', 'B'], 6: ['ACT3_A_CORE_LOOP', 'A'] });
 /** 1장 서울 정착 지원금 (서버 StoryProgressionService.SEOUL_ARRIVAL_BONUS · 서울시청 민원실에서 받음) */
 export const SEOUL_ARRIVAL_BONUS = 1_000;
 function rewardsForPhase(chapter, rewards = []) {
-  const codes = new Set([`SEOUL_TREASURE_${chapter}`]);
+  const codes = new Set();
   if (chapter === 1) codes.add('SEOUL_ARRIVAL_BONUS');
   const [actCode, actTier] = ACT_REWARDS[chapter] || [];
   if (actCode) codes.add(actCode);
   return rewards.filter((reward) => codes.has(reward.code)).map((reward) => {
-    if (reward.code.startsWith('SEOUL_TREASURE_')) return `🗝️ ${TREASURE_NAMES[chapter - 1]} 번째 서울 보물 · ${SEOUL_TREASURES[chapter - 1].name}`;
     if (reward.code === actCode && chapter === 6) return `🪙 메인 스토리 완료 보상${Number.isFinite(reward.amount) ? ` +${reward.amount.toLocaleString()}냥` : ''} · 🔓 ${actTier}급 전체 해금`;
     if (reward.code === actCode) return `🔓 ${actTier}급 전체 해금${Number.isFinite(reward.amount) ? ` · +${reward.amount.toLocaleString()}냥` : ''}`;
     // 서울 정착 지원금은 메일로 와서 서울시청 민원실에서 받는다 — 받기 전에는 금액(냥 내역)이 없다
@@ -284,8 +271,7 @@ function rewardsForPhase(chapter, rewards = []) {
 function pendingCompletion(snapshot) {
   const chapter = snapshot?.pendingCompletionChapters?.[0];
   const copy = PHASE_COMPLETION[chapter];
-  const treasure = snapshot.claimedRewards?.some((reward) => reward.code === `SEOUL_TREASURE_${chapter}`) ? SEOUL_TREASURES[chapter - 1] : null;
-  return copy ? { ...copy, chapter, treasure, rewards: rewardsForPhase(chapter, snapshot.claimedRewards) } : null;
+  return copy ? { ...copy, chapter, rewards: rewardsForPhase(chapter, snapshot.claimedRewards) } : null;
 }
 
 // 김싸피 '그만 따라와도 돼' (1~3단계 동행 끄기): 이 기기에만, 플레이어별로 저장
@@ -369,7 +355,6 @@ export class MainStory {
   tutorial() { return this.mutate('tutorialComplete'); }
   /** 운전면허 장내기능시험 합격 신고 (licenseTestRun.js · 서버가 연 판 번호) */
   license(attemptId) { return this.mutate('license', attemptId); }
-  combineClues() { return this.mutate('combineClues'); }
   rubberDuckViewed() { return this.mutate('rubberDuckViewed'); }
   walkingChallenge() { return this.mutate('walkingChallenge'); }
   receiveFirstVehicle() { return this.mutate('receiveFirstVehicle'); }
@@ -423,7 +408,7 @@ export class MainStory {
     const objective = step === 'TRY_MINIGAME' ? this.line(step) : farmingGuide(s)?.line || metaObjective;
     const phase = s?.phases?.find((item) => item.status === 'ACTIVE') || s?.phases?.find((item) => item.chapter === s?.currentChapter);
     const completed = new Set(s?.completedSteps?.map((item) => item.stepCode) || []);
-    // 메인 스토리를 끝냈으면 6장 체크는 모두 완료 (운영 도구 · 검토 모드로 끝낸 계정은 '비밀 작업실 해금' 기록이 없다 · #19)
+    // 메인 스토리를 끝냈으면 6장 체크는 모두 완료 (운영 도구 · 검토 모드로 끝낸 계정은 완료 기록이 없다 · #19)
     const finished = s?.status === 'COMPLETED';
     const done = (code) => finished || completed.has(code) || (code === 'REUNION_TALK' && completed.has('MEET_KIMSSAFY') && !BEFORE_REUNION.has(step));
     // 지금 단계보다 앞 칸은 완료 기록이 없어도 끝난 것으로 본다: 나중에 끼운 단계(유지비 · 두 발 레이스)나 운영 도구로
@@ -477,7 +462,6 @@ export class MainStory {
     if (s.currentStep === 'REUNION_TALK') buttons.push({ action: 'main_story_reunion', label: '옛날 이야기 하자' });
     if (s.currentStep === 'WALKING_CHALLENGE') buttons.push({ action: 'main_story_walking', label: '두 발 레이스 길 안내' });
     if (s.currentStep === 'GET_DRIVING_LICENSE') buttons.push({ action: 'main_story_license', label: '면허 시험 보러 가기' });
-    if (s.currentStep === 'COMBINE_CLUES') buttons.push({ action: 'main_story_combine_clues', label: '보물 단서 조합하기' });
     const hint = s.assistLevel >= 2 ? '\n보조 옵션이 열렸어. 표시된 넓은 범위부터 천천히 확인해 봐.'
       : s.assistLevel >= 1 ? '\n힌트: 지도 안개 경계를 따라가면 다음 발견 지점을 찾기 쉬워.' : '';
     // 2단계 첫 일거리(배달) 때만 한 번 — 이후 대화마다 반복하지 않는다

@@ -427,22 +427,6 @@ public class StoryProgressionService {
         if (active) incrementFailure(playerId);
     }
 
-    @Transactional
-    public void combineClues(UUID playerId) {
-        requireActive(playerId);
-        reconcile(playerId);
-        if (chapter(playerId) != 6) {
-            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "다섯 개의 보물을 먼저 모아야 합니다.");
-        }
-        long treasures = db.sql("SELECT count(*) FROM player_treasures WHERE player_id=? AND story_chapter BETWEEN 1 AND 5")
-                .param(playerId).query(Long.class).single();
-        if (treasures < 5) {
-            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "다섯 개의 보물을 먼저 모아야 합니다.");
-        }
-        completeStep(playerId, 6, "COMBINE_CLUES", Map.of("treasureCount", treasures));
-        setStep(playerId, 6, "CLUE_JAMSIL");
-    }
-
     /** 마지막 단서는 복잡한 수집 루프 없이 석촌호수의 러버덕을 직접 보고 끝낸다. */
     @Transactional
     public void viewedRubberDuck(UUID playerId) {
@@ -450,8 +434,6 @@ public class StoryProgressionService {
         if (chapter(playerId) != 6 || !List.of("CLUE_JAMSIL", "EXPLORE_FINAL_LANDMARK").contains(step(playerId))) return;
         completeStep(playerId, 6, "CLUE_JAMSIL", Map.of("verifiedBy", "RUBBER_DUCK_INTERACTION", "place", "seokchon"));
         completeStep(playerId, 6, "EXPLORE_FINAL_LANDMARK", Map.of("verifiedBy", "RUBBER_DUCK_INTERACTION"));
-        rewardTreasure(playerId, 6, "SEOUL_TREASURE_6");
-        completeStep(playerId, 6, "UNLOCK_SECRET_STUDIO", Map.of("unlocks", "SECRET_STUDIO,DEMO_DAY"));
         db.sql("UPDATE main_story_progress SET status='COMPLETED',current_step='COMPLETED',completed_at=now(),updated_at=now() WHERE player_id=? AND current_chapter=6 AND current_step IN ('CLUE_JAMSIL','EXPLORE_FINAL_LANDMARK') AND status='ACTIVE'")
                 .param(playerId).update();
         rewardCoins(playerId, ACT3_A_CORE_LOOP, ACT3_A_CORE_LOOP_BELLS);
@@ -565,7 +547,6 @@ public class StoryProgressionService {
 
     /** 첫 차 + 일반전 + 아이템전까지 마치면 3장을 끝낸다. */
     private void finishChapterThree(UUID playerId) {
-        rewardTreasure(playerId, 3, "SEOUL_TREASURE_3");
         db.sql("""
                 UPDATE main_story_progress SET current_chapter=4,max_reached_chapter=GREATEST(max_reached_chapter,4),current_step='CONSULT_REALTOR',
                   consecutive_failures=0,assist_level=0,updated_at=now() WHERE player_id=? AND current_chapter=3
@@ -577,6 +558,11 @@ public class StoryProgressionService {
         if (!features.mainStory()) return;
         Progress p = progress(playerId);
         if (p == null || !"ACTIVE".equals(p.status())) return;
+        // 2026-11-04: 보물 · 6장 단서 조합 단계를 없앴다. 그 단계에 머문 계정은 바로 러버덕 보기로.
+        if (p.chapter() == 6 && "COMBINE_CLUES".equals(p.step())) {
+            setStepIf(playerId, 6, "COMBINE_CLUES", "CLUE_JAMSIL");
+            p = progress(playerId);
+        }
         // 초기 베타에서 조작 연습에 머문 계정도 자유 탐험의 첫 단계부터 이어 간다.
         if (p.chapter() == 1 && "LEARN_CONTROLS".equals(p.step())) {
             setStepIf(playerId, "LEARN_CONTROLS", "TOUR_GWANGHWAMUN");
@@ -759,8 +745,7 @@ public class StoryProgressionService {
                 completeStep(playerId, 5, "FULFILL_NPC_COMMISSION", Map.of("verifiedBy", "npc_requests"));
             }
             if (hasStep(playerId, "FULFILL_NPC_COMMISSION")) {
-                rewardTreasure(playerId, 5, "SEOUL_TREASURE_5");
-                db.sql("UPDATE main_story_progress SET current_chapter=6,max_reached_chapter=GREATEST(max_reached_chapter,6),current_step='COMBINE_CLUES',updated_at=now() WHERE player_id=? AND current_chapter=5")
+                db.sql("UPDATE main_story_progress SET current_chapter=6,max_reached_chapter=GREATEST(max_reached_chapter,6),current_step='CLUE_JAMSIL',updated_at=now() WHERE player_id=? AND current_chapter=5")
                         .param(playerId).update();
                 p = progress(playerId);
             }
@@ -777,14 +762,13 @@ public class StoryProgressionService {
         setStepIf(playerId, 4, "CONSULT_REALTOR", "BUY_FIRST_HOME");
     }
 
-    /** 1장 끝 폰 보고: 김싸피에게 돌아가지 않아도 발견하자마자 정착 보상 · 첫 보물을 주고 2장으로 넘긴다. */
+    /** 1장 끝 폰 보고: 김싸피에게 돌아가지 않아도 발견하자마자 정착 보상을 주고 2장으로 넘긴다. */
     private void finishChapterOne(UUID playerId, String fromStep) {
         if (!gates.allowsEntry("ACT1")) return; // 1막 신규 진입을 껐으면 지금 단계에 머문다 (켜면 다음 정리에서 이어 감)
         completeStep(playerId, 1, "REPORT_FIRST_DISCOVERY", Map.of("via", "phone"));
         cityHallCoins(playerId, "SEOUL_ARRIVAL_BONUS", SEOUL_ARRIVAL_BONUS, "🏛️ 서울 정착 지원금 1,000냥",
                 "서울섬 첫날을 무사히 마친 주민에게 주는 정착 지원금이에요. 김싸피가 시청에 말해 두었어요. "
                         + "광화문광장 옆 서울시청 민원실에 가서 1,000냥을 받아 가세요.");
-        rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
         db.sql("""
                 UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='GET_DRIVING_LICENSE',
                   consecutive_failures=0,assist_level=0,updated_at=now()
@@ -850,24 +834,6 @@ public class StoryProgressionService {
         commit(operation, Map.of("coins", amount, "coinBalance", balance));
     }
 
-    /** 관리자가 차수를 건너뛰어 켰을 때: 깬 차수(1..cleared)의 보물만 채움 (냥 보상은 없음 · 이미 있으면 그대로) → 6장 단서 조합이 막히지 않게 */
-    @Transactional
-    public void grantStoryTreasuresThrough(UUID playerId, int cleared) {
-        for (int c = 1; c <= Math.min(cleared, 6); c++) rewardTreasure(playerId, c, "SEOUL_TREASURE_" + c);
-    }
-
-    private void rewardTreasure(UUID playerId, int chapter, String code) {
-        if (!features.treasureCollection()) return;
-        if (db.sql("SELECT EXISTS(SELECT 1 FROM player_treasures WHERE player_id=? AND treasure_code=?)")
-                .params(playerId, code).query(Boolean.class).single()) return;
-        UUID operation = operation(playerId, code);
-        db.sql("INSERT INTO player_treasures(player_id,treasure_code,story_chapter,business_operation_id) VALUES (?,?,?,?) ON CONFLICT DO NOTHING")
-                .params(playerId, code, chapter, operation).update();
-        db.sql("INSERT INTO main_story_reward_claims(player_id,reward_code,reward_type,business_operation_id) VALUES (?,?,'TREASURE',?) ON CONFLICT(player_id,reward_code) DO NOTHING")
-                .params(playerId, code, operation).update();
-        commit(operation, Map.of("treasureCode", code));
-    }
-
     private UUID operation(UUID playerId, String key) {
         UUID existing = db.sql("SELECT id FROM business_operations WHERE actor_player_id=? AND operation_type='MAIN_STORY_REWARD' AND idempotency_key=?")
                 .params(playerId, key).query(UUID.class).optional().orElse(null);
@@ -927,7 +893,6 @@ public class StoryProgressionService {
     /** 2단계 완료: 면허 · 첫 자동차 · 일반전을 마치면 3단계 먹고살기로. */
     private void finishChapterTwo(UUID playerId) {
         if (!gates.allowsEntry("ACT2")) return;
-        rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
         db.sql("UPDATE main_story_progress SET current_chapter=3,max_reached_chapter=GREATEST(max_reached_chapter,3),current_step='RIDE_TO_BORI',updated_at=now() WHERE player_id=? AND current_chapter=2 AND current_step IN ('COMPLETE_FIRST_RACE',?)")
                 .params(playerId, COMPLETE_ITEM_RACE).update();
     }
@@ -967,10 +932,9 @@ public class StoryProgressionService {
         finishChapterFour(event.playerId());
     }
 
-    /** 4단계 완료: 보물 4 · 2막 B 체험 보상과 함께 5단계 주민이랑 친해지기로 (3막 관문이 닫혀 있으면 머문다). */
+    /** 4단계 완료: 2막 B 체험 보상과 함께 5단계 주민이랑 친해지기로 (3막 관문이 닫혀 있으면 머문다). */
     private void finishChapterFour(UUID playerId) {
         if (!gates.allowsEntry("ACT3")) return;
-        rewardTreasure(playerId, 4, "SEOUL_TREASURE_4");
         int moved = db.sql("UPDATE main_story_progress SET current_chapter=5,max_reached_chapter=GREATEST(max_reached_chapter,5),current_step='FULFILL_NPC_COMMISSION',updated_at=now() WHERE player_id=? AND current_chapter=4")
                 .param(playerId).update();
         // 2차 메인 완료: B급 전체 해금 + 스토리 체험 보상

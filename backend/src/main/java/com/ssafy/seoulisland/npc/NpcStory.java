@@ -236,10 +236,8 @@ final class NpcStory {
         put(m, 4, "PLACE_FIRST_FURNITURE", "첫 가구", null, "내 집에 가구 하나 배치하기");
         put(m, 4, "DECORATE_FIRST_HOME", "집 꾸미기", null, "논현 가구점이나 홈데코에서 꾸미기 아이템 하나 사기");
         put(m, 5, "FULFILL_NPC_COMMISSION", "주민이랑 친해지기", null, "주민 부탁 하나 완료하기");
-        put(m, 6, "COMBINE_CLUES", "보물 단서 조합", null, "다섯 보물의 단서 조합하기");
         put(m, 6, "CLUE_JAMSIL", "마지막 구경", null, "석촌호수 러버덕 한 번 보고 오기");
         put(m, 6, "EXPLORE_FINAL_LANDMARK", "마지막 명소", null, "석촌호수 러버덕 바라보기");
-        put(m, 6, "UNLOCK_SECRET_STUDIO", "비밀 작업실", null, "러버덕 앞에서 마지막 이야기 마치기");
         return Map.copyOf(m);
     }
 

@@ -257,7 +257,7 @@ public class MainStoryService {
                 { "MAKE_A_LIVING", "먹고살기" },
                 { "SETTLE_IN_SEOUL", "서울 정착" },
                 { "NEIGHBOR_REQUEST", "이웃의 부탁" },
-                { "FINAL_TREASURE", "마지막 보물" }
+                { "FINAL_TREASURE", "마지막 구경" }
         };
         List<Phase> result = new ArrayList<>();
         for (int i = 0; i < definitions.length; i++) {

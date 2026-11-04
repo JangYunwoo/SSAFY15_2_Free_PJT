@@ -148,11 +148,6 @@ public class MainStoryController {
 
     record LicenseRequest(java.util.UUID attemptId) {}
 
-    @PostMapping("/events/combine-clues")
-    Snapshot combineClues(@CurrentPlayer PlayerPrincipal me) {
-        progression.combineClues(me.playerId()); return service.get(me.playerId());
-    }
-
     @PostMapping("/events/rubber-duck-viewed")
     Snapshot rubberDuckViewed(@CurrentPlayer PlayerPrincipal me) {
         progression.viewedRubberDuck(me.playerId()); return service.get(me.playerId());
