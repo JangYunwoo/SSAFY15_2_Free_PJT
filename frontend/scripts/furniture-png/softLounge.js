@@ -90,37 +90,49 @@ function modularSofa(g, item, corner) {
   });
 }
 
+// 평면 TV (㉛ 평면 TV · 화이트 평면 TV 같이 씀): 얇은 테 · 짙은 화면 + 비스듬한 반사광 · 넓고 납작한 발 (발 위에 선 모습)
+//  OL = 겉 윤곽 색 (흰 테는 차가운 회색) · white = 흰 테 안쪽 옅은 회색 선
+export function flatTvPng(g, item, { OL, white = false } = {}) {
+  const [frame, screen, refl] = item.colors;
+  OL ||= mix(hex(frame, -24), '#000000', 0.4);
+  const X0 = 122, X1 = 902, Y0 = 300, Y1 = 790, IN = 26;
+  // 목 · 발 (위에서 보이는 윗면 + 앞 두께)
+  outlined(g, OL, (g) => {
+    rrect(g, 462, Y1 - 20, 100, 104, 14); g.fillStyle = hgrad(g, 462, 562, [[0, hex(frame, 10)], [0.4, hex(frame, 26)], [1, hex(frame, -8)]]); g.fill();
+    rpoly(g, [[346, 872], [678, 872], [728, 916], [296, 916]], 22); g.fillStyle = vgrad(g, 872, 916, [[0, hex(frame, 30)], [1, hex(frame, 6)]]); g.fill();
+    rrect(g, 296, 902, 432, BASE_Y - 902, 14); g.fillStyle = vgrad(g, 902, BASE_Y, [[0, hex(frame, 4)], [1, hex(frame, -10)]]); g.fill();
+    line(g, rgba('#ffffff', 0.2), 4, () => { g.moveTo(360, 882); g.lineTo(560, 882); });
+    // 흰 발: 윗면 · 앞 두께 나눔 선 · 목 옆 그늘
+    if (white) { line(g, rgba(hex(frame, -70), 0.55), 3, () => { g.moveTo(300, 904); g.lineTo(724, 904); }); line(g, rgba(hex(frame, -50), 0.5), 3, () => { g.moveTo(548, Y1); g.lineTo(548, 868); }); }
+  });
+  // 테두리 · 윗면 얇은 띠 · 화면 · 반사광
+  outlined(g, OL, (g) => {
+    rpoly(g, [[X0 + 12, Y0 - 16], [X1 - 12, Y0 - 16], [X1, Y0 + 4], [X0, Y0 + 4]], 8); g.fillStyle = hex(frame, 34); g.fill();
+    rrect(g, X0, Y0, X1 - X0, Y1 - Y0, 16); g.fillStyle = vgrad(g, Y0, Y1, [[0, hex(frame, 20)], [0.5, frame], [1, hex(frame, -8)]]); g.fill();
+    g.strokeStyle = rgba('#ffffff', 0.12); g.lineWidth = 3; rrect(g, X0 + 5, Y0 + 5, X1 - X0 - 10, Y1 - Y0 - 10, 12); g.stroke();
+    const sx0 = X0 + IN, sy0 = Y0 + IN, sx1 = X1 - IN, sy1 = Y1 - IN - 8;
+    rrect(g, sx0, sy0, sx1 - sx0, sy1 - sy0, 6); g.fillStyle = vgrad(g, sy0, sy1, [[0, hex(screen, 8)], [1, hex(screen, -10)]]); g.fill();
+    // 흰 테: 화면 둘레 안쪽 그늘 선 · 윗면 띠 아래 선
+    if (white) {
+      g.strokeStyle = rgba(hex(frame, -80), 0.6); g.lineWidth = 4; g.stroke();
+      line(g, rgba(hex(frame, -60), 0.5), 3, () => { g.moveTo(X0 + 10, Y0 + 3); g.lineTo(X1 - 10, Y0 + 3); });
+    }
+    g.save(); rrect(g, sx0, sy0, sx1 - sx0, sy1 - sy0, 6); g.clip();
+    // 비스듬한 반사광: 넓은 띠 + 가는 띠 (왼쪽 아래 → 오른쪽 위)
+    poly(g, [[sx0 + 40, sy1], [sx0 + 250, sy1], [sx0 + 560, sy0], [sx0 + 350, sy0]]);
+    g.fillStyle = hgrad(g, sx0 + 40, sx0 + 560, [[0, rgba(refl, 0.55)], [0.5, rgba(refl, 0.95)], [1, rgba(refl, 0.5)]]); g.fill();
+    poly(g, [[sx0 + 300, sy1], [sx0 + 350, sy1], [sx0 + 660, sy0], [sx0 + 610, sy0]]); g.fillStyle = rgba(refl, 0.8); g.fill();
+    shine(g, sx0 + 120, sy1 - 30, sx0 + 380, sy0 + 40, 6, 0.18);
+    g.restore();
+    // 아래 테: 로고 자리 · 전원 불빛
+    rrect(g, 482, Y1 - 24, 60, 8, 4); g.fillStyle = hex(refl, 20); g.fill();
+    ellipse(g, X1 - 46, Y1 - 20, 5, 5, '#7fd3ff'); ellipse(g, X1 - 46, Y1 - 20, 10, 10, rgba('#7fd3ff', 0.25));
+  }, 6);
+}
+
 export const SOFT_LOUNGE_PAINTERS = {
   // ㉛ 평면 TV: 얇은 검은 테 · 짙은 화면 + 비스듬한 반사광 · 넓고 납작한 발 (사진처럼 발 위에 선 모습)
-  flat_tv: (g, S_, item) => {
-    const [frame, screen, refl] = item.colors, OL = mix(hex(frame, -24), '#000000', 0.4);
-    const X0 = 122, X1 = 902, Y0 = 300, Y1 = 790, IN = 26;
-    // 목 · 발 (위에서 보이는 윗면 + 앞 두께)
-    outlined(g, OL, (g) => {
-      rrect(g, 462, Y1 - 20, 100, 104, 14); g.fillStyle = hgrad(g, 462, 562, [[0, hex(frame, 10)], [0.4, hex(frame, 26)], [1, hex(frame, -8)]]); g.fill();
-      rpoly(g, [[346, 872], [678, 872], [728, 916], [296, 916]], 22); g.fillStyle = vgrad(g, 872, 916, [[0, hex(frame, 30)], [1, hex(frame, 6)]]); g.fill();
-      rrect(g, 296, 902, 432, BASE_Y - 902, 14); g.fillStyle = vgrad(g, 902, BASE_Y, [[0, hex(frame, 4)], [1, hex(frame, -10)]]); g.fill();
-      line(g, rgba('#ffffff', 0.2), 4, () => { g.moveTo(360, 882); g.lineTo(560, 882); });
-    });
-    // 테두리 · 윗면 얇은 띠 · 화면 · 반사광
-    outlined(g, OL, (g) => {
-      rpoly(g, [[X0 + 12, Y0 - 16], [X1 - 12, Y0 - 16], [X1, Y0 + 4], [X0, Y0 + 4]], 8); g.fillStyle = hex(frame, 34); g.fill();
-      rrect(g, X0, Y0, X1 - X0, Y1 - Y0, 16); g.fillStyle = vgrad(g, Y0, Y1, [[0, hex(frame, 20)], [0.5, frame], [1, hex(frame, -8)]]); g.fill();
-      g.strokeStyle = rgba('#ffffff', 0.12); g.lineWidth = 3; rrect(g, X0 + 5, Y0 + 5, X1 - X0 - 10, Y1 - Y0 - 10, 12); g.stroke();
-      const sx0 = X0 + IN, sy0 = Y0 + IN, sx1 = X1 - IN, sy1 = Y1 - IN - 8;
-      rrect(g, sx0, sy0, sx1 - sx0, sy1 - sy0, 6); g.fillStyle = vgrad(g, sy0, sy1, [[0, hex(screen, 8)], [1, hex(screen, -10)]]); g.fill();
-      g.save(); rrect(g, sx0, sy0, sx1 - sx0, sy1 - sy0, 6); g.clip();
-      // 비스듬한 반사광: 넓은 띠 + 가는 띠 (왼쪽 아래 → 오른쪽 위)
-      poly(g, [[sx0 + 40, sy1], [sx0 + 250, sy1], [sx0 + 560, sy0], [sx0 + 350, sy0]]);
-      g.fillStyle = hgrad(g, sx0 + 40, sx0 + 560, [[0, rgba(refl, 0.55)], [0.5, rgba(refl, 0.95)], [1, rgba(refl, 0.5)]]); g.fill();
-      poly(g, [[sx0 + 300, sy1], [sx0 + 350, sy1], [sx0 + 660, sy0], [sx0 + 610, sy0]]); g.fillStyle = rgba(refl, 0.8); g.fill();
-      shine(g, sx0 + 120, sy1 - 30, sx0 + 380, sy0 + 40, 6, 0.18);
-      g.restore();
-      // 아래 테: 로고 자리 · 전원 불빛
-      rrect(g, 482, Y1 - 24, 60, 8, 4); g.fillStyle = hex(refl, 20); g.fill();
-      ellipse(g, X1 - 46, Y1 - 20, 5, 5, '#7fd3ff'); ellipse(g, X1 - 46, Y1 - 20, 10, 10, rgba('#7fd3ff', 0.25));
-    }, 6);
-  },
+  flat_tv: (g, S_, item) => flatTvPng(g, item),
 
   // ㉜ 원목 선베드: 원목 틀 · 비스듬히 벌어진 다리 · 흰 매트 2 판 (왼쪽 등받이 판은 비스듬히 들림)
   wood_sunbed: (g, S_, item) => {

@@ -61,8 +61,11 @@ class StoryAccessGatePostgresTest {
     }
 
     @Test
-    void finishingSeoulArrivalOpensGarageButKeepsAutoMoveLocked() {
-        moveTo(2, StoryProgressionService.CREATE_STARTER_VEHICLE);
+    void finishingTheWalkingRaceOpensGarageButKeepsAutoMoveLocked() {
+        // 2단계 첫 자동차: 두 발 레이스 중엔 차고가 닫혀 있고, 마친 뒤(면허 · 첫 자동차)부터 열린다
+        moveTo(2, "WALKING_CHALLENGE");
+        assertThat(story.get(playerId).unlockedContent()).doesNotContain(StoryAccessGate.GARAGE, StoryAccessGate.AUTO_MOVE);
+        moveTo(2, "GET_DRIVING_LICENSE"); // 면허가 없으면 CREATE_STARTER_VEHICLE 은 reconcile 이 두 발 레이스로 돌려보낸다
         assertThatCode(() -> gate.requireGarage(playerId)).doesNotThrowAnyException();
         assertThat(story.get(playerId).unlockedContent()).contains(StoryAccessGate.GARAGE).doesNotContain(StoryAccessGate.AUTO_MOVE);
     }
