@@ -254,16 +254,29 @@ class FarmApiTest {
     }
 
     @Test
-    void fertilizer_is_bought_in_the_shop_and_ripens_a_planted_crop_at_once() throws Exception {
+    void fertilizer_sales_are_paused_without_moving_coins_or_inventory() throws Exception {
+        var u = new User();
+        u.coins(1000);
+        for (int quantity : new int[] {1, 99}) {
+            u.fails("POST", "/me/farm-shop/fertilizer", Map.of("quantity", quantity), 409, "FARM_FERTILIZER_SALE_PAUSED");
+        }
+        assertThat(u.balance()).isEqualTo(1000);
+        assertThat(u.held("FERTILIZER")).isZero();
+        assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='FARM_FERTILIZER_BUY'")
+            .param(u.player).query(Long.class).single()).isZero();
+        assertThat(db.sql("SELECT count(*) FROM business_operations WHERE actor_player_id=? AND operation_type='FARM_FERTILIZER_BUY'")
+            .param(u.player).query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void existing_fertilizer_ripens_a_planted_crop_at_once() throws Exception {
         var u = new User();
         u.veteran();
         u.coins(1000);
         UUID farm = u.buyFarm();
         u.seeds("STRAWBERRY", 2, 200);
-        var bought = u.call("POST", "/me/farm-shop/fertilizer", key(), Map.of("quantity", 2), 200);
-        assertThat(bought.path("itemCode").asString()).isEqualTo("FERTILIZER");
-        assertThat(bought.path("price").asLong()).isEqualTo(40);
-        assertThat(bought.path("coinBalance").asLong()).isEqualTo(340);
+        db.sql("INSERT INTO item_definitions(code,name,item_type,base_price,stackable,tradable) VALUES('FERTILIZER','비료','RESOURCE',20,TRUE,FALSE) ON CONFLICT(code) DO NOTHING").update();
+        db.sql("INSERT INTO inventory_stacks(player_id,item_definition_id,quantity) SELECT ?,id,2 FROM item_definitions WHERE code='FERTILIZER'").param(u.player).update();
         assertThat(u.held("FERTILIZER")).isEqualTo(2);
 
         clock.fixed = Instant.parse("2026-10-22T09:00:00Z");
@@ -290,11 +303,6 @@ class FarmApiTest {
         assertThat(u.held("FERTILIZER")).isZero();
 
         u.fails("POST", "/me/farm-shop/crops/sell", Map.of("itemCode", "FERTILIZER", "quantity", 1), 400, "FARM_ITEM_NOT_SELLABLE");
-        u.fails("POST", "/me/farm-shop/fertilizer", Map.of("quantity", 0), 400, "INVALID_QUANTITY");
-        u.coins(10);
-        u.fails("POST", "/me/farm-shop/fertilizer", Map.of("quantity", 1), 422, "INSUFFICIENT_COIN");
-        assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='FARM_FERTILIZER_BUY'")
-            .param(u.player).query(Long.class).single()).isEqualTo(1);
     }
 
     @Test
