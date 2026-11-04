@@ -339,7 +339,7 @@ class DrawnVehicleApiTest {
                     current_chapter=2, max_reached_chapter=2, current_step='CREATE_STARTER_VEHICLE'
                 WHERE player_id=?::uuid
                 """, me.id());
-        // 2단계 순서: 두 발 레이스 → 면허 → 첫 자동차 (면허 기록이 없으면 진행 보정이 두 발 레이스로 되돌린다)
+        // 2단계 순서: 면허 → 첫 자동차 (면허 기록이 없으면 진행 보정이 면허 단계로 되돌린다)
         jdbc.update("""
                 INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,evidence_json)
                 VALUES (?::uuid,1,2,'GET_DRIVING_LICENSE','{}'::jsonb)

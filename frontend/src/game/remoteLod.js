@@ -1,13 +1,19 @@
 export const REMOTE_LOD = Object.freeze({ NEAR: 'near', MID: 'mid', FAR: 'far' });
+export const REMOTE_PROXY_DISTANCE = 55;
 
 // Distance stays primary. Low measured FPS tightens expensive ranges in crowds.
 export function remoteLodAt(distance, fps = 60) {
   const measured = Number.isFinite(fps) && fps > 0 ? fps : 60;
   const near = measured < 35 ? 12 : measured < 45 ? 18 : 28;
-  const far = measured < 35 ? 28 : measured < 45 ? 38 : 55;
   if (distance <= near) return REMOTE_LOD.NEAR;
-  if (distance <= far) return REMOTE_LOD.MID;
+  if (distance <= REMOTE_PROXY_DISTANCE) return REMOTE_LOD.MID;
   return REMOTE_LOD.FAR;
+}
+
+// Crowd pressure may reduce animation and shadows, but must not replace a
+// nearby player's recognizable avatar with the low-poly distance proxy.
+export function remoteCrowdLod(lod, detailed) {
+  return detailed === false && lod === REMOTE_LOD.NEAR ? REMOTE_LOD.MID : lod;
 }
 
 export function remoteAnimationInterval(lod) {

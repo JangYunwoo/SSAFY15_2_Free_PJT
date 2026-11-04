@@ -12,8 +12,6 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $serverScript = Join-Path $PSScriptRoot 'omnivoice_server.py'
 $relayScript = Join-Path $root 'npc-relay/relay.py'
-$bundledReferences = Join-Path $PSScriptRoot 'reference-voices/voices.json'
-if (-not $ReferencesPath -and (Test-Path -LiteralPath $bundledReferences -PathType Leaf)) { $ReferencesPath = $bundledReferences }
 
 if (-not $ExclusiveGpu) { throw 'Confirm exclusive GPU use with -ExclusiveGpu.' }
 if ($ReadyTimeoutSeconds -lt 1) { throw 'ReadyTimeoutSeconds must be positive.' }

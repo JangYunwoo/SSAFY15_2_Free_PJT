@@ -5,7 +5,7 @@ import { walkingChallengeChecklist } from './walkingChallenge.js';
 import { GYEONGBOK_LAP_CHECKPOINTS, gyeongbokLapIndex } from './gyeongbokLap.js';
 
 export const AUTO_MOVE_LOCK_MESSAGE = '2단계에서 정면과 측면으로 첫 자동차를 만들면 자동 길안내가 열려요. 지금은 길 안내를 따라 걸어 보세요.';
-export const GARAGE_LOCK_MESSAGE = "2단계 '첫 자동차'에서 두 발 레이스를 마치면 차고가 열려요.";
+export const GARAGE_LOCK_MESSAGE = "1단계 '서울 상경'을 마치면 차고가 열려요.";
 
 export function shouldOpenRemiConversation(it, snapshot) {
   const isRemi = it.llm === 'karaoke' || (it.kind === 'minigame' && (it.resident === 'karaoke' || it.game === 'karaoke'));
@@ -227,7 +227,7 @@ const LIVELIHOOD_CHAPTER_STEPS = new Set([
 
 const CHAPTER_TASKS = {
   1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['WALK_TO_HONGDAE', '걸어서 홍대'], ['EXPLORE_HONGDAE', '홍대 둘러보기'], ['TALK_TO_LOCAL', '레미와 대화']],
-  2: [['COMPLETE_WALKING_CHALLENGE', '두 발 레이스'], ['GET_DRIVING_LICENSE', '면허 취득'], ['CREATE_STARTER_VEHICLE', '정면·측면으로 첫 자동차 만들기'], ['COMPLETE_FIRST_RACE', '일반전 완주'], ['COMPLETE_ITEM_RACE', '아이템전 완주']],
+  2: [['GET_DRIVING_LICENSE', '면허 취득'], ['CREATE_STARTER_VEHICLE', '정면·측면으로 첫 자동차 만들기'], ['COMPLETE_FIRST_RACE', '일반전 완주'], ['COMPLETE_ITEM_RACE', '아이템전 완주']],
   3: [['RIDE_TO_BORI', '지하철로 보리에게'], ['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['EARN_ACT1_INCOME', '첫 생활비 모으기']],
   4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['SETTLE_UPKEEP', '유지비 내고 잔액 남기기'], ['TRY_TEAM_SPORT', '오리배 한 판']],
   5: [['FULFILL_NPC_COMMISSION', '주민 부탁 완료']],
@@ -238,9 +238,9 @@ const CHAPTER_TASKS = {
 const PHASE_COMPLETION = {
   1: {
     title: '1단계 · 서울 상경 완료!',
-    phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ 홍대까지 걸어가서 레미도 만났네!', '이제 네 첫 자동차를 마련하자. 그 전에 나랑 두 발 레이스 한 판! 결승점이 자동차 매장이야.', '정착 지원금 1,000냥은 내가 시청에 말해 놨어. 광화문광장 옆 서울시청 민원실에서 받아 가!'],
+    phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ 홍대까지 걸어가서 레미도 만났네!', '이제 네 첫 자동차를 마련하자. 먼저 도봉 운전면허시험장에서 면허부터 따 와!', '정착 지원금 1,000냥은 내가 시청에 말해 놨어. 광화문광장 옆 서울시청 민원실에서 받아 가!'],
     next: '2단계 · 첫 자동차',
-    nextDescription: '두 발 레이스 → 운전면허 → 정면·측면으로 첫 자동차 만들기 → 일반전 · 아이템전 완주.',
+    nextDescription: '운전면허 → 정면·측면으로 첫 자동차 만들기 → 일반전 · 아이템전 완주.',
     unlocks: ['차고 · 첫 자동차 제작', '창작·AI 제작'],
   },
   2: { title: '2단계 · 첫 자동차 완료!', phone: ['면허 따고 네가 만든 차로 레이스까지 완주했다며? 진짜 네 차 같다 ㅋㅋ', '이제 돈 벌어야지? 왕십리 농부의마켓 청과상 보리가 일손 구한대! 이번엔 2호선 타고 가 보자.'], next: '3단계 · 먹고살기', nextDescription: '보리 배달 · 유나 미니게임으로 직접 냥을 벌고 첫 생활비를 모으자.', unlocks: ['배달 · 미니게임', '낚시 · 농사 (자유 콘텐츠)'] },
@@ -442,7 +442,7 @@ export class MainStory {
       objective,
       reminder: s?.status === 'COMPLETED' ? '새로 열린 콘텐츠를 자유롭게 즐겨 보세요.'
         : s?.status === 'PAUSED' ? '잠시 쉬는 중이에요. 김싸피에게 다시 말을 걸면 여기서부터 이어서 진행해요.'
-          : '완료할 때까지 이 목표를 계속 안내해 줄게.',
+          : '', // 진행 중엔 안내문 없음 (2026-11-04: 본문과 같이 읽혀 지움)
       jobs: s?.currentChapter === 3 && LIVELIHOOD_CHAPTER_STEPS.has(s.currentStep) ? LIVELIHOODS.map(([code, label], index) => ({
         code, label, number: index + 1, done: completed.has(code), active: s.currentStep === code,
       })) : [],

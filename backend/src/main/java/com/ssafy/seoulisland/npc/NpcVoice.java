@@ -81,7 +81,7 @@ class NpcVoice {
 
     private byte[] synthesize(String npcCode, String text, double speed, double pitch,
             NpcVoiceSettings.Settings voiceDesign, NpcVoiceSettings.Reference reference) {
-        if (!NpcVoiceSettings.routesToOmniVoice(npcCode)) return null;
+        if (!NpcVoiceSettings.supports(npcCode)) return null;
         Map<String, Object> body = new java.util.LinkedHashMap<>(Map.of("npcCode", npcCode, "text", text, "speed", speed, "pitch", pitch));
         if (voiceDesign != null) body.put("voiceDesign", voiceDesign);
         if (reference != null) body.put("voiceReference", Map.of(

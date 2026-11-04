@@ -44,7 +44,6 @@ DEFAULT_DESIGNS = {
     "gunner": {"gender": "male", "age": "young_adult", "tone": "low", "style": "normal"},
     "locks": {"gender": "female", "age": "young_adult", "tone": "high", "style": "normal"},
     "parade": {"gender": "female", "age": "young_adult", "tone": "very_high", "style": "normal"},
-    "rangi": {"gender": "male", "age": "young_adult", "tone": "low", "style": "normal"},
 }
 SEEDS = {code: 101 + index for index, code in enumerate(DEFAULT_DESIGNS)}
 

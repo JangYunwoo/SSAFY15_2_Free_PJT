@@ -85,8 +85,8 @@ class HttpTests(unittest.TestCase):
         for invalid in (None, {}, {key: value for key, value in design.items() if key != "seed"}):
             self.assertEqual(self.post({**body, "voiceDesign": invalid})[0], 400)
 
-    def test_all_sixteen_ai_npcs_and_rangi_are_supported(self):
-        expected = {"seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk", "actor", "catchball", "chicken", "claw", "fish", "fruit", "garden", "gunner", "locks", "parade", "rangi"}
+    def test_all_sixteen_ai_npcs_are_supported(self):
+        expected = {"seohyun", "yujin", "dohyun", "woojoo", "seoa", "jinuk", "actor", "catchball", "chicken", "claw", "fish", "fruit", "garden", "gunner", "locks", "parade"}
         self.assertEqual(set(voice.PROFILES), expected)
         for code in expected:
             with self.subTest(code=code):
@@ -228,12 +228,12 @@ class StartupTests(unittest.TestCase):
             root = Path(tmp)
             (root / "voice.wav").write_bytes(b"wave")
             registry = root / "refs.json"
-            registry.write_text(json.dumps({"rangi": {"audio": "voice.wav", "ref_text": "hello"}}), encoding="utf-8")
+            registry.write_text(json.dumps({"yujin": {"audio": "voice.wav", "ref_text": "hello"}}), encoding="utf-8")
             env = {"NPC_OMNI_EXCLUSIVE_GPU": "1", "NPC_OMNI_MODEL": tmp, "NPC_OMNI_REFERENCES": str(registry)}
             with patch.dict(voice.os.environ, env), patch.dict("sys.modules", {"torch": fake_torch, "omnivoice": fake_omni}), patch.object(voice, "gpu_busy", return_value=False):
                 engine = voice.OmniEngine()
-                wav = engine.synthesize("rangi", "hello", 1.5)
-                engine.synthesize("rangi", "again", 0.8)
+                wav = engine.synthesize("yujin", "hello", 1.5)
+                engine.synthesize("yujin", "again", 0.8)
                 design = {"gender": "male", "age": "middle_aged", "tone": "very_high", "style": "whisper", "speed": 2.0, "seed": 42}
                 engine.synthesize("yujin", "custom", 0.8, design)
         self.assertEqual(loaded[0][1], {"device_map": "cuda", "dtype": "float16", "local_files_only": True})
@@ -249,7 +249,7 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(result.getframerate(), 24000)
 
     def test_profiles_have_supported_controls_and_stable_distinct_seeds(self):
-        self.assertEqual(list(voice.SEEDS.values()), list(range(101, 118)))
+        self.assertEqual(list(voice.SEEDS.values()), list(range(101, 117)))
         self.assertEqual(set(voice.PROFILES), set(voice.DEFAULT_DESIGNS))
         supported = {tag for values in voice.DESIGN_TAGS.values() for tag in values.values() if tag}
         for profile in voice.PROFILES.values():
@@ -257,7 +257,6 @@ class StartupTests(unittest.TestCase):
         self.assertIn("middle-aged", voice.PROFILES["chicken"])
         self.assertIn("elderly", voice.PROFILES["claw"])
         self.assertIn("very high pitch", voice.PROFILES["parade"])
-        self.assertEqual(voice.PROFILES["rangi"], "male, young adult, low pitch")
 
     def test_load_failure_and_exclusive_gate(self):
         service = voice.Service()
@@ -272,8 +271,8 @@ class StartupTests(unittest.TestCase):
             root = Path(tmp)
             (root / "voice.wav").write_bytes(b"wave")
             registry = root / "refs.json"
-            registry.write_text(json.dumps({"rangi": {"audio": "voice.wav", "ref_text": "안녕"}}), encoding="utf-8")
-            self.assertEqual(voice.references(registry)["rangi"][1], "안녕")
+            registry.write_text(json.dumps({"seohyun": {"audio": "voice.wav", "ref_text": "안녕"}}), encoding="utf-8")
+            self.assertEqual(voice.references(registry)["seohyun"][1], "안녕")
             for data in ({"other": {"audio": "voice.wav", "ref_text": "x"}}, {"seohyun": {"audio": "../escape.wav", "ref_text": "x"}}, {"seohyun": {"audio": "voice.wav", "ref_text": ""}}):
                 registry.write_text(json.dumps(data), encoding="utf-8")
                 with self.assertRaises((ValueError, OSError)):

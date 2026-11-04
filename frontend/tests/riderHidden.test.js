@@ -317,7 +317,7 @@ test('remote: distant residents use one low-poly proxy and restore their full av
   assert.equal(proxy.parent, null, 'proxy is removed with its resident');
 });
 
-test('remote: a 15-resident crowd keeps only the nearest detail budget as full avatars', () => {
+test('remote: a 15-resident crowd keeps nearby appearances while limiting near-tier work', () => {
   const { others, step, pose } = setup();
   const poses = [{ ...pose(null), x: 4, z: 0 }];
   others.list.get('p2').av.root.position.set(4, 0, 0);
@@ -330,17 +330,21 @@ test('remote: a 15-resident crowd keeps only the nearest detail budget as full a
   step(poses, { fps: 60 });
   const residents = [...others.list.values()];
   assert.equal(residents.length, 15);
-  assert.equal(residents.filter((resident) => !resident.av.lodProxy.visible).length, 6);
-  assert.equal(residents.filter((resident) => resident.av.lodProxy.visible).length, 9);
-  assert.equal(residents.reduce((sum, resident) => sum + visibleMeshCount(resident.av.root) + visibleMeshCount(resident.av.lodProxy), 0) < 260, true);
+  assert.equal(residents.filter((resident) => resident.av.lodProxy.visible).length, 0, 'nearby players never become capsules');
+  assert.equal(residents.filter((resident) => resident.lodShadow).length, 6, 'only the nearest detail budget keeps expensive shadows');
+  assert.ok(residents.every((resident) => visibleMeshCount(resident.av.root) > 10));
 });
 
-test('remote: low FPS switches a mid-distance resident to the proxy sooner', () => {
+test('remote: low FPS keeps a mid-distance resident recognizable', () => {
   const { step, pose, r } = setup();
   step({ ...pose(null), x: 35, z: 0 }, { fps: 60 });
   assert.equal(r().av.lodProxy.visible, false);
   step({ ...pose(null), x: 35, z: 0 }, { fps: 30 });
-  assert.equal(r().av.lodProxy.visible, true);
+  assert.equal(r().av.lodProxy.visible, false);
+
+  const distant = setup();
+  distant.step({ ...distant.pose(null), x: 56, z: 0 }, { fps: 30 });
+  assert.equal(distant.r().av.lodProxy.visible, true);
 });
 
 test('remote: near LOD keeps a positive animation delta on every frame', () => {
