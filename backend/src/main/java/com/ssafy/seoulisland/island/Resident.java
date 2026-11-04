@@ -29,6 +29,8 @@ final class Resident {
     boolean away;
     /** 면허시험 노란 연습차를 타는 중 (다른 주민 화면도 노란 경차로) */
     boolean rental;
+    /** 차에 탄 내 캐릭터를 숨길지 (차량과 이름표는 계속 보임) */
+    boolean riderHidden;
     long awaySince;
     /** 마지막으로 WS ping 을 보낸 시각 */
     long lastPing;
@@ -197,6 +199,9 @@ final class Resident {
         p.put("vk", member == null ? null : VoiceTokenService.identityOf(member));
         if (away) {
             p.put("aw", true); // 자리 비움 💤 (새로 들어온 사람도 보게)
+        }
+        if (riderHidden) {
+            p.put("rh", true);
         }
         return p;
     }

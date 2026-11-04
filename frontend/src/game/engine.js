@@ -679,7 +679,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const peopleToasts = new PeopleToasts((text) => { if (mode !== 'mini') toast(text); });
   const net = new IslandNet({
     // ride: 끊기기 전에 동승 · 운전 중 동승자가 있었음 → 새 서버가 "서버가 바뀌어 동승이 끝남" 수를 셈 (14번 T8 지표만)
-    hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose(), vehicle: sharedVehicle, rental: licenseRentalCar.active || undefined, ride: rideHint() }),
+    hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose(), vehicle: sharedVehicle, rental: licenseRentalCar.active || undefined, ride: rideHint(), riderHidden: !riderShown() }),
     pose: () => (mode === 'make' ? null : myPose()),
     on: {
       welcome: (m, moved) => {
@@ -703,6 +703,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       join: (p, quiet) => { const known = others.list.has(p.id); others.add(p); if (!quiet && !known) peopleToasts.join(p.name); },
       leave: (id, quiet) => { const r = others.list.get(id); others.remove(id); if (r && !quiet) peopleToasts.leave(r.name); },
       away: (id, on) => others.away(id, on), // 💤
+      riderVisibility: (id, hidden) => others.riderVisibility(id, hidden),
       state: (ps) => others.state(ps),
       tram: (tr) => world.railway?.serverState(tr),
       tramBoard: (k) => world.railway?.serverBoard(k),
@@ -845,6 +846,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       },
       duplicate: () => expireSession('duplicate'),
     },
+  });
+  let lastRiderHidden = !riderShown();
+  const offRiderVisibility = prefs.subscribe(() => {
+    const hidden = !riderShown();
+    if (hidden === lastRiderHidden) return;
+    lastRiderHidden = hidden;
+    net.send({ t: 'rider.visibility', hidden });
   });
   if (world.railway) { world.railway.send = (m) => net.send(m); world.railway.online = () => net.online; } // 트램은 서버가 움직임 (못 붙었으면 이 화면 혼자)
   const ride = new RideAlong({ net }); // 🚗 친구 차 같이 타기 (동승)
@@ -1179,7 +1187,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       localCarFrame.y = car.root.position.y; localCarFrame.body = car.body; localCarFrame.tpl = car.tpl;
       localCar = localCarFrame;
     }
-    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace() }, meVisible: player.visible && !ride.riding && cam.fpT < 0.5, localCar, fps });
+    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace() }, meVisible: player.visible && !ride.riding && cam.fpT < 0.5, localCar, localRiderHidden: !!localCar && !riderShown(), fps });
     placeLabels.update(camera, { show, me: p, others });
     updateRemiStoryMarker(p, show);
     if (mode === 'world') {
@@ -6575,7 +6583,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       stopNavigation(); cancelMapPick(); mmTap.cancel();
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onHiddenSteps); stopHiddenSteps();
-      net.close(); voice.dispose(); offVoiceGate(); others.clear(); placeLabels.dispose(); offReviewed();
+      offRiderVisibility(); net.close(); voice.dispose(); offVoiceGate(); others.clear(); placeLabels.dispose(); offReviewed();
       removeEventListener('keydown', onKeyDown); removeEventListener('keydown', onDozeKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); removeEventListener('focus', onFocus);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
