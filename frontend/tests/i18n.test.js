@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { auditCatalogs, createI18n, i18n, LANGUAGES, normalizeLocale, resolveLocale, useI18n } from '../src/i18n.js';
+import { auditCatalogs, createI18n, i18n, LANGUAGES, localizedErrorMessage, normalizeLocale, resolveLocale, useI18n } from '../src/i18n.js';
 import { chooseLanguageSelectorPosition } from '../src/components/languageSelectorPosition.js';
 
 test('Korean and English can be selected', () => {
@@ -83,6 +83,27 @@ test('blocked browser storage does not break locale selection', () => {
   assert.equal(instance.get(), 'en');
   assert.doesNotThrow(() => instance.set('ko'));
   assert.equal(instance.get(), 'ko');
+});
+
+test('English mode never leaks unknown Korean API errors', () => {
+  const messages = {
+    errorNetwork: 'Network error', errorInvalidResponse: 'Invalid response', errorSessionChanged: 'Session changed',
+    errorDuplicateTab: 'Duplicate tab', errorServerRoomsFull: 'Rooms full', errorGeneric: 'Try again', customFallback: 'Custom fallback',
+  };
+  const t = (key) => messages[key] || key;
+  const before = i18n.get();
+  try {
+    i18n.set('en');
+    assert.equal(localizedErrorMessage({ code: 'NETWORK', message: '연결 실패' }, t), 'Network error');
+    assert.equal(localizedErrorMessage({ code: 'INVALID_RESPONSE', message: '잘못된 응답' }, t), 'Invalid response');
+    assert.equal(localizedErrorMessage({ code: 'SESSION_CHANGED', message: '세션 변경' }, t), 'Session changed');
+    assert.equal(localizedErrorMessage({ code: 'DUPLICATE_TAB', message: '중복 탭' }, t), 'Duplicate tab');
+    assert.equal(localizedErrorMessage({ code: 'SERVER_ROOMS_FULL', message: '방 가득 참' }, t), 'Rooms full');
+    assert.equal(localizedErrorMessage({ code: 'SOMETHING_NEW', message: '알 수 없는 오류' }, t), 'Try again');
+    assert.equal(localizedErrorMessage(null, t, 'customFallback'), 'Custom fallback');
+    i18n.set('ko');
+    assert.equal(localizedErrorMessage({ code: 'SOMETHING_NEW', message: '알 수 없는 오류' }, t), '알 수 없는 오류');
+  } finally { i18n.set(before); }
 });
 
 test('blocked localStorage getter falls back without throwing', () => {

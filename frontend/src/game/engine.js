@@ -165,7 +165,8 @@ import { mailApi } from '../api/mailApi.js';
 import { cityHallFundName } from '../data/cityHallFunds.js';
 import { noticeApi } from '../api/noticeApi.js';
 import { tutorialApi } from '../api/tutorialApi.js';
-import { TutorialDirector, ARRIVAL_SHOTS, TOUR_SHOTS, TALK_GOAL } from './firstTutorial.js';
+import { TutorialDirector, tutorialScript } from './firstTutorial.js';
+import { i18n } from '../i18n.js';
 import { advanceDialogChars, shouldPlayDialogTick } from './dialogTyping.js';
 import { mergeNotices, noticeText, NOTICE_MS } from './gameNotices.js';
 import { trackDriveStarted } from '../api/analyticsApi.js';
@@ -4932,7 +4933,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     gameMinutes = 13 * 60; clockLocked = true; // 컷신은 밝은 낮에 (끝나면 섬 시계로 돌아감)
     ui.set({ phone: null, bag: null, questLog: null });
     if (step === 'TALK') enterFirstTutorialTalk();
-    else playFirstTutorialShots(step === 'TOUR' ? TOUR_SHOTS : ARRIVAL_SHOTS);
+    else {
+      const script = tutorialScript(i18n.get());
+      playFirstTutorialShots(step === 'TOUR' ? script.tourShots : script.arrivalShots);
+    }
   }
   function saveFirstTutorialStep(step) {
     firstTut.step = step;
@@ -4967,7 +4971,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (firstTut?.phase !== 'talk') return;
     sfx.click();
     saveFirstTutorialStep('TOUR');
-    playFirstTutorialShots(TOUR_SHOTS);
+    playFirstTutorialShots(tutorialScript(i18n.get()).tourShots);
   }
   function advanceFirstTutorial() {
     const ft = firstTut;
@@ -5019,7 +5023,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ firstTutorial: {
       phase: ft.phase, step: ft.step, replay: ft.replay, confirm: ft.confirm, touch: coarsePointer(),
       shot: s ? { id: s.id, n: ft.dir.i, line: s.line.slice(0, Math.floor(ft.dir.lineShown)), fullLine: s.line, badge: s.badge || null, cut: !!s.cut } : null,
-      goal: ft.phase === 'talk' ? TALK_GOAL : null,
+      goal: ft.phase === 'talk' ? tutorialScript(i18n.get()).talkGoal : null,
       snap: s ? ft.dir.snap || null : null, // 사진 장면에서 찰칵한 화면 (폴라로이드 카드)
     } });
   }

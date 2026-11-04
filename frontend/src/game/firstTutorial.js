@@ -26,7 +26,7 @@ import LINE from '../../../shared/tram-line.json' with { type: 'json' };
 import { openSide } from './firstTutorialScript.js';
 import { advanceDialogChars } from './dialogTyping.js';
 
-export { SPEAKER, STATION_NAME, SKIP_NOTE, TALK_GOAL, ARRIVAL_SHOTS, TOUR_SHOTS, STEPS, shotsSeconds } from './firstTutorialScript.js';
+export { SPEAKER, STATION_NAME, SKIP_NOTE, TALK_GOAL, ARRIVAL_SHOTS, TOUR_SHOTS, STEPS, shotsSeconds, tutorialScript } from './firstTutorialScript.js';
 
 const ease = (k) => k * k * (3 - 2 * k);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));

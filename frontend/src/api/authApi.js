@@ -37,18 +37,19 @@ export const authApi = {
 // 입력 확인 (서버도 다시 확인함). 문제가 없으면 null
 export const LIMITS = { loginId: [4, 20], password: [8, 64], nickname: [1, 8] };
 export const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && v.length <= 254;
+const problem = (field, code, message, values = {}) => ({ field, code, message, values });
 export function checkPasswordReset({ nickname, email }) {
-  if (!nickname.trim() || nickname.length > LIMITS.nickname[1]) return { field: 'nickname', message: '닉네임은 1~8글자로 입력해 주세요' };
-  if (!isEmail(email.trim())) return { field: 'email', message: '이메일 주소를 확인해 주세요' };
+  if (!nickname.trim() || nickname.length > LIMITS.nickname[1]) return problem('nickname', 'validationNickname', '닉네임은 1~8글자로 입력해 주세요', { max: LIMITS.nickname[1] });
+  if (!isEmail(email.trim())) return problem('email', 'validationEmail', '이메일 주소를 확인해 주세요');
   return null;
 }
 
 export function checkSignup({ loginId, email, password, password2 }) {
-  if (!/^[a-zA-Z0-9_]+$/.test(loginId) || loginId.length < LIMITS.loginId[0] || loginId.length > LIMITS.loginId[1]) return { field: 'loginId', message: `아이디는 영문·숫자·_ ${LIMITS.loginId[0]}~${LIMITS.loginId[1]}자로 써 주세요` };
-  if (!isEmail(email.trim())) return { field: 'email', message: '이메일 주소를 확인해 주세요' };
-  if (password.length < LIMITS.password[0] || password.length > LIMITS.password[1]) return { field: 'password', message: `비밀번호는 ${LIMITS.password[0]}자 이상으로 써 주세요` };
-  if (new TextEncoder().encode(password).length > 72) return { field: 'password', message: '비밀번호는 UTF-8 기준 72바이트까지 쓸 수 있어요 (한글은 보통 1글자당 3바이트).' };
-  if (password !== password2) return { field: 'password2', message: '비밀번호가 서로 달라요' };
+  if (!/^[a-zA-Z0-9_]+$/.test(loginId) || loginId.length < LIMITS.loginId[0] || loginId.length > LIMITS.loginId[1]) return problem('loginId', 'validationLoginId', `아이디는 영문·숫자·_ ${LIMITS.loginId[0]}~${LIMITS.loginId[1]}자로 써 주세요`, { min: LIMITS.loginId[0], max: LIMITS.loginId[1] });
+  if (!isEmail(email.trim())) return problem('email', 'validationEmail', '이메일 주소를 확인해 주세요');
+  if (password.length < LIMITS.password[0] || password.length > LIMITS.password[1]) return problem('password', 'validationPasswordLength', `비밀번호는 ${LIMITS.password[0]}자 이상으로 써 주세요`, { min: LIMITS.password[0], max: LIMITS.password[1] });
+  if (new TextEncoder().encode(password).length > 72) return problem('password', 'validationPasswordBytes', '비밀번호는 UTF-8 기준 72바이트까지 쓸 수 있어요 (한글은 보통 1글자당 3바이트).');
+  if (password !== password2) return problem('password2', 'validationPasswordMismatch', '비밀번호가 서로 달라요');
   return null;
 }
 
