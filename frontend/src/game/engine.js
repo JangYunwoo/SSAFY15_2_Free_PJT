@@ -33,7 +33,7 @@ import { Save } from './save.js';
 import { buildRailway } from './railway.js';
 import { buildResidences } from './residenceBuildings.js';
 import { PlacedHomes } from './placedHomes.js';
-import { HOME_RULES, HOME_SPOT_REASONS, homeLevel } from './homeSites.js';
+import { HOME_RULES, HOME_SPOT_REASONS, homeLevel, homeRect, moveHomePlacementFocus } from './homeSites.js';
 import { decorOf, decorPatch, preloadDecor } from './homeDecor.js';
 import { ResidenceInterior } from './residenceInterior.js';
 import { RESIDENCE_BY_CODE, residenceType, residenceUnits, elevatorFloors } from '../data/residences.js';
@@ -1609,10 +1609,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (dialog?.choice && dialog.shown >= dialog.lines[dialog.i].length && dialog.i === dialog.lines.length - 1) {
         if (choiceKeyDown(e)) return;
       }
-      if (homePlacing && !dialog) { // 집 자리 정하기: R 돌리기 · E/Enter 여기 짓기 · Esc 그만 (걷기 · 지도 · 택시는 그대로)
+      if (homePlacing && !dialog) {
         if (e.code === 'KeyR' && !e.repeat) { rotateHomePlacement(); return; }
         if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); void confirmHomePlacement(); return; }
         if (e.code === 'Escape' && !e.repeat && !ui.get().mapBig) { e.preventDefault(); cancelHomePlacement(true); return; }
+        if (!MOVE_KEYS.includes(e.code) && e.code !== 'KeyM') return;
       }
       if (ride.req) { // 운전 중 같이 타기 요청: Y 수락 · N 거절
         if (e.code === 'KeyY' && !e.repeat) { ride.answer(true); return; }
@@ -1979,6 +1980,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   function interact() {
+    if (homePlacing) return;
     if (dialog) {
       const line = dialog.lines[dialog.i];
       if (dialog.shown < line.length) { dialog.shown = line.length; pushDialog(); return; }
@@ -2219,31 +2221,40 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     sfx.open(); keys.clear();
     ui.set({ guestbook: { propertyId: post.propertyId, ownerName: post.ownerName, mine: !!post.mine }, bag: null, questLog: null, npcBook: null, phone: null });
   }
-  //  자리 정하기: 내 앞에 반투명 집 (문은 나를 봄) · 걸으면서 고르고 R 돌리기 · E 짓기 · Esc 그만
-  //  처음 놓기는 무료 · 옮기기는 이사비 (서버가 칸 지도 · 다른 집 · 내 위치로 다시 확인)
-  const homeWalking = () => !car.driving && !taxi.riding && !ride.riding && !trainRide && !subway;
+  // 자유 시점으로 반투명 집을 옮기고 R로 돌린다. 서버에서 배치 조건을 다시 확인한다.
   function pushHomePlacing() {
     const hp = homePlacing;
     if (!hp) { ui.set({ placing: null }); return; }
-    const reason = hp.err === 'WALK' ? '걸어서 다니며 자리를 골라요' : hp.err ? HOME_SPOT_REASONS[hp.err] || '여기에는 지을 수 없어요' : null;
+    const reason = hp.err === 'PLAYER' ? '캐릭터가 서 있는 자리에는 지을 수 없어요' : hp.err ? HOME_SPOT_REASONS[hp.err] || '여기에는 지을 수 없어요' : null;
     ui.set({ placing: { kind: 'home', name: hp.moving ? '집 옮기기' : '내 집 짓기', ok: !hp.err, reason, fee: hp.moving ? HOME_RULES.moveFee : 0, saving: hp.saving } });
   }
   function startHomePlacement(propertyId, look, moving = false) {
     if (!save.member || !save.authenticated) { toast('로그인한 주민만 집을 지을 수 있어요'); return false; }
     if (mode !== 'world') { toast('섬 위에서 집 자리를 정할 수 있어요'); return false; }
+    if (car.driving || taxi.riding || ride.riding || trainRide || subway || seaFishing.active || tour || seated || airborne || standSlide || ride.asking) {
+      toast('섬 바닥에 선 뒤 집 자리를 정해 주세요'); return false;
+    }
     keys.clear(); closeDialog(); if (cab) closeCab();
     ui.set({ shop: null, phone: null, bag: null, questLog: null, npcBook: null });
     cancelHomePlacement();
+    stopNavigation(); goal = null; stick = null;
     if (moving) placedHomes.lift(propertyId); // 옛 자리는 장애물이 아님 (걸어서 지나가며 겹치게도 옮김)
-    homePlacing = { propertyId, style: look.style, roof: look.roof, wall: look.wall, level: look.level || 1, moving, turn: 0, x: NaN, z: NaN, rot: 0, err: undefined, checkT: 0, saving: false };
+    const p = player.position;
+    homePlacing = { propertyId, style: look.style, roof: look.roof, wall: look.wall, level: look.level || 1, moving, turn: 0, x: NaN, z: NaN, rot: 0, err: undefined, checkT: 0, saving: false,
+      focus: { x: p.x + Math.sin(yaw) * 5, z: p.z + Math.cos(yaw) * 5 },
+      baseRotation: Math.round((yaw + Math.PI) / (Math.PI / 2)),
+      view: { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, push: cam.push } };
+    cam.pitch = 0.85; cam.dist = Math.max(cam.dist, CAM_DIST);
     updateHomePlacement(0);
-    toast(coarsePointer() ? '걸어 다니며 빈 땅을 골라요 · 아래 버튼으로 돌리기 · 여기 짓기' : '걸어 다니며 빈 땅을 골라요 · R 돌리기 · E 여기 짓기 · Esc 그만 (택시 · 지도도 쓸 수 있어요)');
+    toast(coarsePointer() ? '조이스틱으로 시점을 옮겨 빈 땅을 골라요' : 'WASD 또는 방향키로 시점 이동 · 드래그로 회전 · R 집 돌리기 · E 짓기 · Esc 그만');
     return true;
   }
   function cancelHomePlacement(say = false) {
     if (!homePlacing) return;
     const id = homePlacing.propertyId;
+    Object.assign(cam, homePlacing.view);
     homePlacing = null; placedHomes.hideGhost(); pushHomePlacing();
+    keys.clear(); stick = null; snapCamera();
     // 들어 올린 집을 내려놓음: 그 자리에 서 있었으면 갇히지 않게 문 앞으로
     const c = placedHomes.land(), door = c && placedHomes.doorOf(id), p = player.position;
     if (door && p.x > c.x0 - 0.4 && p.x < c.x1 + 0.4 && p.z > c.z0 - 0.4 && p.z < c.z1 + 0.4) {
@@ -2259,14 +2270,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function updateHomePlacement(dt) {
     const hp = homePlacing;
     if (!hp || hp.saving) return;
-    if (!homeWalking()) { placedHomes.hideGhost(); if (hp.err !== 'WALK') { hp.err = 'WALK'; hp.x = NaN; pushHomePlacing(); } return; }
-    const g = HOME_RULES.grid, ahead = 5;
-    const x = Math.round((player.position.x + Math.sin(yaw) * ahead) / g) * g, z = Math.round((player.position.z + Math.cos(yaw) * ahead) / g) * g;
-    const rot = ((Math.round((yaw + Math.PI) / (Math.PI / 2)) + hp.turn) % 4 + 4) % 4; // 집 문(+z)이 나를 보게 + R 로 돌린 만큼
+    const g = HOME_RULES.grid;
+    const x = Math.round(hp.focus.x / g) * g, z = Math.round(hp.focus.z / g) * g;
+    const rot = ((hp.baseRotation + hp.turn) % 4 + 4) % 4;
     hp.checkT -= dt;
     if (x !== hp.x || z !== hp.z || rot !== hp.rot || hp.checkT <= 0) {
       hp.x = x; hp.z = z; hp.rot = rot; hp.checkT = 0.5;
-      const err = placedHomes.placementError(x, z, rot, hp.moving ? hp.propertyId : null);
+      const area = homeRect(x, z, rot, 0.4), p = player.position;
+      const overlapsPlayer = p.x >= area.x0 && p.x <= area.x1 && p.z >= area.z0 && p.z <= area.z1;
+      const err = overlapsPlayer ? 'PLAYER' : placedHomes.placementError(x, z, rot, hp.moving ? hp.propertyId : null);
       if (err !== hp.err) { hp.err = err; pushHomePlacing(); }
     }
     placedHomes.showGhost(x, z, rot, hp, !hp.err);
@@ -2274,7 +2286,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   async function confirmHomePlacement() {
     const hp = homePlacing;
     if (!hp || hp.saving) return;
-    if (hp.err) { sfx.miss(); toast(hp.err === 'WALK' ? '걸어서 다니며 자리를 골라요' : HOME_SPOT_REASONS[hp.err] || '여기에는 지을 수 없어요'); return; }
+    if (hp.err) { sfx.miss(); toast(ui.get().placing.reason); return; }
     hp.saving = true; pushHomePlacing();
     const session = propertySession(), spot = { x: hp.x, z: hp.z, rot: hp.rot, style: hp.style, roof: hp.roof, wall: hp.wall };
     const r = await housing.placeHome(hp.propertyId, spot);
@@ -3002,7 +3014,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
   }
   // 1인칭은 걸을 때만 (탈것·옷장에선 3인칭으로 비켜 줌)
-  const fpOn = () => cam.fp && !car.driving && !ride.riding && !taxi.riding && !trainRide && !tour && ui.get().shop?.kind !== 'wardrobe';
+  const fpOn = () => cam.fp && !homePlacing && !car.driving && !ride.riding && !taxi.riding && !trainRide && !tour && ui.get().shop?.kind !== 'wardrobe';
   const _fpPos = new THREE.Vector3(), _fpLook = new THREE.Vector3();
   function placeCamera(dt = Infinity) {
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
@@ -3186,6 +3198,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // 땅 클릭 → 그곳으로 걷기 (휘는 지평선을 따라 광선을 조금씩 내려 보냄)
   function clickMove(cx, cy) {
+    if (homePlacing) return;
     if (firstTutorialBlocksPointer()) return;
     if (car.driving || ride.riding || dialog || subway || cab || tour) { if (dialog) interact(); return; }
     const rc = canvas.getBoundingClientRect();
@@ -3310,6 +3323,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (access.manual && !f && !r && stick) { f = stick.y; r = stick.x; }
       const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
       mv.set(-sy * f + cy * r, 0, -cy * f - sy * r);
+      if (homePlacing) {
+        if (!homePlacing.saving) moveHomePlacementFocus(homePlacing.focus, mv.x, mv.z, 24 * dt,
+          { minX: -HX, maxX: NX - HX, minZ: -HZ, maxZ: NZ - HZ });
+        mv.set(0, 0, 0);
+      }
       if (mv.lengthSq() && goal) goal = null; // 직접 조작하면 이전 클릭 경로로 돌아가지 않는다.
       if (!mv.lengthSq() && navigation?.automatic) {
         const step = walkingStep(navigation.path, player.position, navigation.index, automaticWalkSpeed(save.playerId) * coffeeSpeed(coffeeUntil, performance.now()) * ACTOR * dt);
@@ -3413,7 +3431,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       others.me.away = devDoze;
     }
     player.position.y += avatar.emotePose(dt, t, em) * player.scale.x; // 감정 표현 (폴짝 뛰는 만큼 · 다음 프레임에 땅 높이로 돌아옴)
-    world.update(dt, t, player.position, camera);
+    const homeFocus = homePlacing?.focus;
+    world.update(dt, t, player.position, camera, homeFocus || player.position);
     pollDuckDock();
     coop.update(dt, player.position);
     farm.update(dt, player.position);
@@ -3421,7 +3440,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     updateHomePlacement(dt);
     if (performance.now() > homeSitesAt) void refreshHomeSites();
 
-    cam.target.lerp(_camGoal.set(player.position.x, player.position.y + PERSON, player.position.z), 1 - Math.exp(-dt * 6));
+    if (homeFocus) cam.target.set(homeFocus.x, world.groundY(homeFocus.x, homeFocus.z) + PERSON, homeFocus.z);
+    else cam.target.lerp(_camGoal.set(player.position.x, player.position.y + PERSON, player.position.z), 1 - Math.exp(-dt * 6));
     if (dressing) { cam.fpT = 0; placeWardrobeCamera(dt, ui.get().shop.zoom); }
     else { wardrobeCam.on = false; placeCamera(dt); }
     const fishShow = seaFishing.showcaseView(); // 낚은 물고기 보여 주기: 카메라가 물고기 둘레를 반 바퀴 (Space 건너뛰기)
@@ -3464,7 +3484,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const fc = friendCarNear(others.rideCandidates(), player.position, ride.friends);
       if (fc) nearest = { x: fc.x, z: fc.z, label: `🚗 ${fc.name}님 차에 타기`, kind: 'askRide', id: fc.id, name: fc.name };
     }
-    ui.set({ prompt: nearest && !dialog && !subway && !cab ? nearest.label : null, driving: car.driving });
+    ui.set({ prompt: nearest && !homePlacing && !dialog && !subway && !cab ? nearest.label : null, driving: car.driving });
     if ((nearest?.kind ?? null) !== nearKind) { nearKind = nearest?.kind ?? null; tutorial.near(nearKind); } // 농장 · 내 차 · 바다낚시 앞에 처음 서면 사용법
     if (tutorial.active) tutorial.tick(player.position);
 
@@ -3733,6 +3753,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     toast(navigation.mode === 'car' ? '직접 운전으로 바꿨어요. 길 안내는 계속돼요' : '직접 걷기로 바꿨어요. 길 안내는 계속돼요');
   }
   function startNavigationTo({ x, z, name, id, r }, automatic = false) {
+    if (homePlacing) { toast('집 자리 정하기를 마친 뒤 길 안내를 시작해 주세요'); return { ok: false, reason: 'mode' }; }
     if (mode !== 'world' || !player) return { ok: false, reason: 'mode' };
     if (automatic && autoMoveLocked()) return { ok: false, reason: 'storyLocked' };
     if (taxi.riding) return startBoatGuideTo({ x, z, name: name || '선택한 위치', id }, automatic); // 배 위: 목적지 쪽 선착장까지 물길 안내 (자동이동이면 자동 운항)

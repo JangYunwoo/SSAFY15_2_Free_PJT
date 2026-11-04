@@ -2,12 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SeoulMap, HX, HZ, NX, nearLandmark } from '../src/game/seoulMap.js';
-import { buildableMask, encodeMask, decodeMask, homeRect, homeDoor, homeSpotError, HOME_RULES, isCustomColor, roofHex, wallHex } from '../src/game/homeSites.js';
+import { buildableMask, encodeMask, decodeMask, homeRect, homeDoor, homeSpotError, HOME_RULES, isCustomColor, roofHex, wallHex, moveHomePlacementFocus } from '../src/game/homeSites.js';
 import { RETIRED_HOUSE_SITES } from '../src/data/residences.js';
 
 const map = new SeoulMap();
 const mask = buildableMask(map);
 const at = (x, z) => mask[Math.floor(z + HZ) * NX + Math.floor(x + HX)];
+
+test('placement camera pans independently, normalizes diagonals and stays inside island map bounds', () => {
+  const player = { x: 0, z: 0 }, focus = { ...player };
+  const bounds = { minX: -4, maxX: 8, minZ: -3, maxZ: 6 };
+  moveHomePlacementFocus(focus, 1, 1, 4, bounds);
+  assert.ok(Math.abs(Math.hypot(focus.x, focus.z) - 4) < 1e-8);
+  moveHomePlacementFocus(focus, 1, -1, 100, bounds);
+  assert.deepEqual(focus, { x: 8, z: -3 });
+  assert.deepEqual(player, { x: 0, z: 0 });
+  moveHomePlacementFocus(focus, 0, 0, 4, bounds);
+  assert.deepEqual(focus, { x: 8, z: -3 });
+});
 
 test('shared/home-buildable.json is the buildable map of the current island (re-run scripts/export-home-buildable.mjs)', () => {
   const file = JSON.parse(readFileSync(new URL('../../shared/home-buildable.json', import.meta.url), 'utf8'));
