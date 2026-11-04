@@ -943,6 +943,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   } });
   // 🎙️ 근접 보이스 (로그인 주민 · "보이스 켜기" 전에는 SDK · 마이크 · 서버 연결 모두 안 함). 자원은 voice.js 가 소유
   const VOICE_MUTED = 'voiceMuted'; // 개별 음소거한 주민 identity 목록 (회원 settings 에 저장)
+  const CHAT_HIDDEN = 'chatHidden';
   const voice = new VoiceChat({
     fetchToken: () => voiceApi.token(),
     snapshot: () => {
@@ -1222,6 +1223,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function openChat() {
     if (!net.online) { toast(net.kicked ? '연결이 끊겼어요. 새로고침하면 다시 들어갈 수 있어요' : '서버와 연결되어 있을 때만 채팅할 수 있어요'); return; }
     keys.clear(); goal = null; hideHint();
+    if (ui.get().chatHidden) {
+      prefs.set(CHAT_HIDDEN, undefined);
+      ui.set({ chatHidden: false });
+    }
     ui.set({ chatOpen: true });
   }
 
@@ -4979,7 +4984,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     player.rotation.y = yaw; player.visible = true;
     resetView(); cam.yaw = yaw + Math.PI; snapCamera();
     ui.set({ touring: false, firstTutorial: null, prompt: null });
-    if (ft.replay) { tutorial.resume(); toast('튜토리얼 다시 보기 끝!'); return; }
+    if (ft.replay) { tutorial.resume(); ui.set({ coachMarksReplay: Date.now() }); return; }
     tutorialApi.finish(skipped).catch(() => { /* 다음 접속 때 다시 물어봄 */ });
     tutorial.finish(false); // 예전 첫 산책 안내는 끝낸 것으로 (메인 스토리 1장이 이어서 안내)
     toast(skipped ? '튜토리얼을 건너뛰었어요. 메뉴의 ‘튜토리얼 다시 보기’에서 언제든 다시 볼 수 있어요' : '서울섬 생활 시작! 즐거운 하루 보내요');
@@ -5238,6 +5243,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       housing.reset(); clearPropertyBuildings(); ui.set({ home: null });
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
       voice.setMutedList(prefs.get(VOICE_MUTED));
+      ui.set({ chatHidden: prefs.get(CHAT_HIDDEN) === true });
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, npcBook: null, npcLook: null, result: null });
       market.refresh(api.me()); // 내 작품 · 산 작품 표시가 회원마다 다름
       void refreshPropertyBuildings();
@@ -5248,6 +5254,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       dropDrawn(); clearLocalModel(); clearNpcLooks(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능 · 주민 꾸미기를 내려놓음
       quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset(); save.guest(); housing.reset(); ui.set({ home: null });
       voice.setMutedList([]);
+      ui.set({ chatHidden: false });
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, npcBook: null, npcLook: null, authExpired: false });
       market.refresh(null); clearPropertyBuildings();
     },
@@ -6481,6 +6488,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 멀티플레이: 채팅 · 감정 표현
     openChat,
     closeChat() { ui.set({ chatOpen: false }); canvas.focus({ preventScroll: true }); },
+    hideChat() { prefs.set(CHAT_HIDDEN, true); ui.set({ chatOpen: false, chatHidden: true }); canvas.focus({ preventScroll: true }); },
     say(text) { net.say(text); },
     // 🎙️ 근접 보이스 (VoiceControls · ResidentsPanel)
     voiceEnable() {
