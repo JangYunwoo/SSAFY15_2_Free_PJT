@@ -6,7 +6,9 @@ export default CATALOG;
 export const ITEMS = Object.fromEntries(CATALOG.items.map((it) => [it.id, it]));
 export const itemsOf = (kind) => CATALOG.items.filter((it) => it.kind === kind);
 // 상점에서 파는 것만 (reward = 레이싱 리그 보상처럼 받기만 하는 물건 — 옷장 · 내 가구에는 보임)
-export const shopItemsOf = (kind) => itemsOf(kind).filter((it) => !it.reward);
+//  shop = 다른 가게에서 파는 물건 (창문은 'homedecor' 논현 홈데코 — 가구점 · 집 안 가구 구매에는 안 보이고, 산 뒤 보관함 · 배치는 다른 가구와 같음)
+export const shopItemsOf = (kind) => itemsOf(kind).filter((it) => !it.reward && !it.shop);
+export const soldAt = (shop) => CATALOG.items.filter((it) => it.shop === shop);
 export const isFree = (id) => CATALOG.free.includes(id);
 export const FACES = CATALOG.faces;
 export const HAIR_STYLES = CATALOG.hairStyles;
