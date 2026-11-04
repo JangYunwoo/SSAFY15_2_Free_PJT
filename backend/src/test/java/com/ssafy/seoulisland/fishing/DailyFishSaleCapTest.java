@@ -29,4 +29,12 @@ class DailyFishSaleCapTest {
         assertThat(cap.view(250, now)).containsEntry("remaining", 0L);
         assertThat(cap.limitReached(100, now).code()).isEqualTo(DailyFishSaleCap.LIMIT_CODE);
     }
+
+    @Test
+    void off_by_default_buys_every_fish_and_hides_the_limit() {
+        DailyFishSaleCap off = new DailyFishSaleCap(null, 100, false);
+        assertThat(off.take(List.of(40L, 40L, 400L), p -> p, 5000)).containsExactly(40L, 40L, 400L);
+        assertThat(off.view(5000, Instant.parse("2026-10-29T03:00:00Z"))).containsEntry("enabled", false);
+        assertThat(cap.view(0, Instant.parse("2026-10-29T03:00:00Z"))).containsEntry("enabled", true);
+    }
 }

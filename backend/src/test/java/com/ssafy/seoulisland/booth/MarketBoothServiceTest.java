@@ -215,7 +215,8 @@ class MarketBoothServiceTest {
     }
 
     @Test
-    void dry_booth_shares_the_daily_fish_cap_and_crops_still_sell() {
+    void dry_booth_buys_fish_past_the_old_daily_cap_and_crops_still_sell() {
+        // 2026-11-04: 생선 하루 판매 한도 기본 꺼짐 — 예전 한도만큼 이미 팔았어도 건어물 부스가 산다
         PlayerPrincipal me = player(0);
         long cap = fishCap.cap();
         db.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type) VALUES (?,?,?,?,'FISH_SALE')",
@@ -224,15 +225,15 @@ class MarketBoothServiceTest {
         UUID minnow = fish(me, "MINNOW", 6);
 
         assertThat(booths.view(me, "dry")).containsKey("fishSale");
-        assertThatThrownBy(() -> booths.sell(me, "dry", new MarketBoothService.SellRequest(null, null, true), "cap-dry"))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", DailyFishSaleCap.LIMIT_CODE);
-        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, minnow)).isEqualTo("OWNED");
-        assertThat(coins(me)).isEqualTo(cap);
+        booths.sell(me, "dry", new MarketBoothService.SellRequest(null, null, true), "cap-dry");
+        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, minnow)).isEqualTo("SOLD");
+        long afterFish = coins(me);
+        assertThat(afterFish).isGreaterThan(cap);
 
         // 작물은 생선 한도와 상관없이 팔린다
         give(me, "CROP_LETTUCE", "상추", 2);
         var sold = booths.sell(me, "vegetable", crops("CROP_LETTUCE", 2), "cap-veg");
         assertThat(sold.body().path("soldCount").asInt()).isEqualTo(2);
-        assertThat(coins(me)).isEqualTo(cap + 90);
+        assertThat(coins(me)).isEqualTo(afterFish + 90);
     }
 }
