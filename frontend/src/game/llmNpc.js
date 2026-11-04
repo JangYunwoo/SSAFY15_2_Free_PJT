@@ -85,8 +85,10 @@ const mix = (a, b, w) => a + (b - a) * w;
 
 // 걸어 다니는 LLM NPC: 자리는 npcWalker 가 정하고 (하루 계획표 · 같이 다니기 · 대화 멈춤), 말 걸기 자리도 같이 따라감
 class WalkingNpc extends Villager {
-  constructor(world, def, x, z, face, { whereIs, life }) {
-    super(world, def, x, z, face, { solid: false });
+  // stand: 자리를 정해 둔 미니 놀이 주인(hostAt)의 { y, dance, dress } — 이태원 축제 무대 위 라온처럼 땅보다 높은 자리 · 제자리 춤
+  constructor(world, def, x, z, face, { whereIs, life, stand = null }) {
+    super(world, def, x, z, face, { solid: false, y: stand?.y ?? null, dance: stand?.dance ?? null, dress: stand?.dress ?? null });
+    this.standY = stand?.y ?? null; this.home = { x, z };
     this.walker = new NpcWalker({
       home: { x, z }, speed: NPC_WALK_SPEED, canWalk: (px, pz) => world.canWalkUnder(px, pz), route: routeTo,
       placeSpot: (id) => world.interactables.find((i) => i.at === id) || null, whereIs,
@@ -149,16 +151,20 @@ class WalkingNpc extends Villager {
     this.x = w.x; this.z = w.z;
     this.av.root.visible = !w.riding; // 차에 같이 타고 있으면 안 보임
     if (this.it) this.it.hidden = w.riding || this.atPost();
-    this.av.root.position.set(w.x, this.gy(w.x, w.z), w.z);
+    // 정해 둔 자리(무대 위)에 있으면 그 높이, 떠나면(같이 가자 등) 땅 높이
+    const onStand = this.standY !== null && Math.hypot(w.x - this.home.x, w.z - this.home.z) < 0.6;
+    const baseY = onStand ? this.standY : this.gy(w.x, w.z);
+    this.av.root.position.set(w.x, baseY, w.z);
     if (this.it) { this.it.x = w.x; this.it.z = w.z; }
     const near = p && Math.hypot(p.x - w.x, p.z - w.z) < 6;
     const by = w.held && w.holdBy ? this.whereIs?.(w.holdBy) : null; // 멈춤: 말 건 사람 쪽을 봄
     const anim = w.anim, still = !!anim && anim !== 'stand';
     const yaw = w.heading ?? (by ? Math.atan2(by.x - w.x, by.z - w.z) : near && (!still || w.held) ? Math.atan2(p.x - w.x, p.z - w.z) : w.mode === 'home' ? this.face : this.av.root.rotation.y);
     const close = p && Math.hypot(p.x - w.x, p.z - w.z) < 3;
+    if (onStand && this.dance && !w.moving && !this.lookBody) { this.dance(this.av, dt, t + this.ph, { face: this.face, y: baseY }); return; } // 무대 위 제자리 춤
     this.av.animate(dt, t + this.ph, { yaw, moving: w.moving, wave: w.waving || (!w.moving && !still && close && Math.sin(t * 0.9 + this.ph) > 0.55), fidget: !w.moving && !still });
-    if (this.lookBody) { this.animateLookBody(dt, t, w.moving, w.moving ? null : anim); this.av.root.position.y = this.gy(w.x, w.z); return; }
-    this.av.root.position.y = this.gy(w.x, w.z) - this.applyPose(w.moving ? null : anim, dt);
+    if (this.lookBody) { this.animateLookBody(dt, t, w.moving, w.moving ? null : anim); this.av.root.position.y = baseY; return; }
+    this.av.root.position.y = baseY - this.applyPose(w.moving ? null : anim, dt);
   }
 }
 
@@ -197,7 +203,9 @@ export function adoptHostResident(world, code, person, { whereIs = () => null } 
   if (v.collider) world.removeCollider(v.collider);
   // A minigame host is a required entrance affordance. Keep it at its host spot
   // instead of letting the daily-life schedule leave the game entrance empty.
-  const npc = new WalkingNpc(world, def, v.x, v.z, v.face, { whereIs, life: null });
+  // 자리를 정해 둔 주인(hostAt: 이태원 무대 위 라온)은 그 높이 · 춤 · 소품을 그대로 (땅 높이로 내려 무대에 묻히지 않게)
+  const stand = post.hostAt ? { y: v.y, dance: post.hostAt.dance || null, dress: post.hostAt.dress || null } : null;
+  const npc = new WalkingNpc(world, def, v.x, v.z, v.face, { whereIs, life: null, stand });
   npc.post = post;
   world.villagers.push(npc);
   const it = { x: v.x, z: v.z, r: 1.8, label: `${def.name}에게 말 걸기`, kind: 'dialog', name: def.name, tag: def.tag, lines: def.lines, llm: code, hidden: true };
