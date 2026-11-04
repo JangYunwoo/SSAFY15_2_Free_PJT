@@ -237,6 +237,11 @@ test('finishing a main mission shows a mission-complete card with the next missi
     const walk = { ...base, currentChapter: 1, currentStep: 'WALK_TO_HONGDAE' };
     const remi = { ...walk, currentStep: 'TALK_TO_LOCAL', completedSteps: [{ stepCode: 'WALK_TO_HONGDAE' }] };
     assert.equal(stepDoneOf(walk, remi), null, '홍대 도착은 카드 없이 토스트만 (바로 레미 단계)');
+    const delivery = { ...base, currentChapter: 3, currentStep: 'TRY_DELIVERY' };
+    const yuna = { ...delivery, currentStep: 'MEET_YUNA', completedSteps: [{ stepCode: 'TRY_DELIVERY' }] };
+    assert.deepEqual(stepDoneOf(delivery, yuna), { title: '먹고살기 1/2 과일배달', next: null }, '배달 완료 카드엔 다음 줄(유나 만나기) 없음');
+    assert.deepEqual(stepDoneOf(yuna, { ...yuna, currentStep: 'TRY_MINIGAME', completedSteps: [{ stepCode: 'TRY_DELIVERY' }, { stepCode: 'MEET_YUNA' }] }),
+      { title: '강남역 무대 유나 만나기', next: '먹고살기 2/2 미니게임' });
     assert.equal(stepDoneOf(farming, { ...harvest, pendingCompletionChapters: [2] }), null, '장 끝은 축하 창이 맡음');
     assert.equal(stepDoneOf(farming, { ...harvest, completedSteps: [] }), null, '완료 기록 없이 옮겨진 단계(검토 모드)는 연출 없음');
 
