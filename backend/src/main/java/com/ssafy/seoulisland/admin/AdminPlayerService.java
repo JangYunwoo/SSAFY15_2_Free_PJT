@@ -35,6 +35,20 @@ public class AdminPlayerService {
     private static final int SEARCH_LIMIT = 50;
     private static final int TITLE_MAX_LENGTH = 20;
     private static final Pattern TITLE_COLOR = Pattern.compile("^#[0-9A-Fa-f]{6}$");
+    /**
+     * Performance tools create disposable players with a bot nickname or a reserved login-id prefix.
+     * Keep those accounts and their records, but do not mix them into real-member operations metrics.
+     */
+    private static final String EXPERIMENT_ACCOUNT = """
+            (p.nickname ~* '^bot([rgsmb]?[0-9]+)?$' OR EXISTS (
+                SELECT 1 FROM auth_identities experiment_identity
+                 WHERE experiment_identity.account_id = p.account_id
+                   AND experiment_identity.provider = 'LOCAL'
+                   AND (experiment_identity.provider_subject ~* '^bot([rgsmb]?[0-9]+)?$'
+                        OR experiment_identity.provider_subject ~* '^ec2[a-z]?[rgsmb][0-9]+$'
+                        OR experiment_identity.provider_subject ~* '^syn[0-9a-z]+[ab]$')
+            ))
+            """;
 
     private final JdbcClient db;
     private final BusinessOperations operations;
@@ -57,11 +71,12 @@ public class AdminPlayerService {
 
     /** 목록 거르기: 기본 활성 계정 · 지금 접속 · 최근 7일 가입 · 베타 테스터 · 관리자 · 정지 · 삭제 · 전체 기록. */
     private static final Map<String, String> FILTERS = Map.of(
-            "online", "a.status = 'ACTIVE' AND EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL)",
-            "new", "a.status = 'ACTIVE' AND p.created_at >= now() - interval '7 days'",
-            "beta", "a.status = 'ACTIVE' AND p.beta_tester",
-            "admin", "a.status = 'ACTIVE' AND a.role = 'ADMIN'",
-            "suspended", "a.status = 'SUSPENDED'",
+            "online", "a.status = 'ACTIVE' AND NOT " + EXPERIMENT_ACCOUNT + " AND EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL)",
+            "new", "a.status = 'ACTIVE' AND NOT " + EXPERIMENT_ACCOUNT + " AND p.created_at >= now() - interval '7 days'",
+            "beta", "a.status = 'ACTIVE' AND NOT " + EXPERIMENT_ACCOUNT + " AND p.beta_tester",
+            "admin", "a.status = 'ACTIVE' AND a.role = 'ADMIN' AND NOT " + EXPERIMENT_ACCOUNT,
+            "suspended", "a.status = 'SUSPENDED' AND NOT " + EXPERIMENT_ACCOUNT,
+            "experiment", "a.status <> 'DELETED' AND " + EXPERIMENT_ACCOUNT,
             "deleted", "a.status = 'DELETED'",
             "all", "TRUE");
     /** 목록 순서: 최근 가입 · 오래된 가입 · 잔액 많은 순 · 최근 접속 순 */
@@ -93,17 +108,19 @@ public class AdminPlayerService {
             params.add(query);
         }
         String condition = FILTERS.get(filter == null ? "" : filter);
-        where.add(condition == null ? "a.status = 'ACTIVE'" : condition);
+        where.add(condition == null ? "a.status = 'ACTIVE' AND NOT " + EXPERIMENT_ACCOUNT : condition);
         String order = SORTS.getOrDefault(sort == null ? "" : sort, SORTS.get("recent"));
         params.add(SEARCH_LIMIT + 1);
         params.add(Math.max(0, offset));
-        List<Map<String, Object>> rows = db.sql("""
+        String searchSql = """
                 SELECT p.id, p.nickname, p.coin_balance, p.created_at, p.beta_tester, a.status, a.role,
+                       %s AS experiment_account,
                        EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL) AS online,
                        (SELECT max(s.started_at) FROM play_sessions s WHERE s.player_id = p.id) AS last_seen
                   FROM players p JOIN accounts a ON a.id = p.account_id
-                """ + (where.isEmpty() ? "" : " WHERE " + String.join(" AND ", where))
-                + " ORDER BY " + order + " LIMIT ? OFFSET ?").params(params).query((rs, i) -> {
+                """.formatted(EXPERIMENT_ACCOUNT) + (where.isEmpty() ? "" : " WHERE " + String.join(" AND ", where))
+                + " ORDER BY " + order + " LIMIT ? OFFSET ?";
+        List<Map<String, Object>> rows = db.sql(searchSql).params(params).query((rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject("id", UUID.class));
                     m.put("nickname", rs.getString("nickname"));
@@ -113,6 +130,7 @@ public class AdminPlayerService {
                     m.put("lastSeenAt", seen == null ? null : seen.toInstant().toString());
                     m.put("status", rs.getString("status"));
                     m.put("role", rs.getString("role"));
+                    m.put("experimentAccount", rs.getBoolean("experiment_account"));
                     m.put("betaTester", rs.getBoolean("beta_tester"));
                     m.put("online", rs.getBoolean("online"));
                     return m;
@@ -132,18 +150,20 @@ public class AdminPlayerService {
     /** 관리자 회원 화면 상단에 표시할 현재 계정 현황. 삭제 계정은 활성 수치와 분리한다. */
     private Map<String, Object> summary() {
         return db.sql("""
-                SELECT count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'USER') AS active_users,
-                       count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'ADMIN') AS active_admins,
+                SELECT count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'USER' AND NOT %1$s) AS active_users,
+                       count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'ADMIN' AND NOT %1$s) AS active_admins,
+                       count(*) FILTER (WHERE a.status <> 'DELETED' AND %1$s) AS experiment_accounts,
                        count(*) FILTER (WHERE a.status = 'DELETED') AS deleted_accounts,
                        count(*) AS total_accounts,
-                       count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'USER' AND EXISTS (
+                       count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'USER' AND NOT %1$s AND EXISTS (
                            SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL)) AS online_users,
-                       count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'ADMIN' AND EXISTS (
+                       count(*) FILTER (WHERE a.status = 'ACTIVE' AND a.role = 'ADMIN' AND NOT %1$s AND EXISTS (
                            SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL)) AS online_admins
                   FROM players p JOIN accounts a ON a.id = p.account_id
-                """).query((rs, i) -> Map.<String, Object>of(
+                """.formatted(EXPERIMENT_ACCOUNT)).query((rs, i) -> Map.<String, Object>of(
                         "activeUsers", rs.getLong("active_users"),
                         "activeAdmins", rs.getLong("active_admins"),
+                        "experimentAccounts", rs.getLong("experiment_accounts"),
                         "onlineUsers", rs.getLong("online_users"),
                         "onlineAdmins", rs.getLong("online_admins"),
                         "deletedAccounts", rs.getLong("deleted_accounts"),
@@ -158,11 +178,12 @@ public class AdminPlayerService {
     public Map<String, Object> detail(UUID playerId) {
         Map<String, Object> p = db.sql("""
                 SELECT p.id, p.nickname, p.coin_balance, p.created_at, p.beta_tester, a.id AS account_id, a.status, a.role,
+                       %s AS experiment_account,
                        (SELECT provider_subject FROM auth_identities ai WHERE ai.account_id = a.id ORDER BY ai.created_at LIMIT 1) AS login_id,
                        (SELECT provider FROM auth_identities ai WHERE ai.account_id = a.id ORDER BY ai.created_at LIMIT 1) AS login_provider,
                        EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL) AS online
                   FROM players p JOIN accounts a ON a.id = p.account_id WHERE p.id = ?
-                """).param(playerId).query((rs, i) -> {
+                """.formatted(EXPERIMENT_ACCOUNT)).param(playerId).query((rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject("id", UUID.class));
                     m.put("nickname", rs.getString("nickname"));
@@ -170,6 +191,7 @@ public class AdminPlayerService {
                     m.put("createdAt", rs.getTimestamp("created_at").toInstant().toString());
                     m.put("status", rs.getString("status"));
                     m.put("role", rs.getString("role"));
+                    m.put("experimentAccount", rs.getBoolean("experiment_account"));
                     m.put("loginId", mask(rs.getString("login_id")));
                     m.put("loginProvider", rs.getString("login_provider"));
                     m.put("online", rs.getBoolean("online"));
