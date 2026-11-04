@@ -97,7 +97,7 @@ import { StoryQuests } from './storyQuest.js';
 import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, BORI, EMOTION_ICON, npcRow, npcHint, statusStale, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, hasOffer, pressOffer } from './llmNpc.js';
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
-import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from './mainStory.js';
+import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE, shouldOpenRemiConversation } from './mainStory.js';
 import { storyApi } from '../api/storyApi.js';
 import { passportMapMarks, passportGuideLocked } from './passportMarks.js';
 import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapPath, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from './gyeongbokLap.js';
@@ -1744,9 +1744,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!secs) { coffeeUntil = 0; toast('☕ 커피 각성이 끝났어요'); }
   }
   function openDialog(it) {
-    if (it.llm === 'karaoke' && save.member && save.authenticated
-        && mainStory.snapshot?.kimssafyTutorialEnabled && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentChapter === 1
-        && mainStory.snapshot.currentStep === 'TALK_TO_LOCAL') {
+    if (save.member && save.authenticated && shouldOpenRemiConversation(it, mainStory.snapshot)) {
       focusGame(canvas);
       void storyProfile.load(save.playerId).catch(() => {});
       ui.set({ remiConversation: { owner: save.playerId }, tutorialDialogOpen: true });
@@ -3908,6 +3906,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (kind === 'kimssafy') {
       const rangi = llmNpcs.get('rangi')?.npc;
       target = rangi ? { x: rangi.x, z: rangi.z } : null;
+    } else if (kind === 'remi') {
+      target = mapNpcDots().find((npc) => npc.code === 'karaoke') || remiMapPlace();
     } else if (kind === 'realtor') {
       const mongsil = llmNpcs.get('mongsil')?.npc;
       target = mongsil ? { x: mongsil.x, z: mongsil.z } : null;
@@ -3933,7 +3933,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         : kind === 'farming' ? (target.kind === 'farmNpc' ? target.label?.replace(/에게 말 걸기$/, '') || '농장섬 농부' : '농장섬 선착장') : '목적지';
     const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : STYLE_SHOPS[kind] ? STYLE_SHOPS[kind] : kind === 'kimssafy' ? '김싸피'
       : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글서울 부동산' : kind === 'bank' ? '동글서울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'
-        : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '연습생 유나' : kind === 'hongdae' ? HONGDAE_WALK_NAME
+        : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '연습생 유나' : kind === 'hongdae' ? HONGDAE_WALK_NAME : kind === 'remi' ? '레미 · 홍대 코인노래방'
           : kind === 'hongdae_spot' ? target.label : kind === 'subway_bori' ? (target.station ? `${target.station}역 2호선 입구` : '농부의마켓 청과상 보리') : name;
     const guided = startNavigationTo({ x: target.x, z: target.z, name: destinationName });
     if (guided.ok && guided.via) { toast(`${destinationName}까지 · ${islandRouteNote(guided.via)}`, 4200); return; } // 물 건너: 선착장 → 수상택시 → 섬 선착장 → 목적지
@@ -5211,11 +5211,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     confirmMapPick,
     cancelMapPick,
     toggleMap,
-    openStoryRemiGuide() {
-      if (mode !== 'world' || !player) return;
-      if (!ui.get().mapBig) toggleMap();
-      else focusStoryRemiOnMap();
-    },
     centerMapOnPlayer() {
       if (!player || !ui.get().mapBig) return;
       mmTap.cancel();

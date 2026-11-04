@@ -7,6 +7,12 @@ import { GYEONGBOK_LAP_CHECKPOINTS, gyeongbokLapIndex } from './gyeongbokLap.js'
 export const AUTO_MOVE_LOCK_MESSAGE = '2단계에서 정면과 측면으로 첫 자동차를 만들면 자동 길안내가 열려요.';
 export const GARAGE_LOCK_MESSAGE = "1단계 '서울 상경'을 마치면 첫 자동차를 만들 수 있어요.";
 
+export function shouldOpenRemiConversation(it, snapshot) {
+  const isRemi = it.llm === 'karaoke' || (it.kind === 'minigame' && (it.resident === 'karaoke' || it.game === 'karaoke'));
+  return isRemi && !!snapshot?.kimssafyTutorialEnabled && snapshot.status === 'ACTIVE'
+    && snapshot.currentChapter === 1 && snapshot.currentStep === 'TALK_TO_LOCAL';
+}
+
 /** 미니게임 미션 안내: 강남역 무대 유나의 K-팝 포즈 챌린지(kpop) 한 판 (2026-11-02: 아무 카메라 게임 → 유나 춤 게임) */
 export const MINIGAME_COPY = '2/4 미니게임 · 보리가 소개한 강남 유나의 춤 게임! 강남역 무대에서 연습생 유나의 「K-팝 포즈 챌린지」를 한 판 끝내 보자. 키보드로 해도 되지만, 카메라를 켜고 직접 몸으로 따라 추면 냥을 4배로 받아! 카메라가 없으면 키보드로 해도 인정돼.';
 
@@ -14,7 +20,7 @@ const COPY = {
   ARRIVE_GWANGHWAMUN: '오랜만이야! 고향에서 같이 놀던 김싸피야. 내가 먼저 동글서울에 자리 잡았어. 이제부터 네 서울 생활을 도와줄게.',
   REUNION_TALK: '야, 우리 진짜 오랜만이잖아! 옛날 이야기 좀 하고 가자 ㅋㅋ',
   TOUR_GWANGHWAMUN: '우선 나랑 경복궁을 시계방향으로 한 바퀴 걸어 보자. 광화문 왼쪽에서 출발해 담장 바로 바깥 잔디를 따라 서쪽 → 북쪽 → 동쪽 담을 돌고 광화문 오른쪽으로 오면 돼. 바닥의 반짝이는 화살표를 따라가!',
-  OPEN_MAP: '이제 큰 지도를 열어 봐. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼. 가 보지 않은 곳은 회색이고 직접 방문하면 선명하게 열려.',
+  OPEN_MAP: '이제 큰 지도를 열어 봐. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼.',
   WALK_TO_HONGDAE: '레미가 있는 홍대로 걸어가자! 바닥의 반짝이는 화살표를 따라 서쪽으로 쭉 가면 돼. 지하철은 다음 장에서 같이 타 보자.',
   EXPLORE_HONGDAE: '홍대 도착! 레미를 만나기 전에 홍대 거리를 둘러보자. 홍대 놀이터 · 인형뽑기 가게 · 홍대입구역 출구, 바닥의 노란 원 세 곳에 들러 봐.',
   TALK_TO_LOCAL: '홍대 코인노래방 레미와 취미와 쉬는 방법을 이야기하고 장소를 방문하자.',
@@ -461,7 +467,7 @@ export class MainStory {
       buttons.push({ action: 'main_story_accept', label: STEP_META[s.currentStep][2] });
     }
     const legacyHome = s.currentStep === 'BUY_FIRST_HOME' && completed.has('BUY_FIRST_HOME');
-    const jobs = { RIDE_TO_BORI: ['subway_bori', '가까운 역으로 길 안내'], TRY_DELIVERY: ['delivery', '보리에게 길 안내'], MEET_YUNA: ['gangnam', '유나에게 길 안내'], TRY_MINIGAME: ['minigame', '가까운 미니게임 찾기'],
+    const jobs = { TALK_TO_LOCAL: ['remi', '레미에게 길 안내'], RIDE_TO_BORI: ['subway_bori', '가까운 역으로 길 안내'], TRY_DELIVERY: ['delivery', '보리에게 길 안내'], MEET_YUNA: ['gangnam', '유나에게 길 안내'], TRY_MINIGAME: ['minigame', '가까운 미니게임 찾기'],
       TRY_FISHING: this.fishCaught ? ['fishing', '노량진으로 길 안내'] : ['fishing_spot', '가까운 낚시터로 길 안내'], TRY_FARMING: ['farming', '농장섬 가는 길 보기'],
       FARM_HARVEST: ['farm_harvest', '농장 빌딩으로 길 안내'], SELL_AT_BOOTH: ['market_booth', '농부의마켓으로 길 안내'], CREATE_STARTER_VEHICLE: ['garage_draw', '차고에서 첫 차 만들기'], RECEIVE_FIRST_VEHICLE: ['garage_draw', '차고에서 첫 차 그리기'],
       CONSULT_REALTOR: ['realtor', '몽실 사장에게 길 안내'], BUY_FIRST_HOME: legacyHome ? ['bank', '은행에서 100냥 빌리기'] : ['realty', '부동산으로 길 안내'],
