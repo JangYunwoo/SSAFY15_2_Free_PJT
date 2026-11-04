@@ -13,7 +13,13 @@ test('짚는 순서와 대상: 미션 카드 → 미니맵 → 휴대폰, 대상
   assert.match(src('../src/components/MainStoryCard.jsx'), /data-coach="mission"/);
   assert.match(src('../src/components/WorldHud.jsx'), /data-coach="minimap"/);
   assert.match(src('../src/components/WorldHud.jsx'), /id="phoneBtn"/);
-  assert.match(src('../src/game/engine.js'), /coachMarksReplay: Date\.now\(\)/, '튜토리얼 다시 보기 뒤 다시 짚음');
+});
+
+test('화면 안내는 열 때 기록하고, 튜토리얼 다시 보기로 재출력하지 않는다', () => {
+  const component = src('../src/components/CoachMarks.jsx');
+  assert.match(component, /if \(open \|\| !ready \|\| coachSeen\(accountId\)\) return undefined/);
+  assert.match(component, /setTimeout\(\(\) => \{\s*if \(coachSeen\(accountId\)\) return;\s*markCoachSeen\(accountId\);\s*setI\(0\);\s*setOpen\(true\);/);
+  assert.match(src('../src/game/engine.js'), /if \(ft\.replay\) \{ tutorial\.resume\(\); return; \}/);
 });
 
 // Value: protects=튜토리얼 컷신 · 김싸피 대화 · 창이 열린 동안엔 띄우지 않음; fails_when=대화 중에 덮어 버림; why_new=1103; seam=pure function; no_claim=타이밍
@@ -33,12 +39,14 @@ test('본 적 있음은 계정마다 · 저장소가 막혀도 오류 없음', (
   const storage = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) };
   assert.equal(coachSeen('a', storage), false);
   markCoachSeen('a', storage);
+  assert.equal(box.get(coachSeenKey('a')), '1');
   assert.equal(coachSeen('a', storage), true);
   assert.equal(coachSeen('b', storage), false);
   assert.equal(coachSeenKey(null), 'coachmarks:v1:guest');
   const broken = { getItem() { throw new Error('x'); }, setItem() { throw new Error('x'); } };
-  assert.equal(coachSeen('a', broken), false);
-  assert.doesNotThrow(() => markCoachSeen('a', broken));
+  assert.equal(coachSeen('c', broken), false);
+  assert.doesNotThrow(() => markCoachSeen('c', broken));
+  assert.equal(coachSeen('c', broken), true);
 });
 
 test('말풍선 자리: 아래가 좁으면 위, 화면 밖으로 안 나감', () => {

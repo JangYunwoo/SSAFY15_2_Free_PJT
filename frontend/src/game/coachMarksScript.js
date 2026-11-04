@@ -1,7 +1,7 @@
 // ============================================================
 //  첫 화면 HUD 짚어 주기 (CoachMarks.jsx)
 //  - 첫 튜토리얼이 끝나고 월드 화면에 들어오면 미션 카드 → 미니맵 → 휴대폰을 하나씩 밝게 짚는다
-//  - 계정마다 한 번만 · '튜토리얼 다시 보기'를 끝내면 다시
+//  - 브라우저에서 계정마다 한 번만
 // ============================================================
 
 export const COACH_STEPS = [
@@ -22,13 +22,18 @@ export function coachReady(ui, story) {
 }
 
 export const coachSeenKey = (accountId) => `coachmarks:v1:${accountId || 'guest'}`;
+const seenThisSession = new Set();
 
-export function coachSeen(accountId, storage = globalThis.localStorage) {
-  try { return storage?.getItem(coachSeenKey(accountId)) === '1'; } catch { return false; }
+export function coachSeen(accountId, storage) {
+  const key = coachSeenKey(accountId);
+  if (seenThisSession.has(key)) return true;
+  try { return (storage ?? globalThis.localStorage)?.getItem(key) === '1'; } catch { return false; }
 }
 
-export function markCoachSeen(accountId, storage = globalThis.localStorage) {
-  try { storage?.setItem(coachSeenKey(accountId), '1'); } catch { /* 사생활 보호 창 등: 이번만 보여 줌 */ }
+export function markCoachSeen(accountId, storage) {
+  const key = coachSeenKey(accountId);
+  seenThisSession.add(key);
+  try { (storage ?? globalThis.localStorage)?.setItem(key, '1'); } catch { /* 저장할 수 없어도 현재 세션에서 한 번만 */ }
 }
 
 // 말풍선 자리: 대상 아래가 넉넉하면 아래, 아니면 위 · 화면 밖으로 나가지 않게

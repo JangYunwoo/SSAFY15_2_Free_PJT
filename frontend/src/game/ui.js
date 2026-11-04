@@ -38,7 +38,6 @@ const initial = {
   navigation: null,         // { name, steps, angle } 도보 길 안내
   mapPick: null,            // 큰 지도에서 고른 목적지 후보 { x, z, name, snapped } | { error }
   touring: false,           // 남산타워 전망대 · 첫 튜토리얼 컷신 보는 중 (HUD 숨김)
-  coachMarksReplay: 0,      // '튜토리얼 다시 보기'를 끝낸 시각 → 첫 화면 HUD 짚어 주기(CoachMarks.jsx)를 한 번 더
   firstTutorial: null,      // 🎬 신규 가입자 첫 튜토리얼 { phase: cutscene|talk, step, replay, confirm, touch, shot: { id, n, line, badge, cut }, goal }
   mini: null,               // 미니게임 위쪽 표시줄 { title, hint, hearts, maxHearts, timer, score, combo, showTimer }
   miniTime: '',
