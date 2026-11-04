@@ -38,7 +38,7 @@ import { CAR_SCALE } from './car.js';
 import { BETTING_STATIONS } from './casinoRouletteInstallation.js';
 import { SEEN_ON_ISLAND } from './islandPresence.js';
 import { EMOTES, emoteSecs, emoteNow } from './emotes.js';
-import { REMOTE_LOD, remoteAnimationInterval, remoteCrowdPlan, remoteLodAt, remoteTransformInterval } from './remoteLod.js';
+import { REMOTE_LOD, remoteAnimationInterval, remoteCrowdLod, remoteCrowdPlan, remoteLodAt, remoteTransformInterval } from './remoteLod.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, NPC_BUBBLE_SECS = 8; // 감정 표현 말풍선 시간은 emotes.js secs
@@ -268,8 +268,7 @@ export class Others {
     for (const r of this.list.values()) {
       const root = r.av.root;
       const previousDistance = me ? Math.hypot(root.position.x - me.x, root.position.z - me.z) : Infinity;
-      let updateLod = room ? REMOTE_LOD.NEAR : remoteLodAt(previousDistance, fps);
-      if (crowdPlan?.get(r.id)?.detailed === false) updateLod = REMOTE_LOD.FAR;
+      const updateLod = remoteCrowdLod(room ? REMOTE_LOD.NEAR : remoteLodAt(previousDistance, fps), crowdPlan?.get(r.id)?.detailed);
       const transformInterval = remoteTransformInterval(updateLod);
       const stateChanged = r.renderAnim !== r.anim || r.renderPlace !== r.place || r.renderShow !== show
         || r.renderAway !== r.away || r.renderEmoteAt !== r.emote?.at;
@@ -312,8 +311,7 @@ export class Others {
       const distance = me ? Math.hypot(root.position.x - me.x, root.position.z - me.z) : Infinity;
       const far = distance > HIDE_FAR;
       root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
-      let lod = room ? REMOTE_LOD.NEAR : remoteLodAt(distance, fps);
-      if (crowdPlan?.get(r.id)?.detailed === false) lod = REMOTE_LOD.FAR;
+      const lod = remoteCrowdLod(room ? REMOTE_LOD.NEAR : remoteLodAt(distance, fps), crowdPlan?.get(r.id)?.detailed);
       const animationInterval = remoteAnimationInterval(lod);
       const animateNow = root.visible && (stateChanged || !animationInterval || !r.lodAnimateAt || now >= r.lodAnimateAt);
       const animationDt = animateNow ? Math.min(0.15, animationInterval && r.lodAnimateAt ? animationInterval : dt) : 0;
