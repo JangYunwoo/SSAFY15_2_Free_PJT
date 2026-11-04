@@ -72,8 +72,8 @@ class NpcVoice {
 
     /** 대사 → wav (speed 빠르기 · pitch 높이). 목소리 서비스에 TTS 가 없으면(503) null → 브라우저 목소리로 대신 */
     byte[] speak(String npcCode, String text, double speed, double pitch, NpcVoiceSettings.Settings voiceDesign) {
-        // AI 주민 목록 밖의 목소리는 기존 TTS로 보내지 않고 브라우저 음성으로 대체한다.
-        if (!NpcVoiceSettings.supports(npcCode)) return null;
+        // 관리자 설정 대상 16명과 기준 음성을 쓰는 김싸피만 OmniVoice로 보낸다.
+        if (!NpcVoiceSettings.routesToOmniVoice(npcCode)) return null;
         Map<String, Object> body = new java.util.LinkedHashMap<>(Map.of("npcCode", npcCode, "text", text, "speed", speed, "pitch", pitch));
         if (voiceDesign != null) body.put("voiceDesign", voiceDesign);
         NpcRelay r = relay.getIfAvailable();
