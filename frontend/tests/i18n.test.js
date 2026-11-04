@@ -114,29 +114,31 @@ test('useI18n exposes the locale helpers to React consumers', () => {
   assert.equal(renderToStaticMarkup(React.createElement(Probe)), '<span>ko:이어하기:function:function:function</span>');
 });
 
-test('language selector shows flags only and collapses inside the game', async () => {
+test('language selector opens a labelled picker and restores game focus after choosing a language', async () => {
   assert.deepEqual(LANGUAGES.map(({ code, flag }) => [code, flag]), [['ko', '/flags/kr.svg'], ['en', '/flags/us.svg']]);
   const selector = await readFile(new URL('../src/components/LanguageSelector.jsx', import.meta.url), 'utf8');
-  assert.match(selector, /aria-label="언어\(Language\)"/);
-  assert.doesNotMatch(selector, /<select/);
-  assert.doesNotMatch(selector, />언어\(Language\)<\/span>/);
-  assert.match(selector, /inGame && !open \? flagButton\(active, true\)/);
+  assert.match(selector, /aria-expanded=\{open\} aria-controls=\{panelId\}/);
+  assert.match(selector, /aria-labelledby=\{titleId\} hidden=\{!open\}/);
+  assert.match(selector, /<h2 id=\{titleId\}>\{t\('languageSettings'\)\}<\/h2>/);
+  assert.match(selector, /<span>\{item.label\}<\/span>/);
   assert.match(selector, /<img src=\{item\.flag\} alt=""/);
   assert.match(selector, /chooseLanguageSelectorPosition/);
   assert.match(selector, /\.main-story-card/);
   assert.match(selector, /\.mapWrap/);
   assert.match(selector, /new MutationObserver\(observeLayout\)/);
   assert.match(selector, /bounds\?\.width > 0 && bounds\?\.height > 0/);
-  assert.match(selector, /event\.key === 'Escape'/);
+  assert.match(selector, /event\.key !== 'Escape'/);
   assert.match(selector, /!root\.current\?\.contains\(event\.target\)/);
   assert.match(selector, /aria-pressed=\{language === item\.code\}/);
+  assert.match(selector, /setLanguage\(item\.code\);\s*setOpen\(false\);\s*const focusTarget = inGame \? canvasRef\.current : trigger\.current;/);
+  assert.match(selector, /focusTarget\?\.focus\(\{ preventScroll: true \}\)/);
   const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
-  assert.match(app, /<LanguageSelector mode=\{mode\} \/>/);
+  assert.match(app, /<LanguageSelector mode=\{mode\} canvasRef=\{canvasRef\} \/>/);
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.language-selector\.in-game \{[^}]*top: 26px;[^}]*left:/);
   assert.doesNotMatch(css, /\.language-selector\.in-game \{[^}]*bottom:/);
-  assert.match(css, /@media \(max-width: 760px\)[\s\S]*\.language-selector\.in-game \.language-options button \{[^}]*width: 36px;[^}]*height: 30px/);
-  assert.match(css, /@media \(max-width: 760px\)[\s\S]*\.language-selector\.in-game \.language-options img \{[^}]*width: 28px;[^}]*height: 19px/);
+  assert.match(css, /@media \(max-width: 760px\)[\s\S]*\.language-selector\.in-game \.language-trigger \{[^}]*width: 36px;[^}]*height: 30px/);
+  assert.match(css, /@media \(max-width: 760px\)[\s\S]*\.language-selector\.in-game \.language-trigger img \{[^}]*width: 27px;[^}]*height: 18px/);
 });
 
 test('language selector avoids the mission card as the viewport narrows', () => {

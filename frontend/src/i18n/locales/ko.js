@@ -1,5 +1,6 @@
 export default Object.freeze({
   language: '언어',
+  languageSettings: '언어 설정',
   loading: '동글서울을 불러오는 중…',
   canvas: '동글서울 3D 화면. WASD 또는 방향키로 이동, 드래그로 시점 회전',
   kicker: '함께 사는 동글동글 주민 생활',
