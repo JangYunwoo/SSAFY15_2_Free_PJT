@@ -279,20 +279,20 @@ test('the first-car step opens the garage, then livelihood onboarding routes eve
   }
 });
 
-test('phase four ends with a guided duckboat run that allows solo or bot play', () => {
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 4, currentStep: 'TRY_TEAM_SPORT',
-    completedSteps: ['CONSULT_REALTOR', 'BUY_FIRST_HOME', 'PLACE_FIRST_FURNITURE', 'REPAY_STORY_LOAN', 'BUILD_NPC_AFFECTION'].map((stepCode) => ({ stepCode })),
+// Value: protects=4단계는 유지비 · 오리배 없이 집 꾸미기(아이템 하나 구매)로 끝난다; fails_when=체크리스트에 유지비 · 오리배가 남거나 집 꾸미기 안내 · 길 안내가 빠짐; seam=MainStory.mission
+test('phase four ends with decorating the first home from the Nonhyeon furniture shop or home decor', () => {
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 4, currentStep: 'DECORATE_FIRST_HOME',
+    completedSteps: ['CONSULT_REALTOR', 'BUY_FIRST_HOME', 'REPAY_STORY_LOAN'].map((stepCode) => ({ stepCode })),
     phases: [{ chapter: 4, title: '서울 정착', status: 'ACTIVE' }] };
 
   const mission = mainStory.mission();
-  assert.equal(mission.title, '한강에서 오리배 한 판 완주하기');
-  assert.match(mission.objective, /혼자 타거나 방에 참가.*봇/);
-  assert.deepEqual(mission.checklist.map(({ label, done, active }) => ({ label, done, active })).at(-1),
-    { label: '오리배 한 판', done: false, active: true });
+  assert.equal(mission.title, '집 꾸미기');
+  assert.match(mission.objective, /작은 아이템 하나라도 구매해서 집을 꾸며보자.*논현에 있는 가구점이나 홈데코/);
+  assert.deepEqual(mission.checklist.map(({ label, done, active }) => ({ label, done, active })),
+    [{ label: '몽실 사장과 집 상담', done: true, active: false }, { label: '첫 집 구매하기', done: true, active: false },
+      { label: '집 대출 상환하기', done: true, active: false }, { label: '집 꾸미기', done: false, active: true }]);
   assert.deepEqual(mainStory.presentation().buttons[0],
-    { action: 'main_story_job_duckboat', label: '오리배 선착장으로 길 안내' });
-  assert.match(engineSource, /kind === 'duckboat'[\s\S]*it\.game === 'duckboat'/);
-  assert.match(engineSource, /kind === 'duckboat' \? '한강 오리배 선착장'/);
+    { action: 'main_story_job_furniture_shop', label: '가구점으로 길 안내' });
 });
 
 test('actual train arrival reports the idempotent subway story event', () => {
@@ -474,7 +474,7 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
     1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '홍대 둘러보기', '레미와 대화'],
     2: ['면허 발급받기', '첫 자동차 만들기', '일반전 완주'],
     3: ['지하철 타고 보리에게 가기', '먹고살기 1/2 과일배달', '강남역 무대 유나 만나기', '먹고살기 2/2 미니게임', '첫 생활비 2000냥 모으기'],
-    4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '오리배 한 판'],
+    4: ['몽실 사장과 집 상담', '첫 집 구매하기', '집 대출 상환하기', '집 꾸미기'],
     5: ['주민 부탁 완료'],
     6: ['다섯 단서 조합', '석촌호수 러버덕 보기', '비밀 작업실 해금'],
   };
@@ -520,10 +520,10 @@ test('walking checkpoints are circles: anywhere inside the radius counts, outsid
 });
 
 test('chapter checklist marks only the first unfinished task active', () => {
-  mainStory.snapshot = { ...snapshot, currentChapter: 4, currentStep: 'SETTLE_UPKEEP',
-    completedSteps: [{ stepCode: 'CONSULT_REALTOR' }, { stepCode: 'BUY_FIRST_HOME' }, { stepCode: 'PLACE_FIRST_FURNITURE' }, { stepCode: 'REPAY_STORY_LOAN' }] };
+  mainStory.snapshot = { ...snapshot, currentChapter: 4, currentStep: 'REPAY_STORY_LOAN',
+    completedSteps: [{ stepCode: 'CONSULT_REALTOR' }, { stepCode: 'BUY_FIRST_HOME' }] };
   assert.deepEqual(mainStory.mission().checklist.map(({ done, active }) => ({ done, active })), [
-    { done: true, active: false }, { done: true, active: false }, { done: true, active: false },
+    { done: true, active: false }, { done: true, active: false },
     { done: false, active: true }, { done: false, active: false },
   ]);
 });

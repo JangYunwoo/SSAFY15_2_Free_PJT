@@ -47,6 +47,8 @@ public class StoryProgressionService {
     static final String SAVE_FOR_FIRST_CAR = "SAVE_FOR_FIRST_CAR";
     /** 2막 마무리: 집 · 차 주간 유지비를 내고도 잔액을 남긴다 (2번작업 5단계, UpkeepService). */
     static final String SETTLE_UPKEEP = "SETTLE_UPKEEP";
+    /** 4단계 마지막: 상환 뒤 집 꾸미기 아이템(가구점 가구 · 논현 홈데코) 하나 사기. 유지비 · 오리배 단계를 대신한다. */
+    static final String DECORATE_FIRST_HOME = "DECORATE_FIRST_HOME";
     /** 없어진 1장 왕복 단계 → 이어 갈 단계 (RETURN_WITH_DISCOVERY 는 finishChapterOne 이 끝낸다). */
     private static final Map<String, String> LEGACY_RETURN_STEPS = Map.of(
             "RETURN_AFTER_TOUR", "OPEN_MAP", "RETURN_AFTER_MAP", "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE",
@@ -726,13 +728,13 @@ public class StoryProgressionService {
                 setStep(playerId, 4, "BUY_FIRST_HOME");
                 p = progress(playerId);
             }
-            // 집 초대 · 김싸피 AI 대화는 필수에서 뺐음: 그 단계에 머물던 계정은 주민 부탁으로 넘긴다 (보상은 그대로).
-            // 상환 전에 그 단계로 온 예전 계정은 대출 상환부터 한다.
-            if (REMOVED_PHASE_FOUR_STEPS.contains(p.step())) {
-                setStepIf(playerId, 4, p.step(), hasStep(playerId, "REPAY_STORY_LOAN") ? "TRY_TEAM_SPORT" : "REPAY_STORY_LOAN");
+            // 집 초대 · 김싸피 AI 대화 · 주민 부탁 · 유지비 · 오리배는 4단계에서 뺐음: 그 단계에 머물던 계정은
+            // 상환을 마쳤으면 집 꾸미기로, 아니면 대출 상환부터 한다 (완료 기록 · 보상은 그대로).
+            if (REMOVED_PHASE_FOUR_STEPS.contains(p.step()) || List.of("BUILD_NPC_AFFECTION", SETTLE_UPKEEP, "TRY_TEAM_SPORT").contains(p.step())) {
+                setStepIf(playerId, 4, p.step(), hasStep(playerId, "REPAY_STORY_LOAN") ? DECORATE_FIRST_HOME : "REPAY_STORY_LOAN");
                 p = progress(playerId);
             }
-            // 가구 배치도 필수에서 뺐음 (집 꾸미기는 완료 조건이 아니다, 2번작업 5단계): 상환 전이면 상환, 끝났으면 유지비 정산으로.
+            // 예전 가구 배치 단계: 상환 전이면 상환, 끝났으면 집 꾸미기(구매)로.
             if ("PLACE_FIRST_FURNITURE".equals(p.step())) {
                 setStepIf(playerId, 4, p.step(), hasStep(playerId, "REPAY_STORY_LOAN") ? afterRepay() : "REPAY_STORY_LOAN");
                 p = progress(playerId);
@@ -753,36 +755,15 @@ public class StoryProgressionService {
                 setStepIf(playerId, 4, "REPAY_STORY_LOAN", afterRepay());
                 p = progress(playerId);
             }
-            // 유지비 정산 (2번작업 5단계): 4장 시작 뒤 주간 유지비를 한 번 내고, 지갑에 목표 잔액 이상을 남긴다. 음수면 관문을 끈다(롤백).
-            //  순서는 묻지 않는다 (1102): 낸 순간 잔액이 모자랐어도 그 뒤 지갑이 목표 이상이 되면 완료 — 예전엔 다음 주까지 막혔다
-            if (SETTLE_UPKEEP.equals(p.step())) {
-                UpkeepPaid paid = upkeepPaid(playerId, since);
-                UpkeepPaid later = paid == null && upkeepKeepBalance >= 0 ? upkeepThenBalance(playerId, since) : null;
-                if (upkeepKeepBalance < 0 || paid != null || later != null) {
-                    completeStep(playerId, 4, SETTLE_UPKEEP, paid != null
-                            ? Map.of("verifiedBy", "upkeep_settlements", "settlementId", paid.id().toString(), "balanceAfter", paid.balanceAfter())
-                            : later != null ? Map.of("verifiedBy", "upkeep_then_balance", "settlementId", later.id().toString(), "balanceNow", later.balanceAfter())
-                            : Map.of("gateDisabled", true));
-                    setStepIf(playerId, 4, SETTLE_UPKEEP, "TRY_TEAM_SPORT");
-                    p = progress(playerId);
-                }
+            // 집 꾸미기: 상환 뒤 가구 · 홈데코를 사면 HomeDecorBought 이벤트로 바로 끝난다 (homeDecorBought).
+            // 이벤트를 놓친 홈데코 구매는 원장으로 한 번 더 본다 (상환 전에 산 것은 세지 않는다).
+            if (DECORATE_FIRST_HOME.equals(p.step())) {
+                UUID decor = homeDecorSince(playerId, phaseStartedAt(playerId, 4, since));
+                if (decor != null) completeStep(playerId, 4, DECORATE_FIRST_HOME, Map.of("verifiedBy", "home_decor", "operationId", decor.toString()));
             }
-            // 4장 주민 부탁은 뺐음 (5장 '주민이랑 친해지기'와 같은 일, 1102): 그 단계에 머물던 계정은 오리배로 넘긴다.
-            if ("BUILD_NPC_AFFECTION".equals(p.step())) {
-                setStepIf(playerId, 4, "BUILD_NPC_AFFECTION", "TRY_TEAM_SPORT");
-                p = progress(playerId);
-            }
-            // 오리배는 4장에서 마지막으로 끝낸 단계 뒤부터 센다
-            if ("TRY_TEAM_SPORT".equals(p.step())
-                    && completedDuckboat(playerId, phaseStartedAt(playerId, 4, since))) {
-                completeStep(playerId, 4, "TRY_TEAM_SPORT", Map.of("verifiedBy", "duckboat_result"));
-            }
-            if (hasStep(playerId, "TRY_TEAM_SPORT") && gates.allowsEntry("ACT3")) {
-                rewardTreasure(playerId, 4, "SEOUL_TREASURE_4");
-                db.sql("UPDATE main_story_progress SET current_chapter=5,max_reached_chapter=GREATEST(max_reached_chapter,5),current_step='FULFILL_NPC_COMMISSION',updated_at=now() WHERE player_id=? AND current_chapter=4")
-                        .param(playerId).update();
-                // 2차 메인 완료: B급 전체 해금 + 스토리 체험 보상
-                rewardCoins(playerId, ACT2_B_EXPERIENCE, ACT2_B_EXPERIENCE_BELLS);
+            // 오리배를 이미 끝냈는데 3막 관문에 막혀 4장에 남은 예전 계정도 같이 넘긴다
+            if (hasStep(playerId, DECORATE_FIRST_HOME) || hasStep(playerId, "TRY_TEAM_SPORT")) {
+                finishChapterFour(playerId);
                 p = progress(playerId);
             }
         }
@@ -990,9 +971,41 @@ public class StoryProgressionService {
         return new Act1Income(((Number) row.get("sources")).intValue(), ((Number) row.get("net")).longValue());
     }
 
-    /** 상환 다음 단계: 유지비 관문이 켜져 있으면 유지비 정산, 아니면 오리배. */
+    /** 상환 다음 단계: 집 꾸미기 (유지비 · 오리배 단계는 4단계에서 뺐다). */
     private String afterRepay() {
-        return upkeepKeepBalance < 0 ? "TRY_TEAM_SPORT" : SETTLE_UPKEEP;
+        return DECORATE_FIRST_HOME;
+    }
+
+    /** 4단계 집 꾸미기: 상환 뒤 냥을 내고 산 가구 · 홈데코면 바로 완료하고 5단계로. 그 전 단계에서 산 것은 세지 않는다. */
+    @EventListener
+    @Transactional
+    public void homeDecorBought(HomeDecorBought event) {
+        if (!features.mainStory()) return;
+        Progress p = progress(event.playerId());
+        if (p == null || !"ACTIVE".equals(p.status()) || p.chapter() != 4 || !DECORATE_FIRST_HOME.equals(p.step())) return;
+        completeStep(event.playerId(), 4, DECORATE_FIRST_HOME, Map.of("verifiedBy", event.source(), "operationId", String.valueOf(event.operationId())));
+        finishChapterFour(event.playerId());
+    }
+
+    /** 4단계 완료: 보물 4 · 2막 B 체험 보상과 함께 5단계 주민이랑 친해지기로 (3막 관문이 닫혀 있으면 머문다). */
+    private void finishChapterFour(UUID playerId) {
+        if (!gates.allowsEntry("ACT3")) return;
+        rewardTreasure(playerId, 4, "SEOUL_TREASURE_4");
+        int moved = db.sql("UPDATE main_story_progress SET current_chapter=5,max_reached_chapter=GREATEST(max_reached_chapter,5),current_step='FULFILL_NPC_COMMISSION',updated_at=now() WHERE player_id=? AND current_chapter=4")
+                .param(playerId).update();
+        // 2차 메인 완료: B급 전체 해금 + 스토리 체험 보상
+        if (moved > 0) rewardCoins(playerId, ACT2_B_EXPERIENCE, ACT2_B_EXPERIENCE_BELLS);
+    }
+
+    /** since 뒤 냥을 내고 한 논현 홈데코 꾸미기 작업 (없으면 null). 가구 구매는 이벤트로만 센다 (customization_stock 에 산 시각이 없다). */
+    private UUID homeDecorSince(UUID playerId, Instant since) {
+        return db.sql("""
+                SELECT o.id FROM business_operations o
+                 WHERE o.actor_player_id=? AND o.status='COMMITTED' AND o.created_at>=?
+                   AND o.operation_type IN ('HOME_WALLPAPER','HOME_FLOOR','HOME_DOOR','HOME_STAIRS')
+                   AND EXISTS (SELECT 1 FROM coin_transactions t WHERE t.business_operation_id=o.id AND t.amount<0)
+                 ORDER BY o.created_at LIMIT 1
+                """).params(playerId, Timestamp.from(since)).query(UUID.class).optional().orElse(null);
     }
 
     public record UpkeepPaid(UUID id, long balanceAfter) {}
@@ -1003,16 +1016,6 @@ public class StoryProgressionService {
                 SELECT id,balance_after FROM upkeep_settlements WHERE player_id=? AND created_at>=? AND balance_after>=?
                  ORDER BY created_at LIMIT 1
                 """).params(playerId, Timestamp.from(since), Math.max(0, upkeepKeepBalance))
-                .query((rs, i) -> new UpkeepPaid(rs.getObject(1, UUID.class), rs.getLong(2))).optional().orElse(null);
-    }
-
-    /** since 뒤 유지비를 한 번이라도 냈고 지금 지갑이 목표 이상이면 그 첫 정산 + 지금 잔액 (없으면 null). */
-    private UpkeepPaid upkeepThenBalance(UUID playerId, Instant since) {
-        return db.sql("""
-                SELECT s.id, p.coin_balance FROM upkeep_settlements s JOIN players p ON p.id=s.player_id
-                 WHERE s.player_id=? AND s.created_at>=? AND p.coin_balance>=?
-                 ORDER BY s.created_at LIMIT 1
-                """).params(playerId, Timestamp.from(since), upkeepKeepBalance)
                 .query((rs, i) -> new UpkeepPaid(rs.getObject(1, UUID.class), rs.getLong(2))).optional().orElse(null);
     }
 
@@ -1197,16 +1200,6 @@ public class StoryProgressionService {
     }
     private boolean completedNpcRequest(UUID id, Instant since) { return db.sql("SELECT EXISTS(SELECT 1 FROM npc_requests WHERE player_id=? AND state='done' AND done_at>=?)")
             .params(id, Timestamp.from(since)).query(Boolean.class).single(); }
-    private boolean completedDuckboat(UUID id, Instant since) { return db.sql("""
-            SELECT EXISTS(
-                SELECT 1 FROM minigame_runs
-                 WHERE player_id=? AND game_id='duckboat'
-                   AND status NOT IN ('OPEN','ABANDONED') AND started_at>=?
-                UNION ALL
-                SELECT 1 FROM duckboat_room_results
-                 WHERE player_id=? AND created_at>=?
-            )
-            """).params(id, Timestamp.from(since), id, Timestamp.from(since)).query(Boolean.class).single(); }
     private UUID vehiclePurchase(UUID id, Instant since) { return db.sql("""
             SELECT c.id FROM coin_transactions c
              WHERE c.player_id=? AND c.amount<0 AND c.created_at>=?

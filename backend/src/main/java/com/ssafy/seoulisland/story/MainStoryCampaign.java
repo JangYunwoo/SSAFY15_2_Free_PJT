@@ -36,8 +36,7 @@ public final class MainStoryCampaign {
                     new Step("CONSULT_REALTOR", "부동산 상담", "player_profiles.story"),
                     new Step("BUY_FIRST_HOME", "대출 끼고 첫 집 구매", "loans+coin_transactions:PROPERTY_BUY"),
                     new Step("REPAY_STORY_LOAN", "대출 한 번 상환", "coin_transactions:LOAN_REPAY"),
-                    new Step("SETTLE_UPKEEP", "집 · 차 유지비 내고 잔액 남기기", "upkeep_settlements:balance_after"),
-                    new Step("TRY_TEAM_SPORT", "오리배 한 판", "duckboat_room_results|minigame_runs"))),
+                    new Step("DECORATE_FIRST_HOME", "집 꾸미기 아이템 하나 구매", "HomeDecorBought|business_operations:HOME_*"))),
             new Act("ACT3", "3막 · 서울섬의 모든 삶을 경험하다", "콘텐츠 스탬프의 필수 칸을 모두 채운다 (전투 · 협동 · 카지노 체험 포함, 혼자서도 가능)", List.of(5, 6), "ACT2", false, List.of(
                     new Step("FULFILL_NPC_COMMISSION", "주민이랑 친해지기", "npc_requests:done"),
                     new Step("COMBINE_CLUES", "다섯 보물 단서 조합", "player_treasures"),

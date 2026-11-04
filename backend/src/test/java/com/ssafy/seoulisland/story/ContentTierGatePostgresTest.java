@@ -67,13 +67,13 @@ class ContentTierGatePostgresTest {
     }
 
     @Test
-    void theTeamSportMissionOpensDuckboatWithoutUsingATaste() {
-        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='TRY_TEAM_SPORT' WHERE player_id=?", playerId);
+    void chapterFourNoLongerOpensDuckboatAsAMission() {
+        // 4장 오리배 단계는 집 꾸미기로 바뀌었다: 오리배는 B급 해금(2막 완료) 전엔 맛보기로만 한 판
+        jdbc.update("UPDATE main_story_progress SET current_chapter=4,current_step='DECORATE_FIRST_HOME' WHERE player_id=?", playerId);
 
+        assertThat(story.get(playerId).missionContent()).doesNotContain("duckboat", "duckboatmulti");
         var ticket = minigames.start(playerId, "duckboat", null, true);
-        assertThat(ticket.taste()).isFalse();
-        assertThat(story.get(playerId).missionContent()).contains("duckboat", "duckboatmulti");
-        assertThat(story.get(playerId).tastedToday()).isEmpty();
+        assertThat(ticket.taste()).isTrue();
     }
 
     @Test

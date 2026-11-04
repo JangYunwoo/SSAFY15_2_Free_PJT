@@ -35,7 +35,7 @@ public class AdminStoryOpsService {
                     "EXPLORE_HONGDAE", "TALK_TO_LOCAL"),
             2, List.of("GET_DRIVING_LICENSE", "CREATE_STARTER_VEHICLE", "COMPLETE_FIRST_RACE"),
             3, List.of("RIDE_TO_BORI", "TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "EARN_ACT1_INCOME"),
-            4, List.of("CONSULT_REALTOR", "BUY_FIRST_HOME", "REPAY_STORY_LOAN", "SETTLE_UPKEEP", "TRY_TEAM_SPORT"),
+            4, List.of("CONSULT_REALTOR", "BUY_FIRST_HOME", "REPAY_STORY_LOAN", "DECORATE_FIRST_HOME"),
             5, List.of("FULFILL_NPC_COMMISSION"),
             6, List.of("COMBINE_CLUES", "CLUE_JAMSIL"));
 

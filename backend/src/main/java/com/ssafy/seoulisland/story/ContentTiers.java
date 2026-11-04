@@ -67,10 +67,8 @@ public final class ContentTiers {
             // 2단계 첫 자동차: 면허 → 서버 판정 첫 레이스 (예전 순서로 3단계 운전에 있던 진행자도)
             Map.entry("GET_DRIVING_LICENSE", Mission.of(List.of(2, 3), "RACING")),
             Map.entry("CREATE_STARTER_VEHICLE", Mission.of(List.of(2), "RACING")),
-            Map.entry("COMPLETE_FIRST_RACE", Mission.of(List.of(2, 3), "RACING")),
-            // 3장 (v2 S8): 도봉 레이싱 센터 카트 한 판
-            // 4장 (v2 S9): 오리배 한 판 (방 또는 미니게임 · 봇 인정). 축구는 선택 의뢰라 넣지 않는다
-            Map.entry("TRY_TEAM_SPORT", Mission.of(4, "duckboat", "duckboatmulti")));
+            Map.entry("COMPLETE_FIRST_RACE", Mission.of(List.of(2, 3), "RACING")));
+            // 4장 오리배 한 판은 메인에서 뺐다 (집 꾸미기로 바뀜) → 오리배는 원래 등급대로 열린다
 
     /**
      * 맛보기(하루 한 판, 보상 · 랭킹 · 시즌 없음)를 지원하는 콘텐츠. 서버가 "이번 판은 맛보기"를 확실히 표시하고

@@ -50,7 +50,7 @@ class StoryFirstHomePacingPostgresTest extends StoryPacingFixture {
         assertThat(at49.path("stepProgress").path("current").asLong()).isEqualTo(490);
 
         u.repay(loan, 10, "to50", 201);
-        assertThat(u.step()).as("50% 통과").isEqualTo("SETTLE_UPKEEP");
+        assertThat(u.step()).as("50% 통과").isEqualTo("DECORATE_FIRST_HOME");
         assertThat(u.completions("REPAY_STORY_LOAN")).isOne();
         // 다시 조회해도 단계 · 보상은 한 번
         u.step(); u.step();
@@ -139,9 +139,9 @@ class StoryFirstHomePacingPostgresTest extends StoryPacingFixture {
             pool.shutdownNow();
         }
         assertThat(principalLeft(loan)).isEqualTo(200);
-        assertThat(u.step()).as("유지비 정산 전이라 한 단계만").isEqualTo("SETTLE_UPKEEP");
+        assertThat(u.step()).as("집 꾸미기 전이라 한 단계만").isEqualTo("DECORATE_FIRST_HOME");
         assertThat(u.completions("REPAY_STORY_LOAN")).isOne();
-        assertThat(u.completions("SETTLE_UPKEEP")).isZero();
+        assertThat(u.completions("DECORATE_FIRST_HOME")).isZero();
         u.noDuplicateRewardsAndLedgerHolds();
     }
 
@@ -154,8 +154,8 @@ class StoryFirstHomePacingPostgresTest extends StoryPacingFixture {
         // 예전 규칙으로 1냥만 갚고 넘어간 계정 (상환 완료 기록이 있음)
         past.repay(loan, 1, "legacy-one", 201);
         past.complete(4, "REPAY_STORY_LOAN", "1 minute");
-        db.sql("UPDATE main_story_progress SET current_step='SETTLE_UPKEEP' WHERE player_id=?").param(past.player).update();
-        assertThat(past.step()).isEqualTo("SETTLE_UPKEEP");
+        db.sql("UPDATE main_story_progress SET current_step='DECORATE_FIRST_HOME' WHERE player_id=?").param(past.player).update();
+        assertThat(past.step()).isEqualTo("DECORATE_FIRST_HOME");
 
         db.sql("UPDATE main_story_progress SET current_chapter=5,max_reached_chapter=5,current_step='FULFILL_NPC_COMMISSION' WHERE player_id=?")
                 .param(past.player).update();

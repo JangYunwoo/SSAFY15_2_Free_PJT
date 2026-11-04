@@ -379,8 +379,8 @@ class AdminMainStoryApiTest {
         assertThat(fx().call(admin, "POST", movePath, Map.of("chapter", 3, "step", "MEET_YUNA", "reason", "다시")).body())
                 .containsEntry("changed", false);
         // 앞 단계로 건너뛰기: 보상 없음
-        Res jump = fx().call(admin, "POST", movePath, Map.of("chapter", 4, "step", "SETTLE_UPKEEP", "reason", "유지비 QA"));
-        assertThat(jump.body()).containsEntry("chapter", 4).containsEntry("step", "SETTLE_UPKEEP");
+        Res jump = fx().call(admin, "POST", movePath, Map.of("chapter", 4, "step", "DECORATE_FIRST_HOME", "reason", "집 꾸미기 QA"));
+        assertThat(jump.body()).containsEntry("chapter", 4).containsEntry("step", "DECORATE_FIRST_HOME");
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, id)).isEqualTo(coins);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=?", Integer.class, id)).isEqualTo(claims);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE admin_player_id=? AND action='MAIN_STORY_MOVE'",
@@ -389,7 +389,7 @@ class AdminMainStoryApiTest {
                 String.class, admin.playerId())).contains("\"rewardsGranted\": 0", "previous");
 
         // 잘못된 요청 · 6장 전 막 이동 · 본편 완료 계정
-        assertThat(fx().call(admin, "POST", movePath, Map.of("chapter", 2, "step", "SETTLE_UPKEEP", "reason", "이동 QA")).code()).isEqualTo("INVALID_STORY_STEP");
+        assertThat(fx().call(admin, "POST", movePath, Map.of("chapter", 2, "step", "DECORATE_FIRST_HOME", "reason", "이동 QA")).code()).isEqualTo("INVALID_STORY_STEP");
         assertThat(fx().call(admin, "POST", movePath, Map.of("chapter", 2, "step", "TRY_DELIVERY")).code()).isEqualTo("INVALID_REQUEST");
         assertThat(fx().call(admin, "POST", movePath, Map.of("act", "ACT4", "reason", "이동 QA")).code()).isEqualTo("MAIN_STORY_NOT_CLEARED");
         jdbc.update("UPDATE main_story_progress SET status='COMPLETED',current_chapter=6,current_step='COMPLETED',completed_at=now() WHERE player_id=?", id);
