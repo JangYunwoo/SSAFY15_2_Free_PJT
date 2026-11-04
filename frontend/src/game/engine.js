@@ -669,7 +669,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const others = new Others(world, tags, { where });
   const placeLabels = new PlaceLabels(world, tags);
   let sharedVehicle = null; // 다른 주민에게 보여 줄 내 AI 차 id (그린 차·기본 차면 null) · 서버가 다시 확인함
-  const peopleToasts = new PeopleToasts(toast); // 입장 · 퇴장 알림: 3초 안에 여럿이면 "○○님 외 N명" (S1, 설계 A-4)
+  // 입장 · 퇴장 알림: 3초 안에 여럿이면 "○○님 외 N명" (S1, 설계 A-4). 미니게임 중엔 띄우지 않음 (1104: 퍼레이드 동작 칸을 가림)
+  const peopleToasts = new PeopleToasts((text) => { if (mode !== 'mini') toast(text); });
   const net = new IslandNet({
     // ride: 끊기기 전에 동승 · 운전 중 동승자가 있었음 → 새 서버가 "서버가 바뀌어 동승이 끝남" 수를 셈 (14번 T8 지표만)
     hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose(), vehicle: sharedVehicle, rental: licenseRentalCar.active || undefined, ride: rideHint() }),
