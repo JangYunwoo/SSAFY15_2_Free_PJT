@@ -102,7 +102,7 @@ class StoryReviewApiTest {
             at = r.body();
             moves++;
             if (moves == 7) {  // 1장 마지막 → 2장 첫 단계 (1장 7단계: 1102 첫 장소 발견 단계 없앰)
-                assertThat(at).containsEntry("chapter", 2).containsEntry("step", "WALKING_CHALLENGE");
+                assertThat(at).containsEntry("chapter", 2).containsEntry("step", "GET_DRIVING_LICENSE");
                 assertThat(jdbc.queryForObject("""
                         SELECT evidence_json->>'reviewSkip' FROM main_story_step_completions WHERE player_id=? AND step_code='TALK_TO_LOCAL'
                         """, String.class, id)).isEqualTo("true");

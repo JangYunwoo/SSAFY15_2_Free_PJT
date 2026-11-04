@@ -31,7 +31,7 @@ public class StoryProgressionService {
     private static final Set<String> SUBWAY_STATIONS = Set.of("cityhall", "hongdae", "sindorim", "sadang", "gangnam", "jamsil", "wangsimni");
     /** 1막 마무리 단계: 서로 다른 수입 원장 3종 + 순수입 목표 (2번작업 4단계). */
     static final String ACT1_INCOME_STEP = "EARN_ACT1_INCOME";
-    /** 2단계 첫 자동차: 두 발 레이스 → 면허 → 정면 · 측면 첫 자동차 → 일반전 → 아이템전. */
+    /** 2단계 첫 자동차: 면허 → 정면 · 측면 첫 자동차 → 일반전 → 아이템전 (두 발 레이스는 뺐다 · 머문 계정은 면허로). */
     public static final String CREATE_STARTER_VEHICLE = "CREATE_STARTER_VEHICLE";
     /** 2단계(예전 순서로 3단계 운전에 있던 진행자는 3단계)의 운전 단계. 같은 전이 코드를 쓴다. */
     private static final Set<String> DRIVING_STEPS = Set.of("WALKING_CHALLENGE", "GET_DRIVING_LICENSE", CREATE_STARTER_VEHICLE,
@@ -629,9 +629,9 @@ public class StoryProgressionService {
         }
         if (p != null && p.chapter() == 2 && CREATE_STARTER_VEHICLE.equals(p.step())) {
             if (hasStep(playerId, CREATE_STARTER_VEHICLE)) afterStarterVehicle(playerId);
-            // 2·3단계 하위 퀘스트 교체 전 '첫 자동차'에 바로 들어온 진행자: 두 발 레이스 · 면허부터 (아직 차를 안 만들었다)
+            // 2·3단계 하위 퀘스트 교체 전 '첫 자동차'에 바로 들어온 진행자: 면허부터 (아직 차를 안 만들었다)
             else if (!hasStep(playerId, "GET_DRIVING_LICENSE"))
-                setStepIf(playerId, 2, CREATE_STARTER_VEHICLE, hasStep(playerId, "COMPLETE_WALKING_CHALLENGE") ? "GET_DRIVING_LICENSE" : "WALKING_CHALLENGE");
+                setStepIf(playerId, 2, CREATE_STARTER_VEHICLE, "GET_DRIVING_LICENSE");
             p = progress(playerId);
         }
         if (p != null && p.chapter() == 3 && LIVELIHOOD_STEPS.contains(p.step())) {
@@ -684,7 +684,8 @@ public class StoryProgressionService {
             int chapter = p.chapter();
             Instant since = phaseStartedAt(playerId, chapter - 1, p.startedAt());
             // 첫 차 그리기 · 장착은 필수에서 뺐음: 머물던 계정은 면허 시험부터 (완료 기록 · 보상은 그대로).
-            if (REMOVED_PHASE_THREE_STEPS.contains(p.step())) {
+            // 두 발 레이스는 메인에서 뺐다: 그 단계에 머문 계정은 면허 시험으로 (체크포인트 기록은 그대로)
+            if (REMOVED_PHASE_THREE_STEPS.contains(p.step()) || "WALKING_CHALLENGE".equals(p.step())) {
                 setStepIf(playerId, chapter, p.step(), "GET_DRIVING_LICENSE");
                 p = progress(playerId);
             }
@@ -817,7 +818,7 @@ public class StoryProgressionService {
                         + "광화문광장 옆 서울시청 민원실에 가서 1,000냥을 받아 가세요.");
         rewardTreasure(playerId, 1, "SEOUL_TREASURE_1");
         db.sql("""
-                UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='WALKING_CHALLENGE',
+                UPDATE main_story_progress SET current_chapter=2,max_reached_chapter=GREATEST(max_reached_chapter,2),current_step='GET_DRIVING_LICENSE',
                   consecutive_failures=0,assist_level=0,updated_at=now()
                  WHERE player_id=? AND current_chapter=1 AND current_step=?
                 """).params(playerId, fromStep).update();
@@ -955,7 +956,7 @@ public class StoryProgressionService {
         boolean met(long target) { return sources >= ACT1_INCOME_SOURCES && net >= target; }
     }
 
-    /** 2단계 완료: 두 발 레이스 · 면허 · 첫 자동차 · 일반전 · 아이템전을 마치면 3단계 먹고살기로. */
+    /** 2단계 완료: 면허 · 첫 자동차 · 일반전 · 아이템전을 마치면 3단계 먹고살기로. */
     private void finishChapterTwo(UUID playerId) {
         if (!gates.allowsEntry("ACT2")) return;
         rewardTreasure(playerId, 2, "SEOUL_TREASURE_2");
