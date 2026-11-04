@@ -63,6 +63,12 @@ export function stonePlanter(M, x, z, seed = 1) {
   flowerPot(M, { x0: x - 0.18, x1: x + 0.18, z0: z - 0.05, z1: z + 0.05, y: 0.32, n: 2, k: 0.75, seed: seed + 7, kinds: ['cosmos', 'tulip'] });
 }
 
+// 지도에서 꼭 보여야 하는 곳 (1104: 큰 지도에서 '도봉운전면허시험장' 이름이 노원구 · 도봉구 · 서울창포원 이름에 밀려 안 보였음)
+//  mapLabel: 지도 이름표 (검색 이름은 그대로) · mapPriority: 구 이름(2)보다 먼저 자리를 잡음
+export const MAP_PIN_EMPHASIS = Object.freeze({
+  license: Object.freeze({ mapLabel: '운전면허시험장', mapPriority: 3 }),
+});
+
 export function buildLandmarks(world, map) {
   VC = vcMat();
   world.markers = [];
@@ -103,10 +109,10 @@ export function buildLandmarks(world, map) {
     // 설명 안내판이 없는 랜드마크(홍대 인형뽑기 등)는 landmarkSites.js 한글 이름 ('동네 (이름)' 이면 괄호 안) · 없으면 id
     if (!places.has(l.id)) places.set(l.id, { name: siteName(l.id), x: l.x + (l.door?.[0] || 0), z: l.z + (l.door?.[1] || 0) });
   }
-  // 지도 표시용 · a: 장소 라벨 자리 (랜드마크 가운데 꼭대기, 크기)
+  // 지도 표시용 · a: 장소 라벨 자리 (랜드마크 가운데 꼭대기, 크기) · MAP_PIN_EMPHASIS: 지도 이름표를 짧게 · 먼저 (구 이름에 가리지 않게)
   world.landmarkPins = [...places].map(([id, p]) => {
     const m = L[id];
-    return { id, ...p, a: { x: m.x, z: m.z, y: Number.isFinite(tops[id]) ? tops[id] : 2, hw: m.hw, hd: m.hd } };
+    return { id, ...p, ...MAP_PIN_EMPHASIS[id], a: { x: m.x, z: m.z, y: Number.isFinite(tops[id]) ? tops[id] : 2, hw: m.hw, hd: m.hd } };
   });
   world.guLabels = GU.map((g) => ({ name: g.name, x: g.c[0], z: g.c[1] }));
 }

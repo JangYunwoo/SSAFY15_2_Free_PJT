@@ -1,13 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { ui, useUi } from '../game/ui.js';
+import { useUi } from '../game/ui.js';
 import { mainStory } from '../game/mainStory.js';
 import { COACH_STEPS, coachReady, coachSeen, markCoachSeen, bubblePlace } from '../game/coachMarksScript.js';
 
 // 첫 화면 HUD 를 하나씩 짚어 주는 스포트라이트 (coachMarksScript.js)
 export default function CoachMarks({ engine }) {
   const accountId = useUi((s) => s.account?.id || null);
-  const replay = useUi((s) => s.coachMarksReplay || 0);
   const story = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const ready = useUi((s) => coachReady(s, story));
   const [open, setOpen] = useState(false);
@@ -18,15 +17,18 @@ export default function CoachMarks({ engine }) {
 
   // 처음 들어왔을 때 한 번 (조금 기다려 HUD 가 자리 잡은 뒤)
   useEffect(() => {
-    if (open || !ready || (coachSeen(accountId) && !replay)) return undefined;
-    const t = setTimeout(() => { setI(0); setOpen(true); }, 900);
+    if (open || !ready || coachSeen(accountId)) return undefined;
+    const t = setTimeout(() => {
+      if (coachSeen(accountId)) return;
+      markCoachSeen(accountId);
+      setI(0);
+      setOpen(true);
+    }, 900);
     return () => clearTimeout(t);
-  }, [open, ready, accountId, replay]);
+  }, [open, ready, accountId]);
 
   const close = () => {
-    markCoachSeen(accountId);
     setOpen(false); setRect(null);
-    ui.set({ coachMarksReplay: 0 });
     engine?.setTutorialDialogOpen(false);
   };
   // 대상이 화면에 없으면(손님은 미션 카드 없음 등) 그 단계는 건너뜀

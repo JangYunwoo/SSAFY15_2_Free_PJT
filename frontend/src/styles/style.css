@@ -621,8 +621,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .main-story-card-tools .content-passport-toggle[aria-expanded="true"] { background: #3f6fd8; color: #fff; }
 .main-story-card-tools .content-passport-toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* 설명은 최대 3줄 (눌러서 전체) */
-.main-story-objective p.main-story-objective-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; cursor: pointer; }
-.main-story-objective p.main-story-objective-text.open { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+.main-story-objective-text { white-space: pre-line; overflow-wrap: anywhere; }
 .main-story-jobs li.summary { color: var(--greenDk); }
 .main-story-jobs li > button { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .main-story-conditions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -998,7 +997,8 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .bag-coins b.minus { color: #E0628A; }
 #bell small { font-size: 11px; opacity: .6; }
 /* 로그인 풀림 안내 */
-#expiredPanel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 32px)); z-index: 30; text-align: center; pointer-events: auto; }
+#expiredOverlay { position: fixed; inset: 0; z-index: 11000; display: grid; place-items: center; pointer-events: auto; touch-action: none; }
+#expiredPanel { position: relative; width: min(380px, calc(100vw - 32px)); text-align: center; pointer-events: auto; }
 #expiredPanel h2 { margin: 0 0 6px; font-size: 22px; font-weight: var(--weight); }
 #expiredPanel p { margin: 0 0 16px; color: var(--sub); line-height: 1.6; }
 .rank-select { width: 100%; font: inherit; font-size: 16px; color: var(--fg); background: var(--chip); border: none; border-radius: 999px; padding: 8px 14px; margin-bottom: 10px; outline: none; }

@@ -125,6 +125,16 @@ test('main story panel reserves mobile HUD space and scrolls content internally'
   assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-jobs\s*\{[^}]*grid-template-columns:\s*repeat\(2,/);
 });
 
+test('story objectives render in full without a separate expand action', async () => {
+  const main = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  const post = await readFile(new URL('../src/components/PostStoryMission.jsx', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(main, /<p className="main-story-objective-text">\{mission\.objective\}<\/p>/);
+  assert.match(post, /<p className="main-story-objective-text">\{card\.objective\}<\/p>/);
+  assert.match(css, /\.main-story-objective-text\s*\{[^}]*overflow-wrap:\s*anywhere;/);
+  assert.doesNotMatch(css, /\.main-story-objective[^{}]*\{[^}]*line-clamp/);
+});
+
 // Value: protects=chat remains available independently of the expandable story sidebar; seam=style.css; no_claim=exact pixel gap
 test('expanded story panel does not clip the independent chat controls', async () => {
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');

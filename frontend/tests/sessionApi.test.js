@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { call, invalidateSession, onSessionExpired } from '../src/api/v1.js';
+import { call, expireSession, invalidateSession, onSessionExpired } from '../src/api/v1.js';
 import { PendingActions } from '../src/game/questActions.js';
 const response = (data, status = 200) => new Response(JSON.stringify(data), { status });
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
@@ -83,6 +83,22 @@ test('late old-session CSRF and 401 responses cannot affect the next account', a
   const read = call('GET', '/me/wallet'); invalidateSession();
   oldGet.resolve(response({ code: 'UNAUTHENTICATED' }, 401));
   await assert.rejects(read); assert.equal(expired, 0); off();
+});
+
+test('a displaced tab cannot read, spend, or log out the shared cookie until it logs in again', async () => {
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, method: options.method });
+    return response({ ok: true });
+  };
+  expireSession('duplicate');
+  for (const [method, path] of [['GET', '/me/wallet'], ['POST', '/casino/chips/exchange'], ['POST', '/auth/logout']]) {
+    await assert.rejects(call(method, path), { code: 'DUPLICATE_TAB' });
+  }
+  assert.equal(requests.length, 0);
+  await call('POST', '/auth/login', { loginId: 'same', password: 'password123' });
+  await call('GET', '/me/wallet');
+  assert.deepEqual(requests.map((r) => r.method), ['POST', 'GET']);
 });
 
 test('pending write key is reused for the same member and action, isolated otherwise, without browser storage', () => {

@@ -41,6 +41,8 @@ final class Resident {
     long nameCheckedAt;
     /** 로그인 세션으로 들어온 회원 (WebSocket 을 열 때 세션에서 꺼냄, 보낸 값은 안 믿음). 손님이면 null · 닉네임을 바꾸면 Island.renamed 가 새 이름으로 갈아 끼움 */
     PlayerPrincipal member;
+    /** 같은 회원의 다른 탭과 이 탭의 재접속을 구별하는 페이지별 표 */
+    String tabId = "";
     String name = "";
     Map<String, Object> look = new LinkedHashMap<>();
 
