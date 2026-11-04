@@ -133,6 +133,28 @@ class VoiceRoutingTest(unittest.TestCase):
             response.headers = {}
             self.assertNotIn("voiceDesignApplied", r.tts({"text": "hello"}))
 
+    def test_reference_requires_ack_and_falls_back_for_old_worker(self):
+        from unittest.mock import patch
+        import json
+        r = make()
+        wav = b"RIFF" + bytes(4) + b"WAVE" + bytes(8)
+        reference = {"audio": "encoded", "text": "안녕"}
+        with patch("urllib.request.urlopen") as open_url:
+            response = open_url.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = wav
+            response.headers = {}
+            self.assertEqual(r.tts({"text": "hello", "voiceReference": reference}), {"unavailable": True})
+            response.headers = {"X-NPC-Voice-Reference-Applied": "true"}
+            self.assertTrue(r.tts({"text": "hello", "speed": 1.4, "voiceReference": reference})["voiceReferenceApplied"])
+            body = json.loads(open_url.call_args.args[0].data)
+            self.assertEqual((body["voiceReference"], body["speed"]), (reference, 1.4))
+        with patch.object(relay, "request", return_value=(400, b"")):
+            self.assertEqual(r.tts({"text": "hello", "voiceReference": reference}), {"unavailable": True})
+        with patch.object(relay, "request") as request:
+            self.assertEqual(r.tts({"text": "hello", "voiceReference": reference, "voiceDesign": {}}), {"unavailable": True})
+            request.assert_not_called()
+
     def test_prebake_forwards_the_selected_npc_code(self):
         import json
         import runpy

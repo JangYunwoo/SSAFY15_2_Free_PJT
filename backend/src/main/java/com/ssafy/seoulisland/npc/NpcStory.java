@@ -218,7 +218,6 @@ final class NpcStory {
         put(m, 2, "GET_DRIVING_LICENSE", "장내기능시험", null, "도봉 운전면허시험장에서 합격하기");
         put(m, 2, "CREATE_STARTER_VEHICLE", "첫 자동차 만들기", null, "차고에서 정면과 측면을 모두 입력해 첫 자동차 저장하기");
         put(m, 2, "COMPLETE_FIRST_RACE", "첫 레이스", null, "도봉 레이싱 센터에서 카트 한 판 완주하기");
-        put(m, 2, "COMPLETE_ITEM_RACE", "아이템전", null, "도봉 레이싱 센터에서 아이템전 한 판 완주하기");
         put(m, 3, "RIDE_TO_BORI", "지하철로 보리에게", null, "가까운 역에서 2호선을 타고 왕십리역에서 내려 보리에게 가기");
         put(m, 3, "TRY_DELIVERY", "보리 배달", "음식", "농부의마켓 보리의 과일 심부름하기");
         put(m, 3, "MEET_YUNA", "유나 만나기", "꿈", "강남역 무대에서 유나 만나기");

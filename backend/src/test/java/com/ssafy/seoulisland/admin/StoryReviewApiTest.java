@@ -168,7 +168,7 @@ class StoryReviewApiTest {
         assertThat(fx().call(admin, "PUT", modePath(id), Map.of("enabled", true, "reason", "옛 단계")).status()).isEqualTo(200);
         assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "next")).body()).containsEntry("position", "3:RIDE_TO_BORI");
         jdbc.update("UPDATE main_story_progress SET current_step='RECEIVE_FIRST_VEHICLE' WHERE player_id=?", id);
-        assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "prev")).body()).containsEntry("position", "2:COMPLETE_ITEM_RACE");
+        assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "prev")).body()).containsEntry("position", "2:COMPLETE_FIRST_RACE");
     }
 
     private Map<String, Object> ledger(UUID id) {

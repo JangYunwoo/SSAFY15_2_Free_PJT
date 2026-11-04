@@ -22,4 +22,13 @@ export default Object.freeze({
   currency: 'Nyang',
   'residents.one': '{count} resident',
   'residents.other': '{count} residents',
+  graphicsGuideTitle: 'Check Chrome graphics acceleration',
+  graphicsGuideDescription: 'Donggle Seoul’s 3D view may run slowly or fail to open in your current setup.',
+  graphicsGuideOpen: 'In Chrome, open ⋮ → Settings → System.',
+  graphicsGuideEnable: 'Turn on “Use graphics acceleration when available.”',
+  graphicsGuideRestart: 'Relaunch Chrome and open Donggle Seoul again.',
+  graphicsGuideClose: 'Close',
+  graphicsGuideCopy: 'Copy settings address',
+  graphicsGuideCopied: 'Copied. Paste the address into Chrome’s address bar.',
+  graphicsGuideCopyFailed: 'Select and copy the address above.',
 });

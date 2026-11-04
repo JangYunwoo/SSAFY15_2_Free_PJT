@@ -56,7 +56,7 @@ class StoryAccessGatePostgresTest {
                     assertThat(e.code()).isEqualTo(ErrorCode.INVALID_STATE_TRANSITION);
                     assertThat(e.details()).containsEntry("reason", "STORY_GARAGE_LOCKED");
                 })
-                .hasMessageContaining("첫 자동차");
+                .hasMessageContaining("서울 상경");
         assertThat(story.get(playerId).unlockedContent()).doesNotContain(StoryAccessGate.AUTO_MOVE, StoryAccessGate.GARAGE);
     }
 

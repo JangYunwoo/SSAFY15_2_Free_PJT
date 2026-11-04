@@ -133,7 +133,8 @@ test('language selector opens a labelled picker and restores game focus after ch
   assert.match(selector, /setLanguage\(item\.code\);\s*setOpen\(false\);\s*const focusTarget = inGame \? canvasRef\.current : trigger\.current;/);
   assert.match(selector, /focusTarget\?\.focus\(\{ preventScroll: true \}\)/);
   const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
-  assert.match(app, /<LanguageSelector mode=\{mode\} canvasRef=\{canvasRef\} \/>/);
+  assert.match(app, /const firstTutorialActive = useUi\(\(s\) => s\.mode === 'world' && !!s\.firstTutorial\)/);
+  assert.match(app, /\{!firstTutorialActive && <LanguageSelector mode=\{mode\} canvasRef=\{canvasRef\} \/>\}/);
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.language-selector\.in-game \{[^}]*top: 26px;[^}]*left:/);
   assert.doesNotMatch(css, /\.language-selector\.in-game \{[^}]*bottom:/);

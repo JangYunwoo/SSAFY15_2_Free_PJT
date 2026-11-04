@@ -18,6 +18,8 @@ workflow:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "master"'
     - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
 
+    - if: &oracle_test_push '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "develop" && $CI_COMMIT_REF_PROTECTED == "true" && $ORACLE_TEST_DEPLOY_ENABLED == "true"'
+
 stages:
   - test
   - deploy
@@ -450,3 +452,55 @@ master-develop-backmerge:
     - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
   script:
     - node scripts/master-develop-backmerge.mjs
+
+.oracle-test:
+  tags: [ec2-test]
+  rules:
+    - if: *oracle_test_push
+
+oracle-test-frontend:
+  extends: .oracle-test
+  stage: test
+  interruptible: true
+  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
+  script:
+    - cd frontend
+    - npm ci --prefer-offline --no-audit --no-fund
+    - VITE_API_BASE="" VITE_WS_BASE="" VITE_GA_MEASUREMENT_ID="" npm run build
+  artifacts:
+    paths: [frontend/dist/]
+    expire_in: 1 day
+
+oracle-test-backend:
+  extends: .oracle-test
+  stage: test
+  interruptible: true
+  image: gradle:9.1.0-jdk21-noble@sha256:db12d4789367d4676ef3d8aa672685e0e451705776b53f7d81c953fba3b1d55b
+  script:
+    - cd backend
+    - bash ./gradlew clean bootJar --no-daemon
+    - mkdir -p ../oracle-test
+    - cp build/libs/*.jar ../oracle-test/app.jar
+  artifacts:
+    paths: [oracle-test/app.jar]
+    expire_in: 1 day
+
+deploy-oracle-test:
+  extends: .oracle-test
+  stage: deploy
+  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
+  needs: [oracle-test-frontend, oracle-test-backend]
+  resource_group: oracle-test
+  environment:
+    name: oracle-test
+    url: http://161.33.196.255
+    deployment_tier: staging
+  script:
+    - |
+      set -eu
+      test -s "${ORACLE_TEST_SSH_KEY:?Set the SSH private key file variable}"
+      test -s "${ORACLE_TEST_KNOWN_HOSTS:?Set the known hosts file variable}"
+      command -v ssh >/dev/null || (apt-get update && apt-get install -y openssh-client)
+      chmod 600 "$ORACLE_TEST_SSH_KEY"
+      tar -C frontend -czf oracle-test/dist.tar.gz dist
+      bash deploy/oracle-test/upload.sh

@@ -1403,7 +1403,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .music-ico { position: relative; }
 .music-ico.off { opacity: .55; }
 .music-ico.off::after { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 2.5px; border-radius: 2px; background: #c0503d; transform: translate(-50%, -50%) rotate(-45deg); }
-.voice-status.s-talking { color: #d9463b; }
+.voice-toggle.on .voice-status.s-talking { color: #d9463b; }
 .voice-status.s-denied, .voice-status.s-nodevice, .voice-status.s-failed { color: #c0503d; }
 .voice-ptt { touch-action: none; user-select: none; }
 .voice-ptt.talking { background: var(--pink); color: #fff; }
@@ -2286,6 +2286,10 @@ body:has(#garage) #phoneBtn { display: none; }
 .exit-confirm-actions .btn { min-height: 44px; }
 .exit-confirm > .exit-confirm-actions { display: inline-grid; grid-template-columns: repeat(2, 1fr); max-width: 100%; }
 .exit-confirm kbd { margin-left: 6px; font: inherit; font-size: 14px; }
+.graphics-guide ol { margin: 0 0 18px; padding-inline-start: 24px; text-align: start; font-size: 14px; line-height: 1.55; }
+.graphics-guide li + li { margin-top: 6px; }
+.graphics-guide code { display: block; width: fit-content; max-width: 100%; margin-top: 4px; padding: 2px 7px; border-radius: 6px; background: var(--chip); overflow-wrap: anywhere; user-select: all; }
+.graphics-guide-status:not(:empty) { margin-top: 10px; font-size: 13px; color: var(--sub); }
 .hud-scale-setting { margin-bottom: 20px; padding: 12px 16px 10px; border: 1px solid #d9d9c5; border-radius: 20px; background: var(--chip); }
 .hud-scale-heading { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; min-height: 44px; }
 .hud-scale-heading label { text-align: left; font-size: 16px; font-weight: var(--weight); }

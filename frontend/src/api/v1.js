@@ -5,7 +5,8 @@ const BASE = `${import.meta.env?.VITE_API_BASE || ''}/api/v1`;
 export class V1Error extends ApiError {
   constructor(status, code, message, details) { super(status, message); this.code = code; this.details = details; }
 }
-let expired = null, epoch = 0, csrf = null, csrfFlight = null, superseded = false;
+let expired = null, epoch = 0, csrf = null, csrfFlight = null, superseded = false, loggingOut = false, signedOut = false;
+const activeReads = new Set();
 export const onSessionExpired = (fn) => { expired = fn; return () => { if (expired === fn) expired = null; }; };
 // 로그인 경계를 넘은 응답은 새 계정의 세션 상태를 덮어쓸 수 없다.
 export function invalidateSession() { epoch++; csrf = null; csrfFlight = null; }
@@ -39,6 +40,7 @@ function announceFeatureDisabled(data) {
 
 async function request(method, path, body, key, timeout, token, options = {}) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeout);
+  if (method === 'GET') activeReads.add(ctrl);
   try {
     const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
     const headers = { ...(body != null && !multipart ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'Idempotency-Key': key } : {}), ...consoleHeaders, ...options.headers };
@@ -61,7 +63,7 @@ async function request(method, path, body, key, timeout, token, options = {}) {
   } catch (e) {
     if (e instanceof V1Error) throw e;
     throw new V1Error(0, 'NETWORK', '서버에 연결하지 못했어요. 잠시 뒤에 같은 동작을 다시 해 주세요.');
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); activeReads.delete(ctrl); }
 }
 
 async function csrfToken(timeout) {
@@ -82,24 +84,46 @@ export async function call(method, path, body, key, timeout = 5000, options = {}
   // 같은 계정의 새 탭이 입장한 뒤에는 공유 쿠키가 살아 있어도 이 탭에서 거래하거나 로그아웃하지 않는다.
   if (superseded && !['/auth/login', '/auth/signup', '/auth/password-reset'].includes(path))
     throw new V1Error(409, 'DUPLICATE_TAB', '다른 창에서 같은 계정으로 접속했어요. 다시 로그인해 주세요.');
+  if (loggingOut) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
+  // 화면 정리가 끝나기 전에 남은 effect가 실행돼도 종료된 세션으로 회원 API를 부르지 않는다.
+  if (signedOut && (path === '/me' || path.startsWith('/me/')))
+    throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
+  const logout = path === '/auth/logout';
+  const wasSignedOut = signedOut;
+  let logoutCompleted = false;
+  if (logout) {
+    // 서버 세션을 끝내기 전에 진행 중인 조회를 취소하고, 새 조회도 막는다.
+    loggingOut = true;
+    invalidateSession();
+    for (const ctrl of activeReads) ctrl.abort();
+  }
   const owner = epoch;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const token = needsCsrf(method, path) ? await csrfToken(timeout) : null;
-      if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
-      const data = await request(method, path, body, key, timeout, token, options);
-      if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
-      if (['/auth/login', '/auth/logout'].includes(path)) {
-        if (path === '/auth/login') superseded = false;
-        invalidateSession(); if (!consoleHeaders) authChannel?.postMessage(path === '/auth/login' ? 'login' : 'logout');
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const token = needsCsrf(method, path) ? await csrfToken(timeout) : null;
+        if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
+        const data = await request(method, path, body, key, timeout, token, options);
+        if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
+        if (['/auth/login', '/auth/logout'].includes(path)) {
+          if (path === '/auth/login') { superseded = false; signedOut = false; }
+          else { signedOut = true; logoutCompleted = true; }
+          invalidateSession(); if (!consoleHeaders) authChannel?.postMessage(path === '/auth/login' ? 'login' : 'logout');
+        }
+        return data;
+      } catch (e) {
+        if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
+        if (logout && e.status === 401) { signedOut = true; logoutCompleted = true; }
+        if (attempt === 0 && needsCsrf(method, path) && e.status === 403 && ['NOT_OWNER', 'CSRF_OR_ACCESS_DENIED'].includes(e.code)) { csrf = null; continue; }
+        if (e.code === 'SESSION_CHANGED' || e.status === 401 && !AUTH_PATHS.includes(path)) expireSession();
+        else if (e.code === 'ACCOUNT_BANNED' && !AUTH_PATHS.includes(path)) expireSession(); // 이용 정지: 서버가 세션을 끝냄
+        throw e;
       }
-      return data;
-    } catch (e) {
-      if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
-      if (attempt === 0 && needsCsrf(method, path) && e.status === 403 && ['NOT_OWNER', 'CSRF_OR_ACCESS_DENIED'].includes(e.code)) { csrf = null; continue; }
-      if (e.code === 'SESSION_CHANGED' || e.status === 401 && !AUTH_PATHS.includes(path)) expireSession();
-      else if (e.code === 'ACCOUNT_BANNED' && !AUTH_PATHS.includes(path)) expireSession(); // 이용 정지: 서버가 세션을 끝냄
-      throw e;
+    }
+  } finally {
+    if (logout) {
+      loggingOut = false;
+      if (!logoutCompleted) signedOut = wasSignedOut;
     }
   }
 }

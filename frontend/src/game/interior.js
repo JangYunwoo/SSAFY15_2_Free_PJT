@@ -213,10 +213,15 @@ export class Interior {
     const pat = this.decor.wallpaper;
     if (!pat) return;
     this.wallMat ||= decorMat(pat, { tiled: true });
-    const m = new THREE.Mesh(tileUv(new THREE.PlaneGeometry(w, WALL_H), { origin: [-w / 2, -WALL_H / 2] }), this.wallMat);
+    const ws = pat.wainscot, wallGeo = tileUv(new THREE.PlaneGeometry(w, WALL_H), { origin: [-w / 2, -WALL_H / 2] });
+    // rows (세이지 몰딩 패널 벽지): 위 무늬를 벽판 위 ~ 천장 사이에 딱 rows 줄로 (몰딩 액자가 띠 · 천장에 잘리지 않게) — 가로는 그대로 TILE_M
+    if (pat.rows && ws) {
+      const uv = wallGeo.attributes.uv, rowH = (WALL_H - ws.height) / pat.rows;
+      for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) * TILE_M - ws.height) / rowH);
+    }
+    const m = new THREE.Mesh(wallGeo, this.wallMat);
     m.position.set(x, WALL_H / 2, z); m.rotation.y = ry; this.scene.add(m);
     // 벽판 (세이지 플로럴 벽지 등): 벽 아래 height m · 가로로만 반복 (그림 세로 한 장 = height) · 무늬 판 바로 앞
-    const ws = pat.wainscot;
     if (!ws) return;
     this.wainscotMat ||= decorMat(ws, { tiled: 'x' });
     const geo = tileUv(new THREE.PlaneGeometry(w, ws.height), { origin: [-w / 2, -ws.height / 2] }), uv = geo.attributes.uv;

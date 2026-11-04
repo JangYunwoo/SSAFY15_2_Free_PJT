@@ -6008,6 +6008,51 @@
       "slot": "furniture"
     },
     {
+      "id": "lace_cafe_window",
+      "kind": "furniture",
+      "name": "레이스 카페 커튼 원목 창문",
+      "price": 600,
+      "style": "lace_cafe_window",
+      "colors": [
+        "#b8784a",
+        "#96603a",
+        "#fffdf6",
+        "#fbf8f2",
+        "#e6e0d4",
+        "#f2ece0",
+        "#dcd4c4"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "window-lace-cafe-curtain",
+      "mount": "wall",
+      "shop": "homedecor",
+      "slot": "furniture"
+    },
+    {
+      "id": "white_frame_window",
+      "kind": "furniture",
+      "name": "화이트 프레임 창문",
+      "price": 450,
+      "style": "white_frame_window",
+      "colors": [
+        "#f6f4ee",
+        "#d8d6ce",
+        "#e6eef0",
+        "#f6fafa"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "png": "window-white-frame",
+      "mount": "wall",
+      "shop": "homedecor",
+      "slot": "furniture"
+    },
+    {
       "id": "autumn_leaf_rug",
       "kind": "furniture",
       "name": "낙엽 무늬 러그",
