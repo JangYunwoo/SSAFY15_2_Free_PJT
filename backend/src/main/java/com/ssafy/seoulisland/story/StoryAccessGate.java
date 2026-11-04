@@ -14,7 +14,7 @@ import com.ssafy.seoulisland.global.error.ErrorCode;
  *
  * <ul>
  *   <li>차고 · 기본 차(GARAGE): 1단계 서울 상경을 마친 뒤(2단계 '첫 자동차')부터</li>
- *   <li>자동 이동(AUTO_MOVE): 2단계에서 정면 · 측면으로 첫 자동차를 완성하면 (일반전 · 아이템전부터)</li>
+ *   <li>자동 이동(AUTO_MOVE): 2단계에서 정면 · 측면으로 첫 자동차를 완성하면 (일반전부터)</li>
  * </ul>
  * 모두 열림: 메인 스토리 꺼짐 · 참가하지 않은 계정 · 관리자 · 메인 스토리 전 계정({@link ContentTierGate#everythingUnlocked}).
  */
@@ -37,7 +37,7 @@ public class StoryAccessGate {
         this.garageEnforced = garageEnforced;
     }
 
-    /** 2단계에서 첫 자동차를 만든 뒤(일반전 · 아이템전)부터 열린다. */
+    /** 2단계에서 첫 자동차를 만든 뒤(일반전)부터 열린다. */
     public static boolean autoMoveOpen(int chapter, String step, String status) {
         if ("COMPLETED".equals(status) || chapter >= 3) return true;
         return chapter == 2 && ("COMPLETE_FIRST_RACE".equals(step) || "COMPLETE_ITEM_RACE".equals(step));

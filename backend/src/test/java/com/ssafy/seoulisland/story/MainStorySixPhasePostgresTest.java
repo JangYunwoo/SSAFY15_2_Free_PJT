@@ -641,7 +641,7 @@ class MainStorySixPhasePostgresTest {
 
     // Value: protects=1101 #11 #13 no free car — a paid car after the license, then one normal and one item race end chapter 3; fails_when=the dealer grants a free car, a pre-license purchase counts, or the race kinds are not distinguished; why_new=chapter 3 reorder; seam=none; no_claim=garage UI
     @Test
-    void paidFirstCarAfterTheLicenseThenANormalAndAnItemRaceFinishChapterThree() {
+    void paidFirstCarAfterTheLicenseThenANormalRaceFinishesChapterThree() {
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='RECEIVE_FIRST_VEHICLE' WHERE player_id=?", playerId);
         jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)", playerId);
         jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,3,'GET_DRIVING_LICENSE',now()-interval '30 minutes')", playerId);
@@ -656,18 +656,33 @@ class MainStorySixPhasePostgresTest {
 
         progression.completedValidatedRace(playerId, racingResult("silver", "arcade")); // 아이템전 먼저는 일반전으로 안 침
         assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_FIRST_RACE");
-        progression.completedValidatedRace(playerId, racingResult("gold", "record"));
-        assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_ITEM_RACE");
-        progression.completedValidatedRace(playerId, racingResult("silver", "record")); // 일반전 한 판 더는 아이템전이 아님
-        assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_ITEM_RACE");
-        progression.completedValidatedRace(playerId, racingResult("silver", "arcade"));
+        progression.completedValidatedRace(playerId, racingResult("gold", "record")); // 아이템전 단계는 뺐다: 일반전 한 판으로 끝
         var settled = story.get(playerId);
         assertThat(settled.currentChapter()).isEqualTo(4);
         assertThat(settled.currentStep()).isEqualTo("CONSULT_REALTOR");
         assertThat(settled.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("RECEIVE_FIRST_VEHICLE", "COMPLETE_FIRST_RACE", "COMPLETE_ITEM_RACE");
+                .contains("RECEIVE_FIRST_VEHICLE", "COMPLETE_FIRST_RACE").doesNotContain("COMPLETE_ITEM_RACE");
         assertThat(settled.claimedRewards()).extracting(MainStoryDtos.Reward::code)
                 .contains("SEOUL_TREASURE_3").doesNotContain("FIRST_USED_CAR");
+    }
+
+    // Value: protects=2단계 첫 자동차가 일반전 한 판으로 끝나고, 없어진 아이템전 단계에 머문 계정도 3단계로 넘어간다; fails_when=아이템전을 기다리거나 머문 계정이 갇힘; seam=completedValidatedRace + reconcile
+    @Test
+    void chapterTwoEndsWithTheNormalRaceAndParkedItemRacersMoveOn() {
+        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='COMPLETE_FIRST_RACE' WHERE player_id=?", playerId);
+        jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?) ON CONFLICT DO NOTHING", playerId);
+        progression.completedValidatedRace(playerId, racingResult("silver", "arcade")); // 아이템전은 일반전으로 안 침
+        assertThat(story.get(playerId).currentStep()).isEqualTo("COMPLETE_FIRST_RACE");
+        progression.completedValidatedRace(playerId, racingResult("gold", "record"));
+        var third = story.get(playerId);
+        assertThat(third.currentChapter()).isEqualTo(3);
+        assertThat(third.currentStep()).isEqualTo("RIDE_TO_BORI");
+        assertThat(third.claimedRewards()).extracting(MainStoryDtos.Reward::code).contains("SEOUL_TREASURE_2");
+
+        jdbc.update("UPDATE main_story_progress SET current_chapter=2,current_step='COMPLETE_ITEM_RACE' WHERE player_id=?", playerId);
+        var moved = story.get(playerId);
+        assertThat(moved.currentChapter()).isEqualTo(3);
+        assertThat(moved.currentStep()).isEqualTo("RIDE_TO_BORI");
     }
 
     @Test
