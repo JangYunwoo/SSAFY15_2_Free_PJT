@@ -124,9 +124,11 @@ export class FruitQuest {
       if (prior) { prior.available = sp.available; prior.mesh.position.set(x, w.groundY(x, z), z); Object.assign(prior.it, { x, z }); return; }
       const g = new THREE.Group();
       const apple = makeFruitModel(FRUIT_KINDS[i % FRUIT_KINDS.length]); // 사과 · 포도 · 망고 돌아가며
-      const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.26, 16), new THREE.MeshBasicMaterial({ color: '#2c4a2a', transparent: true, opacity: 0.18, depthWrite: false }));
-      shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02;
-      g.add(apple, shadow);
+      apple.scale.multiplyScalar(1.2);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.30, 0.40, 24),
+        new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0.9, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06;
+      g.add(apple, ring);
       g.position.set(x, w.groundY(x, z), z);
       w.scene.add(g);
       const it = { x, z, r: 1.2, label: '과일 줍기', kind: 'fruit', spawnId: sp.id, hidden: true };
@@ -227,7 +229,7 @@ export class FruitQuest {
   removeFruit(f) {
     this.world.scene.remove(f.mesh);
     this.world.interactables = this.world.interactables.filter((it) => it !== f.it);
-    f.mesh.traverse((m) => { if (m.isMesh && !m.userData.shared) { m.material.dispose(); m.geometry.dispose(); } }); // 과일 모양·재질은 같이 씀 → 그림자만
+    f.mesh.traverse((m) => { if (m.isMesh && !m.userData.shared) { m.material.dispose(); m.geometry.dispose(); } }); // 과일 모양·재질은 같이 씀 → 위치 표시만
   }
   dispose() {
     this.marker.dispose();
