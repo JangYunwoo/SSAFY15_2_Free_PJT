@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WORLD_RENDER_DISTANCE, beyondDistance } from '../src/game/worldHorizon.js';
+import { WORLD_RENDER_DISTANCE, beyondDistance, usesWorldHorizon } from '../src/game/worldHorizon.js';
 import { distanceCullExemptMaterial, toonMat } from '../src/game/toon.js';
 
 test('world rendering uses the chosen 80-unit radius and keeps crossing models', () => {
@@ -10,6 +10,13 @@ test('world rendering uses the chosen 80-unit radius and keeps crossing models',
   assert.equal(beyondDistance(81, 0, 2, 0, 0, WORLD_RENDER_DISTANCE), false);
   assert.equal(beyondDistance(48, 64, 0, 0, 0, WORLD_RENDER_DISTANCE), false);
   assert.equal(beyondDistance(49, 64, 0, 0, 0, WORLD_RENDER_DISTANCE), true);
+});
+
+test('the first tutorial cutscene restores the uncropped world view', () => {
+  assert.equal(usesWorldHorizon('world', null), true);
+  assert.equal(usesWorldHorizon('world', 'talk'), true);
+  assert.equal(usesWorldHorizon('world', 'cutscene'), false);
+  assert.equal(usesWorldHorizon('interior', 'cutscene'), false);
 });
 
 test('landmark exemption keeps the shared source material clipped', () => {
