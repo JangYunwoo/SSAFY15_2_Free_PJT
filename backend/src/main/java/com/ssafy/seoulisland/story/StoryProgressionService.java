@@ -52,16 +52,14 @@ public class StoryProgressionService {
             "RETURN_AFTER_TOUR", "OPEN_MAP", "RETURN_AFTER_MAP", "TALK_TO_LOCAL", "RETURN_AFTER_LOCAL", "DISCOVER_FIRST_PLACE",
             "FIRST_DOODLE", "DISCOVER_FIRST_PLACE",
             // 1101 #5: 레미를 만난 뒤 시청 → 홍대 2호선 단계는 없어졌다 (지하철은 2장 보리에게 갈 때)
-            "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE");
+            "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE",
+            // 2026-11-04: 홍대 세 곳 둘러보기 단계를 없앴다 (홍대 도착 → 바로 레미)
+            "EXPLORE_HONGDAE", "TALK_TO_LOCAL");
     /**
-     * 1장 걸어서 홍대 · 홍대 둘러보기 (docs/1101todo리스트.md #5). 프런트 hongdaeTour.js 와 코드 · 자리가 같다.
+     * 1장 걸어서 홍대 (docs/1101todo리스트.md #5). 프런트 hongdaeTour.js 와 자리가 같다. 도착하면 바로 레미 단계.
      * 홍대 거리 = 놀이터 · 코인노래방 · 인형뽑기가 한 줄 (z 12~15), 앞 잔디 z 16~17 · 홍대입구역 출구 (-39.5, 4.3).
      */
     static final double HONGDAE_X = -38, HONGDAE_Z = 12, HONGDAE_RADIUS = 14;
-    static final List<WalkingCheckpoint> HONGDAE_SPOTS = List.of(
-            new WalkingCheckpoint("HONGDAE_SPOT_PARK", -44.5, 17.3, 3.4, "홍대 놀이터 앞 노란 원에 들어가 주세요.", "hongdaePark"),
-            new WalkingCheckpoint("HONGDAE_SPOT_CLAW", -31.5, 17.3, 3.4, "홍대 인형뽑기 가게 앞 노란 원에 들어가 주세요.", "clawshop"),
-            new WalkingCheckpoint("HONGDAE_SPOT_STATION", -39.5, 4.5, 3.4, "홍대입구역 출구 앞 노란 원에 들어가 주세요.", "hongdae"));
     /** 2장 첫 이동 (1101 #6): 보리(경동시장 농부의마켓)와 가장 가까운 2호선 역 */
     static final String BORI_STATION = "wangsimni";
     /** 필수에서 뺀 4장 단계(집 초대 · 김싸피 AI 대화) → 주민 부탁. AI 장애가 스토리를 막지 않는다. */
@@ -232,25 +230,7 @@ public class StoryProgressionService {
 
     private void arriveHongdae(UUID playerId, String verifiedBy) {
         completeStep(playerId, 1, "WALK_TO_HONGDAE", Map.of("verifiedBy", verifiedBy));
-        setStepIf(playerId, "WALK_TO_HONGDAE", "EXPLORE_HONGDAE");
-    }
-
-    /** 1장 홍대 둘러보기: 세 자리를 아무 순서로 밟으면 레미에게 (서버 위치로 확인). */
-    @Transactional
-    public void visitHongdaeSpot(UUID playerId, String spotCode) {
-        requireActive(playerId);
-        requireKimssafyTutorial();
-        if (chapter(playerId) != 1 || !"EXPLORE_HONGDAE".equals(step(playerId))) return;
-        WalkingCheckpoint spot = HONGDAE_SPOTS.stream().filter(s -> s.code().equals(spotCode)).findFirst()
-                .orElseThrow(() -> ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "홍대 둘러보기 자리가 아니에요."));
-        if (!hasStep(playerId, spot.code())) {
-            requireNear(playerId, spot.x(), spot.z(), spot.radius(), spot.message());
-            completeStep(playerId, 1, spot.code(), Map.of("verifiedBy", "server_position", "place", spot.place()));
-        }
-        if (HONGDAE_SPOTS.stream().allMatch(s -> hasStep(playerId, s.code()))) {
-            completeStep(playerId, 1, "EXPLORE_HONGDAE", Map.of("verifiedBy", "server_checkpoints"));
-            setStepIf(playerId, "EXPLORE_HONGDAE", "TALK_TO_LOCAL");
-        }
+        setStepIf(playerId, "WALK_TO_HONGDAE", "TALK_TO_LOCAL");
     }
 
     @Transactional

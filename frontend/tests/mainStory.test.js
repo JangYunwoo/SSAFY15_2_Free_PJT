@@ -168,7 +168,6 @@ test('personal Kimssafy gives distinct actionable guidance for each first-day on
     TOUR_GWANGHWAMUN: /경복궁을 시계방향으로 한 바퀴/,
     OPEN_MAP: /^이제 큰 지도를 열어 봐\. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼\.$/,
     WALK_TO_HONGDAE: /홍대로 걸어가자.*지하철은 나중에 보리에게 갈 때/,
-    EXPLORE_HONGDAE: /홍대 놀이터 · 인형뽑기 가게 · 홍대입구역 출구/,
     TALK_TO_LOCAL: /코인노래방 앞 레미.*E 키.*취미와 쉬는 방법.*\[대화 마치기\]/,
     SUBWAY_RIDE: /시청역에서 2호선.*홍대입구역/,
     DISCOVER_FIRST_PLACE: /레미가 추천한 홍대 골목/,

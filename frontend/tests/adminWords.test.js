@@ -23,7 +23,7 @@ test('상태 · 사유 · 공지 종류 · 스토리 단계: 아는 코드는 �
   assert.equal(reasonTypeLabel('FISH_SALE'), '물고기 판매');
   assert.equal(reasonTypeLabel('SOMETHING_NEW'), 'SOMETHING_NEW');
   assert.equal(noticeKind('BANNER'), '위 띠 배너');
-  assert.equal(storyStep('OPEN_MAP'), '큰 지도 직접 열어 보기');
+  assert.equal(storyStep('OPEN_MAP'), '지도 열어보기');
   assert.equal(storyStep('UNKNOWN_STEP'), 'UNKNOWN_STEP');
   assert.equal(storyStep(null), '-');
 });
