@@ -110,7 +110,8 @@ class NpcVoiceHttpPostgresTest {
         assertThat(java.util.Base64.getDecoder().decode(candidate.path("audio").asString())).isEqualTo(candidateWav);
         var selection = Map.of("candidateId", candidate.path("id").asString(), "revision", 1, "reason", "candidate chosen");
         assertThat(admin.call("PUT", "/admin/npc/voices/yujin", Map.of(
-                "candidateId", candidate.path("id").asString(), "revision", 0, "reason", "wrong NPC"), 410)
+                "candidateId", candidate.path("id").asString(),
+                "revision", allVoices.path("yujin").path("revision").asLong(), "reason", "wrong NPC"), 410)
                 .path("code").asString()).isEqualTo("VOICE_CANDIDATE_EXPIRED");
         assertThat(admin.call("PUT", "/admin/npc/voices/seohyun", selection, 200).path("referenceSaved").asBoolean()).isTrue();
         when(voice.speakReference(eq("seohyun"), eq("새 대사"), eq(1.0), anyDouble(), argThat(ref ->
