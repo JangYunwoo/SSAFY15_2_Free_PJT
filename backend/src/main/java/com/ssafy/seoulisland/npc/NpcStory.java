@@ -236,7 +236,7 @@ final class NpcStory {
         put(m, 4, "PLACE_FIRST_FURNITURE", "첫 가구", null, "내 집에 가구 하나 배치하기");
         put(m, 4, "DECORATE_FIRST_HOME", "집 꾸미기", null, "논현 가구점이나 홈데코에서 꾸미기 아이템 하나 사기");
         put(m, 5, "FULFILL_NPC_COMMISSION", "주민이랑 친해지기", null, "주민 부탁 하나 완료하기");
-        put(m, 6, "CLUE_JAMSIL", "석촌호수 산책", null, "석촌호수 러버덕 한 번 보고 오기");
+        put(m, 6, "CLUE_JAMSIL", "러버덕 구경", null, "석촌호수 러버덕 한 번 보고 오기");
         put(m, 6, "PLAY_HOMERUN_DERBY", "잠실야구장 홈런 더비", null, "석촌호수 옆 잠실야구장에서 홈런 더비 한 판");
         put(m, 6, "RETURN_HOME", "내 집으로 돌아가기", null, "내 집에 들어가 쉬기");
         put(m, 6, "EXPLORE_FINAL_LANDMARK", "마지막 명소", null, "석촌호수 러버덕 바라보기");
