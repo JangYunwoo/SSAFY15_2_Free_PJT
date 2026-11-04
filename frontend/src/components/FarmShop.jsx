@@ -2,16 +2,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { useUi, toast } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { farmApi } from '../api/farmApi.js';
-import { CROPS, FARM_RULES, FERTILIZER } from '../data/catalog.js';
+import { CROPS, FARM_RULES } from '../data/catalog.js';
 import { SELLABLE, farmSummary, leftText, growSeconds, durationText, josa, clockSkew } from '../game/farmView.js';
 
 // 🌾 농장섬 농장 상점 창 (ui.shop.kind)
-//  'farmshop': 주인에게 말 건 뒤 — 내 텃밭(분양받기 · 넓히기) · 씨앗 · 비료 사기 · 작물 팔기. 분양은 부동산 창과 같은 engine.claimFarmLot
+//  'farmshop': 주인에게 말 건 뒤 — 내 텃밭(분양받기 · 넓히기) · 씨앗 사기 · 작물 팔기. 분양은 부동산 창과 같은 engine.claimFarmLot
 //  'farmseed': 농장 빌딩 빈 칸 앞 E(고른 씨앗이 없을 때) · R — 심을 씨앗 고르기 (ui.shop.pick = { farmId, slot }). 고른 씨앗은 다음 빈 칸 E 로 바로 심음
 //  바뀐 결과는 engine.farmChanged(빌딩 밭 모형) · engine.coinsChanged(HUD 잔액)로 알림
 
 const why = (e) => (e?.status === 401 ? '로그인하면 쓸 수 있어요' : e?.message || '잠시 뒤에 다시 해 주세요');
-const TABS = [['lots', '텃밭'], ['seeds', '씨앗 · 비료'], ['sell', '작물 팔기']];
+const TABS = [['lots', '텃밭'], ['seeds', '씨앗'], ['sell', '작물 팔기']];
 
 export default function FarmShop({ engine, player, kind, pick, onClose }) {
   const account = useUi((s) => s.account);
@@ -33,7 +33,7 @@ export default function FarmShop({ engine, player, kind, pick, onClose }) {
     catch (e) { sfx.miss(); toast(why(e)); if (e?.status === 404 || e?.status === 409) load(); }
     finally { setBusy(false); }
   };
-  // 씨앗 · 비료 사기 · 작물 팔기 응답은 그 아이템 수량만 → 빌딩 밭(E 심기)에도 알림
+  // 씨앗 사기 · 작물 팔기 응답은 그 아이템 수량만 → 빌딩 밭(E 심기)에도 알림
   const setItem = (code, quantity) => {
     setData((d) => ({ ...d, inventory: { ...d.inventory, [code]: quantity } }));
     engine.farmChanged?.({ inventory: { ...data?.inventory, [code]: quantity } });
@@ -122,13 +122,10 @@ function Lots({ data, setData, busy, run, coins, engine, player }) {
   );
 }
 
-function Seeds({ data, busy, run, setItem, coins }) {
+export function Seeds({ data, busy, run, setItem, coins }) {
   const [qty, setQty] = useState(1);
   const buy = (c) => run(() => farmApi.buySeeds(c.code, qty), (r) => {
     sfx.coin(); setItem(r.itemCode, r.quantity); coins(r.coinBalance); toast(`${c.name} 씨앗 ${qty}개를 샀어요`);
-  });
-  const buyFertilizer = () => run(() => farmApi.buyFertilizer(qty), (r) => {
-    sfx.coin(); setItem(r.itemCode, r.quantity); coins(r.coinBalance); toast(`${FERTILIZER.icon} ${FERTILIZER.name} ${qty}개를 샀어요`);
   });
   return (
     <div className="phone-list">
@@ -145,12 +142,7 @@ function Seeds({ data, busy, run, setItem, coins }) {
           </small>
         </button>
       ))}
-      <button type="button" className="phone-row" disabled={busy} onClick={buyFertilizer}>
-        <span aria-hidden="true">{FERTILIZER.icon}</span>
-        <b>{FERTILIZER.name}</b>
-        <em>{(FERTILIZER.price * qty).toLocaleString()}냥</em>
-        <small>비료를 사용하면 바로 작물을 수확할 수 있어요 · 심은 칸 앞에서 E · 가진 {FERTILIZER.name} {data.inventory?.[FERTILIZER.item] || 0}개</small>
-      </button>
+      <p className="phone-hint">비료 판매가 일시 중단되었어요.</p>
     </div>
   );
 }

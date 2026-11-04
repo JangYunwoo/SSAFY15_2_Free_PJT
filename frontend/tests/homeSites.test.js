@@ -190,6 +190,11 @@ test('anyone can visit a placed home through its space, and the front-yard mailb
   assert.equal(door('p2').label, '내 집 들어가기');
   assert.match(post('p1').label, /나현님 우체통/);
   assert.equal(post('p2').mine, true);
+  homes.renameMine('새이름');
+  assert.equal(door('p2').ownerName, '새이름');
+  assert.equal(post('p2').ownerName, '새이름');
+  assert.equal(homes.list().find((h) => h.propertyId === 'p2').ownerName, '새이름');
+  assert.equal(door('p1').ownerName, '나현');
   // 우체통은 문 옆 앞마당 (차지 영역 안 · 문과 겹치지 않게)
   const rect = homeRect(10, 20, 1);
   assert.ok(post('p1').x > rect.x0 && post('p1').x < rect.x1 && post('p1').z > rect.z0 && post('p1').z < rect.z1);
