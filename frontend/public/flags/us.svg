@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 7410 3900">
+  <path fill="#fff" d="M0 0h7410v3900H0z"/>
+  <path fill="#b22234" d="M0 0h7410v300H0zm0 600h7410v300H0zm0 600h7410v300H0zm0 600h7410v300H0zm0 600h7410v300H0zm0 600h7410v300H0zm0 600h7410v300H0z"/>
+  <path fill="#3c3b6e" d="M0 0h2964v2100H0z"/>
+  <g fill="#fff">
+    <path id="s" d="m247 90 44 136h143l-116 84 45 136-116-84-116 84 45-136-116-84h143z"/>
+    <g id="r"><use href="#s"/><use href="#s" x="494"/><use href="#s" x="988"/><use href="#s" x="1482"/><use href="#s" x="1976"/><use href="#s" x="2470"/></g>
+    <use href="#r" y="420"/><use href="#r" y="840"/><use href="#r" y="1260"/><use href="#r" y="1680"/>
+    <g id="q"><use href="#s" x="247" y="210"/><use href="#s" x="741" y="210"/><use href="#s" x="1235" y="210"/><use href="#s" x="1729" y="210"/><use href="#s" x="2223" y="210"/></g>
+    <use href="#q" y="420"/><use href="#q" y="840"/><use href="#q" y="1260"/>
+  </g>
+</svg>
