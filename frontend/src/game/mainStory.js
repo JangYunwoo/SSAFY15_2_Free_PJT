@@ -14,7 +14,7 @@ export function shouldOpenRemiConversation(it, snapshot) {
 }
 
 /** 미니게임 미션 안내: 강남역 무대 유나의 K-팝 포즈 챌린지(kpop) 한 판 (2026-11-02: 아무 카메라 게임 → 유나 춤 게임) */
-export const MINIGAME_COPY = '2/2 미니게임 · 보리가 소개한 강남 유나의 춤 게임! 강남역 무대에서 연습생 유나의 「K-팝 포즈 챌린지」를 한 판 끝내 보자. 키보드로 해도 되지만, 카메라를 켜고 직접 몸으로 따라 추면 냥을 4배로 받아! 카메라가 없으면 키보드로 해도 인정돼.';
+export const MINIGAME_COPY = '유나의 댄스 [k-팝 포즈 챌린지]를 한 판 플레이해보자. 이건 비밀인데, 카메라를 켜고 직접 따라추면 4배의 냥을 받아! 아 물론 키보드로 플레이 할 수도 있어.';
 
 const COPY = {
   ARRIVE_GWANGHWAMUN: '오랜만이야! 고향에서 같이 놀던 김싸피야. 내가 먼저 동글서울에 자리 잡았어. 이제부터 네 서울 생활을 도와줄게.',
@@ -25,13 +25,13 @@ const COPY = {
   EXPLORE_HONGDAE: '홍대 도착! 레미를 만나기 전에 홍대 거리를 둘러보자. 홍대 놀이터 · 인형뽑기 가게 · 홍대입구역 출구, 바닥의 노란 원 세 곳에 들러 봐.',
   TALK_TO_LOCAL: '홍대 코인노래방 앞 레미에게 가까이 가서 「레미에게 말 걸기」가 뜨면 E 키(모바일은 말 걸기 버튼)를 눌러 봐. 레미가 묻는 취미와 쉬는 방법을 하나씩 고르고 [대화 마치기]를 누르면 1단계 끝! 레미가 어디 있는지 모르겠으면 아래 버튼으로 지도에서 찾아봐.',
   CREATE_STARTER_VEHICLE: '면허 합격! 이제 내 첫 자동차를 만들어보자',
-  RIDE_TO_BORI: '첫 차도 생겼으니 이제 돈 벌 차례! 보리는 왕십리역 근처 농부의마켓(경동시장)에 있어. 가까운 역에서 2호선을 타고 왕십리역에서 내리자. 걸어가거나 다른 방법으로 가도 보리와 이야기하면 돼.',
+  RIDE_TO_BORI: '보리는 왕십리역 근처 농부의 마켓에 있어. 가까운 역에서 지하철을 타고 왕십리역에 내려보자. 조금 걸리지만 무료야!',
   SUBWAY_RIDE: '레미가 있는 홍대로 가자. 시청역에서 2호선을 타고 홍대입구역에서 내려! 시청역 입구는 광장 남쪽 계단이야. 지도에서 🚇 아이콘을 눌러도 돼.',
   LEARN_CONTROLS: '먼저 걸어 보고, 나와 대화하고, 지도를 열어 보자. 준비되면 알려 줘.',
   DISCOVER_FIRST_PLACE: '레미가 추천한 홍대 골목을 둘러봐. 코인노래방·인형뽑기·홍대공원·미용실 중 한 곳을 찾아보자. 다른 장소를 먼저 발견해도 인정돼!',
   EARN_FIRST_BELL: '배달·미니게임·낚시·농사를 하나씩 직접 해 보고, 각 일거리로 냥을 버는 법을 익히자.',
-  TRY_DELIVERY: '1/2 배달 · 레미가 소개한 농부의마켓 보리에게 과일 심부름을 받고, 과일 10개를 전달해 보자. 보리가 강남 유나가 손 빠른 사람을 찾더라네.',
-  MEET_YUNA: '배달 끝! 보리가 강남 유나가 손 빠른 사람을 찾더라네. 2호선을 타고 강남역 무대로 가서 유나를 만나 보자. 어떻게 가든 유나와 이야기하면 돼.',
+  TRY_DELIVERY: '농부의 마켓 청과부스 보리에게 심부름을 받아 완료해봐!',
+  MEET_YUNA: '배달 끝! 이제 강남역 무대로 가서 유나를 만나보자. 유나는 핑크색 옷을 입고 있어',
   TRY_MINIGAME: MINIGAME_COPY,
   TRY_FISHING: '3/4 낚시 · 유나가 소개한 노량진 한강 낚시터 마도윤에게 배워 물고기를 한 마리 잡은 뒤, 수산시장 매입상에게 팔아 보자.',
   // 아직 물고기를 못 잡았을 때 김싸피가 먼저 들려주는 낚시 방법 (서버 단계는 TRY_FISHING 그대로)
@@ -41,7 +41,7 @@ const COPY = {
   TRY_FARMING: '4/4 농사 · 광화문광장 옆 서울시청 민원실에서 생활 정착 지원금 520냥을 받고, 성북 동글서울 부동산 너구리에게 텃밭을 분양받자. 농장섬에서 보리와 씨앗을 사서 심고 물을 주면 오늘 할 일은 끝이야. 다 자란 작물은 다음 장에서 같이 거두자.',
   FARM_HARVEST: '보리와 약속한 수확 날이야. 농장섬 텃밭으로 가서 다 자란 작물을 하나 수확해 보자.',
   SELL_AT_BOOTH: '첫 수확 축하해! 수확한 작물을 농부의마켓 채소 부스에 팔아 보자.',
-  EARN_ACT1_INCOME: '배달이랑 미니게임 다 해 봤구나! 이제 서울살이 첫 생활비를 모아 보자. 배달 · 미니게임 등 두 가지 이상 일로 순수입 2,000냥을 벌면 먹고살기 끝! 한 가지만 계속하면 보상이 조금씩 줄어드니 번갈아 해 봐. 낚시 · 농사도 하고 싶을 때 자유롭게 해도 돼.',
+  EARN_ACT1_INCOME: '농사, 낚시, 주민들의 부탁 등을 받아 2000냥을 벌어보자. 카지노에서 번 돈은 인정 안 되니까 착실하게 모아보자.',
   WALKING_CHALLENGE: '김싸피와 두 발 레이스! 서울 7개 스팟을 시계방향으로 돌자. 중랑장미공원 → 천호 · 광진 → 성수대교 → 용산 → 마포 → 월드컵경기장 · 은평 → 강북 녹지를 지나 부릉부릉 자동차 매장 길음점이 결승점이야.',
   GET_DRIVING_LICENSE: '운전 면허 시험장에 가서 면허를 발급받아보자',
   COMPLETE_FIRST_RACE: '첫 자동차 완성 축하해! 이제 도봉 레이싱 센터에서 카트 한 판, 일반전부터 달려 보자.',
@@ -149,14 +149,14 @@ const STEP_META = {
   DISCOVER_FIRST_PLACE: ['광화문 밖 첫 장소 직접 발견하기', COPY.DISCOVER_FIRST_PLACE, '직접 찾아보고 올게'],
   CREATE_STARTER_VEHICLE: ['첫 자동차 만들기', COPY.CREATE_STARTER_VEHICLE],
   EARN_FIRST_BELL: ['일거리로 첫 냥 벌기', COPY.EARN_FIRST_BELL],
-  TRY_DELIVERY: ['먹고살기 1/2 · 배달', COPY.TRY_DELIVERY],
+  TRY_DELIVERY: ['먹고살기 1/2 과일배달', COPY.TRY_DELIVERY],
   MEET_YUNA: ['강남역 무대 유나 만나기', COPY.MEET_YUNA],
-  TRY_MINIGAME: ['먹고살기 2/2 · 미니게임', COPY.TRY_MINIGAME],
+  TRY_MINIGAME: ['먹고살기 2/2 미니게임', COPY.TRY_MINIGAME],
   TRY_FISHING: ['먹고살기 3/4 · 낚시', COPY.TRY_FISHING],
   TRY_FARMING: ['먹고살기 4/4 · 농사', COPY.TRY_FARMING],
   FARM_HARVEST: ['보리와 첫 작물 수확하기', COPY.FARM_HARVEST],
   SELL_AT_BOOTH: ['첫 작물을 농부의마켓에 팔기', COPY.SELL_AT_BOOTH],
-  EARN_ACT1_INCOME: ['첫 생활비 2,000냥 모으기', COPY.EARN_ACT1_INCOME],
+  EARN_ACT1_INCOME: ['첫 생활비 2000냥 모으기', COPY.EARN_ACT1_INCOME],
   WALKING_CHALLENGE: ['자동차보다 먼저, 두 발 레이스', COPY.WALKING_CHALLENGE],
   GET_DRIVING_LICENSE: ['면허 발급받기', COPY.GET_DRIVING_LICENSE],
   COMPLETE_FIRST_RACE: ['일반전 완주', COPY.COMPLETE_FIRST_RACE],
@@ -228,7 +228,7 @@ const LIVELIHOOD_CHAPTER_STEPS = new Set([
 const CHAPTER_TASKS = {
   1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['WALK_TO_HONGDAE', '걸어서 홍대'], ['EXPLORE_HONGDAE', '홍대 둘러보기'], ['TALK_TO_LOCAL', '레미와 대화']],
   2: [['GET_DRIVING_LICENSE', '면허 발급받기'], ['CREATE_STARTER_VEHICLE', '첫 자동차 만들기'], ['COMPLETE_FIRST_RACE', '일반전 완주']],
-  3: [['RIDE_TO_BORI', '지하철로 보리에게'], ['TRY_DELIVERY', '배달'], ['MEET_YUNA', '강남 유나 만나기'], ['TRY_MINIGAME', '미니게임'], ['EARN_ACT1_INCOME', '첫 생활비 모으기']],
+  3: [['RIDE_TO_BORI', '지하철 타고 보리에게 가기'], ['TRY_DELIVERY', '먹고살기 1/2 과일배달'], ['MEET_YUNA', '강남역 무대 유나 만나기'], ['TRY_MINIGAME', '먹고살기 2/2 미니게임'], ['EARN_ACT1_INCOME', '첫 생활비 2000냥 모으기']],
   4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['SETTLE_UPKEEP', '유지비 내고 잔액 남기기'], ['TRY_TEAM_SPORT', '오리배 한 판']],
   5: [['FULFILL_NPC_COMMISSION', '주민 부탁 완료']],
   6: [['COMBINE_CLUES', '다섯 단서 조합'], ['CLUE_JAMSIL', '석촌호수 러버덕 보기'], ['UNLOCK_SECRET_STUDIO', '비밀 작업실 해금']],
