@@ -164,7 +164,7 @@ export default function MainStoryCard({ engine }) {
       <span>{paused ? `⏸ 잠시 멈춤 · ${mission.eyebrow}` : mission.eyebrow}</span>
       <strong>{mission.title}</strong>
       <p className="main-story-objective-text">{mission.objective}</p>
-      <small>{mission.reminder}</small>
+      {mission.reminder && <small>{mission.reminder}</small>}
       {progress && <div className="main-story-progress" role="group" aria-label={progress.label}>
         <span>{progress.label} <b>{progress.current} / {progress.target}{progress.unit || '냥'}</b></span>
         <progress max={1} value={progress.ratio} aria-valuetext={`${progress.current} / ${progress.target}${progress.unit || '냥'}`} />

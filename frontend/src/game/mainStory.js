@@ -442,7 +442,7 @@ export class MainStory {
       objective,
       reminder: s?.status === 'COMPLETED' ? '새로 열린 콘텐츠를 자유롭게 즐겨 보세요.'
         : s?.status === 'PAUSED' ? '잠시 쉬는 중이에요. 김싸피에게 다시 말을 걸면 여기서부터 이어서 진행해요.'
-          : '완료할 때까지 이 목표를 계속 안내해 줄게.',
+          : '', // 진행 중엔 안내문 없음 (2026-11-04: 본문과 같이 읽혀 지움)
       jobs: s?.currentChapter === 3 && LIVELIHOOD_CHAPTER_STEPS.has(s.currentStep) ? LIVELIHOODS.map(([code, label], index) => ({
         code, label, number: index + 1, done: completed.has(code), active: s.currentStep === code,
       })) : [],
