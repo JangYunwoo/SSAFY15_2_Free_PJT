@@ -208,6 +208,9 @@ test('hidden side mission reveals its clue only after the player expands it', as
   const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
   assert.match(source, /aria-expanded=\{sideExpanded\}/);
   assert.match(source, /sideExpanded && <div className="main-story-side-detail">/);
+  // 다 깬 숨은 미션은 진행 중 카드에 남지 않는다 (2026-11-04) · 메인 완료 뒤 '지난 스토리 보기'에만 기록
+  assert.doesNotMatch(source, /^ {4}\{sideSection\}\s*$/m);
+  assert.match(source, /StoryChecklist mission=\{mission\} label="메인 단계" \/>\}[\s\S]{0,120}\{mission\.sideMission\?\.status !== 'COMPLETED' && sideSection\}/);
   assert.match(source, /클릭해서 단서 확인/);
 });
 

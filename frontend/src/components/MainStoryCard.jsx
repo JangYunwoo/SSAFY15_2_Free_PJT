@@ -175,7 +175,8 @@ export default function MainStoryCard({ engine }) {
     {!paused && mission.farming.length > 0 && <StoryChecklist mission={mission} items={mission.farming} label="농사 순서" showDone />}
     {!paused && mission.walking.length > 0 && <StoryChecklist mission={mission} items={mission.walking} label="두 발 레이스 경로" unit="번 지점" />}
     {!paused && mission.checklist.length > 0 && <StoryChecklist mission={mission} label="메인 단계" />}
-    {sideSection}
+    {/* 숨은 미션은 다 깨면 진행 중 카드에서 숨김 (메인 완료 뒤 '지난 스토리 보기'에는 기록으로 남음) */}
+    {mission.sideMission?.status !== 'COMPLETED' && sideSection}
     </>}
     {!passportOpen && !post && actionable && <div className="tutorial-actions">
       {actionable && <button type="button" className="btn green" onClick={() => { setCollapsed(true); void act(); }}>{farm?.label || label}</button>}
