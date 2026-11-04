@@ -37,7 +37,7 @@ class ItemCatalogTest {
         for (String id : List.of("sofa_mint", "table_round", "chair_wood", "bed_pink", "lamp_floor", "shelf_book", "plant_pot", "rug_round",
                 "tv_retro", "piano", "fridge", "cushion"))
             assertThat(CATALOG.all()).as(id).noneMatch(i -> i.id().equals(id));
-        assertThat(CATALOG.all().stream().filter(i -> i.furnitureKind() && !i.reward()).count()).isEqualTo(120); // 1차 25 · 2차 40 · 3차 29 · 4차 23 · 창문 · 러그 3
+        assertThat(CATALOG.all().stream().filter(i -> i.furnitureKind() && !i.reward()).count()).isEqualTo(153); // 1차 25 · 2차 40 · 3차 29 · 4차 23 · 창문 · 러그 3 · 5차 33
     }
 
     @Test
