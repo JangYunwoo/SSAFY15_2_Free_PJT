@@ -32,7 +32,7 @@ public class AdminStoryOpsService {
     /** 1~6장의 지금 유효한 단계 순서 (StoryProgressionService 전이와 같다). */
     static final Map<Integer, List<String>> CHAPTER_STEPS = Map.of(
             1, List.of("ARRIVE_GWANGHWAMUN", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "WALK_TO_HONGDAE",
-                    "EXPLORE_HONGDAE", "TALK_TO_LOCAL"),
+                    "TALK_TO_LOCAL"),
             2, List.of("GET_DRIVING_LICENSE", "CREATE_STARTER_VEHICLE", "COMPLETE_FIRST_RACE"),
             3, List.of("RIDE_TO_BORI", "TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "EARN_ACT1_INCOME"),
             4, List.of("CONSULT_REALTOR", "BUY_FIRST_HOME", "REPAY_STORY_LOAN", "SETTLE_UPKEEP", "TRY_TEAM_SPORT"),

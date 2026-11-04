@@ -232,12 +232,8 @@ test('finishing a main mission shows a mission-complete card with the next missi
       { title: '부동산에서 농장 땅 사기', next: '농장에서 씨앗 사기', sub: true });
     assert.equal(stepDoneOf(null, harvest), null, '처음 불러온 스냅숏은 연출 없음');
     const walk = { ...base, currentChapter: 1, currentStep: 'WALK_TO_HONGDAE' };
-    const explore = { ...walk, currentStep: 'EXPLORE_HONGDAE', completedSteps: [{ stepCode: 'WALK_TO_HONGDAE' }] };
-    assert.equal(stepDoneOf(walk, explore), null, '홍대 도착은 카드 없이 (첫 노란 원 완료처럼 보이지 않게)');
-    const spot = { ...explore, completedSteps: [...explore.completedSteps, { stepCode: 'HONGDAE_SPOT_PARK' }] };
-    assert.equal(stepDoneOf(explore, spot), null, '노란 원 하나로는 카드 없음');
-    assert.deepEqual(stepDoneOf(spot, { ...spot, currentStep: 'TALK_TO_LOCAL', completedSteps: [...spot.completedSteps, { stepCode: 'EXPLORE_HONGDAE' }] }),
-      { title: '홍대 거리 세 곳 둘러보기', next: '홍대 레미와 대화하기' }, '세 곳을 다 돌면 카드');
+    const remi = { ...walk, currentStep: 'TALK_TO_LOCAL', completedSteps: [{ stepCode: 'WALK_TO_HONGDAE' }] };
+    assert.equal(stepDoneOf(walk, remi), null, '홍대 도착은 카드 없이 토스트만 (바로 레미 단계)');
     assert.equal(stepDoneOf(farming, { ...harvest, pendingCompletionChapters: [2] }), null, '장 끝은 축하 창이 맡음');
     assert.equal(stepDoneOf(farming, { ...harvest, completedSteps: [] }), null, '완료 기록 없이 옮겨진 단계(검토 모드)는 연출 없음');
 

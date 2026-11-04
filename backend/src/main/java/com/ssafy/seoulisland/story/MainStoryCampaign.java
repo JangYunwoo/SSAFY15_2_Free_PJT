@@ -22,7 +22,6 @@ public final class MainStoryCampaign {
                     new Step("TOUR_GWANGHWAMUN", "경복궁 한 바퀴 걷기", "server_position_checkpoints"),
                     new Step("OPEN_MAP", "큰 지도 열기", "client_ui_event"),
                     new Step("WALK_TO_HONGDAE", "걸어서 홍대 가기", "server_position|npc_dialog"),
-                    new Step("EXPLORE_HONGDAE", "홍대 세 곳 둘러보기", "server_position_checkpoints"),
                     new Step("TALK_TO_LOCAL", "첫 주민과 고정 대화", "npc_dialog"))),
             new Act("ACT1", "1막 · 내 첫 자동차를 만들다", "면허 · 첫 자동차 · 일반전", List.of(2), "PROLOGUE", false, List.of(
                     new Step("GET_DRIVING_LICENSE", "운전면허 시험 합격", "driving_license_tests:PASSED"),

@@ -22,7 +22,6 @@ const COPY = {
   TOUR_GWANGHWAMUN: '우선 나랑 경복궁을 시계방향으로 한 바퀴 걸어 보자. 광화문 왼쪽에서 출발해 담장 바로 바깥 잔디를 따라 서쪽 → 북쪽 → 동쪽 담을 돌고 광화문 오른쪽으로 오면 돼. 바닥의 반짝이는 화살표를 따라가!',
   OPEN_MAP: '이제 큰 지도를 열어 봐. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼.',
   WALK_TO_HONGDAE: '레미가 있는 홍대로 걸어가자! 바닥의 반짝이는 화살표를 따라 서쪽으로 쭉 가면 돼. 지하철은 나중에 보리에게 갈 때 같이 타 보자.',
-  EXPLORE_HONGDAE: '홍대 도착! 레미를 만나기 전에 홍대 거리를 둘러보자. 홍대 놀이터 · 인형뽑기 가게 · 홍대입구역 출구, 바닥의 노란 원 세 곳에 들러 봐.',
   TALK_TO_LOCAL: '홍대 코인노래방 앞 레미에게 가까이 가서 「레미에게 말 걸기」가 뜨면 E 키(모바일은 말 걸기 버튼)를 눌러 봐. 레미가 묻는 취미와 쉬는 방법을 하나씩 고르고 [대화 마치기]를 누르면 1단계 끝! 레미가 어디 있는지 모르겠으면 아래 버튼으로 지도에서 찾아봐.',
   CREATE_STARTER_VEHICLE: '면허 합격! 이제 내 첫 자동차를 만들어보자',
   RIDE_TO_BORI: '보리는 왕십리역 근처 농부의 마켓에 있어. 가까운 역에서 지하철을 타고 왕십리역에 내려보자. 조금 걸리지만 무료야!',
@@ -136,13 +135,12 @@ export function doneRangeText(items = []) {
 }
 
 const STEP_META = {
-  ARRIVE_GWANGHWAMUN: ['김싸피와 다시 만나기', '김싸피에게 말을 걸어 서울 생활 안내를 시작하자.'],
+  ARRIVE_GWANGHWAMUN: ['김싸피와 다시 만나기', '김싸피에게 말을 걸어보자!\n안 보인다면 지도에서 검색해 위치를 찾아봐'],
   REUNION_TALK: ['김싸피와 옛날 이야기', '김싸피가 너를 뭐라고 불렀는지, 어릴 때 뭐 하고 놀았는지 같이 떠올려 보자. 건너뛰어도 돼.'],
-  TOUR_GWANGHWAMUN: ['경복궁 시계방향 한 바퀴 걷기', COPY.TOUR_GWANGHWAMUN, '좋아, 같이 걸어보자'],
-  OPEN_MAP: ['큰 지도 직접 열어 보기', COPY.OPEN_MAP, '지도를 열어볼게'],
-  WALK_TO_HONGDAE: ['걸어서 홍대 가기', COPY.WALK_TO_HONGDAE, '홍대로 걸어갈게'],
-  EXPLORE_HONGDAE: ['홍대 거리 세 곳 둘러보기', COPY.EXPLORE_HONGDAE, '홍대를 둘러볼게'],
-  TALK_TO_LOCAL: ['홍대 레미와 대화하기', COPY.TALK_TO_LOCAL, '레미에게 인사하고 올게'],
+  TOUR_GWANGHWAMUN: ['경복궁 한 바퀴 나들이', '반짝이는 화살표를 따라 경복궁 성벽을 따라 걸어보자.', '좋아, 같이 걸어보자'],
+  OPEN_MAP: ['지도 열어보기', '오른쪽 위에 지도를 열어보자.\nM을 누르거나 직접 클릭하면 돼.', '지도를 열어볼게'],
+  WALK_TO_HONGDAE: ['홍대까지 걸어가기', '반짝이는 화살표를 따라 레미가 있는 홍대로 걸어가자!', '홍대로 걸어갈게'],
+  TALK_TO_LOCAL: ['레미와 대화하기', '코인노래방의 레미와 대화를 하고 대화 마치기를 눌러보자.\n안 보인다면 지도에서 검색해 위치를 찾아봐', '레미에게 인사하고 올게'],
   RIDE_TO_BORI: ['지하철 타고 보리에게 가기', COPY.RIDE_TO_BORI],
   SUBWAY_RIDE: ['2호선 타고 홍대로 가기', COPY.SUBWAY_RIDE, '시청역으로 갈게'],
   LEARN_CONTROLS: ['걷기·대화·지도 연습 끝내기', COPY.LEARN_CONTROLS],
@@ -226,7 +224,7 @@ const LIVELIHOOD_CHAPTER_STEPS = new Set([
 ]);
 
 const CHAPTER_TASKS = {
-  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['WALK_TO_HONGDAE', '걸어서 홍대'], ['EXPLORE_HONGDAE', '홍대 둘러보기'], ['TALK_TO_LOCAL', '레미와 대화']],
+  1: [['MEET_KIMSSAFY', '김싸피 만나기'], ['REUNION_TALK', '김싸피와 옛날 이야기'], ['TOUR_GWANGHWAMUN', '경복궁 한 바퀴'], ['OPEN_MAP', '지도 열기'], ['WALK_TO_HONGDAE', '걸어서 홍대'], ['TALK_TO_LOCAL', '레미와 대화']],
   2: [['GET_DRIVING_LICENSE', '면허 발급받기'], ['CREATE_STARTER_VEHICLE', '첫 자동차 만들기'], ['COMPLETE_FIRST_RACE', '일반전 완주']],
   3: [['RIDE_TO_BORI', '지하철 타고 보리에게 가기'], ['TRY_DELIVERY', '먹고살기 1/2 과일배달'], ['MEET_YUNA', '강남역 무대 유나 만나기'], ['TRY_MINIGAME', '먹고살기 2/2 미니게임'], ['EARN_ACT1_INCOME', '첫 생활비 2000냥 모으기']],
   4: [['CONSULT_REALTOR', '몽실 사장과 상담'], ['BUY_FIRST_HOME', '대출 끼고 집 구매'], ['REPAY_STORY_LOAN', '대출 한 번 상환'], ['SETTLE_UPKEEP', '유지비 내고 잔액 남기기'], ['TRY_TEAM_SPORT', '오리배 한 판']],
@@ -291,7 +289,7 @@ function pendingCompletion(snapshot) {
 // 김싸피 '그만 따라와도 돼' (1~3단계 동행 끄기): 이 기기에만, 플레이어별로 저장
 const STAY_PREFIX = 'seoulisland.kimssafyStay.v1';
 // 재회 대화 뒤 김싸피가 1장 대사에서 부르는 호칭 ({nick}, 없으면 캐릭터 이름 · 둘 다 없으면 부르지 않음)
-const NICK_STEPS = new Set(['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'WALK_TO_HONGDAE', 'EXPLORE_HONGDAE', 'TALK_TO_LOCAL', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE']);
+const NICK_STEPS = new Set(['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'WALK_TO_HONGDAE', 'TALK_TO_LOCAL', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE']);
 // 재회 대화(1장 시작)를 지났는가: 옛 계정은 REUNION_TALK 완료 기록이 없어도 체크리스트에서 지난 일로 본다
 const BEFORE_REUNION = new Set(['ARRIVE_GWANGHWAMUN', 'REUNION_TALK']);
 
@@ -363,7 +361,6 @@ export class MainStory {
   localNpcTalked() { return this.mutate('localNpcTalked'); }
   subwayRide(from, to) { return this.mutate('subwayRide', from, to); }
   hongdaeArrived() { return this.mutate('hongdaeArrived'); }
-  hongdaeSpot(code) { return this.mutate('hongdaeSpot', code); }
   boriMet() { return this.mutate('boriMet'); }
   yunaMet() { return this.mutate('yunaMet'); }
   optIn() { return this.mutate('optIn'); }
@@ -461,7 +458,7 @@ export class MainStory {
     }
     const buttons = [];
     const completed = new Set(s.completedSteps?.map((item) => item.stepCode) || []);
-    if (['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'WALK_TO_HONGDAE', 'EXPLORE_HONGDAE', 'TALK_TO_LOCAL', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE'].includes(s.currentStep)) {
+    if (['TOUR_GWANGHWAMUN', 'OPEN_MAP', 'WALK_TO_HONGDAE', 'TALK_TO_LOCAL', 'SUBWAY_RIDE', 'DISCOVER_FIRST_PLACE'].includes(s.currentStep)) {
       buttons.push({ action: 'main_story_accept', label: STEP_META[s.currentStep][2] });
     }
     const legacyHome = s.currentStep === 'BUY_FIRST_HOME' && completed.has('BUY_FIRST_HOME');

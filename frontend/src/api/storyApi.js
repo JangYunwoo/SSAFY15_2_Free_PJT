@@ -16,7 +16,6 @@ export const storyApi = {
   subwayRide: (from, to) => call('POST', '/me/main-story/events/subway-ride', { from, to }),
   // 1101 #5 #6 #7: 걸어서 홍대 · 홍대 둘러보기 한 자리 · 보리 · 유나와 이야기 (이동 단계는 방법을 따지지 않음)
   hongdaeArrived: () => call('POST', '/me/main-story/events/hongdae-arrived'),
-  hongdaeSpot: (checkpoint) => call('POST', '/me/main-story/events/hongdae-spot', { checkpoint }),
   boriMet: () => call('POST', '/me/main-story/events/bori-met'),
   yunaMet: () => call('POST', '/me/main-story/events/yuna-met'),
   tutorialComplete: () => call('POST', '/me/main-story/events/tutorial-complete'),

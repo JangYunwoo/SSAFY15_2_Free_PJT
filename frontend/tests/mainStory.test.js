@@ -160,7 +160,7 @@ test('each exploration departure uses a natural reply without a forced route', (
   }
   mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL',
     phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
-  assert.match(mainStory.presentation().mission.objective, /홍대.*레미|다른 주민.*인정/);
+  assert.match(mainStory.presentation().mission.objective, /코인노래방의 레미와 대화.*지도에서 검색/s);
 });
 
 test('personal Kimssafy gives distinct actionable guidance for each first-day onboarding step', () => {
@@ -168,7 +168,6 @@ test('personal Kimssafy gives distinct actionable guidance for each first-day on
     TOUR_GWANGHWAMUN: /경복궁을 시계방향으로 한 바퀴/,
     OPEN_MAP: /^이제 큰 지도를 열어 봐\. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼\.$/,
     WALK_TO_HONGDAE: /홍대로 걸어가자.*지하철은 나중에 보리에게 갈 때/,
-    EXPLORE_HONGDAE: /홍대 놀이터 · 인형뽑기 가게 · 홍대입구역 출구/,
     TALK_TO_LOCAL: /코인노래방 앞 레미.*E 키.*취미와 쉬는 방법.*\[대화 마치기\]/,
     SUBWAY_RIDE: /시청역에서 2호선.*홍대입구역/,
     DISCOVER_FIRST_PLACE: /레미가 추천한 홍대 골목/,
@@ -471,7 +470,7 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '홍대 둘러보기', '레미와 대화'],
+    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '레미와 대화'],
     2: ['면허 발급받기', '첫 자동차 만들기', '일반전 완주'],
     3: ['지하철 타고 보리에게 가기', '먹고살기 1/2 과일배달', '강남역 무대 유나 만나기', '먹고살기 2/2 미니게임', '첫 생활비 2000냥 모으기'],
     4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '오리배 한 판'],

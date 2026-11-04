@@ -109,20 +109,12 @@ class MainStorySixPhasePostgresTest {
         walkGyeongbokLap();
         assertThat(story.get(playerId).currentStep()).isEqualTo("OPEN_MAP");
         progression.openedMap(playerId);
-        // 1101 #5: 지도를 연 뒤 걸어서 홍대 → 홍대 세 곳 둘러보기 → 레미 (지하철은 2장)
+        // 1101 #5: 지도를 연 뒤 걸어서 홍대 → 레미 (지하철은 2장 · 홍대 세 곳 둘러보기는 2026-11-04 에 없앰)
         assertThat(story.get(playerId).currentStep()).isEqualTo("WALK_TO_HONGDAE");
         positions.put(playerId, 1, -10);
         assertThatThrownBy(() -> progression.arrivedHongdae(playerId)).hasMessageContaining("홍대");
         positions.put(playerId, -38, 16);
         progression.arrivedHongdae(playerId);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("EXPLORE_HONGDAE");
-        progression.talkedToLocalNpc(playerId); // 둘러보기 전에 레미와 말해도 둘러보기는 남는다
-        assertThat(story.get(playerId).currentStep()).isEqualTo("EXPLORE_HONGDAE");
-        assertThatThrownBy(() -> progression.visitHongdaeSpot(playerId, "HONGDAE_SPOT_PARK")).hasMessageContaining("놀이터");
-        for (var spot : StoryProgressionService.HONGDAE_SPOTS.reversed()) { // 아무 순서로
-            positions.put(playerId, spot.x(), spot.z());
-            progression.visitHongdaeSpot(playerId, spot.code());
-        }
         assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_LOCAL");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isZero();
         profiles.remiConversation(playerId, new StoryProfileService.RemiRequest("노래", "산책"));
@@ -159,9 +151,9 @@ class MainStorySixPhasePostgresTest {
         // 1장 스토리 냥은 정착 보상 1,000냥 하나뿐 (StoryCoinRewardLockTest 와 같은 합계 고정)
         assertThat(jdbc.queryForObject("SELECT COALESCE(sum(amount),0) FROM coin_transactions WHERE player_id=? AND reason_type='MAIN_STORY_REWARD'", Long.class, playerId)).isEqualTo(1_000);
         assertThat(secondPhase.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("MEET_KIMSSAFY", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "WALK_TO_HONGDAE", "EXPLORE_HONGDAE",
+                .contains("MEET_KIMSSAFY", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "WALK_TO_HONGDAE",
                         "TALK_TO_LOCAL", "REPORT_FIRST_DISCOVERY")
-                .doesNotContain("FIRST_DOODLE", "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE");
+                .doesNotContain("FIRST_DOODLE", "SUBWAY_RIDE", "DISCOVER_FIRST_PLACE", "EXPLORE_HONGDAE");
 
         assertThat(story.get(playerId).currentStep()).isEqualTo("GET_DRIVING_LICENSE");
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='RIDE_TO_BORI' WHERE player_id=?", playerId);
@@ -183,10 +175,13 @@ class MainStorySixPhasePostgresTest {
         walkGyeongbokLap();
         positions.put(playerId, -40, 10); // 이미 홍대에 있으면 지도를 여는 순간 걸어가기는 건너뛴다
         progression.openedMap(playerId);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("EXPLORE_HONGDAE");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_LOCAL");
         assertThat(jdbc.queryForObject("""
                 SELECT evidence_json->>'verifiedBy' FROM main_story_step_completions WHERE player_id=? AND step_code='WALK_TO_HONGDAE'
                 """, String.class, playerId)).isEqualTo("already_there");
+        // 없앤 홍대 둘러보기 단계에 머물던 계정은 다음 조회 때 레미 단계로 옮겨진다
+        jdbc.update("UPDATE main_story_progress SET current_step='EXPLORE_HONGDAE' WHERE player_id=?", playerId);
+        assertThat(story.get(playerId).currentStep()).isEqualTo("TALK_TO_LOCAL");
 
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='RIDE_TO_BORI' WHERE player_id=?", playerId);
         progression.metBori(playerId); // 지하철을 안 타고 와서 보리와 이야기해도 통과
