@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { MarketSession } from '../src/api/marketApi.js';
 import { invalidateSession, V1Error } from '../src/api/v1.js';
 import { vehicleMarket, vehicleMarketMessage, validPrice } from '../src/api/vehicleMarketApi.js';
@@ -8,6 +9,13 @@ globalThis.localStorage = { getItem: (k) => storage.get(k), setItem: (k, v) => s
 const response = (data, status = 200, headers) => new Response(JSON.stringify(data), { status, headers });
 const token = () => response({ headerName: 'X-CSRF-TOKEN', token: 'test-only-csrf' });
 const reset = () => { storage.clear(); invalidateSession(); };
+
+test('opening a listing enables the rotatable preview only when its detail provides a model', () => {
+  const ui = readFileSync(new URL('../src/components/VehicleMarket.jsx', import.meta.url), 'utf8');
+  assert.match(ui, /onClick=\{\(\) => choose\(l\)\}/);
+  assert.match(ui, /selected\.previewUrl \? [\s\S]*?<VehiclePreview key=\{selected\.id\} url=\{selected\.previewUrl\} height=\{240\} views \/>/);
+  assert.match(ui, /: selected\.status === 'ACTIVE' && <p>3D 미리보기를 사용할 수 없어요\.<\/p>/);
+});
 
 // Value: a lost purchase response must not lead to a second debit, and the displayed price is pinned by If-Match.
 test('vehicle purchase sends ETag, CSRF and player header, and retries with the same key', async () => {
@@ -44,6 +52,7 @@ test('listing sends only the vehicle id and price', async () => {
 
 test('server refusal codes become player-facing messages', () => {
   assert.equal(vehicleMarketMessage(new V1Error(409, 'VEHICLE_NOT_SELLABLE', 'x', { reason: 'NOT_VALIDATED' })), '검사를 통과하지 못했어요');
+  assert.equal(vehicleMarketMessage(new V1Error(409, 'VEHICLE_NOT_SELLABLE', 'x', { reason: 'NOT_CREATOR' })), '직접 만든 차만 판매할 수 있어요');
   assert.equal(vehicleMarketMessage(new V1Error(409, 'LISTING_SOLD', 'x')), '이미 다른 주민이 산 차예요.');
   assert.equal(vehicleMarketMessage(new V1Error(409, 'UNKNOWN', '서버 문구')), '서버 문구');
   assert.ok(validPrice('100')); assert.ok(!validPrice(0)); assert.ok(!validPrice(1.5)); assert.ok(!validPrice(1000000001));

@@ -12,6 +12,7 @@ export const VEHICLE_BLOCK_REASONS = {
   NOT_STORED: '아직 저장이 끝나지 않았어요',
   NOT_ACTIVE: '지금은 쓸 수 없는 차예요',
   NOT_TRADABLE: '운영 정책으로 판매가 막힌 차예요',
+  NOT_CREATOR: '직접 만든 차만 판매할 수 있어요',
 };
 
 const MESSAGES = {

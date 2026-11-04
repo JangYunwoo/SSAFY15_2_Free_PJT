@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { ITEMS, itemsOf, ITEM_ICON as ICON, furnitureImage, inFurnitureCategory } from '../data/catalog.js';
 import FurnitureCategoryTabs, { useFurnitureCategory } from './FurnitureCategoryTabs.jsx';
@@ -18,6 +18,8 @@ import CasinoExchange from './CasinoExchange.jsx';
 import MarketBooth from './MarketBooth.jsx';
 import HomeDecorShop from './HomeDecorShop.jsx';
 import { mainStory } from '../game/mainStory.js';
+import { MarketSession } from '../api/marketApi.js';
+import VehicleMarket from './VehicleMarket.jsx';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
 
@@ -58,6 +60,22 @@ function MemberMarket({ engine, player, kind, openStudio, startTab }) {
   const itemKind = kind === 'boutique' ? 'top' : kind === 'furniture' ? 'furniture' : kind === 'salon' ? 'hair' : 'car';
   return <><div className="shop-tabs">{MARKET_TABS.map(([id, label]) => <button key={id} type="button" className={`chip${tab === id ? ' on' : ''}`} onClick={() => setTab(id)}>{label}</button>)}</div>
     <MarketTab tab={tab} engine={engine} player={player} kind={itemKind} onNew={() => openStudio(itemKind)} /></>;
+}
+
+function DealershipMarket({ engine, player, startTab, onClose }) {
+  const [tab, setTab] = useState(startTab || 'market');
+  const client = useMemo(() => new MarketSession(player.id, () => engine.canTrade('car')), [engine, player.id]);
+  const title = '🚗 자동차 거래소';
+  return (
+    <div id="shopPanel" className="panel shop-cardealer" role="dialog" aria-label={title}
+      onKeyDownCapture={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
+      <Header title={title} coins={player.coins} onClose={onClose} />
+      <nav className="shop-tabs" aria-label="자동차 거래소 메뉴">
+        {MARKET_TABS.slice(0, 2).map(([id, label]) => <button key={id} type="button" className={`chip${tab === id ? ' on' : ''}`} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
+      </nav>
+      <VehicleMarket key={tab} client={client} tab={tab} player={player} onWallet={(coins) => engine.marketWallet(coins, player.id)} />
+    </div>
+  );
 }
 
 // 동글서울 부동산 (회원): 매물 / 내 부동산 — 가격·소유·판매는 모두 서버가 정함
@@ -290,7 +308,9 @@ export default function ShopPanel({ engine, onMarketTutorial }) {
   useEffect(() => { if (!shop) { setStudio(null); setAgain(0); } }, [shop]);
   useEffect(() => { setDrawing(null); }, [shop?.kind, player?.id, player?.nickname]);
   if (!shop || !player || !engine) return null;
-  if (shop.kind === 'cardealer') return null; // 자동차 매장은 직원 대화 뒤 차고 화면을 직접 연다.
+  if (shop.kind === 'cardealer') return shop.market && account?.authenticated
+    ? <DealershipMarket key={player.id} engine={engine} player={player} startTab={shop.tab} onClose={() => engine.closeShop()} />
+    : null;
   if (shop.kind === 'wardrobe') return <Wardrobe engine={engine} player={player} />;
   const close = () => engine.closeShop();
   const P = { homeEdit: HomeEdit, bank: Bank, fishmarket: FishMarket, casinochips: CasinoExchange, homedecor: HomeDecorShop }[shop.kind];
