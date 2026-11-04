@@ -2927,7 +2927,11 @@ body:has(#garage) #phoneBtn { display: none; }
 .language-options button.active { border-color: rgba(255,255,255,.9); background: rgba(34,32,47,.4); }
 .language-options button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 .language-selector.in-game.open .language-options { padding: 4px; border-radius: 12px; background: rgba(34,32,47,.72); backdrop-filter: blur(8px); }
-@media (max-width: 760px) { .language-selector.in-game { top: 20px; left: min(300px, calc(100vw - 52px)); } }
+@media (max-width: 760px) {
+  .language-selector.in-game { top: 20px; left: min(300px, calc(100vw - 52px)); }
+  .language-selector.in-game .language-options button { width: 36px; height: 30px; padding: 2px; }
+  .language-selector.in-game .language-options img { width: 28px; height: 19px; }
+}
 @media (prefers-reduced-motion: reduce) { .language-options button { transition: none; } }
 
 /* 첫 화면 HUD 짚어 주기 (CoachMarks.jsx): 화면을 어둡게 덮고 대상 자리만 밝게 */
