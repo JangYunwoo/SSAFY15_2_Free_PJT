@@ -33,10 +33,18 @@ public final class ContentTiers {
             Map.entry("COOP_BUILD", ContentTier.A),
             Map.entry("battleroyale", ContentTier.A));
 
-    /** 임무 예외 한 줄: 그 장(chapter)의 그 단계에서만 연다. 단계 코드 → 장 · 콘텐츠 */
-    private record Mission(int chapter, List<String> content) {
+    /** 임무 예외 한 줄: 그 장(chapters)의 그 단계에서만 연다. 단계 코드 → 장 · 콘텐츠 */
+    private record Mission(List<Integer> chapters, List<String> content) {
+        Mission(int chapter, List<String> content) {
+            this(List.of(chapter), content);
+        }
+
         static Mission of(int chapter, String... content) {
-            return new Mission(chapter, List.of(content));
+            return new Mission(List.of(chapter), List.of(content));
+        }
+
+        static Mission of(List<Integer> chapters, String... content) {
+            return new Mission(chapters, List.of(content));
         }
     }
 
@@ -56,9 +64,10 @@ public final class ContentTiers {
             // 3장 먹고살기는 첫 수확과 농부의마켓 판매까지 농사 기능을 이어서 연다.
             Map.entry("FARM_HARVEST", Mission.of(3, "FARMING")),
             Map.entry("SELL_AT_BOOTH", Mission.of(3, "FARMING")),
-            // 3장: 면허 → 서버 판정 첫 레이스
-            Map.entry("GET_DRIVING_LICENSE", Mission.of(3, "RACING")),
-            Map.entry("COMPLETE_FIRST_RACE", Mission.of(3, "RACING")),
+            // 2단계 첫 자동차: 면허 → 서버 판정 첫 레이스 (예전 순서로 3단계 운전에 있던 진행자도)
+            Map.entry("GET_DRIVING_LICENSE", Mission.of(List.of(2, 3), "RACING")),
+            Map.entry("CREATE_STARTER_VEHICLE", Mission.of(List.of(2), "RACING")),
+            Map.entry("COMPLETE_FIRST_RACE", Mission.of(List.of(2, 3), "RACING")),
             // 3장 (v2 S8): 도봉 레이싱 센터 카트 한 판
             // 4장 (v2 S9): 오리배 한 판 (방 또는 미니게임 · 봇 인정). 축구는 선택 의뢰라 넣지 않는다
             Map.entry("TRY_TEAM_SPORT", Mission.of(4, "duckboat", "duckboatmulti")));
@@ -111,7 +120,7 @@ public final class ContentTiers {
     public static List<String> missionContent(int chapter, String step, String status) {
         if (!"ACTIVE".equals(status) || step == null) return List.of();
         Mission mission = MISSIONS.get(step);
-        return mission == null || mission.chapter() != chapter ? List.of() : mission.content();
+        return mission == null || !mission.chapters().contains(chapter) ? List.of() : mission.content();
     }
 
     /** 맛보기를 지원하는 콘텐츠인가 ({@link #TASTE_CONTENT}). 열려 있는지는 따로 본다. */

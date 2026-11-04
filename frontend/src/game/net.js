@@ -12,7 +12,8 @@
 //  - 접속 안정 (서버 다듬기 S1, docs/designs/server-scale-and-admin.md A장)
 //    · 공개 번호는 다시 붙어도 같음 (회원: 서버가 정함 · 손님: welcome 의 rt 를 sessionStorage 에 두었다가 hello 에 실음)
 //    · 이 탭에서 한 번 들어온 뒤의 hello 엔 resume:true → 서버가 그 자리에 조용히 이어 붙임 (입장 · 퇴장 알림 없음)
-//    · 탭이 숨으면 마지막 자세 + {t:away,on:true} 후 보내기 멈춤, 보이면 {t:away,on:false} + 자세 (다른 사람에겐 💤)
+//    · 탭이 숨으면 마지막 자세 후 보내기 멈춤, 3분 넘게 숨어 있으면 {t:away,on:true} (다른 사람에겐 💤)
+//      보이면 (자리 비움을 보냈으면) {t:away,on:false} + 자세
 //    · 서버 {t:reconnect,in} (배포 전환) → in ms 뒤 조용히 다시 붙음 · 내 "연결이 끊겼어요" 는 3초 넘게 못 붙을 때만
 //    · 끊길 때 마지막 자세를 hello 에 실음 (새 프로세스엔 이전 위치가 없음)
 //  - 바이너리 v2 (서버 다듬기 S6, 설계 B-2 · B-3 · netWire.js): hello 에 v:2 → 서버 welcome 에 v:2 가 오면
@@ -68,6 +69,8 @@ const SEND_SLACK = 8;
 export const CHAT_KEEP = 30;
 // 내 연결이 끊겼다는 알림 · 주민 목록 비우기는 이만큼 넘게 못 붙을 때만 (설계 A-4)
 const LOST_NOTICE_MS = 3000;
+// 탭이 이만큼 넘게 숨어 있어야 자리 비움(💤): 자동이동을 기다리며 잠깐 다른 창을 봐도 바로 졸지 않게
+export const AWAY_AFTER_MS = 3 * 60 * 1000;
 
 export class IslandNet {
   // hello(): 들어갈 때 보낼 { playerId, name, look, x, z, pl, vehicle, car }
@@ -83,7 +86,9 @@ export class IslandNet {
     this.rideLag = new RideLagStat(); this.statT = 0; this.handoff = false; // 동승 화면 지연 보고 · 넘겨 보내짐 표시 (14번 T8)
     this.chat = [];
     this.wasIn = false;   // 이 탭에서 섬에 한 번 들어왔음 → 다시 붙을 때 resume
-    this.hidden = false;  // 탭이 뒤에 있음 (자리 비움)
+    this.hidden = false;  // 탭이 뒤에 있음
+    this.away = false; this.awayT = 0; // 서버에 자리 비움을 알림 (숨은 지 AWAY_AFTER_MS 뒤)
+    this.background = false; // 숨은 탭에서 자동이동 중 (engine hiddenStep): 자세를 계속 보내고 자리 비움은 미룸
     this.sleeping = false; // 자리 비움이 길어 서버가 정리함 → 탭이 다시 보이면 다시 들어감
     this.lostT = 0; this.moveT = 0;
     this.sentAt = -Infinity;    // 마지막으로 tick() 을 돌린 때 (performance.now)
@@ -107,6 +112,7 @@ export class IslandNet {
     if (this.want) return;
     this.want = true; this.retry = 0; this.sleeping = false;
     this.hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    if (this.hidden) this.awayLater();
     globalThis.document?.addEventListener('visibilitychange', this.onVisibility);
     this.connect();
     // 렌더 루프가 pump() 를 부름. 렌더가 멈춰도(가려진 창 · 무거운 로딩) 0.2초 넘게 안 보냈으면 여기서 대신
@@ -124,6 +130,7 @@ export class IslandNet {
 
   close() {
     this.want = false; this.wasIn = false; this.sleeping = false;
+    clearTimeout(this.awayT); this.awayT = 0; this.away = false; this.background = false;
     globalThis.document?.removeEventListener('visibilitychange', this.onVisibility);
     clearInterval(this.sendT); clearInterval(this.clkT); clearInterval(this.statT); this.stopClock(); clearTimeout(this.retryT); clearTimeout(this.lostT); clearTimeout(this.moveT);
     this.send({ t: 'bye' }); // 직접 나감: 서버가 유예 없이 바로 퇴장시킴
@@ -148,7 +155,7 @@ export class IslandNet {
       // boot: 마지막에 본 섬 번호 → 서버가 "다른 프로세스에서 넘어옴(welcome.restarted)" 과 "유예가 지남" 을 구분 (14번 T6, 지표 · 안내만)
       // handoff: 옛 서버가 reconnect 로 넘겨 보냄 (정상 배포) → 새 서버가 섬 유실(강제 종료)과 구분 (14번 T8, 지표만)
       this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), resume: this.wasIn || undefined, boot: this.boot || undefined, v: wantV2() ? PROTO_V4 : undefined, swap: true, handoff: this.handoff || undefined, ...this.hello() });
-      if (this.hidden) this.send({ t: 'away', on: true });
+      if (this.away) this.send({ t: 'away', on: true });
     };
     ws.onmessage = (e) => {
       if (typeof e.data !== 'string') { // 바이너리 v2 state
@@ -205,22 +212,41 @@ export class IslandNet {
     }, Math.max(0, Math.min(5000, Number(ms) || 0)));
   }
 
-  // 탭 숨김 · 보임 (설계 A-3)
+  // 탭 숨김 · 보임 (설계 A-3) · 자리 비움은 AWAY_AFTER_MS 넘게 숨어 있을 때만
   visibility() {
     const hidden = document.visibilityState === 'hidden';
     if (hidden === this.hidden) return;
     if (hidden) {
       this.forcePose();
       if (this.pose()?.car?.d) this.forcePose(); // 운전 중: 같은 자리를 한 번 더 → 동승자 화면의 마지막 속도 0 (외삽으로 안 미끄러짐)
-      this.send({ t: 'away', on: true });
       this.hidden = true;
+      this.awayLater();
       return;
     }
     this.hidden = false;
+    clearTimeout(this.awayT); this.awayT = 0;
+    const wasAway = this.away; this.away = false;
     if (this.sleeping) { this.sleeping = false; this.retry = 0; this.connect(); return; }
-    this.send({ t: 'away', on: false });
+    if (wasAway) this.send({ t: 'away', on: false });
     this.forcePose();
     if (!this.ws && this.want) { clearTimeout(this.retryT); this.retry = 0; this.connect(); } // 숨어 있는 동안 늦춰진 다시 붙기
+  }
+
+  // 숨은 지 AWAY_AFTER_MS 가 지나면 자리 비움 (끊겨 있으면 다시 붙을 때 hello 뒤에 보냄)
+  awayLater() {
+    clearTimeout(this.awayT);
+    if (this.background) { this.awayT = 0; return; } // 자동이동이 끝나면 setBackground(false) 가 다시 잼
+    this.awayT = setTimeout(() => { this.awayT = 0; this.away = true; this.send({ t: 'away', on: true }); }, AWAY_AFTER_MS);
+  }
+
+  // 숨은 탭 자동이동 시작 · 끝 (engine): 도는 동안은 자리 비움 아님 · 끝났는데 아직 숨어 있으면 그때부터 AWAY_AFTER_MS
+  setBackground(on) {
+    if (this.background === !!on) return;
+    this.background = !!on;
+    if (this.background) {
+      clearTimeout(this.awayT); this.awayT = 0;
+      if (this.away) { this.away = false; this.send({ t: 'away', on: false }); }
+    } else if (this.hidden) this.awayLater();
   }
 
   // 정상 순간이동 (택시 · 지하철 · 다시 태어남 · 실내, 14번 T4): 서버에 먼저 알리고 새 자리를 바로 보냄
@@ -243,7 +269,7 @@ export class IslandNet {
   send(m) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
 
   tick() {
-    if (!this.online || this.hidden) return; // 숨은 탭은 보내지 않음 (서버 ping/pong 으로 살아 있음)
+    if (!this.online || (this.hidden && !this.background)) return; // 숨은 탭은 보내지 않음 (서버 ping/pong 으로 살아 있음) · 자동이동 중이면 보냄
     const p = this.pose();
     if (!p) return;
     const r = (v) => Math.round(v * 100) / 100;

@@ -13,7 +13,7 @@ import { requestMarkNames } from '../game/requestMarks.js';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '경복궁 한 바퀴 안내 보기',
-  OPEN_MAP: '큰 지도 열기', WALK_TO_HONGDAE: '홍대로 걸어서 길 안내', EXPLORE_HONGDAE: '다음 홍대 명소 길 안내', TALK_TO_LOCAL: '주민에게 말 걸기', SUBWAY_RIDE: '시청역에서 2호선 타기',
+  OPEN_MAP: '큰 지도 열기', WALK_TO_HONGDAE: '홍대로 걸어서 길 안내', EXPLORE_HONGDAE: '다음 홍대 명소 길 안내', TALK_TO_LOCAL: '레미에게 길 안내', SUBWAY_RIDE: '시청역에서 2호선 타기',
   RIDE_TO_BORI: '가까운 역으로 길 안내',
   CREATE_STARTER_VEHICLE: '차고에서 첫 자동차 만들기',
   LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기',
@@ -66,7 +66,7 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'REUNION_TALK') return engine?.openReunion?.('story');
     if (snapshot.currentStep === 'TOUR_GWANGHWAMUN') return engine?.showGyeongbokLapGuide?.();
     if (snapshot.currentStep === 'OPEN_MAP') return engine?.toggleMap?.();
-    if (snapshot.currentStep === 'TALK_TO_LOCAL') return engine?.openStoryRemiGuide?.();
+    if (snapshot.currentStep === 'TALK_TO_LOCAL') return engine?.guideMainStoryJob?.('remi');
     if (snapshot.currentStep === 'SUBWAY_RIDE') return engine?.guideMainStoryJob?.('subway');
     if (snapshot.currentStep === 'WALK_TO_HONGDAE') return engine?.guideMainStoryJob?.('hongdae');
     if (snapshot.currentStep === 'EXPLORE_HONGDAE') return engine?.guideMainStoryJob?.('hongdae_spot');

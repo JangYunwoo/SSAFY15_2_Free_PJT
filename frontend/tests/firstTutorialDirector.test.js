@@ -136,3 +136,28 @@ test('낚시 컷: 낚싯대를 비스듬히 들고 기다리다 챔질로 들어
     await vite.close();
   }
 });
+
+test('말 건 직후 장면은 플레이어가 김싸피에 바짝 붙어 말을 걸어도 둘 사이를 HELLO_GAP 만큼 띄워 세운다', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { TutorialDirector, HELLO_GAP } = await vite.ssrLoadModule('/src/game/firstTutorial.js');
+    const body = () => ({ root: new THREE.Object3D() });
+    for (const me of [{ x: 10.2, z: 5.1 }, { x: 10, z: 5 }, { x: 4, z: 9 }]) {
+      const dir = Object.create(TutorialDirector.prototype);
+      dir.actor = body(); dir.guide = body();
+      dir.guide.root.rotation.y = 0.7;
+      Object.defineProperty(dir, 'talkSpot', { value: { x: 10, z: 5 } });
+      dir.env = { playerPos: () => me };
+      dir.ground = () => 0;
+      dir.twoShot = () => ({});
+      dir.shot_hello();
+      const a = dir.actor.root.position, g = dir.guide.root.position;
+      assert.ok(Math.abs(Math.hypot(a.x - g.x, a.z - g.z) - HELLO_GAP) < 1e-6, `${me.x},${me.z}`);
+      // 서로 마주 봄
+      assert.ok(Math.abs(dir.actor.root.rotation.y - Math.atan2(g.x - a.x, g.z - a.z)) < 1e-6);
+      assert.ok(Math.abs(dir.guide.root.rotation.y - Math.atan2(a.x - g.x, a.z - g.z)) < 1e-6);
+    }
+  } finally {
+    await vite.close();
+  }
+});

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600">
+  <rect width="900" height="600" fill="#fff"/>
+  <circle cx="450" cy="300" r="125" fill="#cd2e3a"/>
+  <path d="M325 300a125 125 0 0 0 250 0c-62.5 62.5-125-62.5-187.5 0S325 362.5 325 300Z" fill="#0047a0"/>
+  <g fill="#111">
+    <g transform="translate(190 145) rotate(-34)"><rect x="-85" y="-36" width="170" height="18"/><rect x="-85" y="-9" width="170" height="18"/><rect x="-85" y="18" width="170" height="18"/></g>
+    <g transform="translate(710 455) rotate(-34)"><rect x="-85" y="-36" width="70" height="18"/><rect x="15" y="-36" width="70" height="18"/><rect x="-85" y="-9" width="170" height="18"/><rect x="-85" y="18" width="70" height="18"/><rect x="15" y="18" width="70" height="18"/></g>
+    <g transform="translate(710 145) rotate(34)"><rect x="-85" y="-36" width="70" height="18"/><rect x="15" y="-36" width="70" height="18"/><rect x="-85" y="-9" width="70" height="18"/><rect x="15" y="-9" width="70" height="18"/><rect x="-85" y="18" width="70" height="18"/><rect x="15" y="18" width="70" height="18"/></g>
+    <g transform="translate(190 455) rotate(34)"><rect x="-85" y="-36" width="170" height="18"/><rect x="-85" y="-9" width="70" height="18"/><rect x="15" y="-9" width="70" height="18"/><rect x="-85" y="18" width="170" height="18"/></g>
+  </g>
+</svg>

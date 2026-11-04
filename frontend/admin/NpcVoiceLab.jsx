@@ -85,7 +85,7 @@ export default function NpcVoiceLab() {
 
   return <div className="npc-voice-lab">
     <h3>주민 목소리 설정</h3>
-    <p className="muted">OmniVoice를 지원하는 주민 6명의 음성을 설정하고 저장 전 미리 들을 수 있어요. 저장한 설정은 기존 참조 음성보다 우선합니다. 브라우저와 Melo 음성에는 적용되지 않아요.</p>
+    <p className="muted">AI 주민 16명의 OmniVoice를 설정하고 저장 전 미리 들을 수 있어요. 저장한 설정은 기존 참조 음성보다 우선합니다. OmniVoice를 사용할 수 없으면 게임에서는 브라우저 음성으로 대체됩니다.</p>
     <label>미리 들을 문장 <input value={text} maxLength={80} placeholder="비우면 주민 기본 문장" onChange={(e) => setText(e.target.value)} /></label>
     <label>변경 사유 (2~500자) <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} /></label>
     {previewError && <p className="error" role="alert">{previewError}</p>}
