@@ -327,16 +327,16 @@ test('dismiss puts a landed fish down, while failure messages still clear by the
   assert.equal(fishing.phase, 'ready', 'a failure result returns to ready automatically');
 });
 
-// Value: protects=낚은 직후 물고기를 얼굴 앞에 띄우고 카메라가 옆 → 앞모습 → 반대 옆으로 반 바퀴, Space 로 건너뛰면 카드가 뜸; fails_when=카메라가 돌지 않거나 반 바퀴가 아니거나 가운데에서 머리(앞모습)를 보지 않거나 Space 가 바로 내려놓기가 됨; why_new=보여 주기 카메라 신규; seam=engine 이 showcaseView 로 카메라를 덮어씀; no_claim=실제 화면 구도
-test('a landed fish gets a half-turn showcase camera that Space skips before the card appears', async () => {
+// Value: protects=낚은 직후 물고기를 얼굴 앞에 띄우고 카메라가 오른쪽 → 정면 → 왼쪽으로 반 바퀴, Space 로 건너뛰면 카드가 뜸; fails_when=카메라가 뒤에서 시작하거나 정면을 지나지 않거나 왼쪽에서 끝나지 않거나 Space 가 바로 내려놓기가 됨; why_new=보여 주기 카메라 방향 변경; seam=engine 이 showcaseView 로 카메라를 덮어씀; no_claim=실제 화면 구도
+test('a landed fish gets a right-front-left showcase camera that Space skips before the card appears', async () => {
   const dir = { dx: 0, dz: 1 }, c = { x: 0, y: 2, z: 0 };
   const start = showcaseOrbit(c, dir.dx, dir.dz, 0.6, 0), mid = showcaseOrbit(c, dir.dx, dir.dz, 0.6, 0.5), end = showcaseOrbit(c, dir.dx, dir.dz, 0.6, 1);
-  assert.ok(start.pos.z < 0, 'starts on the player side');
-  assert.ok(end.pos.z > 0 && Math.abs(end.pos.x) < 1e-9, 'ends on the water side: half a turn');
+  assert.ok(start.pos.x < 0 && Math.abs(start.pos.z) < 1e-9, 'starts on the right side');
+  assert.ok(mid.pos.z > 0 && Math.abs(mid.pos.x) < 1e-9, 'passes through the front');
+  assert.ok(end.pos.x > 0 && Math.abs(end.pos.z) < 1e-9, 'ends on the left side');
   const head = new THREE.Vector3(1, 0, 0).applyEuler(new THREE.Euler(0, showcaseHeading(dir.dx, dir.dz), 0));
-  const toCam = new THREE.Vector3(mid.pos.x - c.x, 0, mid.pos.z - c.z).normalize();
-  assert.ok(head.dot(toCam) > 0.99, 'halfway the camera looks the fish in the face (front view)');
-  assert.ok(Math.abs(head.dot(new THREE.Vector3(start.pos.x, 0, start.pos.z).normalize())) < 1e-6, 'at the start it sees the side');
+  const startToCam = new THREE.Vector3(start.pos.x - c.x, 0, start.pos.z - c.z).normalize();
+  assert.ok(head.dot(startToCam) > 0.99, 'the fish still faces the camera at the start');
 
   const { fishing } = hookingFishing({ onCatch: async () => ({ name: '참돔', lengthCm: 40, color: '#d67768', grade: 'A', shape: 'deep' }) });
   fishing.scene = new THREE.Scene();
