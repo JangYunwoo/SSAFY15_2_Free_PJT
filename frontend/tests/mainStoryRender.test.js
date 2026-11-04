@@ -79,7 +79,7 @@ test('Kimssafy story answers float as one top-right menu with the first answer s
 });
 
 // Value: protects=phase completion is an unmistakable reward presentation with the next mission and future-content explanation; fails_when=the modal/rewards/next-step copy is removed; why_new=data tests cannot prove the player sees it; seam=none; no_claim=browser animation and focus trapping
-test('phase completion renders the Bell reward, next phase, and content preview without a treasure', async () => {
+test('phase completion renders the reward and the confirm button without a next-phase preview or content toggle', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
     const { PhaseCelebration } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
@@ -101,8 +101,8 @@ test('phase completion renders the Bell reward, next phase, and content preview 
     assert.match(html, /서울섬 첫날 완전 잘했다/);
     assert.doesNotMatch(html, /보물|main-story-treasure-note/);
     assert.match(html, /1,000냥/);
-    assert.match(html, /2단계 · 먹고살기/);
-    assert.match(html, /aria-expanded="false"/);
+    assert.doesNotMatch(html, /2단계 · 먹고살기/);
+    assert.doesNotMatch(html, /다음 메인 미션|앞으로 즐길 수 있는 콘텐츠|main-story-unlock-toggle/, '다음 단계 미리보기 · 콘텐츠 토글은 뺌');
     assert.doesNotMatch(html, /이동·레이싱/);
     assert.match(html, /보상 받고 다음 단계 시작/);
   } finally {

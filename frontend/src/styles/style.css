@@ -757,11 +757,6 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .main-story-celebration-card section { padding: 14px; border-radius: 16px; background: #efe9ff; }
 .main-story-celebration-card section span { color: #66519c; font-size: 12px; font-weight: 900; }
 .main-story-celebration-card section h3 { margin: 4px 0; }
-.main-story-unlock-preview { margin: 14px 0; text-align: left; }
-.main-story-unlock-toggle { width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 800; text-align: left; cursor: pointer; }
-.main-story-unlock-toggle:focus-visible { outline: 3px solid #7c65b5; outline-offset: 4px; border-radius: 4px; }
-.main-story-unlock-preview ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
-.main-story-unlock-preview li { padding: 10px 12px; border-radius: 12px; background: #f4edda; font-weight: 800; text-align: center; }
 .main-story-celebration-card .btn { min-width: 230px; margin-top: 8px; }
 .main-story-celebration-error { color: #a12635; font-weight: 800; }
 /* 장 끝 폰 보고: 김싸피 폰 메시지 모양 */
