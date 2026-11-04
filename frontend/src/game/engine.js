@@ -1359,7 +1359,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     toast(`${label}은(는) 메인 스토리를 진행하면 열려요.`);
     return true;
   }
-  // 메인 스토리 진행 잠금: 차고(2단계 '첫 자동차' 진입) · 자동 이동(첫 자동차 완료 뒤)
+  // 메인 스토리 진행 잠금: 차고(2단계 두 발 레이스 뒤) · 자동 이동(2단계 첫 자동차 만든 뒤)
   //  참가 전 · 게스트 · 스토리 꺼짐은 mainStory.unlocked 가 열림으로 본다. 길 안내(점선)는 언제나 쓸 수 있다.
   function autoMoveLocked() {
     if (mainStory.autoMoveUnlocked()) return false;
@@ -2009,7 +2009,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'quest') {
       if (storyLocked('DELIVERY', '배달 퀘스트')) return;
       sfx.click();
-      // 2장 보리에게 가는 길: 지하철이 아니어도 보리와 이야기하면 통과 (1101 #6)
+      // 3단계 보리에게 가는 길: 지하철이 아니어도 보리와 이야기하면 통과 (1101 #6)
       if (!nearest.npcCode && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'RIDE_TO_BORI') void mainStory.boriMet().catch(() => {});
       openDialog(nearest.npcCode ? story.talk(nearest) : quest.talk()); return;
     }

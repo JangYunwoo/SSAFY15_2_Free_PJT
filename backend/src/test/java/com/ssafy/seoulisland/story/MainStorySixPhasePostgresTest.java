@@ -46,7 +46,7 @@ class MainStorySixPhasePostgresTest {
     void exposesAllSixPhasesAndProgressiveUnlocks() {
         var first = story.get(playerId);
         assertThat(first.phases()).extracting(MainStoryDtos.Phase::title)
-                .containsExactly("서울 상경", "첫 자동차", "먹고살기와 운전", "서울 정착", "이웃의 부탁", "마지막 보물");
+                .containsExactly("서울 상경", "첫 자동차", "먹고살기", "서울 정착", "이웃의 부탁", "마지막 보물");
         assertThat(first.phases()).extracting(MainStoryDtos.Phase::status)
                 .containsExactly("ACTIVE", "LOCKED", "LOCKED", "LOCKED", "LOCKED", "LOCKED");
         assertThat(first.unlockedContent()).contains("MAIN_STORY", "KIMSSAFY", "MAP")
@@ -140,7 +140,7 @@ class MainStorySixPhasePostgresTest {
         discoveries.discoverVisit(playerId, "gyeongbok");
         var secondPhase = story.get(playerId);
         assertThat(secondPhase.currentChapter()).isEqualTo(2);
-        assertThat(secondPhase.currentStep()).isEqualTo("CREATE_STARTER_VEHICLE");
+        assertThat(secondPhase.currentStep()).isEqualTo("WALKING_CHALLENGE");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isOne();
         // 서울 정착 지원금 1,000냥은 메일로 알리고 서울시청 민원실에서 받는다 — 받기 전에는 지갑에 안 들어간다
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isZero();
@@ -175,7 +175,7 @@ class MainStorySixPhasePostgresTest {
                         "TALK_TO_LOCAL", "DISCOVER_FIRST_PLACE", "REPORT_FIRST_DISCOVERY")
                 .doesNotContain("FIRST_DOODLE", "SUBWAY_RIDE");
 
-        assertThat(story.get(playerId).currentStep()).isEqualTo("CREATE_STARTER_VEHICLE");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("WALKING_CHALLENGE");
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='RIDE_TO_BORI' WHERE player_id=?", playerId);
         // 3장 첫 이동은 지하철 — 왕십리역에서 내려야 도착 (어느 역에서 타든)
         progression.completedSubwayRide(playerId, "cityhall", "gangnam");
@@ -272,7 +272,7 @@ class MainStorySixPhasePostgresTest {
         progression.reconcile(playerId);
         var second = story.get(playerId);
         assertThat(second.currentChapter()).isEqualTo(2);
-        assertThat(second.currentStep()).isEqualTo("CREATE_STARTER_VEHICLE");
+        assertThat(second.currentStep()).isEqualTo("WALKING_CHALLENGE");
         assertThat(second.pendingCompletionChapters()).containsExactly(1);
         assertThat(claims("SEOUL_ARRIVAL_BONUS")).isOne();
         assertThat(balance()).as("1,000냥은 시청 민원실에서 받는다").isZero();
@@ -317,7 +317,7 @@ class MainStorySixPhasePostgresTest {
         jdbc.update("UPDATE main_story_progress SET current_chapter=1,current_step='DISCOVER_FIRST_PLACE' WHERE player_id=?", playerId);
         progression.reconcile(playerId);
         assertThat(story.get(playerId).currentChapter()).isEqualTo(2);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("CREATE_STARTER_VEHICLE");
+        assertThat(story.get(playerId).currentStep()).isEqualTo("WALKING_CHALLENGE");
 
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='TRY_MINIGAME' WHERE player_id=?", playerId);
         progression.reconcile(playerId);
@@ -403,7 +403,7 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
-    void phaseThreeRequiresAllFourLivelihoodsAndFundsTheFarmOnce() {
+    void phaseThreeIsDeliveryYunaAndMinigameThenFundsTheStarterGrantOnce() {
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='TRY_DELIVERY' WHERE player_id=?", playerId);
 
         UUID run = UUID.randomUUID();
@@ -445,79 +445,32 @@ class MainStorySixPhasePostgresTest {
         UUID keyboardRun = acceptedMinigame("kpop", "KEYBOARD");
         UUID gameOperation = operation("MINIGAME_RUN", "living-game-keyboard");
         reward("GAME_REWARD", keyboardRun, gameOperation, 30);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("TRY_FISHING");
+        // 낚시 · 농사는 메인에서 빠졌다: 미니게임 → 첫 생활비 (테스트 설정은 목표 0냥이라 바로 4단계)
+        var settled = story.get(playerId);
+        assertThat(settled.currentChapter()).isEqualTo(4);
+        assertThat(settled.currentStep()).isEqualTo("CONSULT_REALTOR");
+        assertThat(settled.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "EARN_FIRST_BELL", "EARN_ACT1_INCOME", "FARM_STARTER_FUND")
+                .doesNotContain("TRY_FISHING", "TRY_FARMING", "FARM_HARVEST", "SELL_AT_BOOTH");
         assertThat(jdbc.queryForObject("SELECT evidence_json->>'verifiedBy' FROM main_story_step_completions WHERE player_id=? AND step_code='TRY_MINIGAME'",
                 String.class, playerId)).isEqualTo("camera_game_reward");
+        assertThat(claims("ACT1_C_EXPERIENCE")).isOne();
+        assertThat(balance()).isEqualTo(100 + 30 * 4 + 100); // 배달 100 + 미니게임 30×4 + 3단계 완료 100
 
-        reward("FISH_SALE", UUID.randomUUID(), null, 10);
-        var farm = story.get(playerId);
-        assertThat(farm.currentStep()).isEqualTo("TRY_FARMING");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
-        // 생활 정착 지원금은 메일로 알리고 서울시청 민원실에서 받는다 — 받기 전에는 지갑에 안 들어간다
-        assertThat(balance()).isEqualTo(230);
-        assertThat(farm.farmingStep()).isEqualTo("FUND");
+        // 생활 정착 지원금 520냥은 미니게임을 마칠 때 메일로 알리고 서울시청 민원실에서 받는다
         story.get(playerId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
         Long fundMail = jdbc.queryForObject("SELECT id FROM player_mail WHERE player_id=? AND kind='STORY_REWARD' AND attachment_coins=520 AND claimed_at IS NULL",
                 Long.class, playerId);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='STORY_REWARD'", Integer.class, playerId))
                 .as("다시 조회해도 메일은 한 통").isOne();
-        // 메일 목록에는 시청에서 받는 첨부로 보이고, 메일함 [받기] 로는 못 받는다
-        assertThat(mail.list(playerId, null).toString()).contains("claimAt=cityhall");
         assertThatThrownBy(() -> mail.claim(playerId, fundMail)).isInstanceOf(ApiProblem.class)
                 .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("CLAIM_AT_CITY_HALL"));
-        assertThat(balance()).as("메일함에서는 안 들어옴").isEqualTo(230);
-        var claimed = mail.claimAtCityHall(playerId);
-        assertThat(claimed.get("id")).isEqualTo(fundMail);
-        assertThat(claimed.get("coins")).isEqualTo(520L);
-        assertThat(balance()).isEqualTo(750);
+        assertThat(mail.claimAtCityHall(playerId).get("coins")).isEqualTo(520L);
+        assertThat(balance()).isEqualTo(320 + 520);
         assertThatThrownBy(() -> mail.claimAtCityHall(playerId)).isInstanceOf(ApiProblem.class)
                 .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("CITY_HALL_NOTHING"));
-        assertThatThrownBy(() -> mail.claim(playerId, fundMail)).isInstanceOf(ApiProblem.class)
-                .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("MAIL_ALREADY_CLAIMED"));
-        assertThat(balance()).as("두 번 받지 않음").isEqualTo(750);
-        var afterClaim = story.get(playerId);
-        assertThat(afterClaim.farmingStep()).as("다음은 부동산에서 텃밭 사기").isEqualTo("LAND");
-        assertThat(afterClaim.missionContent()).contains("FARMING", "PROPERTY");
-        assertThat(afterClaim.claimedRewards()).anySatisfy(reward -> {
-            assertThat(reward.code()).isEqualTo("FARM_STARTER_FUND");
-            assertThat(reward.amount()).isEqualTo(520);
-        });
-
-        UUID crop = jdbc.queryForObject("SELECT id FROM item_definitions ORDER BY code LIMIT 1", UUID.class);
-        operation("FARM_WATER", "story-farm-water");
-        var harvestMission = story.get(playerId);
-        assertThat(harvestMission.currentChapter()).isEqualTo(3);
-        assertThat(harvestMission.currentStep()).isEqualTo("FARM_HARVEST");
-        assertThat(harvestMission.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("TRY_FARMING").doesNotContain("EARN_FIRST_BELL");
-
-        UUID saleWithoutHarvest = operation("FARM_CROP_SELL", "story-farm-sale-without-harvest");
-        itemTransaction(crop, -1, "FARM_CROP_SELL", saleWithoutHarvest, "-2 seconds");
-        reward("FARM_CROP_SELL", saleWithoutHarvest, saleWithoutHarvest, 45);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("FARM_HARVEST");
-
-        UUID harvest = operation("FARM_HARVEST", "story-farm-harvest");
-        itemTransaction(crop, 1, "FARM_HARVEST", harvest, "1 second");
-        assertThat(story.get(playerId).currentStep()).isEqualTo("SELL_AT_BOOTH");
-        UUID earnedSale = operation("FARM_CROP_SELL", "story-farm-earned-sale");
-        itemTransaction(crop, -1, "FARM_CROP_SELL", earnedSale, "2 seconds");
-        reward("FARM_CROP_SELL", earnedSale, earnedSale, 45);
-        var vehicle = story.get(playerId);
-        assertThat(vehicle.currentChapter()).isEqualTo(3);
-        assertThat(vehicle.currentStep()).isEqualTo("WALKING_CHALLENGE");
-        assertThat(vehicle.farmingStep()).isNull();
-        assertThat(vehicle.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "EARN_FIRST_BELL",
-                        "FARM_HARVEST", "SELL_AT_BOOTH");
-        story.get(playerId);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
-        // 1차 메인 완료 보상 100냥은 차수 전환과 함께 한 번만
-        assertThat(claims("ACT1_C_EXPERIENCE")).isOne();
-        assertThat(balance()).isEqualTo(750 + 45 + 45 + 100); // 농장 지원금 후 750 + 수확 없는 판매 45 + 수확 후 판매 45 + 1차 완료 100
-        assertThat(vehicle.claimedRewards()).anySatisfy(reward -> {
-            assertThat(reward.code()).isEqualTo("ACT1_C_EXPERIENCE");
-            assertThat(reward.amount()).isEqualTo(100);
-        });
+        assertThat(balance()).as("두 번 받지 않음").isEqualTo(840);
     }
 
     @Test
@@ -618,25 +571,18 @@ class MainStorySixPhasePostgresTest {
     }
 
     @Test
-    void farmingPlayerWhoHarvestedBeforeWaterReconciliationContinuesAtTheSaleStep() {
+    void farmingPlayerLeftOnARemovedFarmStepMovesOnWithoutLosingRecords() {
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='TRY_FARMING',started_at=now()-interval '1 hour' WHERE player_id=?", playerId);
         jdbc.update("INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at) VALUES (?,1,3,'TRY_FISHING',now()-interval '10 minutes')",
                 playerId);
-        operation("FARM_WATER", "legacy-farm-water");
-        UUID crop = jdbc.queryForObject("SELECT id FROM item_definitions ORDER BY code LIMIT 1", UUID.class);
-        UUID harvest = operation("FARM_HARVEST", "legacy-farm-harvest");
-        itemTransaction(crop, 1, "FARM_HARVEST", harvest, "1 second");
-
-        var saleMission = story.get(playerId);
-        assertThat(saleMission.currentChapter()).isEqualTo(3);
-        assertThat(saleMission.currentStep()).isEqualTo("SELL_AT_BOOTH");
-        assertThat(saleMission.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("TRY_FARMING", "FARM_HARVEST");
-
-        UUID sale = operation("FARM_CROP_SELL", "legacy-farm-sale");
-        itemTransaction(crop, -1, "FARM_CROP_SELL", sale, "2 seconds");
-        reward("FARM_CROP_SELL", sale, sale, 45);
-        assertThat(story.get(playerId).currentStep()).isEqualTo("WALKING_CHALLENGE");
+        // 낚시 · 농사는 메인에서 빠졌다 → 첫 생활비 (테스트 설정은 목표 0냥이라 바로 4단계)
+        var moved = story.get(playerId);
+        assertThat(moved.currentChapter()).isEqualTo(4);
+        assertThat(moved.currentStep()).isEqualTo("CONSULT_REALTOR");
+        assertThat(moved.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
+                .contains("TRY_FISHING").doesNotContain("TRY_FARMING", "FARM_HARVEST", "SELL_AT_BOOTH");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId))
+                .as("지원금은 한 번").isOne();
     }
 
     @Test
@@ -861,25 +807,17 @@ class MainStorySixPhasePostgresTest {
                 """, playerId, playerId);
         jdbc.execute(sql);
         jdbc.execute(reordered);
-        var sale = story.get(playerId);
-        assertThat(sale.currentChapter()).isEqualTo(3);
-        assertThat(sale.currentStep()).isEqualTo("SELL_AT_BOOTH");
+        assertThat(jdbc.queryForObject("SELECT current_chapter FROM main_story_progress WHERE player_id=?", Integer.class, playerId)).isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT chapter FROM main_story_step_completions WHERE player_id=? AND step_code='FARM_HARVEST'",
                 Integer.class, playerId)).isEqualTo(2);
+        // 낚시 · 농사는 메인에서 빠졌다: 판매 단계에 남은 진행자도 첫 생활비로 (테스트 설정은 목표 0냥이라 바로 4단계)
+        var moved = story.get(playerId);
+        assertThat(moved.currentChapter()).isEqualTo(4);
+        assertThat(moved.currentStep()).isEqualTo("CONSULT_REALTOR");
 
-        UUID crop = jdbc.queryForObject("SELECT id FROM item_definitions ORDER BY code LIMIT 1", UUID.class);
-        UUID harvest = operation("FARM_HARVEST", "legacy-ch3-harvest");
-        itemTransaction(crop, 1, "FARM_HARVEST", harvest, "-30 seconds");
-        UUID sold = operation("FARM_CROP_SELL", "legacy-ch3-sale");
-        itemTransaction(crop, -1, "FARM_CROP_SELL", sold, "1 second");
-        reward("FARM_CROP_SELL", sold, sold, 45);
-        var walking = story.get(playerId);
-        assertThat(walking.currentChapter()).isEqualTo(3);
-        assertThat(walking.currentStep()).isEqualTo("WALKING_CHALLENGE");
-
-        // 이미 3장 다른 단계에 있는 진행자는 그대로
+        // 이미 다른 단계에 있는 진행자는 그대로
         jdbc.execute(sql);
-        assertThat(story.get(playerId).currentChapter()).isEqualTo(3);
+        assertThat(story.get(playerId).currentChapter()).isEqualTo(4);
     }
 
     @Test

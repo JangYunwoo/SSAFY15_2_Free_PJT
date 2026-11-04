@@ -330,7 +330,7 @@ class DrawnVehicleApiTest {
     }
 
     @Test
-    @DisplayName("2단계 첫 자동차: 한 면 저장은 거절하고 정면·측면 저장 성공 때 3단계와 길안내를 연다")
+    @DisplayName("2단계 첫 자동차: 한 면 저장은 거절하고 정면·측면 저장 성공 때 일반전 단계와 길안내를 연다")
     void 스토리_첫_자동차는_두_면이_필수() {
         Player me = fx().newPlayer();
         jdbc.update("""
@@ -338,6 +338,11 @@ class DrawnVehicleApiTest {
                 SET story_version=1, enrollment_type='NEW_ACCOUNT', status='ACTIVE',
                     current_chapter=2, max_reached_chapter=2, current_step='CREATE_STARTER_VEHICLE'
                 WHERE player_id=?::uuid
+                """, me.id());
+        // 2단계 순서: 두 발 레이스 → 면허 → 첫 자동차 (면허 기록이 없으면 진행 보정이 두 발 레이스로 되돌린다)
+        jdbc.update("""
+                INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,evidence_json)
+                VALUES (?::uuid,1,2,'GET_DRIVING_LICENSE','{}'::jsonb)
                 """, me.id());
 
         Res oneView = create(me, body(drawing(me), "open-common"), key());
@@ -360,7 +365,7 @@ class DrawnVehicleApiTest {
         Res made = create(me, twoView, key());
         assertThat(made.status()).as(made.body().toString()).isEqualTo(201);
         assertThat(jdbc.queryForMap("SELECT current_chapter,current_step FROM main_story_progress WHERE player_id=?::uuid", me.id()))
-                .containsEntry("current_chapter", 3).containsEntry("current_step", "RIDE_TO_BORI");
+                .containsEntry("current_chapter", 2).containsEntry("current_step", "COMPLETE_FIRST_RACE");
         assertThat(count("SELECT count(*) FROM main_story_step_completions WHERE player_id=?::uuid AND step_code='CREATE_STARTER_VEHICLE'", me.id())).isEqualTo(1);
     }
 
