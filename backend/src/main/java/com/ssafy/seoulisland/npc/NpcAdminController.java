@@ -64,6 +64,7 @@ public class NpcAdminController {
     private final AdminAuditLog audit;
     private final NpcVoice voice;
     private final NpcVoiceSettings voiceSettings;
+    private final NpcVoiceCandidates voiceCandidates = new NpcVoiceCandidates(java.time.Clock.systemUTC());
 
     public NpcAdminController(AdminGuard admins, NpcChatService chat, ObjectProvider<NpcRelay> relay, AdminAuditLog audit, NpcVoice voice, NpcVoiceSettings voiceSettings) {
         this.admins = admins;
@@ -138,21 +139,48 @@ public class NpcAdminController {
         if (req.settings() != null && !req.settings().isNull() && !NpcVoiceSettings.supports(req.code())) {
             throw new ApiProblem(404, "NPC_NOT_FOUND", "목소리 설정을 지원하지 않는 주민이에요.");
         }
-        NpcVoiceSettings.Settings design = req.settings() == null || req.settings().isNull() ? voiceSettings.customized(req.code()) : NpcVoiceSettings.parse(req.settings());
-        if (design != null) design.validate();
+        var selected = req.settings() == null || req.settings().isNull() ? voiceSettings.customized(req.code())
+                : new NpcVoiceSettings.Voice(NpcVoiceSettings.parse(req.settings()), null);
+        byte[] wav = previewWav(req.code(), text, p, selected);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("audio/wav")).body(wav);
+    }
+
+    private byte[] previewWav(String code, String text, NpcVoices.Profile profile, NpcVoiceSettings.Voice selected) {
+        var design = selected == null ? null : selected.settings();
+        double speed = design == null ? profile.server().speed() : design.speed();
+        double pitch = profile.server().pitch();
         byte[] wav;
         try {
-            wav = voice.speak(req.code(), text, design == null ? p.server().speed() : design.speed(), p.server().pitch(), design);
+            wav = selected != null && selected.reference() != null
+                    ? voice.speakReference(code, text, speed, pitch, selected.reference())
+                    : voice.speak(code, text, speed, pitch, design);
         } catch (NpcVoice.NpcVoiceException e) {
             wav = null;
         }
         if (wav == null) {
             throw new ApiProblem(503, "NPC_VOICE_UNAVAILABLE", "목소리 서비스가 꺼져 있어요.");
         }
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("audio/wav")).body(wav);
+        return wav;
     }
 
-    public record VoiceSaveRequest(tools.jackson.databind.JsonNode settings, tools.jackson.databind.JsonNode revision, String reason) { }
+    public record VoiceCandidateRequest(tools.jackson.databind.JsonNode variant) { }
+    public record VoiceCandidateResponse(UUID id, String text, String audio) { }
+
+    @AdminWrite(value = "NPC_VOICE_PREVIEW", audited = false)
+    @PostMapping("/api/v1/admin/npc/voices/{code}/candidates")
+    public ResponseEntity<VoiceCandidateResponse> voiceCandidate(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
+            @RequestBody VoiceCandidateRequest req) {
+        admins.require(me.accountId());
+        var profile = NpcVoiceSettings.profile(code);
+        int variant = (int) NpcVoiceSettings.integer(req == null ? null : req.variant(), 2);
+        var design = NpcVoiceCandidates.design(code, variant);
+        var wav = previewWav(code, NpcVoiceCandidates.TEXT, profile, new NpcVoiceSettings.Voice(design, null));
+        UUID id = voiceCandidates.put(me.accountId(), code, design, wav);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new VoiceCandidateResponse(
+                id, NpcVoiceCandidates.TEXT, java.util.Base64.getEncoder().encodeToString(wav)));
+    }
+
+    public record VoiceSaveRequest(tools.jackson.databind.JsonNode settings, tools.jackson.databind.JsonNode revision, String reason, UUID candidateId) { }
 
     @GetMapping("/api/v1/admin/npc/voices")
     public Map<String, Object> voices(@CurrentPlayer PlayerPrincipal me) {
@@ -168,11 +196,16 @@ public class NpcAdminController {
     public NpcVoiceSettings.Entry saveVoice(@CurrentPlayer PlayerPrincipal me, @PathVariable String code, @RequestBody VoiceSaveRequest req) {
         admins.require(me.accountId());
         String reason = com.ssafy.seoulisland.admin.AdminReason.require(req == null ? null : req.reason());
-        var settings = NpcVoiceSettings.parse(req.settings());
+        boolean manual = req.settings() != null && !req.settings().isNull();
+        if (manual == (req.candidateId() != null)) {
+            throw new ApiProblem(400, "INVALID_VOICE_SETTINGS", "수동 설정이나 목소리 후보 중 하나를 선택해 주세요.");
+        }
         long revision = NpcVoiceSettings.integer(req.revision(), Long.MAX_VALUE);
         var before = voiceSettings.get(code);
         if (before.revision() != revision) throw new ApiProblem(409, "VOICE_SETTINGS_CONFLICT", "목소리 설정이 변경되었어요. 다시 불러와 주세요.");
-        var entry = voiceSettings.save(code, settings, revision);
+        var candidate = manual ? null : voiceCandidates.get(me.accountId(), code, req.candidateId());
+        var entry = manual ? voiceSettings.save(code, NpcVoiceSettings.parse(req.settings()), revision)
+                : voiceSettings.save(code, candidate.settings(), revision, candidate.reference());
         audit.record(me.playerId(), "NPC_VOICE_SETTINGS", "npc", code, reason, Map.of("before", before, "after", entry));
         return entry;
     }

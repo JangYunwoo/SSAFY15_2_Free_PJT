@@ -32,7 +32,8 @@ class AdminWriteAnnotationTest {
     /** 상태를 안 바꿔서 감사 기록이 없는 POST ({@code audited = false}). 이 밖에 더하면 실패한다. */
     static final Set<String> NOT_AUDITED = Set.of(
             "POST /api/v1/admin/reward-campaigns/{id}/preview",
-            "POST /api/v1/admin/npc/voice-preview");
+            "POST /api/v1/admin/npc/voice-preview",
+            "POST /api/v1/admin/npc/voices/{code}/candidates");
 
     record Handler(String key, Method method) {}
 

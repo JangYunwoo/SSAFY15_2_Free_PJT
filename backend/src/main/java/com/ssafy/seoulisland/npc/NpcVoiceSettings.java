@@ -2,6 +2,9 @@ package com.ssafy.seoulisland.npc;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import com.ssafy.seoulisland.mvp.ApiProblem;
@@ -57,35 +60,69 @@ class NpcVoiceSettings {
         Map.entry("parade", new DefaultVoice("female", "young_adult", "very_high", 116)));
     static Set<String> supportedCodes() { return DEFAULTS.keySet(); }
     static boolean supports(String code) { return code != null && DEFAULTS.containsKey(code); }
-    record Entry(String sample, Settings settings, long revision, boolean customized) { }
+    record Entry(String sample, Settings settings, long revision, boolean customized, boolean referenceSaved) { }
+    record Reference(byte[] wav, String text) { }
+    record Voice(Settings settings, Reference reference) { }
+    private record SavedReference(long revision, Reference reference) { }
+
+    private static final String COLUMNS = "gender, age, tone, style, speed, seed, revision";
+    private final Map<String, SavedReference> references = new ConcurrentHashMap<>();
     private final JdbcTemplate jdbc;
     NpcVoiceSettings(JdbcTemplate jdbc) { this.jdbc = jdbc; }
     Entry get(String code) {
-        if (!supports(code)) throw new ApiProblem(404, "NPC_NOT_FOUND", "목소리 설정을 지원하지 않는 주민이에요.");
-        var profile = NpcVoices.find(code).orElseThrow(() -> new ApiProblem(404, "NPC_NOT_FOUND", "목소리 프로필이 없는 주민이에요."));
-        var rows = jdbc.query("SELECT gender, age, tone, style, speed, seed, revision FROM npc_voice_settings WHERE npc_code = ?",
-            (rs, n) -> new Entry(profile.sample(), new Settings(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getDouble(5), rs.getLong(6)), rs.getLong(7), true), code);
-        return rows.isEmpty() ? new Entry(profile.sample(), defaults(code, profile.server().speed()), 0, false) : rows.getFirst();
+        var profile = profile(code);
+        var rows = jdbc.query("SELECT " + COLUMNS + ", reference_wav IS NOT NULL FROM npc_voice_settings WHERE npc_code = ?",
+            (rs, n) -> new Entry(profile.sample(), readSettings(rs), rs.getLong(7), true, rs.getBoolean(8)), code);
+        return rows.isEmpty() ? new Entry(profile.sample(), defaults(code, profile.server().speed()), 0, false, false) : rows.getFirst();
     }
-    Settings customized(String code) {
+    Voice customized(String code) {
         if (!supports(code)) return null;
-        Entry entry = get(code);
-        return entry.customized() ? entry.settings() : null;
+        var cached = references.get(code);
+        var rows = jdbc.query("SELECT " + COLUMNS + ", CASE WHEN revision = ? THEN NULL ELSE reference_wav END, reference_text FROM npc_voice_settings WHERE npc_code = ?",
+            (rs, n) -> {
+                long revision = rs.getLong(7);
+                Reference reference = null;
+                if (rs.getString(9) != null) {
+                    if (cached != null && cached.revision() == revision) {
+                        reference = cached.reference();
+                    } else {
+                        reference = new Reference(rs.getBytes(8), rs.getString(9));
+                        var loaded = new SavedReference(revision, reference);
+                        references.compute(code, (key, previous) -> previous != null && previous.revision() >= revision ? previous : loaded);
+                    }
+                }
+                return new Voice(readSettings(rs), reference);
+            }, cached == null ? -1 : cached.revision(), code);
+        return rows.isEmpty() ? null : rows.getFirst();
     }
+    private static Settings readSettings(ResultSet rs) throws SQLException {
+        return new Settings(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getDouble(5), rs.getLong(6));
+    }
+
     Entry save(String code, Settings s, Long revision) {
-        get(code);
+        return save(code, s, revision, null);
+    }
+    Entry save(String code, Settings s, Long revision, Reference reference) {
+        profile(code);
         if (s == null || revision == null || revision < 0) throw new ApiProblem(400, "INVALID_VOICE_SETTINGS", "목소리 설정이 올바르지 않아요.");
         s.validate();
+        byte[] wav = reference == null ? null : reference.wav();
+        String text = reference == null ? null : reference.text();
         int changed;
         if (revision == 0) {
-            changed = jdbc.update("INSERT INTO npc_voice_settings (npc_code, gender, age, tone, style, speed, seed, revision) VALUES (?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT (npc_code) DO NOTHING", code, s.gender(), s.age(), s.tone(), s.style(), s.speed(), s.seed());
+            changed = jdbc.update("INSERT INTO npc_voice_settings (npc_code, gender, age, tone, style, speed, seed, revision, reference_wav, reference_text) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?) ON CONFLICT (npc_code) DO NOTHING", code, s.gender(), s.age(), s.tone(), s.style(), s.speed(), s.seed(), wav, text);
         } else {
-            changed = jdbc.update("UPDATE npc_voice_settings SET gender=?, age=?, tone=?, style=?, speed=?, seed=?, revision=revision+1 WHERE npc_code=? AND revision=?", s.gender(), s.age(), s.tone(), s.style(), s.speed(), s.seed(), code, revision);
+            changed = jdbc.update("UPDATE npc_voice_settings SET gender=?, age=?, tone=?, style=?, speed=?, seed=?, reference_wav=?, reference_text=?, revision=revision+1 WHERE npc_code=? AND revision=?", s.gender(), s.age(), s.tone(), s.style(), s.speed(), s.seed(), wav, text, code, revision);
         }
         if (changed == 0) throw new ApiProblem(409, "VOICE_SETTINGS_CONFLICT", "목소리 설정이 변경되었어요. 다시 불러와 주세요.");
         return get(code);
     }
-    private static Settings defaults(String code, double speed) {
+    static NpcVoices.Profile profile(String code) {
+        if (!supports(code)) throw new ApiProblem(404, "NPC_NOT_FOUND", "목소리 설정을 지원하지 않는 주민이에요.");
+        return NpcVoices.find(code).orElseThrow(() -> new ApiProblem(404, "NPC_NOT_FOUND", "목소리 프로필이 없는 주민이에요."));
+    }
+
+    static Settings defaults(String code, double speed) {
         var values = DEFAULTS.get(code);
         return new Settings(values.gender(), values.age(), values.tone(), "normal", speed, values.seed());
     }

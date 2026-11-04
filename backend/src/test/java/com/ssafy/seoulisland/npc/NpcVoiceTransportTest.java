@@ -79,4 +79,22 @@ class NpcVoiceTransportTest {
         assertThat(voice.speak("seohyun", "hello", 1.0, 1.0, design)).isNull();
         assertThat(voice.speak("seohyun", "hello", 1.0, 1.0, design)).containsExactly((byte) 7);
     }
+
+    @Test
+    void selectedReferenceRequiresItsOwnAcknowledgement() {
+        @SuppressWarnings("unchecked") ObjectProvider<NpcRelay> provider = mock(ObjectProvider.class);
+        var relay = mock(NpcRelay.class);
+        when(provider.getIfAvailable()).thenReturn(relay);
+        var wav = NpcVoiceCandidatesTest.wav();
+        var reference = new NpcVoiceSettings.Reference(wav, NpcVoiceCandidates.TEXT);
+        var payload = Map.<String, Object>of("npcCode", "actor", "text", "새 대사", "speed", 1.0, "pitch", 1.0,
+                "voiceReference", Map.of("audio", java.util.Base64.getEncoder().encodeToString(wav), "text", reference.text()));
+        when(relay.voice("tts-omnivoice", payload, Duration.ofSeconds(20))).thenReturn(
+                Map.of("audio", "Bw==", "voiceDesignApplied", true),
+                Map.of("audio", "Bw==", "voiceReferenceApplied", true));
+        var voice = new NpcVoice(new NpcVoiceProperties(null, null, null), json, provider);
+        assertThat(voice.speakReference("actor", "새 대사", 1.0, 1.0, reference)).isNull();
+        assertThat(voice.speakReference("actor", "새 대사", 1.0, 1.0, reference)).containsExactly((byte) 7);
+        verify(relay, times(2)).voice("tts-omnivoice", payload, Duration.ofSeconds(20));
+    }
 }

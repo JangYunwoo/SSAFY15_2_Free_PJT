@@ -18,3 +18,22 @@ export function validSettings(s) {
 export function settingsChanged(saved, draft) {
   return ['gender', 'age', 'tone', 'style', 'speed', 'seed'].some((key) => saved[key] !== draft[key]);
 }
+
+export function candidateBatch(existing) {
+  return existing.every(Boolean) ? [null, null, null] : [...existing];
+}
+
+export async function generateMissingCandidates(existing, request, onCandidate, isActive = () => true) {
+  const candidates = [...existing];
+  let failed = false;
+  for (let variant = 0; variant < 3 && isActive(); variant++) {
+    if (candidates[variant]) continue;
+    try {
+      const result = await request(variant);
+      if (!result || typeof result.id !== 'string' || !result.id || typeof result.text !== 'string' || typeof result.audio !== 'string' || !result.audio) throw new Error('Invalid candidate');
+      candidates[variant] = result;
+      if (isActive()) onCandidate([...candidates]);
+    } catch { failed = true; }
+  }
+  return failed;
+}
