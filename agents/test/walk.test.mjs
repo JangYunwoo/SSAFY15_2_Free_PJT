@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCards } from '../card.mjs';
-import { PLAYER_WALK_SPEED, WalkGrid, Wanderer, idleHabits, pathLength, walkHabits } from '../walk.mjs';
+import { PLAYER_RUN_SPEED, PLAYER_WALK_SPEED, WalkGrid, Wanderer, idleHabits, pathLength, walkHabits } from '../walk.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const grid = WalkGrid.load(join(ROOT, 'data', 'walkgrid.json'));
@@ -46,7 +46,7 @@ for (const card of cards) {
       const p = w.step(0.1);
       assert.ok(grid.canWalk(p.x, p.z), `칸 밖 (${p.x}, ${p.z}) t=${t}`);
       const v = Math.hypot(p.x - prev.x, p.z - prev.z) / 0.1;
-      assert.ok(v <= PLAYER_WALK_SPEED + 0.2, `너무 빠름 ${v.toFixed(2)}`);
+      assert.ok(v <= (p.a === 'run' ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED) + 0.2, `${p.a} 인데 너무 빠름 ${v.toFixed(2)}`);
       if (p.a === 'walk') { walkTicks++; if (!wasWalking) trips++; wasWalking = true; } else { idleTicks++; wasWalking = false; }
       assert.ok(Number.isFinite(p.y) && Number.isFinite(p.yaw));
       prev = p;
@@ -59,7 +59,7 @@ for (const card of cards) {
 test('성격: 수다쟁이가 더 짧게 쉬고 더 멀리 감', () => {
   const chatty = walkHabits({ talk: 90 }), quiet = walkHabits({ talk: 10 });
   assert.ok(chatty.restMax < quiet.restMax);
-  assert.ok(chatty.nearRadius > quiet.nearRadius);
+  assert.ok(chatty.runChance > quiet.runChance);
   const ic = idleHabits({ talk: 90 }), iq = idleHabits({ talk: 10 });
   assert.ok(ic.acceptDelayMin[1] < iq.acceptDelayMin[1], '수다쟁이가 친구 수락이 빠름');
   assert.ok(ic.awayForMin[1] < iq.awayForMin[1], '과묵할수록 자리 비움이 김');
@@ -74,4 +74,32 @@ test('같은 성격이라도 매번 다른 길 (난수가 다르면 첫 목적�
     if (w.path) dests.add(`${w.path.at(-1).x.toFixed(1)},${w.path.at(-1).z.toFixed(1)}`);
   }
   assert.ok(dests.size >= 3, `목적지 종류 ${dests.size}`);
+});
+
+test('유저와 같은 빠르기: 자동 걷기 4.5 · 달리기 7.2', () => {
+  assert.equal(PLAYER_WALK_SPEED, 4.5);
+  assert.ok(Math.abs(PLAYER_RUN_SPEED - 7.2) < 1e-9);
+});
+
+test('대부분 명소 앞으로 가고, 도착하면 건물 쪽을 봄', () => {
+  const card = cards[0];
+  let spotTrips = 0, trips = 0, faced = 0;
+  for (let s = 1; s <= 40; s++) {
+    const w = new Wanderer(grid, card, { rng: seeded(s * 7727) });
+    for (let t = 0; t < 600 * 10 && !w.path; t++) w.step(0.1);
+    if (!w.path) continue;
+    trips++;
+    if (!grid.spots.some((p) => p.id === w.destination)) continue;
+    spotTrips++;
+    const look = w.lookAt;
+    for (let t = 0; t < 3000 * 10 && w.path; t++) w.step(0.1);
+    if (!w.path && look) {
+      const want = Math.atan2(look.x - w.x, look.z - w.z);
+      assert.ok(Math.abs(Math.atan2(Math.sin(w.yaw - want), Math.cos(w.yaw - want))) < 0.05, '건물 쪽을 봄');
+      faced++;
+    }
+  }
+  assert.ok(trips >= 30);
+  assert.ok(spotTrips / trips >= 0.6, `명소로 간 비율 ${spotTrips}/${trips}`);
+  assert.ok(faced >= 10);
 });
