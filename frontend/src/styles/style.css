@@ -670,7 +670,9 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .beta-feedback-button { pointer-events: auto; position: fixed; right: 14px; top: 48%; z-index: 45; border: 2px solid #754f3c; border-radius: 999px; padding: 10px 13px; background: #fff4dc; color: #4d3328; font: 700 14px Jua, "Gothic A1", 'Gowun Dodum', sans-serif; box-shadow: 0 4px 14px #25313b44; cursor: pointer; }
 .beta-feedback-button:hover { transform: translateY(-1px); background: #fff; }
 @media (max-width: 760px) { .beta-feedback-button { right: 8px; top: auto; bottom: 126px; padding: 9px; font-size: 12px; } }
-.tutorial-card.howto ul { margin: 0 0 10px; padding-left: 20px; font-size: 15px; line-height: 1.55; color: #6e5337; font-weight: 400; word-break: keep-all; } /* 본문은 퀘스트 카드(.main-story-objective p)처럼 연한 갈색 · 얇게 · 제목만 굵게 */
+.tutorial-card.howto { width: fit-content; max-width: min(340px, calc(var(--hud-width, 100vw) - 40px)); box-sizing: border-box; } /* 문구 길이만큼만 */
+.tutorial-card.howto h2 { font-size: 17px; line-height: 1.35; color: #241b12; } /* 제목은 퀘스트 카드 제목(.main-story-objective strong)처럼 */
+.tutorial-card.howto ul { margin: 0 0 10px; padding-left: 20px; font-size: 14px; line-height: 1.5; color: #6e5337; font-weight: 400; word-break: keep-all; } /* 본문은 퀘스트 카드(.main-story-objective p)처럼 연한 갈색 · 얇게 · 제목만 굵게 */
 .tutorial-card.howto .tutorial-actions { justify-content: flex-end; }
 /* 좁은 화면: 카드가 오른쪽 위 지도 · 퀘스트를 덮을 수 있어서 단계마다 카드에 바로 하기 버튼을 둠 (tutorial.js act) */
 @media (max-width: 760px) {
