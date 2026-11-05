@@ -189,7 +189,8 @@ test('Remi greeting offers direct guidance and keeps the highlighted route on th
   assert.match(engineSource, /lookCode === 'karaoke'/);
   const map = readFileSync(new URL('../src/components/MapSearch.jsx', import.meta.url), 'utf8');
   assert.match(map, /story-map-guide-button/);
-  assert.match(map, /!storyTutorial && <button[\s\S]*?여기로 자동 이동/);
+  // 자동 이동도 지도 기능이라 튜토리얼에서 함께 보여 줌 (2026-11-05 · storyGates.test.js)
+  assert.doesNotMatch(map, /!storyTutorial && <button[\s\S]*?여기로 자동 이동/);
 });
 
 test('talking to either Remi interaction starts the story dialogue only during the active quest', () => {
