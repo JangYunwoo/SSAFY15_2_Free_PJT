@@ -200,6 +200,8 @@ export const NODEUL_PIER = (() => { const L = LANDMARKS.find((l) => l.id === 'no
 export const LAND_FILLS = [{ x: -89.7, z: 112, rx: 2.7, rz: 2.4 }];
 export const inLandFill = (x, z) => LAND_FILLS.some((f) => ((x - f.x) / f.rx) ** 2 + ((z - f.z) / f.rz) ** 2 <= 1);
 export const B63_STREAM_CUT = [[-26, 74], [-27, 75], [-26, 75], [-27, 76], [-26, 76], [-25, 76], [-28, 77], [-27, 77], [-28, 78]];
+// 샛강 서쪽 하구 (국회의사당 서쪽): 막혀 있던 샛강 끝을 북쪽 한강까지 3칸 폭으로 열어 여의도 서쪽 끝이 하천을 따라가게 (칸 왼쪽 위 [x, z]) · 옛 강변도로 띠 · 잔디 칸만
+export const YEOUIDO_WEST_STREAM_CUT = [[-64, 53], [-63, 53], [-62, 53], [-64, 54], [-63, 54], [-62, 54], [-64, 55], [-63, 55], [-62, 55], [-64, 56], [-63, 56], [-62, 56]];
 // 석촌호수 물 (부지 가운데 기준 칸): 서호·동호 — 살짝 기운 타원에 물결 진 둘레 (불규칙한 둥근 호수) · 1 이하면 물, SEOKCHON_WALK 이하면 둘레 산책로
 //  (seoulMap.paintSeokchon · landmarks.js seokchon 도 같은 모양) · 서호 = 매직아일랜드(롯데월드 성) · 동호 = 러버덕 · 동호 북쪽 끝은 롯데월드몰 바로 아래
 //  rot: 기운 각 (라디안) · w: 둘레 물결 [진폭, 위상] 셋
@@ -288,6 +290,7 @@ export class SeoulMap {
     paintFarmIsland(this);
     this.grassEmptySand();
     this.trimB63StreamBank();
+    this.openYeouidoStreamMouth();
     this.plazaFloor = paintYeouidoFloor(this); // 여의도 섬 땅 전체를 보도블록 그림으로 (yeouidoFloor.js · 칸은 그대로 · 샛강 둑을 다듬은 뒤)
   }
 
@@ -302,6 +305,20 @@ export class SeoulMap {
       this.tile[k] = T.WATER;
       this.wk[k] = WK.STREAM;
       this.bkind[k] = 0;
+    }
+  }
+
+  // 샛강 서쪽 하구를 한강까지 연다: 끝이 막혀 옛 강변도로 띠 땅이 여의도 서쪽 끝에서 본토까지 튀어나와 있었음
+  //  차도 · 선로 예약 칸은 건드리지 않음 · 옛 강변도로 띠(express, 그리지 않는 칸)와 잔디만 물로
+  //  express 표시는 남김: 올림픽대로 경로(roads.json)가 그 띠를 따라 계산돼서 지우면 서쪽 도로 모양이 바뀜
+  openYeouidoStreamMouth() {
+    for (const [x, z] of YEOUIDO_WEST_STREAM_CUT) {
+      const k = this.i(...this.t(x + 0.5, z + 0.5));
+      if (this.roadClass[k] || this.railReserve[k] || this.zone[k] !== ZN.NONE) continue;
+      const oldStrip = this.tile[k] === T.ROAD && this.express[k] !== EX.NONE;
+      if (this.tile[k] !== T.GRASS && this.tile[k] !== T.SAND && !oldStrip) continue;
+      this.tile[k] = T.WATER;
+      this.wk[k] = WK.STREAM;
     }
   }
 
