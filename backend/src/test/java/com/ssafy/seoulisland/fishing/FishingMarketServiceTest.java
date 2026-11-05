@@ -27,6 +27,7 @@ class FishingMarketServiceTest {
     @Autowired FishingMarketService fishing;
     @Autowired DailyFishSaleCap saleCap;
     @Autowired JdbcTemplate db;
+    @Autowired FishCartSpot cart;
     @MockitoBean Island island;
 
     private PlayerPrincipal player() {
@@ -115,6 +116,37 @@ class FishingMarketServiceTest {
         assertThat((java.util.List<?>) fishing.inventory(me).get("items")).isEmpty();
         assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, outsider)).isEqualTo("OWNED");
         assertThatThrownBy(() -> fishing.sellAll(me, "empty-" + me.playerId())).isInstanceOf(ApiProblem.class);
+    }
+
+    @Test
+    void casino_island_fish_cart_buys_fish_with_the_same_rules_as_the_market() {
+        PlayerPrincipal me = player();
+        UUID first = owned(me, 5);   // 40냥 (노량진과 같은 값)
+        UUID second = owned(me, 6);  // 45냥
+
+        // 카트에서 멀리 있으면 (실내도 아님) 팔 수 없다
+        assertThatThrownBy(() -> fishing.sell(me, first, "far-" + first))
+                .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.getMessage()).contains("생선 판매 카트"));
+
+        // 카트 앞 (shared/fishCart.json 자리 · 반경 안) — 같은 가격 · 같은 원장 사유 · 같은 멱등 키 처리
+        when(island.standingNear(me.accountId(), cart.x(), cart.z(), cart.sellRadius())).thenReturn(true);
+        String key = "cart-" + first;
+        var sold = fishing.sell(me, first, key);
+        assertThat(sold.body().path("salePrice").asLong()).isEqualTo(40L);
+        assertThat(fishing.sell(me, first, key).body().path("salePrice").asLong()).isEqualTo(40L); // 다시 눌러도 한 번만
+        var all = fishing.sellAll(me, "cart-all-" + me.playerId());
+        assertThat(all.body().path("soldCount").asInt()).isEqualTo(1);
+        assertThat(all.body().path("totalPrice").asLong()).isEqualTo(45L);
+        assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId())).isEqualTo(85L);
+        assertThat(db.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='FISH_SALE'", Long.class, me.playerId())).isEqualTo(2L);
+        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, second)).isEqualTo("SOLD");
+    }
+
+    @Test
+    void fish_cart_spot_matches_the_shared_file() {
+        assertThat(cart.x()).isEqualTo(238.4);
+        assertThat(cart.z()).isEqualTo(-71.5);
+        assertThat(cart.sellRadius()).isBetween(2.0, 6.0);
     }
 
     private void soldEarlierToday(PlayerPrincipal me, long amount) {
