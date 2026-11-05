@@ -4,7 +4,6 @@ import { STORY_MINIGAME } from './cameraGames.js';
 import { walkingChallengeChecklist } from './walkingChallenge.js';
 import { GYEONGBOK_LAP_CHECKPOINTS, gyeongbokLapIndex } from './gyeongbokLap.js';
 
-export const AUTO_MOVE_LOCK_MESSAGE = '2단계에서 정면과 측면으로 첫 자동차를 만들면 자동 길안내가 열려요. 지금은 길 안내를 따라 걸어 보세요.';
 export const GARAGE_LOCK_MESSAGE = "1단계 '서울 상경'을 마치면 차고가 열려요.";
 
 export function shouldOpenRemiConversation(it, snapshot) {
@@ -399,8 +398,6 @@ export class MainStory {
   unlocked(code) { return !this.snapshot?.enrolled || this.snapshot.unlockedContent?.includes(code); }
   /** 지금 임무가 잠긴 콘텐츠를 잠깐 열어 주는가 (서버 missionContent · 예: 4/4 농사의 부동산 텃밭 분양) */
   missionAllows(code) { return !!this.snapshot?.missionContent?.includes(code); }
-  /** 자동 이동(지도 · 수첩 · 퀘스트 · 자동 운전): 2단계 첫 자동차를 마치면 열림 (서버 unlockedContent AUTO_MOVE) */
-  autoMoveUnlocked() { return this.unlocked('AUTO_MOVE'); }
   /** 내 차고 · 기본 차: 2단계 진입부터 열림 (서버 unlockedContent GARAGE) */
   garageUnlocked() { return this.unlocked('GARAGE'); }
   /** 콘텐츠 등급(C/B/A)이 열렸는가 */

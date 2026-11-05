@@ -10,11 +10,11 @@ import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 
 /**
- * 메인 스토리 진행으로 여는 이동 · 차고 잠금 (스냅샷 {@code unlockedContent} 의 AUTO_MOVE · GARAGE).
+ * 메인 스토리 진행으로 여는 차고 잠금 (스냅샷 {@code unlockedContent} 의 GARAGE) · 자동 이동(AUTO_MOVE)은 늘 열림.
  *
  * <ul>
  *   <li>차고 · 기본 차(GARAGE): 1단계 서울 상경을 마친 뒤(2단계 '첫 자동차')부터</li>
- *   <li>자동 이동(AUTO_MOVE): 2단계에서 정면 · 측면으로 첫 자동차를 완성하면 (일반전부터)</li>
+ *   <li>자동 이동(AUTO_MOVE): 지도 기능이라 처음부터 (2026-11-05 · 예전엔 2단계 첫 자동차 뒤) · 예전 화면이 읽는 코드라 늘 내려 줌</li>
  * </ul>
  * 모두 열림: 메인 스토리 꺼짐 · 참가하지 않은 계정 · 관리자 · 메인 스토리 전 계정({@link ContentTierGate#everythingUnlocked}).
  */
@@ -35,12 +35,6 @@ public class StoryAccessGate {
         this.features = features;
         this.tiers = tiers;
         this.garageEnforced = garageEnforced;
-    }
-
-    /** 2단계에서 첫 자동차를 만든 뒤(일반전)부터 열린다. */
-    public static boolean autoMoveOpen(int chapter, String step, String status) {
-        if ("COMPLETED".equals(status) || chapter >= 3) return true;
-        return chapter == 2 && ("COMPLETE_FIRST_RACE".equals(step) || "COMPLETE_ITEM_RACE".equals(step));
     }
 
     public static boolean garageOpen(int chapter, String step, String status) {

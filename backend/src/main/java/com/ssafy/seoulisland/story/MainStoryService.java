@@ -270,9 +270,8 @@ public class MainStoryService {
     }
 
     private static List<String> unlockedContent(Row row) {
-        List<String> result = new ArrayList<>(List.of("MAIN_STORY", "KIMSSAFY", "MAP"));
+        List<String> result = new ArrayList<>(List.of("MAIN_STORY", "KIMSSAFY", "MAP", StoryAccessGate.AUTO_MOVE)); // 자동 이동은 지도 기능이라 처음부터
         if (row.chapter() >= 3) result.addAll(List.of("FISHING", "FARMING", "DELIVERY", "MINIGAMES"));
-        if (StoryAccessGate.autoMoveOpen(row.chapter(), row.step(), row.status())) result.add(StoryAccessGate.AUTO_MOVE);
         if (row.chapter() >= 2) result.add("AI_CREATION");
         if (StoryAccessGate.garageOpen(row.chapter(), row.step(), row.status())) result.add(StoryAccessGate.GARAGE);
         // 2단계 면허부터 (예전 순서로 3단계 운전에 있던 진행자 포함), 3단계 먹고살기 이후는 계속 열림
