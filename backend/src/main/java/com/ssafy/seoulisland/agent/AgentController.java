@@ -58,4 +58,10 @@ public class AgentController {
         admins.require(me.accountId());
         return mind.overview(limit);
     }
+
+    @GetMapping("/api/v1/admin/agents/metrics")
+    public Map<String, Object> metrics(@CurrentPlayer PlayerPrincipal me, @RequestParam(defaultValue = "24") int hours) {
+        admins.require(me.accountId());
+        return mind.metrics(hours);
+    }
 }

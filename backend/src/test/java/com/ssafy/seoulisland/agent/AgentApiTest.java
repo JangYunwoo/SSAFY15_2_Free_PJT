@@ -157,5 +157,12 @@ class AgentApiTest {
         List<Map<String, Object>> decisions = (List<Map<String, Object>>) mine.get("decisions");
         assertThat(decisions).isNotEmpty();
         assertThat(decisions.get(0)).containsKeys("picked", "reason", "evidence", "by", "result");
+
+        Res metrics = api().send("GET", "/api/v1/admin/agents/metrics?hours=24", null, admin);
+        assertThat(metrics.status()).isEqualTo(200);
+        assertThat(metrics.body()).containsKeys("windowHours", "humanBaseline", "agents");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> measured = (List<Map<String, Object>>) metrics.body().get("agents");
+        assertThat(measured).anySatisfy(x -> assertThat(x).containsKeys("humanLikeScore", "chat", "decisions", "activity"));
     }
 }

@@ -271,4 +271,6 @@ test('NPC 운영 화면에서 AI 에이전트 판단과 일기를 본다', () =>
   assert.match(src, /AI 에이전트 유저/);
   assert.match(src, /판단 AI/);
   assert.match(src, /최근 일기/);
+  assert.match(src, /\/admin\/agents\/metrics\?hours=24/);
+  assert.match(src, /사람다움/);
 });

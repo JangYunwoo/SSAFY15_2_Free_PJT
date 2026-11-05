@@ -174,10 +174,12 @@ export default function Npc() {
 
 function AgentUsersLog() {
   const [data, setData] = useState(null);
+  const [metrics, setMetrics] = useState(null);
   const [error, setError] = useState('');
   const load = useCallback(() => {
     setError('');
-    call('GET', '/admin/agents?limit=20').then(setData).catch((e) => setError(why(e)));
+    Promise.all([call('GET', '/admin/agents?limit=20'), call('GET', '/admin/agents/metrics?hours=24')])
+      .then(([agents, measured]) => { setData(agents); setMetrics(measured); }).catch((e) => setError(why(e)));
   }, []);
   useEffect(load, [load]);
   return (
@@ -188,9 +190,10 @@ function AgentUsersLog() {
         <button type="button" className="ghost" onClick={load}>새로고침</button>
         {data && <span className="muted">판단 AI {data.aiOnline ? '켜짐' : '꺼짐 · 규칙으로 동작'}</span>}
       </div>
+      {metrics && <p className="muted">최근 {metrics.windowHours}시간 · 일반 유저 {metrics.humanBaseline.activeUsers}명 평균 채팅 {Number(metrics.humanBaseline.avgChats).toFixed(1)}개 · 평균 길이 {Number(metrics.humanBaseline.avgLength).toFixed(1)}자</p>}
       {!data ? <p className="muted">불러오는 중…</p> : data.agents.length === 0 ? <p className="muted">설정된 에이전트 계정이 없어요.</p> : data.agents.map((agent) => (
         <div key={agent.playerId} className="card">
-          <h4>{agent.nickname} <small className="muted">{agent.loginId} · {agent.coins ?? 0}냥</small></h4>
+          <h4>{agent.nickname} <small className="muted">{agent.coins ?? 0}냥 · 사람다움 {metrics?.agents?.find((x) => x.playerId === agent.playerId)?.humanLikeScore ?? '-'}점</small></h4>
           <table>
             <thead><tr><th>시각</th><th>고른 것</th><th>이유</th><th>누가</th><th>결과</th></tr></thead>
             <tbody>{(agent.decisions || []).slice(0, 8).map((d) => (
