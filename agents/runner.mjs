@@ -25,6 +25,7 @@ import { loadCards, lookOf } from './card.mjs';
 import { WalkGrid, Wanderer, idleHabits } from './walk.mjs';
 import { Life } from './life.mjs';
 import { Social } from './social.mjs';
+import { Chat } from './chat.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -77,7 +78,9 @@ class Agent {
     this.lifeStarted = false;
     this.social = new Social({ card, agentNames, log: (m) => log(this.who, m),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
-    this.life.onEvent = (kind, info) => this.social.event(kind, info);
+    this.chat = new Chat({ card, agentNames, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
+      send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
+    this.life.onEvent = (kind, info) => { this.social.event(kind, info); this.chat.event(kind, info); };
   }
 
   async http(method, path, body, extra = {}) {
@@ -145,6 +148,7 @@ class Agent {
             ws.send(JSON.stringify({ t: 'fishing', phase })); sentPhase = phase; phaseAt = now;
           }
           this.social.tick({ ...pose, pl: w.place }, { busy: this.life.busy, away: this.away });
+          this.chat.tick({ busy: this.life.busy, away: this.away, place: w.place });
           const msg = JSON.stringify({ t: 'move', ...pose, pl: w.place });
           // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번
           if (msg === last && now - lastAt < KEEPALIVE_MS) return;
@@ -155,6 +159,7 @@ class Agent {
         if (typeof e.data !== 'string') return;
         let m; try { m = JSON.parse(e.data); } catch { return; }
         this.social.onMessage(m, { x: this.wander.x, z: this.wander.z });
+        this.chat.onMessage(m);
         if (m.t === 'welcome') {
           log(this.who, `섬 입장 (${this.wander.x.toFixed(0)}, ${this.wander.z.toFixed(0)})`);
           if (!this.lifeStarted) { this.lifeStarted = true; this.life.start(); }
