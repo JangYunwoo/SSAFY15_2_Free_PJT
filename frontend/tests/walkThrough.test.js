@@ -15,10 +15,11 @@ const map = new SeoulMap();
 const { land, stream } = groundMasks(map);
 
 test('the 63 Building bank cut is water while the adjacent road bridge stays open', () => {
-  for (const [x, z] of [[-25.5, 75.5], [-26.5, 76.5], [-27.5, 77.5]]) {
+  for (const [x, z] of [[-26.5, 75.5], [-25.5, 75.5], [-26.5, 76.5], [-27.5, 77.5]]) {
     const tile = map.i(...map.t(x, z));
     assert.equal(map.tile[tile], T.WATER);
     assert.equal(map.wk[tile], WK.STREAM);
+    assert.equal(map.bkind[tile], 0);
     assert.equal(visibleTerrain(map, land, stream, x, z), false);
     assert.equal(walkableSurface(map, land, stream, x, z), false);
   }
