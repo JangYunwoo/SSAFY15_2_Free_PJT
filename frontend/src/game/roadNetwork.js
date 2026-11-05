@@ -9,7 +9,19 @@
 //      여러 길의 합집합이라 교차로·합류는 저절로 하나의 둥근 판이 됨 · 교차로 원 안에서는 차선을 끊음 (junctions)
 //      교차로에 닿는 끝은 정지선 자리에서 차선을 끝냄 (laneStops) · 연결로·짧은 조각은 차선 없음
 // ============================================================
-import { NX, HX, HZ } from './mapConst.js';
+import { NX, HX, HZ, T, EX } from './mapConst.js';
+
+// 전용 포장이 있는 부지는 공통 앞마당 텍스처에서 제외한다. 실제 차도는 중심선으로 따로 굽는다.
+export function roadApronTiles(map, coveredSite) {
+  const { x, z, hw, hd } = coveredSite;
+  const covered = new Set();
+  map.each(x - hw, x + hw - 0.01, z - hd, z + hd - 0.01, (k) => covered.add(k));
+  const tiles = [];
+  for (let k = 0; k < map.tile.length; k++) {
+    if (map.tile[k] === T.ROAD && map.express[k] === EX.NONE && !map.roadClass[k] && !covered.has(k)) tiles.push(k);
+  }
+  return tiles;
+}
 
 export const CURVE = { R_MAX: 6, DEV_MAX: 0.3, ARC_STEP: 0.5 };
 const SAG = 0.03; // 원호를 꺾은선으로 나눌 때 현이 안쪽으로 들어가는 최대 깊이 (칸)
