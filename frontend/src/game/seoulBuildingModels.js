@@ -4,7 +4,7 @@ import { stylize, toonMat } from './toon.js';
 import { BUILDING_ASSETS } from './buildingAssets.js';
 
 const models = new Map();
-const SHOWROOM_CAR_PART = /^(?:car-(?:silver|pearl|red|tire|window)|vovol-(?:chrome|frame|letter))$/;
+const SHOWROOM_CAR_PART = /^(?:car-(?:silver|pearl|red|tire|window)|vovol-(?:chrome|letter))$/;
 
 function loadModel(asset) {
   if (!models.has(asset.file)) {

@@ -26,6 +26,10 @@ test('showroom cars reuse the exterior bays without taking their display rooms o
     assert.equal(model.getObjectByName(bodyName).material, original);
     assert.equal(car.getObjectByName(`GEO-DISPLAY_FRONT_${bay}-car-tire`).material, toonMat('#3b3b44'));
     assert.equal(car.getObjectByName(`GEO-DISPLAY_FRONT_${bay}-car-window`).material, toonMat('#bfe6f7'));
+    const frameName = `GEO-DISPLAY_FRONT_${bay}-vovol-frame`;
+    assert.ok(model.getObjectByName(frameName));
+    assert.equal(car.getObjectByName(frameName), undefined);
+    assert.ok(car.getObjectByName(`GEO-DISPLAY_FRONT_${bay}-vovol-chrome`));
     assert.equal(car.getObjectByName(`GEO-DISPLAY_FRONT_${bay}-vovol-warm`), undefined);
     const bounds = new THREE.Box3().setFromObject(car);
     assert.ok(Math.abs(bounds.min.y) < 1e-6);
