@@ -61,4 +61,7 @@ export const DECOR_MODELS = {
   white_lace_rug: rug,
   autumn_leaf_rug: rug,
   cream_plain_rug: rug,
+  smile_green_round_rug: rug,
+  beige_doily_rug: rug,
+  olive_knit_round_rug: rug,
 };
