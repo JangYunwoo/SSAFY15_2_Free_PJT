@@ -1,3 +1,5 @@
+import { i18n } from '../i18n.js';
+
 const MODES = {
   faithful: { low: 18, high: 72, levels: 12, saturation: 1.02, contrast: 1.02 },
   simple: { low: 26, high: 86, levels: 6, saturation: 0.92, contrast: 1.06 },
@@ -69,10 +71,10 @@ export function styleTopPixels(input, width, height, mode = 'faithful') {
 }
 
 export function validateTopImage(file, width, height) {
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file?.type)) throw new Error('PNG, JPEG, WebP 이미지만 사용할 수 있어요.');
-  if (file.size > 10 * 1024 * 1024) throw new Error('이미지는 10MB보다 작아야 해요.');
-  if (width < 128 || height < 128) throw new Error('가로와 세로가 각각 128px 이상인 이미지를 골라 주세요.');
-  if (width > 4096 || height > 4096 || width * height > 16_000_000) throw new Error('이미지는 최대 4096×4096까지 사용할 수 있어요.');
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file?.type)) throw new Error(i18n.t('creatorPhotoType'));
+  if (file.size > 10 * 1024 * 1024) throw new Error(i18n.t('creatorPhotoTooHeavy'));
+  if (width < 128 || height < 128) throw new Error(i18n.t('creatorPhotoTooSmall'));
+  if (width > 4096 || height > 4096 || width * height > 16_000_000) throw new Error(i18n.t('creatorPhotoTooBig'));
 }
 
 /** Draws a user-positioned crop and returns processed pixels for the studio canvas. */

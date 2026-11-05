@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BACK_LABEL, FRONT_LABEL, GUIDE_TEXT, SMALL_TEXT, guideRect, inkBounds, isTooSmall } from '../src/components/drawGuide.js';
+import ko from '../src/i18n/locales/ko.js';
 
 const W = 768, H = 512;
 const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -75,8 +76,10 @@ test('the board says the front is on the left, always visible, and the silhouett
 
   const canvas = readFileSync(new URL('../src/components/DrawCanvas.jsx', import.meta.url), 'utf8');
   const heading = canvas.slice(canvas.indexOf('className="draw-heading"'));
-  assert.match(heading, /x=\{G\.x \/ 2\}[^>]*>\{FRONT_LABEL\}/, 'front label sits in the left margin');
-  assert.match(heading, /x=\{w - G\.x \/ 2\}[^>]*>\{BACK_LABEL\}/, 'back label sits in the right margin');
+  assert.match(heading, /x=\{G\.x \/ 2\}[^>]*>\{t\('drawFrontLabel'\)\}/, 'front label sits in the left margin');
+  assert.match(heading, /x=\{w - G\.x \/ 2\}[^>]*>\{t\('drawBackLabel'\)\}/, 'back label sits in the right margin');
+  assert.equal(ko.drawFrontLabel, FRONT_LABEL);
+  assert.equal(ko.drawBackLabel, BACK_LABEL);
   assert.doesNotMatch(canvas, /draw-heading\$\{|draw-heading[^"]*faded/, 'heading never fades');
   const light = canvas.match(/HEADLIGHT = \{ cx: (\d+)/);
   assert.ok(light && Number(light[1]) < W / 2, 'headlight is on the left end of the silhouette');
