@@ -74,7 +74,7 @@ export class Life {
       return this.goFish();
     }
     // 구경: 명소 · 집 · 근처 (walk.mjs 가 고름)
-    if (!this.wander.startWalk()) { this.wander.rest = this.rand(10, 30); return; }
+    if (!this.wander.startWalk()) { this.wander.rest = this.rand(3, 8); return; }
     const why = this.wander.destination;
     this.log(`할 일: 구경 → ${why}`);
     while (!this.stopped && this.wander.path) await this.sleep(500);
@@ -99,11 +99,11 @@ export class Life {
     const spot = this.pickFishSpot();
     this.state = 'toFish';
     const ok = await this.walkAndWait(spot, 'fishing');
-    if (!ok) { this.state = 'free'; this.wander.rest = this.rand(5, 15); return; }
+    if (!ok) { this.state = 'free'; this.wander.rest = this.rand(3, 8); return; }
     this.state = 'fishing';
     try { await this.fishSession(spot); } finally {
       this.phase = 'off'; this.wander.anim = null; this.state = 'free';
-      this.wander.rest = this.rand(10, 40);
+      this.wander.rest = this.rand(3, 12);
     }
   }
 
@@ -163,12 +163,12 @@ export class Life {
     const m = this.grid.markets[0];
     this.state = 'toMarket';
     const ok = await this.walkAndWait(m, m.id, { look: { x: m.lx, z: m.lz } });
-    if (!ok) { this.state = 'free'; this.wander.rest = this.rand(5, 15); return; }
+    if (!ok) { this.state = 'free'; this.wander.rest = this.rand(3, 8); return; }
     this.state = 'market';
     const w = this.wander;
     try {
       w.place = m.place;                       // 가게 안으로 (다른 화면에서는 사라짐)
-      await this.sleep(this.rand(8000, 25000)); // 둘러보기
+      await this.sleep(this.rand(5000, 15000)); // 둘러보기
       const r = await this.api('POST', '/api/v1/fishing/catches/sell-all', undefined, { idem: true });
       if (r.ok) {
         this.log(`팔기: ${r.json?.soldCount ?? '?'}마리 → +${r.json?.paidCoins ?? r.json?.totalPrice ?? '?'}냥 (지갑 ${r.json?.coinBalance ?? '?'}냥)`);
@@ -179,11 +179,11 @@ export class Life {
         if (r.json?.code === 'FISH_EMPTY') this.fish = 0;
       }
       this.sellAt = this.randInt(...this.habits.sellAt);
-      await this.sleep(this.rand(5000, 15000));
+      await this.sleep(this.rand(3000, 8000));
     } finally {
       w.place = 'world';
       this.state = 'free';
-      w.rest = this.rand(10, 40);
+      w.rest = this.rand(3, 12);
     }
   }
 }
