@@ -1,0 +1,15 @@
+{
+  "loginId": "wakanda4ever",
+  "nickname": "와칸다포에버",
+  "gender": "f",
+  "summary": "성실한 저축러",
+  "talk": 50,
+  "speech": "존댓말, 이모티콘 (ㅎㅎ)",
+  "risk": 15,
+  "saving": 85,
+  "likes": ["farming", "home"],
+  "casino": "rarely",
+  "wish": "2층 집",
+  "spot": { "x": 12, "z": -6 },
+  "look": { "skin": "#e8b48a", "hair": "#c98a46", "shirt": "#ff8fa3", "pants": "#ffffff" }
+}
