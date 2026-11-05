@@ -629,12 +629,16 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      * 맞추려고 받기만 한다
      */
     public ChatReply chat(PlayerPrincipal me, String npcCode, ChatRequest req) {
-        ChatReply reply = answer(me, npcCode, req);
+        return chat(me, npcCode, req, null);
+    }
+
+    public ChatReply chat(PlayerPrincipal me, String npcCode, ChatRequest req, String language) {
+        ChatReply reply = answer(me, npcCode, req, language);
         heard(me.playerId(), npcCode, clean(req.message()), reply.speech());
         return reply;
     }
 
-    private ChatReply answer(PlayerPrincipal me, String npcCode, ChatRequest req) {
+    private ChatReply answer(PlayerPrincipal me, String npcCode, ChatRequest req, String language) {
         if (!props.enabled() || OFF.equals(control)) {
             throw new ApiProblem(503, "NPC_DISABLED", "NPC 대화가 꺼져 있어요.");
         }
@@ -733,8 +737,12 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
         NpcStory.Augment storyPrompt = story.forChat(me.playerId(), npcCode);
         List<Message> messages = new ArrayList<>();
+        boolean english = language != null && language.toLowerCase(java.util.Locale.ROOT).startsWith("en");
         messages.add(new Message("system", persona.systemPrompt()
                 + "\n\n다른 손님의 건강·연애·가족·학교·직장·사는 곳·돈·고민은 말하지 말고, 본인에게 직접 물어보라고 부드럽게 넘겨."
+                + (english
+                        ? "\n\nThe player is using English. Reply entirely in natural English, including every JSON speech and memory string. Keep Korean proper names only when no established English name exists."
+                        : "")
                 + (storyPrompt.system().isBlank() ? "" : "\n\n" + storyPrompt.system())));
         // 고정 예시 뒤에 이번 말과 비슷한 모범 대답 (고정 앞부분은 모든 플레이어가 같아서 Ollama 캐시가 그대로 산다)
         List<NpcPersonas.Example> examples = new ArrayList<>(persona.examples());
@@ -811,7 +819,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     }
                     used(me, npcCode, meta.variant());
                     said = new Said(fill(meta.reply().text(), player, now, request), emotion(meta.reply().emotion()), "");
-                } else if (FOREIGN.matcher(said.speech()).find()) {
+                } else if (!english && FOREIGN.matcher(said.speech()).find()) {
                     log.warn("NPC LLM 대사에 다른 글자가 섞임 npc={} attempt={}", npcCode, attempt);
                     if (attempt >= MAX_ATTEMPTS) {
                         throw unavailable();
@@ -837,7 +845,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     // 같은 플레이어에게 최근에 한 문장을 또 함 (반복 감소): 한 번만 다시 묻는다. 또 나오면 그대로 둔다
                     log.info("npc.repeat npc={} attempt={}", npcCode, attempt);
                     continue;
-                } else if (attempt < MAX_ATTEMPTS && !unlike(npcCode, said.speech()).isEmpty()) {
+                } else if (!english && attempt < MAX_ATTEMPTS && !unlike(npcCode, said.speech()).isEmpty()) {
                     // 이 주민답지 않은 말(상담원 말투 · avoid, 2단계): 한 번만 다시 묻는다. 또 나오면 그대로 둔다 (대답을 막을 만큼은 아님)
                     log.info("npc.voice npc={} unlike={} attempt={}", npcCode, unlike(npcCode, said.speech()), attempt);
                     continue;

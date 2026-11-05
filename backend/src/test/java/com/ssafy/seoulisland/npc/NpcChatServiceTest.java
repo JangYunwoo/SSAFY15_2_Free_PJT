@@ -498,6 +498,21 @@ class NpcChatServiceTest {
     }
 
     @Test
+    @DisplayName("English locale instructs the NPC model to answer in English")
+    void englishLocaleRequestsEnglishReply() {
+        FakeLlm llm = new FakeLlm(m -> reply("happy", "none", "", "Hello, I am happy to help with the plaza."));
+        NpcChatService service = service(llm, true, 20);
+
+        ChatReply reply = service.chat(ME, "rangi",
+                new ChatRequest("Tell me something surprising about this plaza.", List.of(), "12:00"), "en-US");
+
+        assertThat(llm.calls).hasSize(1);
+        assertThat(llm.calls.getFirst().getFirst().content())
+                .contains("Reply entirely in natural English");
+        assertThat(reply.speech()).isEqualTo("Hello, I am happy to help with the plaza.");
+    }
+
+    @Test
     @DisplayName("지난 대화는 서버가 주고받은 마지막 6줄만 보낸다")
     void keepsOnlyRecentHistory() {
         FakeLlm llm = new FakeLlm(m -> "{\"speech\":\"응\",\"emotion\":\"happy\"}");

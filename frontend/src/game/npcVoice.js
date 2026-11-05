@@ -1,4 +1,5 @@
 import { npcApi } from '../api/npcApi.js';
+import { i18n } from '../i18n.js';
 
 // ============================================================
 //  🎤 LLM NPC 와 말로 대화 (5단계)
@@ -27,7 +28,6 @@ export function sentences(text) {
   if (cur) { if (out.length) out[out.length - 1] += ` ${cur}`; else out.push(cur); }
   return out;
 }
-
 // 문장마다 대사 안에서 끝나는 글자 위치 (글자를 목소리에 맞춰 문장씩 드러낼 때)
 export function sentenceEnds(text) {
   let cursor = 0;
@@ -106,7 +106,7 @@ export class NpcSpeaker {
     const token = ++this.token;
     const ends = sentenceEnds(text);
     const show = (to, seconds) => { if (token === this.token) reveal?.(to, seconds); };
-    if (speechId) {
+    if (speechId && i18n.get() !== 'en') {
       let played = 0;
       try {
         let next = this.part(code, speechId, 0);
@@ -138,6 +138,10 @@ export class NpcSpeaker {
     this.stop();
     const token = ++this.token;
     const show = (to, seconds) => { if (token === this.token) reveal?.(to, seconds); };
+    if (i18n.get() === 'en') {
+      await this.browserSay(text, pitch, () => show(text.length, text.length / SPOKEN_CPS));
+      return;
+    }
     let blob = null;
     try { blob = await npcApi.prebaked(url); } catch { /* 없으면 브라우저 목소리 */ }
     if (token !== this.token) return;
@@ -202,8 +206,9 @@ export class NpcSpeaker {
     if (!synth || !text || typeof SpeechSynthesisUtterance === 'undefined') { onStart?.(); return Promise.resolve(); }
     const p = typeof pitchOrProfile === 'object' && pitchOrProfile ? pitchOrProfile : { pitch: pitchOrProfile };
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ko-KR'; u.pitch = p.pitch ?? 1; u.rate = p.rate ?? 1.05;
-    const voice = p.voice || synth.getVoices().find((v) => v.lang?.startsWith('ko'));
+    const english = i18n.get() === 'en';
+    u.lang = english ? 'en-US' : 'ko-KR'; u.pitch = p.pitch ?? 1; u.rate = p.rate ?? 1.05;
+    const voice = english ? synth.getVoices().find((v) => v.lang?.toLowerCase().startsWith('en')) : p.voice || synth.getVoices().find((v) => v.lang?.startsWith('ko'));
     if (voice) u.voice = voice;
     return new Promise((resolve) => {
       let started = false;
