@@ -79,13 +79,3 @@ export function showroomDisplayCar(model, bay, color) {
 export async function loadShowroomDisplayCar(bay, color) {
   return showroomDisplayCar(await loadModel(BUILDING_ASSETS.cardealer), bay, color);
 }
-
-const CAFES = {
-  cafe_curve: ['스타벅스 커브 DT', '화곡', '목동 서쪽 너른 들판의 곡면 유리 카페예요.'],
-  cafe_garden: ['스타벅스 가든 DT', '마곡', '서울식물원 남쪽의 정원형 카페예요.'],
-};
-
-export const CAFE_BUILDERS = Object.fromEntries(Object.entries(CAFES).map(([id, [title, area, line]]) => [id, (ctx) => {
-  addBuildingAsset(ctx, id);
-  ctx.sign(title, `${title} (${area})`, [line], -ctx.l.hw + 0.5, ctx.l.hd + 0.35);
-}]));

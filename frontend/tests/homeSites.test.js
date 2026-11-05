@@ -26,7 +26,7 @@ test('distant home placement renders around the preview and returns to the playe
   const cull = [], centers = [];
   const context = {
     homePlacing: { focus: preview }, player, horizonEnabled: true, horizonCandidates: [], WORLD_RENDER_DISTANCE: 80,
-    refreshHorizonCandidates: (focus) => cull.push(focus),
+    refreshHorizonCandidates: (focus) => cull.push(focus), revealBentMeshes: () => {},
     U: { uRenderCenter: { value: { set: (...xy) => centers.push(xy) } }, uRenderRadius: {} },
   };
   runInNewContext(`{ ${source} }`, context);
