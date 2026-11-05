@@ -8,7 +8,14 @@ test -s "${ORACLE_TEST_SSH_KEY:?Set the SSH private key file variable}"
 test -s "${ORACLE_TEST_KNOWN_HOSTS:?Set the known hosts file variable}"
 [[ "${CI_PIPELINE_ID:?}" =~ ^[1-9][0-9]*$ ]]
 command -v ssh >/dev/null || (apt-get update -qq && apt-get install -y -qq openssh-client >/dev/null)
-chmod 600 "$ORACLE_TEST_SSH_KEY"
+normalized_key="$(mktemp "$ORACLE_TEST_SSH_KEY.XXXXXX")"
+awk '{ sub(/\r$/, ""); print }' "$ORACLE_TEST_SSH_KEY" > "$normalized_key"
+if ! ssh-keygen -y -P '' -f "$normalized_key" >/dev/null 2>&1; then
+  rm -f -- "$normalized_key"
+  echo "ORACLE_TEST_SSH_KEY must contain the complete unencrypted OpenSSH private key." >&2
+  exit 1
+fi
+mv -f -- "$normalized_key" "$ORACLE_TEST_SSH_KEY"
 
 host=ubuntu@161.33.196.255
 options=(-i "$ORACLE_TEST_SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes
