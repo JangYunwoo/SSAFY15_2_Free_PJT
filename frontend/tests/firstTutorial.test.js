@@ -57,3 +57,16 @@ test('폰 택시 · 사진 장면: 실제 기능(폰 🚕 택시 앱 · 📷 카
   assert.match(dir, /this\.snap = this\.env\.capture\?\.\(\)/, '찰칵한 순간 화면');
   assert.doesNotMatch(dir, /upload|fetch\(|localStorage/, '사진은 저장 · 업로드하지 않음');
 });
+
+// 컷신 위쪽 이모지 알림(🏦 대출 → 🏠 내 집 같은 badge)은 뺐다 (2026-11-05 · 대사로 충분)
+test('first tutorial cutscenes show no emoji badge above the scene', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const lang of ['ko-KR', 'en-US']) {
+    const s = tutorialScript(lang);
+    for (const shot of [...s.arrivalShots, ...s.tourShots]) assert.equal(shot.badge, undefined, `${lang} ${shot.id}`);
+  }
+  const view = readFileSync(new URL('../src/components/FirstTutorial.jsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(view, /ft-badge|shot\.badge/);
+  assert.doesNotMatch(css, /\.ft-badge|ftBadge/);
+});

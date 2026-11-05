@@ -5128,7 +5128,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const s = ft.phase === 'cutscene' ? ft.dir.shot : null;
     ui.set({ firstTutorial: {
       phase: ft.phase, step: ft.step, replay: ft.replay, confirm: ft.confirm, touch: coarsePointer(),
-      shot: s ? { id: s.id, n: ft.dir.i, line: s.line.slice(0, Math.floor(ft.dir.lineShown)), fullLine: s.line, badge: s.badge || null, cut: !!s.cut } : null,
+      shot: s ? { id: s.id, n: ft.dir.i, line: s.line.slice(0, Math.floor(ft.dir.lineShown)), fullLine: s.line, cut: !!s.cut } : null,
       goal: ft.phase === 'talk' ? tutorialScript(i18n.get()).talkGoal : null,
       snap: s ? ft.dir.snap || null : null, // 사진 장면에서 찰칵한 화면 (폴라로이드 카드)
     } });
