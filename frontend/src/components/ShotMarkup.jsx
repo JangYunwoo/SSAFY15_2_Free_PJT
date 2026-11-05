@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MARK_COLORS, MARK_TOOLS, drawAll, markWidth, toCanvas } from '../game/shotMarkup.js';
+import { useI18n } from '../i18n.js';
+
+// 표시 도구 이름 (game/shotMarkup.js MARK_TOOLS 와 같은 한국어)
+const TOOL_KEYS = { pen: 'shotToolPen', circle: 'shotToolCircle', check: 'shotToolCheck', arrow: 'shotToolArrow' };
 
 // 🐞 캡처한 화면에 표시하기 (1025 TODO 10번) — 펜 · 동그라미 · 체크 · 화살표 · 되돌리기 · 전부 지우기
 //  [완료] 하면 표시를 합친 PNG dataURL 을 onDone 으로. 원본(base)은 그대로 두어 다시 열면 처음부터 고칠 수 있다
 //  HUD 배율(zoom) 밖에 띄우려고 body 로 포털
 
 export default function ShotMarkup({ base, marks: initial = [], onDone, onCancel }) {
+  const { t } = useI18n();
   const canvasRef = useRef(null);
   const dialogRef = useRef(null);
   const imgRef = useRef(null);
@@ -68,26 +73,26 @@ export default function ShotMarkup({ base, marks: initial = [], onDone, onCancel
   };
 
   return createPortal(
-    <dialog ref={dialogRef} className="shot-markup" aria-label="스크린샷에 표시하기"
+    <dialog ref={dialogRef} className="shot-markup" aria-label={t('shotAria')}
       onCancel={(e) => { e.preventDefault(); onCancel(); }}>
-      <div className="shot-markup-bar" role="toolbar" aria-label="표시 도구">
+      <div className="shot-markup-bar" role="toolbar" aria-label={t('shotToolbar')}>
         {MARK_TOOLS.map(([v, l]) => (
-          <button key={v} type="button" className={tool === v ? 'on' : ''} aria-pressed={tool === v} onClick={() => setTool(v)}>{l}</button>
+          <button key={v} type="button" className={tool === v ? 'on' : ''} aria-pressed={tool === v} onClick={() => setTool(v)}>{TOOL_KEYS[v] ? t(TOOL_KEYS[v]) : l}</button>
         ))}
         <span className="shot-markup-colors">
           {MARK_COLORS.map((c) => (
-            <button key={c} type="button" className={color === c ? 'on' : ''} aria-pressed={color === c} aria-label={`색 ${c}`}
+            <button key={c} type="button" className={color === c ? 'on' : ''} aria-pressed={color === c} aria-label={t('drawColorAria', { color: c })}
               style={{ background: c }} onClick={() => setColor(c)} />
           ))}
         </span>
-        <button type="button" disabled={!marks.length} onClick={() => setMarks((m) => m.slice(0, -1))}>↶ 되돌리기</button>
-        <button type="button" disabled={!marks.length} onClick={() => setMarks([])}>전부 지우기</button>
+        <button type="button" disabled={!marks.length} onClick={() => setMarks((m) => m.slice(0, -1))}>{t('shotUndo')}</button>
+        <button type="button" disabled={!marks.length} onClick={() => setMarks([])}>{t('drawClearAll')}</button>
       </div>
       <canvas ref={canvasRef} className="shot-markup-canvas" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
-      <p className="shot-markup-hint">문제가 있는 곳을 동그라미 · 체크 · 화살표로 표시해 주세요. 드래그해서 그려요.</p>
+      <p className="shot-markup-hint">{t('shotHint')}</p>
       <div className="shot-markup-actions">
-        <button type="button" className="btn" onClick={onCancel}>취소</button>
-        <button type="button" className="btn green" disabled={!ready} onClick={done}>완료</button>
+        <button type="button" className="btn" onClick={onCancel}>{t('shotCancel')}</button>
+        <button type="button" className="btn green" disabled={!ready} onClick={done}>{t('shotDone')}</button>
       </div>
     </dialog>,
     document.body,
