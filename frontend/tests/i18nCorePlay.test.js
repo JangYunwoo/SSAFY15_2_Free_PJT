@@ -42,9 +42,9 @@ test('NPC dialog shell renders English accessibility and conversation controls',
     i18n.set('en');
     try {
       const dialog = {
-        name: 'Kim SSAFY', tag: '#fff', text: 'Welcome!', talk: true, heard: 'Hello', report: true,
+        name: 'Kim SSAFY', tag: '#fff', text: '안녕하세요!', advanceHint: '눌러서 계속', talk: true, heard: 'Hello', report: true,
         mic: true, voice: true, thinking: false, listening: false, npcMode: 'talk', ask: true, pick: 0,
-        npc: { suggest: [], row: [], list: null },
+        npc: { suggest: [{ action: 'go_walk', label: '같이 산책하기' }], row: [], list: null, hint: '아래에서 골라 주세요.' },
       };
       const engine = { interact() {}, pickChoice() {}, choose() {}, npcSay() {}, closeDialog() {} };
       const html = renderToStaticMarkup(React.createElement(dialogModule.default, { engine, dialog }));

@@ -1,5 +1,7 @@
 import { useUi } from '../game/ui.js';
-import { VOICE_STATUS, voiceStatusKey } from '../game/voiceRules.js';
+import { voiceStatusKey } from '../game/voiceRules.js';
+import { useI18n } from '../i18n.js';
+import { englishContent } from '../i18n/content.js';
 
 function VoiceMicIcon({ muted = false }) {
   return (
@@ -19,10 +21,11 @@ function VoiceMicIcon({ muted = false }) {
 // 🎙️ 근접 보이스: 켜기 · 끄기 · 누르고 말하기(B) · 입력 장치 · 상태
 // 켜기 전에는 마이크 권한을 묻지 않음. 손님은 로그인 안내만
 export default function VoiceControls({ engine }) {
+  const { language, t } = useI18n();
   const voice = useUi((s) => s.voice);
   const member = useUi((s) => !!s.account?.authenticated);
   const key = voiceStatusKey(voice);
-  const label = VOICE_STATUS[key];
+  const label = t(`voiceStatus${key[0].toUpperCase()}${key.slice(1)}`);
   const on = voice.status !== 'off' && voice.status !== 'failed';
   const failed = voice.status === 'failed';
   const live = voice.status === 'listening' || voice.status === 'talking';
@@ -30,8 +33,8 @@ export default function VoiceControls({ engine }) {
   if (!member) {
     return (
       <div className="voice-controls">
-        <button type="button" className="pill btn-pill muted" aria-disabled="true" title="로그인한 주민만 보이스를 쓸 수 있어요"
-          onClick={() => engine?.voiceEnable()}><VoiceMicIcon />보이스<small>로그인 필요</small></button>
+        <button type="button" className="pill btn-pill muted" aria-disabled="true" title={t('voiceMembersOnly')}
+          onClick={() => engine?.voiceEnable()}><VoiceMicIcon />{t('voiceLabel')}<small>{t('voiceLoginRequired')}</small></button>
       </div>
     );
   }
@@ -49,33 +52,33 @@ export default function VoiceControls({ engine }) {
     <div className={`voice-controls${on ? ' on' : ''}`}>
       <div className="voice-row">
         <button type="button" className={`pill btn-pill voice-toggle${on ? ' on' : ''}`} aria-pressed={on}
-          aria-label={on ? `보이스 끄기 (지금 ${label})` : failed ? '보이스 다시 켜기 (연결 실패)' : '보이스 켜기'}
-          title={on ? '보이스 끄기' : failed ? '다시 켜기' : '보이스 켜기 · 가까운 주민과 B 를 누르고 대화'}
+          aria-label={on ? t('voiceTurnOffAria', { status: label }) : t(failed ? 'voiceRetryAria' : 'voiceTurnOn')}
+          title={t(on ? 'voiceTurnOff' : failed ? 'voiceRetry' : 'voiceTurnOnTitle')}
           onClick={() => (on ? engine?.voiceDisable() : engine?.voiceEnable())}>
-          <VoiceMicIcon muted={!on} />보이스<span className={`voice-status s-${key}`} role="status" aria-live="polite">{label}</span>
+          <VoiceMicIcon muted={!on} />{t('voiceLabel')}<span className={`voice-status s-${key}`} role="status" aria-live="polite">{label}</span>
         </button>
         {live && voice.mic === 'ok' && (
           <button type="button" className={`pill btn-pill voice-ptt${voice.talking ? ' talking' : ''}`} aria-pressed={voice.talking}
-            aria-label="누르고 있는 동안 말하기 (B)" title="누르고 있는 동안 말하기 · 키보드는 B" {...hold}>
-            {voice.talking ? '🔴 말하는 중' : '🗣️ 말하기'} <small>B</small>
+            aria-label={t('voiceHoldAria')} title={t('voiceHoldTitle')} {...hold}>
+            {t(voice.talking ? 'voiceTalking' : 'voiceTalk')} <small>B</small>
           </button>
         )}
-        {on && voice.blocked && <button type="button" className="pill btn-pill" onClick={() => engine?.voiceStartAudio()}>🔈 소리 켜기</button>}
+        {on && voice.blocked && <button type="button" className="pill btn-pill" onClick={() => engine?.voiceStartAudio()}>🔈 {t('voiceEnableAudio')}</button>}
       </div>
       {(on || failed) && (
         <div className="voice-panel panel small">
-          {voice.error && <p className="voice-error" role="alert">{voice.error}</p>}
+          {voice.error && <p className="voice-error" role="alert">{englishContent(voice.error, { language, code: 'VOICE_ERROR', fallback: 'Voice chat is unavailable. Check your microphone and try again.' , overrides: { VOICE_ERROR: 'Voice chat is unavailable. Check your microphone and try again.' } })}</p>}
           {live && voice.devices.length > 1 && (
             <label className="voice-device">
-              <span>마이크</span>
+              <span>{t('voiceMicrophone')}</span>
               <select value={voice.device} onChange={(e) => engine?.voiceDevice(e.target.value)}>
-                <option value="">기본 마이크</option>
+                <option value="">{t('voiceDefaultMicrophone')}</option>
                 {voice.devices.filter((d) => d.id !== 'default').map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
               </select>
             </label>
           )}
-          {failed && <button type="button" className="btn voice-close" onClick={() => engine?.voiceDisable()}>닫기</button>}
-          <p className="voice-note">녹음하지 않아요 · 가까이(약 18m) 있는 주민 누구나 들을 수 있어요 (비밀 대화가 아니에요)</p>
+          {failed && <button type="button" className="btn voice-close" onClick={() => engine?.voiceDisable()}>{t('close')}</button>}
+          <p className="voice-note">{t('voicePrivacyNote')}</p>
         </div>
       )}
     </div>

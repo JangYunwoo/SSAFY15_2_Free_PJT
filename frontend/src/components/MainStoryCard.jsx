@@ -10,6 +10,8 @@ import { finaleEnding } from '../game/finaleEnding.js';
 import { playsFinaleAfter } from '../game/finaleReel.js';
 import { sfx } from '../game/sfx.js';
 import { requestMarkNames } from '../game/requestMarks.js';
+import { i18n, useI18n } from '../i18n.js';
+import { englishContent } from '../i18n/content.js';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '경복궁 한 바퀴 안내 보기',
@@ -31,6 +33,7 @@ const GUIDE_LABEL = {
 const FURNITURE_IDS = itemsOf('furniture').map((it) => it.id);
 
 export default function MainStoryCard({ engine, hideMission = false }) {
+  const { language, t } = useI18n();
   const [collapsed, setCollapsed] = useState(true);
   const [sideExpanded, setSideExpanded] = useState(false);
   // 여권은 메뉴에서 연다 (카드 머리 버튼은 번잡해서 뺌) — 열리면 카드를 펼친다
@@ -55,10 +58,14 @@ export default function MainStoryCard({ engine, hideMission = false }) {
   }, [engine, snapshot?.walletRefreshVersion]);
   useEffect(() => { setSideExpanded(false); }, [snapshot?.currentStep, snapshot?.sideMissions?.[0]?.code]);
   useEffect(() => { setSelected(null); }, [snapshot?.currentStep, finale.data?.qualification?.act]);
-  useEffect(() => { announceStepDone(snapshot?.stepDone); }, [snapshot?.stepDone]);
+  useEffect(() => { announceStepDone(snapshot?.stepDone); }, [snapshot?.stepDone, language]);
   if (!snapshot?.enabled || !snapshot.enrolled || (!passportOpen && (tutorial || hideMission))) return null;
   const passportOnly = hideMission || !!tutorial;
   const mission = mainStory.mission();
+  const storyText = (value, suffix, fallback) => englishContent(value, { language, code: `${snapshot.currentStep}_${suffix}`, fallback, overrides: { [`${snapshot.currentStep}_${suffix}`]: fallback } });
+  const missionTitle = storyText(mission.title, 'TITLE', 'Main story objective');
+  const missionObjective = storyText(mission.objective, 'OBJECTIVE', 'Follow the highlighted guidance and complete the current objective.');
+  const missionEyebrow = storyText(mission.eyebrow, 'EYEBROW', `Chapter ${Math.min(Math.max(snapshot.currentChapter || 1, 1), 6)}`);
   const farm = farmingGuide(snapshot); // 4/4 농사: 지금 세부 단계 자리로 안내 (우편함 → 부동산 → 농장 상점 → 농장 빌딩)
   const act = async () => {
     if (farm) return engine?.guideMainStoryJob?.(farm.kind);
@@ -93,14 +100,15 @@ export default function MainStoryCard({ engine, hideMission = false }) {
     try {
       const paid = await mainStory.settleUpkeep();
       void engine?.refreshWallet?.().catch(() => {});
-      toast(`이번 주 유지비 ${Number(paid?.total || 0).toLocaleString()}냥을 냈어요.`);
-    } catch (e) { toast(e?.message || '유지비를 내지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+      toast(t('storyUpkeepPaid', { amount: Number(paid?.total || 0).toLocaleString() }));
+    } catch (e) { toast(language === 'en' ? t('storyUpkeepFailed') : e?.message || t('storyUpkeepFailed')); }
   };
   const progress = stepProgressView(snapshot);
   const paused = snapshot.status === 'PAUSED';
   const actionable = !paused && !!GUIDE_LABEL[snapshot.currentStep] && !(snapshot.currentStep === 'SETTLE_UPKEEP' && snapshot.stepProgress?.settled);
-  const label = snapshot.currentStep === 'TRY_FISHING' && mainStory.fishCaught ? '노량진으로 길 안내'
+  const rawLabel = snapshot.currentStep === 'TRY_FISHING' && mainStory.fishCaught ? '노량진으로 길 안내'
     : snapshot.currentStep === 'PLACE_FIRST_FURNITURE' ? (atHome ? '가구 배치하기' : hasFurniture ? '우리 집 가기' : GUIDE_LABEL.PLACE_FIRST_FURNITURE) : GUIDE_LABEL[snapshot.currentStep];
+  const label = storyText(rawLabel, 'ACTION', t('storyGuideAction'));
   // 6장을 끝내면 완료된 장 · 완료 카드 대신 7막(서울의 부자가 되다)을 같은 모양으로 보여 준다 (서버 막 코드는 그대로)
   const post = storyDone ? postStoryView(finale.data) : null;
   const guide = (kind) => { if (passportOpen) setPassportOpen(false); setCollapsed(true); void engine?.guideMainStoryJob?.(kind); };
@@ -113,35 +121,35 @@ export default function MainStoryCard({ engine, hideMission = false }) {
     if (action.kind === 'replay') return finale.replay();
   };
   const showBusiness = post && (post.stage === 2 || selected === 'BUSINESS');
-  const sideSection = !paused && mission.sideMission && <section className={`main-story-side ${mission.sideMission.status.toLowerCase()}${sideExpanded ? ' expanded' : ''}`} aria-label="숨은 메인 미션">
+  const sideSection = !paused && mission.sideMission && <section className={`main-story-side ${mission.sideMission.status.toLowerCase()}${sideExpanded ? ' expanded' : ''}`} aria-label={t('storyHiddenMission')}>
       <button type="button" className="main-story-side-toggle" aria-expanded={sideExpanded} onClick={() => setSideExpanded((value) => !value)}>
-        <span>✨ 숨은 미션</span><strong>{sideExpanded ? mission.sideMission.title : '클릭해서 단서 확인'}</strong><i aria-hidden="true">{sideExpanded ? '▲' : '▼'}</i>
+        <span>✨ {t('storyHiddenMission')}</span><strong>{sideExpanded ? storyText(mission.sideMission.title, 'SIDE_TITLE', t('storyHiddenMission')) : t('storyRevealClue')}</strong><i aria-hidden="true">{sideExpanded ? '▲' : '▼'}</i>
       </button>
-      {sideExpanded && <div className="main-story-side-detail"><p>{mission.sideMission.objective}</p>
+      {sideExpanded && <div className="main-story-side-detail"><p>{storyText(mission.sideMission.objective, 'SIDE_OBJECTIVE', t('storyHiddenObjective'))}</p>
         {mission.sideMission.status === 'COMPLETED'
-          ? <small>완료 · 보너스 {mission.sideMission.rewardCoins.toLocaleString()}냥</small>
-          : <button type="button" className="btn" onClick={() => { setCollapsed(true); void engine?.guideMainStoryJob?.('casino'); }}>단서 따라가기</button>}
+          ? <small>{t('storyHiddenComplete', { amount: mission.sideMission.rewardCoins.toLocaleString() })}</small>
+          : <button type="button" className="btn" onClick={() => { setCollapsed(true); void engine?.guideMainStoryJob?.('casino'); }}>{t('storyFollowClue')}</button>}
       </div>}
     </section>;
   return <>
     {!passportOnly && snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => acknowledgeAndMaybeFinale(snapshot.celebration.chapter)} />}
-    {!covered && <aside data-coach="mission" className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
+    {!covered && <aside data-coach="mission" className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label={t('storyAria')}>
     <div className="main-story-card-head">
       <div className="main-story-card-summary">
         {/* 지금 하고 있는 단계 번호 (아래 'N단계' · 진행 막대 주황 칸과 같은 수, 1102: 예전엔 끝낸 수라 1씩 어긋나 보였다) */}
-        {!passportOpen && <span>메인 미션 · {post ? post.act : `${Math.min(Math.max(snapshot.currentChapter || 1, 1), 6)}/6`}</span>}
-        <strong>{passportOpen ? '콘텐츠 스탬프' : post ? post.title : mission.title}</strong>
+        {!passportOpen && <span>{t('storyMainMission')} · {post ? post.act : `${Math.min(Math.max(snapshot.currentChapter || 1, 1), 6)}/6`}</span>}
+        <strong>{passportOpen ? t('passportAria') : post ? storyText(post.title, 'POST_TITLE', t('storyPostTitle')) : missionTitle}</strong>
       </div>
       <div className="main-story-card-tools">
         <button type="button" className="main-story-card-toggle" aria-expanded={!collapsed} aria-controls="main-story-card-content" onClick={() => { if (passportOpen) setPassportOpen(false); setCollapsed(passportOpen ? true : !collapsed); }}>
-          {passportOpen ? '닫기' : collapsed ? '자세히' : '접기'}
+          {passportOpen ? t('close') : t(collapsed ? 'storyDetails' : 'storyCollapse')}
         </button>
       </div>
     </div>
     {!collapsed && <div id="main-story-card-content">
     {passportOpen ? <div className="content-passport-wrap">
       <ContentPassportPanel passport={passport} error={passportError} onGuide={guide} storyCompleted={storyDone} />
-      {!passportOnly && <button type="button" className="main-story-detail-back" onClick={() => setPassportOpen(false)}>← 메인 미션으로</button>}
+      {!passportOnly && <button type="button" className="main-story-detail-back" onClick={() => setPassportOpen(false)}>← {t('storyBack')}</button>}
     </div> : post ? <>
       <PostStoryMission view={post} data={finale.data} selected={selected} onSelect={setSelected} />
       {showBusiness && <BusinessPanel refreshKey={`${snapshot.status}:${snapshot.coinBalance}`} onGuide={guide} />}
@@ -158,31 +166,31 @@ export default function MainStoryCard({ engine, hideMission = false }) {
       </details>
     </> : <>
     <PhaseBar phases={snapshot.phases} />
-    <section className="main-story-objective" aria-label="현재 메인 스토리 목표"
-      title={snapshot.currentStep === 'CONSULT_REALTOR' ? '더블클릭하면 몽실 사장에게 길 안내' : undefined}
+    <section className="main-story-objective" aria-label={t('storyCurrentObjective')}
+      title={snapshot.currentStep === 'CONSULT_REALTOR' ? t('storyDoubleClickGuide') : undefined}
       onDoubleClick={snapshot.currentStep === 'CONSULT_REALTOR' ? () => void act() : undefined}>
-      <span>{paused ? `⏸ 잠시 멈춤 · ${mission.eyebrow}` : mission.eyebrow}</span>
-      <strong>{mission.title}</strong>
-      <p className="main-story-objective-text">{mission.objective}</p>
-      {mission.reminder && <small>{mission.reminder}</small>}
-      {progress && <div className="main-story-progress" role="group" aria-label={progress.label}>
-        <span>{progress.label} <b>{progress.current} / {progress.target}{progress.unit || '냥'}</b></span>
-        <progress max={1} value={progress.ratio} aria-valuetext={`${progress.current} / ${progress.target}${progress.unit || '냥'}`} />
-        {progress.note && <small>{progress.note}</small>}
+      <span>{paused ? `⏸ ${t('storyPaused')} · ${missionEyebrow}` : missionEyebrow}</span>
+      <strong>{missionTitle}</strong>
+      <p className="main-story-objective-text">{missionObjective}</p>
+      {mission.reminder && <small>{storyText(mission.reminder, 'REMINDER', t('storyReminder'))}</small>}
+      {progress && <div className="main-story-progress" role="group" aria-label={storyText(progress.label, 'PROGRESS', t('storyProgress'))}>
+        <span>{storyText(progress.label, 'PROGRESS', t('storyProgress'))} <b>{progress.current} / {progress.target}{language === 'en' && progress.unit === '냥' ? ` ${t('currencyNyang')}` : progress.unit || t('currencyNyang')}</b></span>
+        <progress max={1} value={progress.ratio} aria-valuetext={`${progress.current} / ${progress.target}`} />
+        {progress.note && <small>{storyText(progress.note, 'PROGRESS_NOTE', t('storyProgressNote'))}</small>}
       </div>}
       {!paused && REQUEST_STEPS.has(snapshot.currentStep) && <RequestHowTo marks={requestMarks} />}
     </section>
     {paused && <div className="tutorial-actions">
-      <button type="button" className="btn green" onClick={() => void mainStory.resume().catch(() => {})}>이어서 진행하기</button>
+      <button type="button" className="btn green" onClick={() => void mainStory.resume().catch(() => {})}>{t('storyResume')}</button>
     </div>}
-    {!paused && mission.farming.length > 0 && <StoryChecklist mission={mission} items={mission.farming} label="농사 순서" showDone />}
-    {!paused && mission.walking.length > 0 && <StoryChecklist mission={mission} items={mission.walking} label="두 발 레이스 경로" unit="번 지점" />}
-    {!paused && mission.checklist.length > 0 && <StoryChecklist mission={mission} label="메인 단계" />}
+    {!paused && mission.farming.length > 0 && <StoryChecklist mission={mission} items={mission.farming} label={t('storyFarmingSteps')} showDone />}
+    {!paused && mission.walking.length > 0 && <StoryChecklist mission={mission} items={mission.walking} label={t('storyWalkingRoute')} unit={t('storyCheckpointUnit')} />}
+    {!paused && mission.checklist.length > 0 && <StoryChecklist mission={mission} label={t('storyMainSteps')} />}
     {/* 숨은 미션은 다 깨면 진행 중 카드에서 숨김 (메인 완료 뒤 '지난 스토리 보기'에는 기록으로 남음) */}
     {mission.sideMission?.status !== 'COMPLETED' && sideSection}
     </>}
     {!passportOpen && !post && actionable && <div className="tutorial-actions">
-      {actionable && <button type="button" className="btn green" onClick={() => { setCollapsed(true); void act(); }}>{farm?.label || label}</button>}
+      {actionable && <button type="button" className="btn green" onClick={() => { setCollapsed(true); void act(); }}>{farm ? storyText(farm.label, `FARM_${farm.code}_ACTION`, t('storyGuideAction')) : label}</button>}
     </div>}
     {!passportOpen && postAction && <div className="tutorial-actions">
       <button type="button" className="btn green" disabled={finale.busy} onClick={() => runPostAction(postAction)}>{postAction.label}</button>
@@ -198,8 +206,9 @@ export function announceStepDone(done, show = questCompleted, play = () => sfx.g
   if (!done || shownStepDone.has(done.key)) return false;
   shownStepDone.add(done.key);
   play();
-  show({ code: `main-story:${done.key}`, title: done.title, coins: done.coins || 0, icon: done.sub ? '🌱' : '🗺️',
-    heading: done.sub ? '한 걸음 완료!' : '미션 완료!', kicker: 'MAIN MISSION', next: done.next || null });
+  const language = i18n.get();
+  show({ code: `main-story:${done.key}`, title: englishContent(done.title, { language, code: done.key, fallback: i18n.t('storyCompletedObjective') }), coins: done.coins || 0, icon: done.sub ? '🌱' : '🗺️',
+    heading: i18n.t(done.sub ? 'storyStepComplete' : 'storyMissionComplete'), kicker: 'MAIN MISSION', next: englishContent(done.next, { language, fallback: i18n.t('storyNextObjective') }) || null });
   return true;
 }
 
@@ -209,8 +218,9 @@ export function announceSideDone(done, show = questCompleted, play = () => sfx.e
   if (!done || shownSideDone.has(done.key)) return false;
   shownSideDone.add(done.key);
   play();
-  show({ code: `side-mission:${done.code}:${done.key}`, title: String(done.title || '').replace(/^숨은 미션\s*·\s*/, ''), coins: done.coins || 0,
-    icon: '🎰', heading: '숨은 미션 잭팟!', kicker: '777 · HIDDEN MISSION', theme: 'jackpot' });
+  const language = i18n.get();
+  show({ code: `side-mission:${done.code}:${done.key}`, title: englishContent(String(done.title || '').replace(/^숨은 미션\s*·\s*/, ''), { language, code: done.code, fallback: i18n.t('storyHiddenMission') }), coins: done.coins || 0,
+    icon: '🎰', heading: i18n.t('storyHiddenJackpot'), kicker: '777 · HIDDEN MISSION', theme: 'jackpot' });
   return true;
 }
 
@@ -223,13 +233,16 @@ export async function acknowledgeAndMaybeFinale(chapter, story = mainStory, fina
 
 /** 6단계를 한 줄 진행 바로 (칸마다 단계 이름은 툴팁 · 스크린리더) */
 export function PhaseBar({ phases = [] }) {
-  return <ol className="main-story-phase-bar" aria-label="메인 스토리 진행">
+  const { language, t } = useI18n();
+  return <ol className="main-story-phase-bar" aria-label={t('storyPhaseProgress')}>
     {phases.map((phase) => <li key={phase.code} className={phase.status.toLowerCase()} aria-current={phase.status === 'ACTIVE' ? 'step' : undefined}
-      title={`${phase.chapter}단계 · ${phase.title}`} aria-label={`${phase.chapter}단계 ${phase.title} ${phase.status === 'COMPLETED' ? '완료' : phase.status === 'ACTIVE' ? '진행 중' : '잠김'}`} />)}
+      title={t('storyPhaseTitle', { chapter: phase.chapter, title: englishContent(phase.title, { language, code: phase.code, fallback: `Chapter ${phase.chapter}` }) })}
+      aria-label={t('storyPhaseAria', { chapter: phase.chapter, title: englishContent(phase.title, { language, code: phase.code, fallback: `Chapter ${phase.chapter}` }), status: t(`storyPhase${phase.status === 'COMPLETED' ? 'Completed' : phase.status === 'ACTIVE' ? 'Active' : 'Locked'}`) })} />)}
   </ol>;
 }
 
 export function PhaseCelebration({ celebration, onClose }) {
+  const { language, t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [error, setError] = useState('');
@@ -238,7 +251,7 @@ export function PhaseCelebration({ celebration, onClose }) {
     setBusy(true); setDismissed(true); setError('');
     try { await onClose(); }
     catch {
-      setDismissed(false); setError('확인 내용을 저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.'); setBusy(false);
+      setDismissed(false); setError(t('storyCelebrationSaveFailed')); setBusy(false);
     }
   };
   if (dismissed) return null;
@@ -247,19 +260,19 @@ export function PhaseCelebration({ celebration, onClose }) {
     <div className="main-story-celebration-card main-story-phone">
       <header className="main-story-phone-head">
         <span className="main-story-phone-avatar" aria-hidden="true">📱</span>
-        <span><strong>김싸피</strong><small>방금 · 새 메시지</small></span>
+        <span><strong>{language === 'en' ? 'Kim SSAFY' : '김싸피'}</strong><small>{t('storyNewMessage')}</small></span>
       </header>
-      <h2 id="story-complete-title">{celebration.title}</h2>
-      <ul className="main-story-phone-chat" aria-label="김싸피 메시지">
-        {(celebration.phone || []).map((line) => <li key={line}>{line}</li>)}
+      <h2 id="story-complete-title">{englishContent(celebration.title, { language, fallback: t('storyChapterComplete') })}</h2>
+      <ul className="main-story-phone-chat" aria-label={t('storyKimMessage')}>
+        {(celebration.phone || []).map((line, index) => <li key={line}>{englishContent(line, { language, fallback: t('storyCelebrationMessage', { number: index + 1 }) })}</li>)}
       </ul>
-      <div className="main-story-reward-list" aria-label="받은 보상">
+      <div className="main-story-reward-list" aria-label={t('storyRewards')}>
         {celebration.rewards.length > 0
-          ? celebration.rewards.map((reward) => <strong key={reward}>{reward}</strong>)
-          : <strong>{celebration.emptyReward || '별도로 지급되는 아이템 보상은 없어요.'}</strong>}
+          ? celebration.rewards.map((reward) => <strong key={reward}>{englishContent(reward, { language, fallback: t('storyReward') })}</strong>)
+          : <strong>{englishContent(celebration.emptyReward, { language, fallback: t('storyNoItemReward') }) || t('storyNoItemReward')}</strong>}
       </div>
       {error && <p className="main-story-celebration-error" role="alert">{error}</p>}
-      <button type="button" className="btn green" disabled={busy} onClick={() => void confirm()}>{busy ? '저장하는 중…' : '보상 받고 다음 단계 시작'}</button>
+      <button type="button" className="btn green" disabled={busy} onClick={() => void confirm()}>{t(busy ? 'storySaving' : 'storyClaimAndContinue')}</button>
     </div>
   </div>;
 }
@@ -277,30 +290,33 @@ export function doneChipText(items, unit = '단계') {
  */
 // 주민 부탁 미션: 게임만 하고 끝난 줄 아는 일이 없게, 대화창 [🙋 부탁 있어?] 단추로 받고 · 하고 · 다시 눌러 알리는 순서를 카드에 (1102)
 const REQUEST_STEPS = new Set(['BUILD_NPC_AFFECTION', 'FULFILL_NPC_COMMISSION']);
-const ASK_CHIP = <b className="request-howto-chip">🙋 부탁 있어?</b>;
 // marks: 할 일 있는 주민 [{ code, name, state: new | ready }] — 머리 위 🙋 · ✅ 와 같은 목록 (1103)
 export function RequestHowTo({ marks = [] }) {
+  const { t } = useI18n();
+  const askChip = <b className="request-howto-chip">{t('storyRequestChip')}</b>;
   const fresh = requestMarkNames(marks, 'new'), ready = requestMarkNames(marks, 'ready');
-  return <div className="request-howto" role="group" aria-label="주민 부탁 받는 법">
-    <strong>이렇게 하면 돼요</strong>
-    {(fresh || ready) && <div className="request-howto-who" aria-label="부탁 받을 수 있는 주민">
-      {ready && <p>✅ 알리러 가면 끝: <b>{ready}</b></p>}
-      {fresh && <p>🙋 부탁 받을 수 있는 주민: <b>{fresh}</b></p>}
+  return <div className="request-howto" role="group" aria-label={t('storyRequestHowAria')}>
+    <strong>{t('storyRequestHow')}</strong>
+    {(fresh || ready) && <div className="request-howto-who" aria-label={t('storyRequestResidents')}>
+      {ready && <p>{t('storyRequestReturn')}: <b>{ready}</b></p>}
+      {fresh && <p>{t('storyRequestAvailable')}: <b>{fresh}</b></p>}
     </div>}
     <ol>
-      <li><span>1</span><p>머리 위 🙋 주민에게 <b>말 걸기</b> <small>(미니게임 입구에서도 돼요)</small></p></li>
-      <li><span>2</span><p>대화창 아래 {ASK_CHIP} 누르고 <b>👍 수락하기</b></p></li>
-      <li><span>3</span><p>부탁 들어주기 <small>(말 전하기 · 작물 가져다주기 · 같이 가기)</small></p></li>
-      <li><span>4</span><p>그 주민에게 돌아가 {ASK_CHIP} <b>한 번 더</b> → 완료!</p></li>
+      <li><span>1</span><p>{t('storyRequestStep1')}</p></li>
+      <li><span>2</span><p>{t('storyRequestStep2')} {askChip}</p></li>
+      <li><span>3</span><p>{t('storyRequestStep3')}</p></li>
+      <li><span>4</span><p>{t('storyRequestStep4')} {askChip}</p></li>
     </ol>
-    <small className="request-howto-note">부탁을 받지 않고 게임만 하면 미션이 끝나지 않아요.</small>
+    <small className="request-howto-note">{t('storyRequestNote')}</small>
   </div>;
 }
 
-export function StoryChecklist({ mission, items = mission.checklist, label = '메인 단계', unit = '단계', showDone = false }) {
-  const walking = label === '두 발 레이스 경로';
+export function StoryChecklist({ mission, items = mission.checklist, label = '메인 단계', unit = null, showDone = false }) {
+  const { language } = useI18n();
+  const resolvedUnit = unit || (language === 'en' ? ' step' : '단계');
+  const walking = items.some((item) => String(item.code).includes('WALK'));
   const done = items.filter((item) => item.done);
-  const chip = showDone ? '' : doneChipText(items, unit);
+  const chip = showDone ? '' : doneChipText(items, resolvedUnit);
   const shown = showDone ? items : items.filter((item) => !item.done);
   return <div className="main-story-checklist">
     <h4 className="main-story-checklist-title">{label}</h4>
@@ -309,7 +325,7 @@ export function StoryChecklist({ mission, items = mission.checklist, label = '�
       {shown.map(({ code, label, number, done: finished, active }) => {
         const current = active && !finished;
         return <li key={code} className={finished ? 'done' : current ? 'active' : ''} aria-current={current ? 'step' : undefined}>
-          <span>{finished ? '✓' : number}</span>{label}
+          <span>{finished ? '✓' : number}</span>{englishContent(label, { language, code, fallback: `Step ${number || ''}`.trim() })}
         </li>;
       })}
     </ol>

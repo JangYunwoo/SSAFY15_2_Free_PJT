@@ -23,7 +23,9 @@
       { "id": "cream_floral", "name": "크림 플로럴 벽지", "price": 400, "png": "wall-cream-floral", "swatch": "#ead8c0", "baseboard": "#a87040",
         "wainscot": { "png": "wall-cream-floral-wainscot", "height": 0.85078125, "swatch": "#c98e58" } },
       { "id": "sage_molding_panel", "name": "세이지 몰딩 패널 벽지", "price": 400, "png": "wall-sage-molding-panel", "swatch": "#9eb8a4", "baseboard": "#f2f2ec", "rows": 2,
-        "wainscot": { "png": "wall-sage-molding-panel-wainscot", "height": 1.134375, "swatch": "#d6e0da" } }
+        "wainscot": { "png": "wall-sage-molding-panel-wainscot", "height": 1.134375, "swatch": "#d6e0da" } },
+      { "id": "ivory_rose", "name": "아이보리 로즈 벽지", "price": 400, "png": "wall-ivory-rose", "swatch": "#eee4d6", "baseboard": "#966a40",
+        "wainscot": { "png": "wall-ivory-rose-wainscot", "height": 0.85078125, "swatch": "#b8885a" } }
     ]
   },
   "floor": {

@@ -9,6 +9,7 @@ import { createServer } from 'vite';
 test('Kimssafy dialogue omits the duplicate mission panel and keeps only response actions', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const [{ default: Dialog }, { i18n }] = await Promise.all([
       vite.ssrLoadModule('/src/components/Dialog.jsx'),
       vite.ssrLoadModule('/src/i18n.js'),
@@ -56,6 +57,7 @@ test('Kimssafy speaks the current main-story guidance as the dialogue line', asy
 test('Kimssafy story answers float as one top-right menu with the first answer selected', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const { default: Dialog } = await vite.ssrLoadModule('/src/components/Dialog.jsx');
     const html = renderToStaticMarkup(React.createElement(Dialog, {
       engine: { npcButton() {}, interact() {} },
@@ -86,6 +88,7 @@ test('Kimssafy story answers float as one top-right menu with the first answer s
 test('phase completion renders the reward and the confirm button without a next-phase preview or content toggle', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const { PhaseCelebration } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
     const html = renderToStaticMarkup(React.createElement(PhaseCelebration, {
       onClose() {},
@@ -133,7 +136,7 @@ test('story objectives render in full without a separate expand action', async (
   const main = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
   const post = await readFile(new URL('../src/components/PostStoryMission.jsx', import.meta.url), 'utf8');
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
-  assert.match(main, /<p className="main-story-objective-text">\{mission\.objective\}<\/p>/);
+  assert.match(main, /<p className="main-story-objective-text">\{missionObjective\}<\/p>/);
   assert.match(post, /<p className="main-story-objective-text">\{card\.objective\}<\/p>/);
   assert.match(css, /\.main-story-objective-text\s*\{[^}]*overflow-wrap:\s*anywhere;/);
   assert.doesNotMatch(css, /\.main-story-objective[^{}]*\{[^}]*line-clamp/);
@@ -154,8 +157,8 @@ test('main story panel exposes an accessible collapse and reopen control', async
   assert.match(source, /useState\(true\)/);
   assert.match(source, /aria-expanded=\{!collapsed\}/);
   assert.match(source, /aria-controls="main-story-card-content"/);
-  assert.match(source, /collapsed \? '자세히' : '접기'/);
-  assert.match(source, /main-story-card-summary[\s\S]*mission\.title/);
+  assert.match(source, /t\(collapsed \? 'storyDetails' : 'storyCollapse'\)/);
+  assert.match(source, /main-story-card-summary[\s\S]*missionTitle/);
   assert.match(source, /!collapsed && <div id="main-story-card-content">/);
   assert.match(css, /\.main-story-card\s*\{[^}]*position:\s*fixed;[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\)/);
 });
@@ -165,7 +168,7 @@ test('walking race route gives the active checkpoint a readable HUD cue', async 
   const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
 
-  assert.match(source, /mission\.walking\.length > 0[\s\S]*label="두 발 레이스 경로"/);
+  assert.match(source, /mission\.walking\.length > 0[\s\S]*label=\{t\('storyWalkingRoute'\)\}/);
   assert.match(source, /main-story-walking/);
   assert.match(source, /aria-current=\{current \? 'step' : undefined\}/);
   assert.match(css, /\.main-story-walking\s*\{[^}]*grid-template-columns:\s*repeat\(2,/);
@@ -176,6 +179,7 @@ test('walking race route gives the active checkpoint a readable HUD cue', async 
 test('story checklists render headings, a numbered finished-steps chip and all farming sub-steps', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const { StoryChecklist } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
     const mission = { eyebrow: '2단계 · 먹고살기', checklist: ['A', 'B', 'C', 'D', 'E', '농사', 'G'].map((label, i) => ({ code: label, label, number: i + 1, done: i < 5, active: i === 5 })) };
     const main = renderToStaticMarkup(React.createElement(StoryChecklist, { mission, label: '메인 단계' }));
@@ -215,8 +219,8 @@ test('hidden side mission reveals its clue only after the player expands it', as
   assert.match(source, /sideExpanded && <div className="main-story-side-detail">/);
   // 다 깬 숨은 미션은 진행 중 카드에 남지 않는다 (2026-11-04) · 메인 완료 뒤 '지난 스토리 보기'에만 기록
   assert.doesNotMatch(source, /^ {4}\{sideSection\}\s*$/m);
-  assert.match(source, /StoryChecklist mission=\{mission\} label="메인 단계" \/>\}[\s\S]{0,120}\{mission\.sideMission\?\.status !== 'COMPLETED' && sideSection\}/);
-  assert.match(source, /클릭해서 단서 확인/);
+  assert.match(source, /StoryChecklist mission=\{mission\} label=\{t\('storyMainSteps'\)\} \/>\}[\s\S]{0,120}\{mission\.sideMission\?\.status !== 'COMPLETED' && sideSection\}/);
+  assert.match(source, /storyRevealClue/);
 });
 
 test('realtor consultation offers a button and objective double-click route', async () => {
@@ -230,6 +234,7 @@ test('realtor consultation offers a button and objective double-click route', as
 test('finishing a main mission shows a mission-complete card with the next mission', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const { stepDoneOf } = await vite.ssrLoadModule('/src/game/mainStory.js');
     const { announceStepDone } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
     const base = { status: 'ACTIVE', currentChapter: 2, pendingCompletionChapters: [], completedSteps: [] };
@@ -270,6 +275,7 @@ test('finishing a main mission shows a mission-complete card with the next missi
 test('finishing the hidden casino mission shows a purple jackpot card once with the bonus', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const { sideDoneOf, MainStory } = await vite.ssrLoadModule('/src/game/mainStory.js');
     const { announceSideDone } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
     const mission = { code: 'CASINO_NIGHT', title: '숨은 미션 · 강원 아일랜드의 불빛', objective: '777 슬롯', rewardCoins: 250 };
@@ -316,11 +322,12 @@ test('finishing the hidden casino mission shows a purple jackpot card once with 
 test('request missions show how to get a request with the 부탁 있어 button', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const { RequestHowTo } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
     const html = renderToStaticMarkup(React.createElement(RequestHowTo));
     assert.match(html, /aria-label="주민 부탁 받는 법"/);
     assert.equal((html.match(/class="request-howto-chip">🙋 부탁 있어\?<\/b>/g) || []).length, 2, '받을 때 · 알릴 때 두 번');
-    assert.match(html, /주민에게 <b>말 걸기<\/b>.*미니게임 입구에서도/);
+    assert.match(html, /머리 위 🙋 주민에게 말 걸기/);
     assert.doesNotMatch(html, /부탁 받을 수 있는 주민/, '할 일 있는 주민을 모르면 목록 없음');
     const who = renderToStaticMarkup(React.createElement(RequestHowTo, { marks: [{ code: 'karaoke', name: '레미', state: 'new' }, { code: 'claw', name: '탕탕', state: 'ready' }, { code: 'kart', name: '부릉', state: 'new' }] }));
     assert.match(who, /부탁 받을 수 있는 주민: <b>레미 · 부릉<\/b>/);
@@ -334,6 +341,6 @@ test('request missions show how to get a request with the 부탁 있어 button',
 // Value: protects=the card header counts the phase being played (5단계 → 5/6), matching the 'N단계' eyebrow and the active bar; fails_when=it falls back to completed phases (4/6) again; why_new=1102 QA; seam=MainStoryCard source; no_claim=layout
 test('main story card header shows the current phase number', async () => {
   const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
-  assert.match(source, /메인 미션 · \{post \? post\.act : `\$\{Math\.min\(Math\.max\(snapshot\.currentChapter \|\| 1, 1\), 6\)\}\/6`\}/);
+  assert.match(source, /t\('storyMainMission'\).*\{post \? post\.act : `\$\{Math\.min\(Math\.max\(snapshot\.currentChapter \|\| 1, 1\), 6\)\}\/6`\}/s);
   assert.doesNotMatch(source, /currentChapter - 1, 5/);
 });

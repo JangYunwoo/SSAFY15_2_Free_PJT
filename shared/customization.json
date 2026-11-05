@@ -6703,6 +6703,33 @@
       "slot": "furniture"
     },
     {
+      "id": "cream_curtain_rail_window",
+      "kind": "furniture",
+      "name": "크림 커튼 원목 창문",
+      "category": "wall",
+      "price": 600,
+      "style": "cream_curtain_rail_window",
+      "colors": [
+        "#966a40",
+        "#7a5230",
+        "#a8c8d8",
+        "#e2f0f4",
+        "#8a5a3a",
+        "#b8784a",
+        "#f2eada",
+        "#d8ccb4",
+        "#fbf6ec"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "png": "window-cream-curtain-rail",
+      "mount": "wall",
+      "shop": "homedecor",
+      "slot": "furniture"
+    },
+    {
       "id": "autumn_leaf_rug",
       "kind": "furniture",
       "name": "낙엽 무늬 러그",

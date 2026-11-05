@@ -97,11 +97,11 @@ test('앉는 자리: 크림 소파 두 자리는 rot 만큼 같이 돌아감', (
   assert.equal(seatsOf(ITEMS.cream_round_l_sofa, 0, 0, 0).length, 4); // L자 소파: 긴 쪽 셋 + 꺾인 쪽 하나
 });
 
-test('가구 목록: 가구점 177종 (1차 25 · 2차 40 · 3차 29 · 4차 23 · 러그 4종 · 5차 33 · 6차 23) · 창문 4종은 홈데코 · 예전 가구 없음 · 바닥에 깔리는(flat) 건 흩어진 종이 · 가죽 슬리퍼 · 털 슬리퍼', () => {
+test('가구 목록: 가구점 177종 (1차 25 · 2차 40 · 3차 29 · 4차 23 · 러그 4종 · 5차 33 · 6차 23) · 창문 5종은 홈데코 · 예전 가구 없음 · 바닥에 깔리는(flat) 건 흩어진 종이 · 가죽 슬리퍼 · 털 슬리퍼', () => {
   const ids = DEMO_FURNITURE.map((f) => f.id);
   assert.equal(ids.length, 177);
   // 창문은 논현 홈데코에서 팖: 가구점 목록에는 없고 벽걸이 가구 그대로 (보관함 · 배치는 다른 가구와 같음)
-  assert.deepEqual(soldAt('homedecor').map((f) => f.id), ['sage_gingham_window', 'red_gingham_window', 'lace_cafe_window', 'white_frame_window']);
+  assert.deepEqual(soldAt('homedecor').map((f) => f.id), ['sage_gingham_window', 'red_gingham_window', 'lace_cafe_window', 'white_frame_window', 'cream_curtain_rail_window']);
   for (const f of soldAt('homedecor')) { assert.ok(!ids.includes(f.id), f.id); assert.equal(f.kind, 'furniture'); assert.equal(f.mount, 'wall'); }
   assert.deepEqual(ids, shopItemsOf('furniture').map((f) => f.id));
   for (const id of OLD) { assert.ok(!ids.includes(id), id); assert.equal(ITEMS[id], undefined, id); }

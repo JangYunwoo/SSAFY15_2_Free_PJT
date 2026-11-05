@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { npcApi } from '../src/api/npcApi.js';
 import { NpcSpeaker, npcVoiceInRange, sentences, sentenceEnds, BROWSER_START_MS } from '../src/game/npcVoice.js';
 import { MEET_NEAR } from '../src/game/npcMutter.js';
+import { i18n } from '../src/i18n.js';
+
+i18n.set('ko'); // CI 는 en-US: 한국어 음성 경로를 고정
 
 test('NPC voice is audible up to the existing nearby conversation radius', () => {
   const listener = { x: 10, z: 20 };
