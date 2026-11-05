@@ -380,6 +380,7 @@ export class Interior {
     this.player.position.set(x, 0, st.z1 + 0.7);
     this.yaw = 0; this.player.rotation.y = 0;
     this.editFocus = { x: 0, z: 0 };
+    if (this.editMode && this.editInset) this.aimEdit(this.editInset); // 판이 가린 왼쪽 몫은 새 층에서도 그대로
     this.camPos = null; this.camLook = null; this.editBasePos = null; this.editBaseLook = null; // 새 층에서 카메라 바로 잡음
     this.view?.reroom();
     return true;

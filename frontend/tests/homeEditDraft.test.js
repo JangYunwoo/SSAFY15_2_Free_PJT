@@ -6,7 +6,7 @@ import vm from 'node:vm';
 // 회원 집 가구 배치 (가구점 놓아 보기처럼): 고르면 바로 방에 · E 없이 여러 가구를 놓고 배치 확정으로 한 번에 저장
 // @covers src/game/engine.js
 // @covers src/game/interior.js
-const engineSource = fs.readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+const engineSource = fs.readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const interiorSource = fs.readFileSync(new URL('../src/game/interior.js', import.meta.url), 'utf8');
 const draftBlock = engineSource.slice(engineSource.indexOf('  // ---------- 회원 집 가구 배치 (가구점 놓아 보기처럼) ----------'), engineSource.indexOf('  // ---------- 지하철 2호선 ----------'));
 const plain = (v) => JSON.parse(JSON.stringify(v)); // vm 안에서 만든 객체 → 이 영역 객체로
@@ -134,4 +134,41 @@ test('interior: in draft mode setting furniture down does not save each time', a
   room.draft = false; room.placing = { it: { id: 'lamp' }, x: 3, z: 2, rot: 0, ghost: {} };
   assert.equal(await proto.confirmPlacing.call(room), true);
   assert.equal(saved, 1, '한 번에 확정 배치가 아니면 예전처럼 놓을 때마다 저장');
+});
+
+test('Delete takes the picked-up furniture out of the room without a separate recall list', () => {
+  const panel = fs.readFileSync(new URL('../src/components/ShopPanel.jsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const homeEdit = panel.slice(panel.indexOf('function HomeEdit('), panel.indexOf('const TITLES ='));
+  const draftView = homeEdit.slice(homeEdit.indexOf('  return (\n    <>\n      <p className="shop-desc">가구를 누르면'));
+  assert.doesNotMatch(draftView, /recallFurniture|놓인 가구 빼기/);
+  assert.match(draftView, /engine\.homeEditRemove\(\)/);
+  const keyFn = engineSource.slice(engineSource.indexOf('  function homeEditKey(e)'), engineSource.indexOf('  function homePanelKey(e)'));
+  assert.match(keyFn, /'Delete' \|\| e\.code === 'Backspace'\) \{ e\.preventDefault\(\); removeHomePlacing\(\); \}/);
+});
+
+test('removing the picked-up furniture only changes the room until confirming', async () => {
+  const h = fixture({ layout: [{ itemId: 'lamp', x: 0, z: 0, rot: 0 }] });
+  const context = vm.createContext({ interior: h.room, ui: { set: (patch) => Object.assign(h.state, patch) }, sfx: { click() {} }, toast: (m) => h.toasts.push(m) });
+  h.room.discardPlacing = function () { this.placing = null; };
+  const fn = draftBlock.slice(draftBlock.indexOf('  function removeHomePlacing()'), draftBlock.indexOf('  function resetHomeDraft()'));
+  const removeHomePlacing = vm.runInContext(`(${fn.trim().replace(/^function removeHomePlacing/, 'function')})`, context);
+  await h.api.homeEditClick(0.5, 0.2); // 놓인 스탠드를 집음
+  assert.equal(removeHomePlacing(), true);
+  assert.deepEqual(h.room.layout, []); assert.equal(h.state.placing, null);
+  assert.equal(h.saves.length, 0, '확정 전에는 저장하지 않음');
+  assert.equal(h.api.homeDraftChanged(h.room), true);
+});
+
+test('room keys pressed while a panel button has focus go back to the room', () => {
+  const fn = engineSource.slice(engineSource.indexOf('  function homePanelKey(e)'), engineSource.indexOf('  // 같은 방 다른 주민이 앉은'));
+  let focused = 0;
+  const context = vm.createContext({ MOVE_KEYS: ['KeyW', 'KeyA', 'KeyS', 'KeyD'], interior: { draft: true }, canvas: { focus() { focused++; } }, ui: { get: () => ({ shop: { kind: 'homeEdit' } }) } });
+  const homePanelKey = vm.runInContext(`(${fn.trim().replace(/^function homePanelKey/, 'function')})`, context);
+  const key = (code, inPanel = true) => ({ code, target: { tagName: 'BUTTON', closest: (sel) => (inPanel && sel === '#shopPanel' ? {} : null) }, preventDefault() {} });
+  assert.equal(homePanelKey(key('KeyW')), true);
+  assert.equal(homePanelKey(key('Delete')), true);
+  assert.equal(homePanelKey(key('KeyE')), false, 'E · Enter 는 단추 누르기로');
+  assert.equal(homePanelKey(key('KeyW', false)), false, '판 밖 단추는 그대로');
+  assert.equal(focused, 2);
+  assert.match(engineSource, /hudInput = homePanelKey\(e\) \|\| hudInput;[^\n]*\n    if \(\/\^\(BUTTON\|SUMMARY\)\$\/\.test\(e\.target\.tagName\) && e\.code !== 'Escape' && !hudInput/);
 });

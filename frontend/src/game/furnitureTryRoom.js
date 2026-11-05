@@ -1,7 +1,7 @@
 // ============================================================
 //  가구점 '내 집에 놓아 보기' (옷가게 피팅룸처럼): 내 집을 본뜬 방에 가구를 놓아 봄 — 저장하지 않음
 //  방 = 진짜 집 꾸미기(Interior 꾸미기 모드) 그대로: 같은 크기 · 벽지 · 바닥 · 놓인 가구 · 배치 판정 (벽걸이 · 천장걸이 포함)
-//  모자란 가구 = 놓아 본 개수 − 이 집에 놓을 수 있는 개수(allowance) · 사기 · 이대로 내 집에 놓기는 engine 이 서버로
+//  살 개수 = 모자란 개수(놓아 본 개수 − 이 집에 놓을 수 있는 개수 allowance) + 더 사기로 한 개수 · 사기 · 이대로 내 집에 놓기는 engine 이 서버로
 // ============================================================
 import * as THREE from 'three';
 import { Interior } from './interior.js';
@@ -20,6 +20,7 @@ export class FurnitureTryRoom {
       propertyName: `${home.name} · 놓아 보기`, front: null, onLayout: async () => ({ ok: true }) }); // front: null = 입구 벽 없이 (앞 가구가 가리지 않게)
     this.room.setEditMode(true);
     this.inset = 0; this.aimed = false;
+    this.extra = {}; // 가구마다 모자란 것보다 더 살 개수 (− / + 로 고름)
   }
   // inset: 화면 왼쪽을 가린 가구 목록 판의 몫 (0..1) → 방을 남은 곳 가운데로 (카메라 높이가 잡힌 뒤 한 번 · WASD 로 둘러보면 그대로)
   aim(inset) { this.inset = inset; this.room.editInset = inset; this.aimed = false; } // 방이 판 옆 남은 곳에 꽉 차게 (interior.angledEditFit)
@@ -32,16 +33,19 @@ export class FurnitureTryRoom {
     if (this.room.placing) out[this.room.placing.it.id] = (out[this.room.placing.it.id] || 0) + 1;
     return out;
   }
-  // 화면 왼쪽 목록에 보일 요약: 놓은 가구 · 모자란 개수 · 합계
+  // 화면 왼쪽 목록에 보일 요약: 놓은 개수 · 가진 개수 · 살 개수 (모자란 만큼 + 더) · 합계
   summary() {
     const rows = Object.entries(this.counts()).map(([id, count]) => {
-      const it = ITEMS[id], have = this.home.allowance[id] || 0;
-      return { id, name: it?.name || id, price: it?.price || 0, count, have, need: Math.max(0, count - have) };
+      const it = ITEMS[id], have = this.home.allowance[id] || 0, need = Math.max(0, count - have);
+      return { id, name: it?.name || id, price: it?.price || 0, count, have, need, buy: need + (this.extra[id] || 0) };
     }).sort((a, b) => b.need - a.need || a.name.localeCompare(b.name));
     const changed = JSON.stringify(plain(this.room.layout)) !== JSON.stringify(this.saved) || !!this.room.placing;
-    return { spaceId: this.home.spaceId || null, name: this.home.name, rows, cost: rows.reduce((s, r) => s + r.need * r.price, 0),
-      missing: rows.reduce((s, r) => s + r.need, 0), placing: this.room.placing?.it.name || null, tabletop: !!this.room.placing?.it.tabletop, changed };
+    return { spaceId: this.home.spaceId || null, name: this.home.name, rows, cost: rows.reduce((s, r) => s + r.buy * r.price, 0),
+      missing: rows.reduce((s, r) => s + r.need, 0), buying: rows.reduce((s, r) => s + r.buy, 0),
+      placing: this.room.placing?.it.name || null, tabletop: !!this.room.placing?.it.tabletop, changed };
   }
+  // 살 개수 바꾸기 (+1 / −1): 모자란 개수 아래로는 안 내려감 (그래야 놓아 본 그대로 내 집에 놓을 수 있음)
+  changeBuy(itemId, delta) { this.extra[itemId] = Math.min(99, Math.max(0, (this.extra[itemId] || 0) + delta)); }
   // 목록에서 고른 가구를 빈자리에 띄움 (놓는 중인 게 있으면 그건 버림)
   place(itemId) {
     if (this.room.placing) this.discard();
@@ -68,7 +72,7 @@ export class FurnitureTryRoom {
     room.pickUp(f);
     return true;
   }
-  reset() { this.room.setLayout(this.saved); }
+  reset() { this.extra = {}; this.room.setLayout(this.saved); }
   layout() { return plain(this.room.layout); }
   // 이대로 내 집에 놓은 뒤: 서버 배치 · 버전 · 놓을 수 있는 개수를 새로
   applySaved(items, layoutVersion, allowance) {
@@ -76,7 +80,7 @@ export class FurnitureTryRoom {
     if (allowance) this.home.allowance = { ...allowance };
     this.room.setLayout(this.saved);
   }
-  bought(itemId, count) { this.home.allowance[itemId] = (this.home.allowance[itemId] || 0) + count; }
+  bought(itemId, count) { this.home.allowance[itemId] = (this.home.allowance[itemId] || 0) + count; this.extra[itemId] = 0; }
 
   update(dt, t, keys) {
     this.room.update(dt, t, keys, false);
