@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { captureVehicleDrawings, submitVehicleDrawings, supportsAiDrawing } from '../src/vehicle/drawingInputs.js';
 import { createJob } from '../src/api/generationApi.js';
 import { invalidateSession } from '../src/api/v1.js';
+import ko from '../src/i18n/locales/ko.js';
 
 const blob = name => new Blob([name], { type: 'image/png' });
 const board = (image, small = false) => ({ isEmpty: () => false, toBlob: async () => image, measure: () => ({ tooSmall: small }) });
@@ -93,7 +94,8 @@ test('확인창은 두 그림을 보여 주고 AI 실패 시 두 그림으로 �
   const confirm = readFileSync(new URL('../src/components/AiGenerationView.jsx', import.meta.url), 'utf8');
   assert.match(panel, /captureVehicleDrawings\(view, \{ board, upload, sideBoard, sideUpload \}\)/);
   assert.match(panel, /sidePreview=\{aiAsk.sideUrl\}/);
-  assert.match(confirm, /src=\{sidePreview\} alt="AI로 만들 자동차 옆모습"/);
+  assert.match(confirm, /src=\{sidePreview\} alt=\{t\('aiGenSideAlt'\)\}/);
+  assert.equal(ko.aiGenSideAlt, 'AI로 만들 자동차 옆모습');
   assert.match(panel, /loadSide: blobImage\(side\), sideBlob: side/);
   assert.match(panel, /view: lastAiView/);
   assert.match(panel, /URL.revokeObjectURL\(aiAsk.sideUrl\)/);

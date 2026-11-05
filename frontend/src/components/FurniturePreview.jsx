@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ITEMS } from '../data/catalog.js';
 import { makeFurniture } from '../game/furniture.js';
+import { useI18n } from '../i18n.js';
+import { localizeItemName } from '../i18n/content.js';
 
 export function keepFurniturePanelSize(event) {
   const panel = event.currentTarget.closest('#shopPanel');
@@ -15,6 +17,7 @@ export function keepFurniturePanelSize(event) {
 }
 
 export default function FurniturePreview({ itemId }) {
+  const { language, t } = useI18n();
   const hostRef = useRef(null);
   const item = ITEMS[itemId];
   useEffect(() => {
@@ -65,9 +68,10 @@ export default function FurniturePreview({ itemId }) {
     };
   }, [item]);
   if (!item) return null;
-  return <section className="furniture-preview" aria-label={`${item.name} 외관 미리보기`}>
-    <b>{item.name} 미리보기</b>
+  const name = localizeItemName(item.name, item.id, language);
+  return <section className="furniture-preview" aria-label={t('furniturePreviewAria', { name })}>
+    <b>{t('furniturePreviewTitle', { name })}</b>
     <div ref={hostRef} className="furniture-preview-canvas" />
-    <small>드래그해서 회전 · 스크롤하거나 두 손가락으로 확대</small>
+    <small>{t('furniturePreviewHint')}</small>
   </section>;
 }

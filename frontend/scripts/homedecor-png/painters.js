@@ -246,6 +246,87 @@ function creamFloral(ctx, S) {
   ctx.globalAlpha = 1;
 }
 
+// ⑨ 아이보리 로즈 벽지: 아이보리 바탕 · 바랜 얼룩 · 세로로 흐르는 덩굴 두 줄기 (x 128 · 384 · 반 장 엇갈림)를 따라 흰 장미 · 연분홍 꽃 · 작은 빨간 열매 · 세이지 잎
+//  덩굴은 sin(2π y / 512) 로 굽어 세로로 이어지고 (위아래 경계에서 같은 자리) · 꽃 · 잎 · 얼룩은 wrap 으로 반대편에 이어짐 · 전체를 옅게 (은은하게 바랜 느낌)
+function ivoryRose(ctx, S) {
+  const C = { base: '#EEE4D6', stain: '#E4D8C8', rose: '#FAF6EE', rshade: '#DCD4C4', pink: '#E8C4B8', berry: '#C85A4A', leaf: '#A8B49C', lshade: '#8E9A82' };
+  ctx.fillStyle = C.base; ctx.fillRect(0, 0, S, S);
+  const [sr, sg, sb] = hex(C.stain);
+  for (const [x, y, rx, ry] of [[250, 90, 120, 70], [60, 250, 90, 110], [420, 270, 100, 80], [230, 420, 130, 70], [470, 40, 70, 60]]) wrap(S, (dx, dy) => {
+    ctx.save(); ctx.translate(x + dx, y + dy); ctx.scale(1, ry / rx);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    g.addColorStop(0, `rgba(${sr},${sg},${sb},0.9)`); g.addColorStop(1, `rgba(${sr},${sg},${sb},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  });
+  // 잎: 위 반 잎 색 · 아래 반 음영 · 가운데 잎맥
+  const leaf = (x, y, len, wid, a) => {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    ctx.fillStyle = C.leaf; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.5, -wid, len, 0); ctx.quadraticCurveTo(len * 0.5, wid, 0, 0); ctx.fill();
+    ctx.fillStyle = C.lshade; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.5, wid, len, 0); ctx.quadraticCurveTo(len * 0.5, wid * 0.25, 0, 0); ctx.fill();
+    ctx.restore();
+  };
+  // 흰 장미: 바깥 꽃잎 여섯 장 (음영이 아래로 조금 비침) · 안쪽 꽃잎 소용돌이 선 · 가운데 봉긋
+  const rose = (x, y, R, turn) => {
+    ctx.fillStyle = C.rshade;
+    for (let i = 0; i < 6; i++) { const a = turn + i * Math.PI / 3; ctx.beginPath(); ctx.arc(x + Math.cos(a) * R * 0.56, y + Math.sin(a) * R * 0.56 + 2, R * 0.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = C.rose;
+    for (let i = 0; i < 6; i++) { const a = turn + i * Math.PI / 3; ctx.beginPath(); ctx.arc(x + Math.cos(a) * R * 0.54, y + Math.sin(a) * R * 0.54, R * 0.46, 0, Math.PI * 2); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(x, y, R * 0.62, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = C.rshade; ctx.lineWidth = Math.max(1.4, R * 0.07); ctx.lineCap = 'round';
+    for (let k = 0; k < 3; k++) { const r0 = R * (0.16 + k * 0.15); ctx.beginPath(); ctx.arc(x + (k % 2 ? 1.2 : -1.2), y - k * 0.8, r0, turn + k * 2.1, turn + k * 2.1 + Math.PI * 1.3); ctx.stroke(); }
+    ctx.fillStyle = C.rshade; ctx.beginPath(); ctx.arc(x, y, R * 0.1, 0, Math.PI * 2); ctx.fill();
+  };
+  // 연분홍 꽃: 둥근 꽃잎 다섯 장 · 가운데 진한 점
+  const bloom = (x, y, R, turn) => {
+    ctx.fillStyle = C.pink;
+    for (let i = 0; i < 5; i++) { const a = turn + i * Math.PI * 2 / 5; ctx.beginPath(); ctx.arc(x + Math.cos(a) * R * 0.55, y + Math.sin(a) * R * 0.55, R * 0.47, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = shade(C.pink, -0.12); ctx.beginPath(); ctx.arc(x, y, R * 0.24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.rose; ctx.beginPath(); ctx.arc(x - R * 0.06, y - R * 0.08, R * 0.08, 0, Math.PI * 2); ctx.fill();
+  };
+  // 열매: 짧은 줄기 끝에 빨간 알 넷 (작은 밝은 점)
+  const berries = (x, y, s) => {
+    const tips = [[-9, -10], [6, -13], [12, -2], [-2, 2]].map(([a, b]) => [x + a * s, y + b * s]);
+    ctx.strokeStyle = C.lshade; ctx.lineWidth = 1.3;
+    for (const [tx, ty] of tips) { ctx.beginPath(); ctx.moveTo(x, y + 8 * s); ctx.quadraticCurveTo((x + tx) / 2, ty + 4 * s, tx, ty); ctx.stroke(); }
+    for (const [tx, ty] of tips) {
+      ctx.fillStyle = C.berry; ctx.beginPath(); ctx.arc(tx, ty, 4.6 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = shade(C.berry, 0.4); ctx.beginPath(); ctx.arc(tx - 1.4 * s, ty - 1.4 * s, 1.3 * s, 0, Math.PI * 2); ctx.fill();
+    }
+  };
+  // 덩굴 줄기 (가운데 x · 굽는 폭 · 위상) — y 0 과 512 에서 같은 자리라 세로로 이어짐
+  const vineX = (cx, amp, ph, y) => cx + amp * Math.sin((y / S) * Math.PI * 2 + ph);
+  // 덩굴마다 꽃 자리: [y, 종류, 옆(-1 왼 · 1 오른 · 0 줄기 위), 크기]
+  const ON_VINE = [[40, 'rose', 0, 36], [146, 'pink', 1, 14], [196, 'berry', -1, 1.1], [290, 'rose', -1, 27], [368, 'pink', 1, 12], [424, 'berry', 1, 1], [470, 'rose', -1, 15]];
+  const vine = (cx, amp, ph, flip, dy0, dx, dy) => {
+    const vx = (y) => vineX(cx, amp, ph, y - dy0) + dx;
+    ctx.strokeStyle = C.lshade; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    ctx.beginPath(); for (let y = -8; y <= S + 8; y += 8) (y > -8 ? ctx.lineTo(vx(y + dy0), y + dy0 + dy) : ctx.moveTo(vx(y + dy0), y + dy0 + dy)); ctx.stroke();
+    // 줄기를 따라 번갈아 작은 잎
+    for (let y = 20, k = 0; y < S; y += 44, k++) {
+      const s = (k % 2 ? 1 : -1) * flip, yy = y + dy0;
+      leaf(vx(yy), yy + dy, 24 + (k % 3) * 4, 8, s > 0 ? -0.5 : Math.PI + 0.5);
+    }
+    for (const [y, kind, side, size] of ON_VINE) {
+      const yy = y + dy0, s = side * flip, x0 = vx(yy), y0 = yy + dy, x1 = x0 + s * (kind === 'berry' ? 22 : size * 1.2), y1 = y0 - (side ? 10 : 0);
+      if (side) { ctx.strokeStyle = C.lshade; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x0, y0 + 8); ctx.quadraticCurveTo(x0 + s * 6, y1 + 6, x1, y1); ctx.stroke(); }
+      if (kind === 'rose') { leaf(x1 - 4, y1 + size * 0.5, size * 1.15, size * 0.38, 2.3); leaf(x1 + 4, y1 + size * 0.45, size * 1.05, size * 0.34, 0.7); leaf(x1 + 2, y1 - size * 0.4, size * 0.9, size * 0.3, -1.1 - s * 0.6); rose(x1, y1, size, y * 0.05); }
+      else if (kind === 'pink') { leaf(x1, y1 + 4, size * 1.6, size * 0.5, s > 0 ? 0.3 : Math.PI - 0.3); bloom(x1, y1, size, y * 0.07); }
+      else berries(x1, y1, size);
+    }
+  };
+  ctx.globalAlpha = 0.9; // 은은하게 바랜 느낌
+  wrap(S, (dx, dy) => {
+    vine(128, 22, 0, 1, 0, dx, dy);
+    vine(384, 22, Math.PI, -1, 256 - S, dx, dy);
+    // 덩굴 사이 빈자리: 작은 분홍 봉오리 · 열매 한 송이
+    for (const [x, y, kind] of [[256, 120, 'rose'], [256, 372, 'berry'], [0, 250, 'pink'], [0, 498, 'berry']]) {
+      leaf(x + dx - 2, y + dy + 4, 22, 7, 2.5); leaf(x + dx + 2, y + dy + 4, 22, 7, 0.6);
+      if (kind === 'rose') rose(x + dx, y + dy, 13, 0.8); else if (kind === 'pink') bloom(x + dx, y + dy, 10, x * 0.01); else berries(x + dx, y + dy - 2, 0.85);
+    }
+  });
+  ctx.globalAlpha = 1;
+}
+
 // ⑥ 원목 벽판 (웨인스코팅): 원목 세로 판 8장 (64px = 15 cm) · 판 사이 얇은 홈 · 맨 위 가로 몰딩 (높이 H 가 벽판 높이 — 512px = 1.2 m)
 //  가로로만 반복 (홈은 판 가장자리에 반씩) · 맨 아래는 벽 아래 걸레받이 띠(home-decor.json baseboard)가 덮음 · 무늬마다 색 C · 난수 seed
 const wainscot = (C, seed) => (ctx, W, H) => {
@@ -273,6 +354,8 @@ const wainscot = (C, seed) => (ctx, W, H) => {
 // 세이지 플로럴 벽판: 연한 원목 (512 × 480 = 1.125 m · 벽 3분의 1) · 크림 플로럴 벽판: 진한 원목 (512 × 363 = 0.85 m · 벽 4분의 1)
 const sageWainscot = wainscot({ board: '#E6D2B0', groove: '#C9B08A', molding: '#F2E4C8' }, 20261105);
 const creamWainscot = wainscot({ board: '#C98E58', groove: '#A87040', molding: '#D9A06A' }, 20261107);
+// 아이보리 로즈 벽판: 크림 플로럴과 같은 구조 · 높이 (512 × 363 = 0.85 m · 벽 4분의 1) · 조금 더 차분한 원목 색
+const ivoryWainscot = wainscot({ board: '#B8885A', groove: '#966A40', molding: '#C9966A' }, 20261110);
 
 // ⑦ 원목 판 바닥: 가로로 긴 판 (폭 64px = 0.15 m · 길이 0.4 ~ 0.8 m) 을 줄마다 엇갈려 깔기 · 판마다 밝기 조금씩 · 얇은 줄눈 · 은은한 나뭇결
 //  한 줄 = 판 두 장 (cut: 첫 판 길이 · 둘째 판은 512 - cut) · 줄마다 시작점을 달리 (offs) — 한 줄이 512 라 가로로 이어지고, 8줄 = 512px 로 세로도 이어짐 · 방에서는 판이 좌우(x)로
@@ -378,4 +461,6 @@ export const PAINTERS = {
   'floor-whitewash-wood': { w: 512, h: 512, paint: whitewashWood },
   'wall-sage-molding-panel': { w: 512, h: 512, paint: sageMoldingPanel },
   'wall-sage-molding-panel-wainscot': { w: 512, h: 484, paint: sageMoldingWainscot },
+  'wall-ivory-rose': { w: 512, h: 512, paint: ivoryRose },
+  'wall-ivory-rose-wainscot': { w: 512, h: 363, paint: ivoryWainscot },
 };

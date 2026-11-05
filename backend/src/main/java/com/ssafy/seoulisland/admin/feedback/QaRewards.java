@@ -78,15 +78,16 @@ public class QaRewards {
         db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(t.player()).query(UUID.class).single();
         String key = "qa:" + ticketId + ":" + tier;
         var result = operations.execute(t.player(), OPERATION, key, key + ":" + amount, 201, op -> {
+            long granted = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, t.player(), CoinReasonType.QA_REWARD, amount);
             long balance = db.sql("""
                     UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now()
                      WHERE id = ? RETURNING coin_balance
-                    """).params(amount, t.player()).query(Long.class).single();
+                    """).params(granted, t.player()).query(Long.class).single();
             db.sql("""
                     INSERT INTO coin_transactions (id, player_id, amount, balance_after, reason_type, reason_id, business_operation_id)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """).params(UUID.randomUUID(), t.player(), amount, balance, CoinReasonType.QA_REWARD.name(), ticketId, op).update();
-            return Map.of("coins", amount);
+                    """).params(UUID.randomUUID(), t.player(), granted, balance, CoinReasonType.QA_REWARD.name(), ticketId, op).update();
+            return Map.of("coins", granted);
         });
         int coins = result.body().path("coins").asInt();
         db.sql("UPDATE feedback_tickets SET " + ("BASE".equals(tier) ? "reward_base_coins" : "reward_bonus_coins") + " = ? WHERE id = ?")

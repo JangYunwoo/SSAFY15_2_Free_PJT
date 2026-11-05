@@ -168,6 +168,9 @@ public class DrawnVehicleService {
         UUID player = lockPlayer(account);
         Row r = db.sql(SELECT + " AND d.id = ? FOR UPDATE OF d").params(player, id).query(this::map).optional()
                 .orElseThrow(DrawnVehicleService::notFound);
+        if (db.sql("SELECT EXISTS(SELECT 1 FROM vehicle_listings WHERE vehicle_asset_id=? AND status='ACTIVE')")
+                .param(id).query(Boolean.class).single())
+            throw new ApiProblem(409, "ALREADY_LISTED", "판매를 취소한 뒤 차량을 수정해 주세요.");
         if (body.revision() == null || body.revision() != r.revision())
             throw new ApiProblem(409, "DRAWN_VEHICLE_CONFLICT", "다른 곳에서 먼저 바뀌었어요. 최신 모습을 다시 불러왔어요.",
                     Map.of("revision", r.revision()));
@@ -205,6 +208,8 @@ public class DrawnVehicleService {
     public void delete(UUID account, UUID id) {
         UUID player = lockPlayer(account);
         Row r = row(player, id).orElseThrow(DrawnVehicleService::notFound);
+        db.sql("UPDATE vehicle_listings SET status='CANCELLED', cancelled_at=now(), listing_version=listing_version+1 WHERE vehicle_asset_id=? AND seller_player_id=? AND status='ACTIVE'")
+                .params(id, player).update();
         db.sql("DELETE FROM player_drawn_vehicle_selections WHERE player_id = ? AND drawn_vehicle_id = ?").params(player, id).update();
         db.sql("UPDATE drawn_vehicles SET deleted_at = now(), updated_at = now() WHERE id = ?").param(id).update();
         for (UUID file : java.util.Arrays.asList(r.sourceFileId(), r.sideSourceFileId()))

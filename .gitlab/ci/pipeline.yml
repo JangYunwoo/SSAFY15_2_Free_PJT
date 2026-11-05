@@ -463,6 +463,9 @@ master-develop-backmerge:
 oracle-test-frontend:
   extends: .oracle-test
   stage: test
+  environment:
+    name: oracle-test
+    action: prepare
   interruptible: true
   image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
   script:
@@ -477,6 +480,9 @@ oracle-test-frontend:
 oracle-test-backend:
   extends: .oracle-test
   stage: test
+  environment:
+    name: oracle-test
+    action: prepare
   interruptible: true
   image: gradle:9.1.0-jdk21-noble@sha256:db12d4789367d4676ef3d8aa672685e0e451705776b53f7d81c953fba3b1d55b
   script:
@@ -499,7 +505,7 @@ deploy-oracle-test:
   resource_group: oracle-test
   environment:
     name: oracle-test
-    url: http://161.33.196.255
+    url: https://161.33.196.255
     deployment_tier: staging
   script:
     - bash deploy/oracle-test/upload.sh

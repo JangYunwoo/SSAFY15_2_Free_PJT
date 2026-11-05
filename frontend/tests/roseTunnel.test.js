@@ -9,7 +9,6 @@ import ROADS from '../src/data/roads.json' with { type: 'json' };
 
 const map = new SeoulMap(), plan = map.roseTunnel;
 const site = LANDMARKS.find((l) => l.id === 'rosepark'), door = [site.x + site.door[0], site.z + site.door[1]];
-const hwa = LANDMARKS.find((l) => l.id === 'hwarangdae'), hwaDoor = [hwa.x + hwa.door[0], hwa.z + hwa.door[1]];
 const lineDist = (x, z, pts) => Math.min(...pts.slice(1).map((b, i) => segDist(x, z, pts[i][0], pts[i][1], b[0], b[1])));
 
 // 중랑천 동쪽 동부간선도로를 따라 약 5km (1칸 ≈ 100m) · 차도 바로 옆
@@ -41,8 +40,8 @@ test('no road or landmark site runs through an arch', () => {
   }
 });
 
-// T자 가지 → 서쪽 출입구 · 장미공원·화랑대 철도공원엔 차도 연결로가 없음 (걸어서)
-test('walks: T branch to the west entrance, a ring joining all four garden entrances, a stone path to Hwarangdae', () => {
+// T자 가지 → 서쪽 출입구 · 장미공원엔 차도 연결로가 없음 (걸어서) · 화랑대 철도공원은 지움 (2026-11-05)
+test('walks: T branch to the west entrance and a ring joining all four garden entrances (no Hwarangdae path)', () => {
   assert.ok(Math.abs(plan.spurLine.at(-1)[0] - door[0]) < 1e-6 && Math.abs(plan.spurLine[0][0] - plan.junction.x) < 1e-6, 'branch from junction to entrance');
   for (const n of ['rosepark', 'hwarangdae']) assert.ok(!ROADS.roads.some((r) => r.name === `연결로 (출입구 ${n})`), `no car connector to ${n}`);
   const ring = plan.walks.find((w) => w.name === 'ring'), loop = [...ring.pts, ring.pts[0]];
@@ -51,9 +50,8 @@ test('walks: T branch to the west entrance, a ring joining all four garden entra
     assert.ok(lineDist(site.x + dx * R, site.z + dz * R, loop) < 1e-6, `entrance ${dx},${dz}`);
     assert.ok(R - RT.walk.half <= GARDEN.half + 1e-6, 'ring touches the garden edge (no gap to the inside path)');
   }
-  const link = plan.walks.find((w) => w.name === 'hwarangdae');
-  assert.ok(Math.hypot(link.pts[0][0] - hwaDoor[0], link.pts[0][1] - hwaDoor[1]) < 0.5, 'reaches the Hwarangdae entrance');
-  assert.ok(lineDist(...link.pts.at(-1), loop) < 1e-6, 'joins the ring');
+  assert.deepEqual(plan.walks.map((w) => w.name), ['ring'], 'Hwarangdae Railway Park is gone, so no stone path to it');
+  assert.ok(!LANDMARKS.some((l) => l.id === 'hwarangdae'), 'Hwarangdae Railway Park removed');
   assert.ok(lineDist(...plan.spurLine.at(-1), loop) < RT.walk.half + 0.5, 'T branch meets the ring');
 });
 

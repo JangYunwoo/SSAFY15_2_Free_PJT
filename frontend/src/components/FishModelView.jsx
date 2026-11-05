@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { useI18n } from '../i18n.js';
 
 // 물고기 도감 상세의 3D (드래그 회전 · 확대). 상세를 열 때만 이 파일을 불러온다 (React.lazy).
 // url = 승인된 GLB (모바일은 낮은 LOD). 불러오지 못하면 onFail 로 2D 로 돌아간다.
 export default function FishModelView({ url, name, mobile = false, onFail }) {
+  const { t } = useI18n();
   const hostRef = useRef(null);
   const [state, setState] = useState('loading');
   useEffect(() => {
@@ -60,8 +62,8 @@ export default function FishModelView({ url, name, mobile = false, onFail }) {
   }, [url, mobile, onFail]);
   return (
     <div className="fishdex-3d-wrap">
-      <div ref={hostRef} className="fishdex-3d" role="img" aria-label={`${name} 3D 모델`} />
-      <small>{state === 'loading' ? '3D 모델을 불러오는 중…' : state === 'error' ? '3D 모델을 불러오지 못했어요' : '드래그해서 회전 · 두 손가락으로 확대'}</small>
+      <div ref={hostRef} className="fishdex-3d" role="img" aria-label={t('fish3dAria', { name })} />
+      <small>{state === 'loading' ? t('fish3dModelLoading') : state === 'error' ? t('fish3dModelFailed') : t('fish3dControls')}</small>
     </div>
   );
 }

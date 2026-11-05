@@ -68,8 +68,11 @@ class LocalNpcRelayLauncherTest {
     @Test
     void startsRelayWithServerAndOnlyItsOwnCredential() throws Exception {
         Path seen = root.resolve("seen.txt");
-        launcher("java.nio.file.Files.writeString(java.nio.file.Path.of(\"" + seen.toString().replace("\\", "\\\\") + "\"), "
+        launcher("var seen = java.nio.file.Path.of(\"" + seen.toString().replace("\\", "\\\\") + "\"); "
+                + "var pending = seen.resolveSibling(\"seen.tmp\"); "
+                + "java.nio.file.Files.writeString(pending, "
                 + "System.getenv(\"NPC_RELAY_SERVER\") + \"|\" + System.getenv(\"WORKER_CREDENTIALS\") + \"|\" + System.getenv(\"NPC_RELAY_VOICE\")); "
+                + "java.nio.file.Files.move(pending, seen, java.nio.file.StandardCopyOption.ATOMIC_MOVE); "
                 + "Thread.sleep(60000);").start();
 
         await(() -> Files.exists(seen));

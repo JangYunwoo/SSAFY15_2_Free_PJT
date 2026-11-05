@@ -9,8 +9,8 @@ test('실제 왼쪽 패널이 열려 있는 동안 겹치는 HUD 버튼을 숨�
   const hud=await readFile(new URL('../src/components/WorldHud.jsx',import.meta.url),'utf8');
   assert.match(shop,/id="shopPanel"/);assert.match(property,/id="propertyPanel"/);
   assert.match(hud,/<ShopPanel /);assert.match(hud,/<PropertyPanel /);
-  assert.match(css,/#hud:has\(> #shopPanel:not\(\.wardrobe\), > #propertyPanel\) > :is\(\.hud-tl, #chatBox, #pad\)\s*\{\s*display:\s*none;\s*\}/);
-  assert.match(css,/#hud:has\(> #shopPanel, > #propertyPanel\) > :is\(\.hud-tl, #chatBox, #pad, \.hud-map-column, \.beta-feedback-button\)\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(css,/#hud:has\(> #shopPanel:not\(\.wardrobe\), > #propertyPanel\) > :is\(\.hud-tl, \.language-selector, #chatBox, #pad\)\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(css,/#hud:has\(> #shopPanel, > #propertyPanel\) > :is\(\.hud-tl, \.language-selector, #chatBox, #pad, \.hud-map-column, \.beta-feedback-button\)\s*\{\s*display:\s*none;\s*\}/);
   // 패널 존재 여부에 종속된 선택자이므로 마지막 창을 닫으면 별도 복구 플래그 없이 원래 메뉴를 표시한다.
   assert.doesNotMatch(css,/(?:^|\n)\.hud-menu\s*\{[^}]*display:\s*none/);
 });

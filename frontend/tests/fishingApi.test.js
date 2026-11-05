@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fishingApi } from '../src/api/fishingApi.js';
 import { invalidateSession } from '../src/api/v1.js';
+import { i18n } from '../src/i18n.js';
+
+i18n.set('ko');
 
 const response = (body) => ({ ok: true, status: 200, text: async () => JSON.stringify(body) });
 

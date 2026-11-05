@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { MarketSession } from '../src/api/marketApi.js';
 import { invalidateSession, V1Error } from '../src/api/v1.js';
 import { vehicleMarket, vehicleMarketMessage, validPrice } from '../src/api/vehicleMarketApi.js';
+import ko from '../src/i18n/locales/ko.js';
 const storage = new Map();
 globalThis.localStorage = { getItem: (k) => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) };
 const response = (data, status = 200, headers) => new Response(JSON.stringify(data), { status, headers });
@@ -13,8 +14,11 @@ const reset = () => { storage.clear(); invalidateSession(); };
 test('opening a listing enables the rotatable preview only when its detail provides a model', () => {
   const ui = readFileSync(new URL('../src/components/VehicleMarket.jsx', import.meta.url), 'utf8');
   assert.match(ui, /onClick=\{\(\) => choose\(l\)\}/);
+  assert.match(ui, /setMine\(value\.filter\(\(vehicle\) => vehicle\.sellable\)\)/);
+  assert.match(ui, /<DrawnListingPreview key=\{selected\.id\} saved=\{selected\.drawnPreview\} \/>/);
   assert.match(ui, /selected\.previewUrl \? [\s\S]*?<VehiclePreview key=\{selected\.id\} url=\{selected\.previewUrl\} height=\{240\} views \/>/);
-  assert.match(ui, /: selected\.status === 'ACTIVE' && <p>3D 미리보기를 사용할 수 없어요\.<\/p>/);
+  assert.match(ui, /: selected\.status === 'ACTIVE' && <p>\{t\('marketVehicleNoPreview'\)\}<\/p>/);
+  assert.equal(ko.marketVehicleNoPreview, '3D 미리보기를 사용할 수 없어요.');
 });
 
 // Value: a lost purchase response must not lead to a second debit, and the displayed price is pinned by If-Match.

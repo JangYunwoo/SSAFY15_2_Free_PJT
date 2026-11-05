@@ -83,6 +83,66 @@ class DrawnVehicleApiTest {
     }
     private long count(String sql, Object... args) { return jdbc.queryForObject(sql, Long.class, args); }
 
+    private Res marketWrite(Player player, String path, Object body, String version) {
+        var csrf = fx().get(player, "/api/v1/auth/csrf").body();
+        Map<String,String> headers = new HashMap<>();
+        headers.put("Cookie", player.session());
+        headers.put((String) csrf.get("headerName"), (String) csrf.get("token"));
+        headers.put("X-Player-ID", player.id());
+        headers.put("Idempotency-Key", key());
+        if (version != null) headers.put("If-Match", version);
+        return api.sendWithHeaders("POST", path, body, headers);
+    }
+
+    @Test
+    void 일반_3D_차량_판매_구매_차고_반영과_재판매_차단() {
+        Player seller = fx().newPlayer(), buyer = fx().newPlayer();
+        Res made = create(seller, body(drawing(seller), "open-common"), key());
+        assertThat(made.status()).isEqualTo(201);
+        String id = (String) made.body().get("id");
+        String mine = "/api/v1/me/market/vehicles", market = "/api/v1/market/vehicle-listings";
+        var request = Map.of("vehicleAssetId", id, "price", 100);
+        assertThat(fx().get(seller, mine).list("items")).anySatisfy(item -> {
+            assertThat(((Map<?, ?>) item).get("vehicleAssetId")).isEqualTo(id);
+            assertThat(((Map<?, ?>) item).get("sellable")).isEqualTo(true);
+        });
+        assertThat(fx().call(seller, "PUT", PATH + "/" + id + "/active", null, null).status()).isEqualTo(200);
+        Res listing = marketWrite(seller, market, request, null);
+        assertThat(listing.status()).as(listing.body().toString()).isEqualTo(201);
+        String detailPath = market + "/" + listing.body().get("id");
+        assertThat(fx().get(buyer, market).list("items")).anySatisfy(item -> assertThat(((Map<?, ?>) item).get("vehicleAssetId")).isEqualTo(id));
+        assertThat(fx().get(buyer, detailPath).child("drawnPreview")).containsKeys("mesh", "look");
+        assertThat(fx().call(seller, "PUT", PATH + "/" + id, Map.of("revision", 1, "name", "수정"), null).code()).isEqualTo("ALREADY_LISTED");
+        jdbc.update("UPDATE players SET coin_balance = 1000 WHERE id = ?::uuid", buyer.id());
+        Res bought = marketWrite(buyer, detailPath + "/purchase", null, "\"1\"");
+        assertThat(bought.status()).as(bought.body().toString()).isEqualTo(201);
+        assertThat(fx().get(seller, PATH + "/active").status()).isEqualTo(204);
+        assertThat(fx().get(seller, PATH + "/" + id).status()).isEqualTo(404);
+        assertThat(fx().get(buyer, PATH).list("items")).anySatisfy(item -> assertThat(((Map<?, ?>) item).get("id")).isEqualTo(id));
+        assertThat(fx().call(buyer, "PUT", PATH + "/" + id + "/active", null, null).status()).isEqualTo(200);
+        assertThat(fx().get(buyer, mine).list("items")).isEmpty();
+        assertThat(marketWrite(buyer, market, request, null).details().get("reason")).isEqualTo("NOT_CREATOR");
+    }
+
+    @Test
+    void 숨김_차량은_올릴_수_없고_판매_중_삭제하면_매물을_닫는다() {
+        Player seller = fx().newPlayer(), buyer = fx().newPlayer();
+        Res made = create(seller, body(drawing(seller), "open-common"), key());
+        assertThat(made.status()).isEqualTo(201);
+        String id = (String) made.body().get("id"), market = "/api/v1/market/vehicle-listings";
+        var request = Map.of("vehicleAssetId", id, "price", 100);
+        jdbc.update("UPDATE drawn_vehicles SET hidden_at=now() WHERE id=?::uuid", id);
+        assertThat(fx().get(seller, "/api/v1/me/market/vehicles").list("items")).isEmpty();
+        assertThat(marketWrite(seller, market, request, null).status()).isEqualTo(404);
+        jdbc.update("UPDATE drawn_vehicles SET hidden_at=NULL WHERE id=?::uuid", id);
+        Res listing = marketWrite(seller, market, request, null);
+        assertThat(listing.status()).isEqualTo(201);
+        String detailPath = market + "/" + listing.body().get("id");
+        assertThat(fx().call(seller, "DELETE", PATH + "/" + id, null, null).status()).isEqualTo(204);
+        assertThat(fx().get(seller, detailPath).body().get("status")).isEqualTo("CANCELLED");
+        assertThat(fx().get(buyer, detailPath).status()).isEqualTo(404);
+    }
+
     @Test
     @DisplayName("저장 → 목록 · 불러오기(메시 · 꾸미기 · 성능 · 원본 그림 주소), 원본 그림은 보관 기한이 풀린다")
     void 저장과_불러오기() {

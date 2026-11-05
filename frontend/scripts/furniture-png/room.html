@@ -3,7 +3,7 @@
 <body style="margin:0">
 <script type="module">
 // 논현 가구를 진짜 내 집 실내(Interior · 3단계 큰 집)에 놓고 찍음 (paint-furniture-pngs.mjs --room [--set 2] 가 부름)
-//  set 1 = 1차 25종 · set 2 = 2차 40종 + 사진에 같이 있던 1차 6종 · set 3 = 3차 29종 (소품은 받침 위)
+//  set 1 = 1차 25종 · set 2 = 2차 40종 + 사진에 같이 있던 1차 6종 · set 3 = 3차 29종 (소품은 받침 위) · … · set 6 = 6차 23종 + 이미 파는 6종 (러그는 가구 아래)
 //  배치는 서버와 같은 판정(placementError)을 통과해야 함 · 소파에 주인이 앉고 옆에 주민 하나가 서 있음 (크기 비교)
 //  sheet(photo): 원본 사진 | 그림 PNG (사진 번호 순서)
 import * as THREE from 'three';
@@ -13,6 +13,7 @@ import { Avatar, normalizeLook } from '/src/game/character.js';
 import { placementError } from '/src/game/propertyDemo.js';
 import { homeRoom } from '/src/game/homeSites.js';
 import { furnitureImage } from '/src/data/catalog.js';
+import { decorArtReady } from '/src/game/furnitureModels/decor.js';
 
 const at = (rows) => rows.map(([itemId, x, z, rot, shelf]) => ({ itemId, x, z, rot, ...(shelf ? { shelf } : {}) })); // shelf: 선반장 몇 번째 단
 const SETS = {
@@ -149,6 +150,40 @@ const SETS = {
     ]),
     seatOn: 'beige_fabric_sofa_2', friend: [1.0, -1.0],
   },
+  6: {
+    // 요청서 번호 ①~㉓ · 끝 회색 칸은 사진에 같이 있던 이미 파는 가구 (베이지 2인 소파 · 커피잔 · 깅엄 방석 탑 · 청소도구 걸이 · 드럼 세탁기 · 라탄 바구니) · 시트는 6칸씩
+    order: ['white_mini_fridge', 'sage_storage_canisters', 'wood_white_sink', 'flower_enamel_pot', 'wood_white_kitchen_island', 'frog_cake',
+      'gingham_bar_stool', 'white_toaster', 'white_country_cupboard', 'wood_white_dining_table', 'wheat_bouquet', 'whitewash_oval_table',
+      'white_windsor_chair', 'scrapbook', 'sage_dial_phone', 'white_radiator', 'color_poster_frame', 'olive_folded_clothes',
+      'pattern_paper_shopping_bag', 'white_fur_slippers', 'smile_green_round_rug', 'beige_doily_rug', 'olive_knit_round_rug',
+      'beige_fabric_sofa_2', 'coffee_cup', 'gingham_cushion_stack', 'wall_cleaning_rack', 'drum_washer', 'rattan_basket'],
+    reused: 6,
+    cols: 6,
+    // 큰 집(3단계): 사진처럼 왼쪽 뒤 주방 (붙박이 옷장 오른쪽에 냉장고 · 싱크대 · 앞에 아일랜드 + 바 스툴 둘) / 왼쪽 앞 거실 (스마일 러그 위 마주 본 소파 둘 · 타원 테이블 · 방석 탑)
+    //  오른쪽 다이닝 (도일리 러그 위 식탁 + 윈저 체어 넷 · 뒷벽 식기장 · 라디에이터 · 청소도구 걸이) / 오른쪽 앞 세탁 (세탁기 · 바구니 · 짜임 러그 · 쇼핑백 · 슬리퍼)
+    layout: at([
+      // 러그 먼저 (가구 아래)
+      ['smile_green_round_rug', -4.0, 0.5, 0], ['beige_doily_rug', 2.5, -1.5, 0], ['olive_knit_round_rug', 4.5, 1.0, 0],
+      // 주방
+      ['white_mini_fridge', -3.8, -4.3, 0], ['wood_white_sink', -2.3, -4.3, 0], ['wood_white_kitchen_island', -2.3, -2.6, 0],
+      ['gingham_bar_stool', -2.8, -1.6, 2], ['gingham_bar_stool', -1.8, -1.6, 2],
+      // 거실
+      ['beige_fabric_sofa_2', -5.5, 0.5, 1], ['beige_fabric_sofa_2', -2.5, 0.5, 3], ['whitewash_oval_table', -4.0, 0.5, 1],
+      ['gingham_cushion_stack', -1.2, 1.6, 0],
+      // 다이닝
+      ['white_country_cupboard', 1.5, -4.3, 0], ['wood_white_dining_table', 2.5, -1.5, 0],
+      ['white_windsor_chair', 2.0, -2.5, 0], ['white_windsor_chair', 3.0, -2.5, 0], ['white_windsor_chair', 2.0, -0.5, 2], ['white_windsor_chair', 3.0, -0.5, 2],
+      // 세탁
+      ['drum_washer', 5.5, -0.5, 3], ['rattan_basket', 5.5, -1.5, 3], ['pattern_paper_shopping_bag', 4.5, 1.0, 0], ['white_fur_slippers', 3.0, 1.6, 0],
+      // 올려놓기: 냉장고 위 저장 용기 / 싱크대 위 냄비 · 토스터 / 아일랜드 위 커피잔 · 개구리 케이크 / 타원 테이블 위 스크랩북 / 방석 탑 위 전화기 / 식탁 위 꽃다발 / 세탁기 위 옷
+      ['sage_storage_canisters', -3.8, -4.3, 0], ['flower_enamel_pot', -1.8, -4.3, 0], ['white_toaster', -2.8, -4.3, 0],
+      ['coffee_cup', -2.8, -2.6, 0], ['frog_cake', -1.8, -2.6, 0], ['scrapbook', -4.0, 0.0, 0], ['sage_dial_phone', -1.2, 1.6, 0],
+      ['wheat_bouquet', 3.0, -1.5, 0], ['olive_folded_clothes', 5.5, -0.5, 0],
+      // 벽걸이 (뒷벽 · 오른벽 rot 3)
+      ['white_radiator', 3.0, -4.3, 0], ['wall_cleaning_rack', 4.2, -4.3, 0], ['color_poster_frame', 5.7, -2.8, 3],
+    ]),
+    seatOn: 'white_windsor_chair', friend: [0.5, -1.0],
+  },
 };
 
 window.checkLayout = (set = 1) => {
@@ -158,7 +193,7 @@ window.checkLayout = (set = 1) => {
   return { errs, missing };
 };
 
-window.shootRoom = (W, H, view, set = 1) => {
+window.shootRoom = async (W, H, view, set = 1) => {
   const { layout, seatOn, friend: [fx, fz] } = SETS[set];
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(W, H); renderer.setPixelRatio(1); document.body.appendChild(renderer.domElement);
@@ -175,6 +210,7 @@ window.shootRoom = (W, H, view, set = 1) => {
   const cam = new THREE.PerspectiveCamera(36, W / H, 0.1, 100);
   if (view === 'top') { cam.position.set(0, 15.5, 7.5); cam.lookAt(0, 0, -0.6); }
   else { cam.position.set(0, 9.6, 10.4); cam.lookAt(0, 0.4, -1.0); }
+  await decorArtReady(); // 러그 · 창문 그림이 다 온 뒤에 찍음
   renderer.render(I.scene, cam);
   const url = renderer.domElement.toDataURL('image/png');
   renderer.domElement.remove(); renderer.dispose();

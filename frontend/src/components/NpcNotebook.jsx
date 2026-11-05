@@ -9,7 +9,13 @@ import Portrait from './Portrait.jsx';
 //  16명 카드 — 생김새 · 이름 · 지금 하는 일 · 있는 곳 · 친밀도 배지와 다음 단계까지 막대 · 경력 칩 · [길 안내] [자동이동] [지도] · 알게 된 것 ▾ · [편집] (내 화면만, 14-3)
 //  2026-11-02 카드 정리 (가독성): 단계는 오른쪽 배지 · 막대 바탕 진하게 · 레벨/장/집은 칩 · 밑줄 링크 → 둥근 버튼 (길 안내만 주황)
 //  있는 곳 · 길 안내는 지금 섬에서 그 주민이 서 있는 자리 (서버 계획표대로 걷는 주민, engine.npcNotebookLive)
-const why = (e) => (e?.status === 401 ? '주민 등록을 하고 오면 수첩을 쓸 수 있어요.' : e?.message || '수첩을 펴지 못했어요');
+const why = (e) => (e?.status === 401 ? i18n.t('notebookLoginRequired') : localizedErrorMessage(e, i18n.t, 'notebookOpenFailed'));
+// 친밀도 단계 이름 (BOND_NAMES 를 고른 언어로) · 막대 옆 "친구까지 50%" (bondShort 와 같은 모양)
+const bondName = (stage, t) => t(`notebookBond_${stage}`);
+const bondTo = (card, t) => {
+  if (!card.bondTo || !card.bondNext) return card.bondTo;
+  return card.bond.pct > 0 ? t('notebookBondToPct', { stage: bondName(card.bondNext, t), pct: card.bond.pct }) : t('notebookBondTo', { stage: bondName(card.bondNext, t) });
+};
 
 export default function NpcNotebook({ engine }) {
   const book = useUi((s) => s.npcBook);
@@ -19,6 +25,7 @@ export default function NpcNotebook({ engine }) {
 }
 
 function Book({ engine, focus }) {
+  const { t } = useI18n();
   const [data, setData] = useState({ state: 'loading' });
   const [live, setLive] = useState(() => engine.npcNotebookLive());
   const alive = useRef(true);
@@ -50,22 +57,22 @@ function Book({ engine, focus }) {
   }, [focus, data.state]);
 
   let body;
-  if (data.state === 'loading') body = <p className="bag-empty">수첩을 펴는 중…</p>;
+  if (data.state === 'loading') body = <p className="bag-empty">{t('notebookOpening')}</p>;
   else if (data.state === 'error') body = <p className="bag-empty">{data.error}</p>;
   else {
     const cards = sortCards(notebookCards(data.book, live), data.book);
     const heard = cards.reduce((n, c) => n + c.known.length, 0), all = cards.reduce((n, c) => n + c.total, 0);
     body = <>
-      <p className="npc-book-sum">주민 {cards.length}명 · 알게 된 것 {heard}/{all}</p>
+      <p className="npc-book-sum">{t('notebookSummary', { count: cards.length, heard, all })}</p>
       <SharedStories stories={data.book.sharedStories || []} onChange={(sharedStories) => setData((old) => ({ ...old, book: { ...old.book, sharedStories } }))} />
       <ul className="quest-list npc-book">{cards.map((c) => <Card key={c.code} card={c} engine={engine} />)}</ul>
     </>;
   }
   return (
-    <div id="npcBook" className="panel" role="dialog" aria-label="주민 수첩">
+    <div id="npcBook" className="panel" role="dialog" aria-label={t('notebookTitle')}>
       <div className="bag-head">
-        <h2>🗒️ 주민 수첩</h2>
-        <button type="button" className="btn shop-x" onClick={() => { sfx.click(); engine.closeNpcNotebook(); }}>닫기</button>
+        <h2>🗒️ {t('notebookTitle')}</h2>
+        <button type="button" className="btn shop-x" onClick={() => { sfx.click(); engine.closeNpcNotebook(); }}>{t('phoneClose')}</button>
       </div>
       {body}
     </div>
@@ -73,6 +80,7 @@ function Book({ engine, focus }) {
 }
 
 function SharedStories({ stories, onChange }) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const visible = stories.filter((x) => x.consent !== 'OFF');
   const remove = (id) => {
@@ -83,11 +91,11 @@ function SharedStories({ stories, onChange }) {
     setBusy(true);
     npcApi.disableSharedStories().then(() => onChange(stories.map((x) => ({ ...x, consent: 'OFF' })))).finally(() => setBusy(false));
   };
-  return <section className="npc-shared-stories" aria-label="주민이 남에게 말하는 내 이야기">
-    <div className="npc-shared-head"><b>주민이 남에게 말하는 내 이야기</b>{visible.length > 0 && <button type="button" className="npc-act" disabled={busy} onClick={off}>모두 끄기</button>}</div>
-    {visible.length === 0 ? <small>허락한 이야기가 없어요.</small> : <ul>
-      {visible.map((x) => <li key={x.id}><span>{x.npcName} · {x.label}: {x.subject || '허락 확인 중'} {x.consent === 'PENDING' ? '(확인 중)' : x.consent === 'DENIED' ? '(공유 안 함)' : ''}</span>
-        <button type="button" className="npc-act" disabled={busy} onClick={() => remove(x.id)}>지우기</button></li>)}
+  return <section className="npc-shared-stories" aria-label={t('notebookSharedTitle')}>
+    <div className="npc-shared-head"><b>{t('notebookSharedTitle')}</b>{visible.length > 0 && <button type="button" className="npc-act" disabled={busy} onClick={off}>{t('notebookSharedAllOff')}</button>}</div>
+    {visible.length === 0 ? <small>{t('notebookSharedEmpty')}</small> : <ul>
+      {visible.map((x) => <li key={x.id}><span>{x.npcName} · {x.label}: {x.subject || t('notebookSharedChecking')} {x.consent === 'PENDING' ? t('notebookSharedPending') : x.consent === 'DENIED' ? t('notebookSharedDenied') : ''}</span>
+        <button type="button" className="npc-act" disabled={busy} onClick={() => remove(x.id)}>{t('phoneDelete')}</button></li>)}
     </ul>}
   </section>;
 }
@@ -99,34 +107,34 @@ function Card({ card, engine }) {
     <li data-npc-card={card.code} className="npc-card">
       <div className="npc-card-top">
         {card.look && card.photo ? <Portrait look={card.look} size={44} />
-          : <span className="npc-card-face" title={card.photo ? '' : '아는 사이가 되면 사진이 생겨요'} aria-hidden="true">{card.photo ? '🙂' : '❔'}</span>}
+          : <span className="npc-card-face" title={card.photo ? '' : t('notebookPhotoHint')} aria-hidden="true">{card.photo ? '🙂' : '❔'}</span>}
         <div className="npc-card-who">
           <b>{card.nick || card.name}{card.nick && <small className="npc-orig"> ({card.name})</small>}</b>
           <small>{card.sleeping ? '💤 ' : ''}{card.doing}{card.where ? ` · 📍 ${card.where}` : ''}</small>
         </div>
-        <span className={`npc-bond-badge ${card.bondKey}`}>{card.bond.stage}</span>
+        <span className={`npc-bond-badge ${card.bondKey}`}>{bondName(card.bondKey, t)}</span>
       </div>
-      <div className="npc-card-bond" title={card.bond.next || undefined}>
+      <div className="npc-card-bond" title={(language === 'en' ? bondTo(card, t) : card.bond.next) || undefined}>
         <div className="quest-progress" aria-hidden="true"><i style={{ width: `${card.bond.pct}%` }} /></div>
-        {card.bondTo && <small>{card.bondTo}</small>}
+        {card.bondTo && <small>{bondTo(card, t)}</small>}
       </div>
       {chips.length > 0 && <div className="npc-card-chips">{chips.map((c) => <span key={c} className="npc-chip">{c}</span>)}</div>}
       {card.request && <small className="npc-card-note">{card.request}</small>}
-      {card.secret && <small className="npc-card-note">🤫 비밀 이야기를 들려줄 사이예요 — “비밀 있어?” 하고 물어봐요</small>}
+      {card.secret && <small className="npc-card-note">{t('notebookSecretHint')}</small>}
       <div className="npc-card-actions">
         {card.canGuide ? <>
-          <button type="button" className="npc-act primary" onClick={() => engine.guideToNpc(card.code)}>길 안내</button>
-          <button type="button" className="npc-act" onClick={() => engine.guideToNpc(card.code, true)}>자동이동</button>
-          <button type="button" className="npc-act" onClick={() => { sfx.click(); engine.showNpcOnMap(card.code); }}>지도</button>
-        </> : <small className="npc-card-away">섬에서 아직 안 보여요</small>}
+          <button type="button" className="npc-act primary" onClick={() => engine.guideToNpc(card.code)}>{t('notebookGuide')}</button>
+          <button type="button" className="npc-act" onClick={() => engine.guideToNpc(card.code, true)}>{t('notebookAutoMove')}</button>
+          <button type="button" className="npc-act" onClick={() => { sfx.click(); engine.showNpcOnMap(card.code); }}>{t('notebookMap')}</button>
+        </> : <small className="npc-card-away">{t('notebookAway')}</small>}
         <button type="button" className="npc-card-facts" aria-expanded={open} onClick={() => { sfx.click(); setOpen((o) => !o); }}>
-          알게 된 것 {card.known.length}/{card.total} {open ? '▴' : '▾'}
+          {t('notebookFacts', { known: card.known.length, total: card.total })} {open ? '▴' : '▾'}
         </button>
       </div>
       {open && <ul className="quest-checks npc-facts">
         {card.known.map((f) => <li key={f.id} className="got"><span><b>{f.label}</b> “{f.text}”</span></li>)}
-        {card.unknown.length > 0 && <li><span>아직 모름: {card.unknown.join(' · ')}</span></li>}
-        {card.total === 0 && <li><span>아직 들은 이야기가 없어요</span></li>}
+        {card.unknown.length > 0 && <li><span>{t('notebookUnknown', { list: card.unknown.join(' · ') })}</span></li>}
+        {card.total === 0 && <li><span>{t('notebookNoFacts')}</span></li>}
       </ul>}
     </li>
   );

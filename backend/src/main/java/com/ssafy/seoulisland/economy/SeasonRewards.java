@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class SeasonRewards {
 
-    /** 지급 결과. coins = 실제로 준 냥 (0 이상 · 요청 이하), balance = 지급 뒤 잔액, reason = 쓴 원장 사유. */
+    /** 지급 결과. coins = 칭호 보너스와 상한을 반영한 실제 지급액, balance = 지급 뒤 잔액, reason = 쓴 원장 사유. */
     public record Paid(long coins, long balance, CoinReasonType reason) {
     }
 
@@ -82,11 +82,13 @@ public class SeasonRewards {
     public Paid pay(UUID player, IncomeSource source, long amount, UUID reasonId, UUID operation, Instant now,
             boolean activityDay, boolean legacyDailyCap) {
         if (!split) {
-            long coins = amount <= 0 ? 0 : legacyDailyCap ? gameCap.clamp(player, source, amount, now) : amount;
+            long coins = amount <= 0 ? 0 : legacyDailyCap ? gameCap.clamp(player, source, amount, now)
+                    : DevelopmentIncomeBonus.apply(db, player, CoinReasonType.GAME_REWARD, amount);
             long balance = coins > 0 ? ledger.credit(player, coins, CoinReasonType.GAME_REWARD, reasonId, operation, CoinLegType.PRIMARY)
                     : balance(player);
             return new Paid(coins, balance, CoinReasonType.GAME_REWARD);
         }
+        amount = DevelopmentIncomeBonus.apply(db, player, CoinReasonType.SEASON_REWARD, amount);
         long coins = amount <= 0 ? 0 : Math.min(amount, Math.max(0, cap - earnedInWindow(player, now)));
         long balance = coins > 0 ? ledger.credit(player, coins, CoinReasonType.SEASON_REWARD, reasonId, operation, CoinLegType.PRIMARY)
                 : balance(player);

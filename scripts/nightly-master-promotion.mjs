@@ -19,6 +19,8 @@ export async function runNightlyPromotion({
   fetchImpl = globalThis.fetch,
   git = defaultGit,
   log = console.log,
+  sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
+  preparationAttempts = 60,
 } = {}) {
   const apiBase = required(env, 'CI_API_V4_URL');
   const projectId = required(env, 'CI_PROJECT_ID');
@@ -72,7 +74,16 @@ export async function runNightlyPromotion({
     log(`Nightly promotion: reusing open MR !${mr.iid}.`);
   }
 
-  mr = await request(`/merge_requests/${mr.iid}`);
+  for (let attempt = 1; attempt <= preparationAttempts; attempt += 1) {
+    mr = await request(`/merge_requests/${mr.iid}`);
+    if (mr.prepared_at) break;
+    if (attempt === preparationAttempts) {
+      throw new Error(`Nightly promotion: MR !${mr.iid} was not prepared after ${preparationAttempts} attempts.`);
+    }
+    log(`Nightly promotion: waiting for MR !${mr.iid} preparation (${attempt}/${preparationAttempts}).`);
+    await sleep(1000);
+  }
+
   const pipelineStatus = mr.head_pipeline?.status;
   if (!ACTIVE_PIPELINES.has(pipelineStatus)) {
     const pipeline = await request(`/merge_requests/${mr.iid}/pipelines`, { method: 'POST' });

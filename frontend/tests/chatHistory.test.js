@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { IslandNet, CHAT_KEEP } from '../src/game/net.js';
 import { ui } from '../src/game/ui.js';
 import { nearBottom, CHAT_STICK_PX } from '../src/game/chatScroll.js';
+import ko from '../src/i18n/locales/ko.js';
 
 const island = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/island/Island.java', import.meta.url), 'utf8');
 const chatBox = readFileSync(new URL('../src/components/ChatBox.jsx', import.meta.url), 'utf8');
@@ -77,7 +78,8 @@ test('ChatBox: 숨기면 메시지 대신 다시 켜기 버튼만 표시한다',
   assert.match(chatBox, /const hidden = useUi\(\(s\) => s\.chatHidden\);/);
   assert.match(chatBox, /if \(hidden\) return <div id="chatBox" className="hidden">/);
   assert.match(chatBox, /engine\.hideChat\(\)/);
-  assert.match(chatBox, />채팅 켜기 <small>Enter<\/small><\/button>/);
+  assert.match(chatBox, />\{t\('chatShow'\)\} <small>Enter<\/small><\/button>/);
+  assert.equal(ko.chatShow, '채팅 켜기');
 });
 
 test('섬 채팅 기록 CSS 와 폰 채팅 CSS 가 서로 덮어쓰지 않는다', () => {

@@ -181,7 +181,7 @@ async function hiddenCards(root) {
   return cards;
 }
 async function tableGeometry(root) {
-  const value=await evaluate(`(()=>{const p=document.querySelector(${JSON.stringify(root)}),content=p.querySelector('.poker-game-content,.blackjack-game-content'),own=p.querySelector('[data-seat="0"]'),arena=p.querySelector('.cardroom-arena'),board=p.querySelector('.poker-board'),rect=e=>e.getBoundingClientRect().toJSON();return {content:rect(content),own:rect(own),arena:rect(arena),board:board?rect(board):null,viewportWidth:innerWidth,clientHeight:content.clientHeight,arenaHeight:arena.offsetHeight,scrollingSeatResults:[...p.querySelectorAll('.poker-seat-result,.blackjack-seat-result')].filter(e=>e.scrollHeight>e.clientHeight+1&&getComputedStyle(e).overflowY==='auto').length};})()`);
+  const value=await evaluate(`(()=>{const p=document.querySelector(${JSON.stringify(root)}),content=p.querySelector('.poker-game-content,.blackjack-game-content'),own=p.querySelector('[data-seat="0"],[data-ring-seat="0"]'),arena=p.querySelector('.cardroom-arena,.blackjack-ring'),board=p.querySelector('.poker-board'),rect=e=>e.getBoundingClientRect().toJSON();return {content:rect(content),own:rect(own),arena:rect(arena),board:board?rect(board):null,viewportWidth:innerWidth,clientHeight:content.clientHeight,arenaHeight:arena.offsetHeight,scrollingSeatResults:[...p.querySelectorAll('.poker-seat-result,.blackjack-seat-result')].filter(e=>e.scrollHeight>e.clientHeight+1&&getComputedStyle(e).overflowY==='auto').length};})()`);
   assert.ok(value.own.top>=value.content.top-1&&value.own.bottom<=value.content.bottom+1,'own seat remains inside visible game content '+JSON.stringify(value));
   if(value.board&&value.viewportWidth>650)assert.ok(value.board.bottom<=value.own.top,'shared cards remain above my seat '+JSON.stringify(value));
   assert.equal(value.scrollingSeatResults,0,'seat results remain readable without nested scrollbars');
@@ -410,7 +410,7 @@ try {
   await viewport(1440,1000); await click('game-blackjack-table'); report.selections.push('blackjack-table'); await waitFor(`document.querySelector('.blackjack-panel')`);
   let blackjack=await serviceState('blackjack');if(blackjack){await button('방 나가기','.blackjack-panel');await waitFor(`document.querySelector('.blackjack-intro')`);}
   await screenshot('blackjack-table-lobby.png');
-  await button('AI와 혼자 플레이','.blackjack-panel'); await waitFor(`document.querySelector('.cardroom-arena')`);
+  await button('AI와 혼자 플레이','.blackjack-panel'); await waitFor(`document.querySelector('.blackjack-ring')`);
   if(await evaluate(`!![...document.querySelectorAll('.blackjack-actions button')].find(b=>b.textContent==='게임 시작'&&!b.disabled)`))await button('게임 시작','.blackjack-panel');
   await waitFor(`document.querySelector('#blackjack-bet')`);
   const beforeBet=await serviceState('blackjack'); assert.equal(beforeBet.chipBalance,balance,'table blackjack sees the wallet left by poker'); await button('베팅','.blackjack-panel'); await waitFor(`document.querySelector('.blackjack-actions').textContent.includes('스탠드')||document.querySelector('.blackjack-table-heading').textContent.includes('판 종료')`,45000);
@@ -420,7 +420,7 @@ try {
   await screenshot('blackjack-table-deal.png');
   if(await evaluate(`!![...document.querySelectorAll('.blackjack-actions button')].find(b=>b.textContent==='스탠드'&&!b.disabled)`))await button('스탠드','.blackjack-panel');
   await waitFor(`document.querySelector('.blackjack-table-heading').textContent.includes('판 종료')`,45000);blackjack=await serviceState('blackjack');assert.equal(blackjack.phase,'COMPLETE');
-  assert.equal(await evaluate(`document.querySelectorAll('.blackjack-panel [data-seat]').length`),6);
+  assert.equal(await evaluate(`document.querySelectorAll('.blackjack-panel [data-ring-seat]').length`),blackjack.members.length);
   const me=blackjack.members.find(m=>m.playerId===blackjack.me);report.blackjack={phase:blackjack.phase,beforeBalance:beforeBet.chipBalance,afterBalance:blackjack.chipBalance,me,dealerCards:blackjack.dealerCards};
   console.log('Blackjack table real settlement verified.');
   assert.equal(Number(blackjack.chipBalance),Number(beforeBet.chipBalance)-Number(me.wager)+Number(me.payout),'real blackjack shared chip balance follows wager and payout');

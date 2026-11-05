@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { casinoExchangeQuantity, clampCasinoExchangeInput } from '../src/components/casinoExchangeQuantity.js';
+import { i18n } from '../src/i18n.js';
+i18n.set('ko');
 
 test('empty and zero quantities preview one item but cannot be exchanged', () => {
   assert.deepEqual(casinoExchangeQuantity(''), {

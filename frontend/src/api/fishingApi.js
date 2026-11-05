@@ -1,4 +1,5 @@
 import { call, newKey } from './v1.js';
+import { i18n } from '../i18n.js';
 
 export const fishingApi = {
   // spot = { x, z, water: 'sea' | 'han', bait } — 찌 위치 · 물 종류 힌트 (어종 · 등급 · 가격은 서버가 정함)
@@ -19,5 +20,5 @@ export const fishingApi = {
 
 /** 하루 생선 매입 한도 안내. sale = 서버 dailySale · fishSale { cap, sold, remaining, resetAt } (오전 5시 초기화) */
 export const fishSaleLimitText = (sale) => !sale || sale.enabled === false ? ''
-  : sale.remaining > 0 ? `오늘 매입 한도 ${sale.remaining.toLocaleString()} / ${sale.cap.toLocaleString()}냥 남음`
-    : '오늘 매입 한도를 다 채웠어요 · 내일 오전 5시부터 다시 사들여요';
+  : sale.remaining > 0 ? i18n.t('marketFishLimitLeft', { remaining: sale.remaining.toLocaleString(), cap: sale.cap.toLocaleString() })
+    : i18n.t('marketFishLimitFull');

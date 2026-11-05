@@ -81,10 +81,10 @@ public class AdminPlayerService {
             "all", "TRUE");
     /** 목록 순서: 최근 가입 · 오래된 가입 · 잔액 많은 순 · 최근 접속 순 */
     private static final Map<String, String> SORTS = Map.of(
-            "recent", "p.created_at DESC",
-            "oldest", "p.created_at ASC",
-            "coin", "p.coin_balance DESC, p.created_at DESC",
-            "seen", "last_seen DESC NULLS LAST, p.created_at DESC");
+            "recent", "p.created_at DESC, p.id DESC",
+            "oldest", "p.created_at ASC, p.id ASC",
+            "coin", "p.coin_balance DESC, p.created_at DESC, p.id DESC",
+            "seen", "last_seen DESC NULLS LAST, p.created_at DESC, p.id DESC");
 
     /**
      * 유저 목록. 검색어가 없으면 활성 계정을 {@code sort} 순서로 {@link #SEARCH_LIMIT} 명씩 ({@code offset} 부터).
@@ -110,6 +110,8 @@ public class AdminPlayerService {
         String condition = FILTERS.get(filter == null ? "" : filter);
         where.add(condition == null ? "a.status = 'ACTIVE' AND NOT " + EXPERIMENT_ACCOUNT : condition);
         String order = SORTS.getOrDefault(sort == null ? "" : sort, SORTS.get("recent"));
+        String fromWhere = " FROM players p JOIN accounts a ON a.id = p.account_id WHERE " + String.join(" AND ", where);
+        long totalElements = db.sql("SELECT count(*)" + fromWhere).params(params).query(Long.class).single();
         params.add(SEARCH_LIMIT + 1);
         params.add(Math.max(0, offset));
         String searchSql = """
@@ -143,6 +145,10 @@ public class AdminPlayerService {
         return Map.of(
                 "players", more ? rows.subList(0, SEARCH_LIMIT) : rows,
                 "hasMore", more,
+                "page", Math.max(0, offset) / SEARCH_LIMIT + 1,
+                "pageSize", SEARCH_LIMIT,
+                "totalElements", totalElements,
+                "totalPages", (totalElements + SEARCH_LIMIT - 1) / SEARCH_LIMIT,
                 "summary", summary(),
                 "updatedAt", Instant.now().toString());
     }

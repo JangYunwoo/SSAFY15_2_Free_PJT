@@ -11,6 +11,38 @@ import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
 
 const map = new SeoulMap();
 
+test('the fishing mash card shows a Space keycap to the left of the progress bars', () => {
+  const source = readFileSync(new URL('../src/game/worldSeaFishing.js', import.meta.url), 'utf8');
+  assert.match(source, /class="sea-fishing-mash" hidden><kbd class="sea-fishing-mash-key">Space<\/kbd><div class="sea-fishing-mash-bars"/);
+  assert.match(source, /클릭으로도 가능/);
+});
+
+test('the fishing timer is emphasized during the final second only', () => {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  const states = [];
+  fishing.mashEl = {};
+  fishing.mashFillEl = { style: {} };
+  fishing.mashTimeEl = { style: {}, classList: { toggle: (name, on) => states.push([name, on]) } };
+  fishing.mashCountEl = {};
+  for (const hookMs of [999, 1000, 0]) fishing.mash({ challenge: { windowMs: 2000, presses: 8 }, hookMs, presses: 2 });
+  assert.deepEqual(states, [['urgent', false], ['urgent', true], ['urgent', false]]);
+});
+
+test('only accepted taps animate the fishing keycap while the mash card is open', () => {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  fishing.phase = 'bite';
+  fishing.run = { ...createBite(), phase: 'hook', challenge: { presses: 8 }, hookMs: 100 };
+  fishing.mash = () => {};
+  let animations = 0;
+  fishing.mashKeyEl = { animate: () => { animations++; } };
+  fishing.tap();
+  fishing.tap();
+  assert.equal(animations, 1);
+  fishing.run.hookMs = 200;
+  fishing.tap();
+  assert.equal(animations, 2);
+});
+
 test('a saved story catch starts the market route once after the showcase', async () => {
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   const setup = engine.slice(engine.indexOf('  let pendingFishMarketGuide'), engine.indexOf('  let seaFishingView'));
@@ -259,7 +291,7 @@ test('species and length stay hidden until the mash lands the fish, and the mash
   const { fishing, messages } = hookingFishing({ onCatch: async (fish, hook) => { sent = { fish, hook }; return { name: '참돔', lengthCm: 40, salePrice: 280 }; } });
   fishing.update(1.05, 0);
   assert.equal(fishing.phase, 'bite');
-  assert.match(messages.at(-1), /연타! \(3번\)/);
+  assert.equal(messages.at(-1), '입질이다! 빠르게 연타!');
   for (let i = 0; i < 3; i++) { fishing.update(0.1, 0); fishing.tap(); }
   assert.equal(fishing.phase, 'claim');
   assert.ok(messages.every((text) => !/참돔|40cm/.test(text)));

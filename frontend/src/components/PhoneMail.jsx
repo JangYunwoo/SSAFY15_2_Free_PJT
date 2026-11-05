@@ -4,6 +4,7 @@ import { useUi, toast } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { mailApi } from '../api/mailApi.js';
 import { mainStory } from '../game/mainStory.js';
+import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 
 // ✉️ 폰 메일함 (회원만, 서버 /api/v1/me/mail)
 //  서버가 넣어 둔 알림을 보여 줌. 새 메일은 섬 WebSocket { t:mail } → ui.socialEvent 로 와서 다시 불러옴
@@ -30,27 +31,28 @@ export const MAIL_KINDS = {
 };
 const KINDS = MAIL_KINDS;
 const COINS = ['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT'];
-// 읽기 창 아래 '바로 가기' 버튼 (없으면 닫기만)
+// 읽기 창 아래 '바로 가기' 버튼 (없으면 닫기만) · label(t)
 const GO = {
-  FRIEND_REQUEST: { label: '👥 친구 신청 보기', run: (e) => e.phoneApp('friends') },
-  FLOWER_GIFT: { label: '👥 친구 보기', run: (e) => e.phoneApp('friends') },
-  BEST_FRIEND: { label: '👥 친구 보기', run: (e) => e.phoneApp('friends') },
-  FRIEND_ACCEPTED: { label: <><span style={{ whiteSpace: 'nowrap' }}>💬 메시지</span><br />보내기</>, run: (e, m) => e.openDm({ playerId: m.data.playerId, nickname: m.data.nickname }) },
-  TICKET_REPLY: { label: '🐞 답변 보기', run: (e) => e.phoneApp('feedback') },
-  ...Object.fromEntries(COINS.map((k) => [k, { label: '👜 냥 내역 보기', run: (e) => e.fromPhone(() => e.openBag('coins')) }])),
+  FRIEND_REQUEST: { label: (t) => t('mailGoFriendRequests'), run: (e) => e.phoneApp('friends') },
+  FLOWER_GIFT: { label: (t) => t('mailGoFriends'), run: (e) => e.phoneApp('friends') },
+  BEST_FRIEND: { label: (t) => t('mailGoFriends'), run: (e) => e.phoneApp('friends') },
+  FRIEND_ACCEPTED: { label: (t) => <><span style={{ whiteSpace: 'nowrap' }}>{t('mailGoMessage')}</span><br />{t('mailGoMessageSend')}</>, run: (e, m) => e.openDm({ playerId: m.data.playerId, nickname: m.data.nickname }) },
+  TICKET_REPLY: { label: (t) => t('mailGoReply'), run: (e) => e.phoneApp('feedback') },
+  ...Object.fromEntries(COINS.map((k) => [k, { label: (t) => t('mailGoCoins'), run: (e) => e.fromPhone(() => e.openBag('coins')) }])),
 };
-const why = (e) => (e?.status === 401 ? '로그인하면 볼 수 있어요' : e?.message || '불러오지 못했어요');
+const why = (e) => (e?.status === 401 ? i18n.t('mailLoginToView') : localizedErrorMessage(e, i18n.t, 'phoneLoadFailed'));
 const ago = (at) => {
   const s = Math.max(0, (Date.now() - new Date(at).getTime()) / 1000);
-  if (s < 60) return '방금';
-  if (s < 3600) return `${Math.floor(s / 60)}분 전`;
-  if (s < 86400) return `${Math.floor(s / 3600)}시간 전`;
-  return `${Math.floor(s / 86400)}일 전`;
+  if (s < 60) return i18n.t('phoneAgoNow');
+  if (s < 3600) return i18n.t('phoneAgoMinutes', { count: Math.floor(s / 60) });
+  if (s < 86400) return i18n.t('phoneAgoHours', { count: Math.floor(s / 3600) });
+  return i18n.t('phoneAgoDays', { count: Math.floor(s / 86400) });
 };
 
 export function MailApp({ engine }) {
   const account = useUi((s) => s.account);
-  if (!account) return <Empty title="회원에게 오는 알림함이에요" note="로그인하면 친구 신청, 작품 판매, 로또 결과 같은 소식이 여기에 와요." />;
+  const { t } = useI18n();
+  if (!account) return <Empty title={t('mailMembersTitle')} note={t('mailMembersNote')} />;
   return <Mailbox engine={engine} />;
 }
 
@@ -65,6 +67,7 @@ function Empty({ title, note }) {
 }
 
 function Mailbox({ engine }) {
+  const { t } = useI18n();
   const event = useUi((s) => (s.socialEvent?.type === 'mail' ? s.socialEvent.seq : 0));
   const [state, setState] = useState({ loading: true });
   const [busy, setBusy] = useState(false);
@@ -108,7 +111,7 @@ function Mailbox({ engine }) {
       const r = await mailApi.claim(m.id);
       setState((s) => ({ ...s, unread: r.unread, items: s.items.map(patch) }));
       setReading(patch);
-      sfx.coin(); toast(`🎁 ${Number(r.coins).toLocaleString()}냥을 받았어요`);
+      sfx.coin(); toast(t('mailClaimed', { amount: Number(r.coins).toLocaleString() }));
       void engine.refreshWallet?.()?.catch?.(() => {});
       void mainStory.refresh().catch(() => {});
       engine.refreshSocial();
@@ -126,12 +129,12 @@ function Mailbox({ engine }) {
     finally { setBusy(false); }
   };
 
-  if (state.loading) return <p className="phone-empty">불러오는 중…</p>;
+  if (state.loading) return <p className="phone-empty">{t('phoneLoading')}</p>;
   if (state.error) return <p className="phone-empty">{state.error}</p>;
-  if (!state.items.length) return <Empty title="모두 확인했어요!" note="친구 신청, 작품 판매, 로또 결과, 대출, 작품 검수 결과가 여기에 와요." />;
+  if (!state.items.length) return <Empty title={t('mailAllCaughtUp')} note={t('mailEmptyNote')} />;
   return (
     <div className="phone-list">
-      {state.unread > 0 && <div className="mail-tools"><button type="button" className="btn" disabled={busy} onClick={readAll}>모두 읽음 ({state.unread})</button></div>}
+      {state.unread > 0 && <div className="mail-tools"><button type="button" className="btn" disabled={busy} onClick={readAll}>{t('phoneReadAll', { count: state.unread })}</button></div>}
       {state.items.map((m) => {
         const k = KINDS[m.kind] || { icon: '✉️', tone: 'pink' };
         return (
@@ -140,11 +143,11 @@ function Mailbox({ engine }) {
             <b>{m.title}</b>
             <time dateTime={m.at}>{ago(m.at)}</time>
             <small>{m.body}</small>
-            {m.attachment && <em className={`mail-attach${m.attachment.claimed ? ' claimed' : ''}`}>🎁 {Number(m.attachment.coins).toLocaleString()}냥 {m.attachment.claimed ? '받음' : m.attachment.claimAt === 'cityhall' ? '시청에서 받기' : '받기 전'}</em>}
+            {m.attachment && <em className={`mail-attach${m.attachment.claimed ? ' claimed' : ''}`}>🎁 {t('phoneCoins', { amount: Number(m.attachment.coins).toLocaleString() })} {m.attachment.claimed ? t('mailAttachClaimed') : m.attachment.claimAt === 'cityhall' ? t('mailAttachCityHall') : t('mailAttachUnclaimed')}</em>}
           </button>
         );
       })}
-      {state.more && <button type="button" className="btn mail-more" disabled={busy} onClick={more}>이전 메일</button>}
+      {state.more && <button type="button" className="btn mail-more" disabled={busy} onClick={more}>{t('mailOlder')}</button>}
       {reading && <MailReader engine={engine} mail={reading} busy={busy} onClaim={() => claim(reading)} onClose={() => setReading(null)} />}
     </div>
   );
@@ -152,6 +155,7 @@ function Mailbox({ engine }) {
 
 // 화면 가운데 읽기 창 — 폰 안 작은 칸 대신 큰 글씨로 전체 내용 (HUD 밖 body 에 띄움)
 function MailReader({ engine, mail, busy, onClaim, onClose }) {
+  const { t, formatDate } = useI18n();
   const ref = useRef(null);
   const closeRef = useRef(null);
   useEffect(() => {
@@ -171,19 +175,19 @@ function MailReader({ engine, mail, busy, onClaim, onClose }) {
       onKeyDown={(e) => e.stopPropagation() /* Esc 가 폰까지 닫지 않게 · 읽는 동안 캐릭터 안 움직이게 */}>
       <span className="mail-reader-icon" aria-hidden="true">{k.icon}</span>
       <h2 id="mail-reader-title">{mail.title}</h2>
-      <time dateTime={mail.at}>{new Date(mail.at).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })} · {ago(mail.at)}</time>
+      <time dateTime={mail.at}>{formatDate(new Date(mail.at), { dateStyle: 'medium', timeStyle: 'short' })} · {ago(mail.at)}</time>
       <p className="mail-reader-body">{mail.body}</p>
       {mail.attachment && <p className={`mail-attach${mail.attachment.claimed ? ' claimed' : ''}`}>
-        🎁 첨부 <i className="coin" />{Number(mail.attachment.coins).toLocaleString()}냥{mail.attachment.claimed ? ' · 받았어요' : atCityHall ? ' · 서울시청 민원실에서 받아요' : ''}
+        🎁 {t('mailAttachment')} <i className="coin" />{t('phoneCoins', { amount: Number(mail.attachment.coins).toLocaleString() })}{mail.attachment.claimed ? t('mailReaderClaimed') : atCityHall ? t('mailReaderCityHall') : ''}
       </p>}
       <div className="exit-confirm-actions">
-        <button ref={closeRef} type="button" className="btn" onClick={close}>닫기 <kbd>Esc</kbd></button>
+        <button ref={closeRef} type="button" className="btn" onClick={close}>{t('phoneClose')} <kbd>Esc</kbd></button>
         {mail.attachment && !mail.attachment.claimed && (atCityHall
-          ? <button type="button" className="btn green" onClick={() => { sfx.click(); onClose(); engine.guideCityHallFund?.(); }}>🏛️ 시청으로 길 안내</button>
+          ? <button type="button" className="btn green" onClick={() => { sfx.click(); onClose(); engine.guideCityHallFund?.(); }}>{t('mailGuideCityHall')}</button>
           : <button type="button" className="btn green" disabled={busy} onClick={() => { sfx.click(); onClaim(); }}>
-            🎁 {Number(mail.attachment.coins).toLocaleString()}냥 받기
+            🎁 {t('mailClaim', { amount: Number(mail.attachment.coins).toLocaleString() })}
           </button>)}
-        {go && <button type="button" className="btn green" onClick={jump}>{go.label}</button>}
+        {go && <button type="button" className="btn green" onClick={jump}>{go.label(t)}</button>}
       </div>
     </dialog>,
     document.body,

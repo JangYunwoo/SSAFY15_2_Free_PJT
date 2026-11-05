@@ -56,6 +56,13 @@ test('floral wallpapers carry a wood wainscot strip (sage a third, cream a quart
   assert.equal(molding.baseboard, '#f2f2ec');
   assert.equal(wash.angle, 90);
   assert.equal(patternOf('wallpaper', 'sage_floral').rows, undefined); // 다른 벽지는 바닥부터 1.2 m 마다 그대로
+  // 아이보리 로즈 벽지: 크림 플로럴과 같은 구조 (원목 벽판이 벽 아래 4분의 1) · 바닥은 웜 원목 그대로 (새 바닥 없음)
+  const ivory = patternOf('wallpaper', 'ivory_rose');
+  assert.equal(ivory.name, '아이보리 로즈 벽지');
+  assert.deepEqual(size(ivory.wainscot.png), [512, 363]);
+  assert.equal(ivory.wainscot.height, cream.wainscot.height);
+  assert.equal(ivory.baseboard, '#966a40');
+  assert.equal(ivory.rows, undefined);
   // 따로 팔기: 무늬마다 값이 있고 같은 부분 안에서 id 가 겹치지 않음
   for (const part of PARTS) assert.equal(new Set(patternsOf(part).map((p) => p.id)).size, patternsOf(part).length, part);
 });

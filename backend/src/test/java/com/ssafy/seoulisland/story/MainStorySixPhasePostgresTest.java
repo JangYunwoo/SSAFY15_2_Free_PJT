@@ -330,7 +330,8 @@ class MainStorySixPhasePostgresTest {
         // 올림픽공원을 섬에서 빼 49 → 48
         // 명동 부지를 지우고 관광안내소를 청계광장 '광장 안내소'로 옮겨 48 → 47
         // 북악 팔각정을 섬에서 빼 (야경은 남산타워 전망대로) 47 → 46
-        assertThat(count).isGreaterThanOrEqualTo(46);
+        // 화랑대 철도공원 · 스타벅스 DT 를 섬에서 빼 (V20261105080053) 46 → 43
+        assertThat(count).isGreaterThanOrEqualTo(43);
     }
 
     // Value: protects=ADMIN QA accounts can replay onboarding while retaining the unrestricted QA map; fails_when=admin story is force-completed or map QA access becomes restricted; why_new=QA progress must start at chapter one; seam=none; no_claim=admin console authorization

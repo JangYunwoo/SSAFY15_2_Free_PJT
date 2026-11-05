@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -90,11 +91,11 @@ public class NpcController {
 
     @PostMapping("/{code}/chat")
     public ResponseEntity<ChatReply> chat(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
-            @RequestBody ChatRequest req) {
+            @RequestBody ChatRequest req, @RequestHeader(name = "Accept-Language", required = false) String language) {
         long started = System.nanoTime();
         ChatReply reply;
         try {
-            reply = chat.chat(me, code, req);
+            reply = language == null ? chat.chat(me, code, req) : chat.chat(me, code, req, language);
         } catch (ApiProblem e) {
             logTurn(me, code, mode(e.code()), started, null, "none");
             countError(code, e.code());
@@ -120,6 +121,10 @@ public class NpcController {
     }
 
     /** 하루 계획표 (손님도 받는다 — SecurityConfig) */
+    ResponseEntity<ChatReply> chat(PlayerPrincipal me, String code, ChatRequest req) {
+        return chat(me, code, req, null);
+    }
+
     @GetMapping("/plan")
     public ResponseEntity<Map<String, Object>> plan(@RequestParam(required = false) Long day) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(chat.plan(day));

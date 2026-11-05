@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { openReport } from '../game/reportTarget.js';
 import Portrait from './Portrait.jsx';
+import { useI18n } from '../i18n.js';
 
 const STATUS = {
   off: '멀티플레이 준비 중',
@@ -32,6 +33,7 @@ function ResidentsIcon() {
 // 👥 같은 섬 주민 수 (왼쪽 위 날짜 카드 아랫줄 오른쪽 · WorldHud #zoneP) · 누르면 카드 밑에 이어 붙은 시트로 누가 어디 있는지
 //  시트는 밖을 누르거나 Esc 로 닫힘 · onOpenChange 로 카드 모서리를 폄
 export default function ResidentsPanel({ onOpenChange }) {
+  const { t } = useI18n();
   const net = useUi((s) => s.net);
   const residents = useUi((s) => s.residents);
   const myLook = useUi((s) => s.player?.look);
@@ -77,7 +79,7 @@ export default function ResidentsPanel({ onOpenChange }) {
                   <span>{r.where}</span>
                   {/* 목록 열기·닫기 버튼과 따로: 클릭이 위로 번지지 않게 */}
                   {!r.me && r.member && (
-                    <button type="button" className="resident-report" aria-label={`${r.name} 신고`} title="이 주민 신고"
+                    <button type="button" className="resident-report" aria-label={t('residentReportAria', { name: r.name })} title={t('residentReport')}
                       onClick={(e) => { e.stopPropagation(); openReport(r.id, r.name); }}>🚩</button>
                   )}
                 </li>

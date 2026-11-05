@@ -4,7 +4,7 @@ import { spotRng } from './rng.js';
 import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
-import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, PERSON, W as wide, WXZ, WORLD_SCALE, nearLandmark, onGangwonIsland } from './seoulMap.js';
+import { SeoulMap, LANDMARKS, T, WK, ZN, NX, NZ, HX, HZ, GU, PERSON, W as wide, WXZ, WORLD_SCALE, nearLandmark, onGangwonIsland } from './seoulMap.js';
 import { warpZ } from './mapConst.js';
 import { duckDockZ } from './duckDock.js';
 import { buildTrees, buildBridges, vcMat, vcMatFor, treeGeometry } from './city.js';
@@ -12,6 +12,7 @@ import { flowerGeometries, lampGeometries, lampBannerMaterial } from './nature.j
 import { FLOWER_DETAIL_DISTANCE, TREE_DETAIL_DISTANCE, WorldTransitionBudget, selectWorldCellVisibility, selectWorldDetailGeometry } from './worldDetail.js';
 import { duckBoatGeometry } from './animalModels.js';
 import { buildLandmarks } from './landmarks.js';
+import { bentSphere } from './bentCulling.js';
 import { buildGangwonCasino } from './gangwonCasino.js';
 import { buildFarmIsland } from './farmIslandScene.js';
 import { buildRealtyOffice } from './realtyOffice.js';
@@ -39,7 +40,7 @@ import { bakeTrackDistance, STRIP_HW, STRIP_OUTER } from './railStrip.js';
 import { inYeouidoOutline } from './yeouidoFloor.js';
 import { buildYeouidoRestSpots } from './yeouidoRestSpot.js';
 import { buildRoadSurface } from './roadSurface.js';
-import { smoothRoads, bakeRoads, junctions, trimTEnds, bridgeTapers } from './roadNetwork.js';
+import { smoothRoads, bakeRoads, junctions, trimTEnds, bridgeTapers, roadApronTiles } from './roadNetwork.js';
 import { roadBridges } from './roadBridges.js';
 import { terrain, minimapShade } from './terrainHeight.js';
 import { terrainPlane, placePlane } from './terrainMesh.js';
@@ -161,7 +162,7 @@ const TREE_LOD_R = TREE_DETAIL_DISTANCE; // 이보다 먼 나무 구역은 잎�
 const LAMP_CELL = WORLD_DECOR_CELL;
 const CHUNK = 32;        // 섬 전체에 걸친 큰 합본 메시(강둑 · 다리)를 쪼개는 구역 크기 (splitBigMeshes)
 const CHUNK_MIN_TRIS = 50000;
-const _ident = new THREE.Matrix4(), _bend = new THREE.Vector3(), _sunAt = new THREE.Vector3(), _animalDir = new THREE.Vector3();
+const _ident = new THREE.Matrix4(), _sunAt = new THREE.Vector3(), _animalDir = new THREE.Vector3();
 const FLOWER_CELL = WORLD_DECOR_CELL;
 const FLOWER_FAR = 70;   // 이보다 먼 구역의 꽃은 안 그림 (멀면 점보다 작음)
 const FLOWER_LOD_R = FLOWER_DETAIL_DISTANCE; // 이보다 먼 구역의 꽃은 성긴 꽃으로 (nature.js flowerGeometries lod)
@@ -331,12 +332,7 @@ export class World {
   bendChunks(camera) {
     const c = U.uCurve.value;
     for (const m of this.chunks || []) {
-      const s = m.userData.sphere, bs = m.isInstancedMesh ? m.boundingSphere : m.geometry.boundingSphere;
-      _bend.copy(s.center).applyMatrix4(camera.matrixWorldInverse);
-      const z = Math.abs(_bend.z) + s.radius, drop = z * z * c;
-      _bend.y -= drop / 2;
-      bs.center.copy(_bend.applyMatrix4(camera.matrixWorld));
-      bs.radius = s.radius + drop / 2;
+      bentSphere(m.userData.sphere, camera, c, m.isInstancedMesh ? m.boundingSphere : m.geometry.boundingSphere);
     }
   }
 
@@ -491,8 +487,7 @@ export class World {
     // 시멘트 차도: 땅 그림에는 칠하지 않고 (밑은 그 아래 바닥 종류), roads.json 중심선으로 구운 거리장으로 위에 따로 그림
     //  판정 길은 아니지만 차도로 칠해진 칸(랜드마크 앞마당)은 칸 네모 그대로 · 물·다리 상판·강변도로 칸은 막음
     const t0 = performance.now();
-    const apron = [];
-    for (let k = 0; k < NX * NZ; k++) if (m.tile[k] === T.ROAD && m.express[k] === EX.NONE && !m.roadClass[k]) apron.push(k);
+    const apron = roadApronTiles(m, LANDMARKS.find(({ id }) => id === 'gimpo'));
     // 2호선 선로 녹지 띠 (railStrip.js): 포장 바닥(도심·광장) 위에서만 선로 중심선 거리로 잔디 띠 + 연석 · 반 픽셀 폭으로 경계를 부드럽게
     const track = bakeTrackDistance(m.transport?.railSamples || [], W, H, P), AA = 0.5 / P;
     const cover = (dist, edge) => Math.max(0, Math.min(1, (edge - dist) / (2 * AA) + 0.5)); // edge 안쪽 비율

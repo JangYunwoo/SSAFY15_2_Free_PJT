@@ -132,6 +132,11 @@ public class PokerService implements RoomDrain.Part {
         if("start".equals(kind)){refuseIfDraining();r.start(me.playerId(),revision,now);}else r.act(me.playerId(),revision,kind,amount,now);
         sync(r);return state(me,id);
     }
+    public synchronized Map<String,Object> sendChat(PlayerPrincipal me,UUID id,String text){
+        PokerTable r=room(id);
+        PokerTable.require(id.equals(membership.get(me.playerId())),"먼저 게임방에 참가해 주세요");
+        return r.say(me.playerId(),text,System.currentTimeMillis());
+    }
     public synchronized void leave(PlayerPrincipal me,UUID id){
         if(!membership.remove(me.playerId(),id))return;
         PokerTable r=rooms.get(id);seen.remove(me.playerId());windows.remove(me.playerId());if(r!=null){r.leave(me.playerId(),System.currentTimeMillis());sync(r);if(r.host==null)close(r);}

@@ -18,7 +18,7 @@ test('nothing on the island is locked: no story or tier gate, no "열려요" loc
   assert.equal(existsSync(new URL('../src/game/contentTiers.js', import.meta.url)), false, '등급 잠금 모듈 없음');
   assert.equal(existsSync(new URL('../src/components/useStoryGates.js', import.meta.url)), false, '잠긴 단추 표시 없음');
   assert.doesNotMatch(phoneSource, /🔒|열려요|garageLockedProps/);
-  assert.match(phoneSource, /<b>내 차고<\/b><small>만든 차 중에서 골라 타요<\/small>/);
+  assert.match(phoneSource, /<b>\{t\('phoneCarGarage'\)\}<\/b><small>\{t\('phoneCarGarageHint'\)\}<\/small>/);
   // 낚시 · 농사 · 배달 · 미니게임 · 카지노 입구는 바로 들어간다
   for (const line of [
     "if (nearest.kind === 'seaFishing') { startSeaFishing(nearest.spot); return; }",

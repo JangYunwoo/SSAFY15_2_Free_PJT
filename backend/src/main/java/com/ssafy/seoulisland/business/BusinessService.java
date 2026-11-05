@@ -575,7 +575,8 @@ public class BusinessService implements NetWorthContributor {
         boolean met = sales >= sector.contractTarget;
         if (!v2)
             return new Calc(new Preview(week, from, sales, sector.contractTarget, met, inventory(playerId, sector),
-                    sector.settle(revenue, met, assetValue, taxV2), settled, false, false, 0), List.of());
+                    withDevelopmentBonus(playerId, sector.settle(revenue, met, assetValue, taxV2), false, profile.equipmentLevel()),
+                    settled, false, false, 0), List.of());
 
         boolean missionsDone = missions(playerId, profile, week, now).stream().filter(m -> Boolean.TRUE.equals(m.get("done"))).count()
                 >= BusinessV2Rules.MISSIONS_PER_WEEK;
@@ -617,11 +618,25 @@ public class BusinessService implements NetWorthContributor {
         int skipped = (int) Math.max(0, java.time.temporal.ChronoUnit.WEEKS.between(lastWeek, week) - 1);
         var statement = BusinessV2Rules.settle(sector, revenue, met, assetValue, taxV2, units, stockValue, markup,
                 profile.equipmentLevel(), cap);
+        statement = withDevelopmentBonus(playerId, statement, true, profile.equipmentLevel());
         return new Calc(new Preview(week, from, sales, sector.contractTarget, met, stockSector ? stockLeft : inventory(playerId, sector),
                 statement, settled, true, missionsDone, skipped), lines);
     }
 
     // ---------------------------------------------------------------- v2 내부
+
+    private BusinessSector.Statement withDevelopmentBonus(UUID player, BusinessSector.Statement statement, boolean capped, int level) {
+        long bonus = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, player, CoinReasonType.BUSINESS_SETTLEMENT,
+                statement.coinDelta()) - statement.coinDelta();
+        if (bonus == 0) return statement;
+        long madeProfit = statement.netProfit() - (taxV2 ? 0 : statement.revenue());
+        long room = capped ? Math.max(0, BusinessV2Rules.profitCap(level) - madeProfit) : bonus;
+        long paid = Math.min(bonus, room);
+        return new BusinessSector.Statement(statement.revenue(), Math.addExact(statement.bonus(), bonus), statement.operatingCost(),
+                statement.penalty(), statement.tax(), Math.addExact(statement.netProfit(), paid), Math.addExact(statement.coinDelta(), paid),
+                statement.stockSold(), statement.stockValue(), statement.markup(), statement.packagingCost(),
+                Math.addExact(statement.profitCapCut(), bonus - paid), statement.salesCap());
+    }
 
     private record StockRow(UUID id, String itemCode, int remaining, long unitValue, Instant deliveredAt) {}
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import ko from '../src/i18n/locales/ko.js';
 import { MARKET_TUTORIAL, marketTutorialKey, hasSeenMarketTutorial, markMarketTutorialSeen } from '../src/game/marketTutorial.js';
 
 test('market first-entry tutorial is saved per player and can be replayed', () => {

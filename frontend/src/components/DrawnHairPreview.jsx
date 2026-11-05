@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { Avatar, defaultLook } from '../game/character.js';
+import { useI18n } from '../i18n.js';
 
 export default function DrawnHairPreview({ art, look, mode }) {
+  const { t } = useI18n();
   const hostRef = useRef(null);
   useEffect(() => {
     const host = hostRef.current; if (!host || !art) return undefined;
@@ -17,5 +19,5 @@ export default function DrawnHairPreview({ art, look, mode }) {
     let frame = 0, spin = -0.18; const tick = () => { frame = requestAnimationFrame(tick); spin += 0.004; avatar.root.rotation.y = Math.sin(spin) * 0.38; renderer.render(scene, camera); }; tick();
     return () => { cancelAnimationFrame(frame); avatar.dispose(); renderer.dispose(); renderer.domElement.remove(); };
   }, [art, look, mode]);
-  return <div className="veh-preview" ref={hostRef} style={{ height: 300 }} aria-label="그린 헤어 3D 미리보기" />;
+  return <div className="veh-preview" ref={hostRef} style={{ height: 300 }} aria-label={t('hairPreviewAria')} />;
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import ko from '../src/i18n/locales/ko.js';
 import * as THREE from 'three';
 import { SeoulMap, T, WK, NX, NZ, HX, HZ, GU, W, WXZ, GANGDONG_PIER_TARGET, GANGWON_ISLAND, onGangwonIsland } from '../src/game/seoulMap.js';
 import { NZ_BASE, RIVER_D } from '../src/game/mapConst.js';
@@ -352,13 +353,15 @@ test('roulette shows up to five recent results above the participant list', () =
   assert.ok(panel.indexOf('className="roulette-history"') < panel.indexOf('className="roulette-participants"'));
   assert.match(panel, /visibleRouletteResults\(state\.recentResults, state\.roundNo, spinPending\)/);
   assert.match(panel, /visibleRecentResults === null/);
-  assert.match(panel, /최근 결과를 불러올 수 없어요/);
+  assert.match(panel, /t\('rouletteRecentFailed'\)/);
+  assert.match(ko.rouletteRecentFailed, /최근 결과를 불러올 수 없어요/);
   assert.doesNotMatch(panel, /기대 반환|결과 확률:/);
 });
 
 test('roulette block notice stays the same after the join error is replaced by a state poll', () => {
   const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
-  assert.match(panel, /state\.blockedUntil\s*\?\s*<p className="roulette-error" role="alert">경고 누적으로/);
+  assert.match(panel, /state\.blockedUntil\s*\?\s*<p className="roulette-error" role="alert">\{t\('rouletteBlocked'/);
+  assert.match(ko.rouletteBlocked, /^경고 누적으로/);
   assert.match(panel, /:\s*state\.error\s*&&\s*<p className="roulette-error" role="alert">/);
 });
 
@@ -368,7 +371,8 @@ test('roulette waits for the initial room state instead of flashing an empty whe
   const failureGuard = panel.indexOf('if (!state.phase) return');
   assert.ok(loadingGuard > 0 && failureGuard > loadingGuard && failureGuard < panel.indexOf('const { phase, members'), 'initial response is required before the game view');
   const loadingMarkup = panel.slice(loadingGuard, panel.indexOf('if (state.lobby)', loadingGuard));
-  assert.match(loadingMarkup, /className="roulette-loading(?: [^"]+)?" role="status">룰렛 정보를 불러오는 중/);
+  assert.match(loadingMarkup, /className="roulette-loading(?: [^"]+)?" role="status">\{t\('rouletteLoading'\)\}/);
+  assert.match(ko.rouletteLoading, /^룰렛 정보를 불러오는 중/);
   assert.doesNotMatch(loadingMarkup, /roulette-panel|RouletteWheel/, 'loading only shows a compact message');
   const css = readFileSync(new URL('../src/styles/roulette.css', import.meta.url), 'utf8');
   assert.match(css, /\.roulette-loading\s*\{[^}]*left:\s*50%;\s*top:\s*50%/);
@@ -427,7 +431,8 @@ test('roulette seats show a participant wager after it is placed', () => {
   const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
   assert.match(service, /seat\.put\("wager",/);
   assert.match(panel, /seat\.wager != null/);
-  assert.match(panel, /베팅 \{Number\(seat\.wager\)\.toLocaleString\(\)\}냥/);
+  assert.match(panel, /t\('rouletteSeatWager', \{ amount: Number\(seat\.wager\)\.toLocaleString\(\) \}\)/);
+  assert.equal(ko.rouletteSeatWager, '베팅 {amount}냥');
 });
 
 test('roulette allows eight actual participants without rendering empty seats', () => {

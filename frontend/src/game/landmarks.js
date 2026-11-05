@@ -26,7 +26,6 @@ import { SHOP_BUILDERS } from './shops.js';
 import { SEONGSU, brickCourses } from './shopFront.js';
 import { camelliaBush, borderShrubs, steppingStones, leafMesh } from './seongsuYard.js';
 import { DECK_LEVEL } from './tour.js';
-import { CAFE_BUILDERS } from './seoulBuildingModels.js';
 import { buildWorldcupStadium } from './worldcupStadium.js';
 import { buildJamsilBallpark } from './jamsilBallpark.js';
 import { buildGocheokDome } from './gocheokDome.js';
@@ -729,24 +728,6 @@ const B = {
     buildChangpowonGarden(ctx);
     ctx.sign('창포원', '서울창포원 (도봉구)', ['보랏빛 붓꽃(창포)이 가득한 서울창포원이에요.\n도봉산이 바로 뒤에 있어요.'], 1.4, 2.4);
   },
-  // ── 노원구: 화랑대 철도공원 ──
-  hwarangdae({ M, col, sign }) {
-    for (let i = 0; i < 14; i++) M.box(0.12, 0.05, 1.0, '#6b4a2a', -3.3 + i * 0.5, 0.03, 0);
-    for (const s of [-0.3, 0.3]) M.box(7, 0.06, 0.06, '#8d9299', 0, 0.08, s);
-    // 증기기관차
-    M.geom(new THREE.CylinderGeometry(0.42, 0.42, 1.8, 10).toNonIndexed(), '#2b2f36', -1.8, 0.8, 0, 0, 1, 1, 1, 0, Math.PI / 2);
-    M.box(0.9, 1.3, 0.9, '#2b2f36', -0.6, 0.95, 0); M.box(1.0, 0.1, 1.0, '#1f2228', -0.6, 1.65, 0);
-    M.cyl(0.12, 0.15, 0.5, '#1f2228', -2.4, 1.35, 0, 6);
-    M.box(0.06, 0.15, 0.9, '#e8413a', -2.75, 0.4, 0);
-    for (const x of [-2.4, -1.8, -1.2, -0.6]) for (const s of [-0.45, 0.45]) M.geom(new THREE.CylinderGeometry(0.25, 0.25, 0.08, 8).toNonIndexed(), '#c0443a', x, 0.3, s, 0, 1, 1, 1, Math.PI / 2);
-    // 객차
-    M.box(2.2, 0.9, 0.86, '#2f7a44', 1.0, 0.75, 0); M.box(2.3, 0.1, 0.96, '#d8d4cc', 1.0, 1.25, 0);
-    for (let i = 0; i < 4; i++) M.box(0.3, 0.25, 0.02, '#cfe8f4', 0.3 + i * 0.48, 0.9, 0.44);
-    // 옛 화랑대역
-    M.box(1.6, 0.9, 1.0, '#efe6d4', 2.5, 0.45, -1.2); M.hanokRoof(2.0, 1.4, 0.5, '#5a4a3a', 2.5, 0.9, -1.2);
-    col(-2.8, 2.2, -0.5, 0.5); col(1.7, 3.3, -1.75, -0.65);
-    sign('화랑대 철도공원', '화랑대 철도공원 (노원구)', ['서울에 마지막까지 남아 있던 간이역, 화랑대역이에요.\n옛 증기기관차가 쉬고 있어요.'], -3, 1.4);
-  },
   // ── 마포구: 서울월드컵경기장 ──
   worldcup({ M, col, sign, marker, mini }) {
     buildWorldcupStadium({ M, col });
@@ -1208,7 +1189,6 @@ const B = {
 // 비행기 (공항·하늘)
 // 상점·내 집 건물 (shops.js)
 Object.assign(B, SHOP_BUILDERS);
-Object.assign(B, CAFE_BUILDERS);
 
 export function makePlane(body = '#ffffff', stripe = '#2f6fd8') {
   // 둥근 동체(원통 + 늘인 공 기수 + 꼬리 원뿔) · 뒤로 젖힌 날개와 엔진 · 창문 줄 · 바퀴. 기수는 +z, 동체 가운데 높이 0.75 (조종 미니게임 좌석 기준 그대로)
