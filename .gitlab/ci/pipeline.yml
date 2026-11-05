@@ -415,7 +415,8 @@ nightly-master-promotion:
   tags:
     - ec2-test
   interruptible: false
-  timeout: 5m
+  # Keep the watcher alive through the MR pipeline so failures are diagnosed and retried immediately.
+  timeout: 1h
   cache: []
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $NIGHTLY_MASTER_PROMOTION == "true"'
