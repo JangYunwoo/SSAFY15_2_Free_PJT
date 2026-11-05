@@ -21,6 +21,7 @@ import PropertyPanel from './PropertyPanel.jsx';
 import GaragePanel from './GaragePanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
 import MusicToggle from './MusicToggle.jsx';
+import LanguageSelector from './LanguageSelector.jsx';
 import MapSearch from './MapSearch.jsx';
 import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL } from '../data/mapAttribution.js';
 import CasinoPanel from './CasinoPanel.jsx';
@@ -154,7 +155,7 @@ function ZonePin() {
   );
 }
 
-export default function WorldHud({ engine, mapRef, visible, inside }) {
+export default function WorldHud({ engine, mapRef, canvasRef, visible, inside }) {
   const { t } = useI18n();
   const hud = useUi((s) => s.hud);
   const hudScale = useUi((s) => s.hudScale);
@@ -327,7 +328,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   return (
     <section id="hud" style={{ '--hud-scale': hudScale }} className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
       <div className="hud-tl">
-        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 · 같은 섬 주민 수 한 카드 → 냥 → 메뉴 → 음악 (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌)
+        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 · 같은 섬 주민 수 한 카드 → 냥 → 음악 → 언어 → 메뉴 (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌)
             주민 수를 누르면 목록 시트가 카드 밑에 이어 붙음 (ResidentsPanel) */}
         <div id="clock" className={`hud-where${residentsOpen ? ' residents-open' : ''}`} aria-label={t('hudTimePlace')}>
           <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.date?.replace(/ · 동글서울$/, '')}</small></div>
@@ -338,6 +339,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             {server === 'offline' && <em className="offline" title={t(account ? 'hudOfflineMemberTitle' : 'hudOfflineGuestTitle')}>{t(account ? 'loginRequired' : 'hudGuestPlay')}</em>}
           </button>
         </div>
+        <MusicToggle engine={engine} />
+        {!firstTutorial && <LanguageSelector mode={inside ? 'interior' : 'world'} canvasRef={canvasRef} inHud />}
         <HudMenu menuRef={worldMenu} onToggle={fitWorldMenu}>
           <summary className="pill btn-pill hud-menu-toggle"><span className="hud-ico" aria-hidden="true">☰</span>{t('hudMenu')}
             <span className="hud-menu-chevron" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M3 4.6 6 7.6 9 4.6" /></svg></span></summary>
@@ -363,7 +366,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
               <button type="button" className="pill btn-pill" onClick={() => engine?.finishHomeEdit()}>{t('hudFinishPlacement')}</button></>
             : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>{t('hudPlaceFurniture')}</button>}
         </div>}
-        <MusicToggle engine={engine} />
         {!firstTutorial && <TutorialCard engine={engine} />}
         {!casino && !firstTutorial && (account?.role !== 'ADMIN' || reviewOn) && <MainStoryCard engine={engine} />}
         {!firstTutorial && <StoryReunion engine={engine} />}
