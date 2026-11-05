@@ -63,8 +63,8 @@ export default function MapSearch({ engine }) {
       </div>}
       {selected && !mapPick && <div className="map-search-selected">
         <div role="status">📍 {selectedPlace.name} <span>{selectedPlace.cat}</span></div>
-        <button type="button" disabled={storyTutorial && !storyTutorial.ready} className={`btn green${storyTutorial ? ' story-map-guide-button' : ''}`} onClick={() => engine.startNavigation(selected.id)}>{t(storyTutorial && !storyTutorial.ready ? 'mapCheckingRemi' : 'mapGuideHere')}</button>
-        {!storyTutorial && <button type="button" className="btn green" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.startAutoWalk(selected.id)}>{gates.autoMove ? '' : '🔒 '}{t('mapAutoMoveHere')}</button>}
+        <button type="button" disabled={storyTutorial && !storyTutorial.ready} className={`btn green${storyTutorial ? ' story-map-guide-button' : ''}`} onClick={() => engine.startNavigation(selected.id)}>{t(storyTutorial && !storyTutorial.ready ? 'mapCheckingRemi' : 'mapGuideSelected')}</button>
+        {!storyTutorial && <button type="button" className="btn green" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.startAutoWalk(selected.id)}>{gates.autoMove ? '' : '🔒 '}{t('mapAutoMoveSelected')}</button>}
       </div>}
       {mapPick && <div className={`map-search-selected map-pick${mapPick.error ? ' error' : ''}`}>
         <div role="status" aria-live="polite">

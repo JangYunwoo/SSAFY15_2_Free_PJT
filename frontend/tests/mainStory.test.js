@@ -189,7 +189,7 @@ test('Remi greeting offers direct guidance and keeps the highlighted route on th
   assert.match(engineSource, /lookCode === 'karaoke'/);
   const map = readFileSync(new URL('../src/components/MapSearch.jsx', import.meta.url), 'utf8');
   assert.match(map, /story-map-guide-button/);
-  assert.match(map, /!storyTutorial && <button[\s\S]*?여기로 자동 이동/);
+  assert.match(map, /!storyTutorial && <button[\s\S]*?t\('mapAutoMoveSelected'\)/);
 });
 
 test('talking to either Remi interaction starts the story dialogue only during the active quest', () => {
@@ -374,7 +374,7 @@ test('the final completion card shows the bell reward, or explains when it was n
   const celebration = (await story.refresh()).celebration;
   assert.deepEqual(celebration.rewards, []);
   assert.match(celebration.emptyReward, /메인 스토리 완료 보상 1,000냥/);
-  assert.match(storyCardSource, /celebration\.emptyReward \|\| '별도로 지급되는 아이템 보상은 없어요\.'/);
+  assert.match(storyCardSource, /englishContent\(celebration\.emptyReward, \{ language, fallback: t\('storyNoItemReward'\) \}\) \|\| t\('storyNoItemReward'\)/);
 });
 
 test('a phase transition produces one explicit reward celebration and syncable wallet balance', async () => {

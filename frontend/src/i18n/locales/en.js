@@ -338,6 +338,8 @@ export default Object.freeze({
   mapNoResults: 'No matching place. Try another name.',
   mapViewLocation: 'View location',
   mapCheckingRemi: 'Checking Remi’s location…',
+  mapGuideSelected: 'Guide me here',
+  mapAutoMoveSelected: 'Travel here automatically',
   mapGuideHere: 'Guide me here',
   mapAutoMoveHere: 'Travel here automatically',
   mapSnapped: 'Adjusted to the nearest walkable path',
