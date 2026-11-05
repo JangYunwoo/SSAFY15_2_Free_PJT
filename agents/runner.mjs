@@ -57,7 +57,7 @@ class Jar {
 }
 
 class Agent {
-  constructor(card, base, password, grid) {
+  constructor(card, base, password, grid, config = {}) {
     this.card = card; this.base = base; this.password = password;
     this.who = card.nickname; this.jar = new Jar(); this.csrf = null;
     this.ws = null; this.stopped = false;
@@ -66,6 +66,7 @@ class Agent {
     this.away = false; this.awayUntil = 0;
     this.nextAwayAt = Date.now() + rand(this.habits.awayEveryMin, this.habits.awayEveryMin * 2) * MIN;
     this.accepts = new Map(); // 친구 신청한 사람 playerId → 수락할 시각
+    this.operators = new Set(config.operators ?? []);
   }
 
   async http(method, path, body) {
@@ -160,9 +161,9 @@ class Agent {
     }
   }
 
-  /** 친구 신청: 가끔 목록을 보고, 성격만큼 뜸 들인 뒤 수락 */
+  /** 친구 신청: 15~25초마다 목록을 보고, 운영자(config.json operators)는 바로 · 다른 사람은 성격만큼 뜸 들인 뒤 수락 */
   async friendsLoop() {
-    await sleep(rand(20, 60) * 1000 / SPEEDUP);
+    await sleep(rand(5, 15) * 1000 / SPEEDUP);
     while (!this.stopped) {
       try {
         if (this.csrf) {
@@ -170,9 +171,10 @@ class Agent {
           const now = Date.now();
           for (const f of r.json?.incoming ?? []) {
             if (!this.accepts.has(f.playerId)) {
-              const at = now + rand(...this.habits.acceptDelayMin) * MIN;
+              const operator = this.operators.has(f.nickname);
+              const at = operator ? now : now + rand(...this.habits.acceptDelayMin) * MIN;
               this.accepts.set(f.playerId, at);
-              log(this.who, `친구 신청 받음: ${f.nickname} (${Math.round((at - now) / MIN)}분 뒤 수락)`);
+              log(this.who, `친구 신청 받음: ${f.nickname} (${operator ? '운영자 — 바로 수락' : `${Math.round((at - now) / MIN)}분 뒤 수락`})`);
             }
           }
           for (const [id, at] of this.accepts) {
@@ -183,7 +185,7 @@ class Agent {
           }
         }
       } catch (err) { log(this.who, `친구 확인 오류: ${err.message}`); }
-      await sleep(rand(60, 150) * 1000 / SPEEDUP);
+      await sleep(rand(15, 25) * 1000 / SPEEDUP);
     }
   }
 
@@ -224,7 +226,8 @@ async function main() {
   const cards = loadCards(join(HERE, 'cards')).filter((c) => !only.length || only.includes(c.loginId));
   console.log(`에이전트 ${cards.length}명 → ${base}`);
   const grid = WalkGrid.load(join(HERE, 'data', 'walkgrid.json'));
-  const agents = cards.map((c) => new Agent(c, base, password, grid));
+  const config = existsSync(join(HERE, 'config.json')) ? JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8')) : {};
+  const agents = cards.map((c) => new Agent(c, base, password, grid, config));
   const quit = () => { for (const a of agents) a.stop(); setTimeout(() => process.exit(0), 500); };
   process.on('SIGINT', quit); process.on('SIGTERM', quit);
   // 한꺼번에 몰리지 않게 몇 초씩 띄워서 들어간다
