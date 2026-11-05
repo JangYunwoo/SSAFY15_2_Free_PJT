@@ -64,6 +64,24 @@ export function localizePlace(place, language) {
   };
 }
 
+const ITEM_OVERRIDES = Object.freeze({
+  LETTUCE: 'Lettuce', TOMATO: 'Tomato', STRAWBERRY: 'Strawberry',
+  CROP_LETTUCE: 'Lettuce', CROP_TOMATO: 'Tomato', CROP_STRAWBERRY: 'Strawberry', CROP_GOLDEN_STRAWBERRY: 'Golden Strawberry',
+  SEED_LETTUCE: 'Lettuce Seeds', SEED_TOMATO: 'Tomato Seeds', SEED_STRAWBERRY: 'Strawberry Seeds', FERTILIZER: 'Fertilizer', FLOWER_BOUQUET: 'Bouquet',
+  gable: 'Gable House', round: 'Round Cottage', scallop: 'Scale-Roof House',
+});
+
 export function localizeItemName(name, code, language) {
-  return englishContent(name, { language, code, fallback: 'Item' });
+  return englishContent(name, { language, code, fallback: 'Item', overrides: ITEM_OVERRIDES });
 }
+
+// 농부의마켓 부스 이름 · 고마움 한마디 (shared/marketBooths.json)
+const BOOTH_NAMES = Object.freeze({ fruit: 'Fruit', vegetable: 'Vegetable', dry: 'Dried Fish', flower: 'Flower', ricecake: 'Rice Cake', sundry: 'Sundries' });
+const BOOTH_THANKS = Object.freeze({
+  fruit: 'Thanks for the sweet fruit! The customers will love it.',
+  vegetable: 'So fresh! I\'ll put them on display right away.',
+  dry: 'What a nice fish. I\'ll dry it well and sell it!',
+  flower: 'I wrapped it nicely. Give it to a dear friend!',
+});
+export const localizeBoothName = (name, booth, language) => englishContent(name, { language, code: booth, fallback: 'Market', overrides: BOOTH_NAMES });
+export const localizeBoothThanks = (line, booth, language) => englishContent(line, { language, code: booth, fallback: 'Thank you!', overrides: BOOTH_THANKS });

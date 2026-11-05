@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import ko from '../src/i18n/locales/ko.js';
 
 // 가구점 '내 집에 놓아 보기': 가구마다 살 개수 = 모자란 만큼 (기본) + 더 · 모자란 개수 아래로는 안 내려감 · 모자람/충분 대신 수량으로
 // @covers src/game/furnitureTryRoom.js
@@ -44,7 +45,9 @@ test('buying or starting over clears the extra count', () => {
 });
 
 test('rows show counts with a quantity stepper instead of missing / enough wording', () => {
-  assert.match(view, /놓은 \{r\.count\}개 · 가진 \{r\.have\}개/);
+  assert.match(view, /t\('furnitureTryRow', \{ count: r\.count, have: r\.have, price: r\.price\.toLocaleString\(\) \}\)/);
+  assert.match(ko.furnitureTryRow, /^놓은 \{count\}개 · 가진 \{have\}개/);
   assert.match(view, /engine\.tryRoomChangeBuy\(r\.id, 1\)/);
   assert.doesNotMatch(view, /모자람 ·|가진 것으로 충분/);
+  assert.doesNotMatch(ko.furnitureTryRow, /모자람 ·|가진 것으로 충분/);
 });

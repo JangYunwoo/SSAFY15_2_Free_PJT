@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import { repairButtonText, repairRows, showRepairShop } from '../src/vehicle/repairShop.js';
 import { repairVehicle, vehicleDurability } from '../src/api/vehicleApi.js';
 import { invalidateSession } from '../src/api/v1.js';
+import { i18n } from '../src/i18n.js';
+
+i18n.set('ko');
 
 // 정비소 (13번 5장 · 10장 #9): 서버가 끄면 안 보임, 금액은 서버 값만 보여 주고 수리 요청에는 본문이 없다
 

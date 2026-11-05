@@ -139,7 +139,9 @@ test('interior: in draft mode setting furniture down does not save each time', a
 test('Delete takes the picked-up furniture out of the room without a separate recall list', () => {
   const panel = fs.readFileSync(new URL('../src/components/ShopPanel.jsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const homeEdit = panel.slice(panel.indexOf('function HomeEdit('), panel.indexOf('const TITLES ='));
-  const draftView = homeEdit.slice(homeEdit.indexOf('  return (\n    <>\n      <p className="shop-desc">가구를 누르면'));
+  const draftStart = homeEdit.indexOf("  return (\n    <>\n      <p className=\"shop-desc\">{t('shopHomeDraftDesc')}");
+  assert.ok(draftStart >= 0, '배치 판 화면을 찾음');
+  const draftView = homeEdit.slice(draftStart);
   assert.doesNotMatch(draftView, /recallFurniture|놓인 가구 빼기/);
   assert.match(draftView, /engine\.homeEditRemove\(\)/);
   const keyFn = engineSource.slice(engineSource.indexOf('  function homeEditKey(e)'), engineSource.indexOf('  function homePanelKey(e)'));
