@@ -19,6 +19,7 @@ const passport = {
 test('콘텐츠 스탬프은 서버 진행률과 상태 · 영역 필터를 보여 준다', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const mod = await vite.ssrLoadModule('/src/components/ContentPassport.jsx');
     assert.deepEqual(mod.filterPassportItems(passport.items, 'TODO').map((i) => i.code), ['MOVE_TAXI', 'COMBAT_BATTLE']);
     assert.deepEqual(mod.filterPassportItems(passport.items, 'DONE').map((i) => i.code), ['MOVE_SUBWAY', 'CASINO_TRY']);
@@ -64,6 +65,7 @@ test('메인 미션 카드는 진행이 바뀌면 여권을 다시 불러오도�
 test('여권은 다음 필수 칸과 혼자 할 때의 경로 · 길 안내를 보여 준다', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const mod = await vite.ssrLoadModule('/src/components/ContentPassport.jsx');
     const nextGoal = { code: 'COMBAT_BATTLE', areaTitle: '전투', title: '배틀로얄 한 판', objective: '잠수 없이 끝까지',
       guide: 'game:battleroyale', soloHint: '봇 연습(보통 이상)도 인정돼요.' };

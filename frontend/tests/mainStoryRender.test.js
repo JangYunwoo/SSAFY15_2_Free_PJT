@@ -9,6 +9,7 @@ import { createServer } from 'vite';
 test('Kimssafy dialogue omits the duplicate mission panel and keeps only response actions', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const [{ default: Dialog }, { i18n }] = await Promise.all([
       vite.ssrLoadModule('/src/components/Dialog.jsx'),
       vite.ssrLoadModule('/src/i18n.js'),
@@ -56,6 +57,7 @@ test('Kimssafy speaks the current main-story guidance as the dialogue line', asy
 test('Kimssafy story answers float as one top-right menu with the first answer selected', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const { default: Dialog } = await vite.ssrLoadModule('/src/components/Dialog.jsx');
     const html = renderToStaticMarkup(React.createElement(Dialog, {
       engine: { npcButton() {}, interact() {} },
@@ -86,6 +88,7 @@ test('Kimssafy story answers float as one top-right menu with the first answer s
 test('phase completion renders the reward and the confirm button without a next-phase preview or content toggle', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const { PhaseCelebration } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
     const html = renderToStaticMarkup(React.createElement(PhaseCelebration, {
       onClose() {},
@@ -176,6 +179,7 @@ test('walking race route gives the active checkpoint a readable HUD cue', async 
 test('story checklists render headings, a numbered finished-steps chip and all farming sub-steps', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const { StoryChecklist } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
     const mission = { eyebrow: '2단계 · 먹고살기', checklist: ['A', 'B', 'C', 'D', 'E', '농사', 'G'].map((label, i) => ({ code: label, label, number: i + 1, done: i < 5, active: i === 5 })) };
     const main = renderToStaticMarkup(React.createElement(StoryChecklist, { mission, label: '메인 단계' }));
@@ -230,6 +234,7 @@ test('realtor consultation offers a button and objective double-click route', as
 test('finishing a main mission shows a mission-complete card with the next mission', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const { stepDoneOf } = await vite.ssrLoadModule('/src/game/mainStory.js');
     const { announceStepDone } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
     const base = { status: 'ACTIVE', currentChapter: 2, pendingCompletionChapters: [], completedSteps: [] };
@@ -270,6 +275,7 @@ test('finishing a main mission shows a mission-complete card with the next missi
 test('finishing the hidden casino mission shows a purple jackpot card once with the bonus', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const { sideDoneOf, MainStory } = await vite.ssrLoadModule('/src/game/mainStory.js');
     const { announceSideDone } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
     const mission = { code: 'CASINO_NIGHT', title: '숨은 미션 · 강원 아일랜드의 불빛', objective: '777 슬롯', rewardCoins: 250 };
@@ -316,6 +322,7 @@ test('finishing the hidden casino mission shows a purple jackpot card once with 
 test('request missions show how to get a request with the 부탁 있어 button', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const { RequestHowTo } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
     const html = renderToStaticMarkup(React.createElement(RequestHowTo));
     assert.match(html, /aria-label="주민 부탁 받는 법"/);
