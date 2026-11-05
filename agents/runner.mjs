@@ -26,6 +26,7 @@ import { WalkGrid, Wanderer, idleHabits } from './walk.mjs';
 import { Life } from './life.mjs';
 import { Social } from './social.mjs';
 import { Chat } from './chat.mjs';
+import { Goals } from './goals.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -80,6 +81,9 @@ class Agent {
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
     this.chat = new Chat({ card, agentNames, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
+    this.goals = new Goals({ card, api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+      log: (m) => log(this.who, m), stopped: () => this.stopped });
+    this.goalsStarted = false;
     this.life.onEvent = (kind, info) => { this.social.event(kind, info); this.chat.event(kind, info); };
   }
 
@@ -163,6 +167,7 @@ class Agent {
         if (m.t === 'welcome') {
           log(this.who, `섬 입장 (${this.wander.x.toFixed(0)}, ${this.wander.z.toFixed(0)})`);
           if (!this.lifeStarted) { this.lifeStarted = true; this.life.start(); }
+          if (!this.goalsStarted) { this.goalsStarted = true; this.goals.start(); }
         }
         else if (m.t === 'reconnect') { waitHint = Number(m.in) || 1000; ws.close(); }
         else if (m.t === 'full') log(this.who, '섬이 꽉 참');
