@@ -140,6 +140,7 @@ export class Interior {
     this.editAngle = Math.PI / 4; // 집 꾸미기 시점: 바로 위가 아니라 앞 위 45도에서 비스듬히 (가구 앞모습이 보이게) · 0 이면 위에서
     this.editInset = 0; // 비스듬한 꾸미기 시점에서 화면 왼쪽을 가린 판의 몫 (0..1 · 가구점 놓아 보기) → 남은 곳에 방이 꽉 차게
     this.editFocus = { x: 0, z: 0 };
+    this.draft = false; // 회원 집 가구 배치: 놓을 때마다 저장하지 않고 모아 두었다가 한 번에 확정 (engine.commitHomeEdit)
     this.colliders = [];
     this.spots = [];
     this.buildRoom();
@@ -569,7 +570,7 @@ export class Interior {
     if (!this.placing?.from || this.placementSaving) return false;
     this.placementSaving = true;
     try {
-      if (this.propertyId) {
+      if (this.propertyId && !this.draft) {
         const saved = await this.onLayout?.(this.layout);
         if (saved?.ok === false) {
           this.lastPlacementError = saved.message;
@@ -596,8 +597,8 @@ export class Interior {
       this.lastPlacementError = max && this.layout.length >= max ? `이 집에는 가구를 ${max}개까지 놓을 수 있어요`
         : this.propertyId ? placementError(next.itemId, next.x, next.z, next.rot, this.floorLayout(), this.placementLimits, next.shelf) : layoutError([...this.layout, next]);
       if (this.lastPlacementError) return false;
-      this.placementSaving = true;
-      try {
+      if (!this.draft) this.placementSaving = true;
+      if (!this.draft) try {
         const saved = await this.onLayout?.([...this.layout, next]);
         if (saved?.ok === false) {
           this.lastPlacementError = saved.message;
@@ -642,8 +643,22 @@ export class Interior {
     p.shelf = Math.max(0, fitShelf(p.it.id, p.x, p.z, p.rot, this.floorLayout(), this.placementLimits, p.shelf));
     return true;
   }
-  pickFurnitureAt(x, y) {
-    if (!this.editMode || this.placing) return null;
+  // 꾸미기 판이 가린 화면 왼쪽 몫 (0..1): 방을 판 옆 남은 곳에 꽉 차게 · 가운데로 (가구점 놓아 보기 FurnitureTryRoom.aim 과 같음)
+  //  꾸미기 카메라는 editFocus 를 두 번 더함 (보간 목표 + WASD 이동량) → 보이는 가로 폭의 inset/4 만큼
+  aimEdit(inset) {
+    this.editInset = inset;
+    const dist = this.angledEditFit().d * (this.editZoom || 1);
+    this.editFocus.x = -inset / 4 * 2 * dist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.aspect;
+  }
+  // 꾸미기 중 놓는 가구를 방에서 뺌 (옮기던 가구도 → 회원 집 한 번에 확정 배치)
+  discardPlacing() {
+    const p = this.placing; if (!p || this.placementSaving) return;
+    this.scene.remove(p.ghost);
+    this.placing = null;
+  }
+  // evenPlacing: 놓는 중에도 놓인 가구를 고름 (회원 집 한 번에 확정 배치: 지금 가구를 그 자리에 두고 다른 가구를 집음)
+  pickFurnitureAt(x, y, evenPlacing = false) {
+    if (!this.editMode || (this.placing && !evenPlacing)) return null;
     this.camera.updateMatrixWorld();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(x, y), this.camera);
