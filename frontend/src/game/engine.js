@@ -1146,7 +1146,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function where(place, x, z) {
     if (place==='mini:construction') return '🏗️ 서울아레나 건설 중';
     if (place === RACING_PLACE) return '🏎️ 레이싱 센터에서 달리는 중';
-    if (place?.startsWith('space:')) return '🏡 주민 부동산 방문 중';
+    if (place?.startsWith('space:')) { // 집 안: 집주인 이름 (배치형 단독주택 · 아파트 · 오피스텔 세대) · 모르면 '주민의 집'
+      const id = place.slice(6), owner = placedHomes.list().find((h) => h.spaceId === id)?.ownerName || residences.ownerOfSpace(id);
+      return `🏡 ${owner || '주민'}의 집`;
+    }
     if (place === 'train') return '🚃 순환열차 타는 중';
     if (place === 'boat') return '🚤 수상택시 타는 중';
     if (place === 'tour') return '🔭 남산타워 전망대 구경 중';
