@@ -340,7 +340,7 @@ class Relay:
             try:
                 status, job = post(f"{self.base}/claim", {"kinds": kinds, "minAgeMs": self.min_age_ms, "status": self.status()},
                                    self.headers, CLAIM_TIMEOUT)
-            except (urllib.error.URLError, TimeoutError, OSError) as e:
+            except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as e:
                 wait = backoff.next()
                 log.warning("[%s] 게임 서버에 연결 못 함 (%s), %d초 뒤 다시", tag, type(e).__name__, wait)
                 time.sleep(wait)
