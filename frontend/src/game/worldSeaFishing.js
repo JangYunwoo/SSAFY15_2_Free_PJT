@@ -152,7 +152,7 @@ export class WorldSeaFishing {
     this.hud.className = 'sea-fishing-hud';
     this.hud.hidden = true;
     this.hud.innerHTML = '<div class="sea-fishing-card" hidden></div><div class="sea-fishing-message"></div><div class="sea-fishing-meter"><i></i></div>'
-      + '<div class="sea-fishing-mash" hidden><div class="sea-fishing-mash-bars">'
+      + '<div class="sea-fishing-mash" hidden><kbd class="sea-fishing-mash-key" aria-hidden="true">Space</kbd><div class="sea-fishing-mash-bars">'
       + '<div class="sea-fishing-mash-fill"><i></i></div><div class="sea-fishing-mash-time"><i></i></div></div><span class="sea-fishing-mash-count"></span></div>';
     hudParent.appendChild(this.hud);
     // 낚시 안내(메시지 · 힘 막대 · 연타 · 잡은 물고기 카드)의 높이 → CSS --sea-fishing-h: 그 위로 E 칩(낚시 그만하기)을 띄움 (2026-11-02: 둘이 붙어 보임)

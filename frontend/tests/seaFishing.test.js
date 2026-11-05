@@ -11,6 +11,11 @@ import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
 
 const map = new SeoulMap();
 
+test('the fishing mash card shows a Space keycap to the left of the progress bars', () => {
+  const source = readFileSync(new URL('../src/game/worldSeaFishing.js', import.meta.url), 'utf8');
+  assert.match(source, /class="sea-fishing-mash" hidden><kbd class="sea-fishing-mash-key" aria-hidden="true">Space<\/kbd><div class="sea-fishing-mash-bars"/);
+});
+
 test('a saved story catch starts the market route once after the showcase', async () => {
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   const setup = engine.slice(engine.indexOf('  let pendingFishMarketGuide'), engine.indexOf('  let seaFishingView'));
