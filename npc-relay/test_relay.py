@@ -25,6 +25,28 @@ def make(**env: str) -> relay.Relay:
     return r
 
 
+class ReconnectTest(unittest.TestCase):
+    def test_proxy_html_response_retries_then_processes_next_job(self):
+        import json
+        from unittest.mock import patch
+
+        r = make()
+        r.kinds = lambda lane: ["chat"]
+        responses = [
+            json.JSONDecodeError("Not JSON", "<html>502 Bad Gateway</html>", 0),
+            (200, {"jobId": "reconnected", "kind": "chat"}),
+            (200, {}),
+            KeyboardInterrupt(),
+        ]
+        with patch.object(relay, "post", side_effect=responses) as post, \
+                patch.object(relay.time, "sleep") as sleep, \
+                patch.object(r, "chat", return_value={"content": "hello"}):
+            with self.assertRaises(KeyboardInterrupt):
+                r.loop("chat", 0)
+        sleep.assert_called_once_with(relay.RETRY_SECONDS)
+        self.assertTrue(post.call_args_list[2].args[0].endswith("/reconnected/complete"))
+
+
 class PickModelTest(unittest.TestCase):
     def test_server_name_without_override(self):
         r = make()
