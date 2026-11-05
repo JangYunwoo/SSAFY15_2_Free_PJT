@@ -18,6 +18,7 @@ import { buildCityHall } from './cityHall.js';
 import { buildDdp } from './ddpBuilding.js';
 import { buildKaraoke, buildClawShop } from './hongdaeShops.js';
 import { LANDMARK_SITES } from '../data/landmarkSites.js';
+import { ASSEMBLY_SHIFT, ASSEMBLY_BUSHES } from './assemblyYard.js';
 import { giraffeGeometry } from './animalModels.js';
 import { hallOfFame } from './racingTitles.js';
 import { signTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
@@ -902,10 +903,17 @@ const B = {
     sign('가산디지털단지', 'G밸리 가산디지털단지 (금천구)', ['옛 구로공단이 IT 회사들이 모인\n가산디지털단지로 바뀌었어요.'], 1.4, 2.2);
   },
   // ── 영등포구: 국회의사당 · 63빌딩 ──
-  assembly({ M, col, sign, add, world, l }) {
+  // 모델은 부지 가운데에서 서쪽으로 ASSEMBLY_SHIFT (부지 칸은 그대로): 서쪽 2호선 고가와 동쪽 마포대교 진입 차도 사이 가운데
+  //  뒤(북쪽) · 양옆은 꽃 핀 동백 덤불로 두름 (seongsuYard.js) · 앞 계단 · 깃발 · 동쪽 출입구 자리(landmarkSites door)는 비움
+  assembly({ M, col, colC, sign, add, world, l, g }) {
+    const ox = ASSEMBLY_SHIFT;
+    g.position.x += ox;
     assemblyHall({ M, add, world, l }); // 계단 · 열주 · 청동 돔 · 태극기 (landmarkDetails.js)
-    col(-2.6, 2.6, -1.9, 2.0);
-    sign('국회의사당', '국회의사당 (영등포구)', ['초록 돔 지붕의 국회의사당이에요.\n여의도는 한강 한가운데 있는 섬이에요.', '봄이면 윤중로에 벚꽃이 가득!'], 1.8, 2.4);
+    col(-2.6 + ox, 2.6 + ox, -1.9, 2.0);
+    const bush = [], colS = (x, z, r) => colC(x + ox, z, r);
+    ASSEMBLY_BUSHES.forEach(([x, z, k], i) => camelliaBush(M, colS, bush, x, z, k, i * 3 + 1));
+    leafMesh(add, bush, 'bush', 0.86);
+    sign('국회의사당', '국회의사당 (영등포구)', ['초록 돔 지붕의 국회의사당이에요.\n여의도는 한강 한가운데 있는 섬이에요.', '봄이면 윤중로에 벚꽃이 가득!'], 1.8 + ox, 2.4);
   },
   b63({ M, col, sign, marker, mini }) {
     b63Building({ M }); // 금빛 사다리꼴 한 덩어리 · 층 띠 · 계단식 꼭대기 (landmarkDetails.js)
