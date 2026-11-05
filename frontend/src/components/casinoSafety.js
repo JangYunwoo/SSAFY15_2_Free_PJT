@@ -1,5 +1,5 @@
 export const CASINO_RTP_NOTICE = '카지노는 평균적으로 돈을 잃는 오락이에요 (100냥 걸면 평균 92냥이 돌아와요).';
-export const BLACKJACK_MIN_WAGER = 10;
+export const BLACKJACK_MIN_WAGER = 1;
 
 const n = (value) => Number(value).toLocaleString('ko-KR');
 

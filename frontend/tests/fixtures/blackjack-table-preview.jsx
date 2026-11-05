@@ -31,7 +31,7 @@ const members = names.slice(0, count).map((nickname, index) => {
 const room = {
   roomId: 'preview', roomName: '로컬 미리보기 테이블', roundNo: 7, phase, solo: false, host: true, playing: true,
   me: 'p0', turnPlayerId: phase === 'PLAYING' ? (count > 1 ? 'p1' : 'p0') : null,
-  deadlineAt: new Date(Date.now() + 600000).toISOString(), currency: 'CHIP', chipBalance: 10500, minWager: 10,
+  deadlineAt: new Date(Date.now() + 600000).toISOString(), currency: 'CHIP', chipBalance: 10500, minWager: 1,
   myWager: members[0].wager, myStatus: members[0].status,
   dealerCards: dealt ? (phase === 'COMPLETE' ? [11, 18, 3] : [11, null]) : [], dealerCardCount: dealt ? (phase === 'COMPLETE' ? 3 : 2) : 0,
   dealerTotal: dealt ? (phase === 'COMPLETE' ? 20 : 10) : null, members,
