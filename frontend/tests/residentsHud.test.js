@@ -11,7 +11,7 @@ test('resident count lives in the clock card next to the district, not in the co
   assert.match(zone, /className="zone-name"/);
   assert.match(zone, /<span id="zoneP"><ZonePin \/><span className="zone-name">/, 'drawn pin in front of the place name');
   assert.doesNotMatch(zone, /id="area"/, 'no 강북 · 강남 · 실내 chip: the place name alone is enough and stays on one row');
-  assert.match(zone, /<ResidentsPanel engine=\{engine\} onOpenChange=\{setResidentsOpen\} \/>/);
+  assert.match(zone, /<ResidentsPanel onOpenChange=\{setResidentsOpen\} \/>/);
   const row = hud.slice(hud.indexOf('className="hud-status-row"'), hud.indexOf('<HudMenu'));
   assert.doesNotMatch(row, /ResidentsPanel/);
   assert.match(hud, /id="clock" className=\{`hud-where\$\{residentsOpen \? ' residents-open' : ''\}`\}/);

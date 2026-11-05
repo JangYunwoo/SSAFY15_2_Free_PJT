@@ -8,7 +8,7 @@
 //    주민이 나가면(leave · 연결 끊김 · 다시 접속) 차도 같이 지움 → 유령 차가 남지 않음
 //  - 주민이 그린 탈것을 소환 중이면(dv) 그 몸통으로 그림 (RemoteCar.setDrawn)
 //  - 친구 차에 동승 중인 주민(on = 운전자 id)은 숨기고, 운전자 이름표를 "🚗 운전자 · 동승자" 로 합침 (rideAlong.js)
-//  - 로그인 주민은 vk(보이스 identity = player:<uuid>)를 가짐
+//  - 로그인 주민은 vk(안정 identity = player:<uuid> · 협동 공사장에서 생김새 찾기)를 가짐
 //  - id 는 공개 번호: 다시 붙어도 같음 (서버 다듬기 S1). 탭을 숨긴 주민(aw · away)은 이름표 앞에 💤
 //  - 거리로 거르기 (S5): 서버는 80m 안은 0.1초마다, 200m 안은 0.5초마다(hz:2 → 보간을 늦춰 끊김 없이), 그 밖은 안 보낸다.
 //    5초마다 오는 roster 에 있는 주민은 "멂" → 사람은 숨기고 대강 자리로 미니맵 · 목록만 (퇴장 알림 없음). 다시 state 가 오면 보임
@@ -539,13 +539,6 @@ export class Others {
     this.listKey = key;
     ui.set({ residents: rows });
     ui.merge('net', { count: rows.length });
-  }
-
-  // 🎙️ 보이스 거리 판정용: 로그인 주민만 (vk = 서버가 준 안정 identity). 보간된 지금 위치 · 있는 곳
-  voiceRemotes() {
-    const out = [];
-    for (const r of this.list.values()) if (r.vk && r.buf.length) out.push({ id: r.id, vk: r.vk, x: r.av.root.position.x, z: r.av.root.position.z, place: r.place });
-    return out;
   }
 
   // 미니맵 점

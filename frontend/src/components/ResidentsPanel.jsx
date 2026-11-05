@@ -30,17 +30,15 @@ function ResidentsIcon() {
 }
 
 // 👥 같은 섬 주민 수 (왼쪽 위 날짜 카드 아랫줄 오른쪽 · WorldHud #zoneP) · 누르면 카드 밑에 이어 붙은 시트로 누가 어디 있는지
-//  🎙️ 보이스를 켰으면 말하는 중 표시와 개별 음소거 · 시트는 밖을 누르거나 Esc 로 닫힘 · onOpenChange 로 카드 모서리를 폄
-export default function ResidentsPanel({ engine, onOpenChange }) {
+//  시트는 밖을 누르거나 Esc 로 닫힘 · onOpenChange 로 카드 모서리를 폄
+export default function ResidentsPanel({ onOpenChange }) {
   const net = useUi((s) => s.net);
   const residents = useUi((s) => s.residents);
-  const voice = useUi((s) => s.voice);
   const myLook = useUi((s) => s.player?.look);
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false); // 닫히는 애니메이션 동안만 시트를 남겨 둠
   const root = useRef(null);
   const online = net.status === 'online';
-  const voiceOn = voice.status !== 'off';
   const shown = open && online;
   useEffect(() => { onOpenChange?.(shown || closing); }, [shown, closing, onOpenChange]);
   const close = () => { setOpen(false); setClosing(true); }; // 열려 있을 때만 불림 (칩 · 밖 누르기 · Esc)
@@ -71,25 +69,16 @@ export default function ResidentsPanel({ engine, onOpenChange }) {
           <h3>같은 섬 주민들</h3>
           <ul>
             {residents.map((r) => {
-              const speaking = r.me ? voice.talking : !!r.vk && voice.speaking.includes(r.vk);
-              const muted = !!r.vk && voice.muted.includes(r.vk);
               return (
-                <li key={r.id} className={`${r.me ? 'me' : ''}${speaking ? ' speaking' : ''}`}>
+                <li key={r.id} className={r.me ? 'me' : ''}>
                   {/* 프로필 얼굴 (꾸민 모습 그대로) · 생김새를 모르면 윗옷 색 점 */}
                   {(r.me ? myLook : r.look) ? <Portrait look={r.me ? myLook : r.look} size={28} className="resident-face" /> : <i style={{ background: r.shirt || 'var(--accent)' }} />}
-                  <b>{r.name}{r.me && <small> (나)</small>}{voiceOn && speaking && <em className="voice-speaking" role="img" aria-label="말하는 중" title="말하는 중">🔊</em>}</b>
+                  <b>{r.name}{r.me && <small> (나)</small>}</b>
                   <span>{r.where}</span>
                   {/* 목록 열기·닫기 버튼과 따로: 클릭이 위로 번지지 않게 */}
                   {!r.me && r.member && (
                     <button type="button" className="resident-report" aria-label={`${r.name} 신고`} title="이 주민 신고"
                       onClick={(e) => { e.stopPropagation(); openReport(r.id, r.name); }}>🚩</button>
-                  )}
-                  {voiceOn && !r.me && r.vk && (
-                    <button type="button" className={`voice-mute${muted ? ' on' : ''}`} aria-pressed={muted}
-                      aria-label={muted ? `${r.name} 음소거 풀기` : `${r.name} 음소거`} title={muted ? '이 주민 소리 다시 듣기' : '이 주민 소리 끄기'}
-                      onClick={(e) => { e.stopPropagation(); engine?.voiceMute(r.vk, !muted); }}>
-                      {muted ? '🔇' : '🔈'}
-                    </button>
                   )}
                 </li>
               );
