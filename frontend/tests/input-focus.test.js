@@ -21,7 +21,7 @@ function fixture(mode = 'world') {
     movementAccess: () => navigationControls(state, { dialog: context.dialog }),
     MOVE_KEYS: ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
     PTT_KEY: 'KeyB', NOTEBOOK_KEY: 'KeyJ', voice: { active: false, setPushToTalk() {} },
-    tour: null, firstTut: null, cab: null, subway: null, trainRide: null, navigation: null, boatGuide: null, goal: null, homePlacing: null, seaFishing: { active: false },
+    tour: null, firstTut: null, cab: null, subway: null, trainRide: null, navigation: null, boatGuide: null, goal: null, homePlacing: null, follow: null, seaFishing: { active: false },
     interior: {}, ride: { req: null, riding: false }, car: { driving: false }, taxi: { riding: false }, seated: false,
     hideHint() {}, jump: () => actions.push('jump'), interact: () => actions.push('interact'),
     api: { requestExit() { state.exitConfirm = true; actions.push('requestExit'); } },
