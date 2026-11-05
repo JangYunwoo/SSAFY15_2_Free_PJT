@@ -6,7 +6,6 @@ import { MarketBuy, MyWorks, Earnings } from './MarketTabs.jsx';
 import CreatorStudio from './CreatorStudio.jsx';
 import CustomizationShop from './CustomizationShop.jsx';
 import DrawingStudio from './DrawingStudio.jsx';
-import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ServerMarket from './ServerMarket.jsx';
 import Wardrobe from './Wardrobe.jsx';
 import { quickPick, verifySeed } from '../game/lottery.js';
@@ -269,27 +268,55 @@ function Bank({ engine, player }) {
   );
 }
 
-// 내 집: 가진 가구 놓기 (회원 집은 그 집의 기본 가구 개수만큼)
+// 내 집: 가진 가구 놓기 (회원 집은 그 집의 기본 가구 개수만큼) · 고르면 바로 놓기 시작 (따로 '배치하기' 단추 없음)
+//  회원 집: 가구점 '내 집에 놓아 보기'처럼 판은 왼쪽 · 방은 판 옆 남은 곳 · 판을 연 채로 여러 가구를 놓고 배치 확정으로 한 번에 저장 (E 없이)
 function HomeEdit({ engine, player }) {
-  const [selected, setSelected] = useState(null);
   const [category, setCategory] = useFurnitureCategory();
+  const [busy, setBusy] = useState(false);
   const home = useUi((s) => s.home);
+  const placing = useUi((s) => s.placing);
+  const draft = !!home && !!engine.homeEditDraft?.();
+  useEffect(() => { if (!draft) return undefined; engine.homeEditPanel(true); return () => engine.homeEditPanel(false); }, [engine, draft]);
   const inv = home ? home.allowance : player.inventory || {}, house = home ? engine.homeLayout() : player.house || [];
-  const mine = itemsOf('furniture').filter((it) => (inv[it.id] || 0) - house.filter((h) => h.itemId === it.id).length > 0);
-  return (
+  const placed = (id) => house.filter((h) => h.itemId === id).length + (draft && placing?.itemId === id ? 1 : 0);
+  // 회원 집: 다 놓은 가구도 목록에 (놓는 중인 마지막 하나가 사라지지 않게) · 그 밖: 더 놓을 수 있는 가구만
+  const mine = itemsOf('furniture').filter((it) => (draft ? (inv[it.id] || 0) > 0 : (inv[it.id] || 0) - placed(it.id) > 0));
+  const act = async (fn) => { setBusy(true); try { await fn(); } finally { setBusy(false); } }; // 끝나면 다시 그려 놓인 개수를 새로
+  const cards = <>
+    {mine.length > 0 && <FurnitureCategoryTabs items={mine} value={category} onChange={setCategory} />}
+    <div className="item-grid">
+      {mine.length ? mine.filter(inFurnitureCategory(category)).map((x) => {
+        const left = (inv[x.id] || 0) - placed(x.id);
+        return <Card key={x.id} it={x} sel={draft && placing?.itemId === x.id} badge={left > 0 ? `${left}개 놓을 수 있어요` : '다 놓았어요'}
+          onClick={() => (draft ? act(() => engine.homeEditPlace(x.id)) : engine.startPlacing(x.id))} />;
+      }) : <p className="shop-empty">가진 가구가 없어요. 논현동 가구점에서 사 오세요!</p>}
+    </div>
+  </>;
+  if (!draft) return (
     <>
       <p className="shop-desc">{home
-        ? '가구를 선택한 뒤 WASD로 움직이고 E로 놓거나 R로 돌리세요. 놓인 가구는 클릭해서 옮길 수 있어요.'
+        ? '가구를 고르면 방에 나타나요. WASD로 움직이고 E로 놓거나 R로 돌리세요. 놓인 가구는 클릭해서 옮길 수 있어요.'
         : '놓을 가구를 고르면 내 앞에 나타나요. E 놓기 · R 돌리기 · 놓인 가구 앞에서 E로 옮기기'}</p>
-      {mine.length > 0 && <FurnitureCategoryTabs items={mine} value={category} onChange={setCategory} />}
-      <div className="item-grid">
-        {mine.length ? mine.filter(inFurnitureCategory(category)).map((x) => {
-          const left = (inv[x.id] || 0) - house.filter((h) => h.itemId === x.id).length;
-          return <Card key={x.id} it={x} sel={selected === x.id} onClick={(event) => { keepFurniturePanelSize(event); setSelected(x.id); }} badge={left > 0 ? `${left}개 놓을 수 있어요` : '다 놓았어요'} />;
-        }) : <p className="shop-empty">가진 가구가 없어요. 논현동 가구점에서 사 오세요!</p>}
-      </div>
-      {selected && <><FurniturePreview itemId={selected} /><button className="btn green" disabled={(inv[selected] || 0) <= house.filter((h) => h.itemId === selected).length} onClick={() => engine.startPlacing(selected)}>이 가구 배치하기</button></>}
+      {cards}
       {house.length > 0 && <div><p>배치된 가구 회수</p>{house.map((item, index) => <button className="btn" key={item.id || index} onClick={() => engine.recallFurniture(index)}>{ITEMS[item.itemId]?.name || item.itemId} 회수</button>)}</div>}
+    </>
+  );
+  return (
+    <>
+      <p className="shop-desc">가구를 누르면 방에 바로 나타나요. 여러 가구를 놓아 두고 배치 확정을 누르면 한 번에 저장돼요.</p>
+      <p className="shop-hint">{placing
+        ? `${placing.name} 놓는 중 · 바닥 클릭 또는 WASD로 옮기기 · R 돌리기${placing.tabletop ? ' · T 선반 단' : ''} · 다른 가구를 고르면 그 자리에 놓여요 · Esc 그만 · Delete 빼기`
+        : '아래에서 가구를 누르면 방에 나타나요. 놓인 가구를 클릭하면 다시 옮길 수 있어요. WASD로 방을 둘러봐요.'}</p>
+      <section className="fit-tried" aria-label="방에 놓인 가구">
+        <div className="fit-tried-head"><b>{home.name} · 놓인 가구 {house.length + (placing ? 1 : 0)}개</b>
+          <button type="button" className="btn" disabled={busy} onClick={() => act(() => engine.homeEditReset())}>처음으로</button></div>
+        <div className="fit-total">
+          <span>확정하기 전에는 저장되지 않아요</span>
+          <button type="button" className="btn big green" disabled={busy} onClick={() => act(() => engine.homeEditCommit())}>배치 확정</button>
+        </div>
+      </section>
+      {cards}
+      {house.length > 0 && <div><p>놓인 가구 빼기</p>{house.map((item, index) => <button type="button" className="btn" key={index} disabled={busy} onClick={() => act(() => engine.recallFurniture(index))}>{ITEMS[item.itemId]?.name || item.itemId} 빼기</button>)}</div>}
     </>
   );
 }
