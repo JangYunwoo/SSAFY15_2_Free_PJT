@@ -92,7 +92,8 @@ const spots = [];
 for (const l of LANDMARKS) {
   const door = l.door ? { x: l.x + l.door[0], z: l.z + l.door[1] } : { x: l.x, z: l.z + l.hd };
   const p = nearest(door.x, door.z);
-  if (p) spots.push({ id: l.id, x: p.x, z: p.z });
+  // lx, lz: 명소 가운데 — 도착하면 그쪽을 바라봄 (구경하는 것처럼)
+  if (p) spots.push({ id: l.id, x: p.x, z: p.z, lx: l.x, lz: l.z });
 }
 
 const out = {
