@@ -25,7 +25,7 @@ AGENT_ONLY=daesan01 node agents/runner.mjs   # 한 명만 (loginId)
 서버에 접속해서 아래를 그대로 붙여 넣는다. 처음엔 비밀번호를 한 번 묻는다. 새 버전으로 바꿀 때도 똑같이 다시 돌린다.
 
 ```bash
-cd /srv/s15p31b206 && git fetch origin master && git show origin/master:agents/ops/install-ec2.sh > /tmp/install-agents.sh   && bash /tmp/install-agents.sh
+cd /srv/s15p31b206 && git fetch origin +master:refs/remotes/origin/master && git show origin/master:agents/ops/install-ec2.sh > /tmp/install-agents.sh   && bash /tmp/install-agents.sh
 ```
 
 - Docker 안에서 돈다 (CPU 0.5 · 메모리 256MB). 서버가 다시 켜져도 저절로 켜진다.
