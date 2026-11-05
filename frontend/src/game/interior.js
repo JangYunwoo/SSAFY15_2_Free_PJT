@@ -335,20 +335,8 @@ export class Interior {
   // ---------- 가게별 꾸밈 ----------
   build_boutique() {
     const S = this.scene;
-    // 옷걸이 행거 + 진열된 옷
-    for (const sx of [-1, 1]) {
-      const x = sx * 3.3;
-      for (const dz of [-1.2, 1.2]) box(0.08, 1.7, 0.08, '#3b3b44', x, 0.85, dz, S);
-      box(0.06, 0.06, 2.5, '#3b3b44', x, 1.7, 0, S);
-      const tops = Object.values(ITEMS).filter((it) => it.kind === 'top');
-      for (let i = 0; i < 4; i++) {
-        const it = tops[(i + (sx > 0 ? 4 : 0)) % tops.length];
-        box(0.12, 0.8, 0.6, it.colors[0], x, 1.2, -0.9 + i * 0.6, S);
-      }
-      this.rect(x - 0.3, x + 0.3, -1.4, 1.4);
-    }
-    // 마네킹 2개 (모자·안경)
-    for (const [x, z, col] of [[-1.7, 0.6, '#ffd166'], [1.7, 0.6, '#c3a6ff']]) {
+    // 마네킹 2개 — 가운데 시야를 가리지 않게 양옆 벽 쪽 (옷걸이 행거는 없앰)
+    for (const [x, z, col] of [[-3.7, 0.3, '#ffd166'], [3.7, 0.3, '#c3a6ff']]) {
       const g = new THREE.Group(); g.position.set(x, 0, z); S.add(g);
       box(0.5, 0.08, 0.5, '#3b3b44', 0, 0.04, 0, g);
       box(0.06, 0.9, 0.06, '#3b3b44', 0, 0.5, 0, g);
