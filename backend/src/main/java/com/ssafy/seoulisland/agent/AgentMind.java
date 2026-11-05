@@ -250,6 +250,73 @@ public class AgentMind {
 
     // ---------- 관리자 ----------
 
+    /** 최근 행동·채팅·판단 숫자와 일반 유저 채팅 통계 비교. 원문은 내보내지 않는다. */
+    public Map<String, Object> metrics(int hours) {
+        int window = Math.max(1, Math.min(24 * 30, hours));
+        Instant since = clock.instant().minus(Duration.ofHours(window));
+        List<Map<String, Object>> configured = accounts.players();
+        var agentIds = configured.stream().map(x -> (UUID) x.get("playerId")).collect(java.util.stream.Collectors.toSet());
+        List<Map<String, Object>> chats = db.sql("""
+                SELECT player_id, count(*) AS n, avg(char_length(text)) AS avg_len,
+                       CASE WHEN count(*) > 1 THEN extract(epoch FROM (max(at)-min(at))) * 1000 / (count(*)-1) END AS avg_gap_ms
+                FROM island_chat_history WHERE at >= ? GROUP BY player_id
+                """).param(java.sql.Timestamp.from(since)).query((rs, i) -> {
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("playerId", rs.getObject("player_id", UUID.class));
+            x.put("count", rs.getLong("n"));
+            x.put("avgLength", rs.getDouble("avg_len"));
+            x.put("avgGapMs", rs.getObject("avg_gap_ms") == null ? null : rs.getDouble("avg_gap_ms"));
+            return x;
+        }).list();
+        List<Map<String, Object>> humans = chats.stream().filter(x -> !agentIds.contains(x.get("playerId"))).toList();
+        double humanChats = humans.stream().mapToLong(x -> (Long) x.get("count")).average().orElse(0);
+        double humanLength = humans.stream().mapToDouble(x -> (Double) x.get("avgLength")).average().orElse(0);
+        double humanGap = humans.stream().filter(x -> x.get("avgGapMs") != null).mapToDouble(x -> (Double) x.get("avgGapMs")).average().orElse(0);
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Map<String, Object> configuredAgent : configured) {
+            UUID id = (UUID) configuredAgent.get("playerId");
+            Map<String, Object> chat = chats.stream().filter(x -> id.equals(x.get("playerId"))).findFirst().orElse(Map.of());
+            Map<String, Object> decisions = db.sql("""
+                    SELECT count(*) AS total, count(*) FILTER (WHERE decided_by='ai') AS ai,
+                           count(*) FILTER (WHERE result IS NOT NULL) AS completed,
+                           coalesce(avg(latency_ms) FILTER (WHERE latency_ms IS NOT NULL),0) AS avg_ms
+                    FROM agent_decisions WHERE player_id=? AND created_at>=?
+                    """).params(id, java.sql.Timestamp.from(since)).query((rs, i) -> Map.<String, Object>of(
+                    "total", rs.getLong("total"), "ai", rs.getLong("ai"), "completed", rs.getLong("completed"),
+                    "avgLatencyMs", rs.getDouble("avg_ms"))).single();
+            Map<String, Object> journal = db.sql("""
+                    SELECT count(*) FILTER (WHERE kind='did') AS actions,
+                           count(DISTINCT activity) FILTER (WHERE kind='did') AS variety,
+                           coalesce(sum(coins) FILTER (WHERE kind='did'),0) AS coins
+                    FROM agent_journal WHERE player_id=? AND created_at>=?
+                    """).params(id, java.sql.Timestamp.from(since)).query((rs, i) -> Map.<String, Object>of(
+                    "actions", rs.getLong("actions"), "variety", rs.getLong("variety"), "coinChange", rs.getLong("coins"))).single();
+            long actionCount = (Long) journal.get("actions");
+            long variety = (Long) journal.get("variety");
+            long total = (Long) decisions.get("total");
+            long completed = (Long) decisions.get("completed");
+            long chatCount = chat.isEmpty() ? 0 : (Long) chat.get("count");
+            int score = 20;
+            score += Math.min(25, actionCount * 2);
+            score += Math.min(20, variety * 5);
+            score += total == 0 ? 0 : (int) Math.round(20.0 * completed / total);
+            if (humanChats == 0 || chatCount <= Math.max(30, humanChats * 2)) score += 10;
+            if (chatCount == 0 || humanLength == 0 || Math.abs((Double) chat.get("avgLength") - humanLength) <= 20) score += 5;
+            Map<String, Object> row = new LinkedHashMap<>(configuredAgent);
+            row.put("humanLikeScore", Math.min(100, score));
+            row.put("chat", chat.isEmpty() ? Map.of("count", 0) : chat);
+            row.put("decisions", decisions);
+            row.put("activity", journal);
+            rows.add(row);
+        }
+        Map<String, Object> baseline = new LinkedHashMap<>();
+        baseline.put("activeUsers", humans.size());
+        baseline.put("avgChats", humanChats);
+        baseline.put("avgLength", humanLength);
+        baseline.put("avgGapMs", humanGap);
+        return Map.of("windowHours", window, "humanBaseline", baseline, "agents", rows);
+    }
+
     /** 관리자 화면: 에이전트마다 지갑 · 최근 판단(고른 것 → 이유 → 근거 → 결과) · 최근 일기 · 7일 활동별 숫자 */
     public Map<String, Object> overview(int limit) {
         int n = Math.max(1, Math.min(100, limit));
