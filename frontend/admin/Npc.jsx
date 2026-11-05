@@ -166,8 +166,42 @@ export default function Npc() {
       )}
 
       <NpcBrainLog />
+      <AgentUsersLog />
       <NpcVoiceLab />
     </section>
+  );
+}
+
+function AgentUsersLog() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    setError('');
+    call('GET', '/admin/agents?limit=20').then(setData).catch((e) => setError(why(e)));
+  }, []);
+  useEffect(load, [load]);
+  return (
+    <>
+      <h3>AI 에이전트 유저</h3>
+      {error && <p className="error">{error}</p>}
+      <div className="row">
+        <button type="button" className="ghost" onClick={load}>새로고침</button>
+        {data && <span className="muted">판단 AI {data.aiOnline ? '켜짐' : '꺼짐 · 규칙으로 동작'}</span>}
+      </div>
+      {!data ? <p className="muted">불러오는 중…</p> : data.agents.length === 0 ? <p className="muted">설정된 에이전트 계정이 없어요.</p> : data.agents.map((agent) => (
+        <div key={agent.playerId} className="card">
+          <h4>{agent.nickname} <small className="muted">{agent.loginId} · {agent.coins ?? 0}냥</small></h4>
+          <table>
+            <thead><tr><th>시각</th><th>고른 것</th><th>이유</th><th>누가</th><th>결과</th></tr></thead>
+            <tbody>{(agent.decisions || []).slice(0, 8).map((d) => (
+              <tr key={d.id}><td>{when(d.at)}</td><td><code>{d.picked}</code></td><td>{d.reason}</td><td>{d.by === 'ai' ? 'AI' : '규칙'}</td><td>{d.result || '진행 중'}</td></tr>
+            ))}</tbody>
+          </table>
+          <p className="muted">최근 일기: {(agent.journal || []).slice(0, 5).map((j) => j.summary).join(' · ') || '없음'}</p>
+          <p className="muted">7일 활동: {(agent.stats || []).map((s) => `${s.activity} ${s.times}번`).join(' · ') || '없음'}</p>
+        </div>
+      ))}
+    </>
   );
 }
 
