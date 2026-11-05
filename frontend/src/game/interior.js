@@ -35,6 +35,71 @@ export const FLOOR2_X = 200; // 2층 방 가운데 x (1층은 0)
 const WALL_H = 3.4;
 const _camPos = new THREE.Vector3(), _camLook = new THREE.Vector3(), _fPos = new THREE.Vector3(), _fLook = new THREE.Vector3();
 
+// ---------- 성수 옷가게 전신 마네킹 (얼굴 없는 아이보리 몸 + 옷 한 벌 · 앞 = +z) ----------
+const MQ_SKIN = '#f3e6d6', MQ_STAND = '#3b3b44', MQ_GOLD = '#d9b26a';
+function mqMesh(geo, color, x, y, z, parent, rot) {
+  const m = new THREE.Mesh(geo, toonMat(color));
+  m.position.set(x, y, z); if (rot) m.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0);
+  m.castShadow = true; parent.add(m);
+  return m;
+}
+const mqCyl = (rt, rb, h, color, x, y, z, p, rot) => mqMesh(new THREE.CylinderGeometry(rt, rb, h, 16), color, x, y, z, p, rot);
+const mqBall = (r, color, x, y, z, p, s) => { const m = mqMesh(new THREE.SphereGeometry(r, 16, 12), color, x, y, z, p); if (s) m.scale.set(...s); return m; };
+
+/** outfit: 'casual' (베레모 · 노란 카디건 · 청바지 · 토트백) | 'dress' (선글라스 · 진주 목걸이 · 보라 원피스 · 리본 벨트 · 미니백) */
+function mannequin(outfit) {
+  const g = new THREE.Group(), dress = outfit === 'dress';
+  const top = dress ? '#c3a6ff' : '#ffd166', legs = dress ? MQ_SKIN : '#5b7fb5', shoes = dress ? '#ff8fa3' : '#ffffff';
+  // 받침: 둥근 판 + 금색 테 + 다리 사이 지지대
+  mqCyl(0.3, 0.32, 0.05, MQ_STAND, 0, 0.025, 0, g);
+  mqMesh(new THREE.TorusGeometry(0.31, 0.012, 6, 32), MQ_GOLD, 0, 0.05, 0, g, [Math.PI / 2, 0, 0]);
+  mqCyl(0.018, 0.018, 0.34, MQ_GOLD, 0, 0.22, -0.06, g);
+  // 다리 · 신발
+  for (const sx of [-1, 1]) {
+    mqCyl(0.07, 0.055, 0.64, legs, sx * 0.085, 0.44, 0, g);
+    box(0.12, 0.07, 0.2, shoes, sx * 0.085, 0.09, 0.03, g);
+  }
+  // 엉덩이 · 몸통 (앞뒤로 납작한 원기둥) · 어깨 · 목 · 얼굴 없는 머리
+  mqCyl(0.14, 0.15, 0.14, dress ? top : legs, 0, 0.8, 0, g).scale.z = 0.72;
+  mqCyl(0.175, 0.14, 0.48, top, 0, 1.07, 0, g).scale.z = 0.68;
+  for (const sx of [-1, 1]) mqBall(0.075, top, sx * 0.19, 1.28, 0, g);
+  mqCyl(0.042, 0.048, 0.12, MQ_SKIN, 0, 1.37, 0, g);
+  mqBall(0.15, MQ_SKIN, 0, 1.54, 0, g, [0.95, 1.12, 1]);
+  // 팔: 소매 (윗팔) + 아이보리 아래팔 · 손 (살짝 벌림)
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Group(); arm.position.set(sx * 0.2, 1.28, 0); arm.rotation.z = sx * 0.14; g.add(arm);
+    mqCyl(0.058, 0.05, 0.26, top, 0, -0.13, 0, arm);
+    mqCyl(0.045, 0.04, 0.24, MQ_SKIN, 0, -0.37, 0, arm);
+    mqBall(0.045, MQ_SKIN, 0, -0.51, 0, arm);
+  }
+  const front = 0.12; // 몸통 앞면 z
+  if (dress) {
+    // 플레어 치마 · 리본 벨트 · 진주 목걸이 · 선글라스 · 손에 든 미니백
+    mqCyl(0.15, 0.3, 0.42, top, 0, 0.6, 0, g).scale.z = 0.8;
+    mqCyl(0.3, 0.3, 0.025, '#a98be6', 0, 0.395, 0, g).scale.z = 0.8; // 치맛단 띠
+    mqCyl(0.148, 0.148, 0.05, '#ffffff', 0, 0.87, 0, g).scale.z = 0.7;
+    for (const sx of [-1, 1]) box(0.08, 0.06, 0.03, '#ffffff', sx * 0.045, 0.87, 0.115, g).rotation.z = sx * 0.4;
+    mqBall(0.022, '#ffffff', 0, 0.87, 0.125, g);
+    for (let i = 0; i < 9; i++) { const a = Math.PI * (0.1 + 0.8 * i / 8); mqBall(0.017, '#fffdf5', Math.cos(a) * 0.085, 1.3 - Math.sin(a) * 0.075, 0.125, g); }
+    for (const sx of [-1, 1]) box(0.09, 0.05, 0.02, '#2b2b33', sx * 0.06, 1.57, 0.14, g);
+    box(0.05, 0.015, 0.02, '#2b2b33', 0, 1.58, 0.145, g);
+    const bag = box(0.16, 0.12, 0.07, '#ff8fa3', 0.27, 0.72, 0.02, g); bag.rotation.z = -0.14;
+    mqMesh(new THREE.TorusGeometry(0.045, 0.008, 6, 16, Math.PI), MQ_GOLD, 0.27, 0.78, 0.02, g, [0, 0, -0.14]);
+  } else {
+    // 흰 티 (카디건 앞섶 사이) · 단추 · 주머니 · 깃 · 베레모 · 어깨에 건 토트백
+    box(0.09, 0.4, 0.02, '#ffffff', 0, 1.09, front, g);
+    for (let i = 0; i < 4; i++) mqBall(0.014, '#c98b2b', 0.06, 0.92 + i * 0.1, front + 0.012, g);
+    for (const sx of [-1, 1]) box(0.08, 0.06, 0.02, '#f2b84b', sx * 0.1, 0.94, front + 0.004, g);
+    for (const sx of [-1, 1]) box(0.07, 0.11, 0.02, '#ffe3a3', sx * 0.065, 1.27, front - 0.005, g).rotation.z = sx * 0.5;
+    mqCyl(0.165, 0.175, 0.05, '#2f4a73', 0, 0.86, 0, g).scale.z = 0.72; // 청바지 허리 (벨트 자리)
+    mqBall(0.16, '#e86a6a', 0.02, 1.66, 0, g, [1.05, 0.38, 1.05]).rotation.z = -0.25;
+    mqBall(0.018, '#e86a6a', 0.0, 1.73, 0, g);
+    box(0.06, 0.24, 0.2, '#efe3c8', -0.27, 0.88, 0, g).rotation.z = 0.12;
+    mqMesh(new THREE.TorusGeometry(0.11, 0.01, 6, 20, Math.PI), '#c9a46a', -0.25, 1.0, 0, g, [0, Math.PI / 2, 0.12]);
+  }
+  return g;
+}
+
 // 가게 판(#shopPanel)이 덮지 않는 화면 빈 곳: 가운데(NDC x, y)와 화면에서 차지하는 비율(w, h)
 //  style.css: 넓은 화면은 왼쪽, 760px 이하는 아래에 붙음
 // 창이 덮지 않는 빈 곳: x·y 는 빈 곳 가운데 (화면 가운데 0, 가장자리 ±1), w·h 는 화면에 대한 비율
@@ -335,17 +400,11 @@ export class Interior {
   // ---------- 가게별 꾸밈 ----------
   build_boutique() {
     const S = this.scene;
-    // 마네킹 2개 — 가운데 시야를 가리지 않게 양옆 벽 쪽 (옷걸이 행거는 없앰)
-    for (const [x, z, col] of [[-3.7, 0.3, '#ffd166'], [3.7, 0.3, '#c3a6ff']]) {
-      const g = new THREE.Group(); g.position.set(x, 0, z); S.add(g);
-      box(0.5, 0.08, 0.5, '#3b3b44', 0, 0.04, 0, g);
-      box(0.06, 0.9, 0.06, '#3b3b44', 0, 0.5, 0, g);
-      box(0.5, 0.65, 0.32, col, 0, 1.2, 0, g);
-      const h = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), toonMat('#fff8ec')); h.position.y = 1.75; g.add(h);
+    // 전신 마네킹 2개 — 가운데 시야를 가리지 않게 양옆 벽 쪽에서 방 가운데를 봄 (행거 · 거울은 없앰)
+    for (const [x, z, outfit] of [[-3.7, 0.3, 'casual'], [3.7, 0.3, 'dress']]) {
+      const g = mannequin(outfit); g.position.set(x, 0, z); g.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; S.add(g);
       this.colliders.push({ x0: x - 0.35, x1: x + 0.35, z0: z - 0.35, z1: z + 0.35 });
     }
-    // 큰 거울
-    box(0.9, 1.8, 0.1, '#e9b98f', -3.6, 1.0, -3.2, S); box(0.75, 1.6, 0.06, '#e6f6ff', -3.6, 1.0, -3.13, S);
   }
   build_clinic() {
     const S = this.scene;
