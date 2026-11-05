@@ -9,14 +9,14 @@ const block = source.slice(source.indexOf('    async tryRoomBuy() {'), source.in
 const plain = (v) => JSON.parse(JSON.stringify(v)); // vm 안에서 만든 객체 → 이 영역 객체로
 const view = fs.readFileSync(new URL('../src/components/FurnitureTryRoom.jsx', import.meta.url), 'utf8');
 
-function fixture({ placing = true, confirmError = null } = {}) {
+function fixture({ placing = true, confirmError = null, extra = 0 } = {}) {
   const calls = [];
   const room = {
     placing, home: { spaceId: 'space-1', name: '뿌꾸의 집', layoutVersion: 3 },
-    need: 1,
-    summary() { return { rows: [{ id: 'fireplace', need: this.need }] }; },
+    need: 1, extra,
+    summary() { return { rows: [{ id: 'fireplace', need: this.need, buy: this.need + (this.extra || 0) }] }; },
     async confirm() { calls.push('confirm'); if (confirmError) return confirmError; this.placing = null; return null; },
-    bought(id, n) { calls.push(`bought:${id}:${n}`); this.need = 0; },
+    bought(id, n) { calls.push(`bought:${id}:${n}`); this.need = 0; this.extra = 0; },
     layout() { return [{ itemId: 'fireplace', x: 0, z: 0, rot: 0 }]; },
     applySaved(items, version) { calls.push(`applied:${version}`); },
   };
@@ -48,6 +48,12 @@ test('after buying the missing furniture, placing it in the home still works', a
   assert.deepEqual(plain(await h.api.tryRoomBuy()), { ok: true });
   assert.deepEqual(plain(await h.api.tryRoomApply()), { ok: true });
   assert.deepEqual(h.calls, ['buy:fireplace:1', 'bought:fireplace:1', 'confirm', 'save:space-1:3:1', 'applied:4']);
+});
+
+test('more than the missing count can be bought: the chosen count is bought, then placed as is', async () => {
+  const h = fixture({ extra: 2 });
+  assert.deepEqual(plain(await h.api.tryRoomApply()), { ok: true });
+  assert.deepEqual(h.calls, ['confirm', 'buy:fireplace:3', 'bought:fireplace:3', 'save:space-1:3:1', 'applied:4']);
 });
 
 test('the apply button is not blocked while furniture is still being placed', () => {

@@ -431,7 +431,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <button type="button" className="btn" disabled={placing.saving} onClick={() => engine.cancelHomePlacement()}>{t('cancel')}</button>
         </div>
       )}
-      {placing && placing.kind !== 'home' && (
+      {/* 회원 집 가구 배치 판이 열린 동안은 판 안의 단추로 (막대가 판을 가리지 않게) */}
+      {placing && placing.kind !== 'home' && !(shop?.kind === 'homeEdit' && propertyEditing) && (
         <div id="placingBar" className="pill">
           <b>{placing.name}</b> {t('hudChoosePlacement')}{propertyActive && <small>{t('hudPlacementControls')}</small>}
           <button type="button" className="btn" onClick={() => engine.rotatePlacing()}>{t('hudRotate')}</button>
