@@ -64,12 +64,12 @@ export default function MapSearch({ engine }) {
       </div>}
       {mapPick && <div className={`map-search-selected map-pick${mapPick.error ? ' error' : ''}`}>
         <div role="status" aria-live="polite">
-          {Number.isFinite(mapPick.x) && <>📍 {mapPick.name} {mapPick.snapped && <span>걸을 수 있는 가까운 길로 맞췄어요</span>}</>}
+          {Number.isFinite(mapPick.x) && <>📍 {mapPick.name} {mapPick.snapped && <span>걸을 수 있는 가까운 길로 맞췄어요</span>}{mapPick.sea && <span>수상택시를 타고 가는 바다예요</span>}</>}
           {mapPick.error && <em>{mapPick.error}</em>}
         </div>
         <div className="map-pick-actions">
-          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick()}>이곳으로 길 안내</button>}
-          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.confirmMapPick(true)}>{gates.autoMove ? '' : '🔒 '}이곳으로 자동 이동</button>}
+          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick()}>{mapPick.sea ? '이곳으로 뱃길 안내' : '이곳으로 길 안내'}</button>}
+          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.confirmMapPick(true)}>{gates.autoMove ? '' : '🔒 '}{mapPick.sea ? '배로 자동 이동' : '이곳으로 자동 이동'}</button>}
           <button type="button" className="btn" onClick={() => engine.cancelMapPick()}>취소</button>
         </div>
       </div>}

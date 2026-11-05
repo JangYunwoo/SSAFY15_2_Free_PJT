@@ -46,3 +46,8 @@ export function mapTapAction(big, release) {
   if (!release?.tap) return null;
   return big ? 'pick' : 'open';
 }
+
+// 지도에서 누른 자리가 바다 한가운데인지: 둘레에 걸을 땅이 없고(spot 없음) 배가 다닐 수 있는 물이면 배로 가는 목적지
+export function isSeaPick(canSail, at, spot) {
+  return !spot && !!at && typeof canSail === 'function' && !!canSail(at.x, at.z);
+}

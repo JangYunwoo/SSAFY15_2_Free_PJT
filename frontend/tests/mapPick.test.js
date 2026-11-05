@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createTapTracker, mapTapAction, mapToWorld, worldToMap } from '../src/game/mapPick.js';
+import { createTapTracker, mapTapAction, mapToWorld, worldToMap, isSeaPick } from '../src/game/mapPick.js';
 
 const size = { width: 800, height: 600 };
 const near = (a, b, eps = 1e-9) => assert(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
@@ -82,4 +82,13 @@ test('pointercancel clears the press so the next release does nothing', () => {
   assert.equal(tap.active, false);
   assert.equal(tap.up(ev(0, 0)), null);
   assert.equal(mapTapAction(true, null), null);
+});
+
+test('isSeaPick: only open boat water with no walkable land nearby is a sea destination', () => {
+  const water = (x) => x > 10;
+  assert.equal(isSeaPick(water, { x: 50, z: 0 }, null), true);
+  assert.equal(isSeaPick(water, { x: 50, z: 0 }, { x: 45, z: 0, snapped: true }), false, 'land nearby: walk there');
+  assert.equal(isSeaPick(water, { x: 0, z: 0 }, null), false, 'not boat water (outside the routes)');
+  assert.equal(isSeaPick(undefined, { x: 50, z: 0 }, null), false, 'world without boat water');
+  assert.equal(isSeaPick(water, null, null), false);
 });
