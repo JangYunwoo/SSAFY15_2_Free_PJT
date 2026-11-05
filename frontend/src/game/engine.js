@@ -6326,10 +6326,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return { ok: true };
     },
     // 이대로 내 집에 놓기: 모자란 가구를 사고 그 집 배치를 서버에 저장 (회원 집만)
+    //  놓는 중인 가구는 E 를 누르지 않아도 지금 자리에 놓은 것으로 침 (못 놓는 자리면 사지 않고 멈춤)
     async tryRoomApply() {
       const room = tryRoom;
       if (!room?.home.spaceId) return { ok: false, message: '회원 집에만 바로 놓을 수 있어요' };
-      if (room.placing) return { ok: false, message: '놓는 중인 가구를 먼저 놓거나 빼 주세요' };
+      if (room.placing) {
+        const err = await room.confirm();
+        if (tryRoom === room) syncTryRoom();
+        if (err) { sfx.miss(); return { ok: false, message: err }; }
+      }
       const bought = await api.tryRoomBuy();
       if (!bought.ok) return bought;
       try {

@@ -48,7 +48,7 @@ export default function FurnitureTryRoom({ engine, player, startItem, onStarted 
         <span>모자란 가구 {st.missing}개 · 합계 <i className="coin" /><b>{st.cost.toLocaleString()}</b>냥{short ? <em> · {short.toLocaleString()}냥 모자람</em> : null}</span>
         <button type="button" className="btn green" disabled={!st.missing || !!short || busy} onClick={() => run(() => engine.tryRoomBuy())}>
           모자란 가구 사기{st.cost ? ` · ${st.cost.toLocaleString()}냥` : ''}</button>
-        {st.spaceId && <button type="button" className="btn big green" disabled={!st.changed || !!st.placing || !!short || busy} onClick={() => run(() => engine.tryRoomApply())}>
+        {st.spaceId && <button type="button" className="btn big green" disabled={!st.changed || !!short || busy} onClick={() => run(() => engine.tryRoomApply())}>
           {st.missing ? `사서 내 집에 그대로 놓기 · ${st.cost.toLocaleString()}냥` : '내 집에 그대로 놓기'}</button>}
       </div>
       {message && <p role="alert">{message}</p>}
