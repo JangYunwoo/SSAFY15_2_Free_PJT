@@ -4,14 +4,18 @@
 //  WalkGrid: data/walkgrid.json (tools/bake-walkgrid.mjs 로 구운 걷기 칸) · 길 찾기(A*) · 길 다듬기
 //  Wanderer: 사람처럼 돌아다니기
 //    - 쉬기 (서서 가끔 고개 돌리기) → 어디 갈지 고르기 → 길 따라 걷기 → 도착하면 다시 쉬기
-//    - 갈 곳: 가까운 아무 데 · 가 볼 만한 곳(명소 문 앞) · 집(처음 자리) · 가끔 먼 곳
-//    - 걸음 빠르기 · 쉬는 시간은 매번 다르고, 가끔 중간에 멈칫 (사인 곡선처럼 규칙적인 움직임은 쓰지 않는다)
+//    - 갈 곳: 대부분 명소 문 앞 (유저처럼 지도에서 찍고 자동으로 감) · 가끔 집(처음 자리) · 드물게 바로 근처
+//      명소에 도착하면 건물 쪽을 보고 좀 오래 머묾 (구경 · 콘텐츠 앞에 선 유저처럼)
+//    - 빠르기는 유저와 똑같이: 지도 자동 걷기 4.5 (걷는 동작), 가끔 Shift 달리기 7.2 (뛰는 동작)
+//    - 쉬는 시간은 매번 다르고, 가끔 중간에 멈칫 (사인 곡선처럼 규칙적인 움직임은 쓰지 않는다)
 //    - 성격(card.talk: 0~100)이 높을수록 자주, 멀리 돌아다닌다
 // ============================================================
 import { readFileSync } from 'node:fs';
 
-// 브라우저 걷기 빠르기 (shared/island-movement.json walkSpeed 6 × worldScale 1.5)
-export const PLAYER_WALK_SPEED = 9;
+// 브라우저 실제 빠르기 (월드 단위/초): movementSpeed.js WALK_SPEED 9 × 사람 배율 ACTOR 0.5 (seoulMap.js)
+//  지도 자동 걷기 · 그냥 걷기 = 4.5 · Shift 달리기 = × sprintMultiplier 1.6 (shared/island-movement.json)
+export const PLAYER_WALK_SPEED = 4.5;
+export const PLAYER_RUN_SPEED = PLAYER_WALK_SPEED * 1.6;
 
 const SQRT2 = Math.SQRT2;
 
@@ -155,13 +159,14 @@ class MinHeap {
 export function walkHabits(card) {
   const t = Math.max(0, Math.min(100, Number(card.talk) || 50)) / 100;
   return {
-    restMin: 20 + (1 - t) * 60,          // 초: 수다쟁이 20 · 과묵 80
+    restMin: 20 + (1 - t) * 60,          // 초: 수다쟁이 20 · 과묵 80 (길가 · 집에서 쉬기)
     restMax: 90 + (1 - t) * 330,         // 초: 수다쟁이 90 · 과묵 420
-    nearRadius: 25 + t * 35,             // 가까운 곳 반경
-    farChance: 0.05 + t * 0.15,          // 먼 곳으로 갈 확률
-    spotChance: 0.3,                     // 명소 문 앞으로 갈 확률
-    homeChance: 0.15 + (1 - t) * 0.15,   // 집(처음 자리)으로 돌아갈 확률
-    speedMin: 0.75, speedMax: 1.0,       // 브라우저 걷기 빠르기 대비
+    spotRestMin: 60, spotRestMax: 240 + (1 - t) * 240, // 초: 명소 앞에 머무는 시간
+    nearRadius: 8 + t * 12,              // 바로 근처로 자리 옮기기 반경
+    nearChance: 0.1,                     // 바로 근처로 갈 확률 (드물게)
+    homeChance: 0.1 + (1 - t) * 0.1,     // 집(처음 자리)으로 돌아갈 확률
+    nearbySpotBias: 0.6 + (1 - t) * 0.3, // 명소를 고를 때 가까운 쪽을 고를 확률 (과묵할수록 가까운 데만)
+    runChance: 0.1 + t * 0.15,           // 한 번 갈 때 Shift 로 달릴 확률 (활발할수록)
     hesitateChance: 0.12,                // 걷는 중 잠깐 멈칫할 확률 (한 번 걸을 때)
   };
 }
@@ -172,8 +177,8 @@ export function walkHabits(card) {
  * rng: 0~1 난수 함수 (테스트에서 고정값을 넣는다)
  */
 export class Wanderer {
-  constructor(grid, card, { rng = Math.random, speed = PLAYER_WALK_SPEED } = {}) {
-    this.grid = grid; this.rng = rng; this.baseSpeed = speed;
+  constructor(grid, card, { rng = Math.random } = {}) {
+    this.grid = grid; this.rng = rng;
     this.habits = walkHabits(card);
     const home = grid.nearest(card.spot.x, card.spot.z);
     this.home = home;
@@ -192,20 +197,20 @@ export class Wanderer {
     const { grid, habits: h } = this;
     const r = this.rng();
     if (r < h.homeChance) return { ...this.home, why: 'home' };
-    if (r < h.homeChance + h.spotChance && grid.spots.length) {
-      const s = grid.spots[Math.floor(this.rng() * grid.spots.length)];
-      return { x: s.x, z: s.z, why: s.id };
+    if (r < h.homeChance + h.nearChance) {
+      for (let k = 0; k < 20; k++) {
+        const a = this.rng() * Math.PI * 2, d = this.rand(3, h.nearRadius);
+        const x = this.x + Math.cos(a) * d, z = this.z + Math.sin(a) * d;
+        if (grid.canWalk(x, z)) return { x, z, why: 'near' };
+      }
     }
-    if (r < h.homeChance + h.spotChance + h.farChance) {
-      const c = grid.center(grid.cellList[Math.floor(this.rng() * grid.cellList.length)]);
-      return { ...c, why: 'far' };
-    }
-    for (let k = 0; k < 20; k++) {
-      const a = this.rng() * Math.PI * 2, d = this.rand(5, h.nearRadius);
-      const x = this.x + Math.cos(a) * d, z = this.z + Math.sin(a) * d;
-      if (grid.canWalk(x, z)) return { x, z, why: 'near' };
-    }
-    return { ...this.home, why: 'home' };
+    // 명소: 지금 있는 곳은 빼고, 대개 가까운 쪽 절반에서 (멀리 있는 곳은 가끔)
+    const spots = grid.spots.filter((s) => Math.hypot(s.x - this.x, s.z - this.z) > 8);
+    if (!spots.length) return { ...this.home, why: 'home' };
+    spots.sort((a, b) => Math.hypot(a.x - this.x, a.z - this.z) - Math.hypot(b.x - this.x, b.z - this.z));
+    const pool = this.rng() < h.nearbySpotBias ? spots.slice(0, Math.max(1, Math.ceil(spots.length / 2))) : spots;
+    const s = pool[Math.floor(this.rng() * pool.length)];
+    return { x: s.x, z: s.z, why: s.id, look: Number.isFinite(s.lx) ? { x: s.lx, z: s.lz } : null };
   }
 
   startWalk() {
@@ -216,8 +221,10 @@ export class Wanderer {
       const end = this.grid.canWalk(jittered.x, jittered.z) ? jittered : to;
       const path = this.grid.route({ x: this.x, z: this.z }, end);
       if (path && path.length > 1) {
-        this.path = path; this.i = 1; this.destination = to.why;
-        this.speed = this.baseSpeed * this.rand(this.habits.speedMin, this.habits.speedMax);
+        this.path = path; this.i = 1; this.destination = to.why; this.lookAt = to.look ?? null;
+        // 유저처럼: 지도 자동 걷기(늘 같은 빠르기) · 가끔 Shift 달리기
+        this.running = this.rng() < this.habits.runChance;
+        this.speed = this.running ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
         this.hesitate = this.rng() < this.habits.hesitateChance
           ? { at: this.rand(0.2, 0.8), for: this.rand(1, 4), done: false } : null;
         this.walked = 0; this.length = pathLength(path);
@@ -230,7 +237,8 @@ export class Wanderer {
   step(dt) {
     if (this.path) this.walkStep(dt);
     else this.restStep(dt);
-    return { x: +this.x.toFixed(2), y: this.grid.heightAt(this.x, this.z), z: +this.z.toFixed(2), yaw: +this.yaw.toFixed(2), a: this.path && !this.pausing ? 'walk' : 'idle' };
+    const a = this.path && !this.pausing ? (this.running ? 'run' : 'walk') : 'idle';
+    return { x: +this.x.toFixed(2), y: this.grid.heightAt(this.x, this.z), z: +this.z.toFixed(2), yaw: +this.yaw.toFixed(2), a };
   }
 
   restStep(dt) {
@@ -254,9 +262,17 @@ export class Wanderer {
       if (d <= move) {
         this.x = t.x; this.z = t.z; move -= d; this.walked += d;
         if (++this.i >= this.path.length) {
-          this.path = null; this.destination = null;
-          this.rest = this.rand(this.habits.restMin, this.habits.restMax);
-          this.lookIn = this.rand(2, 8);
+          this.path = null; this.destination = null; this.running = false;
+          if (this.lookAt) {
+            // 명소 앞: 건물 쪽을 보고 좀 오래 (구경 · 콘텐츠 앞에 선 유저처럼)
+            this.yaw = Math.atan2(this.lookAt.x - this.x, this.lookAt.z - this.z);
+            this.rest = this.rand(this.habits.spotRestMin, this.habits.spotRestMax);
+            this.lookIn = this.rand(15, 40);
+          } else {
+            this.rest = this.rand(this.habits.restMin, this.habits.restMax);
+            this.lookIn = this.rand(2, 8);
+          }
+          this.lookAt = null;
         }
       } else {
         this.x += dx / d * move; this.z += dz / d * move; this.walked += move; move = 0;
