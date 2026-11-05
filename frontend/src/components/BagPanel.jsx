@@ -6,6 +6,7 @@ import { fishingApi } from '../api/fishingApi.js';
 import { fishSvg } from '../fishdex/fishArt.js';
 import { GRADE_COLOR } from '../fishdex/fishDexView.js';
 import { localizedErrorMessage, useI18n } from '../i18n.js';
+import { localizeItemName } from '../i18n/content.js';
 
 // 🎒 가방 · 🪙 냥 내역 (MVP 2, 서버 /api/v1/me/...): HUD 냥을 누르거나 I 키로 열고 Esc·I 로 닫음
 //  ui.bag = { tab: 'items' | 'coins' }
@@ -21,7 +22,7 @@ export default function BagPanel({ engine }) {
 const why = (e, t) => (e?.status === 401 ? t('bagLoginRequired') : localizedErrorMessage(e, t, 'bagLoadFailed'));
 
 function Bag({ engine, tab }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const account = useUi((s) => s.account);
   const [items, setItems] = useState({ state: 'loading' });  // { state: loading | ok | error, list, error }
   const [coins, setCoins] = useState({ state: 'idle' });     // { state, balance, list, next, more }
@@ -83,23 +84,23 @@ function Bag({ engine, tab }) {
         </div>
         <button type="button" className="btn shop-x" onClick={() => { sfx.click(); engine.closeBag(); }}>{t('close')}</button>
       </div>
-      {tab === 'items' ? <Items items={items} t={t} /> : tab === 'fish' ? <FishItems fish={fish} t={t} /> : <Coins coins={coins} onMore={more} t={t} />}
+      {tab === 'items' ? <Items items={items} t={t} language={language} /> : tab === 'fish' ? <FishItems fish={fish} t={t} language={language} /> : <Coins coins={coins} onMore={more} t={t} />}
     </div>
   );
 }
 
-export function FishItems({ fish, t }) {
+export function FishItems({ fish, t, language = 'ko' }) {
   if (fish.state === 'guest') return <p className="bag-empty">{t('bagFishLogin')}</p>;
   if (fish.state === 'idle' || fish.state === 'loading') return <p className="bag-empty">{t('bagFishLoading')}</p>;
   if (fish.state === 'error') return <p role="alert" className="bag-empty">{why(fish.error, t)}</p>;
   if (!fish.list.length) return <p className="bag-empty">{t('bagFishEmpty')}</p>;
   return <ul className="bag-items fish-bag-items">{fish.list.map((item) => <li key={item.id}>
     <span className="bag-icon fish-bag-pic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: fishSvg(item, `bag-${item.id}`) }} />
-    <b>{item.grade && <i className="fish-bag-grade" style={{ background: GRADE_COLOR[item.grade] }}>{item.grade}</i>}{item.name}</b><em>{t('bagFishValue', { length: item.lengthCm, price: item.salePrice.toLocaleString() })}</em>
+    <b>{item.grade && <i className="fish-bag-grade" style={{ background: GRADE_COLOR[item.grade] }}>{item.grade}</i>}{localizeItemName(item.name, item.speciesCode || item.code, language)}</b><em>{t('bagFishValue', { length: item.lengthCm, price: item.salePrice.toLocaleString() })}</em>
   </li>)}</ul>;
 }
 
-export function Items({ items, t }) {
+export function Items({ items, t, language = 'ko' }) {
   if (items.state === 'loading') return <p className="bag-empty">{t('bagLoading')}</p>;
   if (items.state === 'error') return <p className="bag-empty">{why(items.error, t)}</p>;
   if (!items.list.length) return <p className="bag-empty">{t('bagEmpty')}<br />{t('bagEmptyHint')}</p>;
@@ -107,7 +108,7 @@ export function Items({ items, t }) {
     <ul className="bag-items">
       {items.list.map((it) => {
         const { name, icon, image } = itemInfo(it);
-        return <li key={it.itemCode}><span className="bag-icon" aria-hidden="true">{image ? <img src={image} alt="" /> : icon}</span><b>{name}</b><em>×{it.quantity.toLocaleString()}</em></li>;
+        return <li key={it.itemCode}><span className="bag-icon" aria-hidden="true">{image ? <img src={image} alt="" /> : icon}</span><b>{localizeItemName(name, it.itemCode, language)}</b><em>×{it.quantity.toLocaleString()}</em></li>;
       })}
     </ul>
   );

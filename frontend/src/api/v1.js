@@ -1,5 +1,6 @@
 import { ApiError } from './client.js';
 import { randomId } from '../lib/secureCrypto.js';
+import { i18n } from '../i18n.js';
 
 const BASE = `${import.meta.env?.VITE_API_BASE || ''}/api/v1`;
 export class V1Error extends ApiError {
@@ -43,7 +44,7 @@ async function request(method, path, body, key, timeout, token, options = {}) {
   if (method === 'GET') activeReads.add(ctrl);
   try {
     const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
-    const headers = { ...(body != null && !multipart ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'Idempotency-Key': key } : {}), ...consoleHeaders, ...options.headers };
+    const headers = { 'Accept-Language': i18n.get(), ...(body != null && !multipart ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'Idempotency-Key': key } : {}), ...consoleHeaders, ...options.headers };
     if (token) headers[token.headerName] = token.token;
     options.beforeSend?.();
     const res = await fetch(BASE + path, { method, headers, body: multipart ? body : body != null ? JSON.stringify(body) : undefined, credentials: 'include', signal: ctrl.signal, keepalive: options.keepalive === true });

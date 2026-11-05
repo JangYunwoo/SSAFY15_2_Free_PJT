@@ -11,7 +11,7 @@ const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≈ ${b}`);
 
 test('voice toggle uses a crossed microphone while off and a plain microphone while on', () => {
   const controls = readFileSync(new URL('../src/components/VoiceControls.jsx', import.meta.url), 'utf8');
-  assert.match(controls, /<VoiceMicIcon muted=\{!on\} \/>보이스/);
+  assert.match(controls, /<VoiceMicIcon muted=\{!on\} \/>\{t\('voiceLabel'\)\}/);
   assert.match(controls, /\{muted \? \(\s*<path d="M2 2l20 20[^"\n]+" \/>\s*\) : \(\s*<path d="M9 5[^"\n]+" \/>/);
   assert.doesNotMatch(controls, /🔇/);
 });
