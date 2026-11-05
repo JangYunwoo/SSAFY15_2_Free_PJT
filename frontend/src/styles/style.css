@@ -442,7 +442,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 @keyframes residents-sheet-content { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #clock .residents-sheet, #clock .residents-sheet.closing, #clock .residents-sheet > * { animation: none; } }
 #clock .residents-sheet h3 { margin: 0 0 6px; padding: 8px 4px 0; border-top: 1px solid var(--chip); font-size: 13px; font-weight: var(--weight); color: var(--sub); }
-#bell { padding: 6px 16px; font-size: 17px; }
+#bell { padding: 6px 16px; font-size: 16px; }
 /* 퀘스트 진행 (과일 심부름) */
 .quest-pill { position: relative; padding: 6px 16px 9px; font-size: 15px; overflow: hidden; }
 .quest-pill .quest-text b { color: var(--accent); }
@@ -2254,7 +2254,7 @@ body:has(#garage) #phoneBtn { display: none; }
 #hud { --hud-scale: 1.1; --hud-width: calc(100vw / var(--hud-scale)); --hud-height: calc(100dvh / var(--hud-scale)); zoom: var(--hud-scale); }
 .hud-tl { max-width: calc(100% - 40px); }
 .hud-status-row { display: flex; align-items: center; gap: 10px; max-width: 100%; }
-.hud-status-row > .pill { min-height: 44px; }
+.hud-status-row > .pill { min-height: 36px; }
 /* 주민 목록은 주민 버튼 바로 아래에 떠서 펼침 (메뉴를 밀어내지 않음) */
 .hud-menu { pointer-events: auto; max-width: 100%; }
 /* 왼쪽 패널을 조작할 때 재화·주민·메뉴·음악·채팅·이동 버튼이 위에 겹치지 않게 한다. */
@@ -2330,7 +2330,6 @@ body:has(#garage) #phoneBtn { display: none; }
   #hud .hud-when small { font-size: 12px; }
   #hud #zoneP { padding-top: 8px; gap: 8px 6px; font-size: 14px; }
   #hud #clock .residents-sheet { top: calc(100% - 20px); border-radius: 0 0 20px 20px; padding: 26px 10px 10px; }
-  #hud #bell { padding: 6px 8px; gap: 5px; font-size: 15px; }
   #hud #bell .offline { display: none; }
   #hud .hud-map-column:not(.expanded) { right: 10px; }
   #hud #pad { right: 14px; bottom: 145px; width: 120px; height: 120px; } /* 휴대폰·E 버튼 위로 */
@@ -2963,3 +2962,11 @@ body:has(#garage) #phoneBtn { display: none; }
   .language-selector.in-game .language-trigger { width: 36px; height: 30px; }
   .language-selector.in-game .language-trigger img { width: 27px; height: 18px; }
 }
+
+/* 왼쪽 위 열 안의 언어 단추 (냥 → 음악 → 언어 → 메뉴 · 다른 알약 단추와 같은 모양) */
+/* 왼쪽 열 알약 단추 넷(냥 · 음악 · 언어 · 메뉴)은 메뉴 단추와 같은 높이 · 글자 크기 */
+#hud #bell, #hud .music-toggle, #hud .language-trigger-pill, #hud .hud-menu-toggle { min-height: 36px; box-sizing: border-box; }
+#hud .language-selector.in-hud { position: relative; z-index: 6; align-self: flex-start; }
+#hud .language-trigger-pill { display: inline-flex; align-items: center; gap: 10px; }
+#hud .language-trigger-pill img { width: 26px; height: 17px; }
+#hud .language-selector.in-hud .language-picker { left: 0; right: auto; top: calc(100% + 8px); z-index: 8; }
