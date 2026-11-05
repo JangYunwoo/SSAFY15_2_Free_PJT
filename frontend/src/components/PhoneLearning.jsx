@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useUi } from '../game/ui.js';
 import { learningApi } from '../api/learningApi.js';
 import { newKey } from '../api/v1.js';
-import { durationLabel, learningRemaining, learningSkew, nextTitleRemaining, remainingLabel } from '../game/learningView.js';
+import { durationLabel, learningAchievement, learningRemaining, learningSkew, nextTitleRemaining, remainingLabel } from '../game/learningView.js';
 import { invalidateDevelopmentTitles } from '../game/developmentTitles.js';
+import { sfx } from '../game/sfx.js';
 
 const why = (e) => e?.message || '학습 정보를 불러오지 못했어요.';
 const clock = (value) => value ? new Date(value).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
@@ -15,6 +17,7 @@ export function LearningApp({ engine }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  const [achievement, setAchievement] = useState(null);
   const retry = useRef(new Map());
 
   const load = useCallback(async () => {
@@ -44,7 +47,13 @@ export function LearningApp({ engine }) {
       retry.current.delete(id);
       setData({ ...value, skew: learningSkew(value.serverNow) });
       engine.studyStatus?.(value);
-      if (value.claimedXp) { invalidateDevelopmentTitles(); engine.learningClaimed?.(value.claimedXp, value.title, value.giftItem); }
+      if (value.claimedXp) {
+        invalidateDevelopmentTitles();
+        const earnedTitle = learningAchievement(value);
+        if (earnedTitle) sfx.gold(); else sfx.coin();
+        engine.learningClaimed?.(value.claimedXp, value.title, value.giftItem);
+        setAchievement(earnedTitle);
+      }
     } catch (e) {
       if (e?.status) retry.current.delete(id);
       setError(why(e));
@@ -61,8 +70,9 @@ export function LearningApp({ engine }) {
   return (
     <div className="learning-app">
       <section className="learning-profile">
-        <span>💻</span><div><small>현재 칭호</small><b>{data.title}</b><em>개발 경험치 {data.developmentXp.toLocaleString()}</em></div>
+        <span>💻</span><div><small>현재 칭호</small><b>{data.title}</b><em>개발 경험치 {data.developmentXp.toLocaleString()}</em><em>수입 보너스 +{data.incomeBonusPercent ?? 0}%</em></div>
       </section>
+      <p className="phone-hint">수입 보너스는 가장 높은 개발 칭호 하나만 적용돼요. 카지노와 로또는 제외돼요.</p>
       <div className="learning-daily">
         <b>오늘 {data.daily.earnedAndReserved} / {data.daily.cap} XP</b>
         <progress max={data.daily.cap} value={data.daily.earnedAndReserved} />
@@ -88,6 +98,35 @@ export function LearningApp({ engine }) {
       </section>}
       {data.nextTitle && nextXp !== null && <p className="phone-hint">다음 칭호 ‘{data.nextTitle.title}’까지 {nextXp} XP</p>}
       {error && <p className="learning-error" role="alert">{error}</p>}
+      {achievement && <LearningAchievement achievement={achievement} onClose={() => setAchievement(null)} />}
     </div>
+  );
+}
+
+function LearningAchievement({ achievement, onClose }) {
+  const closeRef = useRef(null);
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    closeRef.current?.focus();
+    return () => previousFocus?.focus();
+  }, []);
+  return createPortal(
+    <div className="main-story-celebration learning-achievement" role="dialog" aria-modal="true" aria-labelledby="learning-achievement-title"
+      onKeyDown={(event) => {
+        if (event.key === 'Tab') { event.preventDefault(); closeRef.current?.focus(); }
+        if (event.key === 'Escape') { event.stopPropagation(); onClose(); }
+      }}>
+      <div className="panel learning-achievement-card">
+        <span className="learning-achievement-kicker">칭호 달성</span>
+        <h2 id="learning-achievement-title">새로운 칭호를 얻었어요!</h2>
+        <p>꾸준히 학습한 보람이 빛나요 ✨</p>
+        <div className="learning-achievement-rewards" aria-label="획득한 칭호와 혜택">
+          <strong>🏅 {achievement.title}</strong>
+          <strong>수입 보너스 +{achievement.incomeBonusPercent ?? 0}%</strong>
+        </div>
+        <p>가장 높은 개발 칭호 하나만 적용돼요.<br />카지노와 로또는 제외돼요.</p>
+        <button ref={closeRef} type="button" className="btn green" onClick={() => { sfx.click(); onClose(); }}>확인</button>
+      </div>
+    </div>, document.body,
   );
 }

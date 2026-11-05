@@ -41,6 +41,7 @@ public class VehicleMarketService {
     private final StorageProperties storageProperties;
     private final CustomizationTransfer customizations;
     private final int feeBps;
+    private final com.ssafy.seoulisland.economy.CoinLedger ledger;
 
     private static final String LISTING_SELECT="""
         SELECT l.id,l.vehicle_asset_id,l.seller_player_id,l.price,l.listing_version,l.status,l.created_at,l.sold_at,l.cancelled_at,
@@ -80,8 +81,9 @@ public class VehicleMarketService {
     public VehicleMarketService(JdbcClient db,BusinessOperations operations,ObjectStorage storage,StorageProperties storageProperties,
                                 CustomizationTransfer customizations,com.ssafy.seoulisland.mail.MailService mail,
                                 @Value("${app.market.fee-bps:500}") int feeBps,
-                                com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits) {
+                                com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits,com.ssafy.seoulisland.economy.CoinLedger ledger) {
         this.gradeLimits=gradeLimits;
+        this.ledger=ledger;
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
         this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.mail=mail; this.feeBps=feeBps;
     }
@@ -262,7 +264,8 @@ public class VehicleMarketService {
                 long balance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(actor).query(Long.class).single();
                 if(balance<price) throw new ApiProblem(422,"INSUFFICIENT_COIN","구매할 코인이 부족합니다.",Map.of("price",price,"coinBalance",balance));
                 long sellerBalance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(seller).query(Long.class).single();
-                if(sellerBalance>Long.MAX_VALUE-earnings) throw new ApiProblem(409,"WALLET_LIMIT","판매자 지갑의 잔액 한도를 초과합니다.");
+                long sellerReceives=com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db,seller,com.ssafy.seoulisland.economy.CoinReasonType.MARKET_SELL,earnings);
+                if(sellerBalance>Long.MAX_VALUE-sellerReceives) throw new ApiProblem(409,"WALLET_LIMIT","판매자 지갑의 잔액 한도를 초과합니다.");
                 UUID trade=UUID.randomUUID();
                 update("""
                     INSERT INTO vehicle_trades(id,listing_id,vehicle_asset_id,buyer_player_id,seller_player_id,listing_version,
@@ -270,11 +273,13 @@ public class VehicleMarketService {
                     """,trade,id,asset,actor,seller,expected,price,earnings,fee,feeBps,op);
                 moveCoins(actor,-price,balance-price,"MARKET_BUY","BUYER_DEBIT",trade,op);
                 if(earnings>0) moveCoins(seller,earnings,sellerBalance+earnings,"MARKET_SELL","SELLER_CREDIT",trade,op);
+                long developmentBonus=ledger.creditDevelopmentBonus(seller,earnings,com.ssafy.seoulisland.economy.CoinReasonType.MARKET_SELL,trade,op);
+                long paidEarnings=Math.addExact(earnings,developmentBonus);
                 // 📱 판 사람 메일함
                 String buyer=db.sql("SELECT nickname FROM players WHERE id=?").param(actor).query(String.class).single();
                 mail.send(seller,com.ssafy.seoulisland.mail.MailService.Kind.VEHICLE_SOLD,"내 차가 팔렸어요",
-                    buyer+"님이 내 차를 "+price+"냥에 샀어요. 수수료를 빼고 "+earnings+"냥이 들어왔어요.",
-                    Map.of("buyer",buyer,"price",price,"earnings",earnings),"vehicle-sale:"+trade);
+                    buyer+"님이 내 차를 "+price+"냥에 샀어요. 수수료와 칭호 혜택을 반영해 "+paidEarnings+"냥이 들어왔어요.",
+                    Map.of("buyer",buyer,"price",price,"earnings",paidEarnings,"developmentBonusCoins",developmentBonus),"vehicle-sale:"+trade);
                 update("UPDATE vehicle_listings SET status='SOLD',sold_at=now(),listing_version=listing_version+1 WHERE id=?",id);
                 update("UPDATE owned_assets SET owner_player_id=?,row_version=row_version+1,updated_at=now() WHERE id=?",actor,asset);
                 update("INSERT INTO asset_transfers(id,asset_id,from_player_id,to_player_id,transfer_type,business_operation_id) VALUES(?,?,?,?,'PURCHASE',?)",
@@ -287,7 +292,8 @@ public class VehicleMarketService {
                 log.info("vehicle_sold tradeId={} listingId={} assetId={} seller={} buyer={} price={} fee={}",trade,id,asset,seller,actor,price,fee);
                 Map<String,Object> result=new LinkedHashMap<>();
                 result.put("tradeId",trade); result.put("listingId",id); result.put("vehicleAssetId",asset);
-                result.put("paidCoins",price); result.put("sellerEarnings",earnings); result.put("platformFee",fee);
+                result.put("paidCoins",price); result.put("sellerEarnings",paidEarnings); result.put("platformFee",fee);
+                result.put("developmentBonusCoins",developmentBonus);
                 result.put("coinBalance",balance-price);
                 return result;
             });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { durationLabel, learningRemaining, learningSkew, nextTitleRemaining, remainingLabel } from '../src/game/learningView.js';
+import { durationLabel, learningAchievement, learningRemaining, learningSkew, nextTitleRemaining, remainingLabel } from '../src/game/learningView.js';
 import { ANIMS, decodeMove, encodeMove } from '../src/game/netWire.js';
 import { learningApi } from '../src/api/learningApi.js';
 import { invalidateSession } from '../src/api/v1.js';
@@ -41,4 +41,13 @@ test('learning mutations send CSRF and the caller idempotency key', async () => 
     assert.deepEqual(writes.map((entry) => entry.options.headers['Idempotency-Key']), ['start-key', 'claim-key']);
     assert.ok(writes.every((entry) => entry.options.headers['X-CSRF-TOKEN'] === 'learn-csrf'));
   } finally { globalThis.fetch = original; invalidateSession(); }
+});
+
+test('only a claim that changed the development title produces an achievement', () => {
+  for (const percent of [5, 10, 15, 20]) {
+    const result = { claimedXp: 50, titleChanged: true, title: '새 개발자', incomeBonusPercent: percent };
+    assert.deepEqual(learningAchievement(result), { title: '새 개발자', incomeBonusPercent: percent });
+    assert.equal(learningAchievement({ ...result, titleChanged: false }), null);
+    assert.equal(learningAchievement({ ...result, claimedXp: 0 }), null);
+  }
 });

@@ -49,12 +49,14 @@ public class MarketService {
     private final com.ssafy.seoulisland.mvp.CustomizationService customizations;
     private final AdminGuard admins;
     private final AdminAuditLog audit;
+    private final com.ssafy.seoulisland.economy.CoinLedger ledger;
     public MarketService(JdbcClient db,JsonMapper json,BusinessOperations operations,GlbValidator files,
                          com.ssafy.seoulisland.mail.MailService mail,com.ssafy.seoulisland.mvp.CustomizationService customizations,
-                         AdminGuard admins,AdminAuditLog audit,
+                         AdminGuard admins,AdminAuditLog audit,com.ssafy.seoulisland.economy.CoinLedger ledger,
                          @Value("${app.market.fee-bps:500}") int feeBps) {
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
         this.db=db; this.json=json; this.operations=operations; this.files=files; this.mail=mail; this.customizations=customizations; this.admins=admins; this.audit=audit; this.feeBps=feeBps;
+        this.ledger=ledger;
     }
 
     /** 운영 기능 스위치 MARKET_TRADE (9번 2-d): 꺼지면 새 등록 · 구매만 503 FEATURE_DISABLED. 같은 키 재전송은 처음 응답 그대로 */
@@ -281,7 +283,8 @@ public class MarketService {
             long balance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(actor).query(Long.class).single();
             if(balance<price) throw new ApiProblem(422,"INSUFFICIENT_COIN","구매할 코인이 부족합니다.");
             long sellerBalance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(seller).query(Long.class).single();
-            if(sellerBalance>Long.MAX_VALUE-earnings) throw new ApiProblem(409,"WALLET_LIMIT","제작자 지갑의 잔액 한도를 초과합니다.");
+            long sellerReceives=com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db,seller,com.ssafy.seoulisland.economy.CoinReasonType.MARKET_SELL,earnings);
+            if(sellerBalance>Long.MAX_VALUE-sellerReceives) throw new ApiProblem(409,"WALLET_LIMIT","제작자 지갑의 잔액 한도를 초과합니다.");
             UUID trade=UUID.randomUUID(),license=UUID.randomUUID();
             update("""
                 INSERT INTO market_trades(id,listing_id,design_version_id,buyer_player_id,seller_player_id,listing_version,
@@ -289,15 +292,20 @@ public class MarketService {
                 """,trade,id,v.get("id"),actor,seller,expected,price,earnings,fee,feeBps,op);
             moveCoins(actor,-price,balance-price,"MARKET_BUY",trade,op);
             if(earnings>0) moveCoins(seller,earnings,sellerBalance+earnings,"MARKET_SELL",trade,op);
+            long developmentBonus=ledger.creditDevelopmentBonus(seller,earnings,com.ssafy.seoulisland.economy.CoinReasonType.MARKET_SELL,trade,op);
+            long paidEarnings=Math.addExact(earnings,developmentBonus);
+            if(income!=null&&paidEarnings>0)
+                income.record(seller,com.ssafy.seoulisland.economy.IncomeSource.MARKET,paidEarnings,paidEarnings,
+                    com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS,java.time.Instant.now());
             if(fee>0) update("INSERT INTO platform_fee_transactions(id,trade_id,amount,business_operation_id) VALUES(?,?,?,?)",UUID.randomUUID(),trade,fee,op);
             update("INSERT INTO asset_licenses(id,trade_id,design_version_id,player_id) VALUES(?,?,?,?)",license,trade,v.get("id"),actor);
             // 📱 판 사람 메일함
             String buyer=db.sql("SELECT nickname FROM players WHERE id=?").param(actor).query(String.class).single(), title=String.valueOf(v.get("title"));
             mail.send(seller,com.ssafy.seoulisland.mail.MailService.Kind.MARKET_SOLD,"작품이 팔렸어요",
-                buyer+"님이 '"+title+"'을(를) "+price+"냥에 샀어요. 수수료를 빼고 "+earnings+"냥이 들어왔어요.",
-                Map.of("title",title,"buyer",buyer,"price",price,"earnings",earnings),"market-sale:"+trade);
+                buyer+"님이 '"+title+"'을(를) "+price+"냥에 샀어요. 수수료와 칭호 혜택을 반영해 "+paidEarnings+"냥이 들어왔어요.",
+                Map.of("title",title,"buyer",buyer,"price",price,"earnings",paidEarnings,"developmentBonusCoins",developmentBonus),"market-sale:"+trade);
             return Map.of("tradeId",trade,"licenseId",license,"designVersionId",v.get("id"),"paidCoins",price,
-                "creatorEarnings",earnings,"platformFee",fee,"coinBalance",balance-price);
+                "creatorEarnings",paidEarnings,"developmentBonusCoins",developmentBonus,"platformFee",fee,"coinBalance",balance-price);
         });
     }
     /** 📱 작품 검수 결과를 만든 사람 메일함에 (자동 검수 MarketAutoReview 도 같이 씀) */
@@ -318,9 +326,6 @@ public class MarketService {
         update("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?",balance,player);
         update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) VALUES(?,?,?,?,?,?,?,?)",
             UUID.randomUUID(),player,delta,balance,reason,trade,op,delta<0?"BUYER_DEBIT":"CREATOR_CREDIT");
-        // 시장 판매 대금은 수입 원장에도 남긴다 (2번작업 5단계 · IncomeSource.MARKET)
-        if(income!=null&&delta>0&&"MARKET_SELL".equals(reason))
-            income.record(player,com.ssafy.seoulisland.economy.IncomeSource.MARKET,delta,delta,com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS,java.time.Instant.now());
     }
 
     /** 콘텐츠별 수입 원장 (없으면 건너뜀) */

@@ -837,6 +837,8 @@ public class StoryProgressionService {
         if (db.sql("SELECT EXISTS(SELECT 1 FROM main_story_reward_claims WHERE player_id=? AND reward_code=?)")
                 .params(playerId, rewardCode).query(Boolean.class).single()) return;
         UUID operation = operation(playerId, rewardCode);
+        amount = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, playerId,
+                com.ssafy.seoulisland.economy.CoinReasonType.MAIN_STORY_REWARD, amount);
         long balance = db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
                 .params(amount, playerId).query(Long.class).single();
         db.sql("""

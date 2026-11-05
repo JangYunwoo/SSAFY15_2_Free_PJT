@@ -126,6 +126,28 @@ class VehicleMarketApiTest {
     }
 
     @Test
+    void development_bonus_is_paid_once_without_changing_trade_conservation() {
+        Player seller = newPlayer(0), buyer = newPlayer(1000);
+        jdbc.update("INSERT INTO development_xp_accounts(player_id,total_xp,updated_at) VALUES (?::uuid,2000,now())", seller.id());
+        String asset = savedVehicle(seller);
+        String listing = (String) listVehicle(seller, asset, 100, key()).body().get("id");
+        String purchaseKey = key();
+        Res bought = buy(buyer, listing, "\"1\"", purchaseKey);
+        assertThat(bought.status()).as(bought.body().toString()).isEqualTo(201);
+        assertThat(num(bought.body().get("paidCoins"))).isEqualTo(100);
+        assertThat(num(bought.body().get("platformFee"))).isEqualTo(5);
+        assertThat(num(bought.body().get("sellerEarnings"))).isEqualTo(114);
+        assertThat(num(bought.body().get("developmentBonusCoins"))).isEqualTo(19);
+        assertThat(buy(buyer, listing, "\"1\"", purchaseKey).body()).isEqualTo(bought.body());
+        assertThat(balance(buyer)).isEqualTo(900);
+        assertThat(balance(seller)).isEqualTo(114);
+        assertThat(count("SELECT count(*) FROM vehicle_trades WHERE listing_id=?::uuid AND price=100 AND seller_earnings=95 AND platform_fee=5", listing)).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid AND reason_type='MARKET_SELL' AND leg_type='SELLER_CREDIT' AND amount=95", seller.id())).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid AND reason_type='DEVELOPMENT_INCOME_BONUS' AND leg_type='DEVELOPMENT_BONUS' AND amount=19", seller.id())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COALESCE(sum(amount),0) FROM coin_transactions WHERE player_id=?::uuid AND reason_type IN ('MARKET_SELL','DEVELOPMENT_INCOME_BONUS')", Long.class, seller.id())).isEqualTo(114);
+    }
+
+    @Test
     @DisplayName("판매자는 가격을 바꾸고 판매를 취소할 수 있다. 바뀐 가격을 확인하지 않은 결제는 막힌다")
     void 가격_변경과_취소() {
         Player seller = newPlayer(0), buyer = newPlayer(1000);

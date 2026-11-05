@@ -85,4 +85,12 @@ public class CoinLedger {
                 """).params(UUID.randomUUID(), player, amount, after, reason.name(), reasonId, operation,
                 (leg == null ? CoinLegType.PRIMARY : leg).name()).update();
     }
+
+    /** Marketplace supplement; never changes the buyer's payment or the conserved trade amounts. Returns the extra paid. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long creditDevelopmentBonus(UUID player, long base, CoinReasonType earnedReason, UUID reasonId, UUID operation) {
+        long bonus = DevelopmentIncomeBonus.apply(db, player, earnedReason, base) - base;
+        if (bonus > 0) credit(player, bonus, CoinReasonType.DEVELOPMENT_INCOME_BONUS, reasonId, operation, CoinLegType.DEVELOPMENT_BONUS);
+        return bonus;
+    }
 }

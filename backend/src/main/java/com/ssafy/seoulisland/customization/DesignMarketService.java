@@ -53,9 +53,10 @@ public class DesignMarketService {
     private final IdempotentOperations operations;
     private final JsonMapper json;
     private final int feeBps;
+    private final com.ssafy.seoulisland.economy.CoinLedger ledger;
 
     public DesignMarketService(JdbcClient db, CustomizationStore store, IdempotentOperations operations, JsonMapper json,
-            @Value("${app.market.fee-bps:500}") int feeBps) {
+            @Value("${app.market.fee-bps:500}") int feeBps,com.ssafy.seoulisland.economy.CoinLedger ledger) {
         if (feeBps < 0 || feeBps > 10000) {
             throw new IllegalArgumentException("market fee-bps must be 0..10000");
         }
@@ -64,6 +65,7 @@ public class DesignMarketService {
         this.operations = operations;
         this.json = json;
         this.feeBps = feeBps;
+        this.ledger = ledger;
     }
 
     // --- 판매 글 ---------------------------------------------------------------
@@ -185,7 +187,9 @@ public class DesignMarketService {
                         "price", price, "coinBalance", balance);
             }
             long sellerBalance = balance(seller);
-            if (sellerBalance > Long.MAX_VALUE - earnings) {
+            long sellerReceives = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, seller,
+                    com.ssafy.seoulisland.economy.CoinReasonType.DESIGN_LICENSE_SELL, earnings);
+            if (sellerBalance > Long.MAX_VALUE - sellerReceives) {
                 throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "판매자 지갑의 잔액 한도를 넘어요.");
             }
             UUID license = UUID.randomUUID();
@@ -197,10 +201,14 @@ public class DesignMarketService {
             if (earnings > 0) {
                 moveCoins(seller, earnings, sellerBalance + earnings, "DESIGN_LICENSE_SELL", "CREATOR_CREDIT", license, operationId);
             }
+            long developmentBonus = ledger.creditDevelopmentBonus(seller, earnings,
+                    com.ssafy.seoulisland.economy.CoinReasonType.DESIGN_LICENSE_SELL, license, operationId);
             log.info("design_license_sold licenseId={} listingId={} seller={} buyer={} price={} fee={}",
                     license, listingId, seller, playerId, price, fee);
             Map<String, Object> body = licenseView(licenseRow(license, playerId));
             body.put("paidCoins", price);
+            body.put("sellerEarnings", Math.addExact(earnings, developmentBonus));
+            body.put("developmentBonusCoins", developmentBonus);
             body.put("coinBalance", balance - price);
             return new Reply(201, body);
         });

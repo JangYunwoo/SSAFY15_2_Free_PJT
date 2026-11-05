@@ -58,22 +58,27 @@ public class DailyGameRewardCap {
 
     /**
      * 새 보상을 오늘 남은 한도로 줄이고, 하루 전체 활동 수입 소프트캡({@link DailyActiveIncomeSoftCap}, 6,000 넘으면 50%)까지 거친 값
-     * (0 이상 · reward 이하). 콘텐츠를 모르는 옛 경로용 — 피로도 · 수입 원장 없음.
+     * (0 이상 · 칭호 보너스를 더한 reward 이하). 콘텐츠를 모르는 옛 경로용 — 피로도 · 수입 원장 없음.
      */
     public long clamp(UUID playerId, long reward, Instant now) {
+        return cap(playerId, DevelopmentIncomeBonus.apply(db, playerId, CoinReasonType.GAME_REWARD, reward), now);
+    }
+
+    private long cap(UUID playerId, long reward, Instant now) {
         if (reward <= 0) return 0;
         long left = Math.max(0, cap - earnedToday(playerId, now));
         return softCap.apply(playerId, Math.min(reward, left), now);
     }
 
     /**
-     * 공통 보상 훅: 같은 콘텐츠 반복 피로도({@link IncomeFatigue}) → 오늘 남은 한도 → 하루 전체 소프트캡 순으로 줄이고 수입 원장에 남긴다.
-     * 실제로 줄 금액은 이 값이다 (0 이상 · reward 이하).
+     * 공통 보상 훅: 개발 칭호 보너스 → 반복 피로도 → 오늘 남은 한도 → 하루 전체 소프트캡 순으로 계산한다.
+     * 수입 원장의 기준은 보너스를 포함하며, 실제 지급액은 기존 한도를 넘지 않는다.
      */
     public long clamp(UUID playerId, IncomeSource source, long reward, Instant now) {
         if (reward <= 0) return 0;
+        reward = DevelopmentIncomeBonus.apply(db, playerId, CoinReasonType.GAME_REWARD, reward);
         int bps = fatigue.bps(playerId, source, now);
-        long paid = clamp(playerId, IncomeFatigue.applyBps(reward, bps), now);
+        long paid = cap(playerId, IncomeFatigue.applyBps(reward, bps), now);
         fatigue.record(playerId, source, reward, paid, bps, now);
         return paid;
     }
