@@ -27,8 +27,7 @@ class StoryCoinRewardLockTest {
             "ACT1_C_EXPERIENCE", 100L,
             "ACT2_B_EXPERIENCE", 300L,
             "ACT3_A_CORE_LOOP", 1_000L,
-            "SIDE_CASINO_BONUS", 250L,
-            "FARM_STARTER_FUND", 520L);
+            "SIDE_CASINO_BONUS", 250L);
 
     @Test
     void storyCoinRewardsAreExactlyTheV1Set() throws IOException {
