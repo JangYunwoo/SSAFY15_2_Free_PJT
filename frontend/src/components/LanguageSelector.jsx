@@ -79,7 +79,7 @@ export default function LanguageSelector({ mode, canvasRef }) {
   }, [open]);
 
   return (
-    <div ref={root} style={gamePosition && inGame ? { ...gamePosition, '--language-left': gamePosition.left } : undefined}
+    <div ref={root} style={gamePosition && inGame ? { '--language-left': `calc(${gamePosition.left} / var(--hud-scale))`, '--language-top': `calc(${gamePosition.top} / var(--hud-scale))` } : undefined}
       className={`language-selector ${inGame ? 'in-game' : 'before-game'}`}>
       <button ref={trigger} type="button" className="language-trigger" aria-label={t('languageSettings')} title={t('languageSettings')}
         aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
