@@ -101,7 +101,7 @@ export function buildGangwonClub(world) {
     m.position.set((k - 1.5) * 1.8, TH + 0.8, SZ - 1.0); g.add(m); lasers.push(m);
   }
   for (const [px, pz, col2] of [[0, 0, '#c86bff'], [-3, 2, '#29d3ff'], [3, 2, '#ff4fd8']]) { const [x, z] = clubAt(px, pz); world.glowSpots?.push([x, 0.3, z, 3.2, col2, [x, z]]); }
-  { const [sx, sz] = clubAt(0, SZ); world.landmarkPins?.push({ name: '강원 아일랜드 클럽', x: cx, z: cz, a: { x: sx, z: sz, y: 7, hw: 6, hd: 6 } }); }
+  { const [sx, sz] = clubAt(0, SZ); world.landmarkPins?.push({ name: '비치 클럽', x: cx, z: cz, a: { x: sx, z: sz, y: 7, hw: 6, hd: 6 } }); }
 
   world.landmarkTicks ||= [];
   world.landmarkTicks.push((dt, t, player) => {
