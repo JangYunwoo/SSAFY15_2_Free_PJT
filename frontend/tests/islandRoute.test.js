@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { islandAt, gatewayPier, arrivalPier, planIslandRoute, islandRouteNote, shouldPlanIslandRoute } from '../src/game/islandRoute.js';
-import { boatLegFor } from '../src/game/boatGuide.js';
+import { islandAt, gatewayPier, arrivalPier, planIslandRoute, islandRouteNote, shouldPlanIslandRoute, seaDeparturePier } from '../src/game/islandRoute.js';
+import { boatLegFor, seaSpotPier, boatGoalName, boatGuideHud, boardMessage, SEA_SPOT_NAME } from '../src/game/boatGuide.js';
 
 // 본토는 x < 100 · 농장섬은 (200, 0) 반경 10 · 강원 아일랜드는 (200, -100) 반경 10 · 노들섬은 (20, 50) 반경 3
 const circle = (cx, cz, r) => (x, z) => Math.hypot(x - cx, z - cz) <= r;
@@ -109,4 +109,51 @@ test('F1 자동 운전만 선착장 안내를 건너뛰고 바다 위로 일직�
   assert.equal(shouldPlanIslandRoute(), true);
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   assert.match(engine, /f1Straight \? null : planIslandRoute\(/);
+});
+
+test('islandRouteNote: 자동 이동이면 선착장에서 수상택시를 타고 자동으로 간다고 알린다', () => {
+  const plan = planIslandRoute({ from: { x: 200, z: 0 }, to: { x: 200, z: -95 }, piers, islands });
+  assert.equal(plan.depart.id, 'farm'); assert.equal(plan.arrive.id, 'gangwon');
+  assert.match(islandRouteNote(plan, true), /농장섬 선착장까지 가서 수상택시를 타고 강원 아일랜드 선착장까지 자동으로/);
+  assert.match(islandRouteNote(plan), /수상택시를 타면/, '길 안내만이면 예전 문구');
+});
+
+test('seaDeparturePier: 섬에서는 그 섬 선착장, 본토에서는 바다 목적지에서 가장 가까운 본토 선착장', () => {
+  const sea = { x: 150, z: -50 };
+  assert.equal(seaDeparturePier({ from: { x: 200, z: 2 }, to: sea, piers, islands }).id, 'farm');
+  assert.equal(seaDeparturePier({ from: { x: 201, z: -95 }, to: sea, piers, islands }).id, 'gangwon');
+  assert.equal(seaDeparturePier({ from: { x: -40, z: 30 }, to: sea, piers, islands }).id, 'gangdong', '본토는 섬 선착장을 고르지 않음');
+  assert.equal(seaDeparturePier({ from: { x: 0, z: 0 }, to: { x: 20, z: 47 }, piers, islands }).id, 'ichon', '노들섬 선착장이 더 가까워도 본토 선착장');
+  assert.equal(seaDeparturePier({ from: { x: 0, z: 0 }, to: sea, piers: [], islands }), null);
+});
+
+test('seaSpotPier: 바다 한가운데 도착점은 그 자리에 배를 대고 선착장 이름을 붙이지 않는다', () => {
+  const spot = seaSpotPier({ x: 150, z: -50 });
+  assert.deepEqual(spot.boatAt, [150, -50]);
+  assert.equal(spot.sea, true); assert.equal(spot.name, SEA_SPOT_NAME);
+  assert.equal(boatGoalName(spot), SEA_SPOT_NAME);
+  assert.equal(boatGoalName(P('farm')), '농장섬 선착장');
+  const hud = boatGuideHud({ x: 150, z: -48 }, spot, 0, 6);
+  assert.equal(hud.name, SEA_SPOT_NAME); assert.equal(hud.arrived, true);
+  assert.equal(boatGuideHud({ x: 150, z: -30 }, spot, 0, 6).arrived, false);
+  assert.doesNotMatch(boardMessage({ x: 150, z: 0 }, spot), /선착장|E로/);
+});
+
+// engine.js: 자동 이동 사슬 — 선착장에 걸어 도착 → 저절로 타기 → 자동 운항 → 배 대고 내리기 → 목적지까지 자동 걷기
+test('자동 이동은 섬 사이 · 바다 한가운데까지 수상택시를 저절로 타고 내리며 이어 간다', () => {
+  const src = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const nav = src.slice(src.indexOf('function updateNavigation('), src.indexOf('const walkGoal ='));
+  assert.match(nav, /boatNext && automatic && mainStory\.autoMoveUnlocked\(\)/, '자동 이동으로 온 길일 때만');
+  assert.ok(nav.includes('boardTaxi(departPier, true)'), '출발 선착장에서 저절로 탐');
+  const board = src.slice(src.indexOf('function boardTaxi('), src.indexOf('function updateNavigation('));
+  assert.ok(board.includes('seaSpotPier(pending.sea)'), '바다 목적지면 그 자리까지 배 안내');
+  assert.match(board, /leg\.automatic = true/, '배도 자동 운항');
+  const docked = src.slice(src.indexOf('function boatAutoDocked('), src.indexOf('function leaveTaxiAt('));
+  assert.ok(docked.includes('leaveTaxiAt(pier)'), '도착 선착장에서 저절로 내림');
+  assert.ok(docked.includes('startNavigationTo(leg.final, true)'), '내린 뒤 목적지까지 자동 걷기');
+  assert.match(docked, /leg\.pier\.sea\) \{ stopNavigation\(\)/, '바다 한가운데는 그 자리에 멈춤');
+  const nav2 = src.slice(src.indexOf('function startNavigationTo('), src.indexOf('function startDirectNavigation('));
+  assert.ok(nav2.includes('seaDeparturePier('), '바다 목적지는 지금 땅의 선착장부터');
+  const pick = src.slice(src.indexOf('function pickMapPoint('), src.indexOf('function confirmMapPick('));
+  assert.ok(pick.includes('isSeaPick(world.boatNav'), '지도에서 바다 한가운데를 고를 수 있음');
 });
