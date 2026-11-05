@@ -35,6 +35,8 @@ function world(card, seed = 1) {
   let last = null, inv = 0, castN = 0;
   const api = async (method, path, body, opts = {}) => {
     calls.push({ t, method, path, idem: !!opts.idem, place: wander.place });
+    if (path === '/api/v1/agent/decide') return { ok: true, status: 200, json: { id: calls.length, pick: body.rulePick, why: '시험 판단', by: 'rule' } };
+    if (path === '/api/v1/agent/journal' || path.includes('/api/v1/agent/decisions/')) return { ok: true, status: 200, json: {} };
     if (path === '/api/v1/fishing/catches') return { ok: true, status: 200, json: [] };
     if (path === '/api/v1/fishing/casts') {
       if (wander.place !== 'world') return { ok: false, status: 403, json: { code: 'FISH_NOT_OUTDOORS' } };
@@ -101,13 +103,25 @@ test('팔기: 노량진까지 걸어가 가게 안에서 팔고 다시 밖으로
   assert.equal(life.state, 'free');
   const m = grid.markets[0];
   assert.ok(Math.hypot(wander.x - m.x, wander.z - m.z) < 1.5, '시장 문 앞까지 걸어감');
-  assert.ok(logs.some((l) => l.startsWith('할 일: 물고기 팔기')));
+  assert.ok(logs.some((l) => l.startsWith('할 일: sell')));
+  assert.ok(calls.some((c) => c.path === '/api/v1/agent/decide'));
+  assert.ok(calls.some((c) => c.path === '/api/v1/agent/journal'));
+  assert.ok(calls.some((c) => c.path.includes('/api/v1/agent/decisions/')));
 });
 
 test('할 일 이유가 로그에 남음 (낚시 · 구경)', async () => {
   const { life, logs } = world(daesan, 11);
   for (let k = 0; k < 6; k++) { life.wander.rest = 0; await life.next(); while (life.wander.path) await life.sleep(1000); }
-  assert.ok(logs.some((l) => l.startsWith('할 일: 낚시') || l.startsWith('할 일: 구경')));
+  assert.ok(logs.some((l) => l.startsWith('할 일: fishing') || l.startsWith('할 일: explore')));
+});
+
+test('계획: 세 행동을 미리 고르고 AI가 꺼져도 저장한 계획을 따른다', async () => {
+  const { life, calls } = world(daesan, 19);
+  await life.makePlan();
+  assert.equal(life.plan.length, 3);
+  assert.ok(life.planUntil > 0);
+  assert.equal(calls.filter((c) => c.path === '/api/v1/agent/decide').length, 3);
+  assert.ok(calls.some((c) => c.path === '/api/v1/agent/journal'));
 });
 
 test('성격: 낚시 좋아하면 낚시를 더 고르고 더 오래, 저축형은 더 모아서 팖', () => {
