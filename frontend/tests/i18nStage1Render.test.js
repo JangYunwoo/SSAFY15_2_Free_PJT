@@ -74,7 +74,7 @@ test('stage-one entry surfaces render playable English without Korean leakage', 
       const cutscene = renderToStaticMarkup(React.createElement(FirstTutorialView, {
         ft: {
           phase: 'cutscene', touch: false, confirm: true, snap: null,
-          shot: { id: 'cab', n: 1, line: 'Call a taxi.', fullLine: 'Call a taxi.', badge: 'Taxi', cut: true },
+          shot: { id: 'cab', n: 1, line: 'Call a taxi.', fullLine: 'Call a taxi.', cut: true },
         }, engine: {}, t: i18n.t,
       }));
       noHangul(cutscene, 'tutorial cutscene leaked Korean');
