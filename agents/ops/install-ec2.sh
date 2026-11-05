@@ -12,7 +12,7 @@
 #       CPU 0.5 · 메모리 256MB 로 묶어 게임 서버에 영향이 없게 한다
 #
 #  사용 (ubuntu 사용자):
-#    cd /srv/s15p31b206 && git fetch origin master \
+#    cd /srv/s15p31b206 && git fetch origin +master:refs/remotes/origin/master \
 #      && git show origin/master:agents/ops/install-ec2.sh > /tmp/install-agents.sh \
 #      && bash /tmp/install-agents.sh
 #  끄기:   sudo docker rm -f seoulisland-agents
@@ -28,7 +28,8 @@ NAME=seoulisland-agents
 IMAGE=node:22-bookworm-slim
 
 echo "== 1/3 실행기 파일 받기 ($REF) =="
-git -C "$REPO" fetch --quiet origin master
+# 운영 저장소는 원격 이름표(origin/*)를 따로 두지 않는다 (배포는 git pull origin master). 이름을 붙여서 받는다
+git -C "$REPO" fetch --quiet origin +master:refs/remotes/origin/master
 sudo mkdir -p "$DIR"
 sudo chown "$(id -u):$(id -g)" "$DIR"
 find "$DIR" -mindepth 1 -maxdepth 1 ! -name .env -exec rm -rf -- {} +
