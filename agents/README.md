@@ -19,6 +19,18 @@ AGENT_ONLY=daesan01 node agents/runner.mjs   # 한 명만 (loginId)
 - 계정이 없으면 회원가입하고, 외모는 처음 캐릭터 만들기와 같은 API로 카드 값을 넣는다.
 - 끄기: Ctrl+C (섬에 `bye` 를 보내고 나감).
 
+## 운영 서버(EC2)에 켜기
+
+서버에 접속해서 아래를 그대로 붙여 넣는다. 처음엔 비밀번호를 한 번 묻는다. 새 버전으로 바꿀 때도 똑같이 다시 돌린다.
+
+```bash
+cd /srv/s15p31b206 && git fetch origin develop   && git show origin/develop:agents/ops/install-ec2.sh > /tmp/install-agents.sh   && bash /tmp/install-agents.sh
+```
+
+- Docker 안에서 돈다 (CPU 0.5 · 메모리 256MB). 서버가 다시 켜져도 저절로 켜진다.
+- 로그: `sudo docker logs --tail 50 seoulisland-agents`
+- 끄기: `sudo docker rm -f seoulisland-agents`
+
 ## 카드
 
 | 칸 | 뜻 |
