@@ -154,11 +154,14 @@ test('language selector opens a labelled picker and restores game focus after ch
   assert.match(selector, /setLanguage\(item\.code\);\s*setOpen\(false\);\s*const focusTarget = inGame \? canvasRef\.current : trigger\.current;/);
   assert.match(selector, /focusTarget\?\.focus\(\{ preventScroll: true \}\)/);
   const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
-  assert.match(app, /const firstTutorialActive = useUi\(\(s\) => s\.mode === 'world' && !!s\.firstTutorial\)/);
-  assert.match(app, /\{!firstTutorialActive && <LanguageSelector mode=\{mode\} canvasRef=\{canvasRef\} \/>\}/);
+  assert.match(app, /\(mode === 'loading' \|\| mode === 'title'\) && <LanguageSelector/);
+  assert.match(app, /<WorldHud [^\n]+>\s*<LanguageSelector mode=\{mode\} canvasRef=\{canvasRef\} \/>\s*<\/WorldHud>/);
+  const hud = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
+  assert.match(hud, /<section id="hud"[^\n]+>\s*\{show && !firstTutorial && children\}[\s\S]+<GaragePanel/);
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
-  assert.match(css, /\.language-selector\.in-game \{[^}]*top: 26px;[^}]*left:/);
-  assert.doesNotMatch(css, /\.language-selector\.in-game \{[^}]*bottom:/);
+  assert.match(css, /\.language-selector\.in-game \{[^}]*position: absolute;[^}]*top: var\(--language-top, 26px\);/);
+  assert.doesNotMatch(css, /\.language-selector(?:\.in-game)? \{[^}]*(?:bottom|z-index):/);
+  assert.match(css, /#hud:has\(> #shopPanel:not\(\.wardrobe\), > #propertyPanel\) > :is\(\.hud-tl, \.language-selector,[^}]+display: none/);
   assert.match(css, /@media \(max-width: 760px\)[\s\S]*\.language-selector\.in-game \.language-trigger \{[^}]*width: 36px;[^}]*height: 30px/);
   assert.match(css, /@media \(max-width: 760px\)[\s\S]*\.language-selector\.in-game \.language-trigger img \{[^}]*width: 27px;[^}]*height: 18px/);
 });

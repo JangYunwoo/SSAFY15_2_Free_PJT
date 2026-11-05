@@ -144,7 +144,7 @@ function PromptOrDialog({ engine }) {
 }
 
 // 원래 동글서울 화면 배치: 왼쪽 위 구역·냥, 오른쪽 위 동그란 지도, 왼쪽 아래 시계, 오른쪽 아래 조작법
-export default function WorldHud({ engine, mapRef, visible, inside }) {
+export default function WorldHud({ engine, mapRef, visible, inside, children }) {
   const { t } = useI18n();
   const hud = useUi((s) => s.hud);
   const hudScale = useUi((s) => s.hudScale);
@@ -316,6 +316,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
 
   return (
     <section id="hud" style={{ '--hud-scale': hudScale }} className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
+      {show && !firstTutorial && children}
       <div className="hud-tl">
         {/* 왼쪽 위 열: 시간·날짜와 현재 위치 한 카드 → 냥 → 메뉴 → 보이스 (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌) */}
         <div id="clock" className="hud-where" aria-label={t('hudTimePlace')}>
