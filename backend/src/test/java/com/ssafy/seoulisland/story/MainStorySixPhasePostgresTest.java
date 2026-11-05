@@ -49,13 +49,13 @@ class MainStorySixPhasePostgresTest {
                 .containsExactly("서울 상경", "첫 자동차", "먹고살기", "서울 정착", "이웃의 부탁", "석촌호수 산책");
         assertThat(first.phases()).extracting(MainStoryDtos.Phase::status)
                 .containsExactly("ACTIVE", "LOCKED", "LOCKED", "LOCKED", "LOCKED", "LOCKED");
-        assertThat(first.unlockedContent()).contains("MAIN_STORY", "KIMSSAFY", "MAP")
-                .doesNotContain("RACING", "PROPERTY", "AI_CREATION", "SECRET_STUDIO");
+        // 섬에는 잠긴 콘텐츠가 없다 (2026-11-05): 1단계부터 모두 열림
+        assertThat(first.unlockedContent()).containsAll(MainStoryService.ALL_CONTENT)
+                .contains("MAIN_STORY", "KIMSSAFY", "MAP", "RACING", "PROPERTY", "AI_CREATION", "FISHING", "FARMING");
 
         jdbc.update("UPDATE main_story_progress SET current_chapter=5,current_step='CREATE_2D_DESIGN' WHERE player_id=?", playerId);
         var fifth = story.get(playerId);
-        assertThat(fifth.unlockedContent()).contains("RACING", "PROPERTY", "AI_CREATION")
-                .doesNotContain("CLUE_HUNT", "SECRET_STUDIO");
+        assertThat(fifth.unlockedContent()).containsAll(MainStoryService.ALL_CONTENT);
     }
 
     @Test
@@ -131,7 +131,8 @@ class MainStorySixPhasePostgresTest {
                 .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("CLAIM_AT_CITY_HALL"));
         assertThat(mail.cityHallPending(playerId).toString()).contains("code=SEOUL_ARRIVAL_BONUS", "coins=1000");
         assertThat(mail.claimAtCityHall(playerId, arrivalMail).get("coins")).isEqualTo(1_000L);
-        assertThat(mail.cityHallPending(playerId).get("items")).asList().isEmpty();
+        // 생활 정착 지원금 520냥은 가입하자마자 와 있다 (2026-11-05)
+        assertThat(mail.cityHallPending(playerId).toString()).doesNotContain("SEOUL_ARRIVAL_BONUS").contains("FARM_STARTER_FUND", "coins=520");
         secondPhase = story.get(playerId);
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(1_000);
         assertThat(secondPhase.coinBalance()).isEqualTo(1_000);
@@ -263,7 +264,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_treasures WHERE player_id=?", Integer.class, playerId)).isZero();
         progression.talkedToKimssafy(playerId);
         assertThat(balance()).isZero();
-        mail.claimAtCityHall(playerId);
+        mail.claimAtCityHall(playerId, jdbc.queryForObject("SELECT id FROM player_mail WHERE player_id=? AND dedupe_key='story:SEOUL_ARRIVAL_BONUS'", Long.class, playerId));
         assertThat(balance()).isEqualTo(1_000);
     }
 
@@ -273,22 +274,22 @@ class MainStorySixPhasePostgresTest {
         jdbc.update("UPDATE main_story_progress SET current_step='RETURN_AFTER_LOCAL' WHERE player_id=?", playerId);
         progression.reconcile(playerId);
         assertThat(story.get(playerId).currentChapter()).isEqualTo(2);
-        // 1장 정착 지원금을 안 받은 채 2장 생활 정착 지원금 메일도 온 경우 (민원실에 한 번에 감)
+        // 생활 정착 지원금(가입하자마자)과 1장 정착 지원금을 안 받은 채 민원실에 한 번에 감
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='TRY_FISHING' WHERE player_id=?", playerId);
         reward("FISH_SALE", UUID.randomUUID(), null, 10);
         progression.reconcile(playerId);
         long fish = balance();
         @SuppressWarnings("unchecked")
         var items = (java.util.List<java.util.Map<String, Object>>) mail.cityHallPending(playerId).get("items");
-        assertThat(items).extracting(i -> i.get("code")).containsExactly("SEOUL_ARRIVAL_BONUS", "FARM_STARTER_FUND");
-        assertThat(items).extracting(i -> i.get("coins")).containsExactly(1_000L, 520L);
-        long farmMail = (Long) items.get(1).get("id");
+        assertThat(items).extracting(i -> i.get("code")).containsExactly("FARM_STARTER_FUND", "SEOUL_ARRIVAL_BONUS");
+        assertThat(items).extracting(i -> i.get("coins")).containsExactly(520L, 1_000L);
+        long farmMail = (Long) items.get(0).get("id");
         assertThat(mail.claimAtCityHall(playerId, farmMail).get("coins")).as("고른 슬롯만").isEqualTo(520L);
         assertThat(balance()).isEqualTo(fish + 520);
         assertThatThrownBy(() -> mail.claimAtCityHall(playerId, farmMail)).isInstanceOf(ApiProblem.class)
                 .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("CITY_HALL_NOTHING"));
         assertThat(mail.cityHallPending(playerId).toString()).contains("SEOUL_ARRIVAL_BONUS").doesNotContain("FARM_STARTER_FUND");
-        mail.claimAtCityHall(playerId, (Long) items.get(0).get("id"));
+        mail.claimAtCityHall(playerId, (Long) items.get(1).get("id"));
         assertThat(balance()).isEqualTo(fish + 520 + 1_000);
         assertThat(mail.cityHallPending(playerId).get("items")).asList().isEmpty();
     }
@@ -432,15 +433,22 @@ class MainStorySixPhasePostgresTest {
         assertThat(settled.currentChapter()).isEqualTo(4);
         assertThat(settled.currentStep()).isEqualTo("CONSULT_REALTOR");
         assertThat(settled.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
-                .contains("TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "EARN_FIRST_BELL", "EARN_ACT1_INCOME", "FARM_STARTER_FUND")
+                .contains("TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "EARN_FIRST_BELL", "EARN_ACT1_INCOME", "STARTER_SEEDS")
                 .doesNotContain("TRY_FISHING", "TRY_FARMING", "FARM_HARVEST", "SELL_AT_BOOTH");
         assertThat(jdbc.queryForObject("SELECT evidence_json->>'verifiedBy' FROM main_story_step_completions WHERE player_id=? AND step_code='TRY_MINIGAME'",
                 String.class, playerId)).isEqualTo("camera_game_reward");
         assertThat(claims("ACT1_C_EXPERIENCE")).isOne();
         assertThat(balance()).isEqualTo(100 + 30 * 4 + 100); // 배달 100 + 미니게임 30×4 + 3단계 완료 100
 
-        // 생활 정착 지원금 520냥은 미니게임을 마칠 때 메일로 알리고 서울시청 민원실에서 받는다
+        // 미니게임을 마치면 작물마다 씨앗 3개씩 (2026-11-05: 지원금은 가입할 때)
+        assertThat(jdbc.queryForList("""
+                SELECT d.code FROM inventory_stacks s JOIN item_definitions d ON d.id=s.item_definition_id
+                 WHERE s.player_id=? AND d.code LIKE 'SEED_%' AND s.quantity=3 ORDER BY d.code
+                """, String.class, playerId)).containsExactly("SEED_LETTUCE", "SEED_STRAWBERRY", "SEED_TOMATO");
         story.get(playerId);
+        assertThat(jdbc.queryForObject("SELECT sum(s.quantity) FROM inventory_stacks s JOIN item_definitions d ON d.id=s.item_definition_id WHERE s.player_id=? AND d.code LIKE 'SEED_%'",
+                Integer.class, playerId)).as("다시 정리해도 씨앗은 한 번").isEqualTo(9);
+        // 생활 정착 지원금 520냥은 가입하자마자 메일로 알리고 서울시청 민원실에서 받는다
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
         Long fundMail = jdbc.queryForObject("SELECT id FROM player_mail WHERE player_id=? AND kind='STORY_REWARD' AND attachment_coins=520 AND claimed_at IS NULL",
                 Long.class, playerId);
@@ -650,7 +658,7 @@ class MainStorySixPhasePostgresTest {
         jdbc.execute(update);
         assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?", String.class, playerId))
                 .isEqualTo("GET_DRIVING_LICENSE");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=?", Integer.class, playerId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code<>'FARM_STARTER_FUND'", Integer.class, playerId)).isZero();
     }
 
     // Value: protects=1102 첫 차 버그 — 차고 그리기 저장(DRAWN_VEHICLE_SAVE, 200냥)도 냥을 낸 첫 차로 인정; fails_when=그린 탈것 저장이 첫 차 단계를 끝내지 못함; why_new=신고된 막힘; seam=none; no_claim=garage UI
@@ -975,13 +983,13 @@ class MainStorySixPhasePostgresTest {
     @Test
     void phaseFiveSkipsAiCreationAndKeepsEarlierRewards() {
         // 2D 그림 · AI 3D 변환 · 작품 사용 단계에 머문 계정은 주민 의뢰부터 이어 간다. 받은 보상은 회수하지 않는다.
-        int claimsBefore = jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=?", Integer.class, playerId);
+        int claimsBefore = jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code<>'FARM_STARTER_FUND'" /* 가입 지원금은 첫 조회 때 */, Integer.class, playerId);
         long coinsBefore = balance();
         for (String parked : new String[] { "CREATE_2D_DESIGN", "AI_3D_TRANSFORM", "USE_CREATION" }) {
             jdbc.update("UPDATE main_story_progress SET current_chapter=5,current_step=? WHERE player_id=?", parked, playerId);
             assertThat(story.get(playerId).currentStep()).as(parked).isEqualTo("FULFILL_NPC_COMMISSION");
         }
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=?", Integer.class, playerId)).isEqualTo(claimsBefore);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code<>'FARM_STARTER_FUND'", Integer.class, playerId)).isEqualTo(claimsBefore);
         assertThat(balance()).isEqualTo(coinsBefore);
         jdbc.update("INSERT INTO npc_requests(player_id,npc_code,island_day,request_id,kind,goal,state,done_at) VALUES (?,'remi',1,'story-deliver','deliver','flower','done',now())", playerId);
         assertThat(story.get(playerId).currentChapter()).isEqualTo(6);
@@ -1013,7 +1021,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?", String.class, playerId))
                 .isEqualTo("TALK_WITH_AI_NPC");
         assertThat(balance()).isEqualTo(coinsBefore);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=?", Integer.class, playerId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code<>'FARM_STARTER_FUND'", Integer.class, playerId)).isZero();
     }
 
     @Test
