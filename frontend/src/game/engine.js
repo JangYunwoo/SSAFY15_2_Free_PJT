@@ -1566,7 +1566,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 폰 [내 차고]는 건물 안에서도 열림: 섬과 같이 Esc 로 닫고, 열린 동안 E·Space 가 뒤의 방으로 새지 않게
       if (ui.get().garage) { if (e.code === 'Escape' && !e.repeat) api.closeGarage(); return; }
       if (ui.get().bag || ui.get().questLog || ui.get().npcBook) return; // 가방·퀘스트 수첩·주민 수첩 창이 Esc·I·Q·J 를 받음
-      if (ui.get().shop) { if (!tryRoomKey(e) && e.code === 'Escape') closeShop(); return; }
+      if (ui.get().shop) { if (!tryRoomKey(e) && !homeEditKey(e) && e.code === 'Escape') closeShop(); return; }
       if (interior?.placementSaving) return;
       if (e.code === 'KeyI' && !e.repeat && !dialog && !interior?.placing) { api.openBag(); return; }
       if (e.code === 'KeyQ' && !e.repeat && !dialog && !interior?.placing) { api.openQuestLog(); return; }
@@ -2146,6 +2146,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   async function leaveShop(onExit, destination = 'world') {
     if (interior?.saving) { toast('가구를 저장하는 중이에요. 잠시 기다려 주세요.'); return; }
     if (leaving) return;
+    if (homeDraftChanged() && !(await commitHomeEdit()).ok) return; // 확정하지 않은 가구 배치는 나가기 전에 저장 (못 놓는 자리면 그 이유를 알리고 머묾)
     leaving = true;
     closeTryRoom();
     interior?.cancelPlacing();
@@ -2577,6 +2578,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     syncTryRoom();
     return true;
   }
+  // 회원 집 가구 배치 판이 열린 동안 놓는 가구 키: R 돌리기 · T 선반 단 · E/Enter 그 자리에 놓기 · Esc 그만 · Delete 방에서 빼기
+  function homeEditKey(e) {
+    if (ui.get().shop?.kind !== 'homeEdit' || !interior?.draft || !interior.placing || e.repeat || interior.placementSaving) return false;
+    if (e.code === 'KeyR') { interior.rotatePlacing(); sfx.click(); }
+    else if (e.code === 'KeyT' && interior.placing.it.tabletop) shelfToast(interior.shelfPlacing());
+    else if (['KeyE', 'Enter'].includes(e.code)) { e.preventDefault(); void placeHere(); }
+    else if (e.code === 'Escape') { interior.cancelPlacing(); ui.set({ placing: null }); }
+    else if (e.code === 'Delete' || e.code === 'Backspace') { interior.discardPlacing(); ui.set({ placing: null }); }
+    else return false;
+    return true;
+  }
   // 같은 방 다른 주민이 앉은 좌석 높이: (x, z) 에서 0.5 안에 있는 가장 가까운 내 집 좌석 (없으면 null → 기본 높이)
   function nearestSeatH(x, z) {
     let best = null, bd = 0.5;
@@ -2678,6 +2690,87 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function shelfToast(r) {
     if (r) { sfx.click(); toast(`${r.shelves}단 중 ${r.shelf + 1}단에 올려요`); }
     else { sfx.miss(); toast('단이 여럿인 선반장 위에서만 단을 바꿀 수 있어요'); }
+  }
+  // ---------- 회원 집 가구 배치 (가구점 놓아 보기처럼) ----------
+  //  가구를 고르면 판을 닫지 않고 방에 바로 띄움 · 바닥 클릭 / WASD 로 옮김 · E 없이 다른 가구를 고르면 지금 가구는 그 자리에 놓임
+  //  놓을 때마다 저장하지 않고 (interior.draft) 배치 확정 · 배치 완료 · 나가기 때 한 번에 저장
+  const plainLayout = (items) => items.map(({ itemId, x, z, rot, floor, shelf }) => ({ itemId, x, z, rot: rot || 0, ...(floor ? { floor } : {}), ...(shelf ? { shelf } : {}) }));
+  const homeDraftChanged = (room = interior) => !!room?.draft && (!!room.placing || JSON.stringify(plainLayout(room.layout)) !== JSON.stringify(room.draftBase || []));
+  // 놓는 중인 가구를 지금 자리에 놓음 (E 와 같음) → 못 놓는 자리면 그 이유 · 놓는 중이 없으면 null
+  async function settleHomePlacing(room = interior) {
+    if (!room?.placing) return null;
+    if (await room.confirmPlacing()) { if (interior === room) ui.set({ placing: null }); return null; }
+    return room.lastPlacementError || '여기에는 놓을 수 없어요';
+  }
+  function startHomeDraft(room) {
+    if (!room || room.draft || !housing.active) return;
+    room.draft = true; room.draftBase = plainLayout(room.layout);
+  }
+  async function placeHomeItem(itemId) {
+    const room = interior;
+    if (!room?.draft || room.placementSaving) return { ok: false };
+    const err = await settleHomePlacing(room);
+    if (err) { sfx.miss(); toast(err); return { ok: false, message: err }; }
+    if (interior !== room) return { ok: false };
+    const it = ITEMS[itemId];
+    if (!it || housing.allowance(itemId) - room.placedCount(itemId) <= 0) { sfx.miss(); toast('이 집에서 놓을 수 있는 개수를 다 놓았어요'); return { ok: false }; }
+    if (!room.startPlacing(itemId)) { sfx.miss(); toast('이 가구를 놓을 빈자리가 없어요'); return { ok: false }; }
+    sfx.click();
+    ui.set({ placing: { name: it.name, itemId, tabletop: !!it.tabletop } });
+    canvas.focus({ preventScroll: true }); // 카드 단추에 포커스가 남으면 R · Delete 가 방으로 오지 않음
+    return { ok: true };
+  }
+  // 꾸미기 화면 클릭: 놓인 가구 → 지금 가구는 그 자리에 두고 그 가구를 집음 · 바닥 → 놓는 중인 가구를 그리로
+  //  (탁자 위 소품을 놓는 중이면 탁자를 집지 않고 소품을 그 위로 옮김)
+  async function homeEditClick(nx, ny) {
+    const room = interior;
+    if (room.placementSaving) return;
+    const hit = room.placing?.it.tabletop ? null : room.pickFurnitureAt(nx, ny, true);
+    if (hit) {
+      const err = await settleHomePlacing(room);
+      if (err) { sfx.miss(); toast(err); return; }
+      if (interior !== room || !room.layout.includes(hit.h)) return;
+      sfx.click(); room.pickUp(hit);
+      ui.set({ placing: { name: hit.it.name, itemId: hit.it.id, from: true, tabletop: !!hit.it.tabletop } });
+      return;
+    }
+    if (room.movePlacingTo(nx, ny)) sfx.click();
+  }
+  function resetHomeDraft() {
+    const room = interior;
+    if (!room?.draft || room.placementSaving) return;
+    room.setLayout(room.draftBase || []);
+    ui.set({ placing: null });
+  }
+  function endHomeEdit(room) {
+    room.cancelPlacing(); room.draft = false; room.draftBase = null; room.aimEdit(0); room.setEditMode(false);
+    keys.clear(); ui.set({ propertyEditing: false, placing: null, shop: null });
+    canvas.focus({ preventScroll: true });
+  }
+  // 배치 확정: 놓는 중인 가구까지 지금 자리에 놓고 집 배치를 한 번에 서버에 저장 (finish: 꾸미기를 마침)
+  async function commitHomeEdit({ finish = true } = {}) {
+    const room = interior;
+    if (!room?.draft) return { ok: true };
+    if (room.placementSaving) return { ok: false, message: '저장 중이에요. 잠시 기다려 주세요.' };
+    const err = await settleHomePlacing(room);
+    if (err) { sfx.miss(); toast(err); return { ok: false, message: err }; }
+    if (homeDraftChanged(room)) {
+      room.placementSaving = true;
+      let r;
+      try { r = await housing.saveChecked(room.layout); }
+      catch (error) { r = { ok: false, message: error?.message }; }
+      finally { room.placementSaving = false; }
+      if (!r?.ok) {
+        if (r?.items) room.draftBase = plainLayout(r.items); // 놓아 둔 배치는 그대로 (고쳐서 다시 확정) · 처음으로 = 지금 서버 배치
+        sfx.miss(); toast(r?.message || '배치를 저장하지 못했어요');
+        if (interior === room) ui.set({ placing: null });
+        return { ok: false, message: r?.message };
+      }
+      room.draftBase = plainLayout(room.layout);
+      sfx.coin(); toast('가구 배치를 확정했어요!');
+    }
+    if (finish && interior === room) endHomeEdit(room);
+    return { ok: true };
   }
 
   // ---------- 지하철 2호선 ----------
@@ -3195,6 +3288,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode === 'make') { Object.assign(drag, { on: true, x: e.clientX, y: e.clientY }); makeView.dragging = true; canvas.classList.add('grabbing'); return; }
     if (mode === 'interior' && interior?.editMode && e.button === 0 && !ui.get().propertyPanel) {
       const rect = canvas.getBoundingClientRect(), nx = (e.clientX - rect.left) / rect.width * 2 - 1, ny = 1 - (e.clientY - rect.top) / rect.height * 2;
+      if (interior.draft) { void homeEditClick(nx, ny); return; } // 회원 집: E 없이 바닥 클릭으로 옮기고 다른 가구를 집음
       if (interior.placing) { if (interior.movePlacingTo(nx, ny)) sfx.click(); return; } // 놓는 중: 바닥 클릭 = 그 자리로 옮김
       const selected = interior.pickFurnitureAt(nx, ny);
       if (selected) { sfx.click(); interior.pickUp(selected); ui.set({ placing: { name: selected.it.name, from: true, tabletop: !!selected.it.tabletop } }); }
@@ -4707,7 +4801,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({prompt:blocked?null:near==='coopExit'?'섬으로 돌아가기':near?.label||null});
       renderer.render(workshop.scene,workshop.camera);
     } else if (mode === 'interior' && interior) {
-      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().tutorialDialogOpen || !!ui.get().elevator || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired || !!ui.get().chatOpen;
+      const shop = ui.get().shop?.kind, editPanel = shop === 'homeEdit' && !!interior.draft; // 가구 배치 판이 열린 동안에도 WASD 로 가구 · 시점을 옮김
+      const busy = !!dialog || (!!shop && !editPanel) ||!!ui.get().tutorialDialogOpen || !!ui.get().elevator || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired || !!ui.get().chatOpen;
       const mirror = mirrorView();
       insideNearest = interior.update(dt, t, keys, busy, mirror, stick);
       if (interior.farmTower) farm.tick(); // 다음 단계 시각이 지나면 내 텃밭 다시 부르기 (→ changed → 방 다시 그림)
@@ -6376,6 +6471,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${(CUSTOM_ITEMS[itemId] || ITEMS[itemId]).name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
     async refreshCustomization() { await save.loadCustomization(); return { ok: true }; },
     async recallFurniture(index) {
+      if (interior?.draft) { // 회원 집 배치 중: 방에서만 빼 두고 배치 확정 때 함께 저장
+        const room = interior, entry = room.layout[index];
+        if (!entry || room.saving) return { ok: false };
+        const err = await settleHomePlacing(room);
+        if (err) { sfx.miss(); toast(err); return { ok: false, message: err }; }
+        room.layout = room.layout.filter((h) => h !== entry); room.rebuildFurniture(); toast('가구를 뺐어요. 배치 확정을 누르면 저장돼요.');
+        return { ok: true };
+      }
       if (!interior || interior.kind !== 'home' || interior.saving || interior.placing) return { ok: false, message: '배치 중인 가구를 먼저 확정하거나 취소해 주세요.' };
       const next = (housing.active ? interior.layout : S.house).filter((_, i) => i !== index);
       interior.saving = true;
@@ -6518,12 +6621,24 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!housing.active) { openShopPanel('homeEdit'); return; }
       if (interior?.placing) return;
       interior?.setEditMode(true);
+      if (interior?.editMode) startHomeDraft(interior);
       ui.set({ propertyEditing: true });
       openShopPanel('homeEdit');
+    },
+    // 회원 집 가구 배치 (한 번에 확정): 가구 고르기 · 처음으로 · 배치 확정 · 판이 가린 화면 몫 알리기
+    homeEditPlace: (itemId) => placeHomeItem(itemId),
+    homeEditReset() { resetHomeDraft(); },
+    homeEditCommit: () => commitHomeEdit(),
+    homeEditDraft: () => !!interior?.draft,
+    homeEditPanel(open) {
+      if (!interior?.draft) return;
+      const panel = open && document.getElementById('shopPanel')?.getBoundingClientRect();
+      interior.aimEdit(panel && panel.width < innerWidth * 0.8 ? panel.right / innerWidth : 0); // 판 옆 남은 곳에 방 · 판이 화면을 거의 덮는 폰은 그대로
     },
     showHomeFurnitureList() { if (interior?.editMode) openShopPanel('homeEdit'); },
     finishHomeEdit() {
       if (interior?.placementSaving) return;
+      if (interior?.draft) { void commitHomeEdit(); return; } // 배치 완료 = 놓아 둔 가구를 한 번에 확정
       interior?.cancelPlacing(); interior?.setEditMode(false);
       keys.clear(); ui.set({ propertyEditing: false, placing: null, shop: null });
       canvas.focus({ preventScroll: true });
