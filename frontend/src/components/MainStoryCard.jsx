@@ -3,9 +3,7 @@ import { ui, useUi, toast, questCompleted } from '../game/ui.js';
 import { mainStory, farmingGuide, stepProgressView, doneRangeText } from '../game/mainStory.js';
 import { itemsOf } from '../data/catalog.js';
 import { ContentPassportPanel, usePassport } from './ContentPassport.jsx';
-import BusinessPanel from './BusinessPanel.jsx';
 import { useFinale } from './FinalePanel.jsx';
-import { PostStoryMission, conditionDetail, postStoryView } from './PostStoryMission.jsx';
 import { finaleEnding } from '../game/finaleEnding.js';
 import { playsFinaleAfter } from '../game/finaleReel.js';
 import { sfx } from '../game/sfx.js';
@@ -37,7 +35,6 @@ export default function MainStoryCard({ engine }) {
   const passportOpen = useUi((s) => s.passportOpen);
   const setPassportOpen = (open) => ui.set({ passportOpen: open ? Date.now() : 0 });
   useEffect(() => { if (passportOpen) setCollapsed(false); }, [passportOpen]);
-  const [selected, setSelected] = useState(null); // 6장 이후: 고른 최종 조건 칩
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const storyDone = snapshot?.status === 'COMPLETED';
   const progressKey = `${snapshot?.status}:${snapshot?.currentStep}:${snapshot?.completedSteps?.length || 0}:${snapshot?.coinBalance}`;
@@ -54,7 +51,6 @@ export default function MainStoryCard({ engine }) {
     if (snapshot?.walletRefreshVersion) void engine?.refreshWallet?.().catch(() => {});
   }, [engine, snapshot?.walletRefreshVersion]);
   useEffect(() => { setSideExpanded(false); }, [snapshot?.currentStep, snapshot?.sideMissions?.[0]?.code]);
-  useEffect(() => { setSelected(null); }, [snapshot?.currentStep, finale.data?.qualification?.act]);
   useEffect(() => { announceStepDone(snapshot?.stepDone); }, [snapshot?.stepDone]);
   if (!snapshot?.enabled || tutorial) return null;
   if (!snapshot.enrolled) return null;
@@ -101,18 +97,8 @@ export default function MainStoryCard({ engine }) {
   const actionable = !paused && !!GUIDE_LABEL[snapshot.currentStep] && !(snapshot.currentStep === 'SETTLE_UPKEEP' && snapshot.stepProgress?.settled);
   const label = snapshot.currentStep === 'TRY_FISHING' && mainStory.fishCaught ? '노량진으로 길 안내'
     : snapshot.currentStep === 'PLACE_FIRST_FURNITURE' ? (atHome ? '가구 배치하기' : hasFurniture ? '우리 집 가기' : GUIDE_LABEL.PLACE_FIRST_FURNITURE) : GUIDE_LABEL[snapshot.currentStep];
-  // 6장을 끝내면 완료된 장 · 완료 카드 대신 7막(서울의 부자가 되다)을 같은 모양으로 보여 준다 (서버 막 코드는 그대로)
-  const post = storyDone ? postStoryView(finale.data) : null;
+  // 6장을 끝내면 메인 미션은 끝 (2026-11-05: 그 뒤 콘텐츠 스탬프 채우기 · 사업 · 최종 조건 퀘스트는 없앰)
   const guide = (kind) => { setCollapsed(true); void engine?.guideMainStoryJob?.(kind); };
-  const postAction = !post ? null : selected ? conditionDetail(finale.data, selected)?.action : post.stage === 2 ? null : post.action;
-  const runPostAction = (action) => {
-    if (action.kind === 'guide') return guide(action.guide);
-    if (action.kind === 'panel' && action.panel === 'passport') return setPassportOpen(true);
-    if (action.kind === 'panel') return setSelected('BUSINESS');
-    if (action.kind === 'complete') return void finale.complete();
-    if (action.kind === 'replay') return finale.replay();
-  };
-  const showBusiness = post && (post.stage === 2 || selected === 'BUSINESS');
   const sideSection = !paused && mission.sideMission && <section className={`main-story-side ${mission.sideMission.status.toLowerCase()}${sideExpanded ? ' expanded' : ''}`} aria-label="숨은 메인 미션">
       <button type="button" className="main-story-side-toggle" aria-expanded={sideExpanded} onClick={() => setSideExpanded((value) => !value)}>
         <span>✨ 숨은 미션</span><strong>{sideExpanded ? mission.sideMission.title : '클릭해서 단서 확인'}</strong><i aria-hidden="true">{sideExpanded ? '▲' : '▼'}</i>
@@ -129,8 +115,8 @@ export default function MainStoryCard({ engine }) {
     <div className="main-story-card-head">
       <div className="main-story-card-summary">
         {/* 지금 하고 있는 단계 번호 (아래 'N단계' · 진행 막대 주황 칸과 같은 수, 1102: 예전엔 끝낸 수라 1씩 어긋나 보였다) */}
-        <span>메인 미션 · {post ? post.act : `${Math.min(Math.max(snapshot.currentChapter || 1, 1), 6)}/6`}</span>
-        <strong>{post ? post.title : mission.title}</strong>
+        <span>메인 미션 · {storyDone ? '완료' : `${Math.min(Math.max(snapshot.currentChapter || 1, 1), 6)}/6`}</span>
+        <strong>{storyDone ? '메인 스토리 완료!' : mission.title}</strong>
       </div>
       <div className="main-story-card-tools">
         <button type="button" className="main-story-card-toggle" aria-expanded={!collapsed} aria-controls="main-story-card-content" onClick={() => setCollapsed((value) => !value)}>
@@ -142,9 +128,7 @@ export default function MainStoryCard({ engine }) {
     {passportOpen ? <div className="content-passport-wrap">
       <ContentPassportPanel passport={passport} error={passportError} onGuide={guide} storyCompleted={storyDone} />
       <button type="button" className="main-story-detail-back" onClick={() => setPassportOpen(false)}>← 메인 미션으로</button>
-    </div> : post ? <>
-      <PostStoryMission view={post} data={finale.data} selected={selected} onSelect={setSelected} />
-      {showBusiness && <BusinessPanel refreshKey={`${snapshot.status}:${snapshot.coinBalance}`} onGuide={guide} />}
+    </div> : storyDone ? <>
       {finale.message && <p role="status">{finale.message}</p>}
       {mission.sideMission?.status !== 'COMPLETED' && sideSection}
       <details className="main-story-past">
@@ -181,11 +165,8 @@ export default function MainStoryCard({ engine }) {
     {/* 숨은 미션은 다 깨면 진행 중 카드에서 숨김 (메인 완료 뒤 '지난 스토리 보기'에는 기록으로 남음) */}
     {mission.sideMission?.status !== 'COMPLETED' && sideSection}
     </>}
-    {!passportOpen && !post && actionable && <div className="tutorial-actions">
+    {!passportOpen && !storyDone && actionable && <div className="tutorial-actions">
       {actionable && <button type="button" className="btn green" onClick={() => { setCollapsed(true); void act(); }}>{farm?.label || label}</button>}
-    </div>}
-    {!passportOpen && postAction && <div className="tutorial-actions">
-      <button type="button" className="btn green" disabled={finale.busy} onClick={() => runPostAction(postAction)}>{postAction.label}</button>
     </div>}
     </div>}
     </aside>}

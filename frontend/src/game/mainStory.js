@@ -1,10 +1,8 @@
 import { storyApi } from '../api/storyApi.js';
-import { tasteAccess, tierLock, tierUnlocked } from './contentTiers.js';
 import { STORY_MINIGAME } from './cameraGames.js';
 import { walkingChallengeChecklist } from './walkingChallenge.js';
 import { GYEONGBOK_LAP_CHECKPOINTS, gyeongbokLapIndex } from './gyeongbokLap.js';
 
-export const GARAGE_LOCK_MESSAGE = "1단계 '서울 상경'을 마치면 차고가 열려요.";
 
 export function shouldOpenRemiConversation(it, snapshot) {
   const isRemi = it.llm === 'karaoke' || (it.kind === 'minigame' && (it.resident === 'karaoke' || it.game === 'karaoke'));
@@ -246,7 +244,6 @@ const PHASE_COMPLETION = {
     phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ 홍대까지 걸어가서 레미도 만났네!', '이제 네 첫 자동차를 마련하자. 먼저 도봉 운전면허시험장에서 면허부터 따 와!', '정착 지원금 1,000냥은 내가 시청에 말해 놨어. 광화문광장 옆 서울시청 민원실에서 받아 가!'],
     next: '2단계 · 첫 자동차',
     nextDescription: '면허 발급 → 첫 자동차 만들기 → 일반전 완주.',
-    unlocks: ['차고 · 첫 자동차 제작', '창작·AI 제작'],
   },
   2: { title: '2단계 · 첫 자동차 완료!', phone: ['면허 따고 네가 만든 차로 레이스까지 완주했다며? 진짜 네 차 같다 ㅋㅋ', '이제 돈 벌어야지? 왕십리 농부의마켓 청과상 보리가 일손 구한대! 이번엔 2호선 타고 가 보자.'], next: '3단계 · 먹고살기', nextDescription: '보리 배달 · 유나 미니게임으로 직접 냥을 벌고 첫 생활비를 모으자.', unlocks: ['배달 · 미니게임', '낚시 · 농사 (자유 콘텐츠)'] },
   3: { title: '3단계 · 먹고살기 완료!', phone: ['배달하고 미니게임까지, 첫 생활비를 직접 벌었네! 너 서울 체질이다 ㅋㅋ', '이제 차도 돈도 있겠다… 서울섬에 네 집 하나 있어야 하지 않겠어?'], next: '4단계 · 서울 정착', nextDescription: '대출 끼고 첫 집을 마련하고, 집들이 전에 꾸미기 아이템으로 집을 꾸며 보자.', unlocks: [] },
@@ -256,18 +253,19 @@ const PHASE_COMPLETION = {
   },
 };
 
-// 차수 완료 스토리 체험 보상 (서버 StoryProgressionService ACT*_ 코드와 같아야 한다). 단계 → [보상 코드, 해금 등급]
+// 차수 완료 스토리 체험 보상 (서버 StoryProgressionService ACT*_ 코드와 같아야 한다). 단계 → [보상 코드, 예전 해금 등급]
+//  섬에 잠긴 콘텐츠가 없어(2026-11-05) 완료 화면엔 '전체 해금' 없이 보상 냥만 보여 준다
 export const ACT_REWARDS = Object.freeze({ 3: ['ACT1_C_EXPERIENCE', 'C'], 4: ['ACT2_B_EXPERIENCE', 'B'], 6: ['ACT3_A_CORE_LOOP', 'A'] });
 /** 1장 서울 정착 지원금 (서버 StoryProgressionService.SEOUL_ARRIVAL_BONUS · 서울시청 민원실에서 받음) */
 export const SEOUL_ARRIVAL_BONUS = 1_000;
 function rewardsForPhase(chapter, rewards = []) {
   const codes = new Set();
   if (chapter === 1) codes.add('SEOUL_ARRIVAL_BONUS');
-  const [actCode, actTier] = ACT_REWARDS[chapter] || [];
+  const [actCode] = ACT_REWARDS[chapter] || [];
   if (actCode) codes.add(actCode);
   return rewards.filter((reward) => codes.has(reward.code)).map((reward) => {
-    if (reward.code === actCode && chapter === 6) return `🪙 메인 스토리 완료 보상${Number.isFinite(reward.amount) ? ` +${reward.amount.toLocaleString()}냥` : ''} · 🔓 ${actTier}급 전체 해금`;
-    if (reward.code === actCode) return `🔓 ${actTier}급 전체 해금${Number.isFinite(reward.amount) ? ` · +${reward.amount.toLocaleString()}냥` : ''}`;
+    if (reward.code === actCode && chapter === 6) return `🪙 메인 스토리 완료 보상${Number.isFinite(reward.amount) ? ` +${reward.amount.toLocaleString()}냥` : ''}`;
+    if (reward.code === actCode) return `🎁 단계 완료 보상${Number.isFinite(reward.amount) ? ` +${reward.amount.toLocaleString()}냥` : ''}`;
     // 서울 정착 지원금은 메일로 와서 서울시청 민원실에서 받는다 — 받기 전에는 금액(냥 내역)이 없다
     if (reward.code === 'SEOUL_ARRIVAL_BONUS' && !Number.isFinite(reward.amount)) return `🏛️ 서울 정착 지원금 ${SEOUL_ARRIVAL_BONUS.toLocaleString()}냥 · 서울시청 민원실에서 받기`;
     if (reward.type === 'COIN' && Number.isFinite(reward.amount)) return `🪙 정착 지원금 ${reward.amount.toLocaleString()}냥`;
@@ -395,17 +393,7 @@ export class MainStory {
     } catch { /* 저장이 막혀 있으면 이번에도 그대로 따라옴 */ }
     this.emit();
   }
-  unlocked(code) { return !this.snapshot?.enrolled || this.snapshot.unlockedContent?.includes(code); }
-  /** 지금 임무가 잠긴 콘텐츠를 잠깐 열어 주는가 (서버 missionContent · 예: 4/4 농사의 부동산 텃밭 분양) */
-  missionAllows(code) { return !!this.snapshot?.missionContent?.includes(code); }
-  /** 내 차고 · 기본 차: 2단계 진입부터 열림 (서버 unlockedContent GARAGE) */
-  garageUnlocked() { return this.unlocked('GARAGE'); }
-  /** 콘텐츠 등급(C/B/A)이 열렸는가 */
-  unlockedTier(tier) { return tierUnlocked(this.snapshot, tier); }
-  /** 등급 잠금 문구 ("1차 메인 완료 후 C급 해금") 또는 null (열림 · 임무 예외 · 게이트 꺼짐) */
-  tierLock(code) { return tierLock(this.snapshot, code); }
-  /** 잠긴 콘텐츠의 맛보기·길 안내 상태. 잠기지 않았으면 null. */
-  tasteAccess(code) { return tasteAccess(this.snapshot, code); }
+  // 섬에는 메인 스토리 진행으로 잠긴 콘텐츠가 없다 (2026-11-05) · 잠금 판단(unlocked · garageUnlocked · tierLock · tasteAccess)을 지움
   mission() {
     const s = this.snapshot;
     const step = s?.currentStep || 'ARRIVE_GWANGHWAMUN';
