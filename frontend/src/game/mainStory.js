@@ -56,9 +56,11 @@ const COPY = {
   BUILD_NPC_AFFECTION: '대출까지 갚았구나, 이제 진짜 동네 사람이네! 주민에게 말을 걸고 [🙋 부탁 있어?]를 눌러 부탁을 하나 받아 완료해 보자.',
   TRY_TEAM_SPORT: '집들이 전에 한강 오리배 한 판 어때? 혼자 타거나 방에 참가해 완주하면 돼. 사람이 없으면 봇과 달려도 인정!',
   FULFILL_NPC_COMMISSION: '이제 완전 동글서울 사람이네! 주민에게 말을 걸고 [🙋 부탁 있어?]를 눌러 부탁을 하나 받아 완료해 보자.',
-  CLUE_JAMSIL: '마지막은 거창한 수수께끼가 아니야. 잠실 석촌호수로 가서 러버덕 정면 호숫가 가로등 옆 노란 원 안에 들어가 러버덕을 한 번 보고 오자.',
+  CLUE_JAMSIL: '여기까지 오느라 수고했어. 리프레쉬하는 마음으로 석촌호수에서 러버덕 구경하러 가자.',
+  PLAY_HOMERUN_DERBY: '호수 바로 옆 잠실야구장에서 홈런 한 방으로 스트레스 날려 보자!',
+  RETURN_HOME: '오늘 하루도, 서울살이도 수고 많았어. 이제 내 집에 가서 푹 쉬자.',
   EXPLORE_FINAL_LANDMARK: '석촌호수 러버덕 정면 호숫가의 노란 원 안에 들어가 러버덕을 바라보자.',
-  COMPLETED: '러버덕까지 봤어! 메인 스토리 완료!',
+  COMPLETED: '내 집까지 돌아왔어! 메인 스토리 완료!',
 };
 
 // 4/4 농사 세부 순서 (서버 snapshot.farmingStep: FUND → LAND → SEEDS → PLANT → HARVEST[물 주기 완료])
@@ -90,6 +92,9 @@ export function farmingChecklist(snapshot) {
 // 끝나도 완료 카드를 띄우지 않는 단계: 바로 이어지는 미션의 시작일 뿐이라 카드가 뒤 미션 완료처럼 보임 (1102)
 //  WALK_TO_HONGDAE: 홍대 도착 반경(14) 안에 노란 원 세 곳이 있어, 들어서자마자 첫 원을 밟을 즈음까지 카드가 떠 있었음 → '홍대 도착!' 토스트만
 export const QUIET_DONE = new Set(['WALK_TO_HONGDAE']);
+// 완료 카드에 '다음 · …' 줄을 붙이지 않는 단계: '미션 완료!' 바로 밑에 다음 미션 이름이 있어 그 미션까지 끝난 것처럼 읽힘
+//  TRY_DELIVERY: 배달 완료 카드의 '다음 · 강남역 무대 유나 만나기'가 유나 만나기 완료로 보였음 (다음 할 일은 미션 카드가 보여 줌)
+export const NO_NEXT_DONE = new Set(['TRY_DELIVERY']);
 
 /**
  * 방금 끝낸 미션 (임무 카드 위 '미션 완료!' 연출). 같은 주인의 이전 스냅숏과 비교한다 (setOwner 가 스냅숏을 비우므로 첫 조회는 연출 없음).
@@ -102,7 +107,8 @@ export function stepDoneOf(prev, next) {
   if (prev.currentStep !== next.currentStep) {
     const finished = next.completedSteps?.some((item) => item.stepCode === prev.currentStep);
     if (!finished || !STEP_META[prev.currentStep] || QUIET_DONE.has(prev.currentStep)) return null;
-    return { title: STEP_META[prev.currentStep][0], next: next.status === 'COMPLETED' ? null : STEP_META[next.currentStep]?.[0] || null };
+    const hideNext = next.status === 'COMPLETED' || NO_NEXT_DONE.has(prev.currentStep);
+    return { title: STEP_META[prev.currentStep][0], next: hideNext ? null : STEP_META[next.currentStep]?.[0] || null };
   }
   if (next.currentStep === 'TRY_FARMING') {
     const from = FARMING_STEPS.findIndex(([code]) => code === prev.farmingStep);
@@ -170,7 +176,9 @@ const STEP_META = {
   BUILD_NPC_AFFECTION: ['주민 부탁을 완료해 친밀도 쌓기', COPY.BUILD_NPC_AFFECTION],
   TRY_TEAM_SPORT: ['한강에서 오리배 한 판 완주하기', COPY.TRY_TEAM_SPORT],
   FULFILL_NPC_COMMISSION: ['주민이랑 친해지기', COPY.FULFILL_NPC_COMMISSION],
-  CLUE_JAMSIL: ['석촌호수 러버덕 한 번 보기', COPY.CLUE_JAMSIL],
+  CLUE_JAMSIL: ['러버덕 구경', COPY.CLUE_JAMSIL],
+  PLAY_HOMERUN_DERBY: ['잠실야구장 홈런 더비', COPY.PLAY_HOMERUN_DERBY],
+  RETURN_HOME: ['내 집으로 돌아가기', COPY.RETURN_HOME],
   EXPLORE_FINAL_LANDMARK: ['석촌호수 러버덕 바라보기', COPY.EXPLORE_FINAL_LANDMARK],
   COMPLETED: ['서울쥐 메인 스토리 완료', COPY.COMPLETED],
 };
@@ -229,7 +237,7 @@ const CHAPTER_TASKS = {
   3: [['RIDE_TO_BORI', '지하철 타고 보리에게 가기'], ['TRY_DELIVERY', '먹고살기 1/2 과일배달'], ['MEET_YUNA', '강남역 무대 유나 만나기'], ['TRY_MINIGAME', '먹고살기 2/2 미니게임'], ['EARN_ACT1_INCOME', '첫 생활비 2000냥 모으기']],
   4: [['CONSULT_REALTOR', '몽실 사장과 집 상담'], ['BUY_FIRST_HOME', '첫 집 구매하기'], ['REPAY_STORY_LOAN', '집 대출 상환하기'], ['DECORATE_FIRST_HOME', '집 꾸미기']],
   5: [['FULFILL_NPC_COMMISSION', '주민 부탁 완료']],
-  6: [['CLUE_JAMSIL', '석촌호수 러버덕 보기']],
+  6: [['CLUE_JAMSIL', '러버덕 구경'], ['PLAY_HOMERUN_DERBY', '잠실야구장 홈런 더비'], ['RETURN_HOME', '내 집으로 돌아가기']],
 };
 
 // 장 끝 폰 보고: 김싸피가 폰으로 보내는 메시지 (main-story-v2-script.md 각 장 "폰 보고", 지금 있는 기능에 맞춘 고정 문구)
@@ -244,8 +252,8 @@ const PHASE_COMPLETION = {
   2: { title: '2단계 · 첫 자동차 완료!', phone: ['면허 따고 네가 만든 차로 레이스까지 완주했다며? 진짜 네 차 같다 ㅋㅋ', '이제 돈 벌어야지? 왕십리 농부의마켓 청과상 보리가 일손 구한대! 이번엔 2호선 타고 가 보자.'], next: '3단계 · 먹고살기', nextDescription: '보리 배달 · 유나 미니게임으로 직접 냥을 벌고 첫 생활비를 모으자.', unlocks: ['배달 · 미니게임', '낚시 · 농사 (자유 콘텐츠)'] },
   3: { title: '3단계 · 먹고살기 완료!', phone: ['배달하고 미니게임까지, 첫 생활비를 직접 벌었네! 너 서울 체질이다 ㅋㅋ', '이제 차도 돈도 있겠다… 서울섬에 네 집 하나 있어야 하지 않겠어?'], next: '4단계 · 서울 정착', nextDescription: '대출 끼고 첫 집을 마련하고, 집들이 전에 꾸미기 아이템으로 집을 꾸며 보자.', unlocks: [] },
   4: { title: '4단계 · 서울 정착 완료!', phone: ['너 진짜 서울섬 사람 다 됐다. 네 집이 생겼다니 ㅋㅋ', '이제 동네 주민들이랑 친해질 차례야. 부탁 하나 들어줘 봐!'], next: '5단계 · 주민이랑 친해지기', nextDescription: '주민의 부탁을 하나 들어주고 친해지자. 창작 기능은 원할 때 자유롭게 써 봐도 돼.', unlocks: [] },
-  5: { title: '5단계 · 주민이랑 친해지기 완료!', phone: ['부탁 들어준 주민이 엄청 고마워하더라 ㅋㅋ 이제 동네에서 너 모르는 사람 없겠다!', '마지막으로 잠실 석촌호수에 커다란 러버덕 보러 가자!'], next: '6단계 · 마지막 구경', nextDescription: '석촌호수의 러버덕을 한 번 보자.', unlocks: [] },
-  6: { title: '메인 스토리 완료!', emptyReward: '🪙 메인 스토리 완료 보상 1,000냥은 러버덕을 직접 보고 끝냈을 때 한 번 지급돼요. (검토 모드 · 운영 도구로 넘긴 완료는 지급하지 않아요)', phone: ['러버덕 봤지? 서울 구경은 이 정도면 충분해 ㅋㅋ', '서울섬에 온 거 환영해, 진짜로!'], next: '새로운 서울 생활', nextDescription: '이제 동글서울을 자유롭게 즐겨 보자.', unlocks: [],
+  5: { title: '5단계 · 주민이랑 친해지기 완료!', phone: ['부탁 들어준 주민이 엄청 고마워하더라 ㅋㅋ 이제 동네에서 너 모르는 사람 없겠다!', '마지막으로 잠실 석촌호수에 커다란 러버덕 보러 가자!'], next: '6단계 · 석촌호수 산책', nextDescription: '러버덕 구경 → 잠실야구장 홈런 더비 → 내 집으로 돌아가기.', unlocks: [] },
+  6: { title: '메인 스토리 완료!', emptyReward: '🪙 메인 스토리 완료 보상 1,000냥은 내 집으로 돌아가 끝냈을 때 한 번 지급돼요. (검토 모드 · 운영 도구로 넘긴 완료는 지급하지 않아요)', phone: ['러버덕 보고 홈런까지 날렸지? 제대로 쉬었네 ㅋㅋ', '서울섬에 온 거 환영해, 진짜로! 이제 네 집에서 푹 쉬어.'], next: '새로운 서울 생활', nextDescription: '이제 동글서울을 자유롭게 즐겨 보자.', unlocks: [],
   },
 };
 
@@ -426,7 +434,7 @@ export class MainStory {
       objective,
       reminder: s?.status === 'COMPLETED' ? '새로 열린 콘텐츠를 자유롭게 즐겨 보세요.'
         : s?.status === 'PAUSED' ? '잠시 쉬는 중이에요. 김싸피에게 다시 말을 걸면 여기서부터 이어서 진행해요.'
-          : '완료할 때까지 이 목표를 계속 안내해 줄게.',
+          : '', // 진행 중엔 안내문 없음 (2026-11-04: 본문과 같이 읽혀 지움)
       jobs: s?.currentChapter === 3 && LIVELIHOOD_CHAPTER_STEPS.has(s.currentStep) ? LIVELIHOODS.map(([code, label], index) => ({
         code, label, number: index + 1, done: completed.has(code), active: s.currentStep === code,
       })) : [],
@@ -454,7 +462,7 @@ export class MainStory {
       FARM_HARVEST: ['farm_harvest', '농장 빌딩으로 길 안내'], SELL_AT_BOOTH: ['market_booth', '농부의마켓으로 길 안내'], CREATE_STARTER_VEHICLE: ['garage_draw', '차고에서 첫 차 만들기'], RECEIVE_FIRST_VEHICLE: ['garage_draw', '차고에서 첫 차 그리기'],
       CONSULT_REALTOR: ['realtor', '몽실 사장에게 길 안내'], BUY_FIRST_HOME: legacyHome ? ['bank', '은행에서 100냥 빌리기'] : ['realty', '부동산으로 길 안내'],
       PLACE_FIRST_FURNITURE: ['furniture_shop', '가구점으로 길 안내'], DECORATE_FIRST_HOME: ['furniture_shop', '가구점으로 길 안내'], REPAY_STORY_LOAN: ['bank', '은행으로 길 안내'],
-      SAVE_FOR_FIRST_CAR: ['delivery', '일거리 찾으러 가기'],
+      SAVE_FOR_FIRST_CAR: ['delivery', '일거리 찾으러 가기'], PLAY_HOMERUN_DERBY: ['game:homerun', '잠실야구장으로 길 안내'],
       TRY_TEAM_SPORT: ['duckboat', '오리배 선착장으로 길 안내'] };
     const farm = farmingGuide(s);
     if (farm) jobs.TRY_FARMING = [farm.kind, farm.label];

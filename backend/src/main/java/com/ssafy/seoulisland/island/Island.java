@@ -650,6 +650,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 leave(r, false);
             }
             case "away" -> away(r, m.path("on").asBoolean(false));
+            case "rider.visibility" -> riderVisibility(r, m);
             case "move" -> move(r, m, authorization);
             case "warp" -> warp(r, m); // 정상 순간이동 알림 (택시 · 지하철 · 다시 태어남 · 실내, 14번 T4)
             case "chat" -> chat(r, m);
@@ -701,6 +702,22 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         broadcast(Map.of("t", "away", "id", r.id, "on", on), r);
     }
 
+    /** 운전자 몸 숨김은 차량 외형·이름표와 독립적으로 중계한다. */
+    private void riderVisibility(Resident r, JsonNode m) {
+        if (!m.path("hidden").isBoolean()) {
+            return;
+        }
+        riderVisibility(r, m.path("hidden").asBoolean());
+    }
+
+    private void riderVisibility(Resident r, boolean hidden) {
+        if (r.riderHidden == hidden) {
+            return;
+        }
+        r.riderHidden = hidden;
+        broadcast(Map.of("t", "rider.visibility", "id", r.id, "hidden", hidden), r);
+    }
+
     // ---------- 메시지 ----------
 
     /**
@@ -729,6 +746,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         boolean resume = m.path("resume").asBoolean(false);
         if (r.member != null) {
+            r.tabId = tabKey(m);
+        }
+        if (r.member != null) {
             // 로그인한 회원: 이름은 세션 기준 (보낸 이름은 안 믿음)
             r.name = clean(r.member.nickname() == null ? "" : r.member.nickname(), 8);
             r.look = authoritativeLook(r,m.path("look"));
@@ -753,7 +773,13 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         String id = r.member != null ? ids.member(r.member.playerId()) : ids.verifyGuest(text(m, "rt"), r.guestKey, now);
         Resident same = id == null ? null : joinedById(id, r);
-        if (same != null && (same.detached() || resume)) {
+        // 이미 새 탭이 자리를 차지했다면 옛 탭의 늦은 resume 이 새 탭을 밀어내지 못한다.
+        if (same != null && resume && r.member != null && !same.tabId.isEmpty() && !same.tabId.equals(r.tabId)) {
+            kick(r, "duplicate", "다른 창에서 같은 주민으로 들어와서 여기는 연결을 끊었어요");
+            return;
+        }
+        if (same != null && (same.detached() || resume)
+                && (r.member == null || same.tabId.isEmpty() || resume && same.tabId.equals(r.tabId))) {
             resumeInto(same, r, m);
             return;
         }
@@ -780,6 +806,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         r.v4 = wantsV4(m);
         r.swaps = m.path("swap").asBoolean(false); // 운전 바꾸기(ride.car · ride.own)를 아는 화면 (14번 T2)
         r.sid = newSid();
+        r.riderHidden = m.path("riderHidden").asBoolean(false);
         helloPose(r, m);
         if (m.has("vehicle")) {
             vehicle(r, m.path("vehicle"), false); // 다시 접속: 타던 차 그대로 (들어오기 전이라 따로 알리지 않음)
@@ -868,6 +895,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             old.outbox.closeNow(new CloseStatus(4001, "resumed"));
         }
         old.session = fresh.session;
+        old.tabId = fresh.tabId;
         old.outbox = fresh.outbox;
         old.lastSeen = fresh.lastSeen;
         old.lastPing = 0;
@@ -889,6 +917,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         old.v3 = wantsV3(m);
         old.v4 = wantsV4(m);
         old.swaps = m.path("swap").asBoolean(false);
+        riderVisibility(old, m.path("riderHidden").asBoolean(false));
         helloPose(old, m);
         old.dirty = true;
         if (!fresh.look.equals(old.look)) {
@@ -2936,6 +2965,17 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private static String text(JsonNode m, String key) {
         JsonNode v = m.path(key);
         return v.isString() ? v.stringValue() : "";
+    }
+
+    private static String tabKey(JsonNode m) {
+        String raw = text(m, "tab");
+        if (raw.length() != 36) return "";
+        try {
+            String canonical = UUID.fromString(raw).toString();
+            return canonical.equalsIgnoreCase(raw) ? canonical : "";
+        } catch (IllegalArgumentException ignored) {
+            return "";
+        }
     }
 
     private static double num(JsonNode m, String key, double fallback, double limit) {

@@ -55,9 +55,14 @@ class IslandInterestTest {
     final class Guest {
         final String sid = "s" + (seq++);
         final List<JsonNode> got = new CopyOnWriteArrayList<>();
+        JsonNode welcome;
         String id;
 
         Guest(double x, double z) throws Exception {
+            this(x, z, false);
+        }
+
+        Guest(double x, double z, boolean riderHidden) throws Exception {
             WebSocketSession s = mock(WebSocketSession.class);
             when(s.getId()).thenReturn(sid);
             when(s.isOpen()).thenReturn(true);
@@ -68,8 +73,9 @@ class IslandInterestTest {
                 return null;
             }).when(s).sendMessage(any());
             island.connect(s);
-            island.receive(sid, mapper.valueToTree(Map.of("t", "hello", "name", "g" + sid, "look", Map.of(), "x", x, "z", z)));
-            id = got.stream().filter(m -> "welcome".equals(m.path("t").stringValue())).findFirst().orElseThrow().path("you").stringValue();
+            island.receive(sid, mapper.valueToTree(Map.of("t", "hello", "name", "g" + sid, "look", Map.of(), "x", x, "z", z, "riderHidden", riderHidden)));
+            welcome = got.stream().filter(m -> "welcome".equals(m.path("t").stringValue())).findFirst().orElseThrow();
+            id = welcome.path("you").stringValue();
             got.clear();
         }
 
@@ -116,6 +122,26 @@ class IslandInterestTest {
         for (int i = 0; i < n; i++) {
             island.tick();
         }
+    }
+
+    @Test
+    @DisplayName("차량 운전자 숨김 상태는 접속·변경·재접속 인사에 반영하고 잘못된 값은 무시한다")
+    void riderVisibility() throws Exception {
+        Guest driver = new Guest(0, 0, true);
+        Guest watcher = new Guest(1, 0);
+        assertThat(watcher.welcome.path("players").get(0).path("rh").asBoolean()).isTrue();
+
+        island.receive(driver.sid, mapper.valueToTree(Map.of("t", "rider.visibility", "hidden", false)));
+        assertThat(watcher.got).anyMatch(m -> "rider.visibility".equals(m.path("t").stringValue())
+                && driver.id.equals(m.path("id").stringValue()) && !m.path("hidden").asBoolean());
+        watcher.got.clear();
+        island.receive(driver.sid, mapper.valueToTree(Map.of("t", "rider.visibility", "hidden", "false")));
+        island.receive(driver.sid, mapper.valueToTree(Map.of("t", "rider.visibility", "hidden", false)));
+        assertThat(watcher.got).noneMatch(m -> "rider.visibility".equals(m.path("t").stringValue()));
+
+        island.receive(driver.sid, mapper.valueToTree(Map.of("t", "rider.visibility", "hidden", true)));
+        Guest late = new Guest(2, 0);
+        assertThat(late.welcome.path("players").get(0).path("rh").asBoolean()).isTrue();
     }
 
     @Test

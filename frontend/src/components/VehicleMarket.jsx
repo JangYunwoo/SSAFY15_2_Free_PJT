@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { vehicleMarket, vehicleMarketMessage, validPrice, VEHICLE_BLOCK_REASONS } from '../api/vehicleMarketApi.js';
+import VehiclePreview from './VehiclePreview.jsx';
 
 // 생성 AI 차량 소유권 거래 (6/12, Beta v2). 자동차 매장의 '주민 작품'·'내 작품' 탭 아래에 붙는다.
 // 사용권(외형) 거래와 달리 차 한 대가 통째로 넘어가고, 팔린 차는 다시 살 수 없다.
@@ -15,7 +16,7 @@ export default function VehicleMarket({ client, tab, player, onWallet }) {
   const [rows, setRows] = useState([]), [mine, setMine] = useState([]), [detail, setDetail] = useState(null);
   const [prices, setPrices] = useState({}), [confirm, setConfirm] = useState(false);
   const [error, setError] = useState(''), [notice, setNotice] = useState(''), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
-  const run = useRef(0), lock = useRef(false), mounted = useRef(true);
+  const run = useRef(0), selection = useRef(0), lock = useRef(false), mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; run.current++; }; }, []);
 
   const load = useCallback(async () => {
@@ -27,7 +28,7 @@ export default function VehicleMarket({ client, tab, player, onWallet }) {
     } catch (e) { if (mounted.current && current === run.current) setError(vehicleMarketMessage(e)); }
     finally { if (mounted.current && current === run.current) setLoading(false); }
   }, [api, tab]);
-  useEffect(() => { setDetail(null); setConfirm(false); setError(''); setNotice(''); load(); }, [load]);
+  useEffect(() => { selection.current++; setDetail(null); setConfirm(false); setError(''); setNotice(''); load(); }, [load]);
 
   async function act(work) {
     if (lock.current) return;
@@ -37,9 +38,10 @@ export default function VehicleMarket({ client, tab, player, onWallet }) {
     finally { lock.current = false; if (mounted.current) setBusy(false); }
   }
   async function choose(row) {
-    setError(''); setConfirm(false);
-    try { const value = await api.detail(row.id); if (mounted.current) setDetail(value); }
-    catch (e) { if (mounted.current) setError(vehicleMarketMessage(e)); }
+    const current = ++selection.current;
+    setDetail(null); setError(''); setConfirm(false);
+    try { const value = await api.detail(row.id); if (mounted.current && current === selection.current) setDetail(value); }
+    catch (e) { if (mounted.current && current === selection.current) setError(vehicleMarketMessage(e)); }
   }
   const purchase = () => act(async () => {
     try {
@@ -58,7 +60,7 @@ export default function VehicleMarket({ client, tab, player, onWallet }) {
   const blocked = busy || loading;
   return <section className="vehicle-market" aria-label="AI 차량 소유권 거래">
     <h3>{tab === 'mine' ? '내 AI 차 판매하기' : 'AI로 만든 차 사기'}</h3>
-    <p className="shop-desc">{tab === 'mine' ? '생성·검사·저장을 마친 내 차만 팔 수 있어요. 팔리면 차가 구매자에게 넘어가요.' : '다른 주민이 AI로 만든 차를 통째로 사요. 산 차는 내 차고에서 골라 탈 수 있어요.'}</p>
+    <p className="shop-desc">{tab === 'mine' ? '직접 만들고 검사·저장을 마친 AI 차만 팔 수 있어요. 팔리면 차가 구매자에게 넘어가요.' : '다른 주민이 AI로 만든 차를 통째로 사요. 산 차는 내 차고에서 골라 탈 수 있어요.'}</p>
     {error && <p className="market-error" role="alert">{error}</p>}
     {notice && <p className="market-notice" role="status">{notice}</p>}
     {loading && <p role="status">AI 차량을 불러오는 중…</p>}
@@ -69,6 +71,10 @@ export default function VehicleMarket({ client, tab, player, onWallet }) {
       {!rows.length && !loading && <p className="shop-empty">판매 중인 AI 차가 없어요.</p>}
       {selected && <div className="market-detail">
         <b>{selected.creatorNickname}님이 만든 차 · {selected.vehicleTemplate?.code || '자동차'}</b>
+        {selected.previewUrl ? <div className="vehicle-market-preview">
+          <p>드래그하거나 방향 버튼을 눌러 차량을 돌려 보세요.</p>
+          <VehiclePreview key={selected.id} url={selected.previewUrl} height={240} views />
+        </div> : selected.status === 'ACTIVE' && <p>3D 미리보기를 사용할 수 없어요.</p>}
         <span>{selected.status === 'ACTIVE' ? `${coins(selected.price)}냥` : selected.status === 'SOLD' ? '판매 완료' : '판매 중단'}</span>
         {selected.sellerPlayerId === player.id ? <span>내가 올린 차예요</span>
           : selected.status !== 'ACTIVE' ? null

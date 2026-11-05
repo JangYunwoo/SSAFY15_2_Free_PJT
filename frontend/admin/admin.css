@@ -47,7 +47,7 @@ main.center { display: flex; flex-direction: column; align-items: center; justif
 .player-heading h2 { margin: 0; font-size: 18px; }
 .player-heading small { color: var(--muted); }
 .player-heading button.refresh { min-height: 34px; border: 1px solid var(--line); padding: 5px 10px; }
-.player-summary { display: grid; grid-template-columns: repeat(4, minmax(100px, 1fr)); margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); overflow: hidden; }
+.player-summary { display: grid; grid-template-columns: repeat(5, minmax(100px, 1fr)); margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); overflow: hidden; }
 .player-summary > button { min-width: 0; padding: 10px 12px; margin: 0; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; }
 .player-summary > button:last-child { border-right: 0; }
 .player-summary > button:hover { background: var(--bg, #f3f4f6); }
@@ -62,6 +62,7 @@ main.center { display: flex; flex-direction: column; align-items: center; justif
 .account-tabs button span { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 5px; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 11px; }
 .deleted-note { padding: 6px 0; }
 .role-badge { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 600; }
+.experiment-badge { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: var(--warn); color: var(--ink); font-size: 11px; font-weight: 700; }
 .player-table { min-width: 620px; }
 .row { display: flex; gap: var(--gap); flex-wrap: wrap; align-items: center; }
 .row > input { flex: 1; min-width: 120px; }

@@ -81,7 +81,11 @@ public class NpcVoiceService {
         NpcPersonas.Voice v = NpcPersonas.find(speech.npcCode()).map(NpcPersonas.Persona::voice).orElse(new NpcPersonas.Voice(1.2, 1.0));
         try {
             long started = System.nanoTime();
-            byte[] wav = voice.speak(speech.npcCode(), text, speech.settings() == null ? v.speed() : speech.settings().speed(), v.pitch(), speech.settings());
+            var selected = speech.voice();
+            byte[] wav = selected != null && selected.reference() != null
+                    ? voice.speakReference(speech.npcCode(), text, selected.settings().speed(), v.pitch(), selected.reference())
+                    : voice.speak(speech.npcCode(), text, selected == null ? v.speed() : selected.settings().speed(),
+                            v.pitch(), selected == null ? null : selected.settings());
             if (wav == null) {
                 throw unavailable();
             }

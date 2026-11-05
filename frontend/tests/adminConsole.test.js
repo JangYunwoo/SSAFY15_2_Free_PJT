@@ -131,6 +131,14 @@ test('유저 상세 메인 미션 관리 UI는 상태 · 미션 켜기 끄기 ·
   assert.match(source, /return onDone\?\.\(\)/, '상세 새로고침이 끝날 때까지 재실행을 막는다');
 });
 
+test('회원 화면은 bot 계정을 실험계정 탭과 배지로 분리한다', () => {
+  const source = readFileSync(new URL('../admin/Players.jsx', import.meta.url), 'utf8');
+  assert.match(source, /filter === 'experiment'/);
+  assert.match(source, />실험계정 <span>/);
+  assert.match(source, /p\.experimentAccount \? <span className="experiment-badge">실험계정<\/span>/);
+  assert.match(source, /계정과 기록은 유지됩니다/);
+});
+
 test('CSV: BOM · 쉼표 · 따옴표 · 줄바꿈 · 빈 값 · 객체', () => {
   const csv = toCsv(['id', 'note', 'n'], [['a', 'x,y', 1], ['b', 'say "hi"\nok', null], ['c', { k: 1 }, 0]]);
   assert.ok(csv.startsWith('﻿'));

@@ -86,7 +86,9 @@ class AdminPlayerApiTest {
     void memberSummaryAndDeletedFilter() {
         Who admin = fx().admin();
         Who active = fx().member();
+        Who experiment = fx().member();
         Who deleted = fx().member();
+        jdbc.update("UPDATE players SET nickname = 'bot17' WHERE id = ?", experiment.playerId());
         jdbc.update("UPDATE accounts SET status = 'DELETED' WHERE id = (SELECT account_id FROM players WHERE id = ?)",
                 deleted.playerId());
 
@@ -96,18 +98,30 @@ class AdminPlayerApiTest {
                 assertThat(((Map<?, ?>) p).get("id")).isEqualTo(active.playerId().toString()));
         assertThat(defaultList.list("players")).noneSatisfy(p ->
                 assertThat(((Map<?, ?>) p).get("id")).isEqualTo(deleted.playerId().toString()));
+        assertThat(defaultList.list("players")).noneSatisfy(p ->
+                assertThat(((Map<?, ?>) p).get("id")).isEqualTo(experiment.playerId().toString()));
         long expectedDeleted = jdbc.queryForObject("SELECT count(*) FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.status = 'DELETED'", Long.class);
         long expectedAdmins = jdbc.queryForObject("SELECT count(*) FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.status = 'ACTIVE' AND a.role = 'ADMIN'", Long.class);
-        long expectedUsers = jdbc.queryForObject("SELECT count(*) FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.status = 'ACTIVE' AND a.role = 'USER'", Long.class);
+        long expectedUsers = jdbc.queryForObject("SELECT count(*) FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.status = 'ACTIVE' AND a.role = 'USER' AND p.nickname !~* '^bot([rgsmb]?[0-9]+)?$'", Long.class);
         Map<?, ?> summary = (Map<?, ?>) defaultList.body().get("summary");
         assertThat(((Number) summary.get("deletedAccounts")).longValue()).isEqualTo(expectedDeleted);
         assertThat(((Number) summary.get("activeAdmins")).longValue()).isEqualTo(expectedAdmins);
         assertThat(((Number) summary.get("activeUsers")).longValue()).isEqualTo(expectedUsers);
+        assertThat(((Number) summary.get("experimentAccounts")).longValue()).isGreaterThanOrEqualTo(1);
         assertThat(defaultList.body()).containsKey("updatedAt");
 
         Res deletedList = api().send("GET", "/api/v1/admin/players?filter=deleted", null, admin.cookie());
         assertThat(deletedList.list("players")).anySatisfy(p ->
                 assertThat(((Map<?, ?>) p).get("id")).isEqualTo(deleted.playerId().toString()));
+
+        Res experimentList = api().send("GET", "/api/v1/admin/players?filter=experiment", null, admin.cookie());
+        assertThat(experimentList.list("players")).anySatisfy(p -> {
+            Map<?, ?> row = (Map<?, ?>) p;
+            assertThat(row.get("id")).isEqualTo(experiment.playerId().toString());
+            assertThat(row.get("experimentAccount")).isEqualTo(true);
+        });
+        assertThat(api().send("GET", "/api/v1/admin/players/" + experiment.playerId(), null, admin.cookie()).body())
+                .containsEntry("experimentAccount", true);
     }
 
     @Test

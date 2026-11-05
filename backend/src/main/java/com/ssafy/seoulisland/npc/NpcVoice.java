@@ -72,14 +72,25 @@ class NpcVoice {
 
     /** 대사 → wav (speed 빠르기 · pitch 높이). 목소리 서비스에 TTS 가 없으면(503) null → 브라우저 목소리로 대신 */
     byte[] speak(String npcCode, String text, double speed, double pitch, NpcVoiceSettings.Settings voiceDesign) {
-        // AI 주민 목록 밖의 목소리는 기존 TTS로 보내지 않고 브라우저 음성으로 대체한다.
+        return synthesize(npcCode, text, speed, pitch, voiceDesign, null);
+    }
+
+    byte[] speakReference(String npcCode, String text, double speed, double pitch, NpcVoiceSettings.Reference reference) {
+        return synthesize(npcCode, text, speed, pitch, null, reference);
+    }
+
+    private byte[] synthesize(String npcCode, String text, double speed, double pitch,
+            NpcVoiceSettings.Settings voiceDesign, NpcVoiceSettings.Reference reference) {
         if (!NpcVoiceSettings.supports(npcCode)) return null;
         Map<String, Object> body = new java.util.LinkedHashMap<>(Map.of("npcCode", npcCode, "text", text, "speed", speed, "pitch", pitch));
         if (voiceDesign != null) body.put("voiceDesign", voiceDesign);
+        if (reference != null) body.put("voiceReference", Map.of(
+                "audio", Base64.getEncoder().encodeToString(reference.wav()), "text", reference.text()));
         NpcRelay r = relay.getIfAvailable();
         if (r != null) {
             Map<String, Object> res = viaRelay(r, NpcRelay.OMNIVOICE_KIND, body);
             if (voiceDesign != null && !Boolean.TRUE.equals(res.get("voiceDesignApplied"))) return null;
+            if (reference != null && !Boolean.TRUE.equals(res.get("voiceReferenceApplied"))) return null;
             return res.get("audio") instanceof String b64 ? Base64.getDecoder().decode(b64) : null;
         }
         HttpResponse<byte[]> res = send(HttpRequest.newBuilder(URI.create(props.url() + "/tts"))
@@ -87,7 +98,14 @@ class NpcVoice {
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body),
                         StandardCharsets.UTF_8)),
                 HttpResponse.BodyHandlers.ofByteArray());
-        return res.statusCode() == 503 || (voiceDesign != null && !"true".equalsIgnoreCase(res.headers().firstValue("X-NPC-Voice-Design-Applied").orElse(""))) ? null : res.body();
+        if (res.statusCode() == 503) return null;
+        if (voiceDesign != null && !applied(res, "X-NPC-Voice-Design-Applied")) return null;
+        if (reference != null && !applied(res, "X-NPC-Voice-Reference-Applied")) return null;
+        return res.body();
+    }
+
+    private static boolean applied(HttpResponse<?> response, String header) {
+        return "true".equalsIgnoreCase(response.headers().firstValue(header).orElse(""));
     }
 
     /** 200 · 503(준비 안 됨) 은 돌려주고, 나머지 · 연결 실패는 NpcVoiceException */

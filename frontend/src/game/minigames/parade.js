@@ -24,6 +24,8 @@ const CAM_MOVES = [...KEY_MOVES.slice(0, 3), { id: 'hooray', name: '만세', ico
 const BPM = 100, CAM_BPM = 66; // 카메라는 몸을 움직여야 해서 더 천천히
 let BEAT = 60 / BPM; // 판 시작할 때 모드에 맞춰 정함
 const WINDOW = 0.24, PERFECT = 0.1; // 박자 판정 (초)
+// 대장 시범이 끝나고 내 차례까지 쉬는 박자 (1104: 1박은 너무 짧아 보고 알아챌 틈이 없었음 → 3박 · 3·2·1 세기)
+export const REST_BEATS = 3;
 // 카메라: 인식이 조금 늦게 들어오므로 그만큼 당겨서 판정하고, 범위도 반 박자로 넉넉히 (박자만 맞으면 OK)
 const CAM_LAG = 0.12, CAM_WINDOW = 0.45, CAM_PERFECT = 0.2;
 const CAM_PREF = 'cam.paradeCam';
@@ -166,14 +168,14 @@ export class ParadeGame extends MiniGame {
   // 시작할 때 고르는 창: 키보드 / 몸으로
   get camChoice() { return { label: '🕺 몸으로 하기', desc: '웹캠 앞에서 허리 위가 보이게', how: '허리 위가 보이게 서서 대장의 동작을 몸으로 — 폴짝 점프 · 한 손 번쩍 · 손뼉 · 두 손 번쩍(만세). 박자는 조금 느려져요', on: this.useCam, set: (on) => { this.useCam = on; savePref(on); } }; }
 
-  // 한 판: [준비 1박] → [대장 시범 n박] → [쉼 1박] → [내 차례 n박]
+  // 한 판: [준비 1박] → [대장 시범 n박] → [쉼 REST_BEATS박 · 3·2·1] → [내 차례 n박]
   newRound(startBeat) {
     this.round++;
     const n = Math.min(7, 2 + Math.floor((this.round - 1) / 2));
     const seq = [];
     for (let i = 0; i < n; i++) { let m; do m = (Math.random() * 4) | 0; while (i > 0 && m === seq[i - 1] && Math.random() < 0.6); seq.push(m); }
     this.seq = seq; this.n = n;
-    this.callStart = startBeat + 1; this.respStart = this.callStart + n + 1; this.roundEnd = this.respStart + n;
+    this.callStart = startBeat + 1; this.respStart = this.callStart + n + REST_BEATS; this.roundEnd = this.respStart + n;
     this.inputs = new Array(n).fill(null); // 박자별 판정 결과
     this.trackEl.innerHTML = seq.map((m, i) => `<span data-i="${i}" class="slot"><i>${this.moves[m].icon}</i></span>`).join('');
     this.slots = [...this.trackEl.querySelectorAll('.slot')];
@@ -239,7 +241,9 @@ export class ParadeGame extends MiniGame {
     }
     // 단계 안내
     const bf = this.songT / BEAT;
-    const ph = bf < this.callStart ? '준비…' : bf < this.respStart - 0.5 ? '👀 대장을 잘 봐요!' : bf < this.roundEnd - 0.5 ? '🕺 내 차례! 따라 해요' : '👏';
+    const restLeft = Math.ceil(this.respStart - 0.5 - bf); // 쉬는 박자에 남은 박 (3 · 2 · 1)
+    const ph = bf < this.callStart ? '준비…' : bf < this.callStart + this.n ? '👀 대장을 잘 봐요!'
+      : bf < this.respStart - 0.5 ? `🕺 곧 내 차례! ${restLeft}` : bf < this.roundEnd - 0.5 ? '🕺 내 차례! 따라 해요' : '👏';
     this.phaseEl.textContent = ph;
     this.phaseEl.classList.toggle('mine', ph.includes('내 차례'));
     // 내 차례 박자 표시

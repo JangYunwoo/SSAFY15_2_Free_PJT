@@ -32,6 +32,7 @@ import { chatKey, mergeChat } from './chatLines.js';
 import { ui, toast } from './ui.js';
 import { gaEvent } from '../lib/ga.js';
 import { titlesChanged } from './titleSync.js';
+import { randomId } from '../lib/secureCrypto.js';
 import { ClockSync, CLOCK_SAMPLES, CLOCK_GAP_MS, CLOCK_EVERY_MS } from './clockSync.js';
 import { RideLagStat, STAT_EVERY_MS } from './rideLagStat.js';
 import { PROTO_V2, PROTO_V3, PROTO_V4, KIND_RIDE_CAR, StateTable, decodeRideCar, encodeMove, nextSeq, wrapTs } from './netWire.js';
@@ -79,6 +80,8 @@ export class IslandNet {
   constructor({ hello, pose, on }) {
     this.hello = hello; this.pose = pose; this.on = on;
     this.ws = null; this.want = false; this.me = null;
+    this.tabId = randomId(); // 페이지마다 새 값: 복제한 탭의 sessionStorage 와도 공유하지 않음
+    this.duplicate = false;
     this.retry = 0; this.retryT = 0; this.sendT = 0;
     this.last = ''; this.lastAt = 0;
     this.clock = new ClockSync(); // 서버 시각 - 내 시각 (섬 시계를 모두 똑같이, S4 NTP 식) → this.offset
@@ -107,9 +110,10 @@ export class IslandNet {
 
   get online() { return this.ws?.readyState === WebSocket.OPEN && !!this.me; }
   status(s, extra = {}) { ui.merge('net', { status: s, ...extra }); }
+  resetDuplicate() { this.duplicate = false; this.kicked = false; this.wasIn = false; }
 
   open() {
-    if (this.want) return;
+    if (this.want || this.duplicate) return;
     this.want = true; this.retry = 0; this.sleeping = false;
     this.hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
     if (this.hidden) this.awayLater();
@@ -154,7 +158,7 @@ export class IslandNet {
       // swap: 운전 바꾸기(ride.car · ride.own)를 아는 화면 (14번 T2, 옛 서버는 무시)
       // boot: 마지막에 본 섬 번호 → 서버가 "다른 프로세스에서 넘어옴(welcome.restarted)" 과 "유예가 지남" 을 구분 (14번 T6, 지표 · 안내만)
       // handoff: 옛 서버가 reconnect 로 넘겨 보냄 (정상 배포) → 새 서버가 섬 유실(강제 종료)과 구분 (14번 T8, 지표만)
-      this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), resume: this.wasIn || undefined, boot: this.boot || undefined, v: wantV2() ? PROTO_V4 : undefined, swap: true, handoff: this.handoff || undefined, ...this.hello() });
+      this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), tab: this.tabId, resume: this.wasIn || undefined, boot: this.boot || undefined, v: wantV2() ? PROTO_V4 : undefined, swap: true, handoff: this.handoff || undefined, ...this.hello() });
       if (this.away) this.send({ t: 'away', on: true });
     };
     ws.onmessage = (e) => {
@@ -314,6 +318,7 @@ export class IslandNet {
       case 'leave': this.table.forget(m.id); this.on.leave?.(m.id, !!m.q); break; // q: 자리 비움 정리 → 알림 없이
       case 'pl': this.table.places(m.ps); break;         // v2: 장소 · 동승 바뀜 (같은 tick 의 바이너리 state 보다 먼저 옴)
       case 'away': this.on.away?.(m.id, !!m.on); break;  // 💤 자리 비움
+      case 'rider.visibility': this.on.riderVisibility?.(m.id, !!m.hidden); break;
       case 'reconnect': this.handoff = true; this.moveLater(m.in); break; // 배포 전환: 조용히 새 서버로
       case 'state': this.on.state?.(m.ps); break;
       case 'tram': this.on.tram?.(m.tr); break;               // 2호선 트램 자리 (0.2초마다, 서버가 움직임)
@@ -359,6 +364,11 @@ export class IslandNet {
       case 'bye':
         if (m.reason === 'away') { this.sleeping = true; break; } // 자리 비움이 길어 정리됨: 알림 없이, 탭이 보이면 다시
         this.kicked = ['duplicate', 'full', 'maintenance', 'banned', 'admin_kick'].includes(m.reason); // admin_kick: 운영자가 내보냄 (다시 들어오기는 버튼으로)
+        if (m.reason === 'duplicate') {
+          this.duplicate = true;
+          this.on.duplicate?.(); // 서버 로그인 쿠키는 두 탭이 공유하므로 여기서 /auth/logout 은 부르지 않는다.
+          break;
+        }
         if (m.reason === 'maintenance') globalThis.dispatchEvent?.(new Event('seoulisland:maintenance'));
         else toast(m.message);
         break;

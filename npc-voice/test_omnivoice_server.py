@@ -1,4 +1,5 @@
 import http.client
+import base64
 import io
 import json
 import runpy
@@ -20,7 +21,10 @@ class Engine:
         self.block = False
         self.calls = []
 
-    def synthesize(self, code, text, speed, voice_design=None):
+    def synthesize(self, code, text, speed, voice_design=None, voice_reference=None):
+        if voice_reference is not None:
+            self.calls.append((code, text, speed, voice_reference))
+            return voice.wav_bytes([0], 24000)
         self.calls.append((code, text, speed) if voice_design is None else (code, text, speed, voice_design))
         self.started.set()
         if self.block:
@@ -92,9 +96,35 @@ class HttpTests(unittest.TestCase):
         for body in ({"npcCode": "unknown", "text": "x"}, {"npcCode": "seohyun", "text": "x", "path": "a"}, {"npcCode": "seohyun", "text": ""}, {"npcCode": "seohyun", "text": "x" * 161}, {"npcCode": "seohyun", "text": "x", "speed": True}, {"npcCode": "seohyun", "text": "x", "pitch": 1.5}):
             with self.subTest(body=body):
                 self.assertEqual(self.post(body)[0], 400)
-        self.assertEqual(self.request("POST", "/tts", b"x" * (voice.MAX_BODY + 1))[0], 400)
+        self.assertEqual(self.request("POST", "/tts", b"x", {"Content-Length": str(voice.MAX_BODY + 1)})[0], 400)
         self.assertEqual(self.request("POST", "/tts", b"{")[0], 400)
         self.assertFalse(self.engine.calls)
+
+    def test_reference_validation_and_ack(self):
+        raw = voice.wav_bytes([0, 0.5], 24000)
+        reference = {"audio": base64.b64encode(raw).decode(), "text": "정확한 대사"}
+        body = {"npcCode": "seohyun", "text": "안녕", "speed": 1.4, "voiceReference": reference}
+        self.assertEqual(self.post(body)[0], 200)
+        self.assertEqual(self.response_headers.get("X-NPC-Voice-Reference-Applied"), "true")
+        self.assertEqual(self.engine.calls[-1], ("seohyun", "안녕", 1.4, (raw, "정확한 대사")))
+        self.assertEqual(self.post({"npcCode": "seohyun", "text": "안녕"})[0], 200)
+        self.assertNotIn("X-NPC-Voice-Reference-Applied", self.response_headers)
+        invalid = [None, {}, {**reference, "text": " "}, {**reference, "text": "가" * 81},
+                   {**reference, "audio": "!!!"}, {**reference, "audio": base64.b64encode(raw[:-1]).decode()},
+                   {**reference, "audio": base64.b64encode(voice.wav_bytes([0], 16000)).decode()},
+                   {**reference, "extra": 1}]
+        for value in invalid:
+            with self.subTest(value=str(value)[:100]):
+                self.assertEqual(self.post({**body, "voiceReference": value})[0], 400)
+        self.assertEqual(self.post({**body, "voiceDesign": {}})[0], 400)
+
+    def test_reference_duration_and_size_boundaries(self):
+        def request_for(frames):
+            raw = voice.wav_bytes([0] * frames, 24000)
+            return {"npcCode": "seohyun", "text": "안녕", "voiceReference": {
+                "audio": base64.b64encode(raw).decode(), "text": "가" * 80}}
+        self.assertEqual(self.post(request_for(240000))[0], 200)
+        self.assertEqual(self.post(request_for(240001))[0], 400)
 
     def test_busy_health_and_unavailable(self):
         self.engine.block = True
@@ -120,6 +150,37 @@ class HttpTests(unittest.TestCase):
 
 
 class StartupTests(unittest.TestCase):
+    def test_reference_prompt_cache_is_bounded_and_keyed_by_audio_and_text(self):
+        class Context:
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+        class Tensor:
+            def unsqueeze(self, axis): return self
+        class Audio:
+            def reshape(self, size): return [0]
+        class Model:
+            sampling_rate = 24000
+            def __init__(self): self.prompts = []
+            def create_voice_clone_prompt(self, **kwargs):
+                self.prompts.append(kwargs)
+                return len(self.prompts)
+            def generate(self, **kwargs): return [Audio()]
+        engine = voice.OmniEngine.__new__(voice.OmniEngine)
+        engine.torch = types.SimpleNamespace(inference_mode=Context, manual_seed=lambda seed: None,
+                                             tensor=lambda values, dtype: Tensor(), float32="float32")
+        engine.model = Model()
+        engine.prompts = {}
+        engine.reference_prompts = voice.OrderedDict()
+        raw = voice.wav_bytes([0, 0.5], 24000)
+        for transcript in ["가", "가", *[str(i) for i in range(12)]]:
+            engine.synthesize("seohyun", "안녕", 1.0, voice_reference=(raw, transcript))
+        self.assertEqual(len(engine.model.prompts), 13)
+        self.assertEqual(len(engine.reference_prompts), 12)
+        self.assertEqual(engine.model.prompts[0]["ref_text"], "가")
+        self.assertEqual(engine.model.prompts[0]["ref_audio"][1], 24000)
+        engine.synthesize("seohyun", "안녕", 1.0, voice_reference=(raw, "가"))
+        self.assertEqual(len(engine.model.prompts), 14)
+
     def test_service_and_relay_default_listeners_can_coexist(self):
         relay = runpy.run_path(str(Path(__file__).resolve().parents[1] / "npc-relay" / "relay.py"))
         self.assertNotEqual(voice.PORT, relay["LOCK_PORT"])

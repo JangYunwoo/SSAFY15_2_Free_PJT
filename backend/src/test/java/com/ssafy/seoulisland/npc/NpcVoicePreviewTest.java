@@ -61,7 +61,7 @@ class NpcVoicePreviewTest {
         var json = tools.jackson.databind.json.JsonMapper.builder().build();
         var saved = new NpcVoiceSettings.Settings("female", "young_adult", "low", "normal", 0.8, 123L);
         var draft = new NpcVoiceSettings.Settings("female", "young_adult", "high", "whisper", 1.2, 124L);
-        when(settings.customized("seohyun")).thenReturn(saved);
+        when(settings.customized("seohyun")).thenReturn(new NpcVoiceSettings.Voice(saved, null));
         when(voice.speak("seohyun", "hello", 0.8, 1.1, saved)).thenReturn(new byte[]{1});
         when(voice.speak("seohyun", "hello", 1.2, 1.1, draft)).thenReturn(new byte[]{2});
         assertThat(controller.voicePreview(me, new NpcAdminController.VoicePreviewRequest("seohyun", "hello", null)).getBody()).containsExactly((byte) 1);
@@ -73,6 +73,7 @@ class NpcVoicePreviewTest {
         org.mockito.Mockito.doThrow(new IllegalStateException("forbidden")).when(admins).require(me.accountId());
         assertThatThrownBy(() -> controller.voices(me)).hasMessage("forbidden");
         assertThatThrownBy(() -> controller.saveVoice(me, "seohyun", null)).hasMessage("forbidden");
+        assertThatThrownBy(() -> controller.voiceCandidate(me, "seohyun", null)).hasMessage("forbidden");
         org.mockito.Mockito.verifyNoInteractions(settings);
     }
     @Test

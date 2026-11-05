@@ -22,6 +22,27 @@ class NpcVoiceSettingsPostgresTest {
     @Autowired NpcAdminController controller;
     @Autowired NpcVoiceSettings voiceSettings;
     @Autowired JsonMapper json;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean NpcVoice voice;
+
+    @Test void savesExactCandidateBytesAndUsesThemAfterReload() {
+        String code = "jinuk";
+        jdbc.update("DELETE FROM npc_voice_settings WHERE npc_code = ?", code);
+        var me = admin(true);
+        var wav = NpcVoiceCandidatesTest.wav();
+        org.mockito.Mockito.when(voice.speak(org.mockito.ArgumentMatchers.eq(code),
+                org.mockito.ArgumentMatchers.eq(NpcVoiceCandidates.TEXT), org.mockito.ArgumentMatchers.eq(1.0),
+                org.mockito.ArgumentMatchers.anyDouble(), org.mockito.ArgumentMatchers.any())).thenReturn(wav);
+        var candidate = controller.voiceCandidate(me, code, new NpcAdminController.VoiceCandidateRequest(json.valueToTree(0))).getBody();
+        assertThat(java.util.Base64.getDecoder().decode(candidate.audio())).isEqualTo(wav);
+        var request = new NpcAdminController.VoiceSaveRequest(null, json.valueToTree(0), "candidate chosen", candidate.id());
+        assertThat(controller.saveVoice(me, code, request).referenceSaved()).isTrue();
+        var reloaded = new NpcVoiceSettings(jdbc).customized(code);
+        assertThat(reloaded.reference().wav()).isEqualTo(wav);
+        assertThat(reloaded.reference().text()).isEqualTo(candidate.text());
+        assertThatThrownBy(() -> controller.saveVoice(me, code, request)).extracting("code").isEqualTo("VOICE_SETTINGS_CONFLICT");
+        assertThat(controller.saveVoice(me, code, request(reloaded.settings(), 1, "use design")).referenceSaved()).isFalse();
+        assertThat(voiceSettings.customized(code).reference()).isNull();
+    }
     @Test void saveReloadAndRejectStaleRevision() {
         jdbc.update("DELETE FROM npc_voice_settings WHERE npc_code = ?", "seohyun");
         var first = new NpcVoiceSettings(jdbc);
@@ -83,6 +104,6 @@ class NpcVoiceSettingsPostgresTest {
     }
 
     private NpcAdminController.VoiceSaveRequest request(NpcVoiceSettings.Settings settings, long revision, String reason) {
-        return new NpcAdminController.VoiceSaveRequest(json.valueToTree(settings), json.valueToTree(revision), reason);
+        return new NpcAdminController.VoiceSaveRequest(json.valueToTree(settings), json.valueToTree(revision), reason, null);
     }
 }

@@ -34,9 +34,9 @@ test('entering the circle records the view and guidance targets the spot', () =>
   assert.doesNotMatch(engine, /storyEvent === 'RUBBER_DUCK_VIEWED'/);
 });
 
-test('chapter six is one Rubber Duck view (no clue combination or treasures)', () => {
+test('chapter six is a Seokchon walk, a home-run derby and the way home (no clue combination or treasures)', () => {
   const story = read('../src/game/mainStory.js');
-  assert.match(story, /6: \[\['CLUE_JAMSIL', '석촌호수 러버덕 보기'\]\]/);
+  assert.match(story, /6: \[\['CLUE_JAMSIL', '러버덕 구경'\], \['PLAY_HOMERUN_DERBY', '잠실야구장 홈런 더비'\], \['RETURN_HOME', '내 집으로 돌아가기'\]\]/);
   assert.doesNotMatch(story, /COMBINE_CLUES|SEOUL_TREASURE|보물/);
   assert.doesNotMatch(story, /서울 명소 6곳·남산 탐험|남산 봉수대 불씨/);
 });

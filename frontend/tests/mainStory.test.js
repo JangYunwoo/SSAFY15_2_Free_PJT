@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MainStory, mainStory, farmingGuide, stepProgressView, doneRangeText, shouldOpenRemiConversation } from '../src/game/mainStory.js';
+import { MainStory, mainStory, stepDoneOf, farmingGuide, stepProgressView, doneRangeText, shouldOpenRemiConversation } from '../src/game/mainStory.js';
 import { WALKING_CHALLENGE_ROUTE, insideWalkingCheckpoint } from '../src/game/walkingChallenge.js';
 import { LICENSE_RENTAL_COLOR } from '../src/game/licenseTest.js';
 
@@ -154,7 +154,7 @@ test('each exploration departure uses a natural reply without a forced route', (
     assert.equal(view.buttons[0].action, 'main_story_accept');
     assert.equal(view.buttons[0].label, label);
     assert.equal(view.mission.eyebrow, '1단계 · 서울 상경');
-    assert.match(view.mission.reminder, /완료할 때까지/);
+    assert.equal(view.mission.reminder, '');
   }
   mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL',
     phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
@@ -360,9 +360,10 @@ test('a completed story marks every final-chapter task done even without the unl
     completedSteps: [] };
   const mission = mainStory.mission();
   assert.deepEqual(mission.checklist.map((item) => [item.code, item.done, item.active]),
-    [['CLUE_JAMSIL', true, false]]);
+    [['CLUE_JAMSIL', true, false], ['PLAY_HOMERUN_DERBY', true, false], ['RETURN_HOME', true, false]]);
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentStep: 'CLUE_JAMSIL', completedSteps: [] };
-  assert.deepEqual(mainStory.mission().checklist.map((item) => [item.code, item.done, item.active]), [['CLUE_JAMSIL', false, true]]);
+  assert.deepEqual(mainStory.mission().checklist.map((item) => [item.code, item.done, item.active]),
+    [['CLUE_JAMSIL', false, true], ['PLAY_HOMERUN_DERBY', false, false], ['RETURN_HOME', false, false]]);
 });
 
 // Value: protects=#17 the story-completion card names the one-time bell reward instead of "no item reward"; fails_when=the chapter-six card falls back to the generic no-reward line; why_new=1101 #17; seam=pendingCompletion + PhaseCelebration; no_claim=server grant (MainStorySixPhasePostgresTest)
@@ -473,7 +474,7 @@ test('every chapter exposes a concrete ordered checklist instead of a vague phas
     3: ['지하철 타고 보리에게 가기', '먹고살기 1/2 과일배달', '강남역 무대 유나 만나기', '먹고살기 2/2 미니게임', '첫 생활비 2000냥 모으기'],
     4: ['몽실 사장과 집 상담', '첫 집 구매하기', '집 대출 상환하기', '집 꾸미기'],
     5: ['주민 부탁 완료'],
-    6: ['석촌호수 러버덕 보기'],
+    6: ['러버덕 구경', '잠실야구장 홈런 더비', '내 집으로 돌아가기'],
   };
   for (const [chapter, labels] of Object.entries(expected)) {
     mainStory.snapshot = { ...snapshot, currentChapter: Number(chapter), currentStep: 'ANY', completedSteps: [] };
@@ -791,4 +792,13 @@ test('opening the big map finishes OPEN_MAP by itself without locking the map on
   assert.match(branch, /mainStory\.mapOpened\(\)/);
   assert.doesNotMatch(branch, /focusStoryRemiOnMap|storyMapTutorial: \{/);
   assert.doesNotMatch(readFileSync(new URL('../src/game/mainStory.js', import.meta.url), 'utf8'), /레미 위치를 찍어/);
+});
+
+// Value: protects=6단계 하위 단계(6-1 → 6-2 → 6-3)마다 '미션 완료!' 카드가 뜨고 마지막은 완료 축하 창이 맡음; fails_when=새 단계에 STEP_META 가 없어 조용히 넘어가거나 마지막 단계가 카드와 축하 창을 둘 다 띄움; seam=stepDoneOf
+test('chapter six shows a done card for each sub-step and leaves the finale to the celebration', () => {
+  const at = (step, done) => ({ status: 'ACTIVE', currentChapter: 6, currentStep: step, completedSteps: done.map((stepCode) => ({ stepCode })), pendingCompletionChapters: [] });
+  assert.deepEqual(stepDoneOf(at('CLUE_JAMSIL', []), at('PLAY_HOMERUN_DERBY', ['CLUE_JAMSIL'])), { title: '러버덕 구경', next: '잠실야구장 홈런 더비' });
+  assert.deepEqual(stepDoneOf(at('PLAY_HOMERUN_DERBY', ['CLUE_JAMSIL']), at('RETURN_HOME', ['CLUE_JAMSIL', 'PLAY_HOMERUN_DERBY'])), { title: '잠실야구장 홈런 더비', next: '내 집으로 돌아가기' });
+  const finished = { ...at('COMPLETED', ['CLUE_JAMSIL', 'PLAY_HOMERUN_DERBY', 'RETURN_HOME']), status: 'COMPLETED', pendingCompletionChapters: [6] };
+  assert.equal(stepDoneOf(at('RETURN_HOME', ['CLUE_JAMSIL', 'PLAY_HOMERUN_DERBY']), finished), null, '마지막은 메인 스토리 완료 창');
 });

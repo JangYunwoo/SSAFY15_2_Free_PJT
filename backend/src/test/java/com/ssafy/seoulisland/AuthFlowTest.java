@@ -87,6 +87,9 @@ class AuthFlowTest {
         assertThat(login.cookie()).as("로그인은 세션 쿠키를 내려야 한다").isNotNull();
         assertThat(login.setCookie()).as("브라우저를 닫아도 서버 세션만큼 쿠키가 남아야 한다")
                 .contains("Max-Age=" + Duration.ofDays(7).toSeconds());
+        Res session = send("GET", "/api/v1/auth/session", null, login.cookie());
+        assertThat(session.status()).isEqualTo(200);
+        assertThat(session.body().get("authenticated")).isEqualTo(true);
 
         // 세션이 메모리가 아니라 DB 에 저장되어야 한다. principal_name 길이 제한도 여기서 걸린다.
         Integer stored = jdbc.queryForObject(
@@ -101,6 +104,10 @@ class AuthFlowTest {
         Res logout = send("POST", "/api/v1/auth/logout", null, login.cookie());
         assertThat(logout.status()).isEqualTo(204);
 
+        Res afterLogoutSession = send("GET", "/api/v1/auth/session", null, login.cookie());
+        assertThat(afterLogoutSession.status()).isEqualTo(200);
+        assertThat(afterLogoutSession.body().get("authenticated")).isEqualTo(false);
+
         Res afterLogout = send("GET", "/api/v1/me", null, login.cookie());
         assertThat(afterLogout.status()).isEqualTo(401);
     }
@@ -108,6 +115,10 @@ class AuthFlowTest {
     @Test
     @DisplayName("로그인하지 않으면 내 정보는 401 과 공통 오류 형식을 돌려준다")
     void 비로그인_조회는_401() {
+        Res session = send("GET", "/api/v1/auth/session", null, null);
+        assertThat(session.status()).isEqualTo(200);
+        assertThat(session.body().get("authenticated")).isEqualTo(false);
+
         Res me = send("GET", "/api/v1/me", null, null);
 
         assertThat(me.status()).isEqualTo(401);

@@ -41,6 +41,67 @@ import { buildNamsanCafe } from './namsanCafe.js';
 const RED = '#a8322d', RED_DOOR = '#8e2a26', DAN = '#3d8a6e', GIWA = '#4a4f58', STONE = '#c9c1b2', STONE2 = '#b3ab9b', WHITE = '#f1ece2';
 let VC; // 공용 정점색 재질
 
+// ── 암사동 움집 (신석기 원뿔 초가 · 낮은 흙둔덕 · 앞으로 내민 출입구 · 꼭대기 엇갈린 서까래) ──
+const STRAW = '#d8b066', STRAW_LT = '#e6c57f', STRAW_DK = '#b98d47', ROPE = '#7b5733', HUT_WOOD = '#7a5434';
+const HUT_POLE = new THREE.CylinderGeometry(0.022, 0.03, 0.75, 5).toNonIndexed();
+const POT_TIP = new THREE.ConeGeometry(0.1, 0.16, 10).toNonIndexed();
+function pitHouse(M, x, z, ry = 0, s = 1) {
+  const H = 2.05 * s, R = 1.0 * s, rAt = (y) => R * (1 - y / H);
+  const c = Math.cos(ry), sn = Math.sin(ry);
+  const P = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
+  // 흙둔덕 + 둘레 돌
+  M.cyl(R + 0.14 * s, R + 0.26 * s, 0.14 * s, '#a88458', x, 0.07 * s, z, 20);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + 0.2, rr = R + 0.24 * s;
+    M.sphere(0.075 * s, i % 3 ? '#a49a8a' : '#8c8274', x + Math.cos(a) * rr, 0.06 * s, z + Math.sin(a) * rr, 1.2, 0.6, 1);
+  }
+  // 짚 지붕: 아래가 살짝 벌어진 층 넷 (기와처럼 겹침) + 처마 끝 늘어진 짚 가닥 + 새끼줄 띠
+  const tiers = [[0.08, 0.66, STRAW_DK], [0.56, 1.1, STRAW], [1.0, 1.48, STRAW_LT], [1.38, 1.78, STRAW]];
+  tiers.forEach(([a, b, col], t) => {
+    const y0 = a * s, y1 = b * s, rb = rAt(y0) + 0.08 * s, rt = rAt(y1);
+    M.cyl(rt, rb, y1 - y0, col, x, (y0 + y1) / 2, z, 18);
+    M.cyl(rAt(y1 - 0.12 * s) + 0.012 * s, rAt(y1 - 0.12 * s) + 0.012 * s, 0.035 * s, ROPE, x, y1 - 0.12 * s, z, 18);
+    if (t === 0) return;
+    const n = Math.round(rb * 40);
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * Math.PI * 2 + t * 0.4, k = (i * 7 + t) % 3;
+      const rr = rb - 0.025 * s;
+      M.cyl(0.026 * s, 0.012 * s, 0.11 * s, k === 0 ? STRAW_DK : k === 1 ? STRAW : STRAW_LT, x + Math.cos(ang) * rr, y0 + 0.02 * s, z + Math.sin(ang) * rr, 4);
+    }
+  });
+  // 꼭대기: 묶은 짚 다발 + 엇갈려 튀어나온 서까래 셋
+  M.cyl(0.03 * s, rAt(1.72 * s) + 0.04 * s, 0.34 * s, STRAW_DK, x, 1.86 * s, z, 10);
+  M.cyl(0.07 * s, 0.07 * s, 0.05 * s, ROPE, x, 1.9 * s, z, 10);
+  for (const [rx, rz] of [[0, 0.38], [0, -0.38], [0.38, 0], [-0.3, 0.1]]) M.geom(HUT_POLE, HUT_WOOD, x, H - 0.02 * s, z, 0, s, s, s, rx, rz);
+  // 출입구: 짚 볼 둘 + 박공 짚 지붕 + 어두운 입구 + 나무 문틀 · 문지방
+  const put = (fn, lx, lz, ...rest) => { const [px, pz] = P(lx * s, lz * s); fn(px, pz, ...rest); };
+  put((px, pz) => M.box(0.5 * s, 0.62 * s, 0.5 * s, '#2e2016', px, 0.31 * s, pz, ry), 0, 0.86);
+  for (const sd of [-1, 1]) {
+    put((px, pz) => M.box(0.1 * s, 0.62 * s, 0.52 * s, STRAW_DK, px, 0.31 * s, pz, ry), sd * 0.3, 0.86);
+    put((px, pz) => M.box(0.44 * s, 0.07 * s, 0.64 * s, STRAW, px, 0.79 * s, pz, ry, 0, -sd * 0.62), sd * 0.17, 0.9);
+    put((px, pz) => M.cyl(0.035 * s, 0.04 * s, 0.74 * s, HUT_WOOD, px, 0.37 * s, pz, 6), sd * 0.26, 1.13);
+  }
+  put((px, pz) => M.box(0.09 * s, 0.09 * s, 0.68 * s, STRAW_DK, px, 0.92 * s, pz, ry), 0, 0.9);
+  put((px, pz) => M.box(0.62 * s, 0.06 * s, 0.07 * s, HUT_WOOD, px, 0.72 * s, pz, ry), 0, 1.13);
+  put((px, pz) => M.box(0.66 * s, 0.05 * s, 0.22 * s, '#8a6a45', px, 0.03 * s, pz, ry), 0, 1.2);
+}
+// 빗살무늬토기 (뾰족한 바닥을 모래에 꽂음 · 몸통에 빗금 띠)
+function combPot(M, x, z, h = 1) {
+  M.geom(POT_TIP, '#a8683f', x, 0.05 * h, z, 0, h, h, h, Math.PI);
+  M.cyl(0.13 * h, 0.1 * h, 0.2 * h, '#b8784c', x, 0.23 * h, z, 12);
+  for (const y of [0.18, 0.25, 0.31]) M.cyl(0.131 * h, 0.131 * h, 0.018 * h, '#7d4a2b', x, y * h, z, 12);
+  M.cyl(0.135 * h, 0.135 * h, 0.03 * h, '#9a5f3a', x, 0.34 * h, z, 12);
+}
+// 돌 두른 화덕 + 장작 + 불씨
+function campfire(M, x, z) {
+  M.cyl(0.32, 0.36, 0.03, '#8a7358', x, 0.015, z, 14);
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; M.sphere(0.08, i % 2 ? '#9d9488' : '#857b6e', x + Math.cos(a) * 0.3, 0.06, z + Math.sin(a) * 0.3, 1.2, 0.75, 1); }
+  M.box(0.42, 0.07, 0.07, '#5c3d22', x, 0.08, z, 0.6); M.box(0.42, 0.07, 0.07, '#6b4626', x, 0.11, z, -0.7);
+  M.sphere(0.1, '#ff8a3a', x, 0.13, z, 1, 0.6, 1);
+  M.geom(new THREE.ConeGeometry(0.09, 0.26, 7).toNonIndexed(), '#ffc94f', x, 0.28, z);
+  combPot(M, x + 0.55, z - 0.12, 1.1); combPot(M, x - 0.5, z + 0.2, 0.9); combPot(M, x - 0.42, z - 0.32, 0.75);
+}
+
 // 전통 목조 건물 (기둥 + 창호 + 단청 띠 + 기와지붕)
 function pavilion(M, w, d, h, x, z, y = 0, roofH = 0.8, walls = true) {
   const nx = Math.max(2, Math.round(w / 0.8)), nz = Math.max(2, Math.round(d / 0.8));
@@ -62,6 +123,12 @@ export function stonePlanter(M, x, z, seed = 1) {
   flowerPot(M, { x0: x - 0.22, x1: x + 0.22, z0: z - 0.22, z1: z + 0.22, y: 0.32, n: 4, k: 0.85, seed, kinds: ['tulip', 'cosmos', 'anemone', 'rose'] });
   flowerPot(M, { x0: x - 0.18, x1: x + 0.18, z0: z - 0.05, z1: z + 0.05, y: 0.32, n: 2, k: 0.75, seed: seed + 7, kinds: ['cosmos', 'tulip'] });
 }
+
+// 지도에서 꼭 보여야 하는 곳 (1104: 큰 지도에서 '도봉운전면허시험장' 이름이 노원구 · 도봉구 · 서울창포원 이름에 밀려 안 보였음)
+//  mapLabel: 지도 이름표 (검색 이름은 그대로) · mapPriority: 구 이름(2)보다 먼저 자리를 잡음
+export const MAP_PIN_EMPHASIS = Object.freeze({
+  license: Object.freeze({ mapLabel: '운전면허시험장', mapPriority: 3 }),
+});
 
 export function buildLandmarks(world, map) {
   VC = vcMat();
@@ -103,10 +170,10 @@ export function buildLandmarks(world, map) {
     // 설명 안내판이 없는 랜드마크(홍대 인형뽑기 등)는 landmarkSites.js 한글 이름 ('동네 (이름)' 이면 괄호 안) · 없으면 id
     if (!places.has(l.id)) places.set(l.id, { name: siteName(l.id), x: l.x + (l.door?.[0] || 0), z: l.z + (l.door?.[1] || 0) });
   }
-  // 지도 표시용 · a: 장소 라벨 자리 (랜드마크 가운데 꼭대기, 크기)
+  // 지도 표시용 · a: 장소 라벨 자리 (랜드마크 가운데 꼭대기, 크기) · MAP_PIN_EMPHASIS: 지도 이름표를 짧게 · 먼저 (구 이름에 가리지 않게)
   world.landmarkPins = [...places].map(([id, p]) => {
     const m = L[id];
-    return { id, ...p, a: { x: m.x, z: m.z, y: Number.isFinite(tops[id]) ? tops[id] : 2, hw: m.hw, hd: m.hd } };
+    return { id, ...p, ...MAP_PIN_EMPHASIS[id], a: { x: m.x, z: m.z, y: Number.isFinite(tops[id]) ? tops[id] : 2, hw: m.hw, hd: m.hd } };
   });
   world.guLabels = GU.map((g) => ({ name: g.name, x: g.c[0], z: g.c[1] }));
 }
@@ -689,12 +756,68 @@ const B = {
   },
   // ── 강서구: 김포공항 ──
   gimpo({ M, col, sign, add, world, l, marker, mini }) {
-    M.box(13, 0.02, 0.12, '#ffffff', 0, 0.02, 0.8);
-    for (let i = 0; i < 12; i++) M.box(0.6, 0.02, 0.1, '#ffffff', -6 + i * 1.1, 0.02, 0.2);
-    M.box(4.2, 1.2, 1.4, '#e3e6ea', -2.0, 0.6, -2.4); M.box(4.4, 0.15, 1.6, '#9fb3c6', -2.0, 1.25, -2.4);
-    for (let i = 0; i < 8; i++) M.box(0.35, 0.6, 0.02, '#6fa8d6', -3.8 + i * 0.5, 0.65, -1.69);
-    M.cyl(0.25, 0.3, 3.2, '#e3e6ea', 3.5, 1.6, -2.6, 8); M.cyl(0.6, 0.45, 0.6, '#6fa8d6', 3.5, 3.4, -2.6, 8); M.cyl(0.65, 0.65, 0.12, '#cfd4da', 3.5, 3.75, -2.6, 8);
-    col(-4.2, 0.2, -3.2, -1.6); col(3.2, 3.8, -2.9, -2.3);
+    const HW = l.hw / (l.scale || 1), HD = l.hd / (l.scale || 1), W = HW * 2, D = HD * 2, ASPH = '#6d757f', CONC = '#c7cbd0', YEL = '#f2c230', WH = '#f4f6f8';
+    // 바닥: 터미널 앞 콘크리트 계류장 + 아스팔트 유도로 · 활주로 (보도블럭 타일을 덮음)
+    M.box(W, 0.03, 2.6, CONC, 0, 0.025, -HD + 1.3);
+    M.box(W, 0.03, D - 2.6, ASPH, 0, 0.025, 1.3);
+    for (let x = -HW + 1; x < HW; x += 1.4) M.box(0.03, 0.005, 2.6, '#b4b9bf', x, 0.042, -HD + 1.3); // 콘크리트 줄눈
+    // 활주로: 가장자리 흰 선 · 가운데 점선 · 서쪽 끝 피아노 건반 · 파란 가장자리 등
+    for (const z of [2.0, 3.3]) M.box(W - 0.4, 0.005, 0.06, WH, 0, 0.042, z);
+    for (let x = -4.6; x < HW - 0.6; x += 1.1) M.box(0.6, 0.005, 0.07, WH, x, 0.042, 2.65);
+    for (let z = 2.15; z < 3.2; z += 0.17) M.box(0.9, 0.005, 0.09, WH, -HW + 0.8, 0.042, z);
+    for (let x = -HW + 0.4; x < HW; x += 1.3) for (const z of [1.85, 3.42]) { M.cyl(0.03, 0.04, 0.08, '#d9dde2', x, 0.06, z, 6); M.sphere(0.04, '#5aa8ff', x, 0.12, z); }
+    // 비행기 세우는 자리: 노란 유도선 + 정지선 + 계류장 경계선
+    M.box(6.6, 0.005, 0.07, YEL, 3.4, 0.042, 0.5);
+    M.box(0.07, 0.005, 1.0, YEL, -0.25, 0.042, 0.5);
+    M.box(W - 0.4, 0.005, 0.06, YEL, 0, 0.042, -HD + 2.62);
+    M.box(W - 0.4, 0.005, 0.03, YEL, 0, 0.042, -HD + 2.72);
+    // 터미널: 흰 몸체 + 유리 벽(밤에 불) + 앞으로 내민 지붕 · 파란 처마 · 기둥 · 옥상 설비
+    const TX = -2.0, TZ = -2.4;
+    M.box(4.4, 0.14, 1.6, '#b9c0c8', TX, 0.07, TZ);
+    M.box(4.2, 1.15, 1.4, '#eef0f2', TX, 0.62, TZ);
+    M.glow(4.0, 0.74, 0.04, '#7fb6dd', TX, 0.6, TZ + 0.71);
+    for (let i = 0; i <= 10; i++) M.box(0.045, 0.78, 0.06, '#f7f9fa', TX - 2.0 + i * 0.4, 0.6, TZ + 0.73, 0, 0, 0, true);
+    M.box(4.05, 0.05, 0.07, '#f7f9fa', TX, 0.99, TZ + 0.73, 0, 0, 0, true);
+    M.box(0.6, 0.6, 0.05, '#3c4652', TX, 0.44, TZ + 0.75, 0, 0, 0, true);                    // 자동문
+    M.box(4.9, 0.1, 2.15, '#ffffff', TX, 1.25, TZ + 0.3);                                    // 지붕 (앞 차양)
+    M.box(4.92, 0.09, 0.06, '#2f6fd8', TX, 1.23, TZ + 1.37);                                 // 파란 처마 띠
+    for (let i = 0; i < 5; i++) M.cyl(0.04, 0.04, 1.2, '#dfe3e8', TX - 2.2 + i * 1.1, 0.6, TZ + 1.25, 8);
+    for (const [x, w] of [[-1.2, 0.7], [0.6, 0.5]]) M.box(w, 0.25, 0.5, '#c4cad1', TX + x, 1.42, TZ - 0.3);
+    const tsg = new THREE.Mesh(rbox(1.7, 0.36, 0.06), toonMat({ map: signTexture('김포공항 GIMPO', { w: 112, h: 24, size: 12, bg: '#2f6fd8', fg: '#ffffff' }) }));
+    tsg.position.set(TX, 1.5, TZ + 1.2); add(tsg);
+    // 탑승교: 터미널 동쪽 끝 → 비행기 앞문 (둥근 회전실 + 관 + 다리)
+    M.cyl(0.24, 0.24, 0.5, '#d4d9df', 0.95, 0.8, -1.55, 14);
+    M.box(0.42, 0.42, 1.5, '#e2e6ea', 0.95, 0.82, -0.56);
+    M.box(0.44, 0.06, 1.52, '#2f6fd8', 0.95, 1.03, -0.56);
+    for (const z of [-1.55, -0.3]) M.box(0.08, 0.6, 0.08, '#8b939c', 0.95, 0.3, z);
+    M.box(0.62, 0.42, 0.3, '#e2e6ea', 0.4, 0.82, -1.55);
+    // 관제탑: 가늘어지는 기둥 + 띠 + 전망 데크 + 유리 관제실 + 지붕 · 안테나 · 빨간 등
+    const CX = 3.5, CZ = -2.6;
+    M.cyl(0.4, 0.45, 0.25, '#b9c0c8', CX, 0.12, CZ, 16);
+    M.cyl(0.2, 0.32, 3.0, '#eef0f2', CX, 1.7, CZ, 16);
+    for (const y of [1.2, 2.2]) M.cyl(0.29 - (y - 1.2) * 0.05, 0.3 - (y - 1.2) * 0.05, 0.08, '#2f6fd8', CX, y, CZ, 16);
+    M.cyl(0.7, 0.36, 0.25, '#dfe3e8', CX, 3.25, CZ, 16);
+    M.cyl(0.62, 0.55, 0.5, '#6fa8d6', CX, 3.62, CZ, 16);
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; M.box(0.04, 0.5, 0.04, '#eef0f2', CX + Math.cos(a) * 0.6, 3.62, CZ + Math.sin(a) * 0.6, 0, 0, 0, true); }
+    M.cyl(0.74, 0.7, 0.1, '#ffffff', CX, 3.92, CZ, 16);
+    M.cyl(0.3, 0.45, 0.14, '#dfe3e8', CX, 4.03, CZ, 16);
+    M.cyl(0.015, 0.02, 0.6, '#8b939c', CX + 0.12, 4.35, CZ, 6); M.sphere(0.05, '#ff3b30', CX + 0.12, 4.67, CZ);
+    // 풍향 자루 (동쪽 끝 · 주황·흰 줄 원뿔이 바람에 펄럭이듯 비스듬)
+    M.cyl(0.025, 0.03, 1.5, '#d9dde2', 6.3, 0.75, -2.9, 6);
+    [['#ff7a2f', 0.13, 0.11], ['#ffffff', 0.11, 0.09], ['#ff7a2f', 0.09, 0.07]].forEach(([c, r0, r1], i) =>
+      M.geom(new THREE.CylinderGeometry(r1, r0, 0.2, 10, 1, true).toNonIndexed(), c, 6.42 + i * 0.2, 1.4 - i * 0.03, -2.9, 0, 1, 1, 1, 0, -Math.PI / 2 + 0.15));
+    // 수하물 견인차 + 짐 수레 둘 (비행기 동쪽)
+    M.box(0.55, 0.3, 0.38, '#f2c230', 5.0, 0.25, -0.6); M.box(0.3, 0.22, 0.36, '#3c4652', 4.9, 0.5, -0.6);
+    for (const x of [4.25, 3.55]) {
+      M.box(0.6, 0.06, 0.42, '#8b939c', x + 0.15, 0.22, -0.6);
+      [['#e8413a', 0], ['#2f6fd8', 0.2], ['#3aa86b', 0.4]].forEach(([c, dx]) => M.box(0.16, 0.18, 0.3, c, x - 0.05 + dx, 0.34, -0.6));
+      for (const sx of [-0.2, 0.2]) for (const sz of [-0.2, 0.2]) M.cyl(0.06, 0.06, 0.04, '#2c3440', x + 0.15 + sx, 0.06, -0.6 + sz, 8);
+    }
+    for (const sx of [-0.2, 0.2]) for (const sz of [-0.2, 0.2]) M.cyl(0.07, 0.07, 0.05, '#2c3440', 5.0 + sx, 0.07, -0.6 + sz, 8);
+    col(3.2, 5.35, -0.85, -0.35);
+    // 주황 고깔 (비행기 날개 끝 · 엔진 앞)
+    for (const [x, z] of [[2.3, -1.6], [-0.6, 0.5], [-0.6, 0.0]]) { M.geom(new THREE.ConeGeometry(0.09, 0.26, 8).toNonIndexed(), '#ff7a2f', x, 0.15, z); M.box(0.2, 0.03, 0.2, '#ff7a2f', x, 0.03, z); M.cyl(0.062, 0.07, 0.04, '#ffffff', x, 0.13, z, 8); }
+    col(-4.3, 0.3, -3.3, -1.6); col(3.15, 3.85, -2.95, -2.25); col(0.7, 1.2, -1.8, -0.6);
     // 세워진 비행기
     const plane = makePlane('#ffffff', '#2f6fd8');
     plane.position.set(2.0, 0, 0.5); plane.rotation.y = -Math.PI / 2; add(plane);
@@ -945,12 +1068,13 @@ const B = {
   },
   // ── 강동구: 암사동 선사유적지 (닭 몰이) ──
   amsa({ M, col, sign, marker, mini, add, world, l }) {
-    for (const [x, z] of [[-2.2, -1.0], [-0.6, -1.4], [-2.0, 0.8]]) {
-      M.geom(new THREE.ConeGeometry(0.9, 1.6, 7).toNonIndexed(), '#c9a25a', x, 0.8, z);
-      M.geom(new THREE.ConeGeometry(0.4, 0.4, 7).toNonIndexed(), '#a8843f', x, 1.55, z);
-      M.box(0.4, 0.5, 0.1, '#3a2a1c', x, 0.25, z + 0.75);
-      col(x - 0.7, x + 0.7, z - 0.7, z + 0.7);
+    // 움집 셋 (문은 대체로 남쪽 · 조금씩 돌려 자연스럽게) + 가운데 화덕 · 빗살무늬토기
+    for (const [x, z, ry, s] of [[-2.2, -1.0, 0.3, 1], [-0.6, -1.4, -0.2, 0.92], [-2.0, 0.8, 0.55, 0.86]]) {
+      pitHouse(M, x, z, ry, s);
+      col(x - 0.75 * s, x + 0.75 * s, z - 0.75 * s, z + 0.75 * s);
     }
+    campfire(M, -0.75, 0.25);
+    col(-1.0, -0.5, 0.0, 0.5);
     // 닭장
     const coop = new THREE.Group(); coop.position.set(1.7, 0, -0.8);
     const cpl = toonMat({ map: plankTexture('#d9534a', '#a83a32', '#ea7a6e') }); cpl.map.repeat.set(2, 1);
@@ -1079,15 +1203,36 @@ Object.assign(B, SHOP_BUILDERS);
 Object.assign(B, CAFE_BUILDERS);
 
 export function makePlane(body = '#ffffff', stripe = '#2f6fd8') {
-  const g = new THREE.Group();
-  box(0.6, 0.6, 3.6, body, 0, 0.75, 0, g);
-  box(0.62, 0.1, 3.0, stripe, 0, 0.8, 0, g);
-  box(0.5, 0.45, 0.3, body, 0, 0.72, 1.9, g);
-  box(0.4, 0.15, 0.05, '#2c3440', 0, 0.85, 2.06, g);
-  box(3.8, 0.08, 0.8, body, 0, 0.62, 0.1, g);
-  box(1.5, 0.06, 0.45, body, 0, 0.82, -1.6, g);
-  box(0.06, 0.8, 0.6, stripe, 0, 1.3, -1.6, g);
-  for (const s of [-1, 1]) box(0.25, 0.25, 0.6, '#c9cdd3', s * 0.9, 0.48, 0.3, g);
-  for (const [x, z] of [[0, 1.3], [-0.5, -0.1], [0.5, -0.1]]) box(0.08, 0.35, 0.08, '#2c3440', x, 0.2, z, g);
+  // 둥근 동체(원통 + 늘인 공 기수 + 꼬리 원뿔) · 뒤로 젖힌 날개와 엔진 · 창문 줄 · 바퀴. 기수는 +z, 동체 가운데 높이 0.75 (조종 미니게임 좌석 기준 그대로)
+  const g = new THREE.Group(), PI2 = Math.PI / 2, DARK = '#2c3440', GREY = '#c9cdd3';
+  const part = (geom, color, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+    const m = new THREE.Mesh(geom, mat(color)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz);
+    m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+  };
+  const cyl = (rt, rb, h, seg = 18) => new THREE.CylinderGeometry(rt, rb, h, seg);
+  part(cyl(0.32, 0.32, 2.6), body, 0, 0.75, 0.1, PI2);                 // 동체
+  part(new THREE.SphereGeometry(0.32, 18, 12), body, 0, 0.75, 1.4, 0, 0, 0, 1, 1, 1.65); // 기수
+  part(cyl(0.32, 0.09, 1.0), body, 0, 0.8, -1.7, PI2, 0, 0, 1, 1, 0.85); // 꼬리 (살짝 들림)
+  for (const sd of [-1, 1]) {
+    box(0.02, 0.07, 3.0, stripe, sd * 0.318, 0.66, 0.0, g);           // 옆 줄무늬
+    for (let z = -1.0; z <= 1.11; z += 0.21) box(0.02, 0.085, 0.075, '#33465e', sd * 0.32, 0.86, z, g); // 창문
+    // 날개 (뒤로 젖힘) + 끝 윙렛
+    part(new THREE.BoxGeometry(1.8, 0.06, 0.62), body, sd * 1.0, 0.6, 0.05, 0, sd * 0.38, 0);
+    part(new THREE.BoxGeometry(0.05, 0.22, 0.2), stripe, sd * 1.84, 0.68, -0.3, 0, sd * 0.38, -sd * 0.25);
+    // 엔진 (나셀 + 어두운 흡입구 + 받침)
+    part(cyl(0.15, 0.13, 0.62), GREY, sd * 0.82, 0.43, 0.32, PI2);
+    part(cyl(0.12, 0.12, 0.03), DARK, sd * 0.82, 0.43, 0.64, PI2);
+    box(0.05, 0.14, 0.3, GREY, sd * 0.82, 0.55, 0.22, g);
+    // 꼬리 수평 날개
+    part(new THREE.BoxGeometry(0.8, 0.05, 0.36), body, sd * 0.44, 0.86, -1.85, 0, sd * 0.38, 0);
+    // 주 바퀴
+    box(0.04, 0.3, 0.04, DARK, sd * 0.32, 0.28, -0.05, g);
+    part(cyl(0.1, 0.1, 0.09, 12), '#3a3f47', sd * 0.32, 0.11, -0.05, 0, 0, PI2);
+  }
+  part(new THREE.BoxGeometry(0.05, 0.62, 0.5), stripe, 0, 1.2, -1.95, -0.42);      // 수직 꼬리날개
+  part(new THREE.BoxGeometry(0.4, 0.09, 0.14), DARK, 0, 0.93, 1.6, 0.55);            // 조종석 창
+  box(0.02, 0.36, 0.18, '#d7dde4', -0.322, 0.78, 1.05, g);                            // 앞문 (왼쪽)
+  box(0.04, 0.42, 0.04, DARK, 0, 0.3, 1.35, g);                                        // 앞바퀴
+  part(cyl(0.08, 0.08, 0.07, 12), '#3a3f47', 0, 0.09, 1.35, 0, 0, PI2);
   return g;
 }

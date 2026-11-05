@@ -18,6 +18,8 @@ workflow:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "master"'
     - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
 
+    - if: &oracle_test_push '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "develop" && $CI_COMMIT_REF_PROTECTED == "true" && $ORACLE_TEST_DEPLOY_ENABLED == "true"'
+
 stages:
   - test
   - deploy
@@ -408,6 +410,8 @@ checks:
 
 nightly-master-promotion:
   stage: test
+  # 러너 기본 이미지(alpine)에는 node 가 없어 11/4 01:00 첫 실행이 'node: not found' 로 실패함 → 다른 node 작업과 같은 이미지 (git 포함)
+  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
   tags:
     - ec2-test
   interruptible: false
@@ -448,3 +452,54 @@ master-develop-backmerge:
     - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
   script:
     - node scripts/master-develop-backmerge.mjs
+
+# 빌드 결과(dist · jar)는 GitLab artifact 로 올리지 않는다. SSAFY GitLab 이 크기 초과(413)로 거절한다.
+# 빌드 잡이 deploy/oracle-test/stage.sh 로 서버의 파이프라인 전용 폴더에 바로 보내고, deploy 잡은 그 폴더를 켠다.
+.oracle-test:
+  tags: [ec2-test]
+  rules:
+    - if: *oracle_test_push
+
+oracle-test-frontend:
+  extends: .oracle-test
+  stage: test
+  interruptible: true
+  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
+  script:
+    - cd frontend
+    - npm ci --prefer-offline --no-audit --no-fund
+    - VITE_API_BASE="" VITE_WS_BASE="" VITE_GA_MEASUREMENT_ID="" npm run build
+    - cd ..
+    - mkdir -p oracle-test
+    - tar -C frontend -czf oracle-test/dist.tar.gz dist
+    - bash deploy/oracle-test/stage.sh oracle-test/dist.tar.gz
+
+oracle-test-backend:
+  extends: .oracle-test
+  stage: test
+  interruptible: true
+  image: gradle:9.1.0-jdk21-noble@sha256:db12d4789367d4676ef3d8aa672685e0e451705776b53f7d81c953fba3b1d55b
+  script:
+    - cd backend
+    - bash ./gradlew clean bootJar --no-daemon
+    - mkdir -p ../oracle-test
+    - cp build/libs/*.jar ../oracle-test/app.jar
+    - cd ..
+    - bash deploy/oracle-test/stage.sh oracle-test/app.jar
+
+deploy-oracle-test:
+  extends: .oracle-test
+  stage: deploy
+  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
+  needs:
+    - job: oracle-test-frontend
+      artifacts: false
+    - job: oracle-test-backend
+      artifacts: false
+  resource_group: oracle-test
+  environment:
+    name: oracle-test
+    url: http://161.33.196.255
+    deployment_tier: staging
+  script:
+    - bash deploy/oracle-test/upload.sh

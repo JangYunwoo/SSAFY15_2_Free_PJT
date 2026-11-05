@@ -25,6 +25,7 @@ const GUIDE_LABEL = {
   CONSULT_REALTOR: '몽실 사장에게 가기', BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '논현 가구점 길 안내', DECORATE_FIRST_HOME: '논현 가구점 길 안내',
   BUILD_NPC_AFFECTION: '주민 부탁 확인', TRY_TEAM_SPORT: '오리배 선착장 길 안내',
   FULFILL_NPC_COMMISSION: '주민 부탁 확인', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
+  PLAY_HOMERUN_DERBY: '잠실야구장 길 안내', RETURN_HOME: '내 집으로 가기',
 };
 
 const FURNITURE_IDS = itemsOf('furniture').map((it) => it.id);
@@ -77,6 +78,8 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'RECEIVE_FIRST_VEHICLE') return engine?.guideMainStoryJob?.('garage_draw');
     if (snapshot.currentStep === 'GET_DRIVING_LICENSE') return engine?.licenseTest?.();
     if (['CLUE_JAMSIL', 'EXPLORE_FINAL_LANDMARK'].includes(snapshot.currentStep)) return engine?.guideMainStoryJob?.('rubber_duck');
+    if (snapshot.currentStep === 'PLAY_HOMERUN_DERBY') return engine?.guideMainStoryJob?.('game:homerun');
+    if (snapshot.currentStep === 'RETURN_HOME') return engine?.openHome?.();
     if (['COMPLETE_FIRST_RACE', 'COMPLETE_ITEM_RACE'].includes(snapshot.currentStep)) return engine?.openRacingCenter?.();
     if (['DISCOVER_FIRST_PLACE', 'EARN_FIRST_BELL', 'SAVE_FOR_FIRST_CAR'].includes(snapshot.currentStep)) return engine?.toggleMap?.();
     if (snapshot.currentStep === 'SETTLE_UPKEEP') return payUpkeep();
@@ -161,7 +164,7 @@ export default function MainStoryCard({ engine }) {
       <span>{paused ? `⏸ 잠시 멈춤 · ${mission.eyebrow}` : mission.eyebrow}</span>
       <strong>{mission.title}</strong>
       <p className="main-story-objective-text">{mission.objective}</p>
-      <small>{mission.reminder}</small>
+      {mission.reminder && <small>{mission.reminder}</small>}
       {progress && <div className="main-story-progress" role="group" aria-label={progress.label}>
         <span>{progress.label} <b>{progress.current} / {progress.target}{progress.unit || '냥'}</b></span>
         <progress max={1} value={progress.ratio} aria-valuetext={`${progress.current} / ${progress.target}${progress.unit || '냥'}`} />
@@ -175,7 +178,8 @@ export default function MainStoryCard({ engine }) {
     {!paused && mission.farming.length > 0 && <StoryChecklist mission={mission} items={mission.farming} label="농사 순서" showDone />}
     {!paused && mission.walking.length > 0 && <StoryChecklist mission={mission} items={mission.walking} label="두 발 레이스 경로" unit="번 지점" />}
     {!paused && mission.checklist.length > 0 && <StoryChecklist mission={mission} label="메인 단계" />}
-    {sideSection}
+    {/* 숨은 미션은 다 깨면 진행 중 카드에서 숨김 (메인 완료 뒤 '지난 스토리 보기'에는 기록으로 남음) */}
+    {mission.sideMission?.status !== 'COMPLETED' && sideSection}
     </>}
     {!passportOpen && !post && actionable && <div className="tutorial-actions">
       {actionable && <button type="button" className="btn green" onClick={() => { setCollapsed(true); void act(); }}>{farm?.label || label}</button>}
@@ -229,7 +233,6 @@ export function PhaseCelebration({ celebration, onClose }) {
   const [busy, setBusy] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [error, setError] = useState('');
-  const [showUnlocks, setShowUnlocks] = useState(false);
   const confirm = async () => {
     if (busy) return;
     setBusy(true); setDismissed(true); setError('');
@@ -239,7 +242,7 @@ export function PhaseCelebration({ celebration, onClose }) {
     }
   };
   if (dismissed) return null;
-  // 장 끝 폰 보고: 김싸피가 폰으로 보낸 메시지 모양 (보상 · 다음 미션 · 확인 흐름은 그대로)
+  // 장 끝 폰 보고: 김싸피가 폰으로 보낸 메시지 모양 (보상 · 확인 흐름. 다음 단계 미리보기 · 콘텐츠 토글은 2026-11-04 에 뺌)
   return <div className="main-story-celebration" role="dialog" aria-modal="true" aria-labelledby="story-complete-title">
     <div className="main-story-celebration-card main-story-phone">
       <header className="main-story-phone-head">
@@ -255,19 +258,6 @@ export function PhaseCelebration({ celebration, onClose }) {
           ? celebration.rewards.map((reward) => <strong key={reward}>{reward}</strong>)
           : <strong>{celebration.emptyReward || '별도로 지급되는 아이템 보상은 없어요.'}</strong>}
       </div>
-      <section>
-        <span>다음 메인 미션</span>
-        <h3>{celebration.next}</h3>
-        <p>{celebration.nextDescription}</p>
-      </section>
-      {celebration.unlocks.length > 0 && <div className="main-story-unlock-preview">
-        <button type="button" className="main-story-unlock-toggle" aria-expanded={showUnlocks} aria-controls={`story-unlocks-${celebration.chapter}`} onClick={() => setShowUnlocks((open) => !open)}>
-          <span aria-hidden="true">{showUnlocks ? '▾' : '▸'}</span> 동글서울에서 앞으로 즐길 수 있는 콘텐츠
-        </button>
-        {showUnlocks && <ul id={`story-unlocks-${celebration.chapter}`} aria-label="앞으로 즐길 수 있는 큰 카테고리">
-          {celebration.unlocks.map((item) => <li key={item}>{item}</li>)}
-        </ul>}
-      </div>}
       {error && <p className="main-story-celebration-error" role="alert">{error}</p>}
       <button type="button" className="btn green" disabled={busy} onClick={() => void confirm()}>{busy ? '저장하는 중…' : '보상 받고 다음 단계 시작'}</button>
     </div>

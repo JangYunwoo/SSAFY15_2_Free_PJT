@@ -53,7 +53,7 @@ public class VehicleMarketService {
         """;
     // 판매 자격에 필요한 사실을 한 번에 읽는다. 클라이언트가 보낸 값은 쓰지 않는다.
     private static final String ELIGIBILITY_SELECT="""
-        SELECT a.id,a.asset_type,a.owner_player_id,a.lifecycle_status,a.tradable,
+        SELECT a.id,a.asset_type,a.owner_player_id,a.creator_player_id,a.lifecycle_status,a.tradable,
                (g.owned_asset_id IS NOT NULL) AS generated,
                COALESCE(j.status='SUCCEEDED',false) AS job_succeeded,
                COALESCE(ga.validation_status='PASSED',false) AS validated,
@@ -124,8 +124,12 @@ public class VehicleMarketService {
         if(!Boolean.TRUE.equals(e.get("tradable"))) return "NOT_TRADABLE";
         return null;
     }
-    private void sellable(Map<String,Object> e,UUID actor) {
+    private static String listingBlockReason(Map<String,Object> e,UUID actor) {
         String reason=blockReason(e,actor);
+        return reason==null && !actor.equals(e.get("creator_player_id")) ? "NOT_CREATOR" : reason;
+    }
+    private void sellable(Map<String,Object> e,UUID actor) {
+        String reason=listingBlockReason(e,actor);
         if(reason==null) return;
         if(reason.equals("NOT_OWNER")) throw new ApiProblem(403,"NOT_VEHICLE_OWNER","내 차량만 판매할 수 있습니다.");
         throw new ApiProblem(409,"VEHICLE_NOT_SELLABLE","생성·검사·저장을 마친 내 AI 차량만 판매할 수 있습니다.",Map.of("reason",reason));
@@ -180,6 +184,13 @@ public class VehicleMarketService {
         if(!"ACTIVE".equals(l.get("status")) && !actor.equals(l.get("sellerPlayerId"))
                 && !db.sql("SELECT EXISTS(SELECT 1 FROM vehicle_trades WHERE listing_id=? AND buyer_player_id=?)").params(id,actor).query(Boolean.class).single())
             throw new ApiProblem(404,"NOT_FOUND","판매 글을 찾을 수 없습니다.");
+        var previewKey=db.sql("""
+                SELECT u.storage_key FROM vehicle_listings l JOIN owned_assets a ON a.id=l.vehicle_asset_id
+                JOIN asset_files f ON f.asset_id=a.id JOIN uploaded_files u ON u.id=f.uploaded_file_id
+                WHERE l.id=? AND l.status='ACTIVE' AND a.owner_player_id=l.seller_player_id
+                    AND a.lifecycle_status='ACTIVE' AND a.tradable AND f.file_role='GLB' AND u.expires_at IS NULL
+                """).param(id).query(String.class).optional().orElse(null);
+        l.put("previewUrl",signed(previewKey));
         return l;
     }
 
@@ -189,7 +200,7 @@ public class VehicleMarketService {
         var items=new ArrayList<Map<String,Object>>();
         for(var a:rows("SELECT id FROM owned_assets WHERE owner_player_id=? AND asset_type='VEHICLE' AND lifecycle_status<>'BURNED' ORDER BY created_at DESC,id DESC",actor)) {
             UUID asset=(UUID)a.get("id");
-            String reason=blockReason(row(ELIGIBILITY_SELECT,asset),actor);
+            String reason=listingBlockReason(row(ELIGIBILITY_SELECT,asset),actor);
             var listed=rows(LISTING_SELECT+" WHERE l.vehicle_asset_id=? AND l.status='ACTIVE'",asset);
             var thumb=db.sql("SELECT u.storage_key FROM asset_files f JOIN uploaded_files u ON u.id=f.uploaded_file_id WHERE f.asset_id=? AND f.file_role='THUMBNAIL'")
                 .param(asset).query(String.class).optional().orElse(null);

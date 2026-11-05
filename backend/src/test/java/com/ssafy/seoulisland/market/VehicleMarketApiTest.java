@@ -75,7 +75,14 @@ class VehicleMarketApiTest {
         assertThat(listed.child("vehicleTemplate").get("code")).isEqualTo("seoul-car");
 
         Res browse = get(buyer, "/api/v1/market/vehicle-listings?size=100");
-        assertThat(browse.list("items")).anySatisfy(row -> assertThat(((Map<?, ?>) row).get("id")).isEqualTo(listing));
+        assertThat(browse.list("items")).anySatisfy(row -> {
+            var entry = (Map<?, ?>) row;
+            assertThat(entry.get("id")).isEqualTo(listing);
+            assertThat(entry.containsKey("previewUrl")).isFalse();
+        });
+        Res preview = get(buyer, "/api/v1/market/vehicle-listings/" + listing);
+        assertThat(preview.status()).isEqualTo(200);
+        assertThat((String) preview.body().get("previewUrl")).contains("X-Amz-Signature=");
 
         Res bought = buy(buyer, listing, "\"1\"", key());
         assertThat(bought.status()).as(bought.body().toString()).isEqualTo(201);
@@ -93,7 +100,9 @@ class VehicleMarketApiTest {
                 seller.id())).isEqualTo(1);
         assertThat(count("SELECT count(*) FROM player_mail WHERE player_id=?::uuid AND kind='VEHICLE_SOLD' AND data->>'earnings'='95'",
                 seller.id())).isEqualTo(1); // 📱 판 사람 메일함
-        assertThat(get(buyer, "/api/v1/market/vehicle-listings/" + listing).body().get("status")).isEqualTo("SOLD");
+        Res sold = get(buyer, "/api/v1/market/vehicle-listings/" + listing);
+        assertThat(sold.body().get("status")).isEqualTo("SOLD");
+        assertThat(sold.body().get("previewUrl")).isNull();
 
         // 구매자: 내 차 목록에 보이고, 골라 타면 GLB 와 성능을 받는다.
         assertThat(assetIds(buyer)).contains(asset);
@@ -109,13 +118,14 @@ class VehicleMarketApiTest {
         assertThat(selectVehicle(seller, asset).status()).isEqualTo(404);
         assertThat(listVehicle(seller, asset, 100, key()).code()).isEqualTo("NOT_VEHICLE_OWNER");
 
-        // 판매 완료 차량은 다시 살 수 없고, 새 소유자는 다시 올릴 수 있다.
+        // 판매 완료 차량은 다시 살 수 없고, 구매자도 다른 주민이 만든 차량을 다시 올릴 수 없다.
         Player late = newPlayer(1000);
         Res again = buy(late, listing, "\"2\"", key());
         assertThat(again.status()).isEqualTo(409);
         assertThat(again.code()).isEqualTo("LISTING_SOLD");
         assertThat(balance(late)).isEqualTo(1000);
-        assertThat(listVehicle(buyer, asset, 300, key()).status()).isEqualTo(201);
+        assertThat(item(get(buyer, "/api/v1/me/market/vehicles"), asset).get("sellable")).isEqualTo(false);
+        assertNotSellable(buyer, asset, "NOT_CREATOR");
 
         Player admin = newPlayer(0);
         jdbc.update("UPDATE accounts SET role='ADMIN' WHERE id=(SELECT account_id FROM players WHERE id=?::uuid)", admin.id());
@@ -287,7 +297,14 @@ class VehicleMarketApiTest {
     void 중복_요청() throws Exception {
         Player seller = newPlayer(0), buyer = newPlayer(1000);
         String asset = savedVehicle(seller);
-        String listing = (String) listVehicle(seller, asset, 100, key()).body().get("id");
+        String listKey = key();
+        Res first = listVehicle(seller, asset, 100, listKey);
+        assertThat(first.status()).isEqualTo(201);
+        String listing = (String) first.body().get("id");
+        Res retried = listVehicle(seller, asset, 100, listKey);
+        assertThat(retried.status()).isEqualTo(201);
+        assertThat(retried.body().get("id")).isEqualTo(listing);
+        assertThat(count("SELECT count(*) FROM vehicle_listings WHERE vehicle_asset_id=?::uuid AND status='ACTIVE'", asset)).isEqualTo(1);
 
         String same = key();
         List<Res> sameKey = race(6, i -> buy(buyer, listing, "\"1\"", same));
@@ -303,12 +320,6 @@ class VehicleMarketApiTest {
         assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid AND reason_type='MARKET_BUY'", buyer.id()))
                 .isEqualTo(1);
 
-        // 등록도 같은 키 재시도는 같은 판매 글이다.
-        String relistKey = key();
-        Res first = listVehicle(buyer, asset, 300, relistKey);
-        Res retried = listVehicle(buyer, asset, 300, relistKey);
-        assertThat(retried.body().get("id")).isEqualTo(first.body().get("id"));
-        assertThat(count("SELECT count(*) FROM vehicle_listings WHERE vehicle_asset_id=?::uuid AND status='ACTIVE'", asset)).isEqualTo(1);
     }
 
     @Test

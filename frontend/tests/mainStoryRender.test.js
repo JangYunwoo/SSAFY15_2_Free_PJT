@@ -9,7 +9,11 @@ import { createServer } from 'vite';
 test('Kimssafy dialogue omits the duplicate mission panel and keeps only response actions', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
-    const { default: Dialog } = await vite.ssrLoadModule('/src/components/Dialog.jsx');
+    const [{ default: Dialog }, { i18n }] = await Promise.all([
+      vite.ssrLoadModule('/src/components/Dialog.jsx'),
+      vite.ssrLoadModule('/src/i18n.js'),
+    ]);
+    i18n.set('ko');
     const jobs = ['배달', '미니게임', '낚시', '농사'].map((label, index) => ({
       code: `JOB_${index}`, label, number: index + 1, done: index === 0, active: index === 1,
     }));
@@ -79,7 +83,7 @@ test('Kimssafy story answers float as one top-right menu with the first answer s
 });
 
 // Value: protects=phase completion is an unmistakable reward presentation with the next mission and future-content explanation; fails_when=the modal/rewards/next-step copy is removed; why_new=data tests cannot prove the player sees it; seam=none; no_claim=browser animation and focus trapping
-test('phase completion renders the Bell reward, next phase, and content preview without a treasure', async () => {
+test('phase completion renders the reward and the confirm button without a next-phase preview or content toggle', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
     const { PhaseCelebration } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
@@ -101,8 +105,8 @@ test('phase completion renders the Bell reward, next phase, and content preview 
     assert.match(html, /서울섬 첫날 완전 잘했다/);
     assert.doesNotMatch(html, /보물|main-story-treasure-note/);
     assert.match(html, /1,000냥/);
-    assert.match(html, /2단계 · 먹고살기/);
-    assert.match(html, /aria-expanded="false"/);
+    assert.doesNotMatch(html, /2단계 · 먹고살기/);
+    assert.doesNotMatch(html, /다음 메인 미션|앞으로 즐길 수 있는 콘텐츠|main-story-unlock-toggle/, '다음 단계 미리보기 · 콘텐츠 토글은 뺌');
     assert.doesNotMatch(html, /이동·레이싱/);
     assert.match(html, /보상 받고 다음 단계 시작/);
   } finally {
@@ -208,6 +212,9 @@ test('hidden side mission reveals its clue only after the player expands it', as
   const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
   assert.match(source, /aria-expanded=\{sideExpanded\}/);
   assert.match(source, /sideExpanded && <div className="main-story-side-detail">/);
+  // 다 깬 숨은 미션은 진행 중 카드에 남지 않는다 (2026-11-04) · 메인 완료 뒤 '지난 스토리 보기'에만 기록
+  assert.doesNotMatch(source, /^ {4}\{sideSection\}\s*$/m);
+  assert.match(source, /StoryChecklist mission=\{mission\} label="메인 단계" \/>\}[\s\S]{0,120}\{mission\.sideMission\?\.status !== 'COMPLETED' && sideSection\}/);
   assert.match(source, /클릭해서 단서 확인/);
 });
 
@@ -234,6 +241,11 @@ test('finishing a main mission shows a mission-complete card with the next missi
     const walk = { ...base, currentChapter: 1, currentStep: 'WALK_TO_HONGDAE' };
     const remi = { ...walk, currentStep: 'TALK_TO_LOCAL', completedSteps: [{ stepCode: 'WALK_TO_HONGDAE' }] };
     assert.equal(stepDoneOf(walk, remi), null, '홍대 도착은 카드 없이 토스트만 (바로 레미 단계)');
+    const delivery = { ...base, currentChapter: 3, currentStep: 'TRY_DELIVERY' };
+    const yuna = { ...delivery, currentStep: 'MEET_YUNA', completedSteps: [{ stepCode: 'TRY_DELIVERY' }] };
+    assert.deepEqual(stepDoneOf(delivery, yuna), { title: '먹고살기 1/2 과일배달', next: null }, '배달 완료 카드엔 다음 줄(유나 만나기) 없음');
+    assert.deepEqual(stepDoneOf(yuna, { ...yuna, currentStep: 'TRY_MINIGAME', completedSteps: [{ stepCode: 'TRY_DELIVERY' }, { stepCode: 'MEET_YUNA' }] }),
+      { title: '강남역 무대 유나 만나기', next: '먹고살기 2/2 미니게임' });
     assert.equal(stepDoneOf(farming, { ...harvest, pendingCompletionChapters: [2] }), null, '장 끝은 축하 창이 맡음');
     assert.equal(stepDoneOf(farming, { ...harvest, completedSteps: [] }), null, '완료 기록 없이 옮겨진 단계(검토 모드)는 연출 없음');
 

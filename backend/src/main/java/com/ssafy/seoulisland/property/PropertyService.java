@@ -315,6 +315,7 @@ public class PropertyService {
             UPDATE players SET last_position=(SELECT return_position FROM player_space_presence WHERE player_id=?),
                    row_version=row_version+1, updated_at=now() WHERE id=?
             """).params(p, p).update();
+        if (s.owner.equals(p)) events.publishEvent(new com.ssafy.seoulisland.story.HomeEntered(p, spaceId)); // 6단계 '내 집으로 돌아가기'
         Map<String, Object> body = layout(s);
         body.put("canEdit", s.owner.equals(p));
         if (!s.owner.equals(p)) body.put("furnitureAllowance", Map.of());

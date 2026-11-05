@@ -271,8 +271,8 @@ class AdminMainStoryApiTest {
                 String.class, target.playerId())).isEqualTo("ACTIVE");
 
         storyProgression.viewedRubberDuck(target.playerId());
-        assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?",
-                String.class, target.playerId())).isEqualTo("COMPLETED");
+        assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?",
+                String.class, target.playerId())).isEqualTo("PLAY_HOMERUN_DERBY");
     }
 
     // Value: protects=Funnel counts recent non-admin starters per completed step and current step; fails_when=cohort window, admin exclusion or step timing breaks; why_new=funnel endpoint is new; seam=none; no_claim=step order across chapters

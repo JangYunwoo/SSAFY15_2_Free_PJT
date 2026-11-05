@@ -1,11 +1,20 @@
+// @covers frontend/src/components/VoiceControls.jsx
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   voiceGain, nextSubscribed, remotePlan, remotesByIdentity, talkAllowed, voiceStatusKey, classifyVoiceError,
   VOICE_NEAR, VOICE_FAR, SUBSCRIBE_IN, SUBSCRIBE_OUT, SPATIAL_TICK_MS, PTT_KEY,
 } from '../src/game/voiceRules.js';
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≈ ${b}`);
+
+test('voice toggle uses a crossed microphone while off and a plain microphone while on', () => {
+  const controls = readFileSync(new URL('../src/components/VoiceControls.jsx', import.meta.url), 'utf8');
+  assert.match(controls, /<VoiceMicIcon muted=\{!on\} \/>보이스/);
+  assert.match(controls, /\{muted \? \(\s*<path d="M2 2l20 20[^"\n]+" \/>\s*\) : \(\s*<path d="M9 5[^"\n]+" \/>/);
+  assert.doesNotMatch(controls, /🔇/);
+});
 
 test('fixed product constants: 4m/18m gain, 22m/24m hysteresis, 250ms tick, B to talk', () => {
   assert.equal(VOICE_NEAR, 4); assert.equal(VOICE_FAR, 18);

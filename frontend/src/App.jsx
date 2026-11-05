@@ -18,8 +18,9 @@ import ServerStatus from './components/ServerStatus.jsx';
 import MailPopups from './components/MailPopups.jsx';
 import FirstTutorial from './components/FirstTutorial.jsx';
 import LanguageSelector from './components/LanguageSelector.jsx';
-import { useI18n } from './i18n.js';
+import { localizedErrorMessage, useI18n } from './i18n.js';
 import FinaleEnding from './components/FinaleEnding.jsx';
+import ChromeGraphicsGuide from './components/ChromeGraphicsGuide.jsx';
 
 // 화면 구성: 캔버스(three.js) 위에 React로 그린 HUD·창들을 겹쳐 놓음
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
   const [engine, setEngine] = useState(null);
   const [error, setError] = useState('');
   const mode = useUi((s) => s.mode);
+  const firstTutorialActive = useUi((s) => s.mode === 'world' && !!s.firstTutorial);
   const dusk = useUi((s) => s.dusk);
   const { t } = useI18n();
 
@@ -34,7 +36,11 @@ export default function App() {
     let alive = true, eng = null;
     createEngine({ canvas: canvasRef.current, minimap: mapRef.current, floaters: floatRef.current, tags: tagRef.current })
       .then((e) => { if (alive) { eng = e; setEngine(e); } else e.dispose(); })
-      .catch((err) => { console.error(err); setError(err?.message?.includes('WebGL') ? '이 브라우저에서는 3D(WebGL)를 켤 수 없어요' : `불러오지 못했어요: ${err?.message || err}`); });
+      .catch((err) => {
+        console.error(err);
+        const message = localizedErrorMessage(err, t);
+        setError(err?.message?.includes('WebGL') ? t('appWebglError') : t('appLoadError', { message }));
+      });
     return () => { alive = false; eng?.dispose(); };
   }, []);
 
@@ -44,7 +50,8 @@ export default function App() {
 
   return (
     <>
-      <LanguageSelector mode={mode} />
+      {!firstTutorialActive && <LanguageSelector mode={mode} canvasRef={canvasRef} />}
+      <ChromeGraphicsGuide />
       <canvas id="view" ref={canvasRef} tabIndex={0} aria-label={t('canvas')} />
       {/* 다른 주민 이름표 · 말풍선 (엔진이 직접 그림) */}
       <div id="nameTags" ref={tagRef} />
