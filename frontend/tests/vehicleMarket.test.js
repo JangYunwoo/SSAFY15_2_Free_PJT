@@ -13,6 +13,8 @@ const reset = () => { storage.clear(); invalidateSession(); };
 test('opening a listing enables the rotatable preview only when its detail provides a model', () => {
   const ui = readFileSync(new URL('../src/components/VehicleMarket.jsx', import.meta.url), 'utf8');
   assert.match(ui, /onClick=\{\(\) => choose\(l\)\}/);
+  assert.match(ui, /setMine\(value\.filter\(\(vehicle\) => vehicle\.sellable\)\)/);
+  assert.match(ui, /<DrawnListingPreview key=\{selected\.id\} saved=\{selected\.drawnPreview\} \/>/);
   assert.match(ui, /selected\.previewUrl \? [\s\S]*?<VehiclePreview key=\{selected\.id\} url=\{selected\.previewUrl\} height=\{240\} views \/>/);
   assert.match(ui, /: selected\.status === 'ACTIVE' && <p>3D 미리보기를 사용할 수 없어요\.<\/p>/);
 });
