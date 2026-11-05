@@ -42,5 +42,5 @@ export function buildRealtyOffice(world) {
   world.interactables.push(door);
   world.shopDoors ||= {};
   world.shopDoors.realty = door;
-  world.landmarkPins?.push({ id: 'realty-office', name: '🏘️ 동글서울 부동산', x: REALTY_DOOR.x, z: REALTY_DOOR.retZ, a: { x, z, y: h + 1.2, hw: w / 2, hd: d / 2 } });
+  world.landmarkPins?.push({ id: 'realty-office', name: '동글서울 부동산', x: REALTY_DOOR.x, z: REALTY_DOOR.retZ, a: { x, z, y: h + 1.2, hw: w / 2, hd: d / 2 } });
 }
