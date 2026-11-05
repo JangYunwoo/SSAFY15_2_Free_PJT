@@ -22,6 +22,7 @@ import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
 import { Tour, VIEW as TOUR_VIEW } from './tour.js';
 import { U, WORLD_CURVE, basic, distanceCullExemptMaterial } from './toon.js';
 import { WORLD_RENDER_DISTANCE, beyondDistance, usesWorldHorizon } from './worldHorizon.js';
+import { shownOnlyWhenBent, worldBoundingSphere } from './bentCulling.js';
 import { createClickMovementMarker, placeClickMovementMarker } from './clickMovement.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast, mailPopup, questCompleted } from './ui.js';
@@ -4758,6 +4759,24 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
     });
   }
+  // 휘는 지평선으로 화면에 가라앉아 들어오는 먼 메시: 그리는 동안만 절두체 컬링을 끔 (bentCulling.js)
+  //  쪼갠 큰 메시 · 나무 구역은 world.bendChunks 가 경계 구를 늘려 이미 맞음 · 나머지(랜드마크 · 소품 · 주민)는 여기서
+  const bendCandidates = [], bendShown = [], bendFrustum = new THREE.Frustum(), bendMatrix = new THREE.Matrix4(), bendWorld = new THREE.Sphere();
+  let bendAt = -Infinity;
+  function revealBentMeshes() {
+    const curve = U.uCurve.value;
+    if (!curve) return;
+    const now = performance.now();
+    if (now - bendAt >= 500) {
+      bendAt = now; bendCandidates.length = 0;
+      world.scene.traverse((o) => { if ((o.isMesh || o.isLine || o.isPoints) && o.frustumCulled) bendCandidates.push(o); });
+    }
+    bendFrustum.setFromProjectionMatrix(bendMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const o of bendCandidates) {
+      if (!o.visible || !o.frustumCulled || !worldBoundingSphere(o, bendWorld)) continue;
+      if (shownOnlyWhenBent(bendFrustum, bendWorld, camera, curve)) { o.frustumCulled = false; bendShown.push(o); }
+    }
+  }
   // 섬 그리기 (타이틀 · 월드): 해 그림자 패스는 4프레임에 한 번 · 그림자 상자가 옮겨 가면 바로
   // 이동 중 그림자 상자는 약 1m 격자로만 옮겨 매 프레임 전체 shadow pass를 반복하지 않음
   //  지하철이 그림자 상자 근처를 지나가는 동안도 매 프레임: 빠른 열차 몸 · 땅 그림자가 한 프레임씩 옛 자리라 번쩍였음 (역에 들어올 때)
@@ -4775,11 +4794,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     U.uRenderCenter.value.set(focus?.x || 0, focus?.z || 0);
     U.uRenderRadius.value = horizonEnabled ? WORLD_RENDER_DISTANCE : 0;
     if (horizonEnabled) for (const object of horizonCandidates) if (object.visible) { object.visible = false; horizonHidden.push(object); }
+    revealBentMeshes();
     try { renderer.render(world.scene, camera); }
     finally {
       U.uRenderRadius.value = 0;
       for (const object of horizonHidden) object.visible = true;
       horizonHidden.length = 0;
+      for (const object of bendShown) object.frustumCulled = true;
+      bendShown.length = 0;
     }
     renderer.shadowMap.autoUpdate = true; // 가게 안 · 미니게임은 매 프레임 그대로
   }

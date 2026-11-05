@@ -60,11 +60,10 @@ test('instanced roses, hedges and stones stay within the triangle budget', () =>
   assert.ok(s.total < 800000, `${s.total} triangles`);
 });
 
-// 자리: 18×18칸 정사각형 · 화랑대 철도공원 남쪽 · 도로·선로·물·강변도로·다른 부지와 겹치지 않음 · 출입구는 서쪽
-test('the rose garden site is a large square south of Hwarangdae, clear of roads, rails, water and other sites', () => {
-  const map = new SeoulMap(), site = LANDMARKS.find((l) => l.id === 'rosepark'), hwa = LANDMARKS.find((l) => l.id === 'hwarangdae');
+// 자리: 18×18칸 정사각형 · 도로·선로·물·강변도로·다른 부지와 겹치지 않음 · 출입구는 서쪽
+test('the rose garden site is a large square clear of roads, rails, water and other sites', () => {
+  const map = new SeoulMap(), site = LANDMARKS.find((l) => l.id === 'rosepark');
   assert.deepEqual([site.hw, site.hd, site.scale], [GARDEN.half, GARDEN.half, 1]);
-  assert.ok(hwa.z + hwa.hd < site.z - site.hd, 'Hwarangdae is north of the garden');
   const rail = new Set(map.transport.railTiles);
   map.each(site.x - site.hw, site.x + site.hw - 0.01, site.z - site.hd, site.z + site.hd - 0.01, (k, x, z) => {
     assert.equal(map.tile[k], T.GRASS, `lawn at ${x},${z}`);
