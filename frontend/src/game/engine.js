@@ -6406,21 +6406,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       syncTryRoom();
     },
     tryRoomReset() { if (tryRoom) { tryRoom.reset(); syncTryRoom(); } },
-    // 놓아 본 가구 중 모자란 것만 한 번에 사기 (가구점 구매 그대로 · 산 만큼 이 집에 놓을 수 있는 개수가 늚)
+    // 놓아 본 가구마다 살 개수 바꾸기 (모자란 개수 + 더 · − / +)
+    tryRoomChangeBuy(itemId, delta) { if (tryRoom) { tryRoom.changeBuy(itemId, delta); syncTryRoom(); } },
+    // 놓아 본 가구를 고른 개수만큼 한 번에 사기 (가구점 구매 그대로 · 산 만큼 이 집에 놓을 수 있는 개수가 늚)
     async tryRoomBuy() {
       if (!tryRoom) return { ok: false };
-      const rows = tryRoom.summary().rows.filter((r) => r.need > 0);
+      const rows = tryRoom.summary().rows.filter((r) => r.buy > 0);
       const room = tryRoom;
       for (const r of rows) {
-        const res = await save.buy(r.id, r.need);
+        const res = await save.buy(r.id, r.buy);
         if (!res.ok) { sfx.miss(); syncTryRoom(); return res; }
-        room.bought(r.id, r.need);
+        room.bought(r.id, r.buy);
       }
-      if (rows.length) { sfx.coin(); toast(`놓아 본 가구 ${rows.reduce((s, r) => s + r.need, 0)}개를 샀어요!`); }
+      if (rows.length) { sfx.coin(); toast(`놓아 본 가구 ${rows.reduce((s, r) => s + r.buy, 0)}개를 샀어요!`); }
       if (tryRoom === room) syncTryRoom();
       return { ok: true };
     },
-    // 이대로 내 집에 놓기: 모자란 가구를 사고 그 집 배치를 서버에 저장 (회원 집만)
+    // 이대로 내 집에 놓기: 고른 개수만큼 가구를 사고 그 집 배치를 서버에 저장 (회원 집만)
     //  놓는 중인 가구는 E 를 누르지 않아도 지금 자리에 놓은 것으로 침 (못 놓는 자리면 사지 않고 멈춤)
     async tryRoomApply() {
       const room = tryRoom;
