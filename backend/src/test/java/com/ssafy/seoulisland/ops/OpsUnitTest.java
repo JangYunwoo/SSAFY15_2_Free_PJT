@@ -161,17 +161,13 @@ class OpsUnitTest {
     }
 
     @Test
-    @DisplayName("보이스를 켰을 때만 LiveKit 주소·키를 요구하고 값은 메시지에 싣지 않는다")
-    void 보이스_설정() {
+    @DisplayName("근접 보이스를 지워서, 배포 서버에 VOICE_ENABLED=true 가 남아 있어도 LiveKit 값을 요구하지 않고 기동한다")
+    void 보이스_설정은_더_이상_요구하지_않음() {
         MockEnvironment env = complete();
-        assertThat(RequiredConfigValidator.problems(env)).as("꺼짐(기본)").isEmpty();
-
-        env.withProperty("app.voice.enabled", "true").withProperty("app.voice.api-secret", "real-voice-secret");
+        env.withProperty("app.voice.enabled", "true");
         env.setActiveProfiles("prod");
-        assertThatThrownBy(() -> RequiredConfigValidator.validate(env))
-                .hasMessageContaining("LIVEKIT_URL(비어 있음)")
-                .hasMessageContaining("LIVEKIT_API_KEY(비어 있음)")
-                .message().doesNotContain("LIVEKIT_API_SECRET").doesNotContain("real-voice-secret");
+        assertThat(RequiredConfigValidator.problems(env)).isEmpty();
+        RequiredConfigValidator.validate(env);
     }
 
     @Test

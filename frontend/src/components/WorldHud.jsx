@@ -20,7 +20,6 @@ import ShopPanel from './ShopPanel.jsx';
 import PropertyPanel from './PropertyPanel.jsx';
 import GaragePanel from './GaragePanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
-import VoiceControls from './VoiceControls.jsx';
 import MusicToggle from './MusicToggle.jsx';
 import MapSearch from './MapSearch.jsx';
 import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL } from '../data/mapAttribution.js';
@@ -318,11 +317,11 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   return (
     <section id="hud" style={{ '--hud-scale': hudScale }} className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
       <div className="hud-tl">
-        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 · 같은 섬 주민 수 한 카드 → 냥 → 메뉴 → 보이스 (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌)
+        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 · 같은 섬 주민 수 한 카드 → 냥 → 메뉴 → 음악 (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌)
             주민 수를 누르면 목록 시트가 카드 밑에 이어 붙음 (ResidentsPanel) */}
         <div id="clock" className={`hud-where${residentsOpen ? ' residents-open' : ''}`} aria-label={t('hudTimePlace')}>
           <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.date?.replace(/ · 동글서울$/, '')}</small></div>
-          <span id="zoneP"><span id="area">{inside ? t('hudIndoors') : hud.area}</span><span className="zone-name">{inside ? place : hud.zone}</span><ResidentsPanel engine={engine} onOpenChange={setResidentsOpen} /></span>
+          <span id="zoneP"><span id="area">{inside ? t('hudIndoors') : hud.area}</span><span className="zone-name">{inside ? place : hud.zone}</span><ResidentsPanel onOpenChange={setResidentsOpen} /></span>
         </div>
         <div className="hud-status-row" aria-label={t('hudStatusAria')}>
           <button type="button" className="pill btn-pill" id="bell" title={t('hudOpenWallet')} onClick={() => engine?.openBag('coins')}><span className="coin" /><b>{coins.toLocaleString()}</b> {t('currency')}
@@ -354,7 +353,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
               <button type="button" className="pill btn-pill" onClick={() => engine?.finishHomeEdit()}>{t('hudFinishPlacement')}</button></>
             : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>{t('hudPlaceFurniture')}</button>}
         </div>}
-        <VoiceControls engine={engine} />
         <MusicToggle engine={engine} />
         {!firstTutorial && <TutorialCard engine={engine} />}
         {!casino && !firstTutorial && (account?.role !== 'ADMIN' || reviewOn) && <MainStoryCard engine={engine} />}

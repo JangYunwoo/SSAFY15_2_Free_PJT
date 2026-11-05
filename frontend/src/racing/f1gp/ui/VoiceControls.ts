@@ -29,7 +29,7 @@ const STYLE = `
 .voice-pop.show { display: block; }
 .voice-pop ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .voice-pop li { display: flex; align-items: center; gap: 6px; }
-.voice-ptt { position: fixed; right: calc(140px + env(safe-area-inset-right)); bottom: calc(134px + env(safe-area-inset-bottom)); width: 62px; height: 62px; border-radius: 50%; z-index: 31; font-size: 26px; display: none; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; color: #fff; border: 2px solid rgba(255,255,255,0.35); background: rgba(10,14,20,0.38); }
+.voice-ptt { touch-action: none; user-select: none; position: fixed; right: calc(140px + env(safe-area-inset-right)); bottom: calc(134px + env(safe-area-inset-bottom)); width: 62px; height: 62px; border-radius: 50%; z-index: 31; font-size: 26px; display: none; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; color: #fff; border: 2px solid rgba(255,255,255,0.35); background: rgba(10,14,20,0.38); }
 body.touch .voice-ptt.ready { display: grid; }
 .voice-ptt.down { background: rgba(47,191,108,0.7); border-color: #fff; }
 body.touch .voice-hud { bottom: auto; top: calc(56px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); }

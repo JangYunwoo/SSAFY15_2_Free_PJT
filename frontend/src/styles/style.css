@@ -1420,34 +1420,11 @@ button.lotto-ball:hover { opacity: 0.85; }
 #residents li { grid-template-columns: 28px 1fr auto; }
 #residents li i { justify-self: center; }
 #residents li .resident-face { grid-row: span 2; }
-#residents li.speaking { box-shadow: inset 0 0 0 2px var(--green); }
-#residents .voice-speaking { font-style: normal; margin-left: 6px; font-size: 13px; }
-#residents .voice-mute { grid-column: 3; grid-row: 1 / span 2; border: none; background: var(--chip); border-radius: 999px; width: 32px; height: 32px; font-size: 15px; cursor: pointer; box-shadow: var(--shadow-sm); }
-#residents .voice-mute.on { background: var(--pink); }
-#residents .voice-mute:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-/* 🎙️ 근접 보이스 */
-.voice-controls { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: auto; max-width: min(320px, calc(100vw - 40px)); }
-.voice-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.voice-controls .btn-pill:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.voice-controls .btn-pill.muted { opacity: .75; }
-.voice-status { font-size: 13px; color: var(--sub); }
-.voice-toggle.on .voice-status { color: var(--greenDk); }
-/* 🎵 배경음악 켜기 · 끄기 (보이스 버튼 아래 · 같은 모양) · 꺼지면 음표에 사선 */
+/* 🎵 배경음악 켜기 · 끄기 · 꺼지면 음표에 사선 */
 .music-toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .music-ico { position: relative; }
 .music-ico.off { opacity: .55; }
 .music-ico.off::after { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 2.5px; border-radius: 2px; background: #c0503d; transform: translate(-50%, -50%) rotate(-45deg); }
-.voice-toggle.on .voice-status.s-talking { color: #d9463b; }
-.voice-status.s-denied, .voice-status.s-nodevice, .voice-status.s-failed { color: #c0503d; }
-.voice-ptt { touch-action: none; user-select: none; }
-.voice-ptt.talking { background: var(--pink); color: #fff; }
-.voice-panel { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-.voice-panel p { margin: 0; }
-.voice-error { color: #c0503d; }
-.voice-note { color: var(--sub); font-size: 12px; }
-.voice-device { display: flex; gap: 6px; align-items: center; }
-.voice-device select { font-family: inherit; font-size: 13px; max-width: 220px; border-radius: 10px; border: var(--edge); background: var(--panel); color: var(--fg); padding: 3px 6px; }
-.voice-device select:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 760px) { #chatBox { bottom: 12px; width: calc(100vw - 200px); } #chatBox.open { width: calc(100vw - 40px); } .nname { font-size: 12px; } }
 
 /* ---------- 시작 화면 (제목 · 이어하기 · 냥시장 소개) ---------- */
@@ -2277,7 +2254,7 @@ body:has(#garage) #phoneBtn { display: none; }
 .hud-status-row > .pill { min-height: 44px; }
 /* 주민 목록은 주민 버튼 바로 아래에 떠서 펼침 (메뉴를 밀어내지 않음) */
 .hud-menu { pointer-events: auto; max-width: 100%; }
-/* 왼쪽 패널을 조작할 때 재화·주민·메뉴·보이스·음악·채팅·이동 버튼이 위에 겹치지 않게 한다. */
+/* 왼쪽 패널을 조작할 때 재화·주민·메뉴·음악·채팅·이동 버튼이 위에 겹치지 않게 한다. */
 #hud:has(> #shopPanel:not(.wardrobe), > #propertyPanel) > :is(.hud-tl, #chatBox, #pad) { display: none; }
 @media (max-width: 760px) {
   /* 좁은 화면에서는 패널이 가로 대부분을 차지하므로 지도·신고 버튼도 함께 숨긴다. */
@@ -2285,7 +2262,7 @@ body:has(#garage) #phoneBtn { display: none; }
 }
 .hud-menu-toggle { min-height: 36px; list-style: none; width: fit-content; }
 .hud-menu-toggle::-webkit-details-marker { display: none; }
-.hud-ico { display: inline-grid; place-items: center; width: 22px; flex: none; } /* 메뉴·보이스 아이콘 칸: 폭을 같게 → 글자 시작이 맞음 */
+.hud-ico { display: inline-grid; place-items: center; width: 22px; flex: none; } /* 메뉴·음악 아이콘 칸: 폭을 같게 → 글자 시작이 맞음 */
 .hud-menu-chevron { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 6px; border-radius: 50%; background: var(--chip); transition: transform 150ms ease, background 150ms ease; }
 .hud-menu-chevron svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .hud-menu[open] .hud-menu-chevron { transform: rotate(180deg); background: var(--accent); color: var(--accentFg); }

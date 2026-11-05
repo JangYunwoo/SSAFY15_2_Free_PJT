@@ -9,7 +9,7 @@ test('resident count lives in the clock card next to the district, not in the co
   const hud = read('../src/components/WorldHud.jsx');
   const at = hud.indexOf('<span id="zoneP">'), zone = hud.slice(at, hud.indexOf('\n', at)); // 구 이름 줄 (한 줄)
   assert.match(zone, /className="zone-name"/);
-  assert.match(zone, /<ResidentsPanel engine=\{engine\} onOpenChange=\{setResidentsOpen\} \/>/);
+  assert.match(zone, /<ResidentsPanel onOpenChange=\{setResidentsOpen\} \/>/);
   const row = hud.slice(hud.indexOf('className="hud-status-row"'), hud.indexOf('<HudMenu'));
   assert.doesNotMatch(row, /ResidentsPanel/);
   assert.match(hud, /id="clock" className=\{`hud-where\$\{residentsOpen \? ' residents-open' : ''\}`\}/);

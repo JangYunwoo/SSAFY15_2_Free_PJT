@@ -170,10 +170,7 @@ import { i18n } from '../i18n.js';
 import { advanceDialogChars, shouldPlayDialogTick } from './dialogTyping.js';
 import { mergeNotices, noticeText, NOTICE_MS } from './gameNotices.js';
 import { trackDriveStarted } from '../api/analyticsApi.js';
-import { voiceApi } from '../api/voiceApi.js';
 import { JUA_TEXT, FALLBACK_TEXT } from '../data/gameGlyphs.js';
-import { VoiceChat } from './voice.js';
-import { PTT_KEY } from './voiceRules.js';
 import { WALK_SPEED, TRAVEL_WALK_SPEED, automaticWalkSpeed, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 import { COFFEE_PRICE, drinkCoffee, coffeeSpeed, coffeeSecondsLeft } from './coffeeBuff.js';
 import { walkSlopeFactor } from './terrainHeight.js';
@@ -955,24 +952,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     arrived: () => { void loadTowerFloors(); }, // 섬에 들어오면 빌딩 높이(층 수)를 맞춤
     claimed: () => { if (interior?.farmTower) enterFarmFloor(interior.farmTower.floor, { stay: true }); else void loadTowerFloors(); },
   } });
-  // 🎙️ 근접 보이스 (로그인 주민 · "보이스 켜기" 전에는 SDK · 마이크 · 서버 연결 모두 안 함). 자원은 voice.js 가 소유
-  const VOICE_MUTED = 'voiceMuted'; // 개별 음소거한 주민 identity 목록 (회원 settings 에 저장)
   const CHAT_HIDDEN = 'chatHidden';
-  const voice = new VoiceChat({
-    fetchToken: () => voiceApi.token(),
-    snapshot: () => {
-      const p = player.position, s = ui.get();
-      return { mode, place: myPlace(), local: { x: p.x, z: p.z }, remotes: others.voiceRemotes(), chatOpen: s.chatOpen, dialog: s.dialog, phone: s.phone };
-    },
-    publish: (v) => ui.set({ voice: v }),
-    onMutedChange: (list) => prefs.set(VOICE_MUTED, list.length ? list : undefined),
-  });
-  // 채팅창 · 대화창 · 폰 · 화면 전환이 바뀌면 바로 마이크 판단 (B 를 누른 채여도 닫힘)
-  const offVoiceGate = ui.subscribe(() => voice.refreshGate());
-  // 🎵 장소별 배경음악 (bgm.js) · 보이스 채팅이 켜져 있으면 낮춤
+  // 🎵 장소별 배경음악 (bgm.js)
   //  플레이어는 페이지에 하나 (getBgm · 엔진을 다시 만들어도 같은 것 → 예전 엔진의 곡이 뒤에 남아 겹치지 않게)
   const bgm = getBgm({ publish: (music) => ui.set({ music }) });
-  const offBgmDuck = ui.subscribe(() => { const st = ui.get().voice.status; bgm.setDuck(st !== 'off' && st !== 'failed'); });
   function toggleMusic() {
     const resting = bgm.resting;
     bgm.toggle();
@@ -1362,7 +1345,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ride.setDriving(false);
       if (ride.riding) { ride.leave(); getOffRide(); ride.clear(); }
     } // 섬을 떠나면 같이 타기 끝 (서버도 장소로 끝냄)
-    if (m === 'make' || m === 'title') { quest.stop(); story.stop(); tutorial.stop(); net.close(); voice.disable(); ui.set({ chatOpen: false, mapBig: false }); }
+    if (m === 'make' || m === 'title') { quest.stop(); story.stop(); tutorial.stop(); net.close(); ui.set({ chatOpen: false, mapBig: false }); }
     else if (S.name) net.open();
     if (m === 'make') { rebuildPlayer(); player.position.set(0, STAGE_FLOOR_Y, 0); makeView.spin = 0; } // 광장 판 위에 세움 (땅 높이면 발목이 판에 묻힘)
     if (m === 'title' && player) player.visible = false;
@@ -1485,8 +1468,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
       hudInput = reclaimHudInput(e, canvas, movementAccess()) || hudInput;
     }
-    // 🎙️ B 를 누르는 동안 말하기 (보이스 버튼에 포커스가 있어도 됨). 막힐 이유가 있으면 voice.js 가 무시
-    if (e.code === PTT_KEY) { if (!e.repeat) voice.setPushToTalk(true); if (voice.active) e.preventDefault(); return; }
     // 🎵 Shift+M 배경음악 켜기 · 끄기 (M 은 지도 · 음악 버튼에 포커스가 있어도 됨)
     if (e.code === 'KeyM' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) toggleMusic(); return; }
     if (mode === 'world' && firstTut?.phase === 'cutscene' && !firstTut.confirm
@@ -1658,8 +1639,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code);
     }
   }
-  const onKeyUp = (e) => { if (e.code === PTT_KEY) voice.setPushToTalk(false); keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
-  const onBlur = () => { worldFocused=false; keys.clear(); stick=null; cancelCanvasDrag(); voice.setPushToTalk(false); coop.release(); if (seaFishing.active) endSeaFishing(); if (mode === 'mini') mini?.cancelInput?.(); };
+  const onKeyUp = (e) => { keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
+  const onBlur = () => { worldFocused=false; keys.clear(); stick=null; cancelCanvasDrag(); coop.release(); if (seaFishing.active) endSeaFishing(); if (mode === 'mini') mini?.cancelInput?.(); };
   const onFocus = () => { worldFocused=true; };
   const onWheel = (e) => {
     if (ui.get().authExpired) return;
@@ -5409,10 +5390,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       net.resetDuplicate(); // 이 탭에서 명시적으로 다시 로그인한 경우에만 섬 재입장을 허용
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); clearNpcLooks(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능 · 주민 꾸미기를 내려놓음
-      quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset();
+      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset();
       housing.reset(); clearPropertyBuildings(); ui.set({ home: null });
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
-      voice.setMutedList(prefs.get(VOICE_MUTED));
       ui.set({ chatHidden: prefs.get(CHAT_HIDDEN) === true });
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, npcBook: null, npcLook: null, result: null });
       market.refresh(api.me()); // 내 작품 · 산 작품 표시가 회원마다 다름
@@ -5422,8 +5402,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       closeSlotSession();
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); clearNpcLooks(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능 · 주민 꾸미기를 내려놓음
-      quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset(); save.guest(); housing.reset(); ui.set({ home: null });
-      voice.setMutedList([]);
+      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset(); save.guest(); housing.reset(); ui.set({ home: null });
       ui.set({ chatHidden: false });
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, npcBook: null, npcLook: null, authExpired: false });
       market.refresh(null); clearPropertyBuildings();
@@ -6670,16 +6649,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closeChat() { ui.set({ chatOpen: false }); canvas.focus({ preventScroll: true }); },
     hideChat() { prefs.set(CHAT_HIDDEN, true); ui.set({ chatOpen: false, chatHidden: true }); canvas.focus({ preventScroll: true }); },
     say(text) { net.say(text); },
-    // 🎙️ 근접 보이스 (VoiceControls · ResidentsPanel)
-    voiceEnable() {
-      if (!save.member || !save.authenticated) { toast('로그인한 주민만 보이스를 쓸 수 있어요'); return; }
-      void voice.enable();
-    },
-    voiceDisable() { voice.disable(); },
-    voiceTalk(on) { voice.setPushToTalk(on); },
-    voiceDevice(id) { void voice.setInputDevice(id); },
-    voiceMute(identity, muted) { voice.setParticipantMuted(identity, muted); },
-    voiceStartAudio() { void voice.startAudio(); },
     emote(e) {
       if (!net.online) { toast('서버와 연결되어 있을 때만 쓸 수 있어요'); return; }
       if (!EMOTES[e]) return;
@@ -6697,7 +6666,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       closeSlotSession();
       stopNearbyNpcVoice(); npcSpeaker.stop();
       stopFloorRoulette();
-      offBgmDuck(); bgm.play(null, null); // 배경음악 플레이어는 페이지에 남김 (다음 엔진이 이어서 씀) · 이 엔진의 곡만 내림
+      bgm.play(null, null); // 배경음악 플레이어는 페이지에 남김 (다음 엔진이 이어서 씀) · 이 엔진의 곡만 내림
       workshop?.dispose();constructionSolo?.invalidate();
       seaFishing.dispose();
       marker.geometry.dispose(); marker.material.dispose();
@@ -6708,7 +6677,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       stopNavigation(); cancelMapPick(); mmTap.cancel();
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onHiddenSteps); stopHiddenSteps();
-      offRiderVisibility(); net.close(); voice.dispose(); offVoiceGate(); others.clear(); placeLabels.dispose(); offReviewed();
+      offRiderVisibility(); net.close(); others.clear(); placeLabels.dispose(); offReviewed();
       removeEventListener('keydown', onKeyDown); removeEventListener('keydown', onDozeKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); removeEventListener('focus', onFocus);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
@@ -6726,7 +6695,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     cancelCanvasDrag();
     stopFloorRoulette();
     if (ui.get().casino?.kind === 'roulette') stopRoulette();
-    marketAppearance.clear(); quest.stop(); story.stop(); save.expire(); net.close(); voice.disable(); others.clear(); market.refresh(null);
+    marketAppearance.clear(); quest.stop(); story.stop(); save.expire(); net.close(); others.clear(); market.refresh(null);
     clearPropertyBuildings(); clearNpcLooks();
     ui.set({ authExpired: reason === 'duplicate' ? 'duplicate' : true, npcLook: null, bag: null, questLog: null, npcBook: null, result: null, casino: null });
   });
@@ -6737,6 +6706,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(`'${l.name}'이(가) 검수에서 반려됐어요${l.reviewNote ? `: ${l.reviewNote}` : ''}`); }
   });
   // 디버그·테스트용: 개발 서버에서만 (배포본 콘솔에선 게임 내부 · 저장 · 서버 호출을 못 만지게)
-  if (import.meta.env.DEV) window.__game = { api, world, cam, camera, U, save, net, others, placedHomes, voice, bgm, mk, tcam, stage, car, taxi, renderer, rangi: llmNpcs.get('rangi')?.npc, npcs: llmNpcs, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get state() { return { mode, tour: !!tour, dialog: !!dialog, nearest: nearest?.kind, seated }; }, get navigation() { return walkGuide.current ?? carNav.current; }, get mini() { return mini; }, get interior() { return interior; }, get racing() { return racing; }, enterRacing() { enterRacing(world.interactables.find((i) => i.game === 'racing')); }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, shop(id) { enterShop(world.interactables.find((i) => i.kind === 'shop' && i.shop === id)); }, leaveShop() { leaveShop(); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  if (import.meta.env.DEV) window.__game = { api, world, cam, camera, U, save, net, others, placedHomes, bgm, mk, tcam, stage, car, taxi, renderer, rangi: llmNpcs.get('rangi')?.npc, npcs: llmNpcs, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get state() { return { mode, tour: !!tour, dialog: !!dialog, nearest: nearest?.kind, seated }; }, get navigation() { return walkGuide.current ?? carNav.current; }, get mini() { return mini; }, get interior() { return interior; }, get racing() { return racing; }, enterRacing() { enterRacing(world.interactables.find((i) => i.game === 'racing')); }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, shop(id) { enterShop(world.interactables.find((i) => i.kind === 'shop' && i.shop === id)); }, leaveShop() { leaveShop(); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

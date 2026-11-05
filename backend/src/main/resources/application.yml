@@ -506,19 +506,6 @@ app:
     max-read-requests: ${RATE_LIMIT_MAX_READ_REQUESTS:600}
     window: ${RATE_LIMIT_WINDOW:1m}
 
-  # 🎙️ 근접 보이스 (LiveKit WebRTC SFU). 서버는 참가 토큰만 만든다. 미디어는 /ws/island 와 분리.
-  # 끄면(기본) secret 없이도 기동하고 POST /api/v1/me/voice/token 은 503 VOICE_DISABLED.
-  # 켜면 LIVEKIT_URL · LIVEKIT_API_KEY · LIVEKIT_API_SECRET 이 필요하다 (prod 는 비어 있으면 기동 실패).
-  voice:
-    enabled: ${VOICE_ENABLED:false}
-    url: ${LIVEKIT_URL:}
-    api-key: ${LIVEKIT_API_KEY:}
-    api-secret: ${LIVEKIT_API_SECRET:}
-    room-name: ${VOICE_ROOM_NAME:seoul-island-world}
-    token-ttl: ${VOICE_TOKEN_TTL:10m}
-    token-limit: ${VOICE_TOKEN_LIMIT:10}
-    token-window: ${VOICE_TOKEN_WINDOW:1m}
-
   npc:
     # 로컬 LLM NPC (docs/designs/local-llm-npc-architecture.md). Ollama 가 꺼져 있으면 대화 API 만 503, 프런트는 고정 대사
     enabled: ${NPC_ENABLED:true}
