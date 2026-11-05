@@ -78,6 +78,7 @@ test('grade sparkles use the UI grade colors: S+ three, S two, A one, B and C no
 test('fish picture shows an unknown silhouette without the name and a colored fish once caught', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko');
     const mod = await vite.ssrLoadModule('/src/components/PhoneFishDex.jsx');
     const unknown = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { shape: 'deep', obtained: false, color: '#d67768', name: '참돔' } }));
     assert.match(unknown, /아직 낚지 않은 물고기 실루엣/);

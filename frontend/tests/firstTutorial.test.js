@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARRIVAL_SHOTS, TOUR_SHOTS, shotsSeconds, openSide, STEPS, SKIP_NOTE, TALK_GOAL, tutorialScript } from '../src/game/firstTutorialScript.js';
+import ko from '../src/i18n/locales/ko.js';
 
 test('첫 튜토리얼 컷신: 장면마다 카메라 이동 3~6초 · 전체 이동 시간 1분 30초 이내', () => {
   for (const s of [...ARRIVAL_SHOTS, ...TOUR_SHOTS]) {
@@ -49,8 +50,10 @@ test('폰 택시 · 사진 장면: 실제 기능(폰 🚕 택시 앱 · 📷 카
   assert.match(cab.line, /폰/); assert.match(cab.line, /택시/);
   assert.match(photo.line, /사진/); assert.match(photo.line, /추억/);
   const phone = readFileSync(new URL('../src/components/Phone.jsx', import.meta.url), 'utf8');
-  assert.match(phone, /id: 'cab', label: '택시', icon: '🚕'/, '폰에 택시 앱');
-  assert.match(phone, /id: 'camera', label: '카메라', icon: '📷'/, '폰에 카메라 앱');
+  assert.match(phone, /id: 'cab', labelKey: 'phoneAppCab', icon: '🚕'/, '폰에 택시 앱');
+  assert.match(phone, /id: 'camera', labelKey: 'phoneAppCamera', icon: '📷'/, '폰에 카메라 앱');
+  assert.equal(ko.phoneAppCab, '택시');
+  assert.equal(ko.phoneAppCamera, '카메라');
   const card = readFileSync(new URL('../src/components/FirstTutorial.jsx', import.meta.url), 'utf8');
   assert.match(card, /\['🚕', 'tutorialAppTaxi'\]/, '카드 속 택시 앱 아이콘이 폰과 같음');
   const dir = readFileSync(new URL('../src/game/firstTutorial.js', import.meta.url), 'utf8');

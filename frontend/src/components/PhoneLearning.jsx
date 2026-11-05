@@ -2,14 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { learningApi } from '../api/learningApi.js';
 import { newKey } from '../api/v1.js';
-import { durationLabel, learningRemaining, learningSkew, nextTitleRemaining, remainingLabel } from '../game/learningView.js';
+import { learningRemaining, learningSkew, nextTitleRemaining } from '../game/learningView.js';
 import { invalidateDevelopmentTitles } from '../game/developmentTitles.js';
+import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 
-const why = (e) => e?.message || '학습 정보를 불러오지 못했어요.';
-const clock = (value) => value ? new Date(value).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+const why = (e) => localizedErrorMessage(e, i18n.t, 'phoneLearningLoadFailed');
+const clock = (value) => value ? i18n.formatDate(new Date(value), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+// learningView.durationLabel · remainingLabel 과 같은 모양 · 고른 언어로
+const durationLabel = (minutes, t) => (minutes < 60 ? t('phoneLearningMinutes', { count: minutes }) : t('phoneLearningHours', { count: minutes / 60 }));
+const remainingLabel = (ms, t) => {
+  if (ms <= 0) return t('phoneLearningChecking');
+  const total = Math.ceil(ms / 1000), h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), s = total % 60;
+  return h ? t('phoneLearningHoursMinutes', { hours: h, minutes: m }) : m ? t('phoneLearningMinutesSeconds', { minutes: m, seconds: s }) : t('phoneLearningSeconds', { count: s });
+};
 
 export function LearningApp({ engine }) {
   const account = useUi((s) => s.account);
+  const { t } = useI18n();
   const onsite = useUi((s) => !!s.phone?.onsite);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -52,8 +61,8 @@ export function LearningApp({ engine }) {
     } finally { setBusy(false); }
   };
 
-  if (!account) return <p className="phone-empty">로그인하면 멀티캠퍼스에서 공부할 수 있어요.</p>;
-  if (!data) return <p className="phone-empty">{error || '학습 정보를 불러오는 중…'}</p>;
+  if (!account) return <p className="phone-empty">{t('phoneLearningLoginRequired')}</p>;
+  if (!data) return <p className="phone-empty">{error || t('phoneLearningLoading')}</p>;
   const session = data.session;
   const now = Date.now() + data.skew + tick * 0;
   const left = learningRemaining(session, now);
@@ -61,32 +70,32 @@ export function LearningApp({ engine }) {
   return (
     <div className="learning-app">
       <section className="learning-profile">
-        <span>💻</span><div><small>현재 칭호</small><b>{data.title}</b><em>개발 경험치 {data.developmentXp.toLocaleString()}</em></div>
+        <span>💻</span><div><small>{t('phoneLearningCurrentTitle')}</small><b>{data.title}</b><em>{t('phoneLearningDevXp', { xp: data.developmentXp.toLocaleString() })}</em></div>
       </section>
       <div className="learning-daily">
-        <b>오늘 {data.daily.earnedAndReserved} / {data.daily.cap} XP</b>
+        <b>{t('phoneLearningToday', { earned: data.daily.earnedAndReserved, cap: data.daily.cap })}</b>
         <progress max={data.daily.cap} value={data.daily.earnedAndReserved} />
-        <small>남은 획득 가능 경험치 {data.daily.remaining}</small>
+        <small>{t('phoneLearningRemainingXp', { xp: data.daily.remaining })}</small>
       </div>
       {session ? <section className={`learning-session ${session.status.toLowerCase()}`}>
-        <h3>{session.status === 'COMPLETED' ? '학습 완료!' : '학습 진행 중'}</h3>
+        <h3>{session.status === 'COMPLETED' ? t('phoneLearningDone') : t('phoneLearningInProgress')}</h3>
         <dl>
-          <div><dt>선택 시간</dt><dd>{durationLabel(session.durationMinutes)}</dd></div>
-          <div><dt>시작</dt><dd>{clock(session.startedAt)}</dd></div>
-          <div><dt>완료 예정</dt><dd>{clock(session.completesAt)}</dd></div>
-          <div><dt>남은 시간</dt><dd>{session.status === 'COMPLETED' ? '완료' : remainingLabel(left)}</dd></div>
-          <div><dt>받을 경험치</dt><dd>{session.rewardXp} XP</dd></div>
+          <div><dt>{t('phoneLearningDuration')}</dt><dd>{durationLabel(session.durationMinutes, t)}</dd></div>
+          <div><dt>{t('phoneLearningStart')}</dt><dd>{clock(session.startedAt)}</dd></div>
+          <div><dt>{t('phoneLearningEnds')}</dt><dd>{clock(session.completesAt)}</dd></div>
+          <div><dt>{t('phoneLearningLeft')}</dt><dd>{session.status === 'COMPLETED' ? t('phoneLearningComplete') : remainingLabel(left, t)}</dd></div>
+          <div><dt>{t('phoneLearningReward')}</dt><dd>{session.rewardXp} XP</dd></div>
         </dl>
         {session.status === 'COMPLETED' && <button type="button" className="btn primary" disabled={busy}
-          onClick={() => mutate(`claim:${session.id}`, (key) => learningApi.claim(session.id, key))}>경험치 수령</button>}
+          onClick={() => mutate(`claim:${session.id}`, (key) => learningApi.claim(session.id, key))}>{t('phoneLearningClaim')}</button>}
       </section> : <section className="learning-options">
-        <h3>{onsite ? '학습 시간을 선택하세요' : '강의실 컴퓨터에서 시작할 수 있어요'}</h3>
+        <h3>{onsite ? t('phoneLearningChoose') : t('phoneLearningOnsiteOnly')}</h3>
         {data.options.map((option) => <button type="button" key={option.durationMinutes} disabled={!onsite || busy || data.daily.remaining <= 0}
           onClick={() => mutate(`start:${option.durationMinutes}`, (key) => learningApi.start(option.durationMinutes, key))}>
-          <b>{durationLabel(option.durationMinutes)}</b><span>기본 {option.baseXp} XP</span>
+          <b>{durationLabel(option.durationMinutes, t)}</b><span>{t('phoneLearningBaseXp', { xp: option.baseXp })}</span>
         </button>)}
       </section>}
-      {data.nextTitle && nextXp !== null && <p className="phone-hint">다음 칭호 ‘{data.nextTitle.title}’까지 {nextXp} XP</p>}
+      {data.nextTitle && nextXp !== null && <p className="phone-hint">{t('phoneLearningNextTitle', { title: data.nextTitle.title, xp: nextXp })}</p>}
       {error && <p className="learning-error" role="alert">{error}</p>}
     </div>
   );

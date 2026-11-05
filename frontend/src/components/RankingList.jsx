@@ -1,7 +1,10 @@
+import { useI18n } from '../i18n.js';
+
 // 랭킹 목록 (결과 창 · 랭킹 창 공통)
 export default function RankingList({ list, me, online }) {
-  if (list === null || list === undefined) return <p className="rank-empty">{online === false ? '서버에 연결하지 못해서 랭킹을 볼 수 없어요' : '불러오는 중…'}</p>;
-  if (!list.length) return <p className="rank-empty">아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!</p>;
+  const { t } = useI18n();
+  if (list === null || list === undefined) return <p className="rank-empty">{online === false ? t('rankingOffline') : t('phoneLoading')}</p>;
+  if (!list.length) return <p className="rank-empty">{t('rankingEmpty')}</p>;
   return (
     <ol className="rank-list">
       {list.map((r) => (

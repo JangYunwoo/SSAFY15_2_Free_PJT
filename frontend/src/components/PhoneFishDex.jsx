@@ -9,22 +9,38 @@ import {
   ACCESS_LABEL, GRADES, GRADE_COLOR, GRADE_LABEL, SIZE_LABEL, SORTS, WATER_LABEL,
   cardTitle, filterSpecies, hintText, rate, sortSpecies,
 } from '../fishdex/fishDexView.js';
+import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
+import { localizeItemName } from '../i18n/content.js';
 
 // 🐟 폰 물고기 도감 앱 (회원만, 서버 /api/v1/fishing/collection)
 //  직접 낚아 올린 물고기만 등록된다. 미획득은 실루엣 + 힌트 (이름 비노출).
 //  도감은 2D 그림만 (옆모습 · 앞모습, fishArt.js). 3D 는 낚아 올리는 순간 필드에서 본다 (caughtFishMesh.js).
 
-const why = (e) => (e?.status === 401 ? '로그인하면 쓸 수 있어요'
-  : e?.code === 'FISH_COLLECTION_OFF' ? '물고기 도감이 잠시 꺼져 있어요' : e?.message || '잠시 뒤에 다시 해 주세요');
+const why = (e) => (e?.status === 401 ? i18n.t('phoneLoginToUse')
+  : e?.code === 'FISH_COLLECTION_OFF' ? i18n.t('fishDexOff') : localizedErrorMessage(e, i18n.t, 'phoneTryLater'));
+// 코드 이름표 (fishDexView 의 한국어 이름표 → 고른 언어 · 모르는 코드는 원래 이름표)
+const lbl = (t, key, fallback) => { const text = t(key); return text === key ? fallback : text; };
+const grade = (t, g) => lbl(t, `fishDexGrade_${g}`, GRADE_LABEL[g]);
+const water = (t, w) => lbl(t, `fishDexWater_${w}`, WATER_LABEL[w]);
+const access = (t, a) => (ACCESS_LABEL[a] ? lbl(t, `fishDexAccess_${a}`, ACCESS_LABEL[a]) : undefined);
+// hintText 와 같은 모양 · 고른 언어로
+const hint = (s, zones, t, language) => {
+  if (language !== 'en') return hintText(s, zones);
+  const where = (s.zones || []).map((z) => zones?.[z]?.name || z).slice(0, 2).join(' · ');
+  const how = s.water === 'FRESH' && s.minAccess === 'COASTAL_BOAT' ? t('fishDexSmallBoat') : access(t, s.minAccess);
+  return [where, how].filter(Boolean).join(' · ');
+};
+const fishName = (s, language) => (s.obtained ? localizeItemName(cardTitle(s), s.code, language) : cardTitle(s));
 
 export function FishDexApp({ engine }) {
   const account = useUi((s) => s.account);
+  const { t } = useI18n();
   if (!account) {
     return (
       <div className="mail-empty">
         <span className="phone-icon tone-sky" aria-hidden="true">🐟</span>
-        <b>회원 전용 도감이에요</b>
-        <small>로그인하고 바다 · 한강에서 물고기를 낚으면 도감에 올라가요.</small>
+        <b>{t('fishDexMembersTitle')}</b>
+        <small>{t('fishDexMembersNote')}</small>
       </div>
     );
   }
@@ -33,20 +49,26 @@ export function FishDexApp({ engine }) {
 
 export function FishPicture({ species, size = 'card', view = 'side' }) {
   // 잡은 물고기: 포획 카드와 같은 그림. 아직 못 잡은 물고기: 체형만 보이는 실루엣 (이름 · 색 없음)
-  const html = species.obtained ? fishSvg(species, `dex-${size}-${view}-${species.code}`, view) : fishSilhouetteSvg(species.shape, view);
+  const { language, t } = useI18n();
+  const art = species.obtained ? fishSvg(species, `dex-${size}-${view}-${species.code}`, view) : fishSilhouetteSvg(species.shape, view);
+  // 그림 이름(aria-label)은 fishArt 가 한국어로 붙인다 → 영어 화면에서만 바꿔 끼움
+  const label = !species.obtained ? t('fishDexSilhouette')
+    : t(view === 'front' ? 'fishDexPictureFront' : 'fishDexPictureSide', { name: localizeItemName(species.name || t('fishDexFish'), species.code, language) });
+  const html = language === 'en' ? art.replace(/aria-label="[^"]*"/, `aria-label="${String(label).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}"`) : art;
   return <span className={`fishdex-pic ${size} ${view}${species.obtained ? '' : ' unknown'}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 /** 상세 그림: 옆모습 · 앞모습 바꿔 보기 */
 export function FishViews({ species, initial = 'side' }) {
   const [view, setView] = useState(initial);
+  const { t } = useI18n();
   return (
     <div className={`fishdex-stage grade-${String(species.grade || 'C').replace('+', 'p')}`}>
       <FishPicture species={species} size="big" view={view} />
-      <div className="fishdex-views" role="tablist" aria-label="그림 방향">
+      <div className="fishdex-views" role="tablist" aria-label={t('fishDexViews')}>
         {FISH_VIEWS.map((v) => (
           <button key={v.id} type="button" role="tab" aria-selected={view === v.id} className={`chip${view === v.id ? ' on' : ''}`}
-            onClick={() => { sfx.click(); setView(v.id); }}>{v.label}</button>
+            onClick={() => { sfx.click(); setView(v.id); }}>{lbl(t, `fishDexView_${v.id}`, v.label)}</button>
         ))}
       </div>
     </div>
@@ -54,16 +76,18 @@ export function FishViews({ species, initial = 'side' }) {
 }
 
 export function FishDexMilestones({ milestones }) {
-  return <ul className="fishdex-steps" aria-label="수집 보상">
+  const { t } = useI18n();
+  return <ul className="fishdex-steps" aria-label={t('fishDexRewards')}>
     {(milestones || []).map((m) => (
       <li key={m.count} className={m.reached ? 'done' : ''}>
-        {m.reached ? '✅' : '⬜'} {m.count}종 {m.title ? `· 「${m.title}」` : ''}{m.coins ? ` · ${m.coins}냥` : ''}
+        {m.reached ? '✅' : '⬜'} {t('fishDexSpecies', { count: m.count })} {m.title ? `· 「${m.title}」` : ''}{m.coins ? ` · ${t('phoneCoins', { amount: m.coins })}` : ''}
       </li>
     ))}
   </ul>;
 }
 
 function FishDex({ engine }) {
+  const { language, t } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState({ grade: '', zone: '', water: '', owned: 'all' });
@@ -78,62 +102,62 @@ function FishDex({ engine }) {
 
   const shown = useMemo(() => sortSpecies(filterSpecies(data?.species, filter), sort), [data, filter, sort]);
   if (error && !data) return <p className="phone-empty">{error}</p>;
-  if (!data) return <p className="phone-empty">불러오는 중…</p>;
+  if (!data) return <p className="phone-empty">{t('phoneLoading')}</p>;
   if (open) return <FishDetail engine={engine} code={open} zones={data.zones} onBack={() => setOpen(null)} />;
 
   const total = rate(data.obtained, data.total);
   const set = (k) => (e) => { sfx.click(); setFilter((f) => ({ ...f, [k]: e.target.value })); };
   return (
     <div className="fishdex">
-      <div className="fishdex-rate" aria-label={`전체 수집률 ${total.pct}%`}>
-        <b>{total.obtained} / {total.total}종</b>
+      <div className="fishdex-rate" aria-label={t('fishDexTotalRate', { pct: total.pct })}>
+        <b>{t('fishDexTotal', { obtained: total.obtained, total: total.total })}</b>
         <span className="fishdex-bar"><i style={{ width: `${total.pct}%` }} /></span>
         <small>{total.pct}%</small>
       </div>
-      <div className="fishdex-zones" role="list" aria-label="구역별 수집률">
+      <div className="fishdex-zones" role="list" aria-label={t('fishDexZoneRates')}>
         {Object.entries(data.zones || {}).map(([code, z]) => (
           <span key={code} role="listitem" className={z.obtained >= z.total ? 'done' : ''}>{z.name} {z.obtained}/{z.total}</span>
         ))}
       </div>
       <div className="fishdex-filters">
-        <select aria-label="등급" value={filter.grade} onChange={set('grade')}>
-          <option value="">모든 등급</option>
-          {GRADES.map((g) => <option key={g} value={g}>{g} {GRADE_LABEL[g]}</option>)}
+        <select aria-label={t('fishDexGrade')} value={filter.grade} onChange={set('grade')}>
+          <option value="">{t('fishDexAllGrades')}</option>
+          {GRADES.map((g) => <option key={g} value={g}>{g} {grade(t, g)}</option>)}
         </select>
-        <select aria-label="구역" value={filter.zone} onChange={set('zone')}>
-          <option value="">모든 구역</option>
+        <select aria-label={t('fishDexZone')} value={filter.zone} onChange={set('zone')}>
+          <option value="">{t('fishDexAllZones')}</option>
           {Object.entries(data.zones || {}).map(([code, z]) => <option key={code} value={code}>{z.name}</option>)}
         </select>
-        <select aria-label="물" value={filter.water} onChange={set('water')}>
-          <option value="">바다 · 민물</option>
-          <option value="SEA">바다</option>
-          <option value="FRESH">민물</option>
+        <select aria-label={t('fishDexWater')} value={filter.water} onChange={set('water')}>
+          <option value="">{t('fishDexAllWaters')}</option>
+          <option value="SEA">{water(t, 'SEA')}</option>
+          <option value="FRESH">{water(t, 'FRESH')}</option>
         </select>
-        <select aria-label="획득 여부" value={filter.owned} onChange={set('owned')}>
-          <option value="all">전체</option>
-          <option value="yes">획득</option>
-          <option value="no">미획득</option>
+        <select aria-label={t('fishDexOwned')} value={filter.owned} onChange={set('owned')}>
+          <option value="all">{t('fishDexOwnedAll')}</option>
+          <option value="yes">{t('fishDexOwnedYes')}</option>
+          <option value="no">{t('fishDexOwnedNo')}</option>
         </select>
-        <select aria-label="정렬" value={sort} onChange={(e) => { sfx.click(); setSort(e.target.value); }}>
-          {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+        <select aria-label={t('fishDexSort')} value={sort} onChange={(e) => { sfx.click(); setSort(e.target.value); }}>
+          {SORTS.map((s) => <option key={s.id} value={s.id}>{lbl(t, `fishDexSort_${s.id}`, s.label)}</option>)}
         </select>
       </div>
-      {!shown.length && <p className="phone-empty">조건에 맞는 물고기가 없어요</p>}
-      <div className="fishdex-grid" role="list" aria-label="물고기 목록">
+      {!shown.length && <p className="phone-empty">{t('fishDexNoMatch')}</p>}
+      <div className="fishdex-grid" role="list" aria-label={t('fishDexList')}>
         {shown.map((s) => (
           <button key={s.code} type="button" role="listitem" className={`fishdex-card${s.obtained ? '' : ' unknown'}`}
             onClick={() => { sfx.click(); setOpen(s.code); }}>
             <span className="fishdex-grade" style={{ background: GRADE_COLOR[s.grade] }}>{s.grade}</span>
             <FishPicture species={s} />
-            <b>{cardTitle(s)}</b>
-            <small>{s.obtained ? `최고 ${s.bestCm}cm · ${s.count}마리` : hintText(s, data.zones)}</small>
+            <b>{fishName(s, language)}</b>
+            <small>{s.obtained ? t('fishDexCardBest', { cm: s.bestCm, count: s.count }) : hint(s, data.zones, t, language)}</small>
           </button>
         ))}
       </div>
-      <ul className="fishdex-steps" aria-label="수집 보상">
+      <ul className="fishdex-steps" aria-label={t('fishDexRewards')}>
         {(data.milestones || []).map((m) => (
           <li key={m.count} className={m.reached ? 'done' : ''}>
-            {m.reached ? '✅' : '⬜'} {m.count}종 {m.title ? `· 「${m.title}」` : ''}{m.coins ? ` · ${m.coins}냥` : ''}{m.note ? ` (${m.note})` : ''}
+            {m.reached ? '✅' : '⬜'} {t('fishDexSpecies', { count: m.count })} {m.title ? `· 「${m.title}」` : ''}{m.coins ? ` · ${t('phoneCoins', { amount: m.coins })}` : ''}{m.note ? ` (${m.note})` : ''}
           </li>
         ))}
       </ul>
@@ -141,7 +165,11 @@ function FishDex({ engine }) {
   );
 }
 
+// toLocaleString() 기본값과 같은 날짜 · 시각 칸
+const FULL_TIME = { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' };
+
 export function FishDetail({ code, zones, onBack }) {
+  const { language, t, formatDate } = useI18n();
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => {
@@ -149,17 +177,17 @@ export function FishDetail({ code, zones, onBack }) {
     fishingApi.collectionDetail(code).then((r) => { if (alive) setD(r); }).catch((e) => { if (alive) setError(why(e)); });
     return () => { alive = false; };
   }, [code]);
-  const back = <button type="button" className="fishdex-back" onClick={() => { sfx.click(); onBack(); }}>← 목록</button>;
+  const back = <button type="button" className="fishdex-back" onClick={() => { sfx.click(); onBack(); }}>← {t('fishDexBack')}</button>;
   if (error) return <div className="fishdex-detail">{back}<p className="phone-empty">{error}</p></div>;
-  if (!d) return <div className="fishdex-detail">{back}<p className="phone-empty">불러오는 중…</p></div>;
+  if (!d) return <div className="fishdex-detail">{back}<p className="phone-empty">{t('phoneLoading')}</p></div>;
   if (!d.obtained) {
     return (
       <div className="fishdex-detail">
         {back}
         <FishViews species={d} />
         <h3>???</h3>
-        <p>{d.grade} {GRADE_LABEL[d.grade]} · {WATER_LABEL[d.water]}</p>
-        <p className="phone-hint">힌트: {hintText(d, zones)}에서 낚을 수 있어요</p>
+        <p>{d.grade} {grade(t, d.grade)} · {water(t, d.water)}</p>
+        <p className="phone-hint">{t('fishDexHint', { hint: hint(d, zones, t, language) })}</p>
       </div>
     );
   }
@@ -168,24 +196,24 @@ export function FishDetail({ code, zones, onBack }) {
     <div className="fishdex-detail">
       {back}
       <FishViews species={d} />
-      <h3>{d.name} <span className="fishdex-grade" style={{ background: GRADE_COLOR[d.grade] }}>{d.grade} {GRADE_LABEL[d.grade]}</span></h3>
+      <h3>{localizeItemName(d.name, d.code || code, language)} <span className="fishdex-grade" style={{ background: GRADE_COLOR[d.grade] }}>{d.grade} {grade(t, d.grade)}</span></h3>
       {d.sci && <p className="fishdex-sci"><i>{d.sci}</i></p>}
       {d.traits && <p>{d.traits}</p>}
-      {d.toxic && <p className="phone-hint">⚠️ 독이 있는 물고기예요. 설명만 실어요.</p>}
+      {d.toxic && <p className="phone-hint">{t('fishDexToxic')}</p>}
       <dl className="fishdex-facts">
-        <dt>사는 곳</dt><dd>{(d.zones || []).map((z) => zones?.[z]?.name || z).join(' · ')} ({WATER_LABEL[d.water]})</dd>
-        <dt>추천</dt><dd>{ACCESS_LABEL[d.minAccess]}부터</dd>
-        <dt>크기</dt><dd>{d.cm?.[0]}~{d.cm?.[1]}cm</dd>
-        <dt>기준가</dt><dd>{d.basePrice}냥</dd>
-        <dt>첫 획득</dt><dd>{when.toLocaleString('ko-KR')} · {zones?.[d.firstZone]?.name || d.firstZone || '-'} ({ACCESS_LABEL[d.firstAccess] || '물가'})</dd>
-        <dt>잡은 수</dt><dd>{d.count}마리</dd>
-        <dt>내 최고</dt><dd>{d.bestCm}cm{d.bestSizeClass ? ` (${SIZE_LABEL[d.bestSizeClass] || d.bestSizeClass})` : ''}</dd>
-        <dt>서버 기록</dt><dd>{d.serverBestCm ?? '-'}cm</dd>
-        <dt>판매</dt><dd>{d.sales?.sold ?? 0}마리 · {(d.sales?.earned ?? 0).toLocaleString()}냥</dd>
-        {d.bestByBait?.length > 0 && <><dt>미끼별 최고</dt><dd>{d.bestByBait.map((b) => `${b.bait} ${b.bestCm}cm`).join(' · ')}</dd></>}
-        {d.bestByAccess?.length > 0 && <><dt>방식별 최고</dt><dd>{d.bestByAccess.map((b) => `${ACCESS_LABEL[b.access] || b.access} ${b.bestCm}cm`).join(' · ')}</dd></>}
+        <dt>{t('fishDexHabitat')}</dt><dd>{(d.zones || []).map((z) => zones?.[z]?.name || z).join(' · ')} ({water(t, d.water)})</dd>
+        <dt>{t('fishDexRecommended')}</dt><dd>{t('fishDexFrom', { access: access(t, d.minAccess) })}</dd>
+        <dt>{t('fishDexSize')}</dt><dd>{d.cm?.[0]}~{d.cm?.[1]}cm</dd>
+        <dt>{t('fishDexBasePrice')}</dt><dd>{t('phoneCoins', { amount: d.basePrice })}</dd>
+        <dt>{t('fishDexFirstCatch')}</dt><dd>{formatDate(when, FULL_TIME)} · {zones?.[d.firstZone]?.name || d.firstZone || '-'} ({access(t, d.firstAccess) || access(t, 'SHORE')})</dd>
+        <dt>{t('fishDexCaught')}</dt><dd>{t('fishDexCount', { count: d.count })}</dd>
+        <dt>{t('fishDexMyBest')}</dt><dd>{d.bestCm}cm{d.bestSizeClass ? ` (${lbl(t, `fishDexSize_${d.bestSizeClass}`, SIZE_LABEL[d.bestSizeClass] || d.bestSizeClass)})` : ''}</dd>
+        <dt>{t('fishDexServerBest')}</dt><dd>{d.serverBestCm ?? '-'}cm</dd>
+        <dt>{t('fishDexSales')}</dt><dd>{t('fishDexCount', { count: d.sales?.sold ?? 0 })} · {t('phoneCoins', { amount: (d.sales?.earned ?? 0).toLocaleString() })}</dd>
+        {d.bestByBait?.length > 0 && <><dt>{t('fishDexBestByBait')}</dt><dd>{d.bestByBait.map((b) => `${b.bait} ${b.bestCm}cm`).join(' · ')}</dd></>}
+        {d.bestByAccess?.length > 0 && <><dt>{t('fishDexBestByAccess')}</dt><dd>{d.bestByAccess.map((b) => `${access(t, b.access) || b.access} ${b.bestCm}cm`).join(' · ')}</dd></>}
       </dl>
-      {d.sources?.length > 0 && <p className="phone-hint">사실 자료 출처: {d.sources.join(' · ')} (확인 필요)</p>}
+      {d.sources?.length > 0 && <p className="phone-hint">{t('fishDexSources', { sources: d.sources.join(' · ') })}</p>}
     </div>
   );
 }
