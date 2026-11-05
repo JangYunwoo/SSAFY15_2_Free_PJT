@@ -3,7 +3,8 @@
 설계: [docs/designs/ai-agent-users.md](../docs/designs/ai-agent-users.md)
 
 화면 없는 브라우저다. `cards/` 의 카드(에이전트 설정표)마다 보통 유저처럼 로그인해서 섬에 들어간다.
-지금은 **1단계: 상주** — 들어가서 제자리에 머물고, 끊기면 다시 붙는다.
+지금은 **2단계** — 들어가서 길 따라 돌아다니고(`walk.mjs`), 가끔 자리 비움 💤, 친구 신청은 성격만큼 뜸 들여 수락한다. 끊기면 다시 붙는다.
+걷기 지도는 `data/walkgrid.json` (지도가 바뀌면 `node agents/tools/bake-walkgrid.mjs` 로 다시 굽기).
 
 ## 실행
 
@@ -45,5 +46,5 @@ cd /srv/s15p31b206 && git fetch origin +develop:refs/remotes/origin/develop && g
 ## 테스트
 
 ```bash
-node --test agents/test/card.test.mjs
+node --test agents/test/card.test.mjs agents/test/walk.test.mjs
 ```
