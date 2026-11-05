@@ -19,6 +19,11 @@ test('the first tutorial cutscene restores the uncropped world view', () => {
   assert.equal(usesWorldHorizon('interior', 'cutscene'), false);
 });
 
+test('the Namsan tower night view draws the whole island while touring', () => {
+  assert.equal(usesWorldHorizon('world', null, true), false);
+  assert.equal(usesWorldHorizon('world', null, false), true);
+});
+
 test('landmark exemption keeps the shared source material clipped', () => {
   const shared = toonMat('#ffffff');
   const exempt = distanceCullExemptMaterial(shared);

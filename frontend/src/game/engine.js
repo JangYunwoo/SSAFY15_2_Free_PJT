@@ -4698,7 +4698,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     shadowKey = sk;
     camera.updateMatrixWorld();
     world.bendChunks(camera); // 쪼갠 큰 메시(강둑 · 다리) · 나무 구역의 경계 구를 휘는 지평선만큼 늘림 (world.js splitBigMeshes · cullTreeCells)
-    const horizonEnabled = usesWorldHorizon(mode, firstTut?.phase);
+    const horizonEnabled = usesWorldHorizon(mode, firstTut?.phase, !!tour);
     const focus = homePlacing?.focus || player?.position;
     if (horizonEnabled) refreshHorizonCandidates(focus);
     U.uRenderCenter.value.set(focus?.x || 0, focus?.z || 0);
