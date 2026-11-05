@@ -12,6 +12,7 @@ import { flowerGeometries, lampGeometries, lampBannerMaterial } from './nature.j
 import { FLOWER_DETAIL_DISTANCE, TREE_DETAIL_DISTANCE, WorldTransitionBudget, selectWorldCellVisibility, selectWorldDetailGeometry } from './worldDetail.js';
 import { duckBoatGeometry } from './animalModels.js';
 import { buildLandmarks } from './landmarks.js';
+import { bentSphere } from './bentCulling.js';
 import { buildGangwonCasino } from './gangwonCasino.js';
 import { buildFarmIsland } from './farmIslandScene.js';
 import { buildRealtyOffice } from './realtyOffice.js';
@@ -159,7 +160,7 @@ const TREE_LOD_R = TREE_DETAIL_DISTANCE; // 이보다 먼 나무 구역은 잎�
 const LAMP_CELL = WORLD_DECOR_CELL;
 const CHUNK = 32;        // 섬 전체에 걸친 큰 합본 메시(강둑 · 다리)를 쪼개는 구역 크기 (splitBigMeshes)
 const CHUNK_MIN_TRIS = 50000;
-const _ident = new THREE.Matrix4(), _bend = new THREE.Vector3(), _sunAt = new THREE.Vector3(), _animalDir = new THREE.Vector3();
+const _ident = new THREE.Matrix4(), _sunAt = new THREE.Vector3(), _animalDir = new THREE.Vector3();
 const FLOWER_CELL = WORLD_DECOR_CELL;
 const FLOWER_FAR = 70;   // 이보다 먼 구역의 꽃은 안 그림 (멀면 점보다 작음)
 const FLOWER_LOD_R = FLOWER_DETAIL_DISTANCE; // 이보다 먼 구역의 꽃은 성긴 꽃으로 (nature.js flowerGeometries lod)
@@ -328,12 +329,7 @@ export class World {
   bendChunks(camera) {
     const c = U.uCurve.value;
     for (const m of this.chunks || []) {
-      const s = m.userData.sphere, bs = m.isInstancedMesh ? m.boundingSphere : m.geometry.boundingSphere;
-      _bend.copy(s.center).applyMatrix4(camera.matrixWorldInverse);
-      const z = Math.abs(_bend.z) + s.radius, drop = z * z * c;
-      _bend.y -= drop / 2;
-      bs.center.copy(_bend.applyMatrix4(camera.matrixWorld));
-      bs.radius = s.radius + drop / 2;
+      bentSphere(m.userData.sphere, camera, c, m.isInstancedMesh ? m.boundingSphere : m.geometry.boundingSphere);
     }
   }
 
