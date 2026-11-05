@@ -4,18 +4,21 @@
 /* 낚시 중 E 칩(낚시 그만하기)은 낚시 안내 위로 14px 띄움: 안내 아래 끝(화면 11%) + 안내 높이(--sea-fishing-h · worldSeaFishing.js 가 잼) · #hud 는 zoom 이라 배율로 나눔 */
 body:has(.sea-fishing-hud:not([hidden])) #hud #prompt { bottom: calc((11vh + var(--sea-fishing-h, 60px)) / var(--hud-scale, 1) + 14px); }
 .sea-fishing-message { display: inline-block; max-width: 100%; padding: 9px 15px; background: var(--panel); border: var(--edge); border-radius: var(--r-md); box-shadow: var(--shadow-md); font-weight: var(--weight); }
+.sea-fishing-hud:has(.sea-fishing-mash:not([hidden])) .sea-fishing-message { padding: 11px 18px; font-size: 18px; }
 .sea-fishing-meter { width: 220px; height: 14px; margin: 8px auto 0; background: #6b3a1a; border: var(--edge); border-radius: 999px; overflow: hidden; }
 .sea-fishing-meter i { display: block; height: 100%; background: linear-gradient(90deg, #7fd14f, #ffd23f 70%, #e8413a); }
 .sea-fishing-hud .sea-fishing-mash[hidden], .sea-fishing-hud .sea-fishing-card[hidden] { display: none; }
 /* 필드 낚시 연타: 크림 카드 · 주황 테두리 · 스페이스바 · 진행도 · 남은 시간 */
-.sea-fishing-mash { display: flex; align-items: center; gap: 10px; width: min(320px, 80vw); margin: 10px auto 0; padding: 8px 12px; background: #fffaea; border: 3px solid #f2a73b; border-radius: 16px; box-shadow: var(--shadow-md); animation: fishMashPop .18s ease-out; }
-.sea-fishing-mash-bars { flex: 1; display: grid; gap: 5px; }
-.sea-fishing-mash-key { flex: none; min-width: 62px; padding: 3px 8px; color: #6b4f2e; background: #fff3d6; border: 1px solid #d49a45; border-bottom-width: 3px; border-radius: 7px; font: inherit; font-size: 13px; font-weight: 800; text-transform: uppercase; }
-.sea-fishing-mash-fill, .sea-fishing-mash-time { height: 12px; border-radius: 999px; background: #f1e3c4; overflow: hidden; }
-.sea-fishing-mash-time { height: 6px; }
+.sea-fishing-mash { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: min(380px, 100%); margin: 10px auto 0; padding: 10px 14px; background: #fffaea; border: 3px solid #f2a73b; border-radius: 16px; box-shadow: var(--shadow-md); animation: fishMashPop .18s ease-out; }
+.sea-fishing-mash-bars { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.sea-fishing-mash-key { flex: none; min-width: 72px; padding: 5px 9px; color: #6b4f2e; background: #fff3d6; border: 1px solid #d49a45; border-bottom-width: 3px; border-radius: 7px; font: inherit; font-size: 15px; font-weight: 800; text-transform: uppercase; }
+.sea-fishing-mash-fill, .sea-fishing-mash-time { height: 14px; border-radius: 999px; background: #f1e3c4; overflow: hidden; }
+.sea-fishing-mash-time { height: 8px; }
 .sea-fishing-mash-fill i { display: block; height: 100%; background: linear-gradient(90deg, #ffd23f, #f2a73b); transition: width .08s; }
 .sea-fishing-mash-time i { display: block; height: 100%; background: #e0552b; }
-.sea-fishing-mash-count { flex: none; min-width: 48px; color: #8c4d12; font-weight: 800; }
+.sea-fishing-mash-time i.urgent { background: #a82e21; }
+.sea-fishing-mash-hint { color: #795d39; font-size: 12px; line-height: 1.2; }
+.sea-fishing-mash-count { flex: none; min-width: 48px; color: #8c4d12; font-size: 18px; font-weight: 800; }
 @keyframes fishMashPop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
 /* 포획 카드: 크림 둥근 카드 · 등급 띠 · 큰 물고기 그림 */
 .sea-fishing-card { margin: 0 auto 10px; }
