@@ -37,8 +37,15 @@ export function compassWord(from, to) {
 }
 
 export function boardMessage(from, pier) {
+  if (pier.sea) return `${compassWord(from, pier)}쪽 ${pier.name}까지 가세요.`;
   return `${compassWord(from, pier)}쪽 ${pier.name} 선착장으로 가세요. 도착하면 E로 내려요.`;
 }
+
+export const SEA_SPOT_NAME = '바다 위 선택한 위치';
+/** 바다 한가운데 목적지를 선착장처럼 다루는 도착점 (배를 대지 않고 그 자리에 멈춤 · 내리지 않음) */
+export const seaSpotPier = (spot) => ({ id: 'sea', name: spot.name || SEA_SPOT_NAME, x: spot.x, z: spot.z, boatAt: [spot.x, spot.z], sea: true });
+/** 안내 · 지도에 보일 도착 이름 */
+export const boatGoalName = (pier) => (pier.sea ? pier.name : `${pier.name} 선착장`);
 
 export const boatGuideTarget = (pier) => ({ x: pier.boatAt?.[0] ?? pier.x, z: pier.boatAt?.[1] ?? pier.z });
 
@@ -50,7 +57,7 @@ export function boatGuideHud(boat, pier, camYaw, speed, progress = null) {
   const aim = progress?.next || to, dx = aim.x - boat.x, dz = aim.z - boat.z;
   const remain = progress ? Math.max(direct, progress.remaining) : direct;
   return {
-    mode: 'boat', name: `${pier.name} 선착장`, automatic: false, steps: Math.ceil(remain),
+    mode: 'boat', name: boatGoalName(pier), automatic: false, steps: Math.ceil(remain),
     secs: Math.max(1, Math.ceil(remain / Math.max(1, speed))), arrived: direct <= BOAT_ARRIVE,
     angle: Math.round((Math.atan2(dx, -dz) + camYaw) * 180 / Math.PI),
   };

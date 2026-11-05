@@ -28,7 +28,7 @@ import com.ssafy.seoulisland.casino.lounge.LoungeService;
 @Service
 public class BlackjackService {
     private static final int MAX_PLAYERS = 6;
-    public static final long MIN_WAGER = 10;
+    public static final long MIN_WAGER = 1;
     private static final SecureRandom RANDOM = new SecureRandom();
     private final JdbcClient db;
     private final BusinessOperations operations;

@@ -5,7 +5,6 @@ import { rng } from './rng.js';
 import { NX, NZ, NX0, NZ0, HX, HZ, T, WK, ZN, EX, RC, geo, geoRaw, W, WXZ, WORLD_SCALE, warpZ, baseRow, RIVER_D } from './mapConst.js';
 import { planTransport } from './transportPlan.js';
 import { isRoadSpeedTile, surfaceKind } from './roadPlan.js';
-import { CAFE_SITES } from './buildingAssets.js';
 import { LANDMARK_SITES, BUILDING_SCALE } from '../data/landmarkSites.js';
 import { paintFarmIsland } from './farmIsland.js';
 import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './hanParks.js';
@@ -92,7 +91,6 @@ export const LANDMARKS = [
   { id: 'gyeongdong', gu: '동대문구', x: 37.5, z: -13.5, hw: 3.4, hd: 2, zone: 1, ground: 'plaza', door: [0, 2.6] },
   { id: 'rosepark', gu: '중랑구', x: 60.5, z: -34, hw: 1.8, hd: 5, zone: 1, door: [1.8, 0] }, // 장미 정원 (roseGarden.js): 바닥은 잔디 그대로 · 돌길은 모델이 깖 · 크기·출입구는 landmarkSites.js
   { id: 'changpowon', gu: '도봉구', x: 42, z: -93, hw: 3.5, hd: 3, zone: 2, door: [0, 3] },
-  { id: 'hwarangdae', gu: '노원구', x: 70, z: -43, hw: 3.6, hd: 1.8, zone: 1, ground: 'path', door: [0, 2] },
   // 창동·상계권 서울아레나 · 과거 잠실/중랑 공사장은 이 부지 하나로 통합한다.
   { id: 'coopsite', gu: '노원구', x: -7, z: 1.5, hw: 4.2, hd: 3.0, zone: 1, ground: 'plaza', door: [0, 3.1] },
   { id: 'itaewon', gu: '용산구', x: 11.5, z: 21, hw: 2.6, hd: 1.7, zone: 1, ground: 'plaza', door: [0, -2] },     // 이태원 지구촌 축제 (퍼레이드)
@@ -131,7 +129,6 @@ export const LANDMARKS = [
   // 한강 위/섬
   { id: 'nodeul', gu: '용산구', x: -10.5, z: 33.5, hw: 2.4, hd: 1.0, zone: 1, island: true },
   { id: 'sebitseom', gu: '서초구', x: 10.5, z: 36.5, hw: 1.6, hd: 1.0, zone: 1, inRiver: true },
-  ...CAFE_SITES,
 ].map((L) => ({ ...L, x0: L.x, z0: L.z, x: W(L.x), z: warpZ(W(L.x), W(L.z)) })); // 한강 남쪽은 강을 넓힌 만큼 아래로 (mapConst warpZ)
 // 랜드마크에 붙은 자리(NPC·과일·스폰 등): 넓히기 전 좌표를 그 랜드마크가 옮겨 간 만큼 같이 옮김
 //  부지 크기는 그대로라 그냥 1.5배로 늘리면 부지 밖으로 나가 버림
@@ -200,6 +197,8 @@ export const NODEUL_PIER = (() => { const L = LANDMARKS.find((l) => l.id === 'no
 export const LAND_FILLS = [{ x: -89.7, z: 112, rx: 2.7, rz: 2.4 }];
 export const inLandFill = (x, z) => LAND_FILLS.some((f) => ((x - f.x) / f.rx) ** 2 + ((z - f.z) / f.rz) ** 2 <= 1);
 export const B63_STREAM_CUT = [[-26, 74], [-27, 75], [-26, 75], [-27, 76], [-26, 76], [-25, 76], [-28, 77], [-27, 77], [-28, 78]];
+// 샛강 서쪽 하구 (국회의사당 서쪽): 막혀 있던 샛강 끝을 북쪽 한강까지 3칸 폭으로 열어 여의도 서쪽 끝이 하천을 따라가게 (칸 왼쪽 위 [x, z]) · 옛 강변도로 띠 · 잔디 칸만
+export const YEOUIDO_WEST_STREAM_CUT = [[-64, 53], [-63, 53], [-62, 53], [-64, 54], [-63, 54], [-62, 54], [-64, 55], [-63, 55], [-62, 55], [-64, 56], [-63, 56], [-62, 56]];
 // 석촌호수 물 (부지 가운데 기준 칸): 서호·동호 — 살짝 기운 타원에 물결 진 둘레 (불규칙한 둥근 호수) · 1 이하면 물, SEOKCHON_WALK 이하면 둘레 산책로
 //  (seoulMap.paintSeokchon · landmarks.js seokchon 도 같은 모양) · 서호 = 매직아일랜드(롯데월드 성) · 동호 = 러버덕 · 동호 북쪽 끝은 롯데월드몰 바로 아래
 //  rot: 기운 각 (라디안) · w: 둘레 물결 [진폭, 위상] 셋
@@ -288,6 +287,7 @@ export class SeoulMap {
     paintFarmIsland(this);
     this.grassEmptySand();
     this.trimB63StreamBank();
+    this.openYeouidoStreamMouth();
     this.plazaFloor = paintYeouidoFloor(this); // 여의도 섬 땅 전체를 보도블록 그림으로 (yeouidoFloor.js · 칸은 그대로 · 샛강 둑을 다듬은 뒤)
   }
 
@@ -302,6 +302,20 @@ export class SeoulMap {
       this.tile[k] = T.WATER;
       this.wk[k] = WK.STREAM;
       this.bkind[k] = 0;
+    }
+  }
+
+  // 샛강 서쪽 하구를 한강까지 연다: 끝이 막혀 옛 강변도로 띠 땅이 여의도 서쪽 끝에서 본토까지 튀어나와 있었음
+  //  차도 · 선로 예약 칸은 건드리지 않음 · 옛 강변도로 띠(express, 그리지 않는 칸)와 잔디만 물로
+  //  express 표시는 남김: 올림픽대로 경로(roads.json)가 그 띠를 따라 계산돼서 지우면 서쪽 도로 모양이 바뀜
+  openYeouidoStreamMouth() {
+    for (const [x, z] of YEOUIDO_WEST_STREAM_CUT) {
+      const k = this.i(...this.t(x + 0.5, z + 0.5));
+      if (this.roadClass[k] || this.railReserve[k] || this.zone[k] !== ZN.NONE) continue;
+      const oldStrip = this.tile[k] === T.ROAD && this.express[k] !== EX.NONE;
+      if (this.tile[k] !== T.GRASS && this.tile[k] !== T.SAND && !oldStrip) continue;
+      this.tile[k] = T.WATER;
+      this.wk[k] = WK.STREAM;
     }
   }
 

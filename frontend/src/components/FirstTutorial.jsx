@@ -20,7 +20,6 @@ export function FirstTutorialView({ ft, engine, t }) {
       {cutscene && shot?.id === 'map' && <MapCard />}
       {cutscene && shot?.id === 'cab' && <PhoneCabCard key={`cab-${shot.n}`} />}
       {cutscene && shot?.id === 'photo' && ft.snap && <><div key={`flash-${shot.n}`} className="ft-flash" /><Polaroid key={`photo-${shot.n}`} src={ft.snap} /></>}
-      {cutscene && shot?.badge && <div key={`badge-${shot.n}`} className="ft-badge">{shot.badge}</div>}
       {cutscene && shot && (
         <div key={`cap-${shot.n}`} className="ft-caption" role="status" aria-live="polite" aria-label={`${t('tutorialSpeaker')}: ${shot.fullLine}`}>
           <b>{t('tutorialSpeaker')}</b>

@@ -1,0 +1,50 @@
+# AI 에이전트 실행기
+
+설계: [docs/designs/ai-agent-users.md](../docs/designs/ai-agent-users.md)
+
+화면 없는 브라우저다. `cards/` 의 카드(에이전트 설정표)마다 보통 유저처럼 로그인해서 섬에 들어간다.
+지금은 **2단계** — 들어가서 길 따라 돌아다니고(`walk.mjs`), 가끔 자리 비움 💤, 친구 신청은 성격만큼 뜸 들여 수락한다. 끊기면 다시 붙는다.
+걷기 지도는 `data/walkgrid.json` (지도가 바뀌면 `node agents/tools/bake-walkgrid.mjs` 로 다시 굽기).
+
+## 실행
+
+```bash
+# agents/.env (git 에 안 올라감)
+AGENT_BASE=http://localhost:8080
+AGENT_PASSWORD=에이전트계정비밀번호
+
+node agents/runner.mjs              # 카드 전부
+AGENT_ONLY=daesan01 node agents/runner.mjs   # 한 명만 (loginId)
+```
+
+- 계정이 없으면 회원가입하고, 외모는 처음 캐릭터 만들기와 같은 API로 카드 값을 넣는다.
+- 끄기: Ctrl+C (섬에 `bye` 를 보내고 나감).
+
+## 운영 서버(EC2)에 켜기
+
+서버에 접속해서 아래를 그대로 붙여 넣는다. 처음엔 비밀번호를 한 번 묻는다. 새 버전으로 바꿀 때도 똑같이 다시 돌린다.
+
+```bash
+cd /srv/s15p31b206 && git fetch origin +develop:refs/remotes/origin/develop && git show origin/develop:agents/ops/install-ec2.sh > /tmp/install-agents.sh   && bash /tmp/install-agents.sh
+```
+
+- Docker 안에서 돈다 (CPU 0.5 · 메모리 256MB). 서버가 다시 켜져도 저절로 켜진다.
+- 로그: `sudo docker logs --tail 50 seoulisland-agents`
+- 끄기: `sudo docker rm -f seoulisland-agents`
+
+## 카드
+
+| 칸 | 뜻 |
+|---|---|
+| `loginId` | 로그인 아이디 (영문 소문자 · 숫자 4~20자) |
+| `nickname` | 섬에 보이는 이름 (1~8자) |
+| `gender` | `m` / `f` — 기본 머리 모양이 정해짐 |
+| `look` | 피부 · 머리 · 윗옷 · 바지 색 (처음 한 번 랜덤으로 뽑아 고정) |
+| `spot` | 섬에서 머무는 자리 (x, z) |
+| 나머지 | 성격 · 말투 · 좋아하는 것 · 희망 (다음 단계에서 판단 · 채팅에 씀) |
+
+## 테스트
+
+```bash
+node --test agents/test/card.test.mjs agents/test/walk.test.mjs
+```

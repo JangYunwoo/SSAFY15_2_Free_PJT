@@ -1,0 +1,282 @@
+// ============================================================
+//  에이전트 걷기 (2단계). 네트워크 없음 — runner.mjs 가 0.1초마다 step() 을 부르고 나온 자세를 섬에 보낸다.
+//
+//  WalkGrid: data/walkgrid.json (tools/bake-walkgrid.mjs 로 구운 걷기 칸) · 길 찾기(A*) · 길 다듬기
+//  Wanderer: 사람처럼 돌아다니기
+//    - 쉬기 (서서 가끔 고개 돌리기) → 어디 갈지 고르기 → 길 따라 걷기 → 도착하면 다시 쉬기
+//    - 갈 곳: 가까운 아무 데 · 가 볼 만한 곳(명소 문 앞) · 집(처음 자리) · 가끔 먼 곳
+//    - 걸음 빠르기 · 쉬는 시간은 매번 다르고, 가끔 중간에 멈칫 (사인 곡선처럼 규칙적인 움직임은 쓰지 않는다)
+//    - 성격(card.talk: 0~100)이 높을수록 자주, 멀리 돌아다닌다
+// ============================================================
+import { readFileSync } from 'node:fs';
+
+// 브라우저 걷기 빠르기 (shared/island-movement.json walkSpeed 6 × worldScale 1.5)
+export const PLAYER_WALK_SPEED = 9;
+
+const SQRT2 = Math.SQRT2;
+
+export class WalkGrid {
+  constructor(data) {
+    this.nx = data.nx; this.nz = data.nz; this.hx = data.hx; this.hz = data.hz;
+    this.bits = Buffer.from(data.bits, 'base64');
+    this.heights = data.heights || {};
+    this.spots = data.spots || [];
+    this.cellList = [];
+    for (let i = 0; i < this.nx * this.nz; i++) if (this.okIndex(i)) this.cellList.push(i);
+  }
+
+  static load(file) { return new WalkGrid(JSON.parse(readFileSync(file, 'utf8'))); }
+
+  okIndex(i) { return i >= 0 && i < this.nx * this.nz && (this.bits[i >> 3] & (1 << (i & 7))) !== 0; }
+  index(x, z) {
+    const tx = Math.floor(x + this.hx), tz = Math.floor(z + this.hz);
+    return tx < 0 || tz < 0 || tx >= this.nx || tz >= this.nz ? -1 : tz * this.nx + tx;
+  }
+  center(i) { return { x: (i % this.nx) - this.hx + 0.5, z: Math.floor(i / this.nx) - this.hz + 0.5 }; }
+  canWalk(x, z) { return this.okIndex(this.index(x, z)); }
+  heightAt(x, z) { return this.heights[this.index(x, z)] ?? 0; }
+
+  /** 가장 가까운 걷기 칸 가운데 (r 칸 안, 없으면 전체에서) */
+  nearest(x, z, r = 12) {
+    let best = null, bd = Infinity;
+    const scan = (list) => {
+      for (const i of list) {
+        const c = this.center(i), d = Math.hypot(c.x - x, c.z - z);
+        if (d < bd) { bd = d; best = c; }
+      }
+    };
+    const near = [];
+    const tx = Math.floor(x + this.hx), tz = Math.floor(z + this.hz);
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+      const i = (tz + dz) * this.nx + (tx + dx);
+      if (tx + dx >= 0 && tx + dx < this.nx && this.okIndex(i)) near.push(i);
+    }
+    scan(near.length ? near : this.cellList);
+    return best;
+  }
+
+  /** 두 점 사이 선분이 지나는 칸이 모두 걷기 칸인가 (칸 경계를 하나씩 따라감 — 모서리를 스치는 칸도 봄) */
+  clear(a, b) {
+    let tx = Math.floor(a.x + this.hx), tz = Math.floor(a.z + this.hz);
+    const ex = Math.floor(b.x + this.hx), ez = Math.floor(b.z + this.hz);
+    const ok = (x, z) => x >= 0 && z >= 0 && x < this.nx && z < this.nz && this.okIndex(z * this.nx + x);
+    if (!ok(tx, tz)) return false;
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const sx = Math.sign(dx), sz = Math.sign(dz);
+    const fx = a.x + this.hx, fz = a.z + this.hz;
+    const tdx = sx ? Math.abs(1 / dx) : Infinity, tdz = sz ? Math.abs(1 / dz) : Infinity;
+    let tmx = sx ? (sx > 0 ? (tx + 1 - fx) : (fx - tx)) * tdx : Infinity;
+    let tmz = sz ? (sz > 0 ? (tz + 1 - fz) : (fz - tz)) * tdz : Infinity;
+    for (let guard = 0; (tx !== ex || tz !== ez) && guard < 4096; guard++) {
+      if (Math.abs(tmx - tmz) < 1e-9) {
+        // 꼭짓점을 정확히 지남: 옆 두 칸도 걸을 수 있어야 (모서리 자르기 금지)
+        if (!ok(tx + sx, tz) || !ok(tx, tz + sz)) return false;
+        tx += sx; tz += sz; tmx += tdx; tmz += tdz;
+      } else if (tmx < tmz) { tx += sx; tmx += tdx; } else { tz += sz; tmz += tdz; }
+      if (!ok(tx, tz)) return false;
+    }
+    return true;
+  }
+
+  /** A* (8방향, 모서리 자르기 금지) → 칸 가운데 점들 · 못 가면 null */
+  route(from, to, maxNodes = 40000) {
+    const s = this.index(from.x, from.z), g = this.index(to.x, to.z);
+    if (!this.okIndex(s) || !this.okIndex(g)) return null;
+    const nx = this.nx, gx = g % nx, gz = (g - gx) / nx;
+    const h = (i) => { const dx = Math.abs((i % nx) - gx), dz = Math.abs(Math.floor(i / nx) - gz); return dx + dz + (SQRT2 - 2) * Math.min(dx, dz); };
+    const cost = new Map([[s, 0]]), prev = new Map();
+    const open = new MinHeap();
+    open.push(s, h(s));
+    let seen = 0;
+    while (open.size) {
+      const c = open.pop();
+      if (c === g) break;
+      if (++seen > maxNodes) return null;
+      const cx = c % nx, cz = (c - cx) / nx, cc = cost.get(c);
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dz) continue;
+        const x = cx + dx, z = cz + dz;
+        if (x < 0 || x >= nx || z < 0 || z >= this.nz) continue;
+        const j = z * nx + x;
+        if (!this.okIndex(j)) continue;
+        if (dx && dz && (!this.okIndex(cz * nx + x) || !this.okIndex(z * nx + cx))) continue;
+        const nc = cc + (dx && dz ? SQRT2 : 1);
+        if (nc < (cost.get(j) ?? Infinity)) { cost.set(j, nc); prev.set(j, c); open.push(j, nc + h(j)); }
+      }
+    }
+    if (!cost.has(g)) return null;
+    const cells = [];
+    for (let c = g; c !== undefined; c = prev.get(c)) cells.push(c);
+    cells.reverse();
+    return this.smooth([from, ...cells.slice(1, -1).map((i) => this.center(i)), to]);
+  }
+
+  /** 곧게 보이는 곳은 건너뛰어 꺾이는 점만 남김 (칸 계단 모양 지그재그를 없앰) */
+  smooth(points) {
+    const out = [points[0]];
+    let i = 0;
+    while (i < points.length - 1) {
+      let j = points.length - 1;
+      while (j > i + 1 && !this.clear(points[i], points[j])) j--;
+      out.push(points[j]);
+      i = j;
+    }
+    return out;
+  }
+}
+
+class MinHeap {
+  constructor() { this.k = []; this.v = []; }
+  get size() { return this.k.length; }
+  push(key, val) {
+    const { k, v } = this;
+    let i = k.length; k.push(key); v.push(val);
+    while (i > 0) { const p = (i - 1) >> 1; if (v[p] <= v[i]) break; [k[p], k[i]] = [k[i], k[p]]; [v[p], v[i]] = [v[i], v[p]]; i = p; }
+  }
+  pop() {
+    const { k, v } = this, top = k[0], lk = k.pop(), lv = v.pop();
+    if (k.length) {
+      k[0] = lk; v[0] = lv;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < k.length && v[l] < v[m]) m = l;
+        if (r < k.length && v[r] < v[m]) m = r;
+        if (m === i) break;
+        [k[m], k[i]] = [k[i], k[m]]; [v[m], v[i]] = [v[i], v[m]]; i = m;
+      }
+    }
+    return top;
+  }
+}
+
+/** 성격(talk 0~100)으로 정하는 돌아다니기 버릇 */
+export function walkHabits(card) {
+  const t = Math.max(0, Math.min(100, Number(card.talk) || 50)) / 100;
+  return {
+    restMin: 20 + (1 - t) * 60,          // 초: 수다쟁이 20 · 과묵 80
+    restMax: 90 + (1 - t) * 330,         // 초: 수다쟁이 90 · 과묵 420
+    nearRadius: 25 + t * 35,             // 가까운 곳 반경
+    farChance: 0.05 + t * 0.15,          // 먼 곳으로 갈 확률
+    spotChance: 0.3,                     // 명소 문 앞으로 갈 확률
+    homeChance: 0.15 + (1 - t) * 0.15,   // 집(처음 자리)으로 돌아갈 확률
+    speedMin: 0.75, speedMax: 1.0,       // 브라우저 걷기 빠르기 대비
+    hesitateChance: 0.12,                // 걷는 중 잠깐 멈칫할 확률 (한 번 걸을 때)
+  };
+}
+
+/**
+ * 사람처럼 돌아다니는 자세 계산기.
+ * step(dt) → { x, y, z, yaw, a: 'walk' | 'idle' }
+ * rng: 0~1 난수 함수 (테스트에서 고정값을 넣는다)
+ */
+export class Wanderer {
+  constructor(grid, card, { rng = Math.random, speed = PLAYER_WALK_SPEED } = {}) {
+    this.grid = grid; this.rng = rng; this.baseSpeed = speed;
+    this.habits = walkHabits(card);
+    const home = grid.nearest(card.spot.x, card.spot.z);
+    this.home = home;
+    this.x = home.x; this.z = home.z;
+    this.yaw = rng() * Math.PI * 2;
+    this.path = null; this.i = 0; this.speed = 0;
+    this.rest = this.rand(5, 20); // 들어오자마자 바로 걷지는 않음
+    this.lookIn = this.rand(4, 12);
+    this.hesitate = null;
+    this.destination = null;
+  }
+
+  rand(a, b) { return a + (b - a) * this.rng(); }
+
+  pickDestination() {
+    const { grid, habits: h } = this;
+    const r = this.rng();
+    if (r < h.homeChance) return { ...this.home, why: 'home' };
+    if (r < h.homeChance + h.spotChance && grid.spots.length) {
+      const s = grid.spots[Math.floor(this.rng() * grid.spots.length)];
+      return { x: s.x, z: s.z, why: s.id };
+    }
+    if (r < h.homeChance + h.spotChance + h.farChance) {
+      const c = grid.center(grid.cellList[Math.floor(this.rng() * grid.cellList.length)]);
+      return { ...c, why: 'far' };
+    }
+    for (let k = 0; k < 20; k++) {
+      const a = this.rng() * Math.PI * 2, d = this.rand(5, h.nearRadius);
+      const x = this.x + Math.cos(a) * d, z = this.z + Math.sin(a) * d;
+      if (grid.canWalk(x, z)) return { x, z, why: 'near' };
+    }
+    return { ...this.home, why: 'home' };
+  }
+
+  startWalk() {
+    for (let k = 0; k < 5; k++) {
+      const to = this.pickDestination();
+      // 칸 가운데 그대로면 줄 맞춰 걷는 것처럼 보여서 도착점을 칸 안에서 조금 흔든다
+      const jittered = { x: to.x + this.rand(-0.35, 0.35), z: to.z + this.rand(-0.35, 0.35) };
+      const end = this.grid.canWalk(jittered.x, jittered.z) ? jittered : to;
+      const path = this.grid.route({ x: this.x, z: this.z }, end);
+      if (path && path.length > 1) {
+        this.path = path; this.i = 1; this.destination = to.why;
+        this.speed = this.baseSpeed * this.rand(this.habits.speedMin, this.habits.speedMax);
+        this.hesitate = this.rng() < this.habits.hesitateChance
+          ? { at: this.rand(0.2, 0.8), for: this.rand(1, 4), done: false } : null;
+        this.walked = 0; this.length = pathLength(path);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  step(dt) {
+    if (this.path) this.walkStep(dt);
+    else this.restStep(dt);
+    return { x: +this.x.toFixed(2), y: this.grid.heightAt(this.x, this.z), z: +this.z.toFixed(2), yaw: +this.yaw.toFixed(2), a: this.path && !this.pausing ? 'walk' : 'idle' };
+  }
+
+  restStep(dt) {
+    this.rest -= dt;
+    this.lookIn -= dt;
+    if (this.lookIn <= 0) { this.yaw += this.rand(-1.2, 1.2); this.lookIn = this.rand(4, 15); } // 서서 가끔 둘러보기
+    if (this.rest <= 0) {
+      if (!this.startWalk()) this.rest = this.rand(10, 30);
+    }
+  }
+
+  walkStep(dt) {
+    if (this.pausing > 0) { this.pausing -= dt; if (this.pausing <= 0) this.pausing = 0; return; }
+    if (this.hesitate && !this.hesitate.done && this.walked >= this.length * this.hesitate.at) {
+      this.hesitate.done = true; this.pausing = this.hesitate.for; this.yaw += this.rand(-0.8, 0.8); return;
+    }
+    let move = this.speed * dt;
+    while (move > 0 && this.path) {
+      const t = this.path[this.i], dx = t.x - this.x, dz = t.z - this.z, d = Math.hypot(dx, dz);
+      if (d > 1e-6) this.yaw = Math.atan2(dx, dz);
+      if (d <= move) {
+        this.x = t.x; this.z = t.z; move -= d; this.walked += d;
+        if (++this.i >= this.path.length) {
+          this.path = null; this.destination = null;
+          this.rest = this.rand(this.habits.restMin, this.habits.restMax);
+          this.lookIn = this.rand(2, 8);
+        }
+      } else {
+        this.x += dx / d * move; this.z += dz / d * move; this.walked += move; move = 0;
+      }
+    }
+  }
+}
+
+export function pathLength(p) {
+  let l = 0;
+  for (let i = 1; i < p.length; i++) l += Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z);
+  return l;
+}
+
+/** 자리 비움 💤 · 친구 수락 버릇 (성격 talk 0~100) */
+export function idleHabits(card) {
+  const t = Math.max(0, Math.min(100, Number(card.talk) || 50)) / 100;
+  return {
+    awayEveryMin: 20 + t * 40,      // 분: 이만큼~2배 사이마다 한 번 자리 비움 (수다쟁이는 덜 자주)
+    awayForMin: [3, 8 + (1 - t) * 17], // 분: 자리 비움 길이 (과묵할수록 길게)
+    acceptDelayMin: [0.5 + (1 - t) * 4.5, 3 + (1 - t) * 37], // 분: 친구 신청 수락까지 (수다쟁이 0.5~3 · 과묵 5~40)
+  };
+}

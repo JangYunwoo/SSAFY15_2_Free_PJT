@@ -13,6 +13,8 @@ import { LearningApp } from './src/components/PhoneLearning.jsx';
 import { learningApi } from './src/api/learningApi.js';
 import { ui } from './src/game/ui.js';
 import { prefs } from './src/game/prefs.js';
+import { i18n } from './src/i18n.js';
+i18n.set(window.locale || 'ko');
 prefs.set('sound.off', window.muted);
 window.tones = [];
 window.AudioContext = class {
@@ -117,4 +119,16 @@ try {
     }
     await page.close();
   }
+  const english = await browser.newPage();
+  await english.goto(origin);
+  await english.evaluate(() => { window.changeTitle = true; window.locale = 'en'; });
+  await english.addScriptTag({ content: bundle.outputFiles[0].text });
+  await english.getByRole('button', { name: 'Claim XP' }).click();
+  const englishDialog = english.getByRole('dialog', { name: 'You earned a new title!' });
+  await englishDialog.waitFor();
+  assert.equal(await englishDialog.getByText('Income bonus +10%').count(), 1);
+  assert.match(await englishDialog.innerText(), /Casinos and lottery are excluded/);
+  await englishDialog.getByRole('button', { name: 'Confirm' }).click();
+  assert.equal(await englishDialog.count(), 0);
+  await english.close();
 } finally { await browser.close(); await new Promise((resolve) => server.close(resolve)); }

@@ -140,6 +140,7 @@ test('Kimssafy conversation and the mission card open the reunion window', () =>
 test('reunion dialog renders the greeting, nickname choices and skip; settings lists story fields with edit and delete', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko');
     const { ReunionDialog } = await vite.ssrLoadModule('/src/components/StoryReunion.jsx');
     const html = renderToStaticMarkup(React.createElement(ReunionDialog, { mode: 'story', name: '민수' }));
     assert.match(html, /야… 민수\? 진짜 너야\?/);

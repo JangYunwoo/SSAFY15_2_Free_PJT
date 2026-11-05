@@ -2,7 +2,7 @@
 //  spine: 중랑천 동쪽 동부간선도로(가장 동쪽 차로) 차도 끝에서 gap 만큼 떨어진 줄 · 장미공원 서쪽 출입구 높이(갈림목)에서 양쪽으로 step 칸마다 같은 수의 아치
 //         (한쪽이라도 다른 길·부지에 닿으면 거기서 양쪽 다 멈춤 → 출입구를 가운데로 좌우 대칭 · 중간에 끊긴 곳 없음)
 //  spur:  갈림목에서 장미공원 서쪽 출입구까지 동쪽으로 뻗는 T자 가지
-//  walks: 공원 밖 둘레 돌길(네 출입구를 이음) + 화랑대 철도공원 출입구까지 돌길 (막다른 곳 없음)
+//  walks: 공원 밖 둘레 돌길(네 출입구를 이음 · 막다른 곳 없음)
 //  각 자리: { x, z, tx, tz, open, pave } (tx, tz = 터널 방향 단위 벡터 · open = 아치를 세움 · pave = 바닥 돌길 (갈림목은 아치 없이 돌길만))
 import { ROSE_TUNNEL as RT } from '../data/roseTunnel.js';
 import { segDist } from './roadData.js';
@@ -72,10 +72,9 @@ export function roseTunnelPlan(roads, sites, door) {
   // 4) T자 가지: 갈림목 → 출입구 (가지 아치는 터널 줄에서 한 칸 띄워 시작)
   const spurLine = [[junction.x, door[1]], [door[0], door[1]]], spurLen = door[0] - junction.x, spur = [];
   for (let d = RT.half + 0.4 + RT.step / 2; d <= spurLen + 1e-6; d += RT.step) spur.push({ x: junction.x + d, z: door[1], tx: 1, tz: 0, open: true, pave: true });
-  // 5) 공원 밖 둘레 돌길 + 화랑대 철도공원 출입구까지 돌길
-  const park = sites.find((s) => s.id === 'rosepark'), hwa = sites.find((s) => s.id === 'hwarangdae'), R = RT.walk.ring, walks = [];
+  // 5) 공원 밖 둘레 돌길
+  const park = sites.find((s) => s.id === 'rosepark'), R = RT.walk.ring, walks = [];
   if (park) walks.push({ name: 'ring', closed: true, half: RT.walk.half, pts: [[park.x - R, park.z - R], [park.x + R, park.z - R], [park.x + R, park.z + R], [park.x - R, park.z + R]] });
-  if (park && hwa?.door) { const hx = hwa.x + hwa.door[0], hz = hwa.z + hwa.door[1]; walks.push({ name: 'hwarangdae', half: RT.walk.half, pts: [[hx, hz - 0.3], [hx, park.z - R], [park.x - R, park.z - R]] }); }
   return { spine, spur, junction, spurLine, line, walks };
 }
 

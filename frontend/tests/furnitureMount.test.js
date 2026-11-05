@@ -88,42 +88,41 @@ test('앉는 자리: 크림 소파 두 자리는 rot 만큼 같이 돌아감', (
   assert.deepEqual(seatsOf(ITEMS.white_toilet, 0, 0, 0), []);
   // 1차 5종 + 2차 원목 철제 사이드 스툴 · 원목 동그라미 스툴 · 화이트 코너 · 1인 소파
   const sittable = shopItemsOf('furniture').filter((f) => seatsOf(f, 0, 0, 0).length).map((f) => f.id).sort();
-  assert.deepEqual(sittable, ['beige_fabric_sofa_1', 'beige_fabric_sofa_2', 'birch_stump_stool', 'cream_mushroom_stool', 'cream_round_l_sofa', 'cream_sofa',
-    'gingham_cushion', 'gingham_cushion_stack', 'green_button_stool', 'iron_wood_bench', 'log_armchair', 'pink_shell_chair',
-    'sunflower_floor_cushion', 'white_button_bench', 'white_corner_sofa', 'white_dining_chair', 'white_single_sofa',
-    'wood_iron_side_stool', 'wood_round_stool']);
+  assert.deepEqual(sittable, ['beige_fabric_sofa_1', 'beige_fabric_sofa_2', 'birch_stump_stool', 'cream_mushroom_stool', 'cream_round_l_sofa', 'cream_sofa', 'gingham_bar_stool',
+    'gingham_cushion', 'gingham_cushion_stack', 'green_button_stool', 'iron_wood_bench', 'log_armchair', 'pink_shell_chair', 'sunflower_floor_cushion',
+    'white_button_bench', 'white_corner_sofa', 'white_dining_chair', 'white_single_sofa', 'white_windsor_chair', 'wood_iron_side_stool',
+    'wood_round_stool']);
   const low = { sunflower_floor_cushion: 0.15, gingham_cushion: 0.15, gingham_cushion_stack: 0.38 }; // 방석은 바닥에 낮게 · 방석 탑은 세 장 높이
   for (const id of sittable) assert.equal(ITEMS[id].seatH, low[id] ?? 0.4, id);
   assert.equal(seatsOf(ITEMS.cream_round_l_sofa, 0, 0, 0).length, 4); // L자 소파: 긴 쪽 셋 + 꺾인 쪽 하나
 });
 
-test('가구 목록: 가구점 154종 (1차 25 · 2차 40 · 3차 29 · 4차 23 · 러그 4종 · 5차 33) · 창문 4종은 홈데코 · 예전 가구 없음 · 바닥에 깔리는(flat) 건 흩어진 종이 · 가죽 슬리퍼', () => {
+test('가구 목록: 가구점 177종 (1차 25 · 2차 40 · 3차 29 · 4차 23 · 러그 4종 · 5차 33 · 6차 23) · 창문 5종은 홈데코 · 예전 가구 없음 · 바닥에 깔리는(flat) 건 흩어진 종이 · 가죽 슬리퍼 · 털 슬리퍼', () => {
   const ids = DEMO_FURNITURE.map((f) => f.id);
-  assert.equal(ids.length, 154);
+  assert.equal(ids.length, 177);
   // 창문은 논현 홈데코에서 팖: 가구점 목록에는 없고 벽걸이 가구 그대로 (보관함 · 배치는 다른 가구와 같음)
-  assert.deepEqual(soldAt('homedecor').map((f) => f.id), ['sage_gingham_window', 'red_gingham_window', 'lace_cafe_window', 'white_frame_window']);
+  assert.deepEqual(soldAt('homedecor').map((f) => f.id), ['sage_gingham_window', 'red_gingham_window', 'lace_cafe_window', 'white_frame_window', 'cream_curtain_rail_window']);
   for (const f of soldAt('homedecor')) { assert.ok(!ids.includes(f.id), f.id); assert.equal(f.kind, 'furniture'); assert.equal(f.mount, 'wall'); }
   assert.deepEqual(ids, shopItemsOf('furniture').map((f) => f.id));
   for (const id of OLD) { assert.ok(!ids.includes(id), id); assert.equal(ITEMS[id], undefined, id); }
-  assert.deepEqual(shopItemsOf('furniture').filter((f) => f.flat).map((f) => f.id), ['scattered_papers', 'leather_slippers']);
+  assert.deepEqual(shopItemsOf('furniture').filter((f) => f.flat).map((f) => f.id), ['scattered_papers', 'leather_slippers', 'white_fur_slippers']);
   const twoByOne = shopItemsOf('furniture').filter((f) => f.size[0] === 2 && f.size[1] === 1).map((f) => f.id).sort();
-  assert.deepEqual(twoByOne, ['antique_chest', 'beige_fabric_sofa_2', 'bonsai_display_table', 'cream_sofa', 'darkwood_wardrobe', 'dried_flower_clip_garland',
-    'iron_wood_bench', 'log_wall_shelf', 'pink_brick_fireplace', 'pink_gas_range', 'pink_kitchen_island', 'pink_panel_dining_table',
-    'side_by_side_fridge', 'star_garland', 'white_cloth_tv_stand', 'white_coffee_table', 'white_dining_table',
-    'white_office_desk', 'white_pink_kitchen_cabinet', 'white_range_hood', 'white_system_kitchen', 'wood_iron_low_table',
-    'wood_iron_tv_stand', 'wood_oval_low_table', 'wood_sunbed', 'wood_wall_hutch', 'wood_writing_desk']);
+  assert.deepEqual(twoByOne, ['antique_chest', 'beige_fabric_sofa_2', 'bonsai_display_table', 'cream_sofa', 'darkwood_wardrobe', 'dried_flower_clip_garland', 'iron_wood_bench',
+    'log_wall_shelf', 'pink_brick_fireplace', 'pink_gas_range', 'pink_kitchen_island', 'pink_panel_dining_table', 'side_by_side_fridge', 'star_garland',
+    'white_cloth_tv_stand', 'white_coffee_table', 'white_dining_table', 'white_office_desk', 'white_pink_kitchen_cabinet', 'white_range_hood',
+    'white_system_kitchen', 'whitewash_oval_table', 'wood_iron_low_table', 'wood_iron_tv_stand', 'wood_oval_low_table', 'wood_sunbed', 'wood_wall_hutch',
+    'wood_white_dining_table', 'wood_white_kitchen_island', 'wood_white_sink', 'wood_writing_desk']);
   assert.deepEqual(ITEMS.cream_round_l_sofa.size, [3, 2]); assert.deepEqual(ITEMS.wood_long_console.size, [3, 1]);
   assert.deepEqual(ITEMS.log_bed_sage_floral.size, [2, 3]); // 통나무 침대: 가로 2 · 깊이 3
   const mounted = (m) => shopItemsOf('furniture').filter((f) => f.mount === m).map((f) => f.id).sort();
-  assert.deepEqual(mounted('rug'), ['autumn_leaf_rug', 'cream_crochet_rug', 'cream_plain_rug', 'white_lace_rug']);
+  assert.deepEqual(mounted('rug'), ['autumn_leaf_rug', 'beige_doily_rug', 'cream_crochet_rug', 'cream_plain_rug', 'olive_knit_round_rug', 'smile_green_round_rug', 'white_lace_rug']);
   assert.deepEqual(mounted('ceiling'), ['hanging_macrame_planter', 'silver_pendant_lamp', 'white_crescent_lamp', 'wood_bird_mobile', 'wood_ring_pendant', 'yellow_crescent_lamp']);
-  assert.deepEqual(mounted('wall'), ['cuckoo_clock', 'dried_flower_clip_garland', 'dried_flower_swag', 'hanging_terrarium', 'kitchen_wall_rail', 'macrame_tapestry',
-    'pinecone_garland', 'star_garland', 'towel_rack', 'wall_cleaning_rack', 'wall_sconce_frill', 'wall_shower',
-    'wall_straw_hat', 'watercolor_frame', 'white_range_hood', 'white_rose_swag', 'white_wall_switch', 'white_wire_wall_shelf',
-    'wood_book_wall_shelf']);
+  assert.deepEqual(mounted('wall'), ['color_poster_frame', 'cuckoo_clock', 'dried_flower_clip_garland', 'dried_flower_swag', 'hanging_terrarium', 'kitchen_wall_rail', 'macrame_tapestry',
+    'pinecone_garland', 'star_garland', 'towel_rack', 'wall_cleaning_rack', 'wall_sconce_frill', 'wall_shower', 'wall_straw_hat', 'watercolor_frame',
+    'white_radiator', 'white_range_hood', 'white_rose_swag', 'white_wall_switch', 'white_wire_wall_shelf', 'wood_book_wall_shelf']);
 });
 
-// 2차 사진에도 있던 1차 가구 6종 · 4차 사진의 수건 라탄 바구니(1차 라탄 바구니) · 5차 사진의 알람시계 · 벽등 · 별 가랜드는 다시 등록하지 않음
+// 2차 사진에도 있던 1차 가구 6종 · 4차 사진의 수건 라탄 바구니(1차 라탄 바구니) · 5차 사진의 알람시계 · 벽등 · 별 가랜드 · 6차 사진의 베이지 2인 소파 · 커피잔 · 깅엄 방석 탑 · 청소도구 걸이 · 드럼 세탁기는 다시 등록하지 않음
 //  두 목록에 한 번씩만 · 이름도 겹치지 않음 · 5차 베이지 책 더미는 책 더미 모형에 색만 바꿈
 test('재사용 가구는 중복 등록되지 않음', () => {
   const custom = JSON.parse(readFileSync(new URL('../../shared/customization.json', import.meta.url), 'utf8')).items.filter((it) => it.slot === 'furniture');
@@ -133,7 +132,8 @@ test('재사용 가구는 중복 등록되지 않음', () => {
     assert.equal(new Set(list.map((f) => f.name)).size, list.length);
   }
   for (const id of ['lily_flower_stand', 'hanging_terrarium', 'cherry_blossom_vase', 'iron_wood_bench', 'wood_iron_wagon', 'wood_iron_drawers', 'rattan_basket',
-    'classic_alarm_clock', 'wall_sconce_frill', 'star_garland']) {
+    'classic_alarm_clock', 'wall_sconce_frill', 'star_garland',
+    'beige_fabric_sofa_2', 'coffee_cup', 'gingham_cushion_stack', 'wall_cleaning_rack', 'drum_washer']) {
     assert.equal(shop.filter((f) => f.id === id).length, 1, id);
     assert.equal(custom.filter((f) => f.id === id).length, 1, id);
   }
@@ -155,17 +155,19 @@ test('png 가 있는 가구는 public/textures/furniture/<png>.png 그림이 있
 // 올려놓기: 소품(tabletop)의 칸이 받침 가구(surface) 칸 안에 다 들어가면 받침 위 층 · 같은 받침 위 소품끼리만 겹침을 봄
 test('올려놓기: 받침 위 소품은 받침과 겹쳐도 되고 소품끼리는 안 됨 · 받침 밖으로 걸치면 바닥 가구', () => {
   const surfaces = shopItemsOf('furniture').filter((f) => f.surface).map((f) => f.id).sort();
-  assert.deepEqual(surfaces, ['antique_chest', 'gingham_cushion_stack', 'green_button_stool', 'pink_brick_fireplace', 'pink_kitchen_island', 'pink_panel_dining_table',
-    'rattan_round_side_table', 'white_cloth_tv_stand', 'white_coffee_table', 'white_deco_cupboard', 'white_dining_table',
-    'white_dish_shelf', 'white_drawer_nightstand', 'white_office_desk', 'white_pink_kitchen_cabinet', 'white_system_kitchen',
-    'wood_iron_drawers', 'wood_iron_low_table', 'wood_iron_wagon', 'wood_long_console', 'wood_oval_low_table', 'wood_round_side_table',
-    'wood_wall_hutch', 'wood_writing_desk']);
+  assert.deepEqual(surfaces, ['antique_chest', 'drum_washer', 'gingham_cushion_stack', 'green_button_stool', 'pink_brick_fireplace', 'pink_kitchen_island',
+    'pink_panel_dining_table', 'rattan_round_side_table', 'white_cloth_tv_stand', 'white_coffee_table', 'white_country_cupboard', 'white_deco_cupboard',
+    'white_dining_table', 'white_dish_shelf', 'white_drawer_nightstand', 'white_mini_fridge', 'white_office_desk', 'white_pink_kitchen_cabinet',
+    'white_system_kitchen', 'whitewash_oval_table', 'wood_iron_drawers', 'wood_iron_low_table', 'wood_iron_wagon', 'wood_long_console',
+    'wood_oval_low_table', 'wood_round_side_table', 'wood_wall_hutch', 'wood_white_dining_table', 'wood_white_kitchen_island', 'wood_white_sink',
+    'wood_writing_desk']);
   const tabletop = shopItemsOf('furniture').filter((f) => f.tabletop).map((f) => f.id).sort();
-  assert.deepEqual(tabletop, ['beige_book_pile', 'carrot_cake', 'classic_alarm_clock', 'coffee_cup', 'cookie_bowl', 'daisy_mini_vase', 'glass_storage_jar',
-    'ink_and_letter', 'lily_vase', 'milk_tea_glass', 'mini_wood_trees', 'open_picture_book', 'photo_frame', 'picnic_basket',
-    'pink_electric_kettle', 'pink_microwave', 'pink_rice_cooker', 'pressed_flower_frame', 'pudding_cake_stand', 'rattan_handbag',
-    'reed_diffuser', 'sheep_mood_lamp', 'strawberry_tart_stand', 'tea_tray_set', 'white_bird_figurine', 'white_flat_tv', 'wood_lantern',
-    'wood_table_lamp', 'yellow_flower_branch_vase']);
+  assert.deepEqual(tabletop, ['beige_book_pile', 'carrot_cake', 'classic_alarm_clock', 'coffee_cup', 'cookie_bowl', 'daisy_mini_vase', 'flower_enamel_pot', 'frog_cake',
+    'glass_storage_jar', 'ink_and_letter', 'lily_vase', 'milk_tea_glass', 'mini_wood_trees', 'olive_folded_clothes', 'open_picture_book',
+    'pattern_paper_shopping_bag', 'photo_frame', 'picnic_basket', 'pink_electric_kettle', 'pink_microwave', 'pink_rice_cooker', 'pressed_flower_frame',
+    'pudding_cake_stand', 'rattan_handbag', 'reed_diffuser', 'sage_dial_phone', 'sage_storage_canisters', 'scrapbook', 'sheep_mood_lamp',
+    'strawberry_tart_stand', 'tea_tray_set', 'wheat_bouquet', 'white_bird_figurine', 'white_flat_tv', 'white_toaster', 'wood_lantern', 'wood_table_lamp',
+    'yellow_flower_branch_vase']);
   for (const id of tabletop) assert.ok(!ITEMS[id].surface && !ITEMS[id].mount, id);
   const itemOf = (id) => ITEMS[id], room = homeRoom(1, 0);
   const console3 = { itemId: 'wood_long_console', x: 0, z: -3.1, rot: 0 }; // 칸 -1.5..1.5 × -3.6..-2.6

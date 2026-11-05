@@ -4,7 +4,8 @@ import { sfx } from '../game/sfx.js';
 import { questApi, newKey } from '../api/questApi.js';
 import { questState, remaining } from '../game/storyQuest.js';
 import { QUEST_LOG_TABS } from '../game/questLogTabs.js';
-import { useStoryGates, autoMoveLockedProps } from './useStoryGates.js';
+import { localizedErrorMessage, useI18n } from '../i18n.js';
+import { englishContent, localizeQuest } from '../i18n/content.js';
 
 // 📖 퀘스트 수첩: 수락·진행·완료 장소 확인과 지도·길 안내·자동이동
 //  HUD 📖 퀘스트 버튼·진행 표시를 누르거나 Q 키로 열고 Esc·Q 로 닫음 · ui.questLog = { tab }
@@ -18,10 +19,10 @@ export default function QuestLog({ engine }) {
   return <Log key={owner || 'guest'} engine={engine} tab={log.tab} code={log.code} />;
 }
 
-const why = (e) => (e?.status === 401 ? '로그인하면 볼 수 있어요. 시작 화면에서 로그인해 주세요.' : e?.message || '불러오지 못했어요');
-const day = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+const why = (e, t) => (e?.status === 401 ? t('questLogLoginRequired') : localizedErrorMessage(e, t, 'questLogLoadFailed'));
 
 function Log({ engine, tab, code }) {
+  const { language, t } = useI18n();
   const routineTab = ['daily', 'repeat'].includes(tab) ? tab : null;
   const [data, setData] = useState({ state: 'loading' }); // { state: loading | ok | error, quests, runs, error }
   const alive = useRef(true);
@@ -45,12 +46,12 @@ function Log({ engine, tab, code }) {
     if (busy) return;
     let stopped = false;
     const load = () => Promise.all([questApi.listQuests(), questApi.myQuestRuns(), questApi.dailyBonus()])
-      .then(([q, r, bonus]) => !stopped && alive.current && setData({ state: 'ok', quests: q || [], runs: r || [], bonus }))
-      .catch((e) => !stopped && alive.current && setData({ state: 'error', error: why(e) }));
+      .then(([q, r, bonus]) => !stopped && alive.current && setData({ state: 'ok', quests: (q || []).map((quest) => localizeQuest(quest, language)), runs: r || [], bonus }))
+      .catch((e) => !stopped && alive.current && setData({ state: 'error', error: e }));
     load();
     const timer = setInterval(load, 30000);
     return () => { stopped = true; clearInterval(timer); };
-  }, [busy]);
+  }, [busy, language]);
 
   const act = async (quest, run) => {
     if (busy) return;
@@ -65,12 +66,12 @@ function Log({ engine, tab, code }) {
       await engine.refreshQuests();
       const [quests, runs, bonus] = await Promise.all([questApi.listQuests(), questApi.myQuestRuns(), questApi.dailyBonus()]);
       if (!alive.current) return;
-      setData({ state: 'ok', quests: quests || [], runs: runs || [], bonus });
-      setMessage(run ? `완료! ${result.grantedCoins}냥을 받았어요.` : '퀘스트를 받았어요. 지도에서 목표 장소를 확인하세요.');
+      setData({ state: 'ok', quests: (quests || []).map((item) => localizeQuest(item, language)), runs: runs || [], bonus });
+      setMessage(run ? t('questLogClaimed', { amount: result.grantedCoins }) : t('questLogAccepted'));
     } catch (error) {
       if (!alive.current) return;
       if (error.status && error.status < 500) keys.current.delete(action);
-      setMessage(why(error));
+      setMessage(why(error, t));
     } finally { if (alive.current) setBusy(false); }
   };
 
@@ -83,22 +84,22 @@ function Log({ engine, tab, code }) {
       const result = await questApi.claimDailyBonus(keys.current.get(action));
       if (!alive.current) return;
       keys.current.delete(action); engine.coinsChanged(result.coinBalance);
-      sfx.gold(); questCompleted({ title: '일일 퀘스트 모두 완료', coins: result.grantedCoins, icon: '🎁' });
+      sfx.gold(); questCompleted({ title: t('questLogDailyComplete'), coins: result.grantedCoins, icon: '🎁' });
       const bonus = await questApi.dailyBonus();
       if (!alive.current) return;
       setData((old) => ({ ...old, bonus }));
-      setMessage(`일일 퀘스트 모두 완료! 추가 보상 ${result.grantedCoins}냥을 받았어요.`);
+      setMessage(t('questLogDailyClaimed', { amount: result.grantedCoins }));
     } catch (error) {
       if (!alive.current) return;
       if (error.status && error.status < 500) keys.current.delete(action);
-      setMessage(why(error));
+      setMessage(why(error, t));
     } finally { if (alive.current) setBusy(false); }
   };
 
   const go = (k) => { if (tab !== k) { sfx.click(); engine.openQuestLog(k); } };
   let body;
-  if (data.state === 'loading') body = <p className="bag-empty">수첩을 펴는 중…</p>;
-  else if (data.state === 'error') body = <p className="bag-empty">{data.error}</p>;
+  if (data.state === 'loading') body = <p className="bag-empty">{t('questLogLoading')}</p>;
+  else if (data.state === 'error') body = <p className="bag-empty">{why(data.error, t)}</p>;
   else {
     const byCode = Object.fromEntries(data.quests.map((q) => [q.code, q]));
     const active = data.runs.filter((r) => ACTIVE.includes(r.status))
@@ -113,28 +114,28 @@ function Log({ engine, tab, code }) {
       done: data.runs.filter((r) => r.status === 'CLAIMED').sort((a, b) => String(b.claimedAt).localeCompare(String(a.claimedAt)))
         .map((r) => <Done key={r.questRunId} run={r} quest={byCode[r.questCode]} />),
     };
-    const empty = { active: '진행 중인 퀘스트가 없어요. "시작 가능"에서 골라 보세요!', open: '지금 시작할 수 있는 퀘스트를 모두 시작했거나 끝냈어요.', done: '아직 끝낸 퀘스트가 없어요.' };
+    const empty = { active: t('questLogEmptyActive'), open: t('questLogEmptyOpen'), done: t('questLogEmptyDone') };
     if (routineTab) {
       const priority = (q) => ({ ready: 1, done: 2 }[questState(q, data.runs).state] || 0);
       const quests = data.quests.filter((q) => q.repeatType === (routineTab === 'daily' ? 'DAILY' : 'UNLIMITED') && (routineTab !== 'daily' || q.dailyAvailable !== false))
         .sort((a, b) => priority(a) - priority(b));
       body = <>
-        {routineTab === 'daily' && data.bonus && <div className="quest-daily-bonus" role="group" aria-label="일일 퀘스트 전체 완료 보상">
-          <span><b>🎁 전체 완료 보상 +{data.bonus.rewardCoins}냥</b><small>{data.bonus.completed}/{data.bonus.total} 완료</small></span>
-          <button type="button" className="btn green" disabled={busy || !data.bonus.eligible} onClick={claimBonus}>{data.bonus.claimed ? '오늘의 추가 보상 수령 완료' : '추가 보상 받기'}</button>
+        {routineTab === 'daily' && data.bonus && <div className="quest-daily-bonus" role="group" aria-label={t('questLogDailyBonusAria')}>
+          <span><b>{t('questLogDailyBonus', { amount: data.bonus.rewardCoins })}</b><small>{t('questLogDailyProgress', { current: data.bonus.completed, total: data.bonus.total })}</small></span>
+          <button type="button" className="btn green" disabled={busy || !data.bonus.eligible} onClick={claimBonus}>{t(data.bonus.claimed ? 'questLogDailyBonusDone' : 'questLogDailyBonusClaim')}</button>
         </div>}
         <ul className="quest-list">{quests.map((q) => <Routine key={q.code} quest={q} runs={data.runs} engine={engine} busy={busy} act={act} />)}</ul></>;
     } else body = lists[tab]?.length ? <ul className="quest-list">{lists[tab]}</ul> : <p className="bag-empty">{empty[tab]}</p>;
   }
 
   return (
-    <div id="questLog" className="panel" role="dialog" aria-label="퀘스트 수첩">
+    <div id="questLog" className="panel" role="dialog" aria-label={t('questLogAria')}>
       <div className="bag-head">
-        <h2>📖 퀘스트 수첩</h2>
-        <button type="button" className="btn shop-x" onClick={() => { sfx.click(); engine.closeQuestLog(); }}>닫기</button>
+        <h2>{t('questLogTitle')}</h2>
+        <button type="button" className="btn shop-x" onClick={() => { sfx.click(); engine.closeQuestLog(); }}>{t('close')}</button>
       </div>
-      <div className="auth-tabs quest-tabs" role="tablist" aria-label="퀘스트 종류">
-        {QUEST_LOG_TABS.map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`chip${tab === k ? ' on' : ''}`} onClick={() => go(k)}>{t}</button>)}
+      <div className="auth-tabs quest-tabs" role="tablist" aria-label={t('questLogTabsAria')}>
+        {QUEST_LOG_TABS.map(([k]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`chip${tab === k ? ' on' : ''}`} onClick={() => go(k)}>{t(`questLogTab${k[0].toUpperCase()}${k.slice(1)}`)}</button>)}
       </div>
       {message && <p className="quest-state" role="status">{message}</p>}
       {body}
@@ -143,6 +144,7 @@ function Log({ engine, tab, code }) {
 }
 
 function Routine({ quest, runs, engine, busy, act }) {
+  const { t } = useI18n();
   const [now, setNow] = useState(Date.now);
   const state = questState(quest, runs), run = state.run;
   const daily = quest.repeatType === 'DAILY', config = quest.objectiveConfig || {};
@@ -154,47 +156,51 @@ function Routine({ quest, runs, engine, busy, act }) {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [waiting]);
-  const status = state.state === 'ready' ? '보상 대기' : state.state === 'active' ? '진행 중' : state.state === 'done' ? '완료' : state.state === 'locked' ? '잠김' : '수락 가능';
+  const status = t(`questLogStatus${state.state[0].toUpperCase()}${state.state.slice(1)}`);
   return <li data-quest-code={quest.code} tabIndex={-1} className={`quest-routine-card ${state.state === 'ready' ? 'ready' : state.state === 'done' ? 'done' : ''}`}>
-    <div className="quest-row"><QuestTitle quest={quest} run={run} engine={engine} /><span className="quest-reward">{quest.rewardCoins}냥</span></div>
-    <div className="quest-routine-meta"><span className={`quest-status ${state.state}`}>{status}</span>{run && <strong>{run.currentCount}/{run.targetCount}</strong>}{!daily && <small>{config.dailyLimit ? `오늘 ${used}/${config.dailyLimit}회` : '반복 가능'}</small>}</div>
+    <div className="quest-row"><QuestTitle quest={quest} run={run} engine={engine} /><span className="quest-reward">{t('questLogNyang', { amount: quest.rewardCoins })}</span></div>
+    <div className="quest-routine-meta"><span className={`quest-status ${state.state}`}>{status}</span>{run && <strong>{run.currentCount}/{run.targetCount}</strong>}{!daily && <small>{config.dailyLimit ? t('questLogTodayCount', { used, limit: config.dailyLimit }) : t('questLogRepeatable')}</small>}</div>
     <p className="quest-state">{quest.description}</p>
     {run && <div className="quest-progress"><i style={{ width: `${Math.min(100, run.currentCount / Math.max(1, run.targetCount) * 100)}%` }} /></div>}
-    <details className="quest-route-details"><summary>장소·길 안내 보기</summary>
-      <Giver code={quest.code} engine={engine} stage={state.state === 'ready' ? '완료·보상 장소' : '수락·완료 장소'} />
+    <details className="quest-route-details"><summary>{t('questLogShowRoute')}</summary>
+      <Giver code={quest.code} engine={engine} stage={t(state.state === 'ready' ? 'questLogRewardLocation' : 'questLogQuestLocation')} />
       {visit(quest) && state.state !== 'done' && state.state !== 'ready' && <Checkpoints quest={quest} run={run} engine={engine} />}
       {!visit(quest) && state.state === 'active' && <CollectionLocations code={quest.code} engine={engine} />}
     </details>
-    {state.state === 'ready' ? <button className="btn green" disabled={busy} onClick={() => act(quest, run)}>보상 받기</button>
+    {state.state === 'ready' ? <button className="btn green" disabled={busy} onClick={() => act(quest, run)}>{t('questClaimReward')}</button>
       : state.state === 'active' ? null
       : state.state === 'done' ? null
-      : state.state === 'locked' ? <p className="quest-lock">선행 퀘스트를 먼저 완료해 주세요</p>
-      : <button className="btn green" disabled={busy || !!waiting} onClick={() => act(quest, null)}>{waiting ? `${Math.ceil((latestClaim + config.cooldownSeconds * 1000 - now) / 1000)}초 후 다시 받기` : '퀘스트 받기'}</button>}
+      : state.state === 'locked' ? <p className="quest-lock">{t('questLogFinishPrerequisite')}</p>
+      : <button className="btn green" disabled={busy || !!waiting} onClick={() => act(quest, null)}>{waiting ? t('questLogRetrySeconds', { seconds: Math.ceil((latestClaim + config.cooldownSeconds * 1000 - now) / 1000) }) : t('questLogAccept')}</button>}
   </li>;
 }
 
 // 누가 주는지 + 지도에서 보기
-function Giver({ code, engine, stage = '수락·완료 장소' }) {
+function Giver({ code, engine, stage }) {
+  const { language, t } = useI18n();
   const g = engine.questGiver(code);
   if (!g) return null;
+  const giver = englishContent(g.giver, { language, code: g.code || g.giver, fallback: 'Quest giver' });
+  const place = englishContent(g.place, { language, code: g.place, fallback: 'Quest location' });
   return (
     <p className="quest-giver">
-      <span>📍 {stage}: {g.place} · {g.giver}</span>
-      <LocationActions x={g.x} z={g.z} label={g.giver} engine={engine} />
+      <span>📍 {stage || t('questLogQuestLocation')}: {place} · {giver}</span>
+      <LocationActions x={g.x} z={g.z} label={giver} engine={engine} />
     </p>
   );
 }
 
 function LocationActions({ x, z, label, engine }) {
-  const gates = useStoryGates();
+  const { t } = useI18n();
   return <span className="quest-location-actions">
-    <button type="button" className="link-btn" onClick={() => { sfx.click(); engine.showOnMap(x, z, label); }}>지도</button>
-    <button type="button" className="link-btn" onClick={() => engine.guideQuestLocation(x, z, label)}>길 안내</button>
-    <button type="button" className="link-btn" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.guideQuestLocation(x, z, label, true)}>{gates.autoMove ? '' : '🔒 '}자동이동</button>
+    <button type="button" className="link-btn" onClick={() => { sfx.click(); engine.showOnMap(x, z, label); }}>{t('questLogMap')}</button>
+    <button type="button" className="link-btn" onClick={() => engine.guideQuestLocation(x, z, label)}>{t('questLogGuide')}</button>
+    <button type="button" className="link-btn" onClick={() => engine.guideQuestLocation(x, z, label, true)}>{t('questLogAutoMove')}</button>
   </span>;
 }
 
 function QuestTitle({ quest, run, engine }) {
+  const { t } = useI18n();
   const locate = () => {
     const active = run && run.status !== 'READY_TO_CLAIM';
     const checkpoint = active && remaining(quest, run)[0];
@@ -203,11 +209,12 @@ function QuestTitle({ quest, run, engine }) {
     const target = checkpoint ? { ...checkpoint.position, label: checkpoint.label } : fruit || (giver && { ...giver, label: giver.giver });
     if (target) engine.showOnMap(target.x, target.z, target.label);
   };
-  return <button type="button" className="link-btn" onClick={locate} title="현재 단계의 퀘스트 장소를 지도에서 확인"><b>{quest.title} 📍</b></button>;
+  return <button type="button" className="link-btn" onClick={locate} title={t('questLogLocateTitle')}><b>{quest.title} 📍</b></button>;
 }
 
 const visit = (quest) => quest?.objectiveConfig?.type === 'VISIT';
-const chain = (quest) => (quest?.chainStep ? <small> · {quest.chainStep}단계</small> : null);
+function Chain({ quest }) { const { t } = useI18n(); return quest?.chainStep ? <small> · {t('questLogChainStep', { step: quest.chainStep })}</small> : null; }
+function Attempt({ number }) { const { t } = useI18n(); return <small> · {t('questLogAttempt', { number })}</small>; }
 
 // 목표 장소 목록: 다녀온 곳 ✓, 남은 곳은 지도에서 보기
 function Checkpoints({ quest, run, engine }) {
@@ -225,52 +232,57 @@ function Checkpoints({ quest, run, engine }) {
 }
 
 function Active({ run, quest, engine }) {
+  const { language, t } = useI18n();
   const ready = run.status === 'READY_TO_CLAIM', pct = Math.min(100, (run.currentCount / run.targetCount) * 100);
-  const giver = engine.questGiver(run.questCode)?.giver || '퀘스트 준 주민';
-  const state = ready ? (visit(quest) ? `목표 장소를 다 찾았어요! ${giver}에게 돌아가세요` : `다 모았어요! ${giver}에게 가져가세요`)
-    : (visit(quest) ? `${run.currentCount} / ${run.targetCount} 곳 도착` : `${run.currentCount} / ${run.targetCount} 모으는 중`);
+  const rawGiver = engine.questGiver(run.questCode)?.giver;
+  const giver = englishContent(rawGiver, { language, code: rawGiver, fallback: t('questLogGiver') }) || t('questLogGiver');
+  const state = ready ? t(visit(quest) ? 'questLogVisitReady' : 'questLogCollectReady', { giver })
+    : t(visit(quest) ? 'questLogVisitProgress' : 'questLogCollectProgress', { current: run.currentCount, target: run.targetCount });
   return (
     <li data-quest-code={run.questCode} tabIndex={-1} className={ready ? 'ready' : ''}>
-      <span className={`quest-kind ${(quest?.repeatType || 'ONCE').toLowerCase()}`}>{quest?.repeatType === 'DAILY' ? '일일' : quest?.repeatType === 'UNLIMITED' ? '반복' : '일반'}</span>
-      <div className="quest-row">{quest ? <QuestTitle quest={quest} run={run} engine={engine} /> : <b>{run.questCode}</b>}{chain(quest)}<span className="quest-reward"><i className="coin" />{run.rewardCoins}</span></div>
+      <span className={`quest-kind ${(quest?.repeatType || 'ONCE').toLowerCase()}`}>{t(quest?.repeatType === 'DAILY' ? 'questKindDaily' : quest?.repeatType === 'UNLIMITED' ? 'questKindRepeat' : 'questKindNormal')}</span>
+      <div className="quest-row">{quest ? <QuestTitle quest={quest} run={run} engine={engine} /> : <b>{run.questCode}</b>}<Chain quest={quest} /><span className="quest-reward"><i className="coin" />{run.rewardCoins}</span></div>
       <div className="quest-progress"><i style={{ width: `${pct}%` }} /></div>
       <p className="quest-state">{state}</p>
       {visit(quest) && !ready ? <Checkpoints quest={quest} run={run} engine={engine} /> : null}
       {!visit(quest) && !ready && <CollectionLocations code={run.questCode} engine={engine} />}
-      <Giver code={run.questCode} engine={engine} stage={ready ? '완료·보상 장소' : '수락·완료 장소'} />
+      <Giver code={run.questCode} engine={engine} stage={t(ready ? 'questLogRewardLocation' : 'questLogQuestLocation')} />
     </li>
   );
 }
 
 // 받은 주민 부탁 한 줄 (수락한 [🙋 부탁 있어?]): 했으면 그 주민에게 다시 말 걸어 알리면 끝 (냥은 서버가 정함)
 function NpcRequest({ quest }) {
+  const { language, t } = useI18n();
   const ready = quest.status === 'READY_TO_CLAIM';
   return (
     <li data-quest-code={quest.code} tabIndex={-1} className={ready ? 'ready' : ''}>
-      <span className="quest-kind daily">부탁</span>
-      <div className="quest-row"><b>{quest.icon} {quest.title}</b></div>
+      <span className="quest-kind daily">{t('questKindRequest')}</span>
+      <div className="quest-row"><b>{quest.icon} {englishContent(quest.title, { language, code: quest.code, fallback: 'Resident request' })}</b></div>
       <div className="quest-progress"><i style={{ width: `${ready ? 100 : 0}%` }} /></div>
-      <p className="quest-state">{quest.next}</p>
+      <p className="quest-state">{englishContent(quest.next, { language, code: `${quest.code}_NEXT`, fallback: ready ? 'Return to the resident.' : 'Complete the resident’s request.' , overrides: { [`${quest.code}_NEXT`]: ready ? 'Return to the resident.' : 'Complete the resident’s request.' } })}</p>
     </li>
   );
 }
 
 function CollectionLocations({ code, engine }) {
+  const { t } = useI18n();
   const locations = engine.questCollectLocations(code);
-  return <div className="quest-state">진행 장소: 농부의마켓 광장 분수 둘레
-    {locations.length ? <ul className="quest-checks">{locations.map((p, i) => <li key={`${p.x}:${p.z}`}><span>과일 수집 장소 {i + 1}</span><LocationActions {...p} engine={engine} /></li>)}</ul>
-      : <p>과일이 다시 나타나면 수집 장소를 안내해요.</p>}
+  return <div className="quest-state">{t('questLogCollectionArea')}
+    {locations.length ? <ul className="quest-checks">{locations.map((p, i) => <li key={`${p.x}:${p.z}`}><span>{t('questLogCollectionSpot', { number: i + 1 })}</span><LocationActions {...p} engine={engine} /></li>)}</ul>
+      : <p>{t('questLogCollectionWaiting')}</p>}
   </div>;
 }
 
 function Open({ quest, locked, engine }) {
+  const { t } = useI18n();
   const target = quest.objectiveConfig?.targetCount;
-  const goal = visit(quest) ? quest.description : (target ? `목표: ${target}개 모아서 가져다주기` : quest.description);
+  const goal = visit(quest) ? quest.description : (target ? t('questLogCollectGoal', { target }) : quest.description);
   return (
     <li className={locked ? 'locked' : ''}>
-      <div className="quest-row">{locked ? <b>🔒 {quest.title}</b> : <QuestTitle quest={quest} engine={engine} />}{chain(quest)}<span className="quest-reward"><i className="coin" />{quest.rewardCoins}</span></div>
-      {goal ? <p className="quest-state">{goal}{quest.repeatType === 'DAILY' ? ' · 하루 한 번 받을 수 있어요' : quest.repeatType === 'UNLIMITED' ? ' · 여러 번 할 수 있어요' : ' · 한 번만 받을 수 있어요'}</p> : null}
-      {locked ? <p className="quest-lock">먼저 '{locked.title}' 퀘스트를 끝내야 열려요</p> : null}
+      <div className="quest-row">{locked ? <b>🔒 {quest.title}</b> : <QuestTitle quest={quest} engine={engine} />}<Chain quest={quest} /><span className="quest-reward"><i className="coin" />{quest.rewardCoins}</span></div>
+      {goal ? <p className="quest-state">{goal}{t(quest.repeatType === 'DAILY' ? 'questLogOnceDaily' : quest.repeatType === 'UNLIMITED' ? 'questLogRepeatMany' : 'questLogOnce')}</p> : null}
+      {locked ? <p className="quest-lock">{t('questLogLockedBy', { title: locked.title })}</p> : null}
       {visit(quest) && !locked ? <Checkpoints quest={quest} run={null} engine={engine} /> : null}
       <Giver code={quest.code} engine={engine} />
     </li>
@@ -278,10 +290,12 @@ function Open({ quest, locked, engine }) {
 }
 
 function Done({ run, quest }) {
+  const { t, formatDate } = useI18n();
+  const claimed = Number.isNaN(new Date(run.claimedAt).getTime()) ? '' : formatDate(new Date(run.claimedAt), { month: 'short', day: 'numeric' });
   return (
     <li className="done">
-      <div className="quest-row"><b>{quest?.title || run.questCode}{chain(quest)}{run.attemptNo > 1 ? <small> · {run.attemptNo}번째</small> : null}</b><span className="quest-reward">+{run.rewardCoins}</span></div>
-      <p className="quest-state">{day(run.claimedAt)} 완료</p>
+      <div className="quest-row"><b>{quest?.title || run.questCode}<Chain quest={quest} />{run.attemptNo > 1 ? <Attempt number={run.attemptNo} /> : null}</b><span className="quest-reward">+{run.rewardCoins}</span></div>
+      <p className="quest-state">{t('questLogCompletedOn', { date: claimed })}</p>
     </li>
   );
 }

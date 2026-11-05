@@ -75,7 +75,7 @@ class CasinoSafetyTest {
         blackjack.create(me, "한도 테이블", null);
         blackjack.action(me, "start", null, null);
         long before = chips(me);
-        for (long amount : new long[] {-100, 0, 9, Long.MAX_VALUE}) {
+        for (long amount : new long[] {-100, -1, 0, Long.MAX_VALUE}) {
             assertThatThrownBy(() -> blackjack.action(me, "bet", amount, "bad-" + amount))
                     .isInstanceOfSatisfying(ApiProblem.class, e -> {
                         assertThat(e.status()).isEqualTo(400);
@@ -87,7 +87,17 @@ class CasinoSafetyTest {
         blackjack.action(me, "bet", 600L, "large-bet");
         assertThat(chips(me)).isEqualTo(before - 600);
         assertThat(blackjack.state(me)).doesNotContainKey("maxWager");
-        assertThat(blackjack.state(me).get("minWager")).isEqualTo(10L);
+        assertThat(blackjack.state(me).get("minWager")).isEqualTo(1L);
+    }
+
+    @Test void blackjack_accepts_a_single_chip_wager() {
+        PlayerPrincipal me = player(1000);
+        blackjack.create(me, "1칩 테이블", null);
+        blackjack.action(me, "start", null, null);
+        long before = chips(me);
+        blackjack.action(me, "bet", 1L, "one-chip");
+        assertThat(chips(me)).isEqualTo(before - 1);
+        assertThat(blackjack.state(me).get("myWager")).isEqualTo(1L);
     }
 
     @Test void client_sent_payout_price_or_outcome_fields_are_ignored() throws Exception {

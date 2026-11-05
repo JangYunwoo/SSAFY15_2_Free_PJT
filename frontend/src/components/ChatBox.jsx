@@ -4,14 +4,18 @@ import { nearBottom } from '../game/chatScroll.js';
 import { EMOTE_LIST } from '../game/emotes.js';
 import { canReport, chatLineReport } from '../api/playerReportApi.js';
 import { openReport, reportHandlers } from '../game/reportTarget.js';
+import { useI18n } from '../i18n.js';
 
 const FADE_MS = 60000; // 닫힌 채팅: 최근 말을 1분 동안 보여 줌
 const SHOWN_LINES = 8; // 닫힌 채팅에 보이는 줄 수
 const MAIN_EMOTES = EMOTE_LIST.filter((e) => e.main), MORE_EMOTES = EMOTE_LIST.filter((e) => !e.main); // 늘 보이는 4개 · 더보기
+// 감정 표현 이름 (emotes.js 의 한국어 이름 → 고른 언어)
+const emoteLabel = (t, { id, label }) => { const key = `chatEmote_${id}`; const text = t(key); return text === key ? label : text; };
 
 // 섬 채팅: Enter로 열고 보내기 · 최근 말은 잠깐 보였다가 사라짐 · 감정 표현 버튼
 export default function ChatBox({ engine }) {
   const chat = useUi((s) => s.chat);
+  const { t } = useI18n();
   const open = useUi((s) => s.chatOpen);
   const hidden = useUi((s) => s.chatHidden);
   const status = useUi((s) => s.net.status);
@@ -36,7 +40,7 @@ export default function ChatBox({ engine }) {
   }, [chat, open]);
 
   if ((status !== 'online' || busy) && !open) return null;
-  if (hidden) return <div id="chatBox" className="hidden"><button type="button" className="pill btn-pill" onClick={() => engine.openChat()}>채팅 켜기 <small>Enter</small></button></div>;
+  if (hidden) return <div id="chatBox" className="hidden"><button type="button" className="pill btn-pill" onClick={() => engine.openChat()}>{t('chatShow')} <small>Enter</small></button></div>;
   const lines = open ? chat : chat.filter((c) => !c.old && now - c.got < FADE_MS).slice(-SHOWN_LINES);
 
   const send = () => { if (text.trim()) engine.say(text); setText(''); engine.closeChat(); };
@@ -60,25 +64,25 @@ export default function ChatBox({ engine }) {
       }
     }}>
       {open && <div className="chat-history-heading">
-        <span>최근 채팅 · {chat.length}/30</span>
-        <button type="button" onClick={() => { setText(''); engine.hideChat(); }}>채팅 숨기기</button>
-        <button type="button" onClick={() => { setText(''); engine.closeChat(); }}>닫기 <small>Esc</small></button>
+        <span>{t('chatRecent', { count: chat.length })}</span>
+        <button type="button" onClick={() => { setText(''); engine.hideChat(); }}>{t('chatHide')}</button>
+        <button type="button" onClick={() => { setText(''); engine.closeChat(); }}>{t('phoneClose')} <small>Esc</small></button>
       </div>}
-      {open && lines.length === 0 && <p className="chat-history-empty">아직 채팅이 없어요. 섬 주민에게 인사를 건네 보세요.</p>}
+      {open && lines.length === 0 && <p className="chat-history-empty">{t('chatEmpty')}</p>}
       {lines.length > 0 && (
-        <ul className="chat-log" ref={logRef} aria-live="polite" aria-label="최근 채팅 기록" tabIndex={open ? 0 : -1} onScroll={(e) => { if (open) stick.current = nearBottom(e.currentTarget); }}>
+        <ul className="chat-log" ref={logRef} aria-live="polite" aria-label={t('chatLogLabel')} tabIndex={open ? 0 : -1} onScroll={(e) => { if (open) stick.current = nearBottom(e.currentTarget); }}>
           {lines.map((c) => {
             // 남의 줄: 오른쪽 클릭 · 길게 누르기 → 🚨 신고. 열린 창에서는 [신고] 버튼도 (닫힌 HUD 에는 없음)
             const pick = chatLineReport(c, { open, member });
             return (
-              <li key={c.key} className={c.mine ? 'mine' : ''} title={!c.mine && canReport(c.id) ? '오른쪽 클릭 · 길게 눌러 신고' : undefined}
+              <li key={c.key} className={c.mine ? 'mine' : ''} title={!c.mine && canReport(c.id) ? t('chatReportHint') : undefined}
                 {...(!c.mine && canReport(c.id) ? reportHandlers(c.id, c.name, c.at) : {})}>
                 <span className="chat-say"><b>{c.name}</b>{c.text}</span>
                 {pick && (
-                  <button type="button" className="chat-report" aria-label={`${c.name} 님 채팅 신고`}
+                  <button type="button" className="chat-report" aria-label={t('chatReportLabel', { name: c.name })}
                     onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.stopPropagation()}
                     onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                    onClick={(e) => { e.stopPropagation(); openReport(pick.id, pick.name, pick.messageAt); }}>신고</button>
+                    onClick={(e) => { e.stopPropagation(); openReport(pick.id, pick.name, pick.messageAt); }}>{t('chatReport')}</button>
                 )}
               </li>
             );
@@ -87,22 +91,22 @@ export default function ChatBox({ engine }) {
       )}
       {open ? (
         <div className="chat-input pill">
-          <input ref={inputRef} type="text" maxLength={80} placeholder="섬 주민 모두에게 말하기 (Enter 보내기 · Esc 닫기)" autoComplete="off" spellCheck={false}
+          <input ref={inputRef} type="text" maxLength={80} placeholder={t('chatPlaceholder')} autoComplete="off" spellCheck={false}
             value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onBlur={onBlur} />
-          <button type="button" className="btn green" onMouseDown={(e) => e.preventDefault()} onClick={send}>보내기</button>
+          <button type="button" className="btn green" onMouseDown={(e) => e.preventDefault()} onClick={send}>{t('chatSend')}</button>
         </div>
       ) : (
         <div className="chat-bar">
-          <button type="button" className="pill btn-pill" onClick={() => engine.openChat()}>💬 채팅 <small>Enter</small></button>
-          {MAIN_EMOTES.map(({ id, icon, label }) => (
-            <button key={id} type="button" className="pill btn-pill emote" title={label} aria-label={label} onClick={() => engine.emote(id)}>{icon}</button>
+          <button type="button" className="pill btn-pill" onClick={() => engine.openChat()}>💬 {t('chatOpen')} <small>Enter</small></button>
+          {MAIN_EMOTES.map((emote) => (
+            <button key={emote.id} type="button" className="pill btn-pill emote" title={emoteLabel(t, emote)} aria-label={emoteLabel(t, emote)} onClick={() => engine.emote(emote.id)}>{emote.icon}</button>
           ))}
-          <button type="button" className={`pill btn-pill emote emote-toggle${more ? ' on' : ''}`} title="감정 표현 더보기" aria-label="감정 표현 더보기" aria-expanded={more} onClick={() => setMore((v) => !v)}>{more ? '✕' : '⋯'}</button>
+          <button type="button" className={`pill btn-pill emote emote-toggle${more ? ' on' : ''}`} title={t('chatMoreEmotes')} aria-label={t('chatMoreEmotes')} aria-expanded={more} onClick={() => setMore((v) => !v)}>{more ? '✕' : '⋯'}</button>
           {more && (
-            <div className="emote-more pill" role="group" aria-label="감정 표현 더보기">
-              {MORE_EMOTES.map(({ id, icon, label }) => (
-                <button key={id} type="button" className="emote-pick" title={label} aria-label={label} onClick={() => { engine.emote(id); setMore(false); }}>
-                  <span>{icon}</span><small>{label}</small>
+            <div className="emote-more pill" role="group" aria-label={t('chatMoreEmotes')}>
+              {MORE_EMOTES.map((emote) => (
+                <button key={emote.id} type="button" className="emote-pick" title={emoteLabel(t, emote)} aria-label={emoteLabel(t, emote)} onClick={() => { engine.emote(emote.id); setMore(false); }}>
+                  <span>{emote.icon}</span><small>{emoteLabel(t, emote)}</small>
                 </button>
               ))}
             </div>
