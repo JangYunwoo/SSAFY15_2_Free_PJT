@@ -160,6 +160,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const news = useUi((s) => (s.social?.unread || 0) + (s.social?.requests || 0) + (s.social?.mail || 0));
   const show = visible && !touring && !photo;
   const place = useUi((s) => s.place);
+  const [residentsOpen, setResidentsOpen] = useState(false); // 주민 목록 시트가 날짜 카드 밑에 붙어 열림 → 카드 아래 모서리를 폄
   const placing = useUi((s) => s.placing);
   const marketCamera = useUi((s) => s.marketCamera);
   const roomView = useUi((s) => s.roomView);
@@ -317,16 +318,16 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   return (
     <section id="hud" style={{ '--hud-scale': hudScale }} className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
       <div className="hud-tl">
-        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 한 카드 → 냥 → 메뉴 → 보이스 (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌) */}
-        <div id="clock" className="hud-where" aria-label={t('hudTimePlace')}>
+        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 · 같은 섬 주민 수 한 카드 → 냥 → 메뉴 → 보이스 (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌)
+            주민 수를 누르면 목록 시트가 카드 밑에 이어 붙음 (ResidentsPanel) */}
+        <div id="clock" className={`hud-where${residentsOpen ? ' residents-open' : ''}`} aria-label={t('hudTimePlace')}>
           <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.date?.replace(/ · 동글서울$/, '')}</small></div>
-          <span id="zoneP"><span id="area">{inside ? t('hudIndoors') : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
+          <span id="zoneP"><span id="area">{inside ? t('hudIndoors') : hud.area}</span><span className="zone-name">{inside ? place : hud.zone}</span><ResidentsPanel engine={engine} onOpenChange={setResidentsOpen} /></span>
         </div>
         <div className="hud-status-row" aria-label={t('hudStatusAria')}>
           <button type="button" className="pill btn-pill" id="bell" title={t('hudOpenWallet')} onClick={() => engine?.openBag('coins')}><span className="coin" /><b>{coins.toLocaleString()}</b> {t('currency')}
             {server === 'offline' && <em className="offline" title={t(account ? 'hudOfflineMemberTitle' : 'hudOfflineGuestTitle')}>{t(account ? 'loginRequired' : 'hudGuestPlay')}</em>}
           </button>
-          <ResidentsPanel engine={engine} />
         </div>
         <HudMenu menuRef={worldMenu} onToggle={fitWorldMenu}>
           <summary className="pill btn-pill hud-menu-toggle"><span className="hud-ico" aria-hidden="true">☰</span>{t('hudMenu')}
