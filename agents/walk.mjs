@@ -161,9 +161,9 @@ class MinHeap {
 export function walkHabits(card) {
   const t = Math.max(0, Math.min(100, Number(card.talk) || 50)) / 100;
   return {
-    restMin: 20 + (1 - t) * 60,          // 초: 수다쟁이 20 · 과묵 80 (길가 · 집에서 쉬기)
-    restMax: 90 + (1 - t) * 330,         // 초: 수다쟁이 90 · 과묵 420
-    spotRestMin: 60, spotRestMax: 240 + (1 - t) * 240, // 초: 명소 앞에 머무는 시간
+    restMin: 5 + (1 - t) * 5,            // 초: 수다쟁이 5 · 과묵 10 (길가 · 집에서 쉬기)
+    restMax: 20 + (1 - t) * 20,          // 초: 수다쟁이 20 · 과묵 40
+    spotRestMin: 15, spotRestMax: 40 + (1 - t) * 20, // 초: 명소 앞에 머무는 시간 (수다쟁이 15~40 · 과묵 15~60)
     nearRadius: 8 + t * 12,              // 바로 근처로 자리 옮기기 반경
     nearChance: 0.1,                     // 바로 근처로 갈 확률 (드물게)
     homeChance: 0.1 + (1 - t) * 0.1,     // 집(처음 자리)으로 돌아갈 확률
@@ -187,7 +187,7 @@ export class Wanderer {
     this.x = home.x; this.z = home.z;
     this.yaw = rng() * Math.PI * 2;
     this.path = null; this.i = 0; this.speed = 0;
-    this.rest = this.rand(5, 20); // 들어오자마자 바로 걷지는 않음
+    this.rest = this.rand(3, 10); // 들어오자마자 바로 걷지는 않음
     this.lookIn = this.rand(4, 12);
     this.hesitate = null;
     this.destination = null;
@@ -256,9 +256,12 @@ export class Wanderer {
   }
 
   step(dt) {
+    const x0 = this.x, z0 = this.z, moving = this.path && !this.pausing ? (this.running ? 'run' : 'walk') : null;
     if (this.path) this.walkStep(dt);
     else this.restStep(dt);
-    const a = this.path && !this.pausing ? (this.running ? 'run' : 'walk') : (this.anim || 'idle');
+    // 도착한 바로 그 틱도 움직였으면 걷는 동작으로 (서 있는 자세로 미끄러지지 않게)
+    const moved = Math.hypot(this.x - x0, this.z - z0) > 1e-6;
+    const a = this.path && !this.pausing ? (this.running ? 'run' : 'walk') : moved && moving ? moving : (this.anim || 'idle');
     return { x: +this.x.toFixed(2), y: this.grid.heightAt(this.x, this.z), z: +this.z.toFixed(2), yaw: +this.yaw.toFixed(2), a };
   }
 
@@ -267,7 +270,7 @@ export class Wanderer {
     this.lookIn -= dt;
     if (this.lookIn <= 0 && !this.anim) { this.yaw += this.rand(-1.2, 1.2); this.lookIn = this.rand(4, 15); } // 서서 가끔 둘러보기
     if (this.rest <= 0 && this.autopilot) {
-      if (!this.startWalk()) this.rest = this.rand(10, 30);
+      if (!this.startWalk()) this.rest = this.rand(5, 15);
     }
   }
 
@@ -289,7 +292,7 @@ export class Wanderer {
             // 명소 앞: 건물 쪽을 보고 좀 오래 (구경 · 콘텐츠 앞에 선 유저처럼)
             this.yaw = Math.atan2(this.lookAt.x - this.x, this.lookAt.z - this.z);
             this.rest = this.rand(this.habits.spotRestMin, this.habits.spotRestMax);
-            this.lookIn = this.rand(15, 40);
+            this.lookIn = this.rand(8, 20);
           } else {
             this.rest = this.rand(this.habits.restMin, this.habits.restMax);
             this.lookIn = this.rand(2, 8);
