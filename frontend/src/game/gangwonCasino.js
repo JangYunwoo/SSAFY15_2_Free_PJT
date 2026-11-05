@@ -49,7 +49,7 @@ export function buildGangwonCasino(world) {
   // 유리 로비까지 건물 몸체로 취급한다. 상호작용은 정문 바깥의 실제 땅 위에서 한다.
   world.addCollider(CASINO_COLLIDER);
   world.interactables.push(CASINO_INTERACTION);
-  world.landmarkPins?.push({ name: '강원 아일랜드 카지노', x, z,
+  world.landmarkPins?.push({ name: '크림슨 카지노', x, z,
     a: { x, z, y: 11.5, hw: 11, hd: 8 } });
 
   // 선착장 도착 광장 바로 앞 음악 분수쇼 호수 (길은 호수 양옆으로 돌아 카지노 앞 산책로로 이어짐)

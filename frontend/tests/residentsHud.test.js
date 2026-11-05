@@ -4,11 +4,13 @@ import { readFileSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-// 👥 주민 수는 왼쪽 위 날짜 카드 아랫줄(구 이름 오른쪽)에 고정 · 냥 줄에는 없음
+// 👥 주민 수는 왼쪽 위 날짜 카드 안 (구 이름 다음 줄) · 냥 줄에는 없음
 test('resident count lives in the clock card next to the district, not in the coin row', () => {
   const hud = read('../src/components/WorldHud.jsx');
   const at = hud.indexOf('<span id="zoneP">'), zone = hud.slice(at, hud.indexOf('\n', at)); // 구 이름 줄 (한 줄)
   assert.match(zone, /className="zone-name"/);
+  assert.match(zone, /<span id="zoneP"><ZonePin \/><span className="zone-name">/, 'drawn pin in front of the place name');
+  assert.doesNotMatch(zone, /id="area"/, 'no 강북 · 강남 · 실내 chip: the place name alone is enough and stays on one row');
   assert.match(zone, /<ResidentsPanel engine=\{engine\} onOpenChange=\{setResidentsOpen\} \/>/);
   const row = hud.slice(hud.indexOf('className="hud-status-row"'), hud.indexOf('<HudMenu'));
   assert.doesNotMatch(row, /ResidentsPanel/);
@@ -26,7 +28,12 @@ test('the resident list is a sheet under the card that closes on outside press o
   assert.match(panel, /closest\('\.hud-where'\)/, 'pressing inside the card (chip or sheet) keeps it open');
   const css = read('../src/styles/style.css');
   assert.match(css, /#clock \.residents-sheet \{ position: absolute; top: calc\(100% - 24px\); left: 0; right: 0; z-index: -2;/, 'tucked under the card, same width');
-  assert.match(css, /#clock \{ width: 300px; max-width: 100%;/, 'card width is fixed (no resizing as time · date · district change)');
+  assert.match(css, /#clock \{ width: max-content; max-width: 100%;/, 'card hugs the time · date row');
+  assert.match(css, /\.hud-when em \{[^}]*font-variant-numeric: tabular-nums;/, 'digits keep their width so the card does not wobble every minute');
+  assert.match(css, /#zoneP \{[^}]*flex-wrap: wrap;[^}]*contain: inline-size;/, 'the district row never widens the card; long names end in …');
+  assert.match(css, /#zoneP \.residents-anchor \{ flex: 1 0 100%;/, 'resident count sits on its own row under the district');
+  assert.match(css, /#hud #clock #zoneP, #hud #clock #zoneP > \.zone-name \{ white-space: nowrap; overflow-wrap: normal; \}/, 'district names are not broken mid-word');
+  assert.doesNotMatch(css, /#hud #clock \{ width: 236px; \}/, 'narrow screens hug the clock row too');
   assert.doesNotMatch(css, /#clock > \* \{ position: relative; \}/, 'sheet is positioned against the card, not the inner row');
   assert.match(css, /#clock::before \{[^}]*background: var\(--panel\);/, 'card background is a layer above the sheet');
   assert.match(css, /@keyframes residents-sheet-in \{ from \{ clip-path: inset\(0 0 100% 0\); \}/, 'unrolls from the top');

@@ -4021,7 +4021,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const farmStepTarget = (kind) => {
     const shop = kind === 'farm_seeds' || kind === 'farm_land';
     const door = shop ? FARM_SHOP_DOOR : { x: FARM_TOWER_DOOR.x, z: FARM_TOWER_DOOR.retZ };
-    return { place: { x: door.x, z: door.z, name: shop ? '농장 상점' : '🌱 농장 빌딩' },
+    return { place: { x: door.x, z: door.z, name: shop ? '농장 상점' : '농장 빌딩' },
       tip: kind === 'farm_land' ? '주인에게 말을 걸어 텃밭을 분양받으세요'
         : shop ? '주인에게 말을 걸어 씨앗을 사세요'
         : kind === 'farm_plant' ? '엘리베이터로 내 텃밭 층에 가서 씨앗을 심고 물을 주세요'

@@ -37,7 +37,7 @@ export function buildFarmIsland(world) {
     a: { x: px, z: pz, y: 2.5, hw: (FARM_PLAZA.x1 - FARM_PLAZA.x0) / 2, hd: (FARM_PLAZA.z1 - FARM_PLAZA.z0) / 2 }, // 라벨은 광장 위 (빌딩 정면을 가리지 않게)
   });
   world.landmarkPins?.push({
-    id: 'farm-tower', name: '🌱 농장 빌딩', x: FARM_TOWER_DOOR.x, z: FARM_TOWER_DOOR.retZ,
+    id: 'farm-tower', name: '농장 빌딩', x: FARM_TOWER_DOOR.x, z: FARM_TOWER_DOOR.retZ,
     a: { x: FARM_TOWER.x, z: FARM_TOWER.z, y: FARM_TOWER_MIN_FLOORS * FARM_TOWER.floorHeight + 1, hw: FARM_TOWER.w / 2, hd: FARM_TOWER.d / 2 },
   });
 }
