@@ -1506,6 +1506,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (e.code === 'Space' && e.target.id === 'prompt' && (mode === 'interior' || dialog || firstTut?.phase === 'cutscene')) {
       e.preventDefault(); return; // 포커스가 남아 있어도 버튼의 기본 클릭으로 상호작용하지 않는다.
     }
+    hudInput = homePanelKey(e) || hudInput; // 가구 배치 판의 카드 · 탭에 포커스가 남아도 WASD · R · Delete 는 방으로
     if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape' && !hudInput
       && !(e.target.id === 'prompt' && e.code === 'KeyE')
       && !(mode==='construction' && (MOVE_KEYS.includes(e.code)||e.code==='KeyE'))) return;
@@ -2585,8 +2586,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else if (e.code === 'KeyT' && interior.placing.it.tabletop) shelfToast(interior.shelfPlacing());
     else if (['KeyE', 'Enter'].includes(e.code)) { e.preventDefault(); void placeHere(); }
     else if (e.code === 'Escape') { interior.cancelPlacing(); ui.set({ placing: null }); }
-    else if (e.code === 'Delete' || e.code === 'Backspace') { interior.discardPlacing(); ui.set({ placing: null }); }
+    else if (e.code === 'Delete' || e.code === 'Backspace') { e.preventDefault(); removeHomePlacing(); }
     else return false;
+    return true;
+  }
+  // 판(#shopPanel)의 단추에 포커스가 남은 채 누른 방 키 (WASD · 방향키 · R · T · Delete): 단추 대신 게임 화면으로 돌려 받음
+  //  E · Enter · Space 는 단추 누르기로 남겨 둠
+  function homePanelKey(e) {
+    if (ui.get().shop?.kind !== 'homeEdit' || !interior?.draft || e.ctrlKey || e.altKey || e.metaKey) return false;
+    if (!/^(BUTTON|SUMMARY)$/.test(e.target?.tagName) || !e.target.closest?.('#shopPanel')) return false;
+    if (!MOVE_KEYS.includes(e.code) && !['KeyR', 'KeyT', 'Delete', 'Backspace'].includes(e.code)) return false;
+    e.preventDefault();
+    canvas.focus({ preventScroll: true });
     return true;
   }
   // 같은 방 다른 주민이 앉은 좌석 높이: (x, z) 에서 0.5 안에 있는 가장 가까운 내 집 좌석 (없으면 null → 기본 높이)
@@ -2735,6 +2746,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return;
     }
     if (room.movePlacingTo(nx, ny)) sfx.click();
+  }
+  // 집어 든 (또는 새로 띄운) 가구를 방에서 뺌 = 회수 (가구점 놓아 보기의 Delete 처럼 · 배치 확정 때 저장)
+  function removeHomePlacing() {
+    const room = interior;
+    if (!room?.draft || !room.placing || room.placementSaving) return false;
+    const name = room.placing.it.name;
+    room.discardPlacing();
+    ui.set({ placing: null });
+    sfx.click(); toast(`${name}을(를) 뺐어요. 배치 확정을 누르면 저장돼요.`);
+    return true;
   }
   function resetHomeDraft() {
     const room = interior;
@@ -6630,6 +6651,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 회원 집 가구 배치 (한 번에 확정): 가구 고르기 · 처음으로 · 배치 확정 · 판이 가린 화면 몫 알리기
     homeEditPlace: (itemId) => placeHomeItem(itemId),
     homeEditReset() { resetHomeDraft(); },
+    homeEditRemove() { removeHomePlacing(); canvas.focus({ preventScroll: true }); },
     homeEditCommit: () => commitHomeEdit(),
     homeEditDraft: () => !!interior?.draft,
     homeEditPanel(open) {

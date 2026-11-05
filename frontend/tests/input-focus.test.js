@@ -26,7 +26,7 @@ function fixture(mode = 'world') {
     hideHint() {}, jump: () => actions.push('jump'), interact: () => actions.push('interact'),
     api: { requestExit() { state.exitConfirm = true; actions.push('requestExit'); } },
     interactInside: () => actions.push('inside'), standUp: () => actions.push('stand'),
-    placeHere: () => actions.push('place'), advanceFirstTutorial: () => actions.push('tutorial'),
+    placeHere: () => actions.push('place'), advanceFirstTutorial: () => actions.push('tutorial'), homePanelKey: () => false,
     save: { member: false }, npcMic: { cancel() {} }, npcSpeaker: { stop() {} }, clearInterval() {},
   };
   vm.createContext(context);

@@ -270,13 +270,20 @@ function Bank({ engine, player }) {
 
 // 내 집: 가진 가구 놓기 (회원 집은 그 집의 기본 가구 개수만큼) · 고르면 바로 놓기 시작 (따로 '배치하기' 단추 없음)
 //  회원 집: 가구점 '내 집에 놓아 보기'처럼 판은 왼쪽 · 방은 판 옆 남은 곳 · 판을 연 채로 여러 가구를 놓고 배치 확정으로 한 번에 저장 (E 없이)
+//   놓인 가구 빼기 = 클릭해서 집고 Delete (따로 회수 목록 없음)
 function HomeEdit({ engine, player }) {
   const [category, setCategory] = useFurnitureCategory();
   const [busy, setBusy] = useState(false);
   const home = useUi((s) => s.home);
   const placing = useUi((s) => s.placing);
   const draft = !!home && !!engine.homeEditDraft?.();
-  useEffect(() => { if (!draft) return undefined; engine.homeEditPanel(true); return () => engine.homeEditPanel(false); }, [engine, draft]);
+  // 판이 가린 왼쪽을 빼고 남은 곳에 방 (창 크기가 바뀌면 다시)
+  useEffect(() => {
+    if (!draft) return undefined;
+    const aim = () => engine.homeEditPanel(true);
+    aim(); const frame = requestAnimationFrame(aim); addEventListener('resize', aim);
+    return () => { cancelAnimationFrame(frame); removeEventListener('resize', aim); engine.homeEditPanel(false); };
+  }, [engine, draft]);
   const inv = home ? home.allowance : player.inventory || {}, house = home ? engine.homeLayout() : player.house || [];
   const placed = (id) => house.filter((h) => h.itemId === id).length + (draft && placing?.itemId === id ? 1 : 0);
   // 회원 집: 다 놓은 가구도 목록에 (놓는 중인 마지막 하나가 사라지지 않게) · 그 밖: 더 놓을 수 있는 가구만
@@ -305,8 +312,14 @@ function HomeEdit({ engine, player }) {
     <>
       <p className="shop-desc">가구를 누르면 방에 바로 나타나요. 여러 가구를 놓아 두고 배치 확정을 누르면 한 번에 저장돼요.</p>
       <p className="shop-hint">{placing
-        ? `${placing.name} 놓는 중 · 바닥 클릭 또는 WASD로 옮기기 · R 돌리기${placing.tabletop ? ' · T 선반 단' : ''} · 다른 가구를 고르면 그 자리에 놓여요 · Esc 그만 · Delete 빼기`
-        : '아래에서 가구를 누르면 방에 나타나요. 놓인 가구를 클릭하면 다시 옮길 수 있어요. WASD로 방을 둘러봐요.'}</p>
+        ? `${placing.name} 놓는 중 · 바닥 클릭 또는 WASD로 옮기기 · R 돌리기${placing.tabletop ? ' · T 선반 단' : ''} · 다른 가구를 고르면 그 자리에 놓여요 · Delete 빼기 · Esc 그만`
+        : '아래에서 가구를 누르면 방에 나타나요. 놓인 가구를 클릭해 옮기고, Delete를 누르면 빠져요. WASD로 방을 둘러봐요.'}</p>
+      {placing && <div className="home-edit-tools" role="group" aria-label={`${placing.name} 놓기`}>
+        <button type="button" className="btn" onClick={() => engine.rotatePlacing()}>R 돌리기</button>
+        {placing.tabletop && <button type="button" className="btn" onClick={() => engine.shelfPlacing()}>T 선반 단</button>}
+        <button type="button" className="btn" onClick={() => engine.homeEditRemove()}>Delete 빼기</button>
+        <button type="button" className="btn" onClick={() => engine.cancelPlacing()}>그만</button>
+      </div>}
       <section className="fit-tried" aria-label="방에 놓인 가구">
         <div className="fit-tried-head"><b>{home.name} · 놓인 가구 {house.length + (placing ? 1 : 0)}개</b>
           <button type="button" className="btn" disabled={busy} onClick={() => act(() => engine.homeEditReset())}>처음으로</button></div>
@@ -316,7 +329,6 @@ function HomeEdit({ engine, player }) {
         </div>
       </section>
       {cards}
-      {house.length > 0 && <div><p>놓인 가구 빼기</p>{house.map((item, index) => <button type="button" className="btn" key={index} disabled={busy} onClick={() => act(() => engine.recallFurniture(index))}>{ITEMS[item.itemId]?.name || item.itemId} 빼기</button>)}</div>}
     </>
   );
 }
