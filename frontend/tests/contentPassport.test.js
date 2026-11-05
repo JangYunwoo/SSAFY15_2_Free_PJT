@@ -53,6 +53,9 @@ test('메인 미션 카드는 진행이 바뀌면 여권을 다시 불러오도�
   assert.match(card, /useUi\(\(s\) => s\.passportOpen\)/);
   const hud = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
   assert.match(hud, /ui\.set\(\{ passportOpen: Date\.now\(\) \}\)}>\{t\('hudContentPassport'\)\}/);
+  assert.match(hud, /const canOpenPassport = !inside && !casino && !firstTutorial && storySnapshot\?\.enabled && storySnapshot\.enrolled/);
+  assert.match(card, /!passportOpen && \(tutorial \|\| hideMission\)/);
+  assert.match(card, /passportOpen \? '닫기'/);
   assert.match(source, /\[open, refreshKey, api\]/);
   assert.match(source, /api\.passport\(\)/);
 });
