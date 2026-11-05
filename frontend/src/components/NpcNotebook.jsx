@@ -4,7 +4,6 @@ import { sfx } from '../game/sfx.js';
 import { npcApi } from '../api/npcApi.js';
 import { NOTEBOOK_KEY, cardChips, notebookCards, sortCards } from '../game/npcNotebook.js';
 import Portrait from './Portrait.jsx';
-import { useStoryGates, autoMoveLockedProps } from './useStoryGates.js';
 
 // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J 키나 폰의 [주민] 으로 열고 Esc · J 로 닫음 · ui.npcBook = { code? }
 //  16명 카드 — 생김새 · 이름 · 지금 하는 일 · 있는 곳 · 친밀도 배지와 다음 단계까지 막대 · 경력 칩 · [길 안내] [자동이동] [지도] · 알게 된 것 ▾ · [편집] (내 화면만, 14-3)
@@ -94,7 +93,6 @@ function SharedStories({ stories, onChange }) {
 }
 
 function Card({ card, engine }) {
-  const gates = useStoryGates();
   const [open, setOpen] = useState(false);
   const chips = cardChips(card.career, card.life, card.quest); // 레벨 · 어제 결과 · 장 · 집 · 인생 목표를 칩으로
   return (
@@ -118,7 +116,7 @@ function Card({ card, engine }) {
       <div className="npc-card-actions">
         {card.canGuide ? <>
           <button type="button" className="npc-act primary" onClick={() => engine.guideToNpc(card.code)}>길 안내</button>
-          <button type="button" className="npc-act" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.guideToNpc(card.code, true)}>{gates.autoMove ? '' : '🔒 '}자동이동</button>
+          <button type="button" className="npc-act" onClick={() => engine.guideToNpc(card.code, true)}>자동이동</button>
           <button type="button" className="npc-act" onClick={() => { sfx.click(); engine.showNpcOnMap(card.code); }}>지도</button>
         </> : <small className="npc-card-away">섬에서 아직 안 보여요</small>}
         <button type="button" className="npc-card-facts" aria-expanded={open} onClick={() => { sfx.click(); setOpen((o) => !o); }}>

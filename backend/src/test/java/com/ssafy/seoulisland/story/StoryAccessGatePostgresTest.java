@@ -50,26 +50,27 @@ class StoryAccessGatePostgresTest {
     }
 
     @Test
-    void newPlayerHasNeitherAutoMoveNorGarage() {
+    void newPlayerHasAutoMoveButNoGarage() {
         assertThatThrownBy(() -> gate.requireGarage(playerId))
                 .isInstanceOfSatisfying(ApiV1Exception.class, e -> {
                     assertThat(e.code()).isEqualTo(ErrorCode.INVALID_STATE_TRANSITION);
                     assertThat(e.details()).containsEntry("reason", "STORY_GARAGE_LOCKED");
                 })
                 .hasMessageContaining("서울 상경");
-        assertThat(story.get(playerId).unlockedContent()).doesNotContain(StoryAccessGate.AUTO_MOVE, StoryAccessGate.GARAGE);
+        // 자동 이동은 지도 기능이라 처음부터 열림 (2026-11-05)
+        assertThat(story.get(playerId).unlockedContent()).contains(StoryAccessGate.AUTO_MOVE).doesNotContain(StoryAccessGate.GARAGE);
     }
 
     @Test
-    void finishingTheWalkingRaceOpensGarageButKeepsAutoMoveLocked() {
+    void finishingTheFirstStageOpensGarage() {
         // 2단계 첫 자동차: 1단계를 마치면(면허 단계부터) 차고가 열린다
         moveTo(2, "GET_DRIVING_LICENSE"); // 면허가 없으면 CREATE_STARTER_VEHICLE 은 reconcile 이 면허 단계로 돌려보낸다
         assertThatCode(() -> gate.requireGarage(playerId)).doesNotThrowAnyException();
-        assertThat(story.get(playerId).unlockedContent()).contains(StoryAccessGate.GARAGE).doesNotContain(StoryAccessGate.AUTO_MOVE);
+        assertThat(story.get(playerId).unlockedContent()).contains(StoryAccessGate.GARAGE, StoryAccessGate.AUTO_MOVE);
     }
 
     @Test
-    void completingTheFirstCarStageOpensAutoMove() {
+    void laterChaptersKeepGarageAndAutoMove() {
         moveTo(3, "RIDE_TO_BORI");
         assertThatCode(() -> gate.requireGarage(playerId)).doesNotThrowAnyException();
         assertThat(story.get(playerId).unlockedContent()).contains(StoryAccessGate.GARAGE, StoryAccessGate.AUTO_MOVE);

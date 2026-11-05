@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useUi } from '../game/ui.js';
-import { useStoryGates, autoMoveLockedProps } from './useStoryGates.js';
 import { useI18n } from '../i18n.js';
 import { localizePlace } from '../i18n/content.js';
 
@@ -11,7 +10,6 @@ export default function MapSearch({ engine }) {
   const [active, setActive] = useState(-1);
   const mapPick = useUi((s) => s.mapPick);
   const storyTutorial = useUi((s) => s.storyMapTutorial);
-  const gates = useStoryGates();
   const results = (engine?.searchMap(query) || []).map((place) => localizePlace(place, language));
   const selectedPlace = localizePlace(selected, language);
   const searching = !!query.trim() && !selected && !mapPick;
@@ -64,7 +62,7 @@ export default function MapSearch({ engine }) {
       {selected && !mapPick && <div className="map-search-selected">
         <div role="status">📍 {selectedPlace.name} <span>{selectedPlace.cat}</span></div>
         <button type="button" disabled={storyTutorial && !storyTutorial.ready} className={`btn green${storyTutorial ? ' story-map-guide-button' : ''}`} onClick={() => engine.startNavigation(selected.id)}>{t(storyTutorial && !storyTutorial.ready ? 'mapCheckingRemi' : 'mapGuideSelected')}</button>
-        {!storyTutorial && <button type="button" className="btn green" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.startAutoWalk(selected.id)}>{gates.autoMove ? '' : '🔒 '}{t('mapAutoMoveSelected')}</button>}
+        <button type="button" disabled={storyTutorial && !storyTutorial.ready} className={`btn green${storyTutorial ? ' story-map-guide-button' : ''}`} onClick={() => engine.startAutoWalk(selected.id)}>{t('mapAutoMoveSelected')}</button>
       </div>}
       {mapPick && <div className={`map-search-selected map-pick${mapPick.error ? ' error' : ''}`}>
         <div role="status" aria-live="polite">
@@ -73,7 +71,7 @@ export default function MapSearch({ engine }) {
         </div>
         <div className="map-pick-actions">
           {Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick()}>{t(mapPick.sea ? 'mapBoatGuideHere' : 'mapGuideHere')}</button>}
-          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.confirmMapPick(true)}>{gates.autoMove ? '' : '🔒 '}{t(mapPick.sea ? 'mapBoatAutoMove' : 'mapAutoMoveHere')}</button>}
+          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick(true)}>{t(mapPick.sea ? 'mapBoatAutoMove' : 'mapAutoMoveHere')}</button>}
           <button type="button" className="btn" onClick={() => engine.cancelMapPick()}>{t('cancel')}</button>
         </div>
       </div>}
