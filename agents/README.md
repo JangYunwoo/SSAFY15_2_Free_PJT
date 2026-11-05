@@ -3,7 +3,11 @@
 설계: [docs/designs/ai-agent-users.md](../docs/designs/ai-agent-users.md)
 
 화면 없는 브라우저다. `cards/` 의 카드(에이전트 설정표)마다 보통 유저처럼 로그인해서 섬에 들어간다.
-지금은 **2단계** — 들어가서 길 따라 돌아다니고(`walk.mjs`), 가끔 자리 비움 💤, 친구 신청은 성격만큼 뜸 들여 수락한다. 끊기면 다시 붙는다.
+지금 하는 일 (끊기면 다시 붙는다):
+- **걷기** (`walk.mjs`): 유저 자동 걷기와 같은 빠르기로 명소 앞 · 물가 · 시장을 오간다. 가끔 자리 비움 💤
+- **친구**: 운영자(`config.json` operators)는 바로, 다른 사람은 성격만큼 뜸 들여 수락
+- **돈 벌기** (`life.mjs`): 한강 물가에서 낚시 → 모이면 노량진 수산시장에 들어가 팔기. 할 일과 이유를 로그에 남김
+- **감정표현** (`social.mjs`): 가까이 온 사람에게 인사, 손 흔들면 받아 주기, 낚음 · 팔기에 반응
 걷기 지도는 `data/walkgrid.json` (지도가 바뀌면 `node agents/tools/bake-walkgrid.mjs` 로 다시 굽기).
 
 ## 실행
@@ -46,5 +50,5 @@ cd /srv/s15p31b206 && git fetch origin +master:refs/remotes/origin/master && git
 ## 테스트
 
 ```bash
-node --test agents/test/card.test.mjs agents/test/walk.test.mjs
+node --test agents/test/card.test.mjs agents/test/walk.test.mjs agents/test/life.test.mjs agents/test/social.test.mjs
 ```
