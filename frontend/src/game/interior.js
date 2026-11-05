@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { Avatar, npcLook } from './character.js';
 import { box } from './world.js';
+import { loadShowroomDisplayCar } from './seoulBuildingModels.js';
 import { toonMat, basic, blobShadow } from './toon.js';
 import { plankTexture, signTexture } from './textures.js';
 import { makeFurniture, ghostOf } from './furniture.js';
@@ -388,16 +389,23 @@ export class Interior {
   build_cardealer() {
     const S = this.scene;
     // 쇼룸: 양옆 돌림판 위 전시 차 2대
-    for (const [x, col] of [[-3.0, '#ffd166'], [3.0, '#7bc8f6']]) {
+    for (const [x, col, bay] of [[-3.0, '#ffd166', 'CENTER'], [3.0, '#7bc8f6', 'UPPER']]) {
       const g = new THREE.Group(); g.position.set(x, 0, 0.6); g.rotation.y = x < 0 ? 0.5 : -0.5; S.add(g);
       const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.3, 0.12, 32), toonMat('#ffffff')); disc.position.y = 0.06; g.add(disc);
-      box(1.7, 0.42, 0.82, col, 0, 0.5, 0, g);
-      box(0.95, 0.38, 0.74, col, -0.1, 0.88, 0, g);
-      for (const sx of [-1, 1]) box(0.4, 0.26, 0.76, '#bfe6f7', -0.1 + sx * 0.24, 0.9, 0, g);
+      const fallback = new THREE.Group(); g.add(fallback);
+      box(1.7, 0.42, 0.82, col, 0, 0.5, 0, fallback);
+      box(0.95, 0.38, 0.74, col, -0.1, 0.88, 0, fallback);
+      for (const sx of [-1, 1]) box(0.4, 0.26, 0.76, '#bfe6f7', -0.1 + sx * 0.24, 0.9, 0, fallback);
       for (const dx of [-0.55, 0.55]) for (const dz of [-0.42, 0.42]) {
         const w = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 14), toonMat('#3b3b44'));
-        w.rotation.x = Math.PI / 2; w.position.set(dx, 0.22, dz); g.add(w);
+        w.rotation.x = Math.PI / 2; w.position.set(dx, 0.22, dz); fallback.add(w);
       }
+      loadShowroomDisplayCar(bay, col).then((car) => {
+        car.position.y = 0.12;
+        fallback.removeFromParent();
+        fallback.traverse((part) => { if (part.geometry && !part.geometry.userData.shared) part.geometry.dispose(); });
+        g.add(car);
+      }).catch(() => {}); // 모델을 못 불러오면 기존 전시 차를 보여 준다.
       this.rect(x - 1.3, x + 1.3, -0.7, 1.9);
     }
   }
