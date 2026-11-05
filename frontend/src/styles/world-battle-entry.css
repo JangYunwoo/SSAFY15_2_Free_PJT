@@ -1,7 +1,7 @@
 /* World menu and tutorial layout. */
 #hud .hud-status-row { flex-wrap:wrap; }
 #hud #zoneP { max-width:100%; white-space:normal; }
-#hud #zoneP>span:last-child { min-width:0; overflow-wrap:anywhere; }
+#hud #zoneP>.zone-name { min-width:0; overflow-wrap:anywhere; }
 #hud .hud-menu { position:relative; z-index:6; }
 #hud .hud-menu-items { position:fixed; left:var(--world-menu-left,20px); top:var(--world-menu-top,300px); z-index:6; width:min(330px,calc(var(--hud-width) - 40px)); max-width:calc(var(--hud-width) - 40px); max-height:var(--world-menu-room,calc(var(--hud-height) - 340px)); margin:0; padding:12px; align-items:stretch; gap:8px; box-sizing:border-box; border:1px solid var(--line); border-radius:20px; background:var(--panel); box-shadow:var(--shadow-lg); }
 #hud .hud-menu-items>.btn-pill { width:100%; min-height:44px; white-space:normal; text-align:left; }
