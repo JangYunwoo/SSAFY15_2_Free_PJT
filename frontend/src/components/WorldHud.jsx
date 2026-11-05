@@ -170,12 +170,15 @@ export default function WorldHud({ engine, mapRef, visible, inside, children }) 
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
   const casino = useUi((s) => s.casino);
+  const passportOpen = useUi((s) => !!s.passportOpen);
   // 스토리 검토 모드: 관리자도 메인 미션 카드를 보고, 검토 줄이 보이면 버그 신고 버튼을 지도 열 안(검토 줄 아래)으로 옮긴다
   const review = useSyncExternalStore((fn) => storyReview.subscribe(fn), storyReview.get);
   const storySnapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   // 🎰 숨은 미션 완료 잭팟 카드: 카지노 창이 열려 있어 미션 카드가 숨어 있어도 바로 뜨게 여기서 띄운다
   useEffect(() => { announceSideDone(storySnapshot?.sideDone); }, [storySnapshot?.sideDone]);
   const reviewOn = !!review?.enabled;
+  const showStoryCard = account?.role !== 'ADMIN' || reviewOn;
+  const canOpenPassport = !inside && !casino && !firstTutorial && storySnapshot?.enabled && storySnapshot.enrolled;
   const reviewBar = reviewBarVisible(review, storySnapshot, { inside, mapBig, firstTutorial });
   const bugButton = <button type="button" className="beta-feedback-button" onClick={() => engine?.openPhone('feedback')}
     title={t('hudBugReportTitle')}>{t('hudBugReport')}</button>;
@@ -336,7 +339,7 @@ export default function WorldHud({ engine, mapRef, visible, inside, children }) 
             <button type="button" className="pill btn-pill" title={t('hudOpenInventory')} onClick={() => engine?.openBag('items')}>{t('hudInventory')} <small>I</small></button>
             {!account?.authenticated && <button type="button" className="pill btn-pill" onClick={() => engine?.openAuth()}>{t('hudAuth')}</button>}
             {!inside && !firstTutorial && <button type="button" className="pill btn-pill" onClick={() => engine?.replayFirstTutorial()}>{t('hudReplayTutorial')}</button>}
-            {!inside && !firstTutorial && storySnapshot?.enrolled && <button type="button" className="pill btn-pill" onClick={() => ui.set({ passportOpen: Date.now() })}>{t('hudContentPassport')}</button>}
+            {canOpenPassport && <button type="button" className="pill btn-pill" onClick={() => ui.set({ passportOpen: Date.now() })}>{t('hudContentPassport')}</button>}
             {inside && account && !shop && ['car', 'furniture', 'top', 'hair'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>{t('hudResidentWorks')}</button>}
             {inside && <button type="button" className="pill btn-pill" onClick={() => engine?.leaveShop()}>{t('hudLeave')}</button>}
             {inside && marketCamera && <div className="market-camera" role="group" aria-label={t('hudMarketCamera')}>
@@ -356,8 +359,8 @@ export default function WorldHud({ engine, mapRef, visible, inside, children }) 
         </div>}
         <VoiceControls engine={engine} />
         <MusicToggle engine={engine} />
-        {!firstTutorial && <TutorialCard engine={engine} />}
-        {!casino && !firstTutorial && (account?.role !== 'ADMIN' || reviewOn) && <MainStoryCard engine={engine} />}
+        {!firstTutorial && !(canOpenPassport && passportOpen) && <TutorialCard engine={engine} />}
+        {!casino && !firstTutorial && (showStoryCard || (canOpenPassport && passportOpen)) && <MainStoryCard engine={engine} hideMission={!showStoryCard} />}
         {!firstTutorial && <StoryReunion engine={engine} />}
         {!firstTutorial && <StoryRemiConversation engine={engine} />}
         {!firstTutorial && <StoryRealtorConsultation engine={engine} />}

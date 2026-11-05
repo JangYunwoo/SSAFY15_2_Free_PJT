@@ -30,7 +30,7 @@ const GUIDE_LABEL = {
 
 const FURNITURE_IDS = itemsOf('furniture').map((it) => it.id);
 
-export default function MainStoryCard({ engine }) {
+export default function MainStoryCard({ engine, hideMission = false }) {
   const [collapsed, setCollapsed] = useState(true);
   const [sideExpanded, setSideExpanded] = useState(false);
   // 여권은 메뉴에서 연다 (카드 머리 버튼은 번잡해서 뺌) — 열리면 카드를 펼친다
@@ -42,7 +42,7 @@ export default function MainStoryCard({ engine }) {
   const storyDone = snapshot?.status === 'COMPLETED';
   const progressKey = `${snapshot?.status}:${snapshot?.currentStep}:${snapshot?.completedSteps?.length || 0}:${snapshot?.coinBalance}`;
   const { passport, error: passportError } = usePassport(!!passportOpen, progressKey);
-  const finale = useFinale(!!snapshot?.enabled && !!snapshot?.enrolled && storyDone, `${snapshot?.status}:${snapshot?.coinBalance}`);
+  const finale = useFinale(!hideMission && !!snapshot?.enabled && !!snapshot?.enrolled && storyDone, `${snapshot?.status}:${snapshot?.coinBalance}`);
   const tutorial = useUi((s) => s.tutorial);
   const requestMarks = useUi((s) => s.requestMarks); // 부탁 미션 중 할 일 있는 주민 (engine refreshRequestMarks, 1103)
   // 폰 · 폰에서 여는 창(주민 수첩 · 퀘스트 수첩 · 가방 · 부동산 · 방명록 …)이 열려 있으면 미션 카드를 숨겨 그 창이 맨 위에 보이게
@@ -56,8 +56,8 @@ export default function MainStoryCard({ engine }) {
   useEffect(() => { setSideExpanded(false); }, [snapshot?.currentStep, snapshot?.sideMissions?.[0]?.code]);
   useEffect(() => { setSelected(null); }, [snapshot?.currentStep, finale.data?.qualification?.act]);
   useEffect(() => { announceStepDone(snapshot?.stepDone); }, [snapshot?.stepDone]);
-  if (!snapshot?.enabled || tutorial) return null;
-  if (!snapshot.enrolled) return null;
+  if (!snapshot?.enabled || !snapshot.enrolled || (!passportOpen && (tutorial || hideMission))) return null;
+  const passportOnly = hideMission || !!tutorial;
   const mission = mainStory.mission();
   const farm = farmingGuide(snapshot); // 4/4 농사: 지금 세부 단계 자리로 안내 (우편함 → 부동산 → 농장 상점 → 농장 빌딩)
   const act = async () => {
@@ -103,7 +103,7 @@ export default function MainStoryCard({ engine }) {
     : snapshot.currentStep === 'PLACE_FIRST_FURNITURE' ? (atHome ? '가구 배치하기' : hasFurniture ? '우리 집 가기' : GUIDE_LABEL.PLACE_FIRST_FURNITURE) : GUIDE_LABEL[snapshot.currentStep];
   // 6장을 끝내면 완료된 장 · 완료 카드 대신 7막(서울의 부자가 되다)을 같은 모양으로 보여 준다 (서버 막 코드는 그대로)
   const post = storyDone ? postStoryView(finale.data) : null;
-  const guide = (kind) => { setCollapsed(true); void engine?.guideMainStoryJob?.(kind); };
+  const guide = (kind) => { if (passportOpen) setPassportOpen(false); setCollapsed(true); void engine?.guideMainStoryJob?.(kind); };
   const postAction = !post ? null : selected ? conditionDetail(finale.data, selected)?.action : post.stage === 2 ? null : post.action;
   const runPostAction = (action) => {
     if (action.kind === 'guide') return guide(action.guide);
@@ -124,24 +124,24 @@ export default function MainStoryCard({ engine }) {
       </div>}
     </section>;
   return <>
-    {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => acknowledgeAndMaybeFinale(snapshot.celebration.chapter)} />}
+    {!passportOnly && snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => acknowledgeAndMaybeFinale(snapshot.celebration.chapter)} />}
     {!covered && <aside data-coach="mission" className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
     <div className="main-story-card-head">
       <div className="main-story-card-summary">
         {/* 지금 하고 있는 단계 번호 (아래 'N단계' · 진행 막대 주황 칸과 같은 수, 1102: 예전엔 끝낸 수라 1씩 어긋나 보였다) */}
-        <span>메인 미션 · {post ? post.act : `${Math.min(Math.max(snapshot.currentChapter || 1, 1), 6)}/6`}</span>
-        <strong>{post ? post.title : mission.title}</strong>
+        {!passportOpen && <span>메인 미션 · {post ? post.act : `${Math.min(Math.max(snapshot.currentChapter || 1, 1), 6)}/6`}</span>}
+        <strong>{passportOpen ? '콘텐츠 스탬프' : post ? post.title : mission.title}</strong>
       </div>
       <div className="main-story-card-tools">
-        <button type="button" className="main-story-card-toggle" aria-expanded={!collapsed} aria-controls="main-story-card-content" onClick={() => setCollapsed((value) => !value)}>
-          {collapsed ? '자세히' : '접기'}
+        <button type="button" className="main-story-card-toggle" aria-expanded={!collapsed} aria-controls="main-story-card-content" onClick={() => { if (passportOpen) setPassportOpen(false); setCollapsed(passportOpen ? true : !collapsed); }}>
+          {passportOpen ? '닫기' : collapsed ? '자세히' : '접기'}
         </button>
       </div>
     </div>
     {!collapsed && <div id="main-story-card-content">
     {passportOpen ? <div className="content-passport-wrap">
       <ContentPassportPanel passport={passport} error={passportError} onGuide={guide} storyCompleted={storyDone} />
-      <button type="button" className="main-story-detail-back" onClick={() => setPassportOpen(false)}>← 메인 미션으로</button>
+      {!passportOnly && <button type="button" className="main-story-detail-back" onClick={() => setPassportOpen(false)}>← 메인 미션으로</button>}
     </div> : post ? <>
       <PostStoryMission view={post} data={finale.data} selected={selected} onSelect={setSelected} />
       {showBusiness && <BusinessPanel refreshKey={`${snapshot.status}:${snapshot.coinBalance}`} onGuide={guide} />}
