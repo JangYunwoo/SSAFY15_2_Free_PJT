@@ -84,5 +84,7 @@ public enum CoinReasonType {
     /** 2대째부터 차 등록세 (13번 5장 · 정할 것 #7, 가격의 5%). 차 구매 작업 안 PLATFORM_FEE 다리. 플래그 VEHICLE_REGISTRATION_TAX_ENABLED. */
     VEHICLE_REGISTRATION,
     /** 사업 홍보 전단 인쇄 (13번 5장 · V20261101111834, BusinessService.printFlyer). 100냥 · 평판 +2 · 주 3번. */
-    BUSINESS_PROMOTION
+    BUSINESS_PROMOTION,
+    /** Development-title supplement to a marketplace payment; the original trade price stays conserved. */
+    DEVELOPMENT_INCOME_BONUS
 }

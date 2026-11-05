@@ -306,7 +306,8 @@ public class FarmService {
             long unit = catalog.sellPrice(itemCode);
             quantity(quantity);
             int left = inventory.consume(p, itemCode, quantity, "FARM_CROP_SELL", op, op);
-            long amount = unit * quantity;
+            long amount = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, p,
+                    com.ssafy.seoulisland.economy.CoinReasonType.FARM_CROP_SELL, unit * quantity);
             // 13번 10장 #4: 작물 하루 한도(FARM_SALE_DAILY_CAP, 기본 꺼짐) → 하루 전체 활동 수입 소프트캡. 잠금 안에서 원장 합계로.
             Instant now = Instant.now();
             long paid = softCap.apply(p, saleCap.apply(p, amount, now), now);

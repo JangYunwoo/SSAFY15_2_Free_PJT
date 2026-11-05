@@ -268,7 +268,9 @@ public class PropertyEconomyService {
                 m.put("netIncomePerMinute", PropertyIncome.net(income, maintenance));
                 m.put("offlineCapMinutes", rs.getInt("offline_cap_minutes"));
                 m.put("incomeCalculatedAt", cursor.toString());
-                m.put("claimableIncome", PropertyIncome.claimable(cursor, now, income, maintenance, rs.getInt("offline_cap_minutes"), active));
+                m.put("claimableIncome", com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, p,
+                        com.ssafy.seoulisland.economy.CoinReasonType.PROPERTY_INCOME,
+                        PropertyIncome.claimable(cursor, now, income, maintenance, rs.getInt("offline_cap_minutes"), active)));
                 long purchase = rs.getLong("purchase_price");
                 var q = quote(price, purchase, rs.getInt("sell_rate_bp"), rs.getInt("sell_fee_bp"), PropertyIncome.net(income, maintenance));
                 Map<String, Object> quote = new LinkedHashMap<>();
@@ -417,6 +419,8 @@ public class PropertyEconomyService {
     public PropertyIncome.Settlement settle(UUID p, Held row, Instant now, UUID op) {
         var s = PropertyIncome.settle(row.cursor, now, row.income, row.maintenance, row.capMinutes, row.active());
         if (!s.moves()) return s;
+        s = new PropertyIncome.Settlement(s.wholeMinutes(), com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, p,
+                com.ssafy.seoulisland.economy.CoinReasonType.PROPERTY_INCOME, s.amount()), s.cursor());
         if (s.amount() > 0) {
             long after = PropertyIncome.add(balance(p), s.amount());
             db.sql("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?").params(after, p).update();

@@ -129,7 +129,9 @@ public class MarketBoothService {
                 total = Math.addExact(total, Math.multiplyExact(crops.sellPrice(e.getKey()), e.getValue()));
                 count += e.getValue();
             }
-            long cropTotal = total;
+            long cropTotal = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, p,
+                    com.ssafy.seoulisland.economy.CoinReasonType.FARM_CROP_SELL, total);
+            total = cropTotal;
             Instant now = Instant.now();
             // 13번 10장 #4: 작물은 텃밭 상점과 같은 하루 한도(기본 꺼짐) → 하루 전체 활동 수입 소프트캡 (잠금 안 원장 합계)
             long paid = cropTotal > 0 ? softCap.apply(p, cropCap.apply(p, cropTotal, now), now) : 0;
@@ -139,16 +141,18 @@ public class MarketBoothService {
             int fishKept = 0;
             long fishSold = fishIds.isEmpty() ? 0 : fishCap.soldToday(p, now);
             if (!fishIds.isEmpty()) {
+                int incomeBonus = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.percent(db, p);
                 List<Fish> held = ownedFish(p, fishIds, true);
                 if (held.size() != fishIds.size()) throw new ApiProblem(409, "FISH_NOT_OWNED", "팔 수 없는 생선이 있어요. 다시 확인해 주세요.");
-                List<Fish> fish = fishCap.take(held, Fish::price, fishSold);
+                List<Fish> fish = fishCap.take(held, f -> com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.amount(f.price(), incomeBonus), fishSold);
                 fishKept = held.size() - fish.size();
                 if (fish.isEmpty() && cropTotal == 0) throw fishCap.limitReached(fishSold, now);
                 for (Fish f : fish) {
+                    long fishPrice = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.amount(f.price(), incomeBonus);
                     int changed = db.sql("UPDATE sea_fish_catches SET status='SOLD',sold_at=now(),sold_price=? WHERE id=? AND player_id=? AND status='OWNED'")
-                            .params(f.price(), f.id(), p).update();
+                            .params(fishPrice, f.id(), p).update();
                     if (changed != 1) throw new ApiProblem(409, "FISH_NOT_OWNED", "팔 수 없는 생선이 있어요. 다시 확인해 주세요.");
-                    fishTotal = Math.addExact(fishTotal, f.price());
+                    fishTotal = Math.addExact(fishTotal, fishPrice);
                 }
                 fishPaid = softCap.apply(p, fishTotal, now);
                 if (fishTotal > 0) inventory.credit(p, fishTotal, fishPaid, "FISH_SALE", op, op);

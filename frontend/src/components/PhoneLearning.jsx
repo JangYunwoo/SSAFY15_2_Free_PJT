@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useUi } from '../game/ui.js';
 import { learningApi } from '../api/learningApi.js';
 import { newKey } from '../api/v1.js';
-import { learningRemaining, learningSkew, nextTitleRemaining } from '../game/learningView.js';
+import { learningAchievement, learningRemaining, learningSkew, nextTitleRemaining } from '../game/learningView.js';
 import { invalidateDevelopmentTitles } from '../game/developmentTitles.js';
+import { sfx } from '../game/sfx.js';
 import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 
 const why = (e) => localizedErrorMessage(e, i18n.t, 'phoneLearningLoadFailed');
@@ -24,6 +26,7 @@ export function LearningApp({ engine }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  const [achievement, setAchievement] = useState(null);
   const retry = useRef(new Map());
 
   const load = useCallback(async () => {
@@ -53,7 +56,13 @@ export function LearningApp({ engine }) {
       retry.current.delete(id);
       setData({ ...value, skew: learningSkew(value.serverNow) });
       engine.studyStatus?.(value);
-      if (value.claimedXp) { invalidateDevelopmentTitles(); engine.learningClaimed?.(value.claimedXp, value.title, value.giftItem); }
+      if (value.claimedXp) {
+        invalidateDevelopmentTitles();
+        const earnedTitle = learningAchievement(value);
+        if (earnedTitle) sfx.gold(); else sfx.coin();
+        engine.learningClaimed?.(value.claimedXp, value.title, value.giftItem);
+        setAchievement(earnedTitle);
+      }
     } catch (e) {
       if (e?.status) retry.current.delete(id);
       setError(why(e));
@@ -70,8 +79,9 @@ export function LearningApp({ engine }) {
   return (
     <div className="learning-app">
       <section className="learning-profile">
-        <span>💻</span><div><small>{t('phoneLearningCurrentTitle')}</small><b>{data.title}</b><em>{t('phoneLearningDevXp', { xp: data.developmentXp.toLocaleString() })}</em></div>
+        <span>💻</span><div><small>{t('phoneLearningCurrentTitle')}</small><b>{data.title}</b><em>{t('phoneLearningDevXp', { xp: data.developmentXp.toLocaleString() })}</em><em>{t('phoneLearningIncomeBonus', { percent: data.incomeBonusPercent ?? 0 })}</em></div>
       </section>
+      <p className="phone-hint">{t('phoneLearningIncomeHint')}</p>
       <div className="learning-daily">
         <b>{t('phoneLearningToday', { earned: data.daily.earnedAndReserved, cap: data.daily.cap })}</b>
         <progress max={data.daily.cap} value={data.daily.earnedAndReserved} />
@@ -97,6 +107,36 @@ export function LearningApp({ engine }) {
       </section>}
       {data.nextTitle && nextXp !== null && <p className="phone-hint">{t('phoneLearningNextTitle', { title: data.nextTitle.title, xp: nextXp })}</p>}
       {error && <p className="learning-error" role="alert">{error}</p>}
+      {achievement && <LearningAchievement achievement={achievement} onClose={() => setAchievement(null)} />}
     </div>
+  );
+}
+
+function LearningAchievement({ achievement, onClose }) {
+  const { t } = useI18n();
+  const closeRef = useRef(null);
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    closeRef.current?.focus();
+    return () => previousFocus?.focus();
+  }, []);
+  return createPortal(
+    <div className="main-story-celebration learning-achievement" role="dialog" aria-modal="true" aria-labelledby="learning-achievement-title"
+      onKeyDown={(event) => {
+        if (event.key === 'Tab') { event.preventDefault(); closeRef.current?.focus(); }
+        if (event.key === 'Escape') { event.stopPropagation(); onClose(); }
+      }}>
+      <div className="panel learning-achievement-card">
+        <span className="learning-achievement-kicker">{t('phoneLearningAchievementKicker')}</span>
+        <h2 id="learning-achievement-title">{t('phoneLearningAchievementTitle')}</h2>
+        <p>{t('phoneLearningAchievementMessage')}</p>
+        <div className="learning-achievement-rewards" aria-label={t('phoneLearningAchievementRewards')}>
+          <strong>🏅 {achievement.title}</strong>
+          <strong>{t('phoneLearningIncomeBonus', { percent: achievement.incomeBonusPercent ?? 0 })}</strong>
+        </div>
+        <p>{t('phoneLearningHighestBonusOnly')}<br />{t('phoneLearningGamblingExcluded')}</p>
+        <button ref={closeRef} type="button" className="btn green" onClick={() => { sfx.click(); onClose(); }}>{t('phoneConfirm')}</button>
+      </div>
+    </div>, document.body,
   );
 }

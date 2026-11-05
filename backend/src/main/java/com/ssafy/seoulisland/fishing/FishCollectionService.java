@@ -92,7 +92,8 @@ public class FishCollectionService {
         FishingRules.Species s = table.byCode(code);
         if (s != null) {
             FishingRules.Grade g = FishingRules.GRADE_INFO.get(s.grade());
-            long coins = Math.max(1, Math.round(s.price() * g.firstRewardRate()));
+            long coins = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, player,
+                    com.ssafy.seoulisland.economy.CoinReasonType.FISH_COLLECTION_REWARD, Math.max(1, Math.round(s.price() * g.firstRewardRate())));
             if (claimReward(player, "first:" + code, coins, g.dexXp(), null)) {
                 credit(player, coins, reasonId);
                 GameXpService service = xp.getIfAvailable();
@@ -106,10 +107,12 @@ public class FishCollectionService {
         for (Milestone m : MILESTONES) {
             if (count < m.count()) continue;
             String titleCode = m.title() == null ? null : "fishdex:" + m.count();
-            if (claimReward(player, m.code(), m.coins(), 0, titleCode)) {
-                if (m.coins() > 0) credit(player, m.coins(), reasonId);
+            long coins = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, player,
+                    com.ssafy.seoulisland.economy.CoinReasonType.FISH_COLLECTION_REWARD, m.coins());
+            if (claimReward(player, m.code(), coins, 0, titleCode)) {
+                if (coins > 0) credit(player, coins, reasonId);
                 if (titleCode != null) grantTitle(player, titleCode, m.title());
-                rewards.add(reward("milestone", m.count() + "종 등록", m.coins(), 0, m.title()));
+                rewards.add(reward("milestone", m.count() + "종 등록", coins, 0, m.title()));
             }
         }
         for (FishingZones.Zone z : zones.zones()) {

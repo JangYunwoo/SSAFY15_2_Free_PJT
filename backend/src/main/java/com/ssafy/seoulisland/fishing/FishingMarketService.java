@@ -264,7 +264,7 @@ public class FishingMarketService {
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_SELL", key, "sell:v1:" + fishId, 200, operation -> {
             Catch fish = owned(player, fishId);
-            long price = fish.price();
+            long price = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, player, CoinReasonType.FISH_SALE, fish.price());
             Instant now = Instant.now();
             long sold = saleCap.soldToday(player, now);
             if (saleCap.take(List.of(fish), f -> price, sold).isEmpty()) throw saleCap.limitReached(sold, now);
@@ -291,12 +291,13 @@ public class FishingMarketService {
             if (owned.isEmpty()) throw new ApiProblem(409, "FISH_EMPTY", "판매할 생선이 없어요.");
             Instant now = Instant.now();
             long sold = saleCap.soldToday(player, now);
-            List<Catch> fish = saleCap.take(owned, Catch::price, sold);
+            int incomeBonus = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.percent(db, player);
+            List<Catch> fish = saleCap.take(owned, f -> com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.amount(f.price(), incomeBonus), sold);
             if (fish.isEmpty()) throw saleCap.limitReached(sold, now);
 
             long total = 0;
             for (Catch item : fish) {
-                long price = item.price();
+                long price = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.amount(item.price(), incomeBonus);
                 int changed = db.sql("UPDATE sea_fish_catches SET status='SOLD',sold_at=now(),sold_price=? WHERE id=? AND player_id=? AND status='OWNED'")
                         .params(price, item.id(), player).update();
                 if (changed != 1) throw new ApiProblem(409, "FISH_NOT_OWNED", "판매할 수 없는 생선이 있어요. 다시 확인해 주세요.");

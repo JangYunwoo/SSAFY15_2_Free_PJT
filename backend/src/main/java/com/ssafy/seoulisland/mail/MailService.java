@@ -161,17 +161,19 @@ public class MailService {
     }
 
     private Map<String, Object> credit(UUID me, Attachment a) {
+        long granted = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, me,
+                com.ssafy.seoulisland.economy.CoinReasonType.valueOf(a.reason()), a.coins());
         db.sql("UPDATE player_mail SET claimed_at = now(), read_at = COALESCE(read_at, now()) WHERE id = ?").param(a.id()).update();
         long balance = db.sql("UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now() WHERE id = ? RETURNING coin_balance")
-                .params(a.coins(), me).query(Long.class).single();
+                .params(granted, me).query(Long.class).single();
         db.sql("""
             INSERT INTO coin_transactions (id, player_id, amount, balance_after, reason_type, reason_id, business_operation_id)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-            """).params(UUID.randomUUID(), me, a.coins(), balance, a.reason(), a.operation(), a.operation()).update();
+            """).params(UUID.randomUUID(), me, granted, balance, a.reason(), a.operation(), a.operation()).update();
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("id", a.id());
         if (cityHall(a.dedupeKey())) r.put("code", a.dedupeKey().replaceFirst("^story:", "")); // 민원실 토스트 · 슬롯 이름
-        r.put("coins", a.coins());
+        r.put("coins", granted);
         r.put("coinBalance", balance);
         r.put("unread", unread(me));
         return r;

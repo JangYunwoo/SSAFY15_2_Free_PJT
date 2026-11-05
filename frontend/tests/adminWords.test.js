@@ -21,6 +21,7 @@ test('상태 · 사유 · 공지 종류 · 스토리 단계: 아는 코드는 �
   assert.equal(statusLabel('PAUSED'), '멈춤');
   assert.equal(statusLabel('NEW_ONE'), 'NEW_ONE');
   assert.equal(reasonTypeLabel('FISH_SALE'), '물고기 판매');
+  assert.equal(reasonTypeLabel('DEVELOPMENT_INCOME_BONUS'), '개발 칭호 수익 보너스');
   assert.equal(reasonTypeLabel('SOMETHING_NEW'), 'SOMETHING_NEW');
   assert.equal(noticeKind('BANNER'), '위 띠 배너');
   assert.equal(storyStep('OPEN_MAP'), '지도 열어보기');

@@ -131,7 +131,8 @@ public class QuestService {
             UUID id=UUID.randomUUID();
             db.sql("INSERT INTO daily_quest_bonus_claims(id,player_id,period_start,reward_coins,claimed_at) VALUES(?,?,?,?,?)")
                 .params(id,p,java.sql.Timestamp.from(periodStart(now)),DAILY_BONUS_COINS,java.sql.Timestamp.from(now)).update();
-            long granted=softCapped(p,DAILY_BONUS_COINS);
+            long granted=softCapped(p,com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db,p,
+                com.ssafy.seoulisland.economy.CoinReasonType.QUEST_REWARD,DAILY_BONUS_COINS));
             long balance=granted<=0?balance(p):db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
                 .params(granted,p).query(Long.class).single();
             if (granted>0) db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'QUEST_REWARD',?,?)")
@@ -379,7 +380,8 @@ public class QuestService {
                     .params(UUID.randomUUID(),p,item,-target,runId,op).update();
                 consumed=List.of(Map.of("itemCode","FRUIT","quantity",target));
             }
-            long reward=((Number)r.get("reward_coins_snapshot")).longValue();
+            long reward=com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db,p,
+                com.ssafy.seoulisland.economy.CoinReasonType.QUEST_REWARD,((Number)r.get("reward_coins_snapshot")).longValue());
             long granted=softCapped(p,reward);
             long balance=granted<=0?balance(p):db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
                 .params(granted,p).query(Long.class).single();

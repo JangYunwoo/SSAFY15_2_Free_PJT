@@ -133,7 +133,8 @@ public class FinaleService {
                         Map.of("blockers", q.conditions().stream().filter(x -> !x.met()).map(Condition::code).toList()));
             boolean claimed = db.sql("SELECT EXISTS(SELECT 1 FROM main_story_reward_claims WHERE player_id=? AND reward_code=?)")
                     .params(playerId, REWARD_CODE).query(Boolean.class).single();
-            long reward = claimed ? 0 : props.rewardCoins();
+            long reward = claimed ? 0 : com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, playerId,
+                    com.ssafy.seoulisland.economy.CoinReasonType.MAIN_STORY_REWARD, props.rewardCoins());
             if (reward > 0) {
                 long after = db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
                         .params(reward, playerId).query(Long.class).single();

@@ -91,6 +91,10 @@ class LearningPostgresTest {
         assertThat(owner.call("GET", "/me/learning", null, null, 200).path("session").path("status").asText()).isEqualTo("COMPLETED");
         var claimed = owner.call("POST", "/me/learning/sessions/" + session + "/claim", "claim-1", null, 200);
         assertThat(claimed.path("developmentXp").asInt()).isEqualTo(20);
+        assertThat(claimed.has("titleChanged")).isTrue();
+        assertThat(claimed.path("titleChanged").asBoolean()).isFalse();
+        assertThat(claimed.has("incomeBonusPercent")).isTrue();
+        assertThat(claimed.path("incomeBonusPercent").asInt()).isZero();
         assertThat(claimed.path("session").isNull()).isTrue();
         // 처음 30분 학습을 마치면 싸피 후드 (블루) 한 벌이 옷장에
         assertThat(claimed.path("giftItem").path("id").asText()).isEqualTo("ssafy_hood_blue");
@@ -102,6 +106,27 @@ class LearningPostgresTest {
         assertThat(db.sql("SELECT count(*) FROM development_xp_transactions WHERE session_id=?").param(session).query(Long.class).single()).isEqualTo(1);
         var publicTitles = new Browser().call("GET", "/learning/public/titles", null, null, 200);
         assertThat(publicTitles.toString()).contains(owner.login.substring(0, 8)).contains("교육생");
+    }
+
+    @Test void claim_reports_title_promotion_and_replays_the_same_result() throws Exception {
+        User user = new User();
+        db.sql("INSERT INTO development_xp_accounts(player_id,total_xp,updated_at) VALUES (?,180,now())")
+                .param(user.player).update();
+        var before = user.call("GET", "/me/learning", null, null, 200);
+        assertThat(before.has("incomeBonusPercent")).isTrue();
+        assertThat(before.path("incomeBonusPercent").asInt()).isZero();
+        UUID session = UUID.fromString(user.call("POST", "/me/learning/sessions", "promotion-start",
+                Map.of("durationMinutes", 30), 201).path("session").path("id").asText());
+        db.sql("UPDATE learning_sessions SET started_at=now()-interval '31 minutes',completes_at=now()-interval '1 minute' WHERE id=?")
+                .param(session).update();
+        var claimed = user.call("POST", "/me/learning/sessions/" + session + "/claim", "promotion-claim", null, 200);
+        assertThat(claimed.path("developmentXp").asInt()).isEqualTo(200);
+        assertThat(claimed.path("title").asText()).isEqualTo("프로젝트 입문자");
+        assertThat(claimed.path("previousTitle").asText()).isEqualTo("교육생");
+        assertThat(claimed.path("titleChanged").asBoolean()).isTrue();
+        assertThat(claimed.path("incomeBonusPercent").asInt()).isEqualTo(5);
+        assertThat(user.call("POST", "/me/learning/sessions/" + session + "/claim", "promotion-claim", null, 200)).isEqualTo(claimed);
+        assertThat(db.sql("SELECT total_xp FROM development_xp_accounts WHERE player_id=?").param(user.player).query(Integer.class).single()).isEqualTo(200);
     }
 
     @Test void daily_cap_is_reserved_by_the_server() throws Exception {
