@@ -75,6 +75,7 @@ export function notebookCards(book, live = {}) {
       bond: bondLine(r.bond),
       bondKey: BOND_NAMES[r.bond?.stage] ? r.bond.stage : 'new', // 배지 색
       bondTo: bondShort(r.bond),
+      bondNext: BOND_NAMES[r.bond?.next] ? r.bond.next : null, // 화면 언어로 "…까지" 다시 쓸 때
       met: r.bond?.met || 0,
       known: facts.filter((f) => f.known),
       unknown: facts.filter((f) => !f.known).map((f) => f.label),

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MainStory, GARAGE_LOCK_MESSAGE } from '../src/game/mainStory.js';
+import koMessages from '../src/i18n/locales/ko.js';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 const phoneSource = readFileSync(new URL('../src/components/Phone.jsx', import.meta.url), 'utf8');
@@ -17,8 +18,9 @@ test('the garage follows the server unlock code; guests and non-enrolled players
   assert.equal(firstCar.garageUnlocked(), true);
   for (const open of [story(null), story({ enabled: false, enrolled: false })]) assert.equal(open.garageUnlocked(), true);
   assert.match(GARAGE_LOCK_MESSAGE, /1단계 '서울 상경'을 마치면 차고가 열려요/);
-  assert.match(phoneSource, /2단계 '첫 자동차'에서 열려요/);
-  assert.doesNotMatch(phoneSource, /3단계 '첫 자동차'에서 열려요/);
+  assert.match(phoneSource, /t\('phoneCarGarageLocked'\)/);
+  assert.match(koMessages.phoneCarGarageLocked, /2단계 '첫 자동차'에서 열려요/);
+  assert.doesNotMatch(koMessages.phoneCarGarageLocked, /3단계 '첫 자동차'에서 열려요/);
 });
 
 // 자동 이동은 지도 기능이라 메인 스토리 진행과 상관없이 처음부터 (2026-11-05 · 예전엔 2단계 첫 자동차 뒤)

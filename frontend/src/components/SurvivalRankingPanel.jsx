@@ -1,11 +1,22 @@
 import { useEffect, useState } from 'react';
 import { ui, useUi } from '../game/ui.js';
 import { survivalApi } from '../api/survivalApi.js';
-import { SEASON_RULE, seasonCaption } from '../game/gameSeasons.js';
+import { seasonCaption } from '../game/gameSeasons.js';
+import { localizedErrorMessage, useI18n } from '../i18n.js';
 
-const clock = (n) => `${Math.floor(n / 60)}분 ${n % 60}초`;
+const clock = (n, t) => t('rankingClock', { minutes: Math.floor(n / 60), seconds: n % 60 });
+// gameSeasons.seasonCaption 과 같은 칸 (한국 시간) · 고른 언어로
+const pad = (n) => String(n).padStart(2, '0');
+const caption = (season, endsAt, t, language) => {
+  if (language !== 'en' || season == null) return seasonCaption(season, endsAt);
+  const end = endsAt ? new Date(endsAt) : null;
+  if (!end || Number.isNaN(end.getTime())) return t('rankingSeason', { season });
+  const kst = new Date(end.getTime() + 9 * 3600_000);
+  return t('rankingSeasonUntil', { season, month: kst.getUTCMonth() + 1, day: kst.getUTCDate(), time: `${pad(kst.getUTCHours())}:${pad(kst.getUTCMinutes())}` });
+};
 export function SurvivalRankingContent({ initialMode = 'solo', initialParticipants = 2 }) {
   const player = useUi((s) => s.player?.id);
+  const { language, t } = useI18n();
   const [mode, setMode] = useState(initialMode), [participants, setParticipants] = useState(initialParticipants);
   const [period, setPeriod] = useState('weekly'), [retry, setRetry] = useState(0);
   const [state, setState] = useState({ loading: true });
@@ -14,36 +25,37 @@ export function SurvivalRankingContent({ initialMode = 'solo', initialParticipan
     setState({ loading: true });
     if (player) survivalApi.rankings({ mode, participants, period }).then((data) => {
       if (current) setState({ data });
-    }).catch((error) => { if (current) setState({ error: error.message }); });
+    }).catch((error) => { if (current) setState({ error: localizedErrorMessage(error, t, 'phoneLoadFailed') }); });
     return () => { current = false; };
   }, [player, mode, participants, period, retry]);
   return <div className="survival-ranking-content">
     <div className="survival-rank-filters">
-      <div className="btn-row" role="group" aria-label="서바이벌 모드">
-        <button type="button" className={`btn ${mode === 'solo' ? 'green' : ''}`} aria-pressed={mode === 'solo'} onClick={() => setMode('solo')}>싱글</button>
-        <button type="button" className={`btn ${mode === 'coop' ? 'green' : ''}`} aria-pressed={mode === 'coop'} onClick={() => setMode('coop')}>멀티 · 팀 기록</button>
+      <div className="btn-row" role="group" aria-label={t('rankingSurvivalMode')}>
+        <button type="button" className={`btn ${mode === 'solo' ? 'green' : ''}`} aria-pressed={mode === 'solo'} onClick={() => setMode('solo')}>{t('rankingSolo')}</button>
+        <button type="button" className={`btn ${mode === 'coop' ? 'green' : ''}`} aria-pressed={mode === 'coop'} onClick={() => setMode('coop')}>{t('rankingCoop')}</button>
       </div>
-      {mode === 'coop' && <select aria-label="랭킹 시작 인원" value={participants} onChange={(e) => setParticipants(Number(e.target.value))}>
-        {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}인 시작</option>)}
+      {mode === 'coop' && <select aria-label={t('rankingParticipants')} value={participants} onChange={(e) => setParticipants(Number(e.target.value))}>
+        {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{t('rankingParticipantsOption', { count: n })}</option>)}
       </select>}
-      <select aria-label="랭킹 기간" value={period} onChange={(e) => setPeriod(e.target.value)}><option value="weekly">이번 주</option><option value="season">이번 시즌</option><option value="all">전체</option></select>
+      <select aria-label={t('rankingPeriod')} value={period} onChange={(e) => setPeriod(e.target.value)}><option value="weekly">{t('rankingWeekly')}</option><option value="season">{t('rankingThisSeason')}</option><option value="all">{t('rankingAll')}</option></select>
     </div>
-    <p className="survival-rank-rule">생존 1초 +1점 · 처치 +2점 · 보스 격파 +500점<br />주간 기록은 한국시간 월요일 오전 5시부터 집계해요.</p>
-    {period === 'season' && state.data?.season != null && <p className="survival-rank-rule">{seasonCaption(state.data.season, state.data.periodEnd)}<br />{SEASON_RULE} 멀티는 인원 상관없이 내 최고 팀 기록으로 겨뤄요.</p>}
-    {!player ? <p role="status">로그인하면 랭킹과 서버 보상을 이용할 수 있어요. 손님은 연습만 가능해요.</p> : state.loading ? <p role="status">기록을 불러오는 중…</p> : state.error ? <div role="status"><p>{state.error}</p><button className="btn" onClick={() => setRetry((n) => n + 1)}>다시 불러오기</button></div> : <>
-      <div className="survival-my-rank">{state.data.me ? `내 최고 기록 · ${state.data.me.rank}위 · ${state.data.me.score.toLocaleString()}점` : '아직 이 조건에 해당하는 내 기록이 없어요.'}</div>
-      <div className="survival-ranking-list" tabIndex={0} aria-label="서바이벌 순위 목록">
-        {!state.data.items.length ? <p>첫 번째 생존 기록을 남겨 보세요!</p> : state.data.items.map((r) => <div key={r.id} className={`survival-ranking-row ${r.mine ? 'mine' : ''}`}>
-          <b className="survival-rank-number">{r.rank}</b><div><strong>{r.nickname}{r.mine ? ' (나)' : ''}</strong><small>{clock(r.seconds)} · 처치 {r.kills} · 보스 {r.bosses}</small></div><b>{r.score.toLocaleString()}<small>점</small></b>
+    <p className="survival-rank-rule">{t('rankingScoreRule')}<br />{t('rankingWeeklyRule')}</p>
+    {period === 'season' && state.data?.season != null && <p className="survival-rank-rule">{caption(state.data.season, state.data.periodEnd, t, language)}<br />{t('rankingSeasonRule')} {t('rankingCoopSeasonRule')}</p>}
+    {!player ? <p role="status">{t('rankingGuest')}</p> : state.loading ? <p role="status">{t('rankingLoading')}</p> : state.error ? <div role="status"><p>{state.error}</p><button className="btn" onClick={() => setRetry((n) => n + 1)}>{t('rankingRetry')}</button></div> : <>
+      <div className="survival-my-rank">{state.data.me ? t('rankingMyBest', { rank: state.data.me.rank, score: state.data.me.score.toLocaleString() }) : t('rankingNoMine')}</div>
+      <div className="survival-ranking-list" tabIndex={0} aria-label={t('rankingListLabel')}>
+        {!state.data.items.length ? <p>{t('rankingFirstRecord')}</p> : state.data.items.map((r) => <div key={r.id} className={`survival-ranking-row ${r.mine ? 'mine' : ''}`}>
+          <b className="survival-rank-number">{r.rank}</b><div><strong>{r.nickname}{r.mine ? t('rankingMe') : ''}</strong><small>{t('rankingRowStats', { time: clock(r.seconds, t), kills: r.kills, bosses: r.bosses })}</small></div><b>{r.score.toLocaleString()}<small>{t('rankingPoints')}</small></b>
         </div>)}
       </div>
     </>}
-    <details className="survival-reward-guide"><summary>냥 보상 안내</summary><p>활동 30초당 10냥 · 기여한 보스 격파당 50냥 · 매일 첫 60초 이상 정상 완료 시 100냥. 한 판 최대 500냥이며 하루 게임 보상 한도는 {state.data?.dailyCap ?? 3000}냥이에요.</p><p>전투나 구조에 기여하며 조작한 시간만 인정돼요. 강화 선택·기절·대기 시간과 중도 이탈은 보상에서 제외해요. 멀티 랭킹은 전원이 30초 이상 활동하고 끝까지 참가해야 저장돼요. 같은 팀은 최고 기록 한 개만 표시해요.</p></details>
+    <details className="survival-reward-guide"><summary>{t('rankingRewardGuide')}</summary><p>{t('rankingRewardRule', { cap: state.data?.dailyCap ?? 3000 })}</p><p>{t('rankingRewardFairness')}</p></details>
   </div>;
 }
 
 export default function SurvivalRankingPanel() {
   const selection = useUi((s) => s.survivalRanking);
+  const { t } = useI18n();
   const mode = useUi((s) => s.mode);
   const player = useUi((s) => s.player?.id);
   useEffect(() => { ui.set({ survivalRanking: null }); }, [mode, player]);
@@ -65,7 +77,7 @@ export default function SurvivalRankingPanel() {
   }, [selection]);
   if (!selection) return null;
   return <div className="survival-ranking-overlay"><section id="survivalRankingDialog" className="panel survival-ranking-panel" role="dialog" aria-modal="true" aria-labelledby="survivalRankingTitle" tabIndex={-1}>
-    <div className="survival-ranking-heading"><h2 id="survivalRankingTitle">서바이벌 랭킹</h2><button className="btn" onClick={() => ui.set({ survivalRanking: null })}>닫기</button></div>
+    <div className="survival-ranking-heading"><h2 id="survivalRankingTitle">{t('rankingSurvivalTitle')}</h2><button className="btn" onClick={() => ui.set({ survivalRanking: null })}>{t('phoneClose')}</button></div>
     <SurvivalRankingContent initialMode={selection.mode} initialParticipants={selection.participants} />
   </section></div>;
 }
