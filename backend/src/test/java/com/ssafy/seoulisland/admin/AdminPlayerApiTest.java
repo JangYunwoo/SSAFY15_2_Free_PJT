@@ -10,8 +10,10 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.support.S3MockInitializer;
 import com.ssafy.seoulisland.racing.league.RacingRewardService;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -79,6 +81,38 @@ class AdminPlayerApiTest {
         assertThat(detail.body()).containsKeys("coinBalance", "ledger", "sessions", "online");
         // % 와 _ 는 그대로 글자로 찾는다 (전부 나오지 않게)
         assertThat(api().send("GET", "/api/v1/admin/players?q=%25", null, admin.cookie()).list("players")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("회원 목록은 50명씩 페이징하고 총 건수와 페이지 수를 준다")
+    void memberListPagination() {
+        Who admin = fx().admin();
+        Set<String> expected = new HashSet<>();
+        for (int i = 0; i < 51; i++) {
+            UUID account = UUID.randomUUID();
+            UUID player = UUID.randomUUID();
+            String login = "paging-user-" + i;
+            jdbc.update("INSERT INTO accounts(id, role, status) VALUES (?, 'USER', 'SUSPENDED')", account);
+            jdbc.update("INSERT INTO auth_identities(id, account_id, provider, provider_subject, password_hash) VALUES (?, ?, 'LOCAL', ?, 'test')",
+                    UUID.randomUUID(), account, login);
+            jdbc.update("INSERT INTO players(id, account_id, nickname) VALUES (?, ?, ?)", player, account, login);
+            expected.add(player.toString());
+        }
+
+        Res first = api().send("GET", "/api/v1/admin/players?q=paging-user&filter=all&sort=recent&offset=0", null, admin.cookie());
+        Res second = api().send("GET", "/api/v1/admin/players?q=paging-user&filter=all&sort=recent&offset=50", null, admin.cookie());
+
+        assertThat(first.status()).isEqualTo(200);
+        assertThat(first.list("players")).hasSize(50);
+        assertThat(first.body()).containsEntry("page", 1).containsEntry("pageSize", 50)
+                .containsEntry("totalElements", 51).containsEntry("totalPages", 2).containsEntry("hasMore", true);
+        assertThat(second.list("players")).hasSize(1);
+        assertThat(second.body()).containsEntry("page", 2).containsEntry("totalPages", 2).containsEntry("hasMore", false);
+
+        Set<String> actual = new HashSet<>();
+        for (Object row : first.list("players")) actual.add(((Map<?, ?>) row).get("id").toString());
+        for (Object row : second.list("players")) actual.add(((Map<?, ?>) row).get("id").toString());
+        assertThat(actual).containsExactlyInAnyOrderElementsOf(expected);
     }
 
     @Test
