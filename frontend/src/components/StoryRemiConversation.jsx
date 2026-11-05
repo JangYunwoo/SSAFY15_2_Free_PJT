@@ -2,7 +2,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useUi } from '../game/ui.js';
 import { storyApi } from '../api/storyApi.js';
 import { mainStory } from '../game/mainStory.js';
-import { storyProfile } from '../game/storyReunion.js';
+import { storyProfile, REMI_HOBBIES, REMI_RESTS } from '../game/storyReunion.js';
+import { localizedErrorMessage, useI18n } from '../i18n.js';
 
 export default function StoryRemiConversation({ engine }) {
   const open = useUi((s) => s.remiConversation);
@@ -13,6 +14,8 @@ export default function StoryRemiConversation({ engine }) {
 }
 
 export function RemiDialog({ owner, onClose }) {
+  const { t } = useI18n();
+  const answer = (choices, value) => t(choices.find(([v]) => v === value)?.[1] || 'remiTalkNone');
   const [hobby, setHobby] = useState('');
   const [rest, setRest] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,23 +32,23 @@ export function RemiDialog({ owner, onClose }) {
       storyProfile.adopt(result.profile, owner);
       if (result.mainStory) mainStory.adopt(result.mainStory);
       onClose?.();
-    } catch (e) { setError(e?.message || '대화를 저장하지 못했어요. 다시 시도해 주세요.'); }
+    } catch (e) { setError(localizedErrorMessage(e, t, 'remiTalkSaveFailed')); }
     finally { setBusy(false); }
   };
   return <div className="main-story-celebration story-reunion" role="dialog" aria-modal="true" aria-labelledby="remi-title">
     <div className="main-story-celebration-card main-story-phone story-reunion-card">
-      <header className="main-story-phone-head"><span className="main-story-phone-avatar">🎤</span><span><strong id="remi-title">레미</strong><small>홍대 코인노래방</small></span></header>
+      <header className="main-story-phone-head"><span className="main-story-phone-avatar">🎤</span><span><strong id="remi-title">{t('remiTalkName')}</strong><small>{t('remiTalkPlace')}</small></span></header>
       <ul className="main-story-phone-chat" aria-live="polite">
-        <li>반가워! 평소에 어떤 취미를 좋아해?</li>
-        {hobby && <><li className="story-reunion-me">{hobby}</li><li>오, 그렇구나! 쉬는 날에는 주로 뭘 해?</li></>}
-        {rest && <><li className="story-reunion-me">{rest}</li><li>이야기해 줘서 고마워! 홍대 자주 놀러 와.</li></>}
+        <li>{t('remiTalkHello')}</li>
+        {hobby && <><li className="story-reunion-me">{answer(REMI_HOBBIES, hobby)}</li><li>{t('remiTalkAskRest')}</li></>}
+        {rest && <><li className="story-reunion-me">{answer(REMI_RESTS, rest)}</li><li>{t('remiTalkThanks')}</li></>}
       </ul>
       {error && <p className="main-story-celebration-error" role="alert">{error}</p>}
       <div className="story-reunion-choices">
-        {stage === 'hobby' && ['노래하기', '게임하기', '산책하기', '말 안 할래'].map((v) => <button type="button" className="btn" key={v} onClick={() => { setHobby(v); setStage('rest'); }}>{v}</button>)}
-        {stage === 'rest' && ['음악 듣기', '낮잠 자기', '친구 만나기', '말 안 할래'].map((v) => <button type="button" className="btn" key={v} onClick={() => { setRest(v); setStage('confirm'); }}>{v}</button>)}
-        {stage === 'confirm' && <><button type="button" className="btn" disabled={busy} onClick={() => { setHobby(''); setRest(''); setStage('hobby'); }}>다시 고르기</button><button type="button" className="btn green" disabled={busy} onClick={submit}>{busy ? '저장하는 중…' : '대화 마치기'}</button></>}
-        <button type="button" className="btn" disabled={busy} onClick={onClose}>나중에</button>
+        {stage === 'hobby' && REMI_HOBBIES.map(([v, key]) => <button type="button" className="btn" key={v} onClick={() => { setHobby(v); setStage('rest'); }}>{t(key)}</button>)}
+        {stage === 'rest' && REMI_RESTS.map(([v, key]) => <button type="button" className="btn" key={v} onClick={() => { setRest(v); setStage('confirm'); }}>{t(key)}</button>)}
+        {stage === 'confirm' && <><button type="button" className="btn" disabled={busy} onClick={() => { setHobby(''); setRest(''); setStage('hobby'); }}>{t('realtorTalkChooseAgain')}</button><button type="button" className="btn green" disabled={busy} onClick={submit}>{busy ? t('realtorTalkSaving') : t('remiTalkFinish')}</button></>}
+        <button type="button" className="btn" disabled={busy} onClick={onClose}>{t('remiTalkLater')}</button>
       </div>
     </div>
   </div>;

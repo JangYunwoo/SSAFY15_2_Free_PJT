@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ui, useUi, toast } from '../game/ui.js';
 import { call, FEATURE_DISABLED_EVENT } from '../api/v1.js';
+import { useI18n } from '../i18n.js';
 
 // 운영 상태: 화면 위 공지 띠(배너) · 점검 화면
 //  - 처음 열 때와 1분마다 GET /api/v1/status, 섬 소식(banner · maintenance)이 오면 바로 바뀜
@@ -8,6 +9,7 @@ import { call, FEATURE_DISABLED_EVENT } from '../api/v1.js';
 const POLL = 60_000;
 
 export default function ServerStatus() {
+  const { t, formatDate } = useI18n();
   const banner = useUi((s) => s.banner);
   const maintenance = useUi((s) => s.maintenance);
   const [, tick] = useState(0);
@@ -55,12 +57,12 @@ export default function ServerStatus() {
       {maintenance && (
         <div id="maintenancePanel" role="alertdialog" aria-labelledby="maintenanceTitle">
           <div className="panel">
-            <h2 id="maintenanceTitle">🛠️ 동글서울 점검 중이에요</h2>
+            <h2 id="maintenanceTitle">🛠️ {t('serverStatusTitle')}</h2>
             <p>{maintenance.message}</p>
             {maintenance.endsAt && (
-              <p className="hint">예상 종료 {new Date(maintenance.endsAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+              <p className="hint">{t('serverStatusEnds', { time: formatDate(new Date(maintenance.endsAt), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) })}</p>
             )}
-            <p className="hint">끝나면 자동으로 다시 들어가요.</p>
+            <p className="hint">{t('serverStatusAutoReturn')}</p>
           </div>
         </div>
       )}

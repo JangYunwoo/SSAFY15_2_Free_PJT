@@ -37,23 +37,58 @@ export const MEMORY_CHOICES = Object.freeze([
 ]);
 export const MEMORY_NONE = Object.freeze(['NONE', '말 안 할래', 'ㅋㅋ 너무 많아서 못 고르지? 나도 그래']);
 
+/**
+ * 화면 글은 번역 키(reunion*)로 보여 준다. 한국어 값은 위 대본과 글자 하나까지 같다 (테스트가 지킴).
+ * 아래 함수에 t(번역 함수)를 넘기면 번역 키 글, 안 넘기면 대본 그대로.
+ */
+export const REUNION_KEYS = Object.freeze({
+  opening: ['reunionOpening1', 'reunionOpening2'],
+  nameChoice: 'reunionNameChoice', nameReaction: 'reunionNameReaction', nickChoice: 'reunionNickChoice', nickReaction: 'reunionNickReaction',
+  memoryQuestion: 'reunionMemoryQuestion', memoryTextChoice: 'reunionMemoryTextChoice', memoryTextReaction: 'reunionMemoryTextReaction',
+  closing: 'reunionClosing', legacyClosing: 'reunionLegacyClosing', skip: 'reunionSkip', skipLabel: 'reunionSkipLabel',
+});
+/** 추억 선택지 코드 → [선택지 번역 키, 리액션 번역 키] */
+export const MEMORY_KEYS = Object.freeze({
+  CREEK_FISHING: ['reunionMemoryCreek', 'reunionMemoryCreekReply'],
+  SOCCER_TILL_DUSK: ['reunionMemorySoccer', 'reunionMemorySoccerReply'],
+  TTEOKBOKKI_STAMPS: ['reunionMemoryTteokbokki', 'reunionMemoryTteokbokkiReply'],
+  SECRET_BASE: ['reunionMemorySecretBase', 'reunionMemorySecretBaseReply'],
+  NONE: ['reunionMemoryNone', 'reunionMemoryNoneReply'],
+});
+const scriptValues = (key, names = {}) => ({ name: names.name || '', nick: names.nick || names.name || '', max: key === 'nickChoice' ? NICK_MAX : MEMORY_MAX });
+
 /** 대본 한 줄 (빈칸 {name} · {nick} 채움) */
-export function reunionLine(key, names) { return fill(REUNION_SCRIPT[key], names); }
+export function reunionLine(key, names, t = null) { return t ? t(REUNION_KEYS[key], scriptValues(key, names)) : fill(REUNION_SCRIPT[key], names); }
 
 /** 첫인사 두 줄 */
-export function openingLines(names) { return REUNION_SCRIPT.opening.map((line) => fill(line, names)); }
+export function openingLines(names, t = null) {
+  return t ? REUNION_KEYS.opening.map((key) => t(key, scriptValues('opening', names))) : REUNION_SCRIPT.opening.map((line) => fill(line, names));
+}
 
 /** 호칭 리액션: 이름 그대로면 이름 리액션, 별명이면 ⛑ 고정 리액션 */
-export function nickReaction(nick, names) {
-  return nick ? fill(REUNION_SCRIPT.nickReaction, { ...names, nick }) : fill(REUNION_SCRIPT.nameReaction, names);
+export function nickReaction(nick, names, t = null) {
+  return nick ? reunionLine('nickReaction', { ...names, nick }, t) : reunionLine('nameReaction', names, t);
 }
 
 /** 추억 리액션: 선택지 코드면 그 고정 리액션, 직접 입력이면 ⛑ 고정 리액션, 말 안 할래면 그 리액션 */
-export function memoryReaction(choice) {
-  if (choice?.text) return REUNION_SCRIPT.memoryTextReaction;
+export function memoryReaction(choice, t = null) {
+  if (choice?.text) return t ? t(REUNION_KEYS.memoryTextReaction) : REUNION_SCRIPT.memoryTextReaction;
+  const known = MEMORY_CHOICES.find(([code]) => code === choice?.code);
+  if (t) return t(MEMORY_KEYS[known ? known[0] : MEMORY_NONE[0]][1]);
   if (choice?.code === MEMORY_NONE[0]) return MEMORY_NONE[2];
-  return MEMORY_CHOICES.find(([code]) => code === choice?.code)?.[2] || MEMORY_NONE[2];
+  return known?.[2] || MEMORY_NONE[2];
 }
+
+/** 추억 선택지 문구 (코드 → 글) */
+export function memoryLabel(code, t = null) {
+  const keys = MEMORY_KEYS[code];
+  if (!keys) return null;
+  return t ? t(keys[0]) : [...MEMORY_CHOICES, MEMORY_NONE].find(([c]) => c === code)?.[1];
+}
+
+/** 레미 대화 선택지 [서버에 저장하는 값(한국어 그대로), 번역 키] — 저장 값은 NPC 대화가 그대로 읽으므로 바꾸지 않는다 */
+export const REMI_HOBBIES = Object.freeze([['노래하기', 'remiTalkHobbySing'], ['게임하기', 'remiTalkHobbyGame'], ['산책하기', 'remiTalkHobbyWalk'], ['말 안 할래', 'remiTalkNone']]);
+export const REMI_RESTS = Object.freeze([['음악 듣기', 'remiTalkRestMusic'], ['낮잠 자기', 'remiTalkRestNap'], ['친구 만나기', 'remiTalkRestFriends'], ['말 안 할래', 'remiTalkNone']]);
 
 /** 글자 수 (한글 · 이모지 한 글자 = 1) */
 export const charCount = (text) => [...(text || '')].length;

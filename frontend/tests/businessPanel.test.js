@@ -13,6 +13,7 @@ const sectors = [
 test('사업 패널은 서버 정산 미리보기 · 목표 · 지금 할 일 · 접힌 손익 · 업종 변경 · 이력을 보여 준다', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const mod = await vite.ssrLoadModule('/src/components/BusinessPanel.jsx');
     const locked = renderToStaticMarkup(React.createElement(mod.BusinessPanelView, { data: { available: false } }));
     assert.match(locked, /콘텐츠 스탬프을 완성하면/);
@@ -72,6 +73,7 @@ test('사업 패널은 서버 정산 미리보기 · 목표 · 지금 할 일 ·
 test('사업 v2: 운영 영역은 서버 값만 보여 주고, 납품 · 손님 응대는 고른 것만 보낸다', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 렌더를 고정
     const mod = await vite.ssrLoadModule('/src/components/BusinessPanel.jsx');
     const operations = {
       site: { stall: true, label: '노점', salesBps: 5000 },

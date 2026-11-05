@@ -2,6 +2,9 @@
 //  - 기록은 서버 값만 쓴다 (GET /finale/recap 또는 본편 완료 때 얼린 스냅샷). 기록이 없는 칸은 빼고, 0 · 빈 값은 보여 주지 않는다.
 //  - 순수 함수만 (화면은 FinaleReel.jsx). 시간표도 여기서 정해 테스트한다.
 
+import { i18n } from '../i18n.js';
+import { localizeBusinessName } from '../i18n/storyContent.js';
+
 export const REEL_MS = 5_000;
 export const REEL_MAX_CHIPS = 6;
 /** 몽타주 칩이 하나씩 튀어나오는 구간 · 그 뒤 주인공 장면 */
@@ -14,20 +17,23 @@ const num = (v) => {
 };
 const fmt = (v) => num(v).toLocaleString('ko-KR');
 
-// 우선순위 순서: 이야기 → 탐험 → 돈 → 탈것 → 놀이 → 생활. 앞에서부터 REEL_MAX_CHIPS 개만 쓴다.
+// 우선순위 순서: 이야기 → 탐험 → 돈 → 탈것 → 놀이 → 생활. 앞에서부터 REEL_MAX_CHIPS 개만 쓴다. 글은 finale* 번역 키.
+const count = (key, value, values = {}) => i18n.tn(key, num(value), { n: fmt(value), ...values });
 const CHIPS = [
-  ['chapters', '📖', (s) => num(s.chaptersCleared) && `메인 스토리 ${fmt(s.chaptersCleared)}장 완주`],
-  ['places', '🗺️', (s) => num(s.placesVisited) && `서울 ${fmt(s.placesVisited)}곳 발견`],
-  ['money', '💰', (s) => num(s.totalEarned) && `${fmt(s.totalEarned)}냥 벌기`],
-  ['cars', '🚗', (s) => (num(s.vehicles) || num(s.drawnRides)) && [num(s.vehicles) && `차 ${fmt(s.vehicles)}대`, num(s.drawnRides) && `그린 탈것 ${fmt(s.drawnRides)}대`].filter(Boolean).join(' · ')],
-  ['races', '🏁', (s) => num(s.racesFinished) && `레이스 ${fmt(s.racesFinished)}번 완주${num(s.bestRaceRank) === 1 ? ' · 1위!' : ''}`],
-  ['fish', '🎣', (s) => (num(s.fishCaught) || num(s.fishSold)) && (num(s.fishCaught) ? `물고기 ${fmt(s.fishCaught)}마리` : `물고기 ${fmt(s.fishSold)}번 판매`)],
-  ['business', '🏢', (s) => s.businessName && (num(s.businessSettlements) ? `「${s.businessName}」 정산 ${fmt(s.businessSettlements)}번` : `「${s.businessName}」 운영`)],
-  ['homes', '🏠', (s) => (s.premiumApartment ? '프리미엄 아파트 입주' : num(s.homes) && `내 집 ${fmt(s.homes)}채`)],
-  ['deliveries', '🛵', (s) => num(s.deliveries) && `배달 ${fmt(s.deliveries)}번`],
-  ['crops', '🥕', (s) => num(s.cropsSold) && `작물 ${fmt(s.cropsSold)}번 판매`],
-  ['battle', '🎯', (s) => num(s.battleMatches) && `배틀로얄 ${fmt(s.battleMatches)}판`],
-  ['days', '📅', (s) => num(s.activeDays) && `${fmt(s.activeDays)}일의 서울살이`],
+  ['chapters', '📖', (s) => num(s.chaptersCleared) && count('finaleChipChapters', s.chaptersCleared)],
+  ['places', '🗺️', (s) => num(s.placesVisited) && count('finaleChipPlaces', s.placesVisited)],
+  ['money', '💰', (s) => num(s.totalEarned) && i18n.t('finaleChipMoney', { n: fmt(s.totalEarned) })],
+  ['cars', '🚗', (s) => (num(s.vehicles) || num(s.drawnRides)) && [num(s.vehicles) && count('finaleVehicles', s.vehicles), num(s.drawnRides) && count('finaleChipDrawn', s.drawnRides)].filter(Boolean).join(' · ')],
+  ['races', '🏁', (s) => num(s.racesFinished) && count('finaleRaces', s.racesFinished, { best: num(s.bestRaceRank) === 1 ? i18n.t('finaleChipFirst') : '' })],
+  ['fish', '🎣', (s) => (num(s.fishCaught) || num(s.fishSold)) && (num(s.fishCaught) ? i18n.t('finaleChipFish', { n: fmt(s.fishCaught) }) : count('finaleFishSold', s.fishSold))],
+  ['business', '🏢', (s) => s.businessName && (num(s.businessSettlements)
+    ? count('finaleChipBusinessSettled', s.businessSettlements, { name: localizeBusinessName(s.businessName, i18n.get()) })
+    : i18n.t('finaleBusinessRun', { name: localizeBusinessName(s.businessName, i18n.get()) }))],
+  ['homes', '🏠', (s) => (s.premiumApartment ? i18n.t('finaleChipPenthouse') : num(s.homes) && count('finaleChipHomes', s.homes))],
+  ['deliveries', '🛵', (s) => num(s.deliveries) && count('finaleDeliveries', s.deliveries)],
+  ['crops', '🥕', (s) => num(s.cropsSold) && count('finaleCropsSold', s.cropsSold)],
+  ['battle', '🎯', (s) => num(s.battleMatches) && count('finaleBattles', s.battleMatches, { best: '' })],
+  ['days', '📅', (s) => num(s.activeDays) && count('finaleActiveDays', s.activeDays)],
 ];
 
 /**
@@ -36,7 +42,7 @@ const CHIPS = [
  */
 export function buildFinaleRecap(stats = {}, { nickname } = {}) {
   const s = stats || {};
-  const name = s.nickname || nickname || '나';
+  const name = s.nickname || nickname || i18n.t('finaleMe');
   const chips = [];
   for (const [id, icon, text] of CHIPS) {
     if (chips.length >= REEL_MAX_CHIPS) break;
@@ -44,12 +50,11 @@ export function buildFinaleRecap(stats = {}, { nickname } = {}) {
     if (t) chips.push({ id, icon, text: t });
   }
   // 기록이 하나도 없을 때도 빈 화면 대신 "서울에 도착" 한 칸
-  if (!chips.length) chips.push({ id: 'arrival', icon: '🏙️', text: '서울섬에 도착' });
+  if (!chips.length) chips.push({ id: 'arrival', icon: '🏙️', text: i18n.t('finaleChipArrival') });
   const home = s.premiumApartment ? '🏙️' : num(s.homes) ? '🏠' : null;
   const car = num(s.vehicles) || s.firstCar ? '🚗' : num(s.drawnRides) ? '🎨' : null;
-  const subtitle = s.premiumApartment || s.businessName ? `${name}, 서울의 부자가 되다`
-    : home || car ? `${name}, 서울섬에 내 자리를 만들다` : `${name}, 서울섬의 주민이 되다`;
-  return { name, chips, home, car, title: '서울에서 살아낸 나의 이야기', subtitle };
+  const subtitle = i18n.t(s.premiumApartment || s.businessName ? 'finaleSubtitleRich' : home || car ? 'finaleSubtitleHome' : 'finaleSubtitleResident', { name });
+  return { name, chips, home, car, title: i18n.t('finaleTitle'), subtitle };
 }
 
 /** 칩이 튀어나오는 시각 (ms). 줄인 움직임이면 모두 0 (처음부터 다 보임). */

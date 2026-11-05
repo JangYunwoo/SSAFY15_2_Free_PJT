@@ -12,6 +12,8 @@ import { RemiDialog } from './src/components/StoryRemiConversation.jsx';
 import { storyApi } from './src/api/storyApi.js';
 import { mainStory } from './src/game/mainStory.js';
 import { storyProfile } from './src/game/storyReunion.js';
+import { i18n } from './src/i18n.js';
+i18n.set('ko'); // 브라우저 언어와 상관없이 한국어 버튼 이름으로 누른다 (서버에는 한국어 값이 그대로 간다)
 mainStory.setOwner('p1'); storyProfile.owner = 'p1'; storyProfile.profile = {};
 let attempts = 0;
 storyApi.remiConversation = async (body) => {

@@ -1,4 +1,5 @@
 import { useUi } from '../game/ui.js';
+import { useI18n } from '../i18n.js';
 
 // 택시 이동 화면: 노란 택시(옆모습)가 오른쪽으로 달림 — 바퀴가 돌고 도로 줄 · 뒤 건물들이 왼쪽으로 지나감
 const Wheel = ({ x }) => (
@@ -51,13 +52,14 @@ export function CabRoad() {
 // 알림 말풍선 · 지하철/택시 이동 화면
 export default function Overlays() {
   // 완료 카드(QuestComplete · 미션 완료!)가 떠 있는 동안은 네이비 한 줄 알림을 숨김 (같은 소식을 두 번 · 카드 위에 겹쳐 보였음)
+  const { t: tr } = useI18n();
   const t = useUi((s) => (s.questDone ? null : s.toast));
   const tv = useUi((s) => s.travel);
   const casino = useUi((s) => s.casinoAnnouncement);
   return (
     <>
       {t && <div id="toast" key={t.id}>{t.msg}</div>}
-      {casino && <div id="casinoAnnouncement" key={casino.id} role="status">🎰 {casino.name}님이 777 잭팟! {casino.payout.toLocaleString()}냥 당첨</div>}
+      {casino && <div id="casinoAnnouncement" key={casino.id} role="status">{tr('overlayJackpot', { name: casino.name, amount: casino.payout.toLocaleString() })}</div>}
       {tv && (
         <div id="travel" className={tv.kind === 'cab' ? 'cab' : ''}>
           {tv.kind === 'cab' ? <CabRoad /> : <div className="travel-tunnel"><div className="travel-train"><i /><i /><i /></div></div>}

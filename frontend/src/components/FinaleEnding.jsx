@@ -1,8 +1,9 @@
 import { Component, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { finaleEnding, endingSummary, FINALE_TITLE, bindFinaleEscape } from '../game/finaleEnding.js';
+import { finaleEnding, endingSummary, bindFinaleEscape } from '../game/finaleEnding.js';
 import { buildFinaleRecap, REEL_MS } from '../game/finaleReel.js';
 import { useUi } from '../game/ui.js';
 import FinaleReel from './FinaleReel.jsx';
+import { useI18n } from '../i18n.js';
 
 // 🎬 피날레 창: 약 5초 애니메이션(지금까지 한 일 → 성공한 지금 모습) → 기록 요약 카드 (1101 #22)
 //  - 첫 튜토리얼 컷신과 같은 모양 (위아래 검은 띠 · 오른쪽 위 건너뛰기). 처음부터 건너뛸 수 있다 (Esc).
@@ -26,19 +27,18 @@ const prefersReducedMotion = () => {
 
 /** 요약 카드 (애니메이션 뒤 · 불러오기 실패 대체 화면). story = 6장 피날레 · ending = 5막 본편 엔딩 */
 export function FinaleSummary({ snapshot, mode = 'ending', reason, onClose, onReplay }) {
+  const { t } = useI18n();
   const rows = mode === 'ending' ? endingSummary(snapshot)
     : buildFinaleRecap(snapshot).chips.map((c) => ({ id: c.id, badge: c.icon, title: c.text, caption: null }));
   return (
     <div className="panel finale-summary" role="dialog" aria-modal="true" aria-labelledby="finale-summary-title">
-      <b id="finale-summary-title">🎬 {FINALE_TITLE}</b>
+      <b id="finale-summary-title">🎬 {t('finaleTitle')}</b>
       {reason && <p className="finale-summary-note">{reason}</p>}
       <ul>{rows.map((r) => <li key={r.id}><span aria-hidden="true">{r.badge}</span><strong>{r.title}</strong>{r.caption && <small>{r.caption}</small>}</li>)}</ul>
-      <p className="finale-summary-note">{mode === 'ending'
-        ? '본편 완료와 보상은 이미 저장됐어요. 폰의 🎬 엔딩 앱에서 언제든 다시 볼 수 있어요.'
-        : '메인 스토리를 모두 끝냈어요. 폰의 🎬 엔딩 앱에서 언제든 다시 볼 수 있어요.'}</p>
+      <p className="finale-summary-note">{t(mode === 'ending' ? 'finaleSummaryEnding' : 'finaleSummaryStory')}</p>
       <div className="finale-summary-actions">
-        {onReplay && <button type="button" className="btn" onClick={onReplay}>다시 보기</button>}
-        <button type="button" className="btn green" autoFocus onClick={onClose}>{mode === 'ending' ? '자유 플레이 시작' : '계속하기'}</button>
+        {onReplay && <button type="button" className="btn" onClick={onReplay}>{t('finaleWatchAgain')}</button>}
+        <button type="button" className="btn green" autoFocus onClick={onClose}>{t(mode === 'ending' ? 'finaleStartFreePlay' : 'finaleContinue')}</button>
       </div>
     </div>
   );
@@ -46,13 +46,14 @@ export function FinaleSummary({ snapshot, mode = 'ending', reason, onClose, onRe
 
 /** 애니메이션 화면 (화면만). Reel 은 그림 컴포넌트 (없으면 글자만). */
 export function FinaleReelView({ recap, look, onSkip, Reel, onReelFail, reducedMotion = false }) {
+  const { t } = useI18n();
   return (
     <div className={`first-tut cutscene finale-ending${reducedMotion ? ' reduced' : ''}`} style={{ '--reel-ms': `${REEL_MS}ms` }}>
       {Reel && <ReelBoundary onFail={onReelFail}><Reel recap={recap} look={look} reducedMotion={reducedMotion} /></ReelBoundary>}
       <div className="ft-bar top" /><div className="ft-bar bottom" />
       <p className="finale-sr" role="status" aria-live="polite">{recap.title} · {recap.subtitle} · {recap.chips.map((c) => c.text).join(', ')}</p>
       <div className="finale-progress" aria-hidden="true"><i /></div>
-      <button type="button" className="ft-skip" onClick={(e) => { e.stopPropagation(); onSkip(); }}>건너뛰기<small> Esc</small></button>
+      <button type="button" className="ft-skip" onClick={(e) => { e.stopPropagation(); onSkip(); }}>{t('finaleSkip')}<small> Esc</small></button>
     </div>
   );
 }
@@ -67,7 +68,8 @@ export default function FinaleEnding() {
 
 /** 재생기: reel(5초) → (끝 · 건너뛰기 · 실패) 요약 카드 → 다시 보기 */
 export function FinaleEndingPlayer({ mode = 'ending', stats, look, nickname, onClose, report = null, Reel = FinaleReel, reducedMotion = prefersReducedMotion() }) {
-  const recap = useMemo(() => buildFinaleRecap(stats, { nickname }), [stats, nickname]);
+  const { language, t } = useI18n();
+  const recap = useMemo(() => buildFinaleRecap(stats, { nickname }), [stats, nickname, language]); // eslint-disable-line react-hooks/exhaustive-deps
   const [run, setRun] = useState(0);
   const [end, setEnd] = useState(null); // null(재생 중) · { reason }
   const reported = useRef(false);
@@ -86,5 +88,5 @@ export function FinaleEndingPlayer({ mode = 'ending', stats, look, nickname, onC
       onReplay={end.reason ? null : () => { setEnd(null); setRun((n) => n + 1); }} /></div>;
   }
   return <FinaleReelView key={run} recap={recap} look={look} Reel={Reel} reducedMotion={reducedMotion} onSkip={() => finish('SKIPPED', null)}
-    onReelFail={() => finish('FALLBACK', '피날레 애니메이션을 불러오지 못해 기록 요약으로 보여 드려요.')} />;
+    onReelFail={() => finish('FALLBACK', t('finaleFallback'))} />;
 }

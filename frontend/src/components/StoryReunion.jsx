@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useUi } from '../game/ui.js';
 import { mainStory } from '../game/mainStory.js';
 import {
-  REUNION_SCRIPT, MEMORY_CHOICES, MEMORY_NONE, NICK_MAX, MEMORY_MAX,
-  reunionLine, openingLines, nickReaction, memoryReaction, charCount, tidy, storyProfile, needsLegacyReunion,
+  MEMORY_CHOICES, MEMORY_NONE, NICK_MAX, MEMORY_MAX,
+  reunionLine, openingLines, nickReaction, memoryReaction, memoryLabel, charCount, tidy, storyProfile, needsLegacyReunion,
 } from '../game/storyReunion.js';
+import { localizedErrorMessage, useI18n } from '../i18n.js';
 
 // 김싸피 재회 대화 창 (main-story-v2-script.md 1-2 · 고정 대사, LLM 미사용)
 //  - story: 1장 REUNION_TALK 단계 (김싸피에게 말을 걸면 engine 이 엶) · 끝내면 광화문 산책으로
@@ -33,6 +34,7 @@ export default function StoryReunion({ engine }) {
 
 /** 대화 창 (화면만 · 저장은 onSubmit) */
 export function ReunionDialog({ mode = 'story', name = '', onSubmit, onClose }) {
+  const { t } = useI18n();
   const [stage, setStage] = useState('nick'); // nick · nickInput · memory · memoryInput · closing · skipped · saved
   const [nick, setNick] = useState(null); // null = 이름 그대로
   const [memory, setMemory] = useState(null); // { code } | { text }
@@ -42,25 +44,25 @@ export function ReunionDialog({ mode = 'story', name = '', onSubmit, onClose }) 
   const names = { name, nick: nick || name };
   const legacy = mode === 'legacy';
 
-  const log = openingLines(names).map((line) => ['k', line]);
+  const log = openingLines(names, t).map((line) => ['k', line]);
   if (stage !== 'nick' && stage !== 'nickInput' && stage !== 'skipped') {
-    log.push(['me', nick || reunionLine('nameChoice', names)]);
-    log.push(['k', nickReaction(nick, names)]);
-    log.push(['k', reunionLine('memoryQuestion', names)]);
+    log.push(['me', nick || reunionLine('nameChoice', names, t)]);
+    log.push(['k', nickReaction(nick, names, t)]);
+    log.push(['k', reunionLine('memoryQuestion', names, t)]);
   }
   if (memory && (stage === 'closing' || stage === 'saved')) {
-    log.push(['me', memory.text || [...MEMORY_CHOICES, MEMORY_NONE].find(([code]) => code === memory.code)?.[1]]);
-    log.push(['k', memoryReaction(memory)]);
-    log.push(['k', legacy ? REUNION_SCRIPT.legacyClosing : REUNION_SCRIPT.closing]);
+    log.push(['me', memory.text || memoryLabel(memory.code, t)]);
+    log.push(['k', memoryReaction(memory, t)]);
+    log.push(['k', reunionLine(legacy ? 'legacyClosing' : 'closing', names, t)]);
   }
-  if (stage === 'skipped') log.push(['k', REUNION_SCRIPT.skip]);
+  if (stage === 'skipped') log.push(['k', reunionLine('skip', names, t)]);
 
   const save = async (choice, next) => {
     if (busy) return;
     setBusy(true); setError('');
     try { await onSubmit?.(choice); setStage(next); if (next === 'saved') onClose?.(); }
     catch (e) {
-      setError(e?.message || '저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
+      setError(localizedErrorMessage(e, t, 'reunionSaveFailed'));
       const field = e?.details?.field;
       if (field === 'nickname') { setStage('nickInput'); setDraft(nick || ''); }
       else if (field === 'memory' || field === 'memoryChoice') { setStage('memoryInput'); setDraft(memory?.text || ''); }
@@ -82,38 +84,38 @@ export function ReunionDialog({ mode = 'story', name = '', onSubmit, onClose }) 
     <div className="main-story-celebration-card main-story-phone story-reunion-card">
       <header className="main-story-phone-head">
         <span className="main-story-phone-avatar" aria-hidden="true">👋</span>
-        <span><strong id="story-reunion-title">김싸피</strong><small>{legacy ? '고향 친구 · 오랜만의 수다' : '광화문광장 · 재회'}</small></span>
-        {legacy && stage !== 'skipped' && <button type="button" className="story-reunion-x" aria-label="닫기 (다시 묻지 않아요)" disabled={busy} onClick={skip}>✕</button>}
+        <span><strong id="story-reunion-title">{t('reunionName')}</strong><small>{t(legacy ? 'reunionLegacyPlace' : 'reunionPlace')}</small></span>
+        {legacy && stage !== 'skipped' && <button type="button" className="story-reunion-x" aria-label={t('reunionCloseForever')} disabled={busy} onClick={skip}>✕</button>}
       </header>
-      <ul className="main-story-phone-chat" aria-label="김싸피와 나눈 이야기" aria-live="polite">
+      <ul className="main-story-phone-chat" aria-label={t('reunionChatAria')} aria-live="polite">
         {log.map(([who, text], i) => <li key={i} className={who === 'me' ? 'story-reunion-me' : undefined}>{text}</li>)}
       </ul>
       {error && <p className="main-story-celebration-error" role="alert">{error}</p>}
-      <div className="story-reunion-choices" role="group" aria-label="대답 고르기">
+      <div className="story-reunion-choices" role="group" aria-label={t('reunionChoicesAria')}>
         {stage === 'nick' && <>
-          <button type="button" className="btn" onClick={() => { setNick(null); setStage('memory'); }}>{reunionLine('nameChoice', names)}</button>
-          <button type="button" className="btn" onClick={() => { setDraft(''); setStage('nickInput'); }}>✍ {REUNION_SCRIPT.nickChoice}</button>
+          <button type="button" className="btn" onClick={() => { setNick(null); setStage('memory'); }}>{reunionLine('nameChoice', names, t)}</button>
+          <button type="button" className="btn" onClick={() => { setDraft(''); setStage('nickInput'); }}>✍ {reunionLine('nickChoice', names, t)}</button>
         </>}
         {stage === 'memory' && <>
-          {MEMORY_CHOICES.map(([code, label]) => <button type="button" key={code} className="btn" onClick={() => { setMemory({ code }); setStage('closing'); }}>{label}</button>)}
-          <button type="button" className="btn" onClick={() => { setDraft(''); setStage('memoryInput'); }}>✍ {REUNION_SCRIPT.memoryTextChoice}</button>
-          <button type="button" className="btn" onClick={() => { setMemory({ code: MEMORY_NONE[0] }); setStage('closing'); }}>{MEMORY_NONE[1]}</button>
+          {MEMORY_CHOICES.map(([code]) => <button type="button" key={code} className="btn" onClick={() => { setMemory({ code }); setStage('closing'); }}>{memoryLabel(code, t)}</button>)}
+          <button type="button" className="btn" onClick={() => { setDraft(''); setStage('memoryInput'); }}>✍ {reunionLine('memoryTextChoice', names, t)}</button>
+          <button type="button" className="btn" onClick={() => { setMemory({ code: MEMORY_NONE[0] }); setStage('closing'); }}>{memoryLabel(MEMORY_NONE[0], t)}</button>
         </>}
         {(stage === 'nickInput' || stage === 'memoryInput') && <form className="story-reunion-input" onSubmit={submitDraft}>
           <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={inputMax * 2}
-            aria-label={stage === 'nickInput' ? `별명 (${NICK_MAX}자까지)` : `어릴 적 추억 (${MEMORY_MAX}자까지)`}
-            placeholder={stage === 'nickInput' ? '예) 쭈니' : '예) 뒷산에서 연 날리기'} />
+            aria-label={stage === 'nickInput' ? t('reunionNickInputAria', { max: NICK_MAX }) : t('reunionMemoryInputAria', { max: MEMORY_MAX })}
+            placeholder={t(stage === 'nickInput' ? 'reunionNickPlaceholder' : 'reunionMemoryPlaceholder')} />
           <small aria-live="polite">{charCount(tidy(draft))}/{inputMax}</small>
-          <button type="submit" className="btn green" disabled={!tidy(draft) || tooLong}>이걸로</button>
-          <button type="button" className="btn" onClick={() => setStage(stage === 'nickInput' ? 'nick' : 'memory')}>뒤로</button>
+          <button type="submit" className="btn green" disabled={!tidy(draft) || tooLong}>{t('realtorTalkUseThis')}</button>
+          <button type="button" className="btn" onClick={() => setStage(stage === 'nickInput' ? 'nick' : 'memory')}>{t('realtorTalkBack')}</button>
         </form>}
         {stage === 'closing' && <button type="button" className="btn green" disabled={busy} onClick={() => void save({ nick, memory }, 'saved')}>
-          {busy ? '저장하는 중…' : legacy ? '고마워, 또 보자!' : '좋아, 같이 가자!'}
+          {busy ? t('realtorTalkSaving') : t(legacy ? 'reunionThanksBye' : 'reunionLetsGo')}
         </button>}
-        {stage === 'skipped' && <button type="button" className="btn green" disabled={busy || !!error} onClick={() => onClose?.()}>{busy ? '저장하는 중…' : '응, 가자!'}</button>}
-        {stage === 'skipped' && error && <button type="button" className="btn" disabled={busy} onClick={skip}>다시 저장</button>}
+        {stage === 'skipped' && <button type="button" className="btn green" disabled={busy || !!error} onClick={() => onClose?.()}>{busy ? t('realtorTalkSaving') : t('reunionYesGo')}</button>}
+        {stage === 'skipped' && error && <button type="button" className="btn" disabled={busy} onClick={skip}>{t('reunionSaveAgain')}</button>}
       </div>
-      {!['closing', 'skipped', 'saved'].includes(stage) && <button type="button" className="story-reunion-skip" disabled={busy} onClick={skip}>{REUNION_SCRIPT.skipLabel}</button>}
+      {!['closing', 'skipped', 'saved'].includes(stage) && <button type="button" className="story-reunion-skip" disabled={busy} onClick={skip}>{reunionLine('skipLabel', names, t)}</button>}
     </div>
   </div>;
 }

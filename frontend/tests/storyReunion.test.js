@@ -159,7 +159,9 @@ test('reunion dialog renders the greeting, nickname choices and skip; settings l
 
     const { ConsultationDialog, REASONS } = await vite.ssrLoadModule('/src/components/StoryRealtorConsultation.jsx');
     const consultation = renderToStaticMarkup(React.createElement(ConsultationDialog));
-    for (const [, label] of REASONS) assert.match(consultation, new RegExp(`>${label}<`));
+    const { default: ko } = await vite.ssrLoadModule('/src/i18n/locales/ko.js');
+    for (const [, label] of REASONS) assert.match(consultation, new RegExp(`>${ko[label]}<`));
+    assert.deepEqual(REASONS.map(([, label]) => ko[label]), ['새 출발', '일', '꿈', '친구 따라', '그냥 궁금해서', '말 안 할래']);
     assert.match(consultation, /✍ 직접 입력/);
 
     const { StoryProfileList } = await vite.ssrLoadModule('/src/components/Phone.jsx');

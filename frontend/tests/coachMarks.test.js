@@ -2,14 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COACH_STEPS, coachReady, coachSeen, markCoachSeen, coachSeenKey, bubblePlace } from '../src/game/coachMarksScript.js';
+import ko from '../src/i18n/locales/ko.js';
+import en from '../src/i18n/locales/en.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 // Value: protects=첫 화면에서 미션 카드 → 미니맵 → 휴대폰을 차례로 짚고 대상 요소가 실제로 있음; fails_when=순서가 바뀌거나 data-coach 속성이 빠져 짚을 곳을 못 찾음; why_new=1103 첫 10분 이탈 개선; seam=script data + source contract; no_claim=실제 위치 계산 화면
 test('짚는 순서와 대상: 미션 카드 → 미니맵 → 휴대폰, 대상이 화면 소스에 있음', () => {
   assert.deepEqual(COACH_STEPS.map((s) => s.id), ['mission', 'minimap', 'phone']);
-  for (const s of COACH_STEPS) assert.ok(s.line.length <= 60 && (s.touch || '').length <= 60, `${s.id} 한 줄`);
-  for (const s of COACH_STEPS) assert.doesNotMatch(s.touch || '', /[MP] 키/, `${s.id} 터치 문구에 키보드 키 없음`);
+  // 문구는 번역 키: 한국어는 한 줄(60자) · 터치 문구는 두 언어 모두 키보드 키 없음
+  for (const s of COACH_STEPS) assert.ok(ko[s.title] && ko[s.line] && (!s.touch || ko[s.touch]), `${s.id} 한국어 문구`);
+  for (const s of COACH_STEPS) assert.ok(ko[s.line].length <= 60 && (ko[s.touch] || '').length <= 60, `${s.id} 한 줄`);
+  for (const s of COACH_STEPS) assert.doesNotMatch(ko[s.touch] || '', /[MP] 키/, `${s.id} 터치 문구에 키보드 키 없음`);
+  for (const s of COACH_STEPS) assert.doesNotMatch(en[s.touch] || '', /\b(press|key) [MP]\b|\b[MP] key\b/i, `${s.id} 영어 터치 문구에 키보드 키 없음`);
   assert.match(src('../src/components/MainStoryCard.jsx'), /data-coach="mission"/);
   assert.match(src('../src/components/WorldHud.jsx'), /data-coach="minimap"/);
   assert.match(src('../src/components/WorldHud.jsx'), /id="phoneBtn"/);

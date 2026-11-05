@@ -13,7 +13,10 @@ const full = {
 
 async function withVite(fn) {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
-  try { await fn(vite); } finally { await vite.close(); }
+  try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko'); // CI 는 en-US: 한국어 문구를 고정
+    await fn(vite);
+  } finally { await vite.close(); }
 }
 
 // Value: protects=summary rows come only from server records and skip empty ones; fails_when=fake/empty values shown; why_new=8단계 finale (#22 drops the 60~90s timing); seam=pure builder; no_claim=animation visuals
@@ -24,7 +27,9 @@ test('엔딩 요약 줄은 실제 기록만으로 만들고 기록이 없는 줄
     assert.deepEqual(scenes.map((s) => s.id), ['arrival', 'firstMoney', 'homeCar', 'montage', 'business', 'penthouse', 'records', 'closing']);
     const text = scenes.map((s) => s.caption).join('\n');
     for (const want of ['쭈니', '모닝', '수산 유통', '48,000냥', 'Lv 50', '41.237초', '배틀로얄 7판', 'F1', '카지노']) assert.match(text, new RegExp(want));
-    assert.equal(scenes.at(-1).caption, mod.ENDING_CLOSING);
+    const { i18n } = await vite.ssrLoadModule('/src/i18n.js');
+    assert.equal(scenes.at(-1).caption, i18n.t('finaleEndingClosing'));
+    assert.equal(scenes.at(-1).caption, '서울에서 부자가 되었고, 사업을 운영했으며, 파란만장하고 휘황찬란한 삶을 살았다.');
 
     const sparse = mod.buildEndingScenes({ nickname: '새내기', businessName: '농산 유통', totalEarned: 0 });
     assert.deepEqual(sparse.map((s) => s.id), ['arrival', 'business', 'closing']);
