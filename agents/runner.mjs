@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // ============================================================
-//  AI 에이전트 실행기 — 1단계: 상주 (설계 docs/designs/ai-agent-users.md)
+//  AI 에이전트 실행기 (설계 docs/designs/ai-agent-users.md)
 //
 //  화면 없는 브라우저다. 카드(cards/*.json)마다 유저와 같은 길로 접속한다.
-//    로그인 (없으면 회원가입) → 외모 저장 → 섬 WebSocket 접속 → 제자리에 머묾
+//    로그인 (없으면 회원가입) → 외모 저장 → 섬 WebSocket 접속 → 상주
 //  끊기면 다시 붙는다. 서버 입장에서는 보통 유저다.
+//  2단계: 걷기(walk.mjs — 길 따라 돌아다니기) · 자리 비움 💤 · 친구 신청 수락 (성격 talk 따라 버릇이 다름)
 //  섬 프로토콜은 부하 테스트 봇(tools/perf/realtime.mjs) · 브라우저(frontend/src/game/net.js)와 같다.
 //
 //  실행:  node agents/runner.mjs
@@ -12,16 +13,23 @@
 //    AGENT_BASE      서버 주소 (기본 http://localhost:8080)
 //    AGENT_PASSWORD  에이전트 계정 비밀번호 (필수, 8자 이상)
 //    AGENT_ONLY      이 loginId 들만 (쉼표로 구분, 선택)
+//    AGENT_SPEEDUP   시험용: 자리 비움 · 친구 수락 시간을 이 배수만큼 빨리 (운영에서는 쓰지 않음)
 // ============================================================
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCards, lookOf } from './card.mjs';
+import { WalkGrid, Wanderer, idleHabits } from './walk.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const KEEPALIVE_MS = 2000; // 브라우저와 같음: 위치가 그대로면 2초마다 한 번
 const STABLE_MS = 60_000; // 이만큼 붙어 있었으면 다시 붙기 대기를 처음부터
+const TICK_MS = 100; // 걷는 동안 위치를 보내는 간격 (브라우저와 같음)
+// AGENT_SPEEDUP: 시험용. 분 단위 버릇(자리 비움 · 친구 수락 · 친구 확인 간격)을 이만큼 빨리 (기본 1)
+const SPEEDUP = Math.max(1, Number(process.env.AGENT_SPEEDUP) || 1);
+const MIN = 60_000 / SPEEDUP;
+const rand = (a, b) => a + (b - a) * Math.random();
 
 function loadEnv() {
   const file = join(HERE, '.env');
@@ -49,10 +57,15 @@ class Jar {
 }
 
 class Agent {
-  constructor(card, base, password) {
+  constructor(card, base, password, grid) {
     this.card = card; this.base = base; this.password = password;
     this.who = card.nickname; this.jar = new Jar(); this.csrf = null;
     this.ws = null; this.stopped = false;
+    this.wander = new Wanderer(grid, card);
+    this.habits = idleHabits(card);
+    this.away = false; this.awayUntil = 0;
+    this.nextAwayAt = Date.now() + rand(this.habits.awayEveryMin, this.habits.awayEveryMin * 2) * MIN;
+    this.accepts = new Map(); // 친구 신청한 사람 playerId → 수락할 시각
   }
 
   async http(method, path, body) {
@@ -97,21 +110,33 @@ class Agent {
   /** 섬에 한 번 붙어 있다가 끊기면 돌아온다. 돌려주는 값: 다시 붙기 전 기다릴 시간(ms, 서버가 정해 줬으면) */
   stay() {
     return new Promise((resolve) => {
-      const { x, z } = this.card.spot;
       const url = this.base.replace(/^http/, 'ws') + '/ws/island';
       let timer = 0, waitHint = null;
       const ws = new WebSocket(url, { headers: { Cookie: this.jar.header() } });
       this.ws = ws;
       ws.binaryType = 'arraybuffer';
       ws.onopen = () => {
-        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x, z }));
-        const move = JSON.stringify({ t: 'move', x, y: 0, z, yaw: 0, a: 'idle', pl: 'world' });
-        timer = setInterval(() => { if (ws.readyState === WebSocket.OPEN) ws.send(move); }, KEEPALIVE_MS);
+        const w = this.wander;
+        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z }));
+        if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
+        let last = '', lastAt = 0, prevDest = null;
+        timer = setInterval(() => {
+          if (ws.readyState !== WebSocket.OPEN) return;
+          const now = Date.now();
+          this.awayTick(ws, now);
+          const pose = this.away ? w.step(0) : w.step(TICK_MS / 1000);
+          if (w.destination && w.destination !== prevDest) log(this.who, `걷기 → ${w.destination}`);
+          prevDest = w.destination;
+          const msg = JSON.stringify({ t: 'move', ...pose, pl: 'world' });
+          // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번
+          if (msg === last && now - lastAt < KEEPALIVE_MS) return;
+          ws.send(msg); last = msg; lastAt = now;
+        }, TICK_MS);
       };
       ws.onmessage = (e) => {
         if (typeof e.data !== 'string') return;
         let m; try { m = JSON.parse(e.data); } catch { return; }
-        if (m.t === 'welcome') log(this.who, `섬 입장 (${x}, ${z})`);
+        if (m.t === 'welcome') log(this.who, `섬 입장 (${this.wander.x.toFixed(0)}, ${this.wander.z.toFixed(0)})`);
         else if (m.t === 'reconnect') { waitHint = Number(m.in) || 1000; ws.close(); }
         else if (m.t === 'full') log(this.who, '섬이 꽉 참');
       };
@@ -120,7 +145,50 @@ class Agent {
     });
   }
 
+  /** 자리 비움 💤: 가끔, 서 있을 때만. 브라우저처럼 { t:away, on } 을 보낸다 */
+  awayTick(ws, now) {
+    if (!this.away && now >= this.nextAwayAt && !this.wander.path) {
+      this.away = true;
+      this.awayUntil = now + rand(...this.habits.awayForMin) * MIN;
+      ws.send(JSON.stringify({ t: 'away', on: true }));
+      log(this.who, `자리 비움 💤 (${Math.round((this.awayUntil - now) / MIN)}분)`);
+    } else if (this.away && now >= this.awayUntil) {
+      this.away = false;
+      this.nextAwayAt = now + rand(this.habits.awayEveryMin, this.habits.awayEveryMin * 2) * MIN;
+      ws.send(JSON.stringify({ t: 'away', on: false }));
+      log(this.who, '돌아옴');
+    }
+  }
+
+  /** 친구 신청: 가끔 목록을 보고, 성격만큼 뜸 들인 뒤 수락 */
+  async friendsLoop() {
+    await sleep(rand(20, 60) * 1000 / SPEEDUP);
+    while (!this.stopped) {
+      try {
+        if (this.csrf) {
+          const r = await this.http('GET', '/api/v1/me/friends');
+          const now = Date.now();
+          for (const f of r.json?.incoming ?? []) {
+            if (!this.accepts.has(f.playerId)) {
+              const at = now + rand(...this.habits.acceptDelayMin) * MIN;
+              this.accepts.set(f.playerId, at);
+              log(this.who, `친구 신청 받음: ${f.nickname} (${Math.round((at - now) / MIN)}분 뒤 수락)`);
+            }
+          }
+          for (const [id, at] of this.accepts) {
+            if (at > now) continue;
+            const a = await this.http('POST', `/api/v1/me/friends/${id}/accept`);
+            log(this.who, a.ok ? '친구 수락' : `친구 수락 실패 ${a.status}`);
+            this.accepts.delete(id);
+          }
+        }
+      } catch (err) { log(this.who, `친구 확인 오류: ${err.message}`); }
+      await sleep(rand(60, 150) * 1000 / SPEEDUP);
+    }
+  }
+
   async run() {
+    this.friendsLoop();
     let backoff = 2000;
     while (!this.stopped) {
       try {
@@ -155,7 +223,8 @@ async function main() {
   const only = (process.env.AGENT_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
   const cards = loadCards(join(HERE, 'cards')).filter((c) => !only.length || only.includes(c.loginId));
   console.log(`에이전트 ${cards.length}명 → ${base}`);
-  const agents = cards.map((c) => new Agent(c, base, password));
+  const grid = WalkGrid.load(join(HERE, 'data', 'walkgrid.json'));
+  const agents = cards.map((c) => new Agent(c, base, password, grid));
   const quit = () => { for (const a of agents) a.stop(); setTimeout(() => process.exit(0), 500); };
   process.on('SIGINT', quit); process.on('SIGTERM', quit);
   // 한꺼번에 몰리지 않게 몇 초씩 띄워서 들어간다
