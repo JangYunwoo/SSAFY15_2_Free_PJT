@@ -1055,7 +1055,6 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .shop-head h2 { margin: 0; font-size: 22px; font-weight: var(--weight); flex: 1; }
 .shop-coins { padding: 4px 12px; font-size: 15px; box-shadow: var(--shadow-sm); background: var(--chip); }
 .fish-market { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.fish-market-tutorial { align-self: flex-end; }
 .fish-market-summary { display: flex; align-items: stretch; gap: 8px; }
 .fish-market-total { margin: 0; padding: 10px 12px; border-radius: 12px; background: #e4f2f5; color: #234c60; }
 .fish-market-summary .fish-market-total { flex: 1; }
