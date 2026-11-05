@@ -94,7 +94,7 @@ function buildLot(world, lot) {
   if (!lot.retired) {
     world.interactables.push(interaction);
     world.landmarkPins.push({
-      id: `property-${lot.parcelCode}`, name: `${layout.icon} ${lot.name}`, x: door.x, z: door.z,
+      id: `property-${lot.parcelCode}`, name: lot.name, x: door.x, z: door.z,
       a: { x: lot.x, z: lot.z, y: layout.height * PROPERTY_SCALE + 1.1, hw: (bounds.x1 - bounds.x0) / 2, hd: (bounds.z1 - bounds.z0) / 2 },
     });
   }

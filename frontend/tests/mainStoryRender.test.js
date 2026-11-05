@@ -134,10 +134,8 @@ test('main story panel reserves mobile HUD space and scrolls content internally'
 
 test('story objectives render in full without a separate expand action', async () => {
   const main = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
-  const post = await readFile(new URL('../src/components/PostStoryMission.jsx', import.meta.url), 'utf8');
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(main, /<p className="main-story-objective-text">\{missionObjective\}<\/p>/);
-  assert.match(post, /<p className="main-story-objective-text">\{card\.objective\}<\/p>/);
   assert.match(css, /\.main-story-objective-text\s*\{[^}]*overflow-wrap:\s*anywhere;/);
   assert.doesNotMatch(css, /\.main-story-objective[^{}]*\{[^}]*line-clamp/);
 });
@@ -341,6 +339,17 @@ test('request missions show how to get a request with the 부탁 있어 button',
 // Value: protects=the card header counts the phase being played (5단계 → 5/6), matching the 'N단계' eyebrow and the active bar; fails_when=it falls back to completed phases (4/6) again; why_new=1102 QA; seam=MainStoryCard source; no_claim=layout
 test('main story card header shows the current phase number', async () => {
   const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
-  assert.match(source, /t\('storyMainMission'\).*\{post \? post\.act : `\$\{Math\.min\(Math\.max\(snapshot\.currentChapter \|\| 1, 1\), 6\)\}\/6`\}/s);
+  assert.match(source, /메인 미션 · \{storyDone \? '완료' : `\$\{Math\.min\(Math\.max\(snapshot\.currentChapter \|\| 1, 1\), 6\)\}\/6`\}/);
   assert.doesNotMatch(source, /currentChapter - 1, 5/);
+});
+
+// 6장을 끝내면 메인 미션은 끝: 7막(콘텐츠 스탬프 · 나만의 사업 · 최종 조건) 퀘스트는 없앴다 (2026-11-05)
+test('after chapter six the card just says the main story is complete (no 7th act, no business)', async () => {
+  const { existsSync } = await import('node:fs');
+  const main = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  assert.equal(existsSync(new URL('../src/components/PostStoryMission.jsx', import.meta.url)), false);
+  assert.equal(existsSync(new URL('../src/components/BusinessPanel.jsx', import.meta.url)), false);
+  assert.doesNotMatch(main, /PostStoryMission|BusinessPanel|postStoryView|7막/);
+  assert.match(main, /메인 미션 · \{storyDone \? '완료'/);
+  assert.match(main, /\{storyDone \? '메인 스토리 완료!' : mission\.title\}/);
 });

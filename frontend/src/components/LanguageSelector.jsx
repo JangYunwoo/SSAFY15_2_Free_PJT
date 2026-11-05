@@ -2,7 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { LANGUAGES, useI18n } from '../i18n.js';
 import { chooseLanguageSelectorPosition } from './languageSelectorPosition.js';
 
-export default function LanguageSelector({ mode, canvasRef }) {
+// inHud: 섬 · 건물 안 왼쪽 위 열(WorldHud)에 다른 알약 단추처럼 끼움 (냥 → 음악 → 언어 → 메뉴). 그 밖(타이틀 · 미니게임 등)은 화면에 띄워 시계 옆 빈 곳에 둠
+export default function LanguageSelector({ mode, canvasRef, inHud = false }) {
   const { language, setLanguage, t } = useI18n();
   const [open, setOpen] = useState(false);
   const [gamePosition, setGamePosition] = useState(undefined);
@@ -11,11 +12,12 @@ export default function LanguageSelector({ mode, canvasRef }) {
   const panelId = useId();
   const titleId = useId();
   const inGame = mode !== 'loading' && mode !== 'title';
+  const floating = inGame && !inHud;
   const active = LANGUAGES.find((item) => item.code === language) || LANGUAGES[0];
 
   useEffect(() => { setOpen(false); }, [mode]);
   useLayoutEffect(() => {
-    if (!inGame) { setGamePosition(undefined); return undefined; }
+    if (!floating) { setGamePosition(undefined); return undefined; }
     const clock = document.querySelector('#clock');
     if (!clock) return undefined;
     let frame;
@@ -61,7 +63,7 @@ export default function LanguageSelector({ mode, canvasRef }) {
       mutationObserver.disconnect();
       window.removeEventListener('resize', placeBesideClock);
     };
-  }, [inGame]);
+  }, [floating]);
   useEffect(() => {
     if (!open) return undefined;
     const onPointerDown = (event) => { if (!root.current?.contains(event.target)) setOpen(false); };
@@ -79,11 +81,11 @@ export default function LanguageSelector({ mode, canvasRef }) {
   }, [open]);
 
   return (
-    <div ref={root} style={gamePosition && inGame ? { '--language-left': `calc(${gamePosition.left} / var(--hud-scale))`, '--language-top': `calc(${gamePosition.top} / var(--hud-scale))` } : undefined}
-      className={`language-selector ${inGame ? 'in-game' : 'before-game'}`}>
-      <button ref={trigger} type="button" className="language-trigger" aria-label={t('languageSettings')} title={t('languageSettings')}
+    <div ref={root} style={gamePosition && floating ? { ...gamePosition, '--language-left': gamePosition.left } : undefined}
+      className={`language-selector ${inHud ? 'in-hud' : inGame ? 'in-game' : 'before-game'}${open ? ' open' : ''}`}>
+      <button ref={trigger} type="button" className={inHud ? 'pill btn-pill language-trigger-pill' : 'language-trigger'} aria-label={t('languageSettings')} title={t('languageSettings')}
         aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
-        <img src={active.flag} alt="" />
+        <img src={active.flag} alt="" />{inHud && <span>{active.label}</span>}
       </button>
       <section id={panelId} className="language-picker" aria-labelledby={titleId} hidden={!open}>
         <h2 id={titleId}>{t('languageSettings')}</h2>

@@ -30,8 +30,8 @@ test('main story exposes six phases, unlocks, and the Rubber Duck step from serv
   const loaded = await story.refresh();
 
   assert.equal(loaded.phases.length, 6);
-  assert.equal(story.unlocked('AI_CREATION'), true);
-  assert.equal(story.unlocked('SECRET_STUDIO'), false);
+  // 섬에 잠긴 콘텐츠가 없다 (2026-11-05): 화면은 잠금 판단을 하지 않는다
+  assert.equal(typeof story.unlocked, 'undefined');
   assert.equal(story.presentation().buttons.some((b) => b.action === 'main_story_combine_clues'), false);
   assert.equal(typeof story.combineClues, 'undefined');
   assert.equal(story.get().currentStep, 'CLUE_JAMSIL');
@@ -190,7 +190,7 @@ test('Remi greeting offers direct guidance and keeps the highlighted route on th
   const map = readFileSync(new URL('../src/components/MapSearch.jsx', import.meta.url), 'utf8');
   assert.match(map, /story-map-guide-button/);
   // 자동 이동도 지도 기능이라 튜토리얼에서 함께 보여 줌 (2026-11-05 · storyGates.test.js)
-  assert.doesNotMatch(map, /!storyTutorial && <button[\s\S]*?t\('mapAutoMoveSelected'\)/);
+  assert.doesNotMatch(map, /!storyTutorial && <button[\s\S]*?여기로 자동 이동/);
 });
 
 test('talking to either Remi interaction starts the story dialogue only during the active quest', () => {
@@ -421,7 +421,7 @@ test('a pending server acknowledgement restores a missed celebration after reloa
   assert.deepEqual(loaded.celebration.rewards, [], '없어진 3단계 중고차 보상을 다시 노출하지 않음');
 });
 
-test('act completion screens announce the newly unlocked tier with its one-time bell bonus', async () => {
+test('act completion screens show the one-time bell bonus without any unlock wording', async () => {
   const claimed = [
     { code: 'FARM_STARTER_FUND', type: 'COIN', amount: 520 },
     { code: 'SEOUL_TREASURE_2', type: 'TREASURE' },
@@ -436,11 +436,11 @@ test('act completion screens announce the newly unlocked tier with its one-time 
     return (await story.refresh()).celebration.rewards;
   };
   assert.deepEqual(await celebration(2), [], '보물은 더 이상 완료 화면에 나오지 않음 (옛 계정의 보물 기록이 있어도)');
-  assert.deepEqual(await celebration(3), ['🔓 C급 전체 해금 · +100냥']);
-  assert.deepEqual(await celebration(4), ['🔓 B급 전체 해금 · +300냥']);
-  assert.deepEqual(await celebration(6), ['🪙 메인 스토리 완료 보상 +1,000냥 · 🔓 A급 전체 해금']);
-  // 지도 미니게임 별은 등급 잠금 동안 회색, 해금되면 노랗게 켜진다
-  assert.match(engineSource, /mainStory\.tierLock\(it\.game\) \? '#9aa0a6' : '#ffd166'/);
+  assert.deepEqual(await celebration(3), ['🎁 단계 완료 보상 +100냥']);
+  assert.deepEqual(await celebration(4), ['🎁 단계 완료 보상 +300냥']);
+  assert.deepEqual(await celebration(6), ['🪙 메인 스토리 완료 보상 +1,000냥']);
+  // 지도 미니게임 별은 잠금 없이 늘 노랗게 (2026-11-05)
+  assert.doesNotMatch(engineSource, /mainStory\.tierLock|#9aa0a6/);
 });
 
 test('disabled reward flags never produce a fake vehicle in the completion modal', async () => {
@@ -682,8 +682,8 @@ test('chapter three farming stops after planting and watering', () => {
   assert.doesNotMatch(mainStory.line('TRY_FARMING'), /수확해서 팔기 순서/);
   assert.match(mainStory.line('FARM_HARVEST'), /다 자란 작물을 하나 수확/);
   assert.match(mainStory.line('SELL_AT_BOOTH'), /농부의마켓 채소 부스/);
-  assert.equal(mainStory.missionAllows('PROPERTY'), true);
-  assert.match(engineSource, /mainStory\.missionAllows\('PROPERTY'\)/);
+  // 부동산(텃밭 분양)은 잠금 없이 처음부터 (2026-11-05)
+  assert.doesNotMatch(engineSource, /missionAllows|storyLocked\('PROPERTY'/);
   assert.match(engineSource, /kind === 'farm_fund'.*guideCityHallFund\(\)/);
   // 지원금은 메일함이 아니라 서울시청 민원실(E 키)에서 받음 · 하나면 바로 받고 여러 개면 종류별 슬롯 창
   assert.match(engineSource, /nearest\.kind === 'cityhallFund'.*openCityHallDesk\(\)/);

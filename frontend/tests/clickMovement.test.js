@@ -27,17 +27,19 @@ test('이동 원은 언덕 높이와 휘어진 지면 셰이더를 따르고 배
 test('world taps cannot walk, while boat steering and dialogue taps still work', () => {
   const source = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   const start = source.indexOf('  const onUp = (e) =>');
-  const calls = [];
+  const calls = [], follows = [];
   const context = {
     mode: 'world', drag: { on: true, sx: 5, sy: 6, t: 0 }, dialog: null,
     taxi: { riding: false }, seaFishing: { active: false }, performance: { now: () => 20 },
     ui: { get: () => ({}) }, firstTutorialBlocksPointer: () => false, cancelCanvasDrag() {},
     sailToPointer: (x, y) => calls.push([x, y]), interact: () => calls.push('dialog'),
+    followAtPointer: (x, y) => follows.push([x, y]), // 관리자 따라가기: 걷지 않고 누른 주민만 고름 (adminFollow.js)
   };
   const onUp = runInNewContext(source.slice(start, source.indexOf('  const onCtx', start)) + '\nonUp;', context);
   const click = { type: 'pointerup', clientX: 5, clientY: 6 };
   onUp(click);
   assert.deepEqual(calls, []);
+  assert.deepEqual(follows, [[5, 6]]);
   context.taxi.riding = true;
   onUp({ ...click, clientX: 25 });
   assert.deepEqual(calls, []);

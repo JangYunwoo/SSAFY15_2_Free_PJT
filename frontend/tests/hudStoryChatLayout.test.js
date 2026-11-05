@@ -10,7 +10,7 @@ test('chat stays outside the story sidebar · clock heads the top-left column', 
   const columnEnd = hud.indexOf('<div className={`hud-map-column', columnStart);
   const story = hud.indexOf('<MainStoryCard', columnStart);
   const chat = hud.indexOf('<ChatBox', columnStart);
-  const clock = hud.indexOf('<div id="clock" className="hud-where"', columnStart);
+  const clock = hud.indexOf('<div id="clock" className={`hud-where', columnStart); // 주민 목록 시트가 열리면 residents-open 이 붙음
   const menu = hud.indexOf('<HudMenu ', columnStart);
 
   assert.ok(columnStart >= 0 && story > columnStart && story < columnEnd);

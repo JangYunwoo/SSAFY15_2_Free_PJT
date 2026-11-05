@@ -103,7 +103,7 @@ public class MainStoryService {
         List<SideMission> sideMissions = sideMissions(row, steps);
         return new Snapshot(true, true, row.version(), row.enrollmentType(), row.status(), row.chapter(),
                 row.step(), row.failures(), row.assist(), row.startedAt(), row.completedAt(), steps,
-                phases(row), unlockedContent(playerId, row, everything), rewards, pendingCompletions, sideMissions, coinBalance, features.kimssafyTutorial(),
+                phases(row), ALL_CONTENT, rewards, pendingCompletions, sideMissions, coinBalance, features.kimssafyTutorial(),
                 ContentTiers.currentAct(row.chapter(), row.status()), contentTiers(row, everything),
                 everything ? List.of() : missionContent(row, sideMissions), tierGate.enforced(),
                 row.chapter() == 3 && "TRY_FARMING".equals(row.step()) ? farmingStep(playerId, row.startedAt()) : null,
@@ -269,43 +269,10 @@ public class MainStoryService {
         return List.copyOf(result);
     }
 
-    private static List<String> unlockedContent(Row row) {
-        List<String> result = new ArrayList<>(List.of("MAIN_STORY", "KIMSSAFY", "MAP", StoryAccessGate.AUTO_MOVE)); // 자동 이동은 지도 기능이라 처음부터
-        if (row.chapter() >= 3) result.addAll(List.of("FISHING", "FARMING", "DELIVERY", "MINIGAMES"));
-        if (row.chapter() >= 2) result.add("AI_CREATION");
-        if (StoryAccessGate.garageOpen(row.chapter(), row.step(), row.status())) result.add(StoryAccessGate.GARAGE);
-        // 2단계 면허부터 (예전 순서로 3단계 운전에 있던 진행자 포함), 3단계 먹고살기 이후는 계속 열림
-        if (row.chapter() >= 3 || row.chapter() == 2 && List.of("GET_DRIVING_LICENSE", "CREATE_STARTER_VEHICLE", "COMPLETE_FIRST_RACE", "COMPLETE_ITEM_RACE").contains(row.step()))
-            result.addAll(List.of("DRIVING_LICENSE", "RACING"));
-        if (row.chapter() >= 4) result.addAll(List.of("PROPERTY", "FURNITURE", "NPC_INVITES"));
-        if (row.chapter() >= 5) result.add("NPC_REQUESTS");
-        if (row.chapter() >= 6) result.addAll(List.of("CLUE_HUNT", "LANDMARK_EXPLORATION"));
-        if ("COMPLETED".equals(row.status())) result.addAll(List.of("SECRET_STUDIO", "DEMO_DAY"));
-        return List.copyOf(result);
-    }
-
-    private List<String> unlockedContent(UUID playerId, Row row, boolean everything) {
-        if (!admins.isActiveAdminPlayer(playerId)) {
-            List<String> result = new ArrayList<>(unlockedContent(row));
-            if (!result.contains(StoryAccessGate.GARAGE) && ownsF1(playerId)) result.add(StoryAccessGate.GARAGE);
-            // 메인 스토리 전 계정: 원래 쓰던 자동 이동 · 차고는 그대로 (콘텐츠 등급 잠금과 같은 예외)
-            if (!everything) return List.copyOf(result);
-            List<String> legacy = new ArrayList<>(result);
-            for (String code : List.of(StoryAccessGate.AUTO_MOVE, StoryAccessGate.GARAGE)) if (!legacy.contains(code)) legacy.add(code);
-            return List.copyOf(legacy);
-        }
-        return List.of(StoryAccessGate.AUTO_MOVE, StoryAccessGate.GARAGE, "MAIN_STORY", "KIMSSAFY", "MAP", "FISHING", "FARMING", "DELIVERY", "MINIGAMES",
-                "AI_CREATION", "DRIVING_LICENSE", "RACING", "PROPERTY", "FURNITURE", "NPC_INVITES",
-                "NPC_REQUESTS", "CLUE_HUNT", "LANDMARK_EXPLORATION", "SECRET_STUDIO", "DEMO_DAY");
-    }
-
-    private boolean ownsF1(UUID playerId) {
-        return db.sql("""
-                SELECT EXISTS(SELECT 1 FROM owned_assets a JOIN vehicle_instances vi ON vi.owned_asset_id=a.id
-                               WHERE a.owner_player_id=? AND a.asset_type='VEHICLE'
-                                 AND a.lifecycle_status='ACTIVE' AND vi.model_code='racing-f1')
-                """).param(playerId).query(Boolean.class).single();
-    }
+    /** 섬에는 메인 스토리 진행으로 잠기는 콘텐츠가 없다 (2026-11-05): 가입하자마자 모두 열림. 예전 화면이 읽는 코드라 목록은 그대로 내려 준다. */
+    static final List<String> ALL_CONTENT = List.of(StoryAccessGate.AUTO_MOVE, StoryAccessGate.GARAGE, "MAIN_STORY", "KIMSSAFY", "MAP",
+            "FISHING", "FARMING", "DELIVERY", "MINIGAMES", "AI_CREATION", "DRIVING_LICENSE", "RACING", "PROPERTY", "FURNITURE",
+            "NPC_INVITES", "NPC_REQUESTS", "CLUE_HUNT", "LANDMARK_EXPLORATION", "SECRET_STUDIO", "DEMO_DAY");
 
     /** 지금 임무가 요구하는 잠긴 콘텐츠 + 진행 중인 숨은 미션(강원 아일랜드 777 슬롯 → 카지노). */
     private static List<String> missionContent(Row row, List<SideMission> sideMissions) {

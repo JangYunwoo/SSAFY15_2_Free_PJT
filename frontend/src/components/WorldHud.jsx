@@ -20,8 +20,8 @@ import ShopPanel from './ShopPanel.jsx';
 import PropertyPanel from './PropertyPanel.jsx';
 import GaragePanel from './GaragePanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
-import VoiceControls from './VoiceControls.jsx';
 import MusicToggle from './MusicToggle.jsx';
+import LanguageSelector from './LanguageSelector.jsx';
 import MapSearch from './MapSearch.jsx';
 import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL } from '../data/mapAttribution.js';
 import CasinoPanel from './CasinoPanel.jsx';
@@ -144,7 +144,18 @@ function PromptOrDialog({ engine }) {
 }
 
 // 원래 동글서울 화면 배치: 왼쪽 위 구역·냥, 오른쪽 위 동그란 지도, 왼쪽 아래 시계, 오른쪽 아래 조작법
-export default function WorldHud({ engine, mapRef, visible, inside, children }) {
+// 장소 핀 (동글서울 그림체: 주민 아이콘처럼 납작한 채움 + 진한 테두리 · 가운데 하얀 구멍 · 바닥에 작은 그림자)
+function ZonePin() {
+  return (
+    <svg className="zone-pin" viewBox="0 0 24 20" width="22" height="18" aria-hidden="true">
+      <ellipse className="shadow" cx="12" cy="18.4" rx="4.2" ry="1.3" />
+      <path className="body" d="M12 18c-.6 0-5.6-6.1-5.6-10.1a5.6 5.6 0 0 1 11.2 0C17.6 11.9 12.6 18 12 18z" />
+      <circle className="hole" cx="12" cy="7.9" r="2.2" />
+    </svg>
+  );
+}
+
+export default function WorldHud({ engine, mapRef, canvasRef, visible, inside }) {
   const { t } = useI18n();
   const hud = useUi((s) => s.hud);
   const hudScale = useUi((s) => s.hudScale);
@@ -160,6 +171,7 @@ export default function WorldHud({ engine, mapRef, visible, inside, children }) 
   const news = useUi((s) => (s.social?.unread || 0) + (s.social?.requests || 0) + (s.social?.mail || 0));
   const show = visible && !touring && !photo;
   const place = useUi((s) => s.place);
+  const [residentsOpen, setResidentsOpen] = useState(false); // 주민 목록 시트가 날짜 카드 밑에 붙어 열림 → 카드 아래 모서리를 폄
   const placing = useUi((s) => s.placing);
   const marketCamera = useUi((s) => s.marketCamera);
   const roomView = useUi((s) => s.roomView);
@@ -267,7 +279,6 @@ export default function WorldHud({ engine, mapRef, visible, inside, children }) 
     markMarketTutorialSeen(player);
     setMarketTutorial({ owner: marketOwner, open: false });
   };
-  const openMarketTutorial = () => setMarketTutorial({ owner: marketTutorialKey(player), open: true });
 
   // Fixed-position dropdowns escape the bounded sidebar and respect the saved HUD scale.
   const fitWorldMenu = () => {
@@ -321,17 +332,19 @@ export default function WorldHud({ engine, mapRef, visible, inside, children }) 
     <section id="hud" style={{ '--hud-scale': hudScale }} className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
       {show && !firstTutorial && children}
       <div className="hud-tl">
-        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 한 카드 → 냥 → 메뉴 → 보이스 (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌) */}
-        <div id="clock" className="hud-where" aria-label={t('hudTimePlace')}>
+        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 · 같은 섬 주민 수 한 카드 → 냥 → 음악 → 언어 → 메뉴 (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌)
+            주민 수를 누르면 목록 시트가 카드 밑에 이어 붙음 (ResidentsPanel) */}
+        <div id="clock" className={`hud-where${residentsOpen ? ' residents-open' : ''}`} aria-label={t('hudTimePlace')}>
           <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.date?.replace(/ · 동글서울$/, '')}</small></div>
-          <span id="zoneP"><span id="area">{inside ? t('hudIndoors') : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
+          <span id="zoneP"><ZonePin /><span className="zone-name">{inside ? place : hud.zone}</span><ResidentsPanel onOpenChange={setResidentsOpen} /></span>
         </div>
         <div className="hud-status-row" aria-label={t('hudStatusAria')}>
           <button type="button" className="pill btn-pill" id="bell" title={t('hudOpenWallet')} onClick={() => engine?.openBag('coins')}><span className="coin" /><b>{coins.toLocaleString()}</b> {t('currency')}
             {server === 'offline' && <em className="offline" title={t(account ? 'hudOfflineMemberTitle' : 'hudOfflineGuestTitle')}>{t(account ? 'loginRequired' : 'hudGuestPlay')}</em>}
           </button>
-          <ResidentsPanel engine={engine} />
         </div>
+        <MusicToggle engine={engine} />
+        {!firstTutorial && <LanguageSelector mode={inside ? 'interior' : 'world'} canvasRef={canvasRef} inHud />}
         <HudMenu menuRef={worldMenu} onToggle={fitWorldMenu}>
           <summary className="pill btn-pill hud-menu-toggle"><span className="hud-ico" aria-hidden="true">☰</span>{t('hudMenu')}
             <span className="hud-menu-chevron" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M3 4.6 6 7.6 9 4.6" /></svg></span></summary>
@@ -357,9 +370,7 @@ export default function WorldHud({ engine, mapRef, visible, inside, children }) 
               <button type="button" className="pill btn-pill" onClick={() => engine?.finishHomeEdit()}>{t('hudFinishPlacement')}</button></>
             : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>{t('hudPlaceFurniture')}</button>}
         </div>}
-        <VoiceControls engine={engine} />
-        <MusicToggle engine={engine} />
-        {!firstTutorial && !(canOpenPassport && passportOpen) && <TutorialCard engine={engine} />}
+        {!firstTutorial && <TutorialCard engine={engine} />}
         {!casino && !firstTutorial && (showStoryCard || (canOpenPassport && passportOpen)) && <MainStoryCard engine={engine} hideMission={!showStoryCard} />}
         {!firstTutorial && <StoryReunion engine={engine} />}
         {!firstTutorial && <StoryRemiConversation engine={engine} />}
@@ -407,7 +418,7 @@ export default function WorldHud({ engine, mapRef, visible, inside, children }) 
       <QuestLog engine={engine} />
       <NpcNotebook engine={engine} />
       <NpcLookPicker engine={engine} />
-      <ShopPanel engine={engine} onMarketTutorial={openMarketTutorial} />
+      <ShopPanel engine={engine} />
       <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />
       <Phone engine={engine} inside={inside} />

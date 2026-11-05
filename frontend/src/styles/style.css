@@ -405,16 +405,48 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 #hud, #miniHud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 .hud-tl { position: absolute; left: 20px; top: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 /* 시간·날짜 + 현재 위치 한 카드 (왼쪽 위 맨 위) */
-.hud-where { display: flex; flex-direction: column; gap: 8px; padding: 12px 18px 12px 14px; background: var(--panel); border-radius: 24px; box-shadow: var(--shadow-md); font-weight: var(--weight); max-width: 100%; }
+.hud-where { display: flex; flex-direction: column; gap: 10px; padding: 12px 18px 16px 14px; background: var(--panel); border-radius: 24px; box-shadow: var(--shadow-md); font-weight: var(--weight); max-width: 100%; position: relative; }
 .hud-when { display: flex; align-items: baseline; gap: 12px; padding-left: 4px; white-space: nowrap; }
-.hud-when b { font-size: 34px; line-height: 1; font-weight: var(--weight); }
-.hud-when em { font-style: normal; }
-.hud-when b span { font-size: 16px; margin-left: 4px; }
-.hud-when small { font-size: 14px; color: var(--sub); }
-#zoneP { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--chip); font-size: 19px; white-space: nowrap; }
-#zoneP > span:last-child { overflow: hidden; text-overflow: ellipsis; }
-#area { background: var(--areaBg); color: var(--areaFg); border-radius: 999px; padding: 3px 12px; font-size: 15px; }
-#bell { padding: 6px 16px; font-size: 17px; }
+.hud-when b { font-size: 30px; line-height: 1; font-weight: var(--weight); min-width: 100px; } /* 시간 + AM/PM 칸을 가장 넓은 '10:40 AM'(주아 99.7px) 폭으로 고정: 주아는 숫자 폭이 제각각(tabular-nums 없음)이라 시각마다 카드가 최대 27px 늘었다 줄었다 함 · 남는 자리는 AM/PM 뒤로 */
+.hud-when em { font-style: normal; font-variant-numeric: tabular-nums; } /* 주아에는 고정 폭 숫자가 없어 효과 없음 → 폭은 위 b min-width 가 잡음 */
+.hud-when b span { font-size: 15px; margin-left: 4px; }
+.hud-when small { font-size: 13px; color: var(--sub); }
+#zoneP { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 6px; padding-top: 10px; border-top: 1px solid var(--chip); font-size: 17px; white-space: nowrap; contain: inline-size; } /* 카드 너비는 시계 · 날짜 줄이 정함 (장소 줄은 너비 계산에서 빠지고 넘치면 … ) · 주민 수는 다음 줄 */
+#zoneP > .zone-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 👥 같은 섬 주민 수: 날짜 카드 아랫줄 오른쪽 (ResidentsPanel) · 누르면 카드 밑에 이어 붙은 시트 */
+#zoneP .residents-anchor { flex: 1 0 100%; display: flex; align-items: center; margin-left: -10px; } /* 칩 안쪽 여백만큼 당겨 주민 아이콘을 장소 핀과 같은 세로줄에 맞춤 */
+#zoneP .zone-pin { display: block; flex: none; width: 1.15em; height: auto; } /* 주민 아이콘과 같은 크기 · 같은 세로줄 */
+#zoneP .zone-pin .body { fill: #FF8A6B; stroke: #E0674A; stroke-width: 1.6; stroke-linejoin: round; }
+#zoneP .zone-pin .hole { fill: #FFFDF6; }
+#zoneP .zone-pin .shadow { fill: var(--shadow-soft, rgba(80, 60, 30, .18)); }
+#hud #clock #zoneP, #hud #clock #zoneP > .zone-name { white-space: nowrap; overflow-wrap: normal; } /* world-battle-entry.css 의 아무 데서나 줄바꿈을 덮음 ("강원 아 / 일랜드" 로 깨지지 않게) */
+#zoneP .residents-chip { display: inline-flex; align-items: center; gap: 6px; border: none; background: none; padding: 3px 10px; margin: -3px 0; border-radius: 999px; font: inherit; line-height: 1; color: inherit; cursor: pointer; pointer-events: auto; white-space: nowrap; }
+#zoneP .residents-chip b { color: var(--accent); margin: 0 .12em; }
+/* 주민 아이콘: 동전(.coin)처럼 납작한 채움 + 진한 테두리 · 뒤 분홍 · 앞 초록 */
+#zoneP .residents-ico { display: block; flex: none; width: 1.15em; height: auto; }
+#zoneP .residents-ico .back { fill: var(--pink); stroke: #E46F86; stroke-width: 1.6; }
+#zoneP .residents-ico .front { fill: var(--green); stroke: var(--greenDk); stroke-width: 1.6; }
+#zoneP .residents-chip.muted .residents-ico { opacity: .55; }
+#zoneP .residents-chip:hover, #zoneP .residents-chip[aria-expanded="true"] { background: var(--chip); }
+#zoneP .residents-chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+#zoneP .residents-chip.muted { color: var(--sub); cursor: default; }
+#zoneP .residents-chip.muted:hover { background: none; }
+/* 주민 목록 시트: 카드 뒤에 깔려 카드 아래 모서리 밑(24px 겹침)에서 아래로 펼쳐짐 → 둥근 모서리 뒤를 같은 색이 메워 이음새가 없음
+   카드 바탕을 ::before 층으로 내려서 시트(z -1)가 카드 바탕 밑 · 카드 글씨 밑에 깔림 · 열렸을 땐 그림자를 카드+시트 한 덩어리로 (drop-shadow) */
+/* 크기 고정: 시간 · 날짜 · 구 이름이 바뀌어도 카드가 늘었다 줄었다 하지 않게 (가장 긴 '12:50 PM 12월 25일 · 수요일' + 구 이름 5글자 + 주민 칩 · 더 긴 구 이름은 말줄임) */
+#clock { width: max-content; max-width: 100%; box-sizing: border-box; z-index: 7; background: none; box-shadow: none; } /* 메뉴(world-battle-entry.css z 6)보다 위: 시트가 메뉴를 덮음 */
+#clock::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--panel); box-shadow: var(--shadow-md); pointer-events: none; }
+#clock.residents-open { filter: drop-shadow(0 2px 4px var(--shadow-soft)) drop-shadow(0 6px 12px var(--shadow-soft)); }
+#clock.residents-open::before { box-shadow: none; }
+#clock .residents-sheet { position: absolute; top: calc(100% - 24px); left: 0; right: 0; z-index: -2; width: auto; max-width: none; padding: 32px 12px 12px; background: var(--panel); border-radius: 0 0 24px 24px; max-height: 40vh; overflow-y: auto; pointer-events: auto; white-space: normal; font-size: 16px; transform-origin: top; animation: residents-sheet-in 180ms cubic-bezier(.2, .8, .2, 1) both; }
+#clock .residents-sheet.closing { pointer-events: none; animation: residents-sheet-out 140ms cubic-bezier(.4, 0, 1, 1) both; }
+#clock .residents-sheet > * { animation: residents-sheet-content 200ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes residents-sheet-in { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes residents-sheet-out { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
+@keyframes residents-sheet-content { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #clock .residents-sheet, #clock .residents-sheet.closing, #clock .residents-sheet > * { animation: none; } }
+#clock .residents-sheet h3 { margin: 0 0 6px; padding: 8px 4px 0; border-top: 1px solid var(--chip); font-size: 13px; font-weight: var(--weight); color: var(--sub); }
+#bell { padding: 6px 16px; font-size: 16px; }
 /* 퀘스트 진행 (과일 심부름) */
 .quest-pill { position: relative; padding: 6px 16px 9px; font-size: 15px; overflow: hidden; }
 .quest-pill .quest-text b { color: var(--accent); }
@@ -856,7 +888,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .casino-result.is-error { color: #fff0b5; }
 .casino-rules { margin: 5px 0 0; color: #ffdbad; font-size: 13px; line-height: 1.5; }
 @media (max-width: 520px) { #casinoPanel { padding: 16px 11px 13px; } .casino-brand { font-size: 20px; } .casino-cabinet { padding: 10px; } .casino-reel-frame { gap: 4px; padding: 7px; } .casino-reel { height: 116px; } .casino-reel-face { font-size: 40px; } .casino-marquee span { display: none; } }
-@media (max-width: 760px) { #zoneP { font-size: 16px; } .hud-when b { font-size: 28px; } #dialogText { padding: 28px 26px 22px; font-size: 18px; } }
+@media (max-width: 760px) { #zoneP { font-size: 15px; } .hud-when b { font-size: 26px; min-width: 90px; } #dialogText { padding: 28px 26px 22px; font-size: 18px; } }
 
 /* ---------- 미니게임 공통 ---------- */
 #quitMini { position: absolute; right: 14px; top: 14px; pointer-events: auto; }
@@ -1039,7 +1071,6 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .shop-head h2 { margin: 0; font-size: 22px; font-weight: var(--weight); flex: 1; }
 .shop-coins { padding: 4px 12px; font-size: 15px; box-shadow: var(--shadow-sm); background: var(--chip); }
 .fish-market { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.fish-market-tutorial { align-self: flex-end; }
 .fish-market-summary { display: flex; align-items: stretch; gap: 8px; }
 .fish-market-total { margin: 0; padding: 10px 12px; border-radius: 12px; background: #e4f2f5; color: #234c60; }
 .fish-market-summary .fish-market-total { flex: 1; }
@@ -1404,34 +1435,11 @@ button.lotto-ball:hover { opacity: 0.85; }
 #residents li { grid-template-columns: 28px 1fr auto; }
 #residents li i { justify-self: center; }
 #residents li .resident-face { grid-row: span 2; }
-#residents li.speaking { box-shadow: inset 0 0 0 2px var(--green); }
-#residents .voice-speaking { font-style: normal; margin-left: 6px; font-size: 13px; }
-#residents .voice-mute { grid-column: 3; grid-row: 1 / span 2; border: none; background: var(--chip); border-radius: 999px; width: 32px; height: 32px; font-size: 15px; cursor: pointer; box-shadow: var(--shadow-sm); }
-#residents .voice-mute.on { background: var(--pink); }
-#residents .voice-mute:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-/* 🎙️ 근접 보이스 */
-.voice-controls { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: auto; max-width: min(320px, calc(100vw - 40px)); }
-.voice-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.voice-controls .btn-pill:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.voice-controls .btn-pill.muted { opacity: .75; }
-.voice-status { font-size: 13px; color: var(--sub); }
-.voice-toggle.on .voice-status { color: var(--greenDk); }
-/* 🎵 배경음악 켜기 · 끄기 (보이스 버튼 아래 · 같은 모양) · 꺼지면 음표에 사선 */
+/* 🎵 배경음악 켜기 · 끄기 · 꺼지면 음표에 사선 */
 .music-toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .music-ico { position: relative; }
 .music-ico.off { opacity: .55; }
 .music-ico.off::after { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 2.5px; border-radius: 2px; background: #c0503d; transform: translate(-50%, -50%) rotate(-45deg); }
-.voice-toggle.on .voice-status.s-talking { color: #d9463b; }
-.voice-status.s-denied, .voice-status.s-nodevice, .voice-status.s-failed { color: #c0503d; }
-.voice-ptt { touch-action: none; user-select: none; }
-.voice-ptt.talking { background: var(--pink); color: #fff; }
-.voice-panel { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-.voice-panel p { margin: 0; }
-.voice-error { color: #c0503d; }
-.voice-note { color: var(--sub); font-size: 12px; }
-.voice-device { display: flex; gap: 6px; align-items: center; }
-.voice-device select { font-family: inherit; font-size: 13px; max-width: 220px; border-radius: 10px; border: var(--edge); background: var(--panel); color: var(--fg); padding: 3px 6px; }
-.voice-device select:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 760px) { #chatBox { bottom: 12px; width: calc(100vw - 200px); } #chatBox.open { width: calc(100vw - 40px); } .nname { font-size: 12px; } }
 
 /* ---------- 시작 화면 (제목 · 이어하기 · 냥시장 소개) ---------- */
@@ -2258,13 +2266,10 @@ body:has(#garage) #phoneBtn { display: none; }
 #hud { --hud-scale: 1.1; --hud-width: calc(100vw / var(--hud-scale)); --hud-height: calc(100dvh / var(--hud-scale)); zoom: var(--hud-scale); }
 .hud-tl { max-width: calc(100% - 40px); }
 .hud-status-row { display: flex; align-items: center; gap: 10px; max-width: 100%; }
-.hud-status-row > .pill { min-height: 44px; }
+.hud-status-row > .pill { min-height: 36px; }
 /* 주민 목록은 주민 버튼 바로 아래에 떠서 펼침 (메뉴를 밀어내지 않음) */
-.residents-anchor { position: relative; display: flex; }
-.residents-anchor > .pill { min-height: 44px; }
-.residents-anchor > #residents { position: absolute; top: calc(100% + 8px); left: 0; z-index: 5; width: min(260px, calc(var(--hud-width, 100vw) - 40px)); }
 .hud-menu { pointer-events: auto; max-width: 100%; }
-/* 왼쪽 패널을 조작할 때 재화·주민·메뉴·보이스·음악·채팅·이동 버튼이 위에 겹치지 않게 한다. */
+/* 왼쪽 패널을 조작할 때 재화·주민·메뉴·음악·채팅·이동 버튼이 위에 겹치지 않게 한다. */
 #hud:has(> #shopPanel:not(.wardrobe), > #propertyPanel) > :is(.hud-tl, .language-selector, #chatBox, #pad) { display: none; }
 @media (max-width: 760px) {
   /* 좁은 화면에서는 패널이 가로 대부분을 차지하므로 지도·신고 버튼도 함께 숨긴다. */
@@ -2272,7 +2277,7 @@ body:has(#garage) #phoneBtn { display: none; }
 }
 .hud-menu-toggle { min-height: 36px; list-style: none; width: fit-content; }
 .hud-menu-toggle::-webkit-details-marker { display: none; }
-.hud-ico { display: inline-grid; place-items: center; width: 22px; flex: none; } /* 메뉴·보이스 아이콘 칸: 폭을 같게 → 글자 시작이 맞음 */
+.hud-ico { display: inline-grid; place-items: center; width: 22px; flex: none; } /* 메뉴·음악 아이콘 칸: 폭을 같게 → 글자 시작이 맞음 */
 .hud-menu-chevron { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 6px; border-radius: 50%; background: var(--chip); transition: transform 150ms ease, background 150ms ease; }
 .hud-menu-chevron svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .hud-menu[open] .hud-menu-chevron { transform: rotate(180deg); background: var(--accent); color: var(--accentFg); }
@@ -2294,7 +2299,6 @@ body:has(#garage) #phoneBtn { display: none; }
   #hud .navigation-hud div span { font-size: 12px; line-height: 1.3; }
   #hud .navigation-hud .btn { padding: 5px 8px; font-size: 11px; }
 }
-#hud #residents { max-width: calc(var(--hud-width) - 40px); }
 #hud #chatBox { max-width: calc(var(--hud-width) - 40px); }
 .exit-confirm { --hud-scale: 1.5; --hud-width: calc(100vw / var(--hud-scale)); --hud-height: calc(100dvh / var(--hud-scale)); zoom: var(--hud-scale); width: min(440px, calc(var(--hud-width) - 32px)); max-height: calc(var(--hud-height) - 32px); overflow-y: auto; border: 2px solid var(--chip); color: var(--fg); text-align: center; pointer-events: auto; }
 .exit-confirm::backdrop { background: #23362d88; }
@@ -2333,12 +2337,11 @@ body:has(#garage) #phoneBtn { display: none; }
 @media (max-width: 760px) {
   .hud-tl { left: 10px; top: 12px; max-width: calc(100% - 20px); }
   .hud-status-row { gap: 6px; }
-  #hud .hud-where { padding: 9px 12px 9px 10px; gap: 6px; border-radius: 20px; }
+  #hud .hud-where { padding: 9px 12px 12px 10px; gap: 8px; border-radius: 20px; }
   #hud .hud-when { gap: 8px; }
   #hud .hud-when small { font-size: 12px; }
-  #hud #zoneP { padding-top: 6px; gap: 5px; font-size: 15px; }
-  #hud #area { padding: 3px 5px; font-size: 12px; }
-  #hud #bell { padding: 6px 8px; gap: 5px; font-size: 15px; }
+  #hud #zoneP { padding-top: 8px; gap: 8px 6px; font-size: 14px; }
+  #hud #clock .residents-sheet { top: calc(100% - 20px); border-radius: 0 0 20px 20px; padding: 26px 10px 10px; }
   #hud #bell .offline { display: none; }
   #hud .hud-map-column:not(.expanded) { right: 10px; }
   #hud #pad { right: 14px; bottom: 145px; width: 120px; height: 120px; } /* 휴대폰·E 버튼 위로 */
@@ -2972,3 +2975,13 @@ body:has(#garage) #phoneBtn { display: none; }
   .language-selector.in-game .language-trigger { width: 36px; height: 30px; }
   .language-selector.in-game .language-trigger img { width: 27px; height: 18px; }
 }
+
+/* 왼쪽 위 열 안의 언어 단추 (냥 → 음악 → 언어 → 메뉴 · 다른 알약 단추와 같은 모양) */
+/* 왼쪽 열 알약 단추 넷(냥 · 음악 · 언어 · 메뉴)은 메뉴 단추와 같은 높이 · 글자 크기 */
+#hud #bell, #hud .music-toggle, #hud .language-trigger-pill, #hud .hud-menu-toggle { min-height: 36px; box-sizing: border-box; }
+#hud .language-selector.in-hud { position: relative; z-index: 6; align-self: flex-start; }
+/* 언어 창을 펼치면 바로 아래 메뉴 단추(world-battle-entry.css z 6)보다 위로 · 닫혀 있을 땐 6 이라 시계 카드 주민 목록 시트(7)가 덮음 */
+#hud .language-selector.in-hud.open { z-index: 8; }
+#hud .language-trigger-pill { display: inline-flex; align-items: center; gap: 10px; }
+#hud .language-trigger-pill img { width: 26px; height: 17px; }
+#hud .language-selector.in-hud .language-picker { left: 0; right: auto; top: calc(100% + 8px); z-index: 8; }

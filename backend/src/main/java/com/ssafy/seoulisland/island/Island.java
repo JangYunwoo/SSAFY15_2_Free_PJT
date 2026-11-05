@@ -2908,6 +2908,13 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 && account.equals(r.member.accountId()) && "shop:noryangjin".equals(r.place));
     }
 
+    /** 바깥 월드(걷기)에서 (x, z) 둘레 r 안에 서 있는지 — 강원 아일랜드 생선 판매 카트 (shared/fishCart.json) */
+    public synchronized boolean standingNear(UUID account, double x, double z, double r) {
+        return residents.values().stream().anyMatch(res -> res.joined && res.member != null
+                && account.equals(res.member.accountId()) && "world".equals(res.place)
+                && Math.hypot(res.x - x, res.z - z) <= r);
+    }
+
     /** 농부의마켓 부스 사기 · 팔기는 광장 안(가운데 59,-30 · 16×16 부지 + 여유 1.5)에 서 있을 때만 (frontend landmarkSites gyeongdong) */
     public synchronized boolean atGyeongdongMarket(UUID account) {
         return residents.values().stream().anyMatch(r -> r.joined && r.member != null

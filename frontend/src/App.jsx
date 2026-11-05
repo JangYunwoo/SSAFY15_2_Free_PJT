@@ -28,6 +28,7 @@ export default function App() {
   const [engine, setEngine] = useState(null);
   const [error, setError] = useState('');
   const mode = useUi((s) => s.mode);
+  const firstTutorialActive = useUi((s) => s.mode === 'world' && !!s.firstTutorial);
   const dusk = useUi((s) => s.dusk);
   const { t } = useI18n();
 
@@ -49,7 +50,8 @@ export default function App() {
 
   return (
     <>
-      {(mode === 'loading' || mode === 'title') && <LanguageSelector mode={mode} canvasRef={canvasRef} />}
+      {/* 섬 · 건물 안에서는 왼쪽 위 열(WorldHud)에 있음 */}
+      {!firstTutorialActive && mode !== 'world' && mode !== 'interior' && <LanguageSelector mode={mode} canvasRef={canvasRef} />}
       <ChromeGraphicsGuide />
       <canvas id="view" ref={canvasRef} tabIndex={0} aria-label={t('canvas')} />
       {/* 다른 주민 이름표 · 말풍선 (엔진이 직접 그림) */}
@@ -58,9 +60,7 @@ export default function App() {
       {(!engine || mode === 'loading') && <div id="loading">{error || t('loading')}</div>}
       {engine && mode === 'title' && <TitleScreen engine={engine} />}
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
-      <WorldHud engine={engine} mapRef={mapRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'}>
-        <LanguageSelector mode={mode} canvasRef={canvasRef} />
-      </WorldHud>
+      <WorldHud engine={engine} mapRef={mapRef} canvasRef={canvasRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />
       {engine && mode === 'world' && <FirstTutorial engine={engine} />}
       {engine && (mode === 'world' || mode === 'interior') && <FinaleEnding />}
       {/* 미니게임이 시작하자마자 #miniOverlay에 그리기 때문에 늘 붙여 두고 숨기기만 함 */}

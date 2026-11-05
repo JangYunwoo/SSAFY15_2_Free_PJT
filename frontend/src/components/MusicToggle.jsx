@@ -1,6 +1,6 @@
 import { useUi } from '../game/ui.js';
 
-// 🎵 배경음악 켜기 · 끄기 (왼쪽 위 보이스 버튼 아래 · Shift+M) — 폰 설정의 배경음악 스위치와 같은 상태 (ui.music)
+// 🎵 배경음악 켜기 · 끄기 (왼쪽 위 메뉴 아래 · Shift+M) — 폰 설정의 배경음악 스위치와 같은 상태 (ui.music)
 export default function MusicToggle({ engine }) {
   const on = useUi((s) => s.music.on);
   return (

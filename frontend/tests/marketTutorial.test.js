@@ -17,15 +17,14 @@ test('market first-entry tutorial is saved per player and can be replayed', () =
   assert.match(MARKET_TUTORIAL.lines.join(' '), /매입상.*판매창/);
 });
 
-test('market tutorial appears on first entry and replay is inside the buyer window', () => {
+test('market tutorial appears on first entry and the fish sale window has no tutorial button', () => {
   const hud = readFileSync(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
   const fishMarket = readFileSync(new URL('../src/components/FishMarket.jsx', import.meta.url), 'utf8');
   const interior = readFileSync(new URL('../src/game/noryangjinInterior.js', import.meta.url), 'utf8');
   assert.match(hud, /hasSeenMarketTutorial\(player\)/);
   assert.match(hud, /marketCamera\)/);
-  assert.match(hud, /<ShopPanel engine={engine} onMarketTutorial={openMarketTutorial}/);
-  assert.match(fishMarket, /onClick={onTutorial}>\{t\('marketFishTutorial'\)\}/);
-  assert.equal(ko.marketFishTutorial, '튜토리얼');
+  assert.match(hud, /<ShopPanel engine={engine} \/>/);
+  assert.doesNotMatch(fishMarket, /튜토리얼|onTutorial/);
   assert.doesNotMatch(interior, /바다 낚시 안내/);
   assert.doesNotMatch(interior, /2층 전망 통로|2층 시장 안내 읽기/);
   assert.match(interior, /this\.buyer\.root\.position\.set\(MARKET_BUYER\.x, 0, MARKET_BUYER\.z\)/);

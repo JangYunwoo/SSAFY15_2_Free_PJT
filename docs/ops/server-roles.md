@@ -162,7 +162,7 @@ hello 의 `ride`(끊기 전 동승 중) · `handoff` 힌트도 화면 값이라 
 
 ## 5. 자원 상한 (5단계)
 
-EC2 4 vCPU · 16GB. PostgreSQL · nginx · LiveKit · 배포 작업(이미지 빌드) 여유를 남긴다.
+EC2 4 vCPU · 16GB. PostgreSQL · nginx · 배포 작업(이미지 빌드) 여유를 남긴다.
 
 | 컨테이너 | `--cpus` | `--memory` | heap (`-Xms=-Xmx`) | DB 풀 max / min-idle | tick 스레드 |
 |---|---:|---:|---:|---:|---:|
@@ -172,7 +172,7 @@ EC2 4 vCPU · 16GB. PostgreSQL · nginx · LiveKit · 배포 작업(이미지 �
 | 합계 (평상시) | 4.0 (상한 · 보장 아님) | 7.5g | | 34 | |
 | 배포 중 최대 (main 두 벌) | 6.0 상한 | 11.5g | | 54 | |
 
-- 메모리: 배포 중 최대 11.5g + PostgreSQL(shared_buffers 등 ~2g) + nginx · LiveKit · OS ≈ 15g 미만. 역할은 하나씩만 배포한다.
+- 메모리: 배포 중 최대 11.5g + PostgreSQL(shared_buffers 등 ~2g) + nginx · OS ≈ 15g 미만. 역할은 하나씩만 배포한다.
 - DB 연결: 평상시 34, 배포 중 최대 54 + 관리 · 마이그레이션 · psql 여유 10 → **64 / max_connections 100** (안전 범위 80 이하).
 - `--cpus` 는 상한이라 합이 4를 넘어도 되지만, 한 컨테이너가 100% 를 써도 다른 컨테이너 몫을 침범하지 않게 하는 것이 목적이다.
 - 숫자는 시작값이다. EC2 측정(8장) 결과로 다시 정한다.

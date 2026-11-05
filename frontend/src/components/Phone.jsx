@@ -14,7 +14,6 @@ import { FeedbackApp } from './PhoneFeedback.jsx';
 import { LearningApp } from './PhoneLearning.jsx';
 import { GameTitlesSection } from './PhoneTitles.jsx';
 import { authApi, checkPasswordChange } from '../api/authApi.js';
-import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 import Credits from './Credits.jsx';
 import { finaleEnding } from '../game/finaleEnding.js';
 import { storyApi } from '../api/storyApi.js';
@@ -259,14 +258,13 @@ function CarApp({ engine }) {
   const { t } = useI18n();
   const inside = useUi((s) => s.mode === 'interior');
   const driving = useUi((s) => s.driving);
-  const gates = useStoryGates();
   return (
     <div className="phone-list">
       <button type="button" className="phone-row" disabled={inside || driving} onClick={() => engine.fromPhone(() => engine.callCar())}>
         <span>🚗</span><b>{t('phoneCarCall')}</b><small>{driving ? t('phoneCarAlreadyDriving') : inside ? t('phoneCarOutsideOnly') : t('phoneCarCallHint')}</small>
       </button>
-      <button type="button" className="phone-row" {...garageLockedProps(gates.garage)} onClick={() => engine.fromPhone(() => engine.openGarage('mine', true))}>
-        <span>🅿️</span><b>{gates.garage ? '' : '🔒 '}{t('phoneCarGarage')}</b><small>{gates.garage ? t('phoneCarGarageHint') : t('phoneCarGarageLocked')}</small>
+      <button type="button" className="phone-row" onClick={() => engine.fromPhone(() => engine.openGarage('mine', true))}>
+        <span>🅿️</span><b>{t('phoneCarGarage')}</b><small>{t('phoneCarGarageHint')}</small>
       </button>
       <p className="phone-hint">{t('phoneCarDesignHint')}</p>
     </div>

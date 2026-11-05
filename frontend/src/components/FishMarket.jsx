@@ -9,7 +9,7 @@ import { localizeItemName } from '../i18n/content.js';
 const halved = (paid, face) => (paid != null && paid < face ? i18n.t('shopReducedIncome') : '');
 const fishName = (fish, language) => localizeItemName(fish.name, fish.speciesCode || fish.code, language);
 
-export default function FishMarket({ engine, player, onTutorial }) {
+export default function FishMarket({ engine, player }) {
   const { language, t } = useI18n();
   const [state, setState] = useState({ loading: true, items: [], error: '', sale: null });
   const [selling, setSelling] = useState(null);
@@ -77,7 +77,6 @@ export default function FishMarket({ engine, player, onTutorial }) {
 
   const total = state.items.reduce((sum, fish) => sum + fish.salePrice, 0);
   return <section className="fish-market" aria-label={t('marketFishAria')}>
-    <button type="button" className="btn fish-market-tutorial" onClick={onTutorial}>{t('marketFishTutorial')}</button>
     {state.loading ? <p className="bag-empty">{t('marketFishLoading')}</p>
       : state.error ? <p role="alert" className="make-error">{state.error}</p>
         : !state.items.length ? <p className="bag-empty">{t('marketFishEmpty')}</p>

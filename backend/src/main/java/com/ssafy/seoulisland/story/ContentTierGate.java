@@ -38,8 +38,9 @@ public class ContentTierGate {
         this.legacyBefore = legacyBefore;
     }
 
+    /** 섬에는 잠긴 콘텐츠가 없다 (2026-11-05): 등급 잠금 설정(content-tier-gates)을 켜도 거절 · 맛보기 없이 모두 열림. */
     public boolean enforced() {
-        return features.mainStory() && features.contentTierGates();
+        return false;
     }
 
     /** 등급 진행과 상관없이 모든 등급을 쓸 수 있는 계정인가 (관리자 · 메인 스토리 전 계정). */

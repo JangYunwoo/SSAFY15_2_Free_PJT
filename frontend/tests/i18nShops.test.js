@@ -77,7 +77,7 @@ test('shop, market and wardrobe screens render English without Korean leakage', 
       i18n.set('en');
       const english = screens();
       for (const [name, html] of Object.entries(english)) noHangul(html, `${name} leaked Korean`);
-      assert.match(english.fish, />Tutorial</);
+      assert.doesNotMatch(english.fish, />Tutorial</);
       assert.match(english.fish, /Loading today(&#x27;|')s catch…/);
       assert.match(english.booth, /Opening the booth…/);
       assert.match(english.dialog, /aria-label="Close Bag"[^>]*>Close</);
@@ -96,7 +96,7 @@ test('shop, market and wardrobe screens render English without Korean leakage', 
 
       i18n.set('ko');
       const korean = screens();
-      assert.match(korean.fish, />튜토리얼</);
+      assert.doesNotMatch(korean.fish, />튜토리얼</);
       assert.match(korean.fish, /오늘의 조과를 불러오는 중…/);
       assert.match(korean.booth, /부스를 여는 중이에요…/);
       assert.match(korean.dialog, /aria-label="Bag 닫기"[^>]*>닫기</);

@@ -15,6 +15,8 @@ final class SoccerMatch {
     static final int MIN_INPUTS=20;
     final UUID id=UUID.randomUUID(); final String name; final int capacity; final long created; final Random random;
     final Map<UUID,Player> players=new LinkedHashMap<>(); final List<Actor> actors=new ArrayList<>();
+    /** 방 채팅 (대기실 · 경기 · 결과 모두 같은 방 사람에게) */
+    final com.ssafy.seoulisland.game.room.RoomChat chat=new com.ssafy.seoulisland.game.room.RoomChat();
     /** 결과 저장을 넘겼는가 (한 판 한 번) */
     boolean settled;
     UUID host; String phase="waiting",goalTeam=""; int blue,red,rosterVersion,eventId;

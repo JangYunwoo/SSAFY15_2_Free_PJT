@@ -42,7 +42,7 @@ export function PassportNextGoal({ goal, onGuide }) {
 
 /**
  * 여권 머리말의 막 이름 (표시만 — 서버 막 코드는 그대로).
- * 6장 진행 중에는 'N막' 이 'N단계' 와 겹치니 막 번호를 떼고, 6장을 끝낸 뒤의 장기 본편(ACT3~5)은 7막 '서울의 부자가 되다' 로 잇는다.
+ * 6장 진행 중에는 'N막' 이 'N단계' 와 겹치니 막 번호를 떼고, 6장을 끝낸 뒤(ACT3~5)는 '메인 스토리 완료' (7막 퀘스트는 2026-11-05 에 없앰).
  */
 export function passportActLabel(passport, storyCompleted = false) {
   const act = passport?.act;
@@ -51,7 +51,7 @@ export function passportActLabel(passport, storyCompleted = false) {
   if (act === 'FREE_PLAY') return '자유 플레이';
   return String(passport?.actTitle || '').replace(/^\d+막\s*·\s*/, '');
 }
-export const POST_STORY_ACT_TITLE = '7막 · 서울의 부자가 되다';
+export const POST_STORY_ACT_TITLE = '메인 스토리 완료';
 
 export function ContentPassportView({ passport, filter = 'ALL', onFilter = () => {}, onGuide, storyCompleted = false }) {
   const { language, t } = useI18n();

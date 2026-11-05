@@ -180,6 +180,19 @@ class MarketBoothServiceTest {
     }
 
     @Test
+    void dry_booth_pays_the_same_stored_sale_price_as_noryangjin() {
+        // 낚시 v2 생선은 잡을 때 정한 판매가(sale_price · 등급/크기 반영)로 판다 — 기본가 + 길이로 다시 계산하지 않는다
+        PlayerPrincipal me = player(0);
+        UUID graded = fish(me, "MINNOW", 6); // 기본가 + 길이라면 45
+        db.update("UPDATE sea_fish_catches SET sale_price=1234 WHERE id=?", graded);
+
+        assertThat(booths.view(me, "dry").toString()).contains("salePrice=1234");
+        var dry = booths.sell(me, "dry", new MarketBoothService.SellRequest(List.of(), List.of(graded), false), "dry-graded");
+        assertThat(dry.body().path("total").asLong()).isEqualTo(1234);
+        assertThat(db.queryForObject("SELECT sold_price FROM sea_fish_catches WHERE id=?", Long.class, graded)).isEqualTo(1234L);
+    }
+
+    @Test
     void cannot_sell_what_you_do_not_have_or_someone_elses_fish_or_outside_the_market() {
         PlayerPrincipal me = player(0), other = player(0);
         give(me, "CROP_TOMATO", "토마토", 1);

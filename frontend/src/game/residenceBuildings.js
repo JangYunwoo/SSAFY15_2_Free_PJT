@@ -184,6 +184,12 @@ export function residenceStates(parcels = [], mine = []) {
   }
   return out;
 }
+// 세대 공간(spaceId)의 집주인 이름 (residenceStates 결과에서) — 모르면 null
+export function spaceOwnerName(states, spaceId) {
+  if (!spaceId) return null;
+  for (const st of states.values()) if (st.spaceId === spaceId) return st.ownerName || null;
+  return null;
+}
 // 문 앞 안내 글: 내 집 · 남의 집 · 분양 중 (가격) · 모름
 export function unitDoorLabel(unit, st) {
   if (st?.status === 'MINE') return `${unit.no}호 · 내 집 들어가기`;
@@ -214,7 +220,7 @@ export function buildResidences(world) {
     // 문 앞 E: 주택은 바로 집 안, 아파트·오피스텔은 1층 로비 (engine.enterResidence) · 나오면 ret(출입구 앞)으로
     const back = residenceDoor(b, 1.5);
     world.interactables.push({ x: door.x, z: door.z, r: 1.2, label: `${b.name} 들어가기`, kind: 'residence', code: b.code, ret: [back.x, back.z], retYaw: b.rotY, units: units.length }); // retYaw: 나오면 건물 반대쪽(길 쪽)을 봄
-    world.landmarkPins?.push({ id: `residence-${b.code}`, name: `${t.icon} ${b.name}`, x: door.x, z: door.z, a: { x: b.x, z: b.z, y: height + 1, hw: (r.x1 - r.x0) / 2, hd: (r.z1 - r.z0) / 2 } });
+    world.landmarkPins?.push({ id: `residence-${b.code}`, name: b.name, x: door.x, z: door.z, a: { x: b.x, z: b.z, y: height + 1, hw: (r.x1 - r.x0) / 2, hd: (r.z1 - r.z0) / 2 } });
     out.push({ b, group, door: world.interactables.at(-1), units, pin: world.landmarkPins?.at(-1) });
   }
   // 층이 늘어난 건물: 겉모습을 새 층 수로 다시 그림 (자리 · 충돌 · 출입구는 그대로) · 지도 핀 높이 · 세대 수도
@@ -228,6 +234,8 @@ export function buildResidences(world) {
   return {
     entries: out,
     state: (code) => states.get(code) || null,
+    // 세대 공간(spaceId)의 집주인 이름 — 주민 목록 위치 ('ㅇㅇㅇ의 집') · 모르면 null
+    ownerOfSpace: (spaceId) => spaceOwnerName(states, spaceId),
     // 서버 상태가 바뀌면 (로그인·구매·판매) 주택 문 앞 안내 글도 바꿈
     update(parcels, mine) {
       for (const code of setResidenceFloors(parcels)) { const e = out.find((x) => x.b.code === code); if (e) regrow(e); }

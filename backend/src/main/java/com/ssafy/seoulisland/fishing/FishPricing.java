@@ -13,4 +13,12 @@ public final class FishPricing {
         long bonus = BigDecimal.valueOf(lengthCm).divide(cmDivisor, 0, RoundingMode.HALF_UP).longValueExact();
         return Math.addExact(basePrice, bonus);
     }
+
+    /**
+     * 실제로 받는 판매가. 잡을 때 정해 둔 값(sea_fish_catches.sale_price · 등급/크기 반영)이 있으면 그 값,
+     * 없으면(옛 생선) 기본가 + 길이. 노량진 · 생선 카트 · 농부의마켓 건어물 부스가 모두 이 값으로 판다.
+     */
+    public static long salePrice(Long storedPrice, long basePrice, int lengthCm, BigDecimal cmDivisor) {
+        return storedPrice != null ? storedPrice : price(basePrice, lengthCm, cmDivisor);
+    }
 }

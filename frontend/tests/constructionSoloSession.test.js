@@ -102,14 +102,13 @@ test('옛 싱글 게임이 복구돼도 새 입장 시 기존 판을 정리하�
     assert.equal(await f.session.startFromSite(),true);assert.equal(leaves,1);assert.equal(f.calls.entered.length,1);
   }
 });
-test('실제 엔진의 공사장 입구는 모드 선택으로 연결되고 잠금도 유지한다',async()=>{
+test('실제 엔진의 공사장 입구는 잠금 없이 바로 모드 선택으로 연결된다',async()=>{
   const source=await readFile(new URL('../src/game/engine.js',import.meta.url),'utf8');
   const branch=source.match(/if \(nearest.kind === 'coop'\) \{[^\n]+\}/)?.[0];
   assert.ok(branch,'공사장 입구 전용 진입 경로가 있어야 한다');
-  const interact=new Function('nearest','storyLocked','tierLocked','chooseConstruction',branch);
-  for(const [story,tier,expected] of [[false,false,1],[true,false,0],[false,true,0]]){
-    let entered=0;interact({kind:'coop'},()=>story,()=>tier,()=>entered++);assert.equal(entered,expected);
-  }
+  assert.doesNotMatch(branch,/storyLocked|tierLocked/,'섬에 잠긴 콘텐츠 없음 (2026-11-05)');
+  const interact=new Function('nearest','chooseConstruction',branch);
+  let entered=0;interact({kind:'coop'},()=>entered++);assert.equal(entered,1);
 });
 
 test('혼자 남은 협동 대기실과 진행 중 공사를 싱글로 바꾸지 않는다',async()=>{

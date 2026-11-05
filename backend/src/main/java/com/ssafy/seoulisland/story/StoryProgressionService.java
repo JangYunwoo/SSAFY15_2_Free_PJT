@@ -19,6 +19,8 @@ import com.ssafy.seoulisland.island.IslandPositions;
 import com.ssafy.seoulisland.customization.CustomizationStore;
 import com.ssafy.seoulisland.economy.IncomeSource;
 import com.ssafy.seoulisland.mail.MailService;
+import com.ssafy.seoulisland.farm.CropCatalog;
+import com.ssafy.seoulisland.farm.FarmInventory;
 
 @Service
 @org.springframework.boot.context.properties.EnableConfigurationProperties(StoryPacingProperties.class)
@@ -141,6 +143,13 @@ public class StoryProgressionService {
         this.firstCarSavingsTarget = firstCarSavingsTarget;
         this.upkeepKeepBalance = upkeepKeepBalance;
     }
+
+    /** 3단계 씨앗 보상용 (없으면 씨앗 없이 진행 · 테스트 픽스처). */
+    private FarmInventory farmInventory;
+    private CropCatalog crops;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void farm(FarmInventory farmInventory, CropCatalog crops) { this.farmInventory = farmInventory; this.crops = crops; }
 
     @Transactional
     public void talkedToKimssafy(UUID playerId) {
@@ -579,6 +588,8 @@ public class StoryProgressionService {
         if (!features.mainStory()) return;
         Progress p = progress(playerId);
         if (p == null || !"ACTIVE".equals(p.status())) return;
+        // 2026-11-05: 섬에 잠긴 콘텐츠가 없어 가입하자마자 농사를 할 수 있다 → 생활 정착 지원금 520냥은 가입하자마자 시청 민원실 알림 (한 사람에게 한 번)
+        grantFarmStarterFund(playerId);
         // 2026-11-04: 보물 · 6장 단서 조합 단계를 없앴다. 그 단계에 머문 계정은 바로 러버덕 보기로.
         if (p.chapter() == 6 && "COMBINE_CLUES".equals(p.step())) {
             setStepIf(playerId, 6, "COMBINE_CLUES", "CLUE_JAMSIL");
@@ -646,15 +657,13 @@ public class StoryProgressionService {
             if ("TRY_MINIGAME".equals(p.step()) && earnedMinigameBell(playerId, stepCompletedAt(playerId, "TRY_DELIVERY", since))) {
                 completeStep(playerId, 3, "TRY_MINIGAME", Map.of("verifiedBy", "camera_game_reward"));
                 completeStep(playerId, 3, "EARN_FIRST_BELL", Map.of("verifiedBy", "delivery_and_minigame"));
-                // 생활 정착 지원금 520냥: 예전엔 낚시를 마치면 줬다. 낚시가 빠져 미니게임을 마칠 때 (시청 민원실에서 받음)
-                grantFarmStarterFund(playerId);
-                completeStep(playerId, 3, "FARM_STARTER_FUND", Map.of("coins", FARM_STARTER_FUND));
+                // 2026-11-05: 지원금은 가입할 때 주므로 여기서는 작물마다 씨앗 3개씩 (상추 · 토마토 · 딸기)
+                grantStarterSeeds(playerId);
                 setStepIf(playerId, 3, "TRY_MINIGAME", ACT1_INCOME_STEP);
                 p = progress(playerId);
             }
             // 낚시 · 농사는 메인에서 뺐다: 그 단계에 머문 진행자는 첫 생활비 모으기로 (완료 기록 · 지원금은 그대로)
             if (REMOVED_LIVELIHOOD_STEPS.contains(p.step())) {
-                grantFarmStarterFund(playerId); // 낚시 단계에 있어 아직 못 받은 진행자도 한 번 (이미 받았으면 그대로)
                 setStepIf(playerId, 3, p.step(), ACT1_INCOME_STEP);
                 p = progress(playerId);
             }
@@ -819,11 +828,24 @@ public class StoryProgressionService {
         rewardCoins(playerId, "SIDE_CASINO_BONUS", 250);
     }
 
-    /** 세 생활 체험을 끝낸 신규 주민이 텃밭 1칸(500)과 가장 싼 씨앗(20)을 마련할 수 있는 일회성 지원금 (서울시청 민원실에서 받음). */
+    /** 새 주민이 텃밭 1칸(500)과 가장 싼 씨앗(20)을 마련할 수 있는 일회성 지원금 (가입하자마자 알림 · 서울시청 민원실에서 받음). */
     private void grantFarmStarterFund(UUID playerId) {
         cityHallCoins(playerId, "FARM_STARTER_FUND", FARM_STARTER_FUND, "🌱 생활 정착 지원금 520냥",
-                "김싸피가 신청해 둔 생활 정착 지원금이에요. 광화문광장 옆 서울시청 민원실에 가서 520냥을 받아 가세요. "
+                "서울섬에 온 걸 환영해요! 바로 농사를 시작할 수 있게 생활 정착 지원금을 준비했어요. 광화문광장 옆 서울시청 민원실에 가서 520냥을 받아 가세요. "
                         + "받은 돈으로 부동산에서 농장 땅(텃밭)을 사고, 농장 상점에서 씨앗을 사서 첫 농사를 지어 보세요.");
+    }
+
+    static final int STARTER_SEEDS_EACH = 3;
+
+    /** 3단계 미니게임을 마친 보상: 작물마다 씨앗 3개씩 가방에 (한 사람에게 한 번 · 단계 완료 기록 STARTER_SEEDS 로 중복을 막음). */
+    private void grantStarterSeeds(UUID playerId) {
+        if (farmInventory == null || crops == null || hasStep(playerId, "STARTER_SEEDS")) return;
+        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(playerId).query(UUID.class).single();
+        UUID operation = operation(playerId, "STARTER_SEEDS");
+        for (CropCatalog.Crop crop : crops.all())
+            farmInventory.grant(playerId, crop.seedItem(), STARTER_SEEDS_EACH, "MAIN_STORY_REWARD", operation, operation);
+        completeStep(playerId, 3, "STARTER_SEEDS", Map.of("each", STARTER_SEEDS_EACH, "crops", crops.all().size()));
+        commit(operation, Map.of("seedsEach", STARTER_SEEDS_EACH));
     }
 
     /**
