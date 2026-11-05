@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CASINO_RTP_NOTICE, blackjackBetError, slotResultTitle } from '../src/components/casinoSafety.js';
+import { casinoRtpNotice, blackjackBetError, slotResultTitle } from '../src/components/casinoSafety.js';
+import { i18n } from '../src/i18n.js';
+i18n.set('ko');
 
 test('casino return notice remains available', () => {
-  assert.match(CASINO_RTP_NOTICE, /100냥 걸면 평균 92냥/);
+  assert.match(casinoRtpNotice(), /100냥 걸면 평균 92냥/);
 });
 
 test('slot title separates jackpot, win, push and loss', () => {

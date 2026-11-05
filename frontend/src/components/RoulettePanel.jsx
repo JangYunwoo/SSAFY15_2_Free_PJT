@@ -6,6 +6,7 @@ import { ROULETTE_MULTIPLIERS } from '../game/rouletteRules.js';
 import { visibleRouletteResults } from '../game/roulettePresentation.js';
 import { visibleRouletteRooms } from '../game/rouletteLobby.js';
 import '../styles/roulette.css';
+import { useI18n } from '../i18n.js';
 
 const STEP = 360 / ROULETTE_MULTIPLIERS.length;
 const MAX_PLAYERS = 8;
@@ -21,6 +22,7 @@ const wedge = (index) => {
 };
 
 function RouletteWheel({ phase, segment, spunAt, spinKey, revealed, onSettled }) {
+  const { t } = useI18n();
   const wheel = useRef(null);
   const pointer = useRef(null);
   const angle = useRef(0);
@@ -73,7 +75,7 @@ function RouletteWheel({ phase, segment, spunAt, spinKey, revealed, onSettled })
   }, [phase, segment, spunAt, spinKey, onSettled]);
 
   return <div className="roulette-wheel-shell" role="img"
-    aria-label={revealed && phase === 'COMPLETE' && segment != null ? `룰렛 결과 ${ROULETTE_MULTIPLIERS[segment] ? `x${ROULETTE_MULTIPLIERS[segment]}` : '꽝'}` : '30칸 세로 룰렛'}>
+    aria-label={revealed && phase === 'COMPLETE' && segment != null ? t('rouletteResultAria', { result: ROULETTE_MULTIPLIERS[segment] ? `x${ROULETTE_MULTIPLIERS[segment]}` : t('rouletteMiss') }) : t('rouletteWheelAria')}>
     <div className="roulette-pointer" ref={pointer} aria-hidden="true" />
     <div className="roulette-wheel-viewport">
     <svg className="roulette-wheel" viewBox="0 0 360 360" ref={wheel} aria-hidden="true">
@@ -102,6 +104,7 @@ function RouletteWheel({ phase, segment, spunAt, spinKey, revealed, onSettled })
 }
 
 export default function RoulettePanel({ engine, onTutorial }) {
+  const { t } = useI18n();
   const state = useUi((s) => s.casino);
   const [now, setNow] = useState(Date.now());
   const [betInput, setBetInput] = useState('100');
@@ -125,60 +128,60 @@ export default function RoulettePanel({ engine, onTutorial }) {
   }, [state?.roundId]);
   if (state?.kind !== 'roulette') return null;
   if (state.loading) return <><div id="casinoScrim" aria-hidden="true" />
-    <div className="roulette-loading casino-enamel-ui" role="status">룰렛 정보를 불러오는 중...</div>
+    <div className="roulette-loading casino-enamel-ui" role="status">{t('rouletteLoading')}</div>
   </>;
   if (state.lobby) {
     const rooms = visibleRouletteRooms(state.rooms, roomSearch);
     return <><div id="casinoScrim" aria-hidden="true" /><div className="casino-enamel-ui roulette-panel-frame roulette-lobby-frame">
-      <button type="button" className="casino-tutorial-launch" onClick={() => onTutorial?.('roulette')}>튜토리얼</button>
-      <section className="casino-enamel-ui roulette-panel roulette-lobby-panel" role="dialog" aria-modal="true" aria-label="크림슨 룰렛 방 목록">
+      <button type="button" className="casino-tutorial-launch" onClick={() => onTutorial?.('roulette')}>{t('casinoTutorialButton')}</button>
+      <section className="casino-enamel-ui roulette-panel roulette-lobby-panel" role="dialog" aria-modal="true" aria-label={t('rouletteLobbyAria')}>
         <header className="roulette-header">
-          <div><small>CRIMSON CASINO · MULTIPLAYER</small><h2>크림슨 룰렛</h2></div>
-          <button type="button" className="roulette-close" onClick={() => engine?.closeCasino()} aria-label="룰렛 창 닫기">×</button>
+          <div><small>CRIMSON CASINO · MULTIPLAYER</small><h2>{t('rouletteTitle')}</h2></div>
+          <button type="button" className="roulette-close" onClick={() => engine?.closeCasino()} aria-label={t('rouletteCloseAria')}>×</button>
         </header>
         {state.error && <p className="roulette-error" role="alert">{state.error}</p>}
-        {state.blockedUntil && <p className="roulette-error" role="alert">경고 누적으로 {new Date(state.blockedUntil).toLocaleTimeString()}까지 룰렛을 이용할 수 없어요.</p>}
+        {state.blockedUntil && <p className="roulette-error" role="alert">{t('rouletteBlocked', { time: new Date(state.blockedUntil).toLocaleTimeString() })}</p>}
         <div className="roulette-lobby-grid">
           <form className="roulette-create-room" onSubmit={(event) => {
             event.preventDefault();
             if (passwordProtected && createPassword.length < 4) return;
             engine?.createRouletteRoom(roomName, passwordProtected ? createPassword : null);
           }}>
-            <h3>방 만들기</h3>
-            <label htmlFor="roulette-room-name">방 이름</label>
-            <input id="roulette-room-name" maxLength={30} placeholder="친구들과 즐길 룰렛" value={roomName}
+            <h3>{t('casinoCreateRoom')}</h3>
+            <label htmlFor="roulette-room-name">{t('casinoRoomName')}</label>
+            <input id="roulette-room-name" maxLength={30} placeholder={t('rouletteRoomPlaceholder')} value={roomName}
               onChange={(event) => setRoomName(event.target.value)} />
             <label className="roulette-room-private-option" htmlFor="roulette-room-private">
               <input id="roulette-room-private" type="checkbox" checked={passwordProtected}
                 onChange={(event) => { setPasswordProtected(event.target.checked); setCreatePassword(''); }} />
-              비밀번호 설정
+              {t('casinoSetPassword')}
             </label>
-            {passwordProtected && <><label htmlFor="roulette-room-password">방 비밀번호</label>
+            {passwordProtected && <><label htmlFor="roulette-room-password">{t('casinoRoomPassword')}</label>
               <input id="roulette-room-password" type="password" autoComplete="new-password" minLength={4} maxLength={30}
-                placeholder="4~30자" value={createPassword} onChange={(event) => setCreatePassword(event.target.value)} /></>}
-            <button type="submit" disabled={state.busy || !!state.blockedUntil || (passwordProtected && createPassword.length < 4)}>방 만들기</button>
-            <p>최대 {MAX_PLAYERS}명 · 게임 중에 입장하면 다음 판부터 참여해요.</p>
+                placeholder={t('casinoPasswordLength')} value={createPassword} onChange={(event) => setCreatePassword(event.target.value)} /></>}
+            <button type="submit" disabled={state.busy || !!state.blockedUntil || (passwordProtected && createPassword.length < 4)}>{t('casinoCreateRoom')}</button>
+            <p>{t('rouletteRoomRule', { max: MAX_PLAYERS })}</p>
           </form>
           <div className="roulette-room-browser">
-            <h3>방 목록</h3>
-            <label htmlFor="roulette-room-search">방 제목 검색</label>
-            <input id="roulette-room-search" type="search" placeholder="방 제목을 입력하세요" value={roomSearch}
+            <h3>{t('casinoRoomList')}</h3>
+            <label htmlFor="roulette-room-search">{t('casinoSearchTitle')}</label>
+            <input id="roulette-room-search" type="search" placeholder={t('casinoSearchPlaceholder')} value={roomSearch}
               onChange={(event) => setRoomSearch(event.target.value)} />
             <div className="roulette-room-list">
-              {rooms.length === 0 && <p className="roulette-empty-rooms">{roomSearch.trim() ? '검색 결과가 없어요.' : '아직 열린 방이 없어요. 첫 방을 만들어 보세요.'}</p>}
+              {rooms.length === 0 && <p className="roulette-empty-rooms">{roomSearch.trim() ? t('casinoNoSearchResults') : t('rouletteNoRooms')}</p>}
               {rooms.map((room) => <div className="roulette-room-row" key={room.id}>
                 <div className="roulette-room-details"><strong>{room.name}</strong>
-                  <small>{room.hasPassword ? '비밀번호 있음' : '공개방'} · {room.count} / {MAX_PLAYERS}명 · {room.phase === 'BETTING' ? '베팅 중' : room.phase === 'COMPLETE' ? '결과 확인 중' : '시작 준비'} · ROUND {room.roundNo}</small></div>
+                  <small>{room.hasPassword ? t('casinoHasPassword') : t('casinoPublicRoom')} · {t('casinoSeatCount', { count: room.count, max: MAX_PLAYERS })} · {room.phase === 'BETTING' ? t('casinoPhaseBetting') : room.phase === 'COMPLETE' ? t('roulettePhaseChecking') : t('roulettePhaseReady')} · ROUND {room.roundNo}</small></div>
                 {passwordRoom === room.id ? <form className="roulette-join-password" onSubmit={(event) => {
                   event.preventDefault();
                   if (joinPassword) engine?.joinRoulette(room.id, joinPassword);
                 }}>
-                  <input type="password" aria-label={`${room.name} 비밀번호`} autoComplete="off" placeholder="비밀번호" value={joinPassword}
+                  <input type="password" aria-label={t('casinoRoomPasswordAria', { name: room.name })} autoComplete="off" placeholder={t('roulettePassword')} value={joinPassword}
                     onChange={(event) => setJoinPassword(event.target.value)} />
-                  <button type="submit" disabled={state.busy || !!state.blockedUntil || Number(room.count) >= MAX_PLAYERS || !joinPassword}>입장</button>
+                  <button type="submit" disabled={state.busy || !!state.blockedUntil || Number(room.count) >= MAX_PLAYERS || !joinPassword}>{t('casinoEnter')}</button>
                 </form> : <button type="button" disabled={state.busy || !!state.blockedUntil || Number(room.count) >= MAX_PLAYERS}
                   onClick={() => room.hasPassword ? (setPasswordRoom(room.id), setJoinPassword('')) : engine?.joinRoulette(room.id, null)}>
-                  {Number(room.count) >= MAX_PLAYERS ? '가득 참' : '참가'}</button>}
+                  {Number(room.count) >= MAX_PLAYERS ? t('casinoFull') : t('casinoJoin')}</button>}
               </div>)}
             </div>
           </div>
@@ -187,15 +190,15 @@ export default function RoulettePanel({ engine, onTutorial }) {
     </>;
   }
   if (!state.phase) return <><div id="casinoScrim" aria-hidden="true" /><div className="casino-enamel-ui roulette-panel-frame">
-    <button type="button" className="casino-tutorial-launch" onClick={() => onTutorial?.('roulette')}>튜토리얼</button>
-    <section className="casino-enamel-ui roulette-panel" role="dialog" aria-modal="true" aria-label="크림슨 룰렛">
+    <button type="button" className="casino-tutorial-launch" onClick={() => onTutorial?.('roulette')}>{t('casinoTutorialButton')}</button>
+    <section className="casino-enamel-ui roulette-panel" role="dialog" aria-modal="true" aria-label={t('rouletteTitle')}>
       <header className="roulette-header">
-        <div><small>CRIMSON CASINO · {state.roomName || 'MULTIPLAYER'}</small><h2>크림슨 룰렛</h2></div>
+        <div><small>CRIMSON CASINO · {state.roomName || 'MULTIPLAYER'}</small><h2>{t('rouletteTitle')}</h2></div>
         <div className="roulette-header-actions"><button type="button" className="roulette-leave-room" disabled={state.busy}
-          onClick={() => engine?.leaveRouletteRoom()}>방 나가기</button>
-          <button type="button" className="roulette-close" onClick={() => engine?.closeCasino()} aria-label="룰렛 창 닫기">×</button></div>
+          onClick={() => engine?.leaveRouletteRoom()}>{t('casinoLeaveRoom')}</button>
+          <button type="button" className="roulette-close" onClick={() => engine?.closeCasino()} aria-label={t('rouletteCloseAria')}>×</button></div>
       </header>
-      <p role="alert">{state.error || '룰렛 정보를 불러오지 못했어요.'}</p>
+      <p role="alert">{state.error || t('rouletteLoadFailed')}</p>
     </section></div>
   </>;
   const { phase, members = [], host, joined, playing, wager, betReady, deadlineAt } = state;
@@ -211,11 +214,11 @@ export default function RoulettePanel({ engine, onTutorial }) {
     && betAmount <= Number(state.coinBalance ?? 0);
   const visibleRecentResults = visibleRouletteResults(state.recentResults, state.roundNo, spinPending);
   return <><div id="casinoScrim" aria-hidden="true" /><div className="casino-enamel-ui roulette-panel-frame">
-    <button type="button" className="casino-tutorial-launch" onClick={() => onTutorial?.('roulette')}>튜토리얼</button>
-    <section className="casino-enamel-ui roulette-panel" role="dialog" aria-modal="true" aria-label="크림슨 룰렛">
+    <button type="button" className="casino-tutorial-launch" onClick={() => onTutorial?.('roulette')}>{t('casinoTutorialButton')}</button>
+    <section className="casino-enamel-ui roulette-panel" role="dialog" aria-modal="true" aria-label={t('rouletteTitle')}>
       <header className="roulette-header">
-        <div><small>CRIMSON CASINO</small><h2>크림슨 룰렛</h2></div>
-        <button type="button" className="roulette-close" onClick={() => engine?.closeCasino()} aria-label="룰렛 나가기">×</button>
+        <div><small>CRIMSON CASINO</small><h2>{t('rouletteTitle')}</h2></div>
+        <button type="button" className="roulette-close" onClick={() => engine?.closeCasino()} aria-label={t('rouletteLeaveAria')}>×</button>
       </header>
       <div className="roulette-main">
         <RouletteWheel phase={phase} segment={state.segment} spunAt={state.spunAt}
@@ -223,56 +226,56 @@ export default function RoulettePanel({ engine, onTutorial }) {
         <aside className="roulette-info">
           <div className="roulette-phase">
             <small>ROUND {state.roundNo ?? 0}</small>
-            <strong>{phase === 'START' ? '시작 준비' : phase === 'BETTING' ? '베팅 중' : phase === 'COMPLETE' ? spinPending ? '회전 중' : '결과 발표' : '입장 중'}</strong>
-            {phase === 'BETTING' && <b className="roulette-timer">{seconds}초</b>}
+            <strong>{phase === 'START' ? t('roulettePhaseReady') : phase === 'BETTING' ? t('casinoPhaseBetting') : phase === 'COMPLETE' ? spinPending ? t('roulettePhaseSpinning') : t('roulettePhaseResult') : t('roulettePhaseJoining')}</strong>
+            {phase === 'BETTING' && <b className="roulette-timer">{t('casinoSeconds', { count: seconds })}</b>}
           </div>
-          <section className="roulette-history" aria-label="최근 결과">
-            <h3>최근 결과</h3>
-            {visibleRecentResults === null ? <p role="status">최근 결과를 불러올 수 없어요. 백엔드를 다시 실행해 주세요.</p> : visibleRecentResults.length ? <ol>
+          <section className="roulette-history" aria-label={t('rouletteRecent')}>
+            <h3>{t('rouletteRecent')}</h3>
+            {visibleRecentResults === null ? <p role="status">{t('rouletteRecentFailed')}</p> : visibleRecentResults.length ? <ol>
               {visibleRecentResults.map((entry, index) => <li key={entry.roundNo ?? index}>
                 <span>#{entry.roundNo}</span>
                 <strong className={Number(entry.multiplier) === 0 ? 'roulette-history-miss' : ''}>
-                  {Number(entry.multiplier) === 0 ? '꽝' : `×${entry.multiplier}`}
+                  {Number(entry.multiplier) === 0 ? t('rouletteMiss') : `×${entry.multiplier}`}
                 </strong>
               </li>)}
-            </ol> : <p>{spinPending ? '원판이 돌아가고 있어요.' : '아직 완료된 판이 없어요.'}</p>}
+            </ol> : <p>{spinPending ? t('rouletteWheelSpinning') : t('rouletteNoResults')}</p>}
           </section>
-          <section className="roulette-participants" aria-label="참여자 목록">
-            <h3>참여자</h3>
+          <section className="roulette-participants" aria-label={t('rouletteParticipantsAria')}>
+            <h3>{t('rouletteParticipants')}</h3>
             <div className="roulette-seats">
               {members.map((seat, index) => <div className="roulette-seat" key={seat.playerId ?? index}>
                   <span>{index + 1}</span>
                   <div className="roulette-seat-name">
                     <strong>{seat.nickname}</strong>
-                    {seat.host && <em>방장</em>}
+                    {seat.host && <em>{t('casinoHost')}</em>}
                   </div>
-                  {seat.wager != null && <small className="roulette-seat-wager">베팅 {Number(seat.wager).toLocaleString()}냥</small>}
-                  {!seat.host && <small>{seat.ready ? '준비 완료' : seat.playing || phase === 'START' ? '대기 중' : '다음 판'}</small>}
+                  {seat.wager != null && <small className="roulette-seat-wager">{t('rouletteSeatWager', { amount: Number(seat.wager).toLocaleString() })}</small>}
+                  {!seat.host && <small>{seat.ready ? t('rouletteReady') : seat.playing || phase === 'START' ? t('rouletteWaiting') : t('blackjackStatusNext')}</small>}
                 </div>)}
             </div>
           </section>
-          {state.warningCount > 0 && <p className="roulette-warning">최근 1시간 경고 {state.warningCount}/2 · 미베팅 상태로 원판이 돌면 경고</p>}
-          {phase === 'BETTING' && !playing && <p className="roulette-help">이번 판 진행 중 입장했어요. 다음 판부터 참여해요.</p>}
-          {phase === 'BETTING' && playing && <p className="roulette-help">{wager ? '베팅됨 · 결과 전까지 방을 나가도 기록은 유지돼요.' : '베팅하지 않으면 회전 순간 경고를 받아요.'}</p>}
-          {state.blockedUntil ? <p className="roulette-error" role="alert">경고 누적으로 {new Date(state.blockedUntil).toLocaleTimeString()}까지 룰렛을 이용할 수 없어요.</p>
+          {state.warningCount > 0 && <p className="roulette-warning">{t('rouletteWarnings', { count: state.warningCount })}</p>}
+          {phase === 'BETTING' && !playing && <p className="roulette-help">{t('rouletteJoinedMidRound')}</p>}
+          {phase === 'BETTING' && playing && <p className="roulette-help">{wager ? t('rouletteBetKept') : t('rouletteBetWarning')}</p>}
+          {state.blockedUntil ? <p className="roulette-error" role="alert">{t('rouletteBlocked', { time: new Date(state.blockedUntil).toLocaleTimeString() })}</p>
             : state.error && <p className="roulette-error" role="alert">{state.error}</p>}
           <div className="roulette-actions">
             {phase === 'START' && joined && (host
-              ? <button type="button" disabled={!canAct || !othersReady} onClick={() => engine?.rouletteAction('start')}>시작</button>
-              : <button type="button" disabled={!canAct || state.myReady} onClick={() => engine?.rouletteAction('ready')}>준비완료</button>)}
+              ? <button type="button" disabled={!canAct || !othersReady} onClick={() => engine?.rouletteAction('start')}>{t('rouletteStart')}</button>
+              : <button type="button" disabled={!canAct || state.myReady} onClick={() => engine?.rouletteAction('ready')}>{t('rouletteReadyButton')}</button>)}
             {phase === 'BETTING' && playing && <>
               <div className="roulette-bet-entry">
-                <label htmlFor="roulette-bet-amount">베팅 금액</label>
+                <label htmlFor="roulette-bet-amount">{t('casinoBetAmount')}</label>
                 <input id="roulette-bet-amount" type="number" min={1} step="1" inputMode="numeric"
                   value={wager == null ? betInput : String(wager)} onChange={(event) => setBetInput(event.target.value)}
                   disabled={!canAct || wager != null} />
-                <span>냥</span>
+                <span>{t('currency')}</span>
                 <button type="button" disabled={!canAct || wager != null || !validBet}
-                  onClick={() => engine?.rouletteAction('bet', betAmount)}>{wager == null ? '베팅' : '베팅 완료'}</button>
+                  onClick={() => engine?.rouletteAction('bet', betAmount)}>{wager == null ? t('casinoBet') : t('casinoBetDone')}</button>
               </div>
               {host
-                ? <button type="button" disabled={!canAct || !wager || !othersReady} onClick={() => engine?.rouletteAction('spin')}>원판 돌리기</button>
-                : <button type="button" disabled={!canAct || !wager || betReady} onClick={() => engine?.rouletteAction('bet-ready')}>베팅 완료</button>}
+                ? <button type="button" disabled={!canAct || !wager || !othersReady} onClick={() => engine?.rouletteAction('spin')}>{t('rouletteSpin')}</button>
+                : <button type="button" disabled={!canAct || !wager || betReady} onClick={() => engine?.rouletteAction('bet-ready')}>{t('casinoBetDone')}</button>}
             </>}
           </div>
         </aside>

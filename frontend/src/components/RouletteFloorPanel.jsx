@@ -5,6 +5,7 @@ import { useUi } from '../game/ui.js';
 import { ROULETTE_MULTIPLIERS } from '../game/rouletteRules.js';
 import { rouletteWheelAngle, validWheelWager, wheelCountdown, wheelResultVisible, wheelServerNow, wheelWagerAfterAdding } from '../game/rouletteWheelState.js';
 import '../styles/rouletteFloor.css';
+import { useI18n } from '../i18n.js';
 
 const SECTOR = 360 / ROULETTE_MULTIPLIERS.length;
 const COLORS = { 0: '#62192d', 1: '#23695d', 3: '#276c8d', 5: '#b36f36', 10: '#b13448', 20: '#ddb76b' };
@@ -13,6 +14,7 @@ const amountText = (value) => Number(value ?? 0).toLocaleString('ko-KR');
 const netText = (payout, wager) => `${payout - wager > 0 ? '+' : ''}${amountText(payout - wager)}`;
 
 export function SharedRouletteWheel({ state }) {
+  const { t } = useI18n();
   const wheel = useRef(null);
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -25,7 +27,7 @@ export function SharedRouletteWheel({ state }) {
     render();
     return () => cancelAnimationFrame(frame);
   }, [state]);
-  return <div className="floor-wheel" role="img" aria-label="카지노의 모든 주민과 함께 돌아가는 30칸 룰렛">
+  return <div className="floor-wheel" role="img" aria-label={t('rouletteFloorWheelAria')}>
     <span className="floor-wheel-pointer" aria-hidden="true" />
     <svg viewBox="0 0 400 400" aria-hidden="true" ref={wheel}>
       <circle cx="200" cy="200" r="196" fill="#211921" stroke="#d8b26c" strokeWidth="5" />
@@ -50,6 +52,7 @@ export function SharedRouletteWheel({ state }) {
 }
 
 export default function RouletteFloorPanel({ engine, onTutorial }) {
+  const { t } = useI18n();
   const state = useUi((s) => s.casino);
   const [now, setNow] = useState(Date.now());
   const [amount, setAmount] = useState('100');
@@ -102,53 +105,53 @@ export default function RouletteFloorPanel({ engine, onTutorial }) {
   return <div className="floor-roulette-overlay">
     <section className="floor-roulette-panel casino-enamel-ui" ref={dialog} role="dialog" aria-modal="true" aria-labelledby="floor-roulette-title" tabIndex={-1} onKeyDown={onKeyDown}>
       <header className="floor-roulette-header">
-        <div><span className="floor-roulette-brand">CRIMSON CASINO</span><h2 id="floor-roulette-title">크림슨 룰렛</h2></div>
+        <div><span className="floor-roulette-brand">CRIMSON CASINO</span><h2 id="floor-roulette-title">{t('rouletteTitle')}</h2></div>
         <div className="floor-roulette-header-actions">
-          {onTutorial && <button type="button" className="floor-roulette-guide" onClick={() => onTutorial('roulette-floor')}>이용 안내</button>}
-          <button type="button" className="floor-roulette-leave" disabled={state.busy} onClick={close}><kbd>Esc</kbd> 자리에서 일어나기</button>
-          <div className="floor-roulette-seat">SEAT {String(state.mySeatNo ?? '—').padStart(2, '0')}<small>함께 보는 하나의 룰렛</small></div>
+          {onTutorial && <button type="button" className="floor-roulette-guide" onClick={() => onTutorial('roulette-floor')}>{t('casinoGuide')}</button>}
+          <button type="button" className="floor-roulette-leave" disabled={state.busy} onClick={close}><kbd>Esc</kbd> {t('rouletteFloorStand')}</button>
+          <div className="floor-roulette-seat">SEAT {String(state.mySeatNo ?? '—').padStart(2, '0')}<small>{t('rouletteFloorShared')}</small></div>
         </div>
-        <button type="button" className="floor-roulette-close" disabled={state.busy} onClick={close} aria-label="자리에서 일어나기">×</button>
+        <button type="button" className="floor-roulette-close" disabled={state.busy} onClick={close} aria-label={t('rouletteFloorStand')}>×</button>
       </header>
-      {state.loading ? <p role="status">좌석을 확인하고 있어요…</p> : <div className="floor-roulette-content">
+      {state.loading ? <p role="status">{t('rouletteFloorCheckingSeat')}</p> : <div className="floor-roulette-content">
         <div className="floor-roulette-controls">
-          <section className="floor-roulette-round" aria-label="현재 라운드">
+          <section className="floor-roulette-round" aria-label={t('rouletteFloorRoundAria')}>
             <span className="floor-roulette-eyebrow">ROUND {String(state.roundNo ?? 1).padStart(3, '0')}</span>
-            <div className="floor-roulette-countdown"><span>{betting ? '베팅 마감까지' : state.phase === 'SPINNING' && !resultVisible ? '룰렛 회전 중' : state.phase === 'IDLE' ? '주민을 기다리는 중' : '다음 라운드까지'}</span>
-              <strong>{String(countdown).padStart(2, '0')}<small>초</small></strong></div>
-            <div className="floor-roulette-time-track" role="progressbar" aria-label="베팅 남은 시간" aria-valuemin={0} aria-valuemax={bettingSeconds} aria-valuenow={betting ? Math.min(countdown, bettingSeconds) : 0}><i style={{ width: `${betting ? Math.min(countdown / bettingSeconds, 1) * 100 : 0}%` }} /></div>
+            <div className="floor-roulette-countdown"><span>{betting ? t('rouletteFloorUntilClose') : state.phase === 'SPINNING' && !resultVisible ? t('rouletteFloorSpinning') : state.phase === 'IDLE' ? t('rouletteFloorIdle') : t('rouletteFloorUntilNext')}</span>
+              <strong>{String(countdown).padStart(2, '0')}<small>{t('rouletteFloorSecondsUnit')}</small></strong></div>
+            <div className="floor-roulette-time-track" role="progressbar" aria-label={t('rouletteFloorTimeLeft')} aria-valuemin={0} aria-valuemax={bettingSeconds} aria-valuenow={betting ? Math.min(countdown, bettingSeconds) : 0}><i style={{ width: `${betting ? Math.min(countdown / bettingSeconds, 1) * 100 : 0}%` }} /></div>
           </section>
-          {settlement && <p className="floor-roulette-settlement" role="status">Round {settlement.roundNo} · {amountText(settlement.wager)}칩 베팅 · <strong>{amountText(settlement.payout)}칩 지급</strong><br />순이익 {netText(settlement.payout, settlement.wager)}칩</p>}
+          {settlement && <p className="floor-roulette-settlement" role="status">{t('rouletteFloorSettledBet', { round: settlement.roundNo, amount: amountText(settlement.wager) })} · <strong>{t('rouletteFloorPaid', { amount: amountText(settlement.payout) })}</strong><br />{t('rouletteFloorNet', { amount: netText(settlement.payout, settlement.wager) })}</p>}
           <form className="floor-roulette-wager" onSubmit={(event) => { event.preventDefault(); if (canBet && validWheelWager(amount, state.chipBalance, state.maxWager)) engine?.betRouletteChips(Number(amount)); }}>
-            <div className="floor-roulette-balance"><span>보유 칩</span><strong>{amountText(state.chipBalance)} <small>칩</small></strong></div>
-            <label htmlFor="floor-roulette-amount">이번 판 베팅</label>
+            <div className="floor-roulette-balance"><span>{t('casinoChipBalance')}</span><strong>{amountText(state.chipBalance)} <small>{t('casinoChipUnit')}</small></strong></div>
+            <label htmlFor="floor-roulette-amount">{t('rouletteFloorThisBet')}</label>
             <div className="floor-roulette-amount"><input id="floor-roulette-amount" ref={amountInput} inputMode="numeric" type="number" min="1" step="1" max={Math.min(state.chipBalance ?? 0, state.maxWager ?? Number.MAX_SAFE_INTEGER)}
-              value={hasBet ? String(state.wager) : amount} disabled={!canBet} onChange={(event) => setAmount(event.target.value)} /><span>칩</span></div>
-            <div className="floor-roulette-chip-row" aria-label="칩 금액 추가">
+              value={hasBet ? String(state.wager) : amount} disabled={!canBet} onChange={(event) => setAmount(event.target.value)} /><span>{t('casinoChipUnit')}</span></div>
+            <div className="floor-roulette-chip-row" aria-label={t('rouletteFloorAddChips')}>
               {[10, 100, 1000].map((chip) => <button type="button" key={chip}
                 disabled={!canBet || wheelWagerAfterAdding(amount, chip, state.chipBalance, state.maxWager) == null}
-                aria-label={`${amountText(chip)}칩 추가`}
+                aria-label={t('rouletteFloorAddChip', { amount: amountText(chip) })}
                 onClick={() => setAmount((current) => String(wheelWagerAfterAdding(current, chip, state.chipBalance, state.maxWager) ?? current))}><span aria-hidden="true">◈</span>+{amountText(chip)}</button>)}
             </div>
-            <button className="floor-roulette-bet" type="submit" disabled={!canBet || !validWheelWager(amount, state.chipBalance, state.maxWager)}>{state.busy ? '확인 중…' : hasBet ? '베팅 완료' : betting ? `${validWheelWager(amount, state.chipBalance, state.maxWager) ? amountText(amount) : '0'}칩 베팅하기` : '다음 판을 기다려 주세요'}</button>
-            <p className="floor-roulette-help">{hasBet ? '베팅한 칩은 취소되지 않아요. 일어나도 결과는 지급돼요.' : '칩 버튼을 누르면 입력 금액에 더해져요. 베팅 없이 구경해도 좋아요.'}</p>
+            <button className="floor-roulette-bet" type="submit" disabled={!canBet || !validWheelWager(amount, state.chipBalance, state.maxWager)}>{state.busy ? t('rouletteFloorChecking') : hasBet ? t('casinoBetDone') : betting ? t('rouletteFloorBetButton', { amount: validWheelWager(amount, state.chipBalance, state.maxWager) ? amountText(amount) : '0' }) : t('rouletteFloorWaitNext')}</button>
+            <p className="floor-roulette-help">{hasBet ? t('rouletteFloorBetFinal') : t('rouletteFloorChipHelp')}</p>
           </form>
-          <section className="floor-roulette-history" aria-label="지난 결과"><h3>지난 결과 <small>RECENT 5</small></h3>
-            <ol>{history.length ? history.map((entry) => <li key={entry.roundNo} title={`Round ${entry.roundNo} ${entry.multiplier ? `${entry.multiplier}배` : '꽝'}`} className={entry.multiplier ? 'is-win' : ''}>
-              <small>Round {entry.roundNo}</small><strong>{entry.multiplier ? `×${entry.multiplier}` : '꽝'}</strong></li>) : <li className="floor-roulette-no-history">첫 결과를 기다리고 있어요.</li>}</ol>
+          <section className="floor-roulette-history" aria-label={t('rouletteFloorHistory')}><h3>{t('rouletteFloorHistory')} <small>RECENT 5</small></h3>
+            <ol>{history.length ? history.map((entry) => <li key={entry.roundNo} title={t('rouletteFloorHistoryTitle', { round: entry.roundNo, result: entry.multiplier ? t('rouletteFloorTimes', { count: entry.multiplier }) : t('rouletteMiss') })} className={entry.multiplier ? 'is-win' : ''}>
+              <small>Round {entry.roundNo}</small><strong>{entry.multiplier ? `×${entry.multiplier}` : t('rouletteMiss')}</strong></li>) : <li className="floor-roulette-no-history">{t('rouletteFloorFirstResult')}</li>}</ol>
           </section>
         </div>
         <aside className="floor-roulette-stage">
           <span className="floor-roulette-eyebrow">THE CRIMSON WHEEL</span>
           <SharedRouletteWheel state={state} />
           <div className="floor-roulette-outcome" aria-live="polite" aria-atomic="true">
-            {resultVisible ? <><strong>{state.multiplier ? `×${state.multiplier}` : '꽝'}</strong><span>{hasBet ? state.payout == null ? '칩을 정산하고 있어요' : `${amountText(state.payout)}칩 지급 · 순이익 ${netText(state.payout, state.wager)}칩` : '다음 판에도 함께해요'}</span></>
-              : <><strong>{hasBet ? `${amountText(state.wager)}칩` : '행운을 기다리며'}</strong><span>{state.phase === 'SPINNING' ? '모든 주민이 같은 원판을 보고 있어요' : hasBet ? '베팅이 접수되었어요' : '15초마다 새로운 라운드'}</span></>}
+            {resultVisible ? <><strong>{state.multiplier ? `×${state.multiplier}` : t('rouletteMiss')}</strong><span>{hasBet ? state.payout == null ? t('rouletteFloorSettling') : t('rouletteFloorPaidNet', { amount: amountText(state.payout), net: netText(state.payout, state.wager) }) : t('rouletteFloorSeeYou')}</span></>
+              : <><strong>{hasBet ? t('casinoChipAmount', { amount: amountText(state.wager) }) : t('rouletteFloorWaitingLuck')}</strong><span>{state.phase === 'SPINNING' ? t('rouletteFloorAllWatching') : hasBet ? t('rouletteFloorBetAccepted') : t('rouletteFloorEvery15')}</span></>}
           </div>
           <div className="floor-roulette-legend">{[1, 3, 5, 10, 20].map((value) => <span key={value}><i style={{ background: COLORS[value] }} />×{value}</span>)}</div>
         </aside>
       </div>}
-      {(state.error || !state.loading && !connectionFresh) && <p className="floor-roulette-error" role="alert">{state.error || '연결을 다시 확인하고 있어요. 상태가 갱신되면 베팅할 수 있어요.'}</p>}
+      {(state.error || !state.loading && !connectionFresh) && <p className="floor-roulette-error" role="alert">{state.error || t('rouletteFloorReconnecting')}</p>}
     </section>
   </div>;
 }

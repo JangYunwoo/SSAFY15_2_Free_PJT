@@ -1,8 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { pokerApi } from '../api/pokerApi.js';
 import '../styles/poker-room-chat.css';
+import { useI18n } from '../i18n.js';
+import { casinoErrorText } from './casinoSafety.js';
 
 export default function PokerRoomChat({ room }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -29,32 +32,32 @@ export default function PokerRoomChat({ room }) {
       await pokerApi.chat(room.id, text);
       setDraft('');
     } catch (cause) {
-      setError(cause.message || '채팅을 보내지 못했어요.');
+      setError(casinoErrorText(cause, t, 'pokerChatFailed'));
     } finally { setSending(false); }
   };
 
-  return <aside className={`poker-room-chat${open ? ' open' : ''}`} aria-label="홀덤 방 채팅"
+  return <aside className={`poker-room-chat${open ? ' open' : ''}`} aria-label={t('pokerChatAria')}
     onKeyDown={(event) => {
       if (!open) return;
       event.stopPropagation();
       if (event.key === 'Escape') { event.preventDefault(); close(); }
     }}>
     {open && <div className="poker-room-chat-card">
-      <header><strong>방 채팅</strong><button type="button" onClick={close} aria-label="채팅 닫기">×</button></header>
-      <ul ref={log} className="poker-room-chat-log" aria-live="polite" aria-label="방 채팅 내역">
+      <header><strong>{t('pokerChatTitle')}</strong><button type="button" onClick={close} aria-label={t('pokerChatClose')}>×</button></header>
+      <ul ref={log} className="poker-room-chat-log" aria-live="polite" aria-label={t('pokerChatLog')}>
         {messages.length ? messages.map((line) => <li key={line.id} className={line.playerId === room.me ? 'mine' : ''}>
           <b>{line.name}</b><span>{line.text}</span>
-        </li>) : <li className="empty">아직 대화가 없어요.</li>}
+        </li>) : <li className="empty">{t('pokerChatEmpty')}</li>}
       </ul>
       {error && <p className="poker-room-chat-error" role="alert">{error}</p>}
       <form onSubmit={send}>
         <input ref={input} value={draft} maxLength={80} onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault(); }}
-          aria-label="방 채팅 입력" placeholder="이 방에 메시지 보내기" />
-        <button type="submit" disabled={sending || !draft.trim()}>전송</button>
+          aria-label={t('pokerChatInput')} placeholder={t('pokerChatPlaceholder')} />
+        <button type="submit" disabled={sending || !draft.trim()}>{t('pokerChatSend')}</button>
       </form>
     </div>}
     <button ref={trigger} type="button" className="poker-room-chat-trigger" aria-expanded={open}
-      onClick={() => open ? close() : setOpen(true)}>💬 <span>채팅</span></button>
+      onClick={() => open ? close() : setOpen(true)}>💬 <span>{t('pokerChat')}</span></button>
   </aside>;
 }
