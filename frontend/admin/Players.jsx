@@ -12,6 +12,7 @@ import FishDexSwitch from './FishDexSwitch.jsx';
 import OnlinePlayers from './OnlinePlayers.jsx';
 import { DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { askText, askConfirm } from './adminDialog.js';
+import { playerPageNumbers } from './playerPagination.js';
 
 // 유저: 목록 (접속 중 거르기 포함) · 한 사람 화면 (이름표 · 메인 미션 · 냥 · 우편 · 제재)
 const { callOnce } = adminApi(call, newKey);
@@ -31,13 +32,13 @@ const TITLE_COLORS = [
 const PLAYER_FILTERS = [['', '활성 계정'], ['online', '지금 접속'], ['new', '최근 7일 가입'], ['beta', '베타 테스터'], ['admin', '관리자'], ['suspended', '정지']];
 const PLAYER_SORTS = [['recent', '최근 가입순'], ['seen', '최근 접속순'], ['coin', '잔액 많은순'], ['oldest', '오래된 가입순']];
 
-// 들어오면 활성 목록 (최근 가입순 50명). 삭제·더미는 별도 필터, [더 보기]로 이어서
+// 들어오면 활성 목록 (최근 가입순 50명). 삭제·더미는 별도 필터, 페이지를 바꿔서 본다.
 export default function Players({ focus, initialFilter, api, onSelect }) {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState(initialFilter || '');
   const [sort, setSort] = useState('recent');
   const [list, setList] = useState(null);
-  const [hasMore, setHasMore] = useState(false);
+  const [pagination, setPagination] = useState({ page: 1, pageSize: 50, totalElements: 0, totalPages: 0 });
   const [summary, setSummary] = useState(null);
   const [updatedAt, setUpdatedAt] = useState(null);
   const [selected, setSelected] = useState(focus || null);
@@ -45,26 +46,27 @@ export default function Players({ focus, initialFilter, api, onSelect }) {
   // 고르면 주소(#players/<id>)에도 남긴다 → 새로고침 · 뒤로가기
   const pick = (id) => (onSelect ? onSelect(id) : setSelected(id));
   const [error, setError] = useState('');
-  const load = useCallback((offset = 0, query = q) => {
+  const load = useCallback((page = 1, query = q) => {
     setError('');
+    const offset = (Math.max(1, page) - 1) * pagination.pageSize;
     const params = new URLSearchParams({ q: query, filter, sort, offset: String(offset) });
     call('GET', `/admin/players?${params}`)
       .then((r) => {
-        setList((prev) => (offset ? [...(prev || []), ...r.players] : r.players));
-        setHasMore(r.hasMore);
+        setList(r.players);
+        setPagination({ page: r.page, pageSize: r.pageSize, totalElements: r.totalElements, totalPages: r.totalPages });
         setSummary(r.summary);
         setUpdatedAt(r.updatedAt);
       })
       .catch((err) => setError(why(err)));
-  }, [q, filter, sort]);
+  }, [q, filter, sort, pagination.pageSize]);
   // 거르기 · 순서가 바뀌면 바로 다시 (검색어는 [찾기]를 눌렀을 때만)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { load(0); }, [filter, sort]);
+  useEffect(() => { load(1); }, [filter, sort]);
   useEffect(() => {
-    const timer = window.setInterval(() => { if (!document.hidden) load(0); }, 10_000);
+    const timer = window.setInterval(() => { if (!document.hidden) load(pagination.page); }, 10_000);
     return () => window.clearInterval(timer);
-  }, [load]);
-  const search = (e) => { e?.preventDefault(); load(0); };
+  }, [load, pagination.page]);
+  const search = (e) => { e?.preventDefault(); load(1); };
   const online = (summary?.onlineUsers || 0) + (summary?.onlineAdmins || 0);
   const deletedView = filter === 'deleted';
   const experimentView = filter === 'experiment';
@@ -74,7 +76,7 @@ export default function Players({ focus, initialFilter, api, onSelect }) {
       <div>
         <div className="player-heading">
           <div><h2>회원 현황</h2><small>{updatedAt ? `${new Date(updatedAt).toLocaleTimeString('ko-KR')} 기준 · 10초마다 갱신` : '불러오는 중'}</small></div>
-          <button type="button" className="ghost refresh" onClick={() => load(0)}>새로고침</button>
+          <button type="button" className="ghost refresh" onClick={() => load(pagination.page)}>새로고침</button>
         </div>
         {/* 숫자 칸을 누르면 그 계정만 목록에 (관리자 → 관리자만 · 현재 접속 → 접속 중만) */}
         {summary && <div className="player-summary" aria-live="polite">
@@ -92,7 +94,7 @@ export default function Players({ focus, initialFilter, api, onSelect }) {
         <form className="row" onSubmit={search}>
           <input placeholder="닉네임 · 섬 공개 번호 · 플레이어 ID · 로그인/GitLab 아이디" value={q} onChange={(e) => setQ(e.target.value)} />
           <button type="submit">찾기</button>
-          {q && <button type="button" className="ghost" onClick={() => { setQ(''); load(0, ''); }}>지우기</button>}
+          {q && <button type="button" className="ghost" onClick={() => { setQ(''); load(1, ''); }}>지우기</button>}
         </form>
         <div className="row">
           {memberView && <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="사용 계정 필터">
@@ -121,7 +123,14 @@ export default function Players({ focus, initialFilter, api, onSelect }) {
             </tbody>
           </table></div>
         )}
-        {hasMore && <button type="button" className="ghost" onClick={() => load(list.length)}>더 보기</button>}
+        {list && pagination.totalElements > 0 && <nav className="player-pagination" aria-label="회원 목록 페이지">
+          <button type="button" className="ghost" disabled={pagination.page <= 1} onClick={() => load(pagination.page - 1)}>이전</button>
+          {playerPageNumbers(pagination.page, pagination.totalPages).map((page) => (
+            <button type="button" key={page} className={page === pagination.page ? 'on' : 'ghost'} aria-current={page === pagination.page ? 'page' : undefined} onClick={() => load(page)}>{page}</button>
+          ))}
+          <button type="button" className="ghost" disabled={pagination.page >= pagination.totalPages} onClick={() => load(pagination.page + 1)}>다음</button>
+          <span>총 {pagination.totalElements.toLocaleString('ko-KR')}명</span>
+        </nav>}
       </div>
       <div>{selected ? <PlayerDetail id={selected} api={api} /> : <p className="muted">왼쪽에서 유저를 고르세요.</p>}</div>
     </section>
