@@ -1,0 +1,37 @@
+# AI 에이전트 실행기
+
+설계: [docs/designs/ai-agent-users.md](../docs/designs/ai-agent-users.md)
+
+화면 없는 브라우저다. `cards/` 의 카드(에이전트 설정표)마다 보통 유저처럼 로그인해서 섬에 들어간다.
+지금은 **1단계: 상주** — 들어가서 제자리에 머물고, 끊기면 다시 붙는다.
+
+## 실행 (GPU PC)
+
+```bash
+# agents/.env (git 에 안 올라감)
+AGENT_BASE=http://localhost:8080
+AGENT_PASSWORD=에이전트계정비밀번호
+
+node agents/runner.mjs              # 카드 전부
+AGENT_ONLY=daesan01 node agents/runner.mjs   # 한 명만 (loginId)
+```
+
+- 계정이 없으면 회원가입하고, 외모는 처음 캐릭터 만들기와 같은 API로 카드 값을 넣는다.
+- 끄기: Ctrl+C (섬에 `bye` 를 보내고 나감).
+
+## 카드
+
+| 칸 | 뜻 |
+|---|---|
+| `loginId` | 로그인 아이디 (영문 소문자 · 숫자 4~20자) |
+| `nickname` | 섬에 보이는 이름 (1~8자) |
+| `gender` | `m` / `f` — 기본 머리 모양이 정해짐 |
+| `look` | 피부 · 머리 · 윗옷 · 바지 색 (처음 한 번 랜덤으로 뽑아 고정) |
+| `spot` | 섬에서 머무는 자리 (x, z) |
+| 나머지 | 성격 · 말투 · 좋아하는 것 · 희망 (다음 단계에서 판단 · 채팅에 씀) |
+
+## 테스트
+
+```bash
+node --test agents/test/card.test.mjs
+```
