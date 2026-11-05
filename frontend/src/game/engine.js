@@ -98,7 +98,7 @@ import { StoryQuests } from './storyQuest.js';
 import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, BORI, EMOTION_ICON, npcRow, npcHint, statusStale, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED, npcRequestChip, ACCEPT_CHIP, requestHint, requestToast, hasOffer, pressOffer } from './llmNpc.js';
 import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
-import { mainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE, shouldOpenRemiConversation } from './mainStory.js';
+import { mainStory, GARAGE_LOCK_MESSAGE, shouldOpenRemiConversation } from './mainStory.js';
 import { storyApi } from '../api/storyApi.js';
 import { passportMapMarks, passportGuideLocked } from './passportMarks.js';
 import { GYEONGBOK_LAP_CHECKPOINTS, GYEONGBOK_LAP_GUIDE_WAIT, gyeongbokLapPath, gyeongbokLapIndex, insideGyeongbokLapCheckpoint } from './gyeongbokLap.js';
@@ -1389,14 +1389,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     toast(`${label}은(는) 메인 스토리를 진행하면 열려요.`);
     return true;
   }
-  // 메인 스토리 진행 잠금: 차고(2단계 두 발 레이스 뒤) · 자동 이동(2단계 첫 자동차 만든 뒤)
-  //  참가 전 · 게스트 · 스토리 꺼짐은 mainStory.unlocked 가 열림으로 본다. 길 안내(점선)는 언제나 쓸 수 있다.
-  function autoMoveLocked() {
-    if (mainStory.autoMoveUnlocked()) return false;
-    sfx.miss();
-    toast(AUTO_MOVE_LOCK_MESSAGE);
-    return true;
-  }
+  // 메인 스토리 진행 잠금: 차고(1단계를 마친 뒤) · 자동 이동은 잠금 없이 처음부터 (2026-11-05)
+  //  참가 전 · 게스트 · 스토리 꺼짐은 mainStory.unlocked 가 열림으로 본다.
   function garageLocked() {
     if (mainStory.garageUnlocked()) return false;
     sfx.miss();
@@ -3818,7 +3812,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   // 차를 타고 있을 때 길 안내 · 자동 이동 (차도를 따라가는 차 길) · 실패하면 이전 안내는 그대로 둠
   function startCarNavigation({ x, z, name, id, r }, automatic = false) {
-    automatic = automatic && mainStory.autoMoveUnlocked(); // 자동 운전도 자동 이동 잠금을 따른다 (잠겨 있으면 길 안내만)
     const place = { x, z, name: name || '선택한 위치', id, ...(Number.isFinite(r) ? { r } : {}) };
     const result = carNav.start(car.pos, place, { straight: automatic && car.tpl.realModel === 'f1' }); // F1 자동 운전은 차도 대신 일직선
     if (!result.ok) { toast(CAR_NAVIGATION_FAIL[result.reason] ?? CAR_NAVIGATION_FAIL.noRoute); return result; }
@@ -3878,7 +3871,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     invalid: '목적지를 알 수 없어요. 지도를 다시 눌러 주세요',
     unwalkable: '그 근처에는 걸어갈 수 있는 길이 없어요. 도로나 공원 쪽을 골라 주세요',
     noRoute: '걸어서 갈 수 있는 경로를 찾지 못했어요. 다른 곳을 선택해 주세요',
-    storyLocked: AUTO_MOVE_LOCK_MESSAGE,
+    storyLocked: '레미 찾기 중에는 지도에 강조된 레미 위치로만 갈 수 있어요',
   };
   // 검색 장소와 지도에서 고른 자리가 함께 쓰는 길 안내 시작 · 실패하면 이전 안내는 그대로 둠
   //  섬 ↔ 본토처럼 물 건너 목적지면 (islandRoute.js) 지금 땅의 선착장까지 먼저 안내하고, 배를 타면 도착 선착장 → 목적지로 이어 간다
@@ -3893,11 +3886,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function startNavigationTo({ x, z, name, id, r, sea = false }, automatic = false) {
     if (homePlacing) { toast('집 자리 정하기를 마친 뒤 길 안내를 시작해 주세요'); return { ok: false, reason: 'mode' }; }
     if (mode !== 'world' || !player) return { ok: false, reason: 'mode' };
-    if (automatic && autoMoveLocked()) return { ok: false, reason: 'storyLocked' };
     if (taxi.riding) return startBoatGuideTo({ x, z, name: name || (sea ? SEA_SPOT_NAME : '선택한 위치'), id }, automatic, sea); // 배 위: 목적지 쪽 선착장(바다면 그 자리)까지 물길 안내 (자동이동이면 자동 운항)
     if (trainRide || ride.riding) { toast('내린 다음 길 안내를 시작해 주세요'); return { ok: false, reason: 'riding' }; }
     const from = car.driving ? car.pos : player.position;
-    const auto = automatic && mainStory.autoMoveUnlocked();
+    const auto = automatic;
     if (sea) {
       const spot = { x, z, name: name || SEA_SPOT_NAME };
       const depart = seaDeparturePier({ from: { x: from.x, z: from.z }, to: spot, piers: world.piers || [], islands: GUIDE_ISLANDS });
@@ -3910,7 +3902,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return result;
     }
     const place = { x, z, name: name || '선택한 위치', id, ...(Number.isFinite(r) ? { r } : {}) };
-    const f1Straight = !shouldPlanIslandRoute({ driving: car.driving, f1: car.tpl?.realModel === 'f1', automatic: automatic && mainStory.autoMoveUnlocked() });
+    const f1Straight = !shouldPlanIslandRoute({ driving: car.driving, f1: car.tpl?.realModel === 'f1', automatic });
     const plan = f1Straight ? null : planIslandRoute({ from: { x: from.x, z: from.z }, to: place, piers: world.piers || [], islands: GUIDE_ISLANDS }); // F1 자동 운전은 선착장 없이 바다 위로 일직선
     if (!plan) {
       // 선착장까지 가던 배 안내 사슬을 잇는 중(차에서 내림 · 도로 끝에서 걷기)이면 배 안내 예약은 그대로
@@ -4136,22 +4128,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       toast(`${destinationName}까지 길을 안내해요${extra || dealerExtra ? ` · ${extra || dealerExtra}` : ''}`);
     }
   }
-  function startNavigation(id) {
+  // 지도 장소로 길 안내 · 자동 이동 (1장 레미 찾기 튜토리얼 중엔 강조된 레미 자리만 · 둘 다 고를 수 있음)
+  function startPlaceNavigation(id, automatic) {
     const storyTutorial = ui.get().storyMapTutorial;
     if (storyTutorial && (!storyTutorial.ready || storyTutorial.placeId !== id)) return { ok: false, reason: 'storyLocked' };
     const place = currentMapPlaces().find((p) => p.id === id);
     if (!place) return { ok: false, reason: 'invalid' };
     if (storyTutorial) ui.set({ storyMapTutorial: null });
-    const result = startNavigationTo({ x: place.x, z: place.z, name: storyTutorial ? '레미 · 홍대 코인노래방' : place.name, id: place.id });
+    const name = storyTutorial ? '레미 · 홍대 코인노래방' : place.name;
+    const result = startNavigationTo(automatic && !storyTutorial ? place : { x: place.x, z: place.z, name, id: place.id }, automatic);
     if (!result.ok && storyTutorial) ui.set({ storyMapTutorial });
     return result;
   }
-  function startAutoWalk(id) {
-    if (ui.get().storyMapTutorial) return { ok: false, reason: 'storyLocked' };
-    const place = currentMapPlaces().find((p) => p.id === id);
-    if (!place) return { ok: false, reason: 'invalid' };
-    return startNavigationTo(place, true);
-  }
+  function startNavigation(id) { return startPlaceNavigation(id, false); }
+  function startAutoWalk(id) { return startPlaceNavigation(id, true); }
   // 배 위 안내: 도착 선착장까지 방향 · 남은 거리 → 그 선착장에서 내리면 최종 목적지까지 걷기 안내로 이어 감
   function updateBoatGuide(dt) {
     const leg = boatGuide;
@@ -4212,7 +4202,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return;
     }
     stopNavigation(); startBoatGuide(leg);
-    if (auto && mainStory.autoMoveUnlocked() && boatRoute.path) {
+    if (auto && boatRoute.path) {
       keys.clear(); stick = null;
       leg.automatic = true; boatPilot.reset();
       toast(`수상택시를 탔어요. ${boatGoalName(leg.pier)}까지 자동으로 가요. 운전 키를 누르면 직접 운전해요`);
@@ -4248,7 +4238,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const boatNext = pending && (pending.sea ? seaSpotPier(pending.sea) : world.piers?.find((p) => p.id === pending.pier));
       stopNavigation(); guideArrivedFx(goal.x, goal.z, goal.r);
       // 자동 이동으로 선착장까지 왔으면 수상택시도 저절로 타고 이어서 자동 운항 (섬 ↔ 섬 · 바다 한가운데)
-      const departPier = boatNext && automatic && mainStory.autoMoveUnlocked() && world.piers?.find((p) => p.id === pending.from);
+      const departPier = boatNext && automatic && world.piers?.find((p) => p.id === pending.from);
       if (departPier) { boardTaxi(departPier, true); return; }
       toast(boatNext ? `${name}에 도착했어요! E로 수상택시를 타면 ${boatGoalName(boatNext)}까지 이어서 안내해요` : `${name}에 도착했어요!`, boatNext ? 4200 : undefined); return;
     }
@@ -4305,7 +4295,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     canvas.focus({ preventScroll: true });
     keys.clear(); stick = null; taxi.goal = null;
     // 자동이동: 물길을 따라 알아서 운항 (자동 이동 잠금을 따른다 · 물길을 못 찾으면 안내만)
-    if (automatic && mainStory.autoMoveUnlocked() && boatRoute.path) {
+    if (automatic && boatRoute.path) {
       leg.automatic = true; boatPilot.reset();
       toast(`${boatGoalName(leg.pier)}까지 자동으로 가요. 운전 키를 누르면 직접 운전해요`);
     } else toast(automatic && !boatRoute.path ? '물길을 찾지 못해 방향만 안내해요' : boardMessage({ x: taxi.pos.x, z: taxi.pos.z }, leg.pier));
@@ -4357,7 +4347,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function toggleMap() {
     const big = !ui.get().mapBig;
-    if (!big && ui.get().storyMapTutorial) { toast('강조된 「여기로 길 안내」를 눌러 레미를 찾아가세요.'); return; }
+    if (!big && ui.get().storyMapTutorial) { toast('강조된 「여기로 길 안내」나 「여기로 자동 이동」을 눌러 레미를 찾아가세요.'); return; }
     if(big) void refreshPropertyBuildings();
     keys.clear(); mmv.target = null; mmv.freeCenter = false; mmTap.cancel(); cancelMapPick();
     ui.set({ mapBig: big, mapSelection: null });
@@ -6006,7 +5996,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (r.place !== 'world') { toast(`${nickname}님은 지금 ${others.where(r.place, r.av.root.position.x, r.av.root.position.z)}에 있어요`); return; }
       const p = r.av.root.position;
       ui.set({ phone: null });
-      startNavigationTo({ x: p.x, z: p.z, name: `${nickname}님 옆` }, mainStory.autoMoveUnlocked()); // 자동 이동이 잠겨 있으면 길 안내로
+      startNavigationTo({ x: p.x, z: p.z, name: `${nickname}님 옆` }, true);
     },
     // 🏠 친구의 배치형 단독주택 (집 목록의 주인 이름 = 회원 이름 · 한 사람당 한 채) — 없으면 null
     friendHome: (nickname) => placedHomes.list().find((h) => h.ownerName === nickname) || null,

@@ -143,7 +143,7 @@ test('seaSpotPier: 바다 한가운데 도착점은 그 자리에 배를 대고 
 test('자동 이동은 섬 사이 · 바다 한가운데까지 수상택시를 저절로 타고 내리며 이어 간다', () => {
   const src = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   const nav = src.slice(src.indexOf('function updateNavigation('), src.indexOf('const walkGoal ='));
-  assert.match(nav, /boatNext && automatic && mainStory\.autoMoveUnlocked\(\)/, '자동 이동으로 온 길일 때만');
+  assert.match(nav, /boatNext && automatic && world\.piers/, '자동 이동으로 온 길일 때만');
   assert.ok(nav.includes('boardTaxi(departPier, true)'), '출발 선착장에서 저절로 탐');
   const board = src.slice(src.indexOf('function boardTaxi('), src.indexOf('function updateNavigation('));
   assert.ok(board.includes('seaSpotPier(pending.sea)'), '바다 목적지면 그 자리까지 배 안내');

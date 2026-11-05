@@ -331,7 +331,7 @@ export default Object.freeze({
   mapMyLocationAria: 'Center the map on my location',
   mapMyLocationTitle: 'Show my location at the current zoom level',
   mapMyLocation: 'My location',
-  mapStoryInstruction: 'Kim SSAFY selected Remi’s location. Use the highlighted button below to start guidance.',
+  mapStoryInstruction: 'Kim SSAFY selected Remi’s location. Use a highlighted button below to start guidance or automatic travel.',
   mapSearchHelp: 'Select or search for a place, then choose guidance or automatic travel.',
   mapSearchResults: 'Map search results',
   mapResultCount: '{count} results · select one to show it on the map',

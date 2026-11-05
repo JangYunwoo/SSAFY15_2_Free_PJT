@@ -4,7 +4,6 @@ import { sfx } from '../game/sfx.js';
 import { questApi, newKey } from '../api/questApi.js';
 import { questState, remaining } from '../game/storyQuest.js';
 import { QUEST_LOG_TABS } from '../game/questLogTabs.js';
-import { useStoryGates, autoMoveLockedProps } from './useStoryGates.js';
 import { localizedErrorMessage, useI18n } from '../i18n.js';
 import { englishContent, localizeQuest } from '../i18n/content.js';
 
@@ -193,11 +192,10 @@ function Giver({ code, engine, stage }) {
 
 function LocationActions({ x, z, label, engine }) {
   const { t } = useI18n();
-  const gates = useStoryGates();
   return <span className="quest-location-actions">
     <button type="button" className="link-btn" onClick={() => { sfx.click(); engine.showOnMap(x, z, label); }}>{t('questLogMap')}</button>
     <button type="button" className="link-btn" onClick={() => engine.guideQuestLocation(x, z, label)}>{t('questLogGuide')}</button>
-    <button type="button" className="link-btn" {...autoMoveLockedProps(gates.autoMove)} onClick={() => engine.guideQuestLocation(x, z, label, true)}>{gates.autoMove ? '' : '🔒 '}{t('questLogAutoMove')}</button>
+    <button type="button" className="link-btn" onClick={() => engine.guideQuestLocation(x, z, label, true)}>{t('questLogAutoMove')}</button>
   </span>;
 }
 
