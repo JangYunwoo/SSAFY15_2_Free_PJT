@@ -10,7 +10,8 @@ import { Avatar, defaultLook } from './character.js';
 import { World } from './world.js';
 import { DayNight } from './daynight.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
-import { buildPiers, WaterTaxi } from './watertaxi.js';
+import { buildPiers, WaterTaxi, makeTaxiBoat } from './watertaxi.js';
+import { canFollow, followStep, followStopReason, pickNearest, screenOf } from './adminFollow.js';
 import { SurvivalSoloGame } from './minigames/survivalSolo.js';
 import { GAMES } from './minigames/index.js';
 import { enterDedicatedBattle } from './battleEntryRoute.js';
@@ -518,6 +519,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 🎬 신규 가입자 첫 튜토리얼 (firstTutorial.js): { dir, phase: 'cutscene'|'talk', step, replay, back, confirm, it, clock } · 지도 별 강조 시각
   let firstTut = null, mapStarPulse = 0;
   let nearest = null, stepT = 0, hint = true, nearKind = null;
+  let follow = null, followBoatMesh = null; // 관리자 따라가기 (adminFollow.js · followAtPointer)
   let stick = null; // 모바일 조이스틱 { x: 오른쪽, y: 앞 } (길이 0~1) · 손을 떼면 null
   let casinoSlot = null, casinoSlotOwner = null, casinoSlotSound = null;
   function closeSlotSession() {
@@ -1080,7 +1082,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (full) return full;
     if (mode === 'interior') return interiorPlace();
     if (trainRide && world.railway?.boarded !== false) return 'train'; // 승강장에서 기다리는 동안은 섬에 보임
-    if (taxi.riding) return 'boat';
+    if (taxi.riding || follow?.boat) return 'boat'; // 관리자 따라가기: 따라가는 사람이 배면 나도 배
     if (firstTut) return `shop:tutorial:${String(save.playerId || 'me').replace(/-/g, '').slice(0, 32)}`; // 첫 튜토리얼: 나만 있는 방 (서로 안 보임)
     if (tour) return 'tour';
     return 'world';
@@ -1152,7 +1154,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return { x:p.x,y:p.y,z:p.z,yaw:interior.yaw,a,pl:myPlace(),car:parked };
     }
     const p = player.position;
-    const a = seaFishing.active ? 'fish' : taxi.riding || car.driving || ride.riding ? 'sit' : seated ? 'bench' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
+    const a = seaFishing.active ? 'fish' : taxi.riding || car.driving || ride.riding || follow?.boat ? 'sit' : seated ? 'bench' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
     const c = car.root.visible && (car.parked || car.driving) ? { x: car.pos.x, z: car.pos.z, h: car.heading, d: car.driving } : null;
     if (seated?.lie) return { x: seated.x, y: world.groundY(seated.x, seated.z), z: seated.z, yaw, a, pl: myPlace(), car: c }; // 선베드: 몸은 발끝 기준으로 눕혔으니 자리 가운데를 보냄 (다른 화면이 선베드를 찾음)
     return { x: p.x, y: p.y, z: p.z, yaw, a, pl: myPlace(), car: c };
@@ -1624,6 +1626,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (e.code === 'Escape' && !e.repeat && !ui.get().mapBig) { e.preventDefault(); cancelHomePlacement(true); return; }
         if (!MOVE_KEYS.includes(e.code) && e.code !== 'KeyM') return;
       }
+      if (follow && e.code === 'Escape' && !e.repeat) { e.preventDefault(); stopFollow('따라가기를 멈췄어요'); return; }
       if (ride.req) { // 운전 중 같이 타기 요청: Y 수락 · N 거절
         if (e.code === 'KeyY' && !e.repeat) { ride.answer(true); return; }
         if (e.code === 'KeyN' && !e.repeat) { ride.answer(false); return; }
@@ -3352,6 +3355,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode === 'world' && e.type === 'pointerup' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && performance.now() - drag.t < 500) {
       if (dialog) interact();
       else if (taxi.riding) sailToPointer(e.clientX, e.clientY);
+      else followAtPointer(e.clientX, e.clientY);
     }
   };
   const onCtx = (e) => e.preventDefault();
@@ -3384,6 +3388,58 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   const marker = createClickMovementMarker();
   marker.visible = false; marker.renderOrder = 2; world.scene.add(marker);
+
+  // ---------- 관리자 따라가기 (adminFollow.js) ----------
+  //  follow: { id, name, boat } · 섬에서 다른 주민 클릭 → 그 사람 뒤를 따라감. WASD · Esc · 그 사람이 섬을 떠나면 멈춤
+  function followAtPointer(cx, cy) {
+    if (!canFollow(ui.get().account?.role) || mode !== 'world' || homePlacing || tour || cab || subway) return;
+    if (car.driving || ride.riding || taxi.riding || trainRide || seaFishing.active || seated) return;
+    const rc = canvas.getBoundingClientRect();
+    camera.updateMatrixWorld();
+    const points = [];
+    for (const r of others.list.values()) {
+      if (!r.av.root.visible) continue;
+      for (const h of [0.5, 1.2, 2.0]) { // 발 · 몸 · 머리 어디를 눌러도
+        const q = screenOf(r.av.root.position, h * PERSON, camera, U.uCurve.value, rc.width, rc.height);
+        if (q) points.push({ id: r.id, sx: q.sx + rc.left, sy: q.sy + rc.top });
+      }
+    }
+    const id = pickNearest(points, cx, cy);
+    if (!id) return;
+    if (follow?.id === id) { stopFollow('따라가기를 멈췄어요'); return; }
+    const r = others.list.get(id);
+    follow = { id, name: r.member || r.name, boat: false };
+    sfx.click();
+    toast(`👣 ${follow.name}님을 따라가요 (움직이거나 Esc 로 멈춤)`);
+  }
+  function stopFollow(msg) {
+    if (!follow) return;
+    follow = null;
+    if (followBoatMesh) followBoatMesh.visible = false;
+    if (msg) toast(msg);
+  }
+  // 이번 프레임 따라가기: 내 자리 · 동작을 정함. 멈췄으면 null
+  function updateFollow(dt) {
+    if (!follow) return null;
+    if (mode !== 'world' || car.driving || ride.riding || taxi.riding || seaFishing.active || seated || tour || !canFollow(ui.get().account?.role)) { stopFollow(); return null; }
+    if (MOVE_KEYS.some((k) => keys.has(k)) || stick) { stopFollow('따라가기를 멈췄어요'); return null; }
+    const r = others.list.get(follow.id), why = followStopReason(r);
+    if (why) { stopFollow(why === 'gone' ? `${follow.name}님이 섬을 떠나 따라가기를 멈췄어요` : `${follow.name}님이 건물 · 게임 안으로 들어가 따라가기를 멈췄어요`); return null; }
+    const q = r.av.root.position, c = r.carNow;
+    const driving = !!(c?.d && !r.on);
+    const s = followStep(player.position, { x: q.x, y: q.y, z: q.z, yaw: driving ? c.h : r.av.root.rotation.y, anim: r.anim, place: r.place, driving }, dt);
+    follow.boat = s.boat;
+    player.position.set(s.x, s.boat ? s.y : (world.walkY ? world.walkY(s.x, s.z, s.y) : world.groundY(s.x, s.z)), s.z);
+    player.scale.setScalar(s.boat ? ACTOR : PERSON);
+    player.visible = true; airborne = false; vy = 0; // 따라가는 동안은 내 점프 · 물리 없이 그 사람 높이로
+    if (s.boat) {
+      if (!followBoatMesh) { followBoatMesh = makeTaxiBoat(); world.scene.add(followBoatMesh); }
+      followBoatMesh.visible = true;
+      followBoatMesh.position.set(s.x + Math.sin(s.yaw) * 0.55, s.y + 0.3, s.z + Math.cos(s.yaw) * 0.55);
+      followBoatMesh.rotation.set(0, s.yaw, 0);
+    } else if (followBoatMesh) followBoatMesh.visible = false;
+    return s;
+  }
 
   function jump() { if (airborne) return; airborne = true; vy = 8.2 * PERSON; sfx.jump(); }
 
@@ -3471,7 +3527,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
       cam.yaw = vehicleCamYaw(cam.yaw, c.heading, c.speed, dt, drag.on);
       ui.set({ speed: Math.round(Math.abs(c.speed) * 9) });
-    } else if (access.manual || (navigation?.automatic && access.automatic)) {
+    }
+    const fm = !taxi.riding && !ride.riding && !car.driving ? updateFollow(dt) : null; // 관리자 따라가기
+    if (fm) { yaw = fm.yaw; mv.set(0, 0, 0); }
+    else if (!taxi.riding && !ride.riding && !car.driving && (access.manual || (navigation?.automatic && access.automatic))) {
       let f = 0, r = 0;
       if (access.manual && (keys.has('KeyW') || keys.has('ArrowUp'))) f += 1;
       if (access.manual && (keys.has('KeyS') || keys.has('ArrowDown'))) f -= 1;
@@ -3502,10 +3561,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (s.done) standSlide = null; else mv.set(0, 0, 0);
       }
     }
-    const moving = mv.lengthSq() > 0;
+    const moving = fm ? fm.moving : mv.lengthSq() > 0;
     const accountRole = ui.get().account?.role;
-    const running = moving && !autoStep && isShiftHeld(keys);
-    if (moving) {
+    const running = fm ? fm.run : moving && !autoStep && isShiftHeld(keys);
+    if (moving && !fm) {
       if (!autoStep) mv.normalize().multiplyScalar(walkSpeed(keys, accountRole, save.playerId) * coffeeSpeed(coffeeUntil, performance.now()) * ACTOR * dt * (stick ? Math.max(0.35, Math.min(1, Math.hypot(stick.x, stick.y))) : 1)); // 조이스틱은 조금 밀면 천천히
       const p = player.position, ox = p.x, oz = p.z;
       { const l = mv.length(), ax = p.x + (mv.x / l) * 0.4, az = p.z + (mv.z / l) * 0.4; const ly = (x, z) => (world.levelY ? world.levelY(x, z, p.y) : world.groundY(x, z)); mv.multiplyScalar(walkSlopeFactor((ly(ax, az) - ly(p.x, p.z)) / 0.4)); } // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
@@ -3536,6 +3595,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       player.visible = true;
     }
     const dressing = ui.get().shop?.kind === 'wardrobe';
+    if (fm?.boat) player.position.y = fm.y; // 따라가며 배: 땅 높이가 아니라 그 사람 배 높이
+    else if (fm && others.list.get(follow?.id)?.anim === 'air') player.position.y = Math.max(player.position.y, others.list.get(follow.id).av.root.position.y);
     if (dressing) yaw = cam.yaw; // 옷장: 카메라 쪽으로 돌아섬
     else if (seaFishing.active) {
       cam.yaw += seaFishing.turn(fishingTurnInput(keys), dt) || 0;
