@@ -61,8 +61,8 @@ function wheel(M, x, z) {
   M.geom(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 8), RIVET, x, y, z, 0, 1, 1, 1, Math.PI / 2);
 }
 
-// 생선 한 마리 (몸 길이 len · 방향 ry · 살짝 기울기 rz)
-function fish(M, i, x, y, z, len, ry, rz) {
+// 생선 한 마리 (몸 길이 len · 방향 ry · 살짝 기울기 rz) · i 로 은빛 · 푸른빛 · 주황빛을 돌려 씀 (노량진 골목 노점도 같이 씀)
+export function drawFish(M, i, x, y, z, len, ry, rz) {
   const [body, back, belly] = FISH[i % 3];
   const c = Math.cos(ry), s = Math.sin(ry);
   const along = (d) => [x + d * c, z - d * s];
@@ -78,8 +78,8 @@ function fish(M, i, x, y, z, len, ry, rz) {
   }
 }
 
-/** 카트 모양만 (그룹 안 좌표) — 테스트 · 미리보기용으로 따로 씀 */
-export function drawFishCart(M) {
+/** 카트 모양만 (그룹 안 좌표) — 테스트 · 미리보기용으로 따로 씀 · awning: false 면 차양 · 간판 없이 손수레만 (노량진 골목) */
+export function drawFishCart(M, { awning = true } = {}) {
   const { x0, x1, hw, y0 } = BED, len = x1 - x0, mid = (x0 + x1) / 2;
   // 짐칸 바닥 · 판자 옆면 4개 · 모서리 쇠 덧판
   M.box(len, 0.08, hw * 2, WOOD_DK, mid, y0, 0);
@@ -103,9 +103,10 @@ export function drawFishCart(M) {
   for (const [layer, count, spread] of [[0, 18, 1], [1, 14, 0.8], [2, 9, 0.6], [3, 5, 0.38], [4, 2, 0.16]]) {
     for (let k = 0; k < count; k++, n++) {
       const u = (hash(n, 4) - 0.5) * (len - 0.45) * spread, v = (hash(n, 5) - 0.5) * (hw * 2 - 0.3) * spread;
-      fish(M, n, mid + u, BED.y1 + 0.08 + layer * 0.09, v, 0.42 + hash(n, 6) * 0.14, hash(n, 7) * Math.PI * 2, (hash(n, 8) - 0.5) * 0.5);
+      drawFish(M, n, mid + u, BED.y1 + 0.08 + layer * 0.09, v, 0.42 + hash(n, 6) * 0.14, hash(n, 7) * Math.PI * 2, (hash(n, 8) - 0.5) * 0.5);
     }
   }
+  if (!awning) return;
   // 차양: 짐칸 네 귀퉁이 나무 기둥 + 앞(손님 쪽)으로 살짝 기운 줄무늬 천 + 앞 가장자리 물결 술
   const top = 2.3, ax = len / 2 + 0.2, az0 = -hw - 0.15, az1 = hw + 0.4;
   for (const sx of [x0 + 0.06, x1 - 0.06]) for (const sz of [-hw + 0.04, hw - 0.04]) {
