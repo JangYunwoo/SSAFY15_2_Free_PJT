@@ -104,3 +104,19 @@ test('guests see that farming needs an account', () => {
   assert.match(ui.get().howto.lines[0], /로그인/);
   t.closeHowto();
 });
+
+// 바다낚시 사용법 카드: 실제 낚시(worldSeaFishing.js)처럼 가짜 입질 → "!" 뒤 연타. 예전 초록 바 맞추기 설명은 없음 (2026-11-05)
+test('sea fishing how-to matches the bite-and-mash fishing', async () => {
+  const { HOWTOS } = await import('../src/game/tutorial.js');
+  const keys = HOWTOS.fishing.lines(false), touch = HOWTOS.fishing.lines(true);
+  for (const lines of [keys, touch]) {
+    assert.ok(lines.some((l) => /가짜 입질/.test(l) && /도망/.test(l)), '너무 일찍 당기면 도망');
+    assert.ok(lines.some((l) => /"!"/.test(l) && /연타/.test(l)), '"!" 뒤 연타');
+    assert.ok(!lines.some((l) => /초록 바|🐟와 겹치게/.test(l)), '예전 막대 맞추기 설명 없음');
+  }
+  assert.ok(keys.includes('A/D로 던질 방향을 정해요'));
+  assert.ok(keys.includes('E나 Esc로 그만해요'));
+  assert.ok(touch.some((l) => /화면을 빠르게 연타/.test(l)));
+  const css = (await import('node:fs')).readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.tutorial-card\.howto ul \{[^}]*color: #6e5337; font-weight: 400;/, '본문은 퀘스트 카드처럼 연한 갈색 · 얇게');
+});
