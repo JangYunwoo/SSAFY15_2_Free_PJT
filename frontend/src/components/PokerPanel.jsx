@@ -6,6 +6,7 @@ import { newKey } from '../api/v1.js';
 import '../styles/poker.css';
 import { BoardSlots, CardroomHand, ChipTransfer, VacantSeat, CardroomShowcase, CardroomChip } from './cardroom/LiveCards.jsx';
 import { cardroomSeats, leaveCardroom } from './cardroom/motion.js';
+import PokerRoomChat from './PokerRoomChat.jsx';
 import '../styles/casino-obsidian.css';
 import '../styles/cardroom.css';
 import '../styles/cardroom-premium.css';
@@ -128,5 +129,5 @@ export default function PokerPanel({ engine, onBackToGames }) {
       <p className="poker-note">창을 닫아도 판은 진행돼요 · 시간 초과 시 체크 또는 폴드 · 판이 끝날 때까지 다시 열지 않으면 자동 퇴장</p>
     </>}
     {helpOpen && <aside id="pokerHelp" className="poker-help-drawer" aria-label="포커 게임 방법과 족보"><header><h3>게임 방법 · 족보</h3><button ref={helpClose} type="button" onClick={closeHelp} aria-label="도움말 닫기">×</button></header><div className="poker-help-body"><h4>게임 방법</h4><p>내 카드 2장과 공유 카드 5장 중 가장 강한 5장을 사용해요.</p><dl><dt>체크</dt><dd>추가 베팅 없이 넘기기</dd><dt>콜</dt><dd>현재 베팅에 맞추기</dd><dt>레이즈</dt><dd>이번 라운드 총 베팅액 올리기</dd><dt>폴드</dt><dd>이번 판 포기</dd><dt>올인</dt><dd>남은 칩 전부 베팅하기</dd></dl><h4>족보 · 높은 순서</h4><ol><li>스트레이트 플러시</li><li>포카드</li><li>풀 하우스</li><li>플러시</li><li>스트레이트</li><li>트리플</li><li>투 페어</li><li>원 페어</li><li>하이 카드</li></ol><p>같은 족보는 조합의 숫자와 나머지 카드(키커)를 비교해요. 최선의 5장이 같으면 팟을 나눠요.</p><p>올인 금액이 다르면 사이드 팟을 계산해요. 도움말을 열어도 게임과 턴 제한은 계속 진행돼요.</p><p>카지노 칩 지갑에서 1,000칩을 테이블로 가져와요. 게임 뒤 방을 나가면 남은 테이블 칩을 같은 지갑으로 정산해요.</p></div></aside>}
-  </section></>;
+  </section>{room && <PokerRoomChat key={room.id} room={room} />}</>;
 }
