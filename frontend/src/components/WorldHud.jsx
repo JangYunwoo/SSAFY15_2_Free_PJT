@@ -143,6 +143,17 @@ function PromptOrDialog({ engine }) {
 }
 
 // 원래 동글서울 화면 배치: 왼쪽 위 구역·냥, 오른쪽 위 동그란 지도, 왼쪽 아래 시계, 오른쪽 아래 조작법
+// 장소 핀 (동글서울 그림체: 주민 아이콘처럼 납작한 채움 + 진한 테두리 · 가운데 하얀 구멍 · 바닥에 작은 그림자)
+function ZonePin() {
+  return (
+    <svg className="zone-pin" viewBox="0 0 24 20" width="22" height="18" aria-hidden="true">
+      <ellipse className="shadow" cx="12" cy="18.4" rx="4.2" ry="1.3" />
+      <path className="body" d="M12 18c-.6 0-5.6-6.1-5.6-10.1a5.6 5.6 0 0 1 11.2 0C17.6 11.9 12.6 18 12 18z" />
+      <circle className="hole" cx="12" cy="7.9" r="2.2" />
+    </svg>
+  );
+}
+
 export default function WorldHud({ engine, mapRef, visible, inside }) {
   const { t } = useI18n();
   const hud = useUi((s) => s.hud);
@@ -264,7 +275,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
     markMarketTutorialSeen(player);
     setMarketTutorial({ owner: marketOwner, open: false });
   };
-  const openMarketTutorial = () => setMarketTutorial({ owner: marketTutorialKey(player), open: true });
 
   // Fixed-position dropdowns escape the bounded sidebar and respect the saved HUD scale.
   const fitWorldMenu = () => {
@@ -321,7 +331,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             주민 수를 누르면 목록 시트가 카드 밑에 이어 붙음 (ResidentsPanel) */}
         <div id="clock" className={`hud-where${residentsOpen ? ' residents-open' : ''}`} aria-label={t('hudTimePlace')}>
           <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.date?.replace(/ · 동글서울$/, '')}</small></div>
-          <span id="zoneP"><span id="area">{inside ? t('hudIndoors') : hud.area}</span><span className="zone-name">{inside ? place : hud.zone}</span><ResidentsPanel onOpenChange={setResidentsOpen} /></span>
+          <span id="zoneP"><ZonePin /><span className="zone-name">{inside ? place : hud.zone}</span><ResidentsPanel onOpenChange={setResidentsOpen} /></span>
         </div>
         <div className="hud-status-row" aria-label={t('hudStatusAria')}>
           <button type="button" className="pill btn-pill" id="bell" title={t('hudOpenWallet')} onClick={() => engine?.openBag('coins')}><span className="coin" /><b>{coins.toLocaleString()}</b> {t('currency')}
@@ -402,7 +412,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <QuestLog engine={engine} />
       <NpcNotebook engine={engine} />
       <NpcLookPicker engine={engine} />
-      <ShopPanel engine={engine} onMarketTutorial={openMarketTutorial} />
+      <ShopPanel engine={engine} />
       <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />
       <Phone engine={engine} inside={inside} />

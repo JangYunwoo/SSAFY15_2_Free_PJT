@@ -8,22 +8,24 @@ export function battleChatMode(room,me){
   return {enabled:false,scope:'off',label:'채팅 꺼짐',hint:'개인전 경기 중에는 채팅을 사용할 수 없어요.'};
 }
 
+/** 게임방 채팅 창 (배틀로얄 · 멀티 축구). label = 창 이름, mode(room,me) = 지금 쓸 수 있는지 · 제목 · 안내,
+ *  passKeyUp = 손을 뗀 키는 게임에 그대로 보냄 (채팅 열기 전에 누르던 이동 키가 눌린 채로 남지 않게) */
 export class BattleChat {
-  constructor(send,{onFocus,onDone}={}){
-    this.send=send;this.onFocus=onFocus;this.onDone=onDone;this.messages=new Map();this.roomId=null;
-    this.root=element('section',null,'battle-chat');this.root.setAttribute('aria-label','배틀로얄 채팅');
+  constructor(send,{onFocus,onDone,label='배틀로얄 채팅',mode=battleChatMode,passKeyUp=false}={}){
+    this.send=send;this.onFocus=onFocus;this.onDone=onDone;this.mode=mode;this.messages=new Map();this.roomId=null;
+    this.root=element('section',null,'battle-chat');this.root.setAttribute('aria-label',label);
     const header=element('header'),title=element('strong','전체 채팅'),hint=element('small');header.append(title,hint);this.title=title;this.hint=hint;
     this.list=element('ol',null,'battle-chat-messages');this.list.setAttribute('aria-live','polite');
     this.form=element('form',null,'battle-chat-form');this.input=element('input');this.input.type='text';this.input.maxLength=80;this.input.autocomplete='off';this.input.placeholder='메시지 입력';this.input.setAttribute('aria-label','채팅 메시지');
     this.button=element('button','보내기');this.button.type='submit';this.form.append(this.input,this.button);this.root.append(header,this.list,this.form);
     this.form.onsubmit=event=>{event.preventDefault();const text=this.input.value.trim();if(!text||this.input.disabled)return;this.send?.(text);this.input.value='';this.input.blur();this.onDone?.();};
     this.input.onfocus=()=>this.onFocus?.();this.input.onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();this.input.blur();this.onDone?.();}};
-    for(const event of ['keydown','keyup','pointerdown'])this.root.addEventListener(event,value=>value.stopPropagation());
+    for(const event of passKeyUp?['keydown','pointerdown']:['keydown','keyup','pointerdown'])this.root.addEventListener(event,value=>value.stopPropagation());
   }
   reset(){this.roomId=null;this.room=null;this.me=null;this.messages.clear();this.root.remove();this.renderMessages();}
   setContext(room,me){
     if(room?.id!==this.roomId){this.roomId=room?.id||null;this.messages.clear();this.renderMessages();}
-    this.room=room;this.me=me;const mode=battleChatMode(room,me);this.root.dataset.scope=mode.scope;this.title.textContent=mode.label;this.hint.textContent=mode.hint;this.input.disabled=!mode.enabled;this.button.disabled=!mode.enabled;this.input.placeholder=mode.enabled?'메시지 입력':'현재 채팅을 사용할 수 없어요';
+    this.room=room;this.me=me;const mode=this.mode(room,me);this.root.dataset.scope=mode.scope;this.title.textContent=mode.label;this.hint.textContent=mode.hint;this.input.disabled=!mode.enabled;this.button.disabled=!mode.enabled;this.input.placeholder=mode.enabled?'메시지 입력':'현재 채팅을 사용할 수 없어요';
   }
   accept(event){
     if(event?.t==='chat-history'){this.messages.clear();for(const message of event.messages||[])this.add(message);}

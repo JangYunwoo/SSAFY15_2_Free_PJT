@@ -1,0 +1,76 @@
+// AI 에이전트 큰 결정 (7단계): 집·차·대출/상환 후보를 AI가 고르고 기존 게임 API가 최종 검사한다.
+import { randomUUID } from 'node:crypto';
+
+const CHECK_MS = 15 * 60_000;
+
+export class Goals {
+  constructor({ card, api, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), stopped = () => false }) {
+    Object.assign(this, { card, api, log, sleep, stopped });
+  }
+
+  async start() {
+    while (!this.stopped()) {
+      await this.check().catch((e) => this.log(`큰 결정 확인 실패: ${e.message}`));
+      await this.sleep(CHECK_MS);
+    }
+  }
+
+  async read() {
+    const [vehicles, properties, loans] = await Promise.all([
+      this.api('GET', '/api/v1/vehicle-models').catch(() => null),
+      this.api('GET', '/api/v1/properties').catch(() => null),
+      this.api('GET', '/api/v1/loans').catch(() => null),
+    ]);
+    const coin = Number(vehicles?.json?.coinBalance ?? properties?.json?.items?.[0]?.requirements?.coinBalance) || 0;
+    return { coin, vehicles: vehicles?.json?.models ?? [], properties: properties?.json?.items ?? [], loans: loans?.json?.loans ?? [] };
+  }
+
+  actions(state) {
+    const out = [];
+    const active = state.loans.find((x) => ['ACTIVE', 'OVERDUE'].includes(x.status) && Number(x.owed) > 0);
+    if (active && state.coin >= 100) {
+      const amount = Math.max(1, Math.min(Number(active.owed), Math.floor(state.coin * 0.25)));
+      out.push({ id: 'repay_loan', about: `대출 ${amount}냥 갚기`, run: () => this.write(`/api/v1/loans/${active.loanId}/repayments`, { amount }) });
+    }
+    const affordableCars = state.vehicles.filter((x) => !x.owned && !x.starter && Number(x.price) > 0 && Number(x.price) <= state.coin * 0.7)
+      .sort((a, b) => Number(b.price) - Number(a.price));
+    if (affordableCars.length && /차|레이싱|슈퍼카/.test(this.card.wish || '')) {
+      const car = affordableCars[0];
+      out.push({ id: 'buy_car', about: `${car.name ?? car.modelCode} 차종 ${car.price}냥에 사기`, run: () => this.write(`/api/v1/me/vehicle-models/${encodeURIComponent(car.modelCode)}/purchase`) });
+    }
+    const homes = state.properties.filter((x) => x.status === 'AVAILABLE' && !((x.requirements?.blockers) || []).some((b) => b !== 'INSUFFICIENT_COIN'))
+      .sort((a, b) => Number(a.price) - Number(b.price));
+    if (homes.length && /집/.test(this.card.wish || '')) {
+      const home = homes[0];
+      if (Number(home.price) <= state.coin * 0.85) {
+        out.push({ id: 'buy_home', about: `${home.name} 집 ${home.price}냥에 사기`, run: () => this.write(`/api/v1/property-parcels/${home.parcelId}/purchase`) });
+      } else if (state.coin >= Number(home.price) * 0.2) {
+        const loanAmount = Math.ceil(Number(home.price) - state.coin * 0.7);
+        out.push({ id: 'mortgage_home', about: `${home.name} 집을 위해 ${loanAmount}냥 대출받기`, run: () => this.write('/api/v1/loans/mortgage', { parcelId: home.parcelId, loanAmount }) });
+      }
+    }
+    return out;
+  }
+
+  async write(path, body) { return this.api('POST', path, body, { idem: true, key: randomUUID() }); }
+
+  async check() {
+    const state = await this.read();
+    const actions = this.actions(state);
+    if (!actions.length) return null;
+    const preferred = /집/.test(this.card.wish || '') ? actions.find((x) => x.id.includes('home')) : actions.find((x) => x.id === 'buy_car');
+    const rule = preferred ?? actions[0];
+    const d = await this.api('POST', '/api/v1/agent/decide', {
+      candidates: actions.map((x) => ({ id: x.id, about: x.about })), rulePick: rule.id, ruleWhy: `${this.card.wish} 목표와 현재 ${state.coin}냥을 고려`,
+      state: { coins: state.coin, activeLoans: state.loans.filter((x) => ['ACTIVE', 'OVERDUE'].includes(x.status)).length },
+      persona: { summary: this.card.summary, speech: this.card.speech, risk: this.card.risk, saving: this.card.saving, likes: this.card.likes, wish: this.card.wish },
+    }).catch(() => null);
+    const action = actions.find((x) => x.id === d?.json?.pick) ?? rule;
+    const result = await action.run();
+    const summary = result?.ok ? `${action.about} 성공` : `${action.about} 실패 (${result?.json?.code ?? result?.status ?? 'network'})`;
+    await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: action.id, coins: result?.ok ? -Number(result.json?.price ?? result.json?.paid ?? 0) : 0, count: 1, summary }).catch(() => null);
+    if (d?.json?.id) await this.api('POST', `/api/v1/agent/decisions/${d.json.id}/result`, { result: summary }).catch(() => null);
+    this.log(`큰 결정: ${summary}`);
+    return { action: action.id, result };
+  }
+}

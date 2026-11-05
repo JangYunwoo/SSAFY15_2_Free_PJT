@@ -1,0 +1,367 @@
+package com.ssafy.seoulisland.agent;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+
+import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.npc.NpcThinkBridge;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * AI 에이전트 유저의 머리 · 일기장 (설계 docs/designs/ai-agent-users.md 4단계).
+ *
+ * <ul>
+ *   <li>일기 {@code agent_journal}: 실행기가 한 일 · 번 돈을 적는다 (숫자는 따로 → 활동별 평균)</li>
+ *   <li>판단 {@code decide}: 실행기가 후보와 자기 규칙의 답을 보낸다 → 서버가 일기에서 근거(최근 7일 활동별 평균 · 최근 일)를 꺼내
+ *       LLM(GPU PC 릴레이, 한가할 때 줄)에게 묻는다 → 후보 안의 답이면 AI 의 선택, 아니면(꺼짐 · 실패 · 후보 밖) 규칙의 선택.
+ *       무엇을 · 왜 · 무슨 근거로 · 누가(ai/rule) 골랐는지 {@code agent_decisions} 에 남기고, 끝나면 결과를 붙인다</li>
+ * </ul>
+ * 에이전트 계정({@link AgentAccounts})만 쓸 수 있다. 사람에게 보이는 말이 아니라 다음 행동을 고르는 데만 쓴다.
+ */
+@Service
+public class AgentMind {
+
+    static final Pattern ID = Pattern.compile("[a-z][a-z0-9_:-]{0,39}");
+    static final int MAX_CANDIDATES = 6;
+    static final Duration STATS_WINDOW = Duration.ofDays(7);
+
+    private final JdbcClient db;
+    private final AgentAccounts accounts;
+    private final NpcThinkBridge brain;
+    private final JsonMapper json;
+    private Clock clock = Clock.systemUTC();
+
+    @Autowired
+    public AgentMind(JdbcClient db, AgentAccounts accounts, NpcThinkBridge brain, JsonMapper json) {
+        this.db = db;
+        this.accounts = accounts;
+        this.brain = brain;
+        this.json = json;
+    }
+
+    void clock(Clock clock) {
+        this.clock = clock;
+    }
+
+    public record Candidate(String id, String about) {
+    }
+
+    public record Persona(String summary, String speech, Integer risk, Integer saving, List<String> likes, String wish) {
+    }
+
+    public record DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state,
+            Persona persona) {
+    }
+
+    public record JournalRequest(String kind, String activity, Integer coins, Integer count, String summary) {
+    }
+
+    /** 에이전트만 */
+    void requireAgent(UUID playerId) {
+        if (!accounts.isAgent(playerId)) {
+            throw new ApiProblem(403, "NOT_AN_AGENT", "에이전트 계정만 쓸 수 있습니다.");
+        }
+    }
+
+    // ---------- 일기 ----------
+
+    public Map<String, Object> journal(UUID playerId, JournalRequest req) {
+        requireAgent(playerId);
+        if (req == null || req.kind() == null || !List.of("did", "heard", "chat", "plan").contains(req.kind())
+                || req.activity() == null || !ID.matcher(req.activity()).matches()
+                || req.summary() == null || req.summary().isBlank()) {
+            throw new ApiProblem(400, "INVALID_REQUEST", "일기 형식이 올바르지 않습니다.");
+        }
+        long id = db.sql("""
+                INSERT INTO agent_journal(player_id, kind, activity, coins, count, summary) VALUES (?, ?, ?, ?, ?, ?) RETURNING id
+                """).params(playerId, req.kind(), req.activity(), req.coins(), req.count(), clip(req.summary(), 300))
+                .query(Long.class).single();
+        return Map.of("id", id);
+    }
+
+    // ---------- 판단 ----------
+
+    public Map<String, Object> decide(UUID playerId, DecideRequest req) {
+        requireAgent(playerId);
+        List<Candidate> candidates = validate(req);
+        List<String> ids = candidates.stream().map(Candidate::id).toList();
+        Map<String, Object> evidence = evidence(playerId);
+        if (req.state() != null && !req.state().isEmpty()) {
+            evidence.put("state", req.state());
+        }
+
+        String pick = req.rulePick();
+        String why = clip(req.ruleWhy() == null || req.ruleWhy().isBlank() ? "규칙" : req.ruleWhy(), 300);
+        String by = "rule";
+        Integer latency = null;
+        if (brain.available()) {
+            Instant t0 = clock.instant();
+            Optional<String> raw = brain.think(system(req.persona()), user(candidates, evidence));
+            latency = (int) Duration.between(t0, clock.instant()).toMillis();
+            String aiPick = raw.map(r -> field(r, "pick")).orElse(null);
+            if (aiPick != null && ids.contains(aiPick)) {
+                pick = aiPick;
+                String aiWhy = field(raw.get(), "why");
+                why = clip(aiWhy == null || aiWhy.isBlank() ? "(이유 없음)" : aiWhy, 300);
+                String saw = field(raw.get(), "evidence");
+                if (saw != null && !saw.isBlank()) {
+                    evidence.put("aiSaw", clip(saw, 200));
+                }
+                by = "ai";
+            } else {
+                evidence.put("aiFailed", raw.isEmpty() ? "no_answer" : "not_a_candidate:" + clip(String.valueOf(aiPick), 40));
+            }
+        } else {
+            evidence.put("aiFailed", "offline");
+        }
+        long id = db.sql("""
+                INSERT INTO agent_decisions(player_id, candidates, picked, reason, evidence, decided_by, latency_ms)
+                VALUES (?, CAST(? AS jsonb), ?, ?, CAST(? AS jsonb), ?, ?) RETURNING id
+                """).params(playerId, json.writeValueAsString(candidates), pick, why, json.writeValueAsString(evidence), by, latency)
+                .query(Long.class).single();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", id);
+        out.put("pick", pick);
+        out.put("why", why);
+        out.put("by", by);
+        return out;
+    }
+
+    public Map<String, Object> result(UUID playerId, long decisionId, String result) {
+        requireAgent(playerId);
+        if (result == null || result.isBlank()) {
+            throw new ApiProblem(400, "INVALID_REQUEST", "결과가 비어 있습니다.");
+        }
+        int n = db.sql("UPDATE agent_decisions SET result = ?, finished_at = now() WHERE id = ? AND player_id = ?")
+                .params(clip(result, 300), decisionId, playerId).update();
+        if (n == 0) {
+            throw new ApiProblem(404, "NOT_FOUND", "판단 기록이 없습니다.");
+        }
+        return Map.of("id", decisionId);
+    }
+
+    static List<Candidate> validate(DecideRequest req) {
+        if (req == null || req.candidates() == null || req.candidates().isEmpty() || req.candidates().size() > MAX_CANDIDATES) {
+            throw new ApiProblem(400, "INVALID_REQUEST", "후보는 1~6개입니다.");
+        }
+        List<Candidate> out = new ArrayList<>();
+        for (Candidate c : req.candidates()) {
+            if (c == null || c.id() == null || !ID.matcher(c.id()).matches() || out.stream().anyMatch(o -> o.id().equals(c.id()))) {
+                throw new ApiProblem(400, "INVALID_REQUEST", "후보 id 가 올바르지 않습니다.");
+            }
+            out.add(new Candidate(c.id(), clip(c.about() == null ? "" : c.about(), 120)));
+        }
+        if (req.rulePick() == null || out.stream().noneMatch(c -> c.id().equals(req.rulePick()))) {
+            throw new ApiProblem(400, "INVALID_REQUEST", "규칙의 선택은 후보 안에 있어야 합니다.");
+        }
+        return out;
+    }
+
+    /** 근거: 지갑 · 최근 7일 활동별 (횟수 · 평균 · 합계) · 최근 일기 5줄 */
+    Map<String, Object> evidence(UUID playerId) {
+        Map<String, Object> e = new LinkedHashMap<>();
+        e.put("coins", db.sql("SELECT coin_balance FROM players WHERE id = ?").param(playerId).query(Long.class).optional().orElse(0L));
+        Instant since = clock.instant().minus(STATS_WINDOW);
+        e.put("stats", db.sql("""
+                SELECT activity, count(*) AS n, round(avg(coins)) AS avg_coins, coalesce(sum(coins), 0) AS sum_coins
+                FROM agent_journal WHERE player_id = ? AND kind = 'did' AND created_at >= ? GROUP BY activity ORDER BY activity
+                """).params(playerId, java.sql.Timestamp.from(since)).query((rs, i) -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("activity", rs.getString("activity"));
+            m.put("times", rs.getInt("n"));
+            Object avg = rs.getObject("avg_coins");
+            m.put("avgCoins", avg == null ? null : ((Number) avg).longValue());
+            m.put("sumCoins", rs.getLong("sum_coins"));
+            return m;
+        }).list());
+        e.put("recent", db.sql("SELECT summary FROM agent_journal WHERE player_id = ? ORDER BY created_at DESC, id DESC LIMIT 5")
+                .param(playerId).query(String.class).list());
+        return e;
+    }
+
+    static String system(Persona p) {
+        StringBuilder s = new StringBuilder("너는 서울섬에 사는 사람의 머릿속이야. 이 사람이 다음에 할 일을 후보 중에서 하나만 고른다.\n");
+        if (p != null) {
+            if (p.summary() != null) s.append("- 어떤 사람: ").append(clip(p.summary(), 60)).append('\n');
+            if (p.risk() != null) s.append("- 모험심 ").append(p.risk()).append("/100");
+            if (p.saving() != null) s.append(" · 저축 성향 ").append(p.saving()).append("/100");
+            if (p.risk() != null || p.saving() != null) s.append('\n');
+            if (p.likes() != null && !p.likes().isEmpty()) s.append("- 좋아하는 것: ").append(String.join(", ", p.likes().stream().limit(5).map(x -> clip(x, 20)).toList())).append('\n');
+            if (p.wish() != null) s.append("- 꿈: ").append(clip(p.wish(), 40)).append(" (돈을 모아 이루고 싶다)\n");
+        }
+        s.append("- 아래 '경험' 숫자를 근거로 삼아라. 같은 일만 계속하지 말고 가끔은 다른 것도 해 본다.\n");
+        s.append("- 후보에 없는 일은 고를 수 없다. 대답은 JSON 한 줄만: {\"pick\": \"후보 id\", \"why\": \"한 문장 이유\", \"evidence\": \"근거로 본 경험 한 구절\"}");
+        return s.toString();
+    }
+
+    @SuppressWarnings("unchecked")
+    static String user(List<Candidate> candidates, Map<String, Object> evidence) {
+        StringBuilder u = new StringBuilder();
+        u.append("지갑: ").append(evidence.get("coins")).append("냥\n");
+        if (evidence.get("state") instanceof Map<?, ?> st && !st.isEmpty()) {
+            u.append("지금 상태: ");
+            st.forEach((k, v) -> u.append(k).append('=').append(clip(String.valueOf(v), 30)).append(' '));
+            u.append('\n');
+        }
+        u.append("경험 (최근 7일):\n");
+        List<Map<String, Object>> stats = (List<Map<String, Object>>) evidence.getOrDefault("stats", List.of());
+        if (stats.isEmpty()) u.append("- 아직 없음\n");
+        for (Map<String, Object> s : stats) {
+            u.append("- ").append(s.get("activity")).append(": ").append(s.get("times")).append("번");
+            if (s.get("avgCoins") != null) u.append(", 한 번에 평균 ").append(s.get("avgCoins")).append("냥");
+            u.append('\n');
+        }
+        List<String> recent = (List<String>) evidence.getOrDefault("recent", List.of());
+        if (!recent.isEmpty()) {
+            u.append("최근 한 일:\n");
+            for (String r : recent) u.append("- ").append(clip(r, 80)).append('\n');
+        }
+        u.append("후보:\n");
+        for (Candidate c : candidates) u.append("- ").append(c.id()).append(": ").append(c.about()).append('\n');
+        return u.toString();
+    }
+
+    /** 모델 대답에서 "key": "값" 하나 (JSON 이 조금 깨져도) */
+    static String field(String raw, String key) {
+        if (raw == null) return null;
+        Matcher m = Pattern.compile("\"" + key + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(raw);
+        return m.find() ? m.group(1).replace("\\\"", "\"").trim() : null;
+    }
+
+    static String clip(String s, int max) {
+        if (s == null) return null;
+        String t = s.replaceAll("[\\r\\n\\t]+", " ").trim();
+        return t.length() <= max ? t : t.substring(0, max);
+    }
+
+    // ---------- 관리자 ----------
+
+    /** 최근 행동·채팅·판단 숫자와 일반 유저 채팅 통계 비교. 원문은 내보내지 않는다. */
+    public Map<String, Object> metrics(int hours) {
+        int window = Math.max(1, Math.min(24 * 30, hours));
+        Instant since = clock.instant().minus(Duration.ofHours(window));
+        List<Map<String, Object>> configured = accounts.players();
+        var agentIds = configured.stream().map(x -> (UUID) x.get("playerId")).collect(java.util.stream.Collectors.toSet());
+        List<Map<String, Object>> chats = db.sql("""
+                SELECT player_id, count(*) AS n, avg(char_length(text)) AS avg_len,
+                       CASE WHEN count(*) > 1 THEN extract(epoch FROM (max(at)-min(at))) * 1000 / (count(*)-1) END AS avg_gap_ms
+                FROM island_chat_history WHERE at >= ? GROUP BY player_id
+                """).param(java.sql.Timestamp.from(since)).query((rs, i) -> {
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("playerId", rs.getObject("player_id", UUID.class));
+            x.put("count", rs.getLong("n"));
+            x.put("avgLength", rs.getDouble("avg_len"));
+            x.put("avgGapMs", rs.getObject("avg_gap_ms") == null ? null : rs.getDouble("avg_gap_ms"));
+            return x;
+        }).list();
+        List<Map<String, Object>> humans = chats.stream().filter(x -> !agentIds.contains(x.get("playerId"))).toList();
+        double humanChats = humans.stream().mapToLong(x -> (Long) x.get("count")).average().orElse(0);
+        double humanLength = humans.stream().mapToDouble(x -> (Double) x.get("avgLength")).average().orElse(0);
+        double humanGap = humans.stream().filter(x -> x.get("avgGapMs") != null).mapToDouble(x -> (Double) x.get("avgGapMs")).average().orElse(0);
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Map<String, Object> configuredAgent : configured) {
+            UUID id = (UUID) configuredAgent.get("playerId");
+            Map<String, Object> chat = chats.stream().filter(x -> id.equals(x.get("playerId"))).findFirst().orElse(Map.of());
+            Map<String, Object> decisions = db.sql("""
+                    SELECT count(*) AS total, count(*) FILTER (WHERE decided_by='ai') AS ai,
+                           count(*) FILTER (WHERE result IS NOT NULL) AS completed,
+                           coalesce(avg(latency_ms) FILTER (WHERE latency_ms IS NOT NULL),0) AS avg_ms
+                    FROM agent_decisions WHERE player_id=? AND created_at>=?
+                    """).params(id, java.sql.Timestamp.from(since)).query((rs, i) -> Map.<String, Object>of(
+                    "total", rs.getLong("total"), "ai", rs.getLong("ai"), "completed", rs.getLong("completed"),
+                    "avgLatencyMs", rs.getDouble("avg_ms"))).single();
+            Map<String, Object> journal = db.sql("""
+                    SELECT count(*) FILTER (WHERE kind='did') AS actions,
+                           count(DISTINCT activity) FILTER (WHERE kind='did') AS variety,
+                           coalesce(sum(coins) FILTER (WHERE kind='did'),0) AS coins
+                    FROM agent_journal WHERE player_id=? AND created_at>=?
+                    """).params(id, java.sql.Timestamp.from(since)).query((rs, i) -> Map.<String, Object>of(
+                    "actions", rs.getLong("actions"), "variety", rs.getLong("variety"), "coinChange", rs.getLong("coins"))).single();
+            long actionCount = (Long) journal.get("actions");
+            long variety = (Long) journal.get("variety");
+            long total = (Long) decisions.get("total");
+            long completed = (Long) decisions.get("completed");
+            long chatCount = chat.isEmpty() ? 0 : (Long) chat.get("count");
+            int score = 20;
+            score += Math.min(25, actionCount * 2);
+            score += Math.min(20, variety * 5);
+            score += total == 0 ? 0 : (int) Math.round(20.0 * completed / total);
+            if (humanChats == 0 || chatCount <= Math.max(30, humanChats * 2)) score += 10;
+            if (chatCount == 0 || humanLength == 0 || Math.abs((Double) chat.get("avgLength") - humanLength) <= 20) score += 5;
+            Map<String, Object> row = new LinkedHashMap<>(configuredAgent);
+            row.put("humanLikeScore", Math.min(100, score));
+            row.put("chat", chat.isEmpty() ? Map.of("count", 0) : chat);
+            row.put("decisions", decisions);
+            row.put("activity", journal);
+            rows.add(row);
+        }
+        Map<String, Object> baseline = new LinkedHashMap<>();
+        baseline.put("activeUsers", humans.size());
+        baseline.put("avgChats", humanChats);
+        baseline.put("avgLength", humanLength);
+        baseline.put("avgGapMs", humanGap);
+        return Map.of("windowHours", window, "humanBaseline", baseline, "agents", rows);
+    }
+
+    /** 관리자 화면: 에이전트마다 지갑 · 최근 판단(고른 것 → 이유 → 근거 → 결과) · 최근 일기 · 7일 활동별 숫자 */
+    public Map<String, Object> overview(int limit) {
+        int n = Math.max(1, Math.min(100, limit));
+        List<Map<String, Object>> agents = new ArrayList<>();
+        for (Map<String, Object> a : accounts.players()) {
+            UUID id = (UUID) a.get("playerId");
+            Map<String, Object> row = new LinkedHashMap<>(a);
+            row.put("decisions", db.sql("""
+                    SELECT id, candidates::text AS candidates, picked, reason, evidence::text AS evidence, decided_by, latency_ms, result,
+                           created_at, finished_at
+                    FROM agent_decisions WHERE player_id = ? ORDER BY created_at DESC, id DESC LIMIT ?
+                    """).params(id, n).query((rs, i) -> {
+                Map<String, Object> d = new LinkedHashMap<>();
+                d.put("id", rs.getLong("id"));
+                d.put("candidates", json.readTree(rs.getString("candidates")));
+                d.put("picked", rs.getString("picked"));
+                d.put("reason", rs.getString("reason"));
+                d.put("evidence", json.readTree(rs.getString("evidence")));
+                d.put("by", rs.getString("decided_by"));
+                d.put("latencyMs", rs.getObject("latency_ms"));
+                d.put("result", rs.getString("result"));
+                d.put("at", rs.getTimestamp("created_at").toInstant());
+                var fin = rs.getTimestamp("finished_at");
+                d.put("finishedAt", fin == null ? null : fin.toInstant());
+                return d;
+            }).list());
+            row.put("journal", db.sql("""
+                    SELECT kind, activity, coins, count, summary, created_at FROM agent_journal WHERE player_id = ?
+                    ORDER BY created_at DESC, id DESC LIMIT ?
+                    """).params(id, n).query((rs, i) -> {
+                Map<String, Object> j = new LinkedHashMap<>();
+                j.put("kind", rs.getString("kind"));
+                j.put("activity", rs.getString("activity"));
+                j.put("coins", rs.getObject("coins"));
+                j.put("count", rs.getObject("count"));
+                j.put("summary", rs.getString("summary"));
+                j.put("at", rs.getTimestamp("created_at").toInstant());
+                return j;
+            }).list());
+            row.put("stats", evidence(id).get("stats"));
+            agents.add(row);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("aiOnline", brain.available());
+        out.put("agents", agents);
+        return out;
+    }
+}

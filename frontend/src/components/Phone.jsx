@@ -14,7 +14,6 @@ import { FeedbackApp } from './PhoneFeedback.jsx';
 import { LearningApp } from './PhoneLearning.jsx';
 import { GameTitlesSection } from './PhoneTitles.jsx';
 import { authApi, checkPasswordChange } from '../api/authApi.js';
-import { useStoryGates, garageLockedProps } from './useStoryGates.js';
 import Credits from './Credits.jsx';
 import { finaleEnding } from '../game/finaleEnding.js';
 import { storyApi } from '../api/storyApi.js';
@@ -241,14 +240,13 @@ function PasswordSection() {
 function CarApp({ engine }) {
   const inside = useUi((s) => s.mode === 'interior');
   const driving = useUi((s) => s.driving);
-  const gates = useStoryGates();
   return (
     <div className="phone-list">
       <button type="button" className="phone-row" disabled={inside || driving} onClick={() => engine.fromPhone(() => engine.callCar())}>
         <span>🚗</span><b>내 차 부르기</b><small>{driving ? '이미 타고 있어요' : inside ? '밖에서 부를 수 있어요' : 'V · 내 옆에 세워 줘요'}</small>
       </button>
-      <button type="button" className="phone-row" {...garageLockedProps(gates.garage)} onClick={() => engine.fromPhone(() => engine.openGarage('mine', true))}>
-        <span>🅿️</span><b>{gates.garage ? '' : '🔒 '}내 차고</b><small>{gates.garage ? '만든 차 중에서 골라 타요' : "2단계 '첫 자동차'에서 열려요"}</small>
+      <button type="button" className="phone-row" onClick={() => engine.fromPhone(() => engine.openGarage('mine', true))}>
+        <span>🅿️</span><b>내 차고</b><small>만든 차 중에서 골라 타요</small>
       </button>
       <p className="phone-hint">🎨 차를 직접 그려서 만드는 건 자동차 매장에서 할 수 있어요</p>
     </div>

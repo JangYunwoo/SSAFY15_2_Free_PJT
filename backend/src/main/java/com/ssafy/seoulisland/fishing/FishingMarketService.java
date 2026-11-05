@@ -132,7 +132,7 @@ public class FishingMarketService {
                          String shape) {
         /** v2 는 잡을 때 정해 둔 판매가, v1(예전 행)은 기준가 + 길이/n */
         long price() {
-            return storedPrice != null ? storedPrice : FishPricing.price(basePrice, lengthCm, divisor);
+            return FishPricing.salePrice(storedPrice, basePrice, lengthCm, divisor);
         }
     }
 

@@ -25,6 +25,8 @@ export class WalkGrid {
     this.bits = Buffer.from(data.bits, 'base64');
     this.heights = data.heights || {};
     this.spots = data.spots || [];
+    this.markets = data.markets || [];     // 장보기 (노량진 수산시장 문 앞)
+    this.fishSpots = data.fishSpots || []; // 낚시 자리 (물가 · 물 쪽 방향 dx, dz)
     this.cellList = [];
     for (let i = 0; i < this.nx * this.nz; i++) if (this.okIndex(i)) this.cellList.push(i);
   }
@@ -159,9 +161,9 @@ class MinHeap {
 export function walkHabits(card) {
   const t = Math.max(0, Math.min(100, Number(card.talk) || 50)) / 100;
   return {
-    restMin: 20 + (1 - t) * 60,          // 초: 수다쟁이 20 · 과묵 80 (길가 · 집에서 쉬기)
-    restMax: 90 + (1 - t) * 330,         // 초: 수다쟁이 90 · 과묵 420
-    spotRestMin: 60, spotRestMax: 240 + (1 - t) * 240, // 초: 명소 앞에 머무는 시간
+    restMin: 5 + (1 - t) * 5,            // 초: 수다쟁이 5 · 과묵 10 (길가 · 집에서 쉬기)
+    restMax: 20 + (1 - t) * 20,          // 초: 수다쟁이 20 · 과묵 40
+    spotRestMin: 15, spotRestMax: 40 + (1 - t) * 20, // 초: 명소 앞에 머무는 시간 (수다쟁이 15~40 · 과묵 15~60)
     nearRadius: 8 + t * 12,              // 바로 근처로 자리 옮기기 반경
     nearChance: 0.1,                     // 바로 근처로 갈 확률 (드물게)
     homeChance: 0.1 + (1 - t) * 0.1,     // 집(처음 자리)으로 돌아갈 확률
@@ -185,10 +187,29 @@ export class Wanderer {
     this.x = home.x; this.z = home.z;
     this.yaw = rng() * Math.PI * 2;
     this.path = null; this.i = 0; this.speed = 0;
-    this.rest = this.rand(5, 20); // 들어오자마자 바로 걷지는 않음
+    this.rest = this.rand(3, 10); // 들어오자마자 바로 걷지는 않음
     this.lookIn = this.rand(4, 12);
     this.hesitate = null;
     this.destination = null;
+    this.autopilot = true;  // false 면 쉬기가 끝나도 스스로 걷지 않음 (다른 할 일이 걸음을 정함 — life.mjs)
+    this.arrived = null;    // 마지막으로 도착한 목적지 이름 (walkTo 로 간 곳)
+    this.anim = null;       // 서 있을 때 동작을 바꿈 (낚시 'fish' 등) · null 이면 idle
+    this.place = 'world';   // 섬 안 자리 ('world' · 'shop:noryangjin' …)
+  }
+
+  /** 정해 준 곳으로 걷기 (유저가 지도에서 찍은 것처럼). 길이 없으면 false */
+  walkTo(target, { why = 'goto', look = null, run = null } = {}) {
+    const path = this.grid.route({ x: this.x, z: this.z }, target);
+    if (!path || path.length < 2) {
+      if (path && path.length === 1) { this.arrived = why; return true; }
+      return false;
+    }
+    this.path = path; this.i = 1; this.destination = why; this.lookAt = look;
+    this.running = run ?? this.rng() < this.habits.runChance;
+    this.speed = this.running ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
+    this.hesitate = null; this.walked = 0; this.length = pathLength(path);
+    this.arrived = null; this.rest = Infinity;
+    return true;
   }
 
   rand(a, b) { return a + (b - a) * this.rng(); }
@@ -235,18 +256,21 @@ export class Wanderer {
   }
 
   step(dt) {
+    const x0 = this.x, z0 = this.z, moving = this.path && !this.pausing ? (this.running ? 'run' : 'walk') : null;
     if (this.path) this.walkStep(dt);
     else this.restStep(dt);
-    const a = this.path && !this.pausing ? (this.running ? 'run' : 'walk') : 'idle';
+    // 도착한 바로 그 틱도 움직였으면 걷는 동작으로 (서 있는 자세로 미끄러지지 않게)
+    const moved = Math.hypot(this.x - x0, this.z - z0) > 1e-6;
+    const a = this.path && !this.pausing ? (this.running ? 'run' : 'walk') : moved && moving ? moving : (this.anim || 'idle');
     return { x: +this.x.toFixed(2), y: this.grid.heightAt(this.x, this.z), z: +this.z.toFixed(2), yaw: +this.yaw.toFixed(2), a };
   }
 
   restStep(dt) {
     this.rest -= dt;
     this.lookIn -= dt;
-    if (this.lookIn <= 0) { this.yaw += this.rand(-1.2, 1.2); this.lookIn = this.rand(4, 15); } // 서서 가끔 둘러보기
-    if (this.rest <= 0) {
-      if (!this.startWalk()) this.rest = this.rand(10, 30);
+    if (this.lookIn <= 0 && !this.anim) { this.yaw += this.rand(-1.2, 1.2); this.lookIn = this.rand(4, 15); } // 서서 가끔 둘러보기
+    if (this.rest <= 0 && this.autopilot) {
+      if (!this.startWalk()) this.rest = this.rand(5, 15);
     }
   }
 
@@ -262,12 +286,13 @@ export class Wanderer {
       if (d <= move) {
         this.x = t.x; this.z = t.z; move -= d; this.walked += d;
         if (++this.i >= this.path.length) {
+          this.arrived = this.destination;
           this.path = null; this.destination = null; this.running = false;
           if (this.lookAt) {
             // 명소 앞: 건물 쪽을 보고 좀 오래 (구경 · 콘텐츠 앞에 선 유저처럼)
             this.yaw = Math.atan2(this.lookAt.x - this.x, this.lookAt.z - this.z);
             this.rest = this.rand(this.habits.spotRestMin, this.habits.spotRestMax);
-            this.lookIn = this.rand(15, 40);
+            this.lookIn = this.rand(8, 20);
           } else {
             this.rest = this.rand(this.habits.restMin, this.habits.restMax);
             this.lookIn = this.rand(2, 8);
