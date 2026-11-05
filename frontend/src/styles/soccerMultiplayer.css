@@ -5,3 +5,9 @@
 .soccer-multi-status { position: absolute; top: 140px; left: 50%; transform: translateX(-50%); color: #fff4cd; background: #173c36db; padding: 6px 13px; border-radius: 20px; font-size: 12px; white-space: nowrap; pointer-events: none; }
 .soccer-player-labels { position: absolute; inset: 0; pointer-events: none; }.soccer-name { position: absolute; transform: translate(-50%, -100%); padding: 3px 7px; background: #173b66e8; border: 1px solid #9dcafa; border-radius: 7px; color: #fff; font-size: 10px; white-space: nowrap; }.soccer-name.R { background: #773a30e8; border-color: #ffc4b3; }.soccer-result { width: min(480px, 92vw); }
 @media(max-width:600px) { .soccer-lobby-teams { gap: 7px; }.soccer-team { padding: 8px; }.soccer-multi-score { top: 84px; font-size: 16px; }.soccer-multi-status { top: 135px; font-size: 10px; max-width: 96vw; white-space: normal; text-align: center; }.soccer-name { padding: 2px 4px; font-size: 9px; } }
+/* 멀티 축구 방 채팅: 왼쪽 아래 (가운데 아래 조작 안내 줄 위) · 대기실 · 경기 · 결과 모두 */
+#miniOverlay>.battle-chat.soccer-chat { position: absolute; z-index: 6; left: 14px; bottom: 56px; width: clamp(240px, 24vw, 330px); box-sizing: border-box; padding: 10px; gap: 6px; }
+#miniOverlay>.battle-chat.soccer-chat .battle-chat-messages { min-height: 48px; max-height: 120px; }
+#miniOverlay>.battle-chat.soccer-chat[data-screen='play'] { background: rgb(255 253 245 / 82%); }
+@media(max-width:700px) { #miniOverlay>.battle-chat.soccer-chat { left: 8px; right: 8px; width: auto; bottom: 64px; } #miniOverlay>.battle-chat.soccer-chat header small { display: none; } #miniOverlay>.battle-chat.soccer-chat .battle-chat-messages { min-height: 0; max-height: 64px; } }
+@media(max-height:500px) and (min-width:701px) { #miniOverlay>.battle-chat.soccer-chat { width: min(240px, 28vw); bottom: 48px; } #miniOverlay>.battle-chat.soccer-chat .battle-chat-messages { min-height: 0; max-height: 44px; } }
