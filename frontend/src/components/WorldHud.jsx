@@ -265,7 +265,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
     markMarketTutorialSeen(player);
     setMarketTutorial({ owner: marketOwner, open: false });
   };
-  const openMarketTutorial = () => setMarketTutorial({ owner: marketTutorialKey(player), open: true });
 
   // Fixed-position dropdowns escape the bounded sidebar and respect the saved HUD scale.
   const fitWorldMenu = () => {
@@ -404,7 +403,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <QuestLog engine={engine} />
       <NpcNotebook engine={engine} />
       <NpcLookPicker engine={engine} />
-      <ShopPanel engine={engine} onMarketTutorial={openMarketTutorial} />
+      <ShopPanel engine={engine} />
       <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />
       <Phone engine={engine} inside={inside} />

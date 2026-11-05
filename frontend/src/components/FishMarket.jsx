@@ -6,7 +6,7 @@ import { sfx } from '../game/sfx.js';
 /** 13번 10장 #4: 하루 활동 수입 소프트캡으로 깎였을 때 안내 */
 const halved = (paid, face) => (paid != null && paid < face ? ' (오늘 수입이 많아 기준을 넘은 부분은 줄여서 받았어요)' : '');
 
-export default function FishMarket({ engine, player, onTutorial }) {
+export default function FishMarket({ engine, player }) {
   const [state, setState] = useState({ loading: true, items: [], error: '', sale: null });
   const [selling, setSelling] = useState(null);
   const [confirmAll, setConfirmAll] = useState(false);
@@ -72,7 +72,6 @@ export default function FishMarket({ engine, player, onTutorial }) {
 
   const total = state.items.reduce((sum, fish) => sum + fish.salePrice, 0);
   return <section className="fish-market" aria-label="내가 잡은 생선 판매">
-    <button type="button" className="btn fish-market-tutorial" onClick={onTutorial}>튜토리얼</button>
     {state.loading ? <p className="bag-empty">오늘의 조과를 불러오는 중…</p>
       : state.error ? <p role="alert" className="make-error">{state.error}</p>
         : !state.items.length ? <p className="bag-empty">보관한 생선이 없어요. 바닷가에서 낚시해 보세요!</p>

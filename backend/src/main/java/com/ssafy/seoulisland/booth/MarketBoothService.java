@@ -28,7 +28,7 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
  * 농부의마켓 부스 사기 · 팔기 (shared/marketBooths.json).
  *
  * <p>팔기: 부스가 사들이는 품목만 (청과 = 딸기 · 황금딸기, 채소 = 상추 · 토마토, 건어물 = 바다 생선).
- * 값은 서버가 정한다 — 작물은 crops.json 판매가(텃밭 상점과 같음), 생선은 기본가 + 길이(노량진과 같음).
+ * 값은 서버가 정한다 — 작물은 crops.json 판매가(텃밭 상점과 같음), 생선은 노량진과 같은 판매가({@link FishPricing#salePrice}).
  * 사기: 꽃 부스의 꽃다발. 요청에는 품목 · 수량(생선은 내 생선 id)만 받고 가격 · 소유자는 받지 않는다.
  *
  * <p>생선은 노량진과 같은 하루 판매 한도({@link DailyFishSaleCap})를 나눠 쓴다. 한도가 차면 작물만 팔리고 생선은 가방에 남는다.
@@ -215,12 +215,13 @@ public class MarketBoothService {
         if (only != null && only.isEmpty()) return List.of();
         String filter = only == null ? "" : " AND f.id IN (:ids)";
         var q = db.sql("""
-            SELECT f.id, f.species_code, s.name, f.length_cm, s.base_price, s.cm_divisor
+            SELECT f.id, f.species_code, s.name, f.length_cm, f.sale_price, s.base_price, s.cm_divisor
             FROM sea_fish_catches f JOIN fish_species s ON s.code = f.species_code
             WHERE f.player_id = :p AND f.status = 'OWNED'""" + filter + (lock ? " FOR UPDATE OF f" : "")).param("p", p);
         if (only != null) q = q.param("ids", only);
         List<Fish> list = new ArrayList<>(q.query((rs, i) -> new Fish(rs.getObject("id", UUID.class), rs.getString("species_code"), rs.getString("name"),
-                rs.getInt("length_cm"), FishPricing.price(rs.getLong("base_price"), rs.getInt("length_cm"), rs.getObject("cm_divisor", BigDecimal.class)))).list());
+                rs.getInt("length_cm"), FishPricing.salePrice(rs.getObject("sale_price", Long.class), rs.getLong("base_price"),
+                        rs.getInt("length_cm"), rs.getObject("cm_divisor", BigDecimal.class)))).list());
         list.sort((a, b) -> Long.compare(b.price(), a.price()));
         return list;
     }
