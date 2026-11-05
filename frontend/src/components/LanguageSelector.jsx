@@ -82,7 +82,7 @@ export default function LanguageSelector({ mode, canvasRef, inHud = false }) {
 
   return (
     <div ref={root} style={gamePosition && floating ? { ...gamePosition, '--language-left': gamePosition.left } : undefined}
-      className={`language-selector ${inHud ? 'in-hud' : inGame ? 'in-game' : 'before-game'}`}>
+      className={`language-selector ${inHud ? 'in-hud' : inGame ? 'in-game' : 'before-game'}${open ? ' open' : ''}`}>
       <button ref={trigger} type="button" className={inHud ? 'pill btn-pill language-trigger-pill' : 'language-trigger'} aria-label={t('languageSettings')} title={t('languageSettings')}
         aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
         <img src={active.flag} alt="" />{inHud && <span>{active.label}</span>}

@@ -162,6 +162,8 @@ test('language selector opens a labelled picker and restores game focus after ch
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), `left column order: coins → music → language → menu (${order})`);
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /#hud #bell, #hud \.music-toggle, #hud \.language-trigger-pill, #hud \.hud-menu-toggle \{ min-height: 36px;/, 'the four left pills share one height');
+  assert.match(selector, /\$\{open \? ' open' : ''\}/, 'the open picker marks its root');
+  assert.match(css, /#hud \.language-selector\.in-hud\.open \{ z-index: 8; \}/, 'an open language picker stays above the menu pill below it (z 6)');
   assert.match(css, /#bell \{ padding: 6px 16px; font-size: 16px; \}/, 'coins pill uses the same text size as the others');
   assert.match(css, /\.language-selector\.in-game \{[^}]*top: 26px;[^}]*left:/);
   assert.doesNotMatch(css, /\.language-selector\.in-game \{[^}]*bottom:/);
