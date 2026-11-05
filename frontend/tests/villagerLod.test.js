@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Villager, buildVillagers, footGroundY } from '../src/game/npcs.js';
 import { adoptHostResident } from '../src/game/llmNpc.js';
 import { interactionProximity } from '../src/game/interactionZone.js';
-import { villagerUsesDetail } from '../src/game/villagerLod.js';
+import { VILLAGER_LOD, villagerLodAt, villagerUsesDetail } from '../src/game/villagerLod.js';
 
 const context = new Proxy({}, {
   get: (object, key) => key in object ? object[key] : () => ({ addColorStop() {}, width: 1 }),
@@ -13,9 +13,39 @@ const context = new Proxy({}, {
 globalThis.document ??= { createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => context }) };
 
 test('villager LOD uses hysteresis around the detail boundary', () => {
-  assert.equal(villagerUsesDetail(13, true), true);
-  assert.equal(villagerUsesDetail(13, false), false);
+  assert.equal(villagerUsesDetail(56, true), true);
+  assert.equal(villagerUsesDetail(56, false), false);
   assert.equal(villagerUsesDetail(Infinity, true), false);
+  assert.equal(villagerLodAt(31, VILLAGER_LOD.NEAR), VILLAGER_LOD.NEAR);
+  assert.equal(villagerLodAt(31, VILLAGER_LOD.MID), VILLAGER_LOD.MID);
+});
+
+test('villagers keep their full look up to 30m and stay recognizable until the distant tier', () => {
+  assert.equal(villagerLodAt(14), VILLAGER_LOD.NEAR, 'a host 14m away (e.g. Haechi) is no longer a proxy');
+  assert.equal(villagerLodAt(30), VILLAGER_LOD.NEAR);
+  assert.equal(villagerLodAt(40, VILLAGER_LOD.MID), VILLAGER_LOD.MID);
+  assert.equal(villagerLodAt(60, VILLAGER_LOD.MID), VILLAGER_LOD.FAR);
+});
+
+test('mid-distance villagers keep their avatar but drop shadows and throttle animation', () => {
+  const world = { scene: new THREE.Scene(), groundY: () => 0, addCollider() {} };
+  const villager = new Villager(world, {
+    name: 'test',
+    look: { type: 'human', shirt: '#ffffff', pants: '#222222', skin: '#ffdcbf', hair: '#332211' },
+  }, 0, 0, 0);
+  const shadowCasters = () => { let n = 0; villager.av.root.traverse((o) => { if (o.isMesh && o.castShadow) n++; }); return n; };
+  const nearShadows = shadowCasters();
+  let animations = 0;
+  villager.av.animate = () => { animations++; };
+
+  for (let i = 0; i < 15; i++) villager.update(1 / 60, i / 60, { x: 40, z: 0 });
+  assert.equal(villager.lodProxy.visible, false);
+  assert.ok(villager.lodParts.some((part) => part.visible));
+  assert.equal(shadowCasters(), 0, 'no shadow casting in the mid tier');
+  assert.ok(animations >= 2 && animations <= 4, `animation runs about 15 times a second (${animations} in 15 frames)`);
+
+  villager.update(1 / 60, 1, { x: 5, z: 0 });
+  assert.equal(shadowCasters(), nearShadows, 'shadows come back nearby');
 });
 
 test('distant villagers use one proxy and restore their full avatar nearby', () => {
@@ -32,9 +62,10 @@ test('distant villagers use one proxy and restore their full avatar nearby', () 
   villager.av.animate = () => { animations++; };
   villager.av.root.rotation.y = 1.2;
 
-  villager.update(1 / 60, 1, { x: 30, z: 0 });
+  villager.update(1 / 60, 1, { x: 70, z: 0 });
   assert.equal(villager.lodProxy.visible, true);
-  assert.equal(villager.lodProxy.material.customProgramCacheKey(), 'seoulisland-toon', 'proxy follows the curved world shader');
+  assert.equal(villager.lodProxy.material.customProgramCacheKey(), 'seoulisland-char', 'proxy uses the character shader (curved world, lit so it darkens at night)');
+  assert.equal(villager.lodProxy.material.isMeshBasicMaterial, undefined, 'an unlit proxy glows at night');
   assert.equal(villager.lodProxy.rotation.y, 0, 'faceted proxy stays fixed instead of appearing to spin');
   assert.ok(villager.lodParts.every((part) => !part.visible));
   assert.equal(animations, 0, 'hidden full avatar does no animation work');
@@ -58,7 +89,7 @@ test('disposing a distant villager removes its visible LOD proxy', () => {
   };
   const villager = new Villager(world, host, 4, 6, 0);
 
-  villager.update(1 / 60, 1, { x: 40, z: 6 });
+  villager.update(1 / 60, 1, { x: 70, z: 6 });
   assert.equal(villager.lodProxy.visible, true, 'precondition: the old host is using its distant proxy');
 
   villager.dispose();

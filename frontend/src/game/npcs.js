@@ -4,7 +4,7 @@ import { createAvatarLodProxy } from './avatarLodProxy.js';
 import { PERSON } from './seoulMap.js';
 import { PROP_ROAD_EDGE } from './props.js';
 import { hostCode } from './npcResidents.js';
-import { villagerUsesDetail } from './villagerLod.js';
+import { VILLAGER_LOD, VILLAGER_MID_ANIM_INTERVAL, villagerLodAt } from './villagerLod.js';
 
 // ============================================================
 //  동글서울 주민: 미니게임마다 놀이를 준비해 둔 주민이 입구 옆에 서 있어요
@@ -69,7 +69,7 @@ export class Villager {
     this.lodProxy.position.copy(this.av.root.position);
     this.lodProxy.scale.copy(this.av.root.scale);
     world.scene.add(this.lodProxy);
-    this.detailed = true;
+    this.detailed = true; this.lod = VILLAGER_LOD.NEAR; this.shadows = true; this.animWait = 0;
     this.collider = solid ? { type: 'c', x, z, r: 0.45 * PERSON } : null;
     if (solid) world.addCollider(this.collider);
   }
@@ -79,6 +79,16 @@ export class Villager {
     this.lodProxy.visible = !detailed;
     this.lodParts.forEach((part, i) => { part.visible = detailed && this.lodPartVisibility[i]; });
   }
+  // 가까울 때만 그림자 (원래 켜져 있던 부위만 다시 켬)
+  setShadows(on) {
+    if (on === this.shadows) return;
+    this.shadows = on;
+    this.av.root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.userData.lodCastShadow ??= o.castShadow;
+      o.castShadow = on && o.userData.lodCastShadow;
+    });
+  }
   dispose() {
     this.av.dispose();
     this.lodProxy.removeFromParent();
@@ -86,10 +96,19 @@ export class Villager {
   update(dt, t, p, viewPos = p) {
     const focus = p || viewPos;
     const distance = focus ? Math.hypot(focus.x - this.av.root.position.x, focus.z - this.av.root.position.z) : Infinity;
-    this.setDetailed(villagerUsesDetail(distance, this.detailed));
+    this.lod = villagerLodAt(distance, this.lod);
+    this.setDetailed(this.lod !== VILLAGER_LOD.FAR);
+    this.setShadows(this.lod === VILLAGER_LOD.NEAR);
     this.lodProxy.position.copy(this.av.root.position);
     this.lodProxy.scale.copy(this.av.root.scale);
-    if (!this.detailed) return;
+    if (!this.detailed) { this.animWait = 0; return; }
+    // 중간 거리는 애니메이션을 몰아서 띄엄띄엄 (쌓인 시간을 한 번에 넘김)
+    if (this.lod === VILLAGER_LOD.MID) {
+      this.animWait += dt;
+      if (this.animWait < VILLAGER_MID_ANIM_INTERVAL) return;
+      dt = this.animWait;
+    }
+    this.animWait = 0;
     if (this.dance) { this.dance(this.av, dt, t + this.ph, this); return; }
     const near = p && Math.hypot(p.x - this.x, p.z - this.z) < 6;
     const yaw = near ? Math.atan2(p.x - this.x, p.z - this.z) : this.face;
