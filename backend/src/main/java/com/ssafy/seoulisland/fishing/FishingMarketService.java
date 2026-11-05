@@ -74,6 +74,21 @@ public class FishingMarketService {
                     com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS, now);
     }
 
+    /** 강원 아일랜드 생선 판매 카트 (없으면 노량진 매입상에서만 판매) */
+    private FishCartSpot cart;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void fishCart(FishCartSpot cart) {
+        this.cart = cart;
+    }
+
+    /** 생선을 사 주는 곳 앞인지: 노량진 수산시장 매입상(실내) 또는 강원 아일랜드 생선 판매 카트. 판매 규칙은 두 곳이 같다. */
+    private void requireFishBuyer(PlayerPrincipal me) {
+        if (island.atNoryangjinMarket(me.accountId())) return;
+        if (cart != null && island.standingNear(me.accountId(), cart.x(), cart.z(), cart.sellRadius())) return;
+        throw new ApiProblem(403, "FISH_NOT_AT_MARKET", "노량진 수산시장 매입상이나 카지노섬 생선 판매 카트 앞에서 판매해 주세요.");
+    }
+
     private final CoinLedger ledger;
     private final DailyActiveIncomeSoftCap softCap;
 
@@ -259,8 +274,7 @@ public class FishingMarketService {
 
     @Transactional
     public BusinessOperations.Result sell(PlayerPrincipal me, UUID fishId, String key) {
-        if (!island.atNoryangjinMarket(me.accountId()))
-            throw new ApiProblem(403, "FISH_NOT_AT_MARKET", "노량진 수산시장 매입상 앞에서 판매해 주세요.");
+        requireFishBuyer(me);
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_SELL", key, "sell:v1:" + fishId, 200, operation -> {
             Catch fish = owned(player, fishId);
@@ -279,8 +293,7 @@ public class FishingMarketService {
 
     @Transactional
     public BusinessOperations.Result sellAll(PlayerPrincipal me, String key) {
-        if (!island.atNoryangjinMarket(me.accountId()))
-            throw new ApiProblem(403, "FISH_NOT_AT_MARKET", "노량진 수산시장 매입상 앞에서 판매해 주세요.");
+        requireFishBuyer(me);
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_SELL_ALL", key, "sell-all:v1", 200, operation -> {
             List<Catch> owned = db.sql("""

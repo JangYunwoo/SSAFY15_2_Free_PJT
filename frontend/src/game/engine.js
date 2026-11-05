@@ -2043,6 +2043,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       openDialog(nearest); // 러버덕 관람 완료는 호숫가 관람 자리(큰 원)에 들어갈 때 기록한다 (updateRubberDuckZone)
     }
     if (nearest.kind === 'marketFarmShop') { sfx.open(); openShopPanel('farmshop'); return; }
+    if (nearest.kind === 'fish-buyer') { openFishBuyer(nearest); return; } // 🐟 카지노섬 생선 판매 카트 (gangwonFishCart.js)
     if (nearest.kind === 'marketBooth') {
       if (!save.member || !save.authenticated) { openDialog({ ...nearest, lines: [...(nearest.lines || []), '사고팔기는 로그인한 회원만 할 수 있어요.'] }); return; }
       openShopPanel('booth', { booth: nearest.booth, merchant: nearest.name }); return;
@@ -2475,6 +2476,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     sfx.open(); keys.clear(); ui.set({ shop: { kind, ...options } });
     if (marketKind && save.authenticated) market.refresh(api.me(), (key) => canTradeHere(mode, interior?.kind, key));
   }
+  // 🐟 생선 팔기: 노량진 수산시장 매입상(실내) · 카지노섬 생선 판매 카트(바깥) 모두 같은 판매 창 (FishMarket.jsx · 서버 FishingMarketService)
+  function openFishBuyer(spot) {
+    sfx.click();
+    if (!save.member || !save.authenticated) { toast('로그인한 주민의 생선만 판매할 수 있어요'); return; }
+    openShopPanel('fishmarket', spot?.title ? { title: spot.title } : {});
+  }
   function closeShop() { closeTryRoom(); closeDecorRoom(true); ui.set({ shop: null }); showLook(); marketAppearance.render(); }
 
   // 🏠 가구점 '내 집에 놓아 보기' (옷가게 피팅룸처럼): 가게 대신 내 집을 본뜬 방을 위에서 보여 줌 — 저장하지 않음 (furnitureTryRoom.js)
@@ -2640,11 +2647,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       openShopPanel('casinochips');
     }
     else if (n.kind === 'dialog') { sfx.click(); openDialog(n); }
-    else if (n.kind === 'fish-buyer') {
-      sfx.click();
-      if (!save.member || !save.authenticated) { toast('로그인한 주민의 생선만 수산시장에서 판매할 수 있어요'); return; }
-      openShopPanel('fishmarket');
-    }
+    else if (n.kind === 'fish-buyer') openFishBuyer(n);
     else if (n.kind === 'keeper') {
       sfx.click();
       const receivesStoryCar = interior.info.panel === 'cardealer'
