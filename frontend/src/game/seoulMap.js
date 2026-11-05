@@ -11,6 +11,7 @@ import { paintFarmIsland } from './farmIsland.js';
 import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './hanParks.js';
 import { paintDowntown } from './gangnamCity.js';
 import { paintIndustrial } from './gasanIndustrial.js';
+import { paintYeouidoFloor } from './yeouidoFloor.js';
 import { paintChangpowon } from './changpowonGarden.js';
 import { paintLicenseYard } from './licenseYard.js';
 import { paintPlateau } from './licenseHill.js';
@@ -287,6 +288,7 @@ export class SeoulMap {
     paintFarmIsland(this);
     this.grassEmptySand();
     this.trimB63StreamBank();
+    this.plazaFloor = paintYeouidoFloor(this); // 여의도 섬 땅 전체를 보도블록 그림으로 (yeouidoFloor.js · 칸은 그대로 · 샛강 둑을 다듬은 뒤)
   }
 
   // 63빌딩 동쪽 올림픽대로 다리 옆의 뾰족한 둑을 샛강으로 연결한다.
