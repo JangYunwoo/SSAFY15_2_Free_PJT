@@ -163,7 +163,7 @@ import { Loans } from './loans.js';
 import { walletApi } from '../api/walletApi.js';
 import { socialApi } from '../api/socialApi.js';
 import { mailApi } from '../api/mailApi.js';
-import { cityHallFundName } from '../data/cityHallFunds.js';
+import { cityHallFundCard } from '../data/cityHallFunds.js';
 import { noticeApi } from '../api/noticeApi.js';
 import { tutorialApi } from '../api/tutorialApi.js';
 import { TutorialDirector, tutorialScript } from './firstTutorial.js';
@@ -3990,8 +3990,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     cityHallBusy = true;
     try {
       const r = await mailApi.claimAtCityHall(mailId);
-      sfx.coin(); save.setCoins(r.coinBalance);
-      toast(`🏛️ 민원실에서 ${cityHallFundName(r.code)} ${Number(r.coins).toLocaleString()}냥을 받았어요!`, 3600);
+      sfx.gold(); save.setCoins(r.coinBalance);
+      questCompleted(cityHallFundCard(r.code, r.coins)); // 퀘스트 완료와 같은 보상 팝업 · 동전이 냥 칸으로 날아감 (남색 토스트는 띄우지 않음)
       void mainStory.refresh().catch(() => {});
       refreshSocial();
       return r;
