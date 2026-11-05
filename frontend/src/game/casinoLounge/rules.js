@@ -6,11 +6,14 @@ const targets = {
   roulette: ['red','black','odd','even','low','high','dozen:1','dozen:2','dozen:3', ...Array.from({length:37},(_,i)=>`number:${i}`)],
   baccarat: ['player','banker','tie'], blackjack: ['hand'],
 };
+// 블랙잭은 1칩부터, 나머지 라운지 게임은 10칩 단위 (서버 LoungeRules.betUnit 과 같음)
+export const betUnit = (game) => game === 'blackjack' ? 1 : 10;
 export function validateBets(game, bets, balance = Number.MAX_SAFE_INTEGER) {
+  const unit = betUnit(game);
   if (!GAMES.includes(game) || !Array.isArray(bets) || !bets.length) throw new Error('베팅 영역을 선택해 주세요.');
   const merged = new Map();
   for (const bet of bets) {
-    if (!bet || !targets[game].includes(bet.target) || !Number.isSafeInteger(bet.amount) || bet.amount < 10 || bet.amount % 10) throw new Error('베팅은 유효한 영역에 10칩 단위로 추가해 주세요.');
+    if (!bet || !targets[game].includes(bet.target) || !Number.isSafeInteger(bet.amount) || bet.amount < unit || bet.amount % unit) throw new Error(`베팅은 유효한 영역에 ${unit}칩 단위로 추가해 주세요.`);
     merged.set(bet.target, (merged.get(bet.target) || 0) + bet.amount);
   }
   const total = [...merged.values()].reduce((a,b)=>a+b,0);
