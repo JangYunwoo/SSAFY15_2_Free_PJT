@@ -2967,6 +2967,8 @@ body:has(#garage) #phoneBtn { display: none; }
 /* 왼쪽 열 알약 단추 넷(냥 · 음악 · 언어 · 메뉴)은 메뉴 단추와 같은 높이 · 글자 크기 */
 #hud #bell, #hud .music-toggle, #hud .language-trigger-pill, #hud .hud-menu-toggle { min-height: 36px; box-sizing: border-box; }
 #hud .language-selector.in-hud { position: relative; z-index: 6; align-self: flex-start; }
+/* 언어 창을 펼치면 바로 아래 메뉴 단추(world-battle-entry.css z 6)보다 위로 · 닫혀 있을 땐 6 이라 시계 카드 주민 목록 시트(7)가 덮음 */
+#hud .language-selector.in-hud.open { z-index: 8; }
 #hud .language-trigger-pill { display: inline-flex; align-items: center; gap: 10px; }
 #hud .language-trigger-pill img { width: 26px; height: 17px; }
 #hud .language-selector.in-hud .language-picker { left: 0; right: auto; top: calc(100% + 8px); z-index: 8; }
