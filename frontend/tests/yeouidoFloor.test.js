@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { SeoulMap } from '../src/game/seoulMap.js';
-import { T } from '../src/game/mapConst.js';
+import { SeoulMap, YEOUIDO_WEST_STREAM_CUT } from '../src/game/seoulMap.js';
+import { T, WK } from '../src/game/mapConst.js';
 import { inYeouidoOutline, paintYeouidoFloor } from '../src/game/yeouidoFloor.js';
 
 const m = new SeoulMap();
@@ -11,7 +11,7 @@ const count = (mask) => mask.reduce((n, v) => n + v, 0);
 
 test('여의도 섬 땅 전체가 보도블록 그림 칸 (국회의사당 남쪽 잔디밭 · 63빌딩 옆 · 서쪽 끝)', () => {
   assert.ok(m.plazaFloor, 'SeoulMap 이 plazaFloor 를 만든다');
-  for (const [x, z, where] of [[-48.5, 70.5, '국회의사당 남쪽 잔디밭'], [-45.5, 75.5, '샛강 쪽 잔디'], [-33.5, 77.5, '63빌딩 남쪽'], [-63.5, 53.5, '서쪽 끝']]) {
+  for (const [x, z, where] of [[-48.5, 70.5, '국회의사당 남쪽 잔디밭'], [-45.5, 75.5, '샛강 쪽 잔디'], [-33.5, 77.5, '63빌딩 남쪽'], [-60.5, 55.5, '서쪽 끝']]) {
     const k = at(x, z);
     assert.equal(m.tile[k], T.GRASS, `${where}: 칸은 잔디 그대로`);
     assert.equal(m.plazaFloor[k], 1, `${where}: 보도블록으로 그림`);
@@ -47,4 +47,15 @@ test('땅 그림 plaza 층 · 미니맵이 plazaFloor 를 씀', () => {
   const src = readFileSync(new URL('../src/game/world.js', import.meta.url), 'utf8');
   assert.match(src, /plaza: this\.field\(\(k\) => m\.tile\[k\] === T\.PLAZA \|\| !!m\.plazaFloor\?\.\[k\]\)/);
   assert.match(src, /m\.plazaFloor\?\.\[k\] && t !== T\.ROAD\) cc = col\[T\.PLAZA\]/);
+});
+
+test('샛강 서쪽 하구가 한강까지 열려 여의도 서쪽 끝이 본토와 땅으로 이어지지 않음', () => {
+  for (const [x, z] of YEOUIDO_WEST_STREAM_CUT) {
+    const k = at(x + 0.5, z + 0.5);
+    assert.equal(m.tile[k], T.WATER, `[${x}, ${z}] 물`);
+    assert.equal(m.wk[k], WK.STREAM, `[${x}, ${z}] 샛강`);
+  }
+  assert.equal(m.wk[at(-63.5, 52.5)], WK.HAN, '하구 바로 위는 한강');
+  assert.equal(m.wk[at(-63.5, 57.5)], WK.STREAM, '하구 바로 아래는 원래 샛강');
+  assert.equal(m.plazaFloor[at(-66.5, 53.5)], 0, '하구 서쪽 둑은 본토 (보도블록 아님)');
 });
