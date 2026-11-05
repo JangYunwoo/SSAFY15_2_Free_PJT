@@ -403,8 +403,8 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 /* 시간·날짜 + 현재 위치 한 카드 (왼쪽 위 맨 위) */
 .hud-where { display: flex; flex-direction: column; gap: 10px; padding: 12px 18px 16px 14px; background: var(--panel); border-radius: 24px; box-shadow: var(--shadow-md); font-weight: var(--weight); max-width: 100%; position: relative; }
 .hud-when { display: flex; align-items: baseline; gap: 12px; padding-left: 4px; white-space: nowrap; }
-.hud-when b { font-size: 30px; line-height: 1; font-weight: var(--weight); }
-.hud-when em { font-style: normal; font-variant-numeric: tabular-nums; } /* 분이 바뀌어도 숫자 폭이 같아 카드 너비가 흔들리지 않음 */
+.hud-when b { font-size: 30px; line-height: 1; font-weight: var(--weight); min-width: 100px; } /* 시간 + AM/PM 칸을 가장 넓은 '10:40 AM'(주아 99.7px) 폭으로 고정: 주아는 숫자 폭이 제각각(tabular-nums 없음)이라 시각마다 카드가 최대 27px 늘었다 줄었다 함 · 남는 자리는 AM/PM 뒤로 */
+.hud-when em { font-style: normal; font-variant-numeric: tabular-nums; } /* 주아에는 고정 폭 숫자가 없어 효과 없음 → 폭은 위 b min-width 가 잡음 */
 .hud-when b span { font-size: 15px; margin-left: 4px; }
 .hud-when small { font-size: 13px; color: var(--sub); }
 #zoneP { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 6px; padding-top: 10px; border-top: 1px solid var(--chip); font-size: 17px; white-space: nowrap; contain: inline-size; } /* 카드 너비는 시계 · 날짜 줄이 정함 (장소 줄은 너비 계산에서 빠지고 넘치면 … ) · 주민 수는 다음 줄 */
@@ -876,7 +876,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .casino-result.is-error { color: #fff0b5; }
 .casino-rules { margin: 5px 0 0; color: #ffdbad; font-size: 13px; line-height: 1.5; }
 @media (max-width: 520px) { #casinoPanel { padding: 16px 11px 13px; } .casino-brand { font-size: 20px; } .casino-cabinet { padding: 10px; } .casino-reel-frame { gap: 4px; padding: 7px; } .casino-reel { height: 116px; } .casino-reel-face { font-size: 40px; } .casino-marquee span { display: none; } }
-@media (max-width: 760px) { #zoneP { font-size: 15px; } .hud-when b { font-size: 26px; } #dialogText { padding: 28px 26px 22px; font-size: 18px; } }
+@media (max-width: 760px) { #zoneP { font-size: 15px; } .hud-when b { font-size: 26px; min-width: 90px; } #dialogText { padding: 28px 26px 22px; font-size: 18px; } }
 
 /* ---------- 미니게임 공통 ---------- */
 #quitMini { position: absolute; right: 14px; top: 14px; pointer-events: auto; }
