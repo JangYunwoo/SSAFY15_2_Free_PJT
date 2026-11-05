@@ -25,6 +25,8 @@ export class WalkGrid {
     this.bits = Buffer.from(data.bits, 'base64');
     this.heights = data.heights || {};
     this.spots = data.spots || [];
+    this.markets = data.markets || [];     // 장보기 (노량진 수산시장 문 앞)
+    this.fishSpots = data.fishSpots || []; // 낚시 자리 (물가 · 물 쪽 방향 dx, dz)
     this.cellList = [];
     for (let i = 0; i < this.nx * this.nz; i++) if (this.okIndex(i)) this.cellList.push(i);
   }
@@ -189,6 +191,25 @@ export class Wanderer {
     this.lookIn = this.rand(4, 12);
     this.hesitate = null;
     this.destination = null;
+    this.autopilot = true;  // false 면 쉬기가 끝나도 스스로 걷지 않음 (다른 할 일이 걸음을 정함 — life.mjs)
+    this.arrived = null;    // 마지막으로 도착한 목적지 이름 (walkTo 로 간 곳)
+    this.anim = null;       // 서 있을 때 동작을 바꿈 (낚시 'fish' 등) · null 이면 idle
+    this.place = 'world';   // 섬 안 자리 ('world' · 'shop:noryangjin' …)
+  }
+
+  /** 정해 준 곳으로 걷기 (유저가 지도에서 찍은 것처럼). 길이 없으면 false */
+  walkTo(target, { why = 'goto', look = null, run = null } = {}) {
+    const path = this.grid.route({ x: this.x, z: this.z }, target);
+    if (!path || path.length < 2) {
+      if (path && path.length === 1) { this.arrived = why; return true; }
+      return false;
+    }
+    this.path = path; this.i = 1; this.destination = why; this.lookAt = look;
+    this.running = run ?? this.rng() < this.habits.runChance;
+    this.speed = this.running ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
+    this.hesitate = null; this.walked = 0; this.length = pathLength(path);
+    this.arrived = null; this.rest = Infinity;
+    return true;
   }
 
   rand(a, b) { return a + (b - a) * this.rng(); }
@@ -237,15 +258,15 @@ export class Wanderer {
   step(dt) {
     if (this.path) this.walkStep(dt);
     else this.restStep(dt);
-    const a = this.path && !this.pausing ? (this.running ? 'run' : 'walk') : 'idle';
+    const a = this.path && !this.pausing ? (this.running ? 'run' : 'walk') : (this.anim || 'idle');
     return { x: +this.x.toFixed(2), y: this.grid.heightAt(this.x, this.z), z: +this.z.toFixed(2), yaw: +this.yaw.toFixed(2), a };
   }
 
   restStep(dt) {
     this.rest -= dt;
     this.lookIn -= dt;
-    if (this.lookIn <= 0) { this.yaw += this.rand(-1.2, 1.2); this.lookIn = this.rand(4, 15); } // 서서 가끔 둘러보기
-    if (this.rest <= 0) {
+    if (this.lookIn <= 0 && !this.anim) { this.yaw += this.rand(-1.2, 1.2); this.lookIn = this.rand(4, 15); } // 서서 가끔 둘러보기
+    if (this.rest <= 0 && this.autopilot) {
       if (!this.startWalk()) this.rest = this.rand(10, 30);
     }
   }
@@ -262,6 +283,7 @@ export class Wanderer {
       if (d <= move) {
         this.x = t.x; this.z = t.z; move -= d; this.walked += d;
         if (++this.i >= this.path.length) {
+          this.arrived = this.destination;
           this.path = null; this.destination = null; this.running = false;
           if (this.lookAt) {
             // 명소 앞: 건물 쪽을 보고 좀 오래 (구경 · 콘텐츠 앞에 선 유저처럼)

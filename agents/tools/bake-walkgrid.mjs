@@ -18,6 +18,7 @@ const FRONT = join(HERE, '..', '..', 'frontend', 'src');
 const { SeoulMap, LANDMARKS, T, NX, NZ, HX, HZ } = await import(pathToFileURL(join(FRONT, 'game', 'seoulMap.js')).href);
 const { terrain } = await import(pathToFileURL(join(FRONT, 'game', 'terrainHeight.js')).href);
 const { bridgeDeckSpans } = await import(pathToFileURL(join(FRONT, 'game', 'bridgePiers.js')).href);
+const { seaFishingSpot } = await import(pathToFileURL(join(FRONT, 'game', 'seaFishingShore.js')).href);
 
 const WALK_TILES = new Set([T.ROAD, T.PATH, T.PLAZA, T.BRIDGE]);
 const HAN_BRIDGE = 1; // map.bkind: 한강 다리 (city.js groundY 와 같은 기준). 다른 다리(철교 등)는 안 걸음
@@ -73,6 +74,50 @@ for (let i = 0; i < ok.length; i++) {
   if (Math.abs(h) > 0.01) heights[i] = +h.toFixed(2);
 }
 
+// 걷기 칸에서 조금 떨어진 문(노량진 수산시장 등)까지 곧은 샛길을 이어 준다: 지나는 칸이 모두 땅(물 · 명소 건물 아님)이면 걷기 칸으로
+const markWalk = (i) => {
+  if (comp[i] === main) return;
+  comp[i] = main;
+  bits[i >> 3] |= 1 << (i & 7);
+  cells++;
+  const { x, z } = center(i);
+  const h = groundY(i, x, z);
+  if (Math.abs(h) > 0.01) heights[i] = +h.toFixed(2);
+};
+function connect(to, maxR = 30) {
+  const tx = Math.floor(to.x + HX), tz = Math.floor(to.z + HZ);
+  let from = null, bd = Infinity;
+  for (let dz = -maxR; dz <= maxR; dz++) for (let dx = -maxR; dx <= maxR; dx++) {
+    const j = (tz + dz) * NX + (tx + dx);
+    if (comp[j] !== main) continue;
+    const d = Math.hypot(dx, dz);
+    if (d < bd) { bd = d; from = center(j); }
+  }
+  if (!from) return null;
+  const n = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.25), line = [];
+  for (let k = 0; k <= n; k++) {
+    const x = from.x + (to.x - from.x) * k / n, z = from.z + (to.z - from.z) * k / n;
+    const i = Math.floor(z + HZ) * NX + Math.floor(x + HX);
+    if (map.tile[i] === T.WATER || inLandmark(x, z)) return null;
+    line.push(i);
+  }
+  // 대각선 칸 이음새가 끊기지 않게 좌우 한 칸씩 같이
+  for (const i of line) { markWalk(i); markWalk(i + 1); markWalk(i + NX); }
+  return center(line.at(-1));
+}
+
+// 장보기: 노량진 수산시장 (물고기 팔기 — 서버는 shop:noryangjin 안에서만 판매를 받는다)
+const markets = [];
+for (const id of ['noryangjin']) {
+  const l = LANDMARKS.find((m) => m.id === id);
+  if (!l) continue;
+  // 문 방향(door 벡터)으로 건물 둘레 여유 바로 바깥 자리
+  const len = Math.hypot(l.door[0], l.door[1]) || 1, ux = l.door[0] / len, uz = l.door[1] / len;
+  const door = { x: l.x + ux * (l.hw + LANDMARK_PAD + 0.6), z: l.z + uz * (l.hd + LANDMARK_PAD + 0.6) };
+  const at = connect(door);
+  if (at) markets.push({ id, place: `shop:${id}`, x: at.x, z: at.z, lx: l.x, lz: l.z });
+}
+
 // 가 볼 만한 곳: 이 덩어리에 붙은 명소 문 앞 (걸어서 닿는 칸으로 맞춤)
 const walkable = (x, z) => {
   const tx = Math.floor(x + HX), tz = Math.floor(z + HZ);
@@ -96,6 +141,18 @@ for (const l of LANDMARKS) {
   if (p) spots.push({ id: l.id, x: p.x, z: p.z, lx: l.x, lz: l.z });
 }
 
+// 낚시 자리: 한강 · 바다 물가 (브라우저 seaFishingSpot 과 같은 규칙: 땅 칸 · 물 가장자리 1.8 안). 다리 상판 위는 뺌.
+//  서로 12 이상 떨어진 자리만 남긴다. dx, dz: 물 쪽 방향 (그쪽을 보고 던짐)
+const fishSpots = [];
+for (let i = 0; i < ok.length; i++) {
+  if (comp[i] !== main || map.tile[i] === T.BRIDGE) continue;
+  const { x, z } = center(i);
+  const f = seaFishingSpot(map, x, z);
+  if (!f || f.blocked) continue;
+  if (fishSpots.some((o) => Math.hypot(o.x - x, o.z - z) < 12)) continue;
+  fishSpots.push({ x, z, dx: +f.dx.toFixed(3), dz: +f.dz.toFixed(3), water: f.water });
+}
+
 const out = {
   version: 1,
   note: 'agents/tools/bake-walkgrid.mjs 로 만듦. 손으로 고치지 않는다',
@@ -104,7 +161,10 @@ const out = {
   bits: Buffer.from(bits).toString('base64'),
   heights,
   spots,
+  markets,
+  fishSpots,
 };
 mkdirSync(join(HERE, '..', 'data'), { recursive: true });
 writeFileSync(join(HERE, '..', 'data', 'walkgrid.json'), JSON.stringify(out) + '\n');
 console.log(`걷기 칸 ${cells} · 높이 있는 칸 ${Object.keys(heights).length} · 가 볼 곳 ${spots.length} (${spots.map((s) => s.id).join(', ')})`);
+console.log(`시장 ${markets.map((m) => `${m.id}(${m.x}, ${m.z})`).join(', ') || '없음'} · 낚시 자리 ${fishSpots.length} (한강 ${fishSpots.filter((f) => f.water === 'han').length} · 바다 ${fishSpots.filter((f) => f.water === 'sea').length})`);

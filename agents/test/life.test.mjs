@@ -1,0 +1,119 @@
+// node --test agents/test/life.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadCards } from '../card.mjs';
+import { WalkGrid, Wanderer } from '../walk.mjs';
+import { Life, lifeHabits } from '../life.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const grid = WalkGrid.load(join(ROOT, 'data', 'walkgrid.json'));
+const cards = loadCards(join(ROOT, 'cards'));
+const daesan = cards.find((c) => c.loginId === 'daesan01');
+
+function seeded(seed) {
+  let h = seed >>> 0 || 1;
+  return () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
+}
+
+/** 가상 시계: sleep 하면 그만큼 걸음도 같이 진행 (0.1초씩) */
+function world(card, seed = 1) {
+  let t = 0;
+  const rng = seeded(seed);
+  const wander = new Wanderer(grid, card, { rng });
+  const phases = [], places = [], calls = [];
+  const sleep = async (ms) => {
+    for (let left = ms; left > 0; left -= 100) {
+      t += Math.min(100, left);
+      wander.step(Math.min(100, left) / 1000);
+      places.push(wander.place);
+    }
+    await Promise.resolve();
+  };
+  // 서버 규칙 흉내: 던지기 3초 간격 · 입질 + 3초 뒤에만 낚기 · 가게 안에서만 팔기
+  let last = null, inv = 0, castN = 0;
+  const api = async (method, path, body, opts = {}) => {
+    calls.push({ t, method, path, idem: !!opts.idem, place: wander.place });
+    if (path === '/api/v1/fishing/catches') return { ok: true, status: 200, json: [] };
+    if (path === '/api/v1/fishing/casts') {
+      if (wander.place !== 'world') return { ok: false, status: 403, json: { code: 'FISH_NOT_OUTDOORS' } };
+      if (last && t - last.at < 3000) return { ok: false, status: 429, json: { code: 'FISH_CAST_COOLDOWN' } };
+      if (Math.hypot(body.x - wander.x, body.z - wander.z) > 24) return { ok: false, status: 400, json: { code: 'FISH_CAST_TOO_FAR' } };
+      last = { id: `c${++castN}`, at: t, bite: 4000 + (castN % 5) * 1000 };
+      return { ok: true, status: 201, json: { castId: last.id, biteInMs: last.bite } };
+    }
+    const m = path.match(/casts\/(.+)\/claim$/);
+    if (m) {
+      if (!last || last.id !== m[1] || t < last.at + last.bite + 3000) return { ok: false, status: 409, json: { code: 'FISH_CAST_INVALID' } };
+      last = null; inv++;
+      return { ok: true, status: 201, json: { name: '붕어', lengthCm: 30, salePrice: 80 } };
+    }
+    if (path === '/api/v1/fishing/catches/sell-all') {
+      if (wander.place !== 'shop:noryangjin') return { ok: false, status: 403, json: { code: 'FISH_NOT_AT_MARKET' } };
+      const n = inv; inv = 0;
+      return { ok: true, status: 200, json: { soldCount: n, paidCoins: n * 80, coinBalance: n * 80, keptCount: 0 } };
+    }
+    return { ok: false, status: 404, json: null };
+  };
+  const logs = [];
+  const life = new Life({ wander, card, api, rng, sleep, now: () => t, log: (m) => logs.push(m) });
+  let phase = 'off';
+  Object.defineProperty(life, 'phase', { get: () => phase, set: (v) => { phase = v; phases.push(v); } });
+  return { life, wander, phases, places, calls, logs, clock: () => t };
+}
+
+test('걷기 지도: 노량진 시장과 낚시 자리가 걸을 수 있는 칸', () => {
+  assert.ok(grid.markets.some((m) => m.id === 'noryangjin'));
+  for (const m of grid.markets) assert.ok(grid.canWalk(m.x, m.z), m.id);
+  assert.ok(grid.fishSpots.length >= 10);
+  for (const f of grid.fishSpots) {
+    assert.ok(grid.canWalk(f.x, f.z));
+    assert.ok(Math.abs(Math.hypot(f.dx, f.dz) - 1) < 0.01, '물 쪽 방향은 단위 벡터');
+  }
+});
+
+test('낚시: 서버 규칙을 지키고(3초 간격 · 입질+3초), 유저처럼 단계가 이어짐', async () => {
+  const { life, wander, phases, calls } = world(daesan, 3);
+  const spot = grid.fishSpots[0];
+  wander.x = spot.x; wander.z = spot.z;
+  await life.fishSession(spot);
+  const casts = calls.filter((c) => c.path === '/api/v1/fishing/casts');
+  const claims = calls.filter((c) => c.path.endsWith('/claim'));
+  assert.ok(casts.length >= 8, `던진 횟수 ${casts.length}`);
+  assert.ok(claims.length >= casts.length * 0.6, '대부분 낚음 (가끔 놓침)');
+  assert.ok(life.fish === claims.length, '낚은 수 = 들고 있는 물고기');
+  assert.ok([...casts, ...claims].every((c) => c.idem), 'Idempotency-Key');
+  for (const p of ['ready', 'charge', 'fly', 'wait', 'bite', 'reel', 'claim', 'caught']) assert.ok(phases.includes(p), `단계 ${p}`);
+  assert.equal(wander.anim, 'fish', '낚시 중 자세');
+  for (let i = 1; i < casts.length; i++) assert.ok(casts[i].t - casts[i - 1].t >= 3000, '던지기 3초 간격');
+});
+
+test('팔기: 노량진까지 걸어가 가게 안에서 팔고 다시 밖으로', async () => {
+  const { life, wander, places, calls, logs } = world(daesan, 5);
+  life.fish = 20; life.sellAt = 5;
+  await life.next();
+  const sell = calls.find((c) => c.path === '/api/v1/fishing/catches/sell-all');
+  assert.ok(sell, '팔기 호출');
+  assert.equal(sell.place, 'shop:noryangjin', '가게 안에서 팖');
+  assert.ok(places.includes('shop:noryangjin'));
+  assert.equal(wander.place, 'world', '끝나면 밖으로');
+  assert.equal(life.state, 'free');
+  const m = grid.markets[0];
+  assert.ok(Math.hypot(wander.x - m.x, wander.z - m.z) < 1.5, '시장 문 앞까지 걸어감');
+  assert.ok(logs.some((l) => l.startsWith('할 일: 물고기 팔기')));
+});
+
+test('할 일 이유가 로그에 남음 (낚시 · 구경)', async () => {
+  const { life, logs } = world(daesan, 11);
+  for (let k = 0; k < 6; k++) { life.wander.rest = 0; await life.next(); while (life.wander.path) await life.sleep(1000); }
+  assert.ok(logs.some((l) => l.startsWith('할 일: 낚시') || l.startsWith('할 일: 구경')));
+});
+
+test('성격: 낚시 좋아하면 낚시를 더 고르고 더 오래, 저축형은 더 모아서 팖', () => {
+  const fisher = lifeHabits({ likes: ['fishing'], saving: 20 });
+  const other = lifeHabits({ likes: ['farming'], saving: 85 });
+  assert.ok(fisher.fishChance > other.fishChance);
+  assert.ok(fisher.castsPerSession[1] > other.castsPerSession[1]);
+  assert.ok(other.sellAt[0] > fisher.sellAt[0]);
+});
