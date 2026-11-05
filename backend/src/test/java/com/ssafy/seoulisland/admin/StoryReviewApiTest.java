@@ -86,6 +86,9 @@ class StoryReviewApiTest {
         assertThat(api().send("GET", MINE, null, reviewer.cookie()).body()).containsEntry("enabled", false);
         assertThat(fx().call(admin, "PUT", modePath(id), Map.of("enabled", true, "reason", "전체 흐름 검토")).status()).isEqualTo(200);
 
+        // 2026-11-05 (d52261714): 생활 정착 지원금 520냥은 가입 뒤 처음 메인 스토리를 볼 때 한 번 (시청 민원실 알림 · 보상 기록 1줄).
+        //  검토 단계 이동이 보상을 주지 않는지만 보려고, 그 한 번은 기준을 잡기 전에 받아 둔다.
+        api().send("GET", "/api/v1/me/main-story", null, reviewer.cookie());
         Map<String, Object> ledger = ledger(id);
         Res mine = api().send("GET", MINE, null, reviewer.cookie());
         assertThat(mine.body()).containsEntry("enabled", true).containsEntry("position", "1:ARRIVE_GWANGHWAMUN")
