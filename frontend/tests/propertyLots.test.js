@@ -111,7 +111,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 광화문광장 앞 2호선을 광장 남쪽 덤불 담장과 나란히 곧게 (물길 앞 보도를 넓힘) · 시청 정류장을 남산 비탈에서 떨어진 서쪽으로
   //  · 잠실야구장을 롯데월드 동쪽 잔디로 (옛 자리로 남부순환로가 하나로 이어짐)
   //  · 성수대교 남단: 다리 끝에서 강가를 돌아 도산대로와 고리를 만들던 올림픽대로 토막을 뺌 (도산대로가 올림픽대로로 곧게)
-  assert.equal(planHash(map.transport), 'db0410b4');
+  //  · 한강대교 남단 · 관악구: 남서쪽으로 비스듬히 남부순환로까지 가던 연결로를 빼고 다리에서 곧게 내려가는 한강대로로 (2026-11-06)
+  assert.equal(planHash(map.transport), '2b2ca604');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
