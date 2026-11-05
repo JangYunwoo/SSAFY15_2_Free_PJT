@@ -222,8 +222,9 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 공원 밖 길가 벤치를 모두 뺌 (벤치 하나 = 충돌체 셋 · 주민이 나중에 직접 배치) · 빈 땅 모래를 잔디로: 길가 장식 909 → 476개
   // DDP 바닥 잔디 (잔디 칸이 늘어 같은 시드 차례가 밀림): 길가 장식 476 → 472개
   // 샛강 서쪽 하구를 한강까지 열어 국회의사당 서쪽 옛 강변도로 띠 땅이 물로 (잔디 칸이 줄어 같은 시드 차례가 밀림): 길가 장식 472 → 476개
-  assert.equal(props.length, 476);
-  assert.equal((h >>> 0).toString(16), 'f72de36e');
+  // 여의도 보도블록과 맞닿은 광장 가장자리 화분을 뺌 (화분 난수는 그대로 써서 다른 곳 장식은 같은 자리): 길가 장식 476 → 470개
+  assert.equal(props.length, 470);
+  assert.equal((h >>> 0).toString(16), 'ebf558ee');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)

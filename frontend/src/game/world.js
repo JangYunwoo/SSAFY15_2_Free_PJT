@@ -36,6 +36,8 @@ import { clearOfResidences, RESIDENCE_LAMPS } from '../data/residences.js';
 import { clearOfLots } from '../data/propertyLots.js';
 import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { bakeTrackDistance, STRIP_HW, STRIP_OUTER } from './railStrip.js';
+import { inYeouidoOutline } from './yeouidoFloor.js';
+import { buildYeouidoRestSpots } from './yeouidoRestSpot.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions, trimTEnds, bridgeTapers } from './roadNetwork.js';
 import { roadBridges } from './roadBridges.js';
@@ -259,6 +261,7 @@ export class World {
     buildLicenseYard(this); // 운전면허시험장 연습 코스 마당 (licenseYard.js)
     buildBotanicPark(this); // 서울식물원 정원 (botanicPark.js · 나무·소품보다 먼저)
     buildHanParks(this); // 한강공원 6곳 모양 (hanParkScene.js) · 나무·소품보다 먼저 (장식 충돌체로 자리를 잡음)
+    buildYeouidoRestSpots(this); // 여의도 광장 쉼터 (yeouidoRestSpot.js · 화단 나무 · 벤치 · 가로등 · 나무 말뚝) · 나무·가로등보다 먼저
     this.buildRiverSpots();
     this.scatter();
     this.buildLife();
@@ -530,6 +533,8 @@ export class World {
           break;
         }
         for (const ov of ovs) if (px >= ov.x0 && px < ov.x1 && py >= ov.z0 && py < ov.z1) { kind = ov.kind(fx - HX, fz - HZ, kind); pt = PT[kind]; }
+        // 여의도 섬 보도블록 (yeouidoFloor.js · 국회의사당 · 63빌딩 앞마당 포함): 반포한강공원과 같은 밝은 회색 벽돌 · 선로 밑 녹지 띠 없이 끝까지
+        if (kind === 'plaza' && m.plazaFloor && inYeouidoOutline(fx - HX, fz - HZ)) { kind = 'brickGray'; pt = PT.brickGray; }
         const q = ((py & 63) * 64 + (px & 63)) * 4;
         d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
         if ((kind === 'city' || kind === 'plaza') && track.d[i] < 255) {
@@ -948,7 +953,7 @@ export class World {
       const [tx, tz] = m.t(x, z);
       if (!m.inb(tx, tz)) continue;
       const k = m.i(tx, tz);
-      if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK || m.viaduct[k] || bareHanPark(m, k)) continue;
+      if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK || m.viaduct[k] || bareHanPark(m, k) || m.plazaFloor?.[k]) continue; // 여의도 보도블록 위엔 꽃 없음
       if (this.flowerClear?.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) continue; // 랜드마크가 비워 두는 자리 (농부의마켓 문 앞 포장 띠)
       if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k) || !clearOfResidences(x, z, 0.4) || !clearOfLots(x, z, 0.4)) continue; // 세 송이가 ±0.35 퍼짐
       // 송이마다 그린 차도 경계(연석 포함)에서 PROP_ROAD_EDGE 넘게 떨어진 자리만 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 들어옴)

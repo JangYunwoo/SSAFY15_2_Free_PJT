@@ -59,3 +59,13 @@ test('샛강 서쪽 하구가 한강까지 열려 여의도 서쪽 끝이 본토
   assert.equal(m.wk[at(-63.5, 57.5)], WK.STREAM, '하구 바로 아래는 원래 샛강');
   assert.equal(m.plazaFloor[at(-66.5, 53.5)], 0, '하구 서쪽 둑은 본토 (보도블록 아님)');
 });
+
+test('여의도 보도블록은 반포한강공원과 같은 밝은 회색 벽돌 · 선로 밑 녹지 띠 없음 · 꽃 · 화분 없음', () => {
+  const world = readFileSync(new URL('../src/game/world.js', import.meta.url), 'utf8');
+  assert.match(world, /if \(kind === 'plaza' && m\.plazaFloor && inYeouidoOutline\(fx - HX, fz - HZ\)\) \{ kind = 'brickGray'; pt = PT\.brickGray; \}/);
+  // 녹지 띠는 city · plaza 바닥에만 → 회색 벽돌로 바꾼 여의도엔 안 그림 (바꾸는 줄이 띠 그리기보다 앞)
+  assert.ok(world.indexOf("kind = 'brickGray'; pt = PT.brickGray;") < world.indexOf("if ((kind === 'city' || kind === 'plaza') && track.d[i] < 255)"));
+  assert.match(world, /bareHanPark\(m, k\) \|\| m\.plazaFloor\?\.\[k\]\) continue; \/\/ 여의도 보도블록 위엔 꽃 없음/);
+  const props = readFileSync(new URL('../src/game/props.js', import.meta.url), 'utf8');
+  assert.match(props, /r\(\) < 0\.5 && !m\.plazaFloor\?\.\[m\.i\(tx \+ dir\[0\], tz \+ dir\[1\]\)\]\)/, '화분 난수는 그대로 쓰고 여의도만 뺌');
+});
