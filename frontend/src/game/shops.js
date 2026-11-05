@@ -10,6 +10,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { toonify } from './myVehicle.js';
 import { addBuildingAsset } from './seoulBuildingModels.js';
 import { shopFront, easel, wateringCan, planterBox, gumball, basket, cart, bunting, SEONGSU, brickCourses, FRONTS } from './shopFront.js';
+import { buildBankPlaza } from './bankPlaza.js';
+import { buildNoryangjinStreet } from './noryangjinStreet.js';
 
 const W = 4.4, D = 3.4;
 
@@ -121,6 +123,7 @@ export const SHOP_BUILDERS = {
     addBuildingAsset(ctx, 'noryangjin');
     registerDoor(ctx.world, ctx.l, 'noryangjin', '노량진 수산시장 들어가기', 0, 1.67, { mapSearch: false }); // 명소 핀만 검색에 노출하고, 실제 입구 상호작용은 유지
     ctx.sign('노량진수산시장', '노량진수산시장 (동작구)', ['활어 판매장과 2층 전망 통로를 둘러보세요.'], -3.5, 2);
+    buildNoryangjinStreet(ctx.world); // 문 앞 새벽 시장 골목 (노점 · 수조 · 어상자 · 그물 · 갈매기)
   },
   // ── 성동구: 성수동 옷가게 (카페거리와 같은 붉은 벽돌 창고 · 검은 철골 · 담쟁이 · 문 앞 뽑기 기계·장바구니·카트) ──
   boutique(ctx) {
@@ -279,6 +282,7 @@ export const SHOP_BUILDERS = {
     );
     world.shopDoors = world.shopDoors || {};
     world.shopDoors.bank = it;
+    buildBankPlaza(world); // 문 앞 금융가 광장 (대칭 화단 · 가로등 · 엽전 조형물 · ATM · 수송차)
     // 모델을 받기 전(또는 못 받았을 때) 보이는 자리 건물: 같은 크기의 돌 상자 + 지붕
     const stand = new THREE.Group();
     const body = new THREE.Mesh(rbox(hw * 2, 10.2 * k, back + face), toonMat('#efe6d2'));
