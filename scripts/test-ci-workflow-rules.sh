@@ -72,4 +72,13 @@ if grep -Eq '^  artifacts:' <<<"$oracle_jobs"; then
   exit 1
 fi
 
+for job in oracle-test-frontend oracle-test-backend; do
+  job_config="$(sed -n "/^${job}:$/,/^$/p" "$pipeline")"
+  if ! grep -Fqx '    name: oracle-test' <<<"$job_config" ||
+     ! grep -Fqx '    action: prepare' <<<"$job_config"; then
+    echo "$job must use the oracle-test environment to access its SSH variables" >&2
+    exit 1
+  fi
+done
+
 echo "CI workflow rules check passed"
