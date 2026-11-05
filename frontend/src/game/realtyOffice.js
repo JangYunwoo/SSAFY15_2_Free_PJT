@@ -6,14 +6,14 @@
 // ============================================================
 import * as THREE from 'three';
 import { box } from './world.js';
-import { REALTY_OFFICE, REALTY_DOOR } from './realtyOfficeSite.js';
+import { REALTY_OFFICE, REALTY_DOOR, REALTY_YARD } from './realtyOfficeSite.js';
 import { Merger, vcMat } from './city.js';
 import { shopFront, planterBox, easel, FRONTS } from './shopFront.js';
+import { camelliaBush, borderShrubs, steppingStones, leafMesh } from './seongsuYard.js';
 
 export function buildRealtyOffice(world) {
   const { x, z, w, d, h } = REALTY_OFFICE, s = world.scene;
   const g = new THREE.Group(); g.name = 'realty-office'; g.position.set(x, 0, z); s.add(g);
-  box(w + 1.6, 0.1, d + 2.6, '#e8dcc8', 0, 0.05, 0.5, g);                          // 앞마당 돌바닥
   // 동숲 상점 느낌 (shopFront.js): 분홍 벽 · 민트 금속 지붕 · 분홍 아치 간판 · 민트 물결 차양 · X 살 쌍여닫이 문 · 창에 매물 전단
   const M = new Merger(), add = (o) => g.add(o);
   const { front } = shopFront(M, add, {
@@ -24,6 +24,14 @@ export function buildRealtyOffice(world) {
   });
   planterBox(M, { x: -1.95, z: front + 0.6, w: 1.0 });
   easel(M, add, { x: 2.0, z: front + 0.9, text: '매물 · 텃밭\n분양 중' }); // 입간판 (충돌체는 아래 그대로)
+  // 🌸 앞마당 (성수동 카페거리처럼 · 배치는 realtyOfficeSite.js REALTY_YARD): 양옆 동백 덤불 · 앞 경계 풀숲 · 도로까지 돌 징검다리
+  const Y = REALTY_YARD, bush = [], shrub = [];
+  const col = (x0, x1, z0, z1) => world.addCollider({ type: 'r', x0: x + x0, x1: x + x1, z0: z + z0, z1: z + z1 });
+  const colC = (cx, cz, r) => world.addCollider({ type: 'c', x: x + cx, z: z + cz, r });
+  for (const b of Y.bushes) camelliaBush(M, colC, bush, b.x, b.z, b.k, b.seed);
+  for (const [x0, x1] of Y.shrubs) borderShrubs(col, shrub, x0, x1, Y.shrubZ, Y.shrubK);
+  steppingStones(M, Y.stones);
+  leafMesh(add, bush, 'bush', 0.86); leafMesh(add, shrub, 'hedge');
   g.add(M.build(vcMat()));
   for (const o of g.children) { o.castShadow = true; o.receiveShadow = true; }
 
