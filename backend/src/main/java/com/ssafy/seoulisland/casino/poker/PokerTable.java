@@ -14,6 +14,9 @@ final class PokerTable {
     final List<Integer> board=new ArrayList<>(), deck=new ArrayList<>();
     final Set<UUID> pending=new HashSet<>();
     final List<Map<String,Object>> awards=new ArrayList<>();
+    final Deque<Map<String,Object>> chat=new ArrayDeque<>();
+    final Map<UUID,Long> lastChatAt=new HashMap<>();
+    long chatSequence;
     UUID host;
     String phase="waiting",street="preflop",message="두 명 이상 모이면 방장이 시작할 수 있어요";
     int dealer=-1,turn=-1,currentBet,minRaise=BIG,hand,confirmedHand;
@@ -21,6 +24,7 @@ final class PokerTable {
     long revision,lastActivity,deadline;
     static final class Seat {
         final UUID id; final String name;
+        final long chatJoinedAfter;
         final UUID session=UUID.randomUUID();
         int chips=STACK,bet,total,lastActBet=-1;
         boolean folded,inHand,left,bot;
@@ -31,19 +35,30 @@ final class PokerTable {
         String escrow;
         int confirmed=STACK;
         final List<Integer> cards=new ArrayList<>();
-        Seat(UUID id,String name){this.id=id;this.name=name;}
+        Seat(UUID id,String name,long chatJoinedAfter){this.id=id;this.name=name;this.chatJoinedAfter=chatJoinedAfter;}
     }
     PokerTable(String name,Random random,long now){this(name,random,now,false);}
     PokerTable(String name,Random random,long now,boolean solo){this.name=name;this.random=random;this.solo=solo;lastActivity=now;}
-    void addBot(String name,long now){require(solo&&phase.equals("waiting")&&seats.size()<6,"AI를 추가할 수 없어요");Seat bot=new Seat(UUID.randomUUID(),name);bot.bot=true;seats.add(bot);touch(now);}
+    void addBot(String name,long now){require(solo&&phase.equals("waiting")&&seats.size()<6,"AI를 추가할 수 없어요");Seat bot=new Seat(UUID.randomUUID(),name,chatSequence);bot.bot=true;seats.add(bot);touch(now);}
     static void require(boolean value,String message){if(!value)throw new IllegalArgumentException(message);}
     Seat member(UUID id){return seats.stream().filter(p->p.id.equals(id)&&!p.left).findFirst().orElseThrow(()->new IllegalArgumentException("먼저 게임방에 참가해 주세요"));}
+    Map<String,Object> say(UUID who,String text,long now){
+        Seat sender=member(who);
+        String message=text==null?"":text.strip();
+        require(!message.isBlank()&&message.codePointCount(0,message.length())<=80&&!message.contains("\n")&&!message.contains("\r"),"채팅은 한 줄로 1~80자까지 입력해 주세요");
+        require(now-lastChatAt.getOrDefault(who,0L)>=1000,"채팅은 잠시 후 다시 보내 주세요");
+        Map<String,Object> line=Map.of("id",UUID.randomUUID(),"playerId",who,"name",sender.name,"text",message,"at",now,"sequence",++chatSequence);
+        chat.addLast(line);
+        while(chat.size()>30)chat.removeFirst();
+        lastChatAt.put(who,now);
+        return line;
+    }
     void touch(long now){revision++;lastActivity=now;}
     void join(UUID id,String name,long now){
         if(seats.stream().anyMatch(p->p.id.equals(id)&&!p.left))return;
         require(!phase.equals("playing"),"진행 중인 판이 끝난 뒤 참가해 주세요");
         require(seats.stream().filter(p->!p.left).count()<6,"게임방이 가득 찼어요");
-        compact();seats.add(new Seat(id,name));if(host==null)host=id;touch(now);
+        compact();seats.add(new Seat(id,name,chatSequence));if(host==null)host=id;touch(now);
     }
     void compact(){
         UUID previous=null;
@@ -173,6 +188,7 @@ final class PokerTable {
         result.put("myHand",PokerHand.describe(board,me.cards));
         result.put("turn",turn<0?null:seats.get(turn).id);result.put("seconds",Math.max(0,(deadline-now+999)/1000));
         result.put("message",message);result.put("awards",List.copyOf(awards));
+        result.put("chat",chat.stream().filter(line->(Long)line.get("sequence")>me.chatJoinedAfter).toList());
         result.put("players",seats.stream().map(p->{Map<String,Object> row=new LinkedHashMap<>();row.put("id",p.id);row.put("name",p.name);row.put("bot",p.bot);row.put("chips",p.chips);row.put("bet",p.bet);row.put("folded",p.folded);row.put("left",p.left);row.put("inHand",p.inHand);row.put("dealer",seats.indexOf(p)==dealer);
             row.put("lastAction",p.lastAction);row.put("actionAmount",p.actionAmount);row.put("automatic",p.automatic);
             boolean open=phase.equals("showdown")&&revealed&&live(p);

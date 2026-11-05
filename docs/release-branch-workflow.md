@@ -2,14 +2,14 @@
 
 ## Branches
 
-- `develop`: default development integration branch. Start normal work here and target merge requests here.
-- `main`: production branch. Every push created by an approved merge request deploys to EC2.
-- `master`: retained branch. It is not used for development or deployment.
-- `hotfix/*`: branch from `main`, merge into `main`, then immediately merge the same hotfix back into `develop`.
+- `develop`: development integration branch. Start normal work here and target merge requests here.
+- `master`: default and production branch. Every push created by an approved merge request deploys to EC2.
+- `main`: retained former production branch. It is not the default, is never an MR target, and does not deploy.
+- `hotfix/*`: branch from `master` and merge into `master`. After production deployment succeeds, CI automatically opens a `master → develop` backmerge MR and enables auto-merge after its pipeline succeeds.
 
 ## Production release
 
-Create an approved merge request from `develop` to `main`. A successful merge push deploys that exact `main` commit to EC2. There is no nightly automatic production promotion.
+At 01:00 KST every day, the active GitLab schedule creates or reuses a `develop → master` MR. The automation starts its affected-test pipeline and enables SHA-pinned auto-merge. A successful merge push deploys that exact `master` commit to EC2. A conflict or failed pipeline blocks the release.
 
 ## Normal development
 
@@ -25,7 +25,7 @@ git switch -c feat/example
 
 ```bash
 git fetch origin --prune
-git switch -c hotfix/example origin/main
-# create an MR targeting main
-# after merge, create a second MR from main (or the hotfix commit) into develop
+git switch -c hotfix/example origin/master
+# create an MR targeting master
+# after the master deployment succeeds, CI creates and verifies the develop backmerge MR
 ```

@@ -12,8 +12,8 @@ LOG_F=/tmp/seoulisland-build-frontend.log
 LOG_B=/tmp/seoulisland-build-backend.log
 cd "$REPO"
 
-echo "== 1/5 최신 main 받기 =="
-git pull --ff-only origin main
+echo "== 1/5 최신 master 받기 =="
+git pull --ff-only origin master
 SHA="$(git rev-parse --short HEAD)"
 TAG="$(date +%Y%m%d-%H%M%S)-$SHA"
 PREV="$(cat "$R/CURRENT" 2>/dev/null || true)"

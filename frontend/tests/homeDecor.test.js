@@ -25,7 +25,7 @@ test('home-decor patterns: one item per part, sold alone, with a painted png of 
   assert.ok(!('sets' in DECOR) && !('bundles' in DECOR)); // 세트 묶음 판매 없음
 });
 
-test('sage floral wallpaper carries a wainscot strip a third of the wall high, natural wood floor is laid straight', () => {
+test('floral wallpapers carry a wood wainscot strip (sage a third, cream a quarter of the wall), plank floors are laid straight', () => {
   const wall = patternOf('wallpaper', 'sage_floral'), floor = patternOf('floor', 'natural_wood');
   assert.equal(wall.name, '세이지 플로럴 벽지');
   assert.equal(floor.name, '내추럴 원목 바닥');
@@ -35,6 +35,27 @@ test('sage floral wallpaper carries a wainscot strip a third of the wall high, n
   assert.ok(Math.abs(wall.wainscot.height - 3.4 / 3) < 0.05); // 벽(3.4 m) 아래 3분의 1
   assert.equal(floor.angle, undefined); // 판이 방 좌우로
   assert.equal(patternOf('floor', 'lavender_herringbone').angle, 45);
+  // 크림 플로럴 벽지: 진한 원목 벽판이 벽 아래 4분의 1 · 웜 원목 바닥도 똑바로
+  const cream = patternOf('wallpaper', 'cream_floral'), warm = patternOf('floor', 'warm_wood');
+  assert.equal(cream.name, '크림 플로럴 벽지');
+  assert.equal(warm.name, '웜 원목 바닥');
+  const [cw, ch] = size(cream.wainscot.png);
+  assert.deepEqual([cw, ch], [512, 363]);
+  assert.ok(Math.abs(cream.wainscot.height - ch / cw * TILE_M) < 1e-9);
+  assert.ok(Math.abs(cream.wainscot.height - 3.4 / 4) < 0.01); // 벽(3.4 m) 아래 4분의 1
+  assert.equal(warm.angle, undefined);
+  // 세이지 몰딩 패널 벽지: 흰 가로 몰딩 띠 + 민트 회색 벽판이 벽 아래 3분의 1 · 위 몰딩 액자는 띠 ~ 천장 사이 딱 2줄 · 화이트워시 바닥은 판이 앞뒤로
+  const molding = patternOf('wallpaper', 'sage_molding_panel'), wash = patternOf('floor', 'whitewash_wood');
+  assert.equal(molding.name, '세이지 몰딩 패널 벽지');
+  assert.equal(wash.name, '화이트워시 원목 바닥');
+  const [mw, mh] = size(molding.wainscot.png);
+  assert.deepEqual([mw, mh], [512, 484]);
+  assert.ok(Math.abs(molding.wainscot.height - mh / mw * TILE_M) < 1e-9);
+  assert.ok(Math.abs(molding.wainscot.height - 3.4 / 3) < 0.01);
+  assert.equal(molding.rows, 2);
+  assert.equal(molding.baseboard, '#f2f2ec');
+  assert.equal(wash.angle, 90);
+  assert.equal(patternOf('wallpaper', 'sage_floral').rows, undefined); // 다른 벽지는 바닥부터 1.2 m 마다 그대로
   // 따로 팔기: 무늬마다 값이 있고 같은 부분 안에서 id 가 겹치지 않음
   for (const part of PARTS) assert.equal(new Set(patternsOf(part).map((p) => p.id)).size, patternsOf(part).length, part);
 });

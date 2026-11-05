@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { Housing } = await import('../src/game/housing.js');
+const { Housing, isDecoratableHome } = await import('../src/game/housing.js');
 
 const fail = (status, code, message = code, details) => Object.assign(new Error(message), { status, code, details });
 
@@ -163,4 +163,18 @@ test('wallpaper and floor paint retry with one key and map server errors', async
   assert.deepEqual([tile.ok, tile.wallpaperPattern, calls.at(-1)[2]], [true, 'pink_tile', 'pink_tile']);
   assert.notEqual(calls.at(-1)[1], calls[1][1]);
   assert.equal((await h.paint('sp1', 'stairs', null, 'wood_light')).message, '계단은 2층집부터 꾸밀 수 있어요');
+});
+
+// 가구점 놓아 보기 · 홈데코가 같은 기준으로 내 집을 고름: 내 부동산 목록에는 텃밭 · 짓는 중인 땅 · 파는 중인 매물도 섞여 있음
+//  (가구점은 예전에 spaceId 가 있는 첫 항목을 골라 텃밭이 먼저 오면 내 집을 못 불러왔음)
+test('꾸밀 수 있는 내 집: 지어진 · 쓰는 중인 집만 (텃밭 · 짓는 중 · 파는 중 · 공간 없음 빼고)', () => {
+  const home = { spaceId: 's1', status: 'ACTIVE', propertyClass: 'HOME', developmentStage: 'BUILT' };
+  assert.equal(isDecoratableHome(home), true);
+  assert.equal(isDecoratableHome({ ...home, developmentStage: undefined }), true); // 아파트 세대처럼 단계가 없는 집
+  assert.equal(isDecoratableHome({ ...home, propertyClass: 'FARM' }), false);
+  assert.equal(isDecoratableHome({ ...home, developmentStage: 'CONSTRUCTING' }), false);
+  assert.equal(isDecoratableHome({ ...home, status: 'LISTED' }), false);
+  assert.equal(isDecoratableHome({ ...home, spaceId: null }), false);
+  const mine = [{ ...home, spaceId: 'farm', propertyClass: 'FARM' }, { ...home, spaceId: 'land', developmentStage: 'LAND' }, home];
+  assert.deepEqual(mine.filter(isDecoratableHome).map((m) => m.spaceId), ['s1']);
 });

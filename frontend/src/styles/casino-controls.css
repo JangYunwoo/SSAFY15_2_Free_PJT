@@ -124,3 +124,4 @@
   .casino-enamel-ui.casino-enamel-ui.casino-enamel-ui button { transition: none; }
 }
 .casino-enamel-ui.reduced button { transition: none; }
+.casino-enamel-ui.casino-enamel-ui.casino-enamel-ui button.casino-exchange-max { min-width: 0; padding-inline: 4px; font-size: 12px; }

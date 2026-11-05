@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 class StoryFeatureControllerTest {
     @Test
     void exposesEveryIndependentFeatureSwitch() {
-        var properties = new StoryFeatureProperties(true, false, true, false, true, false, true);
+        var properties = new StoryFeatureProperties(true, false, true, false, true, true);
 
         var result = new StoryFeatureController(properties).features();
 
@@ -17,7 +17,6 @@ class StoryFeatureControllerTest {
                 "mapFog", true,
                 "placeDiscovery", false,
                 "firstVehicleReward", true,
-                "treasureCollection", false,
                 "contentTierGates", true));
     }
 }

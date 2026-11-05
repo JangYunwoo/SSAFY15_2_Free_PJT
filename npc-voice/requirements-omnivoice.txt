@@ -1,0 +1,5 @@
+transformers==5.15.1
+accelerate==1.14.0
+numpy==2.2.6
+soundfile==0.14.0
+pydub==0.25.1

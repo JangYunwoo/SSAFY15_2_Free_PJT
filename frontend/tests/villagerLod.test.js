@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { Villager } from '../src/game/npcs.js';
+import { Villager, buildVillagers, footGroundY } from '../src/game/npcs.js';
+import { adoptHostResident } from '../src/game/llmNpc.js';
+import { interactionProximity } from '../src/game/interactionZone.js';
 import { villagerUsesDetail } from '../src/game/villagerLod.js';
 
 const context = new Proxy({}, {
@@ -41,4 +43,79 @@ test('distant villagers use one proxy and restore their full avatar nearby', () 
   assert.equal(villager.lodProxy.visible, false);
   assert.ok(villager.lodParts.some((part) => part.visible));
   assert.equal(animations, 1);
+});
+
+test('disposing a distant villager removes its visible LOD proxy', () => {
+  const world = {
+    scene: new THREE.Scene(),
+    groundY: () => 0,
+    addCollider() {},
+  };
+  const host = {
+    name: 'test host',
+    tag: '#ffffff',
+    look: { type: 'human', shirt: '#8b6b52', pants: '#15151b', skin: '#d9a36f', hair: '#c8bea3' },
+  };
+  const villager = new Villager(world, host, 4, 6, 0);
+
+  villager.update(1 / 60, 1, { x: 40, z: 6 });
+  assert.equal(villager.lodProxy.visible, true, 'precondition: the old host is using its distant proxy');
+
+  villager.dispose();
+  assert.equal(villager.av.root.parent, null);
+  assert.equal(villager.lodProxy.parent, null, 'the replaced host must not leave an orphan proxy in the scene');
+});
+
+test('minigame interaction follows the visible host instead of the entrance marker', () => {
+  const item = { kind: 'minigame', game: 'bug', x: 0, z: 0, r: 1.6, label: 'start' };
+  const world = {
+    scene: new THREE.Scene(), villagers: [], interactables: [item], map: {},
+    groundY: () => 0, canWalkUnder: () => true, addCollider() {},
+  };
+
+  buildVillagers(world);
+
+  assert.equal(item.interactionAlsoAtHost, true);
+  assert.equal(interactionProximity(item, item.hostSpot), 0);
+  assert.equal(interactionProximity(item, { x: item.x, z: item.z }), 0, 'the existing minigame marker remains usable');
+});
+
+test('adopted minigame hosts ignore roaming schedules and remain at their entrance post', () => {
+  const item = { kind: 'minigame', game: 'locks', x: 0, z: 0, r: 1.7, label: 'start' };
+  const world = {
+    scene: new THREE.Scene(), villagers: [], interactables: [item], map: {}, spawn: { x: 0, z: 0 },
+    groundY: () => 0, canWalkUnder: () => true, addCollider() {}, removeCollider() {},
+  };
+  buildVillagers(world);
+  const home = { ...item.hostSpot };
+  const adopted = adoptHostResident(world, 'locks', {}, {
+    life: () => ({ x: 50, z: 50, heading: 0, moving: false, anim: 'stand' }),
+  });
+
+  adopted.npc.update(1, 1, { x: 0, z: 0 });
+
+  assert.equal(adopted.npc.x, home.x);
+  assert.equal(adopted.npc.z, home.z);
+  assert.equal(adopted.npc.av.root.visible, true);
+});
+
+test('adopted stage host keeps its stage height and dance instead of sinking to the ground', () => {
+  const dance = (av, dt, t, base) => { av.root.position.y = base.y + 0.01; };
+  const item = { kind: 'minigame', game: 'parade', x: 0, z: 3, r: 1.7, label: 'start', hostAt: { x: 0, z: 0, y: 0.5, face: 0, dance } };
+  const world = {
+    scene: new THREE.Scene(), villagers: [], interactables: [item], map: {}, spawn: { x: 0, z: 0 },
+    groundY: () => 0, canWalkUnder: () => true, addCollider() {}, removeCollider() {},
+  };
+  buildVillagers(world);
+  const adopted = adoptHostResident(world, 'parade', {});
+
+  adopted.npc.update(0.016, 1, { x: 0, z: 2 });
+
+  assert.ok(adopted.npc.av.root.position.y >= 0.5, `stage host stands on the stage (y=${adopted.npc.av.root.position.y})`);
+});
+
+test('villagers on a slope stand on the highest ground under their feet', () => {
+  const world = { groundY: (x) => x * 0.5 };
+  assert.ok(footGroundY(world, 0, 0) > 0, 'uphill side of the feet decides the height');
+  assert.equal(footGroundY({}, 0, 0), 0);
 });

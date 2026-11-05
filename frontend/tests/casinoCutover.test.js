@@ -188,9 +188,16 @@ test('pending retries cannot bypass quiescence and retain the first backup; comp
 
 test('CI executes the checked-out privileged wrapper instead of relying on an uninstalled repository copy', () => {
   const ci = readFileSync(new URL('../../.gitlab/ci/pipeline.yml', import.meta.url), 'utf8').split('deploy-ec2:')[1];
+  const wrapper = readFileSync(script, 'utf8');
   assert.match(ci, /GIT_STRATEGY: fetch/);
   assert.match(ci, /sudo bash "\$CI_PROJECT_DIR\/deploy\/roles\/ec2\/casino-cutover\.sh"/);
   assert.doesNotMatch(ci, /^    - \/usr\/local\/bin\/seoulisland-deploy\.sh$/m);
+  assert.match(wrapper, /git_server fetch origin master/);
+  assert.doesNotMatch(wrapper, /git_server fetch origin main/);
+  assert.match(wrapper, /DEPLOYER="\$\{CASINO_DEPLOYER:-\$SCRIPT_DIR\/seoulisland-deploy\.sh\}"/);
+  const deployer = readFileSync(new URL('../../deploy/roles/ec2/seoulisland-deploy.sh', import.meta.url), 'utf8');
+  assert.match(deployer, /git pull --ff-only origin master/);
+  assert.doesNotMatch(deployer, /git pull --ff-only origin main/);
 });
 
 

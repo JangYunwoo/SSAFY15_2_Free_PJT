@@ -159,8 +159,8 @@ class EconomyModelConsistencyTest {
                 .isFalse()
                 .isEqualTo(boolDefault(DailyCropSaleCap.class, "app.farm.sale-cap.enabled"))
                 .isEqualTo(ymlBool("FARM_SALE_DAILY_CAP"));
-        assertThat(model.at("/softCaps/DAILY_ACTIVE_SOFT/enabled").asBoolean()).as("DAILY_ACTIVE_SOFT_CAP 기본 켜짐 (정할 것 #3)")
-                .isTrue()
+        assertThat(model.at("/softCaps/DAILY_ACTIVE_SOFT/enabled").asBoolean()).as("DAILY_ACTIVE_SOFT_CAP 기본 꺼짐")
+                .isFalse()
                 .isEqualTo(boolDefault(DailyActiveIncomeSoftCap.class, "app.economy.daily-active-soft-cap.enabled"))
                 .isEqualTo(ymlBool("DAILY_ACTIVE_SOFT_CAP"));
         assertThat(JSON.convertValue(model.at("/softCaps/DAILY_ACTIVE_SOFT/reasons"), String[].class))

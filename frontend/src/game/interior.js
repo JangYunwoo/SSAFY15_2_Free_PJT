@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { Avatar, npcLook } from './character.js';
 import { box } from './world.js';
+import { loadShowroomDisplayCar } from './seoulBuildingModels.js';
 import { toonMat, basic, blobShadow } from './toon.js';
 import { plankTexture, signTexture } from './textures.js';
 import { makeFurniture, ghostOf } from './furniture.js';
@@ -25,12 +26,92 @@ import { fittingBooth, boothBackground } from './fittingBooth.js';
 import { homeLevel as levelOf, homeRoom, stairsRect } from './homeSites.js';
 import { pickStandSpot, seatAway, slideStep, PERSON_CLEAR } from './seatStand.js';
 import { decorMat, tileUv, TILE_M } from './homeDecor.js';
+import { angledEditFit } from './editCamera.js';
+
+const _clickRay = new THREE.Raycaster(), _clickAt = new THREE.Vector2(), _floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _clickHit = new THREE.Vector3();
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게 (넓힌 단독주택은 this.halfX · halfZ)
 const HALF_X = 4.6, HALF_Z = 3.6;
 export const FLOOR2_X = 200; // 2층 방 가운데 x (1층은 0)
 const WALL_H = 3.4;
 const _camPos = new THREE.Vector3(), _camLook = new THREE.Vector3(), _fPos = new THREE.Vector3(), _fLook = new THREE.Vector3();
+
+// ---------- 성수 옷가게 전신 마네킹 (얼굴 없는 아이보리 몸 + 옷 한 벌 · 앞 = +z) ----------
+//  플레이어 아바타(키 1.7 · character.js PROP.human)와 같은 비율: 큰 머리 2등신 · 종 모양 몸통 · A자 팔 · 짧은 다리
+//  치수는 Avatar(height 1.7) 관절 위치를 잰 값 (엉덩이 0.35 · 어깨 0.735 · 몸통 0.31~0.91 · 머리 중심 1.21 반지름 0.4)
+const MQ_SKIN = '#f3e6d6', MQ_STAND = '#3b3b44', MQ_GOLD = '#d9b26a';
+const MQ = { base: 0.05, hipX: 0.088, hip: 0.354, bodyY: [0.33, 0.9], bodyR: [0.16, 0.222], bodyZ: 0.84, shoulder: [0.165, 0.735], armA: 0.27, head: [1.207, 0.4] };
+function mqMesh(geo, color, x, y, z, parent, rot) {
+  const m = new THREE.Mesh(geo, toonMat(color));
+  m.position.set(x, y, z); if (rot) m.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0);
+  m.castShadow = true; parent.add(m);
+  return m;
+}
+const mqCyl = (rt, rb, h, color, x, y, z, p, rot) => mqMesh(new THREE.CylinderGeometry(rt, rb, h, 20), color, x, y, z, p, rot);
+const mqBall = (r, color, x, y, z, p, s) => { const m = mqMesh(new THREE.SphereGeometry(r, 20, 14), color, x, y, z, p); if (s) m.scale.set(...s); return m; };
+// 몸통 높이 y 에서의 반지름 (위가 좁은 종 모양) · 앞면 z
+const mqR = (y) => MQ.bodyR[1] + (MQ.bodyR[0] - MQ.bodyR[1]) * (y - MQ.bodyY[0]) / (MQ.bodyY[1] - MQ.bodyY[0]);
+const mqFront = (y, x = 0) => Math.sqrt(Math.max(0, mqR(y) ** 2 - x * x)) * MQ.bodyZ;
+
+/** outfit: 'casual' (베레모 · 노란 카디건 · 청바지 · 토트백) | 'dress' (선글라스 · 진주 목걸이 · 보라 원피스 · 리본 벨트 · 미니백) */
+function mannequin(outfit) {
+  const root = new THREE.Group(), dress = outfit === 'dress';
+  const top = dress ? '#c3a6ff' : '#ffd166', legs = dress ? MQ_SKIN : '#5b7fb5', shoes = dress ? '#ff8fa3' : '#ffffff';
+  // 받침: 둥근 판 + 금색 테 (머리가 커서 판도 넓게)
+  mqCyl(0.36, 0.38, MQ.base, MQ_STAND, 0, MQ.base / 2, 0, root);
+  mqMesh(new THREE.TorusGeometry(0.37, 0.012, 6, 36), MQ_GOLD, 0, MQ.base, 0, root, [Math.PI / 2, 0, 0]);
+  const g = new THREE.Group(); g.position.y = MQ.base; root.add(g); // 이 안은 플레이어와 같은 높이 (발바닥 = 0)
+  // 짧은 다리 · 신발
+  for (const sx of [-1, 1]) {
+    mqCyl(0.066, 0.058, MQ.hip, legs, sx * MQ.hipX, MQ.hip / 2 + 0.03, 0, g);
+    mqBall(0.075, shoes, sx * MQ.hipX, 0.045, 0.05, g, [1, 0.62, 1.5]);
+  }
+  // 종 모양 몸통 (앞뒤로 조금 납작) · 목 · 얼굴 없는 큰 머리
+  const [y0, y1] = MQ.bodyY;
+  mqCyl(MQ.bodyR[0], MQ.bodyR[1], y1 - y0, top, 0, (y0 + y1) / 2, 0, g).scale.z = MQ.bodyZ;
+  mqBall(MQ.bodyR[0], top, 0, y1, 0, g, [1, 0.35, MQ.bodyZ]); // 둥근 어깨선
+  mqCyl(0.06, 0.07, 0.08, MQ_SKIN, 0, y1 + 0.02, 0, g);
+  const [hy, hr] = MQ.head;
+  mqBall(hr, MQ_SKIN, 0, hy, 0, g, [1.03, 1, 0.93]);
+  // 팔: 소매 (윗팔) + 아이보리 아래팔 · 장갑 같은 둥근 손 (A자로 벌림)
+  const hand = [];
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Group(); arm.position.set(sx * MQ.shoulder[0], MQ.shoulder[1], 0); arm.rotation.z = sx * MQ.armA; g.add(arm);
+    mqBall(0.058, top, 0, 0, 0, arm);
+    mqCyl(0.056, 0.05, 0.19, top, 0, -0.095, 0, arm);
+    mqCyl(0.045, 0.04, 0.17, MQ_SKIN, 0, -0.27, 0, arm);
+    mqBall(0.055, MQ_SKIN, 0, -0.37, 0, arm);
+    hand[sx] = [sx * (MQ.shoulder[0] + 0.37 * Math.sin(MQ.armA)), MQ.shoulder[1] - 0.37 * Math.cos(MQ.armA)];
+  }
+  const eyeY = hy - 0.05, faceZ = hr * 0.93; // 사람 눈 높이 (머리 중심 조금 아래) · 얼굴 앞면
+  if (dress) {
+    // 플레어 치마 · 치맛단 띠 · 리본 벨트 · 진주 목걸이 · 선글라스 · 오른손에 든 미니백
+    mqCyl(0.205, 0.29, 0.3, top, 0, 0.35, 0, g).scale.z = 0.86;
+    mqCyl(0.29, 0.29, 0.025, '#a98be6', 0, 0.2, 0, g).scale.z = 0.86;
+    const bY = 0.5, bz = mqFront(bY);
+    mqCyl(mqR(bY) + 0.006, mqR(bY) + 0.006, 0.045, '#ffffff', 0, bY, 0, g).scale.z = MQ.bodyZ;
+    for (const sx of [-1, 1]) box(0.08, 0.06, 0.03, '#ffffff', sx * 0.045, bY, bz + 0.01, g).rotation.z = sx * 0.4;
+    mqBall(0.022, '#ffffff', 0, bY, bz + 0.02, g);
+    for (let i = 0; i < 11; i++) { const a = Math.PI * (0.1 + 0.8 * i / 10), x = Math.cos(a) * 0.13, y = 0.84 - Math.sin(a) * 0.1; mqBall(0.018, '#fffdf5', x, y, mqFront(y, x) + 0.01, g); }
+    for (const sx of [-1, 1]) box(0.15, 0.085, 0.03, '#2b2b33', sx * 0.11, eyeY, faceZ - 0.02, g).rotation.y = sx * 0.28;
+    box(0.06, 0.02, 0.03, '#2b2b33', 0, eyeY + 0.02, faceZ, g);
+    const [hx, hy2] = hand[1];
+    box(0.17, 0.13, 0.07, '#ff8fa3', hx + 0.02, hy2 - 0.1, 0.02, g).rotation.z = -0.1;
+    mqMesh(new THREE.TorusGeometry(0.05, 0.009, 6, 16, Math.PI), MQ_GOLD, hx + 0.02, hy2 - 0.035, 0.02, g, [0, 0, -0.1]);
+  } else {
+    // 흰 티 (카디건 앞섶 사이) · 단추 · 주머니 · 청바지 허리 · 베레모 · 왼팔에 건 토트백
+    box(0.1, 0.42, 0.02, '#ffffff', 0, 0.6, mqFront(0.6), g);
+    for (let i = 0; i < 4; i++) { const y = 0.42 + i * 0.1; mqBall(0.015, '#c98b2b', 0.07, y, mqFront(y, 0.07) + 0.005, g); }
+    for (const sx of [-1, 1]) box(0.09, 0.07, 0.02, '#f2b84b', sx * 0.12, 0.42, mqFront(0.42, 0.12), g).rotation.y = sx * 0.55;
+    mqCyl(MQ.bodyR[1] + 0.004, MQ.bodyR[1] + 0.004, 0.05, '#2f4a73', 0, y0 + 0.01, 0, g).scale.z = MQ.bodyZ;
+    mqBall(hr * 0.98, '#e86a6a', 0.03, hy + hr * 0.72, 0, g, [1.05, 0.36, 1.05]).rotation.z = -0.25;
+    mqBall(0.022, '#e86a6a', -0.005, hy + hr * 0.72 + 0.14, 0, g);
+    const [hx, hy2] = hand[-1];
+    box(0.07, 0.25, 0.22, '#efe3c8', hx - 0.04, hy2 - 0.02, 0, g).rotation.z = 0.12;
+    mqMesh(new THREE.TorusGeometry(0.11, 0.01, 6, 20, Math.PI), '#c9a46a', hx - 0.025, hy2 + 0.1, 0, g, [0, Math.PI / 2, 0.12]);
+  }
+  return root;
+}
 
 // 가게 판(#shopPanel)이 덮지 않는 화면 빈 곳: 가운데(NDC x, y)와 화면에서 차지하는 비율(w, h)
 //  style.css: 넓은 화면은 왼쪽, 760px 이하는 아래에 붙음
@@ -133,7 +214,10 @@ export class Interior {
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
     this.editMode = false;
     this.editBlend = 0;
+    this.editAngle = Math.PI / 4; // 집 꾸미기 시점: 바로 위가 아니라 앞 위 45도에서 비스듬히 (가구 앞모습이 보이게) · 0 이면 위에서
+    this.editInset = 0; // 비스듬한 꾸미기 시점에서 화면 왼쪽을 가린 판의 몫 (0..1 · 가구점 놓아 보기) → 남은 곳에 방이 꽉 차게
     this.editFocus = { x: 0, z: 0 };
+    this.draft = false; // 회원 집 가구 배치: 놓을 때마다 저장하지 않고 모아 두었다가 한 번에 확정 (engine.commitHomeEdit)
     this.colliders = [];
     this.spots = [];
     this.buildRoom();
@@ -200,11 +284,13 @@ export class Interior {
       this.signMesh = m;
     }
     // 입구 벽: 겉모습 문·창을 안에서 본 모습 (interiorEntrance.js) · 창턱 꽃 상자는 걷기 막음
+    const frontFrom = S.children.length;
     if (this.front) {
       this.colliders.push(...entranceWall(S, { halfX: this.halfX, halfZ: this.halfZ, wall: info.wall, accent: this.baseboard, front: this.front,
         doorArt: this.decor.door ? decorMat(this.decor.door) : null }));
       this.wallpaper(0, this.halfZ + 0.199, this.halfX * 2 + 0.4, Math.PI); // 입구 벽 안쪽 면 (문 · 창은 그 앞)
     }
+    this.frontParts = S.children.slice(frontFrom); // 꾸미기(앞 위 45도 시점) 중에는 숨김 — 앞 벽이 방 앞쪽 바닥 · 가구를 가림
     if (this.floors > 1) this.buildUpstairs();
   }
   // 무늬 벽지 한 면: 벽 안쪽 면에 붙인 판 (x, z: 판 가운데 · w: 폭 · ry: 방 안쪽을 보게 돌리는 각) — 타일 줄은 바닥에서 시작
@@ -213,10 +299,15 @@ export class Interior {
     const pat = this.decor.wallpaper;
     if (!pat) return;
     this.wallMat ||= decorMat(pat, { tiled: true });
-    const m = new THREE.Mesh(tileUv(new THREE.PlaneGeometry(w, WALL_H), { origin: [-w / 2, -WALL_H / 2] }), this.wallMat);
+    const ws = pat.wainscot, wallGeo = tileUv(new THREE.PlaneGeometry(w, WALL_H), { origin: [-w / 2, -WALL_H / 2] });
+    // rows (세이지 몰딩 패널 벽지): 위 무늬를 벽판 위 ~ 천장 사이에 딱 rows 줄로 (몰딩 액자가 띠 · 천장에 잘리지 않게) — 가로는 그대로 TILE_M
+    if (pat.rows && ws) {
+      const uv = wallGeo.attributes.uv, rowH = (WALL_H - ws.height) / pat.rows;
+      for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) * TILE_M - ws.height) / rowH);
+    }
+    const m = new THREE.Mesh(wallGeo, this.wallMat);
     m.position.set(x, WALL_H / 2, z); m.rotation.y = ry; this.scene.add(m);
     // 벽판 (세이지 플로럴 벽지 등): 벽 아래 height m · 가로로만 반복 (그림 세로 한 장 = height) · 무늬 판 바로 앞
-    const ws = pat.wainscot;
     if (!ws) return;
     this.wainscotMat ||= decorMat(ws, { tiled: 'x' });
     const geo = tileUv(new THREE.PlaneGeometry(w, ws.height), { origin: [-w / 2, -ws.height / 2] }), uv = geo.attributes.uv;
@@ -274,10 +365,12 @@ export class Interior {
     // 2층 방: 같은 크기 · 조금 더 밝은 벽 · 앞벽에 창 · 계단 구멍(난간) — 내려가기는 구멍 앞에서 E
     const cx = FLOOR2_X, wall2 = info.wall, floor2 = this.customFloor || '#e8c9a0';
     this.buildShell(cx, floor2, wall2, this.baseboard);
+    const frontFrom = S.children.length; // 2층 앞 벽 · 걸레받이 · 창 (꾸미기 중에는 숨김)
     box(hx * 2 + 0.6, WALL_H, 0.3, wall2, cx, WALL_H / 2, hz + 0.35, S);
     this.wallpaper(cx, hz + 0.199, hx * 2 + 0.4, Math.PI);
     box(hx * 2 + 0.6, 0.25, 0.32, this.baseboard, cx, 0.12, hz + 0.32, S);
     for (const fx of [-2.2, 2.2]) { box(1.6, 1.1, 0.1, '#ffffff', cx + fx, 1.9, hz + 0.18, S); box(1.42, 0.92, 0.08, '#bfe6f7', cx + fx, 1.9, hz + 0.12, S); }
+    this.frontParts.push(...S.children.slice(frontFrom));
     const hole = new THREE.Mesh(new THREE.PlaneGeometry(st.x1 - st.x0, st.z1 - st.z0), toonMat('#7a5a3c'));
     hole.rotation.x = -Math.PI / 2; hole.position.set(cx + (st.x0 + st.x1) / 2, 0.01, (st.z0 + st.z1) / 2); S.add(hole);
     box(0.08, 0.9, st.z1 - st.z0, rail, cx + st.x0, 0.45, (st.z0 + st.z1) / 2, S);
@@ -299,6 +392,7 @@ export class Interior {
     this.player.position.set(x, 0, st.z1 + 0.7);
     this.yaw = 0; this.player.rotation.y = 0;
     this.editFocus = { x: 0, z: 0 };
+    if (this.editMode && this.editInset) this.aimEdit(this.editInset); // 판이 가린 왼쪽 몫은 새 층에서도 그대로
     this.camPos = null; this.camLook = null; this.editBasePos = null; this.editBaseLook = null; // 새 층에서 카메라 바로 잡음
     this.view?.reroom();
     return true;
@@ -319,29 +413,11 @@ export class Interior {
   // ---------- 가게별 꾸밈 ----------
   build_boutique() {
     const S = this.scene;
-    // 옷걸이 행거 + 진열된 옷
-    for (const sx of [-1, 1]) {
-      const x = sx * 3.3;
-      for (const dz of [-1.2, 1.2]) box(0.08, 1.7, 0.08, '#3b3b44', x, 0.85, dz, S);
-      box(0.06, 0.06, 2.5, '#3b3b44', x, 1.7, 0, S);
-      const tops = Object.values(ITEMS).filter((it) => it.kind === 'top');
-      for (let i = 0; i < 4; i++) {
-        const it = tops[(i + (sx > 0 ? 4 : 0)) % tops.length];
-        box(0.12, 0.8, 0.6, it.colors[0], x, 1.2, -0.9 + i * 0.6, S);
-      }
-      this.rect(x - 0.3, x + 0.3, -1.4, 1.4);
+    // 전신 마네킹 2개 — 가운데 시야를 가리지 않게 양옆 벽 쪽에서 방 가운데를 봄 (행거 · 거울은 없앰)
+    for (const [x, z, outfit] of [[-3.7, 0.3, 'casual'], [3.7, 0.3, 'dress']]) {
+      const g = mannequin(outfit); g.position.set(x, 0, z); g.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; S.add(g);
+      this.colliders.push({ x0: x - 0.4, x1: x + 0.4, z0: z - 0.4, z1: z + 0.4 });
     }
-    // 마네킹 2개 (모자·안경)
-    for (const [x, z, col] of [[-1.7, 0.6, '#ffd166'], [1.7, 0.6, '#c3a6ff']]) {
-      const g = new THREE.Group(); g.position.set(x, 0, z); S.add(g);
-      box(0.5, 0.08, 0.5, '#3b3b44', 0, 0.04, 0, g);
-      box(0.06, 0.9, 0.06, '#3b3b44', 0, 0.5, 0, g);
-      box(0.5, 0.65, 0.32, col, 0, 1.2, 0, g);
-      const h = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), toonMat('#fff8ec')); h.position.y = 1.75; g.add(h);
-      this.colliders.push({ x0: x - 0.35, x1: x + 0.35, z0: z - 0.35, z1: z + 0.35 });
-    }
-    // 큰 거울
-    box(0.9, 1.8, 0.1, '#e9b98f', -3.6, 1.0, -3.2, S); box(0.75, 1.6, 0.06, '#e6f6ff', -3.6, 1.0, -3.13, S);
   }
   build_clinic() {
     const S = this.scene;
@@ -374,16 +450,23 @@ export class Interior {
   build_cardealer() {
     const S = this.scene;
     // 쇼룸: 양옆 돌림판 위 전시 차 2대
-    for (const [x, col] of [[-3.0, '#ffd166'], [3.0, '#7bc8f6']]) {
+    for (const [x, col, bay] of [[-3.0, '#ffd166', 'CENTER'], [3.0, '#7bc8f6', 'UPPER']]) {
       const g = new THREE.Group(); g.position.set(x, 0, 0.6); g.rotation.y = x < 0 ? 0.5 : -0.5; S.add(g);
       const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.3, 0.12, 32), toonMat('#ffffff')); disc.position.y = 0.06; g.add(disc);
-      box(1.7, 0.42, 0.82, col, 0, 0.5, 0, g);
-      box(0.95, 0.38, 0.74, col, -0.1, 0.88, 0, g);
-      for (const sx of [-1, 1]) box(0.4, 0.26, 0.76, '#bfe6f7', -0.1 + sx * 0.24, 0.9, 0, g);
+      const fallback = new THREE.Group(); g.add(fallback);
+      box(1.7, 0.42, 0.82, col, 0, 0.5, 0, fallback);
+      box(0.95, 0.38, 0.74, col, -0.1, 0.88, 0, fallback);
+      for (const sx of [-1, 1]) box(0.4, 0.26, 0.76, '#bfe6f7', -0.1 + sx * 0.24, 0.9, 0, fallback);
       for (const dx of [-0.55, 0.55]) for (const dz of [-0.42, 0.42]) {
         const w = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 14), toonMat('#3b3b44'));
-        w.rotation.x = Math.PI / 2; w.position.set(dx, 0.22, dz); g.add(w);
+        w.rotation.x = Math.PI / 2; w.position.set(dx, 0.22, dz); fallback.add(w);
       }
+      loadShowroomDisplayCar(bay, col).then((car) => {
+        car.position.y = 0.12;
+        fallback.removeFromParent();
+        fallback.traverse((part) => { if (part.geometry && !part.geometry.userData.shared) part.geometry.dispose(); });
+        g.add(car);
+      }).catch(() => {}); // 모델을 못 불러오면 기존 전시 차를 보여 준다.
       this.rect(x - 1.3, x + 1.3, -0.7, 1.9);
     }
   }
@@ -468,6 +551,7 @@ export class Interior {
       this.furnRoot.add(g);
       return { h, g, it, on };
     }).filter(Boolean);
+    this.ticking = this.furn.filter((f) => f.g.userData.tick); // 움직이는 가구 (벽난로 불꽃 …): 모형이 userData.tick(t) 를 달아 둠
   }
   // 소품 h 를 받치는 가구 { h, it, shelf, y, shelves } (같은 층 · 칸이 받침 칸 안에 다 들어감 · furnitureMount.surfaceUnder) 또는 null
   surfaceOf(it, h, layout = this.layout) {
@@ -546,7 +630,7 @@ export class Interior {
     if (!this.placing?.from || this.placementSaving) return false;
     this.placementSaving = true;
     try {
-      if (this.propertyId) {
+      if (this.propertyId && !this.draft) {
         const saved = await this.onLayout?.(this.layout);
         if (saved?.ok === false) {
           this.lastPlacementError = saved.message;
@@ -573,8 +657,8 @@ export class Interior {
       this.lastPlacementError = max && this.layout.length >= max ? `이 집에는 가구를 ${max}개까지 놓을 수 있어요`
         : this.propertyId ? placementError(next.itemId, next.x, next.z, next.rot, this.floorLayout(), this.placementLimits, next.shelf) : layoutError([...this.layout, next]);
       if (this.lastPlacementError) return false;
-      this.placementSaving = true;
-      try {
+      if (!this.draft) this.placementSaving = true;
+      if (!this.draft) try {
         const saved = await this.onLayout?.([...this.layout, next]);
         if (saved?.ok === false) {
           this.lastPlacementError = saved.message;
@@ -599,8 +683,42 @@ export class Interior {
     this.rebuildFurniture();
     this.startPlacing(f.h.itemId, f.h);
   }
-  pickFurnitureAt(x, y) {
-    if (!this.editMode || this.placing) return null;
+  // 비스듬한 꾸미기 시점의 카메라 거리 · 바라보는 곳 (editCamera.angledEditFit) — 화면 비율 · 방 크기가 같으면 다시 셈하지 않음
+  angledEditFit() {
+    const cam = this.camera, key = `${cam.aspect}|${cam.fov}|${this.editAngle}|${this.halfX}|${this.halfZ}|${this.editInset}`;
+    if (this.editFitKey !== key) {
+      this.editFitKey = key;
+      this.editFit = angledEditFit({ aspect: cam.aspect, fov: cam.fov, angle: this.editAngle, halfX: this.halfX, halfZ: this.halfZ, wallH: WALL_H, inset: this.editInset || 0 });
+    }
+    return this.editFit;
+  }
+  // 꾸미기 중 화면 클릭 (x, y: -1..1): 놓는 중인 가구를 그 바닥으로 (비스듬한 시점이라 바닥 평면과 만나는 곳) · 선반장 위면 빈 단
+  movePlacingTo(x, y) {
+    const p = this.placing;
+    if (!this.editMode || !p || !this.propertyId) return false;
+    this.camera.updateMatrixWorld();
+    _clickRay.setFromCamera(_clickAt.set(x, y), this.camera);
+    if (!_clickRay.ray.intersectPlane(_floorPlane, _clickHit)) return false;
+    Object.assign(p, clampPlacementCenter(p.it.id, Math.round((_clickHit.x - this.ox) * 4) / 4, Math.round(_clickHit.z * 4) / 4, p.rot, this.placementLimits));
+    p.shelf = Math.max(0, fitShelf(p.it.id, p.x, p.z, p.rot, this.floorLayout(), this.placementLimits, p.shelf));
+    return true;
+  }
+  // 꾸미기 판이 가린 화면 왼쪽 몫 (0..1): 방을 판 옆 남은 곳에 꽉 차게 · 가운데로 (가구점 놓아 보기 FurnitureTryRoom.aim 과 같음)
+  //  꾸미기 카메라는 editFocus 를 두 번 더함 (보간 목표 + WASD 이동량) → 보이는 가로 폭의 inset/4 만큼
+  aimEdit(inset) {
+    this.editInset = inset;
+    const dist = this.angledEditFit().d * (this.editZoom || 1);
+    this.editFocus.x = -inset / 4 * 2 * dist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.aspect;
+  }
+  // 꾸미기 중 놓는 가구를 방에서 뺌 (옮기던 가구도 → 회원 집 한 번에 확정 배치)
+  discardPlacing() {
+    const p = this.placing; if (!p || this.placementSaving) return;
+    this.scene.remove(p.ghost);
+    this.placing = null;
+  }
+  // evenPlacing: 놓는 중에도 놓인 가구를 고름 (회원 집 한 번에 확정 배치: 지금 가구를 그 자리에 두고 다른 가구를 집음)
+  pickFurnitureAt(x, y, evenPlacing = false) {
+    if (!this.editMode || (this.placing && !evenPlacing)) return null;
     this.camera.updateMatrixWorld();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(x, y), this.camera);
@@ -706,6 +824,7 @@ export class Interior {
   //  stick: 모바일 조이스틱 { x: 오른쪽, y: 앞 } (키를 안 누를 때만)
   update(dt, t, keys, busy, mirror = null, stick = null) {
     if (this.drum) this.drum.rotation.y = t * 0.9;
+    if (this.ticking) for (const f of this.ticking) f.g.userData.tick(t);
     const seat = this.homeSeat, slide = !seat && this.seatSlide;
     if (seat) this.player.position.set(seat.x, (seat.seatH - this.seatDrop) * (this.avatar.seatW || 0), seat.z); // 엉덩이가 좌석 윗면에
     if (slide) { // 일어서는 중: 짧게 미끄러져 선 곳으로 (그 사이엔 걷지 않음)
@@ -767,10 +886,10 @@ export class Interior {
       const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
       const height = Math.max(9, (this.halfZ * 2 + 0.5) / (2 * Math.tan(halfFov)),
         (this.halfX * 2 + 0.5) / (2 * this.camera.aspect * Math.tan(halfFov))) * 1.35 * 1.5 * (this.editZoom || 1); // editZoom: 가구점 놓아 보기는 더 가까이
-      if (this.editAngle) { // editAngle: 위가 아니라 앞 위에서 비스듬히 (가구점 놓아 보기 · 내려다보는 각도 rad) · 뒷벽 가구가 보이게 조금 안쪽을 봄
-        const a = this.editAngle, aim = -this.halfZ * 0.15;
-        wantPos = _camPos.set(this.editFocus.x + this.ox, height * Math.sin(a), this.editFocus.z + aim + height * Math.cos(a));
-        wantLook = _camLook.set(this.editFocus.x + this.ox, 0.4, this.editFocus.z + aim);
+      if (this.editAngle) { // editAngle: 위가 아니라 앞 위에서 비스듬히 (내려다보는 각도 rad) · 방(바닥 + 벽)이 화면에 꽉 차는 거리 · 위아래 가운데
+        const a = this.editAngle, { d, aim } = this.angledEditFit(), dist = d * (this.editZoom || 1);
+        wantPos = _camPos.set(this.editFocus.x + this.ox, dist * Math.sin(a), this.editFocus.z + aim + dist * Math.cos(a));
+        wantLook = _camLook.set(this.editFocus.x + this.ox, 0, this.editFocus.z + aim);
       } else {
         wantPos = _camPos.set(this.editFocus.x + this.ox, height, this.editFocus.z);
         wantLook = _camLook.set(this.editFocus.x + this.ox, 0, this.editFocus.z);
@@ -832,6 +951,8 @@ export class Interior {
     }
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
+    const hideFront = topDown && !!this.editAngle; // 비스듬히 꾸미는 중: 앞 벽을 숨겨 방 앞쪽까지 보이게
+    if (this.frontHidden !== hideFront) { this.frontHidden = hideFront; for (const m of this.frontParts || []) m.visible = !hideFront; }
     // 1인칭: 머리만 숨김 (몸·손은 보임) · 눈앞 가구가 잘리지 않게 near 를 당김 · 좁은 방이 답답하지 않게 시야를 넓힘
     const fpT = camMode === 'follow' ? this.view.fpT : 0, fpSeen = (this.fpSeen = fpT >= 0.5);
     this.player.visible = !this.editMode;

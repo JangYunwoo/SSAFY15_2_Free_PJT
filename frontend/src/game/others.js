@@ -38,7 +38,7 @@ import { CAR_SCALE } from './car.js';
 import { BETTING_STATIONS } from './casinoRouletteInstallation.js';
 import { SEEN_ON_ISLAND } from './islandPresence.js';
 import { EMOTES, emoteSecs, emoteNow } from './emotes.js';
-import { REMOTE_LOD, remoteAnimationInterval, remoteCrowdPlan, remoteLodAt, remoteTransformInterval } from './remoteLod.js';
+import { REMOTE_LOD, remoteAnimationInterval, remoteCrowdLod, remoteCrowdPlan, remoteLodAt, remoteTransformInterval } from './remoteLod.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, NPC_BUBBLE_SECS = 8; // 감정 표현 말풍선 시간은 emotes.js secs
@@ -71,7 +71,7 @@ export class Others {
   }
   add(p) {
     if (this.list.has(p.id)) this.remove(p.id);
-    const r = { id: p.id, name: p.name, member: p.m || null, vk: p.vk || null, look: p.look, buf: [], anim: 'idle', place: 'world', emote: null, boat: null, away: !!p.aw };
+    const r = { id: p.id, name: p.name, member: p.m || null, vk: p.vk || null, look: p.look, buf: [], anim: 'idle', place: 'world', emote: null, boat: null, away: !!p.aw, riderHidden: !!p.rh };
     r.av = this.makeAvatar(p.look);
     r.tag = this.makeTag(p.name);
     if (r.member) { // 🚨 회원의 말풍선: 오른쪽 클릭 · 길게 누르기 → 신고
@@ -132,6 +132,10 @@ export class Others {
   }
   // 자리 비움 💤 (그 주민 탭이 뒤로 감). 모르는 주민이면 무시
   away(id, on) { const r = this.list.get(id); if (r) { r.away = !!on; this.publish(true); } }
+  riderVisibility(id, hidden) {
+    const r = this.list.get(id);
+    if (r) { r.riderHidden = !!hidden; r.lodUpdateAt = 0; }
+  }
   // 주민이 탈 차를 바꿈 (v: { id, glb, tpl } 또는 null = 기본 차). 모르는 주민이면 무시
   vehicle(id, v) { this.list.get(id)?.car.setVehicle(v ?? null); }
   // 주민이 그린 탈것을 소환 · 내림 · 꾸밈 (dv: { id, r } 또는 null). 모르는 주민이면 무시
@@ -174,12 +178,12 @@ export class Others {
     const av = r.av, proxy = av.lodProxy;
     if (!proxy) return;
     const far = lod === REMOTE_LOD.FAR && !r.on && av.root.visible;
-    proxy.visible = far;
+    proxy.visible = far && !av.riderHidden;
     if (syncTransform) {
       proxy.position.copy(av.root.position);
       proxy.scale.copy(av.root.scale);
     }
-    av.lodParts.forEach((part, i) => { part.visible = far ? false : (!r.on && av.lodPartVisibility[i]); });
+    av.lodParts.forEach((part, i) => { part.visible = far ? false : (!r.on && !av.riderHidden && av.lodPartVisibility[i]); });
     const shadows = lod === REMOTE_LOD.NEAR;
     if (r.lodShadow === shadows) return;
     r.lodShadow = shadows;
@@ -226,7 +230,9 @@ export class Others {
     } else if (tag.label.isConnected) tag.label.remove();
   }
   bubble(id, text, secs, emoji) {
-    const tag = id === this.me.id ? this.me.tag : this.list.get(id)?.tag;
+    const resident = this.list.get(id);
+    // 동승자는 별도 이름표가 없으므로 운전자 차량 위의 말풍선을 함께 쓴다.
+    const tag = id === this.me.id ? this.me.tag : (resident?.on ? this.list.get(resident.on)?.tag : resident?.tag);
     if (!tag) return;
     tag.bubble.textContent = text;
     tag.bubble.classList.toggle('emoji', emoji);
@@ -239,7 +245,7 @@ export class Others {
 
   // show: 섬 화면일 때만 true · me: 내 위치(내 말풍선용)
   //  room: 같이 들어가는 방 안 (그 장소 주민만 방 좌표 그대로 · 몸 크기 1) — 부동산 방문 space:<id> · 카지노 shop:casino
-  update(dt, t, camera, { show, me, meVisible = true, localCar = null, fps = 60, space = null, room = space ? `space:${space}` : null, scene = this.world.scene, seatHAt = null }) {
+  update(dt, t, camera, { show, me, meVisible = true, localCar = null, localRiderHidden = false, fps = 60, space = null, room = space ? `space:${space}` : null, scene = this.world.scene, seatHAt = null }) {
     const now = performance.now();
     this.layer?.classList.toggle('hidden', !show);
     camera.updateMatrixWorld();
@@ -268,11 +274,10 @@ export class Others {
     for (const r of this.list.values()) {
       const root = r.av.root;
       const previousDistance = me ? Math.hypot(root.position.x - me.x, root.position.z - me.z) : Infinity;
-      let updateLod = room ? REMOTE_LOD.NEAR : remoteLodAt(previousDistance, fps);
-      if (crowdPlan?.get(r.id)?.detailed === false) updateLod = REMOTE_LOD.FAR;
+      const updateLod = remoteCrowdLod(room ? REMOTE_LOD.NEAR : remoteLodAt(previousDistance, fps), crowdPlan?.get(r.id)?.detailed);
       const transformInterval = remoteTransformInterval(updateLod);
       const stateChanged = r.renderAnim !== r.anim || r.renderPlace !== r.place || r.renderShow !== show
-        || r.renderAway !== r.away || r.renderEmoteAt !== r.emote?.at;
+        || r.renderAway !== r.away || r.renderEmoteAt !== r.emote?.at || r.renderRiderHidden !== r.riderHidden;
       const urgent = !!room || hasRiders || !!r.on || r.anim === 'fish' || previousDistance <= 8;
       const transformNow = urgent || !transformInterval || !r.renderPose || stateChanged || now >= (r.lodUpdateAt || 0);
       let s = hasRiders ? r.framePose : r.renderPose;
@@ -284,6 +289,7 @@ export class Others {
         r.renderShow = show;
         r.renderAway = r.away;
         r.renderEmoteAt = r.emote?.at;
+        r.renderRiderHidden = r.riderHidden;
         r.lodUpdateAt = transformInterval ? now + transformInterval * 1000 : now;
       }
       if (!hasRiders) r.carNow = s?.c ?? null;
@@ -293,11 +299,11 @@ export class Others {
       root.scale.setScalar(room ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
       const onIsland = room ? r.place === room : SEEN_ON_ISLAND.has(r.place);
       if (s && (hasRiders || transformNow)) root.position.set(s.x, s.y, s.z);
-      // 운전자는 운전석에 보이고, 동승자는 숨긴다. 위치는 이름표·미니맵·거리 계산용으로 계속 차를 따라간다.
-      r.av.setRiderHidden(!!r.on);
       // 동승자가 받는 빠른 차 자세(rc)는 일반 state보다 먼저 움직인다. 운전자 몸도 같은 자세를 써야
       // 차와 동승자만 앞서고 원래 운전자가 뒤따라오는 것처럼 보이지 않는다.
       const drivingCar = !r.on && shownCar?.d ? shownCar : null;
+      // 몸만 숨긴다. root 는 이름표·미니맵 좌표로 유지하고 차는 계속 렌더링한다.
+      r.av.setRiderHidden(!!r.on || (!!drivingCar && r.riderHidden));
       if (drivingCar) {
         const y = this.world.levelY ? this.world.levelY(drivingCar.x, drivingCar.z, root.position.y) : this.world.groundY(drivingCar.x, drivingCar.z);
         root.position.set(drivingCar.x, y, drivingCar.z);
@@ -312,8 +318,7 @@ export class Others {
       const distance = me ? Math.hypot(root.position.x - me.x, root.position.z - me.z) : Infinity;
       const far = distance > HIDE_FAR;
       root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
-      let lod = room ? REMOTE_LOD.NEAR : remoteLodAt(distance, fps);
-      if (crowdPlan?.get(r.id)?.detailed === false) lod = REMOTE_LOD.FAR;
+      const lod = remoteCrowdLod(room ? REMOTE_LOD.NEAR : remoteLodAt(distance, fps), crowdPlan?.get(r.id)?.detailed);
       const animationInterval = remoteAnimationInterval(lod);
       const animateNow = root.visible && (stateChanged || !animationInterval || !r.lodAnimateAt || now >= r.lodAnimateAt);
       const animationDt = animateNow ? Math.min(0.15, animationInterval && r.lodAnimateAt ? animationInterval : dt) : 0;
@@ -367,16 +372,20 @@ export class Others {
       const shownName = heart + (riders.has(r.id) ? `🚗 ${fullName} · ${riders.get(r.id)}` : fullName);
       this.renderNameTag(r.tag.label, title, shownName, !!racingTitle?.custom);
       this.styleTitle(r.tag.label, racingTitle);
-      // 동승자 이름은 운전자 이름표·동승 HUD에서만 보여 주고 별도 이름표는 숨긴다.
-      this.placeTag(r.tag, root.position, camera, root.visible && !r.on, now, me, !!room);
+      // 숨긴 운전자의 이름·대화는 차량 지붕 중앙에. 동승자 이름과 대화도 이 이름표에 합쳐진다.
+      const carTag = !!drivingCar && r.riderHidden && r.car.root.visible;
+      const tagPos = carTag ? r.car.root.position : root.position;
+      const tagHeight = carTag ? Math.max(1.5, bodyTop(r.car.body) + 0.25) : undefined;
+      this.placeTag(r.tag, tagPos, camera, root.visible && !r.on, now, me, !!room, tagHeight);
     }
     if (this.me.tag) {
       const { text: ownTitle, style: ownStyle } = nameTagTitle(this.me.name);
       this.renderNameTag(this.me.tag.label, ownTitle, this.me.name, !!ownStyle?.custom);
-      this.me.tag.label.hidden = !(ownTitle || ownStyle?.custom);
+      this.me.tag.label.hidden = !localRiderHidden && !(ownTitle || ownStyle?.custom);
       this.styleTitle(this.me.tag.label, ownStyle);
       this.me.tag.zzz.hidden = !this.me.away; // 개발 서버 F8 졸기 미리 보기 (engine)
-      this.placeTag(this.me.tag, me, camera, show && meVisible, now, me, !!room);
+      this.placeTag(this.me.tag, localRiderHidden ? localCar : me, camera, show && (meVisible || localRiderHidden), now, me, !!room,
+        localRiderHidden ? Math.max(1.5, bodyTop(localCar.body) + 0.25) : undefined);
     }
     for (const n of this.npcTags.values()) this.placeTag(n.tag, n.pos(), camera, show && !room, now, me);
     this.listT -= dt;
@@ -499,14 +508,14 @@ export class Others {
     return n;
   }
 
-  placeTag(tag, pos, camera, visible, now, me, inside = false) {
+  placeTag(tag, pos, camera, visible, now, me, inside = false, height = 2.0 * (inside ? 1 : PERSON)) {
     const talking = now < tag.until;
     const d = me && pos ? Math.hypot(pos.x - me.x, pos.z - me.z) : 0;
     const showName = visible && tag.label.isConnected && d < NAME_FAR;
     const showBubble = visible && talking && d < BUBBLE_FAR;
     if (!showName && !showBubble) { tag.el.style.display = 'none'; return; }
     // 휘는 지평선 셰이더와 같은 계산 (toon.js: mvPosition.y -= z² · uCurve)
-    v3.set(pos.x, pos.y + 2.0 * (inside ? 1 : PERSON), pos.z).applyMatrix4(camera.matrixWorldInverse);
+    v3.set(pos.x, pos.y + height, pos.z).applyMatrix4(camera.matrixWorldInverse);
     if (v3.z > -0.5) { tag.el.style.display = 'none'; return; }
     if (!inside) v3.y -= v3.z * v3.z * U.uCurve.value;
     v3.applyMatrix4(camera.projectionMatrix);

@@ -65,30 +65,42 @@ function modularSofa(g, item, corner) {
   for (const x of corner ? [B] : [-B, B]) sphere(T / 2, hide, x - Math.sign(x) * 0.03, TOP - 0.1, -B + T / 2, g, 0.3, 1, 1);
 }
 
-export const SOFT_LOUNGE_MODELS = {
-  // ㉛ 평면 TV: 얇은 검은 화면 (가운데 y 0.97 · 너비 0.92) · 화면에 비스듬한 반사광 · TV 다리 + 바닥에 서는 받침 기둥
-  flat_tv: (g, item) => {
-    const [frame, screen, refl] = item.colors || ['#1e1e22', '#2a2e36', '#4a5060'];
-    const fm = toonMat(frame), CY = 0.97, W = 0.92, H = 0.56;
-    // 바닥 받침 (납작한 타원) · 기둥 · 사진 속 TV 다리 (넓고 납작한 발 + 목)
+// 평면 TV 몸 (㉛ 평면 TV · 화이트 평면 TV 같이 씀): 얇은 화면 (너비 0.92) · 비스듬한 반사광 · TV 다리 (넓고 납작한 발 + 목)
+//  stand true = 바닥 받침 기둥 위 (화면 가운데 y 0.97) · false = 짧은 책상 발만 (y 0 부터 · 받침 · 탁자 위에 올림)
+export function flatTvBody(g, item, { stand = true } = {}) {
+  const [frame, screen, refl] = item.colors || ['#1e1e22', '#2a2e36', '#4a5060'];
+  const Y = stand ? 0 : -0.6425; // 책상 발: 발 밑면이 y 0 이 되게 통째로 내림
+  const fm = toonMat(frame), CY = 0.97 + Y, W = 0.92, H = 0.56;
+  if (stand) {
+    // 바닥 받침 (납작한 타원) · 기둥
     cylinder(0.24, 0.26, 0.04, fm, 0, 0.02, -0.04, g, 28).scale.z = 0.7;
     box(0.09, 0.62, 0.06, fm, 0, 0.35, -0.05, g);
-    box(0.44, 0.035, 0.2, fm, 0, 0.66, -0.02, g);
-    box(0.12, 0.06, 0.05, fm, 0, 0.7, -0.02, g);
-    // 화면 테두리 · 뒤 볼록한 몸 · 화면 (안쪽)
-    box(W, H, 0.055, fm, 0, CY, 0, g);
-    box(0.6, 0.36, 0.06, dim(frame, 0.85), 0, CY - 0.02, -0.05, g);
-    const sm = toonMat(screen), sw = W - 0.06, sh = H - 0.06;
-    box(sw, sh, 0.01, sm, 0, CY, 0.026, g);
-    // 비스듬한 반사광 띠 2 (화면 앞에 붙임 · 화면 칸 안)
-    const glare = new THREE.Group(); glare.position.set(0, CY, 0.033); g.add(glare);
-    const rm = toonMat({ color: refl, side: THREE.DoubleSide }), hw = sw / 2, hh = sh / 2;
-    flatShape([[-hw, -hh], [-hw + 0.16, -hh], [-hw + 0.58, hh], [-hw + 0.42, hh]], rm, 0, glare);
-    flatShape([[-hw + 0.24, -hh], [-hw + 0.3, -hh], [-hw + 0.72, hh], [-hw + 0.66, hh]], rm, 0, glare);
-    // 전원 불빛 · 아래 테 로고 자리
-    sphere(0.008, '#7fd3ff', W / 2 - 0.05, CY - H / 2 + 0.013, 0.03, g);
-    box(0.06, 0.008, 0.004, dim(refl, 1.2), 0, CY - H / 2 + 0.014, 0.029, g);
-  },
+  }
+  // 사진 속 TV 다리 (넓고 납작한 발 + 목)
+  box(0.44, 0.035, 0.2, fm, 0, 0.66 + Y, -0.02, g);
+  box(0.12, 0.06, 0.05, fm, 0, 0.7 + Y, -0.02, g);
+  tvScreen(g, frame, screen, refl, fm, CY, W, H);
+}
+// 화면 테두리 · 화면 · 반사광 (가운데 y CY)
+function tvScreen(g, frame, screen, refl, fm, CY, W, H) {
+  // 화면 테두리 · 뒤 볼록한 몸 · 화면 (안쪽)
+  box(W, H, 0.055, fm, 0, CY, 0, g);
+  box(0.6, 0.36, 0.06, dim(frame, 0.85), 0, CY - 0.02, -0.05, g);
+  const sm = toonMat(screen), sw = W - 0.06, sh = H - 0.06;
+  box(sw, sh, 0.01, sm, 0, CY, 0.026, g);
+  // 비스듬한 반사광 띠 2 (화면 앞에 붙임 · 화면 칸 안)
+  const glare = new THREE.Group(); glare.position.set(0, CY, 0.033); g.add(glare);
+  const rm = toonMat({ color: refl, side: THREE.DoubleSide }), hw = sw / 2, hh = sh / 2;
+  flatShape([[-hw, -hh], [-hw + 0.16, -hh], [-hw + 0.58, hh], [-hw + 0.42, hh]], rm, 0, glare);
+  flatShape([[-hw + 0.24, -hh], [-hw + 0.3, -hh], [-hw + 0.72, hh], [-hw + 0.66, hh]], rm, 0, glare);
+  // 전원 불빛 · 아래 테 로고 자리
+  sphere(0.008, '#7fd3ff', W / 2 - 0.05, CY - H / 2 + 0.013, 0.03, g);
+  box(0.06, 0.008, 0.004, dim(refl, 1.2), 0, CY - H / 2 + 0.014, 0.029, g);
+}
+
+export const SOFT_LOUNGE_MODELS = {
+  // ㉛ 평면 TV: 얇은 검은 화면 (가운데 y 0.97 · 너비 0.92) · 화면에 비스듬한 반사광 · TV 다리 + 바닥에 서는 받침 기둥
+  flat_tv: (g, item) => flatTvBody(g, item, { stand: true }),
 
   // ㉜ 원목 선베드: 길이 1.9 (x) · 원목 틀 + 비스듬한 다리 · 흰 매트 2 판 (평평한 판 윗면 0.38 · 왼쪽 등받이 판은 비스듬히 0.65 까지)
   wood_sunbed: (g, item) => {

@@ -26,13 +26,14 @@ import LINE from '../../../shared/tram-line.json' with { type: 'json' };
 import { openSide } from './firstTutorialScript.js';
 import { advanceDialogChars } from './dialogTyping.js';
 
-export { SPEAKER, STATION_NAME, SKIP_NOTE, TALK_GOAL, ARRIVAL_SHOTS, TOUR_SHOTS, STEPS, shotsSeconds } from './firstTutorialScript.js';
+export { SPEAKER, STATION_NAME, SKIP_NOTE, TALK_GOAL, ARRIVAL_SHOTS, TOUR_SHOTS, STEPS, shotsSeconds, tutorialScript } from './firstTutorialScript.js';
 
 const ease = (k) => k * k * (3 - 2 * k);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = new THREE.Vector3(0, 1, 0);
+export const HELLO_GAP = 1.4; // 말 건 직후 장면에서 나와 김싸피 사이 거리 (어디서 말을 걸든 같음)
 // 사진 장면 대역 친구 둘 (하늘색 셔츠 · 분홍 셔츠)
 const FRIEND_LOOKS = [npcLook({ shirt: '#7ec8e3', pants: '#2f4b7c', hair: '#5b3a1e' }), npcLook({ shirt: '#f4a7c0', pants: '#4a4060', hair: '#1f1a17', skin: '#f6d2b3' })];
 
@@ -221,11 +222,13 @@ export class TutorialDirector {
     this.actorAnim = { yaw: yawTo(a, { x, z }) };
   }
 
-  // TALK 다음 첫 장면: 내가 서 있는 자리 그대로 둘이 마주 봄
+  // TALK 다음 첫 장면: 내가 다가온 쪽에서 둘이 마주 봄 · 거리는 늘 HELLO_GAP
+  //  (바짝 붙어 말을 걸면 내 자리를 그대로 써서 둘이 겹쳐 입 맞추는 것처럼 보였음)
   shot_hello() {
     const p = this.env.playerPos?.() || this.near(3), g = this.talkSpot;
-    const d = Math.hypot(g.x - p.x, g.z - p.z), ux = (g.x - p.x) / (d || 1), uz = (g.z - p.z) / (d || 1);
-    const ax = d > 1.6 ? g.x - ux * 1.3 : p.x, az = d > 1.6 ? g.z - uz * 1.3 : p.z;
+    let dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz);
+    if (d < 0.3) { const r = this.guide.root.rotation.y; dx = Math.sin(r); dz = Math.cos(r); d = 1; } // 거의 겹침 → 김싸피가 보던 쪽
+    const ax = g.x + (dx / d) * HELLO_GAP, az = g.z + (dz / d) * HELLO_GAP;
     this.put(this.actor, ax, az, yawTo({ x: ax, z: az }, g));
     this.put(this.guide, g.x, g.z, yawTo(g, { x: ax, z: az }));
     this.guideAnim = { wave: true };

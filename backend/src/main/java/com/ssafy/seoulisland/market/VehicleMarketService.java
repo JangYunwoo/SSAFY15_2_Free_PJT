@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.ColumnMapRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 생성 AI 차량 소유권 거래 (6/12, Beta v2).
@@ -40,21 +41,26 @@ public class VehicleMarketService {
     private final ObjectStorage storage;
     private final StorageProperties storageProperties;
     private final CustomizationTransfer customizations;
+    private final JsonMapper json;
     private final int feeBps;
     private final com.ssafy.seoulisland.economy.CoinLedger ledger;
 
     private static final String LISTING_SELECT="""
         SELECT l.id,l.vehicle_asset_id,l.seller_player_id,l.price,l.listing_version,l.status,l.created_at,l.sold_at,l.cancelled_at,
                sp.nickname AS seller_nickname,cp.nickname AS creator_nickname,vt.code AS template_code,vt.version AS template_version,
-               (SELECT u.storage_key FROM asset_files f JOIN uploaded_files u ON u.id=f.uploaded_file_id
-                 WHERE f.asset_id=l.vehicle_asset_id AND f.file_role='THUMBNAIL') AS thumbnail_key
+               a.asset_type, d.name AS drawn_name,
+               COALESCE(du.storage_key, (SELECT u.storage_key FROM asset_files f JOIN uploaded_files u ON u.id=f.uploaded_file_id
+                 WHERE f.asset_id=l.vehicle_asset_id AND f.file_role='THUMBNAIL')) AS thumbnail_key
         FROM vehicle_listings l JOIN owned_assets a ON a.id=l.vehicle_asset_id
         JOIN players sp ON sp.id=l.seller_player_id LEFT JOIN players cp ON cp.id=a.creator_player_id
         LEFT JOIN vehicle_instances vi ON vi.owned_asset_id=a.id LEFT JOIN vehicle_templates vt ON vt.id=vi.vehicle_template_id
+        LEFT JOIN drawn_vehicles d ON a.asset_type='DRAWN_VEHICLE' AND d.id=a.id
+        LEFT JOIN uploaded_files du ON du.id=d.source_file_id AND du.purged_at IS NULL
         """;
     // 판매 자격에 필요한 사실을 한 번에 읽는다. 클라이언트가 보낸 값은 쓰지 않는다.
     private static final String ELIGIBILITY_SELECT="""
-        SELECT a.id,a.asset_type,a.owner_player_id,a.lifecycle_status,a.tradable,
+        SELECT a.id,a.asset_type,a.owner_player_id,a.creator_player_id,a.lifecycle_status,a.tradable,d.model_code,
+               (d.id IS NOT NULL AND d.owner_player_id=a.owner_player_id AND d.deleted_at IS NULL AND d.hidden_at IS NULL) AS drawn_active,
                (g.owned_asset_id IS NOT NULL) AS generated,
                COALESCE(j.status='SUCCEEDED',false) AS job_succeeded,
                COALESCE(ga.validation_status='PASSED',false) AS validated,
@@ -63,6 +69,7 @@ public class VehicleMarketService {
         FROM owned_assets a LEFT JOIN generated_assets g ON g.owned_asset_id=a.id
         LEFT JOIN generation_jobs j ON j.id=g.generation_job_id
         LEFT JOIN generation_artifacts ga ON ga.id=g.generation_artifact_id
+        LEFT JOIN drawn_vehicles d ON a.asset_type='DRAWN_VEHICLE' AND d.id=a.id
         WHERE a.id=?
         """;
 
@@ -81,8 +88,10 @@ public class VehicleMarketService {
     public VehicleMarketService(JdbcClient db,BusinessOperations operations,ObjectStorage storage,StorageProperties storageProperties,
                                 CustomizationTransfer customizations,com.ssafy.seoulisland.mail.MailService mail,
                                 @Value("${app.market.fee-bps:500}") int feeBps,
-                                com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits,com.ssafy.seoulisland.economy.CoinLedger ledger) {
+                                com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits, JsonMapper json,
+                                com.ssafy.seoulisland.economy.CoinLedger ledger) {
         this.gradeLimits=gradeLimits;
+        this.json=json;
         this.ledger=ledger;
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
         this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.mail=mail; this.feeBps=feeBps;
@@ -116,6 +125,11 @@ public class VehicleMarketService {
 
     /** 판매 자격이 없으면 그 이유. 있으면 null. */
     static String blockReason(Map<String,Object> e,UUID owner) {
+        if("DRAWN_VEHICLE".equals(e.get("asset_type"))) {
+            if(!owner.equals(e.get("owner_player_id"))) return "NOT_OWNER";
+            if(!Boolean.TRUE.equals(e.get("drawn_active")) || !"ACTIVE".equals(e.get("lifecycle_status"))) return "NOT_ACTIVE";
+            return Boolean.TRUE.equals(e.get("tradable")) ? null : "NOT_TRADABLE";
+        }
         if(!"VEHICLE".equals(e.get("asset_type"))) return "NOT_A_VEHICLE";
         if(!owner.equals(e.get("owner_player_id"))) return "NOT_OWNER";
         if(!Boolean.TRUE.equals(e.get("generated"))) return "NOT_GENERATED";
@@ -126,11 +140,15 @@ public class VehicleMarketService {
         if(!Boolean.TRUE.equals(e.get("tradable"))) return "NOT_TRADABLE";
         return null;
     }
-    private void sellable(Map<String,Object> e,UUID actor) {
+    private static String listingBlockReason(Map<String,Object> e,UUID actor) {
         String reason=blockReason(e,actor);
+        return reason==null && !actor.equals(e.get("creator_player_id")) ? "NOT_CREATOR" : reason;
+    }
+    private void sellable(Map<String,Object> e,UUID actor) {
+        String reason=listingBlockReason(e,actor);
         if(reason==null) return;
         if(reason.equals("NOT_OWNER")) throw new ApiProblem(403,"NOT_VEHICLE_OWNER","내 차량만 판매할 수 있습니다.");
-        throw new ApiProblem(409,"VEHICLE_NOT_SELLABLE","생성·검사·저장을 마친 내 AI 차량만 판매할 수 있습니다.",Map.of("reason",reason));
+        throw new ApiProblem(409,"VEHICLE_NOT_SELLABLE","직접 만들고 저장한 판매 가능 차량만 올릴 수 있습니다.",Map.of("reason",reason));
     }
 
     private String signed(Object key) {
@@ -141,6 +159,7 @@ public class VehicleMarketService {
         v.put("id",r.get("id")); v.put("vehicleAssetId",r.get("vehicle_asset_id"));
         v.put("sellerPlayerId",r.get("seller_player_id")); v.put("sellerNickname",r.get("seller_nickname"));
         v.put("creatorNickname",r.get("creator_nickname"));
+        v.put("drawn", "DRAWN_VEHICLE".equals(r.get("asset_type"))); v.put("name",r.get("drawn_name"));
         v.put("price",r.get("price")); v.put("listingVersion",r.get("listing_version")); v.put("status",r.get("status"));
         v.put("vehicleTemplate",r.get("template_code")==null?null:Map.of("code",r.get("template_code"),"version",r.get("template_version")));
         v.put("thumbnailUrl",signed(r.get("thumbnail_key")));
@@ -166,7 +185,9 @@ public class VehicleMarketService {
         }
         args.add(size+1);
         // 운영 정지 등으로 지금 살 수 없는 차는 진열하지 않는다. 구매 때도 다시 검사한다.
-        var raw=rows(LISTING_SELECT+" WHERE l.status='ACTIVE' AND a.owner_player_id=l.seller_player_id AND a.lifecycle_status='ACTIVE' AND a.tradable"+filter+" ORDER BY l.created_at DESC,l.id DESC LIMIT ?",args.toArray());
+        var raw=rows(LISTING_SELECT+" WHERE l.status='ACTIVE' AND a.owner_player_id=l.seller_player_id AND a.lifecycle_status='ACTIVE' AND a.tradable"
+            +" AND (a.asset_type='VEHICLE' OR (d.id IS NOT NULL AND d.owner_player_id=a.owner_player_id AND d.deleted_at IS NULL AND d.hidden_at IS NULL))"
+            +filter+" ORDER BY l.created_at DESC,l.id DESC LIMIT ?",args.toArray());
         var items=raw.stream().limit(size).map(this::view).toList();
         String next=null;
         if(raw.size()>size) {
@@ -182,6 +203,27 @@ public class VehicleMarketService {
         if(!"ACTIVE".equals(l.get("status")) && !actor.equals(l.get("sellerPlayerId"))
                 && !db.sql("SELECT EXISTS(SELECT 1 FROM vehicle_trades WHERE listing_id=? AND buyer_player_id=?)").params(id,actor).query(Boolean.class).single())
             throw new ApiProblem(404,"NOT_FOUND","판매 글을 찾을 수 없습니다.");
+        if (Boolean.TRUE.equals(l.get("drawn"))) {
+            var drawn=rows("""
+                SELECT d.mesh_json::text AS mesh, d.look_json::text AS look FROM drawn_vehicles d
+                JOIN owned_assets a ON a.id=d.id JOIN vehicle_listings l ON l.vehicle_asset_id=a.id
+                WHERE l.id=? AND l.status='ACTIVE' AND a.owner_player_id=l.seller_player_id AND d.owner_player_id=a.owner_player_id
+                  AND a.lifecycle_status='ACTIVE' AND a.tradable AND d.deleted_at IS NULL AND d.hidden_at IS NULL
+                """,id);
+            if(drawn.isEmpty() && "ACTIVE".equals(l.get("status"))) throw new ApiProblem(404,"NOT_FOUND","판매 글을 찾을 수 없습니다.");
+            if(!drawn.isEmpty()) {
+                var model=drawn.getFirst();
+                l.put("drawnPreview",Map.of("mesh",json.readTree((String)model.get("mesh")),"look",json.readTree((String)model.get("look"))));
+            }
+            return l;
+        }
+        var previewKey=db.sql("""
+                SELECT u.storage_key FROM vehicle_listings l JOIN owned_assets a ON a.id=l.vehicle_asset_id
+                JOIN asset_files f ON f.asset_id=a.id JOIN uploaded_files u ON u.id=f.uploaded_file_id
+                WHERE l.id=? AND l.status='ACTIVE' AND a.owner_player_id=l.seller_player_id
+                    AND a.lifecycle_status='ACTIVE' AND a.tradable AND f.file_role='GLB' AND u.expires_at IS NULL
+                """).param(id).query(String.class).optional().orElse(null);
+        l.put("previewUrl",signed(previewKey));
         return l;
     }
 
@@ -191,13 +233,27 @@ public class VehicleMarketService {
         var items=new ArrayList<Map<String,Object>>();
         for(var a:rows("SELECT id FROM owned_assets WHERE owner_player_id=? AND asset_type='VEHICLE' AND lifecycle_status<>'BURNED' ORDER BY created_at DESC,id DESC",actor)) {
             UUID asset=(UUID)a.get("id");
-            String reason=blockReason(row(ELIGIBILITY_SELECT,asset),actor);
+            String reason=listingBlockReason(row(ELIGIBILITY_SELECT,asset),actor);
             var listed=rows(LISTING_SELECT+" WHERE l.vehicle_asset_id=? AND l.status='ACTIVE'",asset);
             var thumb=db.sql("SELECT u.storage_key FROM asset_files f JOIN uploaded_files u ON u.id=f.uploaded_file_id WHERE f.asset_id=? AND f.file_role='THUMBNAIL'")
                 .param(asset).query(String.class).optional().orElse(null);
             Map<String,Object> item=new LinkedHashMap<>();
             item.put("vehicleAssetId",asset); item.put("sellable",reason==null); item.put("blockReason",reason);
             item.put("thumbnailUrl",signed(thumb)); item.put("listing",listed.isEmpty()?null:view(listed.getFirst()));
+            items.add(item);
+        }
+        for(var d:rows("""
+            SELECT d.id,d.name,u.storage_key FROM drawn_vehicles d
+            LEFT JOIN owned_assets a ON a.id=d.id AND a.asset_type='DRAWN_VEHICLE'
+            LEFT JOIN uploaded_files u ON u.id=d.source_file_id AND u.purged_at IS NULL
+            WHERE d.owner_player_id=? AND d.deleted_at IS NULL AND d.hidden_at IS NULL
+              AND (a.id IS NULL OR (a.creator_player_id=d.owner_player_id AND a.owner_player_id=d.owner_player_id AND a.tradable AND a.lifecycle_status='ACTIVE'))
+            ORDER BY d.created_at DESC,d.id
+            """,actor)) {
+            var listed=rows(LISTING_SELECT+" WHERE l.vehicle_asset_id=? AND l.seller_player_id=? AND l.status='ACTIVE'",d.get("id"),actor);
+            Map<String,Object> item=new LinkedHashMap<>();
+            item.put("vehicleAssetId",d.get("id")); item.put("name",d.get("name")); item.put("drawn",true); item.put("sellable",true);
+            item.put("thumbnailUrl",signed(d.get("storage_key"))); item.put("listing",listed.isEmpty()?null:view(listed.getFirst()));
             items.add(item);
         }
         return Map.of("items",items);
@@ -209,6 +265,13 @@ public class VehicleMarketService {
         try {
             return operations.execute(actor,"MARKET_VEHICLE_LIST",key,asset+":"+price,201,op->{
                 requireTrade();
+                // 일반 3D 차량도 처음 등록할 때 같은 거래 원장에 연결한다. 기존 저장 차량도 포함된다.
+                update("""
+                    INSERT INTO owned_assets(id,asset_type,creator_player_id,owner_player_id,lifecycle_status,tradable)
+                    SELECT id,'DRAWN_VEHICLE',owner_player_id,owner_player_id,'ACTIVE',true FROM drawn_vehicles
+                    WHERE id=? AND owner_player_id=? AND deleted_at IS NULL AND hidden_at IS NULL
+                    ON CONFLICT (id) DO NOTHING
+                    """,asset,actor);
                 db.sql("SELECT id FROM owned_assets WHERE id=? FOR UPDATE").param(asset).query(UUID.class).optional()
                     .orElseThrow(()->new ApiProblem(404,"NOT_FOUND","차량을 찾을 수 없습니다."));
                 sellable(row(ELIGIBILITY_SELECT,asset),actor);
@@ -254,10 +317,14 @@ public class VehicleMarketService {
                 active(row("SELECT * FROM vehicle_listings WHERE id=? FOR UPDATE",id),expected);
                 if(actor.equals(seller)) throw new ApiProblem(409,"OWN_VEHICLE","자신의 차량은 구매할 수 없습니다.");
                 // 등록 뒤 소유·상태가 바뀌었으면(운영 정지 등) 판매 글을 믿지 않는다.
-                if(!seller.equals(vehicle.get("owner_player_id")) || blockReason(row(ELIGIBILITY_SELECT,asset),seller)!=null)
+                var eligibility=row(ELIGIBILITY_SELECT,asset);
+                boolean drawn="DRAWN_VEHICLE".equals(eligibility.get("asset_type"));
+                if(drawn) row("SELECT id FROM drawn_vehicles WHERE id=? FOR UPDATE",asset);
+                if(!seller.equals(vehicle.get("owner_player_id")) || blockReason(drawn?row(ELIGIBILITY_SELECT,asset):eligibility,seller)!=null)
                     throw new ApiProblem(409,"VEHICLE_NOT_AVAILABLE","지금은 이 차량을 살 수 없습니다.");
                 // 등급별 보유 한도: 산 뒤의 등급(내가 가진 모델이면 그 등급, 아니면 일반)으로 센다
-                var full=gradeLimits.check(actor,gradeLimits.gradeOfVehicle(actor,asset),null,null);
+                var grade=drawn?gradeLimits.gradeOf(actor,(String)eligibility.get("model_code")):gradeLimits.gradeOfVehicle(actor,asset);
+                var full=gradeLimits.check(actor,grade,null,null);
                 if(full!=null) throw new ApiProblem(409,"VEHICLE_GRADE_LIMIT",full.message(),full.details());
                 var l=row("SELECT price FROM vehicle_listings WHERE id=?",id);
                 long price=((Number)l.get("price")).longValue(); long fee=price*feeBps/10000; long earnings=price-fee;
@@ -285,10 +352,15 @@ public class VehicleMarketService {
                 update("INSERT INTO asset_transfers(id,asset_id,from_player_id,to_player_id,transfer_type,business_operation_id) VALUES(?,?,?,?,'PURCHASE',?)",
                     UUID.randomUUID(),asset,seller,actor,op);
                 // 이전 소유자가 이 차를 타고 있었다면 내린다. 새 소유자는 차고에서 골라 탄다.
-                update("DELETE FROM player_vehicle_selections WHERE vehicle_asset_id=?",asset);
-                // 판매자의 꾸미기(preset·cache·decal 참조)는 같은 트랜잭션에서 지우고 구매자 기본 preset 을 장착한다.
-                customizations.ownershipTransferred(asset,actor);
-                if(events!=null) events.publishEvent(new com.ssafy.seoulisland.vehicle.VehicleOwnershipChanged(asset));
+                if(drawn) {
+                    update("DELETE FROM player_drawn_vehicle_selections WHERE drawn_vehicle_id=?",asset);
+                    update("UPDATE drawn_vehicles SET owner_player_id=?, revision=revision+1, updated_at=now() WHERE id=?",actor,asset);
+                    if(events!=null) events.publishEvent(new com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService.SelectionChanged(seller));
+                } else {
+                    update("DELETE FROM player_vehicle_selections WHERE vehicle_asset_id=?",asset);
+                    customizations.ownershipTransferred(asset,actor);
+                    if(events!=null) events.publishEvent(new com.ssafy.seoulisland.vehicle.VehicleOwnershipChanged(asset));
+                }
                 log.info("vehicle_sold tradeId={} listingId={} assetId={} seller={} buyer={} price={} fee={}",trade,id,asset,seller,actor,price,fee);
                 Map<String,Object> result=new LinkedHashMap<>();
                 result.put("tradeId",trade); result.put("listingId",id); result.put("vehicleAssetId",asset);

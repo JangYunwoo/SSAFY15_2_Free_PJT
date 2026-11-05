@@ -36,14 +36,23 @@ function rug(g, item) {
   g.add(m);
 }
 
+// 창문: 벽 바로 앞 그림 판 + 창턱 (창틀 색 = colors[0] · 폭은 그림 창턱과 같게 — 깅엄 창 1.3 m · 레이스 카페 0.95 m · 화이트 프레임 0.75 m)
+const SILL_W = { lace_cafe_window: 0.95, white_frame_window: 0.75 };
+function windowModel(g, item) {
+  const back = -item.size[1] / 2;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(WINDOW.span, WINDOW.span), artMat(item));
+  m.position.set(0, WINDOW.center, back + 0.02); g.add(m);
+  // 창턱: 그림의 창턱 앞으로 조금 나온 판 (위에서 보면 두께가 보이게)
+  box(SILL_W[item.style] || 1.3, 0.05, 0.14, flat(item.colors[0]), 0, WINDOW.sillTop - 0.025, back + 0.09, g);
+}
+
 export const DECOR_MODELS = {
-  sage_gingham_window: (g, item) => {
-    const back = -item.size[1] / 2;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(WINDOW.span, WINDOW.span), artMat(item));
-    m.position.set(0, WINDOW.center, back + 0.02); g.add(m);
-    // 창턱: 그림의 창턱 앞으로 조금 나온 판 (위에서 보면 두께가 보이게)
-    box(1.3, 0.05, 0.14, flat('#e6d2b0'), 0, WINDOW.sillTop - 0.025, back + 0.09, g);
-  },
+  sage_gingham_window: windowModel,
+  red_gingham_window: windowModel,
+  lace_cafe_window: windowModel,
+  white_frame_window: windowModel,
   cream_crochet_rug: rug,
   white_lace_rug: rug,
+  autumn_leaf_rug: rug,
+  cream_plain_rug: rug,
 };

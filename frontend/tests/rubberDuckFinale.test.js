@@ -23,7 +23,6 @@ test('the Rubber Duck viewing spot sits on the south lakeside walkway in front o
 test('only the active final step shows the duck circle', () => {
   assert.equal(rubberDuckStep({ status: 'ACTIVE', currentChapter: 6, currentStep: 'CLUE_JAMSIL' }), true);
   assert.equal(rubberDuckStep({ status: 'ACTIVE', currentChapter: 6, currentStep: 'EXPLORE_FINAL_LANDMARK' }), true);
-  assert.equal(rubberDuckStep({ status: 'ACTIVE', currentChapter: 6, currentStep: 'COMBINE_CLUES' }), false);
   assert.equal(rubberDuckStep({ status: 'COMPLETED', currentChapter: 6, currentStep: 'COMPLETED' }), false);
 });
 
@@ -35,9 +34,9 @@ test('entering the circle records the view and guidance targets the spot', () =>
   assert.doesNotMatch(engine, /storyEvent === 'RUBBER_DUCK_VIEWED'/);
 });
 
-test('chapter six is a clue combination followed by one Rubber Duck view', () => {
+test('chapter six is a Seokchon walk, a home-run derby and the way home (no clue combination or treasures)', () => {
   const story = read('../src/game/mainStory.js');
-  assert.match(story, /6: \[\['COMBINE_CLUES', '다섯 단서 조합'\], \['CLUE_JAMSIL', '석촌호수 러버덕 보기'\]/);
-  assert.match(story, /석촌호수 러버덕 사진/);
+  assert.match(story, /6: \[\['CLUE_JAMSIL', '러버덕 구경'\], \['PLAY_HOMERUN_DERBY', '잠실야구장 홈런 더비'\], \['RETURN_HOME', '내 집으로 돌아가기'\]\]/);
+  assert.doesNotMatch(story, /COMBINE_CLUES|SEOUL_TREASURE|보물/);
   assert.doesNotMatch(story, /서울 명소 6곳·남산 탐험|남산 봉수대 불씨/);
 });

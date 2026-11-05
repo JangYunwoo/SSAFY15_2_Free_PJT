@@ -11,7 +11,7 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 6인방 목소리 프로필 (4번 작업 2단계, {@code resources/npc/voices.json}). 서버 MeloTTS 값(speed · pitch)과
+ * AI 주민 16명 목소리 프로필 ({@code resources/npc/voices.json}). 서버 OmniVoice 값(speed · pitch)과
  * 브라우저 speechSynthesis 값(이름으로 고르기 · pitch · rate · 섬 시각별 변화)을 한 곳에 둔다.
  * 값은 첫 값이라 사용자가 듣고 이 파일만 고친다. 화면은 {@code GET /api/v1/npcs/voices} 로 그대로 받는다.
  */
@@ -56,7 +56,7 @@ final class NpcVoices {
         return Optional.ofNullable(code == null ? null : ALL.get(code));
     }
 
-    /** 서버 목소리 (MeloTTS speed · pitch). 프로필이 없으면 empty */
+    /** 서버 목소리 (OmniVoice speed · pitch). 프로필이 없으면 empty */
     static Optional<NpcPersonas.Voice> server(String code) {
         return find(code).map(Profile::server);
     }

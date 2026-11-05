@@ -8,6 +8,7 @@ import { ACCEPT, checkImageFile, readImage, UPLOAD_ERRORS } from '../vehicle/dra
 import { DRAW_COACH, SLOT_LABEL, SMALL_TEXT, TARGET_VIEWS, VIEW_LABEL, viewFor } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
 import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImage, JOB_LABEL } from '../api/generationApi.js';
+import { sessionVersion } from '../api/v1.js';
 import { npcOnboarding } from '../game/npcOnboarding.js';
 import { mainStory } from '../game/mainStory.js';
 import { createGarageJob } from '../game/garageJob.js';
@@ -19,6 +20,7 @@ import { createCreationOptions, flowOn } from '../vehicle/creationFlow.js';
 import { gaEvent } from '../lib/ga.js';
 import { AiConfirm, AiFailure, AiProgress, AiResult } from './AiGenerationView.jsx';
 import { singleFlight } from '../vehicle/singleFlight.js';
+import { captureVehicleDrawings, submitVehicleDrawings, supportsAiDrawing } from '../vehicle/drawingInputs.js';
 import { walletApi } from '../api/walletApi.js';
 import '../styles/vehicleCreation.css';
 
@@ -61,6 +63,8 @@ const THIN_WIDTH_HINT = '차량의 좌우 폭이 너무 얇게 생성됐어요. 
 
 // AI 생성에 보낸 마지막 그림 (이번 판에서만). AI 가 실패하면 이 그림으로 3D 실루엣 탈것을 바로 만든다
 let lastAiSource = null;
+let lastAiSideSource = null;
+let lastAiView = 'side';
 let lastAiUrl = null; // 같은 그림의 미리보기 주소 (새 화면: 결과와 비교 · 서버 주소가 없을 때)
 // AI 접수는 한 번에 하나: 빨리 두 번 눌러도 그림 올리기 · 생성 접수(냥 차감)가 두 번 가지 않게
 const submitOnce = singleFlight();
@@ -75,6 +79,7 @@ const savePick = (pick) => { try { localStorage.setItem(PICK_KEY, JSON.stringify
 
 export default function GaragePanel({ engine }) {
   const garage = useUi((s) => s.garage);
+  const story = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const coins = useUi((s) => s.player?.coins ?? 0);
   const member = useUi((s) => !!s.account?.authenticated);
   const [tab, setTab] = useState('draw');
@@ -98,7 +103,7 @@ export default function GaragePanel({ engine }) {
   const setView = (v) => setPick({ target, view: viewFor(target, v) });
   const fileRef = useRef(null);
   const [toolsEl, setToolsEl] = useState(null);   // 그리기 판 도구가 들어갈 오른쪽(폰: 위) 칸
-  const [aiAsk, setAiAsk] = useState(null);       // 새 화면: AI 로 보내기 전 확인 { blob, url }
+  const [aiAsk, setAiAsk] = useState(null);       // AI 접수 전 확인 { drawings, url, sideUrl }
   const [tour, setTour] = useState(false);        // 자동차 매장 안내 (입장 시 그림판 우선 · 매장 안내 단추로 다시 보기)
   const opts = useSyncExternalStore(creationOptions.subscribe, creationOptions.get);
   const flow = flowOn(opts) === true && !garage?.phone; // 새 진입 화면 (feature flag)
@@ -106,6 +111,11 @@ export default function GaragePanel({ engine }) {
   const note = hint || jobNote;
 
   const open = !!garage;
+  const starterRequired = story?.status === 'ACTIVE' && story.currentChapter === 2 && story.currentStep === 'CREATE_STARTER_VEHICLE';
+
+  useEffect(() => {
+    if (starterRequired && view !== 'both') setPick({ target: 'car', view: 'both' });
+  }, [starterRequired, view]);
 
   const loadMine = useCallback(async () => {
     try { const list = await myVehicles(); setMine(list); return list; } catch { setMine([]); return []; }
@@ -164,6 +174,10 @@ export default function GaragePanel({ engine }) {
   // 올린 그림 미리보기 주소는 바뀌거나 창이 사라질 때 놓는다
   useEffect(() => () => { if (upload?.url) URL.revokeObjectURL(upload.url); }, [upload]);
   useEffect(() => () => { if (sideUpload?.url) URL.revokeObjectURL(sideUpload.url); }, [sideUpload]);
+  useEffect(() => () => {
+    if (aiAsk?.url) URL.revokeObjectURL(aiAsk.url);
+    if (aiAsk?.sideUrl) URL.revokeObjectURL(aiAsk.sideUrl);
+  }, [aiAsk]);
 
   // 매장 입장은 그림판을 먼저 보여 주고, 그 밖의 showroom 진입만 최초 안내를 자동으로 보여 준다.
   useEffect(() => {
@@ -176,7 +190,7 @@ export default function GaragePanel({ engine }) {
   const closeTour = () => { markTutorialSeen(); setTour(false); };
 
   // 창 닫기: 화면과 지켜보기만 닫는다. 서버 작업은 계속 돈다 (서버 취소는 "생성 취소" 만)
-  const close = () => { garageJob.detach(); engine?.closeGarage(); };
+  const close = () => { setAiAsk(null); garageJob.detach(); engine?.closeGarage(); };
   const closeCoach = () => { markCoach(); setCoach(false); };
 
   const reset = () => { setHint(''); setShowJob(false); garageJob.dismiss(); };
@@ -184,24 +198,34 @@ export default function GaragePanel({ engine }) {
   const aiOff = flow && opts.status === 'ready' && !opts.ai.available;
 
   async function make(anyway = false) {
-    if (!upload && (!board || board.isEmpty())) { setHint('먼저 자동차를 그려 주세요.'); return; }
-    if (!upload && !anyway && board.measure?.().tooSmall) { setSmall(true); setHint(''); return; }
+    if (!supportsAiDrawing(view)) { setHint('AI 생성은 옆모습 또는 앞+옆을 선택해 주세요. 앞모습만으로는 3D 자동차 만들기를 이용할 수 있어요.'); return; }
+    let drawings;
+    try { drawings = await captureVehicleDrawings(view, { board, upload, sideBoard, sideUpload }); }
+    catch (error) { setHint(error.message); if (error.slot) setSlot(error.slot); return; }
+    const smallDrawing = drawings.find(d => d.tooSmall);
+    if (!anyway && smallDrawing) { setSlot(smallDrawing.slot); setSmall(true); setHint(''); return; }
     setSmall(false); setHint('');
     if (flow) { // 새 화면: 비용 · 예상 시간 · 환불 규칙을 보여 주고 한 번 더 확인
-      const blob = upload?.blob ?? await board.toBlob();
-      setAiAsk({ blob, url: URL.createObjectURL(blob) });
+      setAiAsk({ drawings, url: URL.createObjectURL(drawings[0].blob),
+        sideUrl: drawings[1] ? URL.createObjectURL(drawings[1].blob) : null });
       return;
     }
-    await submitAi(upload?.blob ?? await board.toBlob());
+    await submitAi(drawings);
   }
-  const submitAi = submitOnce(async (blob) => {
+  const submitAi = submitOnce(async (drawings) => {
     if (garageJob.get().phase !== 'idle') { setShowJob(true); return; } // 이미 보낸 작업이 있음 → 그 작업 화면을 보여 줌
+    const account = accountKey(ui.get()), epoch = sessionVersion();
     setShowJob(true); // 만들기를 누른 뒤에만 5단계 진행 화면
     const g = garageJob.begin(STEP_LABEL.presign);
     try {
-      lastAiSource = blob;
-      const file = await uploadImage(blob, (step) => garageJob.uploadNote(g, STEP_LABEL[step] || ''));
-      const created = await createJob(file.fileId);
+      lastAiSource = drawings[0].blob;
+      lastAiSideSource = drawings[1]?.blob ?? null;
+      lastAiView = drawings.length === 2 ? 'both' : 'side';
+      const created = await submitVehicleDrawings(drawings, {
+        upload: uploadImage, create: createJob,
+        isCurrent: () => accountKey(ui.get()) === account && sessionVersion() === epoch,
+        onStep: (drawing, step) => garageJob.uploadNote(g, `${drawings.length > 1 ? SLOT_LABEL[drawing.slot] + ' · ' : ''}${STEP_LABEL[step] || ''}`),
+      });
       engine?.coinsChanged?.(created?.coinBalance); // 접수 때 빠진 냥을 바로 보여 줌
       garageJob.start(g, created);
     } catch (e) {
@@ -212,13 +236,16 @@ export default function GaragePanel({ engine }) {
     const ask = aiAsk;
     if (!ask) return;
     if (lastAiUrl) URL.revokeObjectURL(lastAiUrl);
-    lastAiUrl = ask.url;
+    // 확인창의 URL은 effect가 회수한다. 결과 비교용은 수명을 따로 둔다.
+    lastAiUrl = URL.createObjectURL(ask.drawings[0].blob);
     setAiAsk(null);
-    submitAi(ask.blob);
+    submitAi(ask.drawings);
   }
-  function cancelAsk() { if (aiAsk?.url) URL.revokeObjectURL(aiAsk.url); setAiAsk(null); }
+  function cancelAsk() { setAiAsk(null); }
   // 새 화면 실패: 같은 그림으로 브라우저에서 바로 3D 탈것 (냥 없음)
-  const drawnFromAi = lastAiSource ? () => { const src = lastAiSource; setDrawn({ id: ++drawnSeq, load: blobImage(src), blob: src, reason: 'ai-failed' }); } : null;
+  const drawnFromAi = lastAiSource ? () => { const src = lastAiSource, side = lastAiSideSource;
+    setDrawn({ id: ++drawnSeq, load: blobImage(src), blob: src, view: lastAiView, target: 'car',
+      ...(side ? { loadSide: blobImage(side), sideBlob: side } : {}), reason: 'ai-failed' }); } : null;
 
   // 그림 파일 올리기: 형식(매직 바이트)·크기·해상도를 먼저 보고, 통과하면 판 대신 이 그림을 쓴다
   async function pickFile(e) {
@@ -285,7 +312,7 @@ export default function GaragePanel({ engine }) {
   const drawFit = tab === 'draw' && !drawn && !jobOn;
   const cells = view === 'both' ? ['front', 'side'] : ['front'];
   const tabs = garageTabs();
-  const views = TARGET_VIEWS[target];
+  const views = starterRequired ? ['both'] : TARGET_VIEWS[target];
   const jobBanner = phase !== 'idle' && !jobOn && (
     <p className="garage-note garage-job-banner" role="status">
       {phase === 'ready' || phase === 'saved' ? '🎉 AI 로 만들던 차가 다 만들어졌어요.' : phase === 'error' || phase === 'cancelled' ? '만들던 AI 차를 끝내지 못했어요.' : '⏳ AI 로 만드는 차가 있어요. 창을 닫아도 계속 만들어져요.'}
@@ -300,6 +327,7 @@ export default function GaragePanel({ engine }) {
           <h2>🚗 내 차고</h2>
           <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 냥</span>
           {showroom && <button type="button" className="btn vct-open" onClick={() => setTour(true)}>❔ 매장 안내</button>}
+          {engine.canTrade('car') && <button type="button" className="btn" onClick={() => { close(); engine.openMarket(); }}>자동차 거래소</button>}
           <button type="button" className="btn shop-x" onClick={close}>닫기</button>
         </div>
 
@@ -314,6 +342,7 @@ export default function GaragePanel({ engine }) {
           <div className="garage-body">
             <DrawnVehicleBuild request={drawn} onBack={backFromDrawn} actions={(model) => (
               <DrawnRideActions model={model} blob={drawn.blob} sideBlob={drawn.sideBlob} member={member} onCoins={(b) => engine?.coinsChanged?.(b)}
+                onSaved={() => mainStory.refresh().catch(() => {})}
                 onRide={(perf, savedId) => { if (engine?.rideDrawnVehicle?.(model, perf, savedId)) setDrawn(null); }} />
             )} />
           </div>
@@ -335,7 +364,7 @@ export default function GaragePanel({ engine }) {
               </div>
             )}
             {!jobOn && aiAsk && (
-              <AiConfirm preview={aiAsk.url} cost={opts.ai?.costCoins ?? 0} seconds={opts.ai?.estimatedSeconds} coins={coins}
+              <AiConfirm preview={aiAsk.url} sidePreview={aiAsk.sideUrl} cost={opts.ai?.costCoins ?? 0} seconds={opts.ai?.estimatedSeconds} coins={coins}
                 onCancel={cancelAsk} onConfirm={confirmAi} />
             )}
             {!jobOn && (
@@ -362,6 +391,7 @@ export default function GaragePanel({ engine }) {
             )}
             {!jobOn && !aiAsk && (
               <div className="garage-draw-side">
+                {starterRequired && <p className="garage-note" role="status">2단계 첫 자동차는 정면과 측면을 모두 그리거나 이미지로 올려야 해요.</p>}
                 {views.length > 1 && (
                   <div className="vc-chips drawn-view" role="radiogroup" aria-label="어느 쪽에서 본 그림인가요">
                     <span className="drawn-view-q">어느 쪽에서 봤나요?</span>
@@ -393,7 +423,8 @@ export default function GaragePanel({ engine }) {
                 <div className="garage-actions">
                   <input ref={fileRef} type="file" accept={ACCEPT} className="hidden" onChange={pickFile} aria-label="그림 파일 고르기" />
                   <button type="button" className="btn" onClick={() => fileRef.current?.click()}>📁 그림 올리기</button>
-                  {target === 'car' && <button type="button" className="btn" disabled={aiOff} onClick={() => make()}>AI로 정교하게 만들기</button>}
+                  {target === 'car' && <button type="button" className="btn" disabled={aiOff || !supportsAiDrawing(view)} onClick={() => make()}>AI로 정교하게 만들기</button>}
+                  {target === 'car' && !supportsAiDrawing(view) && <p className="garage-note">앞모습은 3D 자동차 만들기로 만들 수 있어요. AI 생성은 옆모습 또는 앞+옆을 선택해 주세요.</p>}
                   <button type="button" className="btn green big" onClick={buildDrawn}>{target === 'car' ? '3D 자동차 만들기' : '3D 탈것 만들기'}</button>
                 </div>
                 {target === 'car' && aiOff && <p className="garage-note" role="status">AI 쉬는 중</p>}

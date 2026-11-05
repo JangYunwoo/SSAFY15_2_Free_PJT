@@ -106,7 +106,7 @@ public class MainStoryService {
                 phases(row), unlockedContent(playerId, row, everything), rewards, pendingCompletions, sideMissions, coinBalance, features.kimssafyTutorial(),
                 ContentTiers.currentAct(row.chapter(), row.status()), contentTiers(row, everything),
                 everything ? List.of() : missionContent(row, sideMissions), tierGate.enforced(),
-                row.chapter() == 2 && "TRY_FARMING".equals(row.step()) ? farmingStep(playerId, row.startedAt()) : null,
+                row.chapter() == 3 && "TRY_FARMING".equals(row.step()) ? farmingStep(playerId, row.startedAt()) : null,
                 ContentTiers.TASTE_CONTENT, everything ? List.of() : tierGate.tastedToday(playerId, Instant.now()),
                 "ACTIVE".equals(row.status()) ? stepProgress(playerId, row, coinBalance) : null);
     }
@@ -253,11 +253,11 @@ public class MainStoryService {
     private static List<Phase> phases(Row row) {
         String[][] definitions = {
                 { "SEOUL_ARRIVAL", "서울 상경" },
-                { "MAKE_A_LIVING", "먹고살기" },
                 { "FIRST_CAR", "첫 자동차" },
+                { "MAKE_A_LIVING", "먹고살기" },
                 { "SETTLE_IN_SEOUL", "서울 정착" },
                 { "NEIGHBOR_REQUEST", "이웃의 부탁" },
-                { "FINAL_TREASURE", "마지막 보물" }
+                { "FINAL_TREASURE", "석촌호수 산책" }
         };
         List<Phase> result = new ArrayList<>();
         for (int i = 0; i < definitions.length; i++) {
@@ -271,11 +271,12 @@ public class MainStoryService {
 
     private static List<String> unlockedContent(Row row) {
         List<String> result = new ArrayList<>(List.of("MAIN_STORY", "KIMSSAFY", "MAP"));
-        if (row.chapter() >= 2) result.addAll(List.of("FISHING", "FARMING", "DELIVERY", "MINIGAMES"));
-        if (StoryAccessGate.autoMoveOpen(row.chapter(), row.status())) result.add(StoryAccessGate.AUTO_MOVE);
-        if (row.chapter() >= 3) result.add("AI_CREATION");
+        if (row.chapter() >= 3) result.addAll(List.of("FISHING", "FARMING", "DELIVERY", "MINIGAMES"));
+        if (StoryAccessGate.autoMoveOpen(row.chapter(), row.step(), row.status())) result.add(StoryAccessGate.AUTO_MOVE);
+        if (row.chapter() >= 2) result.add("AI_CREATION");
         if (StoryAccessGate.garageOpen(row.chapter(), row.step(), row.status())) result.add(StoryAccessGate.GARAGE);
-        if (row.chapter() > 3 || row.chapter() == 3 && List.of("GET_DRIVING_LICENSE", "COMPLETE_FIRST_RACE", "RECEIVE_FIRST_VEHICLE", "COMPLETE_ITEM_RACE").contains(row.step()))
+        // 2단계 면허부터 (예전 순서로 3단계 운전에 있던 진행자 포함), 3단계 먹고살기 이후는 계속 열림
+        if (row.chapter() >= 3 || row.chapter() == 2 && List.of("GET_DRIVING_LICENSE", "CREATE_STARTER_VEHICLE", "COMPLETE_FIRST_RACE", "COMPLETE_ITEM_RACE").contains(row.step()))
             result.addAll(List.of("DRIVING_LICENSE", "RACING"));
         if (row.chapter() >= 4) result.addAll(List.of("PROPERTY", "FURNITURE", "NPC_INVITES"));
         if (row.chapter() >= 5) result.add("NPC_REQUESTS");

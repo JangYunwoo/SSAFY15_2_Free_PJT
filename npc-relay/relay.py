@@ -66,7 +66,7 @@ CHECK_SECONDS = 30     # Ollama · npc-voice 가 살아 있는지 다시 보는 
 GPU_BUSY = pathlib.Path(tempfile.gettempdir()) / "seoulisland-gpu-busy"  # ai-worker gpu_share.py 와 같은 이름
 GPU_BUSY_STALE = 60    # ai-worker 는 10초마다 갱신한다. 이보다 오래됐으면 꺼진 worker 가 남긴 것
 GPU_WAIT_SECONDS = 2
-KEYS = ("NPC_RELAY_SERVER", "WORKER_CREDENTIALS", "NPC_RELAY_OLLAMA", "NPC_RELAY_VOICE", "NPC_RELAY_CHAT_WORKERS",
+KEYS = ("NPC_RELAY_SERVER", "WORKER_CREDENTIALS", "NPC_RELAY_OLLAMA", "NPC_RELAY_VOICE", "NPC_RELAY_TTS", "NPC_RELAY_CHAT_WORKERS",
         "NPC_RELAY_VOICE_WORKERS", "NPC_RELAY_EMBED_WORKERS", "NPC_RELAY_SLOTS", "NPC_RELAY_VOICE_SLOTS", "NPC_RELAY_BACKUP", "NPC_RELAY_BACKUP_DELAY_MS", "NPC_RELAY_NAME",
         "NPC_RELAY_MODEL", "NPC_RELAY_LOCK_PORT")
 
@@ -84,10 +84,12 @@ def load_env() -> dict[str, str]:
     return env
 
 
-def request(url: str, data: bytes, headers: dict[str, str], timeout: float) -> tuple[int, bytes]:
+def request(url: str, data: bytes, headers: dict[str, str], timeout: float, expected_header: tuple[str, str] | None = None) -> tuple[int, bytes]:
     req = urllib.request.Request(url, data=data, method="POST", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as res:
+            if expected_header and res.status == 200 and res.headers.get(expected_header[0]) != expected_header[1]:
+                return 503, b""
             return res.status, res.read()
     except urllib.error.HTTPError as e:
         return e.code, e.read() or b""  # 오류 본문도 돌려준다 (Ollama 메모리 부족은 500 + {"error": "...out of memory..."})
@@ -154,6 +156,7 @@ class Relay:
         self.base = f"{self.server}/api/internal/v1/npc-llm"
         self.ollama = env.get("NPC_RELAY_OLLAMA", "http://127.0.0.1:11434").rstrip("/")
         self.voice = env.get("NPC_RELAY_VOICE", "http://127.0.0.1:8790").rstrip("/")
+        self.tts_url = (env.get("NPC_RELAY_TTS") or self.voice).rstrip("/")
         self.chat_workers = max(0, int(env.get("NPC_RELAY_CHAT_WORKERS", "1")))
         self.voice_workers = max(0, int(env.get("NPC_RELAY_VOICE_WORKERS", "1")))
         self.embed_workers = max(0, int(env.get("NPC_RELAY_EMBED_WORKERS", "1")))
@@ -219,13 +222,31 @@ class Relay:
         return {"text": json.loads(raw).get("text", "")}
 
     def tts(self, job: dict) -> dict:
-        body = {"text": job["text"], "speed": job.get("speed", 1.2), "pitch": job.get("pitch", 1.0)}
-        status, raw = request(f"{self.voice}/tts", json.dumps(body).encode("utf-8"), {"Content-Type": "application/json"}, VOICE_TIMEOUT)
-        if status == 503:
+        body = {"npcCode": job.get("npcCode"), "text": job["text"], "speed": job.get("speed", 1.2), "pitch": job.get("pitch", 1.0)}
+        if "voiceDesign" in job and "voiceReference" in job:
+            return {"unavailable": True}
+        if "voiceReference" in job:
+            body["voiceReference"] = job["voiceReference"]
+            status, raw = request(f"{self.tts_url}/tts", json.dumps(body).encode("utf-8"), {"Content-Type": "application/json"}, VOICE_TIMEOUT,
+                                  expected_header=("X-NPC-Voice-Reference-Applied", "true"))
+        elif "voiceDesign" in job:
+            body["voiceDesign"] = job["voiceDesign"]
+            status, raw = request(f"{self.tts_url}/tts", json.dumps(body).encode("utf-8"), {"Content-Type": "application/json"}, VOICE_TIMEOUT,
+                                  expected_header=("X-NPC-Voice-Design-Applied", "true"))
+        else:
+            status, raw = request(f"{self.tts_url}/tts", json.dumps(body).encode("utf-8"), {"Content-Type": "application/json"}, VOICE_TIMEOUT)
+        if status == 503 or (status == 400 and "voiceReference" in job):
             return {"unavailable": True}  # TTS 가 없으면 게임은 브라우저 목소리로 읽는다
         if status != 200:
             raise RuntimeError(f"npc-voice /tts 응답 코드 {status}")
-        return {"audio": base64.b64encode(raw).decode("ascii")}
+        if len(raw) < 12 or raw[:4] != b"RIFF" or raw[8:12] != b"WAVE":
+            raise RuntimeError("npc-voice /tts 응답이 WAV가 아님")
+        result = {"audio": base64.b64encode(raw).decode("ascii")}
+        if "voiceDesign" in job:
+            result["voiceDesignApplied"] = True
+        if "voiceReference" in job:
+            result["voiceReferenceApplied"] = True
+        return result
 
     # ---------- 상태 (서버에 claim 때마다) ----------
     def gpu_info(self) -> dict:
@@ -261,6 +282,7 @@ class Relay:
         return s
 
     def record(self, kind: str, seconds: float) -> None:
+        kind = "tts" if kind == "tts-omnivoice" else kind
         with self.lock:
             before = self.took.get(kind)
             self.took[kind] = seconds if before is None else before * 0.7 + seconds * 0.3
@@ -277,7 +299,9 @@ class Relay:
                 now = [lane] if get_json(f"{self.ollama}/api/tags") is not None else []
             else:
                 health = get_json(f"{self.voice}/health") or {}
-                now = [k for k in ("stt", "tts") if health.get(k)]
+                tts_health = health if self.tts_url == self.voice else (get_json(f"{self.tts_url}/health") or {})
+                tts_kind = "tts-omnivoice" if tts_health.get("backend") == "omnivoice" else "tts"
+                now = (["stt"] if health.get("stt") else []) + ([tts_kind] if tts_health.get("tts") else [])
             if checked is None or checked[1] != now:
                 if now:
                     log.info("%s 받을 수 있음: %s", lane, ", ".join(now))
@@ -297,7 +321,7 @@ class Relay:
 
     # ---------- 줄 ----------
     def loop(self, lane: str, n: int) -> None:
-        handlers = {"chat": self.chat, "embed": self.embed, "stt": self.stt, "tts": self.tts}
+        handlers = {"chat": self.chat, "embed": self.embed, "stt": self.stt, "tts": self.tts, "tts-omnivoice": self.tts}
         tag = f"{lane}{n}"
         backoff = Backoff()
         while True:
@@ -305,6 +329,11 @@ class Relay:
             if not kinds:
                 time.sleep(CHECK_SECONDS)
                 continue
+            if lane == "voice" and ("tts-omnivoice" in kinds or self.tts_url != self.voice) and gpu_busy():
+                kinds = [k for k in kinds if k not in ("tts", "tts-omnivoice")]
+                if not kinds:
+                    time.sleep(GPU_WAIT_SECONDS)
+                    continue
             if self.yield_gpu(lane):
                 time.sleep(GPU_WAIT_SECONDS)
                 continue
@@ -334,7 +363,7 @@ class Relay:
                 continue
             kind = job.get("kind", "chat")  # kind 가 없으면 예전 서버 (대화만)
             started = time.time()
-            if kind == "chat" and self.yield_gpu("chat"):
+            if (kind == "chat" and self.yield_gpu("chat")) or ((kind == "tts-omnivoice" or (kind == "tts" and self.tts_url != self.voice)) and gpu_busy()):
                 # 기다리는 동안 3D 가 시작됐다 → 바로 돌려줘서 서버가 다른 PC 에 맡기게
                 try:
                     post(f"{self.base}/{job['jobId']}/fail", {"error": "GpuBusy"}, self.headers, 15)

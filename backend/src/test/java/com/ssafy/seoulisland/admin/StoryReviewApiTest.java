@@ -101,8 +101,8 @@ class StoryReviewApiTest {
             assertThat(r.status()).isEqualTo(200);
             at = r.body();
             moves++;
-            if (moves == 7) {  // 1장 마지막 → 2장 첫 단계 (1장 7단계: 1102 첫 장소 발견 단계 없앰)
-                assertThat(at).containsEntry("chapter", 2).containsEntry("step", "RIDE_TO_BORI");
+            if (moves == 6) {  // 1장 마지막 → 2장 첫 단계 (1장 6단계: 1102 첫 장소 발견 · 1104 홍대 둘러보기 단계 없앰)
+                assertThat(at).containsEntry("chapter", 2).containsEntry("step", "GET_DRIVING_LICENSE");
                 assertThat(jdbc.queryForObject("""
                         SELECT evidence_json->>'reviewSkip' FROM main_story_step_completions WHERE player_id=? AND step_code='TALK_TO_LOCAL'
                         """, String.class, id)).isEqualTo("true");
@@ -116,14 +116,14 @@ class StoryReviewApiTest {
         assertThat(at).containsEntry("position", "FINALE").containsEntry("act", "FINALE").containsEntry("canNext", false);
         assertThat(jdbc.queryForObject("SELECT act FROM main_story_campaign WHERE player_id=?", String.class, id)).isEqualTo("FINALE");
         assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "next")).code()).isEqualTo("REVIEW_STEP_EDGE");
-        assertThat(ledger(id)).as("건너뛰기로 보상 · 코인 · 보물이 나가지 않음").isEqualTo(ledger);
+        assertThat(ledger(id)).as("건너뛰기로 보상 · 코인이 나가지 않음").isEqualTo(ledger);
 
         // 같은 화면에서 두 번 눌러도 한 칸만 (from 이 지금 자리와 다르면 그대로)
         Res stale = fx().call(reviewer, "POST", STEP, Map.of("direction", "prev", "from", "ACT5"));
         assertThat(stale.body()).containsEntry("changed", false).containsEntry("position", "FINALE");
 
         // 막 경계 → 6장으로 되돌리기
-        for (String expected : List.of("ACT5", "ACT4", "ACT3", "6:CLUE_JAMSIL", "6:COMBINE_CLUES", "5:FULFILL_NPC_COMMISSION")) {
+        for (String expected : List.of("ACT5", "ACT4", "ACT3", "6:RETURN_HOME", "6:PLAY_HOMERUN_DERBY", "6:CLUE_JAMSIL", "5:FULFILL_NPC_COMMISSION")) {
             Res r = fx().call(reviewer, "POST", STEP, Map.of("direction", "prev"));
             assertThat(r.body()).containsEntry("position", expected);
             moves++;
@@ -146,7 +146,7 @@ class StoryReviewApiTest {
         assertThat(jdbc.queryForObject("""
                 SELECT payload::text FROM admin_actions WHERE action='MAIN_STORY_REVIEW_STEP' AND admin_player_id=?
                  ORDER BY created_at DESC LIMIT 1
-                """, String.class, id)).contains("\"rewardsGranted\": 0", "\"before\": \"6:COMBINE_CLUES\"",
+                """, String.class, id)).contains("\"rewardsGranted\": 0", "\"before\": \"6:CLUE_JAMSIL\"",
                 "\"after\": \"5:FULFILL_NPC_COMMISSION\"");
 
         // 본편을 끝낸 계정은 409
@@ -158,17 +158,17 @@ class StoryReviewApiTest {
         assertThat(api().send("GET", MINE, null, reviewer.cookie()).body()).containsEntry("canNext", false).containsEntry("canPrev", false);
     }
 
-    // Value: protects=a legacy step outside the move table steps to its chapter's first step or the previous chapter's last; fails_when=cursor falls back to index 0 or throws; why_new=legacy chapter-3 farm steps still exist; seam=none; no_claim=other legacy codes
+    // Value: protects=a legacy step outside the move table steps to its chapter's first step or the previous chapter's last; fails_when=cursor falls back to index 0 or throws; seam=none; no_claim=other legacy codes
     @Test
     void legacyStepMovesToChapterEdges() {
         Who admin = fx().admin();
         Who reviewer = fx().admin();
         UUID id = reviewer.playerId();
-        jdbc.update("UPDATE main_story_progress SET status='ACTIVE',current_chapter=3,max_reached_chapter=3,current_step='FARM_HARVEST',completed_at=NULL WHERE player_id=?", id);
+        jdbc.update("UPDATE main_story_progress SET status='ACTIVE',current_chapter=3,max_reached_chapter=3,current_step='RECEIVE_FIRST_VEHICLE',completed_at=NULL WHERE player_id=?", id);
         assertThat(fx().call(admin, "PUT", modePath(id), Map.of("enabled", true, "reason", "옛 단계")).status()).isEqualTo(200);
-        assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "next")).body()).containsEntry("position", "3:WALKING_CHALLENGE");
-        jdbc.update("UPDATE main_story_progress SET current_step='FARM_HARVEST' WHERE player_id=?", id);
-        assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "prev")).body()).containsEntry("position", "2:EARN_ACT1_INCOME");
+        assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "next")).body()).containsEntry("position", "3:RIDE_TO_BORI");
+        jdbc.update("UPDATE main_story_progress SET current_step='RECEIVE_FIRST_VEHICLE' WHERE player_id=?", id);
+        assertThat(fx().call(reviewer, "POST", STEP, Map.of("direction", "prev")).body()).containsEntry("position", "2:COMPLETE_FIRST_RACE");
     }
 
     private Map<String, Object> ledger(UUID id) {

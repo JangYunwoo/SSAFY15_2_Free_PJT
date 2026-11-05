@@ -32,14 +32,12 @@ public class AdminStoryOpsService {
     /** 1~6장의 지금 유효한 단계 순서 (StoryProgressionService 전이와 같다). */
     static final Map<Integer, List<String>> CHAPTER_STEPS = Map.of(
             1, List.of("ARRIVE_GWANGHWAMUN", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "WALK_TO_HONGDAE",
-                    "EXPLORE_HONGDAE", "TALK_TO_LOCAL"),
-            2, List.of("RIDE_TO_BORI", "TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "TRY_FISHING", "TRY_FARMING", "FARM_HARVEST",
-                    "SELL_AT_BOOTH", "EARN_ACT1_INCOME"),
-            3, List.of("WALKING_CHALLENGE", "GET_DRIVING_LICENSE", "RECEIVE_FIRST_VEHICLE", "COMPLETE_FIRST_RACE",
-                    "COMPLETE_ITEM_RACE"),
-            4, List.of("CONSULT_REALTOR", "BUY_FIRST_HOME", "REPAY_STORY_LOAN", "SETTLE_UPKEEP", "TRY_TEAM_SPORT"),
+                    "TALK_TO_LOCAL"),
+            2, List.of("GET_DRIVING_LICENSE", "CREATE_STARTER_VEHICLE", "COMPLETE_FIRST_RACE"),
+            3, List.of("RIDE_TO_BORI", "TRY_DELIVERY", "MEET_YUNA", "TRY_MINIGAME", "EARN_ACT1_INCOME"),
+            4, List.of("CONSULT_REALTOR", "BUY_FIRST_HOME", "REPAY_STORY_LOAN", "DECORATE_FIRST_HOME"),
             5, List.of("FULFILL_NPC_COMMISSION"),
-            6, List.of("COMBINE_CLUES", "CLUE_JAMSIL"));
+            6, List.of("CLUE_JAMSIL", "PLAY_HOMERUN_DERBY", "RETURN_HOME"));
 
     /** 6장을 끝낸 뒤 옮길 수 있는 캠페인 막. */
     static final List<String> CAMPAIGN_ACTS = List.of("ACT3", "ACT4", "ACT5", "FINALE");

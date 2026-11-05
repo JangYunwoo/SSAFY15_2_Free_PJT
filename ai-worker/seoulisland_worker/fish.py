@@ -154,6 +154,12 @@ def _horizontal_long_axis(vertices: np.ndarray) -> np.ndarray:
     covariance = flat.T @ flat
     values, vectors = np.linalg.eigh(covariance)
     main = vectors[:, int(np.argmax(values))]
+    # Eigenvectors define an axis, not a direction: ``main`` and ``-main``
+    # are both valid and different LAPACK builds may return either one.
+    # Pick one half-plane before rotating so head detection is reproducible.
+    tolerance = np.finfo(float).eps * 16
+    if main[0] < -tolerance or (abs(main[0]) <= tolerance and main[1] < 0.0):
+        main = -main
     return np.array([main[0], 0.0, main[1]])
 
 

@@ -22,8 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  *   <li>이동은 {@link AdminStoryOpsService#relocate} 를 그대로 쓴다: 고른 단계와 그 뒤 완료 기록만 지우고 보상 기록 · 원장은 그대로.</li>
  *   <li>{@code next} 로 건너뛴 단계에는 {@code evidence_json.reviewSkip=true} 완료 기록을 남긴다. 다음 단계가 "앞 단계 완료 시각 뒤" 원장만
- *       인정하므로, 이 기록이 없으면 옛 원장으로 곧바로 다시 넘어가 버린다. 보상 · 보물 · 코인은 만들지 않는다.</li>
- *   <li>6장 마지막 → 3막: 진행을 COMPLETED 로 두고 캠페인 행을 ACT3 로 만든다 (6장 보물 · 3막 보상은 주지 않음).
+ *       인정하므로, 이 기록이 없으면 옛 원장으로 곧바로 다시 넘어가 버린다. 보상 · 코인은 만들지 않는다.</li>
+ *   <li>6장 마지막 → 3막: 진행을 COMPLETED 로 두고 캠페인 행을 ACT3 로 만든다 (3막 보상은 주지 않음).
  *       3막 → 6장 마지막: 캠페인 행을 지우고 6장 마지막 단계로 되돌린다.</li>
  *   <li>모든 이동은 감사 로그 {@code MAIN_STORY_REVIEW_STEP} (이전 · 이후 자리, {@code rewardsGranted: 0}).</li>
  * </ul>
@@ -145,7 +145,7 @@ public class StoryReviewService {
         payload.put("reviewSkipMarkers", markers);
 
         if (target.act() != null && !"COMPLETED".equals(before.status())) {
-            // 6장 마지막 → 3막: 본편 1부 완료 상태만 만든다 (보물 · 보상 없음)
+            // 6장 마지막 → 3막: 본편 1부 완료 상태만 만든다 (보상 없음)
             db.sql("""
                     UPDATE main_story_progress SET status='COMPLETED',current_chapter=6,current_step='COMPLETED',
                            max_reached_chapter=GREATEST(max_reached_chapter,6),completed_at=now(),updated_at=now()

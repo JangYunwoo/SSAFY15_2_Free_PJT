@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const shop = readFileSync(new URL('../src/components/ShopPanel.jsx', import.meta.url), 'utf8');
 const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 const garage = readFileSync(new URL('../src/components/GaragePanel.jsx', import.meta.url), 'utf8');
+const garageList = readFileSync(new URL('../src/components/GarageVehicleList.jsx', import.meta.url), 'utf8');
 const storyCard = readFileSync(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
 const story = readFileSync(new URL('../src/game/mainStory.js', import.meta.url), 'utf8');
 
@@ -33,6 +34,15 @@ test('매장 출처는 그림판을 먼저 보여 주고 안내는 필요할 때
 test('옷과 가구의 기존 작업실 진입점은 유지한다', () => {
   assert.match(shop, /const itemKind = kind === 'boutique' \? 'top' : kind === 'furniture' \? 'furniture'/);
   assert.match(shop, /kind=\{itemKind\} onNew=\{\(\) => openStudio\(itemKind\)\}/);
+});
+
+test('자동차 거래소는 매장에서 주민 매물을 열고 차고의 팔기는 내 작품으로 바로 이동한다', () => {
+  assert.match(garage, /engine\.canTrade\('car'\) &&[^\n]+close\(\); engine\.openMarket\(\);/);
+  assert.match(garageList, /engine\?\.openMarket\?\.\(undefined, 'mine'\)/);
+  assert.match(engine, /openMarket\(shop = interior\?\.kind, tab\)[\s\S]*?shop: \{ kind: shop, market: true, tab \}/);
+  assert.match(shop, /shop\.kind === 'cardealer'\) return shop\.market && account\?\.authenticated\s*\? <DealershipMarket[^\n]+startTab=\{shop\.tab\}/);
+  assert.match(shop, /useState\(startTab \|\| 'market'\)/);
+  assert.match(shop, /<VehicleMarket key=\{tab\} client=\{client\} tab=\{tab\}/);
 });
 
 // Value: protects=1101 #18 — 그리기 tab is canvas-first without a target picker (always car), the 5-step AI view only after 만들기, and no 꾸미기/성능 상점 UI; fails_when=an open job hijacks the canvas, removed tabs/buttons come back, or the car/ride picker returns; why_new=garage flow changed; seam=none; no_claim=browser rendering

@@ -1,18 +1,18 @@
-// 논현 가구 그림 [창문 · 러그]: 세이지 깅엄 커튼 원목 창문 · 크림 크로셰 원형 러그 · 화이트 레이스 러그
+// 논현 가구 그림 [창문 · 러그]: 세이지 · 레드 깅엄 커튼 원목 창문 · 레이스 카페 커튼 원목 창문 · 화이트 프레임 창문 · 크림 크로셰 원형 러그 · 화이트 레이스 러그 · 낙엽 무늬 러그 · 크림 무지 러그
 //  이 그림은 상점 카드 썸네일이면서 방 안 모형(furnitureModels/decor.js)에 그대로 붙이는 판 그림 — 그래서 음영 · 테두리선 없이 납작하게
-//  창문: 정면 (1024px = 2 m · 창턱 아래 끝 y 912 = 바닥에서 1 m) · 러그: 위에서 본 모습 (가장 긴 쪽 880px = 러그 크기 — 원형 3 m · 레이스 3 × 2 m)
+//  창문: 정면 (1024px = 2 m · 창턱 아래 끝 y 912 = 바닥에서 1 m) · 러그: 위에서 본 모습 (가장 긴 쪽 880px = 러그 크기 — 원형 3 m · 레이스 3 × 2 m · 낙엽 · 크림 무지 4 × 3 m)
 //  색은 참고 사진에서 뽑은 값 그대로 (그림자 · 햇빛은 넣지 않음)
-import { TAU } from './kit.js';
+import { TAU, rnd } from './kit.js';
 
-// 원목 창문: 창틀 · 유리 6칸 (가로 2 × 세로 3) · 위 커튼 봉 · 왼쪽에 묶은 깅엄 커튼 · 아래 좁은 창턱
-function sageGinghamWindow(g, S) {
-  const C = { frame: '#E6D2B0', fshade: '#C9B08A', glass: '#DCE8EC', shine: '#F2F6F8', curtain: '#B8C0AE', check: '#E8ECE2', cshade: '#98A08E' };
+// 원목 창문: 창틀 · 유리 cols × rows 칸 · 위 커튼 봉 · 왼쪽 깅엄 커튼 (tied: 가운데쯤 끈으로 묶음 · 아니면 곧게 늘어뜨림) · 아래 좁은 창턱
+//  창문마다 색 C · 유리 칸 · 커튼 모양만 다르고 크기 · 자리는 같음 (방 안 모형 WINDOW 와 맞음)
+const ginghamWindow = (C, { cols, rows, tied }) => (g, S) => {
   const L = 230, R = 822, T = 112, B = 852, bar = 34, mull = 16;
   g.clearRect(0, 0, S, S);
-  // 창틀 바깥 · 안쪽 유리 6칸
+  // 창틀 바깥 · 안쪽 유리 칸
   g.fillStyle = C.frame; g.fillRect(L, T, R - L, B - T);
-  const iw = (R - L - bar * 2 - mull) / 2, ih = (B - T - bar * 2 - mull * 2) / 3;
-  for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) {
+  const iw = (R - L - bar * 2 - mull * (cols - 1)) / cols, ih = (B - T - bar * 2 - mull * (rows - 1)) / rows;
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
     const x = L + bar + i * (iw + mull), y = T + bar + j * (ih + mull);
     g.fillStyle = C.glass; g.fillRect(x, y, iw, ih);
     // 유리 반사: 비스듬한 밝은 띠 두 줄
@@ -33,16 +33,23 @@ function sageGinghamWindow(g, S) {
   g.fillStyle = C.fshade; g.fillRect(L - 70, 72, R - L + 140, 14);
   g.fillStyle = C.frame; g.fillRect(L - 70, 74, R - L + 140, 5);
   for (const x of [L - 74, R + 74]) { g.fillStyle = C.fshade; g.beginPath(); g.arc(x, 79, 15, 0, TAU); g.fill(); g.fillStyle = C.frame; g.beginPath(); g.arc(x - 3, 75, 6, 0, TAU); g.fill(); }
-  // 깅엄 커튼 (왼쪽): 봉에서 내려와 가운데쯤 끈으로 묶이고 아래로 퍼짐
+  // 깅엄 커튼 (왼쪽): 묶으면 봉에서 내려와 가운데쯤 끈으로 모이고 아래로 퍼짐 · 아니면 봉에서 곧게 늘어뜨려 아래가 조금 퍼짐
   const tieY = 480;
   g.save();
   g.beginPath();
-  g.moveTo(L - 66, 84); g.lineTo(L + 168, 84);
-  g.bezierCurveTo(L + 150, 260, L + 70, 400, L + 46, tieY);
-  g.bezierCurveTo(L + 70, 600, L + 140, 720, L + 128, 830);
-  for (let k = 0; k <= 6; k++) g.quadraticCurveTo(L + 128 - (k + 0.5) * 34, 846 + (k % 2 ? -10 : 10), L + 128 - (k + 1) * 34, 830);
-  g.bezierCurveTo(L - 92, 700, L - 60, 580, L - 34, tieY);
-  g.bezierCurveTo(L - 60, 360, L - 70, 220, L - 66, 84);
+  if (tied) {
+    g.moveTo(L - 66, 84); g.lineTo(L + 168, 84);
+    g.bezierCurveTo(L + 150, 260, L + 70, 400, L + 46, tieY);
+    g.bezierCurveTo(L + 70, 600, L + 140, 720, L + 128, 830);
+    for (let k = 0; k <= 6; k++) g.quadraticCurveTo(L + 128 - (k + 0.5) * 34, 846 + (k % 2 ? -10 : 10), L + 128 - (k + 1) * 34, 830);
+    g.bezierCurveTo(L - 92, 700, L - 60, 580, L - 34, tieY);
+    g.bezierCurveTo(L - 60, 360, L - 70, 220, L - 66, 84);
+  } else {
+    g.moveTo(L - 66, 84); g.lineTo(L + 130, 84);
+    g.bezierCurveTo(L + 124, 300, L + 132, 600, L + 140, 830);
+    for (let k = 0; k <= 6; k++) g.quadraticCurveTo(L + 140 - (k + 0.5) * 31.4, 846 + (k % 2 ? -10 : 10), L + 140 - (k + 1) * 31.4, 830);
+    g.bezierCurveTo(L - 84, 600, L - 72, 300, L - 66, 84);
+  }
   g.closePath(); g.clip();
   // 깅엄: 짙은 칸(가로 · 세로 줄이 만남) · 중간 칸 · 밝은 칸
   const cell = 24;
@@ -50,13 +57,16 @@ function sageGinghamWindow(g, S) {
     g.fillStyle = i % 2 === 0 && j % 2 === 0 ? C.cshade : i % 2 === 0 || j % 2 === 0 ? C.curtain : C.check;
     g.fillRect(i * cell, j * cell, cell, cell);
   }
-  // 주름: 세로로 옅은 그늘 줄 (묶인 곳으로 모임)
+  // 주름: 세로로 옅은 그늘 줄 (묶으면 묶인 곳으로 모임 · 아니면 곧게)
   g.globalAlpha = 0.28; g.strokeStyle = C.cshade; g.lineWidth = 10;
-  for (const [top, bot] of [[L - 30, L - 60], [L + 30, L + 10], [L + 90, L + 70], [L + 140, L + 110]]) {
+  if (tied) for (const [top, bot] of [[L - 30, L - 60], [L + 30, L + 10], [L + 90, L + 70], [L + 140, L + 110]]) {
     g.beginPath(); g.moveTo(top, 84); g.quadraticCurveTo((top + L + 6) / 2, tieY - 40, L + 6, tieY); g.quadraticCurveTo((bot + L + 6) / 2, tieY + 60, bot, 840); g.stroke();
+  } else for (const x of [L - 36, L + 4, L + 44, L + 88]) {
+    g.beginPath(); g.moveTo(x, 84); g.quadraticCurveTo(x, 450, x + (x - L - 30) * 0.12, 840); g.stroke();
   }
   g.globalAlpha = 1;
   g.restore();
+  if (!tied) return;
   // 묶은 끈 · 리본
   g.fillStyle = C.cshade;
   g.beginPath(); g.ellipse(L + 6, tieY, 48, 14, 0.05, 0, TAU); g.fill();
@@ -64,6 +74,100 @@ function sageGinghamWindow(g, S) {
   g.fillStyle = C.curtain; g.beginPath(); g.arc(L + 6, tieY, 10, 0, TAU); g.fill();
   g.strokeStyle = C.cshade; g.lineWidth = 8; g.lineCap = 'round';
   for (const s of [-1, 1]) { g.beginPath(); g.moveTo(L + 6, tieY + 6); g.quadraticCurveTo(L + 6 + s * 14, tieY + 40, L + 6 + s * 22, tieY + 70); g.stroke(); }
+};
+// 세이지: 연한 원목 · 유리 6칸 · 세이지 깅엄 묶은 커튼 / 레드: 짙은 원목 · 유리 4칸 · 빨강 깅엄 늘어뜨린 커튼
+const sageGinghamWindow = ginghamWindow({ frame: '#E6D2B0', fshade: '#C9B08A', glass: '#DCE8EC', shine: '#F2F6F8', curtain: '#B8C0AE', check: '#E8ECE2', cshade: '#98A08E' }, { cols: 2, rows: 3, tied: true });
+const redGinghamWindow = ginghamWindow({ frame: '#8A5A3A', fshade: '#6A4428', glass: '#A8D0E8', shine: '#E2F0F8', curtain: '#C85A50', check: '#F2D8D0', cshade: '#A8443C' }, { cols: 2, rows: 2, tied: false });
+
+// 레이스 카페 커튼 원목 창문: 세로로 긴 원목 창틀 (0.83 × 1.5 m) · 유리 2 × 3 칸 너머 밝은 빛 · 창틀 안 봉에 흰 반투명 커튼 두 장 (위에서 아래까지)
+//  · 아래쪽에 레이스 단이 달린 짧은 카페 커튼 · 좁은 원목 창턱 (창턱 아래 끝 y 912 = 바닥에서 1 m)
+//  커튼은 창틀 안쪽에만 걸려 유리 위에 반투명으로 겹침 (창살 · 빛이 비쳐 보임) — 창틀 밖은 투명 배경
+function laceCafeWindow(g, S) {
+  const C = { frame: '#B8784A', fshade: '#96603A', light: '#FFFDF6', curtain: '#FBF8F2', fold: '#E6E0D4', lace: '#F2ECE0', hole: '#DCD4C4' };
+  const L = 300, R = 724, T = 80, B = 852, bar = 30, mull = 12, cols = 2, rows = 3;
+  const oL = L + bar, oR = R - bar, oT = T + bar, oB = B - bar, mid = (oL + oR) / 2;
+  g.clearRect(0, 0, S, S);
+  // 창틀 · 유리 칸 (너머는 밝은 빛 한 색)
+  g.fillStyle = C.frame; g.fillRect(L, T, R - L, B - T);
+  const iw = (oR - oL - mull * (cols - 1)) / cols, ih = (oB - oT - mull * (rows - 1)) / rows;
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    const x = oL + i * (iw + mull), y = oT + j * (ih + mull);
+    g.fillStyle = C.light; g.fillRect(x, y, iw, ih);
+    g.fillStyle = C.fshade; g.fillRect(x, y, iw, 5); g.fillRect(x, y, 5, ih); // 창살 안쪽 턱
+  }
+  g.strokeStyle = C.fshade; g.lineWidth = 4; g.strokeRect(L + 2, T + 2, R - L - 4, B - T - 4);
+  g.fillStyle = C.fshade; g.fillRect(L - 12, T - 10, R - L + 24, 10); // 위 몰딩
+  // 창턱: 윗면 · 앞 턱
+  g.fillStyle = C.frame; g.fillRect(L - 30, B, R - L + 60, 30);
+  g.fillStyle = C.fshade; g.fillRect(L - 30, B + 30, R - L + 60, 30); g.fillRect(L - 30, B, R - L + 60, 4);
+  // 반투명 천 한 장: 위는 봉에 주름 잡혀 촘촘 · 아래로 곧게 · 옅은 주름 그늘 (alpha 그대로 유리 위에 겹침)
+  const sheer = (x0, x1, y0, y1, alpha, nFold) => {
+    g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip();
+    g.globalAlpha = alpha; g.fillStyle = C.curtain; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    g.globalAlpha = 0.55; g.strokeStyle = C.fold; g.lineCap = 'round';
+    for (let k = 0; k < nFold; k++) {
+      const fx = x0 + (k + 0.5) * (x1 - x0) / nFold;
+      g.lineWidth = k % 2 ? 4 : 7; g.beginPath(); g.moveTo(fx, y0); g.quadraticCurveTo(fx + (k % 2 ? 3 : -3), (y0 + y1) / 2, fx + (k % 2 ? -2 : 2), y1); g.stroke();
+    }
+    g.restore(); g.globalAlpha = 1;
+  };
+  // 긴 커튼 두 장 (가운데 조금 벌어짐) · 봉
+  const rodY = oT + 6;
+  sheer(oL, mid - 4, rodY, oB, 0.72, 6); sheer(mid + 4, oR, rodY, oB, 0.72, 6);
+  g.fillStyle = C.fshade; g.fillRect(oL - 4, rodY - 6, oR - oL + 8, 8);
+  for (let x = oL + 8; x < oR - 4; x += 22) { g.fillStyle = C.fold; g.beginPath(); g.arc(x, rodY + 4, 4, 0, TAU); g.fill(); } // 커튼 고리
+  // 카페 커튼: 아래쪽 가로 한 장 (조금 더 진한 반투명) · 가는 봉 · 맨 아래 레이스 단 (물결 끝 · 작은 구멍 무늬)
+  const cTop = oT + (oB - oT) * 0.56, laceTop = oB - 58;
+  sheer(oL, oR, cTop, laceTop, 0.86, 10);
+  g.fillStyle = C.fshade; g.fillRect(oL - 4, cTop - 5, oR - oL + 8, 6);
+  const n = 9, sw = (oR - oL) / n;
+  g.save(); g.beginPath(); g.moveTo(oL, laceTop);
+  g.lineTo(oR, laceTop); g.lineTo(oR, oB - 12);
+  for (let k = n - 1; k >= 0; k--) g.quadraticCurveTo(oL + (k + 0.5) * sw, oB + 8, oL + k * sw, oB - 12);
+  g.closePath(); g.globalAlpha = 0.95; g.fillStyle = C.lace; g.fill(); g.clip(); g.globalAlpha = 1;
+  // 레이스 구멍: 꽃잎 모양 작은 구멍 줄 · 아래 물결 따라 작은 점
+  g.fillStyle = C.hole;
+  for (let k = 0; k < n; k++) {
+    const cx = oL + (k + 0.5) * sw, cy = laceTop + 22;
+    for (let a = 0; a < 6; a++) { g.beginPath(); g.ellipse(cx + Math.cos(a * TAU / 6) * 8, cy + Math.sin(a * TAU / 6) * 8, 4, 2.4, a * TAU / 6, 0, TAU); g.fill(); }
+    g.beginPath(); g.arc(cx, cy, 3, 0, TAU); g.fill();
+    for (const dx of [-0.3, 0, 0.3]) { g.beginPath(); g.arc(cx + dx * sw, oB - 4 + (dx ? -4 : 0), 2.6, 0, TAU); g.fill(); }
+  }
+  g.fillRect(oL, laceTop + 4, oR - oL, 2); // 레이스 윗단 실선
+  g.restore();
+}
+// 화이트 프레임 창문: 벽에 깊게 들어간 작은 창 (0.66 × 1.08 m) — 흰 바깥 틀 · 안쪽 깊이(위 · 왼쪽 음영 · 아래 · 오른쪽 밝게) · 흰 창살로 유리 위아래 2칸 · 커튼 없음 · 흰 창턱
+function whiteFrameWindow(g, S) {
+  const C = { frame: '#F6F4EE', shade: '#D8D6CE', glass: '#E6EEF0', shine: '#F6FAFA' };
+  const L = 344, R = 680, T = 300, B = 852, rim = 26, depth = 30;
+  g.clearRect(0, 0, S, S);
+  // 바깥 틀 (벽에 붙은 흰 테)
+  g.fillStyle = C.frame; g.fillRect(L, T, R - L, B - T);
+  g.strokeStyle = C.shade; g.lineWidth = 3; g.strokeRect(L + 1.5, T + 1.5, R - L - 3, B - T - 3);
+  // 안쪽 깊이: 바깥 구멍 (aL..aR) → 안쪽 창 (bL..bR) 사이 네 면
+  const aL = L + rim, aR = R - rim, aT = T + rim, aB = B - rim, bL = aL + depth, bR = aR - depth, bT = aT + depth, bB = aB - depth * 0.6;
+  const face = (pts, color) => { g.fillStyle = color; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
+  face([[aL, aT], [aR, aT], [bR, bT], [bL, bT]], C.shade); // 위 (그늘)
+  face([[aL, aT], [bL, bT], [bL, bB], [aL, aB]], '#E2E0D9'); // 왼쪽
+  face([[aR, aT], [aR, aB], [bR, bB], [bR, bT]], '#EAE8E1'); // 오른쪽
+  face([[aL, aB], [bL, bB], [bR, bB], [aR, aB]], C.frame); // 아래 (창턱 안쪽 면)
+  g.strokeStyle = C.shade; g.lineWidth = 2; g.strokeRect(aL, aT, aR - aL, aB - aT);
+  // 창 (흰 창살 · 유리 위아래 2칸 · 반사 띠)
+  const sash = 16, gm = (bT + bB) / 2;
+  g.fillStyle = C.frame; g.fillRect(bL, bT, bR - bL, bB - bT);
+  for (const [y0, y1] of [[bT + sash, gm - sash / 2], [gm + sash / 2, bB - sash]]) {
+    const x = bL + sash, w = bR - bL - sash * 2, h = y1 - y0;
+    g.fillStyle = C.glass; g.fillRect(x, y0, w, h);
+    g.save(); g.beginPath(); g.rect(x, y0, w, h); g.clip(); g.fillStyle = C.shine;
+    for (const [k, bw] of [[0.2, 22], [0.48, 10]]) { g.beginPath(); g.moveTo(x + w * k, y0 + h); g.lineTo(x + w * k + bw, y0 + h); g.lineTo(x + w * k + bw + h * 0.6, y0); g.lineTo(x + w * k + h * 0.6, y0); g.closePath(); g.fill(); }
+    g.restore();
+    g.fillStyle = C.shade; g.fillRect(x, y0, w, 4); g.fillRect(x, y0, 4, h); // 창살 안쪽 턱
+  }
+  g.strokeStyle = C.shade; g.lineWidth = 2; g.strokeRect(bL, bT, bR - bL, bB - bT);
+  // 창턱: 윗면 · 앞 턱
+  g.fillStyle = C.frame; g.fillRect(L - 22, B, R - L + 44, 30);
+  g.fillStyle = C.shade; g.fillRect(L - 22, B + 30, R - L + 44, 30); g.fillRect(L - 22, B, R - L + 44, 3);
+  g.fillStyle = C.frame; g.fillRect(L - 22, B + 33, R - L + 44, 22);
 }
 
 // 둥근 물결 테두리 경로 (가운데 cx, cy · 반지름 r · 물결 n 개 · 깊이 amp px)
@@ -147,8 +251,81 @@ function whiteLaceRug(g, S) {
   }
 }
 
+// 낙엽 무늬 러그 (880 × 660px = 4 × 3 m · 양쪽 짧은 변 술 20px 포함): 크림 바탕 · 가운데 초록 · 연두 · 노랑 · 주황 낙엽과 잎 · 테두리 고사리 덩굴 · 짧은 술
+function autumnLeafRug(g, S) {
+  const C = { base: '#F6F0E2', shade: '#E6DCC8', leaves: ['#8EA878', '#A8B898', '#E8D07A', '#E8A060'], vein: '#6E8A5E', vine: '#7E9A6A', fringe: '#EDE4D0' };
+  const W = 840, H = 630, x0 = (S - W) / 2, y0 = (S - H) / 2;
+  g.clearRect(0, 0, S, S);
+  // 술: 짧은 변(왼쪽 · 오른쪽)을 따라 짧은 실 가닥
+  g.strokeStyle = C.fringe; g.lineWidth = 4; g.lineCap = 'round';
+  for (let y = y0 + 10; y <= y0 + H - 10; y += 9) for (const [x, d] of [[x0, -1], [x0 + W, 1]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + d * (16 + rnd(y, d) * 6), y + (rnd(y, 3) - 0.5) * 4); g.stroke(); }
+  // 바탕 · 가장자리 음영 테 · 안쪽 테 선
+  g.fillStyle = C.base; g.beginPath(); g.roundRect(x0, y0, W, H, 10); g.fill();
+  g.strokeStyle = C.shade; g.lineWidth = 10; g.beginPath(); g.roundRect(x0 + 5, y0 + 5, W - 10, H - 10, 8); g.stroke();
+  g.lineWidth = 3; g.strokeRect(x0 + 28, y0 + 28, W - 56, H - 56); g.strokeRect(x0 + 80, y0 + 80, W - 160, H - 160);
+  // 잎 한 장 (가운데 x, y · 길이 len · 폭 wid · 방향 a): 잎몸 · 가운데 잎맥 · 옆 잎맥
+  const leaf = (x, y, len, wid, a, color, veins = 3) => {
+    g.save(); g.translate(x, y); g.rotate(a);
+    g.fillStyle = color; g.beginPath(); g.moveTo(-len / 2, 0); g.quadraticCurveTo(0, -wid, len / 2, 0); g.quadraticCurveTo(0, wid, -len / 2, 0); g.fill();
+    g.strokeStyle = C.vein; g.lineWidth = 2; g.globalAlpha = 0.75;
+    g.beginPath(); g.moveTo(-len / 2 - 6, 0); g.lineTo(len / 2 - 4, 0); g.stroke();
+    for (let i = 1; i <= veins; i++) { const t = -len / 2 + len * i / (veins + 1); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(t, 0); g.lineTo(t + len * 0.12, s * wid * 0.45); g.stroke(); } }
+    g.globalAlpha = 1; g.restore();
+  };
+  // 손바닥 모양 큰 잎 (잎 다섯 장이 한 점에서 펼쳐짐)
+  const palm = (x, y, r, a, color) => { for (let i = 0; i < 5; i++) { const t = a + (i - 2) * 0.62; leaf(x + Math.cos(t) * r / 2, y + Math.sin(t) * r / 2, r, r * 0.32, t, color, 2); } };
+  // 테두리 고사리 덩굴: 안쪽 테 사이(inset 54) 를 따라 물결 줄기 · 양쪽으로 작은 잎
+  const vine = (ax, ay, bx, by) => {
+    const len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len, n = Math.floor(len / 18);
+    g.strokeStyle = C.vine; g.lineWidth = 3; g.beginPath();
+    for (let i = 0; i <= n; i++) { const t = i / n * len, w = Math.sin(i * 0.7) * 4; const px = ax + ux * t - uy * w, py = ay + uy * t + ux * w; i ? g.lineTo(px, py) : g.moveTo(px, py); }
+    g.stroke();
+    g.fillStyle = C.vine;
+    for (let i = 1; i < n; i++) {
+      const t = i / n * len, px = ax + ux * t, py = ay + uy * t, s = i % 2 ? 1 : -1, a = Math.atan2(uy, ux) + s * 0.9;
+      g.beginPath(); g.ellipse(px + Math.cos(a) * 8, py + Math.sin(a) * 8, 9, 3.5, a, 0, TAU); g.fill();
+    }
+  };
+  const I = 54;
+  vine(x0 + I, y0 + I, x0 + W - I, y0 + I); vine(x0 + W - I, y0 + I, x0 + W - I, y0 + H - I);
+  vine(x0 + W - I, y0 + H - I, x0 + I, y0 + H - I); vine(x0 + I, y0 + H - I, x0 + I, y0 + I);
+  // 가운데: 7 × 5 칸에 하나씩 (칸 안에서 조금씩 흔들림 · 이웃과 살짝 겹침) — 손바닥 잎 · 둥근 잎 · 긴 잎을 섞음
+  const fx = x0 + 100, fy = y0 + 100, cw = (W - 200) / 7, ch = (H - 200) / 5;
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) {
+    const k = i * 5 + j, x = fx + (i + 0.5) * cw + (rnd(k, 1) - 0.5) * cw * 0.35, y = fy + (j + 0.5) * ch + (rnd(k, 2) - 0.5) * ch * 0.35, a = rnd(k, 3) * TAU;
+    const color = C.leaves[Math.floor(rnd(k, 4) * 4)];
+    if (k % 4 === 0) palm(x, y, 62, a, C.leaves[k % 8 ? 0 : 1]);
+    else if (k % 3 === 0) leaf(x, y, 88, 24, a, color, 5);
+    else leaf(x, y, 66, 36, a, color, 4);
+  }
+}
+
+// 크림 무지 러그 (880 × 660px = 4 × 3 m): 무늬 없는 크림 · 부드러운 털 질감 (짧은 털 결) · 가장자리 음영 · 모서리 살짝 둥글게
+function creamPlainRug(g, S) {
+  const C = { base: '#F2EADA', pile: '#E6DCC8', edge: '#D8CCB4' }, W = 880, H = 660, x0 = (S - W) / 2, y0 = (S - H) / 2, R = 36;
+  g.clearRect(0, 0, S, S);
+  g.save(); g.beginPath(); g.roundRect(x0, y0, W, H, R); g.clip();
+  g.fillStyle = C.base; g.fillRect(x0, y0, W, H);
+  // 털 결: 짧고 흐린 털 줄을 촘촘히 (방향은 조금씩 흔들림)
+  g.lineCap = 'round';
+  for (let i = 0; i < 5200; i++) {
+    const x = x0 + rnd(i, 1) * W, y = y0 + rnd(i, 2) * H, a = -0.9 + (rnd(i, 3) - 0.5) * 0.8, l = 5 + rnd(i, 4) * 7;
+    g.strokeStyle = rnd(i, 5) < 0.7 ? C.pile : '#FFFFFF'; g.globalAlpha = 0.35 + rnd(i, 6) * 0.35; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  g.globalAlpha = 1;
+  // 가장자리 음영: 안쪽으로 갈수록 옅어지는 테 여러 겹
+  for (let k = 0; k < 8; k++) { g.strokeStyle = C.edge; g.globalAlpha = 0.5 * (1 - k / 8); g.lineWidth = 4; g.beginPath(); g.roundRect(x0 + 2 + k * 3, y0 + 2 + k * 3, W - 4 - k * 6, H - 4 - k * 6, R - k * 2); g.stroke(); }
+  g.globalAlpha = 1; g.restore();
+}
+
 export const DECOR_PAINTERS = {
   sage_gingham_window: sageGinghamWindow,
+  red_gingham_window: redGinghamWindow,
+  lace_cafe_window: laceCafeWindow,
+  white_frame_window: whiteFrameWindow,
   cream_crochet_rug: creamCrochetRug,
   white_lace_rug: whiteLaceRug,
+  autumn_leaf_rug: autumnLeafRug,
+  cream_plain_rug: creamPlainRug,
 };

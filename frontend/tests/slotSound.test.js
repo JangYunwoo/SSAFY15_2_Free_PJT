@@ -71,6 +71,6 @@ test('slot sound follows the spin lifecycle and is cleaned up on failure', () =>
   assert.match(spin, /settleCasinoReel\(index\) \{ casinoSlotSound\?\.stopReel\(index\)/);
   assert.match(engine, /function closeSlotSession\(\)[\s\S]*?casinoSlotSound\?\.stop\(\)/);
   assert.match(engine, /dispose\(\) \{\s*closeSlotSession\(\)/);
-  assert.match(engine, /onSessionExpired\(\(\) => \{\s*if \(!save\.member\) return;\s*closeSlotSession\(\)/);
+  assert.match(engine, /onSessionExpired\(\(reason\) => \{\s*if \(!save\.member\) return;\s*closeSlotSession\(\)/);
   assert.match(engine, /addEventListener\('pagehide', \(\) => \{ closeSlotSession\(\)/);
 });

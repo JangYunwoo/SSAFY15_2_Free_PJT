@@ -30,6 +30,23 @@ class PokerControllerTest {
         try{return mvc.perform(req);}finally{SecurityContextHolder.clearContext();}
     }
     JsonNode body(ResultActions result) throws Exception {return mapper.readTree(result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));}
+    @Test void chatReachesOnlyRoomMembersAndStopsAfterLeaving() throws Exception {
+        var a=player();var b=player();var outsider=player();String root="/api/v1/casino/poker";
+        var created=body(request(a,post(root+"/rooms").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"첫 방\"}")));
+        String roomId=created.path("id").asText(),path=root+"/rooms/"+roomId;
+        var joined=body(request(b,post(path+"/join")));
+        long revision=joined.path("revision").asLong();
+        request(outsider,post(path+"/chat").contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"침입\"}"))
+            .andExpect(status().isConflict());
+        body(request(a,post(path+"/chat").contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"안녕\"}")));
+        var visible=body(request(b,get(path)));
+        assertThat(visible.path("chat").size()).isEqualTo(1);
+        assertThat(visible.path("chat").get(0).path("text").asText()).isEqualTo("안녕");
+        assertThat(visible.path("revision").asLong()).isEqualTo(revision);
+        request(b,post(path+"/leave")).andExpect(status().isOk());
+        request(b,post(path+"/chat").contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"다시\"}"))
+            .andExpect(status().isConflict());
+    }
     @Test void singlePlayerRequestImmediatelyStartsWithTwoPrivateAiOpponents() throws Exception {
         var a=player();String root="/api/v1/casino/poker";
         var solo=body(request(a,post(root+"/rooms").contentType(MediaType.APPLICATION_JSON).content("{\"solo\":true}")));

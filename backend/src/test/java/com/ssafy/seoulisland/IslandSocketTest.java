@@ -296,6 +296,26 @@ class IslandSocketTest {
     }
 
     @Test
+    void 밀려난_탭의_늦은_재접속은_현재_탭을_밀어내지_못한다() throws Exception {
+        String cookie = new ApiClient(port).newSession();
+        String oldTab = "a513f384-fdea-4f78-8b96-671198e682b8";
+        String newTab = "b6921d15-83a3-457d-9b50-6f906d63a5e2";
+
+        Client first = new Client().open(cookie);
+        first.send(Map.of("t", "hello", "tab", oldTab));
+        first.await("welcome");
+        Client second = new Client().open(cookie);
+        second.send(Map.of("t", "hello", "tab", newTab));
+        second.await("welcome");
+        assertThat(first.await("bye").path("reason").stringValue()).isEqualTo("duplicate");
+
+        Client stale = new Client().open(cookie);
+        stale.send(Map.of("t", "hello", "tab", oldTab, "resume", true));
+        assertThat(stale.await("bye").path("reason").stringValue()).isEqualTo("duplicate");
+        assertThat(second.session.isOpen()).isTrue();
+    }
+
+    @Test
     void 손님이_남의_playerId를_보내도_그_주민으로_들어오지_못하고_그_주민을_내보내지도_못한다() throws Exception {
         long id = 1L;
 

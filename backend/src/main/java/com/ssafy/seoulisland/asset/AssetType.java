@@ -7,5 +7,7 @@ public enum AssetType {
     PROPERTY,
     GENERATED_ART,
     UNIQUE_FURNITURE,
-    UNIQUE_COSMETIC
+    UNIQUE_COSMETIC,
+    /** 일반 3D 차량의 거래 원장 식별자. */
+    DRAWN_VEHICLE
 }

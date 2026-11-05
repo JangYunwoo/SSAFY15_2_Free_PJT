@@ -1,20 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
-import { authApi, checkSignup, LIMITS } from '../api/authApi.js';
+import { authApi, checkPasswordReset, checkSignup, LIMITS } from '../api/authApi.js';
 import { sfx } from '../game/sfx.js';
 import { reloadIfStaleBuild } from '../chunkReload.js';
+import { localizedErrorMessage, useI18n } from '../i18n.js';
 
 // 로그인·회원가입 (MVP 2, /api/v1/auth): 시작 화면에서 열림
 //  회원가입이 되면 바로 로그인까지 하고 onDone(나, true), 로그인이 되면 onDone(나, false)
 //  서버가 준 오류 문구(중복 아이디 등)는 그대로 보여 줌
-const COPY = {
-  login: { title: '다시 왔군요!', lead: '아이디와 비밀번호로 로그인해요.', submit: '로그인', busy: '로그인하는 중…' },
-  signup: { title: '동글서울 주민 등록', lead: '퀘스트·과일·냥은 계정에 저장돼요. 모습·위치는 이 브라우저에 저장돼요.', submit: '가입하고 이사 가기', busy: '등록하는 중…' },
+const COPY_KEYS = {
+  login: { title: 'authLoginTitle', lead: 'authLoginLead', submit: 'authLoginSubmit', busy: 'authLoginBusy' },
+  signup: { title: 'authSignupTitle', lead: 'authSignupLead', submit: 'authSignupSubmit', busy: 'authSignupBusy' },
+  find: { title: 'authFindTitle', lead: 'authFindLead', submit: 'authFindSubmit', busy: 'authFindBusy' },
+};
+const CHECK = {
+  login: (f) => (!f.loginId ? { field: 'loginId', code: 'validationLoginIdRequired' } : !f.password ? { field: 'password', code: 'validationPasswordRequired' } : null),
+  signup: checkSignup,
+  find: checkPasswordReset,
 };
 
 export default function AuthScreen({ mode, onMode, onBack, onDone }) {
-  const signup = mode === 'signup', copy = COPY[mode];
-  const [f, setF] = useState({ loginId: '', password: '', password2: '' });
+  const { t } = useI18n();
+  const signup = mode === 'signup', copy = COPY_KEYS[mode];
+  const [f, setF] = useState({ loginId: '', nickname: '', email: '', password: '', password2: '' });
   const [err, setErr] = useState(null); // { field?, message }
+  const [note, setNote] = useState(null);
   const [busy, setBusy] = useState(false);
   const firstRef = useRef(null);
 
@@ -27,26 +36,33 @@ export default function AuthScreen({ mode, onMode, onBack, onDone }) {
   }, [busy, onBack]);
 
   const set = (k) => (e) => { const v = e.target.value; setF((s) => ({ ...s, [k]: v })); setErr(null); };
+  const go = (m) => { sfx.click(); setErr(null); setNote(null); onMode(m); };
   const bad = (k) => err?.field === k;
 
   const submit = async (e) => {
     e.preventDefault();
     if (busy) return;
-    const problem = signup ? checkSignup(f) : !f.loginId ? { field: 'loginId', message: '아이디를 입력해 주세요' } : !f.password ? { field: 'password', message: '비밀번호를 입력해 주세요' } : null;
-    if (problem) { sfx.miss(); setErr(problem); return; }
-    setBusy(true); setErr(null);
+    const problem = CHECK[mode](f);
+    if (problem) { sfx.miss(); setErr({ ...problem, message: t(problem.code, problem.values) }); return; }
+    setBusy(true); setErr(null); setNote(null);
     let joined = false;
     try {
       if (await reloadIfStaleBuild()) return;
-      if (signup) { await authApi.signup({ loginId: f.loginId, password: f.password }); joined = true; }
+      if (mode === 'find') {
+        const { temporaryPassword } = await authApi.requestPasswordReset({ nickname: f.nickname.trim(), email: f.email.trim() });
+        sfx.gold(); setF((s) => ({ ...s, password: '', password2: '' })); onMode('login');
+        setNote(t('authTemporaryPassword', { password: temporaryPassword }));
+        return;
+      }
+      if (signup) { await authApi.signup({ loginId: f.loginId, password: f.password, email: f.email.trim() }); joined = true; }
       await authApi.login({ loginId: f.loginId, password: f.password });
       const me = await authApi.me();
       sfx.gold();
       await onDone(me, signup);
     } catch (x) {
       sfx.miss();
-      if (joined) { setErr({ message: `가입은 됐어요. 로그인하지 못했어요: ${x.message}` }); onMode('login'); }
-      else setErr({ message: x.status === 401 ? '아이디나 비밀번호가 맞지 않아요' : x.message });
+      if (joined) { setErr({ message: t('authSignupLoginFailed') }); onMode('login'); }
+      else setErr({ message: mode !== 'find' && x.status === 401 ? t('errorInvalidCredentials') : localizedErrorMessage(x, t) });
     } finally {
       setBusy(false);
     }
@@ -62,22 +78,28 @@ export default function AuthScreen({ mode, onMode, onBack, onDone }) {
   return (
     <section id="authScreen" className="screen">
       <div className="panel auth-panel">
-        <div className="auth-tabs" role="tablist" aria-label="로그인·회원가입">
-          {[['login', '로그인'], ['signup', '회원가입']].map(([m, t]) => (
+        <div className="auth-tabs" role="tablist" aria-label={t('authTabsLabel')}>
+          {[['login', t('authLoginSubmit')], ['signup', t('signup')]].map(([m, label]) => (
             <button key={m} type="button" role="tab" aria-selected={mode === m} className={`chip${mode === m ? ' on' : ''}`} disabled={busy}
-              onClick={() => { if (mode !== m) { sfx.click(); setErr(null); onMode(m); } }}>{t}</button>
+              onClick={() => { if (mode !== m) go(m); }}>{label}</button>
           ))}
         </div>
-        <h1 className="title">{copy.title}</h1>
-        <p className="lead">{copy.lead}</p>
+        <h1 className="title">{t(copy.title)}</h1>
+        <p className="lead">{t(copy.lead)}</p>
         <form className="auth-form" onSubmit={submit} noValidate>
-          {field('loginId', '아이디', { ref: firstRef, autoComplete: 'username', maxLength: LIMITS.loginId[1], placeholder: signup ? `영문·숫자 ${LIMITS.loginId[0]}~${LIMITS.loginId[1]}자` : '' })}
-          {field('password', '비밀번호', { type: 'password', autoComplete: signup ? 'new-password' : 'current-password', maxLength: LIMITS.password[1], placeholder: signup ? `${LIMITS.password[0]}자 이상` : '' })}
-          {signup && field('password2', '비밀번호 확인', { type: 'password', autoComplete: 'new-password', maxLength: LIMITS.password[1] })}
+          {(mode === 'login' || signup) && field('loginId', t('authLoginId'), { ref: firstRef, autoComplete: 'username', maxLength: LIMITS.loginId[1], placeholder: signup ? t('authLoginIdPlaceholder', { min: LIMITS.loginId[0], max: LIMITS.loginId[1] }) : '' })}
+          {mode === 'find' && field('nickname', t('authNickname'), { ref: firstRef, autoComplete: 'nickname', maxLength: LIMITS.nickname[1], placeholder: t('authNicknamePlaceholder') })}
+          {(signup || mode === 'find') && field('email', t('authEmail'), { type: 'email', autoComplete: 'email', maxLength: 254, placeholder: signup ? t('authEmailPlaceholder') : '' })}
+          {mode !== 'find' && field('password', t('authPassword'), { type: 'password', autoComplete: mode === 'login' ? 'current-password' : 'new-password', maxLength: LIMITS.password[1], placeholder: mode === 'login' ? '' : t('authPasswordPlaceholder', { min: LIMITS.password[0] }) })}
+          {signup && field('password2', t('authPasswordConfirm'), { type: 'password', autoComplete: 'new-password', maxLength: LIMITS.password[1] })}
           {err && <p className="make-error" role="alert">{err.message}</p>}
+          {note && <p className="auth-note" role="status">{note}</p>}
           <div className="auth-foot">
-            <button type="button" className="btn" onClick={() => { sfx.click(); onBack(); }} disabled={busy}>처음으로</button>
-            <button type="submit" className="btn green" disabled={busy}>{busy ? copy.busy : copy.submit}</button>
+            <button type="button" className="btn" onClick={() => { sfx.click(); onBack(); }} disabled={busy}>{t('authBackHome')}</button>
+            <span className="auth-foot-end">
+              {mode === 'login' && <button type="button" className="link-btn auth-find-link" onClick={() => go('find')} disabled={busy}>{t('authFindPassword')}</button>}
+              <button type="submit" className="btn green" disabled={busy}>{t(busy ? copy.busy : copy.submit)}</button>
+            </span>
           </div>
         </form>
       </div>

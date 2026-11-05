@@ -7,6 +7,7 @@ import AuthScreen from './AuthScreen.jsx';
 import Credits from './Credits.jsx';
 import { authEntryTarget, authenticatedAccount, refreshAuthenticatedAccount } from '../game/authShortcut.js';
 import { formatPlayTime } from '../game/playTime.js';
+import { useI18n } from '../i18n.js';
 
 // 시작 화면: 제목 · 이어하기/새로 시작 → (처음이면) 냥시장의 동글서울 소개 → 주민 만들기
 //  계정(MVP 2): 로그인·회원가입 화면, 로그인한 닉네임·로그아웃 (GET /api/v1/me 로 확인)
@@ -21,6 +22,7 @@ const INTRO = [
 const TYPE_SPEED = 38; // 초당 글자 수
 
 export default function TitleScreen({ engine }) {
+  const { t } = useI18n();
   const [view, setView] = useState('menu'); // menu | intro | login | signup | credits
   const [gitlabEnabled, setGitlabEnabled] = useState(null);
   useUi((s) => s.player);
@@ -74,8 +76,8 @@ export default function TitleScreen({ engine }) {
 
   if (view === 'intro') return <Intro engine={engine} onBack={() => { engine.titleShot('home'); setView('menu'); }} />;
   if (view === 'credits') return <CreditsView onBack={() => { sfx.click(); setView('menu'); }} />;
-  if (view === 'login' || view === 'signup') return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
-  return <Menu engine={engine} saved={saved} online={online} account={account} gitlabEnabled={gitlabEnabled}
+  if (['login', 'signup', 'find'].includes(view)) return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
+  return <Menu engine={engine} saved={saved} online={online} account={account} gitlabEnabled={gitlabEnabled} t={t}
     onAuth={(mode) => { sfx.unlock(); sfx.click(); setView(mode); }} onLogout={logout} onCredits={() => { sfx.click(); setView('credits'); }}
     onNew={startIntro} />;
 }
@@ -88,7 +90,7 @@ const ClockIcon = () => (
   </svg>
 );
 
-function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout, onNew, onCredits }) {
+function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout, onNew, onCredits, t }) {
   // Enter: 이어하기(저장이 있으면) 또는 시작하기
   useEffect(() => {
     const onKey = (e) => {
@@ -118,7 +120,7 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
   return (
     <section id="titleScreen" className="screen">
       <div className="title-logo">
-        <p className="title-kicker">함께 사는 동글동글 주민 생활</p>
+        <p className="title-kicker">{t('kicker')}</p>
         <h1>동글<br /><span>서울</span></h1>
         <i className="title-heart" aria-hidden="true">♥</i>
       </div>
@@ -127,26 +129,26 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
           <button type="button" className="title-card" onClick={() => engine.continueGame()}>
             <Portrait look={saved.look} size={58} />
             <span className="title-card-text" ref={cardText}>
-              <small>이어하기</small>
+              <small>{t('continue')}</small>
               <b>{saved.name}</b>
-              <em><i className="coin" /> {saved.coins.toLocaleString()} 냥</em>
+              <em><i className="coin" /> {saved.coins.toLocaleString()} {t('currency')}</em>
             </span>
-            {playTime && timeFits && <span className="title-card-time" title="누적 플레이 시간"><ClockIcon />{playTime}</span>}
+            {playTime && timeFits && <span className="title-card-time" title={t('playTime')}><ClockIcon />{playTime}</span>}
             <span className="title-card-go" aria-hidden="true">▶</span>
           </button>
         )}
         {/* 아직 주민을 안 만든 회원만 (이미 만들었으면 모습은 게임 안 옷장 · 미용실 · 성형외과에서 바꿈) */}
-        {account && !saved && <button type="button" className="btn big green title-start" onClick={onNew}>회원 모습 고르기</button>}
+        {account && !saved && <button type="button" className="btn big green title-start" onClick={onNew}>{t('choose')}</button>}
         {!account && <p className="title-note">{gitlabEnabled === true
-          ? '아이디·비밀번호 또는 GitLab 계정으로 로그인할 수 있어요.'
-          : '아이디와 비밀번호로 로그인하거나 새로 가입할 수 있어요.'}</p>}
+          ? t('loginNoteGitlab')
+          : t('loginNote')}</p>}
         <div className="title-account">
           {account ? (
-            <span className="pill who">{saved?.look ? <Portrait look={saved.look} size={26} /> : '👤'} <b>{account.nicknamePending ? '닉네임 미설정' : account.nickname}</b>{account.nicknamePending ? '' : ' 님'} <button type="button" className="link-btn" onClick={onLogout}>로그아웃</button></span>
+            <span className="pill who">{saved?.look ? <Portrait look={saved.look} size={26} /> : '👤'} <b>{account.nicknamePending ? t('nicknamePending') : account.nickname}</b>{account.nicknamePending ? '' : t('honorific')} <button type="button" className="link-btn" onClick={onLogout}>{t('logout')}</button></span>
           ) : (
-            <><button type="button" className="btn" onClick={() => onAuth('login')}>아이디 로그인</button>
-              <button type="button" className="btn" onClick={() => onAuth('signup')}>회원가입</button>
-              {gitlabEnabled === true && <button type="button" className="btn green" onClick={() => location.assign('/api/v1/auth/gitlab/start')}>GitLab로 로그인 · 가입</button>}</>
+            <><button type="button" className="btn" onClick={() => onAuth('login')}>{t('login')}</button>
+              <button type="button" className="btn" onClick={() => onAuth('signup')}>{t('signup')}</button>
+              {gitlabEnabled === true && <button type="button" className="btn green" onClick={() => location.assign('/api/v1/auth/gitlab/start')}>{t('gitlab')}</button>}</>
           )}
         </div>
         {online && (
@@ -155,9 +157,9 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
             {online.online ? <>지금 주민 <b>{online.online}</b>명이 놀고 있어요</> : '아직 아무도 없어요. 첫 주민이 되어 보세요!'}
           </p>
         )}
-        <button type="button" className="link-btn title-credits-link" onClick={onCredits}>🎵 크레딧</button>
+        <button type="button" className="link-btn title-credits-link" onClick={onCredits}>🎵 {t('credits')}</button>
       </div>
-      <p className="title-foot">{account ? (saved ? 'Enter 이어하기' : 'Enter 시작') : '로그인이 필요해요'}</p>
+      <p className="title-foot">{account ? (saved ? t('enterContinue') : t('enterStart')) : t('loginRequired')}</p>
     </section>
   );
 }

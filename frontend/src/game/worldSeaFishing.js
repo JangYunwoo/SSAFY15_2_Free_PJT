@@ -16,22 +16,22 @@ export const READY_TEXT = 'A/D 방향 · Space/클릭 길게 눌렀다 떼어 �
 export const DISMISS_GRACE_SECONDS = 0.5;
 export const CATCH_DISMISS_HINT = 'Space · 클릭으로 내려놓기 · E 낚시 그만하기';
 const RESULT_SECONDS = 1.8;
-// 낚은 직후 물고기 보여 주기: 얼굴 앞에 띄운 물고기를 카메라가 옆 → 앞(얼굴) → 반대 옆으로 반 바퀴. Space · 클릭으로 건너뜀
+// 낚은 직후 물고기 보여 주기: 얼굴 앞에 띄운 물고기를 카메라가 오른쪽 → 정면 → 왼쪽으로 반 바퀴. Space · 클릭으로 건너뜀
 export const SHOWCASE_SECONDS = 3.2;
 export const SHOWCASE_HINT = 'Space · 클릭으로 건너뛰기';
 const smooth01 = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
-/** 물고기 머리 방향(y 회전): 던진 방향(dir)과 직각 — 처음 카메라(사람 쪽)에서 옆모습이 보이게 */
-//  반 바퀴 가운데(k=0.5)의 카메라 쪽을 머리가 본다 → 그때 앞모습. y 회전 θ 는 +X 를 (cos θ, 0, -sin θ) 로 돌린다
+/** 물고기 머리 방향(y 회전): 던진 방향(dir)과 직각 — 오른쪽의 시작 카메라를 보게 */
+//  시작점(k=0)의 카메라 쪽을 머리가 본다. y 회전 θ 는 +X 를 (cos θ, 0, -sin θ) 로 돌린다
 export function showcaseHeading(dx, dz) {
   const a = Math.atan2(-dx, -dz) + Math.PI / 2;
   return Math.atan2(-Math.cos(a), Math.sin(a));
 }
 /**
- * k(0~1) 때 카메라 자리 · 보는 곳. 사람 쪽(-dir)에서 시작해 머리 앞(앞모습)을 지나 물 쪽(+dir)까지 반 바퀴.
+ * k(0~1) 때 카메라 자리 · 보는 곳. 오른쪽에서 시작해 정면(+dir)을 지나 왼쪽까지 반 바퀴.
  * center: 물고기 자리 · length: 물고기 길이(m)
  */
 export function showcaseOrbit(center, dx, dz, length, k) {
-  const a = Math.atan2(-dx, -dz) + Math.PI * smooth01(k);
+  const a = Math.atan2(-dx, -dz) + Math.PI / 2 + Math.PI * smooth01(k);
   const r = 0.3 + length * 1.5; // 손바닥만 한 물고기도 화면에 크게
   return {
     pos: { x: center.x + Math.sin(a) * r, y: center.y + 0.05 + length * 0.15, z: center.z + Math.cos(a) * r },
@@ -152,8 +152,8 @@ export class WorldSeaFishing {
     this.hud.className = 'sea-fishing-hud';
     this.hud.hidden = true;
     this.hud.innerHTML = '<div class="sea-fishing-card" hidden></div><div class="sea-fishing-message"></div><div class="sea-fishing-meter"><i></i></div>'
-      + '<div class="sea-fishing-mash" hidden><b class="sea-fishing-mash-key">E</b><div class="sea-fishing-mash-bars">'
-      + '<div class="sea-fishing-mash-fill"><i></i></div><div class="sea-fishing-mash-time"><i></i></div></div><span class="sea-fishing-mash-count"></span></div>';
+      + '<div class="sea-fishing-mash" hidden><kbd class="sea-fishing-mash-key">Space</kbd><div class="sea-fishing-mash-bars">'
+      + '<div class="sea-fishing-mash-fill"><i></i></div><div class="sea-fishing-mash-time"><i></i></div><small class="sea-fishing-mash-hint">클릭으로도 가능</small></div><span class="sea-fishing-mash-count"></span></div>';
     hudParent.appendChild(this.hud);
     // 낚시 안내(메시지 · 힘 막대 · 연타 · 잡은 물고기 카드)의 높이 → CSS --sea-fishing-h: 그 위로 E 칩(낚시 그만하기)을 띄움 (2026-11-02: 둘이 붙어 보임)
     if (typeof ResizeObserver === 'function') {
@@ -164,6 +164,7 @@ export class WorldSeaFishing {
     this.fillEl = this.meterEl.querySelector('i');
     this.cardEl = this.hud.querySelector('.sea-fishing-card');
     this.mashEl = this.hud.querySelector('.sea-fishing-mash');
+    this.mashKeyEl = this.mashEl.querySelector('.sea-fishing-mash-key');
     this.mashFillEl = this.mashEl.querySelector('.sea-fishing-mash-fill i');
     this.mashTimeEl = this.mashEl.querySelector('.sea-fishing-mash-time i');
     this.mashCountEl = this.mashEl.querySelector('.sea-fishing-mash-count');
@@ -191,6 +192,7 @@ export class WorldSeaFishing {
     const p = hookProgress(run);
     this.mashFillEl.style.width = `${Math.round(p.filled * 100)}%`;
     this.mashTimeEl.style.width = `${Math.round(p.timeLeft * 100)}%`;
+    this.mashTimeEl.classList.toggle('urgent', run.challenge.windowMs - run.hookMs <= 1000);
     this.mashCountEl.textContent = `${run.presses} / ${run.challenge.presses}`;
   }
   showMark(on) { if (this.mark) this.mark.visible = !!on; }
@@ -328,6 +330,8 @@ export class WorldSeaFishing {
       this.retrieve();
     } else if (r === 'press') {
       this.mash(this.run);
+      this.mashKeyAnimation?.cancel();
+      this.mashKeyAnimation = this.mashKeyEl?.animate?.([{ transform: 'translateY(2px)' }, { transform: 'none' }], 110);
       this.armX = -1.5;
     } else if (r === 'hooked') {
       this.land();
@@ -439,7 +443,7 @@ export class WorldSeaFishing {
         this.phase = 'bite';
         this.showMark(true);
         this.mash(this.run);
-        this.message(`입질이다! Space · 클릭 연타! (${this.run.challenge.presses}번)`);
+        this.message('입질이다! 빠르게 연타!');
       }
     } else if (this.phase === 'bite') {
       const ev = tickBite(this.run, dt);

@@ -40,13 +40,22 @@ export const HOSTS = {
   stairs: { name: '계단왕 두식', tag: '#C9A23B', look: L('squirrel', '#a8743f', '#ffd166', { accent: '#f6e2c4' }), lines: ['63빌딩 엘리베이터가 고장 났어요! 계단으로 올라가 볼래요?', '다음 계단이 반대쪽이면 방향 바꾸기! 63층까지 가면 전망대예요.'] },
 };
 
+// 발 둘레(몸 반지름쯤) 다섯 점 중 가장 높은 땅 높이. 한 점만 보면 비탈 · 둔덕에서 발이 땅에 묻힌다
+const FOOT_R = 0.22 * PERSON;
+export function footGroundY(world, x, z) {
+  const g = world.groundY;
+  if (!g) return 0;
+  return Math.max(g(x, z) || 0, g(x + FOOT_R, z) || 0, g(x - FOOT_R, z) || 0, g(x, z + FOOT_R) || 0, g(x, z - FOOT_R) || 0);
+}
+
 export class Villager {
   // solid: 제자리에 부딪힘 판정을 둠 (걸어 다니는 NPC 는 끔 — 자기 길찾기가 막히지 않게)
   //  y: 땅 대신 이 높이에 섬 (무대 위) · dance(av, dt, t, villager): 제자리 춤 (이태원 축제 삼바) · dress(av): 소품 붙이기
   constructor(world, def, x, z, face, { solid = true, y = null, dance = null, dress = null } = {}) {
     this.def = def; this.x = x; this.z = z;
     this.av = new Avatar(def.look, { height: 1.7 }); // 내 캐릭터와 같은 키
-    this.gy = (px, pz) => world.groundY?.(px, pz) || 0; // 언덕 위면 땅 높이에
+    // 언덕 위면 땅 높이에 · 발 둘레 다섯 점 중 가장 높은 땅 (비탈에서 발끝이 땅에 묻히지 않게)
+    this.gy = (px, pz) => footGroundY(world, px, pz);
     this.y = y ?? this.gy(x, z); this.dance = dance;
     this.av.root.position.set(x, this.y, z);
     this.av.root.scale.setScalar(PERSON); // 내 캐릭터와 같은 비율
@@ -69,6 +78,10 @@ export class Villager {
     this.detailed = detailed;
     this.lodProxy.visible = !detailed;
     this.lodParts.forEach((part, i) => { part.visible = detailed && this.lodPartVisibility[i]; });
+  }
+  dispose() {
+    this.av.dispose();
+    this.lodProxy.removeFromParent();
   }
   update(dt, t, p, viewPos = p) {
     const focus = p || viewPos;
@@ -107,6 +120,7 @@ export function buildVillagers(world) {
       const v = new Villager(world, def, x, z, face, { y, dance, dress });
       world.villagers.push(v);
       v.game = it.game; it.villager = v; it.hostSpot = { x, z };
+      it.interactionAlsoAtHost = true;
       it.host = def; it.title = it.label; it.label = `${def.name}에게 말 걸기 · ${it.title}`;
       continue;
     }
@@ -132,6 +146,7 @@ export function buildVillagers(world) {
     world.villagers.push(v);
     // 주민으로 올릴 때(8단계, llmNpc.js adoptHostResident) 이 자리 · 그림을 걸어 다니는 주민으로 바꾼다. 생활 지점 host.<code> = 이 자리
     v.game = it.game; it.villager = v; it.hostSpot = { x: spot[0], z: spot[1] };
+    it.interactionAlsoAtHost = true;
     it.host = def;
     it.title = it.label;
     it.label = `${def.name}에게 말 걸기 · ${it.title}`;

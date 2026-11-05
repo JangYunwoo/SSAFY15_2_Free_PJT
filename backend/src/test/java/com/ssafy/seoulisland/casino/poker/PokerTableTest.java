@@ -11,6 +11,39 @@ class PokerTableTest {
     void act(PokerTable t,String kind,Integer amount){t.act(t.seats.get(t.turn).id,t.revision,kind,amount,++now);}
     int total(PokerTable t){return t.seats.stream().mapToInt(p->p.chips+(t.phase.equals("playing")?p.total:0)).sum();}
     @SuppressWarnings("unchecked") List<Map<String,Object>> players(PokerTable t,UUID viewer){return (List<Map<String,Object>>)t.view(viewer,now).get("players");}
+    @Test void roomChatIsPrivateBoundedAndDoesNotInvalidateGameActions(){
+        PokerTable t=table(2);UUID speaker=t.host;long revision=t.revision;
+        var first=t.say(speaker,"  안녕  ",now);
+        assertThat(first.get("text")).isEqualTo("안녕");
+        assertThat(t.view(t.seats.get(1).id,now).get("chat")).isEqualTo(List.of(first));
+        assertThat(t.revision).isEqualTo(revision);
+        assertThatThrownBy(()->t.say(UUID.randomUUID(),"침입",now+1000)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(()->t.say(speaker," ",now+1000)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(()->t.say(speaker,"a".repeat(81),now+1000)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(()->t.say(speaker,"다음",now+999)).isInstanceOf(IllegalArgumentException.class);
+        for(int i=0;i<31;i++)t.say(speaker,"메시지 "+i,now+1000L*(i+1));
+        assertThat(t.chat).hasSize(30);
+        assertThat(t.chat).doesNotContain(first);
+        assertThat(t.revision).isEqualTo(revision);
+    }
+    @Test void roomChatShowsOnlyMessagesSinceEachJoinAndResetsOnRejoin(){
+        PokerTable t=table(1);UUID host=t.host, guest=UUID.randomUUID();
+        t.say(host,"입장 전",now);
+        t.join(guest,"손님",now);
+        assertThat(t.view(guest,now).get("chat")).isEqualTo(List.of());
+
+        var firstVisible=t.say(host,"입장 후",now+1000);
+        t.join(guest,"손님",now+1000); // 열린 방을 다시 조회해도 입장 시점은 유지한다.
+        assertThat(t.view(guest,now+1000).get("chat")).isEqualTo(List.of(firstVisible));
+
+        t.leave(guest,now+2000);
+        t.say(host,"퇴장 중",now+2000);
+        t.join(guest,"손님",now+3000);
+        assertThat(t.view(guest,now+3000).get("chat")).isEqualTo(List.of());
+        var afterRejoin=t.say(host,"재입장 후",now+4000);
+        assertThat(t.view(guest,now+4000).get("chat")).isEqualTo(List.of(afterRejoin));
+        assertThat(((List<?>)t.view(host,now+4000).get("chat"))).hasSize(4);
+    }
     @Test void headsUpBlindsAndTurnRotateAndPrivateCardsNeverLeak(){
         PokerTable t=table(2);start(t);
         assertThat(t.dealer).isZero();assertThat(t.turn).isZero();assertThat(t.seats.get(0).bet).isEqualTo(10);assertThat(t.seats.get(1).bet).isEqualTo(20);

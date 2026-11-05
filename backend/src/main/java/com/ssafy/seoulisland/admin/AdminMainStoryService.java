@@ -17,11 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminMainStoryService {
     private static final Map<Integer, String> START_STEPS = Map.of(
             1, "ARRIVE_GWANGHWAMUN",
-            2, "RIDE_TO_BORI", // 1101 #6: 2장 첫 단계는 지하철로 보리에게
-            3, "WALKING_CHALLENGE", // 첫 수확 · 판매는 2장 (V20261102151248)
+            2, "GET_DRIVING_LICENSE",
+            3, "RIDE_TO_BORI",
             4, "CONSULT_REALTOR",
             5, "FULFILL_NPC_COMMISSION",
-            6, "COMBINE_CLUES");
+            6, "CLUE_JAMSIL");
 
     private final JdbcClient db;
     private final AdminAuditLog audit;
@@ -303,8 +303,6 @@ public class AdminMainStoryService {
                  WHERE player_id=? RETURNING started_at
                 """).params(chapter, START_STEPS.get(chapter), chapter, playerId)
                 .query((rs, n) -> rs.getTimestamp(1).toInstant()).single();
-
-        story.grantStoryTreasuresThrough(playerId, chapter - 1); // 깬 차수 보물 (건너뛰어 켠 경우) · 냥은 주지 않음
 
         Map<String, Object> previousState = previousState(before);
         Map<String, Object> payload = new LinkedHashMap<>();

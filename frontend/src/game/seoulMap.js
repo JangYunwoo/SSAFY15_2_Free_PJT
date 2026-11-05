@@ -11,6 +11,7 @@ import { paintFarmIsland } from './farmIsland.js';
 import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './hanParks.js';
 import { paintDowntown } from './gangnamCity.js';
 import { paintIndustrial } from './gasanIndustrial.js';
+import { paintYeouidoFloor } from './yeouidoFloor.js';
 import { paintChangpowon } from './changpowonGarden.js';
 import { paintLicenseYard } from './licenseYard.js';
 import { paintPlateau } from './licenseHill.js';
@@ -198,6 +199,7 @@ export const NODEUL_PIER = (() => { const L = LANDMARKS.find((l) => l.id === 'no
 //  고척돔 북동쪽 서해 물가: 안양천로 서쪽 가장자리가 물 위로 나가던 홈
 export const LAND_FILLS = [{ x: -89.7, z: 112, rx: 2.7, rz: 2.4 }];
 export const inLandFill = (x, z) => LAND_FILLS.some((f) => ((x - f.x) / f.rx) ** 2 + ((z - f.z) / f.rz) ** 2 <= 1);
+export const B63_STREAM_CUT = [[-26, 74], [-27, 75], [-26, 75], [-27, 76], [-26, 76], [-25, 76], [-28, 77], [-27, 77], [-28, 78]];
 // 석촌호수 물 (부지 가운데 기준 칸): 서호·동호 — 살짝 기운 타원에 물결 진 둘레 (불규칙한 둥근 호수) · 1 이하면 물, SEOKCHON_WALK 이하면 둘레 산책로
 //  (seoulMap.paintSeokchon · landmarks.js seokchon 도 같은 모양) · 서호 = 매직아일랜드(롯데월드 성) · 동호 = 러버덕 · 동호 북쪽 끝은 롯데월드몰 바로 아래
 //  rot: 기운 각 (라디안) · w: 둘레 물결 [진폭, 위상] 셋
@@ -285,6 +287,22 @@ export class SeoulMap {
     this.paintGangwonIsland();
     paintFarmIsland(this);
     this.grassEmptySand();
+    this.trimB63StreamBank();
+    this.plazaFloor = paintYeouidoFloor(this); // 여의도 섬 땅 전체를 보도블록 그림으로 (yeouidoFloor.js · 칸은 그대로 · 샛강 둑을 다듬은 뒤)
+  }
+
+  // 63빌딩 동쪽 올림픽대로 다리 옆의 뾰족한 둑을 샛강으로 연결한다.
+  trimB63StreamBank() {
+    for (const [x, z] of B63_STREAM_CUT) {
+      const k = this.i(...this.t(x + 0.5, z + 0.5));
+      if (this.roadClass[k] || this.railReserve[k]) continue;
+      // 둑을 자르며 고립된 차도 옆 나무 발판도 물로 되돌린다.
+      const strayDeck = this.tile[k] === T.BRIDGE && this.bkind[k] === 2 && this.wk[k] === WK.STREAM && !this.footOnly[k];
+      if (this.tile[k] !== T.GRASS && !strayDeck) continue;
+      this.tile[k] = T.WATER;
+      this.wk[k] = WK.STREAM;
+      this.bkind[k] = 0;
+    }
   }
 
   // 빈 땅(공원 · 숲 · 랜드마크 · 섬 밖 · 구역 없는 땅)의 모래 칸(한강 · 지천 강둑 모래 띠)을 잔디로 (2026-11-01)

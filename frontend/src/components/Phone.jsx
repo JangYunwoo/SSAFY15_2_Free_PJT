@@ -248,7 +248,7 @@ function CarApp({ engine }) {
         <span>🚗</span><b>내 차 부르기</b><small>{driving ? '이미 타고 있어요' : inside ? '밖에서 부를 수 있어요' : 'V · 내 옆에 세워 줘요'}</small>
       </button>
       <button type="button" className="phone-row" {...garageLockedProps(gates.garage)} onClick={() => engine.fromPhone(() => engine.openGarage('mine', true))}>
-        <span>🅿️</span><b>{gates.garage ? '' : '🔒 '}내 차고</b><small>{gates.garage ? '만든 차 중에서 골라 타요' : "3단계 '첫 자동차'에서 열려요"}</small>
+        <span>🅿️</span><b>{gates.garage ? '' : '🔒 '}내 차고</b><small>{gates.garage ? '만든 차 중에서 골라 타요' : "2단계 '첫 자동차'에서 열려요"}</small>
       </button>
       <p className="phone-hint">🎨 차를 직접 그려서 만드는 건 자동차 매장에서 할 수 있어요</p>
     </div>

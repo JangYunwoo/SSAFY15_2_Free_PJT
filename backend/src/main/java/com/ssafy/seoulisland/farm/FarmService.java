@@ -296,15 +296,7 @@ public class FarmService {
 
     @Transactional
     public BusinessOperations.Result buyFertilizer(UUID account, int quantity, String key) {
-        UUID p = player(account, true);
-        return operations.execute(p, "FARM_FERTILIZER_BUY", key, "fertilizer:" + quantity, 200, op -> {
-            var fertilizer = catalog.fertilizer();
-            quantity(quantity);
-            long price = fertilizer.price() * quantity;
-            long balance = inventory.debit(p, price, "FARM_FERTILIZER_BUY", op, op);
-            int held = inventory.grant(p, fertilizer.item(), quantity, "FARM_FERTILIZER_BUY", op, op);
-            return Map.of("itemCode", fertilizer.item(), "quantity", held, "price", price, "coinBalance", balance);
-        });
+        throw new ApiProblem(409, "FARM_FERTILIZER_SALE_PAUSED", "비료 판매가 일시 중단되었어요.");
     }
 
     @Transactional

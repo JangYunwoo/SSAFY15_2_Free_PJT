@@ -1,6 +1,9 @@
 package com.ssafy.seoulisland.identity.auth;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -9,6 +12,7 @@ import org.springframework.security.web.authentication.logout.SecurityContextLog
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -16,6 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.admin.AdminProgressFill;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.LoginRequest;
+import com.ssafy.seoulisland.identity.auth.AuthDtos.PasswordResetRequest;
+import com.ssafy.seoulisland.identity.auth.AuthDtos.PasswordResetResponse;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.PlayerEnvelope;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.PlayerSummary;
 import com.ssafy.seoulisland.identity.auth.AuthDtos.SignupRequest;
@@ -38,13 +44,26 @@ public class AuthController {
 
     private final AuthService authService;
     private final AdminProgressFill progressFill;
+    private final PasswordResetService passwordReset;
     private final SecurityContextHolderStrategy holderStrategy = SecurityContextHolder.getContextHolderStrategy();
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-    public AuthController(AuthService authService, AdminProgressFill progressFill) {
+    public AuthController(AuthService authService, AdminProgressFill progressFill, PasswordResetService passwordReset) {
         this.authService = authService;
         this.progressFill = progressFill;
+        this.passwordReset = passwordReset;
+    }
+
+    /** 로그인 화면의 세션 확인. 미로그인은 오류가 아닌 정상 상태로 응답한다. */
+    @GetMapping("/session")
+    public ResponseEntity<java.util.Map<String, Boolean>> session() {
+        Authentication authentication = holderStrategy.getContext().getAuthentication();
+        boolean authenticated = authentication != null
+                && !(authentication instanceof AnonymousAuthenticationToken)
+                && authentication.getPrincipal() instanceof PlayerPrincipal;
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(java.util.Map.of("authenticated", authenticated));
     }
 
     @org.springframework.web.bind.annotation.GetMapping("/csrf")
@@ -56,8 +75,15 @@ public class AuthController {
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
     public PlayerEnvelope signup(@Valid @RequestBody SignupRequest request) {
-        PlayerSummary player = authService.signup(request.loginId(), request.password(), request.nickname());
+        PlayerSummary player = authService.signup(request.loginId(), request.password(), request.nickname(), request.email());
         return new PlayerEnvelope(player);
+    }
+
+    /** {@code POST /api/v1/auth/password-reset} -> 200. 닉네임과 이메일을 확인해 비밀번호를 초기화한다. */
+    @PostMapping("/password-reset")
+    public ResponseEntity<PasswordResetResponse> requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new PasswordResetResponse(passwordReset.reset(request.nickname(), request.email())));
     }
 
     /**

@@ -13,6 +13,7 @@ const MAIN_EMOTES = EMOTE_LIST.filter((e) => e.main), MORE_EMOTES = EMOTE_LIST.f
 export default function ChatBox({ engine }) {
   const chat = useUi((s) => s.chat);
   const open = useUi((s) => s.chatOpen);
+  const hidden = useUi((s) => s.chatHidden);
   const status = useUi((s) => s.net.status);
   const busy = useUi((s) => !!(s.dialog || s.shop || s.placing || s.cab || s.subway || s.touring));
   const member = useUi((s) => !!s.account);
@@ -35,6 +36,7 @@ export default function ChatBox({ engine }) {
   }, [chat, open]);
 
   if ((status !== 'online' || busy) && !open) return null;
+  if (hidden) return <div id="chatBox" className="hidden"><button type="button" className="pill btn-pill" onClick={() => engine.openChat()}>채팅 켜기 <small>Enter</small></button></div>;
   const lines = open ? chat : chat.filter((c) => !c.old && now - c.got < FADE_MS).slice(-SHOWN_LINES);
 
   const send = () => { if (text.trim()) engine.say(text); setText(''); engine.closeChat(); };
@@ -59,6 +61,7 @@ export default function ChatBox({ engine }) {
     }}>
       {open && <div className="chat-history-heading">
         <span>최근 채팅 · {chat.length}/30</span>
+        <button type="button" onClick={() => { setText(''); engine.hideChat(); }}>채팅 숨기기</button>
         <button type="button" onClick={() => { setText(''); engine.closeChat(); }}>닫기 <small>Esc</small></button>
       </div>}
       {open && lines.length === 0 && <p className="chat-history-empty">아직 채팅이 없어요. 섬 주민에게 인사를 건네 보세요.</p>}

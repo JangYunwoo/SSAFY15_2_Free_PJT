@@ -13,6 +13,7 @@ public class PokerController {
     public PokerController(PokerService service){this.service=service;}
     public record Create(String name,Boolean solo){}
     public record Action(long revision,String kind,Integer amount){}
+    public record Chat(String text){}
     public record Window(String windowId){}
     @GetMapping("/rooms") public Object rooms(@CurrentPlayer PlayerPrincipal me){return service.list(me);}
     @GetMapping("/me") public ResponseEntity<?> me(@CurrentPlayer PlayerPrincipal me,@RequestHeader(value="X-Casino-Window",required=false) String windowId){var r=service.me(me,windowId);return r==null?ResponseEntity.noContent().build():ResponseEntity.ok(r);}
@@ -21,6 +22,7 @@ public class PokerController {
     @GetMapping("/rooms/{id}") public Object state(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id,@RequestHeader(value="X-Casino-Window",required=false) String windowId){return service.state(me,id,windowId);}
     @PostMapping("/rooms/{id}/window/close") public Object closeWindow(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id,@RequestBody Window body){service.closeWindow(me,id,body.windowId());return Map.of("ok",true);}
     @PostMapping("/rooms/{id}/actions") public Object action(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id,@RequestBody Action body){return service.action(me,id,body.revision(),body.kind(),body.amount());}
+    @PostMapping("/rooms/{id}/chat") public Object chat(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id,@RequestBody Chat body){return service.sendChat(me,id,body.text());}
     @PostMapping("/rooms/{id}/leave") public Object leave(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id){service.leave(me,id);return Map.of("ok",true);}
     @ExceptionHandler(IllegalArgumentException.class) public ResponseEntity<?> invalid(IllegalArgumentException e){return ResponseEntity.status(409).body(Map.of("code","POKER_INVALID_ACTION","message",e.getMessage()));}
 }

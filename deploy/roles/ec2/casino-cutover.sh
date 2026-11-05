@@ -7,7 +7,8 @@ DEPLOY_USER="${SUDO_USER:?Invoke through sudo from the deployment runner}"
 REPO="${CASINO_DEPLOY_REPO:-/srv/s15p31b206}"
 RELEASES="${CASINO_RELEASES:-/srv/releases}"
 STATE="${CASINO_CUTOVER_STATE_DIR:-/var/lib/seoulisland/casino-chip-cutover}"
-DEPLOYER="${CASINO_DEPLOYER:-/usr/local/bin/seoulisland-deploy.sh}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+DEPLOYER="${CASINO_DEPLOYER:-$SCRIPT_DIR/seoulisland-deploy.sh}"
 BACKUP="${CASINO_DB_BACKUP:-/usr/local/bin/seoulisland-db-backup.sh}"
 ACTIVATE_MAIN="${CASINO_ACTIVATE_MAIN:-/usr/local/bin/seoulisland-activate.sh}"
 ACTIVATE_ROLE="${CASINO_ACTIVATE_ROLE:-/usr/local/bin/seoulisland-activate-role.sh}"
@@ -76,7 +77,7 @@ if [ -f "$STATE/pending" ]; then
 fi
 
 [ -x "$DEPLOYER" ] && [ -x "$BACKUP" ] || { echo "Installed deployment/backup commands are missing" >&2; exit 1; }
-git_server fetch origin main
+git_server fetch origin master
 for migration in "${MIGRATIONS[@]}"; do
   git_server cat-file -e "$REQUESTED_SHA:$migration"
 done

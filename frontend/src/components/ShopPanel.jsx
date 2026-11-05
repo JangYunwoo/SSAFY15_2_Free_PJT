@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useUi } from '../game/ui.js';
-import { ITEMS, itemsOf, shopItemsOf, ITEM_ICON as ICON, furnitureImage } from '../data/catalog.js';
+import { ITEMS, itemsOf, ITEM_ICON as ICON, furnitureImage, inFurnitureCategory } from '../data/catalog.js';
+import FurnitureCategoryTabs, { useFurnitureCategory } from './FurnitureCategoryTabs.jsx';
 import { MarketBuy, MyWorks, Earnings } from './MarketTabs.jsx';
 import CreatorStudio from './CreatorStudio.jsx';
 import CustomizationShop from './CustomizationShop.jsx';
 import DrawingStudio from './DrawingStudio.jsx';
-import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ServerMarket from './ServerMarket.jsx';
 import Wardrobe from './Wardrobe.jsx';
 import { quickPick, verifySeed } from '../game/lottery.js';
@@ -17,6 +17,8 @@ import CasinoExchange from './CasinoExchange.jsx';
 import MarketBooth from './MarketBooth.jsx';
 import HomeDecorShop from './HomeDecorShop.jsx';
 import { mainStory } from '../game/mainStory.js';
+import { MarketSession } from '../api/marketApi.js';
+import VehicleMarket from './VehicleMarket.jsx';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
 
@@ -57,6 +59,22 @@ function MemberMarket({ engine, player, kind, openStudio, startTab }) {
   const itemKind = kind === 'boutique' ? 'top' : kind === 'furniture' ? 'furniture' : kind === 'salon' ? 'hair' : 'car';
   return <><div className="shop-tabs">{MARKET_TABS.map(([id, label]) => <button key={id} type="button" className={`chip${tab === id ? ' on' : ''}`} onClick={() => setTab(id)}>{label}</button>)}</div>
     <MarketTab tab={tab} engine={engine} player={player} kind={itemKind} onNew={() => openStudio(itemKind)} /></>;
+}
+
+function DealershipMarket({ engine, player, startTab, onClose }) {
+  const [tab, setTab] = useState(startTab || 'market');
+  const client = useMemo(() => new MarketSession(player.id, () => engine.canTrade('car')), [engine, player.id]);
+  const title = '🚗 자동차 거래소';
+  return (
+    <div id="shopPanel" className="panel shop-cardealer" role="dialog" aria-label={title}
+      onKeyDownCapture={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
+      <Header title={title} coins={player.coins} onClose={onClose} />
+      <nav className="shop-tabs" aria-label="자동차 거래소 메뉴">
+        {MARKET_TABS.slice(0, 2).map(([id, label]) => <button key={id} type="button" className={`chip${tab === id ? ' on' : ''}`} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
+      </nav>
+      <VehicleMarket key={tab} client={client} tab={tab} player={player} onWallet={(coins) => engine.marketWallet(coins, player.id)} />
+    </div>
+  );
 }
 
 // 동글서울 부동산 (회원): 매물 / 내 부동산 — 가격·소유·판매는 모두 서버가 정함
@@ -250,56 +268,72 @@ function Bank({ engine, player }) {
   );
 }
 
-// 내 집: 가진 가구 놓기 (회원 집은 그 집의 기본 가구 개수만큼)
+// 내 집: 가진 가구 놓기 (회원 집은 그 집의 기본 가구 개수만큼) · 고르면 바로 놓기 시작 (따로 '배치하기' 단추 없음)
+//  회원 집: 가구점 '내 집에 놓아 보기'처럼 판은 왼쪽 · 방은 판 옆 남은 곳 · 판을 연 채로 여러 가구를 놓고 배치 확정으로 한 번에 저장 (E 없이)
+//   놓인 가구 빼기 = 클릭해서 집고 Delete (따로 회수 목록 없음)
 function HomeEdit({ engine, player }) {
-  const [selected, setSelected] = useState(null);
+  const [category, setCategory] = useFurnitureCategory();
+  const [busy, setBusy] = useState(false);
   const home = useUi((s) => s.home);
+  const placing = useUi((s) => s.placing);
+  const draft = !!home && !!engine.homeEditDraft?.();
+  // 판이 가린 왼쪽을 빼고 남은 곳에 방 (창 크기가 바뀌면 다시)
+  useEffect(() => {
+    if (!draft) return undefined;
+    const aim = () => engine.homeEditPanel(true);
+    aim(); const frame = requestAnimationFrame(aim); addEventListener('resize', aim);
+    return () => { cancelAnimationFrame(frame); removeEventListener('resize', aim); engine.homeEditPanel(false); };
+  }, [engine, draft]);
   const inv = home ? home.allowance : player.inventory || {}, house = home ? engine.homeLayout() : player.house || [];
-  const mine = itemsOf('furniture').filter((it) => (inv[it.id] || 0) - house.filter((h) => h.itemId === it.id).length > 0);
-  return (
+  const placed = (id) => house.filter((h) => h.itemId === id).length + (draft && placing?.itemId === id ? 1 : 0);
+  // 회원 집: 다 놓은 가구도 목록에 (놓는 중인 마지막 하나가 사라지지 않게) · 그 밖: 더 놓을 수 있는 가구만
+  const mine = itemsOf('furniture').filter((it) => (draft ? (inv[it.id] || 0) > 0 : (inv[it.id] || 0) - placed(it.id) > 0));
+  const act = async (fn) => { setBusy(true); try { await fn(); } finally { setBusy(false); } }; // 끝나면 다시 그려 놓인 개수를 새로
+  const cards = <>
+    {mine.length > 0 && <FurnitureCategoryTabs items={mine} value={category} onChange={setCategory} />}
+    <div className="item-grid">
+      {mine.length ? mine.filter(inFurnitureCategory(category)).map((x) => {
+        const left = (inv[x.id] || 0) - placed(x.id);
+        return <Card key={x.id} it={x} sel={draft && placing?.itemId === x.id} badge={left > 0 ? `${left}개 놓을 수 있어요` : '다 놓았어요'}
+          onClick={() => (draft ? act(() => engine.homeEditPlace(x.id)) : engine.startPlacing(x.id))} />;
+      }) : <p className="shop-empty">가진 가구가 없어요. 논현동 가구점에서 사 오세요!</p>}
+    </div>
+  </>;
+  if (!draft) return (
     <>
       <p className="shop-desc">{home
-        ? '가구를 선택한 뒤 WASD로 움직이고 E로 놓거나 R로 돌리세요. 놓인 가구는 클릭해서 옮길 수 있어요.'
+        ? '가구를 고르면 방에 나타나요. WASD로 움직이고 E로 놓거나 R로 돌리세요. 놓인 가구는 클릭해서 옮길 수 있어요.'
         : '놓을 가구를 고르면 내 앞에 나타나요. E 놓기 · R 돌리기 · 놓인 가구 앞에서 E로 옮기기'}</p>
-      <div className="item-grid">
-        {mine.length ? mine.map((x) => {
-          const left = (inv[x.id] || 0) - house.filter((h) => h.itemId === x.id).length;
-          return <Card key={x.id} it={x} sel={selected === x.id} onClick={(event) => { keepFurniturePanelSize(event); setSelected(x.id); }} badge={left > 0 ? `${left}개 놓을 수 있어요` : '다 놓았어요'} />;
-        }) : <p className="shop-empty">가진 가구가 없어요. 논현동 가구점에서 사 오세요!</p>}
-      </div>
-      {selected && <><FurniturePreview itemId={selected} /><button className="btn green" disabled={(inv[selected] || 0) <= house.filter((h) => h.itemId === selected).length} onClick={() => engine.startPlacing(selected)}>이 가구 배치하기</button></>}
+      {cards}
       {house.length > 0 && <div><p>배치된 가구 회수</p>{house.map((item, index) => <button className="btn" key={item.id || index} onClick={() => engine.recallFurniture(index)}>{ITEMS[item.itemId]?.name || item.itemId} 회수</button>)}</div>}
+    </>
+  );
+  return (
+    <>
+      <p className="shop-desc">가구를 누르면 방에 바로 나타나요. 여러 가구를 놓아 두고 배치 확정을 누르면 한 번에 저장돼요.</p>
+      <p className="shop-hint">{placing
+        ? `${placing.name} 놓는 중 · 바닥 클릭 또는 WASD로 옮기기 · R 돌리기${placing.tabletop ? ' · T 선반 단' : ''} · 다른 가구를 고르면 그 자리에 놓여요 · Delete 빼기 · Esc 그만`
+        : '아래에서 가구를 누르면 방에 나타나요. 놓인 가구를 클릭해 옮기고, Delete를 누르면 빠져요. WASD로 방을 둘러봐요.'}</p>
+      {placing && <div className="home-edit-tools" role="group" aria-label={`${placing.name} 놓기`}>
+        <button type="button" className="btn" onClick={() => engine.rotatePlacing()}>R 돌리기</button>
+        {placing.tabletop && <button type="button" className="btn" onClick={() => engine.shelfPlacing()}>T 선반 단</button>}
+        <button type="button" className="btn" onClick={() => engine.homeEditRemove()}>Delete 빼기</button>
+        <button type="button" className="btn" onClick={() => engine.cancelPlacing()}>그만</button>
+      </div>}
+      <section className="fit-tried" aria-label="방에 놓인 가구">
+        <div className="fit-tried-head"><b>{home.name} · 놓인 가구 {house.length + (placing ? 1 : 0)}개</b>
+          <button type="button" className="btn" disabled={busy} onClick={() => act(() => engine.homeEditReset())}>처음으로</button></div>
+        <div className="fit-total">
+          <span>확정하기 전에는 저장되지 않아요</span>
+          <button type="button" className="btn big green" disabled={busy} onClick={() => act(() => engine.homeEditCommit())}>배치 확정</button>
+        </div>
+      </section>
+      {cards}
     </>
   );
 }
 
-function HomeFurniture({ engine, player }) {
-  const home = useUi((s) => s.home);
-  const [selected, setSelected] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const allowance = home?.allowance || {};
-  const placed = engine.homeLayout();
-  const buy = async () => {
-    if (!selected || busy) return;
-    setBusy(true);
-    try { await engine.buyHomeFurniture(selected.id); }
-    finally { setBusy(false); }
-  };
-  return <>
-    <p className="shop-desc">가구를 사면 내 집들에서 공유해 사용할 수 있어요. 가격과 보유 수량은 서버에 저장됩니다.</p>
-    <div className="item-grid">{shopItemsOf('furniture').map((item) => {
-      const available = (allowance[item.id] || 0) - placed.filter((entry) => entry.itemId === item.id).length;
-      return <Card key={item.id} it={item} sel={selected?.id === item.id} onClick={() => setSelected(item)}
-        price={item.price} badge={`${Math.max(0, available)}개 배치 가능`} />;
-    })}</div>
-    <div className="shop-foot">{selected
-      ? <><span className="shop-sel">{selected.name}</span><button type="button" className="btn big green" disabled={busy || player.coins < selected.price}
-          onClick={buy}>{busy ? '구매 중…' : player.coins < selected.price ? '냥이 모자라요' : `사기 · ${selected.price}냥`}</button></>
-      : <span className="shop-hint">가구를 골라 구매해 주세요</span>}</div>
-  </>;
-}
-
-const TITLES = { boutique: '👕 성수 옷가게', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 미용실', furniture: '🛋️ 논현 가구점', homedecor: '🎨 논현 홈데코', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 동글서울 부동산', bank: '🏦 동글서울 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입', casinochips: '🎰 카지노 칩 환전', cityhall: '🏛️ 서울시청 민원실' };
+const TITLES = { boutique: '👕 성수 옷가게', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 미용실', furniture: '🛋️ 논현 가구점', homedecor: '🎨 논현 홈데코', homeEdit: '🛋️ 가구 배치', realty: '🏘️ 동글서울 부동산', bank: '🏦 동글서울 은행', fishmarket: '🐟 오늘의 조과 · 생선 매입', casinochips: '🎰 카지노 칩 환전', cityhall: '🏛️ 서울시청 민원실' };
 
 export default function ShopPanel({ engine, onMarketTutorial }) {
   const shop = useUi((s) => s.shop);
@@ -313,10 +347,12 @@ export default function ShopPanel({ engine, onMarketTutorial }) {
   useEffect(() => { if (!shop) { setStudio(null); setAgain(0); } }, [shop]);
   useEffect(() => { setDrawing(null); }, [shop?.kind, player?.id, player?.nickname]);
   if (!shop || !player || !engine) return null;
-  if (shop.kind === 'cardealer') return null; // 자동차 매장은 직원 대화 뒤 차고 화면을 직접 연다.
+  if (shop.kind === 'cardealer') return shop.market && account?.authenticated
+    ? <DealershipMarket key={player.id} engine={engine} player={player} startTab={shop.tab} onClose={() => engine.closeShop()} />
+    : null;
   if (shop.kind === 'wardrobe') return <Wardrobe engine={engine} player={player} />;
   const close = () => engine.closeShop();
-  const P = { homeFurniture: HomeFurniture, homeEdit: HomeEdit, bank: Bank, fishmarket: FishMarket, casinochips: CasinoExchange, homedecor: HomeDecorShop }[shop.kind];
+  const P = { homeEdit: HomeEdit, bank: Bank, fishmarket: FishMarket, casinochips: CasinoExchange, homedecor: HomeDecorShop }[shop.kind];
   if (shop.kind === 'farmshop' || shop.kind === 'farmseed') return <FarmShop engine={engine} player={player} kind={shop.kind} pick={shop.pick} onClose={close} />; // 농장섬 농장 상점 · 칸 앞 씨앗 고르기
   if (shop.kind === 'booth') return ( // 🧺 농부의마켓 부스 사기 · 팔기
     <div id="shopPanel" className="panel shop-booth" role="dialog" aria-label={`${shop.merchant} 부스`} onKeyDownCapture={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }}>

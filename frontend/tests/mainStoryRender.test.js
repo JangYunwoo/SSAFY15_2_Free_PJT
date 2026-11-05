@@ -9,7 +9,11 @@ import { createServer } from 'vite';
 test('Kimssafy dialogue omits the duplicate mission panel and keeps only response actions', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
-    const { default: Dialog } = await vite.ssrLoadModule('/src/components/Dialog.jsx');
+    const [{ default: Dialog }, { i18n }] = await Promise.all([
+      vite.ssrLoadModule('/src/components/Dialog.jsx'),
+      vite.ssrLoadModule('/src/i18n.js'),
+    ]);
+    i18n.set('ko');
     const jobs = ['배달', '미니게임', '낚시', '농사'].map((label, index) => ({
       code: `JOB_${index}`, label, number: index + 1, done: index === 0, active: index === 1,
     }));
@@ -79,7 +83,7 @@ test('Kimssafy story answers float as one top-right menu with the first answer s
 });
 
 // Value: protects=phase completion is an unmistakable reward presentation with the next mission and future-content explanation; fails_when=the modal/rewards/next-step copy is removed; why_new=data tests cannot prove the player sees it; seam=none; no_claim=browser animation and focus trapping
-test('phase completion renders the treasure, Bell reward, next phase, and content preview', async () => {
+test('phase completion renders the reward and the confirm button without a next-phase preview or content toggle', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   try {
     const { PhaseCelebration } = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
@@ -87,7 +91,7 @@ test('phase completion renders the treasure, Bell reward, next phase, and conten
       onClose() {},
       celebration: {
         title: '1단계 · 서울 상경 완료!', phone: ['서울섬 첫날 완전 잘했다 ㅋㅋ', '정착 지원금 1,000냥은 내가 시청에 말해 놨어.'],
-        rewards: ['🗝️ 첫 번째 서울 보물', '🪙 정착 지원금 1,000냥'],
+        rewards: ['🪙 정착 지원금 1,000냥'],
         next: '2단계 · 먹고살기', nextDescription: '배달, 미니게임, 낚시, 농사를 체험하자.',
         unlocks: ['이동·레이싱', '주거·꾸미기'],
       },
@@ -99,10 +103,10 @@ test('phase completion renders the treasure, Bell reward, next phase, and conten
     assert.match(html, /<strong>김싸피<\/strong>/);
     assert.match(html, /aria-label="김싸피 메시지"/);
     assert.match(html, /서울섬 첫날 완전 잘했다/);
-    assert.match(html, /첫 번째 서울 보물/);
+    assert.doesNotMatch(html, /보물|main-story-treasure-note/);
     assert.match(html, /1,000냥/);
-    assert.match(html, /2단계 · 먹고살기/);
-    assert.match(html, /aria-expanded="false"/);
+    assert.doesNotMatch(html, /2단계 · 먹고살기/);
+    assert.doesNotMatch(html, /다음 메인 미션|앞으로 즐길 수 있는 콘텐츠|main-story-unlock-toggle/, '다음 단계 미리보기 · 콘텐츠 토글은 뺌');
     assert.doesNotMatch(html, /이동·레이싱/);
     assert.match(html, /보상 받고 다음 단계 시작/);
   } finally {
@@ -123,6 +127,16 @@ test('main story panel reserves mobile HUD space and scrolls content internally'
   assert.match(css, /\.main-story-card #main-story-card-content\s*\{[^}]*overflow-y:\s*auto;/);
   assert.match(css, /\.main-story-card\s*\{[^}]*max-height:\s*min\(520px, calc\(var\(--hud-height, 100dvh\) - 28px\)\)/);
   assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.main-story-jobs\s*\{[^}]*grid-template-columns:\s*repeat\(2,/);
+});
+
+test('story objectives render in full without a separate expand action', async () => {
+  const main = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
+  const post = await readFile(new URL('../src/components/PostStoryMission.jsx', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(main, /<p className="main-story-objective-text">\{mission\.objective\}<\/p>/);
+  assert.match(post, /<p className="main-story-objective-text">\{card\.objective\}<\/p>/);
+  assert.match(css, /\.main-story-objective-text\s*\{[^}]*overflow-wrap:\s*anywhere;/);
+  assert.doesNotMatch(css, /\.main-story-objective[^{}]*\{[^}]*line-clamp/);
 });
 
 // Value: protects=chat remains available independently of the expandable story sidebar; seam=style.css; no_claim=exact pixel gap
@@ -190,7 +204,8 @@ test('first story guide action starts the local Kimssafy introduction', async ()
 // Value: protects=admins do not see the player progression card because their content is unrestricted, unless story review mode is on; fails_when=WorldHud renders the card for ADMIN again outside review mode; why_new=admin completion is synthetic and should not cover QA controls; seam=WorldHud.jsx; no_claim=server role authorization
 test('admin HUD omits the main story progression card', async () => {
   const source = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
-  assert.match(source, /\(account\?\.role !== 'ADMIN' \|\| reviewOn\) && <MainStoryCard/);
+  assert.match(source, /const showStoryCard = account\?\.role !== 'ADMIN' \|\| reviewOn/);
+  assert.match(source, /\(showStoryCard \|\| \(canOpenPassport && passportOpen\)\) && <MainStoryCard engine=\{engine\} hideMission=\{!showStoryCard\}/);
 });
 
 // Value: protects=hidden missions keep clues secret until explicitly opened; fails_when=the objective and route CTA render immediately; why_new=hidden mission details previously occupied the story card by default; seam=MainStoryCard.jsx; no_claim=browser animation
@@ -198,6 +213,9 @@ test('hidden side mission reveals its clue only after the player expands it', as
   const source = await readFile(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
   assert.match(source, /aria-expanded=\{sideExpanded\}/);
   assert.match(source, /sideExpanded && <div className="main-story-side-detail">/);
+  // 다 깬 숨은 미션은 진행 중 카드에 남지 않는다 (2026-11-04) · 메인 완료 뒤 '지난 스토리 보기'에만 기록
+  assert.doesNotMatch(source, /^ {4}\{sideSection\}\s*$/m);
+  assert.match(source, /StoryChecklist mission=\{mission\} label="메인 단계" \/>\}[\s\S]{0,120}\{mission\.sideMission\?\.status !== 'COMPLETED' && sideSection\}/);
   assert.match(source, /클릭해서 단서 확인/);
 });
 
@@ -222,12 +240,13 @@ test('finishing a main mission shows a mission-complete card with the next missi
       { title: '부동산에서 농장 땅 사기', next: '농장에서 씨앗 사기', sub: true });
     assert.equal(stepDoneOf(null, harvest), null, '처음 불러온 스냅숏은 연출 없음');
     const walk = { ...base, currentChapter: 1, currentStep: 'WALK_TO_HONGDAE' };
-    const explore = { ...walk, currentStep: 'EXPLORE_HONGDAE', completedSteps: [{ stepCode: 'WALK_TO_HONGDAE' }] };
-    assert.equal(stepDoneOf(walk, explore), null, '홍대 도착은 카드 없이 (첫 노란 원 완료처럼 보이지 않게)');
-    const spot = { ...explore, completedSteps: [...explore.completedSteps, { stepCode: 'HONGDAE_SPOT_PARK' }] };
-    assert.equal(stepDoneOf(explore, spot), null, '노란 원 하나로는 카드 없음');
-    assert.deepEqual(stepDoneOf(spot, { ...spot, currentStep: 'TALK_TO_LOCAL', completedSteps: [...spot.completedSteps, { stepCode: 'EXPLORE_HONGDAE' }] }),
-      { title: '홍대 거리 세 곳 둘러보기', next: '홍대 레미와 대화하기' }, '세 곳을 다 돌면 카드');
+    const remi = { ...walk, currentStep: 'TALK_TO_LOCAL', completedSteps: [{ stepCode: 'WALK_TO_HONGDAE' }] };
+    assert.equal(stepDoneOf(walk, remi), null, '홍대 도착은 카드 없이 토스트만 (바로 레미 단계)');
+    const delivery = { ...base, currentChapter: 3, currentStep: 'TRY_DELIVERY' };
+    const yuna = { ...delivery, currentStep: 'MEET_YUNA', completedSteps: [{ stepCode: 'TRY_DELIVERY' }] };
+    assert.deepEqual(stepDoneOf(delivery, yuna), { title: '먹고살기 1/2 과일배달', next: null }, '배달 완료 카드엔 다음 줄(유나 만나기) 없음');
+    assert.deepEqual(stepDoneOf(yuna, { ...yuna, currentStep: 'TRY_MINIGAME', completedSteps: [{ stepCode: 'TRY_DELIVERY' }, { stepCode: 'MEET_YUNA' }] }),
+      { title: '강남역 무대 유나 만나기', next: '먹고살기 2/2 미니게임' });
     assert.equal(stepDoneOf(farming, { ...harvest, pendingCompletionChapters: [2] }), null, '장 끝은 축하 창이 맡음');
     assert.equal(stepDoneOf(farming, { ...harvest, completedSteps: [] }), null, '완료 기록 없이 옮겨진 단계(검토 모드)는 연출 없음');
 

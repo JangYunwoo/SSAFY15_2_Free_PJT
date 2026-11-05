@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import * as THREE from 'three';
 import { GANGWON_ISLAND, HX, HZ, NX, NZ, SeoulMap, T, WK, onGangwonIsland } from '../src/game/seoulMap.js';
 import { isSeaFishingShore, isSeaFishingWater, nearestSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
@@ -8,6 +10,76 @@ import { armBite, createBite } from '../src/game/fishingBite.js';
 import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
 
 const map = new SeoulMap();
+
+test('the fishing mash card shows a Space keycap to the left of the progress bars', () => {
+  const source = readFileSync(new URL('../src/game/worldSeaFishing.js', import.meta.url), 'utf8');
+  assert.match(source, /class="sea-fishing-mash" hidden><kbd class="sea-fishing-mash-key">Space<\/kbd><div class="sea-fishing-mash-bars"/);
+  assert.match(source, /클릭으로도 가능/);
+});
+
+test('the fishing timer is emphasized during the final second only', () => {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  const states = [];
+  fishing.mashEl = {};
+  fishing.mashFillEl = { style: {} };
+  fishing.mashTimeEl = { style: {}, classList: { toggle: (name, on) => states.push([name, on]) } };
+  fishing.mashCountEl = {};
+  for (const hookMs of [999, 1000, 0]) fishing.mash({ challenge: { windowMs: 2000, presses: 8 }, hookMs, presses: 2 });
+  assert.deepEqual(states, [['urgent', false], ['urgent', true], ['urgent', false]]);
+});
+
+test('only accepted taps animate the fishing keycap while the mash card is open', () => {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  fishing.phase = 'bite';
+  fishing.run = { ...createBite(), phase: 'hook', challenge: { presses: 8 }, hookMs: 100 };
+  fishing.mash = () => {};
+  let animations = 0;
+  fishing.mashKeyEl = { animate: () => { animations++; } };
+  fishing.tap();
+  fishing.tap();
+  assert.equal(animations, 1);
+  fishing.run.hookMs = 200;
+  fishing.tap();
+  assert.equal(animations, 2);
+});
+
+test('a saved story catch starts the market route once after the showcase', async () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const setup = engine.slice(engine.indexOf('  let pendingFishMarketGuide'), engine.indexOf('  let seaFishingView'));
+  const update = engine.slice(engine.indexOf('    seaFishing.update(dt, t);'), engine.indexOf('    const inCar =', engine.indexOf('    seaFishing.update(dt, t);')));
+  const snapshot = { status: 'ACTIVE', currentStep: 'TRY_FISHING' };
+  const calls = [], save = { playerId: 'player', member: true, authenticated: true, persist() {} };
+  const { fishing, tick } = runInNewContext(`${setup}
+    function endSeaFishing() { pendingFishMarketGuide = false; calls.push('stop'); }
+    ({ fishing: seaFishing, tick(dt, t) { ${update} } });`, {
+    save, mainStory: { snapshot, noteFishCaught() {} }, calls, world: {}, floaters: {}, S: {},
+    fishingApi: { claim: async () => ({ name: '붕어', lengthCm: 12 }) },
+    guideMainStoryJob: (kind) => calls.push(kind),
+    WorldSeaFishing: class {
+      constructor(_scene, _hud, onCatch) { this.onCatch = onCatch; this.castToken = 1; }
+      update() {}
+    },
+  });
+  await fishing.onCatch({ castId: 'cast' }, {});
+  fishing.phase = 'caught';
+  fishing.showcase = {};
+  tick(0, 0);
+  assert.deepEqual(calls, []);
+  fishing.showcase = null;
+  tick(0, 0);
+  tick(0, 0);
+  assert.deepEqual(calls, ['stop', 'fishing']);
+  const stale = fishing.onCatch({ castId: 'stale' }, {});
+  fishing.castToken++;
+  await stale;
+  tick(0, 0);
+  await fishing.onCatch({ castId: 'next' }, {});
+  snapshot.currentStep = 'TRY_FARMING';
+  tick(0, 0);
+  await fishing.onCatch({ castId: 'ordinary' }, {});
+  tick(0, 0);
+  assert.deepEqual(calls, ['stop', 'fishing']);
+});
 
 test('another player sees the charge, cast and reel as distinct fishing motions', () => {
   const ready = remoteFishingPose('ready', 0, 0);
@@ -219,7 +291,7 @@ test('species and length stay hidden until the mash lands the fish, and the mash
   const { fishing, messages } = hookingFishing({ onCatch: async (fish, hook) => { sent = { fish, hook }; return { name: '참돔', lengthCm: 40, salePrice: 280 }; } });
   fishing.update(1.05, 0);
   assert.equal(fishing.phase, 'bite');
-  assert.match(messages.at(-1), /연타! \(3번\)/);
+  assert.equal(messages.at(-1), '입질이다! 빠르게 연타!');
   for (let i = 0; i < 3; i++) { fishing.update(0.1, 0); fishing.tap(); }
   assert.equal(fishing.phase, 'claim');
   assert.ok(messages.every((text) => !/참돔|40cm/.test(text)));
@@ -287,16 +359,16 @@ test('dismiss puts a landed fish down, while failure messages still clear by the
   assert.equal(fishing.phase, 'ready', 'a failure result returns to ready automatically');
 });
 
-// Value: protects=낚은 직후 물고기를 얼굴 앞에 띄우고 카메라가 옆 → 앞모습 → 반대 옆으로 반 바퀴, Space 로 건너뛰면 카드가 뜸; fails_when=카메라가 돌지 않거나 반 바퀴가 아니거나 가운데에서 머리(앞모습)를 보지 않거나 Space 가 바로 내려놓기가 됨; why_new=보여 주기 카메라 신규; seam=engine 이 showcaseView 로 카메라를 덮어씀; no_claim=실제 화면 구도
-test('a landed fish gets a half-turn showcase camera that Space skips before the card appears', async () => {
+// Value: protects=낚은 직후 물고기를 얼굴 앞에 띄우고 카메라가 오른쪽 → 정면 → 왼쪽으로 반 바퀴, Space 로 건너뛰면 카드가 뜸; fails_when=카메라가 뒤에서 시작하거나 정면을 지나지 않거나 왼쪽에서 끝나지 않거나 Space 가 바로 내려놓기가 됨; why_new=보여 주기 카메라 방향 변경; seam=engine 이 showcaseView 로 카메라를 덮어씀; no_claim=실제 화면 구도
+test('a landed fish gets a right-front-left showcase camera that Space skips before the card appears', async () => {
   const dir = { dx: 0, dz: 1 }, c = { x: 0, y: 2, z: 0 };
   const start = showcaseOrbit(c, dir.dx, dir.dz, 0.6, 0), mid = showcaseOrbit(c, dir.dx, dir.dz, 0.6, 0.5), end = showcaseOrbit(c, dir.dx, dir.dz, 0.6, 1);
-  assert.ok(start.pos.z < 0, 'starts on the player side');
-  assert.ok(end.pos.z > 0 && Math.abs(end.pos.x) < 1e-9, 'ends on the water side: half a turn');
+  assert.ok(start.pos.x < 0 && Math.abs(start.pos.z) < 1e-9, 'starts on the right side');
+  assert.ok(mid.pos.z > 0 && Math.abs(mid.pos.x) < 1e-9, 'passes through the front');
+  assert.ok(end.pos.x > 0 && Math.abs(end.pos.z) < 1e-9, 'ends on the left side');
   const head = new THREE.Vector3(1, 0, 0).applyEuler(new THREE.Euler(0, showcaseHeading(dir.dx, dir.dz), 0));
-  const toCam = new THREE.Vector3(mid.pos.x - c.x, 0, mid.pos.z - c.z).normalize();
-  assert.ok(head.dot(toCam) > 0.99, 'halfway the camera looks the fish in the face (front view)');
-  assert.ok(Math.abs(head.dot(new THREE.Vector3(start.pos.x, 0, start.pos.z).normalize())) < 1e-6, 'at the start it sees the side');
+  const startToCam = new THREE.Vector3(start.pos.x - c.x, 0, start.pos.z - c.z).normalize();
+  assert.ok(head.dot(startToCam) > 0.99, 'the fish still faces the camera at the start');
 
   const { fishing } = hookingFishing({ onCatch: async () => ({ name: '참돔', lengthCm: 40, color: '#d67768', grade: 'A', shape: 'deep' }) });
   fishing.scene = new THREE.Scene();

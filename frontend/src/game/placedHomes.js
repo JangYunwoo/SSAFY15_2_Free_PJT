@@ -382,6 +382,15 @@ export class PlacedHomes {
     this.mine = new Map(mineItems.filter((m) => m.homeSite).map((m) => [String(m.propertyId), m.spaceId]));
     for (const e of this.items.values()) this.label(e);
   }
+  renameMine(name) {
+    for (const e of this.items.values()) {
+      if (!this.mine.has(String(e.data.propertyId)) || e.data.ownerName === name) continue;
+      e.data = { ...e.data, ownerName: name };
+      e.interaction.ownerName = e.post.ownerName = name;
+      if (e.sign) { disposeSign(e.sign); e.sign = null; }
+      this.label(e);
+    }
+  }
   label(e) {
     const mine = this.mine.has(e.data.propertyId);
     e.interaction.mine = e.post.mine = mine;

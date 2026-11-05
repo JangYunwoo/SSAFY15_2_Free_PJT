@@ -83,6 +83,66 @@ class DrawnVehicleApiTest {
     }
     private long count(String sql, Object... args) { return jdbc.queryForObject(sql, Long.class, args); }
 
+    private Res marketWrite(Player player, String path, Object body, String version) {
+        var csrf = fx().get(player, "/api/v1/auth/csrf").body();
+        Map<String,String> headers = new HashMap<>();
+        headers.put("Cookie", player.session());
+        headers.put((String) csrf.get("headerName"), (String) csrf.get("token"));
+        headers.put("X-Player-ID", player.id());
+        headers.put("Idempotency-Key", key());
+        if (version != null) headers.put("If-Match", version);
+        return api.sendWithHeaders("POST", path, body, headers);
+    }
+
+    @Test
+    void 일반_3D_차량_판매_구매_차고_반영과_재판매_차단() {
+        Player seller = fx().newPlayer(), buyer = fx().newPlayer();
+        Res made = create(seller, body(drawing(seller), "open-common"), key());
+        assertThat(made.status()).isEqualTo(201);
+        String id = (String) made.body().get("id");
+        String mine = "/api/v1/me/market/vehicles", market = "/api/v1/market/vehicle-listings";
+        var request = Map.of("vehicleAssetId", id, "price", 100);
+        assertThat(fx().get(seller, mine).list("items")).anySatisfy(item -> {
+            assertThat(((Map<?, ?>) item).get("vehicleAssetId")).isEqualTo(id);
+            assertThat(((Map<?, ?>) item).get("sellable")).isEqualTo(true);
+        });
+        assertThat(fx().call(seller, "PUT", PATH + "/" + id + "/active", null, null).status()).isEqualTo(200);
+        Res listing = marketWrite(seller, market, request, null);
+        assertThat(listing.status()).as(listing.body().toString()).isEqualTo(201);
+        String detailPath = market + "/" + listing.body().get("id");
+        assertThat(fx().get(buyer, market).list("items")).anySatisfy(item -> assertThat(((Map<?, ?>) item).get("vehicleAssetId")).isEqualTo(id));
+        assertThat(fx().get(buyer, detailPath).child("drawnPreview")).containsKeys("mesh", "look");
+        assertThat(fx().call(seller, "PUT", PATH + "/" + id, Map.of("revision", 1, "name", "수정"), null).code()).isEqualTo("ALREADY_LISTED");
+        jdbc.update("UPDATE players SET coin_balance = 1000 WHERE id = ?::uuid", buyer.id());
+        Res bought = marketWrite(buyer, detailPath + "/purchase", null, "\"1\"");
+        assertThat(bought.status()).as(bought.body().toString()).isEqualTo(201);
+        assertThat(fx().get(seller, PATH + "/active").status()).isEqualTo(204);
+        assertThat(fx().get(seller, PATH + "/" + id).status()).isEqualTo(404);
+        assertThat(fx().get(buyer, PATH).list("items")).anySatisfy(item -> assertThat(((Map<?, ?>) item).get("id")).isEqualTo(id));
+        assertThat(fx().call(buyer, "PUT", PATH + "/" + id + "/active", null, null).status()).isEqualTo(200);
+        assertThat(fx().get(buyer, mine).list("items")).isEmpty();
+        assertThat(marketWrite(buyer, market, request, null).details().get("reason")).isEqualTo("NOT_CREATOR");
+    }
+
+    @Test
+    void 숨김_차량은_올릴_수_없고_판매_중_삭제하면_매물을_닫는다() {
+        Player seller = fx().newPlayer(), buyer = fx().newPlayer();
+        Res made = create(seller, body(drawing(seller), "open-common"), key());
+        assertThat(made.status()).isEqualTo(201);
+        String id = (String) made.body().get("id"), market = "/api/v1/market/vehicle-listings";
+        var request = Map.of("vehicleAssetId", id, "price", 100);
+        jdbc.update("UPDATE drawn_vehicles SET hidden_at=now() WHERE id=?::uuid", id);
+        assertThat(fx().get(seller, "/api/v1/me/market/vehicles").list("items")).isEmpty();
+        assertThat(marketWrite(seller, market, request, null).status()).isEqualTo(404);
+        jdbc.update("UPDATE drawn_vehicles SET hidden_at=NULL WHERE id=?::uuid", id);
+        Res listing = marketWrite(seller, market, request, null);
+        assertThat(listing.status()).isEqualTo(201);
+        String detailPath = market + "/" + listing.body().get("id");
+        assertThat(fx().call(seller, "DELETE", PATH + "/" + id, null, null).status()).isEqualTo(204);
+        assertThat(fx().get(seller, detailPath).body().get("status")).isEqualTo("CANCELLED");
+        assertThat(fx().get(buyer, detailPath).status()).isEqualTo(404);
+    }
+
     @Test
     @DisplayName("저장 → 목록 · 불러오기(메시 · 꾸미기 · 성능 · 원본 그림 주소), 원본 그림은 보관 기한이 풀린다")
     void 저장과_불러오기() {
@@ -327,6 +387,46 @@ class DrawnVehicleApiTest {
 
         assertThat(fx().call(me, "DELETE", PATH + "/" + id, null, null).status()).isEqualTo(204);
         assertThat(count("SELECT count(*) FROM uploaded_files WHERE id IN (?::uuid, ?::uuid) AND expires_at IS NOT NULL", front, side)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("2단계 첫 자동차: 한 면 저장은 거절하고 정면·측면 저장 성공 때 일반전 단계와 길안내를 연다")
+    void 스토리_첫_자동차는_두_면이_필수() {
+        Player me = fx().newPlayer();
+        jdbc.update("""
+                UPDATE main_story_progress
+                SET story_version=1, enrollment_type='NEW_ACCOUNT', status='ACTIVE',
+                    current_chapter=2, max_reached_chapter=2, current_step='CREATE_STARTER_VEHICLE'
+                WHERE player_id=?::uuid
+                """, me.id());
+        // 2단계 순서: 면허 → 첫 자동차 (면허 기록이 없으면 진행 보정이 면허 단계로 되돌린다)
+        jdbc.update("""
+                INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,evidence_json)
+                VALUES (?::uuid,1,2,'GET_DRIVING_LICENSE','{}'::jsonb)
+                """, me.id());
+
+        Res oneView = create(me, body(drawing(me), "open-common"), key());
+        assertThat(oneView.status()).isEqualTo(400);
+        assertThat(oneView.code()).isEqualTo("STORY_TWO_VIEW_REQUIRED");
+        assertThat(count("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id=?::uuid", me.id())).isZero();
+
+        String front = drawing(me), side = drawing(me);
+        Map<String, Object> twoView = body(front, "open-common");
+        tools.jackson.databind.node.ObjectNode mesh = DrawnVehicleRulesTest.meshV2("inflate");
+        mesh.put("view", "both");
+        tools.jackson.databind.node.ObjectNode sideShape = JSON.createObjectNode();
+        sideShape.put("aspect", 1.8);
+        sideShape.set("parts", DrawnVehicleRulesTest.mesh().get("parts").deepCopy());
+        sideShape.set("paint", DrawnVehicleRulesTest.mesh().get("paint").deepCopy());
+        mesh.set("side", sideShape);
+        twoView.put("mesh", asMap(mesh));
+        twoView.put("sideSourceFileId", side);
+
+        Res made = create(me, twoView, key());
+        assertThat(made.status()).as(made.body().toString()).isEqualTo(201);
+        assertThat(jdbc.queryForMap("SELECT current_chapter,current_step FROM main_story_progress WHERE player_id=?::uuid", me.id()))
+                .containsEntry("current_chapter", 2).containsEntry("current_step", "COMPLETE_FIRST_RACE");
+        assertThat(count("SELECT count(*) FROM main_story_step_completions WHERE player_id=?::uuid AND step_code='CREATE_STARTER_VEHICLE'", me.id())).isEqualTo(1);
     }
 
     @Test

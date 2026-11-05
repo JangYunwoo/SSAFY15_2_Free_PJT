@@ -78,3 +78,212 @@ class ResilienceTest(unittest.TestCase):
         self.assertIsNotNone(again, "앞 릴레이가 꺼지면 다시 뜬다")
         again.close()
 
+
+class VoiceRoutingTest(unittest.TestCase):
+    def test_default_and_split_health(self):
+        from unittest.mock import patch
+        r = make()
+        self.assertEqual(r.tts_url, r.voice)
+        with patch.object(relay, "get_json", return_value={"stt": True, "tts": False}) as get:
+            self.assertEqual(r.kinds("voice"), ["stt"])
+            self.assertEqual(get.call_count, 1)
+        r = make(NPC_RELAY_TTS="http://gpu:8792/")
+        with patch.object(relay, "get_json", side_effect=[{"stt": True, "tts": False}, {"tts": True}]):
+            self.assertEqual(r.kinds("voice"), ["stt", "tts"])
+        r.ready.clear()
+        with patch.object(relay, "get_json", side_effect=[None, {"tts": True}]):
+            self.assertEqual(r.kinds("voice"), ["tts"])
+
+    def test_tts_payload_and_wav_validation(self):
+        from unittest.mock import patch
+        import json
+        r = make(NPC_RELAY_TTS="http://gpu:8792")
+        wav = b"RIFF" + bytes(4) + b"WAVE" + bytes(8)
+        with patch.object(relay, "request", return_value=(200, wav)) as request:
+            self.assertEqual(r.tts({"npcCode": "rangi", "text": "hello"})["audio"], relay.base64.b64encode(wav).decode())
+            self.assertEqual(request.call_args.args[0], "http://gpu:8792/tts")
+            self.assertEqual(json.loads(request.call_args.args[1])["npcCode"], "rangi")
+        with patch.object(relay, "request", return_value=(503, b"")):
+            self.assertEqual(r.tts({"text": "hello"}), {"unavailable": True})
+        with patch.object(relay, "request", return_value=(200, b"{}")):
+            with self.assertRaises(RuntimeError):
+                r.tts({"text": "hello"})
+
+    def test_custom_design_requires_ack(self):
+        from unittest.mock import patch
+        import json
+        r = make()
+        wav = b"RIFF" + bytes(4) + b"WAVE" + bytes(8)
+        design = {"gender": "male", "age": "child", "tone": "high", "style": "normal", "speed": 1, "seed": 0}
+        with patch.object(relay, "request", return_value=(200, wav)) as request:
+            self.assertEqual(r.tts({"text": "hello", "voiceDesign": design}), {"audio": relay.base64.b64encode(wav).decode(), "voiceDesignApplied": True})
+            self.assertEqual(json.loads(request.call_args.args[1])["voiceDesign"], design)
+            self.assertEqual(request.call_args.kwargs["expected_header"], ("X-NPC-Voice-Design-Applied", "true"))
+        with patch.object(relay, "request", return_value=(503, b"")):
+            self.assertEqual(r.tts({"text": "hello", "voiceDesign": design}), {"unavailable": True})
+        with patch("urllib.request.urlopen") as open_url:
+            response = open_url.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = wav
+            for header in ({}, {"X-NPC-Voice-Design-Applied": "false"}):
+                response.headers = header
+                self.assertEqual(r.tts({"text": "hello", "voiceDesign": design}), {"unavailable": True})
+            response.headers = {"X-NPC-Voice-Design-Applied": "true"}
+            self.assertTrue(r.tts({"text": "hello", "voiceDesign": design})["voiceDesignApplied"])
+            response.headers = {}
+            self.assertNotIn("voiceDesignApplied", r.tts({"text": "hello"}))
+
+    def test_reference_requires_ack_and_falls_back_for_old_worker(self):
+        from unittest.mock import patch
+        import json
+        r = make()
+        wav = b"RIFF" + bytes(4) + b"WAVE" + bytes(8)
+        reference = {"audio": "encoded", "text": "안녕"}
+        with patch("urllib.request.urlopen") as open_url:
+            response = open_url.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = wav
+            response.headers = {}
+            self.assertEqual(r.tts({"text": "hello", "voiceReference": reference}), {"unavailable": True})
+            response.headers = {"X-NPC-Voice-Reference-Applied": "true"}
+            self.assertTrue(r.tts({"text": "hello", "speed": 1.4, "voiceReference": reference})["voiceReferenceApplied"])
+            body = json.loads(open_url.call_args.args[0].data)
+            self.assertEqual((body["voiceReference"], body["speed"]), (reference, 1.4))
+        with patch.object(relay, "request", return_value=(400, b"")):
+            self.assertEqual(r.tts({"text": "hello", "voiceReference": reference}), {"unavailable": True})
+        with patch.object(relay, "request") as request:
+            self.assertEqual(r.tts({"text": "hello", "voiceReference": reference, "voiceDesign": {}}), {"unavailable": True})
+            request.assert_not_called()
+
+    def test_prebake_forwards_the_selected_npc_code(self):
+        import json
+        import runpy
+        from unittest.mock import patch
+        prebake = runpy.run_path(str(pathlib.Path(__file__).resolve().parents[1] / "tools" / "npc-voice-prebake.py"))
+        with patch("urllib.request.urlopen") as open_url:
+            open_url.return_value.__enter__.return_value.read.return_value = b"wav"
+            self.assertEqual(prebake["tts"]("seohyun", "hello", 1.05, 1.1), b"wav")
+        payload = json.loads(open_url.call_args.args[0].data)
+        self.assertEqual(payload, {"npcCode": "seohyun", "text": "hello", "speed": 1.05, "pitch": 1.1})
+
+    def test_busy_filters_tts_and_rechecks_after_claim(self):
+        from unittest.mock import patch
+        r = make(NPC_RELAY_TTS="http://gpu:8792")
+        r.kinds = lambda lane: ["stt", "tts"]
+        calls = []
+        def post(url, body, headers, timeout):
+            calls.append((url, body))
+            if len(calls) == 1:
+                return 200, {"jobId": "one", "kind": "tts"}
+            if len(calls) == 2:
+                return 200, {}
+            raise KeyboardInterrupt()
+        with patch.object(relay, "gpu_busy", return_value=True), patch.object(relay, "post", side_effect=post):
+            with self.assertRaises(KeyboardInterrupt):
+                r.loop("voice", 0)
+        self.assertEqual(calls[0][1]["kinds"], ["stt"])
+        self.assertTrue(calls[1][0].endswith("/one/fail"))
+        self.assertEqual(calls[1][1], {"error": "GpuBusy"})
+    def test_gpu_becomes_busy_after_claim(self):
+        from unittest.mock import patch
+        r = make(NPC_RELAY_TTS="http://gpu:8792")
+        r.kinds = lambda lane: ["stt", "tts"]
+        calls = []
+        def post(url, body, headers, timeout):
+            calls.append((url, body))
+            if len(calls) == 1:
+                return 200, {"jobId": "one", "kind": "tts"}
+            if len(calls) == 2:
+                return 200, {}
+            raise KeyboardInterrupt()
+        with patch.object(relay, "gpu_busy", side_effect=[False, True, False]), patch.object(relay, "post", side_effect=post):
+            with self.assertRaises(KeyboardInterrupt):
+                r.loop("voice", 0)
+        self.assertEqual(calls[0][1]["kinds"], ["stt", "tts"])
+        self.assertEqual(calls[1][1], {"error": "GpuBusy"})
+
+
+class OmnivoiceCapabilityTest(unittest.TestCase):
+    def test_health_advertises_only_supported_tts_backend(self):
+        from unittest.mock import patch
+        for health, expected in [
+            ({"tts": True, "backend": "omnivoice"}, ["stt", "tts-omnivoice"]),
+            ({"tts": True, "backend": "melotts"}, ["stt", "tts"]),
+            ({"tts": True}, ["stt", "tts"]),
+            ({"tts": False, "backend": "omnivoice"}, ["stt"]),
+            ({}, ["stt"]),
+        ]:
+            for split in (False, True):
+                with self.subTest(health=health, split=split):
+                    r = make(**({"NPC_RELAY_TTS": "http://gpu:8792"} if split else {}))
+                    responses = [{"stt": True}, health] if split else [{"stt": True, **health}]
+                    with patch.object(relay, "get_json", side_effect=responses):
+                        self.assertEqual(r.kinds("voice"), expected)
+
+    def test_omni_loop_completes_design_only_with_service_ack_and_records_latency(self):
+        from unittest.mock import patch
+        wav = b"RIFF" + bytes(4) + b"WAVE" + bytes(8)
+        design = {"gender": "female", "age": "young_adult", "tone": "high", "style": "normal", "speed": 1, "seed": 101}
+        for acknowledged in (False, True):
+            with self.subTest(acknowledged=acknowledged):
+                r = make()
+                r.kinds = lambda lane: ["tts-omnivoice"]
+                calls = []
+                def post(url, body, headers, timeout):
+                    calls.append((url, body))
+                    if len(calls) == 1:
+                        return 200, {"jobId": "one", "kind": "tts-omnivoice", "npcCode": "seohyun", "text": "hello", "voiceDesign": design}
+                    if len(calls) == 2:
+                        return 200, {}
+                    raise KeyboardInterrupt()
+                with patch.object(relay, "gpu_busy", return_value=False), patch.object(relay, "post", side_effect=post), patch("urllib.request.urlopen") as open_url:
+                    response = open_url.return_value.__enter__.return_value
+                    response.status = 200
+                    response.read.return_value = wav
+                    response.headers = {"X-NPC-Voice-Design-Applied": "true"} if acknowledged else {}
+                    with self.assertRaises(KeyboardInterrupt):
+                        r.loop("voice", 0)
+                self.assertTrue(calls[1][0].endswith("/one/complete"))
+                self.assertEqual(calls[1][1], {"audio": relay.base64.b64encode(wav).decode(), "voiceDesignApplied": True} if acknowledged else {"unavailable": True})
+                self.assertIn("voiceMs", r.status())
+                self.assertEqual(calls[2][1]["status"]["voiceMs"], r.status()["voiceMs"])
+
+    def test_omni_is_suspended_when_busy_on_shared_or_split_endpoint(self):
+        from unittest.mock import patch
+        for split in (False, True):
+            for busy in ([True, True, False], [False, True, False]):
+                with self.subTest(split=split, busy=busy):
+                    r = make(**({"NPC_RELAY_TTS": "http://gpu:8792"} if split else {}))
+                    r.kinds = lambda lane: ["stt", "tts-omnivoice"]
+                    calls = []
+                    def post(url, body, headers, timeout):
+                        calls.append((url, body))
+                        if len(calls) == 1:
+                            return 200, {"jobId": "one", "kind": "tts-omnivoice"}
+                        if len(calls) == 2:
+                            return 200, {}
+                        raise KeyboardInterrupt()
+                    with patch.object(relay, "gpu_busy", side_effect=busy), patch.object(relay, "post", side_effect=post):
+                        with self.assertRaises(KeyboardInterrupt):
+                            r.loop("voice", 0)
+                    self.assertEqual(calls[0][1]["kinds"], ["stt"] if busy[0] else ["stt", "tts-omnivoice"])
+                    self.assertTrue(calls[1][0].endswith("/one/fail"))
+                    self.assertEqual(calls[1][1], {"error": "GpuBusy"})
+
+    def test_legacy_cpu_tts_continues_when_gpu_is_busy(self):
+        from unittest.mock import patch
+        r = make()
+        r.kinds = lambda lane: ["stt", "tts"]
+        calls = []
+        def post(url, body, headers, timeout):
+            calls.append((url, body))
+            if len(calls) == 1:
+                return 200, {"jobId": "one", "kind": "tts", "text": "hello"}
+            if len(calls) == 2:
+                return 200, {}
+            raise KeyboardInterrupt()
+        with patch.object(relay, "gpu_busy", return_value=True), patch.object(relay, "post", side_effect=post), patch.object(r, "tts", return_value={"audio": "wav"}):
+            with self.assertRaises(KeyboardInterrupt):
+                r.loop("voice", 0)
+        self.assertEqual(calls[0][1]["kinds"], ["stt", "tts"])
+        self.assertTrue(calls[1][0].endswith("/one/complete"))

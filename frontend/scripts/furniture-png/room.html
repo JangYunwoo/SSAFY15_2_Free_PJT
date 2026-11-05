@@ -116,6 +116,39 @@ const SETS = {
     ]),
     seatOn: 'gingham_cushion', friend: [2.6, 1.0],
   },
+  5: {
+    // 요청서 번호 ①~㉝ · 끝 회색 칸은 사진에 같이 있던 이미 파는 가구 (알람시계 · 벽등 · 별 가랜드) · 시트는 6칸씩
+    order: ['beige_fabric_sofa_2', 'beige_fabric_sofa_1', 'white_coffee_table', 'white_drawer_nightstand', 'wood_table_lamp', 'white_floor_stand_lamp',
+      'white_flat_tv', 'white_cloth_tv_stand', 'pink_brick_fireplace', 'cream_mushroom_stool', 'fruit_tree_pot', 'cream_cat_tower',
+      'white_dining_table', 'white_dining_chair', 'white_deco_cupboard', 'picnic_basket', 'cookie_bowl', 'glass_storage_jar',
+      'pudding_cake_stand', 'milk_tea_glass', 'beige_book_pile', 'wood_ring_pendant', 'silver_pendant_lamp', 'macrame_tapestry',
+      'white_rose_swag', 'pinecone_garland', 'cuckoo_clock', 'wood_bird_mobile', 'watercolor_frame', 'dried_flower_clip_garland',
+      'white_wall_switch', 'wall_cleaning_rack', 'photo_frame', 'classic_alarm_clock', 'wall_sconce_frill', 'star_garland'],
+    reused: 3,
+    cols: 6,
+    // 큰 집(3단계): 사진처럼 뒷벽에 협탁 · 2인 소파 · TV 받침 + TV · 스탠드 · 벽난로 · 식기장 / 앞에 커피테이블 · 1인 소파 · 오른쪽 다이닝 · 캣타워
+    //  벽: 스웨그 둘 · 벽등 · 뻐꾸기 시계 · 솔방울 가랜드 · 집게 가랜드 · 스위치 · 왼벽 태피스트리 · 오른벽 별 가랜드 · 액자 · 청소도구 / 천장: 펜던트 둘 · 새 모빌
+    layout: at([
+      ['white_drawer_nightstand', -3.8, -4.3, 0], ['beige_fabric_sofa_2', -2.3, -4.3, 0], ['white_drawer_nightstand', -0.8, -4.3, 0],
+      ['white_cloth_tv_stand', 1.0, -4.3, 0], ['white_floor_stand_lamp', 2.5, -4.3, 0], ['pink_brick_fireplace', 4.0, -4.3, 0],
+      ['white_deco_cupboard', 5.6, -4.3, 0],
+      ['white_coffee_table', -2.3, -2.6, 0], ['beige_fabric_sofa_1', -0.5, -2.6, 3], ['cream_mushroom_stool', -4.5, -1.0, 0],
+      ['fruit_tree_pot', -3.2, -0.6, 0], ['photo_frame', -5.5, -2.6, 0],
+      ['white_dining_table', 3.8, -1.6, 0], ['white_dining_chair', 3.3, -2.6, 0], ['white_dining_chair', 4.3, -2.6, 0],
+      ['white_dining_chair', 3.8, -0.6, 2], ['cream_cat_tower', 5.7, -0.2, 0],
+      // 올려놓기: 협탁 위 책 · 램프 / TV 받침 위 TV / 벽난로 위 알람시계 · 피크닉 바구니 / 커피테이블 위 케이크 · 밀크티 / 식탁 위 쿠키 / 식기장 위 저장병
+      ['beige_book_pile', -3.8, -4.3, 0], ['wood_table_lamp', -0.8, -4.3, 0], ['white_flat_tv', 1.0, -4.3, 0],
+      ['classic_alarm_clock', 3.5, -4.3, 0], ['picnic_basket', 4.5, -4.3, 0], ['pudding_cake_stand', -2.8, -2.6, 0], ['milk_tea_glass', -1.8, -2.6, 0],
+      ['cookie_bowl', 3.3, -1.6, 0], ['glass_storage_jar', 5.6, -4.3, 0],
+      // 벽걸이 (뒷벽 · 왼벽 rot 1 · 오른벽 rot 3) · 천장걸이
+      ['white_rose_swag', -3.8, -4.3, 0], ['white_rose_swag', -2.8, -4.3, 0], ['wall_sconce_frill', -1.6, -4.3, 0], ['pinecone_garland', -0.6, -4.3, 0],
+      ['cuckoo_clock', 0.6, -4.3, 0], ['wall_sconce_frill', 1.6, -4.3, 0], ['pinecone_garland', 2.6, -4.3, 0],
+      ['dried_flower_clip_garland', 4.1, -4.3, 0], ['white_wall_switch', 5.6, -4.3, 0],
+      ['macrame_tapestry', -5.7, -2.6, 1], ['star_garland', 5.7, -1.0, 3], ['watercolor_frame', 5.7, 0.6, 3], ['wall_cleaning_rack', 5.7, 1.8, 3],
+      ['wood_ring_pendant', -2.3, -2.6, 0], ['silver_pendant_lamp', 3.8, -1.6, 0], ['wood_bird_mobile', 0.6, -3.2, 0],
+    ]),
+    seatOn: 'beige_fabric_sofa_2', friend: [1.0, -1.0],
+  },
 };
 
 window.checkLayout = (set = 1) => {
@@ -158,7 +191,7 @@ window.sheet = async (photo, set = 1) => {
   const g = c.getContext('2d');
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, c.height);
   g.fillStyle = '#3a2e26'; g.font = 'bold 34px sans-serif';
-  g.fillText('원본 사진', 20, 55); g.fillText(reused ? '논현 가구 PNG (요청서 번호 순서 · 회색 칸은 1차 재사용)' : '논현 가구 PNG (같은 번호 · 같은 순서)', pw + 60, 55);
+  g.fillText('원본 사진', 20, 55); g.fillText(reused ? '논현 가구 PNG (요청서 번호 순서 · 회색 칸은 이미 파는 가구 재사용)' : '논현 가구 PNG (같은 번호 · 같은 순서)', pw + 60, 55);
   g.drawImage(ph, 20, 80, pw, H);
   let k = 0;
   for (const [r, n] of lines.entries()) for (let i = 0; i < n; i++, k++) {

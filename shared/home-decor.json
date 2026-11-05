@@ -1,5 +1,5 @@
 {
-  "_comment": "논현 홈데코 — 냥을 내고 내 집 실내 벽지 · 바닥 색을 바꾼다. 프론트(HomeDecorShop.jsx)와 서버(HomeDecorService)가 같이 읽는다. colors 는 추천 색일 뿐, 직접 고른 아무 색('#' + 소문자 16진수 6자리)도 된다. 같은 색으로 다시 칠하거나 기본으로 되돌리면 무료. patterns = 그림 무늬 (frontend/public/textures/homedecor/<png>.png · scripts/paint-homedecor-pngs.mjs 로 그림) — 하나씩 따로 팔고 값은 무늬마다 price, 바를 때마다 냄. 벽지 · 바닥은 색과 무늬 중 하나만. 벽지 wainscot = 벽 아래 height m 에 붙이는 벽판 그림 (가로로만 반복). 바닥 angle = 무늬를 방에서 돌려 까는 각 (도 · 없으면 0 = 그림 가로가 방 좌우). door · stairs 는 실내 입구 문 · 계단 모양 (계단은 minLevel 단계 = 2층집부터). 단독주택 외관은 shared/home-sites.json (recolorFee)",
+  "_comment": "논현 홈데코 — 냥을 내고 내 집 실내 벽지 · 바닥 색을 바꾼다. 프론트(HomeDecorShop.jsx)와 서버(HomeDecorService)가 같이 읽는다. colors 는 추천 색일 뿐, 직접 고른 아무 색('#' + 소문자 16진수 6자리)도 된다. 같은 색으로 다시 칠하거나 기본으로 되돌리면 무료. patterns = 그림 무늬 (frontend/public/textures/homedecor/<png>.png · scripts/paint-homedecor-pngs.mjs 로 그림) — 하나씩 따로 팔고 값은 무늬마다 price, 바를 때마다 냄. 벽지 · 바닥은 색과 무늬 중 하나만. 벽지 wainscot = 벽 아래 height m 에 붙이는 벽판 그림 (가로로만 반복). 벽지 rows = 위 무늬를 벽판 위 ~ 천장 사이에 딱 rows 줄로 맞춰 반복 (몰딩 액자처럼 잘리면 안 되는 무늬 · 없으면 바닥부터 1.2 m 마다). 바닥 angle = 무늬를 방에서 돌려 까는 각 (도 · 없으면 0 = 그림 가로가 방 좌우). door · stairs 는 실내 입구 문 · 계단 모양 (계단은 minLevel 단계 = 2층집부터). 단독주택 외관은 shared/home-sites.json (recolorFee)",
   "wallpaper": {
     "price": 200,
     "colors": [
@@ -19,7 +19,11 @@
     "patterns": [
       { "id": "pink_tile", "name": "핑크 타일 벽지", "price": 400, "png": "wall-pink-tile", "swatch": "#f2c4c4", "baseboard": "#d98a90" },
       { "id": "sage_floral", "name": "세이지 플로럴 벽지", "price": 400, "png": "wall-sage-floral", "swatch": "#a8b0a0", "baseboard": "#c9b08a",
-        "wainscot": { "png": "wall-sage-floral-wainscot", "height": 1.125, "swatch": "#e6d2b0" } }
+        "wainscot": { "png": "wall-sage-floral-wainscot", "height": 1.125, "swatch": "#e6d2b0" } },
+      { "id": "cream_floral", "name": "크림 플로럴 벽지", "price": 400, "png": "wall-cream-floral", "swatch": "#ead8c0", "baseboard": "#a87040",
+        "wainscot": { "png": "wall-cream-floral-wainscot", "height": 0.85078125, "swatch": "#c98e58" } },
+      { "id": "sage_molding_panel", "name": "세이지 몰딩 패널 벽지", "price": 400, "png": "wall-sage-molding-panel", "swatch": "#9eb8a4", "baseboard": "#f2f2ec", "rows": 2,
+        "wainscot": { "png": "wall-sage-molding-panel-wainscot", "height": 1.134375, "swatch": "#d6e0da" } }
     ]
   },
   "floor": {
@@ -38,7 +42,9 @@
     ],
     "patterns": [
       { "id": "lavender_herringbone", "name": "라벤더 헤링본 바닥", "price": 400, "png": "floor-lavender-herringbone", "swatch": "#d4ccd6", "angle": 45 },
-      { "id": "natural_wood", "name": "내추럴 원목 바닥", "price": 400, "png": "floor-natural-wood", "swatch": "#d8c4a4" }
+      { "id": "natural_wood", "name": "내추럴 원목 바닥", "price": 400, "png": "floor-natural-wood", "swatch": "#d8c4a4" },
+      { "id": "warm_wood", "name": "웜 원목 바닥", "price": 400, "png": "floor-warm-wood", "swatch": "#d49a60" },
+      { "id": "whitewash_wood", "name": "화이트워시 원목 바닥", "price": 400, "png": "floor-whitewash-wood", "swatch": "#e6e6e2", "angle": 90 }
     ]
   },
   "door": {

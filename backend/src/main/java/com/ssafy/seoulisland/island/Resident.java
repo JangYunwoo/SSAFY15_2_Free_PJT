@@ -29,6 +29,8 @@ final class Resident {
     boolean away;
     /** 면허시험 노란 연습차를 타는 중 (다른 주민 화면도 노란 경차로) */
     boolean rental;
+    /** 차에 탄 내 캐릭터를 숨길지 (차량과 이름표는 계속 보임) */
+    boolean riderHidden;
     long awaySince;
     /** 마지막으로 WS ping 을 보낸 시각 */
     long lastPing;
@@ -41,6 +43,8 @@ final class Resident {
     long nameCheckedAt;
     /** 로그인 세션으로 들어온 회원 (WebSocket 을 열 때 세션에서 꺼냄, 보낸 값은 안 믿음). 손님이면 null · 닉네임을 바꾸면 Island.renamed 가 새 이름으로 갈아 끼움 */
     PlayerPrincipal member;
+    /** 같은 회원의 다른 탭과 이 탭의 재접속을 구별하는 페이지별 표 */
+    String tabId = "";
     String name = "";
     Map<String, Object> look = new LinkedHashMap<>();
 
@@ -195,6 +199,9 @@ final class Resident {
         p.put("vk", member == null ? null : VoiceTokenService.identityOf(member));
         if (away) {
             p.put("aw", true); // 자리 비움 💤 (새로 들어온 사람도 보게)
+        }
+        if (riderHidden) {
+            p.put("rh", true);
         }
         return p;
     }

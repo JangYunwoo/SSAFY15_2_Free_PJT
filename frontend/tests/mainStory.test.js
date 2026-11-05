@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MainStory, mainStory, farmingGuide, stepProgressView, doneRangeText } from '../src/game/mainStory.js';
+import { MainStory, mainStory, stepDoneOf, farmingGuide, stepProgressView, doneRangeText, shouldOpenRemiConversation } from '../src/game/mainStory.js';
 import { WALKING_CHALLENGE_ROUTE, insideWalkingCheckpoint } from '../src/game/walkingChallenge.js';
 import { LICENSE_RENTAL_COLOR } from '../src/game/licenseTest.js';
 
@@ -13,16 +13,15 @@ const snapshot = {
   enrolled: true,
   kimssafyTutorialEnabled: true,
   currentChapter: 6,
-  currentStep: 'COMBINE_CLUES',
+  currentStep: 'CLUE_JAMSIL',
   assistLevel: 0,
   phases: [1, 2, 3, 4, 5, 6].map((chapter) => ({ chapter, status: chapter < 6 ? 'COMPLETED' : 'ACTIVE' })),
   unlockedContent: ['MAP', 'RACING', 'PROPERTY', 'AI_CREATION', 'CLUE_HUNT'],
 };
 
-test('main story exposes six phases, unlocks, and the clue action from server state', async () => {
+test('main story exposes six phases, unlocks, and the Rubber Duck step from server state (no clue combination)', async () => {
   const api = {
     progress: async () => snapshot,
-    combineClues: async () => ({ ...snapshot, currentStep: 'CLUE_JAMSIL' }),
   };
   const story = new MainStory(api);
   let changes = 0;
@@ -33,21 +32,19 @@ test('main story exposes six phases, unlocks, and the clue action from server st
   assert.equal(loaded.phases.length, 6);
   assert.equal(story.unlocked('AI_CREATION'), true);
   assert.equal(story.unlocked('SECRET_STUDIO'), false);
-  assert.deepEqual(story.presentation().buttons, [{ action: 'main_story_combine_clues', label: '보물 단서 조합하기' }]);
-
-  await story.combineClues();
+  assert.equal(story.presentation().buttons.some((b) => b.action === 'main_story_combine_clues'), false);
+  assert.equal(typeof story.combineClues, 'undefined');
   assert.equal(story.get().currentStep, 'CLUE_JAMSIL');
-  assert.ok(changes >= 3);
+  assert.ok(changes >= 1);
 });
 
-// Value: protects=1101 #11 no free first car — the step opens the garage drawing board and the dealer never hands out a car; fails_when=a free used car comes back; why_new=paid first car; seam=source; no_claim=garage save flow
-test('the first car is bought by drawing and paying in the garage, never handed out free', () => {
+// Value: protects=the new second stage opens the garage and requires front + side input; fails_when=the old livelihood-first flow returns; seam=MainStory presentation; no_claim=server validation
+test('stage two creates the first car from front and side input in the garage', () => {
   const story = new MainStory({});
-  story.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'RECEIVE_FIRST_VEHICLE', completedSteps: [] };
-  assert.deepEqual(story.presentation().buttons[0], { action: 'main_story_job_garage_draw', label: '차고에서 첫 차 그리기' });
-  assert.match(story.mission().objective, /공짜 차는 없어/);
+  story.snapshot = { ...snapshot, currentChapter: 2, currentStep: 'CREATE_STARTER_VEHICLE', completedSteps: [] };
+  assert.deepEqual(story.presentation().buttons[0], { action: 'main_story_job_garage_draw', label: '차고에서 첫 차 만들기' });
+  assert.equal(story.mission().objective, '면허 합격! 이제 내 첫 자동차를 만들어보자');
   assert.match(engineSource, /kind === 'garage_draw'\) \{ openGarage\('draw'\)/);
-  assert.doesNotMatch(engineSource, /mainStory\.receiveFirstVehicle\(\)|첫 중고차를 받았어요/);
 });
 
 test('paid car wallet updates refresh the first-car mission without polling or crossing account owners', async () => {
@@ -157,20 +154,19 @@ test('each exploration departure uses a natural reply without a forced route', (
     assert.equal(view.buttons[0].action, 'main_story_accept');
     assert.equal(view.buttons[0].label, label);
     assert.equal(view.mission.eyebrow, '1단계 · 서울 상경');
-    assert.match(view.mission.reminder, /완료할 때까지/);
+    assert.equal(view.mission.reminder, '');
   }
   mainStory.snapshot = { ...snapshot, currentChapter: 1, currentStep: 'TALK_TO_LOCAL',
     phases: [{ chapter: 1, title: '서울 상경', status: 'ACTIVE' }] };
-  assert.match(mainStory.presentation().mission.objective, /홍대.*레미|다른 주민.*인정/);
+  assert.match(mainStory.presentation().mission.objective, /코인노래방의 레미와 대화.*지도에서 검색/s);
 });
 
 test('personal Kimssafy gives distinct actionable guidance for each first-day onboarding step', () => {
   const expected = {
     TOUR_GWANGHWAMUN: /경복궁을 시계방향으로 한 바퀴/,
-    OPEN_MAP: /가 보지 않은 곳은 회색.*직접 방문하면 선명/,
-    WALK_TO_HONGDAE: /홍대로 걸어가자.*지하철은 다음 장/,
-    EXPLORE_HONGDAE: /홍대 놀이터 · 인형뽑기 가게 · 홍대입구역 출구/,
-    TALK_TO_LOCAL: /홍대 코인노래방 레미|다른 주민.*인정/,
+    OPEN_MAP: /^이제 큰 지도를 열어 봐\. M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼\.$/,
+    WALK_TO_HONGDAE: /홍대로 걸어가자.*지하철은 나중에 보리에게 갈 때/,
+    TALK_TO_LOCAL: /코인노래방 앞 레미.*E 키.*취미와 쉬는 방법.*\[대화 마치기\]/,
     SUBWAY_RIDE: /시청역에서 2호선.*홍대입구역/,
     DISCOVER_FIRST_PLACE: /레미가 추천한 홍대 골목/,
   };
@@ -181,14 +177,32 @@ test('personal Kimssafy gives distinct actionable guidance for each first-day on
   }
 });
 
-test('Remi greeting starts with a forced highlighted map route', () => {
+test('Remi greeting offers direct guidance and keeps the highlighted route on the map', () => {
+  const story = new MainStory({});
+  story.adopt({ ...snapshot, status: 'ACTIVE', currentChapter: 1, currentStep: 'TALK_TO_LOCAL' });
+  assert.ok(story.presentation().buttons.some(({ action, label }) => action === 'main_story_job_remi' && label === '레미에게 길 안내'));
+  assert.match(storyCardSource, /TALK_TO_LOCAL: '레미에게 길 안내'/);
+  assert.match(storyCardSource, /currentStep === 'TALK_TO_LOCAL'\) return engine\?\.guideMainStoryJob\?\.\('remi'\)/);
+  assert.match(engineSource, /kind === 'remi'\) \{\s*target = mapNpcDots\(\)\.find\(\(npc\) => npc\.code === 'karaoke'\) \|\| remiMapPlace\(\)/);
   assert.match(engineSource, /focusStoryRemiOnMap/);
   assert.match(engineSource, /storyMapTutorial:\s*\{ placeId: place\.id, ready \}/);
-  assert.match(engineSource, /openStoryRemiGuide/);
   assert.match(engineSource, /lookCode === 'karaoke'/);
   const map = readFileSync(new URL('../src/components/MapSearch.jsx', import.meta.url), 'utf8');
   assert.match(map, /story-map-guide-button/);
   assert.match(map, /!storyTutorial && <button[\s\S]*?여기로 자동 이동/);
+});
+
+test('talking to either Remi interaction starts the story dialogue only during the active quest', () => {
+  const active = { ...snapshot, status: 'ACTIVE', currentChapter: 1, currentStep: 'TALK_TO_LOCAL' };
+  const entrance = { kind: 'minigame', game: 'karaoke' };
+  assert.equal(shouldOpenRemiConversation(entrance, active), true);
+  assert.equal(shouldOpenRemiConversation({ kind: 'minigame', resident: 'karaoke' }, active), true);
+  assert.equal(shouldOpenRemiConversation({ llm: 'karaoke' }, active), true);
+  assert.equal(shouldOpenRemiConversation({ kind: 'minigame', game: 'kpop' }, active), false);
+  assert.equal(shouldOpenRemiConversation(entrance, { ...active, currentStep: 'DISCOVER_FIRST_PLACE' }), false);
+  assert.equal(shouldOpenRemiConversation(entrance, { ...active, status: 'PAUSED' }), false);
+  assert.equal(shouldOpenRemiConversation(entrance, { ...active, kimssafyTutorialEnabled: false }), false);
+  assert.match(engineSource, /function openDialog\(it\) \{\s*if \(save\.member && save\.authenticated && shouldOpenRemiConversation\(it, mainStory\.snapshot\)\)/);
 });
 
 test('personal Kimssafy ignores shared speech and leave events and has no follow API', () => {
@@ -217,28 +231,25 @@ test('personal Kimssafy follows locally while the verified clockwise Gyeongbok l
   assert.match(engineSource, /mainStory\.gyeongbokLap\(checkpoint\.code\)/);
 });
 
-test('livelihood mission names the active job and its four-part progress', () => {
-  mainStory.snapshot = { ...snapshot, currentChapter: 2, currentStep: 'TRY_FISHING',
-    completedSteps: [{ stepCode: 'TRY_DELIVERY' }, { stepCode: 'TRY_MINIGAME' }],
-    phases: [{ chapter: 2, title: '먹고살기', status: 'ACTIVE' }] };
+test('livelihood mission names the active job and its two-part progress after the first car', () => {
+  mainStory.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'TRY_MINIGAME',
+    completedSteps: [{ stepCode: 'TRY_DELIVERY' }],
+    phases: [{ chapter: 3, title: '먹고살기', status: 'ACTIVE' }] };
   const mission = mainStory.mission();
-  assert.equal(mission.eyebrow, '2단계 · 먹고살기');
-  assert.equal(mission.title, '먹고살기 3/4 · 낚시');
-  assert.match(mission.objective, /물고기를 한 마리 잡은 뒤/);
+  assert.equal(mission.eyebrow, '3단계 · 먹고살기');
+  assert.equal(mission.title, '먹고살기 2/2 미니게임');
   assert.deepEqual(mission.jobs.map(({ label, done, active }) => ({ label, done, active })), [
     { label: '배달', done: true, active: false },
-    { label: '미니게임', done: true, active: false },
-    { label: '낚시', done: false, active: true },
-    { label: '농사', done: false, active: false },
+    { label: '미니게임', done: false, active: true },
   ]);
 });
 
 test("livelihood minigame is Yuna's K-pop dance game, with 4x coins for playing with the body camera", () => {
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_MINIGAME', completedSteps: [] };
-  assert.match(mainStory.mission().objective, /유나의 「K-팝 포즈 챌린지」/);
-  assert.match(mainStory.mission().objective, /직접 몸으로 따라 추면 냥을 4배로/);
-  assert.match(mainStory.mission().objective, /키보드로 해도 인정돼/);
-  assert.match(mainStory.presentation().speech, /K-팝 포즈 챌린지/);
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'TRY_MINIGAME', completedSteps: [] };
+  assert.match(mainStory.mission().objective, /유나의 댄스 \[k-팝 포즈 챌린지\]/);
+  assert.match(mainStory.mission().objective, /카메라를 켜고 직접 따라추면 4배의 냥/);
+  assert.match(mainStory.mission().objective, /키보드로 플레이 할 수도/);
+  assert.match(mainStory.presentation().speech, /k-팝 포즈 챌린지/);
   // 미션 판: 유나의 K-팝만 (전에 해 봤어도 인정)
   assert.equal(mainStory.minigameMission('kpop'), true);
   assert.equal(mainStory.minigameMission('claw'), false);
@@ -246,8 +257,9 @@ test("livelihood minigame is Yuna's K-pop dance game, with 4x coins for playing 
   assert.match(engineSource, /storyMinigameEntry\(world\.interactables\)/);
 });
 
-test('livelihood onboarding explains and routes every job before vehicle creation', () => {
+test('the first-car step opens the garage, then livelihood onboarding routes every job', () => {
   const expected = {
+    CREATE_STARTER_VEHICLE: 'main_story_job_garage_draw',
     TRY_DELIVERY: 'main_story_job_delivery',
     MEET_YUNA: 'main_story_job_gangnam',
     TRY_MINIGAME: 'main_story_job_minigame',
@@ -255,30 +267,29 @@ test('livelihood onboarding explains and routes every job before vehicle creatio
     TRY_FARMING: 'main_story_job_farming',
     FARM_HARVEST: 'main_story_job_farm_harvest',
     SELL_AT_BOOTH: 'main_story_job_market_booth',
-    RECEIVE_FIRST_VEHICLE: 'main_story_job_garage_draw',
   };
   for (const [currentStep, action] of Object.entries(expected)) {
-    mainStory.snapshot = { ...snapshot, currentChapter: currentStep.startsWith('TRY_') ? 2 : 3, currentStep };
+    mainStory.snapshot = { ...snapshot, currentChapter: currentStep === 'CREATE_STARTER_VEHICLE' ? 2 : 3, currentStep };
     const view = mainStory.presentation();
     assert.equal(view.buttons[0].action, action);
     assert.match(view.speech, /배달|유나|미니게임|낚시|농사|수확|농부의마켓|자동차|첫 차/);
   }
 });
 
-test('phase four ends with a guided duckboat run that allows solo or bot play', () => {
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 4, currentStep: 'TRY_TEAM_SPORT',
-    completedSteps: ['CONSULT_REALTOR', 'BUY_FIRST_HOME', 'PLACE_FIRST_FURNITURE', 'REPAY_STORY_LOAN', 'BUILD_NPC_AFFECTION'].map((stepCode) => ({ stepCode })),
+// Value: protects=4단계는 유지비 · 오리배 없이 집 꾸미기(아이템 하나 구매)로 끝난다; fails_when=체크리스트에 유지비 · 오리배가 남거나 집 꾸미기 안내 · 길 안내가 빠짐; seam=MainStory.mission
+test('phase four ends with decorating the first home from the Nonhyeon furniture shop or home decor', () => {
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 4, currentStep: 'DECORATE_FIRST_HOME',
+    completedSteps: ['CONSULT_REALTOR', 'BUY_FIRST_HOME', 'REPAY_STORY_LOAN'].map((stepCode) => ({ stepCode })),
     phases: [{ chapter: 4, title: '서울 정착', status: 'ACTIVE' }] };
 
   const mission = mainStory.mission();
-  assert.equal(mission.title, '한강에서 오리배 한 판 완주하기');
-  assert.match(mission.objective, /혼자 타거나 방에 참가.*봇/);
-  assert.deepEqual(mission.checklist.map(({ label, done, active }) => ({ label, done, active })).at(-1),
-    { label: '오리배 한 판', done: false, active: true });
+  assert.equal(mission.title, '집 꾸미기');
+  assert.match(mission.objective, /작은 아이템 하나라도 구매해서 집을 꾸며보자.*논현에 있는 가구점이나 홈데코/);
+  assert.deepEqual(mission.checklist.map(({ label, done, active }) => ({ label, done, active })),
+    [{ label: '몽실 사장과 집 상담', done: true, active: false }, { label: '첫 집 구매하기', done: true, active: false },
+      { label: '집 대출 상환하기', done: true, active: false }, { label: '집 꾸미기', done: false, active: true }]);
   assert.deepEqual(mainStory.presentation().buttons[0],
-    { action: 'main_story_job_duckboat', label: '오리배 선착장으로 길 안내' });
-  assert.match(engineSource, /kind === 'duckboat'[\s\S]*it\.game === 'duckboat'/);
-  assert.match(engineSource, /kind === 'duckboat' \? '한강 오리배 선착장'/);
+    { action: 'main_story_job_furniture_shop', label: '가구점으로 길 안내' });
 });
 
 test('actual train arrival reports the idempotent subway story event', () => {
@@ -343,15 +354,16 @@ test('completed story mission switches from repetition to unlocked-content guida
   assert.deepEqual(mission.jobs, []);
 });
 
-// Value: protects=#19 the finished story never shows '비밀 작업실 해금' as an open step; fails_when=checklist only trusts step records; why_new=review-mode completion left UNLOCK_SECRET_STUDIO unrecorded so "작업실 열기" looked like it did nothing; seam=MainStory.mission; no_claim=server step records
+// Value: protects=#19 the finished story never shows the final step as open; fails_when=checklist only trusts step records; why_new=review-mode completion left UNLOCK_SECRET_STUDIO unrecorded so "작업실 열기" looked like it did nothing; seam=MainStory.mission; no_claim=server step records
 test('a completed story marks every final-chapter task done even without the unlock step record', () => {
   mainStory.snapshot = { ...snapshot, status: 'COMPLETED', currentChapter: 6, currentStep: 'COMPLETED',
-    completedSteps: [{ stepCode: 'COMBINE_CLUES' }, { stepCode: 'CLUE_JAMSIL' }] };
+    completedSteps: [] };
   const mission = mainStory.mission();
   assert.deepEqual(mission.checklist.map((item) => [item.code, item.done, item.active]),
-    [['COMBINE_CLUES', true, false], ['CLUE_JAMSIL', true, false], ['UNLOCK_SECRET_STUDIO', true, false]]);
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentStep: 'CLUE_JAMSIL', completedSteps: [{ stepCode: 'COMBINE_CLUES' }] };
-  assert.equal(mainStory.mission().checklist.find((item) => item.code === 'UNLOCK_SECRET_STUDIO').done, false);
+    [['CLUE_JAMSIL', true, false], ['PLAY_HOMERUN_DERBY', true, false], ['RETURN_HOME', true, false]]);
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentStep: 'CLUE_JAMSIL', completedSteps: [] };
+  assert.deepEqual(mainStory.mission().checklist.map((item) => [item.code, item.done, item.active]),
+    [['CLUE_JAMSIL', false, true], ['PLAY_HOMERUN_DERBY', false, false], ['RETURN_HOME', false, false]]);
 });
 
 // Value: protects=#17 the story-completion card names the one-time bell reward instead of "no item reward"; fails_when=the chapter-six card falls back to the generic no-reward line; why_new=1101 #17; seam=pendingCompletion + PhaseCelebration; no_claim=server grant (MainStorySixPhasePostgresTest)
@@ -367,8 +379,8 @@ test('the final completion card shows the bell reward, or explains when it was n
 
 test('a phase transition produces one explicit reward celebration and syncable wallet balance', async () => {
   const phaseOne = { ...snapshot, status: 'ACTIVE', currentChapter: 1, currentStep: 'DISCOVER_FIRST_PLACE', coinBalance: 0, pendingCompletionChapters: [] };
-  const phaseTwo = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_DELIVERY', coinBalance: 1_000,
-    pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_ARRIVAL_BONUS', type: 'COIN', amount: 1_000 }, { code: 'SEOUL_TREASURE_1', type: 'TREASURE' }] };
+  const phaseTwo = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'CREATE_STARTER_VEHICLE', coinBalance: 1_000,
+    pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_ARRIVAL_BONUS', type: 'COIN', amount: 1_000 }] };
   const story = new MainStory({
     progress: async () => phaseOne,
     meetKimssafy: async () => phaseTwo,
@@ -380,7 +392,7 @@ test('a phase transition produces one explicit reward celebration and syncable w
   const advanced = await story.meet();
   assert.equal(advanced.celebration.title, '1단계 · 서울 상경 완료!');
   assert.match(advanced.celebration.rewards.join(' '), /1,000냥/);
-  assert.match(advanced.celebration.nextDescription, /배달.*미니게임.*낚시.*농사/);
+  assert.equal(advanced.celebration.nextDescription, '면허 발급 → 첫 자동차 만들기 → 일반전 완주.');
   assert.match(advanced.celebration.phone.join(' '), /정착 지원금/);
   assert.equal(advanced.coinBalance, 1_000);
   assert.equal(advanced.walletRefreshVersion, 1);
@@ -392,7 +404,7 @@ test('a phase transition produces one explicit reward celebration and syncable w
 // Value: protects=the 1,000 arrival fund is collected at City Hall; fails_when=the phase-one card claims the money already arrived or drops the reward line; why_new=SEOUL_ARRIVAL_BONUS moved from the wallet to a City Hall mail; seam=none; no_claim=server claim (MainStorySixPhasePostgresTest)
 test('phase one card tells the newcomer to collect the 1,000 arrival fund at City Hall before it is claimed', async () => {
   const story = new MainStory({ progress: async () => ({ ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'RIDE_TO_BORI', coinBalance: 0,
-    pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_ARRIVAL_BONUS', type: 'COIN', amount: null }, { code: 'SEOUL_TREASURE_1', type: 'TREASURE' }] }) });
+    pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_ARRIVAL_BONUS', type: 'COIN', amount: null }] }) });
   story.setOwner('newcomer');
   const loaded = await story.refresh();
   assert.ok(loaded.celebration.rewards.includes('🏛️ 서울 정착 지원금 1,000냥 · 서울시청 민원실에서 받기'));
@@ -405,13 +417,14 @@ test('a pending server acknowledgement restores a missed celebration after reloa
   story.setOwner('returning-player');
   const loaded = await story.refresh();
   assert.equal(loaded.celebration.chapter, 3);
-  assert.deepEqual(loaded.celebration.rewards, ['🚗 거래 불가 중고차']);
+  assert.deepEqual(loaded.celebration.rewards, [], '없어진 3단계 중고차 보상을 다시 노출하지 않음');
 });
 
 test('act completion screens announce the newly unlocked tier with its one-time bell bonus', async () => {
   const claimed = [
     { code: 'FARM_STARTER_FUND', type: 'COIN', amount: 520 },
     { code: 'SEOUL_TREASURE_2', type: 'TREASURE' },
+    { code: 'SEOUL_TREASURE_3', type: 'TREASURE' },
     { code: 'ACT1_C_EXPERIENCE', type: 'COIN', amount: 100 },
     { code: 'ACT2_B_EXPERIENCE', type: 'COIN', amount: 300 },
     { code: 'ACT3_A_CORE_LOOP', type: 'COIN', amount: 1_000 },
@@ -421,15 +434,15 @@ test('act completion screens announce the newly unlocked tier with its one-time 
     story.setOwner(`act-${chapter}`);
     return (await story.refresh()).celebration.rewards;
   };
-  assert.deepEqual(await celebration(2), ['🗝️ 두 번째 서울 보물 · 농부의마켓 놋쇠 저울추', '🔓 C급 전체 해금 · +100냥']);
+  assert.deepEqual(await celebration(2), [], '보물은 더 이상 완료 화면에 나오지 않음 (옛 계정의 보물 기록이 있어도)');
+  assert.deepEqual(await celebration(3), ['🔓 C급 전체 해금 · +100냥']);
   assert.deepEqual(await celebration(4), ['🔓 B급 전체 해금 · +300냥']);
   assert.deepEqual(await celebration(6), ['🪙 메인 스토리 완료 보상 +1,000냥 · 🔓 A급 전체 해금']);
-  assert.deepEqual(await celebration(3), []);
   // 지도 미니게임 별은 등급 잠금 동안 회색, 해금되면 노랗게 켜진다
   assert.match(engineSource, /mainStory\.tierLock\(it\.game\) \? '#9aa0a6' : '#ffd166'/);
 });
 
-test('disabled reward flags never produce a fake treasure or vehicle in the completion modal', async () => {
+test('disabled reward flags never produce a fake vehicle in the completion modal', async () => {
   const story = new MainStory({ progress: async () => ({ ...snapshot, currentChapter: 4, currentStep: 'BUY_FIRST_HOME',
     pendingCompletionChapters: [3], claimedRewards: [] }) });
   story.setOwner('flags-off-player');
@@ -456,12 +469,12 @@ test('unacknowledged phase completions are presented and acknowledged oldest fir
 
 test('every chapter exposes a concrete ordered checklist instead of a vague phase name', () => {
   const expected = {
-    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '홍대 둘러보기', '레미와 대화', '김싸피에게 폰으로 보고'],
-    2: ['지하철로 보리에게', '배달', '강남 유나 만나기', '미니게임', '낚시', '농사', '보리와 첫 수확', '농부의마켓 판매', '첫 생활비 모으기'],
-    3: ['두 발 레이스', '면허 취득', '냥 내고 첫 차 사기', '일반전 완주', '아이템전 완주'],
-    4: ['몽실 사장과 상담', '대출 끼고 집 구매', '대출 한 번 상환', '유지비 내고 잔액 남기기', '오리배 한 판'],
+    1: ['김싸피 만나기', '김싸피와 옛날 이야기', '경복궁 한 바퀴', '지도 열기', '걸어서 홍대', '레미와 대화'],
+    2: ['면허 발급받기', '첫 자동차 만들기', '일반전 완주'],
+    3: ['지하철 타고 보리에게 가기', '먹고살기 1/2 과일배달', '강남역 무대 유나 만나기', '먹고살기 2/2 미니게임', '첫 생활비 2000냥 모으기'],
+    4: ['몽실 사장과 집 상담', '첫 집 구매하기', '집 대출 상환하기', '집 꾸미기'],
     5: ['주민 부탁 완료'],
-    6: ['다섯 단서 조합', '석촌호수 러버덕 보기', '비밀 작업실 해금'],
+    6: ['러버덕 구경', '잠실야구장 홈런 더비', '내 집으로 돌아가기'],
   };
   for (const [chapter, labels] of Object.entries(expected)) {
     mainStory.snapshot = { ...snapshot, currentChapter: Number(chapter), currentStep: 'ANY', completedSteps: [] };
@@ -505,10 +518,10 @@ test('walking checkpoints are circles: anywhere inside the radius counts, outsid
 });
 
 test('chapter checklist marks only the first unfinished task active', () => {
-  mainStory.snapshot = { ...snapshot, currentChapter: 4, currentStep: 'SETTLE_UPKEEP',
-    completedSteps: [{ stepCode: 'CONSULT_REALTOR' }, { stepCode: 'BUY_FIRST_HOME' }, { stepCode: 'PLACE_FIRST_FURNITURE' }, { stepCode: 'REPAY_STORY_LOAN' }] };
+  mainStory.snapshot = { ...snapshot, currentChapter: 4, currentStep: 'REPAY_STORY_LOAN',
+    completedSteps: [{ stepCode: 'CONSULT_REALTOR' }, { stepCode: 'BUY_FIRST_HOME' }] };
   assert.deepEqual(mainStory.mission().checklist.map(({ done, active }) => ({ done, active })), [
-    { done: true, active: false }, { done: true, active: false }, { done: true, active: false },
+    { done: true, active: false }, { done: true, active: false },
     { done: false, active: true }, { done: false, active: false },
   ]);
 });
@@ -576,8 +589,8 @@ test('Kimssafy can be told to stop following in chapters 1-3 and to come along a
 
 // Value: protects=낚시 단계가 '잡는 법 → 노량진 판매' 두 단계로 안내되고 2단계 인트로가 배달 때만 나옴; fails_when=물고기 유무와 관계없이 같은 대사·버튼이거나 인트로가 매번 반복; why_new=분기 안내 신규; seam=fishingApi.inventory 가짜; no_claim=실제 길 안내 경로
 test('fishing step teaches casting first, then routes to Noryangjin once a fish is caught since the step began', async () => {
-  const base = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FISHING', assistLevel: 0, phases: [],
-    claimedRewards: [{ code: 'SEOUL_TREASURE_1' }], completedSteps: [{ stepCode: 'TRY_MINIGAME', completedAt: '2026-10-28T01:00:00Z' }] };
+  const base = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, status: 'ACTIVE', currentChapter: 3, currentStep: 'TRY_FISHING', assistLevel: 0, phases: [],
+    claimedRewards: [], completedSteps: [{ stepCode: 'TRY_MINIGAME', completedAt: '2026-10-28T01:00:00Z' }] };
   const story = new MainStory({ progress: async () => base });
   story.setOwner('player-1');
   await story.refresh();
@@ -596,48 +609,48 @@ test('fishing step teaches casting first, then routes to Noryangjin once a fish 
   story.adopt({ ...base, currentStep: 'TRY_FARMING' });
   assert.equal(story.fishCaught, false);
   story.adopt({ ...base, currentStep: 'TRY_DELIVERY' });
-  assert.match(story.presentation().speech, /서울 상경은 끝났어! 첫 번째 보물 「광화문 현판 조각」/);
   assert.match(engineSource, /mainStory\.noteFishCaught\(\)/);
   assert.match(engineSource, /kind === 'fishing_spot'/);
   assert.match(storyCardSource, /TRY_FISHING: mainStory\.fishCaught \? 'fishing' : 'fishing_spot'/);
   assert.match(storyCardSource, /mainStory\.fishCaught \? '노량진으로 길 안내'/);
 });
 
-test('harvest and crop sale finish livelihood before the first-car chapter begins', () => {
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'FARM_HARVEST', completedSteps: [] };
-  assert.deepEqual(mainStory.mission().checklist.slice(-3).map(({ code, label }) => ({ code, label })), [
-    { code: 'FARM_HARVEST', label: '보리와 첫 수확' },
-    { code: 'SELL_AT_BOOTH', label: '농부의마켓 판매' },
-    { code: 'EARN_ACT1_INCOME', label: '첫 생활비 모으기' },
-  ]);
-  // 1막 마무리 (4단계): 서로 다른 수입 3종 + 순수입 2,000냥 (1101 #11: 첫 차값), 반복하면 보상이 줄어든다는 안내
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'EARN_ACT1_INCOME', completedSteps: [] };
-  assert.match(mainStory.presentation().speech, /세 가지 이상으로 순수입 2,000냥/);
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'WALKING_CHALLENGE', completedSteps: [] };
-  assert.equal(mainStory.mission().checklist[0].code, 'COMPLETE_WALKING_CHALLENGE');
+// Value: protects=3단계 먹고살기에서 낚시 · 농사가 빠지고 첫 생활비로 바로 끝남; fails_when=낚시 · 농사 칸이 메인 체크리스트에 돌아옴
+test('livelihood is delivery and minigame then first living money, without fishing or farming', () => {
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'EARN_ACT1_INCOME', completedSteps: [] };
+  const codes = mainStory.mission().checklist.map(({ code }) => code);
+  for (const removed of ['TRY_FISHING', 'TRY_FARMING', 'FARM_HARVEST', 'SELL_AT_BOOTH']) assert.ok(!codes.includes(removed), removed);
+  assert.deepEqual(mainStory.mission().jobs.map(({ code }) => code), ['TRY_DELIVERY', 'TRY_MINIGAME']);
+  // 첫 생활비 2,000냥 · 카지노 수입은 인정 안 됨 안내
+  assert.match(mainStory.presentation().speech, /2000냥을 벌어보자.*카지노에서 번 돈은 인정 안 되니까/);
+  // 2단계는 두 발 레이스 없이 면허부터
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'GET_DRIVING_LICENSE', completedSteps: [] };
+  const firstCar = mainStory.mission().checklist;
+  assert.equal(firstCar.find(({ active }) => active).code, 'GET_DRIVING_LICENSE');
+  assert.ok(!firstCar.some(({ code }) => code === 'COMPLETE_WALKING_CHALLENGE'));
 });
 
-test('Seoul-arrival completion explicitly announces auto-move unlock', () => {
-  mainStory.adopt({ ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_DELIVERY', pendingCompletionChapters: [1], completedSteps: [] });
+test('first-car completion sends the player to Bori for livelihood', () => {
+  mainStory.adopt({ ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'RIDE_TO_BORI', pendingCompletionChapters: [2], completedSteps: [] });
   const celebration = mainStory.get().celebration;
-  assert.match(celebration.phone.join(' '), /자동이동이 해금됐어/);
-  assert.ok(celebration.unlocks.some((item) => item.startsWith('자동이동')));
+  assert.match(celebration.phone.join(' '), /청과상 보리가 일손 구한대/);
+  assert.equal(celebration.next, '3단계 · 먹고살기');
 });
 
-test('first Seoul treasure is a concrete Gwanghwamun signboard fragment in the celebration and dialogue', async () => {
-  const s = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_DELIVERY', assistLevel: 0, phases: [] };
+// Value: protects=2026-11-04 treasures removed; fails_when=an old SEOUL_TREASURE claim still shows a treasure line or note; seam=MainStory celebration; no_claim=server claims
+test('an old treasure claim no longer shows up in the celebration', async () => {
+  const s = { enabled: true, enrolled: true, kimssafyTutorialEnabled: true, status: 'ACTIVE', currentChapter: 3, currentStep: 'TRY_DELIVERY', assistLevel: 0, phases: [] };
   const story = new MainStory({ progress: async () => ({ ...s, pendingCompletionChapters: [1], claimedRewards: [{ code: 'SEOUL_TREASURE_1' }] }) });
   story.setOwner('player-1');
   const loaded = await story.refresh();
-  assert.deepEqual(loaded.celebration.rewards, ['🗝️ 첫 번째 서울 보물 · 광화문 현판 조각']);
-  assert.match(loaded.celebration.treasure.description, /서울 생활을 시작한 광화문에서 받은 첫 단서/);
-  assert.match(story.presentation().speech, /광화문 현판 조각/);
+  assert.deepEqual(loaded.celebration.rewards, []);
+  assert.equal(loaded.celebration.treasure, undefined);
   story.adopt({ ...s, currentChapter: 1, currentStep: 'OPEN_MAP' });
   assert.match(story.presentation().speech, /M 키를 누르거나 오른쪽 위 지도를 클릭하면 돼/);
 });
 
-test('chapter two farming stops after planting and watering', () => {
-  const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
+test('chapter three farming stops after planting and watering', () => {
+  const farming = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'TRY_FARMING', missionContent: ['FARMING', 'PROPERTY'] };
   const expected = {
     FUND: ['main_story_job_farm_fund', '시청으로 길 안내', /서울시청 민원실에서 생활 정착 지원금 520냥/],
     LAND: ['main_story_job_farm_land', '부동산으로 길 안내', /② 성북구 「동글서울 부동산」/],
@@ -692,7 +705,7 @@ test('required story runs on fixed Kimssafy lines without AI chat, AI 3D or the 
     for (const code of removed) assert.ok(!mission.checklist.some((task) => task.code === code), `${currentStep} lists ${code}`);
   }
   mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 5, currentStep: 'FULFILL_NPC_COMMISSION', completedSteps: [] };
-  assert.match(mainStory.presentation().speech, /자유롭게/);
+  assert.match(mainStory.presentation().speech, /주민에게 말을 걸고 \[🙋 부탁 있어\?\]를 눌러 부탁을 하나 받아 완료해 보자/);
 });
 
 test('2막 성장: 첫 차 저축 · 유지비 진행률을 서버 숫자 그대로 보여 준다 (2번작업 5단계)', () => {
@@ -726,33 +739,30 @@ test('경복궁 한 바퀴: 서버가 시계방향 순서로 인정한 체크포
 });
 
 test('새 단계를 건너 온 예전 계정도 체크리스트가 되돌아가지 않는다', () => {
-  // 예전 순서로 첫 레이스를 먼저 달린 계정: 차를 사는 칸이 지금 할 일, 이미 달린 일반전은 완료로 남는다
-  mainStory.snapshot = { ...snapshot, currentChapter: 3, currentStep: 'RECEIVE_FIRST_VEHICLE',
-    completedSteps: ['COMPLETE_WALKING_CHALLENGE', 'GET_DRIVING_LICENSE', 'COMPLETE_FIRST_RACE'].map((stepCode) => ({ stepCode })) };
-  assert.deepEqual(mainStory.mission().checklist.map(({ done, active }) => ({ done, active })), [
-    { done: true, active: false }, { done: true, active: false }, { done: false, active: true }, { done: true, active: false }, { done: false, active: false },
-  ]);
+  // 예전 순서로 면허를 먼저 딴 계정도 마지막 일반전만 지금 할 일로 남는다.
+  mainStory.snapshot = { ...snapshot, currentChapter: 2, currentStep: 'COMPLETE_FIRST_RACE',
+    completedSteps: ['COMPLETE_WALKING_CHALLENGE', 'GET_DRIVING_LICENSE'].map((stepCode) => ({ stepCode })) };
+  const checklist = mainStory.mission().checklist;
+  assert.ok(checklist.slice(0, -1).every(({ done, active }) => done && !active));
+  assert.deepEqual(checklist.at(-1), { number: 3, code: 'COMPLETE_FIRST_RACE', label: '일반전 완주', done: false, active: true });
 });
 
 // Value: protects=QA bug B: the finished walking race never shows as the active step; fails_when=a step before the current one without a completion record is marked not-done/active again; why_new=accounts moved past the race without a COMPLETE_WALKING_CHALLENGE record showed "1 두 발 레이스" highlighted while buying the first car; seam=MainStory.mission; no_claim=server step records
-test('a car-buying account without a walking-race record sees the race as done and only the purchase active', () => {
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'RECEIVE_FIRST_VEHICLE',
-    completedSteps: [{ stepCode: 'GET_DRIVING_LICENSE' }] };
+test('a licensing account without old livelihood records sees earlier work done and only the license active', () => {
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'GET_DRIVING_LICENSE', completedSteps: [] };
   const mission = mainStory.mission();
-  assert.deepEqual(mission.checklist.map(({ code, done, active }) => [code, done, active]), [
-    ['COMPLETE_WALKING_CHALLENGE', true, false], ['GET_DRIVING_LICENSE', true, false], ['RECEIVE_FIRST_VEHICLE', false, true],
-    ['COMPLETE_FIRST_RACE', false, false], ['COMPLETE_ITEM_RACE', false, false],
-  ]);
+  const license = mission.checklist.find(({ code }) => code === 'GET_DRIVING_LICENSE');
+  assert.deepEqual(license, { number: 1, code: 'GET_DRIVING_LICENSE', label: '면허 발급받기', done: false, active: true });
   assert.deepEqual(mission.walking, [], 'the walking route is gone once the race is over');
 });
 
 // Value: protects=only one active step, never a finished one; fails_when=done && active co-occur or two steps are active; why_new=QA bug B; seam=MainStory.mission; no_claim=rendered pixels
 test('main checklist never marks a finished step active and has at most one active step', () => {
   const cases = [
-    [2, 'FARM_HARVEST', ['RIDE_TO_BORI', 'TRY_DELIVERY', 'MEET_YUNA', 'TRY_MINIGAME', 'TRY_FISHING', 'TRY_FARMING']],
-    [2, 'TRY_FARMING', ['TRY_DELIVERY']],
-    [3, 'WALKING_CHALLENGE', []],
-    [3, 'COMPLETE_ITEM_RACE', ['COMPLETE_FIRST_RACE']],
+    [3, 'EARN_ACT1_INCOME', ['RIDE_TO_BORI', 'TRY_DELIVERY', 'MEET_YUNA', 'TRY_MINIGAME']],
+    [3, 'TRY_MINIGAME', ['TRY_DELIVERY']],
+    [2, 'GET_DRIVING_LICENSE', []],
+    [2, 'COMPLETE_ITEM_RACE', ['COMPLETE_FIRST_RACE']],
     [4, 'SETTLE_UPKEEP', ['CONSULT_REALTOR', 'BUY_FIRST_HOME', 'REPAY_STORY_LOAN']],
   ];
   for (const [currentChapter, currentStep, codes] of cases) {
@@ -763,13 +773,6 @@ test('main checklist never marks a finished step active and has at most one acti
     assert.equal(active.length, 1, `${currentStep}: exactly one active step`);
     assert.ok(list.slice(0, list.indexOf(active[0])).every((item) => item.done), `${currentStep}: every step before the active one is done`);
   }
-  // 두 발 레이스 중: 서버 단계 WALKING_CHALLENGE 는 체크리스트 1번 칸
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'WALKING_CHALLENGE', completedSteps: [] };
-  assert.equal(mainStory.mission().checklist.find((item) => item.active).code, 'COMPLETE_WALKING_CHALLENGE');
-  assert.equal(mainStory.mission().walking.length, 8);
-  // 결승점 기록이 먼저 오면 (단계가 아직 안 넘어갔어도) 경로 줄은 숨긴다
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'WALKING_CHALLENGE', completedSteps: [{ stepCode: 'COMPLETE_WALKING_CHALLENGE' }] };
-  assert.deepEqual(mainStory.mission().walking, []);
 });
 
 // Value: protects=the finished-steps chip says which steps finished; fails_when="N개 완료" returns or ranges are wrong; why_new=QA bug A showed two ambiguous "✓ N개 완료" chips; seam=doneRangeText; no_claim=rendered pixels
@@ -779,9 +782,9 @@ test('finished steps collapse into a numbered range, not a count', () => {
   assert.equal(doneRangeText(items([1, 2, 4])), '1~2, 4');
   assert.equal(doneRangeText(items([3])), '3');
   assert.equal(doneRangeText(items([])), '');
-  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 2, currentStep: 'TRY_FARMING', farmingStep: 'HARVEST',
-    completedSteps: ['RIDE_TO_BORI', 'TRY_DELIVERY', 'MEET_YUNA', 'TRY_MINIGAME', 'TRY_FISHING'].map((stepCode) => ({ stepCode })) };
-  assert.equal(doneRangeText(mainStory.mission().checklist), '1~5');
+  mainStory.snapshot = { ...snapshot, status: 'ACTIVE', currentChapter: 3, currentStep: 'EARN_ACT1_INCOME',
+    completedSteps: ['RIDE_TO_BORI', 'TRY_DELIVERY', 'MEET_YUNA', 'TRY_MINIGAME'].map((stepCode) => ({ stepCode })) };
+  assert.equal(doneRangeText(mainStory.mission().checklist), '1~4');
 });
 
 test('opening the big map finishes OPEN_MAP by itself without locking the map on a Remi route', () => {
@@ -789,4 +792,13 @@ test('opening the big map finishes OPEN_MAP by itself without locking the map on
   assert.match(branch, /mainStory\.mapOpened\(\)/);
   assert.doesNotMatch(branch, /focusStoryRemiOnMap|storyMapTutorial: \{/);
   assert.doesNotMatch(readFileSync(new URL('../src/game/mainStory.js', import.meta.url), 'utf8'), /레미 위치를 찍어/);
+});
+
+// Value: protects=6단계 하위 단계(6-1 → 6-2 → 6-3)마다 '미션 완료!' 카드가 뜨고 마지막은 완료 축하 창이 맡음; fails_when=새 단계에 STEP_META 가 없어 조용히 넘어가거나 마지막 단계가 카드와 축하 창을 둘 다 띄움; seam=stepDoneOf
+test('chapter six shows a done card for each sub-step and leaves the finale to the celebration', () => {
+  const at = (step, done) => ({ status: 'ACTIVE', currentChapter: 6, currentStep: step, completedSteps: done.map((stepCode) => ({ stepCode })), pendingCompletionChapters: [] });
+  assert.deepEqual(stepDoneOf(at('CLUE_JAMSIL', []), at('PLAY_HOMERUN_DERBY', ['CLUE_JAMSIL'])), { title: '러버덕 구경', next: '잠실야구장 홈런 더비' });
+  assert.deepEqual(stepDoneOf(at('PLAY_HOMERUN_DERBY', ['CLUE_JAMSIL']), at('RETURN_HOME', ['CLUE_JAMSIL', 'PLAY_HOMERUN_DERBY'])), { title: '잠실야구장 홈런 더비', next: '내 집으로 돌아가기' });
+  const finished = { ...at('COMPLETED', ['CLUE_JAMSIL', 'PLAY_HOMERUN_DERBY', 'RETURN_HOME']), status: 'COMPLETED', pendingCompletionChapters: [6] };
+  assert.equal(stepDoneOf(at('RETURN_HOME', ['CLUE_JAMSIL', 'PLAY_HOMERUN_DERBY']), finished), null, '마지막은 메인 스토리 완료 창');
 });

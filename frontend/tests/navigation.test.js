@@ -1,8 +1,37 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { findWalkingRoute, clearSegment, routeProgress, reachedDestination, nearestWalkable, routeTo, createNavigator, walkingStep, pickMapPlace } from '../src/game/navigation.js';
+import { NX, NZ, HX, HZ } from '../src/game/mapConst.js';
 
 const bounds = { width: 20, height: 20 };
+
+test('world routes cover the eastern island and southern extension using the map origin', () => {
+  const walk = (x, z) => x >= -HX && x < NX - HX && z >= -HZ && z < NZ - HZ;
+  for (const heightAt of [null, () => 0]) {
+    for (const [start, target] of [
+      [{ x: NX / 2 + 8, z: -90 }, { x: NX / 2 + 14, z: -90 }],
+      [{ x: 0, z: NZ / 2 + 3 }, { x: 0, z: NZ / 2 + 7 }],
+      [{ x: -HX + 2, z: -HZ + 2 }, { x: -HX + 6, z: -HZ + 2 }],
+    ]) {
+      const path = routeTo(walk, start, target, { heightAt });
+      assert.ok(path, `route at ${start.x},${start.z}`);
+      assert.ok(path.every(p => walk(p.x, p.z)));
+      assert.equal(path.at(-1).x, target.x);
+      assert.equal(path.at(-1).z, target.z);
+    }
+    assert.equal(routeTo(walk, { x: -HX - 5, z: 0 }, { x: -HX + 2, z: 0 }, { heightAt }), null);
+  }
+});
+
+test('custom grids can use an explicit origin while centered grids keep their existing coordinates', () => {
+  const walk = (x, z) => x >= 100 && x < 110 && z >= 200 && z < 210;
+  const start = { x: 102, z: 202 }, target = { x: 108, z: 208 };
+  assert.equal(routeTo(walk, start, target, { width: 10, height: 10 }), null);
+  const path = routeTo(walk, start, target, { width: 10, height: 10, minX: 100, minZ: 200 });
+  assert.ok(path);
+  assert.deepEqual(path.at(-1), target);
+  assert.ok(path.every(p => walk(p.x, p.z)));
+});
 
 test('automatic walking follows bridge and building routes without cutting corners at different frame rates', () => {
   for (const fps of [20, 60, 120]) {

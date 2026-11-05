@@ -10,8 +10,10 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.support.S3MockInitializer;
 import com.ssafy.seoulisland.racing.league.RacingRewardService;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -82,11 +84,45 @@ class AdminPlayerApiTest {
     }
 
     @Test
+    @DisplayName("회원 목록은 50명씩 페이징하고 총 건수와 페이지 수를 준다")
+    void memberListPagination() {
+        Who admin = fx().admin();
+        Set<String> expected = new HashSet<>();
+        for (int i = 0; i < 51; i++) {
+            UUID account = UUID.randomUUID();
+            UUID player = UUID.randomUUID();
+            String login = "paging-user-" + i;
+            jdbc.update("INSERT INTO accounts(id, role, status) VALUES (?, 'USER', 'SUSPENDED')", account);
+            jdbc.update("INSERT INTO auth_identities(id, account_id, provider, provider_subject, password_hash) VALUES (?, ?, 'LOCAL', ?, 'test')",
+                    UUID.randomUUID(), account, login);
+            jdbc.update("INSERT INTO players(id, account_id, nickname) VALUES (?, ?, ?)", player, account, login);
+            expected.add(player.toString());
+        }
+
+        Res first = api().send("GET", "/api/v1/admin/players?q=paging-user&filter=all&sort=recent&offset=0", null, admin.cookie());
+        Res second = api().send("GET", "/api/v1/admin/players?q=paging-user&filter=all&sort=recent&offset=50", null, admin.cookie());
+
+        assertThat(first.status()).isEqualTo(200);
+        assertThat(first.list("players")).hasSize(50);
+        assertThat(first.body()).containsEntry("page", 1).containsEntry("pageSize", 50)
+                .containsEntry("totalElements", 51).containsEntry("totalPages", 2).containsEntry("hasMore", true);
+        assertThat(second.list("players")).hasSize(1);
+        assertThat(second.body()).containsEntry("page", 2).containsEntry("totalPages", 2).containsEntry("hasMore", false);
+
+        Set<String> actual = new HashSet<>();
+        for (Object row : first.list("players")) actual.add(((Map<?, ?>) row).get("id").toString());
+        for (Object row : second.list("players")) actual.add(((Map<?, ?>) row).get("id").toString());
+        assertThat(actual).containsExactlyInAnyOrderElementsOf(expected);
+    }
+
+    @Test
     @DisplayName("회원 목록은 삭제 계정을 기본 제외하고 현황과 삭제 필터를 제공한다")
     void memberSummaryAndDeletedFilter() {
         Who admin = fx().admin();
         Who active = fx().member();
+        Who experiment = fx().member();
         Who deleted = fx().member();
+        jdbc.update("UPDATE players SET nickname = 'bot17' WHERE id = ?", experiment.playerId());
         jdbc.update("UPDATE accounts SET status = 'DELETED' WHERE id = (SELECT account_id FROM players WHERE id = ?)",
                 deleted.playerId());
 
@@ -96,18 +132,30 @@ class AdminPlayerApiTest {
                 assertThat(((Map<?, ?>) p).get("id")).isEqualTo(active.playerId().toString()));
         assertThat(defaultList.list("players")).noneSatisfy(p ->
                 assertThat(((Map<?, ?>) p).get("id")).isEqualTo(deleted.playerId().toString()));
+        assertThat(defaultList.list("players")).noneSatisfy(p ->
+                assertThat(((Map<?, ?>) p).get("id")).isEqualTo(experiment.playerId().toString()));
         long expectedDeleted = jdbc.queryForObject("SELECT count(*) FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.status = 'DELETED'", Long.class);
         long expectedAdmins = jdbc.queryForObject("SELECT count(*) FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.status = 'ACTIVE' AND a.role = 'ADMIN'", Long.class);
-        long expectedUsers = jdbc.queryForObject("SELECT count(*) FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.status = 'ACTIVE' AND a.role = 'USER'", Long.class);
+        long expectedUsers = jdbc.queryForObject("SELECT count(*) FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.status = 'ACTIVE' AND a.role = 'USER' AND p.nickname !~* '^bot([rgsmb]?[0-9]+)?$'", Long.class);
         Map<?, ?> summary = (Map<?, ?>) defaultList.body().get("summary");
         assertThat(((Number) summary.get("deletedAccounts")).longValue()).isEqualTo(expectedDeleted);
         assertThat(((Number) summary.get("activeAdmins")).longValue()).isEqualTo(expectedAdmins);
         assertThat(((Number) summary.get("activeUsers")).longValue()).isEqualTo(expectedUsers);
+        assertThat(((Number) summary.get("experimentAccounts")).longValue()).isGreaterThanOrEqualTo(1);
         assertThat(defaultList.body()).containsKey("updatedAt");
 
         Res deletedList = api().send("GET", "/api/v1/admin/players?filter=deleted", null, admin.cookie());
         assertThat(deletedList.list("players")).anySatisfy(p ->
                 assertThat(((Map<?, ?>) p).get("id")).isEqualTo(deleted.playerId().toString()));
+
+        Res experimentList = api().send("GET", "/api/v1/admin/players?filter=experiment", null, admin.cookie());
+        assertThat(experimentList.list("players")).anySatisfy(p -> {
+            Map<?, ?> row = (Map<?, ?>) p;
+            assertThat(row.get("id")).isEqualTo(experiment.playerId().toString());
+            assertThat(row.get("experimentAccount")).isEqualTo(true);
+        });
+        assertThat(api().send("GET", "/api/v1/admin/players/" + experiment.playerId(), null, admin.cookie()).body())
+                .containsEntry("experimentAccount", true);
     }
 
     @Test

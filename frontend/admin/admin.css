@@ -47,7 +47,7 @@ main.center { display: flex; flex-direction: column; align-items: center; justif
 .player-heading h2 { margin: 0; font-size: 18px; }
 .player-heading small { color: var(--muted); }
 .player-heading button.refresh { min-height: 34px; border: 1px solid var(--line); padding: 5px 10px; }
-.player-summary { display: grid; grid-template-columns: repeat(4, minmax(100px, 1fr)); margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); overflow: hidden; }
+.player-summary { display: grid; grid-template-columns: repeat(5, minmax(100px, 1fr)); margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); overflow: hidden; }
 .player-summary > button { min-width: 0; padding: 10px 12px; margin: 0; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; }
 .player-summary > button:last-child { border-right: 0; }
 .player-summary > button:hover { background: var(--bg, #f3f4f6); }
@@ -62,7 +62,12 @@ main.center { display: flex; flex-direction: column; align-items: center; justif
 .account-tabs button span { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 5px; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 11px; }
 .deleted-note { padding: 6px 0; }
 .role-badge { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 600; }
+.experiment-badge { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: var(--warn); color: var(--ink); font-size: 11px; font-weight: 700; }
 .player-table { min-width: 620px; }
+.player-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin: 0 0 16px; }
+.player-pagination button { min-width: 34px; padding-inline: 8px; }
+.player-pagination button.on { background: var(--accent); color: var(--accent-ink); }
+.player-pagination span { margin-left: 8px; color: var(--muted); font-size: 12px; }
 .row { display: flex; gap: var(--gap); flex-wrap: wrap; align-items: center; }
 .row > input { flex: 1; min-width: 120px; }
 /* 입력 · 버튼: 기본 = 파랑(주 버튼), ghost = 글자만, danger = 빨강, 모두 같은 높이 · 모서리 · 초점 */
@@ -284,3 +289,11 @@ dialog.admin-dialog .dialog-actions { justify-content: flex-end; margin-top: 14p
 .tile.good { border-color: var(--good); } .tile.good b { color: var(--good); }
 .tile.warn { border-color: var(--warn-line); background: var(--warn); }
 .tile.bad { border-color: var(--bad); } .tile.bad b { color: var(--bad); }
+
+.npc-voice-lab > label { display: inline-block; margin: 0 1rem 1rem 0; }
+.npc-voice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
+.npc-voice-card { border: 1px solid #d4d4d4; border-radius: 8px; padding: 1rem; min-width: 0; }
+.npc-voice-card h4 { margin: 0; }
+.npc-voice-card fieldset { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
+.npc-voice-card label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.npc-voice-card select, .npc-voice-card input { max-width: 60%; }

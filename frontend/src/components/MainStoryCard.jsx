@@ -13,35 +13,36 @@ import { requestMarkNames } from '../game/requestMarks.js';
 
 const GUIDE_LABEL = {
   ARRIVE_GWANGHWAMUN: '김싸피와 이야기하기', REUNION_TALK: '김싸피와 옛날 이야기', TOUR_GWANGHWAMUN: '경복궁 한 바퀴 안내 보기',
-  OPEN_MAP: '큰 지도 열기', WALK_TO_HONGDAE: '홍대로 걸어서 길 안내', EXPLORE_HONGDAE: '다음 홍대 명소 길 안내', TALK_TO_LOCAL: '주민에게 말 걸기', SUBWAY_RIDE: '시청역에서 2호선 타기',
+  OPEN_MAP: '큰 지도 열기', WALK_TO_HONGDAE: '홍대로 걸어서 길 안내', TALK_TO_LOCAL: '레미에게 길 안내', SUBWAY_RIDE: '시청역에서 2호선 타기',
   RIDE_TO_BORI: '가까운 역으로 길 안내',
+  CREATE_STARTER_VEHICLE: '차고에서 첫 자동차 만들기',
   LEARN_CONTROLS: '연습 시작', DISCOVER_FIRST_PLACE: '탐험 지도 열기',
   EARN_FIRST_BELL: '일거리 찾아보기', TRY_DELIVERY: '보리에게 길 안내', MEET_YUNA: '강남역으로 길 안내', TRY_MINIGAME: '미니게임 찾기',
   TRY_FISHING: '가까운 낚시터로 길 안내', TRY_FARMING: '농장섬 가는 길', FARM_HARVEST: '농장 빌딩 길 안내', SELL_AT_BOOTH: '농부의마켓 길 안내',
   WALKING_CHALLENGE: '다음 체크포인트 길 안내',
   GET_DRIVING_LICENSE: '면허 시험', COMPLETE_FIRST_RACE: '레이싱 센터 (일반전)', COMPLETE_ITEM_RACE: '레이싱 센터 (아이템전)', SAVE_FOR_FIRST_CAR: '일거리 찾아보기', RECEIVE_FIRST_VEHICLE: '차고에서 첫 차 그리기',
   SETTLE_UPKEEP: '이번 주 유지비 내기',
-  CONSULT_REALTOR: '몽실 사장에게 가기', BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '논현 가구점 길 안내',
+  CONSULT_REALTOR: '몽실 사장에게 가기', BUY_FIRST_HOME: '부동산 찾아가기', PLACE_FIRST_FURNITURE: '논현 가구점 길 안내', DECORATE_FIRST_HOME: '논현 가구점 길 안내',
   BUILD_NPC_AFFECTION: '주민 부탁 확인', TRY_TEAM_SPORT: '오리배 선착장 길 안내',
-  FULFILL_NPC_COMMISSION: '주민 부탁 확인', COMBINE_CLUES: '단서 조합', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
+  FULFILL_NPC_COMMISSION: '주민 부탁 확인', CLUE_JAMSIL: '러버덕으로 길 안내', EXPLORE_FINAL_LANDMARK: '러버덕으로 길 안내',
+  PLAY_HOMERUN_DERBY: '잠실야구장 길 안내', RETURN_HOME: '내 집으로 가기',
 };
 
 const FURNITURE_IDS = itemsOf('furniture').map((it) => it.id);
 
-export default function MainStoryCard({ engine }) {
+export default function MainStoryCard({ engine, hideMission = false }) {
   const [collapsed, setCollapsed] = useState(true);
   const [sideExpanded, setSideExpanded] = useState(false);
   // 여권은 메뉴에서 연다 (카드 머리 버튼은 번잡해서 뺌) — 열리면 카드를 펼친다
   const passportOpen = useUi((s) => s.passportOpen);
   const setPassportOpen = (open) => ui.set({ passportOpen: open ? Date.now() : 0 });
   useEffect(() => { if (passportOpen) setCollapsed(false); }, [passportOpen]);
-  const [textOpen, setTextOpen] = useState(false); // 설명은 3줄까지 · 눌러서 전체
   const [selected, setSelected] = useState(null); // 6장 이후: 고른 최종 조건 칩
   const snapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const storyDone = snapshot?.status === 'COMPLETED';
   const progressKey = `${snapshot?.status}:${snapshot?.currentStep}:${snapshot?.completedSteps?.length || 0}:${snapshot?.coinBalance}`;
   const { passport, error: passportError } = usePassport(!!passportOpen, progressKey);
-  const finale = useFinale(!!snapshot?.enabled && !!snapshot?.enrolled && storyDone, `${snapshot?.status}:${snapshot?.coinBalance}`);
+  const finale = useFinale(!hideMission && !!snapshot?.enabled && !!snapshot?.enrolled && storyDone, `${snapshot?.status}:${snapshot?.coinBalance}`);
   const tutorial = useUi((s) => s.tutorial);
   const requestMarks = useUi((s) => s.requestMarks); // 부탁 미션 중 할 일 있는 주민 (engine refreshRequestMarks, 1103)
   // 폰 · 폰에서 여는 창(주민 수첩 · 퀘스트 수첩 · 가방 · 부동산 · 방명록 …)이 열려 있으면 미션 카드를 숨겨 그 창이 맨 위에 보이게
@@ -53,10 +54,10 @@ export default function MainStoryCard({ engine }) {
     if (snapshot?.walletRefreshVersion) void engine?.refreshWallet?.().catch(() => {});
   }, [engine, snapshot?.walletRefreshVersion]);
   useEffect(() => { setSideExpanded(false); }, [snapshot?.currentStep, snapshot?.sideMissions?.[0]?.code]);
-  useEffect(() => { setTextOpen(false); setSelected(null); }, [snapshot?.currentStep, finale.data?.qualification?.act]);
+  useEffect(() => { setSelected(null); }, [snapshot?.currentStep, finale.data?.qualification?.act]);
   useEffect(() => { announceStepDone(snapshot?.stepDone); }, [snapshot?.stepDone]);
-  if (!snapshot?.enabled || tutorial) return null;
-  if (!snapshot.enrolled) return null;
+  if (!snapshot?.enabled || !snapshot.enrolled || (!passportOpen && (tutorial || hideMission))) return null;
+  const passportOnly = hideMission || !!tutorial;
   const mission = mainStory.mission();
   const farm = farmingGuide(snapshot); // 4/4 농사: 지금 세부 단계 자리로 안내 (우편함 → 부동산 → 농장 상점 → 농장 빌딩)
   const act = async () => {
@@ -65,19 +66,20 @@ export default function MainStoryCard({ engine }) {
     if (snapshot.currentStep === 'REUNION_TALK') return engine?.openReunion?.('story');
     if (snapshot.currentStep === 'TOUR_GWANGHWAMUN') return engine?.showGyeongbokLapGuide?.();
     if (snapshot.currentStep === 'OPEN_MAP') return engine?.toggleMap?.();
-    if (snapshot.currentStep === 'TALK_TO_LOCAL') return engine?.openStoryRemiGuide?.();
+    if (snapshot.currentStep === 'TALK_TO_LOCAL') return engine?.guideMainStoryJob?.('remi');
     if (snapshot.currentStep === 'SUBWAY_RIDE') return engine?.guideMainStoryJob?.('subway');
     if (snapshot.currentStep === 'WALK_TO_HONGDAE') return engine?.guideMainStoryJob?.('hongdae');
-    if (snapshot.currentStep === 'EXPLORE_HONGDAE') return engine?.guideMainStoryJob?.('hongdae_spot');
     if (snapshot.currentStep === 'RIDE_TO_BORI') return engine?.guideMainStoryJob?.('subway_bori');
+    if (snapshot.currentStep === 'CREATE_STARTER_VEHICLE') return engine?.guideMainStoryJob?.('garage_draw');
     if (snapshot.currentStep === 'LEARN_CONTROLS') return engine?.tutorialRestart?.();
-    const jobs = { TRY_DELIVERY: 'delivery', MEET_YUNA: 'gangnam', TRY_MINIGAME: 'minigame', TRY_FISHING: mainStory.fishCaught ? 'fishing' : 'fishing_spot', TRY_FARMING: 'farming', FARM_HARVEST: 'farm_harvest', SELL_AT_BOOTH: 'market_booth', TRY_TEAM_SPORT: 'duckboat' };
+    const jobs = { TRY_DELIVERY: 'delivery', MEET_YUNA: 'gangnam', TRY_MINIGAME: 'minigame', TRY_FISHING: mainStory.fishCaught ? 'fishing' : 'fishing_spot', TRY_FARMING: 'farming', FARM_HARVEST: 'farm_harvest', SELL_AT_BOOTH: 'market_booth', TRY_TEAM_SPORT: 'duckboat', DECORATE_FIRST_HOME: 'furniture_shop' };
     if (jobs[snapshot.currentStep]) return engine?.guideMainStoryJob?.(jobs[snapshot.currentStep]);
     if (snapshot.currentStep === 'WALKING_CHALLENGE') return engine?.mainStoryWalkingChallenge?.();
     if (snapshot.currentStep === 'RECEIVE_FIRST_VEHICLE') return engine?.guideMainStoryJob?.('garage_draw');
     if (snapshot.currentStep === 'GET_DRIVING_LICENSE') return engine?.licenseTest?.();
-    if (snapshot.currentStep === 'COMBINE_CLUES') return mainStory.combineClues().catch((e) => toast(e?.message || '단서를 조합하지 못했어요. 잠시 뒤 다시 해 주세요.'));
     if (['CLUE_JAMSIL', 'EXPLORE_FINAL_LANDMARK'].includes(snapshot.currentStep)) return engine?.guideMainStoryJob?.('rubber_duck');
+    if (snapshot.currentStep === 'PLAY_HOMERUN_DERBY') return engine?.guideMainStoryJob?.('game:homerun');
+    if (snapshot.currentStep === 'RETURN_HOME') return engine?.openHome?.();
     if (['COMPLETE_FIRST_RACE', 'COMPLETE_ITEM_RACE'].includes(snapshot.currentStep)) return engine?.openRacingCenter?.();
     if (['DISCOVER_FIRST_PLACE', 'EARN_FIRST_BELL', 'SAVE_FOR_FIRST_CAR'].includes(snapshot.currentStep)) return engine?.toggleMap?.();
     if (snapshot.currentStep === 'SETTLE_UPKEEP') return payUpkeep();
@@ -101,7 +103,7 @@ export default function MainStoryCard({ engine }) {
     : snapshot.currentStep === 'PLACE_FIRST_FURNITURE' ? (atHome ? '가구 배치하기' : hasFurniture ? '우리 집 가기' : GUIDE_LABEL.PLACE_FIRST_FURNITURE) : GUIDE_LABEL[snapshot.currentStep];
   // 6장을 끝내면 완료된 장 · 완료 카드 대신 7막(서울의 부자가 되다)을 같은 모양으로 보여 준다 (서버 막 코드는 그대로)
   const post = storyDone ? postStoryView(finale.data) : null;
-  const guide = (kind) => { setCollapsed(true); void engine?.guideMainStoryJob?.(kind); };
+  const guide = (kind) => { if (passportOpen) setPassportOpen(false); setCollapsed(true); void engine?.guideMainStoryJob?.(kind); };
   const postAction = !post ? null : selected ? conditionDetail(finale.data, selected)?.action : post.stage === 2 ? null : post.action;
   const runPostAction = (action) => {
     if (action.kind === 'guide') return guide(action.guide);
@@ -122,26 +124,26 @@ export default function MainStoryCard({ engine }) {
       </div>}
     </section>;
   return <>
-    {snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => acknowledgeAndMaybeFinale(snapshot.celebration.chapter)} />}
-    {!covered && <aside className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
+    {!passportOnly && snapshot.celebration && <PhaseCelebration key={snapshot.celebration.chapter} celebration={snapshot.celebration} onClose={() => acknowledgeAndMaybeFinale(snapshot.celebration.chapter)} />}
+    {!covered && <aside data-coach="mission" className={`tutorial-card main-story-card${collapsed ? ' collapsed' : ''}`} aria-live="polite" aria-label="서울쥐 메인 스토리">
     <div className="main-story-card-head">
       <div className="main-story-card-summary">
         {/* 지금 하고 있는 단계 번호 (아래 'N단계' · 진행 막대 주황 칸과 같은 수, 1102: 예전엔 끝낸 수라 1씩 어긋나 보였다) */}
-        <span>메인 미션 · {post ? post.act : `${Math.min(Math.max(snapshot.currentChapter || 1, 1), 6)}/6`}</span>
-        <strong>{post ? post.title : mission.title}</strong>
+        {!passportOpen && <span>메인 미션 · {post ? post.act : `${Math.min(Math.max(snapshot.currentChapter || 1, 1), 6)}/6`}</span>}
+        <strong>{passportOpen ? '콘텐츠 스탬프' : post ? post.title : mission.title}</strong>
       </div>
       <div className="main-story-card-tools">
-        <button type="button" className="main-story-card-toggle" aria-expanded={!collapsed} aria-controls="main-story-card-content" onClick={() => setCollapsed((value) => !value)}>
-          {collapsed ? '자세히' : '접기'}
+        <button type="button" className="main-story-card-toggle" aria-expanded={!collapsed} aria-controls="main-story-card-content" onClick={() => { if (passportOpen) setPassportOpen(false); setCollapsed(passportOpen ? true : !collapsed); }}>
+          {passportOpen ? '닫기' : collapsed ? '자세히' : '접기'}
         </button>
       </div>
     </div>
     {!collapsed && <div id="main-story-card-content">
     {passportOpen ? <div className="content-passport-wrap">
       <ContentPassportPanel passport={passport} error={passportError} onGuide={guide} storyCompleted={storyDone} />
-      <button type="button" className="main-story-detail-back" onClick={() => setPassportOpen(false)}>← 메인 미션으로</button>
+      {!passportOnly && <button type="button" className="main-story-detail-back" onClick={() => setPassportOpen(false)}>← 메인 미션으로</button>}
     </div> : post ? <>
-      <PostStoryMission view={post} data={finale.data} selected={selected} onSelect={setSelected} textOpen={textOpen} onText={() => setTextOpen((open) => !open)} />
+      <PostStoryMission view={post} data={finale.data} selected={selected} onSelect={setSelected} />
       {showBusiness && <BusinessPanel refreshKey={`${snapshot.status}:${snapshot.coinBalance}`} onGuide={guide} />}
       {finale.message && <p role="status">{finale.message}</p>}
       {mission.sideMission?.status !== 'COMPLETED' && sideSection}
@@ -150,8 +152,7 @@ export default function MainStoryCard({ engine }) {
         <ul>{snapshot.phases.map((phase) => <li key={phase.code}>✓ {phase.chapter}단계 · {phase.title}</li>)}</ul>
         {mission.sideMission?.status === 'COMPLETED' && sideSection}
         <div className="main-story-unlocks">
-          <span>🔓 비밀 창작 작업실</span><span>🎤 데모데이 참가 가능</span>
-          <button type="button" className="btn green" onClick={() => engine?.openGarage?.('create')}>작업실 열기</button>
+          <button type="button" className="btn green" onClick={() => engine?.openGarage?.('create')}>차고에서 만들기</button>
           <button type="button" className="btn" onClick={() => { setCollapsed(true); void finaleEnding.replay(); }}>🎬 피날레 다시 보기</button>
         </div>
       </details>
@@ -162,8 +163,8 @@ export default function MainStoryCard({ engine }) {
       onDoubleClick={snapshot.currentStep === 'CONSULT_REALTOR' ? () => void act() : undefined}>
       <span>{paused ? `⏸ 잠시 멈춤 · ${mission.eyebrow}` : mission.eyebrow}</span>
       <strong>{mission.title}</strong>
-      <p className={`main-story-objective-text${textOpen ? ' open' : ''}`} title={textOpen ? undefined : mission.objective} onClick={() => setTextOpen((open) => !open)}>{mission.objective}</p>
-      <small>{mission.reminder}</small>
+      <p className="main-story-objective-text">{mission.objective}</p>
+      {mission.reminder && <small>{mission.reminder}</small>}
       {progress && <div className="main-story-progress" role="group" aria-label={progress.label}>
         <span>{progress.label} <b>{progress.current} / {progress.target}{progress.unit || '냥'}</b></span>
         <progress max={1} value={progress.ratio} aria-valuetext={`${progress.current} / ${progress.target}${progress.unit || '냥'}`} />
@@ -177,7 +178,8 @@ export default function MainStoryCard({ engine }) {
     {!paused && mission.farming.length > 0 && <StoryChecklist mission={mission} items={mission.farming} label="농사 순서" showDone />}
     {!paused && mission.walking.length > 0 && <StoryChecklist mission={mission} items={mission.walking} label="두 발 레이스 경로" unit="번 지점" />}
     {!paused && mission.checklist.length > 0 && <StoryChecklist mission={mission} label="메인 단계" />}
-    {sideSection}
+    {/* 숨은 미션은 다 깨면 진행 중 카드에서 숨김 (메인 완료 뒤 '지난 스토리 보기'에는 기록으로 남음) */}
+    {mission.sideMission?.status !== 'COMPLETED' && sideSection}
     </>}
     {!passportOpen && !post && actionable && <div className="tutorial-actions">
       {actionable && <button type="button" className="btn green" onClick={() => { setCollapsed(true); void act(); }}>{farm?.label || label}</button>}
@@ -231,7 +233,6 @@ export function PhaseCelebration({ celebration, onClose }) {
   const [busy, setBusy] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [error, setError] = useState('');
-  const [showUnlocks, setShowUnlocks] = useState(false);
   const confirm = async () => {
     if (busy) return;
     setBusy(true); setDismissed(true); setError('');
@@ -241,7 +242,7 @@ export function PhaseCelebration({ celebration, onClose }) {
     }
   };
   if (dismissed) return null;
-  // 장 끝 폰 보고: 김싸피가 폰으로 보낸 메시지 모양 (보상 · 다음 미션 · 확인 흐름은 그대로)
+  // 장 끝 폰 보고: 김싸피가 폰으로 보낸 메시지 모양 (보상 · 확인 흐름. 다음 단계 미리보기 · 콘텐츠 토글은 2026-11-04 에 뺌)
   return <div className="main-story-celebration" role="dialog" aria-modal="true" aria-labelledby="story-complete-title">
     <div className="main-story-celebration-card main-story-phone">
       <header className="main-story-phone-head">
@@ -257,20 +258,6 @@ export function PhaseCelebration({ celebration, onClose }) {
           ? celebration.rewards.map((reward) => <strong key={reward}>{reward}</strong>)
           : <strong>{celebration.emptyReward || '별도로 지급되는 아이템 보상은 없어요.'}</strong>}
       </div>
-      {celebration.treasure && <p className="main-story-treasure-note">🗝️ {celebration.treasure.name} — {celebration.treasure.description}</p>}
-      <section>
-        <span>다음 메인 미션</span>
-        <h3>{celebration.next}</h3>
-        <p>{celebration.nextDescription}</p>
-      </section>
-      {celebration.unlocks.length > 0 && <div className="main-story-unlock-preview">
-        <button type="button" className="main-story-unlock-toggle" aria-expanded={showUnlocks} aria-controls={`story-unlocks-${celebration.chapter}`} onClick={() => setShowUnlocks((open) => !open)}>
-          <span aria-hidden="true">{showUnlocks ? '▾' : '▸'}</span> 동글서울에서 앞으로 즐길 수 있는 콘텐츠
-        </button>
-        {showUnlocks && <ul id={`story-unlocks-${celebration.chapter}`} aria-label="앞으로 즐길 수 있는 큰 카테고리">
-          {celebration.unlocks.map((item) => <li key={item}>{item}</li>)}
-        </ul>}
-      </div>}
       {error && <p className="main-story-celebration-error" role="alert">{error}</p>}
       <button type="button" className="btn green" disabled={busy} onClick={() => void confirm()}>{busy ? '저장하는 중…' : '보상 받고 다음 단계 시작'}</button>
     </div>
