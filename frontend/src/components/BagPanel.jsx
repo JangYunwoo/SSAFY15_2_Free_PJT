@@ -104,7 +104,7 @@ export function FishItems({ fish, t, language = 'ko', onShow, showing }) {
   return <ul className="bag-items fish-bag-items">{sortFishInventory(fish.list).map((item) => <li key={item.id}>
     <span className="bag-icon fish-bag-pic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: fishSvg(item, `bag-${item.id}`) }} />
     <b>{item.grade && <i className="fish-bag-grade" style={{ background: GRADE_COLOR[item.grade] }}>{item.grade}</i>}{localizeItemName(item.name, item.speciesCode || item.code, language)}</b><em>{t('bagFishValue', { length: item.lengthCm, price: item.salePrice.toLocaleString() })}</em>
-    {onShow && <button type="button" className="chip fish-showcase-button" disabled={!!showing} onClick={() => onShow(item)}>{showing === item.id ? '꺼내는 중…' : '자랑하기'}</button>}
+    {onShow && <button type="button" className="chip fish-showcase-button" disabled={!!showing} onClick={() => onShow(item)}>{t(showing === item.id ? 'bagShowing' : 'bagShowOff')}</button>}
   </li>)}</ul>;
 }
 

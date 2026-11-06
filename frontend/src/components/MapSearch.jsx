@@ -47,18 +47,18 @@ export default function MapSearch({ engine }) {
         </button>
         <button type="button" className="btn" onClick={() => engine.toggleMap()}>{t('close')}</button>
       </div>
-      {!selected && !mapPick && !searching && <p className="shop-desc">지도의 장소를 누르거나 검색한 뒤 길 안내 또는 자동 이동을 선택하세요.</p>}
-      {searching && <div className="map-search-results" id="map-search-results" aria-label="지도 검색 결과">
-        <p role="status">{results.length ? `${results.length}곳 · 선택하면 지도에 표시해요` : '찾는 곳이 없어요. 다른 이름으로 검색해 보세요.'}</p>
+      {!selected && !mapPick && !searching && <p className="shop-desc">{t('mapSearchHelp')}</p>}
+      {searching && <div className="map-search-results" id="map-search-results" aria-label={t('mapSearchResults')}>
+        <p role="status">{results.length ? t('mapResultCount', { count: results.length }) : t('mapNoResults')}</p>
         {results.map((place, index) => <button type="button" id={`map-result-${index}`} key={place.id}
           className={`map-search-result${index === active ? ' active' : ''}`} onClick={() => choose(place)}>
-          <span>{place.cat}</span><b>{place.name}</b><small>{t('mapViewLocation')}</small>
+          <span>{localizePlace(place, language).cat}</span><b>{localizePlace(place, language).name}</b><small>{t('mapViewLocation')}</small>
         </button>)}
       </div>}
       {selected && !mapPick && <div className="map-search-selected">
-        <div role="status">📍 {selected.name} <span>{selected.cat}</span></div>
-        <button type="button" className="btn green" onClick={() => engine.startNavigation(selected.id)}>여기로 길 안내</button>
-        <button type="button" className="btn green" onClick={() => engine.startAutoWalk(selected.id)}>여기로 자동 이동</button>
+        <div role="status">📍 {localizePlace(selected, language).name} <span>{localizePlace(selected, language).cat}</span></div>
+        <button type="button" className="btn green" onClick={() => engine.startNavigation(selected.id)}>{t('mapGuideSelected')}</button>
+        <button type="button" className="btn green" onClick={() => engine.startAutoWalk(selected.id)}>{t('mapAutoMoveSelected')}</button>
       </div>}
       {mapPick && <div className={`map-search-selected map-pick${mapPick.error ? ' error' : ''}`}>
         <div role="status" aria-live="polite">
@@ -66,9 +66,9 @@ export default function MapSearch({ engine }) {
           {mapPick.error && <em>{englishContent(mapPick.error, { language, fallback: t('mapNavigationFailed') })}</em>}
         </div>
         <div className="map-pick-actions">
-          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick()}>이곳으로 길 안내</button>}
-          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick(true)}>이곳으로 자동 이동</button>}
-          <button type="button" className="btn" onClick={() => engine.cancelMapPick()}>취소</button>
+          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick()}>{t('mapGuideHere')}</button>}
+          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick(true)}>{t('mapAutoMoveHere')}</button>}
+          <button type="button" className="btn" onClick={() => engine.cancelMapPick()}>{t('cancel')}</button>
         </div>
       </div>}
       {!mapPick && !selected && !searching && <p className="map-pick-hint">{t('mapPickHint')}</p>}

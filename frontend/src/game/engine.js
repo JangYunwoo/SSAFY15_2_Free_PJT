@@ -3591,7 +3591,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   {
     const d = new Date();
-    ui.merge('hud', { date: `${d.getMonth() + 1}월 ${d.getDate()}일 · ${'일월화수목금토'[d.getDay()]}요일 · 동글서울` });
+    const weekday = i18n.t(['hudWeekdaySun', 'hudWeekdayMon', 'hudWeekdayTue', 'hudWeekdayWed', 'hudWeekdayThu', 'hudWeekdayFri', 'hudWeekdaySat'][d.getDay()]);
+    const when = { month: d.getMonth() + 1, day: d.getDate(), weekday };
+    ui.merge('hud', { date: i18n.t('hudDateFull', when), dateShort: i18n.t('hudDate', when) });
   }
 
   // ---------- 미니맵 (동그란 작은 지도 / M: 큰 지도) ----------

@@ -308,7 +308,7 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
         {/* 왼쪽 위 열: 시간·날짜와 현재 위치 · 같은 섬 주민 수 한 카드 → 냥 → 메뉴 (음악 · 언어는 메뉴 안) (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌)
             주민 수를 누르면 목록 시트가 카드 밑에 이어 붙음 (ResidentsPanel) */}
         <div id="clock" className={`hud-where${residentsOpen ? ' residents-open' : ''}`} aria-label={t('hudTimePlace')}>
-          <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.date?.replace(/ · 동글서울$/, '')}</small></div>
+          <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.dateShort || hud.date}</small></div>
           <span id="zoneP"><ZonePin /><span className="zone-name">{inside ? place : hud.zone}</span><ResidentsPanel onOpenChange={setResidentsOpen} /></span>
         </div>
         <div className="hud-status-row" aria-label={t('hudStatusAria')}>

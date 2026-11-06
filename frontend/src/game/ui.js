@@ -108,7 +108,8 @@ export const ui = {
 };
 
 export function useUi(select) {
-  return useSyncExternalStore(ui.subscribe, () => select(state));
+  // 서버 스냅샷도 같은 값: 테스트의 SSR 렌더(renderToStaticMarkup)에서 경고 없이 그린다
+  return useSyncExternalStore(ui.subscribe, () => select(state), () => select(state));
 }
 
 // 미니게임 공통 표시줄 (base.js에서 씀)
