@@ -51,6 +51,6 @@ test('차고 그리기 탭은 그림판 먼저 · 대상 고르기 · AI 진행�
   assert.match(garage, /<GarageVehicleList /);
   const list = readFileSync(new URL('../src/components/GarageVehicleList.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(list, /꾸미기<\/button>/);
-  assert.match(list, />팔기<\/button>/);
-  assert.match(list, />지우기<\/button>/);
+  assert.match(list, /t\('vehicleSell'\)/);
+  assert.match(list, /t\('vehicleDelete'\)/);
 });
