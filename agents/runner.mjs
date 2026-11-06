@@ -37,6 +37,7 @@ import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
+import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,6 +49,16 @@ const SPEEDUP = Math.max(1, Number(process.env.AGENT_SPEEDUP) || 1);
 const MIN = 60_000 / SPEEDUP;
 const rand = (a, b) => a + (b - a) * Math.random();
 const HEARTBEAT_MS = 60_000; // 평가기 상태 보고 (서버는 20초 안의 재전송을 버린다)
+
+/** 이벤트 payload 는 숫자 · 짧은 글자만 (원문 · 긴 글은 넣지 않는다) */
+function compactInfo(info) {
+  const out = {};
+  for (const [k, v] of Object.entries(info ?? {})) {
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+    else if (typeof v === 'string' && v.length <= 40) out[k] = v;
+  }
+  return out;
+}
 
 function loadEnv() {
   const file = join(HERE, '.env');
@@ -99,6 +110,12 @@ class Agent {
     this.tracker = new ActionTracker({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
     this.stall = new StallDetector();
     this.lastControlAt = null;
+    // 세계 상태 (2단계): 이벤트 기록 · 원장 사실로 기억 고치기 · 재시작 복원
+    const plainApi = (method, path, body) => this.http(method, path, body);
+    this.events = new EventLog({ api: plainApi, log: (m) => log(this.who, m) });
+    this.world = new WorldModel({ api: plainApi, log: (m) => log(this.who, m) });
+    this.checkpoint = new Checkpoint({ api: plainApi, log: (m) => log(this.who, m) });
+    this.beats = 0;
     this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
     this.minigame = new Minigame({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
@@ -146,7 +163,18 @@ class Agent {
       api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker });
     this.questingStarted = false;
-    this.life.onEvent = (kind, info) => { this.social.event(kind, info); this.chat.event(kind, info); };
+    this.life.onEvent = (kind, info) => {
+      this.social.event(kind, info); this.chat.event(kind, info);
+      const type = LIFE_EVENT_TYPES[kind];
+      if (type) this.events.emit(type, { payload: compactInfo(info), participants: info?.names ?? [], place: this.wander.place,
+        correlationId: this.life.action?.key ?? null });
+    };
+    this.life.onAction = (activity, action, result, ok) => {
+      this.events.emit(ok ? 'action.done' : 'action.failed', {
+        payload: { activity, failure: ok ? null : result?.failure ?? 'FAILED', coins: Number.isFinite(result?.coins) ? result.coins : null },
+        place: this.wander.place, result: ok ? 'ok' : 'failed', correlationId: action?.key ?? null,
+      });
+    };
   }
 
   async http(method, path, body, extra = {}) {
@@ -260,7 +288,7 @@ class Agent {
         }
         if (m.t === 'welcome') {
           log(this.who, `섬 입장 (${this.wander.x.toFixed(0)}, ${this.wander.z.toFixed(0)})`);
-          if (!this.lifeStarted) { this.lifeStarted = true; this.life.start(); }
+          if (!this.lifeStarted) { this.lifeStarted = true; this.restore().finally(() => this.life.start()); }
           if (!this.goalsStarted) { this.goalsStarted = true; this.goals.start(); }
           if (!this.questingStarted) { this.questingStarted = true; this.questing.start(); }
         }
@@ -403,10 +431,26 @@ class Agent {
           }
           await this.http('POST', '/api/v1/agent/heartbeat', body);
           await this.tracker.flush(); // 서버가 잠깐 죽었던 동안 쌓인 행동 기록을 같은 키로 다시
+          await this.events.flush();
+          this.beats++;
+          if (this.beats % 2 === 0) await this.checkpoint.save(this.life.snapshot());
+          if (this.beats % 5 === 1) {
+            const fixed = await this.world.refresh({ life: this.life, farm: this.farm });
+            if (fixed.length) log(this.who, `원장으로 기억 고침: ${fixed.join(' · ')}`);
+          }
         }
       } catch (err) { log(this.who, `상태 보고 오류: ${err.message}`); }
       await sleep(HEARTBEAT_MS / SPEEDUP);
     }
+  }
+
+  /** 재시작 뒤 한 번: 서버에 남긴 마지막 확정 상태를 되살린다 (없거나 오래됐으면 처음부터) */
+  async restore() {
+    try {
+      const saved = await this.checkpoint.load();
+      const what = this.life.restore(saved);
+      if (what) log(this.who, `재시작 복원: ${what}`);
+    } catch (err) { log(this.who, `복원 실패 (처음부터): ${err.message}`); }
   }
 
   async run() {

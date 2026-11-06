@@ -58,6 +58,12 @@ export class ActionTracker {
   }
 
   start(action) { this.move(action, 'STARTED'); }
+
+  /** 재시작 전에 하던 행동(같은 키)을 취소로 닫는다 — 서버에 RUNNING 으로 영원히 남지 않게 */
+  abandon({ key, activity, source = 'rule' }, reason = 'RESTARTED') {
+    if (!key || !activity) return;
+    this.push({ key, activity: safeActivity(activity), source, attempts: 1, status: 'RUNNING' }, 'CANCELLED', { failureCode: reason });
+  }
   progress(action) { this.progressCount++; if (action.status !== 'RUNNING') this.move(action, 'RUNNING'); }
   retry(action) { action.attempts = Math.min(100, action.attempts + 1); this.progressCount++; }
   done(action, { coins = null, detail = null } = {}) { this.finish(action, 'DONE', { coins, detail }); }
@@ -158,6 +164,19 @@ export class LoopDetector {
       return true;
     }
     return false;
+  }
+
+  /** 체크포인트용: 아직 쉬는 중인 활동과 풀리는 시각 */
+  export() {
+    const now = this.now();
+    return Object.fromEntries([...this.blockedUntil].filter(([, until]) => until > now));
+  }
+
+  import(blocked = {}) {
+    const now = this.now();
+    for (const [activity, until] of Object.entries(blocked ?? {})) {
+      if (Number.isFinite(until) && until > now) this.blockedUntil.set(activity, until);
+    }
   }
 
   blocked(activity) {
