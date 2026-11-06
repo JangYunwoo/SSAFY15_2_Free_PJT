@@ -181,6 +181,11 @@ class AgentApiTest {
         Res control = api().send("GET", "/api/v1/agent/control", null, a);
         assertThat(control.body()).containsEntry("activity", "explore");
         assertThat(api().send("GET", "/api/v1/agent/control", null, a).body().get("activity")).isNull();
+        for (String more : List.of("farming", "minigame")) {
+            assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                    Map.of("activity", more, "reason", "새 활동 지시"), adminHeaders).status()).as(more).isEqualTo(200);
+            assertThat(api().send("GET", "/api/v1/agent/control", null, a).body()).containsEntry("activity", more);
+        }
         assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
                 Map.of("activity", "invalid", "reason", "잘못된 행동 시험"), adminHeaders).status()).isEqualTo(400);
     }

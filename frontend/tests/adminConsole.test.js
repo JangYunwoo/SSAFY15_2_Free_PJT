@@ -283,6 +283,7 @@ test('NPC 운영 화면에서 AI 에이전트 판단과 일기를 본다', () =>
   assert.match(src, /에이전트\/실험 봇 제외/);
   assert.match(src, /새 에이전트 랜덤 범위/);
   assert.match(src, /행동 지시:/);
+  assert.match(src, /'farming', 'minigame'/);
   assert.match(src, /꿈:/);
   assert.match(src, /지금 하는 일:/);
   assert.match(src, /성향 조정/);

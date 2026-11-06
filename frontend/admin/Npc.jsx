@@ -227,7 +227,7 @@ function AgentUsersLog() {
           <h4>{agent.nickname} <small className="muted">{agent.coins ?? 0}냥 · 사람다움 {metrics?.agents?.find((x) => x.playerId === agent.playerId)?.humanLikeScore ?? '-'}점</small></h4>
           <p><b>꿈:</b> {agent.wish || '아직 모름'} · <b>지금 하는 일:</b> {nowDoing(agent)}</p>
           <p><b>성향:</b> {Object.entries(agent.control?.stats || {}).map(([k, v]) => `${PATTERN_LABEL[k] || k} ${v}`).join(' · ') || '카드 기본값'}</p>
-          <div className="row"><span className="muted">행동 지시:</span>{['fishing', 'explore', 'chat', 'home'].map((x) => (
+          <div className="row"><span className="muted">행동 지시:</span>{['fishing', 'farming', 'minigame', 'explore', 'chat', 'home'].map((x) => (
             <button type="button" className="ghost" key={x} onClick={() => force(agent, x)}>{x}</button>
           ))}<button type="button" className="ghost" onClick={() => tune(agent)}>성향 조정</button></div>
           <table>

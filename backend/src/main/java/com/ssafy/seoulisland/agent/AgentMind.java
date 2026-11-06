@@ -184,7 +184,7 @@ public class AgentMind {
         if (!accounts.isAgent(playerId)) throw new ApiProblem(404, "NOT_FOUND", "설정된 에이전트가 아닙니다.");
         String activity = req == null ? null : req.activity();
         if ("auto".equals(activity)) activity = null;
-        if (activity != null && !List.of("fishing", "explore", "home", "chat").contains(activity))
+        if (activity != null && !List.of("fishing", "explore", "home", "chat", "farming", "minigame").contains(activity))
             throw new ApiProblem(400, "INVALID_ACTIVITY", "지원하지 않는 행동입니다.");
         Map<String, Integer> stats = req == null || req.stats() == null ? Map.of() : req.stats();
         for (var entry : stats.entrySet()) {
