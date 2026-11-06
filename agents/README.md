@@ -11,6 +11,7 @@
 - **친구**: 운영자(`config.json` operators)는 바로, 다른 사람은 성격만큼 뜸 들여 수락
 - **돈 벌기** (`life.mjs`): 한강 물가에서 낚시 → 모이면 노량진 수산시장에 들어가 팔기. 할 일과 이유를 로그에 남김
 - **감정표현** (`social.mjs`): 가까이 온 사람에게 인사, 손 흔들면 받아 주기, 낚음 · 팔기에 반응
+- **대사 후보** (`chat.mjs`): 받은 말에 대한 답은 서버 대사 후보 DB 에서 고른다 (의도 분류 · 같은 문장/의미군 반복 금지 · 상위 5개 중 무작위 · messageId 로 한 번만). 후보가 없으면 AI 후속 답이나 무응답, 고정 문장은 없다 ([docs/designs/agent-utterances.md](../docs/designs/agent-utterances.md))
 - **보이게 하기 · 참여** (`casino.mjs` 외): 옷을 사면 섬에 바로 새 외모, 미니게임은 브라우저처럼 게임 안(`mini:`), 농사는 밭 앞에 앉아서. 오늘 · 7일 동안 안 한 콘텐츠를 더 고르고, 카지노는 성향대로 체험만 · 가끔 · 적극적 ([docs/designs/agent-admin-console.md](../docs/designs/agent-admin-console.md))
 - **대규모 실행** (`supervisor.mjs`): 에이전트마다 따로 돌리고 계속 죽는 에이전트만 쉬게 한다. 판단에 중요도(high · normal · low)를 붙여 가벼운 판단은 규칙으로, 서버 AI 관문이 우선순위 · 캐시 · 동시 실행 상한을 지킨다 ([docs/designs/agent-scale.md](../docs/designs/agent-scale.md))
 - **경험 학습** (`learning.mjs`): 활동별 성공률 · 시간 · 벌이, 미니게임별 벌이, 상대 선호만 범위 안에서 천천히 배운다. 한도 · 경제 규칙 · 권한 · 프롬프트는 배우지 않는다 ([docs/designs/agent-learning.md](../docs/designs/agent-learning.md))

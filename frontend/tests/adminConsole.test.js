@@ -301,6 +301,9 @@ test('에이전트 전용 화면에서 판단과 일기를 본다', () => {
   for (const word of ['AI로 생성', '일부만 다시 생성', '비슷한 에이전트 생성', '저장됩니다']) assert.match(src, new RegExp(word));
   assert.match(src, /\/admin\/agents\/generate/);
   assert.match(src, /\/alignment/);
+  const utt = readFileSync(new URL('../admin/AgentUtterances.jsx', import.meta.url), 'utf8');
+  for (const word of ['대사 후보 관리', '후보 부족', '반복률', '무관 답변률', '무응답률', '자주 반복된 문장', '생성 작업', '직접 추가', '일괄 승인', '비활성', '최근 답', '재현']) assert.match(utt, new RegExp(word));
+  for (const path of ['/admin/agent-utterances/metrics', '/admin/agent-utterances/generate', '/admin/agent-utterances/replay', '/admin/agent-utterances/approve-bulk']) assert.ok(utt.includes(path), path);
   assert.match(src, /\/admin\/agents\/\$\{agent\.playerId\}\/chat-feedback/);
   assert.match(src, /좋아요/);
   assert.match(src, /싫어요/);

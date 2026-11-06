@@ -10,14 +10,13 @@ export function replyDelayMs(isAgent, rng = Math.random) {
   return min + (max - min) * rng();
 }
 
-export function replyCandidates(card, text, speaker = '친구') {
-  const polite = /존댓말/.test(card.speech || '');
-  const t = String(text || '').replace(/\s+/g, ' ').trim();
-  if (/안녕|ㅎㅇ|반가/.test(t)) return polite ? ['안녕하세요 ㅎㅎ', '오 반가워요.', '저도 방금 왔어요.'] : ['ㅎㅇㅎㅇ', '오 반가워 ㅋㅋ', '나도 방금 옴'];
-  if (/뭐 ?해|뭐하|하는 중/.test(t)) return polite ? ['지금 섬을 둘러보는 중이에요.', '잠깐 쉬다가 다시 돌아다니려고요.', '오늘 할 일을 고르고 있어요.'] : ['지금 섬 구경 중', '좀 쉬다가 돌아다니려고', '오늘 뭐 할지 보는 중 ㅋㅋ'];
-  if (/어디|위치/.test(t)) return polite ? ['지금 섬에 있어요.', '근처를 걷고 있어요.', '조금 돌아다니는 중이에요.'] : ['지금 섬에 있어', '근처 걷는 중', '조금 돌아다니는 중이야'];
-  if (/낚시/.test(t)) return polite ? ['낚시는 가끔 천천히 하고 있어요.', '오늘은 다른 것도 해 보려고요.', '물고기 모이면 노량진에 가요.'] : ['낚시도 가끔 하지', '오늘은 다른 것도 해 보려고', '잡히면 노량진 가야지 ㅋㅋ'];
-  return polite ? ['그렇군요 ㅎㅎ', '조금 생각해 볼게요.', '응, 이야기 들었어요.'] : ['오 그렇구나', '음 생각해볼게', 'ㅇㅇ 들었어'];
+/** 카드 말투 → 대사 후보 DB 말투 (13단계) */
+export function speechStyleOf(card = {}) {
+  const speech = String(card.speech ?? '');
+  if (/존댓말/.test(speech)) return 'polite';
+  if (/짧은|ㄱㄱ|ㅇㅇ/.test(speech)) return 'terse';
+  if (/장난|농담|ㅋㅋ 많음/.test(speech)) return 'playful';
+  return 'casual';
 }
 
 export function chatCandidates(card, context = {}) {
@@ -36,8 +35,8 @@ export function chatCandidates(card, context = {}) {
 }
 
 export class Chat {
-  constructor({ card, api, send, agentNames = [], dialogues = null, rng = Math.random, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {} }) {
-    Object.assign(this, { card, api, send, dialogues, rng, now, sleep, log });
+  constructor({ card, api, send, agentNames = [], dialogues = null, rng = Math.random, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {}, context = null }) {
+    Object.assign(this, { card, api, send, dialogues, rng, now, sleep, log, context });
     this.agentNames = new Set(agentNames);
     this.people = new Map();
     this.dayStarted = now();
@@ -107,41 +106,43 @@ export class Chat {
     this.replying.add(m.id);
     this.lastReplyAt.set(m.id, this.now());
     const isAgent = this.agentNames.has(speaker);
-    this.sleep(replyDelayMs(isAgent, this.rng)).then(() => this.reply(text, speaker, isAgent))
+    this.sleep(replyDelayMs(isAgent, this.rng)).then(() => this.reply(text, speaker, isAgent, m.messageId ?? null))
       .finally(() => this.replying.delete(m.id));
   }
 
-  async reply(text, speaker, isAgent = false) {
+  /**
+   * 받은 말에 할 답 (13단계): 서버가 의도를 나누고 검증된 후보 DB 에서 반복 없이 고른다 (messageId 로 한 번만).
+   * 서버가 "AI 후속 답이 필요"하다고 하면 그때만 AI 로 만들고 사용 이력에 남긴다. 후보도 AI 도 없으면 답하지 않는다
+   * (고정 문장으로 때우지 않음). 돌려주는 값: 보낼 말 또는 null
+   */
+  async answerFor(text, speaker, messageId = null) {
+    const ctx = this.context?.() ?? {};
+    const picked = await this.api('POST', '/api/v1/agent/dialogue/select', {
+      messageId, text, speaker, activity: ctx.activity ?? null, place: ctx.place ?? null, goal: this.card.wish ?? null,
+      speechStyle: speechStyleOf(this.card),
+    }).catch(() => null);
+    if (picked?.json?.duplicate) return null; // 이미 답한 메시지
+    const fromDb = picked?.ok && typeof picked.json?.reply === 'string' ? picked.json.reply.trim().slice(0, 80) : '';
+    if (fromDb) return fromDb;
+    if (!picked?.json?.needsAi) return null;
     const generated = await this.api('POST', '/api/v1/agent/chat-reply', {
-      message: text,
-      speaker,
-      recentReplies: this.recentReplies,
-      recentConversation: this.recentConversation(speaker),
+      message: text, speaker, recentReplies: this.recentReplies, recentConversation: this.recentConversation(speaker),
       persona: { summary: this.card.summary, speech: this.card.speech, risk: this.card.risk, saving: this.card.saving, likes: this.card.likes, wish: this.card.wish },
     }).catch(() => null);
     const natural = generated?.ok && typeof generated.json?.reply === 'string' ? generated.json.reply.trim().slice(0, 80) : '';
-    if (natural && !this.recentReplies.includes(natural)) {
-      this.send({ t: 'chat', text: natural });
-      this.rememberOutgoing(natural);
-      this.rememberConversation(speaker, `나: ${natural}`);
-      this.sentToday++;
-      await this.api('POST', '/api/v1/agent/journal', { kind: 'chat', activity: 'island_reply', count: 1, summary: natural }).catch(() => null);
-      return natural;
-    }
-    let choices = replyCandidates(this.card, text, speaker).filter((x) => !this.recentReplies.includes(x));
-    if (!choices.length) choices = replyCandidates(this.card, text, speaker).slice(0, 1);
-    choices = choices.slice(0, 3);
-    const candidates = choices.map((about, i) => ({ id: `reply_${i + 1}`, about }));
-    const r = await this.api('POST', '/api/v1/agent/decide', {
-      candidates, rulePick: 'reply_1', ruleWhy: `${isAgent ? 'NPC 친구' : '유저'}의 짧은 말에 자연스럽게 답한다`,
-      state: { speakerType: isAgent ? 'agent' : 'human', messageKind: 'simple' }, importance: 'low',
-      persona: { summary: this.card.summary, speech: this.card.speech, risk: this.card.risk, saving: this.card.saving, likes: this.card.likes, wish: this.card.wish },
-    }).catch(() => null);
-    const answer = (candidates.find((x) => x.id === r?.json?.pick) ?? candidates[0]).about.slice(0, 80);
+    if (!natural || this.recentReplies.includes(natural)) return null;
+    await this.api('POST', '/api/v1/agent/dialogue/usage', { messageId, speaker, intent: picked.json?.intent ?? 'FOLLOW_UP', text: natural }).catch(() => null);
+    return natural;
+  }
+
+  async reply(text, speaker, isAgent = false, messageId = null) {
+    const answer = await this.answerFor(text, speaker, messageId);
+    if (!answer) return null;
     this.send({ t: 'chat', text: answer });
     this.rememberOutgoing(answer);
     this.rememberConversation(speaker, `나: ${answer}`);
     this.sentToday++;
+    await this.api('POST', '/api/v1/agent/journal', { kind: 'chat', activity: 'island_reply', count: 1, summary: answer }).catch(() => null);
     return answer;
   }
 
