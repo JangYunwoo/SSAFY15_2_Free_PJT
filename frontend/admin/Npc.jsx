@@ -175,11 +175,17 @@ export default function Npc() {
 function AgentUsersLog() {
   const [data, setData] = useState(null);
   const [metrics, setMetrics] = useState(null);
+  const [patterns, setPatterns] = useState(null);
   const [error, setError] = useState('');
   const load = useCallback(() => {
     setError('');
-    Promise.all([call('GET', '/admin/agents?limit=20'), call('GET', '/admin/agents/metrics?hours=24')])
-      .then(([agents, measured]) => { setData(agents); setMetrics(measured); }).catch((e) => setError(why(e)));
+    Promise.all([
+      call('GET', '/admin/agents?limit=20'),
+      call('GET', '/admin/agents/metrics?hours=24'),
+      call('GET', '/admin/agents/human-patterns?days=30'),
+    ]).then(([agents, measured, humanPatterns]) => {
+      setData(agents); setMetrics(measured); setPatterns(humanPatterns);
+    }).catch((e) => setError(why(e)));
   }, []);
   useEffect(load, [load]);
   return (
@@ -191,6 +197,7 @@ function AgentUsersLog() {
         {data && <span className="muted">판단 AI {data.aiOnline ? '켜짐' : '꺼짐 · 규칙으로 동작'}</span>}
       </div>
       {metrics && <p className="muted">최근 {metrics.windowHours}시간 · 일반 유저 {metrics.humanBaseline.activeUsers}명 평균 채팅 {Number(metrics.humanBaseline.avgChats).toFixed(1)}개 · 평균 길이 {Number(metrics.humanBaseline.avgLength).toFixed(1)}자</p>}
+      {patterns && <HumanPatterns data={patterns} />}
       {!data ? <p className="muted">불러오는 중…</p> : data.agents.length === 0 ? <p className="muted">설정된 에이전트 계정이 없어요.</p> : data.agents.map((agent) => (
         <div key={agent.playerId} className="card">
           <h4>{agent.nickname} <small className="muted">{agent.coins ?? 0}냥 · 사람다움 {metrics?.agents?.find((x) => x.playerId === agent.playerId)?.humanLikeScore ?? '-'}점</small></h4>
@@ -205,6 +212,34 @@ function AgentUsersLog() {
         </div>
       ))}
     </>
+  );
+}
+
+const PATTERN_LABEL = {
+  morning: '아침형', daytime: '낮형', evening: '저녁형', night: '밤형',
+  minigame: '미니게임형', social: '사교형', explorer: '탐험형', long_session: '장시간형', casual: '가벼운 접속',
+  life: '생활', story: '스토리', explore: '탐험·꾸미기',
+};
+
+function HumanPatterns({ data }) {
+  const sample = data.sample || {};
+  return (
+    <div className="card">
+      <h4>실제 유저 행동패턴 <small className="muted">최근 {data.windowDays}일</small></h4>
+      <p>
+        분석 가능 <b>{sample.eligibleUsers ?? 0}명</b> / 활동 유저 {sample.activeUsers ?? 0}명
+        {' · '}{sample.sessions ?? 0}회 접속 · {sample.observedMinutes ?? 0}분 관찰
+      </p>
+      <p className="muted">
+        기준: {sample.minimumSessions ?? 2}회 이상, 총 {sample.minimumMinutes ?? 10}분 이상 · 관리자 포함 · 에이전트/실험 봇 제외 · 닉네임/ID/채팅 원문 미사용
+      </p>
+      <p><b>학습 스탯:</b> {(data.learnedStats || []).map((x) => `${PATTERN_LABEL[x.key] || x.key} ${x.average} (${x.randomMin}~${x.randomMax})`).join(' · ') || '자료 없음'}</p>
+      <p className="muted">플레이 상위 {sample.highPlayUsers ?? 0}명(총 {sample.highPlayCutoffMinutes ?? 0}분 이상)은 {sample.highPlayWeight ?? 3}배 반영 · 괄호는 새 에이전트 랜덤 범위</p>
+      <p><b>접속 시간:</b> {(data.schedules || []).map((x) => `${PATTERN_LABEL[x.key] || x.key} ${x.users}명`).join(' · ') || '자료 없음'}</p>
+      <p><b>행동 유형:</b> {(data.behaviorSignals || []).map((x) => `${PATTERN_LABEL[x.key] || x.key} ${x.users}명`).join(' · ') || '자료 없음'}</p>
+      <p><b>자주 간 곳:</b> {(data.favoritePlaces || []).slice(0, 5).map((x) => `${x.place} ${x.users}명/${x.minutes}분`).join(' · ') || '자료 없음'}</p>
+      <p><b>미니게임:</b> {(data.minigames || []).slice(0, 5).map((x) => `${x.game} ${x.count}판`).join(' · ') || '자료 없음'}</p>
+    </div>
   );
 }
 

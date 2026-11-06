@@ -77,6 +77,13 @@ export function paintFarmIsland(m) {
     m.wk[k] = WK.NONE;
     m.gu[k] = -1;
   });
+  // 광장 · 상점 · 빌딩 마당은 칸은 광장(나무 안 남) 그대로 두고 그림만 흙 마당 (world.buildGround groundOverrides · 회색 보도블록이 아스팔트처럼 보였음)
+  (m.groundOverrides ||= []).push({ x0: x - rx - 1, x1: x + rx + 1, z0: z - rz - 1, z1: z + rz + 1, kind: farmGroundKind });
+}
+
+// 농장섬 바닥 그림 종류: 보도블록(plaza) → 흙(path) · 섬 밖은 그대로
+export function farmGroundKind(x, z, orig) {
+  return orig === 'plaza' && onFarmIsland(x, z) ? 'path' : orig;
 }
 
 // 농부 보리: 광장 북쪽(선착장에서 오는 길 옆), 선착장 쪽(−z)을 바라봄

@@ -28,10 +28,12 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 public class AgentController {
 
     private final AgentMind mind;
+    private final HumanBehaviorAnalysis behavior;
     private final AdminGuard admins;
 
-    public AgentController(AgentMind mind, AdminGuard admins) {
+    public AgentController(AgentMind mind, HumanBehaviorAnalysis behavior, AdminGuard admins) {
         this.mind = mind;
+        this.behavior = behavior;
         this.admins = admins;
     }
 
@@ -63,5 +65,11 @@ public class AgentController {
     public Map<String, Object> metrics(@CurrentPlayer PlayerPrincipal me, @RequestParam(defaultValue = "24") int hours) {
         admins.require(me.accountId());
         return mind.metrics(hours);
+    }
+
+    @GetMapping("/api/v1/admin/agents/human-patterns")
+    public Map<String, Object> humanPatterns(@CurrentPlayer PlayerPrincipal me, @RequestParam(defaultValue = "30") int days) {
+        admins.require(me.accountId());
+        return behavior.analyze(days);
     }
 }
