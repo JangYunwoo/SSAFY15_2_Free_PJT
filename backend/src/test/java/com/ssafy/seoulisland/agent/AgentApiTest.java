@@ -2,7 +2,10 @@ package com.ssafy.seoulisland.agent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
 
 import java.util.List;
 import java.util.Map;
@@ -257,16 +260,26 @@ class AgentApiTest {
         when(brain.available()).thenReturn(true);
         when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"그건 좀 웃기다 ㅋㅋ\"}"));
         Res reply = api().send("POST", "/api/v1/agent/chat-reply",
-                Map.of("message", "이거 봤어?", "recentReplies", List.of(),
+                Map.of("message", "이거 봤어?", "speaker", "일반유저", "recentReplies", List.of(),
                         "persona", Map.of("summary", "시끄러운 단골", "speech", "짧은 반말")), agent);
         assertThat(reply.status()).isEqualTo(200);
         assertThat(reply.body()).containsEntry("reply", "그건 좀 웃기다 ㅋㅋ").containsEntry("by", "ai");
+        verify(brain, atLeastOnce()).think(anyString(), argThat(prompt -> prompt.contains("아 그건 좀 웃기네 ㅋㅋ")));
 
         when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"민수 언니 고쳐드릴게요\"}"));
         Res blocked = api().send("POST", "/api/v1/agent/chat-reply",
                 Map.of("message", "고쳐줘", "recentReplies", List.of()), agent);
         assertThat(blocked.body()).containsEntry("by", "rule");
         assertThat(blocked.body().get("reply")).isNull();
+
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of(
+                "{\"a1\":\"오늘 뭐 하지\",\"b1\":\"코엑스나 갈까\",\"a2\":\"ㅇㅋ 가보자\"}"));
+        Res dialogue = api().send("POST", "/api/v1/agent/dialogue",
+                Map.of("self", Map.of("summary", "활발함", "speech", "반말"),
+                        "partner", Map.of("summary", "차분함", "speech", "반말"), "recent", List.of()), agent);
+        assertThat(dialogue.status()).isEqualTo(200);
+        assertThat(dialogue.body()).containsEntry("by", "ai");
+        assertThat(dialogue.list("script")).hasSize(3);
     }
 
     @Test

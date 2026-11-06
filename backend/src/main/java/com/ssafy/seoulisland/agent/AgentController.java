@@ -71,6 +71,12 @@ public class AgentController {
         return mind.chatReply(me.playerId(), req);
     }
 
+    @PostMapping("/api/v1/agent/dialogue")
+    public Map<String, Object> dialogue(@CurrentPlayer PlayerPrincipal me,
+            @RequestBody AgentMind.DialogueRequest req) {
+        return mind.dialogue(me.playerId(), req);
+    }
+
     @GetMapping("/api/v1/agent/control")
     public Map<String, Object> control(@CurrentPlayer PlayerPrincipal me) {
         return mind.consumeControl(me.playerId());

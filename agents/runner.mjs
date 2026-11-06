@@ -30,6 +30,7 @@ import { Farm } from './farm.mjs';
 import { Minigame } from './minigame.mjs';
 import { Social } from './social.mjs';
 import { Chat, replyCandidates } from './chat.mjs';
+import { Dialogues } from './dialogue.mjs';
 import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 
@@ -69,7 +70,7 @@ class Jar {
 }
 
 class Agent {
-  constructor(card, base, password, grid, config = {}, agentNames = []) {
+  constructor(card, base, password, grid, config = {}, agentNames = [], dialogues = null) {
     this.card = card; this.base = base; this.password = password;
     this.who = card.nickname; this.jar = new Jar(); this.csrf = null;
     this.ws = null; this.stopped = false;
@@ -90,8 +91,20 @@ class Agent {
     this.lifeStarted = false;
     this.social = new Social({ card, agentNames, log: (m) => log(this.who, m),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
-    this.chat = new Chat({ card, agentNames, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
+    this.chat = new Chat({ card, agentNames, dialogues, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
+    dialogues?.register(this.who, {
+      card,
+      api: (method, path, body) => this.http(method, path, body),
+      available: () => this.online && !this.away && !this.life.busy && this.ws?.readyState === WebSocket.OPEN
+        && [...this.chat.people.values()].every((name) => this.chat.agentNames.has(name)),
+      send: (text) => {
+        if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'chat', text }));
+        this.chat.sentToday++;
+      },
+      remember: (text) => this.chat.rememberOutgoing(text),
+      recent: () => [...this.chat.recentReplies],
+    });
     this.goals = new Goals({ card, api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
       log: (m) => log(this.who, m), stopped: () => this.stopped });
     this.goalsStarted = false;
@@ -356,13 +369,14 @@ async function main() {
   console.log(`에이전트 ${cards.length}명 → ${base}`);
   const grid = WalkGrid.load(join(HERE, 'data', 'walkgrid.json'));
   const config = existsSync(join(HERE, 'config.json')) ? JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8')) : {};
+  const dialogues = new Dialogues({ log: (message) => log('대화', message) });
   const agents = [];
   const byLogin = new Map();
   const startCard = (card, delay = 0) => {
     if (byLogin.has(card.loginId) || (only.length && !only.includes(card.loginId))) return;
     const names = [...byLogin.values()].map((a) => a.card.nickname).concat(card.nickname);
     for (const a of agents) { a.social.agents.add(card.nickname); a.chat.agentNames.add(card.nickname); }
-    const agent = new Agent(card, base, password, grid, config, names);
+    const agent = new Agent(card, base, password, grid, config, names, dialogues);
     agents.push(agent); byLogin.set(card.loginId, agent);
     sleep(delay).then(() => agent.run()).catch((e) => log(card.nickname, `실행 중단: ${e.message}`));
   };
