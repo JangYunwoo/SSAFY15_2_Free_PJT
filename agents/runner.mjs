@@ -39,6 +39,7 @@ import { Routine } from './routine.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
 import { ResourceLocks } from './scheduler.mjs';
+import { MemoryClient, memoriesOfAction, memoryOfChat, memoryOfGoal } from './memory.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -118,6 +119,7 @@ class Agent {
     this.events = new EventLog({ api: plainApi, log: (m) => log(this.who, m) });
     this.world = new WorldModel({ api: plainApi, log: (m) => log(this.who, m) });
     this.checkpoint = new Checkpoint({ api: plainApi, log: (m) => log(this.who, m) });
+    this.memory = new MemoryClient({ api: plainApi, log: (m) => log(this.who, m) }); // 5단계: 사건 · 관계 · 대화 기억
     this.beats = 0;
     this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
     this.minigame = new Minigame({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
@@ -172,7 +174,15 @@ class Agent {
       if (type) this.events.emit(type, { payload: compactInfo(info), participants: info?.names ?? [], place: this.wander.place,
         correlationId: this.life.action?.key ?? null });
     };
+    this.goals.onDone = (actionId, summary) => { const m = memoryOfGoal(actionId, summary); if (m) this.memory.remember(...m); };
+    this.chat.onHeard = (speaker, text) => {
+      if (this.agentNames.has(speaker)) return; // 에이전트끼리 대화는 8단계에서 양쪽 기억으로
+      const m = memoryOfChat(speaker, text, this.card.nickname);
+      if (m) this.memory.remember(...m);
+    };
     this.life.onAction = (activity, action, result, ok) => {
+      const names = (this.life.task?.args?.plan?.names ?? []).filter((n) => n !== this.who);
+      for (const m of memoriesOfAction(activity, result, { names })) this.memory.remember(...m);
       this.events.emit(ok ? 'action.done' : 'action.failed', {
         payload: { activity, failure: ok ? null : result?.failure ?? 'FAILED', coins: Number.isFinite(result?.coins) ? result.coins : null },
         place: this.wander.place, result: ok ? 'ok' : 'failed', correlationId: action?.key ?? null,
@@ -438,6 +448,7 @@ class Agent {
           await this.http('POST', '/api/v1/agent/heartbeat', body);
           await this.tracker.flush(); // 서버가 잠깐 죽었던 동안 쌓인 행동 기록을 같은 키로 다시
           await this.events.flush();
+          await this.memory.flush();
           this.beats++;
           if (this.beats % 2 === 0) await this.checkpoint.save(this.life.snapshot());
           if (this.beats % 5 === 1) {

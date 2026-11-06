@@ -111,6 +111,7 @@ export class Goals {
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: action.id, coins: result?.ok ? -Number(result.json?.price ?? result.json?.paid ?? 0) : 0, count: 1, summary }).catch(() => null);
     if (d?.json?.id) await this.api('POST', `/api/v1/agent/decisions/${d.json.id}/result`, { result: summary }).catch(() => null);
     this.log(`큰 결정: ${summary}`);
+    if (result?.ok) this.onDone?.(action.id, summary);
     return { action: action.id, result };
   }
 }
