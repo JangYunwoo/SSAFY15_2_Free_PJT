@@ -172,6 +172,14 @@ export default function Npc() {
   );
 }
 
+/** 지금 하는 일: 가장 최근 판단이 아직 끝나지 않았으면 그것, 끝났으면 쉬는 중 */
+function nowDoing(agent) {
+  const d = (agent.decisions || [])[0];
+  if (!d) return '아직 없음';
+  if (d.result) return `쉬는 중 (방금 ${d.picked} 끝냄)`;
+  return `${d.picked} — ${d.reason} (${when(d.at)}부터)`;
+}
+
 function AgentUsersLog() {
   const [data, setData] = useState(null);
   const [metrics, setMetrics] = useState(null);
@@ -217,6 +225,7 @@ function AgentUsersLog() {
       {!data ? <p className="muted">불러오는 중…</p> : data.agents.length === 0 ? <p className="muted">설정된 에이전트 계정이 없어요.</p> : data.agents.map((agent) => (
         <div key={agent.playerId} className="card">
           <h4>{agent.nickname} <small className="muted">{agent.coins ?? 0}냥 · 사람다움 {metrics?.agents?.find((x) => x.playerId === agent.playerId)?.humanLikeScore ?? '-'}점</small></h4>
+          <p><b>꿈:</b> {agent.wish || '아직 모름'} · <b>지금 하는 일:</b> {nowDoing(agent)}</p>
           <p><b>성향:</b> {Object.entries(agent.control?.stats || {}).map(([k, v]) => `${PATTERN_LABEL[k] || k} ${v}`).join(' · ') || '카드 기본값'}</p>
           <div className="row"><span className="muted">행동 지시:</span>{['fishing', 'explore', 'chat', 'home'].map((x) => (
             <button type="button" className="ghost" key={x} onClick={() => force(agent, x)}>{x}</button>
