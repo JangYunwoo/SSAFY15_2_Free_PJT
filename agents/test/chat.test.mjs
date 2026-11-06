@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Chat, chatCandidates } from '../chat.mjs';
+import { Chat, chatCandidates, replyCandidates, replyDelayMs } from '../chat.mjs';
 
 const cards = {
   loud: { summary: '시끄러운 단골', talk: 90, speech: '반말, ㅋㅋ 많음', wish: '슈퍼카', likes: ['fishing'] },
@@ -42,4 +42,28 @@ test('다른 에이전트는 사람 수에서 제외한다', () => {
   const c = new Chat({ card: cards.loud, api: async () => ({}), send: () => {}, agentNames: ['와카치카'], rng: () => 0 });
   c.onMessage({ t: 'welcome', players: [{ id: 'a', name: '와카치카' }, { id: 'u', name: '민수' }] });
   assert.equal([...c.people.values()].filter((x) => !c.agentNames.has(x)).length, 1);
+});
+
+test('NPC 친구끼리는 빠르고 유저에게는 천천히 답한다', () => {
+  assert.equal(replyDelayMs(true, () => 0), 1000);
+  assert.equal(replyDelayMs(true, () => 1), 4000);
+  assert.equal(replyDelayMs(false, () => 0), 3000);
+  assert.equal(replyDelayMs(false, () => 1), 15000);
+});
+
+test('인사·현재 행동·위치·낚시 같은 간단한 말에 성격대로 답한다', () => {
+  assert.match(replyCandidates(cards.polite, '뭐 하고 있어?', '민수')[0], /요/);
+  assert.match(replyCandidates(cards.loud, '안녕 돼산', '민수')[0], /민수/);
+  assert.ok(replyCandidates(cards.quiet, '낚시해?').length >= 3);
+});
+
+test('호명된 질문에 답하고 최근 답변을 기억한다', async () => {
+  const sent = [];
+  const c = new Chat({ card: { ...cards.loud, nickname: '돼산' }, agentNames: ['와카치카'], api: async () => ({ ok: false }),
+    send: (m) => sent.push(m), rng: () => 0, sleep: async () => {} });
+  c.onMessage({ t: 'welcome', you: 'me', players: [{ id: 'u', name: '민수' }] });
+  c.onMessage({ t: 'chat', id: 'u', text: '돼산 뭐해?' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sent[0].t, 'chat');
+  assert.equal(c.recentReplies.length, 1);
 });

@@ -3,6 +3,22 @@
 
 const DAY_MS = 24 * 60 * 60_000;
 const MAX_PER_DAY = 30;
+const REPLY_LIMIT = 8;
+
+export function replyDelayMs(isAgent, rng = Math.random) {
+  const [min, max] = isAgent ? [1000, 4000] : [3000, 15000];
+  return min + (max - min) * rng();
+}
+
+export function replyCandidates(card, text, speaker = '친구') {
+  const polite = /존댓말/.test(card.speech || '');
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (/안녕|ㅎㅇ|반가/.test(t)) return polite ? [`${speaker}님 안녕하세요 ㅎㅎ`, '안녕하세요! 반가워요.', '네, 여기 있어요 ㅎㅎ'] : [`${speaker} ㅎㅇ`, '오 반가워 ㅋㅋ', '나 여기 있음'];
+  if (/뭐 ?해|뭐하|하는 중/.test(t)) return polite ? ['지금 섬을 둘러보는 중이에요.', '잠깐 쉬다가 다시 돌아다니려고요.', '오늘 할 일을 고르고 있어요.'] : ['지금 섬 구경 중', '좀 쉬다가 돌아다니려고', '오늘 뭐 할지 보는 중 ㅋㅋ'];
+  if (/어디|위치/.test(t)) return polite ? ['지금 섬에 있어요.', '근처를 걷고 있어요.', '조금 돌아다니는 중이에요.'] : ['지금 섬에 있어', '근처 걷는 중', '조금 돌아다니는 중이야'];
+  if (/낚시/.test(t)) return polite ? ['낚시는 가끔 천천히 하고 있어요.', '오늘은 다른 것도 해 보려고요.', '물고기 모이면 노량진에 가요.'] : ['낚시도 가끔 하지', '오늘은 다른 것도 해 보려고', '잡히면 노량진 가야지 ㅋㅋ'];
+  return polite ? ['그렇군요 ㅎㅎ', '조금 생각해 볼게요.', '응, 이야기 들었어요.'] : ['오 그렇구나', '음 생각해볼게', 'ㅇㅇ 들었어'];
+}
 
 export function chatCandidates(card, context = {}) {
   const wish = card.wish || '하고 싶은 일';
@@ -20,14 +36,17 @@ export function chatCandidates(card, context = {}) {
 }
 
 export class Chat {
-  constructor({ card, api, send, agentNames = [], rng = Math.random, now = () => Date.now(), log = () => {} }) {
-    Object.assign(this, { card, api, send, rng, now, log });
+  constructor({ card, api, send, agentNames = [], rng = Math.random, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {} }) {
+    Object.assign(this, { card, api, send, rng, now, sleep, log });
     this.agentNames = new Set(agentNames);
     this.people = new Map();
     this.dayStarted = now();
     this.sentToday = 0;
     this.lastEvent = null;
     this.sending = false;
+    this.me = null;
+    this.recentReplies = [];
+    this.replying = new Set();
     this.nextAt = now() + this.interval();
   }
 
@@ -41,10 +60,42 @@ export class Chat {
 
   onMessage(m) {
     if (m.t === 'welcome') {
+      this.me = m.you;
       this.people.clear();
       for (const p of m.players || []) if (p?.id && p?.name) this.people.set(p.id, p.name);
     } else if (m.t === 'join' && (m.p?.name || m.name)) this.people.set(m.p?.id ?? m.id, m.p?.name ?? m.name);
     else if (m.t === 'leave') this.people.delete(m.id);
+    else if (m.t === 'chat' && m.id && m.id !== this.me) this.maybeReply(m);
+  }
+
+  maybeReply(m) {
+    const speaker = this.people.get(m.id);
+    if (!speaker || this.replying.has(m.id)) return;
+    const text = String(m.text || '');
+    const direct = text.includes(this.card.nickname || '');
+    const simple = /안녕|ㅎㅇ|반가|뭐 ?해|뭐하|어디|위치|낚시/.test(text);
+    if (!direct && (!simple || this.rng() > 0.25)) return;
+    this.replying.add(m.id);
+    const isAgent = this.agentNames.has(speaker);
+    this.sleep(replyDelayMs(isAgent, this.rng)).then(() => this.reply(text, speaker, isAgent))
+      .finally(() => this.replying.delete(m.id));
+  }
+
+  async reply(text, speaker, isAgent = false) {
+    let choices = replyCandidates(this.card, text, speaker).filter((x) => !this.recentReplies.includes(x));
+    if (!choices.length) choices = replyCandidates(this.card, text, speaker).slice(0, 1);
+    choices = choices.slice(0, 3);
+    const candidates = choices.map((about, i) => ({ id: `reply_${i + 1}`, about }));
+    const r = await this.api('POST', '/api/v1/agent/decide', {
+      candidates, rulePick: 'reply_1', ruleWhy: `${isAgent ? 'NPC 친구' : '유저'}의 짧은 말에 자연스럽게 답한다`,
+      state: { speakerType: isAgent ? 'agent' : 'human', messageKind: 'simple' },
+      persona: { summary: this.card.summary, speech: this.card.speech, risk: this.card.risk, saving: this.card.saving, likes: this.card.likes, wish: this.card.wish },
+    }).catch(() => null);
+    const answer = (candidates.find((x) => x.id === r?.json?.pick) ?? candidates[0]).about.slice(0, 80);
+    this.send({ t: 'chat', text: answer });
+    this.recentReplies.push(answer); if (this.recentReplies.length > REPLY_LIMIT) this.recentReplies.shift();
+    this.sentToday++;
+    return answer;
   }
 
   event(kind) { this.lastEvent = kind; }
