@@ -11,8 +11,8 @@ import {
   FARM_DECOR_FIELD, FARM_COOP_YARD, FARM_PEN, farmCountrysideColliders,
 } from '../src/game/farmIslandCountryside.js';
 import { FARM_NIGHT_LAMPS, farmLightColliders } from '../src/game/farmIslandLights.js';
-import { FARM_BRIDGES, FARM_ARCH_BRIDGE, FARM_WOOD_BRIDGE, FARM_STONE_PATHS, farmBridgeY, bridgeWalkRects, bridgeColliders, stonesAlong } from '../src/game/farmIslandRiver.js';
-import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
+import { FARM_BRIDGES, FARM_ARCH_BRIDGE, FARM_WOOD_BRIDGE, FARM_STONE_PATHS, farmBridgeY, bridgeWalkRects, bridgeColliders, stonesAlong, bankDecor } from '../src/game/farmIslandRiver.js';
+import { groundMasks, surfacePassable, visibleTerrain } from '../src/game/terrainSurface.js';
 import { islandPierLayout } from '../src/game/islandPier.js';
 
 const m = new SeoulMap();
@@ -111,4 +111,23 @@ test('강 건너편(과수원 · 풍차)은 다리로만 갈 수 있음', () => 
   }
   const { land: [lx, lz] } = islandPierLayout(FARM_PIER);
   assert.equal(withBridges(lx, lz + 1), true, '선착장에서 광장까지는 그대로');
+});
+
+test('물 위로 떠 보이는 것 없음: 둑 꾸밈 · 돌길 · 소품 · 가로등은 그려진 땅 위 · 연잎만 수면', () => {
+  const { land, stream } = groundMasks(m);
+  const ground = (x, z, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, r * 0.7], [-r * 0.7, r * 0.7], [r * 0.7, -r * 0.7], [-r * 0.7, -r * 0.7]].every(([dx, dz]) => visibleTerrain(m, land, stream, x + dx, z + dz));
+  const deco = bankDecor();
+  assert.ok(deco.filter((d) => d.kind !== 'lily').length >= 30, '둑 꾸밈이 충분함');
+  for (const d of deco) {
+    if (d.kind === 'lily') assert.equal(visibleTerrain(m, land, stream, d.x, d.z), false, `연잎 [${d.x.toFixed(1)}, ${d.z.toFixed(1)}] 물 위`);
+    else assert.ok(ground(d.x, d.z, 0.35), `${d.kind} [${d.x.toFixed(1)}, ${d.z.toFixed(1)}] 가 물 위에 뜸`);
+  }
+  for (const p of FARM_STONE_PATHS) for (const [x, z] of stonesAlong(p.pts)) assert.ok(ground(x, z, 0.28), `${p.name} 돌 [${x.toFixed(1)}, ${z.toFixed(1)}] 물 위`);
+  const spots = [
+    ...FARM_DECOR_PROPS.map((p) => [p.kind, p.x, p.z, p.r]), ...FARM_DECOR_LAMPS.map((l) => ['lamp', l.x, l.z, 0.3]), ...FARM_NIGHT_LAMPS.map((l) => [l.id, l.x, l.z, 0.3]),
+    ['windmill', FARM_WINDMILL.x, FARM_WINDMILL.z, FARM_WINDMILL.r + 1.1], ['silo', FARM_SILO.x, FARM_SILO.z, FARM_SILO.r], ...FARM_HAY.map((h) => ['hay', h.x, h.z, h.r]),
+    ...FARM_HIVES.map((h) => ['hive', h.x, h.z, h.r + 0.5]), ...FARM_ORCHARD.map((t) => ['tree', t.x, t.z, 1.3]), ...FARM_CRATES.map((c) => ['crate', c.x, c.z, c.r]),
+    ...FARM_BRIDGES.flatMap((b) => [b.x0 + 0.15, b.x1 - 0.15].flatMap((x) => [-1, 1].map((s) => ['다리 끝 기둥', x, b.z + s * (b.hw - 0.06), 0.15]))),
+  ];
+  for (const [name, x, z, r] of spots) assert.ok(ground(x, z, r), `${name} [${x}, ${z}] 가 물 위에 뜸`);
 });

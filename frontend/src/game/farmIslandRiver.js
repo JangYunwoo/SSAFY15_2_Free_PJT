@@ -3,7 +3,7 @@
 //   물 칸은 farmIsland.js (FARM_RIVER_LINE · 지천 물 WK.STREAM) — 여기는 그 위 모양
 //   아치 돌다리: 광장 서쪽 → 하천 건너 벌통 · 꽃밭 · 과수원 (동서 · 걷는 판 + 아치 높이)
 //   나무다리: 빌딩 마당 서쪽 → 하천 건너 풍차 (낮은 판자 다리 · 물속 말뚝)
-//   둑: 갈대 · 부들 · 물가 돌 · 연잎 · 꽃 / 돌길: 땅 위 징검돌 (아치 → 광장 → 두 다리 · 연못 · 밭 · 닭장 · 양 목장 · 상점 문)
+//   둑: 갈대 · 부들 · 꽃 (그려진 물가 밖 땅 위) · 연잎 (수면) / 돌길: 땅 위 동글한 회색 징검돌 (아치 → 광장 → 두 다리 · 연못 · 밭 · 닭장 · 양 목장 · 상점 문)
 //  걸어서 건넘: world.walkRects + world.groundY (다리 위는 다리 높이 — changpowonScene 아치 다리와 같은 방식)
 // ============================================================
 import { Merger, vcMat } from './city.js';
@@ -60,7 +60,7 @@ export function stonesAlong(pts, step = 0.62) {
   return out;
 }
 
-const STONE = ['#d9d4c9', '#c9c3b6', '#e3ded4'], STONE_DK = '#a39c8e', ROCK = ['#9c978f', '#8a867f', '#aaa59c'];
+const STONE = ['#d9d4c9', '#c9c3b6', '#e3ded4'], PEBBLE = ['#8e959c', '#a3aab0', '#7f868d']; // 다리 돌 · 징검돌 (회색)
 const WOOD = '#b9834e', WOOD_DK = '#8a5a32', WOOD_LT = '#c99462', LEAF = '#4f9a3a', LEAF_DK = '#3f8530';
 
 export function buildFarmRiver(world) {
@@ -69,8 +69,8 @@ export function buildFarmRiver(world) {
   woodBridge(M);
   banks(M, r);
   for (const p of FARM_STONE_PATHS) for (const [x, z, k] of stonesAlong(p.pts)) {
-    M.box(0.42 + (k % 3) * 0.06, 0.05, 0.34 + (k % 2) * 0.05, STONE[k % 3], x, 0.025, z, k * 0.7);
-    if (k % 3 === 0) leafTuft(M, x + 0.28, 0.01, z + 0.12, 0.9, r, 3); // 돌 사이 풀
+    steppingStone(M, x, z, k);
+    if (k % 3 === 0) leafTuft(M, x + 0.3, 0.01, z + 0.14, 0.9, r, 3); // 돌 사이 풀
   }
   const mesh = M.build(vcMat()); mesh.name = 'farm-island-river'; mesh.castShadow = true; mesh.receiveShadow = true;
   world.scene.add(mesh);
@@ -114,7 +114,6 @@ function archBridge(M, world) {
     bloom(M, s > 0 ? 'cosmos' : 'tulip', x, z, 0.6, r, 0.8, 0.4);
     leafTuft(M, x, 0.8, z, 0.9, r, 4);
   }
-  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) M.sphere(0.12 + k * 0.03, ROCK[k], c + s * (R + 0.35) + k * 0.12 * s, RIVER_WATER_Y + 0.12, b.z + (k - 1) * 0.5, 1.3, 0.6, 1); // 다리 발치 돌
 }
 
 // 나무다리: 낮게 휜 판자 + 가로대 · 물속 말뚝 · 양옆 통나무 난간 · 끝에 밧줄 감은 기둥
@@ -143,27 +142,50 @@ function woodBridge(M) {
   }
 }
 
-// 둑 꾸밈: 물가 돌 · 갈대 · 부들 무리 · 연잎 · 둑 꽃 (다리 · 돌길 자리는 비움)
-function banks(M, r) {
-  const L = FARM_RIVER_LINE, nearBridge = (x, z) => FARM_BRIDGES.some((b) => Math.abs(z - b.z) < b.hw + 0.9 && x > b.x0 - 0.6 && x < b.x1 + 0.6);
+// 동글한 회색 징검돌: 납작한 둥근 돌 (조금씩 다른 크기 · 타원) + 윗면 밝은 테
+function steppingStone(M, x, z, k) {
+  const r = 0.2 + (k % 3) * 0.03, sx = 1 + (k % 2) * 0.18, sz = 1.12 - (k % 3) * 0.07;
+  M.cyl(r, r + 0.03, 0.07, PEBBLE[k % 3], x, 0.035, z, 14, sx, sz);
+  M.sphere(r * 0.94, PEBBLE[(k + 1) % 3], x, 0.06, z, sx, 0.3, sz); // 볼록한 윗면
+}
+
+// 둑 꾸밈 자리: 갈대 · 부들 무리 · 둑 꽃 (그려지는 물가 밖 땅 위) · 연잎 (물 한가운데 수면 위)
+//  물가 그림은 지천 부드러운 테두리라 가운데 줄에서 1.1 ~ 1.85칸 사이 → 둑 꾸밈은 BANK_D 칸 밖 (tests/farmIslandRiver.test.js 가 그려진 땅 위인지 봄)
+export const BANK_D = 2.25;
+export function bankDecor() {
+  const L = FARM_RIVER_LINE, out = [], nearBridge = (x, z) => FARM_BRIDGES.some((b) => Math.abs(z - b.z) < b.hw + 1.2 && x > b.x0 - 0.8 && x < b.x1 + 0.8);
   for (let i = 1; i + 1 < L.length; i += 2) {
     const [x, z] = L[i], [nx, nz] = L[i + 1], len = Math.hypot(nx - x, nz - z) || 1, px = -(nz - z) / len, pz = (nx - x) / len; // 둑 쪽 방향 (가운데 줄에 수직)
     for (const s of [-1, 1]) {
-      const bx = x + px * s * (FARM_RIVER_HALF + 0.25), bz = z + pz * s * (FARM_RIVER_HALF + 0.25);
-      if (!onFarmIsland(bx, bz) || nearBridge(bx, bz) || Math.hypot((bx - CX) / FARM_ISLAND.rx, (bz - FARM_ISLAND.z) / FARM_ISLAND.rz) > 0.9) continue;
       const k = (i * 3 + (s > 0 ? 1 : 0)) % 9;
-      if (k < 2) M.sphere(0.16 + (k % 2) * 0.06, ROCK[k % 3], bx - px * s * 0.35, -0.02, bz - pz * s * 0.35, 1.3, 0.55, 1); // 물가 돌
-      else if (k < 5) for (let j = 0; j < 4; j++) { // 갈대 · 부들
-        const ex = bx + (j - 1.5) * 0.11, ez = bz + (j % 2) * 0.1, hh = 0.55 + ((j * 7 + i) % 4) * 0.12;
-        M.box(0.03, hh, 0.03, LEAF_DK, ex, hh / 2 - 0.05, ez);
-        if (j % 2 === 0) M.sphere(0.045, '#8a5a32', ex, hh, ez, 1, 2.2, 1);
+      if (k === 6) { // 연잎: 물 한가운데 (수면 위)
+        const lx = x + px * s * 0.45, lz = z + pz * s * 0.45;
+        if (onFarmIsland(lx, lz) && !nearBridge(lx, lz) && Math.hypot((lx - CX) / FARM_ISLAND.rx, (lz - FARM_ISLAND.z) / FARM_ISLAND.rz) < 0.9) out.push({ kind: 'lily', x: lx, z: lz, i });
+        continue;
+      }
+      if (k < 2) continue; // 빈 둑 (잔디만)
+      const bx = x + px * s * BANK_D, bz = z + pz * s * BANK_D;
+      if (!onFarmIsland(bx, bz) || nearBridge(bx, bz) || farmRiverDist(bx, bz) < BANK_D - 0.05 || Math.hypot((bx - CX) / FARM_ISLAND.rx, (bz - FARM_ISLAND.z) / FARM_ISLAND.rz) > 0.88) continue;
+      out.push({ kind: k < 5 ? 'reeds' : 'flower', x: bx, z: bz, i });
+    }
+  }
+  return out;
+}
+
+function banks(M, r) {
+  for (const d of bankDecor()) {
+    if (d.kind === 'lily') {
+      M.cyl(0.24, 0.24, 0.015, '#6fbf4a', d.x, RIVER_WATER_Y + 0.01, d.z, 12);
+      M.box(0.24, 0.016, 0.05, '#5aa6d6', d.x + 0.1, RIVER_WATER_Y + 0.012, d.z, d.i); // 연잎 홈
+      if (d.i % 4 === 1) for (let k = 0; k < 5; k++) { const a = k * 1.26; M.sphere(0.04, '#ff8fb1', d.x + Math.cos(a) * 0.05, RIVER_WATER_Y + 0.05, d.z + Math.sin(a) * 0.05, 1, 0.6, 1.3); }
+    } else if (d.kind === 'reeds') {
+      for (let j = 0; j < 5; j++) { // 갈대 · 부들 무리 (밑동이 땅에 닿음)
+        const ex = d.x + (j - 2) * 0.1, ez = d.z + (j % 2) * 0.1, hh = 0.5 + ((j * 7 + d.i) % 4) * 0.12;
+        M.box(0.03, hh, 0.03, LEAF_DK, ex, hh / 2, ez);
+        if (j % 2 === 0) M.sphere(0.045, '#8a5a32', ex, hh + 0.02, ez, 1, 2.2, 1);
         else M.box(0.02, hh * 0.7, 0.05, LEAF, ex + 0.04, hh * 0.35, ez, 0, 0, 0.25);
       }
-      else if (k === 6 && farmRiverDist(x, z) < 0.2) { // 연잎 (물 위)
-        const lx = x + px * s * 0.5, lz = z + pz * s * 0.5;
-        M.cyl(0.24, 0.24, 0.015, '#6fbf4a', lx, RIVER_WATER_Y + 0.02, lz, 12);
-        if (i % 4 === 1) { M.sphere(0.05, '#ff8fb1', lx + 0.06, RIVER_WATER_Y + 0.08, lz, 1, 0.6, 1.3); }
-      } else bloom(M, ['cosmos', 'anemone', 'hyacinth', 'lily'][i % 4], bx + px * s * 0.25, bz + pz * s * 0.25, 1.05, r);
-    }
+      leafTuft(M, d.x, 0.01, d.z, 1.3, r, 5);
+    } else bloom(M, ['cosmos', 'anemone', 'hyacinth', 'lily'][d.i % 4], d.x, d.z, 1.05, r);
   }
 }
