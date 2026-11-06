@@ -292,6 +292,9 @@ test('에이전트 전용 화면에서 판단과 일기를 본다', () => {
   assert.match(src, /\/admin\/agents\/\$\{agent\.playerId\}\/control/);
   assert.match(src, /에이전트 추가/);
   assert.match(src, /call\('POST', '\/admin\/agents'/);
+  assert.match(src, /\/admin\/agents\/\$\{agent\.playerId\}\/chat-feedback/);
+  assert.match(src, /좋아요/);
+  assert.match(src, /싫어요/);
   const npc = readFileSync(new URL('../admin/Npc.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(npc, /AgentUsersLog|\/admin\/agents\?limit=20/);
 });

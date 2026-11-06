@@ -133,6 +133,17 @@ public class AgentController {
         return result;
     }
 
+    @AdminWrite("AGENT_CHAT_FEEDBACK")
+    @PostMapping("/api/v1/admin/agents/{playerId}/chat-feedback")
+    public Map<String, Object> chatFeedback(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId,
+            @RequestBody AgentMind.ChatFeedbackRequest req) {
+        admins.require(me.accountId());
+        String reason = reason(req == null ? null : req.reason());
+        Map<String, Object> result = mind.chatFeedback(playerId, me.playerId(), req);
+        audit.record(me.playerId(), "AGENT_CHAT_FEEDBACK", "PLAYER", playerId, reason, result);
+        return result;
+    }
+
     private static String reason(String value) {
         String reason = value == null ? "" : value.strip();
         if (reason.length() < 2 || reason.length() > 500)

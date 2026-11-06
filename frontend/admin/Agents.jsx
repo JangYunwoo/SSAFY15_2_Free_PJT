@@ -99,6 +99,12 @@ function AgentUsersLog() {
     if (!reason || reason.trim().length < 2) return;
     call('POST', `/admin/agents/${agent.playerId}/control`, { activity: 'auto', stats, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
   };
+  const rateChat = async (agent, text, positive) => {
+    const reason = await askText(`${agent.nickname}의 이 말을 ${positive ? '좋아요' : '싫어요'}로 평가하는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/agents/${agent.playerId}/chat-feedback`, { text, positive, reason: reason.trim() })
+      .then(load).catch((e) => setError(why(e)));
+  };
   return (
     <>
       <h3>AI 에이전트 유저</h3>
@@ -149,6 +155,13 @@ function AgentUsersLog() {
             ))}</tbody>
           </table>
           <p className="muted">최근 일기: {(agent.journal || []).slice(0, 5).map((j) => j.summary).join(' · ') || '없음'}</p>
+          {(agent.journal || []).filter((j) => j.kind === 'chat').slice(0, 5).map((j) => (
+            <div className="row" key={j.id}>
+              <span className="muted">{j.summary}</span>
+              <button type="button" className="ghost" aria-label={`${j.summary} 좋아요`} onClick={() => rateChat(agent, j.summary, true)}>👍</button>
+              <button type="button" className="ghost" aria-label={`${j.summary} 싫어요`} onClick={() => rateChat(agent, j.summary, false)}>👎</button>
+            </div>
+          ))}
           <p className="muted">7일 활동: {(agent.stats || []).map((s) => `${s.activity} ${s.times}번`).join(' · ') || '없음'}</p>
         </div>
       ))}
