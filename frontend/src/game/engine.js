@@ -4141,7 +4141,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (storyTutorial) ui.set({ storyMapTutorial: null });
     const name = storyTutorial ? '레미 · 홍대 코인노래방' : place.name;
     const result = startNavigationTo(automatic && !storyTutorial ? place : { x: place.x, z: place.z, name, id: place.id }, automatic);
-    if (!result.ok && storyTutorial) ui.set({ storyMapTutorial });
+    if (!result.ok && storyTutorial) ui.set({ storyMapTutorial: storyTutorial });
     return result;
   }
   function startNavigation(id) { return startPlaceNavigation(id, false); }

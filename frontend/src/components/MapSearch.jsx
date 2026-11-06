@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useUi } from '../game/ui.js';
+import { useI18n } from '../i18n.js';
+import { englishContent, localizePlace } from '../i18n/content.js';
 
 export default function MapSearch({ engine }) {
   const { language, t } = useI18n();

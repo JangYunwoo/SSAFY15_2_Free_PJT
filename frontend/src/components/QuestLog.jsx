@@ -4,6 +4,8 @@ import { sfx } from '../game/sfx.js';
 import { questApi, newKey } from '../api/questApi.js';
 import { questState, remaining } from '../game/storyQuest.js';
 import { QUEST_LOG_TABS } from '../game/questLogTabs.js';
+import { localizedErrorMessage, useI18n } from '../i18n.js';
+import { englishContent, localizeQuest } from '../i18n/content.js';
 
 // 📖 퀘스트 수첩: 수락·진행·완료 장소 확인과 지도·길 안내·자동이동
 //  HUD 📖 퀘스트 버튼·진행 표시를 누르거나 Q 키로 열고 Esc·Q 로 닫음 · ui.questLog = { tab }
