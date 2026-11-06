@@ -7,6 +7,7 @@ import { shopFront, FRONTS } from './shopFront.js';
 import { buildFarmIslandDecor } from './farmIslandDecor.js';
 import { buildFarmCountryside } from './farmIslandCountryside.js';
 import { buildFarmIslandLights } from './farmIslandLights.js';
+import { buildFarmRiver } from './farmIslandRiver.js';
 import { FARM_PIER, FARM_PLAZA, FARM_TOWER, FARM_TOWER_DOOR, FARM_SHOP, FARM_SHOP_DOOR, FARM_SHOW_FIELD, FARM_SHOW_CAMERA } from './farmIsland.js';
 
 const WALL = '#f4efe2', TRIM = '#6E9E3A', GLASS = '#bfe6f7', FRAME = '#8a5a32';
@@ -35,6 +36,7 @@ export function buildFarmIsland(world) {
   buildFarmIslandDecor(world); // 울타리 · 아치 · 장터 가판대 · 우물 · 벤치 · 수레 (farmIslandDecor.js)
   buildFarmCountryside(world); // 풍차 · 과수원 · 장식 밭 · 닭장 · 양 목장 · 연못 · 사일로 (farmIslandCountryside.js)
   buildFarmIslandLights(world); // 밤 가로등 · 광장 꼬마전구 줄 (farmIslandLights.js)
+  buildFarmRiver(world); // 하천 다리 둘 · 둑 · 돌길 (farmIslandRiver.js · 물 칸은 farmIsland.js)
 
   // 지도 · 장소 라벨 · 검색용 핀 (광장 가운데)
   const px = (FARM_PLAZA.x0 + FARM_PLAZA.x1) / 2, pz = (FARM_PLAZA.z0 + FARM_PLAZA.z1) / 2;
@@ -49,12 +51,13 @@ export function buildFarmIsland(world) {
 }
 
 // 농장 상점: 빨간 박공지붕 헛간 + 줄무늬 차양 + 채소 상자. 문 앞 E → 가게 안(farmShop.js, engine.enterShop)
+//  선착장 흙길 동쪽 · 정면이 길 쪽(−x)
 function buildFarmShop(world) {
   const { x, z, w, d, h } = FARM_SHOP, s = world.scene;
   const g = new THREE.Group(); g.name = 'farm-shop'; g.position.set(x, 0, z); s.add(g);
   // 동숲 상점 느낌 (shopFront.js): 크림 벽 · 빨간 금속 지붕 · 아치 간판 · 초록 줄무늬 차양 · 나무 데크 · 창에 채소
-  //  키트는 정면이 +z 라 90° 돌려 정면을 +x(광장 쪽)로 · 키트의 폭 = d(z 방향), 깊이 = w(x 방향)
-  const front = new THREE.Group(); front.rotation.y = Math.PI / 2; g.add(front);
+  //  키트는 정면이 +z 라 −90° 돌려 정면을 −x(흙길 쪽)로 · 키트의 폭 = d(z 방향), 깊이 = w(x 방향)
+  const front = new THREE.Group(); front.rotation.y = -Math.PI / 2; g.add(front);
   const M = new Merger(), add = (o) => front.add(o);
   shopFront(M, add, {
     w: d, d: w, h: h - 0.2, wall: '#f7e9cf', wainscot: '#e6c99a', roof: '#c8553d', seam: '#9e3f2c',
@@ -63,18 +66,18 @@ function buildFarmShop(world) {
     items: [[['#e8413a', 'ball'], ['#9ad65a', 'ball'], ['#ff9e3d', 'ball']], [['#9ad65a', 'box'], ['#e8413a', 'box'], ['#ffd166', 'ball']]],
   });
   front.add(M.build(vcMat()));
-  const fx = w / 2;                                                               // 정면 = +x
+  const fx = -w / 2;                                                              // 정면 = −x
   // 문 옆 채소 상자 (밖에서 보이는 진열)
   for (const [sz, c] of [[-2.2, '#e8413a'], [2.2, '#9ad65a']]) {
-    box(0.8, 0.45, 0.8, '#c98a5b', fx + 0.8, 0.22, sz, g);
-    box(0.65, 0.2, 0.65, c, fx + 0.8, 0.52, sz, g);
-    world.addCollider({ type: 'c', x: x + fx + 0.8, z: z + sz, r: 0.45 });
+    box(0.8, 0.45, 0.8, '#c98a5b', fx - 0.8, 0.22, sz, g);
+    box(0.65, 0.2, 0.65, c, fx - 0.8, 0.52, sz, g);
+    world.addCollider({ type: 'c', x: x + fx - 0.8, z: z + sz, r: 0.45 });
   }
   for (const o of g.children) { o.castShadow = true; o.receiveShadow = true; }
   world.addCollider({ type: 'r', x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 });
   world.signSpots.push({ x, z, r: Math.hypot(w, d) / 2 + 0.5 });
   world.interactables.push({ x: FARM_SHOP_DOOR.x, z: FARM_SHOP_DOOR.z, r: 1.5, label: '농장 상점 들어가기', kind: 'shop', shop: 'farmshop',
-    ret: [FARM_SHOP_DOOR.retX, FARM_SHOP_DOOR.z], retYaw: Math.PI / 2 }); // 나오면 광장(+x) 쪽을 봄
+    ret: [FARM_SHOP_DOOR.retX, FARM_SHOP_DOOR.z], retYaw: -Math.PI / 2 }); // 나오면 흙길(−x) 쪽을 봄
 }
 
 // 농장 빌딩: 층마다 크림색 벽 + 앞뒤 유리창(안의 초록 텃밭이 비침) + 초록 띠, 꼭대기 유리 온실 지붕

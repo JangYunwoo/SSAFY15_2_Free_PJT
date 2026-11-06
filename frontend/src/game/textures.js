@@ -44,6 +44,7 @@ export const GROUND = {
   grass: '#68b947', grassLt: '#80c95c', grassDk: '#529e39',
   sand: '#f2cf86', sandDk: '#e0b35e',
   path: '#e4b273', pathDk: '#cd9550',
+  dirt: '#d6a46c', dirtDk: '#c28c55', dirtLt: '#e6bf8c', // 흙길 (무늬 없음 · 농장섬 입구)
   soil: '#b8733f', soilDk: '#965730',
   brickGray: '#d5d4d0', // 밝은 회색 벽돌 바닥 (반포한강공원 · 무늬는 셰이더 groundDetail.brick)
   plaza: '#ecdabb', plazaLine: 'rgba(140,100,62,0.24)', // 보도블록: 연한 돌 바닥 + 옅은 줄눈 (예전 분홍 체크무늬는 뺌)
