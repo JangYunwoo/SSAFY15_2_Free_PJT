@@ -41,6 +41,7 @@ import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs'
 import { ResourceLocks } from './scheduler.mjs';
 import { MemoryClient, memoriesOfAction, memoryOfChat, memoryOfGoal } from './memory.mjs';
 import { Planner } from './planner.mjs';
+import { StoryOrchestrator } from './story-orchestrator.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -171,6 +172,12 @@ class Agent {
       api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker });
     this.questingStarted = false;
+    // 메인스토리 실행기 (7단계): 서버가 원장 증거로 판정한 다음 목표를 스케줄러 줄에 넣고 실제 행동으로 진행
+    this.story = new StoryOrchestrator({ card, life: this.life, goals: this.goals, questing: this.questing,
+      api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+      log: (m) => log(this.who, m), stopped: () => this.stopped });
+    this.life.storyRunner = (task) => this.story.perform(task);
+    this.storyStarted = false;
     this.life.onEvent = (kind, info) => {
       this.social.event(kind, info); this.chat.event(kind, info);
       const type = LIFE_EVENT_TYPES[kind];
@@ -309,6 +316,7 @@ class Agent {
           if (!this.lifeStarted) { this.lifeStarted = true; this.restore().finally(() => this.life.start()); }
           if (!this.goalsStarted) { this.goalsStarted = true; this.goals.start(); }
           if (!this.questingStarted) { this.questingStarted = true; this.questing.start(); }
+          if (!this.storyStarted) { this.storyStarted = true; this.story.start(); }
         }
         else if (m.t === 'reconnect') { waitHint = Number(m.in) || 1000; ws.close(); }
         else if (m.t === 'full') log(this.who, '섬이 꽉 참');

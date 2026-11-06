@@ -3,6 +3,7 @@
 // 서버 규칙 (MinigameController · GameCatalog): 시작 티켓 → 한 판 → 결과 { ticketId, score }. 냥은 서버가 정한다.
 import { failureCodeOf } from '../telemetry.mjs';
 import { SkillError, backoffMs } from './skill.mjs';
+import { GAMES } from '../minigame.mjs';
 
 const CAPPED_REST_MS = 6 * 60 * 60_000; // 하루 한도 · 잠김이면 한참 쉰다
 const PLAY_SLICE_MS = 15_000;           // 플레이 중 진행 보고 간격
@@ -22,10 +23,12 @@ export const minigameSkill = Object.freeze({
     return { coins: Math.round(200 + 600 * skill) };
   },
 
-  async start(ctx, { travel, gameId = null } = {}) {
-    const game = gameId ? ctx.available().find((item) => item.id === gameId) : ctx.pick();
+  async start(ctx, { travel, gameId = null, target = null } = {}) {
+    const game = gameId
+      ? ctx.available().find((item) => item.id === gameId) ?? (target ? GAMES.find((item) => item.id === gameId) : null)
+      : ctx.pick();
     if (!game) throw new SkillError('NOT_AVAILABLE', '할 수 있는 미니게임이 없음');
-    const spot = ctx.wander.grid.spots.find((s) => s.id === game.spot);
+    const spot = target ? { x: target.x, z: target.z } : ctx.wander.grid.spots.find((s) => s.id === game.spot);
     if (!(await travel(spot, game.spot))) throw new SkillError('TRAVEL_FAILED', `${game.name} 이동 실패`);
     ctx.lastGame = game.id;
     const t = await ctx.api('POST', `/api/v1/games/${game.id}/start`, {}, { idem: true });

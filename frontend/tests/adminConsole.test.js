@@ -297,6 +297,11 @@ test('에이전트 전용 화면에서 판단과 일기를 본다', () => {
   assert.match(src, /싫어요/);
   assert.match(src, /\/admin\/agents\/evaluation\?hours=24/);
   assert.match(src, /에이전트 평가/);
+  assert.match(src, /\/admin\/agents\/\$\{agent\.playerId\}\/story/);
+  assert.match(src, /한 번 재시도/);
+  assert.match(src, /자동 진행 일시 중지/);
+  assert.match(src, /원인 다시 계산/);
+  assert.doesNotMatch(src, /command\('complete'/, '스토리를 완료시키는 버튼은 없다');
   assert.match(src, /\/admin\/agents\/evaluation\/snapshots/);
   const npc = readFileSync(new URL('../admin/Npc.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(npc, /AgentUsersLog|\/admin\/agents\?limit=20/);

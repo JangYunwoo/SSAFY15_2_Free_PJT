@@ -21,6 +21,7 @@ import { runSkill } from './skills/skill.mjs';
 import { fishingSkill } from './skills/fishing.mjs';
 import { questSkill } from './skills/quest.mjs';
 import { Agenda, PRIORITY, ResourceLocks, TIMEOUT_MS } from './scheduler.mjs';
+import { Interest } from './interest.mjs';
 
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
 const MIN_REEL_MS = 3000;      // 서버: 입질 뒤 3초가 지나야 낚기 인정
@@ -55,6 +56,7 @@ export class Life {
     // 스케줄러 (4단계): 관리자 지시 · 약속 · 퀘스트 · 멈춤 풀기를 우선순위 줄로 받는다
     this.agenda = new Agenda({ now, log });
     this.locks = locks ?? new ResourceLocks();
+    this.interest = new Interest({ now }); // 7단계: 빠졌다가 질리는 관심 변화
     this.task = null;      // 지금 하는 일
     this.deadline = Infinity; // 지금 하는 일의 시간 제한 (넘으면 이동 · 기술이 멈춘다)
     this.recent = [];
@@ -109,7 +111,7 @@ export class Life {
     return weightedPick(candidates, (candidate) => {
       const likeBonus = candidate.id === 'fishing' && this.card.likes?.includes('fishing') ? 1.35 : 1;
       const hour = new Date(this.now()).getHours();
-      return activityWeight(this.card, candidate.id) * likeBonus * (this.bias?.(candidate.id) ?? 1)
+      return activityWeight(this.card, candidate.id) * likeBonus * (this.bias?.(candidate.id) ?? 1) * this.interest.multiplier(candidate.id)
         * contextMultiplier(candidate.id, hour) * repetitionMultiplier(candidate.id, this.recent);
     }, this.rng)?.id ?? 'explore';
   }
@@ -182,6 +184,7 @@ export class Life {
       blocked: this.loops.export(),
       action: this.action ? { key: this.action.key, activity: this.action.activity, source: this.action.source } : null,
       agenda: this.agenda.snapshot(),
+      interest: this.interest.export(),
     };
   }
 
@@ -197,6 +200,7 @@ export class Life {
     if (Number.isFinite(saved.sellAt) && saved.sellAt > 0) this.sellAt = saved.sellAt;
     this.loops.import(saved.blocked);
     this.agenda.restore(saved.agenda);
+    this.interest.import(saved.interest);
     if (saved.action?.key) this.tracker?.abandon(saved.action, 'RESTARTED');
     return `계획 ${this.plan.length}개 · 줄 ${this.agenda.size}개 · 최근 ${this.recent.length}개${saved.action ? ` · 하다 만 ${saved.action.activity} 취소` : ''}`;
   }
@@ -255,6 +259,7 @@ export class Life {
     }
     const ok = !(result?.ok === false || result?.failure);
     if (action) this.tracker.settle(action, result);
+    if (!result?.cancelled) this.interest.record(activity, ok);
     this.onAction(activity, action, result, ok);
     if (this.loops.record(activity, ok, ok ? null : result?.failure ?? 'FAILED')) {
       this.log(`${activity}: 같은 이유(${result?.failure})로 연달아 실패 → 30분 동안 다른 일`);
@@ -321,6 +326,7 @@ export class Life {
       case 'together': return this.goTogether(task.args.plan);
       case 'place': return this.goPlace(task.args.placeId);
       case 'unstick': return this.unstick(task.args.reason);
+      case 'story_obj': return this.storyRunner ? this.storyRunner(task) : { ok: false, failure: 'UNSUPPORTED_OBJECTIVE', summary: '스토리 실행기 없음' };
       case 'sell': return this.sell();
       case 'fishing': return this.goFish(task.args.resume);
       case 'farming': return this.goFarm();

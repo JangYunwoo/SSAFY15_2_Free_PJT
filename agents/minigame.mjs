@@ -19,6 +19,8 @@ export const GAMES = Object.freeze([
   { id: 'factory', name: '가산 로봇 공장', spot: 'gasan', seconds: [40, 90], perSecond: 30, burst: 40 },
   { id: 'parade', name: '지구촌 축제 퍼레이드', spot: 'itaewon', seconds: [40, 80], perSecond: 20, burst: 40 },
   { id: 'locks', name: '사랑의 자물쇠 찾기', spot: 'namsan_cafe', seconds: [40, 80], perSecond: 25, burst: 150 },
+  // 걷기 지도에 명소가 없는 게임: 스토리 계획(서버)이 준 좌표(target)로만 간다
+  { id: 'homerun', name: '잠실 홈런 더비', spot: 'ballpark', seconds: [40, 80], perSecond: 40, burst: 300, mapless: true },
 ]);
 const CAPPED_REST_MS = 6 * 60 * 60_000; // 하루 한도에 걸리면 한참 쉰다
 
@@ -74,8 +76,8 @@ export class Minigame {
   }
 
   /** 한 판: 명소까지 가서 → 시작 티켓 → 사람 시간만큼 하고 → 점수 내기 (skills/minigame.mjs). 돌려주는 값 { summary, coins, count } */
-  async session({ travel, gameId = null, onProgress = () => {}, onRetry = () => {} }) {
-    return runSkill(minigameSkill, this, { world: this.worldView(), startArgs: { travel, gameId }, now: this.now, sleep: this.sleep,
+  async session({ travel, gameId = null, target = null, onProgress = () => {}, onRetry = () => {} }) {
+    return runSkill(minigameSkill, this, { world: this.worldView(), startArgs: { travel, gameId, target }, now: this.now, sleep: this.sleep,
       onProgress, onRetry });
   }
 }
