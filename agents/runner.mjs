@@ -32,6 +32,7 @@ import { Social } from './social.mjs';
 import { Chat, replyCandidates } from './chat.mjs';
 import { Dialogues } from './dialogue.mjs';
 import { Meetups } from './together.mjs';
+import { Rides } from './ride.mjs';
 import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 
@@ -71,9 +72,13 @@ class Jar {
 }
 
 class Agent {
-  constructor(card, base, password, grid, config = {}, agentNames = [], dialogues = null, meetups = null) {
+  constructor(card, base, password, grid, config = {}, agentNames = [], dialogues = null, meetups = null, rides = null) {
     this.card = card; this.base = base; this.password = password;
     this.meetups = meetups;
+    this.rides = rides;
+    this.agentNames = new Set(agentNames);
+    this.riding = false;
+    this.rideDriver = null;
     this.who = card.nickname; this.jar = new Jar(); this.csrf = null;
     this.ws = null; this.stopped = false;
     this.wander = new Wanderer(grid, card);
@@ -83,6 +88,7 @@ class Agent {
     this.away = false; this.awayUntil = 0;
     this.nextAwayAt = Date.now() + rand(this.habits.awayEveryMin, this.habits.awayEveryMin * 2) * MIN;
     this.accepts = new Map(); // 친구 신청한 사람 playerId → 수락할 시각
+    this.agentFriendRequests = new Set();
     this.dmSeen = new Map();
     this.operators = new Set(config.operators ?? []);
     const api = (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': randomUUID() } : {});
@@ -118,6 +124,13 @@ class Agent {
         this.chat.sentToday++;
       },
       invite: (plan) => this.life.forceTogether(plan),
+    });
+    rides?.register(this.who, {
+      driving: () => this.online && this.wander.driving && this.ws?.readyState === WebSocket.OPEN,
+      free: () => this.online && !this.riding && !this.life.busy && !this.wander.path && this.wander.place === 'world',
+      pos: () => ({ x: this.wander.x, z: this.wander.z }),
+      residentId: (name) => [...this.chat.people].find(([, value]) => value === name)?.[0],
+      ask: (to) => this.ws?.readyState === WebSocket.OPEN && this.ws.send(JSON.stringify({ t: 'ride.ask', to })),
     });
     this.goals = new Goals({ card, api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
       log: (m) => log(this.who, m), stopped: () => this.stopped });
@@ -203,6 +216,7 @@ class Agent {
           this.social.tick({ ...pose, pl: w.place }, { busy: this.life.busy, away: this.away });
           this.chat.tick({ busy: this.life.busy, away: this.away, place: w.place });
           this.meetups?.tick(this.who).catch((error) => log(this.who, `같이놀기 오류: ${error.message}`));
+          this.rides?.tick(this.who);
           const msg = JSON.stringify({ t: 'move', ...pose, pl: w.place });
           // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번
           if (msg === last && now - lastAt < KEEPALIVE_MS) return;
@@ -214,6 +228,25 @@ class Agent {
         let m; try { m = JSON.parse(e.data); } catch { return; }
         this.social.onMessage(m, { x: this.wander.x, z: this.wander.z });
         this.chat.onMessage(m);
+        if (m.t === 'ride.req' && m.kind === 'ride' && this.agentNames.has(m.name)) {
+          ws.send(JSON.stringify({ t: 'ride.answer', req: m.req, ok: true }));
+        } else if (m.t === 'ride') {
+          const me = this.chat.me;
+          const nowRiding = Array.isArray(m.riders) && m.riders.includes(me);
+          if (nowRiding) {
+            this.riding = true;
+            this.rideDriver = m.driver;
+            if (this.life.state === 'free') this.life.state = 'ride';
+          } else if (this.riding) {
+            const driver = this.social.others.get(this.rideDriver);
+            if (driver) {
+              this.wander.x = driver.x; this.wander.z = driver.z;
+              this.wander.path = null; this.wander.rest = this.wander.rand(2, 5);
+            }
+            this.riding = false; this.rideDriver = null;
+            if (this.life.state === 'ride') this.life.state = 'free';
+          }
+        }
         if (m.t === 'welcome') {
           log(this.who, `섬 입장 (${this.wander.x.toFixed(0)}, ${this.wander.z.toFixed(0)})`);
           if (!this.lifeStarted) { this.lifeStarted = true; this.life.start(); }
@@ -248,6 +281,11 @@ class Agent {
     while (!this.stopped) {
       try {
         if (this.csrf) {
+          for (const nickname of this.agentNames) {
+            if (nickname === this.who || this.agentFriendRequests.has(nickname)) continue;
+            const request = await this.http('POST', '/api/v1/me/friends/requests', { nickname });
+            if (request.ok || [404, 409].includes(request.status)) this.agentFriendRequests.add(nickname);
+          }
           const r = await this.http('GET', '/api/v1/me/friends');
           const now = Date.now();
           for (const f of r.json?.incoming ?? []) {
@@ -386,13 +424,14 @@ async function main() {
   const config = existsSync(join(HERE, 'config.json')) ? JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8')) : {};
   const dialogues = new Dialogues({ log: (message) => log('대화', message) });
   const meetups = new Meetups({ log: (message) => log('같이놀기', message) });
+  const rides = new Rides({ log: (message) => log('동승', message) });
   const agents = [];
   const byLogin = new Map();
   const startCard = (card, delay = 0) => {
     if (byLogin.has(card.loginId) || (only.length && !only.includes(card.loginId))) return;
     const names = [...byLogin.values()].map((a) => a.card.nickname).concat(card.nickname);
-    for (const a of agents) { a.social.agents.add(card.nickname); a.chat.agentNames.add(card.nickname); }
-    const agent = new Agent(card, base, password, grid, config, names, dialogues, meetups);
+    for (const a of agents) { a.agentNames.add(card.nickname); a.social.agents.add(card.nickname); a.chat.agentNames.add(card.nickname); }
+    const agent = new Agent(card, base, password, grid, config, names, dialogues, meetups, rides);
     agents.push(agent); byLogin.set(card.loginId, agent);
     sleep(delay).then(() => agent.run()).catch((e) => log(card.nickname, `실행 중단: ${e.message}`));
   };
