@@ -33,6 +33,7 @@ import { Chat } from './chat.mjs';
 import { Dialogues } from './dialogue.mjs';
 import { Meetups } from './together.mjs';
 import { SocialPlans } from './plans.mjs';
+import { Population } from './population.mjs';
 import { Rides } from './ride.mjs';
 import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
@@ -108,7 +109,7 @@ class Agent {
     this.who = card.nickname; this.jar = new Jar(); this.csrf = null;
     this.ws = null; this.stopped = false;
     this.wander = new Wanderer(grid, card);
-    this.routine = new Routine({ minuteMs: MIN, commute: card.commute ? { minute: card.commute.minute, backMinutes: card.commute.backMinutes ?? 1 } : null });
+    this.routine = new Routine({ minuteMs: MIN, commute: card.commute ? { minute: card.commute.minute, backMinutes: card.commute.backMinutes ?? 1 } : null, profile: card.profile ?? null });
     this.online = false;
     this.habits = idleHabits(card);
     this.away = false; this.awayUntil = 0;
@@ -142,6 +143,11 @@ class Agent {
       tracker: this.tracker, locks: this.locks, available: () => this.online && !this.routine.atHome() });
     this.life.allows = (activity) => this.budget.allows(activity);
     this.life.plans = this.plans;
+    // 15단계: 사람 집단 패턴(보조 신호) · 내 차(산 차를 실제로 탄다)
+    this.population = new Population({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
+    this.life.population = this.population;
+    this.ownVehicleId = null;
+    this.vehicleUsedDay = null;
     this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z }));
     this.life.learner = this.learner;
     // 11단계: 카지노 참여 성향 · 다른 유저 화면에 보였다는 기록
@@ -306,7 +312,7 @@ class Agent {
       ws.onopen = () => {
         this.online = true;
         const w = this.wander;
-        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: w.driving || undefined }));
+        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.ownVehicleId) || undefined }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
         let last = '', lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
         timer = setInterval(() => {
@@ -325,7 +331,11 @@ class Agent {
           // 지하철로 옮겨 갔으면 먼저 알린다 (브라우저와 같음: 서버 이동 판정이 한 번 재지 않음)
           if (w.pendingWarp) { ws.send(JSON.stringify({ t: 'warp', why: w.pendingWarp })); w.pendingWarp = null; }
           // 연습차 타기 · 내리기 (보는 쪽은 노란 경차로 그림)
-          if (!!w.driving !== sentRental) { sentRental = !!w.driving; ws.send(JSON.stringify({ t: 'rental', on: sentRental })); log(this.who, sentRental ? '연습차 탐' : '연습차에서 내림'); }
+          if (!!w.driving !== sentRental) {
+            sentRental = !!w.driving;
+            if (this.ownVehicleId) { if (sentRental) this.vehicleUsed(); log(this.who, sentRental ? '내 차 탐' : '내 차에서 내림'); } // 15단계: 산 차가 있으면 연습차 대신
+            else { ws.send(JSON.stringify({ t: 'rental', on: sentRental })); log(this.who, sentRental ? '연습차 탐' : '연습차에서 내림'); }
+          }
           // 낚시 단계: 바뀌면 바로, 낚시 중이면 2초마다 다시 (브라우저 engine.js 와 같음)
           const phase = this.life.phase;
           if (phase !== sentPhase || (phase !== 'off' && now - phaseAt >= KEEPALIVE_MS)) {
@@ -367,6 +377,7 @@ class Agent {
         }
         if (m.t === 'welcome') {
           log(this.who, `섬 입장 (${this.wander.x.toFixed(0)}, ${this.wander.z.toFixed(0)})`);
+          if (this.ownVehicleId && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'vehicle', id: this.ownVehicleId })); // 섬에 내 차를 꺼내 둔다
           if (!this.lifeStarted) { this.lifeStarted = true; this.restore().finally(() => this.life.start()); }
           if (!this.goalsStarted) { this.goalsStarted = true; this.goals.start(); }
           if (!this.questingStarted) { this.questingStarted = true; this.questing.start(); }
@@ -505,6 +516,25 @@ class Agent {
     }
   }
 
+  /** 15단계: 섬에서 탈 내 차 · 코디 세트 (10분에 한 번) */
+  async lifestyle() {
+    if (Date.now() - (this.lifestyleAt ?? 0) < 10 * 60_000) return;
+    this.lifestyleAt = Date.now();
+    const r = await this.http('GET', '/api/v1/agent/lifestyle').catch(() => null);
+    const id = r?.ok ? r.json?.activeVehicleId ?? null : this.ownVehicleId;
+    if (id && id !== this.ownVehicleId && this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'vehicle', id }));
+    this.ownVehicleId = id;
+    if (this.goals.outfits === null) await this.goals.loadOutfits().catch(() => null);
+  }
+
+  /** 산 차를 실제로 탔다 (하루 한 번 서버에 기록 — 관리자 "산 차를 안 씀" 경고의 근거) */
+  vehicleUsed() {
+    const day = new Date().toDateString();
+    if (this.vehicleUsedDay === day) return;
+    this.vehicleUsedDay = day;
+    this.http('POST', '/api/v1/agent/lifestyle/vehicle-used').catch(() => null);
+  }
+
   /** 평가기 하트비트: 1분마다 상태 · 진행 · 믿는 값(지갑 · 물고기). 멈춤이면 로그를 남긴다 */
   async heartbeatLoop() {
     await sleep(rand(10, 30) * 1000 / SPEEDUP);
@@ -524,6 +554,9 @@ class Agent {
           await this.memory.flush();
           await this.relations.flush();
           await this.relations.refresh();
+          await this.population.refresh();
+          await this.lifestyle();
+          await this.goals.dress(this.tracker.current?.activity ?? 'idle', this.wander.place).catch(() => null); // 활동에 맞는 코디로
           await this.learner.flush();
           await this.learner.refresh();
           await this.budget.refresh();

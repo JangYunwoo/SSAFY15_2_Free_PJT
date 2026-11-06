@@ -20,6 +20,8 @@ function AgentUsersLog() {
   const [evaluation, setEvaluation] = useState(null);
   const [usage, setUsage] = useState(null);
   const [social, setSocial] = useState(null);
+  const [population, setPopulation] = useState(null);
+  const [homeCar, setHomeCar] = useState(null);
   const [error, setError] = useState('');
   // 요청은 따로따로: 통계(30일 패턴 · 24시간 지표)가 느려도 표는 보이게. 기본 5초로는 운영 데이터에서 끊겨서 20초
   const load = useCallback(() => {
@@ -31,6 +33,8 @@ function AgentUsersLog() {
     call('GET', '/admin/agents/evaluation?hours=24', null, null, slow).then(setEvaluation).catch((e) => setError((prev) => prev || `평가: ${why(e)}`));
     call('GET', '/admin/agents/ai-usage?hours=24', null, null, slow).then(setUsage).catch(() => {});
     call('GET', '/admin/agents/social-metrics?hours=24', null, null, slow).then(setSocial).catch(() => {});
+    call('GET', '/admin/agents/population', null, null, slow).then(setPopulation).catch(() => {});
+    call('GET', '/admin/agents/home-car', null, null, slow).then(setHomeCar).catch(() => {});
   }, []);
   useEffect(load, [load]);
   const COMMUTE_MODE = { random: '랜덤 (가끔 집에 감)', fixed: '매시 정한 분에 나갔다 돌아옴', off: '안 나감' };
@@ -117,6 +121,12 @@ function AgentUsersLog() {
       {usage && <AiUsage data={usage} />}
       {social && <SocialMetrics data={social} />}
       {data?.identity && <IdentityMix data={data.identity} />}
+      {population && <PopulationPanel data={population} onRefresh={async () => {
+        const reason = await askText('사람 집단 패턴을 지금 다시 만드는 이유');
+        if (!reason || reason.trim().length < 2) return;
+        call('POST', '/admin/agents/population/refresh', { reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+      }} />}
+      {homeCar && <HomeCarPanel data={homeCar} />}
       {patterns && <HumanPatterns data={patterns} />}
     </>
   );
@@ -125,6 +135,46 @@ function AgentUsersLog() {
 
 const STYLE_NAME = { korean_name: '한국어 이름형', korean_game: '한국어 게임형', latin_name: '라틴 이름형', latin_game: '라틴 게임형', mixed: '섞음' };
 const mix = (m, label = {}) => Object.entries(m || {}).map(([k, v]) => `${label[k] || k} ${v}`).join(' · ') || '-';
+
+const ACT_NAME = { fishing: '낚시', farming: '농사', minigame: '미니게임', chat: '대화', explore: '구경', story: '스토리', casino: '카지노', shopping: '쇼핑' };
+const share = (m) => Object.entries(m || {}).filter(([, v]) => Number(v) > 0).map(([k, v]) => `${ACT_NAME[k] || k} ${Math.round(Number(v) * 100)}%`).join(' · ') || '-';
+
+/** 사람 집단 vs 에이전트 (15단계): 활동 분포 비교 · 7일 콘텐츠 다양성 · 실제 유저와 지나치게 같은 프로필 경고. 개인 정보는 없음 */
+function PopulationPanel({ data, onRefresh }) {
+  const pop = data.population || {};
+  return (
+    <div className="card">
+      <h4>사람 집단 패턴과 비교 <small className="muted">{pop.usable ? `${pop.weekStart} 주 · 사람 ${pop.eligibleUsers}명 익명 집계` : pop.reason}</small>
+        <button type="button" className="ghost" onClick={onRefresh}>패턴 다시 만들기</button></h4>
+      <p>사람 활동 분포: {share(pop.activityMix)}</p>
+      <p>에이전트 활동 분포(7일): {share(data.agentMix)} {data.distance != null && <span className="muted">· 차이 {Math.round(data.distance * 100)}%</span>}</p>
+      <table><thead><tr><th>이름</th><th>7일 콘텐츠 다양성</th><th>한 활동 쏠림</th><th>경고</th></tr></thead>
+        <tbody>{(data.agents || []).map((a) => <tr key={a.playerId}><td>{a.nickname}</td><td>{a.diversity7d}가지</td><td>{a.topShare}%</td>
+          <td>{a.similarHumans > 0 ? <span className="error">실제 유저 {a.similarHumans}명과 지나치게 같은 행동</span> : a.topShare >= 70 ? <span className="error">한 활동에 쏠림</span> : ''}</td></tr>)}</tbody></table>
+    </div>
+  );
+}
+
+const TIER_NAME = { starter: '첫 집', mid: '중간', premium: '고급' };
+const CAR_NAME = { none: '없음', practical: '실용', sporty: '스포티', super: '슈퍼카' };
+
+/** 집 · 차 목표 (15단계): 목표 · 저축 · 예상 달성 · 막힌 이유 · 산 차를 안 쓰는 경고 */
+function HomeCarPanel({ data }) {
+  return (
+    <div className="card">
+      <h4>집 · 차 목표</h4>
+      <table><thead><tr><th>이름</th><th>집 목표</th><th>차 목표</th><th>지금 냥</th><th>하루 벌이</th><th>목표 가격</th><th>예상 달성</th><th>가진 것</th><th>경고</th></tr></thead>
+        <tbody>{(data.agents || []).map((a) => <tr key={a.playerId}><td>{a.nickname}</td>
+          <td>{a.homeGoal ? `${TIER_NAME[a.homeGoal.tier] || a.homeGoal.tier}` : '-'}</td>
+          <td>{a.carGoal ? `${CAR_NAME[a.carGoal.final] || a.carGoal.final}${a.carGoal.intermediate ? ' (중간 차 먼저)' : ''}` : '-'}</td>
+          <td>{Number(a.coins).toLocaleString('ko-KR')}</td><td>{a.dailyIncome}</td><td>{a.targetPrice ?? '-'}</td>
+          <td>{a.etaDays == null ? '알 수 없음' : a.etaDays === 0 ? '지금 가능' : `${a.etaDays}일`}</td>
+          <td>{[...(a.homes || []).map((h) => h.name), ...(a.cars || [])].join(' · ') || '-'}</td>
+          <td className="error">{(a.warnings || []).join(' / ')}</td></tr>)}</tbody></table>
+      <p className="muted">차종별 보유: {Object.entries(data.carCounts || {}).map(([k, v]) => `${k} ${v}`).join(' · ') || '없음'}</p>
+    </div>
+  );
+}
 
 /** 정체성 분포 (15단계): 언어권 · 닉네임 유형 · 접속 시간대 · 한국어 수준 */
 function IdentityMix({ data }) {

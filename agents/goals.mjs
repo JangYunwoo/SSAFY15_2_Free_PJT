@@ -2,12 +2,54 @@
 import { randomUUID } from 'node:crypto';
 import { failureCodeOf } from './telemetry.mjs';
 import { WANTS_HOME } from './planner.mjs';
+import { chooseCar, chooseHome, cooled, nextFurniture, OUTFIT_SETS, outfitFor } from './lifestyle.mjs';
 
 const CHECK_MS = 15 * 60_000;
 
 export class Goals {
   constructor({ card, api, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), stopped = () => false, tracker = null, locks = null, planner = null, context = () => ({}), budget = null }) {
     Object.assign(this, { card, api, log, sleep, stopped, tracker, locks, planner, context, budget });
+    this.lastBig = {};      // 15단계: 종류별 마지막 큰 구매 시각 (집 · 차) — 3일은 같은 종류를 다시 사지 않는다
+    this.outfits = null;    // 저장한 코디 세트 [{ id, name }]
+    this.wornSet = null;
+    this.wornAt = -Infinity;
+    this.now = () => Date.now();
+  }
+
+  /** 15단계: 활동이 바뀌면 그 활동에 맞는 코디 세트로 갈아입는다 (30분에 한 번까지) */
+  async dress(activity, place) {
+    if (!this.outfits?.length || this.now() - this.wornAt < 30 * 60_000) return null;
+    const name = outfitFor(activity, place);
+    const set = this.outfits.find((o) => o.name === name);
+    if (!set || this.wornSet === name) return null;
+    const r = await this.api('POST', `/api/v1/me/customization/outfits/${set.id}/wear`, undefined, { idem: true, key: randomUUID() }).catch(() => null);
+    if (!r?.ok) return null;
+    this.wornSet = name; this.wornAt = this.now();
+    this.onLook?.(null);
+    this.log(`옷 갈아입음: ${name}`);
+    return name;
+  }
+
+  /** 저장해 둔 코디 세트 읽기 (재시작 뒤, 새로 만들지는 않는다) */
+  async loadOutfits() {
+    const list = await this.api('GET', '/api/v1/me/customization/outfits').catch(() => null);
+    if (!list?.ok) return null;
+    const have = Array.isArray(list.json) ? list.json : Array.isArray(list.json?.items) ? list.json.items : [];
+    this.outfits = have.filter((o) => o.id && o.name).map((o) => ({ id: o.id, name: o.name }));
+    return this.outfits;
+  }
+
+  /** 옷을 새로 사면 지금 차림을 다음 코디 세트로 저장한다 (평상복 → 작업복 → 외출복, 3벌까지) */
+  async saveOutfit() {
+    const list = await this.api('GET', '/api/v1/me/customization/outfits').catch(() => null);
+    const have = [...(Array.isArray(list?.json) ? list.json : Array.isArray(list?.json?.items) ? list.json.items : [])];
+    const name = OUTFIT_SETS.find((n) => !have.some((o) => o.name === n));
+    if (name) {
+      const r = await this.api('POST', '/api/v1/me/customization/outfits', { name }).catch(() => null);
+      if (r?.ok) have.push({ id: r.json?.id, name });
+    }
+    this.outfits = have.filter((o) => o.id && o.name).map((o) => ({ id: o.id, name: o.name }));
+    return name ?? null;
   }
 
   async start() {
@@ -42,28 +84,27 @@ export class Goals {
       const amount = Math.max(1, Math.min(Number(active.owed), Math.floor(state.coin * 0.25)));
       out.push({ id: 'repay_loan', about: `대출 ${amount}냥 갚기`, run: () => this.write(`/api/v1/loans/${active.loanId}/repayments`, { amount }) });
     }
-    const affordableCars = state.vehicles.filter((x) => !x.owned && !x.starter && Number(x.price) > 0 && Number(x.price) <= state.coin * 0.7)
-      .sort((a, b) => Number(b.price) - Number(a.price));
-    if (affordableCars.length && /차|레이싱|슈퍼카/.test(this.card.wish || '')) {
-      const car = affordableCars[0];
-      out.push({ id: 'buy_car', price: Number(car.price), dedupe: `buy_car:${car.modelCode}`, about: `${car.name ?? car.modelCode} 차종 ${car.price}냥에 사기`, run: () => this.write(`/api/v1/me/vehicle-models/${encodeURIComponent(car.modelCode)}/purchase`) });
+    // 15단계: 최종 목표 등급 · 중간 차 · 취향으로 고른다 (모두 같은 최고가 차로 몰리지 않게)
+    const dailyIncome = Number(this.context?.()?.dailyIncome) || 0;
+    const carPick = cooled(this.lastBig.car, this.now()) ? chooseCar({ models: state.vehicles, card: this.card, coin: state.coin, dailyIncome }) : null;
+    if (carPick) {
+      const car = carPick.car;
+      out.push({ id: 'buy_car', kind: 'car', price: Number(car.price), dedupe: `buy_car:${car.modelCode}`,
+        about: `${car.name ?? car.modelCode} 차종 ${car.price}냥에 사기 (${carPick.stage === 'final' ? '최종 목표' : '중간 차'} · ${carPick.reason})`,
+        run: () => this.write(`/api/v1/me/vehicle-models/${encodeURIComponent(car.modelCode)}/purchase`) });
     }
-    const homes = state.properties.filter((x) => x.status === 'AVAILABLE' && !((x.requirements?.blockers) || []).some((b) => b !== 'INSUFFICIENT_COIN'))
-      .sort((a, b) => Number(a.price) - Number(b.price));
-    if (homes.length && (story || WANTS_HOME.test(this.card.wish || ''))) {
-      const home = homes[0];
-      if (story && state.coin >= Number(home.price) * 0.2 && state.coin < Number(home.price)) {
-        // 스토리 "대출 끼고 첫 집": 계약금만 있으면 대출로
-        const loanAmount = Math.ceil(Number(home.price) - state.coin * 0.7);
-        out.push({ id: 'mortgage_home', dedupe: `mortgage_home:${home.parcelId}`, about: `${home.name} 집을 위해 ${loanAmount}냥 대출받기`, run: () => this.write('/api/v1/loans/mortgage', { parcelId: home.parcelId, loanAmount }) });
-      }
-      if (Number(home.price) <= state.coin * 0.85) {
-        out.push({ id: 'buy_home', price: Number(home.price), dedupe: `buy_home:${home.parcelId}`, about: `${home.name} 집 ${home.price}냥에 사기`, run: () => this.write(`/api/v1/property-parcels/${home.parcelId}/purchase`) });
-      } else if (state.coin >= Number(home.price) * 0.2) {
-        const loanAmount = Math.ceil(Number(home.price) - state.coin * 0.7);
-        out.push({ id: 'mortgage_home', dedupe: `mortgage_home:${home.parcelId}`, about: `${home.name} 집을 위해 ${loanAmount}냥 대출받기`, run: () => this.write('/api/v1/loans/mortgage', { parcelId: home.parcelId, loanAmount }) });
-      }
-    }
+    // 15단계: 가장 싼 집을 바로 사지 않는다 — 프로필 종류 · 가격대에서 취향대로, 계약금 · 상환 가능성을 보고
+    const homePick = (story || WANTS_HOME.test(this.card.wish || '') || this.card.profile?.homeGoal) && cooled(this.lastBig.home, this.now())
+      ? chooseHome({ homes: state.properties, card: this.card, coin: state.coin, dailyIncome, story }) : null;
+    if (homePick?.mode === 'buy') {
+      const home = homePick.home;
+      out.push({ id: 'buy_home', kind: 'home', price: Number(home.price), dedupe: `buy_home:${home.parcelId}`, about: `${home.name} 집 ${home.price}냥에 사기 (${homePick.reason})`,
+        run: () => this.write(`/api/v1/property-parcels/${home.parcelId}/purchase`) });
+    } else if (homePick?.mode === 'mortgage') {
+      const home = homePick.home;
+      out.push({ id: 'mortgage_home', kind: 'home', dedupe: `mortgage_home:${home.parcelId}`, about: `${home.name} 집을 위해 ${homePick.loanAmount}냥 대출받기 (${homePick.reason})`,
+        run: () => this.write('/api/v1/loans/mortgage', { parcelId: home.parcelId, loanAmount: homePick.loanAmount }) });
+    } else if (homePick) this.homePlan = homePick; // 모으는 중: 관리자 · 대화 소재
     const inventory = state.customization?.inventory ?? {};
     const equipped = state.customization?.equipped ?? {};
     const wearables = state.catalog.filter((item) => item.slot && item.kind !== 'furniture' && !item.reward
@@ -72,14 +113,15 @@ export class Goals {
       const item = wearables[Math.floor(((Number(this.card.talk) || 50) / 101) * wearables.length) % wearables.length];
       out.push({ id: 'buy_style', price: Number(item.price), dedupe: `buy_style:${item.id}`, about: `${item.name ?? item.id} 사서 입기`, run: async () => {
         const bought = await this.write('/api/v1/me/customization/purchases', { itemId: item.id, count: 1 });
-        return bought?.ok ? this.write('/api/v1/me/customization/equipment', { slot: item.slot, itemId: item.id }, 'PUT') : bought;
+        const worn = bought?.ok ? await this.write('/api/v1/me/customization/equipment', { slot: item.slot, itemId: item.id }, 'PUT') : bought;
+        if (worn?.ok) await this.saveOutfit().catch(() => null); // 15단계: 새 차림을 코디 세트로
+        return worn;
       } });
     }
-    const furniture = state.catalog.filter((item) => item.kind === 'furniture' && !item.reward
-      && Number(item.price) > 0 && Number(item.price) <= spendable * 0.1);
     const house = Array.isArray(state.customization?.house) ? state.customization.house : [];
-    if (furniture.length && house.length < 6) {
-      const item = furniture[house.length % furniture.length];
+    const nextItem = house.length < 6 ? nextFurniture(state.catalog, house, this.card, spendable) : null; // 15단계: 취향 순서대로
+    if (nextItem) {
+      const item = nextItem;
       const positions = [[-2, -2], [0, -2], [2, -2], [-2, 1], [0, 1], [2, 1]];
       out.push({ id: 'decorate_home', about: `${item.name ?? item.id} 가구 놓기`, run: async () => {
         const bought = await this.write('/api/v1/me/customization/purchases', { itemId: item.id, count: 1 });
@@ -132,6 +174,7 @@ export class Goals {
       else this.tracker.fail(tracked, failureCodeOf(result), summary);
     }
     if (!result?.ok) await this.planner?.recordFailure(action.id, failureCodeOf(result), summary);
+    if (result?.ok && action.kind) this.lastBig[action.kind] = this.now(); // 큰 구매 직후 같은 종류는 쉼
     if (result?.ok && action.id === 'buy_style') this.onLook?.(tracked?.key ?? null); // 11단계: 재접속 없이 바로 보이게
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: action.id, coins: result?.ok ? -Number(result.json?.price ?? result.json?.paid ?? 0) : 0, count: 1, summary }).catch(() => null);
     if (d?.json?.id) await this.api('POST', `/api/v1/agent/decisions/${d.json.id}/result`, { result: summary }).catch(() => null);

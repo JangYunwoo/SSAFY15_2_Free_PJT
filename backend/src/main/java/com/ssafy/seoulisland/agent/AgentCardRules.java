@@ -109,6 +109,8 @@ public final class AgentCardRules {
         card.put("spending", spending);
         if (in.get("quirk") != null) card.put("quirk", text(in, "quirk", 60, false));
         card.putAll(AgentIdentity.normalize(in, nickname)); // 15단계 언어 프로필
+        Map<String, Object> profile = AgentProfile.normalize(in.get("profile"), dislikes, casino, saving, risk); // 15단계 행동 프로필
+        if (profile != null) card.put("profile", profile);
         card.put("spot", Map.of("x", 0, "z", 0));
         return card;
     }

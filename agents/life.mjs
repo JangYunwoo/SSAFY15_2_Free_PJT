@@ -22,6 +22,7 @@ import { fishingSkill } from './skills/fishing.mjs';
 import { questSkill } from './skills/quest.mjs';
 import { Agenda, PRIORITY, ResourceLocks, TIMEOUT_MS } from './scheduler.mjs';
 import { Interest } from './interest.mjs';
+import { profileMultiplier } from './population.mjs';
 import { randomUUID } from 'node:crypto';
 
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
@@ -124,7 +125,9 @@ export class Life {
       const hour = new Date(this.now()).getHours();
       return activityWeight(this.card, candidate.id) * likeBonus * (this.bias?.(candidate.id) ?? 1) * this.interest.multiplier(candidate.id)
         * (this.learner?.activityMultiplier(candidate.id) ?? 1) * this.participation(candidate.id)
-        * contextMultiplier(candidate.id, hour) * repetitionMultiplier(candidate.id, this.recent);
+        * contextMultiplier(candidate.id, hour) * repetitionMultiplier(candidate.id, this.recent)
+        // 15단계: 사람 집단 패턴(보조 신호, 0.75~1.3배) · 개인 프로필(선호 · 거의 안 함 · 반복 허용)
+        * (this.population?.multiplier(candidate.id, this.recent.at(-1)) ?? 1) * profileMultiplier(this.card.profile, candidate.id, this.recent);
     }, this.rng)?.id ?? 'explore';
   }
 

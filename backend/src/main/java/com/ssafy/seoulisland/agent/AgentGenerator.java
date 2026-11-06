@@ -193,7 +193,23 @@ public class AgentGenerator {
         card.put("speech", SPEECH.get(rng.nextInt(SPEECH.size())));
         card.put("spending", saving >= 70 ? List.of("savings", wish.contains("차") ? "car" : "home") : List.of("style", wish.contains("차") ? "car" : "furniture"));
         card.put("quirk", QUIRK.get(rng.nextInt(QUIRK.size())));
+        card.put("profile", AgentProfile.draw(card, populationNow(), rng)); // 15단계: 사람 집단 분포에서 뽑은 행동 프로필
         return card;
+    }
+
+    private AgentPopulation population;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void population(AgentPopulation population) {
+        this.population = population;
+    }
+
+    private Map<String, Object> populationNow() {
+        try {
+            return population == null ? null : population.current();
+        } catch (RuntimeException e) {
+            return null; // 패턴이 없으면 무난한 기본값
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -203,6 +219,8 @@ public class AgentGenerator {
         for (String k : regenerate.isEmpty() ? List.of("nickname") : regenerate) {
             if ("identity".equals(k)) { // 이름 · 언어를 함께 다시 (언어권이 바뀌면 이름 유형도 맞춘다)
                 for (String f : List.of("nickname", "locale", "chatLanguages", "primaryLanguage", "koreanLevel", "nicknameStyle", "timezone")) out.put(f, fresh.get(f));
+            } else if ("profile".equals(k) && base.get("stats") instanceof Map<?, ?>) { // 지금 카드 성향에 맞춰 다시 (사람 집단 분포에서)
+                out.put("profile", AgentProfile.draw(base, populationNow(), rng));
             } else if ("nickname".equals(k) && base.get("nicknameStyle") != null) {
                 out.put("nickname", AgentIdentity.nickname(String.valueOf(base.get("nicknameStyle")), String.valueOf(base.getOrDefault("locale", "ko-KR")), rng));
             } else if (fresh.containsKey(k)) out.put(k, fresh.get(k));
