@@ -161,6 +161,7 @@ class AgentApiTest {
         List<Map<String, Object>> decisions = (List<Map<String, Object>>) mine.get("decisions");
         assertThat(decisions).isNotEmpty();
         assertThat(decisions.get(0)).containsKeys("picked", "reason", "evidence", "by", "result");
+        assertThat(mine.get("wish")).as("판단 때 남긴 꿈을 관리자 화면에 보여 준다").isEqualTo("슈퍼카");
 
         Res metrics = api().send("GET", "/api/v1/admin/agents/metrics?hours=24", null, admin);
         assertThat(metrics.status()).isEqualTo(200);
