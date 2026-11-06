@@ -177,6 +177,13 @@ class AgentApiTest {
         Res csrf = api().send("GET", "/api/v1/auth/csrf", null, admin);
         Map<String, String> adminHeaders = Map.of("Cookie", admin,
                 (String) csrf.body().get("headerName"), (String) csrf.body().get("token"));
+        Res feedback = api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/chat-feedback",
+                Map.of("text", "그건 좀 웃기다 ㅋㅋ", "positive", true, "reason", "자연스러운 말투"), adminHeaders);
+        assertThat(feedback.status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT positive FROM agent_chat_feedback WHERE agent_player_id=? AND text=?",
+                Boolean.class, agentPlayer, "그건 좀 웃기다 ㅋㅋ")).isTrue();
+        assertThat(api().send("POST", "/api/v1/admin/agents/" + agentPlayer + "/chat-feedback",
+                Map.of("text", "몰라", "positive", false, "reason", "시험"), person).status()).isEqualTo(403);
         Res created = api().sendWithHeaders("POST", "/api/v1/admin/agents",
                 Map.of("nickname", "새봇", "gender", "f", "personality", "lively", "reason", "새 생활 에이전트 시험"), adminHeaders);
         assertThat(created.status()).isEqualTo(200);
@@ -251,12 +258,16 @@ class AgentApiTest {
     @DisplayName("에이전트 답변은 일반 유저의 최근 공개 채팅 말투를 참고하고 직원식 답변은 버린다")
     void 공개채팅_말투_답변() {
         String agent = login("agenttesta");
+        UUID agentPlayer = player(agent);
         String human = api().newSession();
         UUID humanPlayer = player(human);
         jdbc.update("""
                 INSERT INTO island_chat_history(message_id,player_id,public_id,name,place,text,at)
                 VALUES (?,?,?,'일반유저','world','아 그건 좀 웃기네 ㅋㅋ',now())
                 """, UUID.randomUUID(), humanPlayer, "p" + UUID.randomUUID());
+        jdbc.update("INSERT INTO agent_chat_feedback(agent_player_id,text,positive,created_by) VALUES (?,?,?,?),(?,?,?,?)",
+                agentPlayer, "그건 좀 웃기다 ㅋㅋ", true, humanPlayer,
+                agentPlayer, "정해진 답만 할게", false, humanPlayer);
         when(brain.available()).thenReturn(true);
         when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"그건 좀 웃기다 ㅋㅋ\"}"));
         Res reply = api().send("POST", "/api/v1/agent/chat-reply",
@@ -264,7 +275,14 @@ class AgentApiTest {
                         "persona", Map.of("summary", "시끄러운 단골", "speech", "짧은 반말")), agent);
         assertThat(reply.status()).isEqualTo(200);
         assertThat(reply.body()).containsEntry("reply", "그건 좀 웃기다 ㅋㅋ").containsEntry("by", "ai");
-        verify(brain, atLeastOnce()).think(anyString(), argThat(prompt -> prompt.contains("아 그건 좀 웃기네 ㅋㅋ")));
+        verify(brain, atLeastOnce()).think(anyString(), argThat(prompt -> prompt.contains("아 그건 좀 웃기네 ㅋㅋ")
+                && prompt.contains("사람이 좋아한") && prompt.contains("정해진 답만 할게")));
+
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"정해진 답만 할게\"}"));
+        Res disliked = api().send("POST", "/api/v1/agent/chat-reply",
+                Map.of("message", "대답해", "recentReplies", List.of()), agent);
+        assertThat(disliked.body()).containsEntry("by", "rule");
+        assertThat(disliked.body().get("reply")).isNull();
 
         when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"민수 언니 고쳐드릴게요\"}"));
         Res blocked = api().send("POST", "/api/v1/agent/chat-reply",
