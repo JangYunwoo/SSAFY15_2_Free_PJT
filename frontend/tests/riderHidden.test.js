@@ -133,28 +133,31 @@ test('remote: fishing phases move the rod and bobber, then remove them when fish
   assert.equal(r().fish.bobber.visible, false);
 });
 
-test('remote: a caught fish is held in front of the face while the angler holds it, then removed', () => {
+test('remote: a caught fish is held up with both hands while the angler holds it, then removed', () => {
   const { others, step, pose, r } = setup();
   const look = { speciesCode: 'MACKEREL', shape: 'tuna', color: '#3366aa', grade: 'A', lengthCm: 31 };
   others.fishing('p2', 'caught', look);
   step(pose(null, 'fish'));
-  const mesh = r().catchMesh;
+  const mesh = r().catchMesh, J = r().av.joints;
   assert.ok(mesh && mesh.parent === others.world.scene, 'fish mesh is in the world scene');
   assert.equal(mesh.visible, true);
-  const head = r().av.joints.head.getWorldPosition(new THREE.Vector3());
-  assert.ok(Math.abs(mesh.position.x - head.x) < 0.01 && mesh.position.z > head.z + 0.5, `fish floats ahead of the face (yaw 0 → +z): ${mesh.position.toArray()}`);
-  assert.ok(Math.abs(mesh.position.y - head.y) < 0.2, 'at face height');
-  assert.equal(mesh.userData.inner.rotation.z, 0, 'lying sideways like the local showcase');
+  assert.equal(r().fish.rod.parent, null, 'rod put down while holding');
   assert.equal(r().fish.bobber.visible, false, 'no bobber while holding');
+  assert.ok(J.armL.rotation.x < -1 && J.armR.rotation.x < -1, 'both arms raised forward');
+  const hl = J.handL.getWorldPosition(new THREE.Vector3()), hr = J.handR.getWorldPosition(new THREE.Vector3());
+  assert.ok(Math.abs(mesh.position.x - (hl.x + hr.x) / 2) < 0.01 && mesh.position.z > (hl.z + hr.z) / 2, `fish sits between the hands, slightly ahead (yaw 0 → +z): ${mesh.position.toArray()}`);
+  assert.ok(Math.abs(mesh.position.y - (hl.y + hr.y) / 2) < 0.1, 'at hand height');
+  assert.equal(mesh.userData.inner.rotation.z, 0, 'lying sideways so the whole body shows');
 
   others.fishing('p2', 'caught', look); // 2초마다 같은 신호 → 그대로
   step(pose(null, 'fish'));
   assert.equal(r().catchMesh, mesh);
 
-  others.fishing('p2', 'ready'); // 내려놓음
+  others.fishing('p2', 'ready'); // 내려놓음 → 낚싯대 다시 손에
   step(pose(null, 'fish'));
   assert.equal(r().catchMesh, null);
   assert.equal(mesh.parent, null, 'removed from the scene');
+  assert.ok(r().fish.rod.parent, 'rod back in the hand');
   assert.equal(r().fish.bobber.visible, true);
 });
 

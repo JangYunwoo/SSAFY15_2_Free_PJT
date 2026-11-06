@@ -47,8 +47,9 @@ export { EMOTES } from './emotes.js'; // 감정 표현 목록 (ChatBox 버튼 ·
 const BENCH_SEAT_R = 0.3; // 받은 자리(0.02칸 단위)에서 이만큼 안의 벤치 자리에 앉은 것으로 봄
 
 const v3 = new THREE.Vector3();
-const headAt = new THREE.Vector3();
-const CATCH_AHEAD = 0.6; // 낚아 든 물고기: 얼굴 앞 (본인 화면 보여 주기 startShowcase 와 같은 자리)
+const handL = new THREE.Vector3();
+// 낚아 든 물고기를 양손으로 앞에 들어 보이는 자세: 두 팔 앞으로(x) · 살짝 안쪽으로(z, 왼팔 + 오른팔 -) · 두 손 가운데서 조금 앞
+const HOLD_ARM_X = -1.3, HOLD_ARM_Z = 0.3, HOLD_AHEAD = 0.1;
 const disposeTree = (o) => o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
 export class Others {
   // where(place, x, z): 주민 목록에 보여 줄 "어디에 있는지" 글자
@@ -456,33 +457,35 @@ export class Others {
     if (!on) { this.dropRod(r); return; }
     if (!r.fish) { r.fish = fishingGear(); this.world.scene.add(r.fish.bobber, r.fish.line); }
     const g = r.fish, J = r.av.joints;
-    if (g.rod.parent !== J.handR) { g.rod.position.set(0, -1.3 * r.av.s, 0); J.handR.add(g.rod); }
     const holding = r.fishPhase === 'caught' && r.catchLook;
-    const pose = holding ? { arm: -2.1, distance: 0, lift: 0 } : remoteFishingPose(r.fishPhase || 'wait', (now - (r.fishPhaseAt ?? now)) / 1000, t);
-    J.armR.rotation.x = pose.arm; J.armR.rotation.z = 0.05;
-    g.bobber.visible = g.line.visible = true;
-    r.av.root.updateMatrixWorld(true);
-    g.tip.getWorldPosition(v3);
     if (holding) {
-      // 낚아 든 물고기: 얼굴 앞에 옆으로 눕혀 들고 있음 (본인 화면 보여 주기와 같은 자리 · 이름표 · 줄에 가리지 않게)
+      // 낚아 든 물고기: 낚싯대는 잠깐 내려놓고 양손으로 앞에 들어 보임 (옆으로 눕혀 몸통이 다 보이게)
+      g.rod.removeFromParent();
+      g.bobber.visible = g.line.visible = false;
       if (!r.catchMesh) {
         r.catchMesh = buildCaughtFish(r.catchLook, { lite: true });
         const inner = r.catchMesh.userData?.inner;
         if (inner) { inner.rotation.z = 0; inner.position.y = 0; } // 매달린 자세(머리 위) → 옆으로 누운 자세
         this.world.scene.add(r.catchMesh);
       }
+      J.armL.rotation.x = J.armR.rotation.x = HOLD_ARM_X; J.armL.rotation.z = HOLD_ARM_Z; J.armR.rotation.z = -HOLD_ARM_Z;
+      r.av.root.updateMatrixWorld(true);
+      J.handL.getWorldPosition(handL); J.handR.getWorldPosition(v3);
       const dx = Math.sin(s.yaw), dz = Math.cos(s.yaw);
-      J.head.getWorldPosition(headAt);
-      r.catchMesh.position.set(headAt.x + dx * CATCH_AHEAD, headAt.y - 0.05, headAt.z + dz * CATCH_AHEAD);
+      r.catchMesh.position.set((handL.x + v3.x) / 2 + dx * HOLD_AHEAD, (handL.y + v3.y) / 2 + 0.05, (handL.z + v3.z) / 2 + dz * HOLD_AHEAD);
       animateCaughtFish(r.catchMesh, t);
       r.catchMesh.rotation.set(0, showcaseHeading(dx, dz), 0);
-      g.bobber.position.set(v3.x, v3.y - 0.7, v3.z);
-      g.bobber.visible = g.line.visible = false;
-    } else {
-      if (r.catchMesh) this.dropCatch(r);
-      if (pose.distance === 0) g.bobber.position.set(v3.x, v3.y - 0.55, v3.z);
-      else g.bobber.position.set(s.x + Math.sin(s.yaw) * pose.distance, WATER_Y + pose.lift + Math.sin(t * 2.2) * 0.03, s.z + Math.cos(s.yaw) * pose.distance);
+      return;
     }
+    if (r.catchMesh) this.dropCatch(r);
+    if (g.rod.parent !== J.handR) { g.rod.position.set(0, -1.3 * r.av.s, 0); J.handR.add(g.rod); }
+    const pose = remoteFishingPose(r.fishPhase || 'wait', (now - (r.fishPhaseAt ?? now)) / 1000, t);
+    J.armR.rotation.x = pose.arm; J.armR.rotation.z = 0.05;
+    g.bobber.visible = g.line.visible = true;
+    r.av.root.updateMatrixWorld(true);
+    g.tip.getWorldPosition(v3);
+    if (pose.distance === 0) g.bobber.position.set(v3.x, v3.y - 0.55, v3.z);
+    else g.bobber.position.set(s.x + Math.sin(s.yaw) * pose.distance, WATER_Y + pose.lift + Math.sin(t * 2.2) * 0.03, s.z + Math.cos(s.yaw) * pose.distance);
     const pos = g.line.geometry.attributes.position;
     pos.setXYZ(0, v3.x, v3.y, v3.z);
     pos.setXYZ(1, g.bobber.position.x, g.bobber.position.y + 0.15, g.bobber.position.z);
