@@ -21,11 +21,31 @@ test('showcase keeps individual lengths, species shapes and cleans replaced/expi
   assert.equal(showcaseFishLength(900),showcaseFishLength(400));
   const avatar={root:new THREE.Group(),joints:{head:new THREE.Object3D(),armL:new THREE.Object3D(),armR:new THREE.Object3D()}};
   avatar.root.add(avatar.joints.head);avatar.root.rotation.y=1.2;avatar.joints.head.position.y=1.4;
-  show.update(avatar,.1,2,true);assert.equal(show.fish.rotation.y,1.2);assert.equal(avatar.joints.armL.rotation.x,-1.25);
+  show.update(avatar,.1,2,true);assert.equal(show.fish.rotation.y,1.2+Math.PI);assert.equal(avatar.joints.armL.rotation.x,-1.25);
   show.update(avatar,.1,2,false);assert.equal(show.fish.visible,false);
   show.update(avatar,8,3);assert.equal(show.fish,null);assert.equal(scene.children.length,0);
   assert.equal(show.show({...small,lengthCm:-1}),false);
   show.show(small);show.update(avatar,0,0,true,true);assert.equal(show.fish,null);
+});
+test('caught fish follows the midpoint of both posed hands for every viewer',()=>{
+  const root=new THREE.Group(), armL=new THREE.Group(), armR=new THREE.Group();
+  const handL=new THREE.Object3D(), handR=new THREE.Object3D();
+  armL.position.set(-.3,1.2,0);armR.position.set(.3,1.2,0);
+  handL.position.y=handR.position.y=-.4;
+  armL.add(handL);armR.add(handR);root.add(armL,armR);
+  const avatar={root,joints:{armL,armR,handL,handR}};
+  const scene=new THREE.Scene(),show=new FishShowcase(scene);show.show(small);
+  show.update(avatar,.1,0,true);
+  root.updateMatrixWorld(true);
+  const a=handL.getWorldPosition(new THREE.Vector3()),b=handR.getWorldPosition(new THREE.Vector3());
+  const middle=a.add(b).multiplyScalar(.5);
+  assert.ok(Math.abs(show.fish.position.x-middle.x)<.01);
+  assert.ok(Math.abs(show.fish.position.y-middle.y-.08)<.01);
+  assert.ok(Math.abs(show.fish.position.z-middle.z-.08)<.01);
+  assert.equal(armR.rotation.x,-1.25);
+  assert.equal(armL.rotation.z,.28);
+  assert.equal(armR.rotation.z,-.28);
+  show.clear();
 });
 test('showcase API sends only the owned catch identifier with session CSRF',async()=>{
   const old=globalThis.fetch,calls=[];invalidateSession();
@@ -41,6 +61,7 @@ test('showcase API sends only the owned catch identifier with session CSRF',asyn
 test('catch, bag action and remote event use the same showcase path and dispose on departure',()=>{
   const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
   const engine=read('../src/game/engine.js'),others=read('../src/game/others.js');
+  assert.match(engine,/seaFishing\.onShowcase = caught =>/);
   assert.match(engine,/fishingApi\.showcase\(caught\.id\)/);
   assert.match(engine,/async showFish\(id\)/);
   assert.match(engine,/request !== fishShowRequest \|\| save\.playerId !== owner/);

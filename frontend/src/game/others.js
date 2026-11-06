@@ -458,7 +458,8 @@ export class Others {
     if (g.rod.parent !== J.handR) { g.rod.position.set(0, -1.3 * r.av.s, 0); J.handR.add(g.rod); }
     const pose = remoteFishingPose(r.fishPhase || 'wait', (now - (r.fishPhaseAt ?? now)) / 1000, t);
     J.armR.rotation.x = pose.arm; J.armR.rotation.z = 0.05;
-    g.bobber.visible = g.line.visible = true;
+    const showingCatch = !!r.showcase?.fish;
+    g.rod.visible = g.bobber.visible = g.line.visible = !showingCatch;
     r.av.root.updateMatrixWorld(true);
     g.tip.getWorldPosition(v3);
     if (pose.distance === 0) g.bobber.position.set(v3.x, v3.y - 0.55, v3.z);

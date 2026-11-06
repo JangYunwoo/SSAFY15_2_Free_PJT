@@ -5,6 +5,31 @@ export const FISH_SHOW_SECONDS = 8;
 // 큰 어종도 길이에 따른 차이를 유지하되 화면을 덮지 않도록 4m에서 제한한다.
 export const showcaseFishLength = cm => Math.max(12, Math.min(400, Number(cm) || 20)) * CM;
 
+// 낚은 물고기를 보여 줄 때 내 캐릭터와 다른 주민에게 같은 관절 포즈를 적용한다.
+// 손목의 실제 월드 좌표를 기준으로 물고기를 놓아 체형과 크기가 달라도 손에서 뜨지 않는다.
+export function poseShowcaseFish(avatar, fish, time, target = new THREE.Vector3()) {
+  const { root, joints: J } = avatar;
+  J.armL.rotation.x = J.armR.rotation.x = -1.25;
+  J.armL.rotation.z = 0.28;
+  J.armR.rotation.z = -0.28;
+  root.updateMatrixWorld(true);
+  if (J.handL && J.handR) {
+    J.handL.getWorldPosition(target);
+    target.add(J.handR.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+    target.y += 0.08 * root.scale.y;
+  } else {
+    // 오래된 캐릭터 프리뷰와 부분 객체 테스트용 폴백.
+    J.head.getWorldPosition(target);
+    target.y -= 0.12 * root.scale.y;
+  }
+  target.x += Math.sin(root.rotation.y) * 0.08 * root.scale.x;
+  target.z += Math.cos(root.rotation.y) * 0.08 * root.scale.z;
+  fish.position.copy(target);
+  animateCaughtFish(fish, time);
+  fish.rotation.y = root.rotation.y + Math.PI;
+  return target;
+}
+
 export class FishShowcase {
   constructor(scene, { build = buildCaughtFish, dispose = disposeCaughtFish } = {}) {
     this.scene = scene; this.build = build; this.dispose = dispose;
@@ -27,18 +52,7 @@ export class FishShowcase {
     if (this.remaining <= 0 || cancel || !avatar) { this.clear(); return; }
     this.fish.visible = visible;
     if (!visible) return;
-    const root = avatar.root;
-    root.updateMatrixWorld(true);
-    avatar.joints.head.getWorldPosition(this.position);
-    // 양손으로 정면에 들어 올려 주변에서도 물고기 옆모습이 보이게 한다.
-    this.position.x += Math.sin(root.rotation.y) * .65;
-    this.position.z += Math.cos(root.rotation.y) * .65;
-    this.position.y -= .12;
-    this.fish.position.copy(this.position);
-    avatar.joints.armR.rotation.x = -1.25;
-    avatar.joints.armL.rotation.x = -1.25;
-    animateCaughtFish(this.fish, time);
-    this.fish.rotation.y = root.rotation.y;
+    poseShowcaseFish(avatar, this.fish, time, this.position);
   }
   clear() { if (this.fish) this.dispose(this.fish); this.fish = null; this.remaining = 0; }
 }

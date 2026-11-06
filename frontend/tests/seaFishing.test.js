@@ -338,7 +338,13 @@ test('a landed fish gets a right-front-left showcase camera that Space skips bef
   fishing.scene = new THREE.Scene();
   fishing.cardEl = { hidden: true, innerHTML: '' };
   const head3 = new THREE.Object3D(); head3.position.set(0, 1.6, 0);
-  fishing.avatar.joints.head = head3;
+  const root = new THREE.Group(), armL = new THREE.Group(), armR = new THREE.Group();
+  const handL = new THREE.Object3D(), handR = new THREE.Object3D();
+  armL.position.set(-.3, 1.2, 0); armR.position.set(.3, 1.2, 0);
+  handL.position.y = handR.position.y = -.4;
+  armL.add(handL); armR.add(handR); root.add(armL, armR, head3);
+  fishing.avatar = { root, joints: { head: head3, armL, armR, handL, handR } };
+  fishing.rod = new THREE.Group();
   fishing.spot = { dx: 0, dz: 1 };
   fishing.update(1.05, 0);
   for (let i = 0; i < 3; i++) { fishing.update(0.1, 0); fishing.tap(); }
@@ -346,9 +352,12 @@ test('a landed fish gets a right-front-left showcase camera that Space skips bef
   fishing.update(0.5, 0);
   assert.equal(fishing.phase, 'caught');
   assert.ok(fishing.showcase, 'the showcase starts');
+  assert.equal(fishing.rod.visible, false, 'the rod is hidden while both hands hold the fish');
+  assert.equal(fishing.line.visible, false, 'the fishing line does not cross the held fish');
   assert.equal(fishing.cardEl.hidden, true, 'the card waits for the showcase');
   fishing.update(0.1, 0.1);
   const v1 = fishing.showcaseView();
+  assert.equal(armL.rotation.x, -1.25, 'the actual avatar pose holds the fish');
   fishing.update(0.5, 0.6);
   const v2 = fishing.showcaseView();
   assert.ok(v1 && v2 && Math.hypot(v1.pos.x - v2.pos.x, v1.pos.z - v2.pos.z) > 0.05, 'the camera moves around the fish');
@@ -357,6 +366,8 @@ test('a landed fish gets a right-front-left showcase camera that Space skips bef
   assert.equal(fishing.showcaseView(), null);
   assert.equal(fishing.phase, 'caught', 'skipping does not put the fish down');
   assert.equal(fishing.cardEl.hidden, false, 'the card appears after the showcase');
+  assert.equal(fishing.rod.visible, true, 'the rod returns after the showcase');
+  assert.equal(fishing.line.visible, true, 'the line returns when the fish hangs from the rod');
   assert.ok(SHOWCASE_SECONDS >= 2.5 && SHOWCASE_SECONDS <= 4);
 });
 
@@ -371,7 +382,7 @@ test('the bobber chem light glows fluorescent at night only', () => {
   assert.equal(night, 'b6ff3c');
 });
 
-test('a landed owned fish is shared, but a stale cast or changed account never shares it', async () => {
+test('a landed owned fish is shared when the pose starts, but a stale cast or changed account never shares it', async () => {
   const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
   const setup=engine.slice(engine.indexOf('  const seaFishing = new WorldSeaFishing'),engine.indexOf('  let seaFishingView'));
   const save={playerId:'owner',member:true,authenticated:true,persist(){}}, calls=[], S={};
@@ -382,13 +393,17 @@ test('a landed owned fish is shared, but a stale cast or changed account never s
     WorldSeaFishing:class{constructor(_scene,_hud,onCatch){this.onCatch=onCatch;this.castToken=1;}}
   });
   await fishing.onCatch({castId:'cast'},{});
+  assert.deepEqual(calls,[], 'claiming alone does not show a floating fish to others');
+  fishing.onShowcase(caught);
   assert.deepEqual(calls,['owned-fish']);assert.equal(S.dex['붕어'],12);
   calls.length=0;
   let finish;
   fishingApi.claim=()=>new Promise(resolve=>{finish=resolve;});
   let pending=fishing.onCatch({castId:'stale'},{});fishing.castToken++;finish(caught);await pending;
+  fishing.onShowcase(caught);
   assert.deepEqual(calls,[]);
   pending=fishing.onCatch({castId:'old-owner'},{});save.playerId='another-owner';finish(caught);await pending;
+  fishing.onShowcase(caught);
   assert.deepEqual(calls,[]);
-  save.member=false;await fishing.onCatch(caught,{});assert.deepEqual(calls,[]);
+  save.member=false;await fishing.onCatch(caught,{});fishing.onShowcase(caught);assert.deepEqual(calls,[]);
 });
