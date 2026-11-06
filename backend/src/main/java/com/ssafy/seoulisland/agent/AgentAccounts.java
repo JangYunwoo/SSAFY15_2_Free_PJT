@@ -101,6 +101,22 @@ public class AgentAccounts {
         return Map.of("loginId", loginId, "nickname", nick, "card", card);
     }
 
+    /** 관리자 생성 화면(11단계) · 자동 생성기(12단계)의 전체 카드. 검사는 {@link AgentCardRules} */
+    public Map<String, Object> createFullCard(Map<String, Object> input) {
+        Map<String, Object> card = AgentCardRules.normalize(input);
+        String loginId = "agent" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        Map<String, Object> full = new LinkedHashMap<>();
+        full.put("loginId", loginId);
+        full.putAll(card);
+        try {
+            db.sql("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?, ?, CAST(? AS jsonb))")
+                    .params(loginId, card.get("nickname"), json.writeValueAsString(full)).update();
+        } catch (DataIntegrityViolationException e) {
+            throw new ApiProblem(409, "ALREADY_EXISTS", "이미 쓰고 있는 닉네임입니다.");
+        }
+        return Map.of("loginId", loginId, "nickname", card.get("nickname"), "card", full);
+    }
+
     private Map<String, Object> preset(String type) {
         return switch (type) {
             case "lively" -> Map.of("summary", "활발한 수다쟁이", "talk", 80, "speech", "밝은 반말", "risk", 75, "saving", 25,

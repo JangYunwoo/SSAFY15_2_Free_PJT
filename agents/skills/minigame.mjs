@@ -40,6 +40,8 @@ export const minigameSkill = Object.freeze({
     const seconds = ctx.rand(game.seconds[0], game.seconds[1]);
     ctx.log(`🎮 ${game.name} 시작 (${Math.round(seconds)}초 예정)`);
     ctx.wander.anim = null;
+    ctx.wander.place = `mini:${game.id}`; // 11단계: 브라우저처럼 게임 안으로 → 다른 화면에 "🎮 ○○ 하는 중"
+    ctx.onShown?.('mini');
     return { game, ticketId: t.json.ticketId, startedAt: ctx.now(), seconds, done: false, out: null, retries: 0 };
   },
 
@@ -70,7 +72,11 @@ export const minigameSkill = Object.freeze({
   },
 
   isComplete(ctx, run) { return run.done; },
-  cancel(ctx) { if (ctx.wander) ctx.wander.anim = null; },
+  cancel(ctx) {
+    if (!ctx.wander) return;
+    ctx.wander.anim = null;
+    if (String(ctx.wander.place).startsWith('mini:')) ctx.wander.place = 'world'; // 끝나면 밖으로 (중단 · 실패도)
+  },
 
   /** 이동 실패는 한 번 더 · 결과 보내기의 서버/네트워크 오류는 같은 티켓으로 백오프 뒤 다시 (멱등 키) */
   recover(error, ctx, run) {

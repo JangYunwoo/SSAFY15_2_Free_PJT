@@ -45,6 +45,7 @@ import { StoryOrchestrator } from './story-orchestrator.mjs';
 import { Budget, NewsBoard, Relations, clubsOf } from './society.mjs';
 import { Learner } from './learning.mjs';
 import { supervise } from './supervisor.mjs';
+import { Casino } from './casino.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -139,6 +140,12 @@ class Agent {
       tracker: this.tracker, locks: this.locks, available: () => this.online && !this.routine.atHome() });
     this.life.allows = (activity) => this.budget.allows(activity);
     this.life.learner = this.learner;
+    // 11단계: 카지노 참여 성향 · 다른 유저 화면에 보였다는 기록
+    this.life.casino = new Casino({ card, api, log: (m) => log(this.who, m), coins: () => this.farm.coins, budget: this.budget });
+    const shown = (how, key) => this.events.emit('visibility.shown', { payload: { how }, place: this.wander.place, correlationId: key ?? this.life.action?.key ?? null });
+    this.life.onShown = shown;
+    this.minigame.onShown = (how) => shown(how);
+    this.farm.onShown = (how) => shown(how);
     this.minigame.learner = this.learner;
     this.lifeStarted = false;
     this.social = new Social({ card, agentNames, log: (m) => log(this.who, m),
@@ -210,7 +217,12 @@ class Agent {
       if (type) this.events.emit(type, { payload: compactInfo(info), participants: info?.names ?? [], place: this.wander.place,
         correlationId: this.life.action?.key ?? null });
     };
-    this.life.bias = (activity) => this.planner.activityBias(activity); // 오늘 벌 목표가 있으면 돈 버는 일을 더 고름
+    this.life.bias = (activity) => this.planner.activityBias(activity);
+    // 옷을 사서 입으면 섬에 바로 새 외모를 알린다 (서버가 저장된 꾸미기로 다시 읽어 모두에게 보냄)
+    this.goals.onLook = (key) => {
+      if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'look', look: lookOf(this.card) }));
+      this.events.emit('visibility.shown', { payload: { how: 'look' }, place: this.wander.place, correlationId: key });
+    }; // 오늘 벌 목표가 있으면 돈 버는 일을 더 고름
     this.goals.onDone = (actionId, summary) => {
       const m = memoryOfGoal(actionId, summary);
       if (m) this.memory.remember(...m);
@@ -462,6 +474,11 @@ class Agent {
     const key = JSON.stringify(s);
     if (key === this.settingsKey) return;
     this.settingsKey = key;
+    // 11단계 관리자 "당분간 우선" { activity, until } · 해제(null)
+    if ('priority' in s) {
+      this.life.prefer = s.priority && s.priority.activity ? s.priority : null;
+      log(this.who, this.life.prefer ? `설정: ${this.life.prefer.activity} 당분간 우선 (${this.life.prefer.until}까지)` : '설정: 우선 지시 해제');
+    }
     if (s.commute && this.routine.setCommute(s.commute)) {
       log(this.who, `설정: 출퇴근 ${s.commute.mode === 'fixed' ? `매시 ${s.commute.minute}분, ${s.commute.backMinutes ?? 1}분 뒤 복귀` : s.commute.mode === 'off' ? '안 감' : '랜덤'}`);
     }
