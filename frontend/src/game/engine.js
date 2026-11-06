@@ -2700,6 +2700,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   function closeSubway() { subway = null; ui.set({ subway: null }); }
   // 초록 순환열차: 실제로 선로를 따라 타고 감 (원래 동글서울 열차처럼)
   let trainRide = null;
+  // 💌 순환열차 편지가 열려 있을 때만 서버에 내린 역을 알림 (끝나면 보상 팝업)
+  const reportSubwayRide = (from, to) => {
+    if (from && to && letterQuest.get().letters.some((l) => l.code === 'SUBWAY_RIDE' && !l.done)) void letterQuest.subwayRide(from.id, to.id);
+  };
   function rideTo(id) {
     if (!subway) return;
     const from = world.stations.find((s) => s.id === subway.from), to = world.stations.find((s) => s.id === id);
@@ -2720,7 +2724,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       gameMinutes = (gameMinutes + travelMinutes(from, to)) % (24 * 60);
       snapCamera();
       let beeps = 0; const tick = setInterval(() => { sfx.tick(); if (++beeps >= 3) clearInterval(tick); }, 420);
-      setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`${to.name}역에 도착했어요!`); }), 1700);
+      setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`${to.name}역에 도착했어요!`); reportSubwayRide(from, to); }), 1700);
     });
   }
 
@@ -3333,6 +3337,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (r.event === 'stop') { const st = world.stations.find((q) => q.id === r.stop); if (st) toast(`이번 역은 ${st.name}역입니다`); }
     if (r.event === 'arrived') {
       sfx.open(); toast(`${trainRide.to.name}역 도착! 띵동~`);
+      reportSubwayRide(trainRide.from, trainRide.to);
     }
     // 달리는 동안 카메라는 열차 뒤에서 따라감
     if (r.heading) {
@@ -3955,7 +3960,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     miniEntry = it; mini = getGame(it.game);
     transition(() => setMode('mini'));
   }
-  // 길 안내 종류 → 목적지 (지금 자리 기준 · 바로 알 수 있는 것만). 편지 [가 보기] 길 안내가 쓴다
+  // 길 안내 종류 → 목적지 (지금 자리 기준 · 바로 알 수 있는 것만). 편지 [길 안내] 단추가 쓴다
   function mainStoryJobTarget(kind) {
     let target = null;
     if (kind === 'delivery') {
@@ -3970,6 +3975,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     } else if (kind === 'namsan') { // 💌 냥시장 편지 (서울 야경 보기): 남산타워 입구 = 서버 야경 체크포인트 자리
       const n = LANDMARKS.find((l) => l.id === 'namsan');
       target = n?.door ? { x: n.x + n.door[0], z: n.z + n.door[1] } : null;
+    } else if (kind === 'cafe') { // 💌 남산 카페 편지 (커피 한 잔): 카페 출입구
+      const c = LANDMARKS.find((l) => l.id === 'namsan_cafe');
+      target = c?.door ? { x: c.x + c.door[0], z: c.z + c.door[1] } : null;
+    } else if (kind === 'boutique' || kind === 'salon') { // 💌 세련(옷가게) · 미미(미용실) 편지
+      target = world.interactables.find((it) => it.kind === 'shop' && it.shop === kind);
     } else if (kind === 'fishing_spot') {
       target = nearestSeaFishingShore(world.map, player.position.x, player.position.z, navigationCanWalk, 400, world.piers);
     } else if (kind === 'fishing') {
@@ -4023,6 +4033,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         : kind === 'farming' ? (target.kind === 'farmNpc' ? target.label?.replace(/에게 말 걸기$/, '') || '농장섬 농부' : '농장섬 선착장') : '목적지';
     const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점'
       : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글서울 부동산' : kind === 'bank' ? '동글서울 은행' : kind === 'namsan' ? '남산서울타워'
+        : kind === 'cafe' ? '남산 숲속 카페' : kind === 'boutique' ? '성수 옷가게' : kind === 'salon' ? '홍대 미용실'
         : kind === 'subway' ? '시청역 2호선 입구' : name;
     const guided = startNavigationTo({ x: target.x, z: target.z, name: destinationName });
     if (guided.ok && guided.via) { toast(`${destinationName}까지 · ${islandRouteNote(guided.via)}`, 4200); return; } // 물 건너: 선착장 → 수상택시 → 섬 선착장 → 목적지

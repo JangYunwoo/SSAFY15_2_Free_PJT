@@ -22,8 +22,8 @@ import com.ssafy.seoulisland.support.FakeIslandPositions;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
- * 새 퀘스트 1차: 주민 편지 (폰 메일 NPC_LETTER) — 처음엔 3통 한꺼번에 · 편지가 온 뒤의 증거로 완료 · 끝내면 100냥 한 번 ·
- * 이미 해 둔 일(면허)의 편지는 안 보냄 · 같은 편지 두 번 안 감.
+ * 새 퀘스트: 주민 편지 (폰 메일 NPC_LETTER) — 처음엔 3통 한꺼번에 · 편지가 온 뒤의 증거로 완료 · 끝내면 편지마다 정한 범위의 냥을 한 번 ·
+ * 끝낸 뒤 일정 시간이 지나야 다음 편지 · 이미 해 둔 일(면허)의 편지는 안 보냄 · 같은 편지 두 번 안 감.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -47,6 +47,20 @@ class LetterServicePostgresTest {
 
     private int mails() {
         return jdbc.queryForObject("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='NPC_LETTER'", Integer.class, playerId);
+    }
+
+    /** 보낸 · 끝낸 시각을 한 시간 앞으로 당겨 '끝낸 뒤 기다리는 시간'이 지난 것으로 만든다 */
+    private void ageLetters() {
+        jdbc.update("UPDATE npc_letters SET sent_at=sent_at - interval '1 hour', done_at=done_at - interval '1 hour' WHERE player_id=?", playerId);
+    }
+
+    /** 편지가 한 시간 전에 온 것으로 직접 만든다 (증거만 따로 시험할 때) */
+    private void sentAnHourAgo(String code) {
+        jdbc.update("INSERT INTO npc_letters(player_id,code,sent_at) VALUES (?,?,now() - interval '1 hour')", playerId, code);
+    }
+
+    private boolean done(String code) {
+        return list(letters.list(playerId)).stream().filter(m -> code.equals(m.get("code"))).map(m -> (Boolean) m.get("done")).findFirst().orElseThrow();
     }
 
     private long coins() {
@@ -92,17 +106,19 @@ class LetterServicePostgresTest {
     }
 
     @Test
-    void finishingALetterPays100CoinsOnceEvenWithoutReadingIt() {
+    void finishingALetterPaysItsRangeOnceEvenWithoutReadingIt() {
         letters.next(playerId);
         jdbc.update("INSERT INTO driving_license_tests(id,player_id,status,finished_at) VALUES (?,?,'PASSED',now())", UUID.randomUUID(), playerId);
 
         var done = letters.list(playerId);
         assertThat(list(done)).filteredOn(m -> "LICENSE".equals(m.get("code"))).extracting(m -> m.get("done")).containsExactly(true);
-        assertThat(done.get("coinBalance")).isEqualTo(100L);
-        assertThat(coins()).isEqualTo(100);
+        long paid = coins();
+        assertThat(paid).as("면허 편지 보상 범위").isBetween(200L, 350L);
+        assertThat(done.get("coinBalance")).isEqualTo(paid);
+        assertThat(list(done)).filteredOn(m -> "LICENSE".equals(m.get("code"))).extracting(m -> m.get("reward")).containsExactly((int) paid);
 
         letters.list(playerId);
-        assertThat(coins()).as("두 번 안 줌").isEqualTo(100);
+        assertThat(coins()).as("두 번 안 줌").isEqualTo(paid);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='QUEST_REWARD'", Integer.class, playerId))
                 .isOne();
     }
@@ -115,6 +131,7 @@ class LetterServicePostgresTest {
         letters.next(playerId);
         jdbc.update("INSERT INTO driving_license_tests(id,player_id,status,finished_at) VALUES (?,?,'PASSED',now())", UUID.randomUUID(), playerId);
         letters.list(playerId); // 면허 끝 → 열린 편지 2통
+        ageLetters(); // 끝낸 뒤 기다리는 시간이 지났다고 치고
         letters.next(playerId); // 그다음 황금딸기
         assertThat(list(letters.list(playerId))).filteredOn(m -> "GOLDEN_STRAWBERRY".equals(m.get("code")))
                 .extracting(m -> m.get("done")).containsExactly(false);
@@ -146,9 +163,9 @@ class LetterServicePostgresTest {
         assertThat(noonTry.get("reason")).isEqualTo("NOT_EVENING");
         var seen = letters.nightViewSeen(playerId, sevenPm);
         assertThat(seen.get("seen")).isEqualTo(true);
-        assertThat(seen.get("coinBalance")).isEqualTo(100L);
+        assertThat(coins()).as("야경 편지 보상 범위").isBetween(30L, 60L);
+        assertThat(seen.get("coinBalance")).isEqualTo(coins());
         assertThat(letters.nightViewSeen(playerId, sevenPm).get("reason")).as("두 번 안 줌").isEqualTo("NOT_OPEN");
-        assertThat(coins()).isEqualTo(100);
         positions.clear(playerId);
         assertThat(LetterService.eveningHour(17.5)).isFalse();
         assertThat(LetterService.eveningHour(21.5)).isFalse();
@@ -162,10 +179,91 @@ class LetterServicePostgresTest {
         assertThat(first.get("open")).isEqualTo(2);
         assertThat(coins()).as("넘긴 편지는 보상 없음").isZero();
 
+        assertThat(letters.next(playerId).get("sent")).as("끝낸 게 없어도 열린 편지가 있으면 한참(10분) 뒤에나 하나 더").isEqualTo(List.of());
+        ageLetters();
         var second = letters.next(playerId);
         assertThat(second.get("sent")).as("그다음은 하나씩").isEqualTo(List.of("GOLDEN_STRAWBERRY"));
-        assertThat(second.get("remaining")).isEqualTo(1);
+        assertThat(second.get("remaining")).isEqualTo(LetterCatalog.LETTERS.size() - 4);
         assertThat(letters.next(playerId).get("sent")).as("열린 편지 3통이면 그만").isEqualTo(List.of());
         assertThat(mails()).isEqualTo(3);
+    }
+
+    @Test
+    void theNextLetterComesOnlyAfterTheDelayFollowingAFinishedLetter() {
+        letters.next(playerId);
+        jdbc.update("INSERT INTO driving_license_tests(id,player_id,status,finished_at) VALUES (?,?,'PASSED',now())", UUID.randomUUID(), playerId);
+        var done = letters.list(playerId); // 면허 끝 → 열린 편지 2통 (자리는 있음)
+        assertThat(done.get("open")).isEqualTo(2);
+        assertThat((Long) done.get("nextInSeconds")).as("끝낸 직후에는 기다림").isBetween(1L, (long) LetterService.NEXT_DELAY_SECONDS);
+
+        var tooSoon = letters.next(playerId);
+        assertThat(tooSoon.get("sent")).as("끝낸 직후에는 다음 편지를 안 줌").isEqualTo(List.of());
+        assertThat(mails()).isEqualTo(3);
+
+        ageLetters();
+        assertThat(letters.list(playerId).get("nextInSeconds")).as("시간이 지나면 바로 받을 수 있음").isEqualTo(0L);
+        assertThat((List<?>) letters.next(playerId).get("sent")).as("시간이 지나면 다음 편지 하나").hasSize(1);
+        assertThat(mails()).isEqualTo(4);
+    }
+
+    @Test
+    void everyLetterPayYouInsideItsOwnRange() {
+        for (LetterCatalog.Letter l : LetterCatalog.LETTERS) {
+            for (int i = 0; i < 30; i++) assertThat(l.rollReward(java.util.concurrent.ThreadLocalRandom.current())).isBetween(l.rewardMin(), l.rewardMax());
+        }
+    }
+
+    @Test
+    void theSubwayLetterFinishesOnlyForARealRideWhileOpen() {
+        assertThat(letters.subwayRidden(playerId, "cityhall", "gangnam").get("ridden")).as("편지가 아직 안 옴").isEqualTo(false);
+        sentAnHourAgo("SUBWAY_RIDE");
+        assertThat(letters.subwayRidden(playerId, "cityhall", "cityhall").get("ridden")).as("같은 역").isEqualTo(false);
+        assertThat(letters.subwayRidden(playerId, "cityhall", "nowhere").get("ridden")).as("없는 역").isEqualTo(false);
+        var ride = letters.subwayRidden(playerId, "cityhall", "gangnam");
+        assertThat(ride.get("ridden")).isEqualTo(true);
+        assertThat(coins()).as("순환열차 편지 보상 범위").isBetween(40L, 80L);
+        assertThat(letters.subwayRidden(playerId, "cityhall", "gangnam").get("ridden")).as("두 번 안 줌").isEqualTo(false);
+    }
+
+    @Test
+    void evidenceLettersFinishOnlyWithWhatHappenedAfterTheLetter() {
+        sentAnHourAgo("TOMATO_TEN");
+        for (int i = 0; i < 9; i++) { UUID op = operation(); inventory.grant(playerId, LetterService.TOMATO_ITEM, 1, "FARM_HARVEST", op, op); }
+        assertThat(done("TOMATO_TEN")).as("9개").isFalse();
+        UUID tenth = operation();
+        inventory.grant(playerId, LetterService.TOMATO_ITEM, 1, "FARM_HARVEST", tenth, tenth);
+        assertThat(done("TOMATO_TEN")).as("10개").isTrue();
+
+        sentAnHourAgo("HOMERUN_DERBY");
+        assertThat(done("HOMERUN_DERBY")).isFalse();
+        jdbc.update("INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,submitted_at,score) VALUES (?,?,'homerun',1,now(),'ACCEPTED',now(),10)", UUID.randomUUID(), playerId);
+        assertThat(done("HOMERUN_DERBY")).isTrue();
+
+        sentAnHourAgo("TALK_RESIDENT");
+        assertThat(done("TALK_RESIDENT")).isFalse();
+        jdbc.update("INSERT INTO npc_bonds(player_id,npc_code) VALUES (?,'mongsil')", playerId);
+        assertThat(done("TALK_RESIDENT")).isTrue();
+
+        sentAnHourAgo("RED_GROUPER");
+        assertThat(done("RED_GROUPER")).isFalse();
+        jdbc.update("INSERT INTO sea_fish_catches(player_id,species_code,length_cm,status,caught_at) VALUES (?, 'RED_SPOTTED_GROUPER', 30, 'OWNED', now())", playerId);
+        assertThat(done("RED_GROUPER")).isTrue();
+
+        sentAnHourAgo("NEW_FISH");
+        assertThat(done("NEW_FISH")).isFalse();
+        jdbc.update("INSERT INTO fish_collection(player_id,species_code,first_caught_at,first_catch_id,best_cm,last_caught_at) SELECT ?, code, now(), gen_random_uuid(), 30, now() FROM fish_species LIMIT 1", playerId);
+        assertThat(done("NEW_FISH")).isTrue();
+    }
+
+    @Test
+    void theBankVisitLetterWaitsForThreeThousandCoins() {
+        for (LetterCatalog.Letter l : LetterCatalog.LETTERS) {
+            if (!"BANK_VISIT".equals(l.code())) {
+                jdbc.update("INSERT INTO npc_letters(player_id,code,sent_at,done_at,reward_coins) VALUES (?,?,now() - interval '1 hour',now() - interval '1 hour',0)", playerId, l.code());
+            }
+        }
+        assertThat(letters.next(playerId).get("sent")).as("돈이 모자라면 안 옴").isEqualTo(List.of());
+        jdbc.update("UPDATE players SET coin_balance=? WHERE id=?", LetterCatalog.BANK_BALANCE, playerId);
+        assertThat(letters.next(playerId).get("sent")).isEqualTo(List.of("BANK_VISIT"));
     }
 }
