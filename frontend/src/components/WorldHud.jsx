@@ -305,7 +305,7 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
   return (
     <section id="hud" style={{ '--hud-scale': hudScale }} className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
       <div className="hud-tl">
-        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 · 같은 섬 주민 수 한 카드 → 냥 → 음악 → 언어 → 메뉴 (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌)
+        {/* 왼쪽 위 열: 시간·날짜와 현재 위치 · 같은 섬 주민 수 한 카드 → 냥 → 메뉴 (음악 · 언어는 메뉴 안) (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌)
             주민 수를 누르면 목록 시트가 카드 밑에 이어 붙음 (ResidentsPanel) */}
         <div id="clock" className={`hud-where${residentsOpen ? ' residents-open' : ''}`} aria-label={t('hudTimePlace')}>
           <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.date?.replace(/ · 동글서울$/, '')}</small></div>
@@ -316,12 +316,10 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
             {server === 'offline' && <em className="offline" title={t(account ? 'hudOfflineMemberTitle' : 'hudOfflineGuestTitle')}>{t(account ? 'loginRequired' : 'hudGuestPlay')}</em>}
           </button>
         </div>
-        <MusicToggle engine={engine} />
-        {!firstTutorial && <LanguageSelector mode={inside ? 'interior' : 'world'} canvasRef={canvasRef} inHud />}
         <HudMenu menuRef={worldMenu} onToggle={fitWorldMenu}>
           <summary className="pill btn-pill hud-menu-toggle"><span className="hud-ico" aria-hidden="true">☰</span>{t('hudMenu')}
             <span className="hud-menu-chevron" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M3 4.6 6 7.6 9 4.6" /></svg></span></summary>
-          <nav className="hud-menu-items" aria-label={t('hudIslandMenu')} onClick={(event) => { const button = event.target.closest('button'); if (button && !button.hasAttribute('aria-expanded')) worldMenu.current.open = false; }}>
+          <nav className="hud-menu-items" aria-label={t('hudIslandMenu')} onClick={(event) => { const button = event.target.closest('button'); if (button && !button.hasAttribute('aria-expanded') && !button.hasAttribute('data-keep-menu')) worldMenu.current.open = false; }}>
             <button type="button" className="pill btn-pill" title={t('hudOpenInventory')} onClick={() => engine?.openBag('items')}>{t('hudInventory')} <small>I</small></button>
             {!account?.authenticated && <button type="button" className="pill btn-pill" onClick={() => engine?.openAuth()}>{t('hudAuth')}</button>}
             {!inside && !firstTutorial && <button type="button" className="pill btn-pill" onClick={() => engine?.replayFirstTutorial()}>{t('hudReplayTutorial')}</button>}
@@ -332,6 +330,9 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
               {MARKET_CAMERAS.map(({ id }) => <button type="button" key={id} aria-pressed={marketCamera === id}
                 title={t(id === 'close' ? 'hudMarketCameraCloseTitle' : 'hudMarketCameraWideTitle')} onClick={() => engine?.setMarketCamera(id)}>{t(id === 'close' ? 'hudMarketCameraClose' : 'hudMarketCameraWide')}</button>)}
             </div>}
+            {/* 설정: 음악 켜기 · 끄기는 메뉴를 열어 둔 채 바뀐 상태를 보여 주고, 언어는 고르면 메뉴가 닫힘 */}
+            <MusicToggle engine={engine} />
+            {!firstTutorial && <LanguageSelector mode={inside ? 'interior' : 'world'} canvasRef={canvasRef} inHud />}
           </nav>
         </HudMenu>
         {/* 내 집에 들어오면 메뉴 밖에 바로 보이는 가구 배치 단추 (가구는 논현 가구점에서 사요) */}
