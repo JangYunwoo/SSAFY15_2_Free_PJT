@@ -8,6 +8,7 @@ import { isSeaFishingShore, isSeaFishingWater, nearestSeaFishingShore, seaFishin
 import { READY_TEXT, SHOWCASE_SECONDS, WorldSeaFishing, fishingGear, fishingTurnInput, setBobberGlow, showcaseHeading, showcaseOrbit, waitAfterServerBite } from '../src/game/worldSeaFishing.js';
 import { armBite, createBite } from '../src/game/fishingBite.js';
 import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
+import { FishShowcase } from '../src/game/fishShowcase.js';
 
 const map = new SeoulMap();
 
@@ -52,7 +53,7 @@ test('a saved story catch starts the market route once after the showcase', asyn
   const { fishing, tick } = runInNewContext(`${setup}
     function endSeaFishing() { pendingFishMarketGuide = false; calls.push('stop'); }
     ({ fishing: seaFishing, tick(dt, t) { ${update} } });`, {
-    save, mainStory: { snapshot, noteFishCaught() {} }, calls, world: {}, floaters: {}, S: {},
+    FishShowcase, save, mainStory: { snapshot, noteFishCaught() {} }, calls, world: {}, floaters: {}, S: {},
     fishingApi: { claim: async () => ({ name: '붕어', lengthCm: 12 }) },
     guideMainStoryJob: (kind) => calls.push(kind),
     WorldSeaFishing: class {

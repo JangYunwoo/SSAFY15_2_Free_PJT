@@ -90,6 +90,7 @@ import { createRouletteWheelSession } from './rouletteWheelSession.js';
 import { interactionProximity } from './interactionZone.js';
 import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
 import { boatFishingBlockedText, boatFishingDeck, boatFishingSpot } from './boatFishing.js';
+import { FishShowcase } from './fishShowcase.js';
 import { WorldSeaFishing, fishingTurnInput } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
@@ -560,11 +561,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     mainStory.noteFishCaught(); // 메인 스토리 낚시 단계: 잡은 뒤에는 노량진 판매 안내로
     if (storyCatch && isStoryFishing() && save.authenticated && save.playerId === owner && seaFishing.castToken === castToken
         && caught?.name && Number.isInteger(caught.lengthCm)) pendingFishMarketGuide = true;
+    if (save.member && caught.id && save.playerId === owner && seaFishing.castToken === castToken) void fishingApi.showcase(caught.id).catch(() => {});
     return caught;
   }, (spot) => {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
     return save.member ? fishingApi.cast(spot ? { x: spot.x, z: spot.z, water: spot.water || 'sea' } : null) : pickGuestSeaFish();
   }, world.map, () => world.piers);
+  const fishShowcase = new FishShowcase(world.scene);
+  let fishShowRequest = 0;
   let seaFishingView = null;
   let sentFishingPhase = 'off', sentFishingAt = 0;
   let roulettePoll = null, rouletteToken = 0, rouletteRequest = 0, roulettePollBusy = false, rouletteUnrevealedSpin = null;
@@ -727,6 +731,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       denied: () => { sharedVehicle = null; }, // 서버가 내 차로 인정하지 않음 → 다른 주민에겐 기본 차로 보임
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       emote: (id, e) => others.emote(id, e),
+      fishShowcase: message => others.fishShowcase(message),
       fishing: (id, phase) => others.fishing(id, phase),
       // 서버가 정시 추첨을 마치면 섬 모두에게 알림 → 은행 창이 열려 있으면 새로 불러옴
       // LLM NPC: 대사(say)는 섬 모두에게 → 근처 주민에게 말풍선 (말을 건 본인은 대화창으로 봄)
@@ -3567,6 +3572,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       others.me.away = devDoze;
     }
     player.position.y += avatar.emotePose(dt, t, em) * player.scale.x; // 감정 표현 (폴짝 뛰는 만큼 · 다음 프레임에 땅 높이로 돌아옴)
+    fishShowcase.update(avatar, dt, t, player.visible, moving || airborne || inCar || !!seated || seaFishing.active || taxi.riding);
     const homeFocus = homePlacing?.focus;
     world.update(dt, t, player.position, camera, homeFocus || player.position);
     pollDuckDock();
@@ -4920,6 +4926,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sentFishingPhase = fishingPhase;
       sentFishingAt = fishNow;
     }
+    if (mode !== 'world') fishShowcase.clear();
     net.pump(); // 내 자세 보내기: 이번 프레임에 움직인 자리로, 0.1초마다 (보낸 시각 ts 는 그 순간)
     pumpNpcPoses(); // 내가 같이 다니는 동행 주민 자세 (S6)
   }
@@ -5902,6 +5909,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!ui.get().mapBig) toggleMap();
       mapFocus = { x, z, label }; mmv.big = Math.max(mmv.big, 2.5 * WORLD_SCALE); mmv.cx = x; mmv.cz = z; // 그 자리를 가운데에 크게
     },
+    async showFish(id) {
+      const canShow = () => mode === 'world' && save.authenticated && !seaFishing.active && !car.driving && !taxi.riding && !ride.riding && !firstTut && !homePlacing;
+      if (!canShow()) { toast('섬에서 서 있는 상태로 물고기를 자랑해 주세요.'); return false; }
+      const request = ++fishShowRequest, owner = save.playerId;
+      try {
+        const fish = await fishingApi.showcase(id);
+        if (request !== fishShowRequest || save.playerId !== owner || !canShow()) return false;
+        stopNavigation(); keys.clear(); ui.set({ bag: null }); focusGame(canvas);
+        fishShowcase.show(fish); toast(fish.name + ' ' + fish.lengthCm + 'cm! 주변에 자랑하고 있어요.');
+        return true;
+      } catch (e) { if (request === fishShowRequest) toast(e.message || '물고기를 꺼내지 못했어요.'); return false; }
+    },
     closeBag() { ui.set({ bag: null }); focusGame(canvas); },
     openSurvival() {
       if (mode !== 'world') return;
@@ -6757,6 +6776,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       stopFloorRoulette();
       bgm.play(null, null); // 배경음악 플레이어는 페이지에 남김 (다음 엔진이 이어서 씀) · 이 엔진의 곡만 내림
       workshop?.dispose();constructionSolo?.invalidate();
+      fishShowRequest++; fishShowcase.clear();
       seaFishing.dispose();
       marker.geometry.dispose(); marker.material.dispose();
       if (ui.get().casino?.kind === 'roulette') stopRoulette();

@@ -6,6 +6,7 @@ export const fishingApi = {
   cast: (spot = null) => call('POST', '/fishing/casts', spot, newKey()),
   // hook = 필드 낚시 연타 결과 { presses, hookMs } (서버가 등급 표로 다시 검증 · 없으면 예전 규칙)
   claim: (castId, hook = null) => call('POST', `/fishing/casts/${encodeURIComponent(castId)}/claim`, hook, newKey()),
+  showcase: id => call('POST', `/fishing/catches/${encodeURIComponent(id)}/showcase`),
   inventory: () => call('GET', '/fishing/catches'),
   collection: () => call('GET', '/fishing/collection'),
   collectionDetail: (code) => call('GET', `/fishing/collection/${encodeURIComponent(code)}`),
