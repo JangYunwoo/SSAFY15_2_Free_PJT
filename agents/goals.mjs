@@ -5,8 +5,8 @@ import { failureCodeOf } from './telemetry.mjs';
 const CHECK_MS = 15 * 60_000;
 
 export class Goals {
-  constructor({ card, api, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), stopped = () => false, tracker = null }) {
-    Object.assign(this, { card, api, log, sleep, stopped, tracker });
+  constructor({ card, api, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), stopped = () => false, tracker = null, locks = null }) {
+    Object.assign(this, { card, api, log, sleep, stopped, tracker, locks });
   }
 
   async start() {
@@ -94,6 +94,12 @@ export class Goals {
       persona: { summary: this.card.summary, speech: this.card.speech, risk: this.card.risk, saving: this.card.saving, likes: this.card.likes, wish: this.card.wish },
     }).catch(() => null);
     const action = actions.find((x) => x.id === d?.json?.pick) ?? rule;
+    // 지갑을 생활 루프(농사 씨앗 · 분양)가 쓰는 중이면 이번엔 건너뛴다 (같은 돈을 두 곳에서 쓰지 않게)
+    if (this.locks && !this.locks.acquire('wallet', 'goals')) { this.log('큰 결정: 지갑 사용 중이라 다음에'); return null; }
+    try { return await this.runAction(action, d); } finally { this.locks?.release('wallet', 'goals'); }
+  }
+
+  async runAction(action, d) {
     const tracked = this.tracker?.begin(action.id, { source: 'goal', dedupeKey: action.dedupe ?? null, background: true }) ?? null;
     if (tracked) this.tracker.start(tracked);
     const result = await action.run().catch(() => null);

@@ -20,6 +20,7 @@ import { failureCodeOf, LoopDetector } from './telemetry.mjs';
 import { runSkill } from './skills/skill.mjs';
 import { fishingSkill } from './skills/fishing.mjs';
 import { questSkill } from './skills/quest.mjs';
+import { Agenda, PRIORITY, ResourceLocks, TIMEOUT_MS } from './scheduler.mjs';
 
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
 const MIN_REEL_MS = 3000;      // 서버: 입질 뒤 3초가 지나야 낚기 인정
@@ -37,7 +38,7 @@ export function lifeHabits(card) {
 }
 
 export class Life {
-  constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true, farm = null, minigame = null, tracker = null, loops = null }) {
+  constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true, farm = null, minigame = null, tracker = null, loops = null, locks = null }) {
     Object.assign(this, { wander, card, api, log, rng, sleep, now, available, farm, minigame, tracker });
     this.loops = loops ?? new LoopDetector({ now }); // 같은 이유로 3번 연달아 실패한 활동은 30분 쉰다
     this.action = null;
@@ -51,9 +52,11 @@ export class Life {
     this.lastCastAt = 0;
     this.plan = [];
     this.forcedNext = null;
-    this.forcedPlace = null;
-    this.forcedTogether = null;
-    this.forcedQuest = null;
+    // 스케줄러 (4단계): 관리자 지시 · 약속 · 퀘스트 · 멈춤 풀기를 우선순위 줄로 받는다
+    this.agenda = new Agenda({ now, log });
+    this.locks = locks ?? new ResourceLocks();
+    this.task = null;      // 지금 하는 일
+    this.deadline = Infinity; // 지금 하는 일의 시간 제한 (넘으면 이동 · 기술이 멈춘다)
     this.recent = [];
     this.planUntil = 0;
     this.onEvent = () => {}; // (kind, info) → 감정표현 (social.mjs): caught · missed · sold · arrived
@@ -178,6 +181,7 @@ export class Life {
       sellAt: this.sellAt,
       blocked: this.loops.export(),
       action: this.action ? { key: this.action.key, activity: this.action.activity, source: this.action.source } : null,
+      agenda: this.agenda.snapshot(),
     };
   }
 
@@ -192,24 +196,48 @@ export class Life {
     if (Array.isArray(saved.recent)) this.recent = saved.recent.filter((x) => typeof x === 'string').slice(-5);
     if (Number.isFinite(saved.sellAt) && saved.sellAt > 0) this.sellAt = saved.sellAt;
     this.loops.import(saved.blocked);
+    this.agenda.restore(saved.agenda);
     if (saved.action?.key) this.tracker?.abandon(saved.action, 'RESTARTED');
-    return `계획 ${this.plan.length}개 · 최근 ${this.recent.length}개${saved.action ? ` · 하다 만 ${saved.action.activity} 취소` : ''}`;
+    return `계획 ${this.plan.length}개 · 줄 ${this.agenda.size}개 · 최근 ${this.recent.length}개${saved.action ? ` · 하다 만 ${saved.action.activity} 취소` : ''}`;
   }
 
   remember(activity) { this.recent.push(activity); if (this.recent.length > 5) this.recent.shift(); }
   force(activity) { if (['fishing', 'explore', 'farming', 'minigame'].includes(activity)) this.forcedNext = activity; }
-  forcePlace(placeId) {
-    if (this.grid.spots.some((spot) => spot.id === placeId)) this.forcedPlace = placeId;
+  get forcedPlace() { return this.agenda.peek('place')?.args.placeId ?? null; }
+  get forcedTogether() { return this.agenda.peek('together')?.args.plan ?? null; }
+  get forcedQuest() { return this.agenda.peek('story')?.args.plan ?? null; }
+
+  /** 관리자 장소 지시 (즉시 처리할 이벤트). key: 같은 지시가 두 번 와도 한 번 */
+  forcePlace(placeId, key = null) {
+    if (!this.grid.spots.some((spot) => spot.id === placeId)) return false;
+    return this.agenda.submit({ kind: 'place', priority: PRIORITY.EVENT, args: { placeId }, source: 'admin',
+      key: `place:${placeId}:${key ?? this.now()}` });
   }
+
+  /** 같이 놀기 약속. 바쁠 때나 이미 약속이 줄에 있으면 받지 않는다 */
   forceTogether(plan) {
-    if (this.forcedTogether || this.busy || !plan?.spot || !this.grid.spots.some((spot) => spot.id === plan.spot)) return false;
-    this.forcedTogether = plan;
-    return true;
+    if (this.agenda.has('together') || this.busy || !plan?.spot || !this.grid.spots.some((spot) => spot.id === plan.spot)) return false;
+    return this.agenda.submit({ kind: 'together', priority: PRIORITY.PROMISE, args: { plan }, source: 'together',
+      key: `together:${(plan.names ?? []).join(',')}:${plan.spot}:${plan.gameId ?? ''}:${Math.floor(this.now() / 60_000)}` });
   }
+
+  /** 퀘스트 진행 (장기 목표). 같은 퀘스트 진행은 한 번만 줄 선다 */
   forceQuest(plan) {
-    if (this.forcedQuest || !plan?.runId || !plan?.checkpoints?.length) return false;
-    this.forcedQuest = plan;
-    return true;
+    if (this.agenda.has('story') || !plan?.runId || !plan?.checkpoints?.length) return false;
+    return this.agenda.submit({ kind: 'story', priority: PRIORITY.GOAL, args: { plan }, source: 'quest', key: `quest:${plan.runId}:${plan.checkpoints.length}` });
+  }
+
+  /** 멈춤 감지(하트비트)가 부르면 가장 급한 일로 '멈춤 풀기'를 넣는다 */
+  recoverStall(reason = 'stall') {
+    return this.agenda.submit({ kind: 'unstick', priority: PRIORITY.SAFETY, interruptible: false, args: { reason }, source: 'recovery',
+      key: `unstick:${Math.floor(this.now() / (5 * 60_000))}` });
+  }
+
+  /** 지금 하는 일이 더 급한 일에게 자리를 내줘야 하는지 (기술 · 이동이 걸음마다 확인) */
+  shouldYield() {
+    if (this.stopped) return true;
+    if (this.now() >= this.deadline) return true;
+    return !!this.task && this.agenda.shouldPreempt(this.task);
   }
 
   /** 행동 하나를 평가기에 남기며 끝까지 한다 (telemetry.mjs). 결과 { ok?, failure?, coins, summary } */
@@ -237,48 +265,80 @@ export class Life {
   /** 진행 한 걸음 (하트비트 진행 카운터 · 멈춤 감지) */
   step() { if (this.action) this.tracker?.progress(this.action); }
 
-  /** 다음 할 일 하나를 고르고 끝까지 한다 */
+  /** 다음 할 일 하나를 고르고 끝까지 한다: 줄에 급한 일이 있으면 그것, 없으면 계획 · 규칙 선택 */
   async next() {
-    if (this.forcedQuest) {
-      const plan = this.forcedQuest;
-      this.forcedQuest = null;
-      const result = await this.tracked('story', 'quest', () => this.goQuest(plan));
-      await this.api('POST', '/api/v1/agent/journal', {
-        kind: 'did', activity: 'story', coins: result.coins ?? null, count: result.count ?? 1, summary: result.summary,
-      }).catch(() => null);
+    let task = this.agenda.take();
+    if (!task) {
+      const choice = await this.choose();
+      this.log(`할 일: ${choice.pick} (${choice.by}: ${choice.why})`);
+      task = { kind: choice.pick, priority: choice.pick === 'explore' ? PRIORITY.FREE : PRIORITY.DAILY, args: {}, key: null,
+        source: ['ai', 'admin'].includes(choice.by) ? choice.by : 'rule', attempts: 0, maxAttempts: 1,
+        interruptible: ['fishing', 'explore'].includes(choice.pick), resources: choice.pick === 'farming' ? ['body', 'wallet'] : ['body'],
+        timeoutMs: TIMEOUT_MS[choice.pick] ?? 30 * 60_000, decisionId: choice.decisionId };
+    } else {
+      this.log(`할 일(줄): ${task.kind}${task.why ? ` — ${task.why}` : ''}${task.attempts ? ` · ${task.attempts + 1}번째` : ''}`);
+    }
+    await this.execute(task);
+  }
+
+  /** 일 하나 실행: 자원 잡기 → 시간 제한 → 기록 → 끝나면 다시/대체/포기를 스케줄러가 정한다 */
+  async execute(task) {
+    const owner = `life:${task.kind}:${task.seq ?? 'choice'}`;
+    if (!this.locks.acquireAll(task.resources ?? ['body'], owner)) {
+      this.agenda.requeue({ ...task, notBefore: this.now() + 30_000 }); // 지갑을 큰 결정 루프가 쓰는 중: 조금 뒤에
+      this.wander.rest = this.rand(3, 8);
       return;
     }
-    if (this.forcedTogether) {
-      const plan = this.forcedTogether;
-      this.forcedTogether = null;
-      const result = await this.tracked('together', 'together', () => this.goTogether(plan));
-      await this.api('POST', '/api/v1/agent/journal', {
-        kind: 'did', activity: 'together', coins: result.coins ?? null, count: result.count ?? 1, summary: result.summary,
-      }).catch(() => null);
-      return;
+    this.task = task;
+    this.deadline = this.now() + (task.timeoutMs ?? 30 * 60_000);
+    const activity = task.kind === 'place' ? 'place' : task.kind;
+    let result;
+    try {
+      result = await this.tracked(activity, task.source ?? 'rule', () => this.perform(task));
+    } finally {
+      this.task = null;
+      this.deadline = Infinity;
+      this.locks.releaseAll(owner);
     }
-    if (this.forcedPlace) {
-      const placeId = this.forcedPlace;
-      this.forcedPlace = null;
-      const result = await this.tracked('place', 'admin', () => this.goPlace(placeId));
-      await this.api('POST', '/api/v1/agent/journal', {
-        kind: 'did', activity: 'place', count: result.count, summary: result.summary,
-      }).catch(() => null);
-      return;
+    const preempted = !!result?.cancelled && !this.stopped;
+    if (preempted) {
+      this.log(`${task.kind}: 더 급한 일 때문에 잠깐 멈춤 (나중에 이어서)`);
+      if (task.key || task.priority <= PRIORITY.GOAL || result.resume) this.agenda.requeue(task, result.resume ?? null);
+    } else {
+      const ok = !(result?.ok === false || result?.failure);
+      const next = this.agenda.complete(task, ok, result?.failure ?? null);
+      if (next !== 'done') this.log(`${task.kind} 실패(${result?.failure}) → ${({ retry: '잠시 뒤 다시', fallback: '다른 일로 대체', gave_up: '포기' })[next]}`);
     }
-    const choice = await this.choose();
-    this.log(`할 일: ${choice.pick} (${choice.by}: ${choice.why})`);
-    const source = ['ai', 'admin'].includes(choice.by) ? choice.by : 'rule';
-    const result = await this.tracked(choice.pick, source, () => {
-      if (choice.pick === 'sell') return this.sell();
-      if (choice.pick === 'fishing') return this.goFish();
-      if (choice.pick === 'farming') return this.goFarm();
-      if (choice.pick === 'minigame') return this.goMinigame();
-      return this.explore();
-    });
-    const summary = result?.summary ?? `${choice.pick} 끝`;
-    await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: choice.pick, coins: result?.coins ?? null, count: result?.count ?? 1, summary }).catch(() => null);
-    if (choice.decisionId) await this.api('POST', `/api/v1/agent/decisions/${choice.decisionId}/result`, { result: summary }).catch(() => null);
+    const summary = result?.summary ?? `${task.kind} 끝`;
+    await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: journalActivity(task.kind), coins: result?.coins ?? null,
+      count: result?.count ?? 1, summary }).catch(() => null);
+    if (task.decisionId) await this.api('POST', `/api/v1/agent/decisions/${task.decisionId}/result`, { result: summary }).catch(() => null);
+  }
+
+  perform(task) {
+    switch (task.kind) {
+      case 'story': return this.goQuest(task.args.plan);
+      case 'together': return this.goTogether(task.args.plan);
+      case 'place': return this.goPlace(task.args.placeId);
+      case 'unstick': return this.unstick(task.args.reason);
+      case 'sell': return this.sell();
+      case 'fishing': return this.goFish(task.args.resume);
+      case 'farming': return this.goFarm();
+      case 'minigame': return this.goMinigame();
+      default: return this.explore();
+    }
+  }
+
+  /** 멈춤 풀기: 하던 자세 · 길을 버리고 가장 가까운 명소로 간다. 실패면 오류로 남긴다 (휴식으로 위장하지 않음) */
+  async unstick(reason) {
+    const w = this.wander;
+    w.path = null; w.anim = null; this.phase = 'off';
+    if (w.place !== 'world') w.place = 'world';
+    const near = [...this.grid.spots].sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+    if (!near) return { ok: false, failure: 'NOT_AVAILABLE', summary: `멈춤 풀기 실패 (${reason}): 갈 곳 없음`, count: 0 };
+    const ok = await this.travelAndWait(near, near.id);
+    return ok ? { summary: `멈춤 풀기 (${reason}) → ${near.id}`, count: 1 }
+      : { ok: false, failure: 'TRAVEL_FAILED', summary: `멈춤 풀기 실패 (${reason})`, count: 0 };
   }
 
   async goPlace(placeId) {
@@ -320,7 +380,8 @@ export class Life {
 
   /** 공통 기술 실행 (skills/skill.mjs): 진행 · 재시도를 평가기에 남긴다 */
   runSkill(skill, startArgs = {}, world = this.worldView()) {
-    return runSkill(skill, this, { world, startArgs, now: this.now, sleep: this.sleep, stopped: () => this.stopped,
+    const timeoutMs = Number.isFinite(this.deadline) ? Math.max(0, this.deadline - this.now()) : undefined;
+    return runSkill(skill, this, { world, startArgs, timeoutMs, now: this.now, sleep: this.sleep, stopped: () => this.shouldYield(),
       onProgress: () => this.step(), onRetry: () => { if (this.action) this.tracker?.retry(this.action); } });
   }
 
@@ -338,7 +399,10 @@ export class Life {
   async explore() {
     if (!this.wander.startWalk()) { this.wander.rest = this.rand(3, 8); return { summary: '갈 수 있는 산책 목적지가 없어 잠시 쉼', count: 0, ok: false, failure: 'NOT_AVAILABLE' }; }
     const why = this.wander.destination;
-    while (!this.stopped && this.wander.path) await this.sleep(500);
+    while (!this.stopped && this.wander.path) {
+      if (this.shouldYield()) { this.wander.path = null; return { summary: `${why ?? '주변'} 구경 중 멈춤`, count: 0, cancelled: 'PREEMPTED' }; }
+      await this.sleep(500);
+    }
     if (this.grid.spots.some((s) => s.id === why)) this.onEvent('arrived', { id: why });
     return { summary: `${why ?? '주변'} 구경`, count: 1 };
   }
@@ -369,7 +433,7 @@ export class Life {
 
   async walkAndWait(target, why, opts = {}) {
     if (!this.wander.walkTo(target, { why, ...opts })) return false;
-    const deadline = this.now() + 30 * 60_000;
+    const deadline = Math.min(this.now() + 30 * 60_000, this.deadline);
     while (!this.stopped && this.wander.arrived !== why && this.now() < deadline) {
       await this.sleep(300);
       // 길이 사라지면(목적지 없어짐 · 막힘) 30분을 기다리지 않고 실패로 끝낸다
@@ -397,8 +461,8 @@ export class Life {
     return this.walkAndWait(target, why, { ...opts, drive: plan.mode === 'car' });
   }
 
-  async goFish() {
-    try { return await this.runSkill(fishingSkill); }
+  async goFish(resume = null) {
+    try { return await this.runSkill(fishingSkill, resume?.castsLeft ? { castsLeft: resume.castsLeft } : {}); }
     finally {
       this.phase = 'off'; this.wander.anim = null; this.state = 'free';
       this.wander.rest = this.rand(3, 12);
@@ -439,3 +503,6 @@ export class Life {
     }
   }
 }
+
+/** 일기 활동 이름 (예전 이름 유지: 퀘스트 = story, 장소 지시 = place) */
+function journalActivity(kind) { return kind; }

@@ -66,6 +66,7 @@ export async function runSkill(skill, ctx, opts = {}) {
     // 시작: 실패하면 recover 가 허락하는 만큼 다시 (다른 자리 · 잠깐 뒤)
     for (;;) {
       try { run = await skill.start(ctx, startArgs); break; } catch (error) {
+        if (now() >= deadline) return { ok: false, failure: 'TIMEOUT', summary: `${skill.id} 시작하다 시간 초과`, count: 0, attempts };
         const plan = await askRecover(skill, error, ctx, null);
         if (!plan.retry || attempts >= maxAttempts || stopped()) return failed(skill, error, attempts);
         attempts++; onRetry(error); if (plan.delayMs) await sleep(plan.delayMs);
@@ -73,7 +74,10 @@ export async function runSkill(skill, ctx, opts = {}) {
     }
     onProgress();
     while (!skill.isComplete(ctx, run)) {
-      if (stopped()) return { ...(await skill.result(ctx, run)), cancelled: 'STOPPED', attempts };
+      if (stopped()) {
+        if (now() >= deadline) return { ...(await skill.result(ctx, run)), ok: false, failure: 'TIMEOUT', attempts };
+        return { ...(await skill.result(ctx, run)), cancelled: 'PREEMPTED', attempts };
+      }
       if (now() >= deadline) return { ...(await skill.result(ctx, run)), ok: false, failure: 'TIMEOUT', attempts };
       try {
         await skill.observe(ctx, run);
