@@ -47,7 +47,7 @@ test('catch, bag action and remote event use the same showcase path and dispose 
   assert.match(read('../src/game/net.js'),/case 'fish-showcase': this\.on\.fishShowcase\?\.\(m\)/);
   assert.match(others,/r\.showcase\?\.clear\(\)/);
   assert.match(others,/r\.showcase\.show\(message\.fish\)/);
-  assert.match(read('../src/components/BagPanel.jsx'),/onShow && <button[\s\S]*?자랑하기/);
+  assert.match(read('../src/components/BagPanel.jsx'),/onShow && <button[\s\S]*?bagShowOff/);
 });
 
 test('fish bag offers a showcase button per owned individual and disables it during a pending request',async()=>{
@@ -57,8 +57,8 @@ test('fish bag offers a showcase button per owned individual and disables it dur
     const {FishItems}=await server.ssrLoadModule('/src/components/BagPanel.jsx');
     const render=(state,showing)=>renderToStaticMarkup(React.createElement(FishItems,{fish:state,t:key=>key,onShow(){},showing}));
     const markup=render({state:'ok',list:[{...small,id:'catch-a',salePrice:100},{...small,id:'catch-b',lengthCm:24,salePrice:120}]});
-    assert.equal((markup.match(/자랑하기/g)||[]).length,2);
+    assert.equal((markup.match(/bagShowOff/g)||[]).length,2);
     assert.match(render({state:'ok',list:[{...small,id:'catch-a',salePrice:100}]},'catch-a'),/disabled=""/);
-    assert.doesNotMatch(render({state:'guest',list:[]}),/자랑하기/);
+    assert.doesNotMatch(render({state:'guest',list:[]}),/bagShowOff/);
   } finally {await server.close();}
 });

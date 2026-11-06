@@ -21,7 +21,8 @@ const browserStorage = () => {
 
 export function createI18n({
   storage = browserStorage(),
-  browserLocale = globalThis.navigator?.language,
+  // 브라우저 밖(node 테스트 · SSR)에서는 navigator.language(실행 환경의 로캘)를 보지 않고 기본 언어로 시작한다
+  browserLocale = globalThis.document ? globalThis.navigator?.language : undefined,
   documentElement = globalThis.document?.documentElement,
   storageKey = 'language',
 } = {}) {
