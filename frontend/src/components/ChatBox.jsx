@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ui, useUi } from '../game/ui.js';
 import { nearBottom } from '../game/chatScroll.js';
 import { EMOTE_LIST } from '../game/emotes.js';
+import { browserStorage, loadEmoteOrder, saveEmoteOrder, swapEmoteOrder } from '../game/emoteLayout.js';
 import { canReport, chatLineReport } from '../api/playerReportApi.js';
 import { openReport, reportHandlers } from '../game/reportTarget.js';
 import { useI18n } from '../i18n.js';
@@ -9,6 +10,7 @@ import { useI18n } from '../i18n.js';
 const FADE_MS = 60000; // 닫힌 채팅: 최근 말을 1분 동안 보여 줌
 const SHOWN_LINES = 8; // 닫힌 채팅에 보이는 줄 수
 const MAIN_EMOTES = EMOTE_LIST.filter((e) => e.main), MORE_EMOTES = EMOTE_LIST.filter((e) => !e.main); // 늘 보이는 4개 · 더보기
+const MORE_IDS = MORE_EMOTES.map((e) => e.id), MORE_BY_ID = new Map(MORE_EMOTES.map((e) => [e.id, e]));
 // 감정 표현 이름 (emotes.js 의 한국어 이름 → 고른 언어)
 const emoteLabel = (t, { id, label }) => { const key = `chatEmote_${id}`; const text = t(key); return text === key ? label : text; };
 
@@ -21,10 +23,13 @@ export default function ChatBox({ engine }) {
   const status = useUi((s) => s.net.status);
   const busy = useUi((s) => !!(s.dialog || s.shop || s.placing || s.cab || s.subway || s.touring));
   const member = useUi((s) => !!s.account);
+  const accountId = useUi((s) => s.account?.id || null);
   const [text, setText] = useState('');
   const [more, setMore] = useState(false); // 감정 표현 더보기 펼침
+  const [moreOrder, setMoreOrder] = useState(() => loadEmoteOrder(browserStorage(), accountId, MORE_IDS));
+  const [arranging, setArranging] = useState(false), [pickedEmote, setPickedEmote] = useState(null);
   const [now, setNow] = useState(() => Date.now());
-  const inputRef = useRef(null), logRef = useRef(null), stick = useRef(true);
+  const inputRef = useRef(null), logRef = useRef(null), stick = useRef(true), emoteHold = useRef({ timer: null, suppressClick: false });
 
   useEffect(() => {
     if (!open) return;
@@ -32,6 +37,11 @@ export default function ChatBox({ engine }) {
     return () => clearTimeout(timer);
   }, [open]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    setMoreOrder(loadEmoteOrder(browserStorage(), accountId, MORE_IDS));
+    setArranging(false); setPickedEmote(null);
+  }, [accountId]);
+  useEffect(() => () => clearTimeout(emoteHold.current.timer), []);
   // 열 때 · 닫힌 HUD 는 늘 최신(맨 아래). 열린 창에서는 아래 근처일 때만 새 말을 따라감 (위 기록 읽는 중이면 그대로)
   useLayoutEffect(() => { stick.current = true; }, [open]);
   useLayoutEffect(() => {
@@ -54,6 +64,27 @@ export default function ChatBox({ engine }) {
     if (e.key === 'Enter') { e.preventDefault(); send(); }
     else if (e.key === 'Escape') { e.preventDefault(); setText(''); engine.closeChat(); }
   };
+  const clearEmoteHold = () => { clearTimeout(emoteHold.current.timer); emoteHold.current.timer = null; };
+  const startEmoteHold = (id, e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    clearEmoteHold(); emoteHold.current.suppressClick = false;
+    emoteHold.current.timer = setTimeout(() => {
+      emoteHold.current.suppressClick = true; setArranging(true); setPickedEmote(id);
+    }, 500);
+  };
+  const chooseMoreEmote = (id) => {
+    if (emoteHold.current.suppressClick) { emoteHold.current.suppressClick = false; return; }
+    if (!arranging) { engine.emote(id); setMore(false); return; }
+    if (!pickedEmote) { setPickedEmote(id); return; }
+    if (pickedEmote === id) { setPickedEmote(null); return; }
+    setMoreOrder((order) => {
+      const next = swapEmoteOrder(order, pickedEmote, id);
+      saveEmoteOrder(browserStorage(), accountId, next);
+      return next;
+    });
+    setPickedEmote(null);
+  };
+  const orderedMore = moreOrder.map((id) => MORE_BY_ID.get(id)).filter(Boolean);
 
   return (
     <div id="chatBox" className={open ? 'open' : ''} onKeyDown={(e) => {
@@ -101,11 +132,14 @@ export default function ChatBox({ engine }) {
           {MAIN_EMOTES.map((emote) => (
             <button key={emote.id} type="button" className="pill btn-pill emote" title={emoteLabel(t, emote)} aria-label={emoteLabel(t, emote)} onClick={() => engine.emote(emote.id)}>{emote.icon}</button>
           ))}
-          <button type="button" className={`pill btn-pill emote emote-toggle${more ? ' on' : ''}`} title={t('chatMoreEmotes')} aria-label={t('chatMoreEmotes')} aria-expanded={more} onClick={() => setMore((v) => !v)}>{more ? '✕' : '⋯'}</button>
+          <button type="button" className={`pill btn-pill emote emote-toggle${more ? ' on' : ''}`} title={t('chatMoreEmotes')} aria-label={t('chatMoreEmotes')} aria-expanded={more} onClick={() => { setMore((v) => !v); setArranging(false); setPickedEmote(null); }}>{more ? '✕' : '⋯'}</button>
           {more && (
-            <div className="emote-more pill" role="group" aria-label={t('chatMoreEmotes')}>
-              {MORE_EMOTES.map((emote) => (
-                <button key={emote.id} type="button" className="emote-pick" title={emoteLabel(t, emote)} aria-label={emoteLabel(t, emote)} onClick={() => { engine.emote(emote.id); setMore(false); }}>
+            <div className={`emote-more pill${arranging ? ' arranging' : ''}`} role="group" aria-label={arranging ? t('chatEmoteArrange') : t('chatMoreEmotes')}>
+              {arranging && <div className="emote-arrange-head"><span>{t('chatEmoteArrangeHint')}</span><button type="button" onClick={() => { setArranging(false); setPickedEmote(null); }}>{t('chatEmoteArrangeDone')}</button></div>}
+              {orderedMore.map((emote) => (
+                <button key={emote.id} type="button" className={`emote-pick${pickedEmote === emote.id ? ' picked' : ''}`} title={emoteLabel(t, emote)} aria-label={emoteLabel(t, emote)} aria-pressed={arranging ? pickedEmote === emote.id : undefined}
+                  onPointerDown={(e) => startEmoteHold(emote.id, e)} onPointerUp={clearEmoteHold} onPointerCancel={clearEmoteHold} onPointerLeave={clearEmoteHold}
+                  onContextMenu={(e) => e.preventDefault()} onClick={() => chooseMoreEmote(emote.id)}>
                   <span>{emote.icon}</span><small>{emoteLabel(t, emote)}</small>
                 </button>
               ))}
