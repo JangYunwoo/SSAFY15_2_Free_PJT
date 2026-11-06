@@ -369,7 +369,26 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 #fade { position: fixed; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .35s ease; z-index: 50; }
 #fade.on { opacity: 1; pointer-events: all; }
 .hidden { display: none !important; }
-#loading { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; font-size: 24px; background: var(--bg); }
+/* 처음 로딩 화면: 시작 화면 로고 + 크림 카드 + 노랑→주황 막대 (LoadingScreen.jsx · 진행률은 game/bootProgress.js) */
+#loading { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; padding: 16px; box-sizing: border-box; font-size: 24px;
+  background: radial-gradient(ellipse at 50% 38%, rgba(255,250,234,.55) 0%, rgba(255,250,234,0) 60%), var(--bg); }
+#loading .boot-logo { position: relative; text-align: center; }
+#loading .boot-logo h1 { margin: 0; font-size: clamp(46px, 8.5vw, 92px); line-height: 1; font-weight: var(--weight); color: #fff;
+  text-shadow: 0 4px 0 var(--fg), 3px 0 0 var(--fg), -3px 0 0 var(--fg), 0 -3px 0 var(--fg), 0 9px 0 var(--shadow); letter-spacing: -1px; }
+#loading .boot-logo h1 span { color: var(--pink); font-size: 1.3em; }
+#loading .boot-card { box-sizing: border-box; width: min(420px, 100%); padding: 18px 20px 14px; background: var(--panel); border: var(--edge); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); }
+#loading .boot-bar { position: relative; height: 18px; margin: 10px 4px 0; background: var(--chip); border: var(--edge); border-radius: 999px; }
+/* 섬을 짓는 동안 화면(메인 스레드)이 멈춰도 막대가 따라오게: width · left 대신 transform 으로 움직임 */
+#loading .boot-bar i { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #ffd23f, var(--accent)); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform .35s ease-out; }
+#loading .boot-rider { position: absolute; inset: 0; transform: translateX(calc(var(--p, 0) * 100%)); transition: transform .35s ease-out; pointer-events: none; }
+#loading .boot-car { position: absolute; left: 0; top: -21px; font-size: 24px; transform: translateX(-50%) scaleX(-1); animation: bootHop .5s ease-in-out infinite alternate; }
+#loading .boot-info { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 10px; }
+#loading .boot-step { color: var(--sub); font-size: 16px; }
+#loading .boot-pct { color: var(--fg); font-size: 26px; font-weight: var(--weight); font-variant-numeric: tabular-nums; }
+#loading .boot-files { display: block; color: var(--sub); font-size: 12px; opacity: .8; }
+#loading .boot-error-text { margin: 0; color: #b0302a; font-size: 17px; text-align: center; }
+@keyframes bootHop { from { transform: translate(-50%, 0) scaleX(-1); } to { transform: translate(-50%, -4px) scaleX(-1); } }
+@media (prefers-reduced-motion: reduce) { #loading .boot-car { animation: none; } #loading .boot-bar i, #loading .boot-rider { transition: none; } }
 
 /* ---------- 공통 판 · 버튼 ---------- */
 .panel { background: var(--panel); border-radius: 28px; box-shadow: var(--shadow-lg); padding: 22px 26px; }
