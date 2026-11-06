@@ -9,8 +9,8 @@ import { useI18n } from '../i18n.js';
 
 const FADE_MS = 60000; // 닫힌 채팅: 최근 말을 1분 동안 보여 줌
 const SHOWN_LINES = 8; // 닫힌 채팅에 보이는 줄 수
-const MAIN_EMOTES = EMOTE_LIST.filter((e) => e.main), MORE_EMOTES = EMOTE_LIST.filter((e) => !e.main); // 늘 보이는 4개 · 더보기
-const MORE_IDS = MORE_EMOTES.map((e) => e.id), MORE_BY_ID = new Map(MORE_EMOTES.map((e) => [e.id, e]));
+const QUICK_COUNT = EMOTE_LIST.filter((e) => e.main).length; // 기본 4칸. 배치 편집 후에도 첫 4개가 빠른 버튼
+const EMOTE_IDS = EMOTE_LIST.map((e) => e.id), EMOTE_BY_ID = new Map(EMOTE_LIST.map((e) => [e.id, e]));
 // 감정 표현 이름 (emotes.js 의 한국어 이름 → 고른 언어)
 const emoteLabel = (t, { id, label }) => { const key = `chatEmote_${id}`; const text = t(key); return text === key ? label : text; };
 
@@ -26,7 +26,7 @@ export default function ChatBox({ engine }) {
   const accountId = useUi((s) => s.account?.id || null);
   const [text, setText] = useState('');
   const [more, setMore] = useState(false); // 감정 표현 더보기 펼침
-  const [moreOrder, setMoreOrder] = useState(() => loadEmoteOrder(browserStorage(), accountId, MORE_IDS));
+  const [emoteOrder, setEmoteOrder] = useState(() => loadEmoteOrder(browserStorage(), accountId, EMOTE_IDS));
   const [arranging, setArranging] = useState(false), [pickedEmote, setPickedEmote] = useState(null);
   const [now, setNow] = useState(() => Date.now());
   const inputRef = useRef(null), logRef = useRef(null), stick = useRef(true), emoteHold = useRef({ timer: null, suppressClick: false });
@@ -38,7 +38,7 @@ export default function ChatBox({ engine }) {
   }, [open]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => {
-    setMoreOrder(loadEmoteOrder(browserStorage(), accountId, MORE_IDS));
+    setEmoteOrder(loadEmoteOrder(browserStorage(), accountId, EMOTE_IDS));
     setArranging(false); setPickedEmote(null);
   }, [accountId]);
   useEffect(() => () => clearTimeout(emoteHold.current.timer), []);
@@ -69,22 +69,23 @@ export default function ChatBox({ engine }) {
     if (e.button !== undefined && e.button !== 0) return;
     clearEmoteHold(); emoteHold.current.suppressClick = false;
     emoteHold.current.timer = setTimeout(() => {
-      emoteHold.current.suppressClick = true; setArranging(true); setPickedEmote(id);
+      emoteHold.current.suppressClick = true; setMore(true); setArranging(true); setPickedEmote(id);
     }, 500);
   };
-  const chooseMoreEmote = (id) => {
+  const chooseEmote = (id, closeAfter) => {
     if (emoteHold.current.suppressClick) { emoteHold.current.suppressClick = false; return; }
-    if (!arranging) { engine.emote(id); setMore(false); return; }
+    if (!arranging) { engine.emote(id); if (closeAfter) setMore(false); return; }
     if (!pickedEmote) { setPickedEmote(id); return; }
     if (pickedEmote === id) { setPickedEmote(null); return; }
-    setMoreOrder((order) => {
+    setEmoteOrder((order) => {
       const next = swapEmoteOrder(order, pickedEmote, id);
       saveEmoteOrder(browserStorage(), accountId, next);
       return next;
     });
     setPickedEmote(null);
   };
-  const orderedMore = moreOrder.map((id) => MORE_BY_ID.get(id)).filter(Boolean);
+  const orderedEmotes = emoteOrder.map((id) => EMOTE_BY_ID.get(id)).filter(Boolean);
+  const quickEmotes = orderedEmotes.slice(0, QUICK_COUNT), orderedMore = orderedEmotes.slice(QUICK_COUNT);
 
   return (
     <div id="chatBox" className={open ? 'open' : ''} onKeyDown={(e) => {
@@ -127,10 +128,12 @@ export default function ChatBox({ engine }) {
           <button type="button" className="btn green" onMouseDown={(e) => e.preventDefault()} onClick={send}>{t('chatSend')}</button>
         </div>
       ) : (
-        <div className="chat-bar">
+        <div className={`chat-bar${arranging ? ' arranging' : ''}`}>
           <button type="button" className="pill btn-pill" onClick={() => engine.openChat()}>💬 {t('chatOpen')} <small>Enter</small></button>
-          {MAIN_EMOTES.map((emote) => (
-            <button key={emote.id} type="button" className="pill btn-pill emote" title={emoteLabel(t, emote)} aria-label={emoteLabel(t, emote)} onClick={() => engine.emote(emote.id)}>{emote.icon}</button>
+          {quickEmotes.map((emote) => (
+            <button key={emote.id} type="button" className={`pill btn-pill emote${pickedEmote === emote.id ? ' picked' : ''}`} title={emoteLabel(t, emote)} aria-label={emoteLabel(t, emote)} aria-pressed={arranging ? pickedEmote === emote.id : undefined}
+              onPointerDown={(e) => startEmoteHold(emote.id, e)} onPointerUp={clearEmoteHold} onPointerCancel={clearEmoteHold} onPointerLeave={clearEmoteHold}
+              onContextMenu={(e) => e.preventDefault()} onClick={() => chooseEmote(emote.id, false)}>{emote.icon}</button>
           ))}
           <button type="button" className={`pill btn-pill emote emote-toggle${more ? ' on' : ''}`} title={t('chatMoreEmotes')} aria-label={t('chatMoreEmotes')} aria-expanded={more} onClick={() => { setMore((v) => !v); setArranging(false); setPickedEmote(null); }}>{more ? '✕' : '⋯'}</button>
           {more && (
@@ -139,7 +142,7 @@ export default function ChatBox({ engine }) {
               {orderedMore.map((emote) => (
                 <button key={emote.id} type="button" className={`emote-pick${pickedEmote === emote.id ? ' picked' : ''}`} title={emoteLabel(t, emote)} aria-label={emoteLabel(t, emote)} aria-pressed={arranging ? pickedEmote === emote.id : undefined}
                   onPointerDown={(e) => startEmoteHold(emote.id, e)} onPointerUp={clearEmoteHold} onPointerCancel={clearEmoteHold} onPointerLeave={clearEmoteHold}
-                  onContextMenu={(e) => e.preventDefault()} onClick={() => chooseMoreEmote(emote.id)}>
+                  onContextMenu={(e) => e.preventDefault()} onClick={() => chooseEmote(emote.id, true)}>
                   <span>{emote.icon}</span><small>{emoteLabel(t, emote)}</small>
                 </button>
               ))}
