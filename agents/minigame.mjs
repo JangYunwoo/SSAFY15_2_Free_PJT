@@ -64,8 +64,8 @@ export class Minigame {
   }
 
   /** 한 판: 명소까지 가서 → 시작 티켓 → 사람 시간만큼 하고 → 점수 내기. 돌려주는 값 { summary, coins, count } */
-  async session({ travel }) {
-    const game = this.pick();
+  async session({ travel, gameId = null }) {
+    const game = gameId ? this.available().find((item) => item.id === gameId) : this.pick();
     if (!game) return { summary: '할 수 있는 미니게임이 없음', count: 0 };
     const spot = this.wander.grid.spots.find((s) => s.id === game.spot);
     if (!(await travel(spot, game.spot))) return { summary: `${game.name} 이동 실패`, count: 0 };

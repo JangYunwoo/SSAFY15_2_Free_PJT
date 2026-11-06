@@ -149,7 +149,7 @@ export class Chat {
   tick({ away = false, place = 'world' } = {}) {
     const now = this.now();
     if (now - this.dayStarted >= DAY_MS) { this.dayStarted = now; this.sentToday = 0; }
-    if (!away && place === 'world') this.dialogues?.tick(this.card.nickname);
+    if (!away && place === 'world') this.dialogues?.tick(this.card.nickname).catch((error) => this.log(`AI 대화 오류: ${error.message}`));
     if (away || place !== 'world' || this.sending || this.sentToday >= MAX_PER_DAY || now < this.nextAt) return;
     this.sending = true;
     this.say().finally(() => {

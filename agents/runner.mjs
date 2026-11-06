@@ -31,6 +31,7 @@ import { Minigame } from './minigame.mjs';
 import { Social } from './social.mjs';
 import { Chat, replyCandidates } from './chat.mjs';
 import { Dialogues } from './dialogue.mjs';
+import { Meetups } from './together.mjs';
 import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 
@@ -70,8 +71,9 @@ class Jar {
 }
 
 class Agent {
-  constructor(card, base, password, grid, config = {}, agentNames = [], dialogues = null) {
+  constructor(card, base, password, grid, config = {}, agentNames = [], dialogues = null, meetups = null) {
     this.card = card; this.base = base; this.password = password;
+    this.meetups = meetups;
     this.who = card.nickname; this.jar = new Jar(); this.csrf = null;
     this.ws = null; this.stopped = false;
     this.wander = new Wanderer(grid, card);
@@ -104,6 +106,18 @@ class Agent {
       },
       remember: (text) => this.chat.rememberOutgoing(text),
       recent: () => [...this.chat.recentReplies],
+    });
+    meetups?.register(this.who, {
+      card,
+      available: () => this.online && !this.away && !this.life.busy && this.wander.place === 'world'
+        && this.ws?.readyState === WebSocket.OPEN,
+      randomSpot: () => grid.spots[Math.floor(Math.random() * grid.spots.length)]?.id,
+      say: (text) => {
+        if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'chat', text }));
+        this.chat.rememberOutgoing(text);
+        this.chat.sentToday++;
+      },
+      invite: (plan) => this.life.forceTogether(plan),
     });
     this.goals = new Goals({ card, api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
       log: (m) => log(this.who, m), stopped: () => this.stopped });
@@ -188,6 +202,7 @@ class Agent {
           }
           this.social.tick({ ...pose, pl: w.place }, { busy: this.life.busy, away: this.away });
           this.chat.tick({ busy: this.life.busy, away: this.away, place: w.place });
+          this.meetups?.tick(this.who).catch((error) => log(this.who, `같이놀기 오류: ${error.message}`));
           const msg = JSON.stringify({ t: 'move', ...pose, pl: w.place });
           // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번
           if (msg === last && now - lastAt < KEEPALIVE_MS) return;
@@ -370,13 +385,14 @@ async function main() {
   const grid = WalkGrid.load(join(HERE, 'data', 'walkgrid.json'));
   const config = existsSync(join(HERE, 'config.json')) ? JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8')) : {};
   const dialogues = new Dialogues({ log: (message) => log('대화', message) });
+  const meetups = new Meetups({ log: (message) => log('같이놀기', message) });
   const agents = [];
   const byLogin = new Map();
   const startCard = (card, delay = 0) => {
     if (byLogin.has(card.loginId) || (only.length && !only.includes(card.loginId))) return;
     const names = [...byLogin.values()].map((a) => a.card.nickname).concat(card.nickname);
     for (const a of agents) { a.social.agents.add(card.nickname); a.chat.agentNames.add(card.nickname); }
-    const agent = new Agent(card, base, password, grid, config, names, dialogues);
+    const agent = new Agent(card, base, password, grid, config, names, dialogues, meetups);
     agents.push(agent); byLogin.set(card.loginId, agent);
     sleep(delay).then(() => agent.run()).catch((e) => log(card.nickname, `실행 중단: ${e.message}`));
   };
