@@ -14,6 +14,7 @@ import { benchSpot } from './props.js';
 import { GANGWON_ISLAND } from './seoulMap.js';
 
 const { x: IX, z: IZ } = GANGWON_ISLAND;
+export const FLAME_GLOW_LIFT = 0.15; // 불꽃 빛 번짐: 불꽃 밑동(y)에서 이만큼 위 · 원뿔 불꽃(높이 0.32) 가운데쯤
 // 구역 자리 (섬 좌표 · 야자수는 이 둘레를 비움 — gangwonCasino.js gangwonPalms)
 export const BEACH_ZONES = {
   bar: { x: IX + 24, z: IZ + 17, r: 11 },     // A 비치 바 (남동)
@@ -38,7 +39,8 @@ export function zone(world, cx, cz, ry, lights) {
     seat(lx, lz, lry, seatH, seats, opts = {}) { const [wx, wz] = at(lx, lz); const it = benchSpot(wx, wz, ry + lry, seatH, seats, opts); if (opts.lie) Object.assign(it, { lie: true }); world.interactables.push(it); return it; },
     col(lx, lz, r) { const [wx, wz] = at(lx, lz); world.addCollider({ type: 'c', x: wx, z: wz, r }); },
     bulb(lx, y, lz, color = '#fff1c4') { const [wx, wz] = at(lx, lz); lights.bulbs.push([wx, y, wz, color]); },
-    flame(lx, y, lz) { const [wx, wz] = at(lx, lz); lights.flames.push([wx, y, wz]); world.glowSpots?.push([wx, 0.4, wz, 2.2, '#ffb25c', [wx, wz]]); },
+    // 빛 번짐은 불꽃 높이에 (예전엔 높이 0.4 로 고정돼 횃불 불이 바닥에 떨어진 것처럼 보였음 · 2026-11-06)
+    flame(lx, y, lz) { const [wx, wz] = at(lx, lz); lights.flames.push([wx, y, wz]); world.glowSpots?.push([wx, y + FLAME_GLOW_LIFT, wz, 1.6, '#ffb25c', [wx, wz]]); },
     done() { const g = M.build(vcMat()); g.position.set(cx, 0, cz); g.rotation.y = ry; g.castShadow = true; g.receiveShadow = true; world.scene.add(g); },
   };
   return z;
