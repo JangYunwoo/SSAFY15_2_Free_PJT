@@ -22,19 +22,19 @@ import { bloom, leafTuft, rng } from './flowerKit.js';
 const CX = FARM_ISLAND.x, CZ = FARM_ISLAND.z;
 
 // ---------- 자리 (테스트가 같은 값으로 길 · 튜토리얼 자리 · 바닷가를 봄) ----------
-export const FARM_WINDMILL = Object.freeze({ x: CX - 11, z: CZ + 18, r: 1.7, h: 4.6 }); // 날개 · 문은 북쪽(광장 쪽 −z)을 봄
+export const FARM_WINDMILL = Object.freeze({ x: CX - 15.5, z: CZ + 16, r: 1.7, h: 4.6 }); // 하천 서쪽 (나무다리 건너) · 날개 · 문은 북쪽(−z)을 봄
 export const FARM_POND = Object.freeze({ x: CX + 2, z: CZ + 20.5, rx: 3.2, rz: 2.2 });
 export const FARM_SILO = Object.freeze({ x: CX + 8.5, z: CZ + 19.5, r: 1.2, h: 4.4 });
-export const FARM_HAY = Object.freeze([[CX - 5.5, CZ + 17.5], [CX - 3.7, CZ + 18.6], [CX - 6.7, CZ + 19.8]].map(([x, z]) => Object.freeze({ x, z, r: 0.6 })));
-// 과수원: 4 × 4 격자에서 바닷가 쪽 모서리는 뺌 · 줄마다 사과 · 귤 · 복숭아 · 사과
-export const ORCHARD_FRUITS = ['redApple', 'orange', 'peach', 'redApple'];
+export const FARM_HAY = Object.freeze([[CX - 4.8, CZ + 17.4], [CX - 3, CZ + 18.6], [CX - 5.2, CZ + 19.8]].map(([x, z]) => Object.freeze({ x, z, r: 0.6 })));
+// 과수원: 하천 서쪽 3 × 4 격자에서 바닷가 쪽 모서리는 뺌 · 줄마다 사과 · 귤 · 복숭아
+export const ORCHARD_FRUITS = ['redApple', 'orange', 'peach'];
 export const ORCHARD_TREE_SCALE = 0.82;
-export const FARM_ORCHARD = Object.freeze([231, 235, 239, 243].flatMap((x, i) => [60, 64.5, 69, 73.5].map((z, j) => ({ x: x + (j % 2) * 0.8, z, fruit: ORCHARD_FRUITS[i], ry: (i * 7 + j * 3) % 6 })))
+export const FARM_ORCHARD = Object.freeze([231.5, 235, 238.5].flatMap((x, i) => [58, 62.5, 67, 71.5].map((z, j) => ({ x: x + (j % 2) * 0.8, z, fruit: ORCHARD_FRUITS[i], ry: (i * 7 + j * 3) % 6 })))
   .filter((t) => ((t.x - CX) / FARM_ISLAND.rx) ** 2 + ((t.z - CZ) / FARM_ISLAND.rz) ** 2 < 0.8 ** 2).map(Object.freeze));
 // 과수원 사이 과일 상자 · 사다리 (나무에 기댐)
-export const FARM_CRATES = Object.freeze([{ x: 237.4, z: 62.3, fruit: 'redApple', ry: 0.3 }, { x: 241.2, z: 66.6, fruit: 'peach', ry: -0.4 }].map((c) => Object.freeze({ ...c, r: 0.55 })));
-export const FARM_LADDER_TREE = 5; // FARM_ORCHARD 몇 번째 나무에 기대나
-export const FARM_HIVES = Object.freeze([[CX - 14.5, CZ - 3], [CX - 12.8, CZ - 3.2]].map(([x, z]) => Object.freeze({ x, z, r: 0.4 })));
+export const FARM_CRATES = Object.freeze([{ x: 236.8, z: 60.2, fruit: 'orange', ry: 0.3 }, { x: 237, z: 69.3, fruit: 'peach', ry: -0.4 }].map((c) => Object.freeze({ ...c, r: 0.55 })));
+export const FARM_LADDER_TREE = 4; // FARM_ORCHARD 몇 번째 나무에 기대나
+export const FARM_HIVES = Object.freeze([[CX - 18.5, CZ - 8.5], [CX - 16.6, CZ - 9]].map(([x, z]) => Object.freeze({ x, z, r: 0.4 })));
 // 장식 밭: 북동쪽 (튜토리얼 카메라 뒤) · 서 → 동 6칸 = 새싹 둘 · 자라는 중 둘 · 수확 둘 · 북 → 남 6칸 = 딸기 둘 · 상추 둘 · 토마토 둘
 export const FARM_DECOR_FIELD = Object.freeze({ x0: CX + 14.5, x1: CX + 20, z0: CZ - 13.5, z1: CZ - 8 });
 export const FARM_FIELD_ROWS = 6;

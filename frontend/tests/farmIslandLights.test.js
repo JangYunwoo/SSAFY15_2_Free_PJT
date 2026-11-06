@@ -69,7 +69,7 @@ test('선착장 → 광장 → 빌딩 문 길은 어디서든 불빛(가로등 �
   const plaza = [CX, (FARM_PLAZA.z0 + FARM_PLAZA.z1) / 2];
   assert.ok(walk(land, plaza), '선착장 → 광장');
   assert.ok(walk(plaza, [FARM_TOWER_DOOR.x, FARM_TOWER_DOOR.retZ]), '광장 → 빌딩 문');
-  assert.ok(walk(plaza, [FARM_SHOP_DOOR.retX, FARM_SHOP_DOOR.z]), '광장 → 상점 문');
+  assert.ok(walk([CX, FARM_SHOP_DOOR.z], [FARM_SHOP_DOOR.retX, FARM_SHOP_DOOR.z]), '흙길 → 상점 문');
   assert.ok(farmLightColliders().every((c) => c.r === LAMP_R));
 });
 
