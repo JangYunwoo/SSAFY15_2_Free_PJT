@@ -2,25 +2,46 @@
 //  🏦 동글서울 은행 앞 "여의도 금융가 광장" (단정 · 대칭 · 고전풍)
 //   문 앞 돌 포장 광장 + 가운데 산책길 · 길 양옆 대칭 화단(둥근 토피어리 · 꽃) · 검은 철제 가로등 두 줄
 //   산책길 끝 포토 스팟: 받침 위 큰 엽전(냥) 조형물 · 문 양옆 은행 깃발
-//   생활 소품: ATM 부스 · 빨간 우체통 · 줄 서기 로프 스탠드 · 서쪽에 세운 현금 수송차
+//   생활 소품: ATM 부스 · 빨간 우체통 · 줄 서기 로프 스탠드 · 광장 서쪽 끝에 세운 현금 수송차
+//   둘레 덤불 울타리: 서 · 동 · 남쪽 + 건물 양옆 북쪽 모서리 (남쪽 가운데 입구만 비움) · 광장과 잔디 경계를 가림
 //  자리는 은행 문(world.shopDoors.bank) 기준 · 앞(+z) = 남쪽. 소품은 Merger 한 덩어리 (gangwonBeach.js zone) · 충돌체만 따로
 //  가로등은 world.gardenLamps (world.js 가로등과 같은 메시 · 밤에 켜짐)
 // ============================================================
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { zone } from './gangwonBeach.js';
+import { leafBushGeometry, vcMat } from './city.js';
 
 // 문 기준 칸 (앞 = +z 남쪽 · 건물 앞면은 z ≈ -1.8)
 export const BANK_PLAZA = Object.freeze({
-  //  노량진수산시장 골목(noryangjinStreet.js)과 앞 · 뒤 끝이 같은 줄 (은행 문이 수산시장 문보다 1칸 남쪽 · 둘 사이 잔디 0.8칸)
-  pave: Object.freeze({ x0: -5.8, x1: 5.8, z0: -1.6, z1: 7.4 }), // 돌 포장 광장
+  //  노량진수산시장 골목(noryangjinStreet.js)과 앞 · 뒤 끝이 같은 줄 · 너비도 같음 (15.9) · 은행 문이 수산시장 문보다 1칸 남쪽
+  pave: Object.freeze({ x0: -7.95, x1: 7.95, z0: -1.6, z1: 7.4 }), // 돌 포장 광장
   walk: 1.1,                                                  // 가운데 산책길 반폭
   statue: Object.freeze({ x: 0, z: 5.9, r: 0.95 }),           // 엽전 조형물 받침
   beds: Object.freeze([[-3.5, 1.6], [3.5, 1.6], [-3.5, 4.4], [3.5, 4.4]]), // 화단 가운데 (2.0 × 1.8)
-  lamps: Object.freeze([[-1.7, 1.1], [1.7, 1.1], [-1.7, 3.9], [1.7, 3.9], [-5.2, 6.8], [5.2, 6.8]]),
+  lamps: Object.freeze([[-1.7, 1.1], [1.7, 1.1], [-1.7, 3.9], [1.7, 3.9], [-7.2, 6.8], [7.2, 6.8]]),
   atm: Object.freeze({ x: 5.2, z: 3.0 }),
   mailbox: Object.freeze({ x: -5.2, z: 3.0 }),
-  truck: Object.freeze({ x: -8.7, z: 0.4 }),                   // 광장 서쪽 잔디 · 은행 옆에 세운 현금 수송차 (남쪽을 봄 · 남서쪽 아파트와 떨어지게)
+  truck: Object.freeze({ x: -6.8, z: 3.6 }),                   // 넓힌 광장 서쪽 끝 · 우체통 옆에 세운 현금 수송차 (남쪽을 봄 · 덤불 울타리 안)
+  //  덤불 울타리: 광장 테두리 바로 바깥에 줄지어 (덤불 가운데가 테두리에서 out 만큼 밖 · 잎이 테두리를 덮음)
+  hedge: Object.freeze({ out: 0.3, step: 0.9, scale: 1.15, gate: 2.6, north: 5.9 }), // gate: 남쪽 입구 반폭 · north: 북쪽 모서리 덤불이 건물 쪽으로 들어오는 끝 (|x|)
 });
+
+/** 덤불 자리 [x, z, 줄 방향 ry] (문 기준) — 서 · 동쪽 줄 · 남쪽 줄(입구 비움) · 건물 양옆 북쪽 모서리 */
+export function bankHedgeSpots() {
+  const { x0, x1, z0, z1 } = BANK_PLAZA.pave, { out, step, gate, north } = BANK_PLAZA.hedge;
+  const W = x0 - out, E = x1 + out, N = z0 - out + 0.15, S = z1 + out, spots = [];
+  const line = (ax, az, bx, bz, ry) => {
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / step));
+    for (let i = 0; i <= n; i++) spots.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n, ry]);
+  };
+  line(W, N, W, S, Math.PI / 2); line(E, N, E, S, Math.PI / 2); // 서 · 동 (모서리 포함)
+  for (const sx of [-1, 1]) {
+    line(sx * (gate + step / 2), S, sx * (x1 + out - step), S, 0); // 남쪽 (모서리는 서 · 동 줄이 채움)
+    line(sx * north, N, sx * (x1 + out - step), N, 0); // 북쪽 모서리 (건물 양옆)
+  }
+  return spots;
+}
 
 const STONE = '#efe4cc', STONE_DK = '#d8c9a8', STONE_LT = '#f8f1e1', CURB = '#cdbd9a';
 const GOLD = '#e9b949', GOLD_DK = '#c08d2a', GOLD_LT = '#f6d77c', NAVY = '#2c3e77', NAVY_DK = '#22305e';
@@ -152,6 +173,13 @@ export function buildBankPlaza(world) {
   const posts = stanchions(M);
   cashTruck(M);
   Z.done();
+  // 덤불 울타리 (city.js 잎 덤불 · 씨앗 셋을 번갈아 · 줄 방향으로 돌림)
+  const hedge = bankHedgeSpots(), hs = B.hedge.scale, seeds = [3, 11, 21];
+  const geos = hedge.map(([x, z, ry], i) => leafBushGeometry(seeds[i % 3]).clone().scale(hs, hs * (0.95 + hash(i, 2) * 0.15), hs).rotateY(ry + (hash(i, 5) - 0.5) * 0.6).translate(ox + x, 0, oz + z));
+  const bush = new THREE.Mesh(mergeGeometries(geos), vcMat());
+  bush.castShadow = true; bush.receiveShadow = true;
+  world.scene.add(bush);
+  geos.forEach((g) => g.dispose());
 
   const cols = [];
   const rect = (x0, x1, z0, z1) => { const c = { type: 'r', x0: ox + x0, x1: ox + x1, z0: oz + z0, z1: oz + z1 }; world.addCollider(c); cols.push(c); };
@@ -163,6 +191,17 @@ export function buildBankPlaza(world) {
   rect(B.mailbox.x - 0.27, B.mailbox.x + 0.27, B.mailbox.z - 0.23, B.mailbox.z + 0.23);
   for (const [x, z] of posts) circ(x, z, 0.12);
   rect(B.truck.x - 0.8, B.truck.x + 0.8, B.truck.z - 1.55, B.truck.z + 1.8);
+  // 덤불 울타리 (줄마다 한 상자 · 입구는 비움)
+  {
+    const { x0, x1, z0, z1 } = B.pave, { out, gate, north, step } = B.hedge, t = 0.45, N = z0 - out + 0.15, S = z1 + out;
+    rect(x0 - out - t, x0 - out + t, N - t, S + t); rect(x1 + out - t, x1 + out + t, N - t, S + t);
+    for (const sx of [-1, 1]) {
+      const [a, b] = [sx * (gate + step / 2 - t), sx * (x1 + out)].sort((p, q) => p - q);
+      rect(a, b, S - t, S + t);
+      const [c, d] = [sx * (north - t), sx * (x1 + out)].sort((p, q) => p - q);
+      rect(c, d, N - t, N + t);
+    }
+  }
 
   // 검은 철제 가로등 (world.js 가 다른 가로등과 같이 그림 · 밤에 켜짐)
   const lamps = B.lamps.map(([x, z]) => ({ x: ox + x, z: oz + z, kind: 'black', ry: 0 }));
@@ -170,10 +209,9 @@ export function buildBankPlaza(world) {
 
   // 광장 · 수송차 자리에 섬 나무 · 덤불 · 꽃이 흩뿌려지지 않게
   const { x0, x1, z0, z1 } = B.pave;
-  for (let x = x0 + 0.5; x <= x1; x += 1) for (let z = z0 + 0.5; z <= z1 + 0.5; z += 1) {
+  for (let x = x0 - 0.5; x <= x1 + 1; x += 1) for (let z = z0 + 0.5; z <= z1 + 1.5; z += 1) { // 덤불 울타리 띠까지
     const c = { x: ox + x, z: oz + z, r: 1.0 };
     (world.propClear ||= []).push(c); (world.flowerClear ||= []).push(c); (world.viewClear ||= []).push(c);
   }
-  for (let z = -1; z <= 5; z += 1.5) { const c = { x: ox + B.truck.x, z: oz + z, r: 1.6 }; (world.propClear ||= []).push(c); (world.flowerClear ||= []).push(c); (world.viewClear ||= []).push(c); }
-  return { origin: [ox, oz], colliders: cols, lamps };
+  return { origin: [ox, oz], colliders: cols, lamps, hedge };
 }
