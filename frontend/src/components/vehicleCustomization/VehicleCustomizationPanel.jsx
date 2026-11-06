@@ -5,7 +5,7 @@ import { newKey } from '../../api/v1.js';
 import { uploadImage } from '../../api/generationApi.js';
 import { activeVehicle, findWorld, myVehicles } from '../../api/vehicleApi.js';
 import {
-  activateCustomization, cloneCustomization, createCustomization, createDecal, deleteCustomization, errorText, getCustomization,
+  activateCustomization, cloneCustomization, createCustomization, createDecal, deleteCustomization, getCustomization,
   grantBaseVehicle, listAllCustomizations, patchCustomization, syncArtifacts,
 } from '../../vehicle/customizationApi.js';
 import { canonicalize, defaultCustomization, MAX_DECALS, PRESET_NAME_MAX, TEMPLATE_CODE, TEMPLATE_VERSION } from '../../vehicle/customization.js';
@@ -14,7 +14,7 @@ import { canRedo, canUndo, drafts, editorReducer, initEditor, isDirty } from '..
 import { decodeVerified, fetchBytes, loadUploadDecals, sharedTemplate } from '../../vehicle/template.js';
 import { compositeBoth } from '../../vehicle/compositor.js';
 import { chassisTemplateFor } from '../../vehicle/chassisSides.js';
-import { decalFit, fitMessage } from '../../vehicle/decalFit.js';
+import { decalFit } from '../../vehicle/decalFit.js';
 import { markActive, presetToOpen, removePreset, safeCustomization, upsertPreset } from '../../vehicle/presets.js';
 import { singleFlight } from '../../vehicle/singleFlight.js';
 import { placeDecal } from '../../vehicle/decalPlacement.js';
@@ -33,6 +33,7 @@ import BodyDesignPanel from './BodyDesignPanel.jsx';
 import WheelPanel from './WheelPanel.jsx';
 import { decalPngFromFile } from './imageFiles.js';
 import '../../styles/vehicleCustomization.css';
+import { localizedErrorMessage, useI18n } from '../../i18n.js';
 
 // ============================================================
 //  🎨 차 꾸미기 (차고 "꾸미기" 탭)
@@ -42,7 +43,6 @@ import '../../styles/vehicleCustomization.css';
 //  - 늦은 저장이 최신을 덮지 않게 version 을 같이 보낸다. VERSION_CONFLICT 면 최신을 다시 불러오게 함
 // ============================================================
 
-const SOURCE_LABEL = { manual: '직접 꾸밈', image: '사진 분석 결과', mixed: '사진 분석 + 직접 고침' };
 // 아직 연 꾸미기가 없으면 null ('open' 에 doc 없이 오면 닫기)
 const reducer = (s, a) => (a.type === 'open' ? (a.doc ? editorReducer(s, a) : null) : s ? editorReducer(s, a) : s);
 const ask = (text) => typeof window === 'undefined' || window.confirm(text);
@@ -50,6 +50,7 @@ const ask = (text) => typeof window === 'undefined' || window.confirm(text);
 // newFlow: 새 자동차 만들기 화면(feature flag) — 3D 미리보기를 펼친 채 열고 차체 디자인 · 바퀴 자리를 보여 줌
 // onDirtyChange: 저장 안 한 편집이 있는지 차고 창에 알림 (닫기 · 탭 바꾸기 전에 물어보려고)
 export default function VehicleCustomizationPanel({ engine, newFlow = false, onDirtyChange, onShop }) {
+  const { t } = useI18n();
   const owner = useUi((s) => (s.account?.authenticated ? s.account.id : null));
   const [vehicles, setVehicles] = useState(null);
   const [equipped, setEquipped] = useState(null);
@@ -79,13 +80,13 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
   uploadsRef.current = uploads;
   const features = MODE_FEATURES[mode];
 
-  const fail = useCallback((e, prefix = '') => setNotice({ kind: 'error', text: `${prefix}${errorText(e)}` }), []);
+  const fail = useCallback((e, fallback = 'vehicleCustomizationError') => setNotice({ kind: 'error', text: localizedErrorMessage(e, t, fallback) }), [t]);
   const dirty = editor ? isDirty(editor) : false;
   const draftId = meta?.customizationId ?? (vehicle ? `new:${vehicle.assetId}` : null);
 
   // ---------- 불러오기 ----------
   useEffect(() => {
-    sharedTemplate().then(setTemplate).catch((e) => setNotice({ kind: 'error', text: `꾸미기 템플릿을 불러오지 못했어요: ${e.message}` }));
+    sharedTemplate().then(setTemplate).catch((e) => fail(e, 'vehicleTemplateLoadFailed'));
   }, []);
 
   const mergeUploads = (map) => { if (map.size) setUploads((m) => { const n = new Map(m); for (const [k, v] of map) n.set(k, v); return n; }); };
@@ -95,31 +96,31 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
     const draft = drafts.load(owner, p.customizationId);
     for (const f of p.decalFiles ?? []) uploadMeta.current.set(f.fileId, f);
     try { mergeUploads(await loadUploadDecals(p.data, p.decalFiles, { have: uploadsRef.current })); }
-    catch (e) { if (guard.current.current(g)) setNotice({ kind: 'warn', text: `올린 그림 일부를 받지 못했어요: ${e.message}` }); }
+    catch (e) { if (guard.current.current(g)) setNotice({ kind: 'warn', text: localizedErrorMessage(e, t, 'vehicleUploadPartialFailed') }); }
     if (!guard.current.current(g)) return; // 그사이 계정 · 차가 바뀜
     setMeta(p);
     origin.current = null;
     // 11단계: 옛 · 깨진 문서는 안전한 기본값으로 연다 (알아볼 수 있는 색 · 마감만 살림). 저장하면 지금 계약의 문서가 된다
     const safe = safeCustomization(p.data, validateCustomization, defaultCustomization(p.vehicleAssetId));
     dispatch({ type: 'open', doc: safe.doc, saved: safe.fallback ? null : p.data });
-    if (safe.fallback) setNotice({ kind: 'warn', text: '예전 형식의 꾸미기라 기본값으로 다시 열었어요. 저장하면 지금 형식으로 바뀌어요.' });
+    if (safe.fallback) setNotice({ kind: 'warn', text: t('vehicleLegacyCustomization') });
     if (draft && draft.baseVersion === p.version && JSON.stringify(draft.doc) !== JSON.stringify(p.data)) {
-      setNotice({ kind: 'info', text: '이 꾸미기에 저장 안 한 편집이 있어요.', action: { label: '이어서 고치기', run: () => restoreDraft(draft, p.data) } });
+      setNotice({ kind: 'info', text: t('vehicleHasDraft'), action: { label: t('vehicleContinueEditing'), run: () => restoreDraft(draft, p.data) } });
     }
   }
   async function restoreDraft(draft, saved) {
     try { mergeUploads(await loadUploadDecals(draft.doc, draft.decalFiles ?? [], { have: uploadsRef.current })); }
-    catch (e) { fail(e, '저장 안 한 편집의 그림을 받지 못했어요: '); return; }
+    catch (e) { fail(e, 'vehicleDraftImagesFailed'); return; }
     dispatch({ type: 'open', doc: draft.doc, saved });
     setNotice(null);
   }
 
   async function selectVehicle(v) {
-    if (vehicle?.assetId !== v.assetId && dirty && !ask('저장 안 한 편집이 있어요. 다른 차로 바꿀까요? (이 탭에는 사본이 남아요)')) return;
+    if (vehicle?.assetId !== v.assetId && dirty && !ask(t('vehicleSwitchWithDraftConfirm'))) return;
     const g = guard.current.next(); // 이전 차의 늦은 응답은 버림
     setVehicle(v); setMeta(null); dispatch({ type: 'open', doc: null }); setPresets([]); setShowDrive(newFlow);
     if (v.appearanceKind !== 'PROCEDURAL' || v.customizable === false) return;
-    setBusy('꾸미기 목록을 불러오는 중…');
+    setBusy(t('vehicleLoadingCustomizations'));
     try {
       const items = await listAllCustomizations(v.assetId);
       if (!guard.current.current(g)) return;
@@ -140,7 +141,7 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
         const w = await findWorld();
         const eq = w ? (await activeVehicle(w.id))?.vehicleAssetId ?? null : null;
         if (guard.current.current(g)) setEquipped(eq);
-      } catch (e) { if (guard.current.current(g)) setNotice({ kind: 'warn', text: `지금 타는 차를 확인하지 못했어요: ${errorText(e)}` }); }
+      } catch (e) { if (guard.current.current(g)) setNotice({ kind: 'warn', text: localizedErrorMessage(e, t, 'vehicleActiveCheckFailed') }); }
       const pick = list.find((v) => v.assetId === selectId) ?? list.find((v) => v.appearanceKind === 'PROCEDURAL');
       if (pick && guard.current.current(g)) await selectVehicle(pick);
     } catch (e) { if (guard.current.current(g)) { setVehicles([]); fail(e); } }
@@ -180,11 +181,11 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
   // ---------- 기준 차량 받기 ----------
   async function grant() {
     grantKey.current ??= newKey(); // 응답을 못 받고 다시 눌러도 같은 키 → 한 대만
-    setBusy('기본 차를 받는 중…');
+    setBusy(t('vehicleGrantingBase'));
     try {
       const r = await grantBaseVehicle(grantKey.current);
       grantKey.current = null;
-      setNotice({ kind: 'success', text: r.created ? '기본 차를 받았어요! 마음껏 꾸며 보세요.' : '이미 받은 기본 차가 있어요.' });
+      setNotice({ kind: 'success', text: t(r.created ? 'vehicleBaseGranted' : 'vehicleBaseAlreadyOwned') });
       await loadVehicles(r.vehicleAssetId);
     } catch (e) { fail(e); }
     finally { setBusy(''); }
@@ -194,7 +195,7 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
   function prepared() {
     const data = canonicalize({ ...editor.doc, vehicleAssetId: vehicle.assetId });
     const v = validateCustomization(data);
-    if (!v.ok) { setNotice({ kind: 'error', text: `저장할 수 없어요: ${v.errors[0].path || '/'} ${v.errors[0].reason}` }); return null; }
+    if (!v.ok) { setNotice({ kind: 'error', text: t('vehicleInvalidCustomization', { path: v.errors[0].path || '/' }) }); return null; }
     return data;
   }
   // 같은 요청을 다시 보낼 때만 같은 키 (내용이 바뀌면 새 키: IDEMPOTENCY_KEY_REUSED 방지)
@@ -209,10 +210,10 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
     // 지금 차종 · 실제 차 모델 옆면으로 합성 (다른 주민에게는 차종 · 모델이 같은 cache 만 간다). 안 맞는 꾸미기는 cache 를 만들지 않음
     if (!decalFit(res.data, bodyClass, uploadsRef.current, realModel).ok) return;
     try { sides = compositeBoth(chassisTpl, res.data, { uploads: uploadsRef.current }); }
-    catch (e) { setNotice({ kind: 'warn', text: `저장은 됐지만 미리보기 그림을 만들지 못했어요: ${e.message}` }); return; }
+    catch { setNotice({ kind: 'warn', text: t('vehiclePreviewBuildFailed') }); return; }
     syncArtifacts({ customizationId: res.customizationId, version: res.version, sides, bodyClass, realModel: chassisTpl.realModel ?? null }).then((results) => {
       const bad = results.filter((r) => !r.ok);
-      if (bad.length) setNotice({ kind: 'warn', text: `저장은 됐지만 미리보기 그림(${bad.map((b) => (b.side === 'left' ? '왼쪽' : '오른쪽')).join('·')})을 올리지 못했어요: ${errorText(bad[0].error)}` });
+      if (bad.length) setNotice({ kind: 'warn', text: t('vehiclePreviewUploadFailed') });
     });
   }
 
@@ -224,7 +225,7 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
   async function save() {
     const data = prepared();
     if (!data) return null;
-    setBusy('저장하는 중…'); setNotice(null);
+    setBusy(t('drawnSaving')); setNotice(null);
     const who = owner;
     try {
       let res;
@@ -241,7 +242,7 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
       adopt(res);
       dispatch({ type: 'saved', doc: res.data });
       drafts.clear(owner, res.customizationId);
-      setNotice({ kind: 'success', text: '저장했어요.' });
+      setNotice({ kind: 'success', text: t('vehicleSaved') });
       cacheArtifacts(res);
       return res;
     } catch (e) {
@@ -256,7 +257,7 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
   async function saveAsNew() {
     const data = prepared();
     if (!data) return;
-    setBusy('새 꾸미기로 저장하는 중…'); setNotice(null);
+    setBusy(t('vehicleSavingAsNew')); setNotice(null);
     try {
       const body = { vehicleAssetId: vehicle.assetId, data, activate: false, name: newName.trim() || undefined, origin: origin.current };
       const res = await createCustomization(body, keyFor(body));
@@ -264,7 +265,7 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
       setNewName('');
       adopt(res);
       dispatch({ type: 'open', doc: res.data, saved: res.data });
-      setNotice({ kind: 'success', text: `"${res.name}" 으로 저장했어요.` });
+      setNotice({ kind: 'success', text: t('vehicleSavedAs', { name: res.name }) });
       cacheArtifacts(res);
     } catch (e) { fail(e); }
     finally { setBusy(''); }
@@ -272,8 +273,8 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
 
   async function reloadLatest() {
     if (!meta) return;
-    setBusy('최신 내용을 불러오는 중…');
-    try { const res = await getCustomization(meta.customizationId); adopt(res); await openPreset(res); setNotice({ kind: 'info', text: '최신 내용으로 다시 열었어요.' }); }
+    setBusy(t('vehicleLoadingLatest'));
+    try { const res = await getCustomization(meta.customizationId); adopt(res); await openPreset(res); setNotice({ kind: 'info', text: t('vehicleLatestLoaded') }); }
     catch (e) { fail(e); }
     finally { setBusy(''); }
   }
@@ -295,7 +296,7 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
   async function equip() {
     let target = meta;
     if (!target || dirty) { target = await save(); if (!target) return; }
-    setBusy('장착하는 중…');
+    setBusy(t('vehicleEquipping'));
     const who = owner;
     try {
       const r = await activateCustomization(vehicle.assetId, { customizationId: target.customizationId, version: target.version });
@@ -306,10 +307,10 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
       if (equipped !== vehicle.assetId) { await engine?.chooseMyCar?.(vehicle.assetId); setEquipped(vehicle.assetId); }
       else {
         const res = await engine?.refreshMyCar?.();
-        if (res && res.applied === false && res.reason) { setNotice({ kind: 'warn', text: `장착은 됐지만 섬의 차에 입히지 못했어요 (${res.reason}). 기본 겉모습으로 탑니다.` }); return; }
+        if (res && res.applied === false && res.reason) { setNotice({ kind: 'warn', text: t('vehicleIslandApplyFailed') }); return; }
       }
       void npcOnboarding.refresh();
-      setNotice({ kind: 'success', text: '장착했어요! 섬에서 V 로 불러 타 보세요.' });
+      setNotice({ kind: 'success', text: t('vehicleEquipped') });
     } catch (e) {
       if (ownerRef.current !== who) return;
       if (e?.code === 'VERSION_CONFLICT') setConflict(true);
@@ -324,12 +325,11 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
     if (!vehicle || m.modelCode === vehicle.modelCode) return;
     const { doc: kept, removed } = keepCompatible(editor.doc, m.bodyClass, uploadsRef.current, m.appearance?.realModel ?? null);
     if (removed.length) {
-      const why = removed.map((p) => `${p.index + 1}번(${p.text})`).join(', ');
-      if (!ask(`${m.bodyClassName ?? m.bodyClass}에는 스티커 ${why}가 맞지 않아요. 빼고 바꿀까요? (되돌리기로 다시 살릴 수 있어요)`)) return;
+      if (!ask(t('vehicleRemoveIncompatibleConfirm', { body: m.bodyClassName ?? m.bodyClass, count: removed.length }))) return;
       dispatch({ type: 'keepDecals', decals: kept.decals });
     }
     const who = owner;
-    setBusy('차종을 바꾸는 중…'); setNotice(null);
+    setBusy(t('vehicleChangingBody')); setNotice(null);
     try {
       if (removed.length && meta?.active) {
         const res = await patchCustomization(meta.customizationId, { version: meta.version, data: canonicalize({ ...kept, vehicleAssetId: vehicle.assetId }) });
@@ -342,7 +342,7 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
       setVehicle(next);
       setVehicles((list) => list?.map((v) => (v.assetId === next.assetId ? next : v)) ?? list);
       if (equipped === vehicle.assetId) await engine?.refreshMyCar?.();
-      setNotice({ kind: 'success', text: `${m.name}(으)로 바꿨어요.${removed.length ? ` 맞지 않는 스티커 ${removed.length}개를 뺐어요.` : ''}` });
+      setNotice({ kind: 'success', text: t(removed.length ? 'vehicleBodyChangedRemoved' : 'vehicleBodyChanged', { name: m.name, count: removed.length }) });
     } catch (e) { if (ownerRef.current === who) fail(e); }
     finally { if (ownerRef.current === who) setBusy(''); }
   }
@@ -354,28 +354,28 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
   // ---------- preset 관리 ----------
   async function open(p) {
     if (p.customizationId === meta?.customizationId) return;
-    if (dirty && !ask('저장 안 한 편집이 있어요. 다른 꾸미기를 열까요? (이 탭에는 사본이 남아요)')) return;
+    if (dirty && !ask(t('vehicleOpenWithDraftConfirm'))) return;
     await openPreset(p);
   }
   async function rename(p, name) {
-    setBusy('이름을 바꾸는 중…');
-    try { const res = await patchCustomization(p.customizationId, { version: p.version, name }); adopt(res); setNotice({ kind: 'success', text: '이름을 바꿨어요.' }); }
+    setBusy(t('vehicleRenaming'));
+    try { const res = await patchCustomization(p.customizationId, { version: p.version, name }); adopt(res); setNotice({ kind: 'success', text: t('vehicleRenamed') }); }
     catch (e) { if (e?.code === 'VERSION_CONFLICT') setConflict(true); fail(e); }
     finally { setBusy(''); }
   }
   async function clone(p) {
-    setBusy('복제하는 중…');
+    setBusy(t('vehicleCloning'));
     try {
-      const res = await cloneCustomization(p.customizationId, { name: `${p.name} 복사본`.slice(0, PRESET_NAME_MAX) });
+      const res = await cloneCustomization(p.customizationId, { name: t('vehicleCopyName', { name: p.name }).slice(0, PRESET_NAME_MAX) });
       adopt(res);
       await openPreset(res);
-      setNotice({ kind: 'success', text: '복제했어요.' });
+      setNotice({ kind: 'success', text: t('vehicleCloned') });
     } catch (e) { fail(e); }
     finally { setBusy(''); }
   }
   async function remove(p) {
-    if (!ask(`"${p.name}" 꾸미기를 지울까요?`)) return;
-    setBusy('지우는 중…');
+    if (!ask(t('vehicleCustomizationDeleteConfirm', { name: p.name }))) return;
+    setBusy(t('vehicleDeleting'));
     try {
       await deleteCustomization(p.customizationId, p.version);
       drafts.clear(owner, p.customizationId);
@@ -385,18 +385,18 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
       const next = presetToOpen(rest);
       if (next) await openPreset(next); else { setMeta(null); dispatch({ type: 'open', doc: null }); }
       if (p.active && equipped === vehicle.assetId) await engine?.refreshMyCar?.();
-      setNotice({ kind: 'success', text: p.active ? '지웠어요. 장착 중이던 디자인이라 기본 꾸미기로 바꿨어요.' : '지웠어요.' });
+      setNotice({ kind: 'success', text: t(p.active ? 'vehicleCustomizationDeletedActive' : 'vehicleCustomizationDeleted') });
     } catch (e) { if (e?.code === 'VERSION_CONFLICT') setConflict(true); fail(e); }
     finally { setBusy(''); }
   }
 
   // ---------- 사진 분석 후보 → 저장 전 사본 ----------
   function pickCandidate(c) {
-    if (dirty && !ask('저장 안 한 편집이 있어요. 사진 결과로 바꿀까요?')) return;
+    if (dirty && !ask(t('vehiclePhotoReplaceDraftConfirm'))) return;
     const doc = { ...c.customization, vehicleAssetId: vehicle.assetId };
     const v = validateCustomization(doc);
     if (!v.ok || doc.templateCode !== TEMPLATE_CODE || doc.templateVersion !== TEMPLATE_VERSION) {
-      setNotice({ kind: 'error', text: `이 후보는 열 수 없어요 (${v.errors[0]?.path ?? 'template'})` }); return;
+      setNotice({ kind: 'error', text: t('vehicleCandidateInvalid') }); return;
     }
     setMeta(null);
     dispatch({ type: 'open', doc, saved: null });
@@ -406,8 +406,8 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
     const target = hinted && hinted !== bodyClass ? ownedByClass.find((m) => m.bodyClass === hinted) : null;
     setNotice({
       kind: 'info',
-      text: `"${c.label}" 후보를 열었어요. 고친 뒤 저장하면 새 꾸미기가 돼요.${target ? ` 사진 속 차는 ${target.bodyClassName ?? hinted} 같아요.` : ''}`,
-      action: target ? { label: `${target.name}(으)로 바꾸기`, run: () => switchChassis(target) } : undefined,
+      text: t(target ? 'vehicleCandidateOpenedBody' : 'vehicleCandidateOpened', { label: c.label, body: target?.bodyClassName ?? hinted }),
+      action: target ? { label: t('vehicleChangeToModel', { name: target.name }), run: () => switchChassis(target) } : undefined,
     });
   }
 
@@ -418,11 +418,11 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
       const { blob } = await decalPngFromFile(file);
       const up = await uploadImage(blob);
       const der = await createDecal(up.fileId); // 서버가 다시 인코딩한 불변 사본의 fileId 만 쓸 수 있다
-      const img = Object.assign(await decodeVerified('내 그림', await fetchBytes(der.url), der.rawRgbaSha256), { tint: 'none' });
+      const img = Object.assign(await decodeVerified(t('vehicleMyDrawing'), await fetchBytes(der.url), der.rawRgbaSha256), { tint: 'none' });
       uploadMeta.current.set(der.fileId, der);
       setUploads((m) => new Map(m).set(der.fileId, img));
       decalDispatch({ type: 'addDecal', ref: { kind: 'upload', fileId: der.fileId }, side, scale: 0.2 }, new Map(uploadsRef.current).set(der.fileId, img));
-    } catch (e) { fail(e, '그림을 붙이지 못했어요: '); }
+    } catch (e) { fail(e, 'vehicleAttachDrawingFailed'); }
     finally { setUploading(false); }
   }
 
@@ -450,7 +450,7 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
     dispatch({ ...a, x: d.x, y: d.y });
   }
   const showEditor = vehicle && !locked && editor?.doc && template;
-  const errMsg = editor?.error === 'MAX_DECALS' ? `스티커는 ${MAX_DECALS}개까지 붙일 수 있어요.` : '';
+  const errMsg = editor?.error === 'MAX_DECALS' ? t('vehicleMaxStickers', { count: MAX_DECALS }) : '';
   const flow = flowStep({ vehicle, doc: editor?.doc, opened: editor?.opened, dirty, saved: !!meta, active: !!meta?.active,
     equipped: !!vehicle && equipped === vehicle.assetId, compare: editor?.compare });
   // 갈아탈 수 있는 차종: 가진 모델 (차종마다 가장 높은 등급 하나)
@@ -468,85 +468,85 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div className="vc" onKeyDown={keys}>
-      <nav className="vc-steps" aria-label="꾸미기 단계">
+      <nav className="vc-steps" aria-label={t('vehicleCustomizationSteps')}>
         <ol>
           {STEPS.map((s, i) => (
             <li key={s.id} className={`${flow.done.has(s.id) ? 'done' : ''}${flow.current === s.id ? ' now' : ''}`} aria-current={flow.current === s.id ? 'step' : undefined}>
-              <span aria-hidden="true">{flow.done.has(s.id) ? '✓' : i + 1}</span> {s.label}
+              <span aria-hidden="true">{flow.done.has(s.id) ? '✓' : i + 1}</span> {t(`vehicleStep${s.id[0].toUpperCase()}${s.id.slice(1)}`)}
             </li>
           ))}
         </ol>
         <h3 className="vc-step-now" tabIndex={-1} ref={stepHeading}>
-          {`지금: ${STEPS.find((s) => s.id === flow.current)?.label}`}
+          {t('vehicleCurrentStep', { step: t(`vehicleStep${flow.current[0].toUpperCase()}${flow.current.slice(1)}`) })}
         </h3>
-        <div className="garage-tabs" role="radiogroup" aria-label="편집 모드">
-          {Object.entries(MODES).map(([k, label]) => (
+        <div className="garage-tabs" role="radiogroup" aria-label={t('vehicleEditMode')}>
+          {Object.keys(MODES).map((k) => (
             <button key={k} type="button" role="radio" aria-checked={mode === k} className={`btn${mode === k ? ' green' : ''}`} onClick={() => chooseMode(k)}>
-              {label}{k === 'beginner' ? ' (색·스티커·저장)' : ' (위치·크기·회전·순서)'}
+              {t(k === 'beginner' ? 'vehicleModeBeginner' : 'vehicleModeAdvanced')}
             </button>
           ))}
         </div>
       </nav>
-      <VehicleList vehicles={vehicles} selectedId={vehicle?.assetId} equippedId={equipped} onSelect={selectVehicle} onGrant={once(grant)} granting={busy === '기본 차를 받는 중…'} />
+      <VehicleList vehicles={vehicles} selectedId={vehicle?.assetId} equippedId={equipped} onSelect={selectVehicle} onGrant={once(grant)} granting={busy === t('vehicleGrantingBase')} />
 
       {notice && (
         <div className={`vc-notice ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>
           <span>{notice.text}</span>
           {notice.action && <button type="button" className="btn" onClick={notice.action.run}>{notice.action.label}</button>}
-          {conflict && meta && <button type="button" className="btn green" onClick={reloadLatest}>최신 내용 불러오기</button>}
-          <button type="button" className="btn" aria-label="알림 닫기" onClick={() => setNotice(null)}>×</button>
+          {conflict && meta && <button type="button" className="btn green" onClick={reloadLatest}>{t('vehicleLoadLatest')}</button>}
+          <button type="button" className="btn" aria-label={t('vehicleCloseNotice')} onClick={() => setNotice(null)}>×</button>
         </div>
       )}
       {busy && <p className="garage-note" role="status">{busy}</p>}
-      {locked && <p className="garage-note">🔒 AI 로 만든 차는 아직 꾸밀 수 없어요. 기본 차를 골라 주세요.</p>}
-      {vehicle && !locked && !template && !notice && <p className="garage-note">꾸미기 도구를 준비하는 중…</p>}
-      {vehicle && !locked && template && !editor?.doc && !busy && <p className="garage-note">꾸미기를 불러오지 못했어요. 차를 다시 골라 주세요.</p>}
+      {locked && <p className="garage-note">🔒 {t('vehicleAiLocked')}</p>}
+      {vehicle && !locked && !template && !notice && <p className="garage-note">{t('vehiclePreparingTools')}</p>}
+      {vehicle && !locked && template && !editor?.doc && !busy && <p className="garage-note">{t('vehicleCustomizationLoadFailed')}</p>}
 
       {showEditor && <>
         <PresetBar presets={presets} openId={meta?.customizationId} draft={!meta} busy={working} onOpen={open} onRename={once(rename)} onClone={once(clone)} onDelete={once(remove)} />
         <div className="vc-main">
           <div className="vc-stage">
             <div className="vc-row vc-toolbar">
-              <div className="garage-tabs" role="tablist" aria-label="면">
+              <div className="garage-tabs" role="tablist" aria-label={t('vehicleSide')}>
                 {['left', 'right'].map((s) => (
-                  <button key={s} type="button" role="tab" aria-selected={side === s} className={`btn${side === s ? ' green' : ''}`} onClick={() => setSide(s)}>{s === 'left' ? '왼쪽 면' : '오른쪽 면'}</button>
+                  <button key={s} type="button" role="tab" aria-selected={side === s} className={`btn${side === s ? ' green' : ''}`} onClick={() => setSide(s)}>{t(s === 'left' ? 'vehicleLeftSide' : 'vehicleRightSide')}</button>
                 ))}
               </div>
-              <button type="button" className="btn" disabled={!canUndo(editor)} onClick={() => dispatch({ type: 'undo' })} title="Ctrl+Z">되돌리기</button>
-              <button type="button" className="btn" disabled={!canRedo(editor)} onClick={() => dispatch({ type: 'redo' })} title="Ctrl+Y">다시 하기</button>
-              <button type="button" className={`btn${editor.compare ? ' green' : ''}`} aria-pressed={editor.compare} onClick={() => dispatch({ type: 'compare' })}>전·후 비교</button>
+              <button type="button" className="btn" disabled={!canUndo(editor)} onClick={() => dispatch({ type: 'undo' })} title="Ctrl+Z">{t('drawnUndo')}</button>
+              <button type="button" className="btn" disabled={!canRedo(editor)} onClick={() => dispatch({ type: 'redo' })} title="Ctrl+Y">{t('drawnRedo')}</button>
+              <button type="button" className={`btn${editor.compare ? ' green' : ''}`} aria-pressed={editor.compare} onClick={() => dispatch({ type: 'compare' })}>{t('vehicleCompare')}</button>
             </div>
             {editor.compare && <>
-              <small className="vc-cap">고치기 전</small>
+              <small className="vc-cap">{t('vehicleBefore')}</small>
               <PreviewCanvas template={chassisTpl} doc={editor.opened} side={side} uploads={uploads} selected={-1} dispatch={dispatch} readOnly />
-              <small className="vc-cap">지금</small>
+              <small className="vc-cap">{t('vehicleNow')}</small>
             </>}
             <PreviewCanvas template={chassisTpl} doc={editor.doc} side={side} uploads={uploads} selected={editor.selected} dispatch={dispatch} />
             {fit && !fit.ok && (
               <p className="garage-note vc-fit" role="alert">
-                ⚠️ {fitMessage(bodyClass, fit)}. 이대로는 장착할 수 없어요 — 스티커를 옮기거나 줄여 주세요.
+                ⚠️ {t('vehicleStickerFitError')}
               </p>
             )}
             <p className="garage-note">
-              {side === 'left' ? '왼쪽 면은 밖에서 보면 좌우가 뒤집혀 보여요. 글자가 있는 그림은 "좌우 뒤집기"로 맞춰 주세요. ' : ''}
-              출처: {SOURCE_LABEL[editor.doc.source]}{dirty ? ' · 저장 안 한 편집 있음' : ''}
+              {side === 'left' ? t('vehicleLeftSideHelp') : ''}
+              {t('vehicleSource', { source: t(`vehicleCustomizationSource${editor.doc.source[0].toUpperCase()}${editor.doc.source.slice(1)}`) })}{dirty ? t('vehicleUnsavedSuffix') : ''}
             </p>
             <div className="vc-row">
-              <button type="button" className="btn" disabled={working} onClick={() => dispatch({ type: 'resetToOpened' })}>처음 연 상태로</button>
-              <button type="button" className="btn" disabled={working} onClick={() => dispatch({ type: 'resetToDefault' })}>기본값으로</button>
-              <button type="button" className={`btn${showDrive ? ' green' : ''}`} aria-pressed={showDrive} onClick={() => setShowDrive((v) => !v)}>🚗 주행 모습</button>
+              <button type="button" className="btn" disabled={working} onClick={() => dispatch({ type: 'resetToOpened' })}>{t('vehicleResetOpened')}</button>
+              <button type="button" className="btn" disabled={working} onClick={() => dispatch({ type: 'resetToDefault' })}>{t('vehicleResetDefault')}</button>
+              <button type="button" className={`btn${showDrive ? ' green' : ''}`} aria-pressed={showDrive} onClick={() => setShowDrive((v) => !v)}>🚗 {t('vehicleDrivingLook')}</button>
             </div>
             {showDrive && <DrivingLook template={chassisTpl} doc={editor.doc} uploads={uploads} grade={vehicle.grade ?? 'COMMON'} realModel={realModel} fits={!fit || fit.ok} interactive={newFlow} />}
             {!newFlow && ownedByClass.length > 1 && (
-              <section className="vc-section" aria-label="차종 바꾸기">
-                <h4>차종 바꾸기</h4>
-                <div className="vc-row" role="radiogroup" aria-label="가진 차종">
+              <section className="vc-section" aria-label={t('vehicleChangeBody')}>
+                <h4>{t('vehicleChangeBody')}</h4>
+                <div className="vc-row" role="radiogroup" aria-label={t('vehicleOwnedBodies')}>
                   {ownedByClass.map((m) => (
                     <button key={m.modelCode} type="button" role="radio" aria-checked={m.bodyClass === bodyClass} disabled={working}
                       className={`btn${m.bodyClass === bodyClass ? ' green' : ''}`} onClick={() => once(switchChassis)(m)}>{m.name}</button>
                   ))}
                 </div>
-                <small className="garage-note">맞는 스티커는 그대로 두고, 새 차종의 창·바퀴·범퍼에 가리는 스티커만 알려 드려요.</small>
+                <small className="garage-note">{t('vehicleChangeBodyHelp')}</small>
               </section>
             )}
           </div>
@@ -555,15 +555,15 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
             {newFlow && <WheelPanel />}
             {newFlow && <BodyDesignPanel bodyClass={bodyClass} models={models} owned={ownedByClass} disabled={working} onSwitch={once(switchChassis)} onShop={onShop} />}
             {bodyClass === 'OPEN'
-              ? <p className="garage-note">기본 카트는 색만 바꿀 수 있어요. 상점에서 슈퍼카를 사면 스티커까지 꾸밀 수 있어요.</p>
+              ? <p className="garage-note">{t('vehicleKartColorOnly')}</p>
               : <DecalPanel doc={editor.doc} side={side} selected={editor.selected} dispatch={decalDispatch} onUpload={uploadDecal} uploading={uploading} disabled={working} />}
             {errMsg && <p className="garage-note" role="alert">{errMsg}</p>}
             {features.inspector
               ? <DecalInspector doc={editor.doc} index={editor.selected} dispatch={dispatch} disabled={working} />
               : editor.selected >= 0 && (
                 <div className="vc-row">
-                  <small className="garage-note">미리보기에서 끌어 옮길 수 있어요. 크기·회전은 고급 모드에서.</small>
-                  <button type="button" className="btn" disabled={working} onClick={() => dispatch({ type: 'remove', index: editor.selected })}>선택한 스티커 지우기</button>
+                  <small className="garage-note">{t('vehicleBeginnerStickerHelp')}</small>
+                  <button type="button" className="btn" disabled={working} onClick={() => dispatch({ type: 'remove', index: editor.selected })}>{t('vehicleDeleteSelectedSticker')}</button>
                 </div>
               )}
             {features.photo && <PhotoAnalysis vehicleAssetId={vehicle.assetId} onPick={pickCandidate} disabled={working} />}
@@ -572,10 +572,10 @@ export default function VehicleCustomizationPanel({ engine, newFlow = false, onD
           </div>
         </div>
         <div className="garage-actions vc-actions">
-          <input className="vc-name" value={newName} maxLength={PRESET_NAME_MAX} placeholder="새 꾸미기 이름 (선택)" aria-label="새 꾸미기 이름" onChange={(e) => setNewName(e.target.value)} />
-          <button type="button" className="btn" disabled={working} onClick={once(saveAsNew)}>새 꾸미기로 저장</button>
-          <button type="button" className="btn" disabled={working || (!dirty && !!meta)} onClick={once(save)}>{meta ? '저장' : '저장하기'}</button>
-          <button type="button" className="btn green big" disabled={working || (fit && !fit.ok)} title={fit && !fit.ok ? fitMessage(bodyClass, fit) : undefined} onClick={once(equip)}>{dirty || !meta ? '저장하고 장착' : meta.active && equipped === vehicle.assetId ? '다시 입히기' : '장착하고 타기'}</button>
+          <input className="vc-name" value={newName} maxLength={PRESET_NAME_MAX} placeholder={t('vehicleNewCustomizationName')} aria-label={t('vehicleNewCustomizationName')} onChange={(e) => setNewName(e.target.value)} />
+          <button type="button" className="btn" disabled={working} onClick={once(saveAsNew)}>{t('vehicleSaveAsNew')}</button>
+          <button type="button" className="btn" disabled={working || (!dirty && !!meta)} onClick={once(save)}>{t(meta ? 'vehicleSave' : 'vehicleSaveAction')}</button>
+          <button type="button" className="btn green big" disabled={working || (fit && !fit.ok)} title={fit && !fit.ok ? t('vehicleStickerFitError') : undefined} onClick={once(equip)}>{t(dirty || !meta ? 'vehicleSaveEquip' : meta.active && equipped === vehicle.assetId ? 'vehicleReapply' : 'vehicleEquipRide')}</button>
         </div>
       </>}
     </div>

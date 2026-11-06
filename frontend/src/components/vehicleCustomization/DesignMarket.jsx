@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { applyLicense, buyDesign, chassisNames, fitsChassis, keyRing, listDesigns, marketErrorText, myLicenses, sellDesign, stopDesign } from '../../vehicle/designMarket.js';
-import { snapshotLabel } from '../../vehicle/presets.js';
+import { applyLicense, buyDesign, fitsChassis, keyRing, listDesigns, myLicenses, sellDesign, stopDesign } from '../../vehicle/designMarket.js';
+import { localizedErrorMessage, useI18n } from '../../i18n.js';
 
 // 12단계: 디자인 장터 (사용권). 차 소유권 거래와 따로 — 차는 그대로, 디자인만 사고판다.
 //  사기 전에 맞는 차종이 보이고, 산 디자인은 판매가 멈춰도 "산 디자인"에 남는다. 계정 · 차가 바뀌면 부모가 key 로 새로 그린다
-const TABS = [['buy', '사기'], ['mine', '산 디자인'], ['sell', '팔기']];
+const TABS = ['buy', 'mine', 'sell'];
 
 export default function DesignMarket({ vehicleAssetId, bodyClass, preset, disabled, onApplied }) {
+  const { t, formatNumber } = useI18n();
+  const chassisNames = (classes) => (classes ?? []).map((c) => t(`vehicleBody${c}`)).join(' · ') || t('vehicleNoCompatibleChassis');
+  const snapshotLabel = (s) => s ? `${t(`vehicleBody${s.bodyClass}`)} ${t(`vehicleGrade${s.gradeCode === 'COMMON' ? 'Common' : s.gradeCode === 'PREMIUM' ? 'Premium' : s.gradeCode === 'RARE' ? 'Rare' : 'Elite'}`)}${s.photo ? ' · 📷' : ''} · v${s.version}` : '';
   const [tab, setTab] = useState('buy');
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState(null);
@@ -23,7 +26,7 @@ export default function DesignMarket({ vehicleAssetId, bodyClass, preset, disabl
       const [a, b] = await Promise.all([listDesigns(), myLicenses()]);
       if (!alive.current) return;
       setItems(a); setLicenses(b);
-    } catch (e) { if (alive.current) setMsg({ kind: 'warn', text: marketErrorText(e) }); }
+    } catch (e) { if (alive.current) setMsg({ kind: 'warn', text: localizedErrorMessage(e, t, 'vehicleMarketError') }); }
   }
   useEffect(() => { if (open) load(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- 펼칠 때 한 번
 
@@ -37,59 +40,59 @@ export default function DesignMarket({ vehicleAssetId, bodyClass, preset, disabl
       await load();
     } catch (e) {
       keys.settle(action, e);
-      if (alive.current) setMsg({ kind: 'warn', text: marketErrorText(e) });
+      if (alive.current) setMsg({ kind: 'warn', text: localizedErrorMessage(e, t, 'vehicleMarketError') });
     } finally { if (alive.current) setBusy(''); }
   }
 
-  const buy = (it) => act(`buy:${it.listingId}`, '사는 중…', (k) => buyDesign(it.listingId, k),
-    (r) => setMsg({ kind: 'success', text: `"${it.name}" 디자인을 샀어요 (${r.paidCoins}냥). "산 디자인"에서 내 차에 입혀 보세요.` }));
-  const use = (l) => act(`apply:${l.licenseId}:${vehicleAssetId}`, '내 차에 입히는 중…',
+  const buy = (it) => act(`buy:${it.listingId}`, t('vehicleMarketBuying'), (k) => buyDesign(it.listingId, k),
+    (r) => setMsg({ kind: 'success', text: t('vehicleMarketBought', { name: it.name, price: formatNumber(r.paidCoins) }) }));
+  const use = (l) => act(`apply:${l.licenseId}:${vehicleAssetId}`, t('vehicleMarketApplying'),
     (k) => applyLicense(l.licenseId, { vehicleAssetId, activate: fitsChassis(l, bodyClass) }, k),
-    async (res) => { await onApplied?.(res); setMsg({ kind: 'success', text: res.active ? `"${l.name}" 을 입혔어요.` : `"${l.name}" 을 꾸미기로 받았어요. 이 차종에는 스티커가 맞지 않아 장착은 하지 않았어요.` }); });
-  const sell = () => act(`sell:${preset.customizationId}@${preset.version}:${price}`, '올리는 중…',
+    async (res) => { await onApplied?.(res); setMsg({ kind: 'success', text: t(res.active ? 'vehicleMarketApplied' : 'vehicleMarketReceived', { name: l.name }) }); });
+  const sell = () => act(`sell:${preset.customizationId}@${preset.version}:${price}`, t('vehicleMarketListing'),
     (k) => sellDesign({ customizationId: preset.customizationId, price: Number(price) }, k),
-    () => setMsg({ kind: 'success', text: '판매를 시작했어요. 팔아도 내 디자인은 그대로예요.' }));
-  const stop = (it) => act(`stop:${it.listingId}`, '멈추는 중…', () => stopDesign(it.listingId),
-    () => setMsg({ kind: 'info', text: '판매를 멈췄어요. 이미 산 사람은 계속 쓸 수 있어요.' }));
+    () => setMsg({ kind: 'success', text: t('vehicleMarketListed') }));
+  const stop = (it) => act(`stop:${it.listingId}`, t('vehicleMarketStopping'), () => stopDesign(it.listingId),
+    () => setMsg({ kind: 'info', text: t('vehicleMarketStopped') }));
 
   const off = disabled || !!busy;
   const priceOk = /^\d+$/.test(price) && Number(price) >= 1 && Number(price) <= 1000000;
   const mine = (items ?? []).filter((it) => it.mine);
   return (
     <details className="vc-market" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>🛍️ 디자인 장터 <small>— 차는 그대로, 디자인만 사고팔아요</small></summary>
+      <summary>🛍️ {t('vehicleMarketTitle')} <small>— {t('vehicleMarketSubtitle')}</small></summary>
       <div className="vc-row" role="tablist">
-        {TABS.map(([id, name]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={`btn${tab === id ? ' green' : ''}`} onClick={() => setTab(id)}>{name}</button>
+        {TABS.map((id) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={`btn${tab === id ? ' green' : ''}`} onClick={() => setTab(id)}>{t(`vehicleMarketTab${id[0].toUpperCase()}${id.slice(1)}`)}</button>
         ))}
       </div>
       {busy && <p className="garage-note" role="status">{busy}</p>}
       {msg && <p className={`garage-note ${msg.kind}`} role={msg.kind === 'warn' ? 'alert' : 'status'}>{msg.text}</p>}
-      {tab === 'buy' && (items == null ? <p className="garage-note">불러오는 중…</p> : (
+      {tab === 'buy' && (items == null ? <p className="garage-note">{t('loading')}</p> : (
         <ul className="vc-market-list">
-          {items.filter((it) => !it.mine).length === 0 && <li className="garage-note">지금 파는 디자인이 없어요.</li>}
+          {items.filter((it) => !it.mine).length === 0 && <li className="garage-note">{t('vehicleMarketEmpty')}</li>}
           {items.filter((it) => !it.mine).map((it) => (
             <li key={it.listingId} className="vc-market-item">
               <span className="vc-swatch" style={{ background: it.preview?.bodyColor }} aria-hidden="true" />
               <span className="vc-swatch" style={{ background: it.preview?.secondaryColor }} aria-hidden="true" />
               <b>{it.name}</b> <small>{it.seller} · {snapshotLabel(it.savedOn)}</small>
-              <small className={fitsChassis(it, bodyClass) ? 'ok' : 'warn'}>맞는 차종: {chassisNames(it.compatibleBodyClasses)}</small>
+              <small className={fitsChassis(it, bodyClass) ? 'ok' : 'warn'}>{t('vehicleCompatibleChassis', { names: chassisNames(it.compatibleBodyClasses) })}</small>
               {it.licensed
-                ? <span className="garage-note">✔ 산 디자인</span>
-                : <button type="button" className="btn" disabled={off} onClick={() => buy(it)}>{it.price}냥에 사기</button>}
+                ? <span className="garage-note">✔ {t('vehiclePurchasedDesign')}</span>
+                : <button type="button" className="btn" disabled={off} onClick={() => buy(it)}>{t('vehicleBuyFor', { price: formatNumber(it.price) })}</button>}
             </li>
           ))}
         </ul>
       ))}
-      {tab === 'mine' && (licenses == null ? <p className="garage-note">불러오는 중…</p> : (
+      {tab === 'mine' && (licenses == null ? <p className="garage-note">{t('loading')}</p> : (
         <ul className="vc-market-list">
-          {licenses.length === 0 && <li className="garage-note">아직 산 디자인이 없어요.</li>}
+          {licenses.length === 0 && <li className="garage-note">{t('vehicleNoPurchasedDesigns')}</li>}
           {licenses.map((l) => (
             <li key={l.licenseId} className="vc-market-item">
               <span className="vc-swatch" style={{ background: l.data?.bodyColor }} aria-hidden="true" />
-              <b>{l.name}</b> <small>{l.seller}{l.onSale ? '' : ' · 판매 끝남 (계속 쓸 수 있어요)'}</small>
-              <small className={fitsChassis(l, bodyClass) ? 'ok' : 'warn'}>맞는 차종: {chassisNames(l.compatibleBodyClasses)}</small>
-              <button type="button" className="btn" disabled={off || !vehicleAssetId} onClick={() => use(l)}>{fitsChassis(l, bodyClass) ? '내 차에 입히기' : '꾸미기로 받기'}</button>
+              <b>{l.name}</b> <small>{l.seller}{l.onSale ? '' : t('vehicleSaleEnded')}</small>
+              <small className={fitsChassis(l, bodyClass) ? 'ok' : 'warn'}>{t('vehicleCompatibleChassis', { names: chassisNames(l.compatibleBodyClasses) })}</small>
+              <button type="button" className="btn" disabled={off || !vehicleAssetId} onClick={() => use(l)}>{t(fitsChassis(l, bodyClass) ? 'vehicleApplyToCar' : 'vehicleReceiveCustomization')}</button>
             </li>
           ))}
         </ul>
@@ -98,18 +101,18 @@ export default function DesignMarket({ vehicleAssetId, bodyClass, preset, disabl
         <div>
           {preset
             ? <div className="vc-row">
-                <span>"{preset.name}" 지금 버전을</span>
-                <input className="vc-price" inputMode="numeric" value={price} aria-label="판매 가격(냥)" onChange={(e) => setPrice(e.target.value.trim())} />
-                <span>냥에</span>
-                <button type="button" className="btn" disabled={off || !priceOk} onClick={sell}>팔기</button>
+                <span>{t('vehicleSellCurrent', { name: preset.name })}</span>
+                <input className="vc-price" inputMode="numeric" value={price} aria-label={t('vehicleSalePrice')} onChange={(e) => setPrice(e.target.value.trim())} />
+                <span>{t('currencyNyang')}</span>
+                <button type="button" className="btn" disabled={off || !priceOk} onClick={sell}>{t('vehicleSell')}</button>
               </div>
-            : <p className="garage-note">저장한 꾸미기를 열면 팔 수 있어요.</p>}
-          <small className="garage-note">산 디자인 · 직접 올린 스티커가 있는 디자인은 팔 수 없어요. 판 뒤에 고쳐도 산 사람 디자인은 그대로예요.</small>
+            : <p className="garage-note">{t('vehicleOpenSavedToSell')}</p>}
+          <small className="garage-note">{t('vehicleMarketSellHelp')}</small>
           <ul className="vc-market-list">
             {mine.map((it) => (
               <li key={it.listingId} className="vc-market-item">
-                <b>{it.name}</b> <small>{it.price}냥 · {snapshotLabel(it.savedOn)}</small>
-                <button type="button" className="btn" disabled={off} onClick={() => stop(it)}>판매 멈추기</button>
+                <b>{it.name}</b> <small>{t('vehiclePriceNyang', { price: formatNumber(it.price) })} · {snapshotLabel(it.savedOn)}</small>
+                <button type="button" className="btn" disabled={off} onClick={() => stop(it)}>{t('vehicleStopSelling')}</button>
               </li>
             ))}
           </ul>
