@@ -199,6 +199,28 @@ class AgentApiTest {
         assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
                 Map.of("activity", "invalid", "reason", "잘못된 행동 시험"), adminHeaders).status()).isEqualTo(400);
 
+        Res place = api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("place", "coex", "reason", "장소 이동 시험"), adminHeaders);
+        assertThat(place.status()).isEqualTo(200);
+        assertThat(api().send("GET", "/api/v1/agent/control", null, a).body()).containsEntry("activity", "place:coex");
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("place", "unknown", "reason", "잘못된 장소 시험"), adminHeaders).status()).isEqualTo(400);
+
+        Res bulk = api().sendWithHeaders("POST", "/api/v1/admin/agents/control",
+                Map.of("playerIds", List.of(agentPlayer), "activity", "fishing", "reason", "일괄 지시 시험"), adminHeaders);
+        assertThat(bulk.status()).isEqualTo(200);
+        assertThat(bulk.body()).containsEntry("count", 1);
+        assertThat(api().send("GET", "/api/v1/agent/control", null, a).body()).containsEntry("activity", "fishing");
+
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/command",
+                Map.of("playerIds", List.of(agentPlayer), "text", "코엑스로 가", "reason", "자연어 시험"), adminHeaders).status()).isEqualTo(503);
+        when(brain.available()).thenReturn(true);
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"place\":\"coex\"}"));
+        Res command = api().sendWithHeaders("POST", "/api/v1/admin/agents/command",
+                Map.of("playerIds", List.of(agentPlayer), "text", "코엑스로 가", "reason", "자연어 시험"), adminHeaders);
+        assertThat(command.status()).isEqualTo(200);
+        assertThat(api().send("GET", "/api/v1/agent/control", null, a).body()).containsEntry("activity", "place:coex");
+
         // 실행기 설정 (출퇴근 · 켜기/끄기): 저장하면 실행기가 control 로 받고, 지시는 건드리지 않는다
         assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
                 Map.of("activity", "fishing", "reason", "설정 시험 전 지시"), adminHeaders).status()).isEqualTo(200);
@@ -220,6 +242,31 @@ class AgentApiTest {
                 Map.of("settings", Map.of("commute", Map.of("mode", "fixed", "minute", 99)), "reason", "잘못된 설정"), adminHeaders).status()).isEqualTo(400);
         assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
                 Map.of("settings", Map.of("weird", 1), "reason", "모르는 설정"), adminHeaders).status()).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("에이전트 답변은 일반 유저의 최근 공개 채팅 말투를 참고하고 직원식 답변은 버린다")
+    void 공개채팅_말투_답변() {
+        String agent = login("agenttesta");
+        String human = api().newSession();
+        UUID humanPlayer = player(human);
+        jdbc.update("""
+                INSERT INTO island_chat_history(message_id,player_id,public_id,name,place,text,at)
+                VALUES (?,?,?,'일반유저','world','아 그건 좀 웃기네 ㅋㅋ',now())
+                """, UUID.randomUUID(), humanPlayer, "p" + UUID.randomUUID());
+        when(brain.available()).thenReturn(true);
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"그건 좀 웃기다 ㅋㅋ\"}"));
+        Res reply = api().send("POST", "/api/v1/agent/chat-reply",
+                Map.of("message", "이거 봤어?", "recentReplies", List.of(),
+                        "persona", Map.of("summary", "시끄러운 단골", "speech", "짧은 반말")), agent);
+        assertThat(reply.status()).isEqualTo(200);
+        assertThat(reply.body()).containsEntry("reply", "그건 좀 웃기다 ㅋㅋ").containsEntry("by", "ai");
+
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"민수 언니 고쳐드릴게요\"}"));
+        Res blocked = api().send("POST", "/api/v1/agent/chat-reply",
+                Map.of("message", "고쳐줘", "recentReplies", List.of()), agent);
+        assertThat(blocked.body()).containsEntry("by", "rule");
+        assertThat(blocked.body().get("reply")).isNull();
     }
 
     @Test

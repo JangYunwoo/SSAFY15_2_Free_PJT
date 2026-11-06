@@ -53,7 +53,7 @@ test('NPC 친구끼리는 빠르고 유저에게는 천천히 답한다', () => 
 
 test('인사·현재 행동·위치·낚시 같은 간단한 말에 성격대로 답한다', () => {
   assert.match(replyCandidates(cards.polite, '뭐 하고 있어?', '민수')[0], /요/);
-  assert.match(replyCandidates(cards.loud, '안녕 돼산', '민수')[0], /민수/);
+  assert.doesNotMatch(replyCandidates(cards.loud, '안녕 돼산', '민수')[0], /민수|언니|오빠/);
   assert.ok(replyCandidates(cards.quiet, '낚시해?').length >= 3);
 });
 
@@ -66,4 +66,37 @@ test('호명된 질문에 답하고 최근 답변을 기억한다', async () => 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(sent[0].t, 'chat');
   assert.equal(c.recentReplies.length, 1);
+});
+
+test('호명돼도 매번 답하지 않고 같은 사람의 연속 호출은 넘긴다', async () => {
+  const sent = [];
+  let now = 1_000_000;
+  const c = new Chat({ card: { ...cards.loud, nickname: '돼산' }, api: async () => ({ ok: false }),
+    send: (m) => sent.push(m), rng: () => 0.99, now: () => now, sleep: async () => {} });
+  c.onMessage({ t: 'welcome', you: 'me', players: [{ id: 'u', name: '민수' }] });
+  c.onMessage({ t: 'chat', id: 'u', text: '돼산 뭐해?' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sent.length, 0, '호명만으로 항상 답하지 않음');
+  c.rng = () => 0;
+  c.onMessage({ t: 'chat', id: 'u', text: '돼산 어디야?' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sent.length, 1);
+  now += 1000;
+  c.onMessage({ t: 'chat', id: 'u', text: '돼산 또 답해봐' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sent.length, 1, '2분 안의 연속 호출은 넘김');
+});
+
+test('서버가 과거 채팅 말투로 만든 답변을 고정 후보보다 먼저 쓴다', async () => {
+  const sent = [], paths = [];
+  const c = new Chat({ card: cards.loud, send: (m) => sent.push(m), api: async (method, path) => {
+    paths.push(path);
+    if (path.endsWith('/chat-reply')) return { ok: true, json: { reply: '아 그건 좀 웃기네 ㅋㅋ' } };
+    return { ok: true, json: {} };
+  } });
+  await c.reply('이거 봤어?', '민수');
+  assert.equal(sent[0].text, '아 그건 좀 웃기네 ㅋㅋ');
+  assert.ok(paths.some((x) => x.endsWith('/chat-reply')));
+  assert.ok(paths.some((x) => x.endsWith('/journal')));
+  assert.ok(!paths.some((x) => x.endsWith('/decide')));
 });

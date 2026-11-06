@@ -45,6 +45,7 @@ export class Life {
     this.lastCastAt = 0;
     this.plan = [];
     this.forcedNext = null;
+    this.forcedPlace = null;
     this.recent = [];
     this.planUntil = 0;
     this.onEvent = () => {}; // (kind, info) → 감정표현 (social.mjs): caught · missed · sold · arrived
@@ -159,9 +160,21 @@ export class Life {
 
   remember(activity) { this.recent.push(activity); if (this.recent.length > 5) this.recent.shift(); }
   force(activity) { if (['fishing', 'explore', 'farming', 'minigame'].includes(activity)) this.forcedNext = activity; }
+  forcePlace(placeId) {
+    if (this.grid.spots.some((spot) => spot.id === placeId)) this.forcedPlace = placeId;
+  }
 
   /** 다음 할 일 하나를 고르고 끝까지 한다 */
   async next() {
+    if (this.forcedPlace) {
+      const placeId = this.forcedPlace;
+      this.forcedPlace = null;
+      const result = await this.goPlace(placeId);
+      await this.api('POST', '/api/v1/agent/journal', {
+        kind: 'did', activity: 'place', count: result.count, summary: result.summary,
+      }).catch(() => null);
+      return;
+    }
     const choice = await this.choose();
     this.log(`할 일: ${choice.pick} (${choice.by}: ${choice.why})`);
     let result;
@@ -173,6 +186,20 @@ export class Life {
     const summary = result?.summary ?? `${choice.pick} 끝`;
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: choice.pick, coins: result?.coins ?? null, count: result?.count ?? 1, summary }).catch(() => null);
     if (choice.decisionId) await this.api('POST', `/api/v1/agent/decisions/${choice.decisionId}/result`, { result: summary }).catch(() => null);
+  }
+
+  async goPlace(placeId) {
+    const spot = this.grid.spots.find((item) => item.id === placeId);
+    if (!spot) return { summary: `${placeId} 장소를 찾지 못함`, count: 0 };
+    this.state = 'travel';
+    try {
+      const arrived = await this.travelAndWait(spot, placeId, { look: { x: spot.lx, z: spot.lz } });
+      if (arrived) this.onEvent('arrived', { id: placeId });
+      return { summary: arrived ? `${placeId} 도착` : `${placeId} 이동 실패`, count: arrived ? 1 : 0 };
+    } finally {
+      this.state = 'free';
+      this.wander.rest = this.rand(3, 8);
+    }
   }
 
   async explore() {

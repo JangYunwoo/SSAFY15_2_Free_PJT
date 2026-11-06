@@ -17,6 +17,7 @@ function AgentUsersLog() {
   const [patterns, setPatterns] = useState(null);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState({ nickname: '', gender: 'm', personality: 'steady' });
+  const [selected, setSelected] = useState(() => new Set());
   // 세 요청은 따로따로: 통계(30일 패턴 · 24시간 지표)가 느려도 에이전트 목록은 보이게. 기본 5초로는 운영 데이터에서 끊겨서 20초
   const load = useCallback(() => {
     setError('');
@@ -40,6 +41,37 @@ function AgentUsersLog() {
     if (!reason || reason.trim().length < 2) return;
     call('POST', `/admin/agents/${agent.playerId}/control`, { activity, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
   };
+  const forcePlace = async (agent) => {
+    const place = await askText(`${agent.nickname}이 이동할 장소 ID (예: coex, noryangjin, gyeongbok)`);
+    if (!place) return;
+    const reason = await askText(`${agent.nickname}을 ${place.trim()}로 보내는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/agents/${agent.playerId}/control`, { place: place.trim(), reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+  };
+  const selectedIds = [...selected];
+  const bulk = async (payload) => {
+    if (!selectedIds.length) { setError('에이전트를 한 명 이상 선택해 주세요.'); return; }
+    const reason = await askText(`선택한 ${selectedIds.length}명에게 지시하는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', '/admin/agents/control', { playerIds: selectedIds, ...payload, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+  };
+  const bulkPlace = async () => {
+    const place = await askText('선택한 에이전트가 이동할 장소 ID (예: coex, noryangjin, gyeongbok)');
+    if (place) bulk({ place: place.trim() });
+  };
+  const naturalCommand = async () => {
+    if (!selectedIds.length) { setError('에이전트를 한 명 이상 선택해 주세요.'); return; }
+    const text = await askText('자연어로 지시하세요. 예: 모두 코엑스로 가서 구경해');
+    if (!text) return;
+    const reason = await askText('이 명령을 내리는 이유');
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', '/admin/agents/command', { playerIds: selectedIds, text: text.trim(), reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+  };
+  const toggle = (id) => setSelected((before) => {
+    const next = new Set(before);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
   const COMMUTE_MODE = { random: '랜덤 (가끔 집에 감)', fixed: '매시 정한 분에 나갔다 돌아옴', off: '안 나감' };
   const saveSettings = async (agent, settings) => {
     const reason = await askText(`${agent.nickname} 설정을 바꾸는 이유`);
@@ -87,11 +119,19 @@ function AgentUsersLog() {
         </div>
         <p className="muted">추가하면 실행기가 15초 안에 카드를 읽고 같은 공통 비밀번호로 계정을 만든 뒤 입장합니다.</p>
       </div>
+      {data?.agents?.length > 0 && <div className="row">
+        <button type="button" className="ghost" onClick={() => setSelected(new Set(data.agents.map((x) => x.playerId)))}>전체 선택</button>
+        <button type="button" className="ghost" onClick={() => setSelected(new Set())}>선택 해제</button>
+        <span className="muted">{selectedIds.length}명 선택</span>
+        {['fishing', 'farming', 'minigame', 'explore', 'chat', 'home'].map((activity) => <button type="button" className="ghost" key={activity} onClick={() => bulk({ activity })}>{activity}</button>)}
+        <button type="button" className="ghost" onClick={bulkPlace}>장소로 이동</button>
+        <button type="button" onClick={naturalCommand}>자연어 지시</button>
+      </div>}
       {metrics && <p className="muted">최근 {metrics.windowHours}시간 · 일반 유저 {metrics.humanBaseline.activeUsers}명 평균 채팅 {Number(metrics.humanBaseline.avgChats).toFixed(1)}개 · 평균 길이 {Number(metrics.humanBaseline.avgLength).toFixed(1)}자</p>}
       {patterns && <HumanPatterns data={patterns} />}
       {!data ? <p className="muted">불러오는 중…</p> : data.agents.length === 0 ? <p className="muted">설정된 에이전트 계정이 없어요.</p> : data.agents.map((agent) => (
         <div key={agent.playerId} className="card">
-          <h4>{agent.nickname} <small className="muted">{agent.coins ?? 0}냥 · 사람다움 {metrics?.agents?.find((x) => x.playerId === agent.playerId)?.humanLikeScore ?? '-'}점</small></h4>
+          <h4><input type="checkbox" aria-label={`${agent.nickname} 선택`} checked={selected.has(agent.playerId)} onChange={() => toggle(agent.playerId)} /> {agent.nickname} <small className="muted">{agent.coins ?? 0}냥 · 사람다움 {metrics?.agents?.find((x) => x.playerId === agent.playerId)?.humanLikeScore ?? '-'}점</small></h4>
           <p><b>꿈:</b> {agent.wish || '아직 모름'} · <b>지금 하는 일:</b> {nowDoing(agent)}</p>
           <p><b>출퇴근:</b> {(() => { const c = agent.control?.settings?.commute; return !c || c.mode === 'random' ? '랜덤 (카드 기본값)' : c.mode === 'off' ? '안 나감' : `매시 ${c.minute}분 → ${c.backMinutes ?? 1}분 뒤 복귀`; })()}
             {' '}<button type="button" className="ghost" onClick={() => commute(agent)}>출퇴근 바꾸기</button>
@@ -101,7 +141,7 @@ function AgentUsersLog() {
           <p><b>성향:</b> {Object.entries(agent.control?.stats || {}).map(([k, v]) => `${PATTERN_LABEL[k] || k} ${v}`).join(' · ') || '카드 기본값'}</p>
           <div className="row"><span className="muted">행동 지시:</span>{['fishing', 'farming', 'minigame', 'explore', 'chat', 'home'].map((x) => (
             <button type="button" className="ghost" key={x} onClick={() => force(agent, x)}>{x}</button>
-          ))}<button type="button" className="ghost" onClick={() => tune(agent)}>성향 조정</button></div>
+          ))}<button type="button" className="ghost" onClick={() => forcePlace(agent)}>장소로 이동</button><button type="button" className="ghost" onClick={() => tune(agent)}>성향 조정</button></div>
           <table>
             <thead><tr><th>시각</th><th>고른 것</th><th>이유</th><th>누가</th><th>결과</th></tr></thead>
             <tbody>{(agent.decisions || []).slice(0, 8).map((d) => (
