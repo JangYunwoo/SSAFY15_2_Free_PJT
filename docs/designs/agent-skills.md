@@ -26,7 +26,7 @@
 2. `start` — 실패하면 `recover` 에게 묻고 허락하면 다시 (최대 `maxAttempts`).
 3. `isComplete` 까지 `observe` 반복. 한 걸음마다 진행을 알려 하트비트 진행 카운터가 오른다 (멈춤 감지와 맞물림).
 4. `observe` 실패 → `recover` → 다시 · 백오프 · 다시 시작 · 포기. 재시도는 평가기 `attempts` 에 남는다.
-5. 시간 초과는 `TIMEOUT`, 실행기 종료는 `cancelled: STOPPED`.
+5. 시간 초과는 `TIMEOUT`, 더 급한 일 · 실행기 종료로 멈추면 `cancelled: PREEMPTED` (4단계 스케줄러가 재개 지점과 함께 다시 줄 세움).
 6. 마지막에 늘 `cancel`.
 
 공통 복구 규칙 (`defaultRecover`): 429 는 서버가 준 시간만큼, 서버 · 네트워크 · 타임아웃은 지수 백오프(1초 → 2초 → 4초 … 60초), 그 밖은 포기.

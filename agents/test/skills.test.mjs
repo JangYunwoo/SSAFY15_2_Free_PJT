@@ -107,7 +107,7 @@ test('시간 초과 · 중단도 정리하고 TIMEOUT · cancelled 로 끝난다
   let stop = false;
   const stopped = fakeSkill({ steps: 100 });
   const r = await runSkill(stopped.skill, {}, { ...clock(), stopped: () => { const s = stop; stop = true; return s; } });
-  assert.equal(r.cancelled, 'STOPPED');
+  assert.equal(r.cancelled, 'PREEMPTED');
 });
 
 test('지수 백오프: 1초 → 2초 → 4초 … 최대 60초', () => {

@@ -25,7 +25,7 @@ export const fishingSkill = Object.freeze({
   expectedOutcome(world) { const [a, b] = world.castsPerSession ?? [4, 10]; return { coins: Math.round(((a + b) / 2) * 0.8 * AVG_PRICE), items: 'fish' }; },
 
   /** 낚시터까지 간다 (spot 을 주면 이미 그 자리에 있는 것으로 보고 이동하지 않는다) */
-  async start(ctx, { spot = null } = {}) {
+  async start(ctx, { spot = null, castsLeft = null } = {}) {
     const target = spot ?? ctx.pickFishSpot();
     if (!target) throw new SkillError('NOT_AVAILABLE', '낚시 자리 없음');
     if (!spot) {
@@ -38,7 +38,8 @@ export const fishingSkill = Object.freeze({
     w.anim = 'fish';
     ctx.phase = 'ready';
     await ctx.sleep(rand(ctx, 1500, 4000));
-    return { spot: target, casts: ctx.randInt(...ctx.habits.castsPerSession), k: 0, caught: 0, earned: 0, retries: 0 };
+    const casts = castsLeft > 0 ? castsLeft : ctx.randInt(...ctx.habits.castsPerSession); // 중단됐던 낚시는 남은 만큼만
+    return { spot: target, casts, k: 0, caught: 0, earned: 0, retries: 0 };
   },
 
   /** 한 번 던지고 거둔다 */
@@ -106,6 +107,7 @@ export const fishingSkill = Object.freeze({
   result(ctx, run) {
     const caught = run?.caught ?? 0;
     if (run) ctx.log(`낚시 끝: ${caught}마리 (팔면 약 ${run.earned}냥) · 들고 있는 물고기 ${ctx.fish}마리`);
-    return { summary: `낚시로 ${caught}마리 잡음`, count: caught };
+    const left = run ? run.casts - run.k : 0;
+    return { summary: `낚시로 ${caught}마리 잡음`, count: caught, ...(left > 0 ? { resume: { castsLeft: left } } : {}) };
   },
 });

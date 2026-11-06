@@ -38,6 +38,7 @@ import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
+import { ResourceLocks } from './scheduler.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,6 +49,7 @@ const TICK_MS = 100; // 걷는 동안 위치를 보내는 간격 (브라우저�
 const SPEEDUP = Math.max(1, Number(process.env.AGENT_SPEEDUP) || 1);
 const MIN = 60_000 / SPEEDUP;
 const rand = (a, b) => a + (b - a) * Math.random();
+const HTTP_TIMEOUT_MS = 30_000; // 응답이 안 오면 행동이 영원히 멈추지 않게 끊는다 (멈춤의 흔한 원인)
 const HEARTBEAT_MS = 60_000; // 평가기 상태 보고 (서버는 20초 안의 재전송을 버린다)
 
 /** 이벤트 payload 는 숫자 · 짧은 글자만 (원문 · 긴 글은 넣지 않는다) */
@@ -109,6 +111,7 @@ class Agent {
     // 평가기: 행동 수명 보고 (멱등 키) · 멈춤 감지
     this.tracker = new ActionTracker({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
     this.stall = new StallDetector();
+    this.locks = new ResourceLocks(); // 생활 루프와 큰 결정 루프가 같은 지갑을 동시에 쓰지 않게
     this.lastControlAt = null;
     // 세계 상태 (2단계): 이벤트 기록 · 원장 사실로 기억 고치기 · 재시작 복원
     const plainApi = (method, path, body) => this.http(method, path, body);
@@ -119,7 +122,7 @@ class Agent {
     this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
     this.minigame = new Minigame({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
-      tracker: this.tracker, available: () => this.online && !this.routine.atHome() });
+      tracker: this.tracker, locks: this.locks, available: () => this.online && !this.routine.atHome() });
     this.lifeStarted = false;
     this.social = new Social({ card, agentNames, log: (m) => log(this.who, m),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
@@ -157,7 +160,7 @@ class Agent {
       ask: (to) => this.ws?.readyState === WebSocket.OPEN && this.ws.send(JSON.stringify({ t: 'ride.ask', to })),
     });
     this.goals = new Goals({ card, api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
-      log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker });
+      log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker, locks: this.locks });
     this.goalsStarted = false;
     this.questing = new Questing({ card, life: this.life,
       api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
@@ -181,7 +184,8 @@ class Agent {
     const headers = { Cookie: this.jar.header(), ...extra };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (method !== 'GET' && this.csrf) headers[this.csrf.headerName] = this.csrf.token;
-    const res = await fetch(this.base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const res = await fetch(this.base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(HTTP_TIMEOUT_MS) });
     this.jar.take(res);
     const text = await res.text();
     let json = null; try { json = JSON.parse(text); } catch { /* 본문이 JSON 이 아님 */ }
@@ -385,7 +389,7 @@ class Agent {
             if (stats && Object.keys(stats).length) this.card.stats = { ...this.card.stats, ...stats };
             this.applySettings(r.json?.settings);
             const action = fresh.activity;
-            if (action?.startsWith('place:')) this.life.forcePlace(action.slice('place:'.length));
+            if (action?.startsWith('place:')) this.life.forcePlace(action.slice('place:'.length), r.json?.updatedAt ?? null);
             else if (['fishing', 'explore', 'farming', 'minigame'].includes(action)) this.life.force(action);
             else if (action === 'chat') this.chat.say();
             else if (action === 'home' && this.ws?.readyState === WebSocket.OPEN && !this.life.busy) {
@@ -427,7 +431,9 @@ class Agent {
           const body = heartbeatOf({ tracker: this.tracker, life: this.life, wander: this.wander, away: this.away,
             online: this.online, forced: this.tracker.current?.source === 'admin', coins: this.farm.coins });
           if (this.stall.observe({ state: body.state, progress: body.progress, x: body.x ?? 0, z: body.z ?? 0, waiting: body.waiting })) {
-            log(this.who, `멈춤 감지: ${body.state} (${body.activity}) 진행 없음`);
+            log(this.who, `멈춤 감지: ${body.state} (${body.activity}) 진행 없음 → 멈춤 풀기`);
+            this.life.recoverStall(`${body.state}:${body.activity}`);
+            this.stall.reset();
           }
           await this.http('POST', '/api/v1/agent/heartbeat', body);
           await this.tracker.flush(); // 서버가 잠깐 죽었던 동안 쌓인 행동 기록을 같은 키로 다시
