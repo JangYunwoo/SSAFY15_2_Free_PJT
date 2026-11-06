@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 import en from '../src/i18n/locales/en.js';
 import ko from '../src/i18n/locales/ko.js';
 import { localizeFloorNote, localizeFundName, localizeStation } from '../src/i18n/content.js';
+import { createI18n } from '../src/i18n.js';
 
 const HANGUL = /[가-힣]/;
 const PREFIXES = ['title', 'residentsChip', 'residentsSheet', 'residentsMe', 'questBang', 'photo', 'tutorialHowto', 'tutorialStep', 'tutorialWalk', 'tutorialGotIt',
@@ -66,6 +67,17 @@ test('station, grant and floor labels have English fallbacks and keep Korean unt
   assert.equal(localizeFloorNote('🌱 내 텃밭', 'en'), '🌱 My plot');
   assert.equal(localizeFloorNote('🌱 내 텃밭', 'ko'), '🌱 내 텃밭');
   assert.equal(localizeFloorNote('', 'en'), '');
+});
+
+// Value: protects=브라우저 밖(node 테스트 · CI 리눅스 en-US)에서는 실행 환경 로캘과 상관없이 한국어로 시작; fails_when=navigator.language 를 다시 보게 바꿈; why_new=CI 영어 기본값으로 한국어 단언이 깨짐; seam=createI18n 기본값; no_claim=브라우저 동작
+test('outside a browser the catalog starts in Korean regardless of the host locale', () => {
+  const language = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(globalThis.navigator), 'language');
+  Object.defineProperty(Object.getPrototypeOf(globalThis.navigator), 'language', { configurable: true, get: () => 'en-US' });
+  try {
+    assert.equal(globalThis.navigator.language, 'en-US');
+    assert.equal(createI18n({ storage: null }).get(), 'ko');
+    assert.equal(createI18n({ storage: null, browserLocale: 'en-US' }).get(), 'en', 'an explicit browser locale still wins');
+  } finally { Object.defineProperty(Object.getPrototypeOf(globalThis.navigator), 'language', language); }
 });
 
 const noHangul = (html, label) => assert.doesNotMatch(html, HANGUL, label);
