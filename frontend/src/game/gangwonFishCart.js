@@ -78,8 +78,12 @@ export function drawFish(M, i, x, y, z, len, ry, rz) {
   }
 }
 
-/** 카트 모양만 (그룹 안 좌표) — 테스트 · 미리보기용으로 따로 씀 · awning: false 면 차양 · 간판 없이 손수레만 (노량진 골목) */
-export function drawFishCart(M, { awning = true } = {}) {
+// 짐칸 크기 (그룹 안 좌표) — 노량진 골목이 짐칸 위에 3D 생선(seaFishModel)을 직접 올릴 때 씀
+export const FISH_CART_BED = Object.freeze({ ...BED });
+
+/** 카트 모양만 (그룹 안 좌표) — 테스트 · 미리보기용으로 따로 씀 · awning: false 면 차양 · 간판 없이 손수레만 (노량진 골목)
+ *  fish: false 면 짐칸 위 둥근 생선 더미를 그리지 않음 (노량진 골목은 3D 생선을 따로 올림) */
+export function drawFishCart(M, { awning = true, fish = true } = {}) {
   const { x0, x1, hw, y0 } = BED, len = x1 - x0, mid = (x0 + x1) / 2;
   // 짐칸 바닥 · 판자 옆면 4개 · 모서리 쇠 덧판
   M.box(len, 0.08, hw * 2, WOOD_DK, mid, y0, 0);
@@ -100,7 +104,7 @@ export function drawFishCart(M, { awning = true } = {}) {
   M.box(len - 0.1, 0.12, hw * 2 - 0.1, ICE_DK, mid, BED.y1 - 0.06, 0);
   for (let i = 0; i < 16; i++) M.sphere(0.13 + hash(i, 1) * 0.06, i % 2 ? ICE : ICE_DK, x0 + 0.15 + hash(i, 2) * (len - 0.3), BED.y1 + 0.01, (hash(i, 3) - 0.5) * (hw * 2 - 0.3), 1, 0.55, 1);
   let n = 0;
-  for (const [layer, count, spread] of [[0, 18, 1], [1, 14, 0.8], [2, 9, 0.6], [3, 5, 0.38], [4, 2, 0.16]]) {
+  if (fish) for (const [layer, count, spread] of [[0, 18, 1], [1, 14, 0.8], [2, 9, 0.6], [3, 5, 0.38], [4, 2, 0.16]]) {
     for (let k = 0; k < count; k++, n++) {
       const u = (hash(n, 4) - 0.5) * (len - 0.45) * spread, v = (hash(n, 5) - 0.5) * (hw * 2 - 0.3) * spread;
       drawFish(M, n, mid + u, BED.y1 + 0.08 + layer * 0.09, v, 0.42 + hash(n, 6) * 0.14, hash(n, 7) * Math.PI * 2, (hash(n, 8) - 0.5) * 0.5);

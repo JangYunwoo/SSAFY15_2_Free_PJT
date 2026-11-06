@@ -36,7 +36,7 @@ test('fish market street keeps the door path clear and stays in front of the mar
   const world = fakeWorld();
   const out = buildNoryangjinStreet(world);
   assert.ok(out);
-  assert.equal(world.scene.children.length, 2, 'street props + the hand cart');
+  assert.equal(world.scene.children.length, 3, 'street props + the hand cart + baked 3D fish & tank water');
   const [ox, oz] = out.origin, S = NORYANGJIN_STREET;
   for (let z = -0.5; z <= S.pave.z1; z += 0.25) for (let x = -S.path + 0.3; x <= S.path - 0.3; x += 0.3) {
     assert.ok(!out.colliders.some((c) => blocks(c, ox + x, oz + z, 0.2)), `door path blocked at ${x},${z}`);
@@ -94,4 +94,32 @@ test('maple trees grow beside the fish market street', () => {
   assert.deepEqual(world.treeList, out.maples);
   assert.ok(out.maples.some((t) => t.x < ox + F.x0) && out.maples.some((t) => t.x > ox + F.x1), 'on both sides of the street');
   assert.ok(out.maples.every((t) => t.x < ox + F.x0 || t.x > ox + F.x1), 'never on the street');
+});
+
+// Value: protects=은행 화단은 꿀떡 같던 구 대신 섬 나무 + flowerKit 꽃 · 수산시장 골목 생선은 수산시장 안과 같은 3D 생선(재질별로 구워 그리기 호출이 적음) · 수조 물은 반투명; fails_when=구 토피어리 · 둥근 생선 그림이 돌아오거나 생선이 조각마다 따로 그려짐; why_new=바깥 그래픽 개선; seam=bankPlaza.js/noryangjinStreet.js; no_claim=픽셀 모양
+test('bank beds grow a small island tree with flowerKit blooms instead of sphere topiaries', () => {
+  const src = readFileSync(new URL('../src/game/bankPlaza.js', import.meta.url), 'utf8');
+  assert.match(src, /import \{ bloom, leafTuft, rng \} from '\.\/flowerKit\.js';/);
+  assert.doesNotMatch(src, /M\.sphere\(0\.46, HEDGE/, 'no sphere topiary');
+  const world = { ...fakeWorld(), treeList: [] };
+  const out = buildBankPlaza(world);
+  assert.equal(out.trees.length, BANK_PLAZA.beds.length, 'one tree per bed');
+  assert.ok(out.trees.every((t) => t.garden && t.kind === 'pine'), 'garden trees (not cleared by the plaza)');
+  assert.deepEqual(world.treeList, out.trees);
+});
+
+test('fish market street uses the market 3D fish, baked into a few meshes, with see-through tank water', () => {
+  const world = fakeWorld();
+  const out = buildNoryangjinStreet(world);
+  const group = world.scene.children.find((o) => o.name === 'noryangjin-street-fish');
+  assert.ok(group, 'fish group added');
+  assert.ok(out.fish.length >= 25, `about 30 fish (${out.fish.length})`);
+  assert.equal(out.fish.filter((f) => f[1] === 'display').length, 6, 'six live fish in the tank');
+  const meshes = group.children.filter((o) => o.isMesh);
+  assert.ok(meshes.length < 40, `fish baked per material (${meshes.length} meshes for ${out.fish.length} fish)`);
+  const water = meshes.find((m) => m.material.transparent);
+  assert.ok(water && water.material.opacity < 0.6, 'tank water is see-through');
+  const src = readFileSync(new URL('../src/game/noryangjinStreet.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /drawFish\(/, 'no more round placeholder fish');
+  assert.match(src, /drawFishCart\(cart\.M, \{ awning: false, fish: false \}\)/);
 });
