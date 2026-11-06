@@ -2455,7 +2455,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         const r = await housing.api.placements(pick.spaceId);
         home = { spaceId: pick.spaceId, name: r.name || pick.name, layoutVersion: r.layoutVersion, items: r.items || [], allowance: r.furnitureAllowance || {},
           homeLevel: r.homeLevel, wallpaper: r.wallpaper, floor: r.floor, exteriorStyle: r.exteriorStyle,
-          wallpaperPattern: r.wallpaperPattern, floorPattern: r.floorPattern, door: r.door, stairs: r.stairs };
+          wallpaperPattern: r.wallpaperPattern, floorPattern: r.floorPattern, door: r.door, stairs: r.stairs, window: r.window };
       } else {
         home = { spaceId: null, name: '내 집', items: S.house || [], homeLevel: 1,
           allowance: Object.fromEntries(itemsOf('furniture').map((it) => [it.id, save.owned(it.id)])) };
@@ -6494,14 +6494,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return homeResult(r, r.ok ? `집을 넓혔어요! ${info.name}이 됐어요 (-${(r.price ?? info.price).toLocaleString()}냥)${info.floors > 1 && level === 4 ? ' · 계단으로 2층에 올라가 보세요' : ''}` : null, session);
     },
     homeFloor(floor) { goHomeFloor(floor); },
-    // 논현 홈데코: 내 집 실내 벽지 · 바닥 색 · 무늬, 입구 문 · 계단 모양 (part: 'wallpaper' | 'floor' | 'door' | 'stairs' · 둘 다 null = 기본
+    // 논현 홈데코: 내 집 실내 벽지 · 바닥 색 · 무늬, 입구 문 · 계단 · 창문 모양 (part: 'wallpaper' | 'floor' | 'door' | 'stairs' | 'window' · 둘 다 null = 기본
     //  · 값은 shared/home-decor.json) — 그 집 안이면 방을 다시 지음
     async paintHome(spaceId, part, color, pattern = null) {
       const session = propertySession(), r = await housing.paint(spaceId, part, color, pattern);
       if (r.ok && isCurrentPropertySession(session) && interior?.kind === 'home' && String(interior.homeInfo?.spaceId) === String(spaceId))
         rebuildHomeRoom(interior.propertyId, interior.homeLevel, decorPatch(part, r));
-      const what = { floor: '바닥', wallpaper: '벽지', door: '문', stairs: '계단' }[part], verb = color ? '칠했어요' : '바꿨어요';
-      return homeResult(r, r.ok ? r.price > 0 ? `${what}를 새로 ${verb}! (-${r.price.toLocaleString()}냥)` : color || pattern ? `이미 그 ${what}예요` : `기본 ${what}로 되돌렸어요` : null, session);
+      // [을/를 · 이에요/예요 · 으로/로] — 받침 따라
+      const [obj, is, to] = { floor: ['바닥을', '바닥이에요', '바닥으로'], wallpaper: ['벽지를', '벽지예요', '벽지로'], door: ['문을', '문이에요', '문으로'],
+        stairs: ['계단을', '계단이에요', '계단으로'], window: ['창문을', '창문이에요', '창문으로'] }[part], verb = color ? '칠했어요' : '바꿨어요';
+      return homeResult(r, r.ok ? r.price > 0 ? `${obj} 새로 ${verb}! (-${r.price.toLocaleString()}냥)` : color || pattern ? `이미 그 ${is}` : `기본 ${to} 되돌렸어요` : null, session);
     },
     async recolorHome(propertyId, placement, look) {
       if (!placement) { toast('먼저 집 자리를 정해 주세요'); return { ok: false }; }

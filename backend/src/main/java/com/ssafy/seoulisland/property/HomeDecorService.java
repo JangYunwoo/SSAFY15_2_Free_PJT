@@ -22,13 +22,14 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 논현 홈데코: 냥을 내고 내 집 실내 벽지 · 바닥 색 · 무늬, 입구 문 · 계단 모양을 바꾼다. 값은 shared/home-decor.json (프론트와 같은 파일).
+ * 논현 홈데코: 냥을 내고 내 집 실내 벽지 · 바닥 색 · 무늬, 입구 문 · 계단 · 창문 모양을 바꾼다. 값은 shared/home-decor.json (프론트와 같은 파일).
  * 단독주택 외관(모양 · 지붕 · 벽 색)은 {@link HomeSiteService#place} 색칠비 그대로.
  *
  * <ul>
  *   <li>색: 추천 색이든 직접 고른 색이든 '#' + 소문자 16진수 6자리. 값은 part.price.</li>
  *   <li>무늬 (patterns): home-decor.json 에 있는 id 만. 값은 무늬마다 price. 벽지 · 바닥은 색과 무늬 중 하나만 (하나를 바르면 다른 쪽은 지움).
- *       문 · 계단은 무늬만 있음. 계단은 stairs.minLevel 단계(2층집)부터.</li>
+ *       문 · 계단 · 창문은 무늬만 있음. 계단은 stairs.minLevel 단계(2층집)부터.
+ *       창문은 방에 원래 있는 창문(뒷벽 · 2층 앞벽) 모양을 바꾸는 것 — 가구처럼 더 거는 창문이 아님.</li>
  *   <li>색 · 무늬 둘 다 null 이면 집 종류별 기본으로 되돌림 (무료). 지금과 같으면 아무것도 안 함 (무료).</li>
  *   <li>내가 가진 · 쓸 수 있는 집 공간만 (텃밭 제외). 남의 집이거나 없으면 똑같이 404.</li>
  *   <li>집 안에 있어도 된다 — 화면이 방을 다시 짓는다. 손님은 다음에 들어올 때 새 모습을 본다.</li>
@@ -42,7 +43,8 @@ public class HomeDecorService {
         WALLPAPER("wallpaper", "wallpaper_color", "wallpaperPattern", "wallpaper_pattern", "HOME_WALLPAPER", "INVALID_WALLPAPER"),
         FLOOR("floor", "floor_color", "floorPattern", "floor_pattern", "HOME_FLOOR", "INVALID_FLOOR"),
         DOOR("door", null, "door", "door_style", "HOME_DOOR", "INVALID_DOOR"),
-        STAIRS("stairs", null, "stairs", "stairs_style", "HOME_STAIRS", "INVALID_STAIRS");
+        STAIRS("stairs", null, "stairs", "stairs_style", "HOME_STAIRS", "INVALID_STAIRS"),
+        WINDOW("window", null, "window", "window_style", "HOME_WINDOW", "INVALID_WINDOW");
         final String key, column, patternKey, patternColumn, operation, invalid;
         Part(String key, String column, String patternKey, String patternColumn, String operation, String invalid) {
             this.key = key; this.column = column; this.patternKey = patternKey; this.patternColumn = patternColumn; this.operation = operation; this.invalid = invalid;

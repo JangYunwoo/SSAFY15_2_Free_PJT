@@ -1275,7 +1275,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .homedecor .decor-patterns { gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .homedecor .decor-pattern { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; text-align: left; }
 .homedecor .decor-pattern > i { width: 34px; height: 34px; border-radius: 8px; flex: none; background-size: 17px 17px; }
-.homedecor .decor-pattern.decor-door > i { background-size: contain; background-repeat: no-repeat; background-position: center; background-color: transparent !important; }
+.homedecor .decor-pattern.decor-door > i, .homedecor .decor-pattern.decor-window > i { background-size: contain; background-repeat: no-repeat; background-position: center; background-color: transparent !important; }
 .homedecor .decor-pattern.decor-stairs > i { background-size: 100% 50%; background-repeat: repeat-y; }
 .homedecor .decor-pattern span { display: flex; flex-direction: column; font-size: 13px; line-height: 1.25; }
 .homedecor .decor-pattern small { display: inline-flex; align-items: center; gap: 3px; color: var(--sub); }

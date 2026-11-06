@@ -37,8 +37,9 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * PUT  /api/v1/me/spaces/{spaceId}/floor           Idempotency-Key, { color: '#rrggbb' | null, pattern?: id } → 200 { spaceId, floor, floorPattern, price, coinBalance }
  * PUT  /api/v1/me/spaces/{spaceId}/door            Idempotency-Key, { pattern: id | null } → 200 { spaceId, door, price, coinBalance }
  * PUT  /api/v1/me/spaces/{spaceId}/stairs          Idempotency-Key, { pattern: id | null } → 200 { spaceId, stairs, price, coinBalance } (2층집부터 · 409 NO_STAIRS)
- *                                                  논현 홈데코 벽지 · 바닥 · 문 · 계단 (shared/home-decor.json price · patterns) · 지금과 같거나 둘 다 null(기본) 이면 무료
- *                                                  400 INVALID_WALLPAPER | INVALID_FLOOR | INVALID_DOOR | INVALID_STAIRS · 404 SPACE_NOT_FOUND · 422 INSUFFICIENT_COIN
+ * PUT  /api/v1/me/spaces/{spaceId}/window          Idempotency-Key, { pattern: id | null } → 200 { spaceId, window, price, coinBalance } (방에 있는 창문 모양)
+ *                                                  논현 홈데코 벽지 · 바닥 · 문 · 계단 · 창문 (shared/home-decor.json price · patterns) · 지금과 같거나 둘 다 null(기본) 이면 무료
+ *                                                  400 INVALID_WALLPAPER | INVALID_FLOOR | INVALID_DOOR | INVALID_STAIRS | INVALID_WINDOW · 404 SPACE_NOT_FOUND · 422 INSUFFICIENT_COIN
  * </pre>
  *
  * 구매 요청은 가격·소유자를 받지 않는다. 본문이 오면 400 이다.
@@ -180,6 +181,11 @@ public class PropertyController {
     @PutMapping("/me/spaces/{spaceId}/stairs")
     ResponseEntity<?> stairs(Authentication auth, @PathVariable UUID spaceId, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Paint body) {
         return paint(auth, spaceId, HomeDecorService.Part.STAIRS, body, key);
+    }
+
+    @PutMapping("/me/spaces/{spaceId}/window")
+    ResponseEntity<?> window(Authentication auth, @PathVariable UUID spaceId, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Paint body) {
+        return paint(auth, spaceId, HomeDecorService.Part.WINDOW, body, key);
     }
 
     private ResponseEntity<?> paint(Authentication auth, UUID spaceId, HomeDecorService.Part part, Paint body, String key) {

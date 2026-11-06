@@ -119,6 +119,22 @@ class HomeDecorPostgresTest {
         assertThat(code(() -> pattern(w, space, HomeDecorService.Part.WALLPAPER, "nope", "nope"))).isEqualTo("INVALID_WALLPAPER");
     }
 
+    @Test void windowStyleSwapsTheRoomsWindowsAndShowsUpWhenEntering() {
+        Who w = member(20_000);
+        UUID space = space(w);
+        long start = balance(w), gingham = decor.patternPrice(HomeDecorService.Part.WINDOW, "sage_gingham");
+        assertThat(pattern(w, space, HomeDecorService.Part.WINDOW, "sage_gingham", "w1")).as("1단계 집도 창문은 바꿈").isEqualTo(gingham);
+        assertThat(column(space, "window_style")).isEqualTo("sage_gingham");
+        assertThat(pattern(w, space, HomeDecorService.Part.WINDOW, "sage_gingham", "w2")).as("같은 창문은 무료").isZero();
+        assertThat(balance(w)).isEqualTo(start - gingham);
+        assertThat(properties.enter(w.account, space, Map.of("x", 0.0, "z", 0.0, "ry", 0.0))).containsEntry("window", "sage_gingham");
+
+        assertThat(code(() -> pattern(w, space, HomeDecorService.Part.WINDOW, "white_panel", "bad-window"))).as("다른 곳 무늬는 안 됨").isEqualTo("INVALID_WINDOW");
+        assertThat(code(() -> paint(w, space, HomeDecorService.Part.WINDOW, "#ffffff", "window-color"))).as("창문은 색이 없음").isEqualTo("INVALID_WINDOW");
+        assertThat(pattern(w, space, HomeDecorService.Part.WINDOW, null, "w3")).as("기본 창문으로 되돌리기는 무료").isZero();
+        assertThat(column(space, "window_style")).isNull();
+    }
+
     @Test void rejectsBadColorsOthersHomesAndEmptyWallets() {
         Who w = member(20_000), other = member(20_000);
         UUID space = space(w);

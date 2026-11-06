@@ -1,7 +1,7 @@
 // ============================================================
-//  논현 홈데코 '내 방 미리보기' (가구점 놓아 보기처럼): 게임 화면이 내 집을 본뜬 방으로 바뀌고, 고른 벽지 · 바닥 · 문 · 계단을 바로 칠해 봄 — 저장하지 않음
+//  논현 홈데코 '내 방 미리보기' (가구점 놓아 보기처럼): 게임 화면이 내 집을 본뜬 방으로 바뀌고, 고른 벽지 · 바닥 · 문 · 계단 · 창문을 바로 칠해 봄 — 저장하지 않음
 //  방 = 진짜 내 집(Interior 'home') 그대로: 같은 크기 · 놓인 가구 · 입구 문 · 2층집 계단 — 고를 때마다 방을 새로 지음 (한 프레임에 한 번만)
-//  카메라: 방 안 둘레를 도는 시점 (화면을 끌면 돎) · 고르는 부분 쪽으로 돌아섬 (벽지 · 바닥 = 뒷벽 · 문 = 입구 벽 · 계단 = 뒤 오른쪽)
+//  카메라: 방 안 둘레를 도는 시점 (화면을 끌면 돎) · 고르는 부분 쪽으로 돌아섬 (벽지 · 바닥 · 창문 = 뒷벽 · 문 = 입구 벽 · 계단 = 뒤 오른쪽)
 // ============================================================
 import * as THREE from 'three';
 import { Interior } from './interior.js';
@@ -14,13 +14,14 @@ const VIEW = {
   floor: { yaw: 0, camY: 3.0, lookY: -0.6, reach: 1 },
   door: { yaw: Math.PI, camY: 1.9, lookY: 1.2, reach: -0.15 },
   stairs: { yaw: -0.6, camY: 2.2, lookY: 1.2, reach: 0.4 },
+  window: { yaw: 0, camY: 2.1, lookY: 1.9, reach: 0.6 },
 };
 const CEIL_H = 3.4; // 벽 높이 (interior.js WALL_H)
 const keyOf = (look) => JSON.stringify(look);
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // -π..π
 
 export class DecorTryRoom {
-  // home: { spaceId, name, items, homeLevel, exteriorStyle } · look: { wallpaper, floor, door, stairs } 각각 { color, pattern }
+  // home: { spaceId, name, items, homeLevel, exteriorStyle } · look: { wallpaper, floor, door, stairs, window } 각각 { color, pattern }
   constructor(avatarLook, home, look, part) {
     this.avatarLook = avatarLook; this.home = home;
     this.inset = { left: 0, bottom: 0 }; this.aspect = 1;
@@ -52,7 +53,7 @@ export class DecorTryRoom {
       homeLevel: this.home.homeLevel || 1, exteriorStyle: this.home.exteriorStyle, propertyName: this.home.name,
       wallpaper: l.wallpaper.color || null, floorColor: l.floor.color || null,
       decor: { wallpaper: patternOf('wallpaper', l.wallpaper.pattern), floor: patternOf('floor', l.floor.pattern),
-        door: patternOf('door', l.door.pattern), stairs: patternOf('stairs', l.stairs.pattern) } });
+        door: patternOf('door', l.door.pattern), stairs: patternOf('stairs', l.stairs.pattern), window: patternOf('window', l.window?.pattern) } });
     this.room.player.visible = false; // 벽 · 바닥을 가리지 않게 (내 방만)
     // 천장: 방 안에서 보니 벽 위가 비어 보이지 않게 (진짜 집은 위에서 내려다봐서 없음) · 가운데 둥근 등
     const r = this.room, ceil = new THREE.Mesh(new THREE.PlaneGeometry(r.halfX * 2 + 0.8, r.halfZ * 2 + 0.8), new THREE.MeshBasicMaterial({ color: '#f4efe6' }));
