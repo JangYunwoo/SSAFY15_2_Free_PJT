@@ -2140,7 +2140,35 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (!"world".equals(r.place)) return;
         String phase = text(m, "phase");
         if (!Set.of("off", "ready", "charge", "fly", "wait", "bite", "reel", "claim", "retrieve", "caught").contains(phase)) return;
-        broadcast(Map.of("t", "fishing", "id", r.id, "phase", phase), r);
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("t", "fishing");
+        msg.put("id", r.id);
+        msg.put("phase", phase);
+        Map<String, Object> fish = "caught".equals(phase) ? caughtFishLook(m.path("fish")) : null;
+        if (fish != null) msg.put("fish", fish);
+        broadcast(msg, r);
+    }
+
+    private static final java.util.regex.Pattern FISH_CODE = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,40}");
+    private static final java.util.regex.Pattern FISH_SHAPE = java.util.regex.Pattern.compile("[a-z]{1,16}");
+    private static final java.util.regex.Pattern FISH_COLOR = java.util.regex.Pattern.compile("#[0-9a-fA-F]{6}");
+    private static final Set<String> FISH_GRADES = Set.of("S+", "S", "A", "B", "C");
+
+    /** 낚아 든 물고기 겉모습만 (다른 화면에서 줄 끝에 매달아 보여 줄 값). 모양이 틀린 칸은 버리고, 남은 게 없으면 null */
+    static Map<String, Object> caughtFishLook(JsonNode f) {
+        if (f == null || !f.isObject()) return null;
+        Map<String, Object> out = new LinkedHashMap<>();
+        String code = text(f, "speciesCode");
+        if (FISH_CODE.matcher(code).matches()) out.put("speciesCode", code);
+        String shape = text(f, "shape");
+        if (FISH_SHAPE.matcher(shape).matches()) out.put("shape", shape);
+        String color = text(f, "color");
+        if (FISH_COLOR.matcher(color).matches()) out.put("color", color);
+        String grade = text(f, "grade");
+        if (FISH_GRADES.contains(grade)) out.put("grade", grade);
+        JsonNode len = f.path("lengthCm");
+        if (len.isIntegralNumber() && len.asInt() >= 1 && len.asInt() <= 1000) out.put("lengthCm", len.asInt());
+        return out.isEmpty() ? null : out;
     }
 
     /** 모습이 바뀜 (상점에서 옷·얼굴·머리) */

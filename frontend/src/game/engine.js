@@ -728,7 +728,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       denied: () => { sharedVehicle = null; }, // 서버가 내 차로 인정하지 않음 → 다른 주민에겐 기본 차로 보임
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       emote: (id, e) => others.emote(id, e),
-      fishing: (id, phase) => others.fishing(id, phase),
+      fishing: (id, phase, fish) => others.fishing(id, phase, fish),
       // 서버가 정시 추첨을 마치면 섬 모두에게 알림 → 은행 창이 열려 있으면 새로 불러옴
       // LLM NPC: 대사(say)는 섬 모두에게 → 근처 주민에게 말풍선 (말을 건 본인은 대화창으로 봄)
       //  동행(같이 가기 · 따라가기 · 차, 10-4)도 섬 모두에게 (실시간 동기화 S6): from(owner) 화면만 주민을 걸리고 npc.pose 를 보내고,
@@ -4718,7 +4718,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const fishingPhase = mode === 'world' && seaFishing.active ? seaFishing.phase : 'off';
     const fishNow = performance.now();
     if (fishingPhase !== sentFishingPhase || (fishingPhase !== 'off' && fishNow - sentFishingAt >= 2000)) {
-      net.send({ t: 'fishing', phase: fishingPhase });
+      const caughtLook = fishingPhase === 'caught' ? seaFishing.heldFishLook() : null; // 낚아 든 물고기: 다른 화면에도 줄 끝에 매달려 보임
+      net.send(caughtLook ? { t: 'fishing', phase: fishingPhase, fish: caughtLook } : { t: 'fishing', phase: fishingPhase });
       sentFishingPhase = fishingPhase;
       sentFishingAt = fishNow;
     }
