@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>무기 설계도 모델 검수</title>
+<style>body{margin:0;background:#40534a;color:#fff4db;font:14px system-ui}header{position:fixed;inset:0 0 auto;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px;background:#19382fec;z-index:2}select,input,button{font:inherit}output{margin-left:auto}canvas{display:block}button,select{min-height:30px}</style>
+<header><strong>설계도 모델 검수</strong><select id="weapon" aria-label="무기"></select><select id="camera" aria-label="시점"><option value="profile">전체 형태</option><option value="side">측면</option><option value="reverse">반대면</option><option value="top">윗면</option><option value="front">정면</option><option value="first">1인칭</option></select><select id="pose" aria-label="동작"><option value="ready">대기</option><option value="aim">조준</option><option value="reload">장전</option><option value="attack">근접 공격</option><option value="draw">활 당기기</option><option value="throw">던지기</option><option value="holster">집어넣기</option><option value="equip">꺼내기</option></select><input id="time" aria-label="동작 진행" type="range" min="0" max="1" step=".01" value="0"><output>불러오는 중</output></header>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createRifleAsset} from '../../src/game/fps/rifle-view.js';
+import {WEAPON_IDS,WEAPONS} from '../../src/game/fps/weapons.js';
+const controls=Object.fromEntries(['weapon','camera','pose','time'].map(id=>[id,document.getElementById(id)])),output=document.querySelector('output');
+for(const id of WEAPON_IDS)controls.weapon.add(new Option(WEAPONS[id].label,id));
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.append(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#40534a');scene.add(new THREE.HemisphereLight('#fff5dc','#697d6b',2.5));
+for(const [position,intensity] of [[[2,3,2],3],[[-2,1,-1],1.5]]){const light=new THREE.DirectionalLight('#ffeacb',intensity);light.position.fromArray(position);scene.add(light);}
+const firstCamera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.01,10),profileCamera=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,.01,100);scene.add(firstCamera);
+let id=null,profile=null,first=null,request=0,current;
+function visibleBounds(root){const box=new THREE.Box3().makeEmpty();root.updateWorldMatrix(true,true);root.traverseVisible(node=>{if(!node.isMesh||node.name==='fps-muzzle-flash')return;const p=node.geometry.attributes.position;if(!p||p.count<=3)return;for(let i=0;i<p.count;i++)box.expandByPoint(new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(node.matrixWorld));});return box;}
+async function sample(options={}){
+ const chosen=options.id||controls.weapon.value,view=options.camera||controls.camera.value,pose=options.pose||controls.pose.value,time=options.time??Number(controls.time.value);
+ controls.weapon.value=chosen;controls.camera.value=view;controls.pose.value=pose;controls.time.value=time;
+ if(chosen!==id){const token=++request;output.value='불러오는 중';const gltf=await new GLTFLoader().loadAsync(`/fps-assets/dongle-${chosen}-design-v1.glb`);if(token!==request)return null;profile?.dispose();first?.dispose();const factory=createRifleAsset(gltf);profile=factory.create({world:true,weaponId:chosen});first=factory.create({weaponId:chosen});scene.add(profile.root);firstCamera.add(first.root);id=chosen;}
+ const other=id==='rifle'?'smg':'rifle',switching=pose==='holster'||pose==='equip';
+ const rifle={weaponId:id,phase:switching?'switching':({reload:'reloading',attack:'attacking',draw:'charging',throw:'throwing'}[pose]||'ready'),reloadProgress:time,attackProgress:time,chargeProgress:time,throwProgress:time,throwReleased:time>=.4,magazine:pose==='reload'?0:WEAPONS[id].magazineSize,reserve:WEAPONS[id].reserve,transition:switching?{fromId:pose==='holster'?id:other,toId:pose==='equip'?id:other,progress:pose==='holster'?time*.5:.5+time*.5}:null};
+ current={player:{alive:true,vx:0,vz:0,yaw:0,pitch:0,grounded:true},rifle};profile.reset();first.reset();
+ profile.root.visible=true;first.root.visible=false;
+ for(let i=0;i<20;i++){profile.update(current,{aimHeld:pose==='aim'},.05);first.update(current,{aimHeld:pose==='aim'},.05);}
+ const box=visibleBounds(profile.root),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
+ const throwing=['ricochet_disc','lob_bomb'].includes(id);
+ const directions=throwing?{side:[0,0,1],reverse:[0,0,-1],top:[0,1,0],front:[0,0,1]}:{side:[-1,0,0],reverse:[1,0,0],top:[0,1,0],front:[0,0,-1]};
+ const direction=new THREE.Vector3(...(directions[view]||(throwing?[-.4,.35,1]:[-1,.55,-1])));
+ profileCamera.position.copy(center).add(direction.normalize().multiplyScalar(Math.max(size.x,size.y,size.z)*1.85));profileCamera.lookAt(center);
+ profile.root.visible=view!=='first';first.root.visible=view==='first';
+ renderer.render(scene,view==='first'?firstCamera:profileCamera);output.value=`${WEAPONS[id].label} · ${Math.round(time*100)}%`;
+ document.body.dataset.sample=`${id}-${view}-${pose}-${time}`;
+ return {id,camera:view,pose,time,view:(view==='first'?first:profile).inspect(view==='first'?firstCamera:profileCamera)};
+}
+for(const control of Object.values(controls))control.oninput=()=>sample().catch(error=>{output.value=error.message;throw error;});
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);for(const camera of [firstCamera,profileCamera]){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}sample();});
+window.blueprintGallery={sample};await sample({id:'rifle'});document.body.dataset.ready='true';
+</script></html>

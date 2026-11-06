@@ -1,0 +1,1995 @@
+{
+  "schema": 1,
+  "id": "bat",
+  "sourceGlb": "frontend/public/fps-assets/dongle-bat-v1.glb",
+  "reference": "assets/fps/blueprints/bat.png",
+  "referenceSha": "f9885d9a788e57a60837fa971438894eebb269d1d8587ea3e322c7cecec6594a",
+  "blend": "assets/fps/dongle-bat-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-bat-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      25,
+      165,
+      1725,
+      310
+    ]
+  },
+  "secondaryPanels": [
+    [
+      25,
+      630,
+      670,
+      125
+    ],
+    [
+      790,
+      605,
+      180,
+      180
+    ],
+    [
+      1080,
+      580,
+      660,
+      215
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      1742,
+      330
+    ],
+    "zAtOrigin": 0.2525,
+    "yAtOrigin": -0.015,
+    "unitsPerPixel": [
+      0.0004681100058513751,
+      0.0004681100058513751
+    ],
+    "frameNode": "weapon",
+    "note": "Broad left striking end maps toward original negative weapon-local Z, right grip near original grip_anchor. Frozen rotated weapon frame is applied without changing nodes."
+  },
+  "materials": {
+    "willow": {
+      "color": [
+        0.47,
+        0.19,
+        0.055
+      ],
+      "roughness": 0.43
+    },
+    "honey": {
+      "color": [
+        0.83,
+        0.38,
+        0.065
+      ],
+      "roughness": 0.4
+    },
+    "grain": {
+      "color": [
+        0.35,
+        0.11,
+        0.025
+      ],
+      "roughness": 0.49
+    },
+    "grainLight": {
+      "color": [
+        0.66,
+        0.29,
+        0.065
+      ],
+      "roughness": 0.47
+    },
+    "jade": {
+      "color": [
+        0.11,
+        0.29,
+        0.145
+      ],
+      "roughness": 0.36
+    },
+    "jadeLight": {
+      "color": [
+        0.19,
+        0.37,
+        0.2
+      ],
+      "roughness": 0.38
+    },
+    "gold": {
+      "color": [
+        0.78,
+        0.43,
+        0.1
+      ],
+      "metallic": 0.62,
+      "roughness": 0.3
+    },
+    "cream": {
+      "color": [
+        0.89,
+        0.73,
+        0.44
+      ],
+      "roughness": 0.65
+    },
+    "ivory": {
+      "color": [
+        0.92,
+        0.82,
+        0.6
+      ],
+      "roughness": 0.4
+    },
+    "chestnut": {
+      "color": [
+        0.35,
+        0.075,
+        0.028
+      ],
+      "roughness": 0.42
+    },
+    "red": {
+      "color": [
+        0.41,
+        0.035,
+        0.035
+      ],
+      "roughness": 0.6
+    }
+  },
+  "partrecipes": {
+    "tapered honey wood striking body": {
+      "kind": "tube",
+      "owner": "rounded bat barrel",
+      "material": "honey",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          33,
+          323
+        ],
+        [
+          40,
+          327
+        ],
+        [
+          60,
+          332
+        ],
+        [
+          100,
+          325
+        ],
+        [
+          160,
+          322
+        ],
+        [
+          230,
+          323
+        ],
+        [
+          330,
+          323
+        ],
+        [
+          475,
+          326
+        ],
+        [
+          625,
+          329
+        ],
+        [
+          765,
+          330
+        ],
+        [
+          900,
+          327
+        ],
+        [
+          1025,
+          327
+        ],
+        [
+          1135,
+          328
+        ],
+        [
+          1241,
+          330
+        ]
+      ],
+      "radius": 0.001,
+      "radii": [
+        0.0009362200117027502,
+        0.024341720304271505,
+        0.04587478057343476,
+        0.061790520772381514,
+        0.06834406085430077,
+        0.06881217086015214,
+        0.06647162083089526,
+        0.061790520772381514,
+        0.05523698069046226,
+        0.04774722059684026,
+        0.03698069046225863,
+        0.03042715038033938,
+        0.02668227033352838,
+        0.026214160327677004
+      ],
+      "segments": 32,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded striking crown": {
+      "kind": "ellipsoid",
+      "owner": "rounded barrel tip",
+      "material": "honey",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        174,
+        322
+      ],
+      "radii": [
+        139,
+        147
+      ],
+      "depth": 0.134,
+      "x": 0,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade grip front collar": {
+      "kind": "tube",
+      "owner": "wood handle",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          1245,
+          330
+        ],
+        [
+          1305,
+          330
+        ]
+      ],
+      "radius": 0.03,
+      "segments": 32,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cream wrapped grip": {
+      "kind": "tube",
+      "owner": "wood handle",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          1300,
+          330
+        ],
+        [
+          1660,
+          330
+        ]
+      ],
+      "radius": 0.027,
+      "segments": 32,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade flared handle end": {
+      "kind": "ellipsoid",
+      "owner": "handle end",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1694,
+        330
+      ],
+      "radii": [
+        48,
+        84
+      ],
+      "depth": 0.072,
+      "x": 0,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade flower -1 357 269": {
+      "kind": "ellipsoid",
+      "owner": "rounded bat barrel",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        357,
+        269
+      ],
+      "radii": [
+        34,
+        39
+      ],
+      "depth": 0.006,
+      "x": -0.05892427459581614,
+      "rotationPivot": [
+        357,
+        269
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        -22.912248310988847
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade flower -1 305 308": {
+      "kind": "ellipsoid",
+      "owner": "rounded bat barrel",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        305,
+        308
+      ],
+      "radii": [
+        37,
+        34
+      ],
+      "depth": 0.006,
+      "x": -0.06518811939824018,
+      "rotationPivot": [
+        305,
+        308
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        -6.01057632025648
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade flower -1 354 359": {
+      "kind": "ellipsoid",
+      "owner": "rounded bat barrel",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        354,
+        359
+      ],
+      "radii": [
+        33,
+        41
+      ],
+      "depth": 0.006,
+      "x": -0.062059920383222236,
+      "rotationPivot": [
+        354,
+        359
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        14.653507414548116
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade flower -1 402 313": {
+      "kind": "ellipsoid",
+      "owner": "rounded bat barrel",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        402,
+        313
+      ],
+      "radii": [
+        39,
+        34
+      ],
+      "depth": 0.006,
+      "x": -0.062421337953196585,
+      "rotationPivot": [
+        402,
+        313
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        -4.809610712660921
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cream flower center -1": {
+      "kind": "ellipsoid",
+      "owner": "rounded bat barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        354,
+        314
+      ],
+      "radii": [
+        20,
+        21
+      ],
+      "depth": 0.008,
+      "x": -0.06404624358277208,
+      "rotationPivot": [
+        354,
+        314
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        -3.8799321580498507
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cream petal accent -1 0": {
+      "kind": "contour",
+      "owner": "rounded bat barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          208,
+          273
+        ],
+        [
+          219,
+          275
+        ],
+        [
+          242,
+          296
+        ],
+        [
+          242,
+          307
+        ],
+        [
+          229,
+          310
+        ],
+        [
+          201,
+          295
+        ]
+      ],
+      "depth": 0.004,
+      "x": -0.06579595783174526,
+      "bevel": 0.0005,
+      "rotationPivot": [
+        223.5,
+        292.6666666666667
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        -11.879118613724994
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cream petal accent -1 1": {
+      "kind": "contour",
+      "owner": "rounded bat barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          191,
+          335
+        ],
+        [
+          214,
+          328
+        ],
+        [
+          240,
+          333
+        ],
+        [
+          242,
+          341
+        ],
+        [
+          211,
+          350
+        ],
+        [
+          191,
+          351
+        ]
+      ],
+      "depth": 0.004,
+      "x": -0.06675470885884183,
+      "bevel": 0.0005,
+      "rotationPivot": [
+        214.83333333333334,
+        339.6666666666667
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        6.604902136482857
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cream petal accent -1 2": {
+      "kind": "contour",
+      "owner": "rounded bat barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          488,
+          285
+        ],
+        [
+          505,
+          275
+        ],
+        [
+          520,
+          282
+        ],
+        [
+          515,
+          296
+        ],
+        [
+          468,
+          316
+        ],
+        [
+          465,
+          307
+        ]
+      ],
+      "depth": 0.004,
+      "x": -0.05750916915025501,
+      "bevel": 0.0005,
+      "rotationPivot": [
+        493.5,
+        293.5
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        -14.614582484616307
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cream petal accent -1 3": {
+      "kind": "contour",
+      "owner": "rounded bat barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          468,
+          331
+        ],
+        [
+          489,
+          330
+        ],
+        [
+          518,
+          341
+        ],
+        [
+          523,
+          352
+        ],
+        [
+          509,
+          354
+        ],
+        [
+          481,
+          345
+        ]
+      ],
+      "depth": 0.004,
+      "x": -0.058839341259535924,
+      "bevel": 0.0005,
+      "rotationPivot": [
+        498.0,
+        342.1666666666667
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        6.947335651737002
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade flower 1 357 269": {
+      "kind": "ellipsoid",
+      "owner": "rounded bat barrel",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        357,
+        269
+      ],
+      "radii": [
+        34,
+        39
+      ],
+      "depth": 0.006,
+      "x": 0.05892427459581614,
+      "rotationPivot": [
+        357,
+        269
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        22.912248310988847
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade flower 1 305 308": {
+      "kind": "ellipsoid",
+      "owner": "rounded bat barrel",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        305,
+        308
+      ],
+      "radii": [
+        37,
+        34
+      ],
+      "depth": 0.006,
+      "x": 0.06518811939824018,
+      "rotationPivot": [
+        305,
+        308
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        6.01057632025648
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade flower 1 354 359": {
+      "kind": "ellipsoid",
+      "owner": "rounded bat barrel",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        354,
+        359
+      ],
+      "radii": [
+        33,
+        41
+      ],
+      "depth": 0.006,
+      "x": 0.062059920383222236,
+      "rotationPivot": [
+        354,
+        359
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        -14.653507414548116
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade flower 1 402 313": {
+      "kind": "ellipsoid",
+      "owner": "rounded bat barrel",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        402,
+        313
+      ],
+      "radii": [
+        39,
+        34
+      ],
+      "depth": 0.006,
+      "x": 0.062421337953196585,
+      "rotationPivot": [
+        402,
+        313
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        4.809610712660921
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cream flower center 1": {
+      "kind": "ellipsoid",
+      "owner": "rounded bat barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        354,
+        314
+      ],
+      "radii": [
+        20,
+        21
+      ],
+      "depth": 0.008,
+      "x": 0.06404624358277208,
+      "rotationPivot": [
+        354,
+        314
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        3.8799321580498507
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cream petal accent 1 0": {
+      "kind": "contour",
+      "owner": "rounded bat barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          208,
+          273
+        ],
+        [
+          219,
+          275
+        ],
+        [
+          242,
+          296
+        ],
+        [
+          242,
+          307
+        ],
+        [
+          229,
+          310
+        ],
+        [
+          201,
+          295
+        ]
+      ],
+      "depth": 0.004,
+      "x": 0.06579595783174526,
+      "bevel": 0.0005,
+      "rotationPivot": [
+        223.5,
+        292.6666666666667
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        11.879118613724994
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cream petal accent 1 1": {
+      "kind": "contour",
+      "owner": "rounded bat barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          191,
+          335
+        ],
+        [
+          214,
+          328
+        ],
+        [
+          240,
+          333
+        ],
+        [
+          242,
+          341
+        ],
+        [
+          211,
+          350
+        ],
+        [
+          191,
+          351
+        ]
+      ],
+      "depth": 0.004,
+      "x": 0.06675470885884183,
+      "bevel": 0.0005,
+      "rotationPivot": [
+        214.83333333333334,
+        339.6666666666667
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        -6.604902136482857
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cream petal accent 1 2": {
+      "kind": "contour",
+      "owner": "rounded bat barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          488,
+          285
+        ],
+        [
+          505,
+          275
+        ],
+        [
+          520,
+          282
+        ],
+        [
+          515,
+          296
+        ],
+        [
+          468,
+          316
+        ],
+        [
+          465,
+          307
+        ]
+      ],
+      "depth": 0.004,
+      "x": 0.05750916915025501,
+      "bevel": 0.0005,
+      "rotationPivot": [
+        493.5,
+        293.5
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        14.614582484616307
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cream petal accent 1 3": {
+      "kind": "contour",
+      "owner": "rounded bat barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          468,
+          331
+        ],
+        [
+          489,
+          330
+        ],
+        [
+          518,
+          341
+        ],
+        [
+          523,
+          352
+        ],
+        [
+          509,
+          354
+        ],
+        [
+          481,
+          345
+        ]
+      ],
+      "depth": 0.004,
+      "x": 0.058839341259535924,
+      "bevel": 0.0005,
+      "rotationPivot": [
+        498.0,
+        342.1666666666667
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        -6.947335651737002
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded diagonal grip seam 0": {
+      "kind": "ring",
+      "owner": "wood handle",
+      "material": "grainLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1324,
+        330
+      ],
+      "radii": [
+        59,
+        59
+      ],
+      "innerRadii": [
+        55,
+        55
+      ],
+      "depth": 0.0014,
+      "segments": 40,
+      "bevel": 0.0004,
+      "rotationDegrees": [
+        15,
+        90,
+        0
+      ],
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded diagonal grip seam 1": {
+      "kind": "ring",
+      "owner": "wood handle",
+      "material": "grainLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1373,
+        330
+      ],
+      "radii": [
+        59,
+        59
+      ],
+      "innerRadii": [
+        55,
+        55
+      ],
+      "depth": 0.0014,
+      "segments": 40,
+      "bevel": 0.0004,
+      "rotationDegrees": [
+        15,
+        90,
+        0
+      ],
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded diagonal grip seam 2": {
+      "kind": "ring",
+      "owner": "wood handle",
+      "material": "grainLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1428,
+        330
+      ],
+      "radii": [
+        59,
+        59
+      ],
+      "innerRadii": [
+        55,
+        55
+      ],
+      "depth": 0.0014,
+      "segments": 40,
+      "bevel": 0.0004,
+      "rotationDegrees": [
+        15,
+        90,
+        0
+      ],
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded diagonal grip seam 3": {
+      "kind": "ring",
+      "owner": "wood handle",
+      "material": "grainLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1480,
+        330
+      ],
+      "radii": [
+        59,
+        59
+      ],
+      "innerRadii": [
+        55,
+        55
+      ],
+      "depth": 0.0014,
+      "segments": 40,
+      "bevel": 0.0004,
+      "rotationDegrees": [
+        15,
+        90,
+        0
+      ],
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded diagonal grip seam 4": {
+      "kind": "ring",
+      "owner": "wood handle",
+      "material": "grainLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1533,
+        330
+      ],
+      "radii": [
+        59,
+        59
+      ],
+      "innerRadii": [
+        55,
+        55
+      ],
+      "depth": 0.0014,
+      "segments": 40,
+      "bevel": 0.0004,
+      "rotationDegrees": [
+        15,
+        90,
+        0
+      ],
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded diagonal grip seam 5": {
+      "kind": "ring",
+      "owner": "wood handle",
+      "material": "grainLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1583,
+        330
+      ],
+      "radii": [
+        59,
+        59
+      ],
+      "innerRadii": [
+        55,
+        55
+      ],
+      "depth": 0.0014,
+      "segments": 40,
+      "bevel": 0.0004,
+      "rotationDegrees": [
+        15,
+        90,
+        0
+      ],
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded diagonal grip seam 6": {
+      "kind": "ring",
+      "owner": "wood handle",
+      "material": "grainLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1630,
+        330
+      ],
+      "radii": [
+        59,
+        59
+      ],
+      "innerRadii": [
+        55,
+        55
+      ],
+      "depth": 0.0014,
+      "segments": 40,
+      "bevel": 0.0004,
+      "rotationDegrees": [
+        15,
+        90,
+        0
+      ],
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [],
+  "retentionReasons": {},
+  "distinctFeatures": [
+    "Broad rounded honey-colored barrel with taper toward narrow grip",
+    "Jade four-petal clover and paired cream teardrops on barrel",
+    "Cream wrapped grip between two green collars with flared pommel"
+  ],
+  "masks": {
+    "representation": "Individual measured full-image pixel contours, fitted ellipse boundaries and paths. No image texture or plane.",
+    "barrelMeasuredStationsPx": [
+      [
+        33,
+        323,
+        2
+      ],
+      [
+        40,
+        327,
+        52
+      ],
+      [
+        60,
+        332,
+        98
+      ],
+      [
+        100,
+        325,
+        132
+      ],
+      [
+        160,
+        322,
+        146
+      ],
+      [
+        230,
+        323,
+        147
+      ],
+      [
+        330,
+        323,
+        142
+      ],
+      [
+        475,
+        326,
+        132
+      ],
+      [
+        625,
+        329,
+        118
+      ],
+      [
+        765,
+        330,
+        102
+      ],
+      [
+        900,
+        327,
+        79
+      ],
+      [
+        1025,
+        327,
+        65
+      ],
+      [
+        1135,
+        328,
+        57
+      ],
+      [
+        1241,
+        330,
+        56
+      ]
+    ],
+    "primarySourceMask": ".audit/fps-blueprint-melee-throw-bat-reference-mask.png"
+  },
+  "landmarks": {
+    "strikeCrownPx": [
+      33,
+      323
+    ],
+    "barrelShoulderPx": [
+      200,
+      174
+    ],
+    "collarPx": [
+      1271,
+      330
+    ],
+    "wrappedGripCenterPx": [
+      1485,
+      330
+    ],
+    "pommelPx": [
+      1742,
+      330
+    ],
+    "cloverCenterPx": [
+      354,
+      314
+    ]
+  },
+  "depthEvidence": {
+    "measuredPanel": "Front crown is approximately circular, x800-965 and y616-779. Top barrel span x32-491 has varying thickness 95-48px.",
+    "method": "Each measured main silhouette station gives a center and radius for a capped 32-sided tapered circular tube. Front-view circle determines true depth rather than a flat extrusion."
+  },
+  "limitations": [
+    "Fine painted wood grain is omitted. Reverse flower duplicates front motif because reverse view is absent.",
+    "Original attack pivot and strike_tip remain byte-exact. New rounded crown extends to original forward envelope."
+  ],
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.4177955389022827,
+      "pixelProjectionBasis": [
+        [
+          434.29000675678253,
+          29.84858751296997
+        ],
+        [
+          434.4167947769165,
+          30.117344856262207
+        ],
+        [
+          434.02127623558044,
+          29.975402355194092
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.417796015739441,
+      "pixelProjectionBasis": [
+        [
+          465.709912776947,
+          29.848873615264893
+        ],
+        [
+          465.5831515789032,
+          30.117666721343994
+        ],
+        [
+          465.97867012023926,
+          29.97565269470215
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 1.4746900796890259,
+      "pixelProjectionBasis": [
+        [
+          499.021714925766,
+          63.50705623626709
+        ],
+        [
+          498.95315766334534,
+          63.78439664840698
+        ],
+        [
+          499.021714925766,
+          63.50705623626709
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 1.4746899604797363,
+      "pixelProjectionBasis": [
+        [
+          400.9783923625946,
+          63.50698471069336
+        ],
+        [
+          401.0469764471054,
+          63.78428936004639
+        ],
+        [
+          400.9783923625946,
+          63.506948947906494
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.3405657708644867,
+      "pixelProjectionBasis": [
+        [
+          289.89551067352295,
+          -91.0634994506836
+        ],
+        [
+          289.8954838514328,
+          -91.0634994506836
+        ],
+        [
+          290.4697448015213,
+          -89.96772766113281
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 1.0787490606307983,
+      "pixelProjectionBasis": [
+        [
+          435.79872250556946,
+          84.67576503753662
+        ],
+        [
+          435.95705330371857,
+          84.91233587265015
+        ],
+        [
+          435.443651676178,
+          84.74972248077393
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "bat",
+    "sourceSha": "210368e85e7b7389ff7e7940b11a7d2dce259acd59951cc63ec4858dd1aad4a2",
+    "outputSha": "77bac6506cd7308afc2f3a99e3390e734fd01a97f80b803e40ed772ca35bb1a5",
+    "bytes": 2164308,
+    "originalBytesRetained": 57540,
+    "newTriangles": 24732,
+    "generatedSolidCount": 30,
+    "partTopology": [
+      {
+        "part": "tapered honey wood striking body",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.004703371140535894
+      },
+      {
+        "part": "rounded striking crown",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0012365299858863176
+      },
+      {
+        "part": "jade grip front collar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.890370473568324e-05
+      },
+      {
+        "part": "cream wrapped grip",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0003834719992446685
+      },
+      {
+        "part": "jade flared handle end",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00013110544260526094
+      },
+      {
+        "part": "jade flower -1 357 269",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.5930442626306004e-06
+      },
+      {
+        "part": "jade flower -1 305 308",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.40878496465528e-06
+      },
+      {
+        "part": "jade flower -1 354 359",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6662062909317696e-06
+      },
+      {
+        "part": "jade flower -1 402 313",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.593044154870592e-06
+      },
+      {
+        "part": "cream flower center -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.5174243473468704e-06
+      },
+      {
+        "part": "cream petal accent -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.626157543987555e-07
+      },
+      {
+        "part": "cream petal accent -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.924291243741155e-07
+      },
+      {
+        "part": "cream petal accent -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.490035610328165e-07
+      },
+      {
+        "part": "cream petal accent -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.012520220072145e-07
+      },
+      {
+        "part": "jade flower 1 357 269",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.593044262630637e-06
+      },
+      {
+        "part": "jade flower 1 305 308",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.4087849646552515e-06
+      },
+      {
+        "part": "jade flower 1 354 359",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.666206290931742e-06
+      },
+      {
+        "part": "jade flower 1 402 313",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.5930441548706135e-06
+      },
+      {
+        "part": "cream flower center 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.517424347346864e-06
+      },
+      {
+        "part": "cream petal accent 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.626157521679049e-07
+      },
+      {
+        "part": "cream petal accent 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.924291868238443e-07
+      },
+      {
+        "part": "cream petal accent 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.490035589653798e-07
+      },
+      {
+        "part": "cream petal accent 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.012520127174467e-07
+      },
+      {
+        "part": "rounded diagonal grip seam 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.1087793628465904e-07
+      },
+      {
+        "part": "rounded diagonal grip seam 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.10877911075425e-07
+      },
+      {
+        "part": "rounded diagonal grip seam 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.1087781008455367e-07
+      },
+      {
+        "part": "rounded diagonal grip seam 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.1087777646976597e-07
+      },
+      {
+        "part": "rounded diagonal grip seam 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.108781669360831e-07
+      },
+      {
+        "part": "rounded diagonal grip seam 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.108775051811964e-07
+      },
+      {
+        "part": "rounded diagonal grip seam 6",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.10878166936084e-07
+      }
+    ],
+    "retiredCosmeticNodes": [],
+    "retainedNodes": [],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-bat-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-bat-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-bat-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-bat-top.png",
+      "underside": ".audit/fps-blueprint-pilot-bat-underside.png",
+      "front": ".audit/fps-blueprint-pilot-bat-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-bat-three-quarter.png",
+      "Attack-0.5": ".audit/fps-blueprint-pilot-bat-attack-0.5.png",
+      "Attack-1.0": ".audit/fps-blueprint-pilot-bat-attack-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.08343708515167236,
+        -0.2446059286594391,
+        -0.28873857855796814
+      ],
+      "max": [
+        0.16072148084640503,
+        0.48507505655288696,
+        0.12401098757982254
+      ],
+      "dimensions": [
+        0.2441585659980774,
+        0.729680985212326,
+        0.4127495661377907
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.08215568214654922,
+        -0.23610393702983856,
+        -0.28464749455451965
+      ],
+      "max": [
+        0.16197527945041656,
+        0.4881548583507538,
+        0.12132817506790161
+      ],
+      "dimensions": [
+        0.2441309615969658,
+        0.7242587953805923,
+        0.40597566962242126
+      ]
+    },
+    "dimensionRatios": [
+      0.9998869406813611,
+      0.9925690953421845,
+      0.983588361875811
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "c27a4a55708c230264ed4255589eab8f2b3ddab246b4fc2d76695cfa07d1c891",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "210368e85e7b7389ff7e7940b11a7d2dce259acd59951cc63ec4858dd1aad4a2",
+      "outputSha": "77bac6506cd7308afc2f3a99e3390e734fd01a97f80b803e40ed772ca35bb1a5",
+      "blend": {
+        "path": "assets/fps/dongle-bat-design-v1.blend",
+        "sha256": "7e1d364653fe5bc5192f7b07ff3116e95f9a54da8b420a6c9eacdbd5072dedee"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-bat-side.png",
+          "sha256": "293def76ee56e836531e641a93b3a4a705fa878ab17b9c7df9300979f0eaa39d"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-bat-cosmetic-side.png",
+          "sha256": "7a77c1df141e038cf3d2be05c1257303d479a71941f75f3f1bcb494b2de58b7e"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-bat-reverse.png",
+          "sha256": "44b7e6c862cdd798cfc97f176fff96cd50d62128e2f937a90e154cf288be3e8e"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-bat-top.png",
+          "sha256": "6c249303fbd9074a23fe8bf79c66882e4d0fa43b46c7f4336f9199d73af52cb8"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-bat-underside.png",
+          "sha256": "9ef208dc6a1f3090300732b8630d53f888618e4307ae18be31c1e71b3791869c"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-bat-front.png",
+          "sha256": "2ee67aba68695222d08c04a845256b103d8f76fd098b6edd49fc6bc3f03ac61d"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-bat-three-quarter.png",
+          "sha256": "db9f69ad45c7236d7e074f2301acdd265bc257ac3cd90b1c22cc998658f58c5a"
+        },
+        "Attack-0.5": {
+          "path": ".audit/fps-blueprint-pilot-bat-attack-0.5.png",
+          "sha256": "beb6634d1c903558c4f3c1c7cc05cc5d6bb9b4c2126d0cb96592b0108161e6e7"
+        },
+        "Attack-1.0": {
+          "path": ".audit/fps-blueprint-pilot-bat-attack-1.0.png",
+          "sha256": "edb53cf0a3b493b7484c7d58beadb18a8024068f5bcc4b261be18d18a745d89e"
+        }
+      }
+    }
+  },
+  "retiredNodes": [],
+  "fitReport": {
+    "id": "bat",
+    "primaryCosmeticSilhouetteIoU": 0.9497776257269929,
+    "silhouetteLandmarkResidualPixels": {
+      "strike crown": 0.4576316860810372,
+      "barrel shoulder": 0.9492627013069964,
+      "pommel end": 0.9930260226216783
+    },
+    "referenceMask": ".audit/fps-blueprint-melee-throw-bat-reference-mask.png",
+    "method": "Independent HSV saturation >45/255 and value <254/255 inside measured primary panel; largest component, exterior hole fill. Source mask warped through actual orthographic projection. Pouch excluded only in proof render.",
+    "limitations": "Image-generated panels lack calibrated shared cameras. Only primary exterior is scored. Color regions, animation and depth require separate review. Pale highlights can alter segmentation."
+  }
+}

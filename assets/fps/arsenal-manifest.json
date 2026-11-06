@@ -1,0 +1,2054 @@
+{
+  "weapons": [
+    {
+      "id": "rifle",
+      "asset_id": "dongle-rifle-v2",
+      "path": "/fps-assets/dongle-rifle-v2.glb",
+      "magazine_capacity": 30,
+      "reserve_ammo": 150,
+      "reload_seconds": 1.8,
+      "sight_rear": [
+        0,
+        0.12,
+        0.07
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.58
+      ],
+      "bounds_blender_meters": [
+        0.1581299975514412,
+        1.2115000188350677,
+        0.4020000100135803
+      ],
+      "triangles": 6488,
+      "materials": 5,
+      "bytes": 359256,
+      "nodes": [
+        "barrel",
+        "barrel collar",
+        "bolt handle",
+        "bolt plate",
+        "bolt",
+        "collar groove",
+        "collar groove.001",
+        "DS01 mark",
+        "DS01 mark.001",
+        "DS01 mark.002",
+        "DS01 mark.003",
+        "ejection port",
+        "front sight bead",
+        "front sight post",
+        "front sight tower",
+        "grip",
+        "grip wood",
+        "handguard",
+        "lower receiver",
+        "magazine base",
+        "magazine body",
+        "magazine rib",
+        "magazine rib.001",
+        "magazine rib.002",
+        "magazine rib.003",
+        "magazine",
+        "maker plate",
+        "muzzle",
+        "muzzle brake",
+        "muzzle ring",
+        "muzzle ring.001",
+        "muzzle ring.002",
+        "rail bedding",
+        "rail tooth",
+        "rail tooth.001",
+        "rail tooth.002",
+        "rail tooth.003",
+        "rail tooth.004",
+        "rail tooth.005",
+        "rail tooth.006",
+        "rail tooth.007",
+        "rail tooth.008",
+        "rail tooth.009",
+        "rail tooth.010",
+        "rail tooth.011",
+        "rail tooth.012",
+        "rear sight bridge",
+        "rear sight foot",
+        "rear sight riser",
+        "rear sight upright",
+        "rear sight upright.001",
+        "receiver",
+        "sight_front",
+        "sight_rear",
+        "stock",
+        "stock neck",
+        "stock pad",
+        "stock wood inset",
+        "top rail",
+        "trigger",
+        "trigger guard front",
+        "trigger guard side",
+        "trigger guard side.001",
+        "vent",
+        "vent.001",
+        "vent.002",
+        "vent.003",
+        "vent.004",
+        "vent.005",
+        "walnut foregrip",
+        "walnut foregrip.001",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1.8
+        }
+      ]
+    },
+    {
+      "id": "smg",
+      "asset_id": "dongle-smg-v1",
+      "path": "/fps-assets/dongle-smg-v1.glb",
+      "magazine_capacity": 32,
+      "reserve_ammo": 160,
+      "reload_seconds": 1.5,
+      "sight_rear": [
+        0,
+        0.12,
+        0.01
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.38
+      ],
+      "bounds_blender_meters": [
+        0.14300000667572021,
+        0.8164999783039093,
+        0.4009999930858612
+      ],
+      "triangles": 3092,
+      "materials": 4,
+      "bytes": 169944,
+      "nodes": [
+        "bolt handle",
+        "bolt plate",
+        "bolt",
+        "front sight bead",
+        "front sight post",
+        "grip",
+        "grip panel",
+        "grip panel.001",
+        "lower frame",
+        "magazine base",
+        "magazine body",
+        "magazine",
+        "muzzle",
+        "muzzle collar",
+        "rear sight bridge",
+        "rear sight upright",
+        "rear sight upright.001",
+        "receiver",
+        "short barrel",
+        "short stock",
+        "sight_front",
+        "sight_rear",
+        "stock pad",
+        "trigger",
+        "trigger guard front",
+        "trigger guard side",
+        "trigger guard side.001",
+        "upper shroud",
+        "vent",
+        "vent.001",
+        "vent.002",
+        "vent.003",
+        "vent.004",
+        "vent.005",
+        "vent.006",
+        "vent.007",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1.5
+        }
+      ]
+    },
+    {
+      "id": "pistol",
+      "asset_id": "dongle-pistol-v1",
+      "path": "/fps-assets/dongle-pistol-v1.glb",
+      "magazine_capacity": 12,
+      "reserve_ammo": 72,
+      "reload_seconds": 1.25,
+      "sight_rear": [
+        0,
+        0.12,
+        0.01
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.235
+      ],
+      "bounds_blender_meters": [
+        0.10350000113248825,
+        0.32899998873472214,
+        0.4009999930858612
+      ],
+      "triangles": 2204,
+      "materials": 5,
+      "bytes": 126912,
+      "nodes": [
+        "barrel opening",
+        "slide",
+        "slide serration",
+        "slide serration.001",
+        "slide serration.002",
+        "bolt",
+        "front sight bead",
+        "front sight post",
+        "grip",
+        "grip panel",
+        "grip panel.001",
+        "lower frame",
+        "magazine base",
+        "magazine body",
+        "magazine",
+        "muzzle",
+        "rear sight bridge",
+        "rear sight upright",
+        "rear sight upright.001",
+        "receiver",
+        "sight_front",
+        "sight_rear",
+        "trigger",
+        "trigger guard front",
+        "trigger guard side",
+        "trigger guard side.001",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1.25
+        }
+      ]
+    },
+    {
+      "id": "sniper",
+      "asset_id": "dongle-sniper-v1",
+      "path": "/fps-assets/dongle-sniper-v1.glb",
+      "magazine_capacity": 5,
+      "reserve_ammo": 25,
+      "reload_seconds": 2.6,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.48
+      ],
+      "bounds_blender_meters": [
+        0.14749999716877937,
+        1.4425000846385956,
+        0.39800000190734863
+      ],
+      "triangles": 1628,
+      "materials": 4,
+      "bytes": 96668,
+      "nodes": [
+        "bolt handle",
+        "bolt",
+        "forestock",
+        "grip",
+        "hollow scope",
+        "long barrel",
+        "long walnut stock",
+        "sniper magazine",
+        "magazine",
+        "muzzle",
+        "muzzle collar",
+        "receiver",
+        "scope elevation turret",
+        "scope mount",
+        "scope mount.001",
+        "scope support",
+        "scope support.001",
+        "scope support.002",
+        "scope support.003",
+        "sight_front",
+        "sight_rear",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 2.6
+        }
+      ]
+    },
+    {
+      "id": "shotgun",
+      "asset_id": "dongle-shotgun-v1",
+      "path": "/fps-assets/dongle-shotgun-v1.glb",
+      "magazine_capacity": 8,
+      "reserve_ammo": 40,
+      "reload_seconds": 2.4,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.72
+      ],
+      "bounds_blender_meters": [
+        0.10949999839067459,
+        1.1649999618530273,
+        0.32899999618530273
+      ],
+      "triangles": 964,
+      "materials": 5,
+      "bytes": 69328,
+      "nodes": [
+        "pump foregrip",
+        "pump slide",
+        "bolt",
+        "front sight bead",
+        "front sight post",
+        "grip",
+        "loading shell",
+        "magazine",
+        "magazine tube",
+        "muzzle",
+        "receiver",
+        "shotgun barrel",
+        "sight rib",
+        "sight_front",
+        "sight_rear",
+        "walnut stock",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 2.4
+        }
+      ]
+    },
+    {
+      "id": "whip",
+      "asset_id": "dongle-whip-v1",
+      "path": "/fps-assets/dongle-whip-v1.glb",
+      "magazine_capacity": 0,
+      "reserve_ammo": 0,
+      "reload_seconds": 0,
+      "attack_seconds": 0.55,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.3
+      ],
+      "bounds_blender_meters": [
+        0.24968966096639633,
+        0.44669611006975174,
+        0.7123152390122414
+      ],
+      "triangles": 220,
+      "materials": 1,
+      "bytes": 62592,
+      "nodes": [
+        "bolt",
+        "magazine",
+        "muzzle",
+        "sight_front",
+        "sight_rear",
+        "grip_anchor",
+        "switch wood 0",
+        "switch wood 1",
+        "switch wood 2",
+        "switch wood 3",
+        "strike_tip",
+        "switch wood 4",
+        "switch_segment_4",
+        "switch_segment_3",
+        "switch_segment_2",
+        "switch_segment_1",
+        "switch_segment_0",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Attack",
+          "duration_seconds": 0.55
+        }
+      ]
+    },
+    {
+      "id": "bat",
+      "asset_id": "dongle-bat-v1",
+      "path": "/fps-assets/dongle-bat-v1.glb",
+      "magazine_capacity": 0,
+      "reserve_ammo": 0,
+      "reload_seconds": 0,
+      "attack_seconds": 0.6666666666666666,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.3
+      ],
+      "bounds_blender_meters": [
+        0.2621649280190468,
+        0.4288936108350754,
+        0.7660756707191467
+      ],
+      "triangles": 524,
+      "materials": 2,
+      "bytes": 64212,
+      "nodes": [
+        "bolt",
+        "grip_anchor",
+        "handle end",
+        "magazine",
+        "muzzle",
+        "rounded barrel tip",
+        "rounded bat barrel",
+        "sight_front",
+        "sight_rear",
+        "strike_tip",
+        "wood handle",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Attack",
+          "duration_seconds": 0.6666666666666666
+        }
+      ]
+    },
+    {
+      "id": "flamethrower",
+      "asset_id": "dongle-flamethrower-v1",
+      "path": "/fps-assets/dongle-flamethrower-v1.glb",
+      "magazine_capacity": 100,
+      "reserve_ammo": 300,
+      "reload_seconds": 3.0,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.52
+      ],
+      "bounds_blender_meters": [
+        0.1459999978542328,
+        0.7949999868869781,
+        0.3099999949336052
+      ],
+      "triangles": 716,
+      "materials": 6,
+      "bytes": 58180,
+      "nodes": [
+        "valve slider",
+        "bolt",
+        "grip",
+        "industrial receiver",
+        "canister rim",
+        "canister rim.001",
+        "fuel canister",
+        "magazine",
+        "muzzle",
+        "nozzle pipe",
+        "pilot tip",
+        "sight_front",
+        "sight_rear",
+        "wide nozzle",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 3
+        }
+      ]
+    },
+    {
+      "id": "carbine",
+      "asset_id": "dongle-carbine-v1",
+      "path": "/fps-assets/dongle-carbine-v1.glb",
+      "magazine_capacity": 28,
+      "reserve_ammo": 140,
+      "reload_seconds": 1.65,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.55
+      ],
+      "bounds_blender_meters": [
+        0.11149999871850014,
+        1.1799999475479126,
+        0.3525000065565109
+      ],
+      "triangles": 2140,
+      "materials": 3,
+      "bytes": 127040,
+      "nodes": [
+        "angled foregrip",
+        "barrel",
+        "bolt plate",
+        "bolt",
+        "fore end",
+        "front sight post",
+        "front sight tower",
+        "grip",
+        "box magazine",
+        "magazine",
+        "muzzle",
+        "muzzle brake",
+        "rear sight ear",
+        "rear sight ear.001",
+        "rear sight riser",
+        "receiver",
+        "sight_front",
+        "sight_rear",
+        "stock butt",
+        "stock neck",
+        "stock strut",
+        "stock strut.001",
+        "trigger guard",
+        "trigger guard front",
+        "trigger guard rear",
+        "trigger guard.001",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1.65
+        }
+      ]
+    },
+    {
+      "id": "ak_rifle",
+      "asset_id": "dongle-ak_rifle-v1",
+      "path": "/fps-assets/dongle-ak_rifle-v1.glb",
+      "magazine_capacity": 30,
+      "reserve_ammo": 150,
+      "reload_seconds": 2.15,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.55
+      ],
+      "bounds_blender_meters": [
+        0.11149999871850014,
+        1.17249995470047,
+        0.3999999910593033
+      ],
+      "triangles": 2292,
+      "materials": 4,
+      "bytes": 134836,
+      "nodes": [
+        "barrel",
+        "bolt plate",
+        "bolt",
+        "exposed gas tube",
+        "fore end",
+        "front sight post",
+        "front sight tower",
+        "grip",
+        "curved magazine segment",
+        "curved magazine segment.001",
+        "curved magazine segment.002",
+        "curved magazine segment.003",
+        "magazine feed neck",
+        "magazine",
+        "muzzle",
+        "muzzle brake",
+        "rear sight ear",
+        "rear sight ear.001",
+        "rear sight riser",
+        "receiver",
+        "sight_front",
+        "sight_rear",
+        "stock",
+        "stock neck",
+        "trigger guard",
+        "trigger guard front",
+        "trigger guard rear",
+        "trigger guard.001",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 2.15
+        }
+      ]
+    },
+    {
+      "id": "bullpup",
+      "asset_id": "dongle-bullpup-v1",
+      "path": "/fps-assets/dongle-bullpup-v1.glb",
+      "magazine_capacity": 35,
+      "reserve_ammo": 175,
+      "reload_seconds": 2.05,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.55
+      ],
+      "bounds_blender_meters": [
+        0.11149999871850014,
+        1.17249995470047,
+        0.3425000011920929
+      ],
+      "triangles": 2356,
+      "materials": 3,
+      "bytes": 136504,
+      "nodes": [
+        "barrel",
+        "bolt plate",
+        "bolt",
+        "carry bridge foot",
+        "carry bridge foot.001",
+        "carry bridge support",
+        "carry bridge support.001",
+        "fore end",
+        "front sight post",
+        "front sight tower",
+        "grip",
+        "rear magazine",
+        "magazine",
+        "muzzle",
+        "muzzle brake",
+        "rear cheek stock",
+        "rear sight ear",
+        "rear sight ear.001",
+        "rear sight riser",
+        "receiver",
+        "sight_front",
+        "sight_rear",
+        "stock",
+        "stock neck",
+        "trigger guard",
+        "trigger guard front",
+        "trigger guard rear",
+        "trigger guard.001",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 2.05
+        }
+      ]
+    },
+    {
+      "id": "dmr",
+      "asset_id": "dongle-dmr-v1",
+      "path": "/fps-assets/dongle-dmr-v1.glb",
+      "magazine_capacity": 10,
+      "reserve_ammo": 50,
+      "reload_seconds": 2.35,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.55
+      ],
+      "bounds_blender_meters": [
+        0.11300000175833702,
+        1.3799999952316284,
+        0.3889999985694885
+      ],
+      "triangles": 3052,
+      "materials": 3,
+      "bytes": 170244,
+      "nodes": [
+        "barrel",
+        "bolt plate",
+        "bolt",
+        "cheek rest",
+        "cheek rest support",
+        "cheek rest support.001",
+        "fore end",
+        "front sight post",
+        "front sight tower",
+        "grip",
+        "hollow optic",
+        "box magazine",
+        "magazine",
+        "muzzle",
+        "muzzle brake",
+        "optic foot",
+        "optic foot.001",
+        "optic ring",
+        "optic ring.001",
+        "rear sight ear",
+        "rear sight ear.001",
+        "rear sight riser",
+        "receiver",
+        "sight_front",
+        "sight_rear",
+        "stock butt",
+        "stock neck",
+        "stock strut",
+        "stock strut.001",
+        "trigger guard",
+        "trigger guard front",
+        "trigger guard rear",
+        "trigger guard.001",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 2.35
+        }
+      ]
+    },
+    {
+      "id": "lmg",
+      "asset_id": "dongle-lmg-v1",
+      "path": "/fps-assets/dongle-lmg-v1.glb",
+      "magazine_capacity": 60,
+      "reserve_ammo": 240,
+      "reload_seconds": 3.4,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.55
+      ],
+      "bounds_blender_meters": [
+        0.2510000020265579,
+        1.17249995470047,
+        0.3709999918937683
+      ],
+      "triangles": 2896,
+      "materials": 3,
+      "bytes": 175308,
+      "nodes": [
+        "barrel",
+        "bipod mounting bracket",
+        "bipod mounting bracket.001",
+        "bolt plate",
+        "bolt",
+        "carry handle",
+        "carry handle foot",
+        "carry handle foot.001",
+        "carry handle riser",
+        "carry handle riser.001",
+        "feed cover plate",
+        "feed_cover",
+        "folded bipod leg",
+        "folded bipod leg.001",
+        "fore end",
+        "front sight post",
+        "front sight tower",
+        "grip",
+        "side ammunition box",
+        "magazine",
+        "muzzle",
+        "muzzle brake",
+        "rear sight ear",
+        "rear sight ear.001",
+        "rear sight riser",
+        "receiver",
+        "sight_front",
+        "sight_rear",
+        "stock",
+        "stock neck",
+        "trigger guard",
+        "trigger guard front",
+        "trigger guard rear",
+        "trigger guard.001",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 3.4
+        }
+      ]
+    },
+    {
+      "id": "micro_smg",
+      "asset_id": "dongle-micro_smg-v1",
+      "path": "/fps-assets/dongle-micro_smg-v1.glb",
+      "magazine_capacity": 24,
+      "reserve_ammo": 168,
+      "reload_seconds": 1.3,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.38
+      ],
+      "bounds_blender_meters": [
+        0.11149999871850014,
+        0.8799999952316284,
+        0.3675000071525574
+      ],
+      "triangles": 2248,
+      "materials": 3,
+      "bytes": 130776,
+      "nodes": [
+        "barrel",
+        "bolt plate",
+        "bolt",
+        "fore end",
+        "front sight post",
+        "front sight tower",
+        "grip",
+        "grip magazine",
+        "magazine",
+        "muzzle",
+        "muzzle brake",
+        "rear sight ear",
+        "rear sight ear.001",
+        "rear sight riser",
+        "receiver",
+        "sight_front",
+        "sight_rear",
+        "stock butt",
+        "stock neck",
+        "stock strut",
+        "stock strut.001",
+        "trigger guard",
+        "trigger guard front",
+        "trigger guard rear",
+        "trigger guard.001",
+        "wire stock side",
+        "wire stock side.001",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1.3
+        }
+      ]
+    },
+    {
+      "id": "pdw",
+      "asset_id": "dongle-pdw-v1",
+      "path": "/fps-assets/dongle-pdw-v1.glb",
+      "magazine_capacity": 40,
+      "reserve_ammo": 200,
+      "reload_seconds": 1.75,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.38
+      ],
+      "bounds_blender_meters": [
+        0.11149999871850014,
+        0.8725000023841858,
+        0.3374999910593033
+      ],
+      "triangles": 2032,
+      "materials": 3,
+      "bytes": 120484,
+      "nodes": [
+        "barrel",
+        "bolt plate",
+        "bolt",
+        "fore end",
+        "front sight post",
+        "front sight tower",
+        "grip",
+        "horizontal top magazine",
+        "magazine",
+        "muzzle",
+        "muzzle brake",
+        "oval grip side",
+        "oval grip side.001",
+        "rear sight ear",
+        "rear sight ear.001",
+        "rear sight riser",
+        "receiver",
+        "sight_front",
+        "sight_rear",
+        "stock",
+        "stock neck",
+        "trigger guard",
+        "trigger guard front",
+        "trigger guard rear",
+        "trigger guard.001",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1.75
+        }
+      ]
+    },
+    {
+      "id": "heavy_pistol",
+      "asset_id": "dongle-heavy_pistol-v1",
+      "path": "/fps-assets/dongle-heavy_pistol-v1.glb",
+      "magazine_capacity": 9,
+      "reserve_ammo": 54,
+      "reload_seconds": 1.45,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.23
+      ],
+      "bounds_blender_meters": [
+        0.12999999523162842,
+        0.4100000113248825,
+        0.36249999701976776
+      ],
+      "triangles": 1708,
+      "materials": 2,
+      "bytes": 102712,
+      "nodes": [
+        "barrel",
+        "bolt plate",
+        "wide slide",
+        "bolt",
+        "front sight post",
+        "front sight tower",
+        "grip",
+        "grip magazine",
+        "magazine",
+        "muzzle",
+        "muzzle brake",
+        "rear sight ear",
+        "rear sight ear.001",
+        "rear sight riser",
+        "receiver",
+        "sight_front",
+        "sight_rear",
+        "trigger guard",
+        "trigger guard front",
+        "trigger guard rear",
+        "trigger guard.001",
+        "underbarrel weight",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1.45
+        }
+      ]
+    },
+    {
+      "id": "revolver",
+      "asset_id": "dongle-revolver-v1",
+      "path": "/fps-assets/dongle-revolver-v1.glb",
+      "magazine_capacity": 6,
+      "reserve_ammo": 48,
+      "reload_seconds": 2.8,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.23
+      ],
+      "bounds_blender_meters": [
+        0.12999999523162842,
+        0.42000000178813934,
+        0.3374999910593033
+      ],
+      "triangles": 2152,
+      "materials": 3,
+      "bytes": 145928,
+      "nodes": [
+        "barrel",
+        "bolt",
+        "front frame",
+        "front sight post",
+        "front sight tower",
+        "grip",
+        "hammer",
+        "lower frame",
+        "chamber",
+        "chamber.001",
+        "chamber.002",
+        "chamber.003",
+        "chamber.004",
+        "chamber.005",
+        "cylinder",
+        "extractor",
+        "magazine",
+        "muzzle",
+        "muzzle brake",
+        "rear frame",
+        "rear sight ear",
+        "rear sight ear.001",
+        "rear sight riser",
+        "sight_front",
+        "sight_rear",
+        "speedloader body",
+        "speedloader",
+        "top frame",
+        "trigger guard",
+        "trigger guard front",
+        "trigger guard rear",
+        "trigger guard.001",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 2.8
+        }
+      ]
+    },
+    {
+      "id": "auto_shotgun",
+      "asset_id": "dongle-auto_shotgun-v1",
+      "path": "/fps-assets/dongle-auto_shotgun-v1.glb",
+      "magazine_capacity": 12,
+      "reserve_ammo": 48,
+      "reload_seconds": 2.65,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.55
+      ],
+      "bounds_blender_meters": [
+        0.1379999965429306,
+        1.17249995470047,
+        0.36249999701976776
+      ],
+      "triangles": 2772,
+      "materials": 3,
+      "bytes": 162672,
+      "nodes": [
+        "barrel",
+        "bolt plate",
+        "bolt",
+        "fore end",
+        "front sight post",
+        "front sight tower",
+        "grip",
+        "drum magazine",
+        "magazine",
+        "muzzle",
+        "muzzle brake",
+        "rear sight ear",
+        "rear sight ear.001",
+        "rear sight riser",
+        "receiver",
+        "shroud vent",
+        "shroud vent.001",
+        "shroud vent.002",
+        "shroud vent.003",
+        "shroud vent.004",
+        "shroud vent.005",
+        "shroud vent.006",
+        "shroud vent.007",
+        "sight_front",
+        "sight_rear",
+        "stock",
+        "stock neck",
+        "trigger guard",
+        "trigger guard front",
+        "trigger guard rear",
+        "trigger guard.001",
+        "ventilated shroud",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 2.65
+        }
+      ]
+    },
+    {
+      "id": "laser_pistol",
+      "asset_id": "dongle-laser_pistol-v1",
+      "path": "/fps-assets/dongle-laser_pistol-v1.glb",
+      "magazine_capacity": 18,
+      "reserve_ammo": 90,
+      "reload_seconds": 1.2,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.2
+      ],
+      "bounds_blender_meters": [
+        0.12000000104308128,
+        0.42499998956918716,
+        0.3499999940395355
+      ],
+      "triangles": 1776,
+      "materials": 4,
+      "bytes": 106204,
+      "nodes": [
+        "bolt slide",
+        "bolt",
+        "chassis",
+        "emitter barrel",
+        "emitter core",
+        "emitter rim",
+        "front bead",
+        "front tower",
+        "grip",
+        "lower frame",
+        "cell base",
+        "energy cell",
+        "magazine",
+        "muzzle",
+        "rear sight base",
+        "rear sight ear",
+        "rear sight ear.001",
+        "receiver panel",
+        "sight_front",
+        "sight_rear",
+        "triangular emitter prong",
+        "triangular emitter prong.001",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1.2
+        }
+      ]
+    },
+    {
+      "id": "laser_smg",
+      "asset_id": "dongle-laser_smg-v1",
+      "path": "/fps-assets/dongle-laser_smg-v1.glb",
+      "magazine_capacity": 36,
+      "reserve_ammo": 180,
+      "reload_seconds": 1.5,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.36
+      ],
+      "bounds_blender_meters": [
+        0.12999999523162842,
+        0.8849999904632568,
+        0.3499999940395355
+      ],
+      "triangles": 2152,
+      "materials": 4,
+      "bytes": 124016,
+      "nodes": [
+        "bolt slide",
+        "bolt",
+        "chassis",
+        "emitter barrel",
+        "emitter core",
+        "emitter rim",
+        "front bead",
+        "front tower",
+        "grip",
+        "lower frame",
+        "cell base",
+        "energy cell",
+        "magazine",
+        "muzzle",
+        "rear sight base",
+        "rear sight ear",
+        "rear sight ear.001",
+        "receiver panel",
+        "sight_front",
+        "sight_rear",
+        "stock butt",
+        "stock neck",
+        "vertical ring",
+        "wire stock",
+        "wire stock.001",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1.5
+        }
+      ]
+    },
+    {
+      "id": "laser_carbine",
+      "asset_id": "dongle-laser_carbine-v1",
+      "path": "/fps-assets/dongle-laser_carbine-v1.glb",
+      "magazine_capacity": 28,
+      "reserve_ammo": 140,
+      "reload_seconds": 1.6,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.55
+      ],
+      "bounds_blender_meters": [
+        0.12000000104308128,
+        1.0275000035762787,
+        0.3499999940395355
+      ],
+      "triangles": 1992,
+      "materials": 4,
+      "bytes": 119284,
+      "nodes": [
+        "bolt slide",
+        "bolt",
+        "chassis",
+        "emitter barrel",
+        "emitter core",
+        "emitter rim",
+        "front bead",
+        "front tower",
+        "grip",
+        "lower frame",
+        "cell cap",
+        "top cell",
+        "magazine",
+        "muzzle",
+        "rear sight base",
+        "rear sight ear",
+        "rear sight ear.001",
+        "receiver panel",
+        "shoulder stock",
+        "sight_front",
+        "sight_rear",
+        "stock neck",
+        "top spine",
+        "wedge fore end",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1.6
+        }
+      ]
+    },
+    {
+      "id": "laser_rifle",
+      "asset_id": "dongle-laser_rifle-v1",
+      "path": "/fps-assets/dongle-laser_rifle-v1.glb",
+      "magazine_capacity": 30,
+      "reserve_ammo": 150,
+      "reload_seconds": 1.8,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.66
+      ],
+      "bounds_blender_meters": [
+        0.12000000104308128,
+        1.1375000178813934,
+        0.3499999940395355
+      ],
+      "triangles": 1952,
+      "materials": 4,
+      "bytes": 114944,
+      "nodes": [
+        "bolt slide",
+        "bolt",
+        "chassis",
+        "emitter barrel",
+        "emitter core",
+        "emitter rim",
+        "front bead",
+        "front tower",
+        "grip",
+        "lower frame",
+        "cell base",
+        "energy cell",
+        "magazine",
+        "muzzle",
+        "rear sight base",
+        "rear sight ear",
+        "rear sight ear.001",
+        "receiver panel",
+        "separated rail",
+        "separated rail.001",
+        "shoulder stock",
+        "sight_front",
+        "sight_rear",
+        "stock neck",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1.8
+        }
+      ]
+    },
+    {
+      "id": "laser_marksman",
+      "asset_id": "dongle-laser_marksman-v1",
+      "path": "/fps-assets/dongle-laser_marksman-v1.glb",
+      "magazine_capacity": 12,
+      "reserve_ammo": 60,
+      "reload_seconds": 2.1,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.72
+      ],
+      "bounds_blender_meters": [
+        0.12000000104308128,
+        1.1975000202655792,
+        0.3839999884366989
+      ],
+      "triangles": 2364,
+      "materials": 4,
+      "bytes": 132924,
+      "nodes": [
+        "bolt slide",
+        "bolt",
+        "chassis",
+        "emitter barrel",
+        "emitter core",
+        "emitter rim",
+        "grip",
+        "hollow optic",
+        "lower frame",
+        "cell base",
+        "energy cell",
+        "magazine",
+        "muzzle",
+        "optic mount",
+        "optic mount.001",
+        "optic support",
+        "optic support.001",
+        "optic support.002",
+        "optic support.003",
+        "receiver panel",
+        "shoulder stock",
+        "sight_front",
+        "sight_rear",
+        "stock neck",
+        "twin lower rail",
+        "twin lower rail.001",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 2.1
+        }
+      ]
+    },
+    {
+      "id": "laser_sniper",
+      "asset_id": "dongle-laser_sniper-v1",
+      "path": "/fps-assets/dongle-laser_sniper-v1.glb",
+      "magazine_capacity": 5,
+      "reserve_ammo": 25,
+      "reload_seconds": 2.6,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.91
+      ],
+      "bounds_blender_meters": [
+        0.12000000104308128,
+        1.3875000178813934,
+        0.3839999884366989
+      ],
+      "triangles": 2324,
+      "materials": 4,
+      "bytes": 134432,
+      "nodes": [
+        "barrel segment",
+        "barrel segment.001",
+        "barrel segment.002",
+        "barrel segment.003",
+        "bolt slide",
+        "bolt",
+        "chassis",
+        "emitter barrel",
+        "emitter core",
+        "emitter rim",
+        "grip",
+        "hollow optic",
+        "lower frame",
+        "cell base",
+        "energy cell",
+        "magazine",
+        "muzzle",
+        "optic mount",
+        "optic mount.001",
+        "optic support",
+        "optic support.001",
+        "optic support.002",
+        "optic support.003",
+        "receiver panel",
+        "shoulder stock",
+        "sight_front",
+        "sight_rear",
+        "stock neck",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 2.6
+        }
+      ]
+    },
+    {
+      "id": "laser_scattergun",
+      "asset_id": "dongle-laser_scattergun-v1",
+      "path": "/fps-assets/dongle-laser_scattergun-v1.glb",
+      "magazine_capacity": 8,
+      "reserve_ammo": 40,
+      "reload_seconds": 2.4,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.55
+      ],
+      "bounds_blender_meters": [
+        0.20000000298023224,
+        1.0275000035762787,
+        0.3499999940395355
+      ],
+      "triangles": 2236,
+      "materials": 4,
+      "bytes": 139196,
+      "nodes": [
+        "array aperture",
+        "array aperture.001",
+        "array aperture.002",
+        "array aperture.003",
+        "array aperture.004",
+        "array aperture.005",
+        "array aperture.006",
+        "array aperture.007",
+        "array housing",
+        "bolt slide",
+        "bolt",
+        "chassis",
+        "emitter barrel",
+        "emitter core",
+        "emitter rim",
+        "front bead",
+        "front tower",
+        "grip",
+        "lower frame",
+        "cell base",
+        "energy cell",
+        "magazine",
+        "muzzle",
+        "rear sight base",
+        "rear sight ear",
+        "rear sight ear.001",
+        "receiver panel",
+        "shoulder stock",
+        "sight_front",
+        "sight_rear",
+        "stock neck",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 2.4
+        }
+      ]
+    },
+    {
+      "id": "laser_lmg",
+      "asset_id": "dongle-laser_lmg-v1",
+      "path": "/fps-assets/dongle-laser_lmg-v1.glb",
+      "magazine_capacity": 72,
+      "reserve_ammo": 288,
+      "reload_seconds": 3.2,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.66
+      ],
+      "bounds_blender_meters": [
+        0.22500000149011612,
+        1.1375000178813934,
+        0.3499999940395355
+      ],
+      "triangles": 2284,
+      "materials": 4,
+      "bytes": 138048,
+      "nodes": [
+        "bolt slide",
+        "bolt",
+        "chassis",
+        "emitter barrel",
+        "emitter core",
+        "emitter rim",
+        "front bead",
+        "front tower",
+        "grip",
+        "heat fin",
+        "heat fin.001",
+        "heat fin.002",
+        "heat fin.003",
+        "heavy chassis",
+        "lower frame",
+        "cell collar",
+        "side cell",
+        "magazine",
+        "muzzle",
+        "rear sight base",
+        "rear sight ear",
+        "rear sight ear.001",
+        "receiver panel",
+        "shoulder stock",
+        "sight_front",
+        "sight_rear",
+        "stock neck",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 3.2
+        }
+      ]
+    },
+    {
+      "id": "laser_lance",
+      "asset_id": "dongle-laser_lance-v1",
+      "path": "/fps-assets/dongle-laser_lance-v1.glb",
+      "magazine_capacity": 6,
+      "reserve_ammo": 36,
+      "reload_seconds": 2.5,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.88
+      ],
+      "bounds_blender_meters": [
+        0.12000000104308128,
+        1.357500046491623,
+        0.3499999940395355
+      ],
+      "triangles": 2208,
+      "materials": 4,
+      "bytes": 132052,
+      "nodes": [
+        "bolt slide",
+        "bolt",
+        "chassis",
+        "emitter barrel",
+        "emitter core",
+        "emitter rim",
+        "fork energy",
+        "fork energy.001",
+        "front bead",
+        "front tower",
+        "grip",
+        "lance fork",
+        "lance fork.001",
+        "lower frame",
+        "cell base",
+        "energy cell",
+        "magazine",
+        "muzzle",
+        "rear sight base",
+        "rear sight ear",
+        "rear sight ear.001",
+        "receiver panel",
+        "shoulder stock",
+        "sight_front",
+        "sight_rear",
+        "stock neck",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 2.5
+        }
+      ]
+    },
+    {
+      "id": "laser_repeater",
+      "asset_id": "dongle-laser_repeater-v1",
+      "path": "/fps-assets/dongle-laser_repeater-v1.glb",
+      "magazine_capacity": 20,
+      "reserve_ammo": 100,
+      "reload_seconds": 1.7,
+      "sight_rear": [
+        0,
+        0.12,
+        0.06
+      ],
+      "sight_front": [
+        0,
+        0.12,
+        -0.52
+      ],
+      "bounds_blender_meters": [
+        0.12000000104308128,
+        0.9975000321865082,
+        0.3499999940395355
+      ],
+      "triangles": 2392,
+      "materials": 4,
+      "bytes": 141456,
+      "nodes": [
+        "bolt slide",
+        "bolt",
+        "chamber light",
+        "chassis",
+        "emitter barrel",
+        "emitter core",
+        "emitter rim",
+        "front bead",
+        "front tower",
+        "grip",
+        "loop base",
+        "loop base.001",
+        "loop side",
+        "loop side.001",
+        "lower frame",
+        "cell base",
+        "energy cell",
+        "magazine",
+        "muzzle",
+        "raised chamber",
+        "rear sight base",
+        "rear sight ear",
+        "rear sight ear.001",
+        "receiver panel",
+        "shoulder stock",
+        "sight_front",
+        "sight_rear",
+        "stock neck",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1.7
+        }
+      ]
+    }
+  ]
+}

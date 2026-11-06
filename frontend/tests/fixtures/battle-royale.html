@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Battle demo visual fixture</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden}#view{width:100%;height:100%;display:block}#miniOverlay{position:fixed;inset:0;pointer-events:none;display:grid;place-items:center}.panel{pointer-events:auto}#miniHud{display:none}.fixture-nav{position:fixed;top:8px;left:8px;display:flex;gap:8px;z-index:1000;background:white;padding:6px}.fixture-nav button{min-height:40px}</style></head><body><canvas id="view"></canvas><div id="miniHud"></div><div id="miniOverlay"></div><nav class="fixture-nav" aria-label="테스트 상태"><button data-state="workshop">작업실</button><button data-state="empty">빈손</button><button data-state="combat">교전</button><button data-state="result">결과</button></nav><script type="module">
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Battle demo visual fixture</title><link rel="stylesheet" href="/fonts/game-fonts.css"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden}#view{width:100%;height:100%;display:block}#miniOverlay{position:fixed;inset:0;pointer-events:none;display:grid;place-items:center}.panel{pointer-events:auto}#miniHud{display:none}.fixture-nav{position:fixed;top:8px;left:8px;display:flex;gap:8px;z-index:1000;background:white;padding:6px}.fixture-nav button{min-height:40px}</style></head><body><canvas id="view"></canvas><div id="miniHud"></div><div id="miniOverlay"></div><nav class="fixture-nav" aria-label="테스트 상태"><button data-state="workshop">연습</button><button data-state="empty">빈손</button><button data-state="combat">교전</button><button data-state="result">결과</button><button data-audit>HUD 검사</button><output id="hud-audit" role="status"></output></nav><script type="module">
 import '/src/styles/style.css';
 import * as THREE from 'three';
 import {BattleRoyaleGame,demoBattleArt} from '/src/game/minigames/battleRoyale.js';
@@ -7,8 +7,8 @@ import {npcLook} from '/src/game/character.js';
 const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('#view'),antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);
 const game=new BattleRoyaleGame({ctx:{renderer,save:{look:npcLook({})}},onEnd:()=>{},onFloat:()=>{}});game.setPlayer(npcLook({}));game.resize(innerWidth/innerHeight);
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);game.resize(innerWidth/innerHeight);});
-const sent=[],art=demoBattleArt();let storage={pistol:{revision:1,art},rifle:{revision:1,art}};
-function client(){return{want:true,artworks:async()=>({items:storage}),history:async()=>({items:[]}),saveArtwork:async(category,value,revision)=>{storage={...storage,[category]:{revision:revision+1,art:value}};return{items:storage}},mine:async()=>null,create:async()=>{game.connection='online';game.receiveBattle(frame('waiting'));},practice:async()=>{const r=frame('countdown');r.id='bot-fixture';r.practice=true;r.duration=480;r.countdown=3;r.players=[r.players[0],...Array.from({length:7},(_,i)=>({...r.players[1],id:'bot'+i,name:'[BOT] 연습봇 '+(i+1),bot:true,x:15+i*4,z:55,weapon:null}))];game.connection='online';game.receiveBattle(r);},leave:async()=>{},input:i=>{sent.push(i);return sent.length},send:i=>sent.push(i),chat:text=>sent.push({t:'chat',text}),action:(...a)=>sent.push(a)}}
+const sent=[],art=demoBattleArt();const storage={pistol:{revision:1,art},rifle:{revision:1,art}};
+function client(){return{want:true,artworks:async()=>({items:storage}),history:async()=>({items:[]}),mine:async()=>null,create:async()=>{game.connection='online';game.receiveBattle(frame('waiting'));},practice:async()=>{const r=frame('countdown');r.id='bot-fixture';r.practice=true;r.duration=480;r.countdown=3;r.players=[r.players[0],...Array.from({length:7},(_,i)=>({...r.players[1],id:'bot'+i,name:'[BOT] 연습봇 '+(i+1),bot:true,x:15+i*4,z:55,weapon:null}))];game.connection='online';game.receiveBattle(r);},leave:async()=>{},input:i=>{sent.push(i);return sent.length},send:i=>sent.push(i),chat:text=>sent.push({t:'chat',text}),action:(...a)=>sent.push(a)}}
 game.makeClient=()=>client();
 function frame(state='playing'){
  const gun={id:'g1',category:'rifle',magazine:18};
@@ -17,7 +17,7 @@ function frame(state='playing'){
 }
 async function select(state){
  if(state==='workshop'){await game.openWorkshop();return}
- game.editor?.dispose();game.editor=null;game.client=client();game.connection='online';game.firstPerson=false;game.localMenu=false;game.resultKey=null;
+ game.client=client();game.connection='online';game.firstPerson=false;game.localMenu=false;game.resultKey=null;
  const room=frame();
  if(state!=='empty'){const me=room.players[0];me.hp=65;me.weapon={id:'g1',category:'rifle',magazine:18};me.guns=[me.weapon,null];me.ammo.rifle=72;me.heals=1;room.elapsed=180;room.zone=[33.75,7,45];room.zoneCenter=[4,-6];room.nextZone={x:12,z:4,radius:16.5,in:45};room.supplyIn=22.5}
  if(state==='combat')room.events=[{type:'elimination',id:1,killer:'참가자 b',victim:'참가자 c',weapon:'rifle',cause:'combat'}];
@@ -27,7 +27,19 @@ async function select(state){
  game.receiveBattle(room);
  if(state==='team-chat')game.battleChat.accept({t:'chat',message:{id:1,sender:'참가자 b',senderTeam:1,text:'같이 안전지대로 가요',scope:'team',team:1}});
 }
-document.querySelector('nav').onclick=e=>{const state=e.target.dataset.state;if(state)select(state)};
+document.querySelector('nav').onclick=e=>{
+ const state=e.target.dataset.state;if(state){document.querySelector('#hud-audit').textContent='';select(state);return;}
+ if(!e.target.hasAttribute('data-audit'))return;
+ const hud=document.querySelector('.battle-hud'),report={viewport:[innerWidth,innerHeight],layout:hud?.dataset.hudLayout,failures:[]};
+ if(!hud)report.failures.push('경기 HUD가 없습니다.');
+ const rect=selector=>{const el=hud?.querySelector(selector);if(!el||!el.getClientRects().length||getComputedStyle(el).visibility==='hidden')return null;return el.getBoundingClientRect();};
+ const pairs=[['.battle-health','.battle-inventory'],['.battle-pickup','.battle-health'],['.battle-pickup','.battle-inventory'],['.battle-top','.battle-minimap']];
+ for(const [a,b]of pairs){const x=rect(a),y=rect(b);if(x&&y&&x.left<y.right&&x.right>y.left&&x.top<y.bottom&&x.bottom>y.top)report.failures.push(a+' / '+b+' 겹침');}
+ for(const name of ['.battle-health','.battle-inventory','.battle-minimap']){const r=rect(name);if(r&&(r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1))report.failures.push(name+' 화면 밖');}
+ const hp=hud?.querySelector('[data-hp]')?.textContent,ammo=hud?.querySelector('.battle-ammo')?.textContent;
+ if(!hp?.includes('/ 100'))report.failures.push('체력 갱신 없음');if(!ammo?.trim())report.failures.push('탄약 갱신 없음');
+ document.querySelector('#hud-audit').textContent=JSON.stringify({...report,passed:!report.failures.length});
+};
 const keys=new Set();addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Escape')game.handleEscape();else game.keyDown(e.code)});addEventListener('keyup',e=>keys.delete(e.code));
 const canvas=document.querySelector('#view');canvas.addEventListener('pointermove',e=>game.pointer(e,innerWidth,innerHeight));canvas.addEventListener('pointerdown',e=>{if(e.button===2)game.secondaryDown();else game.pointerDown(e,innerWidth,innerHeight)});addEventListener('pointerup',e=>game.pointerUp(e));canvas.addEventListener('contextmenu',e=>e.preventDefault());
 let previous=performance.now();function draw(now){const dt=Math.min(.05,(now-previous)/1000);previous=now;game.update(dt,now/1000,keys);game.renderScene(renderer);requestAnimationFrame(draw)}requestAnimationFrame(draw);

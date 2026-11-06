@@ -28,9 +28,10 @@ class BattlePostgresTest {
     BattleMatch match(){
         BattleMatch r=new BattleMatch(0,new Random(1));for(int i=0;i<4;i++){UUID id=player();r.join(id,"p",mapper.readTree("{}"),null,0);r.attach(id,"s"+i,0);}r.start(0);return r;
     }
-    @Test void artworkRevisionRejectsLostUpdatesAndBankIsCompactCosmeticOnly(){
-        UUID id=player();store.saveArt(id,"rifle",art(),0);store.saveArt(id,"rifle",art(),1);
-        assertThatThrownBy(()->store.saveArt(id,"rifle",art(),1)).isInstanceOf(IllegalArgumentException.class);
+    @Test void archivedArtworkRemainsAccountScopedAndCompactCosmeticOnly(){
+        UUID id=player();
+        sql.update("INSERT INTO battle_artworks(player_id,category_id,revision,art_data) VALUES(?,?,?,?)",id,"rifle",2,art().toString());
+        assertThat(mapper.valueToTree(store.artworks(player())).isEmpty()).isTrue();
         JsonNode bank=store.bank(id);assertThat(bank.path("rifle").path("revision").asInt()).isEqualTo(2);
         assertThat(Base64.getDecoder().decode(bank.path("rifle").path("art").path("pixels64").asText())).hasSize(64*40*4);
         assertThat(bank.path("rifle").path("art").has("damage")).isFalse();
@@ -183,18 +184,6 @@ class BattlePostgresTest {
         assertThat(sql.queryForObject("SELECT match_elapsed_seconds FROM battle_practice_results WHERE player_id=?",Double.class,me)).isEqualTo(201.5);
     }
 
-    @Test void concurrentArtworkEditsHaveExactlyOneWinnerAndRemainAccountScoped() throws Exception {
-        UUID owner=player(),other=player();store.saveArt(owner,"rifle",art(),0);
-        var ready=new java.util.concurrent.CountDownLatch(2);var go=new java.util.concurrent.CountDownLatch(1);
-        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
-            java.util.concurrent.Callable<Boolean> edit=()->{ready.countDown();go.await();try{store.saveArt(owner,"rifle",art(),1);return true;}catch(IllegalArgumentException conflict){return false;}};
-            var a=pool.submit(edit);var b=pool.submit(edit);assertThat(ready.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();go.countDown();
-            assertThat(java.util.List.of(a.get(10,java.util.concurrent.TimeUnit.SECONDS),b.get(10,java.util.concurrent.TimeUnit.SECONDS))).containsExactlyInAnyOrder(true,false);
-        }
-        assertThat(mapper.valueToTree(store.artworks(owner)).path("rifle").path("revision").asInt()).isEqualTo(2);
-        assertThat(mapper.valueToTree(store.artworks(other)).isEmpty()).isTrue();
-    }
-
     class Browser {
         final java.net.CookieManager cookies=new java.net.CookieManager(null,java.net.CookiePolicy.ACCEPT_ALL);
         final java.net.http.HttpClient http=java.net.http.HttpClient.newBuilder().cookieHandler(cookies).build();
@@ -214,14 +203,11 @@ class BattlePostgresTest {
             call("POST","/auth/signup",credentials,201);call("POST","/auth/login",credentials,200);csrf();
         }
     }
-    @Test void realSessionsRequireCsrfAndReturnValidationInsteadOf500WithoutLeakingOtherAccounts() throws Exception {
+    @Test void retiredArtworkEndpointRejectsEditsAndLeavesCollectionsUnchanged() throws Exception {
         Browser anonymous=new Browser();anonymous.call("GET","/survival/battle/artworks",null,401);
-        Browser owner=new Browser(),other=new Browser();owner.login();other.login();
-        var payload=Map.of("art",art(),"revision",0);String token=owner.token;owner.token=null;
-        owner.call("PUT","/survival/battle/artworks/rifle",payload,403);owner.token=token;
-        assertThat(owner.call("PUT","/survival/battle/artworks/rifle",payload,200).path("items").path("rifle").path("revision").asInt()).isEqualTo(1);
-        assertThat(owner.call("PUT","/survival/battle/artworks/rifle",payload,400).path("code").asText()).isEqualTo("BATTLE_INVALID_REQUEST");
-        assertThat(other.call("GET","/survival/battle/artworks",null,200).path("items").isEmpty()).isTrue();
-        owner.call("PUT","/survival/battle/artworks/unknown",payload,400);
+        Browser owner=new Browser();owner.login();
+        var payload=Map.of("art",art(),"revision",0);
+        owner.call("PUT","/survival/battle/artworks/rifle",payload,410);
+        assertThat(owner.call("GET","/survival/battle/artworks",null,200).path("items").isEmpty()).isTrue();
     }
 }

@@ -1,0 +1,4328 @@
+{
+  "schema": 1,
+  "id": "bow",
+  "sourceGlb": "frontend/public/fps-assets/dongle-bow-v2.glb",
+  "reference": "assets/fps/blueprints/bow.png",
+  "referenceSha": "220580e06e0f09ae319532cb3596d8acdc34049ba9a3cd037bd1e211fabe63f6",
+  "blend": "assets/fps/dongle-bow-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-bow-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      50,
+      3,
+      575,
+      985
+    ]
+  },
+  "secondaryPanels": [
+    [
+      674,
+      146,
+      109,
+      540
+    ],
+    [
+      884,
+      250,
+      570,
+      151
+    ],
+    [
+      924,
+      442,
+      520,
+      539
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      270,
+      496
+    ],
+    "zAtOrigin": -0.24,
+    "yAtOrigin": 0,
+    "unitsPerPixel": [
+      -0.00022413793103448276,
+      0.0010096153846153846
+    ],
+    "lowerUnitsPerPixel": 0.000990566037735849,
+    "note": "Separate upper/lower vertical registration fits both exact original string endpoints. Long axis is vertical. Depth is inferred from front/top panels; horizontal side width is constrained by the old string and arrow rest."
+  },
+  "materials": {
+    "jade": {
+      "color": [
+        0.15,
+        0.33,
+        0.19
+      ],
+      "metallic": 0.15,
+      "roughness": 0.37
+    },
+    "jadeLight": {
+      "color": [
+        0.27,
+        0.43,
+        0.25
+      ],
+      "metallic": 0.12,
+      "roughness": 0.4
+    },
+    "brass": {
+      "color": [
+        0.82,
+        0.46,
+        0.12
+      ],
+      "metallic": 0.62,
+      "roughness": 0.32
+    },
+    "wood": {
+      "color": [
+        0.3,
+        0.09,
+        0.035
+      ],
+      "roughness": 0.45
+    },
+    "grain": {
+      "color": [
+        0.41,
+        0.15,
+        0.055
+      ],
+      "roughness": 0.47
+    },
+    "leather": {
+      "color": [
+        0.24,
+        0.105,
+        0.035
+      ],
+      "roughness": 0.68
+    },
+    "amber": {
+      "color": [
+        1,
+        0.52,
+        0.03
+      ],
+      "emission": [
+        1,
+        0.32,
+        0.01
+      ],
+      "roughness": 0.25
+    },
+    "cream": {
+      "color": [
+        0.81,
+        0.69,
+        0.4
+      ],
+      "roughness": 0.5
+    }
+  },
+  "partrecipes": {
+    "curved upper walnut branch": {
+      "owner": "laminated limb upper",
+      "kind": "contour",
+      "material": "wood",
+      "materialRegion": "wood",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          219,
+          420
+        ],
+        [
+          220,
+          333
+        ],
+        [
+          236,
+          282
+        ],
+        [
+          261,
+          230
+        ],
+        [
+          298,
+          190
+        ],
+        [
+          341,
+          157
+        ],
+        [
+          382,
+          138
+        ],
+        [
+          446,
+          121
+        ],
+        [
+          493,
+          113
+        ],
+        [
+          515,
+          94
+        ],
+        [
+          518,
+          75
+        ],
+        [
+          505,
+          58
+        ],
+        [
+          520,
+          51
+        ],
+        [
+          548,
+          65
+        ],
+        [
+          558,
+          91
+        ],
+        [
+          554,
+          118
+        ],
+        [
+          535,
+          142
+        ],
+        [
+          501,
+          160
+        ],
+        [
+          441,
+          176
+        ],
+        [
+          395,
+          194
+        ],
+        [
+          359,
+          218
+        ],
+        [
+          334,
+          249
+        ],
+        [
+          314,
+          285
+        ],
+        [
+          307,
+          329
+        ],
+        [
+          311,
+          420
+        ]
+      ],
+      "depth": 0.044,
+      "x": 0.028,
+      "bevel": 0.004,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved lower walnut branch": {
+      "owner": "laminated limb lower",
+      "kind": "contour",
+      "material": "wood",
+      "materialRegion": "wood",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          217,
+          550
+        ],
+        [
+          216,
+          636
+        ],
+        [
+          227,
+          688
+        ],
+        [
+          246,
+          736
+        ],
+        [
+          276,
+          777
+        ],
+        [
+          315,
+          813
+        ],
+        [
+          360,
+          838
+        ],
+        [
+          413,
+          854
+        ],
+        [
+          464,
+          867
+        ],
+        [
+          507,
+          880
+        ],
+        [
+          523,
+          900
+        ],
+        [
+          512,
+          919
+        ],
+        [
+          499,
+          931
+        ],
+        [
+          517,
+          946
+        ],
+        [
+          549,
+          932
+        ],
+        [
+          565,
+          907
+        ],
+        [
+          559,
+          880
+        ],
+        [
+          541,
+          850
+        ],
+        [
+          510,
+          830
+        ],
+        [
+          470,
+          816
+        ],
+        [
+          420,
+          800
+        ],
+        [
+          376,
+          783
+        ],
+        [
+          344,
+          758
+        ],
+        [
+          322,
+          724
+        ],
+        [
+          309,
+          681
+        ],
+        [
+          307,
+          636
+        ],
+        [
+          310,
+          550
+        ]
+      ],
+      "depth": 0.044,
+      "x": 0.028,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "sage wrapped center": {
+      "owner": "compact wrapped grip",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          216,
+          403
+        ],
+        [
+          306,
+          403
+        ],
+        [
+          312,
+          423
+        ],
+        [
+          309,
+          545
+        ],
+        [
+          301,
+          559
+        ],
+        [
+          214,
+          558
+        ],
+        [
+          207,
+          546
+        ],
+        [
+          208,
+          426
+        ]
+      ],
+      "depth": 0.042,
+      "x": 0.031,
+      "bevel": 0.005,
+      "originalNodeIndex": 21,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded upper gold cap": {
+      "owner": "brass tip upper",
+      "kind": "ellipsoid",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        560,
+        80
+      ],
+      "radii": [
+        62,
+        71
+      ],
+      "depth": 0.048,
+      "x": 0,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded lower gold cap": {
+      "owner": "brass tip lower",
+      "kind": "ellipsoid",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        560,
+        920
+      ],
+      "radii": [
+        62,
+        64
+      ],
+      "depth": 0.048,
+      "x": 0,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper diagonal sage band": {
+      "owner": "ivory laminate upper",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          238,
+          261
+        ],
+        [
+          265,
+          215
+        ],
+        [
+          329,
+          286
+        ],
+        [
+          319,
+          327
+        ],
+        [
+          275,
+          297
+        ]
+      ],
+      "depth": 0.05,
+      "x": 0.028,
+      "bevel": 0.003,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower diagonal sage band": {
+      "owner": "ivory laminate lower",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          230,
+          717
+        ],
+        [
+          246,
+          750
+        ],
+        [
+          329,
+          697
+        ],
+        [
+          316,
+          653
+        ],
+        [
+          277,
+          686
+        ]
+      ],
+      "depth": 0.05,
+      "x": 0.028,
+      "bevel": 0.003,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper binding trim -1": {
+      "owner": "ivory laminate upper",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          237,
+          267
+        ],
+        [
+          266,
+          278
+        ],
+        [
+          296,
+          302
+        ],
+        [
+          320,
+          327
+        ]
+      ],
+      "radius": 0.0022,
+      "x": 0.0020000000000000018,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper binding edge -1": {
+      "owner": "ivory laminate upper",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          268,
+          215
+        ],
+        [
+          290,
+          241
+        ],
+        [
+          313,
+          267
+        ],
+        [
+          329,
+          285
+        ]
+      ],
+      "radius": 0.0022,
+      "x": 0.0020000000000000018,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower binding trim -1": {
+      "owner": "ivory laminate lower",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          231,
+          719
+        ],
+        [
+          263,
+          699
+        ],
+        [
+          292,
+          677
+        ],
+        [
+          316,
+          654
+        ]
+      ],
+      "radius": 0.0022,
+      "x": 0.0020000000000000018,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower binding edge -1": {
+      "owner": "ivory laminate lower",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          247,
+          749
+        ],
+        [
+          274,
+          729
+        ],
+        [
+          302,
+          713
+        ],
+        [
+          329,
+          697
+        ]
+      ],
+      "radius": 0.0022,
+      "x": 0.0020000000000000018,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper walnut grain -1 0": {
+      "owner": "laminated limb upper",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          241,
+          374
+        ],
+        [
+          247,
+          319
+        ],
+        [
+          274,
+          250
+        ],
+        [
+          328,
+          196
+        ],
+        [
+          396,
+          163
+        ],
+        [
+          477,
+          140
+        ],
+        [
+          526,
+          112
+        ]
+      ],
+      "radius": 0.0011,
+      "x": 0.006999999999999999,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower walnut grain -1 0": {
+      "owner": "laminated limb lower",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          239,
+          603
+        ],
+        [
+          245,
+          664
+        ],
+        [
+          275,
+          737
+        ],
+        [
+          329,
+          794
+        ],
+        [
+          405,
+          830
+        ],
+        [
+          479,
+          852
+        ],
+        [
+          535,
+          893
+        ]
+      ],
+      "radius": 0.0011,
+      "x": 0.006999999999999999,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper walnut grain -1 1": {
+      "owner": "laminated limb upper",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          259,
+          374
+        ],
+        [
+          265,
+          319
+        ],
+        [
+          292,
+          250
+        ],
+        [
+          346,
+          196
+        ],
+        [
+          414,
+          163
+        ],
+        [
+          490,
+          140
+        ],
+        [
+          533,
+          112
+        ]
+      ],
+      "radius": 0.0011,
+      "x": 0.006999999999999999,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower walnut grain -1 1": {
+      "owner": "laminated limb lower",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          257,
+          603
+        ],
+        [
+          263,
+          664
+        ],
+        [
+          293,
+          737
+        ],
+        [
+          347,
+          794
+        ],
+        [
+          423,
+          830
+        ],
+        [
+          492,
+          852
+        ],
+        [
+          540,
+          893
+        ]
+      ],
+      "radius": 0.0011,
+      "x": 0.006999999999999999,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper walnut grain -1 2": {
+      "owner": "laminated limb upper",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          277,
+          374
+        ],
+        [
+          283,
+          319
+        ],
+        [
+          310,
+          250
+        ],
+        [
+          364,
+          196
+        ],
+        [
+          432,
+          163
+        ],
+        [
+          503,
+          140
+        ],
+        [
+          540,
+          112
+        ]
+      ],
+      "radius": 0.0011,
+      "x": 0.006999999999999999,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower walnut grain -1 2": {
+      "owner": "laminated limb lower",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          275,
+          603
+        ],
+        [
+          281,
+          664
+        ],
+        [
+          311,
+          737
+        ],
+        [
+          365,
+          794
+        ],
+        [
+          441,
+          830
+        ],
+        [
+          505,
+          852
+        ],
+        [
+          545,
+          893
+        ]
+      ],
+      "radius": 0.0011,
+      "x": 0.006999999999999999,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cap leaf -1 True 0": {
+      "owner": "brass tip upper",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          559.7102684347132,
+          103.34019066302324
+        ],
+        [
+          559.366535709153,
+          97.46791604987601
+        ],
+        [
+          558.4627186879528,
+          92.00332442973178
+        ],
+        [
+          555.6594748267371,
+          85.88049217921258
+        ],
+        [
+          550.6945039401822,
+          81.33117189931318
+        ],
+        [
+          545.7721599005546,
+          78.79164912164347
+        ],
+        [
+          540.2897315652868,
+          76.65980933697676
+        ],
+        [
+          540.633464290847,
+          82.53208395012399
+        ],
+        [
+          541.5372813120472,
+          87.99667557026822
+        ],
+        [
+          544.3405251732629,
+          94.11950782078742
+        ],
+        [
+          549.3054960598178,
+          98.66882810068682
+        ],
+        [
+          554.2278400994454,
+          101.20835087835653
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.027,
+      "bevel": 0.001,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cap leaf -1 True 1": {
+      "owner": "brass tip upper",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          568.8328361724829,
+          84.4586672789669
+        ],
+        [
+          572.3529580529305,
+          79.74586521802392
+        ],
+        [
+          575.1820672407586,
+          74.98406009957264
+        ],
+        [
+          576.9824649062284,
+          68.49516041167392
+        ],
+        [
+          576.1157983027723,
+          61.817126276399144
+        ],
+        [
+          573.9869874114545,
+          56.703731027470255
+        ],
+        [
+          571.1671638275171,
+          51.5413327210331
+        ],
+        [
+          567.6470419470695,
+          56.25413478197609
+        ],
+        [
+          564.8179327592414,
+          61.01593990042735
+        ],
+        [
+          563.0175350937716,
+          67.50483958832608
+        ],
+        [
+          563.8842016972277,
+          74.18287372360086
+        ],
+        [
+          566.0130125885455,
+          79.29626897252975
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.027,
+      "bevel": 0.001,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cap leaf -1 True 2": {
+      "owner": "brass tip upper",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          578.5043392957717,
+          101.83637549984212
+        ],
+        [
+          584.232747458431,
+          100.49955043992838
+        ],
+        [
+          589.4642085982014,
+          98.68008317563518
+        ],
+        [
+          595.0214926362967,
+          94.87694696543016
+        ],
+        [
+          598.6607371615839,
+          89.21098277576148
+        ],
+        [
+          600.3266724443506,
+          83.92862474014942
+        ],
+        [
+          601.4956607042283,
+          78.16362450015788
+        ],
+        [
+          595.767252541569,
+          79.50044956007162
+        ],
+        [
+          590.5357914017986,
+          81.31991682436482
+        ],
+        [
+          584.9785073637033,
+          85.12305303456984
+        ],
+        [
+          581.3392628384161,
+          90.78901722423852
+        ],
+        [
+          579.6733275556494,
+          96.07137525985058
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.027,
+      "bevel": 0.001,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cap leaf -1 False 0": {
+      "owner": "brass tip lower",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          559.7102684347132,
+          943.3401906630232
+        ],
+        [
+          559.366535709153,
+          937.467916049876
+        ],
+        [
+          558.4627186879528,
+          932.0033244297317
+        ],
+        [
+          555.6594748267371,
+          925.8804921792125
+        ],
+        [
+          550.6945039401822,
+          921.3311718993132
+        ],
+        [
+          545.7721599005546,
+          918.7916491216434
+        ],
+        [
+          540.2897315652868,
+          916.6598093369768
+        ],
+        [
+          540.633464290847,
+          922.532083950124
+        ],
+        [
+          541.5372813120472,
+          927.9966755702683
+        ],
+        [
+          544.3405251732629,
+          934.1195078207875
+        ],
+        [
+          549.3054960598178,
+          938.6688281006868
+        ],
+        [
+          554.2278400994454,
+          941.2083508783566
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.027,
+      "bevel": 0.001,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cap leaf -1 False 1": {
+      "owner": "brass tip lower",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          568.8328361724829,
+          924.4586672789669
+        ],
+        [
+          572.3529580529305,
+          919.7458652180239
+        ],
+        [
+          575.1820672407586,
+          914.9840600995727
+        ],
+        [
+          576.9824649062284,
+          908.495160411674
+        ],
+        [
+          576.1157983027723,
+          901.8171262763991
+        ],
+        [
+          573.9869874114545,
+          896.7037310274702
+        ],
+        [
+          571.1671638275171,
+          891.5413327210331
+        ],
+        [
+          567.6470419470695,
+          896.2541347819761
+        ],
+        [
+          564.8179327592414,
+          901.0159399004273
+        ],
+        [
+          563.0175350937716,
+          907.504839588326
+        ],
+        [
+          563.8842016972277,
+          914.1828737236009
+        ],
+        [
+          566.0130125885455,
+          919.2962689725298
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.027,
+      "bevel": 0.001,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cap leaf -1 False 2": {
+      "owner": "brass tip lower",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          578.5043392957717,
+          941.8363754998421
+        ],
+        [
+          584.232747458431,
+          940.4995504399285
+        ],
+        [
+          589.4642085982014,
+          938.6800831756352
+        ],
+        [
+          595.0214926362967,
+          934.8769469654302
+        ],
+        [
+          598.6607371615839,
+          929.2109827757615
+        ],
+        [
+          600.3266724443506,
+          923.9286247401494
+        ],
+        [
+          601.4956607042283,
+          918.1636245001579
+        ],
+        [
+          595.767252541569,
+          919.5004495600715
+        ],
+        [
+          590.5357914017986,
+          921.3199168243648
+        ],
+        [
+          584.9785073637033,
+          925.1230530345698
+        ],
+        [
+          581.3392628384161,
+          930.7890172242385
+        ],
+        [
+          579.6733275556494,
+          936.0713752598506
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.027,
+      "bevel": 0.001,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper binding trim 1": {
+      "owner": "ivory laminate upper",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          237,
+          267
+        ],
+        [
+          266,
+          278
+        ],
+        [
+          296,
+          302
+        ],
+        [
+          320,
+          327
+        ]
+      ],
+      "radius": 0.0022,
+      "x": 0.054,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper binding edge 1": {
+      "owner": "ivory laminate upper",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          268,
+          215
+        ],
+        [
+          290,
+          241
+        ],
+        [
+          313,
+          267
+        ],
+        [
+          329,
+          285
+        ]
+      ],
+      "radius": 0.0022,
+      "x": 0.054,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower binding trim 1": {
+      "owner": "ivory laminate lower",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          231,
+          719
+        ],
+        [
+          263,
+          699
+        ],
+        [
+          292,
+          677
+        ],
+        [
+          316,
+          654
+        ]
+      ],
+      "radius": 0.0022,
+      "x": 0.054,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower binding edge 1": {
+      "owner": "ivory laminate lower",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          247,
+          749
+        ],
+        [
+          274,
+          729
+        ],
+        [
+          302,
+          713
+        ],
+        [
+          329,
+          697
+        ]
+      ],
+      "radius": 0.0022,
+      "x": 0.054,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper walnut grain 1 0": {
+      "owner": "laminated limb upper",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          241,
+          374
+        ],
+        [
+          247,
+          319
+        ],
+        [
+          274,
+          250
+        ],
+        [
+          328,
+          196
+        ],
+        [
+          396,
+          163
+        ],
+        [
+          477,
+          140
+        ],
+        [
+          526,
+          112
+        ]
+      ],
+      "radius": 0.0011,
+      "x": 0.049,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower walnut grain 1 0": {
+      "owner": "laminated limb lower",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          239,
+          603
+        ],
+        [
+          245,
+          664
+        ],
+        [
+          275,
+          737
+        ],
+        [
+          329,
+          794
+        ],
+        [
+          405,
+          830
+        ],
+        [
+          479,
+          852
+        ],
+        [
+          535,
+          893
+        ]
+      ],
+      "radius": 0.0011,
+      "x": 0.049,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper walnut grain 1 1": {
+      "owner": "laminated limb upper",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          259,
+          374
+        ],
+        [
+          265,
+          319
+        ],
+        [
+          292,
+          250
+        ],
+        [
+          346,
+          196
+        ],
+        [
+          414,
+          163
+        ],
+        [
+          490,
+          140
+        ],
+        [
+          533,
+          112
+        ]
+      ],
+      "radius": 0.0011,
+      "x": 0.049,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower walnut grain 1 1": {
+      "owner": "laminated limb lower",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          257,
+          603
+        ],
+        [
+          263,
+          664
+        ],
+        [
+          293,
+          737
+        ],
+        [
+          347,
+          794
+        ],
+        [
+          423,
+          830
+        ],
+        [
+          492,
+          852
+        ],
+        [
+          540,
+          893
+        ]
+      ],
+      "radius": 0.0011,
+      "x": 0.049,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper walnut grain 1 2": {
+      "owner": "laminated limb upper",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          277,
+          374
+        ],
+        [
+          283,
+          319
+        ],
+        [
+          310,
+          250
+        ],
+        [
+          364,
+          196
+        ],
+        [
+          432,
+          163
+        ],
+        [
+          503,
+          140
+        ],
+        [
+          540,
+          112
+        ]
+      ],
+      "radius": 0.0011,
+      "x": 0.049,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower walnut grain 1 2": {
+      "owner": "laminated limb lower",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          275,
+          603
+        ],
+        [
+          281,
+          664
+        ],
+        [
+          311,
+          737
+        ],
+        [
+          365,
+          794
+        ],
+        [
+          441,
+          830
+        ],
+        [
+          505,
+          852
+        ],
+        [
+          545,
+          893
+        ]
+      ],
+      "radius": 0.0011,
+      "x": 0.049,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cap leaf 1 True 0": {
+      "owner": "brass tip upper",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          559.7102684347132,
+          103.34019066302324
+        ],
+        [
+          559.366535709153,
+          97.46791604987601
+        ],
+        [
+          558.4627186879528,
+          92.00332442973178
+        ],
+        [
+          555.6594748267371,
+          85.88049217921258
+        ],
+        [
+          550.6945039401822,
+          81.33117189931318
+        ],
+        [
+          545.7721599005546,
+          78.79164912164347
+        ],
+        [
+          540.2897315652868,
+          76.65980933697676
+        ],
+        [
+          540.633464290847,
+          82.53208395012399
+        ],
+        [
+          541.5372813120472,
+          87.99667557026822
+        ],
+        [
+          544.3405251732629,
+          94.11950782078742
+        ],
+        [
+          549.3054960598178,
+          98.66882810068682
+        ],
+        [
+          554.2278400994454,
+          101.20835087835653
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.027,
+      "bevel": 0.001,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cap leaf 1 True 1": {
+      "owner": "brass tip upper",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          568.8328361724829,
+          84.4586672789669
+        ],
+        [
+          572.3529580529305,
+          79.74586521802392
+        ],
+        [
+          575.1820672407586,
+          74.98406009957264
+        ],
+        [
+          576.9824649062284,
+          68.49516041167392
+        ],
+        [
+          576.1157983027723,
+          61.817126276399144
+        ],
+        [
+          573.9869874114545,
+          56.703731027470255
+        ],
+        [
+          571.1671638275171,
+          51.5413327210331
+        ],
+        [
+          567.6470419470695,
+          56.25413478197609
+        ],
+        [
+          564.8179327592414,
+          61.01593990042735
+        ],
+        [
+          563.0175350937716,
+          67.50483958832608
+        ],
+        [
+          563.8842016972277,
+          74.18287372360086
+        ],
+        [
+          566.0130125885455,
+          79.29626897252975
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.027,
+      "bevel": 0.001,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cap leaf 1 True 2": {
+      "owner": "brass tip upper",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_upper",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          578.5043392957717,
+          101.83637549984212
+        ],
+        [
+          584.232747458431,
+          100.49955043992838
+        ],
+        [
+          589.4642085982014,
+          98.68008317563518
+        ],
+        [
+          595.0214926362967,
+          94.87694696543016
+        ],
+        [
+          598.6607371615839,
+          89.21098277576148
+        ],
+        [
+          600.3266724443506,
+          83.92862474014942
+        ],
+        [
+          601.4956607042283,
+          78.16362450015788
+        ],
+        [
+          595.767252541569,
+          79.50044956007162
+        ],
+        [
+          590.5357914017986,
+          81.31991682436482
+        ],
+        [
+          584.9785073637033,
+          85.12305303456984
+        ],
+        [
+          581.3392628384161,
+          90.78901722423852
+        ],
+        [
+          579.6733275556494,
+          96.07137525985058
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.027,
+      "bevel": 0.001,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_upper",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cap leaf 1 False 0": {
+      "owner": "brass tip lower",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          559.7102684347132,
+          943.3401906630232
+        ],
+        [
+          559.366535709153,
+          937.467916049876
+        ],
+        [
+          558.4627186879528,
+          932.0033244297317
+        ],
+        [
+          555.6594748267371,
+          925.8804921792125
+        ],
+        [
+          550.6945039401822,
+          921.3311718993132
+        ],
+        [
+          545.7721599005546,
+          918.7916491216434
+        ],
+        [
+          540.2897315652868,
+          916.6598093369768
+        ],
+        [
+          540.633464290847,
+          922.532083950124
+        ],
+        [
+          541.5372813120472,
+          927.9966755702683
+        ],
+        [
+          544.3405251732629,
+          934.1195078207875
+        ],
+        [
+          549.3054960598178,
+          938.6688281006868
+        ],
+        [
+          554.2278400994454,
+          941.2083508783566
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.027,
+      "bevel": 0.001,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cap leaf 1 False 1": {
+      "owner": "brass tip lower",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          568.8328361724829,
+          924.4586672789669
+        ],
+        [
+          572.3529580529305,
+          919.7458652180239
+        ],
+        [
+          575.1820672407586,
+          914.9840600995727
+        ],
+        [
+          576.9824649062284,
+          908.495160411674
+        ],
+        [
+          576.1157983027723,
+          901.8171262763991
+        ],
+        [
+          573.9869874114545,
+          896.7037310274702
+        ],
+        [
+          571.1671638275171,
+          891.5413327210331
+        ],
+        [
+          567.6470419470695,
+          896.2541347819761
+        ],
+        [
+          564.8179327592414,
+          901.0159399004273
+        ],
+        [
+          563.0175350937716,
+          907.504839588326
+        ],
+        [
+          563.8842016972277,
+          914.1828737236009
+        ],
+        [
+          566.0130125885455,
+          919.2962689725298
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.027,
+      "bevel": 0.001,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cap leaf 1 False 2": {
+      "owner": "brass tip lower",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bow_limb_lower",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          578.5043392957717,
+          941.8363754998421
+        ],
+        [
+          584.232747458431,
+          940.4995504399285
+        ],
+        [
+          589.4642085982014,
+          938.6800831756352
+        ],
+        [
+          595.0214926362967,
+          934.8769469654302
+        ],
+        [
+          598.6607371615839,
+          929.2109827757615
+        ],
+        [
+          600.3266724443506,
+          923.9286247401494
+        ],
+        [
+          601.4956607042283,
+          918.1636245001579
+        ],
+        [
+          595.767252541569,
+          919.5004495600715
+        ],
+        [
+          590.5357914017986,
+          921.3199168243648
+        ],
+        [
+          584.9785073637033,
+          925.1230530345698
+        ],
+        [
+          581.3392628384161,
+          930.7890172242385
+        ],
+        [
+          579.6733275556494,
+          936.0713752598506
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.027,
+      "bevel": 0.001,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bow_limb_lower",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "ivory grip knot 391 -8": {
+      "owner": "grip binding",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          212,
+          383
+        ],
+        [
+          233,
+          381
+        ],
+        [
+          263,
+          384
+        ],
+        [
+          291,
+          382
+        ],
+        [
+          312,
+          383
+        ]
+      ],
+      "radius": 0.004,
+      "x": 0.034,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "ivory grip knot 391 0": {
+      "owner": "grip binding",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          212,
+          391
+        ],
+        [
+          233,
+          389
+        ],
+        [
+          263,
+          392
+        ],
+        [
+          291,
+          390
+        ],
+        [
+          312,
+          391
+        ]
+      ],
+      "radius": 0.004,
+      "x": 0.034,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "ivory grip knot 391 8": {
+      "owner": "grip binding",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          212,
+          399
+        ],
+        [
+          233,
+          397
+        ],
+        [
+          263,
+          400
+        ],
+        [
+          291,
+          398
+        ],
+        [
+          312,
+          399
+        ]
+      ],
+      "radius": 0.004,
+      "x": 0.034,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "ivory grip knot 575 -8": {
+      "owner": "grip binding.001",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          212,
+          567
+        ],
+        [
+          233,
+          565
+        ],
+        [
+          263,
+          568
+        ],
+        [
+          291,
+          566
+        ],
+        [
+          312,
+          567
+        ]
+      ],
+      "radius": 0.004,
+      "x": 0.034,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "ivory grip knot 575 0": {
+      "owner": "grip binding.001",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          212,
+          575
+        ],
+        [
+          233,
+          573
+        ],
+        [
+          263,
+          576
+        ],
+        [
+          291,
+          574
+        ],
+        [
+          312,
+          575
+        ]
+      ],
+      "radius": 0.004,
+      "x": 0.034,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "ivory grip knot 575 8": {
+      "owner": "grip binding.001",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          212,
+          583
+        ],
+        [
+          233,
+          581
+        ],
+        [
+          263,
+          584
+        ],
+        [
+          291,
+          582
+        ],
+        [
+          312,
+          583
+        ]
+      ],
+      "radius": 0.004,
+      "x": 0.034,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "tied ivory loop": {
+      "owner": "grip binding.002",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          219,
+          401
+        ],
+        [
+          190,
+          386
+        ],
+        [
+          165,
+          397
+        ],
+        [
+          155,
+          418
+        ],
+        [
+          165,
+          437
+        ],
+        [
+          191,
+          433
+        ],
+        [
+          218,
+          402
+        ],
+        [
+          205,
+          452
+        ],
+        [
+          169,
+          500
+        ],
+        [
+          125,
+          537
+        ],
+        [
+          101,
+          571
+        ],
+        [
+          107,
+          589
+        ],
+        [
+          134,
+          588
+        ],
+        [
+          161,
+          568
+        ],
+        [
+          185,
+          533
+        ],
+        [
+          205,
+          484
+        ],
+        [
+          218,
+          417
+        ]
+      ],
+      "radius": 0.0035,
+      "x": 0.034,
+      "originalNodeIndex": 24,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "first tassel cord": {
+      "owner": "grip binding.003",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          214,
+          410
+        ],
+        [
+          171,
+          481
+        ],
+        [
+          128,
+          546
+        ],
+        [
+          101,
+          610
+        ]
+      ],
+      "radius": 0.0034,
+      "x": 0.034,
+      "originalNodeIndex": 25,
+      "originalMeshSlot": 17,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "second tassel cord": {
+      "owner": "grip binding.004",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          219,
+          420
+        ],
+        [
+          166,
+          513
+        ],
+        [
+          140,
+          594
+        ],
+        [
+          140,
+          650
+        ]
+      ],
+      "radius": 0.0034,
+      "x": 0.034,
+      "originalNodeIndex": 26,
+      "originalMeshSlot": 18,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "sage cord bead 0": {
+      "owner": "grip binding.003",
+      "kind": "ellipsoid",
+      "material": "jadeLight",
+      "materialRegion": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        101,
+        620
+      ],
+      "radii": [
+        21,
+        21
+      ],
+      "depth": 0.027,
+      "x": 0.034,
+      "originalNodeIndex": 25,
+      "originalMeshSlot": 17,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "ivory tassel 0": {
+      "owner": "grip binding.003",
+      "kind": "contour",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          91,
+          651
+        ],
+        [
+          112,
+          651
+        ],
+        [
+          125,
+          702
+        ],
+        [
+          117,
+          710
+        ],
+        [
+          82,
+          707
+        ],
+        [
+          76,
+          700
+        ]
+      ],
+      "depth": 0.025,
+      "x": 0.034,
+      "bevel": 0.002,
+      "originalNodeIndex": 25,
+      "originalMeshSlot": 17,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold tassel collar 0": {
+      "owner": "grip binding.003",
+      "kind": "ellipsoid",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        101,
+        647
+      ],
+      "radii": [
+        17,
+        8
+      ],
+      "depth": 0.029,
+      "x": 0.034,
+      "originalNodeIndex": 25,
+      "originalMeshSlot": 17,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "sage cord bead 1": {
+      "owner": "grip binding.004",
+      "kind": "ellipsoid",
+      "material": "jadeLight",
+      "materialRegion": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        140,
+        656
+      ],
+      "radii": [
+        21,
+        21
+      ],
+      "depth": 0.027,
+      "x": 0.034,
+      "originalNodeIndex": 26,
+      "originalMeshSlot": 18,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "ivory tassel 1": {
+      "owner": "grip binding.004",
+      "kind": "contour",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          130,
+          687
+        ],
+        [
+          151,
+          687
+        ],
+        [
+          164,
+          738
+        ],
+        [
+          156,
+          746
+        ],
+        [
+          121,
+          743
+        ],
+        [
+          115,
+          736
+        ]
+      ],
+      "depth": 0.025,
+      "x": 0.034,
+      "bevel": 0.002,
+      "originalNodeIndex": 26,
+      "originalMeshSlot": 18,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold tassel collar 1": {
+      "owner": "grip binding.004",
+      "kind": "ellipsoid",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        140,
+        683
+      ],
+      "radii": [
+        17,
+        8
+      ],
+      "depth": 0.029,
+      "x": 0.034,
+      "originalNodeIndex": 26,
+      "originalMeshSlot": 18,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip sprig stem -1": {
+      "owner": "compact wrapped grip",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          270,
+          512
+        ],
+        [
+          268,
+          492
+        ],
+        [
+          260,
+          475
+        ]
+      ],
+      "radius": 0.0017,
+      "x": 0.006999999999999999,
+      "originalNodeIndex": 21,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip center leaf -1": {
+      "owner": "compact wrapped grip",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          270.9844716291407,
+          485.4999938171708
+        ],
+        [
+          274.84804816464424,
+          479.6530686324911
+        ],
+        [
+          277.8704309234783,
+          473.8054735825258
+        ],
+        [
+          279.4999973049206,
+          466.00676877704126
+        ],
+        [
+          277.8828536201657,
+          458.2054785287892
+        ],
+        [
+          274.8697878838472,
+          452.353077288452
+        ],
+        [
+          271.0155283708593,
+          446.5000061828292
+        ],
+        [
+          267.15195183535576,
+          452.3469313675089
+        ],
+        [
+          264.1295690765217,
+          458.1945264174742
+        ],
+        [
+          262.5000026950794,
+          465.99323122295874
+        ],
+        [
+          264.1171463798343,
+          473.7945214712108
+        ],
+        [
+          267.1302121161528,
+          479.646922711548
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.006999999999999999,
+      "bevel": 0.001,
+      "originalNodeIndex": 21,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip left leaf -1": {
+      "owner": "compact wrapped grip",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          234.85269265044536,
+          475.52230254560766
+        ],
+        [
+          235.59150205372228,
+          481.4959975991127
+        ],
+        [
+          236.8982509117294,
+          486.9181015618983
+        ],
+        [
+          240.26115127280383,
+          492.57365367477735
+        ],
+        [
+          245.81609679137313,
+          496.1002595254122
+        ],
+        [
+          251.1977323430988,
+          497.56477403526196
+        ],
+        [
+          257.14730734955464,
+          498.47769745439234
+        ],
+        [
+          256.40849794627775,
+          492.5040024008873
+        ],
+        [
+          255.1017490882706,
+          487.0818984381017
+        ],
+        [
+          251.73884872719617,
+          481.42634632522265
+        ],
+        [
+          246.18390320862687,
+          477.8997404745878
+        ],
+        [
+          240.8022676569012,
+          476.43522596473804
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.006999999999999999,
+      "bevel": 0.001,
+      "originalNodeIndex": 21,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip right leaf -1": {
+      "owner": "compact wrapped grip",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          279.5493993597925,
+          494.76034136349284
+        ],
+        [
+          285.28996235344425,
+          494.06262477163233
+        ],
+        [
+          290.4625858923658,
+          492.81331708905236
+        ],
+        [
+          295.73884872719617,
+          489.57365367477735
+        ],
+        [
+          298.82306640453174,
+          484.20504399825813
+        ],
+        [
+          299.9208032497347,
+          478.9981468627423
+        ],
+        [
+          300.4506006402075,
+          473.23965863650716
+        ],
+        [
+          294.71003764655575,
+          473.93737522836767
+        ],
+        [
+          289.5374141076342,
+          475.18668291094764
+        ],
+        [
+          284.26115127280383,
+          478.42634632522265
+        ],
+        [
+          281.17693359546826,
+          483.79495600174187
+        ],
+        [
+          280.0791967502653,
+          489.0018531372577
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.006999999999999999,
+      "bevel": 0.001,
+      "originalNodeIndex": 21,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip sprig stem 1": {
+      "owner": "compact wrapped grip",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          270,
+          512
+        ],
+        [
+          268,
+          492
+        ],
+        [
+          260,
+          475
+        ]
+      ],
+      "radius": 0.0017,
+      "x": 0.055,
+      "originalNodeIndex": 21,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip center leaf 1": {
+      "owner": "compact wrapped grip",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          270.9844716291407,
+          485.4999938171708
+        ],
+        [
+          274.84804816464424,
+          479.6530686324911
+        ],
+        [
+          277.8704309234783,
+          473.8054735825258
+        ],
+        [
+          279.4999973049206,
+          466.00676877704126
+        ],
+        [
+          277.8828536201657,
+          458.2054785287892
+        ],
+        [
+          274.8697878838472,
+          452.353077288452
+        ],
+        [
+          271.0155283708593,
+          446.5000061828292
+        ],
+        [
+          267.15195183535576,
+          452.3469313675089
+        ],
+        [
+          264.1295690765217,
+          458.1945264174742
+        ],
+        [
+          262.5000026950794,
+          465.99323122295874
+        ],
+        [
+          264.1171463798343,
+          473.7945214712108
+        ],
+        [
+          267.1302121161528,
+          479.646922711548
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.055,
+      "bevel": 0.001,
+      "originalNodeIndex": 21,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip left leaf 1": {
+      "owner": "compact wrapped grip",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          234.85269265044536,
+          475.52230254560766
+        ],
+        [
+          235.59150205372228,
+          481.4959975991127
+        ],
+        [
+          236.8982509117294,
+          486.9181015618983
+        ],
+        [
+          240.26115127280383,
+          492.57365367477735
+        ],
+        [
+          245.81609679137313,
+          496.1002595254122
+        ],
+        [
+          251.1977323430988,
+          497.56477403526196
+        ],
+        [
+          257.14730734955464,
+          498.47769745439234
+        ],
+        [
+          256.40849794627775,
+          492.5040024008873
+        ],
+        [
+          255.1017490882706,
+          487.0818984381017
+        ],
+        [
+          251.73884872719617,
+          481.42634632522265
+        ],
+        [
+          246.18390320862687,
+          477.8997404745878
+        ],
+        [
+          240.8022676569012,
+          476.43522596473804
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.055,
+      "bevel": 0.001,
+      "originalNodeIndex": 21,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip right leaf 1": {
+      "owner": "compact wrapped grip",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          279.5493993597925,
+          494.76034136349284
+        ],
+        [
+          285.28996235344425,
+          494.06262477163233
+        ],
+        [
+          290.4625858923658,
+          492.81331708905236
+        ],
+        [
+          295.73884872719617,
+          489.57365367477735
+        ],
+        [
+          298.82306640453174,
+          484.20504399825813
+        ],
+        [
+          299.9208032497347,
+          478.9981468627423
+        ],
+        [
+          300.4506006402075,
+          473.23965863650716
+        ],
+        [
+          294.71003764655575,
+          473.93737522836767
+        ],
+        [
+          289.5374141076342,
+          475.18668291094764
+        ],
+        [
+          284.26115127280383,
+          478.42634632522265
+        ],
+        [
+          281.17693359546826,
+          483.79495600174187
+        ],
+        [
+          280.0791967502653,
+          489.0018531372577
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.055,
+      "bevel": 0.001,
+      "originalNodeIndex": 21,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [
+    "bowstring_top",
+    "bowstring_bottom",
+    "arrow_rest",
+    "single arrow shaft",
+    "wedge arrowhead",
+    "fletching",
+    "fletching.001"
+  ],
+  "distinctFeatures": [
+    "curved laminated branch limbs",
+    "rounded gold leaf caps",
+    "sage wrapped center grip",
+    "tied ivory cord and tassels",
+    "raised gold botanical emblem"
+  ],
+  "masks": {
+    "representation": "explicit per-part closed pixel contours in partrecipes; no reference image texture on the model",
+    "primarySourceMask": ".audit/fps-blueprint-pilot-bow-reference-mask.png"
+  },
+  "depthEvidence": {
+    "method": "observed top/front ratios with inferred cross sections and bilateral reverse treatment; measured source coordinates are pixels, scene units are artistic fitting values",
+    "measuredOutputDimensions": [
+      0.08799999766051769,
+      0.976298063993454,
+      0.6485926881432533
+    ],
+    "measuredOriginalDimensions": [
+      0.07585982605814934,
+      0.871999979019165,
+      0.6485926881432533
+    ],
+    "secondaryWidthLimit": "Secondary images are inconsistent and not calibrated to a common camera. Output widths are explicitly inferred and reported; no pixel-perfect front/top width score is claimed."
+  },
+  "limitations": [
+    "Side width registration compresses the concept curve to keep the exact frozen string endpoint positions.",
+    "Both limb tips remain inside gold end caps at original rest positions and follow unchanged limb transforms.",
+    "Decorative tassels are static solids owned by the original grip nodes. No new motion is authored.",
+    "Functional bowstrings and arrow are inherited original geometry absent from the image, explicitly excluded from the all-new cosmetic claim.",
+    "New limb solids shift .028 laterally while their original node frames remain exact, keeping the center sight corridor open. Gold tip centers remain at the frozen tip anchors."
+  ],
+  "landmarks": {
+    "upperTipPx": [
+      560,
+      80
+    ],
+    "lowerTipPx": [
+      560,
+      920
+    ],
+    "gripCenterPx": [
+      270,
+      496
+    ],
+    "upperBendPx": [
+      300,
+      240
+    ],
+    "lowerBendPx": [
+      302,
+      735
+    ]
+  },
+  "retentionReasons": {
+    "bowstring_top": "Exact original endpoint and scale animation retained because reference cord is decorative, not the functional draw string.",
+    "bowstring_bottom": "Exact original endpoint and scale animation retained.",
+    "arrow_rest": "Exact clearance and arrow contact support retained.",
+    "single arrow shaft": "Reference omits arrow; original arrow remains required visible Draw geometry.",
+    "wedge arrowhead": "Reference omits arrow; original arrow remains required visible Draw geometry.",
+    "fletching": "Original arrow visual ownership retained.",
+    "fletching.001": "Original arrow visual ownership retained."
+  },
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.785910964012146,
+      "pixelProjectionBasis": [
+        [
+          542.1553909778595,
+          49.42091703414917
+        ],
+        [
+          542.0424699783325,
+          49.42091703414917
+        ],
+        [
+          542.1553909778595,
+          49.92971420288086
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.785910964012146,
+      "pixelProjectionBasis": [
+        [
+          357.84458220005035,
+          49.42091703414917
+        ],
+        [
+          357.9575300216675,
+          49.42091703414917
+        ],
+        [
+          357.84458220005035,
+          49.92971420288086
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 1.1864500045776367,
+      "pixelProjectionBasis": [
+        [
+          426.5176087617874,
+          438.7175738811493
+        ],
+        [
+          426.5176087617874,
+          438.54753971099854
+        ],
+        [
+          426.5176087617874,
+          438.7175738811493
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 1.1864498853683472,
+      "pixelProjectionBasis": [
+        [
+          473.4825789928436,
+          438.71782422065735
+        ],
+        [
+          473.4825789928436,
+          438.5477900505066
+        ],
+        [
+          473.4825789928436,
+          438.71782422065735
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 1.785910964012146,
+      "pixelProjectionBasis": [
+        [
+          465.6002104282379,
+          49.420952796936035
+        ],
+        [
+          465.6002104282379,
+          49.420952796936035
+        ],
+        [
+          465.6002104282379,
+          49.929749965667725
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 1.6999809741973877,
+      "pixelProjectionBasis": [
+        [
+          527.5006055831909,
+          33.165550231933594
+        ],
+        [
+          527.4204075336456,
+          33.19798707962036
+        ],
+        [
+          527.5006055831909,
+          33.66197347640991
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "bow",
+    "sourceSha": "c4e83b508b05a538231d806b373d238ce62f764bc8b5504b6cb853bd42ce6710",
+    "outputSha": "6933d81928d9062399f330244ed866bab3449e2bde3965c67fd70a6c4e5214c7",
+    "bytes": 2013488,
+    "originalBytesRetained": 215792,
+    "newTriangles": 20608,
+    "generatedSolidCount": 62,
+    "partTopology": [
+      {
+        "part": "curved upper walnut branch",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00031400069060900405
+      },
+      {
+        "part": "curved lower walnut branch",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00033027768006906077
+      },
+      {
+        "part": "sage wrapped center",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001382852750614774
+      },
+      {
+        "part": "rounded upper gold cap",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.854494591803179e-05
+      },
+      {
+        "part": "rounded lower gold cap",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.882924942601577e-05
+      },
+      {
+        "part": "upper diagonal sage band",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.978551174587521e-05
+      },
+      {
+        "part": "lower diagonal sage band",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.116970116941451e-05
+      },
+      {
+        "part": "upper binding trim -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.244571456951388e-07
+      },
+      {
+        "part": "upper binding edge -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0452056989005958e-06
+      },
+      {
+        "part": "lower binding trim -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.75766935344072e-07
+      },
+      {
+        "part": "lower binding edge -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.944052979798994e-07
+      },
+      {
+        "part": "upper walnut grain -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.004799398945185e-06
+      },
+      {
+        "part": "lower walnut grain -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0856110537042664e-06
+      },
+      {
+        "part": "upper walnut grain -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0008109784214912e-06
+      },
+      {
+        "part": "lower walnut grain -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.08155793212446e-06
+      },
+      {
+        "part": "upper walnut grain -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.970960722076523e-07
+      },
+      {
+        "part": "lower walnut grain -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0778478767075864e-06
+      },
+      {
+        "part": "cap leaf -1 True 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6761168830236385e-07
+      },
+      {
+        "part": "cap leaf -1 True 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6422864738360416e-07
+      },
+      {
+        "part": "cap leaf -1 True 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6724645639732703e-07
+      },
+      {
+        "part": "cap leaf -1 False 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.606620411699644e-07
+      },
+      {
+        "part": "cap leaf -1 False 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.573285849505027e-07
+      },
+      {
+        "part": "cap leaf -1 False 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6030686227915233e-07
+      },
+      {
+        "part": "upper binding trim 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.244569458080089e-07
+      },
+      {
+        "part": "upper binding edge 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0452054729055476e-06
+      },
+      {
+        "part": "lower binding trim 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.757667243629124e-07
+      },
+      {
+        "part": "lower binding edge 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.944051262128153e-07
+      },
+      {
+        "part": "upper walnut grain 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.004798709011539e-06
+      },
+      {
+        "part": "lower walnut grain 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0856103082803886e-06
+      },
+      {
+        "part": "upper walnut grain 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0008102912243572e-06
+      },
+      {
+        "part": "lower walnut grain 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0815571894864942e-06
+      },
+      {
+        "part": "upper walnut grain 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.970953875627912e-07
+      },
+      {
+        "part": "lower walnut grain 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0778471366169548e-06
+      },
+      {
+        "part": "cap leaf 1 True 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.676116607569379e-07
+      },
+      {
+        "part": "cap leaf 1 True 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6422865665246707e-07
+      },
+      {
+        "part": "cap leaf 1 True 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.672464491239475e-07
+      },
+      {
+        "part": "cap leaf 1 False 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6066203891992663e-07
+      },
+      {
+        "part": "cap leaf 1 False 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.573286107837077e-07
+      },
+      {
+        "part": "cap leaf 1 False 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.60306862895642e-07
+      },
+      {
+        "part": "ivory grip knot 391 -8",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0915068977888265e-06
+      },
+      {
+        "part": "ivory grip knot 391 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.091507097347218e-06
+      },
+      {
+        "part": "ivory grip knot 391 8",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0915067586937841e-06
+      },
+      {
+        "part": "ivory grip knot 575 -8",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0909378239993262e-06
+      },
+      {
+        "part": "ivory grip knot 575 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0909378239993279e-06
+      },
+      {
+        "part": "ivory grip knot 575 8",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0909379588127813e-06
+      },
+      {
+        "part": "tied ivory loop",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.56776602782285e-05
+      },
+      {
+        "part": "first tassel cord",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.983677387004929e-06
+      },
+      {
+        "part": "second tassel cord",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.982155015630295e-06
+      },
+      {
+        "part": "sage cord bead 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.553226246439728e-06
+      },
+      {
+        "part": "ivory tassel 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0710659701022336e-05
+      },
+      {
+        "part": "gold tassel collar 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.839415572102636e-06
+      },
+      {
+        "part": "sage cord bead 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.553228021411801e-06
+      },
+      {
+        "part": "ivory tassel 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0710662304515068e-05
+      },
+      {
+        "part": "gold tassel collar 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.8394155721026052e-06
+      },
+      {
+        "part": "grip sprig stem -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.219520466588918e-07
+      },
+      {
+        "part": "grip center leaf -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.187555087781447e-07
+      },
+      {
+        "part": "grip left leaf -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.063021386766582e-07
+      },
+      {
+        "part": "grip right leaf -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.8071457642025286e-07
+      },
+      {
+        "part": "grip sprig stem 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.2195184194070013e-07
+      },
+      {
+        "part": "grip center leaf 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.187554425611008e-07
+      },
+      {
+        "part": "grip left leaf 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.063020551390203e-07
+      },
+      {
+        "part": "grip right leaf 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.807145575297329e-07
+      }
+    ],
+    "retiredCosmeticNodes": [],
+    "retainedNodes": [
+      "arrow_rest",
+      "bowstring_bottom",
+      "bowstring_top",
+      "fletching",
+      "fletching.001",
+      "single arrow shaft",
+      "wedge arrowhead"
+    ],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-bow-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-bow-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-bow-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-bow-top.png",
+      "underside": ".audit/fps-blueprint-pilot-bow-underside.png",
+      "front": ".audit/fps-blueprint-pilot-bow-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-bow-three-quarter.png",
+      "Draw-0.5": ".audit/fps-blueprint-pilot-bow-draw-0.5.png",
+      "Draw-1.0": ".audit/fps-blueprint-pilot-bow-draw-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.02401898428797722,
+        -0.4359999895095825,
+        -0.6866474151611328
+      ],
+      "max": [
+        0.05184084177017212,
+        0.4359999895095825,
+        -0.038054727017879486
+      ],
+      "dimensions": [
+        0.07585982605814934,
+        0.871999979019165,
+        0.6485926881432533
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.029999999329447746,
+        -0.48461538553237915,
+        -0.6866474151611328
+      ],
+      "max": [
+        0.057999998331069946,
+        0.49168267846107483,
+        -0.038054727017879486
+      ],
+      "dimensions": [
+        0.08799999766051769,
+        0.976298063993454,
+        0.6485926881432533
+      ]
+    },
+    "dimensionRatios": [
+      1.1600342662671341,
+      1.1196078984905533,
+      1.0
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "ea52920737ed32588f06bb31ee7ef9db65e6a23dfd2721dd087e5570d7449028",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "c4e83b508b05a538231d806b373d238ce62f764bc8b5504b6cb853bd42ce6710",
+      "outputSha": "6933d81928d9062399f330244ed866bab3449e2bde3965c67fd70a6c4e5214c7",
+      "blend": {
+        "path": "assets/fps/dongle-bow-design-v1.blend",
+        "sha256": "fef7afcced6874313bd5942228c1b789b05f3961bdc67f6f6b1c62c2aed4910f"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-bow-side.png",
+          "sha256": "e44cea50bb3948a7ae771127e1fef6f25e287bc0c479a7aa3fde056ddd1bb3c8"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-bow-cosmetic-side.png",
+          "sha256": "f2889aa4e686de85e3e4f5d1e2afa6121b62f2b5cb81e9a1d01b94d32a5e1248"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-bow-reverse.png",
+          "sha256": "c3f5738a51c1132da047f0b2df2a73dff87353e7a695f66aa1fecf5794f96194"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-bow-top.png",
+          "sha256": "ba7e05ea9b4f3a162755d86dc18aa1004460cc554974170b4489b8e83776cfe2"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-bow-underside.png",
+          "sha256": "97dc49ea532c5e86959d917993ee5aa390e957648011f7f8f37268ebe6b2e456"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-bow-front.png",
+          "sha256": "062a2c4ae14694ba061e67870cae1541d85fbb0248e785c0ef01ad3f02aad2e2"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-bow-three-quarter.png",
+          "sha256": "b4ccd016c3da790fe13b18f302ab7502cb7c447a128cb9aeafb0fac0964b1bf0"
+        },
+        "Draw-0.5": {
+          "path": ".audit/fps-blueprint-pilot-bow-draw-0.5.png",
+          "sha256": "e238257ca54d53790b4a79bfb2d0532d303ee03472db96de5695e2d704cb80ca"
+        },
+        "Draw-1.0": {
+          "path": ".audit/fps-blueprint-pilot-bow-draw-1.0.png",
+          "sha256": "522bcf0f2705fad375e583815917921b25bdd0034f270a10b6cc9e1695d10ba8"
+        }
+      }
+    }
+  },
+  "retiredNodes": [],
+  "fitReport": {
+    "id": "bow",
+    "primaryCosmeticSilhouetteIoU": 0.7084221150611192,
+    "silhouetteLandmarkResidualPixels": {
+      "upper cap": 1.0206710320146948,
+      "lower cap": 0.40069622087865464,
+      "grip edge": 6.2164237305268415
+    },
+    "sourceToRenderBoundaryMeanPixels": 1.7929288148880005,
+    "sourceToRenderBoundaryP95Pixels": 4.990924835205078,
+    "referenceMask": ".audit/fps-blueprint-pilot-bow-reference-mask.png",
+    "method": "Independent HSV foreground segmentation, largest connected component, threshold saturation 59/255 and value below 254/255; geometric registration from actual orthographic camera. Protected retained parts excluded only from cosmetic silhouette render. Gold highlights and pale rope can cause segmentation uncertainty.",
+    "limitations": "Bow vertical calibration uses separate upper/lower scales. Landmarks are manually selected exterior boundary points, not every internal feature. No front/top silhouette score is claimed because inconsistent concept panels lack a common camera."
+  }
+}

@@ -1,0 +1,630 @@
+{
+  "schema": 1,
+  "scope": "Blueprint-derived exterior mesh replacement. All original nodes and animation resources preserved.",
+  "weapons": [
+    {
+      "id": "rifle",
+      "path": "/fps-assets/dongle-rifle-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-rifle-design-v1.glb",
+      "sha256": "7d249045a5e7a4e8d9106d83f5a15d3f07adbe758bc09d7f5179b488b9130941",
+      "bytes": 2160556,
+      "recipe": "assets/fps/dongle-rifle-design-v1.json",
+      "recipeSha": "7081c4545d42b587c6a0c1a85f4a833623f7d40c695793f3ce430c28534f66de",
+      "reference": "assets/fps/blueprints/rifle.png",
+      "referenceSha": "382db83c1a0ac409874e62d9df90c42572952d3df55593bec79fdb5d643c25d2",
+      "blend": "assets/fps/dongle-rifle-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-rifle-v2.glb",
+      "originalSha": "6a730a4650ab6f4acd8958e55aeae19bda81e7890afc89feb3eb672f98de4dfa",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 20868
+    },
+    {
+      "id": "smg",
+      "path": "/fps-assets/dongle-smg-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-smg-design-v1.glb",
+      "sha256": "adfbd567b86a76b26a8382f04db1bc8861b2a85c38c63a488c3fcb983ebac409",
+      "bytes": 1696804,
+      "recipe": "assets/fps/dongle-smg-design-v1.json",
+      "recipeSha": "d940ad876ee657b4f10efef7de015c4b865df2afac45a72840b043237015377d",
+      "reference": "assets/fps/blueprints/smg.png",
+      "referenceSha": "bb766c37a1b53c7c6eef83b93372804b61806231da8770bc804398446f1301ac",
+      "blend": "assets/fps/dongle-smg-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-smg-v1.glb",
+      "originalSha": "54f5eaf5872ca4836507c7ae09dd2de96510411fe68352cf9e28237b8660b6e1",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 17856
+    },
+    {
+      "id": "pistol",
+      "path": "/fps-assets/dongle-pistol-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-pistol-design-v1.glb",
+      "sha256": "74a9fb6f061726d3ccd2e72b6fb243b584f6f16d46b819677ed823ce2402bcf4",
+      "bytes": 1595396,
+      "recipe": "assets/fps/dongle-pistol-design-v1.json",
+      "recipeSha": "664abdbd36150facb10cf397a7965c40e78d60e08c6a39bd9c4509c28f0f49d5",
+      "reference": "assets/fps/blueprints/pistol.png",
+      "referenceSha": "48adf6c32789ac8c42de3179e4c6c4a90299ec62c58ff56dcfa2685bf452c532",
+      "blend": "assets/fps/dongle-pistol-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-pistol-v1.glb",
+      "originalSha": "3385f02ac0028725adab8cb94267c27c57bf54ab31843415e06fa22daf9d3d56",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 17244
+    },
+    {
+      "id": "sniper",
+      "path": "/fps-assets/dongle-sniper-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-sniper-design-v1.glb",
+      "sha256": "c805e69b434a2528070b37aa278ef143ab8d3ce8c30acd73fedbceb4a7270f48",
+      "bytes": 2682012,
+      "recipe": "assets/fps/dongle-sniper-design-v1.json",
+      "recipeSha": "45c5cdf34a41bbe9f45d37a9e346acd5d2c28cb87d7e7fa80f1729d8d3b201d4",
+      "reference": "assets/fps/blueprints/sniper.png",
+      "referenceSha": "e5839f16fd1622134b51313a09b7005cce86f2f781b051b1a2d4f5d53c6355dc",
+      "blend": "assets/fps/dongle-sniper-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-sniper-v1.glb",
+      "originalSha": "806b52359f06ffd6832f2575a3f4c82fc276037d40430b29bfc216db7a6f0836",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 30180
+    },
+    {
+      "id": "shotgun",
+      "path": "/fps-assets/dongle-shotgun-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-shotgun-design-v1.glb",
+      "sha256": "a865428faf94e06996347f0c0f067edf1a483edffa9734773151932154ff9898",
+      "bytes": 1436592,
+      "recipe": "assets/fps/dongle-shotgun-design-v1.json",
+      "recipeSha": "e7a54eb781513db11aeb279d7b30c25aa7d221b4236fb2e92368f26cd7e7bdfb",
+      "reference": "assets/fps/blueprints/shotgun.png",
+      "referenceSha": "f4af5ec7dc7c3e3ff37d1aff8c42b63976ec23b80d630c78e3151dad7443ebbb",
+      "blend": "assets/fps/dongle-shotgun-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-shotgun-v1.glb",
+      "originalSha": "037ad8f62b9a696d588ac7302466eea8fd93cf8c7ba6700bcb233ee7a2adc9b3",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 16040
+    },
+    {
+      "id": "whip",
+      "path": "/fps-assets/dongle-whip-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-whip-design-v1.glb",
+      "sha256": "0c6eaa69eeb09f9b22cb49e87cf8ee68c7c00f9681bf479536aeb7fd2d5cdeef",
+      "bytes": 1993256,
+      "recipe": "assets/fps/dongle-whip-design-v1.json",
+      "recipeSha": "5bb89bbc92db037546a972dc958978a5320311819091a243654ee8a30d6af053",
+      "reference": "assets/fps/blueprints/whip.png",
+      "referenceSha": "ad9431a1f85894202df4b5d19169733ef4451ae2fc845d66355cf7a99823f858",
+      "blend": "assets/fps/dongle-whip-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-whip-v1.glb",
+      "originalSha": "0f8b319755d28bedfc3bf978ca0ef1f17cd2ded8510977f31581fc4eb90f57c4",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Attack"
+      ],
+      "newTriangles": 22776
+    },
+    {
+      "id": "bat",
+      "path": "/fps-assets/dongle-bat-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-bat-design-v1.glb",
+      "sha256": "77bac6506cd7308afc2f3a99e3390e734fd01a97f80b803e40ed772ca35bb1a5",
+      "bytes": 2164308,
+      "recipe": "assets/fps/dongle-bat-design-v1.json",
+      "recipeSha": "92117630abd03891b1f3b03d6e08931bca9b17600974006c192c48a28ead835a",
+      "reference": "assets/fps/blueprints/bat.png",
+      "referenceSha": "f9885d9a788e57a60837fa971438894eebb269d1d8587ea3e322c7cecec6594a",
+      "blend": "assets/fps/dongle-bat-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-bat-v1.glb",
+      "originalSha": "210368e85e7b7389ff7e7940b11a7d2dce259acd59951cc63ec4858dd1aad4a2",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Attack"
+      ],
+      "newTriangles": 24732
+    },
+    {
+      "id": "flamethrower",
+      "path": "/fps-assets/dongle-flamethrower-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-flamethrower-design-v1.glb",
+      "sha256": "9d1cfeb7b416437bdd53e6a0a7ae6d719ad1689a1a70fe935c811827ffd697dc",
+      "bytes": 1288152,
+      "recipe": "assets/fps/dongle-flamethrower-design-v1.json",
+      "recipeSha": "847d60a00dae12f9d3b8c27266f25358e2b069b3ce7b62e17f2c9bcbdde1a8dd",
+      "reference": "assets/fps/blueprints/flamethrower.png",
+      "referenceSha": "9988b300cc5d40831c1f0d07166ed6fb3ef65051e8ee8e3978eba92d0c47ed80",
+      "blend": "assets/fps/dongle-flamethrower-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-flamethrower-v1.glb",
+      "originalSha": "f5cee5db1eadfaeda8d7ffb03348040df142a1d2d4a55de7691b9c5d8344a94e",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 14488
+    },
+    {
+      "id": "carbine",
+      "path": "/fps-assets/dongle-carbine-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-carbine-design-v1.glb",
+      "sha256": "85a2fa53ee82175f92e3c6ac16db155de14efc3008fd5b4891a74ca573c3d4a5",
+      "bytes": 1180792,
+      "recipe": "assets/fps/dongle-carbine-design-v1.json",
+      "recipeSha": "fdb9bcde7ad2bc588642565aef12bfc770644166bba3fd94d3a707e872372ec5",
+      "reference": "assets/fps/blueprints/carbine.png",
+      "referenceSha": "a452c63a4c147d22e42ce1a4c0e58dbf6c4a3b201b956e27e98316cd6e85b9c0",
+      "blend": "assets/fps/dongle-carbine-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-carbine-v1.glb",
+      "originalSha": "5a4cf66784c34fb6b6d94a5faa984e700116a7ee997c61e9fab1cc943b3b16f0",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 12356
+    },
+    {
+      "id": "ak_rifle",
+      "path": "/fps-assets/dongle-ak_rifle-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-ak_rifle-design-v1.glb",
+      "sha256": "b33d8564b0eabdd79651f799df8263e8aaaa0aa17055ef119bd264f6c5e73f40",
+      "bytes": 1164556,
+      "recipe": "assets/fps/dongle-ak_rifle-design-v1.json",
+      "recipeSha": "011daf45f4be7c484c973cf29df8d325190cb99427040be912a59151477144a0",
+      "reference": "assets/fps/blueprints/ak_rifle.png",
+      "referenceSha": "05a419a59c368cbaa854193dd46382068dee82b8859b28acaafcf7c004d9a5b2",
+      "blend": "assets/fps/dongle-ak_rifle-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-ak_rifle-v1.glb",
+      "originalSha": "897a55e0346da28798989d41ab6772212ee20fb64d4d3057d4d609c8581e143a",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 12064
+    },
+    {
+      "id": "bullpup",
+      "path": "/fps-assets/dongle-bullpup-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-bullpup-design-v1.glb",
+      "sha256": "3e35626da305c96778c77b221402f04eebc238877dcd5abe1e98b446925f73a8",
+      "bytes": 1451384,
+      "recipe": "assets/fps/dongle-bullpup-design-v1.json",
+      "recipeSha": "1e356911d2d60da9a5650d7d6f5ab86d0a27ccbfc6b0e04b5a007c2e8d2e1f38",
+      "reference": "assets/fps/blueprints/bullpup.png",
+      "referenceSha": "a50db70189c5b25c392124743c566026e9c3e052837092b1d1493c8c382297d4",
+      "blend": "assets/fps/dongle-bullpup-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-bullpup-v1.glb",
+      "originalSha": "3124e6cd0b41df1680b6c51c46ea18e366bec348c77b4bc447769b413c2a9bcd",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 15432
+    },
+    {
+      "id": "dmr",
+      "path": "/fps-assets/dongle-dmr-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-dmr-design-v1.glb",
+      "sha256": "d769176d50696d43d0b401171839a2b1ba86f626eb7d1257fdc7dbe7ca554e90",
+      "bytes": 2502540,
+      "recipe": "assets/fps/dongle-dmr-design-v1.json",
+      "recipeSha": "6824359bfee5436dbf5ccda87463b4afb78c1a8be508db231d384b8621ccc1e0",
+      "reference": "assets/fps/blueprints/dmr.png",
+      "referenceSha": "deae4268b96554ce8d28d15bc5f07cf49453c72646598f5c61ebd1f39f5d2c4c",
+      "blend": "assets/fps/dongle-dmr-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-dmr-v1.glb",
+      "originalSha": "3879e43dbd103e10740d6c7bfc4788dfbd7dea8b884479eadf98e89c9d9416fe",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 27272
+    },
+    {
+      "id": "lmg",
+      "path": "/fps-assets/dongle-lmg-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-lmg-design-v1.glb",
+      "sha256": "a972ca20964f8fa20157425126f89785f5e725a13d513944c60577ecea811ceb",
+      "bytes": 4196232,
+      "recipe": "assets/fps/dongle-lmg-design-v1.json",
+      "recipeSha": "a4e035320b83ddb491ed3c6cdcdac8dff6ccad0559182492d2d4c0271065394f",
+      "reference": "assets/fps/blueprints/lmg.png",
+      "referenceSha": "f046897eb1a9713a0975f6879a5d6ed92240a081019ff0516570bd16bf0ed1a3",
+      "blend": "assets/fps/dongle-lmg-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-lmg-v1.glb",
+      "originalSha": "a6f4dee5f476d122d52ecca2bb7cdb7980eab19d6a99ee0f13e652e6f22cbb7b",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 46864
+    },
+    {
+      "id": "micro_smg",
+      "path": "/fps-assets/dongle-micro_smg-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-micro_smg-design-v1.glb",
+      "sha256": "5aad6c32808b5cff4892386f340efc047a2630f03b26736f45f642ff31bf3dad",
+      "bytes": 1004784,
+      "recipe": "assets/fps/dongle-micro_smg-design-v1.json",
+      "recipeSha": "dcad8c2d4791b47548bc14978987b10de490fd61e5a6fbbe02a570601ea87fe2",
+      "reference": "assets/fps/blueprints/micro_smg.png",
+      "referenceSha": "7c218e2607587717a76f18060afb9430791bbb80a593ee729e26ad5d09fc01ac",
+      "blend": "assets/fps/dongle-micro_smg-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-micro_smg-v1.glb",
+      "originalSha": "4f9e1f331b6ab1dfc1ce80c57c1723fdef905e995bdf183c3e74f0d95d067b59",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 10196
+    },
+    {
+      "id": "pdw",
+      "path": "/fps-assets/dongle-pdw-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-pdw-design-v1.glb",
+      "sha256": "3be291a5a266ec9d5b535c1025b949bf104ec9243bae63f5ccfce6abbbf83365",
+      "bytes": 1413196,
+      "recipe": "assets/fps/dongle-pdw-design-v1.json",
+      "recipeSha": "0d9432ce94edf6183266010e834cc686083ca6cc8bfae796c403f8a3af94ae72",
+      "reference": "assets/fps/blueprints/pdw.png",
+      "referenceSha": "22706506883dca4b3c5c3f28ba6669e4d8f4dda8278a45c22d41c26fb610eb73",
+      "blend": "assets/fps/dongle-pdw-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-pdw-v1.glb",
+      "originalSha": "9a30b4ace77374fb94c3a212a20ad5449b0a8e6e67eb5fc3dc9207596ab44e30",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 15224
+    },
+    {
+      "id": "heavy_pistol",
+      "path": "/fps-assets/dongle-heavy_pistol-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-heavy_pistol-design-v1.glb",
+      "sha256": "068ca1193e918826adc170fe3e9a9275fd4dc39a56aeb62c7d0930381a6b5836",
+      "bytes": 1237704,
+      "recipe": "assets/fps/dongle-heavy_pistol-design-v1.json",
+      "recipeSha": "921a6525aec7b21728dd6bd95e82f681237ca8d26e78b8ba9ed119c934d74cff",
+      "reference": "assets/fps/blueprints/heavy_pistol.png",
+      "referenceSha": "ad7647f9af939139c74fe9500cad77d4ea173bceec22c62a8d161c5af478d939",
+      "blend": "assets/fps/dongle-heavy_pistol-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-heavy_pistol-v1.glb",
+      "originalSha": "f1d117ef61e77c7b413a0eb4094e7ded3506db1b073899650fe5e80ab3b25776",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 13352
+    },
+    {
+      "id": "revolver",
+      "path": "/fps-assets/dongle-revolver-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-revolver-design-v1.glb",
+      "sha256": "f99703b176ae40ccd29df053f96716833b2a1bc048879974fd01c027cc91011d",
+      "bytes": 2072336,
+      "recipe": "assets/fps/dongle-revolver-design-v1.json",
+      "recipeSha": "ebce1f2ccf39f12522d073e4055d501e737cdc6e76be6ac6572403f83e999eda",
+      "reference": "assets/fps/blueprints/revolver.png",
+      "referenceSha": "7ead5a900e5289185e9f3dc2642af017982023bf838a57776f26e247885e29f6",
+      "blend": "assets/fps/dongle-revolver-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-revolver-v1.glb",
+      "originalSha": "4adedab2b6639529e557267eb0e08a4b873ed292bb0afadd2883c97d4758e67c",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 22728
+    },
+    {
+      "id": "auto_shotgun",
+      "path": "/fps-assets/dongle-auto_shotgun-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-auto_shotgun-design-v1.glb",
+      "sha256": "b6a6a9726f254119f2d0ab36d6b0d9574a5643db067174d0ecc5ce493afe866b",
+      "bytes": 1600924,
+      "recipe": "assets/fps/dongle-auto_shotgun-design-v1.json",
+      "recipeSha": "f4b985e8781bce6fb63a3da478019f2d78dfdc60e600dfc6541c3e0f79aaa1b1",
+      "reference": "assets/fps/blueprints/auto_shotgun.png",
+      "referenceSha": "714d5a2f0d6c26e7f08ca848a6e0ab1d682cac3277b4d10931a609f2a0adef05",
+      "blend": "assets/fps/dongle-auto_shotgun-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-auto_shotgun-v1.glb",
+      "originalSha": "f693bf2e5725d3c9057f154383b40044faec19257c62415a98c928e89eb9f2ac",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 16892
+    },
+    {
+      "id": "laser_pistol",
+      "path": "/fps-assets/dongle-laser_pistol-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-laser_pistol-design-v1.glb",
+      "sha256": "a1766b3db9d893d08d858fa5722479bac25b1f02c8bdfc7c13b0298a51c6af90",
+      "bytes": 2547192,
+      "recipe": "assets/fps/dongle-laser_pistol-design-v1.json",
+      "recipeSha": "bbfc4140e773e970c4233bc79b8dc90e9d4d59b93053e7fdd1f5a7f2c64b3819",
+      "reference": "assets/fps/blueprints/laser_pistol.png",
+      "referenceSha": "977d054154d9599f6e9ce5d09a5b799a0ce488631a1e993f833e5661e62fbd03",
+      "blend": "assets/fps/dongle-laser_pistol-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-laser_pistol-v1.glb",
+      "originalSha": "393db7283af3bb9bf43bf21bcdc796f5fa553e746c24fa2c194f59dd1663850d",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 28672
+    },
+    {
+      "id": "laser_smg",
+      "path": "/fps-assets/dongle-laser_smg-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-laser_smg-design-v1.glb",
+      "sha256": "64947a4603b252f47fac9298ef81e12d461746d38c9f314f339218e031867ede",
+      "bytes": 1700904,
+      "recipe": "assets/fps/dongle-laser_smg-design-v1.json",
+      "recipeSha": "f4d45c5b06b239aa099455a35853f4e486d4e0d3a1c7d35d81e920ce51bcd40a",
+      "reference": "assets/fps/blueprints/laser_smg.png",
+      "referenceSha": "a9136b07f62abc8e6cc928ef75d120fbca4dc197da855a6c2bd433445c76e06f",
+      "blend": "assets/fps/dongle-laser_smg-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-laser_smg-v1.glb",
+      "originalSha": "a092c623a2ee0bc1be979f372db3f9acc74dc16bad0ebe5ddec69857a00e41d4",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 18424
+    },
+    {
+      "id": "laser_carbine",
+      "path": "/fps-assets/dongle-laser_carbine-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-laser_carbine-design-v1.glb",
+      "sha256": "084ae67e81fbbb24ab40b1d507b7adb620dfecde52fa73a3229ce424fe2e9d41",
+      "bytes": 2065056,
+      "recipe": "assets/fps/dongle-laser_carbine-design-v1.json",
+      "recipeSha": "fbff017179c0fa7654a7fedb39a9ebad481ca919715335023949efbc5c2fd01f",
+      "reference": "assets/fps/blueprints/laser_carbine.png",
+      "referenceSha": "9fd370fb1bb36939c68ab24ee82ed21807955b33519fe10b8f621740e0232417",
+      "blend": "assets/fps/dongle-laser_carbine-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-laser_carbine-v1.glb",
+      "originalSha": "324881f48dd2caf120dbea5dcbc173b6325d7860590a2835a04371f66afd4274",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 22652
+    },
+    {
+      "id": "laser_rifle",
+      "path": "/fps-assets/dongle-laser_rifle-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-laser_rifle-design-v1.glb",
+      "sha256": "2530a02e1e605eeb4498355ecd0af5b1435575f6d13abba8c18a9037a45d6531",
+      "bytes": 2183840,
+      "recipe": "assets/fps/dongle-laser_rifle-design-v1.json",
+      "recipeSha": "d8effd8cc217715e4954f172638eedb7b37b78a36d5dd3664c7debfa7677c947",
+      "reference": "assets/fps/blueprints/laser_rifle.png",
+      "referenceSha": "a797bf0b2b44937ec04edb64d28e450a0fc785344603f94f63ad39fd1e3acf60",
+      "blend": "assets/fps/dongle-laser_rifle-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-laser_rifle-v1.glb",
+      "originalSha": "7054cd4291b6e53409e96c477cfd13212cc8b748bca35120cbdac19f9cfefc27",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 24072
+    },
+    {
+      "id": "laser_marksman",
+      "path": "/fps-assets/dongle-laser_marksman-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-laser_marksman-design-v1.glb",
+      "sha256": "017fff678dffdeb05891de91d5fe8493543c41b8b4b757ae907c144c674da8f8",
+      "bytes": 1262004,
+      "recipe": "assets/fps/dongle-laser_marksman-design-v1.json",
+      "recipeSha": "ca3ebcd38bf70e722edcfd91436faa3b1ff6a7dd054e2e29afd71a482960f7af",
+      "reference": "assets/fps/blueprints/laser_marksman.png",
+      "referenceSha": "0cf10d0b3fc91159fba9aa00668cac22a88332e042aa141ccade339380a88df5",
+      "blend": "assets/fps/dongle-laser_marksman-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-laser_marksman-v1.glb",
+      "originalSha": "3fa139fd059ff56d3a72e2b17e4c810a910112f57c54ac6183b3715bd8511cb3",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 13016
+    },
+    {
+      "id": "laser_sniper",
+      "path": "/fps-assets/dongle-laser_sniper-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-laser_sniper-design-v1.glb",
+      "sha256": "1511a36b5bfa615fc8150fa246b18c2a6280678571507387699de1b462762d0a",
+      "bytes": 2181212,
+      "recipe": "assets/fps/dongle-laser_sniper-design-v1.json",
+      "recipeSha": "54bf786ad1a0db1cdaed6e8243b6a8601015f7e7a4e36ab3e8b42682239c8408",
+      "reference": "assets/fps/blueprints/laser_sniper.png",
+      "referenceSha": "3671569bd51e9f2c47b109c07090409535624dda8a2eebc66c03ad9f937b1df2",
+      "blend": "assets/fps/dongle-laser_sniper-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-laser_sniper-v1.glb",
+      "originalSha": "ea6019b4129abd2e0cca85040b87525157ae48dfbef08b785814b9f4062af242",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 23884
+    },
+    {
+      "id": "laser_scattergun",
+      "path": "/fps-assets/dongle-laser_scattergun-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-laser_scattergun-design-v1.glb",
+      "sha256": "ba19e82b1432ae30630c00f605047177fb86e7406ad84186b825e62356b1dbd4",
+      "bytes": 2313392,
+      "recipe": "assets/fps/dongle-laser_scattergun-design-v1.json",
+      "recipeSha": "95ef8590aec5be34f40920f7398eead4c7e2add662a805d31d97d6b761e99c02",
+      "reference": "assets/fps/blueprints/laser_scattergun.png",
+      "referenceSha": "13e9a1bc2a73a46594f86325afc508af88fb8373fcbb3920ba78ae2977428dfc",
+      "blend": "assets/fps/dongle-laser_scattergun-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-laser_scattergun-v1.glb",
+      "originalSha": "88ae92f97bfe392d911d386ac809499383404e486ed7a4d29f60d0e43bb026db",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 25344
+    },
+    {
+      "id": "laser_lmg",
+      "path": "/fps-assets/dongle-laser_lmg-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-laser_lmg-design-v1.glb",
+      "sha256": "507a783e6778338d4e804c57b0f1fd101261a00175202e343fe8899bb8fbdb64",
+      "bytes": 4250500,
+      "recipe": "assets/fps/dongle-laser_lmg-design-v1.json",
+      "recipeSha": "264bd91197ddb0ea5b8e3a36309bf5f7a8e4c5a4a552db1c46a13a0c5d77fd4e",
+      "reference": "assets/fps/blueprints/laser_lmg.png",
+      "referenceSha": "64554f9be9b26291e5d8b7a47acabd4b56cd6e28a68222a30c5b21ff7ad42e5a",
+      "blend": "assets/fps/dongle-laser_lmg-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-laser_lmg-v1.glb",
+      "originalSha": "830710ef84538ef25447b15ec05ce930a0645773df427615a2c0b9b34d6782af",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 48080
+    },
+    {
+      "id": "laser_lance",
+      "path": "/fps-assets/dongle-laser_lance-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-laser_lance-design-v1.glb",
+      "sha256": "6162c24d579efdedacdc15a72fe204286a77c8aa612f74770e7081a1b5f0b886",
+      "bytes": 1370560,
+      "recipe": "assets/fps/dongle-laser_lance-design-v1.json",
+      "recipeSha": "f82d738d27b2cbdb8683450d3b6df7e704c2050313daaaca37d273c48e64b397",
+      "reference": "assets/fps/blueprints/laser_lance.png",
+      "referenceSha": "8fb09e0550248c6e541594311bb87f0d1dc0656c796bfa4d64af3da1edfd04e1",
+      "blend": "assets/fps/dongle-laser_lance-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-laser_lance-v1.glb",
+      "originalSha": "800d8caec24d3dcfc83c9c0d44695d3778cebc2e0dbe02dbef6efb1964d03e65",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 14400
+    },
+    {
+      "id": "laser_repeater",
+      "path": "/fps-assets/dongle-laser_repeater-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-laser_repeater-design-v1.glb",
+      "sha256": "733cac94e2dfea166c95568273c03f972df566a5311988c2fed91e13d677e6c6",
+      "bytes": 1675060,
+      "recipe": "assets/fps/dongle-laser_repeater-design-v1.json",
+      "recipeSha": "ab45ed77cc49932aaa29c7c0ea1fa6858776c479b2967f5dd02aeae088a285e5",
+      "reference": "assets/fps/blueprints/laser_repeater.png",
+      "referenceSha": "3f80208f3a8ab101ca27c48dd0d98c1d75dc71c94688e22a566a30ef2085afa3",
+      "blend": "assets/fps/dongle-laser_repeater-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-laser_repeater-v1.glb",
+      "originalSha": "e0facec05a90638ebb4150a7990b35b73f935d545ec92787cd43ce67479635b0",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload"
+      ],
+      "newTriangles": 17556
+    },
+    {
+      "id": "bow",
+      "path": "/fps-assets/dongle-bow-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-bow-design-v1.glb",
+      "sha256": "6933d81928d9062399f330244ed866bab3449e2bde3965c67fd70a6c4e5214c7",
+      "bytes": 2013488,
+      "recipe": "assets/fps/dongle-bow-design-v1.json",
+      "recipeSha": "cdf41bd5520457b1e22eb54fcf3816cc1e1a7e05d63a8ce5088be08cd6c3c821",
+      "reference": "assets/fps/blueprints/bow.png",
+      "referenceSha": "220580e06e0f09ae319532cb3596d8acdc34049ba9a3cd037bd1e211fabe63f6",
+      "blend": "assets/fps/dongle-bow-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-bow-v2.glb",
+      "originalSha": "c4e83b508b05a538231d806b373d238ce62f764bc8b5504b6cb853bd42ce6710",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload",
+        "BowRelease",
+        "Draw"
+      ],
+      "newTriangles": 20608
+    },
+    {
+      "id": "ricochet_disc",
+      "path": "/fps-assets/dongle-ricochet_disc-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-ricochet_disc-design-v1.glb",
+      "sha256": "d1d3c06a431f9159d8249461da0138f321de3ecfb315f5845b755b70f153b811",
+      "bytes": 2584228,
+      "recipe": "assets/fps/dongle-ricochet_disc-design-v1.json",
+      "recipeSha": "7486c417eed502365bde1bf229f349823e590c93c40087643151cd79fbac05bd",
+      "reference": "assets/fps/blueprints/ricochet_disc.png",
+      "referenceSha": "14b35e04ed7f81552a90a6b2ce6a21f75608fe6e42e556a51b763dc77d9204c4",
+      "blend": "assets/fps/dongle-ricochet_disc-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-ricochet_disc-v3.glb",
+      "originalSha": "fd9132587743e62455df29918f0db5097b0350dcf3ded395bc176de6d43bce72",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload",
+        "Throw"
+      ],
+      "newTriangles": 25624
+    },
+    {
+      "id": "lob_bomb",
+      "path": "/fps-assets/dongle-lob_bomb-design-v1.glb",
+      "glb": "frontend/public/fps-assets/dongle-lob_bomb-design-v1.glb",
+      "sha256": "e28b1ab44df92207dbb885fcbf039dc10798f084203e85a735065e8e0b8cc8b5",
+      "bytes": 1645972,
+      "recipe": "assets/fps/dongle-lob_bomb-design-v1.json",
+      "recipeSha": "3329c8d4fbdcfbe51df563f9341dd5aae1d4d8fcac68ab580e13bf1478aa14bc",
+      "reference": "assets/fps/blueprints/lob_bomb.png",
+      "referenceSha": "38a3f55f24e3d19531d9afb2936b39a5ec1215e0a1bdee970e80cc0f5fa85e16",
+      "blend": "assets/fps/dongle-lob_bomb-design-v1.blend",
+      "original": "frontend/public/fps-assets/dongle-lob_bomb-v3.glb",
+      "originalSha": "b1030465ab39cfdee022f1eb421781ad85c8ab01f07a08202835cafdada4457d",
+      "clips": [
+        "Equip",
+        "Holster",
+        "Reload",
+        "Throw"
+      ],
+      "newTriangles": 14008
+    }
+  ]
+}

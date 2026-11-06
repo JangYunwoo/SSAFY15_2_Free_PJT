@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>근접 무기 모션 검수</title>
+<style>body{margin:0;background:#212b28;color:#eee7d6;font:16px system-ui}header{height:74px;box-sizing:border-box;padding:16px;display:flex;gap:12px;align-items:center}select,button,input{font:inherit}canvas{display:block}output{margin-left:auto}body:after{content:'+';position:absolute;left:50%;top:calc(50% + 37px);transform:translate(-50%,-50%);color:#e5eed5;font:20px monospace;opacity:.6;pointer-events:none}</style>
+<header><strong>근접 무기 모션</strong><select id="weapon"><option value="whip">회초리</option><option value="bat">방망이</option></select><select id="clip"><option>Attack</option><option>Equip</option></select><button id="play">재생</button><input id="time" type="range" min="0" max="1" step=".001" value="0"><output></output></header>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const params=new URLSearchParams(location.search), weapon=document.querySelector('#weapon'), clip=document.querySelector('#clip'), slider=document.querySelector('#time'), output=document.querySelector('output');
+weapon.value=params.get('weapon')||'whip'; clip.value=params.get('clip')||'Attack'; slider.value=params.get('time')||0;
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth,innerHeight-74); document.body.append(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#45554d');
+const camera=new THREE.PerspectiveCamera(62,innerWidth/(innerHeight-74),.01,20); scene.add(camera);
+scene.add(new THREE.HemisphereLight('#fff5db','#22372d',3)); const key=new THREE.DirectionalLight('#fff1d1',3); key.position.set(-2,3,2);scene.add(key);
+const grid=new THREE.GridHelper(8,16,'#6f8272','#55685c');grid.position.set(0,-1.4,-3);scene.add(grid);
+let gltf,mixer,actions=[],playing=false,last=performance.now();
+async function load(){
+ document.body.dataset.ready='false';
+ if(gltf){camera.remove(gltf.scene);mixer.stopAllAction();}
+ gltf=await new GLTFLoader().loadAsync(`/fps-assets/dongle-${weapon.value}-v1.glb`);
+ gltf.scene.position.set(.235,-.235,-.68); camera.add(gltf.scene); mixer=new THREE.AnimationMixer(gltf.scene);
+ actions=gltf.animations.map(c=>{const a=mixer.clipAction(c);a.play();a.paused=true;return a;});
+ document.body.dataset.ready='true'; sample();
+}
+function sample(){
+ if(!gltf)return;
+ for(const a of actions){const c=a.getClip();a.setEffectiveWeight(1);a.time=c.name===clip.value?Number(slider.value)*c.duration:c.name==='Equip'?c.duration:0;}
+ mixer.update(0);renderer.render(scene,camera);output.value=`${weapon.options[weapon.selectedIndex].text} · ${clip.value} · ${Math.round(slider.value*100)}%`;
+}
+weapon.onchange=load;clip.onchange=()=>{playing=false;sample();};slider.oninput=()=>{playing=false;sample();};document.querySelector('#play').onclick=()=>{playing=!playing;if(playing)slider.value=0;};
+function tick(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing&&gltf){const duration=gltf.animations.find(c=>c.name===clip.value)?.duration||1;slider.value=(Number(slider.value)+dt/duration)%1;sample();}requestAnimationFrame(tick);}requestAnimationFrame(tick);
+await load();
+</script></html>

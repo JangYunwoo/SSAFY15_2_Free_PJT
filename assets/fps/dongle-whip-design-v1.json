@@ -1,0 +1,1612 @@
+{
+  "schema": 1,
+  "id": "whip",
+  "sourceGlb": "frontend/public/fps-assets/dongle-whip-v1.glb",
+  "reference": "assets/fps/blueprints/whip.png",
+  "referenceSha": "ad9431a1f85894202df4b5d19169733ef4451ae2fc845d66355cf7a99823f858",
+  "blend": "assets/fps/dongle-whip-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-whip-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      30,
+      265,
+      1720,
+      190
+    ]
+  },
+  "secondaryPanels": [
+    [
+      24,
+      626,
+      715,
+      55
+    ],
+    [
+      813,
+      604,
+      99,
+      116
+    ],
+    [
+      992,
+      584,
+      755,
+      161
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      1740,
+      378
+    ],
+    "zAtOrigin": 0.08,
+    "yAtOrigin": 0,
+    "unitsPerPixel": [
+      0.0004946996466431095,
+      0.0004946996466431095
+    ],
+    "frameNode": "weapon",
+    "note": "Measured handle at right maps to original grip segment. Left tip points toward negative weapon-local Z. Frozen rest weapon rotation is applied to geometry only."
+  },
+  "materials": {
+    "willow": {
+      "color": [
+        0.47,
+        0.19,
+        0.055
+      ],
+      "roughness": 0.43
+    },
+    "honey": {
+      "color": [
+        0.83,
+        0.38,
+        0.065
+      ],
+      "roughness": 0.4
+    },
+    "grain": {
+      "color": [
+        0.35,
+        0.11,
+        0.025
+      ],
+      "roughness": 0.49
+    },
+    "grainLight": {
+      "color": [
+        0.66,
+        0.29,
+        0.065
+      ],
+      "roughness": 0.47
+    },
+    "jade": {
+      "color": [
+        0.11,
+        0.29,
+        0.145
+      ],
+      "roughness": 0.36
+    },
+    "jadeLight": {
+      "color": [
+        0.19,
+        0.37,
+        0.2
+      ],
+      "roughness": 0.38
+    },
+    "gold": {
+      "color": [
+        0.78,
+        0.43,
+        0.1
+      ],
+      "metallic": 0.62,
+      "roughness": 0.3
+    },
+    "cream": {
+      "color": [
+        0.89,
+        0.73,
+        0.44
+      ],
+      "roughness": 0.65
+    },
+    "ivory": {
+      "color": [
+        0.92,
+        0.82,
+        0.6
+      ],
+      "roughness": 0.4
+    },
+    "chestnut": {
+      "color": [
+        0.35,
+        0.075,
+        0.028
+      ],
+      "roughness": 0.42
+    },
+    "red": {
+      "color": [
+        0.41,
+        0.035,
+        0.035
+      ],
+      "roughness": 0.6
+    }
+  },
+  "partrecipes": {
+    "curved willow segment 0": {
+      "kind": "tube",
+      "owner": "switch wood 0",
+      "material": "willow",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          1378.4,
+          376.93600000000004
+        ],
+        [
+          1405,
+          378.0
+        ]
+      ],
+      "radius": 0.015974181389870442,
+      "radii": [
+        0.015974181389870442,
+        0.016325088339222613
+      ],
+      "segments": 24,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved willow segment 1": {
+      "kind": "tube",
+      "owner": "switch wood 1",
+      "material": "willow",
+      "animationOwner": "switch_segment_1",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          1034.9,
+          325.78200000000004
+        ],
+        [
+          1100,
+          337.5
+        ],
+        [
+          1220,
+          362.5
+        ],
+        [
+          1330,
+          375.0
+        ],
+        [
+          1405,
+          378.0
+        ]
+      ],
+      "radius": 0.012465441696113078,
+      "radii": [
+        0.012465441696113078,
+        0.013109540636042402,
+        0.014098939929328622,
+        0.015335689045936395,
+        0.016325088339222613
+      ],
+      "segments": 24,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_1",
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved willow segment 2": {
+      "kind": "tube",
+      "owner": "switch wood 2",
+      "material": "willow",
+      "animationOwner": "switch_segment_2",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          691.3,
+          298.94933333333336
+        ],
+        [
+          800,
+          297.5
+        ],
+        [
+          950,
+          310.5
+        ],
+        [
+          1070.9,
+          332.262
+        ]
+      ],
+      "radius": 0.009065865724381622,
+      "radii": [
+        0.009065865724381622,
+        0.010141342756183745,
+        0.011625441696113074,
+        0.012821625441696115
+      ],
+      "segments": 24,
+      "originalNodeIndex": 8,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_2",
+        "switch_segment_1",
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved willow segment 3": {
+      "kind": "tube",
+      "owner": "switch wood 3",
+      "material": "willow",
+      "animationOwner": "switch_segment_3",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          347.7,
+          344.15933333333334
+        ],
+        [
+          350,
+          343.5
+        ],
+        [
+          500,
+          314.0
+        ],
+        [
+          650,
+          299.5
+        ],
+        [
+          727.3,
+          298.46933333333334
+        ]
+      ],
+      "radius": 0.0066556890459364,
+      "radii": [
+        0.0066556890459364,
+        0.006678445229681979,
+        0.006925795053003533,
+        0.008657243816254417,
+        0.009422049469964661
+      ],
+      "segments": 24,
+      "originalNodeIndex": 9,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_3",
+        "switch_segment_2",
+        "switch_segment_1",
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved willow segment 4": {
+      "kind": "tube",
+      "owner": "switch wood 4",
+      "material": "willow",
+      "animationOwner": "switch_segment_4",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          42,
+          444.5
+        ],
+        [
+          100,
+          422.5
+        ],
+        [
+          200,
+          386.5
+        ],
+        [
+          350,
+          343.5
+        ],
+        [
+          383.7,
+          336.87233333333336
+        ]
+      ],
+      "radius": 0.0017314487632508833,
+      "radii": [
+        0.0017314487632508833,
+        0.0037102473498233216,
+        0.00519434628975265,
+        0.006678445229681979,
+        0.006734016489988224
+      ],
+      "segments": 24,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_4",
+        "switch_segment_3",
+        "switch_segment_2",
+        "switch_segment_1",
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wrapped jade handle": {
+      "kind": "tube",
+      "owner": "switch wood 0",
+      "material": "jade",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          1394,
+          378
+        ],
+        [
+          1690,
+          378
+        ]
+      ],
+      "radius": 0.0195,
+      "segments": 24,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold rounded pommel": {
+      "kind": "ellipsoid",
+      "owner": "switch wood 0",
+      "material": "gold",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1708,
+        378
+      ],
+      "radii": [
+        32,
+        43
+      ],
+      "depth": 0.044,
+      "x": 0,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold handle collar": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "gold",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1688,
+        378
+      ],
+      "radii": [
+        43,
+        43
+      ],
+      "innerRadii": [
+        36,
+        36
+      ],
+      "depth": 0.0045,
+      "segments": 48,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 0": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1402,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 1": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1421,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 2": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1440,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 3": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1459,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 4": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1478,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 5": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1497,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 6": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1516,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 7": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1535,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 8": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1554,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 9": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1573,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 10": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1592,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 11": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1611,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 12": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1630,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 13": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1649,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded angled wrap 14": {
+      "kind": "ring",
+      "owner": "switch wood 0",
+      "material": "jadeLight",
+      "animationOwner": "switch_segment_0",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        1668,
+        378
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        35,
+        35
+      ],
+      "depth": 0.0035,
+      "segments": 40,
+      "bevel": 0.0006,
+      "rotationDegrees": [
+        13,
+        90,
+        0
+      ],
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "switch_segment_0",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [],
+  "retentionReasons": {},
+  "distinctFeatures": [
+    "Thin curved wooden switch with highest arch near middle",
+    "Right-side jade diagonal wrap and gold domed pommel",
+    "Five separate wood mesh owners under unchanged switch_segment_0 through switch_segment_4"
+  ],
+  "masks": {
+    "representation": "Individual measured full-image pixel contours, fitted ellipse boundaries and paths. No image texture or plane.",
+    "upperBoundaryPx": [
+      [
+        42,
+        441
+      ],
+      [
+        100,
+        415
+      ],
+      [
+        200,
+        376
+      ],
+      [
+        350,
+        330
+      ],
+      [
+        500,
+        300
+      ],
+      [
+        650,
+        282
+      ],
+      [
+        800,
+        277
+      ],
+      [
+        950,
+        287
+      ],
+      [
+        1100,
+        311
+      ],
+      [
+        1220,
+        334
+      ],
+      [
+        1330,
+        344
+      ],
+      [
+        1405,
+        345
+      ]
+    ],
+    "lowerBoundaryPx": [
+      [
+        42,
+        448
+      ],
+      [
+        100,
+        430
+      ],
+      [
+        200,
+        397
+      ],
+      [
+        350,
+        357
+      ],
+      [
+        500,
+        328
+      ],
+      [
+        650,
+        317
+      ],
+      [
+        800,
+        318
+      ],
+      [
+        950,
+        334
+      ],
+      [
+        1100,
+        364
+      ],
+      [
+        1220,
+        391
+      ],
+      [
+        1330,
+        406
+      ],
+      [
+        1405,
+        411
+      ]
+    ],
+    "primarySourceMask": ".audit/fps-blueprint-melee-throw-whip-reference-mask.png"
+  },
+  "landmarks": {
+    "thinTipPx": [
+      42,
+      445
+    ],
+    "archPeakPx": [
+      800,
+      277
+    ],
+    "handleStartPx": [
+      1396,
+      378
+    ],
+    "handleEndPx": [
+      1740,
+      378
+    ],
+    "segmentBoundariesPx": [
+      1740,
+      1396.4,
+      1052.9,
+      709.3,
+      365.7,
+      42
+    ]
+  },
+  "depthEvidence": {
+    "measuredPanel": "Top view x30-733 gives 703px length, maximum shaft thickness 28px. End x824-902 indicates rounded section.",
+    "method": "Manually traced upper/lower boundaries determine each centerline station and radius. Circular tapered tubes form closed solid shaft sections. Measured length matches original .84 unit chain.",
+    "jointFit": "18px overlap at each unchanged straight-chain joint covers the small image-curve offset while original segment rotations remain exact."
+  },
+  "limitations": [
+    "Concept curved centerline differs from straight original chain. Each segment keeps its original owner and overlaps its neighbors at the four original pivots.",
+    "No reverse grain detail is invented. Tip center lies about .033 units below original strike_tip while original forward direction and chain length remain unchanged."
+  ],
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.3707833290100098,
+      "pixelProjectionBasis": [
+        [
+          413.23421001434326,
+          -13.602375984191895
+        ],
+        [
+          413.3986294269562,
+          -13.322210311889648
+        ],
+        [
+          412.95410692691803,
+          -13.437938690185547
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.3707834482192993,
+      "pixelProjectionBasis": [
+        [
+          486.76578998565674,
+          -13.602089881896973
+        ],
+        [
+          486.6013705730438,
+          -13.321995735168457
+        ],
+        [
+          487.0458662509918,
+          -13.437652587890625
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 1.454236626625061,
+      "pixelProjectionBasis": [
+        [
+          551.2715756893158,
+          47.015583515167236
+        ],
+        [
+          551.1617124080658,
+          47.30139970779419
+        ],
+        [
+          551.2715756893158,
+          47.015583515167236
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 1.4542365074157715,
+      "pixelProjectionBasis": [
+        [
+          348.72829020023346,
+          47.01579809188843
+        ],
+        [
+          348.8381266593933,
+          47.30161428451538
+        ],
+        [
+          348.72829020023346,
+          47.01579809188843
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.14887480437755585,
+      "pixelProjectionBasis": [
+        [
+          -221.66893780231476,
+          -658.4456920623779
+        ],
+        [
+          -221.6688573360443,
+          -658.4455490112305
+        ],
+        [
+          -220.03102004528046,
+          -655.9437274932861
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 0.8511554002761841,
+      "pixelProjectionBasis": [
+        [
+          378.41379940509796,
+          -17.809295654296875
+        ],
+        [
+          378.688645362854,
+          -17.544937133789062
+        ],
+        [
+          377.97034978866577,
+          -17.610955238342285
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "whip",
+    "sourceSha": "0f8b319755d28bedfc3bf978ca0ef1f17cd2ded8510977f31581fc4eb90f57c4",
+    "outputSha": "0c6eaa69eeb09f9b22cb49e87cf8ee68c7c00f9681bf479536aeb7fd2d5cdeef",
+    "bytes": 1993256,
+    "originalBytesRetained": 55300,
+    "newTriangles": 22776,
+    "generatedSolidCount": 23,
+    "partTopology": [
+      {
+        "part": "curved willow segment 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0668177092014684e-05
+      },
+      {
+        "part": "curved willow segment 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001172064757173074
+      },
+      {
+        "part": "curved willow segment 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.103327347716754e-05
+      },
+      {
+        "part": "curved willow segment 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.483412401052538e-05
+      },
+      {
+        "part": "curved willow segment 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.4863657087517023e-05
+      },
+      {
+        "part": "wrapped jade handle",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00017293385237646526
+      },
+      {
+        "part": "gold rounded pommel",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.053698569306153e-05
+      },
+      {
+        "part": "gold handle collar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.8636178384645052e-06
+      },
+      {
+        "part": "rounded angled wrap 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1795427694389855e-06
+      },
+      {
+        "part": "rounded angled wrap 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.179542710164269e-06
+      },
+      {
+        "part": "rounded angled wrap 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1795427428323426e-06
+      },
+      {
+        "part": "rounded angled wrap 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1795427471266988e-06
+      },
+      {
+        "part": "rounded angled wrap 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1795426733611433e-06
+      },
+      {
+        "part": "rounded angled wrap 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.179542857571168e-06
+      },
+      {
+        "part": "rounded angled wrap 6",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1795429787585567e-06
+      },
+      {
+        "part": "rounded angled wrap 7",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1795429547451966e-06
+      },
+      {
+        "part": "rounded angled wrap 8",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1795428828229588e-06
+      },
+      {
+        "part": "rounded angled wrap 9",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.179542863569415e-06
+      },
+      {
+        "part": "rounded angled wrap 10",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1795428441612065e-06
+      },
+      {
+        "part": "rounded angled wrap 11",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1795429145657612e-06
+      },
+      {
+        "part": "rounded angled wrap 12",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1795429407905026e-06
+      },
+      {
+        "part": "rounded angled wrap 13",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1795428954505086e-06
+      },
+      {
+        "part": "rounded angled wrap 14",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1795427974286393e-06
+      }
+    ],
+    "retiredCosmeticNodes": [],
+    "retainedNodes": [],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-whip-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-whip-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-whip-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-whip-top.png",
+      "underside": ".audit/fps-blueprint-pilot-whip-underside.png",
+      "front": ".audit/fps-blueprint-pilot-whip-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-whip-three-quarter.png",
+      "Attack-0.5": ".audit/fps-blueprint-pilot-whip-attack-0.5.png",
+      "Attack-1.0": ".audit/fps-blueprint-pilot-whip-attack-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.03338228166103363,
+        -0.07377041131258011,
+        -0.39300987124443054
+      ],
+      "max": [
+        0.2118450105190277,
+        0.633409321308136,
+        0.052008192986249924
+      ],
+      "dimensions": [
+        0.24522729218006134,
+        0.7071797326207161,
+        0.44501806423068047
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.03897907957434654,
+        -0.07036664336919785,
+        -0.414183646440506
+      ],
+      "max": [
+        0.20263424515724182,
+        0.6077280640602112,
+        0.052499350160360336
+      ],
+      "dimensions": [
+        0.24161332473158836,
+        0.678094707429409,
+        0.4666829966008663
+      ]
+    },
+    "dimensionRatios": [
+      0.9852627845116874,
+      0.9588718060633302,
+      1.048683265043721
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "b1823f6a872078311ffa97383fa6907abdfb2fe90e56bf8afe4a0176d7626fa0",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "0f8b319755d28bedfc3bf978ca0ef1f17cd2ded8510977f31581fc4eb90f57c4",
+      "outputSha": "0c6eaa69eeb09f9b22cb49e87cf8ee68c7c00f9681bf479536aeb7fd2d5cdeef",
+      "blend": {
+        "path": "assets/fps/dongle-whip-design-v1.blend",
+        "sha256": "8c43eb0d81f9053a5c1684401dad5b308d2c2559f81ddec134d808fc709ae98e"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-whip-side.png",
+          "sha256": "9e68839a7596a078d7ae3206b21d02de97ec4face27e151019d1633f73382b4d"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-whip-cosmetic-side.png",
+          "sha256": "6d698ae1ab54a08d1fd2acd56670a9495fb297edae5a3e5b21fc67481b7b3e12"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-whip-reverse.png",
+          "sha256": "3153507ee6000b3b96519ea1017d156b1ec85a86002fd84ab52d576ed6722fe1"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-whip-top.png",
+          "sha256": "e03ebfab52173a4ea9543110e00622903ea1b5597ae871e29829dac00adfc996"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-whip-underside.png",
+          "sha256": "e09de5a2dbbf8e2e19ff4a7a0c3a552ced4ff8225a6cb4a4b6240cd38953591b"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-whip-front.png",
+          "sha256": "41eaff1b2772ef5e5937e72f317b553b9f649e66ec43330a3941edc731812c60"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-whip-three-quarter.png",
+          "sha256": "ed98858027cee73fb4d05260b5557334ecf6ff55f6446808b0903e4a11725ab9"
+        },
+        "Attack-0.5": {
+          "path": ".audit/fps-blueprint-pilot-whip-attack-0.5.png",
+          "sha256": "9a2cc11d5e3cccc8d1086a40084e612bd21b2d0348c941f7aa7b31b892b9d517"
+        },
+        "Attack-1.0": {
+          "path": ".audit/fps-blueprint-pilot-whip-attack-1.0.png",
+          "sha256": "3b50107fd2d14047e4ce1b74892194dac8ec3967e7743219f0982e8667890851"
+        }
+      }
+    }
+  },
+  "retiredNodes": [],
+  "fitReport": {
+    "id": "whip",
+    "primaryCosmeticSilhouetteIoU": 0.8668542974669842,
+    "silhouetteLandmarkResidualPixels": {
+      "thin tip": 0.5992011736020056,
+      "upper arch": 0.9383683338765728,
+      "pommel end": 1.1341525556874439
+    },
+    "referenceMask": ".audit/fps-blueprint-melee-throw-whip-reference-mask.png",
+    "method": "Independent HSV saturation >45/255 and value <254/255 inside measured primary panel; largest component, exterior hole fill. Source mask warped through actual orthographic projection. Pouch excluded only in proof render.",
+    "limitations": "Image-generated panels lack calibrated shared cameras. Only primary exterior is scored. Color regions, animation and depth require separate review. Pale highlights can alter segmentation."
+  }
+}

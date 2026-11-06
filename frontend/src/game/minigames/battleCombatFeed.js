@@ -20,7 +20,7 @@ export class BattleCombatFeed{
   }
   render(now=performance.now()){
     this.entries=this.entries.filter(entry=>entry.until>now);
-    this.root.replaceChildren(...this.entries.map(entry=>{const item=document.createElement('li');item.textContent=entry.text;return item;}));
+    this.root.replaceChildren(...this.entries.map(entry=>{const item=document.createElement('li');item.className='battle-ui-panel';item.textContent=entry.text;return item;}));
   }
   dispose(){this.entries=[];this.seen.clear();this.root.replaceChildren();}
 }

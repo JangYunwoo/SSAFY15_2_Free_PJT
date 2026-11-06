@@ -1,0 +1,57 @@
+{
+  "generator": "built-in image_gen",
+  "style": "Ranger notebook A",
+  "pixel_policy": "Generated PNGs copied without pixel edits. Crops are rendering metadata.",
+  "sheets": [
+    {
+      "file": "ranger-menu-v1.png",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 1178144,
+      "sha256": "d595927ea13f229f2ab91b34367d8df161ec292454d4337564fb6d783858e249",
+      "icons": [
+        "play",
+        "back",
+        "close",
+        "settings",
+        "workshop",
+        "practice",
+        "guide",
+        "history",
+        "party",
+        "copy",
+        "retry",
+        "check",
+        "warning",
+        "trophy",
+        "pause",
+        "exit"
+      ]
+    },
+    {
+      "file": "ranger-hud-v1.png",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 1123831,
+      "sha256": "0df91db77f95c5db239530c3545536f4a4e4008d130bc454b0471bd2768a3c75",
+      "icons": [
+        "heart",
+        "ammo",
+        "zone",
+        "audio",
+        "pistol",
+        "rifle",
+        "shotgun",
+        "heal",
+        "ammo-pistol",
+        "ammo-rifle",
+        "ammo-shotgun",
+        "camera-first",
+        "camera-third",
+        "bot",
+        "mobility",
+        "aim"
+      ]
+    }
+  ]
+}

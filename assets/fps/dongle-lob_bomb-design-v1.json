@@ -1,0 +1,4241 @@
+{
+  "schema": 1,
+  "id": "lob_bomb",
+  "sourceGlb": "frontend/public/fps-assets/dongle-lob_bomb-v3.glb",
+  "reference": "assets/fps/blueprints/lob_bomb.png",
+  "referenceSha": "38a3f55f24e3d19531d9afb2936b39a5ec1215e0a1bdee970e80cc0f5fa85e16",
+  "blend": "assets/fps/dongle-lob_bomb-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-lob_bomb-design-v1.glb",
+  "primaryPanel": {
+    "view": "front",
+    "rectPx": [
+      520,
+      10,
+      580,
+      565
+    ]
+  },
+  "secondaryPanels": [
+    [
+      69,
+      638,
+      293,
+      286
+    ],
+    [
+      438,
+      640,
+      124,
+      285
+    ],
+    [
+      675,
+      605,
+      305,
+      321
+    ],
+    [
+      1087,
+      603,
+      378,
+      324
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      790,
+      350
+    ],
+    "zAtOrigin": 0,
+    "yAtOrigin": -0.04,
+    "unitsPerPixel": [
+      0.00043,
+      0.00045
+    ],
+    "planeAxes": [
+      2,
+      1,
+      0
+    ],
+    "frameNode": "weapon",
+    "note": "Main front view maps X/Y around original prop center Z=-.3. Lowered .040 to preserve central sight ray. Spherical body interpreted from large main and three-quarter views; contradictory flat Edge view rejected. Face setting and curls point toward +Z, the default FPS camera side.",
+    "primaryDepthSide": 1
+  },
+  "materials": {
+    "willow": {
+      "color": [
+        0.47,
+        0.19,
+        0.055
+      ],
+      "roughness": 0.43
+    },
+    "honey": {
+      "color": [
+        0.83,
+        0.38,
+        0.065
+      ],
+      "roughness": 0.4
+    },
+    "grain": {
+      "color": [
+        0.35,
+        0.11,
+        0.025
+      ],
+      "roughness": 0.49
+    },
+    "grainLight": {
+      "color": [
+        0.66,
+        0.29,
+        0.065
+      ],
+      "roughness": 0.47
+    },
+    "jade": {
+      "color": [
+        0.11,
+        0.29,
+        0.145
+      ],
+      "roughness": 0.36
+    },
+    "jadeLight": {
+      "color": [
+        0.19,
+        0.37,
+        0.2
+      ],
+      "roughness": 0.38
+    },
+    "gold": {
+      "color": [
+        0.78,
+        0.43,
+        0.1
+      ],
+      "metallic": 0.62,
+      "roughness": 0.3
+    },
+    "cream": {
+      "color": [
+        0.89,
+        0.73,
+        0.44
+      ],
+      "roughness": 0.65
+    },
+    "ivory": {
+      "color": [
+        0.92,
+        0.82,
+        0.6
+      ],
+      "roughness": 0.4
+    },
+    "chestnut": {
+      "color": [
+        0.35,
+        0.075,
+        0.028
+      ],
+      "roughness": 0.42
+    },
+    "red": {
+      "color": [
+        0.41,
+        0.035,
+        0.035
+      ],
+      "roughness": 0.6
+    }
+  },
+  "partrecipes": {
+    "rounded chestnut body": {
+      "kind": "ellipsoid",
+      "owner": "round jade grenade",
+      "material": "chestnut",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        790,
+        350
+      ],
+      "radii": [
+        255,
+        218
+      ],
+      "depth": 0.219,
+      "x": -0.3,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper chestnut neck": {
+      "kind": "ellipsoid",
+      "owner": "round jade grenade",
+      "material": "chestnut",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        790,
+        170
+      ],
+      "radii": [
+        74,
+        55
+      ],
+      "depth": 0.064,
+      "x": -0.3,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wide jade spherical equator band": {
+      "kind": "contour",
+      "owner": "round jade grenade",
+      "material": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          537,
+          309
+        ],
+        [
+          572,
+          297
+        ],
+        [
+          645,
+          288
+        ],
+        [
+          718,
+          284
+        ],
+        [
+          794,
+          286
+        ],
+        [
+          865,
+          285
+        ],
+        [
+          945,
+          290
+        ],
+        [
+          1009,
+          300
+        ],
+        [
+          1043,
+          313
+        ],
+        [
+          1050,
+          349
+        ],
+        [
+          1046,
+          390
+        ],
+        [
+          1027,
+          401
+        ],
+        [
+          967,
+          387
+        ],
+        [
+          888,
+          378
+        ],
+        [
+          794,
+          374
+        ],
+        [
+          702,
+          378
+        ],
+        [
+          617,
+          385
+        ],
+        [
+          552,
+          400
+        ],
+        [
+          531,
+          390
+        ],
+        [
+          529,
+          350
+        ]
+      ],
+      "depth": 0.226,
+      "x": -0.3,
+      "bevel": 0.001,
+      "depthProfile": [
+        [
+          0,
+          0.035
+        ],
+        [
+          0.035,
+          0.36
+        ],
+        [
+          0.12,
+          0.65
+        ],
+        [
+          0.25,
+          0.87
+        ],
+        [
+          0.4,
+          0.98
+        ],
+        [
+          0.6,
+          0.98
+        ],
+        [
+          0.75,
+          0.87
+        ],
+        [
+          0.88,
+          0.65
+        ],
+        [
+          0.965,
+          0.36
+        ],
+        [
+          1,
+          0.035
+        ]
+      ],
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold band upper rim": {
+      "kind": "contour",
+      "owner": "round jade grenade",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          535,
+          306
+        ],
+        [
+          575,
+          292
+        ],
+        [
+          645,
+          283
+        ],
+        [
+          718,
+          279
+        ],
+        [
+          796,
+          280
+        ],
+        [
+          869,
+          281
+        ],
+        [
+          949,
+          286
+        ],
+        [
+          1011,
+          296
+        ],
+        [
+          1043,
+          308
+        ],
+        [
+          1044,
+          321
+        ],
+        [
+          1007,
+          310
+        ],
+        [
+          945,
+          300
+        ],
+        [
+          864,
+          295
+        ],
+        [
+          794,
+          294
+        ],
+        [
+          717,
+          293
+        ],
+        [
+          645,
+          297
+        ],
+        [
+          573,
+          306
+        ],
+        [
+          535,
+          319
+        ]
+      ],
+      "depth": 0.23,
+      "x": -0.3,
+      "bevel": 0.001,
+      "depthProfile": [
+        [
+          0,
+          0.035
+        ],
+        [
+          0.035,
+          0.36
+        ],
+        [
+          0.12,
+          0.65
+        ],
+        [
+          0.25,
+          0.87
+        ],
+        [
+          0.4,
+          0.98
+        ],
+        [
+          0.6,
+          0.98
+        ],
+        [
+          0.75,
+          0.87
+        ],
+        [
+          0.88,
+          0.65
+        ],
+        [
+          0.965,
+          0.36
+        ],
+        [
+          1,
+          0.035
+        ]
+      ],
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold band lower rim": {
+      "kind": "contour",
+      "owner": "round jade grenade",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          532,
+          381
+        ],
+        [
+          550,
+          388
+        ],
+        [
+          618,
+          373
+        ],
+        [
+          705,
+          366
+        ],
+        [
+          794,
+          361
+        ],
+        [
+          889,
+          365
+        ],
+        [
+          970,
+          374
+        ],
+        [
+          1029,
+          388
+        ],
+        [
+          1045,
+          378
+        ],
+        [
+          1045,
+          394
+        ],
+        [
+          1027,
+          407
+        ],
+        [
+          965,
+          390
+        ],
+        [
+          887,
+          381
+        ],
+        [
+          795,
+          378
+        ],
+        [
+          704,
+          381
+        ],
+        [
+          617,
+          390
+        ],
+        [
+          549,
+          407
+        ],
+        [
+          532,
+          397
+        ]
+      ],
+      "depth": 0.23,
+      "x": -0.3,
+      "bevel": 0.001,
+      "depthProfile": [
+        [
+          0,
+          0.035
+        ],
+        [
+          0.035,
+          0.36
+        ],
+        [
+          0.12,
+          0.65
+        ],
+        [
+          0.25,
+          0.87
+        ],
+        [
+          0.4,
+          0.98
+        ],
+        [
+          0.6,
+          0.98
+        ],
+        [
+          0.75,
+          0.87
+        ],
+        [
+          0.88,
+          0.65
+        ],
+        [
+          0.965,
+          0.36
+        ],
+        [
+          1,
+          0.035
+        ]
+      ],
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold central blossom setting": {
+      "kind": "contour",
+      "owner": "round jade grenade",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          796,
+          247
+        ],
+        [
+          821,
+          253
+        ],
+        [
+          839,
+          273
+        ],
+        [
+          845,
+          292
+        ],
+        [
+          864,
+          298
+        ],
+        [
+          882,
+          314
+        ],
+        [
+          890,
+          338
+        ],
+        [
+          883,
+          358
+        ],
+        [
+          867,
+          374
+        ],
+        [
+          844,
+          381
+        ],
+        [
+          839,
+          399
+        ],
+        [
+          817,
+          413
+        ],
+        [
+          795,
+          417
+        ],
+        [
+          773,
+          409
+        ],
+        [
+          756,
+          391
+        ],
+        [
+          750,
+          374
+        ],
+        [
+          729,
+          366
+        ],
+        [
+          714,
+          345
+        ],
+        [
+          710,
+          323
+        ],
+        [
+          721,
+          305
+        ],
+        [
+          738,
+          294
+        ],
+        [
+          754,
+          291
+        ],
+        [
+          758,
+          270
+        ],
+        [
+          775,
+          252
+        ]
+      ],
+      "depth": 0.012,
+      "x": -0.187,
+      "bevel": 0.001,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade central blossom": {
+      "kind": "contour",
+      "owner": "round jade grenade",
+      "material": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          796.76,
+          262.96
+        ],
+        [
+          817.01,
+          267.82
+        ],
+        [
+          831.59,
+          284.02
+        ],
+        [
+          836.45,
+          299.40999999999997
+        ],
+        [
+          851.84,
+          304.27
+        ],
+        [
+          866.42,
+          317.23
+        ],
+        [
+          872.9,
+          336.67
+        ],
+        [
+          867.23,
+          352.87
+        ],
+        [
+          854.27,
+          365.83
+        ],
+        [
+          835.64,
+          371.5
+        ],
+        [
+          831.59,
+          386.08
+        ],
+        [
+          813.77,
+          397.42
+        ],
+        [
+          795.95,
+          400.66
+        ],
+        [
+          778.13,
+          394.18
+        ],
+        [
+          764.36,
+          379.6
+        ],
+        [
+          759.5,
+          365.83
+        ],
+        [
+          742.49,
+          359.35
+        ],
+        [
+          730.34,
+          342.34
+        ],
+        [
+          727.1,
+          324.52
+        ],
+        [
+          736.01,
+          309.94
+        ],
+        [
+          749.78,
+          301.03
+        ],
+        [
+          762.74,
+          298.6
+        ],
+        [
+          765.98,
+          281.59
+        ],
+        [
+          779.75,
+          267.01
+        ]
+      ],
+      "depth": 0.015,
+      "x": -0.181,
+      "bevel": 0.001,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold blossom center": {
+      "kind": "ellipsoid",
+      "owner": "round jade grenade",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        802,
+        329
+      ],
+      "radii": [
+        19,
+        20
+      ],
+      "depth": 0.018,
+      "x": -0.16999999999999998,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold band curl 0": {
+      "kind": "contour",
+      "owner": "round jade grenade",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          570,
+          338
+        ],
+        [
+          567,
+          348
+        ],
+        [
+          573,
+          354
+        ],
+        [
+          586,
+          351
+        ],
+        [
+          603,
+          330
+        ],
+        [
+          616,
+          314
+        ],
+        [
+          632,
+          311
+        ],
+        [
+          646,
+          316
+        ],
+        [
+          650,
+          330
+        ],
+        [
+          645,
+          340
+        ],
+        [
+          636,
+          339
+        ],
+        [
+          633,
+          331
+        ],
+        [
+          627,
+          327
+        ],
+        [
+          618,
+          333
+        ],
+        [
+          606,
+          351
+        ],
+        [
+          594,
+          362
+        ],
+        [
+          578,
+          364
+        ],
+        [
+          565,
+          356
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.2176252785368215,
+      "bevel": 0.0008,
+      "rotationPivot": [
+        608.0555555555555,
+        338.6111111111111
+      ],
+      "rotationDegrees": [
+        0,
+        -43.87347274306454,
+        0
+      ],
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold band curl 1": {
+      "kind": "contour",
+      "owner": "round jade grenade",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          947,
+          320
+        ],
+        [
+          956,
+          314
+        ],
+        [
+          967,
+          316
+        ],
+        [
+          977,
+          330
+        ],
+        [
+          991,
+          346
+        ],
+        [
+          1006,
+          350
+        ],
+        [
+          1015,
+          340
+        ],
+        [
+          1020,
+          343
+        ],
+        [
+          1020,
+          356
+        ],
+        [
+          1012,
+          363
+        ],
+        [
+          998,
+          362
+        ],
+        [
+          983,
+          355
+        ],
+        [
+          969,
+          337
+        ],
+        [
+          963,
+          332
+        ],
+        [
+          958,
+          340
+        ],
+        [
+          948,
+          339
+        ],
+        [
+          940,
+          329
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.22134361130027774,
+      "bevel": 0.0008,
+      "rotationPivot": [
+        980.5882352941177,
+        339.52941176470586
+      ],
+      "rotationDegrees": [
+        0,
+        46.54198308224087,
+        0
+      ],
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold scalloped lower cup": {
+      "kind": "contour",
+      "owner": "round jade grenade",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          589,
+          498
+        ],
+        [
+          612,
+          486
+        ],
+        [
+          637,
+          482
+        ],
+        [
+          669,
+          491
+        ],
+        [
+          714,
+          512
+        ],
+        [
+          732,
+          482
+        ],
+        [
+          760,
+          466
+        ],
+        [
+          796,
+          460
+        ],
+        [
+          832,
+          464
+        ],
+        [
+          858,
+          480
+        ],
+        [
+          879,
+          506
+        ],
+        [
+          914,
+          490
+        ],
+        [
+          940,
+          486
+        ],
+        [
+          965,
+          492
+        ],
+        [
+          984,
+          506
+        ],
+        [
+          968,
+          525
+        ],
+        [
+          944,
+          539
+        ],
+        [
+          913,
+          550
+        ],
+        [
+          866,
+          562
+        ],
+        [
+          805,
+          570
+        ],
+        [
+          749,
+          564
+        ],
+        [
+          693,
+          553
+        ],
+        [
+          648,
+          538
+        ],
+        [
+          611,
+          521
+        ]
+      ],
+      "depth": 0.16,
+      "x": -0.3,
+      "bevel": 0.0015,
+      "depthProfile": [
+        [
+          0,
+          0.24
+        ],
+        [
+          0.12,
+          0.65
+        ],
+        [
+          0.35,
+          0.96
+        ],
+        [
+          0.65,
+          0.96
+        ],
+        [
+          0.88,
+          0.65
+        ],
+        [
+          1,
+          0.24
+        ]
+      ],
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "scalloped gold neck cap": {
+      "kind": "contour",
+      "owner": "brass cap",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          729,
+          132
+        ],
+        [
+          746,
+          113
+        ],
+        [
+          755,
+          90
+        ],
+        [
+          756,
+          80
+        ],
+        [
+          772,
+          76
+        ],
+        [
+          816,
+          76
+        ],
+        [
+          846,
+          81
+        ],
+        [
+          849,
+          103
+        ],
+        [
+          861,
+          119
+        ],
+        [
+          882,
+          134
+        ],
+        [
+          877,
+          143
+        ],
+        [
+          859,
+          143
+        ],
+        [
+          840,
+          135
+        ],
+        [
+          824,
+          144
+        ],
+        [
+          802,
+          147
+        ],
+        [
+          782,
+          139
+        ],
+        [
+          766,
+          145
+        ],
+        [
+          746,
+          143
+        ]
+      ],
+      "depth": 0.065,
+      "x": -0.3,
+      "bevel": 0.002,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold loop at neck": {
+      "kind": "tube",
+      "owner": "brass cap",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          798,
+          78
+        ],
+        [
+          790,
+          64
+        ],
+        [
+          793,
+          43
+        ],
+        [
+          804,
+          29
+        ],
+        [
+          821,
+          25
+        ],
+        [
+          838,
+          29
+        ],
+        [
+          847,
+          40
+        ],
+        [
+          845,
+          54
+        ],
+        [
+          833,
+          68
+        ],
+        [
+          817,
+          74
+        ]
+      ],
+      "radius": 0.0095,
+      "x": -0.3,
+      "segments": 12,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved jade tassel cord": {
+      "kind": "tube",
+      "owner": "short fuse",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          822,
+          49
+        ],
+        [
+          841,
+          39
+        ],
+        [
+          862,
+          42
+        ],
+        [
+          881,
+          50
+        ],
+        [
+          898,
+          66
+        ],
+        [
+          918,
+          90
+        ],
+        [
+          933,
+          102
+        ]
+      ],
+      "radius": 0.008,
+      "x": -0.298,
+      "segments": 12,
+      "originalNodeIndex": 88,
+      "originalMeshSlot": 82,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold tassel ferrule": {
+      "kind": "ellipsoid",
+      "owner": "fuse tip",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        956,
+        120
+      ],
+      "radii": [
+        28,
+        31
+      ],
+      "depth": 0.031,
+      "x": -0.3,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "red tassel bundle": {
+      "kind": "contour",
+      "owner": "fuse tip",
+      "material": "red",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          977,
+          124
+        ],
+        [
+          1000,
+          129
+        ],
+        [
+          1028,
+          144
+        ],
+        [
+          1060,
+          162
+        ],
+        [
+          1083,
+          181
+        ],
+        [
+          1085,
+          195
+        ],
+        [
+          1074,
+          215
+        ],
+        [
+          1056,
+          235
+        ],
+        [
+          1037,
+          244
+        ],
+        [
+          1020,
+          238
+        ],
+        [
+          1005,
+          219
+        ],
+        [
+          988,
+          197
+        ],
+        [
+          975,
+          175
+        ],
+        [
+          966,
+          150
+        ]
+      ],
+      "depth": 0.038,
+      "x": -0.3,
+      "bevel": 0.002,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "tassel strand 0": {
+      "kind": "tube",
+      "owner": "fuse tip",
+      "material": "chestnut",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          979,
+          139
+        ],
+        [
+          995,
+          174
+        ],
+        [
+          1022,
+          216
+        ]
+      ],
+      "radius": 0.0012,
+      "x": -0.27899999999999997,
+      "segments": 12,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "tassel strand 1": {
+      "kind": "tube",
+      "owner": "fuse tip",
+      "material": "chestnut",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          985,
+          139
+        ],
+        [
+          1005,
+          174
+        ],
+        [
+          1032,
+          216
+        ]
+      ],
+      "radius": 0.0012,
+      "x": -0.27899999999999997,
+      "segments": 12,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "tassel strand 2": {
+      "kind": "tube",
+      "owner": "fuse tip",
+      "material": "chestnut",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          991,
+          139
+        ],
+        [
+          1015,
+          174
+        ],
+        [
+          1042,
+          216
+        ]
+      ],
+      "radius": 0.0012,
+      "x": -0.27899999999999997,
+      "segments": 12,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "tassel strand 3": {
+      "kind": "tube",
+      "owner": "fuse tip",
+      "material": "chestnut",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          997,
+          139
+        ],
+        [
+          1025,
+          174
+        ],
+        [
+          1052,
+          216
+        ]
+      ],
+      "radius": 0.0012,
+      "x": -0.27899999999999997,
+      "segments": 12,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "tassel strand 4": {
+      "kind": "tube",
+      "owner": "fuse tip",
+      "material": "chestnut",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          1003,
+          139
+        ],
+        [
+          1035,
+          174
+        ],
+        [
+          1062,
+          216
+        ]
+      ],
+      "radius": 0.0012,
+      "x": -0.27899999999999997,
+      "segments": 12,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [
+    "pouch body",
+    "pouch mouth interior",
+    "pouch rim",
+    "pouch rim side",
+    "pouch rim side.001",
+    "pouch rim.001",
+    "pouch flap cloth"
+  ],
+  "retentionReasons": {
+    "pouch body": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates.",
+    "pouch mouth interior": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates.",
+    "pouch rim": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates.",
+    "pouch rim side": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates.",
+    "pouch rim side.001": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates.",
+    "pouch rim.001": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates.",
+    "pouch flap cloth": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates."
+  },
+  "distinctFeatures": [
+    "Full chestnut sphere with pointed shoulder beneath gold scalloped neck",
+    "Wide jade equator band with gold edges, central four-lobed setting and gold curls",
+    "Gold lower scalloped cup, curved jade cord and red tassel"
+  ],
+  "masks": {
+    "representation": "Individual measured full-image pixel contours, fitted ellipse boundaries and paths. No image texture or plane.",
+    "primarySourceMask": ".audit/fps-blueprint-melee-throw-lob_bomb-reference-mask.png"
+  },
+  "landmarks": {
+    "bodyCenterPx": [
+      790,
+      350
+    ],
+    "bodyLeftPx": [
+      531,
+      350
+    ],
+    "bodyBottomPx": [
+      800,
+      571
+    ],
+    "neckPx": [
+      804,
+      90
+    ],
+    "blossomCenterPx": [
+      802,
+      329
+    ],
+    "cordHookPx": [
+      823,
+      28
+    ],
+    "tasselTipPx": [
+      1040,
+      244
+    ]
+  },
+  "depthEvidence": {
+    "measuredPanel": "Main body about510px wide and436px tall. Three-quarter image shows continuous spherical curvature and wide band around equator.",
+    "method": "Body dimensions .219 by .196 by .219. Radial depth profiles give full wrapped band rather than a painted plane.",
+    "rejectedPanel": "Edge x444-552 incorrectly depicts a thin coin. Main, top and three-quarter spherical evidence overrides it."
+  },
+  "limitations": [
+    "AI Edge panel conflicts with main and three-quarter spherical form; flat edge deliberately not reproduced.",
+    "Cord, tassel and ornaments stay rigid under original weapon action owner. No tassel animation is created.",
+    "Reverse treatment and rounded cross sections are inferred. Original V3 reload pouch geometry is explicitly retained.",
+    "Fine painted wood grain is omitted. Band curls use individually fitted tangent planes on the rounded equator.",
+    "Gold lower-cup scallops are more inset than the painted main sheet because the cap remains rounded around the lower sphere.",
+    "Frozen original and replacement both intersect the pouch flap at Reload fraction .7. Fractions .6 and .8 are clear in both. Original animation and runtime hide gates remain unchanged."
+  ],
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.9952744245529175,
+      "pixelProjectionBasis": [
+        [
+          260.0419878959656,
+          53.21084260940552
+        ],
+        [
+          260.2359652519226,
+          53.21084260940552
+        ],
+        [
+          260.0419878959656,
+          53.41383218765259
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.995274543762207,
+      "pixelProjectionBasis": [
+        [
+          639.9579584598541,
+          53.21073532104492
+        ],
+        [
+          639.7639811038971,
+          53.21073532104492
+        ],
+        [
+          639.9579584598541,
+          53.41372489929199
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 0.5487804412841797,
+      "pixelProjectionBasis": [
+        [
+          -240.65570533275604,
+          792.0000493526459
+        ],
+        [
+          -239.95047211647034,
+          792.0000493526459
+        ],
+        [
+          -240.65570533275604,
+          792.0000493526459
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 0.5487805604934692,
+      "pixelProjectionBasis": [
+        [
+          1140.6559467315674,
+          792.0004606246948
+        ],
+        [
+          1139.9507403373718,
+          792.0004606246948
+        ],
+        [
+          1140.6559467315674,
+          792.0004606246948
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 1.995274305343628,
+      "pixelProjectionBasis": [
+        [
+          585.3196978569031,
+          53.21066379547119
+        ],
+        [
+          585.3196978569031,
+          53.21066379547119
+        ],
+        [
+          585.3196978569031,
+          53.41365337371826
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 1.9736032485961914,
+      "pixelProjectionBasis": [
+        [
+          421.07803523540497,
+          155.06515502929688
+        ],
+        [
+          421.2105631828308,
+          155.0115466117859
+        ],
+        [
+          421.07803523540497,
+          155.2557349205017
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "lob_bomb",
+    "sourceSha": "b1030465ab39cfdee022f1eb421781ad85c8ab01f07a08202835cafdada4457d",
+    "outputSha": "e28b1ab44df92207dbb885fcbf039dc10798f084203e85a735065e8e0b8cc8b5",
+    "bytes": 1645972,
+    "originalBytesRetained": 337560,
+    "newTriangles": 14008,
+    "generatedSolidCount": 21,
+    "partTopology": [
+      {
+        "part": "rounded chestnut body",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.004855049025788265
+      },
+      {
+        "part": "upper chestnut neck",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00010387886745419307
+      },
+      {
+        "part": "wide jade spherical equator band",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0013532551655844756
+      },
+      {
+        "part": "gold band upper rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.000206041246512249
+      },
+      {
+        "part": "gold band lower rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00024778547311135086
+      },
+      {
+        "part": "gold central blossom setting",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.276292244707349e-05
+      },
+      {
+        "part": "jade central blossom",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.5054086867549104e-05
+      },
+      {
+        "part": "gold blossom center",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.727778068869463e-06
+      },
+      {
+        "part": "gold band curl 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.6756776347085342e-06
+      },
+      {
+        "part": "gold band curl 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.4841729887347104e-06
+      },
+      {
+        "part": "gold scalloped lower cup",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0004947907227153474
+      },
+      {
+        "part": "scalloped gold neck cap",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.902765610053816e-05
+      },
+      {
+        "part": "gold loop at neck",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.7620166381369515e-05
+      },
+      {
+        "part": "curved jade tassel cord",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.134088426585007e-05
+      },
+      {
+        "part": "gold tassel ferrule",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0730852640998322e-05
+      },
+      {
+        "part": "red tassel bundle",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.856599880078995e-05
+      },
+      {
+        "part": "tassel strand 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.6986934498227873e-07
+      },
+      {
+        "part": "tassel strand 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.733173052108702e-07
+      },
+      {
+        "part": "tassel strand 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.771586571075694e-07
+      },
+      {
+        "part": "tassel strand 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.8134903666026755e-07
+      },
+      {
+        "part": "tassel strand 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.8584707888651387e-07
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "shell seam",
+      "shell seam.001",
+      "shell seam.002",
+      "shell seam.003",
+      "shell seam.004",
+      "shell seam.005",
+      "shell seam.006",
+      "shell seam.007",
+      "shell seam.008",
+      "shell seam.009",
+      "shell seam.010",
+      "shell seam.011",
+      "shell seam.012",
+      "shell seam.013",
+      "shell seam.014",
+      "shell seam.015",
+      "shell seam.016",
+      "shell seam.017",
+      "shell seam.018",
+      "shell seam.019",
+      "shell seam.020",
+      "shell seam.021",
+      "shell seam.022",
+      "shell seam.023",
+      "shell seam.024",
+      "shell seam.025",
+      "shell seam.026",
+      "shell seam.027",
+      "shell seam.028",
+      "shell seam.029",
+      "shell seam.030",
+      "shell seam.031",
+      "shell seam.032",
+      "shell seam.033",
+      "shell seam.034",
+      "shell seam.035",
+      "shell seam.036",
+      "shell seam.037",
+      "shell seam.038",
+      "shell seam.039",
+      "shell seam.040",
+      "shell seam.041",
+      "shell seam.042",
+      "shell seam.043",
+      "shell seam.044",
+      "shell seam.045",
+      "shell seam.046",
+      "shell seam.047",
+      "shell seam.048",
+      "shell seam.049",
+      "shell seam.050",
+      "shell seam.051",
+      "shell seam.052",
+      "shell seam.053",
+      "shell seam.054",
+      "shell seam.055",
+      "shell seam.056",
+      "shell seam.057",
+      "shell seam.058",
+      "shell seam.059",
+      "shell seam.060",
+      "shell seam.061",
+      "shell seam.062",
+      "shell seam.063",
+      "shell seam.064",
+      "shell seam.065",
+      "shell seam.066",
+      "shell seam.067",
+      "shell seam.068",
+      "shell seam.069",
+      "shell seam.070",
+      "shell seam.071"
+    ],
+    "retainedNodes": [
+      "pouch body",
+      "pouch flap cloth",
+      "pouch mouth interior",
+      "pouch rim",
+      "pouch rim side",
+      "pouch rim side.001",
+      "pouch rim.001"
+    ],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-lob_bomb-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-lob_bomb-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-lob_bomb-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-lob_bomb-top.png",
+      "underside": ".audit/fps-blueprint-pilot-lob_bomb-underside.png",
+      "front": ".audit/fps-blueprint-pilot-lob_bomb-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-lob_bomb-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-lob_bomb-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-lob_bomb-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.11449383199214935,
+        -0.9750000238418579,
+        -0.45000001788139343
+      ],
+      "max": [
+        0.2750000059604645,
+        0.1679999977350235,
+        -0.15000000596046448
+      ],
+      "dimensions": [
+        0.38949383795261383,
+        1.1430000215768814,
+        0.30000001192092896
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.10997206717729568,
+        -0.9750000238418579,
+        -0.45000001788139343
+      ],
+      "max": [
+        0.2750000059604645,
+        0.11574999988079071,
+        -0.15000000596046448
+      ],
+      "dimensions": [
+        0.38497207313776016,
+        1.0907500237226486,
+        0.30000001192092896
+      ]
+    },
+    "dimensionRatios": [
+      0.9883906640510092,
+      0.9542869668697392,
+      1.0
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "46f36fceb176824ffbb89ab836f34d358740f731535cf2a4de8bb2946c5a9790",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "b1030465ab39cfdee022f1eb421781ad85c8ab01f07a08202835cafdada4457d",
+      "outputSha": "e28b1ab44df92207dbb885fcbf039dc10798f084203e85a735065e8e0b8cc8b5",
+      "blend": {
+        "path": "assets/fps/dongle-lob_bomb-design-v1.blend",
+        "sha256": "a755e9c7b72c92f8388105bf7195f6be62808d9fa506963de138a0b7c5946d55"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-lob_bomb-side.png",
+          "sha256": "785174f9e99be4b12501ca836ea9017d3081200d52d7866c4edccf3bdc556022"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-lob_bomb-cosmetic-side.png",
+          "sha256": "572afde2b89053f8e64c1d0f6a0808189cea357133df4b2fc08b37ce90867e2e"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-lob_bomb-reverse.png",
+          "sha256": "dc7502572cbe1e31702b66d3592644c28c42e65080cd728f5bb7910bdb6c2aae"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-lob_bomb-top.png",
+          "sha256": "113642c2d3bf92eba982bdaf2eb96a45936ae49f4dbe632c6a02865615e805a2"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-lob_bomb-underside.png",
+          "sha256": "606504783c337718037d10910f5d27607a727ad25fa64aa6bd23011d6b52d6db"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-lob_bomb-front.png",
+          "sha256": "bbdbc215117eb0624e560cf71d96223ce66640908aecb1250f6a839838b1a1ff"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-lob_bomb-three-quarter.png",
+          "sha256": "9862bf78b60b0be999b2a78487d536e72e14b42c7ac586a9857e93599f634d6a"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-lob_bomb-reload-0.5.png",
+          "sha256": "89f172ccdfe818fcbe9946e621fda2590134709fe74f8d388abdc51c6cdde854"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-lob_bomb-reload-1.0.png",
+          "sha256": "13fcae9422b89d9be7a368c157f36dfa6b8079051530e4507f6b0ebdc8fa0151"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "shell seam",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.002",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.003",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.004",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.005",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.006",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.007",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.008",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.009",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.010",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.011",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.012",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.013",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.014",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.015",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.016",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.017",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.018",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.019",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.020",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.021",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.022",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.023",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.024",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.025",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.026",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.027",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.028",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.029",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.030",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.031",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.032",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.033",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.034",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.035",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.036",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.037",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.038",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.039",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.040",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.041",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.042",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.043",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.044",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.045",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.046",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.047",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.048",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.049",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.050",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.051",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.052",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.053",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.054",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.055",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.056",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.057",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.058",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.059",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.060",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.061",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.062",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.063",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.064",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.065",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.066",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.067",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.068",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.069",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.070",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    },
+    {
+      "node": "shell seam.071",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rounded chestnut body",
+        "upper chestnut neck",
+        "wide jade spherical equator band",
+        "gold band upper rim",
+        "gold band lower rim",
+        "gold central blossom setting",
+        "jade central blossom",
+        "gold blossom center",
+        "gold band curl 0",
+        "gold band curl 1",
+        "gold scalloped lower cup",
+        "scalloped gold neck cap",
+        "gold loop at neck",
+        "curved jade tassel cord",
+        "gold tassel ferrule",
+        "red tassel bundle",
+        "tassel strand 0",
+        "tassel strand 1",
+        "tassel strand 2",
+        "tassel strand 3",
+        "tassel strand 4"
+      ]
+    }
+  ],
+  "fitReport": {
+    "id": "lob_bomb",
+    "primaryCosmeticSilhouetteIoU": 0.9044079472211318,
+    "silhouetteLandmarkResidualPixels": {
+      "left body": 3.5418248959185834,
+      "bottom cup": 5.105633996222816,
+      "upper loop": 11.12406073744047,
+      "tassel edge": 3.339582746433955
+    },
+    "referenceMask": ".audit/fps-blueprint-melee-throw-lob_bomb-reference-mask.png",
+    "method": "Independent HSV saturation >45/255 and value <254/255 inside measured primary panel; largest component, exterior hole fill. Source mask warped through actual orthographic projection. Pouch excluded only in proof render.",
+    "limitations": "Image-generated panels lack calibrated shared cameras. Only primary exterior is scored. Color regions, animation and depth require separate review. Pale highlights can alter segmentation."
+  }
+}

@@ -1,0 +1,289 @@
+import './styles/battle-ui.css';
+import './styles/fps-prototype.css';
+import './styles/fps-online.css';
+import './styles/fps-battle-hud.css';
+import { FIXED_DT, RIFLE_RULES, PLAYER_RULES } from './game/fps/core.js';
+import { getFpsMap } from './game/fps/maps.js';
+import { FpsPresentation } from './game/fps/presentation.js';
+import { FpsDuelInterface } from './game/fps/duel-interface.js';
+import { FpsDuelClient } from './game/fps/duel-client.js';
+import { BattlePointerLock } from './game/minigames/battlePointerLock.js';
+import { WEAPON_IDS, getWeapon, weaponIdForKey, cycleWeaponId } from './game/fps/weapons.js';
+import { fpsMouseLook } from './game/fps/mouse-look.js';
+import { loadBattleControls } from './game/minigames/battleControls.js';
+import { takeFreshEvents } from './game/fps/event-cursor.js';
+import { FpsBattleInterface } from './game/fps/battle-interface.js';
+import { battleSpectators, cycleBattleChoice, closestBattleLoot, battleWeaponSlots } from './game/fps/battle-play-state.js';
+import { call } from './api/v1.js';
+import { listenBattleUiSound } from './game/minigames/battleUiSound.js';
+
+const canvas = document.getElementById('fps-canvas'), keys = new Set();
+const params=new URLSearchParams(location.search), battleId=params.get('battle');
+const lookControls = battleId ? loadBattleControls(globalThis.localStorage) : null;
+const stopUiSound=battleId?listenBattleUiSound(document):null;
+let arena = getFpsMap(params.get('map')) || getFpsMap();
+const SESSION_KEY = 'dongle-fps-duel-v1';
+let presentation, room = null, status = 'closed', yaw = 0, pitch = 0, identity = '', eventCursor;
+let mapChange = Promise.resolve();
+let inputMode = 'mouse', fireHeld = false, firePressed = false, aimHeld = false, jumpPressed = false, reloadPressed = false;
+let accumulator = 0, previous, disposed = false, lastPad = {}, rearm = true, wantedWeaponId = 'rifle';
+const preview = { tick:0,time:0,player:{...arena.spawn,pitch:0,vx:0,vy:0,vz:0,eyeHeight:PLAYER_RULES.standingEye,alive:true},rifle:{magazine:RIFLE_RULES.magazineSize,reserve:RIFLE_RULES.reserve,phase:'ready',reloadProgress:0},targets:[],stats:{shots:0,hits:0,kills:0},events:[] };
+const Interface=battleId?FpsBattleInterface:FpsDuelInterface;
+const ui = new Interface(document.getElementById('fps-ui'), { mapId:arena.id, selectMap(id) { const url=new URL(location.href); url.searchParams.set('map',id); location.assign(url); }, create:(name,code,mapId) => joinRoom(() => client.create(name,mapId)), join:(name,code) => joinRoom(() => client.join(code,name)), enter, rematch:() => client.rematch().catch(error => ui.error(error.message)), leave, selectWeapon,
+  retry:joinBattle,previous:()=>observe(-1),next:()=>observe(1),observed,observerCount:()=>battleSpectators(room,me()).length });
+let kitHeld = false, kitPreview = false;
+function selectWeapon(id) { if (WEAPON_IDS.includes(id)&&(!battleId||me()?.weaponIds?.includes(id))) { kitHeld = kitPreview = false; wantedWeaponId = id; ui.setWeaponChoice(id); } }
+function cycleWeapon(delta) { selectWeapon(battleId?cycleBattleChoice(me()?.weaponIds||[],wantedWeaponId,delta):cycleWeaponId(wantedWeaponId, delta)); }
+const client = new FpsDuelClient({ onState:accept, onMap(map, current) {
+  mapChange = mapChange.catch(() => {}).then(async () => {
+    if (disposed || !current() || map.id === arena.id && presentation) return;
+    presentation?.dispose(); presentation = null;
+    const next = await FpsPresentation.create(canvas,{...map,targets:[]});
+    if (disposed || !current()) { next.dispose(); return; }
+    presentation = next; arena = map;
+    Object.assign(preview.player, arena.spawn); yaw=arena.spawn.yaw; pitch=0;
+    ui.setMap(arena.id);
+    const url=new URL(location.href); url.searchParams.set('map',arena.id); history.replaceState(null,'',url);
+  });
+  return mapChange;
+}, onStatus(value) {
+  status = value === 'connected' ? 'online' : value;
+  if (value === 'reconnecting') { clearInput(); lock.release(); }
+  paint();
+}, onError(error) { if (client.session) ui.error('연결 상태를 확인하고 있어요. 복구되면 이어서 진행해요.'); } });
+const lock = new BattlePointerLock(canvas, {
+  allowed:() => !!room && room.phase === 'playing' && !room.pausedForReconnect && !disposed,
+  onChange(locked) { clearInput(); accumulator = 0; previous = undefined; if (locked) { ui.stack = []; paint(); canvas.focus(); } else paint(); },
+  onFailure() { ui.error('마우스 잠금을 시작하지 못했어요. 대전 들어가기를 다시 눌러 주세요.'); paint(); },
+});
+const captured = () => inputMode === 'gamepad' || lock.locked;
+const me = () => room?.players.find(player => player.id === client.session?.playerId);
+function clearInput() { kitPreview = false; keys.clear(); fireHeld = firePressed = aimHeld = jumpPressed = reloadPressed = false; rearm = true; ui.setAim(false); }
+function paint() { ui.accept(room, client.session?.playerId, captured(), status); }
+let joiningBattle=false,actionPending=false;
+async function joinBattle(){
+  if(joiningBattle)return;
+  joiningBattle=true;ui.failed=false;ui.error('');paint();
+  try{
+    const ticket=await call('POST',`/survival/battle/rooms/${encodeURIComponent(battleId)}/fps-session`,{});
+    if(disposed)return;
+    const result=await client.request('/battle/session',ticket,{session:null});
+    if(!disposed)await client.start(result);
+  }catch(error){if(!disposed)ui.joinFailure(error.message);}
+  finally{joiningBattle=false;}
+}
+function observed(){
+  if(!battleId||me()?.hp>0)return null;
+  return room?.players.find(p=>p.id===room.observerId&&p.id!==me()?.id&&p.actor&&p.hp>0);
+}
+async function battleAction(kind,id,aim){
+  if(actionPending||!client.session||status!=='online')return;
+  actionPending=true;
+  try{await client.request(`/rooms/${client.session.roomCode}/action`,{kind,id,aim});}
+  catch{if(!disposed)ui.message('지금은 이 동작을 할 수 없어요.');}
+  finally{actionPending=false;}
+}
+function observe(direction){
+  const candidates=battleSpectators(room,me()).map(player=>player.id);
+  const id=cycleBattleChoice(candidates,room?.observerId,direction);
+  if(id&&id!==room?.observerId)void battleAction('observe',id);
+}
+function pickup(){
+  const item=closestBattleLoot(room?.loot,me()?.actor?.player);
+  if(item)void battleAction('pickup',item.id);
+}
+async function joinRoom(connect) {
+  ui.setBusy(true); ui.error('');
+  try { await connect(); if (!disposed) sessionStorage.setItem(SESSION_KEY,JSON.stringify(client.session)); }
+  catch (error) { if (!disposed) ui.error(error.message.includes('409') ? '방이 꽉 찼거나 이미 끝난 경기예요.' : error.message.includes('404') ? '방 코드를 찾지 못했어요.' : '대전 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
+  finally { if (!disposed) ui.setBusy(false); }
+}
+function accept(state) {
+  if (disposed) return;
+  const previousWeapons=me()?.weaponIds;
+  room = state;
+  const own = me();
+  if (!own?.wallKits || !own.hp) kitHeld = kitPreview = false;
+  if (own) {
+    const nextIdentity = `${room.epoch}:${own.lifeId}`;
+    if (identity !== nextIdentity) {
+      identity = nextIdentity; yaw = own.actor.player.yaw; pitch = own.actor.player.pitch;
+      kitHeld = Boolean(battleId && own.hp > 0 && own.wallKits && !own.weaponIds?.length);
+      if (room.phase !== 'waiting') selectWeapon(own.actor.rifle.transition?.toId || own.actor.rifle.weaponId || 'rifle');
+      clearInput(); accumulator = 0; presentation?.reset();
+    }
+    if(battleId&&own.weaponIds?.length&&(previousWeapons?.join()!==own.weaponIds.join()||!own.weaponIds.includes(wantedWeaponId))){
+      selectWeapon(own.actor.rifle.transition?.toId||own.actor.rifle.weaponId);
+      if(!own.weaponIds.includes(wantedWeaponId))selectWeapon(own.weaponIds.at(-1));
+    }
+    if (own.hp <= 0) {clearInput();if(battleId)lock.release();}
+  }
+  const fresh = takeFreshEvents(room, eventCursor);
+  eventCursor = fresh.cursor;
+  const events = fresh.events;
+  if (events.length) {
+    presentation?.consumeDuel(events, client.session.playerId, room.epoch); ui.consume(events,client.session.playerId);
+    const shot = events.find(event => event.type === 'shot' && event.actorId === client.session.playerId);
+    if (shot) pitch = Math.min(1.48,pitch + (aimHeld ? .004 : .007) * (getWeapon(shot.weaponId)?.cameraRecoil ?? 1));
+  }
+  if (room.phase === 'finished' || room.pausedForReconnect) { clearInput(); lock.release(); }
+  paint();
+}
+function enter(mode = 'mouse') {
+  if (!room || room.phase !== 'playing' || !presentation) return;
+  inputMode = mode; presentation.enableAudio(); ui.error('');
+  if (mode === 'gamepad') { clearInput(); ui.stack = []; lock.release(); paint(); canvas.focus(); }
+  else lock.request(true);
+}
+function pause() {
+  if (!room || room.phase !== 'playing') return;
+  clearInput(); ui.pause(); lock.release(); paint();
+}
+async function leave() {
+  clearInput(); lock.release(); ui.setBusy(true);
+  let leaveFailed = false;
+  try { await client.leave(); } catch { leaveFailed = true; }
+  if(battleId){
+    if(window.parent!==window)window.parent.postMessage({type:'battle-fps-leave'},location.origin);
+    else location.assign('/battle-play.html');
+    return;
+  }
+  room = null; identity = ''; eventCursor = undefined; inputMode = 'mouse'; yaw = arena.spawn.yaw; pitch = 0;
+  sessionStorage.removeItem(SESSION_KEY); presentation?.reset(); presentation?.syncDuelPlayers([], '', 0); ui.stack = []; ui.setBusy(false); ui.error(leaveFailed ? '방 나가기를 완료하지 못했어요. 서버 연결을 확인해 주세요.' : ''); paint();
+}
+function keyDown(event) {
+  if(battleId&&ui.mode==='spectating'&&['ArrowLeft','ArrowRight'].includes(event.code)){
+    event.preventDefault();if(!event.repeat)observe(event.code==='ArrowLeft'?-1:1);return;
+  }
+  if (event.code === 'Escape') { pause(); return; }
+  if (ui.mode !== 'playing' || !captured() || !me()?.hp || status !== 'online' || room?.pausedForReconnect) return;
+  if(battleId&&['KeyF','KeyH','KeyG'].includes(event.code)){
+    event.preventDefault();if(event.repeat)return;
+    if(event.code==='KeyG' && kitHeld) return;
+    else if(event.code==='KeyH')void battleAction('heal');
+    else if(event.code==='KeyG')void battleAction('drop');
+    else pickup();
+    return;
+  }
+  if (battleId && event.code === 'Digit4' && me().wallKits) {
+    event.preventDefault();
+    if (!event.repeat) { clearInput(); kitHeld = true; }
+    return;
+  }
+  const direct = battleId?(/^Digit[123]$/.test(event.code)?battleWeaponSlots(me().weaponIds)[Number(event.code.slice(-1))-1]:undefined):weaponIdForKey(event.code);
+  if (direct) { event.preventDefault(); if (!event.repeat) selectWeapon(direct); return; }
+  if (event.code === 'KeyQ' || event.code === 'KeyE') { event.preventDefault(); if (!event.repeat) cycleWeapon(event.code === 'KeyQ' ? -1 : 1); return; }
+  if (['Space','KeyW','KeyA','KeyS','KeyD','KeyC','ControlLeft','KeyR','Tab'].includes(event.code)) event.preventDefault();
+  keys.add(event.code);
+  if (!event.repeat && event.code === 'Space') jumpPressed = true;
+  if (!event.repeat && event.code === 'KeyR') reloadPressed = true;
+}
+let lastWheelAt = -Infinity;
+function wheel(event) { if (ui.mode !== 'playing' || !captured() || !me()?.hp || status !== 'online' || room?.pausedForReconnect || !event.deltaY || event.target.closest?.('.fps-screen')) return; event.preventDefault(); if (event.timeStamp - lastWheelAt < 120) { lastWheelAt = event.timeStamp; return; } lastWheelAt = event.timeStamp; cycleWeapon(Math.sign(event.deltaY)); }
+function keyUp(event) { keys.delete(event.code); }
+function mouseMove(event) {
+  if (!lock.locked || ui.mode !== 'playing') return;
+  ({yaw, pitch} = fpsMouseLook(yaw, pitch, event, aimHeld, me()?.actor.rifle, lookControls));
+}
+function wallCandidate() {
+  return client.world?.coverPlacement(client.session.playerId, yaw, pitch);
+}
+function placeBattleWall() {
+  if (me()?.wallCooldown>0) { ui.message(`엄폐벽 재사용 ${Math.ceil(me().wallCooldown)}초`); return; }
+  const wall=wallCandidate();
+  if (wall && !actionPending) { kitPreview=false;void battleAction('placeWall',undefined,{x:wall.x,y:wall.y,z:wall.z,yaw,pitch}); }
+  else if (!wall) ui.message('설치할 바닥과 공간을 확인하세요.');
+}
+function mouseDown(event) {
+  if (kitHeld && lock.locked && ui.mode === 'playing') {
+    if (event.button === 2) kitPreview = !kitPreview;
+    if (event.button === 0) placeBattleWall();
+    return;
+  }
+  if (!lock.locked || ui.mode !== 'playing'||battleId&&!me()?.weaponIds?.length) return; if (event.button===0) { fireHeld=true; firePressed=true; } if (event.button===2) { aimHeld=battleId&&params.get('aim')==='toggle'?!aimHeld:true; ui.setAim(aimHeld); } }
+function mouseUp(event) { if (event.button===0) fireHeld=false; if (event.button===2&&!(battleId&&params.get('aim')==='toggle')) { aimHeld=false; ui.setAim(false); } }
+function context(event) { event.preventDefault(); }
+function visibility() { if (document.hidden) pause(); }
+function resize() { presentation?.resize(); }
+function gamepad(dt) {
+  const pad = [...(navigator.getGamepads?.()||[])].find(Boolean);
+  if (!pad) { if (inputMode==='gamepad' && ui.mode==='playing') { inputMode='mouse'; pause(); } lastPad={}; return {}; }
+  const buttons = Object.fromEntries(pad.buttons.map((button,index)=>[index,button.pressed]));
+  const edge = index => buttons[index]&&!lastPad[index];
+  if(battleId&&ui.mode==='spectating'){
+    if(edge(4)||edge(14))observe(-1);
+    if(edge(5)||edge(15))observe(1);
+    const exit=ui.root.querySelector('.fps-battle-observer [data-action=leave]');
+    if(edge(9))exit.focus();
+    if(edge(0)&&document.activeElement===exit)exit.click();
+    lastPad=buttons;return {};
+  }
+  if (edge(9)) { if (ui.mode==='playing') pause(); else enter('gamepad'); }
+  if (ui.mode!=='playing') { ui.navigateGamepad(edge(13)?1:edge(12)?-1:0,!!edge(0)); lastPad=buttons; return {}; }
+  if (inputMode!=='gamepad') { lastPad=buttons; return {}; }
+  const deadzone = value => Math.abs(value||0)>.18?value:0;
+  const idle = !buttons[0]&&!buttons[2]&&!buttons[6]&&!buttons[7]&&pad.axes.every(value=>Math.abs(value)<.18);
+  if (rearm&&!idle) { lastPad=buttons; return {}; } rearm=false;
+  if (edge(4)) cycleWeapon(-1);
+  if (edge(5)) cycleWeapon(1);
+  if(battleId){if(edge(3))pickup();if(edge(12))void battleAction('heal');if(edge(13)&&!kitHeld)void battleAction('drop');if(edge(15)&&me()?.wallKits){clearInput();kitHeld=true;}}
+  if(kitHeld&&edge(6))kitPreview=!kitPreview;
+  if(kitHeld&&edge(7))placeBattleWall();
+  yaw -= deadzone(pad.axes[2])*dt*2.4; pitch=Math.max(-1.48,Math.min(1.48,pitch-deadzone(pad.axes[3])*dt*1.8));
+  const result={moveX:deadzone(pad.axes[0]),moveZ:-deadzone(pad.axes[1]),fireHeld:buttons[7],aimHeld:buttons[6],crouchHeld:buttons[1],sprintHeld:buttons[10],jumpPressed:edge(0),reloadPressed:edge(2)};
+  lastPad=buttons; return result;
+}
+function frame(now) {
+  if (disposed) return;
+  if (!presentation) { previous=undefined; requestAnimationFrame(frame); return; }
+  const dt=previous===undefined?0:Math.min(.05,(now-previous)/1000); previous=now;
+  const pad=gamepad(dt), own=me(), active=ui.mode==='playing'&&captured()&&own?.hp>0&&status==='online'&&!room.pausedForReconnect;
+  const input={kitHeld:active && kitHeld,fireCancelled:!active,moveX:active?Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+(pad.moveX||0):0,moveZ:active?Number(keys.has('KeyW'))-Number(keys.has('KeyS'))+(pad.moveZ||0):0,yaw,pitch,fireHeld:active&&(fireHeld||pad.fireHeld),aimHeld:active&&(aimHeld||pad.aimHeld),crouchHeld:active&&(keys.has('KeyC')||keys.has('ControlLeft')||pad.crouchHeld),sprintHeld:active&&(keys.has('ShiftLeft')||pad.sprintHeld),jumpPressed:active&&(jumpPressed||pad.jumpPressed),reloadPressed:active&&(reloadPressed||pad.reloadPressed)};
+  if (kitHeld) { input.fireCancelled = true; input.aimHeld = input.fireHeld = input.reloadPressed = false; }
+  if (room && status==='online') {
+    input.weaponId = active ? wantedWeaponId : (own?.actor.rifle.transition?.toId || own?.actor.rifle.weaponId || 'rifle');
+    accumulator+=dt;
+    while(accumulator>=FIXED_DT) { client.advance({...input,fireHeld:input.fireHeld||(active&&firePressed),jumpPressed:input.jumpPressed,reloadPressed:input.reloadPressed}); firePressed=jumpPressed=reloadPressed=false; input.jumpPressed=input.reloadPressed=false; accumulator-=FIXED_DT; }
+  } else accumulator=0;
+  const spectator=observed(),actor=spectator?.actor||client.localActor()||own?.actor||preview;
+  const eyeId=spectator?.id||client.session?.playerId;
+  const view={...actor,armed:!battleId||!(spectator ? spectator.kitHeld : kitHeld)&&Boolean((spectator||own)?.weaponIds?.length),player:{...actor.player,yaw:spectator?actor.player.yaw:yaw,pitch:spectator?actor.player.pitch:pitch,alive:spectator||!own?true:own.hp>0},time:room?.time||0,targets:[],epoch:room?.epoch,destruction:room?.destruction,projectiles:status==='online'?room?.projectiles||[]:[]};
+  const players=room?.players||[];
+  presentation.syncDuelPlayers(players,eyeId,status==='online' && room?.phase==='playing' && !room.pausedForReconnect ? dt : 0,battleId?{viewerId:own?.id,gameMode:room?.gameMode}:null);
+  if(battleId && room) {
+    presentation.syncBattleField(room);
+    const previewWall = active && kitHeld && kitPreview ? wallCandidate() : null;
+    presentation.showWallKit(Boolean(active && kitHeld || spectator?.kitHeld), previewWall);
+    ui.showWallKit(active && kitHeld, kitPreview, Boolean(previewWall), own?.wallKits || 0, own?.wallCooldown || 0);
+  }
+  const localBeam = active ? client.previewBeam(input, presentation.queryPlayers()) : null;
+  presentation.render(view,dt,input,{active,localBeam,remoteBeams:client.remoteBeams(),selfId:eyeId,effectsActive:status==='online'&&room?.phase==='playing'&&!room.pausedForReconnect}); ui.setAim(!!input.aimHeld&&view.armed&&!['reloading','switching'].includes(actor.rifle.phase));
+  requestAnimationFrame(frame);
+}
+async function boot() {
+  try {
+    await document.fonts.ready;
+    if (disposed) return;
+    if(!battleId){
+      presentation=await FpsPresentation.create(canvas,{...arena,targets:[]});
+      if (disposed) { presentation.dispose(); return; }
+    }
+    ui.prefill(new URLSearchParams(location.search).get('room')); ui.ready();
+    if (import.meta.env.DEV) window.fpsOnline={map:()=>arena,weapon:()=>presentation.weaponSnapshot(),snapshot:()=>room,local:()=>client.localActor(),network:()=>({seq:client.seq,unacked:client.history.length,pending:client.pending.length,fireHeld,firePressed,aimHeld,status}),view:()=>({yaw:presentation.camera.rotation.y,pitch:presentation.camera.rotation.x,pointerMode:lock.mode,inputMode}),get playerId(){return client.session?.playerId;},get mode(){return ui.mode;},get locked(){return lock.locked;}};
+    requestAnimationFrame(frame);
+    if(battleId){document.title='동글스울 · 배틀로얄';canvas.setAttribute('aria-label','배틀로얄 경기장');await joinBattle();return;}
+    let session; try { session=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null'); } catch { sessionStorage.removeItem(SESSION_KEY); }
+    if (session?.roomCode && session?.resumeToken) await joinRoom(()=>client.resume(session));
+  } catch (error) { if (!disposed) ui.error(`경기장을 준비하지 못했어요. ${error.message}`); }
+}
+function dispose() {
+  if (disposed) return;
+  disposed=true; stopUiSound?.(); lock.dispose(); clearInput(); client.close(); presentation?.dispose(); ui.dispose();
+  for(const [type,handler] of listeners)removeEventListener(type,handler);
+  document.removeEventListener('visibilitychange',visibility); canvas.removeEventListener('mousedown',mouseDown); canvas.removeEventListener('contextmenu',context);
+}
+const listeners=[['wheel',wheel],['keydown',keyDown],['keyup',keyUp],['mousemove',mouseMove],['mouseup',mouseUp],['blur',pause],['resize',resize],['pagehide',dispose]];
+for(const [type,handler]of listeners)addEventListener(type,handler,type==='wheel'?{passive:false}:undefined);
+document.addEventListener('visibilitychange',visibility); canvas.addEventListener('mousedown',mouseDown); canvas.addEventListener('contextmenu',context);
+if(import.meta.hot)import.meta.hot.dispose(dispose);
+void boot();

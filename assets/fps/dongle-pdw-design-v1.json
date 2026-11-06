@@ -1,0 +1,1280 @@
+{
+  "schema": 1,
+  "id": "pdw",
+  "sourceGlb": "frontend/public/fps-assets/dongle-pdw-v1.glb",
+  "reference": "assets/fps/blueprints/pdw.png",
+  "referenceSha": "22706506883dca4b3c5c3f28ba6669e4d8f4dda8278a45c22d41c26fb610eb73",
+  "blend": "assets/fps/dongle-pdw-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-pdw-design-v1.glb",
+  "primaryPanel": {
+    "view": "left side",
+    "rectPx": [
+      70,
+      20,
+      1400,
+      610
+    ]
+  },
+  "secondaryPanels": [
+    [
+      20,
+      630,
+      610,
+      350
+    ],
+    [
+      650,
+      630,
+      250,
+      350
+    ],
+    [
+      900,
+      630,
+      620,
+      350
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      110,
+      289
+    ],
+    "zAtOrigin": -0.5,
+    "yAtOrigin": 0.025,
+    "unitsPerPixel": [
+      0.00062,
+      0.00034
+    ],
+    "note": "Primary left silhouette controls profile. Vertical compression clears the fixed sight line. Front and top panels give approximate depth only."
+  },
+  "materials": {
+    "green": {
+      "color": [
+        0.105,
+        0.2,
+        0.12
+      ],
+      "metallic": 0.18,
+      "roughness": 0.4
+    },
+    "cream": {
+      "color": [
+        0.87,
+        0.74,
+        0.51
+      ],
+      "roughness": 0.4
+    },
+    "gold": {
+      "color": [
+        0.75,
+        0.4,
+        0.09
+      ],
+      "metallic": 0.65,
+      "roughness": 0.32
+    },
+    "wood": {
+      "color": [
+        0.39,
+        0.14,
+        0.055
+      ],
+      "roughness": 0.45
+    },
+    "dark": {
+      "color": [
+        0.045,
+        0.07,
+        0.047
+      ],
+      "roughness": 0.5
+    },
+    "pink": {
+      "color": [
+        0.68,
+        0.37,
+        0.45
+      ],
+      "roughness": 0.45
+    }
+  },
+  "partrecipes": {
+    "cream receiver": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          260,
+          205
+        ],
+        [
+          1245,
+          205
+        ],
+        [
+          1303,
+          231
+        ],
+        [
+          1311,
+          298
+        ],
+        [
+          1285,
+          357
+        ],
+        [
+          1200,
+          355
+        ],
+        [
+          1170,
+          293
+        ],
+        [
+          1115,
+          270
+        ],
+        [
+          1000,
+          264
+        ],
+        [
+          935,
+          280
+        ],
+        [
+          880,
+          335
+        ],
+        [
+          800,
+          353
+        ],
+        [
+          705,
+          353
+        ],
+        [
+          670,
+          395
+        ],
+        [
+          615,
+          390
+        ],
+        [
+          590,
+          365
+        ],
+        [
+          350,
+          365
+        ],
+        [
+          320,
+          391
+        ],
+        [
+          265,
+          375
+        ]
+      ],
+      "depth": 0.095,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "oval moon gate": {
+      "kind": "ring",
+      "owner": "stock",
+      "material": "green",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "center": [
+        1050,
+        390
+      ],
+      "radii": [
+        225,
+        150
+      ],
+      "innerRadii": [
+        125,
+        95
+      ],
+      "depth": 0.12,
+      "x": 0,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "oval ivory rim": {
+      "kind": "ring",
+      "owner": "stock neck",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "center": [
+        1050,
+        390
+      ],
+      "radii": [
+        245,
+        170
+      ],
+      "innerRadii": [
+        225,
+        150
+      ],
+      "depth": 0.13,
+      "x": 0,
+      "originalNodeIndex": 20,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "butt cap": {
+      "kind": "contour",
+      "owner": "stock",
+      "material": "green",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          1280,
+          216
+        ],
+        [
+          1350,
+          192
+        ],
+        [
+          1415,
+          195
+        ],
+        [
+          1431,
+          220
+        ],
+        [
+          1418,
+          413
+        ],
+        [
+          1397,
+          438
+        ],
+        [
+          1350,
+          437
+        ],
+        [
+          1330,
+          404
+        ],
+        [
+          1300,
+          390
+        ]
+      ],
+      "depth": 0.095,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "butt collar": {
+      "kind": "contour",
+      "owner": "stock",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          1326,
+          197
+        ],
+        [
+          1356,
+          191
+        ],
+        [
+          1365,
+          435
+        ],
+        [
+          1340,
+          440
+        ],
+        [
+          1320,
+          409
+        ]
+      ],
+      "depth": 0.12,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "magazine": {
+      "kind": "contour",
+      "owner": "horizontal top magazine",
+      "material": "green",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          485,
+          360
+        ],
+        [
+          638,
+          360
+        ],
+        [
+          620,
+          570
+        ],
+        [
+          455,
+          557
+        ]
+      ],
+      "depth": 0.095,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "magazine base": {
+      "kind": "contour",
+      "owner": "horizontal top magazine",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          453,
+          550
+        ],
+        [
+          625,
+          562
+        ],
+        [
+          620,
+          597
+        ],
+        [
+          453,
+          592
+        ]
+      ],
+      "depth": 0.11,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle": {
+      "kind": "ring",
+      "owner": "muzzle brake",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "center": [
+        135,
+        289
+      ],
+      "radii": [
+        55,
+        55
+      ],
+      "innerRadii": [
+        28,
+        28
+      ],
+      "depth": 0.065,
+      "x": 0,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle sleeve": {
+      "kind": "ring",
+      "owner": "barrel",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "depth": 0.095,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ],
+      "center": [
+        190,
+        289
+      ],
+      "radii": [
+        48,
+        48
+      ],
+      "innerRadii": [
+        24,
+        24
+      ],
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ]
+    },
+    "bridge arch": {
+      "kind": "ring",
+      "owner": "fore end",
+      "material": "green",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "center": [
+        800,
+        212
+      ],
+      "radii": [
+        190,
+        145
+      ],
+      "innerRadii": [
+        135,
+        99
+      ],
+      "depth": 0.1,
+      "x": 0,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bridge cap": {
+      "kind": "tube",
+      "owner": "fore end",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          605,
+          127
+        ],
+        [
+          655,
+          118
+        ],
+        [
+          705,
+          79
+        ],
+        [
+          750,
+          57
+        ],
+        [
+          800,
+          49
+        ],
+        [
+          850,
+          57
+        ],
+        [
+          900,
+          82
+        ],
+        [
+          948,
+          117
+        ],
+        [
+          1000,
+          126
+        ]
+      ],
+      "radius": 0.014,
+      "x": -0.06,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cloud": {
+      "kind": "tube",
+      "owner": "receiver",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          548,
+          334
+        ],
+        [
+          562,
+          306
+        ],
+        [
+          596,
+          310
+        ],
+        [
+          620,
+          276
+        ],
+        [
+          655,
+          266
+        ],
+        [
+          684,
+          285
+        ],
+        [
+          684,
+          311
+        ],
+        [
+          716,
+          295
+        ],
+        [
+          750,
+          301
+        ],
+        [
+          780,
+          316
+        ]
+      ],
+      "radius": 0.008,
+      "x": -0.059,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "trigger guard": {
+      "kind": "ring",
+      "owner": "trigger guard",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "center": [
+        747,
+        402
+      ],
+      "radii": [
+        93,
+        65
+      ],
+      "innerRadii": [
+        68,
+        46
+      ],
+      "depth": 0.035,
+      "x": 0,
+      "originalNodeIndex": 21,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "left rail": {
+      "kind": "tube",
+      "owner": "fore end",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          365,
+          173
+        ],
+        [
+          605,
+          173
+        ]
+      ],
+      "radius": 0.008,
+      "x": 0,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "right rail": {
+      "kind": "tube",
+      "owner": "fore end",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          990,
+          173
+        ],
+        [
+          1205,
+          173
+        ]
+      ],
+      "radius": 0.008,
+      "x": 0,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [
+    "front sight post",
+    "front sight tower",
+    "rear sight ear",
+    "rear sight ear.001",
+    "rear sight riser",
+    "bolt plate"
+  ],
+  "retentionReasons": {
+    "front sight post": "Original animated or sight component retains its frozen motion and appearance.",
+    "front sight tower": "Original animated or sight component retains its frozen motion and appearance.",
+    "rear sight ear": "Original animated or sight component retains its frozen motion and appearance.",
+    "rear sight ear.001": "Original animated or sight component retains its frozen motion and appearance.",
+    "rear sight riser": "Original animated or sight component retains its frozen motion and appearance.",
+    "bolt plate": "Original animated or sight component retains its frozen motion and appearance."
+  },
+  "distinctFeatures": [
+    "open oval Moon Gate",
+    "raised green arch",
+    "detachable green magazine"
+  ],
+  "masks": {
+    "representation": "individually traced closed solids, without reference texture"
+  },
+  "landmarks": {
+    "muzzleCenterPx": [
+      110,
+      289
+    ],
+    "gateCenterPx": [
+      1050,
+      390
+    ],
+    "archPeakPx": [
+      800,
+      49
+    ]
+  },
+  "depthEvidence": {
+    "method": "Primary side pixel landmarks; front and top views suggest approximate depth. Their perspective and cross-section conflict, so thickness is inferred."
+  },
+  "limitations": [
+    "Secondary views are generative and differ in proportions; side view is authoritative.",
+    "Depth, reverse surfaces and sight corridor are inferred. Original anchors and animation are unchanged."
+  ],
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 0.9605028629302979,
+      "pixelProjectionBasis": [
+        [
+          10.525118932127953,
+          192.70319938659668
+        ],
+        [
+          11.106071155518293,
+          192.70319938659668
+        ],
+        [
+          10.525118932127953,
+          193.0217742919922
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 0.9605028629302979,
+      "pixelProjectionBasis": [
+        [
+          889.4749045372009,
+          192.70319938659668
+        ],
+        [
+          888.8939380645752,
+          192.70319938659668
+        ],
+        [
+          889.4749045372009,
+          193.0217742919922
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 1.5286049842834473,
+      "pixelProjectionBasis": [
+        [
+          452.6494860649109,
+          23.854923248291016
+        ],
+        [
+          452.6494860649109,
+          24.219954013824463
+        ],
+        [
+          452.6494860649109,
+          23.854923248291016
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 1.5286049842834473,
+      "pixelProjectionBasis": [
+        [
+          447.35070168972015,
+          23.855066299438477
+        ],
+        [
+          447.35070168972015,
+          24.220097064971924
+        ],
+        [
+          447.35070168972015,
+          23.855066299438477
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.47103655338287354,
+      "pixelProjectionBasis": [
+        [
+          441.40191078186035,
+          81.20845556259155
+        ],
+        [
+          441.40191078186035,
+          81.20845556259155
+        ],
+        [
+          441.40191078186035,
+          81.85808658599854
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 0.7287666201591492,
+      "pixelProjectionBasis": [
+        [
+          54.51040975749493,
+          325.6069779396057
+        ],
+        [
+          55.02777434885502,
+          325.39767622947693
+        ],
+        [
+          54.51040975749493,
+          325.99693536758423
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "pdw",
+    "sourceSha": "9a30b4ace77374fb94c3a212a20ad5449b0a8e6e67eb5fc3dc9207596ab44e30",
+    "outputSha": "3be291a5a266ec9d5b535c1025b949bf104ec9243bae63f5ccfce6abbbf83365",
+    "bytes": 1413196,
+    "originalBytesRetained": 99568,
+    "newTriangles": 15224,
+    "generatedSolidCount": 15,
+    "partTopology": [
+      {
+        "part": "cream receiver",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.002679504589245663
+      },
+      {
+        "part": "oval moon gate",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0017337785319274557
+      },
+      {
+        "part": "oval ivory rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0006765191078009173
+      },
+      {
+        "part": "butt cap",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0005724697179405331
+      },
+      {
+        "part": "butt collar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00021643698071949221
+      },
+      {
+        "part": "magazine",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0006245834446114995
+      },
+      {
+        "part": "magazine base",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00014416507999072628
+      },
+      {
+        "part": "muzzle",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.581449983929902e-05
+      },
+      {
+        "part": "muzzle sleeve",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00010757010310444985
+      },
+      {
+        "part": "bridge arch",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0009361203312011575
+      },
+      {
+        "part": "bridge cap",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001478081037281646
+      },
+      {
+        "part": "cloud",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.926479102098438e-05
+      },
+      {
+        "part": "trigger guard",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.665015288689991e-05
+      },
+      {
+        "part": "left rail",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.8569605742564686e-05
+      },
+      {
+        "part": "right rail",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.5593608124614007e-05
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "grip",
+      "oval grip side",
+      "oval grip side.001",
+      "trigger guard front",
+      "trigger guard rear",
+      "trigger guard.001"
+    ],
+    "retainedNodes": [
+      "bolt plate",
+      "front sight post",
+      "front sight tower",
+      "rear sight ear",
+      "rear sight ear.001",
+      "rear sight riser"
+    ],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-pdw-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-pdw-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-pdw-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-pdw-top.png",
+      "underside": ".audit/fps-blueprint-pilot-pdw-underside.png",
+      "front": ".audit/fps-blueprint-pilot-pdw-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-pdw-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-pdw-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-pdw-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.05249999836087227,
+        -0.19999998807907104,
+        -0.4975000023841858
+      ],
+      "max": [
+        0.05900000035762787,
+        0.13750000298023224,
+        0.375
+      ],
+      "dimensions": [
+        0.11149999871850014,
+        0.3374999910593033,
+        0.8725000023841858
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.07400000095367432,
+        -0.07966764271259308,
+        -0.5170000791549683
+      ],
+      "max": [
+        0.06499999761581421,
+        0.13750000298023224,
+        0.3186373710632324
+      ],
+      "dimensions": [
+        0.13899999856948853,
+        0.21716764569282532,
+        0.8356374502182007
+      ]
+    },
+    "dimensionRatios": [
+      1.246636772798685,
+      0.6434597079875657,
+      0.9577506566587337
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "da0c74cf05d251f3738cb84bd70b1eb6734ae18b0c4b064aabc1414d77fca881",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "9a30b4ace77374fb94c3a212a20ad5449b0a8e6e67eb5fc3dc9207596ab44e30",
+      "outputSha": "3be291a5a266ec9d5b535c1025b949bf104ec9243bae63f5ccfce6abbbf83365",
+      "blend": {
+        "path": "assets/fps/dongle-pdw-design-v1.blend",
+        "sha256": "a89aa18af708f9578a4d11719b107dc8cab830c3c6647bb600cad6c32f7ec58f"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-pdw-side.png",
+          "sha256": "c850abba28e85e1f449a59f98b200dc7ef6697f3561df02eb30f4f05ccb5a977"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-pdw-cosmetic-side.png",
+          "sha256": "26d4132175c6c86b1c634885d3c2b09ec1accd8b692e09378bb5065151cfdbee"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-pdw-reverse.png",
+          "sha256": "af1d1ff529c2de554fc9339b1debaa65c3600c5a2d5c7d3cc5c334ac6657789f"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-pdw-top.png",
+          "sha256": "5b029a93bf796a31bd5c47ba78c3cbe3c6263076c9ed983e655cf15c7f70740e"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-pdw-underside.png",
+          "sha256": "d992285da17cc837507b7344ee5c24e9b159cb64aaf40dfc282b3d4684365a5f"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-pdw-front.png",
+          "sha256": "d11e770ca00e2ecef030ed79da799430cd3da8dde35687374953e3bfd74418fe"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-pdw-three-quarter.png",
+          "sha256": "4c40db5a6499ca0bb79ef376c1b2d3be1936560e7026e738605281ea2f856dce"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-pdw-reload-0.5.png",
+          "sha256": "ddbdbb32fc38f8439ff3169a86ae98a9f0e1e71c90fbe2e06cb1dd0908a4f3b4"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-pdw-reload-1.0.png",
+          "sha256": "00f7959273463838a54d34a621117d1f7ee96e439165fe5051d51fbf5f0bcd45"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "grip",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "cream receiver",
+        "oval moon gate",
+        "oval ivory rim",
+        "butt cap",
+        "butt collar",
+        "muzzle",
+        "muzzle sleeve",
+        "bridge arch",
+        "bridge cap",
+        "cloud",
+        "trigger guard",
+        "left rail",
+        "right rail"
+      ]
+    },
+    {
+      "node": "oval grip side",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "cream receiver",
+        "oval moon gate",
+        "oval ivory rim",
+        "butt cap",
+        "butt collar",
+        "muzzle",
+        "muzzle sleeve",
+        "bridge arch",
+        "bridge cap",
+        "cloud",
+        "trigger guard",
+        "left rail",
+        "right rail"
+      ]
+    },
+    {
+      "node": "oval grip side.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "cream receiver",
+        "oval moon gate",
+        "oval ivory rim",
+        "butt cap",
+        "butt collar",
+        "muzzle",
+        "muzzle sleeve",
+        "bridge arch",
+        "bridge cap",
+        "cloud",
+        "trigger guard",
+        "left rail",
+        "right rail"
+      ]
+    },
+    {
+      "node": "trigger guard front",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "cream receiver",
+        "oval moon gate",
+        "oval ivory rim",
+        "butt cap",
+        "butt collar",
+        "muzzle",
+        "muzzle sleeve",
+        "bridge arch",
+        "bridge cap",
+        "cloud",
+        "trigger guard",
+        "left rail",
+        "right rail"
+      ]
+    },
+    {
+      "node": "trigger guard rear",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "cream receiver",
+        "oval moon gate",
+        "oval ivory rim",
+        "butt cap",
+        "butt collar",
+        "muzzle",
+        "muzzle sleeve",
+        "bridge arch",
+        "bridge cap",
+        "cloud",
+        "trigger guard",
+        "left rail",
+        "right rail"
+      ]
+    },
+    {
+      "node": "trigger guard.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "cream receiver",
+        "oval moon gate",
+        "oval ivory rim",
+        "butt cap",
+        "butt collar",
+        "muzzle",
+        "muzzle sleeve",
+        "bridge arch",
+        "bridge cap",
+        "cloud",
+        "trigger guard",
+        "left rail",
+        "right rail"
+      ]
+    }
+  ]
+}

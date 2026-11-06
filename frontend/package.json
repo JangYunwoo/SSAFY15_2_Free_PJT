@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "fps:dev": "node server/fps-dev.mjs",
+    "fps:server": "node server/fps-server.mjs",
     "build": "node scripts/check-battle-assets.mjs && vite build",
     "build:roulette": "node scripts/generate-roulette.mjs",
     "build:holdem": "node scripts/generate-holdem-table.mjs",

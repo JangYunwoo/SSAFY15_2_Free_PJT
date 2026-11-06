@@ -48,17 +48,24 @@ function resolveLocal(from, specifier) {
   return null;
 }
 
-export function localDependencies(entry, seen = new Set()) {
+export function localDependencies(entry, seen = new Set(), dependencyCache = new Map()) {
   const path = resolve(entry);
-  if (seen.has(path) || !existsSync(path)) return seen;
-  seen.add(path);
-  if (!['.js', '.mjs'].includes(extname(path))) return seen;
-  const source = readFileSync(path, 'utf8');
-  const quotedRelative = /["'](\.\.?\/[^"']+)["']/g;
-  for (const match of source.matchAll(quotedRelative)) {
-    const dependency = resolveLocal(path, match[1]);
-    if (dependency) localDependencies(dependency, seen);
+  if (seen.has(path)) return seen;
+  if (!dependencyCache.has(path)) {
+    if (!existsSync(path)) return seen;
+    const dependencies = [];
+    dependencyCache.set(path, dependencies);
+    if (['.js', '.mjs'].includes(extname(path))) {
+      const source = readFileSync(path, 'utf8');
+      const quotedRelative = /["'](\.\.?\/[^"']+)["']/g;
+      for (const match of source.matchAll(quotedRelative)) {
+        const dependency = resolveLocal(path, match[1]);
+        if (dependency) dependencies.push(dependency);
+      }
+    }
   }
+  seen.add(path);
+  for (const dependency of dependencyCache.get(path)) localDependencies(dependency, seen, dependencyCache);
   return seen;
 }
 
@@ -85,10 +92,11 @@ export function relatedTests(changed, suite = 'all') {
   if (!paths.size) return [];
   if ([...paths].some(isGlobalInput)) return candidates;
 
+  const dependencyCache = new Map();
   const selected = candidates.filter((test) => {
     if (paths.has(repoPath(test))) return true;
     const own = repoPath(test);
-    const reached = [...localDependencies(test)].map((dependency) => {
+    const reached = [...localDependencies(test, new Set(), dependencyCache)].map((dependency) => {
       const path = repoPath(dependency);
       if (!statSync(dependency).isDirectory()) return path;
       // A quoted relative folder (a test that lists a directory) covers every file below it,
@@ -149,7 +157,7 @@ export function run(mode = 'all', suite = 'all', env = process.env, spawn = spaw
     '--test', `--test-concurrency=${concurrency}`, `--test-timeout=${timeout}`,
     '--test-reporter=spec', '--test-reporter-destination=stdout',
     '--test-reporter=junit', `--test-reporter-destination=${junitPath}`,
-    ...files,
+    ...files.map(path => relative(frontendRoot, path)),
   ], {
     cwd: frontendRoot,
     env,
