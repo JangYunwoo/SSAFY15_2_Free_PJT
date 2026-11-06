@@ -54,6 +54,7 @@ export class Life {
     this.recent = [];
     this.planUntil = 0;
     this.onEvent = () => {}; // (kind, info) → 감정표현 (social.mjs): caught · missed · sold · arrived
+    this.onAction = () => {}; // (activity, action, result, ok) → 이벤트 기록 (world.mjs)
     wander.autopilot = false; // 걸음은 여기서 정한다
   }
 
@@ -163,6 +164,35 @@ export class Life {
     return { pick, decisionId: null, why: '계획 후보가 없어 규칙 사용', by: 'rule' };
   }
 
+  /** 재시작 복원용 마지막 확정 상태 (world.mjs Checkpoint). AI 이유 문장은 넣지 않는다 */
+  snapshot() {
+    return {
+      savedAt: this.now(),
+      state: this.state,
+      plan: this.plan.map(({ pick, decisionId, by }) => ({ pick, decisionId: decisionId ?? null, by: by ?? 'rule' })),
+      planUntil: Number.isFinite(this.planUntil) ? this.planUntil : 0,
+      recent: [...this.recent],
+      sellAt: this.sellAt,
+      blocked: this.loops.export(),
+      action: this.action ? { key: this.action.key, activity: this.action.activity, source: this.action.source } : null,
+    };
+  }
+
+  /** 재시작 뒤: 계획 · 최근 활동 · 쉬는 활동을 되살리고, 하다 만 행동은 취소로 닫는다. 돌려주는 값: 되살린 것 설명 */
+  restore(saved) {
+    if (!saved || typeof saved !== 'object') return null;
+    const ids = new Set(['sell', 'fishing', 'farming', 'minigame', 'explore']);
+    if (Array.isArray(saved.plan) && Number(saved.planUntil) > this.now()) {
+      this.plan = saved.plan.filter((item) => ids.has(item?.pick)).map((item) => ({ pick: item.pick, decisionId: item.decisionId ?? null, why: '재시작 전 계획', by: item.by ?? 'rule' }));
+      this.planUntil = Number(saved.planUntil);
+    }
+    if (Array.isArray(saved.recent)) this.recent = saved.recent.filter((x) => typeof x === 'string').slice(-5);
+    if (Number.isFinite(saved.sellAt) && saved.sellAt > 0) this.sellAt = saved.sellAt;
+    this.loops.import(saved.blocked);
+    if (saved.action?.key) this.tracker?.abandon(saved.action, 'RESTARTED');
+    return `계획 ${this.plan.length}개 · 최근 ${this.recent.length}개${saved.action ? ` · 하다 만 ${saved.action.activity} 취소` : ''}`;
+  }
+
   remember(activity) { this.recent.push(activity); if (this.recent.length > 5) this.recent.shift(); }
   force(activity) { if (['fishing', 'explore', 'farming', 'minigame'].includes(activity)) this.forcedNext = activity; }
   forcePlace(placeId) {
@@ -194,6 +224,7 @@ export class Life {
     }
     const ok = !(result?.ok === false || result?.failure);
     if (action) this.tracker.settle(action, result);
+    this.onAction(activity, action, result, ok);
     if (this.loops.record(activity, ok, ok ? null : result?.failure ?? 'FAILED')) {
       this.log(`${activity}: 같은 이유(${result?.failure})로 연달아 실패 → 30분 동안 다른 일`);
     }
