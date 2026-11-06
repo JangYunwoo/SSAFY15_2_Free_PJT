@@ -247,6 +247,9 @@ function DetailPanel({ row, overview, onClose, onChanged, setError, extra }) {
   );
 }
 
+export const LOCALE_LABEL = { 'ko-KR': '한국어권', 'en-US': '영어권', 'ja-JP': '일본어권', 'zh-CN': '중국어권' };
+export const KOREAN_LEVEL_LABEL = { none: '한국어 못 함', basic: '한국어 초급', conversational: '한국어 대화 가능', fluent: '한국어 유창' };
+
 /** 에이전트 생성 화면 (프리셋 · 슬라이더 · 예상 행동 미리 보기) */
 export function CreateAgent({ onCreated, setError }) {
   const blank = { nickname: '', gender: 'm', look: { skin: '#f6cba6', hair: '#3b2416', shirt: '#7bc8f6', pants: '#4a6fa5' }, firstGoal: '', ...PRESETS.균형형 };
@@ -260,6 +263,7 @@ export function CreateAgent({ onCreated, setError }) {
       if (!raw) return;
       regenerate = raw.split(',').map((x) => x.trim()).filter(Boolean);
     }
+    if (mode === 'identity') { mode = 'partial'; regenerate = ['identity']; } // 15단계: 이름 · 언어권 · 한국어 수준 · 시간대를 함께
     const body = { mode, count: 1 };
     if (mode !== 'all') body.base = card;
     if (regenerate) body.regenerate = regenerate;
@@ -287,11 +291,16 @@ export function CreateAgent({ onCreated, setError }) {
       <div className="row">{Object.keys(PRESETS).map((p) => <button type="button" className="ghost" key={p} onClick={() => set(PRESETS[p])}>{p}</button>)}
         <button type="button" onClick={() => generate('all')}>AI로 생성</button>
         <button type="button" className="ghost" onClick={() => generate('partial')}>일부만 다시 생성</button>
-        <button type="button" className="ghost" onClick={() => generate('similar')}>비슷한 에이전트 생성</button></div>
+        <button type="button" className="ghost" onClick={() => generate('similar')}>비슷한 에이전트 생성</button>
+        <button type="button" className="ghost" onClick={() => generate('identity')}>이름 · 언어 다시 생성</button></div>
       {draft && <p className="muted">초안 ({draft.by === 'ai' ? 'AI' : '규칙 생성기'}) · 생성 이유: {draft.reason} · 서버 예상: {Object.entries(draft.expected || {}).map(([k, v]) => `${k} ${v}%`).join(' · ')}{draft.issues.length ? ` · ${draft.issues.join(' / ')}` : ''} — 검토 · 수정 뒤 [추가]를 눌러야 저장됩니다.</p>}
       <fieldset><legend>기본 정보</legend><div className="row">
         <input aria-label="새 에이전트 닉네임" value={card.nickname} maxLength={8} placeholder="닉네임 1~8글자" onChange={(e) => set({ nickname: e.target.value })} />
         <select aria-label="성별" value={card.gender} onChange={(e) => set({ gender: e.target.value })}><option value="m">남자</option><option value="f">여자</option></select>
+        <select aria-label="언어권" value={card.locale || 'ko-KR'} onChange={(e) => { const l = e.target.value; const p = l.slice(0, 2); set({ locale: l, primaryLanguage: p, chatLanguages: p === 'ko' ? ['ko'] : [p], koreanLevel: p === 'ko' ? 'fluent' : 'none', nicknameStyle: undefined, timezone: undefined }); }}>
+          {Object.entries(LOCALE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        {card.locale && card.locale !== 'ko-KR' && <select aria-label="한국어 수준" value={card.koreanLevel || 'none'} onChange={(e) => { const v = e.target.value; const p = card.primaryLanguage || card.locale.slice(0, 2); set({ koreanLevel: v, chatLanguages: v === 'none' ? [p] : [p, 'ko'] }); }}>
+          {Object.entries(KOREAN_LEVEL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
         {['skin', 'hair', 'shirt', 'pants'].map((k) => <label key={k}>{({ skin: '피부', hair: '머리', shirt: '윗옷', pants: '바지' })[k]} <input type="color" value={card.look[k]} onChange={(e) => set({ look: { ...card.look, [k]: e.target.value } })} /></label>)}
       </div></fieldset>
       <fieldset><legend>성격과 대화</legend><div className="row">

@@ -170,4 +170,34 @@ class AgentUtterancesApiTest {
         Set<String> statuses = new HashSet<>(jdbc.queryForList("SELECT status FROM agent_utterance_generation_batches", String.class));
         assertThat(statuses).contains("completed", "failed");
     }
+
+    @Test
+    @DisplayName("15단계 다국어: 쓸 수 있는 언어로 답 · 못 쓰는 언어면 기본 언어로 짧게 되묻기 · 한국어 초급은 짧은 문장만")
+    void 다국어() {
+        String suffix = UUID.randomUUID().toString().substring(0, 4);
+        String en = agent("Lena" + suffix), ko = agent("하람" + suffix);
+        Map<String, Object> hey = select("ml-1", "hey!", null);
+        hey.put("languages", List.of("en", "ko"));
+        hey.put("primaryLanguage", "en");
+        hey.put("koreanLevel", "basic");
+        Res r = api().send("POST", "/api/v1/agent/dialogue/select", hey, en);
+        assertThat(r.status()).isEqualTo(200);
+        assertThat(r.body()).containsEntry("language", "en").containsEntry("intent", "GREETING");
+        assertThat((String) r.body().get("reply")).doesNotContainPattern("[가-힣]");
+
+        Map<String, Object> koToEn = select("ml-2", "안녕 반가워", null);
+        koToEn.putAll(Map.of("languages", List.of("en", "ko"), "primaryLanguage", "en", "koreanLevel", "basic"));
+        Res k = api().send("POST", "/api/v1/agent/dialogue/select", koToEn, en);
+        assertThat(k.body()).containsEntry("language", "ko");
+        if (k.body().get("reply") != null) assertThat(((String) k.body().get("reply")).length()).isLessThanOrEqualTo(12);
+
+        Map<String, Object> jaToKo = select("ml-3", "こんにちは", null);
+        jaToKo.putAll(Map.of("languages", List.of("ko"), "primaryLanguage", "ko", "koreanLevel", "fluent"));
+        Res j = api().send("POST", "/api/v1/agent/dialogue/select", jaToKo, ko);
+        assertThat(j.body()).containsEntry("language", "ko").containsEntry("meaningGroup", "LANG_CLARIFY");
+        assertThat((String) j.body().get("why")).contains("모르는 언어");
+
+        Res old = api().send("POST", "/api/v1/agent/dialogue/select", select("ml-4", "안녕", null), ko);
+        assertThat(old.body()).containsEntry("language", "ko"); // 언어 칸이 없는 옛 실행기는 한국어
+    }
 }

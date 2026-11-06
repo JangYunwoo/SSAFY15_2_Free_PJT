@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { when, why } from './adminFormat.js';
 import { askText } from './adminDialog.js';
-import { AgentConsole, CreateAgent, STAT_LABEL } from './AgentConsole.jsx';
+import { AgentConsole, CreateAgent, KOREAN_LEVEL_LABEL, LOCALE_LABEL, STAT_LABEL } from './AgentConsole.jsx';
 import AgentUtterances from './AgentUtterances.jsx';
 
 /** 지금 하는 일: 가장 최근 판단이 아직 끝나지 않았으면 그것, 끝났으면 쉬는 중 */
@@ -116,11 +116,27 @@ function AgentUsersLog() {
       <AgentUtterances agents={data?.agents || []} setError={setError} />
       {usage && <AiUsage data={usage} />}
       {social && <SocialMetrics data={social} />}
+      {data?.identity && <IdentityMix data={data.identity} />}
       {patterns && <HumanPatterns data={patterns} />}
     </>
   );
 }
 
+
+const STYLE_NAME = { korean_name: '한국어 이름형', korean_game: '한국어 게임형', latin_name: '라틴 이름형', latin_game: '라틴 게임형', mixed: '섞음' };
+const mix = (m, label = {}) => Object.entries(m || {}).map(([k, v]) => `${label[k] || k} ${v}`).join(' · ') || '-';
+
+/** 정체성 분포 (15단계): 언어권 · 닉네임 유형 · 접속 시간대 · 한국어 수준 */
+function IdentityMix({ data }) {
+  return (
+    <div className="card">
+      <h4>정체성 분포</h4>
+      <p>언어권: {mix(data.locales, LOCALE_LABEL)}</p>
+      <p>닉네임 유형: {mix(data.nicknameStyles, STYLE_NAME)}</p>
+      <p>접속 시간대: {mix(data.timezones)} · 한국어 수준: {mix(data.koreanLevels, KOREAN_LEVEL_LABEL)}</p>
+    </div>
+  );
+}
 
 /** 사회 행동 (14단계): 약속 수락 · 거절 · 실패 · 활동 전환 · 안 옴, 감정표현 빈도 · 반응률 · 연쇄 · 반복, 목적 없는 멈춤, 자리 사용 */
 function SocialMetrics({ data }) {

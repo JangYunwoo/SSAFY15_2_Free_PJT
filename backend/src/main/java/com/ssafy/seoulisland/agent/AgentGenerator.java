@@ -47,9 +47,6 @@ public class AgentGenerator {
             "조용한 낚시꾼", "부지런한 농부", "새것 좋아하는 멋쟁이", "스토리 덕후", "가끔 오는 레이서");
     static final List<String> QUIRK = List.of("길치라 자주 돌아감", "물고기 이름을 다 외움", "비 오는 날을 좋아함", "가구를 자주 옮김",
             "이기면 말이 많아짐", "아침에만 부지런함", "새 옷을 사면 바로 입어 봄");
-    static final String[] FIRST = { "하", "도", "새", "봄", "별", "달", "솔", "윤", "다", "라", "미", "은", "초", "나", "결", "온" };
-    static final String[] SECOND = { "람", "솔", "비", "아", "율", "린", "결", "담", "봄", "별", "온", "빛", "새", "늘", "찬", "희" };
-    static final String[] GAMEY = { "낚시왕", "농부", "레이서", "산책", "고양이", "토끼", "곰", "여우", "참새", "구름", "파도", "번개" };
 
     private final JdbcClient db;
     private final AgentAccounts accounts;
@@ -158,7 +155,9 @@ public class AgentGenerator {
         for (int i = 0; i < keys.size(); i++) stats.put(keys.get(i), pattern[i]);
         String top = keys.get(0);
         Map<String, Object> card = new LinkedHashMap<>();
-        card.put("nickname", nickname(rng));
+        Map<String, Object> identity = AgentIdentity.draw(rng); // 15단계: 언어권 · 닉네임 유형 · 한국어 수준 · 시간대
+        card.put("nickname", AgentIdentity.nickname((String) identity.get("nicknameStyle"), (String) identity.get("locale"), rng));
+        card.putAll(identity);
         card.put("gender", rng.nextBoolean() ? "m" : "f");
         card.put("stats", stats);
         int saving = 15 + rng.nextInt(80), risk = 10 + rng.nextInt(85);
@@ -201,14 +200,21 @@ public class AgentGenerator {
     Map<String, Object> partial(Map<String, Object> base, List<String> regenerate, Random rng) {
         Map<String, Object> fresh = ruleDraft(rng);
         Map<String, Object> out = new LinkedHashMap<>(base);
-        for (String k : regenerate.isEmpty() ? List.of("nickname") : regenerate) if (fresh.containsKey(k)) out.put(k, fresh.get(k));
+        for (String k : regenerate.isEmpty() ? List.of("nickname") : regenerate) {
+            if ("identity".equals(k)) { // 이름 · 언어를 함께 다시 (언어권이 바뀌면 이름 유형도 맞춘다)
+                for (String f : List.of("nickname", "locale", "chatLanguages", "primaryLanguage", "koreanLevel", "nicknameStyle", "timezone")) out.put(f, fresh.get(f));
+            } else if ("nickname".equals(k) && base.get("nicknameStyle") != null) {
+                out.put("nickname", AgentIdentity.nickname(String.valueOf(base.get("nicknameStyle")), String.valueOf(base.getOrDefault("locale", "ko-KR")), rng));
+            } else if (fresh.containsKey(k)) out.put(k, fresh.get(k));
+        }
         return out;
     }
 
     @SuppressWarnings("unchecked")
     Map<String, Object> similar(Map<String, Object> base, Random rng) {
         Map<String, Object> out = new LinkedHashMap<>(base);
-        out.put("nickname", nickname(rng));
+        out.put("nickname", AgentIdentity.nickname(String.valueOf(base.getOrDefault("nicknameStyle", "korean_name")),
+                String.valueOf(base.getOrDefault("locale", "ko-KR")), rng));
         Map<String, Object> stats = new LinkedHashMap<>();
         Map<String, Object> b = base.get("stats") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
         for (String k : AgentCardRules.STATS) {
@@ -218,14 +224,6 @@ public class AgentGenerator {
         out.put("stats", stats);
         out.put("quirk", QUIRK.get(rng.nextInt(QUIRK.size())));
         return out;
-    }
-
-    String nickname(Random rng) {
-        return switch (rng.nextInt(3)) {
-            case 0 -> FIRST[rng.nextInt(FIRST.length)] + SECOND[rng.nextInt(SECOND.length)];
-            case 1 -> FIRST[rng.nextInt(FIRST.length)] + SECOND[rng.nextInt(SECOND.length)] + GAMEY[rng.nextInt(GAMEY.length)].charAt(0);
-            default -> GAMEY[rng.nextInt(GAMEY.length)] + (rng.nextInt(90) + 10);
-        };
     }
 
     // ---------- 검사 ----------
@@ -244,7 +242,8 @@ public class AgentGenerator {
         String nick = (String) card.get("nickname");
         if (takenNames.contains(normalizeName(nick))) problems.add("이미 있는 닉네임");
         String lower = nick.toLowerCase(Locale.ROOT);
-        if (BANNED.stream().anyMatch(lower::contains)) problems.add("금칙어 · 브랜드 · 운영자 이름");
+        if (BANNED.stream().anyMatch(lower::contains) || AgentIdentity.banned(nick) != null) problems.add("금칙어 · 브랜드 · 운영자 이름");
+        if (AgentIdentity.overused(nick, existing.stream().map(c -> String.valueOf(c.get("nickname"))).toList())) problems.add("비슷한 이름(같은 첫 글자 · 끝 글자)이 너무 많음");
         String wish = (String) card.get("wish");
         if (!FEASIBLE.matcher(wish).matches()) problems.add("이룰 수 없거나 게임에 없는 목표: " + wish);
         Map<String, Object> stats = (Map<String, Object>) card.get("stats");
@@ -273,9 +272,7 @@ public class AgentGenerator {
 
     /** 대소문자 · 공백 · 비슷한 문자를 무시한 닉네임 비교 키 */
     static String normalizeName(String s) {
-        if (s == null) return "";
-        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).replaceAll("\\s+", "")
-                .replace('0', 'o').replace('1', 'l').replace('3', 'e').replace('5', 's');
+        return AgentIdentity.key(s);
     }
 
     @SuppressWarnings("unchecked")

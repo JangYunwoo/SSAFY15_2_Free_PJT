@@ -62,6 +62,11 @@ public final class AgentCardRules {
         if (in == null) throw new ApiProblem(400, "INVALID_CARD", "카드가 비어 있습니다.");
         String nickname = text(in, "nickname", 8, true);
         if (!NICKNAME.matcher(nickname).matches()) throw new ApiProblem(400, "INVALID_NICKNAME", "닉네임은 1~8글자입니다.");
+        // 15단계: 게임이 그릴 수 있는 글자(한글 · 라틴 · 숫자 · 가나 · 한자)만, 유명인 · 브랜드 · 운영자 · 욕설 금지
+        if (!AgentIdentity.DISPLAYABLE.matcher(nickname).matches())
+            throw new ApiProblem(400, "INVALID_NICKNAME", "닉네임은 한글 · 영문 · 숫자 · 일본어 · 한자만 씁니다.");
+        String bannedWord = AgentIdentity.banned(nickname);
+        if (bannedWord != null) throw new ApiProblem(400, "BANNED_NICKNAME", "금칙어 · 브랜드 · 운영자 이름은 쓸 수 없습니다 (" + bannedWord + ").");
         String gender = String.valueOf(in.get("gender"));
         if (!List.of("m", "f").contains(gender)) throw new ApiProblem(400, "INVALID_GENDER", "성별은 m 또는 f 입니다.");
         Map<String, Object> look = new LinkedHashMap<>();
@@ -103,7 +108,7 @@ public final class AgentCardRules {
         card.put("firstGoal", text(in, "firstGoal", 40, false));
         card.put("spending", spending);
         if (in.get("quirk") != null) card.put("quirk", text(in, "quirk", 60, false));
-        if (in.get("locale") != null) card.put("locale", text(in, "locale", 10, false));
+        card.putAll(AgentIdentity.normalize(in, nickname)); // 15단계 언어 프로필
         card.put("spot", Map.of("x", 0, "z", 0));
         return card;
     }

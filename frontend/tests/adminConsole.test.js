@@ -316,6 +316,7 @@ test('에이전트 전용 화면에서 판단과 일기를 본다', () => {
   assert.doesNotMatch(src, /command\('complete'/, '스토리를 완료시키는 버튼은 없다');
   assert.match(src, /\/admin\/agents\/evaluation\/snapshots/);
   assert.ok(src.includes('/admin/agents/social-metrics'), '14단계 사회 지표');
+  for (const word of ['정체성 분포', '언어권', '닉네임 유형', '접속 시간대', '한국어 수준', '이름 · 언어 다시 생성']) assert.match(src, new RegExp(word));
   for (const word of ['사회 행동', '안 옴', '반응률', '연쇄', '목적 없는 멈춤', '자리 사용']) assert.match(src, new RegExp(word));
   const npc = readFileSync(new URL('../admin/Npc.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(npc, /AgentUsersLog|\/admin\/agents\?limit=20/);

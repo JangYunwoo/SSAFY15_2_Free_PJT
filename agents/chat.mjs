@@ -19,7 +19,26 @@ export function speechStyleOf(card = {}) {
   return 'casual';
 }
 
+/** 15단계: 카드 언어 프로필 (옛 카드는 한국어) */
+export function languageOf(card = {}) {
+  const primary = ['ko', 'en', 'ja', 'zh'].includes(card.primaryLanguage) ? card.primaryLanguage : 'ko';
+  const languages = Array.isArray(card.chatLanguages) && card.chatLanguages.length ? card.chatLanguages : [primary];
+  return { primary, languages, koreanLevel: card.koreanLevel ?? (primary === 'ko' ? 'fluent' : 'none') };
+}
+
+/** 외국어권 에이전트가 먼저 거는 짧은 말 (번역문이 아니라 그 언어로 실제 쓰는 짧은 게임 채팅) */
+const OPENERS = {
+  en: { polite: ['nice weather on the island today', 'anyone fishing around here?'], casual: ['fishing pays ok ngl', 'anyone up for a game?', 'this island is chill lol'] },
+  ja: { polite: ['今日はいい天気ですね', '釣りしてる人いますか?'], casual: ['釣り地味に稼げる', '誰かゲームやらない?', 'この島のんびりしてていいな'] },
+  zh: { polite: ['今天天气真不错', '有人在钓鱼吗?'], casual: ['钓鱼还挺赚的', '有人一起玩吗', '这个岛好悠闲啊'] },
+};
+
 export function chatCandidates(card, context = {}) {
+  const lang = languageOf(card);
+  if (lang.primary !== 'ko' && lang.koreanLevel !== 'fluent') {
+    const set = OPENERS[lang.primary];
+    return /polite|존댓말/.test(card.speech || '') ? set.polite : set.casual;
+  }
   const wish = card.wish || '하고 싶은 일';
   if (/존댓말/.test(card.speech || '')) return [
     `오늘도 천천히 ${wish} 준비하고 있어요 ㅎㅎ`,
@@ -120,6 +139,7 @@ export class Chat {
     const picked = await this.api('POST', '/api/v1/agent/dialogue/select', {
       messageId, text, speaker, activity: ctx.activity ?? null, place: ctx.place ?? null, goal: this.card.wish ?? null,
       speechStyle: speechStyleOf(this.card),
+      languages: languageOf(this.card).languages, primaryLanguage: languageOf(this.card).primary, koreanLevel: languageOf(this.card).koreanLevel,
     }).catch(() => null);
     if (picked?.json?.duplicate) return null; // 이미 답한 메시지
     const fromDb = picked?.ok && typeof picked.json?.reply === 'string' ? picked.json.reply.trim().slice(0, 80) : '';

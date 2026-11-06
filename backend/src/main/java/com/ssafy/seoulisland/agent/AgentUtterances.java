@@ -76,7 +76,11 @@ public class AgentUtterances {
     }
 
     public record SelectRequest(String messageId, String text, String speaker, String activity, String place, String goal, String speechStyle,
-            List<String> personaTags, Long seed, Boolean dryRun) {
+            List<String> personaTags, Long seed, Boolean dryRun, List<String> languages, String primaryLanguage, String koreanLevel) {
+        public SelectRequest(String messageId, String text, String speaker, String activity, String place, String goal, String speechStyle,
+                List<String> personaTags, Long seed, Boolean dryRun) {
+            this(messageId, text, speaker, activity, place, goal, speechStyle, personaTags, seed, dryRun, null, null, null);
+        }
     }
 
     public record UsageRequest(String messageId, String speaker, String intent, String text) {
@@ -105,6 +109,46 @@ public class AgentUtterances {
         if (t.matches(".*(낚시|농사|텃밭|게임|미니게임|노래방|레이싱).*")) return "ACTIVITY_COMMENT";
         if (bare.matches("^(ㅇㅇ|응|ㅇㅋ|오|그래|그렇구나|ㅋ+|ㅎ+)$") || bare.isEmpty()) return "ACKNOWLEDGE";
         return "UNKNOWN";
+    }
+
+    /** 15단계: 한국어가 아닌 말의 의도 (짧은 게임 채팅 규칙). 모르면 UNKNOWN */
+    public static String classify(String text, String myName, String lang) {
+        if (lang == null || "ko".equals(lang) || "unknown".equals(lang)) return classify(text, myName);
+        String t = text == null ? "" : text.replaceAll("\\s+", " ").strip().toLowerCase(Locale.ROOT);
+        String bare = t.replaceAll("[?!.~？！。、,\\s]", "");
+        if (myName != null && !myName.isBlank() && bare.equalsIgnoreCase(myName.strip().replaceAll("\\s+", ""))) return "CALL_NAME";
+        String[][] rules = switch (lang) {
+            case "en" -> new String[][] {
+                    { "INVITE", ".*\\b(wanna|want to|let'?s|lets|join me|come with)\\b.*" },
+                    { "WHERE_ARE_YOU", ".*\\bwhere (are|r) (you|u)\\b.*" },
+                    { "WHAT_DOING", ".*\\b(what are you doing|what r u doing|wyd|whatcha doing|what you doing)\\b.*" },
+                    { "WHY", "^why\\b.*" },
+                    { "GREETING", "^(hi+|hello|hey+|yo|sup|good (morning|evening))\\b.*" },
+                    { "INVITE_ACCEPT", "^(sure|ok(ay)?|yes|yep|i'?m in|let'?s go)!*$" },
+                    { "INVITE_DECLINE", "^(nah|no thanks|maybe later|pass|not now).*" },
+                    { "ACKNOWLEDGE", "^(ok|k|lol|lmao|haha+|nice|cool|true|i see)!*$" } };
+            case "ja" -> new String[][] {
+                    { "INVITE", ".*(一緒に|いっしょに).*(しよう|行こう|やろう|やらない|行かない).*" },
+                    { "WHERE_ARE_YOU", ".*(どこにいる|どこ\\?|どこ？|今どこ).*" },
+                    { "WHAT_DOING", ".*(何してる|なにしてる|何してん|なにしとる).*" },
+                    { "WHY", "^(なんで|なぜ|どうして).*" },
+                    { "GREETING", ".*(こんにちは|こんばんは|おはよう|やっほ|はじめまして|おつ).*" },
+                    { "INVITE_ACCEPT", "^(いいよ|おけ|オッケー|行く行く|いく|ok)!*$" },
+                    { "INVITE_DECLINE", ".*(また今度|やめとく|パス|ごめん).*" },
+                    { "ACKNOWLEDGE", "^(うん|なるほど|へー|草|w+|ｗ+|たしかに)$" } };
+            case "zh" -> new String[][] {
+                    { "INVITE", ".*一起.*(吗|吧|不).*" },
+                    { "WHERE_ARE_YOU", ".*(在哪|哪里|哪儿).*" },
+                    { "WHAT_DOING", ".*(在干嘛|干嘛呢|在做什么|干啥).*" },
+                    { "WHY", "^(为什么|为啥).*" },
+                    { "GREETING", ".*(你好|嗨|哈喽|早上好|晚上好).*" },
+                    { "INVITE_ACCEPT", "^(好啊|好的|走起|可以|行)!*$" },
+                    { "INVITE_DECLINE", ".*(不了|下次|算了).*" },
+                    { "ACKNOWLEDGE", "^(嗯+|哈哈+|原来如此|确实|好吧)$" } };
+            default -> new String[0][];
+        };
+        for (String[] r : rules) if (t.matches(r[1])) return r[0];
+        return bare.isEmpty() ? "ACKNOWLEDGE" : "UNKNOWN";
     }
 
     static String relationOf(boolean friend, long turns) {
@@ -149,7 +193,12 @@ public class AgentUtterances {
         UUID counterpart = req.speaker() == null ? null
                 : db.sql("SELECT id FROM players WHERE nickname=? LIMIT 1").param(req.speaker().strip()).query(UUID.class).optional().orElse(null);
         Map<String, Object> state = counterpart == null ? null : state(agentId, counterpart, now);
-        String intent = classify(req.text(), myName);
+        // 15단계: 답할 언어 — 받은 말의 언어를 쓸 수 있으면 그 언어, 못 쓰는 언어면 기본 언어로 짧게 되묻는다 (아는 척하지 않음)
+        Map<String, Object> lang = AgentIdentity.replyLanguage(req.text(), req.languages(), req.primaryLanguage());
+        String replyLang = (String) lang.get("reply");
+        boolean understood = (Boolean) lang.get("supported");
+        boolean simpleKorean = "ko".equals(replyLang) && "basic".equals(req.koreanLevel());
+        String intent = understood ? classify(req.text(), myName, (String) lang.get("detected")) : "UNKNOWN";
         boolean busy = req.activity() != null && !Set.of("idle", "explore", "free").contains(req.activity());
         // 호명 상태 기계: 대화 중이면 직전 문맥을 이어서, 반복 호출이면 무응답 가능
         if ("CALL_NAME".equals(intent) && state != null && state.get("unanswered") != null) intent = "FOLLOW_UP";
@@ -166,23 +215,31 @@ public class AgentUtterances {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("intent", intent);
         out.put("relation", relation);
+        out.put("language", replyLang);
+        Lang want = new Lang(replyLang, simpleKorean);
         String reply = null, group = null, why;
         UUID templateId = null;
         if ("CALL_NAME".equals(intent) && recentCalls >= 2) {
             why = "2분 안에 여러 번 불러서 이번엔 답하지 않음";
+        } else if (!understood) {
+            Pick p = pick(agentId, counterpart, "UNKNOWN", style, relation, req, state, now, rng, null, "LANG_CLARIFY", want);
+            if (p == null && !"casual".equals(style)) p = pick(agentId, counterpart, "UNKNOWN", "casual", relation, req, state, now, rng, null, "LANG_CLARIFY", want);
+            if (p != null) { reply = render(p.c().text(), req); group = p.c().group(); templateId = p.c().id(); }
+            why = "모르는 언어(" + lang.get("detected") + ") · " + (p == null ? "되묻는 말도 반복이라 무응답" : "기본 언어로 짧게 되묻기");
         } else if ("UNKNOWN".equals(intent)) {
             boolean context = state != null && state.get("lastTopic") != null;
             out.put("needsAi", context); // 문맥이 있으면 AI 후속 답, 없으면 낮은 확률로만
             why = context ? "분류 실패 · 직전 문맥이 있어 AI 후속 답" : "분류 실패 · 문맥 없음";
             if (!context && rng.nextDouble() < 0.2) {
-                Pick p = pick(agentId, counterpart, "ACKNOWLEDGE", style, relation, req, state, now, rng, null);
+                Pick p = pick(agentId, counterpart, "ACKNOWLEDGE", style, relation, req, state, now, rng, null, null, want);
                 if (p != null) { reply = render(p.c().text(), req); group = p.c().group(); templateId = p.c().id(); why = "문맥 없음 · 짧은 확인"; }
             }
         } else {
             String wanted = "CALL_NAME".equals(intent) && busy ? "CALL_ACK_BUSY" : null;
-            Optional<float[]> vector = brain.embed(req.text());
-            Pick p = pick(agentId, counterpart, intent, style, relation, req, state, now, rng, vector.orElse(null), wanted);
-            if (p == null && !"casual".equals(style)) p = pick(agentId, counterpart, intent, "casual", relation, req, state, now, rng, vector.orElse(null), wanted);
+            // 벡터는 한국어끼리만 (다른 언어는 모델 품질을 평가한 뒤에 쓴다)
+            Optional<float[]> vector = "ko".equals(replyLang) && "ko".equals(lang.get("detected")) ? brain.embed(req.text()) : Optional.empty();
+            Pick p = pick(agentId, counterpart, intent, style, relation, req, state, now, rng, vector.orElse(null), wanted, want);
+            if (p == null && !"casual".equals(style)) p = pick(agentId, counterpart, intent, "casual", relation, req, state, now, rng, vector.orElse(null), wanted, want);
             if (p != null) {
                 reply = render(p.c().text(), req);
                 group = p.c().group();
@@ -207,25 +264,29 @@ public class AgentUtterances {
     record Pick(Candidate c, String why) {
     }
 
-    private Pick pick(UUID agentId, UUID counterpart, String intent, String style, String relation, SelectRequest req, Map<String, Object> state,
-            Instant now, Random rng, float[] vector) {
-        return pick(agentId, counterpart, intent, style, relation, req, state, now, rng, vector, null);
+    /** 답할 언어 · 한국어 초급이면 짧고 쉬운 문장만 (일부러 틀린 문장은 쓰지 않는다) */
+    record Lang(String code, boolean simple) {
+        static final Lang KO = new Lang("ko", false);
     }
+
+    static final int SIMPLE_KOREAN_MAX = 12;
 
     @SuppressWarnings("unchecked")
     private Pick pick(UUID agentId, UUID counterpart, String intent, String style, String relation, SelectRequest req, Map<String, Object> state,
-            Instant now, Random rng, float[] vector, String wantedGroup) {
+            Instant now, Random rng, float[] vector, String wantedGroup, Lang lang) {
         String activity = req.activity();
+        Lang want = lang == null ? Lang.KO : lang;
         List<Candidate> candidates = db.sql("""
                 SELECT id,intent,meaning_group,speech_style,persona_tags::text,activity_tags::text,relationship_min,context_tags::text,text,quality_score,embedding
-                FROM agent_utterance_templates WHERE enabled AND review_status='approved' AND intent=? AND speech_style=? AND language='ko'
-                """).params(intent, style).query((rs, i) -> new Candidate(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
+                FROM agent_utterance_templates WHERE enabled AND review_status='approved' AND intent=? AND speech_style=? AND language=?
+                """).params(intent, style, want.code()).query((rs, i) -> new Candidate(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
                 json.readValue(rs.getString(5), List.class), json.readValue(rs.getString(6), List.class), rs.getString(7),
                 json.readValue(rs.getString(8), List.class), rs.getString(9), rs.getInt(10), floats(rs.getArray(11)))).list();
         List<Used> recent = recentUsage(agentId, now);
         List<Map.Entry<Candidate, Double>> scored = new ArrayList<>();
         for (Candidate c : candidates) {
             if (!relationAllows(c.relMin(), relation)) continue;
+            if (want.simple() && c.text().length() > SIMPLE_KOREAN_MAX) continue;
             if (!c.activity().isEmpty() && (activity == null || !c.activity().contains(activity))) continue;
             if (c.text().contains("{activity}") && (activity == null || activity.isBlank())) continue;
             if (c.text().contains("{goal}") && (req.goal() == null || req.goal().isBlank())) continue; // 채울 게임 사실이 없으면 그 후보는 쓰지 않는다
