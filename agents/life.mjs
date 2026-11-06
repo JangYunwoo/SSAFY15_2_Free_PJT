@@ -14,6 +14,7 @@
 // ============================================================
 
 import { activityWeight, weightedPick } from './personality.mjs';
+import { planTrip } from './transport.mjs';
 import { contextMultiplier, repetitionMultiplier } from './routine.mjs';
 
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
@@ -179,10 +180,29 @@ export class Life {
     return this.wander.arrived === why;
   }
 
+  /** 걷기 · 연습차 · 지하철 중 골라서 간다 (transport.mjs). 지하철은 역까지 걷고 → 잠깐 기다리고 → 내릴 역으로 옮겨 가 → 마저 걷는다 */
+  async travelAndWait(target, why, opts = {}) {
+    const w = this.wander;
+    const plan = planTrip(this.grid.stations, w, target, { rng: this.rng, habits: w.habits });
+    if (plan.mode === 'subway') {
+      const got = await this.walkAndWait(plan.from.exit, `station:${plan.from.id}`);
+      if (got && !this.stopped) {
+        this.log(`지하철 ${plan.from.name} → ${plan.to.name}`);
+        await this.sleep(this.rand(4000, 9000)); // 승강장에서 열차 기다림
+        w.teleport(plan.to.exit, 'subway');
+        this.onEvent('subway', { from: plan.from.id, to: plan.to.id });
+        await this.sleep(this.rand(1500, 2500));
+      }
+      return this.walkAndWait(target, why, { ...opts, drive: false });
+    }
+    if (plan.mode === 'car') this.log(`연습차 타고 → ${why}`);
+    return this.walkAndWait(target, why, { ...opts, drive: plan.mode === 'car' });
+  }
+
   async goFish() {
     const spot = this.pickFishSpot();
     this.state = 'toFish';
-    const ok = await this.walkAndWait(spot, 'fishing');
+    const ok = await this.travelAndWait(spot, 'fishing');
     if (!ok) { this.state = 'free'; this.wander.rest = this.rand(3, 8); return { summary: '낚시터 이동 실패', count: 0 }; }
     this.state = 'fishing';
     try { return await this.fishSession(spot); } finally {
@@ -247,7 +267,7 @@ export class Life {
   async sell() {
     const m = this.grid.markets[0];
     this.state = 'toMarket';
-    const ok = await this.walkAndWait(m, m.id, { look: { x: m.lx, z: m.lz } });
+    const ok = await this.travelAndWait(m, m.id, { look: { x: m.lx, z: m.lz } });
     if (!ok) { this.state = 'free'; this.wander.rest = this.rand(3, 8); return { summary: '시장 이동 실패', count: 0 }; }
     this.state = 'market';
     const w = this.wander;
