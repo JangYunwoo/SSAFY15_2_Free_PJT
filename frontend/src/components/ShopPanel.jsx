@@ -62,7 +62,8 @@ function MemberMarket({ engine, player, kind, openStudio, startTab }) {
   const [tab, setTab] = useState(startTab || 'market');
   const itemKind = kind === 'boutique' ? 'top' : kind === 'furniture' ? 'furniture' : kind === 'salon' ? 'hair' : 'car';
   return <><div className="shop-tabs">{MARKET_TABS.map(([id, label]) => <button key={id} type="button" className={`chip${tab === id ? ' on' : ''}`} onClick={() => setTab(id)}>{t(label)}</button>)}</div>
-    <MarketTab tab={tab} engine={engine} player={player} kind={itemKind} onNew={() => openStudio(itemKind)} /></>;
+    {/* 옷가게는 직접 그려서 만들기 없음 (2026-11-06) · 주민 작품 사고팔기 · 내 작품은 그대로 */}
+    <MarketTab tab={tab} engine={engine} player={player} kind={itemKind} onNew={itemKind === 'top' ? undefined : () => openStudio(itemKind)} /></>;
 }
 
 function DealershipMarket({ engine, player, startTab, onClose }) {
@@ -379,7 +380,7 @@ export default function ShopPanel({ engine }) {
       <div id="shopPanel" className={`panel shop-${shop.kind}${shop.kind === 'casinochips' ? ' casino-enamel-ui' : ''}`} role="dialog" aria-label={title} style={drawing || studio ? { display: 'none' } : undefined} onKeyDownCapture={(e) => { if (e.key === 'Escape' && !e.target.closest('dialog[open]')) { e.preventDefault(); e.stopPropagation(); close(); } }}>
         <Header title={title} coins={player.coins} onClose={close} />
         {account && ['boutique', 'furniture', 'salon'].includes(shop.kind) && <nav className="shop-tabs" aria-label={t('shopKindsAria')}><button className={`chip${section === 'custom' ? ' on' : ''}`} onClick={() => setSection('custom')}>{t('shopBasicItems')}</button><button className={`chip${section === 'market' ? ' on' : ''}`} onClick={() => setSection('market')}>{t('shopResidentMarket')}</button></nav>}
-        {['boutique', 'salon', 'furniture', 'homeEdit'].includes(shop.kind) && <button className="btn" onClick={() => setDrawing(shop.kind === 'boutique' ? 'top' : shop.kind === 'salon' ? 'hair' : 'furniture')}>{t('shopDrawOwn')}</button>}
+        {['salon', 'furniture', 'homeEdit'].includes(shop.kind) && <button className="btn" onClick={() => setDrawing(shop.kind === 'salon' ? 'hair' : 'furniture')}>{t('shopDrawOwn')}</button>}
         {player.member && section === 'market' && ['boutique', 'furniture', 'salon'].includes(shop.kind) ? <MemberMarket key={`${player.id}:${shop.kind}:${again}`} engine={engine} player={player} kind={shop.kind} openStudio={(kind) => (kind === 'hair' ? setDrawing('hair') : setStudio(kind))} startTab={again ? 'mine' : undefined} /> : ['boutique', 'clinic', 'salon', 'furniture'].includes(shop.kind) ? <CustomizationShop key={shop.kind} engine={engine} player={player} kind={shop.kind} /> : P ? <P key={`${player.id}:${shop.kind}`} engine={engine} player={player} /> : null}
       </div>
       {studio && <CreatorStudio kind={studio} player={player} engine={engine} onClose={() => setStudio(null)} onDone={() => { setStudio(null); setAgain((n) => n + 1); }} />}

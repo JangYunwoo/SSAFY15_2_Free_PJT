@@ -5604,7 +5604,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode !== 'world' && mode !== 'interior') return;
       if (car.driving || ride.riding || taxi.riding) { toast('내린 다음 갈아입을 수 있어요'); return; }
       if (interior?.placing || ui.get().propertyEditing) { toast('가구 배치를 마친 다음 갈아입을 수 있어요'); return; }
-      openShopPanel('wardrobe'); // 옷장은 갈아입기만 (직접 그리기는 옷가게에서)
+      openShopPanel('wardrobe'); // 옷장은 갈아입기만 (옷 직접 그리기는 2026-11-06 옷가게에서도 뺌)
     },
     // 옷장 카메라: 'face' 얼굴 · 'body' 온몸
     wardrobeZoom(zoom) { const shop = ui.get().shop; if (shop?.kind === 'wardrobe' && shop.zoom !== zoom) ui.set({ shop: { ...shop, zoom } }); },
