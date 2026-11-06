@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { composite, decalImage, overlayOnBase } from '../../vehicle/compositor.js';
 import { angleDeg, corners, screenToTemplate, topDecalAt, WIDTH, HEIGHT } from '../../vehicle/decalTransform.js';
+import { useI18n } from '../../i18n.js';
 
 // ============================================================
 //  옆면 미리보기: compositor.js 결과를 바탕 그림 위에 얹어 canvas 에 그대로 찍는다 (Canvas 로 합성하지 않음)
@@ -8,6 +9,7 @@ import { angleDeg, corners, screenToTemplate, topDecalAt, WIDTH, HEIGHT } from '
 //  - 한 번 끄는 동안은 되돌리기 한 번 (gestureStart … live … gestureEnd)
 // ============================================================
 export default function PreviewCanvas({ template, doc, side, uploads, selected, dispatch, readOnly = false, onError }) {
+  const { t } = useI18n();
   const canvas = useRef(null), svg = useRef(null), drag = useRef(null);
   const [failed, setFailed] = useState('');
 
@@ -21,12 +23,12 @@ export default function PreviewCanvas({ template, doc, side, uploads, selected, 
         ctx?.putImageData(new ImageData(overlayOnBase(template, rgba), WIDTH, HEIGHT), 0, 0);
         setFailed('');
       } catch (e) {
-        setFailed(e?.message || '미리보기를 그리지 못했어요');
+        setFailed(e?.message || t('vehiclePreviewDrawFailed'));
         onError?.(e);
       }
     });
     return () => cancelAnimationFrame(id);
-  }, [template, doc, side, uploads, onError]);
+  }, [template, doc, side, uploads, onError, t]);
 
   const imageOf = useMemo(() => (d) => { try { return decalImage(template, d, uploads); } catch { return null; } }, [template, uploads]);
   const sel = selected >= 0 ? doc.decals[selected] : null;
@@ -75,7 +77,7 @@ export default function PreviewCanvas({ template, doc, side, uploads, selected, 
 
   return (
     <div className="vc-preview">
-      <canvas ref={canvas} width={WIDTH} height={HEIGHT} aria-label={`${side === 'left' ? '왼쪽' : '오른쪽'} 옆면 미리보기`} />
+      <canvas ref={canvas} width={WIDTH} height={HEIGHT} aria-label={t('vehicleSidePreview', { side: t(side === 'left' ? 'vehicleLeft' : 'vehicleRight') })} />
       <svg ref={svg} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className={readOnly ? 'vc-overlay ro' : 'vc-overlay'}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         {outline && !readOnly && <>
@@ -85,7 +87,7 @@ export default function PreviewCanvas({ template, doc, side, uploads, selected, 
           <rect x={outline[2][0] - 11} y={outline[2][1] - 11} width="22" height="22" className="vc-handle" data-handle="scale" />
         </>}
       </svg>
-      <span className="vc-front" aria-hidden="true">앞 →</span>
+      <span className="vc-front" aria-hidden="true">{t('vehicleFrontArrow')}</span>
       {failed && <p className="vc-preview-fail" role="alert">{failed}</p>}
     </div>
   );

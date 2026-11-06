@@ -76,11 +76,11 @@ test('build inputs (vite config, index.html) select the full requested suite', (
   assert.ok(relatedTests(['frontend/public/index.html'], 'core').length < testFiles('core').length);
 });
 
-test('a source file no test imports selects nothing but still needs the frontend build', () => {
+test('a source file with no direct importer still selects the source-wide safety test', () => {
   const changed = ['frontend/src/game/minigames/battleNew.js'];
   const selected = relatedTests(changed, 'all');
-  assert.equal(selected.length, 0);
-  assert.equal(needsBuildOnly(changed, selected), true);
+  assert.deepEqual(selected.map((path) => basename(path)), ['undeclaredNames.test.js']);
+  assert.equal(needsBuildOnly(changed, selected), false);
   assert.equal(needsBuildOnly(['docs/x.md'], []), false);
   assert.equal(needsBuildOnly(['frontend/src/game/collision.js'], relatedTests(['frontend/src/game/collision.js'], 'core')), false);
   assert.equal(needsBuildOnly(null, []), false);
