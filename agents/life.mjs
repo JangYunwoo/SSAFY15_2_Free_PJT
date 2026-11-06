@@ -16,6 +16,7 @@
 import { activityWeight, weightedPick } from './personality.mjs';
 import { planTrip } from './transport.mjs';
 import { contextMultiplier, repetitionMultiplier } from './routine.mjs';
+import { failureCodeOf, LoopDetector } from './telemetry.mjs';
 
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
 const MIN_REEL_MS = 3000;      // 서버: 입질 뒤 3초가 지나야 낚기 인정
@@ -33,8 +34,10 @@ export function lifeHabits(card) {
 }
 
 export class Life {
-  constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true, farm = null, minigame = null }) {
-    Object.assign(this, { wander, card, api, log, rng, sleep, now, available, farm, minigame });
+  constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true, farm = null, minigame = null, tracker = null, loops = null }) {
+    Object.assign(this, { wander, card, api, log, rng, sleep, now, available, farm, minigame, tracker });
+    this.loops = loops ?? new LoopDetector({ now }); // 같은 이유로 3번 연달아 실패한 활동은 30분 쉰다
+    this.action = null;
     this.grid = wander.grid;
     this.habits = lifeHabits(card);
     this.state = 'free';   // free · toFish · fishing · toMarket · market · farming · minigame
@@ -91,7 +94,7 @@ export class Life {
     const game = this.minigame?.candidate();
     if (game) out.push(game);
     out.push({ id: 'explore', about: '명소나 집 주변을 산책하고 구경하기' });
-    return out;
+    return out.filter((c) => c.id === 'explore' || !this.loops.blocked(c.id));
   }
 
   rulePick(candidates) {
@@ -176,12 +179,36 @@ export class Life {
     return true;
   }
 
+  /** 행동 하나를 평가기에 남기며 끝까지 한다 (telemetry.mjs). 결과 { ok?, failure?, coins, summary } */
+  async tracked(activity, source, run, { dedupeKey = null } = {}) {
+    const action = this.tracker?.begin(activity, { source, dedupeKey }) ?? null;
+    this.action = action;
+    let result;
+    try {
+      if (action) this.tracker.start(action);
+      result = await run(action);
+    } catch (error) {
+      result = { ok: false, failure: 'EXCEPTION', summary: `${activity} 오류: ${error.message}`.slice(0, 200) };
+    } finally {
+      this.action = null;
+    }
+    const ok = !(result?.ok === false || result?.failure);
+    if (action) this.tracker.settle(action, result);
+    if (this.loops.record(activity, ok, ok ? null : result?.failure ?? 'FAILED')) {
+      this.log(`${activity}: 같은 이유(${result?.failure})로 연달아 실패 → 30분 동안 다른 일`);
+    }
+    return result;
+  }
+
+  /** 진행 한 걸음 (하트비트 진행 카운터 · 멈춤 감지) */
+  step() { if (this.action) this.tracker?.progress(this.action); }
+
   /** 다음 할 일 하나를 고르고 끝까지 한다 */
   async next() {
     if (this.forcedQuest) {
       const plan = this.forcedQuest;
       this.forcedQuest = null;
-      const result = await this.goQuest(plan);
+      const result = await this.tracked('story', 'quest', () => this.goQuest(plan));
       await this.api('POST', '/api/v1/agent/journal', {
         kind: 'did', activity: 'story', coins: result.coins ?? null, count: result.count ?? 1, summary: result.summary,
       }).catch(() => null);
@@ -190,7 +217,7 @@ export class Life {
     if (this.forcedTogether) {
       const plan = this.forcedTogether;
       this.forcedTogether = null;
-      const result = await this.goTogether(plan);
+      const result = await this.tracked('together', 'together', () => this.goTogether(plan));
       await this.api('POST', '/api/v1/agent/journal', {
         kind: 'did', activity: 'together', coins: result.coins ?? null, count: result.count ?? 1, summary: result.summary,
       }).catch(() => null);
@@ -199,7 +226,7 @@ export class Life {
     if (this.forcedPlace) {
       const placeId = this.forcedPlace;
       this.forcedPlace = null;
-      const result = await this.goPlace(placeId);
+      const result = await this.tracked('place', 'admin', () => this.goPlace(placeId));
       await this.api('POST', '/api/v1/agent/journal', {
         kind: 'did', activity: 'place', count: result.count, summary: result.summary,
       }).catch(() => null);
@@ -207,12 +234,14 @@ export class Life {
     }
     const choice = await this.choose();
     this.log(`할 일: ${choice.pick} (${choice.by}: ${choice.why})`);
-    let result;
-    if (choice.pick === 'sell') result = await this.sell();
-    else if (choice.pick === 'fishing') result = await this.goFish();
-    else if (choice.pick === 'farming') result = await this.goFarm();
-    else if (choice.pick === 'minigame') result = await this.goMinigame();
-    else result = await this.explore();
+    const source = ['ai', 'admin'].includes(choice.by) ? choice.by : 'rule';
+    const result = await this.tracked(choice.pick, source, () => {
+      if (choice.pick === 'sell') return this.sell();
+      if (choice.pick === 'fishing') return this.goFish();
+      if (choice.pick === 'farming') return this.goFarm();
+      if (choice.pick === 'minigame') return this.goMinigame();
+      return this.explore();
+    });
     const summary = result?.summary ?? `${choice.pick} 끝`;
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: choice.pick, coins: result?.coins ?? null, count: result?.count ?? 1, summary }).catch(() => null);
     if (choice.decisionId) await this.api('POST', `/api/v1/agent/decisions/${choice.decisionId}/result`, { result: summary }).catch(() => null);
@@ -220,12 +249,12 @@ export class Life {
 
   async goPlace(placeId) {
     const spot = this.grid.spots.find((item) => item.id === placeId);
-    if (!spot) return { summary: `${placeId} 장소를 찾지 못함`, count: 0 };
+    if (!spot) return { summary: `${placeId} 장소를 찾지 못함`, count: 0, ok: false, failure: 'INVALID_TARGET' };
     this.state = 'travel';
     try {
       const arrived = await this.travelAndWait(spot, placeId, { look: { x: spot.lx, z: spot.lz } });
       if (arrived) this.onEvent('arrived', { id: placeId });
-      return { summary: arrived ? `${placeId} 도착` : `${placeId} 이동 실패`, count: arrived ? 1 : 0 };
+      return arrived ? { summary: `${placeId} 도착`, count: 1 } : { summary: `${placeId} 이동 실패`, count: 0, ok: false, failure: 'TRAVEL_FAILED' };
     } finally {
       this.state = 'free';
       this.wander.rest = this.rand(3, 8);
@@ -244,9 +273,11 @@ export class Life {
         return { ...result, summary: `${(plan.names ?? []).join('·')}와 같이 ${result.summary}` };
       }
       const spot = this.grid.spots.find((item) => item.id === plan.spot);
+      if (!spot) return { summary: `${plan.spot} 장소가 사라짐`, count: 0, ok: false, failure: 'INVALID_TARGET' };
       const arrived = await this.travelAndWait(spot, plan.spot, { look: { x: spot.lx, z: spot.lz } });
-      if (arrived) await this.sleep(this.rand(15, 45) * 1000);
-      return { summary: `${(plan.names ?? []).join('·')}와 ${plan.spot} 구경`, count: arrived ? 1 : 0 };
+      if (!arrived) return { summary: `${plan.spot} 이동 실패`, count: 0, ok: false, failure: 'TRAVEL_FAILED' };
+      await this.sleep(this.rand(15, 45) * 1000);
+      return { summary: `${(plan.names ?? []).join('·')}와 ${plan.spot} 구경`, count: 1 };
     } finally {
       this.state = 'free';
       this.wander.rest = this.rand(3, 10);
@@ -255,15 +286,17 @@ export class Life {
 
   async goQuest(plan) {
     this.state = 'story';
-    let reached = 0;
+    let reached = 0, failure = null;
     try {
       for (const checkpoint of plan.checkpoints) {
         const target = checkpoint.position;
-        if (!target || !(await this.travelAndWait(target, `quest:${checkpoint.code}`))) break;
+        if (!target) { failure = 'INVALID_TARGET'; break; }
+        if (!(await this.travelAndWait(target, `quest:${checkpoint.code}`))) { failure = 'TRAVEL_FAILED'; break; }
         const result = await this.api('POST', `/api/v1/quest-runs/${plan.runId}/checkpoints/${encodeURIComponent(checkpoint.code)}`,
           { x: this.wander.x, z: this.wander.z }, { idem: true });
-        if (!result?.ok) break;
+        if (!result?.ok) { failure = failureCodeOf(result); break; }
         reached++;
+        this.step();
       }
       const detail = await this.api('GET', `/api/v1/me/quest-runs/${plan.runId}`).catch(() => null);
       let coins = 0;
@@ -271,7 +304,8 @@ export class Life {
         const claimed = await this.api('POST', `/api/v1/quest-runs/${plan.runId}/claim`, undefined, { idem: true });
         if (claimed?.ok) coins = Number(claimed.json?.grantedCoins) || 0;
       }
-      return { summary: `${plan.title ?? plan.questCode} ${reached}/${plan.checkpoints.length}곳 진행${coins ? ` · ${coins}냥` : ''}`, count: reached, coins };
+      const out = { summary: `${plan.title ?? plan.questCode} ${reached}/${plan.checkpoints.length}곳 진행${coins ? ` · ${coins}냥` : ''}`, count: reached, coins };
+      return failure ? { ...out, ok: false, failure } : out;
     } finally {
       this.state = 'free';
       this.wander.rest = this.rand(3, 10);
@@ -279,7 +313,7 @@ export class Life {
   }
 
   async explore() {
-    if (!this.wander.startWalk()) { this.wander.rest = this.rand(3, 8); return { summary: '갈 수 있는 산책 목적지가 없어 잠시 쉼', count: 0 }; }
+    if (!this.wander.startWalk()) { this.wander.rest = this.rand(3, 8); return { summary: '갈 수 있는 산책 목적지가 없어 잠시 쉼', count: 0, ok: false, failure: 'NOT_AVAILABLE' }; }
     const why = this.wander.destination;
     while (!this.stopped && this.wander.path) await this.sleep(500);
     if (this.grid.spots.some((s) => s.id === why)) this.onEvent('arrived', { id: why });
@@ -310,7 +344,11 @@ export class Life {
   async walkAndWait(target, why, opts = {}) {
     if (!this.wander.walkTo(target, { why, ...opts })) return false;
     const deadline = this.now() + 30 * 60_000;
-    while (!this.stopped && this.wander.arrived !== why && this.now() < deadline) await this.sleep(300);
+    while (!this.stopped && this.wander.arrived !== why && this.now() < deadline) {
+      await this.sleep(300);
+      // 길이 사라지면(목적지 없어짐 · 막힘) 30분을 기다리지 않고 실패로 끝낸다
+      if (!this.wander.path && this.wander.arrived !== why && this.wander.destination !== why) break;
+    }
     return this.wander.arrived === why;
   }
 
@@ -337,7 +375,7 @@ export class Life {
     const spot = this.pickFishSpot();
     this.state = 'toFish';
     const ok = await this.travelAndWait(spot, 'fishing');
-    if (!ok) { this.state = 'free'; this.wander.rest = this.rand(3, 8); return { summary: '낚시터 이동 실패', count: 0 }; }
+    if (!ok) { this.state = 'free'; this.wander.rest = this.rand(3, 8); return { summary: '낚시터 이동 실패', count: 0, ok: false, failure: 'TRAVEL_FAILED' }; }
     this.state = 'fishing';
     try { return await this.fishSession(spot); } finally {
       this.phase = 'off'; this.wander.anim = null; this.state = 'free';
@@ -352,8 +390,9 @@ export class Life {
     this.phase = 'ready';
     await this.sleep(this.rand(1500, 4000));
     const casts = this.randInt(...this.habits.castsPerSession);
-    let caught = 0, earned = 0;
+    let caught = 0, earned = 0, failure = null;
     for (let k = 0; k < casts && !this.stopped; k++) {
+      this.step();
       const gap = this.lastCastAt + MIN_CAST_GAP_MS - this.now();
       if (gap > 0) await this.sleep(gap);
       this.phase = 'charge'; await this.sleep(this.rand(700, 1600));
@@ -366,7 +405,8 @@ export class Life {
       const c = await this.api('POST', '/api/v1/fishing/casts', { x: bob.x, z: bob.z, water: spot.water }, { idem: true });
       if (!c.ok) {
         this.log(`낚시: 던지기 실패 ${c.status} ${c.json?.code ?? ''}`);
-        if (c.status === 429) { this.phase = 'ready'; await this.sleep(3500); continue; }
+        if (c.status === 429) { this.phase = 'ready'; if (this.action) this.tracker?.retry(this.action); await this.sleep(3500); continue; }
+        failure = failureCodeOf(c);
         break;
       }
       const biteAt = castAt + (Number(c.json?.biteInMs) || 5000);
@@ -394,7 +434,8 @@ export class Life {
       this.phase = 'ready'; await this.sleep(this.rand(1500, 5000));
     }
     this.log(`낚시 끝: ${caught}마리 (팔면 약 ${earned}냥) · 들고 있는 물고기 ${this.fish}마리`);
-    return { summary: `낚시로 ${caught}마리 잡음`, count: caught };
+    const out = { summary: `낚시로 ${caught}마리 잡음`, count: caught };
+    return failure && !caught ? { ...out, ok: false, failure } : out;
   }
 
   // ---------- 팔기 ----------
@@ -402,7 +443,7 @@ export class Life {
     const m = this.grid.markets[0];
     this.state = 'toMarket';
     const ok = await this.travelAndWait(m, m.id, { look: { x: m.lx, z: m.lz } });
-    if (!ok) { this.state = 'free'; this.wander.rest = this.rand(3, 8); return { summary: '시장 이동 실패', count: 0 }; }
+    if (!ok) { this.state = 'free'; this.wander.rest = this.rand(3, 8); return { summary: '시장 이동 실패', count: 0, ok: false, failure: 'TRAVEL_FAILED' }; }
     this.state = 'market';
     const w = this.wander;
     try {
@@ -412,15 +453,15 @@ export class Life {
       if (r.ok) {
         this.log(`팔기: ${r.json?.soldCount ?? '?'}마리 → +${r.json?.paidCoins ?? r.json?.totalPrice ?? '?'}냥 (지갑 ${r.json?.coinBalance ?? '?'}냥)`);
         this.fish = Number(r.json?.keptCount) || 0;
+        if (this.farm && Number.isFinite(Number(r.json?.coinBalance))) this.farm.coins = Number(r.json.coinBalance); // 믿는 지갑도 바로 고친다
+        this.sellAt = this.randInt(...this.habits.sellAt); // 다음에 팔 마릿수 (예전에는 return 뒤라 실행되지 않았다)
         this.onEvent('sold', { coins: r.json?.paidCoins });
         return { summary: `물고기 ${r.json?.soldCount ?? 0}마리를 팔아 ${r.json?.paidCoins ?? r.json?.totalPrice ?? 0}냥 벌음`, coins: Number(r.json?.paidCoins ?? r.json?.totalPrice) || 0, count: Number(r.json?.soldCount) || 0 };
       } else {
         this.log(`팔기 실패 ${r.status} ${r.json?.code ?? ''}`);
         if (r.json?.code === 'FISH_EMPTY') this.fish = 0;
-        return { summary: `물고기 팔기 실패: ${r.json?.code ?? r.status}`, count: 0 };
+        return { summary: `물고기 팔기 실패: ${r.json?.code ?? r.status}`, count: 0, ok: false, failure: failureCodeOf(r) };
       }
-      this.sellAt = this.randInt(...this.habits.sellAt);
-      await this.sleep(this.rand(3000, 8000));
     } finally {
       w.place = 'world';
       this.state = 'free';

@@ -6,6 +6,7 @@
 //  { t:warp, why:'taxi' } 로 알리고 농장섬 광장에 선다. 일을 마치면 같은 방법으로 돌아온다.
 //  작물은 성격으로: 모험심이 높고 돈이 있으면 딸기(오래 걸리지만 비쌈) · 중간은 토마토 · 아니면 상추(싸고 빨리 자람).
 // ============================================================
+import { failureCodeOf } from './telemetry.mjs';
 
 export const FARM = Object.freeze({
   pier: { id: 'jamwon', name: '잠원 선착장', x: 35.5, z: 77.5 }, // 농장섬에서 가장 가까운 걷기 칸 위 선착장 (watertaxi.js PIERS)
@@ -75,7 +76,7 @@ export class Farm {
   /** 농장섬에 다녀온다. travel(target, why) 는 걷기 · 차 · 지하철로 가는 함수 (life.mjs). 돌려주는 값: { summary, coins, count } */
   async session({ travel }) {
     const w = this.wander;
-    if (!(await travel(FARM.pier, 'pier:jamwon'))) return { summary: '선착장 이동 실패', count: 0 };
+    if (!(await travel(FARM.pier, 'pier:jamwon'))) return { summary: '선착장 이동 실패', count: 0, ok: false, failure: 'TRAVEL_FAILED' };
     this.log('수상택시 → 농장섬');
     await this.sleep(this.rand(6000, 12_000));
     w.teleportRaw(FARM.plaza.x, FARM.plaza.z, 'taxi');
@@ -86,7 +87,7 @@ export class Farm {
     try {
       if (!this.farm) {
         const r = await this.api('POST', '/api/v1/me/farm-lots', undefined, { idem: true });
-        if (!r?.ok) return { summary: `텃밭 분양 실패 (${r?.json?.code ?? r?.status})`, count: 0 };
+        if (!r?.ok) return { summary: `텃밭 분양 실패 (${r?.json?.code ?? r?.status})`, count: 0, ok: false, failure: failureCodeOf(r) };
         this.state = { ...this.state, farms: [r.json.farm] };
         if (Number.isFinite(Number(r.json.coinBalance))) this.coins = Number(r.json.coinBalance);
         earned -= Number(r.json.price) || LOT_PRICE;

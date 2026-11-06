@@ -1,0 +1,198 @@
+// ============================================================
+//  평가기 (로드맵 1단계): 행동 하나의 수명을 서버에 남기고, 멈춤 · 무한 반복을 실행기 안에서도 알아챈다.
+//
+//  ActionTracker  begin(activity) → start → progress … → done / fail(code) / cancel(reason)
+//                 보고마다 같은 actionKey(멱등 키)를 쓴다. 네트워크 · 429 · 5xx 는 줄에 남겨 다시 보낸다.
+//                 서버(POST /api/v1/agent/actions)는 같은 키를 한 행으로만 저장하고 상태를 앞으로만 옮긴다.
+//  failureCodeOf  API 응답 → 실패 코드 (RATE_LIMITED · SERVER_ERROR · TIMEOUT · INSUFFICIENT_COIN …)
+//  StallDetector  진행 카운터와 위치가 오래 그대로면 멈춤 (기다리는 이유가 있거나 쉬는 중이면 아님)
+//  LoopDetector   같은 활동이 같은 이유로 연달아 실패하면 잠시 그 활동을 쉬게 한다
+//  heartbeatOf    1분마다 서버에 보내는 상태 (POST /api/v1/agent/heartbeat)
+// ============================================================
+import { randomUUID } from 'node:crypto';
+
+const ID = /^[a-z][a-z0-9_:-]{0,39}$/;
+const RETRYABLE = new Set(['NETWORK', 'TIMEOUT', 'RATE_LIMITED', 'SERVER_ERROR']);
+const COIN_CODES = /INSUFFICIENT|NOT_ENOUGH|COIN_SHORT|LACK_OF_COIN|BALANCE/;
+const LOCK_CODES = /LOCKED|NOT_UNLOCKED|LICENSE_REQUIRED|PREREQUISITE/;
+
+/** API 응답(또는 null = 네트워크 실패) → 서버 평가기가 아는 실패 코드 */
+export function failureCodeOf(res, fallback = 'FAILED') {
+  if (!res) return 'NETWORK';
+  if (res.timeout) return 'TIMEOUT';
+  const code = String(res.json?.code ?? '').toUpperCase();
+  if (res.status === 429) return 'RATE_LIMITED';
+  if (res.status >= 500) return 'SERVER_ERROR';
+  if (COIN_CODES.test(code)) return 'INSUFFICIENT_COIN';
+  if (LOCK_CODES.test(code) || res.status === 423) return 'CONTENT_LOCKED';
+  if (res.status === 409) return 'CONFLICT';
+  if (res.status === 404) return 'NOT_AVAILABLE';
+  const clean = code.replace(/[^A-Z0-9_]/g, '_').replace(/^[^A-Z]+/, '').slice(0, 40);
+  return clean || fallback;
+}
+
+export function isRetryable(code) { return RETRYABLE.has(code); }
+
+export function safeActivity(activity) {
+  const a = String(activity ?? '').toLowerCase().replace(/[^a-z0-9_:-]/g, '_').slice(0, 40);
+  return ID.test(a) ? a : 'unknown';
+}
+
+export class ActionTracker {
+  constructor({ api, log = () => {}, uuid = randomUUID, maxQueue = 200 } = {}) {
+    Object.assign(this, { api, log, uuid, maxQueue });
+    this.queue = [];
+    this.sending = null;
+    this.current = null;
+    this.progressCount = 0; // 하트비트 진행 카운터: 행동이 한 걸음이라도 나아가면 올라간다
+    this.dropped = 0;
+  }
+
+  /** background: 생활 루프와 따로 도는 큰 결정 · 보상 받기 — 하트비트의 "지금 하는 일"을 덮지 않는다 */
+  begin(activity, { source = 'rule', dedupeKey = null, background = false } = {}) {
+    const action = { key: this.uuid(), activity: safeActivity(activity), source, dedupeKey, attempts: 1, status: 'SELECTED' };
+    if (!background) this.current = action;
+    this.progressCount++;
+    this.push(action, 'SELECTED');
+    return action;
+  }
+
+  start(action) { this.move(action, 'STARTED'); }
+  progress(action) { this.progressCount++; if (action.status !== 'RUNNING') this.move(action, 'RUNNING'); }
+  retry(action) { action.attempts = Math.min(100, action.attempts + 1); this.progressCount++; }
+  done(action, { coins = null, detail = null } = {}) { this.finish(action, 'DONE', { coins, detail }); }
+  fail(action, failureCode, detail = null) { this.finish(action, 'FAILED', { failureCode: failureCode || 'FAILED', detail }); }
+  cancel(action, reason = 'CANCELLED', detail = null) { this.finish(action, 'CANCELLED', { failureCode: reason, detail }); }
+
+  /** 결과 객체 { ok?, failure?, coins, summary } 로 끝을 정한다 (life.mjs 활동들의 공통 결과) */
+  settle(action, result) {
+    if (!result) return this.fail(action, 'NO_RESULT');
+    if (result.cancelled) return this.cancel(action, result.cancelled, result.summary);
+    if (result.ok === false || result.failure) return this.fail(action, result.failure || 'FAILED', result.summary);
+    return this.done(action, { coins: Number.isFinite(result.coins) ? result.coins : null, detail: result.summary ?? null });
+  }
+
+  move(action, status) {
+    if (!action || ['DONE', 'FAILED', 'CANCELLED'].includes(action.status)) return;
+    action.status = status;
+    this.progressCount++;
+    this.push(action, status);
+  }
+
+  finish(action, status, extra) {
+    if (!action || ['DONE', 'FAILED', 'CANCELLED'].includes(action.status)) return; // 두 번 끝내지 않는다
+    action.status = status;
+    this.progressCount++;
+    if (this.current === action) this.current = null;
+    this.push(action, status, extra);
+  }
+
+  push(action, status, extra = {}) {
+    const body = { actionKey: action.key, activity: action.activity, source: action.source, status, attempts: action.attempts };
+    if (action.dedupeKey) body.dedupeKey = action.dedupeKey;
+    if (extra.failureCode) body.failureCode = extra.failureCode;
+    if (extra.detail) body.detail = String(extra.detail).slice(0, 300);
+    if (Number.isFinite(extra.coins)) body.coins = Math.round(extra.coins);
+    this.queue.push(body);
+    if (this.queue.length > this.maxQueue) { this.queue.shift(); this.dropped++; }
+    this.flush().catch(() => {});
+  }
+
+  /** 줄 맨 앞부터 차례로 보낸다. 다시 보내도 되는 실패면 멈추고 다음 flush 때 다시 */
+  async flush() {
+    if (this.sending) return this.sending;
+    this.sending = (async () => {
+      while (this.queue.length) {
+        const body = this.queue[0];
+        const res = await this.api('POST', '/api/v1/agent/actions', body).catch(() => null);
+        if (!res || res.status === 429 || res.status >= 500) return false; // 서버가 돌아오면 같은 키로 다시
+        this.queue.shift(); // 2xx 또는 고칠 수 없는 4xx
+        if (!res.ok) this.log(`행동 기록 거절 ${res.status} ${res.json?.code ?? ''}`);
+      }
+      return true;
+    })();
+    try { return await this.sending; } finally { this.sending = null; }
+  }
+}
+
+/**
+ * 멈춤 감지: 쉬는 상태(free · away · home)가 아니고 기다리는 이유도 없는데
+ * 진행 카운터와 위치(1m)가 limitMs 넘게 그대로면 true.
+ */
+export class StallDetector {
+  constructor({ limitMs = 10 * 60_000, resting = ['free', 'away', 'home', 'idle', 'offline'] } = {}) {
+    this.limitMs = limitMs;
+    this.resting = new Set(resting);
+    this.anchor = null;
+  }
+
+  observe({ state, progress, x = 0, z = 0, waiting = null }, now = Date.now()) {
+    if (this.resting.has(state) || waiting) { this.anchor = null; return false; }
+    const a = this.anchor;
+    if (!a || a.state !== state || a.progress !== progress || Math.hypot(a.x - x, a.z - z) > 1) {
+      this.anchor = { state, progress, x, z, at: now };
+      return false;
+    }
+    return now - a.at >= this.limitMs;
+  }
+
+  reset() { this.anchor = null; }
+}
+
+/** 같은 활동이 같은 실패 코드로 연달아 repeats 번 → 그 활동을 cooldownMs 동안 후보에서 뺀다 */
+export class LoopDetector {
+  constructor({ repeats = 3, cooldownMs = 30 * 60_000, now = () => Date.now() } = {}) {
+    Object.assign(this, { repeats, cooldownMs, now });
+    this.streaks = new Map();
+    this.blockedUntil = new Map();
+  }
+
+  record(activity, ok, failureCode = null) {
+    if (ok) { this.streaks.delete(activity); return false; }
+    const prev = this.streaks.get(activity);
+    const streak = prev && prev.code === failureCode ? { code: failureCode, n: prev.n + 1 } : { code: failureCode, n: 1 };
+    this.streaks.set(activity, streak);
+    if (streak.n >= this.repeats) {
+      this.blockedUntil.set(activity, this.now() + this.cooldownMs);
+      this.streaks.delete(activity);
+      return true;
+    }
+    return false;
+  }
+
+  blocked(activity) {
+    const until = this.blockedUntil.get(activity);
+    if (!until) return false;
+    if (this.now() >= until) { this.blockedUntil.delete(activity); return false; }
+    return true;
+  }
+}
+
+/** 서버에 보내는 1분 상태. 상태 글자는 서버 형식([a-zA-Z][a-zA-Z0-9_]{0,19})에 맞춘다 */
+export function heartbeatOf({ tracker, life, wander, away = false, online = true, forced = false, waiting = null, coins = null }) {
+  const state = !online ? 'offline' : away ? 'away' : String(life?.state ?? 'free').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 20) || 'free';
+  const body = {
+    activity: tracker?.current?.activity ?? 'idle',
+    state,
+    place: wander?.place ?? null,
+    x: Number.isFinite(wander?.x) ? +wander.x.toFixed(2) : null,
+    z: Number.isFinite(wander?.z) ? +wander.z.toFixed(2) : null,
+    progress: tracker?.progressCount ?? 0,
+    forced: !!forced,
+  };
+  if (waiting && ID.test(waiting)) body.waiting = waiting;
+  if (Number.isFinite(coins)) body.beliefCoins = coins;
+  if (Number.isFinite(life?.fish)) body.beliefFish = life.fish;
+  return body;
+}
+
+/**
+ * 같은 관리자 지시가 두 번 전달되면(응답 재전송 · 재시도) 한 번만 따른다.
+ * 서버 updatedAt 이 지난번에 따른 지시와 같으면 activity 를 비운다. 돌려주는 값 { activity, lastAt }
+ */
+export function dedupeControl(json, lastAt) {
+  const activity = json?.activity ?? null;
+  if (!activity) return { activity: null, lastAt };
+  if (json.updatedAt && json.updatedAt === lastAt) return { activity: null, lastAt };
+  return { activity, lastAt: json.updatedAt ?? lastAt };
+}

@@ -15,6 +15,7 @@ function AgentUsersLog() {
   const [data, setData] = useState(null);
   const [metrics, setMetrics] = useState(null);
   const [patterns, setPatterns] = useState(null);
+  const [evaluation, setEvaluation] = useState(null);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState({ nickname: '', gender: 'm', personality: 'steady' });
   const [selected, setSelected] = useState(() => new Set());
@@ -25,6 +26,7 @@ function AgentUsersLog() {
     call('GET', '/admin/agents?limit=20', null, null, slow).then(setData).catch((e) => setError(why(e)));
     call('GET', '/admin/agents/metrics?hours=24', null, null, slow).then(setMetrics).catch((e) => setError((prev) => prev || `지표: ${why(e)}`));
     call('GET', '/admin/agents/human-patterns?days=30', null, null, slow).then(setPatterns).catch((e) => setError((prev) => prev || `행동패턴: ${why(e)}`));
+    call('GET', '/admin/agents/evaluation?hours=24', null, null, slow).then(setEvaluation).catch((e) => setError((prev) => prev || `평가: ${why(e)}`));
   }, []);
   useEffect(load, [load]);
   const createAgent = async () => {
@@ -134,6 +136,13 @@ function AgentUsersLog() {
         <button type="button" onClick={naturalCommand}>자연어 지시</button>
       </div>}
       {metrics && <p className="muted">최근 {metrics.windowHours}시간 · 일반 유저 {metrics.humanBaseline.activeUsers}명 평균 채팅 {Number(metrics.humanBaseline.avgChats).toFixed(1)}개 · 평균 길이 {Number(metrics.humanBaseline.avgLength).toFixed(1)}자</p>}
+      {evaluation && <Evaluation data={evaluation} onSnapshot={async () => {
+        const label = await askText('평가 스냅샷 이름 (예: 2단계 전 기준)');
+        if (!label) return;
+        const reason = await askText('스냅샷을 남기는 이유');
+        if (!reason || reason.trim().length < 2) return;
+        call('POST', '/admin/agents/evaluation/snapshots', { label: label.trim(), hours: 24, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+      }} />}
       {patterns && <HumanPatterns data={patterns} />}
       {!data ? <p className="muted">불러오는 중…</p> : data.agents.length === 0 ? <p className="muted">설정된 에이전트 계정이 없어요.</p> : data.agents.map((agent) => (
         <div key={agent.playerId} className="card">
@@ -166,6 +175,35 @@ function AgentUsersLog() {
         </div>
       ))}
     </>
+  );
+}
+
+const pct = (v) => (v == null ? '-' : `${Math.round(Number(v) * 100)}%`);
+
+/** 평가기 (로드맵 1단계): 에이전트별 목표 달성 · 잘못 고름 · 중복 · 멈춤 · 반복 실패 · 정상 활동 · 기억 오류 · AI 호출 */
+function Evaluation({ data, onSnapshot }) {
+  return (
+    <div className="card">
+      <h4>에이전트 평가 <small className="muted">최근 {data.windowHours}시간 · 전체 성공률 {pct(data.totals?.successRate)} · 멈춤 {data.totals?.stalls ?? 0} · 반복 실패 {data.totals?.loops ?? 0}</small></h4>
+      <table>
+        <thead><tr><th>이름</th><th>행동 (끝/실패/취소)</th><th>목표 달성</th><th>잘못 고름</th><th>중복 실행</th><th>멈춤</th><th>반복 실패</th><th>스스로 활동</th><th>기억 오류</th><th>AI 호출 (실패)</th></tr></thead>
+        <tbody>{(data.agents || []).map((a) => (
+          <tr key={a.playerId}>
+            <td>{a.nickname}</td>
+            <td>{a.actions?.done ?? 0}/{a.actions?.failed ?? 0}/{a.actions?.cancelled ?? 0} · 재시도 {a.actions?.retries ?? 0}</td>
+            <td>{pct(a.goalSuccessRate)}</td>
+            <td>{pct(a.wrongChoiceRate)}</td>
+            <td>{pct(a.duplicateRate)}</td>
+            <td>{(a.stalls || []).length}</td>
+            <td>{(a.loops || []).map((l) => `${l.activity} ${l.times}번`).join(', ') || 0}</td>
+            <td>{a.autonomousMinutes ?? 0}분</td>
+            <td>{pct(a.memory?.errorRate)}</td>
+            <td>{a.ai?.calls ?? 0} ({pct(a.ai?.failureRate)}, 평균 {a.ai?.avgLatencyMs ?? 0}ms)</td>
+          </tr>
+        ))}</tbody>
+      </table>
+      <div className="row"><button type="button" className="ghost" onClick={onSnapshot}>지금 평가를 스냅샷으로 남기기</button><span className="muted">단계 변경 전후를 같은 평가기로 비교합니다.</span></div>
+    </div>
   );
 }
 

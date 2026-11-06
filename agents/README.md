@@ -11,6 +11,7 @@
 - **친구**: 운영자(`config.json` operators)는 바로, 다른 사람은 성격만큼 뜸 들여 수락
 - **돈 벌기** (`life.mjs`): 한강 물가에서 낚시 → 모이면 노량진 수산시장에 들어가 팔기. 할 일과 이유를 로그에 남김
 - **감정표현** (`social.mjs`): 가까이 온 사람에게 인사, 손 흔들면 받아 주기, 낚음 · 팔기에 반응
+- **평가기** (`telemetry.mjs`): 행동마다 고름 → 시작 → 끝/실패를 멱등 키로 서버에 남기고, 1분마다 상태를 보낸다. 같은 이유로 3번 연달아 실패한 활동은 30분 쉰다 (지표 정의 [docs/designs/agent-evaluation.md](../docs/designs/agent-evaluation.md))
 걷기 지도는 `data/walkgrid.json` (지도가 바뀌면 `node agents/tools/bake-walkgrid.mjs` 로 다시 굽기).
 
 ## 실행
@@ -54,5 +55,5 @@ cd /srv/s15p31b206 && git fetch origin +master:refs/remotes/origin/master && git
 ## 테스트
 
 ```bash
-node --test agents/test/card.test.mjs agents/test/walk.test.mjs agents/test/life.test.mjs agents/test/social.test.mjs
+node --test agents/test/*.test.mjs
 ```

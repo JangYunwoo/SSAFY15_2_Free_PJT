@@ -5,8 +5,8 @@ const ACTIVE = new Set(['ACCEPTED', 'IN_PROGRESS', 'READY_TO_CLAIM']);
 const CHECK_MS = 12 * 60_000;
 
 export class Questing {
-  constructor({ api, life, card, log = () => {}, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), stopped = () => false }) {
-    Object.assign(this, { api, life, card, log, sleep, stopped });
+  constructor({ api, life, card, log = () => {}, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), stopped = () => false, tracker = null }) {
+    Object.assign(this, { api, life, card, log, sleep, stopped, tracker });
   }
 
   async start() {
@@ -25,8 +25,13 @@ export class Questing {
     const allRuns = Array.isArray(runs.json) ? runs.json : [];
     const active = allRuns.find((run) => ACTIVE.has(run.status));
     if (active?.status === 'READY_TO_CLAIM') {
+      const tracked = this.tracker?.begin('quest_claim', { source: 'quest', dedupeKey: `quest_claim:${active.questRunId}`, background: true }) ?? null;
       const claimed = await this.api('POST', `/api/v1/quest-runs/${active.questRunId}/claim`, undefined, { idem: true, key: randomUUID() });
       if (claimed?.ok) this.log(`퀘스트 보상 받음: ${active.questCode}`);
+      if (tracked) {
+        if (claimed?.ok) this.tracker.done(tracked, { coins: Number(claimed.json?.grantedCoins) || null, detail: active.questCode });
+        else this.tracker.fail(tracked, claimed?.status === 409 ? 'ALREADY_CLAIMED' : 'CLAIM_FAILED', active.questCode);
+      }
       return { action: 'claim', run: active };
     }
     if (active) {
