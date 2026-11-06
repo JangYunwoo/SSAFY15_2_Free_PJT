@@ -6,7 +6,7 @@
 //    로그인 (없으면 회원가입) → 외모 저장 → 섬 WebSocket 접속 → 상주
 //  끊기면 다시 붙는다. 서버 입장에서는 보통 유저다.
 //  2단계: 걷기(walk.mjs — 길 따라 돌아다니기) · 자리 비움 💤 · 친구 신청 수락 (성격 talk 따라 버릇이 다름)
-//  3단계: 돈 벌기 (life.mjs — 한강 낚시 · 노량진에서 팔기)
+//  3단계: 돈 벌기 (life.mjs — 한강 낚시 · 노량진에서 팔기 · farm.mjs — 농장섬 텃밭: 분양 · 심기 · 물 · 수확 · 팔기)
 //  5단계: 감정표현 (social.mjs — 가까이 온 사람에게 인사 · 손 흔들면 받아 주기 · 내 일에 반응)
 //  이동 수단: 멀면 연습차(노란 경차) · 아주 멀면 지하철 (transport.mjs · walk.mjs)
 //  출퇴근: 카드 commute { minute, backMinutes } — 매시 그 분에 나갔다가 backMinutes 분 뒤 다시 들어온다 (routine.mjs)
@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { loadCards, lookOf } from './card.mjs';
 import { WalkGrid, Wanderer, idleHabits } from './walk.mjs';
 import { Life } from './life.mjs';
+import { Farm } from './farm.mjs';
 import { Social } from './social.mjs';
 import { Chat, replyCandidates } from './chat.mjs';
 import { Goals } from './goals.mjs';
@@ -80,8 +81,9 @@ class Agent {
     this.accepts = new Map(); // 친구 신청한 사람 playerId → 수락할 시각
     this.dmSeen = new Map();
     this.operators = new Set(config.operators ?? []);
-    this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m),
-      api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': randomUUID() } : {}),
+    const api = (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': randomUUID() } : {});
+    this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
+    this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm,
       available: () => this.online && !this.routine.atHome() });
     this.lifeStarted = false;
     this.social = new Social({ card, agentNames, log: (m) => log(this.who, m),
@@ -271,7 +273,7 @@ class Agent {
             const stats = r.json?.stats;
             if (stats && Object.keys(stats).length) this.card.stats = { ...this.card.stats, ...stats };
             const action = r.json?.activity;
-            if (['fishing', 'explore'].includes(action)) this.life.force(action);
+            if (['fishing', 'explore', 'farming'].includes(action)) this.life.force(action);
             else if (action === 'chat') this.chat.say();
             else if (action === 'home' && this.ws?.readyState === WebSocket.OPEN && !this.life.busy) {
               this.routine.goHome(); this.ws.send(JSON.stringify({ t: 'bye' })); this.ws.close();

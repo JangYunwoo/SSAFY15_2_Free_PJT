@@ -224,6 +224,13 @@ export class Wanderer {
     this.speed = this.driving ? CAR_SPEED : this.running ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
   }
 
+  /** 걷기 지도 밖(농장섬 등)으로 옮겨 감: 자리를 그대로 쓰고, why 가 있으면 runner 가 순간이동을 알린다 */
+  teleportRaw(x, z, why = null) {
+    this.x = x; this.z = z; this.path = null; this.destination = null; this.driving = false;
+    if (why) this.pendingWarp = why;
+    this.rest = Infinity; this.lookIn = this.rand(2, 6);
+  }
+
   /** 지하철로 옮겨 감: 그 자리에 바로 서고, runner 가 서버에 순간이동을 알린다 */
   teleport(target, why = 'subway') {
     const c = this.grid.nearest(target.x, target.z);
