@@ -131,8 +131,8 @@ class MainStorySixPhasePostgresTest {
                 .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("CLAIM_AT_CITY_HALL"));
         assertThat(mail.cityHallPending(playerId).toString()).contains("code=SEOUL_ARRIVAL_BONUS", "coins=1000");
         assertThat(mail.claimAtCityHall(playerId, arrivalMail).get("coins")).isEqualTo(1_000L);
-        // 생활 정착 지원금 520냥은 가입하자마자 와 있다 (2026-11-05)
-        assertThat(mail.cityHallPending(playerId).toString()).doesNotContain("SEOUL_ARRIVAL_BONUS").contains("FARM_STARTER_FUND", "coins=520");
+        // 생활 정착 지원금은 2026-11-06 부터 보내지 않음
+        assertThat(mail.cityHallPending(playerId).toString()).doesNotContain("SEOUL_ARRIVAL_BONUS").doesNotContain("FARM_STARTER_FUND");
         secondPhase = story.get(playerId);
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId)).isEqualTo(1_000);
         assertThat(secondPhase.coinBalance()).isEqualTo(1_000);
@@ -274,7 +274,8 @@ class MainStorySixPhasePostgresTest {
         jdbc.update("UPDATE main_story_progress SET current_step='RETURN_AFTER_LOCAL' WHERE player_id=?", playerId);
         progression.reconcile(playerId);
         assertThat(story.get(playerId).currentChapter()).isEqualTo(2);
-        // 생활 정착 지원금(가입하자마자)과 1장 정착 지원금을 안 받은 채 민원실에 한 번에 감
+        // 예전에 받은 생활 정착 지원금 메일(2026-11-06 부터는 안 보냄)과 1장 정착 지원금을 안 받은 채 민원실에 한 번에 감
+        legacyFarmStarterFundMail();
         jdbc.update("UPDATE main_story_progress SET current_chapter=3,current_step='TRY_FISHING' WHERE player_id=?", playerId);
         reward("FISH_SALE", UUID.randomUUID(), null, 10);
         progression.reconcile(playerId);
@@ -449,19 +450,9 @@ class MainStorySixPhasePostgresTest {
         story.get(playerId);
         assertThat(jdbc.queryForObject("SELECT sum(s.quantity) FROM inventory_stacks s JOIN item_definitions d ON d.id=s.item_definition_id WHERE s.player_id=? AND d.code LIKE 'SEED_%'",
                 Integer.class, playerId)).as("다시 정리해도 씨앗은 한 번").isEqualTo(9);
-        // 생활 정착 지원금 520냥은 가입하자마자 메일로 알리고 서울시청 민원실에서 받는다
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isOne();
-        Long fundMail = jdbc.queryForObject("SELECT id FROM player_mail WHERE player_id=? AND kind='STORY_REWARD' AND attachment_coins=520 AND claimed_at IS NULL",
-                Long.class, playerId);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='STORY_REWARD'", Integer.class, playerId))
-                .as("다시 조회해도 메일은 한 통").isOne();
-        assertThatThrownBy(() -> mail.claim(playerId, fundMail)).isInstanceOf(ApiProblem.class)
-                .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("CLAIM_AT_CITY_HALL"));
-        assertThat(mail.claimAtCityHall(playerId).get("coins")).isEqualTo(520L);
-        assertThat(balance()).isEqualTo(320 + 520);
-        assertThatThrownBy(() -> mail.claimAtCityHall(playerId)).isInstanceOf(ApiProblem.class)
-                .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("CITY_HALL_NOTHING"));
-        assertThat(balance()).as("두 번 받지 않음").isEqualTo(840);
+        // 생활 정착 지원금은 2026-11-06 부터 보내지 않음
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='STORY_REWARD' AND attachment_coins=520", Integer.class, playerId)).isZero();
     }
 
     @Test
@@ -609,7 +600,7 @@ class MainStorySixPhasePostgresTest {
         assertThat(moved.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .contains("TRY_FISHING").doesNotContain("TRY_FARMING", "FARM_HARVEST", "SELL_AT_BOOTH");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FARM_STARTER_FUND'", Integer.class, playerId))
-                .as("지원금은 한 번").isOne();
+                .as("생활 정착 지원금은 안 보냄 (2026-11-06)").isZero();
     }
 
     @Test
@@ -1153,5 +1144,14 @@ class MainStorySixPhasePostgresTest {
                 INSERT INTO item_transactions(id,player_id,item_definition_id,quantity_delta,reason_type,reason_id,business_operation_id,created_at)
                 VALUES (?,?,?,?,?,?,?,now()+(?::interval))
                 """, UUID.randomUUID(), playerId, item, quantity, reason, operation, operation, age);
+    }
+
+    /** 2026-11-06 전에 보낸 생활 정착 지원금 메일 (민원실 받기 경로는 그대로 남음) */
+    private void legacyFarmStarterFundMail() {
+        UUID op = UUID.randomUUID();
+        jdbc.update("INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status) VALUES (?, ?, 'SEED', ?, ?, 'COMMITTED')",
+                op, playerId, "legacy-fund-" + op, "0".repeat(64));
+        mail.sendCoins(playerId, com.ssafy.seoulisland.mail.MailService.Kind.STORY_REWARD, "🌱 생활 정착 지원금 520냥", "예전 지원금",
+                java.util.Map.of(), com.ssafy.seoulisland.mail.MailService.STARTER_FUND_KEY, 520, "MAIN_STORY_REWARD", op);
     }
 }

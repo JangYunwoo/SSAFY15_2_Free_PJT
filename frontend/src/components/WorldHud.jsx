@@ -42,6 +42,7 @@ import { npcOnboarding } from '../game/npcOnboarding.js';
 import { placeDiscovery } from '../game/placeDiscovery.js';
 import { mainStory } from '../game/mainStory.js';
 import MainStoryCard, { announceSideDone } from './MainStoryCard.jsx';
+import QuestBang from './QuestBang.jsx';
 import StoryReviewBar from './StoryReviewBar.jsx';
 import { storyReview, reviewBarVisible } from '../game/storyReview.js';
 import StoryReunion from './StoryReunion.jsx';
@@ -188,8 +189,6 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
   const storySnapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   // 🎰 숨은 미션 완료 잭팟 카드: 카지노 창이 열려 있어 미션 카드가 숨어 있어도 바로 뜨게 여기서 띄운다
   useEffect(() => { announceSideDone(storySnapshot?.sideDone); }, [storySnapshot?.sideDone]);
-  const reviewOn = !!review?.enabled;
-  const showStoryCard = account?.role !== 'ADMIN' || reviewOn;
   const canOpenPassport = !inside && !casino && !firstTutorial && storySnapshot?.enabled && storySnapshot.enrolled;
   const reviewBar = reviewBarVisible(review, storySnapshot, { inside, mapBig, firstTutorial });
   const bugButton = <button type="button" className="beta-feedback-button" onClick={() => engine?.openPhone('feedback')}
@@ -370,7 +369,9 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
             : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>{t('hudPlaceFurniture')}</button>}
         </div>}
         {!firstTutorial && <TutorialCard engine={engine} />}
-        {!casino && !firstTutorial && (showStoryCard || (canOpenPassport && passportOpen)) && <MainStoryCard engine={engine} hideMission={!showStoryCard} />}
+        {/* 새 퀘스트 1차 (S15P31B206-449): 옛 메인 미션 카드는 없앰 · 편지 · 전단지는 오른쪽 ❗ (QuestBang)
+            콘텐츠 스탬프 창은 그대로 MainStoryCard 가 띄움 (미션은 숨김) */}
+        {!casino && canOpenPassport && passportOpen && <MainStoryCard engine={engine} hideMission />}
         {!firstTutorial && <StoryReunion engine={engine} />}
         {!firstTutorial && <StoryRemiConversation engine={engine} />}
         {!firstTutorial && <StoryRealtorConsultation engine={engine} />}
@@ -391,6 +392,8 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
       {reviewBar && bugButton}
       </div>
       {!reviewBar && bugButton}
+      {/* ❗ 새 퀘스트 1차: 오른쪽 가운데 · 버그 신고 단추 아래 (겹치지 않게) */}
+      {!mapBig && !firstTutorial && !casino && <QuestBang engine={engine} />}
       {!inside && <NavigationHud engine={engine} />}
       <div id="pad">
         <Joystick engine={engine} />

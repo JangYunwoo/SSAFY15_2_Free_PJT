@@ -788,6 +788,7 @@ export default Object.freeze({
   mailGoMessage: '💬 Send',
   mailGoMessageSend: 'a message',
   mailGoReply: '🐞 View reply',
+  mailGoLetter: '📍 Go there',
   mailGoCoins: '👜 View Nyang history',
   mailLoginToView: 'Sign in to view',
   phoneAgoNow: 'Just now',

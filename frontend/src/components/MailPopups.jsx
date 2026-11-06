@@ -9,7 +9,8 @@ const SHOW_MS = 6000;
 
 export default function MailPopups({ engine }) {
   const popups = useUi((s) => s.mailPopups);
-  if (!popups.length) return null;
+  const firstTutorial = useUi((s) => !!s.firstTutorial); // 첫 튜토리얼 동안은 아무 알림도 안 띄움 ([넘기기] 단추를 가림)
+  if (!popups.length || firstTutorial) return null;
   return (
     <div id="mailPopups" aria-live="polite">
       {popups.map(({ key, mail }) => <MailPopup key={key} id={key} mail={mail} engine={engine} />)}
