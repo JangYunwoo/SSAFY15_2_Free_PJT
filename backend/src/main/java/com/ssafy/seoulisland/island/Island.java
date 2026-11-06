@@ -2841,6 +2841,22 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         broadcast(msg, null);
     }
 
+    /** DB에서 확인한 보유 물고기만 주변 주민에게 잠깐 보여 준다. 클라이언트 외형 값은 받지 않는다. */
+    public synchronized void showFish(UUID playerId, Map<String, Object> fish) {
+        Resident owner = residents.values().stream().filter(r -> r.joined && r.member != null
+                && playerId.equals(r.member.playerId()) && Set.of("world", "boat").contains(r.place)).findFirst()
+                .orElseThrow(() -> new com.ssafy.seoulisland.mvp.ApiProblem(409, "FISH_SHOW_LOCATION", "섬에서 물고기를 자랑해 주세요."));
+        long now = System.currentTimeMillis();
+        if (now - owner.lastFishShow < 1500) throw new com.ssafy.seoulisland.mvp.ApiProblem(429, "FISH_SHOW_BUSY", "잠시 뒤 다시 자랑해 주세요.");
+        owner.lastFishShow = now;
+        TextMessage message = new TextMessage(mapper.writeValueAsString(Map.of(
+                "t", "fish-showcase", "id", owner.id, "fish", fish, "durationMs", 8000)));
+        for (Resident viewer : List.copyOf(residents.values())) {
+            if (viewer != owner && viewer.joined && Set.of("world", "boat").contains(viewer.place)
+                    && Math.pow(viewer.x - owner.x, 2) + Math.pow(viewer.z - owner.z, 2) <= 70 * 70) send(viewer, message);
+        }
+    }
+
     /**
      * 이름표 칭호가 바뀌었다 → <b>커밋된 뒤</b> 모두에게 { t:titles, list } 를 보내 그 칭호 목록을 다시 받게 한다.
      * 내 화면만 바로 바뀌고 남의 화면은 옛 칭호(5분 캐시)가 남던 문제. list: racing(관리자 · 대표 · 레이싱) | development(학습)

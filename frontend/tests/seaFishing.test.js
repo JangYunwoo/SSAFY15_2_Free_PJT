@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import * as THREE from 'three';
 import { GANGWON_ISLAND, HX, HZ, NX, NZ, SeoulMap, T, WK, onGangwonIsland } from '../src/game/seoulMap.js';
 import { isSeaFishingShore, isSeaFishingWater, nearestSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
 import { READY_TEXT, SHOWCASE_SECONDS, WorldSeaFishing, fishingGear, fishingTurnInput, setBobberGlow, showcaseHeading, showcaseOrbit, waitAfterServerBite } from '../src/game/worldSeaFishing.js';
 import { armBite, createBite } from '../src/game/fishingBite.js';
 import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
+import { FishShowcase } from '../src/game/fishShowcase.js';
 
 const map = new SeoulMap();
 
@@ -41,6 +43,7 @@ test('only accepted taps animate the fishing keycap while the mash card is open'
   fishing.tap();
   assert.equal(animations, 2);
 });
+
 
 test('another player sees the charge, cast and reel as distinct fishing motions', () => {
   const ready = remoteFishingPose('ready', 0, 0);
@@ -366,4 +369,26 @@ test('the bobber chem light glows fluorescent at night only', () => {
   const night = bobber.getObjectByName('chem').material.color.getHexString();
   assert.equal(day, 'e8413a');
   assert.equal(night, 'b6ff3c');
+});
+
+test('a landed owned fish is shared, but a stale cast or changed account never shares it', async () => {
+  const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
+  const setup=engine.slice(engine.indexOf('  const seaFishing = new WorldSeaFishing'),engine.indexOf('  let seaFishingView'));
+  const save={playerId:'owner',member:true,authenticated:true,persist(){}}, calls=[], S={};
+  const caught={id:'owned-fish',name:'붕어',lengthCm:12};
+  const fishingApi={claim:async()=>caught,showcase:async id=>calls.push(id)};
+  const fishing=runInNewContext(setup+';seaFishing',{
+    FishShowcase,save,S,fishingApi,world:{},floaters:{},
+    WorldSeaFishing:class{constructor(_scene,_hud,onCatch){this.onCatch=onCatch;this.castToken=1;}}
+  });
+  await fishing.onCatch({castId:'cast'},{});
+  assert.deepEqual(calls,['owned-fish']);assert.equal(S.dex['붕어'],12);
+  calls.length=0;
+  let finish;
+  fishingApi.claim=()=>new Promise(resolve=>{finish=resolve;});
+  let pending=fishing.onCatch({castId:'stale'},{});fishing.castToken++;finish(caught);await pending;
+  assert.deepEqual(calls,[]);
+  pending=fishing.onCatch({castId:'old-owner'},{});save.playerId='another-owner';finish(caught);await pending;
+  assert.deepEqual(calls,[]);
+  save.member=false;await fishing.onCatch(caught,{});assert.deepEqual(calls,[]);
 });

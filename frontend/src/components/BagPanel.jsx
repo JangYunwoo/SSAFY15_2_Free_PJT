@@ -5,6 +5,7 @@ import { walletApi, itemInfo } from '../api/walletApi.js';
 import { fishingApi } from '../api/fishingApi.js';
 import { fishSvg } from '../fishdex/fishArt.js';
 import { GRADE_COLOR } from '../fishdex/fishDexView.js';
+import { sortFishInventory } from '../fishdex/fishInventory.js';
 import { localizedErrorMessage, useI18n } from '../i18n.js';
 import { localizeItemName } from '../i18n/content.js';
 
@@ -26,6 +27,7 @@ function Bag({ engine, tab }) {
   const account = useUi((s) => s.account);
   const [items, setItems] = useState({ state: 'loading' });  // { state: loading | ok | error, list, error }
   const [coins, setCoins] = useState({ state: 'idle' });     // { state, balance, list, next, more }
+  const [showing, setShowing] = useState(null);
   const [fish, setFish] = useState({ state: 'idle', list: [] });
   const alive = useRef(true), coinsAsked = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -63,6 +65,11 @@ function Bag({ engine, tab }) {
     return () => { alive = false; };
   }, [tab, account?.id, account?.authenticated]);
 
+  const showFish = async item => {
+    if (showing) return;
+    setShowing(item.id);
+    try { await engine.showFish(item.id); } finally { if (alive.current) setShowing(null); }
+  };
   const more = async () => {
     if (!coins.next || coins.more) return;
     sfx.click();
@@ -84,19 +91,20 @@ function Bag({ engine, tab }) {
         </div>
         <button type="button" className="btn shop-x" onClick={() => { sfx.click(); engine.closeBag(); }}>{t('close')}</button>
       </div>
-      {tab === 'items' ? <Items items={items} t={t} language={language} /> : tab === 'fish' ? <FishItems fish={fish} t={t} language={language} /> : <Coins coins={coins} onMore={more} t={t} />}
+      {tab === 'items' ? <Items items={items} t={t} language={language} /> : tab === 'fish' ? <FishItems fish={fish} t={t} language={language} onShow={showFish} showing={showing} /> : <Coins coins={coins} onMore={more} t={t} />}
     </div>
   );
 }
 
-export function FishItems({ fish, t, language = 'ko' }) {
+export function FishItems({ fish, t, language = 'ko', onShow, showing }) {
   if (fish.state === 'guest') return <p className="bag-empty">{t('bagFishLogin')}</p>;
   if (fish.state === 'idle' || fish.state === 'loading') return <p className="bag-empty">{t('bagFishLoading')}</p>;
   if (fish.state === 'error') return <p role="alert" className="bag-empty">{why(fish.error, t)}</p>;
   if (!fish.list.length) return <p className="bag-empty">{t('bagFishEmpty')}</p>;
-  return <ul className="bag-items fish-bag-items">{fish.list.map((item) => <li key={item.id}>
+  return <ul className="bag-items fish-bag-items">{sortFishInventory(fish.list).map((item) => <li key={item.id}>
     <span className="bag-icon fish-bag-pic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: fishSvg(item, `bag-${item.id}`) }} />
     <b>{item.grade && <i className="fish-bag-grade" style={{ background: GRADE_COLOR[item.grade] }}>{item.grade}</i>}{localizeItemName(item.name, item.speciesCode || item.code, language)}</b><em>{t('bagFishValue', { length: item.lengthCm, price: item.salePrice.toLocaleString() })}</em>
+    {onShow && <button type="button" className="chip fish-showcase-button" disabled={!!showing} onClick={() => onShow(item)}>{showing === item.id ? '꺼내는 중…' : '자랑하기'}</button>}
   </li>)}</ul>;
 }
 

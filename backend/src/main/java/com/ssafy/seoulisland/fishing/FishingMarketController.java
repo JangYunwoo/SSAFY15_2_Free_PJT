@@ -52,4 +52,9 @@ public class FishingMarketController {
         var result = fishing.sellAll(me, key);
         return ResponseEntity.status(result.status()).body(result.body());
     }
+
+    @PostMapping("/catches/{id}/showcase")
+    public Map<String, Object> showcase(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        return fishing.showcase(me, id);
+    }
 }

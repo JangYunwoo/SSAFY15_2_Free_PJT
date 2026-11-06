@@ -325,6 +325,17 @@ public class FishingMarketService {
         });
     }
 
+    @Transactional(readOnly = true)
+    public Map<String, Object> showcase(PlayerPrincipal me, UUID id) {
+        Catch fish = owned(me.playerId(), id);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", fish.id()); out.put("speciesCode", fish.code()); out.put("name", fish.name());
+        out.put("lengthCm", fish.lengthCm()); out.put("color", fish.color()); out.put("shape", fish.shape());
+        if (fish.grade() != null) out.put("grade", fish.grade());
+        island.showFish(me.playerId(), out);
+        return out;
+    }
+
     private Catch owned(UUID player, UUID id) {
         return db.sql("""
                 SELECT %s
