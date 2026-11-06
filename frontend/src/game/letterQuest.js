@@ -1,30 +1,21 @@
 // ============================================================
-//  💌 주민 편지 퀘스트 · 편지 시계 (새 퀘스트 1차)
+//  💌 주민 편지 퀘스트 · 편지 시계 (새 퀘스트)
 //  - 몽실 사장 인트로가 끝나면 시작 (start) · 처음이면 바로 첫 편지 3통 (서버가 한꺼번에 보냄)
-//  - 열린 편지가 있는 동안 8초마다 끝났는지 확인 (서버가 증거를 보고 끝내면 100냥 · 퀘스트 완료 팝업)
-//  - 열린 편지가 없으면: 섬을 30~60초 돌아다닌 뒤 다음 편지 (서버 POST /me/letters/next)
-//  - 열린 편지가 있어도 10분 동안 새 편지가 없으면 하나 더 (서버가 열린 편지 2통 상한을 지킴)
-//  - 다음 편지 종류는 서버가 고름 (직전과 다른 종류 먼저) · 편지는 폰 메일(NPC_LETTER)로 오고 오른쪽 위 알림이 뜸
-//  - 열린 편지가 끝나면(서버 증거) 퀘스트 완료와 같은 보상 팝업
+//  - 열린 편지가 있는 동안 8초마다 끝났는지 확인 (서버가 증거를 보고 끝내면 보상 냥 · 퀘스트 완료 팝업)
+//  - 편지를 끝내면 바로 다음 편지를 주지 않고 일정 시간(서버 LetterService.NEXT_DELAY_SECONDS) 뒤에 준다.
+//    시계는 서버가 쥔다: 목록 응답의 nextInSeconds 를 화면이 줄여 가다가 0 이 되면 다음 편지를 부른다 (새로고침해도 그대로)
+//  - 다음 편지 종류는 서버가 고름 (직전과 다른 종류 먼저) · 편지는 폰 메일(NPC_LETTER)로 오고 ❗ 가 번쩍
 // ============================================================
 
-/** 다음 편지까지 돌아다녀야 하는 시간 (초) */
-export const NEXT_WALK_SECONDS = [30, 60];
-/** 열린 편지가 있어도 이만큼 새 편지가 없으면 하나 더 (초) */
-export const IDLE_EXTRA_SECONDS = 10 * 60;
+/** 편지 목록이 알려 준 남은 시간이 0 이어도 보낼 편지가 없을 때(예: 돈이 모자란 편지만 남음) 다시 부르기까지 쉬는 시간 (초) */
+export const RETRY_SECONDS = 60;
 /** 열린 편지가 끝났는지 서버에 묻는 간격 (초) */
 export const CHECK_SECONDS = 8;
 
-/** 이번 박자에 다음 편지를 부를까 */
-export function letterDue({ open, max, remaining, moved, need, idle }) {
+/** 이번 박자에 다음 편지를 부를까 (wait = 서버가 알려 준 남은 초 · null = 더 못 받음) */
+export function letterDue({ open, max, remaining, wait }) {
   if (remaining <= 0 || open >= max) return false;
-  if (open === 0) return moved >= need;
-  return idle >= IDLE_EXTRA_SECONDS;
-}
-
-export function pickWalkSeconds(random = Math.random) {
-  const [lo, hi] = NEXT_WALK_SECONDS;
-  return lo + Math.round(random() * (hi - lo));
+  return Number.isFinite(wait) && wait <= 0;
 }
 
 /** 새로 끝난 편지 (전에는 열려 있었고 지금은 done) */
@@ -33,17 +24,19 @@ export function newlyDone(before = [], after = []) {
   return after.filter((l) => l.done && open.has(l.code));
 }
 
-export function createLetterQuest({ api, random = Math.random, onDone = () => {}, onCoins = () => {} } = {}) {
-  let state = { letters: [], open: 0, max: 3, remaining: 1 };
+export function createLetterQuest({ api, onDone = () => {}, onCoins = () => {} } = {}) {
+  let state = { letters: [], open: 0, max: 3, remaining: 1, wait: null };
   const listeners = new Set();
-  let started = false, busy = false, moved = 0, idle = 0, check = 0, need = pickWalkSeconds(random);
+  let started = false, busy = false, check = 0, hold = 0;
   const emit = () => { for (const fn of listeners) fn(state); };
   const set = (next) => {
     const done = newlyDone(state.letters, next.letters || []);
-    state = { letters: next.letters || [], open: next.open ?? 0, max: next.max ?? 3, remaining: next.remaining ?? 0 };
+    state = {
+      letters: next.letters || [], open: next.open ?? 0, max: next.max ?? 3, remaining: next.remaining ?? 0,
+      wait: Number.isFinite(next.nextInSeconds) ? next.nextInSeconds : null,
+    };
     if (Number.isFinite(next.coinBalance)) onCoins(next.coinBalance); // 편지 보상을 받은 뒤 잔액
     emit();
-    if (done.length) moved = 0; // 다음 편지는 '끝낸 뒤' 돌아다닌 시간으로
     for (const letter of done) onDone(letter);
   };
   return {
@@ -52,7 +45,7 @@ export function createLetterQuest({ api, random = Math.random, onDone = () => {}
     get started() { return started; },
     start() {
       if (started) return;
-      started = true; moved = 0; idle = 0; check = 0; need = pickWalkSeconds(random);
+      started = true; check = 0; hold = 0;
       // 처음이면(받은 편지가 하나도 없음) 바로 첫 편지들을 부름 · '!' 가 곧바로 번쩍
       void this.refresh().then(() => { if (!state.letters.length && state.remaining > 0) return this.send(); });
     },
@@ -62,26 +55,30 @@ export function createLetterQuest({ api, random = Math.random, onDone = () => {}
       try { set(await api.list()); } catch { /* 다음 박자에 다시 */ }
       return state;
     },
-    // 프레임마다: dt 초 · moving = 섬에서 걷거나 달리는 중
-    tick(dt, moving) {
+    // 프레임마다: dt 초 (moving 은 예전 '걸은 시간' 규칙의 흔적 · 이제 시간만 셈)
+    tick(dt) {
       if (!started || busy) return;
-      idle += dt;
       check += dt;
+      if (hold > 0) hold -= dt;
+      if (state.wait != null && state.wait > 0) state = { ...state, wait: Math.max(0, state.wait - dt) };
       if (state.open > 0 && check >= CHECK_SECONDS) { check = 0; void this.refresh(); return; }
-      if (moving && state.open === 0) moved += dt; // 열린 편지가 있는 동안 걸은 시간은 세지 않음
-      if (!letterDue({ ...state, moved, need, idle })) return;
+      if (hold > 0 || !letterDue(state)) return;
       void this.send();
     },
     // 남산타워 전망대에서 내려옴 → 서버가 저녁 6~9시 · 입구 근처인지 보고 야경 편지를 끝냄 (끝나면 onDone 팝업) → { seen, reason? }
     async nightView() {
       try { const r = await api.nightView(); if (r) set(r); return r; } catch { return null; }
     },
+    // 순환열차에서 내림 → 서버가 순환열차 편지를 끝냄 (끝나면 onDone 팝업) → { ridden }
+    async subwayRide(from, to) {
+      try { const r = await api.subwayRide(from, to); if (r) set(r); return r; } catch { return null; }
+    },
     // 다음 편지 (처음이면 서버가 첫 편지들을 한꺼번에)
     send() {
       if (busy) return Promise.resolve(state);
       busy = true;
       return Promise.resolve(api.next()).then((r) => { if (r) set(r); }).catch(() => {}).finally(() => {
-        busy = false; moved = 0; idle = 0; need = pickWalkSeconds(random);
+        busy = false; hold = RETRY_SECONDS; // 보낼 게 없어서 응답이 그대로여도 매 프레임 부르지 않음
       });
     },
   };
@@ -120,7 +117,7 @@ export function itemToOpen(items = [], seen = []) {
   return unseenItems(items, seen)[0] || items.at(-1) || null;
 }
 
-/** 편지 [가 보기]: 'license' 는 면허 시험장 안내, 그 밖에는 guideMainStoryJob 종류 */
+/** 편지 [길 안내]: 'license' 는 면허 시험장 안내, 그 밖에는 guideMainStoryJob 종류 */
 export function runLetterAction(engine, action) {
   if (!action) return;
   if (action === 'license') return void engine?.licenseTest?.();
