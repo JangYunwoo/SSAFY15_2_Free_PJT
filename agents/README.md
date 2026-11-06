@@ -11,6 +11,7 @@
 - **친구**: 운영자(`config.json` operators)는 바로, 다른 사람은 성격만큼 뜸 들여 수락
 - **돈 벌기** (`life.mjs`): 한강 물가에서 낚시 → 모이면 노량진 수산시장에 들어가 팔기. 할 일과 이유를 로그에 남김
 - **감정표현** (`social.mjs`): 가까이 온 사람에게 인사, 손 흔들면 받아 주기, 낚음 · 팔기에 반응
+- **기술 계약** (`skills/`): 낚시 · 미니게임 · 퀘스트를 같은 Skill 모양(canStart · start · observe · isComplete · cancel · recover)으로 실행한다 ([docs/designs/agent-skills.md](../docs/designs/agent-skills.md))
 - **세계 상태** (`world.mjs`): 생활 사건 · 행동 결과를 이벤트(멱등 eventId)로 남기고, 5분마다 원장 사실로 물고기 · 지갑 기억을 고치고, 2분마다 마지막 상태를 저장해 재시작 때 되살린다 ([docs/designs/agent-world-state.md](../docs/designs/agent-world-state.md))
 - **평가기** (`telemetry.mjs`): 행동마다 고름 → 시작 → 끝/실패를 멱등 키로 서버에 남기고, 1분마다 상태를 보낸다. 같은 이유로 3번 연달아 실패한 활동은 30분 쉰다 (지표 정의 [docs/designs/agent-evaluation.md](../docs/designs/agent-evaluation.md))
 걷기 지도는 `data/walkgrid.json` (지도가 바뀌면 `node agents/tools/bake-walkgrid.mjs` 로 다시 굽기).

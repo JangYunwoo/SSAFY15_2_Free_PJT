@@ -17,6 +17,9 @@ import { activityWeight, weightedPick } from './personality.mjs';
 import { planTrip } from './transport.mjs';
 import { contextMultiplier, repetitionMultiplier } from './routine.mjs';
 import { failureCodeOf, LoopDetector } from './telemetry.mjs';
+import { runSkill } from './skills/skill.mjs';
+import { fishingSkill } from './skills/fishing.mjs';
+import { questSkill } from './skills/quest.mjs';
 
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
 const MIN_REEL_MS = 3000;      // 서버: 입질 뒤 3초가 지나야 낚기 인정
@@ -315,32 +318,21 @@ export class Life {
     }
   }
 
+  /** 공통 기술 실행 (skills/skill.mjs): 진행 · 재시도를 평가기에 남긴다 */
+  runSkill(skill, startArgs = {}, world = this.worldView()) {
+    return runSkill(skill, this, { world, startArgs, now: this.now, sleep: this.sleep, stopped: () => this.stopped,
+      onProgress: () => this.step(), onRetry: () => { if (this.action) this.tracker?.retry(this.action); } });
+  }
+
+  /** 기술 계약이 보는 상태 */
+  worldView(extra = {}) {
+    return { now: this.now(), place: this.wander.place, fish: this.fish, coins: this.farm?.coins ?? null,
+      fishSpots: this.grid.fishSpots.length, castsPerSession: this.habits.castsPerSession, ...extra };
+  }
+
   async goQuest(plan) {
-    this.state = 'story';
-    let reached = 0, failure = null;
-    try {
-      for (const checkpoint of plan.checkpoints) {
-        const target = checkpoint.position;
-        if (!target) { failure = 'INVALID_TARGET'; break; }
-        if (!(await this.travelAndWait(target, `quest:${checkpoint.code}`))) { failure = 'TRAVEL_FAILED'; break; }
-        const result = await this.api('POST', `/api/v1/quest-runs/${plan.runId}/checkpoints/${encodeURIComponent(checkpoint.code)}`,
-          { x: this.wander.x, z: this.wander.z }, { idem: true });
-        if (!result?.ok) { failure = failureCodeOf(result); break; }
-        reached++;
-        this.step();
-      }
-      const detail = await this.api('GET', `/api/v1/me/quest-runs/${plan.runId}`).catch(() => null);
-      let coins = 0;
-      if (detail?.json?.status === 'READY_TO_CLAIM') {
-        const claimed = await this.api('POST', `/api/v1/quest-runs/${plan.runId}/claim`, undefined, { idem: true });
-        if (claimed?.ok) coins = Number(claimed.json?.grantedCoins) || 0;
-      }
-      const out = { summary: `${plan.title ?? plan.questCode} ${reached}/${plan.checkpoints.length}곳 진행${coins ? ` · ${coins}냥` : ''}`, count: reached, coins };
-      return failure ? { ...out, ok: false, failure } : out;
-    } finally {
-      this.state = 'free';
-      this.wander.rest = this.rand(3, 10);
-    }
+    try { return await this.runSkill(questSkill, { plan }, this.worldView({ questPlan: plan })); }
+    finally { this.state = 'free'; this.wander.rest = this.rand(3, 10); }
   }
 
   async explore() {
@@ -361,7 +353,10 @@ export class Life {
   // ---------- 미니게임 (minigame.mjs) ----------
   async goMinigame() {
     this.state = 'minigame';
-    try { return await this.minigame.session({ travel: (target, why) => this.travelAndWait(target, why) }); }
+    try {
+      return await this.minigame.session({ travel: (target, why) => this.travelAndWait(target, why),
+        onProgress: () => this.step(), onRetry: () => { if (this.action) this.tracker?.retry(this.action); } });
+    }
     finally { this.state = 'free'; this.wander.rest = this.rand(3, 12); }
   }
 
@@ -403,71 +398,15 @@ export class Life {
   }
 
   async goFish() {
-    const spot = this.pickFishSpot();
-    this.state = 'toFish';
-    const ok = await this.travelAndWait(spot, 'fishing');
-    if (!ok) { this.state = 'free'; this.wander.rest = this.rand(3, 8); return { summary: '낚시터 이동 실패', count: 0, ok: false, failure: 'TRAVEL_FAILED' }; }
-    this.state = 'fishing';
-    try { return await this.fishSession(spot); } finally {
+    try { return await this.runSkill(fishingSkill); }
+    finally {
       this.phase = 'off'; this.wander.anim = null; this.state = 'free';
       this.wander.rest = this.rand(3, 12);
     }
   }
 
-  async fishSession(spot) {
-    const w = this.wander;
-    w.yaw = Math.atan2(spot.dx, spot.dz); // 물 쪽을 봄
-    w.anim = 'fish';
-    this.phase = 'ready';
-    await this.sleep(this.rand(1500, 4000));
-    const casts = this.randInt(...this.habits.castsPerSession);
-    let caught = 0, earned = 0, failure = null;
-    for (let k = 0; k < casts && !this.stopped; k++) {
-      this.step();
-      const gap = this.lastCastAt + MIN_CAST_GAP_MS - this.now();
-      if (gap > 0) await this.sleep(gap);
-      this.phase = 'charge'; await this.sleep(this.rand(700, 1600));
-      this.phase = 'fly'; await this.sleep(this.rand(700, 1000));
-      const d = this.rand(7, 18); // 찌가 떨어진 자리 (브라우저: (2.2 + 힘 × 4) × 3)
-      const bob = { x: +(w.x + spot.dx * d).toFixed(2), z: +(w.z + spot.dz * d).toFixed(2) };
-      this.phase = 'wait';
-      const castAt = this.now();
-      this.lastCastAt = castAt;
-      const c = await this.api('POST', '/api/v1/fishing/casts', { x: bob.x, z: bob.z, water: spot.water }, { idem: true });
-      if (!c.ok) {
-        this.log(`낚시: 던지기 실패 ${c.status} ${c.json?.code ?? ''}`);
-        if (c.status === 429) { this.phase = 'ready'; if (this.action) this.tracker?.retry(this.action); await this.sleep(3500); continue; }
-        failure = failureCodeOf(c);
-        break;
-      }
-      const biteAt = castAt + (Number(c.json?.biteInMs) || 5000);
-      await this.sleep(Math.max(0, biteAt - this.now()));
-      if (this.rng() < this.habits.missChance) { // 입질 놓침 → 찌 거둬들이기
-        this.phase = 'bite'; await this.sleep(this.rand(600, 1200));
-        this.phase = 'retrieve'; this.onEvent('missed'); await this.sleep(this.rand(1200, 2000));
-        this.phase = 'ready'; await this.sleep(this.rand(1500, 4000));
-        continue;
-      }
-      this.phase = 'bite'; await this.sleep(this.rand(400, 900));
-      this.phase = 'reel';
-      await this.sleep(Math.max(0, biteAt + MIN_REEL_MS + this.rand(400, 2500) - this.now()));
-      this.phase = 'claim';
-      const r = await this.api('POST', `/api/v1/fishing/casts/${c.json.castId}/claim`, undefined, { idem: true });
-      if (r.ok) {
-        this.fish++; caught++; earned += Number(r.json?.salePrice) || 0;
-        this.log(`낚시: ${r.json?.name ?? '물고기'} ${r.json?.lengthCm ?? '?'}cm (${r.json?.salePrice ?? '?'}냥짜리)`);
-        this.phase = 'caught'; this.onEvent('caught', { price: Number(r.json?.salePrice) || 0 });
-        await this.sleep(this.rand(3000, 4500));
-      } else {
-        this.log(`낚시: 끌어올리기 실패 ${r.status} ${r.json?.code ?? ''}`);
-        this.phase = 'retrieve'; await this.sleep(1500);
-      }
-      this.phase = 'ready'; await this.sleep(this.rand(1500, 5000));
-    }
-    this.log(`낚시 끝: ${caught}마리 (팔면 약 ${earned}냥) · 들고 있는 물고기 ${this.fish}마리`);
-    const out = { summary: `낚시로 ${caught}마리 잡음`, count: caught };
-    return failure && !caught ? { ...out, ok: false, failure } : out;
-  }
+  /** 이미 낚시 자리에 서 있을 때 한 자리 낚시 (skills/fishing.mjs) */
+  async fishSession(spot) { return this.runSkill(fishingSkill, { spot }); }
 
   // ---------- 팔기 ----------
   async sell() {

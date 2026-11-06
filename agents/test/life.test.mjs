@@ -79,6 +79,9 @@ test('낚시: 서버 규칙을 지키고(3초 간격 · 입질+3초), 유저처�
   const { life, wander, phases, calls } = world(daesan, 3);
   const spot = grid.fishSpots[0];
   wander.x = spot.x; wander.z = spot.z;
+  const anims = [];
+  let anim = null;
+  Object.defineProperty(wander, 'anim', { get: () => anim, set: (v) => { anim = v; anims.push(v); }, configurable: true });
   await life.fishSession(spot);
   const casts = calls.filter((c) => c.path === '/api/v1/fishing/casts');
   const claims = calls.filter((c) => c.path.endsWith('/claim'));
@@ -87,7 +90,8 @@ test('낚시: 서버 규칙을 지키고(3초 간격 · 입질+3초), 유저처�
   assert.ok(life.fish === claims.length, '낚은 수 = 들고 있는 물고기');
   assert.ok([...casts, ...claims].every((c) => c.idem), 'Idempotency-Key');
   for (const p of ['ready', 'charge', 'fly', 'wait', 'bite', 'reel', 'claim', 'caught']) assert.ok(phases.includes(p), `단계 ${p}`);
-  assert.equal(wander.anim, 'fish', '낚시 중 자세');
+  assert.equal(anims[0], 'fish', '낚시 중 자세');
+  assert.equal(wander.anim, null, '끝나면 자세를 정리한다 (기술 계약 cancel)');
   for (let i = 1; i < casts.length; i++) assert.ok(casts[i].t - casts[i - 1].t >= 3000, '던지기 3초 간격');
 });
 
