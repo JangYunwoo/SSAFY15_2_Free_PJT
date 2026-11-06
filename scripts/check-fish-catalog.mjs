@@ -3,7 +3,7 @@
 //
 //   node scripts/check-fish-catalog.mjs           # 문제가 있으면 exit 1
 //
-// 1. 카탈로그 스키마 (backend/src/main/resources/fishing/fish-catalog.v2.json): 필드 · 형 · 범위 · 51종 · 기존 6종 code
+// 1. 카탈로그 스키마 (backend/src/main/resources/fishing/fish-catalog.v2.json): 필드 · 형 · 범위 · 83종 · 기존 6종 code
 // 2. 중복 code · 이름
 // 3. 확률 합: 접근 방식별 등급 확률 합 100, 구역 × 접근 방식마다 (그 접근 방식 전용 어종) 추첨 풀이 비지 않고 합 1, 비싼 순(순위) = 기준가 내림차순 (같은 값은 허용)
 // 4. 공개 어종은 2D 가 있다 (frontend/src/fishdex/fishSilhouette.js 체형) + 특징 글 · 출처
@@ -18,7 +18,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const GRADES = ['S+', 'S', 'A', 'B', 'C'];
 export const ACCESS = ['SHORE', 'COASTAL_BOAT', 'OFFSHORE_BOAT'];
 export const LEGACY = ['MINNOW', 'ANCHOVY', 'JACK_MACKEREL', 'MACKEREL', 'ROCKFISH', 'SEA_BREAM'];
-export const SPECIES_COUNT = 51;
+export const SPECIES_COUNT = 83;
 export const GLB_BUDGET = { detail: 1.5 * 1024 * 1024, lod: 500 * 1024 };
 export const FISH_GLB_DIRS = ['frontend/public/models/fish', 'assets/fish'];
 

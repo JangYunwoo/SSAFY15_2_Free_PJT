@@ -180,7 +180,7 @@ function simulate(entries, access, seed) {
 function checkCatalog() {
   const errors = [];
   const sp = catalog.species;
-  if (sp.length !== 51) errors.push(`어종 수 ${sp.length} ≠ 51`);
+  if (sp.length !== 83) errors.push(`어종 수 ${sp.length} ≠ 83`);
   const codes = new Set(sp.map((s) => s.code));
   if (codes.size !== sp.length) errors.push('code 중복');
   for (const c of ['MINNOW', 'ANCHOVY', 'JACK_MACKEREL', 'MACKEREL', 'ROCKFISH', 'SEA_BREAM'])
