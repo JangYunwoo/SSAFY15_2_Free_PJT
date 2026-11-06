@@ -48,7 +48,7 @@ check $'tests\ncom.ssafy.seoulisland.*Migration*Test\nmigration' backend/src/mai
 # 8. test helper: tests that reference it
 check $'tests\ncom.ssafy.seoulisland.kart.KartRaceApiTest\ncom.ssafy.seoulisland.kart.KartRacePostgresTest\ncom.ssafy.seoulisland.racing.RaceBoardApiTest\ncom.ssafy.seoulisland.racing.events.RaceEventApiTest' backend/src/test/java/com/ssafy/seoulisland/support/KartTickets.java
 # 9. shared catalogs (classes already inside a selected package are folded into it)
-check $'tests\ncom.ssafy.seoulisland.mvp.*\ncom.ssafy.seoulisland.notice.*\ncom.ssafy.seoulisland.npc.*\ncom.ssafy.seoulisland.story.*' shared/customization.json
+check $'tests\ncom.ssafy.seoulisland.mvp.*\ncom.ssafy.seoulisland.notice.*\ncom.ssafy.seoulisland.npc.*' shared/customization.json
 check $'tests\ncom.ssafy.seoulisland.racing.*' shared/racing-tracks/example.json
 check none shared/frontend-only.json
 # 10. the selector itself: this self-test covers it
