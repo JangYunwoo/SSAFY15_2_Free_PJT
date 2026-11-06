@@ -18,15 +18,15 @@ const NOTE = (n) => { // 'C4' → Hz
 // 곡: [음, 박자] 목록 (저작권이 끝난 민요·클래식 + 직접 만든 곡)
 const seq = (s) => s.trim().split(/\s+/).map((t) => { const [n, b] = t.split(':'); return [n, b ? +b : 1]; });
 const SONGS = [
-  { id: 'star', title: '반짝반짝 작은별', level: '쉬움', bpm: 104, notes: seq(`
+  { id: 'star', titleKey: 'miniKaraokeSongStar', levelKey: 'miniKaraokeLevelEasy', bpm: 104, notes: seq(`
     C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2
     C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2`) },
-  { id: 'joy', title: '환희의 송가', level: '보통', bpm: 128, notes: seq(`
+  { id: 'joy', titleKey: 'miniKaraokeSongJoy', levelKey: 'miniKaraokeLevelNormal', bpm: 128, notes: seq(`
     E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:0.5 D4:2
     E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:0.5 C4:2
     D4 D4 E4 C4 D4 E4:0.5 F4:0.5 E4 C4 D4 E4:0.5 F4:0.5 E4 D4 C4 D4 G3:2
     E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:0.5 C4:2`) },
-  { id: 'dot', title: '도트 서울 (오리지널)', level: '어려움', bpm: 150, notes: seq(`
+  { id: 'dot', titleKey: 'miniKaraokeSongDot', levelKey: 'miniKaraokeLevelHard', bpm: 150, notes: seq(`
     C4:0.5 E4:0.5 G4:0.5 A4:0.5 G4 E4 D4:0.5 E4:0.5 G4:0.5 E4:0.5 D4 C4
     A3:0.5 C4:0.5 D4:0.5 E4:0.5 G4:0.5 E4:0.5 D4:0.5 C4:0.5 D4:2
     E4:0.5 G4:0.5 A4:0.5 C5:0.5 A4 G4 E4:0.5 G4:0.5 A4:0.5 G4:0.5 E4 D4
@@ -84,10 +84,10 @@ export class KaraokeGame extends MiniGame {
     this.setupHud(); miniHud({ showTimer: false }); miniHud({ score: 0, combo: '' });
     const pick = document.createElement('div');
     pick.className = 'panel kara-pick';
-    pick.innerHTML = `<h3>🎤 곡을 골라 주세요</h3>${SONGS.map((s, i) => `<button class="btn${s === this.song ? ' green' : ''}" data-i="${i}"><b>${i + 1}</b> ${s.title} <small>${s.level} · ${s.notes.length}노트</small></button>`).join('')}<p>숫자키 1~3 · Enter = 선택한 곡</p>`;
+    pick.innerHTML = `<h3>${i18n.t('miniKaraokePickTitle')}</h3>${SONGS.map((s, i) => `<button class="btn${s === this.song ? ' green' : ''}" data-i="${i}"><b>${i + 1}</b> ${i18n.t(s.titleKey)} <small>${i18n.t(s.levelKey)} · ${i18n.t('miniKaraokeNotes', { count: s.notes.length })}</small></button>`).join('')}<p>${i18n.t('miniKaraokePickHelp')}</p>`;
     pick.onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) this.begin(+b.dataset.i); };
     $('miniOverlay').appendChild(pick);
-    this.drawTV('곡을 골라 주세요', '');
+    this.drawTV(i18n.t('miniKaraokeTvPick'), '');
   }
   begin(i) {
     if (this.state !== 'setup') return;
@@ -186,12 +186,12 @@ export class KaraokeGame extends MiniGame {
     this.player.position.y = this.combo >= 5 ? Math.abs(Math.sin(beatPhase * Math.PI)) * 0.12 : 0;
     // 가사판: 다음에 칠 음 이름 (도레미)
     const next = this.notes.find((n) => !n.hit && !n.missed);
-    const solfa = (f) => ['도', '도#', '레', '레#', '미', '파', '파#', '솔', '솔#', '라', '라#', '시'][((Math.round(12 * Math.log2(f / 261.63)) % 12) + 12) % 12];
-    if (Math.floor(t * 10) !== this.tvFrame) { this.tvFrame = Math.floor(t * 10); this.drawTV(`♪ ${this.song.title}`, next ? `${solfa(next.f)}~` : '♬ 끝!'); }
+    const solfa = (f) => i18n.t('miniKaraokeSolfa').split(',')[((Math.round(12 * Math.log2(f / 261.63)) % 12) + 12) % 12];
+    if (Math.floor(t * 10) !== this.tvFrame) { this.tvFrame = Math.floor(t * 10); this.drawTV(`♪ ${i18n.t(this.song.titleKey)}`, next ? `${solfa(next.f)}~` : i18n.t('miniKaraokeTvEnd')); }
     if (s > this.songLen + 1.2) this.finish();
   }
 
-  extraText() { return this.state === 'play' && this.combo > 1 ? `콤보 ${this.combo}` : ''; }
+  extraText() { return this.state === 'play' && this.combo > 1 ? i18n.t('miniKaraokeCombo', { combo: this.combo }) : ''; }
   grade() {
     const acc = this.maxScore ? (this.judges.PERFECT * 3 + this.judges.GREAT * 2 + this.judges.GOOD) / this.maxScore : 0;
     return [acc, acc >= 0.95 ? 'S' : acc >= 0.85 ? 'A' : acc >= 0.7 ? 'B' : acc >= 0.5 ? 'C' : 'D'];
@@ -205,6 +205,6 @@ export class KaraokeGame extends MiniGame {
   }
   resultRows() {
     const j = this.judges;
-    return [['곡', this.song.title], ['PERFECT / GREAT / GOOD', `${j.PERFECT} / ${j.GREAT} / ${j.GOOD}`], ['MISS', `${j.MISS}`], ['최대 콤보', `${this.maxCombo}`], ['정확도', `${Math.round(this.acc * 100)}%`]];
+    return [[i18n.t('miniKaraokeRowSong'), i18n.t(this.song.titleKey)], ['PERFECT / GREAT / GOOD', `${j.PERFECT} / ${j.GREAT} / ${j.GOOD}`], ['MISS', `${j.MISS}`], [i18n.t('miniKaraokeRowMaxCombo'), `${this.maxCombo}`], [i18n.t('miniKaraokeRowAccuracy'), `${Math.round(this.acc * 100)}%`]];
   }
 }

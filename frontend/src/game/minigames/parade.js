@@ -13,15 +13,16 @@ import { PoseInput } from '../pose.js';
 import { prefs } from '../prefs.js';
 
 const $ = (id) => document.getElementById(id);
-// 동작 4가지 (방향키/WASD)
+// 동작 4가지 (방향키/WASD) — 이름 · 방법은 nameKey · howKey 로 번역
 const KEY_MOVES = [
-  { id: 'jump', name: '점프', icon: '⬆️', keys: ['ArrowUp', 'KeyW'], note: 784, how: '폴짝 뛰기' },
-  { id: 'wave', name: '손 흔들기', icon: '🙋', keys: ['ArrowLeft', 'KeyA'], note: 587, how: '한 손 번쩍' },
-  { id: 'clap', name: '박수', icon: '👏', keys: ['ArrowRight', 'KeyD'], note: 659, how: '손뼉 짝' },
-  { id: 'spin', name: '빙글', icon: '🌀', keys: ['ArrowDown', 'KeyS'], note: 523 },
+  { id: 'jump', nameKey: 'miniParadeMoveJump', icon: '⬆️', keys: ['ArrowUp', 'KeyW'], note: 784, howKey: 'miniParadeHowJump' },
+  { id: 'wave', nameKey: 'miniParadeMoveWave', icon: '🙋', keys: ['ArrowLeft', 'KeyA'], note: 587, howKey: 'miniParadeHowWave' },
+  { id: 'clap', nameKey: 'miniParadeMoveClap', icon: '👏', keys: ['ArrowRight', 'KeyD'], note: 659, howKey: 'miniParadeHowClap' },
+  { id: 'spin', nameKey: 'miniParadeMoveSpin', icon: '🌀', keys: ['ArrowDown', 'KeyS'], note: 523 },
 ];
 // 카메라로 할 때는 빙글(뒤돌면 몸이 안 보임) 대신 만세
-const CAM_MOVES = [...KEY_MOVES.slice(0, 3), { id: 'hooray', name: '만세', icon: '🙌', keys: ['ArrowDown', 'KeyS'], note: 523, how: '두 손 번쩍' }];
+const CAM_MOVES = [...KEY_MOVES.slice(0, 3), { id: 'hooray', nameKey: 'miniParadeMoveHooray', icon: '🙌', keys: ['ArrowDown', 'KeyS'], note: 523, howKey: 'miniParadeHowHooray' }];
+const moveName = (m) => i18n.t(m.nameKey);
 const BPM = 100, CAM_BPM = 66; // 카메라는 몸을 움직여야 해서 더 천천히
 let BEAT = 60 / BPM; // 판 시작할 때 모드에 맞춰 정함
 const WINDOW = 0.24, PERFECT = 0.1; // 박자 판정 (초)
@@ -122,11 +123,11 @@ export class ParadeGame extends MiniGame {
     const tr = document.createElement('div'); tr.className = 'parade-track'; o.appendChild(tr); this.trackEl = tr;
     const ph = document.createElement('div'); ph.className = 'parade-phase'; o.appendChild(ph); this.phaseEl = ph;
     const keys = document.createElement('div'); keys.className = 'parade-keys';
-    keys.innerHTML = this.moves.map((m, i) => `<div><b>${['↑', '←', '→', '↓'][i]}</b>${m.icon} ${m.name}${this.useCam ? ` <small>${m.how}</small>` : ''}</div>`).join('');
+    keys.innerHTML = this.moves.map((m, i) => `<div><b>${['↑', '←', '→', '↓'][i]}</b>${m.icon} ${moveName(m)}${this.useCam && m.howKey ? ` <small>${i18n.t(m.howKey)}</small>` : ''}</div>`).join('');
     o.appendChild(keys);
     const btn = document.createElement('button'); btn.className = 'btn parade-cam-btn';
-    btn.textContent = this.useCam ? '⌨️ 키보드로 하기' : '📷 몸으로 하기';
-    btn.title = this.useCam ? '카메라를 끄고 방향키로 해요' : '웹캠 앞에서 몸으로 동작을 따라 해요 (영상은 내 컴퓨터 밖으로 나가지 않아요)';
+    btn.textContent = i18n.t(this.useCam ? 'miniParadeUseKeyboard' : 'miniParadeUseBody');
+    btn.title = i18n.t(this.useCam ? 'miniParadeUseKeyboardTip' : 'miniParadeUseBodyTip');
     btn.onclick = () => { sfx.click(); btn.blur(); this.setCam(!this.useCam); };
     o.appendChild(btn);
     if (this.useCam) o.appendChild(cam.canvas);
@@ -155,14 +156,14 @@ export class ParadeGame extends MiniGame {
   update(dt, t, keys) {
     if (this.camPending && this.state === 'countdown') {
       countdown('📷');
-      this.phaseEl.textContent = '카메라 준비 중… (처음엔 조금 걸려요)';
+      this.phaseEl.textContent = i18n.t('miniParadeCamPreparing');
       this.idle(dt, t); return;
     }
     super.update(dt, t, keys);
   }
   setupHud() {
     super.setupHud();
-    if (this.useCam) miniHud({ hint: '허리 위가 카메라에 다 보이게 서서 — 대장이 보여 준 동작을 "내 차례"에 박자 맞춰 몸으로! (키보드도 돼요)' });
+    if (this.useCam) miniHud({ hint: i18n.t('miniParadeCamHudHint') });
   }
   quit() { super.quit(); this.leave(); }
   leave() { this.left = true; cam.stop(); this.chosen = false; }
@@ -191,7 +192,7 @@ export class ParadeGame extends MiniGame {
     doMove(this.me.st, MOVES[m].id);
     const b = (this.songT - (this.useCam ? CAM_LAG : 0)) / BEAT;
     const i = Math.round(b) - this.respStart;
-    if (i < 0 || i >= this.n) { this.float(this.player.position.clone().add(new THREE.Vector3(0, 2.4, 0)), '아직 대장 차례!', 'bad'); return; }
+    if (i < 0 || i >= this.n) { this.float(this.player.position.clone().add(new THREE.Vector3(0, 2.4, 0)), i18n.t('miniParadeNotYet'), 'bad'); return; }
     if (this.inputs[i]) return;
     const off = Math.abs(b - Math.round(b)) * BEAT;
     if (off > (this.useCam ? CAM_WINDOW : WINDOW)) return;
@@ -205,9 +206,9 @@ export class ParadeGame extends MiniGame {
       perf ? this.perfects++ : this.goods++;
       this.score += (perf ? 4 : 2) + Math.floor(Math.min(this.combo, 10) / 2);
       sfx.note(MOVES[m].note, 0.18, 'square', 0.06);
-      this.float(pos, perf ? '완벽!' : '좋아요!', 'gold');
+      this.float(pos, i18n.t(perf ? 'miniParadePerfect' : 'miniParadeGood'), 'gold');
       for (const d of this.dancers) doMove(d.st, MOVES[m].id); // 다 같이 따라 함
-    } else { this.misses++; this.combo = 0; this.hurt(pos, `${MOVES[this.seq[i]].name}였어요!`); }
+    } else { this.misses++; this.combo = 0; this.hurt(pos, i18n.t('miniParadeWrongMove', { move: moveName(MOVES[this.seq[i]]) })); }
   }
 
   idle(dt, t) {
@@ -232,27 +233,28 @@ export class ParadeGame extends MiniGame {
       const missI = b - this.respStart - 1;
       if (missI >= 0 && missI < this.n && !this.inputs[missI]) {
         this.inputs[missI] = 'miss'; this.slots[missI].classList.add('bad'); this.misses++; this.combo = 0;
-        this.hurt(this.player.position.clone().add(new THREE.Vector3(0, 2.4, 0)), `${MOVES[this.seq[missI]].name}!`);
+        this.hurt(this.player.position.clone().add(new THREE.Vector3(0, 2.4, 0)), i18n.t('miniParadeMissedMove', { move: moveName(MOVES[this.seq[missI]]) }));
       }
       if (b >= this.roundEnd + 1) {
         const all = this.inputs.every((x) => x === 'perfect' || x === 'good');
-        if (all) { this.cleared++; const bonus = this.n * 2; this.score += bonus; sfx.gold(); this.float(new THREE.Vector3(0, 3.5, -1), `${this.n}동작 성공! +${bonus}`, 'gold'); }
+        if (all) { this.cleared++; const bonus = this.n * 2; this.score += bonus; sfx.gold(); this.float(new THREE.Vector3(0, 3.5, -1), i18n.t('miniParadeRoundClear', { count: this.n, bonus }), 'gold'); }
         this.newRound(b);
       }
     }
     // 단계 안내
     const bf = this.songT / BEAT;
     const restLeft = Math.ceil(this.respStart - 0.5 - bf); // 쉬는 박자에 남은 박 (3 · 2 · 1)
-    const ph = bf < this.callStart ? '준비…' : bf < this.callStart + this.n ? '👀 대장을 잘 봐요!'
-      : bf < this.respStart - 0.5 ? `🕺 곧 내 차례! ${restLeft}` : bf < this.roundEnd - 0.5 ? '🕺 내 차례! 따라 해요' : '👏';
+    const soon = bf >= this.callStart + this.n && bf < this.respStart - 0.5, mine = bf >= this.respStart - 0.5 && bf < this.roundEnd - 0.5;
+    const ph = bf < this.callStart ? i18n.t('miniParadePhaseReady') : bf < this.callStart + this.n ? i18n.t('miniParadePhaseWatch')
+      : soon ? i18n.t('miniParadePhaseSoon', { count: restLeft }) : mine ? i18n.t('miniParadePhaseMine') : '👏';
     this.phaseEl.textContent = ph;
-    this.phaseEl.classList.toggle('mine', ph.includes('내 차례'));
+    this.phaseEl.classList.toggle('mine', soon || mine);
     // 내 차례 박자 표시
     const cur = Math.round(bf) - this.respStart;
     this.slots.forEach((s, i) => s.classList.toggle('now', i === cur && bf > this.respStart - 0.5));
     for (const c of [this.leader, ...this.dancers, this.me]) perform(c.st, c.av, dt, t);
   }
 
-  extraText() { return `${this.round}번째 · 콤보 ${this.combo}`; }
-  resultRows() { return [['성공한 판', `${this.cleared}판`], ['완벽 / 좋아요', `${this.perfects} / ${this.goods}`], ['틀림·놓침', `${this.misses}번`], ['최대 콤보', `${this.maxCombo}`]]; }
+  extraText() { return i18n.t('miniParadeStatus', { round: this.round, combo: this.combo }); }
+  resultRows() { return [[i18n.t('miniParadeRowCleared'), i18n.t('miniParadeCountRounds', { count: this.cleared })], [i18n.t('miniParadeRowPerfectGood'), `${this.perfects} / ${this.goods}`], [i18n.t('miniParadeRowMisses'), i18n.t('miniParadeCountTimes', { count: this.misses })], [i18n.t('miniParadeRowMaxCombo'), `${this.maxCombo}`]]; }
 }
