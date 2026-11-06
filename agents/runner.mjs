@@ -25,7 +25,7 @@ import { loadCards, lookOf } from './card.mjs';
 import { WalkGrid, Wanderer, idleHabits } from './walk.mjs';
 import { Life } from './life.mjs';
 import { Social } from './social.mjs';
-import { Chat } from './chat.mjs';
+import { Chat, replyCandidates } from './chat.mjs';
 import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 
@@ -76,6 +76,7 @@ class Agent {
     this.away = false; this.awayUntil = 0;
     this.nextAwayAt = Date.now() + rand(this.habits.awayEveryMin, this.habits.awayEveryMin * 2) * MIN;
     this.accepts = new Map(); // 친구 신청한 사람 playerId → 수락할 시각
+    this.dmSeen = new Map();
     this.operators = new Set(config.operators ?? []);
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m),
       api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': randomUUID() } : {}),
@@ -230,8 +231,33 @@ class Agent {
     }
   }
 
+  async messagesLoop() {
+    await sleep(rand(8, 20) * 1000 / SPEEDUP);
+    while (!this.stopped) {
+      try {
+        if (this.csrf) {
+          const r = await this.http('GET', '/api/v1/me/friends');
+          for (const friend of r.json?.friends ?? []) {
+            if (!(Number(friend.unread) > 0) || !friend.playerId) continue;
+            const thread = await this.http('GET', `/api/v1/me/messages/${friend.playerId}`);
+            const incoming = [...(thread.json?.items ?? [])].reverse().find((m) => !m.mine);
+            if (!incoming || this.dmSeen.get(friend.playerId) === incoming.id) continue;
+            this.dmSeen.set(friend.playerId, incoming.id);
+            const isAgent = this.social.agents.has(friend.nickname);
+            await sleep((isAgent ? rand(1, 4) : rand(3, 15)) * 1000 / SPEEDUP);
+            const [answer] = replyCandidates(this.card, incoming.text, friend.nickname);
+            await this.http('POST', `/api/v1/me/messages/${friend.playerId}`, { text: answer });
+            log(this.who, `메시지 답장: ${friend.nickname}`);
+          }
+        }
+      } catch (err) { log(this.who, `메시지 확인 오류: ${err.message}`); }
+      await sleep(rand(20, 40) * 1000 / SPEEDUP);
+    }
+  }
+
   async run() {
     this.friendsLoop();
+    this.messagesLoop();
     let backoff = 2000;
     while (!this.stopped) {
       try {
