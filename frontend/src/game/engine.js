@@ -174,6 +174,7 @@ import { walkSlopeFactor } from './terrainHeight.js';
 import { upscaleMinimap } from './minimapUpscale.js';
 import { layoutMinimapLabels, nudgeOffRoads } from './minimapLabels.js';
 import { npcMapDots, stationaryMapDots, npcMapPlaces, npcPlaceId } from './mapNpcs.js';
+import { friendMapPlaces, refreshFriendTarget, friendBlink } from './friendMap.js';
 import { stickKeys } from './joystick.js';
 import { vehicleCamYaw } from './vehicleCamera.js';
 import { PeopleToasts } from './peopleToasts.js';
@@ -4148,7 +4149,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const searchablePlaces = mapPlaces(world);
   // 지도의 주민 (걸어 다니니 부를 때마다 지금 자리) + 제자리에 서 있는 주민 (미니 놀이 주인 · 퀘스트 주민 · 농부 등)
   const mapNpcDots = () => [...npcMapDots(llmNpcs, npcNick), ...stationaryMapDots(world.interactables, { skip: new Set(llmNpcs.keys()), nickOf: npcNick })];
-  const currentMapPlaces=()=>[...mapPlacesWithOwnedHomes(searchablePlaces,ownedMapHomes),...npcMapPlaces(mapNpcDots())];
+  const currentMapPlaces=()=>[...mapPlacesWithOwnedHomes(searchablePlaces,ownedMapHomes),...npcMapPlaces(mapNpcDots()),...friendMapPlaces(others.dots())];
   let mapFocus = null; // 지도에서 보기 (퀘스트 수첩): { x, z, label } · 큰 지도를 닫으면 사라짐
   // 미니맵 원본을 8배 선명하게 키운 그림 (원본이 바뀌면 다시 만듦)
   const MM_HI = 8;
@@ -4357,8 +4358,19 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       const line = boatRoute.path || [taxi.pos, boatPier]; // 물길이 있으면 물길을 따라
       mctx.beginPath(); mctx.moveTo(sx(taxi.pos.x), sy(taxi.pos.z)); for (const p of line.slice(1)) mctx.lineTo(sx(p.x), sy(p.z)); mctx.stroke(); mctx.restore();
     }
+    const otherDots = others.dots();
+    refreshFriendTarget(mmv.target, otherDots); // 검색으로 찾은 친구는 움직이는 자리를 따라간다
     const mapTarget = mmv.target || navigation?.place || boatPier;
-    if (mapTarget) {
+    if (mapTarget?.friend) { // 찾은 친구: 커졌다 작아지는 민트색 고리가 반짝여서 어디 있는지 바로 보인다
+      const x = sx(mapTarget.x), y = sy(mapTarget.z), t = friendBlink(performance.now());
+      mctx.save();
+      mctx.strokeStyle = `rgba(20,184,166,${(0.95 - 0.65 * t).toFixed(3)})`; mctx.fillStyle = `rgba(20,184,166,${(0.35 - 0.25 * t).toFixed(3)})`; mctx.lineWidth = 3 * dpr;
+      mctx.beginPath(); mctx.arc(x, y, (11 + 9 * t) * dpr, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+      mctx.strokeStyle = `rgba(255,255,255,${(0.4 + 0.6 * t).toFixed(3)})`; mctx.lineWidth = 2 * dpr;
+      mctx.beginPath(); mctx.arc(x, y, 8 * dpr, 0, Math.PI * 2); mctx.stroke();
+      mctx.restore();
+      if (big) label(`${mapTarget.name} · 친구`, x, y - 21 * labelUnit, '#087F74', { priority: 6 });
+    } else if (mapTarget) {
       const x = sx(mapTarget.x), y = sy(mapTarget.z);
       mctx.strokeStyle = '#e14e57'; mctx.fillStyle = 'rgba(225,78,87,0.18)'; mctx.lineWidth = 3 * dpr;
       mctx.beginPath(); mctx.arc(x, y, 13 * dpr, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
@@ -4374,7 +4386,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (showNames) label(g.label, x, y - r - 4 * labelUnit, '#22744a', { priority: 3 });
     }
     // 다른 주민들: 친구는 민트색 이중 표식과 이름으로 작은 지도에서도 바로 구분한다.
-    for (const o of others.dots()) {
+    for (const o of otherDots) {
       const x = sx(o.x), y = sy(o.z);
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
       const radius = (o.friend ? (big ? 6 : 5) : (big ? 4.5 : 3.5)) * dpr;
@@ -4383,6 +4395,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       }
       mctx.fillStyle = o.friend ? '#14B8A6' : '#B57EDC'; mctx.strokeStyle = '#fff'; mctx.lineWidth = (o.friend ? 2 : 1.5) * dpr;
       mctx.beginPath(); mctx.arc(x, y, radius, 0, 7); mctx.fill(); mctx.stroke();
+      if (mmv.target?.friend === o.name) continue; // 찾은 친구 이름은 반짝이는 고리 위에 이미 적었다
       if (o.friend || showNames) label(o.friend ? `${o.name} · 친구` : o.name, x, y - (o.friend ? 11 : 8) * labelUnit,
         o.friend ? '#087F74' : '#6E4A99', { priority: o.friend ? 5 : 0 });
     }

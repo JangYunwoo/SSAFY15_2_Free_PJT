@@ -567,7 +567,7 @@ export class Others {
   dots() {
     const out = [];
     for (const r of this.list.values()) if (r.av.root.visible || (SEEN_ON_ISLAND.has(r.place) && r.buf.length)) out.push({
-      x: r.av.root.position.x, z: r.av.root.position.z, name: r.name,
+      x: r.av.root.position.x, z: r.av.root.position.z, name: r.name, member: r.member,
       friend: isMapFriend(r.member, this.friends),
     });
     return out;

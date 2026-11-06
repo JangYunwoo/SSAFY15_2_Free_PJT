@@ -6,6 +6,7 @@ import { layoutMinimapLabels, nudgeOffRoads } from '../src/game/minimapLabels.js
 import { mapPlaces, searchMapPlaces } from '../src/game/mapSearch.js';
 import { mapPlacesWithOwnedHomes } from '../src/game/ownedPropertyMap.js';
 import { npcMapPlaces } from '../src/game/mapNpcs.js';
+import { friendMapPlaces, refreshFriendTarget, friendBlink } from '../src/game/friendMap.js';
 
 const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 const draw = engine.slice(engine.indexOf('  function drawMinimap() {'), engine.indexOf('  // ---------- 시작 화면 카메라 장면 ----------'));
@@ -39,7 +40,7 @@ test('first map render shows the whole map even when the server enables discover
     story: { targets: () => [] }, playedGames: { has: () => false }, mapStarPulse: 0, starPath: () => {}, isCameraGame: () => true, CAMERA_BONUS: 4, others: { dots: () => [] },
     mapNpcDots: () => [{ code: 'npc', label: 'Unvisited resident', x: 300, z: 0 }],
     player: { position: { x: 0, z: 0 } }, yaw: 0,
-    drawOwnedPropertyMapMarkers() {}, layoutMinimapLabels, nudgeOffRoads,
+    drawOwnedPropertyMapMarkers() {}, layoutMinimapLabels, nudgeOffRoads, refreshFriendTarget, friendBlink,
     placeDiscovery: discovery, LANDMARKS: [], mapPlaceVisible,
   });
   assert.equal(calls.filter(([method]) => method === 'drawImage').length, 1);
@@ -58,11 +59,12 @@ test('map search and destination picking include places and residents before vis
   const source = engine.slice(start, engine.indexOf('  let mapFocus =', start));
   const places = runInNewContext(`${source}\ncurrentMapPlaces();`, {
     searchablePlaces: [{ id: 'unvisited', x: 100, z: 100 }], ownedMapHomes: [],
-    mapPlacesWithOwnedHomes: (places) => places, npcMapPlaces: (places) => places,
+    mapPlacesWithOwnedHomes: (places) => places, npcMapPlaces: (places) => places, friendMapPlaces,
     mapNpcDots: () => [{ id: 'resident', x: -100, z: -100 }],
+    others: { dots: () => [{ name: '민지', x: 5, z: 5, friend: true }, { name: '준호', x: 6, z: 6, friend: false }] },
     placeDiscovery: discovery, LANDMARKS: [],
   });
-  assert.deepEqual(Array.from(places, ({ id }) => id), ['unvisited', 'resident']);
+  assert.deepEqual(Array.from(places, ({ id }) => id), ['unvisited', 'resident', 'friend:민지'], '친구는 검색 대상, 다른 주민은 아님');
 });
 
 // A new account has no visited areas; use the real indexes and search, including offset entrances.
@@ -76,14 +78,51 @@ test('a fresh account can search every map category and focus an unvisited resul
   };
   const source = engine.slice(engine.indexOf('  const currentMapPlaces='), engine.indexOf('  let mapFocus ='));
   const places = runInNewContext(`${source}\ncurrentMapPlaces();`, {
-    searchablePlaces: mapPlaces(world), ownedMapHomes: [], mapPlacesWithOwnedHomes, npcMapPlaces,
+    searchablePlaces: mapPlaces(world), ownedMapHomes: [], mapPlacesWithOwnedHomes, npcMapPlaces, friendMapPlaces,
     mapNpcDots: () => [{ code: 'kim', label: '김싸피', name: '김싸피', x: 25, z: 50 }],
+    others: { dots: () => [{ name: '민지', member: '민지', x: -20, z: 15, friend: true }] },
     placeDiscovery: discovery, LANDMARKS: [],
   });
-  assert.equal(places.length, 7);
-  for (const query of ['남산타워', '미용실', '축구', '강남역', '강원 아일랜드', '종로구', '김싸피']) {
+  assert.equal(places.length, 8);
+  for (const query of ['남산타워', '미용실', '축구', '강남역', '강원 아일랜드', '종로구', '김싸피', '민지']) {
     const results = searchMapPlaces(places, query);
     assert.equal(results.length, 1, query);
     assert.ok(places.find(place => place.id === results[0].id), 'search result remains selectable');
   }
+});
+
+// 검색으로 찾은 친구: 지금 자리를 따라가며 반짝이는 고리와 「이름 · 친구」 이름표를 그린다.
+test('a searched friend blinks on the map at the current friend position', () => {
+  const calls = [], context = new Proxy({
+    measureText: (text) => ({ width: text.length * 8 }),
+    createRadialGradient: () => ({ addColorStop() {} }),
+  }, {
+    get: (target, key) => key in target ? target[key] : (...args) => calls.push([key, ...args]),
+    set: (target, key, value) => { calls.push(['set', key, value]); target[key] = value; return true; },
+  });
+  const world = { minimap: { width: 1000, height: 1000 }, mapRoads: [], landmarkPins: [], interactables: [], piers: [], stations: [], guLabels: [] };
+  const target = friendMapPlaces([{ name: '민지', x: 0, z: 0, friend: true }])[0];
+  const mmv = { target };
+  runInNewContext(`${draw}
+drawMinimap();`, {
+    mm: { width: 1000, height: 1000, style: { width: '1000px' } }, world, mctx: context,
+    mmView: () => ({ k: 1, cx: 0, cz: 0, zoom: 1, big: true }),
+    minimapColors: () => ({ sea: '#sea' }), minimapHi: () => world.minimap,
+    HX: 500, HZ: 500, MM_HI: 8, FONT: 'Jua, "Gowun Dodum", sans-serif', MAP_ROAD_MIN: 1.2, WORLD_SCALE: 1, LINE2: '#rail',
+    ownedMapHomes: [], walkGuide: {}, carNav: {}, mmv, mapFocus: null, boatGuide: null, navigation: null,
+    story: { targets: () => [] }, playedGames: { has: () => false }, mapStarPulse: 0, starPath: () => {}, isCameraGame: () => true, CAMERA_BONUS: 4,
+    others: { dots: () => [{ name: '민지', x: 120, z: -80, friend: true }, { name: '수아', x: -200, z: 50, friend: true }] },
+    mapNpcDots: () => [], player: { position: { x: 0, z: 0 } }, yaw: 0,
+    drawOwnedPropertyMapMarkers() {}, layoutMinimapLabels, nudgeOffRoads, refreshFriendTarget, friendBlink,
+    performance: { now: () => 225 }, // 가장 밝은 순간
+    placeDiscovery: discovery, LANDMARKS: [], mapPlaceVisible: () => true,
+  });
+  assert.deepEqual([target.x, target.z], [120, -80], 'the marker follows the friend');
+  const ring = calls.find(([method, x, y, r]) => method === 'arc' && x === 620 && y === 420 && r === 20);
+  assert.ok(ring, 'the blinking ring is drawn at the current friend spot at its widest');
+  assert.ok(calls.some(([method, key, value]) => method === 'set' && key === 'strokeStyle' && value === 'rgba(20,184,166,0.300)'), 'the ring fades as it grows');
+  assert.ok(!calls.some(([method, key, value]) => method === 'set' && key === 'strokeStyle' && value === '#e14e57'), 'no red place marker for a friend');
+  const labels = calls.filter(([method]) => method === 'fillText').map(([, text]) => text);
+  assert.equal(labels.filter((text) => text === '민지 · 친구').length, 1, 'the friend label is written once');
+  assert.ok(labels.includes('수아 · 친구'), 'other friends keep their normal label');
 });
