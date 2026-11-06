@@ -20,7 +20,7 @@ export const NONHYEON_YARD = Object.freeze({
   furniture: Object.freeze({
     gate: 0.85,
     bushes: Object.freeze([{ x: -3.05, z: -0.9, k: 0.42, seed: 3 }, { x: 2.75, z: -0.95, k: 0.36, seed: 7 }]),
-    shrubs: Object.freeze([[-3.4, -1.15], [1.15, 3.3]]), shrubZ: 6.1, shrubK: 0.36,
+    shrubs: Object.freeze([]), shrubZ: 6.1, shrubK: 0.36, // 앞 경계 풀숲 없음 (보도블록 광장이 그대로 이어짐)
     stones: Object.freeze([]),
     sofa: Object.freeze({ x: -2.1, z: 4.2 }),        // 러그 위 2인 소파 (남쪽을 봄)
     table: Object.freeze({ x: 2.15, z: 4.35 }),      // 파라솔 원목 테이블 + 의자 둘
@@ -48,6 +48,24 @@ export const NONHYEON_YARD = Object.freeze({
       planters: Object.freeze([[-2.75, 4.15], [-1.55, 4.15], [1.55, 4.15], [2.75, 4.15]]), // 견본 앞 팬지 화분 (props.js planterGeo · 양쪽 둘씩)
       cherry: Object.freeze({ x: -3.0, z: -2.35, s: 0.9 }),  // 건물 뒤 왼쪽 벚꽃나무 (city.js 'maple' = 벚꽃 · 뒤 차도와 0.5칸 넘게)
       area: Object.freeze({ x0: -4.5, x1: 4.5, z0: -1.9, z1: 7.4 }), // 나무 · 소품 비움 (앞은 잔디까지 넉넉히 · 정면을 가리던 은행나무)
+    });
+  })(),
+  //  홍대 미용실 (홈데코 · 성수 옷가게처럼): 네모난 보도블록 마당 · 양옆 보라 꽃 덤불 한 줄(5개) · 앞 풀숲(가운데 입구) · 회색 돌 징검다리 · 앞 팬지 화분 넷 · 건물 뒤 벚꽃나무
+  //  문 앞 기존 소품(칠판 · 꽃 상자 · 물뿌리개 · 보라 벤치 · 옆벽 이발소 기둥)은 shops.js salon 그대로
+  salon: (() => {
+    const BUSHES = 5, STEP = 1.3, first = -1.2;
+    const pave = { x0: -3.45, x1: 3.45, z0: -1.9, z1: first + (BUSHES - 1) * STEP + 0.45 }, bushX = 3.95, bushes = [];
+    for (const [sx, seed] of [[-1, 4], [1, 13]]) for (let i = 0; i < BUSHES; i++) bushes.push({ x: sx * bushX, z: first + i * STEP, k: 0.5, seed: seed + i });
+    return Object.freeze({
+      gate: 0.85,
+      pave: Object.freeze(pave),
+      bushes: Object.freeze(bushes), petals: 'violet',
+      shrubs: Object.freeze([[pave.x0 - 0.1, -0.95], [0.95, pave.x1 + 0.1]]), shrubZ: pave.z1 + 0.25, shrubK: 0.36,
+      stones: Object.freeze([[-0.08, 3.15, 0.27], [0.1, 3.8, 0.26], [-0.1, 4.45, 0.27], [0.08, 5.1, 0.25], [-0.06, 5.75, 0.26]]),
+      stoneColors: Object.freeze(['#8d939a', '#b8bdc3']),
+      planters: Object.freeze([[-2.75, 4.15], [-1.55, 4.15], [1.55, 4.15], [2.75, 4.15]]),
+      cherry: Object.freeze({ x: -3.0, z: -2.35, s: 0.9 }),
+      area: Object.freeze({ x0: -4.5, x1: 4.5, z0: -1.9, z1: 7.4 }),
     });
   })(),
 });
@@ -162,16 +180,20 @@ export function buildNonhyeonYard(ctx, kind) {
     tableSet(M, Y.table); col(Y.table.x - 0.95, Y.table.x + 0.95, Y.table.z - 0.3, Y.table.z + 0.3);
     pallet(M, Y.pallet); col(Y.pallet.x - 0.5, Y.pallet.x + 0.5, Y.pallet.z - 0.5, Y.pallet.z + 0.5);
     olive(M, Y.olive); colC(Y.olive.x, Y.olive.z, 0.36);
-  } else {
+  } else if (kind === 'homedecor') {
     chipBoard(M, Y.chips); col(Y.chips.x - 0.65, Y.chips.x + 0.65, Y.chips.z - 0.1, Y.chips.z + 0.1);
     wallpaperRolls(M, Y.rolls); colC(Y.rolls.x, Y.rolls.z, 0.34);
     tilePatches(M, Y.tiles); // 밟고 지나가는 바닥 판 (충돌 없음)
-    // 견본 앞 팬지 화분 넷 (길가 꽃 화분과 같은 모양 · 조금 크게)
+  }
+  // 팬지 화분 (길가 꽃 화분과 같은 모양 · 조금 크게) — 홈데코: 견본 앞 · 미용실: 앞 풀숲 안쪽
+  if (Y.planters?.length) {
     const pk = 1.35, pots = Y.planters.map(([x, z], i) => planterGeo(i + 1).clone().scale(pk, pk, pk).translate(x, 0, z));
     const pot = new THREE.Mesh(mergeGeometries(pots), vcMat()); pot.castShadow = true; pot.receiveShadow = true; ctx.add(pot);
     pots.forEach((g) => g.dispose());
     for (const [x, z] of Y.planters) col(x - 0.5, x + 0.5, z - 0.24, z + 0.24);
-    // 건물 뒤 왼쪽 벚꽃나무 (섬 나무와 같은 모델 · 자리를 정해 심어 garden: 마당 비움 · 길 판정에 안 지워짐)
+  }
+  // 건물 뒤 벚꽃나무 (섬 나무와 같은 모델 · 자리를 정해 심어 garden: 마당 비움 · 길 판정에 안 지워짐)
+  if (Y.cherry) {
     const t = { x: l.x + Y.cherry.x, z: l.z + Y.cherry.z, kind: 'maple', s: Y.cherry.s, ry: 0.7, garden: true };
     trees.push(t); (world.treeList ||= []).push(t); world.addCollider?.({ type: 'c', x: t.x, z: t.z, r: 0.42 * t.s, decor: true });
   }
