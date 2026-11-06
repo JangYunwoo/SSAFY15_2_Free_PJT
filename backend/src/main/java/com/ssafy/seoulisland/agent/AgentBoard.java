@@ -86,6 +86,7 @@ public class AgentBoard {
         out.put("at", now);
         out.put("agents", rows);
         out.put("labels", LABEL);
+        out.put("identity", identityMix());
         return out;
     }
 
@@ -96,6 +97,19 @@ public class AgentBoard {
     static String waitingLabel(String waiting) {
         if (waiting == null || "null".equals(waiting)) return null;
         return WAITING.getOrDefault(waiting.replaceAll(":.*", ""), "기다림");
+    }
+
+    /** 15단계: 언어권 · 닉네임 유형 · 접속 시간대 · 한국어 수준 분포 (옛 카드는 한국어권 기본) */
+    Map<String, Object> identityMix() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (String[] f : new String[][] { { "locales", "locale", "ko-KR" }, { "nicknameStyles", "nicknameStyle", "-" }, { "timezones", "timezone", "Asia/Seoul" },
+                { "koreanLevels", "koreanLevel", "fluent" } }) {
+            Map<String, Long> m = new java.util.TreeMap<>();
+            db.sql("SELECT coalesce(card->>'" + f[1] + "', ?) AS v, count(*) FROM agent_cards WHERE enabled GROUP BY v").param(f[2])
+                    .query((rs, i) -> m.put(rs.getString(1), rs.getLong(2))).list();
+            out.put(f[0], m);
+        }
+        return out;
     }
 
     Map<String, Object> row(UUID id, String nickname, Instant now) {

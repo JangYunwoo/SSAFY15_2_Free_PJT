@@ -115,3 +115,17 @@ test('답은 서버 대사 후보 DB 에서 고르고(messageId 포함), AI 는 
   assert.equal(dup.sent.length, 0, '같은 메시지에는 두 번 답하지 않는다');
 });
 
+
+test('15단계: 언어 프로필을 서버 대사 선택에 보내고, 외국어권은 그 언어로 먼저 말을 건다', async () => {
+  const { languageOf } = await import('../chat.mjs');
+  const en = { nickname: 'Lena', speech: '편한 반말', primaryLanguage: 'en', chatLanguages: ['en', 'ko'], koreanLevel: 'basic' };
+  assert.deepEqual(languageOf(en), { primary: 'en', languages: ['en', 'ko'], koreanLevel: 'basic' });
+  assert.deepEqual(languageOf({}), { primary: 'ko', languages: ['ko'], koreanLevel: 'fluent' });
+  assert.ok(chatCandidates(en).every((t) => !/[가-힣]/.test(t)), '한국어 초급 외국어권은 자기 언어로 먼저 말한다');
+  assert.ok(chatCandidates({ ...en, koreanLevel: 'fluent' }).some((t) => /[가-힣]/.test(t)), '한국어가 유창하면 한국어로');
+  const calls = [];
+  const c = new Chat({ card: en, send: () => {}, api: async (method, path, body) => { calls.push({ path, body }); return { ok: true, json: { reply: 'hey!' } }; } });
+  await c.reply('hi', 'Mina', false, 'm1');
+  const sel = calls.find((x) => x.path.endsWith('/dialogue/select')).body;
+  assert.deepEqual([sel.primaryLanguage, sel.languages, sel.koreanLevel], ['en', ['en', 'ko'], 'basic']);
+});

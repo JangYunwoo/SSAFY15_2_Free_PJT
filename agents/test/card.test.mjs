@@ -83,3 +83,12 @@ test('외모: 성별에 맞는 머리 모양, 카드 색 그대로', () => {
   assert.equal(f.hair, '#6b4226');
   assert.equal(lookOf({ ...good(), gender: 'm' }).hairStyle, 'short');
 });
+
+test('15단계: 언어 프로필 칸 검사', async () => {
+  const { cardProblems } = await import('../card.mjs');
+  const base = { loginId: 'langtest', nickname: 'Lena', gender: 'f', look: { skin: '#ffffff', hair: '#000000', shirt: '#111111', pants: '#222222' }, spot: { x: 0, z: 0 } };
+  assert.deepEqual(cardProblems({ ...base, primaryLanguage: 'en', chatLanguages: ['en', 'ko'], koreanLevel: 'basic' }), []);
+  assert.ok(cardProblems({ ...base, primaryLanguage: 'fr' }).length > 0);
+  assert.ok(cardProblems({ ...base, primaryLanguage: 'en', chatLanguages: ['ko'] }).length > 0);
+  assert.ok(cardProblems({ ...base, koreanLevel: 'native' }).length > 0);
+});

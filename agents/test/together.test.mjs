@@ -34,3 +34,11 @@ test('두세 명이 같은 미니게임 약속을 받고 모집 채팅을 나눈
   assert.deepEqual(plans[0].names, ['A', 'B', 'C']);
   assert.equal(said.length, 3);
 });
+
+test('15단계: 외국어권 에이전트는 모집 · 수락 · 거절도 자기 언어로 (한국어가 유창하면 한국어)', async () => {
+  const { declineLine } = await import('../together.mjs');
+  const ja = { primaryLanguage: 'ja', koreanLevel: 'basic', talk: 60 };
+  assert.ok(!/[가-힣]/.test(recruitLine(ja, '노래방').replace('노래방', '')));
+  assert.ok(!/[가-힣]/.test(acceptLine(ja)) && !/[가-힣]/.test(declineLine(ja)));
+  assert.match(acceptLine({ ...ja, koreanLevel: 'fluent' }), /[가-힣]/);
+});

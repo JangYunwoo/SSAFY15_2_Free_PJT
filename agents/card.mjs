@@ -34,6 +34,13 @@ export function cardProblems(card) {
   if (card.stats !== undefined) for (const key of STAT_KEYS) {
     if (!Number.isFinite(card.stats[key]) || card.stats[key] < 0 || card.stats[key] > 100) p.push(`stats.${key} 는 0~100 숫자`);
   }
+  // 15단계 언어 프로필 (없으면 한국어권)
+  const LANGS = ['ko', 'en', 'ja', 'zh'];
+  if (card.primaryLanguage !== undefined && !LANGS.includes(card.primaryLanguage)) p.push('primaryLanguage 는 ko · en · ja · zh');
+  if (card.chatLanguages !== undefined && (!Array.isArray(card.chatLanguages) || !card.chatLanguages.length || card.chatLanguages.some((l) => !LANGS.includes(l))))
+    p.push('chatLanguages 는 ko · en · ja · zh 목록');
+  else if (card.primaryLanguage && card.chatLanguages && !card.chatLanguages.includes(card.primaryLanguage)) p.push('기본 언어는 chatLanguages 안에');
+  if (card.koreanLevel !== undefined && !['none', 'basic', 'conversational', 'fluent'].includes(card.koreanLevel)) p.push('koreanLevel 은 none · basic · conversational · fluent');
   if (card.commute !== undefined) {
     const m = card.commute?.minute, b = card.commute?.backMinutes ?? 1;
     if (!Number.isInteger(m) || m < 0 || m > 59) p.push('commute.minute 는 0~59 정수');

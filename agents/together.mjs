@@ -4,19 +4,30 @@
 //   겹치는 약속이 있으면(409) 수락하지 않는다. 서버가 안 되면 예전처럼 실행기 안에서만 모인다.
 import { GAMES } from './minigame.mjs';
 
+const LINES = {
+  en: { recruit: (g) => `anyone up for ${g}?`, accept: 'sure, count me in', decline: 'maybe next time' },
+  ja: { recruit: (g) => `${g}一緒に行く人いる?`, accept: '行く行く', decline: '今回はパスで' },
+  zh: { recruit: (g) => `有人一起去${g}吗?`, accept: '好啊一起', decline: '这次先不了' },
+};
+/** 15단계: 기본 언어가 한국어가 아니고 한국어가 유창하지 않으면 그 언어로 */
+const foreign = (card) => (card?.primaryLanguage && card.primaryLanguage !== 'ko' && card.koreanLevel !== 'fluent' ? LINES[card.primaryLanguage] : null);
+
 export function recruitLine(card, gameName) {
+  if (foreign(card)) return foreign(card).recruit(gameName);
   if (/존댓말/.test(card.speech || '')) return `${gameName} 같이 하실 분 있어요?`;
   if ((card.talk ?? 50) < 40) return `${gameName} 할 사람`;
   return `${gameName} 같이 갈 사람 ㅋㅋ`;
 }
 
 export function acceptLine(card) {
+  if (foreign(card)) return foreign(card).accept;
   if (/존댓말/.test(card.speech || '')) return '저도 갈게요 ㅎㅎ';
   if ((card.talk ?? 50) < 40) return 'ㄱㄱ';
   return '나도 갈래 ㅋㅋ';
 }
 
 export function declineLine(card) {
+  if (foreign(card)) return foreign(card).decline;
   if (/존댓말/.test(card.speech || '')) return '저는 다음에 할게요';
   if ((card.talk ?? 50) < 40) return 'ㄴㄴ 담에';
   return '난 패스 ㅋㅋ 다음에';
