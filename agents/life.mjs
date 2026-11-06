@@ -14,6 +14,7 @@
 // ============================================================
 
 import { activityWeight, weightedPick } from './personality.mjs';
+import { contextMultiplier, repetitionMultiplier } from './routine.mjs';
 
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
 const MIN_REEL_MS = 3000;      // 서버: 입질 뒤 3초가 지나야 낚기 인정
@@ -31,8 +32,8 @@ export function lifeHabits(card) {
 }
 
 export class Life {
-  constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now() }) {
-    Object.assign(this, { wander, card, api, log, rng, sleep, now });
+  constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true }) {
+    Object.assign(this, { wander, card, api, log, rng, sleep, now, available });
     this.grid = wander.grid;
     this.habits = lifeHabits(card);
     this.state = 'free';   // free · toFish · fishing · toMarket · market
@@ -42,6 +43,7 @@ export class Life {
     this.stopped = false;
     this.lastCastAt = 0;
     this.plan = [];
+    this.recent = [];
     this.planUntil = 0;
     this.onEvent = () => {}; // (kind, info) → 감정표현 (social.mjs): caught · missed · sold · arrived
     wander.autopilot = false; // 걸음은 여기서 정한다
@@ -63,7 +65,7 @@ export class Life {
   async loop() {
     while (!this.stopped) {
       // 걷는 중이거나 아직 쉬는 중이면 기다림
-      if (this.wander.path || this.wander.rest > 0) { await this.sleep(500); continue; }
+      if (!this.available() || this.wander.path || this.wander.rest > 0) { await this.sleep(500); continue; }
       await this.next();
     }
   }
@@ -85,7 +87,9 @@ export class Life {
     if (candidates.some((c) => c.id === 'sell')) return 'sell';
     return weightedPick(candidates, (candidate) => {
       const likeBonus = candidate.id === 'fishing' && this.card.likes?.includes('fishing') ? 1.35 : 1;
-      return activityWeight(this.card, candidate.id) * likeBonus;
+      const hour = new Date(this.now()).getHours();
+      return activityWeight(this.card, candidate.id) * likeBonus
+        * contextMultiplier(candidate.id, hour) * repetitionMultiplier(candidate.id, this.recent);
     }, this.rng)?.id ?? 'explore';
   }
 
@@ -125,11 +129,14 @@ export class Life {
     if (!this.plan.length || this.now() >= this.planUntil) await this.makePlan();
     while (this.plan.length) {
       const item = this.plan.shift();
-      if (this.candidates().some((c) => c.id === item.pick)) return item;
+      if (this.candidates().some((c) => c.id === item.pick)) { this.remember(item.pick); return item; }
       if (item.decisionId) await this.api('POST', `/api/v1/agent/decisions/${item.decisionId}/result`, { result: '조건이 바뀌어 건너뜀' }).catch(() => null);
     }
-    return { pick: this.rulePick(this.candidates()), decisionId: null, why: '계획 후보가 없어 규칙 사용', by: 'rule' };
+    const pick = this.rulePick(this.candidates()); this.remember(pick);
+    return { pick, decisionId: null, why: '계획 후보가 없어 규칙 사용', by: 'rule' };
   }
+
+  remember(activity) { this.recent.push(activity); if (this.recent.length > 5) this.recent.shift(); }
 
   /** 다음 할 일 하나를 고르고 끝까지 한다 */
   async next() {

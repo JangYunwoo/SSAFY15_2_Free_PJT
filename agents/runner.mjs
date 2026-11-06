@@ -27,6 +27,7 @@ import { Life } from './life.mjs';
 import { Social } from './social.mjs';
 import { Chat } from './chat.mjs';
 import { Goals } from './goals.mjs';
+import { Routine } from './routine.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -69,13 +70,16 @@ class Agent {
     this.who = card.nickname; this.jar = new Jar(); this.csrf = null;
     this.ws = null; this.stopped = false;
     this.wander = new Wanderer(grid, card);
+    this.routine = new Routine({ minuteMs: MIN });
+    this.online = false;
     this.habits = idleHabits(card);
     this.away = false; this.awayUntil = 0;
     this.nextAwayAt = Date.now() + rand(this.habits.awayEveryMin, this.habits.awayEveryMin * 2) * MIN;
     this.accepts = new Map(); // 친구 신청한 사람 playerId → 수락할 시각
     this.operators = new Set(config.operators ?? []);
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m),
-      api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': randomUUID() } : {}) });
+      api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': randomUUID() } : {}),
+      available: () => this.online && !this.routine.atHome() });
     this.lifeStarted = false;
     this.social = new Social({ card, agentNames, log: (m) => log(this.who, m),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
@@ -135,6 +139,7 @@ class Agent {
       this.ws = ws;
       ws.binaryType = 'arraybuffer';
       ws.onopen = () => {
+        this.online = true;
         const w = this.wander;
         ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
@@ -142,6 +147,11 @@ class Agent {
         timer = setInterval(() => {
           if (ws.readyState !== WebSocket.OPEN) return;
           const now = Date.now();
+          if (this.routine.shouldGoHome({ busy: this.life.busy, walking: !!this.wander.path }, now)) {
+            const until = this.routine.goHome(now);
+            log(this.who, `집으로 감 (${Math.round((until - now) / MIN)}분 뒤 섬에 돌아옴)`);
+            ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
+          }
           if (!this.life.busy) this.awayTick(ws, now); // 낚시 · 장보기 중에는 자리 비움 안 함
           const pose = this.away ? w.step(0) : w.step(TICK_MS / 1000);
           if (w.destination && w.destination !== prevDest) log(this.who, `걷기 → ${w.destination}`);
@@ -173,7 +183,7 @@ class Agent {
         else if (m.t === 'full') log(this.who, '섬이 꽉 참');
       };
       ws.onerror = () => { };
-      ws.onclose = (e) => { clearInterval(timer); this.ws = null; log(this.who, `연결 끊김 (${e.code})`); resolve(waitHint); };
+      ws.onclose = (e) => { clearInterval(timer); this.online = false; this.ws = null; log(this.who, `연결 끊김 (${e.code})`); resolve(waitHint); };
     });
   }
 
@@ -229,6 +239,11 @@ class Agent {
         const started = Date.now();
         const hint = await this.stay();
         if (this.stopped) break;
+        if (this.routine.atHome()) {
+          await sleep(Math.max(0, this.routine.homeUntil - Date.now()));
+          log(this.who, '집에서 쉬고 섬에 다시 놀러 옴');
+          continue;
+        }
         if (Date.now() - started > STABLE_MS) backoff = 2000;
         const wait = hint ?? backoff;
         if (hint == null) backoff = Math.min(backoff * 2, 60_000);
