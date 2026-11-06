@@ -109,7 +109,7 @@ export class Life {
     return weightedPick(candidates, (candidate) => {
       const likeBonus = candidate.id === 'fishing' && this.card.likes?.includes('fishing') ? 1.35 : 1;
       const hour = new Date(this.now()).getHours();
-      return activityWeight(this.card, candidate.id) * likeBonus
+      return activityWeight(this.card, candidate.id) * likeBonus * (this.bias?.(candidate.id) ?? 1)
         * contextMultiplier(candidate.id, hour) * repetitionMultiplier(candidate.id, this.recent);
     }, this.rng)?.id ?? 'explore';
   }
