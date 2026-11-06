@@ -31,7 +31,7 @@ export default function BlackjackPanel({ engine, onBackToGames }) {
   const [joinRoom, setJoinRoom] = useState(null);
   const [joinPassword, setJoinPassword] = useState('');
   const [search, setSearch] = useState('');
-  const [bet, setBet] = useState('100');
+  const [bet, setBet] = useState('10');
   const [helpOpen, setHelpOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
   const helpButton = useRef(null);
