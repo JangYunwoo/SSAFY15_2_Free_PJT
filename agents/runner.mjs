@@ -29,7 +29,7 @@ import { Life } from './life.mjs';
 import { Farm } from './farm.mjs';
 import { Minigame } from './minigame.mjs';
 import { Social } from './social.mjs';
-import { Chat, replyCandidates } from './chat.mjs';
+import { Chat } from './chat.mjs';
 import { Dialogues } from './dialogue.mjs';
 import { Meetups } from './together.mjs';
 import { Rides } from './ride.mjs';
@@ -151,6 +151,7 @@ class Agent {
     this.social = new Social({ card, agentNames, log: (m) => log(this.who, m),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
     this.chat = new Chat({ card, agentNames, dialogues, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
+      context: () => ({ activity: this.tracker?.current?.activity ?? 'idle', place: this.wander?.place ?? null }),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
     dialogues?.register(this.who, {
       card,
@@ -432,7 +433,9 @@ class Agent {
             this.dmSeen.set(friend.playerId, incoming.id);
             const isAgent = this.social.agents.has(friend.nickname);
             await sleep((isAgent ? rand(1, 4) : rand(3, 15)) * 1000 / SPEEDUP);
-            const [answer] = replyCandidates(this.card, incoming.text, friend.nickname);
+            // 13단계: 쪽지도 대사 후보 DB 에서 (같은 쪽지는 messageId 로 한 번만). 후보가 없으면 답하지 않는다
+            const answer = await this.chat.answerFor(incoming.text, friend.nickname, `dm:${incoming.id}`);
+            if (!answer) continue;
             await this.http('POST', `/api/v1/me/messages/${friend.playerId}`, { text: answer });
             log(this.who, `메시지 답장: ${friend.nickname}`);
           }

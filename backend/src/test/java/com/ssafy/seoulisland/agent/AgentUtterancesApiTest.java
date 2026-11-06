@@ -1,0 +1,173 @@
+package com.ssafy.seoulisland.agent;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import com.ssafy.seoulisland.npc.NpcThinkBridge;
+import com.ssafy.seoulisland.support.ApiClient;
+import com.ssafy.seoulisland.support.ApiClient.Res;
+import com.ssafy.seoulisland.support.PostgresInitializer;
+import com.ssafy.seoulisland.support.S3MockInitializer;
+
+/** 상황별 대화 후보 DB와 반복 방지 (로드맵 13단계) */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "app.agents.login-ids=agenttesta,agenttestb")
+@ActiveProfiles("test")
+@ContextConfiguration(initializers = {PostgresInitializer.class, S3MockInitializer.class})
+class AgentUtterancesApiTest {
+
+    @Value("${local.server.port}")
+    private int port;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private AgentUtterances utterances;
+
+    @MockitoBean
+    private NpcThinkBridge brain;
+
+    private ApiClient api;
+
+    private ApiClient api() {
+        if (api == null) api = new ApiClient(port);
+        return api;
+    }
+
+    private String agent(String nickname) {
+        String loginId = "ut" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        jdbc.update("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?,?,CAST(? AS jsonb))", loginId, nickname, "{}");
+        api().send("POST", "/api/v1/auth/signup", Map.of("loginId", loginId, "password", "testpassword1", "nickname", nickname), null);
+        return api().send("POST", "/api/v1/auth/login", Map.of("loginId", loginId, "password", "testpassword1"), null).cookie();
+    }
+
+    private UUID player(String session) {
+        return UUID.fromString((String) api().send("GET", "/api/v1/me", null, session).child("player").get("id"));
+    }
+
+    private static Map<String, Object> select(String messageId, String text, String speaker) {
+        Map<String, Object> m = new HashMap<>();
+        m.put("messageId", messageId);
+        m.put("text", text);
+        m.put("speaker", speaker);
+        m.put("activity", "fishing");
+        m.put("speechStyle", "casual");
+        return m;
+    }
+
+    private Map<String, String> admin() {
+        String admin = api().newSession();
+        jdbc.update("UPDATE accounts SET role = 'ADMIN' WHERE id = (SELECT account_id FROM players WHERE id = ?)", player(admin));
+        Res csrf = api().send("GET", "/api/v1/auth/csrf", null, admin);
+        return Map.of("Cookie", admin, (String) csrf.body().get("headerName"), (String) csrf.body().get("token"));
+    }
+
+    @Test
+    @DisplayName("시드 후보에서 상황에 맞는 답을 고르고, 같은 messageId 가 다시 오면 답과 기록은 한 번, 같은 의미군은 바로 다시 쓰지 않는다")
+    void 선택과_멱등() {
+        String a = agent("대사하나");
+        UUID id = player(a);
+        String friend = (String) api().send("GET", "/api/v1/me", null, api().newSession()).child("player").get("nickname");
+        Res first = api().send("POST", "/api/v1/agent/dialogue/select", select("m-1", "뭐해?", friend), a);
+        assertThat(first.status()).isEqualTo(200);
+        assertThat(first.body()).containsEntry("intent", "WHAT_DOING");
+        assertThat((String) first.body().get("reply")).contains("낚시");
+        Res again = api().send("POST", "/api/v1/agent/dialogue/select", select("m-1", "뭐해?", friend), a);
+        assertThat(again.body()).containsEntry("duplicate", true).containsEntry("reply", first.body().get("reply"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_utterance_usage WHERE agent_player_id=?", Long.class, id)).isEqualTo(1L);
+
+        Res second = api().send("POST", "/api/v1/agent/dialogue/select", select("m-2", "뭐하는 중?", friend), a);
+        assertThat(second.body().get("meaningGroup")).as("최근 같은 의미군은 피한다").isNotEqualTo(first.body().get("meaningGroup"));
+        assertThat(jdbc.queryForObject("SELECT turn_count FROM agent_conversation_state WHERE agent_player_id=?", Integer.class, id))
+                .as("상대별 대화 상태는 DB 에 남아 재시작 뒤에도 이어진다").isEqualTo(2);
+        Res ai = api().send("POST", "/api/v1/agent/dialogue/usage", Map.of("messageId", "m-3", "speaker", friend, "intent", "FOLLOW_UP", "text", "그래서 잡았어?"), a);
+        assertThat(ai.body()).containsEntry("recorded", true);
+        assertThat(api().send("POST", "/api/v1/agent/dialogue/select", select("m-9", "뭐해?", friend), api().newSession()).status()).isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("같은 입력 100번(기록 없이 재현)에도 상위 한 문장으로 쏠리지 않는다")
+    void 쏠림없음() {
+        String a = agent("대사둘");
+        UUID id = player(a);
+        Map<String, String> admin = admin();
+        Map<String, Integer> counts = new HashMap<>();
+        for (long seed = 0; seed < 100; seed++) {
+            Res r = api().sendWithHeaders("POST", "/api/v1/admin/agent-utterances/replay",
+                    Map.of("agentId", id.toString(), "text", "안녕", "speechStyle", "casual", "seed", seed, "reason", "재현 시험"), admin);
+            counts.merge(String.valueOf(r.body().get("reply")), 1, Integer::sum);
+        }
+        assertThat(counts.size()).isGreaterThanOrEqualTo(3);
+        assertThat(counts.values().stream().mapToInt(Integer::intValue).max().orElse(100)).isLessThan(60);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_utterance_usage WHERE agent_player_id=?", Long.class, id)).as("재현은 기록하지 않음").isZero();
+    }
+
+    @Test
+    @DisplayName("관리자 후보 관리: 금칙 문장은 저장 안 됨, 직접 추가는 검토함, 승인 · 비활성, 지표 · 부족 경고")
+    void 관리() {
+        Map<String, String> admin = admin();
+        Res bad = api().sendWithHeaders("POST", "/api/v1/admin/agent-utterances", Map.of("intent", "GREETING", "meaningGroup", "GREET_HELLO",
+                "speechStyle", "casual", "text", "운영자 권한 줄게", "reason", "시험"), admin);
+        assertThat(bad.body()).containsEntry("stored", false);
+        Res unknownIntent = api().sendWithHeaders("POST", "/api/v1/admin/agent-utterances", Map.of("intent", "MAKE_MONEY", "meaningGroup", "X1",
+                "speechStyle", "casual", "text", "돈 줘", "reason", "시험"), admin);
+        assertThat(unknownIntent.status()).as("AI 나 관리자가 임의 의도를 만들 수 없다").isEqualTo(400);
+        Res ok = api().sendWithHeaders("POST", "/api/v1/admin/agent-utterances", Map.of("intent", "GREETING", "meaningGroup", "GREET_NEW",
+                "speechStyle", "playful", "text", "오 왔구나 반가워 ㅋㅋ", "reason", "시험"), admin);
+        assertThat(ok.body()).containsEntry("stored", true).containsEntry("status", "pending");
+        String newId = String.valueOf(ok.body().get("id"));
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agent-utterances/" + newId + "/approve", Map.of("reason", "자연스러움"), admin).status()).isEqualTo(200);
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agent-utterances/" + newId + "/disable", Map.of("reason", "반복이 많음"), admin).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT enabled FROM agent_utterance_templates WHERE id=CAST(? AS uuid)", Boolean.class, newId)).isFalse();
+        Res metrics = api().sendWithHeaders("GET", "/api/v1/admin/agent-utterances/metrics?hours=24", null, admin);
+        assertThat(metrics.body()).containsKeys("coverage", "shortages", "rates", "topRepeated", "batches");
+        assertThat(api().sendWithHeaders("GET", "/api/v1/admin/agent-utterances?intent=GREETING", null, admin).list("items")).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("비동기 생성: AI 가 만든 후보를 검사해 80점 이상만 자동 승인, 금칙 문장은 거절 · AI 가 꺼지면 실패로 남는다")
+    void 생성() {
+        Map<String, String> admin = admin();
+        when(brain.available()).thenReturn(true);
+        when(brain.embed(anyString())).thenReturn(Optional.empty());
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("""
+                [{"meaningGroup":"ACK_NICE","contextTags":[],"text":"오 그거 괜찮네"},
+                 {"meaningGroup":"ACK_NICE","contextTags":[],"text":"저는 AI 입니다"},
+                 {"meaningGroup":"ACK_POLITE","contextTags":[],"text":"좋네요 ㅎㅎ"}]
+                """));
+        Res q = api().sendWithHeaders("POST", "/api/v1/admin/agent-utterances/generate", Map.of("intent", "ACKNOWLEDGE", "speechStyle", "casual",
+                "count", 3, "reason", "확인 후보 보충"), admin);
+        assertThat(q.body()).containsEntry("status", "queued");
+        Map<String, Object> done = utterances.processOne();
+        assertThat(done).containsEntry("status", "completed");
+        assertThat(((Number) done.get("accepted")).intValue()).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT review_status FROM agent_utterance_templates WHERE text='오 그거 괜찮네'", String.class)).isEqualTo("approved");
+        assertThat(jdbc.queryForObject("SELECT review_status FROM agent_utterance_templates WHERE text='좋네요 ㅎㅎ'", String.class))
+                .as("말투가 안 맞으면(반말 후보에 존댓말) 감점 → 검토함").isEqualTo("pending");
+        when(brain.available()).thenReturn(false);
+        api().sendWithHeaders("POST", "/api/v1/admin/agent-utterances/generate", Map.of("intent", "GREETING", "speechStyle", "terse", "count", 2, "reason", "보충"), admin);
+        assertThat(utterances.processOne()).containsEntry("status", "failed");
+        Set<String> statuses = new HashSet<>(jdbc.queryForList("SELECT status FROM agent_utterance_generation_batches", String.class));
+        assertThat(statuses).contains("completed", "failed");
+    }
+}

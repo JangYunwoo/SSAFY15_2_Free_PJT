@@ -37,4 +37,18 @@ public class NpcThinkBridge {
             return Optional.empty();
         }
     }
+
+    /** 말의 뜻 벡터 (bge-m3, 에이전트 대사 후보 검색 · 의미 중복용). 못 만들면 비어 있음 — 조건 검색으로 대신한다 */
+    public Optional<float[]> embed(String text) {
+        if (text == null || text.isBlank()) return Optional.empty();
+        try {
+            return llm.embed(text);
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    public String embedModel() {
+        return NpcExamples.EMBED_MODEL;
+    }
 }

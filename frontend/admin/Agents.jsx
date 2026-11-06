@@ -3,6 +3,7 @@ import { call } from '../src/api/v1.js';
 import { when, why } from './adminFormat.js';
 import { askText } from './adminDialog.js';
 import { AgentConsole, CreateAgent, STAT_LABEL } from './AgentConsole.jsx';
+import AgentUtterances from './AgentUtterances.jsx';
 
 /** 지금 하는 일: 가장 최근 판단이 아직 끝나지 않았으면 그것, 끝났으면 쉬는 중 */
 function nowDoing(agent) {
@@ -110,6 +111,7 @@ function AgentUsersLog() {
         if (!reason || reason.trim().length < 2) return;
         call('POST', '/admin/agents/evaluation/snapshots', { label: label.trim(), hours: 24, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
       }} />}
+      <AgentUtterances agents={data?.agents || []} setError={setError} />
       {usage && <AiUsage data={usage} />}
       {patterns && <HumanPatterns data={patterns} />}
     </>

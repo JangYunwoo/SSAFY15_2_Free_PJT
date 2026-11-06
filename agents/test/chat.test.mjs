@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Chat, chatCandidates, replyCandidates, replyDelayMs } from '../chat.mjs';
+import { Chat, chatCandidates, replyDelayMs, speechStyleOf } from '../chat.mjs';
 
 const cards = {
   loud: { summary: '시끄러운 단골', talk: 90, speech: '반말, ㅋㅋ 많음', wish: '슈퍼카', likes: ['fishing'] },
@@ -31,7 +31,7 @@ test('AI가 후보 중 고른 문장을 보내고 일기·결과를 남긴다', 
 
 test('사람이 없으면 시간당 1~2개, 하루 30개 제한', () => {
   let now = 0;
-  const c = new Chat({ card: cards.loud, api: async () => ({ ok: false }), send: () => {}, rng: () => 0, now: () => now });
+  const c = new Chat({ card: cards.loud, api: async (method, path) => (path.endsWith('/dialogue/select') ? { ok: true, json: { reply: '낚시 중 ㅋㅋ' } } : { ok: false }), send: () => {}, rng: () => 0, now: () => now });
   assert.equal(c.nextAt, 30 * 60_000);
   c.sentToday = 30; now = c.nextAt;
   c.tick();
@@ -51,15 +51,15 @@ test('NPC 친구끼리는 빠르고 유저에게는 천천히 답한다', () => 
   assert.equal(replyDelayMs(false, () => 1), 15000);
 });
 
-test('인사·현재 행동·위치·낚시 같은 간단한 말에 성격대로 답한다', () => {
-  assert.match(replyCandidates(cards.polite, '뭐 하고 있어?', '민수')[0], /요/);
-  assert.doesNotMatch(replyCandidates(cards.loud, '안녕 돼산', '민수')[0], /민수|언니|오빠/);
-  assert.ok(replyCandidates(cards.quiet, '낚시해?').length >= 3);
+test('카드 말투를 대사 후보 DB 말투(존댓말 · 짧은 반말 · 장난)로 바꾼다', () => {
+  assert.equal(speechStyleOf(cards.polite), 'polite');
+  assert.equal(speechStyleOf(cards.quiet), 'terse');
+  assert.equal(speechStyleOf(cards.loud), 'playful');
 });
 
 test('호명된 질문에 답하고 최근 답변을 기억한다', async () => {
   const sent = [];
-  const c = new Chat({ card: { ...cards.loud, nickname: '돼산' }, agentNames: ['와카치카'], api: async () => ({ ok: false }),
+  const c = new Chat({ card: { ...cards.loud, nickname: '돼산' }, agentNames: ['와카치카'], api: async (method, path) => (path.endsWith('/dialogue/select') ? { ok: true, json: { reply: '낚시 중 ㅋㅋ' } } : { ok: false }),
     send: (m) => sent.push(m), rng: () => 0, sleep: async () => {} });
   c.onMessage({ t: 'welcome', you: 'me', players: [{ id: 'u', name: '민수' }] });
   c.onMessage({ t: 'chat', id: 'u', text: '돼산 뭐해?' });
@@ -71,7 +71,7 @@ test('호명된 질문에 답하고 최근 답변을 기억한다', async () => 
 test('호명돼도 매번 답하지 않고 같은 사람의 연속 호출은 넘긴다', async () => {
   const sent = [];
   let now = 1_000_000;
-  const c = new Chat({ card: { ...cards.loud, nickname: '돼산' }, api: async () => ({ ok: false }),
+  const c = new Chat({ card: { ...cards.loud, nickname: '돼산' }, api: async (method, path) => (path.endsWith('/dialogue/select') ? { ok: true, json: { reply: '낚시 중 ㅋㅋ' } } : { ok: false }),
     send: (m) => sent.push(m), rng: () => 0.99, now: () => now, sleep: async () => {} });
   c.onMessage({ t: 'welcome', you: 'me', players: [{ id: 'u', name: '민수' }] });
   c.onMessage({ t: 'chat', id: 'u', text: '돼산 뭐해?' });
@@ -87,17 +87,31 @@ test('호명돼도 매번 답하지 않고 같은 사람의 연속 호출은 넘
   assert.equal(sent.length, 1, '2분 안의 연속 호출은 넘김');
 });
 
-test('서버가 과거 채팅 말투로 만든 답변을 고정 후보보다 먼저 쓴다', async () => {
-  const sent = [], calls = [];
-  const c = new Chat({ card: cards.loud, send: (m) => sent.push(m), api: async (method, path, body) => {
-    calls.push({ path, body });
-    if (path.endsWith('/chat-reply')) return { ok: true, json: { reply: '아 그건 좀 웃기네 ㅋㅋ' } };
-    return { ok: true, json: {} };
-  } });
-  await c.reply('이거 봤어?', '민수');
-  assert.equal(sent[0].text, '아 그건 좀 웃기네 ㅋㅋ');
-  const generated = calls.find((x) => x.path.endsWith('/chat-reply'));
-  assert.equal(generated.body.speaker, '민수');
-  assert.ok(calls.some((x) => x.path.endsWith('/journal')));
-  assert.ok(!calls.some((x) => x.path.endsWith('/decide')));
+test('답은 서버 대사 후보 DB 에서 고르고(messageId 포함), AI 는 서버가 필요하다고 할 때만, 둘 다 없으면 답하지 않는다', async () => {
+  const run = async (select, aiReply = null) => {
+    const sent = [], calls = [];
+    const c = new Chat({ card: cards.loud, send: (m) => sent.push(m), context: () => ({ activity: 'fishing', place: 'world' }),
+      api: async (method, path, body) => {
+        calls.push({ path, body });
+        if (path.endsWith('/dialogue/select')) return { ok: true, json: select };
+        if (path.endsWith('/chat-reply')) return { ok: true, json: { reply: aiReply } };
+        return { ok: true, json: {} };
+      } });
+    const out = await c.reply('이거 봤어?', '민수', false, 'msg-1');
+    return { out, sent, calls };
+  };
+  const db = await run({ intent: 'UNKNOWN', reply: '오 뭔데 ㅋㅋ' });
+  assert.equal(db.sent[0].text, '오 뭔데 ㅋㅋ');
+  const sel = db.calls.find((x) => x.path.endsWith('/dialogue/select')).body;
+  assert.deepEqual([sel.messageId, sel.speaker, sel.activity, sel.speechStyle], ['msg-1', '민수', 'fishing', 'playful']);
+  assert.ok(!db.calls.some((x) => x.path.endsWith('/chat-reply')), '후보가 있으면 AI 를 부르지 않는다');
+  const ai = await run({ intent: 'FOLLOW_UP', reply: null, needsAi: true }, '아 그건 좀 웃기네 ㅋㅋ');
+  assert.equal(ai.sent[0].text, '아 그건 좀 웃기네 ㅋㅋ');
+  assert.equal(ai.calls.find((x) => x.path.endsWith('/dialogue/usage')).body.text, '아 그건 좀 웃기네 ㅋㅋ', 'AI 즉석 문장도 사용 이력에');
+  const silent = await run({ intent: 'ACKNOWLEDGE', reply: null, needsAi: false });
+  assert.equal(silent.out, null);
+  assert.equal(silent.sent.length, 0, '고정 문장으로 때우지 않는다');
+  const dup = await run({ duplicate: true, reply: '이미 한 말' });
+  assert.equal(dup.sent.length, 0, '같은 메시지에는 두 번 답하지 않는다');
 });
+
