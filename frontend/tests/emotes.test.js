@@ -49,24 +49,22 @@ test('감정 표현마다 몸이 움직이고 (NaN 없이) · 끝나면 원래 �
   }
 });
 
-test('sobad 감정 표현: 왼손 다음 오른손을 들고 · 둥다다당 3번 가슴 펌핑', () => {
+test('sobad 감정 표현: 왼팔은 아래에 두고 · 오른팔을 가슴 앞에 접어 둥다다당 3번', () => {
   const av = new Avatar(defaultLook(), { height: 1.7 }), J = av.joints;
   for (let i = 0; i < 30; i++) { av.animate(1 / 30, i / 30, { yaw: 0 }); av.emotePose(1 / 30, i / 30, null); }
-  const restL = J.armL.rotation.z, restR = J.armR.rotation.z;
-  let leftFirst = null, rightFirst = null, lo = Infinity, hi = -Infinity, peaks = 0, pumping = false;
-  for (let age = 0; age < 4; age += 1 / 60) {
+  const left = [J.armL.rotation.x, J.armL.rotation.z, J.elbowL.rotation.x, J.elbowL.rotation.z];
+  let lo = Infinity, hi = -Infinity, rightLo = Infinity, rightHi = -Infinity, peaks = 0, pumping = false;
+  for (let age = 0; age < 3; age += 1 / 60) {
     av.animate(1 / 60, age, { yaw: 0, fidget: false }); av.emotePose(1 / 60, age, { id: 'sobad', age });
-    if (age >= 0.28 && leftFirst === null) leftFirst = [J.armL.rotation.z, J.armR.rotation.z];
-    if (age >= 0.62 && rightFirst === null) rightFirst = [J.armL.rotation.z, J.armR.rotation.z];
-    if (age > 0.7 && age < 3.7) {
-      lo = Math.min(lo, av.torso.rotation.x); hi = Math.max(hi, av.torso.rotation.x);
-      const now = av.torso.rotation.x > 0.1;
-      if (now && !pumping) peaks++;
-      pumping = now;
-    }
+    lo = Math.min(lo, av.torso.rotation.x); hi = Math.max(hi, av.torso.rotation.x);
+    rightLo = Math.min(rightLo, J.elbowR.rotation.x); rightHi = Math.max(rightHi, J.elbowR.rotation.x);
+    const now = av.torso.rotation.x > 0.1;
+    if (now && !pumping) peaks++;
+    pumping = now;
   }
-  assert.ok(Math.abs(leftFirst[0] - restL) > Math.abs(leftFirst[1] - restR) * 2, '왼손이 먼저 올라감');
-  assert.ok(Math.abs(rightFirst[1] - restR) > 0.7, '이어서 오른손도 올라감');
+  assert.ok([J.armL.rotation.x, J.armL.rotation.z, J.elbowL.rotation.x, J.elbowL.rotation.z].every((v, i) => Math.abs(v - left[i]) < 0.12), '왼팔은 아래 기본 자세');
+  assert.ok(J.armR.rotation.x < -0.6 && J.elbowR.rotation.x < -1.5, '오른팔은 가슴 앞에 접힘');
+  assert.ok(rightHi - rightLo > 0.15, `오른팔 펌핑 ${rightLo.toFixed(2)}~${rightHi.toFixed(2)}`);
   assert.ok(hi - lo > 0.1, `가슴 펌핑 ${lo.toFixed(2)}~${hi.toFixed(2)}`);
   assert.ok(peaks >= 3, `가슴 펌핑 반복 ${peaks}번`);
 });

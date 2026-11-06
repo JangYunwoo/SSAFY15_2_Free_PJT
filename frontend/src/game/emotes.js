@@ -15,7 +15,7 @@ export const EMOTE_LIST = Object.freeze([
   { id: 'hooray', icon: '🎉', label: '만세', secs: 2.2 },
   { id: 'sad', icon: '😢', label: '시무룩', secs: 3.0 },
   { id: 'think', icon: '🤔', label: '갸웃', secs: 3.0 },
-  { id: 'sobad', icon: '😎', bubble: "she's so bad", label: "She's so bad", secs: 4.0 },
+  { id: 'sobad', icon: '😎', bubble: "she's so bad", label: "She's so bad", secs: 3.0 },
 ].map((e) => Object.freeze(e)));
 
 export const EMOTES = Object.freeze(Object.fromEntries(EMOTE_LIST.map((e) => [e.id, e.bubble ?? e.icon])));
