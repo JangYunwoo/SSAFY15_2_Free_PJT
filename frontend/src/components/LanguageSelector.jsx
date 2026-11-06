@@ -2,8 +2,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { LANGUAGES, useI18n } from '../i18n.js';
 import { chooseLanguageSelectorPosition } from './languageSelectorPosition.js';
 
-// inHud: 섬 · 건물 안 왼쪽 위 열(WorldHud)에 다른 알약 단추처럼 끼움 (냥 → 음악 → 언어 → 메뉴). 그 밖(타이틀 · 미니게임 등)은 화면에 띄워 시계 옆 빈 곳에 둠
-export default function LanguageSelector({ mode, canvasRef, inHud = false }) {
+// inHud: 섬 · 건물 안 왼쪽 위 열(WorldHud)에 다른 알약 단추처럼 끼움 (냥 → 음악 → 언어 → 메뉴).
+// inline: 시작 화면 로그아웃 칩 옆처럼 놓인 자리에 그대로 둠. 그 밖(타이틀 · 미니게임 등)은 화면에 띄워 시계 옆 빈 곳에 둠
+export default function LanguageSelector({ mode, canvasRef, inHud = false, inline = false }) {
   const { language, setLanguage, t } = useI18n();
   const [open, setOpen] = useState(false);
   const [gamePosition, setGamePosition] = useState(undefined);
@@ -12,7 +13,7 @@ export default function LanguageSelector({ mode, canvasRef, inHud = false }) {
   const panelId = useId();
   const titleId = useId();
   const inGame = mode !== 'loading' && mode !== 'title';
-  const floating = inGame && !inHud;
+  const floating = inGame && !inHud && !inline;
   const active = LANGUAGES.find((item) => item.code === language) || LANGUAGES[0];
 
   useEffect(() => { setOpen(false); }, [mode]);
@@ -81,7 +82,7 @@ export default function LanguageSelector({ mode, canvasRef, inHud = false }) {
 
   return (
     <div ref={root} style={gamePosition && floating ? { ...gamePosition, '--language-left': gamePosition.left } : undefined}
-      className={`language-selector ${inHud ? 'in-hud' : inGame ? 'in-game' : 'before-game'}${open ? ' open' : ''}`}>
+      className={`language-selector ${inHud ? 'in-hud' : inline ? 'inline' : inGame ? 'in-game' : 'before-game'}${open ? ' open' : ''}`}>
       <button ref={trigger} type="button" className={inHud ? 'pill btn-pill language-trigger-pill' : 'language-trigger'} aria-label={t('languageSettings')} title={t('languageSettings')}
         aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
         <img src={active.flag} alt="" />{inHud && <span>{active.label}</span>}
