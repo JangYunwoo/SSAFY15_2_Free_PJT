@@ -3590,10 +3590,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ dusk: h >= 17.5 || h < 5.5 });
   }
   {
-    const d = new Date();
-    const weekday = i18n.t(['hudWeekdaySun', 'hudWeekdayMon', 'hudWeekdayTue', 'hudWeekdayWed', 'hudWeekdayThu', 'hudWeekdayFri', 'hudWeekdaySat'][d.getDay()]);
-    const when = { month: d.getMonth() + 1, day: d.getDate(), weekday };
-    ui.merge('hud', { date: i18n.t('hudDateFull', when), dateShort: i18n.t('hudDate', when) });
+    // 날짜 카드 · 폰 날짜 (언어를 바꾸면 그 언어로 다시 씀)
+    const refreshDate = () => {
+      const d = new Date();
+      const weekday = i18n.t(['hudWeekdaySun', 'hudWeekdayMon', 'hudWeekdayTue', 'hudWeekdayWed', 'hudWeekdayThu', 'hudWeekdayFri', 'hudWeekdaySat'][d.getDay()]);
+      const when = { month: d.getMonth() + 1, day: d.getDate(), weekday };
+      ui.merge('hud', { date: i18n.t('hudDateFull', when), dateShort: i18n.t('hudDate', when) });
+    };
+    refreshDate();
+    i18n.subscribe(refreshDate);
   }
 
   // ---------- 미니맵 (동그란 작은 지도 / M: 큰 지도) ----------
