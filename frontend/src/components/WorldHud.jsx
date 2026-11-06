@@ -349,16 +349,7 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
       <div className={`mapWrap${mapBig ? ' big' : ''}`} data-coach="minimap">
         {mapBig && <MapSearch engine={engine} />}
         <canvas ref={mapRef} title={t(mapBig ? 'hudMapBigHelp' : 'hudMapSmallHelp')} />
-        {/* 작은 지도: 북쪽 N 표식 · 확대 / 축소 단추 · 지금 있는 곳 (왼쪽 위 시계 카드와 같은 이름) */}
-        {!mapBig && <span className="map-north" aria-hidden="true">N</span>}
-        {!mapBig && <div className="map-zoom" role="group" aria-label={t('hudMapZoom')}>
-          <button type="button" aria-label={t('hudMapZoomIn')} title={t('hudMapZoomIn')} onClick={() => engine?.zoomMinimap(1)}><span aria-hidden="true">+</span></button>
-          <button type="button" aria-label={t('hudMapZoomOut')} title={t('hudMapZoomOut')} onClick={() => engine?.zoomMinimap(-1)}><span aria-hidden="true">−</span></button>
-        </div>}
-        {!mapBig && !inside && !firstTutorial && hud.zone && <div className="map-place-chip" role="status" aria-label={t('hudMapHere', { place: hud.zone })}>
-          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 2.5c-3.9 0-7 3-7 6.9 0 4.6 5.6 10.5 6.3 11.2.4.4 1 .4 1.4 0 .7-.7 6.3-6.6 6.3-11.2 0-3.9-3.1-6.9-7-6.9Zm0 9.6a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4Z" /></svg>
-          <span>{hud.zone}</span>
-        </div>}
+        {/* 2026-11-06: 작은 지도는 원만 — 북쪽 N 표식 · 확대/축소 단추 · 지금 있는 곳 칩 제거 (휠 확대/축소 · 클릭 큰 지도는 그대로) */}
         {mapBig && <a className="map-attrib" href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">{t('hudRoads')} {OSM_ATTRIBUTION} · {OSM_LICENSE}</a>}
       </div>
       {/* 2026-11-06: 오른쪽 위 '받은 퀘스트' 카드(QuestTracker) · 관리자 스토리 검토 줄(StoryReviewBar)은 화면에서 숨김

@@ -93,7 +93,13 @@ test('landmark pins are marked major so the small minimap keeps them', () => {
   assert.match(engine, /if \(!showNames && !l\.mapPriority && !l\.major\) continue;/);
 });
 
-test('zoom buttons are hidden on narrow screens (they would overlap the top-left cards)', () => {
+// 2026-11-06: 작은 미니맵은 원만 — N 표식 · +/- 단추 · 지금 있는 곳 칩을 다시 붙이지 않게
+test('small minimap shows only the circle (no north badge, zoom buttons or place chip)', () => {
+  const hud = readFileSync(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
-  assert.match(css, /@media \(max-width: 760px\) \{ \.mapWrap \.map-zoom \{ display: none; \} \}/);
+  for (const cls of ['map-north', 'map-zoom', 'map-place-chip']) {
+    assert.doesNotMatch(hud, new RegExp(`className="${cls}"`), `${cls} should not render`);
+    assert.doesNotMatch(css, new RegExp(`\\.${cls}\\b`), `${cls} style should be gone`);
+  }
+  assert.match(hud, /<canvas ref=\{mapRef\}/);
 });
