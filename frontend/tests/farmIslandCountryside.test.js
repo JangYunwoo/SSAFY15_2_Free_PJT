@@ -6,6 +6,7 @@ import { farmDecorColliders, FARM_DECOR_PROPS } from '../src/game/farmIslandDeco
 import {
   FARM_WINDMILL, FARM_POND, FARM_SILO, FARM_HAY, FARM_ORCHARD, FARM_HIVES, FARM_DECOR_FIELD, FARM_FIELD_ROWS, FARM_SCARECROW,
   FARM_COOP_YARD, FARM_COOP, FARM_PEN, FARM_CHICKENS, FARM_SHEEP, farmCountrysideColliders, penSides, fieldStage,
+  FARM_CRATES, FARM_CHICKS, FARM_LAMBS, FIELD_CROPS, fieldCrop, treeFruitSpots, ORCHARD_TREE_SCALE, ORCHARD_FRUITS,
 } from '../src/game/farmIslandCountryside.js';
 import { islandPierLayout } from '../src/game/islandPier.js';
 
@@ -23,6 +24,7 @@ const spots = [
   ...FARM_HAY.map((h, i) => [`hay${i}`, h.x, h.z, 0.6]),
   ...FARM_HIVES.map((h, i) => [`hive${i}`, h.x, h.z, 0.5]),
   ...FARM_ORCHARD.map((t, i) => [`tree${i}`, t.x, t.z, 1.1]),
+  ...FARM_CRATES.map((c, i) => [`crate${i}`, c.x, c.z, c.r]),
 ];
 const rectDist = ({ x0, x1, z0, z1 }, x, z) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
 const hits = (c, x, z, r = 0.3) => (c.type === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + r : x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r);
@@ -96,10 +98,28 @@ test('닭은 닭장 마당 · 양은 목장 안 · 닭장 집과 울타리에 �
     assert.ok(rectDist({ x0: FARM_COOP.x - FARM_COOP.w / 2, x1: FARM_COOP.x + FARM_COOP.w / 2, z0: FARM_COOP.z - FARM_COOP.d / 2, z1: FARM_COOP.z + FARM_COOP.d / 2 }, c.x, c.z) > 1.2, '닭장 집 · 경사로 앞');
   }
   for (const s of FARM_SHEEP) assert.ok(inside(FARM_PEN, s, 0.7), `양 [${s.x}, ${s.z}]`);
+  for (const s of FARM_LAMBS) assert.ok(inside(FARM_PEN, s, 0.5), `새끼 양 [${s.x}, ${s.z}]`);
+  for (const k of FARM_CHICKS) { // 병아리는 암탉 둘레 반지름 r 을 돌아도 마당 안
+    const h = FARM_CHICKENS[k.hen];
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) assert.ok(inside(FARM_COOP_YARD, { x: h.x + dx * k.r, z: h.z + dz * k.r }, 0.3), '병아리');
+  }
   assert.ok(inside(FARM_COOP_YARD, FARM_COOP, FARM_COOP.d / 2), '닭장 집은 마당 안');
 });
 
-test('장식 밭은 서쪽부터 씨앗 → 새싹 → 다 자란 작물 순서로 두 줄씩', () => {
-  const stages = Array.from({ length: FARM_FIELD_ROWS }, (_, i) => fieldStage(i));
-  assert.deepEqual(stages, [0, 0, 1, 1, 2, 2]);
+test('장식 밭은 텃밭 작물 에셋으로 서쪽부터 새싹 → 자라는 중 → 수확 · 북쪽부터 딸기 · 상추 · 토마토 두 줄씩', () => {
+  assert.deepEqual(Array.from({ length: FARM_FIELD_ROWS }, (_, i) => fieldStage(i)), [0, 0, 1, 1, 2, 2]);
+  assert.deepEqual(Array.from({ length: FARM_FIELD_ROWS }, (_, j) => fieldCrop(j)), ['STRAWBERRY', 'STRAWBERRY', 'LETTUCE', 'LETTUCE', 'TOMATO', 'TOMATO']);
+  assert.deepEqual(FIELD_CROPS, ['STRAWBERRY', 'LETTUCE', 'TOMATO'], '농장 빌딩 텃밭 작물 (cropModels.js)');
+});
+
+test('과일나무: 섬 나무에 사과 · 귤 · 복숭아가 수관 둘레에 매달림 (땅에 안 박히고 줄기와 안 겹침)', () => {
+  assert.deepEqual([...new Set(ORCHARD_FRUITS)].sort(), ['orange', 'peach', 'redApple']);
+  for (const t of FARM_ORCHARD) {
+    assert.ok(ORCHARD_FRUITS.includes(t.fruit));
+    for (const f of treeFruitSpots(t)) {
+      const d = Math.hypot(f.x - t.x, f.z - t.z), s = ORCHARD_TREE_SCALE;
+      assert.ok(f.y > 1.2 * s && f.y < 3.4 * s, `높이 ${f.y.toFixed(2)} 는 수관 안`);
+      assert.ok(d > 0.6 * s && d < 1.7 * s, `줄기에서 ${d.toFixed(2)} (수관 둘레)`);
+    }
+  }
 });
