@@ -285,6 +285,8 @@ test('NPC 운영 화면에서 AI 에이전트 판단과 일기를 본다', () =>
   assert.match(src, /행동 지시:/);
   assert.match(src, /'farming', 'minigame'/);
   assert.match(src, /꿈:/);
+  assert.match(src, /출퇴근 바꾸기/);
+  assert.match(src, /commute: mode === 'fixed'/);
   assert.match(src, /지금 하는 일:/);
   assert.match(src, /성향 조정/);
   assert.match(src, /\/admin\/agents\/\$\{agent\.playerId\}\/control/);

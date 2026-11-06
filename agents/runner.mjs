@@ -274,6 +274,7 @@ class Agent {
           if (r.ok) {
             const stats = r.json?.stats;
             if (stats && Object.keys(stats).length) this.card.stats = { ...this.card.stats, ...stats };
+            this.applySettings(r.json?.settings);
             const action = r.json?.activity;
             if (['fishing', 'explore', 'farming', 'minigame'].includes(action)) this.life.force(action);
             else if (action === 'chat') this.chat.say();
@@ -287,6 +288,26 @@ class Agent {
     }
   }
 
+  /** 관리자 설정 (DB · 15초마다): 출퇴근 모드 · 켜기/끄기. 바뀐 것만 로그 */
+  applySettings(s) {
+    if (!s || typeof s !== 'object') return;
+    const key = JSON.stringify(s);
+    if (key === this.settingsKey) return;
+    this.settingsKey = key;
+    if (s.commute && this.routine.setCommute(s.commute)) {
+      log(this.who, `설정: 출퇴근 ${s.commute.mode === 'fixed' ? `매시 ${s.commute.minute}분, ${s.commute.backMinutes ?? 1}분 뒤 복귀` : s.commute.mode === 'off' ? '안 감' : '랜덤'}`);
+    }
+    const enabled = s.enabled !== false;
+    if (!enabled && !this.paused) {
+      this.paused = true;
+      log(this.who, '설정: 관리자가 멈춤 (섬에서 나감)');
+      if (this.ws?.readyState === WebSocket.OPEN) { this.ws.send(JSON.stringify({ t: 'bye' })); this.ws.close(); }
+    } else if (enabled && this.paused) {
+      this.paused = false;
+      log(this.who, '설정: 관리자가 다시 켬');
+    }
+  }
+
   async run() {
     this.friendsLoop();
     this.messagesLoop();
@@ -294,6 +315,7 @@ class Agent {
     let backoff = 2000;
     while (!this.stopped) {
       try {
+        if (this.paused) { await sleep(5000); continue; } // 관리자가 끈 동안은 섬에 안 들어감 (지시 확인은 계속)
         if (!(await this.loggedIn())) await this.login();
         const started = Date.now();
         const hint = await this.stay();

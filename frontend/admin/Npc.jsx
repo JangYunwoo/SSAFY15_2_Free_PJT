@@ -199,6 +199,22 @@ function AgentUsersLog() {
     if (!reason || reason.trim().length < 2) return;
     call('POST', `/admin/agents/${agent.playerId}/control`, { activity, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
   };
+  const COMMUTE_MODE = { random: '랜덤 (가끔 집에 감)', fixed: '매시 정한 분에 나갔다 돌아옴', off: '안 나감' };
+  const saveSettings = async (agent, settings) => {
+    const reason = await askText(`${agent.nickname} 설정을 바꾸는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/agents/${agent.playerId}/control`, { settings, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+  };
+  const commute = async (agent) => {
+    const cur = agent.control?.settings?.commute || { mode: 'random' };
+    const raw = await askText(`출퇴근: random | fixed 분 복귀분 | off\n예) fixed 30 1 → 매시 30분에 나갔다 1분 뒤 복귀\n현재: ${cur.mode}${cur.mode === 'fixed' ? ` ${cur.minute} ${cur.backMinutes ?? 1}` : ''}`);
+    if (!raw) return;
+    const [mode, minute, back] = raw.trim().split(/\s+/);
+    if (!COMMUTE_MODE[mode]) { setError('random · fixed · off 중 하나로 적어 주세요.'); return; }
+    const settings = { commute: mode === 'fixed' ? { mode, minute: Number(minute), backMinutes: Number(back) || 1 } : { mode } };
+    if (mode === 'fixed' && !(Number.isInteger(settings.commute.minute) && settings.commute.minute >= 0 && settings.commute.minute <= 59)) { setError('분은 0~59 로 적어 주세요.'); return; }
+    saveSettings(agent, settings);
+  };
   const tune = async (agent) => {
     const defaults = Object.fromEntries((patterns?.learnedStats || []).map((x) => [x.key, x.average]));
     const current = { ...defaults, ...(agent.control?.stats || {}) };
@@ -224,6 +240,11 @@ function AgentUsersLog() {
         <div key={agent.playerId} className="card">
           <h4>{agent.nickname} <small className="muted">{agent.coins ?? 0}냥 · 사람다움 {metrics?.agents?.find((x) => x.playerId === agent.playerId)?.humanLikeScore ?? '-'}점</small></h4>
           <p><b>꿈:</b> {agent.wish || '아직 모름'} · <b>지금 하는 일:</b> {nowDoing(agent)}</p>
+          <p><b>출퇴근:</b> {(() => { const c = agent.control?.settings?.commute; return !c || c.mode === 'random' ? '랜덤 (카드 기본값)' : c.mode === 'off' ? '안 나감' : `매시 ${c.minute}분 → ${c.backMinutes ?? 1}분 뒤 복귀`; })()}
+            {' '}<button type="button" className="ghost" onClick={() => commute(agent)}>출퇴근 바꾸기</button>
+            {' · '}<b>상태:</b> {agent.control?.settings?.enabled === false ? '꺼짐' : '켜짐'}
+            {' '}<button type="button" className="ghost" onClick={() => saveSettings(agent, { enabled: agent.control?.settings?.enabled === false })}>{agent.control?.settings?.enabled === false ? '켜기' : '끄기'}</button>
+          </p>
           <p><b>성향:</b> {Object.entries(agent.control?.stats || {}).map(([k, v]) => `${PATTERN_LABEL[k] || k} ${v}`).join(' · ') || '카드 기본값'}</p>
           <div className="row"><span className="muted">행동 지시:</span>{['fishing', 'farming', 'minigame', 'explore', 'chat', 'home'].map((x) => (
             <button type="button" className="ghost" key={x} onClick={() => force(agent, x)}>{x}</button>

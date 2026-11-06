@@ -28,6 +28,20 @@ test('출퇴근: 매시 정한 분이 지나면 한 번 나갔다가 1분 뒤 �
   assert.equal(none.shouldGoHome({}, t(9, 30)), false, '카드에 commute 가 없으면 랜덤 집에 가기만');
 });
 
+test('관리자 설정으로 출퇴근을 바로 바꾼다: fixed · random · off', () => {
+  const t = (h, m) => new Date(2026, 10, 6, h, m).getTime();
+  const r = new Routine({ rng: () => 1, now: () => t(9, 0), minuteMs: 60_000 });
+  assert.equal(r.setCommute({ mode: 'fixed', minute: 10, backMinutes: 3 }), true);
+  assert.equal(r.shouldGoHome({}, t(9, 10)), true);
+  assert.equal(r.goHome(t(9, 10)), t(9, 13));
+  assert.equal(r.setCommute({ mode: 'off' }), true);
+  assert.equal(r.shouldGoHome({}, t(23, 59)), false, 'off 면 집에 안 감');
+  assert.equal(r.setCommute({ mode: 'random' }), true);
+  assert.equal(r.commute, null);
+  assert.equal(r.setCommute({ mode: 'fixed', minute: 99 }), false, '틀린 값은 무시');
+  assert.equal(r.setCommute(null), false);
+});
+
 test('같은 행동 반복은 크게 낮추고 시간대에 맞는 활동은 높인다', () => {
   assert.equal(repetitionMultiplier('fishing', ['explore', 'fishing']), 0.2);
   assert.equal(repetitionMultiplier('fishing', ['fishing', 'explore']), 0.55);

@@ -70,7 +70,11 @@ public class AgentMind {
     public record JournalRequest(String kind, String activity, Integer coins, Integer count, String summary) {
     }
 
-    public record ControlRequest(String activity, Map<String, Integer> stats, String reason) {
+    /**
+     * 관리자 지시. activity: fishing·explore·home·chat·farming·minigame·auto(지우기)·null(그대로) · stats: 성향 ·
+     * settings: 실행기 설정 — { commute: { mode: random|fixed|off, minute, backMinutes }, enabled } (있는 키만 덮어씀)
+     */
+    public record ControlRequest(String activity, Map<String, Integer> stats, String reason, Map<String, Object> settings) {
     }
 
     /** 에이전트만 */
@@ -163,16 +167,17 @@ public class AgentMind {
     public Map<String, Object> consumeControl(UUID playerId) {
         requireAgent(playerId);
         Map<String, Object> row = db.sql("""
-                SELECT forced_activity, stats::text AS stats, updated_at FROM agent_runtime_controls WHERE player_id=?
+                SELECT forced_activity, stats::text AS stats, settings::text AS settings, updated_at FROM agent_runtime_controls WHERE player_id=?
                 """).param(playerId).query((rs, i) -> {
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("activity", rs.getString("forced_activity"));
             out.put("stats", json.readTree(rs.getString("stats")));
+            out.put("settings", json.readTree(rs.getString("settings")));
             out.put("updatedAt", rs.getTimestamp("updated_at").toInstant());
             return out;
         }).optional().orElseGet(() -> {
             Map<String, Object> empty = new LinkedHashMap<>();
-            empty.put("activity", null); empty.put("stats", Map.of()); return empty;
+            empty.put("activity", null); empty.put("stats", Map.of()); empty.put("settings", Map.of()); return empty;
         });
         if (row.get("activity") != null) {
             db.sql("UPDATE agent_runtime_controls SET forced_activity=NULL,consumed_at=now() WHERE player_id=?").param(playerId).update();
@@ -183,9 +188,11 @@ public class AgentMind {
     public Map<String, Object> setControl(UUID playerId, ControlRequest req) {
         if (!accounts.isAgent(playerId)) throw new ApiProblem(404, "NOT_FOUND", "설정된 에이전트가 아닙니다.");
         String activity = req == null ? null : req.activity();
+        boolean keepActivity = activity == null; // 성향 · 설정만 바꿀 때는 지시를 건드리지 않는다 ("auto" 는 지시 지우기)
         if ("auto".equals(activity)) activity = null;
         if (activity != null && !List.of("fishing", "explore", "home", "chat", "farming", "minigame").contains(activity))
             throw new ApiProblem(400, "INVALID_ACTIVITY", "지원하지 않는 행동입니다.");
+        Map<String, Object> settings = validateSettings(req == null ? null : req.settings());
         Map<String, Integer> stats = req == null || req.stats() == null ? Map.of() : req.stats();
         for (var entry : stats.entrySet()) {
             if (!List.of("life", "story", "minigame", "social", "explore").contains(entry.getKey())
@@ -193,13 +200,58 @@ public class AgentMind {
                 throw new ApiProblem(400, "INVALID_STATS", "성향은 0~100 숫자입니다.");
         }
         db.sql("""
-                INSERT INTO agent_runtime_controls(player_id,forced_activity,stats,updated_at)
-                VALUES (?, ?, CAST(? AS jsonb), now())
-                ON CONFLICT(player_id) DO UPDATE SET forced_activity=excluded.forced_activity,
+                INSERT INTO agent_runtime_controls(player_id,forced_activity,stats,settings,updated_at)
+                VALUES (?, ?, CAST(? AS jsonb), CAST(? AS jsonb), now())
+                ON CONFLICT(player_id) DO UPDATE SET
+                  forced_activity=CASE WHEN ? THEN agent_runtime_controls.forced_activity ELSE excluded.forced_activity END,
                   stats=CASE WHEN excluded.stats='{}'::jsonb THEN agent_runtime_controls.stats ELSE excluded.stats END,
+                  settings=agent_runtime_controls.settings || excluded.settings,
                   updated_at=now()
-                """).params(playerId, activity, json.writeValueAsString(stats)).update();
-        return Map.of("playerId", playerId, "activity", activity == null ? "auto" : activity, "stats", stats);
+                """).params(playerId, activity, json.writeValueAsString(stats), json.writeValueAsString(settings), keepActivity).update();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("playerId", playerId);
+        out.put("activity", activity == null ? "auto" : activity);
+        out.put("stats", stats);
+        out.put("settings", settings);
+        return out;
+    }
+
+    /** 실행기 설정 검사: commute { mode: random|fixed|off, minute 0~59, backMinutes 1~600 } · enabled true/false. 모르는 키는 400 */
+    static Map<String, Object> validateSettings(Map<String, Object> in) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (in == null) return out;
+        for (var e : in.entrySet()) {
+            switch (e.getKey()) {
+                case "enabled" -> {
+                    if (!(e.getValue() instanceof Boolean b)) throw new ApiProblem(400, "INVALID_SETTINGS", "enabled 는 true/false 입니다.");
+                    out.put("enabled", b);
+                }
+                case "commute" -> {
+                    if (!(e.getValue() instanceof Map<?, ?> c)) throw new ApiProblem(400, "INVALID_SETTINGS", "commute 는 객체입니다.");
+                    Map<String, Object> commute = new LinkedHashMap<>();
+                    Object mode = c.get("mode");
+                    if (!List.of("random", "fixed", "off").contains(String.valueOf(mode)))
+                        throw new ApiProblem(400, "INVALID_SETTINGS", "commute.mode 는 random · fixed · off 입니다.");
+                    commute.put("mode", mode);
+                    if ("fixed".equals(mode)) {
+                        int minute = intOf(c.get("minute"), -1), back = intOf(c.get("backMinutes"), 1);
+                        if (minute < 0 || minute > 59) throw new ApiProblem(400, "INVALID_SETTINGS", "commute.minute 는 0~59 입니다.");
+                        if (back < 1 || back > 600) throw new ApiProblem(400, "INVALID_SETTINGS", "commute.backMinutes 는 1~600 입니다.");
+                        commute.put("minute", minute);
+                        commute.put("backMinutes", back);
+                    }
+                    out.put("commute", commute);
+                }
+                default -> throw new ApiProblem(400, "INVALID_SETTINGS", "모르는 설정: " + clip(e.getKey(), 30));
+            }
+        }
+        return out;
+    }
+
+    private static int intOf(Object v, int fallback) {
+        if (v instanceof Number n) return n.intValue();
+        if (v instanceof String s && s.matches("-?\\d+")) return Integer.parseInt(s);
+        return fallback;
     }
 
     static List<Candidate> validate(DecideRequest req) {
@@ -407,10 +459,11 @@ public class AgentMind {
             row.put("stats", evidence(id).get("stats"));
             row.put("wish", db.sql("SELECT evidence->>'wish' FROM agent_decisions WHERE player_id=? AND evidence->>'wish' IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 1")
                     .param(id).query(String.class).optional().orElse(null));
-            row.put("control", db.sql("SELECT forced_activity,stats::text FROM agent_runtime_controls WHERE player_id=?")
+            row.put("control", db.sql("SELECT forced_activity,stats::text,settings::text FROM agent_runtime_controls WHERE player_id=?")
                     .param(id).query((rs, i) -> Map.of(
                             "activity", rs.getString(1) == null ? "auto" : rs.getString(1),
-                            "stats", json.readTree(rs.getString(2)))).optional().orElse(Map.of("activity", "auto", "stats", Map.of())));
+                            "stats", json.readTree(rs.getString(2)),
+                            "settings", json.readTree(rs.getString(3)))).optional().orElse(Map.of("activity", "auto", "stats", Map.of(), "settings", Map.of())));
             agents.add(row);
         }
         Map<String, Object> out = new LinkedHashMap<>();
