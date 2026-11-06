@@ -443,6 +443,7 @@ export default Object.freeze({
   mailGoMessage: '💬 메시지',
   mailGoMessageSend: '보내기',
   mailGoReply: '🐞 답변 보기',
+  mailGoLetter: '📍 가 보기',
   mailGoCoins: '👜 냥 내역 보기',
   mailLoginToView: '로그인하면 볼 수 있어요',
   phoneAgoNow: '방금',

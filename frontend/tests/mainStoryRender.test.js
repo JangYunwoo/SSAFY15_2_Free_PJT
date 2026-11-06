@@ -204,10 +204,14 @@ test('first story guide action starts the local Kimssafy introduction', async ()
 });
 
 // Value: protects=admins do not see the player progression card because their content is unrestricted, unless story review mode is on; fails_when=WorldHud renders the card for ADMIN again outside review mode; why_new=admin completion is synthetic and should not cover QA controls; seam=WorldHud.jsx; no_claim=server role authorization
-test('admin HUD omits the main story progression card', async () => {
+// 새 퀘스트 1차: 옛 메인 미션 카드 대신 주민 편지 카드 (관리자도 편지는 받음)
+test('the HUD shows the quest ! button instead of the old main story card', async () => {
   const source = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
-  assert.match(source, /const showStoryCard = account\?\.role !== 'ADMIN' \|\| reviewOn/);
-  assert.match(source, /\(showStoryCard \|\| \(canOpenPassport && passportOpen\)\) && <MainStoryCard engine=\{engine\} hideMission=\{!showStoryCard\}/);
+  assert.match(source, /\{!mapBig && !firstTutorial && !casino && <QuestBang engine=\{engine\} \/>\}/);
+  // 콘텐츠 스탬프 창만 MainStoryCard 로 띄우고 옛 미션은 숨김 (master 의 스탬프 버튼과 함께 동작)
+  assert.match(source, /canOpenPassport && passportOpen && <MainStoryCard engine=\{engine\} hideMission \/>/);
+  assert.match(source, /^import MainStoryCard, \{ announceSideDone \} from '\.\/MainStoryCard\.jsx';$/m);
+  assert.doesNotMatch(source, /showStoryCard/);
 });
 
 // Value: protects=hidden missions keep clues secret until explicitly opened; fails_when=the objective and route CTA render immediately; why_new=hidden mission details previously occupied the story card by default; seam=MainStoryCard.jsx; no_claim=browser animation
