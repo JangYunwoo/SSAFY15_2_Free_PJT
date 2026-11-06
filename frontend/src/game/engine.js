@@ -87,8 +87,8 @@ import { rouletteApi } from '../api/rouletteApi.js';
 import { rouletteWheelApi } from '../api/rouletteWheelApi.js';
 import { createRouletteWheelSession } from './rouletteWheelSession.js';
 import { interactionProximity } from './interactionZone.js';
-import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
-import { boatFishingBlockedText, boatFishingDeck, boatFishingSpot } from './boatFishing.js';
+import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot } from './seaFishingShore.js';
+import { boatFishingDeck, boatFishingSpot } from './boatFishing.js';
 import { WorldSeaFishing, fishingTurnInput } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
@@ -1934,7 +1934,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'leaveTaxi') { leaveTaxiAt(nearest.pier); toast(`${nearest.pier.name} 선착장에 내렸어요`); }
     if (nearest.kind === 'tour') startTour();
     if (nearest.kind === 'cityhallFund') { void openCityHallDesk(); return; }
-    if (nearest.kind === 'fishingBlocked') { toast(nearest.message || PIER_NO_FISHING_MESSAGE); return; }
     if (nearest.kind === 'pool') { sfx.click(); toast(POOL_MESSAGE); return; } // 강원 아일랜드 수영장: 수영복 · 물 안 이동은 다음 작업
     if (nearest.kind === 'seaFishing') { startSeaFishing(nearest.spot); return; }
     if (nearest.kind === 'minigame') {
@@ -3482,8 +3481,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else {
         const boatSpot = boatFishingSpot({ riding: true, v: taxi.v, heading: taxi.heading, nearPier: false,
           water: fishingWaterAt(world.map, taxi.pos.x, taxi.pos.z) });
-        if (boatSpot?.blocked) nearest = { x: player.position.x, z: player.position.z, ...boatFishingBlockedText(boatSpot.blocked), kind: 'fishingBlocked' };
-        else if (boatSpot) nearest = { x: player.position.x, z: player.position.z, r: 1, spot: boatSpot, label: '🎣 배낚시 하기', kind: 'seaFishing' };
+        // 낚시할 수 있을 때만 E (배가 움직이는 중 · 하천 · 다리 밑에선 안내 버튼을 띄우지 않음 · 2026-11-06)
+        if (boatSpot && !boatSpot.blocked) nearest = { x: player.position.x, z: player.position.z, r: 1, spot: boatSpot, label: '🎣 배낚시 하기', kind: 'seaFishing' };
       }
     } else if (car.driving) {
       nearest = { x: player.position.x, z: player.position.z, label: '차에서 내리기', kind: 'leaveCar' };
@@ -3494,10 +3493,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     const fishingSpot = !nearest && !firstTut && !seated && !ride.riding && !taxi.riding && !car.driving
       ? seaFishingSpot(world.map, player.position.x, player.position.z, world.piers) : null;
-    if (fishingSpot) {
+    // 낚시할 수 있을 때만 E (선착장 근처에선 '낚시 금지' 버튼을 띄우지 않음 · 2026-11-06)
+    if (fishingSpot && !fishingSpot.blocked) {
       nearest = { x: player.position.x, z: player.position.z, r: 1, spot: fishingSpot,
-        ...(fishingSpot.blocked ? { label: '낚시 금지 (선착장 근처)', kind: 'fishingBlocked' }
-          : { label: fishingSpot.water === 'han' ? '한강 낚시하기' : '바다 낚시하기', kind: 'seaFishing' }) };
+        label: fishingSpot.water === 'han' ? '한강 낚시하기' : '바다 낚시하기', kind: 'seaFishing' };
     }
     // 운전 중인 친구 차 옆(4m): 타기 요청이 다른 상호작용보다 먼저
     if (!firstTut && !seaFishing.active && !taxi.riding && !car.driving && !ride.riding && !ride.asking && mode === 'world') {

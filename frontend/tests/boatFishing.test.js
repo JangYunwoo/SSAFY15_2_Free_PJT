@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BOAT_ANCHOR_SPEED, boatFishingBlockedText, boatFishingSpot } from '../src/game/boatFishing.js';
+import { readFileSync } from 'node:fs';
+import { BOAT_ANCHOR_SPEED, boatFishingSpot } from '../src/game/boatFishing.js';
 import { HX, HZ, NX, NZ, SeoulMap, T, WK } from '../src/game/seoulMap.js';
 import { boatWater } from '../src/game/gangwonNav.js';
 import { fishingWaterAt } from '../src/game/seaFishingShore.js';
@@ -18,8 +19,14 @@ test('boat fishing starts without a ticket, on water, away from piers and when t
   assert.equal(boatFishingSpot({ riding: true, v: 0, heading: 0, water: 'han' }).water, 'han');
   assert.deepEqual(boatFishingSpot({ riding: true, v: 0, heading: 0, water: null }), { blocked: 'noWater' }, 'streams · under bridges');
   assert.equal(boatFishingSpot({ riding: true, v: 3, heading: 0, water: null }), null, 'quiet while sailing past');
-  assert.match(boatFishingBlockedText('noWater').message, /하천/);
-  assert.match(boatFishingBlockedText('moving').label, /멈추면/);
+});
+
+// 2026-11-06: 낚시할 수 있을 때만 E — 선착장 근처 · 배가 움직이는 중 · 하천 · 다리 밑에선 '낚시 금지' 같은 버튼을 띄우지 않음
+test('the E prompt appears only where fishing is allowed (no blocked-fishing prompts)', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(engine, /fishingBlocked|label: '낚시 금지/);
+  assert.match(engine, /if \(fishingSpot && !fishingSpot\.blocked\) \{/);
+  assert.match(engine, /if \(boatSpot && !boatSpot\.blocked\) nearest = /);
 });
 
 test('the sea named in the hint is reachable by water taxi from the Han, west and east', () => {
