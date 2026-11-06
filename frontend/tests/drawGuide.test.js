@@ -65,7 +65,7 @@ test('the guide is an overlay outside the canvas pixels, and the warning is an a
 
   const garage = readFileSync(new URL('../src/components/GaragePanel.jsx', import.meta.url), 'utf8');
   assert.match(garage, /role="alert"/);
-  assert.match(garage, /다시 그리기<\/button>[\s\S]*make\(true\)[^<]*그대로 생성/);
+  assert.match(garage, /t\('drawnDrawAgain'\)[\s\S]*make\(true\)[^<]*t\('garageCreateAnyway'\)/);
 });
 
 // Worker 는 그림을 Hunyuan 의 "left" 시점으로 넣는다 → 그림 왼쪽이 게임의 앞(+Z)
