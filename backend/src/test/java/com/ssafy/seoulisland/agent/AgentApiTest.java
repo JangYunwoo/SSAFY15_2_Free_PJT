@@ -54,8 +54,12 @@ class AgentApiTest {
     }
 
     private String login(String loginId) {
+        return login(loginId, loginId.endsWith("a") ? "에이전트A" : "에이전트B");
+    }
+
+    private String login(String loginId, String nickname) {
         api().send("POST", "/api/v1/auth/signup", Map.of("loginId", loginId, "password", "testpassword1",
-                "nickname", loginId.endsWith("a") ? "에이전트A" : "에이전트B"), null);
+                "nickname", nickname), null);
         Res r = api().send("POST", "/api/v1/auth/login", Map.of("loginId", loginId, "password", "testpassword1"), null);
         assertThat(r.cookie()).isNotNull();
         return r.cookie();
@@ -167,7 +171,7 @@ class AgentApiTest {
     }
 
     @Test
-    @DisplayName("관리자는 실제 유저의 접속·장소·콘텐츠 패턴을 개인정보 없이 보고 에이전트 계정은 표본에서 제외한다")
+    @DisplayName("관리자 행동은 포함하고 에이전트·실험 봇은 제외해 오래 플레이한 유저 가중 5개 스탯을 만든다")
     void 실제_유저_행동패턴() {
         String admin = api().newSession();
         UUID adminPlayer = player(admin);
@@ -178,17 +182,25 @@ class AgentApiTest {
         UUID human = player(humanCookie);
         String agentCookie = login("agenttesta");
         UUID agent = player(agentCookie);
+        String botCookie = login("botr9876", "botr9876");
+        UUID bot = player(botCookie);
+        addSessions(adminPlayer, false);
         addSessions(human, true);
         addSessions(agent, false);
+        addSessions(bot, false);
 
         Res response = api().send("GET", "/api/v1/admin/agents/human-patterns?days=30", null, admin);
         assertThat(response.status()).isEqualTo(200);
         assertThat(response.body()).containsKeys("windowDays", "sample", "session", "schedules", "behaviorSignals",
-                "favoritePlaces", "minigames", "transitions", "privacy");
-        assertThat(number(response, "eligibleUsers")).isEqualTo(before + 1);
+                "learnedStats", "favoritePlaces", "minigames", "transitions", "privacy");
+        assertThat(number(response, "eligibleUsers")).isEqualTo(before + 2);
+        assertThat(response.child("sample")).containsEntry("highPlayWeight", 3);
         assertThat(response.child("privacy")).containsEntry("identifiersReturned", false)
-                .containsEntry("chatTextRead", false).containsEntry("agentAccountsExcluded", true);
-        assertThat(response.body().toString()).doesNotContain(human.toString()).doesNotContain(agent.toString());
+                .containsEntry("chatTextRead", false).containsEntry("agentAccountsExcluded", true)
+                .containsEntry("experimentAccountsExcluded", true).containsEntry("adminAccountsIncluded", true);
+        assertThat(response.body().toString()).doesNotContain(human.toString()).doesNotContain(agent.toString()).doesNotContain(bot.toString());
+        assertThat(response.list("learnedStats")).hasSize(5);
+        assertThat(response.list("learnedStats").toString()).contains("life", "story", "minigame", "social", "explore", "randomMin", "randomMax");
         assertThat(response.list("behaviorSignals").toString()).contains("minigame").contains("social");
         assertThat(response.list("favoritePlaces").toString()).contains("WORLD").contains("MINI:kart");
         assertThat(response.list("transitions").toString()).contains("WORLD").contains("MINI:kart");
