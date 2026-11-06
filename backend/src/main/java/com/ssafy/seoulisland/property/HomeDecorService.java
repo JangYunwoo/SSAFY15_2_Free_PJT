@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -58,11 +57,9 @@ public class HomeDecorService {
     private final Map<Part, Long> prices = new java.util.EnumMap<>(Part.class);
     private final Map<Part, Map<String, Long>> patterns = new java.util.EnumMap<>(Part.class);
     private final int stairsMinLevel;
-    private final ApplicationEventPublisher events; // 유료 꾸미기 → 메인 스토리 4단계 '집 꾸미기'
 
-    public HomeDecorService(JdbcClient db, BusinessOperations operations, CoinLedger ledger, JsonMapper mapper,
-                            ApplicationEventPublisher events) throws IOException {
-        this.db = db; this.operations = operations; this.ledger = ledger; this.events = events;
+    public HomeDecorService(JdbcClient db, BusinessOperations operations, CoinLedger ledger, JsonMapper mapper) throws IOException {
+        this.db = db; this.operations = operations; this.ledger = ledger;
         JsonNode r;
         try (InputStream in = new ClassPathResource("home-decor.json").getInputStream()) { r = mapper.readTree(in); }
         for (Part part : Part.values()) {
@@ -121,10 +118,7 @@ public class HomeDecorService {
             long fee = same ? 0 : pattern != null ? patternPrice(part, pattern) : color != null ? price(part) : 0;
             if (!same) {
                 // 조건부 차감 (13번 9-3): 모자라면 422 INSUFFICIENT_COIN {price, coinBalance}
-                if (fee > 0) {
-                    balance = ledger.debit(p, fee, CoinReasonType.SHOP_PURCHASE, spaceId, op, CoinLegType.PRIMARY);
-                    events.publishEvent(new com.ssafy.seoulisland.story.HomeDecorBought(p, "home_decor", op));
-                }
+                if (fee > 0) balance = ledger.debit(p, fee, CoinReasonType.SHOP_PURCHASE, spaceId, op, CoinLegType.PRIMARY);
                 // layout_version 은 그대로 (가구는 안 바뀜 — 올리면 집 안 주인의 다음 배치 저장이 STALE_VERSION 으로 막힘)
                 String set = part.colored() ? "%s=?, %s=?".formatted(part.column, part.patternColumn) : part.patternColumn + "=?";
                 var update = db.sql("UPDATE space_instances SET %s, updated_at=now() WHERE id=?".formatted(set));

@@ -25,13 +25,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.ssafy.seoulisland.business.BusinessService;
 import com.ssafy.seoulisland.economy.NetWorthService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
-import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
- * 2번작업 8단계 최종 자격 · 피날레: 조건별 성공 · 실패, 5막 → FINALE 즉시 갱신, 완료 보상 1회 · 멱등,
- * 기록 스냅샷(기록 없는 값 생략), 엔딩 확인 상태(건너뛰기 · 대체 화면 · 다시 보기), 활동일 원장 소급.
- * 장기 목표 · 여권 판정 자체는 각자의 테스트가 보므로 여기서는 결과만 바꿔 끼운다.
+ * 2번작업 8단계 최종 자격 · 피날레 보기: 조건별 성공 · 실패, 5막 → FINALE 즉시 갱신, 이미 완료한 엔딩 기록 보기,
+ * 엔딩 확인 상태(건너뛰기 · 대체 화면 · 다시 보기), 지금 기록(recap), 활동일 원장 소급.
+ * 장기 목표 판정 자체는 각자의 테스트가 보므로 여기서는 결과만 바꿔 끼운다.
+ * 콘텐츠 스탬프 조건과 본편 완료 확정 API(POST /finale/complete)는 2026-11-06 에 없앴다.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -41,20 +41,17 @@ class FinalePostgresTest {
     @Autowired FinaleService finale;
     @Autowired TransactionTemplate tx;
     @MockitoBean LongGoalService longGoals;
-    @MockitoBean ContentPassportService passport;
 
-    private boolean apartment, racing, games, businessGoal, passportDone, battle;
+    private boolean apartment, racing, games, businessGoal, battle;
     private long businessProfit, worth;
 
     @BeforeEach
     void allMet() {
-        apartment = racing = games = businessGoal = passportDone = battle = true;
+        apartment = racing = games = businessGoal = battle = true;
         // 순자산 · 사업 순이익은 금액 조건이 아니다 — 적자 · 마이너스여도 다른 조건을 채우면 자격이 된다
         businessProfit = -500;
         worth = -1_000;
         when(longGoals.of(any())).thenAnswer(inv -> goals());
-        when(passport.get(any())).thenAnswer(inv -> new ContentPassportService.Passport("ACT5", "5막", false,
-                passportDone ? 17 : 16, 17, passportDone, List.of(), List.of(), null));
     }
 
     @Test
@@ -65,18 +62,18 @@ class FinalePostgresTest {
         var q = tx.execute(s -> finale.evaluate(p));
         assertThat(q.qualified()).isFalse();
         assertThat(blockers(q)).containsExactly("ACTIVE_DAYS");
-        assertThat(q.conditions()).hasSize(7);
+        assertThat(q.conditions()).hasSize(6);
+        assertThat(q.conditions()).extracting(FinaleService.Condition::code).doesNotContain("PASSPORT");
 
         days(p, 14);
         assertThat(q.conditions()).extracting(FinaleService.Condition::code).doesNotContain("NET_WORTH");
-        for (String code : List.of("PREMIUM_APARTMENT", "RACING_MASTERY", "GAME_MASTERY", "BUSINESS", "PASSPORT", "BATTLE_ROYALE")) {
+        for (String code : List.of("PREMIUM_APARTMENT", "RACING_MASTERY", "GAME_MASTERY", "BUSINESS", "BATTLE_ROYALE")) {
             allMet();
             switch (code) {
                 case "PREMIUM_APARTMENT" -> apartment = false;
                 case "RACING_MASTERY" -> racing = false;
                 case "GAME_MASTERY" -> games = false;
                 case "BUSINESS" -> businessGoal = false; // 정산 3회 · 흑자 2회 미달
-                case "PASSPORT" -> passportDone = false;
                 case "BATTLE_ROYALE" -> battle = false;
                 default -> { }
             }
@@ -96,7 +93,6 @@ class FinalePostgresTest {
         var q = tx.execute(s -> finale.evaluate(early));
         assertThat(q.eligibleAct()).isFalse();
         assertThat(q.qualified()).isFalse();
-        assertThatThrownBy(() -> complete(early, "k")).isInstanceOf(ApiProblem.class).hasMessageContaining("최종 조건");
 
         UUID p = player(0);
         campaign(p, "ACT5");
@@ -105,37 +101,20 @@ class FinalePostgresTest {
         assertThat(act(p)).isEqualTo("FINALE");
     }
 
+    // Value: protects=accounts that completed the finale before 2026-11-06 keep their frozen ending; fails_when=view loses the ending or re-evaluates it after conditions break; why_new=finale completion API removed; seam=FinaleService.view; no_claim=new completions
     @Test
-    void completionGrantsRewardOnceAndFreezesSnapshot() {
+    void anAlreadyCompletedEndingStaysViewableEvenIfConditionsBreak() {
         UUID p = player(1_000);
-        campaign(p, "ACT5");
-        days(p, 14);
-        jdbc.update("INSERT INTO income_events(player_id,content_key,base_amount,paid_amount,created_at) VALUES (?,?,?,?,now())",
-                p, "FISHING", 300, 300);
+        campaign(p, "FREE_PLAY");
+        completed(p, "{\"businessName\":\"수산 유통\",\"racingLevel\":50}");
 
-        var first = complete(p, "done");
-        assertThat(first.body().get("newlyCompleted").asBoolean()).isTrue();
-        assertThat(balance(p)).isEqualTo(6_000);
-        assertThat(act(p)).isEqualTo("FREE_PLAY");
-        // 같은 키 재전송 · 다른 키 재요청 모두 보상은 한 번
-        complete(p, "done");
-        var again = complete(p, "done-2");
-        assertThat(again.body().get("newlyCompleted").asBoolean()).isFalse();
-        assertThat(balance(p)).isEqualTo(6_000);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='FINALE_ENDING'",
-                Integer.class, p)).isOne();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='MAIN_STORY_REWARD'",
-                Integer.class, p)).isOne();
-
-        Map<String, Object> snapshot = tx.execute(s -> finale.view(p)).ending().snapshot();
-        assertThat(snapshot).containsEntry("fishSold", 1).containsEntry("totalEarned", 300).containsEntry("activeDays", 15) // 시드 14일 + 오늘 낚시 판매
-                .containsEntry("businessName", "수산 유통").containsEntry("racingLevel", 50).containsEntry("premiumApartment", true);
-        // 기록이 없는 값은 넣지 않는다 (가짜 0 · 빈 값 없음)
-        assertThat(snapshot).doesNotContainKeys("cropsSold", "deliveries", "firstCar", "bestRaceRank", "f1Driven");
-
-        // 완료 뒤 조건이 깨져도 (예: 아파트를 팔아도) 완료 · 스냅샷은 그대로
         apartment = false;
-        assertThat(tx.execute(s -> finale.view(p)).completed()).isTrue();
+        var view = tx.execute(s -> finale.view(p));
+        assertThat(view.completed()).isTrue();
+        assertThat(view.ending().rewardCoins()).isEqualTo(5_000);
+        assertThat(view.ending().snapshot()).containsEntry("businessName", "수산 유통").containsEntry("racingLevel", 50);
+        assertThat(act(p)).isEqualTo("FREE_PLAY");
+        assertThat(balance(p)).isEqualTo(1_000);
     }
 
     @Test
@@ -144,7 +123,7 @@ class FinalePostgresTest {
         campaign(p, "ACT5");
         days(p, 14);
         assertThatThrownBy(() -> tx.execute(s -> finale.recordView(p, "WATCHED"))).isInstanceOf(ApiProblem.class);
-        complete(p, "c");
+        completed(p, "{}");
         long balance = balance(p);
 
         assertThat(tx.execute(s -> finale.recordView(p, "SKIPPED")).endingStatus()).isEqualTo("SKIPPED");
@@ -177,9 +156,10 @@ class FinalePostgresTest {
         assertThat(counted).isEqualTo(Map.of("chaptersCleared", 6L, "placesVisited", 2L, "fishCaught", 5L,
                 "fishSpecies", 2L, "deliveries", 1L, "totalEarned", 100L));
         assertThat(recap).doesNotContainKeys("drawnRides", "racesFinished", "cropsSold");
+        assertThat(recap).doesNotContainKeys("passportDone", "passportTotal");
         // 기록만 읽는다: 본편 완료 · 보상 · 막은 그대로
-        assertThat(tx.execute(s -> finale.view(p)).completed()).isFalse();
         assertThat(act(p)).isEqualTo("ACT3");
+        assertThat(tx.execute(s -> finale.view(p)).completed()).isFalse();
         assertThat(balance(p)).isZero();
     }
 
@@ -223,8 +203,15 @@ class FinalePostgresTest {
         return q.conditions().stream().filter(c -> !c.met()).map(FinaleService.Condition::code).toList();
     }
 
-    private BusinessOperations.Result complete(UUID p, String key) {
-        return tx.execute(s -> finale.complete(p, key + "-" + p.toString().substring(0, 8)));
+    /** 2026-11-06 전에 본편을 완료한 계정 (완료 API 는 없어졌다): 엔딩 기록 행을 직접 넣는다. */
+    private void completed(UUID p, String snapshotJson) {
+        UUID operation = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status)
+                VALUES (?,?,'MAIN_STORY_FINALE',?,repeat('0',64),'COMMITTED')
+                """, operation, p, "finale-" + p);
+        jdbc.update("INSERT INTO main_story_finale(player_id,reward_coins,snapshot,business_operation_id) VALUES (?,5000,CAST(? AS jsonb),?)",
+                p, snapshotJson, operation);
     }
 
     private UUID player(long coins) {

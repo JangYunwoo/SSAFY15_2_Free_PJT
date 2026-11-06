@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * 2번작업 메인 스토리 막 구조 (프롤로그 · 1막~5막 · 피날레). DB 를 읽지 않는 순수 규칙.
  *
- * <p>1~6장 진행(main_story_progress · StoryProgressionService)은 그대로 두고 막으로 묶는다.
+ * <p>1~6장 진행(main_story_progress)을 막으로 묶는다. 2026-11-06 부터 단계는 더 넘어가지 않는다 (관리자 이동 · 검토 모드만 자리를 바꾼다).
  * 6장을 끝낸 뒤의 장기 본편은 {@code main_story_campaign.act} 가 정한다 (ACT3 → ACT4 → ACT5 → FINALE → FREE_PLAY).
  * 각 단계의 {@code evidence} 는 그 단계를 증명하는 서버 원장이다 — 버튼 · 방문만으로는 넘어가지 않는다.
  * {@code planned=true} 는 아직 구현하지 않은 막이다 (지금은 없음).
@@ -35,12 +35,12 @@ public final class MainStoryCampaign {
                     new Step("CONSULT_REALTOR", "부동산 상담", "player_profiles.story"),
                     new Step("BUY_FIRST_HOME", "대출 끼고 첫 집 구매", "loans+coin_transactions:PROPERTY_BUY"),
                     new Step("REPAY_STORY_LOAN", "대출 한 번 상환", "coin_transactions:LOAN_REPAY"),
-                    new Step("DECORATE_FIRST_HOME", "집 꾸미기 아이템 하나 구매", "HomeDecorBought|business_operations:HOME_*"))),
+                    new Step("DECORATE_FIRST_HOME", "집 꾸미기 아이템 하나 구매", "business_operations:HOME_*"))),
             new Act("ACT3", "3막 · 서울섬의 모든 삶을 경험하다", "콘텐츠 스탬프의 필수 칸을 모두 채운다 (전투 · 협동 · 카지노 체험 포함, 혼자서도 가능)", List.of(5, 6), "ACT2", false, List.of(
                     new Step("FULFILL_NPC_COMMISSION", "주민이랑 친해지기", "npc_requests:done"),
                     new Step("CLUE_JAMSIL", "러버덕 구경", "rubber_duck_interaction"),
                     new Step("PLAY_HOMERUN_DERBY", "잠실야구장 홈런 더비 한 판", "minigame_runs:homerun"),
-                    new Step("RETURN_HOME", "내 집으로 돌아가기", "HomeEntered"),
+                    new Step("RETURN_HOME", "내 집으로 돌아가기", "player_space_presence:own_home"),
                     new Step("CONTENT_PASSPORT", "콘텐츠 스탬프 완성", "player_passport_entries"))),
             new Act("ACT4", "4막 · 나만의 사업을 운영하다", "한 업종에서 주간 정산 3회 (2회 이상 흑자)", List.of(), "ACT3", false, List.of(
                     new Step("REGISTER_BUSINESS", "업종 선택과 사업자 등록", "business_profiles+coin_transactions:BUSINESS_REGISTRATION"),

@@ -1,7 +1,6 @@
 package com.ssafy.seoulisland.admin;
 
 import com.ssafy.seoulisland.mvp.ApiProblem;
-import com.ssafy.seoulisland.story.StoryProgressionService;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -25,12 +24,10 @@ public class AdminMainStoryService {
 
     private final JdbcClient db;
     private final AdminAuditLog audit;
-    private final StoryProgressionService story;
 
-    public AdminMainStoryService(JdbcClient db, AdminAuditLog audit, StoryProgressionService story) {
+    public AdminMainStoryService(JdbcClient db, AdminAuditLog audit) {
         this.db = db;
         this.audit = audit;
-        this.story = story;
     }
 
     static final int ALL_CLEARED = 7;

@@ -8,8 +8,6 @@ import com.ssafy.seoulisland.support.ApiClient;
 import com.ssafy.seoulisland.support.ApiClient.Res;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.support.S3MockInitializer;
-import com.ssafy.seoulisland.story.StoryProgressionService;
-import com.ssafy.seoulisland.story.PlaceDiscoveryService;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -29,8 +27,6 @@ import org.springframework.test.context.ContextConfiguration;
 class AdminMainStoryApiTest {
     @Value("${local.server.port}") int port;
     @Autowired JdbcTemplate jdbc;
-    @Autowired StoryProgressionService storyProgression;
-    @Autowired PlaceDiscoveryService placeDiscovery;
 
     private ApiClient api() { return new ApiClient(port); }
     private AdminFixtures fx() { return new AdminFixtures(api(), jdbc); }
@@ -208,73 +204,6 @@ class AdminMainStoryApiTest {
         assertThat(missing.code()).isEqualTo("MAIN_STORY_NOT_FOUND");
     }
 
-    // Value: protects=Activities before restart cannot complete the new mission; fails_when=reconcile ignores the new started_at cutoff; why_new=existing test checks timestamp replacement but not its behavioral effect; seam=none; no_claim=only delivery evidence is exercised
-    @Test
-    void evidenceFromBeforeRestartDoesNotCompleteNewMission() {
-        Who admin = fx().admin();
-        Who target = fx().member();
-        prepareAtChapterSix(target.playerId());
-        jdbc.update("""
-                INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,completed_at)
-                VALUES (?,1,1,'QA_PRIOR_CHAPTER',now()-interval '2 minutes')
-                """, target.playerId());
-        UUID run = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO quest_runs(id,player_id,quest_definition_id,attempt_no,status,current_count,target_count,reward_coins_snapshot,content_version_id,claimed_at)
-                SELECT ?,?,id,1,'CLAIMED',10,10,reward_coins,content_version_id,now()-interval '1 minute'
-                  FROM quest_definitions WHERE code='FRUIT_DELIVERY_001'
-                """, run, target.playerId());
-        jdbc.update("""
-                INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,created_at)
-                VALUES (?,?,100,100,'QUEST_REWARD',?,now()-interval '1 minute')
-                """, UUID.randomUUID(), target.playerId(), run);
-
-        Res restarted = fx().call(admin, "POST",
-                "/api/v1/admin/players/" + target.playerId() + "/main-story/restart",
-                Map.of("chapter", 3, "reason", "이전 활동 기준 시각 검증"));
-        assertThat(restarted.status()).isEqualTo(200);
-
-        storyProgression.reconcile(target.playerId());
-        assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?",
-                String.class, target.playerId())).isEqualTo("RIDE_TO_BORI");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM main_story_step_completions WHERE player_id=? AND step_code='TRY_DELIVERY'",
-                Integer.class, target.playerId())).isZero();
-    }
-
-    // Value: protects=Chapter 6 restart ignores old discoveries and still requires viewing the rubber duck; fails_when=the restart cutoff is ignored or revisits bypass the final landmark; why_new=chapter 6 completion moved from discovery count to the rubber-duck interaction; seam=none; no_claim=NPC reveal stands in for physical revisit
-    @Test
-    void chapterSixRestartRequiresViewingTheRubberDuck() {
-        Who admin = fx().admin();
-        Who target = fx().member();
-        prepareAtChapterSix(target.playerId());
-        List<String> places = List.of("gwanghwamun", "gyeongbok", "cheonggye", "namsan", "license", "cardealer");
-        places.forEach(place -> jdbc.update("""
-                INSERT INTO player_place_discoveries(player_id,place_code,discovery_source,source_ref,discovered_at)
-                VALUES (?,?,'VISIT','OLD_ACTIVITY',now()-interval '1 day')
-                ON CONFLICT(player_id,place_code) DO UPDATE SET discovered_at=EXCLUDED.discovered_at
-                """, target.playerId(), place));
-
-        Res restarted = fx().call(admin, "POST",
-                "/api/v1/admin/players/" + target.playerId() + "/main-story/restart",
-                Map.of("chapter", 6, "reason", "6차 탐험 기준 시각 검증"));
-        assertThat(restarted.status()).isEqualTo(200);
-
-        storyProgression.reconcile(target.playerId());
-        assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?",
-                String.class, target.playerId())).isEqualTo("ACTIVE");
-        assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?",
-                String.class, target.playerId())).isEqualTo("CLUE_JAMSIL");
-
-        places.forEach(place -> placeDiscovery.revealFromNpc(target.playerId(), place, "qa-revisit"));
-        storyProgression.reconcile(target.playerId());
-        assertThat(jdbc.queryForObject("SELECT status FROM main_story_progress WHERE player_id=?",
-                String.class, target.playerId())).isEqualTo("ACTIVE");
-
-        storyProgression.viewedRubberDuck(target.playerId());
-        assertThat(jdbc.queryForObject("SELECT current_step FROM main_story_progress WHERE player_id=?",
-                String.class, target.playerId())).isEqualTo("PLAY_HOMERUN_DERBY");
-    }
-
     // Value: protects=Funnel counts recent non-admin starters per completed step and current step; fails_when=cohort window, admin exclusion or step timing breaks; why_new=funnel endpoint is new; seam=none; no_claim=step order across chapters
     @Test
     void funnelCountsRecentNonAdminStartersByStep() {
@@ -358,6 +287,9 @@ class AdminMainStoryApiTest {
         assertThat((String) inspect.body().get("nextAction")).contains("TRY_FISHING");
         Map<String, Object> evidence = (Map<String, Object>) inspect.body().get("evidence");
         assertThat((List<Object>) evidence.get("stepCompletions")).hasSize(3);
+        // 콘텐츠 스탬프는 2026-11-06 에 없앴다: 응답에 여권 칸 · 증빙이 없다 (admin/StoryOps.jsx 도 읽지 않음)
+        assertThat(inspect.body()).doesNotContainKey("passport");
+        assertThat(evidence).doesNotContainKey("passportEntries");
         assertThat((Map<String, Object>) inspect.body().get("flags")).containsEntry("ACT4", true).containsEntry("FINALE_COMPLETION", true);
         assertThat(api().send("GET", "/api/v1/admin/main-story/flags", null, admin.cookie()).body()).containsEntry("PROLOGUE", true);
 

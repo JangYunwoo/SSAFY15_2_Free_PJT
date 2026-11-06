@@ -2,7 +2,6 @@ package com.ssafy.seoulisland.admin;
 
 import com.ssafy.seoulisland.business.BusinessService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
-import com.ssafy.seoulisland.story.ContentPassportService;
 import com.ssafy.seoulisland.story.FinaleService;
 import com.ssafy.seoulisland.story.MainStoryCampaign;
 import com.ssafy.seoulisland.story.StoryActGates;
@@ -20,16 +19,17 @@ import org.springframework.transaction.annotation.Transactional;
  * 2번작업 9단계 — 관리자 메인 스토리 운영.
  *
  * <ul>
- *   <li>{@link #inspect}: 지금 막 · 단계, 막힌 이유(여권 · 사업 · 최종 자격), 증빙 원장 id, 예상 다음 행동, 막별 스위치</li>
+ *   <li>{@link #inspect}: 지금 막 · 단계, 막힌 이유(사업 · 최종 자격), 증빙 원장 id, 예상 다음 행동, 막별 스위치</li>
  *   <li>{@link #move}: 특정 단계 재시작 · 단계 이동. 보상은 주지도 회수하지도 않는다 (받은 보상 기록은 남겨 다시 받지 않게 한다).
  *       이미 그 자리면 아무것도 바꾸지 않고 감사 로그도 남기지 않는다 (멱등).</li>
  * </ul>
  *
- * <p>조회는 사용자가 화면을 열 때와 같은 정리(여권 소급 인정 · 활동일 동기화 · 자격을 채운 5막 → 피날레)를 함께 한다.
+ * <p>조회는 사용자가 피날레 화면을 열 때와 같은 정리(캠페인 행 · 활동일 동기화 · 자격을 채운 5막 → 피날레)를 함께 한다.
+ * 콘텐츠 스탬프(여권)는 2026-11-06 에 없앴다 — 응답에 passport 칸이 없다.
  */
 @Service
 public class AdminStoryOpsService {
-    /** 1~6장의 지금 유효한 단계 순서 (StoryProgressionService 전이와 같다). */
+    /** 1~6장의 마지막 단계 순서 (옛 메인 스토리 전이 순서 · 관리자 이동 · 검토 모드가 쓴다). */
     static final Map<Integer, List<String>> CHAPTER_STEPS = Map.of(
             1, List.of("ARRIVE_GWANGHWAMUN", "REUNION_TALK", "TOUR_GWANGHWAMUN", "OPEN_MAP", "WALK_TO_HONGDAE",
                     "TALK_TO_LOCAL"),
@@ -46,16 +46,14 @@ public class AdminStoryOpsService {
 
     private final JdbcClient db;
     private final AdminAuditLog audit;
-    private final ContentPassportService passport;
     private final FinaleService finale;
     private final BusinessService business;
     private final StoryActGates gates;
 
-    public AdminStoryOpsService(JdbcClient db, AdminAuditLog audit, ContentPassportService passport, FinaleService finale,
+    public AdminStoryOpsService(JdbcClient db, AdminAuditLog audit, FinaleService finale,
             BusinessService business, StoryActGates gates) {
         this.db = db;
         this.audit = audit;
-        this.passport = passport;
         this.finale = finale;
         this.business = business;
         this.gates = gates;
@@ -69,10 +67,8 @@ public class AdminStoryOpsService {
     public Map<String, Object> inspect(UUID playerId) {
         Progress p = progress(playerId, false);
         if (p == null) throw new ApiProblem(404, "MAIN_STORY_NOT_FOUND", "메인 스토리 진행 기록이 없습니다.");
-        var pp = passport.get(playerId);
-        String act = pp.act();
-        var q = finale.evaluate(playerId);
-        act = "COMPLETED".equals(p.status()) ? q.act() : act; // 5막 → 피날레는 evaluate 가 넘긴다
+        var q = finale.evaluate(playerId); // 6장 완료 계정의 캠페인 행 · 3막 → 4막 · 5막 → 피날레는 evaluate 가 넘긴다
+        String act = MainStoryCampaign.actOf(p.chapter(), p.status(), campaignAct(playerId));
         var biz = business.summary(playerId);
 
         List<Map<String, Object>> blockers = new ArrayList<>();
@@ -80,10 +76,6 @@ public class AdminStoryOpsService {
         String nextAct = nextAct(act);
         if (nextAct != null && !gates.allowsEntry(nextAct))
             blockers.add(blocker("ACT_FLAG_OFF", nextAct + " 신규 진입 스위치가 꺼져 있어 지금 막에 머뭅니다."));
-        if ("ACT3".equals(act)) {
-            pp.items().stream().filter(i -> i.required() && !i.done())
-                    .forEach(i -> blockers.add(blocker("PASSPORT:" + i.code(), i.areaTitle() + " · " + i.title())));
-        }
         if ("ACT4".equals(act)) {
             if (biz.sector() == null) blockers.add(blocker("BUSINESS_NOT_REGISTERED", "사업을 아직 등록하지 않았어요."));
             else if (!biz.storyGoalMet())
@@ -100,12 +92,11 @@ public class AdminStoryOpsService {
         out.put("step", p.step());
         out.put("act", act);
         out.put("actTitle", "FREE_PLAY".equals(act) ? "자유 플레이" : MainStoryCampaign.act(act).title());
-        out.put("epilogueChallenge", pp.epilogueChallenge());
-        out.put("passport", Map.of("done", pp.requiredDone(), "total", pp.requiredTotal(), "complete", pp.complete()));
+        out.put("epilogueChallenge", epilogueChallenge(playerId));
         out.put("business", biz);
         out.put("finale", Map.of("eligibleAct", q.eligibleAct(), "qualified", q.qualified(), "conditions", q.conditions()));
         out.put("blockers", blockers);
-        out.put("nextAction", nextAction(p, act, pp.nextGoal(), biz, q));
+        out.put("nextAction", nextAction(p, act, biz, q));
         out.put("evidence", evidence(playerId));
         out.put("flags", gates.describe());
         out.put("moveTargets", Map.of("chapters", CHAPTER_STEPS, "acts", CAMPAIGN_ACTS));
@@ -227,11 +218,6 @@ public class AdminStoryOpsService {
                  WHERE player_id=? ORDER BY completed_at
                 """).param(playerId).query((rs, n) -> row("chapter", rs.getInt(1), "step", rs.getString(2),
                         "at", iso(rs.getTimestamp(3)), "evidence", rs.getString(4))).list());
-        m.put("passportEntries", db.sql("""
-                SELECT item_code,evidence_type,evidence_id,completed_at FROM player_passport_entries
-                 WHERE player_id=? ORDER BY completed_at
-                """).param(playerId).query((rs, n) -> row("item", rs.getString(1), "type", rs.getString(2),
-                        "id", rs.getString(3), "at", iso(rs.getTimestamp(4)))).list());
         m.put("rewardClaims", db.sql("""
                 SELECT reward_code,reward_type,business_operation_id::text,claimed_at FROM main_story_reward_claims
                  WHERE player_id=? ORDER BY claimed_at
@@ -240,12 +226,11 @@ public class AdminStoryOpsService {
         return m;
     }
 
-    private static String nextAction(Progress p, String act, ContentPassportService.NextGoal next,
-            BusinessService.Summary biz, FinaleService.Qualification q) {
+    private static String nextAction(Progress p, String act, BusinessService.Summary biz, FinaleService.Qualification q) {
         if ("PAUSED".equals(p.status())) return "관리자가 메인 미션을 다시 켜야 진행할 수 있어요.";
         if (!"COMPLETED".equals(p.status())) return p.chapter() + "장 " + p.step() + " 단계를 서버 기록으로 채우기";
         return switch (act) {
-            case "ACT3" -> next == null ? "스탬프 완성 — 다음 접속 때 4막으로" : "스탬프 칸 채우기: " + next.title();
+            case "ACT3" -> "4막 신규 진입 스위치를 켜면 다음 조회 때 4막으로 (콘텐츠 스탬프는 없어짐)";
             case "ACT4" -> biz.sector() == null ? "업종을 골라 사업 등록하기" : "이번 주 계약을 채우고 주간 정산하기";
             case "ACT5" -> q.conditions().stream().filter(c -> !c.met()).findFirst()
                     .map(c -> c.title() + ": " + c.blocker()).orElse("최종 자격 다시 판정하기");
@@ -278,6 +263,11 @@ public class AdminStoryOpsService {
 
     private static String iso(Timestamp t) {
         return t == null ? null : t.toInstant().toString();
+    }
+
+    private boolean epilogueChallenge(UUID playerId) {
+        return db.sql("SELECT epilogue_challenge FROM main_story_campaign WHERE player_id=?").param(playerId).query(Boolean.class)
+                .optional().orElse(false);
     }
 
     String campaignAct(UUID playerId) {

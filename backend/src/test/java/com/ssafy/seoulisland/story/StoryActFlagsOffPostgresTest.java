@@ -20,23 +20,18 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class StoryActFlagsOffPostgresTest {
     @Autowired JdbcTemplate jdbc;
-    @Autowired ContentPassportService passport;
+    @Autowired FinaleService finale;
     @Autowired MainStoryService story;
     @Autowired TransactionTemplate tx;
 
     @Test
-    void act4OffKeepsCompletedPassportInAct3WithRecords() {
+    void act4OffKeepsAClearedAccountInAct3() {
         UUID p = player();
         jdbc.update("""
                 INSERT INTO main_story_progress(player_id,enrollment_type,status,current_chapter,max_reached_chapter,current_step,completed_at)
                 VALUES (?,'NEW_ACCOUNT','COMPLETED',6,6,'COMPLETED',now())
                 """, p);
-        jdbc.update("""
-                INSERT INTO player_passport_entries(player_id,item_code,evidence_type,evidence_id)
-                SELECT ?,code,'TEST',code FROM content_passport_items WHERE required
-                """, p);
-        var view = tx.execute(s -> passport.get(p));
-        assertThat(view.complete()).isTrue();
+        tx.executeWithoutResult(s -> finale.evaluate(p));
         assertThat(jdbc.queryForObject("SELECT act FROM main_story_campaign WHERE player_id=?", String.class, p)).isEqualTo("ACT3");
     }
 
