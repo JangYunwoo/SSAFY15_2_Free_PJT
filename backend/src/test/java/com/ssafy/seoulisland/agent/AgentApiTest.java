@@ -165,4 +165,71 @@ class AgentApiTest {
         List<Map<String, Object>> measured = (List<Map<String, Object>>) metrics.body().get("agents");
         assertThat(measured).anySatisfy(x -> assertThat(x).containsKeys("humanLikeScore", "chat", "decisions", "activity"));
     }
+
+    @Test
+    @DisplayName("관리자는 실제 유저의 접속·장소·콘텐츠 패턴을 개인정보 없이 보고 에이전트 계정은 표본에서 제외한다")
+    void 실제_유저_행동패턴() {
+        String admin = api().newSession();
+        UUID adminPlayer = player(admin);
+        jdbc.update("UPDATE accounts SET role='ADMIN' WHERE id=(SELECT account_id FROM players WHERE id=?)", adminPlayer);
+        long before = number(api().send("GET", "/api/v1/admin/agents/human-patterns?days=30", null, admin), "eligibleUsers");
+
+        String humanCookie = api().newSession();
+        UUID human = player(humanCookie);
+        String agentCookie = login("agenttesta");
+        UUID agent = player(agentCookie);
+        addSessions(human, true);
+        addSessions(agent, false);
+
+        Res response = api().send("GET", "/api/v1/admin/agents/human-patterns?days=30", null, admin);
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.body()).containsKeys("windowDays", "sample", "session", "schedules", "behaviorSignals",
+                "favoritePlaces", "minigames", "transitions", "privacy");
+        assertThat(number(response, "eligibleUsers")).isEqualTo(before + 1);
+        assertThat(response.child("privacy")).containsEntry("identifiersReturned", false)
+                .containsEntry("chatTextRead", false).containsEntry("agentAccountsExcluded", true);
+        assertThat(response.body().toString()).doesNotContain(human.toString()).doesNotContain(agent.toString());
+        assertThat(response.list("behaviorSignals").toString()).contains("minigame").contains("social");
+        assertThat(response.list("favoritePlaces").toString()).contains("WORLD").contains("MINI:kart");
+        assertThat(response.list("transitions").toString()).contains("WORLD").contains("MINI:kart");
+    }
+
+    private UUID player(String cookie) {
+        return UUID.fromString((String) api().send("GET", "/api/v1/me", null, cookie).child("player").get("id"));
+    }
+
+    private static long number(Res response, String sampleKey) {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> sample = (Map<String, Object>) response.body().get("sample");
+        return ((Number) sample.get(sampleKey)).longValue();
+    }
+
+    private void addSessions(UUID player, boolean activity) {
+        for (int i = 0; i < 2; i++) {
+            UUID session = UUID.randomUUID();
+            jdbc.update("""
+                    INSERT INTO play_sessions(id,instance_id,player_id,started_at,last_seen_at,ended_at,end_reason)
+                    VALUES (?,?,?,now()-make_interval(hours=>?),now()-make_interval(hours=>?)+interval '10 minutes',
+                            now()-make_interval(hours=>?)+interval '10 minutes','CLOSE')
+                    """, session, UUID.randomUUID(), player, i + 2, i + 2, i + 2);
+            jdbc.update("""
+                    INSERT INTO place_visits(session_id,player_id,place_kind,place_ref,entered_at,left_at)
+                    VALUES (?,?,'WORLD',null,now()-make_interval(hours=>?),now()-make_interval(hours=>?)+interval '5 minutes'),
+                           (?,?,'MINI','kart',now()-make_interval(hours=>?)+interval '5 minutes',now()-make_interval(hours=>?)+interval '10 minutes')
+                    """, session, player, i + 2, i + 2, session, player, i + 2, i + 2);
+        }
+        if (!activity) return;
+        for (int i = 0; i < 2; i++) {
+            jdbc.update("""
+                    INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,submitted_at,score)
+                    VALUES (?,?, 'kart',1,now()-interval '1 hour','ACCEPTED',now()-interval '59 minutes',100)
+                    """, UUID.randomUUID(), player);
+        }
+        for (int i = 0; i < 5; i++) {
+            jdbc.update("""
+                    INSERT INTO island_chat_history(message_id,player_id,public_id,name,place,text,at)
+                    VALUES (?,?,?,'테스트','world','원문은 분석하지 않음',now()-interval '1 hour')
+                    """, UUID.randomUUID(), player, "p" + UUID.randomUUID());
+        }
+    }
 }
