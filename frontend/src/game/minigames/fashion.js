@@ -6,11 +6,12 @@ import { signTexture } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const COLORS = [
-  { k: 'red', n: '빨간', c: '#e8413a' }, { k: 'yellow', n: '노란', c: '#ffd23f' }, { k: 'blue', n: '파란', c: '#2f7fd8' },
-  { k: 'green', n: '초록', c: '#5fc04a' }, { k: 'black', n: '검은', c: '#2a2a2e' }, { k: 'white', n: '하얀', c: '#f4f1ea' }, { k: 'pink', n: '분홍', c: '#f4a6c0' },
+  { k: 'red', nameKey: 'miniFashionColorRed', c: '#e8413a' }, { k: 'yellow', nameKey: 'miniFashionColorYellow', c: '#ffd23f' }, { k: 'blue', nameKey: 'miniFashionColorBlue', c: '#2f7fd8' },
+  { k: 'green', nameKey: 'miniFashionColorGreen', c: '#5fc04a' }, { k: 'black', nameKey: 'miniFashionColorBlack', c: '#2a2a2e' }, { k: 'white', nameKey: 'miniFashionColorWhite', c: '#f4f1ea' }, { k: 'pink', nameKey: 'miniFashionColorPink', c: '#f4a6c0' },
 ];
 const PANTS = ['#3a3f4a', '#4f6fae', '#c9b48a', '#2a2a2e', '#7a5a44'];
 const pick = (a) => a[(Math.random() * a.length) | 0];
@@ -37,7 +38,8 @@ function force(o, c) {
   else o.top = c.color;
 }
 const colorOf = (k) => COLORS.find((c) => c.k === k);
-const condName = (c) => (c.cat === 'glasses' ? '선글라스' : `${colorOf(c.color).n} ${{ hat: '모자', bag: '가방', top: '옷' }[c.cat]}`);
+const condName = (c) => (c.cat === 'glasses' ? i18n.t('miniFashionGlasses')
+  : i18n.t('miniFashionItem', { color: i18n.t(colorOf(c.color).nameKey), item: i18n.t({ hat: 'miniFashionHat', bag: 'miniFashionBag', top: 'miniFashionTop' }[c.cat]) }));
 const condIcon = (c) => ({ hat: '🧢', glasses: '🕶️', bag: '🎒', top: '👕' }[c.cat]);
 
 // 아바타에 소품 달기 (단위 s = 키/22 픽셀)
@@ -77,7 +79,7 @@ export class FashionGame extends MiniGame {
     this.lights({ pos: [-5, 14, 10], size: 14 });
     this.tileGround(30, 14, (x, y) => (y >= 5 && y <= 8 ? 'road' : 'plaza'), 77).position.z = 0;
     // 빨간 벽돌 공장을 고친 카페·팝업 가게들 (성수동 느낌)
-    const shops = [['#a8452f', '카페'], ['#3a3f4a', 'POP-UP'], ['#b5563a', '편집숍'], ['#f2efe6', '갤러리'], ['#9a3f2b', '베이커리'], ['#2f6f5a', 'POP-UP']];
+    const shops = [['#a8452f', '카페'], ['#3a3f4a', 'POP-UP'], ['#b5563a', '편집숍'], ['#f2efe6', '갤러리'], ['#9a3f2b', '베이커리'], ['#2f6f5a', 'POP-UP']]; // signTexture( 간판 글자 — 3D 세계 장식이라 번역하지 않음
     shops.forEach(([c, name], i) => {
       const x = -12.5 + i * 5, h = 3 + (i % 3) * 0.7;
       box(4.6, h, 2.6, c, x, h / 2, -4.6, s);
@@ -123,7 +125,7 @@ export class FashionGame extends MiniGame {
     let conds = [one()];
     if (lvl >= 6 && Math.random() < 0.6) { let c2; do c2 = one(); while (c2.cat === conds[0].cat); conds.push(c2); }
     this.mission = { conds, t: 0, target: null, pendingIn: 1 + ((Math.random() * 3) | 0), done: false };
-    this.missionEl.innerHTML = `<small>📸 이 옷차림을 찾아 찰칵!</small><div>${conds.map((c) => `<span class="chip">${condIcon(c)} ${c.color ? `<i style="background:${colorOf(c.color).c}"></i>` : ''}${condName(c)}</span>`).join('<b>+</b>')}</div>`;
+    this.missionEl.innerHTML = `<small>${i18n.t('miniFashionFind')}</small><div>${conds.map((c) => `<span class="chip">${condIcon(c)} ${c.color ? `<i style="background:${colorOf(c.color).c}"></i>` : ''}${condName(c)}</span>`).join('<b>+</b>')}</div>`;
     this.missionEl.classList.remove('pop'); void this.missionEl.offsetWidth; this.missionEl.classList.add('pop');
   }
 
@@ -169,12 +171,12 @@ export class FashionGame extends MiniGame {
       this.snaps++; this.combo++; this.maxCombo = Math.max(this.maxCombo, this.combo);
       const pts = 10 * this.mission.conds.length + (quick ? 5 : 0) + Math.min(this.combo, 5);
       this.score += pts;
-      sfx.gold(); this.float(pos, quick ? `찰칵! 빠르다! +${pts}` : `찰칵! +${pts}`, 'gold');
+      sfx.gold(); this.float(pos, i18n.t(quick ? 'miniFashionSnapFast' : 'miniFashionSnap', { pts }), 'gold');
       setTimeout(() => { if (this.state === 'play') this.newMission(); }, 700);
     } else {
       this.wrongs++;
       sfx.miss();
-      this.hurt(pos, '그 옷차림이 아니에요!');
+      this.hurt(pos, i18n.t('miniFashionWrong'));
     }
   }
 
@@ -203,13 +205,20 @@ export class FashionGame extends MiniGame {
         if (p === m.target && !m.done) {
           const other = this.people.find((q) => !q.done && matchesAll(q.o, m.conds) && Math.abs(q.av.root.position.x) < EDGE);
           if (other) m.target = other;
-          else { m.done = true; this.missed++; this.hurt(new THREE.Vector3(p.dir * 6, 2.2, 0), '놓쳤어요!'); setTimeout(() => { if (this.state === 'play') this.newMission(); }, 500); }
+          else { m.done = true; this.missed++; this.hurt(new THREE.Vector3(p.dir * 6, 2.2, 0), i18n.t('miniFashionMissed')); setTimeout(() => { if (this.state === 'play') this.newMission(); }, 500); }
         }
       }
     }
     this.avatar.animate(dt, t, { yaw: Math.PI });
   }
 
-  extraText() { return `찰칵 ${this.snaps || 0}장 · 콤보 ${this.combo || 0}`; }
-  resultRows() { return [['찍은 사진', `${this.snaps}장`], ['빨리 찾음 (4초 안)', `${this.fast}번`], ['잘못 찍음 / 놓침', `${this.wrongs} / ${this.missed}`], ['최대 콤보', `${this.maxCombo}`]]; }
+  extraText() { return i18n.t('miniFashionExtra', { snaps: this.snaps || 0, combo: this.combo || 0 }); }
+  resultRows() {
+    return [
+      [i18n.t('miniFashionRowSnaps'), i18n.t('miniFashionShots', { count: this.snaps })],
+      [i18n.t('miniFashionRowFast'), i18n.t('miniFashionTimes', { count: this.fast })],
+      [i18n.t('miniFashionRowWrong'), `${this.wrongs} / ${this.missed}`],
+      [i18n.t('miniFashionRowCombo'), `${this.maxCombo}`],
+    ];
+  }
 }

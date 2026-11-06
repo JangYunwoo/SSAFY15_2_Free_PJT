@@ -20,11 +20,11 @@ const $ = (id) => document.getElementById(id);
 // ============================================================
 // 팔 각도(라디안)는 화면에서 어깨→손목 방향: 0 = 아래, +π/2 = 화면 오른쪽, ±π = 위 (캐릭터 팔 rotation.z와 같은 기준)
 const POSES = [
-  { id: 'heart', name: '머리 위 하트', icon: '🫶', keys: ['Digit1', 'Numpad1', 'ArrowUp', 'KeyW'], key: '1', how: '두 손을 머리 위에서 모으기', L: 2.95, R: -2.95, prop: 'top' },
-  { id: 'v', name: '브이 만세', icon: '✌️', keys: ['Digit2', 'Numpad2', 'KeyA', 'ArrowLeft'], key: '2', how: '두 팔을 V자로 위로 쭉', L: -2.45, R: 2.45 },
-  { id: 't', name: 'T자 쫙', icon: '🙆', keys: ['Digit3', 'Numpad3', 'KeyD', 'ArrowRight'], key: '3', how: '두 팔을 옆으로 쭉 펴기', L: -Math.PI / 2, R: Math.PI / 2 },
-  { id: 'point', name: '한 팔 포인트', icon: '👉', keys: ['Digit4', 'Numpad4', 'KeyS', 'ArrowDown'], key: '4', how: '한 팔만 대각선 위로', L: -0.2, R: 2.3 },
-  { id: 'chest', name: '가슴 앞 하트', icon: '💗', keys: ['Digit5', 'Numpad5', 'Space'], key: '5', how: '두 손을 가슴 앞에 모으기', front: true, prop: 'chest' },
+  { id: 'heart', nameKey: 'miniKpopPoseHeart', icon: '🫶', keys: ['Digit1', 'Numpad1', 'ArrowUp', 'KeyW'], key: '1', howKey: 'miniKpopHowHeart', L: 2.95, R: -2.95, prop: 'top' },
+  { id: 'v', nameKey: 'miniKpopPoseV', icon: '✌️', keys: ['Digit2', 'Numpad2', 'KeyA', 'ArrowLeft'], key: '2', howKey: 'miniKpopHowV', L: -2.45, R: 2.45 },
+  { id: 't', nameKey: 'miniKpopPoseT', icon: '🙆', keys: ['Digit3', 'Numpad3', 'KeyD', 'ArrowRight'], key: '3', howKey: 'miniKpopHowT', L: -Math.PI / 2, R: Math.PI / 2 },
+  { id: 'point', nameKey: 'miniKpopPosePoint', icon: '👉', keys: ['Digit4', 'Numpad4', 'KeyS', 'ArrowDown'], key: '4', howKey: 'miniKpopHowPoint', L: -0.2, R: 2.3 },
+  { id: 'chest', nameKey: 'miniKpopPoseChest', icon: '💗', keys: ['Digit5', 'Numpad5', 'Space'], key: '5', howKey: 'miniKpopHowChest', front: true, prop: 'chest' },
 ];
 const BPM = 100, BEAT = 60 / BPM;
 const HOLD = 0.4;                   // 몸으로: 이만큼 포즈를 유지하면 성공
@@ -170,11 +170,11 @@ export class KpopGame extends MiniGame {
     const card = document.createElement('div'); card.className = 'kp-card hidden'; o.appendChild(card); this.cardEl = card;
     const ph = document.createElement('div'); ph.className = 'parade-phase kp-phase'; o.appendChild(ph); this.phaseEl = ph;
     const keys = document.createElement('div'); keys.className = 'parade-keys kp-keys';
-    keys.innerHTML = POSES.map((p) => `<div data-p="${p.id}">${this.useCam ? '' : `<b>${p.key}</b>`}${p.icon} ${p.name}</div>`).join(''); // 어떻게 하는지는 포즈 카드에 (아래 줄이 넘치지 않게)
+    keys.innerHTML = POSES.map((p) => `<div data-p="${p.id}">${this.useCam ? '' : `<b>${p.key}</b>`}${p.icon} ${i18n.t(p.nameKey)}</div>`).join(''); // 어떻게 하는지는 포즈 카드에 (아래 줄이 넘치지 않게)
     o.appendChild(keys); this.keysEl = keys;
     const btn = document.createElement('button'); btn.className = 'btn parade-cam-btn';
-    btn.textContent = this.useCam ? '⌨️ 키보드로 하기' : '🕺 몸으로 하기';
-    btn.title = this.useCam ? '카메라를 끄고 숫자키로 해요' : '웹캠 앞에서 몸으로 포즈를 잡아요 (영상은 내 컴퓨터 밖으로 나가지 않아요)';
+    btn.textContent = i18n.t(this.useCam ? 'miniHandSwitchKeyboard' : 'miniBodyLabel');
+    btn.title = i18n.t(this.useCam ? 'miniKpopKeyboardTitle' : 'miniKpopBodyTitle');
     btn.onclick = () => { sfx.click(); btn.blur(); this.setCam(!this.useCam); };
     o.appendChild(btn);
     if (this.useCam) o.appendChild(cam.canvas);
@@ -202,14 +202,14 @@ export class KpopGame extends MiniGame {
   update(dt, t, keys) {
     if (this.camPending && this.state === 'countdown') {
       countdown('📷');
-      this.phaseEl.textContent = '카메라 준비 중… (처음엔 조금 걸려요)';
+      this.phaseEl.textContent = i18n.t('miniKpopCamPreparing');
       this.idle(dt, t); return;
     }
     super.update(dt, t, keys);
   }
   setupHud() {
     super.setupHud();
-    if (this.useCam) miniHud({ hint: '허리 위가 카메라에 다 보이게 서서 — 센터와 같은 포즈를 잡고 잠깐 멈춰요! 내 캐릭터가 내 팔을 따라 해요' });
+    if (this.useCam) miniHud({ hint: i18n.t('miniKpopCamHud') });
   }
   quit() { super.quit(); this.leave(); }
   leave() { this.left = true; cam.stop(); this.chosen = false; }
@@ -220,7 +220,7 @@ export class KpopGame extends MiniGame {
     this.round++;
     let p; do p = POSES[(Math.random() * POSES.length) | 0]; while (p === this.target);
     this.target = p; this.limit = Math.max(LIMIT_MIN, LIMIT0 - (this.round - 1) * 0.12); this.poseT = 0; this.cand = null; this.candT = 0;
-    this.cardEl.innerHTML = `<i>${p.icon}</i><b>${p.name}</b>${this.useCam ? `<small>${p.how}</small>` : ''}<span class="kp-bar"><span></span></span>`;
+    this.cardEl.innerHTML = `<i>${p.icon}</i><b>${i18n.t(p.nameKey)}</b>${this.useCam ? `<small>${i18n.t(p.howKey)}</small>` : ''}<span class="kp-bar"><span></span></span>`;
     this.cardEl.classList.remove('hidden', 'ok', 'bad'); void this.cardEl.offsetWidth; this.cardEl.classList.add('pop');
     sfx.note(880, 0.1, 'square', 0.05);
   }
@@ -229,7 +229,7 @@ export class KpopGame extends MiniGame {
     if (this.state !== 'play' || !this.target) return;
     const pos = this.player.position.clone().add(new THREE.Vector3(0, 2.4, 0));
     if (id !== this.target.id) { // 키보드로 다른 포즈 → 실수
-      this.misses++; this.combo = 0; this.hurt(pos, `${this.target.name}였어요!`); this.endPose(false); return;
+      this.misses++; this.combo = 0; this.hurt(pos, i18n.t('miniKpopWasPose', { name: i18n.t(this.target.nameKey) })); this.endPose(false); return;
     }
     const perf = this.poseT < this.limit * 0.45;
     perf ? this.perfects++ : this.goods++;
@@ -298,7 +298,7 @@ export class KpopGame extends MiniGame {
     this.beat();
     // 몸 포즈 읽기
     const body = this.useCam && cam.running && cam.joints ? readBody(cam.joints, cam.asp) : null;
-    if (this.useCam) cam.label = body?.pose ? `${poseOf(body.pose).icon} ${poseOf(body.pose).name}` : '포즈를 잡아 보세요';
+    if (this.useCam) cam.label = body?.pose ? `${poseOf(body.pose).icon} ${i18n.t(poseOf(body.pose).nameKey)}` : i18n.t('miniKpopStrikePose');
     if (!this.target) {
       this.gapT -= dt;
       if (this.gapT <= 0) this.newPose();
@@ -312,11 +312,11 @@ export class KpopGame extends MiniGame {
       if (this.target) {
         const left = 1 - this.poseT / this.limit;
         this.cardEl.querySelector('.kp-bar span').style.width = `${Math.max(0, left) * 100}%`;
-        this.phaseEl.textContent = this.useCam ? `🎤 포즈! ${this.cand === this.target.id ? '그대로 멈춰요!' : ''}` : '🎤 포즈! 같은 번호를 눌러요';
+        this.phaseEl.textContent = this.useCam ? `${i18n.t('miniKpopPoseNow')} ${this.cand === this.target.id ? i18n.t('miniKpopHoldIt') : ''}` : i18n.t('miniKpopPressNumber');
         this.phaseEl.classList.add('mine');
         if (left <= 0) { // 시간 끝
           this.misses++; this.combo = 0;
-          this.hurt(this.player.position.clone().add(new THREE.Vector3(0, 2.4, 0)), '시간 끝!');
+          this.hurt(this.player.position.clone().add(new THREE.Vector3(0, 2.4, 0)), i18n.t('miniKpopTimeUp'));
           this.endPose(false);
         }
       }
@@ -335,9 +335,15 @@ export class KpopGame extends MiniGame {
   // 등급: 완벽 1, 좋아요 0.7, 실수 0
   accuracy() { const n = this.perfects + this.goods + this.misses; return n ? (this.perfects + this.goods * 0.7) / n : 0; }
   grade() { const a = this.accuracy(); return a >= 0.9 ? 'S' : a >= 0.75 ? 'A' : a >= 0.5 ? 'B' : 'C'; }
-  resultTitle() { return { S: '데뷔 확정!', A: '데뷔 조 합격!', B: '연습생 생활 계속!', C: '다시 도전해요!' }[this.grade()]; }
-  extraText() { return `${this.round || 0}번째 포즈 · 콤보 ${this.combo || 0}`; }
+  resultTitle() { return i18n.t({ S: 'miniKpopGradeS', A: 'miniKpopGradeA', B: 'miniKpopGradeB', C: 'miniKpopGradeC' }[this.grade()]); }
+  extraText() { return i18n.t('miniKpopExtra', { round: this.round || 0, combo: this.combo || 0 }); }
   resultRows() {
-    return [['최고 등급', `${this.grade()} (정확도 ${Math.round(this.accuracy() * 100)}%)`], ['성공한 포즈', `${this.perfects + this.goods}개`], ['완벽 / 좋아요', `${this.perfects} / ${this.goods}`], ['실수·시간 끝', `${this.misses}번`], ['최대 콤보', `${this.maxCombo}`]];
+    return [
+      [i18n.t('miniKpopRowGrade'), i18n.t('miniKpopGradeValue', { grade: this.grade(), pct: Math.round(this.accuracy() * 100) })],
+      [i18n.t('miniKpopRowPoses'), i18n.t('miniKpopCount', { count: this.perfects + this.goods })],
+      [i18n.t('miniKpopRowPerfect'), `${this.perfects} / ${this.goods}`],
+      [i18n.t('miniKpopRowMisses'), i18n.t('miniKpopTimes', { count: this.misses })],
+      [i18n.t('miniKpopRowCombo'), `${this.maxCombo}`],
+    ];
   }
 }
