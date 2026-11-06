@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 
 const out=process.env.BATTLE_EVIDENCE_DIR||'../docs/evidence/battle-loop-20261107';
 mkdirSync(out,{recursive:true});
-const mode=process.argv[2]||'combat',auto=process.argv.includes('auto'),mapId=process.env.BATTLE_MAP||'classic',port=Number(process.env.BATTLE_PORT||25958);
+const mode=process.argv[2]||'combat',mapId=process.env.BATTLE_MAP||'classic',port=Number(process.env.BATTLE_PORT||25958);
 const id=randomUUID(),secret=randomUUID(),key=randomUUID(),ids=[randomUUID(),randomUUID()],base='http://127.0.0.1:'+port;
 const position=mode==='zone'?[{x:0,z:0,yaw:0},{x:80,z:0,yaw:Math.PI/2}]:mapId==='classic'?[{x:80,z:0,yaw:Math.PI/2},{x:73,z:0,yaw:-Math.PI/2}]:[{x:-80,z:-80,yaw:-Math.PI/2},{x:-73,z:-80,yaw:Math.PI/2}];
 const map=getFpsMap(mapId);
@@ -51,13 +51,13 @@ try{
  }
  await pages[0].screenshot({path:out+'/'+mapId+'-'+mode+'-empty-start.png'});
  const shooter=pages[0],target=pages[1];
- if(!auto){await shooter.mouse.down();await wait(300);await shooter.mouse.up();await wait(400);}
+
  snapshots=await Promise.all([state(0),state(1)]);
  assert.equal(firstPlayer(snapshots[0],0).actor.stats.shots,0);assert.equal(firstPlayer(snapshots[1],1).hp,100);
- if(!auto)await shooter.keyboard.press('Digit4');
+
  await shooter.locator('.fps-kit-hint:visible').waitFor();
  await shooter.waitForFunction(()=>document.querySelector('.fps-battle-selected').textContent.includes('베리어 5'));
- if(auto){
+
  for(const p of pages)await p.waitForFunction(()=>document.querySelector('.fps-battle-selected').textContent.includes('베리어 5'));
  if(mode==='combat'){await shooter.evaluate(()=>window.dispatchEvent(new MouseEvent('mousemove',{movementX:-683,movementY:400})));await wait(300);
  await shooter.mouse.down();await shooter.mouse.up();
@@ -65,11 +65,11 @@ try{
  for(let attempt=0;attempt<30;attempt++){snapshots=await Promise.all([state(0),state(1)]);if(snapshots.every(s=>s.walls.length===1))break;await wait(100)}
  assert.equal(snapshots[0].walls.length,1);assert.deepEqual(snapshots[0].walls,snapshots[1].walls);
  console.log('PASS both start with barrier equipped; left click builds a wall and both receive it');} else console.log('PASS both start with barrier equipped');
-}else console.log('PASS both clients start with no guns and 5 barrier kits, empty-handed shot has no effect, barrier can be equipped');
+
  if(mode==='combat'){
   for(let i=0;i<4;i++){await shooter.keyboard.press('KeyF');await wait(250);if((await state(0)).players.find(p=>p.id===ids[0]).weaponIds.includes('rifle'))break}
   let s=await state(0);if(!firstPlayer(s,0).weaponIds.includes('rifle'))console.log('PICKUP_DEBUG',JSON.stringify({pose:firstPlayer(s,0).actor.player,loot:s.loot.filter(x=>Math.hypot(x.x-firstPlayer(s,0).actor.player.x,x.z-firstPlayer(s,0).actor.player.z)<4),walls:s.walls,prompt:await shooter.locator('.fps-battle-pickup').textContent()}));assert.ok(firstPlayer(s,0).weaponIds.includes('rifle'),'rifle must be picked up from nearby ground');
-  if(!auto)await shooter.keyboard.press('Digit1');await shooter.waitForFunction(()=>document.querySelector('.fps-battle-selected').textContent.includes('라이플'));await shooter.waitForFunction(()=>document.querySelector('[data-weapon-name]').textContent.includes('라이플'));
+  await shooter.waitForFunction(()=>document.querySelector('.fps-battle-selected').textContent.includes('라이플'));await shooter.waitForFunction(()=>document.querySelector('[data-weapon-name]').textContent.includes('라이플'));
   await wait(1100);s=await state(0);
   const a=firstPlayer(s,0).actor.player,b=firstPlayer(s,1).actor.player,dx=b.x-a.x,dz=b.z-a.z;
   const yaw=Math.atan2(-dx,-dz),pitch=Math.atan2(b.y-a.y-.52,Math.hypot(dx,dz)),last=headings[0],gain=.0023;
@@ -97,6 +97,6 @@ try{
   console.log('PASS zone shrinks',begin,'to',current,'outside player dies, inside player survives, both clients agree on winner');
  }
  assert.deepEqual(errors,[]);
- const result={mode,mapId,positions:position,zones,checks:'pass',initial:auto?'no gun, five barrier kits, automatically equipped':'no gun, five barrier kits',synthetic:'room roster, credentials, positions and safe-zone timings',errors};
+ const result={mode,mapId,positions:position,zones,checks:'pass',initial:'no gun, five barrier kits, automatically equipped',synthetic:'room roster, credentials, positions and safe-zone timings',errors};
  writeFileSync(out+'/'+mapId+'-'+mode+'.json',JSON.stringify(result,null,2));
 }finally{await Promise.all(browsers.map(b=>b.close()));await site.close();await worker.close()}

@@ -366,6 +366,13 @@ checks:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
     - if [ -f scripts/test-ci-workflow-rules.sh ]; then bash scripts/test-ci-workflow-rules.sh; fi
+    - |
+      if [ -f scripts/fps-master-guard.mjs ]; then
+        node --test scripts/test-fps-master-guard.mjs && node scripts/fps-master-guard.mjs
+      elif [ "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}" = master ] && git cat-file -e HEAD:backend/src/main/java/com/ssafy/seoulisland/survival/BattleFpsBridge.java 2>/dev/null; then
+        echo 'FPS master safety gate is missing from this branch.' >&2
+        exit 1
+      fi
     - if [ -f scripts/test-oracle-fps-deploy.sh ]; then bash scripts/test-oracle-fps-deploy.sh; fi
     - if [ -f scripts/test-nightly-master-promotion.mjs ]; then node --test scripts/test-nightly-master-promotion.mjs; fi
     - if [ -f scripts/test-master-develop-backmerge.mjs ]; then node --test scripts/test-master-develop-backmerge.mjs; fi
