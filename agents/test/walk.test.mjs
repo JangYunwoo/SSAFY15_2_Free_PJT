@@ -47,7 +47,7 @@ for (const card of cards) {
       assert.ok(grid.canWalk(p.x, p.z), `칸 밖 (${p.x}, ${p.z}) t=${t}`);
       const v = Math.hypot(p.x - prev.x, p.z - prev.z) / 0.1;
       assert.ok(v <= (p.car ? CAR_SPEED : p.a === 'run' ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED) + 0.2, `${p.a} 인데 너무 빠름 ${v.toFixed(2)}`);
-      if (p.a === 'walk' || p.car) { walkTicks++; if (!wasWalking) trips++; wasWalking = true; } else { idleTicks++; wasWalking = false; }
+      if (p.a === 'walk' || p.a === 'run' || p.car) { walkTicks++; if (!wasWalking) trips++; wasWalking = true; } else { idleTicks++; wasWalking = false; }
       assert.ok(Number.isFinite(p.y) && Number.isFinite(p.yaw));
       prev = p;
     }

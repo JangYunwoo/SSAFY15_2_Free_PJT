@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCards } from '../card.mjs';
-import { CAR_SPEED, PLAYER_WALK_SPEED, WalkGrid, Wanderer } from '../walk.mjs';
+import { CAR_SPEED, PLAYER_RUN_SPEED, PLAYER_WALK_SPEED, PARK_BEFORE_M, WalkGrid, Wanderer } from '../walk.mjs';
 import { planTrip, nearestStation, CAR_MIN, SUBWAY_MIN } from '../transport.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,14 +46,23 @@ test('연습차: 차 속도로 가고 move 에 car 가 붙으며, 도착하면 �
   const pose = w.step(0.1);
   assert.equal(pose.a, 'sit');
   assert.deepEqual(pose.car, { x: pose.x, z: pose.z, h: pose.yaw, d: true });
-  for (let i = 0; i < 100_000 && w.path; i++) w.step(0.1);
+  let carNulls = 0, lastCarPose = null, walkedLast = false;
+  for (let i = 0; i < 100_000 && w.path; i++) {
+    const p = w.step(0.1);
+    if (p.car === null) carNulls++;
+    if (p.car) lastCarPose = { x: p.x, z: p.z };
+    if (!w.driving && p.a === 'walk') walkedLast = true;
+  }
   assert.equal(w.arrived, far.id);
   assert.equal(w.driving, false, '도착하면 내린다');
+  assert.equal(carNulls, 1, '내릴 때 car:null 을 한 번 보내 차를 치운다');
+  assert.ok(Math.hypot(lastCarPose.x - far.x, lastCarPose.z - far.z) >= PARK_BEFORE_M - 1.5, '목적지 좀 전에 세운다');
+  assert.ok(walkedLast, '코앞에서는 걷는다');
   assert.equal(w.step(0.1).car, undefined);
   const walk = new Wanderer(grid, cards[0], { rng: () => 0.5 });
   assert.ok(walk.walkTo(far, { why: far.id, drive: false }));
   assert.equal(walk.driving, false);
-  assert.equal(walk.speed, PLAYER_WALK_SPEED);
+  assert.equal(walk.speed, PLAYER_RUN_SPEED, '유저처럼 늘 달린다');
 });
 
 test('지하철: 내릴 역 출구로 옮겨 가고 순간이동 알림을 한 번 남긴다', () => {

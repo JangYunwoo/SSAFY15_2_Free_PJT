@@ -138,6 +138,15 @@ export class Life {
       const pick = this.forcedNext; this.forcedNext = null; this.remember(pick);
       return { pick, decisionId: null, why: '관리자 테스트 지시', by: 'admin' };
     }
+    // 팔 만큼 모였으면 계획(2~4시간짜리)을 기다리지 않고 바로 판다 — 계획이 "낚시 → 산책 → 낚시" 면 물고기만 쌓이던 문제
+    const candidates = this.candidates();
+    if (candidates.some((c) => c.id === 'sell')) {
+      this.remember('sell');
+      const why = '팔 만큼 물고기가 모였다';
+      const r = await this.mind('/api/v1/agent/decide', { candidates, rulePick: 'sell', ruleWhy: why,
+        state: { fish: this.fish, sellAt: this.sellAt, mustSell: true }, persona: this.persona() }).catch(() => null);
+      return { pick: 'sell', decisionId: r?.ok ? r.json?.id : null, why, by: 'rule' }; // 관리자 화면에 남기되 선택은 규칙
+    }
     if (!this.plan.length || this.now() >= this.planUntil) await this.makePlan();
     while (this.plan.length) {
       const item = this.plan.shift();

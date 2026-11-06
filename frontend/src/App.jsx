@@ -54,7 +54,7 @@ export default function App() {
       <canvas id="view" ref={canvasRef} tabIndex={0} aria-label={t('canvas')} />
       {/* 다른 주민 이름표 · 말풍선 (엔진이 직접 그림) */}
       <div id="nameTags" ref={tagRef} />
-      <div id="fade" />
+      <div id="fade"><span className="fade-text" aria-live="polite" /></div>
       {(!engine || mode === 'loading') && <LoadingScreen error={error} />}
       {engine && mode === 'title' && <TitleScreen engine={engine} />}
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
