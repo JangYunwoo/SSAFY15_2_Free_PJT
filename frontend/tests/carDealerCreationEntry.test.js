@@ -26,9 +26,9 @@ test('매장 출처는 그림판을 먼저 보여 주고 안내는 필요할 때
   assert.match(garage, /showroom &&[^\n]+❔ \{t\('garageShowroomGuide'\)\}<\/button>/);
 });
 
-test('가구의 기존 작업실 진입점은 유지한다 (옷은 2026-11-06 직접 그리기 제거)', () => {
+test('옷과 가구의 기존 작업실 진입점은 유지한다', () => {
   assert.match(shop, /const itemKind = kind === 'boutique' \? 'top' : kind === 'furniture' \? 'furniture'/);
-  assert.match(shop, /kind=\{itemKind\} onNew=\{itemKind === 'top' \? undefined : \(\) => openStudio\(itemKind\)\}/);
+  assert.match(shop, /kind=\{itemKind\} onNew=\{\(\) => openStudio\(itemKind\)\}/);
 });
 
 test('자동차 거래소는 매장에서 주민 매물을 열고 차고의 팔기는 내 작품으로 바로 이동한다', () => {
