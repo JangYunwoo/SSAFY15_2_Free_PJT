@@ -96,12 +96,12 @@ class AgentSocialPlansApiTest {
                 .isEqualTo("INVALID_TRANSITION");
         assertThat(api().send("POST", "/api/v1/agent/social-plans/" + id + "/status", Map.of("status", "ACTIVE"), c).status()).isEqualTo(403);
         api().send("POST", "/api/v1/agent/social-plans/" + id + "/status", Map.of("status", "ACTIVE"), a);
-        assertThat(api().send("GET", "/api/v1/agent/social-plans/mine", null, b).list("plans")).hasSize(1);
+        assertThat(api().send("GET", "/api/v1/agent/social-plans/mine", null, b).list("plans").toString()).contains(id);
         Res done = api().send("POST", "/api/v1/agent/social-plans/" + id + "/status", Map.of("status", "DONE"), a);
         assertThat(done.body()).containsEntry("status", "DONE");
         assertThat(api().send("POST", "/api/v1/agent/social-plans/" + id + "/status", Map.of("status", "ACTIVE"), a).code())
                 .isEqualTo("INVALID_TRANSITION");
-        assertThat(api().send("GET", "/api/v1/agent/social-plans/mine", null, b).list("plans")).isEmpty();
+        assertThat(api().send("GET", "/api/v1/agent/social-plans/mine", null, b).list("plans").toString()).doesNotContain(id); // 끝난 약속은 빠짐 (c 의 초대는 남음)
         assertThat(api().send("GET", "/api/v1/agent/social-plans/mine", null, api().newSession()).status()).isEqualTo(403);
     }
 
