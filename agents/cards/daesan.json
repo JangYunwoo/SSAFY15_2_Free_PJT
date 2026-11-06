@@ -11,7 +11,6 @@
   "likes": ["casino", "fishing"],
   "casino": "often",
   "wish": "슈퍼카",
-  "commute": { "minute": 30, "backMinutes": 1 },
   "spot": { "x": 6, "z": 4 },
   "look": { "skin": "#f6cba6", "hair": "#3b2416", "shirt": "#ff9f43", "pants": "#4a6fa5" }
 }

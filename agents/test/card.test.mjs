@@ -43,6 +43,7 @@ test('저장소의 카드 3장이 모두 맞다', () => {
   const cards = loadCards(CARDS);
   assert.deepEqual(cards.map((c) => c.nickname).sort(), ['돼산', '와카치카', '와칸다포에버'].sort());
   assert.equal(cards.find((c) => c.nickname === '와칸다포에버').gender, 'f');
+  assert.ok(cards.every((c) => c.commute === undefined), '기본 출퇴근은 고정 시간이 아닌 랜덤');
 });
 
 test('맞는 카드는 문제 없음', () => {
