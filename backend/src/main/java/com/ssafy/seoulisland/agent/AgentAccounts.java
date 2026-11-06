@@ -1,56 +1,131 @@
 package com.ssafy.seoulisland.agent;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/**
- * 어떤 계정이 AI 에이전트 유저인가 (설계 docs/designs/ai-agent-users.md).
- *
- * <p>에이전트는 보통 회원으로 가입 · 로그인한다 (agents/runner.mjs). 서버는 로그인 아이디 목록
- * ({@code app.agents.login-ids}, 쉼표)으로만 알아본다 — 다른 유저에게는 아무 표시도 없다.
- */
+import com.ssafy.seoulisland.mvp.ApiProblem;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/** DB 카드와 기존 설정 목록을 함께 보는 AI 에이전트 계정 저장소. */
 @Component
 public class AgentAccounts {
 
+    private static final Pattern NICKNAME = Pattern.compile("^[^\\p{Cc}\\p{Cf}]{1,8}$");
     private final JdbcClient db;
-    private final List<String> loginIds;
-    private final Map<UUID, Boolean> cache = new ConcurrentHashMap<>();
+    private final JsonMapper json;
+    private final List<String> configuredLoginIds;
+    private final Map<UUID, Boolean> positiveCache = new ConcurrentHashMap<>();
 
-    public AgentAccounts(JdbcClient db,
+    public AgentAccounts(JdbcClient db, JsonMapper json,
             @Value("${app.agents.login-ids:daesan01,wakachika,wakanda4ever}") String loginIds) {
         this.db = db;
-        this.loginIds = Arrays.stream(loginIds.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+        this.json = json;
+        this.configuredLoginIds = Arrays.stream(loginIds.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
     }
 
-    /** 이 플레이어가 에이전트인가 (한 번 확인하면 기억 — 아이디는 바뀌지 않는다) */
+    /** false 는 저장하지 않는다. 관리자가 카드를 추가하면 재시작 없이 바로 에이전트가 될 수 있어야 한다. */
     public boolean isAgent(UUID playerId) {
-        if (playerId == null || loginIds.isEmpty()) {
-            return false;
-        }
-        return cache.computeIfAbsent(playerId, id -> db.sql("""
-                SELECT EXISTS(SELECT 1 FROM players p JOIN auth_identities ai ON ai.account_id = p.account_id
-                WHERE p.id = :id AND ai.provider = 'LOCAL' AND ai.provider_subject IN (:ids))
-                """).param("id", id).param("ids", loginIds).query(Boolean.class).single());
+        if (playerId == null) return false;
+        if (Boolean.TRUE.equals(positiveCache.get(playerId))) return true;
+        boolean found = db.sql("""
+                SELECT EXISTS(
+                  SELECT 1 FROM players p JOIN auth_identities ai ON ai.account_id=p.account_id
+                  WHERE p.id=:id AND ai.provider='LOCAL' AND (
+                    ai.provider_subject IN (:ids) OR EXISTS(
+                      SELECT 1 FROM agent_cards c WHERE c.login_id=ai.provider_subject AND c.enabled
+                    )
+                  )
+                )
+                """).param("id", playerId).param("ids", safeConfiguredIds()).query(Boolean.class).single();
+        if (found) positiveCache.put(playerId, true);
+        return found;
     }
 
-    /** 에이전트 플레이어 (관리자 화면용): playerId · 닉네임 · 지갑 */
+    /** 에이전트 플레이어 (관리자 화면용). 아직 실행기가 가입하지 않은 카드는 제외된다. */
     public List<Map<String, Object>> players() {
-        if (loginIds.isEmpty()) {
-            return List.of();
-        }
         return db.sql("""
-                SELECT p.id, p.nickname, p.coin_balance FROM players p JOIN auth_identities ai ON ai.account_id = p.account_id
-                WHERE ai.provider = 'LOCAL' AND ai.provider_subject IN (:ids) ORDER BY p.nickname
-                """).param("ids", loginIds).query((rs, i) -> Map.<String, Object>of(
+                SELECT p.id,p.nickname,p.coin_balance FROM players p
+                JOIN auth_identities ai ON ai.account_id=p.account_id
+                WHERE ai.provider='LOCAL' AND (
+                  ai.provider_subject IN (:ids) OR EXISTS(
+                    SELECT 1 FROM agent_cards c WHERE c.login_id=ai.provider_subject AND c.enabled
+                  )
+                ) ORDER BY p.nickname
+                """).param("ids", safeConfiguredIds()).query((rs, i) -> Map.<String, Object>of(
                 "playerId", rs.getObject("id", UUID.class),
                 "nickname", rs.getString("nickname"),
                 "coins", rs.getLong("coin_balance"))).list();
+    }
+
+    /** 실행기가 읽을 활성 카드. 비밀번호나 세션 정보는 들어 있지 않다. */
+    public List<Map<String, Object>> cards(UUID requester) {
+        requireAgent(requester);
+        return db.sql("SELECT card::text FROM agent_cards WHERE enabled ORDER BY created_at,login_id")
+                .query(String.class).list().stream().map(this::readCard).toList();
+    }
+
+    /** 관리자 화면의 간단한 선택값으로 완전한 실행기 카드를 만든다. */
+    public Map<String, Object> createCard(String nickname, String gender, String personality) {
+        String nick = nickname == null ? "" : nickname.strip();
+        if (!NICKNAME.matcher(nick).matches()) throw new ApiProblem(400, "INVALID_NICKNAME", "닉네임은 1~8글자입니다.");
+        if (!List.of("m", "f").contains(gender)) throw new ApiProblem(400, "INVALID_GENDER", "성별은 m 또는 f 입니다.");
+        String type = personality == null ? "steady" : personality;
+        Map<String, Object> preset = preset(type);
+        String loginId = "agent" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        Map<String, Object> card = new LinkedHashMap<>();
+        card.put("loginId", loginId);
+        card.put("nickname", nick);
+        card.put("gender", gender);
+        card.putAll(preset);
+        card.put("spot", Map.of("x", 0, "z", 0));
+        card.put("look", "f".equals(gender)
+                ? Map.of("skin", "#e8b48a", "hair", "#6b4226", "shirt", "#ff8fa3", "pants", "#ffffff")
+                : Map.of("skin", "#f6cba6", "hair", "#3b2416", "shirt", "#7bc8f6", "pants", "#4a6fa5"));
+        try {
+            db.sql("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?, ?, CAST(? AS jsonb))")
+                    .params(loginId, nick, json.writeValueAsString(card)).update();
+        } catch (DataIntegrityViolationException e) {
+            throw new ApiProblem(409, "ALREADY_EXISTS", "이미 쓰고 있는 닉네임입니다.");
+        }
+        return Map.of("loginId", loginId, "nickname", nick, "card", card);
+    }
+
+    private Map<String, Object> preset(String type) {
+        return switch (type) {
+            case "lively" -> Map.of("summary", "활발한 수다쟁이", "talk", 80, "speech", "밝은 반말", "risk", 75, "saving", 25,
+                    "stats", Map.of("life", 35, "story", 35, "minigame", 50, "social", 70, "explore", 55),
+                    "likes", List.of("minigame", "chat"), "casino", "sometimes", "wish", "친구 많이 만들기");
+            case "racer" -> Map.of("summary", "승부를 좋아하는 레이서", "talk", 35, "speech", "짧은 반말", "risk", 65, "saving", 45,
+                    "stats", Map.of("life", 20, "story", 35, "minigame", 75, "social", 30, "explore", 60),
+                    "likes", List.of("kart", "minigame"), "casino", "rarely", "wish", "레이싱 1등");
+            case "steady" -> Map.of("summary", "차분한 생활인", "talk", 45, "speech", "부드러운 존댓말", "risk", 25, "saving", 75,
+                    "stats", Map.of("life", 65, "story", 55, "minigame", 25, "social", 40, "explore", 45),
+                    "likes", List.of("farming", "home"), "casino", "rarely", "wish", "포근한 집");
+            default -> throw new ApiProblem(400, "INVALID_PERSONALITY", "성격은 lively · racer · steady 중 하나입니다.");
+        };
+    }
+
+    private void requireAgent(UUID playerId) {
+        if (!isAgent(playerId)) throw new ApiProblem(403, "NOT_AN_AGENT", "에이전트 계정만 쓸 수 있습니다.");
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> readCard(String raw) {
+        return json.readValue(raw, Map.class);
+    }
+
+    private List<String> safeConfiguredIds() {
+        return configuredLoginIds.isEmpty() ? List.of("__no_configured_agent__") : configuredLoginIds;
     }
 }

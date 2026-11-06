@@ -31,18 +31,23 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 public class AgentController {
 
     private final AgentMind mind;
+    private final AgentAccounts accounts;
     private final HumanBehaviorAnalysis behavior;
     private final AdminGuard admins;
     private final AdminAuditLog audit;
 
-    public AgentController(AgentMind mind, HumanBehaviorAnalysis behavior, AdminGuard admins, AdminAuditLog audit) {
+    public AgentController(AgentMind mind, AgentAccounts accounts, HumanBehaviorAnalysis behavior, AdminGuard admins, AdminAuditLog audit) {
         this.mind = mind;
+        this.accounts = accounts;
         this.behavior = behavior;
         this.admins = admins;
         this.audit = audit;
     }
 
     public record ResultRequest(String result) {
+    }
+
+    public record CreateAgentRequest(String nickname, String gender, String personality, String reason) {
     }
 
     @PostMapping("/api/v1/agent/journal")
@@ -63,6 +68,22 @@ public class AgentController {
     @GetMapping("/api/v1/agent/control")
     public Map<String, Object> control(@CurrentPlayer PlayerPrincipal me) {
         return mind.consumeControl(me.playerId());
+    }
+
+    @GetMapping("/api/v1/agent/cards")
+    public Map<String, Object> cards(@CurrentPlayer PlayerPrincipal me) {
+        return Map.of("cards", accounts.cards(me.playerId()));
+    }
+
+    @AdminWrite("AGENT_CREATE")
+    @PostMapping("/api/v1/admin/agents")
+    public Map<String, Object> create(@CurrentPlayer PlayerPrincipal me, @RequestBody CreateAgentRequest req) {
+        admins.require(me.accountId());
+        String reason = req == null || req.reason() == null ? "" : req.reason().strip();
+        if (reason.length() < 2 || reason.length() > 500) throw new com.ssafy.seoulisland.mvp.ApiProblem(400, "INVALID_REASON", "사유는 2~500자입니다.");
+        Map<String, Object> result = accounts.createCard(req.nickname(), req.gender(), req.personality());
+        audit.record(me.playerId(), "AGENT_CREATE", "AGENT_CARD", result.get("loginId"), reason, result);
+        return result;
     }
 
     @AdminWrite("AGENT_CONTROL")
