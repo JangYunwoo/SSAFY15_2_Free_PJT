@@ -37,7 +37,7 @@ import { friendNicknameSet, isMapFriend } from './friendMap.js';
 import { CAR_SCALE } from './car.js';
 import { BETTING_STATIONS } from './casinoRouletteInstallation.js';
 import { SEEN_ON_ISLAND } from './islandPresence.js';
-import { EMOTES, emoteSecs, emoteNow } from './emotes.js';
+import { EMOTES, emoteBubbleIsEmoji, emoteSecs, emoteNow } from './emotes.js';
 import { REMOTE_LOD, remoteAnimationInterval, remoteCrowdLod, remoteCrowdPlan, remoteLodAt, remoteTransformInterval } from './remoteLod.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
@@ -145,10 +145,8 @@ export class Others {
   // 주민 차 외형만 바뀜 { residentId, vehicleAssetId, app }. 그 주민이 지금 그 차를 탈 때 · 더 새 리비전일 때만 (RemoteCar.setAppearance)
   appearance(m) { return this.list.get(m?.residentId)?.car.setAppearance(m.vehicleAssetId, m.app) ?? false; }
   chat(id, text) { this.bubble(id, text, BUBBLE_SECS, false); }
-  // 채팅 춤 (emotes.js CHAT_DANCES): 말풍선은 chat 이 띄우고 여기선 몸 동작만
-  dance(id, d) { const r = this.list.get(id); if (r && d) r.emote = { id: d, at: performance.now() }; }
   emote(id, e) {
-    this.bubble(id, EMOTES[e] || '❗', emoteSecs(e), true);
+    this.bubble(id, EMOTES[e] || '❗', emoteSecs(e), emoteBubbleIsEmoji(e));
     const r = this.list.get(id);
     if (r && EMOTES[e]) r.emote = { id: e, at: performance.now() }; // 몸 동작 (character.js emotePose · 서 있을 때만)
   }

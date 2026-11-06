@@ -517,6 +517,7 @@ export default Object.freeze({
   chatEmote_hooray: 'Hooray',
   chatEmote_sad: 'Sad',
   chatEmote_think: 'Hmm',
+  chatEmote_sobad: "She's so bad",
   phoneLoginToUse: 'Sign in to use this',
   phoneTryLater: 'Please try again in a moment',
   phoneFarmSoon: 'Soon',
