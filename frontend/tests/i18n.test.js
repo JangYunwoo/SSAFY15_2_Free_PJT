@@ -144,7 +144,6 @@ test('language selector opens a labelled picker and restores game focus after ch
   assert.match(selector, /<span>\{item.label\}<\/span>/);
   assert.match(selector, /<img src=\{item\.flag\} alt=""/);
   assert.match(selector, /chooseLanguageSelectorPosition/);
-  assert.match(selector, /\.main-story-card/);
   assert.match(selector, /\.mapWrap/);
   assert.match(selector, /new MutationObserver\(observeLayout\)/);
   assert.match(selector, /bounds\?\.width > 0 && bounds\?\.height > 0/);

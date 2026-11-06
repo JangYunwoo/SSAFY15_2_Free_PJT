@@ -6,7 +6,6 @@ import { existsSync } from 'node:fs';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 const phoneSource = readFileSync(new URL('../src/components/Phone.jsx', import.meta.url), 'utf8');
-const story = (snapshot) => { const s = new MainStory({}); s.snapshot = snapshot; return s; };
 
 const mapSearchSource = readFileSync(new URL('../src/components/MapSearch.jsx', import.meta.url), 'utf8');
 
@@ -44,18 +43,16 @@ test('auto move is open from the very start: no story lock in the engine or on t
   assert.match(engineSource, /name: `\$\{nickname\}님 옆` \}, true\)/);
 });
 
-// 1장 레미 찾기: 지도에서 강조된 레미 자리로 길 안내 · 자동 이동 둘 다 고를 수 있음 (다른 곳은 막음)
-test('the first map tutorial offers auto move to Remi as well as route guidance', () => {
+// 지도 길 안내 · 자동 이동은 잠금 없이 고른 장소 그대로 (옛 1장 레미 찾기 잠금은 지움)
+test('map place navigation offers route guidance and auto move without a story lock', () => {
   const place = engineSource.slice(engineSource.indexOf('function startPlaceNavigation('), engineSource.indexOf('function startAutoWalk('));
-  assert.match(place, /storyTutorial && \(!storyTutorial\.ready \|\| storyTutorial\.placeId !== id\)\) return \{ ok: false, reason: 'storyLocked' \}/);
-  assert.match(place, /if \(storyTutorial\) ui\.set\(\{ storyMapTutorial: null \}\)/);
+  assert.doesNotMatch(place, /storyLocked|storyMapTutorial/);
   assert.match(engineSource, /function startNavigation\(id\) \{ return startPlaceNavigation\(id, false\); \}/);
   assert.match(engineSource, /function startAutoWalk\(id\) \{ return startPlaceNavigation\(id, true\); \}/);
   const selected = mapSearchSource.slice(mapSearchSource.indexOf('map-search-selected">'), mapSearchSource.indexOf('{mapPick &&'));
-  assert.doesNotMatch(selected, /!storyTutorial && <button/, '튜토리얼 중에도 자동 이동 단추를 보여 줌');
-  assert.equal((selected.match(/story-map-guide-button/g) || []).length, 2, '길 안내 · 자동 이동 둘 다 강조');
-  assert.match(mapSearchSource, /길 안내나 자동 이동을 시작하세요/);
-  assert.match(engineSource, /「여기로 길 안내」나 「여기로 자동 이동」을 눌러 레미를 찾아가세요/);
+  assert.match(selected, /engine\.startNavigation\(selected\.id\)/);
+  assert.match(selected, /engine\.startAutoWalk\(selected\.id\)/);
+  assert.doesNotMatch(mapSearchSource, /storyMapTutorial|story-map-guide-button/);
 });
 
 test('every garage entry goes through openGarage with no lock', () => {

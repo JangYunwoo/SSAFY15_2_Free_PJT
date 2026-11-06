@@ -1,11 +1,10 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { blockerText } from '../game/housing.js';
 import { isBrowsableProperty, isFarmTowerLot, isOnMapProperty, PROPERTY_CATEGORIES } from '../game/propertyDashboard.js';
 import { FARM_RULES } from '../data/catalog.js';
 import { HOME_RULES, HOUSE_STYLES, ROOF_COLORS, WALL_COLORS, MAX_HOME_LEVEL, homeLevel, houseStyle, isCustomColor, roofHex, wallHex } from '../game/homeSites.js';
-import { mainStory } from '../game/mainStory.js';
 import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 import { englishContent, localizeItemName } from '../i18n/content.js';
 
@@ -100,9 +99,6 @@ export function ColorChips({ label, colors, value, onPick, disabled }) {
 export default function RealtyShop({ engine, player, parcelId, startTab, remote, onClose }) {
   const { t } = useI18n();
   const account = useUi((s) => s.account);
-  const story = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
-  const storyBuy = story?.status === 'ACTIVE' && story.currentChapter === 4 && story.currentStep === 'BUY_FIRST_HOME'
-    && !story.completedSteps?.some((step) => step.stepCode === 'BUY_FIRST_HOME');
   const [tab, setTab] = useState(startTab || 'list'); // 내 집 문 · 내 집 앱은 '내 부동산'부터
   const [filter, setFilter] = useState('ALL');
   const [state, setState] = useState({ loading: true, parcels: [], mine: [], owned: null, error: null });
@@ -156,8 +152,8 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
   useEffect(() => { if (housePlacement) setLook({ style: houseStyle(housePlacement.style), roof: housePlacement.roof, wall: housePlacement.wall }); }, [house?.propertyId, housePlacement?.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const atLimit = (owned.heldProperties ?? mine.length) >= (owned.maxProperties ?? 5);
   const houseShort = HOME_RULES.price - player.coins;
-  const houseLoanAmount = Math.floor(Number(loanAmounts.house) || Math.max(storyBuy ? 100 : 1, houseShort));
-  const houseLoan = !house && !atLimit && (storyBuy || houseShort > 0) && houseLoanAmount >= (storyBuy ? 100 : 1)
+  const houseLoanAmount = Math.floor(Number(loanAmounts.house) || Math.max(1, houseShort));
+  const houseLoan = !house && !atLimit && houseShort > 0 && houseLoanAmount >= 1
     && player.coins + houseLoanAmount >= HOME_RULES.price && houseLoanAmount <= Math.floor(HOME_RULES.price * LOAN_RATE);
   const houseLevel = house?.homeLevel || 1, nextLevel = houseLevel < MAX_HOME_LEVEL ? homeLevel(houseLevel + 1) : null;
   // 옮기기는 지금 모양 · 색 그대로 (외관 바꾸기는 논현 홈데코)
@@ -186,7 +182,6 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
         {housePlacement && <small>{t('realtyRecolorHint')}</small>}
         {!house && <small>{t('realtyPrice')} <i className="coin" />{num(HOME_RULES.price)} · {t('realtyHousePriceAfter', { coins: num(player.coins) })}</small>}
         {!house && atLimit && <small className="realty-blocker">{buyBlocker('PROPERTY_LIMIT_REACHED')}</small>}
-        {storyBuy && !house && <small><b>{t('realtyStoryLoan')}</b></small>}
         {loanFor === 'house' && <small>{t('realtyHouseLoanInfo', { coins: num(player.coins), loan: num(houseLoanAmount) })}</small>}
         {house?.status === 'SUSPENDED' && <small className="realty-blocker">{t('realtySuspendedHouse')}</small>}
         {house && <small>{t('realtyLevel', { level: houseLevel, name: levelName(homeLevel(houseLevel)), room: roomText(homeLevel(houseLevel)) })}{nextLevel
@@ -195,16 +190,16 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
         {house && expanding && nextLevel && <small>{t('realtyExpandCost')} <i className="coin" />{num(nextLevel.price)} · {t('realtyExpandNote')}</small>}
       </span>
       <span className="realty-actions">
-        {!house && (houseLoan || storyBuy) && (loanFor === 'house'
+        {!house && houseLoan && (loanFor === 'house'
           ? <>
             <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor(null)}>{t('shopCancel')}</button>
-            <input type="number" aria-label={t('realtyHouseLoanAria')} min={storyBuy ? 100 : 1} max={Math.floor(HOME_RULES.price * LOAN_RATE)} value={houseLoanAmount}
+            <input type="number" aria-label={t('realtyHouseLoanAria')} min={1} max={Math.floor(HOME_RULES.price * LOAN_RATE)} value={houseLoanAmount}
               onChange={(e) => setLoanAmounts((all) => ({ ...all, house: e.target.value }))} />
             <button type="button" className="btn green" disabled={busy || !houseLoan}
               onClick={() => act(async () => { const r = await engine.buyHomeSiteWithLoan(look, houseLoanAmount); setLoanFor(null); if (r?.ok) onClose(); return r?.ok ? null : r; })}>{t('realtyBorrowBuy', { amount: num(houseLoanAmount) })}</button>
           </>
           : <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor('house')}><i className="coin" />{num(HOME_RULES.price)} · {t('realtyBuyWithLoan')}</button>)}
-        {!house && !houseLoan && !storyBuy && <button type="button" className="btn green" disabled={busy || atLimit || player.coins < HOME_RULES.price}
+        {!house && !houseLoan && <button type="button" className="btn green" disabled={busy || atLimit || player.coins < HOME_RULES.price}
           onClick={() => act(async () => { const r = await engine.buyHomeSite(look); if (r?.ok) onClose(); return r?.ok ? null : r; })}>
           <i className="coin" />{num(HOME_RULES.price)} · {player.coins < HOME_RULES.price ? t('shopNotEnough') : atLimit ? t('realtyLimit') : t('shopBuy')}</button>}
         {house && !housePlacement && <button type="button" className="btn green" disabled={busy || house.status !== 'ACTIVE'} onClick={() => placeHouse(false)}>{t('realtyPlace')}</button>}
@@ -247,7 +242,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
               {(confirm.requirements?.blockers || []).map((b) => <small key={b} className="realty-blocker">{buyBlocker(b)}</small>)}
             </span>
             <button type="button" className="btn" disabled={busy} onClick={() => setConfirm(null)}>{t('shopCancel')}</button>
-            <button type="button" className="btn green" disabled={busy || storyBuy || confirm.status !== 'AVAILABLE' || (confirm.requirements?.blockers || []).length > 0}
+            <button type="button" className="btn green" disabled={busy || confirm.status !== 'AVAILABLE' || (confirm.requirements?.blockers || []).length > 0}
               onClick={() => act(async () => { const r = await engine.buyHome(confirm.parcelId); if (r?.ok) setConfirm(null); return r; })}>{t('shopBuy')}</button>
           </div>
         )}
@@ -257,16 +252,15 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
           {listings.map((x) => {
             const blockers = x.requirements?.blockers || [], limit = blockers.includes('PROPERTY_LIMIT_REACHED');
             const short = x.price - player.coins;
-            const loanAmount = Math.floor(Number(loanAmounts[x.parcelId]) || Math.max(storyBuy ? 100 : 1, short));
-            const canLoan = x.status === 'AVAILABLE' && !limit && (storyBuy || short > 0) && loanAmount >= (storyBuy ? 100 : 1)
+            const loanAmount = Math.floor(Number(loanAmounts[x.parcelId]) || Math.max(1, short));
+            const canLoan = x.status === 'AVAILABLE' && !limit && short > 0 && loanAmount >= 1
               && player.coins + loanAmount >= x.price && loanAmount <= Math.floor(x.price * LOAN_RATE);
-            if (loanFor === x.parcelId && (canLoan || storyBuy)) return (
+            if (loanFor === x.parcelId && canLoan) return (
               <div key={x.parcelId} className="realty-row loan-confirm">
                 <span className="item-icon">🏦</span>
                 <span className="realty-info"><b>{t('realtyLoanTitle', { name: x.name })}</b>
-                  {storyBuy && <small><b>{t('realtyStoryLoan')}</b></small>}
                   <small>{t('realtyLoanInfo', { coins: num(player.coins), loan: num(loanAmount) })}</small></span>
-                <input type="number" aria-label={t('realtyLoanAria', { name: x.name })} min={storyBuy ? 100 : 1} max={Math.floor(x.price * LOAN_RATE)} value={loanAmount}
+                <input type="number" aria-label={t('realtyLoanAria', { name: x.name })} min={1} max={Math.floor(x.price * LOAN_RATE)} value={loanAmount}
                   onChange={(e) => setLoanAmounts((all) => ({ ...all, [x.parcelId]: e.target.value }))} />
                 <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor(null)}>{t('shopCancel')}</button>
                 <button type="button" className="btn green" disabled={busy || !canLoan} onClick={() => act(async () => { const r = await engine.buyHomeWithLoan(x.parcelId, loanAmount); setLoanFor(null); return r; })}>{t('realtyBorrowBuyShort')}</button>
@@ -284,7 +278,7 @@ export default function RealtyShop({ engine, player, parcelId, startTab, remote,
                   ? <button type="button" className="btn green" disabled={busy || mineRow.status !== 'ACTIVE'} onClick={() => act(() => engine.enterHome(mineRow.spaceId))}>{t('realtyEnter')}</button>
                   : <span className="realty-sold">{t('realtyMineTag')}</span>)
                   : x.status === 'AVAILABLE'
-                    ? (canLoan || storyBuy)
+                    ? canLoan
                       ? <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor(x.parcelId)}><i className="coin" />{num(x.price)} · {t('realtyBuyWithLoan')}</button>
                       : <button type="button" className="btn green" disabled={busy || limit || player.coins < x.price} onClick={() => openConfirm(x.parcelId)}><i className="coin" />{num(x.price)} · {limit ? t('realtyLimit') : player.coins < x.price ? t('shopNotEnough') : t('shopBuy')}</button>
                     : <span className="realty-sold">{x.status === 'SOLD' ? t('realtySoldTag') : t('realtyStoppedTag')}</span>}

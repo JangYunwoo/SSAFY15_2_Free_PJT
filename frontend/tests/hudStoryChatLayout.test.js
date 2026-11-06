@@ -14,9 +14,7 @@ test('chat stays outside the story sidebar · clock heads the top-left column', 
   const menu = hud.indexOf('<HudMenu ', columnStart);
 
   assert.ok(columnStart >= 0 && bang > columnEnd, '편지 ❗ 는 왼쪽 열이 아니라 오른쪽 지도 열');
-  // 왼쪽 위 메인 미션 카드는 없음 · MainStoryCard 는 콘텐츠 스탬프 창(미션 숨김)으로만 뜸
-  assert.doesNotMatch(hud, /<MainStoryCard engine=\{engine\}(?! hideMission)/, '미션 카드로 쓰는 MainStoryCard 는 없음');
-  assert.match(hud, /passportOpen && <MainStoryCard engine=\{engine\} hideMission \/>/, '스탬프 창만');
+  assert.doesNotMatch(hud, /MainStoryCard/, '옛 메인 미션 카드 · 콘텐츠 스탬프 창은 없음');
   assert.ok(chat > columnEnd, 'a tall story/menu must not clip the chat input');
   assert.ok(clock > columnStart && clock < menu, 'time · location card sits above the menu');
   assert.doesNotMatch(hud.slice(columnEnd), /id="clock"/, 'no second bottom-left clock');
@@ -24,7 +22,6 @@ test('chat stays outside the story sidebar · clock heads the top-left column', 
   assert.doesNotMatch(sidebarRule, /overflow:\s*hidden/);
   assert.match(css, /#chatBox\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*18px;/s);
   assert.match(css, /@media \(max-width:\s*760px\)\s*\{\s*#chatBox\s*\{\s*bottom:\s*12px;/);
-  assert.match(css, /\.main-story-card #main-story-card-content\s*\{[^}]*overflow-y:\s*auto;/s);
 });
 
 test('driving exit prompt sits above the speedometer on desktop and mobile', () => {

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
 import * as THREE from 'three';
 import { GANGWON_ISLAND, HX, HZ, NX, NZ, SeoulMap, T, WK, onGangwonIsland } from '../src/game/seoulMap.js';
 import { isSeaFishingShore, isSeaFishingWater, nearestSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
@@ -41,44 +40,6 @@ test('only accepted taps animate the fishing keycap while the mash card is open'
   fishing.run.hookMs = 200;
   fishing.tap();
   assert.equal(animations, 2);
-});
-
-test('a saved story catch starts the market route once after the showcase', async () => {
-  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
-  const setup = engine.slice(engine.indexOf('  let pendingFishMarketGuide'), engine.indexOf('  let seaFishingView'));
-  const update = engine.slice(engine.indexOf('    seaFishing.update(dt, t);'), engine.indexOf('    const inCar =', engine.indexOf('    seaFishing.update(dt, t);')));
-  const snapshot = { status: 'ACTIVE', currentStep: 'TRY_FISHING' };
-  const calls = [], save = { playerId: 'player', member: true, authenticated: true, persist() {} };
-  const { fishing, tick } = runInNewContext(`${setup}
-    function endSeaFishing() { pendingFishMarketGuide = false; calls.push('stop'); }
-    ({ fishing: seaFishing, tick(dt, t) { ${update} } });`, {
-    save, mainStory: { snapshot, noteFishCaught() {} }, calls, world: {}, floaters: {}, S: {},
-    fishingApi: { claim: async () => ({ name: '붕어', lengthCm: 12 }) },
-    guideMainStoryJob: (kind) => calls.push(kind),
-    WorldSeaFishing: class {
-      constructor(_scene, _hud, onCatch) { this.onCatch = onCatch; this.castToken = 1; }
-      update() {}
-    },
-  });
-  await fishing.onCatch({ castId: 'cast' }, {});
-  fishing.phase = 'caught';
-  fishing.showcase = {};
-  tick(0, 0);
-  assert.deepEqual(calls, []);
-  fishing.showcase = null;
-  tick(0, 0);
-  tick(0, 0);
-  assert.deepEqual(calls, ['stop', 'fishing']);
-  const stale = fishing.onCatch({ castId: 'stale' }, {});
-  fishing.castToken++;
-  await stale;
-  tick(0, 0);
-  await fishing.onCatch({ castId: 'next' }, {});
-  snapshot.currentStep = 'TRY_FARMING';
-  tick(0, 0);
-  await fishing.onCatch({ castId: 'ordinary' }, {});
-  tick(0, 0);
-  assert.deepEqual(calls, ['stop', 'fishing']);
 });
 
 test('another player sees the charge, cast and reel as distinct fishing motions', () => {

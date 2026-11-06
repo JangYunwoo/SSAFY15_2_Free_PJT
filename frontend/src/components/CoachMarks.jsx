@@ -1,14 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useUi } from '../game/ui.js';
-import { mainStory } from '../game/mainStory.js';
 import { COACH_STEPS, coachReady, coachSeen, markCoachSeen, bubblePlace } from '../game/coachMarksScript.js';
 
 // 첫 화면 HUD 를 하나씩 짚어 주는 스포트라이트 (coachMarksScript.js)
 export default function CoachMarks({ engine }) {
   const accountId = useUi((s) => s.account?.id || null);
-  const story = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
-  const ready = useUi((s) => coachReady(s, story));
+  const ready = useUi((s) => coachReady(s));
   const [open, setOpen] = useState(false);
   const [i, setI] = useState(0);
   const [rect, setRect] = useState(null);
@@ -31,7 +29,7 @@ export default function CoachMarks({ engine }) {
     setOpen(false); setRect(null);
     engine?.setTutorialDialogOpen(false);
   };
-  // 대상이 화면에 없으면(손님은 미션 카드 없음 등) 그 단계는 건너뜀
+  // 대상이 화면에 없으면 그 단계는 건너뜀
   const next = (from = i + 1) => {
     for (let k = from; k < COACH_STEPS.length; k += 1) {
       if (findTarget(COACH_STEPS[k])) { setI(k); return; }

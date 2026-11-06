@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { useUi, toast } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { mailApi } from '../api/mailApi.js';
-import { mainStory } from '../game/mainStory.js';
 import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 
 // ✉️ 폰 메일함 (회원만, 서버 /api/v1/me/mail)
@@ -115,7 +114,6 @@ function Mailbox({ engine }) {
       setReading(patch);
       sfx.coin(); toast(t('mailClaimed', { amount: Number(r.coins).toLocaleString() }));
       void engine.refreshWallet?.()?.catch?.(() => {});
-      void mainStory.refresh().catch(() => {});
       engine.refreshSocial();
     } catch (e) {
       sfx.miss(); toast(why(e));
