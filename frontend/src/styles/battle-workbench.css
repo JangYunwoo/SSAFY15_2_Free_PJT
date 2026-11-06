@@ -1,90 +1,74 @@
-/* Workshop and practice share the palette; craft comparison rules stay below. */
+@import './battle-ui.css';
 #miniOverlay>.battle-workbench {
   --workbench-safe:max(16px,env(safe-area-inset-top),env(safe-area-inset-bottom));
-  --panel:#fffaea; --chip:#fff3d6; --fg:#6b4f2e; --sub:#795d39; --line:#6b4f2e38;
-  --font:'Jua', 'Gothic A1',sans-serif; --green:#7fcb98; --accent:#f2a73b;
   position:relative; left:auto; top:auto; transform:none; margin:auto;
   width:min(1200px,calc(100% - var(--workbench-safe)*2)); max-height:calc(100dvh - var(--workbench-safe)*2);
   padding:clamp(18px,2.5vw,30px); overflow:auto; pointer-events:auto;
-  background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:28px;
-  font:calc(18px * var(--battle-workbench-scale,1))/1.5 var(--font); text-align:left;
-  box-shadow:0 8px 32px #6b4f2e24; scrollbar-color:#b79b6d var(--chip);
+  font:calc(18px * var(--battle-workbench-scale,1))/1.5 var(--battle-font-body); text-align:left; scrollbar-color:var(--battle-line) var(--battle-surface-soft);
 }
 .battle-workbench [hidden] { display:none!important; }
 .battle-workbench :is(h2,h3,p,button,dd,summary) { overflow-wrap:anywhere; word-break:keep-all; }
-.battle-workbench :is(h2,h3,strong) { color:inherit; font-family:var(--font); font-weight:400; }
-.battle-workbench p,.battle-workbench small { font-family:'Gowun Dodum',sans-serif; }
+.battle-workbench :is(h2,h3,strong) { color:inherit; font-family:var(--battle-font-title); font-weight:400; }
+.battle-workbench p,.battle-workbench small { font-family:var(--battle-font-body); }
 .battle-workbench-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:22px; }
 .battle-workbench-header h2 { margin:6px 0 0; font-size:1.8em; line-height:1.3; }
 .battle-workbench-header .battle-multi-eyebrow { font-size:.8em; }
 .battle-workbench-header nav { display:flex; gap:7px; flex-wrap:wrap; }
-.battle-workbench .btn { margin:0; min-height:48px; padding:.65em .9em; border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--fg); font:1em/1.4 var(--font); box-shadow:0 2px 5px #6b4f2e12; white-space:normal; }
-.battle-workbench .btn:hover { background:var(--chip); border-color:#a36315; }
-.battle-workbench .btn:disabled { opacity:.5; cursor:default; }
-.battle-workbench .btn.battle-workshop-primary { background:linear-gradient(120deg,#ffd780,var(--accent)); color:#5d3d1c; border-color:#b57721; box-shadow:inset 0 1px 0 #fff9,0 3px 0 #b5772155; }
-.battle-workbench .btn.battle-workshop-primary:hover:not(:disabled) { background:#ffce70; }
+.battle-workbench .btn { margin:0; min-height:48px; padding:.65em .9em; font-size:1em; white-space:normal; }
 .battle-workbench-header nav .btn { font-size:.85em; min-height:44px; padding:.6em .8em; }
-.battle-workbench nav [aria-current=page] { background:var(--chip); border:2px solid #a36315; padding:calc(.6em - 1px) calc(.8em - 1px); }
-.battle-workbench :focus-visible { outline:3px solid #9a5d22; outline-offset:4px; }
+.battle-workbench nav [aria-current=page] { padding:calc(.6em - 1px) calc(.8em - 1px); }
 .battle-craft-tabs { display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; }
 .battle-craft-tabs .btn { display:flex; align-items:center; justify-content:center; gap:10px; flex:1 1 8em; }
 .battle-craft-tabs img { width:24px; height:24px; object-fit:contain; }
-.battle-craft-tabs [aria-selected=true] { background:var(--chip); border:2px solid #a36315; }
 .battle-workbench .battle-craft-card {
   display:grid; grid-template-columns:minmax(0,1.65fr) minmax(240px,1fr); align-items:stretch;
   gap:22px; margin:0; padding:0; border:0; border-radius:0; background:none;
 }
-.battle-art-preview { position:relative; display:flex; align-items:center; justify-content:center; margin:0; padding:22px 22px 65px; min-width:0; min-height:320px; border:1px solid var(--line); border-radius:22px; background-color:#fffdf5; background-image:linear-gradient(#6b4f2e08 1px,transparent 1px),linear-gradient(90deg,#6b4f2e08 1px,transparent 1px); background-size:24px 24px; }
+.battle-art-preview { position:relative; display:flex; align-items:center; justify-content:center; margin:0; padding:22px 22px 65px; min-width:0; min-height:320px; border:1px solid var(--battle-line); border-radius:var(--battle-radius-panel); background-color:var(--battle-surface); background-image:linear-gradient(color-mix(in srgb,var(--battle-ink) 3%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--battle-ink) 3%,transparent) 1px,transparent 1px); background-size:24px 24px; }
 .battle-art-preview-canvas { display:block; width:100%; max-height:clamp(200px,32dvh,320px); aspect-ratio:1.6; object-fit:contain; image-rendering:pixelated; }
-.battle-art-preview>img { width:65%; height:210px; object-fit:contain; image-rendering:auto; }
-.battle-art-status { position:absolute; bottom:18px; left:18px; max-width:calc(100% - 36px); padding:7px 12px; border-radius:12px; background:var(--chip); color:var(--sub); font-size:.9em; }
-.battle-art-status[data-saved=true] { background:#dff0d8; color:#315f35; }
+.battle-ui .battle-art-preview>.battle-ui-icon { inline-size:65%; block-size:210px; object-fit:contain; image-rendering:auto; }
+.battle-art-status { position:absolute; bottom:18px; left:18px; max-width:calc(100% - 36px); padding:7px 12px; border-radius:var(--battle-radius-control); background:var(--battle-surface-soft); color:var(--battle-muted); font-size:.9em; }
+.battle-art-status[data-saved=true] { background:var(--battle-selected); color:var(--battle-success); }
 .battle-craft-details { display:flex; flex-direction:column; gap:12px; min-width:0; }
 .battle-craft-details h3 { font-size:1.5em; margin:0; }
-.battle-craft-stats { display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; margin:0 0 5px; padding:18px; border:1px solid var(--line); border-radius:18px; }
-.battle-craft-stats dt { color:var(--sub); font-family:'Gowun Dodum',sans-serif; font-size:.9em; }
+.battle-craft-stats { display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; margin:0 0 5px; padding:18px; }
+.battle-craft-stats dt { color:var(--battle-muted); font-family:var(--battle-font-body); font-size:.9em; }
 .battle-craft-stats dd { text-align:right; margin:0; font-variant-numeric:tabular-nums; }
 .battle-workbench .battle-craft-details>.btn { width:100%; font-size:1em; text-align:center; }
-.battle-craft-legacy { font-size:.85em; color:var(--sub); }
+.battle-craft-legacy { font-size:.85em; color:var(--battle-muted); }
 .battle-craft-legacy summary { min-height:44px; align-content:center; cursor:pointer; }
 .battle-craft-legacy .btn { margin:5px 0; font-size:1em; }
-.battle-workbench .battle-workbench-note { margin:20px 0 0; padding:12px 16px; border-radius:16px; background:var(--chip); color:var(--sub); font-size:.85em; }
+.battle-workbench .battle-workbench-note { margin:20px 0 0; padding:12px 16px; border-radius:var(--battle-radius-panel); background:var(--battle-surface-soft); color:var(--battle-muted); font-size:.85em; }
 .battle-workbench .battle-workbench-intro { margin:0 0 18px; }
-.battle-workbench-note::before { content:'ⓘ'; margin-right:.5em; }
 .battle-practice-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
-.battle-workbench .battle-practice-card { display:flex; flex-direction:column; align-items:stretch; gap:14px; margin:0; padding:20px; border:1px solid var(--line); border-radius:22px; background:#fffdf5; }
+.battle-workbench .battle-practice-card { display:flex; flex-direction:column; align-items:stretch; gap:14px; margin:0; padding:20px; }
 .battle-practice-card>header { display:flex; align-items:center; gap:14px; }
 .battle-practice-card>header>div { min-width:0; }
-.battle-practice-card>header>img { flex:0 0 64px; width:64px; height:64px; padding:8px; background:var(--chip); border-radius:16px; object-fit:contain; }
+.battle-ui .battle-practice-card>header>.battle-ui-icon { flex:0 0 64px; inline-size:64px; block-size:64px; padding:8px; background:var(--battle-surface-soft); border-radius:var(--battle-radius-panel); object-fit:contain; }
 .battle-workbench .battle-practice-card h3 { font-size:1.3em; line-height:1.4; margin:0 0 6px; }
-.battle-workbench .battle-practice-card p { font: .9em/1.65 'Gowun Dodum',sans-serif; margin:0; color:var(--sub); }
-.battle-workbench .battle-practice-card>.btn { width:100%; margin-top:auto; font-size:1em; text-align:center; border-radius:14px; }
-.battle-workbench .battle-practice-card>.btn.battle-workshop-primary { background:linear-gradient(120deg,#ffd780,var(--accent)); color:#5d3d1c; box-shadow:inset 0 1px 0 #fff9,0 3px 0 #b5772155; }
+.battle-workbench .battle-practice-card p { font: .9em/1.65 var(--battle-font-body); margin:0; color:var(--battle-muted); }
+.battle-workbench .battle-practice-card>.btn { width:100%; margin-top:auto; font-size:1em; text-align:center; }
 .battle-practice-card>label { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-.battle-workbench select { min-height:44px; max-width:100%; padding:.5em .7em; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--fg); font:1em var(--font); }
-.battle-practice-coach { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:18px; padding:16px 20px; border:1px solid var(--line); border-radius:18px; }
+.battle-workbench select { min-height:44px; max-width:100%; padding:.5em .7em; border:1px solid var(--battle-line); border-radius:var(--battle-radius-control); background:var(--battle-surface); color:var(--battle-ink); font:1em var(--battle-font-title); }
+.battle-practice-coach { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:18px; padding:16px 20px; border:1px solid var(--battle-line); border-radius:var(--battle-radius-panel); }
 .battle-practice-coach h3 { margin:0; font-size:1.15em; }
-.battle-practice-coach p { margin:0; flex:1; color:var(--sub); font-size:.85em; }
-.battle-workbench-more { margin-top:16px; border-top:1px solid var(--line); padding-top:10px; }
-.battle-workbench-more summary { min-height:44px; align-content:center; cursor:pointer; color:var(--sub); font-size:.85em; }
+.battle-practice-coach p { margin:0; flex:1; color:var(--battle-muted); font-size:.85em; }
+.battle-workbench-more { margin-top:16px; border-top:1px solid var(--battle-line); padding-top:10px; }
+.battle-workbench-more summary { min-height:44px; align-content:center; cursor:pointer; color:var(--battle-muted); font-size:.85em; }
 .battle-workbench-more .btn { margin:8px 8px 0 0; font-size:.85em; }
 body:has(.battle-workbench) #miniHud>.mini-top,body:has(.battle-workbench) #miniHud>.hud-hint,body:has(.battle-workbench) #quitMini { display:none; }
 body:has(.battle-launcher):has(.battle-workbench) #miniOverlay { top:42px; }
 body:has(.battle-launcher) #miniOverlay>.battle-workbench { max-height:calc(100dvh - 42px - var(--workbench-safe)*2); }
-/* Only the battle editor receives this palette; other survival modes share the drawing tool. */
-#miniOverlay>.battle-art-editor { background:#fffaea; color:#6b4f2e; font-family:'Jua', 'Gothic A1',sans-serif; border:1px solid #6b4f2e38; border-radius:28px; }
-.battle-art-editor :is(h2,h3) { font-family:'Jua', 'Gothic A1',sans-serif; color:inherit; font-weight:400; }
-.battle-art-editor :is(p,small) { font-family:'Gowun Dodum',sans-serif; color:#795d39; font-size:16px; }
-.battle-art-editor .blaster-eyebrow { color:#795d39; font-size:14px; letter-spacing:0; font-weight:400; }
+#miniOverlay>.battle-art-editor { font-family:var(--battle-font-title); }
+.battle-art-editor :is(h2,h3) { font-family:var(--battle-font-title); color:inherit; font-weight:400; }
+.battle-art-editor :is(p,small) { font-family:var(--battle-font-body); color:var(--battle-muted); font-size:16px; }
+.battle-art-editor .blaster-eyebrow { color:var(--battle-muted); font-size:14px; letter-spacing:0; font-weight:400; }
 .battle-art-editor .blaster-tools { font-size:16px; }
 .battle-art-editor .blaster-tools label { min-height:44px; }
 .battle-art-editor .blaster-tools input[type=color] { width:44px; height:44px; }
 .battle-art-editor .blaster-tools input[type=range] { min-height:44px; width:130px; }
 .battle-art-editor .blaster-anchor { font-size:14px; }
-.battle-art-editor button { min-height:44px; background:#fff3d6; color:#6b4f2e; border:1px solid #6b4f2e38; border-radius:12px; font-family:'Jua', 'Gothic A1',sans-serif; }
-.battle-art-editor button[aria-pressed=true] { border:2px solid #a36315; background:#ffe2a1; color:#6b4f2e; }
-.battle-art-editor [data-action=start] { background:#f2a73b!important; color:#5d3d1c!important; border-color:#b57721; }
-.battle-art-editor :focus-visible { outline:3px solid #9a5d22; outline-offset:3px; }
+.battle-art-editor button { min-height:44px; }
 @media(max-width:850px) {
   .battle-workbench .battle-craft-card { grid-template-columns:1fr; }
   .battle-art-preview { min-height:230px; }
@@ -94,12 +78,12 @@ body:has(.battle-launcher) #miniOverlay>.battle-workbench { max-height:calc(100d
   .battle-craft-details>.battle-workshop-primary { grid-column:1/-1; }
 }
 @media(max-width:650px) {
-  #miniOverlay>.battle-workbench { font-size:calc(16px * var(--battle-workbench-scale,1)); padding:18px; border-radius:22px; }
+  #miniOverlay>.battle-workbench { font-size:calc(16px * var(--battle-workbench-scale,1)); padding:18px; }
   .battle-workbench-header h2 { font-size:1.6em; }
   .battle-practice-grid { grid-template-columns:1fr; }
   .battle-craft-details { grid-template-columns:1fr; }
   .battle-workbench .battle-practice-card { padding:16px; }
-  .battle-practice-card>header>img { width:48px; height:48px; flex-basis:48px; }
+  .battle-ui .battle-practice-card>header>.battle-ui-icon { inline-size:48px; block-size:48px; flex-basis:48px; }
   .battle-practice-coach { align-items:flex-start; }
   .battle-practice-coach p { flex-basis:100%; }
   .battle-practice-coach .btn { width:100%; }
@@ -108,37 +92,36 @@ body:has(.battle-launcher) #miniOverlay>.battle-workbench { max-height:calc(100d
 @media(prefers-reduced-motion:reduce) { .battle-workbench * { scroll-behavior:auto; transition:none; } }
 
 #miniOverlay>.battle-workbench[data-workshop-tab=craft] { width:min(1120px,calc(100% - var(--workbench-safe)*2)); padding:0; }
-.battle-workbench[data-workshop-tab=craft] .battle-workbench-header { margin:0; padding:18px 24px; }
+.battle-workbench[data-workshop-tab=craft] .battle-workbench-header { margin:0; padding:18px 24px; background:var(--battle-surface-soft); }
 .battle-workbench[data-workshop-tab=craft] .battle-workbench-header h2 { font-size:1.65em; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-utilities { gap:8px; }
-.battle-workbench[data-workshop-tab=craft] .battle-craft-navigation { display:flex; flex-wrap:wrap; gap:6px; padding:0 24px 12px; border-bottom:1px solid var(--line); }
-.battle-workbench[data-workshop-tab=craft] .battle-craft-navigation .btn { min-width:100px; padding:.55em 1em; border-color:transparent; background:transparent; box-shadow:none; font-size:.95em; }
-.battle-workbench[data-workshop-tab=craft] .battle-craft-navigation [aria-current=page] { border:1px solid #d9ad5e; background:#ffdfa0; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-navigation { display:flex; flex-wrap:wrap; gap:6px; padding:0 24px 12px; border-bottom:1px solid var(--battle-line); }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-navigation .btn { min-width:100px; padding:.55em 1em; font-size:.95em; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-comparison { display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.4fr); gap:20px; padding:18px 24px; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-types { min-width:0; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-types>h3 { margin:0 0 12px; font-size:1.3em; line-height:1.4; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-tabs { display:flex; flex-direction:column; gap:10px; margin:0; }
-.battle-workbench[data-workshop-tab=craft] .battle-craft-tabs .btn { display:flex; flex:initial; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; border-radius:16px; background:#fffdf5; text-align:left; }
-.battle-workbench[data-workshop-tab=craft] .battle-craft-tabs [aria-selected=true] { border:2px solid #b98936; padding:13px 15px; background:#fff0c9; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-tabs .btn { display:flex; flex:initial; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; text-align:left; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-tabs [aria-selected=true] { padding:13px 15px; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-type-copy { min-width:0; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-type-copy strong { display:block; font-size:1.2em; }
-.battle-workbench[data-workshop-tab=craft] .battle-craft-tabs small { display:block; margin-top:3px; font-size:.78em; line-height:1.6; color:var(--sub); }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-tabs small { display:block; margin-top:3px; font-size:.78em; line-height:1.6; color:var(--battle-muted); }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-type-numbers { flex-shrink:0; text-align:right; font-size:.95em; font-variant-numeric:tabular-nums; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-panels { min-width:0; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-card { display:flex; flex-direction:column; gap:0; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-preview-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:12px; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-preview-heading h3 { margin:0; font-size:1.3em; line-height:1.4; }
-.battle-workbench[data-workshop-tab=craft] .battle-craft-preview-heading p { margin:0; color:var(--sub); font-size:.78em; }
-.battle-workbench[data-workshop-tab=craft] .battle-art-preview { min-height:206px; padding:16px 16px 52px; border-radius:20px; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-preview-heading p { margin:0; color:var(--battle-muted); font-size:.78em; }
+.battle-workbench[data-workshop-tab=craft] .battle-art-preview { min-height:206px; padding:16px 16px 52px; border-radius:var(--battle-radius-control); }
 .battle-workbench[data-workshop-tab=craft] .battle-art-preview-canvas { max-height:180px; width:90%; }
-.battle-workbench[data-workshop-tab=craft] .battle-art-preview>img { width:75%; height:146px; }
+.battle-workbench[data-workshop-tab=craft] .battle-art-preview>.battle-ui-icon { inline-size:75%; block-size:146px; }
 .battle-workbench[data-workshop-tab=craft] .battle-art-status { bottom:12px; font-size:.78em; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-details { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-actions { display:flex; flex-wrap:wrap; gap:10px; }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-actions>.btn { flex:1 1 8em; min-width:0; font-size:1.1em; text-align:center; }
-.battle-workbench[data-workshop-tab=craft] .battle-craft-details>.btn { align-self:flex-start; width:auto; font-size:.8em; min-height:44px; background:transparent; box-shadow:none; }
-.battle-workbench[data-workshop-tab=craft] .battle-craft-footer { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:12px 24px; border-top:1px solid var(--line); background:#fff6df; }
-.battle-workbench[data-workshop-tab=craft] .battle-craft-footer p { flex:1 1 20em; margin:0; font-size:.78em; color:var(--sub); }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-details>.btn { align-self:flex-start; width:auto; font-size:.8em; min-height:44px; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-footer { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:12px 24px; border-top:1px solid var(--battle-line); background:var(--battle-surface-soft); }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-footer p { flex:1 1 20em; margin:0; font-size:.78em; color:var(--battle-muted); }
 .battle-workbench[data-workshop-tab=craft] .battle-craft-footer .btn { font-size:.85em; }
 .battle-workbench[data-workshop-tab=craft] .battle-workbench-more { margin:0; padding:8px 24px 12px; }
 .battle-workbench[data-workshop-tab=craft] :is(.battle-asset-loading,.battle-error) { margin:12px 24px; }
@@ -157,4 +140,89 @@ body:has(.battle-launcher) #miniOverlay>.battle-workbench { max-height:calc(100d
   .battle-workbench[data-workshop-tab=craft] .battle-craft-comparison { padding:14px 24px; }
   .battle-workbench[data-workshop-tab=craft] .battle-art-preview { min-height:188px; }
   .battle-workbench[data-workshop-tab=craft] .battle-art-preview-canvas { max-height:150px; }
+}
+
+/* The same navigation stays in place while the selected page scrolls. */
+#miniOverlay>.battle-workbench,#miniOverlay>.battle-workbench[data-workshop-tab=craft] {
+  width:min(1200px,calc(100% - var(--workbench-safe)*2)); height:min(900px,calc(100dvh - var(--workbench-safe)*2));
+  display:grid; grid-template-columns:160px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); gap:0 24px; padding:0 24px; overflow:hidden;
+}
+body:has(.battle-launcher) #miniOverlay>.battle-workbench { height:calc(100dvh - 42px - var(--workbench-safe)*2); }
+.battle-workbench>.battle-workbench-header,.battle-workbench[data-workshop-tab=craft]>.battle-workbench-header { grid-column:1/-1; margin:0; padding:24px 0 20px; border-bottom:1px solid var(--battle-line); background:linear-gradient(180deg,var(--battle-surface-soft),var(--battle-surface)); }
+.battle-menu-navigation { display:flex; flex-direction:column; align-items:stretch; gap:10px; min-width:0; padding:24px 18px 24px 0; border-right:1px solid var(--battle-line); }
+.battle-ui .battle-menu-navigation>.btn { display:flex; align-items:center; justify-content:flex-start; gap:.4em; min-width:0; min-height:48px; padding:.7em .8em; text-align:left; font-size:1em; }
+.battle-workbench-content { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; padding:24px 0; scrollbar-color:var(--battle-line) var(--battle-surface-soft); }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-comparison { padding:18px; border:8px solid #8b603b; border-radius:16px; background:linear-gradient(100deg,#725237,#a8794d 45%,#725237); color:#fff8e9; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-types>h3,.battle-workbench[data-workshop-tab=craft] .battle-craft-preview-heading :is(h3,p) { color:#fff8e9; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-preview-heading { padding:10px 14px; border-radius:10px; background:#36543c; }
+.battle-workbench[data-workshop-tab=craft] .battle-art-preview { background-color:#47694d; background-image:linear-gradient(#ffffff20 1px,transparent 1px),linear-gradient(90deg,#ffffff20 1px,transparent 1px); }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-footer { padding:16px 0; margin-top:16px; }
+.battle-workbench[data-workshop-tab=craft] .battle-workbench-more { padding:8px 0 12px; }
+#miniOverlay>.battle-history-r1 { width:min(1200px,calc(100% - max(32px,env(safe-area-inset-left),env(safe-area-inset-right)))); grid-template-columns:160px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; column-gap:24px; padding:0 24px; }
+.battle-history-r1>.battle-round-header { grid-column:1/-1; padding:24px 0 20px; }
+.battle-history-r1>.battle-menu-navigation { grid-row:2/4; }
+.battle-history-r1>.battle-round-content { padding:24px 0; }
+.battle-history-r1>.battle-round-footer { grid-column:2; }
+@media(max-width:800px) {
+  #miniOverlay>.battle-workbench,#miniOverlay>.battle-workbench[data-workshop-tab=craft],#miniOverlay>.battle-history-r1 { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto; padding:0 16px; }
+  .battle-workbench>.battle-workbench-header,.battle-workbench[data-workshop-tab=craft]>.battle-workbench-header,.battle-history-r1>.battle-round-header { padding:18px 0 14px; }
+  .battle-menu-navigation { flex-direction:row; flex-wrap:wrap; gap:8px; padding:14px 0; border-right:0; border-bottom:1px solid var(--battle-line); }
+  .battle-ui .battle-menu-navigation>.btn { flex:1 1 40%; justify-content:center; padding:.55em; }
+  .battle-workbench-content { padding:16px 0; }
+  .battle-history-r1>.battle-menu-navigation { grid-row:auto; }
+  .battle-history-r1>.battle-round-footer { grid-column:1; }
+}
+#miniOverlay>.battle-art-editor { position:relative; inset:auto; transform:none; margin:auto; display:grid; grid-template-columns:160px minmax(0,1fr); gap:24px; width:min(1200px,calc(100% - 32px)); height:min(900px,calc(100dvh - 74px)); max-height:none; padding:0 24px; overflow:hidden; }
+.battle-art-editor>.battle-menu-navigation { height:100%; }
+.battle-editor-body { min-width:0; min-height:0; overflow:auto; padding:24px 0; }
+.battle-editor-body>.btn { width:100%; }
+.battle-editor-body .blaster-paper { background-color:#47694d; }
+@media(max-width:800px) {
+  #miniOverlay>.battle-art-editor { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); gap:0; padding:0 16px; }
+  .battle-art-editor>.battle-menu-navigation { height:auto; }
+  .battle-editor-body { padding:16px 0; }
+}
+
+/* A workbench keeps the drawing mat prominent and tools within reach. */
+.battle-workbench[data-workshop-tab=craft] .battle-craft-comparison {
+  grid-template-columns:minmax(0,1.6fr) minmax(220px,.8fr); gap:18px; padding:22px;
+  border:8px solid #6d4a30; border-radius:18px;
+  background:repeating-linear-gradient(0deg,#785235 0 2px,#936b47 2px 78px,#6d492f 79px 81px);
+  box-shadow:inset 0 0 0 2px #b88c60,inset 0 10px 24px #3a241f40;
+}
+.battle-workbench[data-workshop-tab=craft] .battle-craft-panels { grid-column:1; grid-row:1; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-types { grid-column:2; grid-row:1; padding:16px; border:1px solid #c7ac7d; border-radius:14px; background:#f8f0dd; box-shadow:0 3px 8px #39221638; color:#40392e; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-types>h3 { color:#40392e; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-preview-heading { background:#f9f0dc; border:1px solid #c8ab7c; box-shadow:0 3px 7px #39221638; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-preview-heading :is(h3,p) { color:#40392e; }
+.battle-workbench[data-workshop-tab=craft] .battle-art-preview { min-height:300px; border:6px solid #344e38; box-shadow:0 3px 9px #39221666,inset 0 0 0 1px #b3c1a1; }
+.battle-workbench[data-workshop-tab=craft] .battle-art-preview-canvas { max-height:280px; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-tabs .btn { background:#fbf5e8; }
+.battle-workbench[data-workshop-tab=craft] .battle-craft-tabs [aria-selected=true] { background:#dce8d5; }
+.battle-editor-body>header { margin:0 0 16px; padding:14px 20px; border:1px solid #c6ab7d; border-radius:12px; background:#fcf5e6; box-shadow:0 3px 8px #523b2420; }
+.battle-editor-body>header h2 { margin:3px 0; }
+.battle-editor-body>header p { margin:2px 0 0; }
+.battle-editor-desk { display:grid; grid-template-columns:minmax(0,1fr) minmax(225px,300px); align-items:start; gap:18px; padding:20px; border:8px solid #6d4a30; border-radius:18px; background:repeating-linear-gradient(0deg,#785235 0 2px,#936b47 2px 78px,#6d492f 79px 81px); box-shadow:inset 0 0 0 2px #b88c60; }
+.battle-editor-stage,.battle-editor-controls { min-width:0; }
+.battle-editor-stage .blaster-paper { border:6px solid #344e38; border-radius:10px; background-color:#47694d; background-image:linear-gradient(#ffffff2a 1px,transparent 1px),linear-gradient(90deg,#ffffff2a 1px,transparent 1px); box-shadow:0 4px 10px #38271e77,inset 0 0 0 1px #a5b99b; }
+.battle-editor-stage>.blaster-tools { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0; padding:10px; border-radius:10px; background:#f8f0dd; }
+.battle-editor-controls { display:grid; gap:12px; }
+.battle-editor-group { padding:14px; border:1px solid #c6ab7d; border-radius:12px; background:#f8f0dd; box-shadow:0 3px 8px #39221638; }
+.battle-editor-group h3 { margin:0 0 8px; font-size:1.05em; color:#40392e; }
+.battle-editor-group .blaster-tools { display:flex; flex-wrap:wrap; gap:7px; margin:0; }
+.battle-editor-group .blaster-tools button { flex:1 1 44%; }
+.battle-editor-group .blaster-drawing-help { margin:10px 0 0; font-size:.85em; line-height:1.5; }
+.battle-editor-body>.blaster-start-rule { margin:16px 0 0; }
+.battle-editor-body>.blaster-editor-message { margin:8px 0; }
+@media(max-width:900px) {
+  .battle-editor-desk { grid-template-columns:minmax(0,1fr); }
+  .battle-editor-controls { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:760px) {
+  .battle-workbench[data-workshop-tab=craft] .battle-craft-comparison { grid-template-columns:minmax(0,1fr); padding:14px; }
+  .battle-workbench[data-workshop-tab=craft] .battle-craft-panels,.battle-workbench[data-workshop-tab=craft] .battle-craft-types { grid-column:1; grid-row:auto; }
+  .battle-workbench[data-workshop-tab=craft] .battle-craft-panels { grid-row:1; }
+  .battle-workbench[data-workshop-tab=craft] .battle-art-preview { min-height:210px; }
+  .battle-editor-desk { padding:12px; gap:12px; }
+  .battle-editor-controls { grid-template-columns:minmax(0,1fr); }
 }

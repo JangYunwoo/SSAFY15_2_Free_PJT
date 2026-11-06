@@ -1,0 +1,4382 @@
+{
+  "schema": 1,
+  "id": "laser_scattergun",
+  "sourceGlb": "frontend/public/fps-assets/dongle-laser_scattergun-v1.glb",
+  "reference": "assets/fps/blueprints/laser_scattergun.png",
+  "referenceSha": "13e9a1bc2a73a46594f86325afc508af88fb8373fcbb3920ba78ae2977428dfc",
+  "blend": "assets/fps/dongle-laser_scattergun-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-laser_scattergun-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      289,
+      18,
+      1167,
+      536
+    ]
+  },
+  "secondaryPanels": [
+    [
+      54,
+      661,
+      558,
+      216
+    ],
+    [
+      662,
+      611,
+      210,
+      276
+    ],
+    [
+      959,
+      611,
+      546,
+      299
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      290,
+      260
+    ],
+    "zAtOrigin": -0.6875,
+    "yAtOrigin": 0,
+    "unitsPerPixel": [
+      0.00088,
+      0.00045
+    ],
+    "lowerUnitsPerPixel": 0.00065,
+    "note": "Main side fit to frozen length. Top crystal remains below the fixed sight corridor."
+  },
+  "materials": {
+    "jade": {
+      "color": [
+        0.28,
+        0.43,
+        0.16
+      ],
+      "roughness": 0.42
+    },
+    "cream": {
+      "color": [
+        0.96,
+        0.75,
+        0.55
+      ],
+      "roughness": 0.4
+    },
+    "gold": {
+      "color": [
+        0.72,
+        0.31,
+        0.08
+      ],
+      "metallic": 0.53,
+      "roughness": 0.32
+    },
+    "pink": {
+      "color": [
+        1,
+        0.15,
+        0.45
+      ],
+      "emission": [
+        0.5,
+        0.025,
+        0.14
+      ],
+      "roughness": 0.26
+    },
+    "bright": {
+      "color": [
+        1,
+        0.65,
+        0.76
+      ],
+      "emission": [
+        0.5,
+        0.15,
+        0.2
+      ],
+      "roughness": 0.25
+    }
+  },
+  "partrecipes": {
+    "main jade barrel": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          504,
+          164
+        ],
+        [
+          542,
+          142
+        ],
+        [
+          593,
+          135
+        ],
+        [
+          812,
+          135
+        ],
+        [
+          864,
+          122
+        ],
+        [
+          925,
+          132
+        ],
+        [
+          1005,
+          139
+        ],
+        [
+          1080,
+          157
+        ],
+        [
+          1125,
+          183
+        ],
+        [
+          1145,
+          212
+        ],
+        [
+          1144,
+          279
+        ],
+        [
+          1119,
+          305
+        ],
+        [
+          1082,
+          317
+        ],
+        [
+          1027,
+          311
+        ],
+        [
+          984,
+          323
+        ],
+        [
+          947,
+          349
+        ],
+        [
+          918,
+          374
+        ],
+        [
+          884,
+          387
+        ],
+        [
+          834,
+          388
+        ],
+        [
+          777,
+          378
+        ],
+        [
+          604,
+          382
+        ],
+        [
+          557,
+          364
+        ],
+        [
+          533,
+          341
+        ],
+        [
+          506,
+          317
+        ]
+      ],
+      "depth": 0.1,
+      "bevel": 0.001,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pink chamber": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "pink",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          563,
+          170
+        ],
+        [
+          837,
+          170
+        ],
+        [
+          847,
+          310
+        ],
+        [
+          568,
+          310
+        ]
+      ],
+      "depth": 0.11,
+      "bevel": 0.001,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "barrel cage 640": {
+      "kind": "ring",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "center": [
+        640,
+        239
+      ],
+      "radii": [
+        86,
+        138
+      ],
+      "innerRadii": [
+        58,
+        109
+      ],
+      "depth": 0.035,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "segments": 48,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "band visible side 640": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          615,
+          119
+        ],
+        [
+          655,
+          105
+        ],
+        [
+          674,
+          110
+        ],
+        [
+          661,
+          131
+        ],
+        [
+          647,
+          169
+        ],
+        [
+          644,
+          296
+        ],
+        [
+          655,
+          332
+        ],
+        [
+          670,
+          342
+        ],
+        [
+          658,
+          360
+        ],
+        [
+          630,
+          360
+        ],
+        [
+          610,
+          345
+        ],
+        [
+          600,
+          310
+        ],
+        [
+          602,
+          180
+        ]
+      ],
+      "depth": 0.016,
+      "bevel": 0.001,
+      "x": -0.062,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "barrel cage 773": {
+      "kind": "ring",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "center": [
+        773,
+        239
+      ],
+      "radii": [
+        86,
+        138
+      ],
+      "innerRadii": [
+        58,
+        109
+      ],
+      "depth": 0.035,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "segments": 48,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "band visible side 773": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          748,
+          119
+        ],
+        [
+          788,
+          105
+        ],
+        [
+          807,
+          110
+        ],
+        [
+          794,
+          131
+        ],
+        [
+          780,
+          169
+        ],
+        [
+          777,
+          296
+        ],
+        [
+          788,
+          332
+        ],
+        [
+          803,
+          342
+        ],
+        [
+          791,
+          360
+        ],
+        [
+          763,
+          360
+        ],
+        [
+          743,
+          345
+        ],
+        [
+          733,
+          310
+        ],
+        [
+          735,
+          180
+        ]
+      ],
+      "depth": 0.016,
+      "bevel": 0.001,
+      "x": -0.062,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "receiver cream shell": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          852,
+          174
+        ],
+        [
+          884,
+          162
+        ],
+        [
+          950,
+          164
+        ],
+        [
+          1026,
+          167
+        ],
+        [
+          1084,
+          184
+        ],
+        [
+          1118,
+          206
+        ],
+        [
+          1124,
+          252
+        ],
+        [
+          1107,
+          281
+        ],
+        [
+          1083,
+          293
+        ],
+        [
+          1051,
+          276
+        ],
+        [
+          1024,
+          278
+        ],
+        [
+          992,
+          289
+        ],
+        [
+          972,
+          309
+        ],
+        [
+          943,
+          337
+        ],
+        [
+          917,
+          356
+        ],
+        [
+          886,
+          362
+        ],
+        [
+          855,
+          346
+        ],
+        [
+          840,
+          322
+        ],
+        [
+          838,
+          287
+        ],
+        [
+          841,
+          218
+        ]
+      ],
+      "depth": 0.115,
+      "bevel": 0.001,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper jade flourish": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          851,
+          122
+        ],
+        [
+          901,
+          135
+        ],
+        [
+          939,
+          138
+        ],
+        [
+          1001,
+          141
+        ],
+        [
+          1053,
+          150
+        ],
+        [
+          1092,
+          171
+        ],
+        [
+          1124,
+          200
+        ],
+        [
+          1124,
+          227
+        ],
+        [
+          1105,
+          217
+        ],
+        [
+          1087,
+          201
+        ],
+        [
+          1056,
+          192
+        ],
+        [
+          1020,
+          190
+        ],
+        [
+          973,
+          185
+        ],
+        [
+          934,
+          186
+        ],
+        [
+          897,
+          183
+        ],
+        [
+          866,
+          173
+        ],
+        [
+          850,
+          150
+        ]
+      ],
+      "depth": 0.125,
+      "bevel": 0.001,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock dark border": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          1117,
+          194
+        ],
+        [
+          1150,
+          198
+        ],
+        [
+          1189,
+          188
+        ],
+        [
+          1240,
+          165
+        ],
+        [
+          1280,
+          150
+        ],
+        [
+          1324,
+          139
+        ],
+        [
+          1374,
+          134
+        ],
+        [
+          1413,
+          132
+        ],
+        [
+          1447,
+          144
+        ],
+        [
+          1456,
+          167
+        ],
+        [
+          1444,
+          234
+        ],
+        [
+          1427,
+          325
+        ],
+        [
+          1413,
+          402
+        ],
+        [
+          1406,
+          449
+        ],
+        [
+          1388,
+          468
+        ],
+        [
+          1354,
+          469
+        ],
+        [
+          1318,
+          449
+        ],
+        [
+          1262,
+          411
+        ],
+        [
+          1211,
+          377
+        ],
+        [
+          1170,
+          350
+        ],
+        [
+          1143,
+          333
+        ],
+        [
+          1110,
+          323
+        ]
+      ],
+      "depth": 0.085,
+      "bevel": 0.001,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock jade field": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          1142,
+          211
+        ],
+        [
+          1184,
+          210
+        ],
+        [
+          1228,
+          190
+        ],
+        [
+          1273,
+          170
+        ],
+        [
+          1326,
+          154
+        ],
+        [
+          1371,
+          151
+        ],
+        [
+          1411,
+          152
+        ],
+        [
+          1436,
+          161
+        ],
+        [
+          1426,
+          218
+        ],
+        [
+          1413,
+          292
+        ],
+        [
+          1401,
+          370
+        ],
+        [
+          1390,
+          440
+        ],
+        [
+          1374,
+          448
+        ],
+        [
+          1349,
+          439
+        ],
+        [
+          1304,
+          409
+        ],
+        [
+          1265,
+          380
+        ],
+        [
+          1223,
+          350
+        ],
+        [
+          1184,
+          328
+        ],
+        [
+          1149,
+          316
+        ],
+        [
+          1127,
+          300
+        ]
+      ],
+      "depth": 0.095,
+      "bevel": 0.001,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock cream inset": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          1181,
+          229
+        ],
+        [
+          1211,
+          222
+        ],
+        [
+          1250,
+          203
+        ],
+        [
+          1291,
+          183
+        ],
+        [
+          1335,
+          173
+        ],
+        [
+          1380,
+          171
+        ],
+        [
+          1407,
+          174
+        ],
+        [
+          1396,
+          241
+        ],
+        [
+          1384,
+          303
+        ],
+        [
+          1370,
+          379
+        ],
+        [
+          1361,
+          419
+        ],
+        [
+          1336,
+          408
+        ],
+        [
+          1295,
+          380
+        ],
+        [
+          1255,
+          350
+        ],
+        [
+          1215,
+          324
+        ],
+        [
+          1188,
+          312
+        ],
+        [
+          1165,
+          312
+        ],
+        [
+          1156,
+          296
+        ]
+      ],
+      "depth": 0.014,
+      "bevel": 0.001,
+      "x": -0.057,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip jade": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          1034,
+          296
+        ],
+        [
+          1087,
+          299
+        ],
+        [
+          1117,
+          320
+        ],
+        [
+          1143,
+          357
+        ],
+        [
+          1167,
+          405
+        ],
+        [
+          1182,
+          457
+        ],
+        [
+          1183,
+          491
+        ],
+        [
+          1173,
+          518
+        ],
+        [
+          1148,
+          535
+        ],
+        [
+          1102,
+          551
+        ],
+        [
+          1069,
+          548
+        ],
+        [
+          1047,
+          535
+        ],
+        [
+          1043,
+          512
+        ],
+        [
+          1049,
+          484
+        ],
+        [
+          1046,
+          454
+        ],
+        [
+          1032,
+          425
+        ],
+        [
+          1014,
+          398
+        ],
+        [
+          998,
+          378
+        ]
+      ],
+      "depth": 0.085,
+      "bevel": 0.001,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip ivory inset": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          1065,
+          344
+        ],
+        [
+          1099,
+          347
+        ],
+        [
+          1121,
+          368
+        ],
+        [
+          1141,
+          405
+        ],
+        [
+          1155,
+          453
+        ],
+        [
+          1160,
+          487
+        ],
+        [
+          1152,
+          505
+        ],
+        [
+          1134,
+          516
+        ],
+        [
+          1099,
+          527
+        ],
+        [
+          1078,
+          522
+        ],
+        [
+          1070,
+          507
+        ],
+        [
+          1077,
+          480
+        ],
+        [
+          1074,
+          450
+        ],
+        [
+          1061,
+          421
+        ],
+        [
+          1047,
+          397
+        ]
+      ],
+      "depth": 0.014,
+      "bevel": 0.001,
+      "x": -0.05,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip gold shoe": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          1048,
+          516
+        ],
+        [
+          1060,
+          536
+        ],
+        [
+          1094,
+          541
+        ],
+        [
+          1136,
+          530
+        ],
+        [
+          1171,
+          512
+        ]
+      ],
+      "radius": 0.008,
+      "x": -0.05,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "trigger guard": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          889,
+          325
+        ],
+        [
+          880,
+          350
+        ],
+        [
+          887,
+          395
+        ],
+        [
+          904,
+          424
+        ],
+        [
+          925,
+          437
+        ],
+        [
+          1026,
+          439
+        ],
+        [
+          1043,
+          426
+        ]
+      ],
+      "radius": 0.009,
+      "x": -0.055,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "trigger": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          967,
+          322
+        ],
+        [
+          1000,
+          323
+        ],
+        [
+          1000,
+          353
+        ],
+        [
+          991,
+          378
+        ],
+        [
+          973,
+          399
+        ],
+        [
+          963,
+          399
+        ],
+        [
+          973,
+          374
+        ],
+        [
+          979,
+          352
+        ]
+      ],
+      "depth": 0.028,
+      "bevel": 0.001,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle pink diamond": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "pink",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          290,
+          269
+        ],
+        [
+          327,
+          200
+        ],
+        [
+          369,
+          172
+        ],
+        [
+          407,
+          201
+        ],
+        [
+          419,
+          262
+        ],
+        [
+          400,
+          325
+        ],
+        [
+          355,
+          355
+        ],
+        [
+          316,
+          326
+        ]
+      ],
+      "depth": 0.11,
+      "bevel": 0.001,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle crystal highlight": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          316,
+          270
+        ],
+        [
+          353,
+          229
+        ],
+        [
+          383,
+          268
+        ],
+        [
+          352,
+          311
+        ]
+      ],
+      "depth": 0.014,
+      "bevel": 0.001,
+      "x": -0.065,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle petal upper -1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          345,
+          70
+        ],
+        [
+          374,
+          73
+        ],
+        [
+          418,
+          88
+        ],
+        [
+          463,
+          112
+        ],
+        [
+          504,
+          142
+        ],
+        [
+          516,
+          176
+        ],
+        [
+          502,
+          213
+        ],
+        [
+          480,
+          235
+        ],
+        [
+          453,
+          245
+        ],
+        [
+          424,
+          232
+        ],
+        [
+          402,
+          207
+        ],
+        [
+          381,
+          170
+        ],
+        [
+          359,
+          135
+        ],
+        [
+          344,
+          105
+        ]
+      ],
+      "depth": 0.025,
+      "bevel": 0.001,
+      "x": -0.061,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle petal rim upper -1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          345,
+          70
+        ],
+        [
+          374,
+          73
+        ],
+        [
+          418,
+          88
+        ],
+        [
+          463,
+          112
+        ],
+        [
+          504,
+          142
+        ],
+        [
+          516,
+          176
+        ]
+      ],
+      "radius": 0.004,
+      "x": -0.075,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle petal lower -1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          351,
+          449
+        ],
+        [
+          340,
+          418
+        ],
+        [
+          344,
+          379
+        ],
+        [
+          358,
+          341
+        ],
+        [
+          379,
+          311
+        ],
+        [
+          406,
+          286
+        ],
+        [
+          437,
+          267
+        ],
+        [
+          468,
+          260
+        ],
+        [
+          493,
+          270
+        ],
+        [
+          506,
+          294
+        ],
+        [
+          498,
+          327
+        ],
+        [
+          480,
+          356
+        ],
+        [
+          453,
+          382
+        ],
+        [
+          421,
+          405
+        ],
+        [
+          389,
+          430
+        ]
+      ],
+      "depth": 0.025,
+      "bevel": 0.001,
+      "x": -0.061,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle petal rim lower -1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          351,
+          449
+        ],
+        [
+          340,
+          418
+        ],
+        [
+          344,
+          379
+        ],
+        [
+          358,
+          341
+        ],
+        [
+          379,
+          311
+        ],
+        [
+          406,
+          286
+        ]
+      ],
+      "radius": 0.004,
+      "x": -0.075,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle leaf -1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          455,
+          254
+        ],
+        [
+          474,
+          231
+        ],
+        [
+          500,
+          222
+        ],
+        [
+          522,
+          225
+        ],
+        [
+          543,
+          239
+        ],
+        [
+          520,
+          257
+        ],
+        [
+          493,
+          264
+        ],
+        [
+          470,
+          264
+        ]
+      ],
+      "depth": 0.018,
+      "bevel": 0.001,
+      "x": -0.078,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle petal upper 1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          345,
+          70
+        ],
+        [
+          374,
+          73
+        ],
+        [
+          418,
+          88
+        ],
+        [
+          463,
+          112
+        ],
+        [
+          504,
+          142
+        ],
+        [
+          516,
+          176
+        ],
+        [
+          502,
+          213
+        ],
+        [
+          480,
+          235
+        ],
+        [
+          453,
+          245
+        ],
+        [
+          424,
+          232
+        ],
+        [
+          402,
+          207
+        ],
+        [
+          381,
+          170
+        ],
+        [
+          359,
+          135
+        ],
+        [
+          344,
+          105
+        ]
+      ],
+      "depth": 0.025,
+      "bevel": 0.001,
+      "x": 0.061,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle petal rim upper 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          345,
+          70
+        ],
+        [
+          374,
+          73
+        ],
+        [
+          418,
+          88
+        ],
+        [
+          463,
+          112
+        ],
+        [
+          504,
+          142
+        ],
+        [
+          516,
+          176
+        ]
+      ],
+      "radius": 0.004,
+      "x": 0.075,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle petal lower 1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          351,
+          449
+        ],
+        [
+          340,
+          418
+        ],
+        [
+          344,
+          379
+        ],
+        [
+          358,
+          341
+        ],
+        [
+          379,
+          311
+        ],
+        [
+          406,
+          286
+        ],
+        [
+          437,
+          267
+        ],
+        [
+          468,
+          260
+        ],
+        [
+          493,
+          270
+        ],
+        [
+          506,
+          294
+        ],
+        [
+          498,
+          327
+        ],
+        [
+          480,
+          356
+        ],
+        [
+          453,
+          382
+        ],
+        [
+          421,
+          405
+        ],
+        [
+          389,
+          430
+        ]
+      ],
+      "depth": 0.025,
+      "bevel": 0.001,
+      "x": 0.061,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle petal rim lower 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          351,
+          449
+        ],
+        [
+          340,
+          418
+        ],
+        [
+          344,
+          379
+        ],
+        [
+          358,
+          341
+        ],
+        [
+          379,
+          311
+        ],
+        [
+          406,
+          286
+        ]
+      ],
+      "radius": 0.004,
+      "x": 0.075,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle leaf 1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          455,
+          254
+        ],
+        [
+          474,
+          231
+        ],
+        [
+          500,
+          222
+        ],
+        [
+          522,
+          225
+        ],
+        [
+          543,
+          239
+        ],
+        [
+          520,
+          257
+        ],
+        [
+          493,
+          264
+        ],
+        [
+          470,
+          264
+        ]
+      ],
+      "depth": 0.018,
+      "bevel": 0.001,
+      "x": 0.078,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lateral muzzle petal -90": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          345,
+          70
+        ],
+        [
+          374,
+          73
+        ],
+        [
+          418,
+          88
+        ],
+        [
+          463,
+          112
+        ],
+        [
+          504,
+          142
+        ],
+        [
+          516,
+          176
+        ],
+        [
+          502,
+          213
+        ],
+        [
+          480,
+          235
+        ],
+        [
+          453,
+          245
+        ],
+        [
+          424,
+          232
+        ],
+        [
+          402,
+          207
+        ],
+        [
+          381,
+          170
+        ],
+        [
+          359,
+          135
+        ],
+        [
+          344,
+          105
+        ]
+      ],
+      "depth": 0.025,
+      "bevel": 0.001,
+      "x": 0,
+      "rotationPivot": [
+        350,
+        260
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        -90
+      ],
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lateral muzzle petal 90": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          345,
+          70
+        ],
+        [
+          374,
+          73
+        ],
+        [
+          418,
+          88
+        ],
+        [
+          463,
+          112
+        ],
+        [
+          504,
+          142
+        ],
+        [
+          516,
+          176
+        ],
+        [
+          502,
+          213
+        ],
+        [
+          480,
+          235
+        ],
+        [
+          453,
+          245
+        ],
+        [
+          424,
+          232
+        ],
+        [
+          402,
+          207
+        ],
+        [
+          381,
+          170
+        ],
+        [
+          359,
+          135
+        ],
+        [
+          344,
+          105
+        ]
+      ],
+      "depth": 0.025,
+      "bevel": 0.001,
+      "x": 0,
+      "rotationPivot": [
+        350,
+        260
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        90
+      ],
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "chamber collar 553": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          537,
+          135
+        ],
+        [
+          569,
+          135
+        ],
+        [
+          569,
+          365
+        ],
+        [
+          537,
+          365
+        ]
+      ],
+      "depth": 0.12,
+      "bevel": 0.001,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "chamber collar 841": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          825,
+          135
+        ],
+        [
+          857,
+          135
+        ],
+        [
+          857,
+          365
+        ],
+        [
+          825,
+          365
+        ]
+      ],
+      "depth": 0.12,
+      "bevel": 0.001,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "chamber diamond 0": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          690,
+          200
+        ],
+        [
+          720,
+          239
+        ],
+        [
+          690,
+          279
+        ],
+        [
+          660,
+          239
+        ]
+      ],
+      "depth": 0.014,
+      "bevel": 0.001,
+      "x": -0.064,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "chamber diamond 1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          805,
+          200
+        ],
+        [
+          835,
+          239
+        ],
+        [
+          805,
+          279
+        ],
+        [
+          775,
+          239
+        ]
+      ],
+      "depth": 0.014,
+      "bevel": 0.001,
+      "x": -0.064,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "crown mount": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          1000,
+          108
+        ],
+        [
+          1000,
+          150
+        ]
+      ],
+      "radius": 0.01,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "top crystal": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "pink",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          952,
+          54
+        ],
+        [
+          1001,
+          19
+        ],
+        [
+          1045,
+          53
+        ],
+        [
+          1043,
+          91
+        ],
+        [
+          1000,
+          112
+        ],
+        [
+          957,
+          92
+        ]
+      ],
+      "depth": 0.08,
+      "bevel": 0.001,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "top crystal shine": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          1000,
+          28
+        ],
+        [
+          1024,
+          54
+        ],
+        [
+          1001,
+          80
+        ],
+        [
+          979,
+          54
+        ]
+      ],
+      "depth": 0.014,
+      "bevel": 0.001,
+      "x": -0.05,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "top flower base": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          913,
+          91
+        ],
+        [
+          935,
+          80
+        ],
+        [
+          956,
+          95
+        ],
+        [
+          979,
+          106
+        ],
+        [
+          1002,
+          109
+        ],
+        [
+          1027,
+          105
+        ],
+        [
+          1052,
+          91
+        ],
+        [
+          1076,
+          80
+        ],
+        [
+          1090,
+          90
+        ]
+      ],
+      "radius": 0.009,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower lamp core": {
+      "kind": "contour",
+      "owner": "energy cell",
+      "material": "pink",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          580,
+          442
+        ],
+        [
+          831,
+          442
+        ],
+        [
+          844,
+          456
+        ],
+        [
+          845,
+          515
+        ],
+        [
+          830,
+          536
+        ],
+        [
+          580,
+          536
+        ],
+        [
+          564,
+          520
+        ],
+        [
+          564,
+          458
+        ]
+      ],
+      "depth": 0.09,
+      "bevel": 0.001,
+      "originalNodeIndex": 20,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp bands 632": {
+      "kind": "contour",
+      "owner": "cell base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          615,
+          414
+        ],
+        [
+          649,
+          414
+        ],
+        [
+          649,
+          541
+        ],
+        [
+          615,
+          541
+        ]
+      ],
+      "depth": 0.105,
+      "bevel": 0.001,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 18,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp bands 801": {
+      "kind": "contour",
+      "owner": "cell base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          784,
+          414
+        ],
+        [
+          818,
+          414
+        ],
+        [
+          818,
+          541
+        ],
+        [
+          784,
+          541
+        ]
+      ],
+      "depth": 0.105,
+      "bevel": 0.001,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 18,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp suspension 641": {
+      "kind": "tube",
+      "owner": "cell base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          641,
+          379
+        ],
+        [
+          641,
+          443
+        ]
+      ],
+      "radius": 0.009,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 18,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp suspension 797": {
+      "kind": "tube",
+      "owner": "cell base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "points": [
+        [
+          797,
+          379
+        ],
+        [
+          797,
+          443
+        ]
+      ],
+      "radius": 0.009,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 18,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp lotus 0": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "bright",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "center": [
+        686,
+        493
+      ],
+      "radii": [
+        17,
+        24
+      ],
+      "depth": 0.012,
+      "x": -0.055,
+      "originalNodeIndex": 20,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp lotus 1": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "bright",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "center": [
+        707,
+        480
+      ],
+      "radii": [
+        17,
+        24
+      ],
+      "depth": 0.012,
+      "x": -0.055,
+      "originalNodeIndex": 20,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp lotus 2": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "bright",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "center": [
+        727,
+        493
+      ],
+      "radii": [
+        17,
+        24
+      ],
+      "depth": 0.012,
+      "x": -0.055,
+      "originalNodeIndex": 20,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bolt blossom": {
+      "kind": "ellipsoid",
+      "owner": "bolt slide",
+      "material": "gold",
+      "animationOwner": "bolt",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual fitted contour or landmark"
+      },
+      "center": [
+        1067,
+        313
+      ],
+      "radii": [
+        17,
+        17
+      ],
+      "depth": 0.016,
+      "x": -0.063,
+      "originalNodeIndex": 9,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [],
+  "retentionReasons": {},
+  "distinctFeatures": [
+    "flower calyx muzzle",
+    "pink diamond chamber",
+    "barrel cage hoops",
+    "top crystal crown",
+    "lotus lamp"
+  ],
+  "masks": {
+    "method": "manual side color regions and petal contours"
+  },
+  "landmarks": {
+    "muzzle": [
+      290,
+      269
+    ],
+    "petalTop": [
+      345,
+      70
+    ],
+    "crown": [
+      1001,
+      19
+    ],
+    "stockEnd": [
+      1456,
+      167
+    ]
+  },
+  "depthEvidence": "Front panel supports flower petals around the barrel and the top panel shows a rounded chamber. AI panels disagree on petal count and opening; reverse inferred.",
+  "limitations": "Petal facets, floral painting, and glass translucency are simplified. Side view height fitted to the frozen aim corridor.",
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.1786843538284302,
+      "pixelProjectionBasis": [
+        [
+          -136.6411417722702,
+          183.6955189704895
+        ],
+        [
+          -135.9692081809044,
+          183.6955189704895
+        ],
+        [
+          -136.6411417722702,
+          184.03912782669067
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.1786842346191406,
+      "pixelProjectionBasis": [
+        [
+          1036.6411685943604,
+          183.69548320770264
+        ],
+        [
+          1035.9692215919495,
+          183.69548320770264
+        ],
+        [
+          1036.6411685943604,
+          184.0390920639038
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 1.8758329153060913,
+      "pixelProjectionBasis": [
+        [
+          450.0,
+          -68.61741542816162
+        ],
+        [
+          450.0,
+          -68.19519996643066
+        ],
+        [
+          450.0,
+          -68.61741542816162
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 1.8758331537246704,
+      "pixelProjectionBasis": [
+        [
+          450.0001609325409,
+          -68.61720085144043
+        ],
+        [
+          450.0001609325409,
+          -68.19498538970947
+        ],
+        [
+          450.0001609325409,
+          -68.61720085144043
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.5682374238967896,
+      "pixelProjectionBasis": [
+        [
+          449.99997317790985,
+          58.751821517944336
+        ],
+        [
+          449.99997317790985,
+          58.751821517944336
+        ],
+        [
+          449.99997317790985,
+          59.46457386016846
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 1.1002484560012817,
+      "pixelProjectionBasis": [
+        [
+          25.332959555089474,
+          356.0803413391113
+        ],
+        [
+          25.819354690611362,
+          355.8835566043854
+        ],
+        [
+          25.332959555089474,
+          356.42217993736267
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "laser_scattergun",
+    "sourceSha": "88ae92f97bfe392d911d386ac809499383404e486ed7a4d29f60d0e43bb026db",
+    "outputSha": "ba19e82b1432ae30630c00f605047177fb86e7406ad84186b825e62356b1dbd4",
+    "bytes": 2313392,
+    "originalBytesRetained": 113132,
+    "newTriangles": 25344,
+    "generatedSolidCount": 47,
+    "partTopology": [
+      {
+        "part": "main jade barrel",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.006291862282288565
+      },
+      {
+        "part": "pink chamber",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0018784853457693529
+      },
+      {
+        "part": "barrel cage 640",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002393193538378644
+      },
+      {
+        "part": "band visible side 640",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.277221584811244e-05
+      },
+      {
+        "part": "barrel cage 773",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002393193452937784
+      },
+      {
+        "part": "band visible side 773",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.27722013011076e-05
+      },
+      {
+        "part": "receiver cream shell",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0020133466662505986
+      },
+      {
+        "part": "upper jade flourish",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0005602012010921485
+      },
+      {
+        "part": "stock dark border",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0032364177940407686
+      },
+      {
+        "part": "stock jade field",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0026330034625641372
+      },
+      {
+        "part": "stock cream inset",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002506736107706669
+      },
+      {
+        "part": "grip jade",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0014713026856709322
+      },
+      {
+        "part": "grip ivory inset",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00010388155743642737
+      },
+      {
+        "part": "grip gold shoe",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.2141671395079998e-05
+      },
+      {
+        "part": "trigger guard",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.718836512416575e-05
+      },
+      {
+        "part": "trigger",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.5044039262349244e-05
+      },
+      {
+        "part": "muzzle pink diamond",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0008037008364291538
+      },
+      {
+        "part": "muzzle crystal highlight",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.8596059786826124e-05
+      },
+      {
+        "part": "muzzle petal upper -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00016818181883744243
+      },
+      {
+        "part": "muzzle petal rim upper -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.762993782351893e-06
+      },
+      {
+        "part": "muzzle petal lower -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002399007664328276
+      },
+      {
+        "part": "muzzle petal rim lower -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.2103011768704234e-06
+      },
+      {
+        "part": "muzzle leaf -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.693000337563149e-05
+      },
+      {
+        "part": "muzzle petal upper 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001681818179010337
+      },
+      {
+        "part": "muzzle petal rim upper 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.762993782351869e-06
+      },
+      {
+        "part": "muzzle petal lower 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00023990076524245006
+      },
+      {
+        "part": "muzzle petal rim lower 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.210301176870399e-06
+      },
+      {
+        "part": "muzzle leaf 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.6930003464938703e-05
+      },
+      {
+        "part": "lateral muzzle petal -90",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00016818183012439576
+      },
+      {
+        "part": "lateral muzzle petal 90",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00016818183012439576
+      },
+      {
+        "part": "chamber collar 553",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0004045923782937948
+      },
+      {
+        "part": "chamber collar 841",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00040459236110605506
+      },
+      {
+        "part": "chamber diamond 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.386459593822648e-05
+      },
+      {
+        "part": "chamber diamond 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.3864592769500146e-05
+      },
+      {
+        "part": "crown mount",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.670001007569709e-06
+      },
+      {
+        "part": "top crystal",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00017935092045089104
+      },
+      {
+        "part": "top crystal shine",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.167489445207705e-06
+      },
+      {
+        "part": "top flower base",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.8562430251165866e-05
+      },
+      {
+        "part": "lower lamp core",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0012813755780841116
+      },
+      {
+        "part": "lamp bands 632",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00024943691107865313
+      },
+      {
+        "part": "lamp bands 801",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002494370103227425
+      },
+      {
+        "part": "lamp suspension 641",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0108804075176696e-05
+      },
+      {
+        "part": "lamp suspension 797",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0108801285679182e-05
+      },
+      {
+        "part": "lamp lotus 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.995844477605032e-06
+      },
+      {
+        "part": "lamp lotus 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.995844477605015e-06
+      },
+      {
+        "part": "lamp lotus 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.9958444776050215e-06
+      },
+      {
+        "part": "bolt blossom",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.7738519712877417e-06
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "array aperture",
+      "array aperture.001",
+      "array aperture.002",
+      "array aperture.003",
+      "array aperture.004",
+      "array aperture.005",
+      "array aperture.006",
+      "array aperture.007",
+      "array housing",
+      "emitter barrel",
+      "emitter core",
+      "emitter rim",
+      "front bead",
+      "front tower",
+      "grip",
+      "lower frame",
+      "rear sight base",
+      "rear sight ear",
+      "rear sight ear.001",
+      "receiver panel",
+      "shoulder stock",
+      "stock neck"
+    ],
+    "retainedNodes": [],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-laser_scattergun-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-laser_scattergun-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-laser_scattergun-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-laser_scattergun-top.png",
+      "underside": ".audit/fps-blueprint-pilot-laser_scattergun-underside.png",
+      "front": ".audit/fps-blueprint-pilot-laser_scattergun-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-laser_scattergun-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-laser_scattergun-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-laser_scattergun-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.10000000149011612,
+        -0.20999999344348907,
+        -0.6875
+      ],
+      "max": [
+        0.10000000149011612,
+        0.14000000059604645,
+        0.3400000035762787
+      ],
+      "dimensions": [
+        0.20000000298023224,
+        0.3499999940395355,
+        1.0275000035762787
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.08699999749660492,
+        -0.19063642621040344,
+        -0.6871336698532104
+      ],
+      "max": [
+        0.08699999749660492,
+        0.1082284152507782,
+        0.3383216857910156
+      ],
+      "dimensions": [
+        0.17399999499320984,
+        0.29886484146118164,
+        1.025455355644226
+      ]
+    },
+    "dimensionRatios": [
+      0.8699999620020396,
+      0.8538995615737704,
+      0.9980100750122276
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "c74706f113559b7e7fb4b871da57faec9e9eae6a7ccf2eaea8c628a5b2a9c29e",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "88ae92f97bfe392d911d386ac809499383404e486ed7a4d29f60d0e43bb026db",
+      "outputSha": "ba19e82b1432ae30630c00f605047177fb86e7406ad84186b825e62356b1dbd4",
+      "blend": {
+        "path": "assets/fps/dongle-laser_scattergun-design-v1.blend",
+        "sha256": "c0f10863fde8f15cfe90951cb27e62ab8272a0be22bde0db27a831e35c13c4d7"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-laser_scattergun-side.png",
+          "sha256": "3de6b4eb867f0ad7e65cd6e795865c48647d6bfaa99635e6e291eafc308c1bd1"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-laser_scattergun-cosmetic-side.png",
+          "sha256": "f742b220949bf0dc198708338f646e6855e13b4b88151724f662d481663d781d"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-laser_scattergun-reverse.png",
+          "sha256": "6f3deb73f872d2f161b7783fd7cc2d6dbe00b819021d73efbad3b28997d7a2a3"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-laser_scattergun-top.png",
+          "sha256": "84897a11297fb2fe5630f72c6057e3378e68ea51d7150ce5154d964b17aed597"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-laser_scattergun-underside.png",
+          "sha256": "c4af8c158c6ee76902192ac951ca02dfbcd586b24320800f8012cb3c165d9f88"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-laser_scattergun-front.png",
+          "sha256": "eb342e4a7b630b2ff431cd4d521f1fa2a6f573ebfa7e102063b2479ded4d2f38"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-laser_scattergun-three-quarter.png",
+          "sha256": "6cac9f3677acae1209f4845eee319103ac45da4e01aa3b6ffaa0ab10aa74383e"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-laser_scattergun-reload-0.5.png",
+          "sha256": "5625174056680adc08552856e8cea0d30864ac8bf4973a9bdfb9f3455ae948b5"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-laser_scattergun-reload-1.0.png",
+          "sha256": "1f4dab9b88746bc0fe652a3b070e149e1c201e6c2713ab40a8836a2f0053d4c0"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "array aperture",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "array aperture.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "array aperture.002",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "array aperture.003",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "array aperture.004",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "array aperture.005",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "array aperture.006",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "array aperture.007",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "array housing",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "emitter barrel",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "emitter core",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "emitter rim",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "front bead",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "front tower",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "grip",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "lower frame",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "rear sight base",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "rear sight ear",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "rear sight ear.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "receiver panel",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "shoulder stock",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    },
+    {
+      "node": "stock neck",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main jade barrel",
+        "pink chamber",
+        "barrel cage 640",
+        "band visible side 640",
+        "barrel cage 773",
+        "band visible side 773",
+        "receiver cream shell",
+        "upper jade flourish",
+        "stock dark border",
+        "stock jade field",
+        "stock cream inset",
+        "grip jade",
+        "grip ivory inset",
+        "grip gold shoe",
+        "trigger guard",
+        "trigger",
+        "muzzle pink diamond",
+        "muzzle crystal highlight",
+        "muzzle petal upper -1",
+        "muzzle petal rim upper -1",
+        "muzzle petal lower -1",
+        "muzzle petal rim lower -1",
+        "muzzle leaf -1",
+        "muzzle petal upper 1",
+        "muzzle petal rim upper 1",
+        "muzzle petal lower 1",
+        "muzzle petal rim lower 1",
+        "muzzle leaf 1",
+        "lateral muzzle petal -90",
+        "lateral muzzle petal 90",
+        "chamber collar 553",
+        "chamber collar 841",
+        "chamber diamond 0",
+        "chamber diamond 1",
+        "crown mount",
+        "top crystal",
+        "top crystal shine",
+        "top flower base"
+      ]
+    }
+  ]
+}

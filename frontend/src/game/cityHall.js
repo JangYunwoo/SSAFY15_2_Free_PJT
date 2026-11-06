@@ -95,7 +95,7 @@ function archWindow(M, x, y, z, w = 0.9, h = 0.8) {
   M.box(w + 0.35, 0.08, 0.2, TRIM, x, y - h / 2 - 0.04, z + 0.06);                    // 창턱
 }
 
-export function buildCityHall({ M, col, colC, sign, add, tree, world, map, l }) {
+export function buildCityHall({ M, col, colC, sign, add, tree, world, map, l, flagTexture }) {
   const P = CITY_HALL, hw = l.hw, hd = l.hd, B = P.body;
   const bw = B.x1 - B.x0, bd = B.z1 - B.z0, bz = (B.z0 + B.z1) / 2;
   // 건물 기준 충돌체 → 부지 기준 (돌린 만큼)
@@ -215,8 +215,13 @@ export function buildCityHall({ M, col, colC, sign, add, tree, world, map, l }) 
   H.cyl(0.05, 0.06, 2.9, '#d9dde0', qx, 1.45, qz, 8);
   H.box(0.2, 0.16, 0.2, STONE_DK, qx, 0.08, qz);
   H.sphere(0.07, GOLD, qx, 2.94, qz);
-  H.box(0.78, 0.52, 0.03, FLAG, qx - 0.42, 2.5, qz, 0, 0, 0, true);
-  H.sphere(0.12, '#fbf9f4', qx - 0.42, 2.5, qz, 1, 1, 0.2);
+  if (flagTexture) {
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.52), new THREE.MeshBasicMaterial({ map: flagTexture, side: THREE.DoubleSide }));
+    flag.name = 'korean-flag'; flag.position.set(qx - 0.42, 2.5, qz); hall.add(flag);
+  } else {
+    H.box(0.78, 0.52, 0.03, FLAG, qx - 0.42, 2.5, qz, 0, 0, 0, true);
+    H.sphere(0.12, '#fbf9f4', qx - 0.42, 2.5, qz, 1, 1, 0.2);
+  }
   colCB(qx, qz, 0.12);
   const hm = H.build(vcMat()); hm.castShadow = true; hm.receiveShadow = true; hall.add(hm);
 

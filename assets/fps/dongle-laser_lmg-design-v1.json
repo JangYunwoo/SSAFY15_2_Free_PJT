@@ -1,0 +1,6219 @@
+{
+  "schema": 1,
+  "id": "laser_lmg",
+  "sourceGlb": "frontend/public/fps-assets/dongle-laser_lmg-v1.glb",
+  "reference": "assets/fps/blueprints/laser_lmg.png",
+  "referenceSha": "64554f9be9b26291e5d8b7a47acabd4b56cd6e28a68222a30c5b21ff7ad42e5a",
+  "blend": "assets/fps/dongle-laser_lmg-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-laser_lmg-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      61,
+      27,
+      1430,
+      635
+    ]
+  },
+  "secondaryPanels": [
+    [
+      8,
+      688,
+      620,
+      325
+    ],
+    [
+      641,
+      688,
+      295,
+      325
+    ],
+    [
+      950,
+      688,
+      578,
+      325
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      66,
+      365
+    ],
+    "zAtOrigin": -0.8,
+    "yAtOrigin": 0.01,
+    "unitsPerPixel": [
+      0.0007935393258426966,
+      0.00073
+    ],
+    "note": "Side contours retain their height. The tall side wheels and carry frame sit laterally, leaving the frozen central sight ray clear."
+  },
+  "materials": {
+    "jade": {
+      "color": [
+        0.15,
+        0.33,
+        0.19
+      ],
+      "metallic": 0.15,
+      "roughness": 0.37
+    },
+    "jadeLight": {
+      "color": [
+        0.27,
+        0.43,
+        0.25
+      ],
+      "metallic": 0.12,
+      "roughness": 0.4
+    },
+    "brass": {
+      "color": [
+        0.82,
+        0.46,
+        0.12
+      ],
+      "metallic": 0.62,
+      "roughness": 0.32
+    },
+    "wood": {
+      "color": [
+        0.3,
+        0.09,
+        0.035
+      ],
+      "roughness": 0.45
+    },
+    "grain": {
+      "color": [
+        0.41,
+        0.15,
+        0.055
+      ],
+      "roughness": 0.47
+    },
+    "leather": {
+      "color": [
+        0.24,
+        0.105,
+        0.035
+      ],
+      "roughness": 0.68
+    },
+    "amber": {
+      "color": [
+        1,
+        0.52,
+        0.03
+      ],
+      "emission": [
+        1,
+        0.32,
+        0.01
+      ],
+      "roughness": 0.25
+    },
+    "cream": {
+      "color": [
+        0.81,
+        0.69,
+        0.4
+      ],
+      "roughness": 0.5
+    }
+  },
+  "partrecipes": {
+    "low deep chassis": {
+      "owner": "chassis",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          240,
+          264
+        ],
+        [
+          335,
+          248
+        ],
+        [
+          508,
+          239
+        ],
+        [
+          620,
+          258
+        ],
+        [
+          734,
+          263
+        ],
+        [
+          839,
+          286
+        ],
+        [
+          1052,
+          282
+        ],
+        [
+          1174,
+          252
+        ],
+        [
+          1276,
+          268
+        ],
+        [
+          1319,
+          305
+        ],
+        [
+          1315,
+          436
+        ],
+        [
+          1240,
+          452
+        ],
+        [
+          1194,
+          492
+        ],
+        [
+          1150,
+          535
+        ],
+        [
+          1068,
+          555
+        ],
+        [
+          970,
+          566
+        ],
+        [
+          769,
+          566
+        ],
+        [
+          723,
+          545
+        ],
+        [
+          680,
+          490
+        ],
+        [
+          636,
+          468
+        ],
+        [
+          405,
+          480
+        ],
+        [
+          377,
+          522
+        ],
+        [
+          324,
+          518
+        ],
+        [
+          314,
+          475
+        ],
+        [
+          256,
+          474
+        ],
+        [
+          239,
+          438
+        ]
+      ],
+      "depth": 0.124,
+      "x": 0,
+      "bevel": 0.008,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower swept brass trim": {
+      "owner": "lower frame",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          401,
+          440
+        ],
+        [
+          646,
+          439
+        ],
+        [
+          684,
+          455
+        ],
+        [
+          726,
+          513
+        ],
+        [
+          756,
+          554
+        ],
+        [
+          805,
+          568
+        ],
+        [
+          1072,
+          565
+        ],
+        [
+          1117,
+          548
+        ],
+        [
+          1163,
+          494
+        ],
+        [
+          1194,
+          459
+        ],
+        [
+          1230,
+          439
+        ],
+        [
+          1313,
+          432
+        ],
+        [
+          1312,
+          458
+        ],
+        [
+          1240,
+          462
+        ],
+        [
+          1209,
+          481
+        ],
+        [
+          1166,
+          536
+        ],
+        [
+          1128,
+          576
+        ],
+        [
+          1090,
+          591
+        ],
+        [
+          777,
+          591
+        ],
+        [
+          739,
+          580
+        ],
+        [
+          710,
+          556
+        ],
+        [
+          673,
+          504
+        ],
+        [
+          649,
+          481
+        ],
+        [
+          428,
+          480
+        ],
+        [
+          425,
+          525
+        ],
+        [
+          390,
+          524
+        ]
+      ],
+      "depth": 0.137,
+      "x": 0,
+      "bevel": 0.005,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear neck -1": {
+      "owner": "stock neck",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1216,
+          180
+        ],
+        [
+          1253,
+          189
+        ],
+        [
+          1288,
+          209
+        ],
+        [
+          1330,
+          213
+        ],
+        [
+          1345,
+          436
+        ],
+        [
+          1289,
+          460
+        ],
+        [
+          1297,
+          250
+        ],
+        [
+          1260,
+          244
+        ],
+        [
+          1223,
+          278
+        ],
+        [
+          1208,
+          267
+        ]
+      ],
+      "depth": 0.05,
+      "x": -0.065,
+      "bevel": 0.006,
+      "originalNodeIndex": 26,
+      "originalMeshSlot": 21,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas cushion -1": {
+      "owner": "shoulder stock",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1325,
+          184
+        ],
+        [
+          1388,
+          171
+        ],
+        [
+          1439,
+          177
+        ],
+        [
+          1472,
+          197
+        ],
+        [
+          1485,
+          231
+        ],
+        [
+          1488,
+          456
+        ],
+        [
+          1475,
+          505
+        ],
+        [
+          1451,
+          533
+        ],
+        [
+          1417,
+          543
+        ],
+        [
+          1371,
+          532
+        ],
+        [
+          1331,
+          511
+        ],
+        [
+          1315,
+          475
+        ],
+        [
+          1308,
+          235
+        ]
+      ],
+      "depth": 0.05,
+      "x": -0.065,
+      "bevel": 0.01,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry support -1": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          624,
+          190
+        ],
+        [
+          702,
+          190
+        ],
+        [
+          713,
+          267
+        ],
+        [
+          612,
+          267
+        ]
+      ],
+      "depth": 0.06,
+      "x": -0.085,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear neck 1": {
+      "owner": "stock neck",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1216,
+          180
+        ],
+        [
+          1253,
+          189
+        ],
+        [
+          1288,
+          209
+        ],
+        [
+          1330,
+          213
+        ],
+        [
+          1345,
+          436
+        ],
+        [
+          1289,
+          460
+        ],
+        [
+          1297,
+          250
+        ],
+        [
+          1260,
+          244
+        ],
+        [
+          1223,
+          278
+        ],
+        [
+          1208,
+          267
+        ]
+      ],
+      "depth": 0.05,
+      "x": 0.065,
+      "bevel": 0.006,
+      "originalNodeIndex": 26,
+      "originalMeshSlot": 21,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas cushion 1": {
+      "owner": "shoulder stock",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1325,
+          184
+        ],
+        [
+          1388,
+          171
+        ],
+        [
+          1439,
+          177
+        ],
+        [
+          1472,
+          197
+        ],
+        [
+          1485,
+          231
+        ],
+        [
+          1488,
+          456
+        ],
+        [
+          1475,
+          505
+        ],
+        [
+          1451,
+          533
+        ],
+        [
+          1417,
+          543
+        ],
+        [
+          1371,
+          532
+        ],
+        [
+          1331,
+          511
+        ],
+        [
+          1315,
+          475
+        ],
+        [
+          1308,
+          235
+        ]
+      ],
+      "depth": 0.05,
+      "x": 0.065,
+      "bevel": 0.01,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry support 1": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          624,
+          190
+        ],
+        [
+          702,
+          190
+        ],
+        [
+          713,
+          267
+        ],
+        [
+          612,
+          267
+        ]
+      ],
+      "depth": 0.06,
+      "x": 0.085,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas lower connecting cushion": {
+      "owner": "shoulder stock",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1315,
+          416
+        ],
+        [
+          1480,
+          417
+        ],
+        [
+          1488,
+          456
+        ],
+        [
+          1475,
+          505
+        ],
+        [
+          1451,
+          533
+        ],
+        [
+          1417,
+          543
+        ],
+        [
+          1371,
+          532
+        ],
+        [
+          1331,
+          511
+        ],
+        [
+          1315,
+          475
+        ]
+      ],
+      "depth": 0.143,
+      "x": 0,
+      "bevel": 0.01,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade wheel frame -1": {
+      "owner": "heavy chassis",
+      "kind": "ring",
+      "material": "jadeLight",
+      "materialRegion": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        936,
+        366
+      ],
+      "radii": [
+        240,
+        235
+      ],
+      "innerRadii": [
+        182,
+        179
+      ],
+      "depth": 0.052,
+      "x": -0.093,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "brass wheel rim -1": {
+      "owner": "receiver panel",
+      "kind": "ring",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        936,
+        366
+      ],
+      "radii": [
+        209,
+        210
+      ],
+      "innerRadii": [
+        183,
+        184
+      ],
+      "depth": 0.065,
+      "x": -0.12,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wheel gold center -1": {
+      "owner": "receiver panel",
+      "kind": "ellipsoid",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        936,
+        366
+      ],
+      "radii": [
+        72,
+        72
+      ],
+      "depth": 0.044,
+      "x": -0.131,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wheel amber center -1": {
+      "owner": "receiver panel",
+      "kind": "ellipsoid",
+      "material": "amber",
+      "materialRegion": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        936,
+        366
+      ],
+      "radii": [
+        49,
+        50
+      ],
+      "depth": 0.047,
+      "x": -0.156,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved wheel vane -1 0": {
+      "owner": "heavy chassis",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1000.2619820703547,
+          350.9534834466776
+        ],
+        [
+          1038.2349714755644,
+          342.0623600288052
+        ],
+        [
+          1102.841410890481,
+          339.07522308219245
+        ],
+        [
+          1119.6688993480775,
+          377.0333771922178
+        ],
+        [
+          1112.8342006491819,
+          416.84943933579694
+        ],
+        [
+          1074.9167744952993,
+          419.88069936277935
+        ],
+        [
+          1037.261305080559,
+          389.7096624476596
+        ],
+        [
+          1002.9013711095922,
+          378.174010992956
+        ]
+      ],
+      "depth": 0.042,
+      "x": -0.093,
+      "bevel": 0.004,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved wheel vane -1 1": {
+      "owner": "heavy chassis",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          981.1616566088177,
+          414.1292506938061
+        ],
+        [
+          1007.8480900594826,
+          442.5692624674188
+        ],
+        [
+          1042.7382462472908,
+          497.0265117754904
+        ],
+        [
+          1018.2792647360424,
+          530.5786213166712
+        ],
+        [
+          980.3801940915951,
+          544.5676296880047
+        ],
+        [
+          958.7963328258106,
+          513.2458054061129
+        ],
+        [
+          966.0974825454524,
+          465.5496938439601
+        ],
+        [
+          958.9076827689452,
+          430.0252924253952
+        ]
+      ],
+      "depth": 0.042,
+      "x": -0.093,
+      "bevel": 0.004,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved wheel vane -1 2": {
+      "owner": "heavy chassis",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          916.8996745384629,
+          429.17576724712853
+        ],
+        [
+          905.6131185839183,
+          466.50690243861357
+        ],
+        [
+          875.8968353568098,
+          523.951288693298
+        ],
+        [
+          834.6103653879647,
+          519.5452441244533
+        ],
+        [
+          803.5459934424133,
+          493.7181903522078
+        ],
+        [
+          819.8795583305115,
+          459.3651060433336
+        ],
+        [
+          864.8361774648934,
+          441.84003139630056
+        ],
+        [
+          892.006311659353,
+          417.8512814324392
+        ]
+      ],
+      "depth": 0.042,
+      "x": -0.093,
+      "bevel": 0.004,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved wheel vane -1 3": {
+      "owner": "heavy chassis",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          871.7380179296453,
+          381.0465165533224
+        ],
+        [
+          833.7650285244356,
+          389.9376399711948
+        ],
+        [
+          769.1585891095191,
+          392.9247769178076
+        ],
+        [
+          752.3311006519225,
+          354.9666228077822
+        ],
+        [
+          759.1657993508181,
+          315.15056066420306
+        ],
+        [
+          797.0832255047009,
+          312.11930063722065
+        ],
+        [
+          834.7386949194411,
+          342.2903375523404
+        ],
+        [
+          869.0986288904078,
+          353.825989007044
+        ]
+      ],
+      "depth": 0.042,
+      "x": -0.093,
+      "bevel": 0.004,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved wheel vane -1 4": {
+      "owner": "heavy chassis",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          890.8383433911823,
+          317.87074930619394
+        ],
+        [
+          864.1519099405173,
+          289.43073753258125
+        ],
+        [
+          829.2617537527092,
+          234.97348822450965
+        ],
+        [
+          853.7207352639575,
+          201.42137868332887
+        ],
+        [
+          891.6198059084049,
+          187.43237031199538
+        ],
+        [
+          913.2036671741893,
+          218.7541945938871
+        ],
+        [
+          905.9025174545477,
+          266.4503061560399
+        ],
+        [
+          913.0923172310547,
+          301.9747075746048
+        ]
+      ],
+      "depth": 0.042,
+      "x": -0.093,
+      "bevel": 0.004,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved wheel vane -1 5": {
+      "owner": "heavy chassis",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          955.1003254615371,
+          302.82423275287147
+        ],
+        [
+          966.3868814160817,
+          265.49309756138643
+        ],
+        [
+          996.1031646431902,
+          208.04871130670202
+        ],
+        [
+          1037.3896346120353,
+          212.4547558755466
+        ],
+        [
+          1068.4540065575868,
+          238.28180964779233
+        ],
+        [
+          1052.1204416694884,
+          272.6348939566665
+        ],
+        [
+          1007.1638225351066,
+          290.1599686036995
+        ],
+        [
+          979.993688340647,
+          314.1487185675608
+        ]
+      ],
+      "depth": 0.042,
+      "x": -0.093,
+      "bevel": 0.004,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wheel gold clamp -1 0": {
+      "owner": "receiver panel",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1119.0,
+          338.0
+        ],
+        [
+          1171.0,
+          338.0
+        ],
+        [
+          1175.0,
+          391.0
+        ],
+        [
+          1118.0,
+          394.0
+        ]
+      ],
+      "depth": 0.078,
+      "x": -0.124,
+      "bevel": 0.005,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wheel gold clamp -1 1": {
+      "owner": "receiver panel",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          910.0,
+          548.0
+        ],
+        [
+          962.0,
+          548.0
+        ],
+        [
+          966.0,
+          601.0
+        ],
+        [
+          909.0,
+          604.0
+        ]
+      ],
+      "depth": 0.078,
+      "x": -0.124,
+      "bevel": 0.005,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wheel gold clamp -1 2": {
+      "owner": "receiver panel",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          701.0,
+          338.0
+        ],
+        [
+          753.0,
+          338.0
+        ],
+        [
+          757.0,
+          391.0
+        ],
+        [
+          700.0,
+          394.0
+        ]
+      ],
+      "depth": 0.078,
+      "x": -0.124,
+      "bevel": 0.005,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wheel gold clamp -1 3": {
+      "owner": "receiver panel",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          910.0,
+          128.0
+        ],
+        [
+          962.0,
+          128.0
+        ],
+        [
+          966.0,
+          181.0
+        ],
+        [
+          909.0,
+          184.0
+        ]
+      ],
+      "depth": 0.078,
+      "x": -0.124,
+      "bevel": 0.005,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stepped raised fin -1 0": {
+      "owner": "heat fin",
+      "kind": "contour",
+      "material": "jadeLight",
+      "materialRegion": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          251,
+          220
+        ],
+        [
+          399,
+          215
+        ],
+        [
+          459,
+          166
+        ],
+        [
+          536,
+          165
+        ],
+        [
+          500,
+          258
+        ],
+        [
+          473,
+          277
+        ],
+        [
+          271,
+          281
+        ],
+        [
+          250,
+          265
+        ]
+      ],
+      "depth": 0.027,
+      "x": -0.082,
+      "bevel": 0.005,
+      "originalNodeIndex": 9,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stepped raised fin -1 1": {
+      "owner": "heat fin.001",
+      "kind": "contour",
+      "material": "jadeLight",
+      "materialRegion": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          286,
+          292
+        ],
+        [
+          434,
+          287
+        ],
+        [
+          494,
+          238
+        ],
+        [
+          571,
+          237
+        ],
+        [
+          535,
+          330
+        ],
+        [
+          508,
+          349
+        ],
+        [
+          306,
+          353
+        ],
+        [
+          285,
+          337
+        ]
+      ],
+      "depth": 0.027,
+      "x": -0.082,
+      "bevel": 0.005,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stepped raised fin -1 2": {
+      "owner": "heat fin.002",
+      "kind": "contour",
+      "material": "jadeLight",
+      "materialRegion": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          321,
+          364
+        ],
+        [
+          469,
+          359
+        ],
+        [
+          529,
+          310
+        ],
+        [
+          606,
+          309
+        ],
+        [
+          570,
+          402
+        ],
+        [
+          543,
+          421
+        ],
+        [
+          341,
+          425
+        ],
+        [
+          320,
+          409
+        ]
+      ],
+      "depth": 0.027,
+      "x": -0.082,
+      "bevel": 0.005,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry frame -1": {
+      "owner": "heat fin.003",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          643,
+          171
+        ],
+        [
+          661,
+          116
+        ],
+        [
+          679,
+          72
+        ],
+        [
+          703,
+          56
+        ],
+        [
+          961,
+          55
+        ],
+        [
+          983,
+          64
+        ],
+        [
+          1000,
+          95
+        ],
+        [
+          1016,
+          142
+        ]
+      ],
+      "radius": 0.016,
+      "x": -0.092,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap -1 0": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          740,
+          34
+        ],
+        [
+          760,
+          35
+        ],
+        [
+          762,
+          83
+        ],
+        [
+          738,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": -0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap -1 1": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          766,
+          34
+        ],
+        [
+          786,
+          35
+        ],
+        [
+          788,
+          83
+        ],
+        [
+          764,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": -0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap -1 2": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          792,
+          34
+        ],
+        [
+          812,
+          35
+        ],
+        [
+          814,
+          83
+        ],
+        [
+          790,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": -0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap -1 3": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          818,
+          34
+        ],
+        [
+          838,
+          35
+        ],
+        [
+          840,
+          83
+        ],
+        [
+          816,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": -0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap -1 4": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          844,
+          34
+        ],
+        [
+          864,
+          35
+        ],
+        [
+          866,
+          83
+        ],
+        [
+          842,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": -0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap -1 5": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          870,
+          34
+        ],
+        [
+          890,
+          35
+        ],
+        [
+          892,
+          83
+        ],
+        [
+          868,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": -0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap -1 6": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          896,
+          34
+        ],
+        [
+          916,
+          35
+        ],
+        [
+          918,
+          83
+        ],
+        [
+          894,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": -0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas seam -1": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1370,
+          187
+        ],
+        [
+          1392,
+          216
+        ],
+        [
+          1404,
+          296
+        ],
+        [
+          1407,
+          427
+        ],
+        [
+          1395,
+          511
+        ],
+        [
+          1380,
+          531
+        ]
+      ],
+      "radius": 0.0025,
+      "x": -0.091,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch -1 0": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          235
+        ],
+        [
+          1400,
+          249
+        ]
+      ],
+      "radius": 0.0013,
+      "x": -0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch -1 1": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          268
+        ],
+        [
+          1400,
+          282
+        ]
+      ],
+      "radius": 0.0013,
+      "x": -0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch -1 2": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          301
+        ],
+        [
+          1400,
+          315
+        ]
+      ],
+      "radius": 0.0013,
+      "x": -0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch -1 3": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          334
+        ],
+        [
+          1400,
+          348
+        ]
+      ],
+      "radius": 0.0013,
+      "x": -0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch -1 4": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          367
+        ],
+        [
+          1400,
+          381
+        ]
+      ],
+      "radius": 0.0013,
+      "x": -0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch -1 5": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          400
+        ],
+        [
+          1400,
+          414
+        ]
+      ],
+      "radius": 0.0013,
+      "x": -0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch -1 6": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          433
+        ],
+        [
+          1400,
+          447
+        ]
+      ],
+      "radius": 0.0013,
+      "x": -0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch -1 7": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          466
+        ],
+        [
+          1400,
+          480
+        ]
+      ],
+      "radius": 0.0013,
+      "x": -0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade wheel frame 1": {
+      "owner": "heavy chassis",
+      "kind": "ring",
+      "material": "jadeLight",
+      "materialRegion": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        936,
+        366
+      ],
+      "radii": [
+        240,
+        235
+      ],
+      "innerRadii": [
+        182,
+        179
+      ],
+      "depth": 0.052,
+      "x": 0.093,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "brass wheel rim 1": {
+      "owner": "receiver panel",
+      "kind": "ring",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        936,
+        366
+      ],
+      "radii": [
+        209,
+        210
+      ],
+      "innerRadii": [
+        183,
+        184
+      ],
+      "depth": 0.065,
+      "x": 0.12,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wheel gold center 1": {
+      "owner": "receiver panel",
+      "kind": "ellipsoid",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        936,
+        366
+      ],
+      "radii": [
+        72,
+        72
+      ],
+      "depth": 0.044,
+      "x": 0.131,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wheel amber center 1": {
+      "owner": "receiver panel",
+      "kind": "ellipsoid",
+      "material": "amber",
+      "materialRegion": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        936,
+        366
+      ],
+      "radii": [
+        49,
+        50
+      ],
+      "depth": 0.047,
+      "x": 0.156,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved wheel vane 1 0": {
+      "owner": "heavy chassis",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1000.2619820703547,
+          350.9534834466776
+        ],
+        [
+          1038.2349714755644,
+          342.0623600288052
+        ],
+        [
+          1102.841410890481,
+          339.07522308219245
+        ],
+        [
+          1119.6688993480775,
+          377.0333771922178
+        ],
+        [
+          1112.8342006491819,
+          416.84943933579694
+        ],
+        [
+          1074.9167744952993,
+          419.88069936277935
+        ],
+        [
+          1037.261305080559,
+          389.7096624476596
+        ],
+        [
+          1002.9013711095922,
+          378.174010992956
+        ]
+      ],
+      "depth": 0.042,
+      "x": 0.093,
+      "bevel": 0.004,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved wheel vane 1 1": {
+      "owner": "heavy chassis",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          981.1616566088177,
+          414.1292506938061
+        ],
+        [
+          1007.8480900594826,
+          442.5692624674188
+        ],
+        [
+          1042.7382462472908,
+          497.0265117754904
+        ],
+        [
+          1018.2792647360424,
+          530.5786213166712
+        ],
+        [
+          980.3801940915951,
+          544.5676296880047
+        ],
+        [
+          958.7963328258106,
+          513.2458054061129
+        ],
+        [
+          966.0974825454524,
+          465.5496938439601
+        ],
+        [
+          958.9076827689452,
+          430.0252924253952
+        ]
+      ],
+      "depth": 0.042,
+      "x": 0.093,
+      "bevel": 0.004,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved wheel vane 1 2": {
+      "owner": "heavy chassis",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          916.8996745384629,
+          429.17576724712853
+        ],
+        [
+          905.6131185839183,
+          466.50690243861357
+        ],
+        [
+          875.8968353568098,
+          523.951288693298
+        ],
+        [
+          834.6103653879647,
+          519.5452441244533
+        ],
+        [
+          803.5459934424133,
+          493.7181903522078
+        ],
+        [
+          819.8795583305115,
+          459.3651060433336
+        ],
+        [
+          864.8361774648934,
+          441.84003139630056
+        ],
+        [
+          892.006311659353,
+          417.8512814324392
+        ]
+      ],
+      "depth": 0.042,
+      "x": 0.093,
+      "bevel": 0.004,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved wheel vane 1 3": {
+      "owner": "heavy chassis",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          871.7380179296453,
+          381.0465165533224
+        ],
+        [
+          833.7650285244356,
+          389.9376399711948
+        ],
+        [
+          769.1585891095191,
+          392.9247769178076
+        ],
+        [
+          752.3311006519225,
+          354.9666228077822
+        ],
+        [
+          759.1657993508181,
+          315.15056066420306
+        ],
+        [
+          797.0832255047009,
+          312.11930063722065
+        ],
+        [
+          834.7386949194411,
+          342.2903375523404
+        ],
+        [
+          869.0986288904078,
+          353.825989007044
+        ]
+      ],
+      "depth": 0.042,
+      "x": 0.093,
+      "bevel": 0.004,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved wheel vane 1 4": {
+      "owner": "heavy chassis",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          890.8383433911823,
+          317.87074930619394
+        ],
+        [
+          864.1519099405173,
+          289.43073753258125
+        ],
+        [
+          829.2617537527092,
+          234.97348822450965
+        ],
+        [
+          853.7207352639575,
+          201.42137868332887
+        ],
+        [
+          891.6198059084049,
+          187.43237031199538
+        ],
+        [
+          913.2036671741893,
+          218.7541945938871
+        ],
+        [
+          905.9025174545477,
+          266.4503061560399
+        ],
+        [
+          913.0923172310547,
+          301.9747075746048
+        ]
+      ],
+      "depth": 0.042,
+      "x": 0.093,
+      "bevel": 0.004,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved wheel vane 1 5": {
+      "owner": "heavy chassis",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          955.1003254615371,
+          302.82423275287147
+        ],
+        [
+          966.3868814160817,
+          265.49309756138643
+        ],
+        [
+          996.1031646431902,
+          208.04871130670202
+        ],
+        [
+          1037.3896346120353,
+          212.4547558755466
+        ],
+        [
+          1068.4540065575868,
+          238.28180964779233
+        ],
+        [
+          1052.1204416694884,
+          272.6348939566665
+        ],
+        [
+          1007.1638225351066,
+          290.1599686036995
+        ],
+        [
+          979.993688340647,
+          314.1487185675608
+        ]
+      ],
+      "depth": 0.042,
+      "x": 0.093,
+      "bevel": 0.004,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wheel gold clamp 1 0": {
+      "owner": "receiver panel",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1119.0,
+          338.0
+        ],
+        [
+          1171.0,
+          338.0
+        ],
+        [
+          1175.0,
+          391.0
+        ],
+        [
+          1118.0,
+          394.0
+        ]
+      ],
+      "depth": 0.078,
+      "x": 0.124,
+      "bevel": 0.005,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wheel gold clamp 1 1": {
+      "owner": "receiver panel",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          910.0,
+          548.0
+        ],
+        [
+          962.0,
+          548.0
+        ],
+        [
+          966.0,
+          601.0
+        ],
+        [
+          909.0,
+          604.0
+        ]
+      ],
+      "depth": 0.078,
+      "x": 0.124,
+      "bevel": 0.005,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wheel gold clamp 1 2": {
+      "owner": "receiver panel",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          701.0,
+          338.0
+        ],
+        [
+          753.0,
+          338.0
+        ],
+        [
+          757.0,
+          391.0
+        ],
+        [
+          700.0,
+          394.0
+        ]
+      ],
+      "depth": 0.078,
+      "x": 0.124,
+      "bevel": 0.005,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wheel gold clamp 1 3": {
+      "owner": "receiver panel",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          910.0,
+          128.0
+        ],
+        [
+          962.0,
+          128.0
+        ],
+        [
+          966.0,
+          181.0
+        ],
+        [
+          909.0,
+          184.0
+        ]
+      ],
+      "depth": 0.078,
+      "x": 0.124,
+      "bevel": 0.005,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stepped raised fin 1 0": {
+      "owner": "heat fin",
+      "kind": "contour",
+      "material": "jadeLight",
+      "materialRegion": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          251,
+          220
+        ],
+        [
+          399,
+          215
+        ],
+        [
+          459,
+          166
+        ],
+        [
+          536,
+          165
+        ],
+        [
+          500,
+          258
+        ],
+        [
+          473,
+          277
+        ],
+        [
+          271,
+          281
+        ],
+        [
+          250,
+          265
+        ]
+      ],
+      "depth": 0.027,
+      "x": 0.082,
+      "bevel": 0.005,
+      "originalNodeIndex": 9,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stepped raised fin 1 1": {
+      "owner": "heat fin.001",
+      "kind": "contour",
+      "material": "jadeLight",
+      "materialRegion": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          286,
+          292
+        ],
+        [
+          434,
+          287
+        ],
+        [
+          494,
+          238
+        ],
+        [
+          571,
+          237
+        ],
+        [
+          535,
+          330
+        ],
+        [
+          508,
+          349
+        ],
+        [
+          306,
+          353
+        ],
+        [
+          285,
+          337
+        ]
+      ],
+      "depth": 0.027,
+      "x": 0.082,
+      "bevel": 0.005,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stepped raised fin 1 2": {
+      "owner": "heat fin.002",
+      "kind": "contour",
+      "material": "jadeLight",
+      "materialRegion": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          321,
+          364
+        ],
+        [
+          469,
+          359
+        ],
+        [
+          529,
+          310
+        ],
+        [
+          606,
+          309
+        ],
+        [
+          570,
+          402
+        ],
+        [
+          543,
+          421
+        ],
+        [
+          341,
+          425
+        ],
+        [
+          320,
+          409
+        ]
+      ],
+      "depth": 0.027,
+      "x": 0.082,
+      "bevel": 0.005,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry frame 1": {
+      "owner": "heat fin.003",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          643,
+          171
+        ],
+        [
+          661,
+          116
+        ],
+        [
+          679,
+          72
+        ],
+        [
+          703,
+          56
+        ],
+        [
+          961,
+          55
+        ],
+        [
+          983,
+          64
+        ],
+        [
+          1000,
+          95
+        ],
+        [
+          1016,
+          142
+        ]
+      ],
+      "radius": 0.016,
+      "x": 0.092,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap 1 0": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          740,
+          34
+        ],
+        [
+          760,
+          35
+        ],
+        [
+          762,
+          83
+        ],
+        [
+          738,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": 0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap 1 1": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          766,
+          34
+        ],
+        [
+          786,
+          35
+        ],
+        [
+          788,
+          83
+        ],
+        [
+          764,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": 0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap 1 2": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          792,
+          34
+        ],
+        [
+          812,
+          35
+        ],
+        [
+          814,
+          83
+        ],
+        [
+          790,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": 0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap 1 3": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          818,
+          34
+        ],
+        [
+          838,
+          35
+        ],
+        [
+          840,
+          83
+        ],
+        [
+          816,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": 0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap 1 4": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          844,
+          34
+        ],
+        [
+          864,
+          35
+        ],
+        [
+          866,
+          83
+        ],
+        [
+          842,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": 0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap 1 5": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          870,
+          34
+        ],
+        [
+          890,
+          35
+        ],
+        [
+          892,
+          83
+        ],
+        [
+          868,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": 0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry wrap 1 6": {
+      "owner": "heat fin.003",
+      "kind": "contour",
+      "material": "leather",
+      "materialRegion": "leather",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          896,
+          34
+        ],
+        [
+          916,
+          35
+        ],
+        [
+          918,
+          83
+        ],
+        [
+          894,
+          84
+        ]
+      ],
+      "depth": 0.041,
+      "x": 0.092,
+      "bevel": 0.004,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas seam 1": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1370,
+          187
+        ],
+        [
+          1392,
+          216
+        ],
+        [
+          1404,
+          296
+        ],
+        [
+          1407,
+          427
+        ],
+        [
+          1395,
+          511
+        ],
+        [
+          1380,
+          531
+        ]
+      ],
+      "radius": 0.0025,
+      "x": 0.091,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch 1 0": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          235
+        ],
+        [
+          1400,
+          249
+        ]
+      ],
+      "radius": 0.0013,
+      "x": 0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch 1 1": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          268
+        ],
+        [
+          1400,
+          282
+        ]
+      ],
+      "radius": 0.0013,
+      "x": 0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch 1 2": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          301
+        ],
+        [
+          1400,
+          315
+        ]
+      ],
+      "radius": 0.0013,
+      "x": 0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch 1 3": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          334
+        ],
+        [
+          1400,
+          348
+        ]
+      ],
+      "radius": 0.0013,
+      "x": 0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch 1 4": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          367
+        ],
+        [
+          1400,
+          381
+        ]
+      ],
+      "radius": 0.0013,
+      "x": 0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch 1 5": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          400
+        ],
+        [
+          1400,
+          414
+        ]
+      ],
+      "radius": 0.0013,
+      "x": 0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch 1 6": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          433
+        ],
+        [
+          1400,
+          447
+        ]
+      ],
+      "radius": 0.0013,
+      "x": 0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stitch 1 7": {
+      "owner": "shoulder stock",
+      "kind": "tube",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1397,
+          466
+        ],
+        [
+          1400,
+          480
+        ]
+      ],
+      "radius": 0.0013,
+      "x": 0.093,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "nose gold housing": {
+      "owner": "emitter barrel",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          112,
+          281
+        ],
+        [
+          154,
+          267
+        ],
+        [
+          202,
+          274
+        ],
+        [
+          217,
+          298
+        ],
+        [
+          218,
+          429
+        ],
+        [
+          201,
+          450
+        ],
+        [
+          153,
+          453
+        ],
+        [
+          115,
+          438
+        ],
+        [
+          91,
+          412
+        ],
+        [
+          79,
+          380
+        ],
+        [
+          81,
+          336
+        ]
+      ],
+      "depth": 0.154,
+      "x": 0,
+      "bevel": 0.013,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "amber rounded emitter": {
+      "owner": "emitter core",
+      "kind": "ellipsoid",
+      "material": "amber",
+      "materialRegion": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        94,
+        365
+      ],
+      "radii": [
+        28,
+        69
+      ],
+      "depth": 0.115,
+      "x": 0,
+      "originalNodeIndex": 4,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "nose collar": {
+      "owner": "emitter rim",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          207,
+          247
+        ],
+        [
+          240,
+          250
+        ],
+        [
+          249,
+          273
+        ],
+        [
+          248,
+          439
+        ],
+        [
+          238,
+          475
+        ],
+        [
+          206,
+          473
+        ],
+        [
+          198,
+          449
+        ],
+        [
+          199,
+          278
+        ]
+      ],
+      "depth": 0.161,
+      "x": 0,
+      "bevel": 0.005,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "glowing nose slot -1 0": {
+      "owner": "emitter barrel",
+      "kind": "contour",
+      "material": "amber",
+      "materialRegion": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          129,
+          281
+        ],
+        [
+          174,
+          281
+        ],
+        [
+          182,
+          288
+        ],
+        [
+          179,
+          298
+        ],
+        [
+          133,
+          299
+        ],
+        [
+          124,
+          292
+        ]
+      ],
+      "depth": 0.008,
+      "x": -0.078,
+      "bevel": 0.002,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "glowing nose slot -1 1": {
+      "owner": "emitter barrel",
+      "kind": "contour",
+      "material": "amber",
+      "materialRegion": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          129,
+          333
+        ],
+        [
+          174,
+          333
+        ],
+        [
+          182,
+          340
+        ],
+        [
+          179,
+          350
+        ],
+        [
+          133,
+          351
+        ],
+        [
+          124,
+          344
+        ]
+      ],
+      "depth": 0.008,
+      "x": -0.078,
+      "bevel": 0.002,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "glowing nose slot -1 2": {
+      "owner": "emitter barrel",
+      "kind": "contour",
+      "material": "amber",
+      "materialRegion": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          129,
+          385
+        ],
+        [
+          174,
+          385
+        ],
+        [
+          182,
+          392
+        ],
+        [
+          179,
+          402
+        ],
+        [
+          133,
+          403
+        ],
+        [
+          124,
+          396
+        ]
+      ],
+      "depth": 0.008,
+      "x": -0.078,
+      "bevel": 0.002,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "glowing nose slot -1 3": {
+      "owner": "emitter barrel",
+      "kind": "contour",
+      "material": "amber",
+      "materialRegion": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          129,
+          437
+        ],
+        [
+          174,
+          437
+        ],
+        [
+          182,
+          444
+        ],
+        [
+          179,
+          454
+        ],
+        [
+          133,
+          455
+        ],
+        [
+          124,
+          448
+        ]
+      ],
+      "depth": 0.008,
+      "x": -0.078,
+      "bevel": 0.002,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "glowing nose slot 1 0": {
+      "owner": "emitter barrel",
+      "kind": "contour",
+      "material": "amber",
+      "materialRegion": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          129,
+          281
+        ],
+        [
+          174,
+          281
+        ],
+        [
+          182,
+          288
+        ],
+        [
+          179,
+          298
+        ],
+        [
+          133,
+          299
+        ],
+        [
+          124,
+          292
+        ]
+      ],
+      "depth": 0.008,
+      "x": 0.078,
+      "bevel": 0.002,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "glowing nose slot 1 1": {
+      "owner": "emitter barrel",
+      "kind": "contour",
+      "material": "amber",
+      "materialRegion": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          129,
+          333
+        ],
+        [
+          174,
+          333
+        ],
+        [
+          182,
+          340
+        ],
+        [
+          179,
+          350
+        ],
+        [
+          133,
+          351
+        ],
+        [
+          124,
+          344
+        ]
+      ],
+      "depth": 0.008,
+      "x": 0.078,
+      "bevel": 0.002,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "glowing nose slot 1 2": {
+      "owner": "emitter barrel",
+      "kind": "contour",
+      "material": "amber",
+      "materialRegion": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          129,
+          385
+        ],
+        [
+          174,
+          385
+        ],
+        [
+          182,
+          392
+        ],
+        [
+          179,
+          402
+        ],
+        [
+          133,
+          403
+        ],
+        [
+          124,
+          396
+        ]
+      ],
+      "depth": 0.008,
+      "x": 0.078,
+      "bevel": 0.002,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "glowing nose slot 1 3": {
+      "owner": "emitter barrel",
+      "kind": "contour",
+      "material": "amber",
+      "materialRegion": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          129,
+          437
+        ],
+        [
+          174,
+          437
+        ],
+        [
+          182,
+          444
+        ],
+        [
+          179,
+          454
+        ],
+        [
+          133,
+          455
+        ],
+        [
+          124,
+          448
+        ]
+      ],
+      "depth": 0.008,
+      "x": 0.078,
+      "bevel": 0.002,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bolt exterior gold slider": {
+      "owner": "bolt slide",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bolt",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          635,
+          150
+        ],
+        [
+          686,
+          150
+        ],
+        [
+          701,
+          160
+        ],
+        [
+          702,
+          190
+        ],
+        [
+          683,
+          201
+        ],
+        [
+          634,
+          198
+        ],
+        [
+          624,
+          181
+        ]
+      ],
+      "depth": 0.027,
+      "x": -0.089,
+      "bevel": 0.005,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade lotus pod": {
+      "owner": "side cell",
+      "kind": "contour",
+      "material": "jadeLight",
+      "materialRegion": "jadeLight",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          447,
+          531
+        ],
+        [
+          462,
+          520
+        ],
+        [
+          616,
+          521
+        ],
+        [
+          635,
+          535
+        ],
+        [
+          646,
+          563
+        ],
+        [
+          639,
+          593
+        ],
+        [
+          620,
+          610
+        ],
+        [
+          467,
+          611
+        ],
+        [
+          444,
+          594
+        ],
+        [
+          438,
+          565
+        ]
+      ],
+      "depth": 0.11,
+      "x": 0,
+      "bevel": 0.007,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pod hanging collar": {
+      "owner": "cell collar",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          456,
+          479
+        ],
+        [
+          480,
+          477
+        ],
+        [
+          500,
+          493
+        ],
+        [
+          587,
+          493
+        ],
+        [
+          594,
+          477
+        ],
+        [
+          619,
+          477
+        ],
+        [
+          626,
+          505
+        ],
+        [
+          610,
+          532
+        ],
+        [
+          467,
+          531
+        ],
+        [
+          450,
+          515
+        ]
+      ],
+      "depth": 0.12,
+      "x": 0,
+      "bevel": 0.005,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pod brass lower rim": {
+      "owner": "side cell",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          445,
+          599
+        ],
+        [
+          638,
+          600
+        ],
+        [
+          630,
+          619
+        ],
+        [
+          606,
+          632
+        ],
+        [
+          478,
+          632
+        ],
+        [
+          453,
+          620
+        ]
+      ],
+      "depth": 0.117,
+      "x": 0,
+      "bevel": 0.004,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pod bottom gold pearl": {
+      "owner": "side cell",
+      "kind": "ellipsoid",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        544,
+        638
+      ],
+      "radii": [
+        31,
+        22
+      ],
+      "depth": 0.06,
+      "x": 0,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus petal -1 0": {
+      "owner": "side cell",
+      "kind": "contour",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          489.87337229892785,
+          594.2700649331564
+        ],
+        [
+          490.81052211324,
+          583.2616177518946
+        ],
+        [
+          490.50532908448855,
+          573.0657011726386
+        ],
+        [
+          486.55348186197745,
+          561.789635017796
+        ],
+        [
+          477.8066312453463,
+          553.6496492261134
+        ],
+        [
+          468.58780089474095,
+          549.2835268454755
+        ],
+        [
+          458.12662770107215,
+          545.7299350668436
+        ],
+        [
+          457.18947788676,
+          556.7383822481054
+        ],
+        [
+          457.49467091551145,
+          566.9342988273614
+        ],
+        [
+          461.44651813802255,
+          578.210364982204
+        ],
+        [
+          470.1933687546537,
+          586.3503507738866
+        ],
+        [
+          479.41219910525905,
+          590.7164731545245
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus petal -1 1": {
+      "owner": "side cell",
+      "kind": "contour",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          518.1260498958407,
+          605.6710810585253
+        ],
+        [
+          521.9152877789535,
+          594.5276598880642
+        ],
+        [
+          524.2817133078042,
+          583.8075904903247
+        ],
+        [
+          523.3770692461837,
+          570.7221641113247
+        ],
+        [
+          516.9808733911318,
+          559.2707256435045
+        ],
+        [
+          509.1388179247765,
+          551.5881464061289
+        ],
+        [
+          499.87395010415935,
+          544.3289189414747
+        ],
+        [
+          496.0847122210465,
+          555.4723401119358
+        ],
+        [
+          493.7182866921957,
+          566.1924095096753
+        ],
+        [
+          494.62293075381626,
+          579.2778358886753
+        ],
+        [
+          501.0191266088682,
+          590.7292743564955
+        ],
+        [
+          508.86118207522344,
+          598.4118535938711
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus petal -1 2": {
+      "owner": "side cell",
+      "kind": "contour",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          543.9721285651243,
+          614.9999889026142
+        ],
+        [
+          550.7903453324913,
+          604.5054151032505
+        ],
+        [
+          556.1241024939709,
+          594.0096591886766
+        ],
+        [
+          558.9999952439775,
+          580.011944900661
+        ],
+        [
+          556.1463996418715,
+          566.0096680665852
+        ],
+        [
+          550.8293653413172,
+          555.5054306395905
+        ],
+        [
+          544.0278714348757,
+          545.0000110973858
+        ],
+        [
+          537.2096546675087,
+          555.4945848967495
+        ],
+        [
+          531.8758975060291,
+          565.9903408113234
+        ],
+        [
+          529.0000047560225,
+          579.988055099339
+        ],
+        [
+          531.8536003581285,
+          593.9903319334148
+        ],
+        [
+          537.1706346586828,
+          604.4945693604095
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus petal -1 3": {
+      "owner": "side cell",
+      "kind": "contour",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          569.8251132917774,
+          605.6565075292552
+        ],
+        [
+          579.1015307918109,
+          598.4120449900347
+        ],
+        [
+          586.9558119945318,
+          590.7419651687725
+        ],
+        [
+          593.3702379043384,
+          579.3007281444793
+        ],
+        [
+          594.2957213611098,
+          566.2167591453684
+        ],
+        [
+          591.9463721833225,
+          555.4929344490774
+        ],
+        [
+          588.1748867082226,
+          544.3434924707448
+        ],
+        [
+          578.8984692081891,
+          551.5879550099653
+        ],
+        [
+          571.0441880054682,
+          559.2580348312275
+        ],
+        [
+          564.6297620956616,
+          570.6992718555207
+        ],
+        [
+          563.7042786388902,
+          583.7832408546316
+        ],
+        [
+          566.0536278166775,
+          594.5070655509226
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus petal -1 4": {
+      "owner": "side cell",
+      "kind": "contour",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          598.087994043134,
+          594.2447533794151
+        ],
+        [
+          608.5548136074951,
+          590.7078271257025
+        ],
+        [
+          617.7805859836551,
+          586.356392679542
+        ],
+        [
+          626.5403896790078,
+          578.2303479087238
+        ],
+        [
+          630.510190749148,
+          566.9605899760098
+        ],
+        [
+          630.8316219471076,
+          556.7651723945213
+        ],
+        [
+          629.912005956866,
+          545.7552466205849
+        ],
+        [
+          619.4451863925049,
+          549.2921728742975
+        ],
+        [
+          610.2194140163449,
+          553.643607320458
+        ],
+        [
+          601.4596103209922,
+          561.7696520912762
+        ],
+        [
+          597.489809250852,
+          573.0394100239902
+        ],
+        [
+          597.1683780528924,
+          583.2348276054787
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus petal 1 0": {
+      "owner": "side cell",
+      "kind": "contour",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          489.87337229892785,
+          594.2700649331564
+        ],
+        [
+          490.81052211324,
+          583.2616177518946
+        ],
+        [
+          490.50532908448855,
+          573.0657011726386
+        ],
+        [
+          486.55348186197745,
+          561.789635017796
+        ],
+        [
+          477.8066312453463,
+          553.6496492261134
+        ],
+        [
+          468.58780089474095,
+          549.2835268454755
+        ],
+        [
+          458.12662770107215,
+          545.7299350668436
+        ],
+        [
+          457.18947788676,
+          556.7383822481054
+        ],
+        [
+          457.49467091551145,
+          566.9342988273614
+        ],
+        [
+          461.44651813802255,
+          578.210364982204
+        ],
+        [
+          470.1933687546537,
+          586.3503507738866
+        ],
+        [
+          479.41219910525905,
+          590.7164731545245
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus petal 1 1": {
+      "owner": "side cell",
+      "kind": "contour",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          518.1260498958407,
+          605.6710810585253
+        ],
+        [
+          521.9152877789535,
+          594.5276598880642
+        ],
+        [
+          524.2817133078042,
+          583.8075904903247
+        ],
+        [
+          523.3770692461837,
+          570.7221641113247
+        ],
+        [
+          516.9808733911318,
+          559.2707256435045
+        ],
+        [
+          509.1388179247765,
+          551.5881464061289
+        ],
+        [
+          499.87395010415935,
+          544.3289189414747
+        ],
+        [
+          496.0847122210465,
+          555.4723401119358
+        ],
+        [
+          493.7182866921957,
+          566.1924095096753
+        ],
+        [
+          494.62293075381626,
+          579.2778358886753
+        ],
+        [
+          501.0191266088682,
+          590.7292743564955
+        ],
+        [
+          508.86118207522344,
+          598.4118535938711
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus petal 1 2": {
+      "owner": "side cell",
+      "kind": "contour",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          543.9721285651243,
+          614.9999889026142
+        ],
+        [
+          550.7903453324913,
+          604.5054151032505
+        ],
+        [
+          556.1241024939709,
+          594.0096591886766
+        ],
+        [
+          558.9999952439775,
+          580.011944900661
+        ],
+        [
+          556.1463996418715,
+          566.0096680665852
+        ],
+        [
+          550.8293653413172,
+          555.5054306395905
+        ],
+        [
+          544.0278714348757,
+          545.0000110973858
+        ],
+        [
+          537.2096546675087,
+          555.4945848967495
+        ],
+        [
+          531.8758975060291,
+          565.9903408113234
+        ],
+        [
+          529.0000047560225,
+          579.988055099339
+        ],
+        [
+          531.8536003581285,
+          593.9903319334148
+        ],
+        [
+          537.1706346586828,
+          604.4945693604095
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus petal 1 3": {
+      "owner": "side cell",
+      "kind": "contour",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          569.8251132917774,
+          605.6565075292552
+        ],
+        [
+          579.1015307918109,
+          598.4120449900347
+        ],
+        [
+          586.9558119945318,
+          590.7419651687725
+        ],
+        [
+          593.3702379043384,
+          579.3007281444793
+        ],
+        [
+          594.2957213611098,
+          566.2167591453684
+        ],
+        [
+          591.9463721833225,
+          555.4929344490774
+        ],
+        [
+          588.1748867082226,
+          544.3434924707448
+        ],
+        [
+          578.8984692081891,
+          551.5879550099653
+        ],
+        [
+          571.0441880054682,
+          559.2580348312275
+        ],
+        [
+          564.6297620956616,
+          570.6992718555207
+        ],
+        [
+          563.7042786388902,
+          583.7832408546316
+        ],
+        [
+          566.0536278166775,
+          594.5070655509226
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus petal 1 4": {
+      "owner": "side cell",
+      "kind": "contour",
+      "material": "cream",
+      "materialRegion": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          598.087994043134,
+          594.2447533794151
+        ],
+        [
+          608.5548136074951,
+          590.7078271257025
+        ],
+        [
+          617.7805859836551,
+          586.356392679542
+        ],
+        [
+          626.5403896790078,
+          578.2303479087238
+        ],
+        [
+          630.510190749148,
+          566.9605899760098
+        ],
+        [
+          630.8316219471076,
+          556.7651723945213
+        ],
+        [
+          629.912005956866,
+          545.7552466205849
+        ],
+        [
+          619.4451863925049,
+          549.2921728742975
+        ],
+        [
+          610.2194140163449,
+          553.643607320458
+        ],
+        [
+          601.4596103209922,
+          561.7696520912762
+        ],
+        [
+          597.489809250852,
+          573.0394100239902
+        ],
+        [
+          597.1683780528924,
+          583.2348276054787
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [
+    "front bead",
+    "front tower",
+    "rear sight base",
+    "rear sight ear",
+    "rear sight ear.001"
+  ],
+  "distinctFeatures": [
+    "large open side waterwheel",
+    "three stepped forward fins",
+    "raised wrapped carry handle",
+    "rounded amber emitter",
+    "lotus hanging pod",
+    "canvas rear cushion"
+  ],
+  "masks": {
+    "representation": "explicit per-part closed pixel contours in partrecipes; no reference image texture on the model",
+    "primarySourceMask": ".audit/fps-blueprint-pilot-laser_lmg-reference-mask.png"
+  },
+  "depthEvidence": {
+    "method": "observed top/front ratios with inferred cross sections and bilateral reverse treatment; measured source coordinates are pixels, scene units are artistic fitting values",
+    "note": "The front panel shows the stepped chassis width and a protruding wheel rim. Wheel depth, bilateral reverse wheel and handle offsets are inferred. Tall central gold band is lowered to preserve the original sight corridor.",
+    "measuredOutputDimensions": [
+      0.3590000122785568,
+      0.4576444774866104,
+      1.1284129321575165
+    ],
+    "measuredOriginalDimensions": [
+      0.2250000163912773,
+      0.3499999940395355,
+      1.1375000178813934
+    ],
+    "secondaryWidthLimit": "Secondary images are inconsistent and not calibrated to a common camera. Output widths are explicitly inferred and reported; no pixel-perfect front/top width score is claimed."
+  },
+  "limitations": [
+    "Reference wheel center lies in solid upper silhouette. The modeled central chassis is lower and wheel voids preserve the ADS corridor. Wheel face remains at side offsets.",
+    "The generated source has no distinct moving bolt. Its small gold slider is assigned to the original bolt owner.",
+    "Pod follows the unchanged original side-cell reload path although depicted below the chassis. This requires runtime clearance review.",
+    "Rear cushion and gold neck split into solid side panels with a lower connecting bridge. The open central corridor preserves the sight ray. These unshown depth details are inferred, not copied from the front panel."
+  ],
+  "landmarks": {
+    "emitterCenterPx": [
+      146,
+      365
+    ],
+    "wheelCenterPx": [
+      934,
+      363
+    ],
+    "wheelOuterRadiusPx": [
+      209,
+      211
+    ],
+    "carryTopPx": [
+      822,
+      54
+    ],
+    "podCenterPx": [
+      545,
+      574
+    ]
+  },
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.2970263957977295,
+      "pixelProjectionBasis": [
+        [
+          22.15811088681221,
+          124.46011304855347
+        ],
+        [
+          22.70877007395029,
+          124.46011304855347
+        ],
+        [
+          22.15811088681221,
+          124.96665716171265
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.29702627658844,
+      "pixelProjectionBasis": [
+        [
+          877.8419494628906,
+          124.46011304855347
+        ],
+        [
+          877.2912919521332,
+          124.46011304855347
+        ],
+        [
+          877.8419494628906,
+          124.96665716171265
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 2.0641696453094482,
+      "pixelProjectionBasis": [
+        [
+          450.0,
+          31.164515018463135
+        ],
+        [
+          450.0,
+          31.510519981384277
+        ],
+        [
+          450.0,
+          31.164515018463135
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 2.0641698837280273,
+      "pixelProjectionBasis": [
+        [
+          450.0001609325409,
+          31.164658069610596
+        ],
+        [
+          450.0001609325409,
+          31.510627269744873
+        ],
+        [
+          450.0001609325409,
+          31.164658069610596
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.8371545672416687,
+      "pixelProjectionBasis": [
+        [
+          449.9999463558197,
+          28.03133726119995
+        ],
+        [
+          449.9999463558197,
+          28.03133726119995
+        ],
+        [
+          449.9999463558197,
+          28.81615161895752
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 1.0945360660552979,
+      "pixelProjectionBasis": [
+        [
+          107.41281509399414,
+          245.40456533432007
+        ],
+        [
+          107.85371661186218,
+          245.22621631622314
+        ],
+        [
+          107.41281509399414,
+          245.96203565597534
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "laser_lmg",
+    "sourceSha": "830710ef84538ef25447b15ec05ce930a0645773df427615a2c0b9b34d6782af",
+    "outputSha": "507a783e6778338d4e804c57b0f1fd101261a00175202e343fe8899bb8fbdb64",
+    "bytes": 4250500,
+    "originalBytesRetained": 115380,
+    "newTriangles": 48080,
+    "generatedSolidCount": 103,
+    "partTopology": [
+      {
+        "part": "low deep chassis",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.01843251610126726
+      },
+      {
+        "part": "lower swept brass trim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0025432530202420278
+      },
+      {
+        "part": "rear neck -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0004317450227228046
+      },
+      {
+        "part": "canvas cushion -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0016417597677282
+      },
+      {
+        "part": "carry support -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00022743482945242595
+      },
+      {
+        "part": "rear neck 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00043174501537365665
+      },
+      {
+        "part": "canvas cushion 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.001641759766544177
+      },
+      {
+        "part": "carry support 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00022743483125334726
+      },
+      {
+        "part": "canvas lower connecting cushion",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0014282962861635294
+      },
+      {
+        "part": "jade wheel frame -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0022467376516969104
+      },
+      {
+        "part": "brass wheel rim -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0012030051203123745
+      },
+      {
+        "part": "wheel gold center -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002723208181339452
+      },
+      {
+        "part": "wheel amber center -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00013747606738254544
+      },
+      {
+        "part": "curved wheel vane -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00015643542177400894
+      },
+      {
+        "part": "curved wheel vane -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00015638005304414857
+      },
+      {
+        "part": "curved wheel vane -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00015635840996074617
+      },
+      {
+        "part": "curved wheel vane -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00015643541941731643
+      },
+      {
+        "part": "curved wheel vane -1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001563800783140935
+      },
+      {
+        "part": "curved wheel vane -1 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00015635839939280084
+      },
+      {
+        "part": "wheel gold clamp -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001256211002095734
+      },
+      {
+        "part": "wheel gold clamp -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00012562110056663035
+      },
+      {
+        "part": "wheel gold clamp -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00012562106347600768
+      },
+      {
+        "part": "wheel gold clamp -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00012562110551711487
+      },
+      {
+        "part": "stepped raised fin -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0003030146121206775
+      },
+      {
+        "part": "stepped raised fin -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00030301460913092815
+      },
+      {
+        "part": "stepped raised fin -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0003030146212200795
+      },
+      {
+        "part": "carry frame -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002932073081725273
+      },
+      {
+        "part": "carry wrap -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.330288476299312e-05
+      },
+      {
+        "part": "carry wrap -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.330287526516005e-05
+      },
+      {
+        "part": "carry wrap -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.330290220041658e-05
+      },
+      {
+        "part": "carry wrap -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.3302883216882807e-05
+      },
+      {
+        "part": "carry wrap -1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.330289889602169e-05
+      },
+      {
+        "part": "carry wrap -1 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.3302898136321643e-05
+      },
+      {
+        "part": "carry wrap -1 6",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.330287586440985e-05
+      },
+      {
+        "part": "canvas seam -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.8823508312941806e-06
+      },
+      {
+        "part": "canvas stitch -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.320284100948154e-08
+      },
+      {
+        "part": "canvas stitch -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.320284100948265e-08
+      },
+      {
+        "part": "canvas stitch -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.3202776262002734e-08
+      },
+      {
+        "part": "canvas stitch -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.3202780149349484e-08
+      },
+      {
+        "part": "canvas stitch -1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.3202782033402645e-08
+      },
+      {
+        "part": "canvas stitch -1 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.320277608905216e-08
+      },
+      {
+        "part": "canvas stitch -1 6",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.3202794656852396e-08
+      },
+      {
+        "part": "canvas stitch -1 7",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.3202804219785866e-08
+      },
+      {
+        "part": "jade wheel frame 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0022467376516969134
+      },
+      {
+        "part": "brass wheel rim 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0012030051199128525
+      },
+      {
+        "part": "wheel gold center 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002723208181339451
+      },
+      {
+        "part": "wheel amber center 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00013747606738254552
+      },
+      {
+        "part": "curved wheel vane 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001564354224088643
+      },
+      {
+        "part": "curved wheel vane 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00015638005545492328
+      },
+      {
+        "part": "curved wheel vane 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00015635841035769406
+      },
+      {
+        "part": "curved wheel vane 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001564354198651752
+      },
+      {
+        "part": "curved wheel vane 1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001563800755450987
+      },
+      {
+        "part": "curved wheel vane 1 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001563583991511286
+      },
+      {
+        "part": "wheel gold clamp 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00012562110140852055
+      },
+      {
+        "part": "wheel gold clamp 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00012562110118501403
+      },
+      {
+        "part": "wheel gold clamp 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00012562106023946275
+      },
+      {
+        "part": "wheel gold clamp 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00012562110500334786
+      },
+      {
+        "part": "stepped raised fin 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00030301460676096487
+      },
+      {
+        "part": "stepped raised fin 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0003030146094483778
+      },
+      {
+        "part": "stepped raised fin 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0003030146227105385
+      },
+      {
+        "part": "carry frame 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002932073081725274
+      },
+      {
+        "part": "carry wrap 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.330288475586702e-05
+      },
+      {
+        "part": "carry wrap 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.3302876193005267e-05
+      },
+      {
+        "part": "carry wrap 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.330290339125233e-05
+      },
+      {
+        "part": "carry wrap 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.3302884132839364e-05
+      },
+      {
+        "part": "carry wrap 1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.33028996825062e-05
+      },
+      {
+        "part": "carry wrap 1 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.3302898922807198e-05
+      },
+      {
+        "part": "carry wrap 1 6",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.3302876885799156e-05
+      },
+      {
+        "part": "canvas seam 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.88235083129418e-06
+      },
+      {
+        "part": "canvas stitch 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.3202841009478374e-08
+      },
+      {
+        "part": "canvas stitch 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.320284100948229e-08
+      },
+      {
+        "part": "canvas stitch 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.320277626200185e-08
+      },
+      {
+        "part": "canvas stitch 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.320278014934975e-08
+      },
+      {
+        "part": "canvas stitch 1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.320278203340267e-08
+      },
+      {
+        "part": "canvas stitch 1 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.3202776089051536e-08
+      },
+      {
+        "part": "canvas stitch 1 6",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.3202794656853084e-08
+      },
+      {
+        "part": "canvas stitch 1 7",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.320280421978551e-08
+      },
+      {
+        "part": "nose gold housing",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0018296968477032427
+      },
+      {
+        "part": "amber rounded emitter",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00026525780266718253
+      },
+      {
+        "part": "nose collar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0009585037628211796
+      },
+      {
+        "part": "glowing nose slot -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.049029856841613e-06
+      },
+      {
+        "part": "glowing nose slot -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.049030617734852e-06
+      },
+      {
+        "part": "glowing nose slot -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.049030519352263e-06
+      },
+      {
+        "part": "glowing nose slot -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.049030227157277e-06
+      },
+      {
+        "part": "glowing nose slot 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.049029866562229e-06
+      },
+      {
+        "part": "glowing nose slot 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.049030592306969e-06
+      },
+      {
+        "part": "glowing nose slot 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.049030505339203e-06
+      },
+      {
+        "part": "glowing nose slot 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.049030145728947e-06
+      },
+      {
+        "part": "bolt exterior gold slider",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.0641548758995e-05
+      },
+      {
+        "part": "jade lotus pod",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0010385071198494463
+      },
+      {
+        "part": "pod hanging collar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0004868003197160799
+      },
+      {
+        "part": "pod brass lower rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00036191392089451717
+      },
+      {
+        "part": "pod bottom gold pearl",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.8853847401009987e-05
+      },
+      {
+        "part": "lotus petal -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.555909333885074e-06
+      },
+      {
+        "part": "lotus petal -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.925465361578579e-06
+      },
+      {
+        "part": "lotus petal -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.294838762202727e-06
+      },
+      {
+        "part": "lotus petal -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.925461209593676e-06
+      },
+      {
+        "part": "lotus petal -1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.555904864750539e-06
+      },
+      {
+        "part": "lotus petal 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.555909290195926e-06
+      },
+      {
+        "part": "lotus petal 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.925465340485744e-06
+      },
+      {
+        "part": "lotus petal 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.2948387252186155e-06
+      },
+      {
+        "part": "lotus petal 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.925461219751031e-06
+      },
+      {
+        "part": "lotus petal 1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.5559048333276656e-06
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "grip"
+    ],
+    "retainedNodes": [
+      "front bead",
+      "front tower",
+      "rear sight base",
+      "rear sight ear",
+      "rear sight ear.001"
+    ],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-laser_lmg-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-laser_lmg-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-laser_lmg-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-laser_lmg-top.png",
+      "underside": ".audit/fps-blueprint-pilot-laser_lmg-underside.png",
+      "front": ".audit/fps-blueprint-pilot-laser_lmg-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-laser_lmg-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-laser_lmg-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-laser_lmg-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.08500000089406967,
+        -0.20999999344348907,
+        -0.7975000143051147
+      ],
+      "max": [
+        0.14000001549720764,
+        0.14000000059604645,
+        0.3400000035762787
+      ],
+      "dimensions": [
+        0.2250000163912773,
+        0.3499999940395355,
+        1.1375000178813934
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.179500013589859,
+        -0.20534999668598175,
+        -0.800000011920929
+      ],
+      "max": [
+        0.17949999868869781,
+        0.25229448080062866,
+        0.3284129202365875
+      ],
+      "dimensions": [
+        0.3590000122785568,
+        0.4576444774866104,
+        1.1284129321575165
+      ]
+    },
+    "dimensionRatios": [
+      1.5955554938905079,
+      1.3075556722292845,
+      0.9920113533353593
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "686f2b2ace3b19fb7017d3181b18a636e1a3a3e16508c423d006a45f9bb21f88",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "830710ef84538ef25447b15ec05ce930a0645773df427615a2c0b9b34d6782af",
+      "outputSha": "507a783e6778338d4e804c57b0f1fd101261a00175202e343fe8899bb8fbdb64",
+      "blend": {
+        "path": "assets/fps/dongle-laser_lmg-design-v1.blend",
+        "sha256": "db6ed6780a91d7c1974df2365cde9dd53df22d91cda15ade32cd9073197cea80"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-laser_lmg-side.png",
+          "sha256": "55624494cb8d2396789c3cd9aad3f043c47d3b867a7738db9c9052acc71ded4c"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-laser_lmg-cosmetic-side.png",
+          "sha256": "341edc1d01291af059f187a171c9d913c3efb1f321dfbbab81dee5f98d903950"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-laser_lmg-reverse.png",
+          "sha256": "5c9ba06256cdc993b6e71787b73ac44543d7ba513d6e5f616324fbaaa1839fbd"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-laser_lmg-top.png",
+          "sha256": "f364d92e86dcc95636483a211b9e893c81a73131d32df9a1d1be2caed6dc0368"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-laser_lmg-underside.png",
+          "sha256": "b33b76f925fa28aa869fc60c205fe349f53eb60ea3d6e024e9f82cab303b6966"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-laser_lmg-front.png",
+          "sha256": "63b0b0bc0b740dc7ba6c2c97f00d67145e57ecdd74cf3e308ead328165a8d12f"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-laser_lmg-three-quarter.png",
+          "sha256": "5764acb8e780e3c491a0ddbebc2b7fdd55f968081fddf41f2fc67a520af70af4"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-laser_lmg-reload-0.5.png",
+          "sha256": "c5b40172b71e140a6ada79cf712bd1b2939b94ada722c3401c5fc3835ce8f6d0"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-laser_lmg-reload-1.0.png",
+          "sha256": "7f63488b54c16ec369f8fabcdd0d1060426fbbc235369d2d9e0e5be8b0ec8dec"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "grip",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "low deep chassis",
+        "lower swept brass trim",
+        "rear neck -1",
+        "canvas cushion -1",
+        "carry support -1",
+        "rear neck 1",
+        "canvas cushion 1",
+        "carry support 1",
+        "canvas lower connecting cushion",
+        "jade wheel frame -1",
+        "brass wheel rim -1",
+        "wheel gold center -1",
+        "wheel amber center -1",
+        "curved wheel vane -1 0",
+        "curved wheel vane -1 1",
+        "curved wheel vane -1 2",
+        "curved wheel vane -1 3",
+        "curved wheel vane -1 4",
+        "curved wheel vane -1 5",
+        "wheel gold clamp -1 0",
+        "wheel gold clamp -1 1",
+        "wheel gold clamp -1 2",
+        "wheel gold clamp -1 3",
+        "stepped raised fin -1 0",
+        "stepped raised fin -1 1",
+        "stepped raised fin -1 2",
+        "carry frame -1",
+        "carry wrap -1 0",
+        "carry wrap -1 1",
+        "carry wrap -1 2",
+        "carry wrap -1 3",
+        "carry wrap -1 4",
+        "carry wrap -1 5",
+        "carry wrap -1 6",
+        "canvas seam -1",
+        "canvas stitch -1 0",
+        "canvas stitch -1 1",
+        "canvas stitch -1 2",
+        "canvas stitch -1 3",
+        "canvas stitch -1 4",
+        "canvas stitch -1 5",
+        "canvas stitch -1 6",
+        "canvas stitch -1 7",
+        "jade wheel frame 1",
+        "brass wheel rim 1",
+        "wheel gold center 1",
+        "wheel amber center 1",
+        "curved wheel vane 1 0",
+        "curved wheel vane 1 1",
+        "curved wheel vane 1 2",
+        "curved wheel vane 1 3",
+        "curved wheel vane 1 4",
+        "curved wheel vane 1 5",
+        "wheel gold clamp 1 0",
+        "wheel gold clamp 1 1",
+        "wheel gold clamp 1 2",
+        "wheel gold clamp 1 3",
+        "stepped raised fin 1 0",
+        "stepped raised fin 1 1",
+        "stepped raised fin 1 2",
+        "carry frame 1",
+        "carry wrap 1 0",
+        "carry wrap 1 1",
+        "carry wrap 1 2",
+        "carry wrap 1 3",
+        "carry wrap 1 4",
+        "carry wrap 1 5",
+        "carry wrap 1 6",
+        "canvas seam 1",
+        "canvas stitch 1 0",
+        "canvas stitch 1 1",
+        "canvas stitch 1 2",
+        "canvas stitch 1 3",
+        "canvas stitch 1 4",
+        "canvas stitch 1 5",
+        "canvas stitch 1 6",
+        "canvas stitch 1 7",
+        "nose gold housing",
+        "amber rounded emitter",
+        "nose collar",
+        "glowing nose slot -1 0",
+        "glowing nose slot -1 1",
+        "glowing nose slot -1 2",
+        "glowing nose slot -1 3",
+        "glowing nose slot 1 0",
+        "glowing nose slot 1 1",
+        "glowing nose slot 1 2",
+        "glowing nose slot 1 3"
+      ]
+    }
+  ],
+  "fitReport": {
+    "id": "laser_lmg",
+    "primaryCosmeticSilhouetteIoU": 0.823859931098537,
+    "silhouetteLandmarkResidualPixels": {
+      "emitter nose": 0.6082657446002872,
+      "handle top": 0.7113213819352453,
+      "stock end": 0.5391606815587252,
+      "pod base": 0.39320794924251834
+    },
+    "sourceToRenderBoundaryMeanPixels": 14.446840286254883,
+    "sourceToRenderBoundaryP95Pixels": 54.43504333496094,
+    "referenceMask": ".audit/fps-blueprint-pilot-laser_lmg-reference-mask.png",
+    "method": "Independent HSV foreground segmentation, largest connected component, threshold saturation 59/255 and value below 254/255; geometric registration from actual orthographic camera. Protected retained parts excluded only from cosmetic silhouette render. Gold highlights and pale rope can cause segmentation uncertainty.",
+    "limitations": "Bow vertical calibration uses separate upper/lower scales. Landmarks are manually selected exterior boundary points, not every internal feature. No front/top silhouette score is claimed because inconsistent concept panels lack a common camera."
+  },
+  "retentionReasons": {
+    "front bead": "Small original sight geometry retained at frozen alignment coordinates; principal cosmetic body is rebuilt from the reference.",
+    "front tower": "Small original sight geometry retained at frozen alignment coordinates; principal cosmetic body is rebuilt from the reference.",
+    "rear sight base": "Small original sight geometry retained at frozen alignment coordinates; principal cosmetic body is rebuilt from the reference.",
+    "rear sight ear": "Small original sight geometry retained at frozen alignment coordinates; principal cosmetic body is rebuilt from the reference.",
+    "rear sight ear.001": "Small original sight geometry retained at frozen alignment coordinates; principal cosmetic body is rebuilt from the reference."
+  }
+}

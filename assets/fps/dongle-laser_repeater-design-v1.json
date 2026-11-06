@@ -1,0 +1,4952 @@
+{
+  "schema": 1,
+  "id": "laser_repeater",
+  "sourceGlb": "frontend/public/fps-assets/dongle-laser_repeater-v1.glb",
+  "reference": "assets/fps/blueprints/laser_repeater.png",
+  "referenceSha": "3f80208f3a8ab101ca27c48dd0d98c1d75dc71c94688e22a566a30ef2085afa3",
+  "blend": "assets/fps/dongle-laser_repeater-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-laser_repeater-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      59,
+      70,
+      886,
+      493
+    ]
+  },
+  "secondaryPanels": [
+    [
+      39,
+      703,
+      426,
+      124
+    ],
+    [
+      500,
+      659,
+      136,
+      270
+    ],
+    [
+      677,
+      648,
+      405,
+      270
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      60,
+      290
+    ],
+    "zAtOrigin": -0.6575,
+    "yAtOrigin": 0,
+    "unitsPerPixel": [
+      0.001125,
+      0.0005
+    ],
+    "lowerUnitsPerPixel": 0.00072,
+    "note": "Primary side registered to frozen length. Lantern cage arches flank the original aim corridor."
+  },
+  "materials": {
+    "jade": {
+      "color": [
+        0.09,
+        0.25,
+        0.18
+      ],
+      "roughness": 0.37
+    },
+    "cream": {
+      "color": [
+        0.91,
+        0.73,
+        0.46
+      ],
+      "roughness": 0.4
+    },
+    "gold": {
+      "color": [
+        0.72,
+        0.37,
+        0.07
+      ],
+      "metallic": 0.57,
+      "roughness": 0.3
+    },
+    "amber": {
+      "color": [
+        1,
+        0.4,
+        0.035
+      ],
+      "emission": [
+        0.5,
+        0.15,
+        0.01
+      ],
+      "roughness": 0.26
+    },
+    "bright": {
+      "color": [
+        1,
+        0.8,
+        0.16
+      ],
+      "emission": [
+        0.7,
+        0.35,
+        0.02
+      ],
+      "roughness": 0.25
+    }
+  },
+  "partrecipes": {
+    "receiver jade": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          142,
+          218
+        ],
+        [
+          297,
+          209
+        ],
+        [
+          337,
+          222
+        ],
+        [
+          366,
+          258
+        ],
+        [
+          409,
+          284
+        ],
+        [
+          506,
+          302
+        ],
+        [
+          596,
+          292
+        ],
+        [
+          632,
+          273
+        ],
+        [
+          646,
+          237
+        ],
+        [
+          672,
+          226
+        ],
+        [
+          725,
+          230
+        ],
+        [
+          779,
+          246
+        ],
+        [
+          816,
+          252
+        ],
+        [
+          856,
+          244
+        ],
+        [
+          894,
+          237
+        ],
+        [
+          921,
+          250
+        ],
+        [
+          936,
+          289
+        ],
+        [
+          930,
+          334
+        ],
+        [
+          908,
+          352
+        ],
+        [
+          865,
+          350
+        ],
+        [
+          833,
+          344
+        ],
+        [
+          801,
+          351
+        ],
+        [
+          781,
+          357
+        ],
+        [
+          745,
+          351
+        ],
+        [
+          706,
+          347
+        ],
+        [
+          677,
+          352
+        ],
+        [
+          650,
+          364
+        ],
+        [
+          625,
+          382
+        ],
+        [
+          598,
+          393
+        ],
+        [
+          555,
+          409
+        ],
+        [
+          405,
+          416
+        ],
+        [
+          365,
+          400
+        ],
+        [
+          327,
+          382
+        ],
+        [
+          291,
+          378
+        ],
+        [
+          250,
+          379
+        ],
+        [
+          206,
+          373
+        ],
+        [
+          187,
+          351
+        ],
+        [
+          192,
+          322
+        ],
+        [
+          221,
+          314
+        ],
+        [
+          248,
+          311
+        ],
+        [
+          249,
+          285
+        ],
+        [
+          234,
+          270
+        ],
+        [
+          204,
+          266
+        ],
+        [
+          180,
+          264
+        ],
+        [
+          144,
+          258
+        ]
+      ],
+      "depth": 0.1,
+      "bevel": 0.001,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip jade": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          753,
+          340
+        ],
+        [
+          795,
+          335
+        ],
+        [
+          824,
+          348
+        ],
+        [
+          852,
+          385
+        ],
+        [
+          885,
+          434
+        ],
+        [
+          913,
+          483
+        ],
+        [
+          928,
+          517
+        ],
+        [
+          924,
+          536
+        ],
+        [
+          898,
+          549
+        ],
+        [
+          837,
+          559
+        ],
+        [
+          804,
+          553
+        ],
+        [
+          791,
+          532
+        ],
+        [
+          790,
+          500
+        ],
+        [
+          779,
+          470
+        ],
+        [
+          765,
+          444
+        ],
+        [
+          745,
+          419
+        ],
+        [
+          731,
+          388
+        ]
+      ],
+      "depth": 0.085,
+      "bevel": 0.001,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip bottom brass": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          795,
+          530
+        ],
+        [
+          806,
+          548
+        ],
+        [
+          836,
+          552
+        ],
+        [
+          897,
+          542
+        ],
+        [
+          925,
+          526
+        ]
+      ],
+      "radius": 0.008,
+      "x": -0.05,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "swept lower lever": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          208,
+          345
+        ],
+        [
+          229,
+          361
+        ],
+        [
+          338,
+          360
+        ],
+        [
+          356,
+          371
+        ],
+        [
+          361,
+          397
+        ],
+        [
+          400,
+          400
+        ],
+        [
+          429,
+          412
+        ],
+        [
+          447,
+          448
+        ],
+        [
+          473,
+          463
+        ],
+        [
+          517,
+          475
+        ],
+        [
+          563,
+          482
+        ],
+        [
+          606,
+          481
+        ],
+        [
+          653,
+          467
+        ],
+        [
+          677,
+          463
+        ],
+        [
+          692,
+          474
+        ],
+        [
+          689,
+          485
+        ]
+      ],
+      "radius": 0.011,
+      "x": -0.06,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "trigger": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          646,
+          352
+        ],
+        [
+          682,
+          349
+        ],
+        [
+          674,
+          376
+        ],
+        [
+          662,
+          401
+        ],
+        [
+          672,
+          435
+        ],
+        [
+          659,
+          437
+        ],
+        [
+          640,
+          420
+        ],
+        [
+          627,
+          392
+        ]
+      ],
+      "depth": 0.025,
+      "bevel": 0.001,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "globe base": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          350,
+          342
+        ],
+        [
+          613,
+          342
+        ]
+      ],
+      "radius": 0.012,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lantern amber globe": {
+      "kind": "ellipsoid",
+      "owner": "chassis",
+      "material": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "center": [
+        488,
+        280
+      ],
+      "radii": [
+        151,
+        190
+      ],
+      "depth": 0.19,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lantern cage side -1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          399,
+          403.0
+        ],
+        [
+          391,
+          346.0
+        ],
+        [
+          397,
+          254.5
+        ],
+        [
+          412,
+          176.5
+        ],
+        [
+          430,
+          121.0
+        ],
+        [
+          454,
+          95.5
+        ],
+        [
+          484,
+          89.5
+        ],
+        [
+          512,
+          100.0
+        ],
+        [
+          539,
+          137.5
+        ],
+        [
+          554,
+          190.0
+        ],
+        [
+          564,
+          265.0
+        ],
+        [
+          567,
+          346.0
+        ],
+        [
+          558,
+          403.0
+        ]
+      ],
+      "radius": 0.009,
+      "x": -0.096,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lantern cage side 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          399,
+          403.0
+        ],
+        [
+          391,
+          346.0
+        ],
+        [
+          397,
+          254.5
+        ],
+        [
+          412,
+          176.5
+        ],
+        [
+          430,
+          121.0
+        ],
+        [
+          454,
+          95.5
+        ],
+        [
+          484,
+          89.5
+        ],
+        [
+          512,
+          100.0
+        ],
+        [
+          539,
+          137.5
+        ],
+        [
+          554,
+          190.0
+        ],
+        [
+          564,
+          265.0
+        ],
+        [
+          567,
+          346.0
+        ],
+        [
+          558,
+          403.0
+        ]
+      ],
+      "radius": 0.009,
+      "x": 0.096,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 0": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          488.0,
+          182.5
+        ],
+        [
+          541.0240261048008,
+          187.79166666666666
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.102,
+      "rotationPivot": [
+        488.0,
+        182.5
+      ],
+      "rotationDegrees": [
+        0,
+        -7.152433320610759,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          540.6114148975237,
+          187.79166666666666
+        ],
+        [
+          589.3512675082801,
+          193.08333333333331
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.09457275316581232,
+      "rotationPivot": [
+        540.6114148975237,
+        187.79166666666666
+      ],
+      "rotationDegrees": [
+        0,
+        -22.745273836671245,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 2": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          585.560908917797,
+          193.08333333333331
+        ],
+        [
+          627.3741385393464,
+          198.375
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.07337265963454241,
+      "rotationPivot": [
+        585.560908917797,
+        193.08333333333331
+      ],
+      "rotationDegrees": [
+        0,
+        -42.67509520883373,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 3": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          616.3023842733609,
+          198.375
+        ],
+        [
+          652.106594994765,
+          203.66666666666669
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.0414871375937316,
+      "rotationPivot": [
+        616.3023842733609,
+        198.375
+      ],
+      "rotationDegrees": [
+        0,
+        -70.32196667129566,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 4": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          628.3588894835708,
+          203.66666666666669
+        ],
+        [
+          663.5464112473893,
+          208.95833333333331
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.003559748663655087,
+      "rotationPivot": [
+        628.3588894835708,
+        203.66666666666669
+      ],
+      "rotationDegrees": [
+        0,
+        -103.7847093213226,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 5": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          619.9746080748209,
+          208.95833333333331
+        ],
+        [
+          660.4910395997864,
+          214.25
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.03488605461921823,
+      "rotationPivot": [
+        619.9746080748209,
+        208.95833333333331
+      ],
+      "rotationDegrees": [
+        0,
+        -132.94570188048775,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 6": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          592.3705621559362,
+          214.25
+        ],
+        [
+          639.9704833476551,
+          219.54166666666669
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.06825132184860357,
+      "rotationPivot": [
+        592.3705621559362,
+        214.25
+      ],
+      "rotationDegrees": [
+        0,
+        -154.05839412487515,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 7": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          549.566792171266,
+          219.54166666666669
+        ],
+        [
+          602.105496389842,
+          224.83333333333334
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.09167699272251503,
+      "rotationPivot": [
+        549.566792171266,
+        219.54166666666669
+      ],
+      "rotationDegrees": [
+        0,
+        -170.1860990955887,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 8": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          497.7969092013971,
+          224.83333333333334
+        ],
+        [
+          551.1603965790405,
+          230.125
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.10175153312650208,
+      "rotationPivot": [
+        497.7969092013971,
+        224.83333333333334
+      ],
+      "rotationDegrees": [
+        0,
+        175.46786983679866,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 9": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          444.6002799011184,
+          230.125
+        ],
+        [
+          494.38744938380984,
+          235.41666666666666
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.09700776466210566,
+      "rotationPivot": [
+        444.6002799011184,
+        230.125
+      ],
+      "rotationDegrees": [
+        0,
+        160.31050068342185,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 10": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          397.72405126180155,
+          235.41666666666666
+        ],
+        [
+          440.85974017546044,
+          240.70833333333331
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.07813653319813572,
+      "rotationPivot": [
+        397.72405126180155,
+        235.41666666666666
+      ],
+      "rotationDegrees": [
+        0,
+        141.4377240284587,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 11": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          363.9949158473685,
+          240.70833333333331
+        ],
+        [
+          400.6060602980251,
+          246.0
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.04788609940416085,
+      "rotationPivot": [
+        363.9949158473685,
+        240.70833333333331
+      ],
+      "rotationDegrees": [
+        0,
+        115.34143111150054,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 12": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          348.3249249171669,
+          246.0
+        ],
+        [
+          383.10837744599417,
+          251.29166666666669
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.010661903253300551,
+      "rotationPivot": [
+        348.3249249171669,
+        246.0
+      ],
+      "rotationDegrees": [
+        0,
+        82.28220058834447,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 13": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          352.99613514821834,
+          251.29166666666669
+        ],
+        [
+          392.27043810474754,
+          256.5833333333333
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.028115010293333936,
+      "rotationPivot": [
+        352.99613514821834,
+        251.29166666666669
+      ],
+      "rotationDegrees": [
+        0,
+        51.717206495439626,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 14": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          377.32826749345594,
+          256.5833333333333
+        ],
+        [
+          423.7118591569497,
+          261.875
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.06279747048321717,
+      "rotationPivot": [
+        377.32826749345594,
+        256.5833333333333
+      ],
+      "rotationDegrees": [
+        0,
+        29.30049156959724,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 15": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          417.7777777777778,
+          261.875
+        ],
+        [
+          469.69081318933223,
+          267.1666666666667
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.08833459118601275,
+      "rotationPivot": [
+        417.7777777777778,
+        261.875
+      ],
+      "rotationDegrees": [
+        0,
+        12.53236887635854,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 16": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          468.4539111540531,
+          267.1666666666667
+        ],
+        [
+          522.0072101811108,
+          272.45833333333337
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.10100734301164017,
+      "rotationPivot": [
+        468.4539111540531,
+        267.1666666666667
+      ],
+      "rotationDegrees": [
+        0,
+        -1.937741541357362,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 17": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          521.9765862264424,
+          272.45833333333337
+        ],
+        [
+          572.7043998836824,
+          277.75
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.09897016408015162,
+      "rotationPivot": [
+        521.9765862264424,
+        272.45833333333337
+      ],
+      "rotationDegrees": [
+        0,
+        -16.75358393364297,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 18": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          570.5511732108541,
+          277.75
+        ],
+        [
+          615.008108376026,
+          283.04166666666663
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.08251973342624461,
+      "rotationPivot": [
+        570.5511732108541,
+        277.75
+      ],
+      "rotationDegrees": [
+        0,
+        -34.694416401273365,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 19": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          607.1036437268581,
+          283.04166666666663
+        ],
+        [
+          644.6845897861004,
+          288.3333333333333
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.05405176495178692,
+      "rotationPivot": [
+        607.1036437268581,
+        283.04166666666663
+      ],
+      "rotationDegrees": [
+        0,
+        -59.263736711966345,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 20": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          626.3107777563813,
+          288.3333333333333
+        ],
+        [
+          660.9181823875207,
+          293.625
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.017712114122026817,
+      "rotationPivot": [
+        626.3107777563813,
+        288.3333333333333
+      ],
+      "rotationDegrees": [
+        0,
+        -91.54879956162286,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 21": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          625.3753963697255,
+          293.625
+        ],
+        [
+          663.4929013935119,
+          298.91666666666663
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.021206992463411536,
+      "rotationPivot": [
+        625.3753963697255,
+        293.625
+      ],
+      "rotationDegrees": [
+        0,
+        -123.32571233663447,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 22": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          604.4337213010637,
+          298.91666666666663
+        ],
+        [
+          649.5430715167834,
+          304.20833333333337
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.05703767615401618,
+      "rotationPivot": [
+        604.4337213010637,
+        298.91666666666663
+      ],
+      "rotationDegrees": [
+        0,
+        -147.15494169722226,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 23": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          566.5355366652248,
+          304.20833333333337
+        ],
+        [
+          617.6898401452888,
+          309.5
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.08456183240061431,
+      "rotationPivot": [
+        566.5355366652248,
+        304.20833333333337
+      ],
+      "rotationDegrees": [
+        0,
+        -164.67553510241703,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 24": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          517.200041910405,
+          309.5
+        ],
+        [
+          570.7914078051592,
+          314.7916666666667
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.09977105527484821,
+      "rotationPivot": [
+        517.200041910405,
+        309.5
+      ],
+      "rotationDegrees": [
+        0,
+        -179.3543921462868,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 25": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          463.6120781587779,
+          314.7916666666667
+        ],
+        [
+          515.1618545604385,
+          320.08333333333337
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.10045039080724523,
+      "rotationPivot": [
+        463.6120781587779,
+        314.7916666666667
+      ],
+      "rotationDegrees": [
+        0,
+        166.08186217784865,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 26": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          413.5757833343587,
+          320.08333333333337
+        ],
+        [
+          459.32824632258007,
+          325.375
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.08650090580795541,
+      "rotationPivot": [
+        413.5757833343587,
+        320.08333333333337
+      ],
+      "rotationDegrees": [
+        0,
+        148.95191590077533,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 27": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          374.37805767889614,
+          325.375
+        ],
+        [
+          413.06133410844893,
+          330.66666666666663
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.05995409573383214,
+      "rotationPivot": [
+        374.37805767889614,
+        325.375
+      ],
+      "rotationDegrees": [
+        0,
+        125.8413235111084,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 28": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          351.72735577634893,
+          330.66666666666663
+        ],
+        [
+          386.393637911695,
+          335.9583333333333
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.02467603335116605,
+      "rotationPivot": [
+        351.72735577634893,
+        330.66666666666663
+      ],
+      "rotationDegrees": [
+        0,
+        94.64113257796045,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 29": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          348.92235123451724,
+          335.9583333333333
+        ],
+        [
+          385.9998876700406,
+          341.25
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.01419565629792683,
+      "rotationPivot": [
+        348.92235123451724,
+        335.9583333333333
+      ],
+      "rotationDegrees": [
+        0,
+        61.92586746848635,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 30": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          366.3715432907189,
+          341.25
+        ],
+        [
+          410.16959550954635,
+          346.54166666666663
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.051000000000000066,
+      "rotationPivot": [
+        366.3715432907189,
+        341.25
+      ],
+      "rotationDegrees": [
+        0,
+        36.59916372838622,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 31": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          401.5337661320409,
+          346.54166666666663
+        ],
+        [
+          451.8053891518683,
+          351.83333333333337
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.08037709686788563,
+      "rotationPivot": [
+        401.5337661320409,
+        346.54166666666663
+      ],
+      "rotationDegrees": [
+        0,
+        18.207801106089384,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 32": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          449.288264694146,
+          351.83333333333337
+        ],
+        [
+          502.7655344818203,
+          357.125
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.09804869298570855,
+      "rotationPivot": [
+        449.288264694146,
+        351.83333333333337
+      ],
+      "rotationDegrees": [
+        0,
+        3.2326325220124392,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 33": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          502.68044195225735,
+          357.125
+        ],
+        [
+          554.9234420171657,
+          362.4166666666667
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.10144123332756386,
+      "rotationPivot": [
+        502.68044195225735,
+        357.125
+      ],
+      "rotationDegrees": [
+        0,
+        -11.164991513583457,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 34": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          553.9346728179297,
+          362.4166666666667
+        ],
+        [
+          600.9348780910232,
+          367.70833333333337
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.09006065447161049,
+      "rotationPivot": [
+        553.9346728179297,
+        362.4166666666667
+      ],
+      "rotationDegrees": [
+        0,
+        -27.599307238135744,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "spatial filament segment 35": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "bright",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          595.5866862335989,
+          367.70833333333337
+        ],
+        [
+          635.4733344842432,
+          373.0
+        ]
+      ],
+      "radius": 0.007,
+      "x": 0.06556433618802686,
+      "rotationPivot": [
+        595.5866862335989,
+        367.70833333333337
+      ],
+      "rotationDegrees": [
+        0,
+        -49.34943775384455,
+        0
+      ],
+      "segments": 12,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lantern lower crossbar": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          403,
+          403
+        ],
+        [
+          573,
+          403
+        ]
+      ],
+      "radius": 0.006,
+      "x": 0,
+      "rotationPivot": [
+        488,
+        403
+      ],
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lantern cage crossbar": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          403,
+          120
+        ],
+        [
+          573,
+          120
+        ]
+      ],
+      "radius": 0.006,
+      "x": 0,
+      "rotationPivot": [
+        488,
+        120
+      ],
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lantern top jewel": {
+      "kind": "ellipsoid",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "center": [
+        483,
+        75
+      ],
+      "radii": [
+        29,
+        23
+      ],
+      "depth": 0.06,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "globe top stem": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          483,
+          95
+        ],
+        [
+          483,
+          125
+        ]
+      ],
+      "radius": 0.009,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle jade housing": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          135,
+          216
+        ],
+        [
+          183,
+          222
+        ],
+        [
+          209,
+          218
+        ],
+        [
+          212,
+          325
+        ],
+        [
+          187,
+          345
+        ],
+        [
+          143,
+          360
+        ],
+        [
+          121,
+          346
+        ],
+        [
+          122,
+          235
+        ]
+      ],
+      "depth": 0.095,
+      "bevel": 0.001,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle brass face": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          88,
+          239
+        ],
+        [
+          127,
+          239
+        ],
+        [
+          133,
+          348
+        ],
+        [
+          89,
+          349
+        ]
+      ],
+      "depth": 0.105,
+      "bevel": 0.001,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle glow": {
+      "kind": "ellipsoid",
+      "owner": "chassis",
+      "material": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "center": [
+        77,
+        292
+      ],
+      "radii": [
+        16,
+        45
+      ],
+      "depth": 0.08,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle cream vent casing": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          209,
+          201
+        ],
+        [
+          302,
+          201
+        ],
+        [
+          311,
+          213
+        ],
+        [
+          311,
+          283
+        ],
+        [
+          300,
+          298
+        ],
+        [
+          253,
+          298
+        ],
+        [
+          253,
+          343
+        ],
+        [
+          222,
+          343
+        ],
+        [
+          209,
+          329
+        ]
+      ],
+      "depth": 0.12,
+      "bevel": 0.001,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle vent 0": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          245,
+          219
+        ],
+        [
+          282,
+          219
+        ]
+      ],
+      "radius": 0.005,
+      "x": -0.066,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle vent 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          245,
+          251
+        ],
+        [
+          282,
+          251
+        ]
+      ],
+      "radius": 0.005,
+      "x": -0.066,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear circular band": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          877,
+          240
+        ],
+        [
+          912,
+          240
+        ],
+        [
+          931,
+          260
+        ],
+        [
+          937,
+          287
+        ],
+        [
+          932,
+          331
+        ],
+        [
+          917,
+          357
+        ],
+        [
+          885,
+          370
+        ],
+        [
+          874,
+          350
+        ],
+        [
+          884,
+          315
+        ],
+        [
+          886,
+          277
+        ]
+      ],
+      "depth": 0.105,
+      "bevel": 0.001,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "receiver side curl": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          648,
+          302
+        ],
+        [
+          656,
+          285
+        ],
+        [
+          671,
+          275
+        ],
+        [
+          692,
+          277
+        ],
+        [
+          705,
+          289
+        ],
+        [
+          702,
+          303
+        ],
+        [
+          692,
+          312
+        ],
+        [
+          680,
+          310
+        ],
+        [
+          675,
+          302
+        ]
+      ],
+      "radius": 0.006,
+      "x": -0.06,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "underslung lamp housing": {
+      "kind": "contour",
+      "owner": "energy cell",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          300,
+          442
+        ],
+        [
+          395,
+          442
+        ],
+        [
+          398,
+          521
+        ],
+        [
+          383,
+          540
+        ],
+        [
+          311,
+          540
+        ],
+        [
+          299,
+          521
+        ]
+      ],
+      "depth": 0.08,
+      "bevel": 0.001,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "underslung amber glass": {
+      "kind": "contour",
+      "owner": "energy cell",
+      "material": "amber",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          305,
+          458
+        ],
+        [
+          390,
+          458
+        ],
+        [
+          390,
+          516
+        ],
+        [
+          305,
+          516
+        ]
+      ],
+      "depth": 0.09,
+      "bevel": 0.001,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp collar 447": {
+      "kind": "contour",
+      "owner": "cell base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          303,
+          439
+        ],
+        [
+          393,
+          439
+        ],
+        [
+          398,
+          455
+        ],
+        [
+          300,
+          455
+        ]
+      ],
+      "depth": 0.105,
+      "bevel": 0.001,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp collar 521": {
+      "kind": "contour",
+      "owner": "cell base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          303,
+          513
+        ],
+        [
+          393,
+          513
+        ],
+        [
+          398,
+          529
+        ],
+        [
+          300,
+          529
+        ]
+      ],
+      "depth": 0.105,
+      "bevel": 0.001,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp stem": {
+      "kind": "tube",
+      "owner": "cell base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "points": [
+        [
+          350,
+          409
+        ],
+        [
+          350,
+          447
+        ]
+      ],
+      "radius": 0.009,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp flower 0": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "center": [
+        348,
+        474
+      ],
+      "radii": [
+        11,
+        12
+      ],
+      "depth": 0.012,
+      "x": -0.055,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp flower 1": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "center": [
+        333,
+        489
+      ],
+      "radii": [
+        11,
+        12
+      ],
+      "depth": 0.012,
+      "x": -0.055,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp flower 2": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "center": [
+        363,
+        489
+      ],
+      "radii": [
+        11,
+        12
+      ],
+      "depth": 0.012,
+      "x": -0.055,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lamp flower 3": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "center": [
+        348,
+        505
+      ],
+      "radii": [
+        11,
+        12
+      ],
+      "depth": 0.012,
+      "x": -0.055,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bolt screw": {
+      "kind": "ellipsoid",
+      "owner": "bolt slide",
+      "material": "gold",
+      "animationOwner": "bolt",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary fitting"
+      },
+      "center": [
+        235,
+        355
+      ],
+      "radii": [
+        11,
+        11
+      ],
+      "depth": 0.014,
+      "x": -0.065,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [],
+  "retentionReasons": {},
+  "distinctFeatures": [
+    "amber lantern globe",
+    "brass protective cage",
+    "glowing winding coil",
+    "underslung lantern"
+  ],
+  "masks": {
+    "method": "manual side panel tracing"
+  },
+  "landmarks": {
+    "muzzle": [
+      60,
+      290
+    ],
+    "globe": [
+      488,
+      257
+    ],
+    "globeTop": [
+      483,
+      73
+    ],
+    "gripBase": [
+      837,
+      559
+    ]
+  },
+  "depthEvidence": "Front and top panels show a round globe and cage. Helix depth and reverse geometry are inferred; AI panels disagree on curvature.",
+  "limitations": "The unrelated disc panels are excluded. The segmented spatial helix is fitted to the visible cage; opaque emission approximates translucent glass and can hide its rear side.",
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.1325864791870117,
+      "pixelProjectionBasis": [
+        [
+          3.9676136802881956,
+          154.3292999267578
+        ],
+        [
+          4.861615318804979,
+          154.3292999267578
+        ],
+        [
+          3.9676136802881956,
+          154.7265887260437
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.1325864791870117,
+      "pixelProjectionBasis": [
+        [
+          896.0323691368103,
+          154.3292999267578
+        ],
+        [
+          895.1383888721466,
+          154.3292999267578
+        ],
+        [
+          896.0323691368103,
+          154.7265887260437
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 1.8024698495864868,
+      "pixelProjectionBasis": [
+        [
+          449.9461144208908,
+          19.734477996826172
+        ],
+        [
+          449.9461144208908,
+          20.296239852905273
+        ],
+        [
+          449.9461144208908,
+          19.734477996826172
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 1.802470088005066,
+      "pixelProjectionBasis": [
+        [
+          450.05407333374023,
+          19.734692573547363
+        ],
+        [
+          450.05407333374023,
+          20.2964186668396
+        ],
+        [
+          450.05407333374023,
+          19.734692573547363
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.5792065858840942,
+      "pixelProjectionBasis": [
+        [
+          450.1676917076111,
+          15.154087543487549
+        ],
+        [
+          450.1676917076111,
+          15.154087543487549
+        ],
+        [
+          450.1676917076111,
+          15.9309983253479
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 1.1287001371383667,
+      "pixelProjectionBasis": [
+        [
+          147.63102382421494,
+          286.615526676178
+        ],
+        [
+          148.23721647262573,
+          286.37033700942993
+        ],
+        [
+          147.63102382421494,
+          286.9858145713806
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "laser_repeater",
+    "sourceSha": "e0facec05a90638ebb4150a7990b35b73f935d545ec92787cd43ce67479635b0",
+    "outputSha": "733cac94e2dfea166c95568273c03f972df566a5311988c2fed91e13d677e6c6",
+    "bytes": 1675060,
+    "originalBytesRetained": 117732,
+    "newTriangles": 17556,
+    "generatedSolidCount": 67,
+    "partTopology": [
+      {
+        "part": "receiver jade",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.006496198291126759
+      },
+      {
+        "part": "grip jade",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0017050635006377755
+      },
+      {
+        "part": "grip bottom brass",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.9237273252348342e-05
+      },
+      {
+        "part": "swept lower lever",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00020848985663084703
+      },
+      {
+        "part": "trigger",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.410744590712726e-05
+      },
+      {
+        "part": "globe base",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00012781800254602207
+      },
+      {
+        "part": "lantern amber globe",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00631943880569246
+      },
+      {
+        "part": "lantern cage side -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00011383063069081256
+      },
+      {
+        "part": "lantern cage side 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00011383063069081256
+      },
+      {
+        "part": "spatial filament segment 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.777470680048172e-06
+      },
+      {
+        "part": "spatial filament segment 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.069731791957533e-06
+      },
+      {
+        "part": "spatial filament segment 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.925791736779879e-06
+      },
+      {
+        "part": "spatial filament segment 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.933880679251223e-06
+      },
+      {
+        "part": "spatial filament segment 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.832120756794048e-06
+      },
+      {
+        "part": "spatial filament segment 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.7116837581556256e-06
+      },
+      {
+        "part": "spatial filament segment 6",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.881440763310752e-06
+      },
+      {
+        "part": "spatial filament segment 7",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.697290954606343e-06
+      },
+      {
+        "part": "spatial filament segment 8",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.833554748902754e-06
+      },
+      {
+        "part": "spatial filament segment 9",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.242734937230743e-06
+      },
+      {
+        "part": "spatial filament segment 10",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.14415873765769e-06
+      },
+      {
+        "part": "spatial filament segment 11",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.06704310986429e-06
+      },
+      {
+        "part": "spatial filament segment 12",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.765449545232303e-06
+      },
+      {
+        "part": "spatial filament segment 13",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.506621648481628e-06
+      },
+      {
+        "part": "spatial filament segment 14",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.680541158677509e-06
+      },
+      {
+        "part": "spatial filament segment 15",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.593925202825964e-06
+      },
+      {
+        "part": "spatial filament segment 16",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.864912594086944e-06
+      },
+      {
+        "part": "spatial filament segment 17",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.398125565131577e-06
+      },
+      {
+        "part": "spatial filament segment 18",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.362346968030995e-06
+      },
+      {
+        "part": "spatial filament segment 19",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.227107876213016e-06
+      },
+      {
+        "part": "spatial filament segment 20",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.745539725226306e-06
+      },
+      {
+        "part": "spatial filament segment 21",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.328514515767183e-06
+      },
+      {
+        "part": "spatial filament segment 22",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.4809535583263875e-06
+      },
+      {
+        "part": "spatial filament segment 23",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.47816289621384e-06
+      },
+      {
+        "part": "spatial filament segment 24",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.880353327919771e-06
+      },
+      {
+        "part": "spatial filament segment 25",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.54342331191715e-06
+      },
+      {
+        "part": "spatial filament segment 26",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.587015500080242e-06
+      },
+      {
+        "part": "spatial filament segment 27",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.42171738063582e-06
+      },
+      {
+        "part": "spatial filament segment 28",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.760228347466231e-06
+      },
+      {
+        "part": "spatial filament segment 29",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.157222772594688e-06
+      },
+      {
+        "part": "spatial filament segment 30",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.264728995641441e-06
+      },
+      {
+        "part": "spatial filament segment 31",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.332512156259411e-06
+      },
+      {
+        "part": "spatial filament segment 32",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.861519638872834e-06
+      },
+      {
+        "part": "spatial filament segment 33",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.657821113699399e-06
+      },
+      {
+        "part": "spatial filament segment 34",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.792811087961747e-06
+      },
+      {
+        "part": "spatial filament segment 35",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.619989437291281e-06
+      },
+      {
+        "part": "lantern lower crossbar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.0654999628684904e-05
+      },
+      {
+        "part": "lantern cage crossbar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.0654999628684915e-05
+      },
+      {
+        "part": "lantern top jewel",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.639504194677578e-05
+      },
+      {
+        "part": "globe top stem",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6449994674287136e-06
+      },
+      {
+        "part": "muzzle jade housing",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0007022615736243172
+      },
+      {
+        "part": "muzzle brass face",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00031910267017842695
+      },
+      {
+        "part": "muzzle glow",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.677543964197201e-05
+      },
+      {
+        "part": "muzzle cream vent casing",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0008319480901503173
+      },
+      {
+        "part": "muzzle vent 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.121874900394408e-06
+      },
+      {
+        "part": "muzzle vent 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.1218744677518124e-06
+      },
+      {
+        "part": "rear circular band",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00042605485221070113
+      },
+      {
+        "part": "receiver side curl",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1853972831468631e-05
+      },
+      {
+        "part": "underslung lamp housing",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0005790465076148566
+      },
+      {
+        "part": "underslung amber glass",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0003457492773228664
+      },
+      {
+        "part": "lamp collar 447",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.000122922936820315
+      },
+      {
+        "part": "lamp collar 521",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00012292292357263235
+      },
+      {
+        "part": "lamp stem",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.648481997796279e-06
+      },
+      {
+        "part": "lamp flower 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.8363250815795555e-06
+      },
+      {
+        "part": "lamp flower 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.8363247005455264e-06
+      },
+      {
+        "part": "lamp flower 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.8363247005455283e-06
+      },
+      {
+        "part": "lamp flower 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.8363250815795392e-06
+      },
+      {
+        "part": "bolt screw",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.963847225302244e-06
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "chamber light",
+      "emitter barrel",
+      "emitter core",
+      "emitter rim",
+      "front bead",
+      "front tower",
+      "grip",
+      "loop base",
+      "loop base.001",
+      "loop side",
+      "loop side.001",
+      "lower frame",
+      "raised chamber",
+      "rear sight base",
+      "rear sight ear",
+      "rear sight ear.001",
+      "receiver panel",
+      "shoulder stock",
+      "stock neck"
+    ],
+    "retainedNodes": [],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-laser_repeater-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-laser_repeater-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-laser_repeater-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-laser_repeater-top.png",
+      "underside": ".audit/fps-blueprint-pilot-laser_repeater-underside.png",
+      "front": ".audit/fps-blueprint-pilot-laser_repeater-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-laser_repeater-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-laser_repeater-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-laser_repeater-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.061000000685453415,
+        -0.20999999344348907,
+        -0.6575000286102295
+      ],
+      "max": [
+        0.05900000035762787,
+        0.14000000059604645,
+        0.3400000035762787
+      ],
+      "dimensions": [
+        0.12000000104308128,
+        0.3499999940395355,
+        0.9975000321865082
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.10872965306043625,
+        -0.19663289189338684,
+        -0.656374990940094
+      ],
+      "max": [
+        0.10894552618265152,
+        0.11900000274181366,
+        0.32897523045539856
+      ],
+      "dimensions": [
+        0.21767517924308777,
+        0.3156328946352005,
+        0.9853502213954926
+      ]
+    },
+    "dimensionRatios": [
+      1.8139598112581687,
+      0.9018082857439907,
+      0.9878197389483955
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "f15b64fc055a568009ec8bdf56f9dc0b6c54da636cfeed05b2a04443af8261a3",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "e0facec05a90638ebb4150a7990b35b73f935d545ec92787cd43ce67479635b0",
+      "outputSha": "733cac94e2dfea166c95568273c03f972df566a5311988c2fed91e13d677e6c6",
+      "blend": {
+        "path": "assets/fps/dongle-laser_repeater-design-v1.blend",
+        "sha256": "6376ae8887bc8e0bdb38c4bf00560827909bdb04591e945b123b2ee8bcacfe25"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-laser_repeater-side.png",
+          "sha256": "b549aef1568cd9c23ae87fa3d016b3158c6b9a5f3c7f812924af3bcb098b0172"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-laser_repeater-cosmetic-side.png",
+          "sha256": "180a77c974d0ed5a60133098b801c4e8d3d308c9df196c92942e66fbb83857c8"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-laser_repeater-reverse.png",
+          "sha256": "3e81254c470daac3a5784982febfb377db3cdd2b3d54a3cb92a464c4abe672bf"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-laser_repeater-top.png",
+          "sha256": "24739c7d8763e97f79ff8e20550c561cfdc9730802e9eec6343dae0e95c3cff7"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-laser_repeater-underside.png",
+          "sha256": "0d8cf3b27ac3a1ea0745a68b14aedd3a3c2b47d9282ba4da4cf84ea21b2fc471"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-laser_repeater-front.png",
+          "sha256": "f8f04f9b250534337a97f490971af9f8c4ef57b4eccd77bf431e92f78ef4bdb3"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-laser_repeater-three-quarter.png",
+          "sha256": "02657a02df2c4ea04ff0e8a2d9ab45cdd9ac5874690e37f6a0977eda52718383"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-laser_repeater-reload-0.5.png",
+          "sha256": "5ed36dc578342711d0cd41f3a109b8897d8b3d4fba918f6f0a3077bf21fb9483"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-laser_repeater-reload-1.0.png",
+          "sha256": "bf3f25c72893dcba942c79a59e7a0c666e9387768e4524fd13f45f6772677eb8"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "chamber light",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "emitter barrel",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "emitter core",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "emitter rim",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "front bead",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "front tower",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "grip",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "loop base",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "loop base.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "loop side",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "loop side.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "lower frame",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "raised chamber",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "rear sight base",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "rear sight ear",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "rear sight ear.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "receiver panel",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "shoulder stock",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    },
+    {
+      "node": "stock neck",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "grip jade",
+        "grip bottom brass",
+        "swept lower lever",
+        "trigger",
+        "globe base",
+        "lantern amber globe",
+        "lantern cage side -1",
+        "lantern cage side 1",
+        "spatial filament segment 0",
+        "spatial filament segment 1",
+        "spatial filament segment 2",
+        "spatial filament segment 3",
+        "spatial filament segment 4",
+        "spatial filament segment 5",
+        "spatial filament segment 6",
+        "spatial filament segment 7",
+        "spatial filament segment 8",
+        "spatial filament segment 9",
+        "spatial filament segment 10",
+        "spatial filament segment 11",
+        "spatial filament segment 12",
+        "spatial filament segment 13",
+        "spatial filament segment 14",
+        "spatial filament segment 15",
+        "spatial filament segment 16",
+        "spatial filament segment 17",
+        "spatial filament segment 18",
+        "spatial filament segment 19",
+        "spatial filament segment 20",
+        "spatial filament segment 21",
+        "spatial filament segment 22",
+        "spatial filament segment 23",
+        "spatial filament segment 24",
+        "spatial filament segment 25",
+        "spatial filament segment 26",
+        "spatial filament segment 27",
+        "spatial filament segment 28",
+        "spatial filament segment 29",
+        "spatial filament segment 30",
+        "spatial filament segment 31",
+        "spatial filament segment 32",
+        "spatial filament segment 33",
+        "spatial filament segment 34",
+        "spatial filament segment 35",
+        "lantern lower crossbar",
+        "lantern cage crossbar",
+        "lantern top jewel",
+        "globe top stem",
+        "muzzle jade housing",
+        "muzzle brass face",
+        "muzzle glow",
+        "muzzle cream vent casing",
+        "muzzle vent 0",
+        "muzzle vent 1",
+        "rear circular band",
+        "receiver side curl"
+      ]
+    }
+  ]
+}

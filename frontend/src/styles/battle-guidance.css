@@ -1,46 +1,44 @@
+@import './battle-ui.css';
 /* Tutorial entry and in-training guidance card. */
 .battle-guidance-safe { position:absolute; inset:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); visibility:hidden; pointer-events:none; }
-.battle-intro-u2,.battle-training-u1 { --panel:#fffaea; --chip:#fff3d6; --fg:#6b4f2e; --sub:#795d39; --line:#6b4f2e38; --font:'Jua', 'Gothic A1',sans-serif; color:var(--fg); background:var(--panel); font:calc(18px * var(--battle-guidance-scale,1))/1.5 var(--font); }
-.battle-training-u1:focus-visible,.battle-intro-u2 :focus-visible { outline:3px solid #9a5d22; outline-offset:3px; }
+.battle-intro-u2,.battle-training-u1 { color:var(--battle-ink); background:var(--battle-surface); font:calc(18px * var(--battle-guidance-scale,1))/1.5 var(--battle-font-body); }
 /* Override legacy guide anchors; the observer fits the card around the chosen HUD layout. */
 .battle-hud[data-hud-layout] .battle-tutorial-card.battle-training-u1 {
   position:absolute; right:auto; bottom:auto; width:320px; max-height:38dvh; padding:16px;
-  box-sizing:border-box; overflow:auto; overscroll-behavior:contain; pointer-events:auto;
-  color:var(--fg); background:var(--panel); border:1px solid var(--line); border-left:3px solid #f2a73b; border-radius:20px;
-  font:calc(18px * var(--battle-guidance-scale,1))/1.5 var(--font); text-align:left; text-shadow:none;
+  box-sizing:border-box; overflow:auto; overscroll-behavior:contain; pointer-events:auto; border-left:3px solid var(--battle-accent);
+  font:calc(18px * var(--battle-guidance-scale,1))/1.5 var(--battle-font-body); text-align:left;
 }
-.battle-training-u1 .battle-tutorial-eyebrow { font:.8em/1.5 var(--font); color:var(--sub); }
-.battle-training-u1 h2 { margin:12px 0 8px; font:1.2em/1.4 var(--font); }
-.battle-training-u1 p { margin:8px 0; font:.85em/1.65 'Gowun Dodum',sans-serif; color:var(--sub); }
-.battle-training-u1 .battle-tutorial-direction { padding-top:10px; border-top:1px solid var(--line); font-family:var(--font); }
-.battle-training-u1 .battle-training-help { font:.75em/1.6 var(--font); text-align:right; }
+.battle-training-u1 .battle-tutorial-eyebrow { font:.8em/1.5 var(--battle-font-title); color:var(--battle-muted); }
+.battle-training-u1 h2 { margin:12px 0 8px; font:1.2em/1.4 var(--battle-font-title); }
+.battle-training-u1 p { margin:8px 0; font:.85em/1.65 var(--battle-font-body); color:var(--battle-muted); }
+.battle-training-u1 .battle-tutorial-direction { padding-top:10px; border-top:1px solid var(--battle-line); font-family:var(--battle-font-title); }
+.battle-training-u1 .battle-training-help { font:.75em/1.6 var(--battle-font-title); text-align:right; }
 .battle-training-u1 .battle-tutorial-track { gap:4px; margin:10px 0; }
-.battle-training-u1 .battle-tutorial-track span { min-width:0; height:12px; border:1px solid #98b293; border-radius:6px; background:#fffdf5; }
-.battle-training-u1 .battle-tutorial-track .is-done { background:#7fcb98; }
-.battle-training-u1 .battle-tutorial-track .is-current { border:2px solid #ad6a19; background:#ffd780; }
+.battle-training-u1 .battle-tutorial-track span { min-width:0; height:12px; border:1px solid var(--battle-selected-line); border-radius:6px; background:var(--battle-surface); }
+.battle-training-u1 .battle-tutorial-track .is-done { background:var(--battle-primary); }
+.battle-training-u1 .battle-tutorial-track .is-current { border:2px solid var(--battle-warning); background:var(--battle-accent); }
 .battle-tutorial-menu.battle-intro-u2 {
   width:min(760px,calc(100% - max(32px,env(safe-area-inset-left),env(safe-area-inset-right)))); max-width:none;
   height:min(850px,calc(100dvh - max(32px,env(safe-area-inset-top),env(safe-area-inset-bottom)))); max-height:none;
-  padding:0; overflow:hidden; border:1px solid var(--line); border-radius:26px; box-sizing:border-box; box-shadow:0 16px 64px #44331e40;
+  padding:0; overflow:hidden; box-sizing:border-box;
 }
 .battle-intro-u2[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
-.battle-intro-u2>header { padding:22px 26px 16px; border-bottom:1px solid var(--line); }
-.battle-intro-u2 h2 { font:1.6em/1.35 var(--font); margin:8px 0 0; color:inherit; }
-.battle-intro-u2 .battle-tutorial-eyebrow { font:.8em/1.5 var(--font); font-weight:400; }
-.battle-intro-content { min-height:0; overflow:auto; padding:20px 26px; overscroll-behavior:contain; scrollbar-color:#b79b6d var(--chip); }
-.battle-intro-content p { font:.9em/1.7 'Gowun Dodum',sans-serif; margin:0 0 16px; color:var(--sub); }
+.battle-intro-u2>header { padding:22px 26px 16px; border-bottom:1px solid var(--battle-line); background:var(--battle-surface-soft); }
+.battle-intro-u2 h2 { font:1.6em/1.35 var(--battle-font-title); margin:8px 0 0; color:inherit; }
+.battle-intro-u2 .battle-tutorial-eyebrow { font:.8em/1.5 var(--battle-font-title); font-weight:400; }
+.battle-intro-content { min-height:0; overflow:auto; padding:20px 26px; overscroll-behavior:contain; scrollbar-color:var(--battle-line) var(--battle-surface-soft); }
+.battle-intro-content p { font:.9em/1.7 var(--battle-font-body); margin:0 0 16px; color:var(--battle-muted); }
 .battle-intro-u2 ol { display:grid; gap:8px; columns:auto; list-style:none; counter-reset:lesson; margin:0; padding:0; }
-.battle-intro-u2 li { counter-increment:lesson; display:flex; align-items:center; gap:14px; padding:10px 14px; margin:0; border:1px solid var(--line); border-radius:16px; background:#fffdf5; font:1em/1.5 var(--font); }
-.battle-intro-u2 li::before { content:counter(lesson); flex:0 0 1.5em; padding:.15em; border:1px solid #bca173; border-radius:50%; background:var(--chip); text-align:center; }
-.battle-intro-content .battle-intro-reassurance { margin:16px 0 0; padding:12px; border-radius:14px; background:#dff0d8; color:#315f35; font:.8em/1.6 'Gowun Dodum',sans-serif; }
-.battle-intro-u2>footer { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-height:45dvh; overflow:auto; margin:0; padding:16px 26px; border-top:1px solid var(--line); }
-.battle-intro-u2 .btn { min-height:48px; margin:0; padding:12px 16px; border:1px solid var(--line); border-radius:14px; background:#fffdf5; color:var(--fg); font:1em/1.5 var(--font); white-space:normal; }
-.battle-intro-u2 .btn.battle-primary { grid-column:1/-1; background:linear-gradient(120deg,#ffd780,#f2a73b)!important; color:#5d3d1c!important; border-color:#b57721; }
-.battle-intro-u2 .btn:hover { background:var(--chip); }
+.battle-intro-u2 li { counter-increment:lesson; display:flex; align-items:center; gap:14px; padding:10px 14px; margin:0; border:1px solid var(--battle-line); border-radius:var(--battle-radius-panel); background:var(--battle-surface); font:1em/1.5 var(--battle-font-title); }
+.battle-intro-u2 li::before { content:counter(lesson); flex:0 0 1.5em; padding:.15em; border:1px solid var(--battle-line); border-radius:50%; background:var(--battle-surface-soft); text-align:center; }
+.battle-intro-content .battle-intro-reassurance { margin:16px 0 0; padding:12px; border-radius:var(--battle-radius-panel); background:var(--battle-selected); color:var(--battle-success); font:.8em/1.6 var(--battle-font-body); }
+.battle-intro-u2>footer { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-height:45dvh; overflow:auto; margin:0; padding:16px 26px; border-top:1px solid var(--battle-line); }
+.battle-intro-u2 .btn { min-height:48px; margin:0; padding:12px 16px; font-size:1em; white-space:normal; }
+.battle-intro-u2 .btn.battle-primary { grid-column:1/-1; }
 .battle-intro-u2 :is(h2,li,p,button) { word-break:keep-all; overflow-wrap:anywhere; }
-.battle-intro-u2::backdrop { background:#51402b80; backdrop-filter:blur(5px); }
+.battle-intro-u2::backdrop { background:color-mix(in srgb,var(--battle-ink) 55%,transparent); backdrop-filter:blur(5px); }
 @media(max-width:700px) {
-  .battle-tutorial-menu.battle-intro-u2 { font-size:calc(16px * var(--battle-guidance-scale,1)); border-radius:20px; }
+  .battle-tutorial-menu.battle-intro-u2 { font-size:calc(16px * var(--battle-guidance-scale,1)); }
   .battle-intro-u2>header { padding:16px; }
   .battle-intro-u2 .battle-tutorial-eyebrow { display:none; }
   .battle-intro-u2 h2 { margin:0; font-size:1.4em; }

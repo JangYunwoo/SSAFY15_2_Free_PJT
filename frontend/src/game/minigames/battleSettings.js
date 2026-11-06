@@ -1,3 +1,4 @@
+import {battleUiIcon} from './battleUiIcons.js';
 import {BATTLE_ACTIONS,BATTLE_HUD_LAYOUTS,BINDABLE_KEYS,normalizeBattleControls,rebindBattleAction,battleKeyLabel} from './battleControls.js';
 import {BATTLE_QUALITY,battlePerformanceText} from './battlePerformance.js';
 import {loadAimProfile,AIM_PROFILE_KEY} from './battleAimCoach.js';
@@ -6,8 +7,8 @@ import {createBattleTrainingSettings} from './battleTrainingOptions.js';
 /** Native modal owns focus and makes the game beneath it inert. Escape closes exactly one layer. */
 export function openBattleSettings(game,onClose=()=>{},initialSection='screen') {
   game.settingsDialog?.close();
-  const dialog=document.createElement('dialog');dialog.className='battle-settings battle-settings-s3';dialog.setAttribute('aria-labelledby','battle-settings-title');
-  dialog.innerHTML='<header><span>동글서울 · 나에게 맞는 플레이</span><h2 id="battle-settings-title">플레이 설정</h2><p>바꾸면 바로 적용돼요. 보기 편한 화면과 조작을 골라 주세요.</p></header><div class="battle-settings-body"><nav class="battle-settings-nav" role="tablist" aria-label="설정 분류" aria-orientation="vertical"></nav><div class="battle-settings-fields"></div></div><footer><p class="battle-settings-message" role="status">설정을 바꾸면 저장 여부를 알려드려요.</p><div class="battle-settings-actions"></div></footer>';
+  const dialog=document.createElement('dialog');dialog.className='battle-ui battle-ui-panel battle-settings battle-settings-s3';dialog.setAttribute('aria-labelledby','battle-settings-title');
+  dialog.innerHTML='<header><span class="battle-ui-note">동글스울 · 나에게 맞는 플레이</span><h2 class="battle-ui-title" id="battle-settings-title">플레이 설정</h2><p class="battle-ui-body">바꾸면 바로 적용돼요. 보기 편한 화면과 조작을 골라 주세요.</p></header><div class="battle-settings-body"><nav class="battle-settings-nav" role="tablist" aria-label="설정 분류" aria-orientation="vertical"></nav><div class="battle-settings-fields"></div></div><footer><p class="battle-settings-message" role="status">설정을 바꾸면 저장 여부를 알려드려요.</p><div class="battle-settings-actions"></div></footer>';
   const fields=dialog.querySelector('.battle-settings-fields'),message=dialog.querySelector('.battle-settings-message');
   message.tabIndex=0;
   const nav=dialog.querySelector('.battle-settings-nav'),sections={},tabs={};let selectedSection=initialSection;
@@ -22,9 +23,9 @@ export function openBattleSettings(game,onClose=()=>{},initialSection='screen') 
     ['comfort','편의·접근성','흔들림과 효과를 줄이고 필요한 안내를 켜요.'],
     ['keys','키 설정','각 행동에 사용할 키를 골라요. 중복 키는 사용할 수 없어요.'],
   ]){
-    const tab=document.createElement('button');tab.type='button';tab.textContent=title;tab.id='battle-setting-tab-'+id;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','battle-setting-panel-'+id);tab.onclick=()=>selectSection(id);tabs[id]=tab;nav.append(tab);
+    const tab=document.createElement('button');tab.type='button';tab.classList.add('battle-ui-button','battle-ui-choice');tab.dataset.uiAction='secondary';tab.textContent=title;tab.id='battle-setting-tab-'+id;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','battle-setting-panel-'+id);tab.onclick=()=>selectSection(id);tabs[id]=tab;nav.append(tab);
     const section=document.createElement('section');section.id='battle-setting-panel-'+id;section.className='battle-settings-section';section.setAttribute('role','tabpanel');section.setAttribute('aria-labelledby',tab.id);
-    const heading=document.createElement('h3');heading.textContent=title;const help=document.createElement('p');help.className='battle-settings-section-help';help.textContent=description;section.append(heading,help);sections[id]=section;fields.append(section);
+    const heading=document.createElement('h3');heading.classList.add('battle-ui-title');heading.textContent=title;const help=document.createElement('p');help.className='battle-settings-section-help battle-ui-body';help.textContent=description;section.append(heading,help);sections[id]=section;fields.append(section);
   }
   nav.onkeydown=event=>{
     const ids=Object.keys(tabs),index=ids.findIndex(id=>tabs[id]===event.target);if(index<0)return;
@@ -50,9 +51,7 @@ export function openBattleSettings(game,onClose=()=>{},initialSection='screen') 
   }
   screen.append(layouts);
   const rangeSettings=createBattleTrainingSettings(game,{onChange:()=>{game.hudPaintAt=0;game.paintHud?.();}});if(rangeSettings)comfort.append(rangeSettings);
-  if(game.showAimCoachIntro&&(!game.firstPerson||(game.training&&!game.training.isTutorial&&!game.training.isAimCoach))){
-    const coach=document.createElement('button');coach.type='button';coach.className='btn';coach.textContent='숫자가 어렵다면 · 내 감도 에임 테스트';coach.onclick=()=>{dialog.close();game.showAimCoachIntro();};controls.append(coach);
-  }
+
   let previous=game.aimPreviousControls;if(!previous)try{previous=loadAimProfile(globalThis.localStorage)?.before;}catch{}
   if(previous){const undo=document.createElement('button');undo.type='button';undo.className='btn';undo.textContent='에임 테스트 적용 전 감도로 되돌리기';undo.onclick=()=>{
     Object.assign(game.controls,previous);const saved=game.persistControls();game.aimPreviousControls=null;
@@ -112,8 +111,9 @@ export function openBattleSettings(game,onClose=()=>{},initialSection='screen') 
   }
   const reset=document.createElement('button');reset.type='button';reset.className='btn';reset.textContent='조작·화면 기본값';reset.onclick=()=>{game.controls=normalizeBattleControls();const saved=game.persistControls();dialog.close();const next=openBattleSettings(game,onClose,selectedSection);next.querySelector('.battle-settings-message').textContent=saved?'기본값으로 되돌리고 저장했어요.':'이번 세션을 기본값으로 되돌렸어요. 브라우저 저장은 사용할 수 없어요.';};
   const close=document.createElement('button');close.type='button';close.className='btn battle-primary';close.textContent='완료 · 돌아가기';close.onclick=()=>dialog.close();
-  dialog.querySelector('.battle-settings-actions').append(reset,close);
+  dialog.querySelector('.battle-settings-actions').append(reset,close);close.prepend(battleUiIcon('check'));reset.prepend(battleUiIcon('retry'));
   if(game.runUxAudit){const audit=document.createElement('button');audit.type='button';audit.className='btn';audit.textContent='이 화면 UX 점검';audit.onclick=()=>game.runUxAudit();dialog.querySelector('.battle-settings-actions').append(audit);}
+  for(const control of dialog.querySelectorAll('button')){control.classList.add('battle-ui-button');if(!control.dataset.uiAction)control.dataset.uiAction=control===close?'primary':'secondary';}
   dialog.onkeydown=event=>{
     event.stopPropagation();if(event.key!=='Tab')return;
     const focusable=[...dialog.querySelectorAll('button,input,select,textarea,summary,a[href],[tabindex]')].filter(el=>!el.disabled&&el.tabIndex>=0&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden');

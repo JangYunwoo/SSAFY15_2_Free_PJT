@@ -4,9 +4,9 @@ import {battleEyeHeight} from './battleLocomotion.js';
 
 export class BattleAimCoachView {
  constructor(game,training){
-  this.game=game;this.training=training;this.root=document.createElement('section');this.root.className='battle-aim-coach';this.root.setAttribute('aria-label','감도 에임 테스트');
+  this.game=game;this.training=training;this.root=document.createElement('section');this.root.className='battle-ui battle-ui-panel battle-aim-coach';this.root.setAttribute('aria-label','감도 에임 테스트');
   this.title=document.createElement('h2');this.detail=document.createElement('p');this.status=document.createElement('p');this.status.setAttribute('role','status');this.direction=document.createElement('p');this.count=document.createElement('small');
-  this.title.textContent='빛나는 원을 조준하고 클릭';this.detail.textContent='움직임 없이 마우스로만 조준하세요. 매 표적마다 버튼을 놓고 다시 클릭해요. 탄약은 자동 보충됩니다.';
+  this.title.classList.add('battle-ui-title');this.detail.classList.add('battle-ui-body');this.count.classList.add('battle-ui-note');this.title.textContent='빛나는 원을 조준하고 클릭';this.detail.textContent='움직임 없이 마우스로만 조준하세요. 매 표적마다 버튼을 놓고 다시 클릭해요. 탄약은 자동 보충됩니다.';
   this.root.append(this.title,this.detail,this.status,this.direction,this.count);game.hud.append(this.root);game.hud.classList.add('is-aim-coach');
   this.marker=new THREE.Group();this.ring=new THREE.Mesh(new THREE.TorusGeometry(.52,.035,8,48),new THREE.MeshBasicMaterial({color:'#ffe07e'}));this.dot=new THREE.Mesh(new THREE.CircleGeometry(.05,16),new THREE.MeshBasicMaterial({color:'#ffffff'}));this.marker.add(this.ring,this.dot);game.scene.add(this.marker);this.previous=-1;
  }
