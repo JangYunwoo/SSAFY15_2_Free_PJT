@@ -3,7 +3,7 @@ import { useUi, toast } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { farmApi } from '../api/farmApi.js';
 import { CROPS, FARM_RULES } from '../data/catalog.js';
-import { SELLABLE, farmSummary, growSeconds, josa, clockSkew } from '../game/farmView.js';
+import { SELLABLE, farmSummary, growSeconds, clockSkew } from '../game/farmView.js';
 import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 import { localizeItemName } from '../i18n/content.js';
 
@@ -200,8 +200,7 @@ function SeedPick({ data, pick, busy, run, engine, onClose }) {
   if (!farm) return <p className="shop-empty">{t('shopFarmPlotMissing')}</p>;
   const plant = (c) => run(() => farmApi.plant(farm.farmId, pick.slot, c.code), () => {
     engine.chooseFarmSeed?.(c.code);
-    const lang = i18n.get();
-    sfx.click(); toast(i18n.t('shopFarmPlanted', { icon: c.icon, crop: lang === 'ko' ? josa(c.name, i18n.t('shopFarmJosaFinal'), i18n.t('shopFarmJosaPlain')) : cropName(c, lang) })); onClose();
+    sfx.click(); onClose(); // 심기는 위 알림 없이 (칸 아래 표시로 충분 · 2026-11-06)
   });
   return (
     <div className="phone-list">
