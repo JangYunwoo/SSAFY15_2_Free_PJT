@@ -5,6 +5,7 @@ import { pokerSeatView, pokerSplitWin } from '../game/pokerSeatView.js';
 import { useI18n } from '../i18n.js';
 import { casinoErrorText } from './casinoSafety.js';
 import { newKey } from '../api/v1.js';
+import { POKER_RANK_EXAMPLES, pokerRankCardsText } from '../game/pokerRankExamples.js';
 import '../styles/poker.css';
 import { BoardSlots, CardroomHand, ChipTransfer, VacantSeat, CardroomShowcase, CardroomChip } from './cardroom/LiveCards.jsx';
 import { cardroomSeats, leaveCardroom } from './cardroom/motion.js';
@@ -13,7 +14,6 @@ import '../styles/casino-obsidian.css';
 import '../styles/cardroom.css';
 import '../styles/cardroom-premium.css';
 
-const POKER_RANKS = ['pokerRankStraightFlush', 'pokerRankFourKind', 'pokerRankFullHouse', 'pokerRankFlush', 'pokerRankStraight', 'pokerRankTriple', 'pokerRankTwoPair', 'pokerRankOnePair', 'pokerRankHighCard'];
 const STREETS = { preflop: 'pokerPreflop', flop: 'pokerFlop', turn: 'pokerTurn', river: 'pokerRiver' };
 export default function PokerPanel({ engine, onBackToGames }) {
   const { t } = useI18n();
@@ -132,6 +132,6 @@ export default function PokerPanel({ engine, onBackToGames }) {
       </div>
       <p className="poker-note">{t('pokerWindowNote')}</p>
     </>}
-    {helpOpen && <aside id="pokerHelp" className="poker-help-drawer" aria-label={t('pokerHelpAria')}><header><h3>{t('pokerHelpTitle')}</h3><button ref={helpClose} type="button" onClick={closeHelp} aria-label={t('casinoCloseHelp')}>×</button></header><div className="poker-help-body"><h4>{t('casinoHowToPlay')}</h4><p>{t('pokerHelpGoal')}</p><dl><dt>{t('pokerCheck')}</dt><dd>{t('pokerHelpCheck')}</dd><dt>{t('pokerCall')}</dt><dd>{t('pokerHelpCall')}</dd><dt>{t('pokerRaise')}</dt><dd>{t('pokerHelpRaise')}</dd><dt>{t('pokerFold')}</dt><dd>{t('pokerFoldedRound')}</dd><dt>{t('pokerAllIn')}</dt><dd>{t('pokerHelpAllIn')}</dd></dl><h4>{t('pokerRankingTitle')}</h4><ol>{POKER_RANKS.map((key) => <li key={key}>{t(key)}</li>)}</ol><p>{t('pokerHelpTies')}</p><p>{t('pokerHelpSidePot')}</p><p>{t('pokerHelpWallet')}</p></div></aside>}
+    {helpOpen && <aside id="pokerHelp" className="poker-help-drawer" aria-label={t('pokerHelpAria')}><header><h3>{t('pokerHelpTitle')}</h3><button ref={helpClose} type="button" onClick={closeHelp} aria-label={t('casinoCloseHelp')}>×</button></header><div className="poker-help-body"><h4>{t('casinoHowToPlay')}</h4><p>{t('pokerHelpGoal')}</p><dl><dt>{t('pokerCheck')}</dt><dd>{t('pokerHelpCheck')}</dd><dt>{t('pokerCall')}</dt><dd>{t('pokerHelpCall')}</dd><dt>{t('pokerRaise')}</dt><dd>{t('pokerHelpRaise')}</dd><dt>{t('pokerFold')}</dt><dd>{t('pokerFoldedRound')}</dd><dt>{t('pokerAllIn')}</dt><dd>{t('pokerHelpAllIn')}</dd></dl><h4>{t('pokerRankingTitle')}</h4><ol className="poker-rank-list">{POKER_RANK_EXAMPLES.map(({ key, cards }) => <li key={key}><span className="poker-rank-name">{t(key)}</span><span className="poker-rank-cards" role="img" aria-label={t('pokerRankExampleAria', { cards: pokerRankCardsText(cards) })}>{cards.map((card, index) => <span key={index} className={`poker-rank-card${card.red ? ' red' : ''}${card.made ? '' : ' kicker'}`} aria-hidden="true">{card.rank}<small>{card.suit}</small></span>)}</span></li>)}</ol><p className="poker-rank-note">{t('pokerRankKickerNote')}</p><p>{t('pokerHelpTies')}</p><p>{t('pokerHelpSidePot')}</p><p>{t('pokerHelpWallet')}</p></div></aside>}
   </section>{room && <PokerRoomChat key={room.id} room={room} />}</>;
 }

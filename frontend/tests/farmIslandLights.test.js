@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SeoulMap, T } from '../src/game/seoulMap.js';
 import { FARM_ISLAND, FARM_PIER, FARM_PLAZA, FARM_TOWER_YARD, FARM_TOWER_DOOR, FARM_SHOP_YARD, FARM_SHOP_DOOR, FARM_SHOW_FIELD, FARM_SHOW_CAMERA, FARMER_SPOT } from '../src/game/farmIsland.js';
-import { FARM_DECOR_PROPS, FARM_DECOR_LAMPS, farmDecorColliders } from '../src/game/farmIslandDecor.js';
+import { FARM_DECOR_PROPS, FARM_DECOR_LAMPS, FARM_ARCH, farmDecorColliders, stallLantern } from '../src/game/farmIslandDecor.js';
 import {
   FARM_WINDMILL, FARM_POND, FARM_SILO, FARM_HAY, FARM_HIVES, FARM_ORCHARD, FARM_CRATES, FARM_SCARECROW,
   FARM_DECOR_FIELD, FARM_COOP_YARD, FARM_PEN, farmCountrysideColliders,
 } from '../src/game/farmIslandCountryside.js';
-import { FARM_NIGHT_LAMPS, LAMP_R, farmLightColliders, festoonPoints } from '../src/game/farmIslandLights.js';
+import { FARM_NIGHT_LAMPS, LAMP_R, FESTOON_POLES, farmLightColliders, festoonPoints } from '../src/game/farmIslandLights.js';
 import { islandPierLayout } from '../src/game/islandPier.js';
 
 const m = new SeoulMap();
@@ -55,7 +55,8 @@ test('가로등은 소품 · 나무 · 울타리 · 연못에 겹치지 않음',
 
 test('선착장 → 광장 → 빌딩 문 길은 어디서든 불빛(가로등 · 꼬마전구) 6칸 안 · 가로등이 길을 막지 않음', () => {
   const { land } = islandPierLayout(FARM_PIER);
-  const lights = [...lamps, ...festoonPoints().map(([x, , z]) => ({ x, z }))];
+  const lanterns = [...FARM_DECOR_PROPS.filter((p) => p.kind === 'stall').map((p) => { const [x, , z] = stallLantern(p); return { x, z }; }), ...[-1, 1].map((s) => ({ x: FARM_ARCH.x + s * (FARM_ARCH.half - 0.42), z: FARM_ARCH.z }))]; // 가판대 · 아치 랜턴
+  const lights = [...lamps, ...lanterns, ...festoonPoints().map(([x, , z]) => ({ x, z }))];
   for (let z = land[1]; z <= FARM_TOWER_DOOR.retZ; z += 0.5) {
     const d = Math.min(...lights.map((l) => Math.hypot(l.x - CX, l.z - z)));
     assert.ok(d <= 6, `[${CX}, ${z}] 가장 가까운 가로등 ${d.toFixed(1)} 칸`);
@@ -70,14 +71,17 @@ test('선착장 → 광장 → 빌딩 문 길은 어디서든 불빛(가로등 �
   assert.ok(walk(land, plaza), '선착장 → 광장');
   assert.ok(walk(plaza, [FARM_TOWER_DOOR.x, FARM_TOWER_DOOR.retZ]), '광장 → 빌딩 문');
   assert.ok(walk([CX, FARM_SHOP_DOOR.z], [FARM_SHOP_DOOR.retX, FARM_SHOP_DOOR.z]), '흙길 → 상점 문');
-  assert.ok(farmLightColliders().every((c) => c.r === LAMP_R));
+  assert.ok(farmLightColliders().every((c) => c.r === LAMP_R || FESTOON_POLES.some(([x, z]) => x === c.x && z === c.z)), '가로등 · 꼬마전구 기둥 충돌만');
 });
 
-test('광장 꼬마전구 줄은 두 가판대 기둥 꼭대기를 잇고 사람 머리 위로 지나감', () => {
+test('광장 꼬마전구 줄은 광장 나무 기둥 둘 꼭대기를 잇고 사람 머리 위로 지나감', () => {
   const pts = festoonPoints();
-  const stalls = FARM_DECOR_PROPS.filter((p) => p.kind === 'stall');
-  assert.equal(stalls.length, 2);
   const [a, b] = [pts[0], pts.at(-1)];
+  FESTOON_POLES.forEach(([x, z], i) => { const p = i ? b : a; assert.ok(Math.hypot(p[0] - x, p[2] - z) < 1e-9, '줄 끝 = 기둥 꼭대기'); });
+  for (const [x, z] of FESTOON_POLES) {
+    assert.ok(Math.hypot(x - FARMER_SPOT.x, z - FARMER_SPOT.z) > 1, '농부와 안 겹침');
+    for (const p of FARM_DECOR_PROPS) assert.ok(Math.hypot(x - p.x, z - p.z) > p.r + 0.3, `${p.kind} 와 안 겹침`);
+  }
   assert.ok(a[0] < CX - 1.5 && b[0] > CX + 1.5, '길을 가로지름');
   assert.ok(Math.min(...pts.map((p) => p[1])) >= 1.55, `가장 낮은 곳 ${Math.min(...pts.map((p) => p[1])).toFixed(2)}`);
   for (const [x, , z] of pts) assert.ok(x >= FARM_PLAZA.x0 && x <= FARM_PLAZA.x1 && z >= FARM_PLAZA.z0 && z <= FARM_PLAZA.z1, '광장 위');

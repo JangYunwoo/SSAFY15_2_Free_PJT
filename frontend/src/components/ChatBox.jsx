@@ -96,9 +96,10 @@ export default function ChatBox({ engine }) {
       }
     }}>
       {open && <div className="chat-history-heading">
-        <span>{t('chatRecent', { count: chat.length })}</span>
-        <button type="button" onClick={() => { setText(''); engine.hideChat(); }}>{t('chatHide')}</button>
-        <button type="button" onClick={() => { setText(''); engine.closeChat(); }}>{t('phoneClose')} <small>Esc</small></button>
+        <button type="button" className="chat-off" onClick={() => { setText(''); engine.hideChat(); }}>{t('chatHide')}</button>
+        <button type="button" className="chat-close" aria-label={t('chatCloseLabel')} title={t('chatCloseLabel')} onClick={() => { setText(''); engine.closeChat(); }}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5 L15 15 M15 5 L5 15" /></svg>
+        </button>
       </div>}
       {open && lines.length === 0 && <p className="chat-history-empty">{t('chatEmpty')}</p>}
       {lines.length > 0 && (
@@ -125,7 +126,9 @@ export default function ChatBox({ engine }) {
         <div className="chat-input pill">
           <input ref={inputRef} type="text" maxLength={80} placeholder={t('chatPlaceholder')} autoComplete="off" spellCheck={false}
             value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onBlur={onBlur} />
-          <button type="button" className="btn green" onMouseDown={(e) => e.preventDefault()} onClick={send}>{t('chatSend')}</button>
+          <button type="button" className="chat-send-btn" aria-label={t('chatSend')} title={t('chatSend')} onMouseDown={(e) => e.preventDefault()} onClick={send}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10 L16 4 L12 17 L10 11 Z" /></svg>
+          </button>
         </div>
       ) : (
         <div className={`chat-bar${arranging ? ' arranging' : ''}`}>

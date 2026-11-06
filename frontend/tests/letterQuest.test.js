@@ -211,3 +211,13 @@ test('night view finishes only after coming down from the tower; Pado sends the 
   assert.match(senders, /pado: \(\) => PADO_LOOK/);
   assert.match(readFileSync(new URL('../src/api/letterApi.js', import.meta.url), 'utf8'), /\/me\/letters\/night-view/);
 });
+
+// Value: protects=편지 한 장의 보상 칸과 초록 길 안내 단추가 같은 높이 · 너비로 한 줄에 서고 단추엔 이모지 없이 '길 안내'; fails_when=단추 문구 · 이모지가 돌아오거나 두 칸 크기가 따로 놂; why_new=단추 크기 불일치 신고; seam=QuestBang.jsx/style.css; no_claim=픽셀 크기
+test('letter reward and the green guide button share one row with the same size', () => {
+  const bang = readFileSync(new URL('../src/components/QuestBang.jsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(bang, /<div className="quest-help-actions">[\s\S]*?className="quest-help-reward"[\s\S]*?className="btn green quest-help-go"[\s\S]*?>길 안내<\/button>/);
+  assert.doesNotMatch(bang, /📍|가 보기/);
+  assert.match(css, /\.quest-help-actions > \.quest-help-reward, \.quest-help-actions > \.quest-help-go \{[^}]*height: 44px; margin: 0;[^}]*font-size: 15px;/);
+  assert.doesNotMatch(css, /\.quest-help-go[^{]*\{[^}]*min-width/, '초록 단추는 글자 길이만큼');
+});

@@ -1296,11 +1296,14 @@ button.lotto-ball:hover { opacity: 0.85; }
 
 #chatBox { position: absolute; left: 20px; bottom: 18px; width: min(380px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
 /* Keep the send control above the decorative phone launcher while typing. */
-#chatBox.open { z-index: 14; }
-#chatBox .chat-history-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px 5px 14px; border-radius: 14px; background: rgba(255,250,234,.95); color: var(--fg); font-size: 14px; pointer-events: auto; }
-#chatBox .chat-history-heading button { min-width: 44px; min-height: 44px; border: none; border-radius: 10px; padding: 5px 9px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+#chatBox.open { z-index: 14; padding: 10px; border-radius: 22px; background: rgba(255,250,234,.72); box-shadow: var(--shadow-md); pointer-events: auto; } /* 열린 채팅: 머리줄 · 기록 · 입력칸을 카드 하나로 */
+#chatBox .chat-history-heading { display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: var(--fg); font-size: 15px; pointer-events: auto; }
+#chatBox .chat-history-heading button { min-height: 44px; border: none; color: inherit; font: inherit; cursor: pointer; box-shadow: var(--shadow-sm); }
+#chatBox .chat-off { border-radius: 999px; padding: 6px 16px; background: #EADBA8; }
+#chatBox .chat-close { width: 44px; border-radius: 50%; padding: 0; background: #E5484D; display: grid; place-items: center; }
+#chatBox .chat-close svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; }
+#chatBox .chat-close:hover { background: #D53A40; }
 #chatBox .chat-history-heading button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#chatBox .chat-history-heading small { color: var(--sub); }
 #chatBox .chat-history-empty { margin: 0; padding: 12px 14px; border-radius: 14px; background: rgba(255,250,234,.95); font-size: 14px; color: var(--fg); }
 #chatBox .chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
 #chatBox .chat-log li { flex: none; align-self: flex-start; max-width: 100%; background: rgba(255,250,234,.9); border-radius: 14px; padding: 4px 12px; font-size: 15px; line-height: 1.4; box-shadow: var(--shadow-sm); overflow-wrap: anywhere; }
@@ -1317,7 +1320,14 @@ button.lotto-ball:hover { opacity: 0.85; }
   #chatBox .chat-log li:hover .chat-report,
   #chatBox .chat-log li:focus-within .chat-report { position: static; opacity: 1; pointer-events: auto; }
 }
-#chatBox.open .chat-log { pointer-events: auto; background: rgba(255,250,234,.55); border-radius: 18px; padding: 8px; }
+#chatBox.open .chat-log { pointer-events: auto; background: rgba(255,255,255,.45); border-radius: 18px; padding: 8px; scrollbar-width: thin; scrollbar-color: #9FB7E8 transparent; }
+#chatBox.open .chat-log::-webkit-scrollbar { width: 6px; }
+#chatBox.open .chat-log::-webkit-scrollbar-thumb { background: #9FB7E8; border-radius: 99px; }
+#chatBox.open .chat-input { background: #F3E9C6; box-shadow: var(--shadow-sm); padding: 6px 6px 6px 18px; }
+#chatBox .chat-send-btn { flex: none; width: 64px; height: 40px; border: none; border-radius: 999px; background: #A8D84E; display: grid; place-items: center; cursor: pointer; box-shadow: inset 0 -2px 0 rgba(0,0,0,.08); }
+#chatBox .chat-send-btn:hover { background: #9BCC40; }
+#chatBox .chat-send-btn svg { width: 20px; height: 20px; fill: #fff; stroke: #fff; stroke-width: 1.2; stroke-linejoin: round; }
+#chatBox .chat-send-btn:focus-visible, #chatBox .chat-close:focus-visible, #chatBox .chat-off:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chat-input { pointer-events: auto; padding: 5px 5px 5px 16px; gap: 6px; }
 .chat-input input { flex: 1; min-width: 0; border: none; background: transparent; font-size: 16px; outline: none; padding: 6px 0; }
 .chat-input .btn { padding: 7px 14px; font-size: 14px; }
@@ -2900,5 +2910,9 @@ body:has(#garage) #phoneBtn { display: none; }
 .quest-help-from { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; color: #8c4d12; }
 .quest-help-from .quest-face { width: 40px; height: 40px; }
 .quest-help-letter p { margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: #6e5337; font-weight: 400; word-break: keep-all; }
-.quest-help-letter p.quest-help-reward { display: inline-flex; align-items: center; gap: 6px; margin: -4px 0 14px; padding: 4px 12px; border-radius: 999px; background: #fff1c9; color: #8a5a12; font-weight: 700; font-size: 14px; }
-.quest-help-reward .coin { width: 16px; height: 16px; }
+/* 보상 · 길 안내 한 줄: 두 칸 같은 높이 · 글자 크기 · 너비는 글자 길이만큼 */
+.quest-help-actions { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: -4px; }
+.quest-help-actions > .quest-help-reward, .quest-help-actions > .quest-help-go { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 44px; margin: 0; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 700; line-height: 1; }
+.quest-help-letter p.quest-help-reward { background: #fff1c9; color: #8a5a12; }
+.quest-help-reward .coin { width: 18px; height: 18px; }

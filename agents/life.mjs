@@ -14,6 +14,7 @@
 // ============================================================
 
 import { activityWeight, weightedPick } from './personality.mjs';
+import { planTrip } from './transport.mjs';
 import { contextMultiplier, repetitionMultiplier } from './routine.mjs';
 
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
@@ -32,11 +33,11 @@ export function lifeHabits(card) {
 }
 
 export class Life {
-  constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true }) {
-    Object.assign(this, { wander, card, api, log, rng, sleep, now, available });
+  constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true, farm = null }) {
+    Object.assign(this, { wander, card, api, log, rng, sleep, now, available, farm });
     this.grid = wander.grid;
     this.habits = lifeHabits(card);
-    this.state = 'free';   // free · toFish · fishing · toMarket · market
+    this.state = 'free';   // free · toFish · fishing · toMarket · market · farming
     this.phase = 'off';    // 낚시 단계 (다른 화면에 보낼 것)
     this.fish = 0;         // 들고 있는 물고기 수
     this.sellAt = this.randInt(...this.habits.sellAt);
@@ -58,6 +59,7 @@ export class Life {
     const r = await this.api('GET', '/api/v1/fishing/catches').catch(() => null);
     const list = Array.isArray(r?.json) ? r.json : r?.json?.items ?? r?.json?.catches ?? [];
     this.fish = list.length;
+    await this.farm?.refresh(true).catch(() => null);
     this.loop().catch((err) => this.log(`생활 오류: ${err.message}`));
   }
 
@@ -67,6 +69,7 @@ export class Life {
     while (!this.stopped) {
       // 걷는 중이거나 아직 쉬는 중이면 기다림
       if (!this.available() || this.wander.path || this.wander.rest > 0) { await this.sleep(500); continue; }
+      await this.farm?.refresh().catch(() => null); // 5분에 한 번 텃밭 · 지갑
       await this.next();
     }
   }
@@ -80,6 +83,8 @@ export class Life {
     const out = [];
     if (this.fish >= this.sellAt && this.grid.markets.length) out.push({ id: 'sell', about: `물고기 ${this.fish}마리를 노량진에서 팔기` });
     if (this.grid.fishSpots.length) out.push({ id: 'fishing', about: `한강에서 낚시하기 (현재 ${this.fish}마리)` });
+    const farming = this.farm?.candidate();
+    if (farming) out.push(farming);
     out.push({ id: 'explore', about: '명소나 집 주변을 산책하고 구경하기' });
     return out;
   }
@@ -142,7 +147,7 @@ export class Life {
   }
 
   remember(activity) { this.recent.push(activity); if (this.recent.length > 5) this.recent.shift(); }
-  force(activity) { if (['fishing', 'explore'].includes(activity)) this.forcedNext = activity; }
+  force(activity) { if (['fishing', 'explore', 'farming'].includes(activity)) this.forcedNext = activity; }
 
   /** 다음 할 일 하나를 고르고 끝까지 한다 */
   async next() {
@@ -151,6 +156,7 @@ export class Life {
     let result;
     if (choice.pick === 'sell') result = await this.sell();
     else if (choice.pick === 'fishing') result = await this.goFish();
+    else if (choice.pick === 'farming') result = await this.goFarm();
     else result = await this.explore();
     const summary = result?.summary ?? `${choice.pick} 끝`;
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: choice.pick, coins: result?.coins ?? null, count: result?.count ?? 1, summary }).catch(() => null);
@@ -163,6 +169,13 @@ export class Life {
     while (!this.stopped && this.wander.path) await this.sleep(500);
     if (this.grid.spots.some((s) => s.id === why)) this.onEvent('arrived', { id: why });
     return { summary: `${why ?? '주변'} 구경`, count: 1 };
+  }
+
+  // ---------- 농사 (farm.mjs) ----------
+  async goFarm() {
+    this.state = 'farming';
+    try { return await this.farm.session({ travel: (target, why) => this.travelAndWait(target, why) }); }
+    finally { this.state = 'free'; this.wander.rest = this.rand(3, 12); }
   }
 
   // ---------- 낚시 ----------
@@ -179,10 +192,29 @@ export class Life {
     return this.wander.arrived === why;
   }
 
+  /** 걷기 · 연습차 · 지하철 중 골라서 간다 (transport.mjs). 지하철은 역까지 걷고 → 잠깐 기다리고 → 내릴 역으로 옮겨 가 → 마저 걷는다 */
+  async travelAndWait(target, why, opts = {}) {
+    const w = this.wander;
+    const plan = planTrip(this.grid.stations, w, target, { rng: this.rng, habits: w.habits });
+    if (plan.mode === 'subway') {
+      const got = await this.walkAndWait(plan.from.exit, `station:${plan.from.id}`);
+      if (got && !this.stopped) {
+        this.log(`지하철 ${plan.from.name} → ${plan.to.name}`);
+        await this.sleep(this.rand(4000, 9000)); // 승강장에서 열차 기다림
+        w.teleport(plan.to.exit, 'subway');
+        this.onEvent('subway', { from: plan.from.id, to: plan.to.id });
+        await this.sleep(this.rand(1500, 2500));
+      }
+      return this.walkAndWait(target, why, { ...opts, drive: false });
+    }
+    if (plan.mode === 'car') this.log(`연습차 타고 → ${why}`);
+    return this.walkAndWait(target, why, { ...opts, drive: plan.mode === 'car' });
+  }
+
   async goFish() {
     const spot = this.pickFishSpot();
     this.state = 'toFish';
-    const ok = await this.walkAndWait(spot, 'fishing');
+    const ok = await this.travelAndWait(spot, 'fishing');
     if (!ok) { this.state = 'free'; this.wander.rest = this.rand(3, 8); return { summary: '낚시터 이동 실패', count: 0 }; }
     this.state = 'fishing';
     try { return await this.fishSession(spot); } finally {
@@ -247,7 +279,7 @@ export class Life {
   async sell() {
     const m = this.grid.markets[0];
     this.state = 'toMarket';
-    const ok = await this.walkAndWait(m, m.id, { look: { x: m.lx, z: m.lz } });
+    const ok = await this.travelAndWait(m, m.id, { look: { x: m.lx, z: m.lz } });
     if (!ok) { this.state = 'free'; this.wander.rest = this.rand(3, 8); return { summary: '시장 이동 실패', count: 0 }; }
     this.state = 'market';
     const w = this.wander;

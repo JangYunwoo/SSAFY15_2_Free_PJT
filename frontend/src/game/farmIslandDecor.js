@@ -1,7 +1,7 @@
 // ============================================================
 //  농장섬 꾸미기 1단계 (2026-11-06): 동화풍 동물농장 마을 입구와 장터
-//   선착장 길 양옆 흰 나무 울타리 · 가로등 둘 → 광장 북쪽 나무 아치(어서 오세요) · 아치 옆 꽃 화분
-//   광장 = 장터: 줄무늬 차양 가판대 둘(작물 상자) · 돌 우물 · 나무 벤치 둘(앉기) · 호박 수레
+//   선착장 → 광장 북쪽 나무 아치(어서 오세요) · 아치 옆 꽃 화분 · 흙길 서쪽 과일 가판대 둘 (상점을 봄)
+//   광장: 돌 우물 · 나무 벤치 둘(앉기) · 호박 수레
 //  비워 두는 곳 (tests/farmIslandDecor.test.js):
 //   선착장 → 광장 → 빌딩 문 길 · 상점 문 → 광장 · 농부 보리 둘레 · 첫 튜토리얼 밭과 카메라 자리(FARM_SHOW_FIELD / CAMERA)
 //  소품은 Merger 하나로 합쳐 한 번에 그림 (아치 간판 글씨만 따로)
@@ -17,32 +17,18 @@ import { FARM_ISLAND, FARM_PIER, FARM_PLAZA, FARM_SHOP, FARM_DIRT_END, dirtHalf 
 const CX = FARM_ISLAND.x;
 const PATH_HALF = 1.5; // 선착장 → 빌딩 길 반폭 (farmIsland.js PATHS)
 
-// 흰 나무 울타리: 길 가장자리에서 0.35칸 밖, 선착장 표지판 뒤부터 아치 기둥까지
-export const FARM_FENCE = Object.freeze({ xs: [CX - PATH_HALF - 0.35, CX + PATH_HALF + 0.35], z0: FARM_PIER.shore + 3, z1: FARM_PLAZA.z0 - 0.3,
-  gate: Object.freeze({ x: CX + PATH_HALF + 0.35, z0: FARM_SHOP.z - 0.8, z1: FARM_SHOP.z + 0.8 }) }); // 동쪽 울타리 상점 문 앞 틈
-// 울타리 토막 [x, z0, z1] (상점 문 앞은 틈)
-export function fenceSegments() {
-  const { xs, z0, z1, gate } = FARM_FENCE, out = [];
-  for (const x of xs) {
-    if (x === gate.x) out.push([x, z0, gate.z0], [x, gate.z1, z1]);
-    else out.push([x, z0, z1]);
-  }
-  return out;
-}
-// 나무 아치: 광장 북쪽 끝 · 기둥은 울타리 줄 위
+// 나무 아치: 광장 북쪽 끝 · 기둥은 흙길 양옆 (입구 울타리 · 가로등 · 팻말은 2026-11-06 뺌)
 export const FARM_ARCH = Object.freeze({ x: CX, z: FARM_PLAZA.z0 - 0.3, half: PATH_HALF + 0.35, h: 3.1 });
-// 가로등 (world.buildLamps · 밤에 불빛): 울타리 바깥 · 길 가운데쯤
-export const FARM_DECOR_LAMPS = Object.freeze([
-  Object.freeze({ x: CX - PATH_HALF - 0.9, z: FARM_PIER.shore + 7 }),
-  Object.freeze({ x: CX + PATH_HALF + 0.9, z: FARM_PIER.shore + 7 }),
-]);
+// 입구 길가 가로등: 2026-11-06 뺌 (밤 입구는 가판대 랜턴이 밝힘) · 다른 모듈 · 테스트가 같은 이름으로 읽으므로 빈 목록으로 둠
+export const FARM_DECOR_LAMPS = Object.freeze([]);
 
 // 소품 자리 · 차지하는 반지름 r (충돌 · 비움 판정) · ry: 앞(+z)이 보는 쪽
-//  가판대는 광장 북쪽 양 끝에서 남쪽(광장 안)을 봄 · 동쪽 가판대 앞에 농부 보리가 섬
-//  가판대 차양 · 수레 바퀴는 기울기(rx/rz)를 써서 ry 0 으로만 둠 (Euler 순서상 ry 와 같이 돌리면 틀어짐)
+//  과일 가판대 둘: 입구 흙길 서쪽에 나란히 · 길 건너 농장 상점(동쪽)을 봄 (가판대는 따로 그린 메시를 통째로 돌림)
+//  수레 바퀴는 기울기(rx/rz)를 써서 ry 0 으로만 둠 (Euler 순서상 ry 와 같이 돌리면 틀어짐)
+export const FARM_STALL_X = CX - PATH_HALF - 2.2;
 export const FARM_DECOR_PROPS = Object.freeze([
-  { kind: 'stall', x: FARM_PLAZA.x0 + 2.4, z: FARM_PLAZA.z0 + 1.3, ry: 0, r: 1.25, produce: ['#e8413a', '#ff9e3d', '#ffd166'] },
-  { kind: 'stall', x: FARM_PLAZA.x1 - 1.6, z: FARM_PLAZA.z0 + 1.3, ry: 0, r: 1.25, produce: ['#9ad65a', '#e8413a', '#a35bd1'] },
+  { kind: 'stall', x: FARM_STALL_X, z: FARM_SHOP.z - 1.4, ry: Math.PI / 2, r: 1.25, produce: ['#e8413a', '#ff9e3d', '#ffd166'] },
+  { kind: 'stall', x: FARM_STALL_X, z: FARM_SHOP.z + 1.4, ry: Math.PI / 2, r: 1.25, produce: ['#9ad65a', '#e8413a', '#a35bd1'] },
   { kind: 'well', x: FARM_PLAZA.x0 + 1.8, z: FARM_PLAZA.z1 - 1.6, ry: 0, r: 0.8 },
   { kind: 'bench', x: CX - 3.0, z: FARM_PLAZA.z1 - 1.4, ry: Math.PI, r: 0.9 },
   { kind: 'bench', x: CX + 3.0, z: FARM_PLAZA.z1 - 1.4, ry: Math.PI, r: 0.9 },
@@ -51,13 +37,11 @@ export const FARM_DECOR_PROPS = Object.freeze([
   { kind: 'pot', x: CX + FARM_ARCH.half + 0.7, z: FARM_ARCH.z + 0.2, ry: 0, r: 0.3 },
 ].map(Object.freeze));
 
-// 울타리 · 아치 기둥 충돌 (테스트에서 길이 막히지 않았는지 같은 목록으로 봄)
+// 아치 기둥 · 소품 충돌 (테스트에서 길이 막히지 않았는지 같은 목록으로 봄)
 export function farmDecorColliders() {
   const out = [];
-  for (const [x, z0, z1] of fenceSegments()) out.push({ type: 'r', x0: x - 0.06, x1: x + 0.06, z0, z1, decor: true });
   for (const s of [-1, 1]) out.push({ type: 'c', x: FARM_ARCH.x + s * FARM_ARCH.half, z: FARM_ARCH.z, r: 0.2, decor: true });
   for (const p of FARM_DECOR_PROPS) out.push({ type: 'c', x: p.x, z: p.z, r: p.r * 0.8, decor: true });
-  for (const l of FARM_DECOR_LAMPS) out.push({ type: 'c', x: l.x, z: l.z, r: 0.14, decor: true });
   return out;
 }
 
@@ -75,25 +59,16 @@ const frame = (x, z, ry) => { const c = Math.cos(ry), s = Math.sin(ry); return (
 let wheelGeo;
 export function buildFarmIslandDecor(world) {
   const M = new Merger();
-  fence(M);
   dirtRoad(M);
   arch(world, M);
   for (const p of FARM_DECOR_PROPS) ({ stall, well, bench, cart, pot })[p.kind](world, M, p);
   for (const c of farmDecorColliders()) world.addCollider(c);
-  for (const l of FARM_DECOR_LAMPS) (world.gardenLamps ||= []).push({ x: l.x, z: l.z, ry: 0, kind: 'basic' });
-  // 흩뿌린 나무가 울타리 · 아치 · 가로등에 겹치지 않게 (광장은 원래 나무가 안 남)
+  // 흩뿌린 나무가 흙길 · 아치 · 가판대에 겹치지 않게 (광장은 원래 나무가 안 남)
   const vc = (world.viewClear ||= []);
-  for (let z = FARM_FENCE.z0; z <= FARM_FENCE.z1 + 0.01; z += 1.5) vc.push({ x: CX, z, r: PATH_HALF + 1.6 });
+  for (let z = FARM_PIER.shore + 2; z <= FARM_ARCH.z + 0.01; z += 1.5) vc.push({ x: CX, z, r: PATH_HALF + 1.6 }, { x: FARM_STALL_X, z, r: 1.6 });
   const mesh = M.build(vcMat()); mesh.name = 'farm-island-decor'; mesh.castShadow = true; mesh.receiveShadow = true;
   world.scene.add(mesh);
   return mesh;
-}
-
-// 흰 나무 울타리: 말뚝(끝이 뾰족한 판) + 가로대 두 줄
-function fence(M) {
-  for (const [x, z0, z1] of fenceSegments()) picketLine(M, x, z0, x, z1);
-  const { gate } = FARM_FENCE; // 틈 양옆 굵은 문기둥
-  for (const z of [gate.z0, gate.z1]) { M.box(0.14, 0.85, 0.14, WHITE, gate.x, 0.42, z); M.sphere(0.09, WHITE_DK, gate.x, 0.9, z); }
 }
 
 // 입구 흙길 꾸밈: 수레바퀴 자국 두 줄 · 자갈 · 길가 풀포기 (흙 그림은 땅 · farmIsland.farmGroundKind)
@@ -206,29 +181,39 @@ function rose(M, x, y, z, [outer, inner], k = 1) {
   M.sphere(0.03 * k, VINE, x, y - 0.03 * k, z, 1, 0.5, 1);
 }
 
-// 장터 가판대: 나무 진열대 + 작물 상자 셋 + 기둥 넷 + 빨강·크림 줄무늬 차양
-function stall(world, M, { x, z, ry, produce }) {
-  const at = frame(x, z, ry), W = 2.1, D = 0.9;
-  const [cx, cz] = at(0, 0); M.box(W, 0.8, D, WOOD, cx, 0.4, cz, ry);
-  const [tx, tz] = at(0, 0.02); M.box(W + 0.1, 0.06, D + 0.1, WOOD_DK, tx, 0.83, tz, ry);
+// 장터 가판대: 나무 진열대 + 작물 상자 셋 + 기둥 넷 + 빨강·크림 줄무늬 차양 + 차양 밑 랜턴 (밤 입구 불빛)
+//  가판대 자기 좌표(앞 = +z)로 따로 만들어 메시째 ry 만큼 돌림 (차양 기울기가 회전과 섞여 틀어지지 않게)
+const STALL = { W: 2.1, D: 0.9, lantern: [2.1 / 2 - 0.08, 0.9 / 2 + 0.55, 1.68] }; // 랜턴: 앞 모서리 차양 밑 (로컬 x · z · 높이)
+export function stallLantern({ x, z, ry }) {
+  const [lx, lz, y] = STALL.lantern, [wx, wz] = frame(x, z, ry)(lx, lz);
+  return [wx, y, wz];
+}
+function stall(world, M0, p) {
+  const { x, z, ry, produce } = p, { W, D } = STALL, M = new Merger();
+  M.box(W, 0.8, D, WOOD, 0, 0.4, 0);
+  M.box(W + 0.1, 0.06, D + 0.1, WOOD_DK, 0, 0.83, 0.02);
   produce.forEach((c, i) => {
-    const lx = (i - 1) * 0.68, [bx, bz] = at(lx, 0.05);
-    M.box(0.58, 0.18, 0.52, '#d9a066', bx, 0.95, bz, ry);
-    for (const [dx, dz] of [[-0.13, -0.1], [0.13, -0.1], [-0.13, 0.12], [0.13, 0.12], [0, 0.01]]) {
-      const [px, pz] = at(lx + dx, 0.05 + dz); M.sphere(0.1, c, px, dx || dz ? 1.08 : 1.15, pz);
-    }
+    const lx = (i - 1) * 0.68;
+    M.box(0.58, 0.18, 0.52, '#d9a066', lx, 0.95, 0.05);
+    for (const [dx, dz] of [[-0.13, -0.1], [0.13, -0.1], [-0.13, 0.12], [0.13, 0.12], [0, 0.01]]) M.sphere(0.1, c, lx + dx, dx || dz ? 1.08 : 1.15, 0.05 + dz);
   });
-  for (const [lx, lz] of [[-W / 2 + 0.05, D / 2 + 0.25], [W / 2 - 0.05, D / 2 + 0.25], [-W / 2 + 0.05, -D / 2], [W / 2 - 0.05, -D / 2]]) {
-    const [px, pz] = at(lx, lz); M.box(0.08, 2.0, 0.08, WOOD_DK, px, 1.0, pz, ry);
-  }
+  for (const [lx, lz] of [[-W / 2 + 0.05, D / 2 + 0.25], [W / 2 - 0.05, D / 2 + 0.25], [-W / 2 + 0.05, -D / 2], [W / 2 - 0.05, -D / 2]]) M.box(0.08, 2.0, 0.08, WOOD_DK, lx, 1.0, lz);
   const N = 6, sw = (W + 0.3) / N; // 차양: 앞으로 기울어진 줄무늬 판 + 앞 가장자리 물결
   for (let i = 0; i < N; i++) {
     const lx = -W / 2 - 0.15 + sw * (i + 0.5), col = i % 2 ? CREAM : RED;
-    const [px, pz] = at(lx, 0.12); M.box(sw, 0.06, D + 0.75, col, px, 2.02, pz, ry, 0.28);
-    const [fx, fz] = at(lx, D / 2 + 0.5); M.sphere(sw / 2, col, fx, 1.86, fz, 1, 0.55, 0.4);
+    M.box(sw, 0.06, D + 0.75, col, lx, 2.02, 0.12, 0, 0.28);
+    M.sphere(sw / 2, col, lx, 1.86, D / 2 + 0.5, 1, 0.55, 0.4);
   }
-  // 앞 땅 위 작물 바구니 하나
-  const [kx, kz] = at(W / 2 - 0.2, D / 2 + 0.45); M.cyl(0.2, 0.16, 0.22, '#c98a5b', kx, 0.11, kz, 10); M.sphere(0.15, produce[0], kx, 0.26, kz, 1, 0.6, 1);
+  M.cyl(0.2, 0.16, 0.22, '#c98a5b', -W / 2 + 0.2, 0.11, D / 2 + 0.45, 10); M.sphere(0.15, produce[0], -W / 2 + 0.2, 0.26, D / 2 + 0.45, 1, 0.6, 1); // 앞 땅 위 작물 바구니
+  const [lx, lz, ly] = STALL.lantern; // 차양 밑 랜턴 (쇠 고리 + 유리 등 + 지붕)
+  M.box(0.02, 0.2, 0.02, IRON, lx, ly + 0.2, lz);
+  M.box(0.15, 0.2, 0.15, '#ffe7a8', lx, ly, lz);
+  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) M.box(0.022, 0.22, 0.022, IRON, lx + dx * 0.075, ly, lz + dz * 0.075);
+  M.box(0.19, 0.035, 0.19, IRON, lx, ly + 0.12, lz); M.box(0.17, 0.03, 0.17, IRON, lx, ly - 0.11, lz);
+  const mesh = M.build(vcMat()); mesh.position.set(x, 0, z); mesh.rotation.y = ry; mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'farm-stall';
+  world.scene.add(mesh);
+  const [gx, gy, gz] = stallLantern(p);
+  (world.glowSpots ||= []).push([gx, gy, gz, 1.6, '#ffb867', [gx, gz]]);
   world.signSpots?.push({ x, z, r: 1.4 }); // 길가 가로등 · 표지판이 가판대에 붙지 않게
 }
 

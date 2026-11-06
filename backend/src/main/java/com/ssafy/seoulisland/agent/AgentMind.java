@@ -106,6 +106,9 @@ public class AgentMind {
         if (req.state() != null && !req.state().isEmpty()) {
             evidence.put("state", req.state());
         }
+        if (req.persona() != null && req.persona().wish() != null && !req.persona().wish().isBlank()) {
+            evidence.put("wish", clip(req.persona().wish(), 40)); // 관리자 화면 "꿈" (카드는 실행기에만 있어서 판단 때 같이 남긴다)
+        }
 
         String pick = req.rulePick();
         String why = clip(req.ruleWhy() == null || req.ruleWhy().isBlank() ? "규칙" : req.ruleWhy(), 300);
@@ -402,6 +405,8 @@ public class AgentMind {
                 return j;
             }).list());
             row.put("stats", evidence(id).get("stats"));
+            row.put("wish", db.sql("SELECT evidence->>'wish' FROM agent_decisions WHERE player_id=? AND evidence->>'wish' IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 1")
+                    .param(id).query(String.class).optional().orElse(null));
             row.put("control", db.sql("SELECT forced_activity,stats::text FROM agent_runtime_controls WHERE player_id=?")
                     .param(id).query((rs, i) -> Map.of(
                             "activity", rs.getString(1) == null ? "auto" : rs.getString(1),
