@@ -3,6 +3,7 @@ import { useUi } from '../game/ui.js';
 import { openReport } from '../game/reportTarget.js';
 import Portrait from './Portrait.jsx';
 import { useI18n } from '../i18n.js';
+import { localizeZone } from '../i18n/content.js';
 
 // 날짜 카드 한 줄에 들어가는 짧은 상태 (긴 설명은 STATUS_TITLE · 마우스를 올리면) — 번역 키
 const CHIP = { off: 'residentsChipOff', connecting: 'residentsChipConnecting', offline: 'residentsChipOffline', kicked: 'residentsChipKicked', away: 'residentsChipAway' };
@@ -21,7 +22,7 @@ function ResidentsIcon() {
 // 👥 같은 섬 주민 수 (왼쪽 위 날짜 카드 아랫줄 오른쪽 · WorldHud #zoneP) · 누르면 카드 밑에 이어 붙은 시트로 누가 어디 있는지
 //  시트는 밖을 누르거나 Esc 로 닫힘 · onOpenChange 로 카드 모서리를 폄
 export default function ResidentsPanel({ onOpenChange }) {
-  const { t, tn } = useI18n();
+  const { t, tn, language } = useI18n();
   const net = useUi((s) => s.net);
   const residents = useUi((s) => s.residents);
   const myLook = useUi((s) => s.player?.look);
@@ -64,7 +65,7 @@ export default function ResidentsPanel({ onOpenChange }) {
                   {/* 프로필 얼굴 (꾸민 모습 그대로) · 생김새를 모르면 윗옷 색 점 */}
                   {(r.me ? myLook : r.look) ? <Portrait look={r.me ? myLook : r.look} size={28} className="resident-face" /> : <i style={{ background: r.shirt || 'var(--accent)' }} />}
                   <b>{r.name}{r.me && <small>{t('residentsMe')}</small>}</b>
-                  <span>{r.where}</span>
+                  <span>{localizeZone(r.where, language)}</span>
                   {/* 목록 열기·닫기 버튼과 따로: 클릭이 위로 번지지 않게 */}
                   {!r.me && r.member && (
                     <button type="button" className="resident-report" aria-label={t('residentReportAria', { name: r.name })} title={t('residentReport')}
