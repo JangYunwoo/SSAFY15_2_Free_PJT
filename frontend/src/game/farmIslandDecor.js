@@ -11,13 +11,24 @@ import { Merger, vcMat } from './city.js';
 import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
 import { benchSpot } from './props.js';
-import { FARM_ISLAND, FARM_PIER, FARM_PLAZA } from './farmIsland.js';
+import { bloom, flowerPot, leafTuft, rng } from './flowerKit.js';
+import { FARM_ISLAND, FARM_PIER, FARM_PLAZA, FARM_SHOP, FARM_DIRT_END, dirtHalf } from './farmIsland.js';
 
 const CX = FARM_ISLAND.x;
 const PATH_HALF = 1.5; // 선착장 → 빌딩 길 반폭 (farmIsland.js PATHS)
 
 // 흰 나무 울타리: 길 가장자리에서 0.35칸 밖, 선착장 표지판 뒤부터 아치 기둥까지
-export const FARM_FENCE = Object.freeze({ xs: [CX - PATH_HALF - 0.35, CX + PATH_HALF + 0.35], z0: FARM_PIER.shore + 3, z1: FARM_PLAZA.z0 - 0.3 });
+export const FARM_FENCE = Object.freeze({ xs: [CX - PATH_HALF - 0.35, CX + PATH_HALF + 0.35], z0: FARM_PIER.shore + 3, z1: FARM_PLAZA.z0 - 0.3,
+  gate: Object.freeze({ x: CX + PATH_HALF + 0.35, z0: FARM_SHOP.z - 0.8, z1: FARM_SHOP.z + 0.8 }) }); // 동쪽 울타리 상점 문 앞 틈
+// 울타리 토막 [x, z0, z1] (상점 문 앞은 틈)
+export function fenceSegments() {
+  const { xs, z0, z1, gate } = FARM_FENCE, out = [];
+  for (const x of xs) {
+    if (x === gate.x) out.push([x, z0, gate.z0], [x, gate.z1, z1]);
+    else out.push([x, z0, z1]);
+  }
+  return out;
+}
 // 나무 아치: 광장 북쪽 끝 · 기둥은 울타리 줄 위
 export const FARM_ARCH = Object.freeze({ x: CX, z: FARM_PLAZA.z0 - 0.3, half: PATH_HALF + 0.35, h: 3.1 });
 // 가로등 (world.buildLamps · 밤에 불빛): 울타리 바깥 · 길 가운데쯤
@@ -43,8 +54,7 @@ export const FARM_DECOR_PROPS = Object.freeze([
 // 울타리 · 아치 기둥 충돌 (테스트에서 길이 막히지 않았는지 같은 목록으로 봄)
 export function farmDecorColliders() {
   const out = [];
-  const { xs, z0, z1 } = FARM_FENCE;
-  for (const x of xs) out.push({ type: 'r', x0: x - 0.06, x1: x + 0.06, z0, z1, decor: true });
+  for (const [x, z0, z1] of fenceSegments()) out.push({ type: 'r', x0: x - 0.06, x1: x + 0.06, z0, z1, decor: true });
   for (const s of [-1, 1]) out.push({ type: 'c', x: FARM_ARCH.x + s * FARM_ARCH.half, z: FARM_ARCH.z, r: 0.2, decor: true });
   for (const p of FARM_DECOR_PROPS) out.push({ type: 'c', x: p.x, z: p.z, r: p.r * 0.8, decor: true });
   for (const l of FARM_DECOR_LAMPS) out.push({ type: 'c', x: l.x, z: l.z, r: 0.14, decor: true });
@@ -54,7 +64,10 @@ export function farmDecorColliders() {
 const WHITE = '#fbf8f1', WHITE_DK = '#e6dfd0';
 const WOOD = '#c08a56', WOOD_DK = '#9a6a3c', LOG = '#a8743f';
 const RED = '#e2574c', CREAM = '#fff4dc', LEAF = '#5fa845', STONE = '#b9b4aa', STONE_DK = '#9b968c';
-const POT = '#d0784a', WATER = '#5aa6d6';
+const POT = '#d0784a', WATER = '#5aa6d6', VINE = '#3f7f2c', IRON = '#3b3330', RUT = '#b98552';
+const WISTERIA = [['#a98be8', '#d9c8ff'], ['#f08cb8', '#ffd6e6'], ['#c9b8f5', '#f4f0ff']];
+const LEAVES = ['#4f9a3a', '#63b046', '#3f8530'];
+const ROSES = [['#ff7fa8', '#e8457a'], ['#ffb38a', '#ff8a5c'], ['#fff2ee', '#ffd6dc'], ['#ff6b7a', '#d93a52']]; // [바깥, 안쪽]
 
 // 로컬 (lx 옆 · lz 앞) → 세계 좌표 (ry 를 보는 소품)
 const frame = (x, z, ry) => { const c = Math.cos(ry), s = Math.sin(ry); return (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c]; };
@@ -63,6 +76,7 @@ let wheelGeo;
 export function buildFarmIslandDecor(world) {
   const M = new Merger();
   fence(M);
+  dirtRoad(M);
   arch(world, M);
   for (const p of FARM_DECOR_PROPS) ({ stall, well, bench, cart, pot })[p.kind](world, M, p);
   for (const c of farmDecorColliders()) world.addCollider(c);
@@ -77,8 +91,28 @@ export function buildFarmIslandDecor(world) {
 
 // 흰 나무 울타리: 말뚝(끝이 뾰족한 판) + 가로대 두 줄
 function fence(M) {
-  const { xs, z0, z1 } = FARM_FENCE;
-  for (const x of xs) picketLine(M, x, z0, x, z1);
+  for (const [x, z0, z1] of fenceSegments()) picketLine(M, x, z0, x, z1);
+  const { gate } = FARM_FENCE; // 틈 양옆 굵은 문기둥
+  for (const z of [gate.z0, gate.z1]) { M.box(0.14, 0.85, 0.14, WHITE, gate.x, 0.42, z); M.sphere(0.09, WHITE_DK, gate.x, 0.9, z); }
+}
+
+// 입구 흙길 꾸밈: 수레바퀴 자국 두 줄 · 자갈 · 길가 풀포기 (흙 그림은 땅 · farmIsland.farmGroundKind)
+function dirtRoad(M) {
+  const z0 = FARM_PIER.shore + 1, z1 = FARM_DIRT_END - 0.4, r = rng(19);
+  for (let z = z0; z < z1; z += 0.5) {
+    const wob = 0.12 * Math.sin(z * 0.9);
+    for (const s of [-0.55, 0.55]) M.box(0.16, 0.012, 0.52, RUT, CX + s + wob, 0.012, z + 0.25);
+  }
+  for (let i = 0; i < 46; i++) { // 자갈
+    const z = z0 + r() * (z1 - z0), h = dirtHalf(z), x = CX + (r() * 2 - 1) * (h - 0.2);
+    M.sphere(0.04 + r() * 0.05, r() < 0.5 ? '#b8ab98' : '#d6ccbc', x, 0.015, z, 1.3, 0.45, 1);
+  }
+  for (let z = z0 + 0.3; z < z1; z += 0.7) for (const s of [-1, 1]) { // 흙길 가장자리 풀포기
+    if (r() < 0.25) continue;
+    const x = CX + s * (dirtHalf(z) + 0.05 + r() * 0.2);
+    leafTuft(M, x, 0.01, z, 1.3, r, 5);
+    if (r() < 0.25) M.sphere(0.04, ['#ffd166', '#ffffff', '#ff8fb1'][(r() * 3) | 0], x, 0.12, z);
+  }
 }
 
 // 흰 나무 울타리 한 줄 (x 또는 z 방향 직선) · 닭장 · 양 목장 둘레도 같은 모양 (farmIslandCountryside.js)
@@ -99,27 +133,77 @@ export function picketLine(M, x0, z0, x1, z1) {
 
 // 나무 아치: 통나무 기둥 둘 · 위 가로대 · 꽃 덩굴 · '어서 오세요' 간판
 function arch(world, M) {
-  const { x, z, half, h } = FARM_ARCH;
+  const { x, z, half, h } = FARM_ARCH, r = rng(31);
   for (const s of [-1, 1]) {
-    M.cyl(0.15, 0.17, h, LOG, x + s * half, h / 2, z, 10);
-    M.cyl(0.2, 0.22, 0.12, WOOD_DK, x + s * half, h + 0.06, z, 10);
-    for (let i = 0; i < 5; i++) { // 기둥을 감는 덩굴 잎 · 꽃
-      const a = i * 1.9 + (s > 0 ? 0.8 : 0), y = 0.5 + i * 0.5;
-      M.sphere(0.13, LEAF, x + s * half + Math.cos(a) * 0.16, y, z + Math.sin(a) * 0.16);
-      if (i % 2 === 0) M.sphere(0.07, i % 4 ? '#ffd166' : '#ff8fb1', x + s * half + Math.cos(a) * 0.24, y + 0.08, z + Math.sin(a) * 0.24);
+    const px = x + s * half;
+    M.cyl(0.15, 0.17, h, LOG, px, h / 2, z, 10);
+    M.cyl(0.2, 0.22, 0.12, WOOD_DK, px, h + 0.06, z, 10);
+    for (const y of [0.9, 1.9]) M.cyl(0.165, 0.165, 0.05, WOOD_DK, px, y, z, 10); // 통나무 마디
+    // 기둥을 나선으로 감고 올라가는 덩굴장미: 줄기 + 둥근 잎 덩이(몽글몽글) + 장미 송이 · 꽃봉오리 + 꽃 키트 잎 · 꽃
+    for (let i = 0; i < 22; i++) {
+      const a = i * 0.72 + (s > 0 ? 1.6 : 0), y = 0.18 + i * 0.13, c = Math.cos(a), n = Math.sin(a);
+      const vx = px + c * 0.19, vz = z + n * 0.19;
+      M.sphere(0.028, VINE, vx, y, vz);
+      for (let k = 0; k < 2; k++) { const b = a + (k ? 0.5 : -0.4), rr = 0.23 + k * 0.03; M.sphere(0.07 + k * 0.015, LEAVES[(i + k) % 3], px + Math.cos(b) * rr, y + k * 0.05, z + Math.sin(b) * rr, 1.1, 0.8, 1.1); }
+      if (i % 3 === 0) leafTuft(M, vx, y - 0.02, vz, 1.0, r, 4);
+      if (i % 2 === 0) rose(M, px + c * 0.29, y + 0.04, z + n * 0.29, ROSES[(i / 2) % ROSES.length], 0.9 + (i % 4) * 0.1);
+      else if (i % 4 === 1) M.sphere(0.035, ROSES[i % ROSES.length][0], px + c * 0.27, y + 0.06, z + n * 0.27, 0.8, 1.2, 0.8); // 꽃봉오리
     }
+    for (const k of [0, 1, 2]) bloom(M, ['cosmos', 'anemone', 'tulip'][k], px + (k - 1) * 0.22, z + 0.32 * (k === 1 ? -1 : 1), 0.95, r); // 기둥 밑동 꽃
+    // 기둥 안쪽 랜턴 (쇠 받침 + 유리 등 + 지붕) · 밤에 불빛
+    const lx = px - s * 0.42, ly = 2.15;
+    M.box(0.3, 0.04, 0.04, IRON, px - s * 0.22, ly + 0.32, z);
+    M.box(0.02, 0.1, 0.02, IRON, lx, ly + 0.25, z);
+    M.box(0.17, 0.24, 0.17, '#ffe7a8', lx, ly, z);
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) M.box(0.025, 0.26, 0.025, IRON, lx + dx * 0.085, ly, z + dz * 0.085);
+    M.box(0.22, 0.04, 0.22, IRON, lx, ly + 0.14, z); M.box(0.12, 0.06, 0.12, IRON, lx, ly + 0.19, z); M.box(0.19, 0.03, 0.19, IRON, lx, ly - 0.13, z);
+    (world.glowSpots ||= []).push([lx, ly, z, 1.6, '#ffb867', [lx, z]]);
   }
   M.box(half * 2 + 0.7, 0.24, 0.3, WOOD, x, h - 0.15, z);
   M.box(half * 2 + 0.4, 0.14, 0.24, WOOD_DK, x, h - 0.45, z);
-  for (let i = 0; i <= 10; i++) { // 가로대 위 꽃 덩굴
-    const lx = -half - 0.2 + ((half * 2 + 0.4) * i) / 10;
-    M.sphere(0.15, LEAF, x + lx, h + 0.02, z, 1, 0.8, 1);
-    M.sphere(0.075, ['#ff8fb1', '#ffd166', '#ffffff'][i % 3], x + lx, h + 0.14, z + 0.06);
+  // 가로대 위 꽃 덩굴: 둥근 잎 덩이 + 장미 송이 (앞뒤) + 앞뒤로 늘어진 담쟁이
+  const span = half * 2 + 0.7;
+  for (let i = 0; i <= 24; i++) {
+    const lx = -span / 2 + (span * i) / 24, side = i % 2 ? 1 : -1;
+    M.sphere(0.1, LEAVES[i % 3], x + lx, h + 0.02, z + side * 0.06, 1.2, 0.75, 1.1);
+    if (i % 3 === 0) leafTuft(M, x + lx, h + 0.03, z, 1.1, r, 4);
+    if (i % 2 === 0) rose(M, x + lx, h + 0.1, z + side * 0.13, ROSES[(i / 2) % ROSES.length], 1.05);
+  }
+  for (let i = 0; i <= 26; i++) for (const side of [-1, 1]) { // 가로대 위 모서리를 따라 이어진 잎 띠 (앞뒤)
+    const lx = -span / 2 + (span * i) / 26; M.sphere(0.065, LEAVES[(i + (side > 0 ? 1 : 0)) % 3], x + lx, h - 0.05, z + side * 0.15, 1.3, 0.8, 0.7);
+  }
+  for (let i = 0; i < 9; i++) { // 담쟁이: 양 끝(기둥 쪽)에서만 앞뒤로 잎 사슬이 늘어짐
+    const lx = -span / 2 + 0.2 + ((span - 0.4) * i) / 8, n = Math.abs(lx) < 1.5 ? 0 : 3 + (i % 2);
+    for (const side of [-1, 1]) for (let j = 0; j < n; j++) M.sphere(0.055 - j * 0.006, LEAVES[(i + j) % 3], x + lx + (j % 2 ? 0.03 : -0.03), h - 0.1 - j * 0.08, z + side * 0.17, 1.2, 1, 0.7);
+  }
+  // 가로대 밑으로 늘어진 등나무꽃 송이 (작은 꽃이 고깔 모양으로 모임 · 위 진하고 아래 연함) · 가운데 간판 자리는 비움
+  for (let i = 0; i < 10; i++) {
+    const lx = -half + 0.15 + ((half * 2 - 0.3) * i) / 9;
+    if (Math.abs(lx) < 1.25) continue;
+    const [top, tip] = WISTERIA[i % WISTERIA.length], rows = 6 + (i % 2);
+    for (const side of [-1, 1]) {
+      const cz = z + side * 0.13;
+      for (let j = 0; j < rows; j++) {
+        const t = j / rows, ring = 0.055 * (1 - t) + 0.012, y = h - 0.4 - j * 0.065, col = j < rows / 2 ? top : tip;
+        for (let k = 0; k < 3; k++) { const a = k * 2.09 + j * 0.9; M.sphere(0.026, col, x + lx + Math.cos(a) * ring, y, cz + Math.sin(a) * ring); }
+      }
+      M.sphere(0.02, tip, x + lx, h - 0.4 - rows * 0.065, cz);
+      M.box(0.012, 0.1, 0.012, VINE, x + lx, h - 0.33, cz);
+    }
   }
   const sign = new THREE.Mesh(rbox(2.2, 0.55, 0.08), toonMat({ map: signTexture('어서 오세요', { w: 132, h: 33, size: 17, bg: CREAM, fg: '#8a3f2a' }) }));
   sign.position.set(x, h - 0.92, z); sign.rotation.y = Math.PI; sign.castShadow = true; // 글씨가 선착장(−z) 쪽
   world.scene.add(sign);
   for (const s of [-1, 1]) M.box(0.04, 0.3, 0.04, WOOD_DK, x + s * 0.8, h - 0.62, z);  // 간판 거는 줄
+  for (const s of [-1, 1]) { rose(M, x + s * 1.02, h - 0.68, z - 0.08, ROSES[s > 0 ? 0 : 2], 1.1); M.sphere(0.06, LEAVES[0], x + s * 1.12, h - 0.74, z - 0.06, 1.2, 0.7, 0.8); } // 간판 모서리 장미
+}
+
+// 장미 한 송이: 바깥 꽃잎 다섯 장(살짝 벌어짐) + 안쪽 말린 꽃잎 + 가운데 · 밑 꽃받침 · k 크기
+function rose(M, x, y, z, [outer, inner], k = 1) {
+  for (let i = 0; i < 5; i++) { const a = i * 1.257; M.sphere(0.045 * k, outer, x + Math.cos(a) * 0.04 * k, y, z + Math.sin(a) * 0.04 * k, 1, 0.65, 1); }
+  M.sphere(0.042 * k, inner, x, y + 0.018 * k, z, 1, 0.9, 1);
+  M.sphere(0.022 * k, outer, x + 0.008 * k, y + 0.045 * k, z);
+  M.sphere(0.03 * k, VINE, x, y - 0.03 * k, z, 1, 0.5, 1);
 }
 
 // 장터 가판대: 나무 진열대 + 작물 상자 셋 + 기둥 넷 + 빨강·크림 줄무늬 차양
@@ -190,7 +274,9 @@ function cart(world, M, { x, z, ry }) {
 
 // 꽃 화분: 테라코타 + 잎 덩이 + 꽃
 function pot(world, M, { x, z }) {
-  M.cyl(0.24, 0.18, 0.36, POT, x, 0.18, z, 12);
-  M.sphere(0.25, LEAF, x, 0.45, z, 1, 0.75, 1);
-  for (let i = 0; i < 5; i++) { const a = i * 1.26; M.sphere(0.075, ['#ff8fb1', '#ffd166', '#ffffff'][i % 3], x + Math.cos(a) * 0.15, 0.58, z + Math.sin(a) * 0.15); }
+  M.cyl(0.26, 0.19, 0.38, POT, x, 0.19, z, 14);
+  M.cyl(0.28, 0.28, 0.06, '#b9653c', x, 0.36, z, 14);   // 화분 테
+  M.cyl(0.23, 0.23, 0.02, '#6b4a2e', x, 0.38, z, 14);   // 흙
+  flowerPot(M, { x0: x - 0.18, x1: x + 0.18, z0: z - 0.16, z1: z + 0.16, y: 0.38, n: 5, k: 0.85, hk: 0.6, seed: Math.round(x * 7) });
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; M.sphere(0.05, LEAF, x + Math.cos(a) * 0.27, 0.3 - (i % 2) * 0.08, z + Math.sin(a) * 0.27, 1, 1.4, 1); } // 화분 밖으로 늘어진 잎
 }
