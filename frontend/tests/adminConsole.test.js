@@ -265,8 +265,8 @@ test('위험 쓰기 한 번만 (9번 2-c): callOnce 는 대화상자 키를 그�
   assert.equal(doneText({ changed: true }, '내보냈어요.'), '내보냈어요.');
 });
 
-test('NPC 운영 화면에서 AI 에이전트 판단과 일기를 본다', () => {
-  const src = readFileSync(new URL('../admin/Npc.jsx', import.meta.url), 'utf8');
+test('에이전트 전용 화면에서 판단과 일기를 본다', () => {
+  const src = readFileSync(new URL('../admin/Agents.jsx', import.meta.url), 'utf8');
   assert.match(src, /\/admin\/agents\?limit=20/);
   assert.match(src, /AI 에이전트 유저/);
   assert.match(src, /판단 AI/);
@@ -290,4 +290,6 @@ test('NPC 운영 화면에서 AI 에이전트 판단과 일기를 본다', () =>
   assert.match(src, /지금 하는 일:/);
   assert.match(src, /성향 조정/);
   assert.match(src, /\/admin\/agents\/\$\{agent\.playerId\}\/control/);
+  const npc = readFileSync(new URL('../admin/Npc.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(npc, /AgentUsersLog|\/admin\/agents\?limit=20/);
 });

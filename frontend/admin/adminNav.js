@@ -22,6 +22,7 @@ export const MENU = [
     ['seasons', '레이스 시즌'],
     ['battle', '배틀 경기'],
     ['npc', '주민 (NPC)'],
+    ['agents', '에이전트'],
     ['ops', '운영 상태'],
     ['switches', '기능 스위치'],
   ] },
