@@ -10,6 +10,26 @@ const AVG_PRICE = 80;
 
 const rand = (ctx, a, b) => a + (b - a) * ctx.rng();
 
+/** 서버가 예약해 준 자리 → 낚시 목표 (물 방향 · 물 종류는 가장 가까운 물가 자리에서) */
+export function fishTargetOf(fishSpots, r) {
+  const base = [...(fishSpots ?? [])].sort((a, b) => Math.hypot(a.x - r.x, a.z - r.z) - Math.hypot(b.x - r.x, b.z - r.z))[0] ?? {};
+  let dx = base.dx ?? 0, dz = base.dz ?? 1;
+  if (Number.isFinite(r.faceX) && Number.isFinite(r.faceZ)) {
+    const fx = r.faceX - r.x, fz = r.faceZ - r.z, d = Math.hypot(fx, fz);
+    if (d > 1e-6) { dx = fx / d; dz = fz / d; }
+  }
+  return { ...base, x: r.x, z: r.z, dx, dz, spotId: r.spotId };
+}
+
+/** 자리 예약 (서버가 안 되면 예전처럼 가까운 물가 중 하나). 모두 차면 NOT_AVAILABLE → 스케줄러가 다른 일로 */
+async function reserveFishing(ctx, exclude = []) {
+  if (!ctx.reserveSpot) return ctx.pickFishSpot();
+  const r = await ctx.reserveSpot('fishing', { exclude });
+  if (r?.reserved) return fishTargetOf(ctx.grid?.fishSpots ?? ctx.wander?.grid?.fishSpots, r);
+  if (r && !r.offline) throw new SkillError('NOT_AVAILABLE', `낚시 자리 없음: ${r.reason ?? '모두 참'}`);
+  return ctx.pickFishSpot();
+}
+
 export const fishingSkill = Object.freeze({
   id: 'fishing',
   maxAttempts: 6,   // 429 쿨다운은 흔하다 (예전처럼 잠깐 쉬고 계속)
@@ -26,11 +46,20 @@ export const fishingSkill = Object.freeze({
 
   /** 낚시터까지 간다 (spot 을 주면 이미 그 자리에 있는 것으로 보고 이동하지 않는다) */
   async start(ctx, { spot = null, castsLeft = null } = {}) {
-    const target = spot ?? ctx.pickFishSpot();
+    let target = spot ?? await reserveFishing(ctx);
     if (!target) throw new SkillError('NOT_AVAILABLE', '낚시 자리 없음');
     if (!spot) {
       ctx.state = 'toFish';
-      if (!(await ctx.travelAndWait(target, 'fishing'))) { ctx.state = 'free'; throw new SkillError('TRAVEL_FAILED', '낚시터 이동 실패'); }
+      if (!(await ctx.travelAndWait(target, 'fishing'))) { ctx.state = 'free'; ctx.releaseSpot?.(); throw new SkillError('TRAVEL_FAILED', '낚시터 이동 실패'); }
+      // 도착해 보니 누가 서 있다: 그 자리는 두고 한 번만 다른 자리로
+      if (target.spotId && ctx.occupied?.(target)) {
+        const taken = target.spotId;
+        ctx.releaseSpot?.();
+        ctx.log(`낚시: ${taken} 에 이미 사람이 있어 다른 자리로`);
+        ctx.waiting = 'spot';
+        try { target = await reserveFishing(ctx, [taken]); } finally { ctx.waiting = null; }
+        if (!target || !(await ctx.travelAndWait(target, 'fishing'))) { ctx.state = 'free'; ctx.releaseSpot?.(); throw new SkillError('NOT_AVAILABLE', '빈 낚시 자리 없음'); }
+      }
     }
     ctx.state = 'fishing';
     const w = ctx.wander;
@@ -92,6 +121,7 @@ export const fishingSkill = Object.freeze({
   cancel(ctx) {
     ctx.phase = 'off';
     ctx.wander.anim = null;
+    ctx.releaseSpot?.();
   },
 
   /** 429 는 잠깐 쉬고 같은 던지기를 다시 (던진 횟수에 넣지 않음) · 서버/네트워크 오류는 백오프 · 이동 실패는 다른 자리로 한 번 */
@@ -109,6 +139,7 @@ export const fishingSkill = Object.freeze({
     const caught = run?.caught ?? 0;
     if (run) ctx.log(`낚시 끝: ${caught}마리 (팔면 약 ${run.earned}냥) · 들고 있는 물고기 ${ctx.fish}마리`);
     const left = run ? run.casts - run.k : 0;
+    if (!(left > 0)) ctx.releaseSpot?.(); // 끝났으면 자리 반납 (이어서 할 거면 lease 가 끝날 때까지 둔다)
     return { summary: `낚시로 ${caught}마리 잡음`, count: caught, ...(left > 0 ? { resume: { castsLeft: left } } : {}) };
   },
 });

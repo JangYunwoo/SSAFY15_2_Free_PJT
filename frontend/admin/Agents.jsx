@@ -19,6 +19,7 @@ function AgentUsersLog() {
   const [patterns, setPatterns] = useState(null);
   const [evaluation, setEvaluation] = useState(null);
   const [usage, setUsage] = useState(null);
+  const [social, setSocial] = useState(null);
   const [error, setError] = useState('');
   // 요청은 따로따로: 통계(30일 패턴 · 24시간 지표)가 느려도 표는 보이게. 기본 5초로는 운영 데이터에서 끊겨서 20초
   const load = useCallback(() => {
@@ -29,6 +30,7 @@ function AgentUsersLog() {
     call('GET', '/admin/agents/human-patterns?days=30', null, null, slow).then(setPatterns).catch((e) => setError((prev) => prev || `행동패턴: ${why(e)}`));
     call('GET', '/admin/agents/evaluation?hours=24', null, null, slow).then(setEvaluation).catch((e) => setError((prev) => prev || `평가: ${why(e)}`));
     call('GET', '/admin/agents/ai-usage?hours=24', null, null, slow).then(setUsage).catch(() => {});
+    call('GET', '/admin/agents/social-metrics?hours=24', null, null, slow).then(setSocial).catch(() => {});
   }, []);
   useEffect(load, [load]);
   const COMMUTE_MODE = { random: '랜덤 (가끔 집에 감)', fixed: '매시 정한 분에 나갔다 돌아옴', off: '안 나감' };
@@ -113,8 +115,23 @@ function AgentUsersLog() {
       }} />}
       <AgentUtterances agents={data?.agents || []} setError={setError} />
       {usage && <AiUsage data={usage} />}
+      {social && <SocialMetrics data={social} />}
       {patterns && <HumanPatterns data={patterns} />}
     </>
+  );
+}
+
+
+/** 사회 행동 (14단계): 약속 수락 · 거절 · 실패 · 활동 전환 · 안 옴, 감정표현 빈도 · 반응률 · 연쇄 · 반복, 목적 없는 멈춤, 자리 사용 */
+function SocialMetrics({ data }) {
+  const p = data.plans || {}, e = data.emotes || {};
+  return (
+    <div className="card">
+      <h4>사회 행동 <small className="muted">최근 24시간</small></h4>
+      <p>약속 {p.proposals ?? 0}개 · 수락 {pct(p.acceptRate)} · 거절 {pct(p.declineRate)} · 실패 {pct(p.failRate)} · 실제 활동 전환 {pct(p.toActivityRate)} · 안 옴 {pct(p.noShowRate)}</p>
+      <p>스스로 한 감정표현 시간당 {e.spontaneousPerHour ?? 0}개(에이전트당) · 반응률 {pct(e.reactionRate)} · 같은 표현 반복 {pct(e.repeatRate)} · 연쇄 {e.chains ?? 0}번 · 목적 없는 멈춤 {data.idleMinutes ?? 0}분</p>
+      <p className="muted">자리 사용: {(data.spots || []).map((s) => `${s.activity} ${s.used}/${s.total}`).join(' · ') || '없음'}</p>
+    </div>
   );
 }
 

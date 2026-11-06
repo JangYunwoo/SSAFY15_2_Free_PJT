@@ -31,7 +31,9 @@ export const minigameSkill = Object.freeze({
     const spot = target ? { x: target.x, z: target.z } : ctx.wander.grid.spots.find((s) => s.id === game.spot);
     if (!(await travel(spot, game.spot))) throw new SkillError('TRAVEL_FAILED', `${game.name} 이동 실패`);
     ctx.lastGame = game.id;
-    const t = await ctx.api('POST', `/api/v1/games/${game.id}/start`, {}, { idem: true });
+    ctx.waiting = 'game_entry';
+    let t;
+    try { t = await ctx.api('POST', `/api/v1/games/${game.id}/start`, {}, { idem: true }); } finally { ctx.waiting = null; }
     if (!t?.ok || !t.json?.ticketId) {
       ctx.log(`${game.name} 시작 실패 (${t?.json?.code ?? t?.status})`);
       if (t?.status === 403 || t?.status === 423) ctx.cappedUntil = ctx.now() + CAPPED_REST_MS; // 잠긴 게임: 한참 안 감
