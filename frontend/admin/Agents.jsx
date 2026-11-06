@@ -16,6 +16,7 @@ function AgentUsersLog() {
   const [metrics, setMetrics] = useState(null);
   const [patterns, setPatterns] = useState(null);
   const [error, setError] = useState('');
+  const [draft, setDraft] = useState({ nickname: '', gender: 'm', personality: 'steady' });
   // 세 요청은 따로따로: 통계(30일 패턴 · 24시간 지표)가 느려도 에이전트 목록은 보이게. 기본 5초로는 운영 데이터에서 끊겨서 20초
   const load = useCallback(() => {
     setError('');
@@ -25,6 +26,15 @@ function AgentUsersLog() {
     call('GET', '/admin/agents/human-patterns?days=30', null, null, slow).then(setPatterns).catch((e) => setError((prev) => prev || `행동패턴: ${why(e)}`));
   }, []);
   useEffect(load, [load]);
+  const createAgent = async () => {
+    const nickname = draft.nickname.trim();
+    if (!nickname || [...nickname].length > 8) { setError('닉네임은 1~8글자입니다.'); return; }
+    const reason = await askText(`${nickname} 에이전트를 추가하는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', '/admin/agents', { ...draft, nickname, reason: reason.trim() })
+      .then(() => { setDraft({ ...draft, nickname: '' }); load(); })
+      .catch((e) => setError(why(e)));
+  };
   const force = async (agent, activity) => {
     const reason = await askText(`${agent.nickname}에게 ${activity} 행동을 지시하는 이유`);
     if (!reason || reason.trim().length < 2) return;
@@ -64,6 +74,18 @@ function AgentUsersLog() {
       <div className="row">
         <button type="button" className="ghost" onClick={load}>새로고침</button>
         {data && <span className="muted">판단 AI {data.aiOnline ? '켜짐' : '꺼짐 · 규칙으로 동작'}</span>}
+      </div>
+      <div className="card">
+        <h3>에이전트 추가</h3>
+        <div className="row">
+          <input aria-label="새 에이전트 닉네임" value={draft.nickname} maxLength={8} placeholder="닉네임 1~8글자" onChange={(e) => setDraft({ ...draft, nickname: e.target.value })} />
+          <select aria-label="성별" value={draft.gender} onChange={(e) => setDraft({ ...draft, gender: e.target.value })}><option value="m">남자</option><option value="f">여자</option></select>
+          <select aria-label="성격" value={draft.personality} onChange={(e) => setDraft({ ...draft, personality: e.target.value })}>
+            <option value="steady">차분한 생활인</option><option value="lively">활발한 수다쟁이</option><option value="racer">승부형 레이서</option>
+          </select>
+          <button type="button" onClick={createAgent} disabled={!draft.nickname.trim()}>추가</button>
+        </div>
+        <p className="muted">추가하면 실행기가 15초 안에 카드를 읽고 같은 공통 비밀번호로 계정을 만든 뒤 입장합니다.</p>
       </div>
       {metrics && <p className="muted">최근 {metrics.windowHours}시간 · 일반 유저 {metrics.humanBaseline.activeUsers}명 평균 채팅 {Number(metrics.humanBaseline.avgChats).toFixed(1)}개 · 평균 길이 {Number(metrics.humanBaseline.avgLength).toFixed(1)}자</p>}
       {patterns && <HumanPatterns data={patterns} />}

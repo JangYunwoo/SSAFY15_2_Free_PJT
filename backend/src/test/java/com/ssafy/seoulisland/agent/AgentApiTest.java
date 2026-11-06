@@ -174,6 +174,16 @@ class AgentApiTest {
         Res csrf = api().send("GET", "/api/v1/auth/csrf", null, admin);
         Map<String, String> adminHeaders = Map.of("Cookie", admin,
                 (String) csrf.body().get("headerName"), (String) csrf.body().get("token"));
+        Res created = api().sendWithHeaders("POST", "/api/v1/admin/agents",
+                Map.of("nickname", "새봇", "gender", "f", "personality", "lively", "reason", "새 생활 에이전트 시험"), adminHeaders);
+        assertThat(created.status()).isEqualTo(200);
+        assertThat(created.body().get("loginId").toString()).matches("agent[a-f0-9]{12}");
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents",
+                Map.of("nickname", "새봇", "gender", "m", "personality", "steady", "reason", "중복 닉네임 시험"), adminHeaders).status()).isEqualTo(409);
+        Res cards = api().send("GET", "/api/v1/agent/cards", null, a);
+        assertThat(cards.status()).isEqualTo(200);
+        assertThat(cards.list("cards").toString()).contains("새봇", "활발한 수다쟁이");
+        assertThat(api().send("GET", "/api/v1/agent/cards", null, person).status()).isEqualTo(403);
         Res set = api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
                 Map.of("activity", "explore", "stats", Map.of("life", 25, "story", 50, "minigame", 30, "social", 40, "explore", 70),
                         "reason", "자연스러운 행동 시험"), adminHeaders);

@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cardProblems, loadCards, lookOf } from '../card.mjs';
+import { cardProblems, loadCards, lookOf, validateCards } from '../card.mjs';
 import { activityWeight, generatedStats, LEARNED_RANGES, statsOf, weightedPick } from '../personality.mjs';
 
 const CARDS = join(dirname(fileURLToPath(import.meta.url)), '..', 'cards');
@@ -66,6 +66,12 @@ test('겹치는 닉네임이 있으면 읽기를 멈춘다', () => {
   writeFileSync(join(dir, 'a.json'), JSON.stringify(good()));
   writeFileSync(join(dir, 'b.json'), JSON.stringify({ ...good(), loginId: 'agent02' }));
   assert.throws(() => loadCards(dir), /nickname 겹침/);
+});
+
+test('서버 카드도 파일 카드와 같은 검사와 성향 기본값을 쓴다', () => {
+  const card = validateCards([good()])[0];
+  assert.equal(card.nickname, '테스트');
+  assert.throws(() => validateCards([good(), { ...good(), loginId: 'agent02' }]), /nickname 겹침/);
 });
 
 test('외모: 성별에 맞는 머리 모양, 카드 색 그대로', () => {

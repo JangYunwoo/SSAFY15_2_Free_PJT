@@ -23,7 +23,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadCards, lookOf } from './card.mjs';
+import { loadCards, lookOf, validateCards } from './card.mjs';
 import { WalkGrid, Wanderer, idleHabits } from './walk.mjs';
 import { Life } from './life.mjs';
 import { Farm } from './farm.mjs';
@@ -355,12 +355,31 @@ async function main() {
   console.log(`에이전트 ${cards.length}명 → ${base}`);
   const grid = WalkGrid.load(join(HERE, 'data', 'walkgrid.json'));
   const config = existsSync(join(HERE, 'config.json')) ? JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8')) : {};
-  const names = cards.map((c) => c.nickname);
-  const agents = cards.map((c) => new Agent(c, base, password, grid, config, names));
+  const agents = [];
+  const byLogin = new Map();
+  const startCard = (card, delay = 0) => {
+    if (byLogin.has(card.loginId) || (only.length && !only.includes(card.loginId))) return;
+    const names = [...byLogin.values()].map((a) => a.card.nickname).concat(card.nickname);
+    for (const a of agents) { a.social.agents.add(card.nickname); a.chat.agentNames.add(card.nickname); }
+    const agent = new Agent(card, base, password, grid, config, names);
+    agents.push(agent); byLogin.set(card.loginId, agent);
+    sleep(delay).then(() => agent.run()).catch((e) => log(card.nickname, `실행 중단: ${e.message}`));
+  };
+  cards.forEach((card, i) => startCard(card, i * 3000));
   const quit = () => { for (const a of agents) a.stop(); setTimeout(() => process.exit(0), 500); };
   process.on('SIGINT', quit); process.on('SIGTERM', quit);
-  // 한꺼번에 몰리지 않게 몇 초씩 띄워서 들어간다
-  await Promise.all(agents.map((a, i) => sleep(i * 3000).then(() => a.run())));
+  // 로그인한 기존 에이전트가 서버 카드를 읽는다. 새 카드는 재시작 없이 15초 안에 실행한다.
+  const syncCards = async () => {
+    const source = agents.find((a) => a.csrf);
+    if (!source) return;
+    const r = await source.http('GET', '/api/v1/agent/cards');
+    if (!r.ok || !Array.isArray(r.json?.cards)) return;
+    for (const card of validateCards(r.json.cards)) {
+      if (!byLogin.has(card.loginId)) { log(card.nickname, '서버 카드 발견 · 실행 시작'); startCard(card); }
+    }
+  };
+  setInterval(() => syncCards().catch((e) => log('실행기', `카드 갱신 오류: ${e.message}`)), 15_000);
+  await new Promise(() => {});
 }
 
 main().catch((err) => { console.error(err.message); process.exit(1); });

@@ -46,6 +46,12 @@ export function cardProblems(card) {
 export function loadCards(dir) {
   const cards = readdirSync(dir).filter((f) => f.endsWith('.json')).sort()
     .map((f) => ({ file: f, card: JSON.parse(readFileSync(join(dir, f), 'utf8')) }));
+  return validateCards(cards);
+}
+
+/** 서버에서 받은 카드도 파일 카드와 같은 규칙으로 검사한다. */
+export function validateCards(items) {
+  const cards = items.map((item, i) => item?.card ? item : { file: `server-${i + 1}`, card: item });
   const bad = cards.flatMap(({ file, card }) => cardProblems(card).map((m) => `${file}: ${m}`));
   for (const key of ['loginId', 'nickname']) {
     const seen = new Set();
