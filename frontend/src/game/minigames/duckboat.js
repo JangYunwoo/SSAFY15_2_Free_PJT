@@ -6,6 +6,7 @@ import { waterTexture, rng } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { miniHud, countdown } from '../ui.js';
 import { MiniGame } from './base.js';
+import { i18n } from '../../i18n.js';
 import { vcMat } from '../city.js';
 import { duckBoatGeometry } from '../animalModels.js';
 import { CamControl } from './camctl.js';
@@ -496,7 +497,7 @@ export class DuckBoatGame extends MiniGame {
     this.itemButton(0);
     for (const b of this.boats) { b.flock.visible = false; b.rescue.visible = false; }
     this.score = this.placePts + this.timeBonus;
-    this.meta = { ...this.meta, resultTitle: !this.me.done ? '시간 초과!' : this.place === 1 ? '1등!' : `${this.place}등으로 골인!` };
+    this.meta = { ...this.meta, resultTitle: !this.me.done ? i18n.t('miniResultDuckboatTimeout') : this.place === 1 ? i18n.t('miniResultDuckboatFirst') : i18n.t('miniResultDuckboatPlace', { place: this.place }) };
     super.finish();
   }
   resultRows() {

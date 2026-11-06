@@ -4,6 +4,7 @@ import { canvasTexture } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { miniHud, countdown } from '../ui.js';
 import { MiniGame } from './base.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const LANE_KEYS = [['KeyD', 'D'], ['KeyF', 'F'], ['KeyJ', 'J'], ['KeyK', 'K']];
@@ -198,7 +199,7 @@ export class KaraokeGame extends MiniGame {
   finish() {
     if (this.state === 'done') return;
     const [acc, g] = this.grade();
-    this.meta = { ...this.meta, resultTitle: `${g} 등급! ${g === 'S' ? '노래방 가수 탄생!' : g === 'A' ? '앵콜!' : '수고했어요!'}` };
+    this.meta = { ...this.meta, resultTitle: i18n.t('miniResultKaraokeGrade', { grade: g, comment: i18n.t(g === 'S' ? 'miniResultKaraokeS' : g === 'A' ? 'miniResultKaraokeA' : 'miniResultKaraokeOther') }) };
     this.acc = acc;
     super.finish();
   }

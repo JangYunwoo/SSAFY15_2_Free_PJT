@@ -6,6 +6,7 @@ import { rng, signTexture } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { miniHud, countdown } from '../ui.js';
 import { MiniGame } from './base.js';
+import { i18n } from '../../i18n.js';
 import { cameraErrorText } from '../cameraGames.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
 import { PoseInput } from '../pose.js';
@@ -166,7 +167,7 @@ export class ParadeGame extends MiniGame {
   quit() { super.quit(); this.leave(); }
   leave() { this.left = true; cam.stop(); this.chosen = false; }
   // 시작할 때 고르는 창: 키보드 / 몸으로
-  get camChoice() { return { label: '🕺 몸으로 하기', desc: '웹캠 앞에서 허리 위가 보이게', how: '허리 위가 보이게 서서 대장의 동작을 몸으로 — 폴짝 점프 · 한 손 번쩍 · 손뼉 · 두 손 번쩍(만세). 박자는 조금 느려져요', on: this.useCam, set: (on) => { this.useCam = on; savePref(on); } }; }
+  get camChoice() { return { label: i18n.t('miniBodyLabel'), start: i18n.t('miniBodyStart'), desc: i18n.t('miniBodyDesc'), how: i18n.t('miniBodyHowParade'), on: this.useCam, set: (on) => { this.useCam = on; savePref(on); } }; }
 
   // 한 판: [준비 1박] → [대장 시범 n박] → [쉼 REST_BEATS박 · 3·2·1] → [내 차례 n박]
   newRound(startBeat) {
