@@ -4081,11 +4081,11 @@ export class Avatar {
         lean = 0.1; head(0.45, 0, Math.sin(a * 0.8) * 0.06);
         mix(J.legR, 'x', -0.12 - 0.12 * Math.max(0, Math.sin(a * 5))); if (J.kneeR) mix(J.kneeR, 'x', 0.5); break;
       }
-      case 'sobad': { // She's so bad: 왼팔은 아래에 두고, 오른팔을 가슴 앞에 접은 채 "둥 다다당" 3번
+      case 'sobad': { // She's so bad: 캐릭터의 오른팔(화면 왼쪽 · 모델 armL)만 가슴 앞에 접어 "둥 다다당" 3번
         const bar = a % 1, kick = (h) => { const x = bar - h; return x < 0 ? 0 : x < 0.04 ? x / 0.04 : Math.exp(-(x - 0.04) * 16); };
         const p = Math.max(kick(0), 0.75 * kick(0.5), 0.75 * kick(0.625), kick(0.75)); // 둥 · 다 · 다 · 당
-        mix(J.armR, 'x', -0.75 - p * 0.2); mix(J.armR, 'z', 0.15 + p * 0.08);
-        if (H) { mix(J.elbowR, 'x', -1.9 - p * 0.3); mix(J.elbowR, 'z', -0.6 + p * 0.2); }
+        mix(J.armL, 'x', -0.75 - p * 0.2); mix(J.armL, 'z', -0.15 - p * 0.08);
+        if (H) { mix(J.elbowL, 'x', -1.9 - p * 0.3); mix(J.elbowL, 'z', 0.6 - p * 0.2); }
         lean = 0.02 + p * 0.16; head(-p * 0.18, 0, 0); lift = p * 0.012; break; // 가슴을 앞으로 툭 · 고개는 앞을 봄
       }
       case 'think': { // 갸웃: 오른손은 턱에 · 왼손은 배 앞으로 받침 · 고개 기울임

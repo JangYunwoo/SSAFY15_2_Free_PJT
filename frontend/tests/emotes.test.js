@@ -49,21 +49,21 @@ test('감정 표현마다 몸이 움직이고 (NaN 없이) · 끝나면 원래 �
   }
 });
 
-test('sobad 감정 표현: 왼팔은 아래에 두고 · 오른팔을 가슴 앞에 접어 둥다다당 3번', () => {
+test('sobad 감정 표현: 캐릭터 오른팔(모델 armL)만 가슴 앞에 접어 둥다다당 3번', () => {
   const av = new Avatar(defaultLook(), { height: 1.7 }), J = av.joints;
   for (let i = 0; i < 30; i++) { av.animate(1 / 30, i / 30, { yaw: 0 }); av.emotePose(1 / 30, i / 30, null); }
-  const left = [J.armL.rotation.x, J.armL.rotation.z, J.elbowL.rotation.x, J.elbowL.rotation.z];
+  const otherArm = [J.armR.rotation.x, J.armR.rotation.z, J.elbowR.rotation.x, J.elbowR.rotation.z];
   let lo = Infinity, hi = -Infinity, rightLo = Infinity, rightHi = -Infinity, peaks = 0, pumping = false;
   for (let age = 0; age < 3; age += 1 / 60) {
     av.animate(1 / 60, age, { yaw: 0, fidget: false }); av.emotePose(1 / 60, age, { id: 'sobad', age });
     lo = Math.min(lo, av.torso.rotation.x); hi = Math.max(hi, av.torso.rotation.x);
-    rightLo = Math.min(rightLo, J.elbowR.rotation.x); rightHi = Math.max(rightHi, J.elbowR.rotation.x);
+    rightLo = Math.min(rightLo, J.elbowL.rotation.x); rightHi = Math.max(rightHi, J.elbowL.rotation.x);
     const now = av.torso.rotation.x > 0.1;
     if (now && !pumping) peaks++;
     pumping = now;
   }
-  assert.ok([J.armL.rotation.x, J.armL.rotation.z, J.elbowL.rotation.x, J.elbowL.rotation.z].every((v, i) => Math.abs(v - left[i]) < 0.12), '왼팔은 아래 기본 자세');
-  assert.ok(J.armR.rotation.x < -0.6 && J.elbowR.rotation.x < -1.5, '오른팔은 가슴 앞에 접힘');
+  assert.ok([J.armR.rotation.x, J.armR.rotation.z, J.elbowR.rotation.x, J.elbowR.rotation.z].every((v, i) => Math.abs(v - otherArm[i]) < 0.12), '반대팔은 아래 기본 자세');
+  assert.ok(J.armL.rotation.x < -0.6 && J.elbowL.rotation.x < -1.5, '캐릭터 오른팔은 가슴 앞에 접힘');
   assert.ok(rightHi - rightLo > 0.15, `오른팔 펌핑 ${rightLo.toFixed(2)}~${rightHi.toFixed(2)}`);
   assert.ok(hi - lo > 0.1, `가슴 펌핑 ${lo.toFixed(2)}~${hi.toFixed(2)}`);
   assert.ok(peaks >= 3, `가슴 펌핑 반복 ${peaks}번`);
