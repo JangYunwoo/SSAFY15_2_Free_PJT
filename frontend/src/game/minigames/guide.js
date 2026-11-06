@@ -7,16 +7,19 @@ import { LANDMARKS, W } from '../seoulMap.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
-// 8방향: 북쪽부터 시계 방향. 키는 QWE / A·D / ZXC (키보드 모양 그대로)
+// 8방향: 북쪽부터 시계 방향. 키는 QWE / A·D / ZXC (키보드 모양 그대로) — 이름은 nameKey 로 번역
 const DIRS = [
-  { name: '북', key: 'KeyW', k: 'W' }, { name: '북동', key: 'KeyE', k: 'E' }, { name: '동', key: 'KeyD', k: 'D' }, { name: '남동', key: 'KeyC', k: 'C' },
-  { name: '남', key: 'KeyX', k: 'X' }, { name: '남서', key: 'KeyZ', k: 'Z' }, { name: '서', key: 'KeyA', k: 'A' }, { name: '북서', key: 'KeyQ', k: 'Q' },
+  { nameKey: 'miniGuideDirN', key: 'KeyW', k: 'W' }, { nameKey: 'miniGuideDirNE', key: 'KeyE', k: 'E' }, { nameKey: 'miniGuideDirE', key: 'KeyD', k: 'D' }, { nameKey: 'miniGuideDirSE', key: 'KeyC', k: 'C' },
+  { nameKey: 'miniGuideDirS', key: 'KeyX', k: 'X' }, { nameKey: 'miniGuideDirSW', key: 'KeyZ', k: 'Z' }, { nameKey: 'miniGuideDirW', key: 'KeyA', k: 'A' }, { nameKey: 'miniGuideDirNW', key: 'KeyQ', k: 'Q' },
 ];
+const dirName = (d) => i18n.t(DIRS[d].nameKey);
 const GRID = [7, 0, 1, 6, -1, 2, 5, 4, 3]; // 3×3 버튼 배치 (가운데는 안내소)
 const HELLO = ['Excuse me!', '不好意思!', 'すみません!', 'Excusez-moi!', '¡Perdón!', 'Entschuldigung!', 'Xin lỗi!', 'Com licença!'];
-const ORIGIN = ((c) => [c.x - 1.4, c.z + c.hd - 4])(LANDMARKS.find((l) => l.id === 'cheonggye')); // 광장 안내소 부스 (청계광장 · landmarks.js cheonggye 의 부스 자리) — 섬 지도 위 자리 기준으로 방향을 잼
+const BOOTH_LANDMARK = 'cheonggye'; // 광장 안내소 부스가 있는 랜드마크 (청계광장)
+const ORIGIN = ((c) => [c.x - 1.4, c.z + c.hd - 4])(LANDMARKS.find((l) => l.id === BOOTH_LANDMARK)); // 광장 안내소 부스 (청계광장 · landmarks.js cheonggye 의 부스 자리) — 섬 지도 위 자리 기준으로 방향을 잼
 
 // 광장 안내소 길 안내: 여행자가 묻는 곳이 안내소에서 어느 쪽인지 8방향으로 알려 주기
 export class GuideGame extends MiniGame {
@@ -55,9 +58,9 @@ export class GuideGame extends MiniGame {
   // 갈 곳: 지도 안내판이 있는 랜드마크 + 지하철역 (안내소에서 너무 가까운 곳은 빼고)
   places() {
     const w = this.ctx.world;
-    const list = [...w.landmarkPins.map((p) => ({ name: p.name, x: p.x, z: p.z })), ...(w.stations || []).map((s) => ({ name: `${s.name}역`, x: s.x, z: s.z }))];
+    const list = [...w.landmarkPins.map((p) => ({ id: p.id, name: p.name, x: p.x, z: p.z })), ...(w.stations || []).map((s) => ({ name: i18n.t('miniGuideStation', { name: s.name }), x: s.x, z: s.z }))];
     const seen = new Set();
-    return list.filter((p) => { const d = Math.hypot(p.x - ORIGIN[0], p.z - ORIGIN[1]); if (d < W(9) || seen.has(p.name) || p.name === '청계광장') return false; seen.add(p.name); return true; });
+    return list.filter((p) => { const d = Math.hypot(p.x - ORIGIN[0], p.z - ORIGIN[1]); if (d < W(9) || seen.has(p.name) || p.id === BOOTH_LANDMARK) return false; seen.add(p.name); return true; });
   }
   dirOf(p) { const a = Math.atan2(p.x - ORIGIN[0], -(p.z - ORIGIN[1])); return ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8; }
 
@@ -73,10 +76,10 @@ export class GuideGame extends MiniGame {
     const o = $('miniOverlay');
     const q = document.createElement('div'); q.className = 'guide-q panel small hidden'; o.appendChild(q); this.qEl = q;
     const pad = document.createElement('div'); pad.className = 'guide-pad';
-    pad.innerHTML = GRID.map((d) => (d < 0 ? '<div class="mid">안내소</div>' : `<button class="btn" data-d="${d}"><b>${DIRS[d].k}</b>${DIRS[d].name}</button>`)).join('') ;
+    pad.innerHTML = GRID.map((d) => (d < 0 ? `<div class="mid">${i18n.t('miniGuideBooth')}</div>` : `<button class="btn" data-d="${d}"><b>${DIRS[d].k}</b>${dirName(d)}</button>`)).join('') ;
     pad.onclick = (e) => { const b = e.target.closest('[data-d]'); if (b) this.answer(+b.dataset.d); };
     o.appendChild(pad);
-    const mb = document.createElement('button'); mb.className = 'btn guide-mapbtn'; mb.textContent = '🗺️ 지도 (M)'; mb.onclick = () => this.toggleMap(); o.appendChild(mb);
+    const mb = document.createElement('button'); mb.className = 'btn guide-mapbtn'; mb.textContent = i18n.t('miniGuideMapBtn'); mb.onclick = () => this.toggleMap(); o.appendChild(mb);
     const cv = document.createElement('canvas'); cv.className = 'guide-map hidden'; o.appendChild(cv); this.mapCv = cv;
   }
 
@@ -100,7 +103,7 @@ export class GuideGame extends MiniGame {
       g.restore();
     }
     g.font = '13px Jua, "Gothic A1", sans-serif'; g.textAlign = 'center';
-    for (const n of ['북', '동', '남', '서']) { const [x, y] = { 북: [cv.width / 2, 16], 동: [cv.width - 12, cv.height / 2], 남: [cv.width / 2, cv.height - 6], 서: [12, cv.height / 2] }[n]; g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(n, x, y); g.fillStyle = '#3a2410'; g.fillText(n, x, y); }
+    for (const [d, x, y] of [[0, cv.width / 2, 16], [2, cv.width - 12, cv.height / 2], [4, cv.width / 2, cv.height - 6], [6, 12, cv.height / 2]]) { const n = dirName(d); g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(n, x, y); g.fillStyle = '#3a2410'; g.fillText(n, x, y); }
     const ox = sx(ORIGIN[0]), oy = sy(ORIGIN[1]);
     if (target) {
       g.strokeStyle = '#e8413a'; g.lineWidth = 4; g.beginPath(); g.moveTo(ox, oy); g.lineTo(sx(target.x), sy(target.z)); g.stroke();
@@ -108,7 +111,8 @@ export class GuideGame extends MiniGame {
       g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(target.name, sx(target.x), sy(target.z) - 10); g.fillStyle = '#3a2410'; g.fillText(target.name, sx(target.x), sy(target.z) - 10);
     }
     g.fillStyle = '#ffd23f'; g.strokeStyle = '#3a2410'; g.lineWidth = 2; g.beginPath(); g.arc(ox, oy, 6, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText('안내소', ox, oy + 20); g.fillStyle = '#3a2410'; g.fillText('안내소', ox, oy + 20);
+    const booth = i18n.t('miniGuideBooth');
+    g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(booth, ox, oy + 20); g.fillStyle = '#3a2410'; g.fillText(booth, ox, oy + 20);
   }
 
   spawn() {
@@ -142,10 +146,10 @@ export class GuideGame extends MiniGame {
       this.score += pts; sfx.gold(); this.float(pos, `Thank you! +${pts}`, 'gold');
       t.happy = true;
     } else if (diff === 1) {
-      this.near++; this.score += 5; sfx.catch(2); this.float(pos, `거의 맞아요! (${DIRS[t.dir].name}쪽) +5`, '');
+      this.near++; this.score += 5; sfx.catch(2); this.float(pos, i18n.t('miniGuideNear', { dir: dirName(t.dir) }), '');
       t.happy = true;
     } else {
-      this.combo = 0; this.hurt(pos, `반대쪽이에요… (${DIRS[t.dir].name}쪽)`); t.happy = false;
+      this.combo = 0; this.hurt(pos, i18n.t('miniGuideWrong', { dir: dirName(t.dir) })); t.happy = false;
     }
     this.helped++;
     this.done(t);
@@ -175,7 +179,7 @@ export class GuideGame extends MiniGame {
       } else if (x.state === 'ask') {
         x.patience -= dt * (this.mapOpen ? 2 : 1);
         x.av.animate(dt, t, { yaw: 0, wave: x.patience > x.maxP - 1.2 });
-        if (x.patience <= 0) { this.combo = 0; this.hurt(p.clone().add(new THREE.Vector3(0, 2.2, 0)), '여행자가 기다리다 갔어요'); x.happy = false; this.done(x); }
+        if (x.patience <= 0) { this.combo = 0; this.hurt(p.clone().add(new THREE.Vector3(0, 2.2, 0)), i18n.t('miniGuideLeft')); x.happy = false; this.done(x); }
       } else {
         x.leaveT += dt;
         if (x.leaveT < 0.6) x.av.animate(dt, t, { yaw: 0, wave: x.happy, armsUp: false });
@@ -189,12 +193,15 @@ export class GuideGame extends MiniGame {
     if (c) {
       const v = c.av.root.position.clone().add(new THREE.Vector3(0, 2.1, 0)).project(this.camera);
       this.qEl.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`; this.qEl.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
-      this.qEl.innerHTML = `<div class="hello">${c.hello}</div><div><b>${c.place.name}</b> 어느 쪽이에요?</div><div class="pat"><i style="width:${Math.max(0, c.patience / c.maxP) * 100}%"></i></div>`;
+      this.qEl.innerHTML = `<div class="hello">${c.hello}</div><div>${i18n.t('miniGuideAsk', { place: c.place.name })}</div><div class="pat"><i style="width:${Math.max(0, c.patience / c.maxP) * 100}%"></i></div>`;
       this.qEl.classList.remove('hidden');
     }
     if (this.reveal > 0) { this.reveal -= dt; if (this.reveal <= 0) { if (this.mapOpen) this.drawMap(); else this.mapCv.classList.add('hidden'); } }
   }
 
-  extraText() { return this.combo > 1 ? `콤보 ${this.combo}` : `도운 여행자 ${this.helped}`; }
-  resultRows() { return [['도운 여행자', `${this.helped}명`], ['정확한 안내', `${this.exact}번`], ['거의 맞음', `${this.near}번`], ['지도 본 횟수', `${this.peeks}번`], ['최대 콤보', `${this.maxCombo}`]]; }
+  extraText() { return this.combo > 1 ? i18n.t('miniGuideCombo', { combo: this.combo }) : i18n.t('miniGuideHelped', { count: this.helped }); }
+  resultRows() {
+    const times = (count) => i18n.t('miniGuideCountTimes', { count });
+    return [[i18n.t('miniGuideRowHelped'), i18n.t('miniGuideCountPeople', { count: this.helped })], [i18n.t('miniGuideRowExact'), times(this.exact)], [i18n.t('miniGuideRowNear'), times(this.near)], [i18n.t('miniGuideRowPeeks'), times(this.peeks)], [i18n.t('miniGuideRowMaxCombo'), `${this.maxCombo}`]];
+  }
 }

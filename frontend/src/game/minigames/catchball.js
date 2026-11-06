@@ -7,6 +7,7 @@ import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { CamControl } from './camctl.js';
 import { npcSkin } from './npc.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const PZ = -14;            // 상대 위치
@@ -23,7 +24,7 @@ export class CatchBallGame extends MiniGame {
 
   build() {
     this.camCtl = new CamControl(this, {
-      hint: '✋ 손을 움직이면 글러브가 따라와요 → 공을 받은 뒤 ✊ 주먹을 쥐면 초록 칸에서 던지기',
+      hint: i18n.t('miniCatchballCamHint'),
       onEvent: (type) => { if (type === 'fist') this.release(); },
     });
     const s = this.scene;
@@ -101,7 +102,7 @@ export class CatchBallGame extends MiniGame {
     o.innerHTML = '';
     const bar = document.createElement('div');
     bar.className = 'power-bar catch-bar hidden';
-    bar.innerHTML = '<span>던지기</span><div class="catch-track"><b class="zone"></b><b class="perfect"></b><i class="needle"></i></div>';
+    bar.innerHTML = `<span>${i18n.t('miniCatchballThrowLabel')}</span><div class="catch-track"><b class="zone"></b><b class="perfect"></b><i class="needle"></i></div>`;
     o.appendChild(bar);
     this.bar = bar;
   }
@@ -120,8 +121,8 @@ export class CatchBallGame extends MiniGame {
     };
     this.phase = 'incoming';
     sfx.jump();
-    if (kind === 'pop') this.float(new THREE.Vector3(0, 3.2, -5), '높이 뜬 공!', '');
-    if (kind === 'curve') this.float(new THREE.Vector3(0, 3.2, -5), '휘는 공!', '');
+    if (kind === 'pop') this.float(new THREE.Vector3(0, 3.2, -5), i18n.t('miniCatchballPopFly'), '');
+    if (kind === 'curve') this.float(new THREE.Vector3(0, 3.2, -5), i18n.t('miniCatchballCurve'), '');
   }
   ballAt(f, s) {
     const p = f.p0.clone().lerp(f.p1, s);
@@ -151,9 +152,9 @@ export class CatchBallGame extends MiniGame {
     this.phase = 'out';
     sfx.jump();
     const pos = new THREE.Vector3(0, 2.6, -4);
-    if (perfect) { this.score += 10; this.goodThrows++; this.float(pos, '스트라이크 송구! +10', 'gold'); }
-    else if (good) { this.score += 5; this.goodThrows++; this.float(pos, '좋은 송구! +5', 'gold'); }
-    else { this.combo = 0; this.float(pos, '악송구! 콤보 끝', 'bad'); }
+    if (perfect) { this.score += 10; this.goodThrows++; this.float(pos, i18n.t('miniCatchballThrowPerfect'), 'gold'); }
+    else if (good) { this.score += 5; this.goodThrows++; this.float(pos, i18n.t('miniCatchballThrowGood'), 'gold'); }
+    else { this.combo = 0; this.float(pos, i18n.t('miniCatchballThrowBad'), 'bad'); }
     if (!good) { this.partnerRun = target.x; }
   }
 
@@ -216,7 +217,7 @@ export class CatchBallGame extends MiniGame {
         this.aim.material.opacity = 0;
         const d = Math.hypot(this.gpos.x - f.p1.x, this.gpos.y - f.p1.y);
         if (d < REACH) this.catchIt(d, f);
-        else { this.phase = 'miss'; this.phaseT = 1.1; this.missV = f.p1.clone().sub(this.ballAt(f, 0.95)).multiplyScalar(20); this.hurt(f.p1.clone().add(new THREE.Vector3(0, 0.6, 0)), '놓쳤다!'); this.combo = 0; }
+        else { this.phase = 'miss'; this.phaseT = 1.1; this.missV = f.p1.clone().sub(this.ballAt(f, 0.95)).multiplyScalar(20); this.hurt(f.p1.clone().add(new THREE.Vector3(0, 0.6, 0)), i18n.t('miniCatchballMissed')); this.combo = 0; }
       }
     } else if (this.phase === 'miss') {
       // 놓친 공은 뒤로 굴러감 → 상대가 새 공을 꺼냄
@@ -252,15 +253,15 @@ export class CatchBallGame extends MiniGame {
     this.score += pts;
     sfx.catch(this.combo);
     const pos = new THREE.Vector3(this.gpos.x, this.gpos.y + 0.6, CZ);
-    this.float(pos, `${center ? '정확히 ' : ''}잡았다! +${pts}`, 'gold');
+    this.float(pos, i18n.t(center ? 'miniCatchballCaughtCenter' : 'miniCatchballCaught', { pts }), 'gold');
     this.glove.scale.setScalar(1.25); setTimeout(() => this.glove.scale.setScalar(1), 120);
     this.phase = 'aim'; this.aimT = Math.random() * 0.6; this.needle = 0;
     this.bar.classList.remove('hidden');
   }
 
-  extraText() { return this.combo > 1 ? `콤보 ${this.combo}` : ''; }
+  extraText() { return this.combo > 1 ? i18n.t('miniCatchballCombo', { combo: this.combo }) : ''; }
   resultRows() {
-    return [['잡은 공', `${this.caught}개`], ['최대 콤보', `${this.maxCombo}`], ['좋은 송구', `${this.goodThrows}번`]];
+    return [[i18n.t('miniCatchballRowCaught'), i18n.t('miniCatchballCountBalls', { count: this.caught })], [i18n.t('miniCatchballRowMaxCombo'), `${this.maxCombo}`], [i18n.t('miniCatchballRowGoodThrows'), i18n.t('miniCatchballCountTimes', { count: this.goodThrows })]];
   }
   finish() { this.bar?.classList.add('hidden'); super.finish(); }
   start() { this.partnerRun = 0; super.start(); }

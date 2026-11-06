@@ -5,9 +5,10 @@ import { makePlane } from '../landmarks.js';
 import { waterTexture, rng } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
-const PX = -5;            // 비행기 x 위치 (화면 왼쪽)
+const PX = -5;           // 비행기 x 위치 (화면 왼쪽)
 const GROUND = 0.6, CEIL = 8.4; // 비행기 몸통 높이 한계 (땅에 닿으면 쿵)
 const PLANE_HW = 1.1, PLANE_HH = 0.35; // 비행기 충돌 상자 반폭/반높이 (조금 너그럽게)
 const SEA_AT = 0.55;      // 이만큼 날아가면 바다 위
@@ -111,7 +112,7 @@ export class FlightGame extends MiniGame {
   overlay() {
     const o = $('miniOverlay');
     const rt = document.createElement('div'); rt.className = 'flight-route';
-    rt.innerHTML = `<b>김포</b><div class="bar"><i></i><span>✈</span></div><b>제주</b>`;
+    rt.innerHTML = `<b>${i18n.t('miniFlightFrom')}</b><div class="bar"><i></i><span>✈</span></div><b>${i18n.t('miniFlightTo')}</b>`;
     o.appendChild(rt); this.routeFill = rt.querySelector('i'); this.routePlane = rt.querySelector('span');
   }
 
@@ -191,7 +192,7 @@ export class FlightGame extends MiniGame {
     if (this.y > CEIL) { this.y = CEIL; this.vy = Math.min(0, this.vy); }
     if (this.y < GROUND) {
       this.y = GROUND; this.vy = 6;
-      this.hurt(this.craft.position.clone().add(new THREE.Vector3(0, 1, 0)), '땅에 닿았어요!');
+      this.hurt(this.craft.position.clone().add(new THREE.Vector3(0, 1, 0)), i18n.t('miniFlightGround'));
     }
     this.craft.position.y = this.y;
     this.craft.rotation.z = this.vy * 0.06;
@@ -211,7 +212,7 @@ export class FlightGame extends MiniGame {
       const hit = p.x1 > m.position.x - b.w / 2 && p.x0 < m.position.x + b.w / 2 && p.y1 > by0 && p.y0 < by0 + b.h;
       if (hit && !it.done) {
         if (it.kind === 'star') { it.done = true; this.stars++; sfx.coin(); this.float(m.position, '+5', 'gold'); this.scene.remove(m); this.items.splice(i, 1); continue; }
-        const msg = { birds: '새 떼!', storm: '번쩍! 난기류!', balloon: '열기구 조심!', tower: '빌딩!' }[it.kind];
+        const msg = i18n.t({ birds: 'miniFlightHitBirds', storm: 'miniFlightHitStorm', balloon: 'miniFlightHitBalloon', tower: 'miniFlightHitTower' }[it.kind]);
         if (this.hurt(this.craft.position.clone().add(new THREE.Vector3(0, 1.2, 0)), msg)) it.done = true;
       }
       if (m.position.x < -18) { this.scene.remove(m); this.items.splice(i, 1); }
@@ -231,10 +232,15 @@ export class FlightGame extends MiniGame {
     $('miniOverlay').appendChild(msg);
     super.finish();
   }
-  resultTitle() { return this.success ? '즐거운 여행되세요!' : `${FLIGHT} 항공편이 결항되었습니다.`; }
-  extraText() { return `별 ${this.stars || 0}`; }
+  resultTitle() { return this.success ? i18n.t('miniFlightBonVoyage') : i18n.t('miniFlightCancelled', { plane: FLIGHT }); }
+  extraText() { return i18n.t('miniFlightStars', { count: this.stars || 0 }); }
   resultRows() {
     const km = this.success ? 450 : Math.round(Math.min(1, this.elapsed / this.duration) * 450);
-    return [['결과', this.success ? '제주 도착 ✈' : '결항'], ['날아간 거리', `${km}km / 450km`], ['모은 별', `${this.stars}개 (×5)`], ['도착 보너스', this.success ? '+50' : '없음']];
+    return [
+      [i18n.t('miniFlightRowResult'), this.success ? i18n.t('miniFlightArrived') : i18n.t('miniFlightCancelledShort')],
+      [i18n.t('miniFlightRowDistance'), i18n.t('miniFlightDistanceValue', { km })],
+      [i18n.t('miniFlightRowStars'), i18n.t('miniFlightStarsValue', { count: this.stars })],
+      [i18n.t('miniFlightRowBonus'), this.success ? '+50' : i18n.t('miniFlightNone')],
+    ];
   }
 }

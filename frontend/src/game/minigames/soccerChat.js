@@ -1,5 +1,6 @@
 import { BattleChat } from './battleChat.js';
 import { chatKey } from '../chatLines.js';
+import { i18n } from '../../i18n.js';
 
 const VISIBLE_MS = 6500;
 let nextId = 0;
@@ -7,7 +8,7 @@ let nextId = 0;
 /** 경기 시야를 가리지 않는 축구 전용 표시. 전송/히스토리는 기존 방 채팅을 사용한다. */
 export class SoccerChat extends BattleChat {
   constructor(send, options = {}) {
-    super(send, { ...options, label: '멀티 축구 채팅', passKeyUp: true, onDone: () => this.close() });
+    super(send, { ...options, label: i18n.t('miniSoccerChatLabel'), passKeyUp: true, onDone: () => this.close() });
     this.restoreFocus = options.onDone;
     this.recent = new Map();
     this.open = false;
@@ -18,7 +19,7 @@ export class SoccerChat extends BattleChat {
     this.launcher = document.createElement('button');
     this.launcher.type = 'button';
     this.launcher.className = 'soccer-chat-launcher';
-    this.launcher.textContent = 'Enter를 눌러 채팅';
+    this.launcher.textContent = i18n.t('miniSoccerChatOpen');
     this.form.id = `soccer-chat-form-${++nextId}`;
     this.launcher.setAttribute('aria-controls', this.form.id);
     this.launcher.onclick = () => this.open ? this.close() : this.focus();
@@ -44,7 +45,7 @@ export class SoccerChat extends BattleChat {
     this.form.hidden = !this.open;
     this.title.parentElement.hidden = !this.open;
     this.launcher.setAttribute('aria-expanded', String(this.open));
-    this.launcher.textContent = this.open ? 'Esc로 채팅 닫기' : 'Enter를 눌러 채팅';
+    this.launcher.textContent = i18n.t(this.open ? 'miniSoccerChatClose' : 'miniSoccerChatOpen');
   }
   focus() {
     if (this.input.disabled || !this.root.isConnected) return false;
@@ -82,7 +83,7 @@ export class SoccerChat extends BattleChat {
     if (this.open) super.renderMessages();
     else this.list.replaceChildren(...[...this.recent.values()].map(({ message }) => {
       const row = document.createElement('li'), sender = document.createElement('strong'), text = document.createElement('span');
-      sender.textContent = message.sender || message.name || '참가자';
+      sender.textContent = message.sender || message.name || i18n.t('miniSoccerChatParticipant');
       text.textContent = message.text || '';
       row.append(sender, text); return row;
     }));

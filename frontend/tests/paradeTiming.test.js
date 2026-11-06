@@ -9,7 +9,7 @@ test('퍼레이드: 시범 → 내 차례 사이 3박 쉬고 세어 줌, 미니�
   const parade = src('../src/game/minigames/parade.js');
   assert.match(parade, /export const REST_BEATS = 3;/);
   assert.match(parade, /this\.respStart = this\.callStart \+ n \+ REST_BEATS;/);
-  assert.match(parade, /곧 내 차례! \$\{restLeft\}/);
+  assert.match(parade, /i18n\.t\('miniParadePhaseSoon', \{ count: restLeft \}\)/);
   const engine = src('../src/game/engine.js');
   assert.match(engine, /new PeopleToasts\(\(text\) => \{ if \(mode !== 'mini'\) toast\(text\); \}\)/);
 });

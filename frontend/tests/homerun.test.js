@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { HomerunPhysics } from '../src/game/minigames/homerunPhysics.js';
+import { i18n } from '../src/i18n.js';
 
 const source = readFileSync(new URL('../src/game/minigames/homerun.js', import.meta.url), 'utf8')
   .replace(/^import .*;\r?\n/gm, '').replace('export class HomerunGame', 'class HomerunGame');
-const HomerunGame = new Function('THREE', 'MiniGame', 'HomerunPhysics', 'sfx', 'setTimeout', `${source}\nreturn HomerunGame;`)(
-  THREE, class {}, HomerunPhysics, { jump() {}, gold() {}, end() {}, catch() {}, miss() {} }, () => {},
+const HomerunGame = new Function('THREE', 'MiniGame', 'HomerunPhysics', 'sfx', 'setTimeout', 'i18n', `${source}\nreturn HomerunGame;`)(
+  THREE, class {}, HomerunPhysics, { jump() {}, gold() {}, end() {}, catch() {}, miss() {} }, () => {}, i18n,
 );
 
 test('timed contact launches cannon physics, scores once and measures the landing', () => {

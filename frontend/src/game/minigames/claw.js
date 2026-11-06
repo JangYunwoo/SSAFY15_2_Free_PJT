@@ -5,6 +5,7 @@ import { signTexture } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { CamControl } from './camctl.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const FLOOR = 0.5;                 // 인형이 놓인 바닥 높이
@@ -13,13 +14,14 @@ const RX = 1.35, RZ = 0.75;        // 집게가 움직일 수 있는 범위
 const CHUTE = { x: -1.2, z: 0.55 }; // 배출구 (앞 왼쪽)
 const TRIES = 6, MOVE_T = 10;      // 도전 횟수 / 한 판 움직일 수 있는 시간
 const DOLLS = [
-  { k: 'bear', name: '곰돌이', c: '#a0703a', v: 10, w: 4 },
-  { k: 'rabbit', name: '토끼', c: '#f6f3ea', v: 10, w: 4 },
-  { k: 'duck', name: '오리', c: '#ffd23f', v: 10, w: 3 },
-  { k: 'cat', name: '고양이', c: '#9aa0a8', v: 15, w: 2 },
-  { k: 'penguin', name: '펭귄', c: '#2f3a5a', v: 15, w: 2 },
+  { k: 'bear', nameKey: 'miniClawDollBear', c: '#a0703a', v: 10, w: 4 },
+  { k: 'rabbit', nameKey: 'miniClawDollRabbit', c: '#f6f3ea', v: 10, w: 4 },
+  { k: 'duck', nameKey: 'miniClawDollDuck', c: '#ffd23f', v: 10, w: 3 },
+  { k: 'cat', nameKey: 'miniClawDollCat', c: '#9aa0a8', v: 15, w: 2 },
+  { k: 'penguin', nameKey: 'miniClawDollPenguin', c: '#2f3a5a', v: 15, w: 2 },
 ];
-const HAECHI = { k: 'haechi', name: '황금 해치', c: '#f2b33a', v: 40 };
+const HAECHI = { k: 'haechi', nameKey: 'miniClawDollHaechi', c: '#f2b33a', v: 40 };
+const dollName = (d) => (d.big ? i18n.t('miniClawBig', { name: i18n.t(d.nameKey) }) : i18n.t(d.nameKey));
 
 // 도트 인형 (바닥 기준, 키 약 0.75)
 function makeDoll(d, big) {
@@ -52,7 +54,7 @@ export class ClawGame extends MiniGame {
 
   build() {
     this.camCtl = new CamControl(this, {
-      hint: '✋ 손을 움직이면 집게가 따라가요 (손을 위로 올리면 안쪽으로) → ✊ 주먹을 쥐면 내려가서 집기!',
+      hint: i18n.t('miniClawCamHint'),
       onEvent: (type) => { if (type === 'fist') this.dropClaw(); },
     });
     const s = this.scene;
@@ -207,7 +209,7 @@ export class ClawGame extends MiniGame {
       // 올라가는 도중에 미끄러질 수도 (덜 정확하게 잡을수록)
       if (this.held && !this.slipChecked && this.cy > FLOOR + 1.5) {
         this.slipChecked = true;
-        if (Math.random() < 0.35 * (1 - this.grip)) this.slip('앗, 미끄러졌다!');
+        if (Math.random() < 0.35 * (1 - this.grip)) this.slip(i18n.t('miniClawSlipped'));
       }
       if (this.cy >= HOME_Y) { this.cy = HOME_Y; this.phase = this.held ? 'carry' : 'return'; if (!this.held) this.missed(); }
     } else if (this.phase === 'carry') {
@@ -234,13 +236,13 @@ export class ClawGame extends MiniGame {
     this.falling.push({ m, vy: 0, to: FLOOR, done: () => this.dolls.push(m) });
     sfx.miss(); this.float(new THREE.Vector3(this.cx, this.cy, this.cz), msg, 'bad');
   }
-  missed() { sfx.miss(); this.combo = 0; this.float(new THREE.Vector3(this.cx, this.cy - 0.6, this.cz), '아쉬워요…', 'bad'); }
+  missed() { sfx.miss(); this.combo = 0; this.float(new THREE.Vector3(this.cx, this.cy - 0.6, this.cz), i18n.t('miniClawMissed'), 'bad'); }
   win(d) {
     this.got.push(d);
     this.combo++; this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.score += d.value;
     sfx.gold();
-    this.float(new THREE.Vector3(CHUTE.x, 1.4, CHUTE.z + 0.6), `${d.big ? '큰 ' : ''}${d.name} 뽑았다! +${d.value}`, 'gold');
+    this.float(new THREE.Vector3(CHUTE.x, 1.4, CHUTE.z + 0.6), i18n.t('miniClawWon', { name: dollName(d), value: d.value }), 'gold');
   }
   nextTry() {
     this.tries--;
@@ -248,11 +250,15 @@ export class ClawGame extends MiniGame {
     this.phase = 'move'; this.moveT = MOVE_T;
   }
 
-  extraText() { return `남은 기회 ${this.tries ?? TRIES} · 뽑은 인형 ${this.got?.length || 0}`; }
+  extraText() { return i18n.t('miniClawExtra', { tries: this.tries ?? TRIES, count: this.got?.length || 0 }); }
   resultRows() {
     const cnt = {};
-    for (const d of this.got) { const n = `${d.big ? '큰 ' : ''}${d.name}`; cnt[n] = (cnt[n] || 0) + 1; }
-    const list = Object.entries(cnt).map(([n, c]) => `${n}${c > 1 ? ` ×${c}` : ''}`).join(', ') || '없음';
-    return [['뽑은 인형', `${this.got.length}개 / ${TRIES}번`], ['인형', list], ['최대 연속', `${this.maxCombo}번`]];
+    for (const d of this.got) { const n = dollName(d); cnt[n] = (cnt[n] || 0) + 1; }
+    const list = Object.entries(cnt).map(([n, c]) => `${n}${c > 1 ? ` ×${c}` : ''}`).join(', ') || i18n.t('miniClawNone');
+    return [
+      [i18n.t('miniClawRowWon'), i18n.t('miniClawWonValue', { count: this.got.length, tries: TRIES })],
+      [i18n.t('miniClawRowDolls'), list],
+      [i18n.t('miniClawRowStreak'), i18n.t('miniClawTimes', { count: this.maxCombo })],
+    ];
   }
 }

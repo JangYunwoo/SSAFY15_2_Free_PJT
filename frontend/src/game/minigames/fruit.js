@@ -4,6 +4,7 @@ import { box, makeTree } from '../world.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { CamControl } from './camctl.js';
+import { i18n } from '../../i18n.js';
 
 const HALF_W = 6.2;     // 이동 가능한 좌우 범위
 const FRUITS = {
@@ -38,7 +39,7 @@ export class FruitGame extends MiniGame {
   };
 
   build() {
-    this.camCtl = new CamControl(this, { hint: '✋ 손을 좌우로 움직이면 바구니가 따라와요 (한 손이든 두 손이든 OK) — 돌멩이는 피하세요!' });
+    this.camCtl = new CamControl(this, { hint: i18n.t('miniFruitCamHint') });
     this.camera.position.set(0, 5.4, 15);
     this.camera.lookAt(0, 2.6, 0);
     this.items = [];
@@ -90,7 +91,7 @@ export class FruitGame extends MiniGame {
     this.player.position.x = 0;
   }
 
-  extraText() { const m = this.mult(); return this.combo >= 3 ? `${this.combo}콤보${m > 1 ? ` ×${m}` : ''}` : ''; }
+  extraText() { const m = this.mult(); return this.combo >= 3 ? `${i18n.t('miniFruitCombo', { combo: this.combo })}${m > 1 ? ` ×${m}` : ''}` : ''; }
   mult() { return Math.min(4, 1 + Math.floor(this.combo / 5)); }
 
   spawn() {
@@ -161,7 +162,7 @@ export class FruitGame extends MiniGame {
       }
       if (hgt <= 0.22) {
         m.position.y = 0.22; it.splat = 0.5; it.shadow.visible = false;
-        if (live && it.kind !== 'rock') { if (this.combo >= 3) this.float(m.position, '콤보 끊김', 'bad'); this.combo = 0; sfx.miss(); }
+        if (live && it.kind !== 'rock') { if (this.combo >= 3) this.float(m.position, i18n.t('miniFruitComboBroken'), 'bad'); this.combo = 0; sfx.miss(); }
       }
     }
   }
@@ -183,5 +184,5 @@ export class FruitGame extends MiniGame {
     this.basket.position.set(this.player.position.x, this.basketBase + this.avatar.torso.position.y - (this.squash > 0 ? 0.08 : 0), this.player.position.z);
   }
 
-  resultRows() { return [['받은 과일', `${this.caught}개`], ['최대 콤보', this.maxCombo]]; }
+  resultRows() { return [[i18n.t('miniFruitRowCaught'), i18n.t('miniFruitCount', { count: this.caught })], [i18n.t('miniFruitRowMaxCombo'), this.maxCombo]]; }
 }
