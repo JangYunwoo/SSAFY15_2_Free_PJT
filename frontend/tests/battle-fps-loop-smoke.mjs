@@ -28,7 +28,7 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const firstPlayer=(s,i)=>s.players.find(p=>p.id===ids[i]);
 try{
  const zones=mode==='zone'?[{start:0,end:25,from:100,to:100,damage:0},{start:25,end:35,from:100,to:35,damage:25},{start:35,end:90,from:35,to:10,damage:25}]:[{start:0,end:300,from:300,to:300,damage:0}];
- const original=Math.random;try{Math.random=()=>.5;await bridge('',{mapId,gameMode:'solo',roster:ids.map((id,i)=>({id,name:'QA'+i,bot:false,team:0})),zones})}finally{Math.random=original}
+ const original=Math.random;try{Math.random=()=>mode==='zone'?.5:.7;await bridge('',{mapId,gameMode:'solo',roster:ids.map((id,i)=>({id,name:'QA'+i,bot:false,team:0})),zones})}finally{Math.random=original}
  for(let i=0;i<2;i++){
   const {ticket}=await bridge('/ticket',{playerId:ids[i]});
   const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-proxy-server','--disable-renderer-backgrounding']});browsers.push(browser);
@@ -100,11 +100,3 @@ try{
  const result={mode,mapId,positions:position,zones,checks:'pass',initial:auto?'no gun, five barrier kits, automatically equipped':'no gun, five barrier kits',synthetic:'room roster, credentials, positions and safe-zone timings',errors};
  writeFileSync(out+'/'+mapId+'-'+mode+'.json',JSON.stringify(result,null,2));
 }finally{await Promise.all(browsers.map(b=>b.close()));await site.close();await worker.close()}
-
-
-
-
-
-
-
-

@@ -77,7 +77,7 @@ test('build inputs (vite config, index.html) select the full requested suite', (
 });
 
 test('a source file with no direct importer still selects the source-wide safety test', () => {
-  const changed = ['frontend/src/game/minigames/battleNew.js'];
+  const changed = ['frontend/src/unimportedSourceFixture.js'];
   const selected = relatedTests(changed, 'all');
   assert.deepEqual(selected.map((path) => basename(path)), ['undeclaredNames.test.js']);
   assert.equal(needsBuildOnly(changed, selected), false);
