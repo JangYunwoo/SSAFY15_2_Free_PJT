@@ -188,6 +188,22 @@ function AgentUsersLog() {
     }).catch((e) => setError(why(e)));
   }, []);
   useEffect(load, [load]);
+  const force = async (agent, activity) => {
+    const reason = await askText(`${agent.nickname}에게 ${activity} 행동을 지시하는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/agents/${agent.playerId}/control`, { activity, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+  };
+  const tune = async (agent) => {
+    const defaults = Object.fromEntries((patterns?.learnedStats || []).map((x) => [x.key, x.average]));
+    const current = { ...defaults, ...(agent.control?.stats || {}) };
+    const raw = await askText(`성향을 쉼표로 입력하세요. 예: life=31,story=45,minigame=31,social=37,explore=47\n현재: ${Object.entries(current).map(([k, v]) => `${k}=${v}`).join(',')}`);
+    if (!raw) return;
+    const stats = Object.fromEntries(raw.split(',').map((x) => x.trim().split('=')).filter(([k, v]) => PATTERN_LABEL[k] && /^\d+$/.test(v)).map(([k, v]) => [k, Number(v)]));
+    if (Object.keys(stats).length !== 5 || Object.values(stats).some((v) => v < 0 || v > 100)) { setError('성향 5개를 0~100으로 입력해 주세요.'); return; }
+    const reason = await askText(`${agent.nickname}의 성향을 조정하는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/agents/${agent.playerId}/control`, { activity: 'auto', stats, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+  };
   return (
     <>
       <h3>AI 에이전트 유저</h3>
@@ -201,6 +217,10 @@ function AgentUsersLog() {
       {!data ? <p className="muted">불러오는 중…</p> : data.agents.length === 0 ? <p className="muted">설정된 에이전트 계정이 없어요.</p> : data.agents.map((agent) => (
         <div key={agent.playerId} className="card">
           <h4>{agent.nickname} <small className="muted">{agent.coins ?? 0}냥 · 사람다움 {metrics?.agents?.find((x) => x.playerId === agent.playerId)?.humanLikeScore ?? '-'}점</small></h4>
+          <p><b>성향:</b> {Object.entries(agent.control?.stats || {}).map(([k, v]) => `${PATTERN_LABEL[k] || k} ${v}`).join(' · ') || '카드 기본값'}</p>
+          <div className="row"><span className="muted">행동 지시:</span>{['fishing', 'explore', 'chat', 'home'].map((x) => (
+            <button type="button" className="ghost" key={x} onClick={() => force(agent, x)}>{x}</button>
+          ))}<button type="button" className="ghost" onClick={() => tune(agent)}>성향 조정</button></div>
           <table>
             <thead><tr><th>시각</th><th>고른 것</th><th>이유</th><th>누가</th><th>결과</th></tr></thead>
             <tbody>{(agent.decisions || []).slice(0, 8).map((d) => (

@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.agent;
 
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -10,6 +11,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.admin.AdminAuditLog;
+import com.ssafy.seoulisland.admin.AdminWrite;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 
@@ -30,11 +33,13 @@ public class AgentController {
     private final AgentMind mind;
     private final HumanBehaviorAnalysis behavior;
     private final AdminGuard admins;
+    private final AdminAuditLog audit;
 
-    public AgentController(AgentMind mind, HumanBehaviorAnalysis behavior, AdminGuard admins) {
+    public AgentController(AgentMind mind, HumanBehaviorAnalysis behavior, AdminGuard admins, AdminAuditLog audit) {
         this.mind = mind;
         this.behavior = behavior;
         this.admins = admins;
+        this.audit = audit;
     }
 
     public record ResultRequest(String result) {
@@ -53,6 +58,23 @@ public class AgentController {
     @PostMapping("/api/v1/agent/decisions/{id}/result")
     public Map<String, Object> result(@CurrentPlayer PlayerPrincipal me, @PathVariable long id, @RequestBody ResultRequest req) {
         return mind.result(me.playerId(), id, req == null ? null : req.result());
+    }
+
+    @GetMapping("/api/v1/agent/control")
+    public Map<String, Object> control(@CurrentPlayer PlayerPrincipal me) {
+        return mind.consumeControl(me.playerId());
+    }
+
+    @AdminWrite("AGENT_CONTROL")
+    @PostMapping("/api/v1/admin/agents/{playerId}/control")
+    public Map<String, Object> control(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId,
+            @RequestBody AgentMind.ControlRequest req) {
+        admins.require(me.accountId());
+        String reason = req == null || req.reason() == null ? "" : req.reason().strip();
+        if (reason.length() < 2 || reason.length() > 500) throw new com.ssafy.seoulisland.mvp.ApiProblem(400, "INVALID_REASON", "사유는 2~500자입니다.");
+        Map<String, Object> result = mind.setControl(playerId, req);
+        audit.record(me.playerId(), "AGENT_CONTROL", "PLAYER", playerId, reason, result);
+        return result;
     }
 
     @GetMapping("/api/v1/admin/agents")

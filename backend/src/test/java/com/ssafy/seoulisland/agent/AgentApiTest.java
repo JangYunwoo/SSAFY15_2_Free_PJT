@@ -168,6 +168,20 @@ class AgentApiTest {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> measured = (List<Map<String, Object>>) metrics.body().get("agents");
         assertThat(measured).anySatisfy(x -> assertThat(x).containsKeys("humanLikeScore", "chat", "decisions", "activity"));
+
+        UUID agentPlayer = player(a);
+        Res csrf = api().send("GET", "/api/v1/auth/csrf", null, admin);
+        Map<String, String> adminHeaders = Map.of("Cookie", admin,
+                (String) csrf.body().get("headerName"), (String) csrf.body().get("token"));
+        Res set = api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("activity", "explore", "stats", Map.of("life", 25, "story", 50, "minigame", 30, "social", 40, "explore", 70),
+                        "reason", "자연스러운 행동 시험"), adminHeaders);
+        assertThat(set.status()).isEqualTo(200);
+        Res control = api().send("GET", "/api/v1/agent/control", null, a);
+        assertThat(control.body()).containsEntry("activity", "explore");
+        assertThat(api().send("GET", "/api/v1/agent/control", null, a).body().get("activity")).isNull();
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("activity", "invalid", "reason", "잘못된 행동 시험"), adminHeaders).status()).isEqualTo(400);
     }
 
     @Test

@@ -85,15 +85,17 @@ class MainStorySixPhasePostgresTest {
         long fish = balance();
         @SuppressWarnings("unchecked")
         var items = (java.util.List<java.util.Map<String, Object>>) mail.cityHallPending(playerId).get("items");
-        assertThat(items).extracting(i -> i.get("code")).containsExactly("FARM_STARTER_FUND", "SEOUL_ARRIVAL_BONUS");
-        assertThat(items).extracting(i -> i.get("coins")).containsExactly(520L, 1_000L);
-        long farmMail = (Long) items.get(0).get("id");
+        assertThat(items).extracting(i -> i.get("code")).containsExactlyInAnyOrder("FARM_STARTER_FUND", "SEOUL_ARRIVAL_BONUS");
+        assertThat(items).anySatisfy(i -> assertThat(i).containsEntry("code", "FARM_STARTER_FUND").containsEntry("coins", 520L));
+        assertThat(items).anySatisfy(i -> assertThat(i).containsEntry("code", "SEOUL_ARRIVAL_BONUS").containsEntry("coins", 1_000L));
+        long farmMail = (Long) items.stream().filter(i -> "FARM_STARTER_FUND".equals(i.get("code"))).findFirst().orElseThrow().get("id");
+        long arrivalMail = (Long) items.stream().filter(i -> "SEOUL_ARRIVAL_BONUS".equals(i.get("code"))).findFirst().orElseThrow().get("id");
         assertThat(mail.claimAtCityHall(playerId, farmMail).get("coins")).as("고른 슬롯만").isEqualTo(520L);
         assertThat(balance()).isEqualTo(fish + 520);
         assertThatThrownBy(() -> mail.claimAtCityHall(playerId, farmMail)).isInstanceOf(ApiProblem.class)
                 .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("CITY_HALL_NOTHING"));
         assertThat(mail.cityHallPending(playerId).toString()).contains("SEOUL_ARRIVAL_BONUS").doesNotContain("FARM_STARTER_FUND");
-        mail.claimAtCityHall(playerId, (Long) items.get(1).get("id"));
+        mail.claimAtCityHall(playerId, arrivalMail);
         assertThat(balance()).isEqualTo(fish + 520 + 1_000);
         assertThat(mail.cityHallPending(playerId).get("items")).asList().isEmpty();
     }

@@ -43,6 +43,7 @@ export class Life {
     this.stopped = false;
     this.lastCastAt = 0;
     this.plan = [];
+    this.forcedNext = null;
     this.recent = [];
     this.planUntil = 0;
     this.onEvent = () => {}; // (kind, info) → 감정표현 (social.mjs): caught · missed · sold · arrived
@@ -126,6 +127,10 @@ export class Life {
   }
 
   async choose() {
+    if (this.forcedNext && this.candidates().some((c) => c.id === this.forcedNext)) {
+      const pick = this.forcedNext; this.forcedNext = null; this.remember(pick);
+      return { pick, decisionId: null, why: '관리자 테스트 지시', by: 'admin' };
+    }
     if (!this.plan.length || this.now() >= this.planUntil) await this.makePlan();
     while (this.plan.length) {
       const item = this.plan.shift();
@@ -137,6 +142,7 @@ export class Life {
   }
 
   remember(activity) { this.recent.push(activity); if (this.recent.length > 5) this.recent.shift(); }
+  force(activity) { if (['fishing', 'explore'].includes(activity)) this.forcedNext = activity; }
 
   /** 다음 할 일 하나를 고르고 끝까지 한다 */
   async next() {

@@ -70,6 +70,9 @@ public class AgentMind {
     public record JournalRequest(String kind, String activity, Integer coins, Integer count, String summary) {
     }
 
+    public record ControlRequest(String activity, Map<String, Integer> stats, String reason) {
+    }
+
     /** 에이전트만 */
     void requireAgent(UUID playerId) {
         if (!accounts.isAgent(playerId)) {
@@ -152,6 +155,48 @@ public class AgentMind {
             throw new ApiProblem(404, "NOT_FOUND", "판단 기록이 없습니다.");
         }
         return Map.of("id", decisionId);
+    }
+
+    public Map<String, Object> consumeControl(UUID playerId) {
+        requireAgent(playerId);
+        Map<String, Object> row = db.sql("""
+                SELECT forced_activity, stats::text AS stats, updated_at FROM agent_runtime_controls WHERE player_id=?
+                """).param(playerId).query((rs, i) -> {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("activity", rs.getString("forced_activity"));
+            out.put("stats", json.readTree(rs.getString("stats")));
+            out.put("updatedAt", rs.getTimestamp("updated_at").toInstant());
+            return out;
+        }).optional().orElseGet(() -> {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("activity", null); empty.put("stats", Map.of()); return empty;
+        });
+        if (row.get("activity") != null) {
+            db.sql("UPDATE agent_runtime_controls SET forced_activity=NULL,consumed_at=now() WHERE player_id=?").param(playerId).update();
+        }
+        return row;
+    }
+
+    public Map<String, Object> setControl(UUID playerId, ControlRequest req) {
+        if (!accounts.isAgent(playerId)) throw new ApiProblem(404, "NOT_FOUND", "설정된 에이전트가 아닙니다.");
+        String activity = req == null ? null : req.activity();
+        if ("auto".equals(activity)) activity = null;
+        if (activity != null && !List.of("fishing", "explore", "home", "chat").contains(activity))
+            throw new ApiProblem(400, "INVALID_ACTIVITY", "지원하지 않는 행동입니다.");
+        Map<String, Integer> stats = req == null || req.stats() == null ? Map.of() : req.stats();
+        for (var entry : stats.entrySet()) {
+            if (!List.of("life", "story", "minigame", "social", "explore").contains(entry.getKey())
+                    || entry.getValue() == null || entry.getValue() < 0 || entry.getValue() > 100)
+                throw new ApiProblem(400, "INVALID_STATS", "성향은 0~100 숫자입니다.");
+        }
+        db.sql("""
+                INSERT INTO agent_runtime_controls(player_id,forced_activity,stats,updated_at)
+                VALUES (?, ?, CAST(? AS jsonb), now())
+                ON CONFLICT(player_id) DO UPDATE SET forced_activity=excluded.forced_activity,
+                  stats=CASE WHEN excluded.stats='{}'::jsonb THEN agent_runtime_controls.stats ELSE excluded.stats END,
+                  updated_at=now()
+                """).params(playerId, activity, json.writeValueAsString(stats)).update();
+        return Map.of("playerId", playerId, "activity", activity == null ? "auto" : activity, "stats", stats);
     }
 
     static List<Candidate> validate(DecideRequest req) {
@@ -357,6 +402,10 @@ public class AgentMind {
                 return j;
             }).list());
             row.put("stats", evidence(id).get("stats"));
+            row.put("control", db.sql("SELECT forced_activity,stats::text FROM agent_runtime_controls WHERE player_id=?")
+                    .param(id).query((rs, i) -> Map.of(
+                            "activity", rs.getString(1) == null ? "auto" : rs.getString(1),
+                            "stats", json.readTree(rs.getString(2)))).optional().orElse(Map.of("activity", "auto", "stats", Map.of())));
             agents.add(row);
         }
         Map<String, Object> out = new LinkedHashMap<>();

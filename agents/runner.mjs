@@ -255,9 +255,31 @@ class Agent {
     }
   }
 
+  async controlLoop() {
+    while (!this.stopped) {
+      try {
+        if (this.csrf) {
+          const r = await this.http('GET', '/api/v1/agent/control');
+          if (r.ok) {
+            const stats = r.json?.stats;
+            if (stats && Object.keys(stats).length) this.card.stats = { ...this.card.stats, ...stats };
+            const action = r.json?.activity;
+            if (['fishing', 'explore'].includes(action)) this.life.force(action);
+            else if (action === 'chat') this.chat.say();
+            else if (action === 'home' && this.ws?.readyState === WebSocket.OPEN && !this.life.busy) {
+              this.routine.goHome(); this.ws.send(JSON.stringify({ t: 'bye' })); this.ws.close();
+            }
+          }
+        }
+      } catch (err) { log(this.who, `관리자 지시 확인 오류: ${err.message}`); }
+      await sleep(15_000 / SPEEDUP);
+    }
+  }
+
   async run() {
     this.friendsLoop();
     this.messagesLoop();
+    this.controlLoop();
     let backoff = 2000;
     while (!this.stopped) {
       try {
