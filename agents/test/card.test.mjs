@@ -6,11 +6,26 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cardProblems, loadCards, lookOf } from '../card.mjs';
+import { activityWeight, statsOf, weightedPick } from '../personality.mjs';
 
 const CARDS = join(dirname(fileURLToPath(import.meta.url)), '..', 'cards');
 const good = () => ({
   loginId: 'agent01', nickname: '테스트', gender: 'f', spot: { x: 1, z: 2 },
   look: { skin: '#ffdcbf', hair: '#6b4226', shirt: '#ffffff', pants: '#4a6fa5' },
+  stats: { life: 31, story: 45, minigame: 31, social: 37, explore: 47 },
+});
+
+test('5개 성향이 행동 가중치로 연결된다', () => {
+  const card = { ...good(), stats: { life: 90, story: 10, minigame: 20, social: 30, explore: 40 } };
+  assert.equal(activityWeight(card, 'fishing'), 90);
+  assert.equal(activityWeight(card, 'story'), 10);
+  assert.deepEqual(Object.keys(statsOf(card)), ['life', 'story', 'minigame', 'social', 'explore']);
+  assert.equal(weightedPick(['fish', 'walk'], (x) => x === 'fish' ? 90 : 10, () => 0.5), 'fish');
+});
+
+test('성향 누락과 범위 밖 값을 거부한다', () => {
+  assert.ok(cardProblems({ ...good(), stats: { life: 1 } }).some((x) => x.includes('stats.story')));
+  assert.ok(cardProblems({ ...good(), stats: { ...good().stats, social: 101 } }).some((x) => x.includes('stats.social')));
 });
 
 test('저장소의 카드 3장이 모두 맞다', () => {

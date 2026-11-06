@@ -7,6 +7,7 @@
   "speech": "짧은 반말 (ㄱㄱ, ㅇㅇ)",
   "risk": 50,
   "saving": 50,
+  "stats": { "life": 15, "story": 40, "minigame": 55, "social": 20, "explore": 60 },
   "likes": ["kart", "minigame"],
   "casino": "sometimes",
   "wish": "레이싱 1등",

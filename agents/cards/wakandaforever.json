@@ -7,6 +7,7 @@
   "speech": "존댓말, 이모티콘 (ㅎㅎ)",
   "risk": 15,
   "saving": 85,
+  "stats": { "life": 55, "story": 65, "minigame": 20, "social": 35, "explore": 45 },
   "likes": ["farming", "home"],
   "casino": "rarely",
   "wish": "2층 집",
