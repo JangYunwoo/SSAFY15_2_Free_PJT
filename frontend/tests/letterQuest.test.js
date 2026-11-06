@@ -120,9 +120,9 @@ test('wiring: tutorial end starts Mongsil, HUD shows the letter card, phone mail
   assert.match(hudSource, /<QuestBang engine=\{engine\} \/>/);
   assert.doesNotMatch(hudSource, /LetterQuestCard|BankFlyer/);
   assert.match(engineSource, /'FLOWER_GIFT', 'BEST_FRIEND', 'NPC_LETTER'\]\.includes\(m\.mail\.kind\)/, '주민 편지는 오른쪽 위 메일 알림 대신 ❗');
-  assert.doesNotMatch(hudSource, /<MainStoryCard /);
+  assert.doesNotMatch(hudSource, /<MainStoryCard engine=\{engine\}(?! hideMission)/); // 옛 미션 카드는 없음 · 콘텐츠 스탬프 창만 hideMission 으로
   assert.match(mailSource, /NPC_LETTER: \{ icon: '💌'/);
-  assert.match(mailSource, /NPC_LETTER: \{ label: '📍 가 보기', run: \(e, m\) => e\.fromPhone\(\(\) => e\.runLetterAction\(m\.data\?\.action\)\) \}/);
+  assert.match(mailSource, /NPC_LETTER: \{ label: \(t\) => t\('mailGoLetter'\), run: \(e, m\) => e\.fromPhone\(\(\) => e\.runLetterAction\(m\.data\?\.action\)\) \}/);
 });
 
 // ❗ (QuestBang): 안 끝낸 편지 · 안 본 것이 있으면 번쩍 · 누르면 안 본 것 중 먼저 온 것부터 (은행 전단지는 뺌 · 나중에 따로)
