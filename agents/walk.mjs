@@ -20,6 +20,9 @@ export const PLAYER_RUN_SPEED = PLAYER_WALK_SPEED * 1.6;
 // 연습차: 차 물리 기본 최고속 11 × carStride 0.75 = 월드 8.25 m/s (shared/island-movement.json · frontend car.js)
 export const CAR_SPEED = 8.25;
 export const CAR_MIN_PATH = 35; // 산책 목적지가 이보다 멀면 (버릇에 따라) 차를 탄다
+// 유저는 늘 Shift 로 달린다. 걷는 건 목적지 코앞뿐 · 차는 목적지 좀 전에 세우고 내려서 간다 (가게 · 좌판 안으로 차가 들어가지 않게)
+export const WALK_LAST_M = 3;
+export const PARK_BEFORE_M = 9;
 export const STATION_REACH = 14; // 역 출구에서 걷기 칸까지 이 안이어야 그 역을 쓴다
 
 const SQRT2 = Math.SQRT2;
@@ -214,14 +217,22 @@ export class Wanderer {
     this.anim = null;       // 서 있을 때 동작을 바꿈 (낚시 'fish' 등) · null 이면 idle
     this.place = 'world';   // 섬 안 자리 ('world' · 'shop:noryangjin' …)
     this.driving = false;   // 연습차를 타고 가는 중 (runner 가 { t:rental } · move.car 로 보냄)
+    this.carOff = false;    // 차에서 막 내림: 다음 move 에 car:null 을 한 번 보내 서버 · 다른 화면의 차를 치운다
     this.pendingWarp = null; // 순간이동 알림 (teleport 뒤 runner 가 { t:warp, why } 를 한 번 보냄)
   }
 
   /** 걷기 · 차 중 고르기 (길이 · 버릇). drive: true 면 꼭 차, false 면 꼭 걷기 */
-  chooseVehicle(drive, run) {
+  chooseVehicle(drive, run = null) {
     this.driving = drive === true || (drive == null && this.length >= CAR_MIN_PATH && this.rng() < this.habits.carChance);
-    this.running = !this.driving && (run ?? this.rng() < this.habits.runChance);
+    this.running = !this.driving && run !== false; // 유저처럼 늘 달린다 (run:false 는 시험용)
     this.speed = this.driving ? CAR_SPEED : this.running ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
+  }
+
+  /** 목적지가 가까워지면: 차에서 내려 달리고, 코앞에서는 걷는다 */
+  nearEndStep() {
+    const left = this.length - this.walked;
+    if (this.driving && left <= PARK_BEFORE_M) { this.driving = false; this.running = true; this.speed = PLAYER_RUN_SPEED; this.carOff = true; }
+    if (!this.driving && this.running && left <= WALK_LAST_M) { this.running = false; this.speed = PLAYER_WALK_SPEED; }
   }
 
   /** 걷기 지도 밖(농장섬 등)으로 옮겨 감: 자리를 그대로 쓰고, why 가 있으면 runner 가 순간이동을 알린다 */
@@ -295,16 +306,18 @@ export class Wanderer {
   }
 
   step(dt) {
-    const x0 = this.x, z0 = this.z, moving = this.path && !this.pausing ? (this.running ? 'run' : 'walk') : null;
+    const x0 = this.x, z0 = this.z;
     const drove = this.driving;
+    const moving = this.path && !this.pausing ? (this.running ? 'run' : 'walk') : null;
     if (this.path) this.walkStep(dt);
     else this.restStep(dt);
     // 도착한 바로 그 틱도 움직였으면 걷는 동작으로 (서 있는 자세로 미끄러지지 않게)
     const moved = Math.hypot(this.x - x0, this.z - z0) > 1e-6;
-    const a = drove ? 'sit' : this.path && !this.pausing ? (this.running ? 'run' : 'walk') : moved && moving ? moving : (this.anim || 'idle');
+    const a = drove && this.driving ? 'sit' : this.path && !this.pausing ? (this.running ? 'run' : 'walk') : moved && moving ? moving : (this.anim || 'idle');
     const pose = { x: +this.x.toFixed(2), y: this.grid.heightAt(this.x, this.z), z: +this.z.toFixed(2), yaw: +this.yaw.toFixed(2), a };
     // 차를 타고 가는 동안: 브라우저처럼 move.car { x, z, h, d:true } (운전자는 차 자리에 앉음)
-    if (drove) pose.car = { x: pose.x, z: pose.z, h: pose.yaw, d: true };
+    if (drove && this.driving) pose.car = { x: pose.x, z: pose.z, h: pose.yaw, d: true };
+    else if (this.carOff) { pose.car = null; this.carOff = false; } // 내렸다: 서버가 car 칸이 있을 때만 갱신하므로 한 번 null 을 보낸다
     return pose;
   }
 
@@ -322,6 +335,7 @@ export class Wanderer {
     if (this.hesitate && !this.hesitate.done && this.walked >= this.length * this.hesitate.at) {
       this.hesitate.done = true; this.pausing = this.hesitate.for; this.yaw += this.rand(-0.8, 0.8); return;
     }
+    this.nearEndStep();
     let move = this.speed * dt;
     while (move > 0 && this.path) {
       const t = this.path[this.i], dx = t.x - this.x, dz = t.z - this.z, d = Math.hypot(dx, dz);
@@ -330,7 +344,8 @@ export class Wanderer {
         this.x = t.x; this.z = t.z; move -= d; this.walked += d;
         if (++this.i >= this.path.length) {
           this.arrived = this.destination;
-          this.path = null; this.destination = null; this.running = false; this.driving = false;
+          this.path = null; this.destination = null; this.running = false;
+          if (this.driving) { this.driving = false; this.carOff = true; }
           if (this.lookAt) {
             // 명소 앞: 건물 쪽을 보고 좀 오래 (구경 · 콘텐츠 앞에 선 유저처럼)
             this.yaw = Math.atan2(this.lookAt.x - this.x, this.lookAt.z - this.z);
