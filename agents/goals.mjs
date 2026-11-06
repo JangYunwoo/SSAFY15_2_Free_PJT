@@ -30,7 +30,10 @@ export class Goals {
       customization: customization?.json ?? {}, catalog: Array.isArray(catalog?.json) ? catalog.json : [] };
   }
 
-  actions(state) {
+  /** 메인스토리(7단계)가 요구하는 큰 결정: 꿈과 상관없이 집 사기 · 대출 · 상환 · 꾸미기 후보를 만든다 */
+  storyActions(state) { return this.actions(state, { story: true }); }
+
+  actions(state, { story = false } = {}) {
     const out = [];
     // 목표끼리 돈 겹침 (6단계): 저축 목표가 묶은 돈은 옷 · 가구 같은 작은 소비에 쓰지 않는다
     const spendable = this.planner ? this.planner.spendable(state.coin) : state.coin;
@@ -47,8 +50,13 @@ export class Goals {
     }
     const homes = state.properties.filter((x) => x.status === 'AVAILABLE' && !((x.requirements?.blockers) || []).some((b) => b !== 'INSUFFICIENT_COIN'))
       .sort((a, b) => Number(a.price) - Number(b.price));
-    if (homes.length && WANTS_HOME.test(this.card.wish || '')) {
+    if (homes.length && (story || WANTS_HOME.test(this.card.wish || ''))) {
       const home = homes[0];
+      if (story && state.coin >= Number(home.price) * 0.2 && state.coin < Number(home.price)) {
+        // 스토리 "대출 끼고 첫 집": 계약금만 있으면 대출로
+        const loanAmount = Math.ceil(Number(home.price) - state.coin * 0.7);
+        out.push({ id: 'mortgage_home', dedupe: `mortgage_home:${home.parcelId}`, about: `${home.name} 집을 위해 ${loanAmount}냥 대출받기`, run: () => this.write('/api/v1/loans/mortgage', { parcelId: home.parcelId, loanAmount }) });
+      }
       if (Number(home.price) <= state.coin * 0.85) {
         out.push({ id: 'buy_home', dedupe: `buy_home:${home.parcelId}`, about: `${home.name} 집 ${home.price}냥에 사기`, run: () => this.write(`/api/v1/property-parcels/${home.parcelId}/purchase`) });
       } else if (state.coin >= Number(home.price) * 0.2) {
