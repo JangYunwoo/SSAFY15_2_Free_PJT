@@ -94,7 +94,7 @@ test('expanded story panel does not clip the independent chat controls', async (
 // Value: protects=할 일은 주민 편지 ❗ 하나로 보이고 옛 메인 미션 카드 · 콘텐츠 스탬프 · 재회 창이 HUD 에 돌아오지 않는다; fails_when=WorldHud 가 옛 스토리 창을 다시 그림; why_new=메인 스토리 삭제; seam=WorldHud.jsx; no_claim=서버 진행
 test('the HUD shows the quest ! button instead of the old main story card', async () => {
   const source = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
-  assert.match(source, /\{!mapBig && !firstTutorial && !casino && <QuestBang engine=\{engine\} \/>\}/);
+  assert.match(source, /const questBang = !mapBig && !firstTutorial && !casino && <QuestBang engine=\{engine\} \/>;/);
   assert.doesNotMatch(source, /MainStoryCard|ContentPassport|passportOpen|StoryReunion|StoryRemiConversation|StoryRealtorConsultation|hudContentPassport|setInterval/);
   assert.match(source, /<StoryReviewBar inside=\{inside\} mapBig=\{mapBig\} firstTutorial=\{firstTutorial\} \/>/, '관리자 스토리 검토 줄은 그대로');
 });
