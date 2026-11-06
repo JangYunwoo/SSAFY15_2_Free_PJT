@@ -8,7 +8,7 @@ import { buildFarmIslandDecor } from './farmIslandDecor.js';
 import { buildFarmCountryside } from './farmIslandCountryside.js';
 import { buildFarmIslandLights } from './farmIslandLights.js';
 import { buildFarmRiver } from './farmIslandRiver.js';
-import { FARM_PLAZA, FARM_TOWER, FARM_TOWER_DOOR, FARM_SHOP, FARM_SHOP_DOOR, FARM_SHOW_FIELD, FARM_SHOW_CAMERA } from './farmIsland.js';
+import { FARM_PLAZA, FARM_TOWER, FARM_TOWER_DOOR, FARM_SHOP, FARM_SHOP_DOOR, FARM_SHOP_PIN, FARM_SHOW_FIELD, FARM_SHOW_CAMERA } from './farmIsland.js';
 
 const WALL = '#f4efe2', TRIM = '#6E9E3A', GLASS = '#bfe6f7', FRAME = '#8a5a32';
 export const FARM_TOWER_MIN_FLOORS = 1; // 서버 층 수를 받기 전(손님 · 로그인 전)에 보이는 높이 (한 층 16칸)
@@ -68,7 +68,8 @@ function buildFarmShop(world) {
   for (const o of g.children) { o.castShadow = true; o.receiveShadow = true; }
   world.addCollider({ type: 'r', x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 });
   world.signSpots.push({ x, z, r: Math.hypot(w, d) / 2 + 0.5 });
-  world.interactables.push({ x: FARM_SHOP_DOOR.x, z: FARM_SHOP_DOOR.z, r: 1.5, label: '농장 상점 들어가기', kind: 'shop', shop: 'farmshop',
+  world.landmarkPins?.push({ ...FARM_SHOP_PIN }); // 지도 · 검색 핀 (farmIsland.js)
+  world.interactables.push({ x: FARM_SHOP_DOOR.x, z: FARM_SHOP_DOOR.z, r: 1.5, label: '농장 상점 들어가기', kind: 'shop', shop: 'farmshop', mapSearch: false,
     ret: [FARM_SHOP_DOOR.retX, FARM_SHOP_DOOR.z], retYaw: -Math.PI / 2 }); // 나오면 흙길(−x) 쪽을 봄
 }
 

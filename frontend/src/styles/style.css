@@ -498,6 +498,16 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .hud-map-column { position: absolute; top: 14px; right: 16px; width: min(248px, calc(50vw - 18px)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
 .hud-map-column.expanded { inset: 0; width: auto; align-items: center; justify-content: center; } /* 큰 지도: transform 없이 가운데 (0.5px 번짐 방지) */
 .hud-map-column .mapWrap:not(.big) { position: relative; top: auto; right: auto; flex-shrink: 0; }
+.mapWrap .map-north { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff6dc; background: #6B4F2E; color: #fff6dc; font: 700 13px/22px var(--font); text-align: center; box-shadow: 0 2px 4px rgba(60, 40, 20, .3); pointer-events: none; }
+.mapWrap .map-zoom { position: absolute; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; }
+.mapWrap .map-zoom button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff6dc; color: #6B4F2E; font: 700 24px/1 var(--font); display: grid; place-items: center; box-shadow: var(--shadow-md); cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.mapWrap .map-zoom button:hover { background: #ffeec2; }
+.mapWrap .map-zoom button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 760px) { .mapWrap .map-zoom { display: none; } } /* 좁은 화면: 미니맵 108px 왼쪽 단추가 왼쪽 위 카드와 겹침 · 지도를 눌러 큰 지도에서 확대 */
+.mapWrap .map-place-chip { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); box-sizing: border-box; max-width: calc(100% + 48px); display: flex; align-items: center; gap: 5px; padding: 4px 12px 4px 9px; border-radius: 999px; background: #6B4F2E; color: #fff6dc; font-size: 13px; line-height: 1.3; white-space: nowrap; box-shadow: 0 2px 6px rgba(60, 40, 20, .3); pointer-events: none; }
+.mapWrap .map-place-chip svg { flex-shrink: 0; fill: currentColor; }
+.mapWrap .map-place-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hud-map-column .mapWrap:not(.big):has(.map-place-chip) { margin-bottom: 30px; } /* 지도 아래 장소 칩 자리 (아래 버그 신고 단추와 겹치지 않게) */
 .quest-tracker { width: 100%; max-height: min(300px, 44vh); display: flex; flex-direction: column; overflow: hidden; background: var(--panel); color: var(--ink); border-radius: 18px; box-shadow: var(--shadow-md); padding: 10px; pointer-events: auto; }
 .quest-tracker button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 .quest-tracker button:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
