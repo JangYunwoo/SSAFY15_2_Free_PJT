@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { LANDMARKS, SEOKCHON_LAKES, seokchonLakeD } from '../src/game/seoulMap.js';
-import { RUBBER_DUCK_SPOT, insideRubberDuckSpot, rubberDuckStep } from '../src/game/rubberDuckSpot.js';
-
-const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+import { RUBBER_DUCK_SPOT, insideRubberDuckSpot } from '../src/game/rubberDuckSpot.js';
 
 // Value: protects=#16 the final duck view completes by stepping into a visible ground circle in front of the duck; fails_when=spot moves into water/behind the duck or E-dialog becomes the trigger again; why_new=1101 #16 replaces the dialog trigger; seam=rubberDuckSpot.js + engine wiring; no_claim=server position validation
 test('the Rubber Duck viewing spot sits on the south lakeside walkway in front of the duck', () => {
@@ -18,25 +15,4 @@ test('the Rubber Duck viewing spot sits on the south lakeside walkway in front o
   assert.ok(RUBBER_DUCK_SPOT.r >= 1.5, 'big ground circle');
   assert.equal(insideRubberDuckSpot(RUBBER_DUCK_SPOT.x + 1, RUBBER_DUCK_SPOT.z), true);
   assert.equal(insideRubberDuckSpot(RUBBER_DUCK_SPOT.x + RUBBER_DUCK_SPOT.r + 0.1, RUBBER_DUCK_SPOT.z), false);
-});
-
-test('only the active final step shows the duck circle', () => {
-  assert.equal(rubberDuckStep({ status: 'ACTIVE', currentChapter: 6, currentStep: 'CLUE_JAMSIL' }), true);
-  assert.equal(rubberDuckStep({ status: 'ACTIVE', currentChapter: 6, currentStep: 'EXPLORE_FINAL_LANDMARK' }), true);
-  assert.equal(rubberDuckStep({ status: 'COMPLETED', currentChapter: 6, currentStep: 'COMPLETED' }), false);
-});
-
-test('entering the circle records the view and guidance targets the spot', () => {
-  const engine = read('../src/game/engine.js');
-  assert.match(engine, /insideRubberDuckSpot\(player\.position\.x, player\.position\.z, target\)/);
-  assert.match(engine, /mainStory\.rubberDuckViewed\(\)/);
-  assert.match(engine, /kind === 'rubber_duck'\) \{\s*target = RUBBER_DUCK_SPOT;/);
-  assert.doesNotMatch(engine, /storyEvent === 'RUBBER_DUCK_VIEWED'/);
-});
-
-test('chapter six is a Seokchon walk, a home-run derby and the way home (no clue combination or treasures)', () => {
-  const story = read('../src/game/mainStory.js');
-  assert.match(story, /6: \[\['CLUE_JAMSIL', '러버덕 구경'\], \['PLAY_HOMERUN_DERBY', '잠실야구장 홈런 더비'\], \['RETURN_HOME', '내 집으로 돌아가기'\]\]/);
-  assert.doesNotMatch(story, /COMBINE_CLUES|SEOUL_TREASURE|보물/);
-  assert.doesNotMatch(story, /서울 명소 6곳·남산 탐험|남산 봉수대 불씨/);
 });

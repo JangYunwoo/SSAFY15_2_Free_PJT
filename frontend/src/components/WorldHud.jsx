@@ -41,13 +41,9 @@ import OnboardingCard from './OnboardingCard.jsx';
 import { npcOnboarding } from '../game/npcOnboarding.js';
 import { placeDiscovery } from '../game/placeDiscovery.js';
 import { mainStory } from '../game/mainStory.js';
-import MainStoryCard, { announceSideDone } from './MainStoryCard.jsx';
 import QuestBang from './QuestBang.jsx';
 import StoryReviewBar from './StoryReviewBar.jsx';
 import { storyReview, reviewBarVisible } from '../game/storyReview.js';
-import StoryReunion from './StoryReunion.jsx';
-import StoryRemiConversation from './StoryRemiConversation.jsx';
-import StoryRealtorConsultation from './StoryRealtorConsultation.jsx';
 import LicenseTestHud from './LicenseTestHud.jsx';
 import '../styles/world-battle-entry.css';
 import { useI18n } from '../i18n.js';
@@ -183,13 +179,9 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
   const casino = useUi((s) => s.casino);
-  const passportOpen = useUi((s) => !!s.passportOpen);
-  // 스토리 검토 모드: 관리자도 메인 미션 카드를 보고, 검토 줄이 보이면 버그 신고 버튼을 지도 열 안(검토 줄 아래)으로 옮긴다
+  // 스토리 검토 모드: 검토 줄이 보이면 버그 신고 버튼을 지도 열 안(검토 줄 아래)으로 옮긴다
   const review = useSyncExternalStore((fn) => storyReview.subscribe(fn), storyReview.get);
   const storySnapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
-  // 🎰 숨은 미션 완료 잭팟 카드: 카지노 창이 열려 있어 미션 카드가 숨어 있어도 바로 뜨게 여기서 띄운다
-  useEffect(() => { announceSideDone(storySnapshot?.sideDone); }, [storySnapshot?.sideDone]);
-  const canOpenPassport = !inside && !casino && !firstTutorial && storySnapshot?.enabled && storySnapshot.enrolled;
   const reviewBar = reviewBarVisible(review, storySnapshot, { inside, mapBig, firstTutorial });
   const bugButton = <button type="button" className="beta-feedback-button" onClick={() => engine?.openPhone('feedback')}
     title={t('hudBugReportTitle')}>{t('hudBugReport')}</button>;
@@ -242,10 +234,9 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
     // Optional island data must neither poll during a game nor reject outside an error handler.
     void npcOnboarding.refresh().catch(() => {});
     void placeDiscovery.refresh().catch(() => {});
+    // 메인 스토리 진행은 계정마다 한 번만 받는다 (검토 줄 · 폰 엔딩 다시 보기가 읽음)
     void mainStory.refresh().catch(() => {});
     void storyReview.refresh().catch(() => {});
-    const storyTimer = setInterval(() => void mainStory.refresh().catch(() => {}), 8000);
-    return () => clearInterval(storyTimer);
   }, [account?.id, visible]);
 
   useEffect(() => {
@@ -299,24 +290,6 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
     addEventListener('resize', fitWorldMenu);
     return () => { boundsObserver.disconnect(); removeEventListener('resize', fitWorldMenu); };
   }, [hudScale, show]);
-  // 메인 스토리 카드는 왼쪽 아래 채팅 줄 위에서 끝나게: 카드 위쪽 ~ 채팅 줄 위쪽까지를 --main-story-room 으로 (시계는 왼쪽 위 카드 안)
-  useLayoutEffect(() => {
-    const hudRoot = document.getElementById('hud');
-    const fit = () => {
-      const card = hudRoot.querySelector('.main-story-card');
-      const floors = [...hudRoot.querySelectorAll('#chatBox > :last-child')].map((node) => node.getBoundingClientRect().top).filter((top) => top > 0);
-      if (!card || !floors.length) { hudRoot.style.removeProperty('--main-story-room'); return; }
-      hudRoot.style.setProperty('--main-story-room', Math.max(120, (Math.min(...floors) - card.getBoundingClientRect().top) / hudScale - 12) + 'px');
-    };
-    fit();
-    const observer = new ResizeObserver(fit);
-    const watch = () => hudRoot.querySelectorAll('.hud-tl, #chatBox').forEach((node) => observer.observe(node));
-    watch();
-    const mounts = new MutationObserver(() => { watch(); fit(); }); // 채팅창은 접속 뒤에 붙음
-    mounts.observe(hudRoot, { childList: true });
-    addEventListener('resize', fit);
-    return () => { observer.disconnect(); mounts.disconnect(); removeEventListener('resize', fit); };
-  }, [hudScale, show]);
   // DOM 배율이 적용된 다음 캔버스의 실제 픽셀 수도 맞춘다.
   useLayoutEffect(() => { engine?.resizeHud(); }, [engine, hudScale]);
 
@@ -350,7 +323,6 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
             <button type="button" className="pill btn-pill" title={t('hudOpenInventory')} onClick={() => engine?.openBag('items')}>{t('hudInventory')} <small>I</small></button>
             {!account?.authenticated && <button type="button" className="pill btn-pill" onClick={() => engine?.openAuth()}>{t('hudAuth')}</button>}
             {!inside && !firstTutorial && <button type="button" className="pill btn-pill" onClick={() => engine?.replayFirstTutorial()}>{t('hudReplayTutorial')}</button>}
-            {canOpenPassport && <button type="button" className="pill btn-pill" onClick={() => ui.set({ passportOpen: Date.now() })}>{t('hudContentPassport')}</button>}
             {inside && account && !shop && ['car', 'furniture', 'top', 'hair'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>{t('hudResidentWorks')}</button>}
             {inside && <button type="button" className="pill btn-pill" onClick={() => engine?.leaveShop()}>{t('hudLeave')}</button>}
             {inside && marketCamera && <div className="market-camera" role="group" aria-label={t('hudMarketCamera')}>
@@ -369,12 +341,7 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
             : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>{t('hudPlaceFurniture')}</button>}
         </div>}
         {!firstTutorial && <TutorialCard engine={engine} />}
-        {/* 새 퀘스트 1차 (S15P31B206-449): 옛 메인 미션 카드는 없앰 · 편지 · 전단지는 오른쪽 ❗ (QuestBang)
-            콘텐츠 스탬프 창은 그대로 MainStoryCard 가 띄움 (미션은 숨김) */}
-        {!casino && canOpenPassport && passportOpen && <MainStoryCard engine={engine} hideMission />}
-        {!firstTutorial && <StoryReunion engine={engine} />}
-        {!firstTutorial && <StoryRemiConversation engine={engine} />}
-        {!firstTutorial && <StoryRealtorConsultation engine={engine} />}
+        {/* 할 일은 오른쪽 ❗ 편지 · 전단지 (QuestBang) */}
         {!firstTutorial && <OnboardingCard engine={engine} />}
       </div>
       <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>

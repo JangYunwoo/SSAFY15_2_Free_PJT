@@ -36,7 +36,7 @@ test('first map render shows the whole map even when the server enables discover
     minimapColors: () => ({ sea: '#sea' }), minimapHi: () => world.minimap,
     HX: 500, HZ: 500, MM_HI: 8, FONT: 'Jua, "Gowun Dodum", sans-serif', MAP_ROAD_MIN: 1.2, WORLD_SCALE: 1, LINE2: '#rail',
     ownedMapHomes: [], walkGuide: {}, carNav: {}, mmv: {}, mapFocus: null, boatGuide: null, navigation: null,
-    story: { targets: () => [] }, currentPassportMarks: () => [{ x: -200, z: 200, label: 'Passport stamp' }], mainStory: { tierLock: () => null }, playedGames: { has: () => false }, mapStarPulse: 0, starPath: () => {}, isCameraGame: () => true, CAMERA_BONUS: 4, others: { dots: () => [] },
+    story: { targets: () => [] }, playedGames: { has: () => false }, mapStarPulse: 0, starPath: () => {}, isCameraGame: () => true, CAMERA_BONUS: 4, others: { dots: () => [] },
     mapNpcDots: () => [{ code: 'npc', label: 'Unvisited resident', x: 300, z: 0 }],
     player: { position: { x: 0, z: 0 } }, yaw: 0,
     drawOwnedPropertyMapMarkers() {}, layoutMinimapLabels, nudgeOffRoads,
@@ -48,7 +48,7 @@ test('first map render shows the whole map even when the server enables discover
   assert.ok(calls.some(([method, path]) => method === 'stroke' && path === 'road-path'));
   assert.ok(calls.some(([method, key, value]) => method === 'set' && key === 'strokeStyle' && value === '#3cb44a'), 'railway remains visible');
   const labels = calls.filter(([method]) => method === 'fillText').map(([, text]) => text);
-  for (const label of ['Unvisited landmark', 'Pier 선착장', 'Station역', 'District', 'Unvisited resident', '📘 Passport stamp']) {
+  for (const label of ['Unvisited landmark', 'Pier 선착장', 'Station역', 'District', 'Unvisited resident']) {
     assert.ok(labels.includes(label), `${label} is visible before visiting`);
   }
 });

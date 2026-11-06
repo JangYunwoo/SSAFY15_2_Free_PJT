@@ -193,7 +193,7 @@ export class KpopGame extends MiniGame {
       if (this.left) cam.stop(); // 켜는 사이에 나감
     }).catch((e) => {
       this.camPending = false;
-      this.camError = cameraErrorText(e, this.storyMission);
+      this.camError = cameraErrorText(e);
       if (this.left) { this.useCam = false; savePref(false); } else this.setCam(false);
     });
   }

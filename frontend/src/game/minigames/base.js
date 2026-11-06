@@ -5,7 +5,7 @@ import { rng, canvasTexture, drawTile } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { INTRO } from './intro.js';
 import { miniHud, countdown } from '../ui.js';
-import { HAND_BONUS_BADGE, STORY_CAMERA_RECOMMENDED, STORY_KEYBOARD_OK, cameraSupported } from '../cameraGames.js';
+import { HAND_BONUS_BADGE } from '../cameraGames.js';
 
 const $ = (id) => document.getElementById(id);
 const PRACTICE_SEC = 30; // 연습하기: 이만큼만 해 보고 끝 (하트가 줄지 않고 · 판 기록·보상 없음)
@@ -108,16 +108,13 @@ export class MiniGame {
     this.setupHud();
     miniHud({ showTimer: false, maxHearts: 0, score: 0, combo: '', hint: '' });
     const chips = [m.duration && `⏱ ${m.duration}초`, m.hearts && `❤️ 하트 ${m.hearts}개`].filter(Boolean);
-    // 메인 스토리 미니게임 미션 판 (engine 이 정함): 카메라를 먼저 권함(초록 버튼) · 키보드 판도 미션으로 인정 (냥 ×4 는 손 · 몸 인식 판만)
-    const mission = !!(this.storyMission && ch);
-    const missionLine = mission ? `<p class="gi-mission">📷 메인 스토리 미션 · ${cameraSupported() ? STORY_CAMERA_RECOMMENDED : STORY_KEYBOARD_OK}</p>` : '';
-    const camGreen = (mission && cameraSupported()) || ch?.on;
+    const camGreen = !!ch?.on;
     const el = document.createElement('div');
     el.className = `panel game-intro${info.big ? ' gi-big' : ''}`; // big: 설명 글자를 조금 크게 (intro.js)
     el.innerHTML = `<h2>${m.title}</h2>
       ${chips.length ? `<div class="gi-chips">${chips.map((c) => `<span>${c}</span>`).join('')}</div>` : ''}
       ${info.lines ? `<p class="gi-goal">${info.lines.map((l) => `<span>${l}</span>`).join('')}</p>` : ''}
-      ${missionLine}<div class="gi-ctrl"><div><b>⌨️ 키보드</b><span>${m.hint || ''}</span></div>${ch ? `<div><b>${ch.label.replace(' 하기', '')}</b><span>${ch.how || ch.desc}</span></div>` : ''}</div>
+      <div class="gi-ctrl"><div><b>⌨️ 키보드</b><span>${m.hint || ''}</span></div>${ch ? `<div><b>${ch.label.replace(' 하기', '')}</b><span>${ch.how || ch.desc}</span></div>` : ''}</div>
       <div class="btn-row">${ch
         ? `<button class="btn big${camGreen ? '' : ' green'}" data-on="0">⌨️ 키보드로 시작<small>1</small></button><button class="btn big${camGreen ? ' green' : ''}" data-on="1">${ch.label.replace('하기', '시작')}<small>2 · ${ch.desc}</small><em class="gi-bonus">${HAND_BONUS_BADGE}</em></button>`
         : '<button class="btn big green" data-on="0">▶ 시작하기<small>Enter</small></button>'}${practice ? `<button class="btn big" data-practice>🎯 연습하기<small>P · ${PRACTICE_SEC}초${m.hearts ? ' · 하트가 줄지 않아요' : ''} · 보상 없음</small></button>` : ''}</div>
