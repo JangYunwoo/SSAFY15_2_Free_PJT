@@ -1319,6 +1319,8 @@ button.lotto-ball:hover { opacity: 0.85; }
 .emote-arrange-head button { flex: none; border: 0; border-radius: 999px; padding: 4px 9px; background: var(--ink); color: #fff; font: inherit; cursor: pointer; }
 .emote-more.arranging .emote-pick { cursor: move; touch-action: manipulation; }
 .emote-more.arranging .emote-pick.picked { background: var(--green); color: #fff; transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+.chat-bar.arranging > .emote { outline: 2px dashed var(--green); touch-action: manipulation; }
+.chat-bar.arranging > .emote.picked { background: var(--green); color: #fff; outline-style: solid; transform: translateY(-2px); }
 .btn-pill.muted { opacity: .75; cursor: default; }
 .btn-pill b { font-weight: var(--weight); color: var(--accent); }
 #residents { pointer-events: auto; width: min(300px, calc(100vw - 40px)); max-height: 40vh; overflow-y: auto; }

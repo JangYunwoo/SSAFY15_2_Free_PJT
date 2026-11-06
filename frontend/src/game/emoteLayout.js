@@ -1,4 +1,4 @@
-const PREFIX = 'seoulisland.emote-order.v1';
+const PREFIX = 'seoulisland.emote-order.v2'; // v1 은 더보기 항목만 저장했음. v2 는 빠른 칸까지 전체 배치
 
 export const emoteOrderStorageKey = (accountId) => `${PREFIX}:${accountId || 'guest'}`;
 
